@@ -76,6 +76,7 @@ Saves use the Switch system SaveData interface, not a directory under `sdmc:/swi
 | B | Cancel, close dialogs, or go back (right-click and Escape). |
 | X | Open the save menu through the game's SAVE button. |
 | Y | Open the load menu through the game's LOAD button. |
+| L (hold) | Fast-forward. |
 | R | Quick-save through the game's QSAVE button. |
 | Plus | Open settings through the game's CONFIG button. |
 | Back | Escape. |

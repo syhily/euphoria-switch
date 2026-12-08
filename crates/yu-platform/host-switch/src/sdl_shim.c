@@ -5,7 +5,8 @@
 
 typedef struct {
     SDL_GameController *controllers[8];
-    uint8_t buttons[8][SDL_CONTROLLER_BUTTON_MAX];
+    uint32_t buttons;
+    PadState pad_state;
     int controller_count;
     HidTouchScreenState touch_state;
     SDL_Rect viewport;
@@ -103,17 +104,26 @@ static float yu_map_coordinate(float value, int start, int size) {
 }
 
 static void yu_poll_controllers(YuSdlContext *ctx, YuEvent *events, size_t capacity, size_t *count) {
-    static const uint8_t codes[] = {1, 2, 16, 17, 6, 0, 18, 0, 0, 0, 19, 7, 8, 9, 10};
-    for (int i = 0; i < ctx->controller_count; ++i) {
-        SDL_GameController *controller = ctx->controllers[i];
-        if (!SDL_GameControllerGetAttached(controller)) continue;
-        for (int button = 0; button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT; ++button) {
-            if (*count >= capacity) return;
-            uint8_t pressed = SDL_GameControllerGetButton(controller, button);
-            if (pressed == ctx->buttons[i][button] || codes[button] == 0) continue;
-            ctx->buttons[i][button] = pressed;
-            *count += yu_button(&events[*count], codes[button], pressed);
+    static const uint8_t codes[] = {1, 2, 16, 17, 6, 0, 18, 0, 0, 15, 19, 7, 8, 9, 10};
+    static const HidNpadButton physical[] = {
+        HidNpadButton_A, HidNpadButton_B, HidNpadButton_X, HidNpadButton_Y,
+        HidNpadButton_Minus, 0, HidNpadButton_Plus, 0, 0, HidNpadButton_L,
+        HidNpadButton_R, HidNpadButton_Up, HidNpadButton_Down,
+        HidNpadButton_Left, HidNpadButton_Right
+    };
+    padUpdate(&ctx->pad_state);
+    uint64_t held = padGetButtons(&ctx->pad_state);
+    for (int button = 0; button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT; ++button) {
+        if (*count >= capacity) return;
+        uint8_t pressed = physical[button] != 0 && (held & physical[button]) != 0;
+        uint32_t mask = 1u << button;
+        if (pressed == ((ctx->buttons & mask) != 0) || codes[button] == 0) continue;
+        if (pressed) {
+            ctx->buttons |= mask;
+        } else {
+            ctx->buttons &= ~mask;
         }
+        *count += yu_button(&events[*count], codes[button], pressed);
     }
 }
 
@@ -181,6 +191,7 @@ int yu_sdl_new(int width, int height, void **out) {
     }
     ctx->width = width;
     ctx->height = height;
+    padInitializeDefault(&ctx->pad_state);
     ctx->output_width = 1280;
     ctx->output_height = 720;
     ctx->viewport = (SDL_Rect){160, 0, 960, 720};

@@ -152,15 +152,16 @@ fn button_center(engine: &Engine, action: HostAction) -> Option<(i64, i64)> {
         .iter()
         .filter(|layer| layer.visible && layer.id.as_bytes().ends_with(action.button_id()))
         .max_by_key(|layer| (layer.z, layer.seq))
-        .and_then(|layer| {
-            let size = layer.image_size().or_else(|| layer.group_size())?;
-            if size.width == 0 || size.height == 0 {
-                return None;
-            }
-            Some((
-                (layer.transform.x + f64::from(size.width) * 0.5).round() as i64,
-                (layer.transform.y + f64::from(size.height) * 0.5).round() as i64,
-            ))
+        .map(|layer| {
+            let (width, height) = layer
+                .image_size()
+                .or_else(|| layer.group_size())
+                .map(|size| (size.width, size.height))
+                .unwrap_or((1, 1));
+            (
+                (layer.transform.x + f64::from(width) * 0.5).round() as i64,
+                (layer.transform.y + f64::from(height) * 0.5).round() as i64,
+            )
         })
 }
 
