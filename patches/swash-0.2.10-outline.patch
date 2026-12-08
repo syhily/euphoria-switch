@@ -1,0 +1,61 @@
+--- a/src/scale/outline.rs
++++ b/src/scale/outline.rs
+@@ -197,7 +197,7 @@
+     pub fn embolden(&mut self, x_strength: f32, y_strength: f32) {
+         let mut point_start = 0;
+         let mut pos = 0;
+-        let winding = compute_winding(self.points);
++        let winding = compute_winding(self.points, self.verbs);
+         for verb in self.verbs {
+             match verb {
+                 Verb::MoveTo | Verb::Close => {
+@@ -382,17 +382,40 @@
+     }
+ }
+
+-fn compute_winding(points: &[Point]) -> u8 {
+-    if points.is_empty() {
+-        return 0;
+-    }
++fn compute_winding(points: &[Point], verbs: &[Verb]) -> u8 {
++    // 按轮廓分别累加有向面积。旧实现把所有点当成一个环,轮廓之间的
++    // 连接线也会计入面积,多轮廓字形(如「就」)的方向会被算反,
++    // 导致 embolden 把轮廓往内收缩。这里按 MoveTo/Close 分界,
++    // 与 FreeType `FT_Outline_Get_Orientation` 同口径。
+     let mut area = 0.;
+-    let last = points.len() - 1;
+-    let mut prev = points[last];
+-    for cur in points[0..=last].iter() {
+-        area += (cur.y - prev.y) * (cur.x + prev.x);
+-        prev = *cur;
++    let mut start = 0usize;
++    let mut pos = 0usize;
++    let flush = |start: usize, end: usize, area: &mut f32| {
++        if end > start + 1 {
++            let mut prev = points[end - 1];
++            for cur in &points[start..end] {
++                *area += (cur.y - prev.y) * (cur.x + prev.x);
++                prev = *cur;
++            }
++        }
++    };
++    for verb in verbs {
++        match verb {
++            Verb::MoveTo => {
++                flush(start, pos, &mut area);
++                start = pos;
++                pos += 1;
++            }
++            Verb::Close => {
++                flush(start, pos, &mut area);
++                start = pos;
++            }
++            Verb::LineTo => pos += 1,
++            Verb::QuadTo => pos += 2,
++            Verb::CurveTo => pos += 3,
++        }
+     }
++    flush(start, pos, &mut area);
+     if area > 0. {
+         1
+     } else {

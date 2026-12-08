@@ -1,5 +1,6 @@
 #!/bin/sh
 : "${ROOT:?set ROOT to the euphoria-switch checkout}"
+"$ROOT/switch/prepare-third-party.sh"
 export RUSTUP_TOOLCHAIN=nightly-2026-11-25
 TARGET_SPEC="$ROOT/switch/aarch64-nintendo-switch-newlib.json"
 A64=/opt/devkitpro/devkitA64/bin

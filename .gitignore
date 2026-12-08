@@ -3,6 +3,11 @@
 /dist
 .DS_Store
 
+# 构建时下载的第三方源码；仅保留移植代码所需的许可文本
+/third_party/*
+!/third_party/LICENSE-APACHE
+!/third_party/LICENSE-MIT
+
 # 用户自备的日文 HD、汉化源程序和构建目录，只在本地保留
 /game/
 /patch-source/

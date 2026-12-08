@@ -16,16 +16,43 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
-The full license text is in LICENSE. Third-party components remain under
-their own licenses; see THIRD-PARTY-NOTICES.md and third_party/licenses/.
-
 Euphoria Switch changes are maintained in the euphoria-switch project.
 This tree is based on NotFaceGUI/yuris-kernel at commit
 8b48cf1144b8d53d337f6a33f6401619007c1a8e.
 
+Third-party components remain under their own licenses. Build-time source
+archives are downloaded by switch/prepare-third-party.sh and retain their
+original license files.
+
 Switch newlib/libc adaptations are based on nx-mod/wotlk-nx at commit
 d26e8a59d121cc1c065c043ee409fef94ee627ae, under MIT OR Apache-2.0.
-See switch/PROVENANCE.md and third_party/LICENSE-*.
+See third_party/LICENSE-MIT and third_party/LICENSE-APACHE.
+
+The swash 0.2.10 source is obtained from crates.io and patched with
+patches/swash-0.2.10-outline.patch. It is licensed under MIT OR Apache-2.0;
+the downloaded source archive includes both license texts.
+
+switch/application.json is adapted from switchbrew/nx-hbloader hbl.json at
+commit 82b95122c5ae8dc059bf23893ba7623c72c86773. The application icon is
+libnx/default_icon.jpg from devkitPro. Both use the ISC license:
+
+Copyright 2017-2018 nx-hbloader Authors
+Copyright 2017-2018 libnx Authors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+hacBrewPack is a build-only GPLv2 tool obtained from rlaphoenix/hacBrewPack
+at commit 745b16ecfc9ce055743067d200572204cb2aac6c. It is not vendored.
 
 The bundled Noto Sans CJK SC font is licensed under SIL OFL-1.1.
 See patch/fonts/OFL.txt.

@@ -49,8 +49,8 @@ esac
 
 ROMFS="$BUILD/romfs"
 mkdir -p "$ROMFS/licenses"
-cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD-PARTY-NOTICES.md" "$ROMFS/licenses/"
-cp "$ROOT/switch/NX-HBLOADER-LICENSE" "$ROOT/switch/LIBNX-LICENSE" "$ROMFS/licenses/"
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/third_party/LICENSE-APACHE" \
+  "$ROOT/third_party/LICENSE-MIT" "$ROMFS/licenses/"
 cp "$ROOT/patch/fonts/OFL.txt" "$ROMFS/licenses/NotoSansCJKsc-OFL.txt"
 
 set -- -k "$KEYSET" --nologo --keygeneration=1 \

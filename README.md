@@ -67,6 +67,12 @@ EUPHORIA_NSP=0 ./switch/docker-build.sh
 ./switch/build.sh
 ```
 
+首次构建或依赖目录被清理后，先获取第三方源码；Switch 构建脚本会自动执行这一步：
+
+```bash
+./switch/prepare-third-party.sh
+```
+
 普通 Rust workspace 检查：
 
 ```bash
@@ -100,16 +106,16 @@ NRO 是辅助调试产物，可放入 `sdmc:/switch/euphoria/` 并从 Homebrew M
 crates/yu-engine/              共用引擎装配
 crates/yu-platform/host-switch SDL2 宿主、显示、输入和 C shim
 crates/yu-platform/horizon    Horizon getrandom 后端
-switch/                       newlib 目标、NRO/NSP 构建脚本和来源记录
-third_party/                  swash、Horizon libc 与依赖许可
+switch/                       newlib 目标、依赖准备及 NRO/NSP 构建脚本
+patches/                      第三方源码的最小修复补丁
+third_party/                  构建时下载的源码（Git 忽略）及必要许可
 patch/                        允许提交的汉化内容及字体
 game/                         用户自备游戏（本地，Git 忽略）
 patch-source/                 汉化源程序（本地，Git 忽略）
-tools/release/                第三方许可清单生成工具
 ```
 
 只允许提交 `patch/` 下的汉化内容：GBK `ysbin/` 脚本、`translate.json`，以及许可明确允许再分发的中文补丁字体。禁止提交 EXE/DLL、日文脚本、原始或替换 CG、语音、音乐、影片、存档、PSB/MDF、NSP 和游戏密钥。完整规则见 [`patch/README.md`](patch/README.md)。
 
 ## 许可
 
-主项目继续使用 **GPL-3.0-or-later**，与 `yuris-kernel` 一致，见 [`LICENSE`](LICENSE) 和 [`NOTICE`](NOTICE)。第三方组件保持各自许可，见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) 和 [`switch/PROVENANCE.md`](switch/PROVENANCE.md)。游戏及汉化素材的权利归各自权利人所有，不因本项目的开源许可而改变。
+主项目继续使用 **GPL-3.0-or-later**，与 `yuris-kernel` 一致，见 [`LICENSE`](LICENSE) 和 [`NOTICE`](NOTICE)。第三方组件保持各自许可，下载的源码包保留其原始许可文本。游戏及汉化素材的权利归各自权利人所有，不因本项目的开源许可而改变。
