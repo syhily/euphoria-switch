@@ -33,8 +33,8 @@ patches/swash-0.2.10-outline.patch. It is licensed under MIT OR Apache-2.0;
 the downloaded source archive includes both license texts.
 
 switch/application.json is adapted from switchbrew/nx-hbloader hbl.json at
-commit 82b95122c5ae8dc059bf23893ba7623c72c86773. The application icon is
-libnx/default_icon.jpg from devkitPro. Both use the ISC license:
+commit 82b95122c5ae8dc059bf23893ba7623c72c86773 and uses the ISC license.
+libnx is also ISC licensed. The custom application icon is original project artwork.
 
 Copyright 2017-2018 nx-hbloader Authors
 Copyright 2017-2018 libnx Authors

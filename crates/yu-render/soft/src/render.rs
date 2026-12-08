@@ -2423,6 +2423,19 @@ fn draw_image(
     let dest_w_u = width as u32;
     let dest_h_u = height as u32;
     let direct = integral && dest_w_u == image.width && dest_h_u == image.height;
+    if direct && transition.is_none() && blend.engine_effective() == BlendMode::Normal {
+        draw_direct_normal(
+            dst,
+            image,
+            left as i64,
+            top as i64,
+            flip_x,
+            flip_y,
+            alpha,
+            (clip_x0, clip_y0, clip_x1, clip_y1),
+        );
+        return;
+    }
     // psC/psD 由像素着色器接管源色;固定管线才做 stage0/stage1 归约。
     let shader_stage = transition.is_some();
     for py in clip_y0..clip_y1 {
@@ -2549,6 +2562,56 @@ fn draw_image(
                 blend_pixel(dst_px, src, layer_a, src_alpha, blend)
             };
             dst.set_pixel(dst_x, dst_y, out);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_direct_normal(
+    dst: &mut Surface,
+    image: ImageRef<'_>,
+    left: i64,
+    top: i64,
+    flip_x: bool,
+    flip_y: bool,
+    alpha: u8,
+    clip: (i64, i64, i64, i64),
+) {
+    let (clip_x0, clip_y0, clip_x1, clip_y1) = clip;
+    let src_stride = image.width as usize;
+    let dst_stride = dst.width as usize;
+    for py in clip_y0..clip_y1 {
+        let sy = if flip_y {
+            image.height as i64 - 1 - (py - top)
+        } else {
+            py - top
+        };
+        for px in clip_x0..clip_x1 {
+            let sx = if flip_x {
+                image.width as i64 - 1 - (px - left)
+            } else {
+                px - left
+            };
+            let src_index = ((sy as usize * src_stride) + sx as usize) * 4;
+            let src_alpha = mul255(image.rgba[src_index + 3], alpha);
+            if src_alpha == 0 {
+                continue;
+            }
+            let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
+            if src_alpha == 255 {
+                dst.rgba[dst_index..dst_index + 4]
+                    .copy_from_slice(&image.rgba[src_index..src_index + 4]);
+                continue;
+            }
+            let a = u32::from(src_alpha);
+            let inv = 255 - a;
+            for channel in 0..3 {
+                let value = u32::from(image.rgba[src_index + channel]) * a
+                    + u32::from(dst.rgba[dst_index + channel]) * inv;
+                dst.rgba[dst_index + channel] = ((value + 127) / 255) as u8;
+            }
+            let value = a * a + u32::from(dst.rgba[dst_index + 3]) * inv;
+            dst.rgba[dst_index + 3] = ((value + 127) / 255) as u8;
         }
     }
 }
@@ -2911,6 +2974,36 @@ mod tests {
             BlendMode::Normal,
         );
         assert_eq!(over_transparent, [128, 128, 128, 64]);
+    }
+
+    #[test]
+    fn direct_normal_integer_blend_matches_generic() {
+        for value in [0, 1, 127, 128, 254, 255] {
+            for alpha in [0, 1, 127, 128, 254, 255] {
+                let src = [value, 255 - value, value / 2, value];
+                let dst = [255 - value, value, 200, 255 - value];
+                let src_alpha = mul255(src[3], alpha);
+                let mut surface = Surface::new(1, 1, dst);
+                draw_direct_normal(
+                    &mut surface,
+                    ImageRef {
+                        width: 1,
+                        height: 1,
+                        rgba: &src,
+                    },
+                    0,
+                    0,
+                    false,
+                    false,
+                    alpha,
+                    (0, 0, 1, 1),
+                );
+                assert_eq!(
+                    surface.rgba,
+                    blend_pixel(dst, src, alpha, src_alpha, BlendMode::Normal)
+                );
+            }
+        }
     }
 
     #[test]

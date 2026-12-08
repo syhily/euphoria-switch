@@ -61,16 +61,26 @@ int yu_sdl_new(int width, int height, void **out) {
     }
     ctx->width = width;
     ctx->height = height;
-    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
-    ctx->window = SDL_CreateWindow("euphoria-switch", 0, 0, width, height, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+    ctx->window = SDL_CreateWindow("euphoria-switch", 0, 0, 1280, 720,
+                                   SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
     if (!ctx->window) {
         return -3;
     }
-    ctx->renderer = SDL_CreateRenderer(ctx->window, -1, SDL_RENDERER_SOFTWARE);
+    ctx->renderer = SDL_CreateRenderer(ctx->window, -1,
+                                       SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    if (!ctx->renderer) {
+        SDL_DestroyWindow(ctx->window);
+        ctx->window = SDL_CreateWindow("euphoria-switch", 0, 0, 1280, 720,
+                                       SDL_WINDOW_FULLSCREEN_DESKTOP);
+        if (!ctx->window) {
+            return -3;
+        }
+        ctx->renderer = SDL_CreateRenderer(ctx->window, -1, SDL_RENDERER_SOFTWARE);
+    }
     if (!ctx->renderer) {
         return -4;
     }
-    SDL_RenderSetLogicalSize(ctx->renderer, width, height);
     ctx->texture = SDL_CreateTexture(ctx->renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!ctx->texture) {
         return -5;
@@ -164,9 +174,16 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             }
             break;
         }
-        case SDL_MOUSEMOTION:
-            count += yu_cursor(&events[count], (float)event.motion.x, (float)event.motion.y);
+        case SDL_MOUSEMOTION: {
+            float x = (float)event.motion.x / 1279.0f;
+            float y = (float)event.motion.y / 719.0f;
+            if (x < 0.0f) x = 0.0f;
+            if (y < 0.0f) y = 0.0f;
+            if (x > 1.0f) x = 1.0f;
+            if (y > 1.0f) y = 1.0f;
+            count += yu_cursor(&events[count], x, y);
             break;
+        }
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
             if (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT) {
@@ -189,6 +206,15 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
 
 const char *yu_sdl_error(void) {
     return SDL_GetError();
+}
+
+const char *yu_sdl_renderer_name(void *opaque) {
+    YuSdlContext *ctx = opaque;
+    SDL_RendererInfo info;
+    if (SDL_GetRendererInfo(ctx->renderer, &info) != 0) {
+        return "unknown";
+    }
+    return info.name;
 }
 
 void yu_sdl_show_error(const char *message) {

@@ -8,13 +8,14 @@ Euphoria HD 的 Nintendo Switch 原生移植，基于 `NotFaceGUI/yuris-kernel` 
 
 - Rust/newlib + devkitA64 交叉编译，可生成 Application `dist/euphoria-switch.nsp`，同时保留 `dist/euphoria-switch.nro`；
 - NSP 可直接从 Switch 主界面启动，本地游戏资源可打入 RomFS，也可从 SD 卡读取；
-- SDL2 RGBA 帧显示，soft 后端运行原始 YU-RIS 0.474 脚本；
-- Joy-Con、键盘和触摸输入；
+- soft 后端运行原始 YU-RIS 0.474 脚本，直接 Normal 混合路径使用整数优化；
+- SDL2 优先使用加速渲染器并回退到软件模式，以 1280×720 宽屏呈现 1024×768 游戏画面；
+- Joy-Con、键盘和触摸输入，指针坐标保持原始游戏逻辑尺寸；
 - `sdmc:/switch/euphoria/game` 数据路径与 `sdmc:/switch/euphoria/save` 可写存档路径；
 - OFL Noto CJK 字体注入；
 - 桌面 smoke 已使用真实 HD 数据执行 900 帧并生成正确截图。
 
-**尚未进行 Switch 真机或模拟器运行验证。** 当前版本静音，deko3d 和汉化启动器内数据的提取仍是后续工作，不能把 NSP 的构建成功视为真机已完全可玩。
+**已确认 Switch 真机可以启动。** 当前版本仍静音，性能优化和汉化启动器内数据的提取尚未完成，不能视为完全可玩。每 300 帧写入 `sdmc:/switch/euphoria/runtime.txt`，记录实际 SDL 渲染器及 tick/render 平均耗时，供真机性能复测。
 
 ## 准备游戏数据
 

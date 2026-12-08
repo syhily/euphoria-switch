@@ -68,11 +68,23 @@ pub fn run() -> Result<(), String> {
         SWITCH_DATA_ROOT
     };
     let mut display = sdl::Display::new(1024, 768)?;
+    let renderer_name = display.renderer_name();
     let mut engine = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT))?;
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
         display.present(&frame.surface)?;
+        if engine.frame() % 300 == 0 {
+            let _ = std::fs::write(
+                "sdmc:/switch/euphoria/runtime.txt",
+                format!(
+                    "renderer={renderer_name}\npresentation=1280x720\nframe={}\ntick_avg_ms={:.2}\nrender_avg_ms={:.2}\n",
+                    engine.frame(),
+                    engine.tick_avg_ms(),
+                    engine.render_avg_ms()
+                ),
+            );
+        }
         std::thread::yield_now();
     }
     Ok(())

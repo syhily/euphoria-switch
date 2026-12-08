@@ -15,7 +15,7 @@ mkdir -p "$DIST"
 "$TOOLS/nacptool" --create "euphoria" "syhily" "0.1.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
 "$TOOLS/elf2nro" "$ELF" "$DIST/euphoria-switch.nro" \
   --nacp="$DIST/euphoria-switch.nacp" \
-  --icon="${DEVKITPRO:-/opt/devkitpro}/libnx/default_icon.jpg"
+  --icon="$ROOT/switch/icon.jpg"
 
 if [ "${EUPHORIA_NSP:-1}" = 0 ]; then
   printf '%s\n' "$DIST/euphoria-switch.nro"
@@ -33,7 +33,7 @@ mkdir -p "$BUILD/exefs" "$BUILD/control" "$BUILD/nca" "$BUILD/temp" "$BUILD/back
 "$TOOLS/elf2nso" "$ELF" "$BUILD/exefs/main"
 "$TOOLS/npdmtool" "$ROOT/switch/application.json" "$BUILD/exefs/main.npdm"
 cp "$DIST/euphoria-switch.nacp" "$BUILD/control/control.nacp"
-cp "${DEVKITPRO:-/opt/devkitpro}/libnx/default_icon.jpg" "$BUILD/control/icon_AmericanEnglish.dat"
+cp "$ROOT/switch/icon.jpg" "$BUILD/control/icon_AmericanEnglish.dat"
 
 BUNDLE=${EUPHORIA_BUNDLE_GAME:-auto}
 case "$BUNDLE" in

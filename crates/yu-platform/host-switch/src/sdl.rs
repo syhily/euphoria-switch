@@ -20,6 +20,7 @@ unsafe extern "C" {
     fn yu_sdl_present(ctx: *mut c_void, rgba: *const u8, len: usize) -> c_int;
     fn yu_sdl_poll(ctx: *mut c_void, events: *mut YuEvent, capacity: usize) -> usize;
     fn yu_sdl_error() -> *const c_char;
+    fn yu_sdl_renderer_name(ctx: *mut c_void) -> *const c_char;
     fn yu_sdl_show_error(message: *const c_char);
 }
 
@@ -45,6 +46,12 @@ impl Display {
             quit: false,
             cursor: (0, 0),
         })
+    }
+
+    pub fn renderer_name(&self) -> String {
+        unsafe { CStr::from_ptr(yu_sdl_renderer_name(self.ctx)) }
+            .to_string_lossy()
+            .into_owned()
     }
 
     pub fn quit_requested(&self) -> bool {
