@@ -308,6 +308,11 @@ impl GpuContext {
         // 决定(那些会转成 Diag 并按 op 跳过)。
         device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
             log::error!(target: "yu-render", "[wgpu] uncaptured error: {error:?}");
+            #[cfg(target_os = "horizon")]
+            {
+                let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
+                let _ = std::fs::write("sdmc:/switch/euphoria/error.txt", format!("{error:?}"));
+            }
         }));
 
         Ok(Self {

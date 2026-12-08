@@ -18,16 +18,13 @@ fn main() {
     let report = engine.last_report();
     let viewport = engine.viewport();
     println!(
-        "game={} frame={} viewport={}x{} layers={} ops={} boot_ms={:.2} tick_avg_ms={:.2} render_avg_ms={:.2} png={} bytes={}",
+        "game={} frame={} viewport={}x{} layers={} ops={} png={} bytes={}",
         engine.identity().display_title(),
         report.frame,
         viewport.width,
         viewport.height,
         report.layers,
         report.ops,
-        engine.boot_ms(),
-        engine.tick_avg_ms(),
-        engine.render_avg_ms(),
         shot,
         bytes
     );

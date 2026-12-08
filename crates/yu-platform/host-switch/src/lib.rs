@@ -1,20 +1,24 @@
 use std::path::Path;
 
 use yu_engine::engine::{Backend, Engine, EngineOptions, FontChoice};
-#[cfg(target_os = "horizon")]
-use yu_engine::engine::AudioOut;
 use yu_engine::project::Project;
 
 #[cfg(target_os = "horizon")]
 mod audio;
+#[cfg(any(target_os = "horizon", test))]
+mod audio_ring;
 #[cfg(target_os = "horizon")]
 mod gpu;
+#[cfg(any(target_os = "horizon", test))]
+mod input;
 #[cfg(target_os = "horizon")]
 mod sdl;
+#[cfg(any(target_os = "horizon", test))]
+mod viewport;
 
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
 pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
-pub const SWITCH_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
+pub const SWITCH_SAVE_ROOT: &str = "save:/";
 
 static FONT: &[u8] = include_bytes!("../../../../patch/fonts/NotoSansCJKsc-Regular.otf");
 
@@ -43,7 +47,43 @@ impl Drop for RomFs {
     }
 }
 
+#[cfg(target_os = "horizon")]
+struct SystemSave;
+
+#[cfg(target_os = "horizon")]
+impl SystemSave {
+    fn mount() -> Result<Self, String> {
+        unsafe extern "C" {
+            fn yu_save_mount() -> i32;
+        }
+        let result = unsafe { yu_save_mount() };
+        if result == 0 {
+            Ok(Self)
+        } else {
+            Err(format!("挂载系统存档失败: 0x{result:08x}"))
+        }
+    }
+}
+
+#[cfg(target_os = "horizon")]
+impl Drop for SystemSave {
+    fn drop(&mut self) {
+        unsafe extern "C" {
+            fn yu_save_unmount();
+        }
+        unsafe { yu_save_unmount() };
+    }
+}
+
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
+    create_engine_with_gpu(data_root, save_root, None)
+}
+
+pub fn create_engine_with_gpu(
+    data_root: &Path,
+    save_root: &Path,
+    gpu_context: Option<yu_backend_wgpu::GpuContext>,
+) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("创建存档目录 {} 失败: {error}", save_root.display()))?;
     let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
@@ -59,11 +99,18 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
     let options = EngineOptions {
         backend: Backend::Wgpu,
         gpu_backend: yu_backend_wgpu::GpuBackend::Gl,
+        gpu_context,
         font_bytes: vec![FONT.to_vec()],
         font: FontChoice::HostFont(0),
         font_lock: true,
         warm_text: true,
         save_root: Some(save_root.to_path_buf()),
+        path_overrides: yu_engine::host_paths::HostPathOverrides {
+            system_path: Some(data_root.to_path_buf()),
+            appdata_path: Some(save_root.to_path_buf()),
+            personal_path: Some(data_root.to_path_buf()),
+            ..Default::default()
+        },
         math3d_position_scale: Some(1.28),
         movie_backend: yu_rt::event::MovieBackend::Builtin,
         patch,
@@ -78,6 +125,7 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
 
 #[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
+    let _system_save = SystemSave::mount()?;
     let romfs = RomFs::mount();
     let data_root = if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
         SWITCH_ROMFS_DATA_ROOT
@@ -85,34 +133,33 @@ pub fn run() -> Result<(), String> {
         SWITCH_DATA_ROOT
     };
     let mut display = sdl::Display::new(1024, 768)?;
-    let renderer_name = display.renderer_name();
-    display.start_loading()?;
-    let engine_result = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT));
-    display.stop_loading();
-    display.release_video();
+    let context = gpu::context()?;
+    let mut presenter = gpu::GpuPresenter::new(&context)?;
+    let engine_result = create_engine_with_gpu(
+        Path::new(data_root),
+        Path::new(SWITCH_SAVE_ROOT),
+        Some(context),
+    );
     let mut engine = engine_result?;
-    let mut presenter = gpu::GpuPresenter::new(&engine)?;
     let audio = audio::Audio::new()?;
     engine.attach_audio(Box::new(audio.clone()));
+    let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);
+    let mut next_frame = std::time::Instant::now();
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
         let _frame = engine.tick_realtime().map_err(|error| error.to_string())?;
-        audio.pump()?;
         presenter.present(&engine, display.cursor_position())?;
-        if engine.frame() % 300 == 0 {
-            let _ = std::fs::write(
-                "sdmc:/switch/euphoria/runtime.txt",
-                format!(
-                    "renderer={renderer_name}\npresentation=1280x720\nframe={}\nboot_ms={:.2}\ntick_avg_ms={:.2}\nrender_avg_ms={:.2}\naudio_latency_ms={}\n",
-                    engine.frame(),
-                    engine.boot_ms(),
-                    engine.tick_avg_ms(),
-                    engine.render_avg_ms(),
-                    audio.latency_ms()
-                ),
-            );
+        if presenter.requires_frame_pacing() {
+            next_frame += frame_interval;
+            let now = std::time::Instant::now();
+            if next_frame > now {
+                std::thread::sleep(next_frame - now);
+            } else {
+                next_frame = now;
+            }
+        } else {
+            std::thread::yield_now();
         }
-        std::thread::yield_now();
     }
     Ok(())
 }
@@ -127,7 +174,6 @@ pub fn report_error(error: &str) {
     eprintln!("euphoria-switch: {error}");
     let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
     let _ = std::fs::write("sdmc:/switch/euphoria/error.txt", error);
-    sdl::show_error(error);
 }
 
 #[cfg(not(target_os = "horizon"))]

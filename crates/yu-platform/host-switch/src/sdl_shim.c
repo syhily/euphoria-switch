@@ -1,21 +1,13 @@
 #include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <switch.h>
 #include <stdint.h>
 #include <stddef.h>
 
 typedef struct {
-    SDL_Window *window;
-    SDL_Renderer *renderer;
-    SDL_Texture *texture;
-    SDL_Texture *pointer;
     SDL_GameController *controllers[8];
+    uint8_t buttons[8][SDL_CONTROLLER_BUTTON_MAX];
     int controller_count;
-    SDL_Thread *loading_thread;
-    SDL_atomic_t loading_stop;
-    SDL_Texture *loading_icon;
-    SDL_Texture *loading_text;
-    int loading_text_width;
-    int loading_text_height;
+    HidTouchScreenState touch_state;
     SDL_Rect viewport;
     int output_width;
     int output_height;
@@ -88,139 +80,71 @@ static float yu_map_coordinate(float value, int start, int size) {
     return mapped;
 }
 
-static float yu_edge_distance2(float px, float py, float ax, float ay, float bx, float by) {
-    float dx = bx - ax;
-    float dy = by - ay;
-    float length2 = dx * dx + dy * dy;
-    float t = length2 > 0.0f ? ((px - ax) * dx + (py - ay) * dy) / length2 : 0.0f;
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
-    float ex = px - (ax + t * dx);
-    float ey = py - (ay + t * dy);
-    return ex * ex + ey * ey;
+static void yu_poll_controllers(YuSdlContext *ctx, YuEvent *events, size_t capacity, size_t *count) {
+    static const uint8_t codes[] = {1, 2, 3, 4, 6, 0, 5, 0, 0, 0, 15, 7, 8, 9, 10};
+    for (int i = 0; i < ctx->controller_count; ++i) {
+        SDL_GameController *controller = ctx->controllers[i];
+        if (!SDL_GameControllerGetAttached(controller)) continue;
+        for (int button = 0; button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT; ++button) {
+            if (*count >= capacity) return;
+            uint8_t pressed = SDL_GameControllerGetButton(controller, button);
+            if (pressed == ctx->buttons[i][button] || codes[button] == 0) continue;
+            ctx->buttons[i][button] = pressed;
+            *count += yu_button(&events[*count], codes[button], pressed);
+        }
+    }
 }
 
-static SDL_Texture *yu_create_pointer(SDL_Renderer *renderer) {
-    static const float points[][2] = {
-        {1, 1}, {1, 20}, {7, 16}, {11, 23}, {15, 21}, {11, 13}, {19, 12}
-    };
-    const int count = (int)(sizeof(points) / sizeof(points[0]));
-    uint8_t pixels[24 * 24 * 4] = {0};
-    for (int y = 0; y < 24; ++y) {
-        for (int x = 0; x < 24; ++x) {
-            float px = (float)x + 0.5f;
-            float py = (float)y + 0.5f;
-            int inside = 0;
-            float edge = 10000.0f;
-            for (int i = 0, j = count - 1; i < count; j = i++) {
-                float ax = points[j][0];
-                float ay = points[j][1];
-                float bx = points[i][0];
-                float by = points[i][1];
-                if ((ay > py) != (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) {
-                    inside = !inside;
-                }
-                float distance = yu_edge_distance2(px, py, ax, ay, bx, by);
-                if (distance < edge) edge = distance;
+static void yu_touch_cursor(YuSdlContext *ctx, YuEvent *event, const HidTouchState *touch) {
+    float x = yu_map_coordinate((float)touch->x, ctx->viewport.x, ctx->viewport.w);
+    float y = yu_map_coordinate((float)touch->y, ctx->viewport.y, ctx->viewport.h);
+    yu_cursor(event, x, y);
+}
+
+static void yu_poll_touch(YuSdlContext *ctx, YuEvent *events, size_t capacity, size_t *count) {
+    HidTouchScreenState current;
+    SDL_memset(&current, 0, sizeof(current));
+    if (hidGetTouchScreenStates(&current, 1) == 0) return;
+    HidTouchScreenState previous = ctx->touch_state;
+
+    for (s32 i = 0; i < current.count; ++i) {
+        HidTouchState *touch = &current.touches[i];
+        s32 old = -1;
+        for (s32 j = 0; j < previous.count; ++j) {
+            if (previous.touches[j].finger_id == touch->finger_id) {
+                old = j;
+                break;
             }
-            if (!inside && edge > 1.0f) continue;
-            size_t index = ((size_t)y * 24 + (size_t)x) * 4;
-            uint8_t shade = edge <= 1.0f ? 24 : 248;
-            pixels[index] = shade;
-            pixels[index + 1] = shade;
-            pixels[index + 2] = shade;
-            pixels[index + 3] = 255;
+        }
+        if (old < 0) {
+            if (capacity - *count < 2) break;
+            yu_touch_cursor(ctx, &events[*count], touch);
+            ++*count;
+            *count += yu_button(&events[*count], 13, 1);
+        } else if (touch->x != previous.touches[old].x || touch->y != previous.touches[old].y) {
+            if (*count >= capacity) break;
+            yu_touch_cursor(ctx, &events[*count], touch);
+            ++*count;
         }
     }
-    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
-                                             SDL_TEXTUREACCESS_STATIC, 24, 24);
-    if (!texture) return NULL;
-    if (SDL_UpdateTexture(texture, NULL, pixels, 24 * 4) != 0) {
-        SDL_DestroyTexture(texture);
-        return NULL;
-    }
-    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-    return texture;
-}
 
-static int yu_loading_main(void *opaque) {
-    YuSdlContext *ctx = opaque;
-    while (SDL_AtomicGet(&ctx->loading_stop) == 0) {
-        Uint32 ticks = SDL_GetTicks();
-        Uint32 phase = ticks % 1000;
-        Uint8 alpha = phase < 500 ? 140 + phase * 115 / 500 : 255 - (phase - 500) * 115 / 500;
-        SDL_SetRenderDrawColor(ctx->renderer, 8, 6, 12, 255);
-        SDL_RenderClear(ctx->renderer);
-        SDL_SetTextureAlphaMod(ctx->loading_icon, alpha);
-        int output_width = 0;
-        int output_height = 0;
-        SDL_GetRendererOutputSize(ctx->renderer, &output_width, &output_height);
-        SDL_Rect icon = {output_width - 128, output_height - 128, 96, 96};
-        SDL_RenderCopy(ctx->renderer, ctx->loading_icon, NULL, &icon);
-        SDL_Rect text = {
-            icon.x - 40 - ctx->loading_text_width,
-            icon.y + (96 - ctx->loading_text_height) / 2,
-            ctx->loading_text_width,
-            ctx->loading_text_height
-        };
-        SDL_RenderCopy(ctx->renderer, ctx->loading_text, NULL, &text);
-        for (int i = 0; i < 3; ++i) {
-            Uint8 shade = (ticks / 300 + i) % 3 == 0 ? 242 : 80;
-            SDL_SetRenderDrawColor(ctx->renderer, shade, shade == 242 ? 222 : shade, shade == 242 ? 192 : shade, 255);
-            SDL_Rect dot = {text.x + ctx->loading_text_width + 6 + i * 9, text.y + 20, 4, 4};
-            SDL_RenderFillRect(ctx->renderer, &dot);
+    for (s32 i = 0; i < previous.count; ++i) {
+        HidTouchState *touch = &previous.touches[i];
+        int found = 0;
+        for (s32 j = 0; j < current.count; ++j) {
+            if (current.touches[j].finger_id == touch->finger_id) {
+                found = 1;
+                break;
+            }
         }
-        SDL_RenderPresent(ctx->renderer);
-        SDL_Delay(33);
+        if (!found) {
+            if (capacity - *count < 2) break;
+            yu_touch_cursor(ctx, &events[*count], touch);
+            ++*count;
+            *count += yu_button(&events[*count], 13, 0);
+        }
     }
-    return 0;
-}
-
-void yu_sdl_stop_loading(void *opaque) {
-    YuSdlContext *ctx = opaque;
-    if (ctx->loading_thread) {
-        SDL_AtomicSet(&ctx->loading_stop, 1);
-        SDL_WaitThread(ctx->loading_thread, NULL);
-        ctx->loading_thread = NULL;
-    }
-    if (ctx->loading_icon) {
-        SDL_DestroyTexture(ctx->loading_icon);
-        ctx->loading_icon = NULL;
-    }
-    if (ctx->loading_text) {
-        SDL_DestroyTexture(ctx->loading_text);
-        ctx->loading_text = NULL;
-    }
-}
-
-int yu_sdl_start_loading(void *opaque, const uint8_t *icon, size_t icon_len,
-                         const uint8_t *text, size_t text_len, int text_width, int text_height) {
-    YuSdlContext *ctx = opaque;
-    if (ctx->loading_thread) return 0;
-    SDL_RWops *icon_rw = SDL_RWFromConstMem(icon, (int)icon_len);
-    SDL_RWops *text_rw = SDL_RWFromConstMem(text, (int)text_len);
-    if (!icon_rw || !text_rw) {
-        if (icon_rw) SDL_RWclose(icon_rw);
-        if (text_rw) SDL_RWclose(text_rw);
-        return -1;
-    }
-    ctx->loading_icon = IMG_LoadTexture_RW(ctx->renderer, icon_rw, 1);
-    ctx->loading_text = IMG_LoadTexture_RW(ctx->renderer, text_rw, 1);
-    if (!ctx->loading_icon || !ctx->loading_text) {
-        yu_sdl_stop_loading(ctx);
-        return -2;
-    }
-    SDL_SetTextureBlendMode(ctx->loading_icon, SDL_BLENDMODE_BLEND);
-    SDL_SetTextureBlendMode(ctx->loading_text, SDL_BLENDMODE_BLEND);
-    ctx->loading_text_width = text_width;
-    ctx->loading_text_height = text_height;
-    SDL_AtomicSet(&ctx->loading_stop, 0);
-    ctx->loading_thread = SDL_CreateThread(yu_loading_main, "yu-loading", ctx);
-    if (!ctx->loading_thread) {
-        yu_sdl_stop_loading(ctx);
-        return -3;
-    }
-    return 0;
+    ctx->touch_state = current;
 }
 
 int yu_sdl_new(int width, int height, void **out) {
@@ -228,76 +152,22 @@ int yu_sdl_new(int width, int height, void **out) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS | SDL_INIT_AUDIO) != 0) {
         return -1;
     }
+    hidInitializeTouchScreen();
     YuSdlContext *ctx = SDL_calloc(1, sizeof(*ctx));
     if (!ctx) {
         return -2;
     }
     ctx->width = width;
     ctx->height = height;
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
-    ctx->window = SDL_CreateWindow("euphoria-switch", 0, 0, 1280, 720,
-                                   SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
-    if (!ctx->window) {
-        return -3;
-    }
-    ctx->renderer = SDL_CreateRenderer(ctx->window, -1,
-                                       SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!ctx->renderer) {
-        SDL_DestroyWindow(ctx->window);
-        ctx->window = SDL_CreateWindow("euphoria-switch", 0, 0, 1280, 720,
-                                       SDL_WINDOW_FULLSCREEN_DESKTOP);
-        if (!ctx->window) {
-            return -3;
-        }
-        ctx->renderer = SDL_CreateRenderer(ctx->window, -1, SDL_RENDERER_SOFTWARE);
-    }
-    if (!ctx->renderer) {
-        return -4;
-    }
-    ctx->texture = SDL_CreateTexture(ctx->renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
-    if (!ctx->texture) {
-        return -5;
-    }
-    SDL_SetTextureBlendMode(ctx->texture, SDL_BLENDMODE_NONE);
-    SDL_GetRendererOutputSize(ctx->renderer, &ctx->output_width, &ctx->output_height);
-    ctx->viewport = (SDL_Rect){0, 0, ctx->output_width, ctx->output_height};
-    ctx->pointer = yu_create_pointer(ctx->renderer);
-    if (!ctx->pointer) {
-        return -6;
-    }
+    ctx->output_width = 1280;
+    ctx->output_height = 720;
+    ctx->viewport = (SDL_Rect){160, 0, 960, 720};
     int controllers = SDL_NumJoysticks();
     for (int i = 0; i < controllers; ++i) {
         yu_controller_added(ctx, i);
     }
-    SDL_ShowCursor(SDL_DISABLE);
     *out = ctx;
     return 0;
-}
-
-void yu_sdl_release_video(void *opaque) {
-    YuSdlContext *ctx = opaque;
-    if (!ctx) return;
-    yu_sdl_stop_loading(ctx);
-    if (ctx->pointer) {
-        SDL_DestroyTexture(ctx->pointer);
-        ctx->pointer = NULL;
-    }
-    if (ctx->texture) {
-        SDL_DestroyTexture(ctx->texture);
-        ctx->texture = NULL;
-    }
-    if (ctx->renderer) {
-        SDL_DestroyRenderer(ctx->renderer);
-        ctx->renderer = NULL;
-    }
-    if (ctx->window) {
-        SDL_DestroyWindow(ctx->window);
-        ctx->window = NULL;
-    }
-    ctx->output_width = 1280;
-    ctx->output_height = 720;
-    ctx->viewport = (SDL_Rect){160, 0, 960, 720};
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
 void yu_sdl_destroy(void *opaque) {
@@ -305,7 +175,6 @@ void yu_sdl_destroy(void *opaque) {
     if (!ctx) {
         return;
     }
-    yu_sdl_release_video(ctx);
     for (int i = 0; i < ctx->controller_count; ++i) {
         SDL_GameControllerClose(ctx->controllers[i]);
     }
@@ -313,50 +182,8 @@ void yu_sdl_destroy(void *opaque) {
     SDL_Quit();
 }
 
-int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_x, float pointer_y) {
-    YuSdlContext *ctx = opaque;
-    const size_t expected = (size_t)ctx->width * (size_t)ctx->height * 4;
-    if (len != expected) {
-        return -1;
-    }
-    if (SDL_UpdateTexture(ctx->texture, NULL, rgba, ctx->width * 4) != 0) {
-        return -2;
-    }
-    SDL_GetRendererOutputSize(ctx->renderer, &ctx->output_width, &ctx->output_height);
-    if (ctx->output_width <= 0 || ctx->output_height <= 0) {
-        ctx->output_width = ctx->width;
-        ctx->output_height = ctx->height;
-    }
-    if (ctx->output_width * ctx->height > ctx->output_height * ctx->width) {
-        ctx->viewport.w = ctx->output_height * ctx->width / ctx->height;
-        ctx->viewport.h = ctx->output_height;
-    } else {
-        ctx->viewport.w = ctx->output_width;
-        ctx->viewport.h = ctx->output_width * ctx->height / ctx->width;
-    }
-    ctx->viewport.x = (ctx->output_width - ctx->viewport.w) / 2;
-    ctx->viewport.y = (ctx->output_height - ctx->viewport.h) / 2;
-    SDL_SetRenderDrawColor(ctx->renderer, 0, 0, 0, 255);
-    if (SDL_RenderClear(ctx->renderer) != 0) {
-        return -3;
-    }
-    if (SDL_RenderCopy(ctx->renderer, ctx->texture, NULL, &ctx->viewport) != 0) {
-        return -4;
-    }
-    float px = ctx->viewport.x + pointer_x * ctx->viewport.w;
-    float py = ctx->viewport.y + pointer_y * ctx->viewport.h;
-    if (px > ctx->output_width - 40) px = (float)(ctx->output_width - 40);
-    if (py > ctx->output_height - 40) py = (float)(ctx->output_height - 40);
-    SDL_Rect destination = {(int)px, (int)py, 40, 40};
-    if (SDL_RenderCopy(ctx->renderer, ctx->pointer, NULL, &destination) != 0) {
-        return -5;
-    }
-    SDL_RenderPresent(ctx->renderer);
-    return 0;
-}
-
 size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
-    (void)opaque;
+    YuSdlContext *ctx = opaque;
     size_t count = 0;
     SDL_Event event;
     while (count < capacity && SDL_PollEvent(&event)) {
@@ -372,16 +199,6 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
         case SDL_CONTROLLERDEVICEREMOVED:
             yu_controller_removed(opaque, event.cdevice.which);
             break;
-        case SDL_CONTROLLERBUTTONDOWN:
-        case SDL_CONTROLLERBUTTONUP: {
-            const uint8_t pressed = event.type == SDL_CONTROLLERBUTTONDOWN;
-            const uint8_t button = event.cbutton.button;
-            if (button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
-                static const uint8_t codes[] = {1, 2, 3, 4, 6, 0, 5, 0, 0, 0, 15, 7, 8, 9, 10};
-                count += yu_button(&events[count], codes[button], pressed);
-            }
-            break;
-        }
         case SDL_CONTROLLERAXISMOTION:
             if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
                 count += yu_axis(&events[count], 5, event.caxis.value);
@@ -420,22 +237,12 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
                                    event.type == SDL_MOUSEBUTTONDOWN);
             }
             break;
-        case SDL_FINGERDOWN:
-        case SDL_FINGERMOTION:
-        case SDL_FINGERUP: {
-            YuSdlContext *ctx = opaque;
-            float x = yu_map_coordinate(event.tfinger.x * ctx->output_width,
-                                        ctx->viewport.x, ctx->viewport.w);
-            float y = yu_map_coordinate(event.tfinger.y * ctx->output_height,
-                                        ctx->viewport.y, ctx->viewport.h);
-            count += yu_cursor(&events[count], x, y);
-            count += yu_button(&events[count], 13, event.type != SDL_FINGERUP);
-            break;
-        }
         default:
             break;
         }
     }
+    yu_poll_touch(ctx, events, capacity, &count);
+    yu_poll_controllers(ctx, events, capacity, &count);
     return count;
 }
 
@@ -443,18 +250,21 @@ const char *yu_sdl_error(void) {
     return SDL_GetError();
 }
 
-int yu_sdl_audio_open(SDL_AudioDeviceID *out) {
+int yu_sdl_audio_open(SDL_AudioDeviceID *out, void *userdata,
+                      void (*callback)(void *, Uint8 *, int)) {
     SDL_AudioSpec desired;
     SDL_AudioSpec obtained;
     SDL_memset(&desired, 0, sizeof(desired));
     SDL_memset(&obtained, 0, sizeof(obtained));
     desired.freq = 48000;
-    desired.format = AUDIO_F32SYS;
+    desired.format = AUDIO_S16SYS;
     desired.channels = 2;
     desired.samples = 1024;
+    desired.userdata = userdata;
+    desired.callback = callback;
     SDL_AudioDeviceID device = SDL_OpenAudioDevice(NULL, 0, &desired, &obtained, 0);
     if (device == 0) return -1;
-    if (obtained.freq != 48000 || obtained.format != AUDIO_F32SYS || obtained.channels != 2) {
+    if (obtained.freq != 48000 || obtained.format != AUDIO_S16SYS || obtained.channels != 2) {
         SDL_CloseAudioDevice(device);
         return -2;
     }
@@ -465,30 +275,4 @@ int yu_sdl_audio_open(SDL_AudioDeviceID *out) {
 
 void yu_sdl_audio_close(SDL_AudioDeviceID device) {
     SDL_CloseAudioDevice(device);
-}
-
-int yu_sdl_audio_queue(SDL_AudioDeviceID device, const float *samples, size_t bytes) {
-    return SDL_QueueAudio(device, samples, (Uint32)bytes);
-}
-
-void yu_sdl_audio_clear(SDL_AudioDeviceID device) {
-    SDL_ClearQueuedAudio(device);
-}
-
-Uint32 yu_sdl_audio_queued(SDL_AudioDeviceID device) {
-    return SDL_GetQueuedAudioSize(device);
-}
-
-const char *yu_sdl_renderer_name(void *opaque) {
-    YuSdlContext *ctx = opaque;
-    SDL_RendererInfo info;
-    if (SDL_GetRendererInfo(ctx->renderer, &info) != 0) {
-        return "unknown";
-    }
-    return info.name;
-}
-
-void yu_sdl_show_error(const char *message) {
-    SDL_Init(SDL_INIT_VIDEO);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "euphoria-switch", message, NULL);
 }

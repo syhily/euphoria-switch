@@ -4,7 +4,10 @@ use raw_window_handle::{
     AndroidDisplayHandle, AndroidNdkWindowHandle, DisplayHandle, HandleError, HasDisplayHandle,
     HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
 };
+use yu_backend_wgpu::{DeviceOptions, GpuContext};
 use yu_engine::engine::Engine;
+
+use crate::viewport::fit_viewport;
 
 const SHADER: &str = r#"
 struct VertexOut {
@@ -14,15 +17,11 @@ struct VertexOut {
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> VertexOut {
-    var positions = array<vec2f, 3>(
-        vec2f(-1.0, -1.0),
-        vec2f(3.0, -1.0),
-        vec2f(-1.0, 3.0)
-    );
     var out: VertexOut;
-    let position = positions[index];
-    out.position = vec4f(position, 0.0, 1.0);
-    out.uv = (position + vec2f(1.0)) * 0.5;
+    let x = f32((index << 1u) & 2u);
+    let y = f32(index & 2u);
+    out.position = vec4f(x * 2.0 - 1.0, y * 2.0 - 1.0, 0.0, 1.0);
+    out.uv = vec2f(x, 1.0 - y);
     return out;
 }
 
@@ -31,18 +30,44 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOut {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
-    return textureSample(image, image_sampler, in.uv);
+    return textureSampleLevel(image, image_sampler, in.uv, 0.0);
 }
 "#;
 
+unsafe extern "C" {
+    fn nwindowGetDefault() -> *mut core::ffi::c_void;
+    fn nwindowGetDimensions(
+        window: *mut core::ffi::c_void,
+        width: *mut u32,
+        height: *mut u32,
+    ) -> i32;
+}
+
 struct NxWindow;
+
+impl NxWindow {
+    fn raw() -> Option<NonNull<core::ffi::c_void>> {
+        NonNull::new(unsafe { nwindowGetDefault() })
+    }
+
+    fn size() -> (u32, u32) {
+        let Some(window) = Self::raw() else {
+            return (1280, 720);
+        };
+        let mut width = 1280;
+        let mut height = 720;
+        let result = unsafe { nwindowGetDimensions(window.as_ptr(), &mut width, &mut height) };
+        if result == 0 {
+            (width.max(1), height.max(1))
+        } else {
+            (1280, 720)
+        }
+    }
+}
 
 impl HasWindowHandle for NxWindow {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        unsafe extern "C" {
-            fn nwindowGetDefault() -> *mut core::ffi::c_void;
-        }
-        let window = NonNull::new(unsafe { nwindowGetDefault() }).ok_or(HandleError::Unavailable)?;
+        let window = Self::raw().ok_or(HandleError::Unavailable)?;
         let handle = RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window));
         Ok(unsafe { WindowHandle::borrow_raw(handle) })
     }
@@ -57,86 +82,131 @@ impl HasDisplayHandle for NxWindow {
 
 pub struct GpuPresenter {
     surface: wgpu::Surface<'static>,
-    pipeline: wgpu::RenderPipeline,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+    screen_pipeline: wgpu::RenderPipeline,
+    pointer_pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
-    pointer: wgpu::Texture,
+    sampler: wgpu::Sampler,
+    screen_view: Option<wgpu::TextureView>,
+    screen_bind: Option<wgpu::BindGroup>,
+    bound_screen: Option<u64>,
+    _pointer: wgpu::Texture,
+    _pointer_view: wgpu::TextureView,
     pointer_bind: wgpu::BindGroup,
 }
 
+pub fn context() -> Result<GpuContext, String> {
+    GpuContext::new(&DeviceOptions {
+        backends: Some(wgpu::Backends::GL),
+        ..Default::default()
+    })
+    .map_err(|error| format!("create wgpu context failed: {error}"))
+}
+
 impl GpuPresenter {
-    pub fn new(engine: &Engine) -> Result<Self, String> {
-        let renderer = engine
-            .wgpu_renderer()
-            .ok_or_else(|| "wgpu renderer is unavailable".to_string())?;
-        let ctx = renderer.context();
-        let surface = unsafe { ctx.instance.create_surface(NxWindow) }
+    pub fn new(ctx: &GpuContext) -> Result<Self, String> {
+        let surface = ctx
+            .instance
+            .create_surface(NxWindow)
             .map_err(|error| format!("create Switch surface failed: {error}"))?;
+        let capabilities = surface.get_capabilities(&ctx.adapter);
+        let format = capabilities
+            .formats
+            .iter()
+            .copied()
+            .find(|format| {
+                matches!(
+                    format,
+                    wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
+                )
+            })
+            .or_else(|| capabilities.formats.first().copied())
+            .ok_or_else(|| "Switch surface has no supported formats".to_string())?;
+        let present_mode = if capabilities
+            .present_modes
+            .contains(&wgpu::PresentMode::Immediate)
+        {
+            wgpu::PresentMode::Immediate
+        } else if capabilities
+            .present_modes
+            .contains(&wgpu::PresentMode::AutoNoVsync)
+        {
+            wgpu::PresentMode::AutoNoVsync
+        } else {
+            wgpu::PresentMode::Fifo
+        };
+        let (width, height) = NxWindow::size();
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            width: 1280,
-            height: 720,
-            present_mode: wgpu::PresentMode::Fifo,
+            format,
+            width,
+            height,
+            present_mode,
             desired_maximum_frame_latency: 1,
-            alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+            alpha_mode: capabilities
+                .alpha_modes
+                .iter()
+                .copied()
+                .find(|mode| *mode == wgpu::CompositeAlphaMode::Opaque)
+                .or_else(|| capabilities.alpha_modes.first().copied())
+                .unwrap_or(wgpu::CompositeAlphaMode::Opaque),
             view_formats: vec![],
         };
         surface.configure(&ctx.device, &config);
-        let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Switch present layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
+        let layout = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Switch present layout"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
                     },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-        let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Switch present pipeline layout"),
-            bind_group_layouts: &[&layout],
-            push_constant_ranges: &[],
-        });
-        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Switch present shader"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
-        let pipeline = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Switch present pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba8Unorm,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview: None,
-            cache: None,
-        });
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            });
+        let pipeline_layout = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("Switch present pipeline layout"),
+                bind_group_layouts: &[&layout],
+                push_constant_ranges: &[],
+            });
+        let shader = ctx
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Switch present shader"),
+                source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            });
+        let screen_pipeline = present_pipeline(
+            &ctx.device,
+            &pipeline_layout,
+            &shader,
+            format,
+            wgpu::BlendState::REPLACE,
+            "Switch screen pipeline",
+        );
+        let pointer_pipeline = present_pipeline(
+            &ctx.device,
+            &pipeline_layout,
+            &shader,
+            format,
+            wgpu::BlendState::ALPHA_BLENDING,
+            "Switch pointer pipeline",
+        );
         let pointer = ctx.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Switch pointer"),
             size: wgpu::Extent3d {
@@ -152,6 +222,10 @@ impl GpuPresenter {
             view_formats: &[],
         });
         let pixels = pointer_rgba();
+        let mut padded = [0u8; 24 * 256];
+        for (row, source) in pixels.chunks_exact(24 * 4).enumerate() {
+            padded[row * 256..row * 256 + source.len()].copy_from_slice(source);
+        }
         ctx.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &pointer,
@@ -159,10 +233,10 @@ impl GpuPresenter {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            &pixels,
+            &padded,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(24 * 4),
+                bytes_per_row: Some(256),
                 rows_per_image: Some(24),
             },
             wgpu::Extent3d {
@@ -173,17 +247,21 @@ impl GpuPresenter {
         );
         let sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Switch present sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let pointer_view = pointer.create_view(&Default::default());
         let pointer_bind = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Switch pointer bind group"),
             layout: &layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&pointer.create_view(&Default::default())),
+                    resource: wgpu::BindingResource::TextureView(&pointer_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -193,45 +271,81 @@ impl GpuPresenter {
         });
         Ok(Self {
             surface,
-            pipeline,
+            device: ctx.device.clone(),
+            queue: ctx.queue.clone(),
+            config,
+            screen_pipeline,
+            pointer_pipeline,
             layout,
-            pointer,
+            sampler,
+            screen_view: None,
+            screen_bind: None,
+            bound_screen: None,
+            _pointer: pointer,
+            _pointer_view: pointer_view,
             pointer_bind,
         })
+    }
+
+    pub fn requires_frame_pacing(&self) -> bool {
+        self.config.present_mode != wgpu::PresentMode::Fifo
     }
 
     pub fn present(&mut self, engine: &Engine, cursor: (i64, i64)) -> Result<(), String> {
         let renderer = engine
             .wgpu_renderer()
             .ok_or_else(|| "wgpu renderer is unavailable".to_string())?;
-        let (_, _, _, texture) = renderer
+        let (screen_id, width, height, texture) = renderer
             .screen_target()
             .ok_or_else(|| "screen texture is unavailable".to_string())?;
-        let frame = self
-            .surface
-            .get_current_texture()
-            .map_err(|error| format!("acquire Switch frame failed: {error}"))?;
+        let size = NxWindow::size();
+        if size != (self.config.width, self.config.height) {
+            self.config.width = size.0;
+            self.config.height = size.1;
+            self.surface.configure(&self.device, &self.config);
+        }
+        if self.bound_screen != Some(screen_id) || self.screen_bind.is_none() {
+            let view = texture.create_view(&Default::default());
+            self.screen_bind = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Switch screen bind group"),
+                layout: &self.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            }));
+            self.screen_view = Some(view);
+            self.bound_screen = Some(screen_id);
+        }
+        let frame = match self.surface.get_current_texture() {
+            Ok(frame) => frame,
+            Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
+                self.surface.configure(&self.device, &self.config);
+                self.surface
+                    .get_current_texture()
+                    .map_err(|error| format!("reacquire Switch frame failed: {error}"))?
+            }
+            Err(wgpu::SurfaceError::Timeout) => return Ok(()),
+            Err(error) => return Err(format!("acquire Switch frame failed: {error}")),
+        };
         let target = frame.texture.create_view(&Default::default());
-        let screen = renderer.context().device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Switch screen bind group"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&renderer.context().device.create_sampler(&Default::default())),
-                },
-            ],
-        });
-        let mut encoder = renderer
-            .context()
+        let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("Switch present encoder"),
             });
+        let viewport = fit_viewport(
+            self.config.width,
+            self.config.height,
+            width.max(1),
+            height.max(1),
+        );
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Switch present pass"),
@@ -248,20 +362,61 @@ impl GpuPresenter {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &screen, &[]);
-            pass.set_viewport(160.0, 0.0, 960.0, 720.0, 0.0, 1.0);
-            pass.draw(0..3, 0..1);
-            let x = (160.0 + cursor.0 as f32 * 960.0 / 1023.0).clamp(0.0, 1240.0);
-            let y = (cursor.1 as f32 * 720.0 / 767.0).clamp(0.0, 680.0);
+            pass.set_pipeline(&self.screen_pipeline);
+            if let Some(screen) = &self.screen_bind {
+                pass.set_bind_group(0, screen, &[]);
+                pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
+                pass.draw(0..3, 0..1);
+            }
+            let pointer_size = self.config.height as f32 * 40.0 / 720.0;
+            let x = (viewport.0 + cursor.0 as f32 * viewport.2 / (width - 1).max(1) as f32)
+                .clamp(0.0, self.config.width as f32 - pointer_size);
+            let y = (viewport.1 + cursor.1 as f32 * viewport.3 / (height - 1).max(1) as f32)
+                .clamp(0.0, self.config.height as f32 - pointer_size);
+            pass.set_pipeline(&self.pointer_pipeline);
             pass.set_bind_group(0, &self.pointer_bind, &[]);
-            pass.set_viewport(x, y, 40.0, 40.0, 0.0, 1.0);
+            pass.set_viewport(x, y, pointer_size, pointer_size, 0.0, 1.0);
             pass.draw(0..3, 0..1);
         }
-        renderer.context().queue.submit([encoder.finish()]);
+        self.queue.submit([encoder.finish()]);
         frame.present();
         Ok(())
     }
+}
+
+fn present_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+    blend: wgpu::BlendState,
+    label: &str,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(blend),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview: None,
+        cache: None,
+    })
 }
 
 fn pointer_rgba() -> [u8; 24 * 24 * 4] {
