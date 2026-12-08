@@ -9,14 +9,16 @@ The first end-to-end porting milestone is working:
 - Rust/newlib + devkitA64 cross-compilation produces an installable Application at `dist/euphoria-switch.nsp`.
 - The NSP launches directly from the Switch HOME Menu. Game data can be bundled into RomFS or read from the SD card.
 - The soft backend runs the original YU-RIS 0.474 scripts, with integer optimizations for direct Normal blending.
-- SDL2 prefers an accelerated renderer and falls back to software rendering. Aspect-preserving linear interpolation and mild sharpening produce a centered 960×720 image in handheld mode and 1440×1080 in docked mode, without cropping or distortion.
+- SDL2 prefers an accelerated renderer and falls back to software rendering. Aspect-preserving linear interpolation produces a centered 960×720 image in handheld mode and 1440×1080 in docked mode, without cropping or distortion.
 - Joy-Con, keyboard, and touch input are supported, while pointer coordinates remain in the game's original logical resolution.
 - Game data is read from `sdmc:/switch/euphoria/game`, and save data is written to `sdmc:/switch/euphoria/save`.
-- An OFL-licensed Noto CJK font is bundled.
+- An OFL-licensed Noto CJK font is bundled with FreeType grayscale anti-aliasing.
+- SDL2 audio output supports 48 kHz stereo F32 PCM with bounded queue latency.
+- `translate.json` and GBK `ysbin/` localization overlays are loaded when present.
 - An animated loading screen shows a transparent keyhole icon, a breathing effect, and the Chinese text “游戏加载中” at the lower-right corner during engine initialization.
 - The desktop smoke test has executed 900 frames using real HD data and produced the expected screenshot.
 
-**Booting on Switch hardware has been confirmed.** Audio is still unavailable, performance work is ongoing, and extraction of the localization data embedded in the launcher is incomplete; the port is not yet fully playable. Every 300 frames, `sdmc:/switch/euphoria/runtime.txt` is updated with the active SDL renderer and average tick/render timings for hardware performance testing.
+**Booting on Switch hardware has been confirmed.** Audio output, controller behavior, and localization overlays still require hardware validation, and extraction of the localization data embedded in the launcher is incomplete. Performance work is ongoing. Every 300 frames, `sdmc:/switch/euphoria/runtime.txt` is updated with the active SDL renderer, average tick/render timings, boot time, and audio queue latency for hardware testing.
 
 ## Preparing game data
 

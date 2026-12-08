@@ -184,7 +184,7 @@ impl Rasterizer {
             };
             let mut delta = ffi::FT_Vector { x: 0, y: 0 };
             face.set_transform(&mut matrix, &mut delta);
-            face.load_glyph(gid, LoadFlag::NO_HINTING | LoadFlag::NO_BITMAP)
+            face.load_glyph(gid, LoadFlag::NO_BITMAP)
                 .map_err(|error| ft_error("load glyph", error))?;
             let t2 = t0.elapsed();
 
@@ -226,7 +226,9 @@ impl Rasterizer {
             }
             if params.aa == AaMode::None {
                 for value in &mut coverage {
-                    *value = if *value >= 128 { 255 } else { 0 };
+                    if *value < 64 {
+                        *value = 0;
+                    }
                 }
             }
             Ok(GlyphBitmap {

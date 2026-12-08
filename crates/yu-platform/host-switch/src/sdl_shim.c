@@ -8,14 +8,14 @@ typedef struct {
     SDL_Renderer *renderer;
     SDL_Texture *texture;
     SDL_Texture *pointer;
-    SDL_GameController *controller;
+    SDL_GameController *controllers[8];
+    int controller_count;
     SDL_Thread *loading_thread;
     SDL_atomic_t loading_stop;
     SDL_Texture *loading_icon;
     SDL_Texture *loading_text;
     int loading_text_width;
     int loading_text_height;
-    uint8_t *filtered;
     SDL_Rect viewport;
     int output_width;
     int output_height;
@@ -59,6 +59,25 @@ static int yu_axis(YuEvent *event, uint8_t axis, Sint16 value) {
         : value < 0 ? (float)value / 32768.0f : (float)value / 32767.0f;
     event->y = 0.0f;
     return 1;
+}
+
+static void yu_controller_added(YuSdlContext *ctx, int index) {
+    if (ctx->controller_count >= 8) return;
+    SDL_GameController *controller = SDL_GameControllerOpen(index);
+    if (controller) {
+        ctx->controllers[ctx->controller_count++] = controller;
+    }
+}
+
+static void yu_controller_removed(YuSdlContext *ctx, int index) {
+    for (int i = 0; i < ctx->controller_count; ++i) {
+        if (SDL_GameControllerGetAttached(ctx->controllers[i])) continue;
+        SDL_GameControllerClose(ctx->controllers[i]);
+        ctx->controllers[i] = ctx->controllers[--ctx->controller_count];
+        ctx->controllers[ctx->controller_count] = NULL;
+        return;
+    }
+    (void)index;
 }
 
 static float yu_map_coordinate(float value, int start, int size) {
@@ -206,7 +225,7 @@ int yu_sdl_start_loading(void *opaque, const uint8_t *icon, size_t icon_len,
 
 int yu_sdl_new(int width, int height, void **out) {
     *out = NULL;
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS | SDL_INIT_AUDIO) != 0) {
         return -1;
     }
     YuSdlContext *ctx = SDL_calloc(1, sizeof(*ctx));
@@ -240,17 +259,16 @@ int yu_sdl_new(int width, int height, void **out) {
         return -5;
     }
     SDL_SetTextureBlendMode(ctx->texture, SDL_BLENDMODE_NONE);
-    ctx->filtered = SDL_malloc((size_t)width * (size_t)height * 4);
-    if (!ctx->filtered) {
-        return -7;
-    }
     SDL_GetRendererOutputSize(ctx->renderer, &ctx->output_width, &ctx->output_height);
     ctx->viewport = (SDL_Rect){0, 0, ctx->output_width, ctx->output_height};
     ctx->pointer = yu_create_pointer(ctx->renderer);
     if (!ctx->pointer) {
         return -6;
     }
-    ctx->controller = SDL_GameControllerOpen(0);
+    int controllers = SDL_NumJoysticks();
+    for (int i = 0; i < controllers; ++i) {
+        yu_controller_added(ctx, i);
+    }
     SDL_ShowCursor(SDL_DISABLE);
     *out = ctx;
     return 0;
@@ -262,8 +280,8 @@ void yu_sdl_destroy(void *opaque) {
         return;
     }
     yu_sdl_stop_loading(ctx);
-    if (ctx->controller) {
-        SDL_GameControllerClose(ctx->controller);
+    for (int i = 0; i < ctx->controller_count; ++i) {
+        SDL_GameControllerClose(ctx->controllers[i]);
     }
     if (ctx->pointer) {
         SDL_DestroyTexture(ctx->pointer);
@@ -277,29 +295,8 @@ void yu_sdl_destroy(void *opaque) {
     if (ctx->window) {
         SDL_DestroyWindow(ctx->window);
     }
-    SDL_free(ctx->filtered);
     SDL_free(ctx);
     SDL_Quit();
-}
-
-static const uint8_t *yu_sharpen(YuSdlContext *ctx, const uint8_t *rgba) {
-    int width = ctx->width;
-    int height = ctx->height;
-    memcpy(ctx->filtered, rgba, (size_t)width * (size_t)height * 4);
-    for (int y = 1; y < height - 1; ++y) {
-        for (int x = 1; x < width - 1; ++x) {
-            size_t index = ((size_t)y * (size_t)width + (size_t)x) * 4;
-            for (int channel = 0; channel < 3; ++channel) {
-                int center = rgba[index + channel];
-                int neighbors = rgba[index - 4 + channel] + rgba[index + 4 + channel]
-                    + rgba[index - (size_t)width * 4 + channel]
-                    + rgba[index + (size_t)width * 4 + channel];
-                int value = (5 * center - neighbors + 2) / 4;
-                ctx->filtered[index + channel] = value < 0 ? 0 : value > 255 ? 255 : value;
-            }
-        }
-    }
-    return ctx->filtered;
 }
 
 int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_x, float pointer_y) {
@@ -308,8 +305,7 @@ int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_
     if (len != expected) {
         return -1;
     }
-    const uint8_t *filtered = yu_sharpen(ctx, rgba);
-    if (SDL_UpdateTexture(ctx->texture, NULL, filtered, ctx->width * 4) != 0) {
+    if (SDL_UpdateTexture(ctx->texture, NULL, rgba, ctx->width * 4) != 0) {
         return -2;
     }
     SDL_GetRendererOutputSize(ctx->renderer, &ctx->output_width, &ctx->output_height);
@@ -335,9 +331,9 @@ int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_
     }
     float px = ctx->viewport.x + pointer_x * ctx->viewport.w;
     float py = ctx->viewport.y + pointer_y * ctx->viewport.h;
-    if (px > ctx->output_width - 24) px = (float)(ctx->output_width - 24);
-    if (py > ctx->output_height - 24) py = (float)(ctx->output_height - 24);
-    SDL_Rect destination = {(int)px, (int)py, 24, 24};
+    if (px > ctx->output_width - 40) px = (float)(ctx->output_width - 40);
+    if (py > ctx->output_height - 40) py = (float)(ctx->output_height - 40);
+    SDL_Rect destination = {(int)px, (int)py, 40, 40};
     if (SDL_RenderCopy(ctx->renderer, ctx->pointer, NULL, &destination) != 0) {
         return -5;
     }
@@ -355,6 +351,12 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
         case SDL_QUIT:
             events[count].kind = 0;
             ++count;
+            break;
+        case SDL_CONTROLLERDEVICEADDED:
+            yu_controller_added(opaque, event.cdevice.which);
+            break;
+        case SDL_CONTROLLERDEVICEREMOVED:
+            yu_controller_removed(opaque, event.cdevice.which);
             break;
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_CONTROLLERBUTTONUP: {
@@ -425,6 +427,42 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
 
 const char *yu_sdl_error(void) {
     return SDL_GetError();
+}
+
+int yu_sdl_audio_open(SDL_AudioDeviceID *out) {
+    SDL_AudioSpec desired;
+    SDL_AudioSpec obtained;
+    SDL_memset(&desired, 0, sizeof(desired));
+    SDL_memset(&obtained, 0, sizeof(obtained));
+    desired.freq = 48000;
+    desired.format = AUDIO_F32SYS;
+    desired.channels = 2;
+    desired.samples = 1024;
+    SDL_AudioDeviceID device = SDL_OpenAudioDevice(NULL, 0, &desired, &obtained, 0);
+    if (device == 0) return -1;
+    if (obtained.freq != 48000 || obtained.format != AUDIO_F32SYS || obtained.channels != 2) {
+        SDL_CloseAudioDevice(device);
+        return -2;
+    }
+    SDL_PauseAudioDevice(device, 0);
+    *out = device;
+    return 0;
+}
+
+void yu_sdl_audio_close(SDL_AudioDeviceID device) {
+    SDL_CloseAudioDevice(device);
+}
+
+int yu_sdl_audio_queue(SDL_AudioDeviceID device, const float *samples, size_t bytes) {
+    return SDL_QueueAudio(device, samples, (Uint32)bytes);
+}
+
+void yu_sdl_audio_clear(SDL_AudioDeviceID device) {
+    SDL_ClearQueuedAudio(device);
+}
+
+Uint32 yu_sdl_audio_queued(SDL_AudioDeviceID device) {
+    return SDL_GetQueuedAudioSize(device);
 }
 
 const char *yu_sdl_renderer_name(void *opaque) {

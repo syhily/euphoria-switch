@@ -2839,6 +2839,24 @@ fn stage_reduce(
     }
 }
 
+fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4] {
+    if src_alpha == 0 {
+        return dst;
+    }
+    if src_alpha == 255 {
+        return src;
+    }
+    let a = u32::from(src_alpha);
+    let inv = 255 - a;
+    let channel = |s: u8, d: u8| ((u32::from(s) * a + u32::from(d) * inv + 127) / 255) as u8;
+    [
+        channel(src[0], dst[0]),
+        channel(src[1], dst[1]),
+        channel(src[2], dst[2]),
+        ((a * a + u32::from(dst[3]) * inv + 127) / 255) as u8,
+    ]
+}
+
 fn blend_pixel_with_stage(
     dst: [u8; 4],
     src: [u8; 4],
@@ -2847,6 +2865,9 @@ fn blend_pixel_with_stage(
     mode: BlendMode,
     shader_stage: bool,
 ) -> [u8; 4] {
+    if mode.engine_effective() == BlendMode::Normal {
+        return blend_normal_integer(dst, src, src_alpha);
+    }
     // D3D9 在浮点混合单元里做 `src*factor + dst*factor`,再按 rgba8 unorm
     // 四舍五入写回。J3 起按同一模型用 f64 复算(而不是分项整数取整):
     // 分项 `mul255` 与 GPU 的“先求和再取整”在淡入淡出区间会差 1 LSB,

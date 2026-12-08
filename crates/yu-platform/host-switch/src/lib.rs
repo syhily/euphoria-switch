@@ -1,8 +1,12 @@
 use std::path::Path;
 
 use yu_engine::engine::{Backend, Engine, EngineOptions, FontChoice};
+#[cfg(target_os = "horizon")]
+use yu_engine::engine::AudioOut;
 use yu_engine::project::Project;
 
+#[cfg(target_os = "horizon")]
+mod audio;
 #[cfg(target_os = "horizon")]
 mod sdl;
 
@@ -41,6 +45,13 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("创建存档目录 {} 失败: {error}", save_root.display()))?;
     let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    let localized_scripts = data_root.join("ysbin").is_dir();
+    let translation = data_root.join("translate.json");
+    let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
+        "gbk"
+    } else {
+        "original"
+    })?;
     let mut tuning = yu_render_core::RenderTuning::default();
     tuning.asset_cache_mb = 384;
     let options = EngineOptions {
@@ -52,6 +63,9 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
         save_root: Some(save_root.to_path_buf()),
         math3d_position_scale: Some(1.28),
         movie_backend: yu_rt::event::MovieBackend::Builtin,
+        patch,
+        script_key: Some([0x78, 0x1b, 0x73, 0x30]),
+        translate: translation.is_file().then_some(translation),
         tuning,
         local_time: yu_engine::host_clock::local_now(),
         ..EngineOptions::default()
@@ -73,18 +87,23 @@ pub fn run() -> Result<(), String> {
     let engine_result = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT));
     display.stop_loading();
     let mut engine = engine_result?;
+    let audio = audio::Audio::new()?;
+    engine.attach_audio(Box::new(audio.clone()));
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
+        audio.pump()?;
         display.present(&frame.surface)?;
         if engine.frame() % 300 == 0 {
             let _ = std::fs::write(
                 "sdmc:/switch/euphoria/runtime.txt",
                 format!(
-                    "renderer={renderer_name}\npresentation=1280x720\nframe={}\ntick_avg_ms={:.2}\nrender_avg_ms={:.2}\n",
+                    "renderer={renderer_name}\npresentation=1280x720\nframe={}\nboot_ms={:.2}\ntick_avg_ms={:.2}\nrender_avg_ms={:.2}\naudio_latency_ms={}\n",
                     engine.frame(),
+                    engine.boot_ms(),
                     engine.tick_avg_ms(),
-                    engine.render_avg_ms()
+                    engine.render_avg_ms(),
+                    audio.latency_ms()
                 ),
             );
         }

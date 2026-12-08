@@ -1844,6 +1844,7 @@ dependencies = [
  "yu-horizon",
  "yu-render-core",
  "yu-rt",
+ "yu-sound",
 ]
 
 [[package]]

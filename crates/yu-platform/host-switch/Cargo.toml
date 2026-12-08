@@ -17,6 +17,7 @@ yu-render-core = { path = "../../yu-render/core" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 yu-horizon = { path = "../horizon" }
+yu-sound = { path = "../../yu-sound" }
 
 [[bin]]
 name = "euphoria-switch"
