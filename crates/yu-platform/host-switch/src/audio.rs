@@ -106,7 +106,6 @@ impl AudioOut for Audio {
             .slot
             .lock()
             .unwrap_or_else(|error| error.into_inner()) = None;
-        self.inner.ring.discard_all();
     }
 
     fn latency_ms(&self) -> u32 {

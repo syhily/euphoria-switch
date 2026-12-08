@@ -48,7 +48,7 @@ impl SpscRing {
 
     pub(crate) fn discard_all(&self) {
         let written = self.written.load(Ordering::Acquire);
-        self.read.store(written, Ordering::Release);
+        self.read.fetch_max(written, Ordering::Release);
     }
 
     pub(crate) fn pop_into(&self, out: &mut [f32]) -> usize {
