@@ -2584,6 +2584,7 @@ mod tests {
             state.confined_path("../outside.sd").unwrap_err().code,
             code::PATH_ESCAPE
         );
+        #[cfg(windows)]
         assert_eq!(
             state.confined_path("C:\\abs.sd").unwrap_err().code,
             code::PATH_ESCAPE
@@ -2622,7 +2623,12 @@ mod tests {
         );
         // 绝对/盘符/UNC 形式会在 `join` 时替换 save 根,必须拒绝
         // (目标不存在时 canonicalize 兜底不执行,写盘会落到根外)。
-        for escape in ["C:/Windows/x.sd", "/etc/passwd", "//server/share/x.sd"] {
+        #[cfg(windows)]
+        assert_eq!(
+            state.confined_path("C:/Windows/x.sd").unwrap_err().code,
+            code::PATH_ESCAPE
+        );
+        for escape in ["/etc/passwd", "//server/share/x.sd"] {
             assert_eq!(
                 state.confined_path(escape).unwrap_err().code,
                 code::PATH_ESCAPE,
