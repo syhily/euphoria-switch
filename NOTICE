@@ -20,9 +20,8 @@ Euphoria Switch changes are maintained in the euphoria-switch project.
 This tree is based on NotFaceGUI/yuris-kernel at commit
 8b48cf1144b8d53d337f6a33f6401619007c1a8e.
 
-Third-party components remain under their own licenses. Build-time source
-archives are downloaded by switch/prepare-third-party.sh and retain their
-original license files.
+Third-party components remain under their own licenses. The vendored libc
+source retains its original license files.
 
 Switch newlib/libc adaptations are based on nx-mod/wotlk-nx at commit
 d26e8a59d121cc1c065c043ee409fef94ee627ae, under MIT OR Apache-2.0.

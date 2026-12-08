@@ -3,8 +3,9 @@
 /dist
 .DS_Store
 
-# 构建时下载的第三方源码；仅保留移植代码所需的许可文本
+# 第三方源码默认不入库；libc 的 Switch 移植在本仓库维护
 /third_party/*
+!/third_party/libc/
 !/third_party/LICENSE-APACHE
 !/third_party/LICENSE-MIT
 

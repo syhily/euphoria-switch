@@ -110,7 +110,8 @@ crates/yu-platform/host-switch SDL2 host, display, input, and C shim
 crates/yu-platform/horizon    Horizon getrandom backend
 switch/                       newlib target, dependency setup, and NRO/NSP build scripts
 patches/                      Minimal fixes for third-party source code
-third_party/                  Build-time source downloads (Git-ignored) and required licenses
+third_party/libc/             Maintained Rust libc crate with Switch Horizon fixes
+third_party/                  Other build-time source downloads and required licenses
 patch/                        Localized content and fonts that may be committed
 game/                         User-supplied game (local, Git-ignored)
 patch-source/                 Localization source programs (local, Git-ignored)
@@ -120,4 +121,4 @@ Only localization content under `patch/` may be committed: GBK `ysbin/` scripts,
 
 ## License
 
-The main project remains under **GPL-3.0-or-later**, matching `yuris-kernel`; see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Third-party components retain their respective licenses, and downloaded source archives retain their original license texts. The game and localization assets remain the property of their respective rights holders and are not relicensed by this project's open-source license.
+The main project remains under **GPL-3.0-or-later**, matching `yuris-kernel`; see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Third-party components retain their respective licenses, and vendored or downloaded third-party sources retain their original license texts. The game and localization assets remain the property of their respective rights holders and are not relicensed by this project's open-source license.
