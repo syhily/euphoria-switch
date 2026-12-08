@@ -1,4 +1,5 @@
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_image.h>
 #include <stdint.h>
 #include <stddef.h>
 
@@ -8,6 +9,12 @@ typedef struct {
     SDL_Texture *texture;
     SDL_Texture *pointer;
     SDL_GameController *controller;
+    SDL_Thread *loading_thread;
+    SDL_atomic_t loading_stop;
+    SDL_Texture *loading_icon;
+    SDL_Texture *loading_text;
+    int loading_text_width;
+    int loading_text_height;
     int width;
     int height;
 } YuSdlContext;
@@ -105,6 +112,83 @@ static SDL_Texture *yu_create_pointer(SDL_Renderer *renderer) {
     return texture;
 }
 
+static int yu_loading_main(void *opaque) {
+    YuSdlContext *ctx = opaque;
+    while (SDL_AtomicGet(&ctx->loading_stop) == 0) {
+        Uint32 ticks = SDL_GetTicks();
+        Uint32 phase = ticks % 1000;
+        Uint8 alpha = phase < 500 ? 140 + phase * 115 / 500 : 255 - (phase - 500) * 115 / 500;
+        SDL_SetRenderDrawColor(ctx->renderer, 8, 6, 12, 255);
+        SDL_RenderClear(ctx->renderer);
+        SDL_SetTextureAlphaMod(ctx->loading_icon, alpha);
+        SDL_Rect icon = {1152, 592, 96, 96};
+        SDL_RenderCopy(ctx->renderer, ctx->loading_icon, NULL, &icon);
+        SDL_Rect text = {
+            1152 - 40 - ctx->loading_text_width,
+            592 + (96 - ctx->loading_text_height) / 2,
+            ctx->loading_text_width,
+            ctx->loading_text_height
+        };
+        SDL_RenderCopy(ctx->renderer, ctx->loading_text, NULL, &text);
+        for (int i = 0; i < 3; ++i) {
+            Uint8 shade = (ticks / 300 + i) % 3 == 0 ? 242 : 80;
+            SDL_SetRenderDrawColor(ctx->renderer, shade, shade == 242 ? 222 : shade, shade == 242 ? 192 : shade, 255);
+            SDL_Rect dot = {text.x + ctx->loading_text_width + 6 + i * 9, text.y + 20, 4, 4};
+            SDL_RenderFillRect(ctx->renderer, &dot);
+        }
+        SDL_RenderPresent(ctx->renderer);
+        SDL_Delay(33);
+    }
+    return 0;
+}
+
+void yu_sdl_stop_loading(void *opaque) {
+    YuSdlContext *ctx = opaque;
+    if (ctx->loading_thread) {
+        SDL_AtomicSet(&ctx->loading_stop, 1);
+        SDL_WaitThread(ctx->loading_thread, NULL);
+        ctx->loading_thread = NULL;
+    }
+    if (ctx->loading_icon) {
+        SDL_DestroyTexture(ctx->loading_icon);
+        ctx->loading_icon = NULL;
+    }
+    if (ctx->loading_text) {
+        SDL_DestroyTexture(ctx->loading_text);
+        ctx->loading_text = NULL;
+    }
+}
+
+int yu_sdl_start_loading(void *opaque, const uint8_t *icon, size_t icon_len,
+                         const uint8_t *text, size_t text_len, int text_width, int text_height) {
+    YuSdlContext *ctx = opaque;
+    if (ctx->loading_thread) return 0;
+    SDL_RWops *icon_rw = SDL_RWFromConstMem(icon, (int)icon_len);
+    SDL_RWops *text_rw = SDL_RWFromConstMem(text, (int)text_len);
+    if (!icon_rw || !text_rw) {
+        if (icon_rw) SDL_RWclose(icon_rw);
+        if (text_rw) SDL_RWclose(text_rw);
+        return -1;
+    }
+    ctx->loading_icon = IMG_LoadTexture_RW(ctx->renderer, icon_rw, 1);
+    ctx->loading_text = IMG_LoadTexture_RW(ctx->renderer, text_rw, 1);
+    if (!ctx->loading_icon || !ctx->loading_text) {
+        yu_sdl_stop_loading(ctx);
+        return -2;
+    }
+    SDL_SetTextureBlendMode(ctx->loading_icon, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureBlendMode(ctx->loading_text, SDL_BLENDMODE_BLEND);
+    ctx->loading_text_width = text_width;
+    ctx->loading_text_height = text_height;
+    SDL_AtomicSet(&ctx->loading_stop, 0);
+    ctx->loading_thread = SDL_CreateThread(yu_loading_main, "yu-loading", ctx);
+    if (!ctx->loading_thread) {
+        yu_sdl_stop_loading(ctx);
+        return -3;
+    }
+    return 0;
+}
+
 int yu_sdl_new(int width, int height, void **out) {
     *out = NULL;
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) != 0) {
@@ -156,6 +240,7 @@ void yu_sdl_destroy(void *opaque) {
     if (!ctx) {
         return;
     }
+    yu_sdl_stop_loading(ctx);
     if (ctx->controller) {
         SDL_GameControllerClose(ctx->controller);
     }
@@ -184,6 +269,7 @@ int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_
     if (SDL_UpdateTexture(ctx->texture, NULL, rgba, ctx->width * 4) != 0) {
         return -2;
     }
+    SDL_SetRenderDrawColor(ctx->renderer, 0, 0, 0, 255);
     if (SDL_RenderClear(ctx->renderer) != 0) {
         return -3;
     }

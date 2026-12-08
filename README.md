@@ -13,6 +13,7 @@ The first end-to-end porting milestone is working:
 - Joy-Con, keyboard, and touch input are supported, while pointer coordinates remain in the game's original logical resolution.
 - Game data is read from `sdmc:/switch/euphoria/game`, and save data is written to `sdmc:/switch/euphoria/save`.
 - An OFL-licensed Noto CJK font is bundled.
+- An animated loading screen shows a transparent keyhole icon, a breathing effect, and the Chinese text “游戏加载中” at the lower-right corner during engine initialization.
 - The desktop smoke test has executed 900 frames using real HD data and produced the expected screenshot.
 
 **Booting on Switch hardware has been confirmed.** Audio is still unavailable, performance work is ongoing, and extraction of the localization data embedded in the launcher is incomplete; the port is not yet fully playable. Every 300 frames, `sdmc:/switch/euphoria/runtime.txt` is updated with the active SDL renderer and average tick/render timings for hardware performance testing.

@@ -20,7 +20,7 @@ fn main() {
         "/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config".into()
     });
     let cflags = Command::new(&pkg_config)
-        .args(["--cflags", "sdl2"])
+        .args(["--cflags", "sdl2", "SDL2_image"])
         .output()
         .expect("pkg-config --cflags sdl2");
     assert!(cflags.status.success(), "SDL2 CFLAGS 查询失败");
@@ -46,7 +46,7 @@ fn main() {
     );
 
     let libs = Command::new(pkg_config)
-        .args(["--static", "--libs", "sdl2"])
+        .args(["--static", "--libs", "sdl2", "SDL2_image"])
         .output()
         .expect("pkg-config --static --libs sdl2");
     assert!(libs.status.success(), "SDL2 静态链接参数查询失败");

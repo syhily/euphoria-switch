@@ -4,6 +4,9 @@ use std::time::Instant;
 use yu_engine::engine::Engine;
 use yu_render_core::Surface;
 
+static LOADING_ICON: &[u8] = include_bytes!("../../../../switch/loading-keyhole.png");
+static LOADING_TEXT: &[u8] = include_bytes!("../../../../switch/loading-text.png");
+
 #[derive(Clone, Copy)]
 #[repr(C)]
 struct YuEvent {
@@ -28,6 +31,16 @@ unsafe extern "C" {
     fn yu_sdl_poll(ctx: *mut c_void, events: *mut YuEvent, capacity: usize) -> usize;
     fn yu_sdl_error() -> *const c_char;
     fn yu_sdl_renderer_name(ctx: *mut c_void) -> *const c_char;
+    fn yu_sdl_start_loading(
+        ctx: *mut c_void,
+        icon: *const u8,
+        icon_len: usize,
+        text: *const u8,
+        text_len: usize,
+        text_width: c_int,
+        text_height: c_int,
+    ) -> c_int;
+    fn yu_sdl_stop_loading(ctx: *mut c_void);
     fn yu_sdl_show_error(message: *const c_char);
 }
 
@@ -57,6 +70,29 @@ impl Display {
             right_stick: (0.0, 0.0),
             pointer_updated: Instant::now(),
         })
+    }
+
+    pub fn start_loading(&mut self) -> Result<(), String> {
+        let result = unsafe {
+            yu_sdl_start_loading(
+                self.ctx,
+                LOADING_ICON.as_ptr(),
+                LOADING_ICON.len(),
+                LOADING_TEXT.as_ptr(),
+                LOADING_TEXT.len(),
+                131,
+                30,
+            )
+        };
+        if result == 0 {
+            Ok(())
+        } else {
+            Err(last_error())
+        }
+    }
+
+    pub fn stop_loading(&mut self) {
+        unsafe { yu_sdl_stop_loading(self.ctx) };
     }
 
     pub fn renderer_name(&self) -> String {

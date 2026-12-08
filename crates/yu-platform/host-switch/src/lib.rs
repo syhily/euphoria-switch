@@ -69,7 +69,10 @@ pub fn run() -> Result<(), String> {
     };
     let mut display = sdl::Display::new(1024, 768)?;
     let renderer_name = display.renderer_name();
-    let mut engine = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT))?;
+    display.start_loading()?;
+    let engine_result = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT));
+    display.stop_loading();
+    let mut engine = engine_result?;
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
