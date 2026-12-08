@@ -14,6 +14,7 @@
 /patch-source/
 /local-game/
 /staging/
+/extracted/
 
 # 游戏运行数据不得入库；patch/ysbin/ 中的汉化脚本例外
 *.ypf

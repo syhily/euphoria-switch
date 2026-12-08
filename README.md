@@ -1,4 +1,4 @@
-# euphoria-switch
+# Euphoria HD (Switch Version)
 
 A native Nintendo Switch port of Euphoria HD, based on a source snapshot of `NotFaceGUI/yuris-kernel`. The upstream baseline is commit `8b48cf1144b8d53d337f6a33f6401619007c1a8e`. This repository does not retain the original project's Git history and uses `main` as its default branch.
 
@@ -69,12 +69,6 @@ You can also run the build directly in an `/opt/devkitpro` environment with devk
 ./switch/build.sh
 ```
 
-Before the first build, or after cleaning the dependency directories, fetch the third-party sources. The Switch build script performs this step automatically:
-
-```bash
-./switch/prepare-third-party.sh
-```
-
 Desktop builds require FreeType development files discoverable through `pkg-config`.
 
 Run the standard Rust workspace checks with:
@@ -112,7 +106,7 @@ crates/yu-platform/host-switch SDL2 host, display, input, and C shim
 crates/yu-platform/horizon    Horizon getrandom backend
 switch/                       newlib target, dependency setup, and NRO/NSP build scripts
 third_party/libc/             Maintained Rust libc crate with Switch Horizon fixes
-third_party/                  Other build-time source downloads and required licenses
+third_party/                  Third-party license texts
 patch/                        Localized content and fonts that may be committed
 game/                         User-supplied game (local, Git-ignored)
 patch-source/                 Localization source programs (local, Git-ignored)
@@ -122,4 +116,4 @@ Only localization content under `patch/` may be committed: GBK `ysbin/` scripts,
 
 ## License
 
-The main project remains under **GPL-3.0-or-later**, matching `yuris-kernel`; see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Third-party components retain their respective licenses, and vendored or downloaded third-party sources retain their original license texts. The game and localization assets remain the property of their respective rights holders and are not relicensed by this project's open-source license.
+The main project remains under **GPL-3.0-or-later**, matching `yuris-kernel`; see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Third-party components retain their respective licenses, and vendored third-party sources retain their original license texts. The game and localization assets remain the property of their respective rights holders and are not relicensed by this project's open-source license.
