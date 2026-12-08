@@ -1,4 +1,5 @@
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::time::Instant;
 
 use yu_engine::engine::Engine;
 use yu_render_core::Surface;
@@ -17,7 +18,13 @@ struct YuEvent {
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
     fn yu_sdl_destroy(ctx: *mut c_void);
-    fn yu_sdl_present(ctx: *mut c_void, rgba: *const u8, len: usize) -> c_int;
+    fn yu_sdl_present(
+        ctx: *mut c_void,
+        rgba: *const u8,
+        len: usize,
+        pointer_x: f32,
+        pointer_y: f32,
+    ) -> c_int;
     fn yu_sdl_poll(ctx: *mut c_void, events: *mut YuEvent, capacity: usize) -> usize;
     fn yu_sdl_error() -> *const c_char;
     fn yu_sdl_renderer_name(ctx: *mut c_void) -> *const c_char;
@@ -30,6 +37,8 @@ pub struct Display {
     height: u32,
     quit: bool,
     cursor: (i64, i64),
+    right_stick: (f32, f32),
+    pointer_updated: Instant,
 }
 
 impl Display {
@@ -44,7 +53,9 @@ impl Display {
             width,
             height,
             quit: false,
-            cursor: (0, 0),
+            cursor: ((width / 2) as i64, (height / 2) as i64),
+            right_stick: (0.0, 0.0),
+            pointer_updated: Instant::now(),
         })
     }
 
@@ -83,18 +94,27 @@ impl Display {
                     );
                     engine.set_cursor(self.cursor.0, self.cursor.1);
                 }
-                3 | 4 => {
-                    let normalized = ((event.x + 1.0) * 0.5).clamp(0.0, 1.0);
-                    if event.kind == 3 {
-                        self.cursor.0 = (normalized * (self.width - 1) as f32) as i64;
-                    } else {
-                        self.cursor.1 = (normalized * (self.height - 1) as f32) as i64;
-                    }
-                    engine.set_cursor(self.cursor.0, self.cursor.1);
-                }
+                5 => self.right_stick.0 = event.x,
+                6 => self.right_stick.1 = event.y,
                 _ => {}
             }
         }
+        self.move_pointer(engine);
+    }
+
+    fn move_pointer(&mut self, engine: &mut Engine) {
+        let now = Instant::now();
+        let elapsed = now
+            .duration_since(self.pointer_updated)
+            .as_secs_f32()
+            .min(0.1);
+        self.pointer_updated = now;
+        let speed = 900.0;
+        let dx = self.right_stick.0 * self.right_stick.0.abs() * speed * elapsed;
+        let dy = self.right_stick.1 * self.right_stick.1.abs() * speed * elapsed;
+        self.cursor.0 = (self.cursor.0 + dx.round() as i64).clamp(0, self.width as i64 - 1);
+        self.cursor.1 = (self.cursor.1 + dy.round() as i64).clamp(0, self.height as i64 - 1);
+        engine.set_cursor(self.cursor.0, self.cursor.1);
     }
 
     pub fn present(&mut self, surface: &Surface) -> Result<(), String> {
@@ -104,7 +124,17 @@ impl Display {
                 surface.width, surface.height, self.width, self.height
             ));
         }
-        let result = unsafe { yu_sdl_present(self.ctx, surface.rgba.as_ptr(), surface.rgba.len()) };
+        let pointer_x = self.cursor.0 as f32 * 1279.0 / (self.width - 1) as f32;
+        let pointer_y = self.cursor.1 as f32 * 719.0 / (self.height - 1) as f32;
+        let result = unsafe {
+            yu_sdl_present(
+                self.ctx,
+                surface.rgba.as_ptr(),
+                surface.rgba.len(),
+                pointer_x,
+                pointer_y,
+            )
+        };
         if result == 0 {
             Ok(())
         } else {

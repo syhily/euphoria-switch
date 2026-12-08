@@ -99,7 +99,7 @@ sdmc:/switch/euphoria/game/
 
 NRO 是辅助调试产物，可放入 `sdmc:/switch/euphoria/` 并从 Homebrew Menu 启动；它使用 SD 卡游戏数据。`patch-source/` 只用于离线分析汉化，不是运行依赖。
 
-基本输入：A/触摸 = 左键，B = 右键，Start/Back = Esc，方向键 = 方向输入，肩键 = 滚轮，左摇杆 = 光标。
+基本输入：右摇杆 = 以可变速度移动可见指针，A/触摸 = 在指针位置左键点击，B = 右键，Start/Back = Esc，方向键 = 方向输入，肩键 = 滚轮。
 
 ## 源码目录
 

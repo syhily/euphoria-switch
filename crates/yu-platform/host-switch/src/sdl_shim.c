@@ -6,6 +6,7 @@ typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *texture;
+    SDL_Texture *pointer;
     SDL_GameController *controller;
     int width;
     int height;
@@ -39,15 +40,69 @@ static int yu_cursor(YuEvent *event, float x, float y) {
 }
 
 static int yu_axis(YuEvent *event, uint8_t axis, Sint16 value) {
-    if (value > -8000 && value < 8000) {
-        return 0;
-    }
     event->kind = axis;
     event->code = 0;
     event->value = 0;
-    event->x = value < 0 ? (float)value / 32768.0f : (float)value / 32767.0f;
+    event->x = value > -8000 && value < 8000
+        ? 0.0f
+        : value < 0 ? (float)value / 32768.0f : (float)value / 32767.0f;
     event->y = 0.0f;
     return 1;
+}
+
+static float yu_edge_distance2(float px, float py, float ax, float ay, float bx, float by) {
+    float dx = bx - ax;
+    float dy = by - ay;
+    float length2 = dx * dx + dy * dy;
+    float t = length2 > 0.0f ? ((px - ax) * dx + (py - ay) * dy) / length2 : 0.0f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    float ex = px - (ax + t * dx);
+    float ey = py - (ay + t * dy);
+    return ex * ex + ey * ey;
+}
+
+static SDL_Texture *yu_create_pointer(SDL_Renderer *renderer) {
+    static const float points[][2] = {
+        {1, 1}, {1, 20}, {7, 16}, {11, 23}, {15, 21}, {11, 13}, {19, 12}
+    };
+    const int count = (int)(sizeof(points) / sizeof(points[0]));
+    uint8_t pixels[24 * 24 * 4] = {0};
+    for (int y = 0; y < 24; ++y) {
+        for (int x = 0; x < 24; ++x) {
+            float px = (float)x + 0.5f;
+            float py = (float)y + 0.5f;
+            int inside = 0;
+            float edge = 10000.0f;
+            for (int i = 0, j = count - 1; i < count; j = i++) {
+                float ax = points[j][0];
+                float ay = points[j][1];
+                float bx = points[i][0];
+                float by = points[i][1];
+                if ((ay > py) != (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) {
+                    inside = !inside;
+                }
+                float distance = yu_edge_distance2(px, py, ax, ay, bx, by);
+                if (distance < edge) edge = distance;
+            }
+            if (!inside && edge > 1.0f) continue;
+            size_t index = ((size_t)y * 24 + (size_t)x) * 4;
+            uint8_t shade = edge <= 1.0f ? 24 : 248;
+            pixels[index] = shade;
+            pixels[index + 1] = shade;
+            pixels[index + 2] = shade;
+            pixels[index + 3] = 255;
+        }
+    }
+    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                                             SDL_TEXTUREACCESS_STATIC, 24, 24);
+    if (!texture) return NULL;
+    if (SDL_UpdateTexture(texture, NULL, pixels, 24 * 4) != 0) {
+        SDL_DestroyTexture(texture);
+        return NULL;
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    return texture;
 }
 
 int yu_sdl_new(int width, int height, void **out) {
@@ -86,6 +141,10 @@ int yu_sdl_new(int width, int height, void **out) {
         return -5;
     }
     SDL_SetTextureBlendMode(ctx->texture, SDL_BLENDMODE_NONE);
+    ctx->pointer = yu_create_pointer(ctx->renderer);
+    if (!ctx->pointer) {
+        return -6;
+    }
     ctx->controller = SDL_GameControllerOpen(0);
     SDL_ShowCursor(SDL_DISABLE);
     *out = ctx;
@@ -100,6 +159,9 @@ void yu_sdl_destroy(void *opaque) {
     if (ctx->controller) {
         SDL_GameControllerClose(ctx->controller);
     }
+    if (ctx->pointer) {
+        SDL_DestroyTexture(ctx->pointer);
+    }
     if (ctx->texture) {
         SDL_DestroyTexture(ctx->texture);
     }
@@ -113,7 +175,7 @@ void yu_sdl_destroy(void *opaque) {
     SDL_Quit();
 }
 
-int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len) {
+int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_x, float pointer_y) {
     YuSdlContext *ctx = opaque;
     const size_t expected = (size_t)ctx->width * (size_t)ctx->height * 4;
     if (len != expected) {
@@ -127,6 +189,12 @@ int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len) {
     }
     if (SDL_RenderCopy(ctx->renderer, ctx->texture, NULL, NULL) != 0) {
         return -4;
+    }
+    if (pointer_x > 1256.0f) pointer_x = 1256.0f;
+    if (pointer_y > 696.0f) pointer_y = 696.0f;
+    SDL_Rect destination = {(int)pointer_x, (int)pointer_y, 24, 24};
+    if (SDL_RenderCopy(ctx->renderer, ctx->pointer, NULL, &destination) != 0) {
+        return -5;
     }
     SDL_RenderPresent(ctx->renderer);
     return 0;
@@ -154,10 +222,10 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             break;
         }
         case SDL_CONTROLLERAXISMOTION:
-            if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
-                count += yu_axis(&events[count], 3, event.caxis.value);
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
-                count += yu_axis(&events[count], 4, event.caxis.value);
+            if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
+                count += yu_axis(&events[count], 5, event.caxis.value);
+            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+                count += yu_axis(&events[count], 6, event.caxis.value);
             }
             break;
         case SDL_KEYDOWN:
