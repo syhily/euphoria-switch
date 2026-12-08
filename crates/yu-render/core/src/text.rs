@@ -12,7 +12,7 @@
 //! # 证据
 //!
 //! - 单字覆盖 = GDI `CreateFontIndirectA`+`TextOutA` 8-bit mask
-//!   (REA `FUN_00445421`/`FUN_004450c0`);本实现用 `yu-font` 的 swash 覆盖,
+//!   (REA `FUN_00445421`/`FUN_004450c0`);本实现用 `yu-font` 的 FreeType 覆盖,
 //!   不宣称与 GDI 字节级一致(DIV-FONT-002)。
 //! - `DRAWMODE=0` 覆盖含透明像素,`1` 源合成(手册 `font/font.html`)。
 //! - 基线 = 单元顶边 + 字体 ascent(近似 GDI 的 `lfHeight` 单元,DIV-GFX-056)。
@@ -2543,11 +2543,7 @@ mod tests {
             }
         }
 
-        let mut text = TextComposer::new();
-        if !text.available() {
-            println!("SKIP layout_cache_incremental_matches_full_rebake: no system font");
-            return;
-        }
+        let mut text = noto_composer();
         let layer = LayerId::new(b"T".to_vec());
         let base = Texture {
             width: 48,
@@ -2655,11 +2651,7 @@ mod tests {
     fn draws_incremental_reports_dirty_rect_covering_changes() {
         use yu_gfx::TextStyle;
 
-        let mut text = TextComposer::new();
-        if !text.available() {
-            println!("SKIP draws_incremental_reports_dirty_rect_covering_changes: no system font");
-            return;
-        }
+        let mut text = noto_composer();
         let layer = LayerId::new(b"T".to_vec());
         let base = Texture {
             width: 64,
@@ -2737,14 +2729,20 @@ mod tests {
         );
     }
 
-    fn system_composer() -> Option<TextComposer> {
-        match FontSource::load_system_fonts() {
-            Ok(source) => Some(TextComposer::with_source(source)),
-            Err(diag) => {
-                println!("SKIP[text:host-font] {diag}");
-                None
-            }
-        }
+    fn noto_source() -> FontSource {
+        FontSource::from_bytes(
+            include_bytes!("../../../../patch/fonts/NotoSansCJKsc-Regular.otf").to_vec(),
+            yu_font::FaceOrigin::Embedded,
+        )
+        .expect("bundled Noto font")
+    }
+
+    fn noto_composer() -> TextComposer {
+        let source = noto_source();
+        let host = source.catalog()[0].name.clone();
+        let mut text = TextComposer::with_source(source);
+        text.set_default_font(Some(host));
+        text
     }
 
     fn cp932(text: &str) -> Vec<u8> {
@@ -2753,63 +2751,42 @@ mod tests {
             .expect("test font name encodes")
     }
 
-    /// 宿主默认字体:引擎默认名/空名映射到它;显式其它 family 仍然生效;
+    /// 宿主默认字体:默认名/空名映射到它,显式 family 仍然生效;
     /// 切换默认字体必须清掉旧的 face 解析缓存。
     #[test]
-    fn host_default_font_maps_engine_default_and_explicit_switch_wins() {
-        let Some(mut text) = system_composer() else {
-            return;
-        };
-        let (host, host_face, other, other_face, engine_names) = {
+    fn host_default_font_maps_defaults_and_invalidates_cache() {
+        let mut text = TextComposer::with_source(noto_source());
+        let (host, host_face) = {
             let source = text.renderer.as_ref().expect("source").source();
-            let catalog = source.catalog();
-            let engine_names: Vec<String> = catalog
-                .iter()
-                .filter(|e| source.is_engine_default_family(&e.name))
-                .map(|e| e.name.clone())
-                .collect();
-            let Some(host) = catalog
-                .iter()
-                .find(|e| !source.is_engine_default_family(&e.name))
-                .map(|e| e.name.clone())
-            else {
-                println!("SKIP[text:host-font] no non-engine-default family installed");
-                return;
-            };
-            let host_face = source
+            let host = source.catalog()[0].name.clone();
+            let face = source
                 .find_family_prefer(&host, yu_font::FaceOrigin::Embedded)
                 .expect("catalog face resolves");
-            let other = catalog
-                .iter()
-                .find(|e| e.name != host && !source.is_engine_default_family(&e.name))
-                .map(|e| (e.name.clone(), e.face));
-            (
-                host,
-                host_face,
-                other.as_ref().map(|(name, _)| name.clone()),
-                other.map(|(_, face)| face),
-                engine_names,
-            )
+            (host, face)
         };
 
-        // 先按脚本原语义解析一次,确保缓存中有旧结果。
+        // 先缓存一次失败解析;设置宿主默认字体必须使它失效。
         let engine_key = FaceKey::Name(cp932("ＭＳ ゴシック"));
-        let before = text.resolve_face(&engine_key).expect("engine default").0;
+        assert!(text.resolve_face(&engine_key).is_none());
+        assert!(text.faces.contains_key(&engine_key));
         text.set_default_font(Some(host.clone()));
         assert_eq!(text.default_font(), Some(host.as_str()));
+        assert!(!text.faces.contains_key(&engine_key));
         let after = text.resolve_face(&engine_key).expect("mapped default").0;
-        assert_eq!(after, host_face, "引擎默认名必须映射到宿主默认字体");
-        assert_ne!(before, after, "set_default_font 必须清掉旧的 face 缓存");
+        assert_eq!(after, host_face, "默认字体名必须映射到宿主默认字体");
 
-        // 空 NAME 同样是宿主默认。
         assert_eq!(
             text.resolve_face(&FaceKey::Name(Vec::new()))
                 .expect("empty name")
                 .0,
             host_face
         );
-        // 注入清单第一项是宿主默认;`FONT[NO=0]` 必须落到同一个 face
-        // (清单/NO 同序)。引擎默认条目已改名去重到这一项。
+        assert_eq!(
+            text.resolve_face(&FaceKey::Name(cp932(&host)))
+                .expect("explicit family")
+                .0,
+            host_face
+        );
         assert_eq!(
             text.resolve_face(&FaceKey::No(0))
                 .expect("host-default NO")
@@ -2817,17 +2794,6 @@ mod tests {
             host_face
         );
 
-        // 显式其它 family 不被默认字体短路(游戏内切换的语义基础)。
-        if let (Some(other), Some(other_face)) = (other, other_face) {
-            let key = FaceKey::Name(cp932(&other));
-            assert_eq!(
-                text.resolve_face(&key).expect("explicit family").0,
-                other_face,
-                "显式 family \"{other}\" 必须按原名解析"
-            );
-        }
-
-        // 清单:宿主默认第一项,引擎默认条目改名后去重。
         let host_bytes = cp932(&host);
         let catalog = text.catalog_cp932();
         assert_eq!(catalog.first(), Some(&host_bytes));
@@ -2836,17 +2802,7 @@ mod tests {
             1,
             "宿主默认名只能出现一次"
         );
-        // 引擎默认 family 的目录条目全部改名为宿主默认名:列表数据换成我们的。
-        for name in engine_names {
-            if name != host {
-                assert!(
-                    !catalog.contains(&cp932(&name)),
-                    "引擎默认条目 {name:?} 应已改名"
-                );
-            }
-        }
         assert_eq!(text.catalog_cp932(), catalog, "清单必须缓存且稳定");
-        // 逐项对拍:FONT[NO=n] 必须与 FONTINFO 清单第 n 项同 face。
         let names = text.catalog_cp932();
         let faces = text.catalog_faces.clone().expect("catalog faces");
         assert_eq!(names.len(), faces.len());
@@ -2866,9 +2822,7 @@ mod tests {
     /// 有一个选了也不生效的条目)。
     #[test]
     fn uninstalled_host_default_is_not_advertised() {
-        let Some(mut text) = system_composer() else {
-            return;
-        };
+        let mut text = noto_composer();
         let name = "Definitely-Not-Installed-Font-12345";
         text.set_default_font(Some(name.to_string()));
         assert_eq!(text.default_font(), Some(name));

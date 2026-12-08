@@ -63,7 +63,7 @@ EUPHORIA_BUNDLE_GAME=0 ./switch/docker-build.sh
 EUPHORIA_NSP=0 ./switch/docker-build.sh
 ```
 
-You can also run the build directly in an `/opt/devkitpro` environment with devkitA64, libnx, switch-tools, switch-sdl2, hacBrewPack, rsync, and Rust nightly-2026-11-25 installed:
+You can also run the build directly in an `/opt/devkitpro` environment with devkitA64, libnx, switch-tools, switch-sdl2, switch-freetype, hacBrewPack, rsync, and Rust nightly-2026-11-25 installed:
 
 ```bash
 ./switch/build.sh
@@ -74,6 +74,8 @@ Before the first build, or after cleaning the dependency directories, fetch the 
 ```bash
 ./switch/prepare-third-party.sh
 ```
+
+Desktop builds require FreeType development files discoverable through `pkg-config`.
 
 Run the standard Rust workspace checks with:
 
@@ -109,7 +111,6 @@ crates/yu-engine/              Shared engine assembly
 crates/yu-platform/host-switch SDL2 host, display, input, and C shim
 crates/yu-platform/horizon    Horizon getrandom backend
 switch/                       newlib target, dependency setup, and NRO/NSP build scripts
-patches/                      Minimal fixes for third-party source code
 third_party/libc/             Maintained Rust libc crate with Switch Horizon fixes
 third_party/                  Other build-time source downloads and required licenses
 patch/                        Localized content and fonts that may be committed

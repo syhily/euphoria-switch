@@ -1,6 +1,5 @@
 [workspace]
 resolver = "2"
-exclude = ["third_party/swash"]
 members = [
     "crates/yu-engine",
     "crates/yu-font",
@@ -30,7 +29,6 @@ license = "GPL-3.0-or-later"
 flate2 = "1"
 
 [patch.crates-io]
-swash = { path = "third_party/swash" }
 libc = { path = "third_party/libc" }
 
 [profile.release]

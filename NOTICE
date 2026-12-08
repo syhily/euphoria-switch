@@ -27,9 +27,10 @@ Switch newlib/libc adaptations are based on nx-mod/wotlk-nx at commit
 d26e8a59d121cc1c065c043ee409fef94ee627ae, under MIT OR Apache-2.0.
 See third_party/LICENSE-MIT and third_party/LICENSE-APACHE.
 
-The swash 0.2.10 source is obtained from crates.io and patched with
-patches/swash-0.2.10-outline.patch. It is licensed under MIT OR Apache-2.0;
-the downloaded source archive includes both license texts.
+The Switch build links against devkitPro's switch-freetype package.
+FreeType is distributed under the FreeType License; the packaged license text
+is copied to licenses/FreeType-FTL.txt in RomFS. The freetype-rs/freetype-sys
+Rust bindings are MIT licensed.
 
 switch/application.json is adapted from switchbrew/nx-hbloader hbl.json at
 commit 82b95122c5ae8dc059bf23893ba7623c72c86773 and uses the ISC license.

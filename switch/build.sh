@@ -52,6 +52,8 @@ mkdir -p "$ROMFS/licenses"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/third_party/LICENSE-APACHE" \
   "$ROOT/third_party/LICENSE-MIT" "$ROMFS/licenses/"
 cp "$ROOT/patch/fonts/OFL.txt" "$ROMFS/licenses/NotoSansCJKsc-OFL.txt"
+cp /opt/devkitpro/portlibs/switch/licenses/switch-freetype/FTL.TXT \
+  "$ROMFS/licenses/FreeType-FTL.txt"
 
 set -- -k "$KEYSET" --nologo --keygeneration=1 \
   --titleid="$TITLE_ID" \

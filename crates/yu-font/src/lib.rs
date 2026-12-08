@@ -5,7 +5,7 @@
 //!
 //! * font discovery/loading (`FontSource`, `FaceId`, engine default family
 //!   fallback);
-//! * glyph rasterization through swash into 8-bit coverage;
+//! * glyph rasterization through FreeType into 8-bit coverage;
 //! * the complete style pipeline (SX/SY, BOLD, ANTIALIASING, COLOR/COLOR2,
 //!   GRADATION, DRAWMODE, outline, shadow, ROTATION, italic, kerning);
 //! * a bounded deterministic glyph cache;

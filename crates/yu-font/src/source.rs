@@ -139,6 +139,8 @@ pub struct ResolvedFace {
     pub synthetic_italic: bool,
 }
 
+pub(crate) type SharedFaceData = Arc<dyn AsRef<[u8]> + Sync + Send>;
+
 /// A source-local face table.
 pub struct FontSource {
     db: fontdb::Database,
@@ -815,6 +817,14 @@ impl FontSource {
         face: FaceId,
         f: impl FnOnce(&[u8], u32) -> T,
     ) -> Result<T, Diag> {
+        let (bytes, index) = self.shared_face_data(face)?;
+        Ok(f(bytes.as_ref().as_ref(), index))
+    }
+
+    pub(crate) fn shared_face_data(
+        &self,
+        face: FaceId,
+    ) -> Result<(SharedFaceData, u32), Diag> {
         let r = self.record(face)?;
         if let Some(path) = &r.source_path {
             let cached = self
@@ -839,23 +849,23 @@ impl FontSource {
                     bytes
                 }
             };
-            return Ok(f(&bytes, r.index));
+            return Ok((bytes, r.index));
         }
-        self.db.with_face_data(r.db_id, f).ok_or_else(|| {
-            Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                .with_detail("fontdb could not expose face bytes")
-        })
+        match self.db.face_source(r.db_id) {
+            Some((fontdb::Source::Binary(bytes), index)) => Ok((bytes, index)),
+            _ => Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                .with_detail("fontdb could not expose face bytes")),
+        }
     }
 
     /// Glyph id for `ch`, or `None` when the face has no glyph.
     pub fn glyph_index(&self, face: FaceId, ch: char) -> Result<Option<u16>, Diag> {
         self.with_face_data(face, |bytes, index| {
-            let font = swash::FontRef::from_index(bytes, index as usize)?;
-            let gid = font.charmap().map(ch);
-            if gid == 0 && ch != '\0' {
-                None
+            let font = ttf_parser::Face::parse(bytes, index).ok()?;
+            if ch == '\0' {
+                Some(0)
             } else {
-                Some(gid)
+                font.glyph_index(ch).map(|gid| gid.0)
             }
         })
     }
@@ -879,11 +889,10 @@ impl FontSource {
             let Ok(bytes) = std::fs::read(path) else {
                 return false;
             };
-            let Some(font) = swash::FontRef::from_index(&bytes, record.index as usize) else {
+            let Ok(font) = ttf_parser::Face::parse(&bytes, record.index) else {
                 return false;
             };
-            let gid = font.charmap().map(ch);
-            return gid != 0 || ch == '\0';
+            return ch == '\0' || font.glyph_index(ch).is_some();
         }
         matches!(self.glyph_index(face, ch), Ok(Some(gid)) if gid != 0)
     }
@@ -894,20 +903,25 @@ impl FontSource {
             return Ok(0.0);
         }
         self.with_face_data(face, |bytes, index| {
-            let Some(font) = swash::FontRef::from_index(bytes, index as usize) else {
+            let Ok(font) = ttf_parser::Face::parse(bytes, index) else {
                 return 0.0;
             };
-            let scale = f32::from(sy);
-            let x_scale = f32::from(sx) / scale;
-            font.glyph_metrics(&[]).scale(scale).advance_width(gid) * x_scale
+            let units_per_em = f32::from(font.units_per_em());
+            if units_per_em == 0.0 {
+                return 0.0;
+            }
+            font.glyph_hor_advance(ttf_parser::GlyphId(gid))
+                .map_or(0.0, |advance| {
+                    f32::from(advance) * f32::from(sx) / units_per_em
+                })
         })
     }
 
     /// Font design units per em (0 when the face is unusable).
     pub fn units_per_em(&self, face: FaceId) -> Result<u16, Diag> {
         self.with_face_data(face, |bytes, index| {
-            swash::FontRef::from_index(bytes, index as usize)
-                .map(|f| f.metrics(&[]).units_per_em)
+            ttf_parser::Face::parse(bytes, index)
+                .map(|font| font.units_per_em())
                 .unwrap_or(0)
         })
     }
@@ -924,8 +938,15 @@ impl FontSource {
             return Ok(0.0);
         }
         self.with_face_data(face, |bytes, index| {
-            swash::FontRef::from_index(bytes, index as usize)
-                .map(|f| f.metrics(&[]).scale(f32::from(sy)).ascent)
+            ttf_parser::Face::parse(bytes, index)
+                .map(|font| {
+                    let units_per_em = font.units_per_em();
+                    if units_per_em == 0 {
+                        0.0
+                    } else {
+                        f32::from(font.ascender()) * f32::from(sy) / f32::from(units_per_em)
+                    }
+                })
                 .unwrap_or(0.0)
         })
     }
@@ -934,10 +955,10 @@ impl FontSource {
     /// Returns the kerning value in font units.
     pub fn kerning_units(&self, face: FaceId, left: u16, right: u16) -> Result<i16, Diag> {
         self.with_face_data(face, |bytes, index| {
-            let Some(font) = swash::FontRef::from_index(bytes, index as usize) else {
+            let Ok(font) = ttf_parser::Face::parse(bytes, index) else {
                 return 0;
             };
-            let Some(table) = font.table(swash::tag_from_bytes(b"kern")) else {
+            let Some(table) = font.raw_face().table(ttf_parser::Tag::from_bytes(b"kern")) else {
                 return 0;
             };
             parse_kern_format0(table, left, right).unwrap_or(0)

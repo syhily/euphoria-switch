@@ -1,18 +1,23 @@
-//! Glyph rasterization through swash.
+//! Glyph rasterization through FreeType.
 //!
 //! Engine evidence: single characters are drawn with
 //! `CreateFontIndirectA` + `TextOutA` into an 8-bit DIB
 //! (`FUN_00445421` @ 0x445421, `FUN_004450c0` @ 0x4450c0). The engine therefore
 //! uses GDI's outline rasterizer and an 8-bit coverage mask; it does not use
-//! ClearType, `GetGlyphOutline`, `ExtTextOut` or `DrawText`. Our pure-Rust
-//! swash path reproduces the coverage model. Byte-exact GDI parity is not
-//! claimed (different rasterizer).
+//! ClearType, `GetGlyphOutline`, `ExtTextOut` or `DrawText`. FreeType reproduces
+//! the coverage model. Byte-exact GDI parity is not claimed.
 
+use std::borrow::Borrow;
+use std::collections::HashMap;
+
+use freetype::bitmap::PixelMode;
+use freetype::face::LoadFlag;
+use freetype::{ffi, Library, RenderMode};
 use yu_log::{Boundary, Diag};
 
 use crate::code;
 use crate::image::GlyphBitmap;
-use crate::source::{FontSource, ResolvedFace};
+use crate::source::{FaceId, FontSource, ResolvedFace, SharedFaceData};
 use crate::style::{AaMode, Italic};
 
 /// Inputs that affect base coverage only.
@@ -38,18 +43,26 @@ impl RasterParams {
     }
 }
 
-/// Reusable swash scale context.
+#[derive(Clone)]
+struct SharedBytes(SharedFaceData);
+
+impl Borrow<[u8]> for SharedBytes {
+    fn borrow(&self) -> &[u8] {
+        self.0.as_ref().as_ref()
+    }
+}
+
+type FtFace = freetype::Face<SharedBytes>;
+
+/// Reusable FreeType library and face cache.
 pub struct Rasterizer {
-    ctx: swash::scale::ScaleContext,
+    library: Result<Library, freetype::Error>,
+    faces: HashMap<FaceId, FtFace>,
     /// `(源 face, bold, italic 量化)` → 已解析 face。`resolve_style` 内部走
     /// fontdb 查询,逐字形调用会在大字库上累积成毫秒级;同参必同果,记一次。
-    style_memo: std::collections::HashMap<(crate::source::FaceId, bool, i16), ResolvedFace>,
+    style_memo: HashMap<(FaceId, bool, i16), ResolvedFace>,
     /// 缺字负缓存:`(解析后 face, char)` → 同一份 `Diag`。
-    ///
-    /// 缺字在字幕/NAME 列表里常常每帧重复出现;没有负缓存时每次都要
-    /// `with_face_data` + `FontRef::from_index` + charmap 查询 + `format!`。
-    /// 字体数据与解析结果在本进程内不变,命中直接克隆诊断即可。
-    missing_memo: std::collections::HashMap<(crate::source::FaceId, char), Diag>,
+    missing_memo: HashMap<(FaceId, char), Diag>,
     /// 逐字形阶段耗时 trace(宿主参数 `font_trace`;默认关)。
     trace: bool,
 }
@@ -68,9 +81,10 @@ impl Rasterizer {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            ctx: swash::scale::ScaleContext::new(),
-            style_memo: std::collections::HashMap::new(),
-            missing_memo: std::collections::HashMap::new(),
+            library: Library::init(),
+            faces: HashMap::new(),
+            style_memo: HashMap::new(),
+            missing_memo: HashMap::new(),
             trace: false,
         }
     }
@@ -78,6 +92,21 @@ impl Rasterizer {
     /// 显式开关逐字形 trace(宿主经 `EngineOptions.tuning.font_trace` 注入)。
     pub fn set_trace(&mut self, trace: bool) {
         self.trace = trace;
+    }
+
+    fn face(&mut self, source: &FontSource, face: FaceId) -> Result<&FtFace, Diag> {
+        if !self.faces.contains_key(&face) {
+            let (bytes, index) = source.shared_face_data(face)?;
+            let library = self
+                .library
+                .as_ref()
+                .map_err(|&error| ft_error("initialize FreeType", error))?;
+            let ft_face = library
+                .new_memory_face2(SharedBytes(bytes), index as isize)
+                .map_err(|error| ft_error("open face", error))?;
+            self.faces.insert(face, ft_face);
+        }
+        Ok(self.faces.get(&face).expect("face was inserted"))
     }
 
     /// Rasterize one character.
@@ -93,7 +122,7 @@ impl Rasterizer {
     pub fn rasterize(
         &mut self,
         source: &FontSource,
-        face: crate::source::FaceId,
+        face: FaceId,
         ch: char,
         params: RasterParams,
     ) -> Result<GlyphBitmap, Diag> {
@@ -108,7 +137,7 @@ impl Rasterizer {
             return Ok(GlyphBitmap::empty(0));
         }
         let style_key = (face, params.bold, params.italic.quantized());
-        let resolved: ResolvedFace = match self.style_memo.get(&style_key) {
+        let resolved = match self.style_memo.get(&style_key) {
             Some(hit) => *hit,
             None => {
                 let resolved = source.resolve_style(face, params.bold, params.italic)?;
@@ -116,117 +145,102 @@ impl Rasterizer {
                 resolved
             }
         };
-        let shear = if resolved.synthetic_italic {
-            params.italic.shear_tan()
-        } else {
-            0.0
-        };
-        let x_scale = f32::from(params.sx) / f32::from(params.sy);
-        let sy = f32::from(params.sy);
-        let aa = params.aa;
-
-        // 缺字负缓存命中:直接复用上次构造的诊断(与重新探测逐字节相同)。
         if let Some(diag) = self.missing_memo.get(&(resolved.face, ch)) {
             return Err(diag.clone());
         }
 
         let trace = self.trace;
         let t_total = std::time::Instant::now();
-        let result = source.with_face_data(resolved.face, |bytes, index| {
+        let result = (|| {
+            let face = self.face(source, resolved.face)?;
             let t0 = std::time::Instant::now();
-            let font = swash::FontRef::from_index(bytes, index as usize).ok_or_else(|| {
-                Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                    .with_detail("swash rejected the sfnt face")
-            })?;
+            let gid = if ch == '\0' {
+                0
+            } else {
+                face.get_char_index(ch as usize).ok_or_else(|| {
+                    Diag::recoverable(code::font::GLYPH_MISSING, Boundary::Data).with_detail(
+                        format!(
+                            "U+{:04X} has no glyph in face {}",
+                            ch as u32,
+                            resolved.face.index()
+                        ),
+                    )
+                })?
+            };
             let t1 = t0.elapsed();
-            let gid = font.charmap().map(ch);
-            let t1b = t0.elapsed();
-            if gid == 0 && ch != '\0' {
-                return Err(Diag::recoverable(code::font::GLYPH_MISSING, Boundary::Data)
-                    .with_detail(format!(
-                        "U+{:04X} has no glyph in face {}",
-                        ch as u32,
-                        resolved.face.index()
-                    )));
-            }
-            let metrics = font.glyph_metrics(&[]).scale(sy);
-            let advance_f = metrics.advance_width(gid) * x_scale;
-            let t1c = t0.elapsed();
-            // GDI/Wine faux bold:advance 额外 +1px(26.6 定点 = 256)。
-            let advance = (advance_f * 256.0).round() as i32
+
+            face.set_pixel_sizes(u32::from(params.sx), u32::from(params.sy))
+                .map_err(|error| ft_error("set pixel sizes", error))?;
+            let shear = if resolved.synthetic_italic {
+                params.italic.shear_tan()
+            } else {
+                0.0
+            };
+            let mut matrix = ffi::FT_Matrix {
+                xx: 0x1_0000,
+                xy: (shear * 65_536.0).round() as ffi::FT_Fixed,
+                yx: 0,
+                yy: 0x1_0000,
+            };
+            let mut delta = ffi::FT_Vector { x: 0, y: 0 };
+            face.set_transform(&mut matrix, &mut delta);
+            face.load_glyph(gid, LoadFlag::NO_HINTING | LoadFlag::NO_BITMAP)
+                .map_err(|error| ft_error("load glyph", error))?;
+            let t2 = t0.elapsed();
+
+            let linear_advance = face.glyph().linear_hori_advance();
+            let advance = ((linear_advance + 128) >> 8) as i32
                 + if resolved.synthetic_bold { 256 } else { 0 };
             if ch == '\0' {
                 return Ok(GlyphBitmap::empty(advance));
             }
-
-            let mut render = swash::scale::Render::new(&[swash::scale::Source::Outline]);
-            render
-                .format(swash::zeno::Format::Alpha)
-                .transform(Some(swash::zeno::Transform {
-                    xx: x_scale,
-                    xy: shear,
-                    yx: 0.0,
-                    yy: 1.0,
-                    x: 0.0,
-                    y: 0.0,
-                }));
-            // GDI/Wine 传入 `FT_Outline_Embolden(ppem/24)`,FreeType 内部
-            // 会把 strength 减半;swash 不减半,所以传 ppem/48 得到同样净扩量。
-            // swash 的多轮廓绕向 bug 已在 `third_party/swash` 修复。
-            if resolved.synthetic_bold {
-                render.embolden(sy / 48.0);
+            if resolved.synthetic_bold && face.glyph().outline().is_some() {
+                let slot = face.glyph();
+                let outline = &slot.raw().outline as *const ffi::FT_Outline as *mut ffi::FT_Outline;
+                let strength = ffi::FT_Pos::from(params.sy) * 64 / 24;
+                let error = unsafe { ffi::FT_Outline_Embolden(outline, strength) };
+                if error != ffi::FT_Err_Ok {
+                    return Err(ft_error("embolden glyph", error.into()));
+                }
             }
-            // ScaleContext 按字体字节地址+face 序号维护内部准备缓存:
-            // 同一 face 的第二次 builder 命中缓存,构建退化为微秒级。
-            let t2 = t0.elapsed();
-            let mut scaler = self.ctx.builder(font).size(sy).hint(false).build();
             let t3 = t0.elapsed();
-            let image = render.render(&mut scaler, gid);
+
+            let slot = face.glyph();
+            slot.render_glyph(RenderMode::Normal)
+                .map_err(|error| ft_error("render glyph", error))?;
+            let bitmap = slot.bitmap();
+            let (width, height, mut coverage) = copy_gray_bitmap(bitmap)?;
+            let bearing_x = slot.bitmap_left();
+            let bearing_y = slot.bitmap_top();
             let t4 = t0.elapsed();
             if trace {
                 log::trace!(
                     target: "yu-font",
-                    "[ft] ch={:#x} from_index={t1:?} charmap={:?} metrics={:?} build={:?} render={:?} total={:?}",
+                    "[ft] ch={:#x} charmap={t1:?} load={:?} embolden={:?} render={:?} total={:?}",
                     ch as u32,
-                    t1b - t1,
-                    t1c - t1b,
+                    t2 - t1,
                     t3 - t2,
                     t4 - t3,
                     t_total.elapsed()
                 );
             }
-            let Some(image) = image else {
-                // Whitespace and a few control glyphs have no outline.
-                return Ok(GlyphBitmap::empty(advance));
-            };
-            let p = image.placement;
-            let width = p.width;
-            let height = p.height;
-            let mut coverage = image.data;
-            if coverage.len() < (width as usize) * (height as usize) {
-                return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                    .with_detail("swash returned a truncated coverage mask"));
-            }
-            coverage.truncate((width as usize) * (height as usize));
-            if aa == AaMode::None {
-                for v in &mut coverage {
-                    *v = if *v >= 128 { 255 } else { 0 };
+            if params.aa == AaMode::None {
+                for value in &mut coverage {
+                    *value = if *value >= 128 { 255 } else { 0 };
                 }
             }
             Ok(GlyphBitmap {
                 width,
                 height,
-                bearing_x: p.left,
-                bearing_y: p.top,
+                bearing_x,
+                bearing_y,
                 advance,
                 coverage,
             })
-        });
+        })();
         match result {
-            Ok(inner) => inner,
+            Ok(bitmap) => Ok(bitmap),
             Err(diag) => {
-                // 只缓存"该 face 无此字形"的负结果;face 数据/解析失败是
-                // 另一类错误,不能当作缺字缓存。
                 if diag.code == code::font::GLYPH_MISSING {
                     if self.missing_memo.len() >= MISSING_MEMO_CAP {
                         self.missing_memo.clear();
@@ -239,15 +253,93 @@ impl Rasterizer {
     }
 }
 
+fn ft_error(operation: &str, error: freetype::Error) -> Diag {
+    Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+        .with_detail(format!("FreeType failed to {operation}: {error:?}"))
+}
+
+fn copy_gray_bitmap(bitmap: freetype::Bitmap) -> Result<(u32, u32, Vec<u8>), Diag> {
+    if bitmap.pixel_mode().ok() != Some(PixelMode::Gray) {
+        return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+            .with_detail("FreeType returned a non-grayscale coverage mask"));
+    }
+    let width = bitmap.width();
+    let height = bitmap.rows();
+    let pitch = bitmap.pitch();
+    if width < 0 || height < 0 || pitch.unsigned_abs() < width as u32 {
+        return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+            .with_detail("FreeType returned invalid bitmap dimensions"));
+    }
+    if width == 0 || height == 0 {
+        return Ok((0, 0, Vec::new()));
+    }
+    let raw = bitmap.raw();
+    if raw.buffer.is_null() {
+        return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+            .with_detail("FreeType returned a null coverage buffer"));
+    }
+    let mut coverage = vec![0; width as usize * height as usize];
+    for y in 0..height as usize {
+        let src = unsafe {
+            std::slice::from_raw_parts(
+                raw.buffer.offset(y as isize * pitch as isize),
+                width as usize,
+            )
+        };
+        coverage[y * width as usize..(y + 1) * width as usize].copy_from_slice(src);
+    }
+    Ok((width as u32, height as u32, coverage))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    use crate::source::FaceOrigin;
+
     #[test]
     fn zero_size_draws_nothing_without_touching_font() {
-        // Constructing a source would need font bytes; this test only checks
-        // the early return contract through a dummy would-be call. The full
-        // path is covered by integration tests with a real system font.
         assert_eq!(RasterParams::new(0, 12).sx, 0);
+    }
+
+    #[test]
+    fn renders_cjk_outline_and_synthetic_bold() {
+        let source = FontSource::from_bytes(
+            include_bytes!("../../../patch/fonts/NotoSansCJKsc-Regular.otf").to_vec(),
+            FaceOrigin::Embedded,
+        )
+        .unwrap();
+        let face = source.face_by_no(0).unwrap();
+        let mut rasterizer = Rasterizer::new();
+        let regular = rasterizer
+            .rasterize(&source, face, '就', RasterParams::new(20, 20))
+            .unwrap();
+        let mut bold_params = RasterParams::new(20, 20);
+        bold_params.bold = true;
+        let bold = rasterizer
+            .rasterize(&source, face, '就', bold_params)
+            .unwrap();
+
+        assert_eq!(
+            regular.coverage.len(),
+            (regular.width * regular.height) as usize
+        );
+        assert!(regular.coverage.iter().any(|&value| value > 0));
+        assert!(regular
+            .coverage
+            .iter()
+            .any(|&value| value > 0 && value < 255));
+        assert!(bold.mass() > regular.mass());
+        assert_eq!(bold.advance, regular.advance + 256);
+
+        let space = rasterizer
+            .rasterize(&source, face, ' ', RasterParams::new(20, 20))
+            .unwrap();
+        assert!(space.is_empty());
+        assert!(space.advance > 0);
+        let nul = rasterizer
+            .rasterize(&source, face, '\0', RasterParams::new(20, 20))
+            .unwrap();
+        assert!(nul.is_empty());
     }
 }
