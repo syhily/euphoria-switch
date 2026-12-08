@@ -12,6 +12,8 @@ members = [
     "crates/yu-save",
     "crates/yu-vfs",
     "crates/yu-platform/host-disk",
+    "crates/yu-platform/host-switch",
+    "crates/yu-platform/horizon",
     "crates/yu-platform/movie-plmpeg",
     "crates/yu-platform/input",
     "crates/yu-render/core",
@@ -29,6 +31,7 @@ flate2 = "1"
 
 [patch.crates-io]
 swash = { path = "third_party/swash" }
+libc = { path = "third_party/libc" }
 
 [profile.release]
 opt-level = 3

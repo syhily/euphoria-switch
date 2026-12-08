@@ -2,7 +2,7 @@
 
 <!-- 本文件由 tools/release/gen_third_party_notices.py 生成，请勿手工编辑。 -->
 
-> 生成依据：`cargo metadata --locked`（`Cargo.lock` sha256 `9c7b9ec10323201ee9b4ad41831df97645357ab3efb460b2b92188d705a6e23b`）；第三方 crate 共 **187** 个。
+> 生成依据：`cargo metadata --locked`（`Cargo.lock` sha256 `2b9b12253847b23f0ed6a4ac1e4d0d731331096123216bcd9a0bece8226b5650`）；第三方 crate 共 **192** 个。
 >
 > 本项目自身代码以 **GPL-3.0-or-later** 发布，见 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE)。本文件随发行产物一并分发；许可证全文见 [`third_party/licenses/`](third_party/licenses/)。
 
@@ -13,6 +13,9 @@
 | swash（本地 fork） | `third_party/swash/` | Apache-2.0 OR MIT | `third_party/swash/LICENSE-APACHE`、`LICENSE-MIT` |
 | egui 默认字体（`epaint_default_fonts`） | crate 依赖 | OFL-1.1 AND Ubuntu-font-1.0 | `third_party/licenses/OFL-1.1.txt`、`third_party/licenses/Ubuntu-font-1.0.txt` |
 | libpng（`libpng-sys` vendored） | crate 依赖 | Libpng | `third_party/licenses/Libpng.txt` |
+| `libc`（nx-mod 的 64 位 Horizon 适配） | `third_party/libc/` | MIT OR Apache-2.0 | `third_party/libc/LICENSE-MIT`、`third_party/libc/LICENSE-APACHE` |
+| nx-mod newlib 目标与 Horizon 平台函数 | `switch/`、`crates/yu-platform/horizon/` | MIT OR Apache-2.0 | `third_party/LICENSE-MIT`、`third_party/LICENSE-APACHE` |
+| Noto Sans CJK SC | `patch/fonts/` | OFL-1.1 | `patch/fonts/OFL.txt` |
 
 ## 2. Rust crate 依赖清单
 
@@ -62,6 +65,8 @@
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | generic-array | 0.14.7 | MIT | https://github.com/fizyk20/generic-array.git |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
+| getrandom | 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | gif | 0.14.2 | MIT OR Apache-2.0 | https://github.com/image-rs/image-gif |
 | gl_generator | 0.14.0 | Apache-2.0 | https://github.com/brendanzab/gl-rs/ |
 | glow | 0.17.0 | MIT OR Apache-2.0 OR Zlib | https://github.com/grovesNL/glow |
@@ -81,7 +86,6 @@
 | khronos-egl | 6.0.0 | MIT/Apache-2.0 | https://github.com/timothee-haudebourg/khronos-egl |
 | khronos_api | 3.1.0 | Apache-2.0 | https://github.com/brendanzab/gl-rs/ |
 | lewton | 0.10.2 | MIT OR Apache-2.0 | https://github.com/RustAudio/lewton |
-| libc | 0.2.191 | MIT OR Apache-2.0 | https://github.com/rust-lang/libc |
 | libloading | 0.8.9 | ISC | https://github.com/nagisa/rust_libloading/ |
 | libm | 0.2.16 | MIT | https://github.com/rust-lang/compiler-builtins |
 | libpng-sys | 1.1.11 | Libpng | https://github.com/kornelski/rust-libpng-sys.git |
@@ -127,6 +131,7 @@
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
 | quick-error | 2.0.1 | MIT/Apache-2.0 | http://github.com/tailhook/quick-error |
 | quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
+| r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
 | range-alloc | 0.1.5 | MIT OR Apache-2.0 | https://github.com/gfx-rs/range-alloc |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | https://github.com/rust-windowing/raw-window-handle |
 | raw-window-metal | 1.1.0 | MIT OR Apache-2.0 | https://github.com/rust-windowing/raw-window-metal |
@@ -168,6 +173,8 @@
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-width |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 | https://github.com/mcgoo/vcpkg-rs |
 | version_check | 0.9.5 | MIT/Apache-2.0 | https://github.com/SergioBenitez/version_check |
+| wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/wasi |
+| wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/wasi-rs |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen |
 | wasm-bindgen-futures | 0.4.80 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures |
 | wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro |
@@ -197,6 +204,7 @@
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/wit-bindgen |
 | xml-rs | 0.8.29 | MIT | https://github.com/kornelski/xml-rs |
 | yazi | 0.2.2 | Apache-2.0 OR MIT | https://github.com/dfrg/yazi |
 | zeno | 0.3.3 | Apache-2.0 OR MIT | https://github.com/dfrg/zeno |
@@ -245,6 +253,8 @@
 - **futures-task 0.3.34** — Copyright (c) 2016 Alex Crichton；Copyright (c) 2017 The Tokio Authors
 - **futures-util 0.3.34** — Copyright (c) 2016 Alex Crichton；Copyright (c) 2017 The Tokio Authors
 - **generic-array 0.14.7** — Copyright (c) 2015 Bartłomiej Kamiński
+- **getrandom 0.2.17** — Copyright (c) 2018-2024 The rust-random Project Developers；Copyright (c) 2014 The Rust Project Developers
+- **getrandom 0.3.4** — Copyright (c) 2018-2025 The rust-random Project Developers；Copyright (c) 2014 The Rust Project Developers
 - **gif 0.14.2** — Copyright (c) 2015 nwin
 - **glutin_wgl_sys 0.6.1** — Copyright 2022 Kirill Chibisov
 - **gpu-allocator 0.28.0** — Copyright 2021 Traverse Research B.V.；Copyright (c) 2021 Traverse Research B.V.

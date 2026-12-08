@@ -1,0 +1,32 @@
+[package]
+name = "yu-host-switch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[features]
+default = ["desktop-smoke"]
+desktop-smoke = []
+
+[dependencies]
+log = "0.4"
+yu-engine = { path = "../../yu-engine" }
+yu-rt = { path = "../../yu-rt" }
+yu-render-core = { path = "../../yu-render/core" }
+
+[target.'cfg(target_os = "horizon")'.dependencies]
+yu-horizon = { path = "../horizon" }
+
+[[bin]]
+name = "euphoria-switch"
+path = "src/main.rs"
+
+[[bin]]
+name = "euphoria-smoke"
+path = "src/bin/smoke.rs"
+required-features = ["desktop-smoke"]
+
+[lib]
+name = "yu_host_switch"
+path = "src/lib.rs"

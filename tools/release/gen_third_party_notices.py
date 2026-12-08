@@ -124,6 +124,17 @@ def render(metadata: dict) -> str:
         "| libpng（`libpng-sys` vendored） | crate 依赖 | Libpng | "
         "`third_party/licenses/Libpng.txt` |"
     )
+    out.append(
+        "| `libc`（nx-mod 的 64 位 Horizon 适配） | `third_party/libc/` | MIT OR Apache-2.0 | "
+        "`third_party/libc/LICENSE-MIT`、`third_party/libc/LICENSE-APACHE` |"
+    )
+    out.append(
+        "| nx-mod newlib 目标与 Horizon 平台函数 | `switch/`、`crates/yu-platform/horizon/` | "
+        "MIT OR Apache-2.0 | `third_party/LICENSE-MIT`、`third_party/LICENSE-APACHE` |"
+    )
+    out.append(
+        "| Noto Sans CJK SC | `patch/fonts/` | OFL-1.1 | `patch/fonts/OFL.txt` |"
+    )
     out.append("")
     out.append("## 2. Rust crate 依赖清单")
     out.append("")

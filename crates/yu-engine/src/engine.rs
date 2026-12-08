@@ -12,10 +12,11 @@ use std::time::Instant;
 
 use crate::host_paths::{HostPathOverrides, PlatformHome as HostPlatformHome};
 use yu_backend_soft::{frame_has_drawable_output, SoftRenderer};
+#[cfg(not(target_os = "horizon"))]
 use yu_backend_wgpu::{DeviceOptions, GpuBackend, WgpuRenderer};
 use yu_gfx::{
-    json, probe_order_from_codes, probe_order_from_codes_v500, CompositorFrame, GfxConfig,
-    GfxHost, GfxState, Op, PassTarget, SizeU32, TextureRef, TextureSampler, Viewport,
+    json, probe_order_from_codes, probe_order_from_codes_v500, CompositorFrame, GfxConfig, GfxHost,
+    GfxState, Op, PassTarget, SizeU32, TextureRef, TextureSampler, Viewport,
 };
 use yu_render_core::{png, RenderPhases, RenderReport, Surface, TextureStore};
 use yu_rt::input::{InputFrame, InputTimeline};
@@ -184,7 +185,7 @@ pub enum Lifecycle {
     /// 种情形;这里把它们拆开是为了让宿主能区分"脚本明确要求退出进程"
     /// 与"主任务没了,已无内容可推进"。
     ///
-    /// 官方 0.495 的进程收尾链只取证到 `END` 分支(`[0x80152c]` + 
+    /// 官方 0.495 的进程收尾链只取证到 `END` 分支(`[0x80152c]` +
     /// `CreateProcessA`,REA 0x403e78);"主脚本走完"之后官方是否立即退出
     /// **未取证**,因此宿主可按需处理(Android 视为可退出:已无内容推进)。
     Finished,
@@ -222,7 +223,11 @@ impl Lifecycle {
     /// [`Lifecycle::is_terminal`] 判断关窗。
     #[must_use]
     pub const fn host_code(self) -> i32 {
-        if self.is_terminal() { 1 } else { 0 }
+        if self.is_terminal() {
+            1
+        } else {
+            0
+        }
     }
 }
 
@@ -275,9 +280,7 @@ impl CompatMode {
             "auto" => Ok(Self::Auto),
             "strict" => Ok(Self::Strict),
             "loose" => Ok(Self::Loose),
-            other => Err(format!(
-                "未知兼容模式 `{other}`(只接受 auto|strict|loose)"
-            )),
+            other => Err(format!("未知兼容模式 `{other}`(只接受 auto|strict|loose)")),
         }
     }
 
@@ -338,6 +341,7 @@ pub struct EngineOptions {
     /// `Some` = 直接用(宿主决定底层接口与回退顺序:Android 模拟器的
     /// gfxstream Vulkan 会在 `vkQueueSubmit` 内崩溃,需要由宿主选 GLES);
     /// `None` = 按 [`Self::gpu_backend`]/[`Self::gpu_adapter`] 在引擎内创建。
+    #[cfg(not(target_os = "horizon"))]
     pub gpu_context: Option<yu_backend_wgpu::GpuContext>,
     /// 宿主附加字体字节(跨平台注入口,见
     /// [`yu_render_core::TextComposer::add_font_bytes`])。无系统字体的目标
@@ -362,6 +366,7 @@ pub struct EngineOptions {
     ///
     /// 与 Android `RunConfig.gpu_backend` 同一份取值表
     /// ([`yu_backend_wgpu::GpuBackend`]);默认 `Auto`。
+    #[cfg(not(target_os = "horizon"))]
     pub gpu_backend: GpuBackend,
     /// 适配器名称子串(仅 `backend=wgpu` 且宿主未预建上下文时使用)。
     pub gpu_adapter: Option<String>,
@@ -418,6 +423,7 @@ impl Default for EngineOptions {
         Self {
             render: true,
             tuning: yu_render_core::RenderTuning::default(),
+            #[cfg(not(target_os = "horizon"))]
             gpu_backend: GpuBackend::Auto,
             gpu_adapter: None,
             backend: Backend::Soft,
@@ -433,6 +439,7 @@ impl Default for EngineOptions {
             reconcile: false,
             save_root: None,
             math3d_position_scale: None,
+            #[cfg(not(target_os = "horizon"))]
             gpu_context: None,
             font_bytes: Vec::new(),
             warm_text: false,
@@ -696,6 +703,7 @@ pub fn frame_total_to_diag(frame_diag: &yu_gfx::FrameDiag) -> yu_log::Diag {
 
 enum Renderer {
     Soft(SoftRenderer),
+    #[cfg(not(target_os = "horizon"))]
     Wgpu {
         renderer: Box<WgpuRenderer>,
         /// 首帧对账用的软后端;对账通过后释放。
@@ -709,7 +717,16 @@ impl Renderer {
     fn backend_name(&self) -> &'static str {
         match self {
             Renderer::Soft(_) => "soft",
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { .. } => "wgpu",
+        }
+    }
+
+    fn is_wgpu(&self) -> bool {
+        match self {
+            Renderer::Soft(_) => false,
+            #[cfg(not(target_os = "horizon"))]
+            Renderer::Wgpu { .. } => true,
         }
     }
 
@@ -720,6 +737,7 @@ impl Renderer {
     fn reset(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.reset(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -735,6 +753,7 @@ impl Renderer {
     fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
         match self {
             Renderer::Soft(renderer) => renderer.preload_assets(keys),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.preload_assets(keys),
         }
     }
@@ -743,6 +762,7 @@ impl Renderer {
     fn asset_cached(&self, key: &[u8]) -> bool {
         match self {
             Renderer::Soft(renderer) => renderer.asset_cached(key),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.asset_cached(key),
         }
     }
@@ -751,6 +771,7 @@ impl Renderer {
     fn prefetch_assets(&mut self, keys: &[Vec<u8>]) -> u64 {
         match self {
             Renderer::Soft(renderer) => renderer.prefetch_assets(keys),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.prefetch_assets(keys),
         }
     }
@@ -758,6 +779,7 @@ impl Renderer {
     fn prefetch_enabled(&self) -> bool {
         match self {
             Renderer::Soft(renderer) => renderer.prefetch_enabled(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.prefetch_enabled(),
         }
     }
@@ -769,6 +791,7 @@ impl Renderer {
     fn add_font_bytes(&mut self, bytes: &[Vec<u8>]) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().add_font_bytes(bytes),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -786,6 +809,7 @@ impl Renderer {
     pub fn warm_text(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.warm_text(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -802,6 +826,7 @@ impl Renderer {
     pub fn font_summary(&self) -> Option<&str> {
         match self {
             Renderer::Soft(renderer) => renderer.font_summary(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.font_summary(),
         }
     }
@@ -810,6 +835,7 @@ impl Renderer {
     fn force_font(&self) -> Option<&str> {
         match self {
             Renderer::Soft(renderer) => renderer.force_font(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.force_font(),
         }
     }
@@ -817,6 +843,7 @@ impl Renderer {
     fn set_force_font(&mut self, family: Option<String>) {
         match self {
             Renderer::Soft(renderer) => renderer.set_force_font(family),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.set_force_font(family),
         }
     }
@@ -824,6 +851,7 @@ impl Renderer {
     fn set_default_font(&mut self, family: Option<String>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_default_font(family),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -838,6 +866,7 @@ impl Renderer {
     fn host_default_cp932(&mut self) -> Option<Vec<u8>> {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().host_default_cp932(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.text_composer().host_default_cp932(),
         }
     }
@@ -845,7 +874,10 @@ impl Renderer {
     fn engine_default_names_cp932(&mut self) -> Vec<Vec<u8>> {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().engine_default_names_cp932(),
-            Renderer::Wgpu { renderer, .. } => renderer.text_composer().engine_default_names_cp932(),
+            #[cfg(not(target_os = "horizon"))]
+            Renderer::Wgpu { renderer, .. } => {
+                renderer.text_composer().engine_default_names_cp932()
+            }
         }
     }
 
@@ -853,6 +885,7 @@ impl Renderer {
     fn set_text_tunnel(&mut self, tunnel: Option<yu_format::text::TunnelTable>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_tunnel(tunnel),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -868,6 +901,7 @@ impl Renderer {
     fn set_text_transform(&mut self, transform: std::sync::Arc<yu_format::text::TextTransform>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_transform(Some(transform)),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -885,6 +919,7 @@ impl Renderer {
     fn textures_mut(&mut self) -> &mut TextureStore {
         match self {
             Renderer::Soft(renderer) => renderer.textures_mut(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.textures_mut(),
         }
     }
@@ -897,6 +932,7 @@ impl Renderer {
     fn font_families(&mut self) -> Vec<Vec<u8>> {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().catalog_cp932(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.text_composer().catalog_cp932(),
         }
     }
@@ -910,6 +946,7 @@ impl Renderer {
                 let out = renderer.render_frame(frame);
                 Ok((out.surface, Arc::new(out.report), None))
             }
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 renderer, check, ..
             } => {
@@ -1160,6 +1197,7 @@ impl Engine {
         );
         let mut renderer = match opts.backend {
             Backend::Soft => Renderer::Soft(SoftRenderer::new_with_tuning(store, opts.tuning)),
+            #[cfg(not(target_os = "horizon"))]
             Backend::Wgpu => {
                 // 宿主预建上下文优先(它知道该用 GLES 还是 Vulkan);
                 // 否则按 `EngineOptions.gpu_backend/gpu_adapter` 创建。
@@ -1195,9 +1233,14 @@ impl Engine {
                     configured,
                 }
             }
+            #[cfg(target_os = "horizon")]
+            Backend::Wgpu => {
+                return Err(Failure::runtime("Switch 构建仅支持 soft 后端"));
+            }
         };
         if let Some(bridge) = capture_bridge.as_mut() {
             match &renderer {
+                #[cfg(not(target_os = "horizon"))]
                 Renderer::Wgpu { renderer, .. } => {
                     bridge.set_source(renderer.snapshot_source());
                     bridge.set_eager(false);
@@ -1483,15 +1526,19 @@ impl Engine {
 
     /// wgpu 渲染器(仅 `--backend wgpu`)。桌面宿主用它复用同一个
     /// instance/device/queue 创建窗口 surface,避免第二个 GPU 设备。
+    #[cfg(not(target_os = "horizon"))]
     pub fn wgpu_renderer(&self) -> Option<&WgpuRenderer> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(renderer),
             Renderer::Soft(_) => None,
         }
     }
 
+    #[cfg(not(target_os = "horizon"))]
     pub fn wgpu_renderer_mut(&mut self) -> Option<&mut WgpuRenderer> {
         match &mut self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(renderer),
             Renderer::Soft(_) => None,
         }
@@ -1556,6 +1603,7 @@ impl Engine {
     /// GPU 资源计数 `(合成目标, 组离屏, 快照)`;soft 后端为 `None`。
     pub fn gpu_resource_counts(&self) -> Option<(usize, usize, usize)> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(renderer.resource_counts()),
             Renderer::Soft(_) => None,
         }
@@ -1564,6 +1612,7 @@ impl Engine {
     /// 全部 GPU 目标占用字节(诊断;soft 后端为 `None`)。
     pub fn target_bytes(&self) -> Option<usize> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(renderer.target_bytes()),
             Renderer::Soft(_) => None,
         }
@@ -1694,7 +1743,9 @@ impl Engine {
                         summary.copy_ops += 1;
                         copy_chain.push(format!(
                             "{:?}→{} {:?}",
-                            copy.source, copy.dest.display(), copy.kind
+                            copy.source,
+                            copy.dest.display(),
+                            copy.kind
                         ));
                         copy.dest.display()
                     }
@@ -1753,9 +1804,7 @@ impl Engine {
         summary.image_chain = image_chain;
         summary.copy_chain = copy_chain;
         summary.sprite_layers = sprite_layers;
-        let mut actions: Vec<(String, usize)> = image_actions
-            .into_iter()
-            .collect();
+        let mut actions: Vec<(String, usize)> = image_actions.into_iter().collect();
         actions.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         summary.image_actions = actions;
         if let Some(state) = &self.state {
@@ -1801,6 +1850,7 @@ impl Engine {
     /// 最近一帧的渲染阶段耗时(微秒;wgpu 后端;soft 为 `None`)。
     pub fn render_phases(&self) -> Option<RenderPhases> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(renderer.render_phases()),
             Renderer::Soft(_) => None,
         }
@@ -1811,6 +1861,7 @@ impl Engine {
     /// (默认关;不再把「没请求」报成 PENDING)。
     pub fn wgpu_reconciled(&self) -> Option<bool> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu {
                 check, configured, ..
             } => {
@@ -1826,6 +1877,7 @@ impl Engine {
     pub fn textures_cached(&self) -> usize {
         match &self.renderer {
             Renderer::Soft(r) => r.textures().cache_len(),
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.textures().cache_len(),
         }
     }
@@ -1834,6 +1886,7 @@ impl Engine {
     pub fn textures_decoded(&self) -> usize {
         match &self.renderer {
             Renderer::Soft(r) => r.textures().decoded_count() as usize,
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => renderer.textures().decoded_count() as usize,
         }
     }
@@ -1849,6 +1902,7 @@ impl Engine {
                 let store = r.textures();
                 (store.resident_bytes(), store.evicted_count())
             }
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => {
                 let store = renderer.textures();
                 (store.resident_bytes(), store.evicted_count())
@@ -2184,8 +2238,7 @@ impl Engine {
             }
             for draw in frame.text_draws.iter() {
                 let Some(image) = &draw.image else { continue };
-                if !self.renderer.asset_cached(&image.asset)
-                    && seen.insert(image.asset.as_slice())
+                if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice())
                 {
                     missing_assets.push(image.asset.clone());
                 }
@@ -2236,7 +2289,7 @@ impl Engine {
         // 只有 WGPU 跨帧持有图像加工表面，可确认并省略已执行前缀。
         // Soft 每帧从完整命令链重建；它自己缓存不可变的 COPY 快照。
         if let Some(state) = &self.state {
-            if rendered_now && matches!(&self.renderer, Renderer::Wgpu { .. }) {
+            if rendered_now && self.renderer.is_wgpu() {
                 state.borrow().commit_baked(&report.failed_targets);
             } else {
                 state.borrow().discard_baked();
@@ -2244,6 +2297,7 @@ impl Engine {
         }
         self.last_screen = screen;
         let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;
+        #[cfg(not(target_os = "horizon"))]
         if let Renderer::Wgpu { renderer, .. } = &self.renderer {
             renderer.refresh_snapshot_registry();
         }
@@ -2263,6 +2317,7 @@ impl Engine {
             let fresh = bridge.0.borrow_mut().observe(&frame);
             if !fresh.is_empty() {
                 match &mut self.renderer {
+                    #[cfg(not(target_os = "horizon"))]
                     Renderer::Wgpu { renderer, .. } => {
                         for id in fresh {
                             if let Some(surface) = renderer.read_snapshot(id) {
@@ -2602,10 +2657,8 @@ impl Engine {
     #[doc(hidden)]
     pub fn debug_var_int(&self, id: u16) -> Option<i64> {
         self.vm.as_ref().and_then(|vm| {
-            vm.store().scalar_int(yu_rt::value::VarRef::new(
-                yu_rt::value::VarSpace::At,
-                id,
-            ))
+            vm.store()
+                .scalar_int(yu_rt::value::VarRef::new(yu_rt::value::VarSpace::At, id))
         })
     }
 
@@ -2780,10 +2833,7 @@ impl Engine {
         // 音频主时钟必须在借用 `vm` 之前算:它要读 `self.sound`/`self.audio`。
         // 可听位置来自影片环读头 PTS(设备回调消费后前进),不是宿主报告的
         // 解码进度;暂停时冻结,不做墙钟外推。
-        let playing = self
-            .vm
-            .as_ref()
-            .is_some_and(|vm| vm.movie_state().playing);
+        let playing = self.vm.as_ref().is_some_and(|vm| vm.movie_state().playing);
         let av_clock = self.movie_audible_clock_ms(now_ms, playing);
         let Some(vm) = self.vm.as_mut() else {
             if let Some(state) = &state {
@@ -2830,8 +2880,16 @@ impl Engine {
         let (win_w, win_h) = (self.viewport.width as f64, self.viewport.height as f64);
         let (movie_w, movie_h) = media.map_or((win_w, win_h), |(w, h)| (w as f64, h as f64));
         // 缺省 SX/SY = 影片原始宽高 ⇒ 满屏(官方缺省值)。
-        let sx = if geometry.sx > 0.0 { geometry.sx } else { movie_w };
-        let sy = if geometry.sy > 0.0 { geometry.sy } else { movie_h };
+        let sx = if geometry.sx > 0.0 {
+            geometry.sx
+        } else {
+            movie_w
+        };
+        let sy = if geometry.sy > 0.0 {
+            geometry.sy
+        } else {
+            movie_h
+        };
         let width = (sx * win_w / movie_w.max(1.0)).round() as i64;
         let height = (sy * win_h / movie_h.max(1.0)).round() as i64;
         let rect = yu_gfx::RectI {
@@ -2840,10 +2898,12 @@ impl Engine {
             width: width.max(1),
             height: height.max(1),
         };
-        state.borrow_mut().set_movie_overlay(Some(yu_gfx::MovieOverlay {
-            asset: MOVIE_KEY.to_vec(),
-            rect,
-        }));
+        state
+            .borrow_mut()
+            .set_movie_overlay(Some(yu_gfx::MovieOverlay {
+                asset: MOVIE_KEY.to_vec(),
+                rect,
+            }));
         if let Some(spare) = spare_frame {
             if let Some(host) = vm.movie_host_mut() {
                 host.recycle_frame_buffer(spare);
@@ -2907,7 +2967,8 @@ impl Engine {
                         state.volume,
                         state.file.clone(),
                         // 后端标签是「哪条解码路径真的在跑」的唯一权威来源。
-                        vm.movie_host_mut().map_or("none", |host| host.backend_label()),
+                        vm.movie_host_mut()
+                            .map_or("none", |host| host.backend_label()),
                     )
                 };
                 // `take_audio` 会推进后端音频队列,必须每 tick 调,哪怕
@@ -2938,10 +2999,7 @@ impl Engine {
                 self.movie_clock = None;
             }
             Some(probe) => {
-                let changed = match (
-                    self.movie_audio_file.as_deref(),
-                    probe.file.as_deref(),
-                ) {
+                let changed = match (self.movie_audio_file.as_deref(), probe.file.as_deref()) {
                     (Some(old), Some(new)) => old != new,
                     (None, None) => false,
                     _ => true,
@@ -3510,6 +3568,7 @@ impl Engine {
         self.capture_bridge = capture_bridge;
         if let Some(bridge) = self.capture_bridge.as_mut() {
             match &self.renderer {
+                #[cfg(not(target_os = "horizon"))]
                 Renderer::Wgpu { renderer, .. } => {
                     bridge.set_source(renderer.snapshot_source());
                     bridge.set_eager(false);
@@ -3554,6 +3613,7 @@ impl Engine {
     /// `filter` 对层名做子串匹配(空 = 全部)。返回写出的文件数。
     ///
     /// 低频路径:逐层全量读回 GPU 纹理并同步等待,只在人工取证时调用。
+    #[cfg(not(target_os = "horizon"))]
     pub fn dump_layers(&mut self, dir: &std::path::Path, filter: &str) -> CliResult<usize> {
         let out_dir = dir.join("layers");
         std::fs::create_dir_all(&out_dir)
@@ -3593,6 +3653,7 @@ impl Engine {
     /// 诊断用:立绘基图是 `solid1x1`、像素靠加工链产出时,层表面一旦退化成
     /// 1×1(或极小),该层就"闪一下没了",而 `render_ms`/帧报告完全看不出来
     /// —— 它只是个画不出来的 1×1 quad。这里把真实尺寸暴露给宿主做逐帧判异。
+    #[cfg(not(target_os = "horizon"))]
     pub fn sprite_surface_sizes(&self) -> Vec<(String, u32, u32)> {
         let Renderer::Wgpu { renderer, .. } = &self.renderer else {
             return Vec::new();
@@ -3610,6 +3671,7 @@ impl Engine {
     /// 重采样次数、池占用、合成目标/离屏/快照、显存总量。
     pub fn render_resource_snapshot(&self) -> Option<String> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(renderer.resource_snapshot()),
             Renderer::Soft(_) => None,
         }
@@ -3617,7 +3679,8 @@ impl Engine {
 
     /// 冻结快照的**当前数量**(诊断;soft 后端为 `None`)。
     pub fn snapshot_count(&self) -> Option<usize> {
-        self.gpu_resource_counts().map(|(_, _, snapshots)| snapshots)
+        self.gpu_resource_counts()
+            .map(|(_, _, snapshots)| snapshots)
     }
 
     /// 流式呈现的屏幕纹理身份:`(代际 id, 宽, 高)`。
@@ -3632,8 +3695,10 @@ impl Engine {
     ///
     /// 队列提交顺序保证「上一提交的采样 < 下一提交的写入」,跨提交
     /// 采样安全。
+    #[cfg(not(target_os = "horizon"))]
     pub fn screen_texture(&self) -> Option<(u64, u32, u32, &wgpu::Texture)> {
         match &self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => {
                 let (id, w, h, texture) = renderer.screen_target()?;
                 Some((id, w, h, texture))
@@ -3646,6 +3711,7 @@ impl Engine {
     /// 是上一帧后缓冲;`--shot` 前先刷新,保证末帧精确)。
     pub fn refresh_screen_surface(&mut self) -> CliResult<()> {
         let fresh = match &mut self.renderer {
+            #[cfg(not(target_os = "horizon"))]
             Renderer::Wgpu { renderer, .. } => Some(
                 renderer
                     .read_screen_now()
@@ -3717,10 +3783,7 @@ impl SoundLoader for VfsSoundLoader {
 /// - 宿主选了别的 family **且显式 `--font-lock`**:尊重宿主(诊断用途);
 /// - 宿主选了别的 family 但没有锁:补丁字体仍优先——载体字只有它能解码,
 ///   `fonts/` 自动注入或旧配置不应把可读文本变成错形。
-fn apply_patch_font(
-    opts: &mut EngineOptions,
-    font: &crate::patch::PatchFont,
-) -> CliResult<()> {
+fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) -> CliResult<()> {
     let bytes = font.load()?;
     let family = yu_font::families_from_bytes(&bytes)
         .into_iter()
@@ -4092,9 +4155,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         vm.set_text_layer_probe(Some(Box::new(move |id: &[u8]| {
             // 命令执行期间宿主不应持有 gfx 借出;用 try_borrow 防御,
             // 冲突按“层不可解析”处理(官方错误路径),不 panic。
-            gfx.try_borrow()
-                .ok()
-                .and_then(|g| g.text_layer_surface(id))
+            gfx.try_borrow().ok().and_then(|g| g.text_layer_surface(id))
         })));
     }
     let mut gfx_host = GfxHost::new(state.clone());
@@ -4220,6 +4281,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     })
 }
 
+#[cfg(not(target_os = "horizon"))]
 fn compare_reports(soft: &RenderReport, wgpu: &RenderReport) -> Result<(), Failure> {
     let fields = [
         ("layers", soft.layers as i64, wgpu.layers as i64),
@@ -4278,6 +4340,7 @@ fn average(history: &VecDeque<f64>) -> f64 {
 /// `gpu_backend` 配置键走同一份);CLI 的 `--wgpu-backend/--wgpu-adapter`
 /// 与 Android JSON 都落到 [`EngineOptions::gpu_backend`]/[`EngineOptions::gpu_adapter`],
 /// 这里不再读环境变量。
+#[cfg(not(target_os = "horizon"))]
 fn device_options(opts: &EngineOptions) -> DeviceOptions {
     DeviceOptions {
         backends: opts.gpu_backend.backends(),
@@ -4441,9 +4504,15 @@ mod save_version_probe_tests {
             Some(0x138)
         );
         // CMP EAX, imm32。
-        assert_eq!(first_version_cmp(&[0x3D, 0xC0, 0x00, 0x00, 0x00]), Some(0x0C0));
+        assert_eq!(
+            first_version_cmp(&[0x3D, 0xC0, 0x00, 0x00, 0x00]),
+            Some(0x0C0)
+        );
         // 0 / 魔数自身不算版本。
-        assert_eq!(first_version_cmp(&[0x81, 0xFA, 0x00, 0x00, 0x00, 0x00]), None);
+        assert_eq!(
+            first_version_cmp(&[0x81, 0xFA, 0x00, 0x00, 0x00, 0x00]),
+            None
+        );
         assert_eq!(
             first_version_cmp(&[0x81, 0xFA, 0x59, 0x53, 0x53, 0x44]),
             None
@@ -4644,9 +4713,6 @@ mod patch_font_engine_tests {
         // `Auto` 首轮严格,失败后才宽松;`Strict` 保留旧行为。
         assert_eq!(CompatMode::Auto.checksum_policy(), ChecksumPolicy::Strict);
         assert_eq!(CompatMode::Loose.checksum_policy(), ChecksumPolicy::Loose);
-        assert_eq!(
-            CompatMode::Strict.checksum_policy(),
-            ChecksumPolicy::Strict
-        );
+        assert_eq!(CompatMode::Strict.checksum_policy(), ChecksumPolicy::Strict);
     }
 }
