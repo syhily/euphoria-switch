@@ -1922,7 +1922,9 @@ impl Engine {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_live_clock(Some(HostClock::new(now, now_ms)));
         }
-        self.tick_inner(now_ms, delta_ms)
+        let result = self.tick_inner(now_ms, delta_ms);
+        self.timeline.prune_before(self.frame);
+        result
     }
 
     /// 暂停/无客户端时调用：丢弃暂停期间的真实时间，恢复时不快进。
@@ -2220,11 +2222,14 @@ impl Engine {
         }
 
         let render_started = Instant::now();
-        // `--no-render`(安卓诊断):完全跳过渲染,复用上一帧的呈现面。
-        // 用途:把上屏链路从时序里摘掉,单独验证"卡顿是否由渲染抢 CPU 引起"。
-        // 首帧必须真渲染一次,否则后续没有可复用的三元组。
+        // `--no-render` 或视觉契约不变的静态帧复用上一呈现面,避免 AVG 等待
+        // 输入时反复合成同一批图层。首帧必须真渲染一次。
+        let unchanged = self
+            .last_frame
+            .as_ref()
+            .is_some_and(|previous| frame.same_output(previous));
         let (surface, report, screen, rendered_now) =
-            if self.opts.render || self.last_render_out.is_none() {
+            if (self.opts.render && !unchanged) || self.last_render_out.is_none() {
                 let out = self.renderer.render(&frame)?;
                 self.last_render_out = Some(out.clone());
                 (out.0, out.1, out.2, true)

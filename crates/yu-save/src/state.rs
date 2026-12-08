@@ -197,6 +197,13 @@ pub const MAX_MEM_SLOT_BYTES: u32 = 64 * 1024 * 1024;
 /// (`yu-engine::host_paths::script_text_bytes` 同口径);脚本再把这个
 /// 前缀拼上文件名交给 `FILEACT`。含中文/韩文的工程根在投影里变成 `?`,
 /// 与真实 Unicode 根不相等,必须先按投影匹配、再把相对部分接回真实根。
+fn has_absolute_root(path: &Path) -> bool {
+    path.is_absolute()
+        || ["save:/", "sdmc:/", "romfs:/"]
+            .iter()
+            .any(|prefix| path.as_os_str().as_encoded_bytes().starts_with(prefix.as_bytes()))
+}
+
 fn script_visible_root(root: &Path) -> PathBuf {
     use yu_format::Codec;
     let text = root.to_string_lossy().replace('\\', "/");
@@ -1822,7 +1829,7 @@ impl SaveState {
         }
         let raw = Path::new(name);
         // 绝对路径:只做越界校验(必须在 save 根内)。
-        if raw.is_absolute() {
+        if has_absolute_root(raw) {
             for comp in raw.components() {
                 if matches!(comp, std::path::Component::ParentDir) {
                     return Err(error::recoverable(
@@ -2575,6 +2582,15 @@ mod tests {
             .expect("reserve");
         state.flush("save00002.sd").expect("flush");
         assert_eq!(sd_version(&root.join("save00002.sd")), 0x138);
+    }
+
+    #[test]
+    fn fs_device_save_root_is_absolute() {
+        let state = SaveState::new("save:/", false);
+        assert_eq!(
+            state.confined_path("save:/save00001.sd").unwrap(),
+            PathBuf::from("save:/save00001.sd")
+        );
     }
 
     #[test]

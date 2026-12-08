@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use yu_engine::engine::Engine;
 
-use crate::input::{apply_axis_event, button_name, YuEvent};
+use crate::input::{apply_axis_event, button_name, host_action, HostAction, YuEvent};
 
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
@@ -70,6 +70,12 @@ impl Display {
             match event.kind {
                 0 => self.quit = true,
                 1 => {
+                    if event.value != 0 {
+                        if let Some(action) = host_action(event.code) {
+                            self.activate(action, engine);
+                            continue;
+                        }
+                    }
                     if let Some(button) = button_name(event.code) {
                         engine.set_input(button, event.value != 0);
                     }
@@ -87,6 +93,16 @@ impl Display {
         }
         self.move_pointer(engine);
         self.update_scroll(engine);
+    }
+
+    fn activate(&mut self, action: HostAction, engine: &mut Engine) {
+        let Some((x, y)) = button_center(engine, action) else {
+            return;
+        };
+        self.cursor = (x, y);
+        engine.set_cursor(x, y);
+        engine.set_input("MOUSE_L", true);
+        engine.set_input("MOUSE_L", false);
     }
 
     fn move_pointer(&mut self, engine: &mut Engine) {
@@ -127,6 +143,25 @@ impl Display {
             self.scroll_repeat = now + Duration::from_millis(180);
         }
     }
+}
+
+fn button_center(engine: &Engine, action: HostAction) -> Option<(i64, i64)> {
+    let frame = engine.last_frame()?;
+    frame
+        .layers
+        .iter()
+        .filter(|layer| layer.visible && layer.id.as_bytes().ends_with(action.button_id()))
+        .max_by_key(|layer| (layer.z, layer.seq))
+        .and_then(|layer| {
+            let size = layer.image_size().or_else(|| layer.group_size())?;
+            if size.width == 0 || size.height == 0 {
+                return None;
+            }
+            Some((
+                (layer.transform.x + f64::from(size.width) * 0.5).round() as i64,
+                (layer.transform.y + f64::from(size.height) * 0.5).round() as i64,
+            ))
+        })
 }
 
 impl Drop for Display {

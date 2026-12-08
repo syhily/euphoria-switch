@@ -357,7 +357,14 @@ impl InputTimeline {
 
     /// [`Self::effective`] 的共享版:命中时只克隆 `Rc`,供 `InputState` 持有快照。
     pub fn effective_shared(&self, frame: u64) -> Option<Rc<InputFrame>> {
-        self.frames.range(..=frame).next_back().map(|(_, f)| Rc::clone(f))
+        self.frames
+            .range(..=frame)
+            .next_back()
+            .map(|(_, f)| Rc::clone(f))
+    }
+
+    pub fn prune_before(&mut self, frame: u64) {
+        self.frames.retain(|at, _| *at >= frame);
     }
 
     pub fn len(&self) -> usize {
@@ -985,6 +992,19 @@ mod tests {
         let mut st = InputState::new();
         st.advance(0, &tl);
         assert!(st.any_counter() > 0);
+    }
+
+    #[test]
+    fn timeline_pruning_keeps_current_and_future_frames() {
+        let mut timeline = InputTimeline::new();
+        timeline.set(1, InputFrame::new(["MOUSE_L"]));
+        timeline.set(2, InputFrame::default());
+        timeline.set(3, InputFrame::new(["KEY_ENTER"]));
+        timeline.prune_before(2);
+        assert_eq!(timeline.len(), 2);
+        assert!(timeline.at(1).is_none());
+        assert!(timeline.at(2).is_some());
+        assert!(timeline.at(3).is_some());
     }
 
     #[test]

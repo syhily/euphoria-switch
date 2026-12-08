@@ -22,6 +22,35 @@ pub(crate) fn apply_axis_event(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HostAction {
+    SaveMenu,
+    LoadMenu,
+    Config,
+    QuickSave,
+}
+
+impl HostAction {
+    pub(crate) fn button_id(self) -> &'static [u8] {
+        match self {
+            Self::SaveMenu => b"/BTN.SAVE",
+            Self::LoadMenu => b"/BTN.LOAD",
+            Self::Config => b"/BTN.CONFIG",
+            Self::QuickSave => b"/BTN.QSAVE",
+        }
+    }
+}
+
+pub(crate) fn host_action(code: u8) -> Option<HostAction> {
+    match code {
+        16 => Some(HostAction::SaveMenu),
+        17 => Some(HostAction::LoadMenu),
+        18 => Some(HostAction::Config),
+        19 => Some(HostAction::QuickSave),
+        _ => None,
+    }
+}
+
 pub(crate) fn button_name(code: u8) -> Option<&'static str> {
     match code {
         1 | 13 => Some("MOUSE_L"),
@@ -42,7 +71,7 @@ pub(crate) fn button_name(code: u8) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_axis_event, button_name, YuEvent};
+    use super::{apply_axis_event, button_name, host_action, HostAction, YuEvent};
 
     #[test]
     fn left_stick_y_reads_transmitted_axis_value() {
@@ -67,5 +96,17 @@ mod tests {
     fn a_and_touch_map_to_left_click() {
         assert_eq!(button_name(1), Some("MOUSE_L"));
         assert_eq!(button_name(13), Some("MOUSE_L"));
+    }
+
+    #[test]
+    fn special_buttons_have_distinct_game_actions() {
+        assert_eq!(host_action(16), Some(HostAction::SaveMenu));
+        assert_eq!(host_action(17), Some(HostAction::LoadMenu));
+        assert_eq!(host_action(18), Some(HostAction::Config));
+        assert_eq!(host_action(19), Some(HostAction::QuickSave));
+        assert_ne!(
+            HostAction::SaveMenu.button_id(),
+            HostAction::QuickSave.button_id()
+        );
     }
 }

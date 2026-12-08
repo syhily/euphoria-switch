@@ -103,7 +103,8 @@ impl SaveFs for NativeSaveFs {
     }
 
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        std::fs::write(path, bytes)
+        std::fs::write(path, bytes)?;
+        commit_save_device()
     }
 
     fn list(&self, dir: &Path) -> io::Result<Vec<FsEntry>> {
@@ -129,19 +130,24 @@ impl SaveFs for NativeSaveFs {
     }
 
     fn copy(&self, from: &Path, to: &Path) -> io::Result<u64> {
-        std::fs::copy(from, to)
+        let copied = std::fs::copy(from, to)?;
+        commit_save_device()?;
+        Ok(copied)
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        std::fs::remove_file(path)
+        std::fs::remove_file(path)?;
+        commit_save_device()
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
-        std::fs::remove_dir(path)
+        std::fs::remove_dir(path)?;
+        commit_save_device()
     }
 
     fn create_dir_all(&self, path: &Path) -> io::Result<()> {
-        std::fs::create_dir_all(path)
+        std::fs::create_dir_all(path)?;
+        commit_save_device()
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -151,6 +157,18 @@ impl SaveFs for NativeSaveFs {
     fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
         path.canonicalize().ok()
     }
+}
+
+#[cfg(target_os = "horizon")]
+fn commit_save_device() -> io::Result<()> {
+    yu_horizon::commit_save_device().map_err(|result| {
+        io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}"))
+    })
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn commit_save_device() -> io::Result<()> {
+    Ok(())
 }
 
 #[cfg(test)]

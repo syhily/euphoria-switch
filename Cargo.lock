@@ -1926,6 +1926,7 @@ name = "yu-save"
 version = "0.5.9"
 dependencies = [
  "yu-format",
+ "yu-horizon",
  "yu-log",
  "yu-rt",
 ]

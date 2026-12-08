@@ -19,6 +19,8 @@ mod viewport;
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
 pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
 pub const SWITCH_SAVE_ROOT: &str = "save:/";
+#[cfg(target_os = "horizon")]
+const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
 static FONT: &[u8] = include_bytes!("../../../../patch/fonts/NotoSansCJKsc-Regular.otf");
 
@@ -63,6 +65,39 @@ impl SystemSave {
             Err(format!("挂载系统存档失败: 0x{result:08x}"))
         }
     }
+
+    fn migrate_legacy(&self) {
+        let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .any(|entry| entry.path().extension().is_some_and(|ext| ext == "sd"))
+            })
+            .unwrap_or(false);
+        if system_has_saves {
+            return;
+        }
+        let Ok(entries) = std::fs::read_dir(SWITCH_LEGACY_SAVE_ROOT) else {
+            return;
+        };
+        let mut copied = false;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !entry.file_type().is_ok_and(|kind| kind.is_file())
+                || path.extension().is_none_or(|ext| ext != "sd")
+            {
+                continue;
+            }
+            let destination = Path::new(SWITCH_SAVE_ROOT).join(entry.file_name());
+            copied |= std::fs::copy(path, destination).is_ok();
+        }
+        if copied {
+            unsafe extern "C" {
+                fn yu_save_commit() -> i32;
+            }
+            let _ = unsafe { yu_save_commit() };
+        }
+    }
 }
 
 #[cfg(target_os = "horizon")]
@@ -95,9 +130,17 @@ pub fn create_engine_with_gpu(
         "original"
     })?;
     let mut tuning = yu_render_core::RenderTuning::default();
+    tuning.prefetch = true;
+    tuning.prefetch_mb = 192;
     tuning.asset_cache_mb = 384;
+    tuning.snapshot_defer = true;
+    tuning.bilinear_scale = true;
     let options = EngineOptions {
-        backend: Backend::Wgpu,
+        backend: if cfg!(target_os = "horizon") {
+            Backend::Wgpu
+        } else {
+            Backend::Soft
+        },
         gpu_backend: yu_backend_wgpu::GpuBackend::Gl,
         gpu_context,
         font_bytes: vec![FONT.to_vec()],
@@ -125,7 +168,9 @@ pub fn create_engine_with_gpu(
 
 #[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
-    let _system_save = SystemSave::mount()?;
+    let system_save = SystemSave::mount()?;
+    system_save.migrate_legacy();
+    let _system_save = system_save;
     let romfs = RomFs::mount();
     let data_root = if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
         SWITCH_ROMFS_DATA_ROOT

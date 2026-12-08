@@ -53,6 +53,28 @@ static int yu_axis(YuEvent *event, uint8_t axis, Sint16 value) {
     return 1;
 }
 
+static void yu_axis_latest(YuEvent *events, size_t capacity, size_t *count,
+                           uint8_t axis, Sint16 value) {
+    for (size_t i = 0; i < *count; ++i) {
+        if (events[i].kind == axis) {
+            yu_axis(&events[i], axis, value);
+            return;
+        }
+    }
+    if (*count < capacity) *count += yu_axis(&events[*count], axis, value);
+}
+
+static void yu_cursor_latest(YuEvent *events, size_t capacity, size_t *count,
+                             float x, float y) {
+    for (size_t i = 0; i < *count; ++i) {
+        if (events[i].kind == 2) {
+            yu_cursor(&events[i], x, y);
+            return;
+        }
+    }
+    if (*count < capacity) *count += yu_cursor(&events[*count], x, y);
+}
+
 static void yu_controller_added(YuSdlContext *ctx, int index) {
     if (ctx->controller_count >= 8) return;
     SDL_GameController *controller = SDL_GameControllerOpen(index);
@@ -81,7 +103,7 @@ static float yu_map_coordinate(float value, int start, int size) {
 }
 
 static void yu_poll_controllers(YuSdlContext *ctx, YuEvent *events, size_t capacity, size_t *count) {
-    static const uint8_t codes[] = {1, 2, 3, 4, 6, 0, 5, 0, 0, 0, 15, 7, 8, 9, 10};
+    static const uint8_t codes[] = {1, 2, 16, 17, 6, 0, 18, 0, 0, 0, 19, 7, 8, 9, 10};
     for (int i = 0; i < ctx->controller_count; ++i) {
         SDL_GameController *controller = ctx->controllers[i];
         if (!SDL_GameControllerGetAttached(controller)) continue;
@@ -186,7 +208,27 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
     YuSdlContext *ctx = opaque;
     size_t count = 0;
     SDL_Event event;
-    while (count < capacity && SDL_PollEvent(&event)) {
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_CONTROLLERAXISMOTION) {
+            if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
+                yu_axis_latest(events, capacity, &count, 5, event.caxis.value);
+            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
+                yu_axis_latest(events, capacity, &count, 6, event.caxis.value);
+            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+                yu_axis_latest(events, capacity, &count, 7, event.caxis.value);
+            }
+            continue;
+        }
+        if (count >= capacity) {
+            if (event.type == SDL_CONTROLLERDEVICEADDED) {
+                yu_controller_added(ctx, event.cdevice.which);
+            } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
+                yu_controller_removed(ctx, event.cdevice.which);
+            } else if (event.type == SDL_QUIT && capacity > 0) {
+                events[0].kind = 0;
+            }
+            continue;
+        }
         events[count] = (YuEvent){0};
         switch (event.type) {
         case SDL_QUIT:
@@ -198,15 +240,6 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             break;
         case SDL_CONTROLLERDEVICEREMOVED:
             yu_controller_removed(opaque, event.cdevice.which);
-            break;
-        case SDL_CONTROLLERAXISMOTION:
-            if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
-                count += yu_axis(&events[count], 5, event.caxis.value);
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
-                count += yu_axis(&events[count], 6, event.caxis.value);
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
-                count += yu_axis(&events[count], 7, event.caxis.value);
-            }
             break;
         case SDL_KEYDOWN:
         case SDL_KEYUP: {
@@ -227,7 +260,7 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             YuSdlContext *ctx = opaque;
             float x = yu_map_coordinate((float)event.motion.x, ctx->viewport.x, ctx->viewport.w);
             float y = yu_map_coordinate((float)event.motion.y, ctx->viewport.y, ctx->viewport.h);
-            count += yu_cursor(&events[count], x, y);
+            yu_cursor_latest(events, capacity, &count, x, y);
             break;
         }
         case SDL_MOUSEBUTTONDOWN:

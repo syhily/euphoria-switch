@@ -24,3 +24,21 @@ mod horizon {
         Ok(())
     }
 }
+
+#[cfg(target_os = "horizon")]
+pub fn commit_save_device() -> Result<(), i32> {
+    unsafe extern "C" {
+        fn yu_save_commit() -> i32;
+    }
+    let result = unsafe { yu_save_commit() };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(result)
+    }
+}
+
+#[cfg(not(target_os = "horizon"))]
+pub fn commit_save_device() -> Result<(), i32> {
+    Ok(())
+}

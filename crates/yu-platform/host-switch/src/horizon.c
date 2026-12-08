@@ -63,6 +63,11 @@ int yu_save_mount(void) {
     return (int)fsdevMountSaveData("save", title_id, uid);
 }
 
+int yu_save_commit(void) {
+    return (int)fsdevCommitDevice("save");
+}
+
 void yu_save_unmount(void) {
+    fsdevCommitDevice("save");
     fsdevUnmountDevice("save");
 }

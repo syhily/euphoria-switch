@@ -111,7 +111,8 @@ impl AudioOut for Audio {
 
     fn latency_ms(&self) -> u32 {
         let frames = self.inner.ring.level() / CHANNELS;
-        (frames * 1000 / RATE as usize) as u32
+        let device_frames = DEVICE_FRAMES * 2;
+        ((frames + device_frames) * 1000 / RATE as usize) as u32
     }
 }
 

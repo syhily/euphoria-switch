@@ -349,6 +349,27 @@ pub struct CompositorFrame {
     pub screen_snapshots: BTreeMap<crate::layer::CopyId, std::sync::Arc<ScreenSnapshot>>,
 }
 
+impl CompositorFrame {
+    pub fn same_output(&self, other: &Self) -> bool {
+        self.viewport == other.viewport
+            && self.dx_mode == other.dx_mode
+            && self.clear == other.clear
+            && self.color_space == other.color_space
+            && self.filter == other.filter
+            && self.image_probe_order == other.image_probe_order
+            && self.windows == other.windows
+            && self.layers == other.layers
+            && self.active_layers == other.active_layers
+            && self.passes == other.passes
+            && self.image_prefixes == other.image_prefixes
+            && self.text == other.text
+            && self.text_layout == other.text_layout
+            && self.text_draws == other.text_draws
+            && self.text_revisions == other.text_revisions
+            && self.screen_snapshots == other.screen_snapshots
+    }
+}
+
 /// 命令时刻的主窗口屏幕快照(见 `CompositorFrame::screen_snapshots`)。
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSnapshot {
@@ -455,6 +476,16 @@ mod tests {
             legacy,
             vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]
         );
+    }
+
+    #[test]
+    fn output_comparison_ignores_only_the_frame_number() {
+        let first = CompositorFrame::new(1, Viewport::new(1024, 768));
+        let mut next = first.clone();
+        next.frame = 2;
+        assert!(first.same_output(&next));
+        next.dx_mode = 1;
+        assert!(!first.same_output(&next));
     }
 
     /// 渲染侧码表必须与 `yu_format::image_ext`(VM 尺寸探测共用表)一致。

@@ -71,9 +71,12 @@ Saves use the Switch system SaveData interface, not a directory under `sdmc:/swi
 - Right stick up/down: scroll.
 - A: left-click at the current pointer position.
 - Touch: move the pointer to the touched position and left-click.
-- B: right-click.
-- R (hold): fast-forward.
-- Start/Back: Escape.
+- B: right-click/cancel.
+- X: open the save menu.
+- Y: open the load menu.
+- R: quick-save through the game's QSAVE button.
+- Plus: open settings through the game's CONFIG button.
+- Back: Escape.
 - D-pad: directional input.
 
 ## Development checks
