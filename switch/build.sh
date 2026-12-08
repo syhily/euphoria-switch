@@ -12,7 +12,7 @@ ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
 cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
 mkdir -p "$DIST"
-"$TOOLS/nacptool" --create "euphoria" "syhily" "0.1.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
+"$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "1.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
 "$TOOLS/elf2nro" "$ELF" "$DIST/euphoria-switch.nro" \
   --nacp="$DIST/euphoria-switch.nacp" \
   --icon="$ROOT/switch/icon.jpg"
