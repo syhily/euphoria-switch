@@ -19,6 +19,7 @@
 *.mpg
 *.wmv
 *.key
+*.keys
 /pac/
 /save/
 /ysbin/

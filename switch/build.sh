@@ -1,11 +1,83 @@
 #!/bin/sh
-set -e
+set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/switch/env.sh"
 cd "$ROOT"
+
+TITLE_ID=05E0F0A100000000
+TOOLS=${DEVKITPRO:-/opt/devkitpro}/tools/bin
+DIST="$ROOT/dist"
+BUILD="$ROOT/target/nsp"
+ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
+
 cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
-T=/opt/devkitpro/tools/bin
-mkdir -p "$ROOT/dist"
-$T/nacptool --create "euphoria" "syhily" "0.1.0" "$ROOT/dist/euphoria-switch.nacp"
-$T/elf2nro "$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf" "$ROOT/dist/euphoria-switch.nro" --nacp="$ROOT/dist/euphoria-switch.nacp"
-echo "$ROOT/dist/euphoria-switch.nro"
+mkdir -p "$DIST"
+"$TOOLS/nacptool" --create "euphoria" "syhily" "0.1.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
+"$TOOLS/elf2nro" "$ELF" "$DIST/euphoria-switch.nro" \
+  --nacp="$DIST/euphoria-switch.nacp" \
+  --icon="${DEVKITPRO:-/opt/devkitpro}/libnx/default_icon.jpg"
+
+if [ "${EUPHORIA_NSP:-1}" = 0 ]; then
+  printf '%s\n' "$DIST/euphoria-switch.nro"
+  exit 0
+fi
+
+KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
+if [ ! -r "$KEYSET" ]; then
+  printf '缺少 NSP 打包密钥。请设置 SWITCH_KEYSET 为自己主机导出的 prod.keys；仅构建 NRO 可设置 EUPHORIA_NSP=0。\n' >&2
+  exit 2
+fi
+
+rm -rf "$BUILD"
+mkdir -p "$BUILD/exefs" "$BUILD/control" "$BUILD/nca" "$BUILD/temp" "$BUILD/backup"
+"$TOOLS/elf2nso" "$ELF" "$BUILD/exefs/main"
+"$TOOLS/npdmtool" "$ROOT/switch/application.json" "$BUILD/exefs/main.npdm"
+cp "$DIST/euphoria-switch.nacp" "$BUILD/control/control.nacp"
+cp "${DEVKITPRO:-/opt/devkitpro}/libnx/default_icon.jpg" "$BUILD/control/icon_AmericanEnglish.dat"
+
+BUNDLE=${EUPHORIA_BUNDLE_GAME:-auto}
+case "$BUNDLE" in
+  auto)
+    if [ -d "$ROOT/game/pac" ]; then BUNDLE=1; else BUNDLE=0; fi
+    ;;
+  0|1) ;;
+  *)
+    printf 'EUPHORIA_BUNDLE_GAME 只接受 auto、0 或 1。\n' >&2
+    exit 2
+    ;;
+esac
+
+ROMFS="$BUILD/romfs"
+mkdir -p "$ROMFS/licenses"
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD-PARTY-NOTICES.md" "$ROMFS/licenses/"
+cp "$ROOT/switch/NX-HBLOADER-LICENSE" "$ROOT/switch/LIBNX-LICENSE" "$ROMFS/licenses/"
+cp "$ROOT/patch/fonts/OFL.txt" "$ROMFS/licenses/NotoSansCJKsc-OFL.txt"
+
+set -- -k "$KEYSET" --nologo --keygeneration=1 \
+  --titleid="$TITLE_ID" \
+  --nspdir="$DIST" --ncadir="$BUILD/nca" --tempdir="$BUILD/temp" --backupdir="$BUILD/backup" \
+  --exefsdir="$BUILD/exefs" --controldir="$BUILD/control" --romfsdir="$ROMFS"
+
+if [ "$BUNDLE" = 1 ]; then
+  if [ ! -d "$ROOT/game/pac" ]; then
+    printf 'EUPHORIA_BUNDLE_GAME=1 需要本地 game/pac 目录。\n' >&2
+    exit 2
+  fi
+  mkdir -p "$ROMFS/game/pac"
+  rsync -a --exclude='.DS_Store' --exclude='*.bak' "$ROOT/game/pac/" "$ROMFS/game/pac/"
+  for name in yscfg.dat yssfs.dat; do
+    if [ -f "$ROOT/game/$name" ]; then cp "$ROOT/game/$name" "$ROMFS/game/$name"; fi
+  done
+  if [ -d "$ROOT/patch/ysbin" ]; then
+    mkdir -p "$ROMFS/game/ysbin"
+    rsync -a "$ROOT/patch/ysbin/" "$ROMFS/game/ysbin/"
+  fi
+  if [ -f "$ROOT/patch/translate.json" ]; then
+    cp "$ROOT/patch/translate.json" "$ROMFS/game/translate.json"
+  fi
+fi
+
+hacbrewpack "$@"
+NSP_ID=$(printf '%s' "$TITLE_ID" | tr 'A-F' 'a-f')
+mv "$DIST/$NSP_ID.nsp" "$DIST/euphoria-switch.nsp"
+printf '%s\n%s\n' "$DIST/euphoria-switch.nro" "$DIST/euphoria-switch.nsp"

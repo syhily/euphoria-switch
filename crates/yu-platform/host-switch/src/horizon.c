@@ -22,3 +22,11 @@ int getrandom(void *buf, size_t buflen, unsigned int flags) {
     randomGet(buf, buflen);
     return (int)buflen;
 }
+
+int yu_romfs_init(void) {
+    return romfsInit();
+}
+
+void yu_romfs_exit(void) {
+    romfsExit();
+}

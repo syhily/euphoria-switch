@@ -7,9 +7,35 @@ use yu_engine::project::Project;
 mod sdl;
 
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
+pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
 pub const SWITCH_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
 static FONT: &[u8] = include_bytes!("../../../../patch/fonts/NotoSansCJKsc-Regular.otf");
+
+#[cfg(target_os = "horizon")]
+struct RomFs(bool);
+
+#[cfg(target_os = "horizon")]
+impl RomFs {
+    fn mount() -> Self {
+        unsafe extern "C" {
+            fn yu_romfs_init() -> i32;
+        }
+        Self(unsafe { yu_romfs_init() } == 0)
+    }
+}
+
+#[cfg(target_os = "horizon")]
+impl Drop for RomFs {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe extern "C" {
+                fn yu_romfs_exit();
+            }
+            unsafe { yu_romfs_exit() };
+        }
+    }
+}
 
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
@@ -35,8 +61,14 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
 
 #[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
+    let romfs = RomFs::mount();
+    let data_root = if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
+        SWITCH_ROMFS_DATA_ROOT
+    } else {
+        SWITCH_DATA_ROOT
+    };
     let mut display = sdl::Display::new(1024, 768)?;
-    let mut engine = create_engine(Path::new(SWITCH_DATA_ROOT), Path::new(SWITCH_SAVE_ROOT))?;
+    let mut engine = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT))?;
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
