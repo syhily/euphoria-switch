@@ -1,5 +1,7 @@
 FROM devkitpro/devkita64:20260219
 
+RUN dkp-pacman --noconfirm -S --needed deko3d
+
 ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:$PATH

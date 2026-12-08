@@ -206,10 +206,7 @@ impl ReadbackCache {
         let mut rgba = Vec::with_capacity((u64::from(width) * 4 * u64::from(height)) as usize);
         {
             let slice = buffer.slice(..);
-            let mapped = slice.get_mapped_range().map_err(|err| {
-                Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("区域读回缓冲范围无效: {err}"))
-            })?;
+            let mapped = slice.get_mapped_range();
             let unpadded_row = u64::from(width) * 4;
             for row in 0..height as usize {
                 let start = row * padded_row as usize;
@@ -345,10 +342,7 @@ impl ReadbackCache {
         };
         let surface = {
             let slice = buffer.slice(..);
-            let mapped = slice.get_mapped_range().map_err(|err| {
-                Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("读回缓冲范围无效: {err}"))
-            })?;
+            let mapped = slice.get_mapped_range();
             let unpadded_row = u64::from(width) * 4;
             let mut rgba = Vec::with_capacity((unpadded_row * u64::from(height)) as usize);
             for row in 0..height as usize {

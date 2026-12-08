@@ -6,8 +6,7 @@
 # 第三方源码默认不入库；libc 的 Switch 移植在本仓库维护
 /third_party/*
 !/third_party/libc/
-!/third_party/LICENSE-APACHE
-!/third_party/LICENSE-MIT
+!/third_party/wgpu-nx/
 
 # 用户自备的日文 HD、汉化源程序和构建目录，只在本地保留
 /game/

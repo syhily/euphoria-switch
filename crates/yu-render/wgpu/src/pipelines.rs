@@ -306,8 +306,8 @@ impl PipelineCache {
             .device
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("yu-backend-wgpu layout"),
-                bind_group_layouts: &[Some(&bind_group_layout)],
-                immediate_size: 0,
+                bind_group_layouts: &[&bind_group_layout],
+                push_constant_ranges: &[],
             });
         let transition_psc_shader = ctx
             .device
@@ -346,8 +346,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu transition pipeline layout"),
-                    bind_group_layouts: &[Some(&transition_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&transition_layout],
+                    push_constant_ranges: &[],
                 });
         let paint_shader = ctx
             .device
@@ -374,8 +374,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu paint pipeline layout"),
-                    bind_group_layouts: &[Some(&paint_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&paint_layout],
+                    push_constant_ranges: &[],
                 });
         // `CGACT[TRANSITION]` 的双源整数 lerp(GPU):两张纹理 + f。
         let lerp_shader = ctx
@@ -425,8 +425,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu lerp pipeline layout"),
-                    bind_group_layouts: &[Some(&lerp_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&lerp_layout],
+                    push_constant_ranges: &[],
                 });
         // `CGACT[MERGE]` 的 GPU 整数合成(两张纹理,无参数)。
         let layer_merge_shader = ctx
@@ -478,8 +478,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu merge pipeline layout"),
-                    bind_group_layouts: &[Some(&layer_merge_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&layer_merge_layout],
+                    push_constant_ranges: &[],
                 });
         // `CGACT[MERGE2/XOR/AND]`:两张纹理 + mode uniform。
         let composite_shader = ctx
@@ -511,8 +511,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu composite pipeline layout"),
-                    bind_group_layouts: &[Some(&composite_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&composite_layout],
+                    push_constant_ranges: &[],
                 });
         // 原地滤镜族:一张纹理 + 参数 uniform。
         let transform_shader = ctx
@@ -543,8 +543,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu transform pipeline layout"),
-                    bind_group_layouts: &[Some(&transform_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&transform_layout],
+                    push_constant_ranges: &[],
                 });
         let resample_shader = ctx
             .device
@@ -574,8 +574,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu resample pipeline layout"),
-                    bind_group_layouts: &[Some(&resample_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&resample_layout],
+                    push_constant_ranges: &[],
                 });
         let transition_anchor_shader = ctx
             .device
@@ -608,8 +608,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu transition anchored pipeline layout"),
-                    bind_group_layouts: &[Some(&transition_anchor_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&transition_anchor_layout],
+                    push_constant_ranges: &[],
                 });
         let samplers = [
             make_sampler(ctx, FilterKind::Point),
@@ -650,8 +650,8 @@ impl PipelineCache {
             ctx.device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("yu-backend-wgpu scale pipeline layout"),
-                    bind_group_layouts: &[Some(&scale_layout)],
-                    immediate_size: 0,
+                    bind_group_layouts: &[&scale_layout],
+                    push_constant_ranges: &[],
                 });
         Ok(Self {
             bind_group_layout,
@@ -762,7 +762,7 @@ impl PipelineCache {
                             constants: &constants,
                             ..Default::default()
                         },
-                        buffers: &[Some(wgpu::VertexBufferLayout {
+                        buffers: &[wgpu::VertexBufferLayout {
                             array_stride: Vertex::SIZE,
                             step_mode: wgpu::VertexStepMode::Vertex,
                             attributes: &[
@@ -782,7 +782,7 @@ impl PipelineCache {
                                     shader_location: 2,
                                 },
                             ],
-                        })],
+                        }],
                     },
                     primitive: wgpu::PrimitiveState {
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -808,7 +808,7 @@ impl PipelineCache {
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -867,7 +867,7 @@ impl PipelineCache {
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -927,7 +927,7 @@ impl PipelineCache {
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -1087,7 +1087,7 @@ impl PipelineCache {
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -1170,7 +1170,7 @@ impl PipelineCache {
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -1600,7 +1600,7 @@ impl PipelineCache {
                             },
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -1665,7 +1665,7 @@ impl PipelineCache {
                             constants: &constants,
                             ..Default::default()
                         },
-                        buffers: &[Some(wgpu::VertexBufferLayout {
+                        buffers: &[wgpu::VertexBufferLayout {
                             array_stride: Vertex::SIZE,
                             step_mode: wgpu::VertexStepMode::Vertex,
                             attributes: &[
@@ -1685,7 +1685,7 @@ impl PipelineCache {
                                     shader_location: 2,
                                 },
                             ],
-                        })],
+                        }],
                     },
                     primitive: primitive_state(),
                     depth_stencil: None,
@@ -1707,7 +1707,7 @@ impl PipelineCache {
                             },
                         })],
                     }),
-                    multiview_mask: None,
+                    multiview: None,
                     cache: None,
                 })
         })?;
@@ -1894,7 +1894,7 @@ fn fullscreen_pipeline(
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
-            multiview_mask: None,
+            multiview: None,
             cache: None,
         })
 }
@@ -1913,7 +1913,7 @@ fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {
         module: shader,
         entry_point: Some("vs_main"),
         compilation_options: wgpu::PipelineCompilationOptions::default(),
-        buffers: &[Some(wgpu::VertexBufferLayout {
+        buffers: &[wgpu::VertexBufferLayout {
             array_stride: Vertex::SIZE,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &[
@@ -1933,7 +1933,7 @@ fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {
                     shader_location: 2,
                 },
             ],
-        })],
+        }],
     }
 }
 
@@ -1962,7 +1962,7 @@ fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler {
         mag_filter: filter,
         min_filter: filter,
         // 引擎 MIP=-1(NONE);本后端不生成 mip,固定 LOD 0。
-        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+        mipmap_filter: wgpu::FilterMode::Nearest,
         lod_min_clamp: 0.0,
         lod_max_clamp: 0.0,
         compare: None,

@@ -21,6 +21,7 @@ struct YuEvent {
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
     fn yu_sdl_destroy(ctx: *mut c_void);
+    fn yu_sdl_release_video(ctx: *mut c_void);
     fn yu_sdl_present(
         ctx: *mut c_void,
         rgba: *const u8,
@@ -103,10 +104,18 @@ impl Display {
         unsafe { yu_sdl_stop_loading(self.ctx) };
     }
 
+    pub fn release_video(&mut self) {
+        unsafe { yu_sdl_release_video(self.ctx) };
+    }
+
     pub fn renderer_name(&self) -> String {
         unsafe { CStr::from_ptr(yu_sdl_renderer_name(self.ctx)) }
             .to_string_lossy()
             .into_owned()
+    }
+
+    pub fn cursor_position(&self) -> (i64, i64) {
+        self.cursor
     }
 
     pub fn quit_requested(&self) -> bool {

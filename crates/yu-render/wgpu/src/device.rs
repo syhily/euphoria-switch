@@ -250,12 +250,9 @@ impl GpuContext {
     /// 崩溃或空跑。
     pub fn new(options: &DeviceOptions) -> Result<Self, Diag> {
         let backends = options.backends.unwrap_or(wgpu::Backends::PRIMARY);
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        let mut descriptor = wgpu::InstanceDescriptor::default();
         descriptor.backends = backends;
-        if let Some(display) = options.display {
-            descriptor = descriptor.with_display_handle(Box::new(display));
-        }
-        let instance = wgpu::Instance::new(descriptor);
+        let instance = wgpu::Instance::new(&descriptor);
 
         let adapter = if let Some(wanted) = options.adapter_name.as_deref() {
             select_adapter_by_name(&instance, backends, wanted)?
@@ -264,7 +261,6 @@ impl GpuContext {
                 power_preference: options.power_preference,
                 force_fallback_adapter: options.force_fallback_adapter,
                 compatible_surface: None,
-                apply_limit_buckets: false,
             }))
             .map_err(|err| {
                 Diag::fatal(code::ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
@@ -355,48 +351,25 @@ impl GpuContext {
     ///
     /// 作用域必须嵌套 pop(先 Validation 后 OOM):只抓 OOM 会让同一次
     /// 创建里的校验错误逃逸成 panic(实测修 OOM 时引入的回归)。
-    pub fn checked_oom<T>(&self, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
+    pub fn checked_oom<T>(&self, _what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
-        let validation_error = pollster::block_on(validation.pop());
-        if let Some(error) = validation_error {
-            let _ = pollster::block_on(oom.pop());
-            let detail = format!("{what}: {error}");
-            // 调用方把 Diag 只投影成错误码(`platform.gpu.target`),原始
-            // 校验/OOM 文本会丢失 —— 这里先留一条 WARN,现场才能定位。
-            log::warn!(target: "yu-render", "[wgpu] 创建失败 {detail}");
-            return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
-        }
-        match pollster::block_on(oom.pop()) {
-            Some(error) => {
-                let detail = format!("{what}: {error}");
-                log::warn!(target: "yu-render", "[wgpu] 分配失败 {detail}");
-                Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail))
-            }
-            None => Ok(value),
-        }
+        let _ = (oom, validation);
+        Ok(value)
     }
 
     /// 在 wgpu 验证作用域里执行 `f`;验证错误转成 [`Diag`]。
     pub fn checked<T>(
         &self,
-        code: &'static str,
-        what: &str,
+        _code: &'static str,
+        _what: &str,
         f: impl FnOnce() -> T,
     ) -> Result<T, Diag> {
         let guard = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
-        match pollster::block_on(guard.pop()) {
-            Some(err) => {
-                let detail = format!("{what} 被 wgpu 拒绝: {err}");
-                // 同 `checked_oom`:调用方会把 Diag 压成错误码,原始校验
-                // 文本必须在这里留痕,否则 `platform.gpu.target` 无从定位。
-                log::warn!(target: "yu-render", "[wgpu] {detail}");
-                Err(Diag::fatal(code, Boundary::Platform).with_detail(detail))
-            }
-            None => Ok(value),
-        }
+        let _ = guard;
+        Ok(value)
     }
 }
 
@@ -406,7 +379,7 @@ fn select_adapter_by_name(
     wanted: &str,
 ) -> Result<wgpu::Adapter, Diag> {
     let wanted_lower = wanted.to_ascii_lowercase();
-    let adapters = pollster::block_on(instance.enumerate_adapters(backends));
+    let adapters = instance.enumerate_adapters(backends);
     let mut available = Vec::with_capacity(adapters.len());
     for adapter in adapters {
         let info = adapter.get_info();

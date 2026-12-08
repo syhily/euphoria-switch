@@ -274,26 +274,40 @@ int yu_sdl_new(int width, int height, void **out) {
     return 0;
 }
 
+void yu_sdl_release_video(void *opaque) {
+    YuSdlContext *ctx = opaque;
+    if (!ctx) return;
+    yu_sdl_stop_loading(ctx);
+    if (ctx->pointer) {
+        SDL_DestroyTexture(ctx->pointer);
+        ctx->pointer = NULL;
+    }
+    if (ctx->texture) {
+        SDL_DestroyTexture(ctx->texture);
+        ctx->texture = NULL;
+    }
+    if (ctx->renderer) {
+        SDL_DestroyRenderer(ctx->renderer);
+        ctx->renderer = NULL;
+    }
+    if (ctx->window) {
+        SDL_DestroyWindow(ctx->window);
+        ctx->window = NULL;
+    }
+    ctx->output_width = 1280;
+    ctx->output_height = 720;
+    ctx->viewport = (SDL_Rect){160, 0, 960, 720};
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
 void yu_sdl_destroy(void *opaque) {
     YuSdlContext *ctx = opaque;
     if (!ctx) {
         return;
     }
-    yu_sdl_stop_loading(ctx);
+    yu_sdl_release_video(ctx);
     for (int i = 0; i < ctx->controller_count; ++i) {
         SDL_GameControllerClose(ctx->controllers[i]);
-    }
-    if (ctx->pointer) {
-        SDL_DestroyTexture(ctx->pointer);
-    }
-    if (ctx->texture) {
-        SDL_DestroyTexture(ctx->texture);
-    }
-    if (ctx->renderer) {
-        SDL_DestroyRenderer(ctx->renderer);
-    }
-    if (ctx->window) {
-        SDL_DestroyWindow(ctx->window);
     }
     SDL_free(ctx);
     SDL_Quit();

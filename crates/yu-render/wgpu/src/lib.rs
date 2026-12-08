@@ -496,6 +496,10 @@ impl WgpuRenderer {
         self.text.set_force_font(family);
     }
 
+    pub fn context(&self) -> &GpuContext {
+        &self.ctx
+    }
+
     pub fn adapter(&self) -> &AdapterSummary {
         &self.ctx.adapter_info
     }
@@ -1185,7 +1189,6 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
-                    multiview_mask: None,
                 });
             }
             // 清成**指定实色**(`RECTPAINT{RectPaint,RectPaint3}` 的全图替换)。
@@ -1218,7 +1221,6 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
-                    multiview_mask: None,
                 });
             }
             let Some(planned_target) = pass.target.as_ref() else {
@@ -1304,8 +1306,7 @@ impl WgpuRenderer {
                         depth_stencil_attachment: None,
                         timestamp_writes: None,
                         occlusion_query_set: None,
-                        multiview_mask: None,
-                    });
+                        });
                     if let Some(buffer) = vertex_buffer {
                         render_pass.set_vertex_buffer(0, buffer.slice(..));
                     }
@@ -1355,7 +1356,6 @@ impl WgpuRenderer {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
-                multiview_mask: None,
             });
             if let Some(buffer) = vertex_buffer {
                 if !pass.draws.is_empty() {
@@ -1599,7 +1599,6 @@ impl WgpuRenderer {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
-            multiview_mask: None,
         });
         render_pass.set_pipeline(pipeline);
         render_pass.set_bind_group(0, bind, &[]);

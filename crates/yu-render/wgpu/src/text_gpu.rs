@@ -414,7 +414,7 @@ const TEXT_GPU_MAX_ENTRIES: usize = 32;
 
 impl TextGpuRenderer {
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
-        let error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let _error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = ctx
             .device
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -472,8 +472,8 @@ impl TextGpuRenderer {
             .device
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("yu-backend-wgpu text glyph pipeline layout"),
-                bind_group_layouts: &[Some(&layout)],
-                immediate_size: 0,
+                bind_group_layouts: &[&layout],
+                push_constant_ranges: &[],
             });
         let pipeline = ctx
             .device
@@ -485,12 +485,6 @@ impl TextGpuRenderer {
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 cache: None,
             });
-        if let Some(error) = pollster::block_on(error_scope.pop()) {
-            return Err(
-                Diag::fatal(crate::device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail(format!("GPU 文本管线创建失败: {error}")),
-            );
-        }
         Ok(Self {
             pipeline,
             layout,

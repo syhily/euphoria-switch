@@ -30,6 +30,10 @@ flate2 = "1"
 
 [patch.crates-io]
 libc = { path = "third_party/libc" }
+wgpu = { path = "third_party/wgpu-nx/third_party/wgpu" }
+wgpu-core = { path = "third_party/wgpu-nx/third_party/wgpu-core" }
+wgpu-hal = { path = "third_party/wgpu-nx/third_party/wgpu-hal" }
+benilla-uam = { path = "third_party/wgpu-nx/crates/benilla-uam" }
 
 [profile.release]
 opt-level = 3

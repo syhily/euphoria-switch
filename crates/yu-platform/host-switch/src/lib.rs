@@ -8,6 +8,8 @@ use yu_engine::project::Project;
 #[cfg(target_os = "horizon")]
 mod audio;
 #[cfg(target_os = "horizon")]
+mod gpu;
+#[cfg(target_os = "horizon")]
 mod sdl;
 
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
@@ -55,7 +57,8 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
     let mut tuning = yu_render_core::RenderTuning::default();
     tuning.asset_cache_mb = 384;
     let options = EngineOptions {
-        backend: Backend::Soft,
+        backend: Backend::Wgpu,
+        gpu_backend: yu_backend_wgpu::GpuBackend::Gl,
         font_bytes: vec![FONT.to_vec()],
         font: FontChoice::HostFont(0),
         font_lock: true,
@@ -86,14 +89,16 @@ pub fn run() -> Result<(), String> {
     display.start_loading()?;
     let engine_result = create_engine(Path::new(data_root), Path::new(SWITCH_SAVE_ROOT));
     display.stop_loading();
+    display.release_video();
     let mut engine = engine_result?;
+    let mut presenter = gpu::GpuPresenter::new(&engine)?;
     let audio = audio::Audio::new()?;
     engine.attach_audio(Box::new(audio.clone()));
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
-        let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
+        let _frame = engine.tick_realtime().map_err(|error| error.to_string())?;
         audio.pump()?;
-        display.present(&frame.surface)?;
+        presenter.present(&engine, display.cursor_position())?;
         if engine.frame() % 300 == 0 {
             let _ = std::fs::write(
                 "sdmc:/switch/euphoria/runtime.txt",

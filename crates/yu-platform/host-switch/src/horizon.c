@@ -30,3 +30,6 @@ int yu_romfs_init(void) {
 void yu_romfs_exit(void) {
     romfsExit();
 }
+
+void wotlknx_release_start_screen(void) {
+}
