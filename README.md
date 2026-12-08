@@ -65,19 +65,23 @@ sdmc:/switch/euphoria/game/
 
 Saves use the Switch system SaveData interface, not a directory under `sdmc:/switch/euphoria/`.
 
-## Controls
+## User guide
 
-- Left stick: move the pointer.
-- Right stick up/down: scroll.
-- A: left-click at the current pointer position.
-- Touch: move the pointer to the touched position and left-click.
-- B: right-click/cancel.
-- X: open the save menu.
-- Y: open the load menu.
-- R: quick-save through the game's QSAVE button.
-- Plus: open settings through the game's CONFIG button.
-- Back: Escape.
-- D-pad: directional input.
+| Input | Action |
+| --- | --- |
+| Left stick | Move the pointer. |
+| Right stick up/down | Scroll. |
+| A | Left-click at the current pointer position. |
+| Touch | Move the pointer to the touched position and left-click. |
+| B | Right-click/cancel. |
+| X | Open the save menu through the game's SAVE button. |
+| Y | Open the load menu through the game's LOAD button. |
+| R | Quick-save through the game's QSAVE button. |
+| Plus | Open settings through the game's CONFIG button. |
+| Back | Escape. |
+| D-pad | Directional input. |
+
+X and R are different operations: X opens the save menu, while R activates quick-save immediately. Special buttons work when the corresponding game button is available on the current screen.
 
 ## Development checks
 
