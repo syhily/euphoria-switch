@@ -1,0 +1,31 @@
+/target
+/.cargo
+/dist
+.DS_Store
+
+# 用户自备的日文 HD、汉化源程序和构建目录，只在本地保留
+/game/
+/patch-source/
+/local-game/
+/staging/
+
+# 游戏运行数据不得入库；patch/ysbin/ 中的汉化脚本例外
+*.ypf
+*.ymv
+*.sd
+*.psb
+*.mdf
+*.ogg
+*.mpg
+*.wmv
+*.key
+/pac/
+/save/
+/ysbin/
+
+# 本地日志与探针输出
+*.log
+shots_*/
+dump_tex/
+__pycache__/
+*.pyc

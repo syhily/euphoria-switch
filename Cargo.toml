@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+exclude = ["third_party/swash"]
+members = [
+    "crates/yu-engine",
+    "crates/yu-font",
+    "crates/yu-format",
+    "crates/yu-gfx",
+    "crates/yu-log",
+    "crates/yu-rt",
+    "crates/yu-sound",
+    "crates/yu-save",
+    "crates/yu-vfs",
+    "crates/yu-platform/host-disk",
+    "crates/yu-platform/movie-plmpeg",
+    "crates/yu-platform/input",
+    "crates/yu-render/core",
+    "crates/yu-render/soft",
+    "crates/yu-render/wgpu",
+]
+
+[workspace.package]
+version = "0.5.9"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+flate2 = "1"
+
+[patch.crates-io]
+swash = { path = "third_party/swash" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+
+[profile.fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+debug = 1
