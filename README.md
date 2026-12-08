@@ -9,7 +9,7 @@ The first end-to-end porting milestone is working:
 - Rust/newlib + devkitA64 cross-compilation produces an installable Application at `dist/euphoria-switch.nsp`, with `dist/euphoria-switch.nro` retained as an auxiliary artifact.
 - The NSP launches directly from the Switch HOME Menu. Game data can be bundled into RomFS or read from the SD card.
 - The soft backend runs the original YU-RIS 0.474 scripts, with integer optimizations for direct Normal blending.
-- SDL2 prefers an accelerated renderer and falls back to software rendering, presenting the 1024×768 game image as 1280×720 widescreen.
+- SDL2 prefers an accelerated renderer and falls back to software rendering. Aspect-preserving linear interpolation and mild sharpening produce a centered 960×720 image in handheld mode and 1440×1080 in docked mode, without cropping or distortion.
 - Joy-Con, keyboard, and touch input are supported, while pointer coordinates remain in the game's original logical resolution.
 - Game data is read from `sdmc:/switch/euphoria/game`, and save data is written to `sdmc:/switch/euphoria/save`.
 - An OFL-licensed Noto CJK font is bundled.
@@ -96,7 +96,7 @@ sdmc:/switch/euphoria/game/
 
 The NRO is an auxiliary debugging artifact. It can be placed in `sdmc:/switch/euphoria/` and launched from the Homebrew Menu; it reads game data from the SD card. `patch-source/` is used only for offline localization analysis and is not a runtime dependency.
 
-Basic controls: right stick = move the visible pointer with variable speed, A/touch = left-click at the pointer position, B = right-click, Start/Back = Esc, D-pad = directional input, shoulder buttons = scroll.
+Basic controls: left stick = move the visible pointer with variable speed, right stick up/down = scroll, A/touch = left-click at the pointer position, B = right-click, R (hold) = fast-forward, Start/Back = Esc, D-pad = directional input.
 
 ## Source layout
 

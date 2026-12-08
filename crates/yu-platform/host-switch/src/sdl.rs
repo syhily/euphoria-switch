@@ -1,5 +1,5 @@
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use yu_engine::engine::Engine;
 use yu_render_core::Surface;
@@ -50,7 +50,11 @@ pub struct Display {
     height: u32,
     quit: bool,
     cursor: (i64, i64),
-    right_stick: (f32, f32),
+    pointer_stick: (f32, f32),
+    scroll_y: f32,
+    scroll_direction: i8,
+    scroll_repeat: Instant,
+    scroll_release: Option<&'static str>,
     pointer_updated: Instant,
 }
 
@@ -67,7 +71,11 @@ impl Display {
             height,
             quit: false,
             cursor: ((width / 2) as i64, (height / 2) as i64),
-            right_stick: (0.0, 0.0),
+            pointer_stick: (0.0, 0.0),
+            scroll_y: 0.0,
+            scroll_direction: 0,
+            scroll_repeat: Instant::now(),
+            scroll_release: None,
             pointer_updated: Instant::now(),
         })
     }
@@ -130,12 +138,14 @@ impl Display {
                     );
                     engine.set_cursor(self.cursor.0, self.cursor.1);
                 }
-                5 => self.right_stick.0 = event.x,
-                6 => self.right_stick.1 = event.y,
+                5 => self.pointer_stick.0 = event.x,
+                6 => self.pointer_stick.1 = event.y,
+                7 => self.scroll_y = event.x,
                 _ => {}
             }
         }
         self.move_pointer(engine);
+        self.update_scroll(engine);
     }
 
     fn move_pointer(&mut self, engine: &mut Engine) {
@@ -146,11 +156,35 @@ impl Display {
             .min(0.1);
         self.pointer_updated = now;
         let speed = 900.0;
-        let dx = self.right_stick.0 * self.right_stick.0.abs() * speed * elapsed;
-        let dy = self.right_stick.1 * self.right_stick.1.abs() * speed * elapsed;
+        let dx = self.pointer_stick.0 * self.pointer_stick.0.abs() * speed * elapsed;
+        let dy = self.pointer_stick.1 * self.pointer_stick.1.abs() * speed * elapsed;
         self.cursor.0 = (self.cursor.0 + dx.round() as i64).clamp(0, self.width as i64 - 1);
         self.cursor.1 = (self.cursor.1 + dy.round() as i64).clamp(0, self.height as i64 - 1);
         engine.set_cursor(self.cursor.0, self.cursor.1);
+    }
+
+    fn update_scroll(&mut self, engine: &mut Engine) {
+        if let Some(button) = self.scroll_release.take() {
+            engine.set_input(button, false);
+        }
+        let direction = if self.scroll_y < -0.35 {
+            -1
+        } else if self.scroll_y > 0.35 {
+            1
+        } else {
+            0
+        };
+        let now = Instant::now();
+        if direction != self.scroll_direction {
+            self.scroll_direction = direction;
+            self.scroll_repeat = now;
+        }
+        if direction != 0 && now >= self.scroll_repeat {
+            let button = if direction < 0 { "MOUSE_U" } else { "MOUSE_D" };
+            engine.set_input(button, true);
+            self.scroll_release = Some(button);
+            self.scroll_repeat = now + Duration::from_millis(180);
+        }
     }
 
     pub fn present(&mut self, surface: &Surface) -> Result<(), String> {
@@ -160,8 +194,8 @@ impl Display {
                 surface.width, surface.height, self.width, self.height
             ));
         }
-        let pointer_x = self.cursor.0 as f32 * 1279.0 / (self.width - 1) as f32;
-        let pointer_y = self.cursor.1 as f32 * 719.0 / (self.height - 1) as f32;
+        let pointer_x = self.cursor.0 as f32 / (self.width - 1) as f32;
+        let pointer_y = self.cursor.1 as f32 / (self.height - 1) as f32;
         let result = unsafe {
             yu_sdl_present(
                 self.ctx,
@@ -198,6 +232,7 @@ fn button_name(code: u8) -> Option<&'static str> {
         10 => Some("KEY_RIGHT"),
         11 => Some("MOUSE_U"),
         12 => Some("MOUSE_D"),
+        15 => Some("KEY_CTRL"),
         _ => None,
     }
 }

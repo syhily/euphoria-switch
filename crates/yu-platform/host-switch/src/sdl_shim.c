@@ -15,6 +15,10 @@ typedef struct {
     SDL_Texture *loading_text;
     int loading_text_width;
     int loading_text_height;
+    uint8_t *filtered;
+    SDL_Rect viewport;
+    int output_width;
+    int output_height;
     int width;
     int height;
 } YuSdlContext;
@@ -55,6 +59,14 @@ static int yu_axis(YuEvent *event, uint8_t axis, Sint16 value) {
         : value < 0 ? (float)value / 32768.0f : (float)value / 32767.0f;
     event->y = 0.0f;
     return 1;
+}
+
+static float yu_map_coordinate(float value, int start, int size) {
+    if (size <= 0) return 0.0f;
+    float mapped = (value - (float)start) / (float)size;
+    if (mapped < 0.0f) return 0.0f;
+    if (mapped > 1.0f) return 1.0f;
+    return mapped;
 }
 
 static float yu_edge_distance2(float px, float py, float ax, float ay, float bx, float by) {
@@ -121,11 +133,14 @@ static int yu_loading_main(void *opaque) {
         SDL_SetRenderDrawColor(ctx->renderer, 8, 6, 12, 255);
         SDL_RenderClear(ctx->renderer);
         SDL_SetTextureAlphaMod(ctx->loading_icon, alpha);
-        SDL_Rect icon = {1152, 592, 96, 96};
+        int output_width = 0;
+        int output_height = 0;
+        SDL_GetRendererOutputSize(ctx->renderer, &output_width, &output_height);
+        SDL_Rect icon = {output_width - 128, output_height - 128, 96, 96};
         SDL_RenderCopy(ctx->renderer, ctx->loading_icon, NULL, &icon);
         SDL_Rect text = {
-            1152 - 40 - ctx->loading_text_width,
-            592 + (96 - ctx->loading_text_height) / 2,
+            icon.x - 40 - ctx->loading_text_width,
+            icon.y + (96 - ctx->loading_text_height) / 2,
             ctx->loading_text_width,
             ctx->loading_text_height
         };
@@ -225,6 +240,12 @@ int yu_sdl_new(int width, int height, void **out) {
         return -5;
     }
     SDL_SetTextureBlendMode(ctx->texture, SDL_BLENDMODE_NONE);
+    ctx->filtered = SDL_malloc((size_t)width * (size_t)height * 4);
+    if (!ctx->filtered) {
+        return -7;
+    }
+    SDL_GetRendererOutputSize(ctx->renderer, &ctx->output_width, &ctx->output_height);
+    ctx->viewport = (SDL_Rect){0, 0, ctx->output_width, ctx->output_height};
     ctx->pointer = yu_create_pointer(ctx->renderer);
     if (!ctx->pointer) {
         return -6;
@@ -256,8 +277,29 @@ void yu_sdl_destroy(void *opaque) {
     if (ctx->window) {
         SDL_DestroyWindow(ctx->window);
     }
+    SDL_free(ctx->filtered);
     SDL_free(ctx);
     SDL_Quit();
+}
+
+static const uint8_t *yu_sharpen(YuSdlContext *ctx, const uint8_t *rgba) {
+    int width = ctx->width;
+    int height = ctx->height;
+    memcpy(ctx->filtered, rgba, (size_t)width * (size_t)height * 4);
+    for (int y = 1; y < height - 1; ++y) {
+        for (int x = 1; x < width - 1; ++x) {
+            size_t index = ((size_t)y * (size_t)width + (size_t)x) * 4;
+            for (int channel = 0; channel < 3; ++channel) {
+                int center = rgba[index + channel];
+                int neighbors = rgba[index - 4 + channel] + rgba[index + 4 + channel]
+                    + rgba[index - (size_t)width * 4 + channel]
+                    + rgba[index + (size_t)width * 4 + channel];
+                int value = (5 * center - neighbors + 2) / 4;
+                ctx->filtered[index + channel] = value < 0 ? 0 : value > 255 ? 255 : value;
+            }
+        }
+    }
+    return ctx->filtered;
 }
 
 int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_x, float pointer_y) {
@@ -266,19 +308,36 @@ int yu_sdl_present(void *opaque, const uint8_t *rgba, size_t len, float pointer_
     if (len != expected) {
         return -1;
     }
-    if (SDL_UpdateTexture(ctx->texture, NULL, rgba, ctx->width * 4) != 0) {
+    const uint8_t *filtered = yu_sharpen(ctx, rgba);
+    if (SDL_UpdateTexture(ctx->texture, NULL, filtered, ctx->width * 4) != 0) {
         return -2;
     }
+    SDL_GetRendererOutputSize(ctx->renderer, &ctx->output_width, &ctx->output_height);
+    if (ctx->output_width <= 0 || ctx->output_height <= 0) {
+        ctx->output_width = ctx->width;
+        ctx->output_height = ctx->height;
+    }
+    if (ctx->output_width * ctx->height > ctx->output_height * ctx->width) {
+        ctx->viewport.w = ctx->output_height * ctx->width / ctx->height;
+        ctx->viewport.h = ctx->output_height;
+    } else {
+        ctx->viewport.w = ctx->output_width;
+        ctx->viewport.h = ctx->output_width * ctx->height / ctx->width;
+    }
+    ctx->viewport.x = (ctx->output_width - ctx->viewport.w) / 2;
+    ctx->viewport.y = (ctx->output_height - ctx->viewport.h) / 2;
     SDL_SetRenderDrawColor(ctx->renderer, 0, 0, 0, 255);
     if (SDL_RenderClear(ctx->renderer) != 0) {
         return -3;
     }
-    if (SDL_RenderCopy(ctx->renderer, ctx->texture, NULL, NULL) != 0) {
+    if (SDL_RenderCopy(ctx->renderer, ctx->texture, NULL, &ctx->viewport) != 0) {
         return -4;
     }
-    if (pointer_x > 1256.0f) pointer_x = 1256.0f;
-    if (pointer_y > 696.0f) pointer_y = 696.0f;
-    SDL_Rect destination = {(int)pointer_x, (int)pointer_y, 24, 24};
+    float px = ctx->viewport.x + pointer_x * ctx->viewport.w;
+    float py = ctx->viewport.y + pointer_y * ctx->viewport.h;
+    if (px > ctx->output_width - 24) px = (float)(ctx->output_width - 24);
+    if (py > ctx->output_height - 24) py = (float)(ctx->output_height - 24);
+    SDL_Rect destination = {(int)px, (int)py, 24, 24};
     if (SDL_RenderCopy(ctx->renderer, ctx->pointer, NULL, &destination) != 0) {
         return -5;
     }
@@ -302,16 +361,18 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             const uint8_t pressed = event.type == SDL_CONTROLLERBUTTONDOWN;
             const uint8_t button = event.cbutton.button;
             if (button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
-                static const uint8_t codes[] = {1, 2, 3, 4, 6, 0, 5, 0, 0, 11, 12, 7, 8, 9, 10};
+                static const uint8_t codes[] = {1, 2, 3, 4, 6, 0, 5, 0, 0, 0, 15, 7, 8, 9, 10};
                 count += yu_button(&events[count], codes[button], pressed);
             }
             break;
         }
         case SDL_CONTROLLERAXISMOTION:
-            if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
+            if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
                 count += yu_axis(&events[count], 5, event.caxis.value);
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
                 count += yu_axis(&events[count], 6, event.caxis.value);
+            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+                count += yu_axis(&events[count], 7, event.caxis.value);
             }
             break;
         case SDL_KEYDOWN:
@@ -320,6 +381,7 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             switch (event.key.keysym.sym) {
             case SDLK_RETURN: case SDLK_SPACE: count += yu_button(&events[count], 13, pressed); break;
             case SDLK_ESCAPE: count += yu_button(&events[count], 14, pressed); break;
+            case SDLK_LCTRL: case SDLK_RCTRL: count += yu_button(&events[count], 15, pressed); break;
             case SDLK_UP: count += yu_button(&events[count], 7, pressed); break;
             case SDLK_DOWN: count += yu_button(&events[count], 8, pressed); break;
             case SDLK_LEFT: count += yu_button(&events[count], 9, pressed); break;
@@ -329,12 +391,9 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             break;
         }
         case SDL_MOUSEMOTION: {
-            float x = (float)event.motion.x / 1279.0f;
-            float y = (float)event.motion.y / 719.0f;
-            if (x < 0.0f) x = 0.0f;
-            if (y < 0.0f) y = 0.0f;
-            if (x > 1.0f) x = 1.0f;
-            if (y > 1.0f) y = 1.0f;
+            YuSdlContext *ctx = opaque;
+            float x = yu_map_coordinate((float)event.motion.x, ctx->viewport.x, ctx->viewport.w);
+            float y = yu_map_coordinate((float)event.motion.y, ctx->viewport.y, ctx->viewport.h);
             count += yu_cursor(&events[count], x, y);
             break;
         }
@@ -347,10 +406,16 @@ size_t yu_sdl_poll(void *opaque, YuEvent *events, size_t capacity) {
             break;
         case SDL_FINGERDOWN:
         case SDL_FINGERMOTION:
-        case SDL_FINGERUP:
-            count += yu_cursor(&events[count], event.tfinger.x, event.tfinger.y);
+        case SDL_FINGERUP: {
+            YuSdlContext *ctx = opaque;
+            float x = yu_map_coordinate(event.tfinger.x * ctx->output_width,
+                                        ctx->viewport.x, ctx->viewport.w);
+            float y = yu_map_coordinate(event.tfinger.y * ctx->output_height,
+                                        ctx->viewport.y, ctx->viewport.h);
+            count += yu_cursor(&events[count], x, y);
             count += yu_button(&events[count], 13, event.type != SDL_FINGERUP);
             break;
+        }
         default:
             break;
         }
