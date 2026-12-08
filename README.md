@@ -1,25 +1,25 @@
 # euphoria-switch
 
-Euphoria HD 的 Nintendo Switch 原生移植，基于 `NotFaceGUI/yuris-kernel` 的源码快照。上游基准提交为 `8b48cf1144b8d53d337f6a33f6401619007c1a8e`；本仓库不保留原项目的 Git 历史，默认分支为 `main`。
+A native Nintendo Switch port of Euphoria HD, based on a source snapshot of `NotFaceGUI/yuris-kernel`. The upstream baseline is commit `8b48cf1144b8d53d337f6a33f6401619007c1a8e`. This repository does not retain the original project's Git history and uses `main` as its default branch.
 
-## 当前状态
+## Current status
 
-已打通第一个移植闭环：
+The first end-to-end porting milestone is working:
 
-- Rust/newlib + devkitA64 交叉编译，可生成 Application `dist/euphoria-switch.nsp`，同时保留 `dist/euphoria-switch.nro`；
-- NSP 可直接从 Switch 主界面启动，本地游戏资源可打入 RomFS，也可从 SD 卡读取；
-- soft 后端运行原始 YU-RIS 0.474 脚本，直接 Normal 混合路径使用整数优化；
-- SDL2 优先使用加速渲染器并回退到软件模式，以 1280×720 宽屏呈现 1024×768 游戏画面；
-- Joy-Con、键盘和触摸输入，指针坐标保持原始游戏逻辑尺寸；
-- `sdmc:/switch/euphoria/game` 数据路径与 `sdmc:/switch/euphoria/save` 可写存档路径；
-- OFL Noto CJK 字体注入；
-- 桌面 smoke 已使用真实 HD 数据执行 900 帧并生成正确截图。
+- Rust/newlib + devkitA64 cross-compilation produces an installable Application at `dist/euphoria-switch.nsp`, with `dist/euphoria-switch.nro` retained as an auxiliary artifact.
+- The NSP launches directly from the Switch HOME Menu. Game data can be bundled into RomFS or read from the SD card.
+- The soft backend runs the original YU-RIS 0.474 scripts, with integer optimizations for direct Normal blending.
+- SDL2 prefers an accelerated renderer and falls back to software rendering, presenting the 1024×768 game image as 1280×720 widescreen.
+- Joy-Con, keyboard, and touch input are supported, while pointer coordinates remain in the game's original logical resolution.
+- Game data is read from `sdmc:/switch/euphoria/game`, and save data is written to `sdmc:/switch/euphoria/save`.
+- An OFL-licensed Noto CJK font is bundled.
+- The desktop smoke test has executed 900 frames using real HD data and produced the expected screenshot.
 
-**已确认 Switch 真机可以启动。** 当前版本仍静音，性能优化和汉化启动器内数据的提取尚未完成，不能视为完全可玩。每 300 帧写入 `sdmc:/switch/euphoria/runtime.txt`，记录实际 SDL 渲染器及 tick/render 平均耗时，供真机性能复测。
+**Booting on Switch hardware has been confirmed.** Audio is still unavailable, performance work is ongoing, and extraction of the localization data embedded in the launcher is incomplete; the port is not yet fully playable. Every 300 frames, `sdmc:/switch/euphoria/runtime.txt` is updated with the active SDL renderer and average tick/render timings for hardware performance testing.
 
-## 准备游戏数据
+## Preparing game data
 
-仓库不附带游戏本体，用户必须自行准备合法取得的 Euphoria HD 日文版。将日文版的 `pac/`、`yscfg.dat` 和 `yssfs.dat` 放入本仓库的本地 `game/`：
+The repository does not include the game. You must provide a legally obtained Japanese copy of Euphoria HD. Place its `pac/`, `yscfg.dat`, and `yssfs.dat` files in the local `game/` directory:
 
 ```text
 game/
@@ -31,92 +31,92 @@ game/
 └── yssfs.dat
 ```
 
-`game/` 和 `patch-source/` 均被 Git 忽略。构建脚本只复制运行数据，不会把 Windows EXE/DLL、旧存档、`.bak` 或 `.DS_Store` 打入 NSP。`patch/ysbin/` 和 `patch/translate.json` 存在时会叠加到 RomFS 游戏数据中。
+Both `game/` and `patch-source/` are ignored by Git. The build scripts copy only runtime data; Windows EXE/DLL files, old saves, `.bak` files, and `.DS_Store` files are not included in the NSP. If present, `patch/ysbin/` and `patch/translate.json` are overlaid onto the game data in RomFS.
 
-## 构建 NSP
+## Building the NSP
 
-NSP 打包需要从**自己的 Switch** 导出的 `prod.keys`。密钥只通过只读挂载传给本地构建容器，不进入镜像、Git 或远程仓库。默认读取 `~/.switch/prod.keys`，也可显式指定：
+Building an NSP requires `prod.keys` dumped from **your own Switch**. The key file is mounted read-only into the local build container and is never included in the image, Git, or the remote repository. By default, the build reads `~/.switch/prod.keys`; you can also specify it explicitly:
 
 ```bash
 export SWITCH_KEYSET=/path/to/prod.keys
 ./switch/docker-build.sh
 ```
 
-输出：
+Outputs:
 
 ```text
 dist/euphoria-switch.nsp
 dist/euphoria-switch.nro
 ```
 
-本地存在 `game/pac/` 时，默认生成包含游戏数据的单文件 NSP；没有游戏数据时生成仅含程序的 NSP，运行数据需按下节放到 SD 卡。可用环境变量调整：
+When `game/pac/` exists, the default build produces a single-file NSP containing the game data. Without game data, it produces a program-only NSP, and the runtime data must be copied to the SD card as described below. The following environment variables adjust this behavior:
 
 ```bash
-# 强制要求内嵌游戏，缺少 game/pac 时直接失败
+# Require bundled game data; fail if game/pac is missing
 EUPHORIA_BUNDLE_GAME=1 ./switch/docker-build.sh
 
-# 不内嵌游戏，使用 SD 卡数据
+# Do not bundle game data; read it from the SD card
 EUPHORIA_BUNDLE_GAME=0 ./switch/docker-build.sh
 
-# 只构建 NRO，不需要 prod.keys
+# Build only the NRO; prod.keys is not required
 EUPHORIA_NSP=0 ./switch/docker-build.sh
 ```
 
-也可以在装有 devkitA64、libnx、switch-tools、switch-sdl2、hacBrewPack、rsync 和 Rust nightly-2026-11-25 的 `/opt/devkitpro` 环境直接运行：
+You can also run the build directly in an `/opt/devkitpro` environment with devkitA64, libnx, switch-tools, switch-sdl2, hacBrewPack, rsync, and Rust nightly-2026-11-25 installed:
 
 ```bash
 ./switch/build.sh
 ```
 
-首次构建或依赖目录被清理后，先获取第三方源码；Switch 构建脚本会自动执行这一步：
+Before the first build, or after cleaning the dependency directories, fetch the third-party sources. The Switch build script performs this step automatically:
 
 ```bash
 ./switch/prepare-third-party.sh
 ```
 
-普通 Rust workspace 检查：
+Run the standard Rust workspace checks with:
 
 ```bash
 cargo check --workspace --all-targets --locked
 ```
 
-真实数据的桌面冒烟测试：
+Run the desktop smoke test with real game data:
 
 ```bash
 cargo run --profile fast -p yu-host-switch --bin euphoria-smoke -- \
   game 900 target/euphoria-smoke.png
 ```
 
-## 安装与数据路径
+## Installation and data paths
 
-在支持自制 NSP 的 Switch 环境中，用 DBI 等安装器安装 `euphoria-switch.nsp`，然后从主界面启动。存档始终写入 `sdmc:/switch/euphoria/save/`，RomFS 只读。
+In a Switch environment that supports homebrew NSP packages, install `euphoria-switch.nsp` with an installer such as DBI, then launch it from the HOME Menu. Save data is always written to `sdmc:/switch/euphoria/save/`; RomFS is read-only.
 
-若构建时未内嵌游戏，将本地 `game/` **目录中的运行数据**复制到：
+If the game was not bundled at build time, copy the **runtime contents** of your local `game/` directory to:
 
 ```text
 sdmc:/switch/euphoria/game/
 ```
 
-NRO 是辅助调试产物，可放入 `sdmc:/switch/euphoria/` 并从 Homebrew Menu 启动；它使用 SD 卡游戏数据。`patch-source/` 只用于离线分析汉化，不是运行依赖。
+The NRO is an auxiliary debugging artifact. It can be placed in `sdmc:/switch/euphoria/` and launched from the Homebrew Menu; it reads game data from the SD card. `patch-source/` is used only for offline localization analysis and is not a runtime dependency.
 
-基本输入：右摇杆 = 以可变速度移动可见指针，A/触摸 = 在指针位置左键点击，B = 右键，Start/Back = Esc，方向键 = 方向输入，肩键 = 滚轮。
+Basic controls: right stick = move the visible pointer with variable speed, A/touch = left-click at the pointer position, B = right-click, Start/Back = Esc, D-pad = directional input, shoulder buttons = scroll.
 
-## 源码目录
+## Source layout
 
 ```text
-crates/yu-engine/              共用引擎装配
-crates/yu-platform/host-switch SDL2 宿主、显示、输入和 C shim
-crates/yu-platform/horizon    Horizon getrandom 后端
-switch/                       newlib 目标、依赖准备及 NRO/NSP 构建脚本
-patches/                      第三方源码的最小修复补丁
-third_party/                  构建时下载的源码（Git 忽略）及必要许可
-patch/                        允许提交的汉化内容及字体
-game/                         用户自备游戏（本地，Git 忽略）
-patch-source/                 汉化源程序（本地，Git 忽略）
+crates/yu-engine/              Shared engine assembly
+crates/yu-platform/host-switch SDL2 host, display, input, and C shim
+crates/yu-platform/horizon    Horizon getrandom backend
+switch/                       newlib target, dependency setup, and NRO/NSP build scripts
+patches/                      Minimal fixes for third-party source code
+third_party/                  Build-time source downloads (Git-ignored) and required licenses
+patch/                        Localized content and fonts that may be committed
+game/                         User-supplied game (local, Git-ignored)
+patch-source/                 Localization source programs (local, Git-ignored)
 ```
 
-只允许提交 `patch/` 下的汉化内容：GBK `ysbin/` 脚本、`translate.json`，以及许可明确允许再分发的中文补丁字体。禁止提交 EXE/DLL、日文脚本、原始或替换 CG、语音、音乐、影片、存档、PSB/MDF、NSP 和游戏密钥。完整规则见 [`patch/README.md`](patch/README.md)。
+Only localization content under `patch/` may be committed: GBK `ysbin/` scripts, `translate.json`, and Chinese patch fonts whose licenses explicitly permit redistribution. Do not commit EXE/DLL files, Japanese scripts, original or replacement CGs, voices, music, videos, saves, PSB/MDF files, NSPs, or console keys. See [`patch/README.md`](patch/README.md) for the complete rules.
 
-## 许可
+## License
 
-主项目继续使用 **GPL-3.0-or-later**，与 `yuris-kernel` 一致，见 [`LICENSE`](LICENSE) 和 [`NOTICE`](NOTICE)。第三方组件保持各自许可，下载的源码包保留其原始许可文本。游戏及汉化素材的权利归各自权利人所有，不因本项目的开源许可而改变。
+The main project remains under **GPL-3.0-or-later**, matching `yuris-kernel`; see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Third-party components retain their respective licenses, and downloaded source archives retain their original license texts. The game and localization assets remain the property of their respective rights holders and are not relicensed by this project's open-source license.
