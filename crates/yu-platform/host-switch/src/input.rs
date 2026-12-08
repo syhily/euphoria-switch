@@ -51,27 +51,27 @@ pub(crate) fn host_action(code: u8) -> Option<HostAction> {
     }
 }
 
-pub(crate) fn button_name(code: u8) -> Option<&'static str> {
+pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
     match code {
-        1 | 13 => Some("MOUSE_L"),
-        2 | 14 => Some("MOUSE_R"),
-        3 => Some("KEY_SPACE"),
-        4 => Some("KEY_TAB"),
-        5 | 6 => Some("KEY_ESC"),
-        7 => Some("KEY_UP"),
-        8 => Some("KEY_DOWN"),
-        9 => Some("KEY_LEFT"),
-        10 => Some("KEY_RIGHT"),
-        11 => Some("MOUSE_U"),
-        12 => Some("MOUSE_D"),
-        15 => Some("KEY_CTRL"),
-        _ => None,
+        1 | 13 => &["MOUSE_L"],
+        2 | 14 => &["MOUSE_R", "KEY_ESC"],
+        3 => &["KEY_SPACE"],
+        4 => &["KEY_TAB"],
+        5 | 6 => &["KEY_ESC"],
+        7 => &["KEY_UP"],
+        8 => &["KEY_DOWN"],
+        9 => &["KEY_LEFT"],
+        10 => &["KEY_RIGHT"],
+        11 => &["MOUSE_U"],
+        12 => &["MOUSE_D"],
+        15 => &["KEY_CTRL"],
+        _ => &[],
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_axis_event, button_name, host_action, HostAction, YuEvent};
+    use super::{apply_axis_event, button_names, host_action, HostAction, YuEvent};
 
     #[test]
     fn left_stick_y_reads_transmitted_axis_value() {
@@ -94,8 +94,14 @@ mod tests {
 
     #[test]
     fn a_and_touch_map_to_left_click() {
-        assert_eq!(button_name(1), Some("MOUSE_L"));
-        assert_eq!(button_name(13), Some("MOUSE_L"));
+        assert_eq!(button_names(1), &["MOUSE_L"]);
+        assert_eq!(button_names(13), &["MOUSE_L"]);
+    }
+
+    #[test]
+    fn b_cancels_and_returns_without_changing_confirm_behavior() {
+        assert_eq!(button_names(2), &["MOUSE_R", "KEY_ESC"]);
+        assert_eq!(button_names(1), &["MOUSE_L"]);
     }
 
     #[test]

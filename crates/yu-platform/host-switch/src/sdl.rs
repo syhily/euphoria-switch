@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use yu_engine::engine::Engine;
 
-use crate::input::{apply_axis_event, button_name, host_action, HostAction, YuEvent};
+use crate::input::{apply_axis_event, button_names, host_action, HostAction, YuEvent};
 
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
@@ -76,7 +76,7 @@ impl Display {
                             continue;
                         }
                     }
-                    if let Some(button) = button_name(event.code) {
+                    for button in button_names(event.code) {
                         engine.set_input(button, event.value != 0);
                     }
                 }

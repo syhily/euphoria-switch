@@ -71,9 +71,9 @@ Saves use the Switch system SaveData interface, not a directory under `sdmc:/swi
 | --- | --- |
 | Left stick | Move the pointer. |
 | Right stick up/down | Scroll. |
-| A | Left-click at the current pointer position. |
+| A | Confirm/left-click at the current pointer position. |
 | Touch | Move the pointer to the touched position and left-click. |
-| B | Right-click/cancel. |
+| B | Cancel, close dialogs, or go back (right-click and Escape). |
 | X | Open the save menu through the game's SAVE button. |
 | Y | Open the load menu through the game's LOAD button. |
 | R | Quick-save through the game's QSAVE button. |
