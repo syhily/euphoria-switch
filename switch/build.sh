@@ -13,18 +13,10 @@ ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
 mkdir -p "$DIST"
 "$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "1.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
-"$TOOLS/elf2nro" "$ELF" "$DIST/euphoria-switch.nro" \
-  --nacp="$DIST/euphoria-switch.nacp" \
-  --icon="$ROOT/switch/icon.jpg"
-
-if [ "${EUPHORIA_NSP:-1}" = 0 ]; then
-  printf '%s\n' "$DIST/euphoria-switch.nro"
-  exit 0
-fi
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 if [ ! -r "$KEYSET" ]; then
-  printf '缺少 NSP 打包密钥。请设置 SWITCH_KEYSET 为自己主机导出的 prod.keys；仅构建 NRO 可设置 EUPHORIA_NSP=0。\n' >&2
+  printf '缺少 NSP 打包密钥。请设置 SWITCH_KEYSET 为自己主机导出的 prod.keys。\n' >&2
   exit 2
 fi
 
@@ -82,4 +74,4 @@ fi
 hacbrewpack "$@"
 NSP_ID=$(printf '%s' "$TITLE_ID" | tr 'A-F' 'a-f')
 mv "$DIST/$NSP_ID.nsp" "$DIST/euphoria-switch.nsp"
-printf '%s\n%s\n' "$DIST/euphoria-switch.nro" "$DIST/euphoria-switch.nsp"
+printf '%s\n' "$DIST/euphoria-switch.nsp"

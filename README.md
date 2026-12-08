@@ -6,7 +6,7 @@ A native Nintendo Switch port of Euphoria HD, based on a source snapshot of `Not
 
 The first end-to-end porting milestone is working:
 
-- Rust/newlib + devkitA64 cross-compilation produces an installable Application at `dist/euphoria-switch.nsp`, with `dist/euphoria-switch.nro` retained as an auxiliary artifact.
+- Rust/newlib + devkitA64 cross-compilation produces an installable Application at `dist/euphoria-switch.nsp`.
 - The NSP launches directly from the Switch HOME Menu. Game data can be bundled into RomFS or read from the SD card.
 - The soft backend runs the original YU-RIS 0.474 scripts, with integer optimizations for direct Normal blending.
 - SDL2 prefers an accelerated renderer and falls back to software rendering. Aspect-preserving linear interpolation and mild sharpening produce a centered 960×720 image in handheld mode and 1440×1080 in docked mode, without cropping or distortion.
@@ -47,7 +47,6 @@ Outputs:
 
 ```text
 dist/euphoria-switch.nsp
-dist/euphoria-switch.nro
 ```
 
 When `game/pac/` exists, the default build produces a single-file NSP containing the game data. Without game data, it produces a program-only NSP, and the runtime data must be copied to the SD card as described below. The following environment variables adjust this behavior:
@@ -58,9 +57,6 @@ EUPHORIA_BUNDLE_GAME=1 ./switch/docker-build.sh
 
 # Do not bundle game data; read it from the SD card
 EUPHORIA_BUNDLE_GAME=0 ./switch/docker-build.sh
-
-# Build only the NRO; prod.keys is not required
-EUPHORIA_NSP=0 ./switch/docker-build.sh
 ```
 
 You can also run the build directly in an `/opt/devkitpro` environment with devkitA64, libnx, switch-tools, switch-sdl2, switch-freetype, hacBrewPack, rsync, and Rust nightly-2026-11-25 installed:
@@ -94,7 +90,7 @@ If the game was not bundled at build time, copy the **runtime contents** of your
 sdmc:/switch/euphoria/game/
 ```
 
-The NRO is an auxiliary debugging artifact. It can be placed in `sdmc:/switch/euphoria/` and launched from the Homebrew Menu; it reads game data from the SD card. `patch-source/` is used only for offline localization analysis and is not a runtime dependency.
+`patch-source/` is used only for offline localization analysis and is not a runtime dependency.
 
 Basic controls: left stick = move the visible pointer with variable speed, right stick up/down = scroll, A/touch = left-click at the pointer position, B = right-click, R (hold) = fast-forward, Start/Back = Esc, D-pad = directional input.
 
@@ -104,7 +100,7 @@ Basic controls: left stick = move the visible pointer with variable speed, right
 crates/yu-engine/              Shared engine assembly
 crates/yu-platform/host-switch SDL2 host, display, input, and C shim
 crates/yu-platform/horizon    Horizon getrandom backend
-switch/                       newlib target, dependency setup, and NRO/NSP build scripts
+switch/                       newlib target, dependency setup, and NSP build scripts
 third_party/libc/             Maintained Rust libc crate with Switch Horizon fixes
 third_party/                  Third-party license texts
 patch/                        Localized content and fonts that may be committed
