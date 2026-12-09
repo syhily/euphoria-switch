@@ -19,6 +19,7 @@
 | `scene-index.tsv` | 453 个 script_id 的完整索引（行号、H 行数、主要说话人） |
 | `h-scene-review.md` | H 场景按角色与阶段的审校记录 |
 | `qa-review-log.md` | QA 各类别的清账结果与剩余候选定性 |
+| `review-rounds.md` | 分轮审校记录：每批范围、分数、问题与修复 |
 
 ## 新审校者顺序
 
