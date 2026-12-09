@@ -17823,7 +17823,7 @@
 {"codec": "cp932", "key": "word:s376:pc0", "line": 1, "pc": 0, "script_id": 376, "source": "word", "translation": "屏住呼吸窥视着。", "unit": 0}
 {"codec": "cp932", "key": "word:s376:pc2", "line": 2, "pc": 2, "script_id": 376, "source": "word", "translation": "白夜同学的脚步声几乎听不见，熄了灯的昏暗中，白夜同学的身影会完全融进黑暗里。", "unit": 1}
 {"codec": "cp932", "key": "word:s376:pc4", "line": 3, "pc": 4, "script_id": 376, "source": "word", "translation": "凝目注视，继续观察着动静。", "unit": 2}
-{"codec": "cp932", "key": "word:s376:pc6", "line": 4, "pc": 6, "script_id": 376, "source": "word", "translation": "白夜同学缓步走去的方向……那边……记得，有电椅的房间……", "unit": 3}
+{"codec": "cp932", "key": "word:s376:pc6", "line": 4, "pc": 6, "script_id": 376, "source": "word", "translation": "白夜同学缓步走去的方向……那边……记得，是电椅的房间……", "unit": 3}
 {"codec": "cp932", "key": "word:s376:pc8", "line": 5, "pc": 8, "script_id": 376, "source": "word", "translation": "白夜同学的背影消失在白色房间里。", "unit": 4}
 {"codec": "cp932", "key": "word:s376:pc10", "line": 6, "pc": 10, "script_id": 376, "source": "word", "translation": "屏住呼吸，数着时间。", "unit": 5}
 {"codec": "cp932", "key": "word:s376:pc13", "line": 7, "pc": 13, "script_id": 376, "source": "word", "translation": "……", "unit": 6}
@@ -17986,12 +17986,12 @@
 {"codec": "cp932", "key": "word:s376:pc539", "line": 150, "pc": 539, "script_id": 376, "source": "word", "translation": "菜月：“也许是想了也没用的事……可是，", "unit": 163}
 {"codec": "cp932", "key": "word:s376:pc541", "line": 150, "pc": 541, "script_id": 376, "source": "word", "translation": "还是忍不住去想象种种呢……”", "unit": 164}
 {"codec": "cp932", "key": "word:s376:pc547", "line": 151, "pc": 547, "script_id": 376, "source": "word", "translation": "菜月：“你是怎么想的？”", "unit": 165}
-{"codec": "cp932", "key": "word:s376:pc549", "line": 152, "pc": 549, "script_id": 376, "source": "word", "translation": "惠辅：“让我想想……”", "unit": 166}
+{"codec": "cp932", "key": "word:s376:pc549", "line": 152, "pc": 549, "script_id": 376, "source": "word", "translation": "惠辅：“这个嘛……”", "unit": 166}
 {"codec": "cp932", "key": "word:s376:pc551", "line": 153, "pc": 551, "script_id": 376, "source": "word", "translation": "我将宽敞的设施环视了一圈。", "unit": 167}
 {"codec": "cp932", "key": "word:s376:pc553", "line": 154, "pc": 553, "script_id": 376, "source": "word", "translation": "惠辅：“首先，要说有什么疑问……”", "unit": 168}
 {"codec": "cp932", "key": "word:s376:pc555", "line": 155, "pc": 555, "script_id": 376, "source": "word", "translation": "惠辅：“应该就是这座设施是为了什么而建造的吧。”", "unit": 169}
 {"codec": "cp932", "key": "word:s376:pc558", "line": 156, "pc": 558, "script_id": 376, "source": "word", "translation": "菜月：“继续。”", "unit": 170}
-{"codec": "cp932", "key": "word:s376:pc560", "line": 157, "pc": 560, "script_id": 376, "source": "word", "translation": "总算有点小型课外课的气氛了。", "unit": 171}
+{"codec": "cp932", "key": "word:s376:pc560", "line": 157, "pc": 560, "script_id": 376, "source": "word", "translation": "总算有点小型课外教学的气氛了。", "unit": 171}
 {"codec": "cp932", "key": "word:s376:pc562", "line": 157, "pc": 562, "script_id": 376, "source": "word", "translation": "就算答得不正确，应该也不至于不及格吧。", "unit": 172}
 {"codec": "cp932", "key": "word:s376:pc564", "line": 158, "pc": 564, "script_id": 376, "source": "word", "translation": "反正也不可能从主谋那里得到正确答案。", "unit": 173}
 {"codec": "cp932", "key": "word:s376:pc566", "line": 158, "pc": 566, "script_id": 376, "source": "word", "translation": "谜团依旧悬而未决，就这么收场。", "unit": 174}
@@ -18025,7 +18025,7 @@
 {"codec": "cp932", "key": "word:s376:pc645", "line": 183, "pc": 645, "script_id": 376, "source": "word", "translation": "惠辅：“这个游戏的目的，会不会不止一个……”", "unit": 202}
 {"codec": "cp932", "key": "word:s376:pc651", "line": 184, "pc": 651, "script_id": 376, "source": "word", "translation": "菜月：“是啊，我也有这种感觉。”", "unit": 203}
 {"codec": "cp932", "key": "word:s376:pc657", "line": 185, "pc": 657, "script_id": 376, "source": "word", "translation": "菜月：“气派的设施……项圈……游戏那香艳的内容……”", "unit": 204}
-{"codec": "cp932", "key": "word:s376:pc660", "line": 186, "pc": 660, "script_id": 376, "source": "word", "translation": "菜月：“恐怖片、写实情境剧、拟虐杀片、第一人称视角的恐慌电影……”", "unit": 205}
+{"codec": "cp932", "key": "word:s376:pc660", "line": 186, "pc": 660, "script_id": 376, "source": "word", "translation": "菜月：“恐怖片、封闭空间片、拟虐杀片、第一人称视角的恐慌电影……”", "unit": 205}
 {"codec": "cp932", "key": "word:s376:pc666", "line": 187, "pc": 666, "script_id": 376, "source": "word", "translation": "菜月：“对虚构故事已经不再满足的一小撮富人，能现场提供的真实娱乐……”", "unit": 206}
 {"codec": "cp932", "key": "word:s376:pc669", "line": 188, "pc": 669, "script_id": 376, "source": "word", "translation": "菜月：“还有，设在我们身上的这个项圈的临床实验……”", "unit": 207}
 {"codec": "cp932", "key": "word:s376:pc671", "line": 189, "pc": 671, "script_id": 376, "source": "word", "translation": "惠辅：“是游戏的棋子……还是实验小白鼠……”", "unit": 208}
@@ -18165,7 +18165,7 @@
 {"codec": "cp932", "key": "word:s379:pc76", "line": 28, "pc": 76, "script_id": 379, "source": "word", "translation": "比起那像含苞之花般微绽、甚至像在引诱的阴部，老师清秀紧致的肛门正随动摇一下下收紧——这分明是心神动摇所致。", "unit": 28}
 {"codec": "cp932", "key": "word:s379:pc78", "line": 29, "pc": 78, "script_id": 379, "source": "word", "translation": "我像要再补一刀似的，把话抛过去。", "unit": 29}
 {"codec": "cp932", "key": "word:s379:pc80", "line": 30, "pc": 80, "script_id": 379, "source": "word", "translation": "惠辅：“难道说，您连用屁股做爱的经验都有？老师的屁股已经开发过了吗？”", "unit": 30}
-{"codec": "cp932", "key": "word:s379:pc84", "line": 31, "pc": 84, "script_id": 379, "source": "word", "translation": "菜月：“不、不可能……嗯啊……没有……我的屁股……还、还没、从没被任何人碰过！……啊……嗯嗯……呼啊……唔呼……嗯嗯……嗯呜……哈哈啊……哈啊……！”", "unit": 31}
+{"codec": "cp932", "key": "word:s379:pc84", "line": 31, "pc": 84, "script_id": 379, "source": "word", "translation": "菜月：“那、那种事……嗯啊……没有……我的屁股……还、还没被任何人碰过！……啊……嗯嗯……呼啊……唔呼……嗯嗯……嗯呜……哈哈啊……哈啊……！”", "unit": 31}
 {"codec": "cp932", "key": "word:s379:pc86", "line": 32, "pc": 86, "script_id": 379, "source": "word", "translation": "惠辅：“原来如此……老师的屁眼，居然还是处女呢。我相信……毕竟老师的肛门看起来非常清秀……颜色也没有多少沉淀……”", "unit": 32}
 {"codec": "cp932", "key": "word:s379:pc89", "line": 33, "pc": 89, "script_id": 379, "source": "word", "translation": "菜月：“啊、啊啊……被人这么说……好、好难为情……呀……不要……一直看……求……你了……”", "unit": 33}
 {"codec": "cp932", "key": "word:s379:pc91", "line": 34, "pc": 91, "script_id": 379, "source": "word", "translation": "这样啊……老师的屁股还是第一次。", "unit": 34}
@@ -18177,7 +18177,7 @@
 {"codec": "cp932", "key": "word:s379:pc111", "line": 40, "pc": 111, "script_id": 379, "source": "word", "translation": "我把脸凑近肛门，用舌尖轻轻一戳。", "unit": 40}
 {"codec": "cp932", "key": "word:s379:pc113", "line": 41, "pc": 113, "script_id": 379, "source": "word", "translation": "舔噜呜……", "unit": 41}
 {"codec": "cp932", "key": "word:s379:pc117", "line": 42, "pc": 117, "script_id": 379, "source": "word", "translation": "菜月：“呜呜呜嗯……嗯呜呜呜……嗯嗯……！！”", "unit": 42}
-{"codec": "cp932", "key": "word:s379:pc119", "line": 43, "pc": 119, "script_id": 379, "source": "word", "translation": "像品味般慢慢舔舐肛门口。没有一点脏或抗拒的感觉。我想把这可爱的紧缩口舔个遍，想把舌头连根顶进去、在直肠里搅。", "unit": 43}
+{"codec": "cp932", "key": "word:s379:pc119", "line": 43, "pc": 119, "script_id": 379, "source": "word", "translation": "像品味般慢慢舔舐肛门口。没有一点脏或抗拒的感觉。我想把这可爱的紧缩口舔个遍，想把舌头整根顶进去、在直肠里搅。", "unit": 43}
 {"codec": "cp932", "key": "word:s379:pc122", "line": 44, "pc": 122, "script_id": 379, "source": "word", "translation": "咕叽……叽咕……咕叽……滑溜……舔噜……咕叽咕叽……啾……啾噜……舔噜……舔噜呜嗯……！", "unit": 44}
 {"codec": "cp932", "key": "word:s379:pc125", "line": 45, "pc": 125, "script_id": 379, "source": "word", "translation": "菜月：“啊……哈啊……唔呜嗯……嗯嗯嗯……哈哈啊……啊呼……咿、咿啊……嗯嗯……啊啊……呜！”", "unit": 45}
 {"codec": "cp932", "key": "word:s379:pc127", "line": 46, "pc": 127, "script_id": 379, "source": "word", "translation": "紧闭的屁眼，被舔或被舌尖一戳，反而收得更紧。和成熟得透着从容的大人小穴不同，这边的穴生涩得很，甚至透出清纯。", "unit": 46}
@@ -18237,7 +18237,7 @@
 {"codec": "cp932", "key": "word:s379:pc282", "line": 100, "pc": 282, "script_id": 379, "source": "word", "translation": "老师的声音开始带哭腔。她大概没想到连屁毛都会被指出来吧。", "unit": 100}
 {"codec": "cp932", "key": "word:s379:pc284", "line": 101, "pc": 284, "script_id": 379, "source": "word", "translation": "可我何止舔了屁眼，连屁毛都舔了……这个事实，我无论如何都想让老师知道。", "unit": 101}
 {"codec": "cp932", "key": "word:s379:pc287", "line": 102, "pc": 287, "script_id": 379, "source": "word", "translation": "菜月：“啊、啊啊……要……被学生……舔着屁穴……到什么时候……唔……呼、呜……呜嗯……咿、啊啊……啊啊……”", "unit": 102}
-{"codec": "cp932", "key": "word:s379:pc289", "line": 103, "pc": 289, "script_id": 379, "source": "word", "translation": "老师屁眼的紧缩口已经完全被我的唾液濡得发亮。连皱褶都被执拗地舔挖过，细褶之间也糊满唾液。", "unit": 103}
+{"codec": "cp932", "key": "word:s379:pc289", "line": 103, "pc": 289, "script_id": 379, "source": "word", "translation": "老师屁眼的紧缩口已经完全被我的唾液润得发亮。连皱褶都被执拗地舔挖过，细褶之间也糊满唾液。", "unit": 103}
 {"codec": "cp932", "key": "word:s379:pc291", "line": 104, "pc": 291, "script_id": 379, "source": "word", "translation": "被舔得湿润发亮的肛门入口，因为执拗的肛门爱抚，即使舌头不在舔，也恼人地反复收缩。", "unit": 104}
 {"codec": "cp932", "key": "word:s379:pc293", "line": 105, "pc": 293, "script_id": 379, "source": "word", "translation": "简直像另一个生物……为了吞下肉棒的洞……不，这既是排泄器官，同时也是性器。为吞入我的肉棒而存在的肉穴性器。", "unit": 105}
 {"codec": "cp932", "key": "word:s379:pc295", "line": 106, "pc": 295, "script_id": 379, "source": "word", "translation": "让我的肉棒深深贯入埋没，被灌满精液。", "unit": 106}
@@ -18271,7 +18271,7 @@
 {"codec": "cp932", "key": "word:s379:pc371", "line": 134, "pc": 371, "script_id": 379, "source": "word", "translation": "排泄器官被开到接触外气、供人观察，老师为这份羞耻扭动身子。那像食草动物般的臀部因难为情左右摇晃，色情得过分。", "unit": 134}
 {"codec": "cp932", "key": "word:s379:pc373", "line": 135, "pc": 373, "script_id": 379, "source": "word", "translation": "可与羞得扭动的老师相反，直肠里面……非常……对，非常……比想象的干净得多。", "unit": 135}
 {"codec": "cp932", "key": "word:s379:pc375", "line": 136, "pc": 375, "script_id": 379, "source": "word", "translation": "白色房间的灯光洁净无机，像手术室一样，把被窥器撑开的老师直肠照得通亮。", "unit": 136}
-{"codec": "cp932", "key": "word:s379:pc377", "line": 137, "pc": 377, "script_id": 379, "source": "word", "translation": "直肠比老师那珊瑚色的小穴肉淡得多……粉红，健康，却又……无比淫靡……被直肠液濡得发亮。", "unit": 137}
+{"codec": "cp932", "key": "word:s379:pc377", "line": 137, "pc": 377, "script_id": 379, "source": "word", "translation": "直肠比老师那珊瑚色的小穴肉淡得多……粉红，健康，却又……无比淫靡……被直肠液润得发亮。", "unit": 137}
 {"codec": "cp932", "key": "word:s379:pc379", "line": 138, "pc": 379, "script_id": 379, "source": "word", "translation": "我有点泄气。本以为多少粘着些大便渣……要是被我指出来，老师说不定会羞到绝望地哭。", "unit": 138}
 {"codec": "cp932", "key": "word:s379:pc381", "line": 139, "pc": 381, "script_id": 379, "source": "word", "translation": "……仔细想想，厕所是带卫洗丽的。老师是不是连这种事都料到了，才提前上过厕所？", "unit": 139}
 {"codec": "cp932", "key": "word:s379:pc383", "line": 140, "pc": 383, "script_id": 379, "source": "word", "translation": "还是说只吃营养饼干，根本形不成排泄物。", "unit": 140}
@@ -18279,7 +18279,7 @@
 {"codec": "cp932", "key": "word:s379:pc388", "line": 142, "pc": 388, "script_id": 379, "source": "word", "translation": "老师这么说，可我还不满足。我想看得更多。看到老师的最里面……对了……不是正有能实现欲望的道具吗？", "unit": 142}
 {"codec": "cp932", "key": "word:s379:pc393", "line": 143, "pc": 393, "script_id": 379, "source": "word", "translation": "咔嗒！", "unit": 143}
 {"codec": "cp932", "key": "word:s379:pc396", "line": 144, "pc": 396, "script_id": 379, "source": "word", "translation": "菜月：“啊啊啊……！那是……！竟然……用灯来照……屁穴里面……连角落都被看、看着……已经……啊啊啊……求你……饶了我……！！”", "unit": 144}
-{"codec": "cp932", "key": "word:s379:pc398", "line": 145, "pc": 398, "script_id": 379, "source": "word", "translation": "此前已通关过2次。明明觉得用更凄惨的手段蹂躏过老师，如今却得到最激烈的反应。", "unit": 145}
+{"codec": "cp932", "key": "word:s379:pc398", "line": 145, "pc": 398, "script_id": 379, "source": "word", "translation": "此前已通关过两次。明明觉得用更凄惨的手段蹂躏过老师，如今却得到最激烈的反应。", "unit": 145}
 {"codec": "cp932", "key": "word:s379:pc400", "line": 146, "pc": 400, "script_id": 379, "source": "word", "translation": "也是……理所当然。排泄器官被人窥看，是极羞耻的事。老师身上还有这种正经的感受。", "unit": 146}
 {"codec": "cp932", "key": "word:s379:pc402", "line": 147, "pc": 402, "script_id": 379, "source": "word", "translation": "所以我才亢奋。越听她说羞，我就越想、越想羞辱她。", "unit": 147}
 {"codec": "cp932", "key": "word:s379:pc404", "line": 148, "pc": 404, "script_id": 379, "source": "word", "translation": "笔式手电的光照亮老师的直肠……果然干净……极其细腻的樱色黏膜，饱满的褶壁层层叠叠……", "unit": 148}
