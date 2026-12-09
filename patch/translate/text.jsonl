@@ -13076,7 +13076,7 @@
 {"codec": "cp932", "key": "word:s300:pc93", "line": 14, "pc": 93, "script_id": 300, "source": "word", "translation": "没被她缠着耍赖，真是帮了大忙。", "unit": 17}
 {"codec": "cp932", "key": "word:s300:pc99", "line": 15, "pc": 99, "script_id": 300, "source": "word", "translation": "合欢也没有特别说什么。", "unit": 18}
 {"codec": "cp932", "key": "word:s300:pc101", "line": 15, "pc": 101, "script_id": 300, "source": "word", "translation": "她在想什么……", "unit": 19}
-{"codec": "cp932", "key": "word:s300:pc103", "line": 16, "pc": 103, "script_id": 300, "source": "word", "translation": "看她并不特意打出“愿望”这张牌，应该没有向叶她们揭穿我秘密的打算……", "unit": 20}
+{"codec": "cp932", "key": "word:s300:pc103", "line": 16, "pc": 103, "script_id": 300, "source": "word", "translation": "看她并不特意打出“请求”这张牌，应该没有向叶她们揭穿我秘密的打算……", "unit": 20}
 {"codec": "cp932", "key": "word:s300:pc105", "line": 17, "pc": 105, "script_id": 300, "source": "word", "translation": "对了……", "unit": 21}
 {"codec": "cp932", "key": "word:s300:pc107", "line": 18, "pc": 107, "script_id": 300, "source": "word", "translation": "难得莳羽和白夜同学变得这么要好，", "unit": 22}
 {"codec": "cp932", "key": "word:s300:pc109", "line": 18, "pc": 109, "script_id": 300, "source": "word", "translation": "最好还是尽量别让合欢和莳羽接触。", "unit": 23}
