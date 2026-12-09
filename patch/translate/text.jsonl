@@ -30879,7 +30879,7 @@
 {"codec": "cp932", "key": "word:s520:pc205", "line": 59, "pc": 205, "script_id": 520, "source": "word", "translation": "扑通……扑通……", "unit": 60}
 {"codec": "cp932", "key": "word:s520:pc207", "line": 60, "pc": 207, "script_id": 520, "source": "word", "translation": "心跳声清晰地传来……没错……还活着……她还活着！！！", "unit": 61}
 {"codec": "cp932", "key": "word:s520:pc210", "line": 61, "pc": 210, "script_id": 520, "source": "word", "translation": "惠辅：“太好了……梨香……”", "unit": 62}
-{"codec": "cp932", "key": "word:s520:pc212", "line": 62, "pc": 212, "script_id": 520, "source": "word", "translation": "我用又哭又笑的表情和声音，轻抚梨香的脸颊。", "unit": 63}
+{"codec": "cp932", "key": "word:s520:pc212", "line": 62, "pc": 212, "script_id": 520, "source": "word", "translation": "我带着又哭又笑的表情，声音发颤，轻抚梨香的脸颊。", "unit": 63}
 {"codec": "cp932", "key": "word:s520:pc214", "line": 63, "pc": 214, "script_id": 520, "source": "word", "translation": "虽然没有意识，却没有受伤，神情安详，呼吸也很平稳。", "unit": 64}
 {"codec": "cp932", "key": "word:s520:pc222", "line": 64, "pc": 222, "script_id": 520, "source": "word", "translation": "然后我抬起头。黑西装依旧站在眼前。看不见的敌人的真面目……原来是这样一副异样姿态的人类啊。", "unit": 65}
 {"codec": "cp932", "key": "word:s520:pc224", "line": 65, "pc": 224, "script_id": 520, "source": "word", "translation": "惠辅：“是你……救了梨香吗？”", "unit": 66}
@@ -31045,7 +31045,7 @@
 {"codec": "cp932", "key": "word:s522:pc175", "line": 71, "pc": 175, "script_id": 522, "source": "word", "translation": "梨香：“诶？学长肚子饿了吗？”", "unit": 81}
 {"codec": "cp932", "key": "word:s522:pc177", "line": 72, "pc": 177, "script_id": 522, "source": "word", "translation": "惠辅：“不是，不是说我，梨香你不是一直念叨着想吃的吗？喏……那个什么什么的芭菲。”", "unit": 82}
 {"codec": "cp932", "key": "word:s522:pc180", "line": 73, "pc": 180, "script_id": 522, "source": "word", "translation": "梨香：“啊哈哈，才不是什么什么呢——！是拉米拉米啦——”", "unit": 83}
-{"codec": "cp932", "key": "word:s522:pc183", "line": 74, "pc": 183, "script_id": 522, "source": "word", "translation": "梨香：“咦……好像是米拉米拉来着？诶嘿嘿，嘛，反正哪个都一样对吧？”", "unit": 84}
+{"codec": "cp932", "key": "word:s522:pc183", "line": 74, "pc": 183, "script_id": 522, "source": "word", "translation": "梨香：“咦……好像是米拉米拉来着？诶嘿嘿，这个嘛，反正哪个都一样对吧？”", "unit": 84}
 {"codec": "cp932", "key": "word:s522:pc186", "line": 75, "pc": 186, "script_id": 522, "source": "word", "translation": "梨香：“学——长……梨香，好想吃那家的草莓鲜奶油蛋糕芭菲呀……”", "unit": 85}
 {"codec": "cp932", "key": "word:s522:pc188", "line": 76, "pc": 188, "script_id": 522, "source": "word", "translation": "正因为跨越了那段漫长如冬的时光，", "unit": 86}
 {"codec": "cp932", "key": "word:s522:pc190", "line": 76, "pc": 190, "script_id": 522, "source": "word", "translation": "这样向我撒娇的梨香，如今才格外惹人怜爱。", "unit": 87}
@@ -31105,7 +31105,7 @@
 {"codec": "cp932", "key": "word:s523:pc39", "line": 13, "pc": 39, "script_id": 523, "source": "word", "translation": "我们学园的附近，竟然沉睡着那样的设施……", "unit": 17}
 {"codec": "cp932", "key": "word:s523:pc42", "line": 14, "pc": 42, "script_id": 523, "source": "word", "translation": "嗯？刚才，好像有什么声音……", "unit": 18}
 {"codec": "cp932", "key": "word:s523:pc47", "line": 15, "pc": 47, "script_id": 523, "source": "word", "translation": "惠辅：“呃？？！”", "unit": 19}
-{"codec": "cp932", "key": "word:s523:pc49", "line": 16, "pc": 49, "script_id": 523, "source": "word", "translation": "背后突然被罩上麻袋一类的东西，就在那一瞬间，我整个人被摔倒在地。", "unit": 20}
+{"codec": "cp932", "key": "word:s523:pc49", "line": 16, "pc": 49, "script_id": 523, "source": "word", "translation": "背后突然被罩上麻袋一类的东西，就在那一瞬间，我整个人被撂倒在地。", "unit": 20}
 {"codec": "cp932", "key": "word:s523:pc51", "line": 17, "pc": 51, "script_id": 523, "source": "word", "translation": "惠辅：“住手！我是……！！”", "unit": 21}
 {"codec": "cp932", "key": "word:s523:pc55", "line": 18, "pc": 55, "script_id": 523, "source": "word", "translation": "惠辅：“呃呜？！”", "unit": 22}
 {"codec": "cp932", "key": "word:s523:pc57", "line": 19, "pc": 57, "script_id": 523, "source": "word", "translation": "冲击在腹部炸裂。陷进来的鞋尖深深剜进胃里。以此为信号，暴行从四面八方袭来。", "unit": 23}
