@@ -19872,7 +19872,7 @@
 {"codec": "cp932", "key": "word:s400:pc46", "line": 6, "pc": 46, "script_id": 400, "source": "word", "translation": "没有提出任何解决办法。", "unit": 5}
 {"codec": "cp932", "key": "word:s400:pc48", "line": 6, "pc": 48, "script_id": 400, "source": "word", "translation": "她只是像平常一样说着没事而已……", "unit": 6}
 {"codec": "cp932", "key": "word:s400:pc51", "line": 7, "pc": 51, "script_id": 400, "source": "word", "translation": "菜月：“没事的，没事的。一定能出去的。”", "unit": 7}
-{"codec": "cp932", "key": "word:s400:pc53", "line": 8, "pc": 53, "script_id": 400, "source": "word", "translation": "为什么呢……老师看起来稍微可靠了一点。", "unit": 8}
+{"codec": "cp932", "key": "word:s400:pc53", "line": 8, "pc": 53, "script_id": 400, "source": "word", "translation": "不知为何……老师看起来可靠了些。", "unit": 8}
 {"codec": "cp932", "key": "word:s401:pc2", "line": 1, "pc": 2, "script_id": 401, "source": "word", "translation": "最后的间隔时间，", "unit": 0}
 {"codec": "cp932", "key": "word:s401:pc4", "line": 1, "pc": 4, "script_id": 401, "source": "word", "translation": "我们各自打发着时间。", "unit": 1}
 {"codec": "cp932", "key": "word:s401:pc6", "line": 2, "pc": 6, "script_id": 401, "source": "word", "translation": "老师和叶、莳羽一起往大房间那边去了。", "unit": 2}
@@ -20171,7 +20171,7 @@
 {"codec": "cp932", "key": "word:s409:pc37", "line": 10, "pc": 37, "script_id": 409, "source": "word", "translation": "眼睛渐渐适应。虽然没有窗户之类，但似乎不至于陷入完全的黑暗。", "unit": 9}
 {"codec": "cp932", "key": "word:s409:pc40", "line": 11, "pc": 40, "script_id": 409, "source": "word", "translation": "菜月：“没事的，好像只是灯灭了而已。”", "unit": 10}
 {"codec": "cp932", "key": "word:s409:pc43", "line": 12, "pc": 43, "script_id": 409, "source": "word", "translation": "凛音：“就寝时间呢。”", "unit": 11}
-{"codec": "cp932", "key": "word:s409:pc45", "line": 13, "pc": 45, "script_id": 409, "source": "word", "translation": "原来如此……所谓不容分说，正是这么回事。", "unit": 12}
+{"codec": "cp932", "key": "word:s409:pc45", "line": 13, "pc": 45, "script_id": 409, "source": "word", "translation": "原来如此……不容分说，正是这么回事。", "unit": 12}
 {"codec": "cp932", "key": "word:s409:pc50", "line": 14, "pc": 50, "script_id": 409, "source": "word", "translation": "闭上眼睛。", "unit": 13}
 {"codec": "cp932", "key": "word:s409:pc52", "line": 15, "pc": 52, "script_id": 409, "source": "word", "translation": "……累了啊。", "unit": 14}
 {"codec": "cp932", "key": "word:s409:pc54", "line": 16, "pc": 54, "script_id": 409, "source": "word", "translation": "一切快点结束就好了。", "unit": 15}
