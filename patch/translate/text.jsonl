@@ -27093,7 +27093,7 @@
 {"codec": "cp932", "key": "word:s490:pc248", "line": 80, "pc": 248, "script_id": 490, "source": "word", "translation": "叶：“白夜同学，别这样啊啊啊……！！”", "unit": 83}
 {"codec": "cp932", "key": "word:s490:pc250", "line": 81, "pc": 250, "script_id": 490, "source": "word", "translation": "惠辅：“可恶……叶……别看……！！！”", "unit": 84}
 {"codec": "cp932", "key": "word:s490:pc253", "line": 82, "pc": 253, "script_id": 490, "source": "word", "translation": "叶：“呜噫呜呜呜……呜呜呜呜呜呜……！！”", "unit": 85}
-{"codec": "cp932", "key": "word:s490:pc256", "line": 83, "pc": 256, "script_id": 490, "source": "word", "translation": "凛音：“耐忍礼（Endura）……开始。”", "unit": 86}
+{"codec": "cp932", "key": "word:s490:pc256", "line": 83, "pc": 256, "script_id": 490, "source": "word", "translation": "凛音：“耐忍礼（END）……开始。”", "unit": 86}
 {"codec": "cp932", "key": "word:s490:pc271", "line": 84, "pc": 271, "script_id": 490, "source": "word", "translation": "噗滋！咕啾噜……噗滋噗滋噗滋……！", "unit": 87}
 {"codec": "cp932", "key": "word:s490:pc274", "line": 85, "pc": 274, "script_id": 490, "source": "word", "translation": "合欢：“呜、咕呜呜呜唔！！呜噗咕……嗯咕嗯咕哦……唔噗呜呜呜噗呜……呼呼咕呜呜呜呜……呜咕呜！”", "unit": 88}
 {"codec": "cp932", "key": "word:s490:pc276", "line": 86, "pc": 276, "script_id": 490, "source": "word", "translation": "男生A：“这是惩罚。”", "unit": 89}
@@ -27919,7 +27919,7 @@
 {"codec": "cp932", "key": "word:s493:pc48", "line": 18, "pc": 48, "script_id": 493, "source": "word", "translation": "惠辅：“……”", "unit": 17}
 {"codec": "cp932", "key": "word:s493:pc54", "line": 19, "pc": 54, "script_id": 493, "source": "word", "translation": "叶：“好可怕……”", "unit": 18}
 {"codec": "cp932", "key": "word:s493:pc56", "line": 20, "pc": 56, "script_id": 493, "source": "word", "translation": "叶发出了怯生生的声音。", "unit": 19}
-{"codec": "cp932", "key": "word:s493:pc58", "line": 21, "pc": 58, "script_id": 493, "source": "word", "translation": "不知道该怎么办的，叶也一样啊。", "unit": 20}
+{"codec": "cp932", "key": "word:s493:pc58", "line": 21, "pc": 58, "script_id": 493, "source": "word", "translation": "叶也一样，不知道该怎么办啊。", "unit": 20}
 {"codec": "cp932", "key": "word:s493:pc60", "line": 22, "pc": 60, "script_id": 493, "source": "word", "translation": "能救她的，只有我了。", "unit": 21}
 {"codec": "cp932", "key": "word:s493:pc62", "line": 23, "pc": 62, "script_id": 493, "source": "word", "translation": "这么一想，能感觉气力稍稍回来了。", "unit": 22}
 {"codec": "cp932", "key": "word:s493:pc64", "line": 24, "pc": 64, "script_id": 493, "source": "word", "translation": "惠辅：“这里……待不下去了，吗……”", "unit": 23}
@@ -28752,7 +28752,7 @@
 {"codec": "cp932", "key": "word:s498:pc48", "line": 17, "pc": 48, "script_id": 498, "source": "word", "translation": "随侍在侧的女生回答我。", "unit": 17}
 {"codec": "cp932", "key": "word:s498:pc50", "line": 18, "pc": 50, "script_id": 498, "source": "word", "translation": "口吻虽然安静，", "unit": 18}
 {"codec": "cp932", "key": "word:s498:pc52", "line": 18, "pc": 52, "script_id": 498, "source": "word", "translation": "那双眼睛里却孕着安静的狂热。", "unit": 19}
-{"codec": "cp932", "key": "word:s498:pc54", "line": 19, "pc": 54, "script_id": 498, "source": "word", "translation": "女生A：“但是，总有一天，您也会迎来理解这份耐忍礼（Endura）的日子……", "unit": 20}
+{"codec": "cp932", "key": "word:s498:pc54", "line": 19, "pc": 54, "script_id": 498, "source": "word", "translation": "女生A：“但是，总有一天，您也会迎来理解这份耐忍礼（END）的日子……", "unit": 20}
 {"codec": "cp932", "key": "word:s498:pc56", "line": 19, "pc": 56, "script_id": 498, "source": "word", "translation": "……我相信。”", "unit": 21}
 {"codec": "cp932", "key": "word:s498:pc58", "line": 20, "pc": 58, "script_id": 498, "source": "word", "translation": "女生A：“要进入应许之地，就必须洗净罪孽。”", "unit": 22}
 {"codec": "cp932", "key": "word:s498:pc60", "line": 21, "pc": 60, "script_id": 498, "source": "word", "translation": "女生A：“我们承受名为苦难的惩罚，", "unit": 23}
@@ -28763,7 +28763,7 @@
 {"codec": "cp932", "key": "word:s498:pc75", "line": 25, "pc": 75, "script_id": 498, "source": "word", "translation": "叶：“诶？”", "unit": 28}
 {"codec": "cp932", "key": "word:s498:pc77", "line": 26, "pc": 77, "script_id": 498, "source": "word", "translation": "惠辅：“……”", "unit": 29}
 {"codec": "cp932", "key": "word:s498:pc79", "line": 27, "pc": 79, "script_id": 498, "source": "word", "translation": "不正常的是我……还是他们……", "unit": 30}
-{"codec": "cp932", "key": "word:s498:pc81", "line": 28, "pc": 81, "script_id": 498, "source": "word", "translation": "在还没分不清之前……", "unit": 31}
+{"codec": "cp932", "key": "word:s498:pc81", "line": 28, "pc": 81, "script_id": 498, "source": "word", "translation": "在彻底弄不明白之前……", "unit": 31}
 {"codec": "cp932", "key": "word:s498:pc83", "line": 29, "pc": 83, "script_id": 498, "source": "word", "translation": "我……", "unit": 32}
 {"codec": "cp932", "key": "word:s498:pc87", "line": 30, "pc": 87, "script_id": 498, "source": "word", "translation": "我……", "unit": 33}
 {"codec": "cp932", "key": "word:s499:pc2", "line": 1, "pc": 2, "script_id": 499, "source": "word", "translation": "像这样已经持续多久了呢？", "unit": 0}
@@ -28795,7 +28795,7 @@
 {"codec": "cp932", "key": "word:s499:pc78", "line": 24, "pc": 78, "script_id": 499, "source": "word", "translation": "惠辅：“……危险。凛音说过的。想下山的那帮人，据说全被杀光了。”", "unit": 26}
 {"codec": "cp932", "key": "word:s499:pc80", "line": 25, "pc": 80, "script_id": 499, "source": "word", "translation": "惠辅：“是真是假我不知道。就算是真事，现在说不定已经不要紧了。但是……”", "unit": 27}
 {"codec": "cp932", "key": "word:s499:pc82", "line": 26, "pc": 82, "script_id": 499, "source": "word", "translation": "要是只有我，怎样都好；可我不能让叶去冒这种险。", "unit": 28}
-{"codec": "cp932", "key": "word:s499:pc88", "line": 27, "pc": 88, "script_id": 499, "source": "word", "translation": "叶：“正是这个呢……我跟你说……我，看到真中同学逃出去……不对，是被人救出去的样子。”", "unit": 29}
+{"codec": "cp932", "key": "word:s499:pc88", "line": 27, "pc": 88, "script_id": 499, "source": "word", "translation": "叶：“就是这个……我跟你说……我，看到真中同学逃出去……不对，是被人救出去的样子。”", "unit": 29}
 {"codec": "cp932", "key": "word:s499:pc90", "line": 28, "pc": 90, "script_id": 499, "source": "word", "translation": "惠辅：“你说什么？”", "unit": 30}
 {"codec": "cp932", "key": "word:s499:pc92", "line": 29, "pc": 92, "script_id": 499, "source": "word", "translation": "确实听说过合欢从这个洞窟里消失了。我本以为她是靠自己逃出去的……", "unit": 31}
 {"codec": "cp932", "key": "word:s499:pc94", "line": 30, "pc": 94, "script_id": 499, "source": "word", "translation": "可仔细想想，从那种神志丧失的状态里根本不可能轻松脱身。", "unit": 32}
