@@ -35769,7 +35769,7 @@
 {"codec": "cp932", "key": "word:s574:pc15", "line": 6, "pc": 15, "script_id": 574, "source": "word", "translation": "现在的话，我能讲出很多事了。", "unit": 6}
 {"codec": "cp932", "key": "word:s574:pc17", "line": 7, "pc": 17, "script_id": 574, "source": "word", "translation": "据说这间白色房间，位于地下很深的地方。", "unit": 7}
 {"codec": "cp932", "key": "word:s574:pc19", "line": 7, "pc": 19, "script_id": 574, "source": "word", "translation": "听说是一所大人物创建的研究所。", "unit": 8}
-{"codec": "cp932", "key": "word:s574:pc21", "line": 8, "pc": 21, "script_id": 574, "source": "word", "translation": "地下设施分为4层，", "unit": 9}
+{"codec": "cp932", "key": "word:s574:pc21", "line": 8, "pc": 21, "script_id": 574, "source": "word", "translation": "地下设施分为四层，", "unit": 9}
 {"codec": "cp932", "key": "word:s574:pc23", "line": 8, "pc": 23, "script_id": 574, "source": "word", "translation": "我所在的这座研究所，据说就在最深的地方。", "unit": 10}
 {"codec": "cp932", "key": "word:s574:pc25", "line": 9, "pc": 25, "script_id": 574, "source": "word", "translation": "据说地上有一座医院。", "unit": 11}
 {"codec": "cp932", "key": "word:s574:pc27", "line": 10, "pc": 27, "script_id": 574, "source": "word", "translation": "……全都是听来的事。", "unit": 12}
@@ -35778,8 +35778,8 @@
 {"codec": "cp932", "key": "word:s574:pc33", "line": 12, "pc": 33, "script_id": 574, "source": "word", "translation": "据说这座研究所，曾研究返老还童。", "unit": 15}
 {"codec": "cp932", "key": "word:s574:pc35", "line": 12, "pc": 35, "script_id": 574, "source": "word", "translation": "不过听说中途也开始了其他的研究。", "unit": 16}
 {"codec": "cp932", "key": "word:s574:pc37", "line": 13, "pc": 37, "script_id": 574, "source": "word", "translation": "据说那个新的研究，和我是有关系的。", "unit": 17}
-{"codec": "cp932", "key": "word:s574:pc39", "line": 14, "pc": 39, "script_id": 574, "source": "word", "translation": "那个研究被称为“乐园”计划。", "unit": 18}
-{"codec": "cp932", "key": "word:s574:pc41", "line": 15, "pc": 41, "script_id": 574, "source": "word", "translation": "乐园项目，", "unit": 19}
+{"codec": "cp932", "key": "word:s574:pc39", "line": 14, "pc": 39, "script_id": 574, "source": "word", "translation": "那个研究被称为乐园计划。", "unit": 18}
+{"codec": "cp932", "key": "word:s574:pc41", "line": 15, "pc": 41, "script_id": 574, "source": "word", "translation": "乐园计划，", "unit": 19}
 {"codec": "cp932", "key": "word:s574:pc43", "line": 15, "pc": 43, "script_id": 574, "source": "word", "translation": "有一个女孩的存在，成为了其中的重要要素。", "unit": 20}
 {"codec": "cp932", "key": "word:s574:pc45", "line": 16, "pc": 45, "script_id": 574, "source": "word", "translation": "几十年前，一个女孩试图自杀未遂，陷入了植物人状态。", "unit": 21}
 {"codec": "cp932", "key": "word:s574:pc47", "line": 17, "pc": 47, "script_id": 574, "source": "word", "translation": "那个女孩虽然陷入了植物人状态，", "unit": 22}
@@ -35804,7 +35804,7 @@
 {"codec": "cp932", "key": "word:s574:pc85", "line": 30, "pc": 85, "script_id": 574, "source": "word", "translation": "据说帆刈博士说过：只要利用她，自己描绘的构想图就能实现。", "unit": 41}
 {"codec": "cp932", "key": "word:s574:pc87", "line": 31, "pc": 87, "script_id": 574, "source": "word", "translation": "那是在箱子中永远活下去的存在。", "unit": 42}
 {"codec": "cp932", "key": "word:s574:pc89", "line": 31, "pc": 89, "script_id": 574, "source": "word", "translation": "一个由箱中的存在许诺平稳的永恒世界。", "unit": 43}
-{"codec": "cp932", "key": "word:s574:pc91", "line": 32, "pc": 91, "script_id": 574, "source": "word", "translation": "帆刈博士所怀抱的构想，被命名为“乐园”计划。也就是现在乐园项目的前身。", "unit": 44}
+{"codec": "cp932", "key": "word:s574:pc91", "line": 32, "pc": 91, "script_id": 574, "source": "word", "translation": "帆刈博士所怀抱的构想，被命名为“乐园”计划。也就是如今乐园计划的前身。", "unit": 44}
 {"codec": "cp932", "key": "word:s574:pc93", "line": 33, "pc": 93, "script_id": 574, "source": "word", "translation": "首先连接上女孩，重现充满幸福的状态，从做和她一样的梦开始。", "unit": 45}
 {"codec": "cp932", "key": "word:s574:pc95", "line": 34, "pc": 95, "script_id": 574, "source": "word", "translation": "与此同时，延命装置的开发也在推进。据说延命装置的研究早已展开，进展到相当的程度。", "unit": 46}
 {"codec": "cp932", "key": "word:s574:pc97", "line": 35, "pc": 97, "script_id": 574, "source": "word", "translation": "因为梦想不老不死与返老还童的研究所创立者们设想，如果以现在的技术无法实现，就把希望寄托于未来，进入延命装置中冬眠。", "unit": 47}
@@ -36047,7 +36047,7 @@
 {"codec": "cp932", "key": "word:s575:pc65", "line": 20, "pc": 65, "script_id": 575, "source": "word", "translation": "这是我第一个同性朋友。", "unit": 28}
 {"codec": "cp932", "key": "word:s575:pc76", "line": 21, "pc": 76, "script_id": 575, "source": "word", "translation": "菜月：“……”", "unit": 29}
 {"codec": "cp932", "key": "word:s575:pc78", "line": 22, "pc": 78, "script_id": 575, "source": "word", "translation": "研究员C：“哦，意外地还挺像那么回事。”", "unit": 30}
-{"codec": "cp932", "key": "word:s575:pc81", "line": 23, "pc": 81, "script_id": 575, "source": "word", "translation": "菜月：“说是今年4月起新来赴任的英语教师呢。”", "unit": 31}
+{"codec": "cp932", "key": "word:s575:pc81", "line": 23, "pc": 81, "script_id": 575, "source": "word", "translation": "菜月：“说是今年四月起新来赴任的英语教师呢。”", "unit": 31}
 {"codec": "cp932", "key": "word:s575:pc83", "line": 24, "pc": 83, "script_id": 575, "source": "word", "translation": "研究员C：“爱喝酒的佣兵偏偏去当什么教师啊……", "unit": 32}
 {"codec": "cp932", "key": "word:s575:pc85", "line": 24, "pc": 85, "script_id": 575, "source": "word", "translation": "岂不是只会给孩子们带来坏影响？”", "unit": 33}
 {"codec": "cp932", "key": "word:s575:pc91", "line": 25, "pc": 91, "script_id": 575, "source": "word", "translation": "菜月：“工作的话，我自有办法。”", "unit": 34}
@@ -36199,7 +36199,7 @@
 {"codec": "cp932", "key": "word:s577:pc145", "line": 42, "pc": 145, "script_id": 577, "source": "word", "translation": "合欢：“把我送回乐园去啊啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 46}
 {"codec": "cp932", "key": "word:s578:pc8", "line": 1, "pc": 8, "script_id": 578, "source": "word", "translation": "叶：“嘿……”", "unit": 0}
 {"codec": "cp932", "key": "word:s578:pc14", "line": 2, "pc": 14, "script_id": 578, "source": "word", "translation": "叶：“嘿……嘿嘿嘿嘿……呵、呵呵……呵呵……哈哈……啊哈哈哈……啊——哈哈哈哈哈哈哈哈哈！！！”", "unit": 1}
-{"codec": "cp932", "key": "word:s578:pc20", "line": 3, "pc": 20, "script_id": 578, "source": "word", "translation": "看，怎么样？！我把它完成了！！！", "unit": 2}
+{"codec": "cp932", "key": "word:s578:pc20", "line": 3, "pc": 20, "script_id": 578, "source": "word", "translation": "叶：“看，怎么样？！我把它完成了！！！", "unit": 2}
 {"codec": "cp932", "key": "word:s578:pc22", "line": 3, "pc": 22, "script_id": 578, "source": "word", "translation": "是我让它成功的！”", "unit": 3}
 {"codec": "cp932", "key": "word:s578:pc25", "line": 4, "pc": 25, "script_id": 578, "source": "word", "translation": "叶：“对这个世界绝望、抗拒、逃避之时，", "unit": 4}
 {"codec": "cp932", "key": "word:s578:pc27", "line": 4, "pc": 27, "script_id": 578, "source": "word", "translation": "‘睡美人’就完成了！！”", "unit": 5}
@@ -36227,13 +36227,13 @@
 {"codec": "cp932", "key": "word:s578:pc102", "line": 21, "pc": 102, "script_id": 578, "source": "word", "translation": "合欢：“救救……小惠……”", "unit": 27}
 {"codec": "cp932", "key": "word:s578:pc108", "line": 22, "pc": 108, "script_id": 578, "source": "word", "translation": "叶：“……竟要向杀死这男人的凶手恳求吗？”", "unit": 28}
 {"codec": "cp932", "key": "word:s578:pc111", "line": 23, "pc": 111, "script_id": 578, "source": "word", "translation": "合欢：“求您了……救救小惠……”", "unit": 29}
-{"codec": "cp932", "key": "word:s578:pc117", "line": 24, "pc": 117, "script_id": 578, "source": "word", "translation": "那么，我们就打个赌吧。作为救活这个男人的交换，由你和我……赌上一局……", "unit": 30}
+{"codec": "cp932", "key": "word:s578:pc117", "line": 24, "pc": 117, "script_id": 578, "source": "word", "translation": "叶：“那么，我们就打个赌吧。作为救活这个男人的交换，由你和我……赌上一局……”", "unit": 30}
 {"codec": "cp932", "key": "word:s578:pc120", "line": 25, "pc": 120, "script_id": 578, "source": "word", "translation": "合欢：“只要肯救小惠……我什么都愿意做。”", "unit": 31}
 {"codec": "cp932", "key": "word:s578:pc125", "line": 26, "pc": 125, "script_id": 578, "source": "word", "translation": "我和她定下了约定。", "unit": 32}
 {"codec": "cp932", "key": "word:s578:pc127", "line": 26, "pc": 127, "script_id": 578, "source": "word", "translation": "所以，小惠的性命得救了。", "unit": 33}
 {"codec": "cp932", "key": "word:s578:pc130", "line": 27, "pc": 130, "script_id": 578, "source": "word", "translation": "在雪白雪白的房间里，小惠沉睡着。", "unit": 34}
 {"codec": "cp932", "key": "word:s578:pc132", "line": 27, "pc": 132, "script_id": 578, "source": "word", "translation": "小惠……得救了。太好了。", "unit": 35}
-{"codec": "cp932", "key": "word:s578:pc134", "line": 28, "pc": 134, "script_id": 578, "source": "word", "translation": "别再弄伤自己了。这具身体可不只属于你一个人哦。", "unit": 36}
+{"codec": "cp932", "key": "word:s578:pc134", "line": 28, "pc": 134, "script_id": 578, "source": "word", "translation": "可是，小惠的命仍属于她。", "unit": 36}
 {"codec": "cp932", "key": "word:s578:pc136", "line": 28, "pc": 136, "script_id": 578, "source": "word", "translation": "仍被攥在她的手中。", "unit": 37}
 {"codec": "cp932", "key": "word:s578:pc138", "line": 29, "pc": 138, "script_id": 578, "source": "word", "translation": "除非我赢下赌局，或是小惠的心属于了某个人，否则赌局不会结束。", "unit": 38}
 {"codec": "cp932", "key": "word:s578:pc140", "line": 30, "pc": 140, "script_id": 578, "source": "word", "translation": "……", "unit": 39}
