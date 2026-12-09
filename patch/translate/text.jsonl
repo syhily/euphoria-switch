@@ -11734,7 +11734,7 @@
 {"codec": "cp932", "key": "word:s279:pc239", "line": 67, "pc": 239, "script_id": 279, "source": "word", "translation": "……确实，只听表面的字句，这就只是疑云满布、可疑至极的一套话。", "unit": 75}
 {"codec": "cp932", "key": "word:s279:pc241", "line": 68, "pc": 241, "script_id": 279, "source": "word", "translation": "但是，白夜同学发自内心地相信着，而且正依照自己的信条行动。", "unit": 76}
 {"codec": "cp932", "key": "word:s279:pc243", "line": 69, "pc": 243, "script_id": 279, "source": "word", "translation": "即便遭受侵犯也宣称，这是惩罚所以理应肃然接受，", "unit": 77}
-{"codec": "cp932", "key": "word:s279:pc245", "line": 69, "pc": 245, "script_id": 279, "source": "word", "translation": "她向一丝表情也没有、正是侵犯者本人的我如此宣告。", "unit": 78}
+{"codec": "cp932", "key": "word:s279:pc245", "line": 69, "pc": 245, "script_id": 279, "source": "word", "translation": "她面不改色地，向身为侵犯者本人的我如此宣告。", "unit": 78}
 {"codec": "cp932", "key": "word:s279:pc247", "line": 70, "pc": 247, "script_id": 279, "source": "word", "translation": "而如果今后她还会继续献出身体，", "unit": 79}
 {"codec": "cp932", "key": "word:s279:pc249", "line": 70, "pc": 249, "script_id": 279, "source": "word", "translation": "那就绝不是嘴上说说而已的想法。", "unit": 80}
 {"codec": "cp932", "key": "word:s279:pc251", "line": 71, "pc": 251, "script_id": 279, "source": "word", "translation": "那是确立成形、有血有肉的信念。", "unit": 81}
@@ -12021,7 +12021,7 @@
 {"codec": "cp932", "key": "word:s284:pc28", "line": 3, "pc": 28, "script_id": 284, "source": "word", "translation": "菜月：“可是要怎么分？”", "unit": 2}
 {"codec": "cp932", "key": "word:s284:pc31", "line": 4, "pc": 31, "script_id": 284, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，可如果只有一个人，就没法换人……”", "unit": 3}
 {"codec": "cp932", "key": "word:s284:pc34", "line": 5, "pc": 34, "script_id": 284, "source": "word", "translation": "凛音：“一个人进去的时候，门还不会关上。‘声音’对人的进出规定得很细，但对房间里的东西却只字未提。”", "unit": 4}
-{"codec": "cp932", "key": "word:s284:pc40", "line": 6, "pc": 40, "script_id": 284, "source": "word", "translation": "凛音：“直接用手递过去很危险，最好避免。但可以把食物和饮用水放在托盘上，让它从地板上滑过去。或者用绳子之类的东西拉着送。这样的话，我想危险会少一些。”", "unit": 5}
+{"codec": "cp932", "key": "word:s284:pc40", "line": 6, "pc": 40, "script_id": 284, "source": "word", "translation": "凛音：“直接用手递过去很危险，最好避免。但可以把食物和饮料放在托盘上，让它从地板上滑过去。或者用绳子之类的东西拉着送。这样的话，我想危险会少一些。”", "unit": 5}
 {"codec": "cp932", "key": "word:s284:pc61", "line": 7, "pc": 61, "script_id": 284, "source": "word", "translation": "叶：“我觉得，两个人都那么努力了，就让两个人一起用VIP室就好了。”", "unit": 6}
 {"codec": "cp932", "key": "word:s284:pc64", "line": 8, "pc": 64, "script_id": 284, "source": "word", "translation": "梨香：“欸呜……可是梨香也……那个房间……呜呜……”", "unit": 7}
 {"codec": "cp932", "key": "word:s284:pc66", "line": 9, "pc": 66, "script_id": 284, "source": "word", "translation": "莳羽一副快哭出来的表情，垂下了头。", "unit": 8}
@@ -12050,8 +12050,8 @@
 {"codec": "cp932", "key": "word:s284:pc198", "line": 31, "pc": 198, "script_id": 284, "source": "word", "translation": "叶：“嗯，我觉得房间就由白夜同学和小惠两个人来用比较好。”", "unit": 31}
 {"codec": "cp932", "key": "word:s284:pc216", "line": 32, "pc": 216, "script_id": 284, "source": "word", "translation": "合欢：“那可说不准哦？呐，惠辅？”", "unit": 32}
 {"codec": "cp932", "key": "word:s284:pc218", "line": 33, "pc": 218, "script_id": 284, "source": "word", "translation": "突然插进话来的合欢，朝我露出笑容。", "unit": 33}
-{"codec": "cp932", "key": "word:s284:pc224", "line": 34, "pc": 224, "script_id": 284, "source": "word", "translation": "合欢：“我的‘愿望’、你会答应的吧？”", "unit": 34}
-{"codec": "cp932", "key": "word:s284:pc226", "line": 35, "pc": 226, "script_id": 284, "source": "word", "translation": "……居然在这种地方用“愿望”啊。", "unit": 35}
+{"codec": "cp932", "key": "word:s284:pc224", "line": 34, "pc": 224, "script_id": 284, "source": "word", "translation": "合欢：“我的‘请求’，你会答应的吧？”", "unit": 34}
+{"codec": "cp932", "key": "word:s284:pc226", "line": 35, "pc": 226, "script_id": 284, "source": "word", "translation": "……居然在这种地方用“请求”啊。", "unit": 35}
 {"codec": "cp932", "key": "word:s284:pc228", "line": 36, "pc": 228, "script_id": 284, "source": "word", "translation": "惠辅：“……啊。”", "unit": 36}
 {"codec": "cp932", "key": "word:s284:pc230", "line": 37, "pc": 230, "script_id": 284, "source": "word", "translation": "沉默片刻后，我点了点头。倒也并不觉得可惜。", "unit": 37}
 {"codec": "cp932", "key": "word:s284:pc232", "line": 37, "pc": 232, "script_id": 284, "source": "word", "translation": "只是，比起合欢，我本希望由老师或叶来使用。", "unit": 38}
