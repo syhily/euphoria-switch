@@ -6719,7 +6719,7 @@
 {"codec": "cp932", "key": "word:s212:pc10", "line": 2, "pc": 10, "script_id": 212, "source": "word", "translation": "惠辅：“……”", "unit": 1}
 {"codec": "cp932", "key": "word:s212:pc16", "line": 3, "pc": 16, "script_id": 212, "source": "word", "translation": "合欢：“哎呀，不理我？”", "unit": 2}
 {"codec": "cp932", "key": "word:s212:pc18", "line": 4, "pc": 18, "script_id": 212, "source": "word", "translation": "惠辅：“……我现在不想和你说话。”", "unit": 3}
-{"codec": "cp932", "key": "word:s212:pc21", "line": 5, "pc": 21, "script_id": 212, "source": "word", "translation": "合欢：“呵呵，我知道了。这10分钟里，我就放过你。加油哦。”", "unit": 4}
+{"codec": "cp932", "key": "word:s212:pc21", "line": 5, "pc": 21, "script_id": 212, "source": "word", "translation": "合欢：“呵呵，我知道了。这十分钟里，我就放过你。加油哦。”", "unit": 4}
 {"codec": "cp932", "key": "word:s212:pc27", "line": 6, "pc": 27, "script_id": 212, "source": "word", "translation": "合欢干脆地退让，离开了我身边。", "unit": 5}
 {"codec": "cp932", "key": "word:s212:pc29", "line": 7, "pc": 29, "script_id": 212, "source": "word", "translation": "眼角瞥见莳羽朝合欢跑了过去。", "unit": 6}
 {"codec": "cp932", "key": "word:s212:pc31", "line": 8, "pc": 31, "script_id": 212, "source": "word", "translation": "莳羽亲近合欢的速度之快，并非不让我在意，", "unit": 7}
@@ -6728,7 +6728,7 @@
 {"codec": "cp932", "key": "word:s212:pc42", "line": 10, "pc": 42, "script_id": 212, "source": "word", "translation": "该怎么办才好。", "unit": 10}
 {"codec": "cp932", "key": "word:s212:pc44", "line": 11, "pc": 44, "script_id": 212, "source": "word", "translation": "奖励游戏，以及之后在VIP室里的一晚。", "unit": 11}
 {"codec": "cp932", "key": "word:s212:pc46", "line": 11, "pc": 46, "script_id": 212, "source": "word", "translation": "然后是最后的解锁。", "unit": 12}
-{"codec": "cp932", "key": "word:s212:pc48", "line": 12, "pc": 48, "script_id": 212, "source": "word", "translation": "利用这3个机会，我能把合欢逼入绝境吗？", "unit": 13}
+{"codec": "cp932", "key": "word:s212:pc48", "line": 12, "pc": 48, "script_id": 212, "source": "word", "translation": "利用这三个机会，我能把合欢逼入绝境吗？", "unit": 13}
 {"codec": "cp932", "key": "word:s212:pc50", "line": 13, "pc": 50, "script_id": 212, "source": "word", "translation": "还是说只会遭她反杀？", "unit": 14}
 {"codec": "cp932", "key": "word:s212:pc52", "line": 13, "pc": 52, "script_id": 212, "source": "word", "translation": "看看至今的战绩如何？全败。", "unit": 15}
 {"codec": "cp932", "key": "word:s212:pc54", "line": 13, "pc": 54, "script_id": 212, "source": "word", "translation": "虽不甘心，也只能承认。", "unit": 16}
@@ -6787,10 +6787,10 @@
 {"codec": "cp932", "key": "word:s213:pc63", "line": 16, "pc": 63, "script_id": 213, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 16}
 {"codec": "cp932", "key": "word:s213:pc67", "line": 17, "pc": 67, "script_id": 213, "source": "word", "translation": "门的指示灯转为绿色，", "unit": 17}
 {"codec": "cp932", "key": "word:s213:pc69", "line": 17, "pc": 69, "script_id": 213, "source": "word", "translation": "奖励游戏用的门开了。", "unit": 18}
-{"codec": "cp932", "key": "word:s213:pc71", "line": 18, "pc": 71, "script_id": 213, "source": "word", "translation": "还剩3次。奖励游戏和VIP室，", "unit": 19}
+{"codec": "cp932", "key": "word:s213:pc71", "line": 18, "pc": 71, "script_id": 213, "source": "word", "translation": "还剩三次。奖励游戏和VIP室，", "unit": 19}
 {"codec": "cp932", "key": "word:s213:pc73", "line": 18, "pc": 73, "script_id": 213, "source": "word", "translation": "然后，是第五回合的解锁作业。", "unit": 20}
 {"codec": "cp932", "key": "word:s213:pc75", "line": 19, "pc": 75, "script_id": 213, "source": "word", "translation": "已经刻不容缓。", "unit": 21}
-{"codec": "cp932", "key": "word:s213:pc77", "line": 19, "pc": 77, "script_id": 213, "source": "word", "translation": "还有3次。不对。只剩3次了。就这样。", "unit": 22}
+{"codec": "cp932", "key": "word:s213:pc77", "line": 19, "pc": 77, "script_id": 213, "source": "word", "translation": "还有三次。不对。只剩三次了。就这样。", "unit": 22}
 {"codec": "cp932", "key": "word:s213:pc79", "line": 20, "pc": 79, "script_id": 213, "source": "word", "translation": "至今我从未轻视过合欢，也从没放过水。", "unit": 23}
 {"codec": "cp932", "key": "word:s213:pc81", "line": 21, "pc": 81, "script_id": 213, "source": "word", "translation": "但接下来必须比之前更加认真对待。", "unit": 24}
 {"codec": "cp932", "key": "word:s213:pc83", "line": 22, "pc": 83, "script_id": 213, "source": "word", "translation": "惠辅：“走了。”", "unit": 25}
@@ -6813,7 +6813,7 @@
 {"codec": "cp932", "key": "word:s213:pc133", "line": 37, "pc": 133, "script_id": 213, "source": "word", "translation": "惠辅：“亲吻。高潮或者射精。”", "unit": 42}
 {"codec": "cp932", "key": "word:s213:pc135", "line": 38, "pc": 135, "script_id": 213, "source": "word", "translation": "我简洁地回答合欢的提问。", "unit": 43}
 {"codec": "cp932", "key": "word:s213:pc141", "line": 39, "pc": 141, "script_id": 213, "source": "word", "translation": "合欢：“哎呀。”", "unit": 44}
-{"codec": "cp932", "key": "word:s213:pc144", "line": 40, "pc": 144, "script_id": 213, "source": "word", "translation": "合欢：“不错呢，亲吻。我喜欢哦。和你的亲吻。”", "unit": 45}
+{"codec": "cp932", "key": "word:s213:pc144", "line": 40, "pc": 144, "script_id": 213, "source": "word", "translation": "合欢：“不错呢，亲吻。我喜欢哦。和你接吻。”", "unit": 45}
 {"codec": "cp932", "key": "word:s213:pc150", "line": 41, "pc": 150, "script_id": 213, "source": "word", "translation": "合欢：“难得的机会，来个像恋人一样的亲吻吧？”", "unit": 46}
 {"codec": "cp932", "key": "word:s213:pc153", "line": 42, "pc": 153, "script_id": 213, "source": "word", "translation": "合欢：“一边像恋人一样亲吻，一边让你难堪地射精哦。”", "unit": 47}
 {"codec": "cp932", "key": "word:s213:pc155", "line": 43, "pc": 155, "script_id": 213, "source": "word", "translation": "合欢浮着妖艳的微笑走近过来。", "unit": 48}
