@@ -2757,3 +2757,10 @@
 
 - `tools/qa.py`：hard／high 全类别为 0。对比 Round 4 基线：length 825→818，translationese 336→330，direction 183→184（`s431:pc17` 改对后的使役候选），negation 40→41（`s427:pc445` 误报），duplicate 1612 不变；format 1、term 1 为已记录的保留项。
 - `cargo run -p yu-translate`：`text=37774`；`cargo test -p yu-translate` 3 项通过。
+
+### Round 5 补充：数字统一为中文数字
+
+- 数量类数字全部统一：合成声播报与倒计时 63 行（其中旁白里的倒计时 17 行）、解锁条件面板 18 行、投币洗衣房招牌 1 行，`text.jsonl` 共 82 行。
+- 角色名表与字面量里的“计数60的男生”对齐为正文说话人前缀用的“点数六十的男生”（`characters.jsonl` 1 行、`literals.jsonl` 2 行）。
+- 保留阿拉伯数字的 33 行都是标识：班级 `2-B／2-A／1-D`、房间号 `E-3`、星表编号与读数、`s184` 的字母密码与算式、维生素B2、日期。规则见 `decisions.md`「数字」。
+- 验证：`tools/qa.py` hard／high 仍为 0，duplicate 1612→1603；打包 `text=37774`，`cargo test -p yu-translate` 3 项通过。
