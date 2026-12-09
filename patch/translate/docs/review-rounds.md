@@ -2499,3 +2499,9 @@
 - 评分：rhythm 2.7 / 3.0；literary 2.7 / 3.0。
 - 修订 6 行；重点：换气、去绕口、把“设施”的冷落到具体物件上。
 - 详见 `read-aloud-review.md` 第 4 节。
+
+### Batch R3：1801–2700
+
+- 评分：rhythm 2.8 / 3.0；literary 2.7 / 3.0。
+- 修订 4 行；朗读时抓到一处跨 key 错位（s164:pc676），并修“像猫一样”等语序。
+- 详见 `read-aloud-review.md` 第 5 节。
