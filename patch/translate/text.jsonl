@@ -17152,7 +17152,7 @@
 {"codec": "cp932", "key": "word:s360:pc255", "line": 64, "pc": 255, "script_id": 360, "source": "word", "translation": "明明下一次、再下一次，我或许还会选老师。", "unit": 75}
 {"codec": "cp932", "key": "word:s361:pc2", "line": 1, "pc": 2, "script_id": 361, "source": "word", "translation": "惠辅：“葵菜月。”", "unit": 0}
 {"codec": "cp932", "key": "word:s361:pc5", "line": 2, "pc": 5, "script_id": 361, "source": "word", "translation": "合成声：“‘钥匙孔’设定：葵菜月。”", "unit": 1}
-{"codec": "cp932", "key": "word:s361:pc7", "line": 3, "pc": 7, "script_id": 361, "source": "word", "translation": "“声音”回响。映入眼角的合欢看起来很高兴。其他人的反应也和上次大同小异。", "unit": 2}
+{"codec": "cp932", "key": "word:s361:pc7", "line": 3, "pc": 7, "script_id": 361, "source": "word", "translation": "“声音”回响。眼角瞥见的合欢看起来很高兴。其他人的反应也和上次大同小异。", "unit": 2}
 {"codec": "cp932", "key": "word:s361:pc9", "line": 4, "pc": 9, "script_id": 361, "source": "word", "translation": "老师轻轻点了点头。", "unit": 3}
 {"codec": "cp932", "key": "word:s361:pc11", "line": 5, "pc": 11, "script_id": 361, "source": "word", "translation": "比上次镇定。", "unit": 4}
 {"codec": "cp932", "key": "word:s361:pc13", "line": 5, "pc": 13, "script_id": 361, "source": "word", "translation": "眼中的神情像是已下定决心。", "unit": 5}
@@ -17194,7 +17194,7 @@
 {"codec": "cp932", "key": "word:s364:pc40", "line": 10, "pc": 40, "script_id": 364, "source": "word", "translation": "菜月：“……！……”", "unit": 13}
 {"codec": "cp932", "key": "word:s364:pc42", "line": 11, "pc": 42, "script_id": 364, "source": "word", "translation": "老师的脸色变了。确实在动摇。", "unit": 14}
 {"codec": "cp932", "key": "word:s364:pc44", "line": 12, "pc": 44, "script_id": 364, "source": "word", "translation": "老师这副表情让我浑身一阵发麻。", "unit": 15}
-{"codec": "cp932", "key": "word:s364:pc46", "line": 12, "pc": 46, "script_id": 364, "source": "word", "translation": "嘴角正要歪斜着咧开上扬，被我强行压了下去。", "unit": 16}
+{"codec": "cp932", "key": "word:s364:pc46", "line": 12, "pc": 46, "script_id": 364, "source": "word", "translation": "嘴角差点歪着咧开，被我强行压了下去。", "unit": 16}
 {"codec": "cp932", "key": "word:s364:pc52", "line": 13, "pc": 52, "script_id": 364, "source": "word", "translation": "菜月：“这、这是……”", "unit": 17}
 {"codec": "cp932", "key": "word:s364:pc54", "line": 14, "pc": 54, "script_id": 364, "source": "word", "translation": "惠辅：“只能做下去了呢。”", "unit": 18}
 {"codec": "cp932", "key": "word:s364:pc56", "line": 15, "pc": 56, "script_id": 364, "source": "word", "translation": "出口的声音比自己预想的还要冷。", "unit": 19}
@@ -17204,7 +17204,7 @@
 {"codec": "cp932", "key": "word:s364:pc64", "line": 18, "pc": 64, "script_id": 364, "source": "word", "translation": "是会害怕，还是会恐惧得面目扭曲。", "unit": 23}
 {"codec": "cp932", "key": "word:s364:pc66", "line": 18, "pc": 66, "script_id": 364, "source": "word", "translation": "……我却忍不住想看到老师那样的表情。", "unit": 24}
 {"codec": "cp932", "key": "word:s365:pc1", "line": 1, "pc": 1, "script_id": 365, "source": "word", "translation": "——小惠。", "unit": 0}
-{"codec": "cp932", "key": "word:s365:pc3", "line": 2, "pc": 3, "script_id": 365, "source": "word", "translation": "忽然，我听见了呼唤自己的叶的声音。那不是现实。这是在我心中回响的叶的声音。", "unit": 1}
+{"codec": "cp932", "key": "word:s365:pc3", "line": 2, "pc": 3, "script_id": 365, "source": "word", "translation": "忽然，我听见了叶呼唤自己的声音。那不是现实。这是在我心中回响的叶的声音。", "unit": 1}
 {"codec": "cp932", "key": "word:s365:pc5", "line": 3, "pc": 5, "script_id": 365, "source": "word", "translation": "我轻轻摇了摇头。", "unit": 2}
 {"codec": "cp932", "key": "word:s365:pc7", "line": 4, "pc": 7, "script_id": 365, "source": "word", "translation": "……温柔的叶。重要的叶。", "unit": 3}
 {"codec": "cp932", "key": "word:s365:pc9", "line": 5, "pc": 9, "script_id": 365, "source": "word", "translation": "如果知道我是会像这样乐于侵犯他人的人，叶会悲伤的。非常悲伤。", "unit": 4}
@@ -17253,7 +17253,7 @@
 {"codec": "cp932", "key": "word:s367:pc71", "line": 26, "pc": 71, "script_id": 367, "source": "word", "translation": "菜月：“……唔……”", "unit": 25}
 {"codec": "cp932", "key": "word:s367:pc73", "line": 27, "pc": 73, "script_id": 367, "source": "word", "translation": "老师别开了视线。她也看过解锁条件。所以她很清楚接下来自己会遭遇什么。", "unit": 26}
 {"codec": "cp932", "key": "word:s367:pc75", "line": 28, "pc": 75, "script_id": 367, "source": "word", "translation": "射精只字未提，高潮却写着具体的数字。", "unit": 27}
-{"codec": "cp932", "key": "word:s367:pc77", "line": 29, "pc": 77, "script_id": 367, "source": "word", "translation": "高潮次数：10次以上——这才是本次解锁条件的核心。要用它，让老师高潮十次以上。", "unit": 28}
+{"codec": "cp932", "key": "word:s367:pc77", "line": 29, "pc": 77, "script_id": 367, "source": "word", "translation": "高潮次数：十次以上——这才是本次解锁条件的核心。要用它，让老师高潮十次以上。", "unit": 28}
 {"codec": "cp932", "key": "word:s367:pc82", "line": 30, "pc": 82, "script_id": 367, "source": "word", "translation": "嗡嗡嗡嗡呜呜呜呜！！嗡呜呜呜呜嗯！！嗡嗡嗡呜呜呜呜呜！！嗡呜呜呜呜呜呜呜！！！", "unit": 29}
 {"codec": "cp932", "key": "word:s367:pc86", "line": 31, "pc": 86, "script_id": 367, "source": "word", "translation": "菜月：“咿咿唔呜呜呜呜呜呜呜呜呜呜？！！咿呀啊啊啊啊啊啊啊啊！！咿噫啊啊啊啊啊啊啊啊啊！！啊咿咿啊啊啊嗯啊啊啊啊！！！”", "unit": 30}
 {"codec": "cp932", "key": "word:s367:pc88", "line": 32, "pc": 88, "script_id": 367, "source": "word", "translation": "把按摩棒按上去的同时开到最强。开关只有最强一档。跳蛋也同时以凶猛的震动扑向内陷的乳头。", "unit": 31}
@@ -17283,7 +17283,7 @@
 {"codec": "cp932", "key": "word:s367:pc185", "line": 55, "pc": 185, "script_id": 367, "source": "word", "translation": "惠辅：“刚才那次去了吗？高潮了吗？”", "unit": 55}
 {"codec": "cp932", "key": "word:s367:pc188", "line": 56, "pc": 188, "script_id": 367, "source": "word", "translation": "菜月：“要去了呜呜呜！！去了哦噫噫！！啊咿咿噫咿咿咿啊啊啊啊！！用电动按摩棒让阴蒂高潮绝顶了咿噫噫啊噫啊啊啊啊！！”", "unit": 56}
 {"codec": "cp932", "key": "word:s367:pc190", "line": 57, "pc": 190, "script_id": 367, "source": "word", "translation": "惠辅：“那么，一次。还剩九次。老师加油。”", "unit": 57}
-{"codec": "cp932", "key": "word:s367:pc192", "line": 58, "pc": 192, "script_id": 367, "source": "word", "translation": "光是让声音保持平静就已拼尽全力。再多说一句多余的话，我大概就要疯笑着崩掉。", "unit": 58}
+{"codec": "cp932", "key": "word:s367:pc192", "line": 58, "pc": 192, "script_id": 367, "source": "word", "translation": "光是让声音保持平静就已拼尽全力。再多说一句，我大概就要疯笑着崩掉。", "unit": 58}
 {"codec": "cp932", "key": "word:s367:pc194", "line": 59, "pc": 194, "script_id": 367, "source": "word", "translation": "惠辅：“哈、唔……咕……嗯。”", "unit": 59}
 {"codec": "cp932", "key": "word:s367:pc196", "line": 60, "pc": 196, "script_id": 367, "source": "word", "translation": "忍住笑的同时咬紧牙关，忍住射精的冲动。", "unit": 60}
 {"codec": "cp932", "key": "word:s367:pc198", "line": 61, "pc": 198, "script_id": 367, "source": "word", "translation": "还不行……等老师报告高潮满十次的瞬间，我就朝这具淫荡的身子射过去。朝这头疯叫的母狗泼上去！", "unit": 61}
@@ -17357,7 +17357,7 @@
 {"codec": "cp932", "key": "word:s367:pc455", "line": 127, "pc": 455, "script_id": 367, "source": "word", "translation": "噗咻噜呜呜！！噗嚓！噼嚓！！噼嚓噼嚓啊啊啊啊啊啊！！噼嚓啊啊啊噼嚓噼嚓啊啊啊啊！！！", "unit": 129}
 {"codec": "cp932", "key": "word:s367:pc465", "line": 128, "pc": 465, "script_id": 367, "source": "word", "translation": "菜月：“啊噫噫啊噫啊噫！！啊呃啊啊啊哦嚯啊哦嚯哦！！精、精液淋浴又让我去了呜呜呜呜呜嗯嚯哦哦哦啊啊啊啊啊哦嚯哦哦哦！！！”", "unit": 130}
 {"codec": "cp932", "key": "word:s367:pc468", "line": 129, "pc": 468, "script_id": 367, "source": "word", "translation": "菜月：“被浓浓的精液糊满全身，高潮停不下来咿噫噫噫噫噫噫噫噫呀哦哦嚯啊啊嗯嚯哦哦哦哦哦啊噫噫噫噫啊啊啊啊啊啊啊啊啊啊！！”", "unit": 131}
-{"codec": "cp932", "key": "word:s367:pc470", "line": 130, "pc": 470, "script_id": 367, "source": "word", "translation": "射向连着高潮的老师的绝顶脸！她的眼镜！黑发！胸口、肚脐、腋下、糊满爱液的小穴、内裤——射！射！射！", "unit": 132}
+{"codec": "cp932", "key": "word:s367:pc470", "line": 130, "pc": 470, "script_id": 367, "source": "word", "translation": "射向仍在高潮中的老师的脸！她的眼镜！黑发！胸口、肚脐、腋下、糊满爱液的小穴、内裤——射！射！射！", "unit": 132}
 {"codec": "cp932", "key": "word:s367:pc472", "line": 131, "pc": 472, "script_id": 367, "source": "word", "translation": "任凭阴囊紧抽而起的剧烈射精冲动，释放那狂猛到极点的欲动，把白浊精液淋浴泼满老师全身！！", "unit": 133}
 {"codec": "cp932", "key": "word:s367:pc482", "line": 132, "pc": 482, "script_id": 367, "source": "word", "translation": "菜月：“呜呜呜！！嗯呜呜！！被、被射精了啊噫噫！！不停高潮的全身小穴被浓浓稠稠的精液淋浴哦哦啊啊……啊呼呜……！”", "unit": 134}
 {"codec": "cp932", "key": "word:s367:pc484", "line": 133, "pc": 484, "script_id": 367, "source": "word", "translation": "噼嚓噼嚓……噼嚓噼嚓……哗嚓……", "unit": 135}
@@ -17601,7 +17601,7 @@
 {"codec": "cp932", "key": "word:s373:pc37", "line": 12, "pc": 37, "script_id": 373, "source": "word", "translation": "菜月：“啊，真的好大呀……这根勃起的肉棒……我现在……正用老师奶子的小穴……把学生的肉棒……夹在里面呢……呼啊……”", "unit": 11}
 {"codec": "cp932", "key": "word:s373:pc39", "line": 13, "pc": 39, "script_id": 373, "source": "word", "translation": "老师对着被巨大乳肉包住的肉棒，陶然地吐着灼热的气息。当然，那点气息根本落不到完全埋在乳肉海里的肉棒上。", "unit": 12}
 {"codec": "cp932", "key": "word:s373:pc41", "line": 14, "pc": 41, "script_id": 373, "source": "word", "translation": "明明只是不经意地包着，惊人的乳压却压满整根肉棒……温润的乳肌紧紧吸附着我肉棒的每一寸。", "unit": 13}
-{"codec": "cp932", "key": "word:s373:pc44", "line": 15, "pc": 44, "script_id": 373, "source": "word", "translation": "菜月：“嗯哈……我的奶子……紧紧贴着你的小肉棒……奶子都要记住你肉棒的形状……快把肉棒的模子取下来了……”", "unit": 14}
+{"codec": "cp932", "key": "word:s373:pc44", "line": 15, "pc": 44, "script_id": 373, "source": "word", "translation": "菜月：“嗯哈……我的奶子……紧紧贴着你的小肉棒……奶子都要记住你肉棒的形状……快要把肉棒的模子印下来了……”", "unit": 14}
 {"codec": "cp932", "key": "word:s373:pc46", "line": 16, "pc": 46, "script_id": 373, "source": "word", "translation": "蓄满滚烫厚重乳脂的两团巨大乳肉，把我的肉棒牢牢夹住，寸步不放。", "unit": 15}
 {"codec": "cp932", "key": "word:s373:pc49", "line": 17, "pc": 49, "script_id": 373, "source": "word", "translation": "菜月：“嗯呼啊……哈……嗯……总觉得老师……只是用奶子……抱紧学生的肉棒……就开始兴奋起来了呢……呵呵……”", "unit": 16}
 {"codec": "cp932", "key": "word:s373:pc52", "line": 18, "pc": 52, "script_id": 373, "source": "word", "translation": "菜月：“嗯……哈……那么差不多……要开始动了哦……嗯呼……”", "unit": 17}
@@ -17621,7 +17621,7 @@
 {"codec": "cp932", "key": "word:s373:pc89", "line": 32, "pc": 89, "script_id": 373, "source": "word", "translation": "惠辅：“呜咕……为什么、您会……知道我是……童贞呢……唔。”", "unit": 31}
 {"codec": "cp932", "key": "word:s373:pc92", "line": 33, "pc": 92, "script_id": 373, "source": "word", "translation": "菜月：“哎呀那有什么……呼噗嗯唔嗯……看你兴奋成什么样……还有小肉棒的状态……一看就知道了哦……嗯嗯……”", "unit": 32}
 {"codec": "cp932", "key": "word:s373:pc94", "line": 34, "pc": 94, "script_id": 373, "source": "word", "translation": "老师把两团巨乳连着我的肉棒一起用力揉捏，陶然地笑。", "unit": 33}
-{"codec": "cp932", "key": "word:s373:pc98", "line": 35, "pc": 98, "script_id": 373, "source": "word", "translation": "菜月：“你的童贞……是被我的口穴收下的呢……然后第二发……是我的……乳房小穴……在收下的呢……”", "unit": 34}
+{"codec": "cp932", "key": "word:s373:pc98", "line": 35, "pc": 98, "script_id": 373, "source": "word", "translation": "菜月：“你的童贞……是被我的口穴收下的呢……然后第二发……是乳房小穴收下的呢……”", "unit": 34}
 {"codec": "cp932", "key": "word:s373:pc101", "line": 36, "pc": 101, "script_id": 373, "source": "word", "translation": "菜月：“啊啊，小肉棒这家伙，再怎么害臊……再怎么舒服……嗯哈……也不用闹成这样……唔。”", "unit": 35}
 {"codec": "cp932", "key": "word:s373:pc104", "line": 37, "pc": 104, "script_id": 373, "source": "word", "translation": "菜月：“嗯呼……不会放你跑的哦……哈啊……嗯……嗯呼噗嗯……咕呼噗嗯……嗯嗯唔嗯……嗯嗯……”", "unit": 36}
 {"codec": "cp932", "key": "word:s373:pc106", "line": 38, "pc": 106, "script_id": 373, "source": "word", "translation": "老师那对乳肉，像把滚烫牛奶塞满的水气球，放肆地研磨着我的肉棒。", "unit": 37}
@@ -17663,7 +17663,7 @@
 {"codec": "cp932", "key": "word:s373:pc221", "line": 73, "pc": 221, "script_id": 373, "source": "word", "translation": "菜月：“你可是男孩子嘛？呵呵，才射一次就叫苦什么的……呵呵……你不会说这么没出息的话吧？”", "unit": 73}
 {"codec": "cp932", "key": "word:s373:pc223", "line": 74, "pc": 223, "script_id": 373, "source": "word", "translation": "惠辅：“……”", "unit": 74}
 {"codec": "cp932", "key": "word:s373:pc225", "line": 75, "pc": 225, "script_id": 373, "source": "word", "translation": "惠辅：“老师，您果然在生气吗？”", "unit": 75}
-{"codec": "cp932", "key": "word:s373:pc228", "line": 76, "pc": 228, "script_id": 373, "source": "word", "translation": "菜月：“哎呀，您说的是什么呢？”", "unit": 76}
+{"codec": "cp932", "key": "word:s373:pc228", "line": 76, "pc": 228, "script_id": 373, "source": "word", "translation": "菜月：“哎呀，你说的是什么呢？”", "unit": 76}
 {"codec": "cp932", "key": "word:s373:pc230", "line": 77, "pc": 230, "script_id": 373, "source": "word", "translation": "刚才那句问的是我至今的所作所为。我原以为不管做过什么过分的事，她都会当作没办法而原谅我……可她果然还是在生气吗？", "unit": 77}
 {"codec": "cp932", "key": "word:s373:pc232", "line": 78, "pc": 232, "script_id": 373, "source": "word", "translation": "我瞟了老师一眼。老师的笑纹丝不动。这反倒更吓人。", "unit": 78}
 {"codec": "cp932", "key": "word:s373:pc234", "line": 79, "pc": 234, "script_id": 373, "source": "word", "translation": "……果然在生气吧。", "unit": 79}
@@ -17735,7 +17735,7 @@
 {"codec": "cp932", "key": "word:s375:pc44", "line": 8, "pc": 44, "script_id": 375, "source": "word", "translation": "白夜同学向前迈出一步。", "unit": 8}
 {"codec": "cp932", "key": "word:s375:pc47", "line": 9, "pc": 47, "script_id": 375, "source": "word", "translation": "凛音：“我认为VIP室里的东西应该由大家分享。”", "unit": 9}
 {"codec": "cp932", "key": "word:s375:pc53", "line": 10, "pc": 53, "script_id": 375, "source": "word", "translation": "菜月：“可是怎么做？”", "unit": 10}
-{"codec": "cp932", "key": "word:s375:pc56", "line": 11, "pc": 56, "script_id": 375, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，而只有一个人的状态下不可能换人……”", "unit": 11}
+{"codec": "cp932", "key": "word:s375:pc56", "line": 11, "pc": 56, "script_id": 375, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，而单人状态下不可能换人……”", "unit": 11}
 {"codec": "cp932", "key": "word:s375:pc59", "line": 12, "pc": 59, "script_id": 375, "source": "word", "translation": "凛音：“一个人进去的时候，门还不会关上。‘声音’对人的进出规定得很细，但对房间里的东西却只字未提。”", "unit": 12}
 {"codec": "cp932", "key": "word:s375:pc65", "line": 13, "pc": 65, "script_id": 375, "source": "word", "translation": "凛音：“直接用手递过去很危险，最好避免。但可以把食物和饮料放在托盘上，让它从地板上滑过去。或者用绳子之类的东西拉着送。这样的话，我想危险会少一些。”", "unit": 13}
 {"codec": "cp932", "key": "word:s375:pc71", "line": 14, "pc": 71, "script_id": 375, "source": "word", "translation": "菜月：“……”", "unit": 14}
@@ -17950,7 +17950,7 @@
 {"codec": "cp932", "key": "word:s376:pc424", "line": 115, "pc": 424, "script_id": 376, "source": "word", "translation": "惠辅：“老、老师。”", "unit": 127}
 {"codec": "cp932", "key": "word:s376:pc426", "line": 116, "pc": 426, "script_id": 376, "source": "word", "translation": "等一下。到底为什么？", "unit": 128}
 {"codec": "cp932", "key": "word:s376:pc428", "line": 117, "pc": 428, "script_id": 376, "source": "word", "translation": "我明明，一次都没有做过能让老师像这样……（大概）对我抱有好意的事……", "unit": 129}
-{"codec": "cp932", "key": "word:s376:pc434", "line": 118, "pc": 434, "script_id": 376, "source": "word", "translation": "菜月：“嘛，总会顺其自然地发展的。”", "unit": 130}
+{"codec": "cp932", "key": "word:s376:pc434", "line": 118, "pc": 434, "script_id": 376, "source": "word", "translation": "菜月：“算了，总会顺其自然地发展的。”", "unit": 130}
 {"codec": "cp932", "key": "word:s376:pc436", "line": 119, "pc": 436, "script_id": 376, "source": "word", "translation": "惠辅：“那、那个……老师？”", "unit": 131}
 {"codec": "cp932", "key": "word:s376:pc438", "line": 120, "pc": 438, "script_id": 376, "source": "word", "translation": "从刚才起，我就只会重复同一句话。可我完全不知道该作何反应。老师完全让人捉摸不透。", "unit": 132}
 {"codec": "cp932", "key": "word:s376:pc444", "line": 121, "pc": 444, "script_id": 376, "source": "word", "translation": "菜月：“呵呵。”", "unit": 133}
