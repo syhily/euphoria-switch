@@ -10247,7 +10247,7 @@
 {"codec": "cp932", "key": "word:s256:pc16", "line": 3, "pc": 16, "script_id": 256, "source": "word", "translation": "叶：“下一次奖励游戏……我觉得一定又会是我们两个。”", "unit": 2}
 {"codec": "cp932", "key": "word:s256:pc18", "line": 4, "pc": 18, "script_id": 256, "source": "word", "translation": "惠辅：“是啊……”", "unit": 3}
 {"codec": "cp932", "key": "word:s256:pc31", "line": 5, "pc": 31, "script_id": 256, "source": "word", "translation": "叶：“下一次，想两个人一起在那房间里过夜呢。”", "unit": 4}
-{"codec": "cp932", "key": "word:s256:pc33", "line": 6, "pc": 33, "script_id": 256, "source": "word", "translation": "叶挽住了我的手臂。以前她不会这样做。我感觉了合欢的视线。", "unit": 5}
+{"codec": "cp932", "key": "word:s256:pc33", "line": 6, "pc": 33, "script_id": 256, "source": "word", "translation": "叶挽住了我的手臂。以前她不会这样做。我感觉到了合欢的视线。", "unit": 5}
 {"codec": "cp932", "key": "word:s256:pc36", "line": 7, "pc": 36, "script_id": 256, "source": "word", "translation": "——不想让小惠被真中同学夺走。", "unit": 6}
 {"codec": "cp932", "key": "word:s256:pc38", "line": 8, "pc": 38, "script_id": 256, "source": "word", "translation": "叶的这句话不断回响。", "unit": 7}
 {"codec": "cp932", "key": "word:s256:pc40", "line": 9, "pc": 40, "script_id": 256, "source": "word", "translation": "不对……不对的叶……合欢和你不一样……她不会像你这样用恋情渴求我。", "unit": 8}
