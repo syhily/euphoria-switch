@@ -108,7 +108,7 @@ The build automatically packs these files into the compact runtime `translate.js
 cargo run -p yu-translate --bin pack-translation -- --output target/translate/translate.json
 ```
 
-GLM-5.3 Flash produced the initial translation, with shared terminology, character voice rules, deterministic GBK checks, and repeated-announcement consistency checks. Independent DeepSeek review is not yet complete.
+GLM-5.3 Flash produced the initial translation. A final consistency pass checked punctuation, terminology, character voice, quote nesting, and key-by-key alignment across the whole corpus. Semantic review is sampled rather than exhaustive, and hardware verification of the revised text is still pending.
 
 See `patch/translation/glossary.md` and `patch/translation/style-guide.md` for the mandatory vocabulary and writing rules.
 

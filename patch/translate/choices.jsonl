@@ -20,7 +20,7 @@
 {"arg": 0, "codec": "cp932", "key": "choice:s439:pc178:arg0", "pc": 178, "script_id": 439, "translation": "够了。已经足够了"}
 {"arg": 1, "codec": "cp932", "key": "choice:s439:pc178:arg1", "pc": 178, "script_id": 439, "translation": "恶心透顶"}
 {"arg": 0, "codec": "cp932", "key": "choice:s446:pc155:arg0", "pc": 155, "script_id": 446, "translation": "没有想要解放的欲望"}
-{"arg": 1, "codec": "cp932", "key": "choice:s446:pc155:arg1", "pc": 155, "script_id": 446, "translation": "………不想说"}
+{"arg": 1, "codec": "cp932", "key": "choice:s446:pc155:arg1", "pc": 155, "script_id": 446, "translation": "……不想说"}
 {"arg": 0, "codec": "cp932", "key": "choice:s449:pc98:arg0", "pc": 98, "script_id": 449, "translation": "好好灌输身为狗的自觉"}
 {"arg": 1, "codec": "cp932", "key": "choice:s449:pc98:arg1", "pc": 98, "script_id": 449, "translation": "该做的事就去做"}
 {"arg": 0, "codec": "cp932", "key": "choice:s451:pc173:arg0", "pc": 173, "script_id": 451, "translation": "否认"}

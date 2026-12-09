@@ -9,7 +9,7 @@
 {"codec": "cp932", "display_translation": "？？？／男生A", "index": 9, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:9", "name_translation": "", "pc": 12, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "？？？／梨香", "index": 10, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:10", "name_translation": "", "pc": 13, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "？？？／凛音", "index": 11, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:11", "name_translation": "", "pc": 14, "script_id": 121, "variant": "base"}
-{"codec": "cp932", "display_translation": "―――／小叶", "index": 12, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:12", "name_translation": "", "pc": 15, "script_id": 121, "variant": "base"}
+{"codec": "cp932", "display_translation": "——／小叶", "index": 12, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:12", "name_translation": "", "pc": 15, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "小小的合欢／小合欢", "index": 13, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:13", "name_translation": "小小的合欢", "pc": 16, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "两个合欢", "index": 14, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:14", "name_translation": "两个合欢", "pc": 17, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "广播／叶", "index": 15, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:15", "name_translation": "广播", "pc": 18, "script_id": 121, "variant": "base"}
@@ -71,7 +71,7 @@
 {"codec": "cp932", "display_translation": "蒙黑布的学生D", "index": 71, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:71", "name_translation": "蒙黑布的学生D", "pc": 74, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "蒙黑布的学生E", "index": 72, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:72", "name_translation": "蒙黑布的学生E", "pc": 75, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "蒙黑布的学生F", "index": 73, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:73", "name_translation": "蒙黑布的学生F", "pc": 76, "script_id": 121, "variant": "base"}
-{"codec": "cp932", "display_translation": "蒙黑布的群体", "index": 74, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:74", "name_translation": "蒙黑布的群体", "pc": 77, "script_id": 121, "variant": "base"}
+{"codec": "cp932", "display_translation": "黑布集团", "index": 74, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:74", "name_translation": "黑布集团", "pc": 77, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "菜月", "index": 75, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:75", "name_translation": "菜月", "pc": 78, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "菜月？／菜月", "index": 76, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:76", "name_translation": "菜月？", "pc": 79, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "小猫", "index": 77, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:77", "name_translation": "小猫", "pc": 80, "script_id": 121, "variant": "base"}
@@ -133,7 +133,7 @@
 {"codec": "cp932", "display_translation": "男信徒C", "index": 133, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:133", "name_translation": "男信徒C", "pc": 136, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "对讲机里的声音／合欢", "index": 134, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:134", "name_translation": "对讲机里的声音", "pc": 137, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "都子", "index": 135, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:135", "name_translation": "都子", "pc": 138, "script_id": 121, "variant": "base"}
-{"codec": "cp932", "display_translation": "民宅的人", "index": 136, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:136", "name_translation": "民宅的人", "pc": 139, "script_id": 121, "variant": "base"}
+{"codec": "cp932", "display_translation": "民宅里的人", "index": 136, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:136", "name_translation": "民宅里的人", "pc": 139, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "梨香", "index": 137, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:137", "name_translation": "梨香", "pc": 140, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "梨香＆凛音", "index": 138, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:138", "name_translation": "梨香＆凛音", "pc": 141, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display_translation": "邻班的少女／凛音", "index": 139, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:139", "name_translation": "邻班的少女", "pc": 142, "script_id": 121, "variant": "base"}
