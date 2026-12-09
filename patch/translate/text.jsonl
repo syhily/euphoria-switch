@@ -35191,7 +35191,7 @@
 {"codec": "cp932", "key": "word:s570:pc187", "line": 46, "pc": 187, "script_id": 570, "source": "word", "translation": "那时的我，说了一句：难道……", "unit": 55}
 {"codec": "cp932", "key": "word:s570:pc189", "line": 46, "pc": 189, "script_id": 570, "source": "word", "translation": "但现在我能确信。", "unit": 56}
 {"codec": "cp932", "key": "word:s570:pc191", "line": 47, "pc": 191, "script_id": 570, "source": "word", "translation": "叶要带我去的地方。", "unit": 57}
-{"codec": "cp932", "key": "word:s570:pc193", "line": 47, "pc": 193, "script_id": 570, "source": "word", "translation": "我，就是叶要送我去见的那个人。", "unit": 58}
+{"codec": "cp932", "key": "word:s570:pc193", "line": 47, "pc": 193, "script_id": 570, "source": "word", "translation": "我，要去见的那个人。", "unit": 58}
 {"codec": "cp932", "key": "word:s570:pc195", "line": 48, "pc": 195, "script_id": 570, "source": "word", "translation": "那就是合欢。", "unit": 59}
 {"codec": "cp932", "key": "word:s570:pc197", "line": 49, "pc": 197, "script_id": 570, "source": "word", "translation": "那个本该被我杀死的合欢。", "unit": 60}
 {"codec": "cp932", "key": "word:s570:pc199", "line": 49, "pc": 199, "script_id": 570, "source": "word", "translation": "恨她，恨她，恨得无可救药。", "unit": 61}
@@ -35329,10 +35329,10 @@
 {"codec": "cp932", "key": "word:s572:pc72", "line": 16, "pc": 72, "script_id": 572, "source": "word", "translation": "叶：“对……在这所学园里，多项实验与观察，还有大量的游戏，曾同时并行推进哦。”", "unit": 19}
 {"codec": "cp932", "key": "word:s572:pc75", "line": 17, "pc": 75, "script_id": 572, "source": "word", "translation": "叶：“学园的死亡游戏、在地下设施里玩的游戏……围绕支配地上的独裁者，对个人与群体的心理、行动所做的详细观察与数据收集……”", "unit": 20}
 {"codec": "cp932", "key": "word:s572:pc78", "line": 18, "pc": 78, "script_id": 572, "source": "word", "translation": "叶：“使用名为项圈的远程装置、做认知操作的人体实验……”", "unit": 21}
-{"codec": "cp932", "key": "word:s572:pc84", "line": 19, "pc": 84, "script_id": 572, "source": "word", "translation": "叶：“与此同时，游戏者们从安全的地方，在名为学园的游戏盘上，挑选名为学生的棋子里谁能活下来，押上巨款下注……”", "unit": 22}
+{"codec": "cp932", "key": "word:s572:pc84", "line": 19, "pc": 84, "script_id": 572, "source": "word", "translation": "叶：“与此同时，游戏者们从安全的地方，在名为学园的游戏盘上，从名为学生的棋子里挑选谁能活下来，押上巨款下注……”", "unit": 22}
 {"codec": "cp932", "key": "word:s572:pc87", "line": 20, "pc": 87, "script_id": 572, "source": "word", "translation": "叶：“单手端着酒杯，享受被无理暴行与暴力摧残的学生们的悲鸣……”", "unit": 23}
 {"codec": "cp932", "key": "word:s572:pc90", "line": 21, "pc": 90, "script_id": 572, "source": "word", "translation": "叶：“学园大半学生死亡的这起事件，绝不会作为事件处理……而是被当作事故对待……”", "unit": 24}
-{"codec": "cp932", "key": "word:s572:pc96", "line": 22, "pc": 96, "script_id": 572, "source": "word", "translation": "叶：“针对媒体与大众的信息操纵……为此准备的那套有效理论诀窍，会在实际运用中不断精炼……”", "unit": 25}
+{"codec": "cp932", "key": "word:s572:pc96", "line": 22, "pc": 96, "script_id": 572, "source": "word", "translation": "叶：“针对媒体与大众的信息操纵……为此准备的那套有效理论和诀窍，会在实际运用中不断精炼……”", "unit": 25}
 {"codec": "cp932", "key": "word:s572:pc99", "line": 23, "pc": 99, "script_id": 572, "source": "word", "translation": "叶：“终有一天，会被卖给需要那套诀窍的人们……”", "unit": 26}
 {"codec": "cp932", "key": "word:s572:pc102", "line": 24, "pc": 102, "script_id": 572, "source": "word", "translation": "叶：“买下学园的存在，绝不会公之于众……因为从收购阶段起，学园要成为实验场便已确定……隐瞒工作对他们来说，不过是拿手好戏哦。”", "unit": 27}
 {"codec": "cp932", "key": "word:s572:pc108", "line": 25, "pc": 108, "script_id": 572, "source": "word", "translation": "叶：“学生里的一部分，会被中意的人领回去当奴隶使唤吧。也有人会被拿去做人体实验、器官买卖呢。”", "unit": 28}
@@ -35436,7 +35436,7 @@
 {"codec": "cp932", "key": "word:s573:pc78", "line": 23, "pc": 78, "script_id": 573, "source": "word", "translation": "那可怕的大声响，正一步步逼近。", "unit": 32}
 {"codec": "cp932", "key": "word:s573:pc80", "line": 24, "pc": 80, "script_id": 573, "source": "word", "translation": "阿姨突然把我推进了洞窟的角落。", "unit": 33}
 {"codec": "cp932", "key": "word:s573:pc82", "line": 24, "pc": 82, "script_id": 573, "source": "word", "translation": "然后用非常可怕的声音说，不想被杀的话，就绝对不能出洞窟、不能和大人说话……", "unit": 34}
-{"codec": "cp932", "key": "word:s573:pc84", "line": 25, "pc": 84, "script_id": 573, "source": "word", "translation": "她好像还想说什么别的，可突然，一种和之前不同、非常巨大的声响响起——", "unit": 35}
+{"codec": "cp932", "key": "word:s573:pc84", "line": 25, "pc": 84, "script_id": 573, "source": "word", "translation": "她好像还想说什么别的，可突然，一种和之前不同、非常巨大的声音响起——", "unit": 35}
 {"codec": "cp932", "key": "word:s573:pc89", "line": 26, "pc": 89, "script_id": 573, "source": "word", "translation": "洞窟崩塌了。", "unit": 36}
 {"codec": "cp932", "key": "word:s573:pc91", "line": 27, "pc": 91, "script_id": 573, "source": "word", "translation": "我和阿姨走散了……", "unit": 37}
 {"codec": "cp932", "key": "word:s573:pc93", "line": 28, "pc": 93, "script_id": 573, "source": "word", "translation": "在洞窟里四处徘徊……", "unit": 38}
@@ -35687,7 +35687,7 @@
 {"codec": "cp932", "key": "word:s573:pc830", "line": 244, "pc": 830, "script_id": 573, "source": "word", "translation": "惠辅：“我才不会让合欢喜欢上你们这种自私的大人！！开门！！从这里开门啊！！！”", "unit": 283}
 {"codec": "cp932", "key": "word:s573:pc832", "line": 245, "pc": 832, "script_id": 573, "source": "word", "translation": "惠辅：“合欢！！合欢！！！合欢啊啊啊啊啊啊啊啊啊！！”", "unit": 284}
 {"codec": "cp932", "key": "word:s573:pc834", "line": 246, "pc": 834, "script_id": 573, "source": "word", "translation": "研究员A：“要怎么处理？”", "unit": 285}
-{"codec": "cp932", "key": "word:s573:pc836", "line": 247, "pc": 836, "script_id": 573, "source": "word", "translation": "研究员B：“处理掉不就好了。话说回来，那帮家伙当初抓合欢的时候，为什么没把那家伙处理掉。”", "unit": 286}
+{"codec": "cp932", "key": "word:s573:pc836", "line": 247, "pc": 836, "script_id": 573, "source": "word", "translation": "研究员B：“处理掉不就好了。话说回来，那帮家伙当初抓合欢的时候，为什么没把这小子也处理掉。”", "unit": 286}
 {"codec": "cp932", "key": "word:s573:pc838", "line": 248, "pc": 838, "script_id": 573, "source": "word", "translation": "研究员A：“那是……”", "unit": 287}
 {"codec": "cp932", "key": "word:s573:pc847", "line": 249, "pc": 847, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“住手！！求求你们，求求了……不要杀……不要杀小惠……！”", "unit": 288}
 {"codec": "cp932", "key": "word:s573:pc849", "line": 250, "pc": 849, "script_id": 573, "source": "word", "translation": "研究员B：“……原来如此。”", "unit": 289}
