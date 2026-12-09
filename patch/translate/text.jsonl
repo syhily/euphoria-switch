@@ -33345,7 +33345,7 @@
 {"codec": "cp932", "key": "word:s554:pc93", "line": 24, "pc": 93, "script_id": 554, "source": "word", "translation": "长得像叶的少女说明得很简洁。", "unit": 31}
 {"codec": "cp932", "key": "word:s554:pc95", "line": 25, "pc": 95, "script_id": 554, "source": "word", "translation": "一切，都只是游戏里发生的事。", "unit": 32}
 {"codec": "cp932", "key": "word:s554:pc97", "line": 26, "pc": 97, "script_id": 554, "source": "word", "translation": "躺在水槽里闭着眼一动不动，", "unit": 33}
-{"codec": "cp932", "key": "word:s554:pc99", "line": 26, "pc": 99, "script_id": 554, "source": "word", "translation": "调动全部五感，在比现实更像现实的世界里，操纵自己，游玩预先准备好的剧本。", "unit": 34}
+{"codec": "cp932", "key": "word:s554:pc99", "line": 26, "pc": 99, "script_id": 554, "source": "word", "translation": "调动全部五感，在比现实更像现实的世界里，操控自己的身体，游玩预先准备好的剧本。", "unit": 34}
 {"codec": "cp932", "key": "word:s554:pc101", "line": 27, "pc": 101, "script_id": 554, "source": "word", "translation": "完全沉浸式接口游戏机……", "unit": 35}
 {"codec": "cp932", "key": "word:s554:pc103", "line": 27, "pc": 103, "script_id": 554, "source": "word", "translation": "在科幻小说和电影里早已司空见惯的装置。", "unit": 36}
 {"codec": "cp932", "key": "word:s554:pc105", "line": 28, "pc": 105, "script_id": 554, "source": "word", "translation": "从在白色房间里醒来，到掐住合欢的脖子为止——", "unit": 37}
@@ -33406,7 +33406,7 @@
 {"codec": "cp932", "key": "word:s554:pc310", "line": 71, "pc": 310, "script_id": 554, "source": "word", "translation": "惠辅：“啊、啊啊。是这样啊。”", "unit": 92}
 {"codec": "cp932", "key": "word:s554:pc316", "line": 72, "pc": 316, "script_id": 554, "source": "word", "translation": "梨香：“不过，梨香和学长的游戏内容，应该不一样吧？", "unit": 93}
 {"codec": "cp932", "key": "word:s554:pc318", "line": 72, "pc": 318, "script_id": 554, "source": "word", "translation": "因为区块就不一样嘛。”", "unit": 94}
-{"codec": "cp932", "key": "word:s554:pc320", "line": 73, "pc": 320, "script_id": 554, "source": "word", "translation": "虽然冒出了区块这种没听惯的词，但从她对我的态度来看，至少有一件事可以确定：莳羽玩的并不是和我一样的游戏。", "unit": 95}
+{"codec": "cp932", "key": "word:s554:pc320", "line": 73, "pc": 320, "script_id": 554, "source": "word", "translation": "虽然冒出了区块这种没听过的词，但从她对我的态度来看，至少有一件事可以确定：莳羽玩的并不是和我一样的游戏。", "unit": 95}
 {"codec": "cp932", "key": "word:s554:pc322", "line": 74, "pc": 322, "script_id": 554, "source": "word", "translation": "……想想也是，那可是精密至极的游戏。就算是相同的游戏内容，玩家不同，等待的结局和展开也会不同吧。", "unit": 96}
 {"codec": "cp932", "key": "word:s554:pc324", "line": 75, "pc": 324, "script_id": 554, "source": "word", "translation": "这样想来，我玩的内容和莳羽玩的内容，不可能是同样的内容。", "unit": 97}
 {"codec": "cp932", "key": "word:s554:pc343", "line": 76, "pc": 343, "script_id": 554, "source": "word", "translation": "菜月：“莳羽同学！”", "unit": 98}
@@ -33542,8 +33542,8 @@
 {"codec": "cp932", "key": "word:s556:pc197", "line": 55, "pc": 197, "script_id": 556, "source": "word", "translation": "看到了环绕学园操场的围栏。", "unit": 65}
 {"codec": "cp932", "key": "word:s556:pc199", "line": 56, "pc": 199, "script_id": 556, "source": "word", "translation": "快了……再一下就……到了。", "unit": 66}
 {"codec": "cp932", "key": "word:s556:pc201", "line": 56, "pc": 201, "script_id": 556, "source": "word", "translation": "到那栋破破烂烂的校舍。", "unit": 67}
-{"codec": "cp932", "key": "word:s556:pc203", "line": 57, "pc": 203, "script_id": 556, "source": "word", "translation": "女学生的惨叫与男学生的咆哮，从四面八方", "unit": 68}
-{"codec": "cp932", "key": "word:s556:pc205", "line": 57, "pc": 205, "script_id": 556, "source": "word", "translation": "传来的那幅惨叫连连的地狱绘卷就在眼前——！", "unit": 69}
+{"codec": "cp932", "key": "word:s556:pc203", "line": 57, "pc": 203, "script_id": 556, "source": "word", "translation": "女学生的惨叫与男学生的咆哮从四面八方传来，", "unit": 68}
+{"codec": "cp932", "key": "word:s556:pc205", "line": 57, "pc": 205, "script_id": 556, "source": "word", "translation": "那副惨叫连连的地狱绘卷就在眼前——！", "unit": 69}
 {"codec": "cp932", "key": "word:s556:pc209", "line": 58, "pc": 209, "script_id": 556, "source": "word", "translation": "惠辅：“——诶……”", "unit": 70}
 {"codec": "cp932", "key": "word:s556:pc211", "line": 59, "pc": 211, "script_id": 556, "source": "word", "translation": "刚冲进操场，我就停下了脚步。", "unit": 71}
 {"codec": "cp932", "key": "word:s556:pc213", "line": 60, "pc": 213, "script_id": 556, "source": "word", "translation": "静得出奇。", "unit": 72}
@@ -33606,10 +33606,10 @@
 {"codec": "cp932", "key": "word:s557:pc86", "line": 27, "pc": 86, "script_id": 557, "source": "word", "translation": "冰点以下的目光俯视着我。", "unit": 29}
 {"codec": "cp932", "key": "word:s557:pc89", "line": 28, "pc": 89, "script_id": 557, "source": "word", "translation": "叶：“为什么净想着往愚蠢的那边走呢？”", "unit": 30}
 {"codec": "cp932", "key": "word:s557:pc91", "line": 29, "pc": 91, "script_id": 557, "source": "word", "translation": "惠辅：“愚蠢？”", "unit": 31}
-{"codec": "cp932", "key": "word:s557:pc94", "line": 30, "pc": 94, "script_id": 557, "source": "word", "translation": "叶：“是啊。你就是个愚者。不朝轻松的方向、不朝舒服的方向去行动，简直违反快乐原则。”", "unit": 32}
+{"codec": "cp932", "key": "word:s557:pc94", "line": 30, "pc": 94, "script_id": 557, "source": "word", "translation": "叶：“是啊。你就是个蠢货。不朝轻松的方向、不朝舒服的方向去行动，简直违反快乐原则。”", "unit": 32}
 {"codec": "cp932", "key": "word:s557:pc96", "line": 31, "pc": 96, "script_id": 557, "source": "word", "translation": "惠辅：“轻松的方向……”", "unit": 33}
 {"codec": "cp932", "key": "word:s557:pc102", "line": 32, "pc": 102, "script_id": 557, "source": "word", "translation": "叶：“也就是说，逃跑这种事蠢透了。明明就那样", "unit": 34}
-{"codec": "cp932", "key": "word:s557:pc104", "line": 32, "pc": 104, "script_id": 557, "source": "word", "translation": "在玻璃的……水槽里睡下去就好了。”", "unit": 35}
+{"codec": "cp932", "key": "word:s557:pc104", "line": 32, "pc": 104, "script_id": 557, "source": "word", "translation": "在玻璃……水槽里睡下去就好了。”", "unit": 35}
 {"codec": "cp932", "key": "word:s557:pc107", "line": 33, "pc": 107, "script_id": 557, "source": "word", "translation": "叶：“你的心和身体明明都该知道那样才轻松。可你却挣脱开来，跑到这种尸体遍地的场所来。”", "unit": 36}
 {"codec": "cp932", "key": "word:s557:pc109", "line": 34, "pc": 109, "script_id": 557, "source": "word", "translation": "惠辅：“不是说了他们不是尸体吗！”", "unit": 37}
 {"codec": "cp932", "key": "word:s557:pc115", "line": 35, "pc": 115, "script_id": 557, "source": "word", "translation": "叶：“虽然活着，却不再做梦、也不再醒来的东西。那和死掉没有两样。”", "unit": 38}
@@ -33715,7 +33715,7 @@
 {"codec": "cp932", "key": "word:s557:pc391", "line": 121, "pc": 391, "script_id": 557, "source": "word", "translation": "叶：“你敲的，是这个白色房间的门哦。”", "unit": 138}
 {"codec": "cp932", "key": "word:s557:pc393", "line": 122, "pc": 393, "script_id": 557, "source": "word", "translation": "惠辅：“……呜、啊……”", "unit": 139}
 {"codec": "cp932", "key": "word:s557:pc395", "line": 123, "pc": 395, "script_id": 557, "source": "word", "translation": "双腿一软，我狼狈地瘫坐在原地。", "unit": 140}
-{"codec": "cp932", "key": "word:s557:pc397", "line": 123, "pc": 397, "script_id": 557, "source": "word", "translation": "精神已经彻底饱和。", "unit": 141}
+{"codec": "cp932", "key": "word:s557:pc397", "line": 123, "pc": 397, "script_id": 557, "source": "word", "translation": "精神已经彻底撑不住了。", "unit": 141}
 {"codec": "cp932", "key": "word:s557:pc409", "line": 124, "pc": 409, "script_id": 557, "source": "word", "translation": "而叶，正朝着这样的我走近。", "unit": 142}
 {"codec": "cp932", "key": "word:s557:pc411", "line": 125, "pc": 411, "script_id": 557, "source": "word", "translation": "惠辅：“住手……别过来……”", "unit": 143}
 {"codec": "cp932", "key": "word:s557:pc413", "line": 126, "pc": 413, "script_id": 557, "source": "word", "translation": "我拼命摇头，保持着瘫坐的姿势勉强向后逃开。狼狈得无可救药，无力得无可救药。", "unit": 144}
@@ -33823,7 +33823,7 @@
 {"codec": "cp932", "key": "word:s558:pc24", "line": 11, "pc": 24, "script_id": 558, "source": "word", "translation": "头部仍是血肉之躯。", "unit": 11}
 {"codec": "cp932", "key": "word:s558:pc26", "line": 12, "pc": 26, "script_id": 558, "source": "word", "translation": "长而柔滑的黑发如蛇一般缠上白夜同学雪白的身体，", "unit": 12}
 {"codec": "cp932", "key": "word:s558:pc28", "line": 12, "pc": 28, "script_id": 558, "source": "word", "translation": "蜷绕着、垂落下来。", "unit": 13}
-{"codec": "cp932", "key": "word:s558:pc30", "line": 13, "pc": 30, "script_id": 558, "source": "word", "translation": "不……不对……那是……别的……黑色软管吗？无数黑色的、蛇一般的管子，埋进了她的背吗？", "unit": 14}
+{"codec": "cp932", "key": "word:s558:pc30", "line": 13, "pc": 30, "script_id": 558, "source": "word", "translation": "不……不对……那是……别的……黑色软管吗？无数黑色的、蛇一般的管子，埋进了她的背里吗？", "unit": 14}
 {"codec": "cp932", "key": "word:s558:pc33", "line": 14, "pc": 33, "script_id": 558, "source": "word", "translation": "叶：“这么优秀的实验体可不多见，所以她被用于各种各样的实验哦。”", "unit": 15}
 {"codec": "cp932", "key": "word:s558:pc35", "line": 15, "pc": 35, "script_id": 558, "source": "word", "translation": "惠辅：“你们竟然拿白夜同学做实验！！”", "unit": 16}
 {"codec": "cp932", "key": "word:s558:pc38", "line": 16, "pc": 38, "script_id": 558, "source": "word", "translation": "叶：“这具肉体从一开始就是预定如此的，理所当然哦。”", "unit": 17}
@@ -33850,7 +33850,7 @@
 {"codec": "cp932", "key": "word:s558:pc94", "line": 33, "pc": 94, "script_id": 558, "source": "word", "translation": "叶：“要说的话，她一直被当作失败品、废弃物对待，", "unit": 38}
 {"codec": "cp932", "key": "word:s558:pc96", "line": 33, "pc": 96, "script_id": 558, "source": "word", "translation": "所以才被丢在外界放任不管吧……”", "unit": 39}
 {"codec": "cp932", "key": "word:s558:pc99", "line": 34, "pc": 99, "script_id": 558, "source": "word", "translation": "叶：“不过破烂也有破烂的用法，好像是把她放进了", "unit": 40}
-{"codec": "cp932", "key": "word:s558:pc101", "line": 34, "pc": 101, "script_id": 558, "source": "word", "translation": "好像把她放进了保护设施里呢。”", "unit": 41}
+{"codec": "cp932", "key": "word:s558:pc101", "line": 34, "pc": 101, "script_id": 558, "source": "word", "translation": "保护设施里呢。”", "unit": 41}
 {"codec": "cp932", "key": "word:s558:pc104", "line": 35, "pc": 104, "script_id": 558, "source": "word", "translation": "叶：“虽说是备用品，性能却不足以承担与正规核心相同的作用，所以并没有那么重要哦。”", "unit": 42}
 {"codec": "cp932", "key": "word:s558:pc107", "line": 36, "pc": 107, "script_id": 558, "source": "word", "translation": "叶：“就算这样顺利运转下去，顶多也就当作次代核心的辅助装置来用而已呢。”", "unit": 43}
 {"codec": "cp932", "key": "word:s558:pc110", "line": 37, "pc": 110, "script_id": 558, "source": "word", "translation": "叶：“次代核心也还远谈不上稳定……哎呀……？”", "unit": 44}
@@ -33875,11 +33875,11 @@
 {"codec": "cp932", "key": "word:s558:pc158", "line": 55, "pc": 158, "script_id": 558, "source": "word", "translation": "这根本不是什么管子。这是……手……！！", "unit": 63}
 {"codec": "cp932", "key": "word:s558:pc160", "line": 56, "pc": 160, "script_id": 558, "source": "word", "translation": "如同千手观音……不，哪有那么温和的东西，这是枯萎皱缩、尚未成熟的……婴儿的……手！！！", "unit": 64}
 {"codec": "cp932", "key": "word:s558:pc162", "line": 57, "pc": 162, "script_id": 558, "source": "word", "translation": "明明必须逃走，腰部以下却丝毫使不上力。膝盖完全在打颤。", "unit": 65}
-{"codec": "cp932", "key": "word:s558:pc164", "line": 58, "pc": 164, "script_id": 558, "source": "word", "translation": "白夜同学空洞的脸上，重叠出装尸袋和叶的笑脸，恐惧、混乱与恐慌同时袭来。", "unit": 66}
+{"codec": "cp932", "key": "word:s558:pc164", "line": 58, "pc": 164, "script_id": 558, "source": "word", "translation": "白夜同学空洞的脸上，叠映出装尸袋和叶的笑脸，恐惧、混乱与恐慌同时袭来。", "unit": 66}
 {"codec": "cp932", "key": "word:s558:pc166", "line": 59, "pc": 166, "script_id": 558, "source": "word", "translation": "我明明拼了命地活动手脚，却发现自己只是在地板上像坏掉的玩具一样徒劳扑腾。脑髓完全转不动。肌肉动弹不得。", "unit": 67}
 {"codec": "cp932", "key": "word:s558:pc168", "line": 60, "pc": 168, "script_id": 558, "source": "word", "translation": "惠辅：“呜、呜啊……呜啊啊……”", "unit": 68}
 {"codec": "cp932", "key": "word:s558:pc170", "line": 61, "pc": 170, "script_id": 558, "source": "word", "translation": "逼近过来了！！无数婴儿的手！就像从沼泽里涌出的无数婴灵一样！！怎么甩也甩不掉，缠着我不放！", "unit": 69}
-{"codec": "cp932", "key": "word:s558:pc172", "line": 62, "pc": 172, "script_id": 558, "source": "word", "translation": "住手放开我！放开我！别碰我！求你！不要！！住手！！不要！！放开！！！", "unit": 70}
+{"codec": "cp932", "key": "word:s558:pc172", "line": 62, "pc": 172, "script_id": 558, "source": "word", "translation": "住手！放开我！放开我！别碰我！求你！不要！！住手！！不要！！放开！！！", "unit": 70}
 {"codec": "cp932", "key": "word:s558:pc174", "line": 63, "pc": 174, "script_id": 558, "source": "word", "translation": "惠辅：“呜呜呜呜……呜啊、呜呜……呜呜呜呜……！”", "unit": 71}
 {"codec": "cp932", "key": "word:s558:pc176", "line": 64, "pc": 176, "script_id": 558, "source": "word", "translation": "放开我……住手……别碰我……求你……不要……这种事我已经受够了……", "unit": 72}
 {"codec": "cp932", "key": "word:s558:pc178", "line": 65, "pc": 178, "script_id": 558, "source": "word", "translation": "惠辅：“呜……呜呜……呜……呜呜……呜呜呜呜呜……！”", "unit": 73}
@@ -33892,7 +33892,7 @@
 {"codec": "cp932", "key": "word:s558:pc192", "line": 72, "pc": 192, "script_id": 558, "source": "word", "translation": "我一边哭，一边呼唤着从背后抱住我的人的名字。是叶。觉得哪里不对的我想错了。不会错。这是叶。独一无二的……珍贵的叶。", "unit": 80}
 {"codec": "cp932", "key": "word:s558:pc195", "line": 73, "pc": 195, "script_id": 558, "source": "word", "translation": "叶：“也会同样好好地疼爱你哦。", "unit": 81}
 {"codec": "cp932", "key": "word:s558:pc197", "line": 73, "pc": 197, "script_id": 558, "source": "word", "translation": "会多多地疼爱你。”", "unit": 82}
-{"codec": "cp932", "key": "word:s558:pc199", "line": 74, "pc": 199, "script_id": 558, "source": "word", "translation": "温柔的声音如丝绵般将我整个存在包裹起来。感到被恐惧冻僵的脑髓正渐渐融化……", "unit": 83}
+{"codec": "cp932", "key": "word:s558:pc199", "line": 74, "pc": 199, "script_id": 558, "source": "word", "translation": "温柔的声音如丝绵般将我整个人包裹起来。感到被恐惧冻僵的脑髓正渐渐融化……", "unit": 83}
 {"codec": "cp932", "key": "word:s558:pc201", "line": 75, "pc": 201, "script_id": 558, "source": "word", "translation": "啊啊，我……", "unit": 84}
 {"codec": "cp932", "key": "word:s558:pc203", "line": 76, "pc": 203, "script_id": 558, "source": "word", "translation": "我……是……", "unit": 85}
 {"codec": "cp932", "key": "word:s559:pc2", "line": 1, "pc": 2, "script_id": 559, "source": "word", "translation": "惠辅：“救救我……救救我……”", "unit": 0}
