@@ -20360,7 +20360,7 @@
 {"codec": "cp932", "key": "word:s416:pc123", "line": 36, "pc": 123, "script_id": 416, "source": "word", "translation": "惠辅：“里面也许有人，走吧！”", "unit": 37}
 {"codec": "cp932", "key": "word:s416:pc129", "line": 37, "pc": 129, "script_id": 416, "source": "word", "translation": "叶：“嗯、嗯！”", "unit": 38}
 {"codec": "cp932", "key": "word:s416:pc135", "line": 38, "pc": 135, "script_id": 416, "source": "word", "translation": "从山坡下来，落在建筑的后侧。", "unit": 39}
-{"codec": "cp932", "key": "word:s416:pc138", "line": 39, "pc": 138, "script_id": 416, "source": "word", "translation": "脚下传来被踏实的泥土的触感。", "unit": 40}
+{"codec": "cp932", "key": "word:s416:pc138", "line": 39, "pc": 138, "script_id": 416, "source": "word", "translation": "脚下传来踩实的泥土触感。", "unit": 40}
 {"codec": "cp932", "key": "word:s416:pc140", "line": 39, "pc": 140, "script_id": 416, "source": "word", "translation": "仰望眼前耸立的巨大建筑。", "unit": 41}
 {"codec": "cp932", "key": "word:s416:pc143", "line": 40, "pc": 143, "script_id": 416, "source": "word", "translation": "熟悉的建筑就在那里。", "unit": 42}
 {"codec": "cp932", "key": "word:s416:pc145", "line": 41, "pc": 145, "script_id": 416, "source": "word", "translation": "是校舍。错不了，是我们的学园！！！", "unit": 43}
@@ -20618,7 +20618,7 @@
 {"codec": "cp932", "key": "word:s421:pc4", "line": 2, "pc": 4, "script_id": 421, "source": "word", "translation": "取而代之，一座巨大混凝土建筑的剪影开始在树木间时隐时现。", "unit": 1}
 {"codec": "cp932", "key": "word:s421:pc7", "line": 3, "pc": 7, "script_id": 421, "source": "word", "translation": "那是什么？是校舍……吗？到底是不是……？", "unit": 2}
 {"codec": "cp932", "key": "word:s421:pc9", "line": 4, "pc": 9, "script_id": 421, "source": "word", "translation": "一边压下急切的心情，一边朝巨大建筑的黑色影子走下去。", "unit": 3}
-{"codec": "cp932", "key": "word:s421:pc13", "line": 5, "pc": 13, "script_id": 421, "source": "word", "translation": "最后，几乎是跳着落了地。脚底是被踩踏结实的泥土的触感。仰望眼前高耸的巨大建筑。", "unit": 4}
+{"codec": "cp932", "key": "word:s421:pc13", "line": 5, "pc": 13, "script_id": 421, "source": "word", "translation": "最后，几乎是跳着落了地。脚底传来被踩实的泥土触感。仰望眼前高耸的巨大建筑。", "unit": 4}
 {"codec": "cp932", "key": "word:s421:pc15", "line": 6, "pc": 15, "script_id": 421, "source": "word", "translation": "熟悉的建筑就在那里。", "unit": 5}
 {"codec": "cp932", "key": "word:s421:pc17", "line": 7, "pc": 17, "script_id": 421, "source": "word", "translation": "是校舍。错不了，是我们的学园！！！", "unit": 6}
 {"codec": "cp932", "key": "word:s421:pc19", "line": 8, "pc": 19, "script_id": 421, "source": "word", "translation": "朝校舍的方向跑去。应该有值夜的保安或者老师。就算没有，去教师办公室打电话就行。", "unit": 7}
