@@ -13573,7 +13573,7 @@
 {"codec": "cp932", "key": "word:s305:pc76", "line": 27, "pc": 76, "script_id": 305, "source": "word", "translation": "……没错。不存在规则，也就不存在违规。", "unit": 30}
 {"codec": "cp932", "key": "word:s305:pc78", "line": 28, "pc": 78, "script_id": 305, "source": "word", "translation": "这就跟所谓的合法药物、或者说灰色药物是一个道理。没有法律取缔，就不算违法。", "unit": 31}
 {"codec": "cp932", "key": "word:s305:pc80", "line": 29, "pc": 80, "script_id": 305, "source": "word", "translation": "我小心翼翼地挪开地板。", "unit": 32}
-{"codec": "cp932", "key": "word:s305:pc82", "line": 30, "pc": 82, "script_id": 305, "source": "word", "translation": "在下方约50厘米处，有一扇坚固厚重的遮蔽门。", "unit": 33}
+{"codec": "cp932", "key": "word:s305:pc82", "line": 30, "pc": 82, "script_id": 305, "source": "word", "translation": "在下方约五十厘米处，有一扇坚固厚重的遮蔽门。", "unit": 33}
 {"codec": "cp932", "key": "word:s305:pc84", "line": 30, "pc": 84, "script_id": 305, "source": "word", "translation": "喉咙咕咚一响。", "unit": 34}
 {"codec": "cp932", "key": "word:s305:pc86", "line": 31, "pc": 86, "script_id": 305, "source": "word", "translation": "……都被铺垫到这个地步了，不去试反而", "unit": 35}
 {"codec": "cp932", "key": "word:s305:pc88", "line": 31, "pc": 88, "script_id": 305, "source": "word", "translation": "才有毛病。", "unit": 36}
@@ -13862,7 +13862,7 @@
 {"codec": "cp932", "key": "word:s311:pc25", "line": 6, "pc": 25, "script_id": 311, "source": "word", "translation": "感觉已经很久没有这样正经地和她面对面了。", "unit": 8}
 {"codec": "cp932", "key": "word:s311:pc27", "line": 7, "pc": 27, "script_id": 311, "source": "word", "translation": "惠辅：“与你无关。”", "unit": 9}
 {"codec": "cp932", "key": "word:s311:pc30", "line": 8, "pc": 30, "script_id": 311, "source": "word", "translation": "合欢：“呵呵……是啊。”", "unit": 10}
-{"codec": "cp932", "key": "word:s311:pc36", "line": 9, "pc": 36, "script_id": 311, "source": "word", "translation": "合欢：“就算不听我的‘愿望’，你也彻底迷上了白夜同学……一次又一次地侵犯着她。”", "unit": 11}
+{"codec": "cp932", "key": "word:s311:pc36", "line": 9, "pc": 36, "script_id": 311, "source": "word", "translation": "合欢：“就算不听我的‘请求’，你也彻底迷上了白夜同学……一次又一次地侵犯着她。”", "unit": 11}
 {"codec": "cp932", "key": "word:s311:pc38", "line": 10, "pc": 38, "script_id": 311, "source": "word", "translation": "惠辅：“……你想说什么。”", "unit": 12}
 {"codec": "cp932", "key": "word:s311:pc44", "line": 11, "pc": 44, "script_id": 311, "source": "word", "translation": "合欢：“呵呵，看你们拼命交媾的样子，我非常愉快。多谢款待。”", "unit": 13}
 {"codec": "cp932", "key": "word:s311:pc46", "line": 12, "pc": 46, "script_id": 311, "source": "word", "translation": "惠辅：“……出去之后，别再继续缠着我了。说实话，这让我很为难。”", "unit": 14}
