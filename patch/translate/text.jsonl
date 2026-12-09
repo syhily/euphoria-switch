@@ -32278,7 +32278,7 @@
 {"codec": "cp932", "key": "word:s535:pc100", "line": 36, "pc": 100, "script_id": 535, "source": "word", "translation": "完全无法从学园的那位老师身上想象出来的模样。", "unit": 41}
 {"codec": "cp932", "key": "word:s535:pc102", "line": 37, "pc": 102, "script_id": 535, "source": "word", "translation": "而且家务一窍不通，连饭都做不像样，所以由我来做给她吃。", "unit": 42}
 {"codec": "cp932", "key": "word:s535:pc104", "line": 38, "pc": 104, "script_id": 535, "source": "word", "translation": "我做的炒饭和鱼类料理，老师总是吃得津津有味。", "unit": 43}
-{"codec": "cp932", "key": "word:s535:pc106", "line": 39, "pc": 106, "script_id": 535, "source": "word", "translation": "说什么‘好吃！’啦、‘高远君真是天才！’啦……反正她满脸笑容地这么夸我，心情自然不坏。不如说还挺高兴。", "unit": 44}
+{"codec": "cp932", "key": "word:s535:pc106", "line": 39, "pc": 106, "script_id": 535, "source": "word", "translation": "说什么“好吃！”啦、“高远君真是天才！”啦……反正她满脸笑容地这么夸我，心情自然不坏。不如说还挺高兴。", "unit": 44}
 {"codec": "cp932", "key": "word:s535:pc108", "line": 40, "pc": 108, "script_id": 535, "source": "word", "translation": "更何况，老师是叶和我的救命恩人啊。", "unit": 45}
 {"codec": "cp932", "key": "word:s535:pc110", "line": 41, "pc": 110, "script_id": 535, "source": "word", "translation": "而这位救命恩人大人，却迟迟不肯接过我递上的咖啡。", "unit": 46}
 {"codec": "cp932", "key": "word:s535:pc112", "line": 42, "pc": 112, "script_id": 535, "source": "word", "translation": "惠辅：“老师？”", "unit": 47}
@@ -32311,7 +32311,7 @@
 {"codec": "cp932", "key": "word:s535:pc177", "line": 67, "pc": 177, "script_id": 535, "source": "word", "translation": "惠辅：“菜月……小姐。”", "unit": 74}
 {"codec": "cp932", "key": "word:s535:pc181", "line": 68, "pc": 181, "script_id": 535, "source": "word", "translation": "菜月：“好的，什么事？亲——爱——的？”", "unit": 75}
 {"codec": "cp932", "key": "word:s535:pc183", "line": 69, "pc": 183, "script_id": 535, "source": "word", "translation": "惠辅：“——！！”", "unit": 76}
-{"codec": "cp932", "key": "word:s535:pc185", "line": 70, "pc": 185, "script_id": 535, "source": "word", "translation": "刚才我要是嘴里正含着什么饮料，毫无疑问", "unit": 77}
+{"codec": "cp932", "key": "word:s535:pc185", "line": 70, "pc": 185, "script_id": 535, "source": "word", "translation": "刚才我嘴里要是含着饮料，毫无疑问", "unit": 77}
 {"codec": "cp932", "key": "word:s535:pc187", "line": 70, "pc": 187, "script_id": 535, "source": "word", "translation": "都会一口喷出来的。", "unit": 78}
 {"codec": "cp932", "key": "word:s535:pc189", "line": 71, "pc": 189, "script_id": 535, "source": "word", "translation": "突、突然就“亲——爱——的”什么的！！", "unit": 79}
 {"codec": "cp932", "key": "word:s535:pc193", "line": 72, "pc": 193, "script_id": 535, "source": "word", "translation": "菜月：“呵呵……真是的，你不管到什么时候都这么可爱呢？”", "unit": 80}
