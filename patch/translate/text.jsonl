@@ -35278,7 +35278,7 @@
 {"codec": "cp932", "key": "word:s570:pc402", "line": 107, "pc": 402, "script_id": 570, "source": "word", "translation": "叶：“欢迎来到‘乐园’。”", "unit": 142}
 {"codec": "cp932", "key": "word:s571:pc0", "line": 1, "pc": 0, "script_id": 571, "source": "word", "translation": "惠辅：“这里是……”", "unit": 0}
 {"codec": "cp932", "key": "word:s571:pc2", "line": 2, "pc": 2, "script_id": 571, "source": "word", "translation": "白色房间的一整面墙嵌着巨大的玻璃板。", "unit": 1}
-{"codec": "cp932", "key": "word:s571:pc4", "line": 3, "pc": 4, "script_id": 571, "source": "word", "translation": "我走近玻璃板，向下俯瞰。从这间房望去，比体育馆还要巨大的大厅状空间，像观景台一样一览无余。", "unit": 2}
+{"codec": "cp932", "key": "word:s571:pc4", "line": 3, "pc": 4, "script_id": 571, "source": "word", "translation": "我走近玻璃板，向下俯瞰。从这间房望去，比体育馆还要巨大的大厅式空间，像观景台一样一览无余。", "unit": 2}
 {"codec": "cp932", "key": "word:s571:pc6", "line": 4, "pc": 6, "script_id": 571, "source": "word", "translation": "身穿白大褂的研究员像蚂蚁一样来回走动。", "unit": 3}
 {"codec": "cp932", "key": "word:s571:pc8", "line": 5, "pc": 8, "script_id": 571, "source": "word", "translation": "宛如神殿的巨大厅堂，在它的正中央，", "unit": 4}
 {"codec": "cp932", "key": "word:s571:pc10", "line": 5, "pc": 10, "script_id": 571, "source": "word", "translation": "一座巨大的装置如同神像般静静端坐。", "unit": 5}
@@ -35301,7 +35301,7 @@
 {"codec": "cp932", "key": "word:s571:pc58", "line": 20, "pc": 58, "script_id": 571, "source": "word", "translation": "叶：“我们用‘睡美人’的梦创造出的新世界，那就是‘乐园’。”", "unit": 22}
 {"codec": "cp932", "key": "word:s571:pc61", "line": 21, "pc": 61, "script_id": 571, "source": "word", "translation": "叶：“我们是新世界的创造主哟。一个被幸福填满、纯粹幸福的世界。”", "unit": 23}
 {"codec": "cp932", "key": "word:s571:pc64", "line": 22, "pc": 64, "script_id": 571, "source": "word", "translation": "叶：“‘乐园’完美再现了‘睡美人’正在做的梦。所以，那份强烈的幸福感也原样存在着。”", "unit": 24}
-{"codec": "cp932", "key": "word:s571:pc67", "line": 23, "pc": 67, "script_id": 571, "source": "word", "translation": "叶：“在‘乐园’里，斗争本能遭到消磨，苦痛、忧郁、无聊之类的心情，连感受的空闲都没有。”", "unit": 25}
+{"codec": "cp932", "key": "word:s571:pc67", "line": 23, "pc": 67, "script_id": 571, "source": "word", "translation": "叶：“在‘乐园’里，斗争本能遭到消磨，苦痛、忧郁、无聊之类的心情，连感受的余暇都没有。”", "unit": 25}
 {"codec": "cp932", "key": "word:s571:pc70", "line": 24, "pc": 70, "script_id": 571, "source": "word", "translation": "叶：“所以才叫‘乐园’。是个很棒的世界吧。所以，我们必须把这个世界好好地运营下去、维持下去。”", "unit": 26}
 {"codec": "cp932", "key": "word:s571:pc73", "line": 25, "pc": 73, "script_id": 571, "source": "word", "translation": "叶：“包括身为活体部件的‘睡美人’的维护保养，以及更换成新的部件……都算在内呢。”", "unit": 27}
 {"codec": "cp932", "key": "word:s571:pc75", "line": 26, "pc": 75, "script_id": 571, "source": "word", "translation": "惠辅：“更换……？新的部件？”", "unit": 28}
