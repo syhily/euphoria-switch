@@ -4027,7 +4027,7 @@
 {"codec": "cp932", "key": "word:s186:pc1103", "line": 189, "pc": 1103, "script_id": 186, "source": "word", "translation": "看着不但止住了哭、还突然燃起干劲的莳羽，", "unit": 213}
 {"codec": "cp932", "key": "word:s186:pc1105", "line": 189, "pc": 1105, "script_id": 186, "source": "word", "translation": "我和叶看得目瞪口呆。", "unit": 214}
 {"codec": "cp932", "key": "word:s186:pc1107", "line": 190, "pc": 1107, "script_id": 186, "source": "word", "translation": "……", "unit": 215}
-{"codec": "cp932", "key": "word:s186:pc1109", "line": 190, "pc": 1109, "script_id": 186, "source": "word", "translation": "对莳羽用了什么样的魔法？", "unit": 216}
+{"codec": "cp932", "key": "word:s186:pc1109", "line": 190, "pc": 1109, "script_id": 186, "source": "word", "translation": "凛音对莳羽用了什么样的魔法？", "unit": 216}
 {"codec": "cp932", "key": "word:s186:pc1134", "line": 191, "pc": 1134, "script_id": 186, "source": "word", "translation": "莳羽跑过去的方向，是", "unit": 217}
 {"codec": "cp932", "key": "word:s186:pc1136", "line": 191, "pc": 1136, "script_id": 186, "source": "word", "translation": "叶的身影。", "unit": 218}
 {"codec": "cp932", "key": "word:s186:pc1141", "line": 192, "pc": 1141, "script_id": 186, "source": "word", "translation": "梨香：“不要、不要了！好怕、好怕呀啊啊啊！梨香、梨香好……怕、好怕呀……噎噎呜……！！”", "unit": 219}
@@ -21152,7 +21152,7 @@
 {"codec": "cp932", "key": "word:s427:pc19", "line": 6, "pc": 19, "script_id": 427, "source": "word", "translation": "……洞窟的通道弯弯曲曲，但只有一条路。", "unit": 7}
 {"codec": "cp932", "key": "word:s427:pc21", "line": 7, "pc": 21, "script_id": 427, "source": "word", "translation": "看来是不会迷路，", "unit": 8}
 {"codec": "cp932", "key": "word:s427:pc23", "line": 7, "pc": 23, "script_id": 427, "source": "word", "translation": "可一旦走散，恐怕就要在黑暗中束手无策了。", "unit": 9}
-{"codec": "cp932", "key": "word:s427:pc29", "line": 8, "pc": 29, "script_id": 427, "source": "word", "translation": "停下了脚步。", "unit": 10}
+{"codec": "cp932", "key": "word:s427:pc29", "line": 8, "pc": 29, "script_id": 427, "source": "word", "translation": "凛音停下了脚步。", "unit": 10}
 {"codec": "cp932", "key": "word:s427:pc64", "line": 9, "pc": 64, "script_id": 427, "source": "word", "translation": "凛音：“我想你满脑子都是不明白的事。所以我会尽量回答，你问吧。”", "unit": 11}
 {"codec": "cp932", "key": "word:s427:pc66", "line": 10, "pc": 66, "script_id": 427, "source": "word", "translation": "我想知道的事……那就是……", "unit": 12}
 {"codec": "cp932", "key": "word:s427:pc68", "line": 11, "pc": 68, "script_id": 427, "source": "word", "translation": "如今，学园荒废，秩序崩坏，合欢支配着学园。", "unit": 13}
@@ -21197,7 +21197,7 @@
 {"codec": "cp932", "key": "word:s427:pc187", "line": 48, "pc": 187, "script_id": 427, "source": "word", "translation": "惠辅：“……？指什么？”", "unit": 52}
 {"codec": "cp932", "key": "word:s427:pc193", "line": 49, "pc": 193, "script_id": 427, "source": "word", "translation": "凛音：“……”", "unit": 53}
 {"codec": "cp932", "key": "word:s427:pc196", "line": 50, "pc": 196, "script_id": 427, "source": "word", "translation": "凛音：“这里。”", "unit": 54}
-{"codec": "cp932", "key": "word:s427:pc203", "line": 51, "pc": 203, "script_id": 427, "source": "word", "translation": "抬起手指向自己的头部。", "unit": 55}
+{"codec": "cp932", "key": "word:s427:pc203", "line": 51, "pc": 203, "script_id": 427, "source": "word", "translation": "凛音抬起手指向自己的头部。", "unit": 55}
 {"codec": "cp932", "key": "word:s427:pc205", "line": 52, "pc": 205, "script_id": 427, "source": "word", "translation": "惠辅：“——”", "unit": 56}
 {"codec": "cp932", "key": "word:s427:pc207", "line": 53, "pc": 207, "script_id": 427, "source": "word", "translation": "在操场重逢时合欢的那番话，重新浮上脑海。", "unit": 57}
 {"codec": "cp932", "key": "word:s427:pc215", "line": 54, "pc": 215, "script_id": 427, "source": "word", "translation": "合欢：“隐藏记忆……那可是参加地下游戏的最低条件。”", "unit": 58}
@@ -21289,7 +21289,7 @@
 {"codec": "cp932", "key": "word:s427:pc455", "line": 122, "pc": 455, "script_id": 427, "source": "word", "translation": "凛音：“回去之后，去找戴黄色袖章的人搭话。", "unit": 144}
 {"codec": "cp932", "key": "word:s427:pc457", "line": 122, "pc": 457, "script_id": 427, "source": "word", "translation": "就能领到必需的物资。”", "unit": 145}
 {"codec": "cp932", "key": "word:s427:pc459", "line": 123, "pc": 459, "script_id": 427, "source": "word", "translation": "惠辅：“好，明白了。”", "unit": 146}
-{"codec": "cp932", "key": "word:s427:pc466", "line": 124, "pc": 466, "script_id": 427, "source": "word", "translation": "在昏暗的光线中轻轻点了点头，", "unit": 147}
+{"codec": "cp932", "key": "word:s427:pc466", "line": 124, "pc": 466, "script_id": 427, "source": "word", "translation": "凛音在昏暗的光线中轻轻点了点头，", "unit": 147}
 {"codec": "cp932", "key": "word:s427:pc468", "line": 124, "pc": 468, "script_id": 427, "source": "word", "translation": "随后离开了此处。", "unit": 148}
 {"codec": "cp932", "key": "word:s427:pc470", "line": 125, "pc": 470, "script_id": 427, "source": "word", "translation": "我也随着", "unit": 149}
 {"codec": "cp932", "key": "word:s427:pc472", "line": 125, "pc": 472, "script_id": 427, "source": "word", "translation": "她的背影，", "unit": 150}
@@ -21351,9 +21351,9 @@
 {"codec": "cp932", "key": "word:s428:pc120", "line": 37, "pc": 120, "script_id": 428, "source": "word", "translation": "凛音：“你来了。”", "unit": 51}
 {"codec": "cp932", "key": "word:s428:pc122", "line": 38, "pc": 122, "script_id": 428, "source": "word", "translation": "站在入口处的我，听见背后传来了声音。", "unit": 52}
 {"codec": "cp932", "key": "word:s428:pc130", "line": 39, "pc": 130, "script_id": 428, "source": "word", "translation": "我回过头去。只见", "unit": 53}
-{"codec": "cp932", "key": "word:s428:pc132", "line": 39, "pc": 132, "script_id": 428, "source": "word", "translation": "一如往常，带着那张令人捉摸不透的表情，立在我的身后。", "unit": 54}
+{"codec": "cp932", "key": "word:s428:pc132", "line": 39, "pc": 132, "script_id": 428, "source": "word", "translation": "凛音一如往常，带着那张令人捉摸不透的表情，立在我的身后。", "unit": 54}
 {"codec": "cp932", "key": "word:s428:pc135", "line": 40, "pc": 135, "script_id": 428, "source": "word", "translation": "凛音：“全员似乎都到齐了呢。”", "unit": 55}
-{"codec": "cp932", "key": "word:s428:pc138", "line": 41, "pc": 138, "script_id": 428, "source": "word", "translation": "从口袋里掏出了那块手表。", "unit": 56}
+{"codec": "cp932", "key": "word:s428:pc138", "line": 41, "pc": 138, "script_id": 428, "source": "word", "translation": "凛音从口袋里掏出了那块手表。", "unit": 56}
 {"codec": "cp932", "key": "word:s428:pc140", "line": 41, "pc": 140, "script_id": 428, "source": "word", "translation": "在白色房间里，她并没有这个。", "unit": 57}
 {"codec": "cp932", "key": "word:s428:pc142", "line": 42, "pc": 142, "script_id": 428, "source": "word", "translation": "是块很漂亮的手表。", "unit": 58}
 {"codec": "cp932", "key": "word:s428:pc144", "line": 42, "pc": 144, "script_id": 428, "source": "word", "translation": "应该是来到洞窟之后，从谁那里得到的吧。", "unit": 59}
