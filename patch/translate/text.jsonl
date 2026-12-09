@@ -14160,7 +14160,7 @@
 {"codec": "cp932", "key": "word:s314:pc144", "line": 33, "pc": 144, "script_id": 314, "source": "word", "translation": "叶的洞察力偶尔会令我吃惊。", "unit": 40}
 {"codec": "cp932", "key": "word:s314:pc146", "line": 33, "pc": 146, "script_id": 314, "source": "word", "translation": "所以她对合欢的这番见解，说不定也有道理。", "unit": 41}
 {"codec": "cp932", "key": "word:s314:pc148", "line": 34, "pc": 148, "script_id": 314, "source": "word", "translation": "我感觉自己看待合欢的角度，稍微有些不一样了。", "unit": 42}
-{"codec": "cp932", "key": "word:s314:pc150", "line": 34, "pc": 150, "script_id": 314, "source": "word", "translation": "反正到最后，我也没把我的性癖暴露给叶……", "unit": 43}
+{"codec": "cp932", "key": "word:s314:pc150", "line": 34, "pc": 150, "script_id": 314, "source": "word", "translation": "反正到最后，我也没在叶面前暴露自己的性癖……", "unit": 43}
 {"codec": "cp932", "key": "word:s314:pc153", "line": 35, "pc": 153, "script_id": 314, "source": "word", "translation": "叶：“呐，小惠。”", "unit": 44}
 {"codec": "cp932", "key": "word:s314:pc155", "line": 36, "pc": 155, "script_id": 314, "source": "word", "translation": "惠辅：“嗯？怎么了？”", "unit": 45}
 {"codec": "cp932", "key": "word:s314:pc161", "line": 37, "pc": 161, "script_id": 314, "source": "word", "translation": "叶：“你在和白夜同学交往吗？”", "unit": 46}
