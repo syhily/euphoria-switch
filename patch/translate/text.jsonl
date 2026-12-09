@@ -28752,7 +28752,7 @@
 {"codec": "cp932", "key": "word:s498:pc48", "line": 17, "pc": 48, "script_id": 498, "source": "word", "translation": "随侍在侧的女生回答我。", "unit": 17}
 {"codec": "cp932", "key": "word:s498:pc50", "line": 18, "pc": 50, "script_id": 498, "source": "word", "translation": "口吻虽然安静，", "unit": 18}
 {"codec": "cp932", "key": "word:s498:pc52", "line": 18, "pc": 52, "script_id": 498, "source": "word", "translation": "那双眼睛里却孕着安静的狂热。", "unit": 19}
-{"codec": "cp932", "key": "word:s498:pc54", "line": 19, "pc": 54, "script_id": 498, "source": "word", "translation": "女生A：“但是，总有一天，您也会迎来理解这份耐忍礼（END）的日子……", "unit": 20}
+{"codec": "cp932", "key": "word:s498:pc54", "line": 19, "pc": 54, "script_id": 498, "source": "word", "translation": "女生A：“但是，总有一天，您也会迎来理解这份耐忍礼（Endura）的日子……", "unit": 20}
 {"codec": "cp932", "key": "word:s498:pc56", "line": 19, "pc": 56, "script_id": 498, "source": "word", "translation": "……我相信。”", "unit": 21}
 {"codec": "cp932", "key": "word:s498:pc58", "line": 20, "pc": 58, "script_id": 498, "source": "word", "translation": "女生A：“要进入应许之地，就必须洗净罪孽。”", "unit": 22}
 {"codec": "cp932", "key": "word:s498:pc60", "line": 21, "pc": 60, "script_id": 498, "source": "word", "translation": "女生A：“我们承受名为苦难的惩罚，", "unit": 23}
@@ -28780,10 +28780,10 @@
 {"codec": "cp932", "key": "word:s499:pc35", "line": 9, "pc": 35, "script_id": 499, "source": "word", "translation": "叶：“我……要去外面求救。”", "unit": 11}
 {"codec": "cp932", "key": "word:s499:pc38", "line": 10, "pc": 38, "script_id": 499, "source": "word", "translation": "叶：“所以，等着我。”", "unit": 12}
 {"codec": "cp932", "key": "word:s499:pc40", "line": 11, "pc": 40, "script_id": 499, "source": "word", "translation": "惠辅：“叶？”", "unit": 13}
-{"codec": "cp932", "key": "word:s499:pc42", "line": 12, "pc": 42, "script_id": 499, "source": "word", "translation": "真是意外的话。", "unit": 14}
+{"codec": "cp932", "key": "word:s499:pc42", "line": 12, "pc": 42, "script_id": 499, "source": "word", "translation": "真是出乎意料的话。", "unit": 14}
 {"codec": "cp932", "key": "word:s499:pc44", "line": 13, "pc": 44, "script_id": 499, "source": "word", "translation": "没想到这种决心，会从叶口中说出来。", "unit": 15}
 {"codec": "cp932", "key": "word:s499:pc46", "line": 14, "pc": 46, "script_id": 499, "source": "word", "translation": "一瞬间，我甚至怀疑自己是不是在做梦。", "unit": 16}
-{"codec": "cp932", "key": "word:s499:pc48", "line": 15, "pc": 48, "script_id": 499, "source": "word", "translation": "惠辅：“外面……是指哪里啊。”", "unit": 17}
+{"codec": "cp932", "key": "word:s499:pc48", "line": 15, "pc": 48, "script_id": 499, "source": "word", "translation": "惠辅：“外面……是指哪里啊？”", "unit": 17}
 {"codec": "cp932", "key": "word:s499:pc54", "line": 16, "pc": 54, "script_id": 499, "source": "word", "translation": "叶：“学园的外面啊。”", "unit": 18}
 {"codec": "cp932", "key": "word:s499:pc60", "line": 17, "pc": 60, "script_id": 499, "source": "word", "translation": "叶：“那里的话……一定……一定，有普通人在。”", "unit": 19}
 {"codec": "cp932", "key": "word:s499:pc66", "line": 18, "pc": 66, "script_id": 499, "source": "word", "translation": "叶：“会有救小惠出去的人……在的哦。”", "unit": 20}
