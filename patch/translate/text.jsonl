@@ -34321,7 +34321,7 @@
 {"codec": "cp932", "key": "word:s562:pc373", "line": 104, "pc": 373, "script_id": 562, "source": "word", "translation": "我想要的就是那样的世界。", "unit": 127}
 {"codec": "cp932", "key": "word:s562:pc375", "line": 104, "pc": 375, "script_id": 562, "source": "word", "translation": "让我回到那样的世界去！！！", "unit": 128}
 {"codec": "cp932", "key": "word:s563:pc3", "line": 1, "pc": 3, "script_id": 563, "source": "word", "translation": "都子：“起立——敬礼！”", "unit": 0}
-{"codec": "cp932", "key": "word:s563:pc5", "line": 2, "pc": 5, "script_id": 563, "source": "word", "translation": "干脆利落的班长声在教室响起，放学的班会结束。", "unit": 1}
+{"codec": "cp932", "key": "word:s563:pc5", "line": 2, "pc": 5, "script_id": 563, "source": "word", "translation": "班长干脆利落的声音在教室响起，放学的班会结束。", "unit": 1}
 {"codec": "cp932", "key": "word:s563:pc7", "line": 3, "pc": 7, "script_id": 563, "source": "word", "translation": "学生们：“再见——”", "unit": 2}
 {"codec": "cp932", "key": "word:s563:pc9", "line": 4, "pc": 9, "script_id": 563, "source": "word", "translation": "比起班长一丝不苟的口令，我们的道别实在敷衍。可这也是日常的风景。", "unit": 3}
 {"codec": "cp932", "key": "word:s563:pc12", "line": 5, "pc": 12, "script_id": 563, "source": "word", "translation": "梨香：“学长——！”", "unit": 4}
@@ -34346,7 +34346,7 @@
 {"codec": "cp932", "key": "word:s563:pc96", "line": 20, "pc": 96, "script_id": 563, "source": "word", "translation": "都子：“一定要交哦！别忘了！”", "unit": 23}
 {"codec": "cp932", "key": "word:s563:pc105", "line": 21, "pc": 105, "script_id": 563, "source": "word", "translation": "我朝还在喊的班长摆摆手，走到走廊。", "unit": 24}
 {"codec": "cp932", "key": "word:s563:pc121", "line": 22, "pc": 121, "script_id": 563, "source": "word", "translation": "梨香：“学长也太慢了——真是的——", "unit": 25}
-{"codec": "cp932", "key": "word:s563:pc123", "line": 22, "pc": 123, "script_id": 563, "source": "word", "translation": "梨香呀，都等得不耐烦了哟？”", "unit": 26}
+{"codec": "cp932", "key": "word:s563:pc123", "line": 22, "pc": 123, "script_id": 563, "source": "word", "translation": "梨香呢，都等得不耐烦了哟？”", "unit": 26}
 {"codec": "cp932", "key": "word:s563:pc125", "line": 23, "pc": 125, "script_id": 563, "source": "word", "translation": "惠辅：“抱歉啦。那就走吧。”", "unit": 27}
 {"codec": "cp932", "key": "word:s563:pc131", "line": 24, "pc": 131, "script_id": 563, "source": "word", "translation": "梨香：“好！”", "unit": 28}
 {"codec": "cp932", "key": "word:s563:pc138", "line": 25, "pc": 138, "script_id": 563, "source": "word", "translation": "惠辅：“喂喂，不好好看着前面走路的话……会撞到谁……”", "unit": 29}
@@ -34389,7 +34389,7 @@
 {"codec": "cp932", "key": "word:s563:pc328", "line": 56, "pc": 328, "script_id": 563, "source": "word", "translation": "惠辅：“是的。老师是在开读书会吗？”", "unit": 66}
 {"codec": "cp932", "key": "word:s563:pc331", "line": 57, "pc": 331, "script_id": 563, "source": "word", "translation": "菜月：“是啊。从今天开始就要换新书了。”", "unit": 67}
 {"codec": "cp932", "key": "word:s563:pc333", "line": 58, "pc": 333, "script_id": 563, "source": "word", "translation": "老师说着，晃了晃手里那本厚厚的书。是平装原版。", "unit": 68}
-{"codec": "cp932", "key": "word:s563:pc335", "line": 59, "pc": 335, "script_id": 563, "source": "word", "translation": "英语社读的书，是原版也理所当然……", "unit": 69}
+{"codec": "cp932", "key": "word:s563:pc335", "line": 59, "pc": 335, "script_id": 563, "source": "word", "translation": "英语社读原版书也理所当然……", "unit": 69}
 {"codec": "cp932", "key": "word:s563:pc337", "line": 59, "pc": 337, "script_id": 563, "source": "word", "translation": "说实话，上课以外的英文我根本不想看。", "unit": 70}
 {"codec": "cp932", "key": "word:s563:pc339", "line": 60, "pc": 339, "script_id": 563, "source": "word", "translation": "要是日文写的就另当别论。", "unit": 71}
 {"codec": "cp932", "key": "word:s563:pc345", "line": 61, "pc": 345, "script_id": 563, "source": "word", "translation": "梨香：“请问要读什么呀？”", "unit": 72}
@@ -34444,12 +34444,12 @@
 {"codec": "cp932", "key": "word:s563:pc520", "line": 102, "pc": 520, "script_id": 563, "source": "word", "translation": "合欢：“……大家。”", "unit": 121}
 {"codec": "cp932", "key": "word:s563:pc522", "line": 103, "pc": 522, "script_id": 563, "source": "word", "translation": "听见那愕然的女声，我回过头。", "unit": 122}
 {"codec": "cp932", "key": "word:s563:pc533", "line": 104, "pc": 533, "script_id": 563, "source": "word", "translation": "满脸茫然的合欢就站在那里。", "unit": 123}
-{"codec": "cp932", "key": "word:s563:pc536", "line": 105, "pc": 536, "script_id": 563, "source": "word", "translation": "看到合欢脸的瞬间，所有认知一下恢复原状。被操控的记忆恢复了。", "unit": 124}
+{"codec": "cp932", "key": "word:s563:pc536", "line": 105, "pc": 536, "script_id": 563, "source": "word", "translation": "看到合欢的脸的瞬间，所有认知骤然恢复原状。被操控的记忆恢复了。", "unit": 124}
 {"codec": "cp932", "key": "word:s563:pc538", "line": 106, "pc": 538, "script_id": 563, "source": "word", "translation": "合欢！！！", "unit": 125}
 {"codec": "cp932", "key": "word:s563:pc540", "line": 107, "pc": 540, "script_id": 563, "source": "word", "translation": "惠辅：“是你干的吗！！！”", "unit": 126}
 {"codec": "cp932", "key": "word:s563:pc542", "line": 108, "pc": 542, "script_id": 563, "source": "word", "translation": "我朝脸色苍白的合欢吼。", "unit": 127}
 {"codec": "cp932", "key": "word:s563:pc548", "line": 109, "pc": 548, "script_id": 563, "source": "word", "translation": "合欢：“我、我……我……不、不是……”", "unit": 128}
-{"codec": "cp932", "key": "word:s563:pc550", "line": 110, "pc": 550, "script_id": 563, "source": "word", "translation": "合欢无力地连连摇头。她全身都在细细发抖。可我不会再被骗了！！！", "unit": 129}
+{"codec": "cp932", "key": "word:s563:pc550", "line": 110, "pc": 550, "script_id": 563, "source": "word", "translation": "合欢无力地连连摇头。她全身都在微微发抖。可我不会再被骗了！！！", "unit": 129}
 {"codec": "cp932", "key": "word:s563:pc552", "line": 111, "pc": 552, "script_id": 563, "source": "word", "translation": "又动了我的脑子、我的记忆吗！！！", "unit": 130}
 {"codec": "cp932", "key": "word:s563:pc554", "line": 111, "pc": 554, "script_id": 563, "source": "word", "translation": "我悠然地活在捏造的现实里，", "unit": 131}
 {"codec": "cp932", "key": "word:s563:pc556", "line": 111, "pc": 556, "script_id": 563, "source": "word", "translation": "你就在暗处笑吗！！！", "unit": 132}
@@ -34980,7 +34980,7 @@
 {"codec": "cp932", "key": "word:s567:pc97", "line": 21, "pc": 97, "script_id": 567, "source": "word", "translation": "叶：“一般来说呢，就算记忆被夺走，厌恶的感觉也会留下。", "unit": 25}
 {"codec": "cp932", "key": "word:s567:pc99", "line": 21, "pc": 99, "script_id": 567, "source": "word", "translation": "那是记忆之外的部分在提醒你——违和感。既视感。”", "unit": 26}
 {"codec": "cp932", "key": "word:s567:pc105", "line": 22, "pc": 105, "script_id": 567, "source": "word", "translation": "叶：“可你完全不在意。", "unit": 27}
-{"codec": "cp932", "key": "word:s567:pc107", "line": 22, "pc": 107, "script_id": 567, "source": "word", "translation": "像傻子只会一句话似的，反复念着‘我爱你’！！”", "unit": 28}
+{"codec": "cp932", "key": "word:s567:pc107", "line": 22, "pc": 107, "script_id": 567, "source": "word", "translation": "像傻子只会说一句话似的，反复念着‘我爱你’！！”", "unit": 28}
 {"codec": "cp932", "key": "word:s567:pc110", "line": 23, "pc": 110, "script_id": 567, "source": "word", "translation": "叶：“这个‘叶’就那么重要？要紧？想守护？喜欢？爱？无聊，蠢死了！！”", "unit": 29}
 {"codec": "cp932", "key": "word:s567:pc116", "line": 24, "pc": 116, "script_id": 567, "source": "word", "translation": "叶：“只要能和叶在一起，只要说得出爱你，这样就满足了？逃进别人准备好的世界里？！逃进这种除了逃避什么都不是的假造世界！！”", "unit": 30}
 {"codec": "cp932", "key": "word:s567:pc119", "line": 25, "pc": 119, "script_id": 567, "source": "word", "translation": "叶：“比起深层意识的违和感，你宁愿选爱？真是个天真到可笑的男人。恶心……！！”", "unit": 31}
