@@ -9378,9 +9378,9 @@
 {"codec": "cp932", "key": "word:s245:pc107", "line": 16, "pc": 107, "script_id": 245, "source": "word", "translation": "凛音：“我……”", "unit": 18}
 {"codec": "cp932", "key": "word:s245:pc110", "line": 17, "pc": 110, "script_id": 245, "source": "word", "translation": "凛音：“我认为VIP室里的东西应该由大家分享。”", "unit": 19}
 {"codec": "cp932", "key": "word:s245:pc113", "line": 18, "pc": 113, "script_id": 245, "source": "word", "translation": "菜月：“可是要怎么分？”", "unit": 20}
-{"codec": "cp932", "key": "word:s245:pc116", "line": 19, "pc": 116, "script_id": 245, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是2个人，而只有1个人的状态下不可能换人……”", "unit": 21}
-{"codec": "cp932", "key": "word:s245:pc119", "line": 20, "pc": 119, "script_id": 245, "source": "word", "translation": "凛音：“1个人进去的时候，门还不会关上。‘声音’对人的进出规定得很细，但对房间里的东西却只字未提。”", "unit": 22}
-{"codec": "cp932", "key": "word:s245:pc125", "line": 21, "pc": 125, "script_id": 245, "source": "word", "translation": "凛音：“直接用手递过去很危险，最好避免。但可以把食物和饮用水放在托盘上，让它从地板上滑过去。或者用绳子之类的东西拉着送。这样的话，我想危险会少一些。”", "unit": 23}
+{"codec": "cp932", "key": "word:s245:pc116", "line": 19, "pc": 116, "script_id": 245, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，而只有一个人在里面的状态下不可能换人……”", "unit": 21}
+{"codec": "cp932", "key": "word:s245:pc119", "line": 20, "pc": 119, "script_id": 245, "source": "word", "translation": "凛音：“一个人进去的时候，门还不会关上。‘声音’对人的进出规定得很细，但对房间里的东西却只字未提。”", "unit": 22}
+{"codec": "cp932", "key": "word:s245:pc125", "line": 21, "pc": 125, "script_id": 245, "source": "word", "translation": "凛音：“直接用手递过去很危险，最好避免。但可以把食物和饮料放在托盘上，让它从地板上滑过去。或者用绳子之类的东西拉着送。这样的话，我想危险会少一些。”", "unit": 23}
 {"codec": "cp932", "key": "word:s245:pc138", "line": 22, "pc": 138, "script_id": 245, "source": "word", "translation": "叶：“那样不行的。”", "unit": 24}
 {"codec": "cp932", "key": "word:s245:pc140", "line": 23, "pc": 140, "script_id": 245, "source": "word", "translation": "叶走到了白夜同学面前。", "unit": 25}
 {"codec": "cp932", "key": "word:s245:pc142", "line": 24, "pc": 142, "script_id": 245, "source": "word", "translation": "惠辅：“叶？”", "unit": 26}
@@ -9397,7 +9397,7 @@
 {"codec": "cp932", "key": "word:s245:pc196", "line": 35, "pc": 196, "script_id": 245, "source": "word", "translation": "合欢：“那样在道理上就说不过去了。”", "unit": 37}
 {"codec": "cp932", "key": "word:s245:pc202", "line": 36, "pc": 202, "script_id": 245, "source": "word", "translation": "合欢：“嘛，反正也没必要跟你多说什么，", "unit": 38}
 {"codec": "cp932", "key": "word:s245:pc204", "line": 36, "pc": 204, "script_id": 245, "source": "word", "translation": "惠辅会把权利让给我……呐，惠辅。", "unit": 39}
-{"codec": "cp932", "key": "word:s245:pc206", "line": 36, "pc": 206, "script_id": 245, "source": "word", "translation": "我的‘愿望’，你会答应的吧？”", "unit": 40}
+{"codec": "cp932", "key": "word:s245:pc206", "line": 36, "pc": 206, "script_id": 245, "source": "word", "translation": "合欢：“我的‘请求’，你会答应的吧？”", "unit": 40}
 {"codec": "cp932", "key": "word:s245:pc208", "line": 37, "pc": 208, "script_id": 245, "source": "word", "translation": "惠辅：“……啊。”", "unit": 41}
 {"codec": "cp932", "key": "word:s245:pc213", "line": 38, "pc": 213, "script_id": 245, "source": "word", "translation": "沉默片刻后点了点头。并不可惜。", "unit": 42}
 {"codec": "cp932", "key": "word:s245:pc215", "line": 38, "pc": 215, "script_id": 245, "source": "word", "translation": "只是，比起合欢，我更希望老师或叶来用。", "unit": 43}
@@ -9443,8 +9443,8 @@
 {"codec": "cp932", "key": "word:s246:pc63", "line": 18, "pc": 63, "script_id": 246, "source": "word", "translation": "主房间的灯也关着。", "unit": 19}
 {"codec": "cp932", "key": "word:s246:pc65", "line": 19, "pc": 65, "script_id": 246, "source": "word", "translation": "只有显示倒计时的监视器发着微光。", "unit": 20}
 {"codec": "cp932", "key": "word:s246:pc67", "line": 20, "pc": 67, "script_id": 246, "source": "word", "translation": "两人朝隔断门走去。", "unit": 21}
-{"codec": "cp932", "key": "word:s246:pc69", "line": 21, "pc": 69, "script_id": 246, "source": "word", "translation": "已经打开的门有2扇。剩下的……还有3扇。", "unit": 22}
-{"codec": "cp932", "key": "word:s246:pc71", "line": 22, "pc": 71, "script_id": 246, "source": "word", "translation": "还剩3次……我，会选择谁呢？", "unit": 23}
+{"codec": "cp932", "key": "word:s246:pc69", "line": 21, "pc": 69, "script_id": 246, "source": "word", "translation": "已经打开的门有两扇。剩下的……还有三扇。", "unit": 22}
+{"codec": "cp932", "key": "word:s246:pc71", "line": 22, "pc": 71, "script_id": 246, "source": "word", "translation": "还剩三次……我，会选择谁呢？", "unit": 23}
 {"codec": "cp932", "key": "word:s246:pc73", "line": 23, "pc": 73, "script_id": 246, "source": "word", "translation": "在空无一人的房间里，两人零零散散地聊着。", "unit": 24}
 {"codec": "cp932", "key": "word:s246:pc75", "line": 24, "pc": 75, "script_id": 246, "source": "word", "translation": "因为叶说想跟平时一样聊聊天", "unit": 25}
 {"codec": "cp932", "key": "word:s246:pc77", "line": 24, "pc": 77, "script_id": 246, "source": "word", "translation": "就聊了些无关紧要的话题。", "unit": 26}
@@ -9479,7 +9479,7 @@
 {"codec": "cp932", "key": "word:s246:pc164", "line": 52, "pc": 164, "script_id": 246, "source": "word", "translation": "……服从合欢的理由。", "unit": 55}
 {"codec": "cp932", "key": "word:s246:pc166", "line": 53, "pc": 166, "script_id": 246, "source": "word", "translation": "那是因为我的秘密被她知道了。为了不被叶和其他人揭穿，我服从合欢。", "unit": 56}
 {"codec": "cp932", "key": "word:s246:pc168", "line": 54, "pc": 168, "script_id": 246, "source": "word", "translation": "合欢并没有把我置于完全的支配之下。", "unit": 57}
-{"codec": "cp932", "key": "word:s246:pc170", "line": 55, "pc": 170, "script_id": 246, "source": "word", "translation": "她不下命令，而是说什么“愿望”，看起来甚至连我的违抗都当成乐趣……", "unit": 58}
+{"codec": "cp932", "key": "word:s246:pc170", "line": 55, "pc": 170, "script_id": 246, "source": "word", "translation": "她不下命令，而是说什么“请求”，看起来甚至连我的违抗都当成乐趣……", "unit": 58}
 {"codec": "cp932", "key": "word:s246:pc172", "line": 56, "pc": 172, "script_id": 246, "source": "word", "translation": "忽然发觉，合欢正看着我。", "unit": 59}
 {"codec": "cp932", "key": "word:s246:pc175", "line": 57, "pc": 175, "script_id": 246, "source": "word", "translation": "——你的一切，我可全都看透了哦。", "unit": 60}
 {"codec": "cp932", "key": "word:s246:pc177", "line": 58, "pc": 177, "script_id": 246, "source": "word", "translation": "总觉得她的眼睛在这么说，让我平静不下来。", "unit": 61}
