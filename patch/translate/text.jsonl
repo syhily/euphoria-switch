@@ -26392,7 +26392,7 @@
 {"codec": "cp932", "key": "word:s483:pc141", "line": 40, "pc": 141, "script_id": 483, "source": "word", "translation": "没有理会凛音的制止，我开始走下坡道。", "unit": 44}
 {"codec": "cp932", "key": "word:s483:pc144", "line": 41, "pc": 144, "script_id": 483, "source": "word", "translation": "斜面渐渐变成平地。", "unit": 45}
 {"codec": "cp932", "key": "word:s483:pc146", "line": 41, "pc": 146, "script_id": 483, "source": "word", "translation": "这里不是山脚……这里……", "unit": 46}
-{"codec": "cp932", "key": "word:s483:pc148", "line": 42, "pc": 148, "script_id": 483, "source": "word", "translation": "远处可见巨大建筑物的剪影。眼熟的……那是……没错不会错，是后挡网！", "unit": 47}
+{"codec": "cp932", "key": "word:s483:pc148", "line": 42, "pc": 148, "script_id": 483, "source": "word", "translation": "远处可见巨大建筑物的剪影。眼熟的……那是……没错不会错，是挡球网！", "unit": 47}
 {"codec": "cp932", "key": "word:s483:pc150", "line": 43, "pc": 150, "script_id": 483, "source": "word", "translation": "急切的心情怎么也抑制不住。没有任何保证说这片森林、那道后挡网和我所知道的是同样的东西。", "unit": 48}
 {"codec": "cp932", "key": "word:s483:pc152", "line": 44, "pc": 152, "script_id": 483, "source": "word", "translation": "但也没有证据说它们不同。", "unit": 49}
 {"codec": "cp932", "key": "word:s483:pc154", "line": 45, "pc": 154, "script_id": 483, "source": "word", "translation": "这说不定是我的、我们学园的设施！！", "unit": 50}
@@ -26603,7 +26603,7 @@
 {"codec": "cp932", "key": "word:s486:pc114", "line": 37, "pc": 114, "script_id": 486, "source": "word", "translation": "凛音：“我想的是莳羽同学的事。”", "unit": 41}
 {"codec": "cp932", "key": "word:s486:pc120", "line": 38, "pc": 120, "script_id": 486, "source": "word", "translation": "凛音：“她非常软弱。”", "unit": 42}
 {"codec": "cp932", "key": "word:s486:pc126", "line": 39, "pc": 126, "script_id": 486, "source": "word", "translation": "凛音：“当然，软弱并不等于恶。”", "unit": 43}
-{"codec": "cp932", "key": "word:s486:pc129", "line": 40, "pc": 129, "script_id": 486, "source": "word", "translation": "凛音：“可是，她的软弱长得太大，已经在她心中化作了恶魔。”", "unit": 44}
+{"codec": "cp932", "key": "word:s486:pc129", "line": 40, "pc": 129, "script_id": 486, "source": "word", "translation": "凛音：“可是，她的软弱已经长得太过巨大，在她心中化作了恶魔。”", "unit": 44}
 {"codec": "cp932", "key": "word:s486:pc131", "line": 41, "pc": 131, "script_id": 486, "source": "word", "translation": "惠辅：“恶魔什么的，也太夸张了吧。”", "unit": 45}
 {"codec": "cp932", "key": "word:s486:pc137", "line": 42, "pc": 137, "script_id": 486, "source": "word", "translation": "凛音：“事实上，她的言行已经在这个设施内造成了摩擦。”", "unit": 46}
 {"codec": "cp932", "key": "word:s486:pc150", "line": 43, "pc": 150, "script_id": 486, "source": "word", "translation": "惠辅：“把人的软弱……叫做恶魔吗，凛音。”", "unit": 47}
@@ -26788,9 +26788,9 @@
 {"codec": "cp932", "key": "word:s488:pc114", "line": 33, "pc": 114, "script_id": 488, "source": "word", "translation": "……找到了。", "unit": 38}
 {"codec": "cp932", "key": "word:s488:pc116", "line": 34, "pc": 116, "script_id": 488, "source": "word", "translation": "惠辅：“凛音！”", "unit": 39}
 {"codec": "cp932", "key": "word:s488:pc135", "line": 35, "pc": 135, "script_id": 488, "source": "word", "translation": "凛音：“……”", "unit": 40}
-{"codec": "cp932", "key": "word:s488:pc137", "line": 36, "pc": 137, "script_id": 488, "source": "word", "translation": "在洞窟深处，发现了被黑长袍们围住的凛音。", "unit": 41}
+{"codec": "cp932", "key": "word:s488:pc137", "line": 36, "pc": 137, "script_id": 488, "source": "word", "translation": "在洞窟深处，发现了被穿黑长袍的学生们围住的凛音。", "unit": 41}
 {"codec": "cp932", "key": "word:s488:pc143", "line": 37, "pc": 143, "script_id": 488, "source": "word", "translation": "凛音：“让我们两个单独待着。”", "unit": 42}
-{"codec": "cp932", "key": "word:s488:pc155", "line": 38, "pc": 155, "script_id": 488, "source": "word", "translation": "凛音让黑长袍们退下。", "unit": 43}
+{"codec": "cp932", "key": "word:s488:pc155", "line": 38, "pc": 155, "script_id": 488, "source": "word", "translation": "凛音让穿黑长袍的学生们退下。", "unit": 43}
 {"codec": "cp932", "key": "word:s488:pc157", "line": 38, "pc": 157, "script_id": 488, "source": "word", "translation": "洞窟的房间里，只剩下了凛音和我两个人。", "unit": 44}
 {"codec": "cp932", "key": "word:s488:pc164", "line": 39, "pc": 164, "script_id": 488, "source": "word", "translation": "凛音：“……帆刈同学呢？”", "unit": 45}
 {"codec": "cp932", "key": "word:s488:pc166", "line": 40, "pc": 166, "script_id": 488, "source": "word", "translation": "惠辅：“叶在休息。”", "unit": 46}
