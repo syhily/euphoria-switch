@@ -12122,7 +12122,7 @@
 {"codec": "cp932", "key": "word:s285:pc115", "line": 36, "pc": 115, "script_id": 285, "source": "word", "translation": "惠辅：“我也会再认真考虑一下莳羽的事。再这样下去，那家伙太可怜了。”", "unit": 36}
 {"codec": "cp932", "key": "word:s285:pc121", "line": 37, "pc": 121, "script_id": 285, "source": "word", "translation": "凛音：“嗯。”", "unit": 37}
 {"codec": "cp932", "key": "word:s285:pc123", "line": 38, "pc": 123, "script_id": 285, "source": "word", "translation": "点过头后，白夜同学再次定定地注视着我。即使在暗处，我也能清楚地感觉白夜同学的视线。", "unit": 38}
-{"codec": "cp932", "key": "word:s285:pc126", "line": 39, "pc": 126, "script_id": 285, "source": "word", "translation": "凛音：“之后还有3次，你将选择‘钥匙孔’。", "unit": 39}
+{"codec": "cp932", "key": "word:s285:pc126", "line": 39, "pc": 126, "script_id": 285, "source": "word", "translation": "凛音：“之后还有三次，你将选择‘钥匙孔’。", "unit": 39}
 {"codec": "cp932", "key": "word:s285:pc128", "line": 39, "pc": 128, "script_id": 285, "source": "word", "translation": "这话之前也说过。但请让我再说一次。”", "unit": 40}
 {"codec": "cp932", "key": "word:s285:pc131", "line": 40, "pc": 131, "script_id": 285, "source": "word", "translation": "凛音：“希望今后你也一直选择我。为了我。”", "unit": 41}
 {"codec": "cp932", "key": "word:s285:pc133", "line": 41, "pc": 133, "script_id": 285, "source": "word", "translation": "惠辅：“……”", "unit": 42}
@@ -12476,7 +12476,7 @@
 {"codec": "cp932", "key": "word:s289:pc214", "line": 76, "pc": 214, "script_id": 289, "source": "word", "translation": "我也不该再依赖白夜同学，多少试着认真面对一下莳羽吧。", "unit": 84}
 {"codec": "cp932", "key": "word:s290:pc1", "line": 1, "pc": 1, "script_id": 290, "source": "word", "translation": "这是片刻的休息。", "unit": 0}
 {"codec": "cp932", "key": "word:s290:pc3", "line": 1, "pc": 3, "script_id": 290, "source": "word", "translation": "尽可能地让身体和头脑都休息一下吧。", "unit": 1}
-{"codec": "cp932", "key": "word:s290:pc5", "line": 2, "pc": 5, "script_id": 290, "source": "word", "translation": "只要稍微闭一下眼，30分钟", "unit": 2}
+{"codec": "cp932", "key": "word:s290:pc5", "line": 2, "pc": 5, "script_id": 290, "source": "word", "translation": "只要稍微闭一下眼，三十分钟", "unit": 2}
 {"codec": "cp932", "key": "word:s290:pc7", "line": 2, "pc": 7, "script_id": 290, "source": "word", "translation": "转眼之间就会过去。", "unit": 3}
 {"codec": "cp932", "key": "word:s290:pc9", "line": 3, "pc": 9, "script_id": 290, "source": "word", "translation": "……好累。", "unit": 4}
 {"codec": "cp932", "key": "word:s290:pc11", "line": 4, "pc": 11, "script_id": 290, "source": "word", "translation": "走近中央的监视装置，", "unit": 5}
