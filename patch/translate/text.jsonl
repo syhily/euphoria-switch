@@ -9074,10 +9074,10 @@
 {"codec": "cp932", "key": "word:s241:pc7", "line": 4, "pc": 7, "script_id": 241, "source": "word", "translation": "资格的条件是，负责过两回合的解锁。", "unit": 3}
 {"codec": "cp932", "key": "word:s241:pc16", "line": 5, "pc": 16, "script_id": 241, "source": "word", "translation": "梨香：“哇啊啊……好厉害呀，通过奖励游戏之后，就能进那个房间了……”", "unit": 4}
 {"codec": "cp932", "key": "word:s241:pc19", "line": 6, "pc": 19, "script_id": 241, "source": "word", "translation": "梨香：“不只是玩过奖励游戏的人，大家都能进去吗……？房间很大嘛……”", "unit": 5}
-{"codec": "cp932", "key": "word:s241:pc21", "line": 7, "pc": 21, "script_id": 241, "source": "word", "translation": "莳羽一边嘀咕，一边时不时偷瞄我们的样子。", "unit": 6}
+{"codec": "cp932", "key": "word:s241:pc21", "line": 7, "pc": 21, "script_id": 241, "source": "word", "translation": "莳羽一边嘀咕，一边时不时偷瞄我们这边。", "unit": 6}
 {"codec": "cp932", "key": "word:s241:pc24", "line": 8, "pc": 24, "script_id": 241, "source": "word", "translation": "梨香：“学长，梨香觉得只要能进那个房间，大家的疲劳什么的肯定都能全部消除哦……怎么样？”", "unit": 7}
 {"codec": "cp932", "key": "word:s241:pc26", "line": 9, "pc": 26, "script_id": 241, "source": "word", "translation": "惠辅：“也是啊……”", "unit": 8}
-{"codec": "cp932", "key": "word:s241:pc28", "line": 10, "pc": 28, "script_id": 241, "source": "word", "translation": "莳羽一直都很想进去啊……会在意也是难免。", "unit": 9}
+{"codec": "cp932", "key": "word:s241:pc28", "line": 10, "pc": 28, "script_id": 241, "source": "word", "translation": "莳羽一直都很想进去啊……会在意也是难免的。", "unit": 9}
 {"codec": "cp932", "key": "word:s241:pc31", "line": 11, "pc": 31, "script_id": 241, "source": "word", "translation": "合成声：“两人之中只要有一人表明不参加，奖励游戏本身就将取消。”", "unit": 10}
 {"codec": "cp932", "key": "word:s241:pc34", "line": 12, "pc": 34, "script_id": 241, "source": "word", "translation": "合成声：“要参加吗？”", "unit": 11}
 {"codec": "cp932", "key": "word:s241:pc40", "line": 13, "pc": 40, "script_id": 241, "source": "word", "translation": "梨香：“学长……叶学姐……”", "unit": 12}
@@ -9091,9 +9091,9 @@
 {"codec": "cp932", "key": "word:s241:pc73", "line": 21, "pc": 73, "script_id": 241, "source": "word", "translation": "合欢故意扬声说给这边听，嘲弄着莳羽。", "unit": 20}
 {"codec": "cp932", "key": "word:s241:pc79", "line": 22, "pc": 79, "script_id": 241, "source": "word", "translation": "梨香：“呜诶……梨、梨香才没有期待什么啦……只是，想着大家一起休息不是很好嘛……呜呜……！”", "unit": 21}
 {"codec": "cp932", "key": "word:s241:pc92", "line": 23, "pc": 92, "script_id": 241, "source": "word", "translation": "梨香：“是这样对吧？梨香才没有期待那种……学长……白夜学姐……”", "unit": 22}
-{"codec": "cp932", "key": "word:s241:pc98", "line": 24, "pc": 98, "script_id": 241, "source": "word", "translation": "凛音：“……如果以为只要像雏鸟一样张着嘴，饵食就会自然送进来，那在这里最好改掉这个想法。”", "unit": 23}
+{"codec": "cp932", "key": "word:s241:pc98", "line": 24, "pc": 98, "script_id": 241, "source": "word", "translation": "凛音：“……如果以为只要像雏鸟一样张着嘴，食物就会自然送进来，那在这里最好改掉这个想法。”", "unit": 23}
 {"codec": "cp932", "key": "word:s241:pc104", "line": 25, "pc": 104, "script_id": 241, "source": "word", "translation": "梨香：“梨香……是雏鸟？”", "unit": 24}
-{"codec": "cp932", "key": "word:s241:pc110", "line": 26, "pc": 110, "script_id": 241, "source": "word", "translation": "凛音：“什么都不做，却想兴高采烈地只享受他人的一份，你这个人啊。”", "unit": 25}
+{"codec": "cp932", "key": "word:s241:pc110", "line": 26, "pc": 110, "script_id": 241, "source": "word", "translation": "凛音：“什么都不做，却想兴高采烈地只享受别人那一份，你这个人啊。”", "unit": 25}
 {"codec": "cp932", "key": "word:s241:pc116", "line": 27, "pc": 116, "script_id": 241, "source": "word", "translation": "梨香：“啊、啊呜……啊呜……”", "unit": 26}
 {"codec": "cp932", "key": "word:s241:pc118", "line": 28, "pc": 118, "script_id": 241, "source": "word", "translation": "那不是谴责。是白夜同学那种只淡淡指出事实的口吻。莳羽的眼里顿时浮起了泪水。", "unit": 27}
 {"codec": "cp932", "key": "word:s241:pc129", "line": 29, "pc": 129, "script_id": 241, "source": "word", "translation": "叶：“真中同学、白夜同学，请不要再这样了。”", "unit": 28}
@@ -22372,7 +22372,7 @@
 {"codec": "cp932", "key": "word:s436:pc2", "line": 1, "pc": 2, "script_id": 436, "source": "word", "translation": "一到操场，就有个学生被拖到了我面前。", "unit": 0}
 {"codec": "cp932", "key": "word:s436:pc4", "line": 2, "pc": 4, "script_id": 436, "source": "word", "translation": "遍体鳞伤的学生：“呜咿呜……”", "unit": 1}
 {"codec": "cp932", "key": "word:s436:pc12", "line": 3, "pc": 12, "script_id": 436, "source": "word", "translation": "看守F：“把这家伙带过去。”", "unit": 2}
-{"codec": "cp932", "key": "word:s436:pc14", "line": 4, "pc": 14, "script_id": 436, "source": "word", "translation": "看守把学生朝我砰地推了过来。", "unit": 3}
+{"codec": "cp932", "key": "word:s436:pc14", "line": 4, "pc": 14, "script_id": 436, "source": "word", "translation": "看守把学生朝我猛地推了过来。", "unit": 3}
 {"codec": "cp932", "key": "word:s436:pc16", "line": 4, "pc": 16, "script_id": 436, "source": "word", "translation": "我下意识抱住了踉跄的学生。", "unit": 4}
 {"codec": "cp932", "key": "word:s436:pc18", "line": 5, "pc": 18, "script_id": 436, "source": "word", "translation": "惠辅：“这家伙是……”", "unit": 5}
 {"codec": "cp932", "key": "word:s436:pc20", "line": 6, "pc": 20, "script_id": 436, "source": "word", "translation": "模样惨不忍睹……脸肿着，拖着腿走。", "unit": 6}
@@ -22450,7 +22450,7 @@
 {"codec": "cp932", "key": "word:s436:pc192", "line": 55, "pc": 192, "script_id": 436, "source": "word", "translation": "曾经和白夜同学一同进入的那扇洞窟之门", "unit": 78}
 {"codec": "cp932", "key": "word:s436:pc194", "line": 55, "pc": 194, "script_id": 436, "source": "word", "translation": "已被泥沙掩埋。", "unit": 79}
 {"codec": "cp932", "key": "word:s436:pc196", "line": 56, "pc": 196, "script_id": 436, "source": "word", "translation": "身为内应的同行者，", "unit": 80}
-{"codec": "cp932", "key": "word:s436:pc198", "line": 56, "pc": 198, "script_id": 436, "source": "word", "translation": "拖着疲惫的脸说，自己只知道这一个入口。", "unit": 81}
+{"codec": "cp932", "key": "word:s436:pc198", "line": 56, "pc": 198, "script_id": 436, "source": "word", "translation": "一脸疲惫地说，自己只知道这一个入口。", "unit": 81}
 {"codec": "cp932", "key": "word:s436:pc200", "line": 57, "pc": 200, "script_id": 436, "source": "word", "translation": "眼见他双膝一软，瘫坐到了原地，", "unit": 82}
 {"codec": "cp932", "key": "word:s436:pc202", "line": 57, "pc": 202, "script_id": 436, "source": "word", "translation": "我也在那狼狈不堪的学生身旁坐了下来。", "unit": 83}
 {"codec": "cp932", "key": "word:s436:pc204", "line": 58, "pc": 204, "script_id": 436, "source": "word", "translation": "我没有心思去催他。", "unit": 84}
