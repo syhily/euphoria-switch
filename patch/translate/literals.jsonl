@@ -565,8 +565,8 @@
 {"codec": "cp932", "key": "literal:s121:pc17:w2:s0", "pc": 17, "script_id": 121, "segment": 0, "translation": "两个合欢", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc18:w1:s0", "pc": 18, "script_id": 121, "segment": 0, "translation": "广播／叶", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc18:w2:s0", "pc": 18, "script_id": 121, "segment": 0, "translation": "广播", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc19:w1:s0", "pc": 19, "script_id": 121, "segment": 0, "translation": "计数60的男生", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc19:w2:s0", "pc": 19, "script_id": 121, "segment": 0, "translation": "计数60的男生", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc19:w1:s0", "pc": 19, "script_id": 121, "segment": 0, "translation": "点数六十的男生", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc19:w2:s0", "pc": 19, "script_id": 121, "segment": 0, "translation": "点数六十的男生", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc20:w1:s0", "pc": 20, "script_id": 121, "segment": 0, "translation": "同学A", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc20:w2:s0", "pc": 20, "script_id": 121, "segment": 0, "translation": "同学A", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc21:w1:s0", "pc": 21, "script_id": 121, "segment": 0, "translation": "同学B", "window": 1}
