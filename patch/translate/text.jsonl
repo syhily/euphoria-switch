@@ -29516,7 +29516,7 @@
 {"codec": "cp932", "key": "word:s503:pc564", "line": 197, "pc": 564, "script_id": 503, "source": "word", "translation": "身为父亲的我能做的，也只有这样为他祈祷了。", "unit": 196}
 {"codec": "cp932", "key": "word:s503:pc566", "line": 198, "pc": 566, "script_id": 503, "source": "word", "translation": "噩梦……看样子还要持续很久……", "unit": 197}
 {"codec": "cp932", "key": "word:s504:pc2", "line": 1, "pc": 2, "script_id": 504, "source": "word", "translation": "惠辅：“不行……”", "unit": 0}
-{"codec": "cp932", "key": "word:s504:pc4", "line": 2, "pc": 4, "script_id": 504, "source": "word", "translation": "看着倒在地上的莳羽，我仍然强自振作起来。", "unit": 1}
+{"codec": "cp932", "key": "word:s504:pc4", "line": 2, "pc": 4, "script_id": 504, "source": "word", "translation": "看着倒在地上的莳羽，我仍然强打起精神。", "unit": 1}
 {"codec": "cp932", "key": "word:s504:pc7", "line": 3, "pc": 7, "script_id": 504, "source": "word", "translation": "惠辅：“不行……！”", "unit": 2}
 {"codec": "cp932", "key": "word:s504:pc9", "line": 4, "pc": 9, "script_id": 504, "source": "word", "translation": "双腿发力，迈出一步。", "unit": 3}
 {"codec": "cp932", "key": "word:s504:pc11", "line": 5, "pc": 11, "script_id": 504, "source": "word", "translation": "不能在这里放弃。", "unit": 4}
@@ -29532,7 +29532,7 @@
 {"codec": "cp932", "key": "word:s504:pc31", "line": 15, "pc": 31, "script_id": 504, "source": "word", "translation": "既然不知道追兵什么时候会来，唯有继续前进这件事不能放弃。", "unit": 14}
 {"codec": "cp932", "key": "word:s504:pc33", "line": 16, "pc": 33, "script_id": 504, "source": "word", "translation": "能出去。", "unit": 15}
 {"codec": "cp932", "key": "word:s504:pc35", "line": 17, "pc": 35, "script_id": 504, "source": "word", "translation": "一定能出去。", "unit": 16}
-{"codec": "cp932", "key": "word:s504:pc37", "line": 18, "pc": 37, "script_id": 504, "source": "word", "translation": "和凛音一起回到地上，与应该先出去的叶会合，然后把各种事情重新来过。", "unit": 17}
+{"codec": "cp932", "key": "word:s504:pc37", "line": 18, "pc": 37, "script_id": 504, "source": "word", "translation": "和凛音一起回到地上，与应该已经先出去的叶会合，然后把各种事情重新来过。", "unit": 17}
 {"codec": "cp932", "key": "word:s504:pc39", "line": 19, "pc": 39, "script_id": 504, "source": "word", "translation": "要在没有“乐园”、救世主这类蠢东西的世界里活下去。", "unit": 18}
 {"codec": "cp932", "key": "word:s504:pc41", "line": 20, "pc": 41, "script_id": 504, "source": "word", "translation": "惠辅：“嗯……嗯……”", "unit": 19}
 {"codec": "cp932", "key": "word:s504:pc44", "line": 21, "pc": 44, "script_id": 504, "source": "word", "translation": "凛音：“呜……”", "unit": 20}
@@ -29605,7 +29605,7 @@
 {"codec": "cp932", "key": "word:s504:pc222", "line": 88, "pc": 222, "script_id": 504, "source": "word", "translation": "惠辅：“……！”", "unit": 87}
 {"codec": "cp932", "key": "word:s504:pc224", "line": 89, "pc": 224, "script_id": 504, "source": "word", "translation": "洞窟深处透出一点小小的光亮。", "unit": 88}
 {"codec": "cp932", "key": "word:s504:pc226", "line": 90, "pc": 226, "script_id": 504, "source": "word", "translation": "能看见一扇像是门的东西。", "unit": 89}
-{"codec": "cp932", "key": "word:s504:pc228", "line": 91, "pc": 228, "script_id": 504, "source": "word", "translation": "这么深的地方，居然还有像房间的空间？", "unit": 90}
+{"codec": "cp932", "key": "word:s504:pc228", "line": 91, "pc": 228, "script_id": 504, "source": "word", "translation": "这么深的地方，居然还有像房间一样的空间？", "unit": 90}
 {"codec": "cp932", "key": "word:s504:pc230", "line": 92, "pc": 230, "script_id": 504, "source": "word", "translation": "我下意识地停住了脚步，凛音却毫不犹豫地朝那里走去。", "unit": 91}
 {"codec": "cp932", "key": "word:s504:pc232", "line": 93, "pc": 232, "script_id": 504, "source": "word", "translation": "我不能不跟上去。", "unit": 92}
 {"codec": "cp932", "key": "word:s504:pc236", "line": 94, "pc": 236, "script_id": 504, "source": "word", "translation": "门的那一边，是一片白色的房间。", "unit": 93}
