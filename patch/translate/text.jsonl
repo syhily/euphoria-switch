@@ -32909,7 +32909,7 @@
 {"codec": "cp932", "key": "word:s551:pc8", "line": 4, "pc": 8, "script_id": 551, "source": "word", "translation": "惠辅：“咯嘿咳嘿……嘿嘿咳嘿嘿！！嘿啊——哈哈哈哈啊哈哈哈啊哈哈哈哈哈！！！哈哈哈哈哈！！”", "unit": 3}
 {"codec": "cp932", "key": "word:s551:pc10", "line": 5, "pc": 10, "script_id": 551, "source": "word", "translation": "决堤般的笑声，一阵接一阵地从喉咙里迸发。", "unit": 4}
 {"codec": "cp932", "key": "word:s551:pc12", "line": 5, "pc": 12, "script_id": 551, "source": "word", "translation": "满溢而出。停不下来。", "unit": 5}
-{"codec": "cp932", "key": "word:s551:pc14", "line": 6, "pc": 14, "script_id": 551, "source": "word", "translation": "还笑得出来吧！！这就是！！我的！！选择吗！！我选的结局吗！！真正的愿望吗？！！", "unit": 6}
+{"codec": "cp932", "key": "word:s551:pc14", "line": 6, "pc": 14, "script_id": 551, "source": "word", "translation": "我还能笑得出来吧！！这就是！！我的！！选择吗！！我选的结局吗！！真正的愿望吗？！", "unit": 6}
 {"codec": "cp932", "key": "word:s551:pc16", "line": 7, "pc": 16, "script_id": 551, "source": "word", "translation": "啊，当然如此！！！", "unit": 7}
 {"codec": "cp932", "key": "word:s551:pc18", "line": 8, "pc": 18, "script_id": 551, "source": "word", "translation": "为这鲜血！内脏！绝望、泪水、黄色脂肪、浸满胆汁的这幅光景！！！", "unit": 8}
 {"codec": "cp932", "key": "word:s551:pc20", "line": 9, "pc": 20, "script_id": 551, "source": "word", "translation": "我，一直渴望到了今天！！", "unit": 9}
@@ -32971,7 +32971,7 @@
 {"codec": "cp932", "key": "word:s551:pc138", "line": 62, "pc": 138, "script_id": 551, "source": "word", "translation": "惠辅：“告诉我从合欢手中夺取支配权的方法。”", "unit": 65}
 {"codec": "cp932", "key": "word:s551:pc140", "line": 63, "pc": 140, "script_id": 551, "source": "word", "translation": "使者：“那么……”", "unit": 66}
 {"codec": "cp932", "key": "word:s551:pc142", "line": 64, "pc": 142, "script_id": 551, "source": "word", "translation": "使者低声嘟囔的声音，在我耳边响起。", "unit": 67}
-{"codec": "cp932", "key": "word:s551:pc144", "line": 65, "pc": 144, "script_id": 551, "source": "word", "translation": "使者：“这终究只是明示的宣言。只要您为她戴上那项圈，支配权便会交替。”", "unit": 68}
+{"codec": "cp932", "key": "word:s551:pc144", "line": 65, "pc": 144, "script_id": 551, "source": "word", "translation": "使者：“这终究只是形式上的宣言。只要您为她戴上那项圈，支配权便会交替。”", "unit": 68}
 {"codec": "cp932", "key": "word:s551:pc146", "line": 66, "pc": 146, "script_id": 551, "source": "word", "translation": "惠辅：“也就是说，必须由我给她戴上项圈吧。”", "unit": 69}
 {"codec": "cp932", "key": "word:s551:pc148", "line": 67, "pc": 148, "script_id": 551, "source": "word", "translation": "使者：“这一点，还请您亲自完成。”", "unit": 70}
 {"codec": "cp932", "key": "word:s551:pc150", "line": 68, "pc": 150, "script_id": 551, "source": "word", "translation": "惠辅：“也就是说，独裁者的资格不会白给吗？”", "unit": 71}
@@ -33071,7 +33071,7 @@
 {"codec": "cp932", "key": "word:s552:pc155", "line": 56, "pc": 155, "script_id": 552, "source": "word", "translation": "合欢：“呼呼咕噢……”", "unit": 55}
 {"codec": "cp932", "key": "word:s552:pc157", "line": 57, "pc": 157, "script_id": 552, "source": "word", "translation": "合欢无力地仰望着我。那双眼里已没有昔日那股强烈勾人的光。", "unit": 56}
 {"codec": "cp932", "key": "word:s552:pc159", "line": 58, "pc": 159, "script_id": 552, "source": "word", "translation": "惠辅：“跟大家打个招呼吧。”", "unit": 57}
-{"codec": "cp932", "key": "word:s552:pc162", "line": 59, "pc": 162, "script_id": 552, "source": "word", "translation": "合欢：“窝、窝是……主人大人的……口交人偶……为了侍奉口交……而被养活着……”", "unit": 58}
+{"codec": "cp932", "key": "word:s552:pc162", "line": 59, "pc": 162, "script_id": 552, "source": "word", "translation": "合欢：“我、我是……主人大人的……口交人偶……为了侍奉口交……而被养活着……”", "unit": 58}
 {"codec": "cp932", "key": "word:s552:pc164", "line": 60, "pc": 164, "script_id": 552, "source": "word", "translation": "合欢这实质上的败北宣言，让学生们骚动起来。", "unit": 59}
 {"codec": "cp932", "key": "word:s552:pc166", "line": 61, "pc": 166, "script_id": 552, "source": "word", "translation": "男生A：“骗、骗人的吧……”", "unit": 60}
 {"codec": "cp932", "key": "word:s552:pc168", "line": 62, "pc": 168, "script_id": 552, "source": "word", "translation": "男生B：“喂，合欢大人……她……”", "unit": 61}
@@ -33169,7 +33169,7 @@
 {"codec": "cp932", "key": "word:s552:pc452", "line": 153, "pc": 452, "script_id": 552, "source": "word", "translation": "合欢：“呜呜呜嗯！呜咕哦！哦呃诶！！哦咕哦咕唔！！咕姆哦咕！！呜呃呜咕哦！！！”", "unit": 153}
 {"codec": "cp932", "key": "word:s552:pc454", "line": 154, "pc": 454, "script_id": 552, "source": "word", "translation": "她一边漏出混着恶心的闷哼，一边仍用唇、上颚、颊内和舌头的一切继续侍奉——我搅弄着她的口腔。", "unit": 154}
 {"codec": "cp932", "key": "word:s552:pc457", "line": 155, "pc": 457, "script_id": 552, "source": "word", "translation": "合欢：“呜呜呃诶！呜咕哦咕！！噗咕哦哦咕！！呜呃哦咕哦呃！！哦咕哦哦咕哦！”", "unit": 155}
-{"codec": "cp932", "key": "word:s552:pc459", "line": 156, "pc": 459, "script_id": 552, "source": "word", "translation": "妖异缠住冠状沟的舌的侍奉、从涂得鲜红的臌唇喷出起泡精液的视觉刺激、龟头在咽喉深处被绞紧的愉悦，射精欲立刻涌起。", "unit": 156}
+{"codec": "cp932", "key": "word:s552:pc459", "line": 156, "pc": 459, "script_id": 552, "source": "word", "translation": "那条妖冶地缠住冠状沟的舌头带来的口淫侍奉、从涂得鲜红的臌唇喷出起泡精液的视觉刺激、龟头在咽喉深处被绞紧的愉悦，让射精欲立刻涌起。", "unit": 156}
 {"codec": "cp932", "key": "word:s552:pc461", "line": 157, "pc": 461, "script_id": 552, "source": "word", "translation": "惠辅：“要射了……！！全部喝下去！！”", "unit": 157}
 {"codec": "cp932", "key": "word:s552:pc463", "line": 158, "pc": 463, "script_id": 552, "source": "word", "translation": "像要捅穿咽喉、把脑髓挖出来般，凶恶的肉枪钻掘着合欢的口腔。", "unit": 158}
 {"codec": "cp932", "key": "word:s552:pc474", "line": 159, "pc": 474, "script_id": 552, "source": "word", "translation": "合欢：“姆咕哦咕哦哦！！咕咕咕哦诶诶！！呃咕咕呃诶诶！！嘿嘿咕咕哦咕呃诶！！哦呃诶！！”", "unit": 159}
