@@ -219,8 +219,8 @@
 {"codec": "cp932", "key": "literal:s90:pc23:w1:s0", "pc": 23, "script_id": 90, "segment": 0, "translation": "要删除存档吗？", "window": 1}
 {"codec": "cp932", "key": "literal:s90:pc25:w1:s0", "pc": 25, "script_id": 90, "segment": 0, "translation": "要恢复默认设置吗？", "window": 1}
 {"codec": "cp932", "key": "literal:s90:pc27:w1:s0", "pc": 27, "script_id": 90, "segment": 0, "translation": "要返回上一个选项吗？", "window": 1}
-{"codec": "cp932", "key": "literal:s116:pc0:w1:s0", "pc": 0, "script_id": 116, "segment": 0, "translation": "UHYOO!新闻", "window": 1}
-{"codec": "cp932", "key": "literal:s116:pc1:w1:s0", "pc": 1, "script_id": 116, "segment": 0, "translation": "UHYOO!视频", "window": 1}
+{"codec": "cp932", "key": "literal:s116:pc0:w1:s0", "pc": 0, "script_id": 116, "segment": 0, "translation": "UHYOO！新闻", "window": 1}
+{"codec": "cp932", "key": "literal:s116:pc1:w1:s0", "pc": 1, "script_id": 116, "segment": 0, "translation": "UHYOO！视频", "window": 1}
 {"codec": "cp932", "key": "literal:s116:pc2:w1:s0", "pc": 2, "script_id": 116, "segment": 0, "translation": "CLOCKUP Online…", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc4:w1:s0", "pc": 4, "script_id": 121, "segment": 0, "translation": "？？？／叶", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc5:w1:s0", "pc": 5, "script_id": 121, "segment": 0, "translation": "？？？／惠辅", "window": 1}
@@ -536,7 +536,7 @@
 {"codec": "cp932", "key": "literal:s164:pc1140:w1:s0", "pc": 1140, "script_id": 164, "segment": 0, "translation": "凛音", "window": 1}
 {"codec": "cp932", "key": "literal:s164:pc1145:w1:s0", "pc": 1145, "script_id": 164, "segment": 0, "translation": "菜月", "window": 1}
 {"codec": "cp932", "key": "literal:s166:pc697:w1:s0", "pc": 697, "script_id": 166, "segment": 0, "translation": "白色房间", "window": 1}
-{"codec": "cp932", "key": "literal:s176:pc90:w1:s0", "pc": 90, "script_id": 176, "segment": 0, "translation": "『钥匙孔』", "window": 1}
+{"codec": "cp932", "key": "literal:s176:pc90:w1:s0", "pc": 90, "script_id": 176, "segment": 0, "translation": "“钥匙孔”", "window": 1}
 {"codec": "cp932", "key": "literal:s183:pc227:w2:s2", "pc": 227, "script_id": 183, "segment": 2, "translation": "现在，只管专心救凛音", "window": 2}
 {"codec": "cp932", "key": "literal:s183:pc227:w2:s3", "pc": 227, "script_id": 183, "segment": 3, "translation": "谁要借这种女人的手！", "window": 2}
 {"codec": "cp932", "key": "literal:s183:pc232:w1:s0", "pc": 232, "script_id": 183, "segment": 0, "translation": "现在，只管专心救凛音", "window": 1}
@@ -547,7 +547,7 @@
 {"codec": "cp932", "key": "literal:s185:pc89:w2:s0", "pc": 89, "script_id": 185, "segment": 0, "translation": "可是……", "window": 2}
 {"codec": "cp932", "key": "literal:s202:pc1:w1:s0", "pc": 1, "script_id": 202, "segment": 0, "translation": "合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s208:pc343:w1:s0", "pc": 343, "script_id": 208, "segment": 0, "translation": "合欢", "window": 1}
-{"codec": "cp932", "key": "literal:s208:pc520:w1:s0", "pc": 520, "script_id": 208, "segment": 0, "translation": "『钥匙孔』", "window": 1}
+{"codec": "cp932", "key": "literal:s208:pc520:w1:s0", "pc": 520, "script_id": 208, "segment": 0, "translation": "“钥匙孔”", "window": 1}
 {"codec": "cp932", "key": "literal:s219:pc25:w1:s0", "pc": 25, "script_id": 219, "segment": 0, "translation": "VIP室", "window": 1}
 {"codec": "cp932", "key": "literal:s221:pc157:w1:s0", "pc": 157, "script_id": 221, "segment": 0, "translation": "合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s227:pc447:w1:s0", "pc": 447, "script_id": 227, "segment": 0, "translation": "合欢", "window": 1}
@@ -571,9 +571,9 @@
 {"codec": "cp932", "key": "literal:s311:pc110:w1:s0", "pc": 110, "script_id": 311, "segment": 0, "translation": "凛音", "window": 1}
 {"codec": "cp932", "key": "literal:s312:pc302:w1:s0", "pc": 302, "script_id": 312, "segment": 0, "translation": "凛音", "window": 1}
 {"codec": "cp932", "key": "literal:s313:pc105:w1:s0", "pc": 105, "script_id": 313, "segment": 0, "translation": "主房间", "window": 1}
-{"codec": "cp932", "key": "literal:s315:pc63:w1:s0", "pc": 63, "script_id": 315, "segment": 0, "translation": "『钥匙孔』", "window": 1}
+{"codec": "cp932", "key": "literal:s315:pc63:w1:s0", "pc": 63, "script_id": 315, "segment": 0, "translation": "“钥匙孔”", "window": 1}
 {"codec": "cp932", "key": "literal:s332:pc140:w1:s0", "pc": 140, "script_id": 332, "segment": 0, "translation": "主房间", "window": 1}
-{"codec": "cp932", "key": "literal:s333:pc496:w1:s0", "pc": 496, "script_id": 333, "segment": 0, "translation": "『钥匙孔』", "window": 1}
+{"codec": "cp932", "key": "literal:s333:pc496:w1:s0", "pc": 496, "script_id": 333, "segment": 0, "translation": "“钥匙孔”", "window": 1}
 {"codec": "cp932", "key": "literal:s343:pc49:w1:s0", "pc": 49, "script_id": 343, "segment": 0, "translation": "主房间", "window": 1}
 {"codec": "cp932", "key": "literal:s347:pc232:w1:s0", "pc": 232, "script_id": 347, "segment": 0, "translation": "梨香", "window": 1}
 {"codec": "cp932", "key": "literal:s376:pc944:w1:s0", "pc": 944, "script_id": 376, "segment": 0, "translation": "主房间", "window": 1}
@@ -582,9 +582,9 @@
 {"codec": "cp932", "key": "literal:s401:pc117:w1:s0", "pc": 117, "script_id": 401, "segment": 0, "translation": "菜月", "window": 1}
 {"codec": "cp932", "key": "literal:s405:pc34:w1:s0", "pc": 34, "script_id": 405, "segment": 0, "translation": "白色房间", "window": 1}
 {"codec": "cp932", "key": "literal:s406:pc11:w1:s0", "pc": 11, "script_id": 406, "segment": 0, "translation": "主房间", "window": 1}
-{"codec": "cp932", "key": "literal:s409:pc68:w1:s0", "pc": 68, "script_id": 409, "segment": 0, "translation": "『钥匙孔』", "window": 1}
+{"codec": "cp932", "key": "literal:s409:pc68:w1:s0", "pc": 68, "script_id": 409, "segment": 0, "translation": "“钥匙孔”", "window": 1}
 {"codec": "cp932", "key": "literal:s412:pc9:w1:s0", "pc": 9, "script_id": 412, "segment": 0, "translation": "主房间", "window": 1}
-{"codec": "cp932", "key": "literal:s413:pc33:w1:s0", "pc": 33, "script_id": 413, "segment": 0, "translation": "『钥匙孔』", "window": 1}
+{"codec": "cp932", "key": "literal:s413:pc33:w1:s0", "pc": 33, "script_id": 413, "segment": 0, "translation": "“钥匙孔”", "window": 1}
 {"codec": "cp932", "key": "literal:s414:pc19:w1:s0", "pc": 19, "script_id": 414, "segment": 0, "translation": "主房间", "window": 1}
 {"codec": "cp932", "key": "literal:s421:pc0:w1:s0", "pc": 0, "script_id": 421, "segment": 0, "translation": "森林", "window": 1}
 {"codec": "cp932", "key": "literal:s425:pc464:w1:s0", "pc": 464, "script_id": 425, "segment": 0, "translation": "森林", "window": 1}
