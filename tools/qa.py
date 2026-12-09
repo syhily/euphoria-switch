@@ -73,6 +73,8 @@ CAUS_CN = re.compile(r"[让使叫请帮给为由被受遭得到替]|命令|要�
 
 NUM_JP = re.compile(r"[0-9０-９]+")
 NUMERAL_CN = re.compile(r"[零一二三四五六七八九十百千万两]|[0-9０-９]")
+NUMBER_FALSE = re.compile(r"[一１]番|[１1]滴残らず|[２2]度と")
+METALINGUISTIC = re.compile(r"[、，][.．]是")
 
 SIMILE = re.compile(r"似乎|仿佛|宛如|如同|似的")
 SCREAM = re.compile(r"[啊哦呜咿咕噗啾嗯哈呀呃哇噢喔呕嘎呸噜啵咻滋叽嗷吼]{5,}")
@@ -297,6 +299,8 @@ def build_items() -> list[Item]:
 def check_format(item: Item) -> list[Finding]:
     found: list[Finding] = []
     text = item.translation
+    if not text.strip():
+        return []
     if KANA.search(text):
         found.append(Finding("format", "hard", "残留假名", item, KANA.search(text).group(0)))
     if BANNED_SYMBOLS.search(text):
@@ -307,7 +311,7 @@ def check_format(item: Item) -> list[Finding]:
         found.append(Finding("format", "medium", "单省略号", item))
     if ASCII_ELLIPSIS.search(text):
         found.append(Finding("format", "medium", "英文省略号", item))
-    if ASCII_PUNCT.search(text):
+    if ASCII_PUNCT.search(text) and not METALINGUISTIC.search(text):
         found.append(Finding("format", "low", "中英标点混用", item, ASCII_PUNCT.search(text).group(0)))
     if DOUBLE_PUNCT.search(text):
         found.append(Finding("format", "low", "连续标点", item, DOUBLE_PUNCT.search(text).group(0)))
@@ -393,6 +397,8 @@ def check_causative(item: Item) -> list[Finding]:
 def check_numbers(item: Item) -> list[Finding]:
     if not item.japanese or RULE_UI.search(item.translation):
         return []
+    if NUMBER_FALSE.search(item.japanese):
+        return []
     source_numbers = NUM_JP.findall(item.japanese)
     if not source_numbers:
         return []
@@ -433,6 +439,14 @@ def check_translationese(item: Item) -> list[Finding]:
             continue
         if name == "被…所" and any(phrase in text for phrase in PASSIVE_FALSE):
             continue
+        if name == "所谓":
+            hits = [match.start() for match in re.finditer("所谓", text)]
+            if hits and all(text[max(0, index - 1) : index] == "无" for index in hits):
+                continue
+        if name in {"的时候", "什么的", "之类的", "所谓"} and item.speaker:
+            severity = "low"
+        if name == "作为" and RULE_UI.search(text):
+            continue
         if pattern.search(text):
             found.append(Finding("translationese", severity, name, item))
     simile_count = len(SIMILE.findall(text))
@@ -445,11 +459,17 @@ def check_length(item: Item) -> list[Finding]:
     text = item.translation
     if SCREAM.search(text):
         return []
+    dialogue = bool(item.speaker)
     found: list[Finding] = []
-    if len(text) >= 60:
-        found.append(Finding("length", "medium", "长句", item, f"{len(text)}字"))
-    if text.count("，") >= 4:
-        found.append(Finding("length", "medium", "逗号过多", item, f"{text.count('，')}个"))
+    if len(text) >= 80:
+        found.append(Finding("length", "low" if dialogue else "medium", "超长句", item, f"{len(text)}字"))
+    elif len(text) >= 60:
+        found.append(Finding("length", "low", "长句", item, f"{len(text)}字"))
+    commas = text.count("，")
+    if commas >= 5:
+        found.append(Finding("length", "low" if dialogue else "medium", "逗号过多", item, f"{commas}个"))
+    elif commas >= 4:
+        found.append(Finding("length", "low", "逗号偏多", item, f"{commas}个"))
     if text.count("的") >= 5:
         found.append(Finding("length", "low", "的字密集", item, f"{text.count('的')}个"))
     return found
