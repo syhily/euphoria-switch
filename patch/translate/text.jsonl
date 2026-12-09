@@ -35712,11 +35712,11 @@
 {"codec": "cp932", "key": "word:s573:pc905", "line": 266, "pc": 905, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“如果我按下了开关，", "unit": 308}
 {"codec": "cp932", "key": "word:s573:pc907", "line": 266, "pc": 907, "script_id": 573, "source": "word", "translation": "小惠还能活着回家里去吗？”", "unit": 309}
 {"codec": "cp932", "key": "word:s573:pc909", "line": 267, "pc": 909, "script_id": 573, "source": "word", "translation": "研究员B：“嗯，性命我会保证的。”", "unit": 310}
-{"codec": "cp932", "key": "word:s573:pc912", "line": 268, "pc": 912, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“小惠……请救救他。”", "unit": 311}
+{"codec": "cp932", "key": "word:s573:pc912", "line": 268, "pc": 912, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“请救救小惠……求您了。”", "unit": 311}
 {"codec": "cp932", "key": "word:s573:pc914", "line": 269, "pc": 914, "script_id": 573, "source": "word", "translation": "研究员B：“我保证。”", "unit": 312}
 {"codec": "cp932", "key": "word:s573:pc919", "line": 270, "pc": 919, "script_id": 573, "source": "word", "translation": "我动身了。前往小惠所在的白色房间。", "unit": 313}
 {"codec": "cp932", "key": "word:s573:pc921", "line": 271, "pc": 921, "script_id": 573, "source": "word", "translation": "手里握着一个小小的开关。", "unit": 314}
-{"codec": "cp932", "key": "word:s573:pc923", "line": 272, "pc": 923, "script_id": 573, "source": "word", "translation": "只差一点点……，", "unit": 315}
+{"codec": "cp932", "key": "word:s573:pc923", "line": 272, "pc": 923, "script_id": 573, "source": "word", "translation": "只差一点点……", "unit": 315}
 {"codec": "cp932", "key": "word:s573:pc925", "line": 272, "pc": 925, "script_id": 573, "source": "word", "translation": "我就要从小惠的记忆里消失了。", "unit": 316}
 {"codec": "cp932", "key": "word:s573:pc927", "line": 273, "pc": 927, "script_id": 573, "source": "word", "translation": "是我要抹掉的。", "unit": 317}
 {"codec": "cp932", "key": "word:s573:pc929", "line": 274, "pc": 929, "script_id": 573, "source": "word", "translation": "是我……", "unit": 318}
@@ -35752,7 +35752,7 @@
 {"codec": "cp932", "key": "word:s573:pc1017", "line": 301, "pc": 1017, "script_id": 573, "source": "word", "translation": "……不会忘记。", "unit": 348}
 {"codec": "cp932", "key": "word:s573:pc1020", "line": 302, "pc": 1020, "script_id": 573, "source": "word", "translation": "绝对不会忘记。", "unit": 349}
 {"codec": "cp932", "key": "word:s573:pc1023", "line": 303, "pc": 1023, "script_id": 573, "source": "word", "translation": "和你的约定，我绝对不会忘记。", "unit": 350}
-{"codec": "cp932", "key": "word:s573:pc1026", "line": 304, "pc": 1026, "script_id": 573, "source": "word", "translation": "我要从你那里夺走的，你和我的记忆。约定。", "unit": 351}
+{"codec": "cp932", "key": "word:s573:pc1026", "line": 304, "pc": 1026, "script_id": 573, "source": "word", "translation": "我从你那里夺走的，你和我的记忆。还有约定。", "unit": 351}
 {"codec": "cp932", "key": "word:s573:pc1028", "line": 304, "pc": 1028, "script_id": 573, "source": "word", "translation": "绝对不会忘记。", "unit": 352}
 {"codec": "cp932", "key": "word:s573:pc1031", "line": 305, "pc": 1031, "script_id": 573, "source": "word", "translation": "你教给我的事。", "unit": 353}
 {"codec": "cp932", "key": "word:s573:pc1034", "line": 306, "pc": 1034, "script_id": 573, "source": "word", "translation": "——世界很美丽这件事。", "unit": 354}
@@ -35780,7 +35780,7 @@
 {"codec": "cp932", "key": "word:s574:pc37", "line": 13, "pc": 37, "script_id": 574, "source": "word", "translation": "据说那个新的研究，和我是有关系的。", "unit": 17}
 {"codec": "cp932", "key": "word:s574:pc39", "line": 14, "pc": 39, "script_id": 574, "source": "word", "translation": "那个研究被称为乐园计划。", "unit": 18}
 {"codec": "cp932", "key": "word:s574:pc41", "line": 15, "pc": 41, "script_id": 574, "source": "word", "translation": "乐园计划，", "unit": 19}
-{"codec": "cp932", "key": "word:s574:pc43", "line": 15, "pc": 43, "script_id": 574, "source": "word", "translation": "有一个女孩的存在，成为了其中的重要要素。", "unit": 20}
+{"codec": "cp932", "key": "word:s574:pc43", "line": 15, "pc": 43, "script_id": 574, "source": "word", "translation": "有一个女孩成了其中的关键。", "unit": 20}
 {"codec": "cp932", "key": "word:s574:pc45", "line": 16, "pc": 45, "script_id": 574, "source": "word", "translation": "几十年前，一个女孩试图自杀未遂，陷入了植物人状态。", "unit": 21}
 {"codec": "cp932", "key": "word:s574:pc47", "line": 17, "pc": 47, "script_id": 574, "source": "word", "translation": "那个女孩虽然陷入了植物人状态，", "unit": 22}
 {"codec": "cp932", "key": "word:s574:pc49", "line": 17, "pc": 49, "script_id": 574, "source": "word", "translation": "却一直在做着梦。", "unit": 23}
