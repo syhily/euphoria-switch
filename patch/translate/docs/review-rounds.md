@@ -2441,3 +2441,15 @@
 - 评分：voice 2.9 / accuracy 3.0 / scene 3.0。
 - 修订 4 行；重点：初吻的少女式认真与双向温柔。
 - 详见 `h-scene-review.md` 第 16 节。梨香的 4 场至此完成。
+
+### Batch H15：菜月·早期 s359
+
+- 评分：voice 2.9 / accuracy 3.0 / scene 3.0。
+- 修订 2 行；重点：学生/老师的身份倒错，菜月被堵住的沉默。
+- 详见 `h-scene-review.md` 第 17 节。
+
+### Batch H16：菜月·中期 s379
+
+- 评分：voice 3.0 / accuracy 3.0 / scene 3.0。
+- 修订 5 行；重点：菜月真实的羞耻与身体的诚实，惠辅临床式的观察与羞辱。
+- 详见 `h-scene-review.md` 第 18 节。
