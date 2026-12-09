@@ -4727,7 +4727,7 @@
 {"codec": "cp932", "key": "word:s193:pc14", "line": 6, "pc": 14, "script_id": 193, "source": "word", "translation": "全然不顾我的心情，", "unit": 5}
 {"codec": "cp932", "key": "word:s193:pc16", "line": 6, "pc": 16, "script_id": 193, "source": "word", "translation": "“声音”机械的播报还在继续。", "unit": 6}
 {"codec": "cp932", "key": "word:s193:pc23", "line": 7, "pc": 23, "script_id": 193, "source": "word", "translation": "……通过了吗？", "unit": 7}
-{"codec": "cp932", "key": "word:s193:pc25", "line": 8, "pc": 25, "script_id": 193, "source": "word", "translation": "啊，可不是嘛。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
+{"codec": "cp932", "key": "word:s193:pc25", "line": 8, "pc": 25, "script_id": 193, "source": "word", "translation": "啊，没错。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
 {"codec": "cp932", "key": "word:s193:pc28", "line": 9, "pc": 28, "script_id": 193, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 9}
 {"codec": "cp932", "key": "word:s193:pc32", "line": 10, "pc": 32, "script_id": 193, "source": "word", "translation": "门上的灯转成绿色。", "unit": 10}
 {"codec": "cp932", "key": "word:s193:pc35", "line": 11, "pc": 35, "script_id": 193, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 11}
@@ -11359,7 +11359,7 @@
 {"codec": "cp932", "key": "word:s275:pc14", "line": 5, "pc": 14, "script_id": 275, "source": "word", "translation": "全然不顾我的心情，", "unit": 5}
 {"codec": "cp932", "key": "word:s275:pc16", "line": 5, "pc": 16, "script_id": 275, "source": "word", "translation": "“声音”机械的播报仍在继续。", "unit": 6}
 {"codec": "cp932", "key": "word:s275:pc23", "line": 6, "pc": 23, "script_id": 275, "source": "word", "translation": "……这就算通关了吗？", "unit": 7}
-{"codec": "cp932", "key": "word:s275:pc25", "line": 7, "pc": 25, "script_id": 275, "source": "word", "translation": "啊，可不是嘛。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
+{"codec": "cp932", "key": "word:s275:pc25", "line": 7, "pc": 25, "script_id": 275, "source": "word", "translation": "啊，没错。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
 {"codec": "cp932", "key": "word:s275:pc28", "line": 8, "pc": 28, "script_id": 275, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 9}
 {"codec": "cp932", "key": "word:s275:pc32", "line": 9, "pc": 32, "script_id": 275, "source": "word", "translation": "门上的灯转成绿色。", "unit": 10}
 {"codec": "cp932", "key": "word:s275:pc35", "line": 10, "pc": 35, "script_id": 275, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 11}
@@ -14506,7 +14506,7 @@
 {"codec": "cp932", "key": "word:s320:pc16", "line": 6, "pc": 16, "script_id": 320, "source": "word", "translation": "全然不顾我的心情，", "unit": 6}
 {"codec": "cp932", "key": "word:s320:pc18", "line": 6, "pc": 18, "script_id": 320, "source": "word", "translation": "“声音”机械的播报仍在继续。", "unit": 7}
 {"codec": "cp932", "key": "word:s320:pc25", "line": 7, "pc": 25, "script_id": 320, "source": "word", "translation": "……通关了啊。", "unit": 8}
-{"codec": "cp932", "key": "word:s320:pc27", "line": 8, "pc": 27, "script_id": 320, "source": "word", "translation": "啊，当然啊。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 9}
+{"codec": "cp932", "key": "word:s320:pc27", "line": 8, "pc": 27, "script_id": 320, "source": "word", "translation": "啊，没错。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 9}
 {"codec": "cp932", "key": "word:s320:pc30", "line": 9, "pc": 30, "script_id": 320, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 10}
 {"codec": "cp932", "key": "word:s320:pc34", "line": 10, "pc": 34, "script_id": 320, "source": "word", "translation": "门上的灯转成绿色。", "unit": 11}
 {"codec": "cp932", "key": "word:s320:pc37", "line": 11, "pc": 37, "script_id": 320, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 12}
@@ -17082,7 +17082,7 @@
 {"codec": "cp932", "key": "word:s360:pc14", "line": 5, "pc": 14, "script_id": 360, "source": "word", "translation": "全然不顾我的心情，", "unit": 5}
 {"codec": "cp932", "key": "word:s360:pc16", "line": 5, "pc": 16, "script_id": 360, "source": "word", "translation": "“声音”机械的播报还在继续。", "unit": 6}
 {"codec": "cp932", "key": "word:s360:pc23", "line": 6, "pc": 23, "script_id": 360, "source": "word", "translation": "……通关了啊。", "unit": 7}
-{"codec": "cp932", "key": "word:s360:pc25", "line": 7, "pc": 25, "script_id": 360, "source": "word", "translation": "啊，当然啊。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
+{"codec": "cp932", "key": "word:s360:pc25", "line": 7, "pc": 25, "script_id": 360, "source": "word", "translation": "啊，没错。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
 {"codec": "cp932", "key": "word:s360:pc28", "line": 8, "pc": 28, "script_id": 360, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 9}
 {"codec": "cp932", "key": "word:s360:pc32", "line": 9, "pc": 32, "script_id": 360, "source": "word", "translation": "门上的灯转成绿色。", "unit": 10}
 {"codec": "cp932", "key": "word:s360:pc35", "line": 10, "pc": 35, "script_id": 360, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 11}
@@ -23072,7 +23072,7 @@
 {"codec": "cp932", "key": "word:s438:pc173", "line": 53, "pc": 173, "script_id": 438, "source": "word", "translation": "黑西装／菜月：“……”", "unit": 68}
 {"codec": "cp932", "key": "word:s438:pc181", "line": 54, "pc": 181, "script_id": 438, "source": "word", "translation": "女人像溶进洞窟的黑暗一般，消失了。", "unit": 69}
 {"codec": "cp932", "key": "word:s438:pc183", "line": 55, "pc": 183, "script_id": 438, "source": "word", "translation": "惠辅：“……”", "unit": 70}
-{"codec": "cp932", "key": "word:s438:pc185", "line": 56, "pc": 185, "script_id": 438, "source": "word", "translation": "仿佛解了咒似的，我才想起身上还压着那份重量。", "unit": 71}
+{"codec": "cp932", "key": "word:s438:pc185", "line": 56, "pc": 185, "script_id": 438, "source": "word", "translation": "像是解了咒，我才想起身上还压着那份重量。", "unit": 71}
 {"codec": "cp932", "key": "word:s438:pc187", "line": 57, "pc": 187, "script_id": 438, "source": "word", "translation": "我看向那道压在我身上的身影。", "unit": 72}
 {"codec": "cp932", "key": "word:s438:pc189", "line": 57, "pc": 189, "script_id": 438, "source": "word", "translation": "什么？刚才飞过来的是什么——", "unit": 73}
 {"codec": "cp932", "key": "word:s438:pc191", "line": 58, "pc": 191, "script_id": 438, "source": "word", "translation": "惠辅：“唔！！！”", "unit": 74}
@@ -24286,7 +24286,7 @@
 {"codec": "cp932", "key": "word:s449:pc9", "line": 3, "pc": 9, "script_id": 449, "source": "word", "translation": "……叶就在那个牢笼里。", "unit": 3}
 {"codec": "cp932", "key": "word:s449:pc18", "line": 4, "pc": 18, "script_id": 449, "source": "word", "translation": "合欢：“昨晚睡得好吗？”", "unit": 4}
 {"codec": "cp932", "key": "word:s449:pc20", "line": 5, "pc": 20, "script_id": 449, "source": "word", "translation": "惠辅：“啊，托你的福。”", "unit": 5}
-{"codec": "cp932", "key": "word:s449:pc22", "line": 6, "pc": 22, "script_id": 449, "source": "word", "translation": "仿佛在问“你这是在讽刺我？”似的，", "unit": 6}
+{"codec": "cp932", "key": "word:s449:pc22", "line": 6, "pc": 22, "script_id": 449, "source": "word", "translation": "像是在问“你这是在讽刺我？”，", "unit": 6}
 {"codec": "cp932", "key": "word:s449:pc24", "line": 6, "pc": 24, "script_id": 449, "source": "word", "translation": "合欢的嘴唇轻轻扬起。", "unit": 7}
 {"codec": "cp932", "key": "word:s449:pc26", "line": 7, "pc": 26, "script_id": 449, "source": "word", "translation": "无所谓。随她怎么想。", "unit": 8}
 {"codec": "cp932", "key": "word:s449:pc28", "line": 8, "pc": 28, "script_id": 449, "source": "word", "translation": "被叫到这座体育馆的理由，我心知肚明。", "unit": 9}
