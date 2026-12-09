@@ -29755,7 +29755,7 @@
 {"codec": "cp932", "key": "word:s506:pc69", "line": 23, "pc": 69, "script_id": 506, "source": "word", "translation": "明明连这里是否在学园附近都无从知晓。", "unit": 25}
 {"codec": "cp932", "key": "word:s506:pc75", "line": 24, "pc": 75, "script_id": 506, "source": "word", "translation": "梨香：“……”", "unit": 26}
 {"codec": "cp932", "key": "word:s506:pc81", "line": 25, "pc": 81, "script_id": 506, "source": "word", "translation": "一直沉默不语的莳羽伸出手。她捡起掉在我近旁的湿毛巾，搭到水桶边沿上。", "unit": 27}
-{"codec": "cp932", "key": "word:s506:pc83", "line": 26, "pc": 83, "script_id": 506, "source": "word", "translation": "莳羽默默地把一瓶塑料瓶装水递了过来。", "unit": 28}
+{"codec": "cp932", "key": "word:s506:pc83", "line": 26, "pc": 83, "script_id": 506, "source": "word", "translation": "莳羽默默地把一瓶瓶装水递了过来。", "unit": 28}
 {"codec": "cp932", "key": "word:s506:pc85", "line": 26, "pc": 85, "script_id": 506, "source": "word", "translation": "我接过瓶子，拧开瓶盖。", "unit": 29}
 {"codec": "cp932", "key": "word:s506:pc87", "line": 27, "pc": 87, "script_id": 506, "source": "word", "translation": "冰凉的水润过喉咙，有种活了过来的感觉。", "unit": 30}
 {"codec": "cp932", "key": "word:s506:pc89", "line": 28, "pc": 89, "script_id": 506, "source": "word", "translation": "忽然，我发觉握着瓶子的手感觉不到疼痛。我把瓶子放到地上，看着自己的双手。", "unit": 31}
@@ -29986,7 +29986,7 @@
 {"codec": "cp932", "key": "word:s508:pc97", "line": 33, "pc": 97, "script_id": 508, "source": "word", "translation": "惠辅：“？怎么了？”", "unit": 32}
 {"codec": "cp932", "key": "word:s508:pc99", "line": 34, "pc": 99, "script_id": 508, "source": "word", "translation": "梨香支支吾吾地往下说。", "unit": 33}
 {"codec": "cp932", "key": "word:s508:pc105", "line": 35, "pc": 105, "script_id": 508, "source": "word", "translation": "梨香：“其实呢……叶学姐从这间屋子出去之后，已经超过一天了……”", "unit": 34}
-{"codec": "cp932", "key": "word:s508:pc107", "line": 36, "pc": 107, "script_id": 508, "source": "word", "translation": "惠辅：“你说什么？这是真的吗，梨香。”", "unit": 35}
+{"codec": "cp932", "key": "word:s508:pc107", "line": 36, "pc": 107, "script_id": 508, "source": "word", "translation": "惠辅：“你说什么？这是真的吗，梨香？”", "unit": 35}
 {"codec": "cp932", "key": "word:s508:pc110", "line": 37, "pc": 110, "script_id": 508, "source": "word", "translation": "梨香：“是……她说马上就会回来的……”", "unit": 36}
 {"codec": "cp932", "key": "word:s508:pc112", "line": 38, "pc": 112, "script_id": 508, "source": "word", "translation": "梨香有些为难地点点头。", "unit": 37}
 {"codec": "cp932", "key": "word:s508:pc114", "line": 39, "pc": 114, "script_id": 508, "source": "word", "translation": "那可是……糟糕的状况。", "unit": 38}
