@@ -36962,13 +36962,13 @@
 {"codec": "cp932", "key": "word:s585:pc115", "line": 31, "pc": 115, "script_id": 585, "source": "word", "translation": "四个方向都走得通。", "unit": 36}
 {"codec": "cp932", "key": "word:s586:pc1", "line": 1, "pc": 1, "script_id": 586, "source": "word", "translation": "？？？／凛音：“……”", "unit": 0}
 {"codec": "cp932", "key": "word:s586:pc3", "line": 2, "pc": 3, "script_id": 586, "source": "word", "translation": "惠辅：“——”", "unit": 1}
-{"codec": "cp932", "key": "word:s586:pc5", "line": 3, "pc": 5, "script_id": 586, "source": "word", "translation": "忽然，我觉得听见了一丝微弱的呼吸。", "unit": 2}
+{"codec": "cp932", "key": "word:s586:pc5", "line": 3, "pc": 5, "script_id": 586, "source": "word", "translation": "忽然，我好像听见了一丝微弱的呼吸。", "unit": 2}
 {"codec": "cp932", "key": "word:s586:pc7", "line": 4, "pc": 7, "script_id": 586, "source": "word", "translation": "我竖起耳朵，朝那个方向走去。", "unit": 3}
 {"codec": "cp932", "key": "word:s586:pc11", "line": 5, "pc": 11, "script_id": 586, "source": "word", "translation": "宽敞的空间在眼前铺开。天花板很高，", "unit": 4}
 {"codec": "cp932", "key": "word:s586:pc13", "line": 5, "pc": 13, "script_id": 586, "source": "word", "translation": "回荡着轻微的驱动声。", "unit": 5}
 {"codec": "cp932", "key": "word:s586:pc16", "line": 6, "pc": 16, "script_id": 586, "source": "word", "translation": "？？？／凛音：“……”", "unit": 6}
 {"codec": "cp932", "key": "word:s586:pc18", "line": 7, "pc": 18, "script_id": 586, "source": "word", "translation": "呼——一声轻轻的呼吸，", "unit": 7}
-{"codec": "cp932", "key": "word:s586:pc20", "line": 7, "pc": 20, "script_id": 586, "source": "word", "translation": "从端坐在宽阔空间中央的人影那里漏出来。", "unit": 8}
+{"codec": "cp932", "key": "word:s586:pc20", "line": 7, "pc": 20, "script_id": 586, "source": "word", "translation": "从端坐在宽阔空间中央的人影那里传出来。", "unit": 8}
 {"codec": "cp932", "key": "word:s586:pc24", "line": 8, "pc": 24, "script_id": 586, "source": "word", "translation": "凛音：“……”", "unit": 9}
 {"codec": "cp932", "key": "word:s586:pc26", "line": 9, "pc": 26, "script_id": 586, "source": "word", "translation": "低垂的眼睛，毫无血色的苍白脸颊。", "unit": 10}
 {"codec": "cp932", "key": "word:s586:pc28", "line": 9, "pc": 28, "script_id": 586, "source": "word", "translation": "上次见到时的那副痴狂表情，已荡然无存。", "unit": 11}
@@ -37457,7 +37457,7 @@
 {"codec": "cp932", "key": "word:s590:pc187", "line": 84, "pc": 187, "script_id": 590, "source": "word", "translation": "死亡游戏的记忆几乎都丢了，只剩梦里与叶的虚假记忆。", "unit": 86}
 {"codec": "cp932", "key": "word:s590:pc189", "line": 85, "pc": 189, "script_id": 590, "source": "word", "translation": "但是……", "unit": 87}
 {"codec": "cp932", "key": "word:s590:pc191", "line": 86, "pc": 191, "script_id": 590, "source": "word", "translation": "在学园里展开的死亡游戏漩涡中……", "unit": 88}
-{"codec": "cp932", "key": "word:s590:pc193", "line": 87, "pc": 193, "script_id": 590, "source": "word", "translation": "为了解除堆在通往广播室走廊上的路障电流，顺着天花板过去的人……", "unit": 89}
+{"codec": "cp932", "key": "word:s590:pc193", "line": 87, "pc": 193, "script_id": 590, "source": "word", "translation": "为了切断堆在通往广播室走廊上的路障电流，顺着天花板过去的人……", "unit": 89}
 {"codec": "cp932", "key": "word:s590:pc195", "line": 88, "pc": 195, "script_id": 590, "source": "word", "translation": "不是叶，是合欢。", "unit": 90}
 {"codec": "cp932", "key": "word:s590:pc199", "line": 89, "pc": 199, "script_id": 590, "source": "word", "translation": "我打开广播室的门。", "unit": 91}
 {"codec": "cp932", "key": "word:s590:pc201", "line": 90, "pc": 201, "script_id": 590, "source": "word", "translation": "……如果叶会留下什么足迹……那会是……", "unit": 92}
@@ -37504,7 +37504,7 @@
 {"codec": "cp932", "key": "word:s590:pc285", "line": 126, "pc": 285, "script_id": 590, "source": "word", "translation": "手里这台PDA，市面上从没见过。", "unit": 133}
 {"codec": "cp932", "key": "word:s590:pc287", "line": 126, "pc": 287, "script_id": 590, "source": "word", "translation": "开机……不亮。", "unit": 134}
 {"codec": "cp932", "key": "word:s590:pc289", "line": 127, "pc": 289, "script_id": 590, "source": "word", "translation": "我卸下背面电池确认电量。……几乎为零。确认AC适配器插头的形状，接上外接电池。", "unit": 135}
-{"codec": "cp932", "key": "word:s590:pc291", "line": 128, "pc": 291, "script_id": 590, "source": "word", "translation": "我预想过各种状况，带齐了基本工具。回车上大多都能应付。", "unit": 136}
+{"codec": "cp932", "key": "word:s590:pc291", "line": 128, "pc": 291, "script_id": 590, "source": "word", "translation": "我预想过各种状况，带齐了基本工具。回到车上，大多都能应付。", "unit": 136}
 {"codec": "cp932", "key": "word:s590:pc293", "line": 129, "pc": 293, "script_id": 590, "source": "word", "translation": "充电指示灯开始闪……好。", "unit": 137}
 {"codec": "cp932", "key": "word:s590:pc295", "line": 129, "pc": 295, "script_id": 590, "source": "word", "translation": "我再按开关。", "unit": 138}
 {"codec": "cp932", "key": "word:s590:pc299", "line": 130, "pc": 299, "script_id": 590, "source": "word", "translation": "液晶屏的黑底上浮起泛蓝光的文字。", "unit": 139}
@@ -37548,7 +37548,7 @@
 {"codec": "cp932", "key": "word:s590:pc380", "line": 166, "pc": 380, "script_id": 590, "source": "word", "translation": "最后一块拼图，是和叶的那些日子。不是真正的叶，而是她还只是我珍视的青梅竹马时的那些日子。", "unit": 177}
 {"codec": "cp932", "key": "word:s590:pc382", "line": 167, "pc": 382, "script_id": 590, "source": "word", "translation": "用不着去下载数据。我取出自己的手机。要的数据早就在手。", "unit": 178}
 {"codec": "cp932", "key": "word:s590:pc384", "line": 168, "pc": 384, "script_id": 590, "source": "word", "translation": "我当场在手机里输入文字。算式所需的参数轻易就到手了。", "unit": 179}
-{"codec": "cp932", "key": "word:s590:pc386", "line": 169, "pc": 386, "script_id": 590, "source": "word", "translation": "我当场计算，算出叶所在的位置。好，位置知道了。只要确认叶不在山附近，接下来只剩移动。", "unit": 180}
+{"codec": "cp932", "key": "word:s590:pc386", "line": 169, "pc": 386, "script_id": 590, "source": "word", "translation": "我当场计算，算出叶所在的位置。好，位置知道了。确认叶不在山附近，接下来只剩移动。", "unit": 180}
 {"codec": "cp932", "key": "word:s590:pc388", "line": 170, "pc": 388, "script_id": 590, "source": "word", "translation": "首先是移动手段。我握着叶留下的PDA，朝山脚的车奔去。", "unit": 181}
 {"codec": "cp932", "key": "word:s590:pc391", "line": 171, "pc": 391, "script_id": 590, "source": "word", "translation": "跳上车，我当场写了个简单应用。由数字和算式求出经纬度，再和手机里的车载导航连起来。", "unit": 182}
 {"codec": "cp932", "key": "word:s590:pc393", "line": 172, "pc": 393, "script_id": 590, "source": "word", "translation": "下山途中我看到一处非法倾倒场。山谷间堆满垃圾。正因为是被封锁的地方，才会被拿来干这个。叶留下的收音机，大概就是从那儿捡的。", "unit": 183}
@@ -37661,7 +37661,7 @@
 {"codec": "cp932", "key": "word:s591:pc219", "line": 79, "pc": 219, "script_id": 591, "source": "word", "translation": "合欢：“哥哥呢？”", "unit": 89}
 {"codec": "cp932", "key": "word:s591:pc221", "line": 80, "pc": 221, "script_id": 591, "source": "word", "translation": "惠辅：“我是惠辅……高远惠辅。”", "unit": 90}
 {"codec": "cp932", "key": "word:s591:pc224", "line": 81, "pc": 224, "script_id": 591, "source": "word", "translation": "合欢：“高远……惠辅？”", "unit": 91}
-{"codec": "cp932", "key": "word:s591:pc226", "line": 82, "pc": 226, "script_id": 591, "source": "word", "translation": "惠辅：“惠辅才是我的名字。”", "unit": 92}
+{"codec": "cp932", "key": "word:s591:pc226", "line": 82, "pc": 226, "script_id": 591, "source": "word", "translation": "惠辅：“我的名字叫惠辅。”", "unit": 92}
 {"codec": "cp932", "key": "word:s591:pc229", "line": 83, "pc": 229, "script_id": 591, "source": "word", "translation": "合欢：“惠辅……那，我叫你小惠可以吗？”", "unit": 93}
 {"codec": "cp932", "key": "word:s591:pc231", "line": 84, "pc": 231, "script_id": 591, "source": "word", "translation": "惠辅：“……为什么呢……？”", "unit": 94}
 {"codec": "cp932", "key": "word:s591:pc234", "line": 85, "pc": 234, "script_id": 591, "source": "word", "translation": "合欢：“嗯……为什么呢？虽然不知道……”", "unit": 95}
