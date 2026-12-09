@@ -1939,7 +1939,7 @@
 {"codec": "cp932", "key": "word:s165:pc3", "line": 1, "pc": 3, "script_id": 165, "source": "word", "translation": "叶：“……那是什么？”", "unit": 0}
 {"codec": "cp932", "key": "word:s165:pc5", "line": 2, "pc": 5, "script_id": 165, "source": "word", "translation": "叶压低声音问道。", "unit": 1}
 {"codec": "cp932", "key": "word:s165:pc7", "line": 3, "pc": 7, "script_id": 165, "source": "word", "translation": "从学园回去的路上，在已经没什么人的操场上，两人并肩仰望着天空。", "unit": 2}
-{"codec": "cp932", "key": "word:s165:pc9", "line": 4, "pc": 9, "script_id": 165, "source": "word", "translation": "过了放学时间还待在活动室，就会被老师赶出去。明明天文社的活动时间正是在夜里。", "unit": 3}
+{"codec": "cp932", "key": "word:s165:pc9", "line": 4, "pc": 9, "script_id": 165, "source": "word", "translation": "过了放学时间还待在社团活动室，就会被老师赶出去。明明天文社的活动时间正是在夜里。", "unit": 3}
 {"codec": "cp932", "key": "word:s165:pc11", "line": 5, "pc": 11, "script_id": 165, "source": "word", "translation": "每当我这么说，叶都会为难地笑笑，温柔地劝我要听老师的话。", "unit": 4}
 {"codec": "cp932", "key": "word:s165:pc13", "line": 6, "pc": 13, "script_id": 165, "source": "word", "translation": "惠辅：“那是北落师门，南天的一颗孤星。”", "unit": 5}
 {"codec": "cp932", "key": "word:s165:pc15", "line": 7, "pc": 15, "script_id": 165, "source": "word", "translation": "我把这颗星的名字告诉了她——从操场望去，南方低空只有它孤零零地闪着光。叶轻轻低语。", "unit": 6}
@@ -3625,7 +3625,7 @@
 {"codec": "cp932", "key": "word:s184:pc1279", "line": 247, "pc": 1279, "script_id": 184, "source": "word", "translation": "叶：“真中同学，手，伸出来。”", "unit": 283}
 {"codec": "cp932", "key": "word:s184:pc1282", "line": 248, "pc": 1282, "script_id": 184, "source": "word", "translation": "叶：“不消毒的话，可能会化脓的哦。”", "unit": 284}
 {"codec": "cp932", "key": "word:s184:pc1288", "line": 249, "pc": 1288, "script_id": 184, "source": "word", "translation": "合欢：“唔……”", "unit": 285}
-{"codec": "cp932", "key": "word:s184:pc1290", "line": 250, "pc": 1290, "script_id": 184, "source": "word", "translation": "像是被叶那不可思议的气势所压倒，", "unit": 286}
+{"codec": "cp932", "key": "word:s184:pc1290", "line": 250, "pc": 1290, "script_id": 184, "source": "word", "translation": "像是被叶那不可思议的气势压住了，", "unit": 286}
 {"codec": "cp932", "key": "word:s184:pc1292", "line": 250, "pc": 1292, "script_id": 184, "source": "word", "translation": "合欢稍稍退缩了一下。", "unit": 287}
 {"codec": "cp932", "key": "word:s184:pc1301", "line": 251, "pc": 1301, "script_id": 184, "source": "word", "translation": "……真是难得一见的光景啊。", "unit": 288}
 {"codec": "cp932", "key": "word:s184:pc1303", "line": 252, "pc": 1303, "script_id": 184, "source": "word", "translation": "看样子最后是叶占了上风。", "unit": 289}
@@ -4989,8 +4989,8 @@
 {"codec": "cp932", "key": "word:s195:pc184", "line": 46, "pc": 184, "script_id": 195, "source": "word", "translation": "惠辅：“……这就开始。”", "unit": 55}
 {"codec": "cp932", "key": "word:s195:pc190", "line": 47, "pc": 190, "script_id": 195, "source": "word", "translation": "合欢：“做得到吗？”", "unit": 56}
 {"codec": "cp932", "key": "word:s195:pc192", "line": 48, "pc": 192, "script_id": 195, "source": "word", "translation": "惠辅：“……做得到。”", "unit": 57}
-{"codec": "cp932", "key": "word:s195:pc198", "line": 49, "pc": 198, "script_id": 195, "source": "word", "translation": "如果在这里喊出做不到，我和合欢会死吗？还是只有我会死。", "unit": 58}
-{"codec": "cp932", "key": "word:s195:pc200", "line": 50, "pc": 200, "script_id": 195, "source": "word", "translation": "还是只有我会死？", "unit": 59}
+{"codec": "cp932", "key": "word:s195:pc198", "line": 49, "pc": 198, "script_id": 195, "source": "word", "translation": "如果在这里喊出做不到，我和合欢会死吗？还是只有我会死？", "unit": 58}
+{"codec": "cp932", "key": "word:s195:pc200", "line": 50, "pc": 200, "script_id": 195, "source": "word", "translation": "要是解锁者死了，锁就永远不会打开，被留在主房间里的成员就会一直被困在设施里，水尽粮绝，最后饿死吧。", "unit": 59}
 {"codec": "cp932", "key": "word:s195:pc202", "line": 51, "pc": 202, "script_id": 195, "source": "word", "translation": "我不认为装在单间里的监视摄像头拍下的画面，只会传到主房间的监视器上。", "unit": 60}
 {"codec": "cp932", "key": "word:s195:pc204", "line": 52, "pc": 204, "script_id": 195, "source": "word", "translation": "“声音”背后的游戏主办者，正用沾满恶意与嘲笑的视线，欣赏着我们丑态百出的样子。", "unit": 61}
 {"codec": "cp932", "key": "word:s195:pc206", "line": 53, "pc": 206, "script_id": 195, "source": "word", "translation": "说不定就连我此刻的思绪，也正通过项圈被转化成数据。", "unit": 62}
@@ -5052,7 +5052,7 @@
 {"codec": "cp932", "key": "word:s196:pc104", "line": 40, "pc": 104, "script_id": 196, "source": "word", "translation": "合欢：“嗯……呼……咕呼……嗯唔……哈……哈啊……胸脯……被羽毛掸子……滴溜溜地打转……呵呵……嗯嗯……果然像小孩子的恶作剧……呢……哈啊……”", "unit": 40}
 {"codec": "cp932", "key": "word:s196:pc106", "line": 41, "pc": 106, "script_id": 196, "source": "word", "translation": "那对美乳白得像牛奶，润泽而醒目。顶端的乳头已经半勃。", "unit": 41}
 {"codec": "cp932", "key": "word:s196:pc108", "line": 42, "pc": 108, "script_id": 196, "source": "word", "translation": "半勃的原因，是脱光了，还是挠痒的影响……这间白色房间的温度设定恰到好处。不冷不热。", "unit": 42}
-{"codec": "cp932", "key": "word:s196:pc110", "line": 43, "pc": 110, "script_id": 196, "source": "word", "translation": "挠痒见效的地方，同时也是性感带。此刻，麻酥酥的搔痒与快感，正同时灌进合欢的身体。", "unit": 43}
+{"codec": "cp932", "key": "word:s196:pc110", "line": 43, "pc": 110, "script_id": 196, "source": "word", "translation": "挠痒见效的地方，同时也是敏感带。此刻，麻酥酥的搔痒与快感，正同时灌进合欢的身体。", "unit": 43}
 {"codec": "cp932", "key": "word:s196:pc112", "line": 44, "pc": 112, "script_id": 196, "source": "word", "translation": "那对高挺翘起、形状完美的乳房，我用羽毛掸子画着螺旋游走。从乳房根部，朝顶端的乳晕与乳头……一圈一圈，缓缓地……", "unit": 44}
 {"codec": "cp932", "key": "word:s196:pc114", "line": 45, "pc": 114, "script_id": 196, "source": "word", "translation": "以似触非触的绝妙距离，轻掠薄皮覆盖的乳房，缓缓抚弄渐渐鼓胀的乳晕……", "unit": 45}
 {"codec": "cp932", "key": "word:s196:pc116", "line": 46, "pc": 116, "script_id": 196, "source": "word", "translation": "终于抵达乳头。", "unit": 46}
@@ -5110,7 +5110,7 @@
 {"codec": "cp932", "key": "word:s196:pc246", "line": 98, "pc": 246, "script_id": 196, "source": "word", "translation": "沙沙沙……咯吱咯吱咯吱咯吱……！！", "unit": 98}
 {"codec": "cp932", "key": "word:s196:pc249", "line": 99, "pc": 249, "script_id": 196, "source": "word", "translation": "合欢：“咕呼嗯！！呼呼……哈哈啊……肚脐小穴……啊啊……咕嗯……肚脐小穴被挠了……咿……！”", "unit": 99}
 {"codec": "cp932", "key": "word:s196:pc252", "line": 100, "pc": 252, "script_id": 196, "source": "word", "translation": "被羽毛掸子肆意抚弄蹂躏的合欢，拘束着的身体因难耐而辗转扭动。暴露在眼前的内裤裆部……水渍一点点洇开。", "unit": 100}
-{"codec": "cp932", "key": "word:s196:pc254", "line": 101, "pc": 254, "script_id": 196, "source": "word", "translation": "汗味也渐渐变成酸甜浓重的雌臭。她在为敏感处被挠出的痒意辗转，同时性感带也正受着刺激——这已经再明显不过。", "unit": 101}
+{"codec": "cp932", "key": "word:s196:pc254", "line": 101, "pc": 254, "script_id": 196, "source": "word", "translation": "汗味也渐渐变成酸甜浓重的雌臭。她在为敏感处被挠出的痒意辗转，同时敏感带也正受着刺激——这已经再明显不过。", "unit": 101}
 {"codec": "cp932", "key": "word:s196:pc257", "line": 102, "pc": 257, "script_id": 196, "source": "word", "translation": "合欢：“咕咿咕咿……咕嗯……唔咕呼……咕咿……嗯唔嗯咕嗯……呼、呼咿……咕嗯……！！”", "unit": 102}
 {"codec": "cp932", "key": "word:s196:pc259", "line": 103, "pc": 259, "script_id": 196, "source": "word", "translation": "肚脐被执拗地画着圈抚弄，合欢的肚子开始一颤一颤。腹肌痉挛，她扭着腰侧，辗转难安。", "unit": 103}
 {"codec": "cp932", "key": "word:s196:pc261", "line": 104, "pc": 261, "script_id": 196, "source": "word", "translation": "我花了足够长的时间，像故意煎熬她似的，把光滑白皙的腹部中央那处脐窝挠弄个遍。", "unit": 104}
@@ -5121,7 +5121,7 @@
 {"codec": "cp932", "key": "word:s196:pc271", "line": 109, "pc": 271, "script_id": 196, "source": "word", "translation": "接下来终于轮到……对……就是这里……把羽毛掸子伸向这双腿……", "unit": 109}
 {"codec": "cp932", "key": "word:s196:pc274", "line": 110, "pc": 274, "script_id": 196, "source": "word", "translation": "沙沙……沙……沙沙……沙……沙沙……", "unit": 110}
 {"codec": "cp932", "key": "word:s196:pc277", "line": 111, "pc": 277, "script_id": 196, "source": "word", "translation": "合欢：“嗯咕嗯嗯……唔咕嗯……呼咕嗯！！咿呼咕嗯嗯……唔咕嗯……咿咿……嗯嗯……！！”", "unit": 111}
-{"codec": "cp932", "key": "word:s196:pc279", "line": 112, "pc": 279, "script_id": 196, "source": "word", "translation": "上半身那些格外敏感的地方被挠个不停，与痒只隔一线的快感，正把合欢的美腿变成更敏感的性感带。", "unit": 112}
+{"codec": "cp932", "key": "word:s196:pc279", "line": 112, "pc": 279, "script_id": 196, "source": "word", "translation": "上半身那些格外敏感的地方被挠个不停，与痒只隔一线的快感，正把合欢的美腿变成更加敏感的地带。", "unit": 112}
 {"codec": "cp932", "key": "word:s196:pc281", "line": 113, "pc": 281, "script_id": 196, "source": "word", "translation": "那么此刻的合欢，是在为快感辗转，还是为痒意苦闷？", "unit": 113}
 {"codec": "cp932", "key": "word:s196:pc283", "line": 114, "pc": 283, "script_id": 196, "source": "word", "translation": "不必问哪个更强。从容已从她脸上彻底消失。她紧闭双眼，咬着牙，嘴唇像要咬破。", "unit": 114}
 {"codec": "cp932", "key": "word:s196:pc285", "line": 115, "pc": 285, "script_id": 196, "source": "word", "translation": "长时间的挠痒会变成拷问。想知道的话，找个人把你的脚底挠上几分钟就明白了。", "unit": 115}
@@ -5136,7 +5136,7 @@
 {"codec": "cp932", "key": "word:s196:pc307", "line": 124, "pc": 307, "script_id": 196, "source": "word", "translation": "合欢：“呼咕嗯……咕嗯……腿……腿……咿咕嗯……嗯嗯嗯……咳嗯嗯……唔咕嗯……！！”", "unit": 124}
 {"codec": "cp932", "key": "word:s196:pc309", "line": 125, "pc": 309, "script_id": 196, "source": "word", "translation": "羽毛掸子从大腿内侧移向大腿，像要刺激膝盖骨似的画着圈爬过，随后开始挠小腿肚。", "unit": 125}
 {"codec": "cp932", "key": "word:s196:pc311", "line": 126, "pc": 311, "script_id": 196, "source": "word", "translation": "仅仅是小腿肚被抚弄，合欢的下半身就猛地一阵阵弹跳。", "unit": 126}
-{"codec": "cp932", "key": "word:s196:pc313", "line": 127, "pc": 313, "script_id": 196, "source": "word", "translation": "小腿肚既非性感带也不算敏感处，只挠这里就是这副反应。别的敏感部位又会如何……光是想想就浑身发麻。", "unit": 127}
+{"codec": "cp932", "key": "word:s196:pc313", "line": 127, "pc": 313, "script_id": 196, "source": "word", "translation": "小腿肚既不是敏感带，也不算特别敏感，只挠这里就是这副反应。别的敏感部位又会如何……光是想想就浑身发麻。", "unit": 127}
 {"codec": "cp932", "key": "word:s196:pc315", "line": 128, "pc": 315, "script_id": 196, "source": "word", "translation": "我的视线死死钉在那双被黑色薄布包住的脚底。来吧……终于……终于要到了……", "unit": 128}
 {"codec": "cp932", "key": "word:s196:pc318", "line": 129, "pc": 318, "script_id": 196, "source": "word", "translation": "咯吱咯吱……！沙沙沙……！咯吱咯吱……沙沙……抚抚……簌簌……沙沙……！！", "unit": 129}
 {"codec": "cp932", "key": "word:s196:pc321", "line": 130, "pc": 321, "script_id": 196, "source": "word", "translation": "合欢：“啊咕嗯！！咿嗯嗯嗯……咿嗯……嗯嗯……咳咿……咿嗯……！！咕嗯……！”", "unit": 130}
@@ -8995,7 +8995,7 @@
 {"codec": "cp932", "key": "word:s239:pc598", "line": 171, "pc": 598, "script_id": 239, "source": "word", "translation": "所有精液一滴不剩地灌进去之后，叶发出了绝望的声音。", "unit": 176}
 {"codec": "cp932", "key": "word:s239:pc601", "line": 172, "pc": 601, "script_id": 239, "source": "word", "translation": "叶：“啊、哈、噫……啊……小穴的……最里面……精液……流进来了……这么多精液……灌进来的话……真的……会……怀孕的呀……”", "unit": 177}
 {"codec": "cp932", "key": "word:s239:pc603", "line": 173, "pc": 603, "script_id": 239, "source": "word", "translation": "这绝望是为了什么呢？是对青梅竹马背叛的绝望，还是对可能被弄怀孕的恐惧。我不知道。", "unit": 178}
-{"codec": "cp932", "key": "word:s239:pc608", "line": 174, "pc": 608, "script_id": 239, "source": "word", "translation": "但这被前所未闻的悲痛感情浸染的、珍贵青梅竹马绝望的声音，让我兴奋得厉害。", "unit": 179}
+{"codec": "cp932", "key": "word:s239:pc608", "line": 174, "pc": 608, "script_id": 239, "source": "word", "translation": "可这声音来自我珍视的青梅竹马，浸透了我从未听过的悲痛。听着它，我兴奋得厉害。", "unit": 179}
 {"codec": "cp932", "key": "word:s239:pc614", "line": 175, "pc": 614, "script_id": 239, "source": "word", "translation": "……", "unit": 180}
 {"codec": "cp932", "key": "word:s239:pc616", "line": 176, "pc": 616, "script_id": 239, "source": "word", "translation": "……", "unit": 181}
 {"codec": "cp932", "key": "word:s239:pc618", "line": 177, "pc": 618, "script_id": 239, "source": "word", "translation": "……", "unit": 182}
@@ -10905,7 +10905,7 @@
 {"codec": "cp932", "key": "word:s268:pc79", "line": 31, "pc": 79, "script_id": 268, "source": "word", "translation": "叶：“呼、呼啊……嗯嗯……咕、呜……呜呜嗯……咿呼……嗯嗯……咕、咕……嗯嗯……呜……！”", "unit": 30}
 {"codec": "cp932", "key": "word:s268:pc81", "line": 32, "pc": 81, "script_id": 268, "source": "word", "translation": "我把箱里所有电极都装到叶身上。贴片贴上柔软的乳房、大腿和臀部。", "unit": 31}
 {"codec": "cp932", "key": "word:s268:pc83", "line": 33, "pc": 83, "script_id": 268, "source": "word", "translation": "尿道里也插进通电细棒，硬剥开颤抖的阴蒂包皮夹上电极夹，再在肉瓣左右两端各夹一个。", "unit": 32}
-{"codec": "cp932", "key": "word:s268:pc85", "line": 34, "pc": 85, "script_id": 268, "source": "word", "translation": "乳头、阴蒂、小阴唇的粘膜……女人所有敏感的性感带上，都装上了用于通电的电极。", "unit": 33}
+{"codec": "cp932", "key": "word:s268:pc85", "line": 34, "pc": 85, "script_id": 268, "source": "word", "translation": "乳头、阴蒂、小阴唇的粘膜……女人身上所有敏感的地带，都装上了用于通电的电极。", "unit": 33}
 {"codec": "cp932", "key": "word:s268:pc87", "line": 35, "pc": 87, "script_id": 268, "source": "word", "translation": "好几根线缆像蛇一样蜿蜒，缠上叶纤细的手臂、看上去柔软的大腿。", "unit": 34}
 {"codec": "cp932", "key": "word:s268:pc89", "line": 36, "pc": 89, "script_id": 268, "source": "word", "translation": "被电极夹夹住的乳头与小穴肉瓣充血，染上鲜艳的浅红。淫靡的光景晃眼，血一下涌向肉棒。", "unit": 35}
 {"codec": "cp932", "key": "word:s268:pc92", "line": 37, "pc": 92, "script_id": 268, "source": "word", "translation": "涂满凝胶的2根通电震动棒，分别埋进叶干涩的阴道和颤抖的屁穴。", "unit": 36}
@@ -10953,7 +10953,7 @@
 {"codec": "cp932", "key": "word:s268:pc202", "line": 79, "pc": 202, "script_id": 268, "source": "word", "translation": "叶：“呜咿咿咕呜呜……！！！啊咕咿咕！嗯嘎咿！咿咕咿咕咿咕咕呜呜！！！”", "unit": 78}
 {"codec": "cp932", "key": "word:s268:pc204", "line": 80, "pc": 204, "script_id": 268, "source": "word", "translation": "我把变压器的旋钮拧强一格。微弱的电流变成带痛的电击。叶全身的汗一下喷出来，濡湿肌肤，泛着滑腻的光。", "unit": 79}
 {"codec": "cp932", "key": "word:s268:pc207", "line": 81, "pc": 207, "script_id": 268, "source": "word", "translation": "叶：“咿咿咕呜呜嘎咿嘎咿！！咕呜呜咿咕咕咕咿咕呜！！呜呜呜咕咕呜！！！”", "unit": 80}
-{"codec": "cp932", "key": "word:s268:pc209", "line": 82, "pc": 209, "script_id": 268, "source": "word", "translation": "带痛的电击袭向所有性感带。她皱紧眉、闭紧眼、咬牙忍着。阴毛被静电呼地竖起。", "unit": 81}
+{"codec": "cp932", "key": "word:s268:pc209", "line": 82, "pc": 209, "script_id": 268, "source": "word", "translation": "带痛的电击袭向所有敏感带。她皱紧眉、闭紧眼、咬牙忍着。阴毛被静电呼地竖起。", "unit": 81}
 {"codec": "cp932", "key": "word:s268:pc211", "line": 83, "pc": 211, "script_id": 268, "source": "word", "translation": "惠辅：“叶，舒服吗？”", "unit": 82}
 {"codec": "cp932", "key": "word:s268:pc214", "line": 84, "pc": 214, "script_id": 268, "source": "word", "translation": "叶：“呜呜呜咕呜咿嘎咕呜！嗯呼咿咕呜呜！呜咿咿！咕呜！！！”", "unit": 83}
 {"codec": "cp932", "key": "word:s268:pc216", "line": 85, "pc": 216, "script_id": 268, "source": "word", "translation": "惠辅：“很舒服吧？要说舒服。”", "unit": 84}
@@ -10965,10 +10965,10 @@
 {"codec": "cp932", "key": "word:s268:pc230", "line": 91, "pc": 230, "script_id": 268, "source": "word", "translation": "叶：“没、没问题呜呜！！我、我咿……还没问题……被电击拷问咿咕呜咕叽好舒服的！！请、请再来更多咿！！”", "unit": 90}
 {"codec": "cp932", "key": "word:s268:pc233", "line": 92, "pc": 233, "script_id": 268, "source": "word", "translation": "啪嚓——", "unit": 91}
 {"codec": "cp932", "key": "word:s268:pc237", "line": 93, "pc": 237, "script_id": 268, "source": "word", "translation": "叶：“啊嘎啊啊！！啊啊嘎嘎嘎嘎呀！啊咕嘎啊啊！！咿嘎啊啊啊啊啊啊嘎呀！”", "unit": 92}
-{"codec": "cp932", "key": "word:s268:pc239", "line": 94, "pc": 239, "script_id": 268, "source": "word", "translation": "更强的蹂躏电流灌进被拘束的叶的性感带，她猛地弹起，椅子嘎达作响。", "unit": 93}
+{"codec": "cp932", "key": "word:s268:pc239", "line": 94, "pc": 239, "script_id": 268, "source": "word", "translation": "更强的蹂躏电流灌进被拘束的叶的敏感带，她猛地弹起，椅子嘎达作响。", "unit": 93}
 {"codec": "cp932", "key": "word:s268:pc241", "line": 95, "pc": 241, "script_id": 268, "source": "word", "translation": "连接贴片、电极夹与控制器的十几根细线，在痉挛的叶的肌肤上像毒蛇般蜿蜒。", "unit": 94}
 {"codec": "cp932", "key": "word:s268:pc244", "line": 96, "pc": 244, "script_id": 268, "source": "word", "translation": "叶：“痛啊啊啊啊啊啊！！！咿嘎！！痛啊啊啊啊嘎呀痛痛啊啊啊啊啊啊！！”", "unit": 95}
-{"codec": "cp932", "key": "word:s268:pc246", "line": 97, "pc": 246, "script_id": 268, "source": "word", "translation": "跑遍全身、直接蹂躏性感带的电流脉冲带来剧痛，叶忍无可忍，舌头颤着发出绝叫。", "unit": 96}
+{"codec": "cp932", "key": "word:s268:pc246", "line": 97, "pc": 246, "script_id": 268, "source": "word", "translation": "跑遍全身、直接蹂躏敏感带的电流脉冲带来剧痛，叶忍无可忍，舌头颤着发出绝叫。", "unit": 96}
 {"codec": "cp932", "key": "word:s268:pc249", "line": 98, "pc": 249, "script_id": 268, "source": "word", "translation": "叶：“啊啊嘎嘎嘎啊啊啊啊！！咿嘎呀啊啊啊啊！！呜呜呀啊嘎呀嘎啊啊啊啊！！！”", "unit": 97}
 {"codec": "cp932", "key": "word:s268:pc251", "line": 99, "pc": 251, "script_id": 268, "source": "word", "translation": "惠辅：“舒服吗？很舒服吧？叶的小穴和屁穴被电得酥酥麻麻，很舒服吧？”", "unit": 98}
 {"codec": "cp932", "key": "word:s268:pc253", "line": 100, "pc": 253, "script_id": 268, "source": "word", "translation": "叶没有自己的意志。因为叶是我的所有物。所以身为主人的我，替她决定意志。叶必须说舒服。", "unit": 99}
@@ -11031,7 +11031,7 @@
 {"codec": "cp932", "key": "word:s268:pc450", "line": 156, "pc": 450, "script_id": 268, "source": "word", "translation": "被夹子咬紧的阴蒂保持勃起，像血泡一样充血，阴毛完全竖起。直击阴道与直肠两处黏膜的电流与振动波及内脏，从内侧震得腹部发颤。", "unit": 156}
 {"codec": "cp932", "key": "word:s268:pc452", "line": 157, "pc": 452, "script_id": 268, "source": "word", "translation": "这样的机会大概不会再有第二次。所以我要把温柔青梅竹马的狂态，烙进脑海、鼓膜、视网膜。我吐出满足的一口气，按下了通关按钮。", "unit": 157}
 {"codec": "cp932", "key": "word:s268:pc462", "line": 158, "pc": 462, "script_id": 268, "source": "word", "translation": "呼——", "unit": 158}
-{"codec": "cp932", "key": "word:s268:pc464", "line": 159, "pc": 464, "script_id": 268, "source": "word", "translation": "通关按钮全部亮起，电源关闭。流过叶性感带与四肢肌肉的电流停了。", "unit": 159}
+{"codec": "cp932", "key": "word:s268:pc464", "line": 159, "pc": 464, "script_id": 268, "source": "word", "translation": "通关按钮全部亮起，电源关闭。流过叶敏感带与四肢肌肉的电流停了。", "unit": 159}
 {"codec": "cp932", "key": "word:s268:pc467", "line": 160, "pc": 467, "script_id": 268, "source": "word", "translation": "叶：“咿嘎……啊啊嘎嘎……咿、啊啊……啊嘎……啊咯……呃嘿嘿呃咯……嘿、嘿……咿、嘎……哈嘎咿……”", "unit": 160}
 {"codec": "cp932", "key": "word:s268:pc469", "line": 161, "pc": 469, "script_id": 268, "source": "word", "translation": "叶全身的力气泄了。与她的意志无关，腹部脂肪深处的腹肌、柔软的大腿内侧、上臂，都在电流余韵里细细痉挛。", "unit": 161}
 {"codec": "cp932", "key": "word:s268:pc479", "line": 162, "pc": 479, "script_id": 268, "source": "word", "translation": "把所有电极都取下来。", "unit": 162}
@@ -11450,7 +11450,7 @@
 {"codec": "cp932", "key": "word:s275:pc287", "line": 87, "pc": 287, "script_id": 275, "source": "word", "translation": "我承受不住那不含谄媚、不含同情、也不含怜悯的、透明的白夜同学的目光，移开了视线。", "unit": 96}
 {"codec": "cp932", "key": "word:s275:pc293", "line": 88, "pc": 293, "script_id": 275, "source": "word", "translation": "凛音：“你心里栖着一头野兽呢。”", "unit": 97}
 {"codec": "cp932", "key": "word:s275:pc299", "line": 89, "pc": 299, "script_id": 275, "source": "word", "translation": "凛音：“但你自觉到自己的野兽。所以，我觉得由你来当打开门扉的人，是一件好事。”", "unit": 98}
-{"codec": "cp932", "key": "word:s275:pc305", "line": 90, "pc": 305, "script_id": 275, "source": "word", "translation": "凛音：“然后，是被你心中野兽的冲动所吞噬，", "unit": 99}
+{"codec": "cp932", "key": "word:s275:pc305", "line": 90, "pc": 305, "script_id": 275, "source": "word", "translation": "凛音：“然后，是被你心中野兽的冲动吞噬，", "unit": 99}
 {"codec": "cp932", "key": "word:s275:pc307", "line": 90, "pc": 307, "script_id": 275, "source": "word", "translation": "还是能够控制它，取决于你自己……就是这么回事。”", "unit": 100}
 {"codec": "cp932", "key": "word:s275:pc309", "line": 91, "pc": 309, "script_id": 275, "source": "word", "translation": "措辞真是奇怪……但又不同于故弄玄虚，", "unit": 101}
 {"codec": "cp932", "key": "word:s275:pc311", "line": 91, "pc": 311, "script_id": 275, "source": "word", "translation": "那说不出的生硬措辞，简直像占卜师或者什么似的。", "unit": 102}
@@ -18942,7 +18942,7 @@
 {"codec": "cp932", "key": "word:s389:pc248", "line": 82, "pc": 248, "script_id": 389, "source": "word", "translation": "被点破沾满爱液的私处，老师羞得扭脚，可爱地扭动身子。", "unit": 88}
 {"codec": "cp932", "key": "word:s389:pc250", "line": 83, "pc": 250, "script_id": 389, "source": "word", "translation": "像牛奶布丁一样雪白的胸随着老师的扭动颤个不停，收着内陷乳头的乳晕鼓起，染上浓艳的粉色。", "unit": 89}
 {"codec": "cp932", "key": "word:s389:pc252", "line": 84, "pc": 252, "script_id": 389, "source": "word", "translation": "从丰隆的肉丘间鼓出来的肉瓣，被紧贴的连裤袜轻轻压平摊开。湿透的连裤袜上腾起一股闷热的蒸汽。", "unit": 90}
-{"codec": "cp932", "key": "word:s389:pc254", "line": 85, "pc": 254, "script_id": 389, "source": "word", "translation": "怕痒的地方=性感带，原来不是瞎说的……", "unit": 91}
+{"codec": "cp932", "key": "word:s389:pc254", "line": 85, "pc": 254, "script_id": 389, "source": "word", "translation": "怕痒的地方＝敏感带，原来不是瞎说的……", "unit": 91}
 {"codec": "cp932", "key": "word:s389:pc256", "line": 86, "pc": 256, "script_id": 389, "source": "word", "translation": "好厉害……湿成那样连阴毛都湿透，热气把胯间熏得闷乎乎的……我忍不住被吸向老师的胯间。", "unit": 92}
 {"codec": "cp932", "key": "word:s389:pc261", "line": 87, "pc": 261, "script_id": 389, "source": "word", "translation": "菜月：“咕噗嗯……啊啊啊……！隔着连裤袜舔……小穴什么的……咿嗯嗯……咕、呋……呋！！”", "unit": 93}
 {"codec": "cp932", "key": "word:s389:pc263", "line": 88, "pc": 263, "script_id": 389, "source": "word", "translation": "我仔细舔过从肉丘间鼓出的肉瓣之间的沟。爱液缠上舌头。怎么舔都感觉得到爱液黏黏地不断涌出来。", "unit": 94}
@@ -21448,7 +21448,7 @@
 {"codec": "cp932", "key": "word:s428:pc400", "line": 106, "pc": 400, "script_id": 428, "source": "word", "translation": "凛音：“地上的苦痛，正是我们的食粮！”", "unit": 148}
 {"codec": "cp932", "key": "word:s428:pc402", "line": 107, "pc": 402, "script_id": 428, "source": "word", "translation": "群体：“穿过苦境，抵达神圣！”", "unit": 149}
 {"codec": "cp932", "key": "word:s428:pc409", "line": 108, "pc": 409, "script_id": 428, "source": "word", "translation": "——诶？", "unit": 150}
-{"codec": "cp932", "key": "word:s428:pc411", "line": 109, "pc": 411, "script_id": 428, "source": "word", "translation": "耳中突然闯入这句话，让一直被人群寂静热气所震慑的我，猛然回过神来。", "unit": 151}
+{"codec": "cp932", "key": "word:s428:pc411", "line": 109, "pc": 411, "script_id": 428, "source": "word", "translation": "这句话突然闯进耳中，让一直被群体那寂静的热气震慑着的我猛然回过神来。", "unit": 151}
 {"codec": "cp932", "key": "word:s428:pc414", "line": 110, "pc": 414, "script_id": 428, "source": "word", "translation": "群体：“越过苦难，通往乐园！”", "unit": 152}
 {"codec": "cp932", "key": "word:s428:pc416", "line": 111, "pc": 416, "script_id": 428, "source": "word", "translation": "刚才那句话是……", "unit": 153}
 {"codec": "cp932", "key": "word:s428:pc418", "line": 112, "pc": 418, "script_id": 428, "source": "word", "translation": "他们喊出的那句话，", "unit": 154}
@@ -23646,8 +23646,8 @@
 {"codec": "cp932", "key": "word:s441:pc150", "line": 28, "pc": 150, "script_id": 441, "source": "word", "translation": "吃完饭，看守递来了毛毯。", "unit": 40}
 {"codec": "cp932", "key": "word:s441:pc152", "line": 29, "pc": 152, "script_id": 441, "source": "word", "translation": "看守什么也不说。", "unit": 41}
 {"codec": "cp932", "key": "word:s441:pc154", "line": 29, "pc": 154, "script_id": 441, "source": "word", "translation": "那副态度明摆着写着不想沾惹是非。", "unit": 42}
-{"codec": "cp932", "key": "word:s441:pc156", "line": 30, "pc": 156, "script_id": 441, "source": "word", "translation": "要是亲眼目睹了合欢对那个", "unit": 43}
-{"codec": "cp932", "key": "word:s441:pc158", "line": 30, "pc": 158, "script_id": 441, "source": "word", "translation": "对我施暴的看守的制裁，这反应理所当然。", "unit": 44}
+{"codec": "cp932", "key": "word:s441:pc156", "line": 30, "pc": 156, "script_id": 441, "source": "word", "translation": "合欢对我施暴的那个看守的制裁，", "unit": 43}
+{"codec": "cp932", "key": "word:s441:pc158", "line": 30, "pc": 158, "script_id": 441, "source": "word", "translation": "要是亲眼目睹了，这种反应也理所当然。", "unit": 44}
 {"codec": "cp932", "key": "word:s441:pc160", "line": 31, "pc": 160, "script_id": 441, "source": "word", "translation": "……", "unit": 45}
 {"codec": "cp932", "key": "word:s441:pc162", "line": 32, "pc": 162, "script_id": 441, "source": "word", "translation": "我裹进毛毯。真冷啊。", "unit": 46}
 {"codec": "cp932", "key": "word:s441:pc164", "line": 33, "pc": 164, "script_id": 441, "source": "word", "translation": "地板很硬。纵然有饭吃、不再挨打，此刻的我依旧是囚犯，这一点没有任何改变。", "unit": 47}
@@ -27924,7 +27924,7 @@
 {"codec": "cp932", "key": "word:s493:pc62", "line": 23, "pc": 62, "script_id": 493, "source": "word", "translation": "这么一想，能感觉到气力稍稍回来了。", "unit": 22}
 {"codec": "cp932", "key": "word:s493:pc64", "line": 24, "pc": 64, "script_id": 493, "source": "word", "translation": "惠辅：“这里……待不下去了，吗……”", "unit": 23}
 {"codec": "cp932", "key": "word:s493:pc70", "line": 25, "pc": 70, "script_id": 493, "source": "word", "translation": "叶：“诶？”", "unit": 24}
-{"codec": "cp932", "key": "word:s493:pc72", "line": 26, "pc": 72, "script_id": 493, "source": "word", "translation": "惠辅：“虽然被凛音所救……但我没法待在她身边……”", "unit": 25}
+{"codec": "cp932", "key": "word:s493:pc72", "line": 26, "pc": 72, "script_id": 493, "source": "word", "translation": "惠辅：“虽然被凛音救了……但我没法待在她身边……”", "unit": 25}
 {"codec": "cp932", "key": "word:s493:pc78", "line": 27, "pc": 78, "script_id": 493, "source": "word", "translation": "叶：“……嗯。”", "unit": 26}
 {"codec": "cp932", "key": "word:s493:pc80", "line": 28, "pc": 80, "script_id": 493, "source": "word", "translation": "惠辅：“逃跑，吗？”", "unit": 27}
 {"codec": "cp932", "key": "word:s493:pc82", "line": 29, "pc": 82, "script_id": 493, "source": "word", "translation": "我觉得只有这条路了。", "unit": 28}
@@ -36002,7 +36002,7 @@
 {"codec": "cp932", "key": "word:s574:pc519", "line": 183, "pc": 519, "script_id": 574, "source": "word", "translation": "小惠一定会在这片天空下的某处", "unit": 239}
 {"codec": "cp932", "key": "word:s574:pc521", "line": 183, "pc": 521, "script_id": 574, "source": "word", "translation": "去看星星。", "unit": 240}
 {"codec": "cp932", "key": "word:s574:pc523", "line": 184, "pc": 523, "script_id": 574, "source": "word", "translation": "带上天文望远镜，骑着自行车。", "unit": 241}
-{"codec": "cp932", "key": "word:s574:pc525", "line": 185, "pc": 525, "script_id": 574, "source": "word", "translation": "而不是在这被刺鼻恶臭的浓烟所弥漫的、", "unit": 242}
+{"codec": "cp932", "key": "word:s574:pc525", "line": 185, "pc": 525, "script_id": 574, "source": "word", "translation": "而不是在这弥漫着刺鼻恶臭浓烟的、", "unit": 242}
 {"codec": "cp932", "key": "word:s574:pc527", "line": 185, "pc": 527, "script_id": 574, "source": "word", "translation": "没有星星的夜空下。", "unit": 243}
 {"codec": "cp932", "key": "word:s574:pc529", "line": 186, "pc": 529, "script_id": 574, "source": "word", "translation": "去看我不曾见过的美丽星空。", "unit": 244}
 {"codec": "cp932", "key": "word:s574:pc531", "line": 187, "pc": 531, "script_id": 574, "source": "word", "translation": "我，相信着你。", "unit": 245}
@@ -36888,7 +36888,7 @@
 {"codec": "cp932", "key": "word:s584:pc338", "line": 100, "pc": 338, "script_id": 584, "source": "word", "translation": "合欢：“体验了丑恶、背叛，还有自相残杀。”", "unit": 120}
 {"codec": "cp932", "key": "word:s584:pc341", "line": 101, "pc": 341, "script_id": 584, "source": "word", "translation": "只为了得到唯一想要的东西，我犯下了罪。践踏他人，蹂躏人的尊严，然后被恨到……要被杀死的地步。", "unit": 121}
 {"codec": "cp932", "key": "word:s584:pc344", "line": 102, "pc": 344, "script_id": 584, "source": "word", "translation": "合欢：“被你……恨着。”", "unit": 122}
-{"codec": "cp932", "key": "word:s584:pc346", "line": 103, "pc": 346, "script_id": 584, "source": "word", "translation": "我才是最没有资格否定的人。", "unit": 123}
+{"codec": "cp932", "key": "word:s584:pc346", "line": 103, "pc": 346, "script_id": 584, "source": "word", "translation": "我不否定合欢追求‘乐园’。也无法否定。我才是最没有资格否定的人。", "unit": 123}
 {"codec": "cp932", "key": "word:s584:pc349", "line": 104, "pc": 349, "script_id": 584, "source": "word", "translation": "合欢：“那么……”", "unit": 124}
 {"codec": "cp932", "key": "word:s584:pc351", "line": 105, "pc": 351, "script_id": 584, "source": "word", "translation": "惠辅：“因为你不是真正的合欢。我想触碰真正的合欢。想紧紧抱住她。”", "unit": 125}
 {"codec": "cp932", "key": "word:s584:pc355", "line": 106, "pc": 355, "script_id": 584, "source": "word", "translation": "合欢：“什么真正的，你还相信吗？”", "unit": 126}
