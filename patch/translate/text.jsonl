@@ -11782,7 +11782,7 @@
 {"codec": "cp932", "key": "word:s280:pc41", "line": 13, "pc": 41, "script_id": 280, "source": "word", "translation": "梨香：“学长——……白夜学姐——……”", "unit": 12}
 {"codec": "cp932", "key": "word:s280:pc47", "line": 14, "pc": 47, "script_id": 280, "source": "word", "translation": "梨香：“梨香呢，如果可以的话……希望大家能参加……之类的……不行吗……？”", "unit": 13}
 {"codec": "cp932", "key": "word:s280:pc49", "line": 15, "pc": 49, "script_id": 280, "source": "word", "translation": "她并不是直接向我们恳求。只是用听得见的音量嘟哝着，时不时偷看这边。", "unit": 14}
-{"codec": "cp932", "key": "word:s280:pc51", "line": 16, "pc": 51, "script_id": 280, "source": "word", "translation": "莳羽是个爱撒娇的孩子。而且只要这样撒一声娇，至今大抵的事情都能如愿以偿。莳羽在无意识中明白着这一点。", "unit": 15}
+{"codec": "cp932", "key": "word:s280:pc51", "line": 16, "pc": 51, "script_id": 280, "source": "word", "translation": "莳羽是个爱撒娇的孩子。而且只要这样撒一声娇，至今大抵的事情都能如愿以偿。莳羽在无意识里也明白这一点。", "unit": 15}
 {"codec": "cp932", "key": "word:s280:pc53", "line": 17, "pc": 53, "script_id": 280, "source": "word", "translation": "——因为梨香是个爱撒娇的孩子嘛。", "unit": 16}
 {"codec": "cp932", "key": "word:s280:pc55", "line": 18, "pc": 55, "script_id": 280, "source": "word", "translation": "——因为是梨香嘛，没办法呢。", "unit": 17}
 {"codec": "cp932", "key": "word:s280:pc57", "line": 19, "pc": 57, "script_id": 280, "source": "word", "translation": "这样的台词，在莳羽身边听过多少次已经数不清了。她被当作吉祥物疼爱，像最小的妹妹那样，连可爱的任性都会被纵容。这就是学园里的莳羽。", "unit": 18}
@@ -11877,7 +11877,7 @@
 {"codec": "cp932", "key": "word:s282:pc75", "line": 27, "pc": 75, "script_id": 282, "source": "word", "translation": "凛音：“肉棒。”", "unit": 27}
 {"codec": "cp932", "key": "word:s282:pc77", "line": 28, "pc": 77, "script_id": 282, "source": "word", "translation": "惠辅：“其他还有很多种叫法好嘛。”", "unit": 28}
 {"codec": "cp932", "key": "word:s282:pc79", "line": 29, "pc": 79, "script_id": 282, "source": "word", "translation": "……从美少女气十足的白夜同学那小小的唇里，说出露骨的男性器官名称，心脏还是会猛地一跳啊。", "unit": 29}
-{"codec": "cp932", "key": "word:s282:pc81", "line": 30, "pc": 81, "script_id": 282, "source": "word", "translation": "不，嘛……虽然也算是我让她说的，但多少有点被她压着打，怎么也没法觉得自己是“让她说的”。", "unit": 30}
+{"codec": "cp932", "key": "word:s282:pc81", "line": 30, "pc": 81, "script_id": 282, "source": "word", "translation": "不，这个嘛……虽然也算是我让她说的，但多少有点被她压着打，怎么也没法觉得自己是“让她说的”。", "unit": 30}
 {"codec": "cp932", "key": "word:s282:pc83", "line": 31, "pc": 83, "script_id": 282, "source": "word", "translation": "当然，白夜同学应该完全没有掌控场面、咄咄逼人的意图……不，倒不如说，正因为没有，才更让人吃不消。", "unit": 31}
 {"codec": "cp932", "key": "word:s282:pc87", "line": 32, "pc": 87, "script_id": 282, "source": "word", "translation": "凛音：“是吗，有很多种呢。”", "unit": 32}
 {"codec": "cp932", "key": "word:s282:pc89", "line": 33, "pc": 89, "script_id": 282, "source": "word", "translation": "她用一张正经脸平淡地低语。单看白夜同学的表情和语调，简直像在互对数学作业的答案。完全看不出是在谈论男性器官的名称。", "unit": 33}
@@ -12365,7 +12365,7 @@
 {"codec": "cp932", "key": "word:s288:pc334", "line": 104, "pc": 334, "script_id": 288, "source": "word", "translation": "凛音：“咕叽叽叽！叽嘎呀嘎嘎啊啊啊啊！！啊嘎呀叽呋咿！！咕呜咕咕呋叽叽咿叽叽！！呋咕啊叽叽嘎呀嘎嘎嘎嘎嘎嘎！！啊噢哦咕嘎啊啊。”", "unit": 121}
 {"codec": "cp932", "key": "word:s288:pc337", "line": 105, "pc": 337, "script_id": 288, "source": "word", "translation": "啪！！啪！！叭！！叭咿！！啪啪！！叭叭咿！啪！！！", "unit": 122}
 {"codec": "cp932", "key": "word:s288:pc340", "line": 106, "pc": 340, "script_id": 288, "source": "word", "translation": "凛音：“呃嘎呀！！啊叽！！嘎呀叽！！呋嘎呀！啊叽！！呋嘎呀呋叽咿！！啊嘎呀！！”", "unit": 123}
-{"codec": "cp932", "key": "word:s288:pc342", "line": 107, "pc": 342, "script_id": 288, "source": "word", "translation": "鞭子对阴蒂的猛抽不会停下。一次又一次，没有止境地反复。阴蒂包皮被鞭子连续猛击抽飞的黑发美少女，脸扭曲得不成样子、丑陋无比。", "unit": 124}
+{"codec": "cp932", "key": "word:s288:pc342", "line": 107, "pc": 342, "script_id": 288, "source": "word", "translation": "鞭子对阴蒂的猛抽不会停下。一次又一次，没有止境地反复。鞭子的连击把阴蒂包皮都抽得翻飞，黑发美少女的脸扭曲得不成样子、丑陋无比。", "unit": 124}
 {"codec": "cp932", "key": "word:s288:pc345", "line": 108, "pc": 345, "script_id": 288, "source": "word", "translation": "凛音：“哦哦呃呃诶！！呕叽！！呋叽！！呕嘎呀嘎嘎嘎！！啊叽呋叽！！呋嘎呀！！”", "unit": 125}
 {"codec": "cp932", "key": "word:s288:pc347", "line": 109, "pc": 347, "script_id": 288, "source": "word", "translation": "阴蒂鞭打拷问的剧痛风暴把她连脑髓一起击溃，在宛如临终挣扎的痉挛中，白夜同学化作被肉芽鞭打抽得蹦跳发狂的野兽，发出闷绝的咆哮。", "unit": 126}
 {"codec": "cp932", "key": "word:s288:pc349", "line": 110, "pc": 349, "script_id": 288, "source": "word", "translation": "惠辅：“痛吗！要停吗！！不想停下来的吧！！白夜同学！！你！！还！！想要！！更想要的吧！！鞭打！！想要的吧！！！”", "unit": 127}
@@ -12373,7 +12373,7 @@
 {"codec": "cp932", "key": "word:s288:pc362", "line": 112, "pc": 362, "script_id": 288, "source": "word", "translation": "在咆哮绝叫中闷绝的白夜同学把舌头伸到极限，丑陋地翻着白眼，仍以近乎本能的疯狂情念向上挺起腰身。", "unit": 129}
 {"codec": "cp932", "key": "word:s288:pc365", "line": 113, "pc": 365, "script_id": 288, "source": "word", "translation": "凛音：“再多哆噢噢噢！！再多噢噢噢！！再多、求求你嘎嘎嘎嘎嘎呋叽咿咿咿咿咿！！”", "unit": 130}
 {"codec": "cp932", "key": "word:s288:pc376", "line": 114, "pc": 376, "script_id": 288, "source": "word", "translation": "啪啪咿咿！！叭叭咿咿！！啪啪咿！！叭！！叭叭咿咿！！！", "unit": 131}
-{"codec": "cp932", "key": "word:s288:pc379", "line": 115, "pc": 379, "script_id": 288, "source": "word", "translation": "凛音：“啊呋叽叽叽咿！！叽嘎嘎嘎嘎！！阴蒂被吹飞呜呜呜呜呋叽咿咿咿！！被鞭打诶呃呃呃呃嘎嘎嘎嘎吹飞了呜呜呜！！！”", "unit": 132}
+{"codec": "cp932", "key": "word:s288:pc379", "line": 115, "pc": 379, "script_id": 288, "source": "word", "translation": "凛音：“啊呋叽叽叽咿！！叽嘎嘎嘎嘎！！阴蒂被抽飞了呜呜呜呜呋叽咿咿咿！！被鞭打诶呃呃呃呃嘎嘎嘎嘎要被抽飞了呜呜呜！！！”", "unit": 132}
 {"codec": "cp932", "key": "word:s288:pc381", "line": 116, "pc": 381, "script_id": 288, "source": "word", "translation": "惠辅：“更多更多！！还想要的吧！！就算阴蒂被抽飞了！！还是想要鞭打的吧！！”", "unit": 133}
 {"codec": "cp932", "key": "word:s288:pc392", "line": 117, "pc": 392, "script_id": 288, "source": "word", "translation": "凛音：“呼呼哆呕哦哦嘎嘎嘎嘎嘎叽叽！！再多噢噢噢噢！！呼叽咿咿！！！再多噢噢噢！再多噢噢噢！！啊嘎呋叽咿！啊嘎嘎嘎！！！”", "unit": 134}
 {"codec": "cp932", "key": "word:s288:pc394", "line": 118, "pc": 394, "script_id": 288, "source": "word", "translation": "白夜同学的全身像装了弹簧的人偶一样弹跳起来。木制拘束具撞在地板上发出声响。全身因鞭打拷问的剧痛而痉挛，白夜同学却仍在叫着，还要、还要。", "unit": 135}
@@ -12451,7 +12451,7 @@
 {"codec": "cp932", "key": "word:s289:pc154", "line": 51, "pc": 154, "script_id": 289, "source": "word", "translation": "凛音：“因为我没有确凿的证据，能证明我记忆中的场所和这个白色设施是完全相同的地方……”", "unit": 59}
 {"codec": "cp932", "key": "word:s289:pc156", "line": 52, "pc": 156, "script_id": 289, "source": "word", "translation": "惠辅：“所以，才没能说出来？”", "unit": 60}
 {"codec": "cp932", "key": "word:s289:pc159", "line": 53, "pc": 159, "script_id": 289, "source": "word", "translation": "凛音：“对。可万一是我记错了，哪里都没有地板上的机关呢？”", "unit": 61}
-{"codec": "cp932", "key": "word:s289:pc162", "line": 54, "pc": 162, "script_id": 289, "source": "word", "translation": "凛音：“希望之后的绝望，是非常黑暗而深沉的东西……所以我想，在找到之前不能说。”", "unit": 62}
+{"codec": "cp932", "key": "word:s289:pc162", "line": 54, "pc": 162, "script_id": 289, "source": "word", "translation": "凛音：“希望之后的绝望，会黑暗深沉得可怕……所以我想，在找到之前不能说。”", "unit": 62}
 {"codec": "cp932", "key": "word:s289:pc164", "line": 55, "pc": 164, "script_id": 289, "source": "word", "translation": "惠辅：“地板上的机关，是什么样的东西？能当作逃出去的线索来用吗？”", "unit": 63}
 {"codec": "cp932", "key": "word:s289:pc167", "line": 56, "pc": 167, "script_id": 289, "source": "word", "translation": "凛音：“如果我的记忆没错，就能通往别的地方。运气好的话，还能逃到外面。”", "unit": 64}
 {"codec": "cp932", "key": "word:s289:pc169", "line": 57, "pc": 169, "script_id": 289, "source": "word", "translation": "惠辅：“外面吗……”", "unit": 65}
@@ -12699,7 +12699,7 @@
 {"codec": "cp932", "key": "word:s293:pc285", "line": 95, "pc": 285, "script_id": 293, "source": "word", "translation": "凛音：“子、子宫唔唔唔唔唔唔唔唔唔！！呜、唔咿咿……啊、啊啊啊嘎……！！哦哦哦哦哦……嘿、嘿咿……啊、啊嘎……啊嘿嘿嘿咿咿！！”", "unit": 96}
 {"codec": "cp932", "key": "word:s293:pc287", "line": 96, "pc": 287, "script_id": 293, "source": "word", "translation": "拳头捅入子宫的冲击让白夜同学的眼珠咔哒咔哒地细细震颤。滚烫湿黏的子宫粘膜别说拳头，连手腕都整个包裹了起来。", "unit": 97}
 {"codec": "cp932", "key": "word:s293:pc291", "line": 97, "pc": 291, "script_id": 293, "source": "word", "translation": "凛音：“嘿！嘿咿咿！嘿咿咿！！！肚子……在肚子里……拳、拳头咿咿！！！”", "unit": 98}
-{"codec": "cp932", "key": "word:s293:pc293", "line": 98, "pc": 293, "script_id": 293, "source": "word", "translation": "就算震动棒也无所谓，可活生生的拳头被狠狠捅进来，再怎么镇定的白夜同学也会动摇啊……啊啊，是啊。白夜同学也不过是普通的女学生。", "unit": 99}
+{"codec": "cp932", "key": "word:s293:pc293", "line": 98, "pc": 293, "script_id": 293, "source": "word", "translation": "震动棒她都无所谓，可活生生的拳头狠狠捅进来，再镇定的白夜同学也会动摇啊……啊啊，是啊。白夜同学也不过是普通的女学生。", "unit": 99}
 {"codec": "cp932", "key": "word:s293:pc295", "line": 99, "pc": 295, "script_id": 293, "source": "word", "translation": "惠辅：“看，在白夜同学肚子上咕地鼓起来的这个形状……明白吧？是我的拳头。我的手臂整根插在白夜同学的子宫里哦。”", "unit": 100}
 {"codec": "cp932", "key": "word:s293:pc298", "line": 100, "pc": 298, "script_id": 293, "source": "word", "translation": "凛音：“我、我啊啊啊嘿、嘿咿……我的……哦哦哦哦哦……肚子……子宫咿……整、整根……整个插了进来咿咿咿咿……嘿、嘿咿咿……嘿、嘿呀……啊嘿啊嘿！！”", "unit": 101}
 {"codec": "cp932", "key": "word:s293:pc300", "line": 101, "pc": 300, "script_id": 293, "source": "word", "translation": "我不动手臂，在子宫里缓缓张开拳头给她看。从内侧一遍又一遍地抚摸子宫。白夜同学小小的子宫，变形成了我手的形状。", "unit": 102}
@@ -12867,7 +12867,7 @@
 {"codec": "cp932", "key": "word:s298:pc52", "line": 18, "pc": 52, "script_id": 298, "source": "word", "translation": "惠辅：“……”", "unit": 17}
 {"codec": "cp932", "key": "word:s298:pc54", "line": 19, "pc": 54, "script_id": 298, "source": "word", "translation": "惠辅：“确实……是这样。嗯，是啊。”", "unit": 18}
 {"codec": "cp932", "key": "word:s298:pc56", "line": 20, "pc": 56, "script_id": 298, "source": "word", "translation": "……原来如此，是这么回事啊。白夜同学并不是喜欢包皮垢。对啊。", "unit": 19}
-{"codec": "cp932", "key": "word:s298:pc58", "line": 21, "pc": 58, "script_id": 298, "source": "word", "translation": "……为自作多情的自己感到难为情。连多余的事都想了一大堆。所以，我才不擅长侍奉类的。", "unit": 20}
+{"codec": "cp932", "key": "word:s298:pc58", "line": 21, "pc": 58, "script_id": 298, "source": "word", "translation": "……为自作多情的自己感到难为情。连多余的事都想了一大堆。所以，被人侍奉这种事我才这么不习惯。", "unit": 20}
 {"codec": "cp932", "key": "word:s298:pc62", "line": 22, "pc": 62, "script_id": 298, "source": "word", "translation": "凛音：“大致……明白了……那么包皮垢……我要开吃了。”", "unit": 21}
 {"codec": "cp932", "key": "word:s298:pc67", "line": 23, "pc": 67, "script_id": 298, "source": "word", "translation": "凛音：“嗯……嘞喽哦哦……嘞喽哦哦哦哦哦哦……嗯……啵噜！”", "unit": 22}
 {"codec": "cp932", "key": "word:s298:pc69", "line": 24, "pc": 69, "script_id": 298, "source": "word", "translation": "像是宣告前哨战开始一般，白夜同学用舌腹从阴囊的凹窝舔向根部，再沿着系带一路舔上冠状沟。", "unit": 23}
