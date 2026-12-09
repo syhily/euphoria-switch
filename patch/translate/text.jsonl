@@ -29957,7 +29957,7 @@
 {"codec": "cp932", "key": "word:s508:pc8", "line": 4, "pc": 8, "script_id": 508, "source": "word", "translation": "我在房里走了一圈。", "unit": 3}
 {"codec": "cp932", "key": "word:s508:pc10", "line": 5, "pc": 10, "script_id": 508, "source": "word", "translation": "虽然积着灰，却没给人荒废的感觉。钢制货架上摆的东西也整整齐齐。纸箱和瓶装水也码放得规规矩矩。", "unit": 4}
 {"codec": "cp932", "key": "word:s508:pc12", "line": 6, "pc": 12, "script_id": 508, "source": "word", "translation": "试着打开纸箱。罐头、干面包等应急食品塞得满满当当。", "unit": 5}
-{"codec": "cp932", "key": "word:s508:pc14", "line": 7, "pc": 14, "script_id": 508, "source": "word", "translation": "此外还有急救包和手电筒等。给人一种必备物品全都齐全的印象。", "unit": 6}
+{"codec": "cp932", "key": "word:s508:pc14", "line": 7, "pc": 14, "script_id": 508, "source": "word", "translation": "此外还有急救包和手电筒等。看得出，必备的东西一应俱全。", "unit": 6}
 {"codec": "cp932", "key": "word:s508:pc16", "line": 8, "pc": 16, "script_id": 508, "source": "word", "translation": "我走过货架，靠近门，把手搭上金属门把。", "unit": 7}
 {"codec": "cp932", "key": "word:s508:pc19", "line": 9, "pc": 19, "script_id": 508, "source": "word", "translation": "咔嚓、咔嚓咔嚓……", "unit": 8}
 {"codec": "cp932", "key": "word:s508:pc21", "line": 10, "pc": 21, "script_id": 508, "source": "word", "translation": "虽说多少已在预料之中，门果然没有开。没有内锁。大概是从外面锁上的。", "unit": 9}
@@ -30059,7 +30059,7 @@
 {"codec": "cp932", "key": "word:s510:pc156", "line": 34, "pc": 156, "script_id": 510, "source": "word", "translation": "梨香的脸色肉眼可见地放松下来。面对合欢那操纵人心的言语，", "unit": 33}
 {"codec": "cp932", "key": "word:s510:pc158", "line": 34, "pc": 158, "script_id": 510, "source": "word", "translation": "我没道理被它牵着走。", "unit": 34}
 {"codec": "cp932", "key": "word:s510:pc160", "line": 35, "pc": 160, "script_id": 510, "source": "word", "translation": "我不相信梨香在仓库里的告白是谎言。", "unit": 35}
-{"codec": "cp932", "key": "word:s510:pc162", "line": 36, "pc": 162, "script_id": 510, "source": "word", "translation": "从好的意义上说，梨香确实是个笨蛋。根本不可能撒出高明的谎。", "unit": 36}
+{"codec": "cp932", "key": "word:s510:pc162", "line": 36, "pc": 162, "script_id": 510, "source": "word", "translation": "往好了说，梨香也确实是个笨蛋。根本不可能撒出高明的谎。", "unit": 36}
 {"codec": "cp932", "key": "word:s510:pc177", "line": 37, "pc": 177, "script_id": 510, "source": "word", "translation": "惠辅：“我，相信梨香。”", "unit": 37}
 {"codec": "cp932", "key": "word:s510:pc183", "line": 38, "pc": 183, "script_id": 510, "source": "word", "translation": "合欢：“哦……？”", "unit": 38}
 {"codec": "cp932", "key": "word:s510:pc185", "line": 39, "pc": 185, "script_id": 510, "source": "word", "translation": "惠辅：“我们要从这里出去。放开叶。”", "unit": 39}
@@ -30194,7 +30194,7 @@
 {"codec": "cp932", "key": "word:s512:pc29", "line": 12, "pc": 29, "script_id": 512, "source": "word", "translation": "看守A：“就那种程度，死不了人啦。”", "unit": 12}
 {"codec": "cp932", "key": "word:s512:pc31", "line": 13, "pc": 31, "script_id": 512, "source": "word", "translation": "门啪地一声关上了。", "unit": 13}
 {"codec": "cp932", "key": "word:s512:pc34", "line": 14, "pc": 34, "script_id": 512, "source": "word", "translation": "梨香：“等等……等等……！求求你，别管梨香……水……梨香不喝也行……呜……学长看起来好难受呀……！”", "unit": 14}
-{"codec": "cp932", "key": "word:s512:pc37", "line": 15, "pc": 37, "script_id": 512, "source": "word", "translation": "梨香：“谁来……求求了……帮帮我们……想给学长……处理伤口的……明明想处理的……呜。”", "unit": 15}
+{"codec": "cp932", "key": "word:s512:pc37", "line": 15, "pc": 37, "script_id": 512, "source": "word", "translation": "梨香：“谁来……求求你……帮帮我们……想给学长……处理伤口……明明想处理的……呜。”", "unit": 15}
 {"codec": "cp932", "key": "word:s512:pc39", "line": 16, "pc": 39, "script_id": 512, "source": "word", "translation": "教室的门再没有任何回应。梨香颓然垂下肩膀，拖着脚步慢慢挪回来。", "unit": 16}
 {"codec": "cp932", "key": "word:s512:pc41", "line": 17, "pc": 41, "script_id": 512, "source": "word", "translation": "梨香无力地瘫坐在我身旁。", "unit": 17}
 {"codec": "cp932", "key": "word:s512:pc50", "line": 18, "pc": 50, "script_id": 512, "source": "word", "translation": "梨香：“呜……呜呜……呜嗝……”", "unit": 18}
@@ -30436,7 +30436,7 @@
 {"codec": "cp932", "key": "word:s516:pc39", "line": 12, "pc": 39, "script_id": 516, "source": "word", "translation": "惠辅：“……再一……点，就……！”", "unit": 12}
 {"codec": "cp932", "key": "word:s516:pc42", "line": 13, "pc": 42, "script_id": 516, "source": "word", "translation": "梨香：“嗯呜呜呜——！！！”", "unit": 13}
 {"codec": "cp932", "key": "word:s516:pc45", "line": 14, "pc": 45, "script_id": 516, "source": "word", "translation": "好，卸下来了！！！", "unit": 14}
-{"codec": "cp932", "key": "word:s516:pc47", "line": 15, "pc": 47, "script_id": 516, "source": "word", "translation": "加上身高差，又是和没什么力气的梨香一起干，稍微费了些工夫，不过结果上佳。", "unit": 15}
+{"codec": "cp932", "key": "word:s516:pc47", "line": 15, "pc": 47, "script_id": 516, "source": "word", "translation": "加上身高差，又是和没什么力气的梨香一起干，稍微费了些工夫，不过结果很顺利。", "unit": 15}
 {"codec": "cp932", "key": "word:s516:pc56", "line": 16, "pc": 56, "script_id": 516, "source": "word", "translation": "梨香：“学长，成功了！”", "unit": 16}
 {"codec": "cp932", "key": "word:s516:pc58", "line": 17, "pc": 58, "script_id": 516, "source": "word", "translation": "惠辅：“嗯！”", "unit": 17}
 {"codec": "cp932", "key": "word:s516:pc68", "line": 18, "pc": 68, "script_id": 516, "source": "word", "translation": "来到走廊。梨香一副战战兢兢的样子，抓着我制服的下摆跟出来。", "unit": 18}
