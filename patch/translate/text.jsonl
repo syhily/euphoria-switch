@@ -35191,7 +35191,7 @@
 {"codec": "cp932", "key": "word:s570:pc187", "line": 46, "pc": 187, "script_id": 570, "source": "word", "translation": "那时的我，说了一句：难道……", "unit": 55}
 {"codec": "cp932", "key": "word:s570:pc189", "line": 46, "pc": 189, "script_id": 570, "source": "word", "translation": "但现在我能确信。", "unit": 56}
 {"codec": "cp932", "key": "word:s570:pc191", "line": 47, "pc": 191, "script_id": 570, "source": "word", "translation": "叶要带我去的地方。", "unit": 57}
-{"codec": "cp932", "key": "word:s570:pc193", "line": 47, "pc": 193, "script_id": 570, "source": "word", "translation": "我，就是要被叶送去的那个人。", "unit": 58}
+{"codec": "cp932", "key": "word:s570:pc193", "line": 47, "pc": 193, "script_id": 570, "source": "word", "translation": "我，就是叶要送我去见的那个人。", "unit": 58}
 {"codec": "cp932", "key": "word:s570:pc195", "line": 48, "pc": 195, "script_id": 570, "source": "word", "translation": "那就是合欢。", "unit": 59}
 {"codec": "cp932", "key": "word:s570:pc197", "line": 49, "pc": 197, "script_id": 570, "source": "word", "translation": "那个本该被我杀死的合欢。", "unit": 60}
 {"codec": "cp932", "key": "word:s570:pc199", "line": 49, "pc": 199, "script_id": 570, "source": "word", "translation": "恨她，恨她，恨得无可救药。", "unit": 61}
@@ -35239,7 +35239,7 @@
 {"codec": "cp932", "key": "word:s570:pc298", "line": 79, "pc": 298, "script_id": 570, "source": "word", "translation": "……", "unit": 103}
 {"codec": "cp932", "key": "word:s570:pc300", "line": 80, "pc": 300, "script_id": 570, "source": "word", "translation": "对时间的感知渐渐模糊。", "unit": 104}
 {"codec": "cp932", "key": "word:s570:pc302", "line": 81, "pc": 302, "script_id": 570, "source": "word", "translation": "从电梯里出来已经过了多久。", "unit": 105}
-{"codec": "cp932", "key": "word:s570:pc304", "line": 81, "pc": 304, "script_id": 570, "source": "word", "translation": "10分钟，1小时，半天，还是更久……还是更短。", "unit": 106}
+{"codec": "cp932", "key": "word:s570:pc304", "line": 81, "pc": 304, "script_id": 570, "source": "word", "translation": "十分钟，一小时，半天，还是更久……还是更短。", "unit": 106}
 {"codec": "cp932", "key": "word:s570:pc306", "line": 82, "pc": 306, "script_id": 570, "source": "word", "translation": "就在完全分不清的时候，视野豁然开朗。", "unit": 107}
 {"codec": "cp932", "key": "word:s570:pc312", "line": 83, "pc": 312, "script_id": 570, "source": "word", "translation": "惠辅：“这是……”", "unit": 108}
 {"codec": "cp932", "key": "word:s570:pc315", "line": 84, "pc": 315, "script_id": 570, "source": "word", "translation": "叶：“是‘乐园’的入口哟。”", "unit": 109}
@@ -35358,7 +35358,7 @@
 {"codec": "cp932", "key": "word:s572:pc178", "line": 45, "pc": 178, "script_id": 572, "source": "word", "translation": "惠辅：“……我的记忆，已经回不到原样了吧。”", "unit": 48}
 {"codec": "cp932", "key": "word:s572:pc184", "line": 46, "pc": 184, "script_id": 572, "source": "word", "translation": "叶：“……嗯。”", "unit": 49}
 {"codec": "cp932", "key": "word:s572:pc187", "line": 47, "pc": 187, "script_id": 572, "source": "word", "translation": "叶：“你被夺走的记忆，比你以为的要多得多。比如说……”", "unit": 50}
-{"codec": "cp932", "key": "word:s572:pc189", "line": 48, "pc": 189, "script_id": 572, "source": "word", "translation": "惠辅：“10年前的记忆……也是吧。”", "unit": 51}
+{"codec": "cp932", "key": "word:s572:pc189", "line": 48, "pc": 189, "script_id": 572, "source": "word", "translation": "惠辅：“十年前的记忆……也是吧。”", "unit": 51}
 {"codec": "cp932", "key": "word:s572:pc192", "line": 49, "pc": 192, "script_id": 572, "source": "word", "translation": "叶：“你的记忆就像满是窟窿的奶酪一样哦。”", "unit": 52}
 {"codec": "cp932", "key": "word:s572:pc194", "line": 50, "pc": 194, "script_id": 572, "source": "word", "translation": "惠辅：“这样啊。”", "unit": 53}
 {"codec": "cp932", "key": "word:s572:pc196", "line": 51, "pc": 196, "script_id": 572, "source": "word", "translation": "我轻轻吐了口气。", "unit": 54}
