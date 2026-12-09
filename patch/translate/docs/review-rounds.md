@@ -2453,3 +2453,33 @@
 - 评分：voice 3.0 / accuracy 3.0 / scene 3.0。
 - 修订 5 行；重点：菜月真实的羞耻与身体的诚实，惠辅临床式的观察与羞辱。
 - 详见 `h-scene-review.md` 第 18 节。
+
+### Batch H17：菜月·后期 s530
+
+- 评分：voice 3.0 / accuracy 3.0 / scene 3.0。
+- 修订 3 行；重点：菜月真实的羞耻与疼痛、惠辅“先软后疯”的药物转折。
+- 详见 `h-scene-review.md` 第 19 节。
+
+### Batch H18：叶·早期 s233
+
+- 评分：voice 3.0 / accuracy 3.0 / scene 3.0。
+- 修订 3 行；重点：两人的笨拙与试探，叶的羞怯不是欲拒还迎。
+- 详见 `h-scene-review.md` 第 20 节。
+
+### Batch H19：叶·中期 s480
+
+- 评分：voice 3.0 / accuracy 3.0 / scene 3.0。
+- 修订 1 行；重点：叶线最完整的双向亲密，柔软而不崩坏。
+- 详见 `h-scene-review.md` 第 21 节。
+
+### Batch H20：叶·后期 s560
+
+- 评分：voice 2.9 / accuracy 3.0 / scene 3.0。
+- 修订 6 行；重点：叶“对宠物”的温柔与日常化调教流程。
+- 详见 `h-scene-review.md` 第 22 节。
+
+### Round 3 完成
+
+- 19 场全部完成：合欢 6、凛音 4、梨香 4、菜月 3、叶 3。
+- 累计修订约 93 行；每个角色覆盖早期／中期／后期，合欢含梦境。
+- 详见 `h-scene-review.md` 第 23 节。
