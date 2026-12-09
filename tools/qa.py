@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEXT_PATH = ROOT / "patch/translate/text.jsonl"
 SEG_DIR = ROOT / "target/review/segments"
 ORDER_PATH = ROOT / "target/review/order.tsv"
+GLOSSARY_PATH = ROOT / "tools/glossary.json"
 DEFAULT_OUT = ROOT / "target/review/qa"
 
 KANA = re.compile(r"[\u3040-\u30ff]")
@@ -34,9 +35,29 @@ NEG_JP = re.compile(
     r"(ない(?:[。、！？…」』]|$|けど|が|し|から|ので|なら|のに|のは|んだ|です|でしょう|だろう)|"
     r"なかった|ありません|ません|なくて|ないで|なければ|なく[。、！？…」』]|"
     r"まい|無い|できない|わけがない|はずがない|とは限らない|"
-    r"ずに|ず[。、！？…」』]|せず|できず|らず)"
+    r"ずに|ず[。、！？…」』]|せず|できず|らず(?!っ))"
 )
 NEG_CN = re.compile(r"[不没未无別别莫勿否非零免禁拒]|没有|不能|无法|不会|不要|不必|不用|并非")
+NEG_EQUIV = re.compile(
+    r"只有|只能|只好|不得不|必须|一定|当然|反而|除了|除此之外|免不了|难免|差点|几乎|"
+    r"也许|或许|可能|大概|恐怕|说不定|未必|难说|怎么可能|怎么会|难道|不是|不过|只是|"
+    r"仅仅|唯独|不顾|任凭|不管|难以|难掩|忍不住|不禁|依然|仍然|仍旧|照旧|还是|一样|"
+    r"难得|少见|罕见|头一回|第一次|初次|哪有|何必|干什么|得|明明|很差|不好|缺|不足|"
+    r"最少|本末倒置|好久|不停|毫无|没有"
+)
+NEG_RHETORICAL = re.compile(
+    r"かもしれない|わけがない|じゃない|ではない|しかない|しか.*ない|も構わず|思えない|隠せない|"
+    r"に過ぎない|ほかない|よりない|ないわけではない|ないはずがない"
+)
+NEG_ADJ = re.compile(
+    r"少ない|危ない|汚い|幼い|忙しい|寂しい|淋しい|悲しい|苦しい|悔しい|羨ましい|"
+    r"情けない|くだらない|下らない|みっともない|だらしない"
+)
+NEG_FALSE = re.compile(
+    r"相変わらず|あいかわらず|変わらず|思わず|知らず|ならず|しまい|おしまい|すみません|"
+    r"無理もない|構わない|勿体ない|とんでもない|まず|とりあえず|まいった|参った|"
+    r"拘わらず|かかわらず|澱みない|みっともなかっ|危なかっ|うまい|どうするもこうするもない"
+)
 CAUS_JP = re.compile(
     r"(させる|させて|させた|させられる|"
     r"てもらう|てくれる|てあげる|ていただく|てくださる|てやる)"
@@ -121,6 +142,62 @@ LEGACY_TERMS = {
     "养护设施": "福利院",
     "性感带": "敏感带",
 }
+
+H_TERM_LIST = [
+    "肉棒",
+    "阴茎",
+    "小鸡鸡",
+    "小穴",
+    "阴道",
+    "屁穴",
+    "后穴",
+    "肛门",
+    "龟头",
+    "冠状沟",
+    "精液",
+    "子宫",
+    "子宫口",
+    "高潮",
+    "绝顶",
+    "射精",
+    "中出",
+    "内射",
+    "破瓜",
+    "处女",
+    "爱液",
+    "乳房",
+    "奶子",
+    "乳头",
+    "阴蒂",
+    "阴唇",
+    "阴垢",
+    "包皮垢",
+    "调教",
+    "凌辱",
+    "强奸",
+    "侵犯",
+    "抽送",
+    "顶弄",
+]
+BANNED_H = {
+    "龟冠": "冠状沟",
+    "蜜穴": "小穴",
+    "牝穴": "小穴",
+    "小弟弟": "小鸡鸡（儿童化语境）或肉棒",
+}
+if GLOSSARY_PATH.exists():
+    glossary_data = json.loads(GLOSSARY_PATH.read_text(encoding="utf-8"))
+    GLOSSARY.update(glossary_data.get("terms", {}))
+    LEGACY_TERMS.update(glossary_data.get("legacy", {}))
+    H_TERM_LIST = glossary_data.get("h_terms", H_TERM_LIST)
+    BANNED_H.update(glossary_data.get("banned_h", {}))
+
+H_TERMS = re.compile("|".join(re.escape(term) for term in H_TERM_LIST))
+H_CLINICAL = re.compile(
+    r"进行[^，。！？]{0,6}(行为|刺激|抽送)|"
+    r"给予[^，。！？]{0,6}(刺激|快感)|"
+    r"产生[^，。！？]{0,6}(快感|错觉)"
+)
 
 SPEAKER = re.compile(r"^([^：\s]{1,8})：“")
 RULE_UI = re.compile(r"^(合成声|“声音”)|射精次数：|备注：|救出条件|救出法|游戏开始|游戏结束")
@@ -244,7 +321,22 @@ def check_format(item: Item) -> list[Finding]:
 def check_negation(item: Item) -> list[Finding]:
     if not item.japanese or not NEG_JP.search(item.japanese):
         return []
-    if NEG_CN.search(item.translation):
+    if SCREAM.search(item.translation) or SCREAM.search(item.japanese):
+        return []
+    if (
+        NEG_RHETORICAL.search(item.japanese)
+        or NEG_ADJ.search(item.japanese)
+        or NEG_FALSE.search(item.japanese)
+    ):
+        return []
+    text = item.translation
+    if NEG_CN.search(text) or NEG_EQUIV.search(text):
+        return []
+    if "しかない" in item.japanese and re.search(r"只有|只能|只好", text):
+        return []
+    if re.search(r"ないと|なくては|なければ|ないといけない", item.japanese) and re.search(
+        r"必须|得|要|不能不|只能", text
+    ):
         return []
     return [Finding("negation", "medium", "源文有否定，译文无否定（待核）", item)]
 
@@ -254,7 +346,9 @@ def check_causative(item: Item) -> list[Finding]:
         return []
     if CAUS_CN.search(item.translation):
         return []
-    return [Finding("direction", "medium", "使役/授受方向待核", item)]
+    if re.search(r"させ|させられる", item.japanese):
+        return [Finding("direction", "medium", "使役方向待核", item)]
+    return [Finding("direction", "low", "授受方向待核", item)]
 
 
 def check_numbers(item: Item) -> list[Finding]:
@@ -331,6 +425,19 @@ def check_voice(item: Item) -> list[Finding]:
     return found
 
 
+def check_hscene(item: Item) -> list[Finding]:
+    text = item.translation
+    found: list[Finding] = []
+    for term, replacement in BANNED_H.items():
+        if term in text:
+            found.append(Finding("hscene", "high", f"H 场景禁用词：{term}", item, f"建议：{replacement}"))
+    if H_TERMS.search(text) and H_CLINICAL.search(text):
+        found.append(Finding("hscene", "medium", "H 场景说明文腔", item, H_CLINICAL.search(text).group(0)))
+    if "淫水" in text and "爱液" in text:
+        found.append(Finding("hscene", "low", "爱液/淫水混用", item))
+    return found
+
+
 def check_duplicates(items: list[Item]) -> list[Finding]:
     grouped: dict[str, list[Item]] = collections.defaultdict(list)
     for item in items:
@@ -370,6 +477,7 @@ def all_findings(items: list[Item]) -> list[Finding]:
         findings.extend(check_translationese(item))
         findings.extend(check_length(item))
         findings.extend(check_voice(item))
+        findings.extend(check_hscene(item))
     findings.extend(check_duplicates(items))
     findings.sort(key=lambda finding: (finding.item.line, finding.category, finding.rule))
     return findings
@@ -443,6 +551,38 @@ def write_reports(findings: list[Finding], out_dir: Path, item_count: int) -> No
     (out_dir / "summary.md").write_text("".join(summary), encoding="utf-8")
 
 
+def write_h_scenes(items: list[Item], out_dir: Path) -> None:
+    by_script: dict[int | None, list[Item]] = collections.defaultdict(list)
+    total_by_script = collections.Counter(item.script_id for item in items)
+    for item in items:
+        if H_TERMS.search(item.translation):
+            by_script[item.script_id].append(item)
+
+    rows: list[tuple] = []
+    for script_id, group in by_script.items():
+        if len(group) < 5:
+            continue
+        speakers = collections.Counter(item.speaker for item in group if item.speaker)
+        rows.append(
+            (
+                len(group),
+                script_id,
+                total_by_script[script_id],
+                group[0].line,
+                group[-1].line,
+                "、".join(f"{name}×{count}" for name, count in speakers.most_common(4)),
+                group[0].translation[:60].replace("\t", " "),
+            )
+        )
+    rows.sort(reverse=True)
+
+    path = out_dir / "h_scenes.tsv"
+    with path.open("w", encoding="utf-8") as handle:
+        handle.write("h_lines\tscript_id\ttotal_lines\tfirst_line\tlast_line\tspeakers\tsample\n")
+        for row in rows:
+            handle.write("\t".join(str(value) for value in row) + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="report directory")
@@ -465,6 +605,7 @@ def main() -> int:
 
     out_dir = Path(args.out)
     write_reports(findings, out_dir, len(items))
+    write_h_scenes(items, out_dir)
 
     grouped: dict[str, list[Finding]] = collections.defaultdict(list)
     for finding in findings:
