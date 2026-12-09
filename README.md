@@ -9,10 +9,10 @@ A native Nintendo Switch port of Euphoria HD, based on `NotFaceGUI/yuris-kernel`
 - Joy-Con and native Horizon touch input.
 - Dedicated audio mixer thread, lock-free PCM ring buffer, and native S16 output.
 - Horizon system SaveData.
-- Optional GBK `ysbin/` scripts, `translate.json`, and bundled Chinese font.
+- Full Simplified Chinese localization with `translate.json`, a CP932/SJIS tunnel, and a bundled Chinese font. Optional GBK `ysbin/` overlays are also supported.
 - Errors are written to `sdmc:/switch/euphoria/error.txt`.
 
-Boot and left-stick pointer movement have been confirmed on Switch hardware. Touch/A-button clicks, audio quality, docked output, and localization still require hardware validation.
+Basic gameplay, controls, and save/load have been confirmed on Switch hardware. Headless startup and Chinese dialogue rendering have also been verified. A complete hardware playthrough and final docked-mode validation are still outstanding.
 
 ## Requirements
 
@@ -73,16 +73,37 @@ Saves use the Switch system SaveData interface, not a directory under `sdmc:/swi
 | Right stick up/down | Scroll. |
 | A | Confirm/left-click at the current pointer position. |
 | Touch | Move the pointer to the touched position and left-click. |
-| B | Cancel, close dialogs, or go back (right-click). |
+| B | Cancel, close dialogs, or go back; directly runs BACK in settings. |
 | X | Open the save menu through the game's SAVE button. |
 | Y | Open the load menu through the game's LOAD button. |
 | L (hold) | Fast-forward. |
 | R | Quick-save through the game's QSAVE button. |
-| Plus | Open settings through the game's CONFIG button. |
+| Plus | Open settings from the title screen; open MENU in-game. |
 | Back | Escape. |
 | D-pad, including the left Joy-Con in JoyDual mode | Directional input. |
 
-X and R are different operations: X opens the save menu, while R activates quick-save immediately. Special buttons directly enter the corresponding action labels on the game's `es.IDBtnTask`; Plus opens CONFIG directly.
+X and R are different operations: X opens the save menu, while R activates quick-save immediately. Special buttons invoke their corresponding labels through the current title/game input task, preserving its call stack.
+
+## Localization
+
+The bundled Simplified Chinese table covers 36,656 dialogue units, 1,621 UI literals, character labels, and choices. GLM-5.3 Flash produced the initial translation, with shared terminology, character voice rules, deterministic GBK checks, and repeated-announcement consistency checks. Independent DeepSeek review is not yet complete.
+
+To regenerate the source export and translation shards:
+
+```bash
+cargo run -p yu-engine --bin yu-export --locked -- game target/script-export
+python3 tools/translation/prepare.py
+```
+
+After translating the shards, run:
+
+```bash
+python3 tools/translation/consistency.py
+python3 tools/translation/validate.py
+python3 tools/translation/merge.py --output patch/translate.json
+```
+
+See `patch/translation/glossary.md` and `patch/translation/style-guide.md` for the mandatory vocabulary and writing rules.
 
 ## Development checks
 

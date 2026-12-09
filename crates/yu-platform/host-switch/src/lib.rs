@@ -126,6 +126,8 @@ pub fn create_engine_with_gpu(
     let translation = data_root.join("translate.json");
     let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
         "gbk"
+    } else if translation.is_file() {
+        "tunnel"
     } else {
         "original"
     })?;

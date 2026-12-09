@@ -68,6 +68,7 @@ if [ "$BUNDLE" = 1 ]; then
   fi
   if [ -f "$ROOT/patch/translate.json" ]; then
     cp "$ROOT/patch/translate.json" "$ROMFS/game/translate.json"
+    cp "$ROOT/patch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
   fi
 fi
 

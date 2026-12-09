@@ -9,9 +9,16 @@ fn main() {
     let shot = args
         .get(3)
         .map_or("target/euphoria-smoke.png", String::as_str);
+    let click_interval = args.get(4).map_or(0, |value| value.parse::<u32>().expect("点击间隔"));
     let save = Path::new("target/switch-save");
     let mut engine = yu_host_switch::create_engine(Path::new(root), save).expect("创建引擎");
-    for _ in 0..frames {
+    for frame in 0..frames {
+        if click_interval > 0 && frame % click_interval == 0 {
+            engine.set_cursor(820, 405);
+            engine.set_input("MOUSE_L", true);
+        } else if click_interval > 0 && frame % click_interval == 1 {
+            engine.set_input("MOUSE_L", false);
+        }
         engine.tick().expect("执行游戏帧");
     }
     let bytes = engine.write_png(Path::new(shot)).expect("写出截图");
@@ -28,4 +35,6 @@ fn main() {
         shot,
         bytes
     );
+    println!("translation_counts={:?}", engine.translation_counts());
+    println!("translation_stats={:?}", engine.translation_stats());
 }
