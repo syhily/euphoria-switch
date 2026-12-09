@@ -35185,7 +35185,7 @@
 {"codec": "cp932", "key": "word:s570:pc161", "line": 41, "pc": 161, "script_id": 570, "source": "word", "translation": "叶：“温柔、内心坚强，却又只是个普通的女孩子，", "unit": 49}
 {"codec": "cp932", "key": "word:s570:pc163", "line": 41, "pc": 163, "script_id": 570, "source": "word", "translation": "承受不住极限状态……”", "unit": 50}
 {"codec": "cp932", "key": "word:s570:pc166", "line": 42, "pc": 166, "script_id": 570, "source": "word", "translation": "叶：“只爱着你一个人的、温柔又可爱的女孩子。”", "unit": 51}
-{"codec": "cp932", "key": "word:s570:pc169", "line": 43, "pc": 169, "script_id": 570, "source": "word", "translation": "叶：“嘛，不过只是演出来的而已。”", "unit": 52}
+{"codec": "cp932", "key": "word:s570:pc169", "line": 43, "pc": 169, "script_id": 570, "source": "word", "translation": "叶：“不过，也只是演出来的而已。”", "unit": 52}
 {"codec": "cp932", "key": "word:s570:pc172", "line": 44, "pc": 172, "script_id": 570, "source": "word", "translation": "叶：“因为那是我和那孩子的约定。要正大光明哦。”", "unit": 53}
 {"codec": "cp932", "key": "word:s570:pc174", "line": 45, "pc": 174, "script_id": 570, "source": "word", "translation": "惠辅：“叶！！！‘那孩子’是谁？！难道……”", "unit": 54}
 {"codec": "cp932", "key": "word:s570:pc187", "line": 46, "pc": 187, "script_id": 570, "source": "word", "translation": "那时的我，说了一句：难道……", "unit": 55}
@@ -35768,7 +35768,7 @@
 {"codec": "cp932", "key": "word:s574:pc13", "line": 5, "pc": 13, "script_id": 574, "source": "word", "translation": "那时的我什么都不知道，什么都没能向小惠说明……", "unit": 5}
 {"codec": "cp932", "key": "word:s574:pc15", "line": 6, "pc": 15, "script_id": 574, "source": "word", "translation": "现在的话，我能讲出很多事了。", "unit": 6}
 {"codec": "cp932", "key": "word:s574:pc17", "line": 7, "pc": 17, "script_id": 574, "source": "word", "translation": "据说这间白色房间，位于地下很深的地方。", "unit": 7}
-{"codec": "cp932", "key": "word:s574:pc19", "line": 7, "pc": 19, "script_id": 574, "source": "word", "translation": "听说是一所大人物创建的研究所。", "unit": 8}
+{"codec": "cp932", "key": "word:s574:pc19", "line": 7, "pc": 19, "script_id": 574, "source": "word", "translation": "听说是一位大人物创建的研究所。", "unit": 8}
 {"codec": "cp932", "key": "word:s574:pc21", "line": 8, "pc": 21, "script_id": 574, "source": "word", "translation": "地下设施分为四层，", "unit": 9}
 {"codec": "cp932", "key": "word:s574:pc23", "line": 8, "pc": 23, "script_id": 574, "source": "word", "translation": "我所在的这座研究所，据说就在最深的地方。", "unit": 10}
 {"codec": "cp932", "key": "word:s574:pc25", "line": 9, "pc": 25, "script_id": 574, "source": "word", "translation": "据说地上有一座医院。", "unit": 11}
@@ -35811,7 +35811,7 @@
 {"codec": "cp932", "key": "word:s574:pc99", "line": 36, "pc": 99, "script_id": 574, "source": "word", "translation": "研究与实验的结果，让与女孩的梦连接成为了可能。", "unit": 48}
 {"codec": "cp932", "key": "word:s574:pc101", "line": 37, "pc": 101, "script_id": 574, "source": "word", "translation": "创建这座研究所和地上医院的大人物们，", "unit": 49}
 {"codec": "cp932", "key": "word:s574:pc103", "line": 37, "pc": 103, "script_id": 574, "source": "word", "translation": "使用开发阶段的连接设备，连接到了那个梦里。", "unit": 50}
-{"codec": "cp932", "key": "word:s574:pc105", "line": 38, "pc": 105, "script_id": 574, "source": "word", "translation": "在那里，等待着我的是一片恍惚迷醉的世界。", "unit": 51}
+{"codec": "cp932", "key": "word:s574:pc105", "line": 38, "pc": 105, "script_id": 574, "source": "word", "translation": "在那里等着他们的，是一片恍惚迷醉的世界。", "unit": 51}
 {"codec": "cp932", "key": "word:s574:pc107", "line": 38, "pc": 107, "script_id": 574, "source": "word", "translation": "压倒性的幸福感，与幸福的风景。", "unit": 52}
 {"codec": "cp932", "key": "word:s574:pc109", "line": 39, "pc": 109, "script_id": 574, "source": "word", "translation": "大人物——创立者们，完全成了女孩与她所做之梦的俘虏。", "unit": 53}
 {"codec": "cp932", "key": "word:s574:pc111", "line": 40, "pc": 111, "script_id": 574, "source": "word", "translation": "创立者们渐渐老去，开始惧怕死亡。因为他们做过太多坏事，害怕死后会遭到那些被做成研究材料的人的报复。", "unit": 54}
