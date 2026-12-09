@@ -22427,7 +22427,7 @@
 {"codec": "cp932", "key": "word:s436:pc134", "line": 40, "pc": 134, "script_id": 436, "source": "word", "translation": "……我清楚自己在做什么。", "unit": 55}
 {"codec": "cp932", "key": "word:s436:pc136", "line": 40, "pc": 136, "script_id": 436, "source": "word", "translation": "这个学生想必也一样。", "unit": 56}
 {"codec": "cp932", "key": "word:s436:pc138", "line": 41, "pc": 138, "script_id": 436, "source": "word", "translation": "我们前往洞窟，洞窟就会暴露，", "unit": 57}
-{"codec": "cp932", "key": "word:s436:pc140", "line": 41, "pc": 140, "script_id": 436, "source": "word", "translation": "隐居在洞窟里的残党也会被一网打尽。", "unit": 58}
+{"codec": "cp932", "key": "word:s436:pc140", "line": 41, "pc": 140, "script_id": 436, "source": "word", "translation": "躲在洞窟里的余党也会被一网打尽。", "unit": 58}
 {"codec": "cp932", "key": "word:s436:pc142", "line": 42, "pc": 142, "script_id": 436, "source": "word", "translation": "还是说就算我们不去，结果也一样？洞窟其实早就已经被找到了？", "unit": 59}
 {"codec": "cp932", "key": "word:s436:pc144", "line": 43, "pc": 144, "script_id": 436, "source": "word", "translation": "我想起了和合欢的那番对话。", "unit": 60}
 {"codec": "cp932", "key": "word:s436:pc147", "line": 44, "pc": 147, "script_id": 436, "source": "word", "translation": "——我疯了吗？", "unit": 61}
@@ -22457,7 +22457,7 @@
 {"codec": "cp932", "key": "word:s436:pc206", "line": 58, "pc": 206, "script_id": 436, "source": "word", "translation": "我自己也已疲惫不堪。", "unit": 85}
 {"codec": "cp932", "key": "word:s436:pc208", "line": 59, "pc": 208, "script_id": 436, "source": "word", "translation": "那狼狈不堪的学生说，自己名叫吉冈。", "unit": 86}
 {"codec": "cp932", "key": "word:s436:pc210", "line": 60, "pc": 210, "script_id": 436, "source": "word", "translation": "在被泥沙掩埋的门前，", "unit": 87}
-{"codec": "cp932", "key": "word:s436:pc212", "line": 60, "pc": 212, "script_id": 436, "source": "word", "translation": "他并非是说给我听，只是零零落落地低声开了口。", "unit": 88}
+{"codec": "cp932", "key": "word:s436:pc212", "line": 60, "pc": 212, "script_id": 436, "source": "word", "translation": "他并不是说给我听，只是零零碎碎地低声开口。", "unit": 88}
 {"codec": "cp932", "key": "word:s436:pc214", "line": 61, "pc": 214, "script_id": 436, "source": "word", "translation": "吉冈：“我一直以为，自己是个意志坚强的人。", "unit": 89}
 {"codec": "cp932", "key": "word:s436:pc216", "line": 61, "pc": 216, "script_id": 436, "source": "word", "translation": "还说什么无论怎样的拷问都绝不会屈服……”", "unit": 90}
 {"codec": "cp932", "key": "word:s436:pc218", "line": 62, "pc": 218, "script_id": 436, "source": "word", "translation": "吉冈：“可是不行……完全不行……”", "unit": 91}
@@ -22494,7 +22494,7 @@
 {"codec": "cp932", "key": "word:s436:pc287", "line": 85, "pc": 287, "script_id": 436, "source": "word", "translation": "吉冈局促地移开了视线。", "unit": 122}
 {"codec": "cp932", "key": "word:s436:pc289", "line": 86, "pc": 289, "script_id": 436, "source": "word", "translation": "据说，监视部队是否存在尚不明确。", "unit": 123}
 {"codec": "cp932", "key": "word:s436:pc291", "line": 87, "pc": 291, "script_id": 436, "source": "word", "translation": "只是，合欢那边有目击者。", "unit": 124}
-{"codec": "cp932", "key": "word:s436:pc293", "line": 88, "pc": 293, "script_id": 436, "source": "word", "translation": "学园四周拉起有刺铁丝网当边界，据说越过它的人无一例外都被杀掉了。", "unit": 125}
+{"codec": "cp932", "key": "word:s436:pc293", "line": 88, "pc": 293, "script_id": 436, "source": "word", "translation": "学园四周拉起带刺铁丝网当边界，据说越过它的人无一例外都被杀掉了。", "unit": 125}
 {"codec": "cp932", "key": "word:s436:pc295", "line": 89, "pc": 295, "script_id": 436, "source": "word", "translation": "在项圈的功能中，让我在意的是类似GPS那样", "unit": 126}
 {"codec": "cp932", "key": "word:s436:pc297", "line": 89, "pc": 297, "script_id": 436, "source": "word", "translation": "能定位所在位置的功能。", "unit": 127}
 {"codec": "cp932", "key": "word:s436:pc299", "line": 90, "pc": 299, "script_id": 436, "source": "word", "translation": "当我问起这一点时，", "unit": 128}
@@ -22531,7 +22531,7 @@
 {"codec": "cp932", "key": "word:s436:pc361", "line": 109, "pc": 361, "script_id": 436, "source": "word", "translation": "除了一部分老师之外，都不见了。”", "unit": 159}
 {"codec": "cp932", "key": "word:s436:pc363", "line": 110, "pc": 363, "script_id": 436, "source": "word", "translation": "惠辅：“怎么会……”", "unit": 160}
 {"codec": "cp932", "key": "word:s436:pc365", "line": 111, "pc": 365, "script_id": 436, "source": "word", "translation": "学园里的大人们，从一开始就无一例外……", "unit": 161}
-{"codec": "cp932", "key": "word:s436:pc367", "line": 111, "pc": 367, "script_id": 436, "source": "word", "translation": "都受到游戏主谋的授意吗？！", "unit": 162}
+{"codec": "cp932", "key": "word:s436:pc367", "line": 111, "pc": 367, "script_id": 436, "source": "word", "translation": "都听命于游戏的主谋吗？！", "unit": 162}
 {"codec": "cp932", "key": "word:s436:pc369", "line": 112, "pc": 369, "script_id": 436, "source": "word", "translation": "吉冈：“事到如今你应该也明白了吧？这所学园的真面目……”", "unit": 163}
 {"codec": "cp932", "key": "word:s436:pc371", "line": 113, "pc": 371, "script_id": 436, "source": "word", "translation": "我低低地闷哼了一声。", "unit": 164}
 {"codec": "cp932", "key": "word:s436:pc373", "line": 114, "pc": 373, "script_id": 436, "source": "word", "translation": "不知道是从何时开始的。但是，这所学园，", "unit": 165}
@@ -22539,7 +22539,7 @@
 {"codec": "cp932", "key": "word:s436:pc377", "line": 115, "pc": 377, "script_id": 436, "source": "word", "translation": "主谋们制定了周密的计划，调查了全国的学园，然后把我们的学园选成了适合举办游戏的舞台。", "unit": 167}
 {"codec": "cp932", "key": "word:s436:pc379", "line": 116, "pc": 379, "script_id": 436, "source": "word", "translation": "恐怕在几年前，他们就已经夺取了这里。", "unit": 168}
 {"codec": "cp932", "key": "word:s436:pc381", "line": 116, "pc": 381, "script_id": 436, "source": "word", "translation": "而且是用合法的手段。", "unit": 169}
-{"codec": "cp932", "key": "word:s436:pc383", "line": 117, "pc": 383, "script_id": 436, "source": "word", "translation": "冠在学园之上的私立二字，沉甸甸地压了下来。究竟是谁、是哪个组织在运营这所学园，我们甚至从未意识到过……", "unit": 170}
+{"codec": "cp932", "key": "word:s436:pc383", "line": 117, "pc": 383, "script_id": 436, "source": "word", "translation": "冠在学园之上的“私立”二字，沉甸甸地压了下来。究竟是谁、是哪个组织在运营这所学园，我们甚至从未意识到过……", "unit": 170}
 {"codec": "cp932", "key": "word:s436:pc385", "line": 118, "pc": 385, "script_id": 436, "source": "word", "translation": "我们什么都不知情，浑浑噩噩地参加考试，", "unit": 171}
 {"codec": "cp932", "key": "word:s436:pc387", "line": 118, "pc": 387, "script_id": 436, "source": "word", "translation": "考进了这所学园。", "unit": 172}
 {"codec": "cp932", "key": "word:s436:pc389", "line": 119, "pc": 389, "script_id": 436, "source": "word", "translation": "从未想过，会有这样的未来在等着我们……", "unit": 173}
@@ -22638,10 +22638,10 @@
 {"codec": "cp932", "key": "word:s436:pc620", "line": 201, "pc": 620, "script_id": 436, "source": "word", "translation": "凛音：“……”", "unit": 266}
 {"codec": "cp932", "key": "word:s436:pc623", "line": 202, "pc": 623, "script_id": 436, "source": "word", "translation": "白夜同学的模样十分凄惨。", "unit": 267}
 {"codec": "cp932", "key": "word:s436:pc625", "line": 202, "pc": 625, "script_id": 436, "source": "word", "translation": "也就是说……她不可能毫发无伤……是吗……", "unit": 268}
-{"codec": "cp932", "key": "word:s436:pc627", "line": 203, "pc": 627, "script_id": 436, "source": "word", "translation": "走近白夜同学的女生毕恭毕敬地递上黑色的布。那条黑布……一件长袍，被白夜同学静静地披上身。", "unit": 269}
+{"codec": "cp932", "key": "word:s436:pc627", "line": 203, "pc": 627, "script_id": 436, "source": "word", "translation": "走近白夜同学的女生毕恭毕敬地递上一块黑布。那布……是一件长袍，白夜同学静静地披上身。", "unit": 269}
 {"codec": "cp932", "key": "word:s436:pc629", "line": 204, "pc": 629, "script_id": 436, "source": "word", "translation": "和袭击那时大家所披的并不相同。", "unit": 270}
 {"codec": "cp932", "key": "word:s436:pc631", "line": 205, "pc": 631, "script_id": 436, "source": "word", "translation": "白夜同学换上长袍后，其他学生也纷纷穿起了黑色长袍。", "unit": 271}
-{"codec": "cp932", "key": "word:s436:pc633", "line": 206, "pc": 633, "script_id": 436, "source": "word", "translation": "把最后递来的项链挂上脖颈，白夜同学指尖轻轻一动，便挥开了周围人夸张的殷勤照料，站起身来。", "unit": 272}
+{"codec": "cp932", "key": "word:s436:pc633", "line": 206, "pc": 633, "script_id": 436, "source": "word", "translation": "把最后递来的项链挂上脖颈，白夜同学指尖轻轻一动，便随手打发了周围人夸张的殷勤照料，站起身来。", "unit": 272}
 {"codec": "cp932", "key": "word:s436:pc635", "line": 207, "pc": 635, "script_id": 436, "source": "word", "translation": "她朝我们走近过来。", "unit": 273}
 {"codec": "cp932", "key": "word:s436:pc644", "line": 208, "pc": 644, "script_id": 436, "source": "word", "translation": "吉冈：“凛、凛音大人……”", "unit": 274}
 {"codec": "cp932", "key": "word:s436:pc647", "line": 209, "pc": 647, "script_id": 436, "source": "word", "translation": "凛音：“吉冈。”", "unit": 275}
@@ -22657,7 +22657,7 @@
 {"codec": "cp932", "key": "word:s436:pc681", "line": 216, "pc": 681, "script_id": 436, "source": "word", "translation": "吉冈的眼中涌出滂沱的泪水。", "unit": 285}
 {"codec": "cp932", "key": "word:s436:pc683", "line": 216, "pc": 683, "script_id": 436, "source": "word", "translation": "吉冈像个孩子一样，在白夜同学面前放声大哭。", "unit": 286}
 {"codec": "cp932", "key": "word:s436:pc685", "line": 217, "pc": 685, "script_id": 436, "source": "word", "translation": "吉冈：“请原谅我，凛音大人……请原谅呜哦哦哦！！”", "unit": 287}
-{"codec": "cp932", "key": "word:s436:pc691", "line": 218, "pc": 691, "script_id": 436, "source": "word", "translation": "凛音：“我不曾有不会原谅你的时候。”", "unit": 288}
+{"codec": "cp932", "key": "word:s436:pc691", "line": 218, "pc": 691, "script_id": 436, "source": "word", "translation": "凛音：“我从来没有不原谅你的时候。”", "unit": 288}
 {"codec": "cp932", "key": "word:s436:pc693", "line": 219, "pc": 693, "script_id": 436, "source": "word", "translation": "吉冈：“呜呜哦哦哦哦哦哦……凛音大人……！凛音大人啊啊啊！！”", "unit": 289}
 {"codec": "cp932", "key": "word:s436:pc695", "line": 220, "pc": 695, "script_id": 436, "source": "word", "translation": "吉冈把额头贴在地上蹭擦。", "unit": 290}
 {"codec": "cp932", "key": "word:s436:pc697", "line": 221, "pc": 697, "script_id": 436, "source": "word", "translation": "他流着泪不停地呼唤白夜同学的名字，", "unit": 291}
@@ -22672,7 +22672,7 @@
 {"codec": "cp932", "key": "word:s436:pc726", "line": 229, "pc": 726, "script_id": 436, "source": "word", "translation": "凛音：“我本想终结那个人的支配。”", "unit": 300}
 {"codec": "cp932", "key": "word:s436:pc729", "line": 230, "pc": 729, "script_id": 436, "source": "word", "translation": "凛音：“想让这地上的地狱就此终结……然后哪怕一点点……哪怕多一个人……都想……引向……”", "unit": 301}
 {"codec": "cp932", "key": "word:s436:pc731", "line": 231, "pc": 731, "script_id": 436, "source": "word", "translation": "低语时而沉低下去，传不到我的耳中。", "unit": 302}
-{"codec": "cp932", "key": "word:s436:pc734", "line": 232, "pc": 734, "script_id": 436, "source": "word", "translation": "凛音：“可那是我力所不及的行为。然后，我……造成了……许多……牺牲……”", "unit": 303}
+{"codec": "cp932", "key": "word:s436:pc734", "line": 232, "pc": 734, "script_id": 436, "source": "word", "translation": "凛音：“可那件事，超出了我的能力。然后，我……造成了……许多……牺牲……”", "unit": 303}
 {"codec": "cp932", "key": "word:s436:pc737", "line": 233, "pc": 737, "script_id": 436, "source": "word", "translation": "凛音：“我有引导他们的义务。”", "unit": 304}
 {"codec": "cp932", "key": "word:s436:pc743", "line": 234, "pc": 743, "script_id": 436, "source": "word", "translation": "凛音：“也希望你能来。”", "unit": 305}
 {"codec": "cp932", "key": "word:s436:pc746", "line": 235, "pc": 746, "script_id": 436, "source": "word", "translation": "凛音：“我，想哪怕多救一个人也好。”", "unit": 306}
@@ -22685,7 +22685,7 @@
 {"codec": "cp932", "key": "word:s436:pc767", "line": 242, "pc": 767, "script_id": 436, "source": "word", "translation": "白夜同学再次望向吉冈。", "unit": 313}
 {"codec": "cp932", "key": "word:s436:pc769", "line": 243, "pc": 769, "script_id": 436, "source": "word", "translation": "吉冈抬起脸。", "unit": 314}
 {"codec": "cp932", "key": "word:s436:pc771", "line": 243, "pc": 771, "script_id": 436, "source": "word", "translation": "吉冈的脸上，泪水鼻涕糊成了一片。", "unit": 315}
-{"codec": "cp932", "key": "word:s436:pc773", "line": 244, "pc": 773, "script_id": 436, "source": "word", "translation": "吉冈：“凛音大人……要为我……不，为在下……施行净化仪式吗……”", "unit": 316}
+{"codec": "cp932", "key": "word:s436:pc773", "line": 244, "pc": 773, "script_id": 436, "source": "word", "translation": "吉冈：“凛音大人……要对我……不，对我这卑微之人……施行净化仪式吗……”", "unit": 316}
 {"codec": "cp932", "key": "word:s436:pc776", "line": 245, "pc": 776, "script_id": 436, "source": "word", "translation": "凛音：“必要的是祈祷，还有不懈的净化努力。”", "unit": 317}
 {"codec": "cp932", "key": "word:s436:pc779", "line": 246, "pc": 779, "script_id": 436, "source": "word", "translation": "凛音：“你自身并没有罪。”", "unit": 318}
 {"codec": "cp932", "key": "word:s436:pc781", "line": 247, "pc": 781, "script_id": 436, "source": "word", "translation": "女生A：“凛音大人……”", "unit": 319}
@@ -22694,7 +22694,7 @@
 {"codec": "cp932", "key": "word:s436:pc787", "line": 249, "pc": 787, "script_id": 436, "source": "word", "translation": "围拢在白夜同学身边。", "unit": 322}
 {"codec": "cp932", "key": "word:s436:pc794", "line": 250, "pc": 794, "script_id": 436, "source": "word", "translation": "凛音：“……”", "unit": 323}
 {"codec": "cp932", "key": "word:s436:pc796", "line": 251, "pc": 796, "script_id": 436, "source": "word", "translation": "白夜同学瞥了我一眼。", "unit": 324}
-{"codec": "cp932", "key": "word:s436:pc798", "line": 251, "pc": 798, "script_id": 436, "source": "word", "translation": "总觉得……有什么像迷茫一样的掠过……是我的错觉吗？", "unit": 325}
+{"codec": "cp932", "key": "word:s436:pc798", "line": 251, "pc": 798, "script_id": 436, "source": "word", "translation": "我好像从她身上捕捉到了某种……近乎犹豫的东西……是错觉吗？", "unit": 325}
 {"codec": "cp932", "key": "word:s436:pc800", "line": 252, "pc": 800, "script_id": 436, "source": "word", "translation": "迷茫什么的……对白夜同学来说真是少见……", "unit": 326}
 {"codec": "cp932", "key": "word:s436:pc806", "line": 253, "pc": 806, "script_id": 436, "source": "word", "translation": "但仿佛是要斩断那份迷茫一般", "unit": 327}
 {"codec": "cp932", "key": "word:s436:pc808", "line": 253, "pc": 808, "script_id": 436, "source": "word", "translation": "白夜同学把脸转向聚集而来的学生们。", "unit": 328}
@@ -22781,7 +22781,7 @@
 {"codec": "cp932", "key": "word:s437:pc9", "line": 3, "pc": 9, "script_id": 437, "source": "word", "translation": "快点离开这里吧。既然洞窟和学园都是同样疯狂的世界，我就选择有叶在的那一边。", "unit": 4}
 {"codec": "cp932", "key": "word:s437:pc11", "line": 4, "pc": 11, "script_id": 437, "source": "word", "translation": "虽然恨不得立刻离开的冲动在驱使着我，", "unit": 5}
 {"codec": "cp932", "key": "word:s437:pc13", "line": 4, "pc": 13, "script_id": 437, "source": "word", "translation": "我碰了碰项圈。", "unit": 6}
-{"codec": "cp932", "key": "word:s437:pc15", "line": 5, "pc": 15, "script_id": 437, "source": "word", "translation": "可能的话，我想逐步废掉项圈的机能……", "unit": 7}
+{"codec": "cp932", "key": "word:s437:pc15", "line": 5, "pc": 15, "script_id": 437, "source": "word", "translation": "可能的话，我想让项圈的功能一点点失效……", "unit": 7}
 {"codec": "cp932", "key": "word:s437:pc17", "line": 6, "pc": 17, "script_id": 437, "source": "word", "translation": "这座洞窟的某处，一定有解开项圈的装置，", "unit": 8}
 {"codec": "cp932", "key": "word:s437:pc19", "line": 6, "pc": 19, "script_id": 437, "source": "word", "translation": "或是有掌握相关知识的人。", "unit": 9}
 {"codec": "cp932", "key": "word:s437:pc21", "line": 7, "pc": 21, "script_id": 437, "source": "word", "translation": "女生A：“您怎么了？”", "unit": 10}
@@ -22876,7 +22876,7 @@
 {"codec": "cp932", "key": "word:s437:pc216", "line": 72, "pc": 216, "script_id": 437, "source": "word", "translation": "我在洞窟中跑了起来。", "unit": 99}
 {"codec": "cp932", "key": "word:s437:pc220", "line": 73, "pc": 220, "script_id": 437, "source": "word", "translation": "哪怕只有一点也好，我想要独处的时间。", "unit": 100}
 {"codec": "cp932", "key": "word:s437:pc222", "line": 74, "pc": 222, "script_id": 437, "source": "word", "translation": "通过追踪我们，", "unit": 101}
-{"codec": "cp932", "key": "word:s437:pc224", "line": 74, "pc": 224, "script_id": 437, "source": "word", "translation": "合欢她们锁定了残党所在的位置。", "unit": 102}
+{"codec": "cp932", "key": "word:s437:pc224", "line": 74, "pc": 224, "script_id": 437, "source": "word", "translation": "合欢她们锁定了余党所在的位置。", "unit": 102}
 {"codec": "cp932", "key": "word:s437:pc226", "line": 75, "pc": 226, "script_id": 437, "source": "word", "translation": "恐怕就连放走白夜同学，", "unit": 103}
 {"codec": "cp932", "key": "word:s437:pc228", "line": 75, "pc": 228, "script_id": 437, "source": "word", "translation": "也是为了把白夜同学那边的人斩尽杀绝吧。", "unit": 104}
 {"codec": "cp932", "key": "word:s437:pc230", "line": 76, "pc": 230, "script_id": 437, "source": "word", "translation": "袭击随时都可能来。", "unit": 105}
@@ -22922,7 +22922,7 @@
 {"codec": "cp932", "key": "word:s437:pc319", "line": 108, "pc": 319, "script_id": 437, "source": "word", "translation": "原来如此，石川不是普通部员啊……", "unit": 145}
 {"codec": "cp932", "key": "word:s437:pc321", "line": 108, "pc": 321, "script_id": 437, "source": "word", "translation": "要说意外，倒也算意外。", "unit": 146}
 {"codec": "cp932", "key": "word:s437:pc323", "line": 109, "pc": 323, "script_id": 437, "source": "word", "translation": "石川好歹还保留着原本开朗的性格。", "unit": 147}
-{"codec": "cp932", "key": "word:s437:pc325", "line": 110, "pc": 325, "script_id": 437, "source": "word", "translation": "我还一直以为，要不是更……像那个女生那样打心底倾倒于白夜同学，他就会一直是普通部员。", "unit": 148}
+{"codec": "cp932", "key": "word:s437:pc325", "line": 110, "pc": 325, "script_id": 437, "source": "word", "translation": "我还一直以为，他要是没像那个女生那样，打心底里对白夜同学死心塌地，就只是个普通部员。", "unit": 148}
 {"codec": "cp932", "key": "word:s437:pc327", "line": 111, "pc": 327, "script_id": 437, "source": "word", "translation": "石川对我似乎有些放下戒心……", "unit": 149}
 {"codec": "cp932", "key": "word:s437:pc329", "line": 111, "pc": 329, "script_id": 437, "source": "word", "translation": "说不定……要是顺利的话……", "unit": 150}
 {"codec": "cp932", "key": "word:s437:pc331", "line": 112, "pc": 331, "script_id": 437, "source": "word", "translation": "不，这搞不好是最后的机会……", "unit": 151}
@@ -22971,7 +22971,7 @@
 {"codec": "cp932", "key": "word:s437:pc429", "line": 145, "pc": 429, "script_id": 437, "source": "word", "translation": "石川：“……我说，你也许已经不记得了，", "unit": 194}
 {"codec": "cp932", "key": "word:s437:pc431", "line": 145, "pc": 431, "script_id": 437, "source": "word", "translation": "你曾经帮过我们大忙。”", "unit": 195}
 {"codec": "cp932", "key": "word:s437:pc433", "line": 146, "pc": 433, "script_id": 437, "source": "word", "translation": "惠辅：“我？帮你们？”", "unit": 196}
-{"codec": "cp932", "key": "word:s437:pc435", "line": 147, "pc": 435, "script_id": 437, "source": "word", "translation": "石川：“嗯，我说的是社团的那帮人……嘛，其他那些家伙被你救下之后，也几乎都死了。”", "unit": 197}
+{"codec": "cp932", "key": "word:s437:pc435", "line": 147, "pc": 435, "script_id": 437, "source": "word", "translation": "石川：“嗯，我说的是社团的那帮人……不过，其他那些家伙被你救下之后，也几乎都死了。”", "unit": 197}
 {"codec": "cp932", "key": "word:s437:pc437", "line": 148, "pc": 437, "script_id": 437, "source": "word", "translation": "惠辅：“是吗……”", "unit": 198}
 {"codec": "cp932", "key": "word:s437:pc439", "line": 149, "pc": 439, "script_id": 437, "source": "word", "translation": "仿佛理所当然般脱口而出的“死”这个字，", "unit": 199}
 {"codec": "cp932", "key": "word:s437:pc441", "line": 149, "pc": 441, "script_id": 437, "source": "word", "translation": "沉沉地压在我胸口。", "unit": 200}
@@ -23024,7 +23024,7 @@
 {"codec": "cp932", "key": "word:s438:pc61", "line": 17, "pc": 61, "script_id": 438, "source": "word", "translation": "本应在门另一头的装置……", "unit": 20}
 {"codec": "cp932", "key": "word:s438:pc63", "line": 18, "pc": 63, "script_id": 438, "source": "word", "translation": "已经被彻底破坏了。", "unit": 21}
 {"codec": "cp932", "key": "word:s438:pc65", "line": 19, "pc": 65, "script_id": 438, "source": "word", "translation": "惠辅：“——”", "unit": 22}
-{"codec": "cp932", "key": "word:s438:pc67", "line": 20, "pc": 67, "script_id": 438, "source": "word", "translation": "呆立了一瞬之后，我立刻察觉，为之愕然。", "unit": 23}
+{"codec": "cp932", "key": "word:s438:pc67", "line": 20, "pc": 67, "script_id": 438, "source": "word", "translation": "呆立了一瞬，随即明白过来，愕然失色。", "unit": 23}
 {"codec": "cp932", "key": "word:s438:pc69", "line": 21, "pc": 69, "script_id": 438, "source": "word", "translation": "难道……已经……怎么会……！", "unit": 24}
 {"codec": "cp932", "key": "word:s438:pc71", "line": 22, "pc": 71, "script_id": 438, "source": "word", "translation": "——机会已所剩无几。", "unit": 25}
 {"codec": "cp932", "key": "word:s438:pc73", "line": 22, "pc": 73, "script_id": 438, "source": "word", "translation": "剩下的时间不多了。", "unit": 26}
@@ -23047,7 +23047,7 @@
 {"codec": "cp932", "key": "word:s438:pc107", "line": 34, "pc": 107, "script_id": 438, "source": "word", "translation": "可我，却完全没有察觉。", "unit": 43}
 {"codec": "cp932", "key": "word:s438:pc109", "line": 35, "pc": 109, "script_id": 438, "source": "word", "translation": "看不见的敌人悄无声息，毫无气息，", "unit": 44}
 {"codec": "cp932", "key": "word:s438:pc111", "line": 35, "pc": 111, "script_id": 438, "source": "word", "translation": "打倒石川，离开了这个房间。", "unit": 45}
-{"codec": "cp932", "key": "word:s438:pc113", "line": 36, "pc": 113, "script_id": 438, "source": "word", "translation": "洞窟之内，混乱与恐慌的态势不断加深。", "unit": 46}
+{"codec": "cp932", "key": "word:s438:pc113", "line": 36, "pc": 113, "script_id": 438, "source": "word", "translation": "洞窟里的混乱与恐慌愈演愈烈。", "unit": 46}
 {"codec": "cp932", "key": "word:s438:pc115", "line": 37, "pc": 115, "script_id": 438, "source": "word", "translation": "惨叫四起，没有一个人能应战。所有人都陷入了恐慌。", "unit": 47}
 {"codec": "cp932", "key": "word:s438:pc117", "line": 38, "pc": 117, "script_id": 438, "source": "word", "translation": "我把石川安置在洞窟角落，站起身来。", "unit": 48}
 {"codec": "cp932", "key": "word:s438:pc119", "line": 39, "pc": 119, "script_id": 438, "source": "word", "translation": "还在发什么呆。振作起来！", "unit": 49}
@@ -23090,7 +23090,7 @@
 {"codec": "cp932", "key": "word:s438:pc218", "line": 69, "pc": 218, "script_id": 438, "source": "word", "translation": "惠辅：“合欢！！”", "unit": 86}
 {"codec": "cp932", "key": "word:s438:pc221", "line": 70, "pc": 221, "script_id": 438, "source": "word", "translation": "合欢：“呵呵……”", "unit": 87}
 {"codec": "cp932", "key": "word:s438:pc223", "line": 71, "pc": 223, "script_id": 438, "source": "word", "translation": "合欢笑了。", "unit": 88}
-{"codec": "cp932", "key": "word:s438:pc226", "line": 72, "pc": 226, "script_id": 438, "source": "word", "translation": "合欢：“你已经充分理解了吧？这个世界哪里都不存在……你所期望的‘普通’这种东西。”", "unit": 89}
+{"codec": "cp932", "key": "word:s438:pc226", "line": 72, "pc": 226, "script_id": 438, "source": "word", "translation": "合欢：“你已经充分理解了吧？这个世界哪里都不存在……你所期望的那种‘普通’。”", "unit": 89}
 {"codec": "cp932", "key": "word:s438:pc228", "line": 73, "pc": 228, "script_id": 438, "source": "word", "translation": "仿佛哄劝离家出走的孩子般的口吻。", "unit": 90}
 {"codec": "cp932", "key": "word:s438:pc231", "line": 74, "pc": 231, "script_id": 438, "source": "word", "translation": "合欢：“好了，快回来吧。”", "unit": 91}
 {"codec": "cp932", "key": "word:s438:pc234", "line": 75, "pc": 234, "script_id": 438, "source": "word", "translation": "合欢：“别忘了带伴手礼哦。你应该明白的吧，就是那个女人。啊，真让人期待呢……要怎样玩弄她才好呢……”", "unit": 92}
