@@ -25290,7 +25290,7 @@
 {"codec": "cp932", "key": "word:s462:pc7", "line": 4, "pc": 7, "script_id": 462, "source": "word", "translation": "衣服也被人换上了新的。", "unit": 3}
 {"codec": "cp932", "key": "word:s462:pc9", "line": 5, "pc": 9, "script_id": 462, "source": "word", "translation": "……是叶帮我做的吧。", "unit": 4}
 {"codec": "cp932", "key": "word:s462:pc11", "line": 5, "pc": 11, "script_id": 462, "source": "word", "translation": "一直受着叶的照顾啊。", "unit": 5}
-{"codec": "cp932", "key": "word:s463:pc1", "line": 1, "pc": 1, "script_id": 463, "source": "word", "translation": "明明累得不行，眼睛却出奇地清醒，怎么也睡不着。", "unit": 0}
+{"codec": "cp932", "key": "word:s463:pc1", "line": 1, "pc": 1, "script_id": 463, "source": "word", "translation": "明明累得不行，头脑却出奇地清醒，怎么也睡不着。", "unit": 0}
 {"codec": "cp932", "key": "word:s463:pc3", "line": 1, "pc": 3, "script_id": 463, "source": "word", "translation": "叶一直陪着我。", "unit": 1}
 {"codec": "cp932", "key": "word:s463:pc5", "line": 2, "pc": 5, "script_id": 463, "source": "word", "translation": "两人手牵着手，背靠着墙，坐在教室的地板上。", "unit": 2}
 {"codec": "cp932", "key": "word:s463:pc8", "line": 3, "pc": 8, "script_id": 463, "source": "word", "translation": "惠辅：“——”", "unit": 3}
@@ -25524,7 +25524,7 @@
 {"codec": "cp932", "key": "word:s467:pc101", "line": 21, "pc": 101, "script_id": 467, "source": "word", "translation": "操控的机器人。”", "unit": 24}
 {"codec": "cp932", "key": "word:s467:pc104", "line": 22, "pc": 104, "script_id": 467, "source": "word", "translation": "合欢：“请你想想看。”", "unit": 25}
 {"codec": "cp932", "key": "word:s467:pc106", "line": 23, "pc": 106, "script_id": 467, "source": "word", "translation": "惠辅：“……”", "unit": 26}
-{"codec": "cp932", "key": "word:s467:pc108", "line": 24, "pc": 108, "script_id": 467, "source": "word", "translation": "从哪里开始的什么的……", "unit": 27}
+{"codec": "cp932", "key": "word:s467:pc108", "line": 24, "pc": 108, "script_id": 467, "source": "word", "translation": "从什么时候开始的，这种事……", "unit": 27}
 {"codec": "cp932", "key": "word:s467:pc110", "line": 25, "pc": 110, "script_id": 467, "source": "word", "translation": "……不，我明白。", "unit": 28}
 {"codec": "cp932", "key": "word:s467:pc112", "line": 26, "pc": 112, "script_id": 467, "source": "word", "translation": "身体动不了，但此刻彻底清醒过来，", "unit": 29}
 {"codec": "cp932", "key": "word:s467:pc114", "line": 26, "pc": 114, "script_id": 467, "source": "word", "translation": "便能明白自己一直以来的行为有多反常。", "unit": 30}
@@ -25567,7 +25567,7 @@
 {"codec": "cp932", "key": "word:s467:pc230", "line": 55, "pc": 230, "script_id": 467, "source": "word", "translation": "惠辅：“别耍我！！”", "unit": 67}
 {"codec": "cp932", "key": "word:s467:pc233", "line": 56, "pc": 233, "script_id": 467, "source": "word", "translation": "合欢：“呵呵……唔呵呵……呵、呵呵……嘻嘻……”", "unit": 68}
 {"codec": "cp932", "key": "word:s467:pc239", "line": 57, "pc": 239, "script_id": 467, "source": "word", "translation": "合欢：“啊——哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈！”", "unit": 69}
-{"codec": "cp932", "key": "word:s467:pc245", "line": 58, "pc": 245, "script_id": 467, "source": "word", "translation": "面对我的激愤，仿佛在说这事无聊透顶一般", "unit": 70}
+{"codec": "cp932", "key": "word:s467:pc245", "line": 58, "pc": 245, "script_id": 467, "source": "word", "translation": "面对我的激愤，仿佛在说这事无聊透顶一般，", "unit": 70}
 {"codec": "cp932", "key": "word:s467:pc247", "line": 58, "pc": 247, "script_id": 467, "source": "word", "translation": "合欢放声狂笑不止。", "unit": 71}
 {"codec": "cp932", "key": "word:s467:pc249", "line": 59, "pc": 249, "script_id": 467, "source": "word", "translation": "畜生……！要嘲弄我到什么地步才肯罢休。要把我当玩具到什么地步才肯罢休。", "unit": 72}
 {"codec": "cp932", "key": "word:s467:pc251", "line": 60, "pc": 251, "script_id": 467, "source": "word", "translation": "学园也好、我也好、叶也好、白夜同学也好、莳羽也好，", "unit": 73}
@@ -25591,7 +25591,7 @@
 {"codec": "cp932", "key": "word:s468:pc34", "line": 6, "pc": 34, "script_id": 468, "source": "word", "translation": "将叶的身子拉近，", "unit": 7}
 {"codec": "cp932", "key": "word:s468:pc36", "line": 6, "pc": 36, "script_id": 468, "source": "word", "translation": "在极近的距离直视叶的双眼。", "unit": 8}
 {"codec": "cp932", "key": "word:s468:pc38", "line": 7, "pc": 38, "script_id": 468, "source": "word", "translation": "为什么此前从没确认过。", "unit": 9}
-{"codec": "cp932", "key": "word:s468:pc40", "line": 7, "pc": 40, "script_id": 468, "source": "word", "translation": "是以为她的条件和我没什么两样吗？", "unit": 10}
+{"codec": "cp932", "key": "word:s468:pc40", "line": 7, "pc": 40, "script_id": 468, "source": "word", "translation": "是以为她的处境和我没什么两样吗？", "unit": 10}
 {"codec": "cp932", "key": "word:s468:pc43", "line": 8, "pc": 43, "script_id": 468, "source": "word", "translation": "惠辅：“你有记忆吧。”", "unit": 11}
 {"codec": "cp932", "key": "word:s468:pc49", "line": 9, "pc": 49, "script_id": 468, "source": "word", "translation": "叶：“……！”", "unit": 12}
 {"codec": "cp932", "key": "word:s468:pc51", "line": 10, "pc": 51, "script_id": 468, "source": "word", "translation": "叶轻轻倒吸了一口气。", "unit": 13}
@@ -25624,7 +25624,7 @@
 {"codec": "cp932", "key": "word:s468:pc130", "line": 31, "pc": 130, "script_id": 468, "source": "word", "translation": "惠辅：“没事，那里不用说了。”", "unit": 40}
 {"codec": "cp932", "key": "word:s468:pc136", "line": 32, "pc": 136, "script_id": 468, "source": "word", "translation": "叶：“小惠……！”", "unit": 41}
 {"codec": "cp932", "key": "word:s468:pc138", "line": 33, "pc": 138, "script_id": 468, "source": "word", "translation": "叶紧紧抱住我不放。", "unit": 42}
-{"codec": "cp932", "key": "word:s468:pc140", "line": 33, "pc": 140, "script_id": 468, "source": "word", "translation": "颤抖的手抓住我制服的胳膊。", "unit": 43}
+{"codec": "cp932", "key": "word:s468:pc140", "line": 33, "pc": 140, "script_id": 468, "source": "word", "translation": "颤抖的手抓住我制服的袖子。", "unit": 43}
 {"codec": "cp932", "key": "word:s468:pc143", "line": 34, "pc": 143, "script_id": 468, "source": "word", "translation": "叶：“小惠浑身是血……眼看就要死了，", "unit": 44}
 {"codec": "cp932", "key": "word:s468:pc145", "line": 34, "pc": 145, "script_id": 468, "source": "word", "translation": "我无论如何都想救小惠……！”", "unit": 45}
 {"codec": "cp932", "key": "word:s468:pc148", "line": 35, "pc": 148, "script_id": 468, "source": "word", "translation": "叶：“我求她……救救小惠。”", "unit": 46}
@@ -25878,7 +25878,7 @@
 {"codec": "cp932", "key": "word:s472:pc119", "line": 23, "pc": 119, "script_id": 472, "source": "word", "translation": "话虽如此，却不是令人安心的表情。", "unit": 28}
 {"codec": "cp932", "key": "word:s472:pc121", "line": 23, "pc": 121, "script_id": 472, "source": "word", "translation": "像在夸奖一条训练有素的狗……就是那种神情。", "unit": 29}
 {"codec": "cp932", "key": "word:s473:pc0", "line": 1, "pc": 0, "script_id": 473, "source": "word", "translation": "还没到绝望的时候。", "unit": 0}
-{"codec": "cp932", "key": "word:s473:pc2", "line": 2, "pc": 2, "script_id": 473, "source": "word", "translation": "想想办法……想到最后一刻为止……", "unit": 1}
+{"codec": "cp932", "key": "word:s473:pc2", "line": 2, "pc": 2, "script_id": 473, "source": "word", "translation": "想办法……想到最后一刻……", "unit": 1}
 {"codec": "cp932", "key": "word:s473:pc8", "line": 3, "pc": 8, "script_id": 473, "source": "word", "translation": "我和叶都累了。", "unit": 2}
 {"codec": "cp932", "key": "word:s473:pc10", "line": 4, "pc": 10, "script_id": 473, "source": "word", "translation": "没有要来接叶的迹象。", "unit": 3}
 {"codec": "cp932", "key": "word:s473:pc12", "line": 5, "pc": 12, "script_id": 473, "source": "word", "translation": "就这样两人盖着同一条毛毯睡了。", "unit": 4}
@@ -26066,7 +26066,7 @@
 {"codec": "cp932", "key": "word:s478:pc102", "line": 36, "pc": 102, "script_id": 478, "source": "word", "translation": "虽然是蠢货，但绝不会就这样收场。", "unit": 41}
 {"codec": "cp932", "key": "word:s478:pc104", "line": 36, "pc": 104, "script_id": 478, "source": "word", "translation": "必须去救叶，必须救叶……！！", "unit": 42}
 {"codec": "cp932", "key": "word:s478:pc107", "line": 37, "pc": 107, "script_id": 478, "source": "word", "translation": "合欢：“嘿、嘿哈……哈……哈啊……咔哈……！”", "unit": 43}
-{"codec": "cp932", "key": "word:s478:pc109", "line": 38, "pc": 109, "script_id": 478, "source": "word", "translation": "被解放出来的合欢，也还没有对我报复的余力。", "unit": 44}
+{"codec": "cp932", "key": "word:s478:pc109", "line": 38, "pc": 109, "script_id": 478, "source": "word", "translation": "被松开的合欢，也还没有对我报复的余力。", "unit": 44}
 {"codec": "cp932", "key": "word:s478:pc111", "line": 39, "pc": 111, "script_id": 478, "source": "word", "translation": "现在就是机会。就算是惯于暴力的人，", "unit": 45}
 {"codec": "cp932", "key": "word:s478:pc113", "line": 39, "pc": 113, "script_id": 478, "source": "word", "translation": "被逼到濒死的地步也不可能保持从容。", "unit": 46}
 {"codec": "cp932", "key": "word:s478:pc115", "line": 40, "pc": 115, "script_id": 478, "source": "word", "translation": "我再次骑到合欢身上。", "unit": 47}
