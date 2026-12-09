@@ -3437,16 +3437,29 @@ impl Engine {
             .unwrap_or_else(|| format!("s{script}"))
     }
 
-    /// 让指定任务在下一帧从目标标签继续执行。
-    /// 任务不存在时返回 `false`，标签不存在时返回 `rt.label` 错误。
-    pub fn go_task_to_label(
+    /// 是否有任务仍持有指定脚本文件的执行位；按路径末尾做 ASCII 大小写不敏感匹配。
+    pub fn script_running(&self, script_file: &str) -> bool {
+        let Some(vm) = self.vm.as_ref() else {
+            return false;
+        };
+        let script_file = script_file.to_ascii_lowercase();
+        vm.task_positions().iter().any(|(_, script, _)| {
+            vm.script_name(*script)
+                .replace('\\', "/")
+                .to_ascii_lowercase()
+                .ends_with(&script_file)
+        })
+    }
+
+    /// 在指定任务上无参数调用目标标签；任务不存在时返回 `false`。
+    pub fn call_task_at_label(
         &mut self,
         task: &str,
         label: &[u8],
     ) -> Result<bool, yu_rt::VmError> {
         self.vm
             .as_mut()
-            .map(|vm| vm.go_task_to_label(task, label))
+            .map(|vm| vm.call_task_at_label(task, label))
             .unwrap_or(Ok(false))
     }
 

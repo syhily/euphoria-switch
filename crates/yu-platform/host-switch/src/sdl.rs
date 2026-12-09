@@ -26,6 +26,7 @@ pub struct Display {
     scroll_repeat: Instant,
     scroll_release: Option<&'static str>,
     pointer_updated: Instant,
+    cancel_pending: bool,
 }
 
 impl Display {
@@ -47,6 +48,7 @@ impl Display {
             scroll_repeat: Instant::now(),
             scroll_release: None,
             pointer_updated: Instant::now(),
+            cancel_pending: false,
         })
     }
 
@@ -67,6 +69,9 @@ impl Display {
             x: 0.0,
             y: 0.0,
         }; 32];
+        if self.cancel_pending && !config_visible(engine) {
+            self.cancel_pending = false;
+        }
         let count = unsafe { yu_sdl_poll(self.ctx, events.as_mut_ptr(), events.len()) };
         for event in &events[..count] {
             match event.kind {
@@ -95,6 +100,18 @@ impl Display {
 
     fn handle_button(&mut self, code: u8, value: u8, engine: &mut Engine) {
         if value != 0 {
+            if config_visible(engine) {
+                if code == 2 {
+                    if !self.cancel_pending {
+                        self.cancel_pending = true;
+                        self.activate(HostAction::CloseConfig, engine);
+                    }
+                    return;
+                }
+                if code == 18 {
+                    return;
+                }
+            }
             if let Some(action) = host_action(code) {
                 self.activate(action, engine);
                 return;
@@ -106,7 +123,18 @@ impl Display {
     }
 
     fn activate(&mut self, action: HostAction, engine: &mut Engine) {
-        if let Err(error) = engine.go_task_to_label("es.IDBtnTask", action.label()) {
+        let title = engine.script_running("scenario_start.txt");
+        let task = if title {
+            "es.IDSubTask"
+        } else {
+            "es.IDBtnTask"
+        };
+        let label = if action == HostAction::Config && title {
+            action.title_label()
+        } else {
+            action.label()
+        };
+        if let Err(error) = engine.call_task_at_label(task, label) {
             log::warn!("游戏动作 {action:?} 执行失败: {error}");
         }
     }
@@ -149,6 +177,19 @@ impl Display {
             self.scroll_repeat = now + Duration::from_millis(180);
         }
     }
+}
+
+fn config_visible(engine: &Engine) -> bool {
+    engine.last_frame().is_some_and(|frame| {
+        frame.layers.iter().any(|layer| {
+            layer.visible
+                && layer
+                    .id
+                    .as_bytes()
+                    .windows(b"ES.CONFIG.".len())
+                    .any(|part| part == b"ES.CONFIG.")
+        })
+    })
 }
 
 impl Drop for Display {

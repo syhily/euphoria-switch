@@ -7544,10 +7544,14 @@ impl GfxState {
         // 存档槽复用,前一槽的 AKARUSA 链仍是后一槽 MERGE2 的源,必须保留
         // (`thumbnail_merge_chain_survives_cg_end_and_reused_tmp_layers`)。
         let frame_start = self.frame_start_seq;
+        let previous_len = self.image_log.len();
         self.image_log.retain(|i| {
             let touches = i.target.as_ref().is_none_or(|t| t != path) && i.source != *path;
             touches || i.seq >= frame_start
         });
+        if self.image_log.len() != previous_len {
+            self.rebuild_log_indices();
+        }
         self.ensure_parents(path);
         let layer = Layer {
             id: path.clone(),
@@ -10423,4 +10427,64 @@ fn text_layer_path(raw: &[u8]) -> LayerId {
         return LayerId::new(Vec::new());
     }
     crate::path::normalize(raw, None, raw.ends_with(b"/")).path
+}
+
+#[cfg(test)]
+mod snapshot_index_tests {
+    use super::*;
+    use yu_rt::tables::YscmTable;
+
+    fn state() -> GfxState {
+        let table = yu_format::yscm::CommandTable {
+            version: 495,
+            commands: Vec::new(),
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        };
+        let params = ParamTable::new(YscmTable::from_format(table).unwrap());
+        GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
+    }
+
+    fn snapshot_image_op(seq: u64, source: &LayerId, snapshot: CopyId) -> ImageOp {
+        ImageOp {
+            seq,
+            source: source.clone(),
+            source2: None,
+            source3: None,
+            target: None,
+            source_texture: Some(TextureRef::Snapshot(snapshot)),
+            target_base: None,
+            action: ImageAction::Merge,
+            set: None,
+            set2: None,
+            set_str: None,
+            sx: None,
+            sy: None,
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+            region_from_fixed: false,
+            alpha_aware: false,
+            source_alpha: 256,
+            target_alpha: 256,
+            resize_base: None,
+            status: OpStatus::Executable,
+        }
+    }
+
+    #[test]
+    fn create_image_rebuilds_snapshot_readers_after_pruning_old_layers() {
+        let mut state = state();
+        let path = LayerId::new(b"tmp".to_vec());
+        state.push_image_log(snapshot_image_op(571, &path, CopyId(551)));
+        state.push_image_log(snapshot_image_op(574, &path, CopyId(553)));
+        state.frame_start_seq = 1_000;
+
+        state.create_image(&path, TextureRef::SolidBlack1x1, None);
+
+        assert_eq!(state.snapshot_readers(), state.scan_snapshot_readers());
+        assert!(!state.snapshot_reads.contains_key(&CopyId(551)));
+        assert!(!state.snapshot_reads.contains_key(&CopyId(553)));
+    }
 }

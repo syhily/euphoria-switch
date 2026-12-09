@@ -155,27 +155,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    /// 宿主让指定任务执行一次 `GO` 跳转；任务不存在时不改变状态。
-    pub fn go_task_to_label(&mut self, task_id: &str, name: &[u8]) -> Result<bool, VmError> {
-        self.flush_exec_slot();
-        let Some(target) = self.find_label_target(name) else {
-            return Err(diag::fatal(
-                code::rt::LABEL,
-                Boundary::Script,
-                format!("宿主跳转标签不存在:{}", cp932_lossy(name)),
-            )
-            .into());
-        };
-        let Some(mut st) = self.exec.remove(task_id) else {
-            return Ok(false);
-        };
-        let from_pc = st.pc;
-        let result = self.go_to_target(&mut st, target, from_pc);
-        self.exec.insert(task_id.to_string(), st);
-        result?;
-        Ok(true)
-    }
-
     fn go_to_target(
         &mut self,
         st: &mut ExecState,
@@ -214,6 +193,49 @@ impl Vm {
             from_pc,
         )?;
         Ok(())
+    }
+
+    /// 在指定任务上执行一次无参数 `GOSUB`；任务不存在时不改变状态。
+    pub fn call_task_at_label(&mut self, task_id: &str, name: &[u8]) -> Result<bool, VmError> {
+        self.flush_exec_slot();
+        let Some(target) = self.find_label_target(name) else {
+            return Err(diag::fatal(
+                code::rt::LABEL,
+                Boundary::Script,
+                format!("宿主调用标签不存在:{}", cp932_lossy(name)),
+            )
+            .into());
+        };
+        let Some(mut st) = self.exec.remove(task_id) else {
+            return Ok(false);
+        };
+        let from_pc = st.pc;
+        let base_a = st.base_a;
+        let result = (|| {
+            if st.frames.len() > GOSUB_MAX_CALLS {
+                return Err(crate::task::nesting_error(
+                    "GOSUB",
+                    st.frames.len() - 1,
+                    GOSUB_MAX_CALLS,
+                )
+                .into());
+            }
+            let mut frame = GosubFrame::new(st.script_id, st.pc, st.base_a);
+            frame.if_depth = st.if_stack.len();
+            frame.loop_depth = st.loops.len();
+            st.frames.push(frame);
+            self.jump_to(
+                &mut st,
+                target.script_id,
+                target.pc,
+                base_a,
+                JumpKind::Gosub,
+                from_pc,
+            )
+        })();
+        self.exec.insert(task_id.to_string(), st);
+        result?;
+        Ok(true)
     }
 
     /// 条件窗口求值(`IF` / `ELSE` 共用策略)。

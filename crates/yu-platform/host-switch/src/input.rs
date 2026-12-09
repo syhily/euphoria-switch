@@ -28,6 +28,7 @@ pub(crate) enum HostAction {
     LoadMenu,
     Config,
     QuickSave,
+    CloseConfig,
 }
 
 impl HostAction {
@@ -35,8 +36,16 @@ impl HostAction {
         match self {
             Self::SaveMenu => b"ES.GAMEMAIN.BTN.SAVE.ON",
             Self::LoadMenu => b"ES.GAMEMAIN.BTN.LOAD.ON",
-            Self::Config => b"ES.GAMEMAIN.BTN.CONFIG.ON",
+            Self::Config => b"ES.GAMEMAIN.BTN.MENU.ON",
             Self::QuickSave => b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd",
+            Self::CloseConfig => b"ES.CONFIG.BTN.BACK.ON",
+        }
+    }
+
+    pub(crate) fn title_label(self) -> &'static [u8] {
+        match self {
+            Self::Config => b"ES.TITLE.BTN.CONFIG.ON",
+            _ => self.label(),
         }
     }
 }
@@ -133,10 +142,25 @@ mod tests {
         assert_eq!(host_action(19), Some(HostAction::QuickSave));
         assert_eq!(HostAction::SaveMenu.label(), b"ES.GAMEMAIN.BTN.SAVE.ON");
         assert_eq!(HostAction::LoadMenu.label(), b"ES.GAMEMAIN.BTN.LOAD.ON");
-        assert_eq!(HostAction::Config.label(), b"ES.GAMEMAIN.BTN.CONFIG.ON");
+        assert_eq!(
+            HostAction::Config.label(),
+            b"ES.GAMEMAIN.BTN.MENU.ON"
+        );
         assert_eq!(
             HostAction::QuickSave.label(),
             b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd"
+        );
+    }
+
+    #[test]
+    fn config_entry_and_cancel_use_page_specific_scripts() {
+        assert_eq!(
+            HostAction::Config.title_label(),
+            b"ES.TITLE.BTN.CONFIG.ON"
+        );
+        assert_eq!(
+            HostAction::CloseConfig.label(),
+            b"ES.CONFIG.BTN.BACK.ON"
         );
     }
 
