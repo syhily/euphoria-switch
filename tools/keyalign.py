@@ -78,6 +78,12 @@ def normalized_jp(text: str) -> str:
     return NON_WORD.sub("", ELLIPSIS.sub("…", body))
 
 
+def jp_skeleton(text: str) -> str:
+    """Keep kana and kanji so an echoed phrase is still distinguishable."""
+    body = strip_speaker_jp(text)
+    return re.sub(r"[^\u3040-\u30ff\u4e00-\u9fff]+", "", body)
+
+
 def load_rows() -> list[dict]:
     jp: dict[str, str] = {}
     order: list[str] = []
@@ -247,6 +253,29 @@ def duplicate_report(rows: list[dict]) -> list[dict]:
     return findings
 
 
+def prefix_report(rows: list[dict]) -> list[dict]:
+    """Catch a line that repeats the whole previous line, then continues."""
+    findings = []
+    for i in range(len(rows) - 1):
+        a, b = rows[i], rows[i + 1]
+        ca = NON_WORD.sub("", strip_speaker_zh(a["zh"]))
+        cb = NON_WORD.sub("", strip_speaker_zh(b["zh"]))
+        if len(ca) < 8 or not cb.startswith(ca):
+            continue
+        if jp_skeleton(a["jp"]) == jp_skeleton(b["jp"]):
+            continue
+        findings.append({
+            "kind": "repeated-prefix",
+            "key": a["key"],
+            "detail": f"下一条 {b['key']} 以本条整句开头，疑似重复拼接",
+            "jp": a["jp"],
+            "zh": a["zh"],
+            "other_jp": b["jp"],
+            "other_zh": b["zh"],
+        })
+    return findings
+
+
 def speaker_report(rows: list[dict]) -> list[dict]:
     counts: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     totals: collections.Counter = collections.Counter()
@@ -367,6 +396,7 @@ def main() -> int:
     findings += swap_report(model, rows, args.swap_margin)
     findings += shift_report(model, rows, args.own_cap, args.min_gain, args.window)
     findings += duplicate_report(rows)
+    findings += prefix_report(rows)
     findings += speaker_report(rows)
 
     by_kind = collections.Counter(f["kind"] for f in findings)
@@ -375,7 +405,8 @@ def main() -> int:
     lines = ["cross-key alignment report", f"lines={len(rows)}", ""]
     lines.append("counts: " + ", ".join(f"{k}={v}" for k, v in sorted(by_kind.items())))
     lines.append("")
-    for kind in ("speaker-swap", "swap", "neighbour-shift", "duplicate", "speaker"):
+    for kind in ("speaker-swap", "swap", "neighbour-shift", "duplicate",
+                 "repeated-prefix", "speaker"):
         group = [f for f in findings if f["kind"] == kind]
         if not group:
             continue
