@@ -32036,7 +32036,7 @@
 {"codec": "cp932", "key": "word:s533:pc81", "line": 18, "pc": 81, "script_id": 533, "source": "word", "translation": "我小跑着追上走在前面的老师。脚程相当……真快啊……", "unit": 18}
 {"codec": "cp932", "key": "word:s533:pc90", "line": 19, "pc": 90, "script_id": 533, "source": "word", "translation": "菜月：“太慢了哦。”", "unit": 19}
 {"codec": "cp932", "key": "word:s533:pc92", "line": 20, "pc": 92, "script_id": 533, "source": "word", "translation": "惠辅：“您……步速还挺快……我以为，是走得更悠闲的类型……”", "unit": 20}
-{"codec": "cp932", "key": "word:s533:pc98", "line": 21, "pc": 98, "script_id": 533, "source": "word", "translation": "菜月：“呵呵，是啊，会不会被人说有点意外呢？其实，我跑得也很快哦。”", "unit": 21}
+{"codec": "cp932", "key": "word:s533:pc98", "line": 21, "pc": 98, "script_id": 533, "source": "word", "translation": "菜月：“呵呵，是啊，会不会被人说有点意外呢？其实，我逃起命来脚也很快哦。”", "unit": 21}
 {"codec": "cp932", "key": "word:s533:pc100", "line": 22, "pc": 100, "script_id": 533, "source": "word", "translation": "惠辅：“净是意外的事。刚才放倒看守的那一下，究竟是怎么做到的……”", "unit": 22}
 {"codec": "cp932", "key": "word:s533:pc103", "line": 23, "pc": 103, "script_id": 533, "source": "word", "translation": "菜月：“唔……是啊……”", "unit": 23}
 {"codec": "cp932", "key": "word:s533:pc109", "line": 24, "pc": 109, "script_id": 533, "source": "word", "translation": "菜月：“我是英语教师呢。我想你应该知道。”", "unit": 24}
@@ -32321,7 +32321,7 @@
 {"codec": "cp932", "key": "word:s535:pc205", "line": 76, "pc": 205, "script_id": 535, "source": "word", "translation": "菜月：“呵呵，这么坦率，很好。”", "unit": 84}
 {"codec": "cp932", "key": "word:s535:pc207", "line": 77, "pc": 207, "script_id": 535, "source": "word", "translation": "老师笑了。我也一副真拿你没办法似的", "unit": 85}
 {"codec": "cp932", "key": "word:s535:pc209", "line": 77, "pc": 209, "script_id": 535, "source": "word", "translation": "耸了耸肩，然后回以笑容。", "unit": 86}
-{"codec": "cp932", "key": "word:s535:pc211", "line": 78, "pc": 211, "script_id": 535, "source": "word", "translation": "无论何时都在心里反复体会。老师还活着，真是太好了。", "unit": 87}
+{"codec": "cp932", "key": "word:s535:pc211", "line": 78, "pc": 211, "script_id": 535, "source": "word", "translation": "我无时无刻不在心里细细体会：老师还活着，真是太好了。", "unit": 87}
 {"codec": "cp932", "key": "word:s535:pc213", "line": 78, "pc": 213, "script_id": 535, "source": "word", "translation": "我想看着这个人的笑容活下去。", "unit": 88}
 {"codec": "cp932", "key": "word:s535:pc215", "line": 79, "pc": 215, "script_id": 535, "source": "word", "translation": "就这样望着老师的笑容，相互欢笑……太阳火热，海色澄澈，在这样的时光里，一切都渐渐变得无所谓了。", "unit": 89}
 {"codec": "cp932", "key": "word:s535:pc217", "line": 80, "pc": 217, "script_id": 535, "source": "word", "translation": "这样不也很好吗？", "unit": 90}
