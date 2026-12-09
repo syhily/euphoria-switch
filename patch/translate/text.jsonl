@@ -7818,7 +7818,7 @@
 {"codec": "cp932", "key": "word:s223:pc171", "line": 52, "pc": 171, "script_id": 223, "source": "word", "translation": "我在心里早已舔起了嘴唇。", "unit": 64}
 {"codec": "cp932", "key": "word:s223:pc173", "line": 52, "pc": 173, "script_id": 223, "source": "word", "translation": "打从心底为这残忍的解锁条件而欣喜的，", "unit": 65}
 {"codec": "cp932", "key": "word:s223:pc175", "line": 52, "pc": 175, "script_id": 223, "source": "word", "translation": "并不是杰基尔与海德般的“另一个我”。", "unit": 66}
-{"codec": "cp932", "key": "word:s223:pc177", "line": 53, "pc": 177, "script_id": 223, "source": "word", "translation": "毫无疑问，正是这个我自己。", "unit": 67}
+{"codec": "cp932", "key": "word:s223:pc177", "line": 53, "pc": 177, "script_id": 223, "source": "word", "translation": "毫无疑问，正是我自己。", "unit": 67}
 {"codec": "cp932", "key": "word:s223:pc179", "line": 54, "pc": 179, "script_id": 223, "source": "word", "translation": "啊，没事的。什么都不必担心。", "unit": 68}
 {"codec": "cp932", "key": "word:s223:pc181", "line": 55, "pc": 181, "script_id": 223, "source": "word", "translation": "正如你和我的愿望，", "unit": 69}
 {"codec": "cp932", "key": "word:s223:pc183", "line": 55, "pc": 183, "script_id": 223, "source": "word", "translation": "我会毫不犹豫、万无一失地贯彻到底。", "unit": 70}
@@ -7962,7 +7962,7 @@
 {"codec": "cp932", "key": "word:s225:pc90", "line": 30, "pc": 90, "script_id": 225, "source": "word", "translation": "看得见雪白闪亮的牙齿，和红润濡湿的舌头。", "unit": 31}
 {"codec": "cp932", "key": "word:s225:pc93", "line": 31, "pc": 93, "script_id": 225, "source": "word", "translation": "合欢：“刷得干干净净了哦。”", "unit": 32}
 {"codec": "cp932", "key": "word:s225:pc100", "line": 32, "pc": 100, "script_id": 225, "source": "word", "translation": "合欢：“所以，吻我。”", "unit": 33}
-{"codec": "cp932", "key": "word:s225:pc102", "line": 33, "pc": 102, "script_id": 225, "source": "word", "translation": "惠辅：“为什么我非得吻你不可。”", "unit": 34}
+{"codec": "cp932", "key": "word:s225:pc102", "line": 33, "pc": 102, "script_id": 225, "source": "word", "translation": "惠辅：“为什么我非得吻你不可？”", "unit": 34}
 {"codec": "cp932", "key": "word:s225:pc108", "line": 34, "pc": 108, "script_id": 225, "source": "word", "translation": "合欢：“可是你……好厉害。”", "unit": 35}
 {"codec": "cp932", "key": "word:s225:pc110", "line": 35, "pc": 110, "script_id": 225, "source": "word", "translation": "合欢用仿佛发着高热般迷醉的视线望着我。", "unit": 36}
 {"codec": "cp932", "key": "word:s225:pc112", "line": 36, "pc": 112, "script_id": 225, "source": "word", "translation": "惠辅：“……你疯了吗？", "unit": 37}
@@ -8126,7 +8126,7 @@
 {"codec": "cp932", "key": "word:s227:pc227", "line": 78, "pc": 227, "script_id": 227, "source": "word", "translation": "这种局面我已经受够了。", "unit": 83}
 {"codec": "cp932", "key": "word:s227:pc229", "line": 79, "pc": 229, "script_id": 227, "source": "word", "translation": "我想要更多……", "unit": 84}
 {"codec": "cp932", "key": "word:s227:pc235", "line": 80, "pc": 235, "script_id": 227, "source": "word", "translation": "更多……", "unit": 85}
-{"codec": "cp932", "key": "word:s227:pc237", "line": 81, "pc": 237, "script_id": 227, "source": "word", "translation": "我把目光从合欢身上移开，寻找那道渴求的身影。", "unit": 86}
+{"codec": "cp932", "key": "word:s227:pc237", "line": 81, "pc": 237, "script_id": 227, "source": "word", "translation": "我把目光从合欢身上移开，寻找我所渴求的身影。", "unit": 86}
 {"codec": "cp932", "key": "word:s227:pc246", "line": 82, "pc": 246, "script_id": 227, "source": "word", "translation": "啊——在。", "unit": 87}
 {"codec": "cp932", "key": "word:s227:pc249", "line": 83, "pc": 249, "script_id": 227, "source": "word", "translation": "惠辅：“……叶。”", "unit": 88}
 {"codec": "cp932", "key": "word:s227:pc254", "line": 84, "pc": 254, "script_id": 227, "source": "word", "translation": "于是，我唤出了心中渴求的那个名字。", "unit": 89}
@@ -8183,7 +8183,7 @@
 {"codec": "cp932", "key": "word:s227:pc435", "line": 131, "pc": 435, "script_id": 227, "source": "word", "translation": "没问题的。", "unit": 140}
 {"codec": "cp932", "key": "word:s227:pc437", "line": 132, "pc": 437, "script_id": 227, "source": "word", "translation": "我没问题。", "unit": 141}
 {"codec": "cp932", "key": "word:s227:pc439", "line": 133, "pc": 439, "script_id": 227, "source": "word", "translation": "什么也得不到。什么也……不会失去。", "unit": 142}
-{"codec": "cp932", "key": "word:s227:pc441", "line": 134, "pc": 441, "script_id": 227, "source": "word", "translation": "就在这无菌室的白色牢狱里，只管享受贪食的肉体欢愉，回到地上之后，忘掉一切活下去。", "unit": 143}
+{"codec": "cp932", "key": "word:s227:pc441", "line": 134, "pc": 441, "script_id": 227, "source": "word", "translation": "就在这无菌室的白色牢狱里，只管贪享肉体的欢愉，回到地上之后，忘掉一切活下去。", "unit": 143}
 {"codec": "cp932", "key": "word:s228:pc3", "line": 1, "pc": 3, "script_id": 228, "source": "word", "translation": "傍晚的走廊上，我和叶两人并肩走着。", "unit": 0}
 {"codec": "cp932", "key": "word:s228:pc5", "line": 2, "pc": 5, "script_id": 228, "source": "word", "translation": "再平常不过的时光。", "unit": 1}
 {"codec": "cp932", "key": "word:s228:pc7", "line": 3, "pc": 7, "script_id": 228, "source": "word", "translation": "社团活动结束后，和叶一起回家。", "unit": 2}
