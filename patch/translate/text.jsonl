@@ -33889,7 +33889,7 @@
 {"codec": "cp932", "key": "word:s558:pc186", "line": 69, "pc": 186, "script_id": 558, "source": "word", "translation": "即便如此，那也是人的手。", "unit": 77}
 {"codec": "cp932", "key": "word:s558:pc188", "line": 70, "pc": 188, "script_id": 558, "source": "word", "translation": "温柔的手从背后抱住了我。无数黑色的婴儿之手仿佛避让身后之人似的，从我身上退开。得救了……是救命恩人……", "unit": 78}
 {"codec": "cp932", "key": "word:s558:pc190", "line": 71, "pc": 190, "script_id": 558, "source": "word", "translation": "惠辅：“叶……”", "unit": 79}
-{"codec": "cp932", "key": "word:s558:pc192", "line": 72, "pc": 192, "script_id": 558, "source": "word", "translation": "我一边哭，一边呼唤着从背后抱住我的人的名字。是叶。觉得哪里不对的我想错了。不会错。这是叶。独一无二的……珍贵的叶。", "unit": 80}
+{"codec": "cp932", "key": "word:s558:pc192", "line": 72, "pc": 192, "script_id": 558, "source": "word", "translation": "我一边哭，一边呼唤着从背后抱住我的人的名字。是叶。觉得她哪里不对，是我错了。不会错。这是叶。独一无二的……珍贵的叶。", "unit": 80}
 {"codec": "cp932", "key": "word:s558:pc195", "line": 73, "pc": 195, "script_id": 558, "source": "word", "translation": "叶：“也会同样好好地疼爱你哦。", "unit": 81}
 {"codec": "cp932", "key": "word:s558:pc197", "line": 73, "pc": 197, "script_id": 558, "source": "word", "translation": "会多多地疼爱你。”", "unit": 82}
 {"codec": "cp932", "key": "word:s558:pc199", "line": 74, "pc": 199, "script_id": 558, "source": "word", "translation": "温柔的声音如丝绵般将我整个人包裹起来。感到被恐惧冻僵的脑髓正渐渐融化……", "unit": 83}
@@ -34149,7 +34149,7 @@
 {"codec": "cp932", "key": "word:s561:pc198", "line": 56, "pc": 198, "script_id": 561, "source": "word", "translation": "叶：“温柔、内心坚强，却又只是个普通的女孩子，", "unit": 66}
 {"codec": "cp932", "key": "word:s561:pc200", "line": 56, "pc": 200, "script_id": 561, "source": "word", "translation": "承受不住极限状态……”", "unit": 67}
 {"codec": "cp932", "key": "word:s561:pc203", "line": 57, "pc": 203, "script_id": 561, "source": "word", "translation": "叶：“只爱着你一个人的、温柔又可爱的女孩子。”", "unit": 68}
-{"codec": "cp932", "key": "word:s561:pc209", "line": 58, "pc": 209, "script_id": 561, "source": "word", "translation": "叶：“嘛，不过只是演出来的而已。”", "unit": 69}
+{"codec": "cp932", "key": "word:s561:pc209", "line": 58, "pc": 209, "script_id": 561, "source": "word", "translation": "叶：“不过，也只是演出来的而已。”", "unit": 69}
 {"codec": "cp932", "key": "word:s561:pc215", "line": 59, "pc": 215, "script_id": 561, "source": "word", "translation": "叶：“因为那是我和那孩子的约定。要正大光明哦。”", "unit": 70}
 {"codec": "cp932", "key": "word:s561:pc217", "line": 60, "pc": 217, "script_id": 561, "source": "word", "translation": "惠辅：“叶！！！‘那孩子’是谁？！难道……”", "unit": 71}
 {"codec": "cp932", "key": "word:s561:pc223", "line": 61, "pc": 223, "script_id": 561, "source": "word", "translation": "叶：“……”", "unit": 72}
