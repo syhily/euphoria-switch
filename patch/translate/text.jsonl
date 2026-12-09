@@ -2396,11 +2396,11 @@
 {"codec": "cp932", "key": "word:s179:pc48", "line": 17, "pc": 48, "script_id": 179, "source": "word", "translation": "惠辅：“……”", "unit": 19}
 {"codec": "cp932", "key": "word:s179:pc50", "line": 18, "pc": 50, "script_id": 179, "source": "word", "translation": "最坏的猜想应验了。", "unit": 20}
 {"codec": "cp932", "key": "word:s179:pc52", "line": 18, "pc": 52, "script_id": 179, "source": "word", "translation": "冷汗顺着全身往下淌。", "unit": 21}
-{"codec": "cp932", "key": "word:s179:pc55", "line": 19, "pc": 55, "script_id": 179, "source": "word", "translation": "合成声：“作为人质的对象者虽被判定游戏结束，玩家的游戏仍将继续进行。”", "unit": 22}
+{"codec": "cp932", "key": "word:s179:pc55", "line": 19, "pc": 55, "script_id": 179, "source": "word", "translation": "合成声：“作为人质的目标对象虽被判定游戏结束，玩家的游戏仍将继续进行。”", "unit": 22}
 {"codec": "cp932", "key": "word:s179:pc57", "line": 20, "pc": 57, "script_id": 179, "source": "word", "translation": "怎么会……为什么……这么……单方面……", "unit": 23}
 {"codec": "cp932", "key": "word:s179:pc59", "line": 21, "pc": 59, "script_id": 179, "source": "word", "translation": "就算人质死了……", "unit": 24}
 {"codec": "cp932", "key": "word:s179:pc61", "line": 21, "pc": 61, "script_id": 179, "source": "word", "translation": "也只有我……能活下来……吗？", "unit": 25}
-{"codec": "cp932", "key": "word:s179:pc64", "line": 22, "pc": 64, "script_id": 179, "source": "word", "translation": "合成声：“回合1：对象者：葵菜月。”", "unit": 26}
+{"codec": "cp932", "key": "word:s179:pc64", "line": 22, "pc": 64, "script_id": 179, "source": "word", "translation": "合成声：“回合1：目标对象：葵菜月。”", "unit": 26}
 {"codec": "cp932", "key": "word:s179:pc104", "line": 23, "pc": 104, "script_id": 179, "source": "word", "translation": "老师？！是老师吗！！", "unit": 27}
 {"codec": "cp932", "key": "word:s179:pc106", "line": 24, "pc": 106, "script_id": 179, "source": "word", "translation": "冷汗唰地流下后背。可能会死的。", "unit": 28}
 {"codec": "cp932", "key": "word:s179:pc108", "line": 24, "pc": 108, "script_id": 179, "source": "word", "translation": "老师会。", "unit": 29}
@@ -2439,7 +2439,7 @@
 {"codec": "cp932", "key": "word:s179:pc205", "line": 48, "pc": 205, "script_id": 179, "source": "word", "translation": "叫声几乎要冲破喉咙，迸发而出。", "unit": 62}
 {"codec": "cp932", "key": "word:s179:pc207", "line": 49, "pc": 207, "script_id": 179, "source": "word", "translation": "惠辅：“可恶啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 63}
 {"codec": "cp932", "key": "word:s179:pc210", "line": 50, "pc": 210, "script_id": 179, "source": "word", "translation": "合成声：“重复一遍。”", "unit": 64}
-{"codec": "cp932", "key": "word:s179:pc213", "line": 51, "pc": 213, "script_id": 179, "source": "word", "translation": "合成声：“回合1：对象者：葵菜月。”", "unit": 65}
+{"codec": "cp932", "key": "word:s179:pc213", "line": 51, "pc": 213, "script_id": 179, "source": "word", "translation": "合成声：“回合1：目标对象：葵菜月。”", "unit": 65}
 {"codec": "cp932", "key": "word:s179:pc216", "line": 52, "pc": 216, "script_id": 179, "source": "word", "translation": "合成声：“救出条件。”", "unit": 66}
 {"codec": "cp932", "key": "word:s179:pc219", "line": 53, "pc": 219, "script_id": 179, "source": "word", "translation": "合成声：“在一定时间内持续操作手动调整杆。另外，调整杆上设有阻止救出的机关。”", "unit": 67}
 {"codec": "cp932", "key": "word:s179:pc221", "line": 54, "pc": 221, "script_id": 179, "source": "word", "translation": "调整杆？！在哪里？！", "unit": 68}
@@ -2595,7 +2595,7 @@
 {"codec": "cp932", "key": "word:s180:pc201", "line": 67, "pc": 201, "script_id": 180, "source": "word", "translation": "没有什么比刚松了口气以为结束了，下一刻却被告知还没结束更难受的了。", "unit": 74}
 {"codec": "cp932", "key": "word:s180:pc203", "line": 68, "pc": 203, "script_id": 180, "source": "word", "translation": "力气正从全身流失。", "unit": 75}
 {"codec": "cp932", "key": "word:s180:pc211", "line": 69, "pc": 211, "script_id": 180, "source": "word", "translation": "合成声：“规定时间已结束。”", "unit": 76}
-{"codec": "cp932", "key": "word:s180:pc214", "line": 70, "pc": 214, "script_id": 180, "source": "word", "translation": "合成声：“对象者：死亡。”", "unit": 77}
+{"codec": "cp932", "key": "word:s180:pc214", "line": 70, "pc": 214, "script_id": 180, "source": "word", "translation": "合成声：“目标对象：死亡。”", "unit": 77}
 {"codec": "cp932", "key": "word:s180:pc216", "line": 71, "pc": 216, "script_id": 180, "source": "word", "translation": "“声音”平淡地宣告着无情的结果。", "unit": 78}
 {"codec": "cp932", "key": "word:s180:pc219", "line": 72, "pc": 219, "script_id": 180, "source": "word", "translation": "合成声：“真遗憾呢。下次请加油。”", "unit": 79}
 {"codec": "cp932", "key": "word:s180:pc221", "line": 73, "pc": 221, "script_id": 180, "source": "word", "translation": "我从这毫无个性、无机质的“声音”中感到了深不见底的恶意。", "unit": 80}
@@ -2612,21 +2612,21 @@
 {"codec": "cp932", "key": "word:s180:pc250", "line": 82, "pc": 250, "script_id": 180, "source": "word", "translation": "合成声：“回合2。”", "unit": 91}
 {"codec": "cp932", "key": "word:s180:pc254", "line": 83, "pc": 254, "script_id": 180, "source": "word", "translation": "合成声：“门将打开。”", "unit": 92}
 {"codec": "cp932", "key": "word:s180:pc256", "line": 84, "pc": 256, "script_id": 180, "source": "word", "translation": "诶？", "unit": 93}
-{"codec": "cp932", "key": "word:s180:pc258", "line": 85, "pc": 258, "script_id": 180, "source": "word", "translation": "对象者的名字呢？救出条件呢？", "unit": 94}
+{"codec": "cp932", "key": "word:s180:pc258", "line": 85, "pc": 258, "script_id": 180, "source": "word", "translation": "目标对象的名字呢？救出条件呢？", "unit": 94}
 {"codec": "cp932", "key": "word:s180:pc261", "line": 86, "pc": 261, "script_id": 180, "source": "word", "translation": "门上的传感器仿佛在嘲笑不知所措的我般起了反应。门开了。", "unit": 95}
 {"codec": "cp932", "key": "word:s181:pc3", "line": 1, "pc": 3, "script_id": 181, "source": "word", "translation": "咻——", "unit": 0}
 {"codec": "cp932", "key": "word:s181:pc10", "line": 2, "pc": 10, "script_id": 181, "source": "word", "translation": "咚！", "unit": 1}
 {"codec": "cp932", "key": "word:s181:pc13", "line": 3, "pc": 13, "script_id": 181, "source": "word", "translation": "惠辅：“呃！！！”", "unit": 2}
 {"codec": "cp932", "key": "word:s181:pc15", "line": 4, "pc": 15, "script_id": 181, "source": "word", "translation": "面对眼前的景象，我发出了不成声的喊叫。", "unit": 3}
 {"codec": "cp932", "key": "word:s181:pc17", "line": 5, "pc": 17, "script_id": 181, "source": "word", "translation": "看到了合欢被钉上刑架、当作飞刀靶子的身影。", "unit": 4}
-{"codec": "cp932", "key": "word:s181:pc20", "line": 6, "pc": 20, "script_id": 181, "source": "word", "translation": "合成声：“回合2：对象者：真中合欢。”", "unit": 5}
+{"codec": "cp932", "key": "word:s181:pc20", "line": 6, "pc": 20, "script_id": 181, "source": "word", "translation": "合成声：“回合2：目标对象：真中合欢。”", "unit": 5}
 {"codec": "cp932", "key": "word:s181:pc22", "line": 7, "pc": 22, "script_id": 181, "source": "word", "translation": "这种事，我当然知道！", "unit": 6}
 {"codec": "cp932", "key": "word:s181:pc24", "line": 7, "pc": 24, "script_id": 181, "source": "word", "translation": "她就在我眼前被钉在刑架上啊？！！", "unit": 7}
 {"codec": "cp932", "key": "word:s181:pc27", "line": 8, "pc": 27, "script_id": 181, "source": "word", "translation": "合欢：“惠辅！！”", "unit": 8}
 {"codec": "cp932", "key": "word:s181:pc29", "line": 9, "pc": 29, "script_id": 181, "source": "word", "translation": "合欢的声音也透着孤注一掷的紧迫。", "unit": 9}
 {"codec": "cp932", "key": "word:s181:pc31", "line": 9, "pc": 31, "script_id": 181, "source": "word", "translation": "她朝我露出一张从未见过的紧张面孔。", "unit": 10}
 {"codec": "cp932", "key": "word:s181:pc34", "line": 10, "pc": 34, "script_id": 181, "source": "word", "translation": "合成声：“救出条件。”", "unit": 11}
-{"codec": "cp932", "key": "word:s181:pc37", "line": 11, "pc": 37, "script_id": 181, "source": "word", "translation": "合成声：“须将飞刀自动射出装置的启动开关切换为OFF。开关设置在对象者的上方。”", "unit": 12}
+{"codec": "cp932", "key": "word:s181:pc37", "line": 11, "pc": 37, "script_id": 181, "source": "word", "translation": "合成声：“须将飞刀自动射出装置的启动开关切换为OFF。开关设置在目标对象的上方。”", "unit": 12}
 {"codec": "cp932", "key": "word:s181:pc39", "line": 12, "pc": 39, "script_id": 181, "source": "word", "translation": "“声音”的条件一传进耳朵，", "unit": 13}
 {"codec": "cp932", "key": "word:s181:pc41", "line": 12, "pc": 41, "script_id": 181, "source": "word", "translation": "我刷地把视线投向合欢的上方。", "unit": 14}
 {"codec": "cp932", "key": "word:s181:pc43", "line": 13, "pc": 43, "script_id": 181, "source": "word", "translation": "找到了！在被钉作靶子的合欢身体正上方，赫然设置着一个街机游戏里常见的巨大开关。", "unit": 15}
@@ -2988,10 +2988,10 @@
 {"codec": "cp932", "key": "word:s182:pc513", "line": 135, "pc": 513, "script_id": 182, "source": "word", "translation": "通过这个游戏。", "unit": 160}
 {"codec": "cp932", "key": "word:s182:pc520", "line": 136, "pc": 520, "script_id": 182, "source": "word", "translation": "我站在门前。", "unit": 161}
 {"codec": "cp932", "key": "word:s182:pc523", "line": 137, "pc": 523, "script_id": 182, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 162}
-{"codec": "cp932", "key": "word:s182:pc527", "line": 138, "pc": 527, "script_id": 182, "source": "word", "translation": "合成声：“回合3：对象者：白夜凛音。”", "unit": 163}
+{"codec": "cp932", "key": "word:s182:pc527", "line": 138, "pc": 527, "script_id": 182, "source": "word", "translation": "合成声：“回合3：目标对象：白夜凛音。”", "unit": 163}
 {"codec": "cp932", "key": "word:s182:pc530", "line": 139, "pc": 530, "script_id": 182, "source": "word", "translation": "合成声：“救出条件。”", "unit": 164}
 {"codec": "cp932", "key": "word:s182:pc533", "line": 140, "pc": 533, "script_id": 182, "source": "word", "translation": "合成声：“须将装置附带绳子的标记拉至蓝线处。”", "unit": 165}
-{"codec": "cp932", "key": "word:s182:pc536", "line": 141, "pc": 536, "script_id": 182, "source": "word", "translation": "合成声：“另外，禁止直接触碰绳子以外的装置部分及对象者。”", "unit": 166}
+{"codec": "cp932", "key": "word:s182:pc536", "line": 141, "pc": 536, "script_id": 182, "source": "word", "translation": "合成声：“另外，禁止直接触碰绳子以外的装置部分及目标对象。”", "unit": 166}
 {"codec": "cp932", "key": "word:s182:pc539", "line": 142, "pc": 539, "script_id": 182, "source": "word", "translation": "合成声：“此外，标记若低于红线，救出即告失败。”", "unit": 167}
 {"codec": "cp932", "key": "word:s182:pc548", "line": 143, "pc": 548, "script_id": 182, "source": "word", "translation": "合欢：“呐。”", "unit": 168}
 {"codec": "cp932", "key": "word:s182:pc551", "line": 144, "pc": 551, "script_id": 182, "source": "word", "translation": "合欢：“白夜同学你也无论如何都想救吗？就像想救我一样。”", "unit": 169}
@@ -3271,7 +3271,7 @@
 {"codec": "cp932", "key": "word:s183:pc897", "line": 197, "pc": 897, "script_id": 183, "source": "word", "translation": "惠辅：“呜——”", "unit": 263}
 {"codec": "cp932", "key": "word:s183:pc899", "line": 198, "pc": 899, "script_id": 183, "source": "word", "translation": "从滚落的黑色物体上，慢慢渗出红色的……红色的……液体……是血……在白色的地板上漫开……", "unit": 264}
 {"codec": "cp932", "key": "word:s183:pc902", "line": 199, "pc": 902, "script_id": 183, "source": "word", "translation": "惠辅：“啊啊啊啊啊啊啊啊啊啊啊啊啊啊！！呜哇啊啊啊啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 265}
-{"codec": "cp932", "key": "word:s183:pc905", "line": 200, "pc": 905, "script_id": 183, "source": "word", "translation": "合成声：“对象者：死亡。”", "unit": 266}
+{"codec": "cp932", "key": "word:s183:pc905", "line": 200, "pc": 905, "script_id": 183, "source": "word", "translation": "合成声：“目标对象：死亡。”", "unit": 266}
 {"codec": "cp932", "key": "word:s183:pc907", "line": 201, "pc": 907, "script_id": 183, "source": "word", "translation": "死了！害死了！！", "unit": 267}
 {"codec": "cp932", "key": "word:s183:pc909", "line": 201, "pc": 909, "script_id": 183, "source": "word", "translation": "！！！", "unit": 268}
 {"codec": "cp932", "key": "word:s183:pc911", "line": 201, "pc": 911, "script_id": 183, "source": "word", "translation": "！！！", "unit": 269}
@@ -3304,7 +3304,7 @@
 {"codec": "cp932", "key": "word:s183:pc991", "line": 223, "pc": 991, "script_id": 183, "source": "word", "translation": "惠辅：“……走就是了。”", "unit": 296}
 {"codec": "cp932", "key": "word:s183:pc994", "line": 224, "pc": 994, "script_id": 183, "source": "word", "translation": "……对不起……", "unit": 297}
 {"codec": "cp932", "key": "word:s183:pc1002", "line": 225, "pc": 1002, "script_id": 183, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 298}
-{"codec": "cp932", "key": "word:s183:pc1006", "line": 226, "pc": 1006, "script_id": 183, "source": "word", "translation": "合成声：“回合4：对象者：帆刈叶。”", "unit": 299}
+{"codec": "cp932", "key": "word:s183:pc1006", "line": 226, "pc": 1006, "script_id": 183, "source": "word", "translation": "合成声：“回合4：目标对象：帆刈叶。”", "unit": 299}
 {"codec": "cp932", "key": "word:s183:pc1008", "line": 227, "pc": 1008, "script_id": 183, "source": "word", "translation": "……来了。接下来轮到叶了。", "unit": 300}
 {"codec": "cp932", "key": "word:s183:pc1010", "line": 228, "pc": 1010, "script_id": 183, "source": "word", "translation": "前所未有的紧张感朝我全身袭来。", "unit": 301}
 {"codec": "cp932", "key": "word:s183:pc1012", "line": 228, "pc": 1012, "script_id": 183, "source": "word", "translation": "绝对要救她。", "unit": 302}
@@ -3342,9 +3342,9 @@
 {"codec": "cp932", "key": "word:s184:pc2", "line": 1, "pc": 2, "script_id": 184, "source": "word", "translation": "惠辅：“叶！！”", "unit": 0}
 {"codec": "cp932", "key": "word:s184:pc4", "line": 2, "pc": 4, "script_id": 184, "source": "word", "translation": "叶坐在放在地板上的透明箱子里。", "unit": 1}
 {"codec": "cp932", "key": "word:s184:pc7", "line": 3, "pc": 7, "script_id": 184, "source": "word", "translation": "合成声：“已确认玩家。游戏开始。”", "unit": 2}
-{"codec": "cp932", "key": "word:s184:pc10", "line": 4, "pc": 10, "script_id": 184, "source": "word", "translation": "合成声：“请玩家解除对象者身旁的炸弹。”", "unit": 3}
+{"codec": "cp932", "key": "word:s184:pc10", "line": 4, "pc": 10, "script_id": 184, "source": "word", "translation": "合成声：“请玩家解除目标对象身旁的炸弹。”", "unit": 3}
 {"codec": "cp932", "key": "word:s184:pc13", "line": 5, "pc": 13, "script_id": 184, "source": "word", "translation": "合成声：“解除方法有A和B两种。请玩家依自由意志选择。”", "unit": 4}
-{"codec": "cp932", "key": "word:s184:pc16", "line": 6, "pc": 16, "script_id": 184, "source": "word", "translation": "合成声：“救出法B的指定物，请放入对象者身旁的圆筒容器中。”", "unit": 5}
+{"codec": "cp932", "key": "word:s184:pc16", "line": 6, "pc": 16, "script_id": 184, "source": "word", "translation": "合成声：“救出法B的指定物，请放入目标对象身旁的圆筒容器中。”", "unit": 5}
 {"codec": "cp932", "key": "word:s184:pc19", "line": 7, "pc": 19, "script_id": 184, "source": "word", "translation": "合成声：“各圆筒容器上均记载着指定物的名称。”", "unit": 6}
 {"codec": "cp932", "key": "word:s184:pc22", "line": 8, "pc": 22, "script_id": 184, "source": "word", "translation": "合成声：“游戏开始。”", "unit": 7}
 {"codec": "cp932", "key": "word:s184:pc25", "line": 9, "pc": 25, "script_id": 184, "source": "word", "translation": "在倒计时的电子音回响中，", "unit": 8}
@@ -3708,7 +3708,7 @@
 {"codec": "cp932", "key": "word:s184:pc1751", "line": 312, "pc": 1751, "script_id": 184, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 366}
 {"codec": "cp932", "key": "word:s184:pc1753", "line": 313, "pc": 1753, "script_id": 184, "source": "word", "translation": "……别想了。", "unit": 367}
 {"codec": "cp932", "key": "word:s184:pc1755", "line": 313, "pc": 1755, "script_id": 184, "source": "word", "translation": "现在，必须专注于下一场游戏。", "unit": 368}
-{"codec": "cp932", "key": "word:s184:pc1759", "line": 314, "pc": 1759, "script_id": 184, "source": "word", "translation": "合成声：“回合5：对象者：莳羽梨香。”", "unit": 369}
+{"codec": "cp932", "key": "word:s184:pc1759", "line": 314, "pc": 1759, "script_id": 184, "source": "word", "translation": "合成声：“回合5：目标对象：莳羽梨香。”", "unit": 369}
 {"codec": "cp932", "key": "word:s184:pc1762", "line": 315, "pc": 1762, "script_id": 184, "source": "word", "translation": "合成声：“救出条件。”", "unit": 370}
 {"codec": "cp932", "key": "word:s184:pc1765", "line": 316, "pc": 1765, "script_id": 184, "source": "word", "translation": "合成声：“救出条件将于入室后提示。”", "unit": 371}
 {"codec": "cp932", "key": "word:s184:pc1770", "line": 317, "pc": 1770, "script_id": 184, "source": "word", "translation": "门开了。最后的游戏开始了。", "unit": 372}
@@ -3886,7 +3886,7 @@
 {"codec": "cp932", "key": "word:s186:pc328", "line": 65, "pc": 328, "script_id": 186, "source": "word", "translation": "莳羽甩开了我的手。", "unit": 72}
 {"codec": "cp932", "key": "word:s186:pc338", "line": 66, "pc": 338, "script_id": 186, "source": "word", "translation": "梨香：“完全搞不懂学长！梨香的事你根本无所谓吧？！那为什么还要这么认真地去救梨香？！”", "unit": 73}
 {"codec": "cp932", "key": "word:s186:pc341", "line": 67, "pc": 341, "script_id": 186, "source": "word", "translation": "梨香：“去打合欢学姐啊！对她施暴！！对梨香也……使劲施暴！！可是别说那种一本正经要救梨香的话！你这个伪君子！！”", "unit": 74}
-{"codec": "cp932", "key": "word:s186:pc344", "line": 68, "pc": 344, "script_id": 186, "source": "word", "translation": "梨香：“凭这么一块手帕！！我才不会觉得学长做过的事就能一笔勾销——！”", "unit": 75}
+{"codec": "cp932", "key": "word:s186:pc344", "line": 68, "pc": 344, "script_id": 186, "source": "word", "translation": "梨香：“凭这么一块手帕！！梨香才不会觉得学长做过的事就能一笔勾销——！”", "unit": 75}
 {"codec": "cp932", "key": "word:s186:pc350", "line": 69, "pc": 350, "script_id": 186, "source": "word", "translation": "话说到一半，莳羽的眼睛突然睁大了。", "unit": 76}
 {"codec": "cp932", "key": "word:s186:pc357", "line": 70, "pc": 357, "script_id": 186, "source": "word", "translation": "梨香：“欸……什么……那个……血……？”", "unit": 77}
 {"codec": "cp932", "key": "word:s186:pc359", "line": 71, "pc": 359, "script_id": 186, "source": "word", "translation": "惠辅：“啊……”", "unit": 78}
@@ -3909,7 +3909,7 @@
 {"codec": "cp932", "key": "word:s186:pc434", "line": 85, "pc": 434, "script_id": 186, "source": "word", "translation": "梨香：“呀……不想听……！已经不想听了……别大家都帮着学长说话……够了……呜呜……”", "unit": 95}
 {"codec": "cp932", "key": "word:s186:pc440", "line": 86, "pc": 440, "script_id": 186, "source": "word", "translation": "梨香：“不要你们七嘴八舌地把学长说得像好人……梨香才不知道……梨香……呜……呜呜……！”", "unit": 96}
 {"codec": "cp932", "key": "word:s186:pc446", "line": 87, "pc": 446, "script_id": 186, "source": "word", "translation": "合欢：“但他救了你这是事实。要好好感谢。不然，我这顿打就白挨了。”", "unit": 97}
-{"codec": "cp932", "key": "word:s186:pc452", "line": 88, "pc": 452, "script_id": 186, "source": "word", "translation": "梨香：“对合欢学姐……我会道谢的……”", "unit": 98}
+{"codec": "cp932", "key": "word:s186:pc452", "line": 88, "pc": 452, "script_id": 186, "source": "word", "translation": "梨香：“对合欢学姐……梨香会道谢的……”", "unit": 98}
 {"codec": "cp932", "key": "word:s186:pc458", "line": 89, "pc": 458, "script_id": 186, "source": "word", "translation": "合欢：“是吗？这样也可以哦？”", "unit": 99}
 {"codec": "cp932", "key": "word:s186:pc461", "line": 90, "pc": 461, "script_id": 186, "source": "word", "translation": "梨香：“……”", "unit": 100}
 {"codec": "cp932", "key": "word:s186:pc463", "line": 91, "pc": 463, "script_id": 186, "source": "word", "translation": "莳羽紧紧咬住嘴唇。双手死死抓紧裙子。", "unit": 101}
@@ -4101,7 +4101,7 @@
 {"codec": "cp932", "key": "word:s186:pc1414", "line": 250, "pc": 1414, "script_id": 186, "source": "word", "translation": "从腹部挤出的长长内脏也被压烂，像标本一样薄薄地铺展在亚克力板上；被压榨在两块亚克力板之间的肉体，流出了多得让人怀疑究竟藏在何处的血，向下流淌滴落。", "unit": 287}
 {"codec": "cp932", "key": "word:s186:pc1416", "line": 251, "pc": 1416, "script_id": 186, "source": "word", "translation": "简直是梦一般的光景。", "unit": 288}
 {"codec": "cp932", "key": "word:s186:pc1418", "line": 252, "pc": 1418, "script_id": 186, "source": "word", "translation": "简直……简直……", "unit": 289}
-{"codec": "cp932", "key": "word:s186:pc1423", "line": 253, "pc": 1423, "script_id": 186, "source": "word", "translation": "合成声：“对象者：死亡。”", "unit": 290}
+{"codec": "cp932", "key": "word:s186:pc1423", "line": 253, "pc": 1423, "script_id": 186, "source": "word", "translation": "合成声：“目标对象：死亡。”", "unit": 290}
 {"codec": "cp932", "key": "word:s186:pc1425", "line": 254, "pc": 1425, "script_id": 186, "source": "word", "translation": "听到无机质的“声音”，我猛然回过神来。", "unit": 291}
 {"codec": "cp932", "key": "word:s186:pc1428", "line": 255, "pc": 1428, "script_id": 186, "source": "word", "translation": "惠辅：“——啊。”", "unit": 292}
 {"codec": "cp932", "key": "word:s186:pc1431", "line": 256, "pc": 1431, "script_id": 186, "source": "word", "translation": "合成声：“真遗憾呢。下次请加油。”", "unit": 293}
@@ -5304,7 +5304,7 @@
 {"codec": "cp932", "key": "word:s198:pc17", "line": 5, "pc": 17, "script_id": 198, "source": "word", "translation": "梨香：“哇啊啊……好厉害呀，通过奖励游戏之后，就能进那个房间了……”", "unit": 4}
 {"codec": "cp932", "key": "word:s198:pc20", "line": 6, "pc": 20, "script_id": 198, "source": "word", "translation": "梨香：“不只是玩过奖励游戏的人，大家都能进去吗……？房间很大嘛……”", "unit": 5}
 {"codec": "cp932", "key": "word:s198:pc22", "line": 7, "pc": 22, "script_id": 198, "source": "word", "translation": "莳羽一边嘀咕，一边时不时偷瞄我们的样子。", "unit": 6}
-{"codec": "cp932", "key": "word:s198:pc25", "line": 8, "pc": 25, "script_id": 198, "source": "word", "translation": "梨香：“学长，我想只要能进那个房间，大家的疲劳什么的都能全部消除哦……怎么样？”", "unit": 7}
+{"codec": "cp932", "key": "word:s198:pc25", "line": 8, "pc": 25, "script_id": 198, "source": "word", "translation": "梨香：“学长，梨香觉得只要能进那个房间，大家的疲劳什么的都能全部消除哦……怎么样？”", "unit": 7}
 {"codec": "cp932", "key": "word:s198:pc27", "line": 9, "pc": 27, "script_id": 198, "source": "word", "translation": "惠辅：“也是啊……”", "unit": 8}
 {"codec": "cp932", "key": "word:s198:pc29", "line": 10, "pc": 29, "script_id": 198, "source": "word", "translation": "莳羽一直都想进去……会在意也是难免。", "unit": 9}
 {"codec": "cp932", "key": "word:s198:pc32", "line": 11, "pc": 32, "script_id": 198, "source": "word", "translation": "合成声：“两人之中只要有一人表明不参加，奖励游戏本身就将取消。”", "unit": 10}
@@ -9075,7 +9075,7 @@
 {"codec": "cp932", "key": "word:s241:pc16", "line": 5, "pc": 16, "script_id": 241, "source": "word", "translation": "梨香：“哇啊……好厉害呢，通关奖励游戏之后，就能进那个房间了……”", "unit": 4}
 {"codec": "cp932", "key": "word:s241:pc19", "line": 6, "pc": 19, "script_id": 241, "source": "word", "translation": "梨香：“不只是玩过奖励游戏的人，是不是大家都能进呢……？房间那么大嘛……”", "unit": 5}
 {"codec": "cp932", "key": "word:s241:pc21", "line": 7, "pc": 21, "script_id": 241, "source": "word", "translation": "莳羽一边嘀咕，一边时不时偷瞄我们的样子。", "unit": 6}
-{"codec": "cp932", "key": "word:s241:pc24", "line": 8, "pc": 24, "script_id": 241, "source": "word", "translation": "梨香：“学长，我觉得只要能进那个房间，大家的疲惫什么的肯定都能全部消除……您觉得怎么样？”", "unit": 7}
+{"codec": "cp932", "key": "word:s241:pc24", "line": 8, "pc": 24, "script_id": 241, "source": "word", "translation": "梨香：“学长，梨香觉得只要能进那个房间，大家的疲惫什么的肯定都能全部消除……您觉得怎么样？”", "unit": 7}
 {"codec": "cp932", "key": "word:s241:pc26", "line": 9, "pc": 26, "script_id": 241, "source": "word", "translation": "惠辅：“也是啊……”", "unit": 8}
 {"codec": "cp932", "key": "word:s241:pc28", "line": 10, "pc": 28, "script_id": 241, "source": "word", "translation": "莳羽一直都很想进去啊……会在意也是难免。", "unit": 9}
 {"codec": "cp932", "key": "word:s241:pc31", "line": 11, "pc": 31, "script_id": 241, "source": "word", "translation": "合成声：“两人之中只要有一人表明不参加，奖励游戏本身就将取消。”", "unit": 10}
@@ -11774,7 +11774,7 @@
 {"codec": "cp932", "key": "word:s280:pc17", "line": 5, "pc": 17, "script_id": 280, "source": "word", "translation": "梨香：“呼啊啊……好厉害呀，只要通过奖励游戏，就能进那个房间了呢……”", "unit": 4}
 {"codec": "cp932", "key": "word:s280:pc20", "line": 6, "pc": 20, "script_id": 280, "source": "word", "translation": "梨香：“不只是玩过奖励游戏的人，是大家都能进吗……？那里很宽敞嘛……”", "unit": 5}
 {"codec": "cp932", "key": "word:s280:pc22", "line": 7, "pc": 22, "script_id": 280, "source": "word", "translation": "莳羽一边嘀咕，一边时不时偷瞄我们的样子。", "unit": 6}
-{"codec": "cp932", "key": "word:s280:pc25", "line": 8, "pc": 25, "script_id": 280, "source": "word", "translation": "梨香：“学长，我想只要能进那个房间，大家的疲劳什么的肯定都能全部消除哦……你觉得怎么样？”", "unit": 7}
+{"codec": "cp932", "key": "word:s280:pc25", "line": 8, "pc": 25, "script_id": 280, "source": "word", "translation": "梨香：“学长，梨香觉得只要能进那个房间，大家的疲劳什么的肯定都能全部消除哦……你觉得怎么样？”", "unit": 7}
 {"codec": "cp932", "key": "word:s280:pc27", "line": 9, "pc": 27, "script_id": 280, "source": "word", "translation": "惠辅：“也是啊……”", "unit": 8}
 {"codec": "cp932", "key": "word:s280:pc29", "line": 10, "pc": 29, "script_id": 280, "source": "word", "translation": "莳羽一直都很想进去……在意也是难免的。", "unit": 9}
 {"codec": "cp932", "key": "word:s280:pc32", "line": 11, "pc": 32, "script_id": 280, "source": "word", "translation": "合成声：“两人之中只要有一人表明不参加，奖励游戏本身就将取消。”", "unit": 10}
@@ -14998,7 +14998,7 @@
 {"codec": "cp932", "key": "word:s328:pc225", "line": 72, "pc": 225, "script_id": 328, "source": "word", "translation": "惠辅：“松口的话，就永远射不出来哦，莳羽。好好含着，用嘴侍奉肉棒。”", "unit": 71}
 {"codec": "cp932", "key": "word:s328:pc229", "line": 73, "pc": 229, "script_id": 328, "source": "word", "translation": "梨香：“嘛、嘛哦哦……唧咕……肉棒……别一口一个肉棒……呜咕……不要老说出来嘛……好羞耻的呀……呜呜……呜咕……”", "unit": 72}
 {"codec": "cp932", "key": "word:s328:pc231", "line": 74, "pc": 231, "script_id": 328, "source": "word", "translation": "惠辅：“可是啊，现在的莳羽正在做的事，比把肉棒这个字眼说出口要羞耻得多哦。”", "unit": 73}
-{"codec": "cp932", "key": "word:s328:pc234", "line": 75, "pc": 234, "script_id": 328, "source": "word", "translation": "梨香：“呀、呀……嘛、已经……唧唔唧咕……呜噗呜呜……呜咕……我会好好……让它早点结束的……嗯咕唔。”", "unit": 74}
+{"codec": "cp932", "key": "word:s328:pc234", "line": 75, "pc": 234, "script_id": 328, "source": "word", "translation": "梨香：“呀、呀……嘛、已经……唧唔唧咕……呜噗呜呜……呜咕……梨香会好好……让它早点结束的……嗯咕唔。”", "unit": 74}
 {"codec": "cp932", "key": "word:s328:pc238", "line": 76, "pc": 238, "script_id": 328, "source": "word", "translation": "梨香：“啾噗唔……呜噗呜……啾噗……呜诶唔……啾噗噗唔……啾噜唔……啾噗唔……啾噗噗唔……嗯咕唔！”", "unit": 75}
 {"codec": "cp932", "key": "word:s328:pc240", "line": 77, "pc": 240, "script_id": 328, "source": "word", "translation": "肉棒把莳羽的小嘴塞得满满当当，她用湿滑黏腻、满是唾液的口腔黏膜裹住龟头，啾啵啾啵地出声，在腮帮内侧捋动肉棒。", "unit": 76}
 {"codec": "cp932", "key": "word:s328:pc243", "line": 78, "pc": 243, "script_id": 328, "source": "word", "translation": "梨香：“唧唔唧咕……好、好过分……下巴都要掉了……哦……啾噗唔……啾噗噗唔……啾噜……啾噜唔……”", "unit": 77}
@@ -15083,7 +15083,7 @@
 {"codec": "cp932", "key": "word:s328:pc475", "line": 156, "pc": 475, "script_id": 328, "source": "word", "translation": "她发疯般猛甩脑袋，抵在腮帮内侧的龟头形状在莳羽小小的脸颊上凸起一块。", "unit": 156}
 {"codec": "cp932", "key": "word:s328:pc478", "line": 157, "pc": 478, "script_id": 328, "source": "word", "translation": "梨香：“射出来！！精——液！！”", "unit": 157}
 {"codec": "cp932", "key": "word:s328:pc481", "line": 158, "pc": 481, "script_id": 328, "source": "word", "translation": "梨香：“不对——是肉棒牛奶！！学长的哦啾噗！！从肉棒里啾噗噗！！这次一定、好好全部喝掉呜呜呜！”", "unit": 158}
-{"codec": "cp932", "key": "word:s328:pc484", "line": 159, "pc": 484, "script_id": 328, "source": "word", "translation": "梨香：“从肉棒里啾噜呜！！口对口把肉棒牛奶全部喝掉嘛！！所以，再让我做一次吧欸欸！！啾噜啾噜呜啾噗噗啾噗呜！”", "unit": 159}
+{"codec": "cp932", "key": "word:s328:pc484", "line": 159, "pc": 484, "script_id": 328, "source": "word", "translation": "梨香：“从肉棒里啾噜呜！！口对口把肉棒牛奶全部喝掉嘛！！所以，再让梨香做一次吧欸欸！！啾噜啾噜呜啾噗噗啾噗呜！”", "unit": 159}
 {"codec": "cp932", "key": "word:s328:pc487", "line": 160, "pc": 487, "script_id": 328, "source": "word", "translation": "梨香：“梨香的……啾噗啾噜！啾噜呜！！注进梨香的口穴里面啾噜呜！！请满满地灌注进来嘛！啾噗啾噗啾噜呜！！”", "unit": 160}
 {"codec": "cp932", "key": "word:s328:pc489", "line": 161, "pc": 489, "script_id": 328, "source": "word", "translation": "把羞耻与体面全都抛开的莳羽像疯了一样摆着头，啾啵啾啵地发出口内侍奉的水声，毫不客气地猛吸射精前的龟头。", "unit": 161}
 {"codec": "cp932", "key": "word:s328:pc492", "line": 162, "pc": 492, "script_id": 328, "source": "word", "translation": "梨香：“啾姆啾姆哦！啾噜噜呜！啾噗！啾噗！啾噜啾噗呜！！啾噜！！”", "unit": 162}
@@ -15813,9 +15813,9 @@
 {"codec": "cp932", "key": "word:s340:pc106", "line": 29, "pc": 106, "script_id": 340, "source": "word", "translation": "惠辅：“不做就会死。”", "unit": 32}
 {"codec": "cp932", "key": "word:s340:pc112", "line": 30, "pc": 112, "script_id": 340, "source": "word", "translation": "梨香：“呃……！！”", "unit": 33}
 {"codec": "cp932", "key": "word:s340:pc114", "line": 31, "pc": 114, "script_id": 340, "source": "word", "translation": "莳羽的脸眼看着扭曲起来。她咬紧嘴唇承受着无法忍受的事实，眉间拧出皱纹。", "unit": 34}
-{"codec": "cp932", "key": "word:s340:pc117", "line": 32, "pc": 117, "script_id": 340, "source": "word", "translation": "梨香：“我不想死……”", "unit": 35}
+{"codec": "cp932", "key": "word:s340:pc117", "line": 32, "pc": 117, "script_id": 340, "source": "word", "translation": "梨香：“梨香不想死……”", "unit": 35}
 {"codec": "cp932", "key": "word:s340:pc119", "line": 33, "pc": 119, "script_id": 340, "source": "word", "translation": "她其实明白的，莳羽也明白。明白逃不出这里，明白逃了就会死。", "unit": 36}
-{"codec": "cp932", "key": "word:s340:pc125", "line": 34, "pc": 125, "script_id": 340, "source": "word", "translation": "梨香：“可是我不想做……不想做呀……！！！”", "unit": 37}
+{"codec": "cp932", "key": "word:s340:pc125", "line": 34, "pc": 125, "script_id": 340, "source": "word", "translation": "梨香：“可是梨香不想做……不想做呀……！！！”", "unit": 37}
 {"codec": "cp932", "key": "word:s340:pc132", "line": 35, "pc": 132, "script_id": 340, "source": "word", "translation": "我一把抓住跑起来的莳羽。", "unit": 38}
 {"codec": "cp932", "key": "word:s340:pc134", "line": 35, "pc": 134, "script_id": 340, "source": "word", "translation": "莳羽在我怀里剧烈挣扎。", "unit": 39}
 {"codec": "cp932", "key": "word:s340:pc140", "line": 36, "pc": 140, "script_id": 340, "source": "word", "translation": "梨香：“谁来救救我……救救我呀啊啊！！不要不要啊啊啊！！我不想做我不想做呀——！！！”", "unit": 40}
@@ -16254,7 +16254,7 @@
 {"codec": "cp932", "key": "word:s346:pc256", "line": 72, "pc": 256, "script_id": 346, "source": "word", "translation": "惠辅：“嗯，没错。当然，能好好做到的吧？毕竟，莳羽可是最喜欢精液的变态口便器嘛？”", "unit": 83}
 {"codec": "cp932", "key": "word:s346:pc259", "line": 73, "pc": 259, "script_id": 346, "source": "word", "translation": "梨香：“咕……连、连这种话都要说出口吗……？”", "unit": 84}
 {"codec": "cp932", "key": "word:s346:pc261", "line": 74, "pc": 261, "script_id": 346, "source": "word", "translation": "惠辅：“嗯，理所当然。”", "unit": 85}
-{"codec": "cp932", "key": "word:s346:pc264", "line": 75, "pc": 264, "script_id": 346, "source": "word", "translation": "梨香：“呜……我、我知道了……”", "unit": 86}
+{"codec": "cp932", "key": "word:s346:pc264", "line": 75, "pc": 264, "script_id": 346, "source": "word", "translation": "梨香：“呜……梨、梨香知道了……”", "unit": 86}
 {"codec": "cp932", "key": "word:s346:pc267", "line": 76, "pc": 267, "script_id": 346, "source": "word", "translation": "梨香：“梨香是、梨香是……最喜欢精液料理的变态口便器。所以，精液浇淋料理……梨香会乐意吃掉的……唔。”", "unit": 87}
 {"codec": "cp932", "key": "word:s346:pc270", "line": 77, "pc": 270, "script_id": 346, "source": "word", "translation": "咔嚓……咔嚓咔嚓……", "unit": 88}
 {"codec": "cp932", "key": "word:s346:pc272", "line": 78, "pc": 272, "script_id": 346, "source": "word", "translation": "惠辅：“先吃肉。别像刚才那样把精液推开，要好好裹上精液白酱再吃。”", "unit": 89}
@@ -17500,7 +17500,7 @@
 {"codec": "cp932", "key": "word:s371:pc18", "line": 5, "pc": 18, "script_id": 371, "source": "word", "translation": "梨香：“呼啊啊……好厉害呢，通过奖励游戏之后，就能进那个房间了……”", "unit": 4}
 {"codec": "cp932", "key": "word:s371:pc21", "line": 6, "pc": 21, "script_id": 371, "source": "word", "translation": "梨香：“不只是玩过奖励游戏的人，大家都能进去吗……？那里很宽敞呢……”", "unit": 5}
 {"codec": "cp932", "key": "word:s371:pc23", "line": 7, "pc": 23, "script_id": 371, "source": "word", "translation": "莳羽一边嘀咕，一边时不时偷瞄我们的样子。", "unit": 6}
-{"codec": "cp932", "key": "word:s371:pc26", "line": 8, "pc": 26, "script_id": 371, "source": "word", "translation": "梨香：“学长，我觉得只要能进那个房间，大家连疲劳什么的肯定都能一扫而空……您觉得怎么样？”", "unit": 7}
+{"codec": "cp932", "key": "word:s371:pc26", "line": 8, "pc": 26, "script_id": 371, "source": "word", "translation": "梨香：“学长，梨香觉得只要能进那个房间，大家连疲劳什么的肯定都能一扫而空……您觉得怎么样？”", "unit": 7}
 {"codec": "cp932", "key": "word:s371:pc28", "line": 9, "pc": 28, "script_id": 371, "source": "word", "translation": "惠辅：“也是啊……”", "unit": 8}
 {"codec": "cp932", "key": "word:s371:pc30", "line": 10, "pc": 30, "script_id": 371, "source": "word", "translation": "莳羽一直都想进去……会在意也是难免的。", "unit": 9}
 {"codec": "cp932", "key": "word:s371:pc33", "line": 11, "pc": 33, "script_id": 371, "source": "word", "translation": "合成声：“两人之中只要有一人表明不参加，奖励游戏本身就将取消。”", "unit": 10}
@@ -28211,7 +28211,7 @@
 {"codec": "cp932", "key": "word:s494:pc472", "line": 157, "pc": 472, "script_id": 494, "source": "word", "translation": "梨香：“为什么要嫌弃救世主之父这份名誉呢？”", "unit": 156}
 {"codec": "cp932", "key": "word:s494:pc475", "line": 158, "pc": 475, "script_id": 494, "source": "word", "translation": "梨香：“明明这里有那么多想成为学长那样却成不了的人……”", "unit": 157}
 {"codec": "cp932", "key": "word:s494:pc477", "line": 159, "pc": 477, "script_id": 494, "source": "word", "translation": "惠辅：“这样很奇怪吧！你不觉得奇怪吗？！”", "unit": 158}
-{"codec": "cp932", "key": "word:s494:pc480", "line": 160, "pc": 480, "script_id": 494, "source": "word", "translation": "梨香：“我觉得很奇怪哦。”", "unit": 159}
+{"codec": "cp932", "key": "word:s494:pc480", "line": 160, "pc": 480, "script_id": 494, "source": "word", "translation": "梨香：“梨香觉得很奇怪哦。”", "unit": 159}
 {"codec": "cp932", "key": "word:s494:pc486", "line": 161, "pc": 486, "script_id": 494, "source": "word", "translation": "梨香：“学长的事。”", "unit": 160}
 {"codec": "cp932", "key": "word:s494:pc488", "line": 162, "pc": 488, "script_id": 494, "source": "word", "translation": "莳羽脸上浮现出无可奈何般的表情。", "unit": 161}
 {"codec": "cp932", "key": "word:s494:pc490", "line": 163, "pc": 490, "script_id": 494, "source": "word", "translation": "真的没救了。", "unit": 162}
@@ -28242,7 +28242,7 @@
 {"codec": "cp932", "key": "word:s494:pc571", "line": 188, "pc": 571, "script_id": 494, "source": "word", "translation": "凛音把视线投向我的胯间，笑了。", "unit": 187}
 {"codec": "cp932", "key": "word:s494:pc573", "line": 189, "pc": 573, "script_id": 494, "source": "word", "translation": "那里已经勃起到隔着裤子都能看出来，仿佛在渴求着她们似的颤抖着。", "unit": 188}
 {"codec": "cp932", "key": "word:s494:pc576", "line": 190, "pc": 576, "script_id": 494, "source": "word", "translation": "梨香：“学长，今天请让我也一起。”", "unit": 189}
-{"codec": "cp932", "key": "word:s494:pc579", "line": 191, "pc": 579, "script_id": 494, "source": "word", "translation": "梨香：“请也给我……学长的孩子……赐予我救世主。”", "unit": 190}
+{"codec": "cp932", "key": "word:s494:pc579", "line": 191, "pc": 579, "script_id": 494, "source": "word", "translation": "梨香：“请也给我……学长的孩子……把救世主赐给我。”", "unit": 190}
 {"codec": "cp932", "key": "word:s494:pc581", "line": 192, "pc": 581, "script_id": 494, "source": "word", "translation": "惠辅：“莳羽……！”", "unit": 191}
 {"codec": "cp932", "key": "word:s494:pc583", "line": 193, "pc": 583, "script_id": 494, "source": "word", "translation": "惠辅：“醒……过来啊！这样很奇怪吧！！”", "unit": 192}
 {"codec": "cp932", "key": "word:s494:pc585", "line": 194, "pc": 585, "script_id": 494, "source": "word", "translation": "惠辅：“救世主怎么可能生得出来！！", "unit": 193}
@@ -28275,7 +28275,7 @@
 {"codec": "cp932", "key": "word:s495:pc44", "line": 15, "pc": 44, "script_id": 495, "source": "word", "translation": "明明只让人觉得是句蠢话……", "unit": 14}
 {"codec": "cp932", "key": "word:s495:pc48", "line": 16, "pc": 48, "script_id": 495, "source": "word", "translation": "凛音：“来，由我们来让你舒服吧。”", "unit": 15}
 {"codec": "cp932", "key": "word:s495:pc51", "line": 17, "pc": 51, "script_id": 495, "source": "word", "translation": "凛音：“首先……要从准备开始。”", "unit": 16}
-{"codec": "cp932", "key": "word:s495:pc55", "line": 18, "pc": 55, "script_id": 495, "source": "word", "translation": "梨香：“我、我能做好吗？”", "unit": 17}
+{"codec": "cp932", "key": "word:s495:pc55", "line": 18, "pc": 55, "script_id": 495, "source": "word", "translation": "梨香：“梨、梨香能做好吗？”", "unit": 17}
 {"codec": "cp932", "key": "word:s495:pc58", "line": 19, "pc": 58, "script_id": 495, "source": "word", "translation": "凛音：“你一定能做到的。相信我……”", "unit": 18}
 {"codec": "cp932", "key": "word:s495:pc61", "line": 20, "pc": 61, "script_id": 495, "source": "word", "translation": "梨香：“是、是的！”", "unit": 19}
 {"codec": "cp932", "key": "word:s495:pc63", "line": 21, "pc": 63, "script_id": 495, "source": "word", "translation": "莳羽脸上浮现出松了口气的表情。", "unit": 20}
@@ -28320,7 +28320,7 @@
 {"codec": "cp932", "key": "word:s495:pc164", "line": 60, "pc": 164, "script_id": 495, "source": "word", "translation": "要怎样才能让两人恢复清醒？", "unit": 59}
 {"codec": "cp932", "key": "word:s495:pc170", "line": 61, "pc": 170, "script_id": 495, "source": "word", "translation": "凛音：“还是、一脸在琢磨多余事情的表情呢。”", "unit": 60}
 {"codec": "cp932", "key": "word:s495:pc173", "line": 62, "pc": 173, "script_id": 495, "source": "word", "translation": "凛音：“接下来，侍弄这里就好了。”", "unit": 61}
-{"codec": "cp932", "key": "word:s495:pc177", "line": 63, "pc": 177, "script_id": 495, "source": "word", "translation": "梨香：“那里……是，我明白了。”", "unit": 62}
+{"codec": "cp932", "key": "word:s495:pc177", "line": 63, "pc": 177, "script_id": 495, "source": "word", "translation": "梨香：“那里……是，梨香明白了。”", "unit": 62}
 {"codec": "cp932", "key": "word:s495:pc188", "line": 64, "pc": 188, "script_id": 495, "source": "word", "translation": "梨香：“啊呜。”", "unit": 63}
 {"codec": "cp932", "key": "word:s495:pc190", "line": 65, "pc": 190, "script_id": 495, "source": "word", "translation": "惠辅：“呜啊……？！”", "unit": 64}
 {"codec": "cp932", "key": "word:s495:pc192", "line": 66, "pc": 192, "script_id": 495, "source": "word", "translation": "突然，莳羽不知想到了什么，朝那两颗蛋咬了下去。", "unit": 65}
@@ -29131,7 +29131,7 @@
 {"codec": "cp932", "key": "word:s501:pc175", "line": 60, "pc": 175, "script_id": 501, "source": "word", "translation": "这里是能笑的地方吗？", "unit": 59}
 {"codec": "cp932", "key": "word:s501:pc178", "line": 61, "pc": 178, "script_id": 501, "source": "word", "translation": "梨香：“这可是凛音大人的事哦？难道看起来像在开玩笑吗？”", "unit": 60}
 {"codec": "cp932", "key": "word:s501:pc180", "line": 62, "pc": 180, "script_id": 501, "source": "word", "translation": "惠辅：“莳羽……”", "unit": 61}
-{"codec": "cp932", "key": "word:s501:pc183", "line": 63, "pc": 183, "script_id": 501, "source": "word", "translation": "梨香：“我是……认真的哦……”", "unit": 62}
+{"codec": "cp932", "key": "word:s501:pc183", "line": 63, "pc": 183, "script_id": 501, "source": "word", "translation": "梨香：“梨香是……认真的哦……”", "unit": 62}
 {"codec": "cp932", "key": "word:s501:pc186", "line": 64, "pc": 186, "script_id": 501, "source": "word", "translation": "梨香：“放开凛音大人。”", "unit": 63}
 {"codec": "cp932", "key": "word:s501:pc189", "line": 65, "pc": 189, "script_id": 501, "source": "word", "translation": "梨香：“没关系的。学长只要待在这里，也一定能改变的。”", "unit": 64}
 {"codec": "cp932", "key": "word:s501:pc192", "line": 66, "pc": 192, "script_id": 501, "source": "word", "translation": "梨香：“对，能改变的。是能改变的哦。”", "unit": 65}
@@ -29139,7 +29139,7 @@
 {"codec": "cp932", "key": "word:s501:pc197", "line": 68, "pc": 197, "script_id": 501, "source": "word", "translation": "梨香：“只要照凛音大人说的去做，人就能改变。”", "unit": 67}
 {"codec": "cp932", "key": "word:s501:pc200", "line": 69, "pc": 200, "script_id": 501, "source": "word", "translation": "梨香：“因为梨香已经变得这么坚强了。”", "unit": 68}
 {"codec": "cp932", "key": "word:s501:pc203", "line": 70, "pc": 203, "script_id": 501, "source": "word", "translation": "梨香：“以前是做不到的。像这样……把刀对准自己什么的……但现在已经能做到了……呵呵、呵呵呵呵……”", "unit": 69}
-{"codec": "cp932", "key": "word:s501:pc207", "line": 71, "pc": 207, "script_id": 501, "source": "word", "translation": "梨香：“死我才不怕。有比死更可怕的事情。”", "unit": 70}
+{"codec": "cp932", "key": "word:s501:pc207", "line": 71, "pc": 207, "script_id": 501, "source": "word", "translation": "梨香：“梨香才不怕死。有比死更可怕的事情。”", "unit": 70}
 {"codec": "cp932", "key": "word:s501:pc210", "line": 72, "pc": 210, "script_id": 501, "source": "word", "translation": "梨香：“那就是凛音大人被人夺走。”", "unit": 71}
 {"codec": "cp932", "key": "word:s501:pc213", "line": 73, "pc": 213, "script_id": 501, "source": "word", "translation": "梨香：“梨香呀，乐园什么的其实根本无所谓。只要有凛音大人在……对，只要有凛音大人……”", "unit": 72}
 {"codec": "cp932", "key": "word:s501:pc217", "line": 74, "pc": 217, "script_id": 501, "source": "word", "translation": "梨香：“凛音大人啊……请看着我哦……”", "unit": 73}
@@ -29763,7 +29763,7 @@
 {"codec": "cp932", "key": "word:s506:pc93", "line": 30, "pc": 93, "script_id": 506, "source": "word", "translation": "才一两天，不可能好到这种地步。", "unit": 33}
 {"codec": "cp932", "key": "word:s506:pc95", "line": 30, "pc": 95, "script_id": 506, "source": "word", "translation": "我，到底睡了多久？", "unit": 34}
 {"codec": "cp932", "key": "word:s506:pc103", "line": 31, "pc": 103, "script_id": 506, "source": "word", "translation": "惠辅：“莳羽……我到底睡了多久？”", "unit": 35}
-{"codec": "cp932", "key": "word:s506:pc109", "line": 32, "pc": 109, "script_id": 506, "source": "word", "translation": "梨香：“我不知道……大概……至少已经过了一周。”", "unit": 36}
+{"codec": "cp932", "key": "word:s506:pc109", "line": 32, "pc": 109, "script_id": 506, "source": "word", "translation": "梨香：“梨香不知道……大概……至少已经过了一周。”", "unit": 36}
 {"codec": "cp932", "key": "word:s506:pc111", "line": 33, "pc": 111, "script_id": 506, "source": "word", "translation": "惠辅：“是吗……”", "unit": 37}
 {"codec": "cp932", "key": "word:s506:pc113", "line": 34, "pc": 113, "script_id": 506, "source": "word", "translation": "明明净做出些就算被丢下也不奇怪的事，她却悉心照顾了我……莳羽。", "unit": 38}
 {"codec": "cp932", "key": "word:s506:pc115", "line": 35, "pc": 115, "script_id": 506, "source": "word", "translation": "惠辅：“谢谢你啊，莳羽……”", "unit": 39}
@@ -29772,12 +29772,12 @@
 {"codec": "cp932", "key": "word:s506:pc130", "line": 38, "pc": 130, "script_id": 506, "source": "word", "translation": "梨香：“……”", "unit": 42}
 {"codec": "cp932", "key": "word:s506:pc132", "line": 39, "pc": 132, "script_id": 506, "source": "word", "translation": "莳羽垂下了脸。……这个房间真的很暗。", "unit": 43}
 {"codec": "cp932", "key": "word:s506:pc134", "line": 39, "pc": 134, "script_id": 506, "source": "word", "translation": "采光窗透进来的光，实在太过微弱。", "unit": 44}
-{"codec": "cp932", "key": "word:s506:pc138", "line": 40, "pc": 138, "script_id": 506, "source": "word", "translation": "梨香：“我本来……想丢下你走掉的。”", "unit": 45}
+{"codec": "cp932", "key": "word:s506:pc138", "line": 40, "pc": 138, "script_id": 506, "source": "word", "translation": "梨香：“梨香本来……想丢下你走掉的。”", "unit": 45}
 {"codec": "cp932", "key": "word:s506:pc140", "line": 41, "pc": 140, "script_id": 506, "source": "word", "translation": "一个像要消失般的……细弱声音传进耳中。", "unit": 46}
 {"codec": "cp932", "key": "word:s506:pc142", "line": 42, "pc": 142, "script_id": 506, "source": "word", "translation": "惠辅：“……是吗？”", "unit": 47}
 {"codec": "cp932", "key": "word:s506:pc144", "line": 43, "pc": 144, "script_id": 506, "source": "word", "translation": "听见莳羽小小的声音，我朝莳羽望去。", "unit": 48}
 {"codec": "cp932", "key": "word:s506:pc146", "line": 43, "pc": 146, "script_id": 506, "source": "word", "translation": "她弓着背，低着头。", "unit": 49}
-{"codec": "cp932", "key": "word:s506:pc152", "line": 44, "pc": 152, "script_id": 506, "source": "word", "translation": "梨香：“我讨厌……学长。”", "unit": 50}
+{"codec": "cp932", "key": "word:s506:pc152", "line": 44, "pc": 152, "script_id": 506, "source": "word", "translation": "梨香：“梨香讨厌……学长。”", "unit": 50}
 {"codec": "cp932", "key": "word:s506:pc154", "line": 45, "pc": 154, "script_id": 506, "source": "word", "translation": "惠辅：“……嗯。”", "unit": 51}
 {"codec": "cp932", "key": "word:s506:pc160", "line": 46, "pc": 160, "script_id": 506, "source": "word", "translation": "梨香：“为什么，要这么折磨梨香呢……？”", "unit": 52}
 {"codec": "cp932", "key": "word:s506:pc163", "line": 47, "pc": 163, "script_id": 506, "source": "word", "translation": "梨香：“梨香是笨蛋，心总是轻易就动摇。”", "unit": 53}
@@ -30026,7 +30026,7 @@
 {"codec": "cp932", "key": "word:s510:pc7", "line": 1, "pc": 7, "script_id": 510, "source": "word", "translation": "梨香：“等等！！学长等等！！”", "unit": 0}
 {"codec": "cp932", "key": "word:s510:pc9", "line": 2, "pc": 9, "script_id": 510, "source": "word", "translation": "从背后死死缠住我的梨香，用出乎意料的力气拦停了我的身体。", "unit": 1}
 {"codec": "cp932", "key": "word:s510:pc11", "line": 3, "pc": 11, "script_id": 510, "source": "word", "translation": "惠辅：“梨香！放开我！叶她！！”", "unit": 2}
-{"codec": "cp932", "key": "word:s510:pc17", "line": 4, "pc": 17, "script_id": 510, "source": "word", "translation": "梨香：“不要！！不行的，太危险了！！我不放开！！学长不要去！！！”", "unit": 3}
+{"codec": "cp932", "key": "word:s510:pc17", "line": 4, "pc": 17, "script_id": 510, "source": "word", "translation": "梨香：“不要！！不行的，太危险了！！梨香不放开！！学长不要去！！！”", "unit": 3}
 {"codec": "cp932", "key": "word:s510:pc20", "line": 5, "pc": 20, "script_id": 510, "source": "word", "translation": "合欢：“哎呀？”", "unit": 4}
 {"codec": "cp932", "key": "word:s510:pc22", "line": 6, "pc": 22, "script_id": 510, "source": "word", "translation": "合欢向前迈出一步。合欢的视线不是对着我，而是对着梨香。", "unit": 5}
 {"codec": "cp932", "key": "word:s510:pc33", "line": 7, "pc": 33, "script_id": 510, "source": "word", "translation": "合欢：“你在这里呀，莳羽同学。谢谢你。把这个人带到了这里。”", "unit": 6}
@@ -30190,7 +30190,7 @@
 {"codec": "cp932", "key": "word:s512:pc20", "line": 8, "pc": 20, "script_id": 512, "source": "word", "translation": "梨香一边哭一边站起身。要去哪里……我只能用目光追着梨香。", "unit": 8}
 {"codec": "cp932", "key": "word:s512:pc22", "line": 9, "pc": 22, "script_id": 512, "source": "word", "translation": "梨香走向门边。梨香一敲门，门开出一条细缝，门外看守不耐烦的声音传了进来。", "unit": 9}
 {"codec": "cp932", "key": "word:s512:pc24", "line": 10, "pc": 24, "script_id": 512, "source": "word", "translation": "看守A：“干什么。”", "unit": 10}
-{"codec": "cp932", "key": "word:s512:pc27", "line": 11, "pc": 27, "script_id": 512, "source": "word", "translation": "梨香：“求求你……给我点水吧……我想帮学长处理伤口的……”", "unit": 11}
+{"codec": "cp932", "key": "word:s512:pc27", "line": 11, "pc": 27, "script_id": 512, "source": "word", "translation": "梨香：“求求你……给我点水吧……梨香想帮学长处理伤口的……”", "unit": 11}
 {"codec": "cp932", "key": "word:s512:pc29", "line": 12, "pc": 29, "script_id": 512, "source": "word", "translation": "看守A：“就那种程度，死不了人啦。”", "unit": 12}
 {"codec": "cp932", "key": "word:s512:pc31", "line": 13, "pc": 31, "script_id": 512, "source": "word", "translation": "门啪地一声关上了。", "unit": 13}
 {"codec": "cp932", "key": "word:s512:pc34", "line": 14, "pc": 34, "script_id": 512, "source": "word", "translation": "梨香：“等等……等等……！求求你，别管梨香……水梨香不喝也行……呜……学长看起来好难受呀……！”", "unit": 14}
@@ -30460,7 +30460,7 @@
 {"codec": "cp932", "key": "word:s516:pc132", "line": 36, "pc": 132, "script_id": 516, "source": "word", "translation": "梨香：“可是，梨香一个人下山会害怕……”", "unit": 36}
 {"codec": "cp932", "key": "word:s516:pc134", "line": 37, "pc": 134, "script_id": 516, "source": "word", "translation": "惠辅：“明白了。那你就躲进那个仓库等着。那里有记号，你知道位置吧？”", "unit": 37}
 {"codec": "cp932", "key": "word:s516:pc136", "line": 38, "pc": 136, "script_id": 516, "source": "word", "translation": "梨香轻轻点了点头。", "unit": 38}
-{"codec": "cp932", "key": "word:s516:pc142", "line": 39, "pc": 142, "script_id": 516, "source": "word", "translation": "梨香：“我会等你的……一定要来哦……学长。”", "unit": 39}
+{"codec": "cp932", "key": "word:s516:pc142", "line": 39, "pc": 142, "script_id": 516, "source": "word", "translation": "梨香：“梨香会等你的……一定要来哦……学长。”", "unit": 39}
 {"codec": "cp932", "key": "word:s516:pc144", "line": 40, "pc": 144, "script_id": 516, "source": "word", "translation": "惠辅：“嗯，我一定带着叶，去仓库找你。”", "unit": 40}
 {"codec": "cp932", "key": "word:s516:pc147", "line": 41, "pc": 147, "script_id": 516, "source": "word", "translation": "梨香：“……好。”", "unit": 41}
 {"codec": "cp932", "key": "word:s516:pc153", "line": 42, "pc": 153, "script_id": 516, "source": "word", "translation": "……", "unit": 42}
@@ -31069,7 +31069,7 @@
 {"codec": "cp932", "key": "word:s522:pc235", "line": 92, "pc": 235, "script_id": 522, "source": "word", "translation": "能看见梨香精神饱满的模样，竟会让人这么高兴。", "unit": 105}
 {"codec": "cp932", "key": "word:s522:pc239", "line": 93, "pc": 239, "script_id": 522, "source": "word", "translation": "梨香：“要买好多东西，还要看电影！然后吃蛋糕、吃饭，然后呃、呃……！”", "unit": 106}
 {"codec": "cp932", "key": "word:s522:pc241", "line": 94, "pc": 241, "script_id": 522, "source": "word", "translation": "惠辅：“净是吃啊。”", "unit": 107}
-{"codec": "cp932", "key": "word:s522:pc244", "line": 95, "pc": 244, "script_id": 522, "source": "word", "translation": "梨香：“走好多路肚子会饿的嘛——啊，学长，记得要和我一起拍大头贴哦。”", "unit": 108}
+{"codec": "cp932", "key": "word:s522:pc244", "line": 95, "pc": 244, "script_id": 522, "source": "word", "translation": "梨香：“走好多路肚子会饿的嘛——啊，学长，记得要和梨香一起拍大头贴哦。”", "unit": 108}
 {"codec": "cp932", "key": "word:s522:pc246", "line": 96, "pc": 246, "script_id": 522, "source": "word", "translation": "惠辅：“大、大头贴啊……好、好吧，我知道了。”", "unit": 109}
 {"codec": "cp932", "key": "word:s522:pc249", "line": 97, "pc": 249, "script_id": 522, "source": "word", "translation": "梨香：“然后，去公园划船，在小摊上吃法兰克福香肠，登高塔看夜景，逛天文馆，去水族馆，然后，然后……”", "unit": 110}
 {"codec": "cp932", "key": "word:s522:pc251", "line": 98, "pc": 251, "script_id": 522, "source": "word", "translation": "惠辅：“哈哈哈，要做的事这么多，一天可根本完成不了哦，梨香。”", "unit": 111}
