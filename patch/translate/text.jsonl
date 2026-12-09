@@ -26362,7 +26362,7 @@
 {"codec": "cp932", "key": "word:s483:pc47", "line": 14, "pc": 47, "script_id": 483, "source": "word", "translation": "凛音：“你昏睡期间……我曾几次从那个地下仓库到外面去。”", "unit": 14}
 {"codec": "cp932", "key": "word:s483:pc49", "line": 15, "pc": 49, "script_id": 483, "source": "word", "translation": "惠辅：“你说什么？”", "unit": 15}
 {"codec": "cp932", "key": "word:s483:pc52", "line": 16, "pc": 52, "script_id": 483, "source": "word", "translation": "凛音：“有无论如何都必须见到的人们……", "unit": 16}
-{"codec": "cp932", "key": "word:s483:pc54", "line": 16, "pc": 54, "script_id": 483, "source": "word", "translation": "因为我是这么感觉的。”", "unit": 17}
+{"codec": "cp932", "key": "word:s483:pc54", "line": 16, "pc": 54, "script_id": 483, "source": "word", "translation": "我是这么预感的。”", "unit": 17}
 {"codec": "cp932", "key": "word:s483:pc56", "line": 17, "pc": 56, "script_id": 483, "source": "word", "translation": "惠辅：“那是……怎么回事……”", "unit": 18}
 {"codec": "cp932", "key": "word:s483:pc62", "line": 18, "pc": 62, "script_id": 483, "source": "word", "translation": "凛音：“详细情况说不了。”", "unit": 19}
 {"codec": "cp932", "key": "word:s483:pc68", "line": 19, "pc": 68, "script_id": 483, "source": "word", "translation": "凛音：“但那个预感是真的。我和他们取得了联系……然后……”", "unit": 20}
@@ -26392,8 +26392,8 @@
 {"codec": "cp932", "key": "word:s483:pc141", "line": 40, "pc": 141, "script_id": 483, "source": "word", "translation": "没有理会凛音的制止，我开始走下坡道。", "unit": 44}
 {"codec": "cp932", "key": "word:s483:pc144", "line": 41, "pc": 144, "script_id": 483, "source": "word", "translation": "斜面渐渐变成平地。", "unit": 45}
 {"codec": "cp932", "key": "word:s483:pc146", "line": 41, "pc": 146, "script_id": 483, "source": "word", "translation": "这里不是山脚……这里……", "unit": 46}
-{"codec": "cp932", "key": "word:s483:pc148", "line": 42, "pc": 148, "script_id": 483, "source": "word", "translation": "远处可见巨大建筑物的剪影。眼熟的……那是……没错不会错，是挡球网！", "unit": 47}
-{"codec": "cp932", "key": "word:s483:pc150", "line": 43, "pc": 150, "script_id": 483, "source": "word", "translation": "急切的心情怎么也抑制不住。没有任何保证说这片森林、那道后挡网和我所知道的是同样的东西。", "unit": 48}
+{"codec": "cp932", "key": "word:s483:pc148", "line": 42, "pc": 148, "script_id": 483, "source": "word", "translation": "远处可见巨大建筑物的剪影。眼熟的……那是……没错，不会错，是挡球网！", "unit": 47}
+{"codec": "cp932", "key": "word:s483:pc150", "line": 43, "pc": 150, "script_id": 483, "source": "word", "translation": "急切的心情怎么也抑制不住。没有任何保证说这片森林、那道挡球网和我所知道的是同样的东西。", "unit": 48}
 {"codec": "cp932", "key": "word:s483:pc152", "line": 44, "pc": 152, "script_id": 483, "source": "word", "translation": "但也没有证据说它们不同。", "unit": 49}
 {"codec": "cp932", "key": "word:s483:pc154", "line": 45, "pc": 154, "script_id": 483, "source": "word", "translation": "这说不定是我的、我们学园的设施！！", "unit": 50}
 {"codec": "cp932", "key": "word:s483:pc156", "line": 46, "pc": 156, "script_id": 483, "source": "word", "translation": "一闪一闪的橙色光芒我有印象。那是火。是夜晚在野外点燃的篝火的颜色！", "unit": 51}
@@ -26466,7 +26466,7 @@
 {"codec": "cp932", "key": "word:s484:pc183", "line": 54, "pc": 183, "script_id": 484, "source": "word", "translation": "洞窟依然被瓦砾填埋着。", "unit": 62}
 {"codec": "cp932", "key": "word:s484:pc185", "line": 55, "pc": 185, "script_id": 484, "source": "word", "translation": "惠辅：“凛音……打通，是说……”", "unit": 63}
 {"codec": "cp932", "key": "word:s484:pc188", "line": 56, "pc": 188, "script_id": 484, "source": "word", "translation": "凛音：“安静……”", "unit": 64}
-{"codec": "cp932", "key": "word:s484:pc190", "line": 57, "pc": 190, "script_id": 484, "source": "word", "translation": "听她说要安静，我便噤声。默不作声地侧耳细听", "unit": 65}
+{"codec": "cp932", "key": "word:s484:pc190", "line": 57, "pc": 190, "script_id": 484, "source": "word", "translation": "听她说要安静，我便噤声。默不作声地侧耳细听，", "unit": 65}
 {"codec": "cp932", "key": "word:s484:pc192", "line": 57, "pc": 192, "script_id": 484, "source": "word", "translation": "也什么都没有……只有洞窟的寂静……", "unit": 66}
 {"codec": "cp932", "key": "word:s484:pc194", "line": 58, "pc": 194, "script_id": 484, "source": "word", "translation": "不……等等……？", "unit": 67}
 {"codec": "cp932", "key": "word:s484:pc196", "line": 59, "pc": 196, "script_id": 484, "source": "word", "translation": "有什么……声音……这是……", "unit": 68}
@@ -26518,7 +26518,7 @@
 {"codec": "cp932", "key": "word:s485:pc66", "line": 20, "pc": 66, "script_id": 485, "source": "word", "translation": "梨香：“现在大家就在这里一起生活。”", "unit": 19}
 {"codec": "cp932", "key": "word:s485:pc68", "line": 21, "pc": 68, "script_id": 485, "source": "word", "translation": "惠辅：“大家在一起啊……”", "unit": 20}
 {"codec": "cp932", "key": "word:s485:pc70", "line": 22, "pc": 70, "script_id": 485, "source": "word", "translation": "有相同处境的伙伴固然是好事，但即便如此，也不是能乐观起来的状况。", "unit": 21}
-{"codec": "cp932", "key": "word:s485:pc72", "line": 23, "pc": 72, "script_id": 485, "source": "word", "translation": "凛音、莳羽，还有住在这里的人们，是怎么考虑今后的呢？", "unit": 22}
+{"codec": "cp932", "key": "word:s485:pc72", "line": 23, "pc": 72, "script_id": 485, "source": "word", "translation": "凛音、莳羽，还有住在这里的人们，对今后是怎么打算的呢？", "unit": 22}
 {"codec": "cp932", "key": "word:s485:pc74", "line": 24, "pc": 74, "script_id": 485, "source": "word", "translation": "惠辅：“莳羽，这里的大家，现在只是躲在这里吗？”", "unit": 23}
 {"codec": "cp932", "key": "word:s485:pc80", "line": 25, "pc": 80, "script_id": 485, "source": "word", "translation": "梨香：“是的，没错。因为外面很危险。”", "unit": 24}
 {"codec": "cp932", "key": "word:s485:pc82", "line": 26, "pc": 82, "script_id": 485, "source": "word", "translation": "惠辅：“一直躲下去，也可能有被发现的一天。到那时怎么办？”", "unit": 25}
@@ -26539,7 +26539,7 @@
 {"codec": "cp932", "key": "word:s485:pc134", "line": 41, "pc": 134, "script_id": 485, "source": "word", "translation": "梨香：“……可是，凛音学姐好像也在为什么而烦恼……梨香很担心。”", "unit": 40}
 {"codec": "cp932", "key": "word:s485:pc136", "line": 42, "pc": 136, "script_id": 485, "source": "word", "translation": "惠辅：“烦恼？”", "unit": 41}
 {"codec": "cp932", "key": "word:s485:pc142", "line": 43, "pc": 142, "script_id": 485, "source": "word", "translation": "梨香：“凛音学姐想以她自己的方式来引导我们……”", "unit": 42}
-{"codec": "cp932", "key": "word:s485:pc145", "line": 44, "pc": 145, "script_id": 485, "source": "word", "translation": "梨香：“因为之前她在集会上稍微提到过。”", "unit": 43}
+{"codec": "cp932", "key": "word:s485:pc145", "line": 44, "pc": 145, "script_id": 485, "source": "word", "translation": "梨香：“之前她在集会上稍微提到过。”", "unit": 43}
 {"codec": "cp932", "key": "word:s485:pc147", "line": 45, "pc": 147, "script_id": 485, "source": "word", "translation": "惠辅：“……”", "unit": 44}
 {"codec": "cp932", "key": "word:s485:pc149", "line": 46, "pc": 149, "script_id": 485, "source": "word", "translation": "莳羽的说明听得不太明白。", "unit": 45}
 {"codec": "cp932", "key": "word:s485:pc151", "line": 47, "pc": 151, "script_id": 485, "source": "word", "translation": "只是，与其说是仰慕凛音，不如说给人的印象是什么都彻底依赖着她。", "unit": 46}
@@ -26579,7 +26579,7 @@
 {"codec": "cp932", "key": "word:s486:pc38", "line": 16, "pc": 38, "script_id": 486, "source": "word", "translation": "不，那真的只是错觉，心里其实明白，实际并没有变亮。", "unit": 17}
 {"codec": "cp932", "key": "word:s486:pc40", "line": 17, "pc": 40, "script_id": 486, "source": "word", "translation": "可她如此认真祈祷的身姿，是那样美丽。", "unit": 18}
 {"codec": "cp932", "key": "word:s486:pc42", "line": 18, "pc": 42, "script_id": 486, "source": "word", "translation": "是如今的环境让我产生这种感觉吗？", "unit": 19}
-{"codec": "cp932", "key": "word:s486:pc44", "line": 19, "pc": 44, "script_id": 486, "source": "word", "translation": "还是说，我从未察觉凛音真正的美。", "unit": 20}
+{"codec": "cp932", "key": "word:s486:pc44", "line": 19, "pc": 44, "script_id": 486, "source": "word", "translation": "还是说，我从未察觉过凛音真正的美。", "unit": 20}
 {"codec": "cp932", "key": "word:s486:pc46", "line": 20, "pc": 46, "script_id": 486, "source": "word", "translation": "忽然，凛音抬起脸。", "unit": 21}
 {"codec": "cp932", "key": "word:s486:pc48", "line": 20, "pc": 48, "script_id": 486, "source": "word", "translation": "祈祷的时间似乎结束了。", "unit": 22}
 {"codec": "cp932", "key": "word:s486:pc50", "line": 21, "pc": 50, "script_id": 486, "source": "word", "translation": "是一场漫长的祈祷。", "unit": 23}
@@ -26911,7 +26911,7 @@
 {"codec": "cp932", "key": "word:s488:pc532", "line": 148, "pc": 532, "script_id": 488, "source": "word", "translation": "惠辅：“等、等一下！”", "unit": 161}
 {"codec": "cp932", "key": "word:s488:pc541", "line": 149, "pc": 541, "script_id": 488, "source": "word", "translation": "凛音：“什么事。”", "unit": 162}
 {"codec": "cp932", "key": "word:s488:pc543", "line": 150, "pc": 543, "script_id": 488, "source": "word", "translation": "惠辅：“那个，总觉得……”", "unit": 163}
-{"codec": "cp932", "key": "word:s488:pc545", "line": 151, "pc": 545, "script_id": 488, "source": "word", "translation": "总觉得……她的气氛好像有些变了……", "unit": 164}
+{"codec": "cp932", "key": "word:s488:pc545", "line": 151, "pc": 545, "script_id": 488, "source": "word", "translation": "总觉得……气氛好像稍微变了……", "unit": 164}
 {"codec": "cp932", "key": "word:s488:pc547", "line": 152, "pc": 547, "script_id": 488, "source": "word", "translation": "是错觉吗……？", "unit": 165}
 {"codec": "cp932", "key": "word:s488:pc549", "line": 153, "pc": 549, "script_id": 488, "source": "word", "translation": "不，不对。", "unit": 166}
 {"codec": "cp932", "key": "word:s488:pc551", "line": 154, "pc": 551, "script_id": 488, "source": "word", "translation": "大概……不是错觉。有什么事，必须在这里问清楚。", "unit": 167}
