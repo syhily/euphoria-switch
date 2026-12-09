@@ -24,9 +24,12 @@
 {"arg": 0, "codec": "cp932", "key": "choice:s449:pc98:arg0", "pc": 98, "script_id": 449, "translation": "好好灌输身为狗的自觉"}
 {"arg": 1, "codec": "cp932", "key": "choice:s449:pc98:arg1", "pc": 98, "script_id": 449, "translation": "该做的事就去做"}
 {"arg": 0, "codec": "cp932", "key": "choice:s451:pc173:arg0", "pc": 173, "script_id": 451, "translation": "否认"}
+{"arg": 1, "codec": "cp932", "key": "choice:s451:pc173:arg1", "pc": 173, "script_id": 451, "translation": "……"}
 {"arg": 0, "codec": "cp932", "key": "choice:s469:pc239:arg0", "pc": 239, "script_id": 469, "translation": "要杀这家伙就先杀了我！"}
+{"arg": 0, "codec": "cp932", "key": "choice:s501:pc372:arg0", "pc": 372, "script_id": 501, "translation": "……"}
 {"arg": 1, "codec": "cp932", "key": "choice:s501:pc372:arg1", "pc": 372, "script_id": 501, "translation": "不行，快回到地上！"}
 {"arg": 0, "codec": "cp932", "key": "choice:s518:pc518:arg0", "pc": 518, "script_id": 518, "translation": "得祭奠一下才行……"}
+{"arg": 1, "codec": "cp932", "key": "choice:s518:pc518:arg1", "pc": 518, "script_id": 518, "translation": "……"}
 {"arg": 0, "codec": "cp932", "key": "choice:s548:pc29:arg0", "pc": 29, "script_id": 548, "translation": "进行拷问"}
 {"arg": 0, "codec": "cp932", "key": "choice:s554:pc507:arg0", "pc": 507, "script_id": 554, "translation": "这不是游戏！"}
 {"arg": 1, "codec": "cp932", "key": "choice:s554:pc507:arg1", "pc": 507, "script_id": 554, "translation": "当作游戏不就好了……"}
