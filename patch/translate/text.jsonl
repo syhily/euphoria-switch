@@ -927,7 +927,7 @@
 {"codec": "cp932", "key": "word:s149:pc347", "line": 62, "pc": 347, "script_id": 149, "source": "word", "translation": "……至少我做不到。", "unit": 79}
 {"codec": "cp932", "key": "word:s149:pc349", "line": 63, "pc": 349, "script_id": 149, "source": "word", "translation": "试了而失败就是死。没有重来的余地。", "unit": 80}
 {"codec": "cp932", "key": "word:s149:pc352", "line": 64, "pc": 352, "script_id": 149, "source": "word", "translation": "合成声：“说明到此为止。”", "unit": 81}
-{"codec": "cp932", "key": "word:s149:pc355", "line": 65, "pc": 355, "script_id": 149, "source": "word", "translation": "合成声：“回合1。”", "unit": 82}
+{"codec": "cp932", "key": "word:s149:pc355", "line": 65, "pc": 355, "script_id": 149, "source": "word", "translation": "合成声：“第一回合。”", "unit": 82}
 {"codec": "cp932", "key": "word:s149:pc358", "line": 66, "pc": 358, "script_id": 149, "source": "word", "translation": "合成声：“设定阶段。”", "unit": 83}
 {"codec": "cp932", "key": "word:s149:pc361", "line": 67, "pc": 361, "script_id": 149, "source": "word", "translation": "合成声：“所有玩家将保持沉默。”", "unit": 84}
 {"codec": "cp932", "key": "word:s149:pc364", "line": 68, "pc": 364, "script_id": 149, "source": "word", "translation": "合成声：“请设定‘钥匙孔’。”", "unit": 85}
@@ -1476,7 +1476,7 @@
 {"codec": "cp932", "key": "word:s158:pc40", "line": 11, "pc": 40, "script_id": 158, "source": "word", "translation": "合成声：“‘解锁者’请上前。”", "unit": 13}
 {"codec": "cp932", "key": "word:s158:pc42", "line": 12, "pc": 42, "script_id": 158, "source": "word", "translation": "按照指示走上前去。", "unit": 14}
 {"codec": "cp932", "key": "word:s158:pc44", "line": 12, "pc": 44, "script_id": 158, "source": "word", "translation": "回过头，看向排成一列的其他人。", "unit": 15}
-{"codec": "cp932", "key": "word:s158:pc111", "line": 13, "pc": 111, "script_id": 158, "source": "word", "translation": "合成声：“回合2。”", "unit": 16}
+{"codec": "cp932", "key": "word:s158:pc111", "line": 13, "pc": 111, "script_id": 158, "source": "word", "translation": "合成声：“第二回合。”", "unit": 16}
 {"codec": "cp932", "key": "word:s158:pc115", "line": 14, "pc": 115, "script_id": 158, "source": "word", "translation": "倒计时开始了。", "unit": 17}
 {"codec": "cp932", "key": "word:s158:pc117", "line": 14, "pc": 117, "script_id": 158, "source": "word", "translation": "监视器上显示的数字不断减少。", "unit": 18}
 {"codec": "cp932", "key": "word:s158:pc119", "line": 15, "pc": 119, "script_id": 158, "source": "word", "translation": "……", "unit": 19}
@@ -2175,7 +2175,7 @@
 {"codec": "cp932", "key": "word:s167:pc72", "line": 22, "pc": 72, "script_id": 167, "source": "word", "translation": "向前走，转过身。", "unit": 25}
 {"codec": "cp932", "key": "word:s167:pc138", "line": 23, "pc": 138, "script_id": 167, "source": "word", "translation": "从“这一侧”望着排成一列的众人。", "unit": 26}
 {"codec": "cp932", "key": "word:s167:pc140", "line": 24, "pc": 140, "script_id": 167, "source": "word", "translation": "这个位置，让人直观地感到被选者与选择者的差别。对此不产生优越感或特殊感，实在是太难了。", "unit": 27}
-{"codec": "cp932", "key": "word:s167:pc143", "line": 25, "pc": 143, "script_id": 167, "source": "word", "translation": "合成声：“回合3。”", "unit": 28}
+{"codec": "cp932", "key": "word:s167:pc143", "line": 25, "pc": 143, "script_id": 167, "source": "word", "translation": "合成声：“第三回合。”", "unit": 28}
 {"codec": "cp932", "key": "word:s167:pc146", "line": 26, "pc": 146, "script_id": 167, "source": "word", "translation": "合成声：“设定阶段。”", "unit": 29}
 {"codec": "cp932", "key": "word:s167:pc148", "line": 27, "pc": 148, "script_id": 167, "source": "word", "translation": "抉择的时刻。没有不选的选项。", "unit": 30}
 {"codec": "cp932", "key": "word:s167:pc150", "line": 27, "pc": 150, "script_id": 167, "source": "word", "translation": "那意味着全灭。", "unit": 31}
@@ -2206,7 +2206,7 @@
 {"codec": "cp932", "key": "word:s169:pc56", "line": 7, "pc": 56, "script_id": 169, "source": "word", "translation": "看着为供我挑选而排成一列的那些脸。", "unit": 8}
 {"codec": "cp932", "key": "word:s169:pc95", "line": 8, "pc": 95, "script_id": 169, "source": "word", "translation": "隐隐发觉，自己已开始把排成一列的女人们当成物品而不是人。", "unit": 9}
 {"codec": "cp932", "key": "word:s169:pc108", "line": 9, "pc": 108, "script_id": 169, "source": "word", "translation": "这个游戏正在一点点削去我的理性。", "unit": 10}
-{"codec": "cp932", "key": "word:s169:pc127", "line": 10, "pc": 127, "script_id": 169, "source": "word", "translation": "合成声：“回合4。”", "unit": 11}
+{"codec": "cp932", "key": "word:s169:pc127", "line": 10, "pc": 127, "script_id": 169, "source": "word", "translation": "合成声：“第四回合。”", "unit": 11}
 {"codec": "cp932", "key": "word:s169:pc130", "line": 11, "pc": 130, "script_id": 169, "source": "word", "translation": "合成声：“设定阶段。”", "unit": 12}
 {"codec": "cp932", "key": "word:s169:pc133", "line": 12, "pc": 133, "script_id": 169, "source": "word", "translation": "合成声：“所有玩家将保持沉默。”", "unit": 13}
 {"codec": "cp932", "key": "word:s169:pc136", "line": 13, "pc": 136, "script_id": 169, "source": "word", "translation": "合成声：“请设定‘钥匙孔’。”", "unit": 14}
@@ -2254,7 +2254,7 @@
 {"codec": "cp932", "key": "word:s173:pc6", "line": 3, "pc": 6, "script_id": 173, "source": "word", "translation": "其他人也陆续聚了过来。", "unit": 2}
 {"codec": "cp932", "key": "word:s173:pc13", "line": 4, "pc": 13, "script_id": 173, "source": "word", "translation": "身后众人的安心与悲哀，也传了过来。", "unit": 3}
 {"codec": "cp932", "key": "word:s173:pc15", "line": 5, "pc": 15, "script_id": 173, "source": "word", "translation": "这下就结束了。来，打开吧。", "unit": 4}
-{"codec": "cp932", "key": "word:s173:pc17", "line": 6, "pc": 17, "script_id": 173, "source": "word", "translation": "只要打开第5扇门，一切就都结束了。", "unit": 5}
+{"codec": "cp932", "key": "word:s173:pc17", "line": 6, "pc": 17, "script_id": 173, "source": "word", "translation": "只要打开第五扇门，一切就都结束了。", "unit": 5}
 {"codec": "cp932", "key": "word:s173:pc20", "line": 7, "pc": 20, "script_id": 173, "source": "word", "translation": "合成声：“已确认‘解锁者’与已解锁的‘钥匙孔’。”", "unit": 6}
 {"codec": "cp932", "key": "word:s173:pc23", "line": 8, "pc": 23, "script_id": 173, "source": "word", "translation": "合成声：“门将打开。”", "unit": 7}
 {"codec": "cp932", "key": "word:s174:pc7", "line": 1, "pc": 7, "script_id": 174, "source": "word", "translation": "合欢：“这就是最后一扇门呢。唔嗯……”", "unit": 0}
@@ -2267,7 +2267,7 @@
 {"codec": "cp932", "key": "word:s174:pc128", "line": 8, "pc": 128, "script_id": 174, "source": "word", "translation": "菜月：“是啊……”", "unit": 7}
 {"codec": "cp932", "key": "word:s175:pc1", "line": 1, "pc": 1, "script_id": 175, "source": "word", "translation": "门轻易地开了。", "unit": 0}
 {"codec": "cp932", "key": "word:s175:pc10", "line": 2, "pc": 10, "script_id": 175, "source": "word", "translation": "叶：“门……！”", "unit": 1}
-{"codec": "cp932", "key": "word:s175:pc12", "line": 3, "pc": 12, "script_id": 175, "source": "word", "translation": "第5扇门打开了。这下就结束了。", "unit": 2}
+{"codec": "cp932", "key": "word:s175:pc12", "line": 3, "pc": 12, "script_id": 175, "source": "word", "translation": "第五扇门打开了。这下就结束了。", "unit": 2}
 {"codec": "cp932", "key": "word:s175:pc25", "line": 4, "pc": 25, "script_id": 175, "source": "word", "translation": "菜月：“啊，这下终于能获得解放了呢……！”", "unit": 3}
 {"codec": "cp932", "key": "word:s175:pc27", "line": 5, "pc": 27, "script_id": 175, "source": "word", "translation": "没错。终于要被解放了。", "unit": 4}
 {"codec": "cp932", "key": "word:s175:pc29", "line": 5, "pc": 29, "script_id": 175, "source": "word", "translation": "终于能从这个白色牢狱里出去了！", "unit": 5}
@@ -2278,10 +2278,10 @@
 {"codec": "cp932", "key": "word:s175:pc56", "line": 10, "pc": 56, "script_id": 175, "source": "word", "translation": "……", "unit": 10}
 {"codec": "cp932", "key": "word:s175:pc70", "line": 11, "pc": 70, "script_id": 175, "source": "word", "translation": "梨香：“咦、咦？”", "unit": 11}
 {"codec": "cp932", "key": "word:s175:pc73", "line": 12, "pc": 73, "script_id": 175, "source": "word", "translation": "合欢：“哎呀……呵呵……”", "unit": 12}
-{"codec": "cp932", "key": "word:s175:pc82", "line": 13, "pc": 82, "script_id": 175, "source": "word", "translation": "什么啊……这是。", "unit": 13}
+{"codec": "cp932", "key": "word:s175:pc82", "line": 13, "pc": 82, "script_id": 175, "source": "word", "translation": "这是……什么啊。", "unit": 13}
 {"codec": "cp932", "key": "word:s175:pc84", "line": 14, "pc": 84, "script_id": 175, "source": "word", "translation": "为什么……为什么啊……", "unit": 14}
 {"codec": "cp932", "key": "word:s175:pc86", "line": 15, "pc": 86, "script_id": 175, "source": "word", "translation": "为什么……", "unit": 15}
-{"codec": "cp932", "key": "word:s175:pc88", "line": 16, "pc": 88, "script_id": 175, "source": "word", "translation": "什么啊。我到底搞错了什么。", "unit": 16}
+{"codec": "cp932", "key": "word:s175:pc88", "line": 16, "pc": 88, "script_id": 175, "source": "word", "translation": "怎么会。我到底哪里搞错了。", "unit": 16}
 {"codec": "cp932", "key": "word:s175:pc90", "line": 17, "pc": 90, "script_id": 175, "source": "word", "translation": "我搞错了什么？", "unit": 17}
 {"codec": "cp932", "key": "word:s175:pc92", "line": 18, "pc": 92, "script_id": 175, "source": "word", "translation": "为什么，", "unit": 18}
 {"codec": "cp932", "key": "word:s175:pc95", "line": 19, "pc": 95, "script_id": 175, "source": "word", "translation": "为什么，会有一扇和之前一模一样的门。", "unit": 19}
@@ -2400,7 +2400,7 @@
 {"codec": "cp932", "key": "word:s179:pc57", "line": 20, "pc": 57, "script_id": 179, "source": "word", "translation": "怎么会……为什么……这么……单方面……", "unit": 23}
 {"codec": "cp932", "key": "word:s179:pc59", "line": 21, "pc": 59, "script_id": 179, "source": "word", "translation": "就算人质死了……", "unit": 24}
 {"codec": "cp932", "key": "word:s179:pc61", "line": 21, "pc": 61, "script_id": 179, "source": "word", "translation": "只有我……能活下来……吗？", "unit": 25}
-{"codec": "cp932", "key": "word:s179:pc64", "line": 22, "pc": 64, "script_id": 179, "source": "word", "translation": "合成声：“回合1：目标对象：葵菜月。”", "unit": 26}
+{"codec": "cp932", "key": "word:s179:pc64", "line": 22, "pc": 64, "script_id": 179, "source": "word", "translation": "合成声：“第一回合：目标对象：葵菜月。”", "unit": 26}
 {"codec": "cp932", "key": "word:s179:pc104", "line": 23, "pc": 104, "script_id": 179, "source": "word", "translation": "老师？！是老师吗！！", "unit": 27}
 {"codec": "cp932", "key": "word:s179:pc106", "line": 24, "pc": 106, "script_id": 179, "source": "word", "translation": "冷汗唰地流下后背。老师可能会死。", "unit": 28}
 {"codec": "cp932", "key": "word:s179:pc108", "line": 24, "pc": 108, "script_id": 179, "source": "word", "translation": "老师她……", "unit": 29}
@@ -2439,7 +2439,7 @@
 {"codec": "cp932", "key": "word:s179:pc205", "line": 48, "pc": 205, "script_id": 179, "source": "word", "translation": "我几乎要撕裂喉咙地喊出声。", "unit": 62}
 {"codec": "cp932", "key": "word:s179:pc207", "line": 49, "pc": 207, "script_id": 179, "source": "word", "translation": "惠辅：“可恶啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 63}
 {"codec": "cp932", "key": "word:s179:pc210", "line": 50, "pc": 210, "script_id": 179, "source": "word", "translation": "合成声：“重复一遍。”", "unit": 64}
-{"codec": "cp932", "key": "word:s179:pc213", "line": 51, "pc": 213, "script_id": 179, "source": "word", "translation": "合成声：“回合1：目标对象：葵菜月。”", "unit": 65}
+{"codec": "cp932", "key": "word:s179:pc213", "line": 51, "pc": 213, "script_id": 179, "source": "word", "translation": "合成声：“第一回合：目标对象：葵菜月。”", "unit": 65}
 {"codec": "cp932", "key": "word:s179:pc216", "line": 52, "pc": 216, "script_id": 179, "source": "word", "translation": "合成声：“救出条件。”", "unit": 66}
 {"codec": "cp932", "key": "word:s179:pc219", "line": 53, "pc": 219, "script_id": 179, "source": "word", "translation": "合成声：“在一定时间内持续操作手动调整杆。另外，调整杆上设有阻止救出的机关。”", "unit": 67}
 {"codec": "cp932", "key": "word:s179:pc221", "line": 54, "pc": 221, "script_id": 179, "source": "word", "translation": "调整杆？！在哪里？！", "unit": 68}
@@ -2490,7 +2490,7 @@
 {"codec": "cp932", "key": "word:s179:pc366", "line": 97, "pc": 366, "script_id": 179, "source": "word", "translation": "惠辅：“啊嘎啊啊啊啊啊啊啊啊啊啊啊啊？！！哦哦哦咕哦哦哦哦哦哦哦嘎嘎嘎咕咕哦哦哦哦哦！！”", "unit": 113}
 {"codec": "cp932", "key": "word:s179:pc368", "line": 98, "pc": 368, "script_id": 179, "source": "word", "translation": "世界炸开一片白光。视野被强烈的白色吞没。钝重的冲击窜遍全身。", "unit": 114}
 {"codec": "cp932", "key": "word:s179:pc370", "line": 99, "pc": 370, "script_id": 179, "source": "word", "translation": "背脊弓一样反挺起来，酥麻的麻痹感在全身炸开。心脏要爆炸了！！要死了！！！", "unit": 115}
-{"codec": "cp932", "key": "word:s179:pc373", "line": 100, "pc": 373, "script_id": 179, "source": "word", "translation": "合成声：“由于调整杆的角度超过了一定数值，将实施最大输出的电击。”", "unit": 116}
+{"codec": "cp932", "key": "word:s179:pc373", "line": 100, "pc": 373, "script_id": 179, "source": "word", "translation": "合成声：“由于调整杆的角度超过了一定数值，将实施最大功率的电击。”", "unit": 116}
 {"codec": "cp932", "key": "word:s179:pc375", "line": 101, "pc": 375, "script_id": 179, "source": "word", "translation": "意识完全被电击吞没时，我仿佛听到了什么类似“声音”的东西。", "unit": 117}
 {"codec": "cp932", "key": "word:s179:pc377", "line": 102, "pc": 377, "script_id": 179, "source": "word", "translation": "惠辅：“……啊、嘎、嘎啊……啊咕、哦哦……哦哦……”", "unit": 118}
 {"codec": "cp932", "key": "word:s179:pc379", "line": 103, "pc": 379, "script_id": 179, "source": "word", "translation": "咝……全身冒起淡淡的烟。啊，焦臭味是从我的……身体来的吗——……。", "unit": 119}
@@ -2609,7 +2609,7 @@
 {"codec": "cp932", "key": "word:s180:pc243", "line": 79, "pc": 243, "script_id": 180, "source": "word", "translation": "这次，这次一定……", "unit": 88}
 {"codec": "cp932", "key": "word:s180:pc245", "line": 80, "pc": 245, "script_id": 180, "source": "word", "translation": "下次一定……绝对……绝对——！", "unit": 89}
 {"codec": "cp932", "key": "word:s180:pc247", "line": 81, "pc": 247, "script_id": 180, "source": "word", "translation": "我站在门前。", "unit": 90}
-{"codec": "cp932", "key": "word:s180:pc250", "line": 82, "pc": 250, "script_id": 180, "source": "word", "translation": "合成声：“回合2。”", "unit": 91}
+{"codec": "cp932", "key": "word:s180:pc250", "line": 82, "pc": 250, "script_id": 180, "source": "word", "translation": "合成声：“第二回合。”", "unit": 91}
 {"codec": "cp932", "key": "word:s180:pc254", "line": 83, "pc": 254, "script_id": 180, "source": "word", "translation": "合成声：“门将打开。”", "unit": 92}
 {"codec": "cp932", "key": "word:s180:pc256", "line": 84, "pc": 256, "script_id": 180, "source": "word", "translation": "诶？", "unit": 93}
 {"codec": "cp932", "key": "word:s180:pc258", "line": 85, "pc": 258, "script_id": 180, "source": "word", "translation": "目标对象的名字呢？救出条件呢？", "unit": 94}
@@ -2619,7 +2619,7 @@
 {"codec": "cp932", "key": "word:s181:pc13", "line": 3, "pc": 13, "script_id": 181, "source": "word", "translation": "惠辅：“呃！！！”", "unit": 2}
 {"codec": "cp932", "key": "word:s181:pc15", "line": 4, "pc": 15, "script_id": 181, "source": "word", "translation": "面对眼前的景象，我发出了不成声的喊叫——", "unit": 3}
 {"codec": "cp932", "key": "word:s181:pc17", "line": 5, "pc": 17, "script_id": 181, "source": "word", "translation": "只因看到了被钉上刑架、当作飞刀靶子的合欢。", "unit": 4}
-{"codec": "cp932", "key": "word:s181:pc20", "line": 6, "pc": 20, "script_id": 181, "source": "word", "translation": "合成声：“回合2：目标对象：真中合欢。”", "unit": 5}
+{"codec": "cp932", "key": "word:s181:pc20", "line": 6, "pc": 20, "script_id": 181, "source": "word", "translation": "合成声：“第二回合：目标对象：真中合欢。”", "unit": 5}
 {"codec": "cp932", "key": "word:s181:pc22", "line": 7, "pc": 22, "script_id": 181, "source": "word", "translation": "这种事，我当然知道！", "unit": 6}
 {"codec": "cp932", "key": "word:s181:pc24", "line": 7, "pc": 24, "script_id": 181, "source": "word", "translation": "她就在我眼前被钉在刑架上啊？！！", "unit": 7}
 {"codec": "cp932", "key": "word:s181:pc27", "line": 8, "pc": 27, "script_id": 181, "source": "word", "translation": "合欢：“惠辅！！”", "unit": 8}
@@ -2988,7 +2988,7 @@
 {"codec": "cp932", "key": "word:s182:pc513", "line": 135, "pc": 513, "script_id": 182, "source": "word", "translation": "是通过这个游戏。", "unit": 160}
 {"codec": "cp932", "key": "word:s182:pc520", "line": 136, "pc": 520, "script_id": 182, "source": "word", "translation": "我站在门前。", "unit": 161}
 {"codec": "cp932", "key": "word:s182:pc523", "line": 137, "pc": 523, "script_id": 182, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 162}
-{"codec": "cp932", "key": "word:s182:pc527", "line": 138, "pc": 527, "script_id": 182, "source": "word", "translation": "合成声：“回合3：目标对象：白夜凛音。”", "unit": 163}
+{"codec": "cp932", "key": "word:s182:pc527", "line": 138, "pc": 527, "script_id": 182, "source": "word", "translation": "合成声：“第三回合：目标对象：白夜凛音。”", "unit": 163}
 {"codec": "cp932", "key": "word:s182:pc530", "line": 139, "pc": 530, "script_id": 182, "source": "word", "translation": "合成声：“救出条件。”", "unit": 164}
 {"codec": "cp932", "key": "word:s182:pc533", "line": 140, "pc": 533, "script_id": 182, "source": "word", "translation": "合成声：“须将装置附带绳子的标记拉至蓝线处。”", "unit": 165}
 {"codec": "cp932", "key": "word:s182:pc536", "line": 141, "pc": 536, "script_id": 182, "source": "word", "translation": "合成声：“另外，禁止直接触碰绳子以外的装置部分及目标对象。”", "unit": 166}
@@ -3304,7 +3304,7 @@
 {"codec": "cp932", "key": "word:s183:pc991", "line": 223, "pc": 991, "script_id": 183, "source": "word", "translation": "惠辅：“……走就是了。”", "unit": 296}
 {"codec": "cp932", "key": "word:s183:pc994", "line": 224, "pc": 994, "script_id": 183, "source": "word", "translation": "……对不起……", "unit": 297}
 {"codec": "cp932", "key": "word:s183:pc1002", "line": 225, "pc": 1002, "script_id": 183, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 298}
-{"codec": "cp932", "key": "word:s183:pc1006", "line": 226, "pc": 1006, "script_id": 183, "source": "word", "translation": "合成声：“回合4：目标对象：帆刈叶。”", "unit": 299}
+{"codec": "cp932", "key": "word:s183:pc1006", "line": 226, "pc": 1006, "script_id": 183, "source": "word", "translation": "合成声：“第四回合：目标对象：帆刈叶。”", "unit": 299}
 {"codec": "cp932", "key": "word:s183:pc1008", "line": 227, "pc": 1008, "script_id": 183, "source": "word", "translation": "……来了。接下来轮到叶了。", "unit": 300}
 {"codec": "cp932", "key": "word:s183:pc1010", "line": 228, "pc": 1010, "script_id": 183, "source": "word", "translation": "前所未有的紧张感朝我全身袭来。", "unit": 301}
 {"codec": "cp932", "key": "word:s183:pc1012", "line": 228, "pc": 1012, "script_id": 183, "source": "word", "translation": "绝对要救她。", "unit": 302}
@@ -3708,7 +3708,7 @@
 {"codec": "cp932", "key": "word:s184:pc1751", "line": 312, "pc": 1751, "script_id": 184, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 366}
 {"codec": "cp932", "key": "word:s184:pc1753", "line": 313, "pc": 1753, "script_id": 184, "source": "word", "translation": "……别想了。", "unit": 367}
 {"codec": "cp932", "key": "word:s184:pc1755", "line": 313, "pc": 1755, "script_id": 184, "source": "word", "translation": "现在，必须专注于下一场游戏。", "unit": 368}
-{"codec": "cp932", "key": "word:s184:pc1759", "line": 314, "pc": 1759, "script_id": 184, "source": "word", "translation": "合成声：“回合5：目标对象：莳羽梨香。”", "unit": 369}
+{"codec": "cp932", "key": "word:s184:pc1759", "line": 314, "pc": 1759, "script_id": 184, "source": "word", "translation": "合成声：“第五回合：目标对象：莳羽梨香。”", "unit": 369}
 {"codec": "cp932", "key": "word:s184:pc1762", "line": 315, "pc": 1762, "script_id": 184, "source": "word", "translation": "合成声：“救出条件。”", "unit": 370}
 {"codec": "cp932", "key": "word:s184:pc1765", "line": 316, "pc": 1765, "script_id": 184, "source": "word", "translation": "合成声：“救出条件将于入室后提示。”", "unit": 371}
 {"codec": "cp932", "key": "word:s184:pc1770", "line": 317, "pc": 1770, "script_id": 184, "source": "word", "translation": "门开了。最后的游戏开始了。", "unit": 372}
@@ -4172,7 +4172,7 @@
 {"codec": "cp932", "key": "word:s187:pc279", "line": 38, "pc": 279, "script_id": 187, "source": "word", "translation": "惠辅：“哈啊！哈啊！！哈……哈……哈啊！！”", "unit": 43}
 {"codec": "cp932", "key": "word:s187:pc281", "line": 39, "pc": 281, "script_id": 187, "source": "word", "translation": "到了！！！到了！！！", "unit": 44}
 {"codec": "cp932", "key": "word:s187:pc284", "line": 40, "pc": 284, "script_id": 187, "source": "word", "translation": "叶：“哈啊、哈、嗯……哈啊……哈啊……！！！”", "unit": 45}
-{"codec": "cp932", "key": "word:s187:pc286", "line": 41, "pc": 286, "script_id": 187, "source": "word", "translation": "那扇门像核避难所或金库一样，厚重而坚固。", "unit": 46}
+{"codec": "cp932", "key": "word:s187:pc286", "line": 41, "pc": 286, "script_id": 187, "source": "word", "translation": "门像核掩体或金库一样，厚重而坚固。", "unit": 46}
 {"codec": "cp932", "key": "word:s187:pc288", "line": 41, "pc": 288, "script_id": 187, "source": "word", "translation": "开闭阀门也大得吓人。", "unit": 47}
 {"codec": "cp932", "key": "word:s187:pc290", "line": 42, "pc": 290, "script_id": 187, "source": "word", "translation": "但绝不可能拧不动。", "unit": 48}
 {"codec": "cp932", "key": "word:s187:pc292", "line": 43, "pc": 292, "script_id": 187, "source": "word", "translation": "快点打开！", "unit": 49}
@@ -13667,7 +13667,7 @@
 {"codec": "cp932", "key": "word:s307:pc105", "line": 28, "pc": 105, "script_id": 307, "source": "word", "translation": "被硬生生摆在眼前。我自己心中漆黑的真实想法。", "unit": 38}
 {"codec": "cp932", "key": "word:s307:pc107", "line": 29, "pc": 107, "script_id": 307, "source": "word", "translation": "想珍惜她、不想做残忍的事，", "unit": 39}
 {"codec": "cp932", "key": "word:s307:pc109", "line": 29, "pc": 109, "script_id": 307, "source": "word", "translation": "在那浅薄的伪善背后翻涌沸腾的欲望。", "unit": 40}
-{"codec": "cp932", "key": "word:s307:pc111", "line": 30, "pc": 111, "script_id": 307, "source": "word", "translation": "这才是我真正的期望吗？", "unit": 41}
+{"codec": "cp932", "key": "word:s307:pc111", "line": 30, "pc": 111, "script_id": 307, "source": "word", "translation": "这才是我真正的愿望吗？", "unit": 41}
 {"codec": "cp932", "key": "word:s307:pc113", "line": 31, "pc": 113, "script_id": 307, "source": "word", "translation": "还是说……", "unit": 42}
 {"codec": "cp932", "key": "word:s307:pc119", "line": 32, "pc": 119, "script_id": 307, "source": "word", "translation": "哪边都无所谓……", "unit": 43}
 {"codec": "cp932", "key": "word:s307:pc121", "line": 33, "pc": 121, "script_id": 307, "source": "word", "translation": "我明明如此绝望，却不曾迷惘。", "unit": 44}
@@ -20311,7 +20311,7 @@
 {"codec": "cp932", "key": "word:s415:pc352", "line": 74, "pc": 352, "script_id": 415, "source": "word", "translation": "两人毫不松懈地朝着前方前进。", "unit": 84}
 {"codec": "cp932", "key": "word:s415:pc355", "line": 75, "pc": 355, "script_id": 415, "source": "word", "translation": "惠辅：“门……”", "unit": 85}
 {"codec": "cp932", "key": "word:s415:pc357", "line": 76, "pc": 357, "script_id": 415, "source": "word", "translation": "我和叶站在门前。它的巨大让我们一时说不出话。", "unit": 86}
-{"codec": "cp932", "key": "word:s415:pc359", "line": 77, "pc": 359, "script_id": 415, "source": "word", "translation": "这扇门像核避难所或金库一般，厚重威严而坚固。", "unit": 87}
+{"codec": "cp932", "key": "word:s415:pc359", "line": 77, "pc": 359, "script_id": 415, "source": "word", "translation": "门像核掩体或金库一样，厚重而坚固。", "unit": 87}
 {"codec": "cp932", "key": "word:s415:pc361", "line": 77, "pc": 361, "script_id": 415, "source": "word", "translation": "连开合的阀门也大得吓人。", "unit": 88}
 {"codec": "cp932", "key": "word:s415:pc364", "line": 78, "pc": 364, "script_id": 415, "source": "word", "translation": "忽然，感觉到了风。", "unit": 89}
 {"codec": "cp932", "key": "word:s415:pc366", "line": 79, "pc": 366, "script_id": 415, "source": "word", "translation": "我凝视着门。", "unit": 90}
@@ -20721,7 +20721,7 @@
 {"codec": "cp932", "key": "word:s421:pc241", "line": 89, "pc": 241, "script_id": 421, "source": "word", "translation": "没有人……", "unit": 104}
 {"codec": "cp932", "key": "word:s421:pc245", "line": 90, "pc": 245, "script_id": 421, "source": "word", "translation": "这里也……", "unit": 105}
 {"codec": "cp932", "key": "word:s421:pc250", "line": 91, "pc": 250, "script_id": 421, "source": "word", "translation": "这里也没有……", "unit": 106}
-{"codec": "cp932", "key": "word:s421:pc253", "line": 92, "pc": 253, "script_id": 421, "source": "word", "translation": "穿过教学楼，朝特别楼的方向移动。", "unit": 107}
+{"codec": "cp932", "key": "word:s421:pc253", "line": 92, "pc": 253, "script_id": 421, "source": "word", "translation": "穿过教学楼，朝特别栋的方向移动。", "unit": 107}
 {"codec": "cp932", "key": "word:s421:pc256", "line": 93, "pc": 256, "script_id": 421, "source": "word", "translation": "惠辅：“咦……？”", "unit": 108}
 {"codec": "cp932", "key": "word:s421:pc260", "line": 94, "pc": 260, "script_id": 421, "source": "word", "translation": "特别栋的深处，", "unit": 109}
 {"codec": "cp932", "key": "word:s421:pc262", "line": 94, "pc": 262, "script_id": 421, "source": "word", "translation": "筑起了一道路障。", "unit": 110}
@@ -32657,13 +32657,13 @@
 {"codec": "cp932", "key": "word:s544:pc229", "line": 83, "pc": 229, "script_id": 544, "source": "word", "translation": "黑西装／菜月：“嘿嘿咦啊呵哦哦！！嗯哦嗯哦！！嗯哦哦哦哦呵哦哦哦哦！！嗯呵哦！！”", "unit": 84}
 {"codec": "cp932", "key": "word:s544:pc231", "line": 84, "pc": 231, "script_id": 544, "source": "word", "translation": "我从背后揪住长发摇她的头，强行顶进去。涨得通红的龟头狠揍深处，猛得骨头都响，我的腰一次次撞上丰盈的臀。", "unit": 85}
 {"codec": "cp932", "key": "word:s544:pc233", "line": 85, "pc": 233, "script_id": 544, "source": "word", "translation": "连被扯头发的痛，也在她体内尽数变成快感。", "unit": 86}
-{"codec": "cp932", "key": "word:s544:pc235", "line": 86, "pc": 235, "script_id": 544, "source": "word", "translation": "被当道具使着，她那如第二层皮一样贴身的整套战衣细细痉挛，在绝顶风暴里只是扭、吠、疯叫。", "unit": 87}
+{"codec": "cp932", "key": "word:s544:pc235", "line": 86, "pc": 235, "script_id": 544, "source": "word", "translation": "被当道具使着，她那如第二层皮一样贴身的整套战斗服细细痉挛，在绝顶风暴里只是扭、吠、疯叫。", "unit": 87}
 {"codec": "cp932", "key": "word:s544:pc238", "line": 87, "pc": 238, "script_id": 544, "source": "word", "translation": "噗嗤！！噗啾！！噗嗤噗嗤呜！！噗嗤咕啾！！噗啵噗啵呜！！噗啵哦哦！！", "unit": 88}
 {"codec": "cp932", "key": "word:s544:pc241", "line": 88, "pc": 241, "script_id": 544, "source": "word", "translation": "黑西装／菜月：“嗯哦哦哦呵哦哦！！啊哦哦哦哦嘎嗯！！嗯哦哦呵哦哦呵嘎哦嘎呵哦哦！”", "unit": 89}
 {"codec": "cp932", "key": "word:s544:pc243", "line": 89, "pc": 243, "script_id": 544, "source": "word", "translation": "一边喷着爱液、一边像台钳般绞紧粗长阴茎的阴道，让凶猛的射精冲动涌上来。", "unit": 90}
 {"codec": "cp932", "key": "word:s544:pc245", "line": 90, "pc": 245, "script_id": 544, "source": "word", "translation": "四肢撑地被阴茎捅着狂吠的黑西装女人化作淫乱的母兽，阴道壁被执拗挖磨的快绝让她把背高高反弓。", "unit": 91}
 {"codec": "cp932", "key": "word:s544:pc248", "line": 91, "pc": 248, "script_id": 544, "source": "word", "translation": "黑西装／菜月：“嗯哦哦哦哦！！哦哦呵哦呵哦！！哦呜哦哦哦！！哦呵哦呵哦呵哦哦哦！！”", "unit": 92}
-{"codec": "cp932", "key": "word:s544:pc250", "line": 92, "pc": 250, "script_id": 544, "source": "word", "translation": "我顺着膨胀的射精冲动粗暴贯穿她的阴道，穿战衣的女人也一边疯去着，被送上更高的绝顶彼端。", "unit": 93}
+{"codec": "cp932", "key": "word:s544:pc250", "line": 92, "pc": 250, "script_id": 544, "source": "word", "translation": "我顺着膨胀的射精冲动粗暴贯穿她的阴道，穿战斗服的女人也一边疯去着，被送上更高的绝顶彼端。", "unit": 93}
 {"codec": "cp932", "key": "word:s544:pc253", "line": 93, "pc": 253, "script_id": 544, "source": "word", "translation": "黑西装／菜月：“嗯哦哦哦哦！！啊啊嘿嗯嗯啊嘿嗯嗯！！啊嘿啊嘿啊嘿啊呵哦哦！！嗯哦哦哦！！！”", "unit": 94}
 {"codec": "cp932", "key": "word:s544:pc256", "line": 94, "pc": 256, "script_id": 544, "source": "word", "translation": "黑西装／菜月：“哦哦嘎哦嘿嗯嗯啊嘿嗯嗯！！啊嘿啊嘿啊嘿嗯嗯！！", "unit": 95}
 {"codec": "cp932", "key": "word:s544:pc258", "line": 94, "pc": 258, "script_id": 544, "source": "word", "translation": "哦哦哦哦哦哦哦呵哦哦哦哦哦！”", "unit": 96}
@@ -32909,7 +32909,7 @@
 {"codec": "cp932", "key": "word:s551:pc8", "line": 4, "pc": 8, "script_id": 551, "source": "word", "translation": "惠辅：“咯嘿咳嘿……嘿嘿咳嘿嘿！！嘿啊——哈哈哈哈啊哈哈哈啊哈哈哈哈哈！！！哈哈哈哈哈！！”", "unit": 3}
 {"codec": "cp932", "key": "word:s551:pc10", "line": 5, "pc": 10, "script_id": 551, "source": "word", "translation": "决堤般的笑声，一阵接一阵地从喉咙里迸发。", "unit": 4}
 {"codec": "cp932", "key": "word:s551:pc12", "line": 5, "pc": 12, "script_id": 551, "source": "word", "translation": "满溢而出。停不下来。", "unit": 5}
-{"codec": "cp932", "key": "word:s551:pc14", "line": 6, "pc": 14, "script_id": 551, "source": "word", "translation": "还笑得出来吧！！这就是！！我的！！选择吗！！我选的结局吗！！真正的心愿吗？！！", "unit": 6}
+{"codec": "cp932", "key": "word:s551:pc14", "line": 6, "pc": 14, "script_id": 551, "source": "word", "translation": "还笑得出来吧！！这就是！！我的！！选择吗！！我选的结局吗！！真正的愿望吗？！！", "unit": 6}
 {"codec": "cp932", "key": "word:s551:pc16", "line": 7, "pc": 16, "script_id": 551, "source": "word", "translation": "啊，当然如此！！！", "unit": 7}
 {"codec": "cp932", "key": "word:s551:pc18", "line": 8, "pc": 18, "script_id": 551, "source": "word", "translation": "为这鲜血！内脏！绝望、泪水、黄色脂肪、浸满胆汁的这幅光景！！！", "unit": 8}
 {"codec": "cp932", "key": "word:s551:pc20", "line": 9, "pc": 20, "script_id": 551, "source": "word", "translation": "我，一直渴望到了今天！！", "unit": 9}
@@ -36447,7 +36447,7 @@
 {"codec": "cp932", "key": "word:s579:pc501", "line": 160, "pc": 501, "script_id": 579, "source": "word", "translation": "凛音：“我知道了。老师那边我会说的。那么……再见。”", "unit": 171}
 {"codec": "cp932", "key": "word:s579:pc503", "line": 161, "pc": 503, "script_id": 579, "source": "word", "translation": "惠辅：“嗯。”", "unit": 172}
 {"codec": "cp932", "key": "word:s579:pc510", "line": 162, "pc": 510, "script_id": 579, "source": "word", "translation": "……", "unit": 173}
-{"codec": "cp932", "key": "word:s579:pc512", "line": 163, "pc": 512, "script_id": 579, "source": "word", "translation": "看来在教学楼里待不了太久了。", "unit": 174}
+{"codec": "cp932", "key": "word:s579:pc512", "line": 163, "pc": 512, "script_id": 579, "source": "word", "translation": "看来在一般栋里待不了太久了。", "unit": 174}
 {"codec": "cp932", "key": "word:s579:pc514", "line": 163, "pc": 514, "script_id": 579, "source": "word", "translation": "转移到社团活动室去吧。", "unit": 175}
 {"codec": "cp932", "key": "word:s579:pc517", "line": 164, "pc": 517, "script_id": 579, "source": "word", "translation": "……", "unit": 176}
 {"codec": "cp932", "key": "word:s579:pc519", "line": 165, "pc": 519, "script_id": 579, "source": "word", "translation": "……", "unit": 177}
