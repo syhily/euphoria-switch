@@ -6334,7 +6334,7 @@
 {"codec": "cp932", "key": "word:s208:pc199", "line": 56, "pc": 199, "script_id": 208, "source": "word", "translation": "合欢：“真温柔呢，呵呵。”", "unit": 64}
 {"codec": "cp932", "key": "word:s208:pc205", "line": 57, "pc": 205, "script_id": 208, "source": "word", "translation": "梨香：“哪有……梨香才没有温柔呢呜……”", "unit": 65}
 {"codec": "cp932", "key": "word:s208:pc207", "line": 58, "pc": 207, "script_id": 208, "source": "word", "translation": "莳羽扭扭捏捏地红了脸。", "unit": 66}
-{"codec": "cp932", "key": "word:s208:pc209", "line": 59, "pc": 209, "script_id": 208, "source": "word", "translation": "到底是怎么做到的，能让之前那么怕合欢的莳羽，亲近成这副样子。", "unit": 67}
+{"codec": "cp932", "key": "word:s208:pc209", "line": 59, "pc": 209, "script_id": 208, "source": "word", "translation": "之前那么怕合欢的莳羽，到底是怎么变得这么亲近的。", "unit": 67}
 {"codec": "cp932", "key": "word:s208:pc215", "line": 60, "pc": 215, "script_id": 208, "source": "word", "translation": "合欢：“哎呀，那样的话……”", "unit": 68}
 {"codec": "cp932", "key": "word:s208:pc222", "line": 61, "pc": 222, "script_id": 208, "source": "word", "translation": "合欢：“换你来被侵犯？”", "unit": 69}
 {"codec": "cp932", "key": "word:s208:pc228", "line": 62, "pc": 228, "script_id": 208, "source": "word", "translation": "梨香：“呜欸……！”", "unit": 70}
@@ -6372,7 +6372,7 @@
 {"codec": "cp932", "key": "word:s208:pc336", "line": 90, "pc": 336, "script_id": 208, "source": "word", "translation": "惠辅：“……去哪都行吧。”", "unit": 102}
 {"codec": "cp932", "key": "word:s208:pc338", "line": 91, "pc": 338, "script_id": 208, "source": "word", "translation": "像要甩开合欢的声音，我大步离去。我想离开主房间。只要能离合欢远一点，去哪里都好。", "unit": 103}
 {"codec": "cp932", "key": "word:s208:pc345", "line": 92, "pc": 345, "script_id": 208, "source": "word", "translation": "对无关紧要的琐碎撩拨，我也变得容易动怒了。", "unit": 104}
-{"codec": "cp932", "key": "word:s208:pc347", "line": 93, "pc": 347, "script_id": 208, "source": "word", "translation": "怒气的沸点变低了，合欢说的鸡毛蒜皮都能让我烦躁不已。情况糟透了。", "unit": 105}
+{"codec": "cp932", "key": "word:s208:pc347", "line": 93, "pc": 347, "script_id": 208, "source": "word", "translation": "怒气的沸点变低了，合欢说的鸡毛蒜皮的话都能让我烦躁不已。情况糟透了。", "unit": 105}
 {"codec": "cp932", "key": "word:s208:pc349", "line": 94, "pc": 349, "script_id": 208, "source": "word", "translation": "必须冷静下来。", "unit": 106}
 {"codec": "cp932", "key": "word:s208:pc351", "line": 94, "pc": 351, "script_id": 208, "source": "word", "translation": "我完全落进了合欢的节奏。", "unit": 107}
 {"codec": "cp932", "key": "word:s208:pc353", "line": 95, "pc": 353, "script_id": 208, "source": "word", "translation": "冷静下来……别接合欢的挑衅，别接她的诱惑……别让怒气积压，别让冲动暴走……", "unit": 108}
@@ -6399,7 +6399,7 @@
 {"codec": "cp932", "key": "word:s208:pc429", "line": 116, "pc": 429, "script_id": 208, "source": "word", "translation": "合欢的手臂朝我伸来。", "unit": 129}
 {"codec": "cp932", "key": "word:s208:pc431", "line": 117, "pc": 431, "script_id": 208, "source": "word", "translation": "我甩开那只手。但合欢毫不退缩。", "unit": 130}
 {"codec": "cp932", "key": "word:s208:pc433", "line": 118, "pc": 433, "script_id": 208, "source": "word", "translation": "非但如此，她反而浮起愈发蛊惑的笑，像要迷住我似的用甜腻的声音低语。", "unit": 131}
-{"codec": "cp932", "key": "word:s208:pc436", "line": 119, "pc": 436, "script_id": 208, "source": "word", "translation": "合欢：“我会给你连日常都为之黯淡的欢愉。”", "unit": 132}
+{"codec": "cp932", "key": "word:s208:pc436", "line": 119, "pc": 436, "script_id": 208, "source": "word", "translation": "合欢：“我会给你足以让日常都黯然失色的欢愉。”", "unit": 132}
 {"codec": "cp932", "key": "word:s208:pc438", "line": 120, "pc": 438, "script_id": 208, "source": "word", "translation": "浓雾般黏稠的声音缠上我的意识。要被迷惑了。", "unit": 133}
 {"codec": "cp932", "key": "word:s208:pc440", "line": 121, "pc": 440, "script_id": 208, "source": "word", "translation": "不，不行。不能被迷惑。合欢宣告的这些话，我连一丝都不想要。", "unit": 134}
 {"codec": "cp932", "key": "word:s208:pc442", "line": 122, "pc": 442, "script_id": 208, "source": "word", "translation": "惠辅：“我不要。”", "unit": 135}
@@ -6408,7 +6408,7 @@
 {"codec": "cp932", "key": "word:s208:pc452", "line": 125, "pc": 452, "script_id": 208, "source": "word", "translation": "合欢轻轻笑了。", "unit": 138}
 {"codec": "cp932", "key": "word:s208:pc463", "line": 126, "pc": 463, "script_id": 208, "source": "word", "translation": "合欢：“要是你能像这样，随时把感情表露出来就好了呢。”", "unit": 139}
 {"codec": "cp932", "key": "word:s208:pc465", "line": 127, "pc": 465, "script_id": 208, "source": "word", "translation": "对我抬高嗓门感到心满意足，", "unit": 140}
-{"codec": "cp932", "key": "word:s208:pc467", "line": 127, "pc": 467, "script_id": 208, "source": "word", "translation": "合欢无声地倏然退向后方。", "unit": 141}
+{"codec": "cp932", "key": "word:s208:pc467", "line": 127, "pc": 467, "script_id": 208, "source": "word", "translation": "合欢无声地退向后方。", "unit": 141}
 {"codec": "cp932", "key": "word:s208:pc473", "line": 128, "pc": 473, "script_id": 208, "source": "word", "translation": "合欢：“这场游戏还没有结束。”", "unit": 142}
 {"codec": "cp932", "key": "word:s208:pc476", "line": 129, "pc": 476, "script_id": 208, "source": "word", "translation": "合欢：“到最后，你一定会回到我身边。”", "unit": 143}
 {"codec": "cp932", "key": "word:s208:pc478", "line": 130, "pc": 478, "script_id": 208, "source": "word", "translation": "惠辅：“不可能。”", "unit": 144}
@@ -6429,7 +6429,7 @@
 {"codec": "cp932", "key": "word:s209:pc19", "line": 8, "pc": 19, "script_id": 209, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 7}
 {"codec": "cp932", "key": "word:s209:pc22", "line": 9, "pc": 22, "script_id": 209, "source": "word", "translation": "门开了。", "unit": 8}
 {"codec": "cp932", "key": "word:s209:pc24", "line": 10, "pc": 24, "script_id": 209, "source": "word", "translation": "我迈步走去。", "unit": 9}
-{"codec": "cp932", "key": "word:s209:pc26", "line": 11, "pc": 26, "script_id": 209, "source": "word", "translation": "我什么也没说，视线也不相接，从合欢身边擦身而过。", "unit": 10}
+{"codec": "cp932", "key": "word:s209:pc26", "line": 11, "pc": 26, "script_id": 209, "source": "word", "translation": "我什么也没说，视线也不相接，与合欢擦身而过。", "unit": 10}
 {"codec": "cp932", "key": "word:s209:pc28", "line": 12, "pc": 28, "script_id": 209, "source": "word", "translation": "我默不作声，独自走向了解锁的单间。", "unit": 11}
 {"codec": "cp932", "key": "word:s209:pc30", "line": 13, "pc": 30, "script_id": 209, "source": "word", "translation": "合欢那头则一次也没有回头。", "unit": 12}
 {"codec": "cp932", "key": "word:s209:pc37", "line": 14, "pc": 37, "script_id": 209, "source": "word", "translation": "熟悉的“声音”响了起来。", "unit": 13}
@@ -6453,7 +6453,7 @@
 {"codec": "cp932", "key": "word:s209:pc78", "line": 29, "pc": 78, "script_id": 209, "source": "word", "translation": "是箱子。白箱子。里面装着只为奸合欢而准备的钥匙。", "unit": 31}
 {"codec": "cp932", "key": "word:s209:pc85", "line": 30, "pc": 85, "script_id": 209, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 32}
 {"codec": "cp932", "key": "word:s209:pc87", "line": 31, "pc": 87, "script_id": 209, "source": "word", "translation": "记载着解锁条件的红色文字，显示在墙上。", "unit": 33}
-{"codec": "cp932", "key": "word:s209:pc89", "line": 32, "pc": 89, "script_id": 209, "source": "word", "translation": "我根本不去在意合欢的样子。这只是一条肉穴。是赐给我该遭唾弃的至上喜悦的极品肉块。", "unit": 34}
+{"codec": "cp932", "key": "word:s209:pc89", "line": 32, "pc": 89, "script_id": 209, "source": "word", "translation": "我根本不去在意合欢的样子。这只是一条肉穴。是给我带来那份该遭唾弃的至上喜悦的极品肉块。", "unit": 34}
 {"codec": "cp932", "key": "word:s209:pc91", "line": 33, "pc": 91, "script_id": 209, "source": "word", "translation": "来，奸吧。奸了这个女人。", "unit": 35}
 {"codec": "cp932", "key": "word:s209:pc93", "line": 34, "pc": 93, "script_id": 209, "source": "word", "translation": "奸污那美丽的肉体，把坚韧的精神撕成碎片。让这个傲慢的女人屈服！！！", "unit": 36}
 {"codec": "cp932", "key": "word:s210:pc5", "line": 1, "pc": 5, "script_id": 210, "source": "word", "translation": "合欢：“来，我该怎么做才好呢？”", "unit": 0}
@@ -6474,7 +6474,7 @@
 {"codec": "cp932", "key": "word:s210:pc52", "line": 15, "pc": 52, "script_id": 210, "source": "word", "translation": "惠辅：“……啊，看得很清楚。你这条屁穴。”", "unit": 15}
 {"codec": "cp932", "key": "word:s210:pc55", "line": 16, "pc": 55, "script_id": 210, "source": "word", "translation": "合欢：“啊啊，是啊。对你来说，这个后穴既是排泄的洞，也是处理性欲的工具……就、是、屁、穴，对吧？”", "unit": 16}
 {"codec": "cp932", "key": "word:s210:pc58", "line": 17, "pc": 58, "script_id": 210, "source": "word", "translation": "合欢：“我的后穴……不，是屁穴，怎么样？色素沉淀也不多，很漂亮吧？”", "unit": 17}
-{"codec": "cp932", "key": "word:s210:pc61", "line": 18, "pc": 61, "script_id": 210, "source": "word", "translation": "合欢：“屁眼毛也没有吧？我不算毛发重的类型……色素也淡，只长了点绒毛似的细毛……”", "unit": 18}
+{"codec": "cp932", "key": "word:s210:pc61", "line": 18, "pc": 61, "script_id": 210, "source": "word", "translation": "合欢：“屁眼上也没长毛吧？我不算毛发重的类型……色素也淡，只长了点绒毛似的细毛……”", "unit": 18}
 {"codec": "cp932", "key": "word:s210:pc63", "line": 19, "pc": 63, "script_id": 210, "source": "word", "translation": "惠辅：“你还这么仔细地观察过自己的后穴？”", "unit": 19}
 {"codec": "cp932", "key": "word:s210:pc66", "line": 20, "pc": 66, "script_id": 210, "source": "word", "translation": "合欢：“只是为了随时都能被你干……一直好好打理着而已嘛……呵呵……你不懂少女心呢。”", "unit": 20}
 {"codec": "cp932", "key": "word:s210:pc68", "line": 21, "pc": 68, "script_id": 210, "source": "word", "translation": "跟别的女人比算不算漂亮，我不知道。", "unit": 21}
@@ -6487,7 +6487,7 @@
 {"codec": "cp932", "key": "word:s210:pc83", "line": 28, "pc": 83, "script_id": 210, "source": "word", "translation": "惠辅：“啊，是啊……我会让你不疼的。”", "unit": 28}
 {"codec": "cp932", "key": "word:s210:pc85", "line": 29, "pc": 85, "script_id": 210, "source": "word", "translation": "与这性格相反、如此端庄的排泄器官，最后会变成什么样子，真让人期待。", "unit": 29}
 {"codec": "cp932", "key": "word:s210:pc90", "line": 30, "pc": 90, "script_id": 210, "source": "word", "translation": "合欢：“嗯……！！嗯哈……哈……后穴里……凉飕飕地……有什么……凉凉的东西……你涂了什么……？”", "unit": 30}
-{"codec": "cp932", "key": "word:s210:pc92", "line": 31, "pc": 92, "script_id": 210, "source": "word", "translation": "我没把管里的白色软膏挤到手上，直接涂上后穴的窄缝。", "unit": 31}
+{"codec": "cp932", "key": "word:s210:pc92", "line": 31, "pc": 92, "script_id": 210, "source": "word", "translation": "我没把管里的白色软膏挤到手上，而是直接涂上后穴的窄缝。", "unit": 31}
 {"codec": "cp932", "key": "word:s210:pc94", "line": 32, "pc": 94, "script_id": 210, "source": "word", "translation": "惠辅：“很快就知道了。”", "unit": 32}
 {"codec": "cp932", "key": "word:s210:pc96", "line": 33, "pc": 96, "script_id": 210, "source": "word", "translation": "惠辅：“用你自己的手指，把沾在后穴上的软膏，涂进直肠粘膜里。”", "unit": 33}
 {"codec": "cp932", "key": "word:s210:pc100", "line": 34, "pc": 100, "script_id": 210, "source": "word", "translation": "合欢：“嗯，知道了。用我这根手指……把软膏……涂进后穴里呢……”", "unit": 34}
@@ -6505,7 +6505,7 @@
 {"codec": "cp932", "key": "word:s210:pc137", "line": 46, "pc": 137, "script_id": 210, "source": "word", "translation": "合欢：“呵呵……嗯哼……哈啊……多亏了滑溜溜的软膏……我的屁穴啊……轻轻松松就把两根手指都吞进去了……哼啊……哈哼……”", "unit": 46}
 {"codec": "cp932", "key": "word:s210:pc139", "line": 47, "pc": 139, "script_id": 210, "source": "word", "translation": "合欢纤细漂亮的手指噗啵一声陷进堇色的窄缝。端庄的肛门口被她的手指慢慢揉开，渐渐变了一副表情。", "unit": 47}
 {"codec": "cp932", "key": "word:s210:pc142", "line": 48, "pc": 142, "script_id": 210, "source": "word", "translation": "合欢：“哼咕……直肠里面……嗯哼……哈啊……啊、啊啊……嗯……啊……这团热乎乎的东西……讨厌……人家真是……把手指捅进自己的便便里了……嗯咕……”", "unit": 48}
-{"codec": "cp932", "key": "word:s210:pc144", "line": 49, "pc": 144, "script_id": 210, "source": "word", "translation": "惠辅：“把那团粪堆和手指上的软膏在直肠里搅混，涂进后穴。连皱褶缝里的每个角落都要涂到。”", "unit": 49}
+{"codec": "cp932", "key": "word:s210:pc144", "line": 49, "pc": 144, "script_id": 210, "source": "word", "translation": "惠辅：“把那团粪便和手指上的软膏在直肠里搅混，涂进后穴。连皱褶缝里的每个角落都要涂到。”", "unit": 49}
 {"codec": "cp932", "key": "word:s210:pc147", "line": 50, "pc": 147, "script_id": 210, "source": "word", "translation": "合欢：“哈……嗯哼……明白了……呵呵……我……用自己的手指……开发着后穴……在为你准备专属的泄欲屁穴呢……嗯哼哼……嗯哼……”", "unit": 50}
 {"codec": "cp932", "key": "word:s210:pc149", "line": 51, "pc": 149, "script_id": 210, "source": "word", "translation": "噗啾……咕啾……噗啾……咕啾……咕叽……", "unit": 51}
 {"codec": "cp932", "key": "word:s210:pc152", "line": 52, "pc": 152, "script_id": 210, "source": "word", "translation": "合欢：“嗯咕哼……哼嗯……啊哼……啊嗯……嗯哼……嗯哼噢……哼……嗯哼嗯……嗯……哼……哼噢……”", "unit": 52}
@@ -6517,7 +6517,7 @@
 {"codec": "cp932", "key": "word:s210:pc167", "line": 58, "pc": 167, "script_id": 210, "source": "word", "translation": "噗啾……咕啾……咕噜……噗噜……噗啾……咕啾……", "unit": 58}
 {"codec": "cp932", "key": "word:s210:pc170", "line": 59, "pc": 170, "script_id": 210, "source": "word", "translation": "合欢：“嗯哈……啊啊……括约肌正一抽一抽地含住沾满粪便的手指……哈……我用自己的手指……把浅浅的凹陷……还有深处的直肠……全都弄得滑溜溜的……”", "unit": 59}
 {"codec": "cp932", "key": "word:s210:pc173", "line": 60, "pc": 173, "script_id": 210, "source": "word", "translation": "合欢：“怎么样？我的屁股开发……屁穴自慰，你在看吗？哈……嗯哈……嗯哼……被自己的手指开发……开始一抽一抽的屁穴……在看着吗？”", "unit": 60}
-{"codec": "cp932", "key": "word:s210:pc175", "line": 61, "pc": 175, "script_id": 210, "source": "word", "translation": "惠辅：“啊，你那根把像软便一样恶心的软膏抹在屁股入口的手指，还有那高兴得一抽一抽含住手指的屁穴，我全看着呢。”", "unit": 61}
+{"codec": "cp932", "key": "word:s210:pc175", "line": 61, "pc": 175, "script_id": 210, "source": "word", "translation": "惠辅：“啊，你那根沾着像软便一样恶心的软膏、在屁股入口抹来抹去的手指，还有那高兴得一抽一抽含住手指的屁穴，我全看着呢。”", "unit": 61}
 {"codec": "cp932", "key": "word:s210:pc178", "line": 62, "pc": 178, "script_id": 210, "source": "word", "translation": "合欢：“啊啊啊……被看着就会舒服……是真的呢……哈……哈啊……好厉害……噢噢……屁眼正紧紧地……绞住手指……”", "unit": 62}
 {"codec": "cp932", "key": "word:s210:pc180", "line": 63, "pc": 180, "script_id": 210, "source": "word", "translation": "惠辅：“往漂亮白皙的屁股皱褶上抹着便色软膏，臭味都飘到这边来了哦？”", "unit": 63}
 {"codec": "cp932", "key": "word:s210:pc183", "line": 64, "pc": 183, "script_id": 210, "source": "word", "translation": "合欢：“啊啊啊……好臭的便便味……我的手指……我的股沟都是……啊啊……好害羞……好害羞……嗯哼……”", "unit": 64}
@@ -6550,7 +6550,7 @@
 {"codec": "cp932", "key": "word:s210:pc255", "line": 91, "pc": 255, "script_id": 210, "source": "word", "translation": "惠辅：“刚才你亲手慢慢涂进去的那支软膏啊……一碰到直肠液和排泄物就会起反应，带来剧烈的瘙痒。”", "unit": 91}
 {"codec": "cp932", "key": "word:s210:pc259", "line": 92, "pc": 259, "script_id": 210, "source": "word", "translation": "合欢：“噢噢噢噢噢……屁股……屁股呜咿哼呜咿咿……咿呜呜噢噢噢吼噢噢……噢噢噢哼咿咿……！”", "unit": 92}
 {"codec": "cp932", "key": "word:s210:pc262", "line": 93, "pc": 262, "script_id": 210, "source": "word", "translation": "合欢：“屁股好痒，痒得钻心呜咿！！噢噢噢哈啊啊啊咿咿啊咿……咿咿咕噢……噢咿咿……！！”", "unit": 93}
-{"codec": "cp932", "key": "word:s210:pc264", "line": 94, "pc": 264, "script_id": 210, "source": "word", "translation": "惠辅：“哈哈，看来我的话完全没进耳朵。痒得不轻啊，嘛，肯定会痒的。”", "unit": 94}
+{"codec": "cp932", "key": "word:s210:pc264", "line": 94, "pc": 264, "script_id": 210, "source": "word", "translation": "惠辅：“哈哈，看来你根本没听进去我的话。痒得不轻啊，嘛，肯定会痒的。”", "unit": 94}
 {"codec": "cp932", "key": "word:s210:pc266", "line": 95, "pc": 266, "script_id": 210, "source": "word", "translation": "惠辅：“听说有的人会痒得发疯。的确，就算是你，就这么放着不管……说不定真会疯。”", "unit": 95}
 {"codec": "cp932", "key": "word:s210:pc270", "line": 96, "pc": 270, "script_id": 210, "source": "word", "translation": "合欢：“啊啊……屁股……屁股的洞！！皱褶啊啊！！噢噢噢噢噢要坏掉了、要坏掉了噢噢！！噢噢噢噢噢吼噢噢吼咿嗯！！”", "unit": 96}
 {"codec": "cp932", "key": "word:s210:pc273", "line": 97, "pc": 273, "script_id": 210, "source": "word", "translation": "合欢：“好烫好烫好烫，又热又痒！呜咿噢噢噢噢……噢噢噢噢好难受好难受噢……呀啊啊啊咿哼哼咿咿！！”", "unit": 97}
@@ -6566,11 +6566,11 @@
 {"codec": "cp932", "key": "word:s210:pc297", "line": 107, "pc": 297, "script_id": 210, "source": "word", "translation": "合欢：“噢吼噢噢噢噢用它、用它噢噢噢噢噢！！”", "unit": 107}
 {"codec": "cp932", "key": "word:s210:pc308", "line": 108, "pc": 308, "script_id": 210, "source": "word", "translation": "噗滋噗滋！！噗滋噗滋噢！！咕叽咕叽咕叽！！噗滋噗咚噗滋！！咕叽噗滋！", "unit": 108}
 {"codec": "cp932", "key": "word:s210:pc311", "line": 109, "pc": 311, "script_id": 210, "source": "word", "translation": "合欢：“噢噢吼噢噢！噢噢噢哈啊啊！！屁股！！屁穴噢噢噢噢屁穴噢、被震动肉棒抠啊抠噢噢噢噢呜咿！！”", "unit": 109}
-{"codec": "cp932", "key": "word:s210:pc313", "line": 110, "pc": 313, "script_id": 210, "source": "word", "translation": "面对剧烈的痒意，根本没有犹豫的余裕。合欢拿着递来的肛门震动棒，拼命开始抠自己的屁股。", "unit": 110}
+{"codec": "cp932", "key": "word:s210:pc313", "line": 110, "pc": 313, "script_id": 210, "source": "word", "translation": "面对剧烈的痒意，根本顾不上犹豫。合欢拿着递来的肛门震动棒，拼命开始抠自己的屁股。", "unit": 110}
 {"codec": "cp932", "key": "word:s210:pc316", "line": 111, "pc": 316, "script_id": 210, "source": "word", "translation": "合欢：“屁股！！屁眼好痒！！痒得、痒得诶诶诶诶诶！！再不咕叽咕叽地狠狠挠就要疯掉了咿吼噢噢噢噢噢！！！”", "unit": 111}
 {"codec": "cp932", "key": "word:s210:pc319", "line": 112, "pc": 319, "script_id": 210, "source": "word", "translation": "合欢：“噢噢噢噢噢屁穴噢噢噢噢噢噢！！肉棒好棒、震动肉棒好棒噢噢噢！！能顶到最里面噢！！”", "unit": 112}
 {"codec": "cp932", "key": "word:s210:pc321", "line": 113, "pc": 321, "script_id": 210, "source": "word", "translation": "合欢一边发出咕叽咕叽的声响，一边自顾自拼命抠挖自己的后穴。", "unit": 113}
-{"codec": "cp932", "key": "word:s210:pc323", "line": 114, "pc": 323, "script_id": 210, "source": "word", "translation": "在排泄器官涌起的类似排泄的快感，和挠也挠不消的痒意驱使下，她疯狂地搅动着屁股。", "unit": 114}
+{"codec": "cp932", "key": "word:s210:pc323", "line": 114, "pc": 323, "script_id": 210, "source": "word", "translation": "在排泄器官涌起的近似排泄的快感，和挠也挠不消的痒意驱使下，她疯狂地搅动着屁股。", "unit": 114}
 {"codec": "cp932", "key": "word:s210:pc326", "line": 115, "pc": 326, "script_id": 210, "source": "word", "translation": "合欢：“哇、哇呀咿噢噢噢噢！！呜咿呜咿！！痒死人的屁穴噢噢噢噢！！自己在强奸自己噢噢噢！！在干自己噢噢！！！”", "unit": 115}
 {"codec": "cp932", "key": "word:s210:pc329", "line": 116, "pc": 329, "script_id": 210, "source": "word", "translation": "合欢：“呜咿呜咿！！屁股不自己抠就会死、会死咕咿！！死……！！要死了噢噢噢噢噢噢！！啊咿噢噢噢噢！！”", "unit": 116}
 {"codec": "cp932", "key": "word:s210:pc338", "line": 117, "pc": 338, "script_id": 210, "source": "word", "translation": "咕叽！！噗滋！！噗滋噗滋噢噢！！咕叽噗滋！！", "unit": 117}
@@ -6587,7 +6587,7 @@
 {"codec": "cp932", "key": "word:s210:pc379", "line": 127, "pc": 379, "script_id": 210, "source": "word", "translation": "合欢：“噢噢噢噢噢放屁啊啊啊啊啊啊啊啊！！一边被震动棒干着屁眼、一边放绝顶屁噢噢噢噢噢噢噢噢噢吼噢噢噢噢嗯！！嗯吼噢噢！！”", "unit": 128}
 {"codec": "cp932", "key": "word:s210:pc382", "line": 128, "pc": 382, "script_id": 210, "source": "word", "translation": "合欢：“啊啊哼呜噢吼噢！噢噢噢噢……受不了了噢！！嗯吼吼噢噢噢吼噢噢！！”", "unit": 129}
 {"codec": "cp932", "key": "word:s210:pc385", "line": 129, "pc": 385, "script_id": 210, "source": "word", "translation": "合欢：“噢吼噢噢噢！！屁股噢噢噢！！屁穴噢噢噢噢噢！！好爽！！好爽爽爽！”", "unit": 130}
-{"codec": "cp932", "key": "word:s210:pc387", "line": 130, "pc": 387, "script_id": 210, "source": "word", "translation": "绝顶之后，合欢的手也没有停下。绝顶不可能让痒意消失，她仍是一副痒得受不了的表情，用不知羞耻的猛烈抽送持续抠挖着排泄器官的直肠和后穴。", "unit": 131}
+{"codec": "cp932", "key": "word:s210:pc387", "line": 130, "pc": 387, "script_id": 210, "source": "word", "translation": "绝顶之后，合欢的手也没有停下。绝顶不可能让痒意消失，她仍是一副痒得受不了的表情，用不知羞耻的猛烈抽送，持续抠挖着作为排泄器官的直肠与后穴。", "unit": 131}
 {"codec": "cp932", "key": "word:s210:pc390", "line": 131, "pc": 390, "script_id": 210, "source": "word", "translation": "合欢：“不抠就会死噢噢！！痒得要死掉了噢噢！！好烫好烫好烫！！不用震动棒挠就要痒死噢噢噢咿噢吼噢噢吼噢噢！！”", "unit": 132}
 {"codec": "cp932", "key": "word:s210:pc393", "line": 132, "pc": 393, "script_id": 210, "source": "word", "translation": "合欢：“噢嘿噢格噢嘿诶诶诶诶诶诶！！又要去了噢噢！！热痒的屁穴噢咕叽咕叽挠个不停、母狗屁穴高潮噢哈啊啊啊啊啊啊！！”", "unit": 133}
 {"codec": "cp932", "key": "word:s210:pc405", "line": 133, "pc": 405, "script_id": 210, "source": "word", "translation": "合欢：“哈咿啊啊啊啊啊啊啊啊啊啊！！噢噢嗯咿啊啊啊啊嗯噢噢噢吼噢噢噢噢噢噢！！”", "unit": 134}
@@ -6608,7 +6608,7 @@
 {"codec": "cp932", "key": "word:s210:pc465", "line": 148, "pc": 465, "script_id": 210, "source": "word", "translation": "我用勃起的肉棒啪地拍了一下后穴。刹那间，合欢的背猛地反弓，一脸发情透顶的母狗表情，把屁股一个劲地往肉棒上贴。", "unit": 149}
 {"codec": "cp932", "key": "word:s210:pc476", "line": 149, "pc": 476, "script_id": 210, "source": "word", "translation": "合欢：“咕咿！！！噢噢噢噢噢……肉棒噢、活肉棒来了噢噢！！超粗活肉棒噢噢噢噢噢！！肉棒肉棒肉棒想要想要想要！”", "unit": 150}
 {"codec": "cp932", "key": "word:s210:pc478", "line": 150, "pc": 478, "script_id": 210, "source": "word", "translation": "昔日端庄窄缝的影子已荡然无存，变成了吞含男人器官的屁穴，鼓起肉环，每一道皱褶都颤抖着，因期待而淫荡地收缩。", "unit": 151}
-{"codec": "cp932", "key": "word:s210:pc480", "line": 151, "pc": 480, "script_id": 210, "source": "word", "translation": "从屁穴正下方的大阴唇，洪水般的爱液像口水般黏稠地垂落地板，积成一滩散发甜腻骚味的水洼。", "unit": 152}
+{"codec": "cp932", "key": "word:s210:pc480", "line": 151, "pc": 480, "script_id": 210, "source": "word", "translation": "从屁穴正下方的大阴唇，洪水般的爱液像口水般黏稠地垂落到地板上，积成一滩散发甜腻骚味的水洼。", "unit": 152}
 {"codec": "cp932", "key": "word:s210:pc483", "line": 152, "pc": 483, "script_id": 210, "source": "word", "translation": "合欢：“求、求求你了噢噢噢！！插进来诶诶！！用肉棒狠狠抠我的屁眼诶诶诶诶！！”", "unit": 153}
 {"codec": "cp932", "key": "word:s210:pc486", "line": 153, "pc": 486, "script_id": 210, "source": "word", "translation": "合欢：“人家的屁穴噢噢噢！！求您把人家变成生肉棒大人的精液处理专用屁眼飞机杯吧！！”", "unit": 154}
 {"codec": "cp932", "key": "word:s210:pc504", "line": 154, "pc": 504, "script_id": 210, "source": "word", "translation": "咕啾！咕啾！噗滋！噗咝！咕吱！咕啾！！噗滋滋！！噗咚！！", "unit": 155}
@@ -6737,7 +6737,7 @@
 {"codec": "cp932", "key": "word:s212:pc60", "line": 16, "pc": 60, "script_id": 212, "source": "word", "translation": "她用的都是好听的说法，但归根结底，合欢想要的，就是支配我。", "unit": 19}
 {"codec": "cp932", "key": "word:s212:pc62", "line": 17, "pc": 62, "script_id": 212, "source": "word", "translation": "成为我的东西吧。", "unit": 20}
 {"codec": "cp932", "key": "word:s212:pc64", "line": 18, "pc": 64, "script_id": 212, "source": "word", "translation": "也就是说，她想把我变成她的所有物。", "unit": 21}
-{"codec": "cp932", "key": "word:s212:pc66", "line": 19, "pc": 66, "script_id": 212, "source": "word", "translation": "她只是想解放我的欲望，欣赏我顺着冲动侵犯合欢以及其他女人的样子罢了。", "unit": 22}
+{"codec": "cp932", "key": "word:s212:pc66", "line": 19, "pc": 66, "script_id": 212, "source": "word", "translation": "她只是想解放我的欲望，欣赏我顺着冲动侵犯合欢、还有其他女人的样子罢了。", "unit": 22}
 {"codec": "cp932", "key": "word:s212:pc68", "line": 20, "pc": 68, "script_id": 212, "source": "word", "translation": "合欢期望着我堕落下去。", "unit": 23}
 {"codec": "cp932", "key": "word:s212:pc70", "line": 21, "pc": 70, "script_id": 212, "source": "word", "translation": "真是个恶魔般的女人。", "unit": 24}
 {"codec": "cp932", "key": "word:s212:pc72", "line": 22, "pc": 72, "script_id": 212, "source": "word", "translation": "刚想到她是个恶魔般的女人，下一个瞬间，另一个我就在心里低语。", "unit": 25}
@@ -6857,7 +6857,7 @@
 {"codec": "cp932", "key": "word:s214:pc71", "line": 27, "pc": 71, "script_id": 214, "source": "word", "translation": "口内爱抚的快感阵阵窜起，我忍不住漏出低吟。合欢没放过我的反应，立刻抛来含笑的声音。", "unit": 26}
 {"codec": "cp932", "key": "word:s214:pc75", "line": 28, "pc": 75, "script_id": 214, "source": "word", "translation": "合欢：“呵呵……滋噜……舔噜……呼吸急促起来了哦……？在我的亲吻下……叽噜噜……你的肉棒射精……也不远了吧？", "unit": 27}
 {"codec": "cp932", "key": "word:s214:pc77", "line": 28, "pc": 77, "script_id": 214, "source": "word", "translation": "滋噜滋噜……舔噜……”", "unit": 28}
-{"codec": "cp932", "key": "word:s214:pc80", "line": 29, "pc": 80, "script_id": 214, "source": "word", "translation": "合欢：“不过……嗯……叽噜……只这样……就射精……未免……太早泄了……我觉得哦……叽噜……希望你再多让我享受一会……叽、叽噜……叽噜……”", "unit": 29}
+{"codec": "cp932", "key": "word:s214:pc80", "line": 29, "pc": 80, "script_id": 214, "source": "word", "translation": "合欢：“不过……嗯……叽噜……只这样……就射精……未免……太早了吧……我觉得哦……叽噜……希望你再多让我享受一会……叽、叽噜……叽噜……”", "unit": 29}
 {"codec": "cp932", "key": "word:s214:pc82", "line": 30, "pc": 82, "script_id": 214, "source": "word", "translation": "惠辅：“之前……亲吻是……叽噜……第一次……你明明这么说过……怎么这么从容啊……叽噜噜……”", "unit": 30}
 {"codec": "cp932", "key": "word:s214:pc85", "line": 31, "pc": 85, "script_id": 214, "source": "word", "translation": "合欢：“是啊……叽噜……那时候……在电椅前面……叽噜……的吻……是第一次哦……？而这……是第几次了呢？……滋噜……叽噜呜……舔噜舔噜……”", "unit": 31}
 {"codec": "cp932", "key": "word:s214:pc89", "line": 32, "pc": 89, "script_id": 214, "source": "word", "translation": "合欢：“亲吻什么的……很简单……呵呵……一边想着要让你沉溺……叽噜……一边嗯呼……只要亲吻……你就会轻易地……滋噜……有感觉……呵呵……好开心哦……”", "unit": 32}
@@ -6873,13 +6873,13 @@
 {"codec": "cp932", "key": "word:s214:pc114", "line": 42, "pc": 114, "script_id": 214, "source": "word", "translation": "合欢：“啾、啾噜……啾噜嗯……嗯舔噜……舔噜噢……啪嚓……舔噜舔噜舔噜噢……嗯舔噜……”", "unit": 42}
 {"codec": "cp932", "key": "word:s214:pc117", "line": 43, "pc": 117, "script_id": 214, "source": "word", "translation": "合欢：“啾噜……舔噜……啾噜啾噜……嗯……啾噜呜……咕啾……妞噜……啪嚓咕啾……啾噜！”", "unit": 43}
 {"codec": "cp932", "key": "word:s214:pc121", "line": 44, "pc": 121, "script_id": 214, "source": "word", "translation": "合欢：“嗯……真是……舒服得受不了……啾噜……连舌头都动不了了吗？没关系哦……你什么都不用做……由我来让你高潮……舔噜……啾噜嗯……舔噜……！！”", "unit": 44}
-{"codec": "cp932", "key": "word:s214:pc123", "line": 45, "pc": 123, "script_id": 214, "source": "word", "translation": "虽沉溺于这令人眩晕的口内快感，合欢那飘飘然的得意嗓音反倒让我在千钧一发之际刹住。", "unit": 45}
+{"codec": "cp932", "key": "word:s214:pc123", "line": 45, "pc": 123, "script_id": 214, "source": "word", "translation": "虽沉溺于这令人眩晕的口内快感，合欢那飘飘然的得意嗓音反倒让我在千钧一发之际稳住自己。", "unit": 45}
 {"codec": "cp932", "key": "word:s214:pc125", "line": 46, "pc": 125, "script_id": 214, "source": "word", "translation": "合欢不可信。她也许早看穿我假装被摆布、暗中窥伺反击的时机，正故意装出被骗的样子。", "unit": 46}
 {"codec": "cp932", "key": "word:s214:pc127", "line": 47, "pc": 127, "script_id": 214, "source": "word", "translation": "……第一次被强奸时，我被骗了个彻底。那份屈辱我绝对忘不了。绝不再蹈当时的覆辙。到最后我也绝不大意。绝对……要赢……！", "unit": 47}
 {"codec": "cp932", "key": "word:s214:pc132", "line": 48, "pc": 132, "script_id": 214, "source": "word", "translation": "合欢：“……唔？”", "unit": 48}
 {"codec": "cp932", "key": "word:s214:pc134", "line": 49, "pc": 134, "script_id": 214, "source": "word", "translation": "我出其不意地贴紧了嘴唇。我的舌头侵入合欢的口腔。我的舌头，正一步步侵蚀她的口腔。", "unit": 49}
 {"codec": "cp932", "key": "word:s214:pc138", "line": 50, "pc": 138, "script_id": 214, "source": "word", "translation": "合欢：“嗯？！嗯呜呜……嗯啾噜……啾噜……啾噜呜嗯……嗯呜呜……嗯啾噜……啾噜！”", "unit": 50}
-{"codec": "cp932", "key": "word:s214:pc140", "line": 51, "pc": 140, "script_id": 214, "source": "word", "translation": "从紧贴的唇缝间漏出的合欢声音，音调明显变了。被我舌头擒住的合欢的舌头，挣扎着想溜走。但绝不会放它逃……！！", "unit": 51}
+{"codec": "cp932", "key": "word:s214:pc140", "line": 51, "pc": 140, "script_id": 214, "source": "word", "translation": "从紧贴的唇缝间漏出的合欢声音，音调明显变了。被我的舌头擒住的她的舌头，挣扎着想溜走。但绝不会放它逃……！！", "unit": 51}
 {"codec": "cp932", "key": "word:s214:pc144", "line": 52, "pc": 144, "script_id": 214, "source": "word", "translation": "合欢：“嗯啾噜……啾噜！你……呀……啾、啾噜……嗯呜呜呜……啾噜……啾噜呜嗯……呜呜呜！”", "unit": 52}
 {"codec": "cp932", "key": "word:s214:pc146", "line": 53, "pc": 146, "script_id": 214, "source": "word", "translation": "被我这出乎意料的反击弄得心慌，合欢为了重整形势，先抽身想从我的舌下脱逃。但不会放她逃。", "unit": 53}
 {"codec": "cp932", "key": "word:s214:pc149", "line": 54, "pc": 149, "script_id": 214, "source": "word", "translation": "猛地一拽——！！", "unit": 54}
@@ -6895,11 +6895,11 @@
 {"codec": "cp932", "key": "word:s214:pc177", "line": 64, "pc": 177, "script_id": 214, "source": "word", "translation": "合欢：“咕呼呜呜呜……嗯呜呜呜呜呜……啾、啾噜呜……啾噜啾噜……嗯呜呜……啾噜噜啾噜！”", "unit": 64}
 {"codec": "cp932", "key": "word:s214:pc179", "line": 65, "pc": 179, "script_id": 214, "source": "word", "translation": "合欢的舌头在口腔里拼命逃窜。我执拗地追着它，一次又一次施以浓厚的舌爱抚。舌头深深拧进口腔，把她那丰厚滚烫的舌头用力吮吸、缠绕、征服。", "unit": 65}
 {"codec": "cp932", "key": "word:s214:pc184", "line": 66, "pc": 184, "script_id": 214, "source": "word", "translation": "合欢：“呼呼呜呜……嗯呜呜呜！！嗯呜呜呜呜！！呼呜呜呜！嗯啾噜啾噜啾噜！！”", "unit": 66}
-{"codec": "cp932", "key": "word:s214:pc186", "line": 67, "pc": 186, "script_id": 214, "source": "word", "translation": "执拗地舔弄上颚，抚过齿列内侧，一路淫猥地攻到舌下的凹陷。这期间，合欢的口内黏膜开始细细痉挛。", "unit": 67}
+{"codec": "cp932", "key": "word:s214:pc186", "line": 67, "pc": 186, "script_id": 214, "source": "word", "translation": "执拗地舔弄上颚，抚过牙关内侧，一路淫猥地攻到舌下的凹陷。这期间，合欢的口内黏膜开始细细痉挛。", "unit": 67}
 {"codec": "cp932", "key": "word:s214:pc189", "line": 68, "pc": 189, "script_id": 214, "source": "word", "translation": "合欢：“嗯呜呜！！呼呜呜！！啾噗啾噜！嗯啾噜！", "unit": 68}
 {"codec": "cp932", "key": "word:s214:pc191", "line": 68, "pc": 191, "script_id": 214, "source": "word", "translation": "呜呜呜嗯！啾噜啾噜！”", "unit": 69}
 {"codec": "cp932", "key": "word:s214:pc193", "line": 69, "pc": 193, "script_id": 214, "source": "word", "translation": "合欢忍不住开始咚咚捶我的胸口，但我不在意。这反倒更燃起我的征服欲。", "unit": 70}
-{"codec": "cp932", "key": "word:s214:pc195", "line": 70, "pc": 195, "script_id": 214, "source": "word", "translation": "我把唇贴得更深，一边咬着那湿热濡软的唇，一边摩擦口内黏膜，用舌头把合欢的舌头搅弄摆布，彻底逼上绝路。就这样用吻让她高潮！", "unit": 71}
+{"codec": "cp932", "key": "word:s214:pc195", "line": 70, "pc": 195, "script_id": 214, "source": "word", "translation": "我把唇贴得更深，一边啃咬那湿热濡软的唇瓣，一边摩擦口内黏膜，用舌头把合欢的舌头搅弄摆布，彻底逼上绝路。就这样用吻让她高潮！", "unit": 71}
 {"codec": "cp932", "key": "word:s214:pc198", "line": 71, "pc": 198, "script_id": 214, "source": "word", "translation": "合欢：“啾噜啾噜！！嗯啾噜！！呜呜呜！咕啾啾噜！啾噗噗！啾噜呜！！”", "unit": 72}
 {"codec": "cp932", "key": "word:s214:pc200", "line": 72, "pc": 200, "script_id": 214, "source": "word", "translation": "微微睁眼，合欢那不甘的表情近在眼前。不可大意。可这份高涨怎么也压不住。", "unit": 73}
 {"codec": "cp932", "key": "word:s214:pc202", "line": 73, "pc": 202, "script_id": 214, "source": "word", "translation": "我把积存的唾液送进去，让合欢的舌头溺死在我唾液的海洋里，同时把她的舌头揉得乱七八糟，狠狠侵犯个遍。", "unit": 74}
@@ -6982,7 +6982,7 @@
 {"codec": "cp932", "key": "word:s216:pc183", "line": 30, "pc": 183, "script_id": 216, "source": "word", "translation": "惠辅：“合欢，住手。别纠缠老师。”", "unit": 30}
 {"codec": "cp932", "key": "word:s216:pc185", "line": 31, "pc": 185, "script_id": 216, "source": "word", "translation": "我插进了老师和合欢中间。", "unit": 31}
 {"codec": "cp932", "key": "word:s216:pc194", "line": 32, "pc": 194, "script_id": 216, "source": "word", "translation": "凛音：“……”", "unit": 32}
-{"codec": "cp932", "key": "word:s216:pc196", "line": 33, "pc": 196, "script_id": 216, "source": "word", "translation": "视野一角，映出向前踏出一步的白夜同学退回了原本的位置。如果我不插手，白夜同学一定会和合欢对立起来。", "unit": 33}
+{"codec": "cp932", "key": "word:s216:pc196", "line": 33, "pc": 196, "script_id": 216, "source": "word", "translation": "视野一角，我看见向前踏出一步的白夜同学又退回了原位。如果我不插手，白夜同学一定会和合欢对立起来。", "unit": 33}
 {"codec": "cp932", "key": "word:s216:pc214", "line": 34, "pc": 214, "script_id": 216, "source": "word", "translation": "梨香：“什么残羹不残羹的，梨香已经完全没那个念头了！请合欢学姐用吧！不对，梨香认为学姐理应使用！”", "unit": 34}
 {"codec": "cp932", "key": "word:s216:pc217", "line": 35, "pc": 217, "script_id": 216, "source": "word", "translation": "合欢：“谢谢。”", "unit": 35}
 {"codec": "cp932", "key": "word:s216:pc219", "line": 36, "pc": 219, "script_id": 216, "source": "word", "translation": "虽然笑容和声音里没有半点真心，莳羽却高兴地连连点头回应。", "unit": 36}
@@ -7066,7 +7066,7 @@
 {"codec": "cp932", "key": "word:s217:pc89", "line": 28, "pc": 89, "script_id": 217, "source": "word", "translation": "……说不定，能从这里逃出去……？", "unit": 32}
 {"codec": "cp932", "key": "word:s217:pc95", "line": 29, "pc": 95, "script_id": 217, "source": "word", "translation": "合欢：“你那副表情，像是在盘算什么坏事哦？”", "unit": 33}
 {"codec": "cp932", "key": "word:s217:pc97", "line": 30, "pc": 97, "script_id": 217, "source": "word", "translation": "惠辅：“又不是什么坏事。只是在意饭食送进来的路径而已。”", "unit": 34}
-{"codec": "cp932", "key": "word:s217:pc103", "line": 31, "pc": 103, "script_id": 217, "source": "word", "translation": "合欢：“哎呀，就算找到了运送食物的暗藏电梯又怎样？就我和你两个人亡命天涯吗？”", "unit": 35}
+{"codec": "cp932", "key": "word:s217:pc103", "line": 31, "pc": 103, "script_id": 217, "source": "word", "translation": "合欢：“哎呀，就算找到了运送食物的隐藏电梯又怎样？就我和你两个人亡命天涯吗？”", "unit": 35}
 {"codec": "cp932", "key": "word:s217:pc105", "line": 32, "pc": 105, "script_id": 217, "source": "word", "translation": "惠辅：“唯独那种事绝无可能。”", "unit": 36}
 {"codec": "cp932", "key": "word:s217:pc111", "line": 33, "pc": 111, "script_id": 217, "source": "word", "translation": "合欢：“答得真干脆呢。这么无情，我说不定会有点生气哦。”", "unit": 37}
 {"codec": "cp932", "key": "word:s217:pc113", "line": 34, "pc": 113, "script_id": 217, "source": "word", "translation": "惠辅：“你要是真的气到了，我心里多少还能痛快些。”", "unit": 38}
