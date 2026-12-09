@@ -21600,12 +21600,12 @@
 {"codec": "cp932", "key": "word:s429:pc574", "line": 98, "pc": 574, "script_id": 429, "source": "word", "translation": "他们保持沉默，把表情藏在黑布之下，一味向前、向前推进。", "unit": 114}
 {"codec": "cp932", "key": "word:s429:pc576", "line": 99, "pc": 576, "script_id": 429, "source": "word", "translation": "此时此刻也在向前、向前……以合欢为目标，为了排除挡路的敌人而朝跟班们伸出手。", "unit": 115}
 {"codec": "cp932", "key": "word:s429:pc594", "line": 100, "pc": 594, "script_id": 429, "source": "word", "translation": "跟班C：“住、住手！别过来！可恶！看招、呜、呜哇、别碰我！嘎……嘎啊啊啊啊！”", "unit": 116}
-{"codec": "cp932", "key": "word:s429:pc609", "line": 101, "pc": 609, "script_id": 429, "source": "word", "translation": "十几名黑布围住一名跟班。他们攥住武器夺了下来，攥住跟班身体的手将人拖倒在地。", "unit": 117}
-{"codec": "cp932", "key": "word:s429:pc611", "line": 102, "pc": 611, "script_id": 429, "source": "word", "translation": "好几名黑布压在被撂倒在地的跟班身上，像要把他压垮。被压在底下的跟班因重量发出惨叫。", "unit": 118}
+{"codec": "cp932", "key": "word:s429:pc609", "line": 101, "pc": 609, "script_id": 429, "source": "word", "translation": "十几名黑布学生围住一名跟班。他们攥住武器夺了下来，攥住跟班身体的手将人拖倒在地。", "unit": 117}
+{"codec": "cp932", "key": "word:s429:pc611", "line": 102, "pc": 611, "script_id": 429, "source": "word", "translation": "好几名黑布学生压在被撂倒的跟班身上，像要把他压垮。被压在底下的跟班被压得惨叫出声。", "unit": 118}
 {"codec": "cp932", "key": "word:s429:pc613", "line": 103, "pc": 613, "script_id": 429, "source": "word", "translation": "跟班们接连被吞进黑色集团之中。", "unit": 119}
 {"codec": "cp932", "key": "word:s429:pc615", "line": 104, "pc": 615, "script_id": 429, "source": "word", "translation": "此刻的他们已经不是集团，而宛如长着无数只手、怀着同一个意志的黑色不定形生物。", "unit": 120}
 {"codec": "cp932", "key": "word:s429:pc617", "line": 105, "pc": 617, "script_id": 429, "source": "word", "translation": "合欢仅凭少数跟班，就支配着大多数学生。", "unit": 121}
-{"codec": "cp932", "key": "word:s429:pc619", "line": 106, "pc": 619, "script_id": 429, "source": "word", "translation": "合欢的学园支配，由少数暴力的支配者阶层与多数无力的被支配者阶层构成。", "unit": 122}
+{"codec": "cp932", "key": "word:s429:pc619", "line": 106, "pc": 619, "script_id": 429, "source": "word", "translation": "合欢对学园的支配，靠的是少数暴力的支配者阶层，和多数无力的被支配者阶层。", "unit": 122}
 {"codec": "cp932", "key": "word:s429:pc621", "line": 107, "pc": 621, "script_id": 429, "source": "word", "translation": "无力的被支配者阶层畏惧暴力，像绵羊一样服从。", "unit": 123}
 {"codec": "cp932", "key": "word:s429:pc623", "line": 108, "pc": 623, "script_id": 429, "source": "word", "translation": "但从被支配者阶层逃出来的他们不同。", "unit": 124}
 {"codec": "cp932", "key": "word:s429:pc625", "line": 109, "pc": 625, "script_id": 429, "source": "word", "translation": "不知他们闯过了怎样的训练，", "unit": 125}
@@ -21688,7 +21688,7 @@
 {"codec": "cp932", "key": "word:s430:pc56", "line": 19, "pc": 56, "script_id": 430, "source": "word", "translation": "被从舞台轰飞到体育馆地板的学生们层层叠叠地扑倒，连惨叫都来不及发出便昏死过去。", "unit": 21}
 {"codec": "cp932", "key": "word:s430:pc58", "line": 20, "pc": 58, "script_id": 430, "source": "word", "translation": "我想起白夜同学的话。", "unit": 22}
 {"codec": "cp932", "key": "word:s430:pc66", "line": 21, "pc": 66, "script_id": 430, "source": "word", "translation": "凛音：“让人不得不服从她的、那股强大力量的存在。”", "unit": 23}
-{"codec": "cp932", "key": "word:s430:pc73", "line": 22, "pc": 73, "script_id": 430, "source": "word", "translation": "这就是白夜同学所说的后援吗……", "unit": 24}
+{"codec": "cp932", "key": "word:s430:pc73", "line": 22, "pc": 73, "script_id": 430, "source": "word", "translation": "这就是白夜同学所说的后盾吗……", "unit": 24}
 {"codec": "cp932", "key": "word:s430:pc75", "line": 23, "pc": 75, "script_id": 430, "source": "word", "translation": "看不见对手的身影。面对看不见的敌人，同伴们束手无策地接连被撂倒。可他们却不逃。", "unit": 25}
 {"codec": "cp932", "key": "word:s430:pc77", "line": 24, "pc": 77, "script_id": 430, "source": "word", "translation": "是没有逃跑这个选项，还是连逃也逃不掉，只是被一次次轰飞？", "unit": 26}
 {"codec": "cp932", "key": "word:s430:pc79", "line": 25, "pc": 79, "script_id": 430, "source": "word", "translation": "连一分钟都没用，一切就结束了。", "unit": 27}
@@ -21713,7 +21713,7 @@
 {"codec": "cp932", "key": "word:s431:pc11", "line": 2, "pc": 11, "script_id": 431, "source": "word", "translation": "……这是什么。不是学生。是谁？", "unit": 2}
 {"codec": "cp932", "key": "word:s431:pc13", "line": 3, "pc": 13, "script_id": 431, "source": "word", "translation": "没见过这种鞋……啊啊、可恶……要是能抬起脸，就能看清这家伙的真面目了……", "unit": 3}
 {"codec": "cp932", "key": "word:s431:pc15", "line": 4, "pc": 15, "script_id": 431, "source": "word", "translation": "不用多想……穿着这双鞋的人……", "unit": 4}
-{"codec": "cp932", "key": "word:s431:pc17", "line": 5, "pc": 17, "script_id": 431, "source": "word", "translation": "转眼之间……就让白夜同学率领的黑布集团全数歼灭……", "unit": 5}
+{"codec": "cp932", "key": "word:s431:pc17", "line": 5, "pc": 17, "script_id": 431, "source": "word", "translation": "转眼之间……就把白夜同学率领的黑布集团全数歼灭……", "unit": 5}
 {"codec": "cp932", "key": "word:s431:pc19", "line": 5, "pc": 19, "script_id": 431, "source": "word", "translation": "正是元凶……", "unit": 6}
 {"codec": "cp932", "key": "word:s431:pc21", "line": 6, "pc": 21, "script_id": 431, "source": "word", "translation": "眼前的鞋突然消失了。", "unit": 7}
 {"codec": "cp932", "key": "word:s431:pc29", "line": 7, "pc": 29, "script_id": 431, "source": "word", "translation": "惠辅：“啊呃？！”", "unit": 8}
@@ -21875,7 +21875,7 @@
 {"codec": "cp932", "key": "word:s431:pc521", "line": 143, "pc": 521, "script_id": 431, "source": "word", "translation": "让我开心点。我很期待哦。”", "unit": 164}
 {"codec": "cp932", "key": "word:s431:pc523", "line": 144, "pc": 523, "script_id": 431, "source": "word", "translation": "惠辅：“不要……”", "unit": 165}
 {"codec": "cp932", "key": "word:s431:pc529", "line": 145, "pc": 529, "script_id": 431, "source": "word", "translation": "合欢：“……”", "unit": 166}
-{"codec": "cp932", "key": "word:s431:pc532", "line": 146, "pc": 532, "script_id": 431, "source": "word", "translation": "合欢：“这里不是嘴上也该顺从一下的地方吗？”", "unit": 167}
+{"codec": "cp932", "key": "word:s431:pc532", "line": 146, "pc": 532, "script_id": 431, "source": "word", "translation": "合欢：“这种时候，嘴上不是也该顺着点吗？”", "unit": 167}
 {"codec": "cp932", "key": "word:s431:pc538", "line": 147, "pc": 538, "script_id": 431, "source": "word", "translation": "合欢：“真是个怎么都不听话的男人……你总是、总是这样……对了，那次也是……”", "unit": 168}
 {"codec": "cp932", "key": "word:s431:pc540", "line": 148, "pc": 540, "script_id": 431, "source": "word", "translation": "惠辅：“那次？”", "unit": 169}
 {"codec": "cp932", "key": "word:s431:pc546", "line": 149, "pc": 546, "script_id": 431, "source": "word", "translation": "合欢：“……”", "unit": 170}
@@ -22059,7 +22059,7 @@
 {"codec": "cp932", "key": "word:s434:pc212", "line": 73, "pc": 212, "script_id": 434, "source": "word", "translation": "执行了如此大规模的游戏，", "unit": 94}
 {"codec": "cp932", "key": "word:s434:pc214", "line": 73, "pc": 214, "script_id": 434, "source": "word", "translation": "而且，这事至今没有传到外界的话……", "unit": 95}
 {"codec": "cp932", "key": "word:s434:pc216", "line": 74, "pc": 216, "script_id": 434, "source": "word", "translation": "背后恐怕有相当庞大的组织支持。那才是这次游戏真正的主谋。", "unit": 96}
-{"codec": "cp932", "key": "word:s434:pc218", "line": 75, "pc": 218, "script_id": 434, "source": "word", "translation": "不清楚合欢在那个组织中担任何种角色。也可能只是被看中适合这场游戏，才在当地被临时找来的人。", "unit": 97}
+{"codec": "cp932", "key": "word:s434:pc218", "line": 75, "pc": 218, "script_id": 434, "source": "word", "translation": "不清楚合欢在那个组织中担任何种角色。也可能只是被当成适合这场游戏的人选，在当地临时找来的。", "unit": 97}
 {"codec": "cp932", "key": "word:s434:pc220", "line": 76, "pc": 220, "script_id": 434, "source": "word", "translation": "假如合欢从一开始就是组织的一员……", "unit": 98}
 {"codec": "cp932", "key": "word:s434:pc222", "line": 77, "pc": 222, "script_id": 434, "source": "word", "translation": "早在合欢入学的几年前，", "unit": 99}
 {"codec": "cp932", "key": "word:s434:pc224", "line": 77, "pc": 224, "script_id": 434, "source": "word", "translation": "这个计划就已经开始了。", "unit": 100}
@@ -22084,7 +22084,7 @@
 {"codec": "cp932", "key": "word:s434:pc291", "line": 89, "pc": 291, "script_id": 434, "source": "word", "translation": "项圈的功能有：意识操纵、记忆操纵，再加上惩罚功能，另外……考虑到从地下设施逃出来之前的情形，恐怕连睡眠也归它管。", "unit": 119}
 {"codec": "cp932", "key": "word:s434:pc293", "line": 90, "pc": 293, "script_id": 434, "source": "word", "translation": "……不，睡眠就当作意识操纵的一种吧。", "unit": 120}
 {"codec": "cp932", "key": "word:s434:pc299", "line": 91, "pc": 299, "script_id": 434, "source": "word", "translation": "项圈的功能有：记忆操纵，再加上惩罚功能，另外……考虑到从地下设施逃出来之前的情形，恐怕连睡眠也归它管。", "unit": 121}
-{"codec": "cp932", "key": "word:s434:pc301", "line": 92, "pc": 301, "script_id": 434, "source": "word", "translation": "……不，它能操纵记忆到这种程度。与其说它会让人昏倒，不如说它能直接操控意识——这样想更妥当。", "unit": 122}
+{"codec": "cp932", "key": "word:s434:pc301", "line": 92, "pc": 301, "script_id": 434, "source": "word", "translation": "……不，它连记忆都能操纵。与其说它会让人昏倒，不如说它能直接操控意识——这样想更妥当。", "unit": 122}
 {"codec": "cp932", "key": "word:s434:pc303", "line": 93, "pc": 303, "script_id": 434, "source": "word", "translation": "这小小的项圈里，塞满了不得了的功能。", "unit": 123}
 {"codec": "cp932", "key": "word:s434:pc305", "line": 94, "pc": 305, "script_id": 434, "source": "word", "translation": "……说不定，这次游戏还兼带着这只项圈的实用实验呢……", "unit": 124}
 {"codec": "cp932", "key": "word:s434:pc307", "line": 95, "pc": 307, "script_id": 434, "source": "word", "translation": "真正的目的是什么，不得而知。", "unit": 125}
@@ -22093,8 +22093,8 @@
 {"codec": "cp932", "key": "word:s434:pc313", "line": 96, "pc": 313, "script_id": 434, "source": "word", "translation": "但我尽可能不想和合欢扯上关系。", "unit": 128}
 {"codec": "cp932", "key": "word:s434:pc315", "line": 97, "pc": 315, "script_id": 434, "source": "word", "translation": "况且……", "unit": 129}
 {"codec": "cp932", "key": "word:s434:pc317", "line": 98, "pc": 317, "script_id": 434, "source": "word", "translation": "直到现在，操场上篝火映照下合欢那张洋洋得意的脸仍让我无法忘怀。", "unit": 130}
-{"codec": "cp932", "key": "word:s434:pc319", "line": 99, "pc": 319, "script_id": 434, "source": "word", "translation": "被告知一切都是她干的时，那一瞬间涌起的愤怒，也确确实实活在我心里。", "unit": 131}
-{"codec": "cp932", "key": "word:s434:pc321", "line": 100, "pc": 321, "script_id": 434, "source": "word", "translation": "……愤怒也好，憎恨也好，都会催生出对目标对象的执念。", "unit": 132}
+{"codec": "cp932", "key": "word:s434:pc319", "line": 99, "pc": 319, "script_id": 434, "source": "word", "translation": "被告知一切都是她干的时，那一瞬间涌起的愤怒，也确确实实还在我心里。", "unit": 131}
+{"codec": "cp932", "key": "word:s434:pc321", "line": 100, "pc": 321, "script_id": 434, "source": "word", "translation": "……愤怒也好，憎恨也好，都会让人对那个对象生出执念。", "unit": 132}
 {"codec": "cp932", "key": "word:s434:pc323", "line": 100, "pc": 323, "script_id": 434, "source": "word", "translation": "我已经……不想再和合欢有任何牵扯。", "unit": 133}
 {"codec": "cp932", "key": "word:s434:pc325", "line": 101, "pc": 325, "script_id": 434, "source": "word", "translation": "如果没有叶，", "unit": 134}
 {"codec": "cp932", "key": "word:s434:pc327", "line": 101, "pc": 327, "script_id": 434, "source": "word", "translation": "我恐怕早已化作复仇之鬼。", "unit": 135}
@@ -22171,7 +22171,7 @@
 {"codec": "cp932", "key": "word:s434:pc541", "line": 157, "pc": 541, "script_id": 434, "source": "word", "translation": "惠辅：“唔……咕、呜……呜咕……！”", "unit": 206}
 {"codec": "cp932", "key": "word:s434:pc543", "line": 158, "pc": 543, "script_id": 434, "source": "word", "translation": "后脑勺被抓住，脸被按在地板上来回搓动。呕吐物被糊了满脸。", "unit": 207}
 {"codec": "cp932", "key": "word:s434:pc545", "line": 159, "pc": 545, "script_id": 434, "source": "word", "translation": "看守A：“把嘴给我张开！这一摊越擦越大了……！”", "unit": 208}
-{"codec": "cp932", "key": "word:s434:pc551", "line": 160, "pc": 551, "script_id": 434, "source": "word", "translation": "其他看守的鞋尖狠狠陷进我的身体。原本只有一条腿的攻击，转眼变成了数道踢击。", "unit": 209}
+{"codec": "cp932", "key": "word:s434:pc551", "line": 160, "pc": 551, "script_id": 434, "source": "word", "translation": "其他看守的鞋尖狠狠陷进我的身体。原本只有一条腿的攻击，转眼变成了好几双脚的乱踢。", "unit": 209}
 {"codec": "cp932", "key": "word:s434:pc553", "line": 161, "pc": 553, "script_id": 434, "source": "word", "translation": "看守B：“再说了，被合欢大人那么中意，你还敢反抗，你脑子是不是有毛病啊？”", "unit": 210}
 {"codec": "cp932", "key": "word:s434:pc559", "line": 162, "pc": 559, "script_id": 434, "source": "word", "translation": "惠辅：“呜……咕……！！”", "unit": 211}
 {"codec": "cp932", "key": "word:s434:pc561", "line": 163, "pc": 561, "script_id": 434, "source": "word", "translation": "看守A：“合欢大人可是从游戏中一路胜出、夺得支配权的、如假包换的学园统治者！”", "unit": 212}
@@ -22233,11 +22233,11 @@
 {"codec": "cp932", "key": "word:s435:pc113", "line": 30, "pc": 113, "script_id": 435, "source": "word", "translation": "看守F：“走吧。”", "unit": 38}
 {"codec": "cp932", "key": "word:s435:pc115", "line": 31, "pc": 115, "script_id": 435, "source": "word", "translation": "看守G：“站起来，双手举到上面。好，就这样老实待着别动……”", "unit": 39}
 {"codec": "cp932", "key": "word:s435:pc124", "line": 32, "pc": 124, "script_id": 435, "source": "word", "translation": "绕到我背后的看守，在我身上捆了一根绳子。和拴在手铐上的那根不是同一根。", "unit": 40}
-{"codec": "cp932", "key": "word:s435:pc128", "line": 33, "pc": 128, "script_id": 435, "source": "word", "translation": "前面一人、后面一人，我就被这样的两人阵势押着走。", "unit": 41}
+{"codec": "cp932", "key": "word:s435:pc128", "line": 33, "pc": 128, "script_id": 435, "source": "word", "translation": "前面一人、后面一人，我就这样被两人押着走。", "unit": 41}
 {"codec": "cp932", "key": "word:s435:pc130", "line": 34, "pc": 130, "script_id": 435, "source": "word", "translation": "捆住身体的绳子由后面的看守牵着，", "unit": 42}
 {"codec": "cp932", "key": "word:s435:pc132", "line": 34, "pc": 132, "script_id": 435, "source": "word", "translation": "拴手铐的绳子由前面的看守拿着。", "unit": 43}
 {"codec": "cp932", "key": "word:s435:pc134", "line": 35, "pc": 134, "script_id": 435, "source": "word", "translation": "两人都不是揍过我的那伙人。", "unit": 44}
-{"codec": "cp932", "key": "word:s435:pc136", "line": 36, "pc": 136, "script_id": 435, "source": "word", "translation": "两人一句俏皮话也不说，沉默地押着我走。", "unit": 45}
+{"codec": "cp932", "key": "word:s435:pc136", "line": 36, "pc": 136, "script_id": 435, "source": "word", "translation": "两人一句玩笑话也不说，沉默地押着我走。", "unit": 45}
 {"codec": "cp932", "key": "word:s435:pc139", "line": 37, "pc": 139, "script_id": 435, "source": "word", "translation": "走过凌乱不堪的走廊，穿过操场，", "unit": 46}
 {"codec": "cp932", "key": "word:s435:pc141", "line": 37, "pc": 141, "script_id": 435, "source": "word", "translation": "一路走向体育馆。", "unit": 47}
 {"codec": "cp932", "key": "word:s435:pc143", "line": 38, "pc": 143, "script_id": 435, "source": "word", "translation": "化作废墟的校舍一片寂静。", "unit": 48}
@@ -22271,7 +22271,7 @@
 {"codec": "cp932", "key": "word:s435:pc239", "line": 57, "pc": 239, "script_id": 435, "source": "word", "translation": "惠辅：“也就是说，只要我不对你犯下重大过失，叶就能平安无事？”", "unit": 76}
 {"codec": "cp932", "key": "word:s435:pc242", "line": 58, "pc": 242, "script_id": 435, "source": "word", "translation": "合欢：“嗯，就是这么回事。我答应你哦。", "unit": 77}
 {"codec": "cp932", "key": "word:s435:pc244", "line": 58, "pc": 244, "script_id": 435, "source": "word", "translation": "我很宽容，而且是遵守约定的女人。”", "unit": 78}
-{"codec": "cp932", "key": "word:s435:pc246", "line": 59, "pc": 246, "script_id": 435, "source": "word", "translation": "我无视了心情好得不得了的合欢的俏皮话。", "unit": 79}
+{"codec": "cp932", "key": "word:s435:pc246", "line": 59, "pc": 246, "script_id": 435, "source": "word", "translation": "我无视了心情好得不得了的合欢的玩笑话。", "unit": 79}
 {"codec": "cp932", "key": "word:s435:pc248", "line": 60, "pc": 248, "script_id": 435, "source": "word", "translation": "惠辅：“叶人在哪里？”", "unit": 80}
 {"codec": "cp932", "key": "word:s435:pc254", "line": 61, "pc": 254, "script_id": 435, "source": "word", "translation": "合欢：“帆刈同学？想知道？”", "unit": 81}
 {"codec": "cp932", "key": "word:s435:pc256", "line": 62, "pc": 256, "script_id": 435, "source": "word", "translation": "惠辅：“那当然。", "unit": 82}
@@ -22285,7 +22285,7 @@
 {"codec": "cp932", "key": "word:s435:pc282", "line": 67, "pc": 282, "script_id": 435, "source": "word", "translation": "合欢刻意放缓动作，向前迈出一步。", "unit": 90}
 {"codec": "cp932", "key": "word:s435:pc284", "line": 67, "pc": 284, "script_id": 435, "source": "word", "translation": "她走去的前方，正是那巨大的……牢笼……", "unit": 91}
 {"codec": "cp932", "key": "word:s435:pc286", "line": 68, "pc": 286, "script_id": 435, "source": "word", "translation": "不会吧。不，并非不可能。", "unit": 92}
-{"codec": "cp932", "key": "word:s435:pc288", "line": 68, "pc": 288, "script_id": 435, "source": "word", "translation": "这个女人做得出来。合欢的话就会做。", "unit": 93}
+{"codec": "cp932", "key": "word:s435:pc288", "line": 68, "pc": 288, "script_id": 435, "source": "word", "translation": "这个女人做得出来。合欢就做得出来。", "unit": 93}
 {"codec": "cp932", "key": "word:s435:pc291", "line": 69, "pc": 291, "script_id": 435, "source": "word", "translation": "合欢：“这里。”", "unit": 94}
 {"codec": "cp932", "key": "word:s435:pc293", "line": 70, "pc": 293, "script_id": 435, "source": "word", "translation": "合欢在牢笼前张开双手。", "unit": 95}
 {"codec": "cp932", "key": "word:s435:pc295", "line": 71, "pc": 295, "script_id": 435, "source": "word", "translation": "惠辅：“叶……叶……”", "unit": 96}
@@ -22323,7 +22323,7 @@
 {"codec": "cp932", "key": "word:s435:pc409", "line": 100, "pc": 409, "script_id": 435, "source": "word", "translation": "合欢：“异常的世界？这里是？”", "unit": 128}
 {"codec": "cp932", "key": "word:s435:pc411", "line": 101, "pc": 411, "script_id": 435, "source": "word", "translation": "惠辅：“没错！你不懂吗？你所支配的这座学园有多疯狂，你理解不了吗？”", "unit": 129}
 {"codec": "cp932", "key": "word:s435:pc416", "line": 102, "pc": 416, "script_id": 435, "source": "word", "translation": "合欢听了我的话，咧嘴大笑。", "unit": 130}
-{"codec": "cp932", "key": "word:s435:pc418", "line": 102, "pc": 418, "script_id": 435, "source": "word", "translation": "那双月牙形的眼睛仿佛恶魔般闪着光，让我产生了错觉。", "unit": 131}
+{"codec": "cp932", "key": "word:s435:pc418", "line": 102, "pc": 418, "script_id": 435, "source": "word", "translation": "我产生了错觉：那双月牙形的眼睛，正闪着恶魔般的光。", "unit": 131}
 {"codec": "cp932", "key": "word:s435:pc421", "line": 103, "pc": 421, "script_id": 435, "source": "word", "translation": "合欢：“你说我不正常，但那是不对的。”", "unit": 132}
 {"codec": "cp932", "key": "word:s435:pc424", "line": 104, "pc": 424, "script_id": 435, "source": "word", "translation": "合欢：“我只是比你先被解放而已。”", "unit": 133}
 {"codec": "cp932", "key": "word:s435:pc430", "line": 105, "pc": 430, "script_id": 435, "source": "word", "translation": "合欢：“我是自由的。是不被多余的道德、伦理、社会规范所束缚的存在。而且，我拥有行使这份自由的权利。”", "unit": 134}
