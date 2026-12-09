@@ -19839,7 +19839,7 @@
 {"codec": "cp932", "key": "word:s399:pc58", "line": 18, "pc": 58, "script_id": 399, "source": "word", "translation": "菜月：“你这人啊……”", "unit": 21}
 {"codec": "cp932", "key": "word:s399:pc64", "line": 19, "pc": 64, "script_id": 399, "source": "word", "translation": "惠辅：“什么事？……唔呃！”", "unit": 22}
 {"codec": "cp932", "key": "word:s399:pc69", "line": 20, "pc": 69, "script_id": 399, "source": "word", "translation": "鼻子被狠狠捏住了！不对，现在还捏着呢！", "unit": 23}
-{"codec": "cp932", "key": "word:s399:pc79", "line": 21, "pc": 79, "script_id": 399, "source": "word", "translation": "菜月：“什么‘欢迎回来’呀——？还装出一副若无其事的样子，你这个爱撒娇的坏小子——揍你哦揍你哦！”", "unit": 24}
+{"codec": "cp932", "key": "word:s399:pc79", "line": 21, "pc": 79, "script_id": 399, "source": "word", "translation": "菜月：“什么‘欢迎回来’呀——？还装出一副若无其事的样子，你这个爱撒娇的坏小子——看招看招！”", "unit": 24}
 {"codec": "cp932", "key": "word:s399:pc84", "line": 22, "pc": 84, "script_id": 399, "source": "word", "translation": "惠辅：“唔比嘛唏！对巴起嘛！”", "unit": 25}
 {"codec": "cp932", "key": "word:s399:pc90", "line": 23, "pc": 90, "script_id": 399, "source": "word", "translation": "菜月：“……噗。”", "unit": 26}
 {"codec": "cp932", "key": "word:s399:pc103", "line": 24, "pc": 103, "script_id": 399, "source": "word", "translation": "老师噗地笑出来，放开了我的鼻子。", "unit": 27}
@@ -19878,7 +19878,7 @@
 {"codec": "cp932", "key": "word:s401:pc6", "line": 2, "pc": 6, "script_id": 401, "source": "word", "translation": "老师和叶、莳羽一起往大房间那边去了。", "unit": 2}
 {"codec": "cp932", "key": "word:s401:pc8", "line": 3, "pc": 8, "script_id": 401, "source": "word", "translation": "……过一会儿，应该就会回到这边来吧。", "unit": 3}
 {"codec": "cp932", "key": "word:s401:pc10", "line": 3, "pc": 10, "script_id": 401, "source": "word", "translation": "是搜集最后一批证据的时间。", "unit": 4}
-{"codec": "cp932", "key": "word:s401:pc12", "line": 4, "pc": 12, "script_id": 401, "source": "word", "translation": "得趁老师回来之前，先让我自己行动起来……", "unit": 5}
+{"codec": "cp932", "key": "word:s401:pc12", "line": 4, "pc": 12, "script_id": 401, "source": "word", "translation": "得在老师来之前，哪怕只有我也先动起来……", "unit": 5}
 {"codec": "cp932", "key": "word:s401:pc15", "line": 5, "pc": 15, "script_id": 401, "source": "word", "translation": "合欢：“在等老师吗？”", "unit": 6}
 {"codec": "cp932", "key": "word:s401:pc17", "line": 6, "pc": 17, "script_id": 401, "source": "word", "translation": "被这突如其来的招呼一叫，我回过头去。", "unit": 7}
 {"codec": "cp932", "key": "word:s401:pc26", "line": 7, "pc": 26, "script_id": 401, "source": "word", "translation": "合欢……", "unit": 8}
@@ -19895,7 +19895,7 @@
 {"codec": "cp932", "key": "word:s401:pc65", "line": 17, "pc": 65, "script_id": 401, "source": "word", "translation": "我没有深呼吸，而是在心里慢慢数着数。", "unit": 19}
 {"codec": "cp932", "key": "word:s401:pc67", "line": 18, "pc": 67, "script_id": 401, "source": "word", "translation": "这是最后的机会了。", "unit": 20}
 {"codec": "cp932", "key": "word:s401:pc69", "line": 18, "pc": 69, "script_id": 401, "source": "word", "translation": "不用说太多。只要说出NO。", "unit": 21}
-{"codec": "cp932", "key": "word:s401:pc71", "line": 19, "pc": 71, "script_id": 401, "source": "word", "translation": "惠辅：“……出去之后，别再继续缠着我了。说实话，这让我很为难。”", "unit": 22}
+{"codec": "cp932", "key": "word:s401:pc71", "line": 19, "pc": 71, "script_id": 401, "source": "word", "translation": "惠辅：“……出去之后，别再继续缠着我了。说实话，这让我很头疼。”", "unit": 22}
 {"codec": "cp932", "key": "word:s401:pc79", "line": 20, "pc": 79, "script_id": 401, "source": "word", "translation": "我没有听合欢把话说完，就转过身去。", "unit": 23}
 {"codec": "cp932", "key": "word:s401:pc81", "line": 20, "pc": 81, "script_id": 401, "source": "word", "translation": "这样就好。", "unit": 24}
 {"codec": "cp932", "key": "word:s401:pc83", "line": 21, "pc": 83, "script_id": 401, "source": "word", "translation": "最初，我的秘密败露时，合欢让我怕得要命。我绝望得像是世界末日来临。", "unit": 25}
@@ -19917,7 +19917,7 @@
 {"codec": "cp932", "key": "word:s402:pc0", "line": 1, "pc": 0, "script_id": 402, "source": "word", "translation": "过了一会儿，我和从大房间出来的老师会合。", "unit": 0}
 {"codec": "cp932", "key": "word:s402:pc2", "line": 2, "pc": 2, "script_id": 402, "source": "word", "translation": "穿过层层叠叠的隔断门，站在最后一扇门前", "unit": 1}
 {"codec": "cp932", "key": "word:s402:pc4", "line": 2, "pc": 4, "script_id": 402, "source": "word", "translation": "再一次，回到原来的地方。", "unit": 2}
-{"codec": "cp932", "key": "word:s402:pc15", "line": 3, "pc": 15, "script_id": 402, "source": "word", "translation": "菜月：“5扇隔断门……够严实的呢。”", "unit": 3}
+{"codec": "cp932", "key": "word:s402:pc15", "line": 3, "pc": 15, "script_id": 402, "source": "word", "translation": "菜月：“五扇隔断门……够严实的呢。”", "unit": 3}
 {"codec": "cp932", "key": "word:s402:pc21", "line": 4, "pc": 21, "script_id": 402, "source": "word", "translation": "菜月：“……”", "unit": 4}
 {"codec": "cp932", "key": "word:s402:pc24", "line": 5, "pc": 24, "script_id": 402, "source": "word", "translation": "菜月：“好大的门啊……高高的墙，巨大的监视器……”", "unit": 5}
 {"codec": "cp932", "key": "word:s402:pc30", "line": 6, "pc": 30, "script_id": 402, "source": "word", "translation": "菜月：“高远君，从这片房间群里，你联想到的是什么设施呢？”", "unit": 6}
