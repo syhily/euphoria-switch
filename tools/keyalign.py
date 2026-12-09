@@ -32,6 +32,7 @@ import json
 import math
 import random
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -338,6 +339,11 @@ def selftest(rows: list[dict], model: AlignmentModel, n: int, seed: int) -> None
 
 
 def main() -> int:
+    if not SEG_DIR.exists() or not any(SEG_DIR.glob("seg*.tsv")):
+        print(f"missing Japanese segments: {SEG_DIR}", file=sys.stderr)
+        print("run the segment extraction first (target/review/segments/*.tsv)", file=sys.stderr)
+        return 1
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--top", type=int, default=40, help="how many findings to print")
     ap.add_argument("--own-cap", type=float, default=0.35)
