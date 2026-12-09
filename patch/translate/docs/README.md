@@ -44,6 +44,8 @@
 ```bash
 python3 tools/qa.py                 # 生成 QA 报告
 python3 tools/scene_index.py        # 重新生成 scene-index.tsv
+python3 tools/keyalign.py           # 跨 key 错位候选（输出 target/review/keyalign/report.txt）
+python3 tools/keyalign.py --selftest 500   # 用合成错误校准检出率
 ```
 
 ## QA 报告
