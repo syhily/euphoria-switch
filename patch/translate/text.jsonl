@@ -7701,7 +7701,7 @@
 {"codec": "cp932", "key": "word:s222:pc142", "line": 35, "pc": 142, "script_id": 222, "source": "word", "translation": "莳羽已经全部吃完了。", "unit": 37}
 {"codec": "cp932", "key": "word:s222:pc144", "line": 35, "pc": 144, "script_id": 222, "source": "word", "translation": "其他人都还在吃。", "unit": 38}
 {"codec": "cp932", "key": "word:s222:pc153", "line": 36, "pc": 153, "script_id": 222, "source": "word", "translation": "梨香：“……”", "unit": 39}
-{"codec": "cp932", "key": "word:s222:pc165", "line": 37, "pc": 165, "script_id": 222, "source": "word", "translation": "莳羽一动不动，像是咬着手指般，望着叶她们那边。那视线，正落在三明治上。", "unit": 40}
+{"codec": "cp932", "key": "word:s222:pc165", "line": 37, "pc": 165, "script_id": 222, "source": "word", "translation": "莳羽一动不动，像含着手指似的，望着叶她们那边。那视线，正落在三明治上。", "unit": 40}
 {"codec": "cp932", "key": "word:s222:pc174", "line": 38, "pc": 174, "script_id": 222, "source": "word", "translation": "叶注意到了莳羽的视线。", "unit": 41}
 {"codec": "cp932", "key": "word:s222:pc188", "line": 39, "pc": 188, "script_id": 222, "source": "word", "translation": "叶：“小梨香，不介意的话就吃这个吧。”", "unit": 42}
 {"codec": "cp932", "key": "word:s222:pc190", "line": 40, "pc": 190, "script_id": 222, "source": "word", "translation": "说着，叶把三明治递给了莳羽。", "unit": 43}
@@ -7757,7 +7757,7 @@
 {"codec": "cp932", "key": "word:s223:pc9", "line": 4, "pc": 9, "script_id": 223, "source": "word", "translation": "从头到尾，她都挂着谜一般的笑容", "unit": 3}
 {"codec": "cp932", "key": "word:s223:pc11", "line": 4, "pc": 11, "script_id": 223, "source": "word", "translation": "以从容的态度注视着我。", "unit": 4}
 {"codec": "cp932", "key": "word:s223:pc13", "line": 5, "pc": 13, "script_id": 223, "source": "word", "translation": "至少也给我露出点害怕的样子。你以为我让你遭了多少罪？", "unit": 5}
-{"codec": "cp932", "key": "word:s223:pc15", "line": 6, "pc": 15, "script_id": 223, "source": "word", "translation": "面对无论施加多少虐待都无法折断其心的合欢，我心底郁积的焦躁，早已化为烦躁。", "unit": 6}
+{"codec": "cp932", "key": "word:s223:pc15", "line": 6, "pc": 15, "script_id": 223, "source": "word", "translation": "面对无论施加多少虐待都无法折断其心的合欢，我心底郁积的焦躁，早已发酵成烦躁。", "unit": 6}
 {"codec": "cp932", "key": "word:s223:pc17", "line": 7, "pc": 17, "script_id": 223, "source": "word", "translation": "正因如此，我才努力保持平静。", "unit": 7}
 {"codec": "cp932", "key": "word:s223:pc20", "line": 8, "pc": 20, "script_id": 223, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 8}
 {"codec": "cp932", "key": "word:s223:pc23", "line": 9, "pc": 23, "script_id": 223, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 9}
@@ -7798,7 +7798,7 @@
 {"codec": "cp932", "key": "word:s223:pc124", "line": 37, "pc": 124, "script_id": 223, "source": "word", "translation": "合欢没放过我这副僵硬的反应，低声说。", "unit": 44}
 {"codec": "cp932", "key": "word:s223:pc127", "line": 38, "pc": 127, "script_id": 223, "source": "word", "translation": "合欢：“你做得到吗？”", "unit": 45}
 {"codec": "cp932", "key": "word:s223:pc129", "line": 39, "pc": 129, "script_id": 223, "source": "word", "translation": "合欢那仿佛挑衅般的话语，", "unit": 46}
-{"codec": "cp932", "key": "word:s223:pc131", "line": 39, "pc": 131, "script_id": 223, "source": "word", "translation": "但此刻却成了救赎。", "unit": 47}
+{"codec": "cp932", "key": "word:s223:pc131", "line": 39, "pc": 131, "script_id": 223, "source": "word", "translation": "此刻却成了救赎。", "unit": 47}
 {"codec": "cp932", "key": "word:s223:pc133", "line": 40, "pc": 133, "script_id": 223, "source": "word", "translation": "我恢复了平静。", "unit": 48}
 {"codec": "cp932", "key": "word:s223:pc135", "line": 40, "pc": 135, "script_id": 223, "source": "word", "translation": "没事的……做得到……我会做到的。", "unit": 49}
 {"codec": "cp932", "key": "word:s223:pc137", "line": 41, "pc": 137, "script_id": 223, "source": "word", "translation": "惠辅：“如果做不到，迄今的一切就全都白费了。", "unit": 50}
@@ -7832,9 +7832,9 @@
 {"codec": "cp932", "key": "word:s224:pc11", "line": 5, "pc": 11, "script_id": 224, "source": "word", "translation": "……", "unit": 4}
 {"codec": "cp932", "key": "word:s224:pc13", "line": 6, "pc": 13, "script_id": 224, "source": "word", "translation": "……", "unit": 5}
 {"codec": "cp932", "key": "word:s224:pc15", "line": 7, "pc": 15, "script_id": 224, "source": "word", "translation": "……好，来了。这样就能行。", "unit": 6}
-{"codec": "cp932", "key": "word:s224:pc17", "line": 8, "pc": 17, "script_id": 224, "source": "word", "translation": "我走近被剥光衣服、穿戴好拘束具的合欢……打开盖子。", "unit": 7}
+{"codec": "cp932", "key": "word:s224:pc17", "line": 8, "pc": 17, "script_id": 224, "source": "word", "translation": "我走近被剥光衣服、穿戴好束缚具的合欢……打开盖子。", "unit": 7}
 {"codec": "cp932", "key": "word:s224:pc24", "line": 9, "pc": 24, "script_id": 224, "source": "word", "translation": "合欢：“呼咕嗯……呜咕唔……呼呼咕唔……哦呼唔……呼呼唔唔……唔嗯……呼唔唔……！！”", "unit": 8}
-{"codec": "cp932", "key": "word:s224:pc26", "line": 10, "pc": 26, "script_id": 224, "source": "word", "translation": "合欢此刻全身被拘束带固定、戴着手枷，是装上了便座的人体便器。", "unit": 9}
+{"codec": "cp932", "key": "word:s224:pc26", "line": 10, "pc": 26, "script_id": 224, "source": "word", "translation": "合欢此刻全身被束缚带固定、戴着手枷，是装上了便座的人体便器。", "unit": 9}
 {"codec": "cp932", "key": "word:s224:pc28", "line": 11, "pc": 28, "script_id": 224, "source": "word", "translation": "虽然嘴被开口器撑着，但拘束带用的是比较软的材质，声音虽然含混，却也能说话。甚至还能自己把嘴张得更大。", "unit": 10}
 {"codec": "cp932", "key": "word:s224:pc30", "line": 12, "pc": 30, "script_id": 224, "source": "word", "translation": "当然，是合不上的。", "unit": 11}
 {"codec": "cp932", "key": "word:s224:pc33", "line": 13, "pc": 33, "script_id": 224, "source": "word", "translation": "合欢：“嗯呼唔……呼咕唔……嗯呼呼咕唔……嗯咕……呼呼唔……呜噗唔……咕唔……嗯姆……咕唔！”", "unit": 12}
@@ -7868,10 +7868,10 @@
 {"codec": "cp932", "key": "word:s224:pc100", "line": 41, "pc": 100, "script_id": 224, "source": "word", "translation": "也不知是不是明白，不通过解锁条件，就算吃了大便也白吃，还得死——合欢一脸拼命地张大嘴。", "unit": 40}
 {"codec": "cp932", "key": "word:s224:pc109", "line": 42, "pc": 109, "script_id": 224, "source": "word", "translation": "拱……拱啊拱……挤呀挤呀挤呀……", "unit": 41}
 {"codec": "cp932", "key": "word:s224:pc112", "line": 43, "pc": 112, "script_id": 224, "source": "word", "translation": "合欢：“咕呼！！呜呜呜……大便……大便在……啊啊啊……眼前……不断变长……哦……哦哦……！”", "unit": 42}
-{"codec": "cp932", "key": "word:s224:pc114", "line": 44, "pc": 114, "script_id": 224, "source": "word", "translation": "朝着合欢的嘴，漂亮的一条粪便中途不断，一寸寸缓缓伸长。迟缓的排泄速度不断煽动她的恐慌。", "unit": 43}
+{"codec": "cp932", "key": "word:s224:pc114", "line": 44, "pc": 114, "script_id": 224, "source": "word", "translation": "朝着合欢的嘴，漂亮的一条粪便连绵不断，一寸寸缓缓伸长。迟缓的排泄速度不断煽动她的恐慌。", "unit": 43}
 {"codec": "cp932", "key": "word:s224:pc117", "line": 45, "pc": 117, "script_id": 224, "source": "word", "translation": "合欢：“呼呜呼……哦哦哦……呵哦哦……咕哦……咕呼……嗯哦呵哦……哦……哦哦……咕哦哦！”", "unit": 44}
 {"codec": "cp932", "key": "word:s224:pc119", "line": 46, "pc": 119, "script_id": 224, "source": "word", "translation": "合欢的声音里开始渗出超出焦躁的情绪。血色从她脸上渐渐退去，脸已经微微抽搐起来。", "unit": 45}
-{"codec": "cp932", "key": "word:s224:pc121", "line": 47, "pc": 121, "script_id": 224, "source": "word", "translation": "啊，很好，合欢。这样就对了。不这样就没意思。给我一边因食粪的紧张而面庞发抖，一边把我的屎咽下去！！", "unit": 46}
+{"codec": "cp932", "key": "word:s224:pc121", "line": 47, "pc": 121, "script_id": 224, "source": "word", "translation": "啊，很好，合欢。这样就对了。不这样就没意思。给我一边因食粪的紧张而脸都在发抖，一边把我的屎咽下去！！", "unit": 46}
 {"codec": "cp932", "key": "word:s224:pc123", "line": 48, "pc": 123, "script_id": 224, "source": "word", "translation": "泛着胆汁黏亮光泽、棕黑斑驳的排泄物，一点点垂下去。", "unit": 47}
 {"codec": "cp932", "key": "word:s224:pc125", "line": 49, "pc": 125, "script_id": 224, "source": "word", "translation": "来，要来了……快了……马上……就要到合欢的嘴……美少女的嘴……这个高傲女人的唇上，一条粪便就要碰到了……！", "unit": 48}
 {"codec": "cp932", "key": "word:s224:pc135", "line": 50, "pc": 135, "script_id": 224, "source": "word", "translation": "合欢：“哦哦哦哦哦……哦哦哦……咕哦哦……哦哦哦哦……！！啊啊啊……哈哈啊……哈啊……哈啊啊……！！！”", "unit": 49}
@@ -7898,10 +7898,10 @@
 {"codec": "cp932", "key": "word:s224:pc205", "line": 71, "pc": 205, "script_id": 224, "source": "word", "translation": "合欢：“呃？？？”", "unit": 70}
 {"codec": "cp932", "key": "word:s224:pc208", "line": 72, "pc": 208, "script_id": 224, "source": "word", "translation": "合欢：“呜呜呜呜呜呜呜呃呜呜呃呜呜呜呜？！！呼呼咕呜呃呜呼咕呜呜呜呃呜呜呜呃呜呜呜！！”", "unit": 71}
 {"codec": "cp932", "key": "word:s224:pc210", "line": 73, "pc": 210, "script_id": 224, "source": "word", "translation": "从肛门脱落的一截粪便，噗嗒一声落在合欢脸上。倒吸一口气后，面对完全压在脸上的粗硕粪便，她发出像是陷入恐慌的呻吟。", "unit": 72}
-{"codec": "cp932", "key": "word:s224:pc212", "line": 74, "pc": 212, "script_id": 224, "source": "word", "translation": "像蛇一样蜿蜒蠕动的沉甸甸固态粪便，完全爬上合欢的美貌，堵住了她端正的鼻孔。", "unit": 73}
+{"codec": "cp932", "key": "word:s224:pc212", "line": 74, "pc": 212, "script_id": 224, "source": "word", "translation": "像蛇一样蜿蜒蠕动的沉甸甸固态粪便，完全压上合欢美丽的脸，堵住了她端正的鼻孔。", "unit": 73}
 {"codec": "cp932", "key": "word:s224:pc216", "line": 75, "pc": 216, "script_id": 224, "source": "word", "translation": "合欢：“哦哦哦……呜呜呜……呵哦哦……哦哦哦咕哦呵哦哦哦！！", "unit": 74}
 {"codec": "cp932", "key": "word:s224:pc218", "line": 75, "pc": 218, "script_id": 224, "source": "word", "translation": "呜哦哦哦哦呜哦哦哦哦……！！”", "unit": 75}
-{"codec": "cp932", "key": "word:s224:pc220", "line": 76, "pc": 220, "script_id": 224, "source": "word", "translation": "被一条粪便盖住脸颊和鼻子的合欢，脸色苍白，渗出冷汗。全身细微痉挛，被束缚装淫靡凸显的乳房上，乳头完全缩成一团。", "unit": 76}
+{"codec": "cp932", "key": "word:s224:pc220", "line": 76, "pc": 220, "script_id": 224, "source": "word", "translation": "被一条粪便盖住脸颊和鼻子的合欢，脸色苍白，渗出冷汗。全身细微痉挛，被束缚衣淫靡凸显的乳房上，乳头完全缩成一团。", "unit": 76}
 {"codec": "cp932", "key": "word:s224:pc222", "line": 77, "pc": 222, "script_id": 224, "source": "word", "translation": "惠辅：“都怪你拖拖拉拉，才会变成这样。整整一条，注意别弄断，给我咽下去。”", "unit": 77}
 {"codec": "cp932", "key": "word:s224:pc224", "line": 78, "pc": 224, "script_id": 224, "source": "word", "translation": "合欢没有选择。吃不完我排泄出的超长一条粪便，我们就完了。", "unit": 78}
 {"codec": "cp932", "key": "word:s224:pc234", "line": 79, "pc": 234, "script_id": 224, "source": "word", "translation": "合欢：“嗯咕呜呜……呼呼咕呜……滋滋啜……哦咕哦……哦咕……嗯咕……嗯佐嗯佐佐佐……呼咕哦呃！”", "unit": 79}
@@ -8037,7 +8037,7 @@
 {"codec": "cp932", "key": "word:s226:pc44", "line": 6, "pc": 44, "script_id": 226, "source": "word", "translation": "菜月：“大房间开着呢。我们去那个房间休息吧。”", "unit": 5}
 {"codec": "cp932", "key": "word:s226:pc46", "line": 7, "pc": 46, "script_id": 226, "source": "word", "translation": "老师向快哭出来的莳羽和负责安慰的叶搭话。", "unit": 6}
 {"codec": "cp932", "key": "word:s226:pc52", "line": 8, "pc": 52, "script_id": 226, "source": "word", "translation": "叶：“好，我知道了。”", "unit": 7}
-{"codec": "cp932", "key": "word:s226:pc58", "line": 9, "pc": 58, "script_id": 226, "source": "word", "translation": "叶：“呐，小梨香……我们去那边吧？”", "unit": 8}
+{"codec": "cp932", "key": "word:s226:pc58", "line": 9, "pc": 58, "script_id": 226, "source": "word", "translation": "叶：“那个，小梨香……我们去那边吧？”", "unit": 8}
 {"codec": "cp932", "key": "word:s226:pc61", "line": 10, "pc": 61, "script_id": 226, "source": "word", "translation": "梨香：“抽噎……嗝……”", "unit": 9}
 {"codec": "cp932", "key": "word:s226:pc73", "line": 11, "pc": 73, "script_id": 226, "source": "word", "translation": "叶把哭个不停的莳羽带向大房间。", "unit": 10}
 {"codec": "cp932", "key": "word:s227:pc2", "line": 1, "pc": 2, "script_id": 227, "source": "word", "translation": "最后的间隔时间，我们各自度过。", "unit": 0}
@@ -8291,7 +8291,7 @@
 {"codec": "cp932", "key": "word:s231:pc97", "line": 12, "pc": 97, "script_id": 231, "source": "word", "translation": "倒计时一旦归零，全员即死。", "unit": 11}
 {"codec": "cp932", "key": "word:s231:pc99", "line": 13, "pc": 99, "script_id": 231, "source": "word", "translation": "我走到叶的面前。", "unit": 12}
 {"codec": "cp932", "key": "word:s231:pc107", "line": 14, "pc": 107, "script_id": 231, "source": "word", "translation": "叶凝视着我。", "unit": 13}
-{"codec": "cp932", "key": "word:s231:pc109", "line": 14, "pc": 109, "script_id": 231, "source": "word", "translation": "那双大眼睛仿佛就要满溢、坠落下来。", "unit": 14}
+{"codec": "cp932", "key": "word:s231:pc109", "line": 14, "pc": 109, "script_id": 231, "source": "word", "translation": "那双大眼睛里，泪水仿佛就要溢出来、掉下来。", "unit": 14}
 {"codec": "cp932", "key": "word:s231:pc111", "line": 15, "pc": 111, "script_id": 231, "source": "word", "translation": "她面色苍白……但是，并没有畏缩。", "unit": 15}
 {"codec": "cp932", "key": "word:s231:pc113", "line": 16, "pc": 113, "script_id": 231, "source": "word", "translation": "不过，也并非完全没有恐惧。", "unit": 16}
 {"codec": "cp932", "key": "word:s231:pc115", "line": 16, "pc": 115, "script_id": 231, "source": "word", "translation": "她正倔强地、努力直面我和我的选择。", "unit": 17}
