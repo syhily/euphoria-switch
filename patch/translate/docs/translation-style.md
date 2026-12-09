@@ -8,8 +8,13 @@
 
 - `style-guide.md`：唯一的输出与风格契约。标点、GBK、角色语气、拟声、成人场景规则都在这里。
 - `glossary.md`：唯一的术语与称呼来源。出现冲突时，以这里为准。
+- `decisions.md`：反复出现的歧义、判定理由和例外。
+- `examples.md`：角色正例/反例，冷读和声线校准用。
+- `rubric.md`：五维质量评分与各轮退出标准。
+- `scenes.md` + `scene-index.tsv`：剧情阶段、关键场景、完整脚本索引。
 - `translation-style.md`：本文件，只保留三审流程、QA 严重度、批次工作流。
 - `h-scene-review.md`：按角色和剧情阶段记录的 H 场景审校结果与遗留问题。
+- `qa-review-log.md`：QA 各类别的清账结果与剩余候选定性。
 
 ## 2. 三审流程
 

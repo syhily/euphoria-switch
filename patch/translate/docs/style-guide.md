@@ -1,6 +1,6 @@
 # Euphoria 翻译、润色与复核规范
 
-先读 `glossary.md`。目标是忠实、自然、生动的简体中文，不是逐字替换，也不是改写剧情。
+先读 `glossary.md`。术语见 `glossary.md`，歧义判定见 `decisions.md`，角色例子见 `examples.md`，评分见 `rubric.md`。目标是忠实、自然、生动的简体中文，不是逐字替换，也不是改写剧情。
 
 ## 输出契约
 
