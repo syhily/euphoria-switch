@@ -2423,3 +2423,21 @@
 - 评分：voice 2.9 / accuracy 2.9 / scene 3.0。
 - 修订 8 行；重点：梨香孩子式的求救与惠辅有意识的残忍；修正“不要救命呀”“连卵巢都要射到了”等语序与搭配。
 - 详见 `h-scene-review.md` 第 13 节。
+
+### Batch H12：梨香·中期 s336
+
+- 评分：voice 2.9 / accuracy 3.0 / scene 3.0。
+- 修订 1 行；重点：梨香具体的“讨厌”与惠辅温和的威胁。
+- 详见 `h-scene-review.md` 第 14 节。
+
+### Batch H13：梨香·中期 s341
+
+- 评分：voice 2.9 / accuracy 3.0 / scene 3.0。
+- 修订 5 行；重点：“莉佳”的表演腔与梨香本人的破音要能分辨。
+- 详见 `h-scene-review.md` 第 15 节。
+
+### Batch H14：梨香·后期 s514
+
+- 评分：voice 2.9 / accuracy 3.0 / scene 3.0。
+- 修订 4 行；重点：初吻的少女式认真与双向温柔。
+- 详见 `h-scene-review.md` 第 16 节。梨香的 4 场至此完成。
