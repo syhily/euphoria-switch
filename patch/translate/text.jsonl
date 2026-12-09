@@ -20151,8 +20151,8 @@
 {"codec": "cp932", "key": "word:s407:pc3", "line": 2, "pc": 3, "script_id": 407, "source": "word", "translation": "莳羽脸上明显浮起失望之色。用不成VIP室似乎对她打击不小。", "unit": 1}
 {"codec": "cp932", "key": "word:s408:pc3", "line": 1, "pc": 3, "script_id": 408, "source": "word", "translation": "惠辅：“不用，我一个人去。”", "unit": 0}
 {"codec": "cp932", "key": "word:s408:pc9", "line": 2, "pc": 9, "script_id": 408, "source": "word", "translation": "叶外表看起来温柔和善，其实很固执。所以我故意用冷淡的语气推开她，背对着叶。", "unit": 1}
-{"codec": "cp932", "key": "word:s408:pc11", "line": 3, "pc": 11, "script_id": 408, "source": "word", "translation": "要硬闯进这种不容分说的态度里，", "unit": 2}
-{"codec": "cp932", "key": "word:s408:pc13", "line": 3, "pc": 13, "script_id": 408, "source": "word", "translation": "叶还没不识趣到那种地步。", "unit": 3}
+{"codec": "cp932", "key": "word:s408:pc11", "line": 3, "pc": 11, "script_id": 408, "source": "word", "translation": "她还没不识趣到", "unit": 2}
+{"codec": "cp932", "key": "word:s408:pc13", "line": 3, "pc": 13, "script_id": 408, "source": "word", "translation": "硬要闯进这种不容分说的态度里。", "unit": 3}
 {"codec": "cp932", "key": "word:s408:pc18", "line": 4, "pc": 18, "script_id": 408, "source": "word", "translation": "和预想的一样，叶没有跟过来。", "unit": 4}
 {"codec": "cp932", "key": "word:s408:pc20", "line": 5, "pc": 20, "script_id": 408, "source": "word", "translation": "……这样就好。", "unit": 5}
 {"codec": "cp932", "key": "word:s408:pc22", "line": 6, "pc": 22, "script_id": 408, "source": "word", "translation": "去把水桶搬过去吧。", "unit": 6}
@@ -20175,8 +20175,8 @@
 {"codec": "cp932", "key": "word:s409:pc50", "line": 14, "pc": 50, "script_id": 409, "source": "word", "translation": "闭上眼睛。", "unit": 13}
 {"codec": "cp932", "key": "word:s409:pc52", "line": 15, "pc": 52, "script_id": 409, "source": "word", "translation": "……累了啊。", "unit": 14}
 {"codec": "cp932", "key": "word:s409:pc54", "line": 16, "pc": 54, "script_id": 409, "source": "word", "translation": "一切快点结束就好了。", "unit": 15}
-{"codec": "cp932", "key": "word:s409:pc56", "line": 17, "pc": 56, "script_id": 409, "source": "word", "translation": "我一直以为，只要把压抑至今的凌辱愿望释放出来，", "unit": 16}
-{"codec": "cp932", "key": "word:s409:pc58", "line": 17, "pc": 58, "script_id": 409, "source": "word", "translation": "就能得到多大的解脱。", "unit": 17}
+{"codec": "cp932", "key": "word:s409:pc56", "line": 17, "pc": 56, "script_id": 409, "source": "word", "translation": "我一直想，要是能把压抑至今的凌辱愿望释放出来，", "unit": 16}
+{"codec": "cp932", "key": "word:s409:pc58", "line": 17, "pc": 58, "script_id": 409, "source": "word", "translation": "该有多轻松。", "unit": 17}
 {"codec": "cp932", "key": "word:s409:pc60", "line": 18, "pc": 60, "script_id": 409, "source": "word", "translation": "但是不对。只要我还是我，", "unit": 18}
 {"codec": "cp932", "key": "word:s409:pc62", "line": 18, "pc": 62, "script_id": 409, "source": "word", "translation": "这阴暗的冲动与愿望，就会让我疲惫不堪。", "unit": 19}
 {"codec": "cp932", "key": "word:s409:pc64", "line": 19, "pc": 64, "script_id": 409, "source": "word", "translation": "但是，哪怕只是片刻……", "unit": 20}
@@ -20187,7 +20187,7 @@
 {"codec": "cp932", "key": "word:s410:pc2", "line": 2, "pc": 2, "script_id": 410, "source": "word", "translation": "说起来……合欢什么也没对我说过。", "unit": 1}
 {"codec": "cp932", "key": "word:s410:pc4", "line": 3, "pc": 4, "script_id": 410, "source": "word", "translation": "……那女人到底在想什么？", "unit": 2}
 {"codec": "cp932", "key": "word:s410:pc6", "line": 4, "pc": 6, "script_id": 410, "source": "word", "translation": "算了。", "unit": 3}
-{"codec": "cp932", "key": "word:s410:pc8", "line": 5, "pc": 8, "script_id": 410, "source": "word", "translation": "还剩3次。什么都不用想。", "unit": 4}
+{"codec": "cp932", "key": "word:s410:pc8", "line": 5, "pc": 8, "script_id": 410, "source": "word", "translation": "还剩三次。什么都不用想。", "unit": 4}
 {"codec": "cp932", "key": "word:s410:pc10", "line": 5, "pc": 10, "script_id": 410, "source": "word", "translation": "……只要随心而动就好。", "unit": 5}
 {"codec": "cp932", "key": "word:s411:pc2", "line": 1, "pc": 2, "script_id": 411, "source": "word", "translation": "……也没有什么话要和谁说。", "unit": 0}
 {"codec": "cp932", "key": "word:s411:pc4", "line": 2, "pc": 4, "script_id": 411, "source": "word", "translation": "接下来，注意别靠近合欢就好。", "unit": 1}
@@ -24602,8 +24602,8 @@
 {"codec": "cp932", "key": "word:s451:pc96", "line": 15, "pc": 96, "script_id": 451, "source": "word", "translation": "合欢的话就像猫的舌头。", "unit": 17}
 {"codec": "cp932", "key": "word:s451:pc98", "line": 16, "pc": 98, "script_id": 451, "source": "word", "translation": "像是心底的背面被粗糙的舌头舔过一般，说不出的不快，但是——", "unit": 18}
 {"codec": "cp932", "key": "word:s451:pc100", "line": 17, "pc": 100, "script_id": 451, "source": "word", "translation": "却又让人受不了地，自觉到自己的真心。", "unit": 19}
-{"codec": "cp932", "key": "word:s451:pc106", "line": 18, "pc": 106, "script_id": 451, "source": "word", "translation": "合欢：“其实，你比谁都想毁掉那孩子。”", "unit": 20}
-{"codec": "cp932", "key": "word:s451:pc112", "line": 19, "pc": 112, "script_id": 451, "source": "word", "translation": "合欢：“这份期望，你不是一直抱有着吗？”", "unit": 21}
+{"codec": "cp932", "key": "word:s451:pc106", "line": 18, "pc": 106, "script_id": 451, "source": "word", "translation": "合欢：“其实，你比谁都更想那孩子——”", "unit": 20}
+{"codec": "cp932", "key": "word:s451:pc112", "line": 19, "pc": 112, "script_id": 451, "source": "word", "translation": "合欢：“想毁掉她，不是吗？”", "unit": 21}
 {"codec": "cp932", "key": "word:s452:pc2", "line": 1, "pc": 2, "script_id": 452, "source": "word", "translation": "惠辅：“不对。”", "unit": 0}
 {"codec": "cp932", "key": "word:s452:pc7", "line": 2, "pc": 7, "script_id": 452, "source": "word", "translation": "即便妄想过无数次，", "unit": 1}
 {"codec": "cp932", "key": "word:s452:pc9", "line": 2, "pc": 9, "script_id": 452, "source": "word", "translation": "即便如合欢所言，我真的期望过。", "unit": 2}
