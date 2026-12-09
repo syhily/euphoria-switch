@@ -9,7 +9,7 @@ A native Nintendo Switch port of Euphoria HD, based on `NotFaceGUI/yuris-kernel`
 - Joy-Con and native Horizon touch input.
 - Dedicated audio mixer thread, lock-free PCM ring buffer, and native S16 output.
 - Horizon system SaveData.
-- Full Simplified Chinese localization with editable JSONL sources in `translate/`, a build-time compact `translate.json`, a CP932/SJIS tunnel, and a bundled Chinese font. Optional GBK `ysbin/` overlays are also supported.
+- Full Simplified Chinese localization with editable JSONL sources in `patch/translate/`, a build-time compact `translate.json`, a CP932/SJIS tunnel, and a bundled Chinese font. Optional GBK `ysbin/` overlays are also supported.
 - Errors are written to `sdmc:/switch/euphoria/error.txt`.
 
 Basic gameplay, controls, and save/load have been confirmed on Switch hardware. Headless startup and Chinese dialogue rendering have also been verified. A complete hardware playthrough and final docked-mode validation are still outstanding.
@@ -86,12 +86,12 @@ X and R are different operations: X opens the save menu, while R activates quick
 
 ## Localization
 
-The editable, uncompressed translation source lives in `translate/`:
+The editable, uncompressed translation source lives in `patch/translate/`:
 
 - `characters.jsonl`: character display names and labels.
 - `choices.jsonl`: player choices.
 - `literals.jsonl`: UI literals and button labels.
-- `text.jsonl`: 36,656 dialogue entries.
+- `text.jsonl`: 37,774 dialogue entries.
 - `metadata.json`: schema and translation metadata.
 
 UI images whose text is baked into the artwork are not covered by the JSONL
@@ -102,10 +102,10 @@ directory is local-only and is not committed.
 
 Each JSONL line is one complete JSON object. Edit the `translation`, `display_translation`, or `name_translation` values without changing keys, coordinates, or entry order. Keep every entry on one line.
 
-The build automatically packs these files into the compact runtime `translate.json`; the generated file is not stored in Git. To check the source without building the NSP, run:
+The build automatically packs these files into the compact runtime `translate.json`; the generated file is not stored in Git. The packer is a Rust binary:
 
 ```bash
-python3 tools/translation/pack.py --output target/translate.json
+cargo run -p yu-translate --bin pack-translation -- --output target/translate/translate.json
 ```
 
 GLM-5.3 Flash produced the initial translation, with shared terminology, character voice rules, deterministic GBK checks, and repeated-announcement consistency checks. Independent DeepSeek review is not yet complete.
@@ -116,6 +116,7 @@ See `patch/translation/glossary.md` and `patch/translation/style-guide.md` for t
 
 ```bash
 cargo check --workspace --all-targets --locked
+cargo test -p yu-translate --lib --locked
 cargo test -p yu-host-switch --lib --locked
 ```
 

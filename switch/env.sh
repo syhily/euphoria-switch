@@ -16,6 +16,7 @@ SRC="$ROOT/target/switch-rust-src/library"
 if [ ! -f "$SRC/.euphoria-switch-libc" ]; then
   rm -rf "$ROOT/target/switch-rust-src" && mkdir -p "$ROOT/target/switch-rust-src"
   cp -r "$(rustc --print sysroot)/lib/rustlib/src/rust/library" "$ROOT/target/switch-rust-src/"
+  chmod -R u+w "$ROOT/target/switch-rust-src"
   printf '\n# euphoria-switch: devkitA64 newlib types for aarch64 Horizon\nlibc = { path = "%s" }\n' "$ROOT/third_party/libc" >> "$SRC/Cargo.toml"
   python3 -I - "$SRC/Cargo.lock" <<'PY'
 import re, sys

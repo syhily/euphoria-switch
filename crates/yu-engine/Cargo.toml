@@ -19,6 +19,7 @@ yu-render-core = { path = "../yu-render/core" }
 yu-font = { path = "../yu-font" }
 yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
+yu-json = { path = "../yu-json" }
 yu-movie-plmpeg = { path = "../yu-platform/movie-plmpeg" }
 yu-host-disk = { path = "../yu-platform/host-disk" }
 yu-log = { path = "../yu-log" }

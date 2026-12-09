@@ -1,0 +1,13 @@
+[package]
+name = "yu-translate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pack editable JSONL translations into the runtime translate.json"
+
+[dependencies]
+yu-json = { path = "../yu-json" }
+
+[[bin]]
+name = "pack-translation"
+path = "src/main.rs"

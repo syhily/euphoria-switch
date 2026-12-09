@@ -66,8 +66,8 @@ if [ "$BUNDLE" = 1 ]; then
     mkdir -p "$ROMFS/game/ysbin"
     rsync -a "$ROOT/patch/ysbin/" "$ROMFS/game/ysbin/"
   fi
-  python3 "$ROOT/tools/translation/pack.py" \
-    --input "$ROOT/translate" \
+  cargo run -q -p yu-translate --bin pack-translation -- \
+    --input "$ROOT/patch/translate" \
     --output "$ROMFS/game/translate.json"
   cp "$ROOT/patch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 fi

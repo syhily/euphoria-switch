@@ -1800,6 +1800,7 @@ dependencies = [
  "yu-format",
  "yu-gfx",
  "yu-host-disk",
+ "yu-json",
  "yu-log",
  "yu-movie-plmpeg",
  "yu-render-core",
@@ -1873,6 +1874,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "yu-json"
+version = "0.5.9"
+
+[[package]]
 name = "yu-log"
 version = "0.5.9"
 dependencies = [
@@ -1940,6 +1945,13 @@ dependencies = [
  "opus-pure",
  "yu-log",
  "yu-rt",
+]
+
+[[package]]
+name = "yu-translate"
+version = "0.5.9"
+dependencies = [
+ "yu-json",
 ]
 
 [[package]]
