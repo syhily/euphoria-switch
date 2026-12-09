@@ -3437,6 +3437,19 @@ impl Engine {
             .unwrap_or_else(|| format!("s{script}"))
     }
 
+    /// 让指定任务在下一帧从目标标签继续执行。
+    /// 任务不存在时返回 `false`，标签不存在时返回 `rt.label` 错误。
+    pub fn go_task_to_label(
+        &mut self,
+        task: &str,
+        label: &[u8],
+    ) -> Result<bool, yu_rt::VmError> {
+        self.vm
+            .as_mut()
+            .map(|vm| vm.go_task_to_label(task, label))
+            .unwrap_or(Ok(false))
+    }
+
     /// 脚本 pc → 源码行(诊断用)。
     pub fn script_position(&self, script: u32, pc: u32) -> Option<u32> {
         self.vm

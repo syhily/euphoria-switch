@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 
 use yu_engine::engine::Engine;
 
-use crate::input::{apply_axis_event, button_names, host_action, HostAction, YuEvent};
+use crate::input::{
+    apply_axis_event, button_names, host_action, pad_button_code, HostAction, YuEvent,
+};
 
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
@@ -69,23 +71,19 @@ impl Display {
         for event in &events[..count] {
             match event.kind {
                 0 => self.quit = true,
-                1 => {
-                    if event.value != 0 {
-                        if let Some(action) = host_action(event.code) {
-                            self.activate(action, engine);
-                            continue;
-                        }
-                    }
-                    for button in button_names(event.code) {
-                        engine.set_input(button, event.value != 0);
-                    }
-                }
+                1 => self.handle_button(event.code, event.value, engine),
                 2 => {
                     self.cursor = (
                         (event.x * (self.width - 1) as f32) as i64,
                         (event.y * (self.height - 1) as f32) as i64,
                     );
                     engine.set_cursor(self.cursor.0, self.cursor.1);
+                }
+                3 => {
+                    let code = pad_button_code(event.code);
+                    if code != 0 {
+                        self.handle_button(code, event.value, engine);
+                    }
                 }
                 5..=7 => apply_axis_event(&mut self.pointer_stick, &mut self.scroll_y, event),
                 _ => {}
@@ -95,14 +93,22 @@ impl Display {
         self.update_scroll(engine);
     }
 
+    fn handle_button(&mut self, code: u8, value: u8, engine: &mut Engine) {
+        if value != 0 {
+            if let Some(action) = host_action(code) {
+                self.activate(action, engine);
+                return;
+            }
+        }
+        for button in button_names(code) {
+            engine.set_input(button, value != 0);
+        }
+    }
+
     fn activate(&mut self, action: HostAction, engine: &mut Engine) {
-        let Some((x, y)) = button_center(engine, action) else {
-            return;
-        };
-        self.cursor = (x, y);
-        engine.set_cursor(x, y);
-        engine.set_input("MOUSE_L", true);
-        engine.set_input("MOUSE_L", false);
+        if let Err(error) = engine.go_task_to_label("es.IDBtnTask", action.label()) {
+            log::warn!("游戏动作 {action:?} 执行失败: {error}");
+        }
     }
 
     fn move_pointer(&mut self, engine: &mut Engine) {
@@ -143,26 +149,6 @@ impl Display {
             self.scroll_repeat = now + Duration::from_millis(180);
         }
     }
-}
-
-fn button_center(engine: &Engine, action: HostAction) -> Option<(i64, i64)> {
-    let frame = engine.last_frame()?;
-    frame
-        .layers
-        .iter()
-        .filter(|layer| layer.visible && layer.id.as_bytes().ends_with(action.button_id()))
-        .max_by_key(|layer| (layer.z, layer.seq))
-        .map(|layer| {
-            let (width, height) = layer
-                .image_size()
-                .or_else(|| layer.group_size())
-                .map(|size| (size.width, size.height))
-                .unwrap_or((1, 1));
-            (
-                (layer.transform.x + f64::from(width) * 0.5).round() as i64,
-                (layer.transform.y + f64::from(height) * 0.5).round() as i64,
-            )
-        })
 }
 
 impl Drop for Display {

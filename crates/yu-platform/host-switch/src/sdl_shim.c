@@ -34,6 +34,15 @@ static int yu_button(YuEvent *event, uint8_t code, uint8_t value) {
     return 1;
 }
 
+static int yu_pad_button(YuEvent *event, uint8_t button, uint8_t value) {
+    event->kind = 3;
+    event->code = button;
+    event->value = value;
+    event->x = 0.0f;
+    event->y = 0.0f;
+    return 1;
+}
+
 static int yu_cursor(YuEvent *event, float x, float y) {
     event->kind = 2;
     event->code = 0;
@@ -104,7 +113,6 @@ static float yu_map_coordinate(float value, int start, int size) {
 }
 
 static void yu_poll_controllers(YuSdlContext *ctx, YuEvent *events, size_t capacity, size_t *count) {
-    static const uint8_t codes[] = {1, 2, 16, 17, 6, 0, 18, 0, 0, 15, 19, 7, 8, 9, 10};
     static const HidNpadButton physical[] = {
         HidNpadButton_A, HidNpadButton_B, HidNpadButton_X, HidNpadButton_Y,
         HidNpadButton_Minus, 0, HidNpadButton_Plus, 0, 0, HidNpadButton_L,
@@ -117,13 +125,13 @@ static void yu_poll_controllers(YuSdlContext *ctx, YuEvent *events, size_t capac
         if (*count >= capacity) return;
         uint8_t pressed = physical[button] != 0 && (held & physical[button]) != 0;
         uint32_t mask = 1u << button;
-        if (pressed == ((ctx->buttons & mask) != 0) || codes[button] == 0) continue;
+        if (pressed == ((ctx->buttons & mask) != 0)) continue;
         if (pressed) {
             ctx->buttons |= mask;
         } else {
             ctx->buttons &= ~mask;
         }
-        *count += yu_button(&events[*count], codes[button], pressed);
+        *count += yu_pad_button(&events[*count], button, pressed);
     }
 }
 
@@ -191,6 +199,7 @@ int yu_sdl_new(int width, int height, void **out) {
     }
     ctx->width = width;
     ctx->height = height;
+    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&ctx->pad_state);
     ctx->output_width = 1280;
     ctx->output_height = 720;

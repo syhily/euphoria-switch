@@ -31,13 +31,31 @@ pub(crate) enum HostAction {
 }
 
 impl HostAction {
-    pub(crate) fn button_id(self) -> &'static [u8] {
+    pub(crate) fn label(self) -> &'static [u8] {
         match self {
-            Self::SaveMenu => b"/BTN.SAVE",
-            Self::LoadMenu => b"/BTN.LOAD",
-            Self::Config => b"/BTN.CONFIG",
-            Self::QuickSave => b"/BTN.QSAVE",
+            Self::SaveMenu => b"ES.GAMEMAIN.BTN.SAVE.ON",
+            Self::LoadMenu => b"ES.GAMEMAIN.BTN.LOAD.ON",
+            Self::Config => b"ES.GAMEMAIN.BTN.CONFIG.ON",
+            Self::QuickSave => b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd",
         }
+    }
+}
+
+pub(crate) fn pad_button_code(button: u8) -> u8 {
+    match button {
+        0 => 1,
+        1 => 2,
+        2 => 16,
+        3 => 17,
+        4 => 6,
+        6 => 18,
+        9 => 15,
+        10 => 19,
+        11 => 7,
+        12 => 8,
+        13 => 9,
+        14 => 10,
+        _ => 0,
     }
 }
 
@@ -54,7 +72,8 @@ pub(crate) fn host_action(code: u8) -> Option<HostAction> {
 pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
     match code {
         1 | 13 => &["MOUSE_L"],
-        2 | 14 => &["MOUSE_R", "KEY_ESC"],
+        2 => &["MOUSE_R"],
+        14 => &["MOUSE_R", "KEY_ESC"],
         3 => &["KEY_SPACE"],
         4 => &["KEY_TAB"],
         5 | 6 => &["KEY_ESC"],
@@ -71,7 +90,9 @@ pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_axis_event, button_names, host_action, HostAction, YuEvent};
+    use super::{
+        apply_axis_event, button_names, host_action, pad_button_code, HostAction, YuEvent,
+    };
 
     #[test]
     fn left_stick_y_reads_transmitted_axis_value() {
@@ -99,8 +120,8 @@ mod tests {
     }
 
     #[test]
-    fn b_cancels_and_returns_without_changing_confirm_behavior() {
-        assert_eq!(button_names(2), &["MOUSE_R", "KEY_ESC"]);
+    fn b_cancels_once_without_also_sending_escape() {
+        assert_eq!(button_names(2), &["MOUSE_R"]);
         assert_eq!(button_names(1), &["MOUSE_L"]);
     }
 
@@ -110,9 +131,34 @@ mod tests {
         assert_eq!(host_action(17), Some(HostAction::LoadMenu));
         assert_eq!(host_action(18), Some(HostAction::Config));
         assert_eq!(host_action(19), Some(HostAction::QuickSave));
-        assert_ne!(
-            HostAction::SaveMenu.button_id(),
-            HostAction::QuickSave.button_id()
+        assert_eq!(HostAction::SaveMenu.label(), b"ES.GAMEMAIN.BTN.SAVE.ON");
+        assert_eq!(HostAction::LoadMenu.label(), b"ES.GAMEMAIN.BTN.LOAD.ON");
+        assert_eq!(HostAction::Config.label(), b"ES.GAMEMAIN.BTN.CONFIG.ON");
+        assert_eq!(
+            HostAction::QuickSave.label(),
+            b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd"
         );
+    }
+
+    #[test]
+    fn joydual_right_face_buttons_keep_their_game_actions() {
+        assert_eq!(pad_button_code(0), 1);
+        assert_eq!(pad_button_code(1), 2);
+        assert_eq!(pad_button_code(2), 16);
+        assert_eq!(pad_button_code(3), 17);
+        assert_eq!(pad_button_code(6), 18);
+        assert_eq!(pad_button_code(10), 19);
+    }
+
+    #[test]
+    fn joydual_left_direction_buttons_map_to_engine_direction_keys() {
+        assert_eq!(pad_button_code(11), 7);
+        assert_eq!(pad_button_code(12), 8);
+        assert_eq!(pad_button_code(13), 9);
+        assert_eq!(pad_button_code(14), 10);
+        assert_eq!(button_names(pad_button_code(11)), &["KEY_UP"]);
+        assert_eq!(button_names(pad_button_code(12)), &["KEY_DOWN"]);
+        assert_eq!(button_names(pad_button_code(13)), &["KEY_LEFT"]);
+        assert_eq!(button_names(pad_button_code(14)), &["KEY_RIGHT"]);
     }
 }

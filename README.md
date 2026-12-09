@@ -73,16 +73,16 @@ Saves use the Switch system SaveData interface, not a directory under `sdmc:/swi
 | Right stick up/down | Scroll. |
 | A | Confirm/left-click at the current pointer position. |
 | Touch | Move the pointer to the touched position and left-click. |
-| B | Cancel, close dialogs, or go back (right-click and Escape). |
+| B | Cancel, close dialogs, or go back (right-click). |
 | X | Open the save menu through the game's SAVE button. |
 | Y | Open the load menu through the game's LOAD button. |
 | L (hold) | Fast-forward. |
 | R | Quick-save through the game's QSAVE button. |
 | Plus | Open settings through the game's CONFIG button. |
 | Back | Escape. |
-| D-pad | Directional input. |
+| D-pad, including the left Joy-Con in JoyDual mode | Directional input. |
 
-X and R are different operations: X opens the save menu, while R activates quick-save immediately. Special buttons work when the corresponding game button is available on the current screen.
+X and R are different operations: X opens the save menu, while R activates quick-save immediately. Special buttons directly enter the corresponding action labels on the game's `es.IDBtnTask`; Plus opens CONFIG directly.
 
 ## Development checks
 

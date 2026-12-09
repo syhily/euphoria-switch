@@ -4,6 +4,7 @@
 
 use super::helpers::*;
 use super::*;
+use crate::vm::LabelTarget;
 
 impl Vm {
 
@@ -150,6 +151,37 @@ impl Vm {
         let Some(label) = self.label_from_window_opt(st, cmd, 0, true)? else {
             return Ok(StepOutcome::Continue);
         };
+        self.go_to_target(st, label, cmd.pc)?;
+        Ok(StepOutcome::Continue)
+    }
+
+    /// 宿主让指定任务执行一次 `GO` 跳转；任务不存在时不改变状态。
+    pub fn go_task_to_label(&mut self, task_id: &str, name: &[u8]) -> Result<bool, VmError> {
+        self.flush_exec_slot();
+        let Some(target) = self.find_label_target(name) else {
+            return Err(diag::fatal(
+                code::rt::LABEL,
+                Boundary::Script,
+                format!("宿主跳转标签不存在:{}", cp932_lossy(name)),
+            )
+            .into());
+        };
+        let Some(mut st) = self.exec.remove(task_id) else {
+            return Ok(false);
+        };
+        let from_pc = st.pc;
+        let result = self.go_to_target(&mut st, target, from_pc);
+        self.exec.insert(task_id.to_string(), st);
+        result?;
+        Ok(true)
+    }
+
+    fn go_to_target(
+        &mut self,
+        st: &mut ExecState,
+        label: LabelTarget,
+        from_pc: u32,
+    ) -> Result<(), VmError> {
         // 引擎在 base 帧(GOSUB 深度 0)不加帧基址;本实现 `frames` 恒含基帧,
         // 基帧的 if_depth/loop_depth 都是 0,直接相加等价。
         let (frame_if_depth, frame_loop_depth) = st
@@ -173,16 +205,15 @@ impl Vm {
         if loop_depth < st.loops.len() {
             st.loops.truncate(loop_depth);
         }
-        let from_pc = cmd.pc;
         self.jump_to(
             st,
-            label.script_id as u32,
+            label.script_id,
             label.pc,
             if_depth as u8,
             JumpKind::Go,
             from_pc,
         )?;
-        Ok(StepOutcome::Continue)
+        Ok(())
     }
 
     /// 条件窗口求值(`IF` / `ELSE` 共用策略)。

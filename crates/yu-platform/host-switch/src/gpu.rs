@@ -7,7 +7,7 @@ use raw_window_handle::{
 use yu_backend_wgpu::{DeviceOptions, GpuContext};
 use yu_engine::engine::Engine;
 
-use crate::viewport::fit_viewport;
+use crate::viewport::{fit_viewport, pointer_origin};
 
 const SHADER: &str = r#"
 struct VertexOut {
@@ -369,10 +369,8 @@ impl GpuPresenter {
                 pass.draw(0..3, 0..1);
             }
             let pointer_size = self.config.height as f32 * 40.0 / 720.0;
-            let x = (viewport.0 + cursor.0 as f32 * viewport.2 / (width - 1).max(1) as f32)
-                .clamp(0.0, self.config.width as f32 - pointer_size);
-            let y = (viewport.1 + cursor.1 as f32 * viewport.3 / (height - 1).max(1) as f32)
-                .clamp(0.0, self.config.height as f32 - pointer_size);
+            let (x, y) =
+                pointer_origin(self.config.width, self.config.height, width, height, cursor);
             pass.set_pipeline(&self.pointer_pipeline);
             pass.set_bind_group(0, &self.pointer_bind, &[]);
             pass.set_viewport(x, y, pointer_size, pointer_size, 0.0, 1.0);
