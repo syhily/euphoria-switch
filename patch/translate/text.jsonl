@@ -31502,7 +31502,7 @@
 {"codec": "cp932", "key": "word:s527:pc17", "line": 7, "pc": 17, "script_id": 527, "source": "word", "translation": "合欢放声狂笑，一清二楚地向我开口。", "unit": 7}
 {"codec": "cp932", "key": "word:s527:pc19", "line": 8, "pc": 19, "script_id": 527, "source": "word", "translation": "惠辅：“合欢！！这是怎么回事！！你到底干了什么……！”", "unit": 8}
 {"codec": "cp932", "key": "word:s527:pc22", "line": 9, "pc": 22, "script_id": 527, "source": "word", "translation": "合欢：“什么呀？这无聊的问题。”", "unit": 9}
-{"codec": "cp932", "key": "word:s527:pc24", "line": 10, "pc": 24, "script_id": 527, "source": "word", "translation": "合欢嗤之以鼻。隔着监视器，那艳丽得近乎妖异的笑容被硬塞到我眼前。", "unit": 10}
+{"codec": "cp932", "key": "word:s527:pc24", "line": 10, "pc": 24, "script_id": 527, "source": "word", "translation": "合欢嗤之以鼻。隔着监视器，那艳丽得近乎妖冶的笑容被硬塞到我眼前。", "unit": 10}
 {"codec": "cp932", "key": "word:s527:pc27", "line": 11, "pc": 27, "script_id": 527, "source": "word", "translation": "合欢：“看一眼不就明白了？我……正在做什么……", "unit": 11}
 {"codec": "cp932", "key": "word:s527:pc29", "line": 11, "pc": 29, "script_id": 527, "source": "word", "translation": "我……又站在怎样的立场……”", "unit": 12}
 {"codec": "cp932", "key": "word:s527:pc32", "line": 12, "pc": 32, "script_id": 527, "source": "word", "translation": "合欢：“还有，如今，学园又变成了什么样子……”", "unit": 13}
@@ -31540,7 +31540,7 @@
 {"codec": "cp932", "key": "word:s528:pc14", "line": 6, "pc": 14, "script_id": 528, "source": "word", "translation": "远处望得见光亮。我朝着那片光，一味笔直地狂奔。", "unit": 6}
 {"codec": "cp932", "key": "word:s528:pc16", "line": 7, "pc": 16, "script_id": 528, "source": "word", "translation": "远处浮现出眼熟的轮廓。那是球场挡网。", "unit": 7}
 {"codec": "cp932", "key": "word:s528:pc19", "line": 8, "pc": 19, "script_id": 528, "source": "word", "translation": "橙色的光一闪一闪。有火在烧。", "unit": 8}
-{"codec": "cp932", "key": "word:s528:pc21", "line": 9, "pc": 21, "script_id": 528, "source": "word", "translation": "在操场上焚烧的篝火将火星撒向天空——在监视器的另一头，它也曾这般妖异地闪耀。", "unit": 9}
+{"codec": "cp932", "key": "word:s528:pc21", "line": 9, "pc": 21, "script_id": 528, "source": "word", "translation": "在操场上焚烧的篝火将火星撒向天空——在监视器的另一头，它也曾这般妖冶地闪耀。", "unit": 9}
 {"codec": "cp932", "key": "word:s528:pc23", "line": 10, "pc": 23, "script_id": 528, "source": "word", "translation": "看得见张在操场与森林交界处的铁丝网。我不管不顾地爬上铁丝网，从最顶端一跃而下。", "unit": 10}
 {"codec": "cp932", "key": "word:s528:pc25", "line": 11, "pc": 25, "script_id": 528, "source": "word", "translation": "运动鞋底落在了操场的地面上。", "unit": 11}
 {"codec": "cp932", "key": "word:s528:pc28", "line": 12, "pc": 28, "script_id": 528, "source": "word", "translation": "惠辅：“合欢！！！”", "unit": 12}
@@ -31580,8 +31580,8 @@
 {"codec": "cp932", "key": "word:s529:pc11", "line": 2, "pc": 11, "script_id": 529, "source": "word", "translation": "不得不停下。", "unit": 2}
 {"codec": "cp932", "key": "word:s529:pc13", "line": 3, "pc": 13, "script_id": 529, "source": "word", "translation": "跟班A：“……”", "unit": 3}
 {"codec": "cp932", "key": "word:s529:pc15", "line": 4, "pc": 15, "script_id": 529, "source": "word", "translation": "跟班B：“……”", "unit": 4}
-{"codec": "cp932", "key": "word:s529:pc17", "line": 5, "pc": 17, "script_id": 529, "source": "word", "translation": "部署在合欢身旁的跟班们，对准了叶和老师", "unit": 5}
-{"codec": "cp932", "key": "word:s529:pc19", "line": 5, "pc": 19, "script_id": 529, "source": "word", "translation": "把锐利的利器抵了上去。", "unit": 6}
+{"codec": "cp932", "key": "word:s529:pc17", "line": 5, "pc": 17, "script_id": 529, "source": "word", "translation": "部署在合欢身旁的跟班们，对准了叶和老师，", "unit": 5}
+{"codec": "cp932", "key": "word:s529:pc19", "line": 5, "pc": 19, "script_id": 529, "source": "word", "translation": "把刀抵了上去。", "unit": 6}
 {"codec": "cp932", "key": "word:s529:pc21", "line": 6, "pc": 21, "script_id": 529, "source": "word", "translation": "菜刀，和细细的美工刀。美工刀的刀刃，结结实实地贴在叶的颈侧。", "unit": 7}
 {"codec": "cp932", "key": "word:s529:pc23", "line": 7, "pc": 23, "script_id": 529, "source": "word", "translation": "惠辅：“唔……”", "unit": 8}
 {"codec": "cp932", "key": "word:s529:pc25", "line": 8, "pc": 25, "script_id": 529, "source": "word", "translation": "另外几名跟班站到我两侧，架住我的双臂。", "unit": 9}
@@ -31621,7 +31621,7 @@
 {"codec": "cp932", "key": "word:s529:pc153", "line": 40, "pc": 153, "script_id": 529, "source": "word", "translation": "合欢：“在这里我就是绝对。所以，折磨谁、让谁痛苦，都是我的自由。”", "unit": 43}
 {"codec": "cp932", "key": "word:s529:pc156", "line": 41, "pc": 156, "script_id": 529, "source": "word", "translation": "合欢：“为所欲为，随心所欲。所以刚才我一直在欺负那个女人。”", "unit": 44}
 {"codec": "cp932", "key": "word:s529:pc162", "line": 42, "pc": 162, "script_id": 529, "source": "word", "translation": "合欢：“毕竟她说过，可以折磨她来代替帆刈同学哦。那个女人，该不会是受虐狂吧？”", "unit": 45}
-{"codec": "cp932", "key": "word:s529:pc168", "line": 43, "pc": 168, "script_id": 529, "source": "word", "translation": "合欢：“不过，你这么拼命，我现在心情很好。所以今天我不再折磨你们两个。作为交换，去侵犯那个女人。”", "unit": 46}
+{"codec": "cp932", "key": "word:s529:pc168", "line": 43, "pc": 168, "script_id": 529, "source": "word", "translation": "合欢：“不过，你这么拼命，我现在心情很好。所以今天我不再折磨你们两个。交换条件是，去侵犯那个女人。”", "unit": 46}
 {"codec": "cp932", "key": "word:s529:pc174", "line": 44, "pc": 174, "script_id": 529, "source": "word", "translation": "合欢：“啊，你去侵犯帆刈同学我也不介意哦？”", "unit": 47}
 {"codec": "cp932", "key": "word:s529:pc181", "line": 45, "pc": 181, "script_id": 529, "source": "word", "translation": "叶：“小惠！别再让老师受苦了……我可以的……我没关……系……！”", "unit": 48}
 {"codec": "cp932", "key": "word:s529:pc184", "line": 46, "pc": 184, "script_id": 529, "source": "word", "translation": "菜月：“不可以，帆刈同学。”", "unit": 49}
@@ -31686,7 +31686,7 @@
 {"codec": "cp932", "key": "word:s530:pc140", "line": 47, "pc": 140, "script_id": 530, "source": "word", "translation": "惠辅：“啾、啾噜……啾噜……啾唔……！！”", "unit": 47}
 {"codec": "cp932", "key": "word:s530:pc145", "line": 48, "pc": 145, "script_id": 530, "source": "word", "translation": "菜月：“啊……被吮吸了……对不起……对不起……啊……咕呼……唔……！！”", "unit": 48}
 {"codec": "cp932", "key": "word:s530:pc147", "line": 49, "pc": 147, "script_id": 530, "source": "word", "translation": "羞耻让老师的声音发抖，离哭出来只差一步。原来真的羞到极处，成年女人也会这样乱了方寸……", "unit": 49}
-{"codec": "cp932", "key": "word:s530:pc150", "line": 50, "pc": 150, "script_id": 530, "source": "word", "translation": "合欢：“小穴褶皱的缝隙也要给我舔干净。她才刚长毛，可惜经血没干透粘在毛上呢。”", "unit": 50}
+{"codec": "cp932", "key": "word:s530:pc150", "line": 50, "pc": 150, "script_id": 530, "source": "word", "translation": "合欢：“小穴褶皱的缝隙也要给我舔干净。她的毛才刚长出来，可惜经血没干透粘在毛上呢。”", "unit": 50}
 {"codec": "cp932", "key": "word:s530:pc152", "line": 51, "pc": 152, "script_id": 530, "source": "word", "translation": "合欢兴致勃勃地继续下达命令。", "unit": 51}
 {"codec": "cp932", "key": "word:s530:pc154", "line": 52, "pc": 154, "script_id": 530, "source": "word", "translation": "刚冒头的阴毛扎着鼻子和脸。老师的阴毛卷曲，是黑硬的毛。", "unit": 52}
 {"codec": "cp932", "key": "word:s530:pc157", "line": 53, "pc": 157, "script_id": 530, "source": "word", "translation": "合欢：“经血块也要给我好好吃掉。顺便帮她做做健康检查。”", "unit": 53}
@@ -31818,7 +31818,7 @@
 {"codec": "cp932", "key": "word:s530:pc532", "line": 174, "pc": 532, "script_id": 530, "source": "word", "translation": "用凸起的冠缘刮着穴壁，猛抽到穴口，穴壁也被一起拖出来，黏在棒身上的血猛地撞进眼里。", "unit": 179}
 {"codec": "cp932", "key": "word:s530:pc535", "line": 175, "pc": 535, "script_id": 530, "source": "word", "translation": "噗滋！！咕啾！噗滋噗滋！！滋噗啾！！噗滋唔！！噗滋！！咕嚓啾唔！！", "unit": 180}
 {"codec": "cp932", "key": "word:s530:pc538", "line": 176, "pc": 538, "script_id": 530, "source": "word", "translation": "菜月：“肚子要坏掉了！！脑袋涨得通红！！再这样下去的话啊啊咿咕咿！！咿咕咕咿咕！！！”", "unit": 181}
-{"codec": "cp932", "key": "word:s530:pc540", "line": 177, "pc": 540, "script_id": 530, "source": "word", "translation": "在凶暴无情的拷问抽送里，子宫与穴内同时被蹂躏，女人发出悲鸣。最脆弱的地方在最敏感的时期被侵犯，她全身因羞耻与绝望战栗，发出绝叫。", "unit": 182}
+{"codec": "cp932", "key": "word:s530:pc540", "line": 177, "pc": 540, "script_id": 530, "source": "word", "translation": "在凶暴无情的拷问抽送里，子宫与穴内同时被蹂躏，女人发出悲鸣。最脆弱的地方在最敏感的时期被侵犯，她全身因羞耻与绝望战栗，发出惨叫。", "unit": 182}
 {"codec": "cp932", "key": "word:s530:pc543", "line": 178, "pc": 543, "script_id": 530, "source": "word", "translation": "菜月：“饶了我吧啊啊！！饶了我吧啊啊！！咿咕咕嘿啊嘿！！哦咕唔呜嘿！！！”", "unit": 183}
 {"codec": "cp932", "key": "word:s530:pc545", "line": 179, "pc": 545, "script_id": 530, "source": "word", "translation": "女人的哭声与血污小穴的紧绞把强烈的施虐快感灌进阴茎，顺着脊骨直击脑髓。烤遍全身的亢奋收束，集中到阴囊一点。", "unit": 184}
 {"codec": "cp932", "key": "word:s530:pc547", "line": 180, "pc": 547, "script_id": 530, "source": "word", "translation": "惠辅：“叫得不错！再哭大声点！！啊，差不多该放过你了。在那之前，先让我往你穴里好好射个够！！”", "unit": 185}
