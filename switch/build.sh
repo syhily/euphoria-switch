@@ -70,6 +70,10 @@ if [ "$BUNDLE" = 1 ]; then
     --input "$ROOT/translate" \
     --output "$ROMFS/game/translate.json"
   cp "$ROOT/patch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
+  if [ -d "$ROOT/patch/cg" ]; then
+    mkdir -p "$ROMFS/game/cgsys"
+    rsync -a "$ROOT/patch/cg/" "$ROMFS/game/"
+  fi
 fi
 
 hacbrewpack "$@"

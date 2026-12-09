@@ -90,9 +90,15 @@ The editable, uncompressed translation source lives in `translate/`:
 
 - `characters.jsonl`: character display names and labels.
 - `choices.jsonl`: player choices.
-- `literals.jsonl`: UI literals.
+- `literals.jsonl`: UI literals and button labels.
 - `text.jsonl`: 36,656 dialogue entries.
 - `metadata.json`: schema and translation metadata.
+
+UI images whose text is baked into the artwork live under `patch/cg/cgsys/`.
+They override the matching files in `cgsys.ypf` through the loose-file layer
+(`game/cgsys/...`), which the build copies into the ROMFS. This currently
+covers the opening warnings, the title menu buttons, the config tabs, and the
+main settings pages.
 
 Each JSONL line is one complete JSON object. Edit the `translation`, `display_translation`, or `name_translation` values without changing keys, coordinates, or entry order. Keep every entry on one line.
 
