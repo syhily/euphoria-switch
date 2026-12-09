@@ -29110,9 +29110,9 @@
 {"codec": "cp932", "key": "word:s501:pc123", "line": 39, "pc": 123, "script_id": 501, "source": "word", "translation": "梨香：“没有凛音大人，梨香就活不下去。”", "unit": 38}
 {"codec": "cp932", "key": "word:s501:pc126", "line": 40, "pc": 126, "script_id": 501, "source": "word", "translation": "梨香：“没有了凛音大人，就连这个世界也不行了。连乐园都去不成了。”", "unit": 39}
 {"codec": "cp932", "key": "word:s501:pc129", "line": 41, "pc": 129, "script_id": 501, "source": "word", "translation": "梨香：“可是，梨香没有把凛音大人夺回来的力量。”", "unit": 40}
-{"codec": "cp932", "key": "word:s501:pc132", "line": 42, "pc": 132, "script_id": 501, "source": "word", "translation": "梨香：“邪恶的恶魔把凛音大人掳走了，梨香他们连该怎么活下去都不知道了……所以……”", "unit": 41}
+{"codec": "cp932", "key": "word:s501:pc132", "line": 42, "pc": 132, "script_id": 501, "source": "word", "translation": "梨香：“邪恶的恶魔把凛音大人掳走了，梨香她们连该怎么活下去都不知道了……所以……”", "unit": 41}
 {"codec": "cp932", "key": "word:s501:pc135", "line": 43, "pc": 135, "script_id": 501, "source": "word", "translation": "梨香：“把凛音大人还给我。”", "unit": 42}
-{"codec": "cp932", "key": "word:s501:pc137", "line": 44, "pc": 137, "script_id": 501, "source": "word", "translation": "惠辅：“别说傻话……把那把刀放开……！！”", "unit": 43}
+{"codec": "cp932", "key": "word:s501:pc137", "line": 44, "pc": 137, "script_id": 501, "source": "word", "translation": "惠辅：“别说傻话……把那把刀放下……！！”", "unit": 43}
 {"codec": "cp932", "key": "word:s501:pc140", "line": 45, "pc": 140, "script_id": 501, "source": "word", "translation": "梨香：“把凛音大人还给我。”", "unit": 44}
 {"codec": "cp932", "key": "word:s501:pc142", "line": 46, "pc": 142, "script_id": 501, "source": "word", "translation": "惠辅：“莳羽！！！”", "unit": 45}
 {"codec": "cp932", "key": "word:s501:pc144", "line": 47, "pc": 144, "script_id": 501, "source": "word", "translation": "惠辅：“这种事，就算是开玩笑也给我住手！！”", "unit": 46}
@@ -29125,7 +29125,7 @@
 {"codec": "cp932", "key": "word:s501:pc161", "line": 54, "pc": 161, "script_id": 501, "source": "word", "translation": "梨香：“怎么可能呢……”", "unit": 53}
 {"codec": "cp932", "key": "word:s501:pc163", "line": 55, "pc": 163, "script_id": 501, "source": "word", "translation": "惠辅：“莳羽……？”", "unit": 54}
 {"codec": "cp932", "key": "word:s501:pc167", "line": 56, "pc": 167, "script_id": 501, "source": "word", "translation": "梨香：“怎么可能呀。”", "unit": 55}
-{"codec": "cp932", "key": "word:s501:pc169", "line": 57, "pc": 169, "script_id": 501, "source": "word", "translation": "莳羽露出一副傻乎乎的表情笑了。", "unit": 56}
+{"codec": "cp932", "key": "word:s501:pc169", "line": 57, "pc": 169, "script_id": 501, "source": "word", "translation": "莳羽露出一副松垮垮的笑脸。", "unit": 56}
 {"codec": "cp932", "key": "word:s501:pc171", "line": 58, "pc": 171, "script_id": 501, "source": "word", "translation": "怎么了？", "unit": 57}
 {"codec": "cp932", "key": "word:s501:pc173", "line": 59, "pc": 173, "script_id": 501, "source": "word", "translation": "为什么笑啊？", "unit": 58}
 {"codec": "cp932", "key": "word:s501:pc175", "line": 60, "pc": 175, "script_id": 501, "source": "word", "translation": "这有什么好笑的？", "unit": 59}
@@ -29236,7 +29236,7 @@
 {"codec": "cp932", "key": "word:s502:pc91", "line": 34, "pc": 91, "script_id": 502, "source": "word", "translation": "她只是把事实当作事实接受下来，脑子里似乎已经在思考下一步了。", "unit": 33}
 {"codec": "cp932", "key": "word:s502:pc97", "line": 35, "pc": 97, "script_id": 502, "source": "word", "translation": "凛音：“走吧。”", "unit": 34}
 {"codec": "cp932", "key": "word:s502:pc99", "line": 36, "pc": 99, "script_id": 502, "source": "word", "translation": "惠辅：“诶……？”", "unit": 35}
-{"codec": "cp932", "key": "word:s502:pc102", "line": 37, "pc": 102, "script_id": 502, "source": "word", "translation": "不……或许该说‘我们回去吧’才更合适。", "unit": 36}
+{"codec": "cp932", "key": "word:s502:pc102", "line": 37, "pc": 102, "script_id": 502, "source": "word", "translation": "凛音：“不……或许该说‘我们回去吧’才更合适。”", "unit": 36}
 {"codec": "cp932", "key": "word:s502:pc104", "line": 38, "pc": 104, "script_id": 502, "source": "word", "translation": "惠辅：“……”", "unit": 37}
 {"codec": "cp932", "key": "word:s502:pc107", "line": 39, "pc": 107, "script_id": 502, "source": "word", "translation": "凛音：“她都已经拼上性命了，你还打算让她的死白白浪费吗？”", "unit": 38}
 {"codec": "cp932", "key": "word:s502:pc109", "line": 40, "pc": 109, "script_id": 502, "source": "word", "translation": "惠辅：“说什么白白浪费……我……”", "unit": 39}
@@ -29244,9 +29244,9 @@
 {"codec": "cp932", "key": "word:s502:pc118", "line": 42, "pc": 118, "script_id": 502, "source": "word", "translation": "凛音：“可是，她是因为你才死的。”", "unit": 41}
 {"codec": "cp932", "key": "word:s502:pc120", "line": 43, "pc": 120, "script_id": 502, "source": "word", "translation": "惠辅：“……”", "unit": 42}
 {"codec": "cp932", "key": "word:s502:pc126", "line": 44, "pc": 126, "script_id": 502, "source": "word", "translation": "凛音：“你在后悔吧？在想着是不是还有别的方法吧？”", "unit": 43}
-{"codec": "cp932", "key": "word:s502:pc132", "line": 45, "pc": 132, "script_id": 502, "source": "word", "translation": "正因为你不去找那个答案，只图省事，才落得这个地步。", "unit": 44}
+{"codec": "cp932", "key": "word:s502:pc132", "line": 45, "pc": 132, "script_id": 502, "source": "word", "translation": "凛音：“正因为你不去找那个答案，只图省事，才落得这个地步。”", "unit": 44}
 {"codec": "cp932", "key": "word:s502:pc134", "line": 46, "pc": 134, "script_id": 502, "source": "word", "translation": "惠辅：“……”", "unit": 45}
-{"codec": "cp932", "key": "word:s502:pc137", "line": 47, "pc": 137, "script_id": 502, "source": "word", "translation": "既然后悔，就再回到那个地方去，好好想一想。", "unit": 46}
+{"codec": "cp932", "key": "word:s502:pc137", "line": 47, "pc": 137, "script_id": 502, "source": "word", "translation": "凛音：“既然后悔，就再回到那个地方去，好好想一想。”", "unit": 46}
 {"codec": "cp932", "key": "word:s502:pc139", "line": 48, "pc": 139, "script_id": 502, "source": "word", "translation": "凛音的话，深深剜进了我的胸口。", "unit": 47}
 {"codec": "cp932", "key": "word:s502:pc141", "line": 49, "pc": 141, "script_id": 502, "source": "word", "translation": "我已经没有反驳的力气了。", "unit": 48}
 {"codec": "cp932", "key": "word:s502:pc143", "line": 50, "pc": 143, "script_id": 502, "source": "word", "translation": "莳羽死了。", "unit": 49}
@@ -29268,7 +29268,7 @@
 {"codec": "cp932", "key": "word:s502:pc185", "line": 66, "pc": 185, "script_id": 502, "source": "word", "translation": "凛音：“自己最了解自己。”", "unit": 65}
 {"codec": "cp932", "key": "word:s502:pc188", "line": 67, "pc": 188, "script_id": 502, "source": "word", "translation": "凛音：“你是这么想的吗？”", "unit": 66}
 {"codec": "cp932", "key": "word:s502:pc190", "line": 68, "pc": 190, "script_id": 502, "source": "word", "translation": "惠辅：“……”", "unit": 67}
-{"codec": "cp932", "key": "word:s502:pc193", "line": 69, "pc": 193, "script_id": 502, "source": "word", "translation": "你以为只要坚信自己不是救世主之父，就能变成现实吗？", "unit": 68}
+{"codec": "cp932", "key": "word:s502:pc193", "line": 69, "pc": 193, "script_id": 502, "source": "word", "translation": "凛音：“你以为只要坚信自己不是救世主之父，就能变成现实吗？”", "unit": 68}
 {"codec": "cp932", "key": "word:s502:pc196", "line": 70, "pc": 196, "script_id": 502, "source": "word", "translation": "凛音：“比起我，你更能理解你自己……你打算拿什么来证明呢？”", "unit": 69}
 {"codec": "cp932", "key": "word:s502:pc198", "line": 71, "pc": 198, "script_id": 502, "source": "word", "translation": "惠辅：“说什么证明……”", "unit": 70}
 {"codec": "cp932", "key": "word:s502:pc200", "line": 72, "pc": 200, "script_id": 502, "source": "word", "translation": "那种东西根本不可能存在。", "unit": 71}
@@ -29276,11 +29276,11 @@
 {"codec": "cp932", "key": "word:s502:pc204", "line": 74, "pc": 204, "script_id": 502, "source": "word", "translation": "惠辅：“照这么说，证明我是救世主之父的方法也没有，不是吗？”", "unit": 73}
 {"codec": "cp932", "key": "word:s502:pc207", "line": 75, "pc": 207, "script_id": 502, "source": "word", "translation": "凛音：“有是有。但是，你不会相信的吧。”", "unit": 74}
 {"codec": "cp932", "key": "word:s502:pc213", "line": 76, "pc": 213, "script_id": 502, "source": "word", "translation": "凛音：“说到底，就连自己究竟是不是救世主之父，你也没有办法明确确认。”", "unit": 75}
-{"codec": "cp932", "key": "word:s502:pc219", "line": 77, "pc": 219, "script_id": 502, "source": "word", "translation": "可你却擅自认定自己不是救世主之父，自作主张……结果害死了她。", "unit": 76}
+{"codec": "cp932", "key": "word:s502:pc219", "line": 77, "pc": 219, "script_id": 502, "source": "word", "translation": "凛音：“可你却擅自认定自己不是救世主之父，自作主张……结果害死了她。”", "unit": 76}
 {"codec": "cp932", "key": "word:s502:pc221", "line": 78, "pc": 221, "script_id": 502, "source": "word", "translation": "惠辅：“啊……”", "unit": 77}
-{"codec": "cp932", "key": "word:s502:pc224", "line": 79, "pc": 224, "script_id": 502, "source": "word", "translation": "是你轻率的行动酿成了这次的事。", "unit": 78}
+{"codec": "cp932", "key": "word:s502:pc224", "line": 79, "pc": 224, "script_id": 502, "source": "word", "translation": "凛音：“是你轻率的行动酿成了这次的事。”", "unit": 78}
 {"codec": "cp932", "key": "word:s502:pc227", "line": 80, "pc": 227, "script_id": 502, "source": "word", "translation": "凛音：“什么是正确、什么是错误，你连确认都不确认，就凭自己的一套理论采取行动。”", "unit": 79}
-{"codec": "cp932", "key": "word:s502:pc233", "line": 81, "pc": 233, "script_id": 502, "source": "word", "translation": "结果就成了那副样子。", "unit": 80}
+{"codec": "cp932", "key": "word:s502:pc233", "line": 81, "pc": 233, "script_id": 502, "source": "word", "translation": "凛音：“结果就成了那副样子。”", "unit": 80}
 {"codec": "cp932", "key": "word:s502:pc235", "line": 82, "pc": 235, "script_id": 502, "source": "word", "translation": "凛音的视线轻轻转向莳羽。", "unit": 81}
 {"codec": "cp932", "key": "word:s502:pc237", "line": 83, "pc": 237, "script_id": 502, "source": "word", "translation": "因为我试图逃跑，结果死去的少女。", "unit": 82}
 {"codec": "cp932", "key": "word:s502:pc239", "line": 84, "pc": 239, "script_id": 502, "source": "word", "translation": "相信了凛音的话、相信我是救世主之父的莳羽。", "unit": 83}
@@ -29553,7 +29553,7 @@
 {"codec": "cp932", "key": "word:s504:pc78", "line": 36, "pc": 78, "script_id": 504, "source": "word", "translation": "凛音给人的感觉，和之前不一样。", "unit": 35}
 {"codec": "cp932", "key": "word:s504:pc80", "line": 37, "pc": 80, "script_id": 504, "source": "word", "translation": "不是觉醒为教祖之后的凛音。", "unit": 36}
 {"codec": "cp932", "key": "word:s504:pc82", "line": 38, "pc": 82, "script_id": 504, "source": "word", "translation": "难道说，这是……", "unit": 37}
-{"codec": "cp932", "key": "word:s504:pc84", "line": 39, "pc": 84, "script_id": 504, "source": "word", "translation": "恵輔：“变回……原来的样子了？”", "unit": 38}
+{"codec": "cp932", "key": "word:s504:pc84", "line": 39, "pc": 84, "script_id": 504, "source": "word", "translation": "惠辅：“变回……原来的样子了？”", "unit": 38}
 {"codec": "cp932", "key": "word:s504:pc87", "line": 40, "pc": 87, "script_id": 504, "source": "word", "translation": "凛音：“把我放下来。”", "unit": 39}
 {"codec": "cp932", "key": "word:s504:pc89", "line": 41, "pc": 89, "script_id": 504, "source": "word", "translation": "惠辅：“……”", "unit": 40}
 {"codec": "cp932", "key": "word:s504:pc91", "line": 42, "pc": 91, "script_id": 504, "source": "word", "translation": "犹豫再三，我还是把凛音放了下来。", "unit": 41}
