@@ -20197,7 +20197,7 @@
 {"codec": "cp932", "key": "word:s411:pc15", "line": 6, "pc": 15, "script_id": 411, "source": "word", "translation": "……", "unit": 5}
 {"codec": "cp932", "key": "word:s411:pc17", "line": 7, "pc": 17, "script_id": 411, "source": "word", "translation": "……", "unit": 6}
 {"codec": "cp932", "key": "word:s411:pc19", "line": 8, "pc": 19, "script_id": 411, "source": "word", "translation": "就这样，倒计时再度逐渐逼近零。", "unit": 7}
-{"codec": "cp932", "key": "word:s412:pc1", "line": 1, "pc": 1, "script_id": 412, "source": "word", "translation": "间隔时间，是10分钟。", "unit": 0}
+{"codec": "cp932", "key": "word:s412:pc1", "line": 1, "pc": 1, "script_id": 412, "source": "word", "translation": "间隔时间，是十分钟。", "unit": 0}
 {"codec": "cp932", "key": "word:s412:pc3", "line": 2, "pc": 3, "script_id": 412, "source": "word", "translation": "叶在远处一脸担心地窥视着我。", "unit": 1}
 {"codec": "cp932", "key": "word:s412:pc5", "line": 3, "pc": 5, "script_id": 412, "source": "word", "translation": "我装作没有察觉那道视线，闭上了眼睛。", "unit": 2}
 {"codec": "cp932", "key": "word:s413:pc2", "line": 1, "pc": 2, "script_id": 413, "source": "word", "translation": "合成声：“有资格者，无。”", "unit": 0}
@@ -20226,7 +20226,7 @@
 {"codec": "cp932", "key": "word:s414:pc17", "line": 7, "pc": 17, "script_id": 414, "source": "word", "translation": "……", "unit": 7}
 {"codec": "cp932", "key": "word:s415:pc1", "line": 1, "pc": 1, "script_id": 415, "source": "word", "translation": "叶：“……小、小惠……”", "unit": 0}
 {"codec": "cp932", "key": "word:s415:pc3", "line": 2, "pc": 3, "script_id": 415, "source": "word", "translation": "……是谁……", "unit": 1}
-{"codec": "cp932", "key": "word:s415:pc6", "line": 3, "pc": 6, "script_id": 415, "source": "word", "translation": "叶：“……小惠……小惠……快来……”", "unit": 2}
+{"codec": "cp932", "key": "word:s415:pc6", "line": 3, "pc": 6, "script_id": 415, "source": "word", "translation": "叶：“……小、惠……快来……”", "unit": 2}
 {"codec": "cp932", "key": "word:s415:pc8", "line": 4, "pc": 8, "script_id": 415, "source": "word", "translation": "……怎么了……？要起来……？", "unit": 3}
 {"codec": "cp932", "key": "word:s415:pc18", "line": 5, "pc": 18, "script_id": 415, "source": "word", "translation": "叶：“小惠，太好了……你醒过来了。”", "unit": 4}
 {"codec": "cp932", "key": "word:s415:pc20", "line": 6, "pc": 20, "script_id": 415, "source": "word", "translation": "惠辅：“叶？怎么了？”", "unit": 5}
@@ -20292,7 +20292,7 @@
 {"codec": "cp932", "key": "word:s415:pc311", "line": 60, "pc": 311, "script_id": 415, "source": "word", "translation": "门开了。", "unit": 65}
 {"codec": "cp932", "key": "word:s415:pc315", "line": 61, "pc": 315, "script_id": 415, "source": "word", "translation": "我察觉身旁的叶轻轻倒吸了一口气。", "unit": 66}
 {"codec": "cp932", "key": "word:s415:pc317", "line": 62, "pc": 317, "script_id": 415, "source": "word", "translation": "敞开的门后，是真正的黑暗。", "unit": 67}
-{"codec": "cp932", "key": "word:s415:pc319", "line": 62, "pc": 319, "script_id": 415, "source": "word", "translation": "像被黑色涂料涂满殆尽的空间。", "unit": 68}
+{"codec": "cp932", "key": "word:s415:pc319", "line": 62, "pc": 319, "script_id": 415, "source": "word", "translation": "像被黑色涂料整个涂满的空间。", "unit": 68}
 {"codec": "cp932", "key": "word:s415:pc321", "line": 63, "pc": 321, "script_id": 415, "source": "word", "translation": "惠辅：“……进去吧。”", "unit": 69}
 {"codec": "cp932", "key": "word:s415:pc323", "line": 64, "pc": 323, "script_id": 415, "source": "word", "translation": "我紧紧握住叶的手。叶也紧紧握住了我的手。", "unit": 70}
 {"codec": "cp932", "key": "word:s415:pc325", "line": 64, "pc": 325, "script_id": 415, "source": "word", "translation": "我和叶的脚步同时迈向前。", "unit": 71}
@@ -20313,7 +20313,7 @@
 {"codec": "cp932", "key": "word:s415:pc357", "line": 76, "pc": 357, "script_id": 415, "source": "word", "translation": "我和叶站在门前。它的巨大让我们一时说不出话。", "unit": 86}
 {"codec": "cp932", "key": "word:s415:pc359", "line": 77, "pc": 359, "script_id": 415, "source": "word", "translation": "门像核掩体或金库一样，厚重而坚固。", "unit": 87}
 {"codec": "cp932", "key": "word:s415:pc361", "line": 77, "pc": 361, "script_id": 415, "source": "word", "translation": "连开合的阀门也大得吓人。", "unit": 88}
-{"codec": "cp932", "key": "word:s415:pc364", "line": 78, "pc": 364, "script_id": 415, "source": "word", "translation": "忽然，感觉了风。", "unit": 89}
+{"codec": "cp932", "key": "word:s415:pc364", "line": 78, "pc": 364, "script_id": 415, "source": "word", "translation": "忽然，一阵风拂了过来。", "unit": 89}
 {"codec": "cp932", "key": "word:s415:pc366", "line": 79, "pc": 366, "script_id": 415, "source": "word", "translation": "我凝视着门。", "unit": 90}
 {"codec": "cp932", "key": "word:s415:pc369", "line": 80, "pc": 369, "script_id": 415, "source": "word", "translation": "惠辅：“……有条缝。”", "unit": 91}
 {"codec": "cp932", "key": "word:s415:pc371", "line": 81, "pc": 371, "script_id": 415, "source": "word", "translation": "大门已经被打开。从仅容一人勉强通过的窄缝里，外面的空气流了进来。", "unit": 92}
@@ -20365,7 +20365,7 @@
 {"codec": "cp932", "key": "word:s416:pc143", "line": 40, "pc": 143, "script_id": 416, "source": "word", "translation": "熟悉的建筑就在那里。", "unit": 42}
 {"codec": "cp932", "key": "word:s416:pc145", "line": 41, "pc": 145, "script_id": 416, "source": "word", "translation": "是校舍。没错，是我们的学园！！！", "unit": 43}
 {"codec": "cp932", "key": "word:s416:pc147", "line": 42, "pc": 147, "script_id": 416, "source": "word", "translation": "朝校舍的方向跑去。应该有值夜的保安或者老师。就算没有，去教员办公室打电话就行。", "unit": 44}
-{"codec": "cp932", "key": "word:s416:pc149", "line": 43, "pc": 149, "script_id": 416, "source": "word", "translation": "我们被关进那个房间多久了？2天？3天？好几个学生突然不见了。就算闹得沸沸扬扬也不奇怪。", "unit": 45}
+{"codec": "cp932", "key": "word:s416:pc149", "line": 43, "pc": 149, "script_id": 416, "source": "word", "translation": "我们被关进那个房间多久了？两天？三天？好几个学生突然不见了。就算闹得沸沸扬扬也不奇怪。", "unit": 45}
 {"codec": "cp932", "key": "word:s416:pc151", "line": 44, "pc": 151, "script_id": 416, "source": "word", "translation": "学园的警戒是什么样已经忘了，但就算真的是机器在看守，我一闯入，传感器也应该会启动。", "unit": 46}
 {"codec": "cp932", "key": "word:s416:pc153", "line": 45, "pc": 153, "script_id": 416, "source": "word", "translation": "绕过校舍，开始朝出入口跑去。", "unit": 47}
 {"codec": "cp932", "key": "word:s416:pc155", "line": 46, "pc": 155, "script_id": 416, "source": "word", "translation": "快点联系老师或者警察，然后再把莳羽她们找出来，这样就结束了。", "unit": 48}
