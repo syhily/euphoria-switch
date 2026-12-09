@@ -1974,7 +1974,7 @@
 {"codec": "cp932", "key": "word:s165:pc82", "line": 33, "pc": 82, "script_id": 165, "source": "word", "translation": "叶：“……才没有呢。”", "unit": 35}
 {"codec": "cp932", "key": "word:s165:pc84", "line": 34, "pc": 84, "script_id": 165, "source": "word", "translation": "叶轻轻握住了我的手。", "unit": 36}
 {"codec": "cp932", "key": "word:s165:pc86", "line": 35, "pc": 86, "script_id": 165, "source": "word", "translation": "和青梅竹马的叶，从以前就有牵着手走路的习惯。每次有什么事，叶都会握住我的手。", "unit": 37}
-{"codec": "cp932", "key": "word:s165:pc88", "line": 36, "pc": 88, "script_id": 165, "source": "word", "translation": "不安的时候、高兴的时候、寂寞的时候、伤心的时候——而这个习惯，至今也没变。", "unit": 38}
+{"codec": "cp932", "key": "word:s165:pc88", "line": 36, "pc": 88, "script_id": 165, "source": "word", "translation": "不安时、高兴时、寂寞时、伤心时——这个习惯，至今也没变。", "unit": 38}
 {"codec": "cp932", "key": "word:s165:pc90", "line": 37, "pc": 90, "script_id": 165, "source": "word", "translation": "叶说，像这样握着手就会感到安心。我也绝不会随手松开这只手。", "unit": 39}
 {"codec": "cp932", "key": "word:s165:pc92", "line": 38, "pc": 92, "script_id": 165, "source": "word", "translation": "因为，我也和叶一样。", "unit": 40}
 {"codec": "cp932", "key": "word:s165:pc95", "line": 39, "pc": 95, "script_id": 165, "source": "word", "translation": "叶：“我会一直和小惠在一起，肩并着肩望着天空。今年绝对要在小惠发现之前先找到，然后告诉小惠哦。”", "unit": 41}
@@ -2493,7 +2493,7 @@
 {"codec": "cp932", "key": "word:s179:pc373", "line": 100, "pc": 373, "script_id": 179, "source": "word", "translation": "合成声：“由于调整杆的角度超过了一定数值，将实施最大功率的电击。”", "unit": 116}
 {"codec": "cp932", "key": "word:s179:pc375", "line": 101, "pc": 375, "script_id": 179, "source": "word", "translation": "意识完全被电击吞没时，我仿佛听到了什么类似“声音”的东西。", "unit": 117}
 {"codec": "cp932", "key": "word:s179:pc377", "line": 102, "pc": 377, "script_id": 179, "source": "word", "translation": "惠辅：“……啊、嘎、嘎啊……啊咕、哦哦……哦哦……”", "unit": 118}
-{"codec": "cp932", "key": "word:s179:pc379", "line": 103, "pc": 379, "script_id": 179, "source": "word", "translation": "咝……全身冒起淡淡的烟。啊，焦臭味是从我的……身体来的吗——……。", "unit": 119}
+{"codec": "cp932", "key": "word:s179:pc379", "line": 103, "pc": 379, "script_id": 179, "source": "word", "translation": "咝……全身冒起淡淡的烟。啊，焦臭味是从我的……身体来的吗——……", "unit": 119}
 {"codec": "cp932", "key": "word:s179:pc382", "line": 104, "pc": 382, "script_id": 179, "source": "word", "translation": "惠辅（为、什么……）", "unit": 120}
 {"codec": "cp932", "key": "word:s179:pc386", "line": 105, "pc": 386, "script_id": 179, "source": "word", "translation": "慢慢地……视野……变白……了……——", "unit": 121}
 {"codec": "cp932", "key": "word:s179:pc388", "line": 106, "pc": 388, "script_id": 179, "source": "word", "translation": "惠辅（在这样的……最后……）", "unit": 122}
@@ -4990,7 +4990,7 @@
 {"codec": "cp932", "key": "word:s195:pc190", "line": 47, "pc": 190, "script_id": 195, "source": "word", "translation": "合欢：“做得到吗？”", "unit": 56}
 {"codec": "cp932", "key": "word:s195:pc192", "line": 48, "pc": 192, "script_id": 195, "source": "word", "translation": "惠辅：“……做得到。”", "unit": 57}
 {"codec": "cp932", "key": "word:s195:pc198", "line": 49, "pc": 198, "script_id": 195, "source": "word", "translation": "如果在这里喊出做不到，我和合欢会死吗？还是只有我会死？", "unit": 58}
-{"codec": "cp932", "key": "word:s195:pc200", "line": 50, "pc": 200, "script_id": 195, "source": "word", "translation": "要是解锁者死了，锁就永远不会打开，被留在主房间里的成员就会一直被困在设施里，水尽粮绝，最后饿死吧。", "unit": 59}
+{"codec": "cp932", "key": "word:s195:pc200", "line": 50, "pc": 200, "script_id": 195, "source": "word", "translation": "要是“解锁者”死了，锁就永远不会打开，被留在主房间里的成员就会一直被困在设施里，水尽粮绝，最后饿死吧。", "unit": 59}
 {"codec": "cp932", "key": "word:s195:pc202", "line": 51, "pc": 202, "script_id": 195, "source": "word", "translation": "我不认为装在单间里的监视摄像头拍下的画面，只会传到主房间的监视器上。", "unit": 60}
 {"codec": "cp932", "key": "word:s195:pc204", "line": 52, "pc": 204, "script_id": 195, "source": "word", "translation": "“声音”背后的游戏主办者，正用沾满恶意与嘲笑的视线，欣赏着我们丑态百出的样子。", "unit": 61}
 {"codec": "cp932", "key": "word:s195:pc206", "line": 53, "pc": 206, "script_id": 195, "source": "word", "translation": "说不定就连我此刻的思绪，也正通过项圈被转化成数据。", "unit": 62}
@@ -5757,7 +5757,7 @@
 {"codec": "cp932", "key": "word:s202:pc305", "line": 99, "pc": 305, "script_id": 202, "source": "word", "translation": "叶：“……但没在交往吗？”", "unit": 101}
 {"codec": "cp932", "key": "word:s202:pc307", "line": 100, "pc": 307, "script_id": 202, "source": "word", "translation": "惠辅：“没在交往。也没有两情相悦。”", "unit": 102}
 {"codec": "cp932", "key": "word:s202:pc309", "line": 101, "pc": 309, "script_id": 202, "source": "word", "translation": "叶目不转睛地看着我。我忍住想移开视线的冲动，也注视着叶。", "unit": 103}
-{"codec": "cp932", "key": "word:s202:pc311", "line": 102, "pc": 311, "script_id": 202, "source": "word", "translation": "没事。关于合欢，我没有什么可心虚的。倒不如说还嫌她烦呢。", "unit": 104}
+{"codec": "cp932", "key": "word:s202:pc311", "line": 102, "pc": 311, "script_id": 202, "source": "word", "translation": "没事。对合欢，我没有什么可心虚的。倒不如说还嫌她烦呢。", "unit": 104}
 {"codec": "cp932", "key": "word:s202:pc321", "line": 103, "pc": 321, "script_id": 202, "source": "word", "translation": "叶：“嗯……我明白了。”", "unit": 105}
 {"codec": "cp932", "key": "word:s202:pc323", "line": 104, "pc": 323, "script_id": 202, "source": "word", "translation": "她像是接受了似的点点头。我也松了口气。", "unit": 106}
 {"codec": "cp932", "key": "word:s202:pc329", "line": 105, "pc": 329, "script_id": 202, "source": "word", "translation": "再被追问下去，恐怕连多余的话都要说出口了。多余的话……也可以叫作自掘坟墓。", "unit": 107}
@@ -7597,8 +7597,8 @@
 {"codec": "cp932", "key": "word:s221:pc312", "line": 98, "pc": 312, "script_id": 221, "source": "word", "translation": "惠辅：“那么，问题就来了：能做到的只有读取吗？通过藏在这个项圈内侧的装置，我们的意识也存在被操作的可能性。”", "unit": 101}
 {"codec": "cp932", "key": "word:s221:pc314", "line": 99, "pc": 314, "script_id": 221, "source": "word", "translation": "惠辅：“在此之前，已有好几件事若非如此便无法解释。”", "unit": 102}
 {"codec": "cp932", "key": "word:s221:pc317", "line": 100, "pc": 317, "script_id": 221, "source": "word", "translation": "合欢：“比如？”", "unit": 103}
-{"codec": "cp932", "key": "word:s221:pc319", "line": 101, "pc": 319, "script_id": 221, "source": "word", "translation": "惠辅：“醒来的时候、班长被掳走的时候、箱子出现的时候……这三种情况。若不切断我们意识的开关，根本做不到这种本事。”", "unit": 104}
-{"codec": "cp932", "key": "word:s221:pc321", "line": 102, "pc": 321, "script_id": 221, "source": "word", "translation": "惠辅：“不过醒来的时候，说不定只是药之类的自然过了劲……”", "unit": 105}
+{"codec": "cp932", "key": "word:s221:pc319", "line": 101, "pc": 319, "script_id": 221, "source": "word", "translation": "惠辅：“醒来时、班长被掳走时、箱子出现时……这三种情况。若不切断我们意识的开关，根本做不到这种本事。”", "unit": 104}
+{"codec": "cp932", "key": "word:s221:pc321", "line": 102, "pc": 321, "script_id": 221, "source": "word", "translation": "惠辅：“不过醒来时，说不定只是药之类的自然过了劲……”", "unit": 105}
 {"codec": "cp932", "key": "word:s221:pc328", "line": 103, "pc": 328, "script_id": 221, "source": "word", "translation": "合欢悠然地鼓起掌来。", "unit": 106}
 {"codec": "cp932", "key": "word:s221:pc332", "line": 104, "pc": 332, "script_id": 221, "source": "word", "translation": "合欢：“精彩极了，几乎不需要我再补充了呢。”", "unit": 107}
 {"codec": "cp932", "key": "word:s221:pc334", "line": 105, "pc": 334, "script_id": 221, "source": "word", "translation": "对自己刚才的说明，我觉得一阵反胃。", "unit": 108}
@@ -8049,7 +8049,7 @@
 {"codec": "cp932", "key": "word:s227:pc14", "line": 6, "pc": 14, "script_id": 227, "source": "word", "translation": "是我在这座设施里醒来以来的头一次。", "unit": 6}
 {"codec": "cp932", "key": "word:s227:pc16", "line": 7, "pc": 16, "script_id": 227, "source": "word", "translation": "惠辅：“……”", "unit": 7}
 {"codec": "cp932", "key": "word:s227:pc18", "line": 8, "pc": 18, "script_id": 227, "source": "word", "translation": "最初——", "unit": 8}
-{"codec": "cp932", "key": "word:s227:pc20", "line": 9, "pc": 20, "script_id": 227, "source": "word", "translation": "知道游戏规则、班长变成那副样子的时候，第一次选择合欢、上了合欢的时候……", "unit": 9}
+{"codec": "cp932", "key": "word:s227:pc20", "line": 9, "pc": 20, "script_id": 227, "source": "word", "translation": "知道游戏规则、班长变成那副样子时，第一次选择合欢、上了合欢时……", "unit": 9}
 {"codec": "cp932", "key": "word:s227:pc22", "line": 10, "pc": 22, "script_id": 227, "source": "word", "translation": "在心的表层，我强烈地期望着能和叶一起出去……", "unit": 10}
 {"codec": "cp932", "key": "word:s227:pc24", "line": 11, "pc": 24, "script_id": 227, "source": "word", "translation": "而随着这个游戏的推进，自己会不会变得不想再从这座设施里出去……", "unit": 11}
 {"codec": "cp932", "key": "word:s227:pc26", "line": 12, "pc": 26, "script_id": 227, "source": "word", "translation": "在心底的最深处……非常深的地方……", "unit": 12}
@@ -9086,7 +9086,7 @@
 {"codec": "cp932", "key": "word:s241:pc47", "line": 16, "pc": 47, "script_id": 241, "source": "word", "translation": "莳羽是个爱撒娇的孩子。而且只要像这样发出撒娇的声音，迄今为止大多数事都能如愿以偿。这一点，莳羽在无意识中也明白。", "unit": 15}
 {"codec": "cp932", "key": "word:s241:pc49", "line": 17, "pc": 49, "script_id": 241, "source": "word", "translation": "——因为梨香是个爱撒娇的孩子。", "unit": 16}
 {"codec": "cp932", "key": "word:s241:pc51", "line": 18, "pc": 51, "script_id": 241, "source": "word", "translation": "——因为是梨香嘛，拿她没办法呀。", "unit": 17}
-{"codec": "cp932", "key": "word:s241:pc53", "line": 19, "pc": 53, "script_id": 241, "source": "word", "translation": "这样的话，在莳羽周围听过多少次已经数不清了。作为吉祥物被众人疼爱，像最小的妹妹一样任性也会被纵容。这就是学园里的莳羽。", "unit": 18}
+{"codec": "cp932", "key": "word:s241:pc53", "line": 19, "pc": 53, "script_id": 241, "source": "word", "translation": "这样的话，在莳羽周围听过多少次已经数不清了。被众人当吉祥物疼爱，像最小的妹妹一样任性也会被纵容。这就是学园里的莳羽。", "unit": 18}
 {"codec": "cp932", "key": "word:s241:pc71", "line": 20, "pc": 71, "script_id": 241, "source": "word", "translation": "合欢：“某人好像很期待呢。不过这种东西，一般不都是只有游戏参加者才能享受奖品的吗？”", "unit": 19}
 {"codec": "cp932", "key": "word:s241:pc73", "line": 21, "pc": 73, "script_id": 241, "source": "word", "translation": "合欢故意扬声说给这边听，嘲弄着莳羽。", "unit": 20}
 {"codec": "cp932", "key": "word:s241:pc79", "line": 22, "pc": 79, "script_id": 241, "source": "word", "translation": "梨香：“呜诶……梨、梨香才没有期待什么啦……只是，想着大家一起休息不是很好嘛……呜呜……！”", "unit": 21}
@@ -9638,7 +9638,7 @@
 {"codec": "cp932", "key": "word:s246:pc638", "line": 193, "pc": 638, "script_id": 246, "source": "word", "translation": "像咽下泥水般，干透的喉咙咕咚一响，好不容易才压下全部冲动。", "unit": 214}
 {"codec": "cp932", "key": "word:s246:pc640", "line": 194, "pc": 640, "script_id": 246, "source": "word", "translation": "惠辅：“抱歉……我去趟厕所。”", "unit": 215}
 {"codec": "cp932", "key": "word:s246:pc646", "line": 195, "pc": 646, "script_id": 246, "source": "word", "translation": "叶：“厕所……？”", "unit": 216}
-{"codec": "cp932", "key": "word:s246:pc648", "line": 196, "pc": 648, "script_id": 246, "source": "word", "translation": "叶一脸茫然。作为脱口而出的谎话，不算差。肚子剧痛的话，至少会流黏汗。", "unit": 217}
+{"codec": "cp932", "key": "word:s246:pc648", "line": 196, "pc": 648, "script_id": 246, "source": "word", "translation": "叶一脸茫然。随口编的谎话，不算差。肚子剧痛的话，至少会流黏汗。", "unit": 217}
 {"codec": "cp932", "key": "word:s246:pc650", "line": 197, "pc": 650, "script_id": 246, "source": "word", "translation": "惠辅：“好像吃坏肚子了。”", "unit": 218}
 {"codec": "cp932", "key": "word:s246:pc656", "line": 198, "pc": 656, "script_id": 246, "source": "word", "translation": "叶：“……”", "unit": 219}
 {"codec": "cp932", "key": "word:s246:pc658", "line": 199, "pc": 658, "script_id": 246, "source": "word", "translation": "她并不信我的说辞啊。叶已经看穿了吧……不过，是叶的话……一定会替我离开的。", "unit": 220}
@@ -11081,7 +11081,7 @@
 {"codec": "cp932", "key": "word:s270:pc0", "line": 1, "pc": 0, "script_id": 270, "source": "word", "translation": "很累……确实很累。", "unit": 0}
 {"codec": "cp932", "key": "word:s270:pc2", "line": 2, "pc": 2, "script_id": 270, "source": "word", "translation": "但我发觉，自己心里某处竟松了口气。", "unit": 1}
 {"codec": "cp932", "key": "word:s270:pc4", "line": 3, "pc": 4, "script_id": 270, "source": "word", "translation": "我想做好心理准备。", "unit": 2}
-{"codec": "cp932", "key": "word:s270:pc6", "line": 3, "pc": 6, "script_id": 270, "source": "word", "translation": "没错……关于和叶一起迎来的新日子。", "unit": 3}
+{"codec": "cp932", "key": "word:s270:pc6", "line": 3, "pc": 6, "script_id": 270, "source": "word", "translation": "没错……和叶一起迎来的新日子。", "unit": 3}
 {"codec": "cp932", "key": "word:s270:pc25", "line": 4, "pc": 25, "script_id": 270, "source": "word", "translation": "菜月：“莳羽同学，帆刈同学……”", "unit": 4}
 {"codec": "cp932", "key": "word:s270:pc31", "line": 5, "pc": 31, "script_id": 270, "source": "word", "translation": "菜月：“再过几个小时就结束了，没事的。”", "unit": 5}
 {"codec": "cp932", "key": "word:s270:pc34", "line": 6, "pc": 34, "script_id": 270, "source": "word", "translation": "梨香：“呜诶……老师……”", "unit": 6}
@@ -12250,7 +12250,7 @@
 {"codec": "cp932", "key": "word:s288:pc15", "line": 5, "pc": 15, "script_id": 288, "source": "word", "translation": "水手服下微微隆起的胸口静静地起伏，", "unit": 6}
 {"codec": "cp932", "key": "word:s288:pc17", "line": 5, "pc": 17, "script_id": 288, "source": "word", "translation": "勉强告诉我还活着。", "unit": 7}
 {"codec": "cp932", "key": "word:s288:pc19", "line": 6, "pc": 19, "script_id": 288, "source": "word", "translation": "望着被长长黑发环绕的安静面容，", "unit": 8}
-{"codec": "cp932", "key": "word:s288:pc21", "line": 6, "pc": 21, "script_id": 288, "source": "word", "translation": "甚至会让人感到一种神圣的氛围。", "unit": 9}
+{"codec": "cp932", "key": "word:s288:pc21", "line": 6, "pc": 21, "script_id": 288, "source": "word", "translation": "甚至透出一种神圣的氛围。", "unit": 9}
 {"codec": "cp932", "key": "word:s288:pc23", "line": 7, "pc": 23, "script_id": 288, "source": "word", "translation": "我握紧手中的道具。", "unit": 10}
 {"codec": "cp932", "key": "word:s288:pc25", "line": 7, "pc": 25, "script_id": 288, "source": "word", "translation": "用这手中的东西……现在开始，我……要对白夜同学……", "unit": 11}
 {"codec": "cp932", "key": "word:s288:pc27", "line": 8, "pc": 27, "script_id": 288, "source": "word", "translation": "……就像她曾经历过这种拘束似的，", "unit": 12}
@@ -12435,7 +12435,7 @@
 {"codec": "cp932", "key": "word:s289:pc116", "line": 37, "pc": 116, "script_id": 289, "source": "word", "translation": "逐处检查起来。", "unit": 43}
 {"codec": "cp932", "key": "word:s289:pc118", "line": 38, "pc": 118, "script_id": 289, "source": "word", "translation": "凑到极近的距离，看着细而浅的瓷砖缝，", "unit": 44}
 {"codec": "cp932", "key": "word:s289:pc120", "line": 38, "pc": 120, "script_id": 289, "source": "word", "translation": "用手指一块块地摸索瓷砖。", "unit": 45}
-{"codec": "cp932", "key": "word:s289:pc122", "line": 39, "pc": 122, "script_id": 289, "source": "word", "translation": "一边找一边想起来。第一次的时候、第二次的时候，", "unit": 46}
+{"codec": "cp932", "key": "word:s289:pc122", "line": 39, "pc": 122, "script_id": 289, "source": "word", "translation": "一边找一边想起来。第一次、第二次，", "unit": 46}
 {"codec": "cp932", "key": "word:s289:pc124", "line": 39, "pc": 124, "script_id": 289, "source": "word", "translation": "白夜同学待在淋浴间里的时间都长得异常。", "unit": 47}
 {"codec": "cp932", "key": "word:s289:pc126", "line": 40, "pc": 126, "script_id": 289, "source": "word", "translation": "白夜同学当时是在找地板上的机关啊。", "unit": 48}
 {"codec": "cp932", "key": "word:s289:pc128", "line": 41, "pc": 128, "script_id": 289, "source": "word", "translation": "……", "unit": 49}
@@ -13190,7 +13190,7 @@
 {"codec": "cp932", "key": "word:s301:pc245", "line": 75, "pc": 245, "script_id": 301, "source": "word", "translation": "惠辅：“……‘声音’解释过，项圈能把我们玩家的精神与体能转化成数值读取。”", "unit": 84}
 {"codec": "cp932", "key": "word:s301:pc247", "line": 76, "pc": 247, "script_id": 301, "source": "word", "translation": "惠辅：“那么，能做到的就只有读取吗？也不尽然。通过藏在这个项圈内侧的装置，我们的意识也完全可能被操控。”", "unit": 85}
 {"codec": "cp932", "key": "word:s301:pc249", "line": 77, "pc": 249, "script_id": 301, "source": "word", "translation": "惠辅：“要不是这样，到目前为止有好几件事都没法解释。”", "unit": 86}
-{"codec": "cp932", "key": "word:s301:pc251", "line": 78, "pc": 251, "script_id": 301, "source": "word", "translation": "惠辅：“醒来的时候、班长被掳走的时候、箱子出现的时候……这三种情况……都是不关掉我们意识开关就办不到的把戏。”", "unit": 87}
+{"codec": "cp932", "key": "word:s301:pc251", "line": 78, "pc": 251, "script_id": 301, "source": "word", "translation": "惠辅：“醒来时、班长被掳走时、箱子出现时……这三种情况……都是不关掉我们意识开关就办不到的把戏。”", "unit": 87}
 {"codec": "cp932", "key": "word:s301:pc257", "line": 79, "pc": 257, "script_id": 301, "source": "word", "translation": "凛音：“我们看到的东西，在一定程度上被这个游戏的主办者操控着……”", "unit": 88}
 {"codec": "cp932", "key": "word:s301:pc259", "line": 80, "pc": 259, "script_id": 301, "source": "word", "translation": "我不寒而栗。我们的身体和精神都任凭主办者们摆布。也就是说，被置于控制之下。", "unit": 89}
 {"codec": "cp932", "key": "word:s301:pc261", "line": 81, "pc": 261, "script_id": 301, "source": "word", "translation": "只要主办者像摆弄电视遥控器一样把开关拨到“关”，我们就会像假人一样当场僵住。", "unit": 90}
@@ -15870,7 +15870,7 @@
 {"codec": "cp932", "key": "word:s341:pc102", "line": 39, "pc": 102, "script_id": 341, "source": "word", "translation": "梨香：“咿……！”", "unit": 45}
 {"codec": "cp932", "key": "word:s341:pc104", "line": 40, "pc": 104, "script_id": 341, "source": "word", "translation": "莳羽的脸因恐惧而扭曲。", "unit": 46}
 {"codec": "cp932", "key": "word:s341:pc107", "line": 41, "pc": 107, "script_id": 341, "source": "word", "translation": "梨香：“梨、梨香……别杀梨香……！什、什么都可以……！梨、梨香都愿意做……！！”", "unit": 47}
-{"codec": "cp932", "key": "word:s341:pc109", "line": 42, "pc": 109, "script_id": 341, "source": "word", "translation": "她连扑上来抱住我都做不到，两条腿抖如筛糠，只能向作为恐惧源头的我苦苦哀求。", "unit": 48}
+{"codec": "cp932", "key": "word:s341:pc109", "line": 42, "pc": 109, "script_id": 341, "source": "word", "translation": "她连扑上来抱住我都做不到，两条腿抖如筛糠，只能向造成这份恐惧的我苦苦哀求。", "unit": 48}
 {"codec": "cp932", "key": "word:s341:pc111", "line": 43, "pc": 111, "script_id": 341, "source": "word", "translation": "惠辅：“当然，我根本没打算杀莳羽。”", "unit": 49}
 {"codec": "cp932", "key": "word:s341:pc113", "line": 44, "pc": 113, "script_id": 341, "source": "word", "translation": "惠辅：“所以……”", "unit": 50}
 {"codec": "cp932", "key": "word:s341:pc115", "line": 45, "pc": 115, "script_id": 341, "source": "word", "translation": "我指向架好的监视器和网络摄像头。", "unit": 51}
@@ -17252,7 +17252,7 @@
 {"codec": "cp932", "key": "word:s367:pc67", "line": 25, "pc": 67, "script_id": 367, "source": "word", "translation": "按摩棒，也就是电动按摩器。原本用来松肩，可在AV里另有他用。杂志上也见过。", "unit": 24}
 {"codec": "cp932", "key": "word:s367:pc71", "line": 26, "pc": 71, "script_id": 367, "source": "word", "translation": "菜月：“……唔……”", "unit": 25}
 {"codec": "cp932", "key": "word:s367:pc73", "line": 27, "pc": 73, "script_id": 367, "source": "word", "translation": "老师别开了视线。她也看过解锁条件。所以她很清楚接下来自己会遭遇什么。", "unit": 26}
-{"codec": "cp932", "key": "word:s367:pc75", "line": 28, "pc": 75, "script_id": 367, "source": "word", "translation": "关于射精只字未提。取而代之，关于高潮却写着具体的数字。", "unit": 27}
+{"codec": "cp932", "key": "word:s367:pc75", "line": 28, "pc": 75, "script_id": 367, "source": "word", "translation": "射精只字未提，高潮却写着具体的数字。", "unit": 27}
 {"codec": "cp932", "key": "word:s367:pc77", "line": 29, "pc": 77, "script_id": 367, "source": "word", "translation": "高潮次数：10次以上——这才是本次解锁条件的核心。要用它，让老师高潮10次以上。", "unit": 28}
 {"codec": "cp932", "key": "word:s367:pc82", "line": 30, "pc": 82, "script_id": 367, "source": "word", "translation": "嗡嗡嗡嗡呜呜呜呜！！嗡呜呜呜呜嗯！！嗡嗡嗡呜呜呜呜呜！！嗡呜呜呜呜呜呜呜！！！", "unit": 29}
 {"codec": "cp932", "key": "word:s367:pc86", "line": 31, "pc": 86, "script_id": 367, "source": "word", "translation": "菜月：“咿咿唔呜呜呜呜呜呜呜呜呜呜？！！咿呀啊啊啊啊啊啊啊啊！！咿噫啊啊啊啊啊啊啊啊啊！！啊咿咿啊啊啊嗯啊啊啊啊！！！”", "unit": 30}
@@ -17744,7 +17744,7 @@
 {"codec": "cp932", "key": "word:s375:pc84", "line": 17, "pc": 84, "script_id": 375, "source": "word", "translation": "惠辅：“是我吗？”", "unit": 17}
 {"codec": "cp932", "key": "word:s375:pc87", "line": 18, "pc": 87, "script_id": 375, "source": "word", "translation": "菜月：“对，因为你还没有发言。通关过的人的意见很重要哦。”", "unit": 18}
 {"codec": "cp932", "key": "word:s375:pc89", "line": 19, "pc": 89, "script_id": 375, "source": "word", "translation": "惠辅：“我……”", "unit": 19}
-{"codec": "cp932", "key": "word:s375:pc91", "line": 20, "pc": 91, "script_id": 375, "source": "word", "translation": "惠辅：“我认为老师应该休息。关于均分东西，我赞成。”", "unit": 20}
+{"codec": "cp932", "key": "word:s375:pc91", "line": 20, "pc": 91, "script_id": 375, "source": "word", "translation": "惠辅：“我认为老师应该休息。均分东西，我赞成。”", "unit": 20}
 {"codec": "cp932", "key": "word:s375:pc97", "line": 21, "pc": 97, "script_id": 375, "source": "word", "translation": "菜月：“我没关系的。”", "unit": 21}
 {"codec": "cp932", "key": "word:s375:pc99", "line": 22, "pc": 99, "script_id": 375, "source": "word", "translation": "惠辅：“不，这样不好。”", "unit": 22}
 {"codec": "cp932", "key": "word:s375:pc105", "line": 23, "pc": 105, "script_id": 375, "source": "word", "translation": "菜月：“总之我没事，听老师的话。”", "unit": 23}
@@ -19167,7 +19167,7 @@
 {"codec": "cp932", "key": "word:s392:pc386", "line": 108, "pc": 386, "script_id": 392, "source": "word", "translation": "惠辅：“……项圈能把我们玩家的精神与体能转化成数值读取，‘声音’是这样说明的。”", "unit": 113}
 {"codec": "cp932", "key": "word:s392:pc388", "line": 109, "pc": 388, "script_id": 392, "source": "word", "translation": "惠辅：“那么，能做到的只有读取吗？这就成了问题。通过藏在项圈内侧的装置，我们的意识也完全可能被操纵。”", "unit": 114}
 {"codec": "cp932", "key": "word:s392:pc390", "line": 110, "pc": 390, "script_id": 392, "source": "word", "translation": "惠辅：“至今为止，已经有好几件事不这样解释就说不通。”", "unit": 115}
-{"codec": "cp932", "key": "word:s392:pc392", "line": 111, "pc": 392, "script_id": 392, "source": "word", "translation": "惠辅：“醒来的时候、班长被掳走的时候、箱子出现的时候……这3种状况……若不关掉我们意识的开关，是做不到的绝技。”", "unit": 116}
+{"codec": "cp932", "key": "word:s392:pc392", "line": 111, "pc": 392, "script_id": 392, "source": "word", "translation": "惠辅：“醒来时、班长被掳走时、箱子出现时……这三种状况……若不关掉我们意识的开关，是做不到的绝技。”", "unit": 116}
 {"codec": "cp932", "key": "word:s392:pc398", "line": 112, "pc": 398, "script_id": 392, "source": "word", "translation": "菜月：“还有刚才的……桌上那些饭菜的事也一样。”", "unit": 117}
 {"codec": "cp932", "key": "word:s392:pc400", "line": 113, "pc": 400, "script_id": 392, "source": "word", "translation": "惠辅：“是。”", "unit": 118}
 {"codec": "cp932", "key": "word:s392:pc402", "line": 114, "pc": 402, "script_id": 392, "source": "word", "translation": "一阵毛骨悚然。我们的身体和精神都随主办方们的心意摆布。也就是说，被置于控制之下。", "unit": 119}
@@ -19503,7 +19503,7 @@
 {"codec": "cp932", "key": "word:s395:pc142", "line": 37, "pc": 142, "script_id": 395, "source": "word", "translation": "惠辅：“我不知道有什么箱子啊。”", "unit": 41}
 {"codec": "cp932", "key": "word:s395:pc148", "line": 38, "pc": 148, "script_id": 395, "source": "word", "translation": "合欢：“那个去问那孩子就好了。我不需要，就给了那孩子。”", "unit": 42}
 {"codec": "cp932", "key": "word:s395:pc150", "line": 39, "pc": 150, "script_id": 395, "source": "word", "translation": "那孩子……指的是莳羽吗？", "unit": 43}
-{"codec": "cp932", "key": "word:s395:pc163", "line": 40, "pc": 163, "script_id": 395, "source": "word", "translation": "惠辅：“莳羽，关于三明治的事……”", "unit": 44}
+{"codec": "cp932", "key": "word:s395:pc163", "line": 40, "pc": 163, "script_id": 395, "source": "word", "translation": "惠辅：“莳羽，三明治的事……”", "unit": 44}
 {"codec": "cp932", "key": "word:s395:pc169", "line": 41, "pc": 169, "script_id": 395, "source": "word", "translation": "梨香：“梨香才没有错嘛！”", "unit": 45}
 {"codec": "cp932", "key": "word:s395:pc171", "line": 42, "pc": 171, "script_id": 395, "source": "word", "translation": "惠辅：“什……莳羽？”", "unit": 46}
 {"codec": "cp932", "key": "word:s395:pc177", "line": 43, "pc": 177, "script_id": 395, "source": "word", "translation": "梨香：“是合欢学姐给的，又是伴手礼，所以梨香吃掉了也没问题嘛！”", "unit": 47}
@@ -21214,7 +21214,7 @@
 {"codec": "cp932", "key": "word:s427:pc255", "line": 63, "pc": 255, "script_id": 427, "source": "word", "translation": "……没有。", "unit": 69}
 {"codec": "cp932", "key": "word:s427:pc258", "line": 64, "pc": 258, "script_id": 427, "source": "word", "translation": "的纤细脖颈上，什么都没有戴。", "unit": 70}
 {"codec": "cp932", "key": "word:s427:pc260", "line": 65, "pc": 260, "script_id": 427, "source": "word", "translation": "细想起来，项圈本该在出去之前就被摘掉才对。", "unit": 71}
-{"codec": "cp932", "key": "word:s427:pc262", "line": 66, "pc": 262, "script_id": 427, "source": "word", "translation": "可是，回想起来，关于项圈，“声音”从未提起过。……是个盲点。", "unit": 72}
+{"codec": "cp932", "key": "word:s427:pc262", "line": 66, "pc": 262, "script_id": 427, "source": "word", "translation": "可是，回想起来，项圈的事，“声音”从未提起过。……是个盲点。", "unit": 72}
 {"codec": "cp932", "key": "word:s427:pc264", "line": 67, "pc": 264, "script_id": 427, "source": "word", "translation": "我一直理所当然地以为，只要走出去了，项圈自然就会解开。", "unit": 73}
 {"codec": "cp932", "key": "word:s427:pc266", "line": 68, "pc": 266, "script_id": 427, "source": "word", "translation": "惠辅：“到底是怎么解开的？！”", "unit": 74}
 {"codec": "cp932", "key": "word:s427:pc269", "line": 69, "pc": 269, "script_id": 427, "source": "word", "translation": "凛音：“有解开的办法。”", "unit": 75}
@@ -21467,7 +21467,7 @@
 {"codec": "cp932", "key": "word:s428:pc456", "line": 119, "pc": 456, "script_id": 428, "source": "word", "translation": "越过苦难……通往乐园", "unit": 167}
 {"codec": "cp932", "key": "word:s428:pc458", "line": 120, "pc": 458, "script_id": 428, "source": "word", "translation": "那样的台词，绝不可能只是偶然一致。", "unit": 168}
 {"codec": "cp932", "key": "word:s428:pc486", "line": 121, "pc": 486, "script_id": 428, "source": "word", "translation": "说起来，凛音似乎本来就待过那座设施。虽然她说自己的记忆已不可靠……", "unit": 169}
-{"codec": "cp932", "key": "word:s428:pc488", "line": 122, "pc": 488, "script_id": 428, "source": "word", "translation": "关于那个地下游戏，是不是有什么让她联想到的事……还有她没告诉我的事？", "unit": 170}
+{"codec": "cp932", "key": "word:s428:pc488", "line": 122, "pc": 488, "script_id": 428, "source": "word", "translation": "那个地下游戏，是不是有什么让她联想到的事……还有她没告诉我的事？", "unit": 170}
 {"codec": "cp932", "key": "word:s428:pc491", "line": 123, "pc": 491, "script_id": 428, "source": "word", "translation": "对那个地下游戏，", "unit": 171}
 {"codec": "cp932", "key": "word:s428:pc493", "line": 123, "pc": 493, "script_id": 428, "source": "word", "translation": "是不是其实想到了什么？", "unit": 172}
 {"codec": "cp932", "key": "word:s428:pc495", "line": 124, "pc": 495, "script_id": 428, "source": "word", "translation": "惠辅：“", "unit": 173}
@@ -21862,7 +21862,7 @@
 {"codec": "cp932", "key": "word:s431:pc453", "line": 134, "pc": 453, "script_id": 431, "source": "word", "translation": "合欢：“早在你被那个女人迷住之前，我就已经发现了你的兽性……”", "unit": 151}
 {"codec": "cp932", "key": "word:s431:pc455", "line": 135, "pc": 455, "script_id": 431, "source": "word", "translation": "那个女人……是指班长吗……", "unit": 152}
 {"codec": "cp932", "key": "word:s431:pc457", "line": 136, "pc": 457, "script_id": 431, "source": "word", "translation": "在发现被班长迷住心神的我之前，这家伙就已经……在我身上……发现了兽性……？", "unit": 153}
-{"codec": "cp932", "key": "word:s431:pc463", "line": 137, "pc": 463, "script_id": 431, "source": "word", "translation": "合欢：“你有嗜虐的才能。作为惩罚违抗我的人，你拥有相称的力量。”", "unit": 154}
+{"codec": "cp932", "key": "word:s431:pc463", "line": 137, "pc": 463, "script_id": 431, "source": "word", "translation": "合欢：“你有嗜虐的才能。你有惩罚违抗者所需的相称力量。”", "unit": 154}
 {"codec": "cp932", "key": "word:s431:pc495", "line": 138, "pc": 495, "script_id": 431, "source": "word", "translation": "合欢：“在那场游戏里，我确信了你的才能……", "unit": 155}
 {"codec": "cp932", "key": "word:s431:pc497", "line": 138, "pc": 497, "script_id": 431, "source": "word", "translation": "是用这具身体确认的哦……呵呵……”", "unit": 156}
 {"codec": "cp932", "key": "word:s431:pc500", "line": 139, "pc": 500, "script_id": 431, "source": "word", "translation": "合欢：“从今以后，我会好好调教你。", "unit": 157}
@@ -22481,7 +22481,7 @@
 {"codec": "cp932", "key": "word:s436:pc261", "line": 77, "pc": 261, "script_id": 436, "source": "word", "translation": "和吉冈同行的一路上，我们聊了很多。", "unit": 109}
 {"codec": "cp932", "key": "word:s436:pc263", "line": 78, "pc": 263, "script_id": 436, "source": "word", "translation": "杀害企图从学园逃出的学生和学园相关人员的", "unit": 110}
 {"codec": "cp932", "key": "word:s436:pc265", "line": 78, "pc": 265, "script_id": 436, "source": "word", "translation": "监视部队，如今还存在吗……", "unit": 111}
-{"codec": "cp932", "key": "word:s436:pc267", "line": 79, "pc": 267, "script_id": 436, "source": "word", "translation": "关于项圈的功能究竟了解多少……", "unit": 112}
+{"codec": "cp932", "key": "word:s436:pc267", "line": 79, "pc": 267, "script_id": 436, "source": "word", "translation": "项圈的功能究竟了解多少……", "unit": 112}
 {"codec": "cp932", "key": "word:s436:pc269", "line": 80, "pc": 269, "script_id": 436, "source": "word", "translation": "合欢能操纵项圈的范围又有多大……", "unit": 113}
 {"codec": "cp932", "key": "word:s436:pc271", "line": 81, "pc": 271, "script_id": 436, "source": "word", "translation": "还有，微妙地让我在意的", "unit": 114}
 {"codec": "cp932", "key": "word:s436:pc273", "line": 81, "pc": 273, "script_id": 436, "source": "word", "translation": "粮食和物资的补给问题……", "unit": 115}
@@ -22494,7 +22494,7 @@
 {"codec": "cp932", "key": "word:s436:pc287", "line": 85, "pc": 287, "script_id": 436, "source": "word", "translation": "吉冈局促地移开了视线。", "unit": 122}
 {"codec": "cp932", "key": "word:s436:pc289", "line": 86, "pc": 289, "script_id": 436, "source": "word", "translation": "据说，监视部队是否存在尚不明确。", "unit": 123}
 {"codec": "cp932", "key": "word:s436:pc291", "line": 87, "pc": 291, "script_id": 436, "source": "word", "translation": "只是，合欢那边有目击者。", "unit": 124}
-{"codec": "cp932", "key": "word:s436:pc293", "line": 88, "pc": 293, "script_id": 436, "source": "word", "translation": "学园四周拉起了有刺铁丝网作为边界，据说越过它的人无一例外都被杀掉了。", "unit": 125}
+{"codec": "cp932", "key": "word:s436:pc293", "line": 88, "pc": 293, "script_id": 436, "source": "word", "translation": "学园四周拉起有刺铁丝网当边界，据说越过它的人无一例外都被杀掉了。", "unit": 125}
 {"codec": "cp932", "key": "word:s436:pc295", "line": 89, "pc": 295, "script_id": 436, "source": "word", "translation": "在项圈的功能中，让我在意的是类似GPS那样", "unit": 126}
 {"codec": "cp932", "key": "word:s436:pc297", "line": 89, "pc": 297, "script_id": 436, "source": "word", "translation": "能定位所在位置的功能。", "unit": 127}
 {"codec": "cp932", "key": "word:s436:pc299", "line": 90, "pc": 299, "script_id": 436, "source": "word", "translation": "当我问起这一点时，", "unit": 128}
@@ -22794,7 +22794,7 @@
 {"codec": "cp932", "key": "word:s437:pc41", "line": 13, "pc": 41, "script_id": 437, "source": "word", "translation": "女生A：“其他的……人吗？”", "unit": 17}
 {"codec": "cp932", "key": "word:s437:pc43", "line": 14, "pc": 43, "script_id": 437, "source": "word", "translation": "惠辅：“刚才白夜同学劝我入部来着。”", "unit": 18}
 {"codec": "cp932", "key": "word:s437:pc45", "line": 15, "pc": 45, "script_id": 437, "source": "word", "translation": "女生A：“凛音大人亲自……劝您入部……”", "unit": 19}
-{"codec": "cp932", "key": "word:s437:pc47", "line": 16, "pc": 47, "script_id": 437, "source": "word", "translation": "惠辅：“嗯。所以关于白夜同学率领的集体活动", "unit": 20}
+{"codec": "cp932", "key": "word:s437:pc47", "line": 16, "pc": 47, "script_id": 437, "source": "word", "translation": "惠辅：“嗯。所以，白夜同学率领的集体活动", "unit": 20}
 {"codec": "cp932", "key": "word:s437:pc49", "line": 16, "pc": 49, "script_id": 437, "source": "word", "translation": "我想尽可能地先了解清楚。”", "unit": 21}
 {"codec": "cp932", "key": "word:s437:pc51", "line": 17, "pc": 51, "script_id": 437, "source": "word", "translation": "女生A：“入部需要的是……通过仪式……", "unit": 22}
 {"codec": "cp932", "key": "word:s437:pc53", "line": 17, "pc": 53, "script_id": 437, "source": "word", "translation": "用来做通过仪式的时间……我想已经没有了。”", "unit": 23}
@@ -23155,7 +23155,7 @@
 {"codec": "cp932", "key": "word:s439:pc10", "line": 3, "pc": 10, "script_id": 439, "source": "word", "translation": "明明是夜晚，四处却传来惨叫、咒骂，", "unit": 4}
 {"codec": "cp932", "key": "word:s439:pc12", "line": 3, "pc": 12, "script_id": 439, "source": "word", "translation": "还有娇喘。……不，或许正因为是夜晚。", "unit": 5}
 {"codec": "cp932", "key": "word:s439:pc14", "line": 4, "pc": 14, "script_id": 439, "source": "word", "translation": "我拖着抖得不听使唤的双腿，", "unit": 6}
-{"codec": "cp932", "key": "word:s439:pc16", "line": 4, "pc": 16, "script_id": 439, "source": "word", "translation": "把作为活祭品的白夜同学运往体育馆。", "unit": 7}
+{"codec": "cp932", "key": "word:s439:pc16", "line": 4, "pc": 16, "script_id": 439, "source": "word", "translation": "把白夜同学当作活祭品运往体育馆。", "unit": 7}
 {"codec": "cp932", "key": "word:s439:pc20", "line": 5, "pc": 20, "script_id": 439, "source": "word", "translation": "看守：“径直往里走。”", "unit": 8}
 {"codec": "cp932", "key": "word:s439:pc22", "line": 6, "pc": 22, "script_id": 439, "source": "word", "translation": "我朝漂浮着浑浊空气的体育馆深处走去。", "unit": 9}
 {"codec": "cp932", "key": "word:s439:pc32", "line": 7, "pc": 32, "script_id": 439, "source": "word", "translation": "合欢：“欢迎回来。”", "unit": 10}
@@ -24325,7 +24325,7 @@
 {"codec": "cp932", "key": "word:s449:pc136", "line": 36, "pc": 136, "script_id": 449, "source": "word", "translation": "听到我低沉的声音，莳羽把话咽了回去，惊怕得浑身哆嗦。", "unit": 42}
 {"codec": "cp932", "key": "word:s449:pc138", "line": 37, "pc": 138, "script_id": 449, "source": "word", "translation": "我默默伸出手，从合欢手中接过莳羽的牵引绳。俯视着莳羽，静静地宣布调教开始。", "unit": 43}
 {"codec": "cp932", "key": "word:s449:pc140", "line": 38, "pc": 140, "script_id": 449, "source": "word", "translation": "惠辅：“从现在开始……调教这条狗。名字叫莉佳。是一条错把自己当成人类的狗。”", "unit": 44}
-{"codec": "cp932", "key": "word:s449:pc142", "line": 39, "pc": 142, "script_id": 449, "source": "word", "translation": "惠辅：“不过，莉佳的脑子不笨。一定很快……就会拥有作为狗的自觉吧。”", "unit": 45}
+{"codec": "cp932", "key": "word:s449:pc142", "line": 39, "pc": 142, "script_id": 449, "source": "word", "translation": "惠辅：“不过，莉佳的脑子不笨。一定很快……就会拥有当狗的自觉吧。”", "unit": 45}
 {"codec": "cp932", "key": "word:s449:pc146", "line": 40, "pc": 146, "script_id": 449, "source": "word", "translation": "……", "unit": 46}
 {"codec": "cp932", "key": "word:s449:pc148", "line": 41, "pc": 148, "script_id": 449, "source": "word", "translation": "……", "unit": 47}
 {"codec": "cp932", "key": "word:s449:pc150", "line": 42, "pc": 150, "script_id": 449, "source": "word", "translation": "……", "unit": 48}
@@ -25507,7 +25507,7 @@
 {"codec": "cp932", "key": "word:s467:pc23", "line": 7, "pc": 23, "script_id": 467, "source": "word", "translation": "合欢：“想起来了？”", "unit": 7}
 {"codec": "cp932", "key": "word:s467:pc25", "line": 8, "pc": 25, "script_id": 467, "source": "word", "translation": "惠辅：“……合欢。”", "unit": 8}
 {"codec": "cp932", "key": "word:s467:pc27", "line": 9, "pc": 27, "script_id": 467, "source": "word", "translation": "……几乎发不出声。像声带被切掉一半似的，发声发不稳。", "unit": 9}
-{"codec": "cp932", "key": "word:s467:pc33", "line": 10, "pc": 33, "script_id": 467, "source": "word", "translation": "合欢：“最重要的那份感情，不是作为知识、而是作为记忆，取回来了吗？”", "unit": 10}
+{"codec": "cp932", "key": "word:s467:pc33", "line": 10, "pc": 33, "script_id": 467, "source": "word", "translation": "合欢：“最重要的那份感情，不是当作知识，而是当作记忆，取回来了吗？”", "unit": 10}
 {"codec": "cp932", "key": "word:s467:pc35", "line": 11, "pc": 35, "script_id": 467, "source": "word", "translation": "身体没事。只是动不了。", "unit": 11}
 {"codec": "cp932", "key": "word:s467:pc37", "line": 11, "pc": 37, "script_id": 467, "source": "word", "translation": "可是，我为什么会倒在广播室里。", "unit": 12}
 {"codec": "cp932", "key": "word:s467:pc39", "line": 12, "pc": 39, "script_id": 467, "source": "word", "translation": "从哪里到哪里才是现实。", "unit": 13}
@@ -26594,7 +26594,7 @@
 {"codec": "cp932", "key": "word:s486:pc82", "line": 29, "pc": 82, "script_id": 486, "source": "word", "translation": "凛音：“为了她……祈祷，并且思索。”", "unit": 32}
 {"codec": "cp932", "key": "word:s486:pc84", "line": 30, "pc": 84, "script_id": 486, "source": "word", "translation": "惠辅：“她……”", "unit": 33}
 {"codec": "cp932", "key": "word:s486:pc87", "line": 31, "pc": 87, "script_id": 486, "source": "word", "translation": "凛音：“真中合欢……”", "unit": 34}
-{"codec": "cp932", "key": "word:s486:pc90", "line": 32, "pc": 90, "script_id": 486, "source": "word", "translation": "凛音：“还有，关于她心中的恶魔……”", "unit": 35}
+{"codec": "cp932", "key": "word:s486:pc90", "line": 32, "pc": 90, "script_id": 486, "source": "word", "translation": "凛音：“还有，她心中的恶魔……”", "unit": 35}
 {"codec": "cp932", "key": "word:s486:pc92", "line": 33, "pc": 92, "script_id": 486, "source": "word", "translation": "惠辅：“恶魔……”", "unit": 36}
 {"codec": "cp932", "key": "word:s486:pc94", "line": 34, "pc": 94, "script_id": 486, "source": "word", "translation": "惠辅：“……”", "unit": 37}
 {"codec": "cp932", "key": "word:s486:pc96", "line": 35, "pc": 96, "script_id": 486, "source": "word", "translation": "这句话，记得曾在哪里听过。", "unit": 38}
@@ -26832,7 +26832,7 @@
 {"codec": "cp932", "key": "word:s488:pc282", "line": 74, "pc": 282, "script_id": 488, "source": "word", "translation": "……稍微有点紧张。", "unit": 82}
 {"codec": "cp932", "key": "word:s488:pc284", "line": 75, "pc": 284, "script_id": 488, "source": "word", "translation": "惠辅：“那个……”", "unit": 83}
 {"codec": "cp932", "key": "word:s488:pc293", "line": 76, "pc": 293, "script_id": 488, "source": "word", "translation": "凛音：“什么？”", "unit": 84}
-{"codec": "cp932", "key": "word:s488:pc295", "line": 77, "pc": 295, "script_id": 488, "source": "word", "translation": "惠辅：“是关于出发仪式的事……”", "unit": 85}
+{"codec": "cp932", "key": "word:s488:pc295", "line": 77, "pc": 295, "script_id": 488, "source": "word", "translation": "惠辅：“是出发仪式的事……”", "unit": 85}
 {"codec": "cp932", "key": "word:s488:pc297", "line": 78, "pc": 297, "script_id": 488, "source": "word", "translation": "惠辅：“那个，那句话……”", "unit": 86}
 {"codec": "cp932", "key": "word:s488:pc300", "line": 79, "pc": 300, "script_id": 488, "source": "word", "translation": "凛音：“什么话？”", "unit": 87}
 {"codec": "cp932", "key": "word:s488:pc302", "line": 80, "pc": 302, "script_id": 488, "source": "word", "translation": "惠辅：“穿过苦境，抵达神圣。越过苦难……通往乐园。”", "unit": 88}
@@ -26840,7 +26840,7 @@
 {"codec": "cp932", "key": "word:s488:pc307", "line": 82, "pc": 307, "script_id": 488, "source": "word", "translation": "惠辅：“那句话，和白色房间的标记上写的词句是一样的吧？”", "unit": 90}
 {"codec": "cp932", "key": "word:s488:pc309", "line": 83, "pc": 309, "script_id": 488, "source": "word", "translation": "惠辅：“你说过那是你早就熟知的格言。”", "unit": 91}
 {"codec": "cp932", "key": "word:s488:pc311", "line": 84, "pc": 311, "script_id": 488, "source": "word", "translation": "惠辅：“那种台词，不可能只是巧合一致。”", "unit": 92}
-{"codec": "cp932", "key": "word:s488:pc313", "line": 85, "pc": 313, "script_id": 488, "source": "word", "translation": "惠辅：“凛音，关于那场地下游戏，你是不是有什么知道的事……还没告诉我的事？”", "unit": 93}
+{"codec": "cp932", "key": "word:s488:pc313", "line": 85, "pc": 313, "script_id": 488, "source": "word", "translation": "惠辅：“凛音，那场地下游戏，你是不是有什么知道的事……还没告诉我的事？”", "unit": 93}
 {"codec": "cp932", "key": "word:s488:pc319", "line": 86, "pc": 319, "script_id": 488, "source": "word", "translation": "凛音：“……我不知道。”", "unit": 94}
 {"codec": "cp932", "key": "word:s488:pc321", "line": 87, "pc": 321, "script_id": 488, "source": "word", "translation": "惠辅：“凛音，如果你真的知道些什么的话……”", "unit": 95}
 {"codec": "cp932", "key": "word:s488:pc324", "line": 88, "pc": 324, "script_id": 488, "source": "word", "translation": "凛音：“我真的不知道。”", "unit": 96}
@@ -27259,7 +27259,7 @@
 {"codec": "cp932", "key": "word:s490:pc728", "line": 242, "pc": 728, "script_id": 490, "source": "word", "translation": "男生F：“你知道这是惩罚吗？可不是为了让你舒服才干你的哦。”", "unit": 249}
 {"codec": "cp932", "key": "word:s490:pc730", "line": 243, "pc": 730, "script_id": 490, "source": "word", "translation": "男生G：“你不想去乐园了吗！”", "unit": 250}
 {"codec": "cp932", "key": "word:s490:pc732", "line": 244, "pc": 732, "script_id": 490, "source": "word", "translation": "男人们挥舞着乱七八糟的理论，不停地责难着合欢。", "unit": 251}
-{"codec": "cp932", "key": "word:s490:pc734", "line": 245, "pc": 734, "script_id": 490, "source": "word", "translation": "他们之所以显得有些烦躁，或许是因为真的打心底相信着乐园。", "unit": 252}
+{"codec": "cp932", "key": "word:s490:pc734", "line": 245, "pc": 734, "script_id": 490, "source": "word", "translation": "他们之所以显得有些烦躁，或许是因为真的打心底相信着“乐园”。", "unit": 252}
 {"codec": "cp932", "key": "word:s490:pc736", "line": 246, "pc": 736, "script_id": 490, "source": "word", "translation": "但合欢当然没有接受的样子，在我看来她至今仍在拼命抵抗。", "unit": 253}
 {"codec": "cp932", "key": "word:s490:pc738", "line": 247, "pc": 738, "script_id": 490, "source": "word", "translation": "说到底，这就只是强奸。", "unit": 254}
 {"codec": "cp932", "key": "word:s490:pc740", "line": 248, "pc": 740, "script_id": 490, "source": "word", "translation": "不过是拿‘能去乐园’这种话糊弄人，给自己的行为找正当化借口罢了。", "unit": 255}
@@ -27408,7 +27408,7 @@
 {"codec": "cp932", "key": "word:s491:pc233", "line": 83, "pc": 233, "script_id": 491, "source": "word", "translation": "凛音：“而现在，母亲就像那样，丝毫未朽……出现在了我们面前。”", "unit": 84}
 {"codec": "cp932", "key": "word:s491:pc236", "line": 84, "pc": 236, "script_id": 491, "source": "word", "translation": "凛音：“一切全都错了，是我错了。那个人才是对的。母亲正是奇迹……是圣女。”", "unit": 85}
 {"codec": "cp932", "key": "word:s491:pc239", "line": 85, "pc": 239, "script_id": 491, "source": "word", "translation": "凛音：“我将继承母亲的遗志……引导众人。”", "unit": 86}
-{"codec": "cp932", "key": "word:s491:pc241", "line": 86, "pc": 241, "script_id": 491, "source": "word", "translation": "听说能被引领去往乐园，周围那帮人发出喝彩。", "unit": 87}
+{"codec": "cp932", "key": "word:s491:pc241", "line": 86, "pc": 241, "script_id": 491, "source": "word", "translation": "听说能被引领去往“乐园”，周围那帮人发出喝彩。", "unit": 87}
 {"codec": "cp932", "key": "word:s491:pc243", "line": 87, "pc": 243, "script_id": 491, "source": "word", "translation": "男信徒C：“啊啊，凛音大人。”", "unit": 88}
 {"codec": "cp932", "key": "word:s491:pc245", "line": 88, "pc": 245, "script_id": 491, "source": "word", "translation": "女信徒B：“恳请您引导我们。”", "unit": 89}
 {"codec": "cp932", "key": "word:s491:pc247", "line": 89, "pc": 247, "script_id": 491, "source": "word", "translation": "女信徒A：“啊啊，凛音大人……您终于下定决心了……！”", "unit": 90}
@@ -28795,7 +28795,7 @@
 {"codec": "cp932", "key": "word:s499:pc78", "line": 24, "pc": 78, "script_id": 499, "source": "word", "translation": "惠辅：“……危险。凛音说过的。想下山的那帮人，据说全被杀光了。”", "unit": 26}
 {"codec": "cp932", "key": "word:s499:pc80", "line": 25, "pc": 80, "script_id": 499, "source": "word", "translation": "惠辅：“是真是假我不知道。就算是真事，现在说不定已经不要紧了。但是……”", "unit": 27}
 {"codec": "cp932", "key": "word:s499:pc82", "line": 26, "pc": 82, "script_id": 499, "source": "word", "translation": "要是只有我，怎样都好；可我不能让叶去冒这种险。", "unit": 28}
-{"codec": "cp932", "key": "word:s499:pc88", "line": 27, "pc": 88, "script_id": 499, "source": "word", "translation": "叶：“正是关于这个呢……我跟你说……我，看到真中同学逃出去……不对，是被人救出去的样子。”", "unit": 29}
+{"codec": "cp932", "key": "word:s499:pc88", "line": 27, "pc": 88, "script_id": 499, "source": "word", "translation": "叶：“正是这个呢……我跟你说……我，看到真中同学逃出去……不对，是被人救出去的样子。”", "unit": 29}
 {"codec": "cp932", "key": "word:s499:pc90", "line": 28, "pc": 90, "script_id": 499, "source": "word", "translation": "惠辅：“你说什么？”", "unit": 30}
 {"codec": "cp932", "key": "word:s499:pc92", "line": 29, "pc": 92, "script_id": 499, "source": "word", "translation": "确实听说过合欢从这个洞窟里消失了。我本以为她是靠自己逃出去的……", "unit": 31}
 {"codec": "cp932", "key": "word:s499:pc94", "line": 30, "pc": 94, "script_id": 499, "source": "word", "translation": "可仔细想想，从那种神志丧失的状态里根本不可能轻松脱身。", "unit": 32}
@@ -28906,7 +28906,7 @@
 {"codec": "cp932", "key": "word:s500:pc118", "line": 54, "pc": 118, "script_id": 500, "source": "word", "translation": "想让她恢复原样。", "unit": 56}
 {"codec": "cp932", "key": "word:s500:pc120", "line": 55, "pc": 120, "script_id": 500, "source": "word", "translation": "如果可以，真想带她离开这里。", "unit": 57}
 {"codec": "cp932", "key": "word:s500:pc122", "line": 56, "pc": 122, "script_id": 500, "source": "word", "translation": "带她离开这座疯狂的学园，让她过上“普通”的生活。", "unit": 58}
-{"codec": "cp932", "key": "word:s500:pc124", "line": 57, "pc": 124, "script_id": 500, "source": "word", "translation": "乐园什么的，怎样都无所谓。", "unit": 59}
+{"codec": "cp932", "key": "word:s500:pc124", "line": 57, "pc": 124, "script_id": 500, "source": "word", "translation": "“乐园”什么的，怎样都无所谓。", "unit": 59}
 {"codec": "cp932", "key": "word:s500:pc126", "line": 58, "pc": 126, "script_id": 500, "source": "word", "translation": "救世主什么的，管他呢。", "unit": 60}
 {"codec": "cp932", "key": "word:s500:pc128", "line": 59, "pc": 128, "script_id": 500, "source": "word", "translation": "我……", "unit": 61}
 {"codec": "cp932", "key": "word:s500:pc130", "line": 60, "pc": 130, "script_id": 500, "source": "word", "translation": "我曾经喜欢过你。", "unit": 62}
@@ -29533,7 +29533,7 @@
 {"codec": "cp932", "key": "word:s504:pc33", "line": 16, "pc": 33, "script_id": 504, "source": "word", "translation": "能出去。", "unit": 15}
 {"codec": "cp932", "key": "word:s504:pc35", "line": 17, "pc": 35, "script_id": 504, "source": "word", "translation": "一定能出去。", "unit": 16}
 {"codec": "cp932", "key": "word:s504:pc37", "line": 18, "pc": 37, "script_id": 504, "source": "word", "translation": "和凛音一起回到地上，与应该先出去的叶会合，然后把各种事情重新来过。", "unit": 17}
-{"codec": "cp932", "key": "word:s504:pc39", "line": 19, "pc": 39, "script_id": 504, "source": "word", "translation": "要在没有乐园、救世主这类蠢东西的世界里活下去。", "unit": 18}
+{"codec": "cp932", "key": "word:s504:pc39", "line": 19, "pc": 39, "script_id": 504, "source": "word", "translation": "要在没有“乐园”、救世主这类蠢东西的世界里活下去。", "unit": 18}
 {"codec": "cp932", "key": "word:s504:pc41", "line": 20, "pc": 41, "script_id": 504, "source": "word", "translation": "惠辅：“嗯……嗯……”", "unit": 19}
 {"codec": "cp932", "key": "word:s504:pc44", "line": 21, "pc": 44, "script_id": 504, "source": "word", "translation": "凛音：“呜……”", "unit": 20}
 {"codec": "cp932", "key": "word:s504:pc46", "line": 22, "pc": 46, "script_id": 504, "source": "word", "translation": "惠辅：“凛音？醒了吗？”", "unit": 21}
@@ -29982,7 +29982,7 @@
 {"codec": "cp932", "key": "word:s508:pc85", "line": 29, "pc": 85, "script_id": 508, "source": "word", "translation": "惠辅：“稍微休息一下，就出去吧。”", "unit": 28}
 {"codec": "cp932", "key": "word:s508:pc87", "line": 30, "pc": 87, "script_id": 508, "source": "word", "translation": "惠辅：“啊，不对……先等一下……”", "unit": 29}
 {"codec": "cp932", "key": "word:s508:pc89", "line": 31, "pc": 89, "script_id": 508, "source": "word", "translation": "惠辅：“叶已经出去了对吧？要是错开了就麻烦，梨香就在这儿等着……”", "unit": 30}
-{"codec": "cp932", "key": "word:s508:pc95", "line": 32, "pc": 95, "script_id": 508, "source": "word", "translation": "梨香：“那、那个……学长……关于这件事……”", "unit": 31}
+{"codec": "cp932", "key": "word:s508:pc95", "line": 32, "pc": 95, "script_id": 508, "source": "word", "translation": "梨香：“那、那个……学长……这件事……”", "unit": 31}
 {"codec": "cp932", "key": "word:s508:pc97", "line": 33, "pc": 97, "script_id": 508, "source": "word", "translation": "惠辅：“？怎么了？”", "unit": 32}
 {"codec": "cp932", "key": "word:s508:pc99", "line": 34, "pc": 99, "script_id": 508, "source": "word", "translation": "梨香支支吾吾地往下说。", "unit": 33}
 {"codec": "cp932", "key": "word:s508:pc105", "line": 35, "pc": 105, "script_id": 508, "source": "word", "translation": "梨香：“其实呢……叶学姐从这间屋子出去之后，已经超过一天了……”", "unit": 34}
@@ -33084,7 +33084,7 @@
 {"codec": "cp932", "key": "word:s552:pc185", "line": 69, "pc": 185, "script_id": 552, "source": "word", "translation": "摘下口托的口中，整根茎身被滑溜的牙龈套弄。颊内黏膜被撑到与唇相称，合欢的嘴已不是空洞，而是完美的纵穴。", "unit": 68}
 {"codec": "cp932", "key": "word:s552:pc188", "line": 70, "pc": 188, "script_id": 552, "source": "word", "translation": "合欢：“嗯咕噢咕噢！！嗯咕呼咕噢！啾啵！嗯咕啾啵！啾噗噗啵！嗯咕嗯咕噢！”", "unit": 69}
 {"codec": "cp932", "key": "word:s552:pc190", "line": 71, "pc": 190, "script_id": 552, "source": "word", "translation": "惠辅：“你们都给我看仔细了……”", "unit": 70}
-{"codec": "cp932", "key": "word:s552:pc192", "line": 72, "pc": 192, "script_id": 552, "source": "word", "translation": "我揪住合欢的头发毫不留情地摆腰，让龟头在战栗的喉咙深处被绞着抽出，一面向周围的跟班说明：合欢已在肉体上被糟蹋到再也无法作为普通人回头。", "unit": 71}
+{"codec": "cp932", "key": "word:s552:pc192", "line": 72, "pc": 192, "script_id": 552, "source": "word", "translation": "我揪住合欢的头发毫不留情地摆腰，让龟头在战栗的喉咙深处被绞着抽出，一面向周围的跟班说明：合欢已在肉体上被糟蹋到再也无法变回普通人。", "unit": 71}
 {"codec": "cp932", "key": "word:s552:pc194", "line": 73, "pc": 194, "script_id": 552, "source": "word", "translation": "惠辅：“这个口交人偶啊，连嘴里都被改造过。喉咙深处会自己蠕动收紧龟头，颊内粘膜又膨大到三倍以上，所以棒身会被贴得严丝合缝。”", "unit": 72}
 {"codec": "cp932", "key": "word:s552:pc196", "line": 74, "pc": 196, "script_id": 552, "source": "word", "translation": "我把阴毛蹭上合欢厚墩墩的唇，用整根阴茎感受着擅自收紧的唇的吸力与颊内黏膜的蠕动，尽情享用口交人偶嘴上的穴。", "unit": 73}
 {"codec": "cp932", "key": "word:s552:pc200", "line": 75, "pc": 200, "script_id": 552, "source": "word", "translation": "合欢：“嗯咕咕噢！！啾啵噢噢！！嗯咕呼咕咕！嗯啾啵嗯咕！啾啵啾啵！嗯啾噗！”", "unit": 74}
@@ -33285,7 +33285,7 @@
 {"codec": "cp932", "key": "word:s553:pc192", "line": 70, "pc": 192, "script_id": 553, "source": "word", "translation": "惠辅：“好，这样如何？”", "unit": 73}
 {"codec": "cp932", "key": "word:s553:pc194", "line": 71, "pc": 194, "script_id": 553, "source": "word", "translation": "我收起鞭子，高高抡起手掌。", "unit": 74}
 {"codec": "cp932", "key": "word:s553:pc202", "line": 72, "pc": 202, "script_id": 553, "source": "word", "translation": "牛：“嗯哞哦哦哦哦哦哦哦哦哦！！哦嚯哦哦哦哦哦哦哦哦哦哦哦哦哦！！哦嚯哦哦哦！！”", "unit": 75}
-{"codec": "cp932", "key": "word:s553:pc204", "line": 73, "pc": 204, "script_id": 553, "source": "word", "translation": "惠辅：“哈哈，奶子被抽就高潮了啊。感度一如既往。作为母牛算得上上乘。”", "unit": 76}
+{"codec": "cp932", "key": "word:s553:pc204", "line": 73, "pc": 204, "script_id": 553, "source": "word", "translation": "惠辅：“哈哈，奶子被抽就高潮了啊。感度一如既往。当母牛算得上上乘。”", "unit": 76}
 {"codec": "cp932", "key": "word:s553:pc206", "line": 74, "pc": 206, "script_id": 553, "source": "word", "translation": "惠辅：“好好尽情高潮，把上好的牛奶攒满那对牛奶袋。”", "unit": 77}
 {"codec": "cp932", "key": "word:s553:pc208", "line": 75, "pc": 208, "script_id": 553, "source": "word", "translation": "和牛说完话，我慢慢走近中央的沙发，朝坐在那儿的对象轻声开口。", "unit": 78}
 {"codec": "cp932", "key": "word:s553:pc211", "line": 76, "pc": 211, "script_id": 553, "source": "word", "translation": "叶：“——”", "unit": 79}
@@ -34032,7 +34032,7 @@
 {"codec": "cp932", "key": "word:s560:pc207", "line": 73, "pc": 207, "script_id": 560, "source": "word", "translation": "咕唧……咯吱……咕唧咕唧……咕唧哩——……咕唧！！", "unit": 76}
 {"codec": "cp932", "key": "word:s560:pc209", "line": 74, "pc": 209, "script_id": 560, "source": "word", "translation": "狗：“呜噢噢噢噢噢噢噢噢噢嗯！！噢噢噢噢噢噢噢！！呜噢噢嗯！呜噢噢嗯噢噢噢噢！！”", "unit": 77}
 {"codec": "cp932", "key": "word:s560:pc211", "line": 75, "pc": 211, "script_id": 560, "source": "word", "translation": "在灌进前列腺的猛烈刺激下，狗拼命甩着头，腰部一抽一抽地咆哮。", "unit": 78}
-{"codec": "cp932", "key": "word:s560:pc214", "line": 76, "pc": 214, "script_id": 560, "source": "word", "translation": "叶：“我会原谅你的，所以在骚屁穴被刺激的时候，尽情丑态毕露地去吧。就在我看着的时候……好吗？”", "unit": 79}
+{"codec": "cp932", "key": "word:s560:pc214", "line": 76, "pc": 214, "script_id": 560, "source": "word", "translation": "叶：“我会原谅你的，所以骚屁穴被刺激时，尽情丑态毕露地去吧。就在我眼前……好吗？”", "unit": 79}
 {"codec": "cp932", "key": "word:s560:pc217", "line": 77, "pc": 217, "script_id": 560, "source": "word", "translation": "叶：“用骚屁穴的刺激，从公狗的肉棒里射出来。", "unit": 80}
 {"codec": "cp932", "key": "word:s560:pc219", "line": 77, "pc": 219, "script_id": 560, "source": "word", "translation": "一、二、三……！”", "unit": 81}
 {"codec": "cp932", "key": "word:s560:pc228", "line": 78, "pc": 228, "script_id": 560, "source": "word", "translation": "噗噗噜呜——！！噗噜噗噗噜呜！！噗噜呜呜！！", "unit": 82}
@@ -35778,7 +35778,7 @@
 {"codec": "cp932", "key": "word:s574:pc33", "line": 12, "pc": 33, "script_id": 574, "source": "word", "translation": "据说这座研究所，曾研究返老还童。", "unit": 15}
 {"codec": "cp932", "key": "word:s574:pc35", "line": 12, "pc": 35, "script_id": 574, "source": "word", "translation": "不过听说中途也开始了其他的研究。", "unit": 16}
 {"codec": "cp932", "key": "word:s574:pc37", "line": 13, "pc": 37, "script_id": 574, "source": "word", "translation": "据说那个新的研究，和我是有关系的。", "unit": 17}
-{"codec": "cp932", "key": "word:s574:pc39", "line": 14, "pc": 39, "script_id": 574, "source": "word", "translation": "那个研究被称为乐园项目。", "unit": 18}
+{"codec": "cp932", "key": "word:s574:pc39", "line": 14, "pc": 39, "script_id": 574, "source": "word", "translation": "那个研究被称为“乐园”计划。", "unit": 18}
 {"codec": "cp932", "key": "word:s574:pc41", "line": 15, "pc": 41, "script_id": 574, "source": "word", "translation": "乐园项目，", "unit": 19}
 {"codec": "cp932", "key": "word:s574:pc43", "line": 15, "pc": 43, "script_id": 574, "source": "word", "translation": "有一个女孩的存在，成为了其中的重要要素。", "unit": 20}
 {"codec": "cp932", "key": "word:s574:pc45", "line": 16, "pc": 45, "script_id": 574, "source": "word", "translation": "几十年前，一个女孩试图自杀未遂，陷入了植物人状态。", "unit": 21}
@@ -36141,7 +36141,7 @@
 {"codec": "cp932", "key": "word:s576:pc182", "line": 69, "pc": 182, "script_id": 576, "source": "word", "translation": "早就被我抹除得无影无踪了。", "unit": 76}
 {"codec": "cp932", "key": "word:s576:pc184", "line": 70, "pc": 184, "script_id": 576, "source": "word", "translation": "所以我想，是研究所的人们把方针", "unit": 77}
 {"codec": "cp932", "key": "word:s576:pc186", "line": 70, "pc": 186, "script_id": 576, "source": "word", "translation": "改变了。", "unit": 78}
-{"codec": "cp932", "key": "word:s576:pc188", "line": 71, "pc": 188, "script_id": 576, "source": "word", "translation": "不是让我绝望、让我逃进梦里，而是要用别的什么方法，来实现次代的乐园世界。", "unit": 79}
+{"codec": "cp932", "key": "word:s576:pc188", "line": 71, "pc": 188, "script_id": 576, "source": "word", "translation": "不是让我绝望、让我逃进梦里，而是要用别的什么方法，来实现次代的“乐园”世界。", "unit": 79}
 {"codec": "cp932", "key": "word:s576:pc190", "line": 72, "pc": 190, "script_id": 576, "source": "word", "translation": "因为。", "unit": 80}
 {"codec": "cp932", "key": "word:s576:pc192", "line": 73, "pc": 192, "script_id": 576, "source": "word", "translation": "不然的话，这一切就太奇怪了。", "unit": 81}
 {"codec": "cp932", "key": "word:s576:pc194", "line": 74, "pc": 194, "script_id": 576, "source": "word", "translation": "我，和小惠，和小叶。", "unit": 82}
@@ -36269,7 +36269,7 @@
 {"codec": "cp932", "key": "word:s578:pc230", "line": 55, "pc": 230, "script_id": 578, "source": "word", "translation": "虽然夺走的那些记忆，没法全部还回去……", "unit": 69}
 {"codec": "cp932", "key": "word:s578:pc232", "line": 55, "pc": 232, "script_id": 578, "source": "word", "translation": "但快乐的记忆……我会还给你的……", "unit": 70}
 {"codec": "cp932", "key": "word:s578:pc235", "line": 56, "pc": 235, "script_id": 578, "source": "word", "translation": "痛苦的记忆，就让它继续被遗忘吧……", "unit": 71}
-{"codec": "cp932", "key": "word:s578:pc238", "line": 57, "pc": 238, "script_id": 578, "source": "word", "translation": "去乐园吧……", "unit": 72}
+{"codec": "cp932", "key": "word:s578:pc238", "line": 57, "pc": 238, "script_id": 578, "source": "word", "translation": "去“乐园”吧……", "unit": 72}
 {"codec": "cp932", "key": "word:s578:pc241", "line": 58, "pc": 241, "script_id": 578, "source": "word", "translation": "……", "unit": 73}
 {"codec": "cp932", "key": "word:s578:pc243", "line": 59, "pc": 243, "script_id": 578, "source": "word", "translation": "……", "unit": 74}
 {"codec": "cp932", "key": "word:s578:pc245", "line": 60, "pc": 245, "script_id": 578, "source": "word", "translation": "……", "unit": 75}
@@ -37378,7 +37378,7 @@
 {"codec": "cp932", "key": "word:s590:pc18", "line": 8, "pc": 18, "script_id": 590, "source": "word", "translation": "拼死学习、执行各种任务，其间几次真的差点死掉，但总算这样活了下来。", "unit": 7}
 {"codec": "cp932", "key": "word:s590:pc20", "line": 9, "pc": 20, "script_id": 590, "source": "word", "translation": "最初在菜月小姐指导下拼命学本事时，我曾提过一个疑问。", "unit": 8}
 {"codec": "cp932", "key": "word:s590:pc22", "line": 10, "pc": 22, "script_id": 590, "source": "word", "translation": "不，与其说是疑问，那分明是牢骚。", "unit": 9}
-{"codec": "cp932", "key": "word:s590:pc24", "line": 11, "pc": 24, "script_id": 590, "source": "word", "translation": "那是关于大叔的事。大叔是我的养父，照顾过我许多。", "unit": 10}
+{"codec": "cp932", "key": "word:s590:pc24", "line": 11, "pc": 24, "script_id": 590, "source": "word", "translation": "那是大叔的事。大叔是我的养父，照顾过我许多。", "unit": 10}
 {"codec": "cp932", "key": "word:s590:pc26", "line": 12, "pc": 26, "script_id": 590, "source": "word", "translation": "他的正业是走街串巷修摩托。带着我辗转全日本。而且强得离谱。", "unit": 11}
 {"codec": "cp932", "key": "word:s590:pc28", "line": 13, "pc": 28, "script_id": 590, "source": "word", "translation": "所以，我跟菜月小姐说了。", "unit": 12}
 {"codec": "cp932", "key": "word:s590:pc30", "line": 14, "pc": 30, "script_id": 590, "source": "word", "translation": "为什么大叔没教我变强的方法呢……", "unit": 13}

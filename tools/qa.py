@@ -30,6 +30,13 @@ ASCII_ELLIPSIS = re.compile(r"\.\.\.")
 ASCII_PUNCT = re.compile(r"(?<=[\u4e00-\u9fff])[,.!?]|[,.!?](?=[\u4e00-\u9fff])")
 DOUBLE_PUNCT = re.compile(r"，{2,}|。{2,}")
 CJK_SPACE = re.compile(r"(?<=[\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])")
+LONG_ELLIPSIS = re.compile(r"…{3,}")
+SINGLE_DASH = re.compile(r"(?<!—)—(?!—)")
+JP_DOUBLE_DASH = re.compile(r"――")
+BAD_QE = re.compile(r"！？")
+ELLIPSIS_PERIOD = re.compile(r"……。")
+FULLWIDTH_ALNUM = re.compile(r"[Ａ-Ｚａ-ｚ０-９]")
+NEWLINE = re.compile(r"[\r\n\t]")
 
 NEG_JP = re.compile(
     r"(ない(?:[。、！？…」』]|$|けど|が|し|から|ので|なら|のに|のは|んだ|です|でしょう|だろう)|"
@@ -318,6 +325,38 @@ def check_format(item: Item) -> list[Finding]:
     return found
 
 
+def check_contract(item: Item) -> list[Finding]:
+    text = item.translation
+    found: list[Finding] = []
+    if LONG_ELLIPSIS.search(text):
+        found.append(Finding("contract", "high", "省略号超过两组", item))
+    if SINGLE_DASH.search(text):
+        found.append(Finding("contract", "high", "单破折号", item))
+    if JP_DOUBLE_DASH.search(text):
+        found.append(Finding("contract", "high", "日式双破折号", item))
+    if BAD_QE.search(text):
+        found.append(Finding("contract", "high", "问叹号顺序", item, "应为？！"))
+    if ELLIPSIS_PERIOD.search(text):
+        found.append(Finding("contract", "medium", "省略号后句号", item))
+    if FULLWIDTH_ALNUM.search(text):
+        found.append(Finding("contract", "medium", "全角英数", item))
+    if NEWLINE.search(text):
+        found.append(Finding("contract", "high", "换行或TAB", item))
+    if "≪" in text or "≫" in text:
+        found.append(Finding("contract", "high", "残留ruby符号", item))
+    if item.japanese and item.japanese.count("■") != text.count("■"):
+        found.append(
+            Finding(
+                "contract",
+                "high",
+                "遮蔽符数量不一致",
+                item,
+                f"源文{item.japanese.count('■')} / 译文{text.count('■')}",
+            )
+        )
+    return found
+
+
 def check_negation(item: Item) -> list[Finding]:
     if not item.japanese or not NEG_JP.search(item.japanese):
         return []
@@ -474,6 +513,7 @@ def all_findings(items: list[Item]) -> list[Finding]:
     findings: list[Finding] = []
     for item in items:
         findings.extend(check_format(item))
+        findings.extend(check_contract(item))
         findings.extend(check_negation(item))
         findings.extend(check_causative(item))
         findings.extend(check_numbers(item))
