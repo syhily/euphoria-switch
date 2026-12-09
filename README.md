@@ -9,7 +9,7 @@ A native Nintendo Switch port of Euphoria HD, based on `NotFaceGUI/yuris-kernel`
 - Joy-Con and native Horizon touch input.
 - Dedicated audio mixer thread, lock-free PCM ring buffer, and native S16 output.
 - Horizon system SaveData.
-- Full Simplified Chinese localization with `translate.json`, a CP932/SJIS tunnel, and a bundled Chinese font. Optional GBK `ysbin/` overlays are also supported.
+- Full Simplified Chinese localization with editable JSONL sources in `translate/`, a build-time compact `translate.json`, a CP932/SJIS tunnel, and a bundled Chinese font. Optional GBK `ysbin/` overlays are also supported.
 - Errors are written to `sdmc:/switch/euphoria/error.txt`.
 
 Basic gameplay, controls, and save/load have been confirmed on Switch hardware. Headless startup and Chinese dialogue rendering have also been verified. A complete hardware playthrough and final docked-mode validation are still outstanding.
@@ -86,22 +86,23 @@ X and R are different operations: X opens the save menu, while R activates quick
 
 ## Localization
 
-The bundled Simplified Chinese table covers 36,656 dialogue units, 1,621 UI literals, character labels, and choices. GLM-5.3 Flash produced the initial translation, with shared terminology, character voice rules, deterministic GBK checks, and repeated-announcement consistency checks. Independent DeepSeek review is not yet complete.
+The editable, uncompressed translation source lives in `translate/`:
 
-To regenerate the source export and translation shards:
+- `characters.jsonl`: character display names and labels.
+- `choices.jsonl`: player choices.
+- `literals.jsonl`: UI literals.
+- `text.jsonl`: 36,656 dialogue entries.
+- `metadata.json`: schema and translation metadata.
+
+Each JSONL line is one complete JSON object. Edit the `translation`, `display_translation`, or `name_translation` values without changing keys, coordinates, or entry order. Keep every entry on one line.
+
+The build automatically packs these files into the compact runtime `translate.json`; the generated file is not stored in Git. To check the source without building the NSP, run:
 
 ```bash
-cargo run -p yu-engine --bin yu-export --locked -- game target/script-export
-python3 tools/translation/prepare.py
+python3 tools/translation/pack.py --output target/translate.json
 ```
 
-After translating the shards, run:
-
-```bash
-python3 tools/translation/consistency.py
-python3 tools/translation/validate.py
-python3 tools/translation/merge.py --output patch/translate.json
-```
+GLM-5.3 Flash produced the initial translation, with shared terminology, character voice rules, deterministic GBK checks, and repeated-announcement consistency checks. Independent DeepSeek review is not yet complete.
 
 See `patch/translation/glossary.md` and `patch/translation/style-guide.md` for the mandatory vocabulary and writing rules.
 

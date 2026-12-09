@@ -66,10 +66,10 @@ if [ "$BUNDLE" = 1 ]; then
     mkdir -p "$ROMFS/game/ysbin"
     rsync -a "$ROOT/patch/ysbin/" "$ROMFS/game/ysbin/"
   fi
-  if [ -f "$ROOT/patch/translate.json" ]; then
-    cp "$ROOT/patch/translate.json" "$ROMFS/game/translate.json"
-    cp "$ROOT/patch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
-  fi
+  python3 "$ROOT/tools/translation/pack.py" \
+    --input "$ROOT/translate" \
+    --output "$ROMFS/game/translate.json"
+  cp "$ROOT/patch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 fi
 
 hacbrewpack "$@"

@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "counts": {
+      "characters": 150,
+      "choices": 53,
+      "literals": 42637,
+      "scenario_units": 0,
+      "text": 37774,
+      "word_units": 37774
+    },
+    "text_codec": "cp932",
+    "text_codec_source": "auto",
+    "text_tunnel": false,
+    "translation_status": {
+      "stage": "translated",
+      "complete": true,
+      "shards": 162,
+      "entries": 38613,
+      "translated": 37685,
+      "technical_skip": 928
+    }
+  },
+  "schema": "yuris-translate-1"
+}
