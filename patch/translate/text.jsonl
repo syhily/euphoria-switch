@@ -136,9 +136,9 @@
 {"codec": "cp932", "key": "word:s139:pc159", "line": 33, "pc": 159, "script_id": 139, "source": "word", "translation": "梨香：“唔——那个，梨香也不太明白……”", "unit": 38}
 {"codec": "cp932", "key": "word:s139:pc161", "line": 34, "pc": 161, "script_id": 139, "source": "word", "translation": "莳羽的眉头微微耷拉成了八字。", "unit": 39}
 {"codec": "cp932", "key": "word:s139:pc163", "line": 34, "pc": 163, "script_id": 139, "source": "word", "translation": "而莳羽的脖子上也套着项圈。", "unit": 40}
-{"codec": "cp932", "key": "word:s139:pc169", "line": 35, "pc": 169, "script_id": 139, "source": "word", "translation": "梨香：“梨香她们一醒来就在这个房间里……为什么会待在这种地方，梨香完全不明白，还超——级害怕呀。”", "unit": 41}
+{"codec": "cp932", "key": "word:s139:pc169", "line": 35, "pc": 169, "script_id": 139, "source": "word", "translation": "梨香：“梨香和大家一醒来就在这个房间里……为什么会待在这种地方，梨香完全不明白，还超——级害怕呀。”", "unit": 41}
 {"codec": "cp932", "key": "word:s139:pc171", "line": 36, "pc": 171, "script_id": 139, "source": "word", "translation": "惠辅：“莳羽你们全都是在这个房间里醒来的吗？”", "unit": 42}
-{"codec": "cp932", "key": "word:s139:pc174", "line": 37, "pc": 174, "script_id": 139, "source": "word", "translation": "梨香：“是呀。梨香她们全都在这个房间里。学长你，是在哪里醒来的？”", "unit": 43}
+{"codec": "cp932", "key": "word:s139:pc174", "line": 37, "pc": 174, "script_id": 139, "source": "word", "translation": "梨香：“是呀。梨香和大家全都在这个房间里。学长你，是在哪里醒来的？”", "unit": 43}
 {"codec": "cp932", "key": "word:s139:pc176", "line": 38, "pc": 176, "script_id": 139, "source": "word", "translation": "惠辅：“我刚才在隔壁的房间。刚醒来没多久，门锁好像解除了，我就过来了。”", "unit": 44}
 {"codec": "cp932", "key": "word:s139:pc179", "line": 39, "pc": 179, "script_id": 139, "source": "word", "translation": "叶：“我们也刚刚才醒过来。”", "unit": 45}
 {"codec": "cp932", "key": "word:s139:pc182", "line": 40, "pc": 182, "script_id": 139, "source": "word", "translation": "叶：“刚才最后一个人才醒过来……然后，大家正打算商量一下，门就开了，小惠你就出现了。”", "unit": 46}
@@ -2301,7 +2301,7 @@
 {"codec": "cp932", "key": "word:s175:pc170", "line": 31, "pc": 170, "script_id": 175, "source": "word", "translation": "菜月：“……”", "unit": 33}
 {"codec": "cp932", "key": "word:s175:pc179", "line": 32, "pc": 179, "script_id": 175, "source": "word", "translation": "梨香：“诶、诶、这是怎么回事？”", "unit": 34}
 {"codec": "cp932", "key": "word:s175:pc195", "line": 33, "pc": 195, "script_id": 175, "source": "word", "translation": "凛音：“指示我们，要再等3小时。”", "unit": 35}
-{"codec": "cp932", "key": "word:s175:pc201", "line": 34, "pc": 201, "script_id": 175, "source": "word", "translation": "梨香：“呜诶……怎么会……为什么……不是已经结束了吗？梨香们不是已经可以出去了吗？”", "unit": 36}
+{"codec": "cp932", "key": "word:s175:pc201", "line": 34, "pc": 201, "script_id": 175, "source": "word", "translation": "梨香：“呜诶……怎么会……为什么……不是已经结束了吗？梨香和大家不是已经可以出去了吗？”", "unit": 36}
 {"codec": "cp932", "key": "word:s175:pc210", "line": 35, "pc": 210, "script_id": 175, "source": "word", "translation": "合欢：“很遗憾，外面的空气看来还得再等几个小时呢。至于理由，我也不清楚。”", "unit": 37}
 {"codec": "cp932", "key": "word:s175:pc222", "line": 36, "pc": 222, "script_id": 175, "source": "word", "translation": "莳羽、叶和老师都垂下了头。垂头的原因我也明白。明明以为终于能出去了，结果却空欢喜了一场。", "unit": 38}
 {"codec": "cp932", "key": "word:s175:pc230", "line": 37, "pc": 230, "script_id": 175, "source": "word", "translation": "白夜同学的表情还是让人捉摸不透。看不出遗憾，也看不出高兴。", "unit": 39}
@@ -26524,7 +26524,7 @@
 {"codec": "cp932", "key": "word:s485:pc82", "line": 26, "pc": 82, "script_id": 485, "source": "word", "translation": "惠辅：“一直躲下去，也可能有被发现的一天。到那时怎么办？”", "unit": 25}
 {"codec": "cp932", "key": "word:s485:pc88", "line": 27, "pc": 88, "script_id": 485, "source": "word", "translation": "梨香：“没关系的。凛音学姐一定会想办法解决。”", "unit": 26}
 {"codec": "cp932", "key": "word:s485:pc90", "line": 28, "pc": 90, "script_id": 485, "source": "word", "translation": "惠辅：“凛音会……？”", "unit": 27}
-{"codec": "cp932", "key": "word:s485:pc93", "line": 29, "pc": 93, "script_id": 485, "source": "word", "translation": "梨香：“凛音学姐会引导梨香她们走上正确的道路。”", "unit": 28}
+{"codec": "cp932", "key": "word:s485:pc93", "line": 29, "pc": 93, "script_id": 485, "source": "word", "translation": "梨香：“凛音学姐会引导我们走上正确的道路。”", "unit": 28}
 {"codec": "cp932", "key": "word:s485:pc95", "line": 30, "pc": 95, "script_id": 485, "source": "word", "translation": "惠辅：“引导……凛音一个人怎么可能办得到。”", "unit": 29}
 {"codec": "cp932", "key": "word:s485:pc101", "line": 31, "pc": 101, "script_id": 485, "source": "word", "translation": "梨香：“不是一个人哦。”", "unit": 30}
 {"codec": "cp932", "key": "word:s485:pc103", "line": 32, "pc": 103, "script_id": 485, "source": "word", "translation": "莳羽笑眯眯的，一脸高兴。", "unit": 31}
@@ -26533,12 +26533,12 @@
 {"codec": "cp932", "key": "word:s485:pc109", "line": 35, "pc": 109, "script_id": 485, "source": "word", "translation": "这种违和感……是什么？", "unit": 34}
 {"codec": "cp932", "key": "word:s485:pc115", "line": 36, "pc": 115, "script_id": 485, "source": "word", "translation": "梨香：“凛音学姐教给了梨香一件非常了不起的事。”", "unit": 35}
 {"codec": "cp932", "key": "word:s485:pc117", "line": 37, "pc": 117, "script_id": 485, "source": "word", "translation": "惠辅：“了不起的事？”", "unit": 36}
-{"codec": "cp932", "key": "word:s485:pc120", "line": 38, "pc": 120, "script_id": 485, "source": "word", "translation": "梨香：“是让梨香她们正确生活的重要‘教诲’。”", "unit": 37}
+{"codec": "cp932", "key": "word:s485:pc120", "line": 38, "pc": 120, "script_id": 485, "source": "word", "translation": "梨香：“是我们正确生活的重要‘教诲’。”", "unit": 37}
 {"codec": "cp932", "key": "word:s485:pc122", "line": 39, "pc": 122, "script_id": 485, "source": "word", "translation": "惠辅：“……听不懂你在说什么。到底是怎么回事？”", "unit": 38}
 {"codec": "cp932", "key": "word:s485:pc128", "line": 40, "pc": 128, "script_id": 485, "source": "word", "translation": "梨香：“只要待在这里，学长很快也会明白的哦。”", "unit": 39}
 {"codec": "cp932", "key": "word:s485:pc134", "line": 41, "pc": 134, "script_id": 485, "source": "word", "translation": "梨香：“……可是，凛音学姐好像也在为什么而烦恼……梨香很担心。”", "unit": 40}
 {"codec": "cp932", "key": "word:s485:pc136", "line": 42, "pc": 136, "script_id": 485, "source": "word", "translation": "惠辅：“烦恼？”", "unit": 41}
-{"codec": "cp932", "key": "word:s485:pc142", "line": 43, "pc": 142, "script_id": 485, "source": "word", "translation": "梨香：“凛音学姐想以她自己的方式来引导梨香她们……”", "unit": 42}
+{"codec": "cp932", "key": "word:s485:pc142", "line": 43, "pc": 142, "script_id": 485, "source": "word", "translation": "梨香：“凛音学姐想以她自己的方式来引导我们……”", "unit": 42}
 {"codec": "cp932", "key": "word:s485:pc145", "line": 44, "pc": 145, "script_id": 485, "source": "word", "translation": "梨香：“因为之前她在集会上稍微提到过。”", "unit": 43}
 {"codec": "cp932", "key": "word:s485:pc147", "line": 45, "pc": 147, "script_id": 485, "source": "word", "translation": "惠辅：“……”", "unit": 44}
 {"codec": "cp932", "key": "word:s485:pc149", "line": 46, "pc": 149, "script_id": 485, "source": "word", "translation": "莳羽的说明听得不太明白。", "unit": 45}
