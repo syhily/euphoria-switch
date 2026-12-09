@@ -2353,3 +2353,13 @@
   - 日式搭配中文化：妖异地→妖冶地、拘束具→束缚具、余裕→余力/顾不上、所谓→删、压溃/绝叫/奈落等；
   - 声线校准：合欢的表演感、叶的羞怯与翻面、凛音的平直、莳羽的撒娇与崩溃、菜月的成年人从容、惠辅的临床式残忍。
 - 最终验证：`text=37774`；`tools/qa.py` 的 contract/direction/duplicate/format/length/negation/term/translationese 均无 hard/high；`tools/keyalign.py` 34 条候选全部复核排除。
+
+## Round 3：H 场景专项（从零开始）
+
+旧版 H 审校记录作废。本轮按“角色 × 剧情阶段”重读全部 19 个抽样场景，详细记录写入 `h-scene-review.md`，每批在文末追加。
+
+### Batch H1：合欢·早期 s192
+
+- 评分：voice 2.8 / accuracy 2.9 / scene 3.0。
+- 修订 8 行；重点：合欢的“表演式从容”必须始终压过惠辅的暴力，破瓜后也没有交出主导权。
+- 详见 `h-scene-review.md` 第 3 节。
