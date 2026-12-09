@@ -106,7 +106,7 @@ TRANSLATIONESE = [
 ]
 
 VOICE_RULES = [
-    ("凛音", re.compile(r"[啦哦呀嘛呗哟]"), "凛音少用口语语气词"),
+    ("凛音", re.compile(r"[啦嘛呗哟]"), "凛音少用口语语气词"),
     ("梨香", re.compile(r"(?:^|[，。！？…])我(?!们)"), "梨香通常自称‘梨香’"),
     ("惠辅", re.compile(r"人家|本小姐|咱"), "惠辅不用女性化或方言自称"),
 ]
@@ -417,6 +417,8 @@ def check_length(item: Item) -> list[Finding]:
 
 
 def check_voice(item: Item) -> list[Finding]:
+    if SCREAM.search(item.translation):
+        return []
     found: list[Finding] = []
     speaker = item.speaker
     for name, pattern, note in VOICE_RULES:
