@@ -15683,7 +15683,7 @@
 {"codec": "cp932", "key": "word:s337:pc13", "line": 4, "pc": 13, "script_id": 337, "source": "word", "translation": "回到单间。", "unit": 4}
 {"codec": "cp932", "key": "word:s337:pc15", "line": 4, "pc": 15, "script_id": 337, "source": "word", "translation": "莳羽还留在房间里。", "unit": 5}
 {"codec": "cp932", "key": "word:s337:pc17", "line": 5, "pc": 17, "script_id": 337, "source": "word", "translation": "孤零零地站在房间正中央。", "unit": 6}
-{"codec": "cp932", "key": "word:s337:pc19", "line": 6, "pc": 19, "script_id": 337, "source": "word", "translation": "垂着头的样子，透着一股无所依靠。", "unit": 7}
+{"codec": "cp932", "key": "word:s337:pc19", "line": 6, "pc": 19, "script_id": 337, "source": "word", "translation": "垂着头的样子，显得那么无助。", "unit": 7}
 {"codec": "cp932", "key": "word:s337:pc21", "line": 6, "pc": 21, "script_id": 337, "source": "word", "translation": "本就娇小的身子，显得更小了。", "unit": 8}
 {"codec": "cp932", "key": "word:s337:pc23", "line": 7, "pc": 23, "script_id": 337, "source": "word", "translation": "我走近莳羽，出声招呼。", "unit": 9}
 {"codec": "cp932", "key": "word:s337:pc25", "line": 8, "pc": 25, "script_id": 337, "source": "word", "translation": "惠辅：“……走吧。”", "unit": 10}
@@ -15729,7 +15729,7 @@
 {"codec": "cp932", "key": "word:s338:pc122", "line": 21, "pc": 122, "script_id": 338, "source": "word", "translation": "菜月：“不行哦，帆刈同学。不能说这种话。”", "unit": 26}
 {"codec": "cp932", "key": "word:s338:pc128", "line": 22, "pc": 128, "script_id": 338, "source": "word", "translation": "叶：“可是，老师……！”", "unit": 27}
 {"codec": "cp932", "key": "word:s338:pc134", "line": 23, "pc": 134, "script_id": 338, "source": "word", "translation": "菜月：“高远君，强迫莳羽同学承担，我也反对。", "unit": 28}
-{"codec": "cp932", "key": "word:s338:pc136", "line": 23, "pc": 136, "script_id": 338, "source": "word", "translation": "但是，换成帆刈同学的话会遭抗拒吧，所以……”", "unit": 29}
+{"codec": "cp932", "key": "word:s338:pc136", "line": 23, "pc": 136, "script_id": 338, "source": "word", "translation": "但换成帆刈同学的话，她会抗拒吧，所以……”", "unit": 29}
 {"codec": "cp932", "key": "word:s338:pc138", "line": 24, "pc": 138, "script_id": 338, "source": "word", "translation": "惠辅：“等一下，你们两个！”", "unit": 30}
 {"codec": "cp932", "key": "word:s338:pc140", "line": 25, "pc": 140, "script_id": 338, "source": "word", "translation": "我忍不住出了声。她们俩是懂了才这么说的吗？不，是懂了才说的。正因如此才难办。", "unit": 31}
 {"codec": "cp932", "key": "word:s338:pc142", "line": 26, "pc": 142, "script_id": 338, "source": "word", "translation": "惠辅：“希望你们对我的选择什么也不要说……因为这是该由我来决定的事……”", "unit": 32}
@@ -15790,10 +15790,10 @@
 {"codec": "cp932", "key": "word:s340:pc29", "line": 9, "pc": 29, "script_id": 340, "source": "word", "translation": "叫名字的理由吗？", "unit": 9}
 {"codec": "cp932", "key": "word:s340:pc31", "line": 10, "pc": 31, "script_id": 340, "source": "word", "translation": "惠辅：“……我也不知道。”", "unit": 10}
 {"codec": "cp932", "key": "word:s340:pc37", "line": 11, "pc": 37, "script_id": 340, "source": "word", "translation": "梨香：“学长总是只会这样回答……”", "unit": 11}
-{"codec": "cp932", "key": "word:s340:pc43", "line": 12, "pc": 43, "script_id": 340, "source": "word", "translation": "梨香：“不懂……也不讨厌……可梨香不管过多久，都搞不懂学长……”", "unit": 12}
+{"codec": "cp932", "key": "word:s340:pc43", "line": 12, "pc": 43, "script_id": 340, "source": "word", "translation": "梨香：“不明白……但不讨厌……可梨香不管过多久，都搞不懂学长……”", "unit": 12}
 {"codec": "cp932", "key": "word:s340:pc45", "line": 13, "pc": 45, "script_id": 340, "source": "word", "translation": "惠辅：“……不懂也没关系。”", "unit": 13}
 {"codec": "cp932", "key": "word:s340:pc51", "line": 14, "pc": 51, "script_id": 340, "source": "word", "translation": "梨香：“那，该怎么办才好……”", "unit": 14}
-{"codec": "cp932", "key": "word:s340:pc53", "line": 15, "pc": 53, "script_id": 340, "source": "word", "translation": "惠辅：“随你喜欢就好，你自己的……”", "unit": 15}
+{"codec": "cp932", "key": "word:s340:pc53", "line": 15, "pc": 53, "script_id": 340, "source": "word", "translation": "惠辅：“随你喜欢就好，按你自己的方式……”", "unit": 15}
 {"codec": "cp932", "key": "word:s340:pc59", "line": 16, "pc": 59, "script_id": 340, "source": "word", "translation": "梨香：“对梨香来说……太难了啦……”", "unit": 16}
 {"codec": "cp932", "key": "word:s340:pc65", "line": 17, "pc": 65, "script_id": 340, "source": "word", "translation": "视野暗了下来。", "unit": 17}
 {"codec": "cp932", "key": "word:s340:pc67", "line": 18, "pc": 67, "script_id": 340, "source": "word", "translation": "在那仅于箱子出现的短暂瞬间降临的黑暗中，", "unit": 18}
@@ -17821,7 +17821,7 @@
 {"codec": "cp932", "key": "word:s375:pc467", "line": 89, "pc": 467, "script_id": 375, "source": "word", "translation": "听见背后传来合欢的声音，莳羽当真跳了起来。", "unit": 94}
 {"codec": "cp932", "key": "word:s375:pc479", "line": 90, "pc": 479, "script_id": 375, "source": "word", "translation": "合欢迈着悠然的步伐朝VIP室走去。莳羽却像僵住了一样留在原地不动。", "unit": 95}
 {"codec": "cp932", "key": "word:s376:pc0", "line": 1, "pc": 0, "script_id": 376, "source": "word", "translation": "屏住呼吸窥视着。", "unit": 0}
-{"codec": "cp932", "key": "word:s376:pc2", "line": 2, "pc": 2, "script_id": 376, "source": "word", "translation": "白夜同学的脚步声几乎听不见，熄了灯的昏暗中，白夜同学的身影会整个人融进去。", "unit": 1}
+{"codec": "cp932", "key": "word:s376:pc2", "line": 2, "pc": 2, "script_id": 376, "source": "word", "translation": "白夜同学的脚步声几乎听不见，熄了灯的昏暗中，白夜同学的身影会完全融进黑暗里。", "unit": 1}
 {"codec": "cp932", "key": "word:s376:pc4", "line": 3, "pc": 4, "script_id": 376, "source": "word", "translation": "凝目注视，继续观察着动静。", "unit": 2}
 {"codec": "cp932", "key": "word:s376:pc6", "line": 4, "pc": 6, "script_id": 376, "source": "word", "translation": "白夜同学缓步走去的方向……那边……记得，有电椅的房间……", "unit": 3}
 {"codec": "cp932", "key": "word:s376:pc8", "line": 5, "pc": 8, "script_id": 376, "source": "word", "translation": "白夜同学的背影消失在白色房间里。", "unit": 4}
@@ -17888,7 +17888,7 @@
 {"codec": "cp932", "key": "word:s376:pc222", "line": 60, "pc": 222, "script_id": 376, "source": "word", "translation": "让人干着急。", "unit": 65}
 {"codec": "cp932", "key": "word:s376:pc224", "line": 61, "pc": 224, "script_id": 376, "source": "word", "translation": "不过，老师不让人意外的爱好会是什么呢？", "unit": 66}
 {"codec": "cp932", "key": "word:s376:pc226", "line": 61, "pc": 226, "script_id": 376, "source": "word", "translation": "网球之类的？看电影之类的？", "unit": 67}
-{"codec": "cp932", "key": "word:s376:pc228", "line": 62, "pc": 228, "script_id": 376, "source": "word", "translation": "……听说听音乐和看电影就等于说自己没有爱好，这话是谁说过来着。", "unit": 68}
+{"codec": "cp932", "key": "word:s376:pc228", "line": 62, "pc": 228, "script_id": 376, "source": "word", "translation": "……记得有人说过，只喜欢听音乐和看电影，就等于说自己没有爱好。", "unit": 68}
 {"codec": "cp932", "key": "word:s376:pc230", "line": 63, "pc": 230, "script_id": 376, "source": "word", "translation": "不，倒也不觉得老师就没有爱好。", "unit": 69}
 {"codec": "cp932", "key": "word:s376:pc236", "line": 64, "pc": 236, "script_id": 376, "source": "word", "translation": "菜月：“回去吗？”", "unit": 70}
 {"codec": "cp932", "key": "word:s376:pc238", "line": 65, "pc": 238, "script_id": 376, "source": "word", "translation": "……我居然在想这种无聊的事。", "unit": 71}
@@ -18017,7 +18017,7 @@
 {"codec": "cp932", "key": "word:s376:pc629", "line": 175, "pc": 629, "script_id": 376, "source": "word", "translation": "菜月：“也是……呢。”", "unit": 194}
 {"codec": "cp932", "key": "word:s376:pc631", "line": 176, "pc": 631, "script_id": 376, "source": "word", "translation": "惠辅：“精神失常、闲得发慌的资产家的怪癖……这种玩笑般的人物是否真实存在于世上，我不得而知。”", "unit": 195}
 {"codec": "cp932", "key": "word:s376:pc633", "line": 177, "pc": 633, "script_id": 376, "source": "word", "translation": "惠辅：“嘛……”", "unit": 196}
-{"codec": "cp932", "key": "word:s376:pc635", "line": 178, "pc": 635, "script_id": 376, "source": "word", "translation": "咳咳地装模作样咳嗽了一声。", "unit": 197}
+{"codec": "cp932", "key": "word:s376:pc635", "line": 178, "pc": 635, "script_id": 376, "source": "word", "translation": "我装模作样地咳了一声。", "unit": 197}
 {"codec": "cp932", "key": "word:s376:pc637", "line": 179, "pc": 637, "script_id": 376, "source": "word", "translation": "惠辅：“只不过，准备一个这样一目了然的黑幕更容易想象而已，我并不打算力推这个说法。”", "unit": 198}
 {"codec": "cp932", "key": "word:s376:pc639", "line": 180, "pc": 639, "script_id": 376, "source": "word", "translation": "惠辅：“能备好如此巨大的设施作舞台，又有足以运营如此精巧机关游戏的资金和技术……”", "unit": 199}
 {"codec": "cp932", "key": "word:s376:pc641", "line": 181, "pc": 641, "script_id": 376, "source": "word", "translation": "低语着，把手搭上项圈。", "unit": 200}
@@ -18041,7 +18041,7 @@
 {"codec": "cp932", "key": "word:s376:pc703", "line": 199, "pc": 703, "script_id": 376, "source": "word", "translation": "菜月：“规则就像列车的铁轨。只要沿轨道一路跑下去，结局是有保证的。”", "unit": 218}
 {"codec": "cp932", "key": "word:s376:pc706", "line": 200, "pc": 706, "script_id": 376, "source": "word", "translation": "菜月：“……大概吧。”", "unit": 219}
 {"codec": "cp932", "key": "word:s376:pc712", "line": 201, "pc": 712, "script_id": 376, "source": "word", "translation": "菜月：“但是，如果……真的存在规则之外可以自由行动的余地……”", "unit": 220}
-{"codec": "cp932", "key": "word:s376:pc715", "line": 202, "pc": 715, "script_id": 376, "source": "word", "translation": "菜月：“我想尽早从这盘游戏的棋盘上下来。想尽可能稳妥、平安无事地逃出去。”", "unit": 221}
+{"codec": "cp932", "key": "word:s376:pc715", "line": 202, "pc": 715, "script_id": 376, "source": "word", "translation": "菜月：“我想尽早从这场游戏的棋盘上抽身。想尽可能稳妥、平安无事地逃出去。”", "unit": 221}
 {"codec": "cp932", "key": "word:s376:pc717", "line": 203, "pc": 717, "script_id": 376, "source": "word", "translation": "惠辅：“遵守规则，但试着尝试规则没有规定的事……是这个意思吗？”", "unit": 222}
 {"codec": "cp932", "key": "word:s376:pc723", "line": 204, "pc": 723, "script_id": 376, "source": "word", "translation": "菜月：“嗯，比如说。”", "unit": 223}
 {"codec": "cp932", "key": "word:s376:pc725", "line": 205, "pc": 725, "script_id": 376, "source": "word", "translation": "老师把手放上了项圈。", "unit": 224}
@@ -18063,7 +18063,7 @@
 {"codec": "cp932", "key": "word:s376:pc786", "line": 221, "pc": 786, "script_id": 376, "source": "word", "translation": "菜月：“嗯，情报。这么庞大的设施，总该有什么能逼近‘黑幕’的证据……总该有情报才对。”", "unit": 240}
 {"codec": "cp932", "key": "word:s376:pc792", "line": 222, "pc": 792, "script_id": 376, "source": "word", "translation": "菜月：“现在我们无异于命脉被人攥在手里……可只要出去，我就想找出‘黑幕’。想逼近他。”", "unit": 241}
 {"codec": "cp932", "key": "word:s376:pc794", "line": 223, "pc": 794, "script_id": 376, "source": "word", "translation": "惠辅：“……”", "unit": 242}
-{"codec": "cp932", "key": "word:s376:pc800", "line": 224, "pc": 800, "script_id": 376, "source": "word", "translation": "菜月：“怎么了？做什么那种表情。”", "unit": 243}
+{"codec": "cp932", "key": "word:s376:pc800", "line": 224, "pc": 800, "script_id": 376, "source": "word", "translation": "菜月：“怎么了？露出那种表情。”", "unit": 243}
 {"codec": "cp932", "key": "word:s376:pc802", "line": 225, "pc": 802, "script_id": 376, "source": "word", "translation": "惠辅：“不，只是有点吃惊……我一直以为您是个求安稳的人。”", "unit": 244}
 {"codec": "cp932", "key": "word:s376:pc804", "line": 226, "pc": 804, "script_id": 376, "source": "word", "translation": "以为她与世无争、奉行多一事不如少一事主义……", "unit": 245}
 {"codec": "cp932", "key": "word:s376:pc806", "line": 227, "pc": 806, "script_id": 376, "source": "word", "translation": "惠辅：“老师，您比想象中过激呢。”", "unit": 246}
