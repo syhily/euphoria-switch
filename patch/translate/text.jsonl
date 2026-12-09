@@ -9231,7 +9231,7 @@
 {"codec": "cp932", "key": "word:s243:pc176", "line": 55, "pc": 176, "script_id": 243, "source": "word", "translation": "惠辅：“嗯，就是这样……拜托你了。”", "unit": 55}
 {"codec": "cp932", "key": "word:s243:pc180", "line": 56, "pc": 180, "script_id": 243, "source": "word", "translation": "叶：“嗯。我会加油的哦。”", "unit": 56}
 {"codec": "cp932", "key": "word:s243:pc184", "line": 57, "pc": 184, "script_id": 243, "source": "word", "translation": "叶：“嗯……把唾液……蓄在嘴里……嗯……唔咕……嗯……嗯……唔咕……咕啾……嗯……啾噜……咕啾……”", "unit": 57}
-{"codec": "cp932", "key": "word:s243:pc186", "line": 58, "pc": 186, "script_id": 243, "source": "word", "translation": "叶嘟起嘴蠕动着，把唾液一点点蓄进嘴里。为了浇在我的肉棒上的唾液……正在那张小小的嘴里满满地蓄着……", "unit": 58}
+{"codec": "cp932", "key": "word:s243:pc186", "line": 58, "pc": 186, "script_id": 243, "source": "word", "translation": "叶嘟起嘴蠕动着，把唾液一点点蓄进嘴里。为了浇到我肉棒上的唾液……正在那张小小的嘴里满满地蓄着……", "unit": 58}
 {"codec": "cp932", "key": "word:s243:pc189", "line": 59, "pc": 189, "script_id": 243, "source": "word", "translation": "叶：“嗯……啾姆……那么……要浇上了哦……”", "unit": 59}
 {"codec": "cp932", "key": "word:s243:pc193", "line": 60, "pc": 193, "script_id": 243, "source": "word", "translation": "叶：“嗯咧……”", "unit": 60}
 {"codec": "cp932", "key": "word:s243:pc195", "line": 61, "pc": 195, "script_id": 243, "source": "word", "translation": "蓄在口中的透明唾液，从叶张开的嘴与舌间满满溢出、滑落。", "unit": 61}
@@ -9378,7 +9378,7 @@
 {"codec": "cp932", "key": "word:s245:pc107", "line": 16, "pc": 107, "script_id": 245, "source": "word", "translation": "凛音：“我……”", "unit": 18}
 {"codec": "cp932", "key": "word:s245:pc110", "line": 17, "pc": 110, "script_id": 245, "source": "word", "translation": "凛音：“我认为VIP室里的东西应该由大家分享。”", "unit": 19}
 {"codec": "cp932", "key": "word:s245:pc113", "line": 18, "pc": 113, "script_id": 245, "source": "word", "translation": "菜月：“可是要怎么分？”", "unit": 20}
-{"codec": "cp932", "key": "word:s245:pc116", "line": 19, "pc": 116, "script_id": 245, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，而只有一个人在里面的状态下不可能换人……”", "unit": 21}
+{"codec": "cp932", "key": "word:s245:pc116", "line": 19, "pc": 116, "script_id": 245, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，而单人状态下不可能换人……”", "unit": 21}
 {"codec": "cp932", "key": "word:s245:pc119", "line": 20, "pc": 119, "script_id": 245, "source": "word", "translation": "凛音：“一个人进去的时候，门还不会关上。‘声音’对人的进出规定得很细，但对房间里的东西却只字未提。”", "unit": 22}
 {"codec": "cp932", "key": "word:s245:pc125", "line": 21, "pc": 125, "script_id": 245, "source": "word", "translation": "凛音：“直接用手递过去很危险，最好避免。但可以把食物和饮料放在托盘上，让它从地板上滑过去。或者用绳子之类的东西拉着送。这样的话，我想危险会少一些。”", "unit": 23}
 {"codec": "cp932", "key": "word:s245:pc138", "line": 22, "pc": 138, "script_id": 245, "source": "word", "translation": "叶：“那样不行的。”", "unit": 24}
@@ -9395,7 +9395,7 @@
 {"codec": "cp932", "key": "word:s245:pc187", "line": 33, "pc": 187, "script_id": 245, "source": "word", "translation": "叶：“那、那个……”", "unit": 35}
 {"codec": "cp932", "key": "word:s245:pc190", "line": 34, "pc": 190, "script_id": 245, "source": "word", "translation": "叶：“可以的话，我想让小惠休息……”", "unit": 36}
 {"codec": "cp932", "key": "word:s245:pc196", "line": 35, "pc": 196, "script_id": 245, "source": "word", "translation": "合欢：“那样在道理上就说不过去了。”", "unit": 37}
-{"codec": "cp932", "key": "word:s245:pc202", "line": 36, "pc": 202, "script_id": 245, "source": "word", "translation": "合欢：“嘛，反正也没必要跟你多说什么，", "unit": 38}
+{"codec": "cp932", "key": "word:s245:pc202", "line": 36, "pc": 202, "script_id": 245, "source": "word", "translation": "合欢：“算了，反正也没必要跟你多说什么，", "unit": 38}
 {"codec": "cp932", "key": "word:s245:pc204", "line": 36, "pc": 204, "script_id": 245, "source": "word", "translation": "惠辅会把权利让给我……呐，惠辅。", "unit": 39}
 {"codec": "cp932", "key": "word:s245:pc206", "line": 36, "pc": 206, "script_id": 245, "source": "word", "translation": "合欢：“我的‘请求’，你会答应的吧？”", "unit": 40}
 {"codec": "cp932", "key": "word:s245:pc208", "line": 37, "pc": 208, "script_id": 245, "source": "word", "translation": "惠辅：“……啊。”", "unit": 41}
@@ -9445,7 +9445,7 @@
 {"codec": "cp932", "key": "word:s246:pc67", "line": 20, "pc": 67, "script_id": 246, "source": "word", "translation": "两人朝隔断门走去。", "unit": 21}
 {"codec": "cp932", "key": "word:s246:pc69", "line": 21, "pc": 69, "script_id": 246, "source": "word", "translation": "已经打开的门有两扇。剩下的……还有三扇。", "unit": 22}
 {"codec": "cp932", "key": "word:s246:pc71", "line": 22, "pc": 71, "script_id": 246, "source": "word", "translation": "还剩三次……我，会选择谁呢？", "unit": 23}
-{"codec": "cp932", "key": "word:s246:pc73", "line": 23, "pc": 73, "script_id": 246, "source": "word", "translation": "在空无一人的房间里，两人零零散散地聊着。", "unit": 24}
+{"codec": "cp932", "key": "word:s246:pc73", "line": 23, "pc": 73, "script_id": 246, "source": "word", "translation": "在空无一人的房间里，两人有一搭没一搭地聊着。", "unit": 24}
 {"codec": "cp932", "key": "word:s246:pc75", "line": 24, "pc": 75, "script_id": 246, "source": "word", "translation": "因为叶说想跟平时一样聊聊天", "unit": 25}
 {"codec": "cp932", "key": "word:s246:pc77", "line": 24, "pc": 77, "script_id": 246, "source": "word", "translation": "就聊了些无关紧要的话题。", "unit": 26}
 {"codec": "cp932", "key": "word:s246:pc79", "line": 25, "pc": 79, "script_id": 246, "source": "word", "translation": "聊了星星的话题。", "unit": 27}
@@ -9582,7 +9582,7 @@
 {"codec": "cp932", "key": "word:s246:pc456", "line": 142, "pc": 456, "script_id": 246, "source": "word", "translation": "叶：“小惠，你误解我了。”", "unit": 158}
 {"codec": "cp932", "key": "word:s246:pc458", "line": 143, "pc": 458, "script_id": 246, "source": "word", "translation": "惠辅：“误解……？”", "unit": 159}
 {"codec": "cp932", "key": "word:s246:pc464", "line": 144, "pc": 464, "script_id": 246, "source": "word", "translation": "叶：“我呀，没有小惠想的那么乖哦。”", "unit": 160}
-{"codec": "cp932", "key": "word:s246:pc467", "line": 145, "pc": 467, "script_id": 246, "source": "word", "translation": "叶：“借着向小惠告白说喜欢你，我想把小惠拴在身边。”", "unit": 161}
+{"codec": "cp932", "key": "word:s246:pc467", "line": 145, "pc": 467, "script_id": 246, "source": "word", "translation": "叶：“借着对小惠说‘喜欢你’的告白，我想把小惠拴在身边。”", "unit": 161}
 {"codec": "cp932", "key": "word:s246:pc473", "line": 146, "pc": 473, "script_id": 246, "source": "word", "translation": "叶：“我想，小惠一旦知道我的心意，就一定不会再选择别的女孩了。”", "unit": 162}
 {"codec": "cp932", "key": "word:s246:pc479", "line": 147, "pc": 479, "script_id": 246, "source": "word", "translation": "叶：“呐，是个讨厌的孩子吧？”", "unit": 163}
 {"codec": "cp932", "key": "word:s246:pc481", "line": 148, "pc": 481, "script_id": 246, "source": "word", "translation": "是个讨厌的孩子吧？这么说着还笑着的叶，", "unit": 164}
@@ -9829,7 +9829,7 @@
 {"codec": "cp932", "key": "word:s249:pc295", "line": 108, "pc": 295, "script_id": 249, "source": "word", "translation": "叶：“尿尿要出来了……尿尿要漏出来了……！尿尿啊啊啊……啊呜咿咿咿咿啊啊啊……啊啊啊啊啊啊啊啊啊啊……尿尿啊啊……啊啊啊啊啊嗯！！”", "unit": 108}
 {"codec": "cp932", "key": "word:s249:pc300", "line": 109, "pc": 300, "script_id": 249, "source": "word", "translation": "哗啵啵啵啵……！！！哗噜呜呜呜呜……", "unit": 109}
 {"codec": "cp932", "key": "word:s249:pc303", "line": 110, "pc": 303, "script_id": 249, "source": "word", "translation": "叶：“啊啊啊……出来了……已经出来了呜……尿尿……尿尿漏出来了……呀啊啊啊……溢得满手都是呀……！”", "unit": 110}
-{"codec": "cp932", "key": "word:s249:pc305", "line": 111, "pc": 305, "script_id": 249, "source": "word", "translation": "膀胱终于决堤，温热的尿液开始从尿道口漏出。自从上学以来，当着青梅竹马的面站着小便漏出来的这份羞耻，让叶哭了出来。", "unit": 111}
+{"codec": "cp932", "key": "word:s249:pc305", "line": 111, "pc": 305, "script_id": 249, "source": "word", "translation": "膀胱终于决堤，温热的尿液开始从尿道口漏出。自打成为学生以来，还从没当着青梅竹马的面站着小便失禁过——这份羞耻让叶哭了出来。", "unit": 111}
 {"codec": "cp932", "key": "word:s249:pc308", "line": 112, "pc": 308, "script_id": 249, "source": "word", "translation": "叶：“我……啊啊……咿咿呀嗯……在站着尿尿……站着上厕所呀啊啊……咕咿嗯……！”", "unit": 112}
 {"codec": "cp932", "key": "word:s249:pc310", "line": 113, "pc": 310, "script_id": 249, "source": "word", "translation": "惠辅：“好温热啊……叶的尿。”", "unit": 113}
 {"codec": "cp932", "key": "word:s249:pc313", "line": 114, "pc": 313, "script_id": 249, "source": "word", "translation": "叶：“啊嗯……不要说了……羞耻……好羞耻呀……啊啊啊啊嗯……咿咿呀啊啊……啊啊……！”", "unit": 114}
@@ -9863,7 +9863,7 @@
 {"codec": "cp932", "key": "word:s249:pc384", "line": 142, "pc": 384, "script_id": 249, "source": "word", "translation": "惠辅：“嗯，帮我舔干净。”", "unit": 142}
 {"codec": "cp932", "key": "word:s249:pc386", "line": 143, "pc": 386, "script_id": 249, "source": "word", "translation": "我不会说出口——这手指上沾的不只是尿，还有叶的阴垢。多半连‘阴垢’这个词都没听过的叶，就让她把尿液连同自己的阴垢一起舔干净。我想品尝的，正是这份倒错的喜悦。", "unit": 143}
 {"codec": "cp932", "key": "word:s249:pc389", "line": 144, "pc": 389, "script_id": 249, "source": "word", "translation": "叶：“……”", "unit": 144}
-{"codec": "cp932", "key": "word:s249:pc391", "line": 145, "pc": 391, "script_id": 249, "source": "word", "translation": "叶扭捏了好一阵子。但忽然像下定决心似的点了点头。比起当作在做下流事，她似乎觉得：把被自己的尿弄脏的手指舔干净，是自己的责任。", "unit": 145}
+{"codec": "cp932", "key": "word:s249:pc391", "line": 145, "pc": 391, "script_id": 249, "source": "word", "translation": "叶扭捏了好一阵子。但忽然像下定决心似的点了点头。与其说是在做下流事，她似乎更觉得：把被自己的尿弄脏的手指舔干净，是自己的责任。", "unit": 145}
 {"codec": "cp932", "key": "word:s249:pc395", "line": 146, "pc": 395, "script_id": 249, "source": "word", "translation": "叶：“我知道了……哦……我……会好好舔干净的……”", "unit": 146}
 {"codec": "cp932", "key": "word:s249:pc406", "line": 147, "pc": 406, "script_id": 249, "source": "word", "translation": "叶：“舔噜……啾噗……舔噜呜……嗯……舔噜……舔噜呜……嗯……呼……舔噜……舔舔……啾……啾噗噗……舔噜呜……”", "unit": 147}
 {"codec": "cp932", "key": "word:s249:pc408", "line": 148, "pc": 408, "script_id": 249, "source": "word", "translation": "叶一副怯生生的样子，虽然犹豫，还是开始把舌头舔上沾满尿液的我的手指。", "unit": 148}
