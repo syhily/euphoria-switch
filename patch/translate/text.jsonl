@@ -28861,7 +28861,7 @@
 {"codec": "cp932", "key": "word:s500:pc24", "line": 12, "pc": 24, "script_id": 500, "source": "word", "translation": "说不定，自己就会这样死掉。", "unit": 11}
 {"codec": "cp932", "key": "word:s500:pc26", "line": 13, "pc": 26, "script_id": 500, "source": "word", "translation": "药物注射得太多，说不定不久心脏就会停跳而死。", "unit": 12}
 {"codec": "cp932", "key": "word:s500:pc28", "line": 14, "pc": 28, "script_id": 500, "source": "word", "translation": "不知从何时起，我开始这样想，变得静静等待那一刻的到来。", "unit": 13}
-{"codec": "cp932", "key": "word:s500:pc30", "line": 15, "pc": 30, "script_id": 500, "source": "word", "translation": "我已经抱着这样的死心：这样活下去，也不会有任何好事。", "unit": 14}
+{"codec": "cp932", "key": "word:s500:pc30", "line": 15, "pc": 30, "script_id": 500, "source": "word", "translation": "我已经认了命：这样活下去，也不会有任何好事。", "unit": 14}
 {"codec": "cp932", "key": "word:s500:pc32", "line": 16, "pc": 32, "script_id": 500, "source": "word", "translation": "所祈愿的唯有叶的平安。", "unit": 15}
 {"codec": "cp932", "key": "word:s500:pc34", "line": 17, "pc": 34, "script_id": 500, "source": "word", "translation": "只愿她能寻得一处安息之地，在那里平静度日——这是如今的我仅有的一个心愿。", "unit": 16}
 {"codec": "cp932", "key": "word:s500:pc37", "line": 18, "pc": 37, "script_id": 500, "source": "word", "translation": "惠辅：“……？”", "unit": 17}
@@ -29049,7 +29049,7 @@
 {"codec": "cp932", "key": "word:s500:pc531", "line": 197, "pc": 531, "script_id": 500, "source": "word", "translation": "惠辅：“快，给我让开！”", "unit": 199}
 {"codec": "cp932", "key": "word:s500:pc542", "line": 198, "pc": 542, "script_id": 500, "source": "word", "translation": "我瞪视着信徒们，抱着凛音缓缓移动。", "unit": 200}
 {"codec": "cp932", "key": "word:s500:pc544", "line": 199, "pc": 544, "script_id": 500, "source": "word", "translation": "折断颈骨什么的，完全是虚张声势。", "unit": 201}
-{"codec": "cp932", "key": "word:s500:pc546", "line": 200, "pc": 546, "script_id": 500, "source": "word", "translation": "这种事真被要求做做看，根本不可能做到。", "unit": 202}
+{"codec": "cp932", "key": "word:s500:pc546", "line": 200, "pc": 546, "script_id": 500, "source": "word", "translation": "这种事真要我做，我根本做不到。", "unit": 202}
 {"codec": "cp932", "key": "word:s500:pc548", "line": 201, "pc": 548, "script_id": 500, "source": "word", "translation": "惠辅：“唔……”", "unit": 203}
 {"codec": "cp932", "key": "word:s500:pc550", "line": 202, "pc": 550, "script_id": 500, "source": "word", "translation": "我拖着凛音的身体，朝据点的出口前进。", "unit": 204}
 {"codec": "cp932", "key": "word:s500:pc552", "line": 203, "pc": 552, "script_id": 500, "source": "word", "translation": "回头看去，信徒们没有追上来的迹象。", "unit": 205}
@@ -29180,7 +29180,7 @@
 {"codec": "cp932", "key": "word:s501:pc318", "line": 109, "pc": 318, "script_id": 501, "source": "word", "translation": "惠辅：“……”", "unit": 108}
 {"codec": "cp932", "key": "word:s501:pc320", "line": 110, "pc": 320, "script_id": 501, "source": "word", "translation": "我喘不过气来。", "unit": 109}
 {"codec": "cp932", "key": "word:s501:pc322", "line": 111, "pc": 322, "script_id": 501, "source": "word", "translation": "也发不出声音。", "unit": 110}
-{"codec": "cp932", "key": "word:s501:pc324", "line": 112, "pc": 324, "script_id": 501, "source": "word", "translation": "我无法接受眼前发生的这一切是现实。", "unit": 111}
+{"codec": "cp932", "key": "word:s501:pc324", "line": 112, "pc": 324, "script_id": 501, "source": "word", "translation": "我无法接受眼前发生的一切是现实。", "unit": 111}
 {"codec": "cp932", "key": "word:s501:pc326", "line": 113, "pc": 326, "script_id": 501, "source": "word", "translation": "惠辅：“……”", "unit": 112}
 {"codec": "cp932", "key": "word:s501:pc328", "line": 114, "pc": 328, "script_id": 501, "source": "word", "translation": "莳羽已经倒在了地上。", "unit": 113}
 {"codec": "cp932", "key": "word:s501:pc330", "line": 115, "pc": 330, "script_id": 501, "source": "word", "translation": "她趴伏在地，鲜血正从脖颈不断涌出。", "unit": 114}
