@@ -419,6 +419,8 @@ def check_length(item: Item) -> list[Finding]:
 def check_voice(item: Item) -> list[Finding]:
     if SCREAM.search(item.translation):
         return []
+    if len(re.findall(r"[哦嘿咿呜啊嗯咕噗啾呀呃哇噢喔呕嘎呸噜啵咻滋叽嗷吼]", item.translation)) >= 8:
+        return []
     found: list[Finding] = []
     speaker = item.speaker
     for name, pattern, note in VOICE_RULES:
