@@ -73,15 +73,8 @@ def scene_sids():
     return out
 
 
-def load_group_triple(group):
-    """载入一个分组目录的 (机翻, 日文, 真人) 三元组条目列表。"""
-    return tuple(
-        load_jsonl(group_path(group, suffix)) for suffix in ("", ".jp", ".human")
-    )
-
-
 def load_text_entries():
-    """按场景号数值序载入全部场景机翻条目(拆分前 text.jsonl 的等价物)。"""
+    """按场景号数值序载入全部场景机翻条目。"""
     entries = []
     for sid in sorted(scene_sids()):
         entries.extend(load_jsonl(scene_path(sid)))
@@ -95,22 +88,6 @@ def load_text_jp():
         for o in load_jsonl(scene_path(sid, ".jp")):
             out[o["key"]] = o.get("japanese", "")
     return out
-
-
-def load_triple(prefix="text"):
-    """兼容旧调用: text 前缀读场景目录, 其余按分组目录读。
-
-    返回 (机翻条目, 日文条目, 真人条目)。
-    """
-    if prefix == "text":
-        return (
-            load_text_entries(),
-            [o for sid in sorted(scene_sids())
-             for o in load_jsonl(scene_path(sid, ".jp"))],
-            [o for sid in sorted(scene_sids())
-             for o in load_jsonl(scene_path(sid, ".human"))],
-        )
-    return load_group_triple(prefix)
 
 
 def gbk_ok(s):

@@ -6,6 +6,7 @@
       duplicate(同一日文多译法), decisions(与决策键同日文的兄弟不一致)
 """
 
+import json
 import os
 import sys
 
@@ -26,7 +27,7 @@ def write_tsv(name, rows):
 
 def main():
     jp = lib.load_text_jp()
-    mt, _, _ = lib.load_triple("text")
+    mt = lib.load_text_entries()
     issues, dup_groups = lib.check_entries(mt, jp, "translation")
 
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -95,18 +96,50 @@ def main():
                 counts["hard"] = counts.get("hard", 0) + 1
                 print(f"  characters hard kana {o['key']} {field} {t}")
 
+    # 与 metadata.json 计数核对(防漏行/多行)
+    actual = {}
+    for prefix in lib.GROUPS:
+        try:
+            actual[prefix] = len(lib.load_jsonl(lib.group_path(prefix)))
+        except FileNotFoundError:
+            actual[prefix] = None
+    actual["text"] = len(mt)
+    actual["scenes"] = len(lib.scene_sids())
+    meta_mismatch = []
+    try:
+        with open(os.path.join(lib.TRANSLATE_DIR, "metadata.json"), encoding="utf-8") as f:
+            meta_counts = json.load(f).get("meta", {}).get("counts", {})
+    except (OSError, ValueError) as error:
+        meta_counts = {}
+        meta_mismatch.append(f"metadata.json 不可读: {error}")
+    for name, value in actual.items():
+        expect = meta_counts.get(name)
+        if expect is None:
+            continue  # metadata 未登记的项(如 scenes)不核对
+        if value is None:
+            meta_mismatch.append(f"{name}: {lib.group_path(name)} 缺失, metadata 计数 {expect}")
+        elif value != expect:
+            meta_mismatch.append(f"{name}: 实际 {value} != metadata {expect}")
+
     with open(os.path.join(OUT_DIR, "summary.md"), "w", encoding="utf-8") as f:
         f.write("# QA summary\n\n")
         f.write(f"- issues: {len(issues)} (hard={counts.get('hard',0)}, high={counts.get('high',0)}, medium={counts.get('medium',0)})\n")
         f.write(f"- dup_groups: {len(dup_groups)}\n")
         f.write(f"- decision_dup: {len(dec_warn)}\n")
+        f.write(f"- scenes: {actual['scenes']} (text={actual['text']})\n")
         for rule, rows in sorted(by_rule.items()):
             f.write(f"  - {rule}: {len(rows)}\n")
         for prefix, n in small_summary:
             f.write(f"- {prefix}: {n} issues\n")
+        for m in meta_mismatch:
+            f.write(f"- **metadata 不一致**: {m}\n")
 
     print(f"text issues={len(issues)} (hard={counts.get('hard',0)} high={counts.get('high',0)} medium={counts.get('medium',0)})")
     print(f"dup_groups={len(dup_groups)} decision_dup={len(dec_warn)}")
+    if meta_mismatch:
+        print("metadata 不一致:")
+        for m in meta_mismatch:
+            print(f"  {m}")
     print(f"-> {OUT_DIR}/summary.md")
     return 0
 

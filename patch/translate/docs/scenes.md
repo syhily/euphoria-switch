@@ -90,10 +90,7 @@
 
 ## 5. 维护
 
-`scene-index.tsv` 是从 `patch/translate/text.jsonl` 和 `target/review/segments/*.tsv` 生成的。文本大改后运行：
-
-```bash
-python3 tools/scene_index.py
-```
-
-生成脚本会按 script_id 汇总行号、H 行数、主要说话人和样例句。
+`scene-index.tsv` 由 `patch/translate/scenes/` 的译文与 `target/review/segments/*.tsv`
+的行号映射汇总而来，按 script_id 给出行号区间、H 行数、主要说话人和样例句。
+生成脚本已随旧工具清理移除；需要重建时从 git 历史（`91a944b` 的
+`tools/scene_index.py`）改造，把 `text.jsonl` 读取换成 `scenes/` 即可。
