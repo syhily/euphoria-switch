@@ -10,7 +10,7 @@
 {"codec": "cp932", "key": "word:s195:pc27", "line": 8, "pc": 27, "script_id": 195, "source": "word", "translation": "我想更占上风。", "unit": 9}
 {"codec": "cp932", "key": "word:s195:pc29", "line": 9, "pc": 29, "script_id": 195, "source": "word", "translation": "我想握住主导权。", "unit": 10}
 {"codec": "cp932", "key": "word:s195:pc31", "line": 10, "pc": 31, "script_id": 195, "source": "word", "translation": "……哪怕这正是合欢所期望的，", "unit": 11}
-{"codec": "cp932", "key": "word:s195:pc33", "line": 10, "pc": 33, "script_id": 195, "source": "word", "translation": "那我凌驾于合欢之上便是。", "unit": 12}
+{"codec": "cp932", "key": "word:s195:pc33", "line": 10, "pc": 33, "script_id": 195, "source": "word", "translation": "那我压她一头就行。", "unit": 12}
 {"codec": "cp932", "key": "word:s195:pc36", "line": 11, "pc": 36, "script_id": 195, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 13}
 {"codec": "cp932", "key": "word:s195:pc39", "line": 12, "pc": 39, "script_id": 195, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 14}
 {"codec": "cp932", "key": "word:s195:pc47", "line": 13, "pc": 47, "script_id": 195, "source": "word", "translation": "门开了。", "unit": 15}
@@ -27,7 +27,7 @@
 {"codec": "cp932", "key": "word:s195:pc94", "line": 22, "pc": 94, "script_id": 195, "source": "word", "translation": "——我感觉背后有一道和接吻时一样的视线。", "unit": 26}
 {"codec": "cp932", "key": "word:s195:pc103", "line": 23, "pc": 103, "script_id": 195, "source": "word", "translation": "确认入室的“声音”在单间里回响。", "unit": 27}
 {"codec": "cp932", "key": "word:s195:pc105", "line": 24, "pc": 105, "script_id": 195, "source": "word", "translation": "分毫未变的声调，分毫未变的内容。", "unit": 28}
-{"codec": "cp932", "key": "word:s195:pc107", "line": 25, "pc": 107, "script_id": 195, "source": "word", "translation": "正因如此，才从容得开口说话。", "unit": 29}
+{"codec": "cp932", "key": "word:s195:pc107", "line": 25, "pc": 107, "script_id": 195, "source": "word", "translation": "正因如此，才从容地开口说话。", "unit": 29}
 {"codec": "cp932", "key": "word:s195:pc109", "line": 26, "pc": 109, "script_id": 195, "source": "word", "translation": "我刻意没有甩开合欢的手臂，视线望向前方的墙壁，压低声音抛出警告。", "unit": 30}
 {"codec": "cp932", "key": "word:s195:pc111", "line": 27, "pc": 111, "script_id": 195, "source": "word", "translation": "惠辅：“别做太出格的事。”", "unit": 31}
 {"codec": "cp932", "key": "word:s195:pc120", "line": 28, "pc": 120, "script_id": 195, "source": "word", "translation": "合欢：“出格的事？呵呵，抱歉呢，你动摇的样子太可爱，我没忍住。”", "unit": 32}
@@ -38,7 +38,7 @@
 {"codec": "cp932", "key": "word:s195:pc130", "line": 33, "pc": 130, "script_id": 195, "source": "word", "translation": "简直像蚁狮挖的陷阱。明知已经陷进去，却无法脱身。到底该怎么冷静下来。", "unit": 37}
 {"codec": "cp932", "key": "word:s195:pc132", "line": 34, "pc": 132, "script_id": 195, "source": "word", "translation": "不知道。不知道。", "unit": 38}
 {"codec": "cp932", "key": "word:s195:pc143", "line": 35, "pc": 143, "script_id": 195, "source": "word", "translation": "趁着眼前黑下来的一瞬，甩开了手臂。", "unit": 39}
-{"codec": "cp932", "key": "word:s195:pc145", "line": 36, "pc": 145, "script_id": 195, "source": "word", "translation": "合欢的手臂轻而易举地脱开了。就像一条原本就只是松松系着、一扯便开的缎带。", "unit": 40}
+{"codec": "cp932", "key": "word:s195:pc145", "line": 36, "pc": 145, "script_id": 195, "source": "word", "translation": "合欢的手臂轻而易举地脱开了。就像一条原本就只是松松系着、一扯便开的丝带。", "unit": 40}
 {"codec": "cp932", "key": "word:s195:pc148", "line": 37, "pc": 148, "script_id": 195, "source": "word", "translation": "灯亮了。", "unit": 41}
 {"codec": "cp932", "key": "word:s195:pc151", "line": 38, "pc": 151, "script_id": 195, "source": "word", "translation": "一个大箱子就摆在眼前。", "unit": 42}
 {"codec": "cp932", "key": "word:s195:pc153", "line": 38, "pc": 153, "script_id": 195, "source": "word", "translation": "这次不是放在中央，而是紧靠着墙壁。", "unit": 43}
@@ -51,7 +51,7 @@
 {"codec": "cp932", "key": "word:s195:pc167", "line": 42, "pc": 167, "script_id": 195, "source": "word", "translation": "这就是这次的钥匙。", "unit": 50}
 {"codec": "cp932", "key": "word:s195:pc169", "line": 43, "pc": 169, "script_id": 195, "source": "word", "translation": "箱子打开的同时，", "unit": 51}
 {"codec": "cp932", "key": "word:s195:pc171", "line": 43, "pc": 171, "script_id": 195, "source": "word", "translation": "解锁条件清晰地映照在墙上。", "unit": 52}
-{"codec": "cp932", "key": "word:s195:pc173", "line": 44, "pc": 173, "script_id": 195, "source": "word", "translation": "红色的文字映入眼中，艳得妖异刺目。", "unit": 53}
+{"codec": "cp932", "key": "word:s195:pc173", "line": 44, "pc": 173, "script_id": 195, "source": "word", "translation": "红字格外刺眼，艳俗得很。", "unit": 53}
 {"codec": "cp932", "key": "word:s195:pc182", "line": 45, "pc": 182, "script_id": 195, "source": "word", "translation": "合欢：“还不开始吗？”", "unit": 54}
 {"codec": "cp932", "key": "word:s195:pc184", "line": 46, "pc": 184, "script_id": 195, "source": "word", "translation": "惠辅：“……这就开始。”", "unit": 55}
 {"codec": "cp932", "key": "word:s195:pc190", "line": 47, "pc": 190, "script_id": 195, "source": "word", "translation": "合欢：“做得到吗？”", "unit": 56}
@@ -63,15 +63,15 @@
 {"codec": "cp932", "key": "word:s195:pc206", "line": 53, "pc": 206, "script_id": 195, "source": "word", "translation": "说不定就连我此刻的思绪，也正通过项圈被转化成数据。", "unit": 62}
 {"codec": "cp932", "key": "word:s195:pc208", "line": 54, "pc": 208, "script_id": 195, "source": "word", "translation": "是妄想。全是妄想。可，也不是不可能。我展开这场以可能性为名的妄想。", "unit": 63}
 {"codec": "cp932", "key": "word:s195:pc210", "line": 55, "pc": 210, "script_id": 195, "source": "word", "translation": "想看就尽管看。想听就尽管听。我要做的事不会变。也不会犹豫。", "unit": 64}
-{"codec": "cp932", "key": "word:s195:pc212", "line": 56, "pc": 212, "script_id": 195, "source": "word", "translation": "——无论被命令做多么残忍的事，我都绝不会软。不如说，凶暴的情感只会越涨越高。", "unit": 65}
+{"codec": "cp932", "key": "word:s195:pc212", "line": 56, "pc": 212, "script_id": 195, "source": "word", "translation": "——无论被命令做多么残忍的事，我都绝不会软下来。不如说，凶暴的情感只会越涨越高。", "unit": 65}
 {"codec": "cp932", "key": "word:s195:pc214", "line": 57, "pc": 214, "script_id": 195, "source": "word", "translation": "来吧，动手。", "unit": 66}
-{"codec": "cp932", "key": "word:s195:pc216", "line": 58, "pc": 216, "script_id": 195, "source": "word", "translation": "我重新审视那行红字写成的文句。在某些人看来，这大概是道奇怪的命令。", "unit": 67}
+{"codec": "cp932", "key": "word:s195:pc216", "line": 58, "pc": 216, "script_id": 195, "source": "word", "translation": "我重新看向那行红字。在某些人看来，这大概是道奇怪的命令。", "unit": 67}
 {"codec": "cp932", "key": "word:s195:pc218", "line": 59, "pc": 218, "script_id": 195, "source": "word", "translation": "不过，这一行为的妙处，我大体能想象。", "unit": 68}
 {"codec": "cp932", "key": "word:s195:pc220", "line": 60, "pc": 220, "script_id": 195, "source": "word", "translation": "我转过身，紧紧抓住合欢的手臂。", "unit": 69}
 {"codec": "cp932", "key": "word:s195:pc229", "line": 61, "pc": 229, "script_id": 195, "source": "word", "translation": "合欢：“好痛……”", "unit": 70}
 {"codec": "cp932", "key": "word:s195:pc232", "line": 62, "pc": 232, "script_id": 195, "source": "word", "translation": "合欢：“就算不这么强硬，我也会……”", "unit": 71}
 {"codec": "cp932", "key": "word:s195:pc239", "line": 63, "pc": 239, "script_id": 195, "source": "word", "translation": "我没等她说完最后的话，就把合欢硬生生拽倒了。", "unit": 72}
-{"codec": "cp932", "key": "word:s195:pc241", "line": 64, "pc": 241, "script_id": 195, "source": "word", "translation": "我压住心里那个嘲笑我压抑不住兽欲的自己，解放出这股高昂的情绪。", "unit": 73}
+{"codec": "cp932", "key": "word:s195:pc241", "line": 64, "pc": 241, "script_id": 195, "source": "word", "translation": "我压住心里那个嘲笑我压抑不住兽欲的自己，把这股亢奋释放出来。", "unit": 73}
 {"codec": "cp932", "key": "word:s195:pc243", "line": 65, "pc": 243, "script_id": 195, "source": "word", "translation": "来吧，解锁的时间，开始了。", "unit": 74}
 {"codec": "cp932", "key": "word:s195:pc250", "line": 66, "pc": 250, "script_id": 195, "source": "word", "translation": "……", "unit": 75}
 {"codec": "cp932", "key": "word:s195:pc252", "line": 67, "pc": 252, "script_id": 195, "source": "word", "translation": "……", "unit": 76}
