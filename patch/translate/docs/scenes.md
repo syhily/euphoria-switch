@@ -5,7 +5,6 @@
 ## 1. 使用方式
 
 - 做声线审校前，先查 `scene-index.tsv` 里的 `speakers` 和 `h_lines`，确认这场戏的主导角色和 H 密度。
-- 做 H 场景审校时，先看本文件第 3 节，再看 `h-scene-review.md` 的角色阶段笔记。
 - `script_id` 是稳定的；行号会随文本修订变化，引用时优先写 `script_id` + `key`。
 
 ## 2. 剧情阶段
