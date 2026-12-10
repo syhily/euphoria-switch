@@ -95,7 +95,11 @@ The editable, uncompressed translation source lives in `patch/translate/`:
 - `metadata.json`: schema and translation metadata.
 
 UI images whose text is baked into the artwork are not covered by the JSONL
-files. They are extracted from `cgsys.ypf` into `extracted/ui/` by the
+files. Replacement art lives in `patch/resources/` (`cg/`, `cgsys/`): the
+build copies it to `game/resources/` in the ROMFS, and the runtime mounts
+that directory above every pack, so a file there overrides the same path
+inside `cg.ypf`/`cgsys.ypf`. For analysis, the original art is extracted
+from `cgsys.ypf` into `extracted/ui/` by the
 `extract_ui` example; `extracted/ui/manifest.tsv` lists every image and
 `extracted/ui/text-images.txt` lists the likely text-bearing ones. The
 directory is local-only and is not committed.

@@ -70,6 +70,10 @@ if [ "$BUNDLE" = 1 ]; then
     mkdir -p "$ROMFS/game/subtitles"
     rsync -a --exclude='.DS_Store' "$ROOT/patch/subtitles/" "$ROMFS/game/subtitles/"
   fi
+  if [ -d "$ROOT/patch/resources" ]; then
+    mkdir -p "$ROMFS/game/resources"
+    rsync -a --exclude='.DS_Store' "$ROOT/patch/resources/" "$ROMFS/game/resources/"
+  fi
   cargo run -q -p yu-translate --bin pack-translation -- \
     --input "$ROOT/patch/translate" \
     --output "$ROMFS/game/translate.json"

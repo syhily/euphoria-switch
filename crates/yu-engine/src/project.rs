@@ -132,6 +132,13 @@ pub struct Project {
     packs: PackSet,
     /// 散盘叠层(存在时参与官方四源顺序;发行版根目录/开发工程 `data/`)。
     loose: Option<PathBuf>,
+    /// 本地化资源叠层(`<data_root>/resources`)。
+    ///
+    /// 仓库里的 `patch/resources/`(`cg/`、`cgsys/` 等替换图)经构建脚本
+    /// 原样落到 `ROMFS/game/resources/`;存在时作为一个独立 DirSource
+    /// 挂在所有官方数据源之上、运行时内存叠层(`overlay`)之下,散盘里
+    /// 同名文件以本层为准。目录缺失时整层不挂载,桌面开发不受影响。
+    resources: Option<PathBuf>,
     /// 官方脚本源顺序(默认模式 0:loose-first)。
     source_order: SourceOrder,
     /// 封包负载校验策略(兼容模式在 VFS 层的落点)。
@@ -307,6 +314,8 @@ impl Project {
                 ),
             ));
         }
+        let resources_dir = data_root.join("resources");
+        let resources = resources_dir.is_dir().then_some(resources_dir);
 
         Ok(Self {
             root: root.to_path_buf(),
@@ -319,6 +328,7 @@ impl Project {
             data_root: data_root.to_path_buf(),
             packs,
             loose,
+            resources,
             source_order: SourceOrder::default(),
             // 缺省严格:直接使用 `Project` 的工具/测试维持旧行为;
             // 引擎启动路径由 `EngineOptions.compat` 显式改写。
@@ -377,6 +387,11 @@ impl Project {
         self.loose.as_deref()
     }
 
+    /// 本地化资源叠层目录 `<data_root>/resources`(不存在则为 `None`)。
+    pub fn resources(&self) -> Option<&Path> {
+        self.resources.as_deref()
+    }
+
     /// 主入口形态摘要。
     pub fn entry(&self) -> DataEntry {
         if self.packs.is_empty() {
@@ -410,11 +425,14 @@ impl Project {
         self.source_order = order;
     }
 
-    /// 把基础包、增量层、散盘按官方顺序压入挂载栈。
+    /// 把基础包、增量层、散盘、资源叠层按序压入挂载栈。
     ///
     /// `Mount` 后挂覆盖:
     /// - `LooseFirst`(模式 0):pack → loose,散盘最终在上;
     /// - `PackFirst`(模式 1):loose → pack,包最终在上。
+    /// 资源叠层(`resources/`)不属于官方四源,恒在两种官方顺序之上:
+    /// 它是本地化补丁的资产替换层,只应被运行时内存叠层(`LOAD[ID]`
+    /// 缩略图)盖过。
     fn push_sources(&self, mount: &mut Mount) -> Result<(), Failure> {
         match self.source_order {
             SourceOrder::LooseFirst => {
@@ -426,6 +444,7 @@ impl Project {
                 self.push_packs(mount)?;
             }
         }
+        self.push_resources(mount)?;
         // 合成资产叠层始终置顶(`LOAD[ID]` 缩略图)。
         mount.push(Box::new(self.overlay.clone()));
         Ok(())
@@ -448,6 +467,15 @@ impl Project {
                     Failure::runtime(format!("打开 {} 失败: {d}", dir.display()))
                 })?));
             }
+        }
+        Ok(())
+    }
+
+    fn push_resources(&self, mount: &mut Mount) -> Result<(), Failure> {
+        if let Some(dir) = &self.resources {
+            mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
+                Failure::runtime(format!("打开 {} 失败: {d}", dir.display()))
+            })?));
         }
         Ok(())
     }
@@ -738,6 +766,53 @@ mod tests {
         assert_eq!(lookup(source.as_ref(), b"shared.txt"), b"loose");
         assert_eq!(lookup(source.as_ref(), b"pack-only.txt"), b"pack");
         assert_eq!(lookup(source.as_ref(), b"ysbin/a.ybn"), b"script");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// 资源叠层 `<data_root>/resources` 覆盖包内容;目录缺失时整层不挂载。
+    #[test]
+    fn resources_overlay_overrides_pack_content() {
+        let root = temp_root("resources-overlay");
+        write_pack(
+            &root.join("data.ypf"),
+            &[
+                (b"cgsys/title/logo.png".as_slice(), b"pack"),
+                (b"cg/ev/ev01.png", b"pack"),
+            ],
+        );
+
+        // 没有 resources/ 目录:包内容原样可见。
+        let project = Project::discover(&root, None).unwrap();
+        assert!(project.resources().is_none());
+        let source = project.open_source().unwrap();
+        assert_eq!(lookup(source.as_ref(), b"cgsys/title/logo.png"), b"pack");
+
+        // 落一个替换文件:同名路径改读叠层,其余路径不受影响。
+        std::fs::create_dir_all(root.join("resources/cgsys/title")).unwrap();
+        std::fs::write(root.join("resources/cgsys/title/logo.png"), b"patch").unwrap();
+        let project = Project::discover(&root, None).unwrap();
+        let expected = root.join("resources");
+        assert_eq!(project.resources(), Some(expected.as_path()));
+        let source = project.open_source().unwrap();
+        assert_eq!(lookup(source.as_ref(), b"cgsys/title/logo.png"), b"patch");
+        assert_eq!(lookup(source.as_ref(), b"cg/ev/ev01.png"), b"pack");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// 资源叠层高于散盘层:同一文件散盘与 resources/ 都存在时读 resources/。
+    #[test]
+    fn resources_overlay_sits_above_loose() {
+        let root = temp_root("resources-vs-loose");
+        write_pack(&root.join("data.ypf"), &[(b"cgsys/x.png".as_slice(), b"pack")]);
+        std::fs::create_dir_all(root.join("data/cgsys")).unwrap();
+        std::fs::create_dir_all(root.join("data/ysbin")).unwrap();
+        std::fs::write(root.join("data/cgsys/x.png"), b"loose").unwrap();
+        std::fs::create_dir_all(root.join("data/resources/cgsys")).unwrap();
+        std::fs::write(root.join("data/resources/cgsys/x.png"), b"resources").unwrap();
+
+        let project = Project::discover(&root, None).unwrap();
+        let source = project.open_source().unwrap();
+        assert_eq!(lookup(source.as_ref(), b"cgsys/x.png"), b"resources");
         std::fs::remove_dir_all(&root).ok();
     }
 
