@@ -13,6 +13,28 @@ impl Vm {
     ///
     /// 复合赋值码在窗口 `slot` 高字节(语料实测 0..8;`tag>>24` 同源)。
     pub(super) fn op_let(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+        // 热路径:`@/$` 变量(标量或简单下标)+ 纯赋值 + 常量右值。
+        //
+        // 场景/UI 脚本每帧数十万次 `LET @x = 常量` / `LET @arr[i,j] = 常量`
+        // (按钮表清零、坐标循环);通用路径要先建 Evaluator 求 lvalue、
+        // 按旧式空间归一、再走一长串系统变量分支。这里直接写变量表:
+        // 类型声明与「未声明」错误仍由 `write_owned` 按同一规则处理,
+        // 复合赋值、复杂下标、旧式空间一律回退通用路径。
+        if (cmd.windows[0].rec.slot >> 8) == 0 {
+            if let Some(plan) = &cmd.windows[0].lvalue_plan {
+                let space = plan.var.space;
+                if matches!(space, crate::value::VarSpace::At | crate::value::VarSpace::Dollar)
+                    && plan.var.id >= self.sys_count
+                {
+                    if let Some(value) = &cmd.windows[1].const_value {
+                        if let Some(indices) = self.lvalue_indices_fast(plan) {
+                            self.store.write_owned(plan.var, &indices, value.clone())?;
+                            return Ok(StepOutcome::Continue);
+                        }
+                    }
+                }
+            }
+        }
         if cmd.windows.len() != 2 {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
@@ -386,6 +408,44 @@ impl Vm {
     ///
     /// 声明窗口 = 变量引用(数组时末条 `0x29` 前是各维长度);
     /// 初始值窗口 = 表达式(缺省 = 类型零值,手册「初期値を省略した場合０」)。
+    /// `lvalue_plan` 的下标快速求值:只接受常量、普通 `@` 变量与
+    /// `var±/*&|^const`,且变量已声明为整数;任何不确定形态返回 `None`,
+    /// 由通用求值器按原语义处理(含错误诊断)。
+    fn lvalue_indices_fast(
+        &self,
+        plan: &crate::expr::LValuePlan,
+    ) -> Option<smallvec::SmallVec<[i64; 4]>> {
+        let mut indices: smallvec::SmallVec<[i64; 4]> = smallvec::SmallVec::new();
+        for expr in &plan.indices {
+            let value = match *expr {
+                crate::expr::IndexExpr::Const(v) => v,
+                crate::expr::IndexExpr::Var(var) => {
+                    if var.space != crate::value::VarSpace::At || var.id < self.sys_count {
+                        return None;
+                    }
+                    self.store.scalar_int(var)?
+                }
+                crate::expr::IndexExpr::VarOpConst { var, op, value } => {
+                    if var.space != crate::value::VarSpace::At || var.id < self.sys_count {
+                        return None;
+                    }
+                    let lhs = self.store.scalar_int(var)?;
+                    match op {
+                        0x2b => lhs.wrapping_add(value),
+                        0x2d => lhs.wrapping_sub(value),
+                        0x2a => lhs.wrapping_mul(value),
+                        0x41 => lhs & value,
+                        0x4f => lhs | value,
+                        0x5e => lhs ^ value,
+                        _ => return None,
+                    }
+                }
+            };
+            indices.push(value);
+        }
+        Some(indices)
+    }
+
     pub(super) fn op_declare(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Err(windows_error(cmd, "声明命令缺少变量窗口").into());
@@ -396,6 +456,22 @@ impl Vm {
             "STR" | "S_STR" => ElemType::Str,
             _ => unreachable!(),
         };
+        // 热路径:标量声明 + 常量初值(或空初值)。逐帧上万次
+        // `INT @x = 常量` 不必求 lvalue/维数;字符串数组引用等形态
+        // (右值非常量)仍走通用路径。
+        if let Some(plan) = &cmd.windows[0].lvalue_plan {
+            let init = match cmd.windows.get(1) {
+                None => Some(ty.default_value()),
+                Some(w) if w.payload.is_empty() => Some(ty.default_value()),
+                Some(w) => w.const_value.clone(),
+            };
+            if plan.indices.is_empty() {
+                if let Some(init) = init {
+                    self.store.reset_declared(plan.var, ty, &[], &init);
+                    return Ok(StepOutcome::Continue);
+                }
+            }
+        }
         let target = self.decl_target(st, &cmd.windows[0])?;
         let dims: smallvec::SmallVec<[usize; 8]> =
             target.iter().map(|&d| d.max(0) as usize).collect();

@@ -419,6 +419,13 @@ pub struct GfxState {
     /// 每个快照的最新读者,不再重扫整份日志。小内联数组(单链通常 1~2 个
     /// 读者)避免逐字建 `BTreeMap` 节点。
     ///
+    /// 本帧被 `CGEND` 删除、但日志裁剪还没做的层(帧末一次性裁剪)。
+    ///
+    /// 单帧上千次 `CGEND`(菜单解构)时,逐次对 image_log/copy_log 做
+    /// 不动点裁剪是 O(层数 × 日志);把同一帧的删除合并成一次裁剪,
+    /// 语义不变(日志只被命令时刻之后的 frame() 消费),开销从
+    /// 上千次扫描降到一次。
+    pending_removed: rustc_hash::FxHashSet<LayerId>,
     /// `image_target_counts` / `copy_dest_counts`:`目标层 → 项数`。用于两个
     /// 热路径的 O(1) 早退 —— 目标层根本没有加工项时,`prune_rebound_image_ops`
     /// 不必扫日志;`CGEND` 删层时 `prune_copy_log` 不必先全扫一遍找命中。
@@ -812,6 +819,7 @@ impl GfxState {
             text_draws: BTreeMap::new(),
             text_draws_rev: 0,
             text_draws_cache: std::cell::RefCell::new(None),
+            pending_removed: rustc_hash::FxHashSet::default(),
             glyph_chains: BTreeMap::new(),
             copy_log: Vec::new(),
             image_log: Vec::new(),
@@ -1403,6 +1411,7 @@ impl GfxState {
             }
             VmEvent::FrameEnd { frame } => {
                 self.frame = *frame;
+                self.flush_pending_removals();
             }
             VmEvent::Text { frame, id, bytes } => {
                 self.frame = *frame;
@@ -4859,7 +4868,9 @@ impl GfxState {
             return;
         }
         let removed = self.remove_subtree(&parsed.path);
-        self.drop_ops_for(&removed);
+        // 日志裁剪推迟到帧末(FrameEnd)一次完成;文本表必须命令时刻清,
+        // 因为后续 TEXT/CGACT 可能立刻复用同名层。
+        self.pending_removed.extend(removed.iter().cloned());
         // 文本层被删除 ⇒ 已提交字形/ `CGACT[TEXT]` 绘制项一并清(层表面消失)。
         // 只有确实删到了文本层才扫这两张表:`text_draws` 在演出期可达
         // 数百项,而绝大多数 `CGEND` 删的是精灵/按钮层,一个都命中不了。
@@ -7724,6 +7735,9 @@ impl GfxState {
     }
 
     fn insert_node(&mut self, path: &LayerId, layer: Layer) {
+        // 同帧「先 CGEND 再重建同名层」:删除已被重建取代,不能把新层的
+        // 日志项当成死层清掉。
+        self.pending_removed.remove(path);
         let parent = path::parent(path).filter(|p| !path::is_root(p));
         self.nodes.insert(
             path.clone(),
@@ -7766,14 +7780,26 @@ impl GfxState {
             // 需要重判过滤结果。
             self.invalidate_order(&parent);
         }
+        // `glyph_chains`/`layer_tail` 的回收合并到 `flush_pending_removals`
+        // (同一帧的删除并成一次 retain;删掉的层在帧内不会再被查询,
+        // 同名重建会先清自己的项)。
+        removed
+    }
+
+    /// 帧末统一裁剪本帧删除层留下的日志项与 CPU 账本。
+    fn flush_pending_removals(&mut self) {
+        if self.pending_removed.is_empty() {
+            return;
+        }
+        let removed = std::mem::take(&mut self.pending_removed);
+        self.drop_ops_for(&removed);
         self.glyph_chains.retain(|id, _| !removed.contains(id));
         // 被删图层的“最近加工”特征一并回收:否则按行/字创建唯一临时层的
         // 脚本会让这张表随会话线性增长(CPU 账本,不随 `CGEND` 收缩)。
         self.layer_tail.retain(|id, _| !removed.contains(id));
-        removed
     }
 
-    fn drop_ops_for(&mut self, removed: &BTreeSet<LayerId>) {
+    fn drop_ops_for(&mut self, removed: &rustc_hash::FxHashSet<LayerId>) {
         // 快照是独立纹理:源图层被删后,已完成的复制仍需留给后端物化。
         // 目标层被删时不能无条件丢掉复制项 —— 后续 copy 可能以它的快照
         // 为 `source_texture`(sprite 的 `sp.tmpA` 中转层),依赖闭包见
@@ -10653,6 +10679,36 @@ mod snapshot_index_tests {
             resize_base: None,
             status: OpStatus::Executable,
         }
+    }
+
+    #[test]
+    fn cgend_prunes_logs_once_at_frame_end() {
+        let mut state = state();
+        let path = LayerId::new(b"tmp".to_vec());
+        state.create_image(&path, TextureRef::SolidBlack1x1, None);
+        state.push_image_log(snapshot_image_op(10, &path, CopyId(9)));
+        assert_eq!(state.image_log.len(), 1);
+
+        // 删除只登记,日志留到帧末统一裁剪(单帧上千次 CGEND 的关键)。
+        let removed = state.remove_subtree(&path);
+        state.pending_removed.extend(removed.iter().cloned());
+        assert_eq!(state.image_log.len(), 1, "命令时刻不裁剪日志");
+        state.on_event(&yu_rt::event::VmEvent::FrameEnd { frame: 11 });
+        assert!(state.image_log.is_empty(), "FrameEnd 一次裁剪本帧所有删除");
+    }
+
+    #[test]
+    fn recreated_layer_is_not_pruned_by_pending_removal() {
+        let mut state = state();
+        let path = LayerId::new(b"tmp".to_vec());
+        state.create_image(&path, TextureRef::SolidBlack1x1, None);
+        let removed = state.remove_subtree(&path);
+        state.pending_removed.extend(removed.iter().cloned());
+        // 同帧重建同名层:删除被取代,新层的日志不能被帧末误删。
+        state.create_image(&path, TextureRef::SolidBlack1x1, None);
+        state.push_image_log(snapshot_image_op(20, &path, CopyId(19)));
+        state.on_event(&yu_rt::event::VmEvent::FrameEnd { frame: 21 });
+        assert_eq!(state.image_log.len(), 1, "重建层的加工项必须保留");
     }
 
     #[test]

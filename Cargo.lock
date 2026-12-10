@@ -1868,6 +1868,7 @@ dependencies = [
  "yu-backend-wgpu",
  "yu-engine",
  "yu-horizon",
+ "yu-json",
  "yu-render-core",
  "yu-rt",
  "yu-sound",

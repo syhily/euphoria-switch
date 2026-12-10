@@ -14,6 +14,7 @@ log = "0.4"
 yu-engine = { path = "../../yu-engine" }
 yu-rt = { path = "../../yu-rt" }
 yu-render-core = { path = "../../yu-render/core" }
+yu-json = { path = "../../yu-json" }
 yu-backend-wgpu = { path = "../../yu-render/wgpu" }
 raw-window-handle = "0.6"
 wgpu = "27.0.1"
@@ -29,6 +30,11 @@ path = "src/main.rs"
 [[bin]]
 name = "euphoria-smoke"
 path = "src/bin/smoke.rs"
+required-features = ["desktop-smoke"]
+
+[[bin]]
+name = "euphoria-perf"
+path = "src/bin/perf.rs"
 required-features = ["desktop-smoke"]
 
 [lib]

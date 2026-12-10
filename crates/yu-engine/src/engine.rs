@@ -1500,6 +1500,12 @@ impl Engine {
         self.renderer.backend_name()
     }
 
+    /// 当前是否有影片占用画面(`MOVIE` 播放中)。宿主/探针用它确认影片路径
+    /// 是否真的被走到(`movie_backend_active` 只回答后端口味)。
+    pub fn movie_active(&self) -> bool {
+        self.vm.as_ref().is_some_and(|vm| vm.movie_mode())
+    }
+
     /// 当前实际生效的影片后端标签(`builtin` / `external` / `none`)。
     ///
     /// `movie_backend=auto` 的最终选择要到第一次 `MOVIE[FILE]` 的 `open`

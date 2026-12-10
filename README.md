@@ -136,6 +136,40 @@ cargo test -p yu-translate --lib --locked
 cargo test -p yu-host-switch --lib --locked
 ```
 
+## Performance smoke suite
+
+`euphoria-perf` drives the real data through the main screens with the same
+page-entry labels the host uses (title, dialogue, settings, save/load, log,
+quick save/load, CG gallery, hover, idle) and records per-frame `tick/render/
+commands/layers/ops/build/preload` numbers plus a state audit after each
+phase.
+
+```bash
+cargo build --profile fast -p yu-host-switch --bin euphoria-perf
+./target/fast/euphoria-perf game                     # all regular scenarios
+./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
+./target/fast/euphoria-perf game --scenario menu-config --shots
+./target/fast/euphoria-perf game --vm-profile        # per-command cost for page entries
+./target/fast/euphoria-perf game --save-baseline target/perf/baseline.json
+./target/fast/euphoria-perf game --baseline target/perf/baseline.json
+```
+
+- `--list` prints scenario names; `--scenario a,b` selects a subset.
+- `--vm-profile` enables per-command timing only around page-entry steps; it
+  inflates those steps' timings, so use it for attribution, not as a baseline.
+- `target/perf/report.json` holds per-step percentiles, the slowest frames with
+  their script position, VM profiles (with `--vm-profile`), audit state, and
+  findings. `--baseline` compares p50/p99 against a saved report (>25% counts
+  as a regression).
+- Findings are split into steady-state steps (`warn`) and one-shot page
+  transitions (`info`; `--strict` promotes them). Exit code defaults to failing
+  only on fatal diagnostics or state growth; use `--fail-on warn` for a strict
+  gate.
+- The desktop host uses the soft backend, so `render_ms` is CPU rasterization;
+  the portable numbers are `tick_ms`, `commands`, `layers`, `ops`, `build_ms`,
+  `preload_ms`, and the audit deltas. Audio counters need the hardware build.
+- Scenario saves go to `target/perf/save/<scenario>/` and are recreated per run.
+
 ## License
 
 GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party components retain their original licenses. Game and localization assets are not relicensed by this project.
