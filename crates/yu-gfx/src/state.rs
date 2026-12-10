@@ -7970,11 +7970,22 @@ impl GfxState {
                 .collect()
         };
         // 预先取 (z,seq,id) 键,排序比较期不再查 BTreeMap / 分配。
+        //
+        // **不参与绘制的叶子层直接不进绘制树**:`A=0` 的层无论纹理是什么
+        // 都对输出贡献为零(固定管线三个 MODE 的源项都带 `A`,见
+        // `soft/utils` 的 blend 方程),而游戏会把上万个空精灵工作缓冲
+        // (`SPL*n`,`A=0`、无子层)常驻在场景里。它们仍留在 `nodes`(脚本
+        // 的 CG/CGINFO/CGEND 照旧按路径命中),只是不再每帧进入排序与
+        // op 发射——真机上这一项就是「退出设置/存读档后卡死」的主因。
+        // 有子层的层不能跳:隐藏/透明的父层下面仍可能有可见层。
         let mut keyed: Vec<(i64, u64, LayerId)> = ids
             .into_iter()
-            .map(|id| {
-                let layer = &self.nodes[&id].layer;
-                (layer.z, layer.seq, id)
+            .filter_map(|id| {
+                let node = self.nodes.get(&id)?;
+                if !node.layer.is_group() && node.layer.alpha == 0 && node.children.is_empty() {
+                    return None;
+                }
+                Some((node.layer.z, node.layer.seq, id))
             })
             .collect();
         // `seq` 全局唯一 ⇒ 键全序,不稳定排序结果相同(发射顺序不变)。
@@ -8195,7 +8206,9 @@ impl GfxState {
                     stack.push((child.clone(), false));
                 }
             } else {
-                if node.layer.visible {
+                // A=0 的层不贡献像素:不进合成集合,否则上万条空精灵会
+                // 让 `active_layers` 与后端逐层同步按层数付费。
+                if node.layer.visible && node.layer.alpha != 0 {
                     out.insert(id.clone());
                 }
                 for child in &node.children {
@@ -8350,7 +8363,7 @@ impl GfxState {
                     // `SIZE2` 加工)整层不上屏 ⇒ 立绘眨眼/换表情闪空白。
                     let has_surface =
                         !matches!(node.layer.texture, TextureRef::None) || produced.contains(&id);
-                    if node.layer.visible && has_surface {
+                    if node.layer.visible && has_surface && node.layer.alpha != 0 {
                         out.push(self.op_for_layer(&node.layer, cache));
                     }
                 }
