@@ -2,9 +2,16 @@
 """merge_lib: 机翻/真人译文对比合并的共用库。
 
 数据布局:
-  patch/translate/text.jsonl          机翻(游戏使用, 应用目标)
-  patch/translate/text.jp.jsonl       日文原文
-  patch/translate/text.human.jsonl    真人翻译(参考)
+  patch/translate/characters|choices|literals/
+      <group>.jsonl            机翻(游戏使用, 应用目标)
+      <group>.jp.jsonl         日文原文
+      <group>.human.jsonl      真人翻译(参考)
+  patch/translate/scenes/
+      s<sid>.jsonl             场景机翻(游戏使用, 应用目标)
+      s<sid>.jp.jsonl          日文原文
+      s<sid>.human.jsonl       真人翻译(参考)
+      由 tools/split_scenes.py 从合并 text*.jsonl 拆分生成
+  patch/translate/metadata.json     打包 schema 与计数
   target/review/merge/decisions/s*.jsonl   每场景决策: {"key":..., "text":...}
   target/review/merge/progress.tsv         场景进度
 """
@@ -16,9 +23,13 @@ import unicodedata
 
 ROOT = os.path.dirname(os.path.abspath(__file__)) + "/.."
 TRANSLATE_DIR = ROOT
+SCENES_DIR = os.path.join(TRANSLATE_DIR, "scenes")
+GROUPS = ("characters", "choices", "literals")
 MERGE_DIR = os.path.join(ROOT, "..", "..", "target", "review", "merge")
 DECISIONS_DIR = os.path.join(MERGE_DIR, "decisions")
 PROGRESS_TSV = os.path.join(MERGE_DIR, "progress.tsv")
+
+SCENE_RE = re.compile(r"s(\d+)\.jsonl")
 
 KANA_RE = re.compile("[ぁ-ゖァ-ヺー\u31F0-\u31FF\u30FC]")
 # 可折叠为 —— 的横线(规整用)
@@ -40,11 +51,66 @@ def load_jsonl(path):
     return data
 
 
+# ---------------------------------------------------------------- 场景/分组 I/O
+
+
+def group_path(group, suffix=""):
+    """分组成员文件: characters/characters.jsonl 之类。"""
+    return os.path.join(TRANSLATE_DIR, group, f"{group}{suffix}.jsonl")
+
+
+def scene_path(sid, suffix=""):
+    return os.path.join(SCENES_DIR, f"s{sid}{suffix}.jsonl")
+
+
+def scene_sids():
+    """scenes/ 下存在的场景号集合(以无后缀机翻文件为准)。"""
+    out = set()
+    for name in os.listdir(SCENES_DIR):
+        m = SCENE_RE.fullmatch(name)
+        if m:
+            out.add(int(m.group(1)))
+    return out
+
+
+def load_group_triple(group):
+    """载入一个分组目录的 (机翻, 日文, 真人) 三元组条目列表。"""
+    return tuple(
+        load_jsonl(group_path(group, suffix)) for suffix in ("", ".jp", ".human")
+    )
+
+
+def load_text_entries():
+    """按场景号数值序载入全部场景机翻条目(拆分前 text.jsonl 的等价物)。"""
+    entries = []
+    for sid in sorted(scene_sids()):
+        entries.extend(load_jsonl(scene_path(sid)))
+    return entries
+
+
+def load_text_jp():
+    """全部场景日文原文, key -> japanese。"""
+    out = {}
+    for sid in sorted(scene_sids()):
+        for o in load_jsonl(scene_path(sid, ".jp")):
+            out[o["key"]] = o.get("japanese", "")
+    return out
+
+
 def load_triple(prefix="text"):
-    mt = load_jsonl(os.path.join(TRANSLATE_DIR, f"{prefix}.jsonl"))
-    jp = load_jsonl(os.path.join(TRANSLATE_DIR, f"{prefix}.jp.jsonl"))
-    hu = load_jsonl(os.path.join(TRANSLATE_DIR, f"{prefix}.human.jsonl"))
-    return mt, jp, hu
+    """兼容旧调用: text 前缀读场景目录, 其余按分组目录读。
+
+    返回 (机翻条目, 日文条目, 真人条目)。
+    """
+    if prefix == "text":
+        return (
+            load_text_entries(),
+            [o for sid in sorted(scene_sids())
+             for o in load_jsonl(scene_path(sid, ".jp"))],
+            [o for sid in sorted(scene_sids())
+             for o in load_jsonl(scene_path(sid, ".human"))],
+        )
+    return load_group_triple(prefix)
 
 
 def gbk_ok(s):

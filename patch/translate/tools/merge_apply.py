@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""merge_apply: 把 target/review/merge/decisions/s*.jsonl 应用到 text.jsonl。
+"""merge_apply: 把 target/review/merge/decisions/s*.jsonl 应用到 scenes/s<sid>.jsonl。
 
 用法:
   python3 tools/merge_apply.py            # 应用全部决策
@@ -24,15 +24,6 @@ def main():
         print(__doc__)
         return 1
 
-    path = os.path.join(lib.TRANSLATE_DIR, "text.jsonl")
-    with open(path, encoding="utf-8") as f:
-        entries = [json.loads(l) for l in f if l.strip()]
-
-    jp = {
-        o["key"]: o.get("japanese", "")
-        for o in lib.load_jsonl(os.path.join(lib.TRANSLATE_DIR, "text.jp.jsonl"))
-    }
-
     dec_sids = []
     if os.path.isdir(lib.DECISIONS_DIR):
         for name in os.listdir(lib.DECISIONS_DIR):
@@ -50,13 +41,14 @@ def main():
                 return 2
             dec_map[key] = (sid, o)
 
-    known = {o["key"]: o for o in entries}
     applied = 0
     noop = 0
     errors = []
+    touched = {}  # sid -> 改过的场景条目
     for key, (sid, o) in sorted(dec_map.items(), key=lambda x: x[1][0]):
-        if key not in known:
-            errors.append(f"{key}: 不在 text.jsonl 中")
+        path = lib.scene_path(sid)
+        if not os.path.exists(path):
+            errors.append(f"{key}: 场景文件缺失 {path}")
             continue
         text = o.get("text", "")
         if not text.strip():
@@ -66,11 +58,16 @@ def main():
         if problems:
             errors.append(f"{key}: {', '.join(problems)}")
             continue
-        cur = known[key].get("translation", "")
-        if fixed == cur:
+        if sid not in touched:
+            touched[sid] = lib.load_jsonl(path)
+        hit = next((e for e in touched[sid] if e["key"] == key), None)
+        if hit is None:
+            errors.append(f"{key}: 不在 s{sid}.jsonl 中")
+            continue
+        if fixed == hit.get("translation", ""):
             noop += 1
             continue
-        known[key]["translation"] = fixed
+        hit["translation"] = fixed
         applied += 1
 
     if errors:
@@ -79,27 +76,31 @@ def main():
             print("  " + e)
         return 3
 
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        for o in entries:
-            f.write(json.dumps(o, ensure_ascii=False) + "\n")
-    os.replace(tmp, path)
+    for sid, entries in sorted(touched.items()):
+        path = lib.scene_path(sid)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            for e in entries:
+                f.write(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n")
+        os.replace(tmp, path)
 
     # 重复句一致性: 与决策键同日文的兄弟 key, 译文是否保持一致
+    jp = lib.load_text_jp()
     jp_to_keys = {}
     for key, j in jp.items():
         if j:
             jp_to_keys.setdefault(j, []).append(key)
+    known = {e["key"]: e.get("translation", "") for e in lib.load_text_entries()}
     warn = []
     for dkey in dec_map:
         j = jp.get(dkey, "")
         if not j:
             continue
-        a = known[dkey]["translation"]
+        a = known.get(dkey, "")
         for skey in jp_to_keys.get(j, []):
             if skey == dkey:
                 continue
-            b = known[skey]["translation"]
+            b = known.get(skey, "")
             if a != b:
                 warn.append((j[:40], dkey, a[:40], skey, b[:40]))
 

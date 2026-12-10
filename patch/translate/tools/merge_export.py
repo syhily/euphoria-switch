@@ -6,6 +6,7 @@
   python3 tools/merge_export.py 138 170        # 区间(含端点)
   python3 tools/merge_export.py --todo         # 只导未完成的
 输出: target/review/merge/review/s{sid}.txt
+数据源: scenes/s<sid>{,.jp,.human}.jsonl
 """
 
 import os
@@ -15,17 +16,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import merge_lib as lib
 
 
-def export_scene(sid, mt_by_sid, jp_by_sid, hu_by_sid, out_dir):
-    mt_list = mt_by_sid.get(sid, [])
-    if not mt_list:
+def export_scene(sid, out_dir):
+    path = lib.scene_path(sid)
+    if not os.path.exists(path):
         return False
+    mt_list = lib.load_jsonl(path)
+    jp_map = {o["key"]: o.get("japanese", "") for o in lib.load_jsonl(lib.scene_path(sid, ".jp"))}
+    hu_map = {o["key"]: o.get("human", "") for o in lib.load_jsonl(lib.scene_path(sid, ".human"))}
+
     lines = []
     lines.append(f"######## scene s{sid} ({len(mt_list)} keys) ########")
     for o in mt_list:
         k = o["key"]
-        j = jp_by_sid.get(sid, {}).get(k, "")
+        j = jp_map.get(k, "")
         m = o.get("translation", "")
-        h = hu_by_sid.get(sid, {}).get(k, "")
+        h = hu_map.get(k, "")
         lines.append(f"--- {k} line={o['line']} ---")
         lines.append(f"JP: {j}")
         if h == m:
@@ -36,8 +41,8 @@ def export_scene(sid, mt_by_sid, jp_by_sid, hu_by_sid, out_dir):
         else:
             lines.append(f"MT: {m}")
             lines.append(f"HU: {h}")
-    path = os.path.join(out_dir, f"s{sid}.txt")
-    with open(path, "w", encoding="utf-8") as f:
+    out = os.path.join(out_dir, f"s{sid}.txt")
+    with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     return True
 
@@ -47,21 +52,7 @@ def main():
     out_dir = os.path.join(lib.MERGE_DIR, "review")
     os.makedirs(out_dir, exist_ok=True)
 
-    mt, jp, hu = lib.load_triple("text")
-
-    def by_sid(entries, field):
-        d = {}
-        for o in entries:
-            d.setdefault(o["script_id"], {})[o["key"]] = o.get(field, "")
-        return d
-
-    mt_by_sid = {}
-    for o in mt:
-        mt_by_sid.setdefault(o["script_id"], []).append(o)
-    jp_by_sid = by_sid(jp, "japanese")
-    hu_by_sid = by_sid(hu, "human")
-
-    all_sids = sorted(mt_by_sid)
+    all_sids = sorted(lib.scene_sids())
     done = lib.done_sids()
 
     sids = []
@@ -77,9 +68,8 @@ def main():
             return 1
         sids = [s for s in all_sids if lo <= s <= hi]
 
-    for sid in sids:
-        export_scene(sid, mt_by_sid, jp_by_sid, hu_by_sid, out_dir)
-    print(f"exported {len(sids)} scenes -> {out_dir}")
+    exported = sum(export_scene(sid, out_dir) for sid in sids)
+    print(f"exported {exported}/{len(sids)} scenes -> {out_dir}")
     return 0
 
 

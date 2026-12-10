@@ -3,15 +3,18 @@
 //! 源目录约定(`patch/translate/`):
 //!
 //! - `metadata.json`:完整 JSON 文档,提供 `schema` 与 `meta` 段;
-//! - `characters.jsonl` / `choices.jsonl` / `literals.jsonl` / `text.jsonl`:
-//!   每行一个 JSON 对象,`key` 在同一文件内唯一。
+//! - `characters/characters.jsonl`、`choices/choices.jsonl`、
+//!   `literals/literals.jsonl`:每行一个 JSON 对象,`key` 在同一文件内唯一;
+//! - `scenes/s<sid>.jsonl`:剧情按场景拆分(`<sid>` 为十进制场景号),按场景号
+//!   数值序拼接成运行时 `text` 数组。同目录的 `s<sid>.jp.jsonl`、
+//!   `s<sid>.human.jsonl` 是审校参考,打包时忽略;其余文件也一律忽略。
 //!
 //! 输出是单行紧凑 JSON:字段布局与运行时装载器约定一致,`schema` 必须为
 //! [`SCHEMA`],引擎按该值装载。
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use yu_json::{self as json, Value};
 
@@ -20,13 +23,14 @@ pub const SCHEMA: &str = "yuris-translate-1";
 
 const GROUPS: [&str; 3] = ["characters", "choices", "literals"];
 
-/// 各分组的条目数(与写入文件的一致)。
+/// 各分组的条目数与打包的场景数(与写入文件的一致)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     pub characters: usize,
     pub choices: usize,
     pub literals: usize,
     pub text: usize,
+    pub scenes: usize,
 }
 
 /// 读取 `input` 下的翻译源并写到 `output`。
@@ -45,7 +49,7 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
 
     let mut counts = Counts::default();
     for group in GROUPS {
-        let entries = load_entries(&input.join(format!("{group}.jsonl")))?;
+        let entries = load_entries(&input.join(group).join(format!("{group}.jsonl")))?;
         match group {
             "characters" => counts.characters = entries.len(),
             "choices" => counts.choices = entries.len(),
@@ -54,7 +58,14 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
         root.insert(group.to_owned(), Value::Array(entries));
     }
 
-    let text = load_entries(&input.join("text.jsonl"))?;
+    let scenes_dir = input.join("scenes");
+    let scene_files = scene_files(&scenes_dir)?;
+    counts.scenes = scene_files.len();
+    let mut text = Vec::new();
+    let mut keys = BTreeSet::new();
+    for path in &scene_files {
+        load_entries_into(path, &mut keys, &mut text)?;
+    }
     counts.text = text.len();
     root.insert("text".to_owned(), Value::Array(text));
 
@@ -68,6 +79,40 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     Ok(counts)
 }
 
+/// 列出 `scenes/` 下要打包的场景文件(`s<十进制>.jsonl`),按场景号数值序。
+/// `s<sid>.jp.jsonl`、`s<sid>.human.jsonl` 与其他文件一律忽略。
+fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let read = fs::read_dir(scenes_dir)
+        .map_err(|error| format!("读 {} 失败: {error}", scenes_dir.display()))?;
+    let mut files: Vec<(u32, PathBuf)> = Vec::new();
+    for entry in read {
+        let path = entry
+            .map_err(|error| format!("读 {} 失败: {error}", scenes_dir.display()))?
+            .path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Some(stem) = name.strip_suffix(".jsonl") else {
+            continue;
+        };
+        let Some(sid) = stem.strip_prefix('s') else {
+            continue;
+        };
+        if sid.is_empty() || !sid.bytes().all(|byte| byte.is_ascii_digit()) {
+            continue;
+        }
+        let sid: u32 = sid
+            .parse()
+            .map_err(|error| format!("{}: 场景号不合法: {error}", path.display()))?;
+        files.push((sid, path));
+    }
+    files.sort_by_key(|(sid, _)| *sid);
+    Ok(files.into_iter().map(|(_, path)| path).collect())
+}
+
 fn read_json(path: &Path) -> Result<Value, String> {
     let text =
         fs::read_to_string(path).map_err(|error| format!("读 {} 失败: {error}", path.display()))?;
@@ -75,10 +120,18 @@ fn read_json(path: &Path) -> Result<Value, String> {
 }
 
 fn load_entries(path: &Path) -> Result<Vec<Value>, String> {
+    let mut entries = Vec::new();
+    load_entries_into(path, &mut BTreeSet::new(), &mut entries)?;
+    Ok(entries)
+}
+
+fn load_entries_into(
+    path: &Path,
+    keys: &mut BTreeSet<String>,
+    entries: &mut Vec<Value>,
+) -> Result<(), String> {
     let text =
         fs::read_to_string(path).map_err(|error| format!("读 {} 失败: {error}", path.display()))?;
-    let mut entries = Vec::new();
-    let mut keys = BTreeSet::new();
     for (index, line) in text.lines().enumerate() {
         let line_number = index + 1;
         if line.trim().is_empty() {
@@ -106,7 +159,7 @@ fn load_entries(path: &Path) -> Result<Vec<Value>, String> {
         }
         entries.push(value);
     }
-    Ok(entries)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -116,37 +169,45 @@ mod tests {
     fn fixture(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("yu-translate-{}-{tag}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(dir.join("scenes")).unwrap();
         fs::write(
             dir.join("metadata.json"),
             r#"{"meta":{"text_codec":"cp932"},"schema":"yuris-translate-1"}"#,
         )
         .unwrap();
+        for group in GROUPS {
+            fs::create_dir_all(dir.join(group)).unwrap();
+        }
         fs::write(
-            dir.join("characters.jsonl"),
+            dir.join("characters/characters.jsonl"),
             "{\"key\":\"character:1\",\"display_translation\":\"惠辅\"}\n",
         )
         .unwrap();
+        fs::write(dir.join("choices/choices.jsonl"), "{\"key\":\"choice:1\",\"translation\":\"是\"}\n").unwrap();
         fs::write(
-            dir.join("choices.jsonl"),
-            "{\"key\":\"choice:1\",\"translation\":\"是\"}\n",
-        )
-        .unwrap();
-        fs::write(
-            dir.join("literals.jsonl"),
+            dir.join("literals/literals.jsonl"),
             "{\"key\":\"literal:1\",\"translation\":\"确认\"}\n",
         )
         .unwrap();
         fs::write(
-            dir.join("text.jsonl"),
-            "{\"key\":\"word:s1:pc1\",\"translation\":\"你好\"}\n{\"key\":\"word:s1:pc2\",\"translation\":\"再见\"}\n",
+            dir.join("scenes/s2.jsonl"),
+            "{\"key\":\"word:s2:pc1\",\"translation\":\"你好\"}\n",
         )
         .unwrap();
+        fs::write(
+            dir.join("scenes/s10.jsonl"),
+            "{\"key\":\"word:s10:pc1\",\"translation\":\"再见\"}\n",
+        )
+        .unwrap();
+        // 参考后缀与其他文件必须被忽略
+        fs::write(dir.join("scenes/s2.jp.jsonl"), "{\"key\":\"word:s2:pc1\",\"japanese\":\"こんにちは\"}\n").unwrap();
+        fs::write(dir.join("scenes/s2.human.jsonl"), "{\"key\":\"word:s2:pc1\",\"human\":\"你好\"}\n").unwrap();
+        fs::write(dir.join("scenes/notes.txt"), "not a scene\n").unwrap();
         dir
     }
 
     #[test]
-    fn packs_metadata_and_groups_into_one_line() {
+    fn packs_metadata_groups_and_ordered_scenes() {
         let input = fixture("ok");
         let output = input.join("out/translate.json");
         let counts = pack(&input, &output).unwrap();
@@ -156,7 +217,8 @@ mod tests {
                 characters: 1,
                 choices: 1,
                 literals: 1,
-                text: 2
+                text: 2,
+                scenes: 2
             }
         );
         let packed = fs::read_to_string(&output).unwrap();
@@ -167,20 +229,35 @@ mod tests {
             value.get("schema").unwrap().as_str(),
             Some("yuris-translate-1")
         );
-        assert_eq!(value.get("text").unwrap().as_array().unwrap().len(), 2);
+        let text = value.get("text").unwrap().as_array().unwrap();
+        assert_eq!(text.len(), 2);
+        // 场景号数值序: s2 在 s10 前, 参考文件未混入
+        assert_eq!(
+            text.iter().map(|e| e.get("key").unwrap().as_str().unwrap().to_owned()).collect::<Vec<_>>(),
+            ["word:s2:pc1", "word:s10:pc1"]
+        );
         let _ = fs::remove_dir_all(&input);
     }
 
     #[test]
-    fn rejects_duplicate_keys() {
+    fn rejects_duplicate_keys_across_scenes() {
         let input = fixture("dup");
         fs::write(
-            input.join("text.jsonl"),
-            "{\"key\":\"word:s1:pc1\",\"translation\":\"甲\"}\n{\"key\":\"word:s1:pc1\",\"translation\":\"乙\"}\n",
+            input.join("scenes/s11.jsonl"),
+            "{\"key\":\"word:s2:pc1\",\"translation\":\"甲\"}\n",
         )
         .unwrap();
         let error = pack(&input, &input.join("out/translate.json")).unwrap_err();
         assert!(error.contains("重复的 key"), "{error}");
+        let _ = fs::remove_dir_all(&input);
+    }
+
+    #[test]
+    fn rejects_missing_scenes_dir() {
+        let input = fixture("nosd");
+        fs::remove_dir_all(input.join("scenes")).unwrap();
+        let error = pack(&input, &input.join("out/translate.json")).unwrap_err();
+        assert!(error.contains("scenes"), "{error}");
         let _ = fs::remove_dir_all(&input);
     }
 

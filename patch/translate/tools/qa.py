@@ -25,10 +25,7 @@ def write_tsv(name, rows):
 
 
 def main():
-    jp = {
-        o["key"]: o.get("japanese", "")
-        for o in lib.load_jsonl(os.path.join(lib.TRANSLATE_DIR, "text.jp.jsonl"))
-    }
+    jp = lib.load_text_jp()
     mt, _, _ = lib.load_triple("text")
     issues, dup_groups = lib.check_entries(mt, jp, "translation")
 
@@ -74,23 +71,23 @@ def main():
 
     # 其他小文件快速检查
     small_summary = []
-    for prefix, field in (("choices", "translation"), ("literals", "translation")):
+    for prefix in lib.GROUPS:
         try:
-            entries = lib.load_jsonl(os.path.join(lib.TRANSLATE_DIR, f"{prefix}.jsonl"))
+            entries = lib.load_jsonl(lib.group_path(prefix))
         except FileNotFoundError:
             continue
         jpf = {
             o["key"]: o.get("japanese", "")
-            for o in lib.load_jsonl(os.path.join(lib.TRANSLATE_DIR, f"{prefix}.jp.jsonl"))
+            for o in lib.load_jsonl(lib.group_path(prefix, ".jp"))
         }
-        sissues, _ = lib.check_entries(entries, jpf, field)
+        sissues, _ = lib.check_entries(entries, jpf, "translation")
         small_summary.append((prefix, len(sissues)))
         for sev, key, rule, detail in sissues:
             counts[sev] = counts.get(sev, 0) + 1
         for sev, key, rule, detail in sissues:
             print(f"  {prefix} {sev} {key} {rule} {detail}")
 
-    chars = lib.load_jsonl(os.path.join(lib.TRANSLATE_DIR, "characters.jsonl"))
+    chars = lib.load_jsonl(lib.group_path("characters"))
     for o in chars:
         for field in ("display_translation", "name_translation"):
             t = o.get(field, "")

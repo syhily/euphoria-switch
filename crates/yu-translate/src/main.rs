@@ -5,7 +5,9 @@ use std::path::PathBuf;
 const USAGE: &str = "\
 用法: pack-translation [--input <目录>] [--output <文件>]
 
-默认输入 patch/translate,默认输出 target/translate/translate.json。";
+默认输入 patch/translate,默认输出 target/translate/translate.json。
+输入布局: metadata.json + <group>/<group>.jsonl + scenes/s<场景号>.jsonl
+(scenes/ 下的 *.jp.jsonl、*.human.jsonl 为审校参考, 打包时忽略)。";
 
 fn main() {
     if let Err(error) = run() {
@@ -32,12 +34,13 @@ fn run() -> Result<(), String> {
 
     let counts = yu_translate::pack(&input, &output)?;
     println!(
-        "wrote {} (characters={} choices={} literals={} text={})",
+        "wrote {} (characters={} choices={} literals={} text={} scenes={})",
         output.display(),
         counts.characters,
         counts.choices,
         counts.literals,
-        counts.text
+        counts.text,
+        counts.scenes
     );
     Ok(())
 }

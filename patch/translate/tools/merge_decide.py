@@ -9,10 +9,9 @@
 
 每行一条决策(key 与文本之间用制表符分隔), 空行跳过。
 写入前用 merge_lib.normalize 规整文本; 出现无法自动修复的问题时整批拒绝并报错,
-避免污染决策文件。key 必须存在于 text.jp.jsonl, 文本为空则视为拒绝该决策。
+避免污染决策文件。key 必须存在于 scenes/*.jp.jsonl, 文本为空则视为拒绝该决策。
 """
 
-import json
 import os
 import sys
 
@@ -21,14 +20,7 @@ import merge_lib as lib
 
 
 def load_jp_keys():
-    keys = set()
-    with open(os.path.join(lib.TRANSLATE_DIR, "text.jp.jsonl"), encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            keys.add(json.loads(line)["key"])
-    return keys
+    return set(lib.load_text_jp())
 
 
 def main():
@@ -59,7 +51,7 @@ def main():
             continue
         seen.add(key)
         if key not in jp_keys:
-            errors.append(f"L{lineno}: {key} 不存在于 text.jp.jsonl")
+            errors.append(f"L{lineno}: {key} 不存在于 scenes/*.jp.jsonl")
             continue
         fixed, problems, notes = lib.normalize(text)
         if problems:
