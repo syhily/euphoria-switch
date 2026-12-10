@@ -22,7 +22,7 @@
 {"codec": "cp932", "key": "word:s416:pc69", "line": 21, "pc": 69, "script_id": 416, "source": "word", "translation": "想尽快下山，呼叫救援。", "unit": 21}
 {"codec": "cp932", "key": "word:s416:pc71", "line": 22, "pc": 71, "script_id": 416, "source": "word", "translation": "惠辅：“走吧。”", "unit": 22}
 {"codec": "cp932", "key": "word:s416:pc77", "line": 23, "pc": 77, "script_id": 416, "source": "word", "translation": "叶：“嗯。”", "unit": 23}
-{"codec": "cp932", "key": "word:s416:pc83", "line": 24, "pc": 83, "script_id": 416, "source": "word", "translation": "两人商量之后，决定一路留下标记。", "unit": 24}
+{"codec": "cp932", "key": "word:s416:pc83", "line": 24, "pc": 83, "script_id": 416, "source": "word", "translation": "两人商量之后，决定一路留下记号。", "unit": 24}
 {"codec": "cp932", "key": "word:s416:pc85", "line": 25, "pc": 85, "script_id": 416, "source": "word", "translation": "把叶的手帕和我的手帕撕成细条，", "unit": 25}
 {"codec": "cp932", "key": "word:s416:pc87", "line": 25, "pc": 87, "script_id": 416, "source": "word", "translation": "做出了好几条丝带似的布条。", "unit": 26}
 {"codec": "cp932", "key": "word:s416:pc89", "line": 26, "pc": 89, "script_id": 416, "source": "word", "translation": "沿着森林倾斜的地面，小心翼翼地下行。", "unit": 27}
@@ -37,7 +37,7 @@
 {"codec": "cp932", "key": "word:s416:pc121", "line": 35, "pc": 121, "script_id": 416, "source": "word", "translation": "树木之间，巨大的混凝土建筑的轮廓开始若隐若现。", "unit": 36}
 {"codec": "cp932", "key": "word:s416:pc123", "line": 36, "pc": 123, "script_id": 416, "source": "word", "translation": "惠辅：“里面也许有人，走吧！”", "unit": 37}
 {"codec": "cp932", "key": "word:s416:pc129", "line": 37, "pc": 129, "script_id": 416, "source": "word", "translation": "叶：“嗯、嗯！”", "unit": 38}
-{"codec": "cp932", "key": "word:s416:pc135", "line": 38, "pc": 135, "script_id": 416, "source": "word", "translation": "从山坡下来，落在建筑的后侧。", "unit": 39}
+{"codec": "cp932", "key": "word:s416:pc135", "line": 38, "pc": 135, "script_id": 416, "source": "word", "translation": "从山坡下来，来到建筑背后。", "unit": 39}
 {"codec": "cp932", "key": "word:s416:pc138", "line": 39, "pc": 138, "script_id": 416, "source": "word", "translation": "脚下传来踩实的泥土触感。", "unit": 40}
 {"codec": "cp932", "key": "word:s416:pc140", "line": 39, "pc": 140, "script_id": 416, "source": "word", "translation": "仰望眼前耸立的巨大建筑。", "unit": 41}
 {"codec": "cp932", "key": "word:s416:pc143", "line": 40, "pc": 143, "script_id": 416, "source": "word", "translation": "熟悉的建筑就在那里。", "unit": 42}
@@ -55,13 +55,13 @@
 {"codec": "cp932", "key": "word:s416:pc167", "line": 51, "pc": 167, "script_id": 416, "source": "word", "translation": "宿舍里肯定有人在。老师也好、住校生也好、同学也好、朋友也好！！", "unit": 54}
 {"codec": "cp932", "key": "word:s416:pc169", "line": 52, "pc": 169, "script_id": 416, "source": "word", "translation": "得救了……我们得救了！已经没事了。这样一来老师和白夜同学也能得救！！", "unit": 55}
 {"codec": "cp932", "key": "word:s416:pc171", "line": 53, "pc": 171, "script_id": 416, "source": "word", "translation": "太好了。真的太好了！！", "unit": 56}
-{"codec": "cp932", "key": "word:s416:pc173", "line": 54, "pc": 173, "script_id": 416, "source": "word", "translation": "不去出入口了，改从后侧的小路走向宿舍。", "unit": 57}
+{"codec": "cp932", "key": "word:s416:pc173", "line": 54, "pc": 173, "script_id": 416, "source": "word", "translation": "不去出入口了，改走小路去宿舍。", "unit": 57}
 {"codec": "cp932", "key": "word:s416:pc176", "line": 55, "pc": 176, "script_id": 416, "source": "word", "translation": "沿着小路一路跑上去。虽然疲惫，脚步却很轻快。", "unit": 58}
 {"codec": "cp932", "key": "word:s416:pc178", "line": 55, "pc": 178, "script_id": 416, "source": "word", "translation": "仰望头顶铺开的夜空。", "unit": 59}
 {"codec": "cp932", "key": "word:s416:pc180", "line": 56, "pc": 180, "script_id": 416, "source": "word", "translation": "啊，是星星。真漂亮啊……", "unit": 60}
 {"codec": "cp932", "key": "word:s416:pc182", "line": 57, "pc": 182, "script_id": 416, "source": "word", "translation": "问题堆积如山。但只要活着就总有办法。", "unit": 61}
 {"codec": "cp932", "key": "word:s416:pc184", "line": 57, "pc": 184, "script_id": 416, "source": "word", "translation": "没错，只要活着，就什么都做得到。", "unit": 62}
-{"codec": "cp932", "key": "word:s416:pc186", "line": 58, "pc": 186, "script_id": 416, "source": "word", "translation": "铺满整个天空的星辰，和握在手中的叶的手心的温度，", "unit": 63}
+{"codec": "cp932", "key": "word:s416:pc186", "line": 58, "pc": 186, "script_id": 416, "source": "word", "translation": "铺满整个天空的星辰，和叶手心传来的暖意，", "unit": 63}
 {"codec": "cp932", "key": "word:s416:pc188", "line": 58, "pc": 188, "script_id": 416, "source": "word", "translation": "鼓舞着我。", "unit": 64}
 {"codec": "cp932", "key": "word:s416:pc190", "line": 59, "pc": 190, "script_id": 416, "source": "word", "translation": "和合欢的关系也好，我在那座设施里做过的事也好，一定", "unit": 65}
 {"codec": "cp932", "key": "word:s416:pc192", "line": 59, "pc": 192, "script_id": 416, "source": "word", "translation": "会有办法的。我会想办法解决。", "unit": 66}

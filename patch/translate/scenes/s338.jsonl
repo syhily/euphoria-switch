@@ -27,9 +27,9 @@
 {"codec": "cp932", "key": "word:s338:pc122", "line": 21, "pc": 122, "script_id": 338, "source": "word", "translation": "菜月：“不行哦，帆刈同学。不能说这种话。”", "unit": 26}
 {"codec": "cp932", "key": "word:s338:pc128", "line": 22, "pc": 128, "script_id": 338, "source": "word", "translation": "叶：“可是，老师……！”", "unit": 27}
 {"codec": "cp932", "key": "word:s338:pc134", "line": 23, "pc": 134, "script_id": 338, "source": "word", "translation": "菜月：“高远君，强迫莳羽同学承担，我也反对。", "unit": 28}
-{"codec": "cp932", "key": "word:s338:pc136", "line": 23, "pc": 136, "script_id": 338, "source": "word", "translation": "但换成帆刈同学的话，她会抗拒吧，所以……”", "unit": 29}
+{"codec": "cp932", "key": "word:s338:pc136", "line": 23, "pc": 136, "script_id": 338, "source": "word", "translation": "但换成帆刈同学的话，你会有抵触吧，所以……”", "unit": 29}
 {"codec": "cp932", "key": "word:s338:pc138", "line": 24, "pc": 138, "script_id": 338, "source": "word", "translation": "惠辅：“等一下，你们两个！”", "unit": 30}
-{"codec": "cp932", "key": "word:s338:pc140", "line": 25, "pc": 140, "script_id": 338, "source": "word", "translation": "我忍不住出了声。她们俩是懂了才这么说的吗？不，是懂了才说的。正因如此才难办。", "unit": 31}
+{"codec": "cp932", "key": "word:s338:pc140", "line": 25, "pc": 140, "script_id": 338, "source": "word", "translation": "我忍不住出了声。她们俩是懂了才这么说的吗？不，是懂了才说的。正因如此才更恶劣。", "unit": 31}
 {"codec": "cp932", "key": "word:s338:pc142", "line": 26, "pc": 142, "script_id": 338, "source": "word", "translation": "惠辅：“希望你们对我的选择什么也不要说……因为这是该由我来决定的事……”", "unit": 32}
 {"codec": "cp932", "key": "word:s338:pc151", "line": 27, "pc": 151, "script_id": 338, "source": "word", "translation": "凛音：“你是打算就这样，独自背负起", "unit": 33}
 {"codec": "cp932", "key": "word:s338:pc153", "line": 27, "pc": 153, "script_id": 338, "source": "word", "translation": "自己做出了伤害他人的选择——这个事实吗。”", "unit": 34}
@@ -42,7 +42,7 @@
 {"codec": "cp932", "key": "word:s338:pc191", "line": 32, "pc": 191, "script_id": 338, "source": "word", "translation": "理由。", "unit": 41}
 {"codec": "cp932", "key": "word:s338:pc193", "line": 33, "pc": 193, "script_id": 338, "source": "word", "translation": "你打算给莳羽灌输些什么。", "unit": 42}
 {"codec": "cp932", "key": "word:s338:pc195", "line": 34, "pc": 195, "script_id": 338, "source": "word", "translation": "惠辅：“……唔……”", "unit": 43}
-{"codec": "cp932", "key": "word:s338:pc197", "line": 35, "pc": 197, "script_id": 338, "source": "word", "translation": "别靠近。别靠近那个莳羽，那个虚弱的莳羽。", "unit": 44}
+{"codec": "cp932", "key": "word:s338:pc197", "line": 35, "pc": 197, "script_id": 338, "source": "word", "translation": "别靠近。别靠近那个莳羽，别靠近脆弱的莳羽。", "unit": 44}
 {"codec": "cp932", "key": "word:s338:pc200", "line": 36, "pc": 200, "script_id": 338, "source": "word", "translation": "惠辅：“梨香！！！”", "unit": 45}
 {"codec": "cp932", "key": "word:s338:pc206", "line": 37, "pc": 206, "script_id": 338, "source": "word", "translation": "梨香：“唔？！”", "unit": 46}
 {"codec": "cp932", "key": "word:s338:pc208", "line": 38, "pc": 208, "script_id": 338, "source": "word", "translation": "莳羽吃惊地抬起头。", "unit": 47}

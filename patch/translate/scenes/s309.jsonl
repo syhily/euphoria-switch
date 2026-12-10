@@ -23,7 +23,7 @@
 {"codec": "cp932", "key": "word:s309:pc64", "line": 20, "pc": 64, "script_id": 309, "source": "word", "translation": "时间就这样流逝着。", "unit": 22}
 {"codec": "cp932", "key": "word:s309:pc67", "line": 21, "pc": 67, "script_id": 309, "source": "word", "translation": "凛音：“……”", "unit": 23}
 {"codec": "cp932", "key": "word:s309:pc69", "line": 22, "pc": 69, "script_id": 309, "source": "word", "translation": "白夜同学的眼睛忽然毫无预兆地睁开了。", "unit": 24}
-{"codec": "cp932", "key": "word:s309:pc71", "line": 22, "pc": 71, "script_id": 309, "source": "word", "translation": "我维持着拥抱，低头望着白夜同学的脸。", "unit": 25}
+{"codec": "cp932", "key": "word:s309:pc71", "line": 22, "pc": 71, "script_id": 309, "source": "word", "translation": "我仍旧抱着她，低头望着白夜同学的脸。", "unit": 25}
 {"codec": "cp932", "key": "word:s309:pc79", "line": 23, "pc": 79, "script_id": 309, "source": "word", "translation": "惠辅：“……”", "unit": 26}
 {"codec": "cp932", "key": "word:s309:pc82", "line": 24, "pc": 82, "script_id": 309, "source": "word", "translation": "惠辅：“……对不起。”", "unit": 27}
 {"codec": "cp932", "key": "word:s309:pc84", "line": 25, "pc": 84, "script_id": 309, "source": "word", "translation": "我紧紧抱住白夜同学的身体。", "unit": 28}
@@ -48,9 +48,9 @@
 {"codec": "cp932", "key": "word:s309:pc135", "line": 40, "pc": 135, "script_id": 309, "source": "word", "translation": "等呼吸总算平复下来时，", "unit": 47}
 {"codec": "cp932", "key": "word:s309:pc137", "line": 40, "pc": 137, "script_id": 309, "source": "word", "translation": "我才松开了怀中紧抱的白夜同学。", "unit": 48}
 {"codec": "cp932", "key": "word:s309:pc139", "line": 41, "pc": 139, "script_id": 309, "source": "word", "translation": "平静下来之后，就觉得莫名地难为情……", "unit": 49}
-{"codec": "cp932", "key": "word:s309:pc141", "line": 41, "pc": 141, "script_id": 309, "source": "word", "translation": "什么只有自己在哭啦……", "unit": 50}
+{"codec": "cp932", "key": "word:s309:pc141", "line": 41, "pc": 141, "script_id": 309, "source": "word", "translation": "只有自己在哭什么的……", "unit": 50}
 {"codec": "cp932", "key": "word:s309:pc143", "line": 42, "pc": 143, "script_id": 309, "source": "word", "translation": "算了，无所谓。", "unit": 51}
-{"codec": "cp932", "key": "word:s309:pc145", "line": 42, "pc": 145, "script_id": 309, "source": "word", "translation": "总之，总算到了能好好说话的时候。", "unit": 52}
+{"codec": "cp932", "key": "word:s309:pc145", "line": 42, "pc": 145, "script_id": 309, "source": "word", "translation": "总之，总算能好好说话了。", "unit": 52}
 {"codec": "cp932", "key": "word:s309:pc147", "line": 43, "pc": 147, "script_id": 309, "source": "word", "translation": "惠辅：“白夜同学，我有话要说。”", "unit": 53}
 {"codec": "cp932", "key": "word:s309:pc149", "line": 44, "pc": 149, "script_id": 309, "source": "word", "translation": "我把今天早上的事简短地说明了一遍。", "unit": 54}
 {"codec": "cp932", "key": "word:s309:pc151", "line": 45, "pc": 151, "script_id": 309, "source": "word", "translation": "我在自己醒来的房间里发现了暗门，下去之后是一处洞窟。沿着洞窟前进，却走到了尽头。", "unit": 55}

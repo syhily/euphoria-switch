@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s392:pc3", "line": 1, "pc": 3, "script_id": 392, "source": "word", "translation": "一进VIP室，门就照广播说的那样立刻上了锁。", "unit": 0}
 {"codec": "cp932", "key": "word:s392:pc5", "line": 2, "pc": 5, "script_id": 392, "source": "word", "translation": "虽然隔着玻璃看过，大致的情形都知道，但只是看看和亲身体验完全是两回事。", "unit": 1}
 {"codec": "cp932", "key": "word:s392:pc7", "line": 3, "pc": 7, "script_id": 392, "source": "word", "translation": "真豪华。很像之前看的电视节目里介绍过的酒店房间。", "unit": 2}
-{"codec": "cp932", "key": "word:s392:pc9", "line": 4, "pc": 9, "script_id": 392, "source": "word", "translation": "以前在宿舍食堂的电视前漫不经心地看的时候，还以为这种房间跟自己一辈子无缘。", "unit": 3}
+{"codec": "cp932", "key": "word:s392:pc9", "line": 4, "pc": 9, "script_id": 392, "source": "word", "translation": "以前在宿舍食堂的电视前心不在焉地看着时，还以为这种房间和我一辈子无缘。", "unit": 3}
 {"codec": "cp932", "key": "word:s392:pc11", "line": 5, "pc": 11, "script_id": 392, "source": "word", "translation": "却万万没想到，竟然会在这种异常的状况下亲身体验。", "unit": 4}
 {"codec": "cp932", "key": "word:s392:pc13", "line": 6, "pc": 13, "script_id": 392, "source": "word", "translation": "和其他房间的样貌完全不同。", "unit": 5}
 {"codec": "cp932", "key": "word:s392:pc15", "line": 7, "pc": 15, "script_id": 392, "source": "word", "translation": "摆着一排古董风的高价家具，大概叫洛可可风之类的什么名堂，我完全搞不懂。", "unit": 6}
@@ -104,13 +104,13 @@
 {"codec": "cp932", "key": "word:s392:pc362", "line": 99, "pc": 362, "script_id": 392, "source": "word", "translation": "老师冷静的声音让我猛然惊醒。", "unit": 103}
 {"codec": "cp932", "key": "word:s392:pc364", "line": 100, "pc": 364, "script_id": 392, "source": "word", "translation": "惠辅：“确实……”", "unit": 104}
 {"codec": "cp932", "key": "word:s392:pc370", "line": 101, "pc": 370, "script_id": 392, "source": "word", "translation": "菜月：“你觉得这是怎么回事？”", "unit": 105}
-{"codec": "cp932", "key": "word:s392:pc372", "line": 102, "pc": 372, "script_id": 392, "source": "word", "translation": "惠辅：“……那个。”", "unit": 106}
+{"codec": "cp932", "key": "word:s392:pc372", "line": 102, "pc": 372, "script_id": 392, "source": "word", "translation": "惠辅：“……那是……”", "unit": 106}
 {"codec": "cp932", "key": "word:s392:pc374", "line": 103, "pc": 374, "script_id": 392, "source": "word", "translation": "手绕到脖子上。传来项圈冰凉的触感。", "unit": 107}
 {"codec": "cp932", "key": "word:s392:pc376", "line": 104, "pc": 376, "script_id": 392, "source": "word", "translation": "惠辅：“……请稍等一下……”", "unit": 108}
 {"codec": "cp932", "key": "word:s392:pc378", "line": 105, "pc": 378, "script_id": 392, "source": "word", "translation": "老师点了点头。", "unit": 109}
 {"codec": "cp932", "key": "word:s392:pc380", "line": 106, "pc": 380, "script_id": 392, "source": "word", "translation": "想着……想着……", "unit": 110}
 {"codec": "cp932", "key": "word:s392:pc382", "line": 106, "pc": 382, "script_id": 392, "source": "word", "translation": "说出了那个看起来最合理的理由。", "unit": 111}
-{"codec": "cp932", "key": "word:s392:pc384", "line": 107, "pc": 384, "script_id": 392, "source": "word", "translation": "惠辅：“意识操纵……”", "unit": 112}
+{"codec": "cp932", "key": "word:s392:pc384", "line": 107, "pc": 384, "script_id": 392, "source": "word", "translation": "惠辅：“意识操作……”", "unit": 112}
 {"codec": "cp932", "key": "word:s392:pc386", "line": 108, "pc": 386, "script_id": 392, "source": "word", "translation": "惠辅：“……项圈能把我们玩家的精神与体能转化成数值读取，‘声音’是这样说明的。”", "unit": 113}
 {"codec": "cp932", "key": "word:s392:pc388", "line": 109, "pc": 388, "script_id": 392, "source": "word", "translation": "惠辅：“那么，它能做到的就只有读取吗？问题就在这里。藏在项圈内侧的装置，也完全可能操纵我们的意识。”", "unit": 114}
 {"codec": "cp932", "key": "word:s392:pc390", "line": 110, "pc": 390, "script_id": 392, "source": "word", "translation": "惠辅：“至今为止，已经有好几件事不这样解释就说不通。”", "unit": 115}

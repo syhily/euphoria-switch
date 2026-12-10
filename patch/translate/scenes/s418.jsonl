@@ -6,10 +6,10 @@
 {"codec": "cp932", "key": "word:s418:pc13", "line": 5, "pc": 13, "script_id": 418, "source": "word", "translation": "这里是何处。现在是何时。", "unit": 5}
 {"codec": "cp932", "key": "word:s418:pc15", "line": 6, "pc": 15, "script_id": 418, "source": "word", "translation": "哪里是上。哪里是下。我在哪里。连自己都无法把握。是站着的吗？还是坐着？脚还在吗？手还在吗？不知道。但是要跑。只能跑。", "unit": 6}
 {"codec": "cp932", "key": "word:s418:pc17", "line": 7, "pc": 17, "script_id": 418, "source": "word", "translation": "在半空中挣扎。半规管错乱。直犯恶心。头脑旋转。世界旋转。重力在哪里。跑啊跑啊，这样哪里也到不了。毫无意义。", "unit": 7}
-{"codec": "cp932", "key": "word:s418:pc19", "line": 8, "pc": 19, "script_id": 418, "source": "word", "translation": "不快跑不行、不走不行，不然，我们就会■。被■。所以快点、快点，找到。找到奔跑的我。找到奔跑的地面，快点、快点、快点！", "unit": 8}
+{"codec": "cp932", "key": "word:s418:pc19", "line": 8, "pc": 19, "script_id": 418, "source": "word", "translation": "不快点跑不行、不去不行，不然，我们就会■。被■。所以快点、快点，找到。找到奔跑的我。找到奔跑的地面，快点、快点、快点！", "unit": 8}
 {"codec": "cp932", "key": "word:s418:pc21", "line": 9, "pc": 21, "script_id": 418, "source": "word", "translation": "脚触碰到了地面。", "unit": 9}
 {"codec": "cp932", "key": "word:s418:pc25", "line": 10, "pc": 25, "script_id": 418, "source": "word", "translation": "哈、哈、哈……", "unit": 10}
-{"codec": "cp932", "key": "word:s418:pc28", "line": 11, "pc": 28, "script_id": 418, "source": "word", "translation": "哈哈……哈啊、哈、哈啊……", "unit": 11}
+{"codec": "cp932", "key": "word:s418:pc28", "line": 11, "pc": 28, "script_id": 418, "source": "word", "translation": "哈、哈……哈啊、哈、哈啊……", "unit": 11}
 {"codec": "cp932", "key": "word:s418:pc31", "line": 12, "pc": 31, "script_id": 418, "source": "word", "translation": "哈……哈啊……！！", "unit": 12}
 {"codec": "cp932", "key": "word:s418:pc34", "line": 13, "pc": 34, "script_id": 418, "source": "word", "translation": "在奔跑。在昏暗的路上奔跑。", "unit": 13}
 {"codec": "cp932", "key": "word:s418:pc36", "line": 13, "pc": 36, "script_id": 418, "source": "word", "translation": "牵着谁的手在奔跑。", "unit": 14}
@@ -17,7 +17,7 @@
 {"codec": "cp932", "key": "word:s418:pc41", "line": 15, "pc": 41, "script_id": 418, "source": "word", "translation": "是被拽回去了吗？被拖回昏暗的地底，我还身处这么寒冷的地方吗？", "unit": 16}
 {"codec": "cp932", "key": "word:s418:pc43", "line": 16, "pc": 43, "script_id": 418, "source": "word", "translation": "不行。不能停下。", "unit": 17}
 {"codec": "cp932", "key": "word:s418:pc45", "line": 17, "pc": 45, "script_id": 418, "source": "word", "translation": "因为，有什么——", "unit": 18}
-{"codec": "cp932", "key": "word:s418:pc47", "line": 18, "pc": 47, "script_id": 418, "source": "word", "translation": "在追上来。有气息。步步紧逼地跟上来。一直紧紧追在我们身后。像隔着一点距离的影子，贴在我们身后。", "unit": 19}
+{"codec": "cp932", "key": "word:s418:pc47", "line": 18, "pc": 47, "script_id": 418, "source": "word", "translation": "在追上来。有气息。步步紧逼地跟上来。一直紧紧追在我们身后。像隔着一点距离的影子，缀在我们身后。", "unit": 19}
 {"codec": "cp932", "key": "word:s418:pc49", "line": 19, "pc": 49, "script_id": 418, "source": "word", "translation": "保持着一定的距离，跟在我们身后。看不见身影。但确实在追赶。一停下脚步，就能察觉身后那东西正在逼近。", "unit": 20}
 {"codec": "cp932", "key": "word:s418:pc51", "line": 20, "pc": 51, "script_id": 418, "source": "word", "translation": "所以不能停下。", "unit": 21}
 {"codec": "cp932", "key": "word:s418:pc53", "line": 21, "pc": 53, "script_id": 418, "source": "word", "translation": "一旦被抓到就全完了。", "unit": 22}
@@ -25,7 +25,7 @@
 {"codec": "cp932", "key": "word:s418:pc57", "line": 22, "pc": 57, "script_id": 418, "source": "word", "translation": "落到比现在更深、更暗的洞穴之中，", "unit": 24}
 {"codec": "cp932", "key": "word:s418:pc59", "line": 22, "pc": 59, "script_id": 418, "source": "word", "translation": "坠入奈落。被拖拽进去。", "unit": 25}
 {"codec": "cp932", "key": "word:s418:pc61", "line": 23, "pc": 61, "script_id": 418, "source": "word", "translation": "所以必须逃。跑。快跑。", "unit": 26}
-{"codec": "cp932", "key": "word:s418:pc63", "line": 24, "pc": 63, "script_id": 418, "source": "word", "translation": "绝不能被抓住。因为我是要回去的。逃出这个疯狂的世界，回到那时候那样、无事发生的平稳世界去，所以，所以，所以。", "unit": 27}
+{"codec": "cp932", "key": "word:s418:pc63", "line": 24, "pc": 63, "script_id": 418, "source": "word", "translation": "绝不能被抓住。因为我是要回去的。逃出这个疯狂的世界，回到那时候那样、什么事都没有的平稳世界去，所以，所以，所以。", "unit": 27}
 {"codec": "cp932", "key": "word:s418:pc65", "line": 25, "pc": 65, "script_id": 418, "source": "word", "translation": "带着这家伙，逃出去。", "unit": 28}
 {"codec": "cp932", "key": "word:s418:pc67", "line": 26, "pc": 67, "script_id": 418, "source": "word", "translation": "所以快跑。", "unit": 29}
 {"codec": "cp932", "key": "word:s418:pc69", "line": 27, "pc": 69, "script_id": 418, "source": "word", "translation": "就算心脏破裂，就算双腿折断，", "unit": 30}

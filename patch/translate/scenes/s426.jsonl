@@ -16,7 +16,7 @@
 {"codec": "cp932", "key": "word:s426:pc52", "line": 12, "pc": 52, "script_id": 426, "source": "word", "translation": "白夜同学转过身去。", "unit": 15}
 {"codec": "cp932", "key": "word:s426:pc54", "line": 12, "pc": 54, "script_id": 426, "source": "word", "translation": "接着便四肢着地，匍匐着向前爬去。", "unit": 16}
 {"codec": "cp932", "key": "word:s426:pc56", "line": 13, "pc": 56, "script_id": 426, "source": "word", "translation": "灌木丛中形成了一条狭窄的隧道般的通路。不像是天然形成的。", "unit": 17}
-{"codec": "cp932", "key": "word:s426:pc58", "line": 14, "pc": 58, "script_id": 426, "source": "word", "translation": "是某人……不，是白夜同学她们弄出来的。", "unit": 18}
+{"codec": "cp932", "key": "word:s426:pc58", "line": 14, "pc": 58, "script_id": 426, "source": "word", "translation": "是某人……不，是白夜同学他们弄出来的。", "unit": 18}
 {"codec": "cp932", "key": "word:s426:pc60", "line": 14, "pc": 60, "script_id": 426, "source": "word", "translation": "是白夜同学，和她的那些同伴。", "unit": 19}
 {"codec": "cp932", "key": "word:s426:pc62", "line": 15, "pc": 62, "script_id": 426, "source": "word", "translation": "为了什么？为了像现在这样瞒过追兵的耳目。", "unit": 20}
 {"codec": "cp932", "key": "word:s426:pc64", "line": 16, "pc": 64, "script_id": 426, "source": "word", "translation": "学园的崩坏、白夜同学所说的同伴——还有，这种仿佛用来瞒过追踪者耳目的机关。", "unit": 21}
@@ -37,13 +37,13 @@
 {"codec": "cp932", "key": "word:s426:pc99", "line": 25, "pc": 99, "script_id": 426, "source": "word", "translation": "惠辅（这是……）", "unit": 36}
 {"codec": "cp932", "key": "word:s426:pc101", "line": 26, "pc": 101, "script_id": 426, "source": "word", "translation": "有一扇门，像是嵌进墙壁里装上去的。", "unit": 37}
 {"codec": "cp932", "key": "word:s426:pc103", "line": 27, "pc": 103, "script_id": 426, "source": "word", "translation": "门是金属制的。金属表面多处已经锈蚀。", "unit": 38}
-{"codec": "cp932", "key": "word:s426:pc105", "line": 28, "pc": 105, "script_id": 426, "source": "word", "translation": "不是新的东西。相当古老。不难想象，它已在这里经受了几十年的风吹雨打。", "unit": 39}
+{"codec": "cp932", "key": "word:s426:pc105", "line": 28, "pc": 105, "script_id": 426, "source": "word", "translation": "这不是什么新东西，已经相当旧了。不难想象，它在这里经受了几十年的风吹雨打。", "unit": 39}
 {"codec": "cp932", "key": "word:s426:pc107", "line": 29, "pc": 107, "script_id": 426, "source": "word", "translation": "它被树木和巨岩遮挡着，先前才会没有看见。", "unit": 40}
 {"codec": "cp932", "key": "word:s426:pc109", "line": 30, "pc": 109, "script_id": 426, "source": "word", "translation": "高度也只有普通门的一半左右。", "unit": 41}
 {"codec": "cp932", "key": "word:s426:pc111", "line": 30, "pc": 111, "script_id": 426, "source": "word", "translation": "弯下身子钻进去。正是名副其实的暗门。", "unit": 42}
 {"codec": "cp932", "key": "word:s426:pc113", "line": 31, "pc": 113, "script_id": 426, "source": "word", "translation": "白夜同学朝着门旁墙壁上的一道裂缝", "unit": 43}
 {"codec": "cp932", "key": "word:s426:pc115", "line": 31, "pc": 115, "script_id": 426, "source": "word", "translation": "低声呢喃。", "unit": 44}
-{"codec": "cp932", "key": "word:s426:pc118", "line": 32, "pc": 118, "script_id": 426, "source": "word", "translation": "门开出了一条细缝。", "unit": 45}
+{"codec": "cp932", "key": "word:s426:pc118", "line": 32, "pc": 118, "script_id": 426, "source": "word", "translation": "门开了一道细缝。", "unit": 45}
 {"codec": "cp932", "key": "word:s426:pc120", "line": 33, "pc": 120, "script_id": 426, "source": "word", "translation": "白夜同学利落地滑了进去。", "unit": 46}
 {"codec": "cp932", "key": "word:s426:pc122", "line": 33, "pc": 122, "script_id": 426, "source": "word", "translation": "我也跟着钻了进去。", "unit": 47}
 {"codec": "cp932", "key": "word:s426:pc126", "line": 34, "pc": 126, "script_id": 426, "source": "word", "translation": "门后是洞窟。", "unit": 48}
@@ -74,7 +74,7 @@
 {"codec": "cp932", "key": "word:s426:pc201", "line": 53, "pc": 201, "script_id": 426, "source": "word", "translation": "聚集在这里的这帮人又是怎么回事？”", "unit": 73}
 {"codec": "cp932", "key": "word:s426:pc203", "line": 54, "pc": 203, "script_id": 426, "source": "word", "translation": "石川：“唔……我也没能完全弄清楚……”", "unit": 74}
 {"codec": "cp932", "key": "word:s426:pc205", "line": 55, "pc": 205, "script_id": 426, "source": "word", "translation": "惠辅：“你知道多少就说多少。我现在是一头雾水。”", "unit": 75}
-{"codec": "cp932", "key": "word:s426:pc207", "line": 56, "pc": 207, "script_id": 426, "source": "word", "translation": "石川：“是吗？那我就讲讲我知道的事。”", "unit": 76}
+{"codec": "cp932", "key": "word:s426:pc207", "line": 56, "pc": 207, "script_id": 426, "source": "word", "translation": "石川：“这样啊？那我就讲讲我知道的事。”", "unit": 76}
 {"codec": "cp932", "key": "word:s426:pc209", "line": 57, "pc": 209, "script_id": 426, "source": "word", "translation": "惠辅：“谢谢，帮大忙了。”", "unit": 77}
 {"codec": "cp932", "key": "word:s426:pc211", "line": 58, "pc": 211, "script_id": 426, "source": "word", "translation": "石川：“别一脸正经地道谢啊。多不好意思。”", "unit": 78}
 {"codec": "cp932", "key": "word:s426:pc213", "line": 59, "pc": 213, "script_id": 426, "source": "word", "translation": "石川笑了起来。久违地看到这毫无阴霾的笑容，", "unit": 79}
@@ -102,8 +102,8 @@
 {"codec": "cp932", "key": "word:s426:pc257", "line": 77, "pc": 257, "script_id": 426, "source": "word", "translation": "惠辅：“还不清楚……现在，光是叶的事就已经让我应接不暇了。”", "unit": 101}
 {"codec": "cp932", "key": "word:s426:pc259", "line": 78, "pc": 259, "script_id": 426, "source": "word", "translation": "石川：“这样啊……也对。”", "unit": 102}
 {"codec": "cp932", "key": "word:s426:pc261", "line": 79, "pc": 261, "script_id": 426, "source": "word", "translation": "惠辅：“……嗯。”", "unit": 103}
-{"codec": "cp932", "key": "word:s426:pc263", "line": 80, "pc": 263, "script_id": 426, "source": "word", "translation": "惠辅：“白夜同学会就目前的状况给我详细说明，", "unit": 104}
-{"codec": "cp932", "key": "word:s426:pc265", "line": 80, "pc": 265, "script_id": 426, "source": "word", "translation": "并和我谈谈今后的打算。”", "unit": 105}
+{"codec": "cp932", "key": "word:s426:pc263", "line": 80, "pc": 263, "script_id": 426, "source": "word", "translation": "惠辅：“我打算让白夜同学详细说明一下目前的状况，", "unit": 104}
+{"codec": "cp932", "key": "word:s426:pc265", "line": 80, "pc": 265, "script_id": 426, "source": "word", "translation": "再和她谈谈今后的事。”", "unit": 105}
 {"codec": "cp932", "key": "word:s426:pc267", "line": 81, "pc": 267, "script_id": 426, "source": "word", "translation": "惠辅：“状况的部分，倒是已经从你这里了解到了。”", "unit": 106}
 {"codec": "cp932", "key": "word:s426:pc269", "line": 82, "pc": 269, "script_id": 426, "source": "word", "translation": "石川：“哎呀，可我知道的东西，真的只是那么一点点。”", "unit": 107}
 {"codec": "cp932", "key": "word:s426:pc271", "line": 83, "pc": 271, "script_id": 426, "source": "word", "translation": "惠辅：“不过，我之前完全摸不着头脑，", "unit": 108}

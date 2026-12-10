@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s387:pc7", "line": 3, "pc": 7, "script_id": 387, "source": "word", "translation": "合成声：“要参加吗？”", "unit": 2}
 {"codec": "cp932", "key": "word:s387:pc9", "line": 4, "pc": 9, "script_id": 387, "source": "word", "translation": "惠辅：“参加。”", "unit": 3}
 {"codec": "cp932", "key": "word:s387:pc18", "line": 5, "pc": 18, "script_id": 387, "source": "word", "translation": "菜月：“参加。”", "unit": 4}
-{"codec": "cp932", "key": "word:s387:pc20", "line": 6, "pc": 20, "script_id": 387, "source": "word", "translation": "几乎同时，我们俩喊出了参加的宣言。", "unit": 5}
+{"codec": "cp932", "key": "word:s387:pc20", "line": 6, "pc": 20, "script_id": 387, "source": "word", "translation": "几乎同时，我们俩都出声表示参加。", "unit": 5}
 {"codec": "cp932", "key": "word:s387:pc27", "line": 7, "pc": 27, "script_id": 387, "source": "word", "translation": "合成声：“奖励游戏开始。”", "unit": 6}
 {"codec": "cp932", "key": "word:s387:pc30", "line": 8, "pc": 30, "script_id": 387, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 7}
 {"codec": "cp932", "key": "word:s387:pc34", "line": 9, "pc": 34, "script_id": 387, "source": "word", "translation": "门的指示灯转为绿色，", "unit": 8}

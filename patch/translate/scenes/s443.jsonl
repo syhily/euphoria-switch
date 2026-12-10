@@ -18,7 +18,7 @@
 {"codec": "cp932", "key": "word:s443:pc38", "line": 15, "pc": 38, "script_id": 443, "source": "word", "translation": "只是临场感有天壤之别。", "unit": 17}
 {"codec": "cp932", "key": "word:s443:pc40", "line": 16, "pc": 40, "script_id": 443, "source": "word", "translation": "我摸了摸项圈。只要还戴着这个项圈，", "unit": 18}
 {"codec": "cp932", "key": "word:s443:pc42", "line": 16, "pc": 42, "script_id": 443, "source": "word", "translation": "就连这是否真的是我的记忆都无从知晓……", "unit": 19}
-{"codec": "cp932", "key": "word:s443:pc44", "line": 17, "pc": 44, "script_id": 443, "source": "word", "translation": "但它也可能真的是记忆……", "unit": 20}
+{"codec": "cp932", "key": "word:s443:pc44", "line": 17, "pc": 44, "script_id": 443, "source": "word", "translation": "但它也可能是真正的记忆……", "unit": 20}
 {"codec": "cp932", "key": "word:s443:pc46", "line": 17, "pc": 46, "script_id": 443, "source": "word", "translation": "一切都太缺乏确凿的证据……", "unit": 21}
 {"codec": "cp932", "key": "word:s443:pc48", "line": 18, "pc": 48, "script_id": 443, "source": "word", "translation": "只能去问了吗？就算问了", "unit": 22}
 {"codec": "cp932", "key": "word:s443:pc50", "line": 18, "pc": 50, "script_id": 443, "source": "word", "translation": "也很可能被搪塞过去、被搅乱心神……", "unit": 23}
@@ -42,7 +42,7 @@
 {"codec": "cp932", "key": "word:s443:pc123", "line": 32, "pc": 123, "script_id": 443, "source": "word", "translation": "在体育馆，合欢心情大好地迎接了我。", "unit": 41}
 {"codec": "cp932", "key": "word:s443:pc125", "line": 32, "pc": 125, "script_id": 443, "source": "word", "translation": "她走近前来，牵起我的手。", "unit": 42}
 {"codec": "cp932", "key": "word:s443:pc128", "line": 33, "pc": 128, "script_id": 443, "source": "word", "translation": "合欢：“算是给你的优待呢。”", "unit": 43}
-{"codec": "cp932", "key": "word:s443:pc130", "line": 34, "pc": 130, "script_id": 443, "source": "word", "translation": "合欢解开缠握的手，随后推上我的背。", "unit": 44}
+{"codec": "cp932", "key": "word:s443:pc130", "line": 34, "pc": 130, "script_id": 443, "source": "word", "translation": "合欢松开交握的手，随后推了推我的背。", "unit": 44}
 {"codec": "cp932", "key": "word:s443:pc136", "line": 35, "pc": 136, "script_id": 443, "source": "word", "translation": "被推向的前方，立着一个巨大的铁牢笼。", "unit": 45}
 {"codec": "cp932", "key": "word:s443:pc138", "line": 35, "pc": 138, "script_id": 443, "source": "word", "translation": "……牢笼里是叶。", "unit": 46}
 {"codec": "cp932", "key": "word:s443:pc140", "line": 36, "pc": 140, "script_id": 443, "source": "word", "translation": "我走近，把手搭上牢笼的栏杆。", "unit": 47}
@@ -61,7 +61,7 @@
 {"codec": "cp932", "key": "word:s443:pc169", "line": 45, "pc": 169, "script_id": 443, "source": "word", "translation": "小惠才没法逃出去。”", "unit": 60}
 {"codec": "cp932", "key": "word:s443:pc171", "line": 46, "pc": 171, "script_id": 443, "source": "word", "translation": "惠辅：“换成你，立场颠倒过来不也一样吗？", "unit": 61}
 {"codec": "cp932", "key": "word:s443:pc173", "line": 46, "pc": 173, "script_id": 443, "source": "word", "translation": "所以，别那样说……”", "unit": 62}
-{"codec": "cp932", "key": "word:s443:pc176", "line": 47, "pc": 176, "script_id": 443, "source": "word", "translation": "叶：“可是，我也，不想看着小惠因为我而受苦……不想啊……”", "unit": 63}
+{"codec": "cp932", "key": "word:s443:pc176", "line": 47, "pc": 176, "script_id": 443, "source": "word", "translation": "叶：“可是，我也不想……看到小惠因为我而受苦……”", "unit": 63}
 {"codec": "cp932", "key": "word:s443:pc178", "line": 48, "pc": 178, "script_id": 443, "source": "word", "translation": "惠辅：“叶……没事的……你不用担心我。你，先顾好自己的事……饭有好好吃吗？”", "unit": 64}
 {"codec": "cp932", "key": "word:s443:pc181", "line": 49, "pc": 181, "script_id": 443, "source": "word", "translation": "叶：“啊哈哈……没事的。”", "unit": 65}
 {"codec": "cp932", "key": "word:s443:pc183", "line": 50, "pc": 183, "script_id": 443, "source": "word", "translation": "叶那虚弱的笑容令人心疼。", "unit": 66}

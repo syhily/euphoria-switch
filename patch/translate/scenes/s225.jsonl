@@ -35,8 +35,8 @@
 {"codec": "cp932", "key": "word:s225:pc102", "line": 33, "pc": 102, "script_id": 225, "source": "word", "translation": "惠辅：“为什么我非得吻你不可？”", "unit": 34}
 {"codec": "cp932", "key": "word:s225:pc108", "line": 34, "pc": 108, "script_id": 225, "source": "word", "translation": "合欢：“可是你……好厉害。”", "unit": 35}
 {"codec": "cp932", "key": "word:s225:pc110", "line": 35, "pc": 110, "script_id": 225, "source": "word", "translation": "合欢用仿佛发着高热般迷醉的视线望着我。", "unit": 36}
-{"codec": "cp932", "key": "word:s225:pc112", "line": 36, "pc": 112, "script_id": 225, "source": "word", "translation": "惠辅：“……你疯了吗？”", "unit": 37}
-{"codec": "cp932", "key": "word:s225:pc114", "line": 36, "pc": 114, "script_id": 225, "source": "word", "translation": "那可不是喂人吃过排泄物的人该摆的表情。", "unit": 38}
+{"codec": "cp932", "key": "word:s225:pc112", "line": 36, "pc": 112, "script_id": 225, "source": "word", "translation": "惠辅：“……你疯了吗？", "unit": 37}
+{"codec": "cp932", "key": "word:s225:pc114", "line": 36, "pc": 114, "script_id": 225, "source": "word", "translation": "那可不是该给喂你吃过排泄物的人看的表情。”", "unit": 38}
 {"codec": "cp932", "key": "word:s225:pc127", "line": 37, "pc": 127, "script_id": 225, "source": "word", "translation": "合欢：“在这种世界里还能不发疯的人，", "unit": 39}
 {"codec": "cp932", "key": "word:s225:pc129", "line": 37, "pc": 129, "script_id": 225, "source": "word", "translation": "才是哪里坏掉了哦！”", "unit": 40}
 {"codec": "cp932", "key": "word:s225:pc131", "line": 38, "pc": 131, "script_id": 225, "source": "word", "translation": "合欢向我逼近。", "unit": 41}
@@ -94,7 +94,7 @@
 {"codec": "cp932", "key": "word:s225:pc281", "line": 79, "pc": 281, "script_id": 225, "source": "word", "translation": "已经结束了。合欢什么的，谁在乎。", "unit": 93}
 {"codec": "cp932", "key": "word:s225:pc283", "line": 80, "pc": 283, "script_id": 225, "source": "word", "translation": "今后我要一直装作素不相识。", "unit": 94}
 {"codec": "cp932", "key": "word:s225:pc285", "line": 81, "pc": 285, "script_id": 225, "source": "word", "translation": "我要把这一切当作没发生过。", "unit": 95}
-{"codec": "cp932", "key": "word:s225:pc287", "line": 82, "pc": 287, "script_id": 225, "source": "word", "translation": "摆出一副那个女人从一开始就不存在的脸，", "unit": 96}
+{"codec": "cp932", "key": "word:s225:pc287", "line": 82, "pc": 287, "script_id": 225, "source": "word", "translation": "装作那个女人从一开始就不存在，", "unit": 96}
 {"codec": "cp932", "key": "word:s225:pc289", "line": 82, "pc": 289, "script_id": 225, "source": "word", "translation": "把日子过下去……！！！", "unit": 97}
 {"codec": "cp932", "key": "word:s225:pc291", "line": 83, "pc": 291, "script_id": 225, "source": "word", "translation": "所以开啊。门啊，快开。", "unit": 98}
 {"codec": "cp932", "key": "word:s225:pc293", "line": 84, "pc": 293, "script_id": 225, "source": "word", "translation": "开啊，开啊，快点开啊。来，开啊，开啊，开啊！！", "unit": 99}

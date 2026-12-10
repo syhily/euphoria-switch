@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s357:pc48", "line": 4, "pc": 48, "script_id": 357, "source": "word", "translation": "看着我点了点头。", "unit": 4}
 {"codec": "cp932", "key": "word:s357:pc50", "line": 5, "pc": 50, "script_id": 357, "source": "word", "translation": "她脸色不好，态度却比想象中镇定。", "unit": 5}
 {"codec": "cp932", "key": "word:s357:pc52", "line": 5, "pc": 52, "script_id": 357, "source": "word", "translation": "也许只是强作镇定而已……", "unit": 6}
-{"codec": "cp932", "key": "word:s357:pc54", "line": 6, "pc": 54, "script_id": 357, "source": "word", "translation": "内心如何不得而知。", "unit": 7}
+{"codec": "cp932", "key": "word:s357:pc54", "line": 6, "pc": 54, "script_id": 357, "source": "word", "translation": "心里怎么想的，就不知道了。", "unit": 7}
 {"codec": "cp932", "key": "word:s357:pc56", "line": 6, "pc": 56, "script_id": 357, "source": "word", "translation": "但她在努力装出坚强的样子。", "unit": 8}
 {"codec": "cp932", "key": "word:s357:pc63", "line": 7, "pc": 63, "script_id": 357, "source": "word", "translation": "合成声：“‘钥匙孔’设定：葵菜月。”", "unit": 9}
 {"codec": "cp932", "key": "word:s357:pc66", "line": 8, "pc": 66, "script_id": 357, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 10}
@@ -18,5 +18,5 @@
 {"codec": "cp932", "key": "word:s357:pc86", "line": 15, "pc": 86, "script_id": 357, "source": "word", "translation": "倒计时一旦归零，全员即死。", "unit": 17}
 {"codec": "cp932", "key": "word:s357:pc88", "line": 16, "pc": 88, "script_id": 357, "source": "word", "translation": "惠辅：“老师，我们走吧。”", "unit": 18}
 {"codec": "cp932", "key": "word:s357:pc90", "line": 17, "pc": 90, "script_id": 357, "source": "word", "translation": "我一招呼，老师虽然露出受惊般的神情，却没有陷入恐慌。", "unit": 19}
-{"codec": "cp932", "key": "word:s357:pc92", "line": 18, "pc": 92, "script_id": 357, "source": "word", "translation": "在倒计时的鸣响中，我比老师更先", "unit": 20}
+{"codec": "cp932", "key": "word:s357:pc92", "line": 18, "pc": 92, "script_id": 357, "source": "word", "translation": "在倒计时的鸣响中，我抢在老师前面", "unit": 20}
 {"codec": "cp932", "key": "word:s357:pc94", "line": 18, "pc": 94, "script_id": 357, "source": "word", "translation": "穿过了单间的门。", "unit": 21}

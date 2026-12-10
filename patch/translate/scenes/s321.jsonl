@@ -21,8 +21,8 @@
 {"codec": "cp932", "key": "word:s321:pc56", "line": 19, "pc": 56, "script_id": 321, "source": "word", "translation": "没错。我是自愿选择执行这个游戏的。所以，所有的憎恨都由我一人承担。", "unit": 20}
 {"codec": "cp932", "key": "word:s321:pc70", "line": 20, "pc": 70, "script_id": 321, "source": "word", "translation": "……莳羽。", "unit": 21}
 {"codec": "cp932", "key": "word:s321:pc72", "line": 21, "pc": 72, "script_id": 321, "source": "word", "translation": "选择莳羽，也许是个失策。", "unit": 22}
-{"codec": "cp932", "key": "word:s321:pc74", "line": 22, "pc": 74, "script_id": 321, "source": "word", "translation": "能感觉，自己内心最阴暗的部分正在起反应。", "unit": 23}
+{"codec": "cp932", "key": "word:s321:pc74", "line": 22, "pc": 74, "script_id": 321, "source": "word", "translation": "感觉得到，自己内心最阴暗的部分正在起反应。", "unit": 23}
 {"codec": "cp932", "key": "word:s321:pc76", "line": 23, "pc": 76, "script_id": 321, "source": "word", "translation": "在心底深处蠢动的感情，正一点一点浮现上来。", "unit": 24}
-{"codec": "cp932", "key": "word:s321:pc78", "line": 24, "pc": 78, "script_id": 321, "source": "word", "translation": "开关被打开了。", "unit": 25}
+{"codec": "cp932", "key": "word:s321:pc78", "line": 24, "pc": 78, "script_id": 321, "source": "word", "translation": "开关打开了。", "unit": 25}
 {"codec": "cp932", "key": "word:s321:pc80", "line": 25, "pc": 80, "script_id": 321, "source": "word", "translation": "忍不住想要再侵犯她一次。", "unit": 26}
 {"codec": "cp932", "key": "word:s321:pc91", "line": 26, "pc": 91, "script_id": 321, "source": "word", "translation": "惠辅：“那个愿望也无效。”", "unit": 27}

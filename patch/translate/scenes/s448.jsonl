@@ -13,7 +13,7 @@
 {"codec": "cp932", "key": "word:s448:pc30", "line": 10, "pc": 30, "script_id": 448, "source": "word", "translation": "周围彻底入夜的时候……", "unit": 12}
 {"codec": "cp932", "key": "word:s448:pc32", "line": 11, "pc": 32, "script_id": 448, "source": "word", "translation": "叶来了。", "unit": 13}
 {"codec": "cp932", "key": "word:s448:pc34", "line": 12, "pc": 34, "script_id": 448, "source": "word", "translation": "叶的手上，也戴着手铐。", "unit": 14}
-{"codec": "cp932", "key": "word:s448:pc36", "line": 12, "pc": 36, "script_id": 448, "source": "word", "translation": "我带着心痛触碰了叶的手铐。", "unit": 15}
+{"codec": "cp932", "key": "word:s448:pc36", "line": 12, "pc": 36, "script_id": 448, "source": "word", "translation": "我心疼地碰了碰叶的手铐。", "unit": 15}
 {"codec": "cp932", "key": "word:s448:pc38", "line": 13, "pc": 38, "script_id": 448, "source": "word", "translation": "叶大概也怀着同样的心情，", "unit": 16}
 {"codec": "cp932", "key": "word:s448:pc40", "line": 13, "pc": 40, "script_id": 448, "source": "word", "translation": "像疼惜一般，触碰了我的手铐。", "unit": 17}
 {"codec": "cp932", "key": "word:s448:pc42", "line": 14, "pc": 42, "script_id": 448, "source": "word", "translation": "叶的脸色果然很差。", "unit": 18}
@@ -21,7 +21,7 @@
 {"codec": "cp932", "key": "word:s448:pc46", "line": 15, "pc": 46, "script_id": 448, "source": "word", "translation": "她看上去安心多了。", "unit": 20}
 {"codec": "cp932", "key": "word:s448:pc56", "line": 16, "pc": 56, "script_id": 448, "source": "word", "translation": "叶：“能像这样两个人单独说话……", "unit": 21}
 {"codec": "cp932", "key": "word:s448:pc58", "line": 16, "pc": 58, "script_id": 448, "source": "word", "translation": "已经好久没有了呢。”", "unit": 22}
-{"codec": "cp932", "key": "word:s448:pc60", "line": 17, "pc": 60, "script_id": 448, "source": "word", "translation": "惠辅：“啊……是啊。”", "unit": 23}
+{"codec": "cp932", "key": "word:s448:pc60", "line": 17, "pc": 60, "script_id": 448, "source": "word", "translation": "惠辅：“嗯……是啊。”", "unit": 23}
 {"codec": "cp932", "key": "word:s448:pc62", "line": 18, "pc": 62, "script_id": 448, "source": "word", "translation": "上一次和叶两个人单独说话，是什么时候来着。", "unit": 24}
 {"codec": "cp932", "key": "word:s448:pc64", "line": 18, "pc": 64, "script_id": 448, "source": "word", "translation": "隔得太久远，已经想不真切了。", "unit": 25}
 {"codec": "cp932", "key": "word:s448:pc70", "line": 19, "pc": 70, "script_id": 448, "source": "word", "translation": "两个人坐下说话。", "unit": 26}
@@ -31,7 +31,7 @@
 {"codec": "cp932", "key": "word:s448:pc85", "line": 22, "pc": 85, "script_id": 448, "source": "word", "translation": "惠辅：“我这份你也可以吃哦。”", "unit": 30}
 {"codec": "cp932", "key": "word:s448:pc91", "line": 23, "pc": 91, "script_id": 448, "source": "word", "translation": "叶：“诶？不、不用啦……没关系的。”", "unit": 31}
 {"codec": "cp932", "key": "word:s448:pc93", "line": 24, "pc": 93, "script_id": 448, "source": "word", "translation": "惠辅：“可是你都瘦了点吧？敢说什么减肥这种蠢话我可要生气了。”", "unit": 32}
-{"codec": "cp932", "key": "word:s448:pc99", "line": 25, "pc": 99, "script_id": 448, "source": "word", "translation": "叶：“不要说那种话嘛！小惠你也得好好吃饭才行……给。”", "unit": 33}
+{"codec": "cp932", "key": "word:s448:pc99", "line": 25, "pc": 99, "script_id": 448, "source": "word", "translation": "叶：“我才不会说那种话嘛！小惠你也得好好吃饭才行……给。”", "unit": 33}
 {"codec": "cp932", "key": "word:s448:pc101", "line": 26, "pc": 101, "script_id": 448, "source": "word", "translation": "叶把面包放在我手上。", "unit": 34}
 {"codec": "cp932", "key": "word:s448:pc103", "line": 27, "pc": 103, "script_id": 448, "source": "word", "translation": "就这样，我让给你、不，你让给我……这么互相谦让下去，", "unit": 35}
 {"codec": "cp932", "key": "word:s448:pc105", "line": 27, "pc": 105, "script_id": 448, "source": "word", "translation": "也没办法啊。", "unit": 36}
@@ -71,7 +71,7 @@
 {"codec": "cp932", "key": "word:s448:pc229", "line": 51, "pc": 229, "script_id": 448, "source": "word", "translation": "叶：“只是稍微去看一眼，本来打算马上就回来的……结果却……对不起……小惠。”", "unit": 70}
 {"codec": "cp932", "key": "word:s448:pc231", "line": 52, "pc": 231, "script_id": 448, "source": "word", "translation": "惠辅：“不，你不用道歉……你受苦了。”", "unit": 71}
 {"codec": "cp932", "key": "word:s448:pc237", "line": 53, "pc": 237, "script_id": 448, "source": "word", "translation": "叶：“不，才没有。有些孩子在承受着……远比我痛苦的事……那才……让人难过……”", "unit": 72}
-{"codec": "cp932", "key": "word:s448:pc240", "line": 54, "pc": 240, "script_id": 448, "source": "word", "translation": "叶：“虽然没法跟她们说话，虽然只能陪在她们身边，可是，她们说只要这样就够了……”", "unit": 73}
+{"codec": "cp932", "key": "word:s448:pc240", "line": 54, "pc": 240, "script_id": 448, "source": "word", "translation": "叶：“虽然我只能听她们说话，虽然只能陪在她们身边，可是，她们说只要这样就够了……”", "unit": 73}
 {"codec": "cp932", "key": "word:s448:pc242", "line": 55, "pc": 242, "script_id": 448, "source": "word", "translation": "应该是指关在牢笼里的其他女学生们。", "unit": 74}
 {"codec": "cp932", "key": "word:s448:pc244", "line": 55, "pc": 244, "script_id": 448, "source": "word", "translation": "叶，正是她们精神上的支柱。", "unit": 75}
 {"codec": "cp932", "key": "word:s448:pc246", "line": 56, "pc": 246, "script_id": 448, "source": "word", "translation": "惠辅：“叶……你自己也已经够辛苦了。所以，你不必连那些孩子的心情都一并承受。”", "unit": 76}
@@ -123,7 +123,7 @@
 {"codec": "cp932", "key": "word:s448:pc375", "line": 92, "pc": 375, "script_id": 448, "source": "word", "translation": "是合欢吗……！！！", "unit": 122}
 {"codec": "cp932", "key": "word:s448:pc377", "line": 93, "pc": 377, "script_id": 448, "source": "word", "translation": "这威胁精准地戳中了叶的软肋，我浑身发冷。", "unit": 123}
 {"codec": "cp932", "key": "word:s448:pc379", "line": 94, "pc": 379, "script_id": 448, "source": "word", "translation": "可恶……叶已经不会动摇了。", "unit": 124}
-{"codec": "cp932", "key": "word:s448:pc381", "line": 94, "pc": 381, "script_id": 448, "source": "word", "translation": "从这座学园……从那个牢笼里……！", "unit": 125}
+{"codec": "cp932", "key": "word:s448:pc381", "line": 94, "pc": 381, "script_id": 448, "source": "word", "translation": "不会离开这座学园……不会离开那个牢笼……！", "unit": 125}
 {"codec": "cp932", "key": "word:s448:pc383", "line": 95, "pc": 383, "script_id": 448, "source": "word", "translation": "但再这样下去，叶只会自我毁灭……", "unit": 126}
 {"codec": "cp932", "key": "word:s448:pc385", "line": 95, "pc": 385, "script_id": 448, "source": "word", "translation": "别的……没有别的办法了吗……还有什么……别的……", "unit": 127}
 {"codec": "cp932", "key": "word:s448:pc391", "line": 96, "pc": 391, "script_id": 448, "source": "word", "translation": "叶：“呐……小惠……小惠……别露出那种表情……", "unit": 128}
@@ -141,7 +141,7 @@
 {"codec": "cp932", "key": "word:s448:pc424", "line": 107, "pc": 424, "script_id": 448, "source": "word", "translation": "叶握着我的手。", "unit": 140}
 {"codec": "cp932", "key": "word:s448:pc426", "line": 108, "pc": 426, "script_id": 448, "source": "word", "translation": "我这才意识到，自己埋头想着心事，", "unit": 141}
 {"codec": "cp932", "key": "word:s448:pc428", "line": 108, "pc": 428, "script_id": 448, "source": "word", "translation": "专注到几乎忘了叶就在身边。", "unit": 142}
-{"codec": "cp932", "key": "word:s448:pc430", "line": 109, "pc": 430, "script_id": 448, "source": "word", "translation": "叶保持着握住我手的姿势，仰头望着我。", "unit": 143}
+{"codec": "cp932", "key": "word:s448:pc430", "line": 109, "pc": 430, "script_id": 448, "source": "word", "translation": "叶仍握着我的手，仰头望着我。", "unit": 143}
 {"codec": "cp932", "key": "word:s448:pc436", "line": 110, "pc": 436, "script_id": 448, "source": "word", "translation": "叶：“小惠，不要一个人钻牛角尖……”", "unit": 144}
 {"codec": "cp932", "key": "word:s448:pc438", "line": 111, "pc": 438, "script_id": 448, "source": "word", "translation": "惠辅：“叶……”", "unit": 145}
 {"codec": "cp932", "key": "word:s448:pc444", "line": 112, "pc": 444, "script_id": 448, "source": "word", "translation": "叶：“对不起，居然叫小惠丢下我一个人逃走，", "unit": 146}

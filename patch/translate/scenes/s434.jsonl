@@ -117,8 +117,8 @@
 {"codec": "cp932", "key": "word:s434:pc259", "line": 87, "pc": 259, "script_id": 434, "source": "word", "translation": "……不想了。", "unit": 116}
 {"codec": "cp932", "key": "word:s434:pc261", "line": 87, "pc": 261, "script_id": 434, "source": "word", "translation": "现在不是沉浸在感伤里的时候。", "unit": 117}
 {"codec": "cp932", "key": "word:s434:pc263", "line": 88, "pc": 263, "script_id": 434, "source": "word", "translation": "继续想下去。", "unit": 118}
-{"codec": "cp932", "key": "word:s434:pc291", "line": 89, "pc": 291, "script_id": 434, "source": "word", "translation": "项圈的功能有：意识操纵、记忆操纵，再加上惩罚功能，另外……考虑到从地下设施逃出来之前的情形，恐怕连睡眠也归它管。", "unit": 119}
-{"codec": "cp932", "key": "word:s434:pc293", "line": 90, "pc": 293, "script_id": 434, "source": "word", "translation": "……不，睡眠就当作意识操纵的一种吧。", "unit": 120}
+{"codec": "cp932", "key": "word:s434:pc291", "line": 89, "pc": 291, "script_id": 434, "source": "word", "translation": "项圈的功能有：意识操作、记忆操纵，再加上惩罚功能，另外……考虑到从地下设施逃出来之前的情形，恐怕连睡眠也归它管。", "unit": 119}
+{"codec": "cp932", "key": "word:s434:pc293", "line": 90, "pc": 293, "script_id": 434, "source": "word", "translation": "……不，睡眠就当作意识操作的一种吧。", "unit": 120}
 {"codec": "cp932", "key": "word:s434:pc299", "line": 91, "pc": 299, "script_id": 434, "source": "word", "translation": "项圈的功能有：记忆操纵，再加上惩罚功能，另外……考虑到从地下设施逃出来之前的情形，恐怕连睡眠也归它管。", "unit": 121}
 {"codec": "cp932", "key": "word:s434:pc301", "line": 92, "pc": 301, "script_id": 434, "source": "word", "translation": "……不，它连记忆都能操纵。与其说它会让人昏倒，不如说它能直接操控意识——这样想更妥当。", "unit": 122}
 {"codec": "cp932", "key": "word:s434:pc303", "line": 93, "pc": 303, "script_id": 434, "source": "word", "translation": "这小小的项圈里，塞满了不得了的功能。", "unit": 123}
@@ -129,7 +129,7 @@
 {"codec": "cp932", "key": "word:s434:pc313", "line": 96, "pc": 313, "script_id": 434, "source": "word", "translation": "但我尽可能不想和合欢扯上关系。", "unit": 128}
 {"codec": "cp932", "key": "word:s434:pc315", "line": 97, "pc": 315, "script_id": 434, "source": "word", "translation": "况且……", "unit": 129}
 {"codec": "cp932", "key": "word:s434:pc317", "line": 98, "pc": 317, "script_id": 434, "source": "word", "translation": "直到现在，操场上篝火映照下合欢那张洋洋得意的脸仍让我无法忘怀。", "unit": 130}
-{"codec": "cp932", "key": "word:s434:pc319", "line": 99, "pc": 319, "script_id": 434, "source": "word", "translation": "被告知一切都是她干的时，那一瞬间涌起的愤怒，也确确实实还在我心里。", "unit": 131}
+{"codec": "cp932", "key": "word:s434:pc319", "line": 99, "pc": 319, "script_id": 434, "source": "word", "translation": "被告知她才是一切的幕后黑手时，那一瞬间涌起的愤怒，也确确实实还在我心里。", "unit": 131}
 {"codec": "cp932", "key": "word:s434:pc321", "line": 100, "pc": 321, "script_id": 434, "source": "word", "translation": "……愤怒也好，憎恨也好，都会让人对那个对象生出执念。", "unit": 132}
 {"codec": "cp932", "key": "word:s434:pc323", "line": 100, "pc": 323, "script_id": 434, "source": "word", "translation": "我已经……不想再和合欢有任何牵扯。", "unit": 133}
 {"codec": "cp932", "key": "word:s434:pc325", "line": 101, "pc": 325, "script_id": 434, "source": "word", "translation": "如果没有叶，", "unit": 134}
@@ -145,13 +145,13 @@
 {"codec": "cp932", "key": "word:s434:pc347", "line": 108, "pc": 347, "script_id": 434, "source": "word", "translation": "……在意的事情当然有很多。", "unit": 144}
 {"codec": "cp932", "key": "word:s434:pc349", "line": 109, "pc": 349, "script_id": 434, "source": "word", "translation": "但是，必须明确优先顺序，", "unit": 145}
 {"codec": "cp932", "key": "word:s434:pc351", "line": 109, "pc": 351, "script_id": 434, "source": "word", "translation": "不自己动脑思考，就连最重要的东西也守不住。", "unit": 146}
-{"codec": "cp932", "key": "word:s434:pc353", "line": 110, "pc": 353, "script_id": 434, "source": "word", "translation": "实际上，我已经失败过一次。", "unit": 147}
+{"codec": "cp932", "key": "word:s434:pc353", "line": 110, "pc": 353, "script_id": 434, "source": "word", "translation": "实际上，我已经失败了。", "unit": 147}
 {"codec": "cp932", "key": "word:s434:pc355", "line": 111, "pc": 355, "script_id": 434, "source": "word", "translation": "以为跟着白夜同学行动总会有办法，", "unit": 148}
 {"codec": "cp932", "key": "word:s434:pc357", "line": 111, "pc": 357, "script_id": 434, "source": "word", "translation": "自己便什么都没有谋划。", "unit": 149}
-{"codec": "cp932", "key": "word:s434:pc359", "line": 112, "pc": 359, "script_id": 434, "source": "word", "translation": "这，是我的明显失误。", "unit": 150}
+{"codec": "cp932", "key": "word:s434:pc359", "line": 112, "pc": 359, "script_id": 434, "source": "word", "translation": "这，明显是我的失误。", "unit": 150}
 {"codec": "cp932", "key": "word:s434:pc361", "line": 113, "pc": 361, "script_id": 434, "source": "word", "translation": "合欢是强敌。她的头脑转得像恶魔一样快。", "unit": 151}
 {"codec": "cp932", "key": "word:s434:pc363", "line": 114, "pc": 363, "script_id": 434, "source": "word", "translation": "稍有疏忽，立刻就会被她抓住破绽。", "unit": 152}
-{"codec": "cp932", "key": "word:s434:pc365", "line": 114, "pc": 365, "script_id": 434, "source": "word", "translation": "慎重地……并且切实地，朝目标行动吧。", "unit": 153}
+{"codec": "cp932", "key": "word:s434:pc365", "line": 114, "pc": 365, "script_id": 434, "source": "word", "translation": "要慎重……还要稳，朝目标行动吧。", "unit": 153}
 {"codec": "cp932", "key": "word:s434:pc367", "line": 115, "pc": 367, "script_id": 434, "source": "word", "translation": "虽然想跟留在洞窟里的人们取得联系……", "unit": 154}
 {"codec": "cp932", "key": "word:s434:pc369", "line": 115, "pc": 369, "script_id": 434, "source": "word", "translation": "但暂时或许还是单独行动更好。", "unit": 155}
 {"codec": "cp932", "key": "word:s434:pc371", "line": 116, "pc": 371, "script_id": 434, "source": "word", "translation": "首先，救出叶。", "unit": 156}
@@ -163,7 +163,7 @@
 {"codec": "cp932", "key": "word:s434:pc383", "line": 120, "pc": 383, "script_id": 434, "source": "word", "translation": "以半地下仓库为据点，", "unit": 162}
 {"codec": "cp932", "key": "word:s434:pc385", "line": 120, "pc": 385, "script_id": 434, "source": "word", "translation": "调查能否下山逃出去。", "unit": 163}
 {"codec": "cp932", "key": "word:s434:pc387", "line": 121, "pc": 387, "script_id": 434, "source": "word", "translation": "难题堆积如山……", "unit": 164}
-{"codec": "cp932", "key": "word:s434:pc389", "line": 121, "pc": 389, "script_id": 434, "source": "word", "translation": "项圈要是有搜索功能，一下就能搞定。", "unit": 165}
+{"codec": "cp932", "key": "word:s434:pc389", "line": 121, "pc": 389, "script_id": 434, "source": "word", "translation": "项圈要是有搜索功能，那就一下子全完了。", "unit": 165}
 {"codec": "cp932", "key": "word:s434:pc391", "line": 122, "pc": 391, "script_id": 434, "source": "word", "translation": "想查清项圈的功能……", "unit": 166}
 {"codec": "cp932", "key": "word:s434:pc393", "line": 123, "pc": 393, "script_id": 434, "source": "word", "translation": "……去问留在洞窟里的他们，能弄清楚吗？", "unit": 167}
 {"codec": "cp932", "key": "word:s434:pc395", "line": 124, "pc": 395, "script_id": 434, "source": "word", "translation": "若是那样，与他们接触就有好处。", "unit": 168}
@@ -210,7 +210,7 @@
 {"codec": "cp932", "key": "word:s434:pc551", "line": 160, "pc": 551, "script_id": 434, "source": "word", "translation": "其他看守的鞋尖狠狠陷进我的身体。原本只有一条腿的攻击，转眼变成了好几双脚的乱踢。", "unit": 209}
 {"codec": "cp932", "key": "word:s434:pc553", "line": 161, "pc": 553, "script_id": 434, "source": "word", "translation": "看守B：“再说了，被合欢大人那么中意，你还敢反抗，你脑子是不是有毛病啊？”", "unit": 210}
 {"codec": "cp932", "key": "word:s434:pc559", "line": 162, "pc": 559, "script_id": 434, "source": "word", "translation": "惠辅：“呜……咕……！！”", "unit": 211}
-{"codec": "cp932", "key": "word:s434:pc561", "line": 163, "pc": 561, "script_id": 434, "source": "word", "translation": "看守A：“合欢大人可是从游戏中一路胜出、夺得支配权的、如假包换的学园统治者！”", "unit": 212}
+{"codec": "cp932", "key": "word:s434:pc561", "line": 163, "pc": 561, "script_id": 434, "source": "word", "translation": "看守A：“合欢大人可是从游戏中一路胜出、夺得支配权、如假包换的学园统治者！”", "unit": 212}
 {"codec": "cp932", "key": "word:s434:pc563", "line": 164, "pc": 563, "script_id": 434, "source": "word", "translation": "看守C：“没错！想违抗合欢大人还早了十年，给我记牢了！喏！喏！”", "unit": 213}
 {"codec": "cp932", "key": "word:s434:pc569", "line": 165, "pc": 569, "script_id": 434, "source": "word", "translation": "惠辅：“咕、啊咕……呜咕！！”", "unit": 214}
 {"codec": "cp932", "key": "word:s434:pc571", "line": 166, "pc": 571, "script_id": 434, "source": "word", "translation": "像皮球、像沙袋一样被踢个不停。", "unit": 215}

@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s358:pc2", "line": 1, "pc": 2, "script_id": 358, "source": "word", "translation": "进入房间。老师慢了两个呼吸才跟进来。", "unit": 0}
+{"codec": "cp932", "key": "word:s358:pc2", "line": 1, "pc": 2, "script_id": 358, "source": "word", "translation": "进入房间。老师慢了两拍才跟进来。", "unit": 0}
 {"codec": "cp932", "key": "word:s358:pc30", "line": 2, "pc": 30, "script_id": 358, "source": "word", "translation": "已经听不见倒计时了。", "unit": 1}
 {"codec": "cp932", "key": "word:s358:pc32", "line": 2, "pc": 32, "script_id": 358, "source": "word", "translation": "主房间里，倒计时还在继续吗？", "unit": 2}
 {"codec": "cp932", "key": "word:s358:pc34", "line": 3, "pc": 34, "script_id": 358, "source": "word", "translation": "……又是白色房间。", "unit": 3}
@@ -34,7 +34,7 @@
 {"codec": "cp932", "key": "word:s358:pc138", "line": 30, "pc": 138, "script_id": 358, "source": "word", "translation": "当然只能做。因为只能做，所以做。", "unit": 33}
 {"codec": "cp932", "key": "word:s358:pc140", "line": 30, "pc": 140, "script_id": 358, "source": "word", "translation": "不，是因为想做才做。", "unit": 34}
 {"codec": "cp932", "key": "word:s358:pc149", "line": 31, "pc": 149, "script_id": 358, "source": "word", "translation": "菜月：“啊……呜。”", "unit": 35}
-{"codec": "cp932", "key": "word:s358:pc151", "line": 32, "pc": 151, "script_id": 358, "source": "word", "translation": "老师倒吸一口气的样子让我抬起了头。", "unit": 36}
+{"codec": "cp932", "key": "word:s358:pc151", "line": 32, "pc": 151, "script_id": 358, "source": "word", "translation": "老师倒吸一口气，我抬起了头。", "unit": 36}
 {"codec": "cp932", "key": "word:s358:pc153", "line": 33, "pc": 153, "script_id": 358, "source": "word", "translation": "正面的墙壁上，清晰地浮现出红色的文字。", "unit": 37}
 {"codec": "cp932", "key": "word:s358:pc155", "line": 34, "pc": 155, "script_id": 358, "source": "word", "translation": "恐怕是用投影仪把图像投在墙上，", "unit": 38}
 {"codec": "cp932", "key": "word:s358:pc157", "line": 34, "pc": 157, "script_id": 358, "source": "word", "translation": "红色的文字鲜明得可怕。", "unit": 39}

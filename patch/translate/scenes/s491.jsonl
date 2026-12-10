@@ -11,7 +11,7 @@
 {"codec": "cp932", "key": "word:s491:pc45", "line": 11, "pc": 45, "script_id": 491, "source": "word", "translation": "凛音：“这正是‘第一扇门’。”", "unit": 10}
 {"codec": "cp932", "key": "word:s491:pc48", "line": 12, "pc": 48, "script_id": 491, "source": "word", "translation": "凛音：“先驱既已现身，如今正是打开这扇门之时——”", "unit": 11}
 {"codec": "cp932", "key": "word:s491:pc54", "line": 13, "pc": 54, "script_id": 491, "source": "word", "translation": "凛音从口袋里取出什么东西。", "unit": 12}
-{"codec": "cp932", "key": "word:s491:pc56", "line": 14, "pc": 56, "script_id": 491, "source": "word", "translation": "……因为很暗，看不太清形状……上面挂着一条长长的链子……是项链吗？", "unit": 13}
+{"codec": "cp932", "key": "word:s491:pc56", "line": 14, "pc": 56, "script_id": 491, "source": "word", "translation": "因为很暗，看不太清形状……上面挂着一条长长的链子……是项链吗？", "unit": 13}
 {"codec": "cp932", "key": "word:s491:pc58", "line": 15, "pc": 58, "script_id": 491, "source": "word", "translation": "凛音把项链抵到门上的凹槽处。", "unit": 14}
 {"codec": "cp932", "key": "word:s491:pc60", "line": 16, "pc": 60, "script_id": 491, "source": "word", "translation": "咔哒", "unit": 15}
 {"codec": "cp932", "key": "word:s491:pc62", "line": 17, "pc": 62, "script_id": 491, "source": "word", "translation": "传来一声轻响。", "unit": 16}
@@ -45,16 +45,16 @@
 {"codec": "cp932", "key": "word:s491:pc143", "line": 45, "pc": 143, "script_id": 491, "source": "word", "translation": "本以为只是普通石雕的象征物，竟是石门……缓缓开启……", "unit": 44}
 {"codec": "cp932", "key": "word:s491:pc146", "line": 46, "pc": 146, "script_id": 491, "source": "word", "translation": "惠辅：“呃……！！”", "unit": 45}
 {"codec": "cp932", "key": "word:s491:pc149", "line": 47, "pc": 149, "script_id": 491, "source": "word", "translation": "叶：“——唔！！！”", "unit": 46}
-{"codec": "cp932", "key": "word:s491:pc151", "line": 48, "pc": 151, "script_id": 491, "source": "word", "translation": "我发出呻吟，叶用双手捂住了嘴。", "unit": 47}
+{"codec": "cp932", "key": "word:s491:pc151", "line": 48, "pc": 151, "script_id": 491, "source": "word", "translation": "我发出一声闷哼，叶用双手捂住了嘴。", "unit": 47}
 {"codec": "cp932", "key": "word:s491:pc154", "line": 49, "pc": 154, "script_id": 491, "source": "word", "translation": "叶：“……唔。”", "unit": 48}
 {"codec": "cp932", "key": "word:s491:pc156", "line": 50, "pc": 156, "script_id": 491, "source": "word", "translation": "惠辅：“叶！！”", "unit": 49}
 {"codec": "cp932", "key": "word:s491:pc158", "line": 51, "pc": 158, "script_id": 491, "source": "word", "translation": "在昏过去的叶栽倒在地之前，我抱住了她。", "unit": 50}
 {"codec": "cp932", "key": "word:s491:pc160", "line": 52, "pc": 160, "script_id": 491, "source": "word", "translation": "惠辅：“那是什么啊……”", "unit": 51}
-{"codec": "cp932", "key": "word:s491:pc162", "line": 53, "pc": 162, "script_id": 491, "source": "word", "translation": "我抱着叶、双膝跪地，呆然望着石门深处的", "unit": 52}
+{"codec": "cp932", "key": "word:s491:pc162", "line": 53, "pc": 162, "script_id": 491, "source": "word", "translation": "我抱着叶，双膝跪地，呆然望着石门深处的", "unit": 52}
 {"codec": "cp932", "key": "word:s491:pc164", "line": 53, "pc": 164, "script_id": 491, "source": "word", "translation": "那个东西。", "unit": 53}
 {"codec": "cp932", "key": "word:s491:pc166", "line": 54, "pc": 166, "script_id": 491, "source": "word", "translation": "除此之外，别的什么话根本说不出来。", "unit": 54}
 {"codec": "cp932", "key": "word:s491:pc168", "line": 55, "pc": 168, "script_id": 491, "source": "word", "translation": "因为……这太不对劲了……吧？", "unit": 55}
-{"codec": "cp932", "key": "word:s491:pc170", "line": 56, "pc": 170, "script_id": 491, "source": "word", "translation": "正常来想，那种东西根本不可能存在，对吧？", "unit": 56}
+{"codec": "cp932", "key": "word:s491:pc170", "line": 56, "pc": 170, "script_id": 491, "source": "word", "translation": "按常理来说，那种东西根本不可能存在，对吧？", "unit": 56}
 {"codec": "cp932", "key": "word:s491:pc174", "line": 57, "pc": 174, "script_id": 491, "source": "word", "translation": "惠辅：“……”", "unit": 57}
 {"codec": "cp932", "key": "word:s491:pc176", "line": 58, "pc": 176, "script_id": 491, "source": "word", "translation": "说不出话来。", "unit": 58}
 {"codec": "cp932", "key": "word:s491:pc178", "line": 59, "pc": 178, "script_id": 491, "source": "word", "translation": "就连该说什么都不知道。", "unit": 59}
@@ -72,7 +72,7 @@
 {"codec": "cp932", "key": "word:s491:pc202", "line": 71, "pc": 202, "script_id": 491, "source": "word", "translation": "为什么这种东西会在这里？", "unit": 71}
 {"codec": "cp932", "key": "word:s491:pc205", "line": 72, "pc": 205, "script_id": 491, "source": "word", "translation": "凛音：“看来你很吃惊呢。也难怪。", "unit": 72}
 {"codec": "cp932", "key": "word:s491:pc207", "line": 72, "pc": 207, "script_id": 491, "source": "word", "translation": "但那正是始源之尊……也就是教祖大人哦。”", "unit": 73}
-{"codec": "cp932", "key": "word:s491:pc209", "line": 73, "pc": 209, "script_id": 491, "source": "word", "translation": "惠辅：“教祖……大人的话……”", "unit": 74}
+{"codec": "cp932", "key": "word:s491:pc209", "line": 73, "pc": 209, "script_id": 491, "source": "word", "translation": "惠辅：“教祖……大人……”", "unit": 74}
 {"codec": "cp932", "key": "word:s491:pc211", "line": 74, "pc": 211, "script_id": 491, "source": "word", "translation": "那……难道说……", "unit": 75}
 {"codec": "cp932", "key": "word:s491:pc213", "line": 75, "pc": 213, "script_id": 491, "source": "word", "translation": "惠辅：“难道那具尸体是……凛音你的……”", "unit": 76}
 {"codec": "cp932", "key": "word:s491:pc216", "line": 76, "pc": 216, "script_id": 491, "source": "word", "translation": "凛音：“是的，是母亲哦。”", "unit": 77}
@@ -85,7 +85,7 @@
 {"codec": "cp932", "key": "word:s491:pc233", "line": 83, "pc": 233, "script_id": 491, "source": "word", "translation": "凛音：“而现在，母亲就像那样，丝毫未朽……出现在了我们面前。”", "unit": 84}
 {"codec": "cp932", "key": "word:s491:pc236", "line": 84, "pc": 236, "script_id": 491, "source": "word", "translation": "凛音：“一切都是我错了。那个人才是对的。母亲正是奇迹……是圣女。”", "unit": 85}
 {"codec": "cp932", "key": "word:s491:pc239", "line": 85, "pc": 239, "script_id": 491, "source": "word", "translation": "凛音：“我将继承母亲的遗志……引导众人。”", "unit": 86}
-{"codec": "cp932", "key": "word:s491:pc241", "line": 86, "pc": 241, "script_id": 491, "source": "word", "translation": "听说能被引领去往“乐园”，周围那帮人发出喝彩。", "unit": 87}
+{"codec": "cp932", "key": "word:s491:pc241", "line": 86, "pc": 241, "script_id": 491, "source": "word", "translation": "听说将被引向“乐园”，周围那帮人发出喝彩。", "unit": 87}
 {"codec": "cp932", "key": "word:s491:pc243", "line": 87, "pc": 243, "script_id": 491, "source": "word", "translation": "男信徒C：“啊啊，凛音大人。”", "unit": 88}
 {"codec": "cp932", "key": "word:s491:pc245", "line": 88, "pc": 245, "script_id": 491, "source": "word", "translation": "女信徒B：“恳请您引导我们。”", "unit": 89}
 {"codec": "cp932", "key": "word:s491:pc247", "line": 89, "pc": 247, "script_id": 491, "source": "word", "translation": "女信徒A：“啊啊，凛音大人……您终于下定决心了……！”", "unit": 90}
@@ -95,7 +95,7 @@
 {"codec": "cp932", "key": "word:s491:pc255", "line": 93, "pc": 255, "script_id": 491, "source": "word", "translation": "还正常的……只剩我和叶了……", "unit": 94}
 {"codec": "cp932", "key": "word:s491:pc258", "line": 94, "pc": 258, "script_id": 491, "source": "word", "translation": "凛音：“‘第一扇门’归于沉默。‘第二扇门’归于永恒。", "unit": 95}
 {"codec": "cp932", "key": "word:s491:pc260", "line": 94, "pc": 260, "script_id": 491, "source": "word", "translation": "母亲的……教祖的预言已经应验了。”", "unit": 96}
-{"codec": "cp932", "key": "word:s491:pc263", "line": 95, "pc": 263, "script_id": 491, "source": "word", "translation": "凛音：“那么我要做的只有一件事。从这个房间出发，我们以乐园为目标。并去完成为此所需之事。”", "unit": 97}
+{"codec": "cp932", "key": "word:s491:pc263", "line": 95, "pc": 263, "script_id": 491, "source": "word", "translation": "凛音：“那么我要做的只有一件事。从这个房间出发，我们以乐园为目标，并完成为此所需之事。”", "unit": 97}
 {"codec": "cp932", "key": "word:s491:pc266", "line": 96, "pc": 266, "script_id": 491, "source": "word", "translation": "凛音：“此地正是母亲之灵庙，亦是神圣的摇篮。”", "unit": 98}
 {"codec": "cp932", "key": "word:s491:pc269", "line": 97, "pc": 269, "script_id": 491, "source": "word", "translation": "凛音：“天上是地狱……地底是乐园……”", "unit": 99}
 {"codec": "cp932", "key": "word:s491:pc272", "line": 98, "pc": 272, "script_id": 491, "source": "word", "translation": "凛音：“引领我们前往‘乐园’的救世主……将诞生于此地。”", "unit": 100}
@@ -108,7 +108,7 @@
 {"codec": "cp932", "key": "word:s491:pc289", "line": 105, "pc": 289, "script_id": 491, "source": "word", "translation": "凛音：“教祖大人说过。那是由隐士预言、由幻视昭示的真实。”", "unit": 107}
 {"codec": "cp932", "key": "word:s491:pc292", "line": 106, "pc": 292, "script_id": 491, "source": "word", "translation": "凛音：“天上唯有地狱，乐园只存在于地底……”", "unit": 108}
 {"codec": "cp932", "key": "word:s491:pc294", "line": 107, "pc": 294, "script_id": 491, "source": "word", "translation": "惠辅：“‘乐园’……”", "unit": 109}
-{"codec": "cp932", "key": "word:s491:pc297", "line": 108, "pc": 297, "script_id": 491, "source": "word", "translation": "凛音：“对，就是‘乐园’。并且，我们得知了将人引向‘乐园’的救世主，即将现世。”", "unit": 110}
+{"codec": "cp932", "key": "word:s491:pc297", "line": 108, "pc": 297, "script_id": 491, "source": "word", "translation": "凛音：“对，就是‘乐园’。而且教祖由此得知，引向‘乐园’的救世主将会现身。”", "unit": 110}
 {"codec": "cp932", "key": "word:s491:pc300", "line": 109, "pc": 300, "script_id": 491, "source": "word", "translation": "凛音：“教祖是为了成为救世主之母而被选中的圣母。", "unit": 111}
 {"codec": "cp932", "key": "word:s491:pc302", "line": 109, "pc": 302, "script_id": 491, "source": "word", "translation": "神向教祖许诺了救世主的到来。”", "unit": 112}
 {"codec": "cp932", "key": "word:s491:pc305", "line": 110, "pc": 305, "script_id": 491, "source": "word", "translation": "凛音：“然后，教祖大人在烈焰中找到了教团的象征，", "unit": 113}
@@ -119,12 +119,12 @@
 {"codec": "cp932", "key": "word:s491:pc318", "line": 114, "pc": 318, "script_id": 491, "source": "word", "translation": "男生A：“哦哦……那是……！”", "unit": 118}
 {"codec": "cp932", "key": "word:s491:pc320", "line": 115, "pc": 320, "script_id": 491, "source": "word", "translation": "男生B：“我们教团的……祈祷之语……！”", "unit": 119}
 {"codec": "cp932", "key": "word:s491:pc322", "line": 116, "pc": 322, "script_id": 491, "source": "word", "translation": "不止如此。那句话，还是在白色设施的监视器上显示过的语句！", "unit": 120}
-{"codec": "cp932", "key": "word:s491:pc324", "line": 117, "pc": 324, "script_id": 491, "source": "word", "translation": "凛音说过，妈妈知道这句话。也就是说，两者有关联吗？到底是怎么回事？", "unit": 121}
+{"codec": "cp932", "key": "word:s491:pc324", "line": 117, "pc": 324, "script_id": 491, "source": "word", "translation": "凛音说过，她母亲知道这句话。也就是说，两者有关联吗？到底是怎么回事？", "unit": 121}
 {"codec": "cp932", "key": "word:s491:pc326", "line": 118, "pc": 326, "script_id": 491, "source": "word", "translation": "到底是怎么回事……到底……", "unit": 122}
 {"codec": "cp932", "key": "word:s491:pc328", "line": 119, "pc": 328, "script_id": 491, "source": "word", "translation": "只有混乱不断涌上心头，思绪完全理不出头绪。", "unit": 123}
-{"codec": "cp932", "key": "word:s491:pc330", "line": 120, "pc": 330, "script_id": 491, "source": "word", "translation": "群体：“地上的痛苦正是我们的食粮！”", "unit": 124}
-{"codec": "cp932", "key": "word:s491:pc332", "line": 121, "pc": 332, "script_id": 491, "source": "word", "translation": "群体：“穿过苦境，抵达神圣！”", "unit": 125}
-{"codec": "cp932", "key": "word:s491:pc334", "line": 122, "pc": 334, "script_id": 491, "source": "word", "translation": "群体：“越过苦难，通往乐园！”", "unit": 126}
+{"codec": "cp932", "key": "word:s491:pc330", "line": 120, "pc": 330, "script_id": 491, "source": "word", "translation": "黑布集团：“地上的苦痛，正是我们的食粮！”", "unit": 124}
+{"codec": "cp932", "key": "word:s491:pc332", "line": 121, "pc": 332, "script_id": 491, "source": "word", "translation": "黑布集团：“穿过苦境，抵达神圣！”", "unit": 125}
+{"codec": "cp932", "key": "word:s491:pc334", "line": 122, "pc": 334, "script_id": 491, "source": "word", "translation": "黑布集团：“越过苦难，通往乐园！”", "unit": 126}
 {"codec": "cp932", "key": "word:s491:pc336", "line": 123, "pc": 336, "script_id": 491, "source": "word", "translation": "在插满蜡烛的昏暗室内，狂热的声浪卷成漩涡。", "unit": 127}
 {"codec": "cp932", "key": "word:s491:pc349", "line": 124, "pc": 349, "script_id": 491, "source": "word", "translation": "凛音：“被母亲选中的，救世主之父。”", "unit": 128}
 {"codec": "cp932", "key": "word:s491:pc351", "line": 125, "pc": 351, "script_id": 491, "source": "word", "translation": "凛音一步步走近。", "unit": 129}
@@ -141,7 +141,7 @@
 {"codec": "cp932", "key": "word:s491:pc386", "line": 136, "pc": 386, "script_id": 491, "source": "word", "translation": "身旁的女信徒倒吸了一口气。", "unit": 140}
 {"codec": "cp932", "key": "word:s491:pc388", "line": 137, "pc": 388, "script_id": 491, "source": "word", "translation": "什么？那里有什么？我不知道。自己从没见过。也没什么兴趣。", "unit": 141}
 {"codec": "cp932", "key": "word:s491:pc390", "line": 138, "pc": 390, "script_id": 491, "source": "word", "translation": "对吧，是这样吧？自己后颈上有什么，谁会去在意啊？！", "unit": 142}
-{"codec": "cp932", "key": "word:s491:pc392", "line": 139, "pc": 392, "script_id": 491, "source": "word", "translation": "女信徒A：“那个印记是……教祖大人选中、也刻在这个房间里的……‘第二扇门’……我们教团的象征……！”", "unit": 143}
+{"codec": "cp932", "key": "word:s491:pc392", "line": 139, "pc": 392, "script_id": 491, "source": "word", "translation": "女信徒A：“那个印记是……教祖大人所发现、也刻在这个房间里的……‘第二扇门’……我们教团的象征……！”", "unit": 143}
 {"codec": "cp932", "key": "word:s491:pc394", "line": 140, "pc": 394, "script_id": 491, "source": "word", "translation": "你说什么？我的后颈上，有和那扇门相同的……印记？！", "unit": 144}
 {"codec": "cp932", "key": "word:s491:pc396", "line": 141, "pc": 396, "script_id": 491, "source": "word", "translation": "男信徒A：“是父亲……”", "unit": 145}
 {"codec": "cp932", "key": "word:s491:pc398", "line": 142, "pc": 398, "script_id": 491, "source": "word", "translation": "男信徒B：“父亲……引领我们的救世主之先驱……”", "unit": 146}
@@ -153,7 +153,7 @@
 {"codec": "cp932", "key": "word:s491:pc414", "line": 148, "pc": 414, "script_id": 491, "source": "word", "translation": "正是刚才打开这个房间之门的钥匙……", "unit": 152}
 {"codec": "cp932", "key": "word:s491:pc416", "line": 149, "pc": 416, "script_id": 491, "source": "word", "translation": "男信徒们：“哦哦……！”", "unit": 153}
 {"codec": "cp932", "key": "word:s491:pc418", "line": 150, "pc": 418, "script_id": 491, "source": "word", "translation": "女信徒A：“凛音大人……！！”", "unit": 154}
-{"codec": "cp932", "key": "word:s491:pc420", "line": 151, "pc": 420, "script_id": 491, "source": "word", "translation": "围住我和叶的男信徒，与守在我身旁的女信徒，发出感慨万千的声音。", "unit": 155}
+{"codec": "cp932", "key": "word:s491:pc420", "line": 151, "pc": 420, "script_id": 491, "source": "word", "translation": "围住我和叶的男信徒，还有站在我身旁的女信徒，都发出了激动不已的声音。", "unit": 155}
 {"codec": "cp932", "key": "word:s491:pc422", "line": 152, "pc": 422, "script_id": 491, "source": "word", "translation": "女信徒A：“终于……下定决心了呢……！”", "unit": 156}
 {"codec": "cp932", "key": "word:s491:pc424", "line": 153, "pc": 424, "script_id": 491, "source": "word", "translation": "兴奋至极的女信徒，一脸如痴如醉的表情，向静静伫立的凛音搭话。", "unit": 157}
 {"codec": "cp932", "key": "word:s491:pc426", "line": 154, "pc": 426, "script_id": 491, "source": "word", "translation": "女信徒A：“把那串我们教团的象征……教祖大人的项链挂上脖颈，就意味着……”", "unit": 158}
@@ -172,7 +172,7 @@
 {"codec": "cp932", "key": "word:s491:pc452", "line": 167, "pc": 452, "script_id": 491, "source": "word", "translation": "由救世主之父引导，前往乐园……为此不只鞭打，管它是烙铁还是凌辱，手段一概不挑……", "unit": 171}
 {"codec": "cp932", "key": "word:s491:pc454", "line": 168, "pc": 454, "script_id": 491, "source": "word", "translation": "——那就是教祖想做的事……？", "unit": 172}
 {"codec": "cp932", "key": "word:s491:pc456", "line": 169, "pc": 456, "script_id": 491, "source": "word", "translation": "惠辅：“那算什么啊……？有什么不一样啊……？”", "unit": 173}
-{"codec": "cp932", "key": "word:s491:pc458", "line": 170, "pc": 458, "script_id": 491, "source": "word", "translation": "惠辅：“管它是鞭打还是别的什么……！！都一样是异常，不是吗！！！”", "unit": 174}
+{"codec": "cp932", "key": "word:s491:pc458", "line": 170, "pc": 458, "script_id": 491, "source": "word", "translation": "惠辅：“管它是鞭打还是别的什么……！！反正都一样不正常，不是吗！！！”", "unit": 174}
 {"codec": "cp932", "key": "word:s491:pc460", "line": 171, "pc": 460, "script_id": 491, "source": "word", "translation": "凛音：“……”", "unit": 175}
 {"codec": "cp932", "key": "word:s491:pc462", "line": 172, "pc": 462, "script_id": 491, "source": "word", "translation": "凛音没有回答。取而代之，围住我们的信徒们之间，传出了低低的咕哝声。", "unit": 176}
 {"codec": "cp932", "key": "word:s491:pc464", "line": 173, "pc": 464, "script_id": 491, "source": "word", "translation": "男信徒A：“真可怜……是理解不了啊……”", "unit": 177}
@@ -209,7 +209,7 @@
 {"codec": "cp932", "key": "word:s491:pc533", "line": 202, "pc": 533, "script_id": 491, "source": "word", "translation": "惠辅：“根本没人选中我！！全都是弥天大谎！！”", "unit": 208}
 {"codec": "cp932", "key": "word:s491:pc536", "line": 203, "pc": 536, "script_id": 491, "source": "word", "translation": "凛音：“真的……？”", "unit": 209}
 {"codec": "cp932", "key": "word:s491:pc538", "line": 204, "pc": 538, "script_id": 491, "source": "word", "translation": "惠辅：“不知道！！我什么都不知道……！！！”", "unit": 210}
-{"codec": "cp932", "key": "word:s491:pc541", "line": 205, "pc": 541, "script_id": 491, "source": "word", "translation": "凛音：“想不起来也没关系。”", "unit": 211}
+{"codec": "cp932", "key": "word:s491:pc541", "line": 205, "pc": 541, "script_id": 491, "source": "word", "translation": "凛音：“不记得也没关系。”", "unit": 211}
 {"codec": "cp932", "key": "word:s491:pc547", "line": 206, "pc": 547, "script_id": 491, "source": "word", "translation": "凛音缓缓地脱起衣服。", "unit": 212}
 {"codec": "cp932", "key": "word:s491:pc550", "line": 207, "pc": 550, "script_id": 491, "source": "word", "translation": "凛音：“我需要你的力量。”", "unit": 213}
 {"codec": "cp932", "key": "word:s491:pc552", "line": 208, "pc": 552, "script_id": 491, "source": "word", "translation": "没有丝毫犹豫地脱至全裸。", "unit": 214}
@@ -228,7 +228,7 @@
 {"codec": "cp932", "key": "word:s491:pc579", "line": 221, "pc": 579, "script_id": 491, "source": "word", "translation": "我什么都没在想……", "unit": 227}
 {"codec": "cp932", "key": "word:s491:pc581", "line": 222, "pc": 581, "script_id": 491, "source": "word", "translation": "——住手、住手！", "unit": 228}
 {"codec": "cp932", "key": "word:s491:pc583", "line": 223, "pc": 583, "script_id": 491, "source": "word", "translation": "不对……", "unit": 229}
-{"codec": "cp932", "key": "word:s491:pc585", "line": 224, "pc": 585, "script_id": 491, "source": "word", "translation": "　　　　　　　　　　　　　——……好害怕，救救我……！", "unit": 230}
+{"codec": "cp932", "key": "word:s491:pc585", "line": 224, "pc": 585, "script_id": 491, "source": "word", "translation": "——……好害怕，救救我……！", "unit": 230}
 {"codec": "cp932", "key": "word:s491:pc587", "line": 225, "pc": 587, "script_id": 491, "source": "word", "translation": "不对……不是……", "unit": 231}
 {"codec": "cp932", "key": "word:s491:pc589", "line": 226, "pc": 589, "script_id": 491, "source": "word", "translation": "——爸爸、妈妈……！！", "unit": 232}
 {"codec": "cp932", "key": "word:s491:pc591", "line": 227, "pc": 591, "script_id": 491, "source": "word", "translation": "不是！！不对不对不对不对不对不对不对不对不对不对不对不对不对不对不对不对不对不对不对不对！！！", "unit": 233}

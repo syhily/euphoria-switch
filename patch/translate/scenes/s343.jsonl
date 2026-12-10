@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s343:pc1", "line": 1, "pc": 1, "script_id": 343, "source": "word", "translation": "我走近叶，开口搭话。", "unit": 0}
 {"codec": "cp932", "key": "word:s343:pc3", "line": 2, "pc": 3, "script_id": 343, "source": "word", "translation": "惠辅：“叶，方便说几句吗？”", "unit": 1}
 {"codec": "cp932", "key": "word:s343:pc12", "line": 3, "pc": 12, "script_id": 343, "source": "word", "translation": "叶：“怎么啦？小惠。”", "unit": 2}
-{"codec": "cp932", "key": "word:s343:pc14", "line": 4, "pc": 14, "script_id": 343, "source": "word", "translation": "惠辅：“啊，不好意思，到奖励游戏开始之前，能请你陪在莳羽身边吗？”", "unit": 3}
+{"codec": "cp932", "key": "word:s343:pc14", "line": 4, "pc": 14, "script_id": 343, "source": "word", "translation": "惠辅：“嗯，不好意思，到奖励游戏开始之前，能请你陪在莳羽身边吗？”", "unit": 3}
 {"codec": "cp932", "key": "word:s343:pc20", "line": 5, "pc": 20, "script_id": 343, "source": "word", "translation": "叶：“可以是可以，为什么呢？”", "unit": 4}
 {"codec": "cp932", "key": "word:s343:pc22", "line": 6, "pc": 22, "script_id": 343, "source": "word", "translation": "为什么呢？……是因为我不想让合欢接近莳羽，不过照直说的话，解释起来恐怕要花些时间。", "unit": 5}
 {"codec": "cp932", "key": "word:s343:pc24", "line": 7, "pc": 24, "script_id": 343, "source": "word", "translation": "惠辅：“……我没法常待在她身边，因为不放心，", "unit": 6}
@@ -10,4 +10,4 @@
 {"codec": "cp932", "key": "word:s343:pc35", "line": 9, "pc": 35, "script_id": 343, "source": "word", "translation": "叶：“小惠这么担心小梨香，我很高兴哦。”", "unit": 9}
 {"codec": "cp932", "key": "word:s343:pc41", "line": 10, "pc": 41, "script_id": 343, "source": "word", "translation": "叶笑了笑，朝莳羽走去。", "unit": 10}
 {"codec": "cp932", "key": "word:s343:pc43", "line": 11, "pc": 43, "script_id": 343, "source": "word", "translation": "叶虽说是理解我的人，但很遗憾，她如今对我的评价还是太天真了。", "unit": 11}
-{"codec": "cp932", "key": "word:s343:pc45", "line": 12, "pc": 45, "script_id": 343, "source": "word", "translation": "我的内情可不是能换来担心、高兴这类温柔话的东西。比这要算计得多。", "unit": 12}
+{"codec": "cp932", "key": "word:s343:pc45", "line": 12, "pc": 45, "script_id": 343, "source": "word", "translation": "我的真实动机，可担不起担心、高兴这类温柔的话。要算计得多。", "unit": 12}

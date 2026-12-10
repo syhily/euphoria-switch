@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s301:pc3", "line": 1, "pc": 3, "script_id": 301, "source": "word", "translation": "一进VIP室，门就像广播说的那样立刻锁上了。", "unit": 0}
 {"codec": "cp932", "key": "word:s301:pc5", "line": 2, "pc": 5, "script_id": 301, "source": "word", "translation": "隔着玻璃看过，大致的样子心里有数，但只是看看和亲身体验完全是两回事。", "unit": 1}
 {"codec": "cp932", "key": "word:s301:pc7", "line": 3, "pc": 7, "script_id": 301, "source": "word", "translation": "真豪华。像之前电视节目里介绍过的那种酒店客房。", "unit": 2}
-{"codec": "cp932", "key": "word:s301:pc9", "line": 4, "pc": 9, "script_id": 301, "source": "word", "translation": "在宿舍食堂的电视前心不在焉地看着的时候，我还以为这种房间和自己一辈子无缘。", "unit": 3}
+{"codec": "cp932", "key": "word:s301:pc9", "line": 4, "pc": 9, "script_id": 301, "source": "word", "translation": "以前在宿舍食堂的电视前心不在焉地看着时，还以为这种房间和我一辈子无缘。", "unit": 3}
 {"codec": "cp932", "key": "word:s301:pc11", "line": 5, "pc": 11, "script_id": 301, "source": "word", "translation": "可没想到，竟然会在这样异常的处境下亲身体验它。", "unit": 4}
 {"codec": "cp932", "key": "word:s301:pc13", "line": 6, "pc": 13, "script_id": 301, "source": "word", "translation": "和其他房间的景象截然不同。", "unit": 5}
 {"codec": "cp932", "key": "word:s301:pc15", "line": 7, "pc": 15, "script_id": 301, "source": "word", "translation": "摆放着古董风格的昂贵家具，大概有什么洛可可风格之类的时代名称，我说不上来。", "unit": 6}
@@ -79,7 +79,7 @@
 {"codec": "cp932", "key": "word:s301:pc232", "line": 70, "pc": 232, "script_id": 301, "source": "word", "translation": "我想都多亏了白夜同学。", "unit": 78}
 {"codec": "cp932", "key": "word:s301:pc234", "line": 71, "pc": 234, "script_id": 301, "source": "word", "translation": "想想……想想……", "unit": 79}
 {"codec": "cp932", "key": "word:s301:pc236", "line": 71, "pc": 236, "script_id": 301, "source": "word", "translation": "把看起来最合理的那个理由说出口。", "unit": 80}
-{"codec": "cp932", "key": "word:s301:pc238", "line": 72, "pc": 238, "script_id": 301, "source": "word", "translation": "惠辅：“意识操控……”", "unit": 81}
+{"codec": "cp932", "key": "word:s301:pc238", "line": 72, "pc": 238, "script_id": 301, "source": "word", "translation": "惠辅：“意识操作……”", "unit": 81}
 {"codec": "cp932", "key": "word:s301:pc241", "line": 73, "pc": 241, "script_id": 301, "source": "word", "translation": "凛音：“操控？”", "unit": 82}
 {"codec": "cp932", "key": "word:s301:pc243", "line": 74, "pc": 243, "script_id": 301, "source": "word", "translation": "惠辅：“嗯。”", "unit": 83}
 {"codec": "cp932", "key": "word:s301:pc245", "line": 75, "pc": 245, "script_id": 301, "source": "word", "translation": "惠辅：“……‘声音’解释过，项圈能把我们玩家的精神与体能转化成数值读取。”", "unit": 84}
@@ -112,7 +112,7 @@
 {"codec": "cp932", "key": "word:s301:pc316", "line": 97, "pc": 316, "script_id": 301, "source": "word", "translation": "……好紧张。", "unit": 111}
 {"codec": "cp932", "key": "word:s301:pc318", "line": 98, "pc": 318, "script_id": 301, "source": "word", "translation": "这份紧张要是说给别人听，多半会被说：事到如今才紧张什么，之前做的事不是更过分、更刺激吗？……", "unit": 112}
 {"codec": "cp932", "key": "word:s301:pc320", "line": 99, "pc": 320, "script_id": 301, "source": "word", "translation": "但现在，不是被游戏规则束缚的时间。也没有必须执行的指令。", "unit": 113}
-{"codec": "cp932", "key": "word:s301:pc322", "line": 100, "pc": 322, "script_id": 301, "source": "word", "translation": "说到底，我此刻正坐在床上，和自己在意的女孩并肩而坐。", "unit": 114}
+{"codec": "cp932", "key": "word:s301:pc322", "line": 100, "pc": 322, "script_id": 301, "source": "word", "translation": "说到底，我此刻正在床上，和自己在意的女孩并肩而坐。", "unit": 114}
 {"codec": "cp932", "key": "word:s301:pc330", "line": 101, "pc": 330, "script_id": 301, "source": "word", "translation": "白夜同学。", "unit": 115}
 {"codec": "cp932", "key": "word:s301:pc332", "line": 102, "pc": 332, "script_id": 301, "source": "word", "translation": "在那片白色的、宛如无菌监狱的地方，我们第一次交谈。最初，几乎只是一时兴起选的而已。", "unit": 116}
 {"codec": "cp932", "key": "word:s301:pc334", "line": 103, "pc": 334, "script_id": 301, "source": "word", "translation": "但现在不同了。", "unit": 117}
@@ -121,7 +121,7 @@
 {"codec": "cp932", "key": "word:s301:pc340", "line": 106, "pc": 340, "script_id": 301, "source": "word", "translation": "我想更了解白夜同学。", "unit": 120}
 {"codec": "cp932", "key": "word:s301:pc342", "line": 107, "pc": 342, "script_id": 301, "source": "word", "translation": "惠辅：“可以……说说话吗？”", "unit": 121}
 {"codec": "cp932", "key": "word:s301:pc347", "line": 108, "pc": 347, "script_id": 301, "source": "word", "translation": "白夜同学点点头。", "unit": 122}
-{"codec": "cp932", "key": "word:s301:pc349", "line": 109, "pc": 349, "script_id": 301, "source": "word", "translation": "惠辅：“‘声音’指定的游戏回合总共是五次。", "unit": 123}
+{"codec": "cp932", "key": "word:s301:pc349", "line": 109, "pc": 349, "script_id": 301, "source": "word", "translation": "惠辅：“‘声音’指定的游戏回合总共是五回。", "unit": 123}
 {"codec": "cp932", "key": "word:s301:pc351", "line": 109, "pc": 351, "script_id": 301, "source": "word", "translation": "已经到第四次了。只剩一次了。”", "unit": 124}
 {"codec": "cp932", "key": "word:s301:pc353", "line": 110, "pc": 353, "script_id": 301, "source": "word", "translation": "惠辅：“都到了这一步，坚持到最后……那个……把游戏", "unit": 125}
 {"codec": "cp932", "key": "word:s301:pc355", "line": 110, "pc": 355, "script_id": 301, "source": "word", "translation": "继续下去才更稳妥吧？”", "unit": 126}
@@ -130,7 +130,7 @@
 {"codec": "cp932", "key": "word:s301:pc362", "line": 113, "pc": 362, "script_id": 301, "source": "word", "translation": "惠辅：“白夜同学。”", "unit": 129}
 {"codec": "cp932", "key": "word:s301:pc364", "line": 114, "pc": 364, "script_id": 301, "source": "word", "translation": "惠辅：“莫非，寻找带机关的地板这件事，除了逃跑之外还有什么别的目的……我猜错了？”", "unit": 130}
 {"codec": "cp932", "key": "word:s301:pc367", "line": 115, "pc": 367, "script_id": 301, "source": "word", "translation": "凛音：“……为什么这么想？”", "unit": 131}
-{"codec": "cp932", "key": "word:s301:pc369", "line": 116, "pc": 369, "script_id": 301, "source": "word", "translation": "白夜同学用稍微慎重了一些的语气问我。", "unit": 132}
+{"codec": "cp932", "key": "word:s301:pc369", "line": 116, "pc": 369, "script_id": 301, "source": "word", "translation": "白夜同学用略显慎重的语气问我。", "unit": 132}
 {"codec": "cp932", "key": "word:s301:pc371", "line": 117, "pc": 371, "script_id": 301, "source": "word", "translation": "惠辅：“……你说过，你以前待过和这里相似的地方，对吧？”", "unit": 133}
 {"codec": "cp932", "key": "word:s301:pc373", "line": 118, "pc": 373, "script_id": 301, "source": "word", "translation": "白夜同学点点头。", "unit": 134}
 {"codec": "cp932", "key": "word:s301:pc375", "line": 119, "pc": 375, "script_id": 301, "source": "word", "translation": "惠辅：“这种地方……不是正常生活里会来到的场所。虽然也有可能是生病的关系……”", "unit": 135}
@@ -179,7 +179,7 @@
 {"codec": "cp932", "key": "word:s301:pc525", "line": 155, "pc": 525, "script_id": 301, "source": "word", "translation": "用力过猛，把她推倒了。", "unit": 178}
 {"codec": "cp932", "key": "word:s301:pc534", "line": 156, "pc": 534, "script_id": 301, "source": "word", "translation": "凛音：“……？”", "unit": 179}
 {"codec": "cp932", "key": "word:s301:pc536", "line": 157, "pc": 536, "script_id": 301, "source": "word", "translation": "白夜同学一脸不解。", "unit": 180}
-{"codec": "cp932", "key": "word:s301:pc538", "line": 157, "pc": 538, "script_id": 301, "source": "word", "translation": "没想到她意外地迟钝……我不禁想。", "unit": 181}
+{"codec": "cp932", "key": "word:s301:pc538", "line": 157, "pc": 538, "script_id": 301, "source": "word", "translation": "她真是意外地迟钝啊……我心想。", "unit": 181}
 {"codec": "cp932", "key": "word:s301:pc540", "line": 158, "pc": 540, "script_id": 301, "source": "word", "translation": "惠辅：“……我想更了解白夜同学。”", "unit": 182}
 {"codec": "cp932", "key": "word:s301:pc542", "line": 159, "pc": 542, "script_id": 301, "source": "word", "translation": "惠辅：“一身秘密、满口谜语的白夜同学，我等着你亲口讲给我听。”", "unit": 183}
 {"codec": "cp932", "key": "word:s301:pc544", "line": 160, "pc": 544, "script_id": 301, "source": "word", "translation": "惠辅：“还想再多聊聊无关紧要的闲话。喜欢什么啦、在读什么书啦……喜欢什么节目啦……”", "unit": 184}
@@ -187,7 +187,7 @@
 {"codec": "cp932", "key": "word:s301:pc548", "line": 162, "pc": 548, "script_id": 301, "source": "word", "translation": "惠辅：“和游戏无关……正因为是现在……我想触碰白夜同学。”", "unit": 186}
 {"codec": "cp932", "key": "word:s301:pc550", "line": 163, "pc": 550, "script_id": 301, "source": "word", "translation": "我缓缓地把脸凑近。明明事到如今，却还是害怕被拒绝。", "unit": 187}
 {"codec": "cp932", "key": "word:s301:pc552", "line": 164, "pc": 552, "script_id": 301, "source": "word", "translation": "是啊……这不是被游戏规则束缚……", "unit": 188}
-{"codec": "cp932", "key": "word:s301:pc554", "line": 164, "pc": 554, "script_id": 301, "source": "word", "translation": "也不受其保护……的关系。", "unit": 189}
+{"codec": "cp932", "key": "word:s301:pc554", "line": 164, "pc": 554, "script_id": 301, "source": "word", "translation": "或者说被它保护……的关系。", "unit": 189}
 {"codec": "cp932", "key": "word:s301:pc560", "line": 165, "pc": 560, "script_id": 301, "source": "word", "translation": "凛音：“……”", "unit": 190}
 {"codec": "cp932", "key": "word:s301:pc562", "line": 166, "pc": 562, "script_id": 301, "source": "word", "translation": "一直沉默的白夜同学朝我伸出了手。", "unit": 191}
 {"codec": "cp932", "key": "word:s301:pc564", "line": 166, "pc": 564, "script_id": 301, "source": "word", "translation": "她缓缓地、一遍又一遍抚摸我的脸颊。", "unit": 192}

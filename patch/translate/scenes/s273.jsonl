@@ -7,7 +7,7 @@
 {"codec": "cp932", "key": "word:s273:pc53", "line": 6, "pc": 53, "script_id": 273, "source": "word", "translation": "也不是若无其事。是什么呢……是放弃了一切？", "unit": 6}
 {"codec": "cp932", "key": "word:s273:pc55", "line": 6, "pc": 55, "script_id": 273, "source": "word", "translation": "又感觉好像也不对。", "unit": 7}
 {"codec": "cp932", "key": "word:s273:pc57", "line": 7, "pc": 57, "script_id": 273, "source": "word", "translation": "白夜同学一直是这副样子。脸上感觉不到不安，也感觉不到恐惧，只是静静地伫立在原地。", "unit": 8}
-{"codec": "cp932", "key": "word:s273:pc59", "line": 8, "pc": 59, "script_id": 273, "source": "word", "translation": "她不可能什么都没有感觉。", "unit": 9}
+{"codec": "cp932", "key": "word:s273:pc59", "line": 8, "pc": 59, "script_id": 273, "source": "word", "translation": "她不可能什么感觉都没有。", "unit": 9}
 {"codec": "cp932", "key": "word:s273:pc61", "line": 8, "pc": 61, "script_id": 273, "source": "word", "translation": "只要不是人偶，就应该有感情才对。", "unit": 10}
 {"codec": "cp932", "key": "word:s273:pc72", "line": 9, "pc": 72, "script_id": 273, "source": "word", "translation": "四周暗了下来。", "unit": 11}
 {"codec": "cp932", "key": "word:s273:pc100", "line": 10, "pc": 100, "script_id": 273, "source": "word", "translation": "想起刚才班长的情形，我浑身一僵。", "unit": 12}
@@ -53,8 +53,8 @@
 {"codec": "cp932", "key": "word:s273:pc195", "line": 43, "pc": 195, "script_id": 273, "source": "word", "translation": "我也不再慌乱。直视白夜同学的眼睛。她不避开视线。没有恐惧。没有不安。", "unit": 52}
 {"codec": "cp932", "key": "word:s273:pc197", "line": 44, "pc": 197, "script_id": 273, "source": "word", "translation": "……心躁动起来。", "unit": 53}
 {"codec": "cp932", "key": "word:s273:pc199", "line": 45, "pc": 199, "script_id": 273, "source": "word", "translation": "你再多害怕一点又怎么了？从现在起，你可是要被强暴了哦。被一个几乎初次见面的男人。", "unit": 54}
-{"codec": "cp932", "key": "word:s273:pc201", "line": 46, "pc": 201, "script_id": 273, "source": "word", "translation": "我想让白夜同学那宛如风平浪静的湖面般的脸，因恐惧与痛苦而扭曲。我承认存在于自己心中的凌辱意志。", "unit": 55}
-{"codec": "cp932", "key": "word:s273:pc203", "line": 47, "pc": 203, "script_id": 273, "source": "word", "translation": "没错。我毫无疑问地，想强暴白夜同学。不，是要强暴她。那个曾只是妄想的愿望，就在此刻实现吧。", "unit": 56}
+{"codec": "cp932", "key": "word:s273:pc201", "line": 46, "pc": 201, "script_id": 273, "source": "word", "translation": "我想让白夜同学那宛如风平浪静的湖面般的脸，因恐惧与痛苦而扭曲。我承认自己心中的凌辱意志。", "unit": 55}
+{"codec": "cp932", "key": "word:s273:pc203", "line": 47, "pc": 203, "script_id": 273, "source": "word", "translation": "没错。毫无疑问，我想强暴白夜同学。不，是要强暴她。那个曾只是妄想的愿望，就在此刻实现。", "unit": 56}
 {"codec": "cp932", "key": "word:s273:pc205", "line": 48, "pc": 205, "script_id": 273, "source": "word", "translation": "我走近箱子，把里面的东西拿在手里。", "unit": 57}
 {"codec": "cp932", "key": "word:s273:pc207", "line": 48, "pc": 207, "script_id": 273, "source": "word", "translation": "我一言不发，向白夜同学扑了过去。", "unit": 58}
 {"codec": "cp932", "key": "word:s273:pc217", "line": 49, "pc": 217, "script_id": 273, "source": "word", "translation": "……", "unit": 59}

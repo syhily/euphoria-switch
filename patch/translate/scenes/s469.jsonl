@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s469:pc10", "line": 3, "pc": 10, "script_id": 469, "source": "word", "translation": "那是……什么时候的梦来着。", "unit": 4}
 {"codec": "cp932", "key": "word:s469:pc12", "line": 4, "pc": 12, "script_id": 469, "source": "word", "translation": "那个梦也是我的记忆。", "unit": 5}
 {"codec": "cp932", "key": "word:s469:pc15", "line": 5, "pc": 15, "script_id": 469, "source": "word", "translation": "叶：“……想看星星呢。”", "unit": 6}
-{"codec": "cp932", "key": "word:s469:pc17", "line": 6, "pc": 17, "script_id": 469, "source": "word", "translation": "惠辅：“啊……”", "unit": 7}
+{"codec": "cp932", "key": "word:s469:pc17", "line": 6, "pc": 17, "script_id": 469, "source": "word", "translation": "惠辅：“嗯……”", "unit": 7}
 {"codec": "cp932", "key": "word:s469:pc19", "line": 7, "pc": 19, "script_id": 469, "source": "word", "translation": "教室的窗户被涂得漆黑。", "unit": 8}
 {"codec": "cp932", "key": "word:s469:pc21", "line": 7, "pc": 21, "script_id": 469, "source": "word", "translation": "看不见外面。", "unit": 9}
 {"codec": "cp932", "key": "word:s469:pc23", "line": 8, "pc": 23, "script_id": 469, "source": "word", "translation": "约好的冬日星空，还没和叶一起看过。", "unit": 10}
@@ -15,7 +15,7 @@
 {"codec": "cp932", "key": "word:s469:pc33", "line": 11, "pc": 33, "script_id": 469, "source": "word", "translation": "……", "unit": 14}
 {"codec": "cp932", "key": "word:s469:pc35", "line": 12, "pc": 35, "script_id": 469, "source": "word", "translation": "……", "unit": 15}
 {"codec": "cp932", "key": "word:s469:pc37", "line": 13, "pc": 37, "script_id": 469, "source": "word", "translation": "……", "unit": 16}
-{"codec": "cp932", "key": "word:s469:pc41", "line": 14, "pc": 41, "script_id": 469, "source": "word", "translation": "早晨来临，看守学生打开了教室的门。", "unit": 17}
+{"codec": "cp932", "key": "word:s469:pc41", "line": 14, "pc": 41, "script_id": 469, "source": "word", "translation": "天亮了，看守学生打开了教室的门。", "unit": 17}
 {"codec": "cp932", "key": "word:s469:pc49", "line": 15, "pc": 49, "script_id": 469, "source": "word", "translation": "看守学生：“上面有令，要两个人一起来。”", "unit": 18}
 {"codec": "cp932", "key": "word:s469:pc61", "line": 16, "pc": 61, "script_id": 469, "source": "word", "translation": "我站起身，看向叶。", "unit": 19}
 {"codec": "cp932", "key": "word:s469:pc63", "line": 16, "pc": 63, "script_id": 469, "source": "word", "translation": "叶用力握紧了牵着的手。", "unit": 20}

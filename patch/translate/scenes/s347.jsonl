@@ -31,7 +31,7 @@
 {"codec": "cp932", "key": "word:s347:pc99", "line": 31, "pc": 99, "script_id": 347, "source": "word", "translation": "梨香：“明明不想弄懂的，可学长是拿真心……拿本心撞向梨香的，所以还是弄懂了……”", "unit": 30}
 {"codec": "cp932", "key": "word:s347:pc102", "line": 32, "pc": 102, "script_id": 347, "source": "word", "translation": "梨香：“梨香不想自己去想。梨香想有人来救。梨香想有人让梨香安心。”", "unit": 31}
 {"codec": "cp932", "key": "word:s347:pc105", "line": 33, "pc": 105, "script_id": 347, "source": "word", "translation": "梨香：“梨香不想自己去想的。梨香不想自己去努力的。”", "unit": 32}
-{"codec": "cp932", "key": "word:s347:pc108", "line": 34, "pc": 108, "script_id": 347, "source": "word", "translation": "梨香：“梨香……就这么一直……笑着哭着……靠别人搭把手活到现在的……”", "unit": 33}
+{"codec": "cp932", "key": "word:s347:pc108", "line": 34, "pc": 108, "script_id": 347, "source": "word", "translation": "梨香：“梨香……明明就这么一直……笑着哭着……靠别人搭把手活到现在的……”", "unit": 33}
 {"codec": "cp932", "key": "word:s347:pc110", "line": 35, "pc": 110, "script_id": 347, "source": "word", "translation": "惠辅：“莳羽……”", "unit": 34}
 {"codec": "cp932", "key": "word:s347:pc112", "line": 36, "pc": 112, "script_id": 347, "source": "word", "translation": "惠辅：“别人会帮你一把。可最后能救自己的，只有自己。”", "unit": 35}
 {"codec": "cp932", "key": "word:s347:pc118", "line": 37, "pc": 118, "script_id": 347, "source": "word", "translation": "梨香：“呜……为什么……”", "unit": 36}
@@ -74,7 +74,7 @@
 {"codec": "cp932", "key": "word:s347:pc213", "line": 69, "pc": 213, "script_id": 347, "source": "word", "translation": "……", "unit": 73}
 {"codec": "cp932", "key": "word:s347:pc215", "line": 70, "pc": 215, "script_id": 347, "source": "word", "translation": "……", "unit": 74}
 {"codec": "cp932", "key": "word:s347:pc218", "line": 71, "pc": 218, "script_id": 347, "source": "word", "translation": "梨香：“……厌……”", "unit": 75}
-{"codec": "cp932", "key": "word:s347:pc222", "line": 72, "pc": 222, "script_id": 347, "source": "word", "translation": "梨香：“学长的……那种事……", "unit": 76}
+{"codec": "cp932", "key": "word:s347:pc222", "line": 72, "pc": 222, "script_id": 347, "source": "word", "translation": "梨香：“学长什么的…………", "unit": 76}
 {"codec": "cp932", "key": "word:s347:pc224", "line": 72, "pc": 224, "script_id": 347, "source": "word", "translation": "讨……厌……”", "unit": 77}
 {"codec": "cp932", "key": "word:s347:pc226", "line": 73, "pc": 226, "script_id": 347, "source": "word", "translation": "……", "unit": 78}
 {"codec": "cp932", "key": "word:s347:pc228", "line": 74, "pc": 228, "script_id": 347, "source": "word", "translation": "……", "unit": 79}

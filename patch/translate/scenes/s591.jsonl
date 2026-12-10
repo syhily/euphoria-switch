@@ -86,7 +86,7 @@
 {"codec": "cp932", "key": "word:s591:pc208", "line": 75, "pc": 208, "script_id": 591, "source": "word", "translation": "惠辅：“嗯，我站在你这边。一直在找你。”", "unit": 85}
 {"codec": "cp932", "key": "word:s591:pc210", "line": 76, "pc": 210, "script_id": 591, "source": "word", "translation": "惠辅：“说得出自己的名字吗？”", "unit": 86}
 {"codec": "cp932", "key": "word:s591:pc213", "line": 77, "pc": 213, "script_id": 591, "source": "word", "translation": "合欢：“合欢。”", "unit": 87}
-{"codec": "cp932", "key": "word:s591:pc215", "line": 78, "pc": 215, "script_id": 591, "source": "word", "translation": "惠辅：“是吗？”", "unit": 88}
+{"codec": "cp932", "key": "word:s591:pc215", "line": 78, "pc": 215, "script_id": 591, "source": "word", "translation": "惠辅：“这样啊。”", "unit": 88}
 {"codec": "cp932", "key": "word:s591:pc219", "line": 79, "pc": 219, "script_id": 591, "source": "word", "translation": "合欢：“哥哥呢？”", "unit": 89}
 {"codec": "cp932", "key": "word:s591:pc221", "line": 80, "pc": 221, "script_id": 591, "source": "word", "translation": "惠辅：“我是惠辅……高远惠辅。”", "unit": 90}
 {"codec": "cp932", "key": "word:s591:pc224", "line": 81, "pc": 224, "script_id": 591, "source": "word", "translation": "合欢：“高远……惠辅？”", "unit": 91}

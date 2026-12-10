@@ -26,7 +26,7 @@
 {"codec": "cp932", "key": "word:s517:pc140", "line": 24, "pc": 140, "script_id": 517, "source": "word", "translation": "惠辅：“……叶在哪里。最近抓来的那个扎丝带的波波头女孩，你们有吧？她在哪！”", "unit": 25}
 {"codec": "cp932", "key": "word:s517:pc142", "line": 25, "pc": 142, "script_id": 517, "source": "word", "translation": "跟班B：“咿、呜咿……那、和合欢大人……在一起……”", "unit": 26}
 {"codec": "cp932", "key": "word:s517:pc144", "line": 26, "pc": 144, "script_id": 517, "source": "word", "translation": "听到这句话的瞬间，我松开了跟班。", "unit": 27}
-{"codec": "cp932", "key": "word:s517:pc146", "line": 26, "pc": 146, "script_id": 517, "source": "word", "translation": "呛咳着瘫坐在地上的跟班，随即被黑布集团抓住拖走。", "unit": 28}
+{"codec": "cp932", "key": "word:s517:pc146", "line": 26, "pc": 146, "script_id": 517, "source": "word", "translation": "跟班咳个不停，蹲坐在原地，转眼就被黑布集团的人拿下了。", "unit": 28}
 {"codec": "cp932", "key": "word:s517:pc148", "line": 27, "pc": 148, "script_id": 517, "source": "word", "translation": "跟班B：“住、住手……住手……我已经不想和你们打了……没……嘎、嘎啊啊啊……！！！”", "unit": 29}
 {"codec": "cp932", "key": "word:s517:pc150", "line": 28, "pc": 150, "script_id": 517, "source": "word", "translation": "我对喊叫的跟班看都不看，像拨开前方的集团一样向前推进。", "unit": 30}
 {"codec": "cp932", "key": "word:s517:pc152", "line": 29, "pc": 152, "script_id": 517, "source": "word", "translation": "我的目的只有一个——叶！", "unit": 31}
@@ -87,7 +87,7 @@
 {"codec": "cp932", "key": "word:s517:pc312", "line": 77, "pc": 312, "script_id": 517, "source": "word", "translation": "有人站到了趴在地上挣扎的我面前。", "unit": 86}
 {"codec": "cp932", "key": "word:s517:pc314", "line": 77, "pc": 314, "script_id": 517, "source": "word", "translation": "一双从未见过的鞋进入视野。", "unit": 87}
 {"codec": "cp932", "key": "word:s517:pc316", "line": 78, "pc": 316, "script_id": 517, "source": "word", "translation": "……这是怎么回事。不是学生。是谁？", "unit": 88}
-{"codec": "cp932", "key": "word:s517:pc318", "line": 79, "pc": 318, "script_id": 517, "source": "word", "translation": "从没见过这种鞋……啊啊、可恶……要是能把头抬起来，就能看到真面目了……", "unit": 89}
+{"codec": "cp932", "key": "word:s517:pc318", "line": 79, "pc": 318, "script_id": 517, "source": "word", "translation": "没见过这种鞋……啊啊，可恶……要是能抬起脸，就能看清这家伙的真面目了……", "unit": 89}
 {"codec": "cp932", "key": "word:s517:pc320", "line": 80, "pc": 320, "script_id": 517, "source": "word", "translation": "不用想也知道……穿着这双鞋的家伙……", "unit": 90}
 {"codec": "cp932", "key": "word:s517:pc322", "line": 81, "pc": 322, "script_id": 517, "source": "word", "translation": "就是一瞬间放倒我们的那个人……", "unit": 91}
 {"codec": "cp932", "key": "word:s517:pc328", "line": 82, "pc": 328, "script_id": 517, "source": "word", "translation": "眼前的鞋忽然消失了。", "unit": 92}
@@ -109,8 +109,8 @@
 {"codec": "cp932", "key": "word:s517:pc371", "line": 94, "pc": 371, "script_id": 517, "source": "word", "translation": "……是麻醉吗？", "unit": 108}
 {"codec": "cp932", "key": "word:s517:pc373", "line": 95, "pc": 373, "script_id": 517, "source": "word", "translation": "我试着挣扎，看能不能至少动动小指。", "unit": 109}
 {"codec": "cp932", "key": "word:s517:pc375", "line": 96, "pc": 375, "script_id": 517, "source": "word", "translation": "可是，毫无办法。感觉和麻醉不一样……但力气却……一丝也使不上……", "unit": 110}
-{"codec": "cp932", "key": "word:s517:pc377", "line": 97, "pc": 377, "script_id": 517, "source": "word", "translation": "惠辅：“……”", "unit": 111}
-{"codec": "cp932", "key": "word:s517:pc379", "line": 98, "pc": 379, "script_id": 517, "source": "word", "translation": "身体松弛无力地悬在半空，", "unit": 112}
+{"codec": "cp932", "key": "word:s517:pc377", "line": 97, "pc": 377, "script_id": 517, "source": "word", "translation": "惠辅：“……呃……”", "unit": 111}
+{"codec": "cp932", "key": "word:s517:pc379", "line": 98, "pc": 379, "script_id": 517, "source": "word", "translation": "拖着松弛的身体悬在半空，", "unit": 112}
 {"codec": "cp932", "key": "word:s517:pc381", "line": 98, "pc": 381, "script_id": 517, "source": "word", "translation": "恨恨地咬紧牙关。", "unit": 113}
 {"codec": "cp932", "key": "word:s517:pc383", "line": 99, "pc": 383, "script_id": 517, "source": "word", "translation": "训练有素的行家，既不松懈，也绝不留情。", "unit": 114}
 {"codec": "cp932", "key": "word:s517:pc385", "line": 99, "pc": 385, "script_id": 517, "source": "word", "translation": "胜负，几乎都在几分钟内分出。体感却只有几秒。", "unit": 115}

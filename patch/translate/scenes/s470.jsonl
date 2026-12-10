@@ -1,5 +1,5 @@
 {"codec": "cp932", "key": "word:s470:pc0", "line": 1, "pc": 0, "script_id": 470, "source": "word", "translation": "惠辅：“住手！！求你住手！！！", "unit": 0}
-{"codec": "cp932", "key": "word:s470:pc2", "line": 1, "pc": 2, "script_id": 470, "source": "word", "translation": "与其杀了这家伙，不如让我死！杀了我！！”", "unit": 1}
+{"codec": "cp932", "key": "word:s470:pc2", "line": 1, "pc": 2, "script_id": 470, "source": "word", "translation": "与其杀了她，不如让我死！杀了我！！”", "unit": 1}
 {"codec": "cp932", "key": "word:s470:pc4", "line": 2, "pc": 4, "script_id": 470, "source": "word", "translation": "为了伺机■掉合欢，先答应下来？", "unit": 2}
 {"codec": "cp932", "key": "word:s470:pc6", "line": 2, "pc": 6, "script_id": 470, "source": "word", "translation": "不要、不要不要不要不要不要不要不要不要不要不要！！", "unit": 3}
 {"codec": "cp932", "key": "word:s470:pc8", "line": 3, "pc": 8, "script_id": 470, "source": "word", "translation": "我受够了！！不想看到叶痛苦的身影，也不想让她痛苦。", "unit": 4}
@@ -10,13 +10,13 @@
 {"codec": "cp932", "key": "word:s470:pc23", "line": 7, "pc": 23, "script_id": 470, "source": "word", "translation": "跟班们骚动着面面相觑。", "unit": 9}
 {"codec": "cp932", "key": "word:s470:pc25", "line": 7, "pc": 25, "script_id": 470, "source": "word", "translation": "合欢锐利的目光射向跟班们。", "unit": 10}
 {"codec": "cp932", "key": "word:s470:pc31", "line": 8, "pc": 31, "script_id": 470, "source": "word", "translation": "合欢：“——可以吧？”", "unit": 11}
-{"codec": "cp932", "key": "word:s470:pc33", "line": 9, "pc": 33, "script_id": 470, "source": "word", "translation": "大半跟班从体育馆走了出去。", "unit": 12}
+{"codec": "cp932", "key": "word:s470:pc33", "line": 9, "pc": 33, "script_id": 470, "source": "word", "translation": "大部分跟班走出了体育馆。", "unit": 12}
 {"codec": "cp932", "key": "word:s470:pc35", "line": 9, "pc": 35, "script_id": 470, "source": "word", "translation": "体育馆里剩下我、合欢、叶和看守学生。", "unit": 13}
 {"codec": "cp932", "key": "word:s470:pc53", "line": 10, "pc": 53, "script_id": 470, "source": "word", "translation": "合欢：“带帆刈同学出去。”", "unit": 14}
 {"codec": "cp932", "key": "word:s470:pc55", "line": 11, "pc": 55, "script_id": 470, "source": "word", "translation": "看守学生：“可是……合欢大人……”", "unit": 15}
 {"codec": "cp932", "key": "word:s470:pc61", "line": 12, "pc": 61, "script_id": 470, "source": "word", "translation": "合欢：“别啰嗦……快，出去。”", "unit": 16}
 {"codec": "cp932", "key": "word:s470:pc63", "line": 13, "pc": 63, "script_id": 470, "source": "word", "translation": "合欢优雅地微微一笑，", "unit": 17}
-{"codec": "cp932", "key": "word:s470:pc65", "line": 13, "pc": 65, "script_id": 470, "source": "word", "translation": "手指流畅地舞动，宛如舞蹈一般。", "unit": 18}
+{"codec": "cp932", "key": "word:s470:pc65", "line": 13, "pc": 65, "script_id": 470, "source": "word", "translation": "手指流畅地滑动，宛如起舞一般。", "unit": 18}
 {"codec": "cp932", "key": "word:s470:pc67", "line": 14, "pc": 67, "script_id": 470, "source": "word", "translation": "仿佛被那手势操纵着，看守学生", "unit": 19}
 {"codec": "cp932", "key": "word:s470:pc69", "line": 14, "pc": 69, "script_id": 470, "source": "word", "translation": "拘谨地连连点头。", "unit": 20}
 {"codec": "cp932", "key": "word:s470:pc71", "line": 15, "pc": 71, "script_id": 470, "source": "word", "translation": "看守学生：“明白了！一定！”", "unit": 21}
@@ -36,8 +36,8 @@
 {"codec": "cp932", "key": "word:s470:pc145", "line": 25, "pc": 145, "script_id": 470, "source": "word", "translation": "叶：“呀啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 35}
 {"codec": "cp932", "key": "word:s470:pc147", "line": 26, "pc": 147, "script_id": 470, "source": "word", "translation": "惠辅：“呃？！叶？？？”", "unit": 36}
 {"codec": "cp932", "key": "word:s470:pc149", "line": 27, "pc": 149, "script_id": 470, "source": "word", "translation": "门那头传来叶的惨叫，我知道不安应验了。", "unit": 37}
-{"codec": "cp932", "key": "word:s470:pc151", "line": 28, "pc": 151, "script_id": 470, "source": "word", "translation": "看守学生：“别废话，谁按住她的腿！！把内裤拽下来！！”", "unit": 38}
-{"codec": "cp932", "key": "word:s470:pc154", "line": 29, "pc": 154, "script_id": 470, "source": "word", "translation": "叶：“不要啊啊啊啊啊！！呀啊啊啊啊啊啊啊啊啊啊啊！谁来人啊！！救救我！！！呀啊啊啊啊啊啊！”", "unit": 39}
+{"codec": "cp932", "key": "word:s470:pc151", "line": 28, "pc": 151, "script_id": 470, "source": "word", "translation": "看守学生：“别废话，来个人按住她的腿！！把内裤拽下来！！”", "unit": 38}
+{"codec": "cp932", "key": "word:s470:pc154", "line": 29, "pc": 154, "script_id": 470, "source": "word", "translation": "叶：“不要啊啊啊啊啊！！呀啊啊啊啊啊啊啊啊啊啊啊！来人啊！！救救我！！！呀啊啊啊啊啊啊！”", "unit": 39}
 {"codec": "cp932", "key": "word:s470:pc157", "line": 30, "pc": 157, "script_id": 470, "source": "word", "translation": "跟班A：“好！！按住她！！衣服直接撕烂！！”", "unit": 40}
 {"codec": "cp932", "key": "word:s470:pc159", "line": 31, "pc": 159, "script_id": 470, "source": "word", "translation": "跟班B：“说就算弄死她也没关系！咱们爱怎么玩就怎么玩！”", "unit": 41}
 {"codec": "cp932", "key": "word:s470:pc162", "line": 32, "pc": 162, "script_id": 470, "source": "word", "translation": "叶：“不要啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊！！”", "unit": 42}
@@ -48,7 +48,7 @@
 {"codec": "cp932", "key": "word:s470:pc192", "line": 37, "pc": 192, "script_id": 470, "source": "word", "translation": "合欢：“不要。”", "unit": 47}
 {"codec": "cp932", "key": "word:s470:pc197", "line": 38, "pc": 197, "script_id": 470, "source": "word", "translation": "合欢的指尖捏着钥匙。我想去夺的手", "unit": 48}
 {"codec": "cp932", "key": "word:s470:pc199", "line": 38, "pc": 199, "script_id": 470, "source": "word", "translation": "被她干脆利落地避开，合欢张开了嘴。", "unit": 49}
-{"codec": "cp932", "key": "word:s470:pc201", "line": 39, "pc": 201, "script_id": 470, "source": "word", "translation": "钥匙被——", "unit": 50}
+{"codec": "cp932", "key": "word:s470:pc201", "line": 39, "pc": 201, "script_id": 470, "source": "word", "translation": "钥匙——", "unit": 50}
 {"codec": "cp932", "key": "word:s470:pc207", "line": 40, "pc": 207, "script_id": 470, "source": "word", "translation": "合欢：“……”", "unit": 51}
 {"codec": "cp932", "key": "word:s470:pc209", "line": 41, "pc": 209, "script_id": 470, "source": "word", "translation": "她咽下去了。", "unit": 52}
 {"codec": "cp932", "key": "word:s470:pc211", "line": 42, "pc": 211, "script_id": 470, "source": "word", "translation": "惠辅：“呜、哦……哦……”", "unit": 53}

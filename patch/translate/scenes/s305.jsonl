@@ -59,7 +59,7 @@
 {"codec": "cp932", "key": "word:s305:pc137", "line": 50, "pc": 137, "script_id": 305, "source": "word", "translation": "原来如此……明白了。", "unit": 58}
 {"codec": "cp932", "key": "word:s305:pc139", "line": 51, "pc": 139, "script_id": 305, "source": "word", "translation": "去程的时候，由于洞窟形状的缘故，", "unit": 59}
 {"codec": "cp932", "key": "word:s305:pc141", "line": 51, "pc": 141, "script_id": 305, "source": "word", "translation": "它恰好被隆起的那部分壁面挡住了。", "unit": 60}
-{"codec": "cp932", "key": "word:s305:pc143", "line": 52, "pc": 143, "script_id": 305, "source": "word", "translation": "所以过去时才没有看见。", "unit": 61}
+{"codec": "cp932", "key": "word:s305:pc143", "line": 52, "pc": 143, "script_id": 305, "source": "word", "translation": "所以来的时候才没看见。", "unit": 61}
 {"codec": "cp932", "key": "word:s305:pc145", "line": 53, "pc": 145, "script_id": 305, "source": "word", "translation": "是扇像仓库入口一样的门。并不算大。", "unit": 62}
 {"codec": "cp932", "key": "word:s305:pc147", "line": 53, "pc": 147, "script_id": 305, "source": "word", "translation": "总之看起来非常古老。", "unit": 63}
 {"codec": "cp932", "key": "word:s305:pc149", "line": 54, "pc": 149, "script_id": 305, "source": "word", "translation": "打得开吗？", "unit": 64}

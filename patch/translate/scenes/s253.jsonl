@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s253:pc7", "line": 3, "pc": 7, "script_id": 253, "source": "word", "translation": "我望着前方，对叶说道。", "unit": 2}
 {"codec": "cp932", "key": "word:s253:pc16", "line": 4, "pc": 16, "script_id": 253, "source": "word", "translation": "叶：“哪种话？”", "unit": 3}
 {"codec": "cp932", "key": "word:s253:pc18", "line": 5, "pc": 18, "script_id": 253, "source": "word", "translation": "在“声音”的回响中，叶反问道。", "unit": 4}
-{"codec": "cp932", "key": "word:s253:pc20", "line": 6, "pc": 20, "script_id": 253, "source": "word", "translation": "惠辅：“……刚才和合欢说话时……我说过的吧，无论多么过分的事……我都能接受……”", "unit": 5}
+{"codec": "cp932", "key": "word:s253:pc20", "line": 6, "pc": 20, "script_id": 253, "source": "word", "translation": "惠辅：“……刚才和合欢说话时……你说过的吧，无论多么过分的事……都能接受……”", "unit": 5}
 {"codec": "cp932", "key": "word:s253:pc26", "line": 7, "pc": 26, "script_id": 253, "source": "word", "translation": "叶：“啊，那件事啊。”", "unit": 6}
 {"codec": "cp932", "key": "word:s253:pc28", "line": 8, "pc": 28, "script_id": 253, "source": "word", "translation": "仿佛根本不值一提似的，", "unit": 7}
 {"codec": "cp932", "key": "word:s253:pc30", "line": 8, "pc": 30, "script_id": 253, "source": "word", "translation": "叶轻描淡写地说。", "unit": 8}

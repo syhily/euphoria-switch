@@ -15,13 +15,13 @@
 {"codec": "cp932", "key": "word:s430:pc40", "line": 13, "pc": 40, "script_id": 430, "source": "word", "translation": "蒙黑布的学生F：“呜、呜啊……”", "unit": 14}
 {"codec": "cp932", "key": "word:s430:pc42", "line": 14, "pc": 42, "script_id": 430, "source": "word", "translation": "蒙黑布的学生E：“呜、呜呜……”", "unit": 15}
 {"codec": "cp932", "key": "word:s430:pc44", "line": 15, "pc": 44, "script_id": 430, "source": "word", "translation": "环顾四周，蒙黑布的学生们", "unit": 16}
-{"codec": "cp932", "key": "word:s430:pc46", "line": 15, "pc": 46, "script_id": 430, "source": "word", "translation": "正发出苦闷的呻吟倒在地板上。", "unit": 17}
+{"codec": "cp932", "key": "word:s430:pc46", "line": 15, "pc": 46, "script_id": 430, "source": "word", "translation": "正躺在地板上，发出痛苦的呻吟。", "unit": 17}
 {"codec": "cp932", "key": "word:s430:pc48", "line": 16, "pc": 48, "script_id": 430, "source": "word", "translation": "在我动弹不得、在地板上翻滚挣扎的时候，舞台上的黑布集团也像人体模型一样，被接二连三地踢飞出去。", "unit": 18}
 {"codec": "cp932", "key": "word:s430:pc52", "line": 17, "pc": 52, "script_id": 430, "source": "word", "translation": "蒙黑布的学生们：“咕嘎——？！”", "unit": 19}
-{"codec": "cp932", "key": "word:s430:pc54", "line": 18, "pc": 54, "script_id": 430, "source": "word", "translation": "大幕剧烈翻涌，十几名蒙黑布的学生一瞬间被轰飞出去。", "unit": 20}
+{"codec": "cp932", "key": "word:s430:pc54", "line": 18, "pc": 54, "script_id": 430, "source": "word", "translation": "大幕剧烈翻涌，十名以上的蒙黑布学生一瞬间被轰飞出去。", "unit": 20}
 {"codec": "cp932", "key": "word:s430:pc56", "line": 19, "pc": 56, "script_id": 430, "source": "word", "translation": "被从舞台轰飞到体育馆地板的学生们层层叠叠地扑倒，连惨叫都来不及发出便昏死过去。", "unit": 21}
 {"codec": "cp932", "key": "word:s430:pc58", "line": 20, "pc": 58, "script_id": 430, "source": "word", "translation": "我想起白夜同学的话。", "unit": 22}
-{"codec": "cp932", "key": "word:s430:pc66", "line": 21, "pc": 66, "script_id": 430, "source": "word", "translation": "凛音：“让人不得不服从她的、那股强大力量的存在。”", "unit": 23}
+{"codec": "cp932", "key": "word:s430:pc66", "line": 21, "pc": 66, "script_id": 430, "source": "word", "translation": "凛音：“一种让人不得不服从她的强大力量。”", "unit": 23}
 {"codec": "cp932", "key": "word:s430:pc73", "line": 22, "pc": 73, "script_id": 430, "source": "word", "translation": "这就是白夜同学所说的后盾吗……", "unit": 24}
 {"codec": "cp932", "key": "word:s430:pc75", "line": 23, "pc": 75, "script_id": 430, "source": "word", "translation": "看不见对手的身影。面对看不见的敌人，同伴们束手无策地接连被撂倒。可他们却不逃。", "unit": 25}
 {"codec": "cp932", "key": "word:s430:pc77", "line": 24, "pc": 77, "script_id": 430, "source": "word", "translation": "是没有逃跑这个选项，还是连逃也逃不掉，只是被一次次轰飞？", "unit": 26}
@@ -38,7 +38,7 @@
 {"codec": "cp932", "key": "word:s430:pc100", "line": 33, "pc": 100, "script_id": 430, "source": "word", "translation": "……", "unit": 37}
 {"codec": "cp932", "key": "word:s430:pc102", "line": 34, "pc": 102, "script_id": 430, "source": "word", "translation": "……", "unit": 38}
 {"codec": "cp932", "key": "word:s430:pc104", "line": 35, "pc": 104, "script_id": 430, "source": "word", "translation": "……可恶", "unit": 39}
-{"codec": "cp932", "key": "word:s430:pc106", "line": 36, "pc": 106, "script_id": 430, "source": "word", "translation": "……还没……还不行……", "unit": 40}
+{"codec": "cp932", "key": "word:s430:pc106", "line": 36, "pc": 106, "script_id": 430, "source": "word", "translation": "……还没……还没完……", "unit": 40}
 {"codec": "cp932", "key": "word:s430:pc108", "line": 37, "pc": 108, "script_id": 430, "source": "word", "translation": "怎么能放弃……", "unit": 41}
 {"codec": "cp932", "key": "word:s430:pc110", "line": 38, "pc": 110, "script_id": 430, "source": "word", "translation": "迄今为止……我已经吃过太多苦头了……", "unit": 42}
 {"codec": "cp932", "key": "word:s430:pc112", "line": 39, "pc": 112, "script_id": 430, "source": "word", "translation": "就因为这点事……就放弃……", "unit": 43}

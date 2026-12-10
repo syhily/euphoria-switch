@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s489:pc3", "line": 1, "pc": 3, "script_id": 489, "source": "word", "translation": "凛音：“我们终于亲手抓住了胜利。”", "unit": 0}
 {"codec": "cp932", "key": "word:s489:pc5", "line": 2, "pc": 5, "script_id": 489, "source": "word", "translation": "三十分钟后。", "unit": 1}
-{"codec": "cp932", "key": "word:s489:pc7", "line": 3, "pc": 7, "script_id": 489, "source": "word", "translation": "大家被召集到洞窟里最宽敞的地方，一场像是凛音演说的集会已经开始了。", "unit": 2}
+{"codec": "cp932", "key": "word:s489:pc7", "line": 3, "pc": 7, "script_id": 489, "source": "word", "translation": "大家被召集到洞窟里最宽敞的地方，凛音那番像是演说的讲话已经开始了。", "unit": 2}
 {"codec": "cp932", "key": "word:s489:pc9", "line": 4, "pc": 9, "script_id": 489, "source": "word", "translation": "众人双眼灼灼放光，望着凛音，就像在崇拜神明一般。", "unit": 3}
 {"codec": "cp932", "key": "word:s489:pc18", "line": 5, "pc": 18, "script_id": 489, "source": "word", "translation": "叶：“小惠……”", "unit": 4}
 {"codec": "cp932", "key": "word:s489:pc20", "line": 6, "pc": 20, "script_id": 489, "source": "word", "translation": "叶紧紧抓住了我的衣袖。", "unit": 5}
@@ -55,7 +55,7 @@
 {"codec": "cp932", "key": "word:s489:pc180", "line": 50, "pc": 180, "script_id": 489, "source": "word", "translation": "被带来的……是合欢。", "unit": 54}
 {"codec": "cp932", "key": "word:s489:pc183", "line": 51, "pc": 183, "script_id": 489, "source": "word", "translation": "合欢：“……唔……呜……呼、唔唔……！！”", "unit": 55}
 {"codec": "cp932", "key": "word:s489:pc185", "line": 52, "pc": 185, "script_id": 489, "source": "word", "translation": "嘴里被塞了口枷，全身被绳索紧紧捆缚。这种状态下根本无法抵抗。", "unit": 56}
-{"codec": "cp932", "key": "word:s489:pc188", "line": 53, "pc": 188, "script_id": 489, "source": "word", "translation": "凛音：“真中合欢。你沉溺放荡太久。贪婪、淫荡、嫉妒成性……傲慢得过了头。”", "unit": 57}
+{"codec": "cp932", "key": "word:s489:pc188", "line": 53, "pc": 188, "script_id": 489, "source": "word", "translation": "凛音：“真中合欢。你太过放荡。贪婪、淫荡、嫉妒成性……也太过傲慢。”", "unit": 57}
 {"codec": "cp932", "key": "word:s489:pc191", "line": 54, "pc": 191, "script_id": 489, "source": "word", "translation": "凛音：“人心的软弱，尽数是足以称作恶魔的……罪。”", "unit": 58}
 {"codec": "cp932", "key": "word:s489:pc197", "line": 55, "pc": 197, "script_id": 489, "source": "word", "translation": "凛音：“但还不要紧。只要严于律己，甘心领受惩罚，致力于净化身心，道路便会开启。”", "unit": 59}
 {"codec": "cp932", "key": "word:s489:pc203", "line": 56, "pc": 203, "script_id": 489, "source": "word", "translation": "凛音：“必要的，是祈祷与永不停歇的净化努力……”", "unit": 60}
@@ -70,7 +70,7 @@
 {"codec": "cp932", "key": "word:s489:pc245", "line": 65, "pc": 245, "script_id": 489, "source": "word", "translation": "凛音：“举行净化仪式。”", "unit": 69}
 {"codec": "cp932", "key": "word:s489:pc248", "line": 66, "pc": 248, "script_id": 489, "source": "word", "translation": "凛音：“祓除她心中的邪恶……祓除恶魔。”", "unit": 70}
 {"codec": "cp932", "key": "word:s489:pc250", "line": 67, "pc": 250, "script_id": 489, "source": "word", "translation": "凛音话音刚落，周围便爆发出巨大的欢呼。", "unit": 71}
-{"codec": "cp932", "key": "word:s489:pc252", "line": 68, "pc": 252, "script_id": 489, "source": "word", "translation": "甚至有人攥紧拳头高高挥举。", "unit": 72}
+{"codec": "cp932", "key": "word:s489:pc252", "line": 68, "pc": 252, "script_id": 489, "source": "word", "translation": "甚至有人攥紧拳头高高举起。", "unit": 72}
 {"codec": "cp932", "key": "word:s489:pc258", "line": 69, "pc": 258, "script_id": 489, "source": "word", "translation": "凛音：“你也看着吧。”", "unit": 73}
 {"codec": "cp932", "key": "word:s489:pc261", "line": 70, "pc": 261, "script_id": 489, "source": "word", "translation": "凛音：“看着我们迈向崭新阶段的那一瞬间。”", "unit": 74}
 {"codec": "cp932", "key": "word:s489:pc266", "line": 71, "pc": 266, "script_id": 489, "source": "word", "translation": "……", "unit": 75}

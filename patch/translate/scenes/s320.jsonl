@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s320:pc11", "line": 4, "pc": 11, "script_id": 320, "source": "word", "translation": "接连立起，恢复成最初箱子的形状。", "unit": 4}
 {"codec": "cp932", "key": "word:s320:pc14", "line": 5, "pc": 14, "script_id": 320, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 5}
 {"codec": "cp932", "key": "word:s320:pc16", "line": 6, "pc": 16, "script_id": 320, "source": "word", "translation": "全然不顾我的心情，", "unit": 6}
-{"codec": "cp932", "key": "word:s320:pc18", "line": 6, "pc": 18, "script_id": 320, "source": "word", "translation": "“声音”机械的播报仍在继续。", "unit": 7}
+{"codec": "cp932", "key": "word:s320:pc18", "line": 6, "pc": 18, "script_id": 320, "source": "word", "translation": "“声音”机械的播报还在继续。", "unit": 7}
 {"codec": "cp932", "key": "word:s320:pc25", "line": 7, "pc": 25, "script_id": 320, "source": "word", "translation": "……通关了啊。", "unit": 8}
 {"codec": "cp932", "key": "word:s320:pc27", "line": 8, "pc": 27, "script_id": 320, "source": "word", "translation": "啊，没错。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 9}
 {"codec": "cp932", "key": "word:s320:pc30", "line": 9, "pc": 30, "script_id": 320, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 10}
@@ -15,7 +15,7 @@
 {"codec": "cp932", "key": "word:s320:pc42", "line": 13, "pc": 42, "script_id": 320, "source": "word", "translation": "所有说明宣告结束，“声音”没有再响起，", "unit": 14}
 {"codec": "cp932", "key": "word:s320:pc44", "line": 13, "pc": 44, "script_id": 320, "source": "word", "translation": "白色房间陷入沉默。", "unit": 15}
 {"codec": "cp932", "key": "word:s320:pc72", "line": 14, "pc": 72, "script_id": 320, "source": "word", "translation": "……真的，一切都结束了。", "unit": 16}
-{"codec": "cp932", "key": "word:s320:pc74", "line": 15, "pc": 74, "script_id": 320, "source": "word", "translation": "不，是开始了。", "unit": 17}
+{"codec": "cp932", "key": "word:s320:pc74", "line": 15, "pc": 74, "script_id": 320, "source": "word", "translation": "不，是开始了吗？", "unit": 17}
 {"codec": "cp932", "key": "word:s320:pc76", "line": 16, "pc": 76, "script_id": 320, "source": "word", "translation": "对。开始了。", "unit": 18}
 {"codec": "cp932", "key": "word:s320:pc78", "line": 17, "pc": 78, "script_id": 320, "source": "word", "translation": "从今往后，我——", "unit": 19}
 {"codec": "cp932", "key": "word:s320:pc81", "line": 18, "pc": 81, "script_id": 320, "source": "word", "translation": "咔哒，一声轻响。我朝声音来处看去。", "unit": 20}
@@ -39,7 +39,7 @@
 {"codec": "cp932", "key": "word:s320:pc128", "line": 33, "pc": 128, "script_id": 320, "source": "word", "translation": "我什么也没说，把她抱了起来。无视手脚乱蹬、拼命挣扎的莳羽，朝淋浴间走去。", "unit": 38}
 {"codec": "cp932", "key": "word:s320:pc131", "line": 34, "pc": 131, "script_id": 320, "source": "word", "translation": "梨香：“放开我……别、别呀……放开我……呜噫呜呜……不要了呀……不要了呀……呜啊啊嗯……！”", "unit": 39}
 {"codec": "cp932", "key": "word:s320:pc133", "line": 35, "pc": 133, "script_id": 320, "source": "word", "translation": "莳羽抽噎着挥舞双手双脚。手臂不时撞到我。但是，没有痛感。她使不上力气。", "unit": 40}
-{"codec": "cp932", "key": "word:s320:pc135", "line": 36, "pc": 135, "script_id": 320, "source": "word", "translation": "被她打也好，被她憎恨也好，都无所谓。", "unit": 41}
+{"codec": "cp932", "key": "word:s320:pc135", "line": 36, "pc": 135, "script_id": 320, "source": "word", "translation": "被她打也好，被她憎也好，被她恨也好，都无所谓。", "unit": 41}
 {"codec": "cp932", "key": "word:s320:pc137", "line": 37, "pc": 137, "script_id": 320, "source": "word", "translation": "反正被憎恨已成定局，无论做什么、怎么做，最糟也不可能比现在更糟。", "unit": 42}
 {"codec": "cp932", "key": "word:s320:pc141", "line": 38, "pc": 141, "script_id": 320, "source": "word", "translation": "我把莳羽塞进淋浴间。", "unit": 43}
 {"codec": "cp932", "key": "word:s320:pc144", "line": 39, "pc": 144, "script_id": 320, "source": "word", "translation": "淋浴间的门关上了。", "unit": 44}

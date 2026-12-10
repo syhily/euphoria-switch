@@ -10,4 +10,4 @@
 {"codec": "cp932", "key": "word:s403:pc173", "line": 10, "pc": 173, "script_id": 403, "source": "word", "translation": "合成声：“‘钥匙孔’设定：葵菜月。”", "unit": 9}
 {"codec": "cp932", "key": "word:s403:pc180", "line": 11, "pc": 180, "script_id": 403, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 10}
 {"codec": "cp932", "key": "word:s403:pc183", "line": 12, "pc": 183, "script_id": 403, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 11}
-{"codec": "cp932", "key": "word:s403:pc304", "line": 13, "pc": 304, "script_id": 403, "source": "word", "translation": "移动到单间。", "unit": 12}
+{"codec": "cp932", "key": "word:s403:pc304", "line": 13, "pc": 304, "script_id": 403, "source": "word", "translation": "朝单间走去。", "unit": 12}

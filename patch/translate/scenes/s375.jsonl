@@ -4,8 +4,8 @@
 {"codec": "cp932", "key": "word:s375:pc14", "line": 4, "pc": 14, "script_id": 375, "source": "word", "translation": "明明比起我这号人，老师的身体负担要重得多……", "unit": 3}
 {"codec": "cp932", "key": "word:s375:pc20", "line": 5, "pc": 20, "script_id": 375, "source": "word", "translation": "菜月：“我、不要紧的。”", "unit": 4}
 {"codec": "cp932", "key": "word:s375:pc22", "line": 6, "pc": 22, "script_id": 375, "source": "word", "translation": "就因为是老师，所以才不要紧吗？", "unit": 5}
-{"codec": "cp932", "key": "word:s375:pc24", "line": 6, "pc": 24, "script_id": 375, "source": "word", "translation": "没有什么老师和学生。大家不都是一样的人吗？", "unit": 6}
-{"codec": "cp932", "key": "word:s375:pc42", "line": 7, "pc": 42, "script_id": 375, "source": "word", "translation": "凛音：“假如，你们要放弃这项权利的话。”", "unit": 7}
+{"codec": "cp932", "key": "word:s375:pc24", "line": 6, "pc": 24, "script_id": 375, "source": "word", "translation": "哪有什么老师和学生之分。不都是一样的人吗？", "unit": 6}
+{"codec": "cp932", "key": "word:s375:pc42", "line": 7, "pc": 42, "script_id": 375, "source": "word", "translation": "凛音：“假如，你们要放弃这项权利的话……”", "unit": 7}
 {"codec": "cp932", "key": "word:s375:pc44", "line": 8, "pc": 44, "script_id": 375, "source": "word", "translation": "白夜同学向前迈出一步。", "unit": 8}
 {"codec": "cp932", "key": "word:s375:pc47", "line": 9, "pc": 47, "script_id": 375, "source": "word", "translation": "凛音：“我认为VIP室里的东西应该由大家分享。”", "unit": 9}
 {"codec": "cp932", "key": "word:s375:pc53", "line": 10, "pc": 53, "script_id": 375, "source": "word", "translation": "菜月：“可是怎么做？”", "unit": 10}
@@ -33,7 +33,7 @@
 {"codec": "cp932", "key": "word:s375:pc146", "line": 32, "pc": 146, "script_id": 375, "source": "word", "translation": "惠辅：“嗯？你刚才说什么了？”", "unit": 32}
 {"codec": "cp932", "key": "word:s375:pc152", "line": 33, "pc": 152, "script_id": 375, "source": "word", "translation": "叶：“没什么嘛！”", "unit": 33}
 {"codec": "cp932", "key": "word:s375:pc158", "line": 34, "pc": 158, "script_id": 375, "source": "word", "translation": "就在我和叶说话的这段时间里", "unit": 34}
-{"codec": "cp932", "key": "word:s375:pc160", "line": 34, "pc": 160, "script_id": 375, "source": "word", "translation": "白夜同学也移动到了监视器中央一带。", "unit": 35}
+{"codec": "cp932", "key": "word:s375:pc160", "line": 34, "pc": 160, "script_id": 375, "source": "word", "translation": "白夜同学走到了监视器中央一带。", "unit": 35}
 {"codec": "cp932", "key": "word:s375:pc169", "line": 35, "pc": 169, "script_id": 375, "source": "word", "translation": "凛音：“想和大家一起分。”", "unit": 36}
 {"codec": "cp932", "key": "word:s375:pc172", "line": 36, "pc": 172, "script_id": 375, "source": "word", "translation": "凛音：“想把VIP室里的东西和大家一起分。”", "unit": 37}
 {"codec": "cp932", "key": "word:s375:pc177", "line": 37, "pc": 177, "script_id": 375, "source": "word", "translation": "大家屏住呼吸注视着。", "unit": 38}
@@ -49,8 +49,8 @@
 {"codec": "cp932", "key": "word:s375:pc220", "line": 45, "pc": 220, "script_id": 375, "source": "word", "translation": "哪有可能回答呢。”", "unit": 48}
 {"codec": "cp932", "key": "word:s375:pc222", "line": 46, "pc": 222, "script_id": 375, "source": "word", "translation": "惠辅：“没有回答。不过，东西能不能搬，不试试看是不会知道的。”", "unit": 49}
 {"codec": "cp932", "key": "word:s375:pc228", "line": 47, "pc": 228, "script_id": 375, "source": "word", "translation": "合欢：“的确，‘声音’对物品的移动只字未提。可是，如果那违反了规则，你打算怎么办？”", "unit": 50}
-{"codec": "cp932", "key": "word:s375:pc234", "line": 48, "pc": 234, "script_id": 375, "source": "word", "translation": "合欢：“全员游戏结束，就此剧终！……也是有可能发生的哦？哪怕犯下那种愚蠢，也要把‘大家和睦相处、人人平等’贯彻到底吗？那到底是怎样一种强迫观念？”", "unit": 51}
-{"codec": "cp932", "key": "word:s375:pc236", "line": 49, "pc": 236, "script_id": 375, "source": "word", "translation": "惠辅：“只要不抵触‘声音’所规定的规则，就不算违反规则。我是这么解释的。”", "unit": 52}
+{"codec": "cp932", "key": "word:s375:pc234", "line": 48, "pc": 234, "script_id": 375, "source": "word", "translation": "合欢：“全员游戏结束，直接剧终！……也是有可能会这样的哦？就算犯下那种愚蠢也要把‘大家相亲相爱一律平等’贯彻到底吗？那是怎样一种强迫观念？”", "unit": 51}
+{"codec": "cp932", "key": "word:s375:pc236", "line": 49, "pc": 236, "script_id": 375, "source": "word", "translation": "惠辅：“只要不抵触‘声音’规定的规则，就不算违反规则。我是这样解释的。”", "unit": 52}
 {"codec": "cp932", "key": "word:s375:pc239", "line": 50, "pc": 239, "script_id": 375, "source": "word", "translation": "菜月：“高远君……”", "unit": 53}
 {"codec": "cp932", "key": "word:s375:pc241", "line": 51, "pc": 241, "script_id": 375, "source": "word", "translation": "惠辅：“老师您也说过吧，‘希望在游戏规则的外侧，留有我们这边自由行动的余地。’”", "unit": 54}
 {"codec": "cp932", "key": "word:s375:pc244", "line": 52, "pc": 244, "script_id": 375, "source": "word", "translation": "——正因是如此残酷的游戏，才希望在这游戏规则之外，能有让我们自由行动的“余地”……", "unit": 55}
@@ -73,8 +73,8 @@
 {"codec": "cp932", "key": "word:s375:pc341", "line": 69, "pc": 341, "script_id": 375, "source": "word", "translation": "叶：“我们大家都没事，不要紧的。”", "unit": 72}
 {"codec": "cp932", "key": "word:s375:pc357", "line": 70, "pc": 357, "script_id": 375, "source": "word", "translation": "合欢：“那可说不准呢？呐，惠辅？”", "unit": 73}
 {"codec": "cp932", "key": "word:s375:pc359", "line": 71, "pc": 359, "script_id": 375, "source": "word", "translation": "突然插话进来的合欢，朝我露出笑容。", "unit": 74}
-{"codec": "cp932", "key": "word:s375:pc365", "line": 72, "pc": 365, "script_id": 375, "source": "word", "translation": "合欢：“你会听我的‘请求’的吧？”", "unit": 75}
-{"codec": "cp932", "key": "word:s375:pc367", "line": 73, "pc": 367, "script_id": 375, "source": "word", "translation": "……竟然在这种地方用“请求”。", "unit": 76}
+{"codec": "cp932", "key": "word:s375:pc365", "line": 72, "pc": 365, "script_id": 375, "source": "word", "translation": "合欢：“我的‘愿望’，你会答应的吧？”", "unit": 75}
+{"codec": "cp932", "key": "word:s375:pc367", "line": 73, "pc": 367, "script_id": 375, "source": "word", "translation": "……居然在这种地方用“愿望”啊。", "unit": 76}
 {"codec": "cp932", "key": "word:s375:pc369", "line": 74, "pc": 369, "script_id": 375, "source": "word", "translation": "惠辅：“……嗯。”", "unit": 77}
 {"codec": "cp932", "key": "word:s375:pc371", "line": 75, "pc": 371, "script_id": 375, "source": "word", "translation": "沉默片刻后点了点头。并不觉得可惜。", "unit": 78}
 {"codec": "cp932", "key": "word:s375:pc373", "line": 75, "pc": 373, "script_id": 375, "source": "word", "translation": "只是，比起合欢，我更希望这份资格让老师或叶来用。", "unit": 79}

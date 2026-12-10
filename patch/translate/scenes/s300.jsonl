@@ -7,7 +7,7 @@
 {"codec": "cp932", "key": "word:s300:pc42", "line": 6, "pc": 42, "script_id": 300, "source": "word", "translation": "菜月：“这次就让高远君和白夜同学两个人使用吧。大家也没意见，对吧？”", "unit": 6}
 {"codec": "cp932", "key": "word:s300:pc44", "line": 7, "pc": 44, "script_id": 300, "source": "word", "translation": "老师一边环视其他人一边说。", "unit": 7}
 {"codec": "cp932", "key": "word:s300:pc62", "line": 8, "pc": 62, "script_id": 300, "source": "word", "translation": "合欢：“怎么办才好呢……呐？”", "unit": 8}
-{"codec": "cp932", "key": "word:s300:pc64", "line": 9, "pc": 64, "script_id": 300, "source": "word", "translation": "合欢飞快地瞥了我一眼。但这次我绝不会让。", "unit": 9}
+{"codec": "cp932", "key": "word:s300:pc64", "line": 9, "pc": 64, "script_id": 300, "source": "word", "translation": "合欢飞快地瞥了我一眼。但这次我不会退让。", "unit": 9}
 {"codec": "cp932", "key": "word:s300:pc66", "line": 10, "pc": 66, "script_id": 300, "source": "word", "translation": "惠辅：“就让我和白夜同学来用吧。", "unit": 10}
 {"codec": "cp932", "key": "word:s300:pc68", "line": 10, "pc": 68, "script_id": 300, "source": "word", "translation": "莳羽你也没问题吧？”", "unit": 11}
 {"codec": "cp932", "key": "word:s300:pc83", "line": 11, "pc": 83, "script_id": 300, "source": "word", "translation": "梨香：“当然可以哟！请务必、务必让凛音学姐去用——！”", "unit": 12}
@@ -16,9 +16,9 @@
 {"codec": "cp932", "key": "word:s300:pc89", "line": 13, "pc": 89, "script_id": 300, "source": "word", "translation": "白夜同学姑且不论，我本以为她会开口求我", "unit": 15}
 {"codec": "cp932", "key": "word:s300:pc91", "line": 13, "pc": 91, "script_id": 300, "source": "word", "translation": "把房间让给她才对……", "unit": 16}
 {"codec": "cp932", "key": "word:s300:pc93", "line": 14, "pc": 93, "script_id": 300, "source": "word", "translation": "没被她缠着耍赖，真是帮了大忙。", "unit": 17}
-{"codec": "cp932", "key": "word:s300:pc99", "line": 15, "pc": 99, "script_id": 300, "source": "word", "translation": "合欢也没有特别说什么。", "unit": 18}
+{"codec": "cp932", "key": "word:s300:pc99", "line": 15, "pc": 99, "script_id": 300, "source": "word", "translation": "合欢也没有特别说什么不满。", "unit": 18}
 {"codec": "cp932", "key": "word:s300:pc101", "line": 15, "pc": 101, "script_id": 300, "source": "word", "translation": "她在想什么……", "unit": 19}
-{"codec": "cp932", "key": "word:s300:pc103", "line": 16, "pc": 103, "script_id": 300, "source": "word", "translation": "看她并不特意打出“请求”这张牌，应该没有向叶她们揭穿我秘密的打算……", "unit": 20}
+{"codec": "cp932", "key": "word:s300:pc103", "line": 16, "pc": 103, "script_id": 300, "source": "word", "translation": "看她并不特意打出“愿望”这张牌，应该没有向叶她们揭穿我秘密的打算……", "unit": 20}
 {"codec": "cp932", "key": "word:s300:pc105", "line": 17, "pc": 105, "script_id": 300, "source": "word", "translation": "对了……", "unit": 21}
 {"codec": "cp932", "key": "word:s300:pc107", "line": 18, "pc": 107, "script_id": 300, "source": "word", "translation": "难得莳羽和白夜同学变得这么要好，", "unit": 22}
 {"codec": "cp932", "key": "word:s300:pc109", "line": 18, "pc": 109, "script_id": 300, "source": "word", "translation": "最好还是尽量别让合欢和莳羽接触。", "unit": 23}
@@ -41,7 +41,7 @@
 {"codec": "cp932", "key": "word:s300:pc181", "line": 35, "pc": 181, "script_id": 300, "source": "word", "translation": "菜月：“我知道了，真中同学就交给我吧。”", "unit": 40}
 {"codec": "cp932", "key": "word:s300:pc183", "line": 36, "pc": 183, "script_id": 300, "source": "word", "translation": "惠辅：“那就帮大忙了。”", "unit": 41}
 {"codec": "cp932", "key": "word:s300:pc189", "line": 37, "pc": 189, "script_id": 300, "source": "word", "translation": "这样就好。", "unit": 42}
-{"codec": "cp932", "key": "word:s300:pc191", "line": 38, "pc": 191, "script_id": 300, "source": "word", "translation": "合欢在远处兴致盎然地看着暗中铺垫的我。", "unit": 43}
+{"codec": "cp932", "key": "word:s300:pc191", "line": 38, "pc": 191, "script_id": 300, "source": "word", "translation": "合欢在远处兴致盎然地看着我四处打点。", "unit": 43}
 {"codec": "cp932", "key": "word:s300:pc193", "line": 38, "pc": 193, "script_id": 300, "source": "word", "translation": "一脸从容的表情。……真不知道她到底在想什么。", "unit": 44}
 {"codec": "cp932", "key": "word:s300:pc195", "line": 39, "pc": 195, "script_id": 300, "source": "word", "translation": "总之，能做的我都做了。", "unit": 45}
 {"codec": "cp932", "key": "word:s300:pc197", "line": 39, "pc": 197, "script_id": 300, "source": "word", "translation": "去VIP室吧。", "unit": 46}

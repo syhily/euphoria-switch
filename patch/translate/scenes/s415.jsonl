@@ -50,7 +50,7 @@
 {"codec": "cp932", "key": "word:s415:pc239", "line": 46, "pc": 239, "script_id": 415, "source": "word", "translation": "叶：“……好。”", "unit": 49}
 {"codec": "cp932", "key": "word:s415:pc241", "line": 47, "pc": 241, "script_id": 415, "source": "word", "translation": "惠辅：“叶，走吧。”", "unit": 50}
 {"codec": "cp932", "key": "word:s415:pc253", "line": 48, "pc": 253, "script_id": 415, "source": "word", "translation": "轻推着点头应允的叶的后背，", "unit": 51}
-{"codec": "cp932", "key": "word:s415:pc255", "line": 48, "pc": 255, "script_id": 415, "source": "word", "translation": "移动到隔断门前。", "unit": 52}
+{"codec": "cp932", "key": "word:s415:pc255", "line": 48, "pc": 255, "script_id": 415, "source": "word", "translation": "走到隔断门前。", "unit": 52}
 {"codec": "cp932", "key": "word:s415:pc259", "line": 49, "pc": 259, "script_id": 415, "source": "word", "translation": "门开了。", "unit": 53}
 {"codec": "cp932", "key": "word:s415:pc262", "line": 50, "pc": 262, "script_id": 415, "source": "word", "translation": "接着又是白色房间。", "unit": 54}
 {"codec": "cp932", "key": "word:s415:pc264", "line": 50, "pc": 264, "script_id": 415, "source": "word", "translation": "径直横穿过房间。", "unit": 55}
@@ -87,7 +87,7 @@
 {"codec": "cp932", "key": "word:s415:pc357", "line": 76, "pc": 357, "script_id": 415, "source": "word", "translation": "我和叶站在门前。它的巨大让我们一时说不出话。", "unit": 86}
 {"codec": "cp932", "key": "word:s415:pc359", "line": 77, "pc": 359, "script_id": 415, "source": "word", "translation": "门像核掩体或金库一样，厚重而坚固。", "unit": 87}
 {"codec": "cp932", "key": "word:s415:pc361", "line": 77, "pc": 361, "script_id": 415, "source": "word", "translation": "连开合的阀门也大得吓人。", "unit": 88}
-{"codec": "cp932", "key": "word:s415:pc364", "line": 78, "pc": 364, "script_id": 415, "source": "word", "translation": "忽然，一阵风拂了过来。", "unit": 89}
+{"codec": "cp932", "key": "word:s415:pc364", "line": 78, "pc": 364, "script_id": 415, "source": "word", "translation": "忽然，我感觉到了风。", "unit": 89}
 {"codec": "cp932", "key": "word:s415:pc366", "line": 79, "pc": 366, "script_id": 415, "source": "word", "translation": "我凝视着门。", "unit": 90}
 {"codec": "cp932", "key": "word:s415:pc369", "line": 80, "pc": 369, "script_id": 415, "source": "word", "translation": "惠辅：“……有条缝。”", "unit": 91}
 {"codec": "cp932", "key": "word:s415:pc371", "line": 81, "pc": 371, "script_id": 415, "source": "word", "translation": "大门已经开着。从只够一个人勉强挤过的窄缝里，外面的空气流了进来。", "unit": 92}

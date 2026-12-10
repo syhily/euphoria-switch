@@ -4,7 +4,7 @@
 {"codec": "cp932", "key": "word:s275:pc9", "line": 3, "pc": 9, "script_id": 275, "source": "word", "translation": "把道具扔进箱子。", "unit": 3}
 {"codec": "cp932", "key": "word:s275:pc12", "line": 4, "pc": 12, "script_id": 275, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 4}
 {"codec": "cp932", "key": "word:s275:pc14", "line": 5, "pc": 14, "script_id": 275, "source": "word", "translation": "全然不顾我的心情，", "unit": 5}
-{"codec": "cp932", "key": "word:s275:pc16", "line": 5, "pc": 16, "script_id": 275, "source": "word", "translation": "“声音”机械的播报仍在继续。", "unit": 6}
+{"codec": "cp932", "key": "word:s275:pc16", "line": 5, "pc": 16, "script_id": 275, "source": "word", "translation": "“声音”机械的播报还在继续。", "unit": 6}
 {"codec": "cp932", "key": "word:s275:pc23", "line": 6, "pc": 23, "script_id": 275, "source": "word", "translation": "……这就算通关了吗？", "unit": 7}
 {"codec": "cp932", "key": "word:s275:pc25", "line": 7, "pc": 25, "script_id": 275, "source": "word", "translation": "啊，没错。除了通关，不可能有别的结果吧。这种状况下，还能做出比这更狠的事来？你说要怎么做到啊！", "unit": 8}
 {"codec": "cp932", "key": "word:s275:pc28", "line": 8, "pc": 28, "script_id": 275, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 9}
@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s275:pc35", "line": 10, "pc": 35, "script_id": 275, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 11}
 {"codec": "cp932", "key": "word:s275:pc38", "line": 11, "pc": 38, "script_id": 275, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请在任意时机退出。”", "unit": 12}
 {"codec": "cp932", "key": "word:s275:pc66", "line": 12, "pc": 66, "script_id": 275, "source": "word", "translation": "……真的全都结束了。", "unit": 13}
-{"codec": "cp932", "key": "word:s275:pc68", "line": 13, "pc": 68, "script_id": 275, "source": "word", "translation": "不，是开始了。", "unit": 14}
+{"codec": "cp932", "key": "word:s275:pc68", "line": 13, "pc": 68, "script_id": 275, "source": "word", "translation": "不，是开始了吗？", "unit": 14}
 {"codec": "cp932", "key": "word:s275:pc70", "line": 14, "pc": 70, "script_id": 275, "source": "word", "translation": "对。开始了。", "unit": 15}
 {"codec": "cp932", "key": "word:s275:pc72", "line": 15, "pc": 72, "script_id": 275, "source": "word", "translation": "从今往后，我——", "unit": 16}
 {"codec": "cp932", "key": "word:s275:pc75", "line": 16, "pc": 75, "script_id": 275, "source": "word", "translation": "咔嗒，一声轻响。我朝声音来处看去。", "unit": 17}
@@ -50,7 +50,7 @@
 {"codec": "cp932", "key": "word:s275:pc163", "line": 47, "pc": 163, "script_id": 275, "source": "word", "translation": "里面传来淋浴的水声。", "unit": 49}
 {"codec": "cp932", "key": "word:s275:pc166", "line": 48, "pc": 166, "script_id": 275, "source": "word", "translation": "凛音：“什么事？”", "unit": 50}
 {"codec": "cp932", "key": "word:s275:pc168", "line": 49, "pc": 168, "script_id": 275, "source": "word", "translation": "一道清晰的声音穿过水声传来。", "unit": 51}
-{"codec": "cp932", "key": "word:s275:pc170", "line": 50, "pc": 170, "script_id": 275, "source": "word", "translation": "精神倒是确认无恙了……可也不能就这么走开。我靠到墙上避免看见里面，开口问道。", "unit": 52}
+{"codec": "cp932", "key": "word:s275:pc170", "line": 50, "pc": 170, "script_id": 275, "source": "word", "translation": "倒是确认她精神没问题了……可也不能就这么走开。我为了不看里面而靠到墙边，开口问道。", "unit": 52}
 {"codec": "cp932", "key": "word:s275:pc172", "line": 51, "pc": 172, "script_id": 275, "source": "word", "translation": "惠辅：“都花了这么久，我有点放心不下才过来的。没事就好。”", "unit": 53}
 {"codec": "cp932", "key": "word:s275:pc175", "line": 52, "pc": 175, "script_id": 275, "source": "word", "translation": "凛音：“担心我？”", "unit": 54}
 {"codec": "cp932", "key": "word:s275:pc177", "line": 53, "pc": 177, "script_id": 275, "source": "word", "translation": "惠辅：“……虽然是多管闲事就是了。”", "unit": 55}
@@ -73,7 +73,7 @@
 {"codec": "cp932", "key": "word:s275:pc227", "line": 68, "pc": 227, "script_id": 275, "source": "word", "translation": "只是安静、平淡的表情。", "unit": 72}
 {"codec": "cp932", "key": "word:s275:pc229", "line": 69, "pc": 229, "script_id": 275, "source": "word", "translation": "既不责怪我做过的事，也不哀叹……", "unit": 73}
 {"codec": "cp932", "key": "word:s275:pc231", "line": 69, "pc": 231, "script_id": 275, "source": "word", "translation": "感觉不到后悔、怨恨，也感觉不到悲伤。", "unit": 74}
-{"codec": "cp932", "key": "word:s275:pc234", "line": 70, "pc": 234, "script_id": 275, "source": "word", "translation": "凛音：“……什么都不必去想。”", "unit": 75}
+{"codec": "cp932", "key": "word:s275:pc234", "line": 70, "pc": 234, "script_id": 275, "source": "word", "translation": "凛音：“……我什么都没想。”", "unit": 75}
 {"codec": "cp932", "key": "word:s275:pc236", "line": 71, "pc": 236, "script_id": 275, "source": "word", "translation": "惠辅：“诶……”", "unit": 76}
 {"codec": "cp932", "key": "word:s275:pc239", "line": 72, "pc": 239, "script_id": 275, "source": "word", "translation": "凛音：“你只是尽了职责而已。", "unit": 77}
 {"codec": "cp932", "key": "word:s275:pc241", "line": 72, "pc": 241, "script_id": 275, "source": "word", "translation": "所以，没有什么可烦恼、可痛苦的。”", "unit": 78}
@@ -96,11 +96,11 @@
 {"codec": "cp932", "key": "word:s275:pc285", "line": 86, "pc": 285, "script_id": 275, "source": "word", "translation": "惠辅：“……”", "unit": 95}
 {"codec": "cp932", "key": "word:s275:pc287", "line": 87, "pc": 287, "script_id": 275, "source": "word", "translation": "我承受不住那不含谄媚、不含同情、也不含怜悯的、透明的白夜同学的目光，移开了视线。", "unit": 96}
 {"codec": "cp932", "key": "word:s275:pc293", "line": 88, "pc": 293, "script_id": 275, "source": "word", "translation": "凛音：“你心里栖着一头野兽呢。”", "unit": 97}
-{"codec": "cp932", "key": "word:s275:pc299", "line": 89, "pc": 299, "script_id": 275, "source": "word", "translation": "凛音：“但你自觉到自己的野兽。所以，我觉得由你来当打开门扉的人，是一件好事。”", "unit": 98}
+{"codec": "cp932", "key": "word:s275:pc299", "line": 89, "pc": 299, "script_id": 275, "source": "word", "translation": "凛音：“但你清楚自己心里的野兽。所以，我觉得由你来当打开门扉的人，是一件好事。”", "unit": 98}
 {"codec": "cp932", "key": "word:s275:pc305", "line": 90, "pc": 305, "script_id": 275, "source": "word", "translation": "凛音：“然后，是被你心中野兽的冲动吞噬，", "unit": 99}
 {"codec": "cp932", "key": "word:s275:pc307", "line": 90, "pc": 307, "script_id": 275, "source": "word", "translation": "还是能控制它，取决于你自己……就是这么回事。”", "unit": 100}
 {"codec": "cp932", "key": "word:s275:pc309", "line": 91, "pc": 309, "script_id": 275, "source": "word", "translation": "措辞真是奇怪……但又不同于故弄玄虚，", "unit": 101}
-{"codec": "cp932", "key": "word:s275:pc311", "line": 91, "pc": 311, "script_id": 275, "source": "word", "translation": "那说不出的生硬措辞，简直像占卜师或者什么似的。", "unit": 102}
+{"codec": "cp932", "key": "word:s275:pc311", "line": 91, "pc": 311, "script_id": 275, "source": "word", "translation": "那莫名生硬的措辞，简直像是占卜师一类的人。", "unit": 102}
 {"codec": "cp932", "key": "word:s275:pc313", "line": 92, "pc": 313, "script_id": 275, "source": "word", "translation": "不过，我并不觉得讨厌。那不是玩笑，也不是浮于表面的敷衍。从白夜同学的话里，我感受到了真挚。", "unit": 103}
 {"codec": "cp932", "key": "word:s275:pc326", "line": 93, "pc": 326, "script_id": 275, "source": "word", "translation": "凛音：“……”", "unit": 104}
 {"codec": "cp932", "key": "word:s275:pc328", "line": 94, "pc": 328, "script_id": 275, "source": "word", "translation": "白夜同学朝我走近。来到近在咫尺的距离，她凝视着我……然后开口了。", "unit": 105}

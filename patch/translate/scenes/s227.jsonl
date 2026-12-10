@@ -40,7 +40,7 @@
 {"codec": "cp932", "key": "word:s227:pc110", "line": 38, "pc": 110, "script_id": 227, "source": "word", "translation": "结果，在这个游戏期间，我既没能让合欢在肉体上、也没能让她在精神上屈服。", "unit": 39}
 {"codec": "cp932", "key": "word:s227:pc112", "line": 39, "pc": 112, "script_id": 227, "source": "word", "translation": "能不能让合欢屈服——", "unit": 40}
 {"codec": "cp932", "key": "word:s227:pc114", "line": 39, "pc": 114, "script_id": 227, "source": "word", "translation": "这场胜负，是我输了。", "unit": 41}
-{"codec": "cp932", "key": "word:s227:pc116", "line": 40, "pc": 116, "script_id": 227, "source": "word", "translation": "所以，这已经是逃避的话了。", "unit": 42}
+{"codec": "cp932", "key": "word:s227:pc116", "line": 40, "pc": 116, "script_id": 227, "source": "word", "translation": "所以，这已经是逃避的说法了。", "unit": 42}
 {"codec": "cp932", "key": "word:s227:pc118", "line": 41, "pc": 118, "script_id": 227, "source": "word", "translation": "尽情贪恋这家伙的身体，但是，我不想再和这家伙有任何牵连。", "unit": 43}
 {"codec": "cp932", "key": "word:s227:pc120", "line": 42, "pc": 120, "script_id": 227, "source": "word", "translation": "哪怕被骂卑鄙，被说什么都好，我都不会扭曲自己的心意。我想离这家伙越远越好。", "unit": 44}
 {"codec": "cp932", "key": "word:s227:pc122", "line": 43, "pc": 122, "script_id": 227, "source": "word", "translation": "我不要。说什么都不要！！！", "unit": 45}
@@ -57,7 +57,7 @@
 {"codec": "cp932", "key": "word:s227:pc155", "line": 54, "pc": 155, "script_id": 227, "source": "word", "translation": "烦死了！烦死了！烦死了！", "unit": 56}
 {"codec": "cp932", "key": "word:s227:pc157", "line": 55, "pc": 157, "script_id": 227, "source": "word", "translation": "惠辅：“……”", "unit": 57}
 {"codec": "cp932", "key": "word:s227:pc159", "line": 56, "pc": 159, "script_id": 227, "source": "word", "translation": "“烦死了！！！”这句已经冲到喉咙口的话，", "unit": 58}
-{"codec": "cp932", "key": "word:s227:pc161", "line": 56, "pc": 161, "script_id": 227, "source": "word", "translation": "我在出口前的刹那把它咽了回去。", "unit": 59}
+{"codec": "cp932", "key": "word:s227:pc161", "line": 56, "pc": 161, "script_id": 227, "source": "word", "translation": "我在最后一刻把它咽了回去。", "unit": 59}
 {"codec": "cp932", "key": "word:s227:pc167", "line": 57, "pc": 167, "script_id": 227, "source": "word", "translation": "我沉默着转过身去。已经没有什么可说的了。", "unit": 60}
 {"codec": "cp932", "key": "word:s227:pc170", "line": 58, "pc": 170, "script_id": 227, "source": "word", "translation": "合欢：“真无情呢。”", "unit": 61}
 {"codec": "cp932", "key": "word:s227:pc172", "line": 59, "pc": 172, "script_id": 227, "source": "word", "translation": "背后的合欢还厚着脸皮开口搭话。", "unit": 62}
@@ -110,7 +110,7 @@
 {"codec": "cp932", "key": "word:s227:pc334", "line": 103, "pc": 334, "script_id": 227, "source": "word", "translation": "但我没有回头。", "unit": 109}
 {"codec": "cp932", "key": "word:s227:pc336", "line": 104, "pc": 336, "script_id": 227, "source": "word", "translation": "我不会再被骗了。", "unit": 110}
 {"codec": "cp932", "key": "word:s227:pc338", "line": 105, "pc": 338, "script_id": 227, "source": "word", "translation": "反正一切都是谎言。", "unit": 111}
-{"codec": "cp932", "key": "word:s227:pc343", "line": 106, "pc": 343, "script_id": 227, "source": "word", "translation": "离开门边，我和叶两人一同移动。", "unit": 112}
+{"codec": "cp932", "key": "word:s227:pc343", "line": 106, "pc": 343, "script_id": 227, "source": "word", "translation": "离开门边，我和叶两人一同走开。", "unit": 112}
 {"codec": "cp932", "key": "word:s227:pc352", "line": 107, "pc": 352, "script_id": 227, "source": "word", "translation": "叶：“再有一点就结束了呢……”", "unit": 113}
 {"codec": "cp932", "key": "word:s227:pc354", "line": 108, "pc": 354, "script_id": 227, "source": "word", "translation": "惠辅：“嗯……”", "unit": 114}
 {"codec": "cp932", "key": "word:s227:pc360", "line": 109, "pc": 360, "script_id": 227, "source": "word", "translation": "叶：“总感觉一直……好像在做着一场噩梦……", "unit": 115}
@@ -118,15 +118,15 @@
 {"codec": "cp932", "key": "word:s227:pc364", "line": 110, "pc": 364, "script_id": 227, "source": "word", "translation": "惠辅：“……”", "unit": 117}
 {"codec": "cp932", "key": "word:s227:pc366", "line": 111, "pc": 366, "script_id": 227, "source": "word", "translation": "是啊……那是场噩梦……我愿意这么想。", "unit": 118}
 {"codec": "cp932", "key": "word:s227:pc368", "line": 112, "pc": 368, "script_id": 227, "source": "word", "translation": "从这个白色的世界挣脱出去，", "unit": 119}
-{"codec": "cp932", "key": "word:s227:pc370", "line": 112, "pc": 370, "script_id": 227, "source": "word", "translation": "然后再次和叶……和你一同欢笑。", "unit": 120}
+{"codec": "cp932", "key": "word:s227:pc370", "line": 112, "pc": 370, "script_id": 227, "source": "word", "translation": "想再次和叶……和你一同欢笑。", "unit": 120}
 {"codec": "cp932", "key": "word:s227:pc372", "line": 113, "pc": 372, "script_id": 227, "source": "word", "translation": "这个愿望有多么自私，我恐怕根本没能真正理解……", "unit": 121}
 {"codec": "cp932", "key": "word:s227:pc374", "line": 114, "pc": 374, "script_id": 227, "source": "word", "translation": "不理解也无所谓。反正我就是个伪善到骨子里的人。", "unit": 122}
 {"codec": "cp932", "key": "word:s227:pc376", "line": 114, "pc": 376, "script_id": 227, "source": "word", "translation": "和叶一起欢笑的资格，我早就没有了。", "unit": 123}
 {"codec": "cp932", "key": "word:s227:pc378", "line": 115, "pc": 378, "script_id": 227, "source": "word", "translation": "即便如此，我依旧怀着满腹黏浊的欲望，装出一副若无其事的表情，站在叶的身旁。", "unit": 124}
-{"codec": "cp932", "key": "word:s227:pc380", "line": 116, "pc": 380, "script_id": 227, "source": "word", "translation": "然后，仿佛一个什么都没有失去的人、一个什么都没有被玷污的人那样，夸下海口。", "unit": 125}
+{"codec": "cp932", "key": "word:s227:pc380", "line": 116, "pc": 380, "script_id": 227, "source": "word", "translation": "然后，仿佛一个什么都没有失去的人、一个什么都没有被玷污的人那样，撒谎。", "unit": 125}
 {"codec": "cp932", "key": "word:s227:pc382", "line": 117, "pc": 382, "script_id": 227, "source": "word", "translation": "说什么要一起看星星——", "unit": 126}
 {"codec": "cp932", "key": "word:s227:pc388", "line": 118, "pc": 388, "script_id": 227, "source": "word", "translation": "叶：“小惠……谢谢你……”", "unit": 127}
-{"codec": "cp932", "key": "word:s227:pc390", "line": 119, "pc": 390, "script_id": 227, "source": "word", "translation": "于是，我朝用快要哭出来的脸说出这番话的叶微笑着，握住了她的手。", "unit": 128}
+{"codec": "cp932", "key": "word:s227:pc390", "line": 119, "pc": 390, "script_id": 227, "source": "word", "translation": "于是，我朝着一脸快要哭出来、说出这番话的叶微笑，握住了她的手。", "unit": 128}
 {"codec": "cp932", "key": "word:s227:pc392", "line": 120, "pc": 392, "script_id": 227, "source": "word", "translation": "惠辅：“什么都别说，叶……那只是游戏。”", "unit": 129}
 {"codec": "cp932", "key": "word:s227:pc398", "line": 121, "pc": 398, "script_id": 227, "source": "word", "translation": "叶：“嗯……可是小惠……会觉得……难受的……”", "unit": 130}
 {"codec": "cp932", "key": "word:s227:pc400", "line": 122, "pc": 400, "script_id": 227, "source": "word", "translation": "叶柔软的手包裹住我的手。", "unit": 131}

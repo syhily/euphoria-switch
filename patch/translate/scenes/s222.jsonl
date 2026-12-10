@@ -87,4 +87,4 @@
 {"codec": "cp932", "key": "word:s222:pc360", "line": 81, "pc": 360, "script_id": 222, "source": "word", "translation": "必须尽快结束这一切。", "unit": 86}
 {"codec": "cp932", "key": "word:s222:pc362", "line": 82, "pc": 362, "script_id": 222, "source": "word", "translation": "必须尽快、而且确实地做个了断。", "unit": 87}
 {"codec": "cp932", "key": "word:s222:pc364", "line": 83, "pc": 364, "script_id": 222, "source": "word", "translation": "不这样的话，我就。", "unit": 88}
-{"codec": "cp932", "key": "word:s222:pc366", "line": 84, "pc": 366, "script_id": 222, "source": "word", "translation": "我会……", "unit": 89}
+{"codec": "cp932", "key": "word:s222:pc366", "line": 84, "pc": 366, "script_id": 222, "source": "word", "translation": "我……", "unit": 89}

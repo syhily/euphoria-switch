@@ -14,7 +14,7 @@
 {"codec": "cp932", "key": "word:s360:pc40", "line": 12, "pc": 40, "script_id": 360, "source": "word", "translation": "所有说明结束，“声音”不再响起，", "unit": 13}
 {"codec": "cp932", "key": "word:s360:pc42", "line": 12, "pc": 42, "script_id": 360, "source": "word", "translation": "白色房间里一片沉默。", "unit": 14}
 {"codec": "cp932", "key": "word:s360:pc70", "line": 13, "pc": 70, "script_id": 360, "source": "word", "translation": "……真的一切都结束了。", "unit": 15}
-{"codec": "cp932", "key": "word:s360:pc72", "line": 14, "pc": 72, "script_id": 360, "source": "word", "translation": "不，是开始了才对。", "unit": 16}
+{"codec": "cp932", "key": "word:s360:pc72", "line": 14, "pc": 72, "script_id": 360, "source": "word", "translation": "不，是开始了吗？", "unit": 16}
 {"codec": "cp932", "key": "word:s360:pc74", "line": 15, "pc": 74, "script_id": 360, "source": "word", "translation": "没错。开始了。", "unit": 17}
 {"codec": "cp932", "key": "word:s360:pc76", "line": 16, "pc": 76, "script_id": 360, "source": "word", "translation": "从今往后，我——", "unit": 18}
 {"codec": "cp932", "key": "word:s360:pc79", "line": 17, "pc": 79, "script_id": 360, "source": "word", "translation": "咔嗒，一声轻响。我朝声音传来的方向看去。", "unit": 19}
@@ -41,9 +41,9 @@
 {"codec": "cp932", "key": "word:s360:pc142", "line": 34, "pc": 142, "script_id": 360, "source": "word", "translation": "柔软身体，在脑中浮现出来。", "unit": 40}
 {"codec": "cp932", "key": "word:s360:pc144", "line": 35, "pc": 144, "script_id": 360, "source": "word", "translation": "比起罪恶感，那令人目眩的亢奋更占上风。", "unit": 41}
 {"codec": "cp932", "key": "word:s360:pc146", "line": 36, "pc": 146, "script_id": 360, "source": "word", "translation": "老师说过，我是受害者。", "unit": 42}
-{"codec": "cp932", "key": "word:s360:pc148", "line": 37, "pc": 148, "script_id": 360, "source": "word", "translation": "可若是让老师知道，我侵犯她时、以及此刻，是怎样亢奋……老师会怎么想呢。", "unit": 43}
-{"codec": "cp932", "key": "word:s360:pc150", "line": 38, "pc": 150, "script_id": 360, "source": "word", "translation": "那张温柔的脸，会变成畏惧吗？", "unit": 44}
-{"codec": "cp932", "key": "word:s360:pc152", "line": 38, "pc": 152, "script_id": 360, "source": "word", "translation": "还是轻蔑。", "unit": 45}
+{"codec": "cp932", "key": "word:s360:pc148", "line": 37, "pc": 148, "script_id": 360, "source": "word", "translation": "可若是让老师知道，我侵犯她时、以及此刻，有多亢奋……老师会怎么想呢。", "unit": 43}
+{"codec": "cp932", "key": "word:s360:pc150", "line": 38, "pc": 150, "script_id": 360, "source": "word", "translation": "那副温柔的表情，会变成畏惧吗？", "unit": 44}
+{"codec": "cp932", "key": "word:s360:pc152", "line": 38, "pc": 152, "script_id": 360, "source": "word", "translation": "还是轻蔑呢。", "unit": 45}
 {"codec": "cp932", "key": "word:s360:pc154", "line": 39, "pc": 154, "script_id": 360, "source": "word", "translation": "……至少，她看我的眼神一定会变。这一点错不了。", "unit": 46}
 {"codec": "cp932", "key": "word:s360:pc158", "line": 40, "pc": 158, "script_id": 360, "source": "word", "translation": "老师出来了。换好衣服，又跟原来一样。", "unit": 47}
 {"codec": "cp932", "key": "word:s360:pc168", "line": 41, "pc": 168, "script_id": 360, "source": "word", "translation": "菜月：“……”", "unit": 48}
@@ -59,8 +59,8 @@
 {"codec": "cp932", "key": "word:s360:pc201", "line": 50, "pc": 201, "script_id": 360, "source": "word", "translation": "菜月：“要是通关不了，我们，还有留在房间里的大家……就都会那样。”", "unit": 58}
 {"codec": "cp932", "key": "word:s360:pc203", "line": 51, "pc": 203, "script_id": 360, "source": "word", "translation": "老师欲言又止的话，多半是这个意思。", "unit": 59}
 {"codec": "cp932", "key": "word:s360:pc205", "line": 52, "pc": 205, "script_id": 360, "source": "word", "translation": "要是通关不了，我、老师，还有留下的大家，就都“死”了。", "unit": 60}
-{"codec": "cp932", "key": "word:s360:pc211", "line": 53, "pc": 211, "script_id": 360, "source": "word", "translation": "菜月：“所以，没关系哦。”", "unit": 61}
-{"codec": "cp932", "key": "word:s360:pc217", "line": 54, "pc": 217, "script_id": 360, "source": "word", "translation": "菜月：“唯独不能因为执行不了这个游戏，就迎来游戏结束啊。”", "unit": 62}
+{"codec": "cp932", "key": "word:s360:pc211", "line": 53, "pc": 211, "script_id": 360, "source": "word", "translation": "菜月：“所以，没关系的。”", "unit": 61}
+{"codec": "cp932", "key": "word:s360:pc217", "line": 54, "pc": 217, "script_id": 360, "source": "word", "translation": "菜月：“毕竟，唯独因为执行不了这个游戏而落到游戏结束，这一点必须避免……”", "unit": 62}
 {"codec": "cp932", "key": "word:s360:pc219", "line": 55, "pc": 219, "script_id": 360, "source": "word", "translation": "惠辅：“是、是啊。”", "unit": 63}
 {"codec": "cp932", "key": "word:s360:pc221", "line": 56, "pc": 221, "script_id": 360, "source": "word", "translation": "确实是正论。老师是大人。", "unit": 64}
 {"codec": "cp932", "key": "word:s360:pc223", "line": 57, "pc": 223, "script_id": 360, "source": "word", "translation": "被自己并不喜欢的对象……更何况是被自己的学生侵犯，", "unit": 65}

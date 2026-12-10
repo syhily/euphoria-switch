@@ -4,9 +4,9 @@
 {"codec": "cp932", "key": "word:s349:pc16", "line": 4, "pc": 16, "script_id": 349, "source": "word", "translation": "莳羽瞪视着我。这是她头一次这样反应。", "unit": 3}
 {"codec": "cp932", "key": "word:s349:pc19", "line": 5, "pc": 19, "script_id": 349, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 4}
 {"codec": "cp932", "key": "word:s349:pc22", "line": 6, "pc": 22, "script_id": 349, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 5}
-{"codec": "cp932", "key": "word:s349:pc29", "line": 7, "pc": 29, "script_id": 349, "source": "word", "translation": "我笔直地走近，一把抓住莳羽的手。", "unit": 6}
+{"codec": "cp932", "key": "word:s349:pc29", "line": 7, "pc": 29, "script_id": 349, "source": "word", "translation": "我径直走近，一把抓住莳羽的手。", "unit": 6}
 {"codec": "cp932", "key": "word:s349:pc38", "line": 8, "pc": 38, "script_id": 349, "source": "word", "translation": "梨香：“唔！！”", "unit": 7}
 {"codec": "cp932", "key": "word:s349:pc52", "line": 9, "pc": 52, "script_id": 349, "source": "word", "translation": "莳羽猛力甩开我的手。", "unit": 8}
 {"codec": "cp932", "key": "word:s349:pc54", "line": 9, "pc": 54, "script_id": 349, "source": "word", "translation": "莳羽狠狠瞪着我，转身离去。", "unit": 9}
-{"codec": "cp932", "key": "word:s349:pc60", "line": 10, "pc": 60, "script_id": 349, "source": "word", "translation": "哭着、寻求帮助的莳羽独自迈步，", "unit": 10}
+{"codec": "cp932", "key": "word:s349:pc60", "line": 10, "pc": 60, "script_id": 349, "source": "word", "translation": "曾经哭着、寻求帮助的莳羽，如今独自迈步，", "unit": 10}
 {"codec": "cp932", "key": "word:s349:pc62", "line": 10, "pc": 62, "script_id": 349, "source": "word", "translation": "比我更先朝单间走去。", "unit": 11}

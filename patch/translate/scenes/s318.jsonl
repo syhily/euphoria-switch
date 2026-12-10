@@ -46,12 +46,12 @@
 {"codec": "cp932", "key": "word:s318:pc179", "line": 39, "pc": 179, "script_id": 318, "source": "word", "translation": "红色的文字鲜明得可怕。", "unit": 45}
 {"codec": "cp932", "key": "word:s318:pc183", "line": 40, "pc": 183, "script_id": 318, "source": "word", "translation": "梨香：“骗、骗人……骗人……”", "unit": 46}
 {"codec": "cp932", "key": "word:s318:pc185", "line": 41, "pc": 185, "script_id": 318, "source": "word", "translation": "吓得两腿发软的莳羽，", "unit": 47}
-{"codec": "cp932", "key": "word:s318:pc187", "line": 41, "pc": 187, "script_id": 318, "source": "word", "translation": "背靠着门，簌簌地瘫坐了下去。", "unit": 48}
+{"codec": "cp932", "key": "word:s318:pc187", "line": 41, "pc": 187, "script_id": 318, "source": "word", "translation": "背靠着门，一点点滑坐到地上。", "unit": 48}
 {"codec": "cp932", "key": "word:s318:pc189", "line": 42, "pc": 189, "script_id": 318, "source": "word", "translation": "……真不可思议。", "unit": 49}
 {"codec": "cp932", "key": "word:s318:pc191", "line": 43, "pc": 191, "script_id": 318, "source": "word", "translation": "莳羽越是害怕，我就越是冷静下来。", "unit": 50}
 {"codec": "cp932", "key": "word:s318:pc193", "line": 43, "pc": 193, "script_id": 318, "source": "word", "translation": "冷静……不，是心在变冷。", "unit": 51}
 {"codec": "cp932", "key": "word:s318:pc195", "line": 44, "pc": 195, "script_id": 318, "source": "word", "translation": "我觉得自己变成了一个异常冷漠的人。", "unit": 52}
-{"codec": "cp932", "key": "word:s318:pc197", "line": 45, "pc": 197, "script_id": 318, "source": "word", "translation": "不，实际上就是那样吧。想侵犯女人、想折磨她们……怀有这种骇人愿望的自己。", "unit": 53}
+{"codec": "cp932", "key": "word:s318:pc197", "line": 45, "pc": 197, "script_id": 318, "source": "word", "translation": "不，实际上就是那样吧。想侵犯女人、想折磨她们……怀着这种骇人愿望的，就是我。", "unit": 53}
 {"codec": "cp932", "key": "word:s318:pc199", "line": 46, "pc": 199, "script_id": 318, "source": "word", "translation": "我重新读了一遍墙上的解锁条件，然后，", "unit": 54}
 {"codec": "cp932", "key": "word:s318:pc201", "line": 46, "pc": 201, "script_id": 318, "source": "word", "translation": "再次打量那巨大的装置。", "unit": 55}
 {"codec": "cp932", "key": "word:s318:pc203", "line": 47, "pc": 203, "script_id": 318, "source": "word", "translation": "这个机关该怎么用，我已经完全明白了。", "unit": 56}
@@ -87,7 +87,7 @@
 {"codec": "cp932", "key": "word:s318:pc293", "line": 74, "pc": 293, "script_id": 318, "source": "word", "translation": "莳羽的双脚在溜滑的地板上乱蹬乱踹。", "unit": 86}
 {"codec": "cp932", "key": "word:s318:pc295", "line": 75, "pc": 295, "script_id": 318, "source": "word", "translation": "根本算不上抵抗。", "unit": 87}
 {"codec": "cp932", "key": "word:s318:pc297", "line": 75, "pc": 297, "script_id": 318, "source": "word", "translation": "大概是吓得两腿瘫软了吧。", "unit": 88}
-{"codec": "cp932", "key": "word:s318:pc300", "line": 76, "pc": 300, "script_id": 318, "source": "word", "translation": "梨香：“不要，不要呀……！救救我……谁来……大家……都看着呢吧……求求了……救救我……救救我！！”", "unit": 89}
+{"codec": "cp932", "key": "word:s318:pc300", "line": 76, "pc": 300, "script_id": 318, "source": "word", "translation": "梨香：“不要，不要呀……！救救我……谁来……大家……都看着呢吧……求求你……救救我……救救我！！”", "unit": 89}
 {"codec": "cp932", "key": "word:s318:pc303", "line": 77, "pc": 303, "script_id": 318, "source": "word", "translation": "梨香：“救救我呀——！！”", "unit": 90}
 {"codec": "cp932", "key": "word:s318:pc309", "line": 78, "pc": 309, "script_id": 318, "source": "word", "translation": "……", "unit": 91}
 {"codec": "cp932", "key": "word:s318:pc311", "line": 79, "pc": 311, "script_id": 318, "source": "word", "translation": "……", "unit": 92}

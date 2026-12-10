@@ -16,7 +16,7 @@
 {"codec": "cp932", "key": "word:s419:pc59", "line": 15, "pc": 59, "script_id": 419, "source": "word", "translation": "我把它握住，拿到脸旁。", "unit": 15}
 {"codec": "cp932", "key": "word:s419:pc61", "line": 16, "pc": 61, "script_id": 419, "source": "word", "translation": "是装在塑料瓶里的水。", "unit": 16}
 {"codec": "cp932", "key": "word:s419:pc63", "line": 17, "pc": 63, "script_id": 419, "source": "word", "translation": "哗啦……听见水在瓶里晃荡的声音那一瞬，", "unit": 17}
-{"codec": "cp932", "key": "word:s419:pc65", "line": 17, "pc": 65, "script_id": 419, "source": "word", "translation": "一阵猛烈的喉咙干渴涌了上来。", "unit": 18}
+{"codec": "cp932", "key": "word:s419:pc65", "line": 17, "pc": 65, "script_id": 419, "source": "word", "translation": "一阵猛烈的干渴从喉咙里涌了上来。", "unit": 18}
 {"codec": "cp932", "key": "word:s419:pc67", "line": 18, "pc": 67, "script_id": 419, "source": "word", "translation": "惠辅：“咕嘟、咕嘟、咕嘟、咕……！！！”", "unit": 19}
 {"codec": "cp932", "key": "word:s419:pc69", "line": 19, "pc": 69, "script_id": 419, "source": "word", "translation": "一口气把塑料瓶里的水喝了个精光。", "unit": 20}
 {"codec": "cp932", "key": "word:s419:pc71", "line": 20, "pc": 71, "script_id": 419, "source": "word", "translation": "惠辅：“哈啊……”", "unit": 21}
@@ -41,7 +41,7 @@
 {"codec": "cp932", "key": "word:s419:pc111", "line": 39, "pc": 111, "script_id": 419, "source": "word", "translation": "惠辅：“……”", "unit": 40}
 {"codec": "cp932", "key": "word:s419:pc113", "line": 40, "pc": 113, "script_id": 419, "source": "word", "translation": "看着空无一人的房间。", "unit": 41}
 {"codec": "cp932", "key": "word:s419:pc141", "line": 41, "pc": 141, "script_id": 419, "source": "word", "translation": "很安静。现在只有我一个人。", "unit": 42}
-{"codec": "cp932", "key": "word:s419:pc143", "line": 42, "pc": 143, "script_id": 419, "source": "word", "translation": "可是，把我运到这里来的人是存在的。", "unit": 43}
+{"codec": "cp932", "key": "word:s419:pc143", "line": 42, "pc": 143, "script_id": 419, "source": "word", "translation": "可是，是有人把我运到这里来的。", "unit": 43}
 {"codec": "cp932", "key": "word:s419:pc145", "line": 42, "pc": 145, "script_id": 419, "source": "word", "translation": "是叶？白夜同学？总不会是莳羽吧？", "unit": 44}
 {"codec": "cp932", "key": "word:s419:pc147", "line": 43, "pc": 147, "script_id": 419, "source": "word", "translation": "不知道是谁。而且，现在谁也不在了。", "unit": 45}
 {"codec": "cp932", "key": "word:s419:pc149", "line": 44, "pc": 149, "script_id": 419, "source": "word", "translation": "应该是得救了。可是，喜悦的心情却淡薄得很。", "unit": 46}
@@ -59,9 +59,9 @@
 {"codec": "cp932", "key": "word:s419:pc177", "line": 55, "pc": 177, "script_id": 419, "source": "word", "translation": "一旦知道能从安全出口出去，就想尽早离开这间像上了锁的仓库一样空荡荡的半地下房间。", "unit": 58}
 {"codec": "cp932", "key": "word:s419:pc179", "line": 56, "pc": 179, "script_id": 419, "source": "word", "translation": "我不想再被关在这种昏暗的地方了。", "unit": 59}
 {"codec": "cp932", "key": "word:s419:pc181", "line": 56, "pc": 181, "script_id": 419, "source": "word", "translation": "那已经是一种渴望了。", "unit": 60}
-{"codec": "cp932", "key": "word:s419:pc183", "line": 57, "pc": 183, "script_id": 419, "source": "word", "translation": "就算这里像城堡一样豪华，心情也一样。被关在陌生的地方——已经，说什么也不要了。", "unit": 61}
-{"codec": "cp932", "key": "word:s419:pc186", "line": 58, "pc": 186, "script_id": 419, "source": "word", "translation": "穿过安全出口，来到一条像细隧道一样的地方。", "unit": 62}
-{"codec": "cp932", "key": "word:s419:pc188", "line": 59, "pc": 188, "script_id": 419, "source": "word", "translation": "是个像井一样的竖穴。一片漆黑。什么也看不见。摸索着抓住梯子，一级一级小心地往上爬。", "unit": 63}
+{"codec": "cp932", "key": "word:s419:pc183", "line": 57, "pc": 183, "script_id": 419, "source": "word", "translation": "就算这里是像城堡一样豪华的房间，心情也一样。再被关进陌生的地方，这种事已经打死也不要了。", "unit": 61}
+{"codec": "cp932", "key": "word:s419:pc186", "line": 58, "pc": 186, "script_id": 419, "source": "word", "translation": "穿过安全出口，来到一处细长隧道般的地方。", "unit": 62}
+{"codec": "cp932", "key": "word:s419:pc188", "line": 59, "pc": 188, "script_id": 419, "source": "word", "translation": "是个像水井一样的竖井。一片漆黑。什么也看不见。摸索着抓住梯子，一级一级小心地往上爬。", "unit": 63}
 {"codec": "cp932", "key": "word:s419:pc197", "line": 60, "pc": 197, "script_id": 419, "source": "word", "translation": "——是光。", "unit": 64}
 {"codec": "cp932", "key": "word:s419:pc199", "line": 61, "pc": 199, "script_id": 419, "source": "word", "translation": "看见光了。", "unit": 65}
 {"codec": "cp932", "key": "word:s419:pc201", "line": 62, "pc": 201, "script_id": 419, "source": "word", "translation": "攀登的脚步也随之有了力气。", "unit": 66}

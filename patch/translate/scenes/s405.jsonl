@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s405:pc3", "line": 1, "pc": 3, "script_id": 405, "source": "word", "translation": "合成声：“请把钥匙放回箱子。”", "unit": 0}
 {"codec": "cp932", "key": "word:s405:pc5", "line": 2, "pc": 5, "script_id": 405, "source": "word", "translation": "把钥匙放回箱子。", "unit": 1}
 {"codec": "cp932", "key": "word:s405:pc8", "line": 3, "pc": 8, "script_id": 405, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 2}
-{"codec": "cp932", "key": "word:s405:pc15", "line": 4, "pc": 15, "script_id": 405, "source": "word", "translation": "通关了。", "unit": 3}
+{"codec": "cp932", "key": "word:s405:pc15", "line": 4, "pc": 15, "script_id": 405, "source": "word", "translation": "通过了。", "unit": 3}
 {"codec": "cp932", "key": "word:s405:pc18", "line": 5, "pc": 18, "script_id": 405, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 4}
 {"codec": "cp932", "key": "word:s405:pc22", "line": 6, "pc": 22, "script_id": 405, "source": "word", "translation": "指示灯转为绿色。", "unit": 5}
 {"codec": "cp932", "key": "word:s405:pc25", "line": 7, "pc": 25, "script_id": 405, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 6}

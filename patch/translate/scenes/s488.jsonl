@@ -18,7 +18,7 @@
 {"codec": "cp932", "key": "word:s488:pc52", "line": 16, "pc": 52, "script_id": 488, "source": "word", "translation": "那句话的含义，必须去确认。", "unit": 17}
 {"codec": "cp932", "key": "word:s488:pc54", "line": 17, "pc": 54, "script_id": 488, "source": "word", "translation": "惠辅：“因为也有人受了伤，等处理完那帮人的伤势、缓过一口气之后，我想大概就会下山。”", "unit": 18}
 {"codec": "cp932", "key": "word:s488:pc56", "line": 18, "pc": 56, "script_id": 488, "source": "word", "translation": "惠辅：“这些事，我去确认一下。”", "unit": 19}
-{"codec": "cp932", "key": "word:s488:pc58", "line": 19, "pc": 58, "script_id": 488, "source": "word", "translation": "合欢的独裁既已终结，理应没有理由再留在这片山里。应该会下山求助才对。", "unit": 20}
+{"codec": "cp932", "key": "word:s488:pc58", "line": 19, "pc": 58, "script_id": 488, "source": "word", "translation": "合欢的独裁既然已经结束，照理就没理由再在这片山里久留。应该会下山求救才对。", "unit": 20}
 {"codec": "cp932", "key": "word:s488:pc61", "line": 20, "pc": 61, "script_id": 488, "source": "word", "translation": "叶：“等、等一下！我也要一起去……！”", "unit": 21}
 {"codec": "cp932", "key": "word:s488:pc70", "line": 21, "pc": 70, "script_id": 488, "source": "word", "translation": "叶：“啊……！”", "unit": 22}
 {"codec": "cp932", "key": "word:s488:pc72", "line": 22, "pc": 72, "script_id": 488, "source": "word", "translation": "叶脚下发虚，踉跄了一下。", "unit": 23}
@@ -45,7 +45,7 @@
 {"codec": "cp932", "key": "word:s488:pc157", "line": 38, "pc": 157, "script_id": 488, "source": "word", "translation": "洞窟的房间里，只剩下了凛音和我两个人。", "unit": 44}
 {"codec": "cp932", "key": "word:s488:pc164", "line": 39, "pc": 164, "script_id": 488, "source": "word", "translation": "凛音：“……帆刈同学呢？”", "unit": 45}
 {"codec": "cp932", "key": "word:s488:pc166", "line": 40, "pc": 166, "script_id": 488, "source": "word", "translation": "惠辅：“叶在休息。”", "unit": 46}
-{"codec": "cp932", "key": "word:s488:pc172", "line": 41, "pc": 172, "script_id": 488, "source": "word", "translation": "凛音：“是吗？”", "unit": 47}
+{"codec": "cp932", "key": "word:s488:pc172", "line": 41, "pc": 172, "script_id": 488, "source": "word", "translation": "凛音：“这样啊。”", "unit": 47}
 {"codec": "cp932", "key": "word:s488:pc174", "line": 42, "pc": 174, "script_id": 488, "source": "word", "translation": "惠辅：“……”", "unit": 48}
 {"codec": "cp932", "key": "word:s488:pc176", "line": 43, "pc": 176, "script_id": 488, "source": "word", "translation": "惠辅：“那个……事情顺利就好。”", "unit": 49}
 {"codec": "cp932", "key": "word:s488:pc179", "line": 44, "pc": 179, "script_id": 488, "source": "word", "translation": "凛音：“是呢，总算是告一段落了。”", "unit": 50}
@@ -55,12 +55,12 @@
 {"codec": "cp932", "key": "word:s488:pc192", "line": 48, "pc": 192, "script_id": 488, "source": "word", "translation": "凛音：“是呢……”", "unit": 54}
 {"codec": "cp932", "key": "word:s488:pc194", "line": 49, "pc": 194, "script_id": 488, "source": "word", "translation": "凛音像在沉思一般，把手抵在下巴上。", "unit": 55}
 {"codec": "cp932", "key": "word:s488:pc196", "line": 49, "pc": 196, "script_id": 488, "source": "word", "translation": "……？她有什么需要思考的事吗？", "unit": 56}
-{"codec": "cp932", "key": "word:s488:pc198", "line": 50, "pc": 198, "script_id": 488, "source": "word", "translation": "……本以为合欢的支配一结束，大家就会离开这所学园……并非如此吗？", "unit": 57}
+{"codec": "cp932", "key": "word:s488:pc198", "line": 50, "pc": 198, "script_id": 488, "source": "word", "translation": "……本以为合欢的支配一结束，大家就会离开这所学园……不是吗？", "unit": 57}
 {"codec": "cp932", "key": "word:s488:pc200", "line": 51, "pc": 200, "script_id": 488, "source": "word", "translation": "惠辅：“不，没关系。如果还没决定的话……”", "unit": 58}
 {"codec": "cp932", "key": "word:s488:pc206", "line": 52, "pc": 206, "script_id": 488, "source": "word", "translation": "凛音：“不，有的。”", "unit": 59}
 {"codec": "cp932", "key": "word:s488:pc208", "line": 53, "pc": 208, "script_id": 488, "source": "word", "translation": "惠辅：“诶？”", "unit": 60}
 {"codec": "cp932", "key": "word:s488:pc220", "line": 54, "pc": 220, "script_id": 488, "source": "word", "translation": "凛音拿起放在一旁的药箱，走近过来。", "unit": 61}
-{"codec": "cp932", "key": "word:s488:pc223", "line": 55, "pc": 223, "script_id": 488, "source": "word", "translation": "凛音：“首先，先来处理你的伤。”", "unit": 62}
+{"codec": "cp932", "key": "word:s488:pc223", "line": 55, "pc": 223, "script_id": 488, "source": "word", "translation": "凛音：“首先，来处理你的伤。”", "unit": 62}
 {"codec": "cp932", "key": "word:s488:pc225", "line": 56, "pc": 225, "script_id": 488, "source": "word", "translation": "惠辅：“诶？”", "unit": 63}
 {"codec": "cp932", "key": "word:s488:pc227", "line": 57, "pc": 227, "script_id": 488, "source": "word", "translation": "受伤？", "unit": 64}
 {"codec": "cp932", "key": "word:s488:pc229", "line": 58, "pc": 229, "script_id": 488, "source": "word", "translation": "我吗？", "unit": 65}
@@ -77,7 +77,7 @@
 {"codec": "cp932", "key": "word:s488:pc257", "line": 69, "pc": 257, "script_id": 488, "source": "word", "translation": "凛音在我面前俯下身，为我处理伤口。", "unit": 76}
 {"codec": "cp932", "key": "word:s488:pc263", "line": 70, "pc": 263, "script_id": 488, "source": "word", "translation": "凛音：“伤得可不轻，你对疼痛很迟钝吗？”", "unit": 77}
 {"codec": "cp932", "key": "word:s488:pc265", "line": 71, "pc": 265, "script_id": 488, "source": "word", "translation": "惠辅：“不，不是那样……袭击的时候太投入了，连自己受了伤都没注意到……大概。”", "unit": 78}
-{"codec": "cp932", "key": "word:s488:pc268", "line": 72, "pc": 268, "script_id": 488, "source": "word", "translation": "凛音：“这样。那就是说，亢奋还没消退呢。”", "unit": 79}
+{"codec": "cp932", "key": "word:s488:pc268", "line": 72, "pc": 268, "script_id": 488, "source": "word", "translation": "凛音：“这样啊。那就是说，亢奋还没消退呢。”", "unit": 79}
 {"codec": "cp932", "key": "word:s488:pc274", "line": 73, "pc": 274, "script_id": 488, "source": "word", "translation": "凛音：“待着别动。”", "unit": 80}
 {"codec": "cp932", "key": "word:s488:pc280", "line": 74, "pc": 280, "script_id": 488, "source": "word", "translation": "凛音检查着我身体的各处。", "unit": 81}
 {"codec": "cp932", "key": "word:s488:pc282", "line": 74, "pc": 282, "script_id": 488, "source": "word", "translation": "……稍微有点紧张。", "unit": 82}
@@ -110,7 +110,7 @@
 {"codec": "cp932", "key": "word:s488:pc376", "line": 101, "pc": 376, "script_id": 488, "source": "word", "translation": "凛音：“这个……”", "unit": 109}
 {"codec": "cp932", "key": "word:s488:pc378", "line": 102, "pc": 378, "script_id": 488, "source": "word", "translation": "凛音的声调变了。", "unit": 110}
 {"codec": "cp932", "key": "word:s488:pc380", "line": 103, "pc": 380, "script_id": 488, "source": "word", "translation": "惠辅：“什么？到底怎么了？”", "unit": 111}
-{"codec": "cp932", "key": "word:s488:pc382", "line": 104, "pc": 382, "script_id": 488, "source": "word", "translation": "我把手绕到背后摸了摸，似乎并没有受伤。", "unit": 112}
+{"codec": "cp932", "key": "word:s488:pc382", "line": 104, "pc": 382, "script_id": 488, "source": "word", "translation": "我把手绕到脑后摸了摸，似乎并没有受伤。", "unit": 112}
 {"codec": "cp932", "key": "word:s488:pc384", "line": 104, "pc": 384, "script_id": 488, "source": "word", "translation": "怎么回事？凛音在惊讶什么？", "unit": 113}
 {"codec": "cp932", "key": "word:s488:pc390", "line": 105, "pc": 390, "script_id": 488, "source": "word", "translation": "凛音：“……”", "unit": 114}
 {"codec": "cp932", "key": "word:s488:pc392", "line": 106, "pc": 392, "script_id": 488, "source": "word", "translation": "惠辅：“凛音？”", "unit": 115}
@@ -147,7 +147,7 @@
 {"codec": "cp932", "key": "word:s488:pc484", "line": 134, "pc": 484, "script_id": 488, "source": "word", "translation": "凛音：“你是来问接下来怎么办的吧。”", "unit": 146}
 {"codec": "cp932", "key": "word:s488:pc486", "line": 135, "pc": 486, "script_id": 488, "source": "word", "translation": "惠辅：“是、是的……”", "unit": 147}
 {"codec": "cp932", "key": "word:s488:pc488", "line": 136, "pc": 488, "script_id": 488, "source": "word", "translation": "话题被强行岔开了。", "unit": 148}
-{"codec": "cp932", "key": "word:s488:pc490", "line": 136, "pc": 490, "script_id": 488, "source": "word", "translation": "……没办法的事。况且那边的话更要紧。", "unit": 149}
+{"codec": "cp932", "key": "word:s488:pc490", "line": 136, "pc": 490, "script_id": 488, "source": "word", "translation": "……没办法的事。况且那个话题更要紧。", "unit": 149}
 {"codec": "cp932", "key": "word:s488:pc496", "line": 137, "pc": 496, "script_id": 488, "source": "word", "translation": "凛音：“……”", "unit": 150}
 {"codec": "cp932", "key": "word:s488:pc498", "line": 138, "pc": 498, "script_id": 488, "source": "word", "translation": "凛音默不作声，视线垂向地面。", "unit": 151}
 {"codec": "cp932", "key": "word:s488:pc500", "line": 139, "pc": 500, "script_id": 488, "source": "word", "translation": "看来目前还没有什么明确定下来的安排。", "unit": 152}

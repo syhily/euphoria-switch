@@ -1,11 +1,11 @@
 {"codec": "cp932", "key": "word:s261:pc3", "line": 1, "pc": 3, "script_id": 261, "source": "word", "translation": "回到主房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s261:pc5", "line": 2, "pc": 5, "script_id": 261, "source": "word", "translation": "莳羽跑了过来。", "unit": 1}
 {"codec": "cp932", "key": "word:s261:pc14", "line": 3, "pc": 14, "script_id": 261, "source": "word", "translation": "梨香：“VIP室打开了哟！”", "unit": 2}
-{"codec": "cp932", "key": "word:s261:pc16", "line": 4, "pc": 16, "script_id": 261, "source": "word", "translation": "惠辅：“是嘛。”", "unit": 3}
+{"codec": "cp932", "key": "word:s261:pc16", "line": 4, "pc": 16, "script_id": 261, "source": "word", "translation": "惠辅：“这样啊。”", "unit": 3}
 {"codec": "cp932", "key": "word:s261:pc18", "line": 5, "pc": 18, "script_id": 261, "source": "word", "translation": "惠辅：“不过这次，是我和叶要用。可以吧？”", "unit": 4}
 {"codec": "cp932", "key": "word:s261:pc36", "line": 6, "pc": 36, "script_id": 261, "source": "word", "translation": "凛音：“……嗯。”", "unit": 5}
 {"codec": "cp932", "key": "word:s261:pc39", "line": 7, "pc": 39, "script_id": 261, "source": "word", "translation": "菜月：“嗯，我不介意。两位都辛苦了。好好休息吧。”", "unit": 6}
-{"codec": "cp932", "key": "word:s261:pc60", "line": 8, "pc": 60, "script_id": 261, "source": "word", "translation": "梨香：“诶——！合欢学姐……说这次不能用了", "unit": 7}
+{"codec": "cp932", "key": "word:s261:pc60", "line": 8, "pc": 60, "script_id": 261, "source": "word", "translation": "梨香：“诶——！合欢学姐……说这次用不上了，", "unit": 7}
 {"codec": "cp932", "key": "word:s261:pc62", "line": 8, "pc": 62, "script_id": 261, "source": "word", "translation": "也太过分了吧？”", "unit": 8}
 {"codec": "cp932", "key": "word:s261:pc64", "line": 9, "pc": 64, "script_id": 261, "source": "word", "translation": "莳羽发出抗议，朝合欢撒娇。", "unit": 9}
 {"codec": "cp932", "key": "word:s261:pc70", "line": 10, "pc": 70, "script_id": 261, "source": "word", "translation": "合欢：“有什么不好的？既然主人大人和母狗都说，想在同一张床上亲亲密密地睡觉。”", "unit": 10}
@@ -16,10 +16,10 @@
 {"codec": "cp932", "key": "word:s261:pc99", "line": 15, "pc": 99, "script_id": 261, "source": "word", "translation": "叶：“小惠……”", "unit": 15}
 {"codec": "cp932", "key": "word:s261:pc111", "line": 16, "pc": 111, "script_id": 261, "source": "word", "translation": "我把叶护在身后站定，和合欢对峙。", "unit": 16}
 {"codec": "cp932", "key": "word:s261:pc113", "line": 17, "pc": 113, "script_id": 261, "source": "word", "translation": "惠辅：“没错。有意见吗？”", "unit": 17}
-{"codec": "cp932", "key": "word:s261:pc116", "line": 18, "pc": 116, "script_id": 261, "source": "word", "translation": "合欢：“一点也不坏哦。祝你们幸福。”", "unit": 18}
+{"codec": "cp932", "key": "word:s261:pc116", "line": 18, "pc": 116, "script_id": 261, "source": "word", "translation": "合欢：“没什么不好的。祝你们幸福。”", "unit": 18}
 {"codec": "cp932", "key": "word:s261:pc118", "line": 19, "pc": 118, "script_id": 261, "source": "word", "translation": "惠辅：“啊，别再想着横插进我和叶之间。放心……我不会选你。绝对、再也不会了。”", "unit": 19}
 {"codec": "cp932", "key": "word:s261:pc120", "line": 20, "pc": 120, "script_id": 261, "source": "word", "translation": "惠辅：“只要有叶在就够了。”", "unit": 20}
-{"codec": "cp932", "key": "word:s261:pc125", "line": 21, "pc": 125, "script_id": 261, "source": "word", "translation": "叶的身体轻轻一颤，起了小小的反应。", "unit": 21}
+{"codec": "cp932", "key": "word:s261:pc125", "line": 21, "pc": 125, "script_id": 261, "source": "word", "translation": "叶的身体小小地一颤。", "unit": 21}
 {"codec": "cp932", "key": "word:s261:pc127", "line": 21, "pc": 127, "script_id": 261, "source": "word", "translation": "合欢的脸上掠过一丝扭曲。", "unit": 22}
 {"codec": "cp932", "key": "word:s261:pc133", "line": 22, "pc": 133, "script_id": 261, "source": "word", "translation": "合欢：“……是吗？”", "unit": 23}
 {"codec": "cp932", "key": "word:s261:pc135", "line": 23, "pc": 135, "script_id": 261, "source": "word", "translation": "那是一张难以言表的脸。", "unit": 24}

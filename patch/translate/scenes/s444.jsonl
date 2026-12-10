@@ -10,7 +10,7 @@
 {"codec": "cp932", "key": "word:s444:pc37", "line": 8, "pc": 37, "script_id": 444, "source": "word", "translation": "男生A：“我们都有忍住没动手哦。”", "unit": 9}
 {"codec": "cp932", "key": "word:s444:pc39", "line": 9, "pc": 39, "script_id": 444, "source": "word", "translation": "男生B：“已遵照合欢大人的命令，准备好了。”", "unit": 10}
 {"codec": "cp932", "key": "word:s444:pc45", "line": 10, "pc": 45, "script_id": 444, "source": "word", "translation": "合欢：“嗯，很好。”", "unit": 11}
-{"codec": "cp932", "key": "word:s444:pc47", "line": 11, "pc": 47, "script_id": 444, "source": "word", "translation": "合欢雍容地颔首，朝我瞥了一眼。", "unit": 12}
+{"codec": "cp932", "key": "word:s444:pc47", "line": 11, "pc": 47, "script_id": 444, "source": "word", "translation": "合欢雍容地点了点头，朝我瞥了一眼。", "unit": 12}
 {"codec": "cp932", "key": "word:s444:pc53", "line": 12, "pc": 53, "script_id": 444, "source": "word", "translation": "合欢：“跟我来。”", "unit": 13}
 {"codec": "cp932", "key": "word:s444:pc65", "line": 13, "pc": 65, "script_id": 444, "source": "word", "translation": "合欢朝走廊拐角附近的一间男厕所", "unit": 14}
 {"codec": "cp932", "key": "word:s444:pc67", "line": 13, "pc": 67, "script_id": 444, "source": "word", "translation": "毫不犹豫地走了进去。", "unit": 15}
@@ -29,4 +29,4 @@
 {"codec": "cp932", "key": "word:s444:pc119", "line": 24, "pc": 119, "script_id": 444, "source": "word", "translation": "男生B：“这点我同意，哈哈哈。”", "unit": 28}
 {"codec": "cp932", "key": "word:s444:pc121", "line": 25, "pc": 121, "script_id": 444, "source": "word", "translation": "……", "unit": 29}
 {"codec": "cp932", "key": "word:s444:pc123", "line": 26, "pc": 123, "script_id": 444, "source": "word", "translation": "这间男厕所里到底有什么。", "unit": 30}
-{"codec": "cp932", "key": "word:s444:pc125", "line": 26, "pc": 125, "script_id": 444, "source": "word", "translation": "在不祥的预感中，我打开了男厕所的门。", "unit": 31}
+{"codec": "cp932", "key": "word:s444:pc125", "line": 26, "pc": 125, "script_id": 444, "source": "word", "translation": "满心不祥的预感，我打开了男厕所的门。", "unit": 31}
