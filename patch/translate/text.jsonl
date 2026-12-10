@@ -141,7 +141,7 @@
 {"codec": "cp932", "key": "word:s139:pc174", "line": 37, "pc": 174, "script_id": 139, "source": "word", "translation": "梨香：“是呀。梨香和大家全都在这个房间里。学长你是在哪里醒来的？”", "unit": 43}
 {"codec": "cp932", "key": "word:s139:pc176", "line": 38, "pc": 176, "script_id": 139, "source": "word", "translation": "惠辅：“我刚才在隔壁的房间。刚醒来没多久，门锁好像解除了，我就过来了。”", "unit": 44}
 {"codec": "cp932", "key": "word:s139:pc179", "line": 39, "pc": 179, "script_id": 139, "source": "word", "translation": "叶：“我们也刚刚才醒过来。”", "unit": 45}
-{"codec": "cp932", "key": "word:s139:pc182", "line": 40, "pc": 182, "script_id": 139, "source": "word", "translation": "最后一个人也是刚才才醒……大家正打算商量一下，门就开了，小惠你就出现了。", "unit": 46}
+{"codec": "cp932", "key": "word:s139:pc182", "line": 40, "pc": 182, "script_id": 139, "source": "word", "translation": "叶：“最后一个人也是刚才才醒……大家正打算商量一下，门就开了，小惠你就出现了。”", "unit": 46}
 {"codec": "cp932", "key": "word:s139:pc184", "line": 41, "pc": 184, "script_id": 139, "source": "word", "translation": "惠辅：“这样啊……”", "unit": 47}
 {"codec": "cp932", "key": "word:s139:pc193", "line": 42, "pc": 193, "script_id": 139, "source": "word", "translation": "我在心里整理从莳羽和叶那里听来的信息。", "unit": 48}
 {"codec": "cp932", "key": "word:s139:pc195", "line": 43, "pc": 195, "script_id": 139, "source": "word", "translation": "我和叶她们，分处两个相邻的房间。", "unit": 49}
@@ -286,7 +286,7 @@
 {"codec": "cp932", "key": "word:s141:pc261", "line": 53, "pc": 261, "script_id": 141, "source": "word", "translation": "是让我们去下一个房间吧。", "unit": 65}
 {"codec": "cp932", "key": "word:s141:pc263", "line": 54, "pc": 263, "script_id": 141, "source": "word", "translation": "门后的房间似乎没开灯，一片漆黑，", "unit": 66}
 {"codec": "cp932", "key": "word:s141:pc265", "line": 54, "pc": 265, "script_id": 141, "source": "word", "translation": "什么都看不见。", "unit": 67}
-{"codec": "cp932", "key": "word:s141:pc268", "line": 55, "pc": 268, "script_id": 141, "source": "word", "translation": "合成声：“十秒后门将关闭。", "unit": 68}
+{"codec": "cp932", "key": "word:s141:pc268", "line": 55, "pc": 268, "script_id": 141, "source": "word", "translation": "合成声：“十秒后，门将关闭。", "unit": 68}
 {"codec": "cp932", "key": "word:s141:pc270", "line": 55, "pc": 270, "script_id": 141, "source": "word", "translation": "请立即移动到其他房间。十、九、八、七……”", "unit": 69}
 {"codec": "cp932", "key": "word:s141:pc284", "line": 56, "pc": 284, "script_id": 141, "source": "word", "translation": "梨香：“不移动的话会怎么样呀？梨香好害怕哦。”", "unit": 70}
 {"codec": "cp932", "key": "word:s141:pc287", "line": 57, "pc": 287, "script_id": 141, "source": "word", "translation": "叶：“虽然不知道……但有种不祥的预感……”", "unit": 71}
@@ -305,7 +305,7 @@
 {"codec": "cp932", "key": "word:s142:pc24", "line": 3, "pc": 24, "script_id": 142, "source": "word", "translation": "咚——！！", "unit": 2}
 {"codec": "cp932", "key": "word:s142:pc26", "line": 4, "pc": 26, "script_id": 142, "source": "word", "translation": "什么……这到底是什么？！", "unit": 3}
 {"codec": "cp932", "key": "word:s142:pc29", "line": 5, "pc": 29, "script_id": 142, "source": "word", "translation": "梨香：“咿……！！！”", "unit": 4}
-{"codec": "cp932", "key": "word:s142:pc32", "line": 6, "pc": 32, "script_id": 142, "source": "word", "translation": "惊愕与慌乱的声音从四面八方响起。", "unit": 5}
+{"codec": "cp932", "key": "word:s142:pc32", "line": 6, "pc": 32, "script_id": 142, "source": "word", "translation": "菜月：“安、安藤同学？！”", "unit": 5}
 {"codec": "cp932", "key": "word:s142:pc35", "line": 7, "pc": 35, "script_id": 142, "source": "word", "translation": "叶：“小都子！”", "unit": 6}
 {"codec": "cp932", "key": "word:s142:pc37", "line": 8, "pc": 37, "script_id": 142, "source": "word", "translation": "惊愕与慌乱的声音从房间四面八方响起。", "unit": 7}
 {"codec": "cp932", "key": "word:s142:pc40", "line": 9, "pc": 40, "script_id": 142, "source": "word", "translation": "都子：“唔咕呜呜——！呜……呜呜咕——噗咕！！”", "unit": 8}
