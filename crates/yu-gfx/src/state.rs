@@ -213,6 +213,12 @@ struct Node {
     /// 子层集合。只做 membership/遍历;发射前统一走 `sorted_children`
     /// 的 `(z, seq, id)` 排序,所以无需有序容器。
     children: rustc_hash::FxHashSet<LayerId>,
+    /// 子层的绘制顺序缓存(`None` = 需重建)。
+    ///
+    /// 排序键 `(z, seq, id)` 只在子层集合变化或某个子层的 `Z`/`A` 变化时
+    /// 失效;稳态下每帧直接复用,不必为上万个「`A=0` 空精灵缓冲」做
+    /// 10k 次哈希查找 + 排序。失效点见 `invalidate_order` 的调用处。
+    order: std::cell::RefCell<Option<std::rc::Rc<[LayerId]>>>,
 }
 
 /// 一个图层的持久 `CGACT[TEXT]` 绘制项(DIV-GFX-058)。
@@ -1901,7 +1907,8 @@ impl GfxState {
                 window_roots.push(set.clone());
             }
         }
-        let mut readers = self.collect_composited(&window_roots);
+        let mut probe = ProbeCache::default();
+        let mut readers = self.collect_composited(&window_roots, &mut probe);
         readers.extend(copy_reads.iter().cloned());
         readers.extend(snapshot_layers.iter().cloned());
         for id in self.text_draws.keys() {
@@ -1912,7 +1919,7 @@ impl GfxState {
         }
         {
             let roots: Vec<LayerId> = read_groups.iter().cloned().collect();
-            readers.extend(self.collect_composited(&roots));
+            readers.extend(self.collect_composited(&roots, &mut probe));
         }
         // 配对层/遮罩是绘制 op 的跨层读取;被读组新增的可见子层继续展开。
         // 固定点迭代,链长通常 0–1 轮。
@@ -1934,7 +1941,7 @@ impl GfxState {
                     queue.push(other.clone());
                 }
                 if is_group && read_groups.insert(other.clone()) {
-                    let more = self.collect_composited(std::slice::from_ref(&other));
+                    let more = self.collect_composited(std::slice::from_ref(&other), &mut probe);
                     for id in more {
                         if readers.insert(id.clone()) {
                             queue.push(id);
@@ -2129,7 +2136,6 @@ impl GfxState {
         // 生产层集合本帧不变:算一次给全部组 pass 与屏幕 pass 共用。
         let produced = self.surface_producers();
         // 帧投影遍历缓存(排序子表/组可见性/过渡基图):本帧内图层树不变。
-        let mut probe = ProbeCache::default();
         self.build_group_passes(&mut passes, &mut emitted_groups, &produced, &mut probe);
 
         // 3. 屏幕 pass(最后)。
@@ -2231,9 +2237,38 @@ impl GfxState {
             f.windows
                 .clone_from(&cache.as_ref().expect("窗口投影缓存已在上方按代次填充").1);
         }
+        // 图层状态表也剪掉「不参与绘制且无人引用」的空叶子层。
+        //
+        // 上万个 `A=0` 的精灵工作缓冲仍留在 `nodes` 里供脚本按路径读写,
+        // 但它们对本帧的像素、op、快照都没有贡献;完整表要让后端每帧
+        // 做一遍 O(层数) 的存活剪枝/索引,这正是退出设置页后帧耗时
+        // 居高不下的第二块成本。`active_ids` 已包含所有 op/复制/图像/
+        // 文本引用到的层与祖先,判据用「inert 且未被引用」才剪。
+        // 但只有**没有已烘焙前缀**的层才能剪:后端按这张表做存活剪枝,
+        // 表里没有的层其表面会被回收;若该层的图像/复制前缀仍记在
+        // `baked_images`/`baked_copies` 里,表面丢了前缀还在,重新显示时
+        // 会跳过重放而画出空面。这样「A=0 且从未上过屏」的空缓冲照剪,
+        // 已烘焙的隐藏层保持原状。
+        let baked = self.baked_images.borrow();
+        let baked_copy_dests: rustc_hash::FxHashSet<LayerId> = {
+            let copies = self.baked_copies.borrow();
+            self.copy_log
+                .iter()
+                .filter(|c| copies.contains(&c.id))
+                .map(|c| c.dest.clone())
+                .collect()
+        };
         f.layers = self
             .nodes
             .values()
+            .filter(|n| {
+                !(n.layer.alpha <= 0
+                    && n.children.is_empty()
+                    && !n.layer.is_group()
+                    && !active_ids.contains(&n.layer.id)
+                    && !baked.contains_key(&n.layer.id)
+                    && !baked_copy_dests.contains(&n.layer.id))
+            })
             .map(|n| {
                 let mut layer = Arc::clone(&n.layer);
                 // 被跳过的 COPY2:目标层仍持有那条不可物化的快照 ⇒ 投影里
@@ -4433,13 +4468,18 @@ impl GfxState {
                     ),
                 );
             }
-            let diags = {
+            let (diags, order_changed) = {
                 let node = self
                     .nodes
                     .get_mut(&parsed.path)
                     .expect("group just ensured");
-                apply_layer_params(Arc::make_mut(&mut node.layer), &params, true, None)
+                let prev = (node.layer.alpha, node.layer.z);
+                let diags = apply_layer_params(Arc::make_mut(&mut node.layer), &params, true, None);
+                (diags, (node.layer.alpha, node.layer.z) != prev)
             };
+            if order_changed {
+                self.invalidate_order(&parsed.path);
+            }
             for d in diags {
                 self.push_diag("CG", d);
             }
@@ -4600,13 +4640,18 @@ impl GfxState {
                 .display_rect
                 .map(|id| self.snapshot_display_size(id))
         });
-        let diags = {
+        let (diags, order_changed) = {
             let node = self
                 .nodes
                 .get_mut(&parsed.path)
                 .expect("layer just ensured");
-            apply_layer_params(Arc::make_mut(&mut node.layer), &params, false, copy_rect)
+            let prev = (node.layer.alpha, node.layer.z);
+            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), &params, false, copy_rect);
+            (diags, (node.layer.alpha, node.layer.z) != prev)
         };
+        if order_changed {
+            self.invalidate_order(&parsed.path);
+        }
         for d in diags {
             self.push_diag("CG", d);
         }
@@ -5594,8 +5639,14 @@ impl GfxState {
         }
         if kind == CopyKind::Copy {
             let attrs = Arc::clone(&self.nodes[source].layer);
+            let mut order_changed = false;
             if let Some(node) = self.nodes.get_mut(dest) {
+                let prev = (node.layer.alpha, node.layer.z);
                 copy_attributes(&attrs, Arc::make_mut(&mut node.layer));
+                order_changed = (node.layer.alpha, node.layer.z) != prev;
+            }
+            if order_changed {
+                self.invalidate_order(dest);
             }
         }
         // DIV-GFX-058:可执行 COPY 整面覆写目标层像素 ⇒ 目标层已画文本随之
@@ -6017,6 +6068,9 @@ impl GfxState {
                 return;
             };
             swap_attrs(Arc::make_mut(&mut d.layer), &src);
+            // `A` 参与绘制顺序过滤(`A=0` 叶子不上树),两端都要重判。
+            self.invalidate_order(source);
+            self.invalidate_order(dest);
         }
         // DIV-GFX-058:SWAP/SWAP2 都交换纹理 ⇒ 烘焙文本随表面走。
         // (TODO DIV-GFX-032 的模式 1/2 归属为 Likely,但“面互换”两种模式
@@ -7559,6 +7613,7 @@ impl GfxState {
                 layer: Arc::new(layer),
                 parent: None,
                 children: rustc_hash::FxHashSet::default(),
+                order: std::cell::RefCell::new(None),
             },
         );
     }
@@ -7676,12 +7731,17 @@ impl GfxState {
                 layer: Arc::new(layer),
                 parent: parent.clone(),
                 children: rustc_hash::FxHashSet::default(),
+                order: std::cell::RefCell::new(None),
             },
         );
         if let Some(parent) = parent {
             if let Some(p) = self.nodes.get_mut(&parent) {
                 p.children.insert(path.clone());
+                // 新子层/新顺序键:父组顺序缓存作废。
+                *p.order.borrow_mut() = None;
             }
+            // 父组自己可能刚从「空叶子」变成「有子层」,它的父组也要重判。
+            self.invalidate_order(&parent);
         }
     }
 
@@ -7700,7 +7760,11 @@ impl GfxState {
         if let Some(parent) = path::parent(path).filter(|p| !path::is_root(p)) {
             if let Some(p) = self.nodes.get_mut(&parent) {
                 p.children.remove(path);
+                *p.order.borrow_mut() = None;
             }
+            // 父组可能因删空而重新变成「不可绘制叶子」,父组自己的父组
+            // 需要重判过滤结果。
+            self.invalidate_order(&parent);
         }
         self.glyph_chains.retain(|id, _| !removed.contains(id));
         // 被删图层的“最近加工”特征一并回收:否则按行/字创建唯一临时层的
@@ -7957,43 +8021,70 @@ impl GfxState {
         if let Some(hit) = cache.sorted.get(&key) {
             return std::rc::Rc::clone(hit);
         }
-        let ids: Vec<LayerId> = if let Some(parent) = parent {
-            self.nodes
-                .get(parent)
-                .map(|n| n.children.iter().cloned().collect())
-                .unwrap_or_default()
-        } else {
-            self.nodes
-                .values()
-                .filter(|n| n.parent.is_none())
-                .map(|n| n.layer.id.clone())
-                .collect()
-        };
-        // 预先取 (z,seq,id) 键,排序比较期不再查 BTreeMap / 分配。
-        //
-        // **不参与绘制的叶子层直接不进绘制树**:`A=0` 的层无论纹理是什么
-        // 都对输出贡献为零(固定管线三个 MODE 的源项都带 `A`,见
-        // `soft/utils` 的 blend 方程),而游戏会把上万个空精灵工作缓冲
-        // (`SPL*n`,`A=0`、无子层)常驻在场景里。它们仍留在 `nodes`(脚本
-        // 的 CG/CGINFO/CGEND 照旧按路径命中),只是不再每帧进入排序与
-        // op 发射——真机上这一项就是「退出设置/存读档后卡死」的主因。
-        // 有子层的层不能跳:隐藏/透明的父层下面仍可能有可见层。
-        let mut keyed: Vec<(i64, u64, LayerId)> = ids
-            .into_iter()
+        // 非根组:优先命中组自己持有的跨帧顺序缓存(稳态零成本)。
+        if let Some(parent) = parent {
+            let Some(node) = self.nodes.get(parent) else {
+                let empty: std::rc::Rc<[LayerId]> = std::rc::Rc::from(Vec::new());
+                cache.sorted.insert(key, std::rc::Rc::clone(&empty));
+                return empty;
+            };
+            if let Some(hit) = node.order.borrow().as_ref() {
+                let hit = std::rc::Rc::clone(hit);
+                cache.sorted.insert(key, std::rc::Rc::clone(&hit));
+                return hit;
+            }
+            let sorted = self.build_order(&node.children);
+            *node.order.borrow_mut() = Some(std::rc::Rc::clone(&sorted));
+            cache.sorted.insert(key, std::rc::Rc::clone(&sorted));
+            return sorted;
+        }
+        // 根层(窗口树顶层):数量很小,按帧现算。
+        let ids: Vec<LayerId> = self
+            .nodes
+            .values()
+            .filter(|n| n.parent.is_none())
+            .map(|n| n.layer.id.clone())
+            .collect();
+        let sorted = self.build_order(&ids.into_iter().collect());
+        cache.sorted.insert(key, std::rc::Rc::clone(&sorted));
+        sorted
+    }
+
+    /// 按 `(z, seq, id)` 建一张绘制顺序表,并滤掉不可能贡献像素的空叶子。
+    ///
+    /// **不参与绘制的叶子层直接不进绘制树**:`A=0` 的层无论纹理是什么
+    /// 都对输出贡献为零(固定管线源项都带 `A`),而游戏会把上万个空精灵
+    /// 工作缓冲(`SPL*n`,`A=0`、无子层)常驻在场景里。它们仍留在
+    /// `nodes`(脚本的 CG/CGINFO/CGEND 照旧按路径命中),只是不再每帧
+    /// 进入排序与 op 发射。有子层的层不能跳:隐藏/透明的父层下面仍可能
+    /// 有可见层。
+    fn build_order(
+        &self,
+        children: &rustc_hash::FxHashSet<LayerId>,
+    ) -> std::rc::Rc<[LayerId]> {
+        let mut keyed: Vec<(i64, u64, LayerId)> = children
+            .iter()
             .filter_map(|id| {
-                let node = self.nodes.get(&id)?;
-                if !node.layer.is_group() && node.layer.alpha == 0 && node.children.is_empty() {
+                let node = self.nodes.get(id)?;
+                if !node.layer.is_group() && node.layer.alpha <= 0 && node.children.is_empty() {
                     return None;
                 }
-                Some((node.layer.z, node.layer.seq, id))
+                Some((node.layer.z, node.layer.seq, id.clone()))
             })
             .collect();
         // `seq` 全局唯一 ⇒ 键全序,不稳定排序结果相同(发射顺序不变)。
         keyed.sort_unstable();
-        let sorted: std::rc::Rc<[LayerId]> =
-            keyed.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>().into();
-        cache.sorted.insert(key, std::rc::Rc::clone(&sorted));
-        sorted
+        keyed.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>().into()
+    }
+
+    /// 某个子层的 `Z`/`A`/子层集合变化后,作废它父组的顺序缓存。
+    fn invalidate_order(&self, id: &LayerId) {
+        let Some(parent) = self.nodes.get(id).and_then(|n| n.parent.as_ref()) else {
+            return;
+        };
+        if let Some(p) = self.nodes.get(parent) {
+            *p.order.borrow_mut() = None;
+        }
     }
 
     /// 组是否有可见内容(显式栈;深树不递归)。帧投影内按组缓存结果。
@@ -8189,7 +8280,11 @@ impl GfxState {
     /// - 组隐藏 ⇒ 整棵子树不参与合成(`emit_node_ops` 直接 return);
     /// - 图像层隐藏只影响自身,子层仍按各自 E 位绘制;
     /// - 根(窗口图层集/被读组)自身 E 位不限制入口,与屏幕/离屏 pass 一致。
-    fn collect_composited(&self, roots: &[LayerId]) -> rustc_hash::FxHashSet<LayerId> {
+    fn collect_composited(
+        &self,
+        roots: &[LayerId],
+        cache: &mut ProbeCache,
+    ) -> rustc_hash::FxHashSet<LayerId> {
         let mut out = rustc_hash::FxHashSet::default();
         let mut stack: Vec<(LayerId, bool)> =
             roots.iter().cloned().map(|id| (id, true)).collect();
@@ -8201,19 +8296,21 @@ impl GfxState {
                 if !is_root && !node.layer.visible {
                     continue;
                 }
-                out.insert(id);
-                for child in &node.children {
-                    stack.push((child.clone(), false));
-                }
+                out.insert(id.clone());
             } else {
                 // A=0 的层不贡献像素:不进合成集合,否则上万条空精灵会
                 // 让 `active_layers` 与后端逐层同步按层数付费。
-                if node.layer.visible && node.layer.alpha != 0 {
+                if node.layer.visible && node.layer.alpha > 0 {
                     out.insert(id.clone());
                 }
-                for child in &node.children {
-                    stack.push((child.clone(), false));
-                }
+            }
+            // 子树展开走同一张「可绘制顺序表」:`A=0` 且无子层的叶子
+            // 整棵跳过——它们既不进合成集合,也没有可展开的后代。
+            if node.children.is_empty() {
+                continue;
+            }
+            for child in self.sorted_children(Some(&id), cache).iter() {
+                stack.push((child.clone(), false));
             }
         }
         out
@@ -8363,7 +8460,7 @@ impl GfxState {
                     // `SIZE2` 加工)整层不上屏 ⇒ 立绘眨眼/换表情闪空白。
                     let has_surface =
                         !matches!(node.layer.texture, TextureRef::None) || produced.contains(&id);
-                    if node.layer.visible && has_surface && node.layer.alpha != 0 {
+                    if node.layer.visible && has_surface && node.layer.alpha > 0 {
                         out.push(self.op_for_layer(&node.layer, cache));
                     }
                 }
@@ -10669,5 +10766,106 @@ mod subtitle_overlay_tests {
                 "屏幕快照不得包含字幕层"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod alpha_zero_leaf_tests {
+    use super::*;
+    use yu_rt::tables::YscmTable;
+
+    fn state() -> GfxState {
+        let table = yu_format::yscm::CommandTable {
+            version: 495,
+            commands: Vec::new(),
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        };
+        let params = ParamTable::new(YscmTable::from_format(table).unwrap());
+        GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
+    }
+
+    fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> LayerId {
+        let id = LayerId::new(format!(":/W0/{name}").into_bytes());
+        state.create_image(
+            &id,
+            TextureRef::SolidBlack1x1,
+            Some(SizeU32 {
+                width: 8,
+                height: 8,
+            }),
+        );
+        let layer = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
+        layer.alpha = alpha;
+        layer.z = z;
+        state.invalidate_order(&id);
+        id
+    }
+
+    fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {
+        let screen = frame
+            .passes
+            .iter()
+            .find(|p| p.target == PassTarget::Screen)
+            .expect("屏幕 pass");
+        screen
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::Layer(layer) => Some(layer.id.display()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn alpha_zero_leaf_is_not_drawn_until_revealed() {
+        let mut state = state();
+        let shown = add(&mut state, "SHOWN", 256, 0);
+        let hidden = add(&mut state, "HIDDEN", 0, 1);
+
+        let frame = state.frame();
+        let ops = screen_layer_ids(&frame);
+        assert!(ops.contains(&shown.display()), "可见层应上屏:{ops:?}");
+        assert!(
+            !ops.contains(&hidden.display()),
+            "A=0 的空叶子不应发射绘制 op:{ops:?}"
+        );
+        assert!(
+            !frame.layers.iter().any(|l| l.id == hidden),
+            "A=0 且无人引用的空叶子不进帧状态表"
+        );
+        assert!(frame.layers.iter().any(|l| l.id == shown));
+
+        // 显示后同一父组必须重排(顺序缓存按 A/Z 失效)。
+        Arc::make_mut(&mut state.nodes.get_mut(&hidden).expect("layer").layer).alpha = 256;
+        state.invalidate_order(&hidden);
+        let frame = state.frame();
+        let ops = screen_layer_ids(&frame);
+        assert_eq!(
+            ops,
+            vec![shown.display(), hidden.display()],
+            "显示后按 (z, seq) 排在可见层之后"
+        );
+    }
+
+    #[test]
+    fn z_change_reorders_cached_children() {
+        let mut state = state();
+        let a = add(&mut state, "A", 256, 0);
+        let b = add(&mut state, "B", 256, 1);
+        let c = add(&mut state, "C", 256, 2);
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            vec![a.display(), b.display(), c.display()]
+        );
+
+        Arc::make_mut(&mut state.nodes.get_mut(&b).expect("layer").layer).z = 10;
+        state.invalidate_order(&b);
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            vec![a.display(), c.display(), b.display()],
+            "Z 变化后要按新顺序重排"
+        );
     }
 }

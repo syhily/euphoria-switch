@@ -10,7 +10,7 @@
 {"codec": "cp932", "key": "word:s209:pc24", "line": 10, "pc": 24, "script_id": 209, "source": "word", "translation": "我迈步走去。", "unit": 9}
 {"codec": "cp932", "key": "word:s209:pc26", "line": 11, "pc": 26, "script_id": 209, "source": "word", "translation": "我什么也没说，视线也不相接，与合欢擦身而过。", "unit": 10}
 {"codec": "cp932", "key": "word:s209:pc28", "line": 12, "pc": 28, "script_id": 209, "source": "word", "translation": "我默不作声，独自走向了解锁的单间。", "unit": 11}
-{"codec": "cp932", "key": "word:s209:pc30", "line": 13, "pc": 30, "script_id": 209, "source": "word", "translation": "合欢那头则一次也没有回头。", "unit": 12}
+{"codec": "cp932", "key": "word:s209:pc30", "line": 13, "pc": 30, "script_id": 209, "source": "word", "translation": "朝合欢的方向，我一次也没有回头。", "unit": 12}
 {"codec": "cp932", "key": "word:s209:pc37", "line": 14, "pc": 37, "script_id": 209, "source": "word", "translation": "熟悉的“声音”响了起来。", "unit": 13}
 {"codec": "cp932", "key": "word:s209:pc40", "line": 15, "pc": 40, "script_id": 209, "source": "word", "translation": "合欢：“呐……”", "unit": 14}
 {"codec": "cp932", "key": "word:s209:pc42", "line": 16, "pc": 42, "script_id": 209, "source": "word", "translation": "我完全无视了合欢的搭话。", "unit": 15}
@@ -32,6 +32,6 @@
 {"codec": "cp932", "key": "word:s209:pc78", "line": 29, "pc": 78, "script_id": 209, "source": "word", "translation": "是箱子。白箱子。里面装着只为干合欢而准备的钥匙。", "unit": 31}
 {"codec": "cp932", "key": "word:s209:pc85", "line": 30, "pc": 85, "script_id": 209, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 32}
 {"codec": "cp932", "key": "word:s209:pc87", "line": 31, "pc": 87, "script_id": 209, "source": "word", "translation": "记载着解锁条件的红色文字，显示在墙上。", "unit": 33}
-{"codec": "cp932", "key": "word:s209:pc89", "line": 32, "pc": 89, "script_id": 209, "source": "word", "translation": "我根本不去在意合欢的样子。这只是一条肉穴。是给我带来那份该遭唾弃的至上喜悦的极品肉块。", "unit": 34}
+{"codec": "cp932", "key": "word:s209:pc89", "line": 32, "pc": 89, "script_id": 209, "source": "word", "translation": "我根本不去在意合欢的样子。这只是一个肉穴。是给我带来那份该遭唾弃的至上喜悦的极品肉块。", "unit": 34}
 {"codec": "cp932", "key": "word:s209:pc91", "line": 33, "pc": 91, "script_id": 209, "source": "word", "translation": "来，干吧。干了这个女人。", "unit": 35}
 {"codec": "cp932", "key": "word:s209:pc93", "line": 34, "pc": 93, "script_id": 209, "source": "word", "translation": "干那具美丽的肉体，把坚韧的精神撕成碎片。让这个傲慢的女人屈服！！！", "unit": 36}
