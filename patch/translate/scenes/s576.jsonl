@@ -64,8 +64,8 @@
 {"codec": "cp932", "key": "word:s576:pc150", "line": 57, "pc": 150, "script_id": 576, "source": "word", "translation": "惠辅：“果然野餐才是正题吧。”", "unit": 63}
 {"codec": "cp932", "key": "word:s576:pc152", "line": 58, "pc": 152, "script_id": 576, "source": "word", "translation": "见小惠这么一笑，小叶一脸正经地啧啧两声，把手指左右摇了摇。", "unit": 64}
 {"codec": "cp932", "key": "word:s576:pc155", "line": 59, "pc": 155, "script_id": 576, "source": "word", "translation": "叶：“才不是呢——真是的。饿着肚子可打不了仗……不是常这么说吗？所以吃饭才是头等大事。”", "unit": 65}
-{"codec": "cp932", "key": "word:s576:pc157", "line": 60, "pc": 157, "script_id": 576, "source": "word", "translation": "惠辅：“确实，叶说得对。那我也带点什么去。我负责饮料。”", "unit": 66}
-{"codec": "cp932", "key": "word:s576:pc159", "line": 61, "pc": 159, "script_id": 576, "source": "word", "translation": "惠辅：“去运动社那帮家伙那里借个超大水壶，甜的和不甜的都带上。”", "unit": 67}
+{"codec": "cp932", "key": "word:s576:pc157", "line": 60, "pc": 157, "script_id": 576, "source": "word", "translation": "惠辅：“确实，叶说得对。那我也带点什么去。我负责带喝的。”", "unit": 66}
+{"codec": "cp932", "key": "word:s576:pc159", "line": 61, "pc": 159, "script_id": 576, "source": "word", "translation": "惠辅：“去跟运动社团那帮家伙借个大水壶，甜的和不甜的都带上。”", "unit": 67}
 {"codec": "cp932", "key": "word:s576:pc162", "line": 62, "pc": 162, "script_id": 576, "source": "word", "translation": "叶和合欢：“嗯！”", "unit": 68}
 {"codec": "cp932", "key": "word:s576:pc165", "line": 63, "pc": 165, "script_id": 576, "source": "word", "translation": "叶：“五天后呀……好期待呢……”", "unit": 69}
 {"codec": "cp932", "key": "word:s576:pc168", "line": 64, "pc": 168, "script_id": 576, "source": "word", "translation": "合欢：“嗯，超级超级期待哦。和天文社的大家，还有小惠，一起在天台看天空……”", "unit": 70}

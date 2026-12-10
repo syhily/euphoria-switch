@@ -17,7 +17,7 @@
 {"codec": "cp932", "key": "word:s184:pc44", "line": 15, "pc": 44, "script_id": 184, "source": "word", "translation": "我迅速打量放在叶身旁的炸弹。", "unit": 16}
 {"codec": "cp932", "key": "word:s184:pc46", "line": 15, "pc": 46, "script_id": 184, "source": "word", "translation": "这是……钉子炸弹。", "unit": 17}
 {"codec": "cp932", "key": "word:s184:pc48", "line": 16, "pc": 48, "script_id": 184, "source": "word", "translation": "在连接着定时装置、导线和引信的透明容器里，除火药之外还塞满了大量钉子。", "unit": 18}
-{"codec": "cp932", "key": "word:s184:pc50", "line": 17, "pc": 50, "script_id": 184, "source": "word", "translation": "从炸弹分出两股的导线，其中一股延伸到箱子外侧一个形似计算器的部件上。……是要用数字键盘输入数字吗？", "unit": 19}
+{"codec": "cp932", "key": "word:s184:pc50", "line": 17, "pc": 50, "script_id": 184, "source": "word", "translation": "从炸弹分出的两股导线，其中一股延伸到箱子外侧一个形似计算器的部件上。……是要用数字键盘输入数字吗？", "unit": 19}
 {"codec": "cp932", "key": "word:s184:pc52", "line": 18, "pc": 52, "script_id": 184, "source": "word", "translation": "这枚炸弹一旦爆炸，大量钉子就会像豪猪的棘刺一样扎满叶的身体，让她化作一块再也无法言语的红色肉块。", "unit": 20}
 {"codec": "cp932", "key": "word:s184:pc54", "line": 19, "pc": 54, "script_id": 184, "source": "word", "translation": "开什么玩笑。得赶紧解除炸弹才行。", "unit": 21}
 {"codec": "cp932", "key": "word:s184:pc56", "line": 20, "pc": 56, "script_id": 184, "source": "word", "translation": "另一股导线的末端，并排摆着几个透明的圆筒容器。", "unit": 22}
@@ -29,10 +29,10 @@
 {"codec": "cp932", "key": "word:s184:pc68", "line": 25, "pc": 68, "script_id": 184, "source": "word", "translation": "四根透明圆筒并排排列。", "unit": 28}
 {"codec": "cp932", "key": "word:s184:pc70", "line": 26, "pc": 70, "script_id": 184, "source": "word", "translation": "每根圆筒上都用红字写着解除炸弹用的指定物。", "unit": 29}
 {"codec": "cp932", "key": "word:s184:pc72", "line": 27, "pc": 72, "script_id": 184, "source": "word", "translation": "眼球两个、手臂一条、血液两升、指甲十枚", "unit": 30}
-{"codec": "cp932", "key": "word:s184:pc74", "line": 28, "pc": 74, "script_id": 184, "source": "word", "translation": "本以为早该习惯了，还是恶心到让人想吐的恶趣味。", "unit": 31}
+{"codec": "cp932", "key": "word:s184:pc74", "line": 28, "pc": 74, "script_id": 184, "source": "word", "translation": "本以为早该习惯了，这恶趣味还是让人一阵作呕。", "unit": 31}
 {"codec": "cp932", "key": "word:s184:pc84", "line": 29, "pc": 84, "script_id": 184, "source": "word", "translation": "合欢：“惠辅，工具在这边哦。”", "unit": 32}
 {"codec": "cp932", "key": "word:s184:pc86", "line": 30, "pc": 86, "script_id": 184, "source": "word", "translation": "循着合欢的声音抬起头，稍远的地方摆放着几样工具。", "unit": 33}
-{"codec": "cp932", "key": "word:s184:pc88", "line": 31, "pc": 88, "script_id": 184, "source": "word", "translation": "链锯、线锯、医用采血器具、斜口钳、尖锐的铁器……这是剥指甲的工具，在书上见过。", "unit": 34}
+{"codec": "cp932", "key": "word:s184:pc88", "line": 31, "pc": 88, "script_id": 184, "source": "word", "translation": "链锯、线锯、医用采血器具、斜口钳、尖铁条……这是剥指甲的工具，我在书上见过。", "unit": 34}
 {"codec": "cp932", "key": "word:s184:pc94", "line": 32, "pc": 94, "script_id": 184, "source": "word", "translation": "合欢：“工具随你挑呢。是尽量选不太痛的方法，还是痛得要命的方法，全看你自己，是吗？”", "unit": 35}
 {"codec": "cp932", "key": "word:s184:pc96", "line": 33, "pc": 96, "script_id": 184, "source": "word", "translation": "B与A。仿佛是以选B为前提的选项。", "unit": 36}
 {"codec": "cp932", "key": "word:s184:pc98", "line": 33, "pc": 98, "script_id": 184, "source": "word", "translation": "只能选B吗？不，等等。", "unit": 37}
@@ -42,7 +42,7 @@
 {"codec": "cp932", "key": "word:s184:pc140", "line": 35, "pc": 140, "script_id": 184, "source": "word", "translation": "惠辅：“合欢，", "unit": 41}
 {"codec": "cp932", "key": "word:s184:pc142", "line": 35, "pc": 142, "script_id": 184, "source": "word", "translation": "凛音，哪个都行。”", "unit": 42}
 {"codec": "cp932", "key": "word:s184:pc144", "line": 36, "pc": 144, "script_id": 184, "source": "word", "translation": "就算我不记得，她们俩也有可能记得。", "unit": 43}
-{"codec": "cp932", "key": "word:s184:pc146", "line": 37, "pc": 146, "script_id": 184, "source": "word", "translation": "惠辅：“还记得主房间监视器上显示的徽记中的文字吗？”", "unit": 44}
+{"codec": "cp932", "key": "word:s184:pc146", "line": 37, "pc": 146, "script_id": 184, "source": "word", "translation": "惠辅：“还记得主房间监视器上显示的标记里的文字吗？”", "unit": 44}
 {"codec": "cp932", "key": "word:s184:pc152", "line": 38, "pc": 152, "script_id": 184, "source": "word", "translation": "凛音：“……不记得。”", "unit": 45}
 {"codec": "cp932", "key": "word:s184:pc154", "line": 39, "pc": 154, "script_id": 184, "source": "word", "translation": "声音一如既往地平淡，", "unit": 46}
 {"codec": "cp932", "key": "word:s184:pc156", "line": 39, "pc": 156, "script_id": 184, "source": "word", "translation": "脸上却隐隐浮着一丝过意不去的神色。", "unit": 47}
@@ -54,7 +54,7 @@
 {"codec": "cp932", "key": "word:s184:pc172", "line": 44, "pc": 172, "script_id": 184, "source": "word", "translation": "惠辅：“合欢……你呢？”", "unit": 53}
 {"codec": "cp932", "key": "word:s184:pc174", "line": 45, "pc": 174, "script_id": 184, "source": "word", "translation": "我再次试着探问。若是普通人，根本不能指望。", "unit": 54}
 {"codec": "cp932", "key": "word:s184:pc180", "line": 46, "pc": 180, "script_id": 184, "source": "word", "translation": "我看向合欢那边。", "unit": 55}
-{"codec": "cp932", "key": "word:s184:pc182", "line": 47, "pc": 182, "script_id": 184, "source": "word", "translation": "惠辅：“还记得主房间监视器上显示的徽记中的文字吗？”", "unit": 56}
+{"codec": "cp932", "key": "word:s184:pc182", "line": 47, "pc": 182, "script_id": 184, "source": "word", "translation": "惠辅：“还记得主房间监视器上显示的标记里的文字吗？”", "unit": 56}
 {"codec": "cp932", "key": "word:s184:pc184", "line": 48, "pc": 184, "script_id": 184, "source": "word", "translation": "若是普通人，根本不能指望。", "unit": 57}
 {"codec": "cp932", "key": "word:s184:pc186", "line": 49, "pc": 186, "script_id": 184, "source": "word", "translation": "但若是合欢的话……说不定。", "unit": 58}
 {"codec": "cp932", "key": "word:s184:pc188", "line": 49, "pc": 188, "script_id": 184, "source": "word", "translation": "合欢身上就有种让人这么想的东西。", "unit": 59}
@@ -65,7 +65,7 @@
 {"codec": "cp932", "key": "word:s184:pc202", "line": 53, "pc": 202, "script_id": 184, "source": "word", "translation": "回答得干脆利落。", "unit": 64}
 {"codec": "cp932", "key": "word:s184:pc204", "line": 54, "pc": 204, "script_id": 184, "source": "word", "translation": "惠辅：“告诉我，计算大家一起做。”", "unit": 65}
 {"codec": "cp932", "key": "word:s184:pc207", "line": 55, "pc": 207, "script_id": 184, "source": "word", "translation": "合欢：“没那个必要。”", "unit": 66}
-{"codec": "cp932", "key": "word:s184:pc213", "line": 56, "pc": 213, "script_id": 184, "source": "word", "translation": "合欢：“答案是，5。”", "unit": 67}
+{"codec": "cp932", "key": "word:s184:pc213", "line": 56, "pc": 213, "script_id": 184, "source": "word", "translation": "合欢：“答案是5。”", "unit": 67}
 {"codec": "cp932", "key": "word:s184:pc215", "line": 57, "pc": 215, "script_id": 184, "source": "word", "translation": "我着实吓了一跳。", "unit": 68}
 {"codec": "cp932", "key": "word:s184:pc246", "line": 58, "pc": 246, "script_id": 184, "source": "word", "translation": "不止是我。", "unit": 69}
 {"codec": "cp932", "key": "word:s184:pc248", "line": 58, "pc": 248, "script_id": 184, "source": "word", "translation": "凛音也难掩惊讶。", "unit": 70}
@@ -106,7 +106,7 @@
 {"codec": "cp932", "key": "word:s184:pc468", "line": 90, "pc": 468, "script_id": 184, "source": "word", "translation": "凛音：“我也心算……因为我学过算盘。”", "unit": 105}
 {"codec": "cp932", "key": "word:s184:pc474", "line": 91, "pc": 474, "script_id": 184, "source": "word", "translation": "合欢：“算盘？你学的才艺还真是够老派呢。”", "unit": 106}
 {"codec": "cp932", "key": "word:s184:pc480", "line": 92, "pc": 480, "script_id": 184, "source": "word", "translation": "凛音：“只是碰巧那儿有才用的。”", "unit": 107}
-{"codec": "cp932", "key": "word:s184:pc496", "line": 93, "pc": 496, "script_id": 184, "source": "word", "translation": "合欢：“先从徽记上的那串文字开始。”", "unit": 108}
+{"codec": "cp932", "key": "word:s184:pc496", "line": 93, "pc": 496, "script_id": 184, "source": "word", "translation": "合欢：“先从标记上的那串文字开始。”", "unit": 108}
 {"codec": "cp932", "key": "word:s184:pc502", "line": 94, "pc": 502, "script_id": 184, "source": "word", "translation": "合欢：“omnes una manet nox.", "unit": 109}
 {"codec": "cp932", "key": "word:s184:pc504", "line": 94, "pc": 504, "script_id": 184, "source": "word", "translation": "dum spiro, spero.”", "unit": 110}
 {"codec": "cp932", "key": "word:s184:pc507", "line": 95, "pc": 507, "script_id": 184, "source": "word", "translation": "合欢：“per angusta ad augusta.", "unit": 111}
@@ -127,8 +127,8 @@
 {"codec": "cp932", "key": "word:s184:pc629", "line": 107, "pc": 629, "script_id": 184, "source": "word", "translation": "凛音：“我认为没有那个必要。”", "unit": 126}
 {"codec": "cp932", "key": "word:s184:pc631", "line": 108, "pc": 631, "script_id": 184, "source": "word", "translation": "我们的视线一齐转向凛音", "unit": 127}
 {"codec": "cp932", "key": "word:s184:pc633", "line": 108, "pc": 633, "script_id": 184, "source": "word", "translation": "那边。", "unit": 128}
-{"codec": "cp932", "key": "word:s184:pc649", "line": 109, "pc": 649, "script_id": 184, "source": "word", "translation": "凛音：“用数值等价法化成一位数……恐怕是简单的数字命理学。”", "unit": 129}
-{"codec": "cp932", "key": "word:s184:pc651", "line": 110, "pc": 651, "script_id": 184, "source": "word", "translation": "惠辅：“数字命理学？”", "unit": 130}
+{"codec": "cp932", "key": "word:s184:pc649", "line": 109, "pc": 649, "script_id": 184, "source": "word", "translation": "凛音：“用数值等价法化成一位数……恐怕是简单的数秘术。”", "unit": 129}
+{"codec": "cp932", "key": "word:s184:pc651", "line": 110, "pc": 651, "script_id": 184, "source": "word", "translation": "惠辅：“数秘术？”", "unit": 130}
 {"codec": "cp932", "key": "word:s184:pc657", "line": 111, "pc": 657, "script_id": 184, "source": "word", "translation": "惠辅：“没记错的话……用数值等价法化成一位数，对吧？”", "unit": 131}
 {"codec": "cp932", "key": "word:s184:pc660", "line": 112, "pc": 660, "script_id": 184, "source": "word", "translation": "叶：“啊，那个，我和朋友玩占卜的时候用过哦。”", "unit": 132}
 {"codec": "cp932", "key": "word:s184:pc663", "line": 113, "pc": 663, "script_id": 184, "source": "word", "translation": "叶：“就是把字母转换成数字。比如……A是1、B是2这样的。”", "unit": 133}
@@ -159,14 +159,14 @@
 {"codec": "cp932", "key": "word:s184:pc803", "line": 136, "pc": 803, "script_id": 184, "source": "word", "translation": "叶：“诶？”", "unit": 158}
 {"codec": "cp932", "key": "word:s184:pc809", "line": 137, "pc": 809, "script_id": 184, "source": "word", "translation": "凛音：“paradisum。”", "unit": 159}
 {"codec": "cp932", "key": "word:s184:pc812", "line": 138, "pc": 812, "script_id": 184, "source": "word", "translation": "凛音：“p、15。a、0。r、17。a、0。d、3。i、8。s、18。u、20。m、12。.、27。”", "unit": 160}
-{"codec": "cp932", "key": "word:s184:pc814", "line": 139, "pc": 814, "script_id": 184, "source": "word", "translation": "待我把凛音流畅念出的字母全部写完，", "unit": 161}
-{"codec": "cp932", "key": "word:s184:pc816", "line": 139, "pc": 816, "script_id": 184, "source": "word", "translation": "她的话也刚好念完，", "unit": 162}
+{"codec": "cp932", "key": "word:s184:pc814", "line": 139, "pc": 814, "script_id": 184, "source": "word", "translation": "凛音的话流畅地继续着。", "unit": 161}
+{"codec": "cp932", "key": "word:s184:pc816", "line": 139, "pc": 816, "script_id": 184, "source": "word", "translation": "待我把她念的都写完，", "unit": 162}
 {"codec": "cp932", "key": "word:s184:pc818", "line": 139, "pc": 818, "script_id": 184, "source": "word", "translation": "我唤了叶的名字。", "unit": 163}
 {"codec": "cp932", "key": "word:s184:pc820", "line": 140, "pc": 820, "script_id": 184, "source": "word", "translation": "惠辅：“叶！”", "unit": 164}
 {"codec": "cp932", "key": "word:s184:pc823", "line": 141, "pc": 823, "script_id": 184, "source": "word", "translation": "叶：“没、没问题。那个拼写没有错哦！”", "unit": 165}
 {"codec": "cp932", "key": "word:s184:pc825", "line": 142, "pc": 825, "script_id": 184, "source": "word", "translation": "虽然吃了一惊，却连向凛音", "unit": 166}
 {"codec": "cp932", "key": "word:s184:pc827", "line": 142, "pc": 827, "script_id": 184, "source": "word", "translation": "提问的空闲都没有。", "unit": 167}
-{"codec": "cp932", "key": "word:s184:pc833", "line": 143, "pc": 833, "script_id": 184, "source": "word", "translation": "凛音：“先不用化成一位数，先算出简单相加的总和。”", "unit": 168}
+{"codec": "cp932", "key": "word:s184:pc833", "line": 143, "pc": 833, "script_id": 184, "source": "word", "translation": "凛音：“先别化成一位数，算出简单相加的总和。”", "unit": 168}
 {"codec": "cp932", "key": "word:s184:pc835", "line": 144, "pc": 835, "script_id": 184, "source": "word", "translation": "惠辅：“也就是说，把这些数字全部加起来就行了吧。”", "unit": 169}
 {"codec": "cp932", "key": "word:s184:pc838", "line": 145, "pc": 838, "script_id": 184, "source": "word", "translation": "凛音轻轻地点了点头。", "unit": 170}
 {"codec": "cp932", "key": "word:s184:pc844", "line": 146, "pc": 844, "script_id": 184, "source": "word", "translation": "倒计时的数字不断减少。", "unit": 171}
@@ -181,16 +181,16 @@
 {"codec": "cp932", "key": "word:s184:pc866", "line": 154, "pc": 866, "script_id": 184, "source": "word", "translation": "几乎同时，三个人都出了声。", "unit": 180}
 {"codec": "cp932", "key": "word:s184:pc880", "line": 155, "pc": 880, "script_id": 184, "source": "word", "translation": "合欢：“那就来对答案吧。”", "unit": 181}
 {"codec": "cp932", "key": "word:s184:pc882", "line": 156, "pc": 882, "script_id": 184, "source": "word", "translation": "惠辅：“我是1193。”", "unit": 182}
-{"codec": "cp932", "key": "word:s184:pc885", "line": 157, "pc": 885, "script_id": 184, "source": "word", "translation": "凛音：“我也是。”", "unit": 183}
+{"codec": "cp932", "key": "word:s184:pc885", "line": 157, "pc": 885, "script_id": 184, "source": "word", "translation": "凛音：“一样。”", "unit": 183}
 {"codec": "cp932", "key": "word:s184:pc888", "line": 158, "pc": 888, "script_id": 184, "source": "word", "translation": "叶：“我也是……”", "unit": 184}
 {"codec": "cp932", "key": "word:s184:pc890", "line": 159, "pc": 890, "script_id": 184, "source": "word", "translation": "惠辅：“把总和化成一位数的话，1+1+9+3=……”", "unit": 185}
-{"codec": "cp932", "key": "word:s184:pc893", "line": 160, "pc": 893, "script_id": 184, "source": "word", "translation": "凛音：“14呢。”", "unit": 186}
+{"codec": "cp932", "key": "word:s184:pc893", "line": 160, "pc": 893, "script_id": 184, "source": "word", "translation": "凛音：“是14。”", "unit": 186}
 {"codec": "cp932", "key": "word:s184:pc895", "line": 161, "pc": 895, "script_id": 184, "source": "word", "translation": "惠辅：“接下来……”", "unit": 187}
-{"codec": "cp932", "key": "word:s184:pc897", "line": 162, "pc": 897, "script_id": 184, "source": "word", "translation": "惠辅：“1+4，得5。”", "unit": 188}
+{"codec": "cp932", "key": "word:s184:pc897", "line": 162, "pc": 897, "script_id": 184, "source": "word", "translation": "惠辅：“1+4，等于5。”", "unit": 188}
 {"codec": "cp932", "key": "word:s184:pc902", "line": 163, "pc": 902, "script_id": 184, "source": "word", "translation": "合欢脸上浮现出饱含讽刺的笑容。", "unit": 189}
 {"codec": "cp932", "key": "word:s184:pc905", "line": 164, "pc": 905, "script_id": 184, "source": "word", "translation": "合欢：“真好呢，总算是好好确认过了。”", "unit": 190}
 {"codec": "cp932", "key": "word:s184:pc907", "line": 165, "pc": 907, "script_id": 184, "source": "word", "translation": "惠辅：“……”", "unit": 191}
-{"codec": "cp932", "key": "word:s184:pc910", "line": 166, "pc": 910, "script_id": 184, "source": "word", "translation": "凛音：“我重新算了一遍，5没有错。”", "unit": 192}
+{"codec": "cp932", "key": "word:s184:pc910", "line": 166, "pc": 910, "script_id": 184, "source": "word", "translation": "凛音：“重算了一遍，是5没错。”", "unit": 192}
 {"codec": "cp932", "key": "word:s184:pc912", "line": 167, "pc": 912, "script_id": 184, "source": "word", "translation": "惠辅：“知道了。谢谢。”", "unit": 193}
 {"codec": "cp932", "key": "word:s184:pc925", "line": 168, "pc": 925, "script_id": 184, "source": "word", "translation": "惠辅：“我看着对照表，把对应的数字写出来。”", "unit": 194}
 {"codec": "cp932", "key": "word:s184:pc928", "line": 169, "pc": 928, "script_id": 184, "source": "word", "translation": "叶：“好、好的，我知道了。”", "unit": 195}
@@ -213,11 +213,11 @@
 {"codec": "cp932", "key": "word:s184:pc975", "line": 185, "pc": 975, "script_id": 184, "source": "word", "translation": "惠辅：“我是1193。”", "unit": 212}
 {"codec": "cp932", "key": "word:s184:pc978", "line": 186, "pc": 978, "script_id": 184, "source": "word", "translation": "叶：“我也是……”", "unit": 213}
 {"codec": "cp932", "key": "word:s184:pc980", "line": 187, "pc": 980, "script_id": 184, "source": "word", "translation": "惠辅：“把总和化成一位数的话，1+1+9+3=……14。”", "unit": 214}
-{"codec": "cp932", "key": "word:s184:pc982", "line": 188, "pc": 982, "script_id": 184, "source": "word", "translation": "惠辅：“然后1+4，得5。”", "unit": 215}
+{"codec": "cp932", "key": "word:s184:pc982", "line": 188, "pc": 982, "script_id": 184, "source": "word", "translation": "惠辅：“然后1+4，等于5。”", "unit": 215}
 {"codec": "cp932", "key": "word:s184:pc987", "line": 189, "pc": 987, "script_id": 184, "source": "word", "translation": "合欢脸上浮现出饱含讽刺的笑容。", "unit": 216}
 {"codec": "cp932", "key": "word:s184:pc990", "line": 190, "pc": 990, "script_id": 184, "source": "word", "translation": "合欢：“真好呢，总算是好好确认过了。”", "unit": 217}
 {"codec": "cp932", "key": "word:s184:pc992", "line": 191, "pc": 992, "script_id": 184, "source": "word", "translation": "惠辅：“……”", "unit": 218}
-{"codec": "cp932", "key": "word:s184:pc994", "line": 192, "pc": 994, "script_id": 184, "source": "word", "translation": "凛音又重新算了一遍，5没有错。", "unit": 219}
+{"codec": "cp932", "key": "word:s184:pc994", "line": 192, "pc": 994, "script_id": 184, "source": "word", "translation": "再算了一遍，是5，没有错。", "unit": 219}
 {"codec": "cp932", "key": "word:s184:pc1001", "line": 193, "pc": 1001, "script_id": 184, "source": "word", "translation": "我朝叶那边走去。", "unit": 220}
 {"codec": "cp932", "key": "word:s184:pc1003", "line": 194, "pc": 1003, "script_id": 184, "source": "word", "translation": "叶抬起头望着我。", "unit": 221}
 {"codec": "cp932", "key": "word:s184:pc1006", "line": 195, "pc": 1006, "script_id": 184, "source": "word", "translation": "在血色尽失的叶的脸上，", "unit": 222}
@@ -230,14 +230,14 @@
 {"codec": "cp932", "key": "word:s184:pc1022", "line": 200, "pc": 1022, "script_id": 184, "source": "word", "translation": "隔着冰冷的玻璃，叶在那一边的温度传不过来。", "unit": 229}
 {"codec": "cp932", "key": "word:s184:pc1024", "line": 201, "pc": 1024, "script_id": 184, "source": "word", "translation": "我朝装在箱子外壁上的数字键盘", "unit": 230}
 {"codec": "cp932", "key": "word:s184:pc1026", "line": 201, "pc": 1026, "script_id": 184, "source": "word", "translation": "伸出手去。", "unit": 231}
-{"codec": "cp932", "key": "word:s184:pc1028", "line": 202, "pc": 1028, "script_id": 184, "source": "word", "translation": "惠辅：“来了。”", "unit": 232}
+{"codec": "cp932", "key": "word:s184:pc1028", "line": 202, "pc": 1028, "script_id": 184, "source": "word", "translation": "惠辅：“我要按了。”", "unit": 232}
 {"codec": "cp932", "key": "word:s184:pc1031", "line": 203, "pc": 1031, "script_id": 184, "source": "word", "translation": "叶：“……嗯。”", "unit": 233}
 {"codec": "cp932", "key": "word:s184:pc1034", "line": 204, "pc": 1034, "script_id": 184, "source": "word", "translation": "叶：“小惠，最喜欢你了。”", "unit": 234}
 {"codec": "cp932", "key": "word:s184:pc1036", "line": 205, "pc": 1036, "script_id": 184, "source": "word", "translation": "“最喜欢你了”——叶的那份感情，与恋爱不同，说不定比那还要深得多，近似于家人……", "unit": 235}
 {"codec": "cp932", "key": "word:s184:pc1038", "line": 206, "pc": 1038, "script_id": 184, "source": "word", "translation": "我看着叶的眼睛，然后把视线落到数字键盘上……", "unit": 236}
 {"codec": "cp932", "key": "word:s184:pc1042", "line": 207, "pc": 1042, "script_id": 184, "source": "word", "translation": "按下了数字5。", "unit": 237}
 {"codec": "cp932", "key": "word:s184:pc1044", "line": 208, "pc": 1044, "script_id": 184, "source": "word", "translation": "那一瞬仿佛成了永恒。", "unit": 238}
-{"codec": "cp932", "key": "word:s184:pc1048", "line": 209, "pc": 1048, "script_id": 184, "source": "word", "translation": "叮！", "unit": 239}
+{"codec": "cp932", "key": "word:s184:pc1048", "line": 209, "pc": 1048, "script_id": 184, "source": "word", "translation": "哔！", "unit": 239}
 {"codec": "cp932", "key": "word:s184:pc1051", "line": 210, "pc": 1051, "script_id": 184, "source": "word", "translation": "合成声：“解除密钥——认证。”", "unit": 240}
 {"codec": "cp932", "key": "word:s184:pc1054", "line": 211, "pc": 1054, "script_id": 184, "source": "word", "translation": "合成声：“目标对象：存活。”", "unit": 241}
 {"codec": "cp932", "key": "word:s184:pc1057", "line": 212, "pc": 1057, "script_id": 184, "source": "word", "translation": "合成声：“释放生存者。”", "unit": 242}
@@ -270,9 +270,9 @@
 {"codec": "cp932", "key": "word:s184:pc1197", "line": 234, "pc": 1197, "script_id": 184, "source": "word", "translation": "叶：“小惠？”", "unit": 269}
 {"codec": "cp932", "key": "word:s184:pc1199", "line": 235, "pc": 1199, "script_id": 184, "source": "word", "translation": "惠辅：“先给合欢处理伤口吧。”", "unit": 270}
 {"codec": "cp932", "key": "word:s184:pc1205", "line": 236, "pc": 1205, "script_id": 184, "source": "word", "translation": "叶：“合欢……同学？”", "unit": 271}
-{"codec": "cp932", "key": "word:s184:pc1207", "line": 237, "pc": 1207, "script_id": 184, "source": "word", "translation": "惠辅：“嗯。那家伙直接徒手抓了带刺铁丝网，还说舔舔就能治好。”", "unit": 272}
+{"codec": "cp932", "key": "word:s184:pc1207", "line": 237, "pc": 1207, "script_id": 184, "source": "word", "translation": "惠辅：“嗯。那家伙直接徒手抓了带刺铁丝，还说舔舔就能治好。”", "unit": 272}
 {"codec": "cp932", "key": "word:s184:pc1213", "line": 238, "pc": 1213, "script_id": 184, "source": "word", "translation": "叶：“诶，那……”", "unit": 273}
-{"codec": "cp932", "key": "word:s184:pc1223", "line": 239, "pc": 1223, "script_id": 184, "source": "word", "translation": "叶看向合欢那边。合欢装出一副这点程度没什么大不了的样子，轻飘飘地挥了挥手。", "unit": 274}
+{"codec": "cp932", "key": "word:s184:pc1223", "line": 239, "pc": 1223, "script_id": 184, "source": "word", "translation": "叶看向合欢那边。合欢一副“这点程度没什么大不了？”的样子，朝这边摆了摆手。", "unit": 274}
 {"codec": "cp932", "key": "word:s184:pc1226", "line": 240, "pc": 1226, "script_id": 184, "source": "word", "translation": "叶：“怎么会这样……不行的哦。不能放着伤口不管。你可是女孩子呀。”", "unit": 275}
 {"codec": "cp932", "key": "word:s184:pc1232", "line": 241, "pc": 1232, "script_id": 184, "source": "word", "translation": "合欢：“照顾我的事，其实你怎么都无所谓吧？去给你那重要的‘小惠’处理伤口不就好了。”", "unit": 276}
 {"codec": "cp932", "key": "word:s184:pc1238", "line": 242, "pc": 1238, "script_id": 184, "source": "word", "translation": "叶：“真是的……！”", "unit": 277}
@@ -338,7 +338,7 @@
 {"codec": "cp932", "key": "word:s184:pc1587", "line": 289, "pc": 1587, "script_id": 184, "source": "word", "translation": "凛音接过了合欢的话头。", "unit": 337}
 {"codec": "cp932", "key": "word:s184:pc1593", "line": 290, "pc": 1593, "script_id": 184, "source": "word", "translation": "凛音：“穿过苦境，抵达神圣。", "unit": 338}
 {"codec": "cp932", "key": "word:s184:pc1595", "line": 290, "pc": 1595, "script_id": 184, "source": "word", "translation": "越过苦难……通往乐园。”", "unit": 339}
-{"codec": "cp932", "key": "word:s184:pc1608", "line": 291, "pc": 1608, "script_id": 184, "source": "word", "translation": "合欢：“同一个夜晚正等待着我们所有人。", "unit": 340}
+{"codec": "cp932", "key": "word:s184:pc1608", "line": 291, "pc": 1608, "script_id": 184, "source": "word", "translation": "合欢：“同一个夜晚，正等待着我们所有人。", "unit": 340}
 {"codec": "cp932", "key": "word:s184:pc1610", "line": 291, "pc": 1610, "script_id": 184, "source": "word", "translation": "只要一息尚存，我便怀有希望。”", "unit": 341}
 {"codec": "cp932", "key": "word:s184:pc1613", "line": 292, "pc": 1613, "script_id": 184, "source": "word", "translation": "合欢：“穿过苦境，抵达神圣。", "unit": 342}
 {"codec": "cp932", "key": "word:s184:pc1615", "line": 292, "pc": 1615, "script_id": 184, "source": "word", "translation": "越过苦难，通往乐园。”", "unit": 343}
@@ -353,7 +353,7 @@
 {"codec": "cp932", "key": "word:s184:pc1685", "line": 301, "pc": 1685, "script_id": 184, "source": "word", "translation": "叶：“可是……还剩下……”", "unit": 352}
 {"codec": "cp932", "key": "word:s184:pc1687", "line": 302, "pc": 1687, "script_id": 184, "source": "word", "translation": "惠辅：“凛音和老师……都不行了。”", "unit": 353}
 {"codec": "cp932", "key": "word:s184:pc1694", "line": 303, "pc": 1694, "script_id": 184, "source": "word", "translation": "短短一句说完，叶垂下了眼睛。", "unit": 354}
-{"codec": "cp932", "key": "word:s184:pc1696", "line": 303, "pc": 1696, "script_id": 184, "source": "word", "translation": "但她只是这样，什么都没说。", "unit": 355}
+{"codec": "cp932", "key": "word:s184:pc1696", "line": 303, "pc": 1696, "script_id": 184, "source": "word", "translation": "但她什么也没说。", "unit": 355}
 {"codec": "cp932", "key": "word:s184:pc1698", "line": 304, "pc": 1698, "script_id": 184, "source": "word", "translation": "代替话语的，", "unit": 356}
 {"codec": "cp932", "key": "word:s184:pc1700", "line": 304, "pc": 1700, "script_id": 184, "source": "word", "translation": "是一只柔软的手，悄悄滑进了我的手心。", "unit": 357}
 {"codec": "cp932", "key": "word:s184:pc1702", "line": 305, "pc": 1702, "script_id": 184, "source": "word", "translation": "谢谢……叶。", "unit": 358}
@@ -367,7 +367,7 @@
 {"codec": "cp932", "key": "word:s184:pc1751", "line": 312, "pc": 1751, "script_id": 184, "source": "word", "translation": "合成声：“已确认玩家。”", "unit": 366}
 {"codec": "cp932", "key": "word:s184:pc1753", "line": 313, "pc": 1753, "script_id": 184, "source": "word", "translation": "……别想了。", "unit": 367}
 {"codec": "cp932", "key": "word:s184:pc1755", "line": 313, "pc": 1755, "script_id": 184, "source": "word", "translation": "现在，必须专注于下一场游戏。", "unit": 368}
-{"codec": "cp932", "key": "word:s184:pc1759", "line": 314, "pc": 1759, "script_id": 184, "source": "word", "translation": "合成声：“第五回合：目标对象：莳羽梨香。”", "unit": 369}
+{"codec": "cp932", "key": "word:s184:pc1759", "line": 314, "pc": 1759, "script_id": 184, "source": "word", "translation": "合成声：“第五回合，目标对象：莳羽梨香。”", "unit": 369}
 {"codec": "cp932", "key": "word:s184:pc1762", "line": 315, "pc": 1762, "script_id": 184, "source": "word", "translation": "合成声：“救出条件。”", "unit": 370}
 {"codec": "cp932", "key": "word:s184:pc1765", "line": 316, "pc": 1765, "script_id": 184, "source": "word", "translation": "合成声：“救出条件将于入室后提示。”", "unit": 371}
 {"codec": "cp932", "key": "word:s184:pc1770", "line": 317, "pc": 1770, "script_id": 184, "source": "word", "translation": "门开了。最后的游戏开始了。", "unit": 372}

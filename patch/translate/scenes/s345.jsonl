@@ -3,8 +3,8 @@
 {"codec": "cp932", "key": "word:s345:pc5", "line": 3, "pc": 5, "script_id": 345, "source": "word", "translation": "我想起上一次的内容。", "unit": 2}
 {"codec": "cp932", "key": "word:s345:pc7", "line": 4, "pc": 7, "script_id": 345, "source": "word", "translation": "这次多半也不是由我动手，", "unit": 3}
 {"codec": "cp932", "key": "word:s345:pc9", "line": 4, "pc": 9, "script_id": 345, "source": "word", "translation": "而是让莳羽来侍奉的形式吧。", "unit": 4}
-{"codec": "cp932", "key": "word:s345:pc13", "line": 5, "pc": 13, "script_id": 345, "source": "word", "translation": "合成声：“开始说明。奖励游戏的目的，是解锁VIP室。”", "unit": 5}
-{"codec": "cp932", "key": "word:s345:pc16", "line": 6, "pc": 16, "script_id": 345, "source": "word", "translation": "合成声：“奖励游戏的解锁条件，作为指令写在箱中的纸上。”", "unit": 6}
+{"codec": "cp932", "key": "word:s345:pc13", "line": 5, "pc": 13, "script_id": 345, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁VIP室。”", "unit": 5}
+{"codec": "cp932", "key": "word:s345:pc16", "line": 6, "pc": 16, "script_id": 345, "source": "word", "translation": "合成声：“奖励游戏的解锁条件，以指令形式写在箱中的纸上。”", "unit": 6}
 {"codec": "cp932", "key": "word:s345:pc19", "line": 7, "pc": 19, "script_id": 345, "source": "word", "translation": "合成声：“另外，箱中的指令会反映前两回合读取到的精神与体能综合值。”", "unit": 7}
 {"codec": "cp932", "key": "word:s345:pc22", "line": 8, "pc": 22, "script_id": 345, "source": "word", "translation": "合成声：“开箱的时机，交由玩家的自由意志决定。”", "unit": 8}
 {"codec": "cp932", "key": "word:s345:pc25", "line": 9, "pc": 25, "script_id": 345, "source": "word", "translation": "合成声：“那么请打开箱子。”", "unit": 9}

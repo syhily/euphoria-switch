@@ -25,7 +25,7 @@
 {"codec": "cp932", "key": "word:s180:pc88", "line": 23, "pc": 88, "script_id": 180, "source": "word", "translation": "惠辅：“老师……老师……老师……！”", "unit": 24}
 {"codec": "cp932", "key": "word:s180:pc90", "line": 24, "pc": 90, "script_id": 180, "source": "word", "translation": "你不该死在这种地方的……！", "unit": 25}
 {"codec": "cp932", "key": "word:s180:pc92", "line": 25, "pc": 92, "script_id": 180, "source": "word", "translation": "可是……是我……杀了你……是我杀的……！！！", "unit": 26}
-{"codec": "cp932", "key": "word:s180:pc94", "line": 26, "pc": 94, "script_id": 180, "source": "word", "translation": "畜生！什么愉悦，什么欲望……！！！", "unit": 27}
+{"codec": "cp932", "key": "word:s180:pc94", "line": 26, "pc": 94, "script_id": 180, "source": "word", "translation": "可恶！什么愉悦，什么欲望……！！！", "unit": 27}
 {"codec": "cp932", "key": "word:s180:pc96", "line": 26, "pc": 96, "script_id": 180, "source": "word", "translation": "死了人，我怎么可能高兴。现在什么都不可能高兴……！！", "unit": 28}
 {"codec": "cp932", "key": "word:s180:pc98", "line": 27, "pc": 98, "script_id": 180, "source": "word", "translation": "惠辅：“老师……对不起……老师……我、没能做到……没能救出老师……没能做到……”", "unit": 29}
 {"codec": "cp932", "key": "word:s180:pc100", "line": 28, "pc": 100, "script_id": 180, "source": "word", "translation": "就算这个游戏结束，和老师也……再也见不到了……老师……老师……", "unit": 30}
@@ -71,7 +71,7 @@
 {"codec": "cp932", "key": "word:s180:pc192", "line": 63, "pc": 192, "script_id": 180, "source": "word", "translation": "可是，老师连痛都感觉不到了。", "unit": 70}
 {"codec": "cp932", "key": "word:s180:pc195", "line": 64, "pc": 195, "script_id": 180, "source": "word", "translation": "我闭上了眼。", "unit": 71}
 {"codec": "cp932", "key": "word:s180:pc197", "line": 65, "pc": 197, "script_id": 180, "source": "word", "translation": "第五回合结束时，我以为一切都结束了。没想到在最后，竟然还等着这么严酷的游戏。", "unit": 72}
-{"codec": "cp932", "key": "word:s180:pc199", "line": 66, "pc": 199, "script_id": 180, "source": "word", "translation": "很疲惫。手掌、双脚、全身都在叫嚣着剧痛。尤其手掌痛得厉害。不处理的话肯定会化脓。最坏的情况下，身体组织可能会坏死。", "unit": 73}
+{"codec": "cp932", "key": "word:s180:pc199", "line": 66, "pc": 199, "script_id": 180, "source": "word", "translation": "很疲惫。手掌、双脚、全身都在喊着剧痛。尤其手掌痛得厉害。不处理的话肯定会化脓。最坏的情况下，身体组织可能会坏死。", "unit": 73}
 {"codec": "cp932", "key": "word:s180:pc201", "line": 67, "pc": 201, "script_id": 180, "source": "word", "translation": "没有什么比刚松了口气以为结束了，下一刻却被告知还没结束更难受的了。", "unit": 74}
 {"codec": "cp932", "key": "word:s180:pc203", "line": 68, "pc": 203, "script_id": 180, "source": "word", "translation": "力气正从全身流失。", "unit": 75}
 {"codec": "cp932", "key": "word:s180:pc211", "line": 69, "pc": 211, "script_id": 180, "source": "word", "translation": "合成声：“规定时间已结束。”", "unit": 76}
@@ -90,7 +90,7 @@
 {"codec": "cp932", "key": "word:s180:pc245", "line": 80, "pc": 245, "script_id": 180, "source": "word", "translation": "下次一定……绝对……绝对——！", "unit": 89}
 {"codec": "cp932", "key": "word:s180:pc247", "line": 81, "pc": 247, "script_id": 180, "source": "word", "translation": "我站在门前。", "unit": 90}
 {"codec": "cp932", "key": "word:s180:pc250", "line": 82, "pc": 250, "script_id": 180, "source": "word", "translation": "合成声：“第二回合。”", "unit": 91}
-{"codec": "cp932", "key": "word:s180:pc254", "line": 83, "pc": 254, "script_id": 180, "source": "word", "translation": "合成声：“门将打开。”", "unit": 92}
+{"codec": "cp932", "key": "word:s180:pc254", "line": 83, "pc": 254, "script_id": 180, "source": "word", "translation": "合成声：“门即将打开。”", "unit": 92}
 {"codec": "cp932", "key": "word:s180:pc256", "line": 84, "pc": 256, "script_id": 180, "source": "word", "translation": "诶？", "unit": 93}
 {"codec": "cp932", "key": "word:s180:pc258", "line": 85, "pc": 258, "script_id": 180, "source": "word", "translation": "目标对象的名字呢？救出条件呢？", "unit": 94}
 {"codec": "cp932", "key": "word:s180:pc261", "line": 86, "pc": 261, "script_id": 180, "source": "word", "translation": "门上的传感器仿佛在嘲笑不知所措的我似的起了反应。门开了。", "unit": 95}

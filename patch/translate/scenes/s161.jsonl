@@ -8,7 +8,7 @@
 {"codec": "cp932", "key": "word:s161:pc28", "line": 7, "pc": 28, "script_id": 161, "source": "word", "translation": "BONUS GAME——", "unit": 7}
 {"codec": "cp932", "key": "word:s161:pc30", "line": 8, "pc": 30, "script_id": 161, "source": "word", "translation": "明显是与此前不同的展开。", "unit": 8}
 {"codec": "cp932", "key": "word:s161:pc32", "line": 9, "pc": 32, "script_id": 161, "source": "word", "translation": "这是怎么回事？“声音”可没有说明过啊？", "unit": 9}
-{"codec": "cp932", "key": "word:s161:pc39", "line": 10, "pc": 39, "script_id": 161, "source": "word", "translation": "合成声：“现在开始说明奖励游戏。”", "unit": 10}
+{"codec": "cp932", "key": "word:s161:pc39", "line": 10, "pc": 39, "script_id": 161, "source": "word", "translation": "合成声：“下面开始说明奖励游戏。”", "unit": 10}
 {"codec": "cp932", "key": "word:s161:pc41", "line": 11, "pc": 41, "script_id": 161, "source": "word", "translation": "说明现在才开始吗……", "unit": 11}
 {"codec": "cp932", "key": "word:s161:pc44", "line": 12, "pc": 44, "script_id": 161, "source": "word", "translation": "合成声：“奖励游戏采取自愿参加制。”", "unit": 12}
 {"codec": "cp932", "key": "word:s161:pc47", "line": 13, "pc": 47, "script_id": 161, "source": "word", "translation": "合成声：“具备参加资格的玩家如果希望参加，便会举行。”", "unit": 13}

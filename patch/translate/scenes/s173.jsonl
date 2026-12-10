@@ -5,4 +5,4 @@
 {"codec": "cp932", "key": "word:s173:pc15", "line": 5, "pc": 15, "script_id": 173, "source": "word", "translation": "这下就结束了。来，打开吧。", "unit": 4}
 {"codec": "cp932", "key": "word:s173:pc17", "line": 6, "pc": 17, "script_id": 173, "source": "word", "translation": "只要打开第五扇门，一切就都结束了。", "unit": 5}
 {"codec": "cp932", "key": "word:s173:pc20", "line": 7, "pc": 20, "script_id": 173, "source": "word", "translation": "合成声：“已确认‘解锁者’与已解锁的‘钥匙孔’。”", "unit": 6}
-{"codec": "cp932", "key": "word:s173:pc23", "line": 8, "pc": 23, "script_id": 173, "source": "word", "translation": "合成声：“门将打开。”", "unit": 7}
+{"codec": "cp932", "key": "word:s173:pc23", "line": 8, "pc": 23, "script_id": 173, "source": "word", "translation": "合成声：“门即将打开。”", "unit": 7}

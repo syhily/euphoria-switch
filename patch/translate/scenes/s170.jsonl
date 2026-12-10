@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s170:pc8", "line": 3, "pc": 8, "script_id": 170, "source": "word", "translation": "门开了。", "unit": 2}
 {"codec": "cp932", "key": "word:s170:pc10", "line": 4, "pc": 10, "script_id": 170, "source": "word", "translation": "这是第四扇了。还剩一扇。", "unit": 3}
 {"codec": "cp932", "key": "word:s170:pc12", "line": 5, "pc": 12, "script_id": 170, "source": "word", "translation": "……只剩下一扇了。", "unit": 4}
-{"codec": "cp932", "key": "word:s170:pc16", "line": 6, "pc": 16, "script_id": 170, "source": "word", "translation": "合成声：“第四回合已结束。”", "unit": 5}
+{"codec": "cp932", "key": "word:s170:pc16", "line": 6, "pc": 16, "script_id": 170, "source": "word", "translation": "合成声：“第四回合结束。”", "unit": 5}
 {"codec": "cp932", "key": "word:s170:pc19", "line": 7, "pc": 19, "script_id": 170, "source": "word", "translation": "合成声：“现在进入间隔时间。”", "unit": 6}
 {"codec": "cp932", "key": "word:s170:pc22", "line": 8, "pc": 22, "script_id": 170, "source": "word", "translation": "合成声：“间隔时间将在监视器上显示。”", "unit": 7}
 {"codec": "cp932", "key": "word:s170:pc25", "line": 9, "pc": 25, "script_id": 170, "source": "word", "translation": "合成声：“间隔时间结束的同时进入下一回合。”", "unit": 8}

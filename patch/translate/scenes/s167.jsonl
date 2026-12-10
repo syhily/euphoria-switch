@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s167:pc2", "line": 1, "pc": 2, "script_id": 167, "source": "word", "translation": "成员们没等谁先开口，", "unit": 0}
+{"codec": "cp932", "key": "word:s167:pc2", "line": 1, "pc": 2, "script_id": 167, "source": "word", "translation": "大家没等谁先开口，", "unit": 0}
 {"codec": "cp932", "key": "word:s167:pc4", "line": 1, "pc": 4, "script_id": 167, "source": "word", "translation": "便自发地排到了第三扇门前。", "unit": 1}
 {"codec": "cp932", "key": "word:s167:pc6", "line": 2, "pc": 6, "script_id": 167, "source": "word", "translation": "数字一步步向零逼近。", "unit": 2}
 {"codec": "cp932", "key": "word:s167:pc9", "line": 3, "pc": 9, "script_id": 167, "source": "word", "translation": "九、八、七、六……", "unit": 3}
@@ -16,7 +16,7 @@
 {"codec": "cp932", "key": "word:s167:pc42", "line": 14, "pc": 42, "script_id": 167, "source": "word", "translation": "响起了和前一天内容相同的广播。", "unit": 15}
 {"codec": "cp932", "key": "word:s167:pc45", "line": 15, "pc": 45, "script_id": 167, "source": "word", "translation": "我们早已排好队。", "unit": 16}
 {"codec": "cp932", "key": "word:s167:pc49", "line": 16, "pc": 49, "script_id": 167, "source": "word", "translation": "朝着早就排好队的我们，", "unit": 17}
-{"codec": "cp932", "key": "word:s167:pc51", "line": 16, "pc": 51, "script_id": 167, "source": "word", "translation": "倒计时莫名带着几分有气无力的腔调流淌过去。", "unit": 18}
+{"codec": "cp932", "key": "word:s167:pc51", "line": 16, "pc": 51, "script_id": 167, "source": "word", "translation": "倒计时的腔调莫名透着空洞。", "unit": 18}
 {"codec": "cp932", "key": "word:s167:pc56", "line": 17, "pc": 56, "script_id": 167, "source": "word", "translation": "归零。", "unit": 19}
 {"codec": "cp932", "key": "word:s167:pc59", "line": 18, "pc": 59, "script_id": 167, "source": "word", "translation": "合成声：“开始确认。”", "unit": 20}
 {"codec": "cp932", "key": "word:s167:pc61", "line": 19, "pc": 61, "script_id": 167, "source": "word", "translation": "没问题。不会有问题。", "unit": 21}

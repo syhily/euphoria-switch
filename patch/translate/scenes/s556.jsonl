@@ -6,7 +6,7 @@
 {"codec": "cp932", "key": "word:s556:pc11", "line": 4, "pc": 11, "script_id": 556, "source": "word", "translation": "说全是谎话什么的，怎么可能！！", "unit": 5}
 {"codec": "cp932", "key": "word:s556:pc13", "line": 5, "pc": 13, "script_id": 556, "source": "word", "translation": "我扑向眼前那个有叶的外形的东西。", "unit": 6}
 {"codec": "cp932", "key": "word:s556:pc15", "line": 5, "pc": 15, "script_id": 556, "source": "word", "translation": "这不是叶！叶就在学园里！！！", "unit": 7}
-{"codec": "cp932", "key": "word:s556:pc25", "line": 6, "pc": 25, "script_id": 556, "source": "word", "translation": "叶？／叶：“呀……！”", "unit": 8}
+{"codec": "cp932", "key": "word:s556:pc25", "line": 6, "pc": 25, "script_id": 556, "source": "word", "translation": "叶？：“呀……！”", "unit": 8}
 {"codec": "cp932", "key": "word:s556:pc27", "line": 7, "pc": 27, "script_id": 556, "source": "word", "translation": "夺过她手里的门卡，往滑动式的认证装置上", "unit": 9}
 {"codec": "cp932", "key": "word:s556:pc29", "line": 7, "pc": 29, "script_id": 556, "source": "word", "translation": "刷卡。", "unit": 10}
 {"codec": "cp932", "key": "word:s556:pc32", "line": 8, "pc": 32, "script_id": 556, "source": "word", "translation": "门却轻易地开了。", "unit": 11}
@@ -14,10 +14,10 @@
 {"codec": "cp932", "key": "word:s556:pc36", "line": 10, "pc": 36, "script_id": 556, "source": "word", "translation": "去外面……要去外面……！！外面！！", "unit": 13}
 {"codec": "cp932", "key": "word:s556:pc38", "line": 11, "pc": 38, "script_id": 556, "source": "word", "translation": "去那个学园！！", "unit": 14}
 {"codec": "cp932", "key": "word:s556:pc40", "line": 12, "pc": 40, "script_id": 556, "source": "word", "translation": "去那个真正的叶正在等待的学园！！！", "unit": 15}
-{"codec": "cp932", "key": "word:s556:pc51", "line": 13, "pc": 51, "script_id": 556, "source": "word", "translation": "叶？／叶：“啊真是的……跑掉了……”", "unit": 16}
-{"codec": "cp932", "key": "word:s556:pc57", "line": 14, "pc": 57, "script_id": 556, "source": "word", "translation": "叶？／叶：“真是的，真是个让人头疼的人呢。”", "unit": 17}
+{"codec": "cp932", "key": "word:s556:pc51", "line": 13, "pc": 51, "script_id": 556, "source": "word", "translation": "叶？：“啊真是的……跑掉了……”", "unit": 16}
+{"codec": "cp932", "key": "word:s556:pc57", "line": 14, "pc": 57, "script_id": 556, "source": "word", "translation": "叶？：“真是的，真是个让人头疼的人呢。”", "unit": 17}
 {"codec": "cp932", "key": "word:s556:pc71", "line": 15, "pc": 71, "script_id": 556, "source": "word", "translation": "梨香：“学长你怎么了呀？总觉得很可怕……”", "unit": 18}
-{"codec": "cp932", "key": "word:s556:pc74", "line": 16, "pc": 74, "script_id": 556, "source": "word", "translation": "菜月？／菜月：“……好像是有点混乱，不过没事的。”", "unit": 19}
+{"codec": "cp932", "key": "word:s556:pc74", "line": 16, "pc": 74, "script_id": 556, "source": "word", "translation": "菜月？：“……好像是有点混乱，不过没事的。”", "unit": 19}
 {"codec": "cp932", "key": "word:s556:pc79", "line": 17, "pc": 79, "script_id": 556, "source": "word", "translation": "……", "unit": 20}
 {"codec": "cp932", "key": "word:s556:pc81", "line": 18, "pc": 81, "script_id": 556, "source": "word", "translation": "……", "unit": 21}
 {"codec": "cp932", "key": "word:s556:pc83", "line": 19, "pc": 83, "script_id": 556, "source": "word", "translation": "……", "unit": 22}
@@ -97,4 +97,4 @@
 {"codec": "cp932", "key": "word:s556:pc266", "line": 79, "pc": 266, "script_id": 556, "source": "word", "translation": "闭着眼，一动也不动。", "unit": 96}
 {"codec": "cp932", "key": "word:s556:pc268", "line": 80, "pc": 268, "script_id": 556, "source": "word", "translation": "怎么回事，这是怎么回事？！", "unit": 97}
 {"codec": "cp932", "key": "word:s556:pc270", "line": 80, "pc": 270, "script_id": 556, "source": "word", "translation": "这里到底发生了什么！！！", "unit": 98}
-{"codec": "cp932", "key": "word:s556:pc273", "line": 81, "pc": 273, "script_id": 556, "source": "word", "translation": "？？？／叶：“才没有死呢。”", "unit": 99}
+{"codec": "cp932", "key": "word:s556:pc273", "line": 81, "pc": 273, "script_id": 556, "source": "word", "translation": "？？？：“才没有死呢。”", "unit": 99}

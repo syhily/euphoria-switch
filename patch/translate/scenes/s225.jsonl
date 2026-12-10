@@ -98,4 +98,4 @@
 {"codec": "cp932", "key": "word:s225:pc289", "line": 82, "pc": 289, "script_id": 225, "source": "word", "translation": "把日子过下去……！！！", "unit": 97}
 {"codec": "cp932", "key": "word:s225:pc291", "line": 83, "pc": 291, "script_id": 225, "source": "word", "translation": "所以开啊。门啊，快开。", "unit": 98}
 {"codec": "cp932", "key": "word:s225:pc293", "line": 84, "pc": 293, "script_id": 225, "source": "word", "translation": "开啊，开啊，快点开啊。来，开啊，开啊，开啊！！", "unit": 99}
-{"codec": "cp932", "key": "word:s225:pc296", "line": 85, "pc": 296, "script_id": 225, "source": "word", "translation": "合成声：“门将打开。”", "unit": 100}
+{"codec": "cp932", "key": "word:s225:pc296", "line": 85, "pc": 296, "script_id": 225, "source": "word", "translation": "合成声：“门即将打开。”", "unit": 100}

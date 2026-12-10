@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s172:pc9", "line": 3, "pc": 9, "script_id": 172, "source": "word", "translation": "一如既往的行动。", "unit": 2}
 {"codec": "cp932", "key": "word:s172:pc12", "line": 4, "pc": 12, "script_id": 172, "source": "word", "translation": "这下就结束了。", "unit": 3}
 {"codec": "cp932", "key": "word:s172:pc15", "line": 5, "pc": 15, "script_id": 172, "source": "word", "translation": "合成声：“第五回合。”", "unit": 4}
-{"codec": "cp932", "key": "word:s172:pc18", "line": 6, "pc": 18, "script_id": 172, "source": "word", "translation": "要选的对象早已决定。", "unit": 5}
+{"codec": "cp932", "key": "word:s172:pc18", "line": 6, "pc": 18, "script_id": 172, "source": "word", "translation": "要选的人早已定好。", "unit": 5}
 {"codec": "cp932", "key": "word:s172:pc21", "line": 7, "pc": 21, "script_id": 172, "source": "word", "translation": "合成声：“请设定‘钥匙孔’。”", "unit": 6}
 {"codec": "cp932", "key": "word:s172:pc23", "line": 8, "pc": 23, "script_id": 172, "source": "word", "translation": "来，选吧。", "unit": 7}
-{"codec": "cp932", "key": "word:s172:pc25", "line": 9, "pc": 25, "script_id": 172, "source": "word", "translation": "选出最后的对象。", "unit": 8}
+{"codec": "cp932", "key": "word:s172:pc25", "line": 9, "pc": 25, "script_id": 172, "source": "word", "translation": "选出最后的那个人。", "unit": 8}

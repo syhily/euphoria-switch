@@ -74,4 +74,4 @@
 {"codec": "cp932", "key": "word:s228:pc243", "line": 63, "pc": 243, "script_id": 228, "source": "word", "translation": "鸦雀无声——没有一丝声响。", "unit": 73}
 {"codec": "cp932", "key": "word:s228:pc245", "line": 63, "pc": 245, "script_id": 228, "source": "word", "translation": "安静得连倒计时的电子音都刺得耳朵生疼。", "unit": 74}
 {"codec": "cp932", "key": "word:s228:pc247", "line": 64, "pc": 247, "script_id": 228, "source": "word", "translation": "何止是没有声响……", "unit": 75}
-{"codec": "cp932", "key": "word:s228:pc249", "line": 65, "pc": 249, "script_id": 228, "source": "word", "translation": "就连人的气息也没有……似的。", "unit": 76}
+{"codec": "cp932", "key": "word:s228:pc249", "line": 65, "pc": 249, "script_id": 228, "source": "word", "translation": "好像连半点人的动静都没有……", "unit": 76}

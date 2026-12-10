@@ -2,7 +2,7 @@
 {"codec": "cp932", "key": "word:s159:pc5", "line": 2, "pc": 5, "script_id": 159, "source": "word", "translation": "合成声：“已确认‘解锁者’与已解锁的‘钥匙孔’。”", "unit": 1}
 {"codec": "cp932", "key": "word:s159:pc8", "line": 3, "pc": 8, "script_id": 159, "source": "word", "translation": "门上的指示灯变绿，门开了。", "unit": 2}
 {"codec": "cp932", "key": "word:s159:pc10", "line": 4, "pc": 10, "script_id": 159, "source": "word", "translation": "这样就是第二扇门了啊。", "unit": 3}
-{"codec": "cp932", "key": "word:s159:pc14", "line": 5, "pc": 14, "script_id": 159, "source": "word", "translation": "合成声：“第二回合已经结束。”", "unit": 4}
+{"codec": "cp932", "key": "word:s159:pc14", "line": 5, "pc": 14, "script_id": 159, "source": "word", "translation": "合成声：“第二回合结束。”", "unit": 4}
 {"codec": "cp932", "key": "word:s159:pc17", "line": 6, "pc": 17, "script_id": 159, "source": "word", "translation": "合成声：“现在进入间隔时间。”", "unit": 5}
 {"codec": "cp932", "key": "word:s159:pc20", "line": 7, "pc": 20, "script_id": 159, "source": "word", "translation": "合成声：“间隔时间将在监视器上显示。”", "unit": 6}
 {"codec": "cp932", "key": "word:s159:pc23", "line": 8, "pc": 23, "script_id": 159, "source": "word", "translation": "合成声：“间隔时间结束的同时进入下一回合。”", "unit": 7}

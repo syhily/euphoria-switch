@@ -6,14 +6,14 @@
 {"codec": "cp932", "key": "word:s144:pc14", "line": 5, "pc": 14, "script_id": 144, "source": "word", "translation": "要死了……", "unit": 5}
 {"codec": "cp932", "key": "word:s144:pc16", "line": 6, "pc": 16, "script_id": 144, "source": "word", "translation": "班长会死吗？", "unit": 6}
 {"codec": "cp932", "key": "word:s144:pc18", "line": 7, "pc": 18, "script_id": 144, "source": "word", "translation": "我屏息敛气，凝视着班长。", "unit": 7}
-{"codec": "cp932", "key": "word:s144:pc20", "line": 8, "pc": 20, "script_id": 144, "source": "word", "translation": "半颗眼球凸出眶外，布满血丝。从两个鼻孔垂落的鼻血，与其说是红色，不如说是乌黑色。", "unit": 8}
+{"codec": "cp932", "key": "word:s144:pc20", "line": 8, "pc": 20, "script_id": 144, "source": "word", "translation": "眼球半凸在眼眶外，布满血丝。从两个鼻孔垂落的鼻血，与其说是红色，不如说是乌黑色。", "unit": 8}
 {"codec": "cp932", "key": "word:s144:pc22", "line": 9, "pc": 22, "script_id": 144, "source": "word", "translation": "被马衔式口枷勒紧的嘴唇干燥开裂。嘴唇与口枷之间，喷涌出的唾液凝成泡沫粘附在上面。", "unit": 9}
 {"codec": "cp932", "key": "word:s144:pc24", "line": 10, "pc": 24, "script_id": 144, "source": "word", "translation": "紧攥的拳头完全僵直，看似干净的白色三折短袜上，沾着黄色小便的飞沫与茶色的粪块。", "unit": 10}
 {"codec": "cp932", "key": "word:s144:pc27", "line": 11, "pc": 27, "script_id": 144, "source": "word", "translation": "都子：“哦、咕……哦……哦……咕呃……哦……”", "unit": 11}
 {"codec": "cp932", "key": "word:s144:pc29", "line": 12, "pc": 29, "script_id": 144, "source": "word", "translation": "这就是那个班长吗？", "unit": 12}
 {"codec": "cp932", "key": "word:s144:pc44", "line": 13, "pc": 44, "script_id": 144, "source": "word", "translation": "与平日那个班长相去甚远的模样。", "unit": 13}
 {"codec": "cp932", "key": "word:s144:pc46", "line": 14, "pc": 46, "script_id": 144, "source": "word", "translation": "她一向认真，总是对不正经的男生们瞪眼训斥……可是，真心觉得班长碍事的家伙，一个也没有。", "unit": 14}
-{"codec": "cp932", "key": "word:s144:pc48", "line": 15, "pc": 48, "script_id": 144, "source": "word", "translation": "无论何时都认真拼命，只要是为了纠正不正之风、为了班级，就连老师也敢正面交锋。班里的事，大家总是第一个找班长商量。", "unit": 15}
+{"codec": "cp932", "key": "word:s144:pc48", "line": 15, "pc": 48, "script_id": 144, "source": "word", "translation": "无论何时都认真尽责，只要是为了纠正不正之风、为了班级，就连老师也敢正面交锋。班里的事，大家总是第一个找班长商量。", "unit": 15}
 {"codec": "cp932", "key": "word:s144:pc50", "line": 16, "pc": 50, "script_id": 144, "source": "word", "translation": "她正是班里最可靠的班长。", "unit": 16}
 {"codec": "cp932", "key": "word:s144:pc56", "line": 17, "pc": 56, "script_id": 144, "source": "word", "translation": "然而……", "unit": 17}
 {"codec": "cp932", "key": "word:s144:pc60", "line": 18, "pc": 60, "script_id": 144, "source": "word", "translation": "如今……竟成了这样……", "unit": 18}
@@ -39,5 +39,5 @@
 {"codec": "cp932", "key": "word:s144:pc124", "line": 37, "pc": 124, "script_id": 144, "source": "word", "translation": "无法移开视线。全身发烫。感觉得到背后正沁出一层黏腻的冷汗。", "unit": 38}
 {"codec": "cp932", "key": "word:s144:pc126", "line": 38, "pc": 126, "script_id": 144, "source": "word", "translation": "班长是活活被烧成这样的。只不过说了句不想玩这个游戏而已，就被从游戏里“除外”了。用这种残酷无情的方式。", "unit": 39}
 {"codec": "cp932", "key": "word:s144:pc136", "line": 39, "pc": 136, "script_id": 144, "source": "word", "translation": "擦得锃亮的皮鞋，一丁点污渍都没有的雪白袜子，全都糊满了粪便和尿液——", "unit": 40}
-{"codec": "cp932", "key": "word:s144:pc146", "line": 40, "pc": 146, "script_id": 144, "source": "word", "translation": "梳理得整整齐齐的头发乱得不成样子，散乱的刘海碎发粘在高挺的额头上——", "unit": 41}
+{"codec": "cp932", "key": "word:s144:pc146", "line": 40, "pc": 146, "script_id": 144, "source": "word", "translation": "梳理得整整齐齐的头发乱得不成样子，散乱的刘海碎发粘在饱满的额头上——", "unit": 41}
 {"codec": "cp932", "key": "word:s144:pc158", "line": 41, "pc": 158, "script_id": 144, "source": "word", "translation": "听说通电造成的损伤往往比外表看起来更严重。这层皮肤之下，内脏烧得溃烂，随意肌与血管受损，心脏无力地跳着紊乱的节律，等待终……结——", "unit": 42}

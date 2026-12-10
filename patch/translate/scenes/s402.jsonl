@@ -181,4 +181,4 @@
 {"codec": "cp932", "key": "word:s402:pc563", "line": 158, "pc": 563, "script_id": 402, "source": "word", "translation": "一片死寂——连一点声响都没有。不，房间外传来倒计时的电子音。", "unit": 180}
 {"codec": "cp932", "key": "word:s402:pc565", "line": 159, "pc": 565, "script_id": 402, "source": "word", "translation": "但除此之外……", "unit": 181}
 {"codec": "cp932", "key": "word:s402:pc567", "line": 160, "pc": 567, "script_id": 402, "source": "word", "translation": "别说声响了……", "unit": 182}
-{"codec": "cp932", "key": "word:s402:pc569", "line": 161, "pc": 569, "script_id": 402, "source": "word", "translation": "好像感觉不到任何人的气息……", "unit": 183}
+{"codec": "cp932", "key": "word:s402:pc569", "line": 161, "pc": 569, "script_id": 402, "source": "word", "translation": "好像连半点人的动静都没有……", "unit": 183}

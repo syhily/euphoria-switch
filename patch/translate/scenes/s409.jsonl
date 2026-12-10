@@ -10,7 +10,7 @@
 {"codec": "cp932", "key": "word:s409:pc37", "line": 10, "pc": 37, "script_id": 409, "source": "word", "translation": "眼睛渐渐适应。虽然没有窗户之类，但似乎不至于陷入完全的黑暗。", "unit": 9}
 {"codec": "cp932", "key": "word:s409:pc40", "line": 11, "pc": 40, "script_id": 409, "source": "word", "translation": "菜月：“没事的，好像只是灯灭了而已。”", "unit": 10}
 {"codec": "cp932", "key": "word:s409:pc43", "line": 12, "pc": 43, "script_id": 409, "source": "word", "translation": "凛音：“就寝时间呢。”", "unit": 11}
-{"codec": "cp932", "key": "word:s409:pc45", "line": 13, "pc": 45, "script_id": 409, "source": "word", "translation": "原来如此……不容分说，正是这么回事。", "unit": 12}
+{"codec": "cp932", "key": "word:s409:pc45", "line": 13, "pc": 45, "script_id": 409, "source": "word", "translation": "原来如此……所谓“不由分说”，就是这个了。", "unit": 12}
 {"codec": "cp932", "key": "word:s409:pc50", "line": 14, "pc": 50, "script_id": 409, "source": "word", "translation": "闭上眼睛。", "unit": 13}
 {"codec": "cp932", "key": "word:s409:pc52", "line": 15, "pc": 52, "script_id": 409, "source": "word", "translation": "……累了啊。", "unit": 14}
 {"codec": "cp932", "key": "word:s409:pc54", "line": 16, "pc": 54, "script_id": 409, "source": "word", "translation": "一切快点结束就好了。", "unit": 15}

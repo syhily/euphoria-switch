@@ -51,7 +51,7 @@
 {"codec": "cp932", "key": "word:s195:pc167", "line": 42, "pc": 167, "script_id": 195, "source": "word", "translation": "这就是这次的钥匙。", "unit": 50}
 {"codec": "cp932", "key": "word:s195:pc169", "line": 43, "pc": 169, "script_id": 195, "source": "word", "translation": "箱子打开的同时，", "unit": 51}
 {"codec": "cp932", "key": "word:s195:pc171", "line": 43, "pc": 171, "script_id": 195, "source": "word", "translation": "解锁条件清晰地映照在墙上。", "unit": 52}
-{"codec": "cp932", "key": "word:s195:pc173", "line": 44, "pc": 173, "script_id": 195, "source": "word", "translation": "红字格外刺眼，艳俗得很。", "unit": 53}
+{"codec": "cp932", "key": "word:s195:pc173", "line": 44, "pc": 173, "script_id": 195, "source": "word", "translation": "红色的文字映入眼中，格外刺眼。", "unit": 53}
 {"codec": "cp932", "key": "word:s195:pc182", "line": 45, "pc": 182, "script_id": 195, "source": "word", "translation": "合欢：“还不开始吗？”", "unit": 54}
 {"codec": "cp932", "key": "word:s195:pc184", "line": 46, "pc": 184, "script_id": 195, "source": "word", "translation": "惠辅：“……这就开始。”", "unit": 55}
 {"codec": "cp932", "key": "word:s195:pc190", "line": 47, "pc": 190, "script_id": 195, "source": "word", "translation": "合欢：“做得到吗？”", "unit": 56}

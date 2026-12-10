@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s171:pc3", "line": 1, "pc": 3, "script_id": 171, "source": "word", "translation": "合成声：“奖励游戏。”", "unit": 0}
 {"codec": "cp932", "key": "word:s171:pc6", "line": 2, "pc": 6, "script_id": 171, "source": "word", "translation": "所有监视器画面上，", "unit": 1}
 {"codec": "cp932", "key": "word:s171:pc8", "line": 2, "pc": 8, "script_id": 171, "source": "word", "translation": "同时显示出BONUS GAME字样。", "unit": 2}
-{"codec": "cp932", "key": "word:s171:pc11", "line": 3, "pc": 11, "script_id": 171, "source": "word", "translation": "合成声：“现在开始说明奖励游戏。”", "unit": 3}
+{"codec": "cp932", "key": "word:s171:pc11", "line": 3, "pc": 11, "script_id": 171, "source": "word", "translation": "合成声：“下面开始说明奖励游戏。”", "unit": 3}
 {"codec": "cp932", "key": "word:s171:pc14", "line": 4, "pc": 14, "script_id": 171, "source": "word", "translation": "合成声：“奖励游戏采取自愿参加制。”", "unit": 4}
 {"codec": "cp932", "key": "word:s171:pc16", "line": 5, "pc": 16, "script_id": 171, "source": "word", "translation": "说明的内容和上次没有任何不同。", "unit": 5}
 {"codec": "cp932", "key": "word:s171:pc19", "line": 6, "pc": 19, "script_id": 171, "source": "word", "translation": "合成声：“具备参加资格的玩家如果希望参加，便会举行。”", "unit": 6}
