@@ -63,3 +63,7 @@ patch/translate/
   `metadata.json`，组装成运行时 `translate.json`；`.jp` / `.human` 参考文件
   一律忽略。
 - QA:`tools/qa.py` 检查全部 jsonl,输出到 `target/review/qa/`。
+- 直译风险候选:`tools/special_scan.py` 扫描日文特殊表达(惯用语/反讽/拟态词/
+  委婉隐语/授受句式/片假名特殊义/女性语气)与真人译文大幅分歧的行,输出到
+  `target/review/special/`。候选是线索不是判决,按 hot → marker → diverge
+  顺序人工复核。

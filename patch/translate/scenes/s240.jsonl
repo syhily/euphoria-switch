@@ -63,7 +63,7 @@
 {"codec": "cp932", "key": "word:s240:pc188", "line": 53, "pc": 188, "script_id": 240, "source": "word", "translation": "所以我只能视而不见。", "unit": 62}
 {"codec": "cp932", "key": "word:s240:pc190", "line": 54, "pc": 190, "script_id": 240, "source": "word", "translation": "所以，我只能在心里道歉。", "unit": 63}
 {"codec": "cp932", "key": "word:s240:pc192", "line": 55, "pc": 192, "script_id": 240, "source": "word", "translation": "对不起，对不起啊……叶……", "unit": 64}
-{"codec": "cp932", "key": "word:s240:pc194", "line": 56, "pc": 194, "script_id": 240, "source": "word", "translation": "真的……我，是最糟糕的人。", "unit": 65}
+{"codec": "cp932", "key": "word:s240:pc194", "line": 56, "pc": 194, "script_id": 240, "source": "word", "translation": "我真的是……太糟糕了啊。", "unit": 65}
 {"codec": "cp932", "key": "word:s240:pc198", "line": 57, "pc": 198, "script_id": 240, "source": "word", "translation": "……", "unit": 66}
 {"codec": "cp932", "key": "word:s240:pc200", "line": 58, "pc": 200, "script_id": 240, "source": "word", "translation": "……", "unit": 67}
 {"codec": "cp932", "key": "word:s240:pc202", "line": 59, "pc": 202, "script_id": 240, "source": "word", "translation": "……", "unit": 68}

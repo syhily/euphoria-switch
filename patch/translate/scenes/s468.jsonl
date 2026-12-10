@@ -52,8 +52,8 @@
 {"codec": "cp932", "key": "word:s468:pc166", "line": 40, "pc": 166, "script_id": 468, "source": "word", "translation": "惠辅：“你接下了那场赌吗？”", "unit": 51}
 {"codec": "cp932", "key": "word:s468:pc171", "line": 41, "pc": 171, "script_id": 468, "source": "word", "translation": "叶点了点头。她的眼中，有一种此前从未见过的坚强。", "unit": 52}
 {"codec": "cp932", "key": "word:s468:pc174", "line": 42, "pc": 174, "script_id": 468, "source": "word", "translation": "叶：“因为我想救小惠。”", "unit": 53}
-{"codec": "cp932", "key": "word:s468:pc180", "line": 43, "pc": 180, "script_id": 468, "source": "word", "translation": "叶：“赌的内容呢……就是小惠会不会中", "unit": 54}
-{"codec": "cp932", "key": "word:s468:pc182", "line": 43, "pc": 182, "script_id": 468, "source": "word", "translation": "真中同学的诱惑……”", "unit": 55}
+{"codec": "cp932", "key": "word:s468:pc180", "line": 43, "pc": 180, "script_id": 468, "source": "word", "translation": "叶：“赌的内容呢……真中同学的诱惑，", "unit": 54}
+{"codec": "cp932", "key": "word:s468:pc182", "line": 43, "pc": 182, "script_id": 468, "source": "word", "translation": "小惠会不会上钩……”", "unit": 55}
 {"codec": "cp932", "key": "word:s468:pc188", "line": 44, "pc": 188, "script_id": 468, "source": "word", "translation": "叶：“我赌的是小惠不会上钩。因为除此以外没有别的嘛。”", "unit": 56}
 {"codec": "cp932", "key": "word:s468:pc191", "line": 45, "pc": 191, "script_id": 468, "source": "word", "translation": "叶：“而真中同学，赌的是小惠会上钩。”", "unit": 57}
 {"codec": "cp932", "key": "word:s468:pc197", "line": 46, "pc": 197, "script_id": 468, "source": "word", "translation": "叶：“就这样，小惠、真中同学、还有我……”", "unit": 58}

@@ -71,8 +71,8 @@
 {"codec": "cp932", "key": "word:s437:pc153", "line": 51, "pc": 153, "script_id": 437, "source": "word", "translation": "女生A：“凛音大人是一位慎重的人。", "unit": 70}
 {"codec": "cp932", "key": "word:s437:pc155", "line": 51, "pc": 155, "script_id": 437, "source": "word", "translation": "她说，情报尚未确定之前，不能妄下断言。”", "unit": 71}
 {"codec": "cp932", "key": "word:s437:pc157", "line": 52, "pc": 157, "script_id": 437, "source": "word", "translation": "……稍微松了口气。", "unit": 72}
-{"codec": "cp932", "key": "word:s437:pc159", "line": 53, "pc": 159, "script_id": 437, "source": "word", "translation": "毕竟我不想认为，连白夜同学", "unit": 73}
-{"codec": "cp932", "key": "word:s437:pc161", "line": 53, "pc": 161, "script_id": 437, "source": "word", "translation": "都和这个女生一样……", "unit": 74}
+{"codec": "cp932", "key": "word:s437:pc159", "line": 53, "pc": 159, "script_id": 437, "source": "word", "translation": "连白夜同学都和这个女学生一样，", "unit": 73}
+{"codec": "cp932", "key": "word:s437:pc161", "line": 53, "pc": 161, "script_id": 437, "source": "word", "translation": "我本不想这么认为啊……", "unit": 74}
 {"codec": "cp932", "key": "word:s437:pc163", "line": 54, "pc": 163, "script_id": 437, "source": "word", "translation": "女生A：“这里就是人类最后的堡垒。”", "unit": 75}
 {"codec": "cp932", "key": "word:s437:pc165", "line": 55, "pc": 165, "script_id": 437, "source": "word", "translation": "女生A：“……接下来会忙碌起来。", "unit": 76}
 {"codec": "cp932", "key": "word:s437:pc167", "line": 55, "pc": 167, "script_id": 437, "source": "word", "translation": "大家要一起推进启程的准备。”", "unit": 77}
