@@ -17,10 +17,6 @@
 | `examples.md` | 角色正例/反例库，冷读与声线校准用 |
 | `scenes.md` | 剧情阶段、关键场景、H 场景地图 |
 | `scene-index.tsv` | 453 个 script_id 的完整索引（行号、H 行数、主要说话人） |
-| `h-scene-review.md` | H 场景按角色与阶段的审校记录 |
-| `qa-review-log.md` | QA 各类别的清账结果与剩余候选定性 |
-| `read-aloud-review.md` | 朗读校（第三轮）逐批记录：换气、语序、赘词与文学性 |
-| `review-rounds.md` | 分轮审校记录：每批范围、分数、问题与修复 |
 
 ## 新审校者顺序
 
@@ -39,24 +35,3 @@
 4. 这个角色应该是什么感觉：`examples.md`
 5. 这场戏是谁、什么阶段：`scenes.md` + `scene-index.tsv`
 6. 这一轮该打几分、什么时候算过：`rubric.md`
-
-## 工具
-
-```bash
-python3 tools/qa.py                 # 生成 QA 报告
-python3 tools/scene_index.py        # 重新生成 scene-index.tsv
-python3 tools/keyalign.py           # 跨 key 错位候选（输出 target/review/keyalign/report.txt）
-python3 tools/keyalign.py --selftest 500   # 用合成错误校准检出率
-python3 tools/coldread.py 1 700     # 导出纯中文文本供冷读（第二遍）
-python3 tools/readbatch.py 1 700 --out target/review/read-aloud/batch.txt  # 导出朗读批（第三遍）
-```
-
-## QA 报告
-
-由 `tools/qa.py` 生成，输出在 `target/review/qa/`：
-
-- `summary.md`：总表、重复句 Top、高危样例
-- `format.tsv` / `contract.tsv` / `term.tsv`
-- `negation.tsv` / `direction.tsv` / `number.tsv`
-- `translationese.tsv` / `length.tsv` / `voice.tsv`
-- `hscene.tsv` / `h_scenes.tsv` / `duplicate.tsv`
