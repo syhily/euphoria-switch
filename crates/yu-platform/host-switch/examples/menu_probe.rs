@@ -88,7 +88,27 @@ fn call(engine: &mut yu_engine::engine::Engine, label: &[u8]) {
     }
 }
 
+struct StderrLogger;
+
+impl log::Log for StderrLogger {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        eprintln!("[{}] {}", record.level(), record.args());
+    }
+
+    fn flush(&self) {}
+}
+
+static LOGGER: StderrLogger = StderrLogger;
+
 fn main() {
+    if std::env::var_os("EUPHORIA_PROBE_LOG").is_some() {
+        let _ = log::set_logger(&LOGGER);
+        log::set_max_level(log::LevelFilter::Warn);
+    }
     let mut args = std::env::args().skip(1);
     let root = args.next().unwrap_or_else(|| "game".into());
     let warm: usize = args.next().map_or(1200, |v| v.parse().unwrap());

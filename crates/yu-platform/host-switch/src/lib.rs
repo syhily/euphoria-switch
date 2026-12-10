@@ -137,7 +137,6 @@ pub fn create_engine_with_gpu(
     tuning.asset_cache_mb = 384;
     tuning.snapshot_defer = true;
     tuning.bilinear_scale = true;
-    tuning.tick_split = true;
     let options = EngineOptions {
         backend: if cfg!(target_os = "horizon") {
             Backend::Wgpu
