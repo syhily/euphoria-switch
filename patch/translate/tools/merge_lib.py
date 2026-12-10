@@ -38,6 +38,10 @@ DASH_FOLD_RE = re.compile("[\u2010\u2012\u2013\u2014\u2015\u2500]+")
 DASH_BAD_RE = re.compile("[\u2010\u2012\u2013\u2015\u2500]")
 FW_ALNUM_RE = re.compile("[Ａ-Ｚａ-ｚ０-９％＆＠＃＊＋－＝＼＼＄]")
 ELLIPSIS_RUN_RE = re.compile("(…+|\\.{2,}|···+)")
+# 日文新字体/繁体字形(简体中文文本不得出现; 不含简体中合法的 乾/潟)
+JP_KANJI_RE = re.compile("[濃絶輪涙恥頬髪挿蕩潤絞艶痙攣壺糸顎辺転広宮腸髄圧売剤単実対強後撫軽遠選開閉飲騎続縛縮緩練総編縦結緒発検験変関悪悩痺砕競収処毎揺華覚遅鎖餌抜拠張険隠顔縄臨慣涼渇濁無為犠猶蕭頓拝]")
+# 日文解剖/机制词裸残留
+JP_TERM_RE = re.compile("女性器|女性生殖器|乳首|开口具|開口具")
 
 
 def load_jsonl(path):
@@ -270,6 +274,10 @@ def check_entries(entries, jp_by_key, field="translation"):
 
         if KANA_RE.search(t):
             found.append(("hard", "kana"))
+        if JP_KANJI_RE.search(t):
+            found.append(("hard", "jp_kanji"))
+        if JP_TERM_RE.search(t):
+            found.append(("hard", "jp_term"))
         for ch, rule in (
             ("「", "jp_quote"), ("」", "jp_quote"), ("『", "jp_quote"), ("』", "jp_quote"),
             ("～", "tilde"), ("・", "interpunct"), ("･", "interpunct"), ("♪", "note"),
