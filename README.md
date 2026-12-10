@@ -92,7 +92,13 @@ The editable, uncompressed translation source lives in `patch/translate/`:
 - `choices.jsonl`: player choices.
 - `literals.jsonl`: UI literals and button labels.
 - `text.jsonl`: 37,774 dialogue entries.
+- `text.jp.jsonl`: the game's original Japanese line for every `text.jsonl` key.
+- `text.human.jsonl`: the original human localization of the same lines.
 - `metadata.json`: schema and translation metadata.
+
+`text.jp.jsonl` and `text.human.jsonl` are reference corpora, row-for-row
+joinable with `text.jsonl`. The runtime packer ignores them; regenerate them
+with `python3 tools/dump_refs.py`.
 
 UI images whose text is baked into the artwork are not covered by the JSONL
 files. Replacement art lives in `patch/resources/` (`cg/`, `cgsys/`): the
