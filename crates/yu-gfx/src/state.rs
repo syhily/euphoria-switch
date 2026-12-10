@@ -41,7 +41,8 @@ use crate::frame::{
 };
 use crate::layer::{
     BlendConfidence, BlendMode, CopyId, EngineValue, ImageFormat, Layer, LayerId, LayerKind,
-    LayerStatus, MovieInfo, MovieOverlay, MovieState, SizeU32, TextureRef, Transition,
+    LayerStatus, MovieInfo, MovieOverlay, MovieState, SizeU32, SubtitleOverlay, TextureRef,
+    Transition,
 };
 use crate::op::{
     CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase,
@@ -488,6 +489,8 @@ pub struct GfxState {
     /// `MOVIE` 全屏影片画面(宿主每帧注入;`Some` = **影片模式**,其他层
     /// 一律不显示,见 [`MovieOverlay`] 与 DIV-GFX-074)。
     movie_overlay: Option<MovieOverlay>,
+    /// 外挂字幕画面(宿主每帧注入;画在所有层之上,见 [`SubtitleOverlay`])。
+    subtitle_overlay: Option<SubtitleOverlay>,
     /// 已安装字体族清单(CP932 字节,序号 = `FONTINFO[NO]`,1 基)。
     ///
     /// 宿主注入(桌面/serve 用 fontdb 的 family 列表;与渲染器实际可解析的
@@ -828,6 +831,7 @@ impl GfxState {
             asset_sizes: FxHashMap::default(),
             movie_metas: FxHashMap::default(),
             movie_overlay: None,
+            subtitle_overlay: None,
             font_families: Vec::new(),
             font_default_name: None,
             font_engine_families: Vec::new(),
@@ -1004,6 +1008,20 @@ impl GfxState {
     /// 当前影片 overlay(诊断/测试用)。
     pub fn movie_overlay(&self) -> Option<&MovieOverlay> {
         self.movie_overlay.as_ref()
+    }
+
+    /// 注入/清除外挂字幕画面(画在所有层之上;见 [`SubtitleOverlay`])。
+    pub fn set_subtitle_overlay(&mut self, overlay: Option<SubtitleOverlay>) {
+        if self.subtitle_overlay == overlay {
+            return;
+        }
+        self.subtitle_overlay = overlay;
+        self.invalidate_frame();
+    }
+
+    /// 当前字幕 overlay(诊断/测试用)。
+    pub fn subtitle_overlay(&self) -> Option<&SubtitleOverlay> {
+        self.subtitle_overlay.as_ref()
     }
 
     /// `LOAD[ID]`:把图像作为资产挂到图层表面(存档缩略图恢复)。
@@ -1418,6 +1436,43 @@ impl GfxState {
         }
     }
 
+    /// 字幕 overlay 的合成层(两个注入点共用;`z` 取最大,排序恒在最后)。
+    fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Arc<Layer> {
+        Arc::new(Layer {
+            id: LayerId::new(b":/SUBTITLE".to_vec()),
+            seq: 0,
+            z: i64::MAX,
+            alpha: 256,
+            blend: BlendMode::Normal,
+            visible: true,
+            kind: LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: overlay.rect.width.max(1) as u32,
+                    height: overlay.rect.height.max(1) as u32,
+                }),
+            },
+            texture: TextureRef::Asset(overlay.asset.clone()),
+            display_rect: None,
+            fill: None,
+            parts: Vec::new(),
+            transform: crate::layer::Transform {
+                x: overlay.rect.x as f64,
+                y: overlay.rect.y as f64,
+                affine: Default::default(),
+            },
+            mask: None,
+            transition: None,
+            clip: None,
+            tex: 0,
+            alpha_aware: false,
+            movie: None,
+            status: LayerStatus::Executable,
+            texture_status: LayerStatus::Executable,
+            param_status: LayerStatus::Executable,
+            extra: BTreeMap::new(),
+        })
+    }
+
     /// 影片模式的整帧契约:清屏 + 一张全屏纹理,不投影任何脚本图层。
     ///
     /// 语义来自手册 `movie/movie.html`:`MOVIE` 的画面盖在所有层之上,
@@ -1467,6 +1522,12 @@ impl GfxState {
         f.layers.push(Arc::clone(&layer));
         let mut pass = Pass::new(PassTarget::Screen);
         pass.ops.push(Op::Layer(layer));
+        // 字幕跟在影片层之后(同一 pass 顺序绘制 = 叠在其上)。
+        if let Some(sub) = &self.subtitle_overlay {
+            let sub_layer = Self::subtitle_layer_arc(sub);
+            f.layers.push(Arc::clone(&sub_layer));
+            pass.ops.push(Op::Layer(sub_layer));
+        }
         f.passes.push(pass);
         f
     }
@@ -2109,6 +2170,13 @@ impl GfxState {
                 );
             }
         }
+        // 字幕画在所有层之上:追加在屏幕 pass 末尾(后端按 ops 序绘制)。
+        // 不进 `capture_screen_snapshot`:COPY2/存档缩略图是游戏自身画面,
+        // 不含外挂字幕。
+        let subtitle_layer = self.subtitle_overlay.as_ref().map(Self::subtitle_layer_arc);
+        if let Some(sub_layer) = &subtitle_layer {
+            screen_ops.push(Op::Layer(Arc::clone(sub_layer)));
+        }
         passes.push(Pass {
             target: PassTarget::Screen,
             ops: screen_ops,
@@ -2180,6 +2248,10 @@ impl GfxState {
             .collect::<Vec<_>>();
         // 比较期不分配:直接比较借用字段。`seq` 全局唯一 ⇒ 键全序,
         // 不稳定排序与稳定排序结果逐位相同。
+        // 字幕层补进状态表(在排序前入列,z=MAX 恒排最后 = 最上层)。
+        if let Some(sub_layer) = subtitle_layer {
+            f.layers.push(sub_layer);
+        }
         f.layers
             .sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
         f.active_layers = Some(
@@ -10486,5 +10558,103 @@ mod snapshot_index_tests {
         assert_eq!(state.snapshot_readers(), state.scan_snapshot_readers());
         assert!(!state.snapshot_reads.contains_key(&CopyId(551)));
         assert!(!state.snapshot_reads.contains_key(&CopyId(553)));
+    }
+}
+
+#[cfg(test)]
+mod subtitle_overlay_tests {
+    use super::*;
+    use crate::RectI;
+    use yu_rt::tables::YscmTable;
+
+    fn state() -> GfxState {
+        let table = yu_format::yscm::CommandTable {
+            version: 495,
+            commands: Vec::new(),
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        };
+        let params = ParamTable::new(YscmTable::from_format(table).unwrap());
+        GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
+    }
+
+    fn subtitle() -> SubtitleOverlay {
+        SubtitleOverlay {
+            asset: b":subtitle/current".to_vec(),
+            rect: RectI {
+                x: 312,
+                y: 700,
+                width: 400,
+                height: 40,
+            },
+        }
+    }
+
+    #[test]
+    fn normal_frame_draws_subtitle_topmost() {
+        let mut state = state();
+        state.set_subtitle_overlay(Some(subtitle()));
+        let frame = state.frame();
+        let screen = frame
+            .passes
+            .iter()
+            .find(|p| p.target == PassTarget::Screen)
+            .expect("屏幕 pass");
+        let Some(Op::Layer(last)) = screen.ops.last() else {
+            panic!("字幕应是屏幕 pass 的最后一个 op");
+        };
+        assert_eq!(last.id.display(), ":/SUBTITLE");
+        // 状态表按 z 升序,z=MAX 的字幕层排最后。
+        assert_eq!(
+            frame.layers.last().unwrap().id.display(),
+            ":/SUBTITLE",
+            "字幕层应在 f.layers 末尾(z 最大)"
+        );
+    }
+
+    #[test]
+    fn movie_frame_draws_subtitle_above_movie() {
+        let mut state = state();
+        state.set_movie_overlay(Some(MovieOverlay {
+            asset: b":movie/current".to_vec(),
+            rect: RectI {
+                x: 0,
+                y: 0,
+                width: 1024,
+                height: 768,
+            },
+        }));
+        state.set_subtitle_overlay(Some(subtitle()));
+        let frame = state.frame();
+        assert!(frame.layers.iter().any(|l| l.id.display() == ":/MOVIE"));
+        let last = frame.layers.last().unwrap();
+        assert_eq!(last.id.display(), ":/SUBTITLE");
+        assert_eq!(frame.passes.len(), 1, "影片模式仍是单屏幕 pass");
+        assert_eq!(frame.passes[0].ops.len(), 2, "影片层 + 字幕层");
+    }
+
+    #[test]
+    fn clearing_subtitle_removes_layer() {
+        let mut state = state();
+        state.set_subtitle_overlay(Some(subtitle()));
+        state.set_subtitle_overlay(None);
+        let frame = state.frame();
+        assert!(!frame.layers.iter().any(|l| l.id.display() == ":/SUBTITLE"));
+    }
+
+    #[test]
+    fn snapshot_capture_excludes_subtitle() {
+        // COPY2/存档缩略图捕获的是游戏自身画面,不含外挂字幕。
+        let mut state = state();
+        state.set_subtitle_overlay(Some(subtitle()));
+        if let Some(snapshot) = state.capture_screen_snapshot() {
+            assert!(
+                snapshot
+                    .layer_ids
+                    .iter()
+                    .all(|id| id.display() != ":/SUBTITLE"),
+                "屏幕快照不得包含字幕层"
+            );
+        }
     }
 }

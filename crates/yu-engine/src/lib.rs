@@ -30,6 +30,7 @@ pub mod translation;
 pub mod uif;
 pub mod project;
 pub mod sha;
+pub mod subtitles;
 
 pub use yu_json as json;
 

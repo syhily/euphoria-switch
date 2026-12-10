@@ -175,6 +175,19 @@ pub struct MovieOverlay {
     pub rect: RectI,
 }
 
+/// 外挂字幕画面(宿主注入;`patch/subtitles` 的播放同步文本)。
+///
+/// 与 [`MovieOverlay`] 同形:宿主把文本光栅化成 RGBA 资产,这里只带
+/// 目标矩形。画在**所有层之上**(影片模式跟在影片层后、普通模式追加在
+/// 屏幕 pass 末尾),因此不进脚本图层树、存档/快照不可见。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleOverlay {
+    /// 宿主注入的合成资产 key(像素经 `TextureStore::insert_rgba` 提供)。
+    pub asset: Vec<u8>,
+    /// 画面在窗口坐标系里的目标矩形(底部居中由宿主换算)。
+    pub rect: RectI,
+}
+
 /// 图层当前挂接的影片(官方 `[层+0xa0]` 指向的 0x24 字节结构)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieState {

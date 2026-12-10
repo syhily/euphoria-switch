@@ -953,6 +953,9 @@ impl Renderer {
     }
 }
 
+/// 字幕纹理的合成资产 key(每条覆盖;不进 VFS)。
+const SUBTITLE_KEY: &[u8] = b":subtitle/current";
+
 /// 引擎实例。重启单元 = `Vm` + `GfxState`;渲染器与纹理缓存保留。
 pub struct Engine {
     project: Project,
@@ -1063,6 +1066,16 @@ pub struct Engine {
     /// 上一帧呈现画面(`SAVE[ID]` 抓帧渲染器的 `:/W0/` 后缓冲)。
     /// `SAVE[ID]` 的离屏抓帧器(逐帧 `observe`,在与主渲染器同刻冻结快照)。
     capture_bridge: Option<crate::capture::SharedCapture>,
+    /// 外挂字幕轨(`patch/subtitles`;懒加载一次,无目录 = 功能关闭)。
+    subtitles: Option<crate::subtitles::SubtitleStore>,
+    subtitles_checked: bool,
+    /// 字幕光栅化器(首次画字幕时建;建失败 = 字幕停用)。
+    subtitle_raster: Option<crate::subtitles::SubtitleRasterizer>,
+    subtitle_raster_failed: bool,
+    /// 当前上屏字幕的身份 `(资源路径, 行号)`;不变不重烤。
+    subtitle_current: Option<(Vec<u8>, usize)>,
+    /// 最近一次影片可听时钟(`sync_movie_overlay` 计算;字幕复用)。
+    last_movie_av_clock: Option<u64>,
 }
 
 impl Engine {
@@ -1362,6 +1375,12 @@ impl Engine {
             movie_audio_stats_base: yu_sound::movie::MovieAudioStats::default(),
             movie_audio_silent_warned: false,
             movie_clock: None,
+            subtitles: None,
+            subtitles_checked: false,
+            subtitle_raster: None,
+            subtitle_raster_failed: false,
+            subtitle_current: None,
+            last_movie_av_clock: None,
             clock: RealtimeClock::new(Instant::now()),
             last_clock_drop_ms: 0,
             renderer,
@@ -2126,6 +2145,7 @@ impl Engine {
         let t_after_preload = tick_started.elapsed();
         self.sync_movie_overlay(u64::from(now_ms));
         self.sync_movie_audio();
+        self.sync_subtitles(u64::from(now_ms));
         // 影片同步单独计时:`text` 段此前把 sync_movie_* 也算进去,
         // 真机 120fps 下分不清是影片同步还是文本渲染在吃预算。
         let t_after_movie = tick_started.elapsed();
@@ -2795,6 +2815,7 @@ impl Engine {
         // 解码进度;暂停时冻结,不做墙钟外推。
         let playing = self.vm.as_ref().is_some_and(|vm| vm.movie_state().playing);
         let av_clock = self.movie_audible_clock_ms(now_ms, playing);
+        self.last_movie_av_clock = av_clock;
         let Some(vm) = self.vm.as_mut() else {
             if let Some(state) = &state {
                 state.borrow_mut().set_movie_overlay(None);
@@ -2867,6 +2888,145 @@ impl Engine {
         if let Some(spare) = spare_frame {
             if let Some(host) = vm.movie_host_mut() {
                 host.recycle_frame_buffer(spare);
+            }
+        }
+    }
+
+    /// 外挂字幕(`patch/subtitles`):每 tick 选轨、计时、必要时重烤上屏。
+    ///
+    /// 配轨按**文件名 stem**(`pac/OP.ypf` ↔ `OP.ASS`;`voice/kan_coment.ogg`
+    /// ↔ `KAN_COMENT.ASS`,连官方拼写都一致)。优先级:影片模式(时钟 =
+    /// `movie_audible_clock_ms` 的可听时钟)> 语音(时钟 = 声音层播放头)。
+    /// 同一条字幕期间零重烤:纹理与 overlay 都不变。
+    fn sync_subtitles(&mut self, _now_ms: u64) {
+        if !self.subtitles_checked {
+            self.subtitles_checked = true;
+            self.subtitles = crate::subtitles::SubtitleStore::discover(self.project.root());
+        }
+        if self.subtitles.is_none() {
+            return;
+        }
+        // 选轨阶段只产出 owned 数据,不持有 `self` 借用跨可变调用。
+        let Some((file, clock_ms)) = self.pick_subtitle_track() else {
+            self.clear_subtitle_overlay();
+            return;
+        };
+        let hit = self
+            .subtitles
+            .as_ref()
+            .and_then(|store| store.track_for_key(&file))
+            .and_then(|track| track.line_at(clock_ms))
+            .map(|(index, line)| (index, line.text.clone()));
+        let Some((index, text)) = hit else {
+            self.clear_subtitle_overlay();
+            return;
+        };
+        if self
+            .subtitle_current
+            .as_ref()
+            .is_some_and(|(key, idx)| *key == file && *idx == index)
+        {
+            return;
+        }
+        // 光栅化 + 上屏(活动字幕变化才走到这里)。
+        if let Err(error) = self.draw_subtitle(&text) {
+            if !self.subtitle_raster_failed {
+                self.subtitle_raster_failed = true;
+                log::warn!(
+                    target: "yu-engine::subtitles",
+                    "[subtitles] 字幕光栅化失败,后续字幕停用: {error}"
+                );
+            }
+            self.subtitles = None;
+            self.clear_subtitle_overlay();
+            return;
+        }
+        self.subtitle_current = Some((file, index));
+    }
+
+    /// 选出当前应显示的字幕:`(资源原始路径, 时钟毫秒)`。
+    ///
+    /// 影片(`MOVIE[FILE]` + 可听时钟)优先;无影片或影片无字幕轨时查
+    /// 可听声音层(`voice/<stem>.ogg` + 播放头)。多个命中按层 id 排序
+    /// 取第一个(确定性)。
+    fn pick_subtitle_track(&self) -> Option<(Vec<u8>, u64)> {
+        let store = self.subtitles.as_ref()?;
+        let movie = self.vm.as_ref().map(|vm| vm.movie_state());
+        if let Some(state) = movie {
+            if state.playing {
+                if let (Some(file), Some(clock)) =
+                    (state.file.as_deref(), self.last_movie_av_clock)
+                {
+                    if store.track_for_key(file).is_some() {
+                        return Some((file.to_vec(), clock));
+                    }
+                }
+            }
+        }
+        let sound = self.sound.as_ref()?.lock().ok()?;
+        let mut candidates: Vec<(Vec<u8>, i64)> = sound
+            .snapshot()
+            .into_iter()
+            .filter(|s| s.state.audible() && !s.paused && s.enabled)
+            .filter(|s| store.track_for_key(&s.file).is_some())
+            .map(|s| (s.file, s.time_ms))
+            .collect();
+        candidates.sort();
+        candidates
+            .into_iter()
+            .next()
+            .map(|(file, time_ms)| (file, u64::try_from(time_ms).unwrap_or(0)))
+    }
+
+    /// 把一条字幕光栅化进纹理缓存并注入 gfx 叠层(底部居中)。
+    fn draw_subtitle(&mut self, text: &str) -> Result<(), String> {
+        if self.subtitle_raster.is_none() {
+            let viewport_h = i64::from(self.viewport.height);
+            self.subtitle_raster = Some(crate::subtitles::SubtitleRasterizer::new(
+                &self.opts.font_bytes,
+                viewport_h,
+            )?);
+        }
+        let bitmap = self
+            .subtitle_raster
+            .as_mut()
+            .expect("上面已初始化")
+            .render(text);
+        // `insert_rgba` 返回的旧缓冲只服务影片解码线程复用;字幕纹理小,
+        // 直接丢弃。
+        let _ = self.renderer.textures_mut().insert_rgba(
+            SUBTITLE_KEY,
+            bitmap.width,
+            bitmap.height,
+            bitmap.rgba,
+        );
+        // ASS `Default`:Alignment 2(底部居中)、MarginV 60 @ PlayResY 806,
+        // 随视口高度等比。
+        let (win_w, win_h) = (
+            i64::from(self.viewport.width),
+            i64::from(self.viewport.height),
+        );
+        let margin = ((60 * win_h) / 806).max(8);
+        let rect = yu_gfx::RectI {
+            x: ((win_w - i64::from(bitmap.width)) / 2).max(0),
+            y: (win_h - i64::from(bitmap.height) - margin).max(0),
+            width: i64::from(bitmap.width),
+            height: i64::from(bitmap.height),
+        };
+        if let Some(state) = &self.state {
+            state.borrow_mut().set_subtitle_overlay(Some(yu_gfx::SubtitleOverlay {
+                asset: SUBTITLE_KEY.to_vec(),
+                rect,
+            }));
+        }
+        Ok(())
+    }
+
+    /// 清除当前字幕(无活动行/轨结束;身份缓存一并清)。
+    fn clear_subtitle_overlay(&mut self) {
+        if self.subtitle_current.take().is_some() {
+            if let Some(state) = &self.state {
+                state.borrow_mut().set_subtitle_overlay(None);
             }
         }
     }
