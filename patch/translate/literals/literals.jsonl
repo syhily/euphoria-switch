@@ -61,7 +61,7 @@
 {"codec": "cp932", "key": "literal:s51:pc143:w1:s0", "pc": 143, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·吐息", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc147:w1:s0", "pc": 147, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·忍耐", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc151:w1:s0", "pc": 151, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·苦痛", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc155:w1:s0", "pc": 155, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·绝叫", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc155:w1:s0", "pc": 155, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·尖叫", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc159:w1:s0", "pc": 159, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·事后", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc163:w1:s0", "pc": 163, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·剧烈快感", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc167:w1:s0", "pc": 167, "script_id": 51, "segment": 0, "translation": "合欢：凌辱·吠叫", "window": 1}
@@ -96,7 +96,7 @@
 {"codec": "cp932", "key": "literal:s51:pc283:w1:s0", "pc": 283, "script_id": 51, "segment": 0, "translation": "叶：凌辱·忍耐", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc287:w1:s0", "pc": 287, "script_id": 51, "segment": 0, "translation": "叶：凌辱·悲鸣", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc291:w1:s0", "pc": 291, "script_id": 51, "segment": 0, "translation": "叶：凌辱·苦痛", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc295:w1:s0", "pc": 295, "script_id": 51, "segment": 0, "translation": "叶：凌辱·绝叫", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc295:w1:s0", "pc": 295, "script_id": 51, "segment": 0, "translation": "叶：凌辱·尖叫", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc299:w1:s0", "pc": 299, "script_id": 51, "segment": 0, "translation": "叶：凌辱·断末魔", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc303:w1:s0", "pc": 303, "script_id": 51, "segment": 0, "translation": "叶：凌辱·事后", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc307:w1:s0", "pc": 307, "script_id": 51, "segment": 0, "translation": "叶：异物出产·用力", "window": 1}
@@ -124,7 +124,7 @@
 {"codec": "cp932", "key": "literal:s51:pc395:w1:s0", "pc": 395, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·吐息", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc399:w1:s0", "pc": 399, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·忍耐", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc403:w1:s0", "pc": 403, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·苦痛", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc407:w1:s0", "pc": 407, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·绝叫", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc407:w1:s0", "pc": 407, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·尖叫", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc411:w1:s0", "pc": 411, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·断末魔", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc415:w1:s0", "pc": 415, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·昏厥", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc419:w1:s0", "pc": 419, "script_id": 51, "segment": 0, "translation": "凛音：凌辱·事后", "window": 1}
@@ -135,7 +135,7 @@
 {"codec": "cp932", "key": "literal:s51:pc439:w1:s0", "pc": 439, "script_id": 51, "segment": 0, "translation": "凛音：软管·吐息", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc443:w1:s0", "pc": 443, "script_id": 51, "segment": 0, "translation": "凛音：软管·忍耐", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc447:w1:s0", "pc": 447, "script_id": 51, "segment": 0, "translation": "凛音：软管·焦躁", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc451:w1:s0", "pc": 451, "script_id": 51, "segment": 0, "translation": "凛音：软管·闷绝", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc451:w1:s0", "pc": 451, "script_id": 51, "segment": 0, "translation": "凛音：软管·昏死", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc455:w1:s0", "pc": 455, "script_id": 51, "segment": 0, "translation": "凛音：软管·呕吐", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc459:w1:s0", "pc": 459, "script_id": 51, "segment": 0, "translation": "凛音：软管·昏厥", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc463:w1:s0", "pc": 463, "script_id": 51, "segment": 0, "translation": "凛音：发丝手交·吐息", "window": 1}
@@ -167,7 +167,7 @@
 {"codec": "cp932", "key": "literal:s51:pc567:w1:s0", "pc": 567, "script_id": 51, "segment": 0, "translation": "梨香：水中·溺水（快速）", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc571:w1:s0", "pc": 571, "script_id": 51, "segment": 0, "translation": "梨香：软管·恐慌", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc575:w1:s0", "pc": 575, "script_id": 51, "segment": 0, "translation": "梨香：软管·忍耐", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc579:w1:s0", "pc": 579, "script_id": 51, "segment": 0, "translation": "梨香：软管·闷绝", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc579:w1:s0", "pc": 579, "script_id": 51, "segment": 0, "translation": "梨香：软管·昏死", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc583:w1:s0", "pc": 583, "script_id": 51, "segment": 0, "translation": "梨香：软管·吞咽", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc587:w1:s0", "pc": 587, "script_id": 51, "segment": 0, "translation": "梨香：软管·呕吐", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc591:w1:s0", "pc": 591, "script_id": 51, "segment": 0, "translation": "梨香：软管·昏厥", "window": 1}
@@ -199,9 +199,9 @@
 {"codec": "cp932", "key": "literal:s51:pc695:w1:s0", "pc": 695, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·扭动", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc699:w1:s0", "pc": 699, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·事后", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc703:w1:s0", "pc": 703, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·呜咽", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc707:w1:s0", "pc": 707, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·娇声绝叫", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc711:w1:s0", "pc": 711, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·娇声绝叫·阿黑颜", "window": 1}
-{"codec": "cp932", "key": "literal:s51:pc715:w1:s0", "pc": 715, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·娇声绝叫·阿黑颜（剧烈）", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc707:w1:s0", "pc": 707, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·娇声尖叫", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc711:w1:s0", "pc": 711, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·娇声尖叫·阿黑颜", "window": 1}
+{"codec": "cp932", "key": "literal:s51:pc715:w1:s0", "pc": 715, "script_id": 51, "segment": 0, "translation": "菜月：凌辱·娇声尖叫·阿黑颜（剧烈）", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc719:w1:s0", "pc": 719, "script_id": 51, "segment": 0, "translation": "菜月：安抚奶嘴·奶瓶", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc723:w1:s0", "pc": 723, "script_id": 51, "segment": 0, "translation": "菜月：奶瓶·吞精", "window": 1}
 {"codec": "cp932", "key": "literal:s51:pc727:w1:s0", "pc": 727, "script_id": 51, "segment": 0, "translation": "菜月：乳交·吐息", "window": 1}
