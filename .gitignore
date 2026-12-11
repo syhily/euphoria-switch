@@ -2,21 +2,16 @@ target/
 dist/
 .DS_Store
 
-# Third-party sources stay out of the tree by default; the libc Switch port is
-# maintained as a submodule with a patch branch
 /engine/third_party/*
 !/engine/third_party/libc-switch.patch
 !/engine/third_party/uam-switch.patch
-!/engine/third_party/uam-generated/
 
-# 用户自备的日文 HD、汉化源程序和构建目录，只在本地保留
 /game/
 /patch-source/
 /local-game/
 /staging/
 /extracted/
 
-# 游戏运行数据不得入库；switch/assets/ysbin/ 中的汉化脚本例外
 *.ypf
 *.ymv
 *.sd
@@ -31,7 +26,6 @@ dist/
 /save/
 /ysbin/
 
-# 本地日志与探针输出
 *.log
 shots_*/
 dump_tex/

@@ -664,7 +664,7 @@ impl hal::CommandEncoder for CommandEncoder {
         }
         for (i, a) in desc.color_attachments.iter().enumerate() {
             let Some(a) = a else { continue };
-            if a.ops.contains(hal::AttachmentOps::LOAD) {
+            if !a.ops.contains(hal::AttachmentOps::LOAD_CLEAR) {
                 continue;
             }
             let k = a.clear_value;
@@ -685,9 +685,9 @@ impl hal::CommandEncoder for CommandEncoder {
         }
         if let Some(d) = &desc.depth_stencil_attachment {
             let clear_depth =
-                !d.depth_ops.contains(hal::AttachmentOps::LOAD) && d.target.view.format.has_depth_aspect();
+                d.depth_ops.contains(hal::AttachmentOps::LOAD_CLEAR) && d.target.view.format.has_depth_aspect();
             let clear_stencil =
-                !d.stencil_ops.contains(hal::AttachmentOps::LOAD) && d.target.view.format.has_stencil_aspect();
+                d.stencil_ops.contains(hal::AttachmentOps::LOAD_CLEAR) && d.target.view.format.has_stencil_aspect();
             if clear_depth || clear_stencil {
                 unsafe {
                     let mut ds = core::mem::zeroed::<DkDepthStencilState>();

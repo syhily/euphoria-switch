@@ -891,6 +891,8 @@ fn capabilities() -> hal::Capabilities {
         min_storage_buffer_offset_alignment: 32,
         ..wgt::Limits::default()
     };
+    let mut downlevel = wgt::DownlevelCapabilities::default();
+    downlevel.flags.remove(wgt::DownlevelFlags::INDIRECT_EXECUTION);
     hal::Capabilities {
         limits,
         alignments: hal::Alignments {
@@ -903,7 +905,7 @@ fn capabilities() -> hal::Capabilities {
             ray_tracing_pipeline_group_data_alignment: 1,
             ray_tracing_pipeline_group_data_size: 0,
         },
-        downlevel: wgt::DownlevelCapabilities::default(),
+        downlevel,
         cooperative_matrix_properties: Vec::new(),
         ray_tracing_invocation_reorder_mode: wgt::RayTracingInvocationReorderMode::None,
     }

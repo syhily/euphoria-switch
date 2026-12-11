@@ -337,7 +337,7 @@ const TEXT_GPU_MAX_ENTRIES: usize = 32;
 
 impl TextGpuRenderer {
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
-        let _error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("yu-backend-wgpu text glyph"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/text_glyph.wgsl").into()),
@@ -400,6 +400,12 @@ impl TextGpuRenderer {
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
+        if let Some(error) = pollster::block_on(error_scope.pop()) {
+            return Err(
+                Diag::fatal(crate::wgpu::device::code::TARGET, yu_log::Boundary::Platform)
+                    .with_detail(format!("GPU text pipeline creation failed: {error}")),
+            );
+        }
         Ok(Self {
             pipeline,
             layout,

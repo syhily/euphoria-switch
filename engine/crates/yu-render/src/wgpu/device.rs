@@ -267,19 +267,47 @@ impl GpuContext {
         Ok(())
     }
 
-    pub fn checked_oom<T>(&self, _what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
+    pub fn checked_oom<T>(&self, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
-        let _ = (oom, validation);
+        let validation_error = pollster::block_on(validation.pop());
+        let oom_error = pollster::block_on(oom.pop());
+        if let Some(error) = validation_error {
+            let detail = format!("{what}: {error}");
+            log::warn!(target: "yu-render", "[wgpu] creation failed: {detail}");
+            record_horizon_error(&detail);
+            return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
+        }
+        if let Some(error) = oom_error {
+            let detail = format!("{what}: {error}");
+            log::warn!(target: "yu-render", "[wgpu] allocation failed: {detail}");
+            record_horizon_error(&detail);
+            return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
+        }
         Ok(value)
     }
 
-    pub fn checked<T>(&self, _code: &'static str, _what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
+    pub fn checked<T>(&self, code: &'static str, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let guard = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
-        let _ = guard;
-        Ok(value)
+        match pollster::block_on(guard.pop()) {
+            Some(err) => {
+                let detail = format!("{what} rejected by wgpu: {err}");
+                log::warn!(target: "yu-render", "[wgpu] {detail}");
+                record_horizon_error(&detail);
+                Err(Diag::fatal(code, Boundary::Platform).with_detail(detail))
+            }
+            None => Ok(value),
+        }
+    }
+}
+
+fn record_horizon_error(_detail: &str) {
+    #[cfg(target_os = "horizon")]
+    {
+        let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
+        let _ = std::fs::write("sdmc:/switch/euphoria/error.txt", _detail);
     }
 }
 

@@ -399,13 +399,20 @@ impl super::Device {
         sampling: &mut Sampling,
     ) -> Result<String, hal::PipelineError> {
         let wgt_stage_flags = wgt_stage(naga_stage);
-        let (module, info) = naga::back::pipeline_constants::process_overrides(
-            &stage.module.naga.module,
-            &stage.module.naga.info,
-            Some((naga_stage, stage.entry_point)),
-            stage.constants,
-        )
-        .map_err(|e| hal::PipelineError::PipelineConstants(wgt_stage_flags, format!("{e}")))?;
+        let (module, info) = if needs_override_processing(&stage.module.naga.module, stage.constants) {
+            naga::back::pipeline_constants::process_overrides(
+                &stage.module.naga.module,
+                &stage.module.naga.info,
+                Some((naga_stage, stage.entry_point)),
+                stage.constants,
+            )
+            .map_err(|e| hal::PipelineError::PipelineConstants(wgt_stage_flags, format!("{e}")))?
+        } else {
+            (
+                std::borrow::Cow::Borrowed(stage.module.naga.module.as_ref()),
+                std::borrow::Cow::Borrowed(&stage.module.naga.info),
+            )
+        };
         let mut binding_map = layout.binding_map.clone();
         // Spare units below those this pipeline's stages already took.
         let taken = sampling
@@ -695,6 +702,26 @@ impl super::Device {
             label: desc.label.unwrap_or("unlabelled").into(),
         })
     }
+}
+
+fn needs_override_processing(module: &naga::Module, constants: &naga::back::PipelineConstants) -> bool {
+    if !constants.is_empty() || module.entry_points.len() > 1 {
+        return true;
+    }
+    if module.overrides.is_empty() {
+        return false;
+    }
+    let has_override = |exprs: &naga::Arena<naga::Expression>| {
+        exprs
+            .iter()
+            .any(|(_, expr)| matches!(expr, naga::Expression::Override(_)))
+    };
+    has_override(&module.global_expressions)
+        || module.functions.iter().any(|(_, f)| has_override(&f.expressions))
+        || module
+            .entry_points
+            .iter()
+            .any(|ep| has_override(&ep.function.expressions) || ep.workgroup_size_overrides.is_some())
 }
 
 fn wgt_stage(e: naga::ShaderStage) -> wgt::ShaderStages {

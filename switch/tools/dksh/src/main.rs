@@ -1,6 +1,5 @@
 mod uam;
 
-
 use std::path::PathBuf;
 
 use naga::back::glsl::BindingMap;
@@ -8,17 +7,10 @@ use naga::back::pipeline_constants::process_overrides;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 use sha2::{Digest, Sha256};
 
-const OVERRIDE_VALUES: &[(&str, &[f64])] = &[
-    ("SRC_MODE", &[0.0, 1.0, 2.0, 3.0]),
-    ("OPAQUE_TEX", &[0.0, 1.0]),
-];
+const OVERRIDE_VALUES: &[(&str, &[f64])] = &[("SRC_MODE", &[0.0, 1.0, 2.0, 3.0]), ("OPAQUE_TEX", &[0.0, 1.0])];
 
 fn variants(module: &naga::Module) -> Result<Vec<naga::back::PipelineConstants>, String> {
-    let names: Vec<&str> = module
-        .overrides
-        .iter()
-        .filter_map(|(_, o)| o.name.as_deref())
-        .collect();
+    let names: Vec<&str> = module.overrides.iter().filter_map(|(_, o)| o.name.as_deref()).collect();
     let mut result = vec![naga::back::PipelineConstants::new()];
     for name in names {
         let values = OVERRIDE_VALUES
@@ -39,15 +31,19 @@ fn variants(module: &naga::Module) -> Result<Vec<naga::back::PipelineConstants>,
     Ok(result)
 }
 
-fn kind_of(module: &naga::Module, ty: naga::Handle<naga::Type>) -> u8 {
-    match &module.types[ty].inner {
-        naga::TypeInner::Image { class, .. } => match class {
-            naga::ImageClass::Storage { .. } => 4,
-            _ => 2,
+fn kind_of(module: &naga::Module, var: &naga::GlobalVariable) -> Option<u8> {
+    match var.space {
+        naga::AddressSpace::Uniform => Some(0),
+        naga::AddressSpace::Storage { .. } => Some(1),
+        naga::AddressSpace::Handle => match &module.types[var.ty].inner {
+            naga::TypeInner::Image { class, .. } => Some(match class {
+                naga::ImageClass::Storage { .. } => 4,
+                _ => 2,
+            }),
+            naga::TypeInner::Sampler { .. } => Some(3),
+            _ => None,
         },
-        naga::TypeInner::Sampler { .. } => 3,
-        naga::TypeInner::Struct { .. } => 1,
-        _ => 0,
+        _ => None,
     }
 }
 
@@ -57,7 +53,7 @@ fn binding_map(module: &naga::Module) -> BindingMap {
     let mut resources: Vec<_> = module
         .global_variables
         .iter()
-        .filter_map(|(handle, var)| var.binding.map(|b| (b, kind_of(module, var.ty), handle)))
+        .filter_map(|(handle, var)| Some((var.binding?, kind_of(module, var)?, handle)))
         .collect();
     resources.sort_by_key(|(b, _, _)| (b.group, b.binding));
     for (binding, kind, _) in resources {
@@ -70,9 +66,11 @@ fn binding_map(module: &naga::Module) -> BindingMap {
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     let out = PathBuf::from(args.get(1).map(String::as_str).unwrap_or("target/dksh"));
-    let src = PathBuf::from(args.get(2).map(String::as_str).unwrap_or(
-        "../../engine/crates/yu-render/src/wgpu/shaders",
-    ));
+    let src = PathBuf::from(
+        args.get(2)
+            .map(String::as_str)
+            .unwrap_or("../../engine/crates/yu-render/src/wgpu/shaders"),
+    );
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let mut manifest = String::new();
     let mut compiled = 0usize;
@@ -90,30 +88,20 @@ fn main() -> Result<(), String> {
         let info = Validator::new(ValidationFlags::all(), Capabilities::all())
             .validate(&parsed)
             .map_err(|e| e.to_string())?;
+        let map = binding_map(&parsed);
         for cmap in variants(&parsed)? {
-            for (stage, entry) in [
-                (naga::ShaderStage::Vertex, "vs_main"),
-                (naga::ShaderStage::Fragment, "fs_main"),
-            ] {
-                if !parsed.entry_points.iter().any(|ep| ep.name == entry && ep.stage == stage) {
-                    continue;
-                }
-                let (module, info) = process_overrides(
-                    &parsed,
-                    &info,
-                    Some((stage, entry)),
-                    &cmap,
-                )
-                .map_err(|e| e.to_string())?;
-                let map = binding_map(&module);
-                let glsl = yu_uam_glsl::write_glsl(&module, &info, stage, entry, map, false)
-                    .map_err(|e| e.to_string())?
-                    .0;
-                let uam_stage = match stage {
+            for ep in &parsed.entry_points {
+                let uam_stage = match ep.stage {
                     naga::ShaderStage::Vertex => uam::Stage::Vertex,
                     naga::ShaderStage::Fragment => uam::Stage::Fragment,
-                    _ => unreachable!(),
+                    naga::ShaderStage::Compute => uam::Stage::Compute,
+                    _ => continue,
                 };
+                let (module, info) = process_overrides(&parsed, &info, Some((ep.stage, ep.name.as_str())), &cmap)
+                    .map_err(|e| e.to_string())?;
+                let glsl = yu_uam_glsl::write_glsl(&module, &info, ep.stage, &ep.name, map.clone(), true)
+                    .map_err(|e| e.to_string())?
+                    .0;
                 let dksh = uam::compile(uam_stage, &glsl).map_err(|e| e.to_string())?;
                 let mut hash = Sha256::new();
                 hash.update(glsl.as_bytes());
