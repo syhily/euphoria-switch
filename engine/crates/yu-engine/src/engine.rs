@@ -779,6 +779,8 @@ pub struct Engine {
     renderer: Renderer,
 
     last_render_out: Option<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>)>,
+    prefetch_scripts: Vec<u32>,
+    prefetch_scripts_scratch: Vec<u32>,
     viewport: Viewport,
     frame: u64,
     timeline: InputTimeline,
@@ -1104,6 +1106,8 @@ impl Engine {
             last_clock_drop_ms: 0,
             renderer,
             last_render_out: None,
+            prefetch_scripts: Vec::new(),
+            prefetch_scripts_scratch: Vec::new(),
             viewport,
             frame: 0,
             timeline: InputTimeline::new(),
@@ -1620,18 +1624,22 @@ impl Engine {
         let vm = self.vm.as_mut().ok_or_else(|| Failure::runtime("engine not started"))?;
         let tick_started = Instant::now();
 
-        if self.renderer.prefetch_enabled() && self.frame % 60 == 0 {
-            let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
-            if !keys.is_empty() {
-                let queued = self.renderer.prefetch_assets(&keys);
-                if queued > 0 && self.opts.tuning.asset_timing {
-                    log::warn!(
-                        target: "yu-engine",
-                        "[prefetch] frame={} candidates={} queued={}",
-                        self.frame.wrapping_add(1),
-                        keys.len(),
-                        queued
-                    );
+        if self.renderer.prefetch_enabled() {
+            vm.active_script_ids(&mut self.prefetch_scripts_scratch);
+            if self.frame % 60 == 0 || self.prefetch_scripts_scratch != self.prefetch_scripts {
+                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
+                let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
+                if !keys.is_empty() {
+                    let queued = self.renderer.prefetch_assets(&keys);
+                    if queued > 0 && self.opts.tuning.asset_timing {
+                        log::warn!(
+                            target: "yu-engine",
+                            "[prefetch] frame={} candidates={} queued={}",
+                            self.frame.wrapping_add(1),
+                            keys.len(),
+                            queued
+                        );
+                    }
                 }
             }
         }
@@ -1650,6 +1658,25 @@ impl Engine {
         let chain = vm.tick_at(now_ms, &self.timeline);
 
         let t_vm = tick_started.elapsed();
+        if self.renderer.prefetch_enabled() {
+            vm.active_script_ids(&mut self.prefetch_scripts_scratch);
+            if self.prefetch_scripts_scratch != self.prefetch_scripts {
+                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
+                let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
+                if !keys.is_empty() {
+                    let queued = self.renderer.prefetch_assets(&keys);
+                    if queued > 0 && self.opts.tuning.asset_timing {
+                        log::warn!(
+                            target: "yu-engine",
+                            "[prefetch] frame={} candidates={} queued={}",
+                            self.frame.wrapping_add(1),
+                            keys.len(),
+                            queued
+                        );
+                    }
+                }
+            }
+        }
         let commands_pumped = chain.commands_pumped;
         self.main_finished |= chain.main_finished;
         if let Some(exit) = chain.program_exit {
@@ -2944,6 +2971,8 @@ impl Engine {
         self.last_preload_ms = 0.0;
         self.last_preload_assets = 0;
         self.last_preload_errors = 0;
+        self.prefetch_scripts.clear();
+        self.prefetch_scripts_scratch.clear();
         self.tick_history.clear();
         self.render_history.clear();
         self.events_drained = 0;

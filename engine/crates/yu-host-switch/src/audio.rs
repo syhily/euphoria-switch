@@ -79,10 +79,11 @@ impl Audio {
 
 impl AudioOut for Audio {
     fn attach(&mut self, state: Arc<Mutex<SoundState>>) {
-        state
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .set_external_clock(true);
+        {
+            let mut guard = state.lock().unwrap_or_else(|error| error.into_inner());
+            guard.set_external_clock(true);
+            guard.set_async_decode(true);
+        }
         *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = Some(state);
     }
 

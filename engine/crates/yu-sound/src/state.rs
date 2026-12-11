@@ -404,6 +404,7 @@ pub struct SoundState {
     clock_ms: i64,
 
     external_clock: bool,
+    async_decode: bool,
     diags: Vec<Diag>,
     frame: u64,
 
@@ -448,6 +449,7 @@ impl SoundState {
             pcm_cache_hits: 0,
             clock_ms: 0,
             external_clock: false,
+            async_decode: false,
             diags: Vec::new(),
             frame: 0,
             stream_counters: Arc::new(StreamCounters::default()),
@@ -698,12 +700,16 @@ impl SoundState {
         let delta = now - self.clock_ms;
         self.clock_ms = now;
         if self.external_clock {
-            self.prefetch_layers();
+            if !self.async_decode {
+                self.prefetch_layers();
+            }
             self.drain_stream_errors();
             return;
         }
         self.advance_delta(delta);
-        self.prefetch_layers();
+        if !self.async_decode {
+            self.prefetch_layers();
+        }
         self.drain_stream_errors();
     }
 
@@ -718,7 +724,7 @@ impl SoundState {
     }
 
     pub fn render_and_advance(&mut self, out: &mut [f32], out_rate: u32, channels: usize) {
-        self.render_with(out, out_rate, channels, false);
+        self.render_with(out, out_rate, channels, self.async_decode);
         if channels > 0 {
             self.advance_samples(out.len() / channels, out_rate);
         }
@@ -730,6 +736,14 @@ impl SoundState {
 
     pub fn external_clock(&self) -> bool {
         self.external_clock
+    }
+
+    pub fn set_async_decode(&mut self, on: bool) {
+        self.async_decode = on;
+    }
+
+    pub fn async_decode(&self) -> bool {
+        self.async_decode
     }
 
     pub fn advance_ms(&mut self, delta_ms: u32) {
@@ -909,7 +923,7 @@ impl SoundState {
         let should_prefetch = layer.state.audible() && !layer.paused;
         let position = layer.position_ms;
 
-        if should_prefetch {
+        if should_prefetch && !self.async_decode {
             self.tick_decode_us = self.tick_decode_us.saturating_add(prefetch_stream(&layer, position));
         }
         self.layers.insert(key, layer);
