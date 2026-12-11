@@ -22,7 +22,9 @@ pub const SWITCH_SAVE_ROOT: &str = "save:/";
 #[cfg(target_os = "horizon")]
 const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
-static FONT: &[u8] = include_bytes!("../../../../patch/fonts/NotoSansCJKsc-Regular.otf");
+static FONT_MISANS: &[u8] = include_bytes!("../../../../patch/fonts/MiSans.ttf");
+static FONT_OPPOSANS: &[u8] = include_bytes!("../../../../patch/fonts/OPPOSans.ttf");
+static FONT_OPPOSERIF: &[u8] = include_bytes!("../../../../patch/fonts/OPPOSerif.ttf");
 
 #[cfg(target_os = "horizon")]
 struct RomFs(bool);
@@ -145,9 +147,13 @@ pub fn create_engine_with_gpu(
         },
         gpu_backend: yu_backend_wgpu::GpuBackend::Gl,
         gpu_context,
-        font_bytes: vec![FONT.to_vec()],
+        font_bytes: vec![
+            FONT_MISANS.to_vec(),
+            FONT_OPPOSANS.to_vec(),
+            FONT_OPPOSERIF.to_vec(),
+        ],
         font: FontChoice::HostFont(0),
-        font_lock: true,
+        font_lock: false,
         warm_text: true,
         save_root: Some(save_root.to_path_buf()),
         path_overrides: yu_engine::host_paths::HostPathOverrides {

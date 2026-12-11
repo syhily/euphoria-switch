@@ -54,5 +54,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 hacBrewPack is a build-only GPLv2 tool obtained from rlaphoenix/hacBrewPack
 at commit 745b16ecfc9ce055743067d200572204cb2aac6c. It is not vendored.
 
-The bundled Noto Sans CJK SC font is licensed under SIL OFL-1.1.
-See patch/fonts/OFL.txt.
+The bundled fonts are MiSans VF, OPPO Sans 4.0 and OPPO Serif SC from
+patch/fonts/. MiSans is covered by MiSans-License.pdf; the two OPPO
+fonts are covered by OPPOSans-License.txt. They are copied to
+romfs:/licenses/ by switch/build.sh.

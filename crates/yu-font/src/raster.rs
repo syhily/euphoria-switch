@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn renders_cjk_outline_and_synthetic_bold() {
         let source = FontSource::from_bytes(
-            include_bytes!("../../../patch/fonts/NotoSansCJKsc-Regular.otf").to_vec(),
+            include_bytes!("../../../patch/fonts/MiSans.ttf").to_vec(),
             FaceOrigin::Embedded,
         )
         .unwrap();
@@ -343,5 +343,41 @@ mod tests {
             .rasterize(&source, face, '\0', RasterParams::new(20, 20))
             .unwrap();
         assert!(nul.is_empty());
+    }
+
+    #[test]
+    fn variable_fonts_render_default_and_bold_instances() {
+        for (bytes, family) in [
+            (
+                include_bytes!("../../../patch/fonts/MiSans.ttf").as_slice(),
+                "MiSans VF",
+            ),
+            (
+                include_bytes!("../../../patch/fonts/OPPOSerif.ttf").as_slice(),
+                "OPPO Serif SC",
+            ),
+        ] {
+            let source = FontSource::from_bytes(bytes.to_vec(), FaceOrigin::Embedded).unwrap();
+            assert_eq!(source.catalog()[0].name, family);
+            let face = source.face_by_no(0).unwrap();
+            let mut rasterizer = Rasterizer::new();
+
+            let regular = rasterizer
+                .rasterize(&source, face, '就', RasterParams::new(20, 20))
+                .unwrap();
+            assert!(!regular.is_empty(), "{family}: empty glyph");
+            assert!(regular.mass() > 0, "{family}: no ink");
+            assert_eq!(
+                regular.coverage.len(),
+                (regular.width * regular.height) as usize
+            );
+
+            let mut bold_params = RasterParams::new(20, 20);
+            bold_params.bold = true;
+            let bold = rasterizer
+                .rasterize(&source, face, '就', bold_params)
+                .unwrap();
+            assert!(bold.mass() > regular.mass(), "{family}: bold not heavier");
+        }
     }
 }

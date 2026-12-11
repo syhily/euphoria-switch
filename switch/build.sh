@@ -43,7 +43,10 @@ ROMFS="$BUILD/romfs"
 mkdir -p "$ROMFS/licenses"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/third_party/libc/LICENSE-APACHE" \
   "$ROOT/third_party/libc/LICENSE-MIT" "$ROMFS/licenses/"
-cp "$ROOT/patch/fonts/OFL.txt" "$ROMFS/licenses/NotoSansCJKsc-OFL.txt"
+cp "$ROOT/patch/fonts/OPPOSans-License.txt" \
+  "$ROMFS/licenses/OPPOSans-License.txt"
+cp "$ROOT/patch/fonts/MiSans-License.pdf" \
+  "$ROMFS/licenses/MiSans-License.pdf"
 cp /opt/devkitpro/portlibs/switch/licenses/switch-freetype/FTL.TXT \
   "$ROMFS/licenses/FreeType-FTL.txt"
 

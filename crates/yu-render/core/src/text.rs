@@ -2543,7 +2543,7 @@ mod tests {
             }
         }
 
-        let mut text = noto_composer();
+        let mut text = misans_composer();
         let layer = LayerId::new(b"T".to_vec());
         let base = Texture {
             width: 48,
@@ -2651,7 +2651,7 @@ mod tests {
     fn draws_incremental_reports_dirty_rect_covering_changes() {
         use yu_gfx::TextStyle;
 
-        let mut text = noto_composer();
+        let mut text = misans_composer();
         let layer = LayerId::new(b"T".to_vec());
         let base = Texture {
             width: 64,
@@ -2729,16 +2729,16 @@ mod tests {
         );
     }
 
-    fn noto_source() -> FontSource {
+    fn misans_source() -> FontSource {
         FontSource::from_bytes(
-            include_bytes!("../../../../patch/fonts/NotoSansCJKsc-Regular.otf").to_vec(),
+            include_bytes!("../../../../patch/fonts/MiSans.ttf").to_vec(),
             yu_font::FaceOrigin::Embedded,
         )
-        .expect("bundled Noto font")
+        .expect("bundled MiSans font")
     }
 
-    fn noto_composer() -> TextComposer {
-        let source = noto_source();
+    fn misans_composer() -> TextComposer {
+        let source = misans_source();
         let host = source.catalog()[0].name.clone();
         let mut text = TextComposer::with_source(source);
         text.set_default_font(Some(host));
@@ -2755,7 +2755,7 @@ mod tests {
     /// 切换默认字体必须清掉旧的 face 解析缓存。
     #[test]
     fn host_default_font_maps_defaults_and_invalidates_cache() {
-        let mut text = TextComposer::with_source(noto_source());
+        let mut text = TextComposer::with_source(misans_source());
         let (host, host_face) = {
             let source = text.renderer.as_ref().expect("source").source();
             let host = source.catalog()[0].name.clone();
@@ -2818,11 +2818,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn bundled_fonts_prefers_misans_and_lists_backups() {
+        let source = yu_font::FontSource::load_with_extra_bytes(&[
+            include_bytes!("../../../../patch/fonts/MiSans.ttf").to_vec(),
+            include_bytes!("../../../../patch/fonts/OPPOSans.ttf").to_vec(),
+            include_bytes!("../../../../patch/fonts/OPPOSerif.ttf").to_vec(),
+        ])
+        .unwrap();
+        let mut text = TextComposer::with_source(source);
+        text.set_default_font(Some("MiSans VF".to_string()));
+        let catalog = text.catalog_cp932();
+        assert_eq!(catalog.first(), Some(&cp932("MiSans VF")));
+        assert!(
+            catalog.iter().any(|entry| entry == &cp932("OPPO Sans 4.0")),
+            "OPPOSans backup is missing from the font list"
+        );
+        assert!(
+            catalog.iter().any(|entry| entry == &cp932("OPPO Serif SC")),
+            "OPPOSerif backup is missing from the font list"
+        );
+        let sans = text
+            .resolve_face(&FaceKey::Name(cp932("MiSans VF")))
+            .expect("MiSans face")
+            .0;
+        let serif = text
+            .resolve_face(&FaceKey::Name(cp932("OPPO Serif SC")))
+            .expect("OPPO Serif face")
+            .0;
+        assert_ne!(sans, serif, "MiSans and OPPOSerif must not collapse to one face");
+    }
+
     /// 未安装的宿主默认字体不能进 `FONTINFO` 清单/显示名(否则列表里
     /// 有一个选了也不生效的条目)。
     #[test]
     fn uninstalled_host_default_is_not_advertised() {
-        let mut text = noto_composer();
+        let mut text = misans_composer();
         let name = "Definitely-Not-Installed-Font-12345";
         text.set_default_font(Some(name.to_string()));
         assert_eq!(text.default_font(), Some(name));
