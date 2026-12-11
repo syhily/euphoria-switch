@@ -32,3 +32,6 @@ path = "src/lib.rs"
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 yu-backend-deko3d = { path = "../yu-backend-deko3d" }
+
+[build-dependencies]
+cc = "1"

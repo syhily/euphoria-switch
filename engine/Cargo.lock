@@ -2033,6 +2033,7 @@ name = "yu-render"
 version = "0.5.9"
 dependencies = [
  "bytemuck",
+ "cc",
  "image",
  "libpng-sys",
  "log",

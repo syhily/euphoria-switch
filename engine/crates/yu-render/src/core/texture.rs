@@ -4,7 +4,7 @@ use yu_gfx::{ImageFormat, TextureRef};
 use yu_log::{Boundary, Diag, Severity};
 use yu_vfs::{Codec, DataSource, EntryKind, LookupKey};
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "horizon"))]
 use crate::core::tuning::PngBackend;
 use crate::core::tuning::RenderTuning;
 
@@ -1553,7 +1553,7 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
     if let Some(result) = decode_bmp32_bgra(bytes) {
         return result;
     }
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "horizon"))]
     if is_png(bytes) && _tuning.png_backend == PngBackend::Libpng {
         let started = std::time::Instant::now();
         let fast = crate::core::png_libpng::decode_texture(bytes);
@@ -1674,7 +1674,7 @@ fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
     out
 }
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "horizon"))]
 fn is_png(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])
 }

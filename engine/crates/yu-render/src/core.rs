@@ -1,7 +1,7 @@
 pub mod cache;
 pub mod png;
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "horizon"))]
 pub mod png_libpng;
 pub mod report;
 pub mod scale;

@@ -160,6 +160,10 @@ pub fn create_engine_with_gpu_and_patch(
     tuning.asset_cache_mb = 384;
     tuning.snapshot_defer = true;
     tuning.bilinear_scale = true;
+    #[cfg(target_os = "horizon")]
+    {
+        tuning.png_backend = yu_render::core::PngBackend::Libpng;
+    }
     let options = EngineOptions {
         backend: if cfg!(target_os = "horizon") {
             Backend::Wgpu
