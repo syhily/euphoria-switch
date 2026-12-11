@@ -1755,36 +1755,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
-name = "yu-backend-soft"
-version = "0.5.9"
-dependencies = [
- "image",
- "log",
- "yu-font",
- "yu-format",
- "yu-gfx",
- "yu-log",
- "yu-render-core",
- "yu-vfs",
-]
-
-[[package]]
-name = "yu-backend-wgpu"
-version = "0.5.9"
-dependencies = [
- "bytemuck",
- "log",
- "pollster",
- "raw-window-handle",
- "rustc-hash 2.1.4",
- "wgpu",
- "yu-font",
- "yu-gfx",
- "yu-log",
- "yu-render-core",
-]
-
-[[package]]
 name = "yu-engine"
 version = "0.5.9"
 dependencies = [
@@ -1794,15 +1764,12 @@ dependencies = [
  "sha2",
  "time",
  "wgpu",
- "yu-backend-soft",
- "yu-backend-wgpu",
  "yu-font",
  "yu-format",
  "yu-gfx",
- "yu-host-disk",
  "yu-log",
- "yu-movie-plmpeg",
- "yu-render-core",
+ "yu-platform",
+ "yu-render",
  "yu-rt",
  "yu-save",
  "yu-sound",
@@ -1842,33 +1809,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "yu-horizon"
-version = "0.5.9"
-dependencies = [
- "getrandom 0.2.17",
- "getrandom 0.3.4",
-]
-
-[[package]]
-name = "yu-host-disk"
-version = "0.5.9"
-dependencies = [
- "libc",
- "windows-sys",
-]
-
-[[package]]
 name = "yu-host-switch"
 version = "0.5.9"
 dependencies = [
  "log",
  "raw-window-handle",
  "wgpu",
- "yu-backend-wgpu",
  "yu-engine",
  "yu-format",
- "yu-horizon",
- "yu-render-core",
+ "yu-platform",
+ "yu-render",
  "yu-rt",
  "yu-sound",
 ]
@@ -1881,29 +1831,30 @@ dependencies = [
 ]
 
 [[package]]
-name = "yu-movie-plmpeg"
+name = "yu-platform"
 version = "0.5.9"
 dependencies = [
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "libc",
  "southstar-codecs",
+ "windows-sys",
  "yu-log",
  "yu-rt",
 ]
 
 [[package]]
-name = "yu-platform-input"
+name = "yu-render"
 version = "0.5.9"
 dependencies = [
- "yu-rt",
-]
-
-[[package]]
-name = "yu-render-core"
-version = "0.5.9"
-dependencies = [
+ "bytemuck",
  "image",
  "libpng-sys",
  "log",
+ "pollster",
+ "raw-window-handle",
  "rustc-hash 2.1.4",
+ "wgpu",
  "yu-font",
  "yu-format",
  "yu-gfx",
@@ -1927,8 +1878,8 @@ name = "yu-save"
 version = "0.5.9"
 dependencies = [
  "yu-format",
- "yu-horizon",
  "yu-log",
+ "yu-platform",
  "yu-rt",
 ]
 

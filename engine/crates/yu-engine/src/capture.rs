@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_backend_soft::{png, scale_region, SoftRenderer, Surface, Texture, TextureStore};
+use yu_render::soft::{png, scale_region, SoftRenderer, Surface, Texture, TextureStore};
 use yu_gfx::{
     CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
 };
@@ -39,7 +39,7 @@ pub struct GfxCapture {
     /// 抓帧时仍缺像素的快照(下一帧渲染后由宿主补齐)。
     wanted: BTreeSet<CopyId>,
     /// `SAVE[ID]` 命令时刻的按需快照读回端口(wgpu;soft 走 CPU 镜像)。
-    source: Option<Box<dyn yu_render_core::SnapshotSource>>,
+    source: Option<Box<dyn yu_render::core::SnapshotSource>>,
     /// 是否在渲染后主动镜像所有新快照(soft:CPU 表面,便宜且保持旧语义)。
     eager: bool,
     /// 抓帧缺像素次数(显式计数,不静默)。
@@ -147,7 +147,7 @@ impl GfxCapture {
 }
 
 impl GfxCapture {
-    pub fn set_source(&mut self, source: Box<dyn yu_render_core::SnapshotSource>) {
+    pub fn set_source(&mut self, source: Box<dyn yu_render::core::SnapshotSource>) {
         self.source = Some(source);
     }
 
@@ -511,7 +511,7 @@ impl LayerCapture for GfxCapture {
 pub struct SharedCapture(pub Rc<std::cell::RefCell<GfxCapture>>);
 
 impl SharedCapture {
-    pub fn set_source(&mut self, source: Box<dyn yu_render_core::SnapshotSource>) {
+    pub fn set_source(&mut self, source: Box<dyn yu_render::core::SnapshotSource>) {
         self.0.borrow_mut().set_source(source);
     }
 
@@ -621,7 +621,7 @@ mod tests {
         calls: Rc<RefCell<u32>>,
     }
 
-    impl yu_render_core::SnapshotSource for FakeSource {
+    impl yu_render::core::SnapshotSource for FakeSource {
         fn read(&mut self, id: CopyId) -> Option<Surface> {
             *self.calls.borrow_mut() += 1;
             (id.0 == 7).then(|| Surface::new(2, 2, [1, 2, 3, 255]))

@@ -3,7 +3,7 @@
 //! 内核只做 `MOVIE` 语义(`yu-rt`),解码/呈现全部在
 //! [`yu_rt::event::MovieHost`] 之后。这里负责**选择**:
 //!
-//! - `Builtin` → [`yu_movie_plmpeg::PlmMovieHost`](pl_mpeg 纯软件 MPEG-1);
+//! - `Builtin` → [`yu_platform::movie::PlmMovieHost`](pl_mpeg 纯软件 MPEG-1);
 //! - `External` → 宿主工厂创建的实例(Android: MediaExtractor + MediaCodec);
 //! - `Auto` → 外置优先,`open` 失败回退内置。
 //!
@@ -22,7 +22,7 @@ use crate::engine::EngineOptions;
 /// 保证新会话没有上一部影片的残留状态。
 #[must_use]
 pub fn build_movie_host(opts: &EngineOptions) -> Box<dyn MovieHost> {
-    let builtin = || -> Box<dyn MovieHost> { Box::new(yu_movie_plmpeg::PlmMovieHost::new()) };
+    let builtin = || -> Box<dyn MovieHost> { Box::new(yu_platform::movie::PlmMovieHost::new()) };
     match opts.movie_backend {
         MovieBackend::Builtin => builtin(),
         MovieBackend::External => match &opts.movie_external_factory {

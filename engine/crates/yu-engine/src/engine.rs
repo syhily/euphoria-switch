@@ -11,13 +11,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use crate::host_paths::{HostPathOverrides, PlatformHome as HostPlatformHome};
-use yu_backend_soft::{frame_has_drawable_output, SoftRenderer};
-use yu_backend_wgpu::{DeviceOptions, GpuBackend, WgpuRenderer};
+use yu_render::soft::{frame_has_drawable_output, SoftRenderer};
+use yu_render::wgpu::{DeviceOptions, GpuBackend, WgpuRenderer};
 use yu_gfx::{
     json, probe_order_from_codes, probe_order_from_codes_v500, CompositorFrame, GfxConfig, GfxHost,
     GfxState, Op, PassTarget, SizeU32, TextureRef, TextureSampler, Viewport,
 };
-use yu_render_core::{png, RenderPhases, RenderReport, Surface, TextureStore};
+use yu_render::core::{png, RenderPhases, RenderReport, Surface, TextureStore};
 use yu_rt::input::{InputFrame, InputTimeline};
 use yu_rt::{BootConfig, HostClock, Vm};
 use yu_save::NativeSaveFs;
@@ -340,9 +340,9 @@ pub struct EngineOptions {
     /// `Some` = 直接用(宿主决定底层接口与回退顺序:Android 模拟器的
     /// gfxstream Vulkan 会在 `vkQueueSubmit` 内崩溃,需要由宿主选 GLES);
     /// `None` = 按 [`Self::gpu_backend`]/[`Self::gpu_adapter`] 在引擎内创建。
-        pub gpu_context: Option<yu_backend_wgpu::GpuContext>,
+        pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     /// 宿主附加字体字节(跨平台注入口,见
-    /// [`yu_render_core::TextComposer::add_font_bytes`])。无系统字体的目标
+    /// [`yu_render::core::TextComposer::add_font_bytes`])。无系统字体的目标
     /// (浏览器)靠它才有字;Android 用它补游戏指定 family。默认空 =
     /// 走平台系统枚举,行为与旧版一致。
     pub font_bytes: Vec<Vec<u8>>,
@@ -359,11 +359,11 @@ pub struct EngineOptions {
     /// 渲染/诊断运行参数(预取、缓存预算、文本 GPU、PNG 后端、timing
     /// 开关等)。与 `backend`/`gpu_backend` 一样是**引擎参数**:宿主解析
     /// CLI 旗标或 Android JSON 后给值,渲染层只读字段,不再读环境变量。
-    pub tuning: yu_render_core::RenderTuning,
+    pub tuning: yu_render::core::RenderTuning,
     /// GPU 底层接口(仅 `backend=wgpu` 且宿主未预建上下文时使用)。
     ///
     /// 与 Android `RunConfig.gpu_backend` 同一份取值表
-    /// ([`yu_backend_wgpu::GpuBackend`]);默认 `Auto`。
+    /// ([`yu_render::wgpu::GpuBackend`]);默认 `Auto`。
         pub gpu_backend: GpuBackend,
     /// 适配器名称子串(仅 `backend=wgpu` 且宿主未预建上下文时使用)。
     pub gpu_adapter: Option<String>,
@@ -424,7 +424,7 @@ impl Default for EngineOptions {
     fn default() -> Self {
         Self {
             render: true,
-            tuning: yu_render_core::RenderTuning::default(),
+            tuning: yu_render::core::RenderTuning::default(),
                         gpu_backend: GpuBackend::Auto,
             gpu_adapter: None,
             backend: Backend::Soft,
@@ -3849,7 +3849,7 @@ impl Engine {
                         })
                         .collect();
                     let path = out_dir.join(format!("{safe}.png"));
-                    if let Err(error) = yu_render_core::png::write_png(&path, surface) {
+                    if let Err(error) = yu_render::core::png::write_png(&path, surface) {
                         failures.push(format!("{}: {error}", path.display()));
                     }
                 })
@@ -4278,7 +4278,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
         // v555 `PRODUCT[COM=34]`:存档盘剩余字节数(官方 GetDiskFreeSpaceExA)。
         // 只读查询;失败 ⇒ None,PRODUCT 写 0 并挂号。
-        disk_free_bytes: yu_host_disk::free_bytes(&save_root),
+        disk_free_bytes: yu_platform::disk::free_bytes(&save_root),
         codecs: patch_profile.codecs(),
         display: display.clone(),
         translation,
@@ -4547,7 +4547,7 @@ fn average(history: &VecDeque<f64>) -> f64 {
 
 /// 按宿主给定的引擎参数拼 wgpu `DeviceOptions`。
 ///
-/// 取值表只有 `yu_backend_wgpu::GpuBackend` 一份(Android 宿主的
+/// 取值表只有 `yu_render::wgpu::GpuBackend` 一份(Android 宿主的
 /// `gpu_backend` 配置键走同一份);CLI 的 `--wgpu-backend/--wgpu-adapter`
 /// 与 Android JSON 都落到 [`EngineOptions::gpu_backend`]/[`EngineOptions::gpu_adapter`],
 /// 这里不再读环境变量。
