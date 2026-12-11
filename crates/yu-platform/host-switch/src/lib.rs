@@ -188,6 +188,18 @@ pub fn run() -> Result<(), String> {
         Some(context),
     );
     let mut engine = engine_result?;
+    // 可选:限制每个任务每帧的 VM 命令数(把设置页/存档页那种
+    // 单帧上百万条脚本的入场批量摊到多帧,避免一次性长冻结)。
+    // 默认关闭以保持与官方同构的泵调度;`sdmc:/switch/euphoria/pump_cap.txt`
+    // 写一个十进制命令数即启用(建议 100000,正常帧只有 2–3 万条)。
+    // 幂等:文件不存在/解析失败都不改变默认行为。
+    if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/pump_cap.txt") {
+        if let Ok(cap) = text.trim().parse::<usize>() {
+            if cap > 0 {
+                engine.set_pump_cap(Some(cap));
+            }
+        }
+    }
     let audio = audio::Audio::new()?;
     engine.attach_audio(Box::new(audio.clone()));
     let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);

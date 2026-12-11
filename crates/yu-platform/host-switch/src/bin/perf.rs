@@ -54,6 +54,7 @@ struct Options {
     shots: bool,
     vm_profile: bool,
     strict_transitions: bool,
+    pump_cap: Option<usize>,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
     fail_on: FailOn,
@@ -68,6 +69,7 @@ fn parse_args() -> Options {
         shots: false,
         vm_profile: false,
         strict_transitions: false,
+        pump_cap: None,
         baseline: None,
         save_baseline: None,
         fail_on: FailOn::Critical,
@@ -80,6 +82,14 @@ fn parse_args() -> Options {
             "--shots" => opts.shots = true,
             "--vm-profile" => opts.vm_profile = true,
             "--strict" => opts.strict_transitions = true,
+            "--pump-cap" => {
+                opts.pump_cap = Some(
+                    args.next()
+                        .expect("--pump-cap 需要命令数")
+                        .parse()
+                        .expect("--pump-cap 需要整数"),
+                )
+            }
             "--scenario" => {
                 let value = args.next().expect("--scenario 需要名字");
                 opts.only.extend(
@@ -130,6 +140,7 @@ fn print_help() {
     println!(
         "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\
+         \x20             [--pump-cap n]\n\
          \x20             [--fail-on never|critical|warn] [--list]"
     );
 }
@@ -1861,6 +1872,7 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let save_dir = opts.out.join("save").join(def.name);
     let _ = std::fs::remove_dir_all(&save_dir);
     let mut engine = create_engine(root, &save_dir).expect("创建引擎失败");
+    engine.set_pump_cap(opts.pump_cap);
     let mut result = ScenarioResult::new(def.name);
     for def in &def.steps {
         run_action(&mut engine, def, &mut result, opts);

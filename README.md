@@ -169,6 +169,13 @@ cargo build --profile fast -p yu-host-switch --bin euphoria-perf
   the portable numbers are `tick_ms`, `commands`, `layers`, `ops`, `build_ms`,
   `preload_ms`, and the audit deltas. Audio counters need the hardware build.
 - Scenario saves go to `target/perf/save/<scenario>/` and are recreated per run.
+- `--pump-cap N` limits VM commands per task per frame. On the settings/save
+  entry bursts (~2.0M commands in one frame) a cap of 100000 turns a ~350ms
+  desktop freeze into ~60ms spread over ~20 frames; it is an explicit host
+  scheduling divergence (DIV-HOST-002), so measure before enabling it.
+  The Switch host accepts the same knob at runtime through
+  `sdmc:/switch/euphoria/pump_cap.txt` (decimal; `100000` recommended); the
+  file is absent by default and the official pump schedule stays unchanged.
 
 ## License
 
