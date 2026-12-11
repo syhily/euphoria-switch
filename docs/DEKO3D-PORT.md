@@ -40,7 +40,9 @@ workspace depends on crates.io wgpu 31. The deko3d backend lives in `engine/crat
 horizon branch), wrapped safely in `yu_backend_deko3d::into_wgpu_instance`. `yu-host-switch` was
 ported to the wgpu 31 surface API (SurfaceColorSpace, CurrentSurfaceTexture, Queue::present,
 multiview_mask, MipmapFilterMode, Option-wrapped layouts). `benilla-uam` is a workspace crate at
-`engine/crates/benilla-uam` (naga 31); uam sources stay at `engine/third_party/uam`.
+`engine/crates/benilla-uam` (naga 31); the uam C/C++ sources are not stored in the repo:
+`engine/tools/uam-bootstrap.sh` fetches devkitPro/uam at the pinned commit, applies a 32KB patch,
+and restores the nine generated parser sources from `engine/third_party/uam-generated/`.
 
 Remaining (Phase 5.4, design): DKSH build-time precompilation to drop runtime uam. The blocker is
 coupling: pipeline shader compilation needs the per-pipeline binding maps that
