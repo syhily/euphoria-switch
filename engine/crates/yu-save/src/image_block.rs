@@ -92,7 +92,7 @@ fn wh_offsets(a_len: usize) -> &'static [usize] {
     match a_len {
         0x2B0 | 0x7E0 => &[LAYOUT_0292.wh_offset],
         1520 => &[LAYOUT_0466.wh_offset],
-        1536 => &[LAYOUT_0479.wh_offset],
+        1536 => &[LAYOUT_0479.wh_offset, LAYOUT_0495.wh_offset],
         1600 => &[LAYOUT_0495.wh_offset],
         1680 => &[LAYOUT_V555.wh_offset],
         _ => &[
@@ -253,6 +253,28 @@ mod tests {
         assert_eq!(u32::from_le_bytes(a[0x25C..0x260].try_into().unwrap()), 90);
 
         assert!(a[0x80..0x90].iter().all(|&b| b == 0));
+        assert_eq!(decode(&raw).unwrap(), img);
+    }
+
+    #[test]
+    fn decode_accepts_1536_descriptor_with_0495_wh_offset() {
+        let img = sample(112, 84);
+        let mut raw = Vec::with_capacity(8 + 1536 + img.rgba.len());
+        raw.extend_from_slice(&1536u32.to_le_bytes());
+        raw.extend_from_slice(&(img.rgba.len() as u32).to_le_bytes());
+        let mut descriptor = vec![0u8; 1536];
+        descriptor[0x78..0x7C].copy_from_slice(&112u32.to_le_bytes());
+        descriptor[0x7C..0x80].copy_from_slice(&84u32.to_le_bytes());
+        raw.extend_from_slice(&descriptor);
+        raw.extend_from_slice(&swap_rb(&img.rgba));
+
+        assert_eq!(
+            detect_layout(&raw),
+            Some(Layout {
+                descriptor_len: 1536,
+                wh_offset: 0x78,
+            })
+        );
         assert_eq!(decode(&raw).unwrap(), img);
     }
 

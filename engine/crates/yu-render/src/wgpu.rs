@@ -123,7 +123,12 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
         let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("yu-backend-wgpu screen source"),
         });
-        self.readback.read_now(&self.ctx, &texture, width, height, encoder).ok()
+        let mut surface = self
+            .readback
+            .read_now(&self.ctx, &texture, width, height, encoder)
+            .ok()?;
+        force_opaque(&mut surface);
+        Some(surface)
     }
 }
 

@@ -479,6 +479,11 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::rc::Rc;
+    use yu_format::yscm::{Arg as FmtArg, Command as FmtCommand, CommandTable};
+    use yu_gfx::{GfxConfig, ParamTable, Viewport};
+    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_rt::tables::YscmTable;
+    use yu_rt::value::Value;
     use yu_vfs::{Codec, MemSource};
 
     struct FakeSource {
@@ -490,6 +495,126 @@ mod tests {
             *self.calls.borrow_mut() += 1;
             (id.0 == 7).then(|| Surface::new(2, 2, [1, 2, 3, 255]))
         }
+    }
+
+    struct ScreenSource {
+        surface: Option<Surface>,
+        calls: Rc<RefCell<u32>>,
+    }
+
+    impl yu_render::core::SnapshotSource for ScreenSource {
+        fn read(&mut self, _id: CopyId) -> Option<Surface> {
+            None
+        }
+
+        fn read_screen(&mut self) -> Option<Surface> {
+            *self.calls.borrow_mut() += 1;
+            self.surface.clone()
+        }
+    }
+
+    fn command(name: &str, params: &[&str]) -> FmtCommand {
+        FmtCommand {
+            name: name.into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|p| FmtArg {
+                    name: (*p).into(),
+                    flag: u8::from(matches!(*p, "ID" | "ID2" | "FILE")),
+                    kind: 0,
+                })
+                .collect(),
+        }
+    }
+
+    fn screen_copy_table() -> ParamTable {
+        let fmt = CommandTable {
+            version: 495,
+            commands: vec![
+                command("CG", &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY"]),
+                command("CGACT", &["ID", "ID2", "COPY", "COPY2"]),
+            ],
+            messages: Vec::new(),
+            key_table: Box::new([0u8; yu_format::yscm::KEY_TABLE_BYTES]),
+        };
+        ParamTable::new(YscmTable::from_format(fmt).expect("synthetic yscm"))
+    }
+
+    fn slot(table: &ParamTable, cmd: &str, name: &str) -> u8 {
+        table
+            .params(cmd)
+            .expect("command")
+            .iter()
+            .position(|p| p.name == name)
+            .map(|i| u8::try_from(i).expect("slot"))
+            .expect("param")
+    }
+
+    fn arg(table: &ParamTable, cmd: &str, name: &str, value: Value) -> ArgValue {
+        ArgValue::new(slot(table, cmd, name), value)
+    }
+
+    fn call(frame: u64, name: &str, args: Vec<ArgValue>) -> VmEvent {
+        VmEvent::DomainCall {
+            frame,
+            domain: Domain::Graphics,
+            name: name.into(),
+            args,
+            script: None,
+            pc: None,
+        }
+    }
+
+    fn screen_copy_state() -> GfxState {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(800, 600));
+        config.image_probe_order = vec![yu_gfx::ImageFormat::Png];
+        let mut gfx = GfxState::new(table.clone(), config);
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"THUMB".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b":/W0/".to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(b"THUMB".to_vec())),
+                    arg(&table, "CGACT", "COPY2", Value::Int(1)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        gfx
+    }
+
+    #[test]
+    fn screen_copy_prefers_backend_screen_surface() {
+        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
+        capture.set_last_screen(Some(Arc::new(Surface::new(4, 4, [9, 8, 7, 255]))));
+        let calls = Rc::new(RefCell::new(0));
+        capture.set_source(Box::new(ScreenSource {
+            surface: Some(Surface::new(4, 4, [200, 100, 50, 255])),
+            calls: Rc::clone(&calls),
+        }));
+        capture.set_eager(false);
+
+        let gfx = screen_copy_state();
+        let image = capture
+            .capture(&gfx, b"THUMB")
+            .expect("capture")
+            .expect("screen source must produce a snapshot");
+        assert_eq!((image.width, image.height), (4, 4));
+        assert_eq!(&image.rgba[..4], [200, 100, 50, 255]);
+        assert_eq!(*calls.borrow(), 1);
     }
 
     #[test]
