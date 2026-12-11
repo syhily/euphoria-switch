@@ -1,19 +1,3 @@
-//! 纹理解析:资产 key → `yu-vfs` 字节 → `image` 解码 → RGBA8。
-//!
-//! 扩展名探测顺序来自 [`CompositorFrame::image_probe_order`]
-//! (`yu_gfx::CompositorFrame::image_probe_order`),不做任何内置假设。
-//! 探测候选按顺序检查 `DataSource::exists`;**第一个存在的候选胜出**;
-//! 该候选解码失败即视为该资产失败(与引擎“找到文件后加载”一致),不再
-//! 回退到后续扩展名。若 key 自带扩展名,先尝试原 key。
-//!
-//! 失败一律产生 `asset.*` 诊断:
-//!
-//! | code | 含义 |
-//! |---|---|
-//! | `asset.missing` | 所有探测候选都不存在 |
-//! | `asset.decode` | 找到字节但 `image` 解码失败 |
-//! | `asset.unsupported` | 引擎格式码有定义但无解码器(`.psb`/未知码) |
-
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use yu_gfx::{ImageFormat, TextureRef};
@@ -24,53 +8,31 @@ use crate::core::tuning::RenderTuning;
 #[cfg(target_os = "android")]
 use crate::core::tuning::PngBackend;
 
-/// `asset.*` 诊断码。
 pub mod code {
-    /// 所有探测候选都不存在。
+   
     pub const MISSING: &str = "asset.missing";
-    /// 找到文件但解码失败。
+   
     pub const DECODE: &str = "asset.decode";
-    /// 格式已识别但没有解码器(PSB/未知码)。
+   
     pub const UNSUPPORTED: &str = "asset.unsupported";
-    /// `YMV` 影片容器/帧不合法(魔数、表越界、帧号越界)。
+   
     pub const MOVIE: &str = "asset.movie";
 }
 
-/// 一张已解码的 RGBA8 纹理(行优先、无预乘)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Texture {
     pub width: u32,
     pub height: u32,
-    /// `width * height * 4` 字节。
+   
     pub rgba: Vec<u8>,
 }
 
-/// `CG[FILE=""]` 的 1×1 表面像素。
-///
-/// **不透明黑** `[0,0,0,255]`:同一张 1×1 在**直接绘制/过渡取样**时按
-/// 手册呈现为黑(黑幕/遮挡板,常用 `RECTPAINT3 SET=0xAARRGGBB` 再刷成
-/// 别的颜色)。若把它改成 alpha=0,黑幕会直接消失 —— 实测读档黑幕提前
-/// 结束、淡出缺失,即此。
-///
-/// 注意:官方空串分支写入的层表面原始字节是**四个 0**(REA `0x40c5f8`),
-/// 像素运算(`CGACT[SIZE/COPY/MERGE`] 的源)读到的是 [`SOLID_EMPTY`]。
-/// 两个口径由渲染后端的 `resolve_ref(blank=…)` 区分,不能共用一个常量
-/// (DIV-GFX-085 / DIV-GFX-060 §6)。
 pub const SOLID_BLACK_PX: [u8; 4] = [0, 0, 0, 255];
 
-/// 「有 `FILE` 但没有可用图片像素」的**空白画布**像素:全 0(含 alpha)。
-///
-/// 这是官方空串分支写入层表面的原始字节(REA `0x40c5f8`:四字节全 0)。
-/// 两类消费点都用它:
-/// - `CGACT[SIZE/SIZE2/COPY/MERGE]` 等**像素运算的源**、文本基面;
-/// - `CG[FILE=<目录形键>]` 这类**装载必然失败**的层(DIV-GFX-084)——
-///   它是给 `CGACT[TEXT]` 提供写字画布,必须透明。
-///
-/// 与 [`SOLID_BLACK_PX`] **不可混用**:后者只服务直接绘制/过渡取样。
 pub const SOLID_EMPTY: [u8; 4] = [0, 0, 0, 0];
 
 impl Texture {
-    /// `CG[FILE=""]` 生成的 1×1 表面纹理(不透明黑,见 [`SOLID_BLACK_PX`])。
+   
     pub fn solid_black_1x1() -> Self {
         Self {
             width: 1,
@@ -101,93 +63,69 @@ impl Texture {
     }
 }
 
-/// 一次资产失败(报告/摘要用;与 `yu_log::Diag` 内容一致)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetIssue {
-    /// 原始 `TextureRef::Asset` key(CP932 字节,未做扩展名探测)。
+   
     pub key: Vec<u8>,
-    /// `asset.*` 码。
+   
     pub code: String,
-    /// 人类可读细节(含尝试过的候选项)。
+   
     pub detail: String,
 }
 
 impl AssetIssue {
-    /// 稳定显示形式:可打印 ASCII 原样,其余字节 `\xNN`。
+   
     pub fn key_display(&self) -> String {
         display_bytes(&self.key)
     }
 }
 
-/// 失败缓存条数上限(失败条目字节 0,不受像素预算约束)。
 const MAX_FAILED_CACHE_ENTRIES: usize = 4096;
 
-/// 缓存键:`Rc<[u8]>`。插入路径只构造一次(缓存表/`fresh`/`resolved`
-/// 共享同一份句柄),克隆是 O(1);查询仍用 `&[u8]`(`Borrow<[u8]>`)。
 type CacheKey = std::rc::Rc<[u8]>;
 
-/// 缓存条目。
 struct Cached {
-    /// 实际命中的探测路径(缺失时 `None`)。注入/影片路径与缓存键共享
-    /// 同一份 `Rc`;普通解码路径是展开后的候选名,单独一份。
+   
+   
     resolved: Option<CacheKey>,
-    /// 已解码纹理。存 `Rc`:CPU 图像加工的源可以零拷贝共享(`resolve_shared`)。
+   
     result: Result<std::rc::Rc<Texture>, Diag>,
 }
 
-/// `cache` 表条目 = [`Cached`] + 预算/LRU/版本/问题摘要记账。
-///
-/// 记账与内容放在同一条目里(旧实现另有 `meta`/`inserted` 两张同键表):
-/// 命中路径一次 `get_mut` 就能同时推进 LRU 并取纹理,插入路径也只需克隆
-/// 一次 key。`bytes/used/inserted` 的语义与旧表逐项一致:
-/// - `bytes`:像素字节(失败条目 0;字节预算只回收 >0);
-/// - `used`:最近访问序(`touch`/插入推进;淘汰排序依据);
-/// - `inserted`:最近一次内容写入的序号(`touch` 不改;`generation()` 用)。
 struct Entry {
     cached: Cached,
     bytes: usize,
     used: u64,
     inserted: u64,
-    /// 失败条目的问题摘要(首次失败时构造一次,之后 `Rc` 共享给本帧
-    /// `issues`;旧实现每帧每失败项都克隆 key/code/detail)。
+   
+   
     issue: Option<std::rc::Rc<AssetIssue>>,
 }
 
-/// 预取 worker 的一条解码请求。
-///
-/// 读包仍在主线程(`DataSource` 不是 `Send`),worker 只负责 CPU 解码 ——
-/// 解码是 `preload` 耗时的绝对大头(见 `decode_with_image` 注释:实测 >95%)。
-/// 这样既不共享 VFS,也不改变任何一帧的像素。
 struct PrefetchJob {
     key: Vec<u8>,
     resolved: Vec<u8>,
     bytes: Vec<u8>,
 }
 
-/// 预取 worker 的解码结果。
 struct PrefetchDone {
     key: Vec<u8>,
     resolved: Vec<u8>,
     result: Result<Texture, String>,
 }
 
-/// 预取池条目(`Rc` 共享给缓存时零拷贝)。
 struct Prefetched {
     tex: std::rc::Rc<Texture>,
     resolved: Vec<u8>,
     used: u64,
 }
 
-/// 持久解码线程 + 待完成集合。
-///
-/// `RenderTuning.prefetch` 时才创建;关闭时整个结构不存在,
-/// `TextureStore` 的行为与未引入预取前完全一致。
 struct PrefetchWorker {
-    /// `Option` 只为 `Drop` 时主动断开:发送端全丢 ⇒ worker 的 `recv` 退出。
+   
     jobs: Option<std::sync::mpsc::Sender<PrefetchJob>>,
     done: std::sync::mpsc::Receiver<PrefetchDone>,
     handle: Option<std::thread::JoinHandle<()>>,
-    /// 已提交、尚未取回结果的 key。
+   
     pending: FxHashSet<Vec<u8>>,
 }
 
@@ -200,102 +138,96 @@ impl Drop for PrefetchWorker {
     }
 }
 
-/// 同时挂起的预取上限:防止一次脚本扫描把整章资产全塞进队列。
 const PREFETCH_MAX_PENDING: usize = 32;
 
-/// 纹理解析 + 缓存。
-///
-/// 缓存键是原始资产 key,因此同一 key 的重复引用只解码一次。失败的条目也
-/// 缓存,避免每帧重复探测;`begin_frame()` 清空“本帧问题清单”,但保留缓存。
 pub struct TextureStore {
     source: Box<dyn DataSource>,
     codec: Codec,
     probe_order: Vec<ImageFormat>,
     cache: FxHashMap<CacheKey, Entry>,
-    /// 本帧已记录的资产问题(`(key, code)` → 摘要)。值存 `Rc`,失败条目
-    /// 在缓存里复用同一份。
+   
+   
     issues: FxHashMap<(Vec<u8>, std::borrow::Cow<'static, str>), std::rc::Rc<AssetIssue>>,
     solid: Texture,
     decoded: u64,
-    /// 本帧解码耗时/字节(VFS 读 + 图像解码;`begin_frame` 清零)。
-    ///
-    /// 首次显示角色/立绘时的卡顿主要在这里(磁盘 + PNG 解码),它发生在
-    /// `plan` 里,和 MERGE 合成混在一起看不出来 ⇒ 单独记账。
+   
+   
+   
+   
     decode_us: u64,
     decode_bytes: u64,
-    /// 缓存像素预算(字节;0 = 不限制)。只回收**无外部引用**的条目
-    /// (图层/快照仍在用的纹理不会被踢掉)。
+   
+   
     budget_bytes: usize,
-    /// 当前缓存内像素字节。
+   
     resident_bytes: usize,
-    /// 访问/插入时钟(LRU)。
+   
     clock: u64,
-    /// 缓存内“字节为 0”的条目数(失败/缺失条目)。
-    ///
-    /// 失败条目不受像素预算约束,单独限条数;维护计数后,未超限时
-    /// [`Self::enforce_failed_cap`] 一次扫描都不做(旧实现每帧遍历
-    /// 全部缓存条目并克隆 key 才能知道是否超限)。
+   
+   
+   
+   
+   
     failed_entries: usize,
-    /// `TRIM` 的 alpha 包围盒缓存(`资产 key → mask → 边界`)。
-    ///
-    /// 资产像素在解码时就在 CPU 上,边界是固有属性 ⇒ 算一次即可。
-    /// `TRIM` 因此不必把 GPU 纹理整张读回(移动端 TBDR 上那一步
-    /// 实测 100~291ms/次,是「角色一出来就卡」的直接原因)。
-    ///
-    /// 外层按 `Vec<u8>` 键支持 `Borrow<[u8]>` 查询:命中路径零 key 分配
-    /// (旧实现每次命中都要 `(key.to_vec(), mask)` 各分配一次)。
+   
+   
+   
+   
+   
+   
+   
+   
     trim_bounds: FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>,
-    /// 本帧新插入的 key(预算执行时豁免;防止预热批次在渲染前被回收)。
+   
     fresh: FxHashSet<CacheKey>,
-    /// 已回收条目数(诊断)。
+   
     evicted: u64,
-    /// 待后端释放 GPU 纹理的资产 key(见 [`Self::take_evicted_keys`])。
+   
     evicted_keys: Vec<Vec<u8>>,
-    /// 超预算且无可回收条目时只告警一次(回落到预算内后复位)。
+   
     budget_warned: bool,
-    /// 编码不一致时的唯一同名回退(默认开;`RenderTuning.asset_name_fallback`
-    /// 可关)。只影响“原始字节 miss 且 Unicode 唯一匹配”的情形。
+   
+   
     name_fallback: bool,
-    /// 走了名称编码回退的解析次数(诊断)。
+   
     name_fallback_hits: u64,
-    /// `YMV` 每个资产**最近解析的帧号**(只保留一帧,见 [`Self::movie_frame`])。
+   
     movie_keeper: FxHashMap<Vec<u8>, u32>,
-    /// `YMV` **常驻容器**缓存(键 = `YMV[FILE]` 原字节)。
-    ///
-    /// 官方在 `YMV[FILE]` 时一次性读入并解混淆全部平面,之后换帧只切段;
-    /// 这里同样只读一次包。`Rc` 共享,克隆 O(1);缺失/坏容器也缓存,
-    /// 避免每帧重读重解析。
+   
+   
+   
+   
+   
     movies: FxHashMap<Vec<u8>, MovieSlot>,
-    /// 预取 worker(`tuning.prefetch` 才存在;默认关闭)。
+   
     prefetch: Option<PrefetchWorker>,
-    /// 本实例的运行参数(预取/缓存/PNG 后端/诊断;宿主经
-    /// `EngineOptions.tuning` 注入,不再读进程环境变量)。
+   
+   
     tuning: RenderTuning,
-    /// 已解码、尚未被主缓存采用的纹理(独立预算,LRU 淘汰)。
+   
     prefetch_pool: FxHashMap<Vec<u8>, Prefetched>,
     prefetch_bytes: usize,
     prefetch_budget_bytes: usize,
     prefetch_clock: u64,
-    /// 预取命中(从池提升进主缓存)次数。
+   
     prefetch_hits: u64,
-    /// worker 完成但结果未被采用(已缓存/超预算)的数量。
+   
     prefetch_dropped: u64,
-    /// worker 解码失败的数量(失败不入池,主路径照常重试并产诊断)。
+   
     prefetch_errors: u64,
 }
 
-/// 一个影片资产的常驻状态(见 [`TextureStore::movie_container`])。
 #[derive(Clone)]
 enum MovieSlot {
-    /// 资产不存在(两种候选都没命中)。
+   
     Missing,
-    /// 已解析并解混淆的容器。
+   
     Ready {
-        /// 命中的资产路径(诊断用)。
+       
         path: Vec<u8>,
         container: std::rc::Rc<yu_format::ymv::DecryptedYmv>,
     },
-    /// 文件存在但不是合法 `YSMV`(诊断随槽位缓存,只报一次)。
+   
     Broken {
         path: Vec<u8>,
         code: String,
@@ -304,21 +236,21 @@ enum MovieSlot {
 }
 
 impl TextureStore {
-    /// 本帧资产解码耗时(微秒)与像素字节。
+   
     #[must_use]
     pub fn decode_stats(&self) -> (u64, u64) {
         (self.decode_us, self.decode_bytes)
     }
-    /// 用缺省运行参数构造(独立示例/测试用;引擎走
-    /// [`Self::new_with_tuning`],由 `EngineOptions.tuning` 注入)。
+   
+   
     pub fn new(source: Box<dyn DataSource>, codec: Codec, probe_order: Vec<ImageFormat>) -> Self {
         Self::new_with_tuning(source, codec, probe_order, RenderTuning::default())
     }
 
-    /// 用宿主给定的运行参数构造。
-    ///
-    /// 预取 worker 必须在构造时启动(解码线程持有配置),所以预取开关、
-    /// 预算、PNG 后端等全部从 `tuning` 读取,不再有环境变量分支。
+   
+   
+   
+   
     pub fn new_with_tuning(
         source: Box<dyn DataSource>,
         codec: Codec,
@@ -403,13 +335,13 @@ impl TextureStore {
         })
     }
 
-    /// 预取是否生效(`RenderTuning.prefetch` 且 worker 启动成功)。
+   
     #[must_use]
     pub fn prefetch_enabled(&self) -> bool {
         self.prefetch.is_some()
     }
 
-    /// 测试/宿主显式开关预取(默认跟随 `RenderTuning.prefetch`)。
+   
     pub fn set_prefetch_enabled(&mut self, enabled: bool) {
         if enabled == self.prefetch.is_some() {
             return;
@@ -429,13 +361,13 @@ impl TextureStore {
         }
     }
 
-    /// 预取池字节预算(0 = 不保留预取结果)。
+   
     pub fn set_prefetch_budget_bytes(&mut self, bytes: usize) {
         self.prefetch_budget_bytes = bytes;
         self.evict_prefetch();
     }
 
-    /// 预取诊断:`(命中, 丢弃, 解码失败, 池内字节, 挂起数)`。
+   
     #[must_use]
     pub fn prefetch_stats(&self) -> (u64, u64, u64, usize, usize) {
         (
@@ -447,12 +379,12 @@ impl TextureStore {
         )
     }
 
-    /// 提交一批**可能要用**的资产 key。
-    ///
-    /// 只读取原始字节并交给后台解码;不写 `cache`、不改诊断、不改 GPU。
-    /// 已缓存/已在预取池/已在队列中的 key 跳过。读包失败(缺资产/坏路径)
-    /// 直接忽略 —— 真正的 `CG[FILE]` 到来时仍按原路径产 `asset.*`。
-    /// 返回本次提交的 key 数。
+   
+   
+   
+   
+   
+   
     pub fn prefetch_request(&mut self, keys: &[Vec<u8>]) -> u64 {
         if self.prefetch.is_none() {
             return 0;
@@ -495,7 +427,7 @@ impl TextureStore {
         queued
     }
 
-    /// 取回已完成的后台解码结果,放进预取池(非阻塞)。
+   
     fn drain_prefetch(&mut self) {
         if self.prefetch.is_none() {
             return;
@@ -511,7 +443,7 @@ impl TextureStore {
             match result.result {
                 Ok(texture) => {
                     if self.cache.contains_key(result.key.as_slice()) {
-                        // 主路径已抢先同步解码:丢掉重复结果。
+                       
                         self.prefetch_dropped += 1;
                         continue;
                     }
@@ -532,14 +464,14 @@ impl TextureStore {
                     self.prefetch_bytes = self.prefetch_bytes.saturating_add(bytes);
                     self.evict_prefetch();
                 }
-                // 失败不入池:真正用到时按原路径重新解码并产出诊断,
-                // 诊断时刻与内容与未开预取时完全一致。
+               
+               
                 Err(_) => self.prefetch_errors += 1,
             }
         }
     }
 
-    /// 预取池按 LRU + 字节预算淘汰。
+   
     fn evict_prefetch(&mut self) {
         while self.prefetch_bytes > self.prefetch_budget_bytes {
             let Some(key) = self
@@ -557,7 +489,7 @@ impl TextureStore {
         }
     }
 
-    /// 预取池命中 ⇒ 提升进主缓存(零解码)。`false` = 未命中。
+   
     fn promote_prefetch(&mut self, key: &[u8]) -> bool {
         let Some(entry) = self.prefetch_pool.remove(key) else {
             return false;
@@ -576,49 +508,49 @@ impl TextureStore {
         true
     }
 
-    /// 开关名称编码回退(测试/宿主诊断)。
+   
     pub fn set_name_fallback(&mut self, enabled: bool) {
         self.name_fallback = enabled;
     }
 
-    /// 名称编码fallback hit次数。
+   
     #[must_use]
     pub fn name_fallback_hits(&self) -> u64 {
         self.name_fallback_hits
     }
 
-    /// 覆盖缓存预算(字节;0 = 不限制)。测试/宿主诊断用。
+   
     pub fn set_budget_bytes(&mut self, bytes: usize) {
         self.budget_bytes = bytes;
         let live = FxHashSet::default();
         self.enforce_budget(false, &live);
     }
 
-    /// 当前缓存像素字节。
+   
     #[must_use]
     pub fn resident_bytes(&self) -> usize {
         self.resident_bytes
     }
 
-    /// 已回收的无引用条目数。
+   
     #[must_use]
     pub fn evicted_count(&self) -> u64 {
         self.evicted
     }
 
-    /// 取走自上次调用以来被预算回收的资产 key。
-    ///
-    /// # 为什么需要
-    ///
-    /// 预算是**这里**执行的(CPU 像素),但 GPU 侧另有一份 `asset_ids`
-    /// 映射,把 key 永久钉在一张纹理上。两边不同步时,CPU 像素已经按预算
-    /// 丢掉、GPU 纹理却一张不释放 ⇒ 显存随「见过的资产种类」单调增长。
-    /// 桌面大显存下看不出来,手机上表现为**越玩越卡**(驱动开始换页),
-    /// 最终 `Out of Memory`。
-    ///
-    /// 后端每帧取走这份清单并释放对应 GPU 纹理。被回收的条目保证
-    /// `Rc::strong_count == 1`(没有活着的图层引用),所以释放是安全的;
-    /// 已经在用的纹理不会出现在这里。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn take_evicted_keys(&mut self) -> Vec<Vec<u8>> {
         std::mem::take(&mut self.evicted_keys)
     }
@@ -648,13 +580,13 @@ impl TextureStore {
             self.failed_entries = self.failed_entries.saturating_add(1);
         }
         self.fresh.insert(key);
-        // 不在插入时回收:一次 `preload_parallel` 批量里,后面的 key 会把
-        // 同批尚未被图层引用的前序资产当场踢掉(→渲染时重新解码)。
-        // 预算在帧边界统一执行(`begin_frame` / `set_budget_bytes`)。
+       
+       
+       
     }
 
-    /// 失败条目只保留最近 `MAX_FAILED_CACHE_ENTRIES` 条,避免坏/缺失
-    /// 资产 key 在长会话里无界累积(它们字节为 0,不受像素预算约束)。
+   
+   
     fn enforce_failed_cap(&mut self) {
         if self.failed_entries <= MAX_FAILED_CACHE_ENTRIES {
             return;
@@ -678,7 +610,7 @@ impl TextureStore {
         }
     }
 
-    /// 挑一个可回收条目(`Rc::strong_count == 1` 且不在 live/fresh 集合)。
+   
     fn budget_victim(
         &self,
         skip_fresh: bool,
@@ -701,13 +633,13 @@ impl TextureStore {
             .map(|(key, _)| key.clone())
     }
 
-    /// 超预算时按 LRU 回收**只有缓存引用**的条目(`Rc::strong_count == 1`)。
-    /// `live` 是本帧仍被图层/文本引用的资产(硬保护,不回收);
-    /// `skip_fresh` = 本帧新插入的条目也跳过(预热/本帧刚解析的资产必须
-    /// 活到渲染结束)。实在没有可回收的就保持超预算并留痕。
+   
+   
+   
+   
     fn enforce_budget(&mut self, skip_fresh: bool, live: &FxHashSet<&[u8]>) {
-        // 失败条目字节为 0,永远不参与字节预算;单独限条数,避免缺失/坏
-        // 资产 key 在长时间游玩里只增不减(每帧探测一次就留一条)。
+       
+       
         self.enforce_failed_cap();
         if self.budget_bytes == 0 {
             return;
@@ -744,26 +676,26 @@ impl TextureStore {
                         entry.bytes
                     );
                 }
-                // 通知后端释放这张资产对应的 GPU 纹理(见 `take_evicted_keys`)。
+               
                 self.evicted_keys.push(key.to_vec());
             }
         }
     }
 
-    /// 开始新一帧:清空本帧问题清单与解码计时(缓存保留)。
-    ///
-    /// 缓存预算在这里统一执行:上一帧新插入/被引用的纹理全部豁免,只清掉
-    /// 之前帧里已无引用的旧资产;预热批次因此不会被自我驱逐。
+   
+   
+   
+   
     pub fn begin_frame(&mut self) {
         self.begin_frame_inner(None);
     }
 
-    /// 同 [`Self::begin_frame`],但按本帧画面保护仍在场的资产。
-    ///
-    /// 图层只持有 `TextureRef::Asset(key)` 而不是 `Texture` 的 `Rc`,帧间
-    /// `strong_count` 恒为 1;旧实现会把屏幕上的大图误判成"无引用"回收,
-    /// 下一帧再解码/上传(角色差分切换的偶发尖峰)。只有真的超预算时才
-    /// 构建 live 集合,稳态零额外分配。
+   
+   
+   
+   
+   
+   
     pub fn begin_frame_for(&mut self, frame: &yu_gfx::CompositorFrame) {
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let live = live_asset_keys(frame);
@@ -773,7 +705,7 @@ impl TextureStore {
         }
     }
 
-    /// 同 [`Self::begin_frame`],`live` 里的资产不会被预算回收。
+   
     pub fn begin_frame_with_live(&mut self, live: &FxHashSet<&[u8]>) {
         self.begin_frame_inner(Some(live));
     }
@@ -782,7 +714,7 @@ impl TextureStore {
         self.issues.clear();
         self.decode_us = 0;
         self.decode_bytes = 0;
-        // 预取结果先进池(不改变缓存的淘汰豁免窗口)。
+       
         self.drain_prefetch();
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let empty = FxHashSet::default();
@@ -794,10 +726,10 @@ impl TextureStore {
         self.fresh.clear();
     }
 
-    /// 解析一个资产 key。成功返回缓存中的纹理;失败返回 `asset.*` [`Diag`]。
-    ///
-    /// `ensure` 之后只做一次 `get_mut`:同一把借用里推进 LRU 时钟并取纹理
-    /// (旧实现 `ensure` + `touch` + `cache.get` 三次哈希查找)。
+   
+   
+   
+   
     pub fn resolve(&mut self, key: &[u8]) -> Result<&Texture, Diag> {
         self.ensure(key)?;
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
@@ -810,22 +742,22 @@ impl TextureStore {
         Err(diag)
     }
 
-    /// `TRIM` 的 alpha 包围盒,**从资产自身的 CPU 像素算**并按
-    /// `(key, mask)` 缓存。
-    ///
-    /// # 为什么必须缓存 / 为什么不能读 GPU
-    ///
-    /// `TRIM` 只裁掉四周全透明的行/列。soft 后端纹理本就在内存,扫一遍即可;
-    /// wgpu 后端纹理在显存里,唯一"正统"的读法是 `copy_texture_to_buffer`
-    /// —— 移动端 GPU 是 TBDR,那一步等于**把全部 tile 刷回主存并强制管线
-    /// 刷新**,真机实测 1100×825 一次 100~291ms(`phases.image=291740us`)。
-    ///
-    /// 但资产的像素**在解码时就已经在 CPU 上**(`Texture.rgba`),边界是
-    /// 资产的固有属性 —— 同一张图反复被 `TRIM` 时结果完全相同。所以在这里
-    /// 算一次、按 `key` 缓存,`TRIM` 变成一次查表:零 GPU 往返、零读回。
-    ///
-    /// 返回 `(x0, y0, x1, y1)`(闭区间);全透明或空图返回 `None`
-    /// (与 [`crate::TextComposer`] 无关,纯 alpha 判据)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
         if let Some(hit) = self
             .trim_bounds
@@ -845,35 +777,35 @@ impl TextureStore {
         bounds
     }
 
-    /// `resolve` 的非触摸版本:只判断该 key 当前是否已有 CPU 像素。
+   
     pub fn resident(&self, key: &[u8]) -> bool {
         self.cache
             .get(key)
             .is_some_and(|entry| entry.cached.result.is_ok())
     }
 
-    /// 该 key 是否已有缓存条目(**含失败条目**)。
-    ///
-    /// 引擎的"本帧资产常驻"扫描用它:失败资产也算"已处理",不能每帧
-    /// 重新 preload/探测。
+   
+   
+   
+   
     pub fn cached(&self, key: &[u8]) -> bool {
         self.cache.contains_key(key)
     }
 
-    /// `key` 最近一次内容写入的版本序号。
-    ///
-    /// 由 [`Self::insert_cached`] 推进;`touch` 的 LRU 更新不改它。GPU 后端
-    /// 用它判断同一个 key 的 CPU 侧像素是否被替换(影片帧每帧经
-    /// `insert_rgba` 覆盖 `:movie/current`)。
+   
+   
+   
+   
+   
     #[must_use]
     pub fn generation(&self, key: &[u8]) -> Option<u64> {
         self.cache.get(key).map(|entry| entry.inserted)
     }
 
-    /// 解析资产并共享缓存纹理(`Rc` 克隆,O(1))。
-    ///
-    /// GPU 后端的 CPU 图像加工(`MERGE` 的上层源)用它:旧实现每次解析都把
-    /// 整张资产 `rgba.clone()` 到新 `Rc`,一条 2048² 的部件每帧被复制几十次。
+   
+   
+   
+   
     pub fn resolve_shared(&mut self, key: &[u8]) -> Result<std::rc::Rc<Texture>, Diag> {
         self.ensure(key)?;
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
@@ -886,10 +818,10 @@ impl TextureStore {
         Err(diag)
     }
 
-    /// 确保 key 已有缓存条目(成功/失败都会缓存,避免重复探测)。
+   
     fn ensure(&mut self, key: &[u8]) -> Result<(), Diag> {
         if !self.cache.contains_key(key) {
-            // 预取池命中:直接采用,免一次同步解码;没赶上就按原路径解码。
+           
             self.drain_prefetch();
             if !self.promote_prefetch(key) {
                 let cached = self.load(key);
@@ -899,7 +831,7 @@ impl TextureStore {
         Ok(())
     }
 
-    /// 取条目并推进 LRU 时钟(在 `ensure` 之后调用;条目必然存在)。
+   
     fn touched_entry<'a>(
         cache: &'a mut FxHashMap<CacheKey, Entry>,
         clock: &mut u64,
@@ -912,10 +844,10 @@ impl TextureStore {
         entry
     }
 
-    /// 失败条目的 `(Diag 副本, 本帧问题摘要)`。
-    ///
-    /// 摘要首次失败时构造并缓存在条目里(`Rc` 共享),之后每帧只做引用计数;
-    /// 旧实现每帧每失败项都克隆 key/code/detail 重建一份。
+   
+   
+   
+   
     fn failure_issue(entry: &mut Entry, key: &[u8]) -> (Diag, std::rc::Rc<AssetIssue>) {
         let diag = match &entry.cached.result {
             Ok(_) => unreachable!("failure_issue is for failed entries only"),
@@ -936,11 +868,11 @@ impl TextureStore {
         (diag, issue)
     }
 
-    /// 解析 [`TextureRef`]。`Offscreen/Snapshot/None` 不归本模块物化。
+   
     pub fn resolve_ref(&mut self, texture: &TextureRef) -> Result<&Texture, Diag> {
         match texture {
             TextureRef::Asset(key) => self.resolve(key),
-            // `YMV[FRAME]`:按 `(资产, 帧)` 物化(颜色 JPEG + alpha 灰度 JPEG)。
+           
             TextureRef::Movie { asset, frame } => self.resolve_movie(asset, *frame),
             TextureRef::SolidBlack1x1 => Ok(&self.solid),
             TextureRef::Offscreen(id) => Err(unimplemented(
@@ -957,19 +889,19 @@ impl TextureStore {
         }
     }
 
-    /// 物化 `YMV` 影片的某一帧(颜色平面 + alpha 平面 → RGBA8)。
-    ///
-    /// 缓存键是 `(资产, 帧)` 的合成键(以 NUL 开头,不可能与真实资产路径
-    /// 冲突),因此同帧的重绘只解码一次。每个资产**只保留最近一帧**(见
-    /// [`Self::ensure_movie`]):影片一次只显示一帧,若把 306 帧全留在缓存
-    /// 里,一部 400×300 影片会占到 ~147MB 并与普通资产抢 LRU 预算。
-    ///
-    /// 官方语义(0.495 `0x45934c`):帧号已在 gfx 侧钳位;颜色段解到图层
-    /// 表面、`alpha 标志 == 1` 时灰度段作 alpha(`0x4593f4`/`0x459964`)。
-    /// 本实现在这里合成一张 RGBA 纹理,后端两类(soft/wgpu)都按普通资产
-    /// 消费,不感知影片。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn resolve_movie(&mut self, asset: &[u8], frame: u32) -> Result<&Texture, Diag> {
-        // 合成键只构造一次(旧实现 `movie_frame` 内部再造一次同样的 key)。
+       
         let key = movie_cache_key(asset, frame);
         self.movie_frame_keyed(asset, frame, &key)?;
         let entry = self
@@ -983,7 +915,7 @@ impl TextureStore {
             .expect("movie_frame_keyed returns Ok only when the frame succeeded"))
     }
 
-    /// 同 [`Self::resolve_movie`],返回共享句柄(`Rc` 克隆,O(1))。
+   
     pub fn resolve_movie_shared(
         &mut self,
         asset: &[u8],
@@ -993,14 +925,14 @@ impl TextureStore {
         self.movie_frame_keyed(asset, frame, &key)
     }
 
-    /// 注入一张**由宿主解码**的纹理(键 = 合成资产 key)。
-    ///
-    /// 用于 `MOVIE` 全屏影片:解码在平台端口之后(pl_mpeg/系统媒体栈),
-    /// 像素按帧送进来,渲染端只负责当普通资产采样 —— 与 `LOAD[ID]` 的
-    /// 合成资产同一模式。同键重复注入 = 覆盖(帧在变),不新增缓存项。
-    ///
-    /// 返回被替换的旧纹理缓冲(**仅当没有其它引用时**);影片每帧 8.3MB,
-    /// 调用方把它还给解码线程复用,避免每帧分配/释放。
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn insert_rgba(
         &mut self,
         key: &[u8],
@@ -1015,7 +947,7 @@ impl TextureStore {
             height,
             rgba,
         });
-        // key 只构造一次:Rc 分配后缓存表/`fresh`/`resolved` 共享同一份。
+       
         let key: CacheKey = std::rc::Rc::from(key);
         let cached = Cached {
             resolved: Some(std::rc::Rc::clone(&key)),
@@ -1025,10 +957,10 @@ impl TextureStore {
         spare
     }
 
-    /// 取出同键旧纹理的 RGBA 缓冲(渲染端仍持有时返回 `None`)。
-    ///
-    /// 只对**唯一引用**的 `Rc<Texture>` 生效;取走后原位放一张 1x1 占位,
-    /// 随后 `insert_cached` 会整条替换,占位随即释放。
+   
+   
+   
+   
     fn take_rgba_vec(&mut self, key: &[u8]) -> Option<Vec<u8>> {
         let entry = self.cache.get_mut(key)?;
         let slot = match &mut entry.cached.result {
@@ -1048,12 +980,12 @@ impl TextureStore {
         }
     }
 
-    /// 取影片**常驻容器**(按 `YMV[FILE]` 原字节缓存;缺失/坏容器也缓存)。
-    ///
-    /// 官方 `0x459094` 在 `YMV[FILE]` 命令内把整份影片读进内存并**解混淆
-    /// 全部平面**,之后 `YMV[FRAME]`(`0x45934c`)只在这份缓冲上切段 ⇒
-    /// 播放期每帧只有两张 JPEG 解码。若每帧回包重读 + 重做 XOR,6MB 读取
-    /// 与 zlib 解压会把 30fps 打穿(`Rc` 共享同一份,克隆 O(1))。
+   
+   
+   
+   
+   
+   
     fn movie_container(&mut self, asset: &[u8]) -> MovieSlot {
         if let Some(hit) = self.movies.get(asset) {
             return hit.clone();
@@ -1090,11 +1022,11 @@ impl TextureStore {
         slot
     }
 
-    /// 物化影片帧并返回共享句柄(两个 `resolve_movie*` 的共同实现)。
-    ///
-    /// `key` 由调用方按 `(资产, 帧)` 预先构造(只算一次);换到新帧时把该
-    /// 资产的**上一帧**从缓存摘掉(已交给图层/快照的 `Rc` 不受影响,只是
-    /// 不再命中);失败的帧同样缓存,避免每帧重探。
+   
+   
+   
+   
+   
     fn movie_frame_keyed(
         &mut self,
         asset: &[u8],
@@ -1122,20 +1054,20 @@ impl TextureStore {
             let tex = entry.cached.result.as_ref().expect("checked above");
             return Ok(std::rc::Rc::clone(tex));
         }
-        // 问题清单按**资产** key 记(合成键对使用者无意义)。
+       
         let (diag, issue) = Self::failure_issue(entry, asset);
         self.issues.insert((asset.to_vec(), diag.code.clone()), issue);
         Err(diag)
     }
 
-    /// 本帧已记录的资产问题(按 `(key, code)` 升序)。
+   
     pub fn issues(&self) -> Vec<AssetIssue> {
         let mut out: Vec<AssetIssue> = self
             .issues
             .values()
             .map(|issue| (**issue).clone())
             .collect();
-        // FxHashMap 无序遍历;诊断输出保持稳定的 key/code/detail 顺序。
+       
         out.sort_by(|a, b| {
             a.key
                 .cmp(&b.key)
@@ -1145,24 +1077,24 @@ impl TextureStore {
         out
     }
 
-    /// 已成功解码的纹理数(缓存未命中且解码成功时 +1)。
+   
     pub fn decoded_count(&self) -> u64 {
         self.decoded
     }
 
-    /// 当前缓存条目数。
+   
     pub fn cache_len(&self) -> usize {
         self.cache.len()
     }
 
-    /// 某 key 命中的实际路径(未解析/缺失时 `None`)。
+   
     pub fn resolved_path(&self, key: &[u8]) -> Option<&[u8]> {
         self.cache
             .get(key)
             .and_then(|entry| entry.cached.resolved.as_deref())
     }
 
-    /// 解码并记账(VFS 读 + 图像解码;仅缓存未命中时调用)。
+   
     fn load(&mut self, key: &[u8]) -> Cached {
         let started = std::time::Instant::now();
         let cached = self.load_inner(key);
@@ -1185,14 +1117,14 @@ impl TextureStore {
         cached
     }
 
-    /// 编码不一致时的**唯一同名**回退:脚本 key 按本工程 codec 解码,
-    /// 目录内候选按本 codec 与另一 codec 各试一次;两边 Unicode 全名相等
-    /// (含扩展名)且只有一个候选时返回其真实字节路径,否则 `None`。
-    ///
-    /// 只用于原始字节 miss 之后;原始命中永远优先。歧义(两个不同字节名
-    /// 指向同一 Unicode)不猜,保持 `asset.missing`。
-    /// 把 vfs 的 `Codec` 映射为文本层的 `Codec`(两者是同一枚举的再导出;
-    /// 集中一处,避免每个调用点各写一遍 match)。
+   
+   
+   
+   
+   
+   
+   
+   
     fn codec_as_format(codec: Codec) -> yu_format::Codec {
         match codec {
             Codec::Cp932 => yu_format::Codec::Cp932,
@@ -1205,9 +1137,9 @@ impl TextureStore {
         if candidate.iter().all(|b| *b < 0x80) {
             return None;
         }
-        // 候选编码 = 本作声明的编码 + 其余已知编码(CP932/GBK/Big5)。
-        // 汉化补丁可能把文件名按另一种码页重新打包,这里要把它们都试一遍;
-        // 用 `Codec::ALL` 而不是写死两个分支,新增码页不必回来改这里。
+       
+       
+       
         let script = Self::codec_as_format(self.codec);
         let (dir, name) = split_dir_name(candidate, self.codec);
         let want = script.decode(name, name).ok()?;
@@ -1226,7 +1158,8 @@ impl TextureStore {
             });
             if matched {
                 if hit.is_some() {
-                    return None; // 歧义:宁可 miss 也不猜
+                    return None;
+
                 }
                 hit = Some(entry.name.clone());
             }
@@ -1237,12 +1170,12 @@ impl TextureStore {
         Some(full)
     }
 
-    /// 诊断:同目录里是否存在**同一 Unicode 名、不同字节编码**的条目。
-    ///
-    /// 只拼进 `asset.missing` 的 detail,不改变查找结果。脚本字面量是
-    /// CP932;若 YPF/散盘在非日语区打包,文件名会按主机 ACP(GBK)落盘,
-    /// 两边 Unicode 相同、字节不同 —— 本地重打包/汉化后资源“消失”的
-    /// 典型形态。官方查找按原始字节哈希,同样不会命中。
+   
+   
+   
+   
+   
+   
     fn encoding_mismatch_hint(&self, key: &[u8]) -> Option<String> {
         if key.iter().all(|b| *b < 0x80) {
             return None;
@@ -1276,8 +1209,8 @@ impl TextureStore {
         None
     }
 
-    /// 读包内字节（不做图像解码）。返回 `(命中候选, 原始字节)`；失败时
-    /// 返回可直接入缓存的 `Cached`（与 `load_inner` 同诊断）。
+   
+   
     fn read_source(&mut self, key: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Cached> {
         let candidates = self.candidates(key);
         for (candidate, format) in candidates {
@@ -1394,7 +1327,7 @@ impl TextureStore {
         }
     }
 
-    /// 解码 `YMV` 影片的一帧(失败也计时/记字节,口径与 [`Self::load`] 一致)。
+   
     fn load_movie(&mut self, asset: &[u8], frame: u32) -> Cached {
         let started = std::time::Instant::now();
         let cached = self.load_movie_inner(asset, frame);
@@ -1418,16 +1351,16 @@ impl TextureStore {
         cached
     }
 
-    /// 读影片资产 → 解析容器 → 解该帧两段 JPEG → 合成 RGBA8。
-    ///
-    /// 候选序:`YMV[FILE]` 原字节 → `原字节 + ".ymv"`(语料两种写法都有;
-    /// 见 `yu-rt` 的 `resolve_movie_meta`,两处必须同口径,否则会出现
-    /// 「VM 量到元数据、渲染端却找不到资产」)。
-    ///
-    /// **容器字节按资产缓存**(见 [`Self::movie_bytes`]):官方 `0x459094`
-    /// 在 `YMV[FILE]` 时把整份影片读进内存,之后换帧只在该缓冲上切段
-    /// (`0x45934c`);若每帧回包重读,单是 6MB 读取+解压就能把 30fps 打穿
-    /// (实测掉到 30fps、render 1.35ms→10ms)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     fn load_movie_inner(&mut self, asset: &[u8], frame: u32) -> Cached {
         let container = match self.movie_container(asset) {
             MovieSlot::Missing => {
@@ -1496,8 +1429,8 @@ impl TextureStore {
                     .with_detail(format!("color plane size is 0 (frame {frame})"))),
             };
         }
-        // alpha 平面:只有 `标志 == 1` 且段存在时才合成;尺寸不一致时按
-        // 「无 alpha」处理(畸形容器不猜,记诊断)。
+       
+       
         let mut alpha_note = None;
         let alpha = alpha_jpeg.and_then(|jpeg| match image::load_from_memory(jpeg) {
             Ok(img) => {
@@ -1546,13 +1479,13 @@ impl TextureStore {
         }
     }
 
-    /// 并行预热一批尚未缓存的资产：顺序读包 + 多线程图像解码，最后按输入
-    /// 顺序写回缓存。互不依赖的资产解码可并行；帧边界/插入顺序不变。
-    ///
-    /// 官方 `CG[FILE]` 在命令处理体内同步装载；这里只缩小同一命令批次的
-    /// 墙钟，不改变“命令所在帧完成”的语义。
+   
+   
+   
+   
+   
     pub fn preload_parallel(&mut self, keys: &[Vec<u8>]) {
-        // 后台已经解好的资产直接采用;其余仍按原路径并行解码。
+       
         self.drain_prefetch();
         for key in keys {
             if !self.cache.contains_key(key.as_slice()) {
@@ -1583,8 +1516,8 @@ impl TextureStore {
         let read_us = u64::try_from(read_started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let started = std::time::Instant::now();
         let tuning = self.tuning;
-        // 只有一张图(最常见的差分切换)时**不建线程**:`scope` + spawn + join
-        // 本身约 0.1ms,比解码小图还贵;单线程路径的像素与并行完全一致。
+       
+       
         if jobs.len() == 1 {
             let (_, _, bytes) = &jobs[0];
             let result = std::panic::catch_unwind(|| decode_asset(bytes, tuning))
@@ -1603,9 +1536,9 @@ impl TextureStore {
             self.store_preload_result(0, result, &jobs);
             return;
         }
-        // 官方线程只有软件合成池 + 影片播放(REA 0.495 `0x463f50` / `0x422268`),
-        // 资源解码是命令内单线程;这里的并行是登记分歧(DIV-GFX-067)。
-        // 留一核给主线程/音频,上限 4;结果按输入序写回,像素与串行一致。
+       
+       
+       
         let workers = std::thread::available_parallelism()
             .map(|n| n.get().saturating_sub(1))
             .unwrap_or(3)
@@ -1657,7 +1590,7 @@ impl TextureStore {
         }
     }
 
-    /// 把一张预解码结果写回缓存(与 `preload_parallel` 的成功/失败口径一致)。
+   
     fn store_preload_result(
         &mut self,
         index: usize,
@@ -1700,8 +1633,8 @@ impl TextureStore {
             candidate.extend_from_slice(ext.as_bytes());
             out.push((candidate, Some(*format)));
         }
-        // `.webp` 是**通用扩展名能力**:官方 `yscfg` 码表因版本而异,
-        // 不能把 webp 塞进任何一版码表;这里在码表之后追加一次探测。
+       
+       
         if !has_extension(key, self.codec)
             && !self
                 .probe_order
@@ -1719,10 +1652,6 @@ impl TextureStore {
     }
 }
 
-/// 本帧仍会被绘制/当源/当文本图像使用的资产 key。
-///
-/// 缓存预算回收的**硬保护集合**(只在超预算时构建)。见
-/// [`TextureStore::begin_frame_for`]。
 fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
     use yu_gfx::Op;
 
@@ -1745,8 +1674,8 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
         }
     }
     for pass in &frame.passes {
-        // 纹理 pass 的 copy/image 源可能属于已被 `CGEND` 删除的层
-        // (`source_texture` 是命令时刻的冻结引用),也要保护。
+       
+       
         for op in &pass.ops {
             match op {
                 Op::Layer(layer) => add_texture(&mut out, &layer.texture),
@@ -1780,7 +1709,6 @@ fn unimplemented(code: &'static str, path: Vec<u8>, detail: impl Into<String>) -
         .with_detail(detail)
 }
 
-/// 最后一个路径组件是否带扩展名(`.` 不在首位)。
 fn has_extension(key: &[u8], codec: Codec) -> bool {
     let name = last_component(key, codec);
     match name.iter().rposition(|&b| b == b'.') {
@@ -1789,12 +1717,6 @@ fn has_extension(key: &[u8], codec: Codec) -> bool {
     }
 }
 
-/// 最后一个路径组件，分隔符只在**单字节字符**位置上生效。
-///
-/// 不能对原始字节直接 `rsplit(b'\\')`：CP932 的尾字节区间(`0x40..=0x7E`)
-/// 含 `\`(`0x5C`)，`ソ`=`83 5C`、`表`=`95 5C` 会被劈成两段，`cg/ソ.png`
-/// 的“最后组件”会只剩 `.png`，随即被判成“无扩展名”，原 key 不参与探测，
-/// 实际存在的资产报 `asset.missing`。
 fn last_component(key: &[u8], codec: Codec) -> &[u8] {
     let mut start = 0;
     let mut i = 0;
@@ -1812,14 +1734,12 @@ fn last_component(key: &[u8], codec: Codec) -> &[u8] {
     &key[start..]
 }
 
-/// 按编解码器把路径劈成 `(父目录含尾部分隔符, 文件名)`。
 fn split_dir_name(key: &[u8], codec: Codec) -> (&[u8], &[u8]) {
     let name = last_component(key, codec);
     let dir_len = key.len() - name.len();
     (&key[..dir_len], name)
 }
 
-/// 去掉已知图像扩展名(ASCII,大小写不敏感)。
 fn strip_image_ext(text: &str) -> &str {
     const EXTS: [&str; 10] = [
         ".png", ".bmp", ".jpg", ".jpeg", ".gif", ".psb", ".ydg", ".jxl", ".qoi", ".avif",
@@ -1829,18 +1749,13 @@ fn strip_image_ext(text: &str) -> &str {
         if bytes.len() > ext.len()
             && bytes[bytes.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
         {
-            // 后缀首字节 `.` 是 ASCII ⇒ 切点在字符边界。
+           
             return &text[..bytes.len() - ext.len()];
         }
     }
     text
 }
 
-/// 尾部 ASCII 后缀比较（大小写不敏感）。
-///
-/// 后缀首字节 `.`(`0x2E`)既不是 CP932 的 lead，也不在尾字节区间，因此后缀
-/// 不可能切进双字节字符；逐字节比较即可，不需要先把整串折小写（整串折小写
-/// 会改写双字节字符的尾字节）。
 fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
     name.len() >= suffix.len() && name[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
 }
@@ -1857,7 +1772,7 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     } else if ends_with_ascii_ci(key, b".psb") {
         Some(ImageFormat::Psb)
     } else if ends_with_ascii_ci(key, b".ydg") {
-        // 0.500 商业分支的 UI 容器(`YDG` + QOI 帧)。
+       
         Some(ImageFormat::Ydg)
     } else if ends_with_ascii_ci(key, b".jxl") {
         Some(ImageFormat::Jxl)
@@ -1866,38 +1781,18 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     } else if ends_with_ascii_ci(key, b".avif") {
         Some(ImageFormat::Avif)
     } else if ends_with_ascii_ci(key, b".webp") {
-        // v555 商业包主力格式(`image` 的 webp feature 解码)。
+       
         Some(ImageFormat::Webp)
     } else {
         None
     }
 }
 
-/// 按平台选择 PNG 解码实现。
-///
-/// # 为什么分平台
-///
-/// libpng 1.6 的 SIMD 反滤波**只有 ARM NEON / MIPS / PowerPC 实现,x86 一片空白**
-/// (`vendor/` 下只有 `arm/`、`mips/`、`powerpc/`)。它的标量 Paeth 带两个数据
-/// 相关分支(`pngrutil.c` 的 `if (pb<pa)` / `if (pc<pa)`),在 x86 上无法被编译器
-/// 向量化;实测同一张 1100×825 RGBA PNG:x86 上 libpng 7627µs vs `image` 1897µs
-/// (**慢 4 倍**)。
-///
-/// 而 arm64 上 `libpng-sys` 会编译 `arm/filter_neon_intrinsics.c`,运行期由
-/// `png_init_filter_functions_neon` 把 `png_read_filter_row_{up,sub4,avg4,
-/// paeth4}_neon` 挂到函数指针上 —— 差分图(RGBA, bpp=4)走的正是 `avg4`/`paeth4`。
-///
-/// 因此:
-/// - **Android/arm64**:libpng + NEON(CPU 侧确有提升的可能);
-/// - **其它平台**:保持 `image` crate(它用 stb 的 branch-free Paeth,x86 上更快)。
-///
-/// 两条路径的输出逐字节相同(`png_libpng_parity` 用例对 1253 张语料做过对拍),
-/// 所以分平台只影响性能,不影响像素。
 fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
-    // YCG：4.7x 商业包把 `.png` 条目存成 YCG 容器（不是 PNG 字节）。
-    // 缺这一层会让所有 47x/48x 包里的 CG/UI 解码失败 → 整屏黑。
-    // 容器布局/字段证据见 `yu_format::ycg` 模块文档(官方 0.479
-    // `FUN_004254e4` @0x4254e4 + `FUN_0048384c` zlib 包装)。
+   
+   
+   
+   
     if yu_format::ycg::is_ycg(bytes) {
         let image = yu_format::ycg::decode(bytes)
             .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
@@ -1907,11 +1802,11 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
             rgba: image.rgba,
         });
     }
-    // YDG：0.500 商业分支的 UI 主力格式(`cgsys/**` 全是 `.ydg`)。
-    // 容器里的“帧”是**按行切分的瓦片**(每片同宽、高度累加 = 画布高;
-    // 例:1920×1080 背景 = 4×1920×270),不是动画帧。官方 `FUN_00449a08`
-    // 把每片解码进同一个 `width × total_height` 缓冲的 y 偏移处;这里
-    // 按同一语义拼回整图。编码 0=QOI / 2=WebP。
+   
+   
+   
+   
+   
     if yu_format::ydg::is_ydg(bytes) {
         let ydg = yu_format::ydg::parse(bytes)
             .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
@@ -1930,7 +1825,7 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
                         rgba: image.rgba,
                     }
                 }
-                // WebP 帧交给宿主解码器(与 `.webp` 资产同一路径)。
+               
                 yu_format::ydg::YdgCodec::WebP => decode_with_image(frame.bytes)
                     .map_err(|e| format!("YDG frame {index} WebP: {e}"))?,
                 yu_format::ydg::YdgCodec::Other(code) => {
@@ -1957,7 +1852,7 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
             rgba,
         });
     }
-    // 独立 `.qoi`(0.500 扩展码 8;无 YDG 容器)复用同一 QOI 解码器。
+   
     if bytes.len() >= 14 && bytes.starts_with(b"qoif") {
         let w = u16::try_from(u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
             .map_err(|_| "QOI width exceeds u16".to_string())?;
@@ -1971,23 +1866,23 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
             rgba: image.rgba,
         });
     }
-    // 32bpp BI_RGB BMP:官方手册 `cg/cg.html` 明确「BMP は 32bitBMP
-    // (24bit画像＋α画像)に対応」。`image` crate 对 BI_RGB 32bpp 走
-    // `RGB32`(第 4 字节不参与解码,输出 alpha=255),会把带白底/透明洞的
-    // 老 UI 资产画成实心。这里在通用解码前补一条 BGRA 路径:
-    // - 任意 alpha 字节非 0 ⇒ 按真实 alpha;
-    // - 全 0 ⇒ 旧式"第 4 字节未使用"资产,回退不透明(避免整层消失)。
+   
+   
+   
+   
+   
+   
     if let Some(result) = decode_bmp32_bgra(bytes) {
         return result;
     }
     #[cfg(target_os = "android")]
     if is_png(bytes) && _tuning.png_backend == PngBackend::Libpng {
-        // 后端选择来自宿主参数(`EngineOptions.tuning.png_backend`;Android
-        // 壳经 `RunConfig.png_backend` 给值),不再读环境变量。
+       
+       
         let started = std::time::Instant::now();
         let fast = crate::core::png_libpng::decode_texture(bytes);
         let fast_us = started.elapsed().as_micros();
-        // 对比模式:同一份 PNG 两条路径都解,验证像素一致并给出倍率。
+       
         if _tuning.png_cmp {
             let t2 = std::time::Instant::now();
             let slow = decode_with_image(bytes);
@@ -2017,9 +1912,7 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
     }
     decode_with_image(bytes)
 }
-/// 32bpp BI_RGB BMP → RGBA。返回 `None` = 不是该格式,交给后续解码器。
-///
-/// 只接管 `compression == 0` 的 32bpp;`BI_BITFIELDS` 仍由 `image` 处理。
+
 fn decode_bmp32_bgra(bytes: &[u8]) -> Option<Result<Texture, String>> {
     if bytes.len() < 54 || &bytes[0..2] != b"BM" {
         return None;
@@ -2086,11 +1979,6 @@ fn decode_bmp32_bgra(bytes: &[u8]) -> Option<Result<Texture, String>> {
     }))
 }
 
-/// `image` crate 解码(非 Android 的主路径,以及 Android 上 libpng 的回落)。
-///
-/// 在 Android 上把耗时打进 logcat(`[png]` 行):这是「立绘差分切换卡」
-/// 的第一手证据 —— `preload` 的总耗时里解码占绝大多数(实测 >95%),
-/// 只有拿到单张图的真实解码时间,才能判断瓶颈是否在解码器。
 fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
     #[cfg(target_os = "android")]
     let started = std::time::Instant::now();
@@ -2114,10 +2002,6 @@ fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
     out
 }
 
-/// 是否 PNG(按 8 字节签名判断,不做扩展名猜测)。
-///
-/// 只有 Android 的 libpng 分支用它;其它平台走 `image`,直接按内容嗅探,
-/// 不需要这个判断。
 #[cfg(target_os = "android")]
 fn is_png(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])
@@ -2135,10 +2019,6 @@ fn display_bytes(bytes: &[u8]) -> String {
     out
 }
 
-/// 影片帧的合成缓存键。
-///
-/// 以 NUL 开头 ⇒ 不可能与真实资产 key 冲突(资产 key 是 CP932/ASCII 路径);
-/// 同一 `(资产, 帧)` 解码一次,换帧才产生新条目。
 fn movie_cache_key(asset: &[u8], frame: u32) -> Vec<u8> {
     let mut key = Vec::with_capacity(asset.len() + 8);
     key.extend_from_slice(b"\x00ymv\x00");
@@ -2155,8 +2035,8 @@ mod tests {
     use image::{ExtendedColorType, ImageEncoder, Rgba, RgbaImage};
     use yu_vfs::{Codec, MemSource};
 
-    /// 造一个 `frames` 帧的 `YSMV` 容器(与官方产物同布局、同 XOR):
-    /// 颜色段 = 3×2 的纯色 RGB JPEG,alpha 段 = 同尺寸灰度 JPEG。
+   
+   
     fn ymv_fixture(frames: u32, color: [u8; 3], alpha: u8) -> Vec<u8> {
         use yu_format::ymv::{decrypt_in_place, MAGIC};
         let mut color_jpeg = Vec::new();
@@ -2183,10 +2063,14 @@ mod tests {
         out.extend_from_slice(&MAGIC);
         out.extend_from_slice(&1u32.to_le_bytes());
         out.extend_from_slice(&frames.to_le_bytes());
-        out.extend_from_slice(&1u32.to_le_bytes()); // alpha 标志
-        out.extend_from_slice(&3u32.to_le_bytes()); // 宽
-        out.extend_from_slice(&2u32.to_le_bytes()); // 高
-        out.extend_from_slice(&30u32.to_le_bytes()); // fps
+        out.extend_from_slice(&1u32.to_le_bytes());
+
+        out.extend_from_slice(&3u32.to_le_bytes());
+
+        out.extend_from_slice(&2u32.to_le_bytes());
+
+        out.extend_from_slice(&30u32.to_le_bytes());
+
         out.extend_from_slice(&0u32.to_le_bytes());
         let mut off = tables_end;
         for _ in 0..n {
@@ -2210,14 +2094,14 @@ mod tests {
         out
     }
 
-    /// `YMV[FRAME]`:颜色 JPEG + alpha 灰度 JPEG → RGBA8(官方 `0x45934c`)。
+   
     #[test]
     fn movie_frame_composes_color_with_alpha_plane() {
         let mut store = store(
             &[(b"pac/sample2.ymv", ymv_fixture(3, [10, 200, 30], 64))],
             vec![ImageFormat::Png],
         );
-        // 原 key 不带扩展名 ⇒ 走 `+.ymv` 探测(与 VM 侧同口径)。
+       
         let tex = store.resolve_movie(b"pac/sample2", 0).expect("frame 0");
         assert_eq!((tex.width, tex.height), (3, 2));
         let px = tex.pixel(1, 1).expect("pixel");
@@ -2229,18 +2113,18 @@ mod tests {
             store.resolved_path(b"\x00ymv\x00pac/sample2\x00\x00\x00\x00\x00"),
             Some(b"pac/sample2.ymv".as_slice())
         );
-        // 同帧第二次命中缓存。
+       
         let _ = store.resolve_movie(b"pac/sample2", 0).expect("cached");
         assert_eq!(store.decoded_count(), 1);
-        // 换帧:新帧解码,旧帧从缓存摘掉(每资产只留最近一帧,防长片无界增长)。
+       
         let _ = store.resolve_movie(b"pac/sample2", 2).expect("frame 2");
         assert_eq!(store.decoded_count(), 2);
         assert_eq!(store.cache_len(), 1, "movies keep only the latest frame per asset");
-        // 回到旧帧:已不在缓存,重新解码(结果一致)。
+       
         let back = store.resolve_movie(b"pac/sample2", 0).expect("frame 0 again");
         assert_eq!((back.width, back.height), (3, 2));
         assert_eq!(store.cache_len(), 1);
-        // 越界帧不猜。
+       
         let err = store
             .resolve_movie(b"pac/sample2", 3)
             .expect_err("frame out of range");
@@ -2291,8 +2175,8 @@ mod tests {
         TextureStore::new(Box::new(source), Codec::Cp932, order)
     }
 
-    /// 等后台预取把已提交的 key 全部取回。超时后继续(测试断言会暴露
-    /// 预取是否真正生效;不允许"等不到就算过")。
+   
+   
     fn wait_prefetch_idle(store: &mut TextureStore) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
@@ -2328,7 +2212,7 @@ mod tests {
         assert!(bytes > 0, "background results must enter the prefetch pool");
         assert_eq!(store.cache_len(), 0, "prefetch must not write the main cache early");
 
-        // 主路径采用预取结果:像素与同步解码一致,且不再解码第二次。
+       
         let tex = store.resolve(b"img/foo").expect("resolve");
         assert_eq!((tex.width, tex.height), (2, 1));
         assert_eq!(tex.pixel(0, 0), Some([255, 0, 0, 255]));
@@ -2344,7 +2228,7 @@ mod tests {
     fn prefetch_miss_falls_back_to_sync_load() {
         let mut store = store(&[], vec![ImageFormat::Png]);
         store.set_prefetch_enabled(true);
-        // 缺失/坏 key 不提交(读包失败直接忽略,不污染诊断)。
+       
         assert_eq!(store.prefetch_request(&[b"img/missing".to_vec()]), 0);
         assert!(store.resolve(b"img/missing").is_err());
         assert_eq!(store.prefetch_stats().2, 0, "pack read failures must not count as decode failures");
@@ -2369,7 +2253,7 @@ mod tests {
         assert_eq!(store.prefetch_stats().3, 0, "over-budget results must not stay in the pool");
         assert!(store.prefetch_stats().1 >= 1, "over-budget must count as dropped");
         assert_eq!(store.cache_len(), 0);
-        // 预取被丢弃不改变正确性:主路径照常同步解码。
+       
         let tex = store.resolve(b"img/a").expect("sync fallback");
         assert_eq!(tex.pixel(0, 0), Some([1, 2, 3, 255]));
         assert_eq!(store.prefetch_stats().0, 0, "this one is not a prefetch hit");
@@ -2389,7 +2273,7 @@ mod tests {
             store.resolved_path(b"img/foo"),
             Some(b"img/foo.png".as_slice())
         );
-        // 第二次直接命中文档缓存,不再解码。
+       
         let _ = store.resolve(b"img/foo").expect("cached resolve");
         assert_eq!(store.decoded_count(), 1);
         assert_eq!(store.cache_len(), 1);
@@ -2402,8 +2286,8 @@ mod tests {
         assert_eq!(tex.width, 2);
     }
 
-    /// `ソ`=`83 5C`：尾字节是 `\`。它不能被当成分隔符，否则 `cg/ソ.png`
-    /// 的“最后组件”只剩 `.png`，会被判成无扩展名，原 key 不参与探测。
+   
+   
     #[test]
     fn cp932_trail_backslash_is_not_a_path_separator() {
         let key = b"cg/\x83\x5c.png";
@@ -2425,8 +2309,8 @@ mod tests {
         );
     }
 
-    /// 回归护栏：所有 CP932 lead 与尾字节 `0x5C`(`\`) 的组合都不得被当成
-    /// 路径分隔符；带 `.png` 后缀时必须判为“有扩展名”。
+   
+   
     #[test]
     fn last_component_never_splits_trail_backslash() {
         for lead in (0x81u8..=0x9f).chain(0xe0..=0xfc) {
@@ -2460,7 +2344,7 @@ mod tests {
         ];
         let unique = [b"a/img".as_slice(), b"b/img", b"c/img"];
 
-        // 基准:逐个 `resolve`(串行、按 key 独立解码)。
+       
         let mut sequential = store(&files, vec![ImageFormat::Png]);
         for key in unique {
             sequential.resolve(key).expect("sequential");
@@ -2491,7 +2375,7 @@ mod tests {
             missing
         );
 
-        // 重复预热不得重解码(已在缓存中的 key 直接跳过)。
+       
         parallel.preload_parallel(&keys);
         assert_eq!(parallel.decoded_count(), 3);
     }
@@ -2505,7 +2389,7 @@ mod tests {
             ],
             vec![ImageFormat::Png],
         );
-        // 每张 2×1 RGBA = 8B;预算 = 一张。
+       
         store.set_budget_bytes(8);
         let held = store.resolve_shared(b"a/img").expect("a");
         store.resolve(b"b/img").expect("b");
@@ -2525,8 +2409,8 @@ mod tests {
         assert_eq!(store.resolved_path(b"b/img"), Some(b"b/img.png".as_slice()));
         assert_eq!(store.evicted_count(), 1);
         assert_eq!(store.resident_bytes(), 8);
-        // 回收的 key 必须交给后端释放 GPU 纹理:两边不同步时 GPU 显存
-        // 随「见过的资产种类」单调增长(手机越玩越卡的根因之一)。
+       
+       
         assert_eq!(store.take_evicted_keys(), vec![b"a/img".to_vec()]);
         assert!(
             store.take_evicted_keys().is_empty(),
@@ -2546,11 +2430,11 @@ mod tests {
         store.set_budget_bytes(8);
         store.resolve(b"a/img").expect("a");
         store.resolve(b"b/img").expect("b");
-        // 插入发生在"本帧":第一次 begin_frame 只清除 fresh 豁免,
-        // 让下一帧真正执行预算回收。
+       
+       
         store.begin_frame();
-        // 预算 = 一张。`b` 的 LRU 时钟更新(更近),但 `a` 是本帧仍在场的
-        // 资产:必须回收 `b`,不能回收 `a` 再让下一帧重解码(差分尖峰)。
+       
+       
         let live: FxHashSet<&[u8]> =
             std::iter::once(b"a/img".as_slice()).collect();
         store.begin_frame_with_live(&live);
@@ -2576,14 +2460,14 @@ mod tests {
         store.preload_parallel(&[b"a/img".to_vec(), b"b/img".to_vec()]);
         assert_eq!(store.resident_bytes(), 16, "warmup allows temporary over-budget within the frame");
 
-        // 预热发生在渲染前:本帧 begin_frame 必须豁免刚插入的条目,
-        // 否则渲染首用会重新解码。
+       
+       
         store.begin_frame();
         assert!(store.resolved_path(b"a/img").is_some());
         assert!(store.resolved_path(b"b/img").is_some());
         assert_eq!(store.resident_bytes(), 16);
 
-        // 下一帧仍无引用 ⇒ 按 LRU 回收旧条目。
+       
         store.begin_frame();
         assert!(store.resolved_path(b"a/img").is_none());
         assert_eq!(store.resolved_path(b"b/img"), Some(b"b/img.png".as_slice()));
@@ -2599,16 +2483,16 @@ mod tests {
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].key, b"nope");
         assert_eq!(issues[0].code, code::MISSING);
-        // 码表 2 项 + 通用追加的 `.webp` = 3 个候选。
+       
         assert!(issues[0].detail.contains("tried 3 candidates"));
     }
 
-    /// 包内名字按主机 ACP(GBK)落盘、脚本字面量是 CP932 时,原始字节
-    /// miss 后按“同名 Unicode 唯一”回退到真实条目。
+   
+   
     #[test]
     fn resolves_same_name_in_other_encoding() {
-        // 包内: cgsys/x/tip_s_／.png(GBK: A3 AF)
-        // 脚本:cgsys/x/tip_s_／(CP932: 81 5E)
+       
+       
         let mut store = store(
             &[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())],
             vec![ImageFormat::Png],
@@ -2622,8 +2506,8 @@ mod tests {
         assert_eq!(store.name_fallback_hits(), 1);
     }
 
-    /// 关掉兼容回退(或出现歧义)时,`asset.missing` 必须把“同名异码”
-    /// 的条目指出来,便于当场识别坏包。
+   
+   
     #[test]
     fn missing_asset_reports_same_name_in_other_encoding_when_fallback_off() {
         let mut store = store(
@@ -2642,7 +2526,7 @@ mod tests {
         );
     }
 
-    /// 原始字节命中优先:同名的 CP932/GBK 两条并存时,不得走回退。
+   
     #[test]
     fn exact_bytes_win_over_encoding_fallback() {
         let mut store = store(
@@ -2686,8 +2570,8 @@ mod tests {
             .resolve_ref(&TextureRef::SolidBlack1x1)
             .expect("solid");
         assert_eq!((black.width, black.height), (1, 1));
-        // 不透明黑:该层在本作是**黑幕/遮挡板**,靠 `A` 淡入淡出。
-        // 改成 alpha=0 会让黑幕提前消失(实测读档淡出缺失)。
+       
+       
         assert_eq!(black.pixel(0, 0), Some(SOLID_BLACK_PX));
 
         for texture in [
@@ -2701,7 +2585,7 @@ mod tests {
         assert!(store.issues().is_empty(), "non-asset refs do not enter the missing list");
     }
 
-    /// 影片纹理覆盖时把旧缓冲还回来(解码线程复用),且新纹理内容正确。
+   
     #[test]
     fn insert_rgba_returns_replaced_buffer() {
         let mut store = TextureStore::new(
@@ -2709,7 +2593,7 @@ mod tests {
             Codec::Cp932,
             Vec::new(),
         );
-        // 首次注入没有旧缓冲。
+       
         assert!(store.insert_rgba(b"movie", 1, 1, vec![1, 2, 3, 4]).is_none());
         let spare = store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 8]);
         assert_eq!(spare.as_deref(), Some(&[1u8, 2, 3, 4][..]));
@@ -2718,14 +2602,6 @@ mod tests {
     }
 }
 
-/// `TRIM` 的 alpha 包围盒(闭区间);全透明/空图返回 `None`。
-///
-/// 判据与 soft 后端 `apply_trim`、wgpu `trim_box` **逐像素同一套**:
-/// 从外向内逐行/列扫,遇到「该行/列存在非零 alpha」就停;`mask` 位
-/// 8=顶 / 4=底 / 2=左 / 1=右(手册 `cg/cgact.html` 例 22)。
-///
-/// 在资产自身的 CPU 像素上算(解码时已有),因此 wgpu 后端**不需要**
-/// 把 GPU 纹理整张读回 —— 移动端 TBDR 上那一步实测 100~291ms/次。
 #[must_use]
 pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> {
     let (w, h) = (tex.width, tex.height);
@@ -2763,7 +2639,7 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
     let new_w = w.saturating_sub(left + right);
     let new_h = h.saturating_sub(top + bottom);
     if new_w == 0 || new_h == 0 {
-        // 全透明:官方「裁到 0」行为未取证,保守保持原样(同 soft `apply_trim`)。
+       
         return None;
     }
     Some((left, top, left + new_w - 1, top + new_h - 1))
@@ -2773,7 +2649,7 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
 mod ydg_assembly_tests {
     use super::decode_asset;
 
-    /// 一条 QOI_OP_RGBA 记录 + 结束标记;`pixels` 每项 RGBA。
+   
     fn qoi(width: u32, height: u32, pixels: &[[u8; 4]]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(b"qoif");
@@ -2789,7 +2665,7 @@ mod ydg_assembly_tests {
         out
     }
 
-    /// 两片 2×1 瓦片纵向拼成 2×2 画布:第 0 片在上、第 1 片在下。
+   
     #[test]
     fn ydg_vertical_tiles_are_assembled_into_one_image() {
         let top = qoi(2, 1, &[[10, 20, 30, 40], [10, 20, 30, 40]]);
@@ -2804,7 +2680,8 @@ mod ydg_assembly_tests {
         ydg[0x30..0x34].copy_from_slice(&2u32.to_le_bytes());
         ydg[0x34..0x38].copy_from_slice(&(table as u32).to_le_bytes());
         ydg[0x38..0x3c].copy_from_slice(&(top.len() as u32).to_le_bytes());
-        ydg[0x3c] = 0; // QOI
+        ydg[0x3c] = 0;
+
         ydg[0x3e..0x40].copy_from_slice(&1u16.to_le_bytes());
         let second = table + top.len();
         ydg[0x44..0x48].copy_from_slice(&(second as u32).to_le_bytes());
@@ -2826,7 +2703,7 @@ mod ydg_assembly_tests {
 mod ydg_real_sample_tests {
     use super::{decode_asset, decode_bmp32_bgra};
 
-    /// 真实 32bpp BI_RGB BMP 样本:必须保留透明与不透明像素(不能全 255)。
+   
     #[test]
     fn real_bmp32_sample_preserves_alpha() {
         let Ok(path) = std::env::var("YURIS_SAMPLE_BMP32") else {
@@ -2841,7 +2718,7 @@ mod ydg_real_sample_tests {
         assert!(opaque > 0, "the sample should have opaque pixels: {opaque}");
     }
 
-    /// 真实 `<v500-relirium>` 标题背景:4 片 1920×270 拼成 1920×1080。
+   
     fn bmp32(w: i32, h: i32, pixels: &[[u8; 4]]) -> Vec<u8> {
         let mut out = vec![0u8; 54];
         out[0..2].copy_from_slice(b"BM");
@@ -2859,10 +2736,10 @@ mod ydg_real_sample_tests {
         out
     }
 
-    /// 32bpp BI_RGB BMP 的第 4 字节按 α 读取;全 0 α 回退不透明。
+   
     #[test]
     fn bmp32_bi_rgb_uses_alpha_channel() {
-        // 2×2,正高度 = 自下而上;像素为 BGRA。
+       
         let pixels = [
             [10, 20, 30, 0],
             [40, 50, 60, 128],
@@ -2882,7 +2759,7 @@ mod ydg_real_sample_tests {
         assert_eq!(&opaque.rgba[..], &[3, 2, 1, 255]);
     }
 
-    /// 缺样本时显式跳过并打印(不“空跑通过”)。
+   
     #[test]
     fn real_title_background_decodes_full_canvas() {
         let Ok(path) = std::env::var("YURIS_SAMPLE_YDG_BACK") else {

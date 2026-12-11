@@ -1,21 +1,3 @@
-//! `SaveState`:存档/文件域的宿主状态机(B1 存档闭环)。
-//!
-//! # 真值边界
-//!
-//! 1. **容器字节级闭环**:`yu-format::yssd` 对官方 0.495 产物 parse →
-//!    rebuild **逐字节一致**(269 块全量,`yu-format/tests/yssd_roundtrip.rs`)。
-//! 2. **块内容 = 预约时刻的值快照**(B1,REA 取证):`SAVE[DNO]` 处理体
-//!    `0x44c45c` → `0x44d73d` 在预约时刻写 btype/strict/var/clen/ulen 并
-//!    取当前值压缩入表;`SAVE[FILE]`(`0x44cd5a..`)只写文件头 + 偏移表,
-//!    按 DNO 升序流出**预约时**的字节;预约表**不被 flush 清空**
-//!    (SAVEEND `0x44e1a0` 才清;语料 es_GSD 每次刷盘后显式 SAVEEND)。
-//!    本状态机同型:`reserve` 快照、`flush` 写盘不清、`save_end` 清。
-//! 3. `FILEACT`/SAVE 刷盘**默认可写**(2026-10-24 主人令;官方原版已备份
-//!    `save-backup-20261024/`);显式构造只读状态机(单测)才拒绝。
-//! 4. 事件是**事实记录**;SAVE/LOAD/SAVEEND 的语义经 `yu-rt` 的
-//!    `SaveHost` 同步契约(B1 裁 1-A/裁 2-A)进入本状态机,事件流里的
-//!    这三条不再重复消费(`apply_event` 只剩 FILEACT/SAVEINFO/FILEINFO)。
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -27,46 +9,38 @@ use yu_rt::value::{ElemType, Value, VarRef, VarSpace};
 use crate::error::{self, code};
 use crate::fs::{NativeSaveFs, SaveFsHandle};
 
-/// 一个存档槽文件(`save/*.sd`)的盘上事实。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotFile {
-    /// 文件名(save 根内相对;CP932 解码后)。
+   
     pub name: String,
-    /// 字节数。
+   
     pub size: u64,
-    /// 块数(容器头 `+0x08`)。
+   
     pub blocks: u32,
-    /// DNO → 块变量 id(`0 = 配置/多变量等非单变量块`)。
+   
     pub dnos: BTreeMap<u32, u16>,
 }
 
-/// 一次 `SAVE[DNO]` 预约(**值快照**,B1)。
-///
-/// 形态 = 官方预约表(`0x7fad1c`/`0x7fbe1c` 按 DNO 索引)的内核投影:
-/// 块类型 0 = 单变量(整组快照);块类型 2 = 多变量组(逐子块,顺序 =
-/// 工程变量表序)。同 DNO 重复预约:0.495/0.479 替换(REA `0x44c740`),
-/// 带 `MEM` 的表(0.481/0.494/0.500/0.555)错误返回 -1(DIV-RT-078)。
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReservedFact {
-    /// `DNO` 参数(1..=1024)。
+   
     pub dno: u32,
-    /// 块类型(0 = 单变量;2 = 多变量组;与容器头一致)。
+   
     pub btype: u8,
-    /// 块头目标变量 id(块类型 2 = 0,子块各带)。
+   
     pub var_id: u16,
-    /// 块类型 0 的单变量快照(整组;标量 = 单元素)。
+   
     pub snap: Option<VarSnapshot>,
-    /// 块类型 2 的子变量 `(var_id, 快照)`。
+   
     pub subs: Vec<(u16, VarSnapshot)>,
-    /// 块类型 1 的图层图像(`SAVE[ID]` 命令时刻像素)。
+   
     pub image: Option<yu_rt::event::CapturedImage>,
 }
 
-/// 从旧容器保留、写回时原样重放的一块。
 enum PreservedBlock {
-    /// 现代布局:`12 字节块头 + 压缩载荷` 原样字节。
+   
     Modern(Vec<u8>),
-    /// 旧式布局:`btype/strict/var` + 未压缩载荷。
+   
     Legacy {
         btype: u8,
         strict: u8,
@@ -75,103 +49,101 @@ enum PreservedBlock {
     },
 }
 
-/// 槽位表的确定性快照(诊断/用例摘要用;不含时间戳等易变事实)。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SaveSnapshot {
-    /// 盘上槽文件(按文件名排序)。
+   
     pub slots: Vec<SlotFile>,
-    /// 当前未刷盘的 SAVE 预约(按 DNO 排序)。
+   
     pub reservations: Vec<ReservedFact>,
-    /// 累计事件计数。
+   
     pub save_calls: u64,
     pub load_calls: u64,
     pub saveend_calls: u64,
     pub fileact_calls: u64,
 }
 
-/// 存档/文件域宿主状态。
 pub struct SaveState {
-    /// save 根(唯一的盘上事实来源与写盘根)。
+   
     root: PathBuf,
-    /// 文件系统端口(平台注入口;默认 [`NativeSaveFs`] = 旧 `std::fs` 行为)。
+   
     fs: SaveFsHandle,
-    /// 是否允许 SAVE 刷盘 / FILEACT 落盘(真值边界 3)。
+   
     writable: bool,
-    /// 盘上槽表(按文件名排序;`refresh_slots` 重建)。
+   
     slots: BTreeMap<String, SlotFile>,
-    /// 宿主注入的容器版本(官方 exe 的 LOAD 校验常量)。这是**写盘器常量**,
-    /// 不是工程 yscfg/引擎版本:实测 0.495→`0x1E0`、0.479→`0x138`、
-    /// 0.466→`0x0C0`、0.481→`0x1E1`。官方引擎 LOAD 精确比对它,不等即报
-    /// 「セーブデータのバージョンが異なります」(yse 108040),所以写盘必须
-    /// 用它;盘上只有本引擎旧产物时也要以它纠正
-    /// (见 `docs/divergences/DIV-RT-058-save-container-version.md`)。
+   
+   
+   
+   
+   
+   
     container_version: Option<u32>,
-    /// 从未刷新的盘上槽文件学到的容器版本(无官方 exe 可探测时的证据)。
+   
     learned_version: Option<u32>,
-    /// 盘上学到的容器布局(结构裁决;0.263 系统存档 = Legacy 记录表)。
-    /// 写盘必须沿用同一布局:0.263 官方 LOAD 不认识现代 0x400 偏移表,
-    /// 内核也不该把系统的 gsd/kidoku/seld 改写成另一种结构。
+   
+   
+   
     learned_layout: Option<yu_format::yssd::YssdLayout>,
-    /// 宿主显式注入的布局覆盖(无盘上样本时使用)。
+   
     container_layout: Option<yu_format::yssd::YssdLayout>,
-    /// 从同目录**官方存档**的图像块学到的描述符布局(A + w/h 偏移)。
-    ///
-    /// 容器版本 0xC0 横跨 0.2xx 与 0.45x 两代,图像布局并不随容器版本
-    /// 唯一确定(0.289 官方 = A=0x2B0/+0x258;0.466 = A=0x5F0/+0x68)。
-    /// 因此以盘上官方产物为准,学习优先于 `profile_for` 的静态表。
+   
+   
+   
+   
+   
     learned_image_layout: Option<crate::image_block::Layout>,
-    /// 从同目录存档学到的 btype 0 `var_id` 策略(官方 0.289/0.290 = 0)。
+   
     learned_btype0_var_id: Option<crate::profile::Btype0VarId>,
-    /// 块载荷压缩层:从盘上 `.sd` 学到的值(0.495 SDK = zlib;0.481 商业包
-    /// 随包带 `YSSnp.dll` = Snappy)。`None` = 还没见过存档 ⇒ 写 zlib。
+   
+   
     block_codec: Option<yu_format::yssd::BlockCodec>,
-    /// 图像块布局覆盖:v555 与 0.495 共用容器 `0x1E0`,但描述符分别为
-    /// A=1680/+0x88 与 A=1600/+0x78;由引擎按 `SemanticProfile` 注入。
+   
+   
     image_layout_override: Option<crate::image_block::Layout>,
-    /// 带 `MEM` 的 SAVE 表在同一写盘窗口内重复预约 DNO 是否报错。
-    ///
-    /// 官方 `SAVE 0x44b874:155`(v555)/`0x44dc19`(0.481)等:预约前查
-    /// `DAT_0086a13c[DNO] != 0` 即错误返回 -1,不存在“同 DNO 覆盖”;
-    /// 0.495/0.479 仍是既有替换语义。由引擎按
-    /// `SemanticProfile::save_mem_pack` 注入。
+   
+   
+   
+   
+   
+   
     duplicate_dno_error: bool,
-    /// 未刷盘预约(DNO → 快照)。旧版同 DNO 覆盖;带 `MEM` 的表由
-    /// `duplicate_dno_error` 在预约入口拒绝重复(DIV-RT-078)。
+   
+   
     reservations: BTreeMap<u32, ReservedFact>,
-    /// 当前写盘窗口已暂存的 DNO(官方 `DAT_0086a13c` 的占用表)。
-    ///
-    /// 每次成功序列化(`SAVE[FILE]`/`SAVE[MEM]`)后清零,对应官方
-    /// `FUN_00469ac0(-1)` 释放全部块缓冲;重复预约只在同一窗口内成立。
-    /// 包含 `SAVE[MEM=99999]` 立即占用的 DNO=1024。
+   
+   
+   
+   
+   
     staged_dnos: BTreeSet<u32>,
-    /// 当前窗口由**普通 SAVE 预约**暂存的 DNO(不含内存包)。
-    ///
-    /// 用于区分“普通 1024 先、包后到”与已刷盘旧预约:前者包覆盖时
-    /// 需要留痕,后者只是更新盘上已有块。
+   
+   
+   
+   
     staged_blocks: BTreeSet<u32>,
-    /// `SAVE[MEM=n]` 的内存存档槽(n → 容器字节)。
-    ///
-    /// v555 处理体(`0x44b874`):`SAVE[MEM=n]` 把当前预约表按与
-    /// `SAVE[FILE]` **相同的 YSSD 容器**序列化到 `DAT_008670c0[n]`,
-    /// 容量 `DAT_008678a0[n]`;`LOAD[MEM=n]` 从同一槽读(读偏移
-    /// `DAT_00868860[n]`)。槽号是脚本表达式,实测覆盖 `0..=90000+`
-    /// (<v555-pc> `SAVE[MEM=@base+90000]`),所以用稀疏表,不设人为上限。
-    ///
-    /// `MEM=99999` 是独立分支(`FUN_0044d7a8`:把 0..499 号槽打包到
-    /// `DAT_0086a03c`),不是普通槽;本状态机不把它塞进本表。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     mem_slots: BTreeMap<u32, Vec<u8>>,
-    /// `SAVE[MEM=99999]` 的打包结果(官方 `DAT_0086a03c`)。
-    ///
-    /// 格式(REA `0x44d7a8`):**完整 YSSD 块体** = 12 字节头
-    /// `0,1,0u16,u32 打包总长,u32 解包总长` + 500 条
-    /// `u32 原始长 | u32 压缩长 | 压缩数据`。这 12 字节头就是外层
-    /// DNO=1024 块头,写盘时直接 `set_block(1024, 本缓冲)`;读侧
-    /// `FUN_004453f4` 先读同一 12 字节块头,再读 500 条槽记录。
+   
+   
+   
+   
+   
+   
+   
     packed_mem: Option<Vec<u8>>,
-    /// `pack_mem()` 之后等待下一次 `SAVE[FILE]` 写入 DNO=1024;写盘成功后
-    /// 消费。系统存档(gsd/config/...)不调用 `MEM=99999`,因此不会带该块。
+   
+   
     mem_pack_pending: bool,
-    /// 诊断(容量上限 [`MAX_DIAGS`],超限丢最旧并记账)。
+   
     diags: std::collections::VecDeque<Diag>,
     diags_dropped: u64,
     save_calls: u64,
@@ -180,23 +152,10 @@ pub struct SaveState {
     fileact_calls: u64,
 }
 
-/// 诊断上限(与 `Engine` 侧 sound 诊断同量级)。
 pub const MAX_DIAGS: usize = 8192;
 
-/// 单个 `SAVE[MEM]` 内存槽容器的原始长度上限。
-///
-/// `LOAD[FILE DNO=1024]` 会按 500 个槽头声明的 `raw_len` 逐个解压;伪造存档
-/// 可把放大倍数拉到 ×500。正常槽是完整 YSSD 容器(样本最大 1 MB 级),
-/// 64 MiB 足够且能挡住 OOM。
 pub const MAX_MEM_SLOT_BYTES: u32 = 64 * 1024 * 1024;
 
-/// save 根的「脚本可见投影」:CP932 编码(不可表示字符→`?`)再解码回
-/// `String`。
-///
-/// 宿主把 `$_SAVE_PATH` 注入脚本时用的是 `Codec::encode_lossy`
-/// (`yu-engine::host_paths::script_text_bytes` 同口径);脚本再把这个
-/// 前缀拼上文件名交给 `FILEACT`。含中文/韩文的工程根在投影里变成 `?`,
-/// 与真实 Unicode 根不相等,必须先按投影匹配、再把相对部分接回真实根。
 fn has_absolute_root(path: &Path) -> bool {
     path.is_absolute()
         || ["save:/", "sdmc:/", "romfs:/"]
@@ -215,16 +174,16 @@ fn script_visible_root(root: &Path) -> PathBuf {
 }
 
 impl SaveState {
-    /// 构造。`writable = false` 时 FILEACT 的删除/复制被拒绝并挂号。
-    ///
-    /// 文件系统走平台原生实现（桌面 / Android 均有真实文件系统，行为与
-    /// 旧直连 `std::fs` 逐字节一致）；无文件系统的宿主用
-    /// [`Self::with_fs`] 注入自己的端口。
+   
+   
+   
+   
+   
     pub fn new(root: impl Into<PathBuf>, writable: bool) -> Self {
         Self::with_fs(root, writable, SaveFsHandle::new(NativeSaveFs))
     }
 
-    /// 构造并注入文件系统端口（跨平台注入口）。
+   
     pub fn with_fs(root: impl Into<PathBuf>, writable: bool, fs: SaveFsHandle) -> Self {
         Self {
             root: root.into(),
@@ -255,45 +214,45 @@ impl SaveState {
         }
     }
 
-    /// 文件系统端口句柄（宿主诊断/复用）。
+   
     pub fn fs(&self) -> &SaveFsHandle {
         &self.fs
     }
 
-    /// save 根。
+   
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// FILEACT 是否允许落盘。
+   
     pub fn writable(&self) -> bool {
         self.writable
     }
 
-    /// 当前盘上槽表(`refresh_slots` 的缓存视图)。
+   
     pub fn slots(&self) -> impl Iterator<Item = &SlotFile> {
         self.slots.values()
     }
 
-    /// 当前未刷盘预约数。
+   
     pub fn reservations_len(&self) -> usize {
         self.reservations.len()
     }
 
-    /// 当前内存存档槽数(`SAVE[MEM]` 写入后保留;`SAVEEND` 不清它们,
-    /// 官方 `SAVEEND` 只清预约表)。
+   
+   
     #[must_use]
     pub fn mem_slots_len(&self) -> usize {
         self.mem_slots.len()
     }
 
-    /// 一个内存存档槽的原始容器字节。
+   
     #[must_use]
     pub fn mem_slot(&self, slot: u32) -> Option<&[u8]> {
         self.mem_slots.get(&slot).map(Vec::as_slice)
     }
 
-    /// 确定性快照(用例摘要/诊断)。
+   
     #[must_use]
     pub fn snapshot(&self) -> SaveSnapshot {
         SaveSnapshot {
@@ -306,12 +265,12 @@ impl SaveState {
         }
     }
 
-    /// 取走诊断(最旧在前;调用方负责消费)。
+   
     pub fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags).into_iter().collect()
     }
 
-    /// 累计被丢弃的诊断数(超限记账)。
+   
     pub fn diags_dropped(&self) -> u64 {
         self.diags_dropped
     }
@@ -324,23 +283,23 @@ impl SaveState {
         self.diags.push_back(diag);
     }
 
-    /// 重新扫描 save 根,重建盘上槽表。每个 `.sd` 只读头部与偏移表
-    /// (不逐块解压;大存档也不贵)。解析失败的文件挂号并跳过,
-    /// 不影响其余槽。
+   
+   
+   
     pub fn refresh_slots(&mut self) {
         self.slots.clear();
         let Ok(entries) = self.fs.list(&self.root) else {
             return;
         };
-        // 盘上容器版本样本(名字 + 版本);循环后统一选举,见 `elect_version`。
+       
         let mut versions: Vec<(String, u32)> = Vec::new();
-        // 盘上布局:同目录只该有一种;若混入了本引擎早先写错的现代容器,
-        // 以旧式(Legacy)为准 —— 能写出 Legacy 的目录说明官方引擎是旧式,
-        // 现代文件反而是本引擎的旧产物。
+       
+       
+       
         let mut saw_legacy = false;
         let mut saw_modern = false;
         for entry in entries {
-            // 与旧 `path.extension() == Some("sd")` 同口径（大小写敏感）。
+           
             if entry.is_dir || !entry.name.ends_with(".sd") {
                 continue;
             }
@@ -360,8 +319,8 @@ impl SaveState {
                         yu_format::yssd::YssdLayout::Legacy => saw_legacy = true,
                         yu_format::yssd::YssdLayout::Modern => saw_modern = true,
                     }
-                    // 压缩层同样只学一次:取**第一条能判定**的单层块
-                    // (`btype 2` 的外层裸流与 `DNO=1024` 嵌套槽判不了,跳过)。
+                   
+                   
                     if self.block_codec.is_none() {
                         self.block_codec = save
                             .entries
@@ -372,15 +331,15 @@ impl SaveState {
                     let mut saw_btype0 = false;
                     let mut nonzero_var = false;
                     for entry in &save.entries {
-                        // 配置/多变量块没有单一目标变量 ⇒ 记 0。
+                       
                         let var = if entry.btype == 0 { entry.var_id } else { 0 };
                         dnos.insert(entry.dno, var);
                         if entry.btype == 0 {
                             saw_btype0 = true;
                             nonzero_var |= entry.var_id != 0;
                         }
-                        // 图像块布局从**官方产物**学:容器 0xC0 横跨两代,
-                        // 静态表不足以唯一确定(0.289 = A0x2B0,0.466 = A0x5F0)。
+                       
+                       
                         if entry.btype == 1 && self.learned_image_layout.is_none() {
                             if let Ok(raw) = entry.decompress(name.as_bytes()) {
                                 if let Some(layout) = crate::image_block::detect_layout(&raw) {
@@ -419,9 +378,9 @@ impl SaveState {
                 }
             }
         }
-        // 盘上没有任何可解析的 `.sd`(或目录暂时不可读)⇒ 保留旧学习值;
-        // 有样本则重算(混合目录里本引擎旧产物可能污染多数票,选举规则
-        // 见 [`elect_version`])。
+       
+       
+       
         if !versions.is_empty() {
             self.learned_version = elect_version(&versions);
         }
@@ -432,8 +391,8 @@ impl SaveState {
         }
     }
 
-    /// 消费一条域事件(`Vm::emit` 在**命令时刻**同步喂入;
-    /// 只关心 `Domain::Save | Domain::File`)。参数名经工程 `yscm` 取。
+   
+   
     pub fn apply_event(&mut self, ev: &VmEvent, yscm: &YscmTable) {
         let VmEvent::DomainCall {
             frame,
@@ -455,27 +414,27 @@ impl SaveState {
         let command = name.as_str();
         match command {
             "SAVE" | "LOAD" | "SAVEEND" => {
-                // B1:这三条经 `SaveHost` 同步契约处理(预约/刷盘/拉取都在
-                // 命令时刻),事件流里不再重复消费(计数走同步路径)。
+               
+               
             }
             "FILEACT" => {
                 self.fileact_calls += 1;
                 self.apply_fileact(*frame, &args);
             }
             "SAVEINFO" => {
-                // 官方 no-op(REA `0x44e1c8`:守卫后 `xor eax,eax;
-                // pop ecx; ret`;不读参数/不写 LET)。VM 已按 `Noop` 分派,
-                // 不会再把 SAVEINFO 送进存档域;这里保留空分支兼容旧事件流,
-                // 不再产生「未取证」误报。
+               
+               
+               
+               
             }
             "FILEINFO" => {
-                // 查询**已全部由内核实现**(`op_fileinfo`):`EXIST` 走封包/散盘
-                // 四策略(REA 0x44286c→0x44316c),`SIZE` 走 `FindFirstFileA`
-                // (0x443572),`RELATION` 走 `FindExecutableA`(0x4429e6)。
-                // 内核自己会为真正未实现的支(如 `FOLDER`)发带位置的诊断,
-                // 宿主这里**不得**再对每条事件无条件报「SIZE/RELATION 未实现」
-                // —— 那会产出与事实相反的误报(演出1 实测 626 条)。
-                // 事件仍计入域计数,供诊断面板观察调用量。
+               
+               
+               
+               
+               
+               
+               
             }
             other => {
                 self.push_diag(error::at_command(
@@ -490,12 +449,12 @@ impl SaveState {
         }
     }
 
-    // ---------------------------------------------------- 同步契约(B1)
+   
 
-    /// `SAVE[DNO=n SET=@x]`:预约一块(块类型 0),**快照当前值**
-    /// (REA `0x44d73d`)。同 DNO 语义分代:0.495/0.479 替换(`0x44c740`),
-    /// 带 `MEM` 的表(0.481/0.494/0.500/0.555)直接错误 -1
-    /// (`0x44b874:155`,DIV-RT-078)。
+   
+   
+   
+   
     pub fn reserve(&mut self, dno: u32, var: VarRef, snap: &VarSnapshot) -> Result<(), Diag> {
         self.save_calls += 1;
         self.check_reservable_dno(dno)?;
@@ -515,8 +474,8 @@ impl SaveState {
         Ok(())
     }
 
-    /// `SAVE[DNO=n G_<族><组>=1]`:预约一块(块类型 2),逐子块快照
-    /// (REA `0x44ca8a..0x44cc57`;顺序 = 工程变量表序)。
+   
+   
     pub fn reserve_group(
         &mut self,
         dno: u32,
@@ -542,8 +501,8 @@ impl SaveState {
         Ok(())
     }
 
-    /// `SAVE[DNO=n ID=图层]`:预约一块(块类型 1),内容 = 命令时刻图层
-    /// 表面像素(`image_block::encode` 组装段长表 + 两段)。
+   
+   
     pub fn reserve_image(
         &mut self,
         dno: u32,
@@ -580,13 +539,13 @@ impl SaveState {
         Ok(())
     }
 
-    /// 当前写盘将采用的存档容器版本(宿主注入优先,其次盘上学到的)。
+   
     #[must_use]
     pub fn container_version(&self) -> Option<u32> {
         self.container_version.or(self.learned_version)
     }
 
-    /// 当前写盘将采用的容器布局(宿主注入优先,其次盘上学到的;缺省现代)。
+   
     #[must_use]
     pub fn container_layout(&self) -> yu_format::yssd::YssdLayout {
         self.container_layout
@@ -594,11 +553,11 @@ impl SaveState {
             .unwrap_or(yu_format::yssd::YssdLayout::Modern)
     }
 
-    /// 当前布局允许的 `SAVE/LOAD` DNO 上限。
-    ///
-    /// 现代块表是 `1..=1024`(0.495 手册值域);旧式记录表没有偏移表,
-    /// 官方 0.263 的存档界面实际使用 1301..1307 / 2010 号元数据块
-    /// (`es_select.yst` / `es_saveload.yst` 实测),因此不设人为上限。
+   
+   
+   
+   
+   
     #[must_use]
     pub fn dno_limit(&self) -> u32 {
         match self.container_layout() {
@@ -607,16 +566,16 @@ impl SaveState {
         }
     }
 
-    /// 宿主显式指定容器布局(无盘上样本时的fallback;有样本时以盘上为准)。
+   
     pub fn set_container_layout(&mut self, layout: yu_format::yssd::YssdLayout) {
         self.container_layout = Some(layout);
     }
 
-    /// 本次写盘采用的图像块描述符布局。
-    ///
-    /// 优先级:宿主显式覆盖(v555 语义)→ 同目录官方存档学到的布局 →
-    /// `profile_for(容器版本)` 静态表。容器版本 0xC0 横跨 0.2xx/0.45x
-    /// 两代图像布局,静态表只能fallback,盘上官方产物才是事实。
+   
+   
+   
+   
+   
     #[must_use]
     pub fn effective_image_layout(&self, version: u32) -> Option<crate::image_block::Layout> {
         self.image_layout_override
@@ -624,57 +583,57 @@ impl SaveState {
             .or_else(|| crate::image_block::layout_for_container_version(version))
     }
 
-    /// 宿主注入**官方引擎的写盘容器版本**(官方 exe LOAD 校验常量)。
-    ///
-    /// 这是写盘器常量,不是工程 yscfg/引擎版本(0.495 工程 yscfg 是
-    /// `0x1EF`,但官方 0.495 写/读的容器版本是 `0x1E0`)。官方 LOAD 精确
-    /// 比对它,因此它优先于盘上学到的值:混合目录(本引擎旧产物 + 官方
-    /// 存档)里只有它保证官方读得动。
+   
+   
+   
+   
+   
+   
     pub fn set_container_version(&mut self, version: u32) {
         self.container_version = Some(version);
     }
 
-    /// 盘上学到的块压缩层(`None` = 还没见过存档,写盘按 zlib)。
+   
     #[must_use]
     pub fn block_codec(&self) -> Option<yu_format::yssd::BlockCodec> {
         self.block_codec
     }
 
-    /// 宿主显式指定块压缩层(引擎代号信号:随包带 `YSSnp.dll` = Snappy)。
-    ///
-    /// 优先于「从盘上存档学到的」:混合目录(本引擎早先写出的是 zlib、官方
-    /// 存档是 Snappy)里以引擎代号为准,才不会再写出下一代不认的块。
+   
+   
+   
+   
     pub fn set_block_codec(&mut self, codec: yu_format::yssd::BlockCodec) {
         self.block_codec = Some(codec);
     }
 
-    /// 覆盖图像块描述符布局。`None` = 继续按容器版本档案选。
-    ///
-    /// v555 与 0.495 共用容器 `0x1E0`;写侧只有语义层知道当前是 v555,
-    /// 因此由引擎在装配时注入 `LAYOUT_V555`。
+   
+   
+   
+   
     pub fn set_image_layout_override(&mut self, layout: Option<crate::image_block::Layout>) {
         self.image_layout_override = layout;
     }
 
-    /// 声明 v555 的「同一写盘窗口重复预约 DNO = 错误」语义。
-    ///
-    /// 证据:v555 `SAVE 0x44b874:155` 在写块前查 `DAT_0086a13c[DNO]` 非零
-    /// 即 `FUN_0046c040` + 返回 -1;整个处理体没有 1024 特例。0.495 及更早
-    /// 保持既有「同 DNO 替换」(`DIV-RT-042`/`0x44c740`)。
+   
+   
+   
+   
+   
     pub fn set_duplicate_dno_error(&mut self, reject: bool) {
         self.duplicate_dno_error = reject;
     }
 
-    /// 预约 DNO 的统一校验。
-    ///
-    /// 下界交给 VM(`FILE` 1 基、`MEM` 0 基);宿主接受 0..=1024,避免
-    /// `SAVE[MEM=n DNO=0]` 被宿主误判致命。
-    ///
-    /// **1024 不是保留号**:带 `MEM` 的 SAVE 处理体对普通
-    /// `SAVE[DNO=1024 SET=…]` 与其它 DNO 同路(证据:全函数无 0x400
-    /// 比较);`SAVE[MEM=99999]` 的包由 `pack_mem()` 直接写 DNO=1024
-    /// 块缓冲。普通块重复预约由 [`Self::set_duplicate_dno_error`] 拒绝;
-    /// 包与普通 1024 相遇时包覆盖(官方不查重复)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     fn check_reservable_dno(&self, dno: u32) -> Result<(), Diag> {
         let limit = self.dno_limit();
         if dno > limit {
@@ -695,15 +654,15 @@ impl SaveState {
         Ok(())
     }
 
-    /// `SAVE[FILE="x"]`:刷盘。按 DNO 升序流出**预约时**的快照
-    /// (REA `0x44cd5a..0x44ceab`:写头/偏移表 + 逐块写;预约表不清)。
-    ///
-    /// 容器版本优先级(2026-11-15 修正):
-    /// 1. 宿主注入的官方 exe 校验常量([`Self::set_container_version`]);
-    /// 2. 同目录 `.sd` 学到的版本(官方存档是盘上事实);
-    /// 3. 目标文件自己的版本(读改写兼容);
-    /// 4. 按压缩层的现代默认([`yu_format::yssd::BlockCodec::default_container_version`]),
-    ///    并记一条 verbose 诊断(这是fallback,不是取证)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn flush(&mut self, file: &str) -> Result<(), Diag> {
         if !self.writable {
             return Err(error::recoverable(
@@ -719,9 +678,9 @@ impl SaveState {
             .and_then(|head| container_version_of(&head));
         let mut image_layout_diags: Vec<Diag> = Vec::new();
         let source = format!("SAVE[FILE={file}]");
-        // `SAVE[MEM=99999]` 预处理过的 500 槽内存包:紧接的文件存档把它
-        // 原样写成 DNO=1024 块体(官方 `FUN_0044d7a8` 的 12 字节块头 +
-        // 500 条槽记录)。系统存档不调用 MEM=99999,因此没有该块。
+       
+       
+       
         let mem_pack_block = if self.mem_pack_pending {
             self.packed_mem.clone()
         } else {
@@ -729,8 +688,8 @@ impl SaveState {
         };
         let had_pack = mem_pack_block.is_some();
         if had_pack && !Self::is_player_save_name(file) {
-            // 官方消费时机仍按「下一次 SAVE[FILE]」建模(DIV-RT-075 §5);
-            // 系统存档先到时显式留痕,便于实机发现包写错文件。
+           
+           
             image_layout_diags.push(error::verbose(
                 code::CONTAINER,
                 format!(
@@ -739,8 +698,8 @@ impl SaveState {
                 ),
             ));
         }
-        // 旧容器读/解析失败只挂号并走“从零重建”(保持既有可玩性);
-        // 只有 NotFound 才是真正的空表。
+       
+       
         let (target_layout, preserved) = match self.existing_blocks(&path) {
             Ok(preserved) => preserved,
             Err(d) => {
@@ -757,24 +716,24 @@ impl SaveState {
             mem_pack_block,
         )?;
         self.fs.write(&path, &bytes).map_err(|e| {
-            // 诊断必须带**解析后的绝对路径**:只报 `config.sd` 时「写到哪、
-            // 目录存不存在、是否被别的进程占着」全都看不出来(实测
-            // `os error 5` 就是靠这条路径定位的)。
+           
+           
+           
             error::recoverable(
                 code::FILE_WRITE,
                 format!("SAVE[FILE={file}] write failed: {e} (target {})", path.display()),
             )
         })?;
         if had_pack {
-            // 官方 `FUN_00469ac0(-1)` 序列化后释放块缓冲,包也不复存在。
+           
             self.mem_pack_pending = false;
             self.packed_mem = None;
         }
-        // 官方 `FUN_00469ac0(-1)`:写完文件后释放全部块缓冲/占用表,
-        // 下一窗口的同 DNO 预约重新从零开始。这里必须连 reservations
-        // 一起清:块快照是**本次写盘窗口**的数据,留着会泄漏到下一个
-        // SAVE[FILE](实测主存档的 DNO=5 全局块被写进 kidoku.sd,官方
-        // LOAD 时维数不符)。
+       
+       
+       
+       
+       
         self.reservations.clear();
         self.staged_dnos.clear();
         self.staged_blocks.clear();
@@ -785,18 +744,18 @@ impl SaveState {
         Ok(())
     }
 
-    /// `SAVE[MEM=n]`:把当前预约表序列化到内存槽(REA 555 `0x44b874`
-    /// 的 MEM 分支;容器与 `SAVE[FILE]` 完全同型)。
-    ///
-    /// 与 [`Self::flush`] 的差别只有目标:不写盘、不刷新盘上槽表,也**不**
-    /// 受 `writable` 限制(那是对游戏目录的写保护,不是运行期内存状态)。
-    /// 预约表同样不清(官方 `SAVEEND` 才清)。
+   
+   
+   
+   
+   
+   
     pub fn save_mem(&mut self, slot: u32) -> Result<(), Diag> {
         let mut diags = Vec::new();
         let (target_layout, preserved) = (None, BTreeMap::new());
-        // 官方 MEM 分支序列化的是当前块缓冲,`SAVE[MEM=99999]` 的包
-        // 已经暂存在 DNO=1024 缓冲里,因此内存槽容器也带该块;序列化
-        // 后 `FUN_00469ac0(-1)` 清全部缓冲,包不再等下一次文件存档。
+       
+       
+       
         let mem_pack_block = if self.mem_pack_pending {
             self.packed_mem.clone()
         } else {
@@ -813,13 +772,13 @@ impl SaveState {
         )?;
         self.mem_slots.insert(slot, bytes);
         if had_pack {
-            // 官方 `FUN_00469ac0(-1)` 序列化后释放块缓冲,包也不复存在。
+           
             self.mem_pack_pending = false;
             self.packed_mem = None;
         }
-        // `SAVE[MEM=n]` 与 `SAVE[FILE]` 共用块缓冲;官方处理体返回前也调
-        // `FUN_00469ac0(-1)`(0x44b874 MEM 分支),块快照/占用表同样清零;
-        // 否则下一次 SAVE[FILE] 会把本次内存存档的块一起写进文件。
+       
+       
+       
         self.reservations.clear();
         self.staged_dnos.clear();
         self.staged_blocks.clear();
@@ -829,24 +788,24 @@ impl SaveState {
         Ok(())
     }
 
-    /// `SAVE[MEM=99999]`:把 0..499 号内存槽打包成官方 `DAT_0086a03c` 形态。
-    ///
-    /// 证据(REA 555 `0x44d7a8`):
-    /// - 12 字节头:`0` / `1` / `u16 0` / `u32 packed_total` /
-    ///   `u32 unpacked_total`;
-    /// - 每槽 `u32 raw_len | u32 comp_len | comp`;空槽 raw/comp 均为 0、
-    ///   不写数据;
-    /// - `packed_total = Σ(8 + comp_len)`,`unpacked_total = Σ(8 + raw_len)`
-    ///   (均不含 12 字节头);
-    /// - 压缩分支由 `DAT_00872164` 选:0 → `compress2(level=1)`(zlib),
-    ///   非 0 → `YSSnp_Compress`。555 构建全量反编译只有读点、没有写点
-    ///   (BSS 初值 0);0.481/0.500 官方存档的包槽首字节仍是 `78 01`。
-    ///   没有证据表明运行期会进入 Snappy 分支,故按 zlib level 1 对齐
-    ///   (`aligned-stub`),不跟随存档容器的 Snappy 层。
-    ///
-    /// 产物是**完整 YSSD 块体**(12 字节块头 + 500 条槽记录),立即作为
-    /// DNO=1024 暂存块;下一次 `SAVE[FILE]` 或 `SAVE[MEM=n]` 序列化块表
-    /// 时写出,成功后清除缓冲(官方 `FUN_00469ac0(-1)`)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn pack_mem(&mut self) -> Result<(), Diag> {
         let mut body = Vec::new();
         let mut packed_total: u32 = 0;
@@ -859,8 +818,8 @@ impl SaveState {
                     format!("SAVE[MEM=99999]: slot {slot} length {} exceeds u32", raw.len()),
                 )
             })?;
-            // 空槽官方写 0/0(不调用压缩器):`sStack_1c` 在 0 长时为 0,
-            // 且只有 raw_len > 0 才写压缩数据。
+           
+           
             let compressed = if raw.is_empty() {
                 Vec::new()
             } else {
@@ -895,10 +854,10 @@ impl SaveState {
         out.extend_from_slice(&body);
         self.packed_mem = Some(out);
         self.mem_pack_pending = true;
-        // 官方 `FUN_0044d82c` 把包直接写进块缓冲 `DAT_0086a03c`
-        // = 块指针数组(基址 `0x86903c`)的 DNO=1024 项(`0x86a03c`),即**立即暂存** DNO=1024;同窗口已有的
-        // 普通 1024 预约被覆盖(官方不查重复),包后普通 1024 再预约则
-        // 命中重复检查(0x44b874:155)。
+       
+       
+       
+       
         if self.staged_blocks.remove(&1024) {
             self.push_diag(error::verbose(
                 code::CONTAINER,
@@ -907,30 +866,30 @@ impl SaveState {
                     .to_string(),
             ));
         }
-        // 旧窗口残留的 1024 预约也一并丢弃:包会覆盖盘上该块。
+       
         self.reservations.remove(&1024);
         self.staged_dnos.insert(1024);
         Ok(())
     }
 
-    /// 上次 `SAVE[MEM=99999]` 的打包缓冲(官方 `DAT_0086a03c` 形态)。
+   
     #[must_use]
     pub fn packed_mem(&self) -> Option<&[u8]> {
         self.packed_mem.as_deref()
     }
 
-    /// `LOAD[FILE DNO=1024]`:读取官方 500 槽内存打包块。
-    ///
-    /// 证据(v555 `0x4447c8` → `FUN_004453f4`):
-    /// - 文件仍是 YSSD 容器;块头 12 字节 = `btype=0 strict=1 var=0
-    ///   clen packed_total ulen unpacked_total`,**块载荷**是 500 条
-    ///   `u32 raw_len | u32 comp_len | comp_len 字节 zlib`,载荷里**没有**
-    ///   第二份 12 字节头;
-    /// - `raw_len == 0` 是空槽(官方同时写 `comp_len=0`);
-    /// - 读入后填 `DAT_008670c0[0..500]`,脚本侧 `LET` 不参与。
-    ///
-    /// 当前只按 `DAT_00872164 == 0`(zlib)分支实现;该全局在 555 构建里
-    /// 是 BSS 0,未发现写点。文件或块缺失报 recoverable,由 VM 继续。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn load_mem_pack(&mut self, file: &str) -> Result<(), Diag> {
         self.load_calls += 1;
         let path = self.confined_path(file)?;
@@ -1031,22 +990,22 @@ impl SaveState {
                 ),
             ));
         }
-        // 官方包固定覆盖 0..499;更高号稀疏槽(<v555-pc> 90000+ 族)保留。
+       
         self.mem_slots.retain(|slot, _| *slot >= 500);
         self.mem_slots.extend(slots);
         Ok(())
     }
 
-    /// 读取目标文件已有的块体(`dno -> 保留块`),并带回容器布局。
-    ///
-    /// 官方 `SAVE[FILE]` 是**更新已有容器**:本次未预约的旧块仍然写回。
-    /// 证据:`es_textkidoku.yst` 的 `INFO.SAVE` 只预约 1001..1004,
-    /// 但官方 `kidoku.sd` 仍有 `DNO=4`(上次阅读位置);若从零重建,
-    /// 官方读档在 `es_textkidoku.yst:477` 报 `LOAD[DNO]` 不存在。
-    ///
-    /// 只有目标文件**不存在**才静默返回空表;读/解析失败返回诊断,由调用方
-    /// 挂号后走“从零重建”。不把失败升级成 SAVE 失败——旧档格式不合时
-    /// 让游戏继续能存(代价是旧块不保留),可玩性优先。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     fn existing_blocks(
         &self,
         path: &Path,
@@ -1080,7 +1039,7 @@ impl SaveState {
             .iter()
             .map(|entry| {
                 let block = match &entry.raw {
-                    // 旧式记录:载荷未压缩,原样保留(btype/strict/var 也照抄)。
+                   
                     Some(raw) => PreservedBlock::Legacy {
                         btype: entry.btype,
                         strict: entry.strict,
@@ -1108,20 +1067,20 @@ impl SaveState {
         Ok((Some(save.layout), blocks))
     }
 
-    /// 玩家存档文件名(`save*.sd`)判定,只用于 `MEM=99999` 消费时机留痕。
+   
     fn is_player_save_name(file: &str) -> bool {
         let stem = file.strip_suffix(".sd").unwrap_or(file);
         stem.to_ascii_lowercase().starts_with("save")
     }
 
-    /// 按预约表构造 YSSD 容器(文件存档与内存槽共用同一序列化)。
-    ///
-    /// 版本选择:宿主注入常量 → 盘上学到的版本 → 目标文件版本 →
-    /// 压缩层默认(最后一级留 verbose 诊断,标明是fallback不是取证)。
-    ///
-    /// 图像块布局/var_id policy来自 [`crate::profile`](版本档案表);未知版本
-    /// 跳过图像块并通过 `diags` 返回挂号,**变量块照常序列化**。诊断由
-    /// 调用方在目标落定后统一 `push_diag`,保持与旧 `flush` 相同的时序。
+   
+   
+   
+   
+   
+   
+   
+   
     fn build_container(
         &mut self,
         target_layout: Option<yu_format::yssd::YssdLayout>,
@@ -1166,23 +1125,23 @@ impl SaveState {
             );
         }
         let mut writer = yu_format::yssd::YssdWriter::new(version);
-        // 压缩层沿用同目录存档(0.495 = zlib;0.481 商业包 = Snappy);
-        // 还没见过任何存档时用 zlib,与 0.495 官方产物逐字节一致。
-        // 版本相关写盘策略的**唯一来源**是 `profile` 表:
-        // 图像块布局(0.479 = A1536/w·h@+0x70;0.474/0.495/0.481 系 =
-        // A1600/w·h@+0x78)与块类型 0 的 var_id policy。官方 0.479 LOAD 会
-        // 硬校验 A==0x600,写错布局的缩略图会让整份存档被拒收。
-        // 未取证版本不猜:跳过图像块并挂号,变量块照常落盘。
+       
+       
+       
+       
+       
+       
+       
         let save_profile = crate::profile::profile_for(version);
-        // v555 与 0.495 共用 `0x1E0`,语义层可覆盖为 A=1680/+0x88;
-        // 其余版本继续按容器版本档案(0.479=A1536,0.495/0.481=A1600)。
-        // 优先级只维护在 `effective_image_layout` 一处。
+       
+       
+       
         let image_layout = self.effective_image_layout(version);
         let btype0_var_id = self
             .learned_btype0_var_id
             .or_else(|| save_profile.map(|p| p.btype0_var_id));
-        // 先放旧块,预约块随后覆盖同 DNO;这是官方 `SAVE[FILE]` 的更新语义。
-        // 旧块体按值移动,不再逐块 clone,大存档重写少一轮整块拷贝。
+       
+       
         for (dno, block) in preserved {
             match block {
                 PreservedBlock::Modern(body) => writer.set_block(dno, body),
@@ -1199,10 +1158,10 @@ impl SaveState {
                 0 => {
                     let Some(snap) = &fact.snap else { continue };
                     let payload = snapshot_payload(snap)?;
-                    // 块类型 0 的 var_id 按版本档案:0.479 官方写 0,
-                    // 0.495 系写实际变量 id(真实存档逐块对照)。
-                    // LOAD 不消费该字段,但对齐后与官方产物同形。
-                    // 未取证版本保守写实际 id(不丢信息,官方 LOAD 仍忽略)。
+                   
+                   
+                   
+                   
                     let var_id = match btype0_var_id {
                         Some(crate::profile::Btype0VarId::Zero) => 0,
                         _ => fact.var_id,
@@ -1250,8 +1209,8 @@ impl SaveState {
                         continue;
                     };
                     let raw = crate::image_block::encode(image, layout);
-                    // v555 缩略图块固定 zlib level 9(`78 da`),与容器
-                    // 变量块的 Snappy 层相互独立;官方样本逐字节验证。
+                   
+                   
                     let body = if layout.is_v555() {
                         yu_format::yssd::encode_block_body_zlib9(1, 1, 0, &raw)
                     } else {
@@ -1273,12 +1232,12 @@ impl SaveState {
         Ok(writer.build())
     }
 
-    /// 旧式记录容器(0.263 布局)的写盘路径。
-    ///
-    /// 保留块原样重放;预约的变量块写成 `id + 0/0/0 + YssdValue`(官方
-    /// 三份系统存档的 btype/strict/var 全为 0)。图像块与多变量块在
-    /// 0.263 的载荷布局未取证(手上没有官方玩家存档),跳过并挂号;
-    /// 变量块照常落盘,先保证存/读档闭环不静默丢数据。
+   
+   
+   
+   
+   
+   
     fn build_legacy_container(
         &mut self,
         version: u32,
@@ -1324,7 +1283,7 @@ impl SaveState {
                         ));
                         continue;
                     };
-                    // 旧式记录载荷不压缩:直接把 `[A][B][描述符][BGRA]` 写进记录。
+                   
                     writer.set_block(
                         fact.dno,
                         1,
@@ -1358,24 +1317,24 @@ impl SaveState {
         Ok(writer.build())
     }
 
-    /// `SAVEEND[]`:丢弃全部未刷盘预约(REA `0x44e1a0`;官方 flush 不清,
-    /// 语料每次刷盘后显式 SAVEEND)。
+   
+   
     pub fn save_end(&mut self) {
         self.saveend_calls += 1;
         self.reservations.clear();
         self.staged_dnos.clear();
         self.staged_blocks.clear();
-        // 官方 `FUN_00469ac0(-1)` 连块缓冲一起释放:未冲刷的 500 槽包
-        // 也在这里丢弃,不能留到下一次 SAVE[FILE]。
+       
+       
         self.mem_pack_pending = false;
         self.packed_mem = None;
     }
 
-    /// `LOAD[FILE DNO=n]`:读一块恢复数据(容器解析;写回归 VM)。
-    ///
-    /// 块类型 0 → 单项(`var = None`,写调用方 `LET` 目标);块类型 2 →
-    /// 逐子块按块内 var_id 恢复(REA `0x447460..`,不读 `LET`/`G_*`);
-    /// 块类型 1 = 配置块,段内语义未逆向 ⇒ 不解释(DIV-RT-012/B13)。
+   
+   
+   
+   
+   
     pub fn load_block(&mut self, file: &str, dno: u32) -> Result<LoadedBlock, Diag> {
         self.load_calls += 1;
         let path = self.confined_path(file)?;
@@ -1383,11 +1342,11 @@ impl SaveState {
         self.decode_block(&bytes, file.as_bytes(), &format!("LOAD[FILE={file}"), dno)
     }
 
-    /// `LOAD[MEM=n DNO=k]`:从内存槽读一块(REA 555 `0x4447c8`:校验
-    /// `YSSD` 魔数 + 版本 `0x1e0` 后按与文件存档相同的块表恢复)。
-    ///
-    /// 校验与解码走 [`Self::decode_block`],与 [`Self::load_block`] 逐字节
-    /// 同路径;差别只在容器来源。
+   
+   
+   
+   
+   
     pub fn load_block_mem(&mut self, slot: u32, dno: u32) -> Result<LoadedBlock, Diag> {
         self.load_calls += 1;
         let bytes = self.mem_slots.get(&slot).ok_or_else(|| {
@@ -1419,11 +1378,11 @@ impl SaveState {
         }
     }
 
-    /// 容器 → 块(文件与内存来源共用)。
-    ///
-    /// `source` 是命令标签**不含末尾 `]`** 的前缀(`LOAD[FILE=x` /
-    /// `LOAD[MEM=3`):三种诊断的括号位置不同(解析/缺块把 `]` 放 DNO 前,
-    /// 块类型错误把 DNO 裹进方括号),这样能逐字保持旧 `LOAD[FILE]` 文案。
+   
+   
+   
+   
+   
     fn decode_block(
         &self,
         bytes: &[u8],
@@ -1484,12 +1443,12 @@ impl SaveState {
         }
     }
 
-    /// `LOAD[FILE DNO=n ID=图层]`:读回图像块(btype 1)。
-    ///
-    /// 载荷格式见 [`crate::image_block`];读取端同时接受 0.495 与 0.479 的
-    /// 描述符布局(以 A 段长度做版本指纹 + `w*h*4 == B` 自证):
-    /// 0.479 官方读取端校验首 u32 是 `0x600`、w/h 在 `+0x70`
-    /// (`FUN_00440490` 0x440894..);0.495 是 `0x640`、`+0x78`。
+   
+   
+   
+   
+   
+   
     pub fn load_image(
         &mut self,
         file: &str,
@@ -1501,7 +1460,7 @@ impl SaveState {
         self.decode_image(&bytes, file.as_bytes(), &format!("LOAD[FILE={file}"), dno)
     }
 
-    /// `LOAD[MEM=n DNO=k ID=图层]`:从内存槽读图像块。
+   
     pub fn load_image_mem(
         &mut self,
         slot: u32,
@@ -1523,8 +1482,8 @@ impl SaveState {
         )
     }
 
-    /// 容器 → 图像块(文件与内存来源共用;`source` 约定同
-    /// [`Self::decode_block`])。
+   
+   
     fn decode_image(
         &self,
         bytes: &[u8],
@@ -1560,9 +1519,9 @@ impl SaveState {
         })
     }
 
-    /// `FILEACT`:手册 `file/fileact.html`。已实现 COPY / DELETE(FILE 存档
-    /// 或 FOLDER 空文件夹);EXEC 拒绝;图层导出(BMP/PNG/JPG+ID)仍缺,
-    /// 需 gfx 提供图层像素导出面。
+   
+   
+   
     fn apply_fileact(&mut self, frame: u64, args: &[(String, &Value)]) {
         let mut file: Option<String> = None;
         let mut file2: Option<String> = None;
@@ -1610,10 +1569,10 @@ impl SaveState {
             ));
         }
         if exec {
-            // host security policy,不是「未实现」:官方 Win32 exe 会启动子进程,
-            // v555 更新检查就靠 FILEACT[EXEC] 拉起 updchk;内核明确拒绝
-            // 执行外部程序(docs/divergences/DIV-SV-EXEC-host-policy.md)。
-            // 用 Info 留痕:默认可见,但不再污染 Unimplemented 台账。
+           
+           
+           
+           
             self.push_diag(error::at_command(
                 error::info(
                     code::EXEC_REFUSED,
@@ -1734,10 +1693,10 @@ impl SaveState {
                 ));
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                // 幂等删除:后置条件「该文件不存在」已成立。
-                // 脚本 `es_SaveLoad.yst:417` 的注释是「上書き保存でなく
-                // 新規保存にする」—— 它在**每次保存前**无条件删旧槽,
-                // 首次保存时目标本就不存在,属正常路径而非故障。
+               
+               
+               
+               
                 self.push_diag(error::at_command(
                     error::verbose(
                         code::FILE_MISSING,
@@ -1779,7 +1738,7 @@ impl SaveState {
                 return;
             }
         };
-        // 手册:只删**空**文件夹;非空由 remove_dir 原生失败,不递归。
+       
         match self.fs.remove_dir(&path) {
             Ok(()) => {
                 self.push_diag(error::at_command(
@@ -1814,21 +1773,21 @@ impl SaveState {
         }
     }
 
-    /// 把路径名解析成安全绝对路径:越出 save 根/含 `..` 一律
-    /// `sv.path.escape`(安全拒绝;契约文档 §5「宿主必须自己做路径归一化
-    /// 与越界检查」)。
-    ///
-    /// **接受 save 根内的绝对路径**:脚本用 `$es.SAVEPATH = $_SAVE_PATH`
-    /// (宿主注入的 save 目录绝对路径)拼文件名,`es_First.yst:30` 的
-    /// `FILEACT[CREATE=1 FOLDER=$es.SAVEPATH]` 与 `es_SaveLoad.yst` 的
-    /// 删除/复制都直接传这个绝对前缀。旧实现见绝对路径即拒,把合法调用
-    /// 误判成越界(演出1 实测 2 条)。真正的安全边界仍是「不得越出 save 根」。
+   
+   
+   
+   
+   
+   
+   
+   
+   
     fn confined_path(&self, name: &str) -> Result<PathBuf, Diag> {
         if name.is_empty() {
             return Err(error::recoverable(code::ARG_MISSING, "path name is empty"));
         }
         let raw = Path::new(name);
-        // 绝对路径:只做越界校验(必须在 save 根内)。
+       
         if has_absolute_root(raw) {
             for comp in raw.components() {
                 if matches!(comp, std::path::Component::ParentDir) {
@@ -1838,10 +1797,10 @@ impl SaveState {
                     ));
                 }
             }
-            // 脚本里的绝对前缀来自宿主注入的 `$_SAVE_PATH`,是
-            // **CP932 投影**(不可表示字符已写成 `?`,见
-            // `Codec::encode_lossy`)。含中文的工程根因此与真实 Unicode
-            // 根不相等;先按投影匹配,再把相对部分接回真实根做实际 I/O。
+           
+           
+           
+           
             let visible_root = script_visible_root(&self.root);
             let (target, lexical_ok) = if raw == visible_root.as_path()
                 || raw.starts_with(&visible_root)
@@ -1854,14 +1813,14 @@ impl SaveState {
                 let ok = raw == self.root.as_path() || raw.starts_with(&self.root);
                 (raw.to_path_buf(), ok)
             };
-            // 目标可能尚不存在(`FILEACT[CREATE=1 FOLDER=...]` 建目录、
-            // 新建存档文件),`canonicalize` 会失败 —— 此时退化为**词法**
-            // 前缀校验。
-            //
-            // 判据只能是目标等于 save 根、或位于其下;不能反写
-            // `root.starts_with(raw)` —— 那会放行 save 根的**祖先**
-            // (`D:/.../project-eris` 之于 `.../project-eris/save`),
-            // 等于允许脚本从上层目录读删。
+           
+           
+           
+           
+           
+           
+           
+           
             let (Some(root), Some(resolved)) = (
                 self.fs.canonicalize(&self.root),
                 self.fs.canonicalize(&target),
@@ -1884,15 +1843,15 @@ impl SaveState {
                 ))
             };
         }
-        // 相对形式:官方 CWD = 工程根。0.263 读档脚本实测用
-        // `save/saveNNN.sd`(不带 `$_SAVE_PATH` 前缀);系统存档用裸文件名
-        // (`gsd.sd`/`kidoku.sd`)。两种都接到**真实 save 根**:
-        // `save/` 前缀去掉(它只是工程根下的官方目录名,`--save-root`
-        // 重定向后真实根可能在别处),其余相对名直接落根。
+       
+       
+       
+       
+       
         let mut normalized = name.replace('\\', "/");
-        // 重复分隔符按 Windows 语义折叠(`save//x` = `save/x`),脚本拼接
-        // 多一个分隔符不应被判越界;前导 `//`(UNC)折叠后仍是 `/x`,会被
-        // 下面的根相对检查拒绝。
+       
+       
+       
         while normalized.contains("//") {
             normalized = normalized.replace("//", "/");
         }
@@ -1907,11 +1866,11 @@ impl SaveState {
                 format!("path contains `..`: {name}"),
             ));
         }
-        // `Path::join` 遇到绝对路径会**替换**根:盘符(`C:/x`)、根相对
-        // (`/x`)、UNC(`//server/share`)都能逃出 save 根;目标不存在时
-        // 下面的 canonicalize fallback也不会执行。写盘(SAVE)会在根外建文件,
-        // 必须在这里拒绝。`:` 只在 Windows 上是盘符语法;Unix 文件名
-        // 可以合法含 `:`。
+       
+       
+       
+       
+       
         if rel.starts_with('/') || (cfg!(windows) && rel.contains(':')) {
             return Err(error::recoverable(
                 code::PATH_ESCAPE,
@@ -1920,7 +1879,7 @@ impl SaveState {
         }
         let joined = self.root.join(rel);
         let Some(resolved) = self.fs.canonicalize(&joined) else {
-            // 目标不存在时退化为词法归一化(仍拒绝 `..` 分量)。
+           
             return Ok(joined);
         };
         let Some(root) = self.fs.canonicalize(&self.root) else {
@@ -1940,9 +1899,6 @@ impl SaveState {
     }
 }
 
-/// 快照 → YSSD 值载荷(容器 `ty u32 + dims + dlen + data`;布局事实见
-/// `yu-format/src/yssd.rs` `YssdValue`)。INT/FLT 每元素 8 字节,STR 逐
-/// 元素 `{u32 长 + 字节}`——与官方产物一致(P4 roundtrip 自证)。
 fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::yssd::YssdValue, Diag> {
     let ty = match snap.ty {
         ElemType::Int => yu_format::yssd::YssdValueType::Int,
@@ -1970,12 +1926,6 @@ fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::yssd::YssdValue, Di
     })
 }
 
-/// 盘上容器版本选举(确定性)。
-///
-/// 优先采信**系统槽**(非 `saveNNNNN.sd`:gsd/seld/kidoku/extra/config/…):
-/// 它们由官方脚本先于玩家槽写出,且被覆写时沿用原版本,最能代表官方写盘器
-/// 常量;系统槽版本一致时直接采用。否则按出现次数取多数,平票取较小版本
-/// (二者都只是盘上证据不足时的确定性规则)。
 fn elect_version(samples: &[(String, u32)]) -> Option<u32> {
     if samples.is_empty() {
         return None;
@@ -2017,8 +1967,6 @@ fn elect_version(samples: &[(String, u32)]) -> Option<u32> {
         .map(|(version, _)| version)
 }
 
-/// 已存在存档的容器版本:只读文件头 8 字节(`YSSD` + u32 版本);
-/// 非 YSSD / 太短 / 打不开 ⇒ `None`(由调用方决定回退来源)。
 fn container_version_of(head: &[u8]) -> Option<u32> {
     if head.len() < 8 || &head[..4] != b"YSSD" {
         return None;
@@ -2026,7 +1974,6 @@ fn container_version_of(head: &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes([head[4], head[5], head[6], head[7]]))
 }
 
-/// YSSD 值载荷 → 快照(容器类型 → 变量元素类型;`Value::Str` = CP932 原样)。
 fn payload_to_snapshot(
     value: &yu_format::yssd::YssdValue,
     origin: &[u8],
@@ -2086,8 +2033,6 @@ fn payload_to_snapshot(
     })
 }
 
-/// 容器值类型 → 变量空间(数值 = `@`,字符串 = `$`;旧式空间由 VM 的
-/// `canonical_var` 按 id 声明归一化,DIV-RT-017)。
 fn space_for(ty: yu_format::yssd::YssdValueType) -> VarSpace {
     match ty {
         yu_format::yssd::YssdValueType::Int | yu_format::yssd::YssdValueType::Flt => VarSpace::At,
@@ -2095,8 +2040,6 @@ fn space_for(ty: yu_format::yssd::YssdValueType) -> VarSpace {
     }
 }
 
-/// CP932 文件名解码(事件里的 `Value::Str` 字节;失败按 lossy,不影响
-/// 后续路径拒绝)。
 fn decode_name(bytes: &[u8]) -> String {
     match yu_format::Codec::Cp932.decode(bytes, b"save-name") {
         Ok(text) => text,
@@ -2108,8 +2051,8 @@ fn decode_name(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// `FILEACT[EXEC]` 是host security policy,不是 Unimplemented:官方 Win32
-    /// 会启动子进程(v555 更新检查 updchk),内核拒绝,只留 Info。
+   
+   
     #[test]
     fn fileact_exec_is_host_policy_info() {
         let mut state = SaveState::new("target/tmp/sv-exec-info", false);
@@ -2150,7 +2093,7 @@ mod tests {
             vec![Value::Int(7), Value::Int(9)]
         );
         assert_eq!(snap.save_calls, 1);
-        // 同 DNO 重复预约 = 替换(REA 0x44c740)。
+       
         state
             .reserve(12, VarRef::new(VarSpace::At, 1), &int_snapshot(&[1], &[]))
             .expect("reserve again");
@@ -2168,7 +2111,7 @@ mod tests {
         state
             .reserve(1, VarRef::new(VarSpace::At, 5), &int_snapshot(&[5], &[]))
             .expect("reserve");
-        // 只读观察根:拒绝写(语义保护;引用/值齐备,拒绝原因不再是 DIV-RT-042)。
+       
         state.writable = false;
         let err = state.flush("n1.sd").expect_err("refused");
         assert_eq!(err.code, code::WRITE_REFUSED);
@@ -2181,9 +2124,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut state = SaveState::new(&root, true);
-        // 空目录里没有可参照的 .sd ⇒ 显式给版本(0.495 官方产物值)。
+       
         state.set_container_version(0x1E0);
-        // int 数组 + str 标量 + 多变量组:三类各一(DNO 1/2/3)。
+       
         state
             .reserve(
                 1,
@@ -2204,10 +2147,10 @@ mod tests {
             .expect("reserve group");
         state.flush("gsd-test.sd").expect("flush");
         assert!(root.join("gsd-test.sd").exists());
-        // 官方 `FUN_00469ac0(-1)` 写完即释放块缓冲:下一次 SAVE[FILE]
-        // 不能带走本次块。kidoku/主存档交叉污染就是靠这条挡住的。
+       
+       
         assert_eq!(state.reservations_len(), 0, "block snapshots must be released after flush");
-        // 读回:块类型 0(写 LET 目标)+ 块类型 2(自带 var)。
+       
         let block = state.load_block("gsd-test.sd", 1).expect("load 1");
         assert_eq!(block.vars.len(), 1);
         assert!(block.vars[0].var.is_none());
@@ -2219,7 +2162,7 @@ mod tests {
         assert_eq!(block.vars.len(), 1);
         assert_eq!(block.vars[0].var, Some(VarRef::new(VarSpace::At, 1161)));
         assert_eq!(block.vars[0].snap.data, vec![Value::Int(1), Value::Int(2)]);
-        // 结构级:官方解析器可读,DNO/var 与预约一致。
+       
         let bytes = std::fs::read(root.join("gsd-test.sd")).unwrap();
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"gsd-test.sd").expect("parse");
         assert_eq!(save.entries.len(), 3);
@@ -2231,9 +2174,9 @@ mod tests {
         assert_eq!(state.reservations_len(), 0);
     }
 
-    /// `SAVE[FILE]` 写完必须释放块快照:否则主存档的全局块会泄漏进
-    /// 下一次 `SAVE[FILE=kidoku.sd]`,官方 LOAD 时目标变量维数不符
-    /// (hajiron v555 第 475 行)。
+   
+   
+   
     #[test]
     fn flush_releases_blocks_before_next_file() {
         let root = temp_root("sv-flush-scope");
@@ -2278,8 +2221,8 @@ mod tests {
         assert_eq!(err.code, code::FILE_MISSING);
     }
 
-    /// 旧式记录容器(0.263):布局从盘上 `.sd` 学到;>1024 的 DNO
-    /// (存档界面元数据 1301..1307 / 2010)不被拒;系统存档改写真逐字节一致。
+   
+   
     #[test]
     fn legacy_layout_learned_from_disk_allows_high_dno_and_rewrites_exactly() {
         let root = temp_root("sv-unit-legacy");
@@ -2308,12 +2251,12 @@ mod tests {
         );
         assert_eq!(state.dno_limit(), u32::MAX);
 
-        // 无预约的改写真:旧块原样重放,逐字节一致。
+       
         state.flush("gsd.sd").expect("rewrite gsd");
         assert_eq!(std::fs::read(root.join("gsd.sd")).unwrap(), initial);
 
-        // 0.263 存档界面的高位元数据块号(>1024)必须能预约/写/读;
-        // 缩略图块(btype 1)按旧代布局 A=0x2B0/+0x258 写,读回同像素。
+       
+       
         state
             .reserve(
                 2010,
@@ -2346,9 +2289,9 @@ mod tests {
         );
     }
 
-    /// 0.289 官方存档(容器 0xC0)的静态特征:图像块 A=0x2B0/+0x258、
-    /// btype 0 的 var_id 全 0。内核必须从**盘上官方产物**学到这两点,
-    /// 不能按容器版本表猜(0xC0 同时横跨 0.466 的 A=0x5F0 布局)。
+   
+   
+   
     #[test]
     fn official_style_save_teaches_image_layout_and_var_id() {
         let root = temp_root("sv-unit-learn-layout");
@@ -2393,7 +2336,7 @@ mod tests {
             "official 0.289 btype0 var_id is all zeros"
         );
 
-        // 新写一块:布局与 var_id 都必须沿用官方样本。
+       
         state
             .reserve(
                 1,
@@ -2416,7 +2359,7 @@ mod tests {
 
     #[test]
     fn refresh_slots_reads_container_facts() {
-        // 用 yu-format 的写路径造一个最小官方形态容器(合成,不依赖语料)。
+       
         let payload = yu_format::yssd::YssdValue {
             ty: yu_format::yssd::YssdValueType::Int,
             dims: Vec::new(),
@@ -2441,7 +2384,7 @@ mod tests {
         assert_eq!(slots[0].dnos.get(&1), Some(&0x0a43));
     }
 
-    /// 合成一个最小官方形态 `.sd`(单块 DNO=1),版本由调用方指定。
+   
     fn write_minimal_sd(path: &Path, version: u32) {
         let payload = yu_format::yssd::YssdValue {
             ty: yu_format::yssd::YssdValueType::Int,
@@ -2463,12 +2406,12 @@ mod tests {
             .version
     }
 
-    /// 回归(2026-11-15):新建槽必须沿用在盘上学到的**官方写盘版本**。
-    ///
-    /// 旧行为把 `config.version`(工程 yscfg,0.495=0x1EF)当容器版本注入,
-    /// 高于且不等于官方 LOAD 校验常量(0.495=0x1E0),导致官方弹
-    /// yse 108040「セーブデータのバージョンが異なります」——我们写的存档
-    /// 官方读不了。盘上系统槽(gsd/seld/…)的版本才是官方事实。
+   
+   
+   
+   
+   
+   
     #[test]
     fn new_slot_uses_learned_official_version() {
         let root = temp_root("sv-learned-version");
@@ -2486,8 +2429,8 @@ mod tests {
         assert_eq!(sd_version(&root.join("save00002.sd")), 0x138);
     }
 
-    /// 混合目录:本引擎旧产物(`saveNNNNN.sd` = 0x1DA)不能污染系统槽
-    /// 提供的官方版本证据。
+   
+   
     #[test]
     fn system_slot_version_beats_poisoned_player_slot() {
         let root = temp_root("sv-learned-system");
@@ -2506,8 +2449,8 @@ mod tests {
         assert_eq!(sd_version(&root.join("save00003.sd")), 0x138);
     }
 
-    /// 空目录 + 无官方 exe 常量:按压缩层取现代默认(0.495 = 0x1E0,
-    /// 0.481 Snappy = 0x1E1),并在诊断里明确这是fallback、不是取证。
+   
+   
     #[test]
     fn empty_dir_falls_back_to_codec_default_version() {
         for (tag, codec, want) in [
@@ -2535,8 +2478,8 @@ mod tests {
         }
     }
 
-    /// 宿主注入的官方 exe 常量优先级最高:即使盘上旧产物是别的版本,
-    /// 覆写/新建都按官方常量写(否则官方永远读不回混合目录)。
+   
+   
     #[test]
     fn injected_official_version_wins_over_learned() {
         let root = temp_root("sv-injected-version");
@@ -2578,10 +2521,10 @@ mod tests {
         assert_eq!(state.confined_path("").unwrap_err().code, code::ARG_MISSING);
     }
 
-    /// 0.263 读档脚本传 **CWD 相对** `save/saveNNN.sd`(`es_saveload.yst`
-    /// 实测,不带 `$_SAVE_PATH` 前缀):必须落到 save 根下 `saveNNN.sd`。
-    /// 旧实现直接 `root.join(name)` 会变成 `<save>/save/saveNNN.sd`,
-    /// LOAD 恒缺档、读档界面点击无反应。
+   
+   
+   
+   
     #[test]
     fn confined_path_maps_relative_save_prefix_into_root() {
         let root = temp_root("sv-unit-rel");
@@ -2595,20 +2538,20 @@ mod tests {
             state.confined_path("save\\save001.sd").unwrap(),
             root.join("save001.sd")
         );
-        // 重复分隔符按 Windows 语义折叠(脚本拼接多一个 `/` 不应判越界)。
+       
         assert_eq!(
             state.confined_path("save//save001.sd").unwrap(),
             root.join("save001.sd")
         );
-        // 裸文件名仍是 save 根下(系统存档 gsd.sd 的既有约定)。
+       
         assert_eq!(state.confined_path("gsd.sd").unwrap(), root.join("gsd.sd"));
-        // `save/../x` 仍拒绝。
+       
         assert_eq!(
             state.confined_path("save/../x.sd").unwrap_err().code,
             code::PATH_ESCAPE
         );
-        // 绝对/盘符/UNC 形式会在 `join` 时替换 save 根,必须拒绝
-        // (目标不存在时 canonicalize fallback不执行,写盘会落到根外)。
+       
+       
         #[cfg(windows)]
         assert_eq!(
             state.confined_path("C:/Windows/x.sd").unwrap_err().code,
@@ -2623,8 +2566,8 @@ mod tests {
         }
     }
 
-    /// `SAVE[DNO ID=图层]` → 容器 → `LOAD[ID]` 闭环:块必须是 btype 1,
-    /// 载荷段长表 = `[1600][w*h*4]`,`LOAD[ID]` 读回同尺寸同像素。
+   
+   
     #[test]
     fn image_block_roundtrips_through_container() {
         let root = temp_root("sv-unit-image");
@@ -2639,7 +2582,7 @@ mod tests {
         };
         state.reserve_image(3, &image).expect("reserve");
         state.flush("thumb.sd").expect("flush");
-        // 容器层:块类型 1 + 段长表自证。
+       
         let bytes = std::fs::read(root.join("thumb.sd")).unwrap();
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"thumb.sd").unwrap();
         let entry = save.entry(3).expect("DNO3");
@@ -2648,21 +2591,21 @@ mod tests {
         assert_eq!(&raw[0..4], &1600u32.to_le_bytes());
         assert_eq!(&raw[4..8], &(4u32 * 3 * 4).to_le_bytes());
         assert_eq!(raw.len(), 8 + 1600 + 48);
-        // 读取端:同尺寸同像素。
+       
         let back = state.load_image("thumb.sd", 3).expect("load_image");
         assert_eq!(back, image);
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 单测专用根:本 crate `target/tmp` 下(系统 TEMP 在本环境不可写)。
+   
     fn temp_root(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../target/tmp")
             .join(name)
     }
-    /// 官方 0.479(0x138)的缩略图块布局必须跟着容器版本走:
-    /// A=1536、w/h 在 +0x70,且块类型 0 的 var_id 按官方写 0。
-    /// 官方 0.479 LOAD 硬校验 `payload[0] == 0x600`(exe 0x440894)。
+   
+   
+   
     #[test]
     fn image_block_uses_0479_layout_when_container_is_0138() {
         let root = temp_root("sv-unit-image-0479");
@@ -2704,7 +2647,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 未取证版本的图像块不猜布局:跳过缩略图并挂号,变量块仍写盘。
+   
     #[test]
     fn image_block_is_skipped_for_unknown_container_version() {
         let root = temp_root("sv-unit-image-unknown");
@@ -2740,10 +2683,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 官方 0.479(0x138)`save00001.sd` 的 DNO=3 必须解成真实尺寸。
-    /// 样本来源:`YURIS_SAMPLE_SAVE0479` = 含 `save00001.sd` 的 `save/` 目录
-    /// (本机实测 `<0.479 商业样本 A>` 与 `<0.474 旧运行时样本>` 均为 137×102 / 152×114)。缺样本显式
-    /// skip 并打印,不空跑通过。
+   
+   
+   
+   
     #[test]
     fn official_0479_thumbnail_honours_descriptor_wh_offset() {
         let Some(dir) = std::env::var_os("YURIS_SAMPLE_SAVE0479") else {
@@ -2759,24 +2702,19 @@ mod tests {
         std::fs::write(root.join("save00001.sd"), &bytes).unwrap();
         let mut state = SaveState::new(&root, false);
         let image = state.load_image("save00001.sd", 3).expect("DNO3");
-        // A=1536 的官方描述符 w/h 在 +0x70;旧读端按 +0x68/+0x78 找会失败。
+       
         assert!(image.width > 0 && image.height > 0);
         assert_eq!(image.rgba.len(), (image.width * image.height * 4) as usize);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
 
-/// 含中文的工程根:脚本拿到的 `$_SAVE_PATH` 是 CP932 投影(`?`),
-/// save 层必须按同一投影匹配并映射回真实根,不能因 `?` 拒绝合法路径。
-///
-/// 回归点:`<v555-2>` 根目录每次启动 4 条
-/// `sv.path.escape`(`save30001/2.sd`),中文被写成 `?`。
 #[test]
 fn confined_path_accepts_cp932_projected_root() {
     let abs = std::env::current_dir()
         .expect("cwd")
-        // 目录名故意含 CP932 不可表示的汉字,才走“投影 ≠ 真实根”分支;
-        // 用 `v555-2-cp932` 之类纯 ASCII 名会让本用例失去意义。
+       
+       
         .join("target/tmp/v555-2-测试/save");
     let state = SaveState::new(abs.clone(), false);
     let visible = script_visible_root(&abs);
@@ -2786,7 +2724,7 @@ fn confined_path_accepts_cp932_projected_root() {
         .confined_path(&child.to_string_lossy())
         .expect("script-visible projected prefixes must pass");
     assert_eq!(got, abs.join("save30001.sd"), "must map back to the real root for I/O");
-    // 祖先仍然拒绝:投影不能成为绕过前缀校验的后门。
+   
     let parent = visible.parent().expect("the projected root has a parent directory");
     assert!(
         state.confined_path(&parent.to_string_lossy()).is_err(),
@@ -2794,15 +2732,10 @@ fn confined_path_accepts_cp932_projected_root() {
     );
 }
 
-/// 路径越界防护:save 根的**祖先**绝不能被当作合法绝对路径。
-///
-/// 回归点:`FILEACT[CREATE=1 FOLDER=$es.SAVEPATH]` 需要放行 save 根本身
-/// (及下层),但词法fallback若写成 `root.starts_with(raw)` 就会连
-/// `D:/.../project-eris`(save 的父目录)一起放行 —— 脚本可以借此
-/// 在上层目录读删文件。
 #[test]
-fn confined_path_rejects_save_root_ancestor() {    // 生产路径的 save 根一定是**绝对**路径(宿主注入 `$_SAVE_PATH`);
-    // 这里必须同构构造,否则 `is_absolute()` 为 false 会走相对分支。
+fn confined_path_rejects_save_root_ancestor() {   
+
+   
     let abs = std::env::current_dir()
         .expect("cwd")
         .join("target/tmp/sv-confine-a/b/save");
@@ -2811,27 +2744,24 @@ fn confined_path_rejects_save_root_ancestor() {    // 生产路径的 save 根�
     assert!(root.is_absolute(), "test precondition: the save root must be absolute");
     let parent = root.parent().expect("the save root has a parent directory").to_path_buf();
 
-    // save 根本身:放行(CREATE 场景)。
+   
     state
         .confined_path(&root.to_string_lossy())
         .expect("the save root itself must pass");
 
-    // 其下层绝对路径:放行。
+   
     let child = root.join("save30001.sd");
     state
         .confined_path(&child.to_string_lossy())
         .expect("below the save root must pass");
 
-    // 祖先目录:必须拒绝。
+   
     let err = state
         .confined_path(&parent.to_string_lossy())
         .expect_err("ancestors of the save root must be rejected");
     assert_eq!(err.code, code::PATH_ESCAPE, "ancestors must report PATH_ESCAPE");
     }
 
-/// v555 `SAVE[MEM=99999]` 打包(`0x44d7a8`):12 字节头
-/// `0,1,0u16,packed,unpacked` + 500 条 `raw_len|comp_len|zlib(level1)`;
-/// 空槽写 `0/0` 且不写数据。
 #[test]
 fn mem_99999_pack_matches_official_layout() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-unit");
@@ -2895,7 +2825,6 @@ fn mem_99999_pack_matches_official_layout() {
     assert!(packed_total < unpacked_total, "zlib compression must be smaller than the original");
 }
 
-/// `SAVE[MEM=n DNO=0]`:内存槽 DNO 0 基(VM 已放宽),宿主不得再按 1 基拒绝。
 #[test]
 fn mem_save_accepts_dno_zero() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-dno0");
@@ -2910,11 +2839,6 @@ fn mem_save_accepts_dno_zero() {
         .expect("MEM DNO=0 must be accepted");
 }
 
-/// v555 的 DNO=1024 **不是**保留号;只有同一写盘窗口的重复预约才报错。
-///
-/// 证据:v555 `SAVE 0x44b874:155` 对 `DAT_0086a13c[DNO] != 0` 统一报错,
-/// 处理体全程没有 `0x400` 特例;普通 1024 与其它 DNO 同路。0.495 保持
-/// 既有「同 DNO 替换」(`0x44c740`)。
 #[test]
 fn dno_1024_is_ordinary_and_v555_rejects_duplicate_reservation() {
     let root = std::path::PathBuf::from("target/tmp/sv-dno1024-ordinary");
@@ -2941,10 +2865,6 @@ fn dno_1024_is_ordinary_and_v555_rejects_duplicate_reservation() {
         .expect("legacy same-DNO still replaces");
 }
 
-/// 官方 `SAVE[FILE]` 是更新已有容器:未预约的旧块必须保留。
-///
-/// 证据:`es_textkidoku.yst` 的 INFO.SAVE 只预约 1001..1004,官方
-/// `kidoku.sd` 仍有 DNO=4;从零重建会让官方 477 行 `LOAD[DNO]` 报缺块。
 #[test]
 fn file_flush_preserves_existing_blocks_not_reserved() {
     let root = std::path::PathBuf::from("target/tmp/sv-preserve-blocks");
@@ -2985,8 +2905,6 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
     );
 }
 
-/// `SAVE[MEM=99999]` 之后的下一次 `SAVE[FILE]` 把完整 500 槽包写成
-/// DNO=1024;系统存档不调用 MEM=99999,因此不带该块。
 #[test]
 fn mem_99999_pack_is_written_to_next_file_save_only() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-file");
@@ -3024,18 +2942,16 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
         "block header ulen = unpacked_total of the pack"
     );
 
-    // 待写标记已消费:随后的系统存档不得带 DNO=1024。
+   
     state.flush("config.sd").expect("system flush");
     let bytes = std::fs::read(root.join("config.sd")).expect("read");
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"config.sd").expect("parse");
     assert!(save.entry(1024).is_none(), "system saves must not carry a memory pack");
-    // `SAVE[MEM]` 与 `SAVE[FILE]` 一样在返回前释放块缓冲;config.sd
-    // 不能继承 save_mem 之前的 DNO=1 快照(跨文件泄漏)。
+   
+   
     assert_eq!(save.entries.len(), 0, "system saves must not inherit blocks from memory saves");
 }
 
-/// 包后普通 `SAVE[DNO=1024]`:官方包已写进块缓冲(重复表非零),
-/// 后到者按 `0x44b874:155` 错误返回 -1。
 #[test]
 fn mem_pack_stages_dno_1024_and_rejects_later_reservation() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-dup");
@@ -3053,8 +2969,6 @@ fn mem_pack_stages_dno_1024_and_rejects_later_reservation() {
     assert_eq!(err.code, code::ARG_RANGE);
 }
 
-/// 普通 1024 先预约、包后到:官方 `FUN_0044d82c` 直接覆盖块缓冲,
-/// 包赢且不报重复;内核保留普通预约后由包最后覆盖,并留 verbose 痕迹。
 #[test]
 fn mem_pack_after_ordinary_1024_overwrites_pack_block() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-overwrite");
@@ -3093,7 +3007,6 @@ fn mem_pack_after_ordinary_1024_overwrites_pack_block() {
     );
 }
 
-/// `SAVE[MEM=n]` 序列化当前块缓冲(含包),成功后包不再等下一次文件存档。
 #[test]
 fn mem_save_consumes_staged_pack() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-memsave");
@@ -3119,8 +3032,6 @@ fn mem_save_consumes_staged_pack() {
     );
 }
 
-/// `SAVEEND` 丢弃未冲刷的包:官方 `0x44dc1c` 调 `FUN_00469ac0(-1)`,
-/// 连块缓冲一起释放,后续 `SAVE[FILE]` 不得再带 DNO=1024。
 #[test]
 fn save_end_discards_unflushed_pack() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-saveend");
@@ -3140,8 +3051,6 @@ fn save_end_discards_unflushed_pack() {
     );
 }
 
-/// 空内存包:官方全空存档(`<v500-relirium>`/`<v555-pieces>`)的 DNO=1024 是
-/// `clen=ulen=4000` 的全零载荷;500 个空槽各占 8 字节。
 #[test]
 fn empty_mem_pack_is_4000_zero_bytes() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-empty");
@@ -3166,8 +3075,6 @@ fn empty_mem_pack_is_4000_zero_bytes() {
     assert!(entry.compressed.iter().all(|&b| b == 0));
 }
 
-/// v555 `LOAD[FILE DNO=1024]`:块载荷 = 500×(`raw_len|comp_len|zlib`),
-/// 不含第二份 12 字节头;读回 `mem_slots`,空槽不建槽。
 #[test]
 fn load_mem_pack_reads_official_500_slot_layout() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-load");
@@ -3203,8 +3110,8 @@ fn load_mem_pack_reads_official_500_slot_layout() {
     packed.extend_from_slice(&unpacked_total.to_le_bytes());
     packed.extend_from_slice(&body);
 
-    // `packed` 本身就是**块体**:12 字节块头(0/1/0/clen/ulen)+ 500 条
-    // 槽记录;载荷里不再放第二份 12 字节头。
+   
+   
     let mut writer = yu_format::yssd::YssdWriter::new(0x1E0);
     writer.set_block(1024, packed);
     std::fs::write(root.join("save70000.sd"), writer.build()).expect("write pack");
@@ -3223,7 +3130,6 @@ fn load_mem_pack_reads_official_500_slot_layout() {
     assert_eq!(state.mem_slots_len(), 3);
 }
 
-/// 用官方玩家存档验证 500 槽读取(样本路径由环境变量显式给出,缺省跳过)。
 #[test]
 #[ignore = "run manually with YURIS_OFFICIAL_SAVE=<official player .sd>"]
 fn official_player_save_pack_loads() {
@@ -3254,7 +3160,7 @@ fn official_player_save_pack_loads() {
         let raw = state.mem_slot(slot).expect("slot");
         assert_eq!(&raw[..4], b"YSSD", "slot {slot} should be a complete YSSD container");
     }
-    // 读回后再 pack,载荷必须与官方 DNO=1024 逐字节一致。
+   
     state.pack_mem().expect("repack");
     let packed = state.packed_mem().expect("packed");
     assert_eq!(
@@ -3270,11 +3176,6 @@ fn official_player_save_pack_loads() {
     );
 }
 
-/// 官方 `SAVE[FILE]` 的更新语义(真值层级 3):把官方存档原样交给
-/// `flush`(无预约、无内存包),所有旧块必须逐字节保留。
-///
-/// 需 `YURIS_OFFICIAL_SAVE=<官方 .sd>` 手动运行:
-/// `YURIS_OFFICIAL_SAVE=... cargo test -p yu-save -- --ignored official_save_flush_preserves_all_blocks`
 #[test]
 #[ignore = "run manually with YURIS_OFFICIAL_SAVE=<official player .sd>"]
 fn official_save_flush_preserves_all_blocks() {
@@ -3323,9 +3224,6 @@ fn official_save_flush_preserves_all_blocks() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
-/// v555 缩略图块 zlib level9 逐字节(真值层级 3):官方 `0x1E0` 存档
-/// DNO=3 解出的 raw 按 level9 重压,压缩流必须与原块一致。
-/// 0.495/0.481 的缩略图不是 1680 描述符,显式跳过。
 #[test]
 #[ignore = "run manually with YURIS_OFFICIAL_SAVE=<official v555 player .sd>"]
 fn official_v555_thumbnail_recompresses_byte_exact() {
@@ -3358,8 +3256,6 @@ fn official_v555_thumbnail_recompresses_byte_exact() {
     );
 }
 
-/// v555 `SAVE[MEM=n]` / `LOAD[MEM=n]`:内存槽与文件存档共用同一 YSSD
-/// 容器;不落盘,槽号稀疏(实测 90000+),`SAVEEND` 不清内存槽。
 #[test]
 fn mem_save_roundtrips_container_without_disk() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-unit");
@@ -3377,7 +3273,7 @@ fn mem_save_roundtrips_container_without_disk() {
             },
         )
         .expect("reserve");
-    // <v555-pc> 实测槽号含 90000+;稀疏表必须原样接受。
+   
     state.save_mem(90_001).expect("save mem");
     assert_eq!(state.mem_slots_len(), 1);
     assert!(!root.exists() || std::fs::read_dir(&root).unwrap().next().is_none());
@@ -3394,11 +3290,11 @@ fn mem_save_roundtrips_container_without_disk() {
         block.vars[0].snap.data,
         vec![Value::Int(11), Value::Int(22)]
     );
-    // 未写过的槽是显式错误,不退化成空块。
+   
     let err = state.load_block_mem(90_002, 7).expect_err("missing");
     assert_eq!(err.code, code::MEM_MISSING);
 
-    // SAVEEND 只清预约表,内存槽保留(官方 0x44e1a0 同义)。
+   
     state.save_end();
     assert_eq!(state.reservations_len(), 0);
     assert_eq!(state.mem_slots_len(), 1);

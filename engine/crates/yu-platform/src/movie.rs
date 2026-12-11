@@ -1,74 +1,41 @@
-//! `MOVIE` 播放后端:**内嵌纯软件 MPEG-1 解码**(pl_mpeg 移植)。
-//!
-//! # 为什么是它
-//!
-//! 官方 `MOVIE` 把解码交给系统媒体栈(MCI / DirectShow,见
-//! `docs/divergences/DIV-GFX-074-movie-family.md`),但商业游戏与手机不能
-//! 依赖"用户装了某个播放器":必须**嵌进二进制**。业界对「只播 MPEG-1」
-//! 的惯用解法是小型专用解码器(ONScripter 的 SMPEG/libmpeg2、众多独立
-//! 引擎的 pl_mpeg),而不是几十 MB 的 FFmpeg。
-//!
-//! 本后端用 [`southstar_codecs::plmpeg`] —— [pl_mpeg](https://phoboslab.org)
-//! 的纯 Rust 移植(上游 MIT;`#![forbid(unsafe_code)]`),一个依赖同时提供:
-//!
-//! - **MPEG-PS 拆包**(pack/system/PES 头,含 MPEG-1 的 stuffing 与 PTS
-//!   方言——手写拆包在这里最容易翻车);
-//! - **MPEG-1 视频解码**;
-//! - **MP2 音频解码**(音频通路见 §限制)。
-//!
-//! 覆盖范围与官方 `MOVIEINFO[CODEC]` 的主路径一致:`1` = MPEG-1 可直接播;
-//! `2`/`0xFF`(MPEG-2、AVI 等)本后端不解,由内核诊断说明(官方对 `>1`
-//! 也只是警告「可能播不了」)。将来要支持其它格式,再加一个 `MovieHost`
-//! 实现即可,内核与端口不变。
-//!
-//! # 限制
-//!
-//! - 只解 **MPEG-1 program stream**(`.mpg`/`.mpeg`);AVI/MP4 需要别的后端。
-//! - **MP2 音频已接入**:[`PlmMovieHost::take_audio`] 交付交错 PCM,由
-//!   `yu-sound::movie` 的环形缓冲、线性重采样与 COM 音量曲线混音;
-//!   `MOVIE[VOLUME]` 的语义值仍由内核保存。
-//! - 播放时钟由宿主每帧调用 [`PlmMovieHost::frame`] 驱动;暂停时保留最后
-//!   一帧(官方 `MOVIE[PLAY=0]` 停止后画面仍在,直到 `MOVIEEND`)。
-
 use std::rc::Rc;
 
 use southstar_codecs::plmpeg::{Frame as PlmFrame, Plm};
 use yu_log::{Boundary, Diag};
 use yu_rt::event::{MovieAudioInfo, MovieFrame, MovieGeometry, MovieHost};
 
-/// 一次播放会话。
 pub struct PlmMovieHost {
-    /// 解码器(播放时钟推进时借用;用 `Option` 便于临时摘下避免双重借用)。
+   
     plm: Option<Plm>,
-    /// 影片原始尺寸(`has_headers()` 成功后才有)。
+   
     media: Option<(u32, u32)>,
-    /// 帧间隔(秒;`framerate` 缺省按 30fps)。
+   
     frame_interval: f64,
-    /// 播放中。
+   
     playing: bool,
-    /// 播放起点(毫秒;首次 `frame()` 时以调用方时钟为准)。
+   
     start_ms: Option<u64>,
-    /// 已到结尾。
+   
     ended: bool,
-    /// 音量(官方 0..256;由声音域按 DSBVOLUME 曲线应用)。
+   
     volume: i64,
-    /// 几何(原始参数,`sx/sy == 0` = 未指定)。
+   
     geometry: MovieGeometry,
-    /// 当前帧 RGBA8(行优先,`width*height*4`)。
+   
     rgba: Vec<u8>,
-    /// 当前帧尺寸(与 `rgba` 对应)。
+   
     size: (u32, u32),
-    /// 当前帧时间(秒;`None` = 还没有帧)。
+   
     frame_time: Option<f64>,
-    /// 是否有 MP2 音轨(`num_audio_streams() > 0` 且头部可解)。
+   
     has_audio: bool,
-    /// 音轨采样率(Hz;无音轨 = 0)。
+   
     audio_rate: u32,
-    /// 已解码音频覆盖到的媒体时间(秒)。
+   
     audio_time: f64,
-    /// 待交付给声音域的交错 i16 样本(立体声)。
+   
     audio_out: Vec<i16>,
-    /// 已解码音频包数(诊断/测试)。
+   
     audio_packets: u64,
 }
 
@@ -101,41 +68,41 @@ impl PlmMovieHost {
         }
     }
 
-    /// 当前影片是否有可播放的 MP2 音轨。
+   
     #[must_use]
     pub fn has_audio(&self) -> bool {
         self.has_audio
     }
 
-    /// 音轨采样率(Hz;无音轨 = 0)。
+   
     #[must_use]
     pub fn audio_rate(&self) -> u32 {
         self.audio_rate
     }
 
-    /// 已解码音频包数(诊断/测试)。
+   
     #[must_use]
     pub fn audio_packets(&self) -> u64 {
         self.audio_packets
     }
 
-    /// 待交付的音频样本数(诊断/测试)。
+   
     #[must_use]
     pub fn pending_audio_samples(&self) -> usize {
         self.audio_out.len()
     }
 
-    /// 影片原始尺寸(打开成功后才可知)。
+   
     #[must_use]
     pub fn media_size(&self) -> Option<(u32, u32)> {
         self.media
     }
 
-    /// 把一帧 YUV420 转成 RGBA8(BT.601 limited range → full)。
-    ///
-    /// 系数取 ITU-R BT.601:`Y` 取 16..235、`Cb/Cr` 取 16..240;pl_mpeg
-    /// 输出的是 MPEG-1 的标准 limited-range 平面,这里按整数近似展开
-    /// (官方 MCI 由系统解码器做等价转换)。
+   
+   
+   
+   
+   
     fn convert_frame(&mut self, frame: &PlmFrame<'_>) {
         let (w, h) = (frame.width, frame.height);
         if w == 0 || h == 0 {
@@ -168,7 +135,7 @@ impl PlmMovieHost {
         }
     }
 
-    /// 取当前帧(没有帧时 `None`)。
+   
     fn current(&self) -> Option<MovieFrame<'_>> {
         let (w, h) = self.size;
         if w == 0 || h == 0 || self.rgba.is_empty() {
@@ -181,19 +148,19 @@ impl PlmMovieHost {
         })
     }
 
-    /// 按播放时钟推进到 `target` 秒(最多追 `budget` 帧,防卡顿雪崩)。
+   
     fn advance_to(&mut self, target: f64, budget: u32) {
         let Some(mut plm) = self.plm.take() else {
             return;
         };
-        // 帧率在进入循环前取一次(`decode_video` 会对 `plm` 持可变借用)。
+       
         let rate = plm.framerate();
         if rate > 0.0 {
             self.frame_interval = 1.0 / rate;
         }
         let mut used = 0u32;
         while used < budget {
-            // 当前帧还没放完 ⇒ 停。
+           
             if let Some(time) = self.frame_time {
                 if time + self.frame_interval > target {
                     break;
@@ -215,12 +182,12 @@ impl PlmMovieHost {
         self.plm = Some(plm);
     }
 
-    /// 按播放时钟补充音频:解码到 `target + 200ms`,每 tick 最多 32 包。
-    ///
-    /// MP2 一包 = 1152 帧(48kHz 时 24ms)。60Hz tick 每帧约需 1 包;
-    /// 预解码 200ms 吸收 tick 抖动,同时把 A/V 延迟限制在声音域环形缓冲
-    /// 深度内。`decode_audio` 与 `decode_video` 共用 demux,视频包由
-    /// `Feed` 分流到视频环,不会丢帧。
+   
+   
+   
+   
+   
+   
     fn pump_audio(&mut self, target: f64) {
         if !self.has_audio || self.audio_rate == 0 {
             return;
@@ -238,7 +205,7 @@ impl PlmMovieHost {
             let frames = samples.interleaved.len() / 2;
             self.audio_out.reserve(samples.interleaved.len());
             for &sample in &samples.interleaved {
-                // pl_mpeg 输出 [-1, 1] f32;转交错 i16(饱和转换)。
+               
                 self.audio_out.push((sample * 32767.0) as i16);
             }
             self.audio_time = samples.time + frames as f64 / rate;
@@ -251,7 +218,7 @@ impl PlmMovieHost {
 
 impl MovieHost for PlmMovieHost {
     fn open(&mut self, _file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
-        // 官方 `MOVIE[FILE]` 打不开文件就不进影片模式;这里同样让失败可见。
+       
         let mut plm = Plm::new(bytes.to_vec());
         if !plm.has_headers() {
             return Err(Diag::recoverable(
@@ -269,7 +236,7 @@ impl MovieHost for PlmMovieHost {
         }
         let rate = plm.framerate();
         self.frame_interval = if rate > 0.0 { 1.0 / rate } else { 1.0 / 30.0 };
-        // 音轨:MP2 头部在 `has_headers()` 里已解析;采样率无效时按无音轨处理。
+       
         let audio_streams = plm.num_audio_streams();
         let audio_rate = if audio_streams > 0 {
             plm.samplerate().max(0) as u32
@@ -297,15 +264,15 @@ impl MovieHost for PlmMovieHost {
             return Ok(());
         }
         self.playing = playing;
-        // 重新播放时重新计时(官方 MCI `play` 从头/从当前位置继续由驱动决定;
-        // 这里按「继续」处理:保留 `start_ms` 偏移,暂停期间不推进)。
+       
+       
         if playing {
             if self.start_ms.is_none() {
-                // 首次播放:时钟在第一次 `frame()` 时锚定。
+               
                 self.start_ms = None;
             }
         } else {
-            // 暂停:把已播时长冻结,恢复时接着走。
+           
             self.start_ms = None;
         }
         Ok(())
@@ -345,8 +312,8 @@ impl MovieHost for PlmMovieHost {
         if !self.has_audio || self.audio_rate == 0 {
             return None;
         }
-        // 与 libav 后端同口径:只交付声音域此刻装得下的帧数,而不是把
-        // 整段 PCM 一次塞进 10.9s 环,让环满后丢最旧样本。
+       
+       
         let channels = 2usize;
         let frames = self.audio_out.len() / channels;
         let take = max_frames.min(frames);
@@ -382,9 +349,8 @@ impl MovieHost for PlmMovieHost {
     }
 }
 
-/// 解码结果为 `Rc` 的便捷封装(宿主多路取帧时避免重复拷贝)。
 impl PlmMovieHost {
-    /// 当前帧的共享副本(测试/快照用)。
+   
     #[must_use]
     pub fn frame_shared(&self) -> Option<(u32, u32, Rc<Vec<u8>>)> {
         let frame = self.current()?;
@@ -402,7 +368,7 @@ mod tests {
         std::fs::read(&path).ok()
     }
 
-    /// 官方样例:`op_movie.mpg` = MPEG-1 800×600 / 30fps / 60 帧。
+   
     #[test]
     fn decodes_official_sample() {
         let Some(bytes) = sample() else {
@@ -417,12 +383,12 @@ mod tests {
         assert!(host.frame(0).is_none(), "no frame before playback");
 
         host.set_playing(true).expect("play");
-        // 30fps ⇒ 每 33.3ms 一帧;走到 0.5s 应已出帧。
+       
         let frame = host.frame(500).expect("frame at 0.5s");
         assert_eq!((frame.width, frame.height), (800, 600));
         assert_eq!(frame.rgba.len(), 800 * 600 * 4);
         assert!(frame.rgba.chunks_exact(4).all(|p| p[3] == 255), "alpha is always 255");
-        // 画面非纯色(真实影片帧)。
+       
         let distinct: std::collections::BTreeSet<[u8; 4]> = frame
             .rgba
             .chunks_exact(4)
@@ -430,13 +396,13 @@ mod tests {
             .collect();
         assert!(distinct.len() > 64, "too few distinct colors: {}", distinct.len());
 
-        // 暂停:仍返回最后一帧(官方停止后画面保留)。
+       
         host.set_playing(false).expect("pause");
         let paused = host.frame(10_000).expect("paused frame");
         assert_eq!(paused.rgba.len(), 800 * 600 * 4);
         assert!(!host.is_playing());
 
-        // 播到结尾:60 帧 / 30fps = 2s。
+       
         host.set_playing(true).expect("resume");
         let _ = host.frame(20_000);
         assert!(host.is_playing() || host.ended, "after 2s it should be ended or still playing");
@@ -445,7 +411,7 @@ mod tests {
         assert!(host.frame(30_000).is_none(), "no frames after close");
     }
 
-    /// 非 MPEG-1 数据必须**显式失败**,不能假装播放。
+   
     #[test]
     fn rejects_non_mpeg1() {
         let mut host = PlmMovieHost::new();
@@ -455,10 +421,10 @@ mod tests {
         assert_eq!(err.code, "movie.decode");
     }
 
-    /// 真实 MP2 音轨:MPEG-1 PS + 48kHz 立体声(商业样本)。
-    ///
-    /// 样本路径经 `YURIS_SAMPLE_MOVIE_MP2` 注入(缺样本显式 skip 并计数;
-    /// `YURIS_REQUIRE_SAMPLES=1` 时硬失败)。
+   
+   
+   
+   
     #[test]
     fn decodes_mp2_audio_track() {
         let Some(path) = std::env::var_os("YURIS_SAMPLE_MOVIE_MP2") else {
@@ -478,7 +444,7 @@ mod tests {
         let mut frames = 0usize;
         let mut nonzero = false;
         for tick in 0..90u64 {
-            // 1.5s @ 60Hz。
+           
             let _ = host.frame(tick * 16);
             let mut pcm = Vec::new();
             if host.take_audio(&mut pcm).is_some() {

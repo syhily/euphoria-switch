@@ -1,14 +1,3 @@
-//! YSTB 反汇编探针(诊断用)。
-//!
-//! 从工程数据源读出 `ysc.ybn` / `ysl.ybn` 与 `ysbin/ystNNNNN.ybn`,按
-//! ysc 命令表打印指令流;`ysl` 里的标签名插在对应 pc 前。参数窗口按
-//! 表达式字节码逐条展开成可读记号(`@0x04a1` / `"文字"` / `+` …)。
-//!
-//! 用法:
-//! `cargo run -q -p yu-engine --example disasm -- <game-root> <script-id> [from-pc] [to-pc]`
-//!
-//! 本工具只做只读解码,不跑 VM、不改数据。
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -87,7 +76,6 @@ fn tokens(payload: &[u8]) -> String {
     out.join(" ")
 }
 
-/// 单个字符串字面量窗口(`[0x4d][len:u16][字节…]`)直接显示成带引号文本。
 fn expr_text(payload: &[u8]) -> Option<String> {
     if payload.len() < 3 || payload[0] != 0x4d {
         return None;

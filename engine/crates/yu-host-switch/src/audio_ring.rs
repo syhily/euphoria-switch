@@ -64,7 +64,6 @@ impl SpscRing {
     }
 }
 
-// The producer exclusively writes unpublished slots; the consumer exclusively reads published slots.
 unsafe impl Send for SpscRing {}
 unsafe impl Sync for SpscRing {}
 

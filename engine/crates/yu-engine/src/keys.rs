@@ -1,31 +1,3 @@
-//! 脚本 XOR 密钥解析(YSTB)。
-//!
-//! 引擎的密钥 = `CRC32(字符串)` 按**大端**落进内存(`yu-format::key`:
-//! 默认 `CRC32("Yu-ris") = 0xD36FAC96` → 字节 `D3 6F AC 96`);商业作品可以
-//! 换掉这个字符串(实测 0.481 商业包 = `CRC32("ClockupDl")`)。所以密钥是**每作
-//! 可变的输入**,不是协议常量。
-//!
-//! # 开源实现的取钥路线(本模块照此实现,不发明新算法)
-//!
-//! | 来源 | 方法 |
-//! |---|---|
-//! | RxYuris `YSTB_Coder::GetXorKey` | V5:`uiArgsDataSize == 0 → key = 0`;否则读 `0x20 + uiInstIndexSize + 0x8` 处的 u32 |
-//! | YU-RIS-Script-Editor `core/ystb.py:_guess_v5_key` + `application/analysis.py` | 逐 12 字节参数窗口:`k = u32@+0`、`size = u32@+4 ^ k`、`off = u32@+8 ^ k`,接受 `0 < size <= 4096 且 off + size <= argsDataSize`,取众数;跨最多 8 个 YBN 投票 |
-//! | YurisKeyFinder | 运行期内存模式扫描(Detours 代理 DLL,需要官方进程;本仓库不用) |
-//! | GARbro | 每作已知密钥表 + 文件名 key 从扩展名点号反推(不覆盖 YSTB) |
-//!
-//! 两条静态路线依赖同一事实:**参数窗口的明文里有已知 0 字段**(首窗口
-//! `offset = 0`,或窗口首 dword = 0),因此密文直接暴露密钥。候选再用本仓库
-//! 已有的结构自检确认(`Σ argc × 12 == s2`、`opcode < 命令数`,与
-//! `yu-format::ystb::Segments::decrypt` 同判据),不靠猜。
-//!
-//! # 兜底
-//!
-//! 1. 显式 `--script-key`;
-//! 2. 默认 `CRC32("Yu-ris")`;
-//! 3. 最后才做 exe 字面量扫描(本仓库补充;**没有开源工具用这条**,见
-//!    [`scan_exe_keys`] 的说明),同样必须过结构自检。
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -35,37 +7,33 @@ use yu_vfs::LookupKey;
 use crate::project::{Project, CODEC};
 use crate::Failure;
 
-/// 单个样本的上限(解压后)。取钥只需要窗口结构,不需要整份大脚本。
 const MAX_SAMPLE_BYTES: u64 = 4 * 1024 * 1024;
 
-/// 参与投票的样本数上限(YU-RIS-Script-Editor 用 8;我们按大小取前 4)。
 const MAX_SAMPLES: usize = 4;
 
-/// 脚本-编辑器投票的窗口接受上限(其 `_guess_v5_key` 原文常量)。
 const MAX_WINDOW_SIZE: u32 = 4096;
 
-/// 密钥来源(诊断留痕)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeySource {
-    /// 显式指定(`--script-key`)。
+   
     Explicit,
-    /// RxYuris 路线:参数索引区首窗口 `offset` 字段(明文 0 ⇒ 密文即密钥)。
+   
     RxYurisHeader,
-    /// Script-Editor 路线:参数窗口众数投票。
+   
     EditorVote,
-    /// 协议默认值。
+   
     Default,
-    /// 本仓库补充:exe 字面量的 `CRC32`(工具未用此路线)。
+   
     ExeScan { path: PathBuf, text: String },
-    /// V2(200 < version < 300)结构自举:候选键逐个过完整 V2 走查。
-    ///
-    /// `label` 是候选来源(诊断用);V2 的 RETURNCODE opcode 随 ysc 表变化,
-    /// 因此校验必须带命令表(见 `yu_format::ystb::Segments::decrypt_with_table`)。
+   
+   
+   
+   
     V2Probe { label: &'static str },
 }
 
 impl KeySource {
-    /// 单行描述(日志/报告用)。
+   
     #[must_use]
     pub fn describe(&self) -> String {
         match self {
@@ -82,7 +50,6 @@ impl KeySource {
     }
 }
 
-/// 已解析的脚本密钥。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptKey {
     pub bytes: [u8; 4],
@@ -90,14 +57,14 @@ pub struct ScriptKey {
 }
 
 impl ScriptKey {
-    /// 宿主取值 → 4 字节密钥。
-    ///
-    /// 接受 8 hex digits,允许空白/下划线/冒号分隔与 `0x` 前缀
-    /// (`D36FAC96` / `D3 6F AC 96` / `0xD3_6F_AC_96` 等价)。
-    ///
-    /// 全平台唯一一份:`yu-cli --script-key` 与 Android `run-config.json` 的
-    /// `script_key` 键以前各写一段一模一样的清洗+校验;现在只有这里,
-    /// 两边的可接受写法与错误文案不会再漂移。
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn parse_hex(value: &str) -> Result<[u8; 4], String> {
         let cleaned: String = value
             .chars()
@@ -120,7 +87,7 @@ impl ScriptKey {
         Ok(key)
     }
 
-    /// `43 2F 06 B0` 形式的十六进制(日志用)。
+   
     #[must_use]
     pub fn hex(&self) -> String {
         self.bytes
@@ -131,19 +98,18 @@ impl ScriptKey {
     }
 }
 
-/// 用于取钥/验证的样本脚本。
 struct Sample {
     data: Vec<u8>,
-    /// `YSTB` 头版本(255/292/495…;V2 判定用)。
+   
     version: u32,
 }
 
 impl Project {
-    /// 解析本作的脚本密钥。
-    ///
-    /// 顺序:显式 → V2 结构自举(版本 200<v<300)或 V5 的
-    /// RxYuris 首窗口 → Script-Editor 投票 → 默认值 → exe 兜底。
-    /// 每个候选都过结构自检;全部失败显式报错(不静默用错钥启动)。
+   
+   
+   
+   
+   
     pub fn resolve_script_key(
         &self,
         explicit: Option<[u8; 4]>,
@@ -157,7 +123,7 @@ impl Project {
 
         let (samples, command_count, table) = self.load_key_samples()?;
         if samples.is_empty() {
-            // 没有脚本可验:保持默认值(缺表/缺脚本会在 boot 阶段显式报错)。
+           
             return Ok(ScriptKey {
                 bytes: DEFAULT_KEY_BYTES,
                 source: KeySource::Default,
@@ -215,7 +181,7 @@ impl Project {
         ))
     }
 
-    /// 取验证样本(按解压大小取前 4,跳过超大文件)、命令条数与命令表。
+   
     fn load_key_samples(
         &self,
     ) -> Result<(Vec<Sample>, Option<usize>, Option<yu_format::yscm::CommandTable>), Failure> {
@@ -229,7 +195,7 @@ impl Project {
             .filter_map(|e| e.size.map(|size| (size, e.name)))
             .filter(|(size, _)| *size <= MAX_SAMPLE_BYTES)
             .collect();
-        // 大脚本窗口多,投票更稳(Script-Editor 也按大小挑代表)。
+       
         scripts.sort_by(|a, b| b.0.cmp(&a.0));
         scripts.truncate(MAX_SAMPLES);
 
@@ -263,12 +229,12 @@ impl Project {
         Ok((samples, command_count, table))
     }
 
-    /// exe 字面量兜底。
-    ///
-    /// **本仓库补充,不是工具路线**:YurisKeyFinder 走运行期内存扫描,
-    /// RxYuris / Script-Editor 走数据自举。这里利用"密钥串在 exe 里是明文"
-    /// 这一事实(实测 0.481 商业包的 `ClockupDl`),把可打印串的 `CRC32` 逐个
-    /// 过结构自检;只在前面所有路线失败时才执行。
+   
+   
+   
+   
+   
+   
     fn scan_exe_keys(
         &self,
         samples: &[Sample],
@@ -300,13 +266,6 @@ impl Project {
     }
 }
 
-/// V2(200 < version < 300)密钥结构自举。
-///
-/// 候选(全部过**完整 V2 走查**,不是只看首窗口):
-/// 全零、默认 `D3 6F AC 96`、旧键 `07 B4 02 4A`、样本 `+0x2C` 的 u32
-/// (RxYuris 路线)、首条指令行号启发式(`line ^ 1..=3`,行号通常从 1 起)。
-///
-/// **多个候选同时通过 = 不唯一 = 失败**(不猜密钥)。
 fn resolve_v2_key(
     samples: &[Sample],
     table: &yu_format::yscm::CommandTable,
@@ -341,7 +300,7 @@ fn resolve_v2_key(
                 &mut candidates,
             );
         }
-        // 首条指令头 +0x20:op, argc, line(u32 @ +0x22)。
+       
         if data.len() >= 0x26 {
             let line_cipher = u32::from_le_bytes([data[0x22], data[0x23], data[0x24], data[0x25]]);
             for line in 1..=3u32 {
@@ -397,7 +356,6 @@ fn resolve_v2_key(
     }
 }
 
-/// 4 字节密钥的十六进制(诊断用)。
 fn hex4(bytes: &[u8; 4]) -> String {
     bytes
         .iter()
@@ -406,8 +364,6 @@ fn hex4(bytes: &[u8; 4]) -> String {
         .join(" ")
 }
 
-/// RxYuris `YSTB_Coder::GetXorKey`(V5 分支):
-/// `argsDataSize == 0` → 0;否则读 `0x20 + instIndexSize + 0x8` 的 u32。
 fn rx_yuris_key(samples: &[Sample]) -> Option<[u8; 4]> {
     for sample in samples {
         let data = &sample.data;
@@ -425,8 +381,6 @@ fn rx_yuris_key(samples: &[Sample]) -> Option<[u8; 4]> {
     None
 }
 
-/// YU-RIS-Script-Editor `_guess_v5_key`:逐窗口把首 dword 当密钥候选,
-/// 用 `size`/`offset` 的合理性筛选,取众数。
 fn editor_vote_key(samples: &[Sample]) -> Option<[u8; 4]> {
     let mut votes: HashMap<[u8; 4], usize> = HashMap::new();
     for sample in samples {
@@ -464,7 +418,6 @@ fn editor_vote_key(samples: &[Sample]) -> Option<[u8; 4]> {
         .map(|(key, _)| key)
 }
 
-/// YSTB 头(只取取钥需要的四个尺寸)。
 struct Header {
     inst_index: usize,
     args_index: usize,
@@ -482,7 +435,6 @@ fn header(data: &[u8]) -> Option<Header> {
     })
 }
 
-/// 结构自检:`Σ argc × 12 == s2`,且(有命令表时)`opcode < 命令数`。
 fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usize>) -> bool {
     if samples.is_empty() {
         return false;
@@ -516,7 +468,6 @@ fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usize>) 
     true
 }
 
-/// 单个 exe:先试完整可打印串,再试前缀。
 fn scan_one_exe(
     path: &std::path::Path,
     samples: &[Sample],
@@ -551,7 +502,6 @@ fn scan_one_exe(
     None
 }
 
-/// 可打印 ASCII 连续串(截断到 `max_text`,最多 `max_runs` 条)。
 fn ascii_runs<'a>(data: &'a [u8], max_text: usize, max_runs: usize) -> Vec<&'a [u8]> {
     let mut runs = Vec::new();
     let mut start = 0usize;
@@ -573,7 +523,6 @@ fn ascii_runs<'a>(data: &'a [u8], max_text: usize, max_runs: usize) -> Vec<&'a [
     runs
 }
 
-/// `ystNNNNN.ybn`(排除 `yst_list.ybn` 等元数据表)。
 fn is_script_name(name: &[u8]) -> bool {
     name.len() == 12
         && name.starts_with(b"yst")
@@ -590,7 +539,7 @@ fn has_extension(path: &std::path::Path, ext: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// `--script-key` / `run-config.json` 共用的取值解析:分隔符与 `0x` 前缀都容忍。
+   
     #[test]
     fn script_key_parse_hex_accepts_all_documented_forms() {
         let expected = [0xD3, 0x6F, 0xAC, 0x96];
@@ -615,10 +564,10 @@ mod tests {
         }
     }
 
-    /// 合成一个最小 YSTB:count=1,s1=4,s2=12(一个窗口),s3=12,s4=4。
-    ///
-    /// 窗口明文 = {id/type=0, size=12, offset=0} ⇒ 首 dword 与 offset 字段
-    /// 的密文都等于密钥本身,两条自举路线都能命中。
+   
+   
+   
+   
     fn synthetic_script(key: [u8; 4]) -> Vec<u8> {
         fn xor(bytes: &[u8], key: [u8; 4]) -> Vec<u8> {
             bytes
@@ -630,19 +579,25 @@ mod tests {
         let mut out = Vec::new();
         out.extend_from_slice(b"YSTB");
         out.extend_from_slice(&495u32.to_le_bytes());
-        out.extend_from_slice(&1u32.to_le_bytes()); // count
-        out.extend_from_slice(&4u32.to_le_bytes()); // s1
-        out.extend_from_slice(&12u32.to_le_bytes()); // s2
-        out.extend_from_slice(&12u32.to_le_bytes()); // s3
-        out.extend_from_slice(&4u32.to_le_bytes()); // s4
-        out.extend_from_slice(&0u32.to_le_bytes()); // tail
-        // 指令:opcode=96(TEXT), argc=1
+        out.extend_from_slice(&1u32.to_le_bytes());
+
+        out.extend_from_slice(&4u32.to_le_bytes());
+
+        out.extend_from_slice(&12u32.to_le_bytes());
+
+        out.extend_from_slice(&12u32.to_le_bytes());
+
+        out.extend_from_slice(&4u32.to_le_bytes());
+
+        out.extend_from_slice(&0u32.to_le_bytes());
+
+       
         out.extend_from_slice(&xor(&[96, 1, 0, 0], key));
-        // 参数窗口:{id=0,type=0,size=12,offset=0}
+       
         out.extend_from_slice(&xor(&[0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0], key));
-        // 参数数据 12 字节
+       
         out.extend_from_slice(&xor(&[0u8; 12], key));
-        // 行号
+       
         out.extend_from_slice(&xor(&[1, 0, 0, 0], key));
         out
     }
@@ -654,7 +609,7 @@ mod tests {
         }
     }
 
-    /// 最小 V2 命令表:RETURNCODE=0、IF=1、GO=2(下标即 opcode)。
+   
     fn v2_table(version: u32) -> yu_format::yscm::CommandTable {
         use yu_format::yscm::Command;
         let cmd = |name: &str| Command {
@@ -670,7 +625,7 @@ mod tests {
         }
     }
 
-    /// 最小 V2 脚本:RETURNCODE(4 字节)+ IF(3 窗口,目标=第三条)+ GO。
+   
     fn synthetic_v2(key: [u8; 4], version: u32) -> Vec<u8> {
         let xor = |bytes: &[u8]| {
             bytes
@@ -682,10 +637,10 @@ mod tests {
         let if_at = 10u32;
         let go_at = if_at + 6 + 36;
         let mut code = Vec::new();
-        // RETURNCODE:op=0,argc=1,line=7(行号启发式不应命中),4 字节行号 = 1。
+       
         code.extend_from_slice(&[0, 1, 7, 0, 0, 0]);
         code.extend_from_slice(&1u32.to_le_bytes());
-        // IF:op=1,argc=3,line=8;窗口 1/2 的 size = 第三条指令的 code 偏移。
+       
         code.extend_from_slice(&[1, 3, 8, 0, 0, 0]);
         let window = |id: u16, typ: u8, size: u32| {
             let mut w = [0u8; 12];
@@ -697,10 +652,11 @@ mod tests {
         code.extend_from_slice(&window(0, 1, 4));
         code.extend_from_slice(&window(1, 0, go_at));
         code.extend_from_slice(&window(2, 0, go_at));
-        // GO:op=2,argc=0,line=9。
+       
         code.extend_from_slice(&[2, 0, 9, 0, 0, 0]);
         assert_eq!(code.len() as u32, go_at + 6);
-        let expr = [0x42, 1, 0, 1]; // push i8 1
+        let expr = [0x42, 1, 0, 1];
+
         let mut out = Vec::new();
         out.extend_from_slice(b"YSTB");
         out.extend_from_slice(&version.to_le_bytes());

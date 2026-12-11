@@ -1,14 +1,3 @@
-//! Font discovery and face selection.
-//!
-//! Evidence: the 0.495 engine bundles no font (`data.ypf` has zero
-//! `.ttf/.otf/.ttc/.fnt` entries), enumerates installed fonts with
-//! `EnumFontFamiliesExA(SHIFTJIS_CHARSET)` and tries a fixed fallback list:
-//! "ＭＳ ゴシック", "標準ゴシック", "ＭＳ Ｐゴシック", "ＭＳ 明朝",
-//! "標準明朝" (REA `FUN_00403afc` @ 0x403afc, strings @ 0x807008..0x807044).
-//!
-//! `FaceId` is source-local: it indexes the face table of one [`FontSource`].
-//! A cache must therefore never mix faces from two sources.
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -17,12 +6,6 @@ use yu_log::{Boundary, Diag};
 use crate::code;
 use crate::style::Italic;
 
-/// Font file behind a fontdb face (`None` for caller-supplied bytes).
-///
-/// `Source::File` exists only with fontdb's `fs` feature, which
-/// `Cargo.toml` enables for every non-wasm target and nowhere else; the
-/// inner `cfg` mirrors that. wasm enumerates nothing, so the fallback arm
-/// is the only one it can reach.
 fn source_path_of(source: &fontdb::Source) -> Option<PathBuf> {
     let _ = source;
     #[cfg(not(target_arch = "wasm32"))]
@@ -35,7 +18,6 @@ fn source_path_of(source: &fontdb::Source) -> Option<PathBuf> {
     None
 }
 
-/// Engine fallback list, in the exact order `FUN_00403afc` tries it.
 pub const ENGINE_DEFAULT_FAMILIES: &[&str] = &[
     "ＭＳ ゴシック",
     "標準ゴシック",
@@ -44,30 +26,17 @@ pub const ENGINE_DEFAULT_FAMILIES: &[&str] = &[
     "標準明朝",
 ];
 
-/// Android 系统字体目录(与桌面「枚举已装字体」同能力,不是内置兜底)。
-///
-/// `fontdb` 上游没有 android 分支,`load_system_fonts()` 在该目标上是空
-/// 操作;AOSP 与主流 ROM 的系统字体落在这两处(后者为 OEM 追加目录)。
 #[cfg(target_os = "android")]
 pub const ANDROID_FONT_DIRS: &[&str] = &["/system/fonts", "/product/fonts"];
 
-/// Where a face came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FaceOrigin {
-    /// Bytes supplied by the caller (self-contained game fonts).
+   
     Embedded,
-    /// Enumerated from the host system.
+   
     System,
 }
 
-/// One entry of the deterministic family catalogue.
-///
-/// `name` is the primary family name (or PostScript name when the font
-/// declares no family); `face` is the representative face: normal style,
-/// weight 400, lowest face index, host-injected faces first. The list is
-/// sorted by `name` and deduplicated. `FontSource::face_by_no` indexes this
-/// table; the renderer's `FONT[NO]` uses the CP932-filtered `FONTINFO`
-/// projection (same order minus names CP932 cannot encode).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FamilyEntry {
     pub name: String,
@@ -75,7 +44,6 @@ pub struct FamilyEntry {
     pub origin: FaceOrigin,
 }
 
-/// Basic style of a face.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FaceStyle {
     Normal,
@@ -83,7 +51,6 @@ pub enum FaceStyle {
     Oblique,
 }
 
-/// Public, source-local face identifier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FaceId(pub(crate) u32);
 
@@ -99,20 +66,19 @@ impl FaceId {
     }
 }
 
-/// Description of one face.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FaceInfo {
     pub id: FaceId,
-    /// Every localized family name, in font order.
+   
     pub families: Vec<String>,
     pub post_script_name: String,
     pub weight: u16,
     pub style: FaceStyle,
-    /// Face index inside its font file (TTC index).
+   
     pub index: u32,
     pub origin: FaceOrigin,
-    /// Font file the face was enumerated from. `None` for caller-supplied
-    /// bytes([`FontSource::from_bytes`]), where no path exists.
+   
+   
     pub source_path: Option<PathBuf>,
 }
 
@@ -129,45 +95,43 @@ struct FaceRecord {
     source_path: Option<PathBuf>,
 }
 
-/// Result of resolving bold/italic for a face.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResolvedFace {
     pub face: FaceId,
-    /// No bold member existed; the rasterizer must synthesize weight.
+   
     pub synthetic_bold: bool,
-    /// No italic member existed; the rasterizer must shear.
+   
     pub synthetic_italic: bool,
 }
 
 pub(crate) type SharedFaceData = Arc<dyn AsRef<[u8]> + Sync + Send>;
 
-/// A source-local face table.
 pub struct FontSource {
     db: fontdb::Database,
     faces: Vec<FaceRecord>,
     by_db: HashMap<fontdb::ID, FaceId>,
     origin: FaceOrigin,
-    /// 一次构建的 family 目录:`family_names()`、`face_by_no()` 共用,
-    /// 不再每次调用都全表扫描/排序。
+   
+   
     catalog: Vec<FamilyEntry>,
-    /// `normalize(别名) → (代表 face, 打分)`(family / 本地化名 / PostScript 名)。
-    /// 打分按 (normal, weight 400, 更早 face) 比较,与历史全表扫描一致。
+   
+   
     family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
-    /// 同上,只收宿主注入(`Embedded`)的 face;同名时优先于系统字体。
+   
     embedded_family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
-    /// 引擎默认 family 实际命中的 name 与 face(启动期多次查询,缓存)。
+   
     default_hit: Option<&'static str>,
     default_face_id: Option<FaceId>,
-    /// 文件面字节缓存:`路径 → 字节`。fontdb(只开 `fs`、无 `memmap`)的
-    /// `Source::File` 分支在每次 `with_face_data` 时 `std::fs::read` **整个
-    /// 字体文件**(日文系统字体 TTC 可达 20MB+),导致每个字形缓存 miss、
-    /// 甚至每次 ascent/advance 查询都是一次整文件读(实测单次 ~1.5ms,
-    /// 一句话一帧 ~50ms 尖峰)。按需读入一次后常驻共享;只缓存实际用到的
-    /// 文件,不做全库预热。
+   
+   
+   
+   
+   
+   
     data_cache: Mutex<HashMap<PathBuf, Arc<Vec<u8>>>>,
-    /// `FaceId → 字体自身是否声明 Bold`(OS/2 fsSelection / head macStyle)。
-    ///
-    /// 只在该 family 首次需要判定时读字体字节;不是 weight 阈值猜测。
+   
+   
+   
     bold_cache: Mutex<HashMap<FaceId, bool>>,
 }
 
@@ -180,10 +144,6 @@ impl std::fmt::Debug for FontSource {
     }
 }
 
-/// 从字体字节中提取 family 名(供 `--font <path>` 强制该字体)。
-///
-/// 返回字体表里的全部 family 名(含本地化名),保持 face 顺序;空 = 没有
-/// 可用 face。调用方通常取第一个作为 `force_font`。
 #[must_use]
 pub fn families_from_bytes(bytes: &[u8]) -> Vec<String> {
     let mut db = fontdb::Database::new();
@@ -200,13 +160,13 @@ pub fn families_from_bytes(bytes: &[u8]) -> Vec<String> {
 }
 
 impl FontSource {
-    /// Build the immutable catalogue and name indexes once, after `faces` is
-    /// complete.
-    ///
-    /// Scores match the historical `find_family` scan exactly: prefer normal
-    /// style, then weight 400, then the earliest face. Keeping the score in
-    /// the index means duplicate family names (localized aliases, host and
-    /// system copies) resolve identically without rescanning.
+   
+   
+   
+   
+   
+   
+   
     fn finish(mut self) -> Self {
         let mut best_by_name: HashMap<String, (FaceId, (u8, u8, u8, u32))> = HashMap::new();
         let mut family_index: HashMap<String, (FaceId, (u8, u8, u32))> = HashMap::new();
@@ -218,8 +178,8 @@ impl FontSource {
                 (f.weight == 400) as u8,
                 u32::MAX - idx as u32,
             );
-            // 目录代表 face:宿主注入的同名字体优先(用户显式换字体);
-            // 其余判分与 `find_family` 相同。
+           
+           
             let catalog_score = (
                 (f.origin == FaceOrigin::Embedded) as u8,
                 score.0,
@@ -287,8 +247,8 @@ impl FontSource {
         self
     }
 
-    /// Load font bytes (TrueType/OpenType/TTC). A self-contained game font is
-    /// preferred over system fonts by the caller.
+   
+   
     pub fn from_bytes(bytes: Vec<u8>, origin: FaceOrigin) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         let before = db.len();
@@ -345,7 +305,7 @@ impl FontSource {
         .finish())
     }
 
-    /// Load one font file from disk (desktop/Android only).
+   
     #[cfg(not(target_arch = "wasm32"))]
     pub fn from_file(path: impl AsRef<std::path::Path>) -> Result<Self, Diag> {
         let path = path.as_ref();
@@ -356,16 +316,16 @@ impl FontSource {
         Self::from_bytes(bytes, FaceOrigin::Embedded)
     }
 
-    /// 系统字体 + 宿主附加字节(跨平台字体注入口)。
-    ///
-    /// 字体能力是**宿主能力**:桌面枚举系统字体;Android 除系统目录外还可
-    /// 从 APK assets 补字体;无系统字体的目标(浏览器)只靠宿主供字节。
-    /// 这是「同一入口、能力等价」的实现点,不是内置兜底 —— 空输入在
-    /// 无系统字体的目标上仍显式失败。
-    ///
-    /// - 有系统枚举的目标(桌面/Android):系统字体 ∪ `extra`;`extra` 用于
-    ///   补齐游戏指定的 family。
-    /// - wasm:仅 `extra`(浏览器无系统字体)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn load_with_extra_bytes(extra: &[Vec<u8>]) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         #[cfg(not(target_arch = "wasm32"))]
@@ -405,7 +365,7 @@ impl FontSource {
                     fontdb::Style::Oblique => FaceStyle::Oblique,
                 },
                 index: info.index,
-                // 逐 face 标来源:系统枚举出来的有文件路径,宿主注入的是字节。
+               
                 #[cfg(not(target_arch = "wasm32"))]
                 origin: if matches!(info.source, fontdb::Source::File(_)) {
                     FaceOrigin::System
@@ -449,14 +409,14 @@ impl FontSource {
             .with_detail("system font enumeration returned zero faces")
     }
 
-    /// Enumerate system fonts. Explicitly unavailable on wasm; never silently
-    /// falls back to a bundled face.
-    ///
-    /// **Android**: `fontdb::Database::load_system_fonts()` is a no-op there
-    /// (upstream has no android branch), which would yield zero faces and a
-    /// blank screen. Scan the system font directories instead — same
-    /// capability as desktop, still "fonts the system actually ships", never
-    /// a bundled fallback.
+   
+   
+   
+   
+   
+   
+   
+   
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load_system_fonts() -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
@@ -520,13 +480,13 @@ impl FontSource {
         )
     }
 
-    /// Origin of all faces in this source.
+   
     #[must_use]
     pub fn origin(&self) -> FaceOrigin {
         self.origin
     }
 
-    /// Number of faces.
+   
     #[must_use]
     pub fn len(&self) -> usize {
         self.faces.len()
@@ -537,7 +497,7 @@ impl FontSource {
         self.faces.is_empty()
     }
 
-    /// Description of one face.
+   
     pub fn face_info(&self, face: FaceId) -> Result<FaceInfo, Diag> {
         let r = self.record(face)?;
         Ok(FaceInfo {
@@ -552,11 +512,11 @@ impl FontSource {
         })
     }
 
-    /// One-line description of a face for diagnostics: family, PostScript
-    /// name, weight/style, TTC index and the font file behind it.
-    ///
-    /// Kept as a `String` (not a log call) so the font crate stays free of
-    /// the `log` facade; callers decide level and sink.
+   
+   
+   
+   
+   
     #[must_use]
     pub fn describe_face(&self, face: FaceId) -> String {
         let Ok(info) = self.face_info(face) else {
@@ -573,28 +533,28 @@ impl FontSource {
         )
     }
 
-    /// Engine default family that [`FontSource::default_face`] actually picks.
-    ///
-    /// `None` when no candidate is installed, or when the first installed
-    /// candidate is not the one `find_family` resolved (cannot happen with
-    /// the current scoring, but this stays honest instead of guessing).
+   
+   
+   
+   
+   
     #[must_use]
     pub fn default_family_hit(&self) -> Option<&'static str> {
         self.default_hit
     }
 
-    /// 每个字符宽是否恰好等于字号(`SX`)。
-    ///
-    /// 脚本自己算居中(`es_Select.yst:546`/`es_Text.yst:2687`「中央揃え」):
-    /// `X = 框宽/2 - 字符数 * SX/2`,**假定每个字符宽恰好 `SX`**。
-    /// 全角等宽字体(`MS Gothic`:任何字符都是 `SX`)满足该假定,居中精确;
-    /// 比例字体(`MS UI Gothic`:ッ=12.1、フ=14.2、ｔ=7.1 @SX=21)不满足,
-    /// 文本整体偏移 —— 脚本硬编码假设与字体度量冲突,不是渲染缺陷。
-    ///
-    /// 用 `--font` 换字体前查这个,就知道换上去会不会歪。
+   
+   
+   
+   
+   
+   
+   
+   
+   
     #[must_use]
     pub fn fullwidth_is_monospace(&self, face: FaceId) -> bool {
-        // 覆盖假名/汉字/全角数字/全角字母/全角符号(脚本实际会画的类别)。
+       
         const SAMPLE: [char; 8] = ['あ', 'ア', '機', '４', 'Ｅ', '－', 'ｍ', 'ッ'];
         let mut first: Option<f32> = None;
         for ch in SAMPLE {
@@ -606,7 +566,7 @@ impl FontSource {
             };
             match first {
                 None => first = Some(px),
-                // 100 号下容许 0.5px 的取整噪声。
+               
                 Some(v) if (v - px).abs() > 0.5 => return false,
                 _ => {}
             }
@@ -614,35 +574,35 @@ impl FontSource {
         first.is_some()
     }
 
-    /// Deterministic family catalogue: primary family name, sorted,
-    /// deduplicated, each with its representative face.
-    /// This is **not** the Windows `EnumFontFamiliesExA` order; `NO` indices
-    /// documented as a divergence.
+   
+   
+   
+   
     #[must_use]
     pub fn catalog(&self) -> &[FamilyEntry] {
         &self.catalog
     }
 
-    /// Deterministic family list: primary family name, sorted, deduplicated.
-    /// This is **not** the Windows `EnumFontFamiliesExA` order; `NO` indices
-    /// documented as a divergence.
+   
+   
+   
     #[must_use]
     pub fn family_names(&self) -> Vec<String> {
         self.catalog.iter().map(|e| e.name.clone()).collect()
     }
 
-    /// Resolve a family by name, localized name or PostScript name.
-    /// Fullwidth ASCII, spaces and hyphens are folded, so "ＭＳ ゴシック"
-    /// matches "MS Gothic".
+   
+   
+   
     #[must_use]
     pub fn find_family(&self, name: &str) -> Option<FaceId> {
         let want = normalize_name(name);
         self.family_index.get(&want).map(|(face, _)| *face)
     }
 
-    /// Same as [`Self::find_family`], but prefers faces from the requested
-    /// origin when the same family name exists in both system and injected
-    /// bytes (host default font must win over a system font of the same name).
+   
+   
+   
     #[must_use]
     pub fn find_family_prefer(&self, name: &str, prefer: FaceOrigin) -> Option<FaceId> {
         let want = normalize_name(name);
@@ -656,13 +616,13 @@ impl FontSource {
         }
     }
 
-    /// Whether `name` resolves to one of the engine's built-in default
-    /// families (`ＭＳ ゴシック` and its localized aliases such as
-    /// `MS Gothic`).
-    ///
-    /// Identity is the font family, not the spelling: fontdb reports the
-    /// primary family as `MS Gothic` while scripts use the Japanese alias
-    /// `ＭＳ ゴシック`, and both must be recognized as the engine default.
+   
+   
+   
+   
+   
+   
+   
     #[must_use]
     pub fn is_engine_default_family(&self, name: &str) -> bool {
         let Some(face) = self.find_family(name) else {
@@ -675,8 +635,8 @@ impl FontSource {
             .any(|engine| &self.faces[engine.0 as usize].family_key == key)
     }
 
-    /// Engine default: try [`ENGINE_DEFAULT_FAMILIES`] in order. No silent
-    /// fallback to a generic family.
+   
+   
     pub fn default_face(&self) -> Result<FaceId, Diag> {
         self.default_face_id
             .ok_or_else(|| {
@@ -687,23 +647,23 @@ impl FontSource {
             })
     }
 
-    /// Family lookup by catalogue index (deterministic family order).
-    ///
-    /// The representative face is normal weight 400. `FONTINFO[NAME NO=n]`
-    /// projects this catalogue through CP932 (unencodable names dropped), so
-    /// `FONT[NO]` resolution in the render core uses that filtered order, not
-    /// this raw index, to stay aligned with the injected list. Divergence: the
-    /// engine's `NO` indexes the GDI enumeration order, which is not
-    /// portable. Callers that need parity should use `NAME`.
+   
+   
+   
+   
+   
+   
+   
+   
     #[must_use]
     pub fn face_by_no(&self, no: usize) -> Option<FaceId> {
         self.catalog.get(no).map(|e| e.face)
     }
 
-    /// 字体自身是否声明 Bold(`OS/2 fsSelection` 或 `head.macStyle`)。
-    ///
-    /// 不按 `usWeightClass` 猜:600 是 SemiBold,GDI 的 `FW_BOLD` 是 700,
-    /// 用阈值会把“半粗”误当粗体。真实依据是字体文件里的 Bold 标志。
+   
+   
+   
+   
     fn face_declared_bold(&self, face: FaceId) -> bool {
         if let Some(&hit) = self
             .bold_cache
@@ -727,10 +687,10 @@ impl FontSource {
         declared
     }
 
-    /// 该 face 所属 family 里是否存在**字体自己声明的粗体面**。
-    ///
-    /// 用途:决定 `FONT[BOLD=1]` 能否按真粗体绘制;没有声明就保持原 face,
-    /// 不做合成加粗(用户明确要求与官方字体一致,不自行加粗)。
+   
+   
+   
+   
     #[must_use]
     pub fn family_has_bold(&self, face: FaceId) -> bool {
         let Ok(base) = self.record(face) else {
@@ -746,7 +706,7 @@ impl FontSource {
         })
     }
 
-    /// Resolve bold/italic to an actual face, reporting synthetic fallbacks.
+   
     pub fn resolve_style(
         &self,
         face: FaceId,
@@ -780,8 +740,8 @@ impl FontSource {
             }
         }
         let rec = chosen.unwrap_or(base);
-        // GDI/Wine 的 faux bold 判定:请求 >550、face 未声明 BOLD、且
-        // face 自身 weight <550。face weight ≥550 视为已有粗体(不再合成)。
+       
+       
         let face_declared = self
             .by_db
             .get(&rec.db_id)
@@ -807,11 +767,11 @@ impl FontSource {
         })
     }
 
-    /// Run `f` with the raw bytes and TTC face index of `face`.
-    ///
-    /// 文件面走 [`Self::data_cache`]:fontdb 的 `Source::File` 分支每次调用
-    /// 都从磁盘整读字体文件,这里改为每路径一次。`from_bytes` 面没有路径,
-    /// fontdb 的 `Source::Binary` 分支本来就是零拷贝,原样委托。
+   
+   
+   
+   
+   
     pub fn with_face_data<T>(
         &self,
         face: FaceId,
@@ -858,7 +818,7 @@ impl FontSource {
         }
     }
 
-    /// Glyph id for `ch`, or `None` when the face has no glyph.
+   
     pub fn glyph_index(&self, face: FaceId, ch: char) -> Result<Option<u16>, Diag> {
         self.with_face_data(face, |bytes, index| {
             let font = ttf_parser::Face::parse(bytes, index).ok()?;
@@ -870,16 +830,16 @@ impl FontSource {
         })
     }
 
-    /// Whether `face` has a glyph for `ch`, **without** retaining the font
-    /// bytes in [`Self::data_cache`].
-    ///
-    /// 逐字形缺字回退要扫描几十上百个候选 face;若都走 `with_face_data`,
-    /// 命中前读过的每个字体文件都会永久留在内存里(Android 的 Noto CJK
-    /// 单个就 ~20MB)。探测路径只读当前文件、解析 charmap、立即丢弃;
-    /// 真正命中的 face 到栅格化时才走 `with_face_data` 缓存。
-    ///
-    /// 读取/解析失败按「没有该字形」处理(与可选回退的语义一致,不把
-    /// 候选字体的坏文件升级成主路径错误)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     #[must_use]
     pub fn face_has_char(&self, face: FaceId, ch: char) -> bool {
         let Ok(record) = self.record(face) else {
@@ -897,7 +857,7 @@ impl FontSource {
         matches!(self.glyph_index(face, ch), Ok(Some(gid)) if gid != 0)
     }
 
-    /// Horizontal advance in pixels for an explicit glyph id.
+   
     pub fn advance_px(&self, face: FaceId, gid: u16, sx: u16, sy: u16) -> Result<f32, Diag> {
         if sy == 0 {
             return Ok(0.0);
@@ -917,7 +877,7 @@ impl FontSource {
         })
     }
 
-    /// Font design units per em (0 when the face is unusable).
+   
     pub fn units_per_em(&self, face: FaceId) -> Result<u16, Diag> {
         self.with_face_data(face, |bytes, index| {
             ttf_parser::Face::parse(bytes, index)
@@ -926,13 +886,13 @@ impl FontSource {
         })
     }
 
-    /// Baseline distance from the cell top at size `sy` (pixels, y-down).
-    ///
-    /// GDI `TextOutA` draws into a bitmap whose top row is the font cell top;
-    /// the baseline sits at the font ascent (`lfHeight` = cell height). We use
-    /// the face's horizontal-header ascent scaled to `sy`, which is the same
-    /// quantity GDI uses for outline fonts. This is `Likely` (not byte-exact
-    /// with GDI's integer rounding); see `docs/font-contract.md` §8.
+   
+   
+   
+   
+   
+   
+   
     pub fn ascent_px(&self, face: FaceId, sy: u16) -> Result<f32, Diag> {
         if sy == 0 {
             return Ok(0.0);
@@ -951,8 +911,8 @@ impl FontSource {
         })
     }
 
-    /// Legacy TrueType `kern` table, format 0, horizontal pairs.
-    /// Returns the kerning value in font units.
+   
+   
     pub fn kerning_units(&self, face: FaceId, left: u16, right: u16) -> Result<i16, Diag> {
         self.with_face_data(face, |bytes, index| {
             let Ok(font) = ttf_parser::Face::parse(bytes, index) else {
@@ -973,7 +933,6 @@ impl FontSource {
     }
 }
 
-/// Parse the first matching pair in a format-0 `kern` subtable.
 fn parse_kern_format0(table: &[u8], left: u16, right: u16) -> Option<i16> {
     let u16_at = |at: usize| -> Option<u16> {
         table
@@ -1007,7 +966,6 @@ fn parse_kern_format0(table: &[u8], left: u16, right: u16) -> Option<i16> {
     None
 }
 
-/// Fold fullwidth ASCII, case, spaces and hyphens for name matching.
 #[must_use]
 pub fn normalize_name(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
@@ -1032,8 +990,8 @@ mod tests {
 
     #[test]
     fn engine_font_name_folds_fullwidth_ascii() {
-        // The engine fallback string matches fontdb's Japanese family name for
-        // MS Gothic; ASCII "MS Gothic" is a separate localized alias.
+       
+       
         assert_eq!(
             normalize_name("ＭＳ ゴシック"),
             normalize_name("ＭＳ　ゴシック")
@@ -1042,23 +1000,34 @@ mod tests {
         assert_ne!(normalize_name("ＭＳ 明朝"), normalize_name("ＭＳ ゴシック"));
     }
 
-
     #[test]
     fn kern_format0_parser_reads_a_pair() {
-        // header(version=0, nTables=1) + subtable(format 0, 1 pair)
+       
         let mut t = Vec::new();
-        t.extend_from_slice(&0u16.to_be_bytes()); // version
-        t.extend_from_slice(&1u16.to_be_bytes()); // nTables
-        t.extend_from_slice(&0u16.to_be_bytes()); // subtable version
-        t.extend_from_slice(&20u16.to_be_bytes()); // length
-        t.extend_from_slice(&0x0001u16.to_be_bytes()); // coverage: format 0, horizontal
-        t.extend_from_slice(&1u16.to_be_bytes()); // nPairs
-        t.extend_from_slice(&0u16.to_be_bytes()); // searchRange
-        t.extend_from_slice(&0u16.to_be_bytes()); // entrySelector
-        t.extend_from_slice(&0u16.to_be_bytes()); // rangeShift
-        t.extend_from_slice(&1u16.to_be_bytes()); // left
-        t.extend_from_slice(&2u16.to_be_bytes()); // right
-        t.extend_from_slice(&(-50i16).to_be_bytes()); // value
+        t.extend_from_slice(&0u16.to_be_bytes());
+
+        t.extend_from_slice(&1u16.to_be_bytes());
+
+        t.extend_from_slice(&0u16.to_be_bytes());
+
+        t.extend_from_slice(&20u16.to_be_bytes());
+
+        t.extend_from_slice(&0x0001u16.to_be_bytes());
+
+        t.extend_from_slice(&1u16.to_be_bytes());
+
+        t.extend_from_slice(&0u16.to_be_bytes());
+
+        t.extend_from_slice(&0u16.to_be_bytes());
+
+        t.extend_from_slice(&0u16.to_be_bytes());
+
+        t.extend_from_slice(&1u16.to_be_bytes());
+
+        t.extend_from_slice(&2u16.to_be_bytes());
+
+        t.extend_from_slice(&(-50i16).to_be_bytes());
+
         assert_eq!(parse_kern_format0(&t, 1, 2), Some(-50));
         assert_eq!(parse_kern_format0(&t, 1, 3), None);
     }

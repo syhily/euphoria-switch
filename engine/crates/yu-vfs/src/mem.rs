@@ -1,10 +1,7 @@
-//! 内存数据源(测试夹具与 wasm 前端用)。
-
 use crate::{missing, Codec, DataSource, DirTree, Entry, LookupKey};
 use std::collections::BTreeMap;
 use yu_log::Diag;
 
-/// 纯内存文件树。路径在插入时归一一次。
 pub struct MemSource {
     codec: Codec,
     files: BTreeMap<LookupKey, Vec<u8>>,
@@ -24,7 +21,7 @@ impl MemSource {
         self.codec
     }
 
-    /// 插入一个文件;父目录自动派生。重复插入同一归一键覆盖旧内容(叠加栈语义)。
+   
     pub fn insert(&mut self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
         let key = LookupKey::new(raw_path, self.codec)?;
         if key.is_root() {
@@ -39,7 +36,7 @@ impl MemSource {
         Ok(())
     }
 
-    /// 显式登记一个空目录。`.ypf` 包无法表达空目录,故等价性测试不覆盖此形态。
+   
     pub fn insert_dir(&mut self, raw_path: &[u8]) -> Result<(), Diag> {
         let key = LookupKey::new(raw_path, self.codec)?;
         self.tree.insert_dir(&key)
@@ -73,11 +70,6 @@ impl DataSource for MemSource {
     }
 }
 
-/// 可共享写入的内存叠层(运行时合成资产)。
-///
-/// 用途:`LOAD[ID]` 把存档缩略图装回图层时,内核把它编码成图像写进这个
-/// 叠层;挂载栈里每个 `TextureStore` 与 VM 的资产解析都看到同一份内容。
-/// 键是内容哈希,重复写入字节一致、天然幂等;`exists/list` 走内存树。
 #[derive(Clone)]
 pub struct SharedMem {
     inner: std::sync::Arc<std::sync::Mutex<MemSource>>,
@@ -96,7 +88,7 @@ impl SharedMem {
         }
     }
 
-    /// 写入一个文件(路径归一;重复键覆盖)。
+   
     pub fn insert(&self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
         let mut inner = self
             .inner
@@ -105,7 +97,7 @@ impl SharedMem {
         inner.insert(raw_path, bytes)
     }
 
-    /// 已写入的条目数(诊断 / 用例断言)。
+   
     pub fn len(&self) -> usize {
         self.inner
             .lock()

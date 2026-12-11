@@ -1,8 +1,3 @@
-//! 统一文本边界:按 codec 推进字符、宽容解码、SJIS 隧道映射。
-//!
-//! 这是全仓**唯一**的“字节 ↔ 字符”边界。VM 的字符串操作、GFX 排版、
-//! 渲染字形、声音文件名都只能通过这里选 codec，禁止各自写 CP932 区间。
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -11,15 +6,14 @@ use yu_log::{Boundary, Diag};
 use crate::codec::Codec;
 use crate::code;
 
-/// 字符串语义域。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum StringDomain {
-    /// 普通脚本字符串(变量、比较、命令参数)。
+   
     #[default]
     Script,
-    /// 显示文本(WORD/选项/人名/文本绘制)。
+   
     Text,
-    /// 资源/包内路径。
+   
     Path,
 }
 
@@ -34,7 +28,6 @@ impl StringDomain {
     }
 }
 
-/// 三域 codec。默认全 CP932(原版);补丁由 manifest/profile 覆盖。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CodecConfig {
     pub script: Codec,
@@ -82,18 +75,13 @@ impl CodecConfig {
     }
 }
 
-/// 显示层配置:全局 codec + 可选隧道表。
-///
-/// 与官方 CHS 同构:汉化补丁把整包脚本文本换成另一种编码,引擎用同一张
-/// 首字节表解读全部文本,**不逐文件/逐载荷区分**。隧道是另一条路线
-/// (`sjis_ext.bin`),仍保持 CP932 + 查表。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayConfig {
     pub default: Codec,
     pub tunnel: Option<TunnelTable>,
-    /// 显示文本的字符映射/整串规则(UniversalInjectorFramework 等补丁)。
-    ///
-    /// 在 `codec` 解码之后、字形栅格化之前应用;`None` = 原样。
+   
+   
+   
     pub transform: Option<Arc<TextTransform>>,
 }
 
@@ -114,18 +102,13 @@ impl DisplayConfig {
     }
 }
 
-/// 逐字符替换表(source → target)。
-///
-/// 证据:UniversalInjectorFramework 的 `character_substitution` 与
-/// `text_processor.rules[type=replace_chars]` 都使用等长的
-/// `source_characters` / `target_characters` 字符串。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CharMap {
     map: BTreeMap<char, char>,
 }
 
 impl CharMap {
-    /// 按等长字符串构造;长度不一致显式报错。
+   
     pub fn from_pairs(source: &str, target: &str) -> Result<Self, String> {
         let source: Vec<char> = source.chars().collect();
         let target: Vec<char> = target.chars().collect();
@@ -164,16 +147,15 @@ impl CharMap {
     }
 }
 
-/// 文本变换规则(UIF `text_processor` / `character_substitution`)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextRule {
-    /// 逐字映射(等价 UIF `replace_chars` / `character_substitution`)。
+   
     ReplaceChars(CharMap),
-    /// 整个字符串相等才替换,按 pair 顺序取第一个命中。
+   
     ReplaceFull(Vec<(String, String)>),
-    /// 子串替换,按 pair 顺序依次作用于上一步结果。
+   
     ReplaceSubstring(Vec<(String, String)>),
-    /// 无条件覆盖成常量。
+   
     Overwrite(String),
 }
 
@@ -205,11 +187,10 @@ impl TextRule {
     }
 }
 
-/// 显示层文本变换:规则按配置顺序依次应用。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextTransform {
-    /// 规则顺序即 UIF `text_processor.rules` 的顺序(与 `character_substitution`
-    /// 的先后关系由解析方决定)。
+   
+   
     pub rules: Vec<TextRule>,
 }
 
@@ -219,7 +200,7 @@ impl TextTransform {
         self.rules.is_empty()
     }
 
-    /// 只应用逐字映射规则(逐字形路径用:整串规则需要上下文)。
+   
     #[must_use]
     pub fn map_char(&self, ch: char) -> char {
         let mut ch = ch;
@@ -231,7 +212,7 @@ impl TextTransform {
         ch
     }
 
-    /// 整串变换(全部规则按顺序)。
+   
     #[must_use]
     pub fn apply(&self, text: &str) -> String {
         let mut out = text.to_string();
@@ -241,7 +222,7 @@ impl TextTransform {
         out
     }
 
-    /// 已解码字符序列的变换。全是逐字映射时走快路径。
+   
     #[must_use]
     pub fn apply_chars(&self, chars: Vec<char>) -> Vec<char> {
         if self.rules.is_empty() {
@@ -259,7 +240,6 @@ impl TextTransform {
     }
 }
 
-/// SJIS 隧道表(`sjis_ext.bin`,UTF-16LE 字符序列)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TunnelTable {
     chars: Vec<char>,
@@ -269,7 +249,7 @@ pub struct TunnelTable {
 }
 
 impl TunnelTable {
-    /// 解析 UTF-16LE 表;空表/奇数长度/孤立代理显式报错。
+   
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Diag> {
         if !bytes.len().is_multiple_of(2) {
             return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(
@@ -353,12 +333,12 @@ impl TunnelTable {
         self.digest
     }
 
-    /// 由显式 `(双字节码, 字符)` 对构造(运行时扩展隧道用)。
-    ///
-    /// 保留游戏自带 `sjis_ext.bin` 的既有映射时,把所有既有对和新分配的
-    /// 对一起传入;码对必须落在隧道可用空间(官方分配算法 = CP932 前导 +
-    /// `0x01..=0x3F` 的非保留尾字节,也接受标准 CP932 双字节对),重复
-    /// 码对/非法码对显式报错。
+   
+   
+   
+   
+   
+   
     pub fn from_pairs(
         pairs: impl IntoIterator<Item = ([u8; 2], char)>,
     ) -> Result<Self, Diag> {
@@ -392,25 +372,24 @@ impl TunnelTable {
         })
     }
 
-    /// 已分配的 `(码对, 字符)`(按码对排序;用于合并/审计)。
+   
     pub fn pairs(&self) -> impl Iterator<Item = ([u8; 2], char)> + '_ {
         self.map.iter().map(|(pair, ch)| (*pair, *ch))
     }
 
-    /// 字符 → 隧道码对(反向查表;同一字符取最小码对)。
+   
     #[must_use]
     pub fn encode_char(&self, ch: char) -> Option<[u8; 2]> {
         self.reverse.get(&ch).copied()
     }
 
-    /// 2 字节隧道码点 → 字符。
+   
     #[must_use]
     pub fn char_for(&self, pair: [u8; 2]) -> Option<char> {
         self.map.get(&pair).copied()
     }
 }
 
-/// 文本边界:codec + 可选隧道表。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextCodec<'a> {
     codec: Codec,
@@ -444,7 +423,7 @@ impl<'a> TextCodec<'a> {
         self.tunnel
     }
 
-    /// 字符宽度(隧道对优先按 2 字节)。
+   
     #[must_use]
     pub fn char_len_at(self, bytes: &[u8], i: usize) -> usize {
         if let (Some(tunnel), Some(&next)) = (self.tunnel, bytes.get(i + 1)) {
@@ -455,7 +434,7 @@ impl<'a> TextCodec<'a> {
         self.codec.char_len_at(bytes, i)
     }
 
-    /// 解一个字符(无分配)。
+   
     #[must_use]
     pub fn decode_char(self, bytes: &[u8]) -> Option<char> {
         match bytes {
@@ -470,8 +449,8 @@ impl<'a> TextCodec<'a> {
                 (width == 2).then_some(ch)
             }
             [_] => {
-                // 单字节单元:ASCII 与 CP932 半角片假名(0xA1..0xDF)都是
-                // codec 的合法单字节字符,不能只放行 ASCII。
+               
+               
                 let (ch, width) = self.codec.next_char(bytes, 0)?;
                 (width == 1).then_some(ch)
             }
@@ -479,7 +458,7 @@ impl<'a> TextCodec<'a> {
         }
     }
 
-    /// 宽容解码:隧道对优先,再按 codec;非法序列 U+FFFD 计数。
+   
     #[must_use]
     pub fn decode_lossy(self, bytes: &[u8]) -> (Vec<char>, usize) {
         let mut chars = Vec::with_capacity(bytes.len());
@@ -506,12 +485,6 @@ impl<'a> TextCodec<'a> {
     }
 }
 
-/// 隧道码对是否可用。
-///
-/// 官方隧道分配(`idx_to_code_point`)用 CP932 前导 + **低位尾字节**
-/// `0x01..=0x3F`(跳过 09/0A/0D/20/2C):脚本只按前导字节步进,渲染器
-/// 先用隧道表查这一对,所以它不是“合法 CP932 字符”,但确实是官方可用的
-/// 双字节载体。标准 CP932 双字节对也接受(自定义隧道表)。
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard_trail = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);
@@ -530,7 +503,6 @@ fn digest_pairs(map: &BTreeMap<[u8; 2], char>) -> u64 {
     fnv1a64(&bytes)
 }
 
-/// 隧道码点分配算法(逐字复刻 `YU-RIS-TOOLS/internal/ybn/tunnel.go`)。
 #[must_use]
 pub fn idx_to_code_point(idx: usize) -> [u8; 2] {
     const AVOID: [u8; 5] = [0x09, 0x0A, 0x0D, 0x20, 0x2C];
@@ -577,7 +549,7 @@ mod tests {
 
     #[test]
     fn gbk_and_cp932_step_differ_on_halfwidth_range() {
-        // GBK `A1 41` 是双字节;CP932 把 A1 当单字节半角片假名。
+       
         let bytes = [0xA1, 0x41];
         assert_eq!(Codec::Gbk.char_len_at(&bytes, 0), 2);
         assert_eq!(Codec::Cp932.char_len_at(&bytes, 0), 1);
@@ -592,7 +564,7 @@ mod tests {
         let (chars, invalid) = text.decode_lossy(&pair);
         assert_eq!(chars, vec!['中']);
         assert_eq!(invalid, 0);
-        // 不查表时同一对不是合法 CP932。
+       
         let (_, invalid) = TextCodec::new(Codec::Cp932).decode_lossy(&pair);
         assert!(invalid > 0);
     }

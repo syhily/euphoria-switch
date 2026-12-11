@@ -1,13 +1,11 @@
-//! `pack-translation`:把 `switch/assets/translate/*.jsonl` 合并成运行时 `translate.json`。
-
 use std::path::PathBuf;
 
 const USAGE: &str = "\
-用法: pack-translation [--input <目录>] [--output <文件>]
+usage: pack-translation [--input <dir>] [--output <file>]
 
-默认输入 switch/assets/translate,默认输出 target/translate/translate.json。
-输入布局: metadata.json + <group>/<group>.jsonl + scenes/s<场景号>.jsonl
-(scenes/ 下的 *.jp.jsonl、*.human.jsonl 为审校参考, 打包时忽略)。";
+Defaults: input switch/assets/translate, output target/translate/translate.json.
+Input layout: metadata.json + <group>/<group>.jsonl + scenes/s<scene>.jsonl
+(*.jp.jsonl and *.human.jsonl under scenes/ are review references and are ignored).";
 
 fn main() {
     if let Err(error) = run() {

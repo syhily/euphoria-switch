@@ -116,7 +116,6 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
     create_engine_with_gpu(data_root, save_root, None, false)
 }
 
-/// `true_names` = 真名显示策略(重温/鉴赏):两段式名签的显示串改取右段。
 pub fn create_engine_with_gpu(
     data_root: &Path,
     save_root: &Path,
@@ -191,10 +190,10 @@ pub fn run() -> Result<(), String> {
     let mut display = sdl::Display::new(1024, 768)?;
     let context = gpu::context()?;
     let mut presenter = gpu::GpuPresenter::new(&context)?;
-    // 真名显示策略(重温/鉴赏):`sdmc:/switch/euphoria/true_names.txt`
-    // 写 `1`/`true`/`on` 即启用;两段式名签 `显示名／真名` 的名牌/回放
-    // 显示串改取右段真名,台词前缀照常被剪除。文件缺失/无法解析 = 官方
-    // 行为(只显示左段)。
+   
+   
+   
+   
     let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
         .map(|text| {
             matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes")
@@ -210,11 +209,11 @@ pub fn run() -> Result<(), String> {
     if true_names {
         log::info!(target: "yu-host-switch", "true_names: on (replay shows true names)");
     }
-    // 可选:限制每个任务每帧的 VM 命令数(把设置页/存档页那种
-    // 单帧上百万条脚本的入场批量摊到多帧,避免一次性长冻结)。
-    // 默认关闭以保持与官方同构的泵调度;`sdmc:/switch/euphoria/pump_cap.txt`
-    // 写一个十进制命令数即启用(建议 100000,正常帧只有 2–3 万条)。
-    // 幂等:文件不存在/解析失败都不改变默认行为。
+   
+   
+   
+   
+   
     if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/pump_cap.txt") {
         if let Ok(cap) = text.trim().parse::<usize>() {
             if cap > 0 {
@@ -222,11 +221,11 @@ pub fn run() -> Result<(), String> {
             }
         }
     }
-    // 帧预算:立绘切换这类单帧上万条命令的演出脚本在 Switch CPU 上会把
-    // 一帧撑到几十毫秒,表现为每次人物切换卡顿。默认 12ms(16.6ms 帧预算
-    // 留出合成/呈现余量):VM 泵到点即在命令边界让出,剩余命令下一帧续跑,
-    // 演出总时长不变,单帧不再超支。`frame_budget_ms.txt` 写 0 关闭、其他
-    // 十进制数覆盖默认;文件缺失 = 默认开启。
+   
+   
+   
+   
+   
     let mut frame_budget_ms: Option<u64> = Some(12);
     if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/frame_budget_ms.txt") {
         if let Ok(value) = text.trim().parse::<u64>() {

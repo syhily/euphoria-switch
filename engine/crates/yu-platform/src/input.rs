@@ -1,39 +1,19 @@
-//! `yu-platform-input` · 宿主侧平台输入翻译(不依赖 winit/浏览器)。
-//!
-//! # 边界
-//!
-//! ```text
-//! 平台宿主(winit / DOM / Android)
-//!   --原始事件(物理键码 / 指针按钮 / 滚轮增量)-->
-//! yu-platform-input(本 crate:唯一的键位/光标策略映射)
-//!   --引擎按钮名 / 光标形状-->
-//! yu-cli::Engine(时间线桥) → yu-rt::input(内核计数器/门控)
-//! ```
-//!
-//! 内核 `yu-rt::input` 的平台无关语义(带符号帧计数器、`INPUT`/`MOUSE`
-//! 门控、`_INP`)不在这里;本 crate 只回答“平台事件对应哪个引擎按钮”以及
-//! “`MOUSE[MODE/TIME/CURSOR]` 在当前时刻应显示什么光标”。
-//!
-//! 键名以 `yu-rt` 的按钮码 ABI 表为准(`button_code`);表里没有的键显式
-//! 返回 `None`,不猜。
-
 #![forbid(unsafe_code)]
 
 use yu_rt::input::InputSettings;
 
-/// 指针按钮(平台无关)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerButton {
     Left,
     Middle,
     Right,
-    /// 侧键/未知键:引擎 ABI 没有对应 `_MOUSE_*`,显式忽略。
+   
     Other(u16),
 }
 
 impl PointerButton {
-    /// DOM `PointerEvent.button` / winit `MouseButton` 的常用编号:
-    /// 0=左 1=中 2=右。
+   
+   
     pub fn from_index(index: i64) -> Option<Self> {
         match index {
             0 => Some(Self::Left),
@@ -55,7 +35,6 @@ impl PointerButton {
     }
 }
 
-/// 会唤醒自动隐藏光标的鼠标输入类型。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MouseActivity {
     Move,
@@ -63,7 +42,6 @@ pub enum MouseActivity {
     Wheel,
 }
 
-/// `MOUSE[MOVE/CLICK/WHEEL]` 是否允许该输入唤醒光标。
 pub fn mouse_activity_reactive(settings: &InputSettings, activity: MouseActivity) -> bool {
     match activity {
         MouseActivity::Move => settings.move_reactive,
@@ -72,7 +50,6 @@ pub fn mouse_activity_reactive(settings: &InputSettings, activity: MouseActivity
     }
 }
 
-/// 滚轮方向 → 引擎按钮(`_MOUSE_U/_MOUSE_D`,ycd 码 5/6)。
 pub fn wheel_button(delta_y: f64) -> Option<&'static str> {
     if delta_y > 0.0 {
         Some("MOUSE_U")
@@ -83,14 +60,6 @@ pub fn wheel_button(delta_y: f64) -> Option<&'static str> {
     }
 }
 
-/// 物理键码 → 引擎按钮名。
-///
-/// 同时接受:
-/// - winit `KeyCode` 的 debug 名(`KeyA` / `Digit1` / `Numpad1` / `Enter`);
-/// - DOM `KeyboardEvent.code`(`KeyA` / `Digit1` / `Numpad1` / `Enter`)。
-///
-/// 两者命名一致;差异只在 winit 的 `NumpadAdd` 等后缀大小写,这里统一
-/// 转成 ABI 表的大写形式(`NUMADD`)。未知键返回 `None`(由调用方显式丢弃)。
 pub fn key_button(physical_code: &str) -> Option<String> {
     let suffix = if let Some(rest) = physical_code.strip_prefix("Key") {
         if rest.len() == 1 && rest.as_bytes()[0].is_ascii_uppercase() {
@@ -135,7 +104,7 @@ pub fn key_button(physical_code: &str) -> Option<String> {
         };
         named.to_string()
     };
-    // ABI 表是“引擎认哪些键”的唯一事实来源;不猜未声明的键。
+   
     yu_rt::input::button_code(&suffix)?;
     Some(format!("KEY_{suffix}"))
 }
@@ -150,7 +119,6 @@ fn is_function_key(code: &str) -> bool {
     (1..=24).contains(&n)
 }
 
-/// 平台无关的光标形状;各宿主映射到自己的 API(winit `CursorIcon` / CSS)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CursorShape {
     Default,
@@ -168,7 +136,6 @@ pub enum CursorShape {
     Help,
 }
 
-/// `MOUSE[CURSOR=0..13]`(手册 `system/mouse.html`)→ 中性形状。
 pub fn cursor_shape(index: i64) -> CursorShape {
     match index {
         1 => CursorShape::Text,
@@ -188,7 +155,6 @@ pub fn cursor_shape(index: i64) -> CursorShape {
     }
 }
 
-/// 宿主时钟(毫秒;由各宿主从单调时钟换算)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CursorClock {
     pub now_ms: u64,
@@ -196,11 +162,6 @@ pub struct CursorClock {
     pub last_mouse_ms: u64,
 }
 
-/// 当前是否显示光标。
-///
-/// - MODE 0 stays hidden / 2 常显;
-/// - MODE 1:键盘输入后 `TIME` 毫秒隐藏;鼠标输入(按 MOVE/CLICK/WHEEL
-///   开关)立即重新显示。手册 `system/mouse.html` 的“自動的に消える”。
 pub fn cursor_visible(settings: &InputSettings, clock: CursorClock) -> bool {
     match settings.mouse_mode {
         0 => false,

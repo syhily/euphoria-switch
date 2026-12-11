@@ -1,10 +1,3 @@
-//! 命令扫描探针(诊断用)。
-//!
-//! 按command扫描一段脚本号范围,打印所有命中 `(script_id, pc)` 与参数摘要,
-//! 用于定位演出入口(`MOVIE`/`CGMODE`/`FONT` 等)给性能场景取坐标。
-//!
-//! 用法:`cargo run -q -p yu-engine --example cmdscan -- <game-root> <command> [start] [end]`
-
 use std::path::Path;
 
 use yu_engine::project::Project;
@@ -43,8 +36,8 @@ fn main() {
         for (pc, group) in script.groups.iter().enumerate() {
             let label = if group.command.eq_ignore_ascii_case("GOSUB") {
                 group.windows.first().and_then(|w| {
-                    // 与 disasm 同口径:窗口记录是 12 字节原始项,
-                    // [4..8]=载荷长度,[8..12]=args_data 偏移。
+                   
+                   
                     if w.bytes.len() < 12 {
                         return None;
                     }

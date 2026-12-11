@@ -1,21 +1,3 @@
-//! Style composition: outline, shadow, color/gradient, rotation, composite.
-//!
-//! Fixed pipeline (see `docs/font-contract.md`):
-//!
-//! ```text
-//! base coverage -> bold/italic (in rasterizer)
-//!   -> outline coverage (round dilation)
-//!   -> shadow coverage (integer offset of the silhouette; no blur)
-//!   -> color/gradient fill
-//!   -> compositing back-to-front: shadow, outline, fill
-//!   -> rotation of the whole glyph layer (unverified)
-//!   -> caller composites with DRAWMODE
-//! ```
-//!
-//! The engine itself only evidences coverage + solid color + DRAWMODE; the
-//! outline/shadow/rotation stages are reference-policy extensions and are
-//! rejected by [`crate::style::StylePolicy::Strict`] when requested.
-
 use std::sync::Arc;
 
 use yu_log::{Boundary, Diag};
@@ -28,21 +10,18 @@ use crate::raster::{RasterParams, Rasterizer};
 use crate::source::{FaceId, FaceOrigin, FontSource};
 use crate::style::{DrawMode, Gradation, GradationScope, Outline, Shadow, StylePolicy, TextStyle};
 
-/// 逐字形回退缓存条目上限(病态字体/长文本下防无限增长;满了清空重来,
-/// 只影响性能,选择结果不变)。
 const FALLBACK_MEMO_CAP: usize = 4096;
 
-/// Owns a font source, a reusable rasterizer and a bounded cache.
 pub struct FontRenderer {
     source: FontSource,
     rasterizer: Rasterizer,
     cache: GlyphCache,
-    /// 逐字形缺字回退开关(宿主参数 `font_fallback`;默认关 = 官方缺字即不画)。
+   
     fallback: bool,
-    /// `(主 face, char)` → 回退 face(`None` = 本字体源里没有候选)。
-    ///
-    /// 字形缓存键仍按主 face 记:同一 `FontSource` 内字符→face 的选择是
-    /// 确定的,不会出现同键不同字形。
+   
+   
+   
+   
     fallback_memo: std::collections::HashMap<(FaceId, char), Option<FaceId>>,
 }
 
@@ -58,25 +37,25 @@ impl FontRenderer {
         }
     }
 
-    /// 显式开关逐字形 trace(宿主经 `TextComposer` 注入)。
+   
     pub fn set_trace(&mut self, trace: bool) {
         self.rasterizer.set_trace(trace);
     }
 
-    /// 显式开关逐字形缺字回退(宿主经 `RenderTuning.font_fallback` 注入)。
-    ///
-    /// 默认关:官方引擎把缺字交给 GDI font linking,候选顺序取决于注册表
-    /// `SystemLink`,本实现无法逐项复刻;开启后按本 crate 的确定序补字形
-    /// (宿主注入字体优先,其次系统字体目录)。
+   
+   
+   
+   
+   
     pub fn set_fallback(&mut self, fallback: bool) {
         if self.fallback != fallback {
             self.fallback = fallback;
-            // 关掉后不能让上一模式合成的回退字形继续从缓存里命中。
+           
             self.cache.clear();
         }
     }
 
-    /// 当前回退开关(诊断/测试)。
+   
     #[must_use]
     pub fn fallback(&self) -> bool {
         self.fallback
@@ -96,7 +75,7 @@ impl FontRenderer {
         self.cache.clear();
     }
 
-    /// Render one character with the full style pipeline.
+   
     pub fn render_glyph(
         &mut self,
         ch: char,
@@ -130,30 +109,30 @@ impl FontRenderer {
             .rasterize(&self.source, style.face, ch, params)
         {
             Ok(base) => Ok(base),
-            // 只对「该 face 无此字形」回退;字体数据损坏/尺寸非法等错误
-            // 换字体也救不了,保持原诊断。
+           
+           
             Err(diag) if self.fallback && diag.code == code::font::GLYPH_MISSING => {
                 let Some(face) = self.fallback_face(style.face, ch) else {
                     return Err(diag);
                 };
-                // 基线/字号沿用主样式;回退 face 自己的 advance 与 bearing
-                // 由栅格器给出(`RasterParams` 不变,bold/italic 按新 face
-                // 解析)。脚本按 SX 假设居中的偏移属比例字体固有风险
-                // (DIV-FONT-001),不在这里强行改字宽。
+               
+               
+               
+               
                 self.rasterizer.rasterize(&self.source, face, ch, params)
             }
             Err(diag) => Err(diag),
         }
     }
 
-    /// 在字体源里替 `primary` 找一个含 `ch` 的 face。
-    ///
-    /// 顺序(确定性):
-    /// 1. 宿主注入字体(`FaceOrigin::Embedded`)—— 汉化/发行方补字体;
-    /// 2. 系统字体;
-    /// 3. 同类按 `FontSource::catalog` 的 family 序,取每族代表 face。
-    ///
-    /// 每一对 `(primary, ch)` 只扫描一次;失败也缓存,避免每帧重扫。
+   
+   
+   
+   
+   
+   
+   
+   
     fn fallback_face(&mut self, primary: FaceId, ch: char) -> Option<FaceId> {
         if let Some(hit) = self.fallback_memo.get(&(primary, ch)) {
             return *hit;
@@ -200,11 +179,11 @@ impl FontRenderer {
         None
     }
 
-    /// Layout-free horizontal run used by the reference renderer.
-    ///
-    /// This is deliberately **not** engine layout: no wrapping, alignment,
-    /// ruby or per-character rhythm. `\n` is rejected and belongs to
-    /// `yu-gfx/text`.
+   
+   
+   
+   
+   
     pub fn render_run(
         &mut self,
         text: &str,
@@ -230,9 +209,9 @@ impl FontRenderer {
         }
 
         let images: Vec<Arc<GlyphImage>> = if style.gradation_scope == GradationScope::WholeRun {
-            // First pass: rasterize once and keep the base bitmaps. The
-            // per-glyph placeholder composition is only needed for the
-            // run-wide vertical span (outline/shadow geometry), not pixels.
+           
+           
+           
             let bases: Vec<GlyphBitmap> = text
                 .chars()
                 .map(|ch| self.rasterize_base(ch, style))
@@ -241,8 +220,8 @@ impl FontRenderer {
                 let g = compose_glyph(base.clone(), style, None);
                 (lo.min(g.top), hi.max(g.top + g.height as i32))
             });
-            // Second pass: color with the run-wide vertical range, reusing the
-            // already rasterized bases instead of rasterizing each glyph twice.
+           
+           
             bases
                 .into_iter()
                 .map(|base| {
@@ -261,7 +240,7 @@ impl FontRenderer {
             out
         };
 
-        // Layout: pen in 1/256 px; optional legacy kern.
+       
         let mut pen: i64 = 0;
         let mut placed: Vec<(i64, &Arc<GlyphImage>)> = Vec::with_capacity(images.len());
         let mut prev_gid: Option<u16> = None;
@@ -315,10 +294,6 @@ impl FontRenderer {
     }
 }
 
-/// Compose the full glyph layer from base coverage.
-///
-/// `gradient_range` overrides the vertical gradient span (used for
-/// `GradationScope::WholeRun`), in y-down raster coordinates.
 #[must_use]
 pub fn compose_glyph(
     base: GlyphBitmap,
@@ -362,7 +337,7 @@ pub fn compose_glyph(
         )
     });
 
-    // Union of all layer rectangles.
+   
     let mut x0 = base_left;
     let mut y0 = base_top;
     let mut x1 = base_left + base_w;
@@ -382,7 +357,7 @@ pub fn compose_glyph(
     let width = (x1 - x0).max(1) as u32;
     let height = (y1 - y0).max(1) as u32;
 
-    // Base coverage placed in union space.
+   
     let mut fill = vec![0u8; (width as usize) * (height as usize)];
     Blit {
         dst: &mut fill,
@@ -394,7 +369,7 @@ pub fn compose_glyph(
     }
     .at(base_left - x0, base_top - y0);
 
-    // Outline coverage (dilated base), projected into union space.
+   
     let mut outline_cov: Option<Vec<u8>> = None;
     if let Some(o) = style.outline {
         if o.width > 0 {
@@ -415,7 +390,7 @@ pub fn compose_glyph(
         }
     }
 
-    // Shadow source (outline or base silhouette), already in union space.
+   
     let shadow_cov = style.shadow.and_then(|s| {
         if s.blur != 0 {
             return None;
@@ -451,7 +426,7 @@ pub fn compose_glyph(
 
     let mut rgba = vec![0u8; (width as usize) * (height as usize) * 4];
 
-    // Back-to-front: shadow, outline, fill.
+   
     if let (Some(s), Some(cov)) = (style.shadow, shadow_cov.as_ref()) {
         paint_solid(&mut rgba, width, height, cov, s.color);
     }
@@ -503,9 +478,6 @@ impl Blit<'_> {
     }
 }
 
-/// Dilate a coverage mask by `radius` px with a round kernel and a 1 px AA
-/// band. Returns `(coverage, origin_x, origin_y)` where the origin is
-/// `(-radius, -radius)` relative to the source.
 fn dilate(src: &[u8], w: i32, h: i32, radius: i32) -> (Vec<u8>, i32, i32) {
     let r = radius.max(0);
     let dw = w + r * 2;
@@ -614,8 +586,6 @@ fn paint_gradient(
     }
 }
 
-/// Direction mapping for `GRADATION` 0..=8. `1` is the engine default
-/// (vertical, top to bottom). The mapping itself is inferred.
 #[must_use]
 pub fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
     let octant = match gradation {
@@ -635,8 +605,6 @@ pub fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
     }
 }
 
-/// Rotate a glyph layer clockwise around the pen origin (local `(0,0)`).
-/// Bilinear sampling in premultiplied alpha. Unverified engine semantics.
 #[must_use]
 pub fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
     if degrees == 0.0 || img.is_empty() {
@@ -674,7 +642,7 @@ pub fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
         for dx in 0..width {
             let rx = left as f32 + dx as f32 + 0.5;
             let ry = top as f32 + dy as f32 + 0.5;
-            // Inverse rotation.
+           
             let x = rx * cos + ry * sin;
             let y = -rx * sin + ry * cos;
             if let Some((p, _)) = sample_bilinear(img, x, y) {
@@ -718,7 +686,7 @@ fn sample_bilinear(img: &GlyphImage, x: f32, y: f32) -> Option<(Rgba, f32)> {
         }
         let i = ((py as u32 * img.width + px as u32) * 4) as usize;
         let a = img.rgba[i + 3] as f32 / 255.0;
-        // Premultiplied accumulation.
+       
         acc[0] += img.rgba[i] as f32 * a * w;
         acc[1] += img.rgba[i + 1] as f32 * a * w;
         acc[2] += img.rgba[i + 2] as f32 * a * w;
@@ -741,9 +709,6 @@ fn sample_bilinear(img: &GlyphImage, x: f32, y: f32) -> Option<(Rgba, f32)> {
     ))
 }
 
-/// Convenience: render one glyph with a source and style, without a
-/// persistent renderer. Useful for tests; production paths should reuse
-/// [`FontRenderer`] to keep the cache.
 pub fn render_glyph_once(
     source: &FontSource,
     ch: char,
@@ -767,26 +732,22 @@ pub fn render_glyph_once(
     Ok(compose_glyph(base, style, None))
 }
 
-/// Exposed for tests and the reference renderer: dilate a coverage mask.
 #[must_use]
 pub fn dilate_coverage(src: &[u8], w: u32, h: u32, radius: u8) -> (Vec<u8>, u32, u32) {
     let (cov, _, _) = dilate(src, w as i32, h as i32, i32::from(radius));
     (cov, w + u32::from(radius) * 2, h + u32::from(radius) * 2)
 }
 
-/// Default outline style for the reference samples.
 #[must_use]
 pub fn sample_outline(width: u8, color: Rgb) -> Outline {
     Outline::new(width, color)
 }
 
-/// Default shadow style for the reference samples.
 #[must_use]
 pub fn sample_shadow(dx: i16, dy: i16, color: Rgb) -> Shadow {
     Shadow::new(dx, dy, color)
 }
 
-/// Check that a face can be used at all (diagnostics helper).
 pub fn check_face(source: &FontSource, face: FaceId) -> Result<(), Diag> {
     source.face_info(face).map(|_| ())
 }

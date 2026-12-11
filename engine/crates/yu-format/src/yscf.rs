@@ -1,87 +1,29 @@
-//! `yscfg.ybn`(魔数 `YSCF`)· 引擎配置(分辨率、扩展名优先序、开关、标题)。
-//!
-//! 四个头部布局,由**宽高范围 + 标题长度 + 文件尾精确闭合**裁决
-//! (多个候选同时闭合 = 不唯一 = 失败,不按"第一个能解析的"取):
-//!
-//! - `New`(0.495 ERIS 90 字节):宽 `+0x10`/高 `+0x14`,`+0x4C u16 titleLen`,
-//!   `+0x4E` 标题;含 3 个 filePriority 字段。
-//! - `Old`(v459/0.466、v474 商业包 74/78 字节):宽 `+0x10`/高 `+0x14`,
-//!   `+0x40 u16 titleLen`,`+0x42` 标题;没有 filePriority 区。引擎侧证据:
-//!   v474 商业样本引擎 `FUN_004529d4` 直接读 `+0x40` 的 u16 与 `+0x42`
-//!   起的标题。
-//! - `V292`(官方 0.292 示例 78 字节):宽 `+0x14`/高 `+0x18`,
-//!   `+0x40 u16 titleLen`,`+0x42` 标题。证据:官方 0.292 `yu-ris.exe`
-//!   (sha256 `72628dfa…`)装载器 `FUN_0043f3a4` 逐字段读取 +0x14/+0x18/
-//!   +0x1C(8 字节扩展名序)/+0x24(4 字节音频序)/+0x28(thread)/
-//!   +0x2C、+0x30、+0x34、+0x38(四个 dword)/+0x40(u16 标题长)/+0x42(标题)。
-//! - `V263`(0.263 商业样本 `<0.263 商业>`,98 字节):宽 `+0x14`/高 `+0x18`,
-//!   `+0x3C u16 titleLen`,`+0x3E` 标题。文件恰好 0x3E+标题长闭合;
-//!   `+0x1C` 图像序、`+0x24` 音频序、`+0x28` thread 与 V292 同型,
-//!   `+0x2C/+0x30/+0x34/+0x38` 为四个 dword(与 V292 同偏移),
-//!   `+0x3C` 直接是标题长(没有 V292 的 `+0x3C..+0x40` 间隔)。
-//!   证据:真实 `yscfg.ybn` 逐字节闭合(98 = 62 + 36,标题长度字段即
-//!   +0x3C),见 DIV-010。
-//! - `V255`(官方 0.255 示例 62 字节):宽 `+0x14`/高 `+0x18`,
-//!   `+0x30 u16 titleLen`,`+0x32` 标题。固定区更短,扩展名序一类字段
-//!   在本布局下不存在(按 0/默认值,`has_image_ext_order() == false`)。
-//!
-//! ```text
-//! +0x00 char[4] "YSCF"
-//! +0x04 u32     版本(诊断字段;不参与布局选择)
-//! +0x08 u32/u32 头部填充(观测为 0,原样保留)
-//! [Old/New]  +0x10 u32 画面宽;+0x14 u32 画面高
-//! [V292/V255]+0x14 u32 画面宽;+0x18 u32 画面高
-//! [Old/New/V292] +0x1C u8[8] 图像扩展名优先序:1=png 2=bmp 3=jpg 4=gif 5=psb,0=停
-//! [Old/New/V292] +0x24 u8[4] 音频扩展名优先序:1=ogg 2=wav,0=停
-//! +0x28 u32     thread(Old/New/V292;必须 0 或 1;否则引擎报错 0xdbf9c)
-//! +0x2C u8[8]   开关(原样保留;布局相关的安全切片)
-//! +0x34 u8[]    装载器开关区(New 0x14 字节 / Old 0x0C 字节;原样保留)
-//! [New] +0x48 u32 观测为 0;+0x4C u16 titleLen;+0x4E 标题
-//! [Old/V292] +0x40 u16 titleLen;+0x42 标题
-//! [V255] +0x30 u16 titleLen;+0x32 标题
-//! ```
-//!
-//! # 宽高的引擎侧校验(0.495 `FUN_0045dbb0`;0.292 `FUN_0043f3a4` 同型)
-//!
-//! 反编译显示两字段都用 **32 位**读,判定是**无符号减法**:
-//!
-//! ```text
-//! if (width != 0 || height != 0)
-//!     error if (0x1F80 < (u32)(width  - 0x80)
-//!            || 0x1FF0 < (u32)(height - 0x10));
-//! ```
-//!
-//! 等价于:宽 ∈ `0x80..=0x2000`,高 ∈ `0x10..=0x2000`,且**宽高必须同时
-//! 为 0 或同时有效**(单独为 0 时减法下溢 → 巨大无符号值 → 报错)。注意
-//! 上界是 `0x2000`,不是 `0x1F80`/`0x1FF0` —— 后两者是减法的被比较值。
-
 use crate::code;
 use crate::container::{read_header, truncated, u16_at, u32_at};
 use yu_log::{Boundary, Diag};
 
-/// YSCF header布局。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YscfLayout {
-    /// 0.495:宽 +0x10/高 +0x14,titleLen @ 0x4C,title @ 0x4E。
+   
     New,
-    /// v459/0.466/v474:宽 +0x10/高 +0x14,titleLen @ 0x40。
+   
     Old,
-    /// 官方 0.292:宽 +0x14/高 +0x18,titleLen @ 0x40。
+   
     V292,
-    /// 0.263 商业样本:宽 +0x14/高 +0x18,titleLen @ 0x3C。
+   
     V263,
-    /// 官方 0.255:宽 +0x14/高 +0x18,titleLen @ 0x30。
+   
     V255,
-    /// v500 商业包:宽 +0x10/高 +0x14,titleLen @ 0x58,title @ 0x5A。
-    ///
-    /// 证据:`<v500-sample>` 的 `ysbin/yscfg.ybn`(141B):
-    /// `+0x10=1920`、`+0x14=1080`、`+0x58 u16=51`、`+0x5A` 标题,
-    /// 文件恰好在标题末尾闭合。`+0x48..+0x58` 为新增未知 dword 区。
+   
+   
+   
+   
+   
     V500,
 }
 
 impl YscfLayout {
-    /// 布局候选(固定顺序;只影响诊断文案,不影响裁决的唯一性)。
+   
     const ALL: [YscfLayout; 6] = [
         YscfLayout::New,
         YscfLayout::Old,
@@ -116,10 +58,10 @@ impl YscfLayout {
         self.title_len_off() + 2
     }
 
-    /// 本布局是否携带 `+0x1C` 的图像扩展名优先序。
-    ///
-    /// 0.255 的固定区到 `+0x30` 就结束;该区域没有已取证字段,
-    /// 读取时按 0(宿主可显式注入探测序,见 `yu-gfx` 的 A5 契约)。
+   
+   
+   
+   
     #[must_use]
     pub fn has_image_ext_order(self) -> bool {
         !matches!(self, YscfLayout::V255)
@@ -137,47 +79,46 @@ impl YscfLayout {
     }
 }
 
-/// 已解码的引擎配置。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Yscf {
-    /// 容器头版本(`+0x04`;诊断字段,不参与布局选择)。
+   
     pub version: u32,
-    /// 判定出的头部布局。
+   
     pub layout: YscfLayout,
-    /// 画面宽(0 = 引擎视作未设置;与高必须同时为 0)。
+   
     pub width: u32,
-    /// 画面高(0 = 引擎视作未设置;与宽必须同时为 0)。
+   
     pub height: u32,
-    /// `+0x18` 开关(原样保留;V292/V255 的该偏移是画面高,故为 0)。
+   
     pub flag_18: u32,
-    /// 图像扩展名优先序(值语义见模块文档;V255 = 空)。
+   
     pub image_ext_order: [u8; 8],
-    /// 音频扩展名优先序。
+   
     pub sound_ext_order: [u8; 4],
-    /// `+0x28` 开关(引擎要求 0 或 1;V255 未取证,固定 0)。
+   
     pub flag_28: u32,
-    /// `+0x2C` 起的 8 个开关(原样保留;V255 = 0)。
+   
     pub switches: [u8; 8],
-    /// `+0x2C` 起的七个 u32 原始值。
-    ///
-    /// New:REA `FUN_0045d950` 分别拷到
-    /// `DAT_00802888/802898/8028bc/8028c0/8028c4/8028c8/8028cc`;
-    /// V292:引擎 `FUN_0043f3a4` 只读 `+0x2C/+0x30/+0x34/+0x38` 四个
-    /// dword(其余置 0)。本层只保留原始值供 trace,不据此改源顺序。
+   
+   
+   
+   
+   
+   
     pub file_priority_raw: [u32; 7],
-    /// `+0x34` 起的未命名开关区(原样保留;V292/V255 = 0)。
+   
     pub unknown_34: [u8; 0x14],
-    /// `+0x48` 未命名字段(原样保留;V292/V255 = 0)。
+   
     pub unknown_48: u32,
-    /// 标题(CP932 原始字节)。
+   
     pub title: Vec<u8>,
 }
 
 impl Yscf {
-    /// 解码 `yscfg.ybn` 字节,执行引擎侧的字段校验。
-    ///
-    /// 四个布局都作为候选;**恰好一个**闭合才接受;多个同时闭合时按
-    /// "不唯一"失败(不猜布局)。
+   
+   
+   
+   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSCF")?;
         let mut accepted: Vec<Yscf> = Vec::new();
@@ -226,7 +167,7 @@ fn parse_with_layout(
     let width = u32_at(buf, layout.width_off());
     let height = u32_at(buf, layout.height_off());
     let flag_28 = match layout {
-        // V255 的 +0x28 未取证;该偏移在 0.255 样本里为 0。
+       
         YscfLayout::V255 => 0,
         _ => u32_at(buf, 0x28),
     };
@@ -240,8 +181,8 @@ fn parse_with_layout(
             Ok(())
         }
     };
-    // 引擎:`(width != 0 || height != 0) && (0x1F80 < width-0x80 || 0x1FF0 < height-0x10)`
-    // —— 全无符号,宽高任一为 0 而另一非 0 时减法下溢。
+   
+   
     if width != 0 || height != 0 {
         let bad_width = width.wrapping_sub(0x80) > 0x1F80;
         let bad_height = height.wrapping_sub(0x10) > 0x1FF0;
@@ -364,10 +305,14 @@ mod tests {
         buf[0x10..0x14].copy_from_slice(&1280u32.to_le_bytes());
         buf[0x14..0x18].copy_from_slice(&720u32.to_le_bytes());
         buf[0x18..0x1C].copy_from_slice(&1u32.to_le_bytes());
-        buf[0x28..0x2C].copy_from_slice(&0u32.to_le_bytes()); // thread
-        buf[0x30..0x34].copy_from_slice(&1u32.to_le_bytes()); // sound
-        buf[0x34..0x38].copy_from_slice(&1u32.to_le_bytes()); // resize
-        buf[0x38..0x3C].copy_from_slice(&1u32.to_le_bytes()); // frame
+        buf[0x28..0x2C].copy_from_slice(&0u32.to_le_bytes());
+
+        buf[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
+
+        buf[0x34..0x38].copy_from_slice(&1u32.to_le_bytes());
+
+        buf[0x38..0x3C].copy_from_slice(&1u32.to_le_bytes());
+
         buf
     }
 
@@ -397,7 +342,7 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-    /// v500 商业包:标题在 +0x58(u16 len)/+0x5A,文件尾恰好闭合。
+   
     #[test]
     fn v500_layout_uses_0x58_caption() {
         let title = b"SampleTitle";
@@ -411,7 +356,7 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-    /// 官方 0.255 样本头(62 字节)逐字节复刻:宽 +0x14/高 +0x18,标题 +0x32。
+   
     #[test]
     fn v255_layout_uses_0x30_caption() {
         let title = b"ERIS Ver0.55";
@@ -431,7 +376,7 @@ mod tests {
         assert!(!cfg.layout.has_image_ext_order());
     }
 
-    /// 官方 0.292 样本头(78 字节):宽 +0x14/高 +0x18,扩展名序在 +0x1C。
+   
     #[test]
     fn v292_layout_reads_engine_fields() {
         let title = b"ERIS Ver0.92";
@@ -455,7 +400,7 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-    /// 0.263 商业样本头(98 字节):宽 +0x14/高 +0x18,标题 +0x3E。
+   
     #[test]
     fn v263_layout_uses_0x3c_caption() {
         let title = b"TestGame";
@@ -478,16 +423,16 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-    /// 两个布局都能走完(标题 + 尾部)时必须判为不唯一,不能取第一个。
-    ///
-    /// V292/V255 的宽高偏移相同;空标题 + 全零中部会让两条同时闭合。
+   
+   
+   
     #[test]
     fn multiple_closing_layouts_are_rejected() {
         let mut buf = vec![0u8; 0x42];
         buf[..4].copy_from_slice(b"YSCF");
         buf[0x14..0x18].copy_from_slice(&800u32.to_le_bytes());
         buf[0x18..0x1C].copy_from_slice(&600u32.to_le_bytes());
-        // 0x30 与 0x40 的 titleLen 都是 0;中部全零 ⇒ V255/V292 同时闭合。
+       
         let error = Yscf::parse(&buf, b"ambiguous").unwrap_err();
         assert_eq!(error.code, code::YSCF_FIELD);
         assert!(error.detail.contains("multiple layouts"), "{}", error.detail);

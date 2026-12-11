@@ -1,24 +1,9 @@
-//! 资产图像头解析(只读尺寸,不解码像素)。
-//!
-//! 引擎 `CGINFO[SX/SY]` 读的是已装载纹理的尺寸;本内核的 `yu-gfx` 不读文件,
-//! 由持有数据源的 VM 在查询回退路径解析图像头并回填宿主(DIV-GFX-024 /
-//! EVID-J3-03)。工程 `yscfg` 探测序里的四种格式:
-//! `1=.png / 2=.bmp / 3=.jpg / 4=.gif`(见 `ImageFormat` 注释中的引擎证据)。
-//!
-//! **4.7x/4.8x 的 `.png` 条目实际是 YCG 容器**(见 `yu_format::ycg` 与
-//! DIV-GFX-091):扩展名仍是 `.png`,字节以 `YCG\0` 开头。这里必须识别它的
-//! 头部,否则 `CGINFO[SX/SY]` 对整代资产返回“尺寸未知”→ 精灵/按钮矩形
-//! 退化成 1×1:logo 被按 1×1 放样且停在屏幕外,按钮命中区也只剩 1×1,
-//! 表现为“有画面但点击无反应”。尺寸字段与官方 0.479 `FUN_004254e4`
-//! 一致:`+0x04=width`、`+0x08=height`(LE)。
-
-/// 从图像字节头返回 `(width, height)`;无法识别/截断返回 `None`。
 pub(crate) fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 12 && bytes.starts_with(b"YCG\0") {
         let w = le32(&bytes[4..8]);
         let h = le32(&bytes[8..12]);
-        // 与官方装载体同口径:超过 0x2000 的文件在 `CG[FILE]` 阶段就被拒,
-        // 这里也不能回填一个“看似可用”的尺寸。
+       
+       
         if w > 0
             && h > 0
             && w <= yu_format::ycg::MAX_DIMENSION
@@ -28,8 +13,8 @@ pub(crate) fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
         }
     }
     if bytes.len() >= 0x24 && bytes.starts_with(b"YDG\0YU-RIS\0\0") {
-        // 0.500 商业分支 UI 容器(见 `yu_format::ydg`):画布宽/高在
-        // `+0x20/+0x22`(u16 LE),官方 `FUN_00449a08` 同址读取。
+       
+       
         let w = u16::from_le_bytes([bytes[0x20], bytes[0x21]]) as u32;
         let h = u16::from_le_bytes([bytes[0x22], bytes[0x23]]) as u32;
         if w > 0 && h > 0 && w <= 0x2000 && h <= 0x2000 {
@@ -58,12 +43,6 @@ pub(crate) fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
     None
 }
 
-/// WebP 头尺寸(RIFF 容器;通用扩展能力,不绑版本)。
-///
-/// 三种载荷都覆盖:
-/// - `VP8 `(有损):payload 内帧标签 3 字节 + 起始码 `9D 01 2A` + w/h(u14);
-/// - `VP8L`(无损):签名 `0x2F` + 14 位 `w-1` / 14 位 `h-1`;
-/// - `VP8X`(扩展/动画):画布 `w-1`/`h-1` 24 位 LE。
 fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() < 30 || !bytes.starts_with(b"RIFF") || &bytes[8..12] != b"WEBP" {
         return None;
@@ -89,8 +68,8 @@ fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
     } else {
         return None;
     };
-    // WebP 规范上限 16383(VP8/VP8L 的 14 位、VP8X 的 24 位);不要复用
-    // YCG 容器的 0x2000 上限——8192 以上的合法 WebP 会退化成"尺寸未知"。
+   
+   
     const MAX_WEBP_DIMENSION: u32 = 0x3FFF;
     if w > 0 && h > 0 && w <= MAX_WEBP_DIMENSION && h <= MAX_WEBP_DIMENSION {
         Some((w, h))
@@ -107,7 +86,7 @@ fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
             continue;
         }
         let marker = bytes[i + 1];
-        // 填充字节与独立标记无长度字段。
+       
         if marker == 0xFF {
             i += 1;
             continue;
@@ -116,7 +95,7 @@ fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
             i += 2;
             continue;
         }
-        // SOS 之后是熵编码数据,不再有尺寸段。
+       
         if marker == 0xDA {
             return None;
         }
@@ -186,7 +165,7 @@ mod tests {
 
     #[test]
     fn webp_headers() {
-        // VP8X(扩展):画布 w-1/h-1 24 位 LE。
+       
         let mut b = vec![0u8; 40];
         b[..4].copy_from_slice(b"RIFF");
         b[8..12].copy_from_slice(b"WEBP");
@@ -195,7 +174,7 @@ mod tests {
         b[27..30].copy_from_slice(&(720u32 - 1).to_le_bytes()[..3]);
         assert_eq!(pixel_size(&b), Some((1280, 720)));
 
-        // VP8(有损):起始码 `9D 01 2A` + w/h u14。
+       
         let mut b = vec![0u8; 40];
         b[..4].copy_from_slice(b"RIFF");
         b[8..12].copy_from_slice(b"WEBP");
@@ -205,7 +184,7 @@ mod tests {
         b[28..30].copy_from_slice(&720u16.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1280, 720)));
 
-        // VP8L(无损):签名 0x2F + 14 位 w-1 / 14 位 h-1。
+       
         let mut b = vec![0u8; 40];
         b[..4].copy_from_slice(b"RIFF");
         b[8..12].copy_from_slice(b"WEBP");
@@ -215,21 +194,21 @@ mod tests {
         b[21..25].copy_from_slice(&bits.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1280, 720)));
 
-        // 非 WebP / 截断:不得误判。
+       
         assert_eq!(pixel_size(b"RIFF\x00\x00\x00\x00WEB"), None);
     }
 
     #[test]
     fn ydg_header() {
-        // 0.500:`cgsys/title/normal/back.ydg` 画布 1920×1080,宽高在
-        // `+0x20/+0x22`;尺寸缺失会让按钮/精灵的 `CGINFO[SX/SY]` 退化成
-        // 1×1(有画面但点击无反应),见 `yu_format::ydg`。
+       
+       
+       
         let mut b = vec![0u8; 0x40];
         b[..12].copy_from_slice(b"YDG\0YU-RIS\0\0");
         b[0x20..0x22].copy_from_slice(&1920u16.to_le_bytes());
         b[0x22..0x24].copy_from_slice(&1080u16.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1920, 1080)));
-        // 截断/零尺寸/超 0x2000 不得误判。
+       
         assert_eq!(pixel_size(b"YDG\0YU-RIS\0\0"), None);
         b[0x20..0x22].copy_from_slice(&0u16.to_le_bytes());
         assert_eq!(pixel_size(&b), None);
@@ -239,14 +218,14 @@ mod tests {
 
     #[test]
     fn ycg_header() {
-        // 4.7x/4.8x:扩展名 `.png`,字节是 `YCG\0` + width@0x04 + height@0x08
-        // (官方 0.479 `FUN_004254e4`;真实样本 `cg/bg/logo.png` 为 1280×960)。
+       
+       
         let mut b = vec![0u8; 0x38];
         b[..4].copy_from_slice(b"YCG\0");
         b[0x04..0x08].copy_from_slice(&1280u32.to_le_bytes());
         b[0x08..0x0c].copy_from_slice(&960u32.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1280, 960)));
-        // 头不足 12 字节 / 尺寸为 0 / 超过官方 0x2000 时不得误判。
+       
         assert_eq!(pixel_size(b"YCG\0"), None);
         b[0x04..0x08].copy_from_slice(&0u32.to_le_bytes());
         assert_eq!(pixel_size(&b), None);

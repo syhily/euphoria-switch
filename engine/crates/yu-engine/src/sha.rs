@@ -1,17 +1,11 @@
-//! 哈希与编码(用例期望值、WebSocket 握手)。
-//!
-//! 只依赖 `sha2`/`sha1`;base64 是固定表的标准实现(握手用,输入固定 20 字节)。
-
 use sha1::Digest;
 
-/// SHA-256 → 小写十六进制。
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = sha2::Sha256::new();
     hasher.update(bytes);
     hex_lower(&hasher.finalize())
 }
 
-/// SHA-1 + base64(RFC 6455 `Sec-WebSocket-Accept`)。
 pub fn websocket_accept(key: &str) -> String {
     const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     let mut hasher = sha1::Sha1::new();
@@ -20,7 +14,6 @@ pub fn websocket_accept(key: &str) -> String {
     base64(&hasher.finalize())
 }
 
-/// 标准 base64(带 `=` 填充)。
 pub fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -73,7 +66,7 @@ mod tests {
 
     #[test]
     fn websocket_accept_rfc_vector() {
-        // RFC 6455 §1.3 的示例。
+       
         assert_eq!(
             websocket_accept("dGhlIHNhbXBsZSBub25jZQ=="),
             "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="

@@ -1,10 +1,3 @@
-//! `キャラ名定義` 结构探针:倒出 `es.CHAR.NAME` / `es.CHAR.NAME.MARK.SET`
-//! 调用点(组下标 = 运行时 pc,即 translate.json `characters[]` 的坐标),
-//! 并给出每条注册的 JP 匹配串/显示串。用于两段式名签数据的再生成与
-//! 校验(真名对照、识别记号表)。
-//!
-//! 用法:`cargo run -q -p yu-engine --example charname_probe -- <game-root>`
-
 use std::path::Path;
 
 use yu_engine::project::Project;
@@ -28,8 +21,6 @@ fn read_optional(
     }
 }
 
-/// 窗口载荷里的 `M` 形字符串常量段(与导出器同口径:`off`@[8..12]、
-/// `len`@[4..8],载荷以 `'M'` 起始,引号段交给 `yu_format::literal::segments`)。
 fn literal_segments<'a>(window: &[u8; 12], args: &'a [u8]) -> Vec<&'a [u8]> {
     let len = u32::from_le_bytes(window[4..8].try_into().unwrap_or([0; 4])) as usize;
     let off = u32::from_le_bytes(window[8..12].try_into().unwrap_or([0; 4])) as usize;

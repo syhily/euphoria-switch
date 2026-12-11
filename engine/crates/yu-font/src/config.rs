@@ -1,25 +1,3 @@
-//! `FONT` command parameter model, mirroring the engine's per-slot state.
-//!
-//! Evidence: FONT handler @ 0x444428-0x444b1c (REA) clamps and stores:
-//!
-//! | slot | param | storage | clamp |
-//! |---|---|---|---|
-//! | 0 | BNO | special (not resolved) | — |
-//! | 1 | NO | font-list index | `< installed count` |
-//! | 2 | NAME | font name → index | — |
-//! | 3 | ANTIALIASING | obj+0x34 / 0x5d1738 | 0..=1 |
-//! | 4 | COLOR | obj+0x28 / 0x5d16e8 | 0..=0xffffff |
-//! | 5 | COLOR2 | obj+0x2c / 0x5d1708 | 0..=0xffffff |
-//! | 6 | GRADATION | obj+0x30 / 0x5d1728 | 0..=8 |
-//! | 7 | ROTATION | obj+0x31 / 0x5d1730 | 0..=8 |
-//! | 8 | DRAWMODE | obj+0x33 / 0x5d1740 | 0..=1 |
-//! | 9 | SX | obj+0x20 / 0x5d1688 | 0..=0x100 |
-//! | 10 | SY | obj+0x24 / 0x5d16a8 | 0..=0x100 |
-//! | 11 | BOLD | obj+0x32 / 0x5d16c8 | 0..=1 |
-//!
-//! Defaults @ `FUN_00464fac`: SX=SY=20, AA=1, COLOR=COLOR2=0xffffff,
-//! GRADATION=1, ROTATION=0, DRAWMODE=0, BOLD=0.
-
 use yu_log::{Boundary, Diag};
 
 use crate::code;
@@ -27,8 +5,6 @@ use crate::color::Rgb;
 use crate::source::FontSource;
 use crate::style::{AaMode, DrawMode, Gradation, Rotation, StylePolicy, TextStyle};
 
-/// One FONT command as scanned from a compiled script. Every parameter is
-/// optional; omitted parameters preserve the slot's previous value.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FontCommand {
     pub bno: Option<i64>,
@@ -45,7 +21,6 @@ pub struct FontCommand {
     pub bold: Option<i64>,
 }
 
-/// Engine-per-slot mutable font state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontSlot {
     pub bno: Option<i64>,
@@ -63,7 +38,7 @@ pub struct FontSlot {
 }
 
 impl FontSlot {
-    /// Defaults from `FUN_00464fac` for a resolved face.
+   
     #[must_use]
     pub fn engine_default(name: impl Into<String>) -> Self {
         Self {
@@ -82,9 +57,9 @@ impl FontSlot {
         }
     }
 
-    /// Apply one FONT command. Engine clamping is reproduced; out-of-range
-    /// values are clamped rather than rejected, because that is what the
-    /// engine does (REA clamps at 0 / max).
+   
+   
+   
     pub fn apply(&mut self, cmd: &FontCommand, source: &FontSource) -> Result<(), Diag> {
         if let Some(v) = cmd.no {
             if v < 0 {
@@ -119,7 +94,7 @@ impl FontSlot {
             }
         }
         if let Some(v) = cmd.bno {
-            // BNO has no manual page and no resolved font list in this crate.
+           
             self.bno = Some(v);
         }
         if let Some(v) = cmd.antialiasing {
@@ -152,8 +127,8 @@ impl FontSlot {
         Ok(())
     }
 
-    /// Convert to a render style. `face` must already be resolved from
-    /// `name`/`no` by the caller (the slot stores the display name).
+   
+   
     #[must_use]
     pub fn to_style(&self, face: crate::source::FaceId) -> TextStyle {
         let mut s = TextStyle::engine_default(face);
@@ -183,7 +158,7 @@ impl FontSlot {
         s
     }
 
-    /// Strict/reference check for this slot.
+   
     pub fn validate(&self, face: crate::source::FaceId, policy: StylePolicy) -> Result<(), Diag> {
         self.to_style(face).validate(policy)
     }

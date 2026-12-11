@@ -1,21 +1,3 @@
-//! 宿主 UI 契约:`DIALOG` 的呈现视图 + 回答(所有壳共用)。
-//!
-//! 内核权威状态仍是 `yu_rt::dialog::DialogRequest`(CP932 原始字节,
-//! `LET/LETSTR` 写回也由内核完成)。本模块只做**呈现层**的稳定映射,
-//! 不改变任何脚本语义:
-//!
-//! - Rust 壳(桌面 egui)直接用 [`HostDialog`] / [`HostDialogAnswer`];
-//! - 非 Rust 壳(Android JNI、后续 wasm/serve)用 [`dialogs_json`] 的
-//!   稳定 JSON 契约。
-//!
-//! 官方 `MessageBoxA` 的按钮语义是 1 基序号(见 `yu_rt::dialog`),所以
-//! 这里只给**角色名**(`ok/cancel/yes/no`),按钮文案由各壳按自己的
-//! 语言/主题决定 —— 这就是「统一接口,实现看壳」。
-//!
-//! 证据锚点:`yu_rt/src/dialog.rs`(手册 `other/dialog.html` + REA
-//! `0x43fc74` 的 MessageBoxA 映射);呈现/回答分离是内核侧既有契约,
-//! 不是新语义。
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -25,17 +7,6 @@ use yu_rt::dialog::DialogRequest;
 
 pub use yu_rt::dialog::{DialogButtons, DialogIcon};
 
-/// DIALOG 的来源。
-///
-/// - [`HostDialogSource::Script`]:脚本 `DIALOG` 命令,回答会写回 `LET/LETSTR`;
-/// - [`HostDialogSource::Host`]:内核/宿主自己的运行期**错误**(Fatal 诊断、
-///   脚本错误、启动/tick 失败、panic),和脚本 DIALOG 走**同一份快照与
-///   同一个呈现器**,但没有 VM 写回 —— 壳确认后仅关闭。
-///   警告(Recoverable)不弹给用户,只进日志/诊断面板。
-///
-/// 用同一个契约的原因:官方错误路径就是 `MessageBoxA`;Android/CLI/桌面
-/// 不应各写一套错误上屏,DIALOG 已经具备按钮、输入框、模态队列与本地化
-/// 角色,错误只是其中一种 `source`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostDialogSource {
     Script,
@@ -59,40 +30,37 @@ impl HostDialogSource {
     }
 }
 
-/// 一条待回答 DIALOG 的**呈现视图**(CP932 已解码;内核语义仍是原始字节)。
-///
-/// 所有字段都是宿主只读数据;回答走 [`HostDialogAnswer`]。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostDialog {
-    /// 内核分配的稳定 ID(宿主回答时回传)。
-    ///
-    /// 宿主消息使用 [`HOST_DIALOG_ID_BASE`] 以上的 ID,与 VM 分配的低位
-    /// ID 不冲突;`answer_dialog` 据此分流。
+   
+   
+   
+   
     pub id: u64,
-    /// 来源(脚本 DIALOG / 宿主消息)。
+   
     pub source: HostDialogSource,
-    /// 发起任务 ID(诊断用;呈现层可忽略)。
+   
     pub task: String,
-    /// `CAPTION` 的显示文本。
+   
     pub caption: String,
-    /// `STR` 的显示文本。
+   
     pub text: String,
-    /// 按钮组合(1 基序号即 `LET` 的写回值)。
+   
     pub buttons: DialogButtons,
-    /// `DEFBUTTON` 原值(0 = 未指定;1..4 = 左起第几个)。
+   
     pub default_button: u8,
-    /// `ICON` 映射结果。
+   
     pub icon: DialogIcon,
-    /// `INPUT=…` 是否存在(存在 = 文本输入框;按钮固定为 OK)。
+   
     pub input: bool,
-    /// `INPUTLIMIT`(0 = 不限;壳侧输入框应据此限制字符数)。
+   
     pub input_limit: u32,
-    /// `DEFSTR`(输入框初始文本)。
+   
     pub default_input: String,
 }
 
 impl HostDialog {
-    /// 从内核请求映射出呈现视图(只做显示解码,不改原始字节)。
+   
     pub fn from_request(request: &DialogRequest) -> Self {
         Self {
             id: request.id,
@@ -109,32 +77,31 @@ impl HostDialog {
         }
     }
 
-    /// 第 `index`(1 基)个按钮的**角色名**(`ok/cancel/yes/no`)。
-    ///
-    /// 壳据此决定本地化文案;越界返回空串(与内核 `DialogButtons::label`
-    /// 同口径)。
+   
+   
+   
+   
     pub fn button_role(&self, index: u8) -> &'static str {
         self.buttons.label(index)
     }
 }
 
-/// 宿主对一条 DIALOG 的回答。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostDialogAnswer {
-    /// 对应 [`HostDialog::id`]。
+   
     pub id: u64,
-    /// 1 基按钮序号(官方 MessageBox 语义,写回 `LET`)。
+   
     pub button: u8,
-    /// `INPUT` 模式的编辑文本(Unicode;由 [`Engine::answer_host_dialog`]
-    /// 统一编码回 CP932)。非 INPUT 模式必须为 `None`。
+   
+   
     pub input_text: Option<String>,
 }
 
 impl Engine {
-    /// 当前待回答 DIALOG 的呈现视图(按发起顺序)。
-    ///
-    /// 内核只持有事实;宿主负责呈现并经 [`Engine::answer_host_dialog`]
-    /// 回答。官方 MessageBox 是模态的,正常至多一条(多任务可同时挂起)。
+   
+   
+   
+   
     pub fn host_dialogs(&self) -> Vec<HostDialog> {
         self.pending_dialogs()
             .iter()
@@ -150,17 +117,17 @@ impl Engine {
             .collect()
     }
 
-    /// 回答一条 DIALOG(统一入口:输入框文本按对话框 codec 编码)。
-    ///
-    /// - `button`:1 基按钮序号;越界由内核拒绝。
-    /// - `input_text`:`INPUT=1` 时的编辑文本;编码失败(字符不在该 codec)
-    ///   原样返回 `Diag`,宿主应保持对话框打开让用户修改。
-    ///
-    /// 回答后任务在下一个逻辑帧从 `DIALOG` 的下一条继续(pc 在分派前已
-    /// 前进,与官方引擎一致;见 `yu_rt/src/vm.rs::answer_dialog`)。
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn answer_host_dialog(&mut self, answer: &HostDialogAnswer) -> Result<(), yu_log::Diag> {
-        // 用发起对话框时记录的 codec 编码输入文本(UTF-8 补丁版/GBK 版
-        // 的输入不能按 CP932 写回)。
+       
+       
         let codec = self
             .pending_dialogs()
             .iter()
@@ -174,11 +141,6 @@ impl Engine {
     }
 }
 
-/// 把呈现视图序列化成稳定的 JSON 契约(非 Rust 壳使用)。
-///
-/// 顶层固定 `{"protocol":1,"dialogs":[...]}`;数组为空时也返回valid JSON。
-/// 字符串是 UTF-8 显示文本(CP932 已解码),壳不需要也不应重新解码;
-/// `buttons` 按 1 基顺序给角色名,壳自己映射成本地化文案。
 pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
     let mut entries = Vec::with_capacity(dialogs.len());
     for dialog in dialogs {
@@ -220,22 +182,6 @@ pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
     json::to_compact(&Value::Object(root))
 }
 
-// ---------------------------------------------------------------- 运行期消息
-//
-// 脚本 `DIALOG` 是**脚本语义**(任务挂起等回答);本区是**运行状态**:
-// 内核 Fatal 诊断、执行器结束任务的脚本错误、宿主 panic、启动/tick 失败
-// 会进模态 DIALOG(官方 `YU-RIS Debug Info` MessageBox)。Recoverable 警告
-// **不弹给用户**(2026-11-25 主人政策:只有真正的崩溃才提示),只进
-// logcat / 诊断日志。
-//
-// 为什么不在 `Engine` 里持队列:panic/启动失败发生在会话之外(甚至引擎
-// 尚未建立),宿主必须能自行入库。队列放在契约层,由各宿主各持一份。
-
-/// 运行期消息的严重级。
-///
-/// 与 [`yu_log::Severity`] 分开:后者是**诊断挂号**级别(含 Unimplemented/
-/// Info/Verbose),前者是**用户可见**的通知级别。Fatal 诊断进模态 DIALOG;
-/// Recoverable 与其余级别只进日志/诊断面板 —— 用户可见的只有崩溃级通知。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AlertSeverity {
     Info,
@@ -264,20 +210,20 @@ impl AlertSeverity {
         }
     }
 
-    /// 是否需要模态确认。
-    ///
-    /// Error/Fatal 必须模态(官方错误 MessageBox 语义);Warning/Info 不是
-    /// 崩溃级,不打断游戏,也不弹任何提示(只进日志/诊断面板)。
+   
+   
+   
+   
     pub const fn is_modal(self) -> bool {
         matches!(self, AlertSeverity::Error | AlertSeverity::Fatal)
     }
 
-    /// 内核诊断级别 → 宿主通知级别。
-    ///
-    /// 只有 `Fatal` 会变成用户可见通知(模态 DIALOG)。`Recoverable` 是
-    /// 可继续的警告,可能在正常游戏中频繁出现(缺资源、缺字形等),
-    /// **不弹给用户**;`Unimplemented`/`Info`/`Verbose` 是挂号/调试噪声。
-    /// 它们都只进日志/诊断面板。
+   
+   
+   
+   
+   
+   
     pub const fn from_diag(severity: yu_log::Severity) -> Option<Self> {
         match severity {
             yu_log::Severity::Fatal => Some(AlertSeverity::Fatal),
@@ -289,26 +235,25 @@ impl AlertSeverity {
     }
 }
 
-/// 一条待呈现的运行期消息(与脚本 DIALOG 分开)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostAlert {
-    /// 宿主队列分配的稳定 ID(确认时回传)。
+   
     pub id: u64,
     pub severity: AlertSeverity,
-    /// 标题(内核侧给官方标题;壳可按 severity/语言覆盖)。
+   
     pub title: String,
-    /// 一句话正文(用户先看到的内容)。
+   
     pub text: String,
-    /// 诊断码(脚本错误为空;panic 为 `host.panic`)。
+   
     pub code: String,
-    /// 来源:`engine` / `script` / `panic` / `boot`。
+   
     pub source: String,
-    /// 位置(`file@pc` / `file:line:col`;未知为空)。
+   
     pub location: String,
-    /// 详情(诊断字段、backtrace;壳的“详情”展开用)。
+   
     pub detail: String,
-    /// 是否必须模态确认。与 [`AlertSeverity::is_modal`] 一致,单独给出是
-    /// 为了让队列构造的特殊消息(如启动失败)可以覆盖。
+   
+   
     pub modal: bool,
 }
 
@@ -334,32 +279,18 @@ impl HostAlert {
     }
 }
 
-/// 队列最多保留的未确认**模态**消息数。
-///
-/// 警告不弹给用户,也不会进这个队列;达到上限后新来的脚本错误等直接
-/// 丢弃(诊断面板/日志仍能看到原始 `Diag`)。panic/启动失败总是入库。
 pub const MAX_ALERTS: usize = 32;
 
-/// 宿主消息的 DIALOG ID 基址。
-///
-/// VM 分配的 DIALOG ID 是小整数;宿主消息用这一区间,`answer_dialog`
-/// 据此区分「回答脚本 DIALOG」与「确认宿主消息」。
-///
-/// **必须落在 JSON 数字的精确整数范围内**:当前 `host_ui` 的 JSON 用
-/// `f64` 承载数字,`2^53` 以上会丢精度(实测 `1<<62` 被序列化成
-/// `4611686018427388000`,壳确认时反查不到原 ID);Java/JS 还会在
-/// `i64::MAX` 处饱和。`1 << 40` 精确、且离 VM 的小整数有足够隔离带。
 pub const HOST_DIALOG_ID_BASE: u64 = 1 << 40;
 
-/// 宿主侧告警队列(每个宿主一份;线程安全由宿主自己包)。
 #[derive(Debug)]
 pub struct HostAlertQueue {
     next_id: u64,
     alerts: Vec<HostAlert>,
-    /// 已入库过的诊断指纹 `(code, location, detail)`。
-    ///
-    /// 同一处诊断每帧重复产生时不重复弹窗;用内容而不是 code 做键,是为了
-    /// 让“同一 code 在不同脚本位置”仍能各报一次。
+   
+   
+   
+   
     seen: BTreeSet<(String, String, String)>,
 }
 
@@ -394,7 +325,7 @@ impl HostAlertQueue {
         &self.alerts
     }
 
-    /// 清空队列与会话内去重表(会话销毁时调用)。
+   
     pub fn clear(&mut self) {
         self.alerts.clear();
         self.seen.clear();
@@ -409,11 +340,11 @@ impl HostAlertQueue {
         id
     }
 
-    /// 一条内核诊断入库;返回分配的消息 ID,`0` = 不需要弹窗/已去重。
-    ///
-    /// 只有 Fatal 会升级成模态 DIALOG。Recoverable(警告)**不弹给用户**:
-    /// 正常游戏中缺资源/缺字形等警告可能每帧出现,提示会刷屏;它们只进
-    /// 日志/诊断面板。
+   
+   
+   
+   
+   
     pub fn ingest_diag(&mut self, diag: &yu_log::Diag) -> u64 {
         let Some(severity) = AlertSeverity::from_diag(diag.severity) else {
             return 0;
@@ -446,7 +377,7 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-    /// 执行器结束的任务留下的脚本错误入库;同一文本只入库一次。
+   
     pub fn ingest_script_error(&mut self, error: &str) -> u64 {
         let key = (
             "script.error".to_string(),
@@ -465,7 +396,7 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-    /// 运行期 tick/呈现失败入库(总是新增)。
+   
     pub fn push_runtime_error(&mut self, message: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
@@ -478,7 +409,7 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-    /// 宿主捕获的 panic 入库(总是新增,不受去重/上限影响)。
+   
     pub fn push_panic(&mut self, message: &str, location: &str, backtrace: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Fatal,
@@ -496,7 +427,7 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-    /// 启动/初始化失败入库(总是新增)。
+   
     pub fn push_boot_error(&mut self, message: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
@@ -509,17 +440,17 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-    /// 壳确认/关闭一条消息;不存在返回 `false`。
+   
     pub fn dismiss(&mut self, id: u64) -> bool {
         let before = self.alerts.len();
         self.alerts.retain(|alert| alert.id != id);
         before != self.alerts.len()
     }
 
-    /// 把当前未确认消息映射成 DIALOG 视图(与脚本 DIALOG 同一条呈现链)。
-    ///
-    /// 宿主消息没有 VM 写回,所以固定 `Ok` 单按钮、`input=false`;
-    /// 诊断详情并入正文(空行分隔),壳不需要为错误另写一套布局。
+   
+   
+   
+   
     #[must_use]
     pub fn dialogs(&self) -> Vec<HostDialog> {
         self.alerts
@@ -551,7 +482,7 @@ impl HostAlertQueue {
             .collect()
     }
 
-    /// 确认一条宿主 DIALOG(按 DIALOG ID);不是宿主 ID 返回 `false`。
+   
     pub fn dismiss_dialog(&mut self, id: u64) -> bool {
         let Some(sequence) = id.checked_sub(HOST_DIALOG_ID_BASE) else {
             return false;
@@ -612,20 +543,13 @@ fn diag_detail(diag: &yu_log::Diag) -> String {
     out
 }
 
-// ---------------------------------------------------------------- 启动进度
-//
-// 手机冷启动要挂 YPF/装载表/初始化渲染,黑屏时间肉眼可见。内核把**阶段**
-// 暴露成稳定快照,壳负责动画(spinner/进度条);不是平台语义,不参与 VM。
-// 跨平台只有一个消费入口:boot_progress_json()。
-
-/// 启动阶段快照。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BootProgress {
-    /// true = 启动进行中(壳显示 spinner)。
+   
     pub active: bool,
-    /// 稳定阶段键(project/mount/tables/vm/render/ready)。
+   
     pub stage: String,
-    /// 显示用说明(壳可直接展示;可本地化覆盖)。
+   
     pub detail: String,
 }
 
@@ -634,7 +558,6 @@ fn boot_progress_state() -> &'static Mutex<BootProgress> {
     STATE.get_or_init(|| Mutex::new(BootProgress::default()))
 }
 
-/// 内核启动阶段上报(引擎内部调用)。
 pub fn report_boot_progress(stage: &str, detail: &str) {
     let mut state = boot_progress_state()
         .lock()
@@ -646,7 +569,6 @@ pub fn report_boot_progress(stage: &str, detail: &str) {
     state.detail.push_str(detail);
 }
 
-/// 启动流程结束(成功/失败都调用);壳据此隐藏 spinner。
 pub fn finish_boot_progress() {
     let mut state = boot_progress_state()
         .lock()
@@ -657,7 +579,6 @@ pub fn finish_boot_progress() {
     state.detail.clear();
 }
 
-/// 当前启动进度(壳轮询;可从任意线程调用)。
 #[must_use]
 pub fn boot_progress() -> BootProgress {
     boot_progress_state()
@@ -666,7 +587,6 @@ pub fn boot_progress() -> BootProgress {
         .clone()
 }
 
-/// 启动进度的稳定 JSON 契约(非 Rust 壳的唯一入口)。
 #[must_use]
 pub fn boot_progress_json() -> String {
     let progress = boot_progress();
@@ -893,7 +813,7 @@ mod tests {
             dialog.text
         );
 
-        // 与脚本 DIALOG 走同一份 JSON 契约,转义照旧。
+       
         let text = dialogs_json(&dialogs);
         let value = json::parse(&text).expect("must be valid JSON");
         let list = value

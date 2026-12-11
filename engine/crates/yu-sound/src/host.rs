@@ -1,9 +1,3 @@
-//! `SoundHost`：把 `SoundState` 接成 `yu-rt` 的同步声音宿主。
-//!
-//! 与 [`yu_rt::event::GraphicsHost`] 同契约：事件在**产生时**同步进入状态机，
-//! `SOUNDINFO` 在脚本执行期查询同一帧的最新状态；调用方**不得**再把同一批
-//! 事件 drain 后喂给该状态。
-
 use std::sync::{Arc, Mutex};
 
 use yu_log::Diag;
@@ -14,7 +8,6 @@ use yu_rt::value::Value;
 use crate::error::{self, code};
 use crate::state::{QueryField, SoundCommand, SoundState};
 
-/// `SoundState` 的共享句柄。
 #[derive(Clone)]
 pub struct SoundHost {
     state: Arc<Mutex<SoundState>>,
@@ -30,9 +23,9 @@ impl SoundHost {
         self.state.clone()
     }
 
-    /// 取事件参数视图:参数名按 `Cow` **借用**(来自工程 yscm 名表),
-    /// 不再逐条 `into_owned()` 成 String。名字查不到时的 `@<slot>` 兜底
-    /// 仍由 `domain_args` 产出 owned 形态,语义不变。
+   
+   
+   
     fn args_of<'a>(
         &'a self,
         ev: &'a VmEvent,
@@ -69,9 +62,9 @@ impl SoundHostTrait for SoundHost {
                                     _ => arg_type(&self.state, "ID", value),
                                 },
                                 "FILE" => {
-                                    // 官方建节点规则按**参数槽存在性**判定
-                                    // (`0x684162`,0x44ef57);类型不符只影响
-                                    // 装载,不影响"这条命令带 FILE"。
+                                   
+                                   
+                                   
                                     cmd.file_present = true;
                                     match value {
                                         Value::Str(s) => cmd.file = Some(s.clone()),
@@ -89,10 +82,10 @@ impl SoundHostTrait for SoundHost {
                                 "VOLUME" => cmd.volume = number(value),
                                 "PAN" => cmd.pan = number(value),
                                 "PITCH" => cmd.pitch = number(value),
-                                // `SPEED`（0.495 yscm 槽 13）官方 SOUND 处理体
-                                // （`0x44e1e8`）只读 `0x684160..0x68416c`，
-                                // 从不读 `0x68416d` ⇒ 静默忽略（unsupported-
-                                // by-official，DIV-SND-001），落到 `_ => {}`。
+                               
+                               
+                               
+                               
                                 _ => {}
                             }
                         }
@@ -107,13 +100,13 @@ impl SoundHostTrait for SoundHost {
                                 _ => None,
                             });
                         if let Some(id) = id {
-                            // 官方 SOUNDEND 不删节点，只入队 type 0xe 释放
-                            // 声音对象；带 `/` 结尾的 ID 递归停止子树。
+                           
+                           
                             self.state.lock().unwrap().apply_soundend(&id);
                         }
                     }
-                    // 查询由 `query` 处理；MIDI/CDDA/未知命令由 yu-rt 的
-                    // 通用域路径挂号（宿主不重复报）。
+                   
+                   
                     _ => {}
                 }
             }
@@ -127,14 +120,14 @@ impl SoundHostTrait for SoundHost {
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
         if command != "SOUNDINFO" {
-            // yu-rt 只把 SOUNDINFO 路由到本宿主(handlers.rs 的
-            // `HandlerKind::Domain` 分支);此臂是防御性不变量。
+           
+           
             return Err(error::recoverable(
                 code::COMMAND_UNIMPLEMENTED,
                 format!("SoundHost does not support query {command}"),
             ));
         }
-        // 参数名来自工程 yscm（槽号不跨版本稳定）。
+       
         let decl = self
             .yscm
             .index_of("SOUNDINFO")

@@ -1,9 +1,3 @@
-//! 最小 JSON(引擎运行时 + 宿主控制消息 + 构建工具)。
-//!
-//! 只支持标准 JSON;对象用 `BTreeMap`(键序稳定,输出可复现)。
-//! 数值统一 `f64`(仓库里的整数都远小于 2^53)。无第三方依赖,构建工具
-//! 也能直接复用同一套解析/序列化口径。
-
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -231,7 +225,7 @@ impl<'a> Parser<'a> {
                         b'u' => {
                             let code = self.hex4()?;
                             if (0xD800..=0xDBFF).contains(&code) {
-                                // 代理对。
+                               
                                 if self.peek() == Some(b'\\') {
                                     self.at += 1;
                                     self.expect(b'u')?;
@@ -258,7 +252,7 @@ impl<'a> Parser<'a> {
                     return Err(format!("json: control byte {byte:#x} in string"))
                 }
                 _ => {
-                    // UTF-8 按原字节推进:从当前字节重建字符。
+                   
                     let start = self.at - 1;
                     let width = utf8_width(byte);
                     let end = (start + width).min(self.bytes.len());
@@ -326,7 +320,6 @@ fn utf8_width(byte: u8) -> usize {
     }
 }
 
-/// 稳定缩进输出(BTreeMap 键序;用于 `--update` 写入用例)。
 pub fn to_pretty(value: &Value) -> String {
     let mut out = String::new();
     write_value(&mut out, value, 0);
@@ -334,11 +327,6 @@ pub fn to_pretty(value: &Value) -> String {
     out
 }
 
-/// 单行输出(JSONL:debug-ui 帧抓取流)。
-///
-/// 与 [`to_pretty`] 共用同一份转义与数值口径,只是不缩进、不换行 ——
-/// 一行一条记录才能被 `jq -c`/流式读取消费。返回值**不含**行尾换行
-/// (调用方负责逐行拼接)。
 pub fn to_compact(value: &Value) -> String {
     let mut out = String::new();
     write_flat(&mut out, value);
@@ -493,7 +481,7 @@ mod tests {
         assert!(pretty.contains("\"a\": {"));
     }
 
-    /// JSONL 每行一条:必须是**单行**、可被同一解析器读回、转义口径一致。
+   
     #[test]
     fn compact_is_single_line_and_roundtrips() {
         let text = r#"{"b":[1,2.5,null],"a":{"x":true,"y":"q\"z\n"},"c":[]}"#;
@@ -501,7 +489,7 @@ mod tests {
         let compact = to_compact(&value);
         assert!(!compact.contains('\n'), "multiple lines would break JSONL: {compact}");
         assert_eq!(parse(&compact).unwrap(), value);
-        // 与 pretty 是同一份数据,只是空白不同。
+       
         assert_eq!(parse(&to_pretty(&value)).unwrap(), value);
         assert!(compact.contains(r#""y":"q\"z\n""#), "{compact}");
     }

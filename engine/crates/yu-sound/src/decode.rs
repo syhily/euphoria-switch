@@ -1,35 +1,9 @@
-//! 解码：OGG Vorbis（lewton）、Ogg Opus（opus-pure）、RIFF WAVE PCM（hound）
-//! 与 ACM WAVE（win32 ACM 转换，`acm` 模块）。
-//!
-//! 证据：
-//! - 手册 `sound/sound.html`：可播放 OGG/WAVE；“特殊コーデック形式の WAVE
-//!   には対応していません”。**该「不支持」句系过时**：REA 证明 0.495 对
-//!   非 PCM WAVE 完整走 ACM 转换链（`0x422e04` else 分支），终态按
-//!   fixed(no-manual) 实现并标注（DIV-SND-004）。
-//! - 0.495 `yu-ris.exe`：静态链接 `vorbis`/`vorbisfile`（字符串 `vorbis`
-//!   @ `0x5b8e5c`）；WAVE `fmt tag == 1` 走 PCM 直解，**其余全部 tag
-//!   （含 3=float、0xFFFE=extensible）走 ACM**：`acmFormatSuggest(NULL,
-//!   src, dst=PCM, 0x12, ACM_FORMATSUGGESTF_WFORMATTAG)` → `acmStreamOpen
-//!   (…, NONREALTIME)` → `acmStreamSize` → `PrepareHeader` → `Convert`
-//!   （整块一次）→ `Unprepare` → `Close`，`+0x107` 写 2；任一步失败 =
-//!   装载失败（返回负错误码，层保持旧元数据）。7 个 ACM 导入的全部调用点
-//!   都在该函数内（`0x423086..0x4232a4`，IAT 跳板 `0x47f86e..0x47f892`）。
-//! - CODEC 取值（手册）：`0=WAVE / 1=OGG / 2=ACM WAVE`；REA 侧内部字段
-//!   `+0x107` 的写入点：OGG `0x422ab0` 写 1，PCM WAVE `0x422e04` 写 0，
-//!   ACM 分支写 2。
-//! - **0.500 的 Ogg 流可以是 Opus**：官方 exe 的 12 项扩展名表
-//!   （`0x1d95e0`）含 `.opus`，本作 `yscfg.sound_ext_order = [4,…]`、
-//!   25,307 个 `.opus` 资产。Opus 仍在 Ogg 容器内，`CODEC` 仍报 1（OGG），
-//!   只是音频编码是 Opus（RFC 6716/7845）。
-
 use std::io::Cursor;
 
 use yu_log::Diag;
 
 use crate::error::{self, code};
 
-
-/// 对外 CODEC 值（手册）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {
     Wav = 0,
@@ -43,7 +17,6 @@ impl Codec {
     }
 }
 
-/// 解码后的 PCM（i16 交错）。
 #[derive(Clone, Debug)]
 pub struct Pcm {
     pub samples: Vec<i16>,
@@ -62,8 +35,8 @@ impl Pcm {
         }
     }
 
-    /// `TOTALTIME`：手册“サウンドの長さ（単位：ミリ秒）”。
-    /// 引擎实测按 `round(seconds*1000)`（0.495 WAVE 路径常量 `1000.0`）。
+   
+   
     pub fn total_ms(&self) -> i64 {
         if self.sample_rate == 0 {
             return 0;
@@ -74,8 +47,6 @@ impl Pcm {
     }
 }
 
-/// 走 RIFF chunk 链找指定 chunk（`fmt `/`data`），不假设它是第一个 chunk
-/// （JUNK/LIST 前置也成立）。返回 chunk 数据区的 `(偏移, 长度)`。
 fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return None;
@@ -93,7 +64,7 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
         if id == want && data + size <= bytes.len() {
             return Some((data, size));
         }
-        // 防 0 长度 chunk 造成死循环；RIFF 的 chunk 按偶数字节对齐。
+       
         if size == 0 && id != want {
             off += 8;
         } else {
@@ -103,7 +74,6 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     None
 }
 
-/// 解码入口。按魔数判容器（不依赖扩展名——探测序已由调用方完成）。
 pub fn decode(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     if bytes.len() >= 4 && &bytes[0..4] == b"OggS" {
         return decode_ogg(name, bytes);
@@ -157,17 +127,13 @@ fn decode_ogg(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     Ok(Pcm {
         samples,
         channels,
-        // Vorbis 解出的是 16-bit PCM（lewton API 即 i16）。
+       
         bits: 16,
         sample_rate,
         codec: Codec::Ogg,
     })
 }
 
-/// Ogg Opus 整段解码（非流式路径；流式见 `stream::Kind::Opus`）。
-///
-/// `Trim` 负责 RFC 7845 的 pre-skip 与末页 granule 的 end-trim；`decode_s16`
-/// 与 libopus 的 `opus_decode` 同型（先 soft-clip 再转 16-bit）。
 fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     let mut reader = opus_pure::OggOpusReader::new(Cursor::new(bytes)).map_err(|e| {
         error::recoverable(
@@ -225,16 +191,17 @@ fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
         samples,
         channels: channels as u16,
         bits: 16,
-        // Opus 在 Ogg 里恒以 48 kHz 计 granule（RFC 7845 §4），解码也固定 48 kHz。
+       
         sample_rate: 48_000,
-        // 容器是 Ogg，官方 CODEC 仍报 1（手册 0=WAVE/1=OGG/2=ACM）。
+       
         codec: Codec::Ogg,
     })
 }
 
-fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {    // 官方 WAVE 装载（`0x422e04`）：`fmt tag == 1` 走 PCM 直解；
-    // **其余全部 tag（含 3=float、0xFFFE=extensible）走 ACM 转换**，
-    // 转换失败 = 装载失败（层保持旧元数据，N0-8）。手册的「不支持」句过时。
+fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {   
+
+   
+   
     match wav_chunk(bytes, b"fmt ") {
         Some((off, len)) if len >= 2 => {
             let tag = u16::from_le_bytes([bytes[off], bytes[off + 1]]);
@@ -250,8 +217,8 @@ fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {    // 官方 WAV
                 crate::acm::decode_acm_wave(name, &bytes[off..off + len], &bytes[data_off..data_off + data_len])
             }
         }
-        // 无 `fmt `：官方 `mmioDescend` 失败（-0x274c）。交 hound 产出
-        // 同型失败诊断（保持既有文案路径）。
+       
+       
         _ => decode_wav_pcm(name, bytes),
     }
 }
@@ -259,8 +226,8 @@ fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {    // 官方 WAV
 fn decode_wav_pcm(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     let mut reader = match hound::WavReader::new(Cursor::new(bytes)) {
         Ok(reader) => reader,
-        // 仅 tag==1 到达此路（非 PCM 已走 ACM）；hound 拒收即 PCM 形态
-        // 越界（如非法位深）＝解码失败，非「未实现」。
+       
+       
         Err(hound::Error::Unsupported) => {
             return Err(error::recoverable(
                 code::DECODE_FAILED,

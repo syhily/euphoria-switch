@@ -1,59 +1,3 @@
-//! `.ypf` 封包数据源。
-//!
-//! # 布局
-//!
-//! 两代条目布局,由**固定候选 + 结构校验**裁决(版本号不参与):
-//!
-//! - `Meta22`(官方 YSPac 0.495,1,407 条实测):u64 dataOffset + Murmur2
-//!   名字/负载;
-//! - `Meta18`(v473 商业包,432 条实测):u32 dataOffset + CRC32 名字 +
-//!   Adler32 负载。
-//!
-//! 名字长度表同时枚举 V000 / V004(<0x100)/ V010(0x12C..0x196)/ V500;
-//! 名字 XOR key 先试提示值,再试 0xFF/0xC9/0xBF,索引闭合后允许全量 256
-//! key 兜底。只有"索引恰好闭合 + 全量名字哈希命中 + 偏移/长度在数据区"
-//! 的候选才会被接受。
-//!
-//! ```text
-//! +0x00  "YPF\0"
-//! +0x04  u32 version            (诊断字段,不参与布局判定)
-//! +0x08  u32 entryCount
-//! +0x0C  u32 dataStart          (v>=300 绝对 dataStart;v<300 索引块大小)
-//! +0x10  u8[16] reserved        (官方产出全 0,原样保留)
-//! +0x20  index[entryCount]      (起点 0x20;0x24 前缀方言无样本,拒绝)
-//! 数据区: dataOffset 直接指向负载首字节,没有独立记录头
-//! ```
-//!
-//! `Meta22` 条目(步长 = `nameLen + 27`):
-//!
-//! ```text
-//! +0x00  u32 nameHash      MurmurHash2(名字字节, seed=0)
-//! +0x04  u8  lenEnc        nameLen = T[(0xFF - lenEnc) & 0xFF]
-//! +0x05  u8  name[nameLen] 逐字节取反 (~b);以 `\` 分隔、小写
-//! +...   u8  fileType      0=ybn 2=png 3=jpg 6=ogg 9=psb(实测集合)
-//! +...   u8  isCompressed  0 = 原样存储,1 = zlib/Snappy 流
-//! +...   u32 usize         解压后大小
-//! +...   u32 csize         存储字节数
-//! +...   u64 dataOffset    负载绝对偏移
-//! +...   u32 payloadHash   MurmurHash2(存储字节, seed=0)
-//! ```
-//!
-//! `Meta18` 条目(步长 = `nameLen + 23`)把 offset 缩成 u32,去掉高 32 位;
-//! 名字/负载哈希换成 CRC32/Adler32。两代的 `fileType` 与 `isCompressed`
-//! 都是两个独立字节。
-//!
-//! # 未决
-//!
-//! - 名字 key 不是 0xFF 的包仍会产出告警(`is_verified` 只认 0xFF)。
-//! - WZ 载荷反变换按 RxYuris `DecodeFile_WZ` 实现,但**无真包样本**,
-//!   置信度 `Likely`;只在标准 zlib/Snappy 都失败后尝试。
-//! - 部分 v500 商业包写成「2 字节 zlib 头 + 裸 deflate,无 Adler 尾」
-//!   (`<v555-yurilove>` 的 `ysc.ybn` 实测);标准 zlib 失败后按此结构兜底。
-//! - EXE 内嵌 YPF 已支持(`MZ` → `YSER+header_size` → `YPF\0`),v408
-//!   真实 installer 样本 28/28 条闭合。
-//! - 旧 NUL-XOR 方言本机无真样本(DIV-002),结构不匹配一律
-//!   `Unimplemented`,不产出垃圾名字。
-
 use crate::{missing, Codec, DataSource, DirTree, Entry, LookupKey};
 use flate2::read::ZlibDecoder;
 use flate2::{Decompress, FlushDecompress, Status};
@@ -65,42 +9,26 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use yu_log::{code, Boundary, Diag};
 
-/// 封包魔数。
 pub const YPF_MAGIC: [u8; 4] = *b"YPF\0";
-/// **已实测验证过的最高版本**(仅信息,不是闸门)。
-///
-/// 证据:官方索引装载器 `FUN_0045e3b8`(0.495 `yu-ris.exe`,
-/// sha256 `4f5eefa3…`)**逐字节无版本分支** ——
-/// 索引起点恒 `0x20`、步长恒 `nameLen + 0x1B`、长度码表恒
-/// `T[0xFF - lenEnc]`、名字逐字节取反,`version` 字段只被读入而从不
-/// 参与分支(见 `docs/tasks/task-e-fixes.md` §4 与
-/// `docs/divergences/DIV-002-ypf-nul-xor-dialect.md`)。
-///
-/// 版本号**不参与**布局判定:候选 profile 固定枚举,接受与否由结构
-/// 校验(索引闭合、全量名字哈希、偏移/长度边界)决定。曾经写死
-/// `version > 495 ⇒ 拒绝` 会把 v500 商业包拒之门外;写死下限同样会
-/// 误杀能由结构证明的老包。
+
 pub const VERIFIED_MAX_VERSION: u32 = 495;
-/// 固定文件头长度。
+
 pub const HEADER_LEN: usize = 0x20;
-/// 索引起点(REA `FUN_0045e3b8` 恒 `0x20`)。
+
 pub const INDEX_START: usize = 0x20;
-/// 名字之后的固定字段长度: type(1)+compressed(1)+usize(4)+csize(4)+
-/// dataOffset(u64,8)+payloadHash(4) = 22。
+
 pub const ENTRY_META_LEN: usize = 22;
-/// 步长 = 5 + 22 = nameLen + 27(REA `FUN_0045e3b8` 的 `+0x1B`)。
+
 pub const ENTRY_STEP_EXTRA: usize = 27;
-/// v<479 条目的固定字段长度: type(1)+compressed(1)+usize(4)+csize(4)+
-/// dataOffset(u32,4)+dataChecksum(4) = 18。
+
 pub const LEGACY_ENTRY_META_LEN: usize = 18;
-/// v<479 步长 = 5 + 18 = nameLen + 23。
+
 pub const LEGACY_ENTRY_STEP_EXTRA: usize = 23;
-/// 条目数上限(引擎实测 99,999 为上限;同时用 `index_bytes / 27` 交叉约束)。
+
 pub const MAX_ENTRY_COUNT: usize = 99_999;
-/// 索引区上限(防御损坏包导致巨量分配)。
+
 pub const MAX_INDEX_BYTES: usize = 256 * 1024 * 1024;
 
-/// 长度解码表 T 的 12 对固定交换(默认版本;REA `FUN_00462a10` 初始化语义)。
 const NAME_LEN_SWAPS_00: [(u8, u8); 12] = [
     (3, 0x48),
     (6, 0x35),
@@ -136,7 +64,6 @@ const fn build_table<const N: usize>(swaps: &[(u8, u8); N]) -> [u8; 256] {
 
 const NAME_LEN_TABLE_00: [u8; 256] = build_table(&NAME_LEN_SWAPS_00);
 
-/// v<0x100 的长度表变体(GARbro `SwapTable04` / Script-Editor `_SWAP_TABLE_04`)。
 const NAME_LEN_SWAPS_04: [(u8, u8); 10] = [
     (0x0C, 0x10),
     (0x11, 0x19),
@@ -150,7 +77,6 @@ const NAME_LEN_SWAPS_04: [(u8, u8); 10] = [
     (0x2E, 0x32),
 ];
 
-/// 0x12C..0x196 的长度表变体(GARbro `SwapTable10` / Script-Editor `_SWAP_TABLE_10`)。
 const NAME_LEN_SWAPS_10: [(u8, u8); 7] = [
     (0x09, 0x0B),
     (0x0D, 0x13),
@@ -164,7 +90,6 @@ const NAME_LEN_SWAPS_10: [(u8, u8); 7] = [
 const NAME_LEN_TABLE_04: [u8; 256] = build_table(&NAME_LEN_SWAPS_04);
 const NAME_LEN_TABLE_10: [u8; 256] = build_table(&NAME_LEN_SWAPS_10);
 
-/// v500 起的长度表变体(yuri `NLMapV500` / YPF_Tool 对照;本机暂无真样本)。
 const NAME_LEN_SWAPS_V500: [(u8, u8); 12] = [
     (3, 0x0A),
     (6, 0x35),
@@ -182,7 +107,6 @@ const NAME_LEN_SWAPS_V500: [(u8, u8); 12] = [
 
 const NAME_LEN_TABLE_V500: [u8; 256] = build_table(&NAME_LEN_SWAPS_V500);
 
-/// CRC32(IEEE)查表,反射多项式 `0xEDB88320`。
 const fn build_crc32_table() -> [u32; 256] {
     let mut table = [0u32; 256];
     let mut i = 0usize;
@@ -205,41 +129,26 @@ const fn build_crc32_table() -> [u32; 256] {
 
 const CRC32_TABLE: [u32; 256] = build_crc32_table();
 
-/// 长度解码表。**与版本无关**(REA `FUN_00462a10`:恒等表 + 12 对交换,
-/// 函数内无版本分支);`_version` 仅为调用方兼容保留。
 pub fn name_len_table(_version: u32) -> &'static [u8; 256] {
     &NAME_LEN_TABLE_00
 }
 
-/// `meta` 长度:恒 22 字节(REA `FUN_0045e3b8` 的 `+0x16`);
-/// `_version` 仅为调用方兼容保留。
 pub fn meta_len(_version: u32) -> usize {
     ENTRY_META_LEN
 }
 
-/// 由索引里的长度码求名字字节数: `T[(0xFF - lenEnc) & 0xFF]`。
 pub fn name_len_from_code(len_enc: u8, version: u32) -> u8 {
     name_len_table(version)[((0xFFu16 - len_enc as u16) & 0xFF) as usize]
 }
 
-/// 由名字字节数求索引里的长度码(写入器/测试用;与 [`name_len_from_code`] 互逆)。
 pub fn name_len_code(name_len: u8, version: u32) -> u8 {
     0xFFu8.wrapping_sub(name_len_table(version)[name_len as usize])
 }
 
-/// MurmurHash2(32 位,seed 由调用方给出)。
-///
-/// 官方包实测: 索引 `nameHash` = `murmur2(name, 0)`,`payloadHash` =
-/// `murmur2(存储字节, 0)`,各 1,407/1,407 相等。
 pub fn murmur2(data: &[u8], seed: u32) -> u32 {
     murmur2_xor(data, 0, seed)
 }
 
-/// 逐字节 XOR `key` 后的 MurmurHash2,**零分配**。
-///
-/// 等价于 `murmur2(&data.iter().map(|b| b ^ key).collect::<Vec<_>>(), seed)`,
-/// 但只在读字节处异或,不构造中间缓冲。名字 key 探测要对每个候选 key
-/// (最多 256 个)重算一遍;12k 条包下逐 key 分配 Vec 是纯浪费。
 pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     const M: u32 = 0x5bd1_e995;
     const R: u32 = 24;
@@ -284,10 +193,6 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     h
 }
 
-/// CRC32(IEEE,与 zlib 一致):v<479 包的名字校验。
-///
-/// 证据:v473 包 432/432 条 `CRC32(name)` 与索引存储值相等;官方 YSPac
-/// 0.466 二进制无 Murmur 常量、0.479/0.495 才出现 `0x5BD1E995`。
 pub fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &byte in data {
@@ -296,7 +201,6 @@ pub fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-/// 逐字节 XOR `key` 后的 CRC32(零分配;名字 key 探测用)。
 fn crc32_xor(data: &[u8], key: u8) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &byte in data {
@@ -305,12 +209,10 @@ fn crc32_xor(data: &[u8], key: u8) -> u32 {
     !crc
 }
 
-/// Adler32:v<479 包的负载校验。
-///
-/// 证据:v473 包 432/432 条 `Adler32(存储字节)` 与索引存储值相等。
 pub fn adler32(data: &[u8]) -> u32 {
     const MOD: u32 = 65_521;
-    const CHUNK: usize = 5_552; // zlib 的 NMAX:保证 b 不溢出 u32
+    const CHUNK: usize = 5_552;
+
     let (mut a, mut b) = (1u32, 0u32);
     for chunk in data.chunks(CHUNK) {
         for &byte in chunk {
@@ -323,7 +225,6 @@ pub fn adler32(data: &[u8]) -> u32 {
     (b << 16) | a
 }
 
-/// 逐字节 XOR `key` 后的 Adler32(零分配;名字 key 探测用)。
 fn adler32_xor(data: &[u8], key: u8) -> u32 {
     const MOD: u32 = 65_521;
     const CHUNK: usize = 5_552;
@@ -339,12 +240,6 @@ fn adler32_xor(data: &[u8], key: u8) -> u32 {
     (b << 16) | a
 }
 
-/// xxHash32(v500 商业包的负载校验)。
-///
-/// 证据:`<v500-sample>` 的 `pac/bn.ypf`(YPF version 500,Meta22/V500):
-/// `nameHash` 仍是 `murmur2(name, 0)`,但 `payloadHash` 是
-/// `xxh32(存储字节, 0)`;抽验 `ysc.ybn`/`yst00034.ybn`/`yst00145.ybn`/
-/// `yscfg.ybn`/`yst00236.ybn` 5/5 相等。
 pub fn xxh32(data: &[u8], seed: u32) -> u32 {
     xxh32_xor(data, 0, seed)
 }
@@ -426,7 +321,6 @@ fn xxh32_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     h
 }
 
-/// 索引里使用的哈希算法。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HashAlg {
     Crc32,
@@ -464,32 +358,29 @@ impl HashAlg {
     }
 }
 
-/// `+0x0C` 的解释。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IndexSizeMode {
-    /// 值 = 索引结束处的绝对文件偏移(v>=300;0.495 与 v473 样本均如此)。
+   
     AbsoluteDataStart,
-    /// 值 = 索引块字节数(v<300;参考实现 yuri 的 `l-32 if v>=300` 分支)。
+   
     RelativeSize,
 }
 
-/// 条目定宽。`Meta18` = u32 offset + u32 checksum;`Meta22` = u64 offset + u32 checksum。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryWidth {
     Meta18,
     Meta22,
 }
 
-/// 名字长度解码表。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LenMap {
-    /// 恒等表 + 12 对交换(0.495 与 v473 样本)。
+   
     V000,
-    /// v<0x100 变体(GARbro `SwapTable04` / Script-Editor `_SWAP_TABLE_04`)。
+   
     V004,
-    /// 0x12C..0x196 变体(GARbro `SwapTable10` / Script-Editor `_SWAP_TABLE_10`)。
+   
     V010,
-    /// v500 起的变体(yuri / YPF_Tool 对照;本机暂无真样本)。
+   
     V500,
 }
 
@@ -504,17 +395,13 @@ impl LenMap {
     }
 }
 
-/// 一个可由结构校验裁决的 YPF 索引 profile。
-///
-/// **版本号不参与**;接受与否由 [`YpfSource::open`] 的索引闭合 +
-/// 全量名字哈希 + 偏移/长度校验决定,不做 `version == N` 硬编码。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YpfProfile {
     pub index_size: IndexSizeMode,
     pub entry_width: EntryWidth,
     pub name_hash: HashAlg,
     pub data_hash: HashAlg,
-    /// 名字字节 XOR key 的提示;实际 key 由 [`detect_name_key`] 全量校验。
+   
     pub name_key: u8,
     pub len_map: LenMap,
 }
@@ -544,10 +431,6 @@ impl YpfProfile {
     }
 }
 
-/// 固定候选 profile:两种 `+0x0C` 解释 × 三种哈希族 × 四张长度表。
-///
-/// 顺序只影响探测开销(现代 0.495 在前),不影响正确性:每个候选都必须
-/// 通过索引闭合 + 全量名字哈希 + 边界校验才会被接受。版本号完全不参与。
 fn candidate_profiles() -> Vec<YpfProfile> {
     let index_modes = [
         IndexSizeMode::AbsoluteDataStart,
@@ -578,7 +461,6 @@ fn candidate_profiles() -> Vec<YpfProfile> {
     out
 }
 
-/// `+0x0C` → 索引块字节数;两种解释都必须在文件内。
 fn index_len_for(mode: IndexSizeMode, dir_or_index: u32, file_len: u64) -> Option<usize> {
     let len = match mode {
         IndexSizeMode::AbsoluteDataStart => (dir_or_index as usize).checked_sub(HEADER_LEN)?,
@@ -593,24 +475,23 @@ fn index_len_for(mode: IndexSizeMode, dir_or_index: u32, file_len: u64) -> Optio
     Some(len)
 }
 
-/// 索引方言。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YpfDialect {
-    /// 0.495 布局:u64 dataOffset + Murmur2 名字/负载(逐条实证)。
+   
     HashedLen { index_start: usize, name_key: u8 },
-    /// v473 布局:u32 dataOffset + CRC32 名字 + Adler32 负载(432/432 实证)。
+   
     Crc32U32 { index_start: usize, name_key: u8 },
-    /// 其它由结构校验接受的 profile(如 v500 长度表 / Adler32 名字)。
+   
     Other { index_start: usize, name_key: u8 },
-    /// 旧参考实现的 NUL 结尾 XOR 名字方言。**本机无真样本**(DIV-002);
-    /// 本版本**不会产出**该变体(结构不匹配一律 Err)。
+   
+   
     NulXor { index_start: usize, key: u8 },
-    /// 零条目包(`entryCount=0`):没有索引可裁决,也没有条目可校验。
-    ///
-    /// 证据:官方商业样本 `<v486-exstiaf>`(2025-05-06)的
-    /// `pac/config.ypf` 只有 32 字节头(version=486、entryCount=0、
-    /// +0x0C=0x20),官方 exe 随包正常启动;故按「合法空挂载」处理。
-    /// 该形态没有布局证据,`is_verified` 恒 false;手册无页。
+   
+   
+   
+   
+   
+   
     Empty,
 }
 
@@ -625,8 +506,8 @@ impl YpfDialect {
         }
     }
 
-    /// 是否为真包实证过的布局:索引起点必须 `0x20`、名字 key 必须 `0xFF`。
-    /// 其它组合一律 false(调用方须告警)。
+   
+   
     pub fn is_verified(self) -> bool {
         matches!(
             self,
@@ -644,131 +525,122 @@ impl YpfDialect {
     }
 }
 
-/// 文件头。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YpfHeader {
     pub version: u32,
     pub entry_count: u32,
-    /// `+0x0C`;索引区结束位置,也是首个负载字节的绝对偏移。
+   
     pub data_start: u32,
-    /// `+0x10..0x20`;官方产出全 0,原样保留。
+   
     pub reserved: [u8; 16],
     pub file_len: u64,
 }
 
-/// 一条索引条目(解码后)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YpfEntryInfo {
-    /// 已解码名字字节(官方布局为逐字节取反后的结果)。
+   
     pub name: Vec<u8>,
-    /// 归一后的查找键。
+   
     pub normalized: LookupKey,
-    /// 索引存储的名字哈希(算法见 `name_hash_alg`)。
+   
     pub name_hash: u32,
-    /// 按 profile 计算的 `name_hash == hash(name)`。
+   
     pub name_hash_ok: bool,
-    /// 名字哈希算法(profile 决定)。
+   
     pub name_hash_alg: HashAlg,
-    /// 资源类型码(实测 0=ybn / 2=png / 3=jpg / 6=ogg / 9=psb)。
-    /// 原样保留,不赋予未知类型任何语义。
+   
+   
     pub file_type: u8,
-    /// `true` = 负载是 zlib 流;`false` = 原样存储。
+   
     pub compressed: bool,
     pub uncompressed_size: u32,
-    /// 存储字节数(zlib 流或裸数据的精确长度)。
+   
     pub compressed_size: u32,
-    /// 负载绝对偏移(直接指向首字节);u32/u64 由 profile 决定,这里统一放宽到 u64。
+   
     pub data_offset: u64,
-    /// `Meta22` 时是 `data_offset` 的高 32 位(`Meta18` 恒 0)。
+   
     pub unknown0: u32,
-    /// 索引存储的负载校验值(算法见 `data_hash_alg`;v473 = Adler32)。
+   
     pub payload_hash: u32,
-    /// 负载校验算法(profile 决定)。
+   
     pub data_hash_alg: HashAlg,
-    /// 仅旧 NUL-XOR 方言保留的尾部未知字节(本版本不再产出)。
+   
     pub raw_tail: Vec<u8>,
 }
 
-/// 解析质量统计,供真包验收与诊断。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YpfParseStats {
     pub declared_entries: u32,
     pub parsed_entries: usize,
-    /// 探测出的索引起点。
+   
     pub index_start: usize,
     pub index_bytes: usize,
     pub consumed_bytes: usize,
     pub closed: bool,
-    /// 名字哈希命中的条目数(算法由 `profile.name_hash` 决定)。
+   
     pub name_hash_matches: usize,
-    /// 判定出的名字 XOR key。
+   
     pub name_key: u8,
-    /// 选中的布局 profile。
+   
     pub profile: YpfProfile,
-    /// `profile.meta_len()` 的副本(兼容旧读取方)。
+   
     pub meta_len: usize,
-    /// 各 `file_type` 的条目数(升序)。
+   
     pub type_counts: Vec<(u8, usize)>,
-    /// `isCompressed` 为 1 的条目数。
+   
     pub compressed_entries: usize,
 }
 
-/// 存储负载校验策略(引擎「兼容模式」在 VFS 层的落点)。
-///
-/// 第三方补丁包(如翻译补丁)常见做法是只替换负载、不重算索引里的
-/// `payloadHash`;官方引擎实测不因此拒绝启动。严格模式保留本仓库旧行为
-/// (失配 = `Unimplemented`),宽松模式降级为告警并继续读取。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChecksumPolicy {
-    /// 索引校验失配 = Fatal `Unimplemented`(默认,旧行为)。
+   
     #[default]
     Strict,
-    /// 索引校验失配只告警,继续读取(补丁包/改包)。
+   
     Loose,
 }
 
-/// `.ypf` 数据源。
 pub struct YpfSource {
     path: PathBuf,
     codec: Codec,
-    /// 封包在文件内的起始偏移(独立 `.ypf` = 0;EXE 内嵌 = YPF 魔数偏移)。
+   
     base_offset: u64,
     header: YpfHeader,
     dialect: YpfDialect,
     profile: YpfProfile,
     stats: YpfParseStats,
     entries: Vec<YpfEntryInfo>,
-    /// 精确查找表。**只做 membership/取值,从不参与输出迭代**,故用
-    /// `HashMap`(与 `DirSource.files` 同口径)。`LookupKey` 实现
-    /// `Borrow<[u8]>`,按原始字节查也行。
+   
+   
+   
     lookup: HashMap<LookupKey, usize>,
-    /// ASCII 大小写不敏感回退表(值 `None` = 同小写名有多个条目,拒绝猜)。
-    ///
-    /// 证据:0.290 `<merichri>` 的 productlib 脚本请求
-    /// `cgsys/logo/logo_R`,而 `cgsys.ypf` 里只有 `logo_r.png`;官方
-    /// Windows 引擎按大小写不敏感命中(标题中间的漩涡可见),内核旧实现
-    /// 精确比较 ⇒ 该层空、logo 中间缺一块。
+   
+   
+   
+   
+   
+   
     lookup_ci: HashMap<Vec<u8>, Option<usize>>,
     tree: DirTree,
     file: Mutex<File>,
     warnings: Vec<Diag>,
-    /// 负载校验策略(见 [`ChecksumPolicy`])。
+   
     checksum_policy: ChecksumPolicy,
-    /// 宽松模式下首个失配已按 warn 留痕;后续同类降为 debug,避免
-    /// 补丁包(常见数百条)把启动日志刷满。
+   
+   
     loose_warned: AtomicBool,
 }
 
 impl YpfSource {
-    /// 打开并解析一个封包(只读索引;数据在 `open` 时按偏移随机读)。
-    ///
-    /// 默认严格校验;需要容忍第三方补丁包的旧索引哈希时用
-    /// [`Self::open_with_policy`]。
+   
+   
+   
+   
     pub fn open(path: impl AsRef<Path>, codec: Codec) -> Result<Self, Diag> {
         Self::open_with_policy(path, codec, ChecksumPolicy::Strict)
     }
 
-    /// 按显式校验策略打开封包。
+   
     pub fn open_with_policy(
         path: impl AsRef<Path>,
         codec: Codec,
@@ -787,8 +659,8 @@ impl YpfSource {
         let base_offset = if magic == YPF_MAGIC {
             0
         } else if magic[..2] == *b"MZ" {
-            // GARbro 相容路径:EXE 内嵌 YPF = `YSER` 头 + `+0x04 header_size`
-            // 之后紧跟 `YPF\0`。只接受两层魔数都成立的候选。
+           
+           
             find_embedded_ypf(&mut file, total_len, &path)?.ok_or_else(|| {
                 Diag::fatal(code::vfs::YPF_BAD_MAGIC, Boundary::Data)
                     .at_data(path_bytes(&path), 0)
@@ -819,19 +691,19 @@ impl YpfSource {
 
         let version = u32::from_le_bytes(head[4..8].try_into().unwrap());
         let entry_count = u32::from_le_bytes(head[8..12].try_into().unwrap());
-        // `+0x0C` 有两种解释(绝对 dataStart / 索引块大小);先原样保留,
-        // 由每个候选 profile 自行换算,再按结构校验裁决。
+       
+       
         let dir_or_index = u32::from_le_bytes(head[12..16].try_into().unwrap());
         let reserved: [u8; 16] = head[0x10..0x20].try_into().unwrap();
 
-        // 版本号只记录到 `YpfHeader`;布局由固定候选 + 结构校验裁决。
+       
         let _ = VERIFIED_MAX_VERSION;
         if entry_count == 0 {
-            // 空包 = 合法空挂载。证据:官方商业样本 `<v486-exstiaf>`
-            // (2025-05-06)pac/config.ypf 仅 32 字节头(version=486、
-            // entryCount=0、+0x0C=0x20),官方 exe 随包正常启动。
-            // 没有条目可参与布局裁决,profile 仅作占位;+0x0C 原样保留
-            // (无索引可判定它是绝对 dataStart 还是相对索引长度)。
+           
+           
+           
+           
+           
             let profile = candidate_profiles()[0];
             return Ok(Self {
                 path,
@@ -870,7 +742,7 @@ impl YpfSource {
                 loose_warned: AtomicBool::new(false),
             });
         }
-        // V7:条目数上限 = 引擎的 99,999。
+       
         if entry_count as usize > MAX_ENTRY_COUNT {
             return Err(Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
                 .at_data(path_bytes(&path), 8)
@@ -919,11 +791,11 @@ impl YpfSource {
             if info.normalized.is_root() && !info.name.is_empty() {
                 info.normalized = LookupKey::new(&info.name, codec)?;
             }
-            // 一次 `insert` 同时判重与登记,省掉 `contains_key` 的二次查找;
-            // 审计表不参与输出迭代,哈希顺序不影响任何结果。
+           
+           
             if lookup.insert(info.normalized.clone(), idx).is_some() {
-                // 引擎的重复名处理(名称互换/后到者禁用)证据不足;静默
-                // first-wins 会让查找结果偏离引擎,故直接 Fatal。
+               
+               
                 return Err(Diag::fatal(code::vfs::YPF_DUPLICATE_NAME, Boundary::Data)
                     .at_data(info.normalized.as_bytes().to_vec(), 0)
                     .with_detail(format!(
@@ -932,8 +804,8 @@ impl YpfSource {
             }
             tree.insert_file(&info.normalized, info.uncompressed_size as u64)?;
         }
-        // 大小写不敏感回退:官方 Windows 引擎的文件名比较不区分大小写。
-        // 同小写名出现多条时置 `None`,查找拒绝猜(仍可用精确名命中)。
+       
+       
         let mut lookup_ci: HashMap<Vec<u8>, Option<usize>> = HashMap::new();
         for (idx, info) in entries.iter().enumerate() {
             let key = info.normalized.as_bytes().to_ascii_lowercase();
@@ -974,7 +846,7 @@ impl YpfSource {
         &self.header
     }
 
-    /// 精确名优先;未命中时按 ASCII 大小写不敏感回退(官方 Windows 语义)。
+   
     fn entry_index(&self, path: &LookupKey) -> Option<usize> {
         self.lookup.get(path).copied().or_else(|| {
             self.lookup_ci
@@ -984,7 +856,7 @@ impl YpfSource {
         })
     }
 
-    /// 封包在文件内的起点(独立 `.ypf` = 0;EXE 内嵌 = YPF 魔数偏移)。
+   
     pub fn base_offset(&self) -> u64 {
         self.base_offset
     }
@@ -993,7 +865,7 @@ impl YpfSource {
         self.dialect
     }
 
-    /// 实际选中的布局 profile(结构校验后的真值;版本号只是候选来源)。
+   
     pub fn profile(&self) -> YpfProfile {
         self.profile
     }
@@ -1006,7 +878,7 @@ impl YpfSource {
         &self.entries
     }
 
-    /// 解析期警告(重复名、名字哈希不符等)。不影响读取,但可审计。
+   
     pub fn warnings(&self) -> &[Diag] {
         &self.warnings
     }
@@ -1019,7 +891,7 @@ impl YpfSource {
         &self.path
     }
 
-    /// 读取存储字节(尚未解压)。
+   
     fn read_stored(&self, entry: &YpfEntryInfo) -> Result<Vec<u8>, Diag> {
         let mut file = self.file.lock().map_err(|_| {
             Diag::fatal(code::vfs::IO, Boundary::Data)
@@ -1040,24 +912,24 @@ impl YpfSource {
         Ok(raw)
     }
 
-    /// 校验存储负载的索引校验值,算法由 profile 决定:
-    /// 0.495 = MurmurHash2,v<479 = Adler32(REA/真包实证)。
-    ///
-    /// 严格模式失配时显式 `Unimplemented`,不猜「多段续读」;宽松模式
-    /// (第三方补丁包保留原版索引哈希)只告警并继续。
+   
+   
+   
+   
+   
     fn verify_payload_hash(&self, entry: &YpfEntryInfo, stored: &[u8]) -> Result<(), Diag> {
         let actual = entry.data_hash_alg.hash(stored);
         if actual == entry.payload_hash {
             return Ok(());
         }
-        // v500 商业包:nameHash 仍是 murmur2,payloadHash 是 xxh32。
-        // 索引字段本身没有算法标记,按结构选中的 profile 只能给出
-        // nameHash 族;这里用存储值做一次性裁决(命中才接受,不猜)。
+       
+       
+       
         let xxh = HashAlg::Xxh32.hash(stored);
         if entry.data_hash_alg != HashAlg::Xxh32 && xxh == entry.payload_hash {
             return Ok(());
         }
-        // WZ 包的索引哈希可能按反变换后的前 8 字节计算;只在标记命中时接受。
+       
         if let Some(unscrambled) = wz_unscramble(stored) {
             if entry.data_hash_alg.hash(&unscrambled) == entry.payload_hash {
                 return Ok(());
@@ -1074,10 +946,10 @@ impl YpfSource {
             entry.payload_hash
         );
         if self.checksum_policy == ChecksumPolicy::Loose {
-            // 补丁包常见:索引仍是原版负载的哈希,官方引擎不据此拒绝启动。
-            // 首个失配 warn(种子),后续降 debug —— 一个 200+ 条的补丁包
-            // 全喊 warn 会把启动日志淹掉。每个 `YpfSource` 各自计数:
-            // boot 期间会按用途打开多个独立数据源。
+           
+           
+           
+           
             let name = String::from_utf8_lossy(&entry.name);
             if !self.loose_warned.swap(true, Ordering::Relaxed) {
                 log::warn!(
@@ -1108,7 +980,7 @@ impl YpfSource {
             )))
     }
 
-    /// 当前负载校验策略(诊断/宿主留痕用)。
+   
     pub fn checksum_policy(&self) -> ChecksumPolicy {
         self.checksum_policy
     }
@@ -1130,16 +1002,16 @@ impl std::fmt::Debug for YpfSource {
 }
 
 impl DataSource for YpfSource {
-    /// 只读前 `max` 字节(图像尺寸探测用)。
-    ///
-    /// **未压缩条目**:直接 seek 到 `data_offset` 只读 `max` 字节 —— 这是
-    /// 唯一能真省 IO 的形态。实测商业包 12212 条中 2542 张图未压缩、
-    /// 平均 359 KB,而 PNG/BMP/JPEG/GIF 的尺寸都在前 64 字节内;整读再
-    /// 截断是纯浪费(`CGINFO[SX/SY]` 单次实测 275µs,单帧 110 次=30ms)。
-    ///
-    /// **压缩条目 / 前缀覆盖整条负载**:回退到完整 [`Self::open`] ——
-    /// 前者需要 zlib 从头部完整解码,后者本来就等于整读。两种情况都保留
-    /// `verify_payload_hash` 的完整校验语义,不会「假装校验过」。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
         let Some(idx) = self.entry_index(path) else {
             return Err(missing(path, self.source_name()));
@@ -1220,9 +1092,9 @@ impl DataSource for YpfSource {
 
 #[derive(Clone, Debug)]
 struct RawEntry {
-    /// 索引里的原始名字字节(尚未 XOR 解码)。
+   
     name_enc: Vec<u8>,
-    /// 用判定出的 key 解码后的名字。
+   
     name: Vec<u8>,
     name_hash: u32,
     name_hash_ok: bool,
@@ -1230,7 +1102,7 @@ struct RawEntry {
     compressed: bool,
     uncompressed_size: u32,
     compressed_size: u32,
-    /// u64:低 32 位 + 高 32 位(旧 `unknown0`)。
+   
     data_offset: u64,
     unknown0: u32,
     payload_hash: u32,
@@ -1239,7 +1111,7 @@ struct RawEntry {
 #[derive(Debug)]
 struct Candidate {
     profile: YpfProfile,
-    /// 该候选解释下的索引块字节数。
+   
     index_len: usize,
     entries: Vec<RawEntry>,
     consumed: usize,
@@ -1248,9 +1120,9 @@ struct Candidate {
     name_key: u8,
     type_counts: Vec<(u8, usize)>,
     compressed_entries: usize,
-    /// 结构自洽但出现 `isCompressed > 1`: 语义未知。
+   
     bad_compression: Option<(usize, u8)>,
-    /// 明确的拒绝原因与实际失败偏移(相对索引块起点,供自动定位)。
+   
     reject: Option<(usize, String)>,
 }
 
@@ -1259,7 +1131,7 @@ impl Candidate {
         self.closed && self.reject.is_none() && self.bad_compression.is_none()
     }
 
-    /// 完整通过:索引闭合 + 每条名字哈希命中。
+   
     fn full(&self) -> bool {
         self.usable() && self.name_hash_matches == self.entries.len()
     }
@@ -1292,7 +1164,6 @@ fn summarize_failures(failures: &[String]) -> String {
     out
 }
 
-/// 选中的布局、实际 dataStart、条目、统计与警告。
 type LayoutOutcome = (
     YpfDialect,
     YpfProfile,
@@ -1302,7 +1173,6 @@ type LayoutOutcome = (
     Vec<Diag>,
 );
 
-/// 在有限候选 profile 中按结构裁决:索引闭合 + 全量名字哈希 + 偏移/长度边界。
 fn select_layout(
     block: &[u8],
     profiles: &[YpfProfile],
@@ -1384,8 +1254,8 @@ fn select_layout(
             .as_ref()
             .map(|(at, _)| *at)
             .unwrap_or(candidate.consumed);
-        // 只有名字哈希已经命中(布局判定无疑)时,坏压缩字节才是数据错误;
-        // 零命中说明整个候选布局不对,统一按未知方言报告。
+       
+       
         if candidate.name_hash_matches > 0 {
             if let Some((i, value)) = candidate.bad_compression {
                 return Err(Diag::unimplemented(
@@ -1416,8 +1286,8 @@ fn select_layout(
         )));
     }
 
-    // 统计与告警先取标量,随后按值消费条目(名字字节直接 move 进
-    // `YpfEntryInfo`,不再逐条 clone;`name_enc` 已在解码阶段被取空)。
+   
+   
     let profile = candidate.profile;
     let entry_len = candidate.entries.len();
     let name_key = candidate.name_key;
@@ -1508,11 +1378,6 @@ fn dialect_for(profile: YpfProfile, name_key: u8) -> YpfDialect {
     }
 }
 
-/// 用 nameHash 在候选 XOR key 中择优(确定性)。
-///
-/// 顺序: profile 提示 key、`0xFF`、已知特例(0xC9/0xBF)、参考实现的
-/// 扩展名推导 `enc[nameLen-4] ^ '.'`;若 `exhaustive` 再全量 0..=255。
-/// 评分 = 名字哈希命中数;满分立即返回;平局优先提示 key/0xFF。
 fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: bool) -> u8 {
     let mut candidates: Vec<u8> = Vec::with_capacity(260);
     for key in [hint, 0xFF, 0xC9, 0xBF] {
@@ -1554,7 +1419,7 @@ fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: boo
             best_key = key;
         }
         if score == entries.len() {
-            // 满分不可能被后来者超过;提前退出。
+           
             return key;
         }
     }
@@ -1573,7 +1438,7 @@ fn parse_index(
     let step_extra = meta + 5;
     let skip = INDEX_START - HEADER_LEN;
     let mut pos = skip;
-    // V7:容量按物理下限与实际条目数取小,不用 entryCount 直接放大分配。
+   
     let capacity = (entry_count as usize).min(block.len() / step_extra + 1);
     let mut entries = Vec::with_capacity(capacity);
     let mut compressed_entries = 0;
@@ -1621,14 +1486,14 @@ fn parse_index(
         let compressed_size =
             u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
         let (data_offset, unknown0, payload_hash) = if profile.offset_u64() {
-            // 0.495:dataOffset 8 字节(REA `FUN_0043fb9c`);高 4 字节旧称 unknown0。
+           
             let low = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
             let high = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
             let checksum =
                 u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
             ((u64::from(high) << 32) | u64::from(low), high, checksum)
         } else {
-            // v<479:dataOffset 4 字节 + 4 字节负载校验(Adler32/CRC32)。
+           
             let off = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
             let checksum =
                 u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
@@ -1698,11 +1563,11 @@ fn parse_index(
     }
 
     if reject.is_none() && pos != block.len() {
-        // 0.290 商业重打包样本(`<game-290b>/pac/cgsys.ypf`)的索引块
-        // 末尾有 2 字节 0 对齐填充:1940 条全部走完后 `pos = 0x1aeec`,
-        // 头部声明的索引长度是 `0x1aeee`,余下 2 字节全 0,紧随其后
-        // 就是 PNG 负载(`89 50 4e 47`)。条目数已经走满,零填充不
-        // 构成伪条目;只允许 <=7 字节的全零尾巴,其它 delta 仍拒绝。
+       
+       
+       
+       
+       
         let tail = &block[pos..];
         let zero_padding = entries.len() == entry_count as usize
             && !tail.is_empty()
@@ -1722,18 +1587,18 @@ fn parse_index(
         }
     }
 
-    // 名字解码与哈希校验:即便字段被拒,已解析条目的哈希命中仍是
-    // "布局判对了"的硬证据,所以无条件执行。只有索引完整闭合时才
-    // 全量暴力 key(避免 12 个候选 × 256 key 的无谓开销)。
+   
+   
+   
     let exhaustive = reject.is_none() && entries.len() == entry_count as usize;
     let mut name_hash_matches = 0usize;
     let mut name_key = profile.name_key;
     if !entries.is_empty() {
         name_key = detect_name_key(&entries, profile.name_hash, profile.name_key, exhaustive);
         for entry in &mut entries {
-            // 名字哈希按「解码后字节」校验;等价于对 `name_enc` 做 XOR 版
-            // 哈希(零分配),之后再把已分配的 `name_enc` 原地 XOR 成
-            // 名字字节并 move 过去,不再分配第二个 Vec。
+           
+           
+           
             entry.name_hash_ok =
                 profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
             if entry.name_hash_ok {
@@ -1762,13 +1627,6 @@ fn parse_index(
     }
 }
 
-/// 解压 `compressed=1` 的负载。
-///
-/// 两代并存:0.495 与 v473 样本是 zlib;v555 工具说明 `compressed=1` 也可
-/// 是 Snappy(YPF_Tool 注释)。先按 zlib 解,失败再按 Snappy 解;两者都
-/// 必须满足索引 `usize`。若仍失败且命中 WZ marker(RxYuris
-/// `YPF::DecodeFile_WZ`:首 dword 低字节 `0x5A`),再试 WZ 反变换后的
-/// zlib/Snappy。WZ 无真包样本,标 `Likely`;成功仍要求长度闭合。
 fn decompress_payload(
     raw: &[u8],
     expected: u32,
@@ -1779,11 +1637,11 @@ fn decompress_payload(
         Ok(out) => return Ok(out),
         Err(error) => error,
     };
-    // v500 商业包的另一写法:2 字节 zlib 头 + 裸 deflate,无 Adler 尾。
-    // 证据:`<v555-yurilove>`(2026-12-06)`pac/ysbin.ypf` 的 `ysc.ybn`:
-    // csize=4113/usize=11102,从 +2 裸 inflate 正好消费 4111 字节,
-    // 末尾没有校验尾;索引 payloadHash=murmur2(存储字节) 已通过。
-    // 只在标准 zlib 失败后尝试,且要求裸 deflate 吃完全部输入。
+   
+   
+   
+   
+   
     let raw_zlib_error = if looks_like_zlib_header(raw) {
         match zlib_header_raw_payload(raw, expected) {
             Ok(out) => return Ok(out),
@@ -1821,7 +1679,6 @@ fn decompress_payload(
         )))
 }
 
-/// 合法 zlib 头:CM=8(deflate)、CINFO<=7、FCHECK 闭合,且不带 FDICT。
 fn looks_like_zlib_header(raw: &[u8]) -> bool {
     raw.len() >= 2
         && raw[0] & 0x0f == 8
@@ -1830,10 +1687,6 @@ fn looks_like_zlib_header(raw: &[u8]) -> bool {
         && u16::from_be_bytes([raw[0], raw[1]]) % 31 == 0
 }
 
-/// 「2 字节 zlib 头 + 裸 deflate,无 Adler 尾」。
-///
-/// 只接受裸 deflate 把 `raw[2..]` **全部吃完**的形态:标准 zlib 带
-/// Adler 尾时裸解码会剩 4 字节,不会命中这里,避免放宽标准校验。
 fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     if !looks_like_zlib_header(raw) {
         return Err("not a zlib header".to_string());
@@ -1897,11 +1750,6 @@ fn snappy_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     }
 }
 
-/// WZ 载荷前 8 字节反变换(RxYuris `DecodeFile_WZ`,标 `Likely`)。
-///
-/// 标记:首 dword 低字节 == `0x5A`;变换:`d0 ^= 0x0040FB22`,
-/// `d1 ^= comp_size`。正常 zlib 首字节 `0x78` 经该变换正好变成 `0x5A`,
-/// 与参考实现吻合。无真包样本,只在标准解压失败后尝试。
 fn wz_unscramble(raw: &[u8]) -> Option<Vec<u8>> {
     if raw.len() < 8 {
         return None;
@@ -1917,11 +1765,6 @@ fn wz_unscramble(raw: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// 在 `MZ` 文件里找 `YSER` 头后的内嵌 `YPF\0`。
-///
-/// 协议(GARbro `ArcYPF.FindYser`):`YSER` 后 `+0x04` 是 header_size,
-/// `YSER + header_size` 处紧跟 `YPF\0`。分块扫描,避免整读大 EXE;
-/// 只有两层魔数都成立才返回偏移。
 fn find_embedded_ypf(file: &mut File, file_len: u64, path: &Path) -> Result<Option<u64>, Diag> {
     const CHUNK: usize = 1 << 20;
     let mut buf = vec![0u8; CHUNK + 8];
@@ -2032,7 +1875,7 @@ mod tests {
 
     #[test]
     fn crc32_matches_v473_pack_values() {
-        // v473 `bg.ypf` 实测:名字哈希 = CRC32(name),432/432。
+       
         assert_eq!(crc32(br"bg\dot_sq_4.png"), 0x0077_293d);
         assert_eq!(crc32(br"bg\wipeopen\openwipe23.png"), 0x0226_476e);
         assert_eq!(crc32(br"bg\ef1\bg_kaisou_wh_waku.png"), 0x00ae_2b24);
@@ -2042,25 +1885,25 @@ mod tests {
     fn adler32_matches_reference_values() {
         assert_eq!(adler32(b""), 1);
         assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
-        // v473 首条存储负载(zlib 流)的 Adler32;值来自真包实测。
-        // 这里只验证算法本身,负载由 integration oracle 读取。
+       
+       
     }
 
     #[test]
     fn murmur2_matches_official_pack_values() {
-        // 官方包实测: 名字 hash 与负载 hash 都来自同一算法。
+       
         assert_eq!(murmur2(br"ysbin\yst00034.ybn", 0), 0x0033_ae52);
-        // MurmurHash2 参考实现的标准向量。
+       
         assert_eq!(murmur2(b"", 0), 0);
         assert_eq!(murmur2(b"hello", 0), 0xe561_29cb);
     }
 
-    /// #16:`murmur2_xor` 必须在全部 256 个 key 上与"先逐字节 XOR 再哈希"
-    /// 逐位相同(零分配只是手段,结果等价才是约束)。
+   
+   
     #[test]
     fn murmur2_xor_matches_bytewise_for_all_keys() {
         let xor = |data: &[u8], key: u8| -> Vec<u8> { data.iter().map(|b| b ^ key).collect() };
-        // 覆盖余数 0/1/2/3 与官方名字形态。
+       
         let samples: [&[u8]; 6] = [b"", b"a", b"ab", b"abc", b"abcd", br"ysbin\yst00034.ybn"];
         let long: Vec<u8> = (0..257u32).map(|i| (i * 37 + 11) as u8).collect();
         for key in 0u16..=255 {
@@ -2078,7 +1921,7 @@ mod tests {
                 murmur2(&xor(&long, key), 0),
                 "long key {key:#04x}"
             );
-            // seed 也必须原样参与。
+           
             assert_eq!(
                 murmur2_xor(&long, key, 0x1234_5678),
                 murmur2(&xor(&long, key), 0x1234_5678),
@@ -2087,7 +1930,7 @@ mod tests {
         }
     }
 
-    /// V6:`is_verified` 只认引擎布局(0x20 起点 + 0xFF key)。
+   
     #[test]
     fn verified_dialect_requires_engine_layout() {
         assert!(YpfDialect::HashedLen {
@@ -2107,7 +1950,7 @@ mod tests {
         .is_verified());
     }
 
-    /// V3:dataOffset 是 8 字节;高 32 位参与构造(u64),不是被忽略的字段。
+   
     #[test]
     fn data_offset_is_read_as_u64() {
         let name = b"a.bin";
@@ -2115,12 +1958,18 @@ mod tests {
         block.extend_from_slice(&murmur2(name, 0).to_le_bytes());
         block.push(name_len_code(name.len() as u8, 495));
         block.extend(name.iter().map(|b| !*b));
-        block.push(0); // file_type
-        block.push(0); // stored
-        block.extend_from_slice(&3u32.to_le_bytes()); // usize
-        block.extend_from_slice(&3u32.to_le_bytes()); // csize
-        block.extend_from_slice(&0u32.to_le_bytes()); // offset low
-        block.extend_from_slice(&1u32.to_le_bytes()); // offset high
+        block.push(0);
+
+        block.push(0);
+
+        block.extend_from_slice(&3u32.to_le_bytes());
+
+        block.extend_from_slice(&3u32.to_le_bytes());
+
+        block.extend_from_slice(&0u32.to_le_bytes());
+
+        block.extend_from_slice(&1u32.to_le_bytes());
+
         block.extend_from_slice(&murmur2(b"abc", 0).to_le_bytes());
 
         let candidate = parse_index(&block, 1, 0x20, u32::MAX as u64, MODERN);
@@ -2129,7 +1978,7 @@ mod tests {
         assert!(candidate.reject.is_some(), "a 1<<32 offset must be out of bounds in a small file");
     }
 
-    /// v473:18 字节 meta + u32 offset + CRC32/Adler32 必须被解析器接受。
+   
     #[test]
     fn legacy_meta18_crc32_layout_parses() {
         let name = br"bg\dot_sq_4.png";
@@ -2138,12 +1987,17 @@ mod tests {
         block.extend_from_slice(&crc32(name).to_le_bytes());
         block.push(name_len_code(name.len() as u8, 473));
         block.extend(name.iter().map(|b| !*b));
-        block.push(2); // png
-        block.push(0); // stored
-        block.extend_from_slice(&(payload.len() as u32).to_le_bytes()); // usize
-        block.extend_from_slice(&(payload.len() as u32).to_le_bytes()); // csize
-        block.extend_from_slice(&0x20u32.to_le_bytes()); // offset u32
-        block.extend_from_slice(&adler32(payload).to_le_bytes()); // data checksum
+        block.push(2);
+
+        block.push(0);
+
+        block.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+
+        block.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+
+        block.extend_from_slice(&0x20u32.to_le_bytes());
+
+        block.extend_from_slice(&adler32(payload).to_le_bytes());
 
         let candidate = parse_index(&block, 1, 0x20, 0x100, LEGACY_CRC);
         assert_eq!(candidate.entries.len(), 1);
@@ -2159,7 +2013,7 @@ mod tests {
         );
     }
 
-    /// v7 端到端:v473 包必须由 `open` 自动选中 legacy profile 并读出负载。
+   
     #[test]
     fn open_legacy_profile_end_to_end() {
         use std::fs;
@@ -2179,11 +2033,14 @@ mod tests {
         index.extend_from_slice(&crc32(name).to_le_bytes());
         index.push(name_len_code(name.len() as u8, 473));
         index.extend(name.iter().map(|b| !*b));
-        index.push(2); // png
-        index.push(0); // stored
+        index.push(2);
+
+        index.push(0);
+
         index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-        index.extend_from_slice(&0u32.to_le_bytes()); // offset 占位
+        index.extend_from_slice(&0u32.to_le_bytes());
+
         index.extend_from_slice(&adler32(payload).to_le_bytes());
         let data_start = (HEADER_LEN + index.len()) as u32;
         let meta = 4 + 1 + name.len();
@@ -2217,8 +2074,8 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// 零条目包:官方商业样本 `pac/config.ypf` 的 32 字节头必须按空挂载
-    /// 打开(不是 Unimplemented),且不产出任何条目、查找落空。
+   
+   
     #[test]
     fn open_zero_entry_pack_as_empty_mount() {
         use std::fs;
@@ -2232,8 +2089,8 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.ypf");
 
-        // 官方样本逐字节形态:YPF\0 + version=486 + entryCount=0 +
-        // +0x0C=0x20 + 16 字节保留。
+       
+       
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"YPF\0");
         bytes.extend_from_slice(&486u32.to_le_bytes());
@@ -2261,7 +2118,7 @@ mod tests {
 
     #[test]
     fn v004_and_v010_length_tables_are_selectable() {
-        // V004 对长度 3/6 是恒等,V000 会映射成 0x48/0x35。
+       
         let name3 = b"abc";
         let code_v004 = 0xFFu8.wrapping_sub(NAME_LEN_TABLE_04[3]);
         let mut block = Vec::new();
@@ -2272,8 +2129,10 @@ mod tests {
         block.push(0);
         block.extend_from_slice(&3u32.to_le_bytes());
         block.extend_from_slice(&3u32.to_le_bytes());
-        block.extend_from_slice(&0x20u32.to_le_bytes()); // offset low
-        block.extend_from_slice(&0u32.to_le_bytes()); // offset high
+        block.extend_from_slice(&0x20u32.to_le_bytes());
+
+        block.extend_from_slice(&0u32.to_le_bytes());
+
         block.extend_from_slice(&murmur2(b"abc", 0).to_le_bytes());
 
         let mut v004 = MODERN;
@@ -2288,7 +2147,7 @@ mod tests {
             "V000 must fail to decode"
         );
 
-        // V010 对长度 0x0C 是恒等,V000 会映射成 0x10。
+       
         let name12 = b"abcdefghijkl";
         let code_v010 = 0xFFu8.wrapping_sub(NAME_LEN_TABLE_10[12]);
         let mut block = Vec::new();
@@ -2299,8 +2158,10 @@ mod tests {
         block.push(0);
         block.extend_from_slice(&12u32.to_le_bytes());
         block.extend_from_slice(&12u32.to_le_bytes());
-        block.extend_from_slice(&0x20u32.to_le_bytes()); // offset low
-        block.extend_from_slice(&0u32.to_le_bytes()); // offset high
+        block.extend_from_slice(&0x20u32.to_le_bytes());
+
+        block.extend_from_slice(&0u32.to_le_bytes());
+
         block.extend_from_slice(&murmur2(name12, 0).to_le_bytes());
 
         let mut v010 = MODERN;
@@ -2326,11 +2187,14 @@ mod tests {
         index.extend_from_slice(&crc32(name).to_le_bytes());
         index.push(name_len_code(name.len() as u8, 408));
         index.extend(name.iter().map(|b| !*b));
-        index.push(0); // file_type
-        index.push(0); // stored
+        index.push(0);
+
+        index.push(0);
+
         index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-        index.extend_from_slice(&0u32.to_le_bytes()); // offset 占位
+        index.extend_from_slice(&0u32.to_le_bytes());
+
         index.extend_from_slice(&adler32(payload).to_le_bytes());
         let data_start = (HEADER_LEN + index.len()) as u32;
         let meta = 4 + 1 + name.len();
@@ -2403,7 +2267,7 @@ mod tests {
         assert_eq!(err.code, code::vfs::YPF_DECOMPRESS);
     }
 
-    /// v500 商业包写法:2 字节 zlib 头 + 裸 deflate,没有 4 字节 Adler 尾。
+   
     #[test]
     fn decompress_payload_accepts_zlib_header_without_adler() {
         use std::io::Write as _;
@@ -2421,7 +2285,7 @@ mod tests {
         assert_eq!(err.code, code::vfs::YPF_DECOMPRESS);
     }
 
-    /// 标准 zlib 带 Adler 时,裸 deflate 会剩 4 字节,不得被无尾兜底接收。
+   
     #[test]
     fn decompress_payload_rejects_standard_zlib_with_bad_adler() {
         use std::io::Write as _;
@@ -2434,7 +2298,7 @@ mod tests {
         assert!(decompress_payload(&packed, raw.len() as u32, b"t", 0).is_err());
     }
 
-    /// v500 商业包负载校验 = xxh32(存储字节, seed 0)。
+   
     #[test]
     fn xxh32_matches_reference_vectors() {
         assert_eq!(xxh32(b"", 0), 0x02CC_5D05);
@@ -2442,7 +2306,7 @@ mod tests {
         assert_eq!(xxh32(b"abc", 0), 0x32D1_53FF);
     }
 
-    /// V7:巨大 entryCount + 极小索引区不得产生放大分配。
+   
     #[test]
     fn hostile_entry_count_does_not_allocate() {
         let block = vec![0u8; 16];

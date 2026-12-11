@@ -1,10 +1,3 @@
-//! Colors in the engine's `0xRRGGBB` order.
-//!
-//! Manual evidence (`font/font.html`): `COLOR = 値(0～0xffffff)`, example
-//! `0xffff00` = yellow and `0x0000ff` = blue, so the script value is RGB, not
-//! the GDI `COLORREF` BGR order.
-
-/// Opaque sRGB color with 8-bit channels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rgb {
     pub r: u8,
@@ -21,8 +14,8 @@ impl Rgb {
         Self { r, g, b }
     }
 
-    /// Decode the script value `0xRRGGBB`. Values above `0xffffff` are
-    /// rejected by [`Rgb::from_script`] so no silent truncation happens.
+   
+   
     #[must_use]
     pub const fn from_rgb_u32(value: u32) -> Self {
         Self {
@@ -32,8 +25,8 @@ impl Rgb {
         }
     }
 
-    /// Decode a script value, rejecting the out-of-range values the engine
-    /// clamps (`> 0xffffff`).
+   
+   
     pub fn from_script(value: i64) -> Option<Self> {
         if !(0..=0xff_ffff).contains(&value) {
             return None;
@@ -46,7 +39,7 @@ impl Rgb {
         ((self.r as u32) << 16) | ((self.g as u32) << 8) | self.b as u32
     }
 
-    /// Linear interpolation in sRGB byte space.
+   
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         let t = t.clamp(0.0, 1.0);
@@ -61,14 +54,13 @@ impl Rgb {
         }
     }
 
-    /// Convert to `0xRRGGBB`.
+   
     #[must_use]
     pub const fn as_u32(self) -> u32 {
         self.to_rgb_u32()
     }
 }
 
-/// Straight-alpha RGBA pixel used by the renderer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rgba {
     pub r: u8,
@@ -90,7 +82,7 @@ impl Rgba {
         Self::new(c.r, c.g, c.b, 255)
     }
 
-    /// Source-over compositing (`DRAWMODE=1`).
+   
     #[must_use]
     pub fn over(self, dst: Self) -> Self {
         if self.a == 0 {
@@ -118,8 +110,8 @@ impl Rgba {
         }
     }
 
-    /// Replace compositing (`DRAWMODE=0`): the new pixel wins, including its
-    /// alpha. Engine manual: transparent parts are also overwritten.
+   
+   
     #[must_use]
     pub const fn replace_with(self, _dst: Self) -> Self {
         self

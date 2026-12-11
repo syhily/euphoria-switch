@@ -1,73 +1,22 @@
-//! YDG(YU-RIS Dynamic Graphic)容器与内置 QOI 帧解码。
-//!
-//! 0.500 商业分支的 UI/CG 主力格式(`<v500-relirium>` 的 `cgsys/**` 全是
-//! `.ydg`)。缺这一层时 `CG[FILE=...]` 的探测链找不到任何图:脚本按
-//! `yscfg` 扩展码表先探 `.ydg`,扩展名不认识 ⇒ 整屏按钮/提示缺失。
-//!
-//! # 布局(官方 0.500 `<v500-relirium>` 实测,构建 `0,500,0,0`)
-//!
-//! ```text
-//! +0x00 char[4] "YDG\0"
-//! +0x04 char[8] "YU-RIS\0\0"
-//! +0x0C u32     版本/调度值(样本恒 100)
-//! +0x10 u32     头长(样本恒 0x30;帧表从 +0x34 起,不在头长处)
-//! +0x14 u32     文件字节数
-//! +0x18 u32     保留(0)
-//! +0x1C u32     保留(0)
-//! +0x20 u16     画布宽
-//! +0x22 u16     画布高(=各帧高之和)
-//! +0x24 u32     保留(0)
-//! +0x28 u32     保留(0)
-//! +0x2C u32     保留(0)
-//! +0x30 u32     帧数(官方上限 16)
-//! +0x34 帧表[帧数],每项 16 字节:
-//!   +0x00 u32 帧数据偏移(相对文件头)
-//!   +0x04 u32 帧数据字节数
-//!   +0x08 u8  编码码:0 = QOI;2 = WebP(样本外,走宿主解码)
-//!   +0x09 u8  保留
-//!   +0x0A u16 帧高
-//! ```
-//!
-//! 帧在画布上**纵向堆叠**(偏移累加帧高);官方把每帧解码进同一个
-//! `宽 × 总高` 的 BGRA 缓冲。这里的“帧”是**按行切分的瓦片**,不是动画
-//! 帧(实测 1920×1080 标题背景 = 4×1920×270;按钮提示 581×86 = 2×581×43)。
-//! 解码方要把所有瓦片拼回整图,不能只取第 0 片。
-//!
-//! # 证据
-//!
-//! - 头/帧表:`FUN_00449a08`(`0x449a08`,463B):magic `0x474459`/
-//!   `0x522d5559`/`0x5349`;宽高读 `+0x20/+0x22`,上限 `0x2000`;
-//!   帧数读 `+0x30`,上限 `0x11`;帧表项 `offset/len/codec/height` 写入
-//!   24 字节工作项(`+0x0A` = 帧高,`+0x08` 低字节 = 编码码)。
-//! - QOI 解码:`FUN_0044c670`(`0x44c670`,1206B):校验 `qoif`、宽高、
-//!   channels 3/4、colorspace,输出 **B,G,R,A** 字节序;本文按 QOI 规范
-//!   输出 RGBA(与 `Texture` 契约一致),像素值与官方逐字节同源。
-//! - `FUN_00449594`(122B)只做 QOI 头尺寸读取。
-//!
-//! 未取证:瓦片切分是否只按行、以及 codec=2(WebP)在官方缓冲里的字节序
-//! (QOI 已由 `FUN_0044c670` 证实输出 B,G,R,A)。
-
 use yu_log::{Boundary, Diag};
 
 use crate::code;
 
-/// 文件魔数前缀 12 字节。
 pub const MAGIC: [u8; 12] = *b"YDG\0YU-RIS\0\0";
-/// 帧表起点(帧数之后)。
+
 const FRAME_TABLE: usize = 0x34;
-/// 官方帧数上限(`uVar8 < 0x11`)。
+
 pub const MAX_FRAMES: usize = 16;
-/// 官方宽/高上限(`0x2000 < width/height` 拒绝)。
+
 pub const MAX_DIM: u16 = 0x2000;
 
-/// 帧编码码。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YdgCodec {
-    /// 0:QOI(Quiet OK Image),见 [`decode_qoi`]。
+   
     Qoi,
-    /// 2:WebP(官方走 libwebp;本内核由宿主 `image` 解码整帧)。
+   
     WebP,
-    /// 其它未取证码(原样保留)。
+   
     Other(u8),
 }
 
@@ -82,25 +31,22 @@ impl YdgCodec {
     }
 }
 
-/// 帧表项(借用原文件字节)。
 #[derive(Clone, Copy, Debug)]
 pub struct YdgFrame<'a> {
     pub codec: YdgCodec,
     pub height: u16,
-    /// 帧数据(已按 offset/length 切片)。
+   
     pub bytes: &'a [u8],
 }
 
-/// 已解析的 YDG 容器。
 #[derive(Clone, Debug)]
 pub struct Ydg<'a> {
     pub width: u16,
-    /// 画布总高(= Σ 帧高)。
+   
     pub height: u16,
     pub frames: Vec<YdgFrame<'a>>,
 }
 
-/// 是否为 YDG(按 12 字节前缀判断,不做扩展名猜测)。
 #[must_use]
 pub fn is_ydg(bytes: &[u8]) -> bool {
     bytes.len() >= FRAME_TABLE && bytes.starts_with(&MAGIC)
@@ -114,7 +60,6 @@ fn broken(code: &'static str, detail: impl Into<String>) -> Diag {
     Diag::fatal(code, Boundary::Format).with_detail(detail.into())
 }
 
-/// 解析头部与帧表(不检查编码是否支持)。
 pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     if !is_ydg(bytes) {
         return Err(malformed("YDG magic mismatch"));
@@ -196,18 +141,12 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     })
 }
 
-/// QOI 解码结果(RGBA8,首行在上)。
 pub struct QoiImage {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
 }
 
-/// 解码一帧 QOI。
-///
-/// `expect` 是 YDG 帧表声明的 (宽, 帧高);QOI 自带头必须与宽一致、
-/// 与帧高一致(官方 `FUN_00449a08` 把帧高写入工作项,解码器按帧高
-/// 推进目标行)。
 pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
     if bytes.len() < 22 || &bytes[..4] != b"qoif" {
         return Err(broken(code::MAGIC, "QOI header magic mismatch"));
@@ -234,8 +173,8 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             ),
         ));
     }
-    // 每像素至少 1 字节余量;官方 `FUN_0044c670` 的防溢出判据是
-    // `height < 400000000 / width`(宽度/高度分开比,不是 w*h)。
+   
+   
     let pixels = u64::from(width) * u64::from(height);
     if u64::from(height) > 400_000_000 / u64::from(width) || pixels > 64 * 1024 * 1024 {
         return Err(broken(code::LIMIT, format!("QOI pixel count over the limit: {width}x{height}")));
@@ -317,7 +256,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
 mod tests {
     use super::*;
 
-    /// 两像素 QOI:RGBA(10,20,30,40) + RUN 1 像素。
+   
     fn qoi_2px() -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(b"qoif");
@@ -345,8 +284,8 @@ mod tests {
         assert!(decode_qoi(&qoi_2px(), (3, 1)).is_err());
     }
 
-    /// 官方防溢出判据是 `height < 400000000 / width`;早期实现误写成
-    /// `w*h > 400000000 / w`,会把 1920×270 这类宽瓦片整片拒掉。
+   
+   
     #[test]
     fn qoi_accepts_wide_frame_beyond_naive_pixel_cap() {
         let w = 1920u32;

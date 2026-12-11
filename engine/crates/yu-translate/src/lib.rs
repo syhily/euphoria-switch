@@ -1,29 +1,13 @@
-//! 把可编辑的 JSONL 翻译源合并成运行时 `translate.json`。
-//!
-//! 源目录约定(`switch/assets/translate/`):
-//!
-//! - `metadata.json`:完整 JSON 文档,提供 `schema` 与 `meta` 段;
-//! - `characters/characters.jsonl`、`choices/choices.jsonl`、
-//!   `literals/literals.jsonl`:每行一个 JSON 对象,`key` 在同一文件内唯一;
-//! - `scenes/s<sid>.jsonl`:剧情按场景拆分(`<sid>` 为十进制场景号),按场景号
-//!   数值序拼接成运行时 `text` 数组。同目录的 `s<sid>.jp.jsonl`、
-//!   `s<sid>.human.jsonl` 是审校参考,打包时忽略;其余文件也一律忽略。
-//!
-//! 输出是单行紧凑 JSON:字段布局与运行时装载器约定一致,`schema` 必须为
-//! [`SCHEMA`],引擎按该值装载。
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use yu_format::json::{self as json, Value};
 
-/// 运行时文件声明的 schema。
 pub const SCHEMA: &str = "yuris-translate-1";
 
 const GROUPS: [&str; 3] = ["characters", "choices", "literals"];
 
-/// 各分组的条目数与打包的场景数(与写入文件的一致)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     pub characters: usize,
@@ -33,7 +17,6 @@ pub struct Counts {
     pub scenes: usize,
 }
 
-/// 读取 `input` 下的翻译源并写到 `output`。
 pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     let metadata_path = input.join("metadata.json");
     let metadata = read_json(&metadata_path)?;
@@ -79,8 +62,6 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     Ok(counts)
 }
 
-/// 列出 `scenes/` 下要打包的场景文件(`s<十进制>.jsonl`),按场景号数值序。
-/// `s<sid>.jp.jsonl`、`s<sid>.human.jsonl` 与其他文件一律忽略。
 fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
     let read = fs::read_dir(scenes_dir)
         .map_err(|error| format!("failed to read {}: {error}", scenes_dir.display()))?;
@@ -199,7 +180,7 @@ mod tests {
             "{\"key\":\"word:s10:pc1\",\"translation\":\"再见\"}\n",
         )
         .unwrap();
-        // 参考后缀与其他文件必须被忽略
+       
         fs::write(dir.join("scenes/s2.jp.jsonl"), "{\"key\":\"word:s2:pc1\",\"japanese\":\"こんにちは\"}\n").unwrap();
         fs::write(dir.join("scenes/s2.human.jsonl"), "{\"key\":\"word:s2:pc1\",\"human\":\"你好\"}\n").unwrap();
         fs::write(dir.join("scenes/notes.txt"), "not a scene\n").unwrap();
@@ -231,7 +212,7 @@ mod tests {
         );
         let text = value.get("text").unwrap().as_array().unwrap();
         assert_eq!(text.len(), 2);
-        // 场景号数值序: s2 在 s10 前, 参考文件未混入
+       
         assert_eq!(
             text.iter().map(|e| e.get("key").unwrap().as_str().unwrap().to_owned()).collect::<Vec<_>>(),
             ["word:s2:pc1", "word:s10:pc1"]

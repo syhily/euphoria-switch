@@ -1,26 +1,3 @@
-//! GPU 纹理 → 读回缓冲 → RGBA8 [`Surface`]。
-//!
-//! `copy_texture_to_buffer` 的 `bytes_per_row` 必须是
-//! [`wgpu::COPY_BYTES_PER_ROW_ALIGNMENT`](256)的倍数,而输出表面是紧凑行;
-//! 本模块负责去掉行尾填充。读回缓冲按尺寸缓存,同尺寸连续帧不重建。
-//!
-//! # 两种读法
-//!
-//! - [`ReadbackCache::read`](主帧路径):**非阻塞**。本帧只提交拷贝并挂
-//!   `map_async`,**绝不等 GPU**;能收上一帧结果就更新缓存,收不到就沿用
-//!   上一次成功的结果(表面允许滞后一两帧)。上一帧的映射还没完成时
-//!   **本帧干脆不提交读回**(缓冲仍 mapped,不能往里写),只提交绘制命令。
-//!
-//!   旧实现在每帧开头 `poll(wait_indefinitely)`:只要 GPU 队列里还有活
-//!   (立绘换差分帧:71MB 纹理拷贝 + 数十 MB 上传),CPU 就被按在帧里等
-//!   整条队列跑完 —— 实测 <game-b> 34fps→52fps、p95 60ms→18ms、
-//!   render max 182ms→64ms。桌面呈现本来就靠 `screen_texture`,CPU 面
-//!   只服务存档抓帧,迟一两帧完全不影响观感。
-//! - [`ReadbackCache::read_now`](精确读):同步等待当帧结果。只在
-//!   `--shot` 末帧 / 用例 golden / 存档抓帧这类低频路径使用。
-//!
-//! 这是**显示用**的读回(一次一帧),不是渲染热路径里的隐式同步。
-
 use std::sync::mpsc;
 
 use yu_log::{Boundary, Diag};
@@ -28,15 +5,14 @@ use crate::core::Surface;
 
 use crate::wgpu::device::{code, GpuContext};
 
-/// 读回缓冲缓存(单缓冲 + 非阻塞;忙时跳过该帧)。
 pub struct ReadbackCache {
     buffer: Option<wgpu::Buffer>,
     size: u64,
-    /// 上次拷贝的行列参数(collect 去填充时用)。
+   
     layout: Option<(u32, u32, u64)>,
-    /// 已挂 `map_async`、等回调的结果通道。
+   
     receiver: Option<mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>>,
-    /// 最近一次成功收走的表面(非阻塞路径的兜底返回)。
+   
     last: Option<Surface>,
 }
 
@@ -89,11 +65,11 @@ impl ReadbackCache {
         Self::record_copy_region(encoder, texture, buffer, 0, 0, width, height, padded_row)
     }
 
-    /// 只拷贝纹理的一个子矩形(`origin_x/y` 起,`width × height` 大)。
-    ///
-    /// `padded_row` 对应**子矩形**的行跨度(调用方已按 256 对齐)。
-    /// 用于 `TRIM` 这类只需要边缘 alpha 的场景:整图 1100×825 读回在
-    /// 手机 Vulkan 上要 100~150ms,而 `trim_box` 从外向内扫,通常几圈就停。
+   
+   
+   
+   
+   
     #[allow(clippy::too_many_arguments)]
     fn record_copy_region(
         encoder: &mut wgpu::CommandEncoder,
@@ -136,12 +112,12 @@ impl ReadbackCache {
         Ok(())
     }
 
-    /// 同步读回纹理的**子矩形**(紧凑 RGBA8,行已去填充)。
-    ///
-    /// 与 [`Self::read_now`] 同语义(阻塞到本帧命令跑完),只是量更小。
-    /// `TRIM` 的包围盒只需要外圈 alpha;整图读回在移动端 TBDR 上是
-    /// 「把全部 tile 刷回主存」,代价与整屏尺寸成正比 —— 读 4 条边
-    /// 只要几十 KB。
+   
+   
+   
+   
+   
+   
     pub fn read_region_now(
         &mut self,
         ctx: &GpuContext,
@@ -155,7 +131,7 @@ impl ReadbackCache {
                 .with_detail(format!("region readback size is {width}x{height}")));
         }
         let (padded_row, size) = Self::row_layout(width, height)?;
-        // 独立缓冲:区域读回的尺寸与主路径不同,共用会反复重建。
+       
         let buffer = ctx.checked_oom(&format!("region readback {size}B"), || {
             ctx.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("yu-backend-wgpu region readback"),
@@ -223,14 +199,14 @@ impl ReadbackCache {
         })
     }
 
-    /// 主帧路径:**不等待 GPU**。
-    ///
-    /// 1. 先非阻塞收上一帧(能收就更新 `last`);
-    /// 2. 上一帧还没收回(缓冲仍 mapped)⇒ 本帧不提交读回,只提交绘制命令,
-    ///    返回上一次成功结果;
-    /// 3. 否则提交本帧拷贝 + 挂 `map_async`,同样不等待。
-    ///
-    /// `encoder` 含本帧全部绘制命令,两条分支都必须 submit。
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn read(
         &mut self,
         ctx: &GpuContext,
@@ -247,7 +223,7 @@ impl ReadbackCache {
             self.try_collect(ctx)?;
         }
         if self.receiver.is_some() {
-            // 缓冲仍处于映射流程:本帧跳过读回(绝不往 mapped 缓冲写)。
+           
             ctx.queue.submit(Some(encoder.finish()));
             return Ok(self.fallback(width, height));
         }
@@ -261,8 +237,8 @@ impl ReadbackCache {
         if let Some(buffer) = self.buffer.as_ref() {
             let slice = buffer.slice(..);
             let (sender, receiver) = mpsc::channel();
-            // 先挂 map_async 再 poll:反过来在部分后端上会立即映射,
-            // 导致 submit 时缓冲仍处于 mapped 状态(验证错误)。
+           
+           
             slice.map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
@@ -271,7 +247,7 @@ impl ReadbackCache {
         Ok(self.fallback(width, height))
     }
 
-    /// 精确读:同步等待**本帧**拷贝结果(`--shot` 末帧/存档抓帧)。
+   
     pub fn read_now(
         &mut self,
         ctx: &GpuContext,
@@ -284,7 +260,7 @@ impl ReadbackCache {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
                 .with_detail(format!("readback size is {width}x{height}")));
         }
-        // 先把挂着的上一帧收掉(否则缓冲仍 mapped,不能写入)。
+       
         if self.receiver.is_some() {
             self.collect_blocking(ctx)?;
         }
@@ -304,7 +280,7 @@ impl ReadbackCache {
             .unwrap_or_else(|| Surface::new(width, height, [0, 0, 0, 255]))
     }
 
-    /// 非阻塞收:`poll(Poll)` 一次,完成则去填充后放进 `last`。
+   
     fn try_collect(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if ctx.device.poll(wgpu::PollType::Poll).is_err() {
             return Ok(());
@@ -334,7 +310,7 @@ impl ReadbackCache {
         Ok(())
     }
 
-    /// 把已映射的缓冲取出来(去行填充 + unmap)。
+   
     fn take_mapped(&mut self) -> Result<Option<Surface>, Diag> {
         let (Some(buffer), Some((width, height, padded_row))) = (self.buffer.as_ref(), self.layout)
         else {
@@ -361,12 +337,12 @@ impl ReadbackCache {
         Ok(Some(surface))
     }
 
-    /// 阻塞收(仅 `read_now` / 精确路径用)。
+   
     fn collect_blocking(&mut self, ctx: &GpuContext) -> Result<Option<Surface>, Diag> {
         if self.buffer.is_none() || self.layout.is_none() {
             return Ok(None);
         }
-        // 没有挂过映射(精确路径)⇒ 现在挂,再等。
+       
         if self.receiver.is_none() {
             if let Some(buffer) = self.buffer.as_ref() {
                 let slice = buffer.slice(..);
@@ -404,12 +380,6 @@ impl ReadbackCache {
     }
 }
 
-/// 一次性同步读回纹理的一个子矩形。
-///
-/// 与 [`read_texture`] 同定位(低频路径),但只拷 `width × height` 的子矩形。
-/// `TRIM` 的包围盒扫描用它:整图读回在移动端 TBDR 上是「全部 tile 刷回
-/// 主存」,真机 1100×825 一次 100~151ms;而 `trim_box` 从外向内扫、
-/// 通常几行/几列就停,每次读的窄带只有几十 KB。
 pub fn read_region_now_cached(
     ctx: &GpuContext,
     texture: &wgpu::Texture,
@@ -421,10 +391,6 @@ pub fn read_region_now_cached(
     cache.read_region_now(ctx, texture, origin, width, height)
 }
 
-/// 一次性同步读回一张纹理(`TRIM`/文本基面/存档抓帧等低频路径)。
-///
-/// 独立缓冲 + 独立 encoder:不与流式读回共用(`collect` 会互踩)。调用方
-/// 负责把这次读回计入 `RenderPhases::readback_bytes`(不允许静默)。
 pub fn read_texture(
     ctx: &GpuContext,
     texture: &wgpu::Texture,
@@ -440,11 +406,6 @@ pub fn read_texture(
     cache.read_now(ctx, texture, width, height, encoder)
 }
 
-/// `TRIM` 的同步读回:只读四边窄带,不再整图回刷。
-///
-/// 真机 TBDR 上整图读回(1100×825)实测 100~291ms;`TRIM` 只需要外缘
-/// 透明行/列,按 [`TRIM_BAND`] 逐带外扫即可。判据与 soft
-/// `apply_trim` 完全一致(alpha 全 0 的行/列)。
 pub fn trim_bounds(
     ctx: &GpuContext,
     texture: &wgpu::Texture,
@@ -457,13 +418,10 @@ pub fn trim_bounds(
     })
 }
 
-/// `TRIM` 扫描起始带宽(像素)。够小以少读,够大以避免逐行提交。
 const TRIM_BAND: u32 = 64;
-/// 连续空带时带宽翻倍到此上限:大留白图不会因为 64px 一带而产生几十次
-/// `submit + map` 同步等待;靠近内容的那一带仍然只读窄条。
+
 const TRIM_BAND_MAX: u32 = 512;
 
-/// 与 [`trim_bounds`] 同逻辑;`read` 注入读回实现,CPU 单测用。
 fn trim_bounds_with<F>(
     width: u32,
     height: u32,
@@ -585,9 +543,6 @@ where
     Ok(Some((left, top, right, bottom)))
 }
 
-/// 调试用:把一张纹理读成紧凑 RGBA8(低频人工取证)。
-///
-/// 低频诊断路径,允许同步等待。
 pub fn dump_texture(
     ctx: &GpuContext,
     texture: &wgpu::Texture,
@@ -655,24 +610,24 @@ mod tests {
 
     #[test]
     fn banded_trim_matches_alpha_bounds() {
-        // 单带内。
+       
         let rgba = opaque_rect(10, 9, (3, 2, 6, 5));
         assert_eq!(trim_of(10, 9, &rgba, 15), Some((3, 2, 6, 5)));
-        // 只裁上边:左右/下保持原尺寸。
+       
         assert_eq!(trim_of(10, 9, &rgba, 8), Some((0, 2, 9, 8)));
-        // 只裁右边:上/左/下保持原尺寸。
+       
         assert_eq!(trim_of(10, 9, &rgba, 1), Some((0, 0, 6, 8)));
-        // 全透明:保持原样(None 由调用方处理为不裁剪)。
+       
         let empty = vec![0u8; 10 * 9 * 4];
         assert_eq!(trim_of(10, 9, &empty, 15), None);
-        // 内容贴边:裁掉 0 像素。
+       
         let full = opaque_rect(10, 9, (0, 0, 9, 8));
         assert_eq!(trim_of(10, 9, &full, 15), Some((0, 0, 9, 8)));
     }
 
     #[test]
     fn banded_trim_crosses_multiple_bands() {
-        // 200×200,内容 60×60 居中偏右下:四个方向都要跨过 64px 带。
+       
         let rgba = opaque_rect(200, 200, (70, 80, 129, 139));
         assert_eq!(trim_of(200, 200, &rgba, 15), Some((70, 80, 129, 139)));
     }

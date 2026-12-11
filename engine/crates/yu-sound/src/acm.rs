@@ -1,25 +1,3 @@
-//! win32 ACM WAVE 转换 —— 官方 WAVE 装载 `0x422e04` 非 PCM 分支的 1:1 实现。
-//!
-//! 证据（2026-10-24 REA 复核，`docs/sound-ledger.md`）：
-//! - 官方 `MSACM32.dll` 全部 7 个导入（`acmFormatSuggest/StreamOpen/Size/
-//!   PrepareHeader/Convert/UnprepareHeader/StreamClose`）只被 `0x422e04`
-//!   的 else 分支调用（调用点 `0x423086..0x4232a4`，IAT 跳板
-//!   `0x47f86e..0x47f892`）；手册「特殊コーデック WAVE には対応していません」
-//!   系过时描述 ⇒ 终态 fixed(no-manual)（DIV-SND-004）。
-//! - 官方序列：`acmFormatSuggest(NULL, src, dst=PCM, cbwfx=0x12,
-//!   ACM_FORMATSUGGESTF_WFORMATTAG)` → `acmStreamOpen(…, fdwOpen=
-//!   ACM_STREAMOPENF_NONREALTIME)` → `acmStreamSize(data, &out, 0)` →
-//!   `PrepareHeader` → 一次 `acmStreamConvert(…, 0)` → `UnprepareHeader`
-//!   → `StreamClose`；任一步非 0 = 装载失败（返回负错误码，层保持旧
-//!   元数据，N0-8）。`+0x107`（对外 CODEC）写 2。
-//! - 源格式修正（官方 `pch[8]==0 → 0x12`）：fmt chunk 的 `cbSize` 为 0
-//!   时改写为 18（含 chunk 不足 18 字节的零填充情形），逐字镜像。
-//!
-//! 本模块是全仓第一个第一方 unsafe 点：crate 级由 `forbid` 放宽为
-//! `deny(unsafe_code)` 并仅在此模块 `allow` —— 理由是 1:1 对齐要求调用
-//! 与官方相同的宿主 ACM 编解码器（纯 Rust 重写任何 ADPCM 解码都不是
-//! 官方行为）。非 Windows 构建无 MSACM32，官方同为 win32 程序，
-//! 按装载失败对齐。
 #![allow(unsafe_code)]
 
 use yu_log::Diag;
@@ -32,7 +10,6 @@ use crate::error::{self, code};
 #[cfg(windows)]
 pub use imp::{convert, decode_acm_wave};
 
-/// WAVEFORMATEX（18 字节 POD；仅用于与 ACM API 交换格式）。
 #[cfg(windows)]
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -71,7 +48,6 @@ impl WinFormat {
     }
 }
 
-/// 非 Windows 构建：官方是 win32 程序，ACM 形态不存在，按装载失败对齐。
 #[cfg(not(windows))]
 pub fn decode_acm_wave(name: &[u8], _fmt: &[u8], _data: &[u8]) -> Result<Pcm, Diag> {
     Err(error::recoverable(
@@ -83,7 +59,6 @@ pub fn decode_acm_wave(name: &[u8], _fmt: &[u8], _data: &[u8]) -> Result<Pcm, Di
     ))
 }
 
-/// 非 Windows 的占位：真实转换只有 win32 宿主可断言。
 #[cfg(not(windows))]
 pub fn convert(_src: &[u8], _dst: &[u8], _data: &[u8]) -> Result<Vec<u8>, Diag> {
     Err(error::recoverable(
@@ -111,10 +86,6 @@ fn display(bytes: &[u8]) -> String {
     s
 }
 
-/// 组装解码结果。位深/声道/采样率取 ACM 建议格式；PCM 样本统一压到 i16。
-///
-/// 只有 win32 ACM 转换路径（`imp`）会产生建议格式，因此随平台门控：非
-/// Windows 构建没有 `WinFormat` 可言（Android/Linux 走装载失败对齐）。
 #[cfg(windows)]
 fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
     let channels = fmt.n_channels;
@@ -141,7 +112,7 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
             let at = frame * block + ch * bytes_per_sample;
             let v = match bits {
                 8 => {
-                    // u8(0..255) → i16 满幅：(b-128)*257。
+                   
                     (i16::from(out[at]) - 128).wrapping_mul(257)
                 }
                 16 => i16::from_le_bytes([out[at], out[at + 1]]),
@@ -168,10 +139,10 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
 
 #[cfg(windows)]
 mod imp {
-    //! FFI 面（仅 Windows）。结构体布局按宿主架构（x64 下指针 8 字节，
-    //! `cbStruct` 取 `size_of::<AcmStreamHeader>()`；官方 32 位布局的
-    //! `cbStruct=0x54` 与此同构不同宽——同一段源码在各自架构编译期取
-    //! 本架构大小）。
+   
+   
+   
+   
 
     use std::os::raw::c_void;
 
@@ -180,19 +151,19 @@ mod imp {
     use super::{attach, build_pcm, display, Pcm, WinFormat};
     use crate::error::{self, code};
 
-    /// `ACM_FORMATSUGGESTF_WFORMATTAG`（msacm.h；官方立即数 `0x10000`）。
+   
     const ACM_FORMATSUGGESTF_WFORMATTAG: u32 = 0x0001_0000;
-    /// `ACM_STREAMOPENF_NONREALTIME`（官方 fdwOpen 立即数 4）。
+   
     const ACM_STREAMOPENF_NONREALTIME: u32 = 0x0000_0004;
-    /// 官方给输出缓冲加的富余字节数（`GlobalAlloc(size+0x400)`）。
+   
     const OFFICIAL_BUFFER_SLACK: usize = 0x400;
 
     type Mmresult = u32;
     type Hacmstream = *mut c_void;
 
-    /// 官方 WAVE 非 PCM 分支入口：`fmt ` chunk 原始字节 + `data` chunk 字节
-    /// → 转换后的 PCM。任一 ACM 步骤失败都按官方「装载失败」对齐
-    /// （`recoverable`，层保持旧元数据）。
+   
+   
+   
     pub fn decode_acm_wave(name: &[u8], fmt_chunk: &[u8], data: &[u8]) -> Result<Pcm, Diag> {
         let src = src_format(fmt_chunk);
         let dst = suggest_pcm_format(&src, name)?;
@@ -259,8 +230,8 @@ mod imp {
         fn acmStreamClose(has: Hacmstream, fdw_close: u32) -> Mmresult;
     }
 
-    /// 官方的源格式准备（`0x422e04`）：缓冲 `max(cksize, 0x12)` 字节、
-    /// 不足部分为零；`cbSize == 0` 改写为 `0x12`（逐字镜像）。
+   
+   
     pub fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
         let mut buf = vec![0u8; fmt_chunk.len().max(18)];
         buf[..fmt_chunk.len()].copy_from_slice(fmt_chunk);
@@ -273,7 +244,7 @@ mod imp {
         buf
     }
 
-    /// `acmFormatSuggest`，目标 = PCM、只钉 WFORMATTAG（官方 fdw 立即数）。
+   
     pub fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
         let mut dst = WinFormat::PCM_ZEROED;
         let rc = unsafe {
@@ -286,7 +257,7 @@ mod imp {
             )
         };
         if rc != 0 {
-            // 官方 -0x27d8：FormatSuggest 失败 = 装载失败。
+           
             return Err(error::recoverable(
                 code::DECODE_FAILED,
                 format!("acmFormatSuggest 失败 rc={rc}(官方 -0x27d8 同型): {}", display(name)),
@@ -295,8 +266,8 @@ mod imp {
         Ok(dst)
     }
 
-    /// 官方转换链原语：源/目标格式（WAVEFORMATEX 字节串，可含扩展）+
-    /// 数据 → 目标格式字节串。`decode_acm_wave` 与 ACM 往返测试共用。
+   
+   
     pub fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
         let mut has: Hacmstream = std::ptr::null_mut();
         let rc = unsafe {
@@ -318,7 +289,7 @@ mod imp {
             ));
         }
         let result = stream_convert(has, data);
-        // Close 是官方收尾步骤；失败只影响资源回收，不改变结果语义。
+       
         unsafe {
             let _ = acmStreamClose(has, 0);
         }
@@ -374,7 +345,7 @@ mod imp {
                 format!("acmStreamConvert 失败 rc={rc}"),
             ))
         };
-        // PrepareHeader 成功后必须 Unprepare（两者成对）。
+       
         unsafe {
             let _ = acmStreamUnprepareHeader(has, &mut header, 0);
         }

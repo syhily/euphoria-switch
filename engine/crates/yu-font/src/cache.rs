@@ -1,10 +1,3 @@
-//! Bounded, deterministic glyph cache.
-//!
-//! Key = `(face, char, px, style, aa, outline, shadow, rotation, colors,
-//! gradation, draw mode)`; the face is source-local. Eviction is strict LRU
-//! over a monotonically increasing tick, with two independent limits
-//! (entries and pixels) so a single huge glyph cannot blow the budget.
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -13,7 +6,6 @@ use crate::image::GlyphImage;
 use crate::source::FaceId;
 use crate::style::{AaMode, DrawMode, Gradation, GradationScope, Italic, Rotation, TextStyle};
 
-/// Cache key for a fully composited glyph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GlyphKey {
     pub face: FaceId,
@@ -76,7 +68,7 @@ impl GlyphKey {
         style.gradation_scope == GradationScope::PerGlyph
     }
 
-    /// Quantized italic degrees (for diagnostics/tests).
+   
     #[must_use]
     pub fn italic_degrees(self) -> f32 {
         match self.italic_q {
@@ -86,7 +78,7 @@ impl GlyphKey {
         }
     }
 
-    /// Whether this style requests a synthetic shear.
+   
     #[must_use]
     pub fn italic_kind(self) -> Italic {
         match self.italic_q {
@@ -99,7 +91,6 @@ impl GlyphKey {
     }
 }
 
-/// Cache limits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CacheLimits {
     pub max_entries: usize,
@@ -133,7 +124,6 @@ struct Entry {
     bytes: u64,
 }
 
-/// Bounded glyph cache.
 pub struct GlyphCache {
     limits: CacheLimits,
     entries: HashMap<GlyphKey, Entry>,
@@ -164,8 +154,8 @@ impl GlyphCache {
 
     #[must_use]
     pub fn get(&mut self, key: &GlyphKey) -> Option<Arc<GlyphImage>> {
-        // 先取 tick,再单次 `get_mut`:原实现 `contains_key` + `get_mut`
-        // 对同一键做两次 SipHash(键约 40B),命中路径白付一次。
+       
+       
         let tick = self.next_tick();
         let Some(entry) = self.entries.get_mut(key) else {
             self.stats.misses += 1;
@@ -180,7 +170,7 @@ impl GlyphCache {
         Some(image)
     }
 
-    /// Insert, replacing an existing key and evicting until both limits hold.
+   
     pub fn insert(&mut self, key: GlyphKey, image: Arc<GlyphImage>) -> Arc<GlyphImage> {
         let pixels = u64::from(image.width) * u64::from(image.height);
         let bytes = pixels * 4 + 128;
@@ -223,7 +213,7 @@ impl GlyphCache {
         }
     }
 
-    /// Current counters plus entry/pixel totals.
+   
     #[must_use]
     pub fn stats(&self) -> CacheStats {
         let memory_bytes: u64 = self.entries.values().map(|e| e.bytes).sum();

@@ -1,8 +1,3 @@
-//! 事件流的确定性 JSON 序列化(golden 用)。
-//!
-//! 不引入 `serde`:字段顺序固定、数值格式固定、字节串按 `\u00XX` 转义,
-//! 保证**同一事件流逐字节可复现**(A3),便于 golden diff 与跨平台比对。
-
 use crate::event::{ArgValue, Domain, JumpKind, VmEvent};
 use crate::value::Value;
 
@@ -36,7 +31,6 @@ fn esc_bytes(out: &mut String, b: &[u8]) {
     out.push('"');
 }
 
-/// 浮点序列化:负数零、NaN、Inf 与整数值都给稳定表示。
 pub fn fmt_f64(v: f64) -> String {
     if v.is_nan() {
         "NaN".to_string()
@@ -90,7 +84,6 @@ fn write_args(out: &mut String, args: &[ArgValue]) {
     out.push(']');
 }
 
-/// 一条事件 → 单行 JSON(稳定字段顺序)。
 pub fn event_line(ev: &VmEvent) -> String {
     let mut o = String::new();
     o.push_str("{\"frame\":");
@@ -180,8 +173,8 @@ pub fn event_line(ev: &VmEvent) -> String {
         }
         VmEvent::Text { id, bytes, .. } => {
             o.push_str(",\"id\":");
-            // 层 ID 是 CP932 字节;与 `bytes` 同一可逆编码(每字节一个
-            // `\u00xx`),不能写成 UTF-8 字符串后丢信息(REA 0x414559)。
+           
+           
             esc_bytes(&mut o, id);
             o.push_str(",\"bytes\":");
             esc_bytes(&mut o, bytes);
@@ -246,7 +239,6 @@ fn domain_str(d: Domain) -> &'static str {
     d.as_str()
 }
 
-/// 事件流 → 文本(每行一条,末尾换行;可直接与 golden 文件逐字节比对)。
 pub fn to_jsonl(events: &[VmEvent]) -> String {
     let mut out = String::new();
     for ev in events {

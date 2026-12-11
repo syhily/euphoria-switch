@@ -1,38 +1,5 @@
-//! 文本编码:身份、字节结构扫描、确定性检测。
-//!
-//! # 分层(对应 `docs/architecture.md` §7)
-//!
-//! | 层 | 职责 | 所在 crate |
-//! |---|---|---|
-//! | 字节边界 | 资源名归一的跳步表 | `yu-vfs`(本模块的 [`Codec`]) |
-//! | 字节边界 | 码表解码/编码(CP932/GBK ↔ Unicode) | `yu-format`(任务书 B) |
-//! | 决策 | 启动早期一次性判定"这份数据是什么编码" | 本模块 [`detect`] |
-//!
-//! 本模块**不含码表**:它只做字节级合法序分析 + 构成统计,因此零依赖、
-//! 可审计、结论可复现。码表到位后,`yu-format` 的解码器会给出更强的
-//! 汉字/假名证据,可替换 [`Score`] 的两个 `hint` 项;接口不变。
-//!
-//! # 检测算法(确定性)
-//!
-//! 1. 固定候选顺序: `Utf8, Cp932, Gbk, Big5`。
-//! 2. 每个候选按自己的合法序规则扫描字节,统计:
-//!    合法双字节数、CP932 全角假名数(lead 0x82/0x83)、半角假名数
-//!    (0xA1–0xDF 单字节)、控制字节数、非法序列数。
-//! 3. 整数打分(百分之一为单位,无浮点,无平台差异)。
-//! 4. 平局裁决固定: `preferred` 与最高分差 ≤ 100 时取 `preferred`;
-//!    否则 `Cp932` 与最高分差 ≤ 100 时取 `Cp932`;再否则按候选顺序。
-//! 5. 结论、各候选得分与 `decisive` 标志一并返回,供 trace/golden 记录。
-//!
-//! 权重来自开源参考实现 `YU-RIS-Script-Editor/core/encoding.py` 的**判据**
-//! (假名强信号、CJK 弱正分、SJIS 近分优先、BOM 直判),本仓库重新实现为
-//! 字节结构版;
-//! 因缺少码表,`simplified_hint`/`traditional_hint` 两项暂记为 0,
-//! 结论在短样本上可能不唯一 —— 此时 `decisive == false`,调用方应要求
-//! 显式 `--codec`(与 §7 "绝不中途切换" 一致)。
-
 pub use crate::codec::Codec;
 
-/// 检测阶段考虑的文本编码。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TextEncoding {
     Utf8,
@@ -42,7 +9,7 @@ pub enum TextEncoding {
 }
 
 impl TextEncoding {
-    /// 固定候选顺序(平局裁决依赖它)。
+   
     pub const CANDIDATES: [TextEncoding; 4] = [
         TextEncoding::Utf8,
         TextEncoding::Cp932,
@@ -59,10 +26,10 @@ impl TextEncoding {
         }
     }
 
-    /// 资源名归一可用的编解码器;UTF-8 名不进 VFS 查找键。
-    ///
-    /// Big5 在 `yu-format` 补齐 cp950 码表后已可用于路径扫描(它与 GBK
-    /// 前导区间相同、尾字节区间不同,扫描判据已在 `codec.rs` 分开)。
+   
+   
+   
+   
     pub const fn as_codec(self) -> Option<Codec> {
         match self {
             TextEncoding::Cp932 => Some(Codec::Cp932),
@@ -83,23 +50,22 @@ impl From<Codec> for TextEncoding {
     }
 }
 
-/// 单个候选的扫描统计与得分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Score {
     pub encoding: TextEncoding,
-    /// 0..=10000 的百分制得分。
+   
     pub points: i64,
-    /// 合法双字节字符数。
+   
     pub double_bytes: usize,
-    /// CP932 全角假名数(lead 0x82/0x83);其它候选恒 0。
+   
     pub fullwidth_kana: usize,
-    /// CP932 半角假名数(0xA1–0xDF 单字节);其它候选恒 0。
+   
     pub halfwidth_kana: usize,
-    /// 近似 CJK 计数(双字节且不落在假名块)。
+   
     pub cjk: usize,
-    /// 非法序列数。
+   
     pub invalid: usize,
-    /// 控制字节数(允许 `\r\n\t`)。
+   
     pub controls: usize,
 }
 
@@ -118,31 +84,30 @@ impl Score {
     }
 }
 
-/// 检测结论。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decision {
-    /// 判定结果。
+   
     pub encoding: TextEncoding,
-    /// 是否只有这一个候选能解释输入。
+   
     pub only_candidate: bool,
-    /// 与次优的差距是否足以支撑自动判定(供 trace 审计)。
+   
     pub decisive: bool,
-    /// 是否命中 UTF-8 BOM(命中时跳过打分)。
+   
     pub bom: bool,
-    /// 按固定候选顺序排列的得分。
+   
     pub scores: [Score; 4],
 }
 
 impl Decision {
-    /// 判定结果对应的 VFS 名字编解码器(UTF-8 名不支持)。
-    ///
-    /// Big5 自 cp950 码表入库后可用于路径扫描(与 GBK 前导区间相同、
-    /// 尾字节区间不同),因此也返回 `Some`。
+   
+   
+   
+   
     pub fn codec(&self) -> Option<Codec> {
         self.encoding.as_codec()
     }
 
-    /// 单行证据文本(进 trace/golden 头)。
+   
     pub fn evidence_line(&self) -> String {
         let mut out = format!(
             "encoding={} bom={} only={} decisive={}",
@@ -168,10 +133,6 @@ impl Decision {
     }
 }
 
-/// 检测文本编码。
-///
-/// `preferred` 是调用方显式配置的编码(例如 CLI `--codec`);它在与最高分
-/// 接近时优先,但不会推翻明显更优的候选。未指定时按固定候选顺序裁决。
 pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
     if bytes.starts_with(b"\xef\xbb\xbf") {
         let mut scores = [
@@ -214,7 +175,7 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
         };
     }
 
-    // 稳定排序: 分数降序,同分保持候选顺序。
+   
     let mut ranked: Vec<usize> = viable;
     ranked.sort_by(|&a, &b| scores[b].points.cmp(&scores[a].points));
 
@@ -250,7 +211,6 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
     }
 }
 
-/// ASCII 与可打印性带来的基础分。
 fn base_points(bytes: &[u8], invalid: usize, controls: usize) -> i64 {
     let len = bytes.len().max(1) as i64;
     let printable = bytes
@@ -330,7 +290,7 @@ fn scan_cp932(bytes: &[u8]) -> Score {
             }
             i += 1;
         } else if (0xa1..=0xdf).contains(&b) {
-            // CP932 半角片假名单字节;GBK 同区间是尾字节 —— 因此只给弱权重。
+           
             score.halfwidth_kana += 1;
             i += 1;
         } else if Codec::Cp932.is_lead(b) && i + 1 < bytes.len() && Codec::Cp932.is_trail(bytes[i + 1])
@@ -367,7 +327,7 @@ fn scan_gbk(bytes: &[u8]) -> Score {
             i += 1;
         } else if Codec::Gbk.is_lead(b) && i + 1 < bytes.len() && Codec::Gbk.is_trail(bytes[i + 1])
         {
-            // GB2312 汉字区(lead 0xB0–0xF7, trail 0xA1–0xFE)是强信号。
+           
             if (0xb0..=0xf7).contains(&b) && (0xa1..=0xfe).contains(&bytes[i + 1]) {
                 score.cjk += 1;
             }
@@ -431,8 +391,8 @@ mod tests {
         let b = detect(b"ysbin/yst00001.ybn", None);
         assert_eq!(a, b, "detection must be deterministic");
         assert_eq!(a.encoding, TextEncoding::Cp932);
-        // 纯 ASCII 在四种候选下都合法,因此不是"唯一候选";
-        // 结论来自固定候选顺序(UTF-8 分数相同也不抢,缺省 CP932)。
+       
+       
         assert!(!a.only_candidate);
         assert_eq!(a.evidence_line(), b.evidence_line());
     }
@@ -446,7 +406,7 @@ mod tests {
 
     #[test]
     fn cp932_fullwidth_kana_wins() {
-        // こんにちは (CP932: 82B1 82F1 82C9 82BF 82CD)
+       
         let bytes = [0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd];
         let decision = detect(&bytes, None);
         assert_eq!(decision.encoding, TextEncoding::Cp932);
@@ -457,7 +417,7 @@ mod tests {
 
     #[test]
     fn gbk_long_hanzi_text_prefers_gbk() {
-        // 中文测试 (GBK: D6D0 CEC4 B2E2 CAD4)
+       
         let bytes = [0xd6, 0xd0, 0xce, 0xc4, 0xb2, 0xe2, 0xca, 0xd4];
         let decision = detect(&bytes, None);
         assert_eq!(decision.encoding, TextEncoding::Gbk);

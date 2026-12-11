@@ -1,9 +1,3 @@
-//! 最小 JSON 读写(仅覆盖 `yu-log` 自有 schema)。
-//!
-//! 不引入第三方依赖是任务书 A 的硬约束;这里只实现确定性输出与严格解析,
-//! 不支持浮点/指数/重复键。字节串(path)按单字节 `\u00XX` 转义,
-//! 从而在 JSONL 内做到逐字节往返。
-
 use std::fmt::Write as _;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +30,6 @@ pub(crate) fn write_string(out: &mut String, s: &str) {
     out.push('"');
 }
 
-/// 把任意字节序列写成 JSON 字符串(每字节一个 `\u00XX` 或可打印 ASCII)。
 pub(crate) fn write_bytes(out: &mut String, bytes: &[u8]) {
     out.push('"');
     for &b in bytes {
@@ -52,7 +45,6 @@ pub(crate) fn write_bytes(out: &mut String, bytes: &[u8]) {
     out.push('"');
 }
 
-/// 把 [`write_bytes`] 产生的字符串还原为字节。
 pub(crate) fn bytes_from_string(s: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(s.len());
     for ch in s.chars() {

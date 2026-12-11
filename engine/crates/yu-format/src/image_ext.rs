@@ -1,18 +1,3 @@
-//! `yscfg` 图像扩展码 → 扩展名(单一真值表)。
-//!
-//! 两代码表不同:
-//!
-//! - 0.495 及更早(`FUN_0040c9b4`):
-//!   `1=.png 2=.bmp 3=.jpg 4=.gif 5=.psb`;
-//! - 0.500(`FUN_0046fb18`,`<v500-relirium>` 反编译 + `yscfg` 实测):
-//!   `1=.bmp 2=.png 3=.jpg 4=.gif 5=.ydg 6=.webp 7=.jxl 8=.qoi 9=.avif`。
-//!
-//! 渲染侧(`yu-gfx::ImageFormat::from_code*`)与 VM 侧尺寸探测
-//! (`resolve_asset_size`)必须用同一张表:一边认 `.ydg` 一边不认,会出现
-//! 「渲染器画得出、`CGINFO[SX/SY]` 却为 0」——按钮命中矩形退化成点,
-//! 点击永远不生效。
-
-/// 版本带:0.500 换代表。
 #[must_use]
 pub const fn extension(code: u8, v500: bool) -> Option<&'static str> {
     if v500 {

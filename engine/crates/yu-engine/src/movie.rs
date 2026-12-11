@@ -1,25 +1,8 @@
-//! 全屏影片后端装配:内置 pl_mpeg + 宿主注入的外置后端。
-//!
-//! 内核只做 `MOVIE` 语义(`yu-rt`),解码/呈现全部在
-//! [`yu_rt::event::MovieHost`] 之后。这里负责**选择**:
-//!
-//! - `Builtin` → [`yu_platform::movie::PlmMovieHost`](pl_mpeg 纯软件 MPEG-1);
-//! - `External` → 宿主工厂创建的实例(Android: MediaExtractor + MediaCodec);
-//! - `Auto` → 外置优先,`open` 失败回退内置。
-//!
-//! `External` **不静默回退**:用户显式选了设备解码,文件不受支持时必须
-//! 在诊断/日志里可见,否则会误以为“外置能用”。`Auto` 才做回退,并在
-//! 回退时记一条 info(官方 MPEG-1 语料在 Android 上走的就是这条路)。
-
 use yu_log::{Boundary, Diag};
 use yu_rt::event::{MovieAudioInfo, MovieBackend, MovieFrame, MovieGeometry, MovieHost};
 
 use crate::engine::EngineOptions;
 
-/// 按 [`EngineOptions`] 装配一个影片后端。
-///
-/// 每次 boot/restart 都调用一次(Auto 会同时创建内置与外置各一个实例),
-/// 保证新会话没有上一部影片的残留状态。
 #[must_use]
 pub fn build_movie_host(opts: &EngineOptions) -> Box<dyn MovieHost> {
     let builtin = || -> Box<dyn MovieHost> { Box::new(yu_platform::movie::PlmMovieHost::new()) };
@@ -46,22 +29,20 @@ pub fn build_movie_host(opts: &EngineOptions) -> Box<dyn MovieHost> {
     }
 }
 
-/// 当前被选中的实际后端。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Active {
     Builtin,
     External,
 }
 
-/// 按模式分派到内置/外置后端的选择器(`Auto` 的回退逻辑在这里)。
 pub struct MovieHostSelector {
     mode: MovieBackend,
     builtin: Box<dyn MovieHost>,
     external: Option<Box<dyn MovieHost>>,
     active: Option<Active>,
-    /// `MOVIE` 在 `FILE` 之前就会下发几何;先缓存,选中后端后补发。
+   
     pending_geometry: Option<MovieGeometry>,
-    /// 同上:`VOLUME` 可能先于 `FILE`。
+   
     pending_volume: Option<i64>,
 }
 
@@ -89,9 +70,9 @@ impl MovieHostSelector {
         }
     }
 
-    /// 选中后端后补发 open 之前缓存的命令。
+   
     fn apply_pending(&mut self) {
-        // 先把缓存值复制出来,再借用后端(否则 `self` 会同时被可变借用)。
+       
         let geometry = self.pending_geometry;
         let volume = self.pending_volume;
         let Some(host) = self.active_host_mut() else {
@@ -105,12 +86,12 @@ impl MovieHostSelector {
         }
     }
 
-    /// 关闭两个后端并清掉“当前选中”状态,但保留 pending 几何/音量。
-    ///
-    /// 换片时只清 `active` 不够:旧后端的 codec/extractor/临时文件以及
-    /// 整份影片字节会一直活到 `MOVIEEND`,Auto 在 MPEG-1 ↔ MP4 间切换
-    /// 时尤其明显。pending 值在 `open` 成功后仍要补发,所以不能走
-    /// `close()`(它会按官方 `MOVIEEND` 语义清音量缓存)。
+   
+   
+   
+   
+   
+   
     fn close_hosts(&mut self) {
         self.builtin.close();
         if let Some(host) = self.external.as_mut() {
@@ -148,15 +129,15 @@ impl MovieHostSelector {
 
 impl MovieHost for MovieHostSelector {
     fn open(&mut self, file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
-        // 换片/重开:上一部影片的状态不能带进新会话。官方 `FILE` 成功时
-        // 清播放位;`PLAY` 在命令内排在 `FILE` 之后,因此不需要缓存/补发
-        // (几何与音量按官方语义保留,先缓存后补发)。旧后端的 codec/
-        // extractor/临时文件必须在这里真正关闭,不能只丢 active。
+       
+       
+       
+       
         self.close_hosts();
-        // Auto 的 MPEG-1 program stream 直接走内置:Android 官方保证格式
-        // 不含 MPEG-PS,外置 extractor 基本必然打不开;先落临时文件再失败
-        // 会让每次 OP 播放都白付一次 I/O。官方 `CODEC=1` 的判定与这里用的
-        // `yu_format::movie::probe_codec` 是同一份 5 字节规则。
+       
+       
+       
+       
         if self.mode == MovieBackend::Auto
             && self.external.is_some()
             && yu_format::movie::probe_codec(
@@ -166,9 +147,9 @@ impl MovieHost for MovieHostSelector {
             match self.open_builtin(file, bytes) {
                 Ok(()) => return Ok(()),
                 Err(error) => {
-                    // 头是 MPEG-1 PS 但内置解不动(损坏/非标准):仍给外置
-                    // 一次机会(将来桌面 FFmpeg 后端可能能救);外置也失败
-                    // 时保留内置错误为主因。
+                   
+                   
+                   
                     log::info!(
                         target: "yu-kernel",
                         "[movie] builtin pl_mpeg cannot open the MPEG-1 PS {}; trying external: {}",
@@ -190,10 +171,10 @@ impl MovieHost for MovieHostSelector {
                     match self.open_external(file, bytes) {
                         Ok(()) => return Ok(()),
                         Err(error) => {
-                            // 外置打不开不是致命:官方 MPEG-1 语料在 Android
-                            // 上正是这条路径。回退内置并留痕,便于排查“为什么
-                            // 没走硬解”。失败后主动 close 一次,清掉部分
-                            // 初始化的 codec/extractor/临时文件。
+                           
+                           
+                           
+                           
                             if let Some(host) = self.external.as_mut() {
                                 host.close();
                             }
@@ -209,8 +190,8 @@ impl MovieHost for MovieHostSelector {
                 match self.open_builtin(file, bytes) {
                     Ok(()) => Ok(()),
                     Err(mut builtin_error) => {
-                        // 外置失败原因已在上面的 info 日志里;这里只补一句
-                        // 合并语义,不重复调用外置 open(避免二次副作用)。
+                       
+                       
                         if builtin_error.detail.is_empty() {
                             builtin_error.detail =
                                 "neither builtin pl_mpeg nor the optional external backend can parse this movie".to_string();
@@ -223,8 +204,8 @@ impl MovieHost for MovieHostSelector {
     }
 
     fn set_playing(&mut self, playing: bool) -> Result<(), Diag> {
-        // 没有后端时只保留 VM 的播放意图;后端一旦 `open`,`FILE` 会清播放位,
-        // 之后的 `PLAY` 再走这里转发。
+       
+       
         match self.active_host_mut() {
             Some(host) => host.set_playing(playing),
             None => Ok(()),
@@ -309,15 +290,12 @@ impl MovieHost for MovieHostSelector {
 
     fn close(&mut self) {
         self.close_hosts();
-        // `MOVIEEND` 把官方音量重置 256;丢掉缓存,下一部影片没给 VOLUME
-        // 时让后端用自己的默认值(而不是上一部的残留)。
+       
+       
         self.pending_volume = None;
     }
 }
 
-/// 显式选择 `External` 但宿主没有注入后端时的占位实现。
-///
-/// 不假装播放;`open` 返回可恢复诊断,脚本层与日志都能看到原因。
 struct UnavailableMovieHost;
 
 impl MovieHost for UnavailableMovieHost {
@@ -336,8 +314,8 @@ impl MovieHost for UnavailableMovieHost {
 
     fn set_geometry(&mut self, _geometry: MovieGeometry) {}
 
-    /// 没有解码器就不可能是“正在播放”;否则 `es_MoviePlay` 的
-    /// `MOVIEINFO[PLAY]` 轮询会永远等下去。
+   
+   
     fn is_playing(&mut self) -> bool {
         false
     }
@@ -361,7 +339,7 @@ mod tests {
         label: &'static str,
         open_ok: bool,
         playing: bool,
-        /// 跨 Box<dyn MovieHost> 共享的调用记录(测试断言用)。
+       
         events: Rc<RefCell<Vec<String>>>,
     }
 
@@ -452,8 +430,8 @@ mod tests {
 
     #[test]
     fn auto_mpeg1_program_stream_skips_external() {
-        // 官方样例头:00 00 01 BA 21。Android 不保证 MPEG-PS,自动模式
-        // 应直接走内置,避免先落临时文件再失败。
+       
+       
         let external = FakeHost::new("external", true);
         let events = external.events();
         let mut host = selector_with(
@@ -538,9 +516,9 @@ mod tests {
             sx: 0.0,
             sy: 0.0,
         };
-        // 官方顺序:MOVIE 先写几何,再 FILE(open)、VOLUME、PLAY。这里把
-        // 几何与音量放在 open 之前,验证选择器会在选中后端后补发;PLAY
-        // 按官方顺序在 open 之后,直接转发。
+       
+       
+       
         host.set_geometry(geometry);
         host.set_volume(128);
         host.open(b"a.mp4", b"data").expect("external");

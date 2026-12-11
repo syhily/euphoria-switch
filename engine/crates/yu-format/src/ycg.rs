@@ -1,52 +1,3 @@
-//! YCG(YU-RIS CG 容器)解码。
-//!
-//! 4.7x/4.8x 商业包把 `.png` 条目存成 YCG:扩展名是 `.png`,字节不是 PNG。
-//! 解码缺失时 `TextureStore` 报 `asset.decode`(命中但格式未知),整屏 CG/UI
-//! 不显示——这是 47x 社团游戏全黑屏的直接原因。
-//!
-//! # 布局(官方 0.479 引擎实测)
-//!
-//! ```text
-//! +0x00 char[4] "YCG\0"                  magic(按 dword 比较 0x00474359)
-//! +0x04 u32     width
-//! +0x08 u32     height
-//! +0x0C u32     位深(实测恒 32;官方读取路径不校验也不使用)
-//! +0x10 u32     method: 0 = 原样 BGRA, 1 = 两段 zlib
-//! +0x14 u32     (实测 2,读取路径未使用)
-//! +0x18 u32     (实测 0,读取路径未使用)
-//! +0x1C u32     (实测 = 行分块索引;读取路径未使用)
-//! +0x20 u32     raw1     方法 1:第一段解压后字节数
-//! +0x24 u32     packed1  方法 1:第一段压缩字节数
-//! +0x28 u32     (实测 = 第一段行数;读取路径未使用)
-//! +0x2C u32     (实测 = 第二段末行号;读取路径未使用)
-//! +0x30 u32     raw2     方法 1:第二段解压后字节数
-//! +0x34 u32     packed2  方法 1:第二段压缩字节数
-//! +0x38 byte[]  方法 0: width*height*4 字节 BGRA
-//!               方法 1: packed1 字节 zlib 流 + packed2 字节 zlib 流
-//! ```
-//!
-//! 像素序 **BGRA8**、首行在上;`raw1 + raw2 = width*height*4`。
-//!
-//! # 证据(官方 SDK 0.479 `yu-ris.exe`,sha256
-//! `479f6bf712edeb34ed3e5d0b1d3e6287309c01d58f30cda700751fe10b6a1cc0`)
-//!
-//! - `FUN_004254e4`(`0x4254e4..0x4257b9`):magic `0x474359` 校验;
-//!   `width=[+0x04]`、`height=[+0x08]`;`width/height > 0x2000` 直接报错;
-//!   `method=[+0x10]`;方法 0 `memcpy(dst, data+0x38, width*height*4)`;
-//!   方法 1 调 `FUN_0048384c` 两次:第一段 `src=data+0x38`,
-//!   长度 `[+0x24]`,输出长度 `[+0x20]`;第二段
-//!   `src=data+0x38+[+0x24]`,长度 `[+0x34]`,输出长度 `[+0x30]`;
-//!   第二段写到 `dst + [+0x20]`。
-//! - `FUN_0048384c`(`0x48384c..0x4838ff`):zlib `uncompress` 包装
-//!   (内部 `FUN_004839ac` + 版本串 `"1.2.3"`),成功时回写实际解压长度。
-//! - 真实样本:`<games>/<0.479 样本 A>/pac/cg.ypf` → `cg/tr/bg_black.png`
-//!   (1280×960,method 1,两段 2407B zlib → 各 2,457,600B);
-//!   `cgsys.ypf` → `cgsys/main/tip_namewindow_txspace.png`
-//!   (350×33,method 1,44B→22,400B + 46B→23,800B)。
-//!
-//! 官方上限 0x2000×0x2000;我们按同一上限拒绝畸形头。方法 0/1 之外官方
-//! 不写像素(静默黑),本实现显式报错,避免把“读不懂”伪装成黑图。
-
 use flate2::read::ZlibDecoder;
 use std::io::Read as _;
 use yu_log::{Boundary, Diag};
@@ -54,14 +5,12 @@ use yu_log::{Boundary, Diag};
 use crate::code;
 use crate::container::{truncated, u32_at};
 
-/// 魔数(4 字节,含结尾 NUL)。
 pub const MAGIC: &[u8; 4] = b"YCG\0";
-/// 头部字节数;像素/压缩流从这里开始。
+
 pub const HEADER_BYTES: usize = 0x38;
-/// 官方 `FUN_004254e4` 的尺寸上限(`cmp …,0x2000`)。
+
 pub const MAX_DIMENSION: u32 = 0x2000;
 
-/// 解出的 YCG 图像(RGBA8,首行在上)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YcgImage {
     pub width: u32,
@@ -69,13 +18,11 @@ pub struct YcgImage {
     pub rgba: Vec<u8>,
 }
 
-/// 字节是否以 YCG 魔数开头。
 #[must_use]
 pub fn is_ycg(bytes: &[u8]) -> bool {
     bytes.starts_with(MAGIC)
 }
 
-/// 解码一个 YCG 容器。错误是 `Diag`(格式域),调用方按资产失败处理。
 pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
     if bytes.len() < HEADER_BYTES {
         return Err(truncated(
@@ -112,7 +59,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
     let method = u32_at(bytes, 0x10);
     let mut pixels = Vec::with_capacity(expected);
     match method {
-        // 0 = 原样 BGRA。
+       
         0 => {
             let body = &bytes[HEADER_BYTES..];
             if body.len() < expected {
@@ -120,7 +67,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
             }
             pixels.extend_from_slice(&body[..expected]);
         }
-        // 1 = 两段 zlib:raw1/packed1 @0x20/@0x24,raw2/packed2 @0x30/@0x34。
+       
         1 => {
             let raw1 = u32_at(bytes, 0x20) as usize;
             let packed1 = u32_at(bytes, 0x24) as usize;
@@ -140,9 +87,9 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
                 if end > bytes.len() {
                     return Err(truncated(bytes, end, bytes.len(), "YCG zlib stream"));
                 }
-                // `raw == 0` 的段仍占 `packed` 字节（官方按 `[+0x24]` 跳过
-                // 第一段的位置再读第二段；`cgsys/dummy` 就是 raw1=0/
-                // packed1=8 的 1×1 透明图）。不能不前进偏移。
+               
+               
+               
                 if raw == 0 {
                     offset = end;
                     continue;
@@ -179,7 +126,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
             pixels.len()
         )));
     }
-    // YCG 存 BGRA;渲染契约是 RGBA8(与 PNG/BMP 解码输出同口径)。
+   
     for px in pixels.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
@@ -214,9 +161,9 @@ mod tests {
 
     #[test]
     fn method1_zero_raw_first_stream_still_advances_offset() {
-        // 真实样本 `cgsys/dummy.png`：1×1、method 1、raw1=0/packed1=8
-        // （空 zlib 段）、raw2=4/packed2=12。第一段 raw=0 但字节仍占位，
-        // 第二段必须从 `0x38+packed1` 开始。
+       
+       
+       
         let mut bytes = header(1, 1, 1);
         let empty = zlib(&[]);
         let pixel = zlib(&[0, 0, 0, 0]);
@@ -233,7 +180,7 @@ mod tests {
     #[test]
     fn method0_stored_bgra_becomes_rgba() {
         let mut bytes = header(2, 1, 0);
-        // BGRA: (10,20,30,255), (1,2,3,4)
+       
         bytes.extend_from_slice(&[10, 20, 30, 255, 1, 2, 3, 4]);
         let image = decode(&bytes).expect("decode");
         assert_eq!((image.width, image.height), (2, 1));
@@ -242,7 +189,7 @@ mod tests {
 
     #[test]
     fn method1_two_zlib_streams_concatenate_in_order() {
-        // 3×2 = 24 字节;第一段 1 行(12B),第二段 1 行(12B)。
+       
         let mut bytes = header(3, 2, 1);
         let row1 = [1u8, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255];
         let row2 = [11u8, 12, 13, 255, 14, 15, 16, 255, 17, 18, 19, 255];

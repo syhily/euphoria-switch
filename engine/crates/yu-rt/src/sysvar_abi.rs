@@ -1,62 +1,22 @@
-//! 系统变量 ABI 表(名字/类型/维数)与装载校验。
-//!
-//! # 为什么需要两条来源
-//!
-//! 商业发行版**不带编译器**:实测 <game-b> `data.ypf`(12,212 条目)里
-//! `ycd` / `yscom` 命中数为 **0**,但 7 张 `.ybn` 元数据表齐全。因此
-//! `YSCom.ycd` 只能作为**可选**来源,不能作为启动前提(A5 的"缺表拒启"
-//! 只适用于游戏必须自带的表)。
-//!
-//! 系统变量 id 空间是**编译器与引擎之间的 ABI**:编译产物里存的是 id
-//! (如 `_LC`=48、`_PINT`=53),所以 id↔语义在给定引擎版本内是固定的,
-//! 与具体游戏无关。实测证据:
-//!
-//! - 0.495 SDK `YSCom.ycd` 的系统变量段:548 项,`_TIME`=0、`_LC`=48;
-//! - 0.494 商业包 `ysv.ybn` 的前 548 条 `kind=1` 记录:`var_id` 恰为 0..547,
-//!   且 **(value_type, dims) 与上面的 ycd 逐项一致(548/548,0 差异)**。
-//!
-//! # 装载顺序
-//!
-//! 1. 工程带 `system/YSCom/YSCom.ycd` → 直接用它(开发工程/SDK);
-//! 2. 否则用 `data/sysvar-abi-<range>.tsv` 里的 ABI 表,按游戏自己
-//!    `ysv.ybn` 的**前缀指纹**选表(见 [`SysVarTable::select_for`]);
-//! 3. 前缀全部不符 → `table.version` Fatal,列出逐族失配原因。
-//!
-//! 表来源:`YU-RIS_Guide`(官方 SDK 全量归档)的 `YSCom.ycd`,每张表头
-//! 记录 `source_ycd_sha256` 与 `# covers` 版本区间。同一 sha 覆盖多个
-//! 版本时只保留一份(如 `f7380aba` 覆盖 0.481–0.493)。
-//!
-//! # 为什么按指纹选表,而不是按版本号
-//!
-//! 官方履历与 SDK 实测:系统变量表**在小版本里也会增长**(如 ver0.480/0.01
-//! 一次性追加 `_PINT/_PFLT/_PSTR/_PFLG 11..16` 等),插入后所有后续 id 平移;
-//! 官方不归档小版本 SDK。因此版本号不可用于选表,唯一可靠判据是游戏
-//! 自带 `ysv` 的 (id, type, dims) 前缀指纹。
-//!
-//! 前缀之后的追加项不影响已有 id 语义(官方 `switch` 的 `default` 分支
-//! 就是普通槽位),因此只校验前缀,不要求整表相等。
-//!
 use yu_log::Boundary;
 
 use crate::code;
 use crate::diag;
 use crate::tables::VarImage;
 
-/// 一条系统变量声明。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SysVarDecl {
     pub name: String,
-    /// 1=INT / 2=FLT / 3=STR。
+   
     pub value_type: u8,
     pub dims: Vec<u32>,
 }
 
-/// 表来源(进 trace/golden 头,可审计)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SysVarSource {
-    /// 工程自带编译器定义。
+   
     Ycd { path: String, sha256: String },
-    /// 引擎 ABI 数据表(内嵌,随 crate 分发)。
+   
     AbiProfile { name: &'static str, sha256: String },
 }
 
@@ -73,17 +33,16 @@ impl SysVarSource {
     }
 }
 
-/// 系统变量表(顺序即 id)。
 #[derive(Clone, Debug)]
 pub struct SysVarTable {
     pub decls: Vec<SysVarDecl>,
     pub source: SysVarSource,
-    /// 该表覆盖的引擎版本区间(来自表头 `# covers`;空 = 未标注)。
+   
     pub covers: String,
-    /// 派生表的来源:工程 `ysv` 系统变量前缀的规范化 SHA-256 指纹
-    /// (官方 ycd 表为 `None`)。
+   
+   
     pub source_ysv_sha256: Option<String>,
-    /// 派生说明(基线族 + 对齐统计;官方 ycd 表为 `None`)。
+   
     pub derivation: Option<String>,
 }
 
@@ -115,7 +74,6 @@ const ABI_TSV_0481: &str = include_str!("../data/sysvar-abi-0481-0493-f7380aba.t
 const ABI_TSV_0494: &str = include_str!("../data/sysvar-abi-0494-185f14aa.tsv");
 const ABI_TSV_0495: &str = include_str!("../data/sysvar-abi-0495-a626e40a.tsv");
 
-/// 结构对齐统计(派生 ABI 表用;进日志/诊断)。
 #[derive(Clone, Copy, Debug, Default)]
 struct AlignStats {
     matches: usize,
@@ -135,9 +93,6 @@ impl AlignStats {
     }
 }
 
-/// 工程 `ysv` 的系统变量前缀:从 id 0 起连续存在且 `ty != 0` 的 kind=1
-/// 记录。编译器把系统变量排在用户全局变量之前;第一个 `ty == 0`(仅声明
-/// 无初值)是用户变量区起点,不参与 ABI 对齐。
 fn project_prefix(vars: &VarImage) -> Vec<(u8, Vec<u32>)> {
     let mut by_id: std::collections::BTreeMap<u16, (u8, Vec<u32>)> = std::collections::BTreeMap::new();
     for rec in vars.records.iter().filter(|r| r.kind == 1) {
@@ -157,12 +112,6 @@ fn project_prefix(vars: &VarImage) -> Vec<(u8, Vec<u32>)> {
     out
 }
 
-/// Needleman-Wunsch 对齐 `(type,dims)` 序列。
-///
-/// 代价:精确匹配 0、同 type 改 dims 1、跨 type 5、插入/删除 2;
-/// 同代价时优先总位移最小
-/// (`|i-j|` 之和),从而把 0.263 这类"删除 32 个按钮数组但保留方向槽"
-/// 的块变化对齐到方向槽,而不是块尾的按钮槽。
 fn align_sysvars(
     seq: &[(u8, Vec<u32>)],
     base: &[SysVarDecl],
@@ -182,9 +131,9 @@ fn align_sysvars(
         dp[idx(i, 0)] = (i as u32 * GAP, 0);
         bt[idx(i, 0)] = 1;
     }
-    // 系统变量表从 id 0 开始:不允许"跳过基线开头"的对齐,否则
-    // 局部改型会把整段前缀平移到后面的同型槽位。工程侧在开头多一个
-    // 新槽仍可通过 `dp[i][0]` 的插入路径表达。
+   
+   
+   
     for j in 1..=m {
         dp[idx(0, j)] = (INF_COST, INF_SHIFT);
         bt[idx(0, j)] = 2;
@@ -194,9 +143,9 @@ fn align_sysvars(
         for j in 1..=m {
             let decl = &base[j - 1];
             let exact = *ty == decl.value_type && *dims == decl.dims;
-            // 同槽改型:同 type 不同 dims(如 `_DROPFILE`)代价 1;跨 type
-            // 更可能是"新槽插入 + 后续后移"。插入本身 2,还会让固定基线
-            // 前缀多一个删除(+2),所以跨 type 同槽代价取 5,让插入优先。
+           
+           
+           
             let change = if exact {
                 0
             } else if *ty == decl.value_type {
@@ -261,7 +210,7 @@ fn align_sysvars(
 }
 
 impl SysVarTable {
-    /// 从工程 `YSCom.ycd` 的解析结果构造。
+   
     pub fn from_ycd(
         ycd: &crate::ycd::YcdTable,
         path: impl Into<String>,
@@ -287,20 +236,20 @@ impl SysVarTable {
         }
     }
 
-    /// 内嵌 0.495 引擎 ABI 数据表(兼容入口;装载路径用
-    /// [`Self::select_for`] 按指纹选族)。
+   
+   
     pub fn builtin_abi() -> Self {
         Self::from_tsv(ABI_TSV_0495, "sysvar-abi-0495.tsv")
     }
 
-    /// 已知 ABI 族(选择优先级:**新→旧**)。
-    ///
-    /// 新表在前:若某 5xx 构建只在 548 前缀之后追加变量,其指纹会同时
-    /// 通过 0495 族(只看 `var_id < 表长` 的镜像),应当归入 0495。
-    /// 表由 `data/sysvar-abi-<ver>[-<sha8>].tsv` 提供,全部来自
-    /// `YU-RIS_Guide` 全量 SDK 的 `YSCom.ycd`。没有官方 ycd 的商业构建
-    /// **不另建表**:`select_for` 用工程 `ysv` 与这些官方族做结构对齐,
-    /// 派生 names/type/dims,见 [`Self::select_for`] 与 DIV-RT-017 §6。
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn known_profiles() -> Vec<Self> {
         vec![
             Self::from_tsv(ABI_TSV_0495, "sysvar-abi-0495-a626e40a.tsv"),
@@ -333,26 +282,26 @@ impl SysVarTable {
         ]
     }
 
-    /// **按游戏自带 `ysv.ybn` 的指纹选族**(数据驱动,不特化版本)。
-    ///
-    /// 三级裁决:
-    ///
-    /// 1. 已有 ABI 族前缀逐项全等 → 直接采用(可能带尾部追加项);
-    /// 2. 没有全等表时,把工程 `ysv` 的系统变量前缀与每个已知 ABI 族做
-    ///    **结构对齐**(匹配 `(type,dims)`,允许插入/删除/同槽改型),
-    ///    取"版本距离最近且结构成立"的唯一候选,派生出该构建的表;
-    /// 3. 结构对齐不成立 → `table.version` Fatal,列出逐族原因。
-    ///
-    /// 第 2 级是通用回退:商业构建的 ABI 可能在同一系列内插入/删除少量
-    /// 系统变量(实测 0.263/0.290),不要求逐项全等,但要求对齐结果唯一、
-    /// 同槽改型数不超过 4 个;名字继承最近官方族的语义槽位,新增槽位用
-    /// `_SYSVAR_<id>`,不猜语义。见 DIV-RT-017 §6。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn select_for(vars: &VarImage) -> Result<Self, yu_log::Diag> {
         let profiles = Self::known_profiles();
         let prefix_len = project_prefix(vars).len();
         let mut failures = Vec::new();
 
-        // 1. 前缀全等。
+       
         let mut exact = Vec::new();
         for table in &profiles {
             match table.verify_against_ysvr(vars) {
@@ -373,8 +322,8 @@ impl SysVarTable {
             return Ok(table);
         }
 
-        // 2. 结构对齐派生。评分 = (版本距离, 主代价, 位移代价);距离相同
-        // 且代价相同视为不唯一,拒绝。
+       
+       
         let mut derived: Vec<(u32, u32, u64, usize, Self)> = Vec::new();
         for (idx, base) in profiles.iter().enumerate() {
             match Self::derive_from(base, vars) {
@@ -406,7 +355,7 @@ impl SysVarTable {
             ));
         }
 
-        // 3. 旧版"极少数缺项"兜底(仅 wrong==0 且唯一最接近)。
+       
         let mut partial: Vec<(usize, Self)> = Vec::new();
         for table in &profiles {
             let (wrong, missing) = table.diff_counts(vars);
@@ -423,7 +372,7 @@ impl SysVarTable {
             }
         }
 
-        // 4. 失败闭合。
+       
         Err(diag::fatal(
             code::table::VERSION,
             Boundary::Table,
@@ -435,14 +384,14 @@ impl SysVarTable {
         .at_table("ysv.ybn"))
     }
 
-    /// 给“`_PROJECT_PATH` 与 `_SYSTEM_VERSION` 之间的插入槽”按官方槽位命名。
-    ///
-    /// 证据:官方 0.450/0.455/0.460 全系在这两个锚点之间按
-    /// `_SAVE_PATH → _APPDATA_PATH → _PERSONAL_PATH` 顺序排列;0.290
-    /// 商业构建在这两个锚点之间插入了 1 个 STR,存档脚本直接读它
-    /// (`es_saveload.yst` 的 `Scene_SAVE` / `Scene_QLOAD`)。按
-    /// **锚点 + 类型 + 数量**继承官方名字,不做版本号判断;形状不符
-    /// (中间还有已映射槽、非 STR、超过 3 个)就不命名,保留占位符。
+   
+   
+   
+   
+   
+   
+   
+   
     fn name_path_insertions(decls: &mut [SysVarDecl]) {
         let Some(project) = decls.iter().position(|d| d.name == "_PROJECT_PATH") else {
             return;
@@ -461,7 +410,7 @@ impl SysVarTable {
         let inserted: Vec<usize> = (project + 1..version)
             .filter(|&i| decls[i].name.starts_with("_SYSVAR_"))
             .collect();
-        // 中间必须全部是占位插入槽;有任何继承名说明不是连续插入块。
+       
         if inserted.len() != version - project - 1 || inserted.len() > 3 {
             return;
         }
@@ -473,24 +422,24 @@ impl SysVarTable {
         }
     }
 
-    /// 把工程 `ysv` 的系统变量前缀与一个官方 ABI 族做结构对齐,派生该
-    /// 构建的表。
-    ///
-    /// 前缀 = 从 id 0 起连续存在且 `ty != 0` 的 `kind=1` 记录;第一个
-    /// `ty == 0` 是用户全局变量区的起点(编译器把系统变量排在前面)。
+   
+   
+   
+   
+   
     fn derive_from(base: &Self, vars: &VarImage) -> Option<(Self, AlignStats)> {
         let seq = project_prefix(vars);
         if seq.is_empty() {
             return None;
         }
-        // 只对齐工程前缀附近的基线前缀:基线尾部未在工程声明,不是
-        // "删除";保留 +64 余量给少量尾部插入。
+       
+       
         let limit = (seq.len() + 64).min(base.decls.len());
         let (mapping, stats) = align_sysvars(&seq, &base.decls[..limit]);
-        // 同槽改型只允许极少数(如 `_DROPFILE` 维数变化);超过 4 个说明
-        // 对齐到了错误的族。
-        // 同槽改型只允许极少数(如 `_DROPFILE` 维数变化);插入/删除
-        // 是块级差异(32 个按钮数组、尾部未声明),不按比例拒绝。
+       
+       
+       
+       
         if stats.substitutions > 4 {
             return None;
         }
@@ -526,14 +475,14 @@ impl SysVarTable {
                 stats.summary()
             )),
         };
-        // 派生表必须自洽:用它自己的 ysv 前缀再验一次。
+       
         if table.verify_against_ysvr(vars).is_err() {
             return None;
         }
         Some((table, stats))
     }
 
-    /// 该表声明的覆盖区间是否包含给定引擎版本(`# covers` 形如 `0481-0493`)。
+   
     #[must_use]
     pub fn covers_version(&self, version: u32) -> bool {
         let Some(rest) = self.covers.split_once('-') else {
@@ -546,7 +495,7 @@ impl SysVarTable {
         }
     }
 
-    /// 工程版本到本表覆盖区间的距离(0 = 区间内;区间外取最近端点距离)。
+   
     fn version_distance(&self, version: u32) -> u32 {
         if self.covers.is_empty() {
             return u32::MAX / 4;
@@ -569,7 +518,7 @@ impl SysVarTable {
         }
     }
 
-    /// (类型/维数不符项数, 缺失项数)。选族降级只允许 `wrong == 0`。
+   
     #[must_use]
     pub fn diff_counts(&self, vars: &VarImage) -> (usize, usize) {
         let mut wrong = 0usize;
@@ -589,7 +538,7 @@ impl SysVarTable {
         (wrong, missing)
     }
 
-    /// 本表中在 ysv 里**没有 kind=1 镜像**的 id 数(选族排序用)。
+   
     #[must_use]
     pub fn missing_ids(&self, vars: &VarImage) -> Vec<u32> {
         let present: std::collections::BTreeSet<u32> = vars
@@ -603,7 +552,7 @@ impl SysVarTable {
             .collect()
     }
 
-    /// 面向日志的描述:表名 + 覆盖区间 + 实际校验结果。
+   
     #[must_use]
     pub fn describe(&self) -> String {
         let base = if let Some(ysv_sha) = &self.source_ysv_sha256 {
@@ -627,7 +576,7 @@ impl SysVarTable {
         }
     }
 
-    /// 表名(诊断用)。
+   
     pub fn source_name(&self) -> &str {
         match &self.source {
             SysVarSource::Ycd { .. } => "project YSCom.ycd",
@@ -635,8 +584,8 @@ impl SysVarTable {
         }
     }
 
-    /// 解析一份内嵌 TSV(`# source_ycd_sha256` + `id/name/type/dims` 行)。
-    /// 从 TSV 文本构造(测试/外部表装载用;`name` 进诊断)。
+   
+   
     pub fn from_tsv_text(text: &str, name: &'static str) -> Self {
         Self::from_tsv(text, name)
     }
@@ -666,10 +615,12 @@ impl SysVarTable {
             let Some(_id) = parts.next() else { continue };
             let Some(name) = parts.next() else { continue };
             let Some(ty) = parts.next() else { continue };
-            let dims = parts.next().unwrap_or(""); // 缺省:无 dims 列 = 标量
+            let dims = parts.next().unwrap_or("");
+
             decls.push(SysVarDecl {
                 name: name.to_string(),
-                value_type: ty.parse().unwrap_or(0), // 缺省:非法类型视为 0(仅声明)
+                value_type: ty.parse().unwrap_or(0),
+
                 dims: if dims.trim().is_empty() {
                     Vec::new()
                 } else {
@@ -680,13 +631,14 @@ impl SysVarTable {
             });
         }
         if covers.is_empty() {
-            // 兼容旧表:从文件名 `sysvar-abi-<range>[-<sha8>].tsv` 推。
-            // 缺省:文件名不含版本号时留空(日志只显示 sha)。
+           
+           
             covers = name
                 .strip_prefix("sysvar-abi-")
                 .and_then(|r| r.strip_suffix(".tsv"))
                 .map(|r| r.split('-').next().unwrap_or(r).to_string())
-                .unwrap_or_default(); // 缺省:非标准表名
+                .unwrap_or_default();
+
         }
         Self {
             decls,
@@ -716,15 +668,15 @@ impl SysVarTable {
         self.decls.is_empty()
     }
 
-    /// 用工程自己的 `ysv.ybn` 校验本表。
-    ///
-    /// 判据只看 `var_id < 表长` 的 `kind==1` 镜像,并且**逐项相等**。
-    /// 表外(`var_id >= 表长`)的 kind=1 记录不参与校验:官方在 0.480 之后
-    /// 多次**尾部追加**系统变量,v555 等商业构建也常如此(旁线实证
-    /// `@_SCREEN_SIZE_X`=115、`@_KEY_A`=167 与 0495 一致)。尾部追加不影响
-    /// 已有 id 的语义,所以不构成失配。
-    ///
-    /// 任何**前缀**不符都说明表选错了版本 ⇒ 返回 `Err`。
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn verify_against_ysvr(&self, vars: &VarImage) -> Result<(), yu_log::Diag> {
         let mut seen = vec![false; self.len()];
         for rec in vars.records.iter().filter(|r| r.kind == 1) {
@@ -750,10 +702,10 @@ impl SysVarTable {
         Ok(())
     }
 
-    /// 表外追加项(ids `>= 表长` 的 kind=1 记录数)。
-    ///
-    /// 非零表示该构建在已知表之后追加了系统变量:前缀语义仍可用,追加项的
-    /// 名字未知(按普通槽位处理),启动日志必须显式列出。
+   
+   
+   
+   
     #[must_use]
     pub fn appended_ids(&self, vars: &VarImage) -> Vec<u32> {
         let mut out: Vec<u32> = vars
@@ -778,7 +730,7 @@ fn mismatch(detail: String) -> yu_log::Diag {
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    // 零依赖 SHA-256(表装载诊断用;不是安全用途)。
+   
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -874,7 +826,7 @@ mod tests {
         assert!(matches!(t.source, SysVarSource::AbiProfile { .. }));
     }
 
-    /// 用某 ABI 族自身生成"游戏 ysv 指纹"(kind=1,var_id=id,type/dims 同表)。
+   
     fn image_from(table: &SysVarTable) -> VarImage {
         let records = table
             .decls
@@ -896,7 +848,7 @@ mod tests {
         }
     }
 
-    /// 四个已知族的指纹各自选中自己(顺序无歧义)。
+   
     #[test]
     fn fingerprint_selects_each_known_family() {
         let profiles = SysVarTable::known_profiles();
@@ -905,7 +857,7 @@ mod tests {
             let vars = image_from(p);
             let sel = SysVarTable::select_for(&vars)
                 .unwrap_or_else(|e| panic!("the {} fingerprint should self-select: {e}", p.source_name()));
-            // 多张 ycd 可能内容相同(如 0450/0451),指纹只能保证选到**等价**族。
+           
             assert_eq!(
                 sel.decls
                     .iter()
@@ -922,11 +874,11 @@ mod tests {
         }
     }
 
-    /// 任一项失配(改一个维数)⇒ 全部族拒绝,错误列出逐族原因。
+   
     #[test]
     fn fingerprint_rejects_unknown_and_lists_reasons() {
         let mut vars = image_from(&SysVarTable::builtin_abi());
-        // 同槽改型 1 项可派生;10 项以上说明不是同一族,必须拒绝。
+       
         for rec in vars.records.iter_mut().take(10) {
             rec.dims = vec![99];
         }
@@ -941,7 +893,7 @@ mod tests {
         }
     }
 
-    /// 同内容多表(0494/0495)按游戏 `ysv` 版本号挑最贴切的一张。
+   
     #[test]
     fn identical_tables_prefer_matching_version() {
         let base = SysVarTable::builtin_abi();
@@ -954,8 +906,8 @@ mod tests {
         assert_eq!(sel.source_name(), "sysvar-abi-0495-a626e40a.tsv");
     }
 
-    /// 单槽改型(如 `_DROPFILE` 维数变化)走结构派生:保留同槽名字,
-    /// 类型/维数以工程 ysv 为准;不把整表判错。
+   
+   
     #[test]
     fn single_slot_shape_change_is_derived() {
         let base = SysVarTable::builtin_abi();
@@ -967,9 +919,9 @@ mod tests {
         assert!(sel.derivation.is_some(), "a derived table must record its baseline/stats");
     }
 
-    /// 0.290 商业构建:Beta 3 的 0.292 表在 id 52 前多一个普通字符串槽,
-    /// 后续系统变量整体后移。结构对齐必须把 `_SYSTEM_VERSION` 放到 53,
-    /// 新增槽位用 `_SYSVAR_0052`,不按版本号硬编码。
+   
+   
+   
     #[test]
     fn beta3_commercial_insertion_is_derived() {
         let base = SysVarTable::from_tsv(ABI_TSV_0292, "sysvar-abi-0292-e7016b1e.tsv");
@@ -996,9 +948,9 @@ mod tests {
         assert!(sel.derivation.as_deref().is_some_and(|d| d.contains("0292")));
     }
 
-    /// 0.263 商业构建:Beta 2 的 0.255 表删掉 32 个 `_PAD_BUTTONn` 与
-    /// 32 个 `_PADNUM_BUTTONn`,保留方向槽 + 合并槽。对齐必须落在方向槽
-    /// (`_PAD_UP..RIGHT`),而不是块尾的 `_PAD_BUTTON29..32`。
+   
+   
+   
     #[test]
     fn beta2_commercial_block_removal_is_derived() {
         let base = SysVarTable::from_tsv(ABI_TSV_0255, "sysvar-abi-0255-81a05c0c.tsv");
@@ -1039,8 +991,8 @@ mod tests {
         }
     }
 
-    /// v555 形态(Likely):548 前缀 + 尾部追加项 ⇒ 仍归 0495 族
-    /// (校验只看 `var_id < 表长` 的镜像,追加项不影响)。
+   
+   
     #[test]
     fn trailing_extra_records_keep_newest_family() {
         let mut vars = image_from(&SysVarTable::builtin_abi());

@@ -1,25 +1,3 @@
-//! UniversalInjectorFramework(UIF)数据层适配。
-//!
-//! **识别特征**(不按游戏名):
-//! - 从工程根向上查找 `uif_config.json`(优先)或 `uif_config.dat`;
-//! - `.dat` 是 UIF 的 BSON 导出格式,字节先逐字节 XOR 0xFF;
-//! - 顶层含 UIF 已知 feature 键(`injector` / `character_substitution` /
-//!   `text_processor` / `font_manager` / `window_manager` …)。
-//!
-//! 支持 UIF 对**数据/渲染**的影响,不执行代理 DLL 注入:
-//! - `character_substitution` 与 `text_processor.rules[replace_chars]` → 逐字映射;
-//! - `replace_full_string` / `replace_substring` / `overwrite` → 整串规则;
-//! - `tunnel_decoder` / `text_processor.use_tunnel_decoder` → SJIS 隧道表;
-//! - `font_manager.resource_files` + `spoof_creation` → 补丁字体(可强制);
-//! - `window_manager.overwrite_title` → 窗口标题。
-//!
-//! 明确识别但不在数据层模拟的 feature:`file_monitor`(文件重定向)、
-//! `memory_patcher`(进程内存补丁)、`custom_feature`(自定义 DLL)、
-//! `locale_emulator`(系统区域设置)。这些会在日志里显式告警。
-//! `replace_regex` 也需要正则引擎,当前显式跳过。
-//!
-//! UIF README: <https://github.com/AtomCrafty/UniversalInjectorFramework>
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -30,7 +8,6 @@ use crate::patch::PatchFont;
 use crate::project::Project;
 use crate::Failure;
 
-/// UIF 顶层 feature 键(injector.cpp 的 initialize_feature 列表)。
 const UIF_KEYS: &[&str] = &[
     "injector",
     "allocate_console",
@@ -47,7 +24,6 @@ const UIF_KEYS: &[&str] = &[
     "tunnel_decoder",
 ];
 
-/// 文本绘制/测量 API(渲染 sink,小写)。
 const RENDER_APIS: &[&str] = &[
     "isdbcsleadbyte",
     "isdbcsleadbyteex",
@@ -74,7 +50,6 @@ const RENDER_APIS: &[&str] = &[
     "tabbedtextoutw",
 ];
 
-/// 宿主 UI(对话框/菜单/窗口标题)API(UI sink,小写)。
 const UI_APIS: &[&str] = &[
     "appendmenua",
     "appendmenuw",
@@ -102,7 +77,6 @@ const UI_APIS: &[&str] = &[
     "settext",
 ];
 
-/// UIF `default_api_sets`(text_processor.hooks.cpp)。
 const DEFAULT_API_SETS: &[(&str, &[&str])] = &[
     ("getglyphoutline", &["getglyphoutlinea", "getglyphoutlinew"]),
     (
@@ -135,26 +109,25 @@ const DEFAULT_API_SETS: &[(&str, &[&str])] = &[
         "messageboxindirect",
         &["messageboxindirecta", "messageboxindirectw"],
     ),
-    // 源码里 @MSG 只包含窗口创建/SetText 两条消息。
+   
     ("msg", &["nccreate", "settext"]),
 ];
 
-/// 解析后的 UIF 配置。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UifProfile {
-    /// 渲染文本的规则(按配置顺序;含 ReplaceChars 与整串规则)。
+   
     pub render: TextTransform,
-    /// 宿主 UI(标题/对话框/菜单)的规则。
+   
     pub ui: TextTransform,
-    /// 字体管理器选中的补丁字体。
+   
     pub font: Option<PatchFont>,
-    /// `window_manager.overwrite_title`。
+   
     pub window_title: Option<String>,
-    /// UIF 的 SJIS 隧道表。
+   
     pub tunnel: Option<TunnelTable>,
-    /// `text_processor.conversion_codepage`(默认 932)。
+   
     pub conversion_codepage: u32,
-    /// 识别/解析证据。
+   
     pub evidence: Vec<String>,
 }
 
@@ -174,7 +147,7 @@ impl UifProfile {
         )
     }
 
-    /// 对宿主 UI 字符串应用 UIF 规则。
+   
     #[must_use]
     pub fn apply_ui(&self, text: &str) -> String {
         if self.ui.is_empty() {
@@ -185,7 +158,6 @@ impl UifProfile {
     }
 }
 
-/// 检测并解析 UIF 配置。`None` = 没有 UIF 特征。
 pub fn detect(project: &Project) -> Result<Option<UifProfile>, Failure> {
     let root = project.root();
     let Some((path, value)) = load_config(root)? else {
@@ -194,7 +166,6 @@ pub fn detect(project: &Project) -> Result<Option<UifProfile>, Failure> {
     parse_profile(&path, root, &value)
 }
 
-/// 从工程根向上找配置(UIF 的 proxy DLL 也从自身目录向上找)。
 fn load_config(root: &Path) -> Result<Option<(PathBuf, Value)>, Failure> {
     let mut dir = Some(root);
     while let Some(current) = dir {
@@ -202,8 +173,8 @@ fn load_config(root: &Path) -> Result<Option<(PathBuf, Value)>, Failure> {
         if json_path.is_file() {
             let text = std::fs::read_to_string(&json_path)
                 .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", json_path.display())))?;
-            // UIF 用 nlohmann `ignore_comments=true` 解析,且常见 UTF-8 BOM;
-            // 内核的 JSON 解析器是严格模式,先去掉 BOM 与注释再交给它。
+           
+           
             let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
             let text = strip_json_comments(text);
             let value = json::parse(&text)
@@ -223,7 +194,6 @@ fn load_config(root: &Path) -> Result<Option<(PathBuf, Value)>, Failure> {
     Ok(None)
 }
 
-/// 去掉 JSON 的 `//` 行注释与 `/* */` 块注释;字符串内的 `//` 原样保留。
 fn strip_json_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -260,7 +230,7 @@ fn strip_json_comments(text: &str) -> String {
                 }
                 Some('*') => {
                     chars.next();
-                    // 块注释替换成一个空格,避免把相邻 token 粘在一起。
+                   
                     out.push(' ');
                     let mut prev = '\0';
                     for next in chars.by_ref() {
@@ -308,7 +278,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
     let mut render = TextTransform::default();
     let mut ui = TextTransform::default();
 
-    // 0) text_processor 的 API 掩码(自定义 api_sets 优先于默认名)。
+   
     let text_processor = object.get("text_processor").filter(|s| enabled(s));
     let custom_sets = text_processor
         .map(|tp| parse_custom_api_sets(tp, &mut evidence))
@@ -318,8 +288,8 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         .map(|v| parse_api_mask(Some(v), &custom_sets, &mut evidence))
         .unwrap_or(ApiMask::All);
 
-    // 1) 旧版 character_substitution:只 hook TextOut/GetGlyphOutline,
-    //    在 UIF 初始化顺序里先于 text_processor 执行。
+   
+   
     if let Some(section) = object.get("character_substitution") {
         if enabled(section) {
             if let Some(map) = char_map_lenient(
@@ -333,7 +303,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         }
     }
 
-    // 2) text_processor:规则按配置顺序落到 render/ui 两条 sink。
+   
     let mut conversion_codepage = 932u32;
     let mut use_tunnel = false;
     let mut tunnel_mapping: Option<String> = None;
@@ -451,8 +421,8 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         ));
     }
 
-    // 3) SJIS 隧道:新版 text_processor.tunnel_mapping 优先,旧版顶层
-    //    tunnel_decoder 次之。
+   
+   
     let tunnel = if use_tunnel {
         tunnel_mapping
             .as_deref()
@@ -477,10 +447,10 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         }
     }
 
-    // 4) font_manager:资源字体 + spoof_creation。
+   
     let font = parse_font_manager(root, object.get("font_manager"), &mut evidence)?;
 
-    // 5) window_manager.overwrite_title。
+   
     let window_title = object
         .get("window_manager")
         .filter(|section| enabled(section))
@@ -492,7 +462,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         evidence.push(format!("uif: window_manager title={title}"));
     }
 
-    // 6) 识别但不在数据层模拟的 feature:显式告警,不静默。
+   
     warn_unsupported_features(object, &mut evidence);
 
     Ok(Some(UifProfile {
@@ -668,7 +638,6 @@ fn parse_font_manager(
     }))
 }
 
-/// `override_face` 有指定时,优先选 family 名匹配的资源字体。
 fn pick_font_for_face(files: &[PathBuf], face: Option<&str>) -> Option<usize> {
     let face = face?.to_ascii_lowercase();
     for (index, path) in files.iter().enumerate() {
@@ -830,11 +799,6 @@ fn resolve_relative(root: &Path, rel: &str) -> PathBuf {
     }
 }
 
-/// 按 UIF 的“取较短长度”语义构造映射。
-///
-/// 重复 source 字当前按后者覆盖(UIF 旧 `character_substitution` 的
-/// `std::map` 同);`text_processor.replace_chars` 是首匹配,只有映射表
-/// 内出现重复 source 字时才会与这里不同。
 fn char_map_lenient(source: Option<&str>, target: Option<&str>, context: &str) -> Option<CharMap> {
     let (Some(source), Some(target)) = (source, target) else {
         return None;
@@ -904,11 +868,6 @@ fn tunnel_from_mapping(mapping: &str) -> Result<TunnelTable, Failure> {
     TunnelTable::from_bytes(&bytes)
         .map_err(|d| Failure::runtime(format!("invalid UIF tunnel_mapping: {d}")))
 }
-
-// ── uif_config.dat(BSON)──────────────────────────────────────────────────
-//
-// nlohmann::json::from_bson 的常见子集:document/array/string/int32/int64/
-// double/bool/null。UIF 的导出先对整份 BSON 逐字节 XOR 0xFF(config.cpp)。
 
 fn parse_bson(raw: &[u8]) -> Result<Value, String> {
     let mut bytes = raw.to_vec();
@@ -996,7 +955,7 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
                 return Err("invalid BSON binary length".to_string());
             }
             let next = at + 4 + 1 + length as usize;
-            // UIF 配置不使用 binary;保留成占位字符串,避免整份配置失败。
+           
             Ok((Value::String(format!("<binary {length} bytes>")), next))
         }
         0x06 | 0x0A | 0x7F | 0xFF => Ok((Value::Null, at)),

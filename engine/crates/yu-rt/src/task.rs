@@ -1,42 +1,3 @@
-//! 任务调度器:单一扁平任务链 + 逻辑帧泵 + TASK 续帧标志。
-//!
-//! # 语义三层出处
-//!
-//! ①**手册**
-//! - `basic/task.html`:「タスク生成の場合は、指定したラベル位置から始まる
-//!   タスク(新たな制御の流れ)を生成します。タスクを生成すると、その瞬間から
-//!   タスクが動作し始めます。RETURN 命令に到達すると、タスクは自動的に消滅します。
-//!   ※(GOSUB でネストしている場合は別です。GOSUB のネストが無い状態で
-//!   RETURN に到達すると消滅します)」——本文件的 `Finish` 判据即此。
-//! - `control/task.html`:「タスクＩＤを指定しなかった場合、この命令を実行した
-//!   自身のタスクが対象になります」;`Z` = 実行優先度(省略 = 1)。
-//! - `control/wait.html`:`TIME`=ミリ秒 / `FRAME`=フレーム。
-//!
-//! ②**真实脚本**:ERIS 137 个 YSTB 中 `TASK` 10 次、`TASKEND` 2 次、
-//! `WAIT` 95 次(其中 `FRAME` 81 / `TIME` 14);`GOSUB` 10,215 次 ——
-//! 这说明帧调度主要由主循环 + `WAIT[FRAME=1]` 驱动(见 `es_ERIS.yst`)。
-//!
-//! ③**引擎取证**(REA 直接反编译 0.495 `yu-ris.exe` sha256 `4f5eefa3…`):
-//! - `FUN_00404398`:逐任务取 `task+0x20` 的 pc,**取指后先自增**,再调
-//!   `task+0x24` 分派表里的处理体;
-//! - 处理体返回值 **0 = 继续,非 0 = 本任务本帧让出**
-//!   (`0x4044de: MOV [0x801520], AL`,循环条件 `DAT_00801520 == 0`);
-//! - 让出标志另有 `task+9`:`0x40442e CMP byte [ESI+9],0; JNZ next_task`;
-//!   `RETURNCODE` 处理体 `0x44c451` 置 1 并返回 -1(文本行尾 = 让出点);
-//! - 门控字段 `task+0x18`(帧倒计时)、`task+0x1c`(与时钟比较的期限);
-//! - 任务链表为**按优先级降序的有序链表**:插入函数 `FUN_004613c0` 以
-//!   `+0x28/+0x2c` 组成 64 位键做 `jl` 前插,相等时插在既有节点之后
-//!   (创建序 = 同 Z 的次序);启动时 SYSTEM 任务以 `+0x28 = 0x64` 插入
-//!   (`FUN_004621d0` @0x4623f4)。
-//! - `TASK` 处理器置续帧标志(`DAT_00801944`):一次 vsync 内连跑逻辑帧。
-//!
-//! # 工程形态
-//!
-//! 参考 `<repo-old>/crates/yuris-vm/src/task.rs`(用户授权的算法采用):
-//! 单一扁平链、链长入口快照、每逻辑帧每任务最多一步、泵到让出无预算、
-//! `TASK` upsert(同 ID 重配置)。**语义结论仍以上面三层为准**;旧线里
-//! 「逻辑帧与上屏解耦」「命令泵无预算」两条与手册/引擎证据一致,已采纳。
-
 use std::collections::BTreeMap;
 
 use yu_log::Boundary;
@@ -44,100 +5,90 @@ use yu_log::Boundary;
 use crate::code;
 use crate::diag;
 
-/// 任务名上限(引擎任务 ID 是 CP932 字节串;这里保留原始字节转换后的文本)。
 pub type TaskId = String;
 
-/// 引擎任务记录的可观测投影。
-///
-/// 泵执行期间调度器由 `Vm::tick` 以 `mem::take` 借出,处理器**不能**直接读
-/// `Scheduler`;所以每步之前把该投影同步给执行器,`TASKINFO` 读它
-/// (对应引擎从任务链表取记录:REA `0x4523fc` 的 `TASKINFO`)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TaskView {
     pub id: TaskId,
     pub script_id: u32,
     pub pc: u32,
-    /// 引擎 `task+0x14`(`E`):调度闸门的第一个字节。
+   
     pub enabled: bool,
-    /// 引擎 `task+0x15`(`A`):调度闸门的第二个字节;调度器按
-    /// `A & E != 0` 步进(REA `0x4043dc..0x4043e6`)。`TASKINFO[A]` 读它。
+   
+   
     pub active: bool,
     pub priority: i64,
     pub finished: bool,
     pub main: bool,
 }
 
-/// 一条命令的执行结果(引擎处理体返回值语义,§3.2b)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepOutcome {
-    /// 返回 0:继续泵下一条。
+   
     Continue,
-    /// 返回非零:本任务本帧让出。
+   
     Yield,
-    /// 文本行尾让出(`RETURNCODE`):置 `task+9`,直到推进输入出现才恢复
-    /// (REA 0x44c451 / 0x4046fc)。与 [`StepOutcome::Yield`] 的区别是恢复
-    /// 条件不同(输入推进 vs `+0x18`/`+0x1c` 计时)。
+   
+   
+   
     TextYield,
-    /// 任务体走到基帧 RETURN:任务结束(手册 `basic/task.html`)。
+   
     Finish,
-    /// `END`:全程序退出(手册 `control/end.html`;REA 0x441334)。
-    ///
-    /// 官方处理体只把 `RESTART` 的低 8 位写入全局 restart 字节、把全局退出
-    /// 字节置 1(0.495 `[0x80152c]` / `[0x80186c]`);主循环据此停帧泵,
-    /// 宿主层再 `WM_CLOSE`。因此它**不是**「结束当前任务」,调度器收到后
-    /// 必须停掉整条任务链,而不是只把执行者标 finished。
+   
+   
+   
+   
+   
+   
     ExitProgram {
-        /// `RESTART` 低 8 位非 0(官方 `mov [restart], al` + 字节判零)。
+       
         restart: bool,
     },
 }
 
-/// 一次全程序退出请求(官方 `END` 的内核投影)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProgramExit {
-    /// 官方进程收尾时以 `CreateProcessA` 重启自身(REA 0x403e78)。
-    /// 内核只暴露标志;是否重启由宿主决定。
+   
+   
     pub restart: bool,
 }
 
-/// 处理器产生的调度副作用(引擎:TASK/TASKEND 处理器直接写全局)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
-    /// `TASK` → 置续帧标志(§3.2b `0x450c55`:写 `0x801944`),本 vsync 内再跑一个逻辑帧。
+   
     RequestExtraFrame,
-    /// `TASK` 建任务/重配置(同 ID upsert,手册「タスクIDを指定しなかった場合…」)。
+   
     SpawnTask(TaskSeed),
-    /// `TASK[E=0/1]`:只改启用位。
+   
     SetEnabled(TaskId, bool),
-    /// `TASK[A=0/1]`:只改 A 字节(引擎 `task+0x15`;与 `E` 按位与后决定步进)。
+   
     SetActive(TaskId, bool),
-    /// `TASKEND[ID]`:按 ID 结束。目标不是当前任务时由调度器立即摘链
-    /// (`0x452364` 链表摘除)并回调执行器丢弃执行位。
+   
+   
     FinishTask(TaskId),
 }
 
-/// 新任务种子。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskSeed {
-    /// 任务 ID(脚本 `ID` 槽;缺省 = 执行者自身,见手册)。
+   
     pub id: TaskId,
-    /// 入口脚本号。
+   
     pub script_id: u32,
-    /// 入口组号。
+   
     pub pc: u32,
-    /// `E` 槽:0 = 不参与调度(默认 1;引擎 `task+0x14`)。
+   
     pub enabled: bool,
-    /// `A` 槽:0 = 不参与调度(默认 1;引擎 `task+0x15`)。
-    ///
-    /// 手册 `control/task.html` **无 A 页**;语义来自引擎调度器
-    /// (0.495 `0x4043dc..0x4043e6`、v494 `0x4043cc..` 同型):
-    /// `movsx E; movsx A; test A, E; je 跳过` —— 两个字节按位与非零才步进。
-    /// `TASK` 处理体 `0x450bbf..0x450bd1` 按参数写 `task+0x15`;
-    /// 构造器 `0x465630/0x465633` 默认 E=A=1。
+   
+   
+   
+   
+   
+   
+   
     pub active: bool,
-    /// 优先级 `Z`(手册:省略 = 1;仅生成时有效)。
+   
     pub priority: i64,
-    /// 是否主线(启动链建的系统任务,不是 `TASK` 产物)。
+   
     pub main: bool,
 }
 
@@ -148,56 +99,46 @@ impl TaskSeed {
             script_id,
             pc,
             enabled: true,
-            // 引擎任务构造器 `0x465630/0x465633` 对新建任务同时写 E=A=1;
-            // `TASK` 处理体只在参数存在时覆盖(`0x450bb1/0x450bbf`)。
+           
+           
             active: true,
-            // 手册 `basic/task.html`:「起動時に自動的に生成されるシステムタスクは
-            // デフォルトで「100」」;REA `FUN_004621d0` @0x4623f4 以 `+0x28 = 0x64`
-            // 插入 SYSTEM 任务,实证同一结论。
+           
+           
+           
             priority: 100,
             main: true,
         }
     }
 }
 
-/// 主线(系统)任务的脚本可见 ID。
-///
-/// 手册 `basic/task.html`:「起動時に生成されるタスクをシステムタスクと呼び、
-/// 「SYSTEM」というIDが名づけられています」。引擎启动链 `FUN_00465384`
-/// (`0x4652f0: MOV EDX, 0x807b00` = "SYSTEM")按该名字建任务,后续
-/// `TASK[ID="SYSTEM" …]`/`TASKINFO[ID="SYSTEM" …]` 都按同一张名字表命中。
-/// 因此内核的链内 ID 直接用 `SYSTEM`——脚本可见标识与内部标识必须是同一个,
-/// 否则两套行为(任务书 E R1)。
 pub const MAIN_TASK_ID: &str = "SYSTEM";
 
-/// 任务节点(引擎任务记录字段:`+0x18` 帧倒计时 / `+0x1c` 时钟期限 /
-/// `+0x20` pc / `+0x3c` 脚本号)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskNode {
     pub id: TaskId,
     pub main: bool,
     pub script_id: u32,
     pub pc: u32,
-    /// `+0x18`:FRAME 型等待计数,每逻辑帧访问时递减。
+   
     pub wait_frames: u32,
-    /// `+0x1c`:TIME 型绝对期限(毫秒,注入时钟;回绕语义同 u32)。
+   
     pub deadline_ms: Option<u32>,
-    /// `+0x14`(`E`):调度闸门第一个字节。
+   
     pub enabled: bool,
-    /// `+0x15`(`A`):调度闸门第二个字节;调度器按 `A & E != 0` 步进。
+   
     pub active: bool,
-    /// `Z`:优先级(手册:省略 = 1)。
+   
     pub priority: i64,
-    /// 任务体已走完 / 已被 `TASKEND` 摘链(EXIST 立即为 0)。
+   
     pub finished: bool,
-    /// 文本等待标志(引擎 `task+9`):`RETURNCODE` 置位 ⇒ 该任务本 vsync 不再
-    /// 被步进,直到推进输入(MOUSE_L/ENTER/CTRL/手柄)出现(REA `0x4046fc`)。
+   
+   
     pub text_rest: bool,
-    /// 上次被步进的逻辑帧号(「每逻辑帧每任务最多一步」的载体)。
+   
     pub last_frame: u64,
-    /// 创建序号:同 Z 的 tie-break(引擎有序链表在等键时插在既有节点之后)。
+   
     pub seq: u64,
-    /// 累计步进次数(诊断)。
+   
     pub steps: u64,
 }
 
@@ -221,10 +162,10 @@ impl TaskNode {
         }
     }
 
-    /// 重配置(同 ID `TASK`):换入口、清等待、恢复运行;`steps`/`seq` 保留。
-    ///
-    /// 引擎 `FUN_0045070x` 对既有任务同样复用任务记录(改 pc/脚本号/重载
-    /// 脚本表),再经 `FUN_0042f7bc` 摘链按新 Z 重新插入。
+   
+   
+   
+   
     fn reconfigure(&mut self, seed: TaskSeed) {
         self.script_id = seed.script_id;
         self.pc = seed.pc;
@@ -238,105 +179,102 @@ impl TaskNode {
     }
 }
 
-/// 一次 vsync 链的量化报告。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChainReport {
-    /// 本链跑掉的逻辑帧数(含 TASK 续帧)。
+   
     pub logical_frames: u32,
     pub tasks_stepped: u64,
     pub commands_pumped: u64,
-    /// 本 tick 因墙钟预算到点而断出的次数(0 = 无预算或预算未触顶)。
+   
     pub budget_breaks: u64,
-    /// 执行器报错(官方错误路径未取证 → 让出 + 结束 + 记录;DIV-RT-005)。
+   
     pub errors: Vec<String>,
     pub main_finished: bool,
-    /// 本链收到 `END`(全程序退出);`Some` 时 `main_finished` 同时为真。
+   
     pub program_exit: Option<ProgramExit>,
 }
 
-/// 命令执行器抽象。由 `Vm` 实现(分派 + 求值 + 事件发射)。
 pub trait TaskExecutor {
-    /// 逻辑帧开始(帧号已推进)。执行器据此重置帧内状态、发帧边界事件。
+   
     fn begin_logical_frame(&mut self, _frame: u64) {}
-    /// 逻辑帧结束(所有任务已让出/帧内命令已泵完)。architecture §3/A3:
-    /// 一帧事件以 `FrameStart` 开始、`FrameEnd` 结束。
+   
+   
     fn end_logical_frame(&mut self, _frame: u64) {}
-    /// 泵一条命令。`task.pc` 由执行器在返回前同步。
+   
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String>;
-    /// 同步本步可见的任务链投影(`TASKINFO` 的数据源)。
-    /// 调用方把**拥有权**交给执行器(直接接管,不再复制一遍)。
+   
+   
     fn sync_task_view(&mut self, _view: Vec<TaskView>) {}
-    /// 取走本条命令产生的调度副作用。
+   
     fn drain_effects(&mut self) -> Vec<Effect> {
         Vec::new()
     }
-    /// 某任务被 `TASKEND[ID=…]` 摘链(非自身路径):丢弃它的执行位并落事件。
-    /// 引擎 `0x452364` 只摘链;执行位回收由内核侧完成,但可观测点相同
-    /// (之后 `TASKINFO EXIST` = 0、同 ID 重建从新标签开始)。
+   
+   
+   
     fn task_removed(&mut self, _id: &str) {}
-    /// 本逻辑帧是否出现「推进文本」输入(引擎 `0x4046fc` 的 5 个按钮:
-    /// `0x5b48ac..` = MOUSE_L(1) / ENTER(13) / PAD(0x3FF) / PAD(0x3FF) /
-    /// CTRL(17),任一计数器为正 ⇒ 清 `task+9` 让该任务恢复)。
-    ///
-    /// **只在自动模式生效**:见 [`TaskExecutor::text_auto_mode`]——
-    /// 引擎 `FUN_004046fc` 先判 `[state+0x1c]`,不等于 1 就直接恢复,
-    /// 按钮表只在 `== 1` 的分支里读。
+   
+   
+   
+   
+   
+   
+   
     fn text_advance_requested(&self) -> bool {
         false
     }
-    /// 文本输出模式是否为自动(`TEXT[OUTPUTMODE]` = 引擎文本状态 `+0x1c`)。
-    ///
-    /// 引擎 `FUN_004046fc`(`0x4046fc..0x404835`)对 `task+9` 的恢复判据:
-    /// - `0x404711 CMP byte[state+0x1c],1`;
-    /// - `0x404715 JNE 0x404828` ⇒ **手动(0)/其它值:无条件恢复**,不经任何
-    ///   按钮表(目标 `0x40482d MOV byte[task+9],0`);
-    /// - `== 1`(自动)才进 `0x40471b..0x4047ec` 的 SKIPBUTTON/CLICKBUTTON
-    ///   计数器判定(`0x5b48ac..0x5b48bc`)。
-    ///
-    /// 手册 `basic/task.html` 的「一旦休憩します(約0.016秒)」即手动模式的
-    /// 一帧休憩。ERIS 框架在 `es_first` 首指令 `TEXT[OUTPUTMODE=0]` 切手动、
-    /// 自己用 `INPUT`/`MOUSE` 状态机做点击等待 —— 所以 `RETURNCODE` 之后
-    /// 必须自动恢复;否则整条初始化链会永久停在第一条文本行上(实测:
-    /// `キャラ名定義` 的 256 组定义每帧只推进一条,不点不动)。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     fn text_auto_mode(&self) -> bool {
         false
     }
-    /// 文本让出释放时消费 `+0x36` 清缓冲请求(REA `0x4046fc` 手动路径
-    /// `0x404828 call 0x4638e4`:请求在位 ⇒ 清空 `$_TEXT`/`$_TEXT_FLAG`)。
-    /// 默认空实现;[`crate::Vm`] 覆写。
+   
+   
+   
     fn consume_text_clear_request(&mut self) {}
-    /// 自动模式下当前文本显示段是否已推进到末尾(`FUN_004046fc` 收尾判据
-    /// `0x404818`:游标 `+0x6c` >= 标志总数 `+0x64`)。
-    ///
-    /// 停在 `'C'`(点击等待)时返回 false,调度器继续等推进输入;没有
-    /// `'C'` 的行(如 `AUTOCLICK=0`)则无需输入即可恢复。默认 false =
-    /// 维持旧行为(等输入)。[`crate::Vm`] 覆写。
+   
+   
+   
+   
+   
+   
     fn text_reveal_complete(&self) -> bool {
         false
     }
-    /// 该任务是否在等待一条 DIALOG 回答(内核模态;DIV-RT-044)。
+   
     fn dialog_pending(&self, _task: &str) -> bool {
         false
     }
 }
 
-/// 逻辑帧驱动器。
 pub struct Scheduler {
-    /// 按优先级**降序**排列的有序表(引擎 `FUN_004613c0` 的有序链表投影);
-    /// 同 Z 按创建序(引擎等键插在既有节点之后)。
+   
+   
     nodes: Vec<TaskNode>,
     frame: u64,
     next_seq: u64,
-    /// `DAT_00801944` 等价物:本 vsync 是否还要再跑一个逻辑帧。
+   
     extra_frame: bool,
-    /// 工程护栏(非引擎常量;`None` = 与引擎同构的无限泵)。
+   
     pump_cap: Option<usize>,
-    /// 单次 tick 的 VM 墙钟预算(毫秒;`None` = 与引擎同构的无限泵)。
-    ///
-    /// 立绘切换这类单帧上万条命令的批量脚本,在 Switch 的 CPU 速度下会把
-    /// 一帧撑到几十毫秒(表现为每次人物切换卡一下)。预算在泵循环内按
-    /// 4096 条查询一次时钟,到点即以与 `pump_cap` 相同的断出路径让出,
-    /// 剩余命令下一帧继续;对脚本语义的分歧与 DIV-HOST-002 同类。
+   
+   
+   
+   
+   
+   
     frame_budget_ms: Option<u64>,
 }
 
@@ -358,11 +296,11 @@ impl Scheduler {
         }
     }
 
-    /// 仍在链上、可被调度的任务数(不含已 `finished`/被 `TASKEND` 摘链)。
-    ///
-    /// 商业 555 作的 `SYSTEM_START` 主任务会在启动定义链结束后自然走完,
-    /// 此时 title/scenario 子任务仍在跑;宿主不能用 `main_finished` 单独
-    /// 判“游戏结束”,要配合本计数。
+   
+   
+   
+   
+   
     #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.nodes
@@ -371,24 +309,24 @@ impl Scheduler {
             .count()
     }
 
-    /// 工程护栏(诊断/失控对拍);引擎本身无每帧泵上限。
+   
     pub fn with_pump_cap(mut self, cap: Option<usize>) -> Self {
         self.pump_cap = cap;
         self
     }
 
-    /// 运行期调整泵上限(宿主 `--pump-cap`;`None` = 与引擎同构的无限泵)。
+   
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.pump_cap = cap;
     }
 
-    /// 工程护栏:单次 tick 的 VM 墙钟预算(毫秒)。
+   
     pub fn with_frame_budget_ms(mut self, budget: Option<u64>) -> Self {
         self.frame_budget_ms = budget;
         self
     }
 
-    /// 运行期调整 VM 墙钟预算;`None` = 与引擎同构的无限泵。
+   
     pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
         self.frame_budget_ms = budget;
     }
@@ -399,8 +337,8 @@ impl Scheduler {
         insert_sorted(&mut self.nodes, TaskNode::from_seed(seed, seq))
     }
 
-    /// 同 ID 重配置;不存在则新建。重配置后按新 Z 重新定位(引擎
-    /// `FUN_0042f7bc` = 摘链 + `FUN_004613c0` 有序插入)。
+   
+   
     pub fn upsert(&mut self, seed: TaskSeed) -> usize {
         if let Some(i) = self.nodes.iter().position(|n| n.id == seed.id) {
             let mut node = self.nodes.remove(i);
@@ -411,7 +349,7 @@ impl Scheduler {
         }
     }
 
-    /// 立即摘链(引擎 `0x452364`):节点从链中移除,`EXIST` 立即为 0。
+   
     pub fn finish_by_id(&mut self, id: &str) -> bool {
         match self.nodes.iter().position(|n| n.id == id) {
             Some(i) => {
@@ -432,7 +370,7 @@ impl Scheduler {
         }
     }
 
-    /// 链视图(诊断)。已结束节点在帧尾清除,帧内可见 `finished` 标记。
+   
     pub fn nodes(&self) -> &[TaskNode] {
         &self.nodes
     }
@@ -441,13 +379,13 @@ impl Scheduler {
         self.nodes.get(i)
     }
 
-    /// 可变节点视图(诊断/测试钩子:注入等待、标记结束)。
+   
     pub fn node_mut(&mut self, id: &str) -> Option<&mut TaskNode> {
         self.nodes.iter_mut().find(|n| n.id == id)
     }
 
-    /// 按 ID 查任务。已结束(`TASKEND`/`RETURN` 到基帧)的节点视为不存在:
-    /// 引擎摘链后名字表已无此任务 ⇒ `TASKINFO EXIST` = 0。
+   
+   
     pub fn find_by_id(&self, id: &str) -> Option<&TaskNode> {
         self.nodes.iter().find(|n| n.id == id && !n.finished)
     }
@@ -460,30 +398,30 @@ impl Scheduler {
         self.frame
     }
 
-    /// 是否有任务停在文本让出(`task+9`)。官方 `FUN_004046fc` 只对这类
-    /// 任务推进文本;内核 `advance_reveal` 也只在此时跑,避免任务未让出
-    /// 时提前显示。
+   
+   
+   
     pub fn text_waiting(&self) -> bool {
         self.nodes.iter().any(|n| n.text_rest)
     }
 
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
         let mut report = ChainReport::default();
-        // 预算按**整个 tick**计(含 END 触发的续帧),不是每个逻辑帧各一份,
-        // 否则 `FPS[...]` 连跑续帧时预算形同虚设。
+       
+       
         let deadline = self.frame_budget_ms.map(|ms| {
             std::time::Instant::now() + std::time::Duration::from_millis(ms)
         });
         loop {
-            // 引擎 `0x40413d`:续帧标志在逻辑帧开头清零。
+           
             self.extra_frame = false;
             self.frame = self.frame.wrapping_add(1);
             exec.begin_logical_frame(self.frame);
             self.step_frame(exec, now_ms, &mut report, deadline);
             exec.end_logical_frame(self.frame);
             report.logical_frames += 1;
-            // `END`:官方主循环在下一轮看到全局退出字节即不再跑帧泵
-            // (REA 0x403bfc/0x4040f8);续帧标志也不得再开新逻辑帧。
+           
+           
             if report.program_exit.is_some() {
                 break;
             }
@@ -491,12 +429,12 @@ impl Scheduler {
                 break;
             }
         }
-        // 主线正常走到基帧 RETURN 也算结束(节点在 retain 前还带着标记)。
+       
         if let Some(m) = self.nodes.iter().find(|n| n.main) {
             report.main_finished |= m.finished;
         }
         if report.program_exit.is_some() {
-            // 全程序退出不是「主任务单独结束」:所有任务一并终止。
+           
             report.main_finished = true;
             for n in &mut self.nodes {
                 n.finished = true;
@@ -515,8 +453,8 @@ impl Scheduler {
     ) {
         let stamp = self.frame;
         let mut nodes = std::mem::take(&mut self.nodes);
-        // 链长在入口快照(`0x40438d`):步进中新建的节点留给下一逻辑帧
-        // (帧内新建收集到 `pending`,帧尾按 Z 有序合并)。
+       
+       
         let end = nodes.len();
         let mut ctx = PumpCtx {
             cap: self.pump_cap,
@@ -529,8 +467,8 @@ impl Scheduler {
         };
         let mut visited = 0usize;
         while visited < end {
-            // 链表可能因 `TASKEND[ID=…]` 摘链而缩短 ⇒ 每轮重新找"本帧未访问"的
-            // 第一个节点(引擎按索引走,摘链后同样按当前链取下一个)。
+           
+           
             let Some(i) = nodes.iter().position(|n| n.last_frame != stamp) else {
                 break;
             };
@@ -539,37 +477,37 @@ impl Scheduler {
             if !nodes[i].enabled || !nodes[i].active || nodes[i].finished {
                 continue;
             }
-            // 文本等待(引擎 `task+9`,`FUN_004046fc` `0x4046fc..0x404835`):
-            // 先判文本输出模式 `[state+0x1c]`。
-            //   0x404711 CMP byte[state+0x1c],1
-            //   0x404715 JNE 0x404828        → 手动:call 0x4638e4 后清标志
-            //   自动(==1):才读 CLICKBUTTON/SKIPBUTTON(`0x5b48ac..0x5b48bc`)
-            // 手动模式 = 一帧休憩(手册 basic/task.html「一旦休憩します」);
-            // 把它当成"等点击"会让没有输入驱动的初始化链永久停住。
+           
+           
+           
+           
+           
+           
+           
             if nodes[i].text_rest {
-                // 自动模式:按钮推进已在 `Vm::tick_at` 的 `advance_reveal`
-                // 内消费(官方 `FUN_004046fc` 先处理按钮再布局);调度器只按
-                // 官方收尾判据(`0x404818`:标志游标 >= 总数)恢复。
-                // 停在 `'C'` 时游标未到末尾 ⇒ 继续等输入。
+               
+               
+               
+               
                 if exec.text_auto_mode() && !exec.text_reveal_complete() {
                     continue;
                 }
                 nodes[i].text_rest = false;
-                // 释放时消费 `+0x36` 清缓冲请求(REA `0x404828`:
-                // `call 0x4638e4` —— 该例程在 `[+0x36]≠0` 时释放并清空
-                // `$_TEXT`(+0x38)/`$_TEXT_FLAG`(+0x3c) 与内部读位,置
-                // `[+0x37]=1`)。`RETURNCODE` 手动路径(`0x44c437`)置位。
-                // 缺这一步时,ERIS 文本泵的行末 `Z` 处理(`es_Text.yst` 的
-                // `es.TX.OUTPUT.Z`:读指针 `TX.POS/TASK.POS` 重置回 1)会从
-                // **累积缓冲的开头**重放——画面永远叠着第一句且位置逐轮漂移。
+               
+               
+               
+               
+               
+               
+               
                 exec.consume_text_clear_request();
             }
-            // DIALOG 挂起(模态):宿主回答前不推进该任务。状态由执行器持有
-            // (`Vm::dialogs`),调度器只查询。
+           
+           
             if exec.dialog_pending(&nodes[i].id) {
                 continue;
             }
-            // FRAME 递减(先递减再判到期 ⇒ FRAME=1 当帧即醒)。
+           
             if nodes[i].wait_frames > 0 {
                 nodes[i].wait_frames -= 1;
             }
@@ -595,8 +533,8 @@ impl Scheduler {
         let extra = ctx.extra;
         let mut pending = std::mem::take(&mut ctx.pending);
         if ctx.program_exit.is_some() {
-            // 全程序退出:本帧新建但尚未入链的任务也一并终止;不能让它们
-            // 在退出后继续出现在 TASKINFO/下一帧。
+           
+           
             for n in pending.iter_mut() {
                 n.finished = true;
             }
@@ -610,7 +548,6 @@ impl Scheduler {
     }
 }
 
-/// 降序按 Z 插入;等键时插在既有节点之后(创建序)。
 fn insert_sorted(nodes: &mut Vec<TaskNode>, node: TaskNode) -> usize {
     let pos = nodes
         .iter()
@@ -624,7 +561,6 @@ fn sort_nodes(nodes: &mut [TaskNode]) {
     nodes.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.seq.cmp(&b.seq)));
 }
 
-/// 任务链 → 处理器可见投影(帧内新建节点已在链上,引擎语义如此)。
 fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
     nodes
         .iter()
@@ -642,18 +578,17 @@ fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
         .collect()
 }
 
-/// 一帧泵的共享上下文(避免 `pump_node` 参数爆炸)。
 struct PumpCtx {
     cap: Option<usize>,
-    /// 本 tick 的 VM 墙钟预算(`None` = 无预算;到点即断,下一帧续泵)。
+   
     deadline: Option<std::time::Instant>,
     extra: bool,
     pending: Vec<TaskNode>,
     next_seq: u64,
-    /// 本帧收到 `END` 后置位;所有泵循环据此立即收束。
+   
     program_exit: Option<ProgramExit>,
-    /// 任务链投影是否需要重新同步(帧首/链变化时置位;同一帧内无链变化的
-    /// 后续任务泵入口直接复用上一份投影)。
+   
+   
     view_dirty: bool,
 }
 
@@ -667,11 +602,11 @@ fn pump_node(
     let cap = ctx.cap;
     let mut pumped = 0usize;
     let mut finished = false;
-    // 当前节点索引缓存:一次泵里绝大多数命令不改变任务链,逐条线性扫描
-    // 整个任务表是纯浪费(场景构建帧 81 万条命令 × 上百个任务)。
+   
+   
     let mut cur_index: Option<usize> = None;
-    // 任务链投影只在链变化时同步(每条命令同步会克隆整条链,热路径不可接受);
-    // 视图整份 `Vec` 交给执行器接管,同一帧无链变化的后续泵入口直接复用。
+   
+   
     if ctx.view_dirty {
         exec.sync_task_view(view_of(nodes, &ctx.pending));
         ctx.view_dirty = false;
@@ -682,9 +617,9 @@ fn pump_node(
                 break;
             }
         }
-        // 墙钟预算:时钟读取 ~20-25ns,只在 4096 的倍数上查询,摊还后
-        // 可忽略;到点的断出路径与 `pump_cap` 完全一致(任务 pc 已保存,
-        // 下一帧从这里继续)。DIV-HOST-002 同类的显式宿主调度分歧。
+       
+       
+       
         if pumped % 4096 == 0 {
             if let Some(deadline) = ctx.deadline {
                 if std::time::Instant::now() >= deadline {
@@ -693,7 +628,7 @@ fn pump_node(
                 }
             }
         }
-        // 链只在 `drain_effects` 里变化;缓存索引命中时不必重扫。
+       
         let cur = match cur_index {
             Some(index) if nodes.get(index).is_some_and(|node| node.seq == seq) => index,
             _ => {
@@ -722,15 +657,15 @@ fn pump_node(
                     chain_changed = true;
                 }
                 Effect::SetEnabled(id, on) => {
-                    // 同一次泵里刚 `TASK` 生成的任务还在 `pending`;引擎的任务
-                    // 链表已包含它,所以 E 变更必须同时作用于 pending。
+                   
+                   
                     if let Some(n) = nodes.iter_mut().find(|n| n.id == id) {
                         n.enabled = on;
                     } else if let Some(n) = ctx.pending.iter_mut().find(|n| n.id == id) {
                         n.enabled = on;
                     }
-                    // `TASKINFO[E]` 读的是 task_view 投影;E 变化后必须同步,
-                    // 否则同一次泵里后续 TASKINFO 看到旧值。
+                   
+                   
                     chain_changed = true;
                 }
                 Effect::SetActive(id, on) => {
@@ -742,9 +677,9 @@ fn pump_node(
                     chain_changed = true;
                 }
                 Effect::FinishTask(id) => {
-                    // 引擎 `TASKEND` 处理体对非自身目标:查找 → `0x452364` 摘链
-                    // → 返回 0(自身目标返回 -1,由处理器直接 Finish)。这里立即
-                    // 摘链,使 `TASKINFO EXIST` 与后续 `TASK[#=…]` 都看到"不存在"。
+                   
+                   
+                   
                     if let Some(pos) = nodes.iter().position(|n| n.id == id && !n.finished) {
                         let removed = nodes.remove(pos);
                         exec.task_removed(&id);
@@ -761,16 +696,16 @@ fn pump_node(
         }
         if chain_changed {
             cur_index = None;
-            // 立即同步(同一泵内后续命令可能读 `TASKINFO`),并让同帧后续
-            // 任务泵入口复用这份投影。
+           
+           
             exec.sync_task_view(view_of(nodes, &ctx.pending));
             ctx.view_dirty = false;
         }
         if finished {
             break;
         }
-        // `Continue` 不写节点计数,下一轮用缓存索引继续;只有
-        // Yield/Finish/Err 才需要当前节点,链变过时再按 `seq` 重定位。
+       
+       
         let node_now = |nodes: &[TaskNode]| {
             if chain_changed {
                 nodes.iter().position(|n| n.seq == seq)
@@ -780,8 +715,8 @@ fn pump_node(
         };
         match out {
             Ok(StepOutcome::Continue) => {
-                // 链变化时当前节点可能已被副作用摘掉;旧实现在计数前会
-                // 重定位失败即 break,这里保持一致(不把这条算进 pumped)。
+               
+               
                 if chain_changed && nodes.iter().position(|n| n.seq == seq).is_none() {
                     break;
                 }
@@ -805,8 +740,8 @@ fn pump_node(
                 pumped += 1;
                 nodes[cur].finished = true;
                 nodes[cur].steps += 1;
-                // 自然结束也是链变化:同逻辑帧内后续任务的泵入口必须看到
-                // `finished=true`(旧实现每泵入口同步一次)。
+               
+               
                 ctx.view_dirty = true;
                 break;
             }
@@ -814,9 +749,9 @@ fn pump_node(
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
-                // 官方 END 不结束单个任务,而是置全程序退出字节并让主循环
-                // 停泵(REA 0x441334 / 0x403bfc)。执行者这一步的 TaskFinish
-                // 事件已由 Vm::step_command 落;这里立即收束整条链。
+               
+               
+               
                 pumped += 1;
                 nodes[cur].finished = true;
                 nodes[cur].steps += 1;
@@ -828,7 +763,7 @@ fn pump_node(
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
-                // 官方错误路径未取证 → 让出 + 结束 + 记录(DIV-RT-005)。
+               
                 let (id, script_id, pc, main) = (
                     nodes[cur].id.clone(),
                     nodes[cur].script_id,
@@ -856,7 +791,6 @@ fn pump_node(
     report.commands_pumped += pumped as u64;
 }
 
-/// 便捷:构造任务 ID 的固定顺序表(诊断用)。
 pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
     nodes
         .iter()
@@ -864,7 +798,6 @@ pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
         .collect()
 }
 
-/// 任务相关诊断(嵌套上限等)。手册:`IF` 64 层、`LOOP` 64 层、`GOSUB` 64 层。
 pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_log::Diag {
     diag::fatal(
         code::rt::NESTING,
@@ -883,11 +816,11 @@ mod tests {
         effects_on_first: HashMap<String, Vec<Effect>>,
         first_seen: HashMap<String, usize>,
         calls: Vec<String>,
-        /// 当前同步过来的任务链投影(`TASKINFO` 的数据源)。
+       
         view: Vec<TaskView>,
-        /// 每次 `step_command` 时看到的“未结束任务 ID”清单(C-01 回归用)。
+       
         unfinished_at_call: Vec<(String, Vec<String>)>,
-        /// 首次执行该任务时返回错误(Err 路径回归用)。
+       
         fail_once: HashMap<String, String>,
     }
 
@@ -1058,7 +991,7 @@ mod tests {
 
     #[test]
     fn taskend_of_self_stops_the_current_pump() {
-        // 回归(R2):`TASKEND[]` 之后同一帧的下一条命令不得执行。
+       
         let mut s = Scheduler::new();
         s.spawn(seed("a"));
         let mut exec = MockExec::new()
@@ -1104,8 +1037,8 @@ mod tests {
 
     #[test]
     fn higher_priority_runs_first_and_equal_priority_keeps_creation_order() {
-        // 手册 `basic/task.html`:「優先度の高い順から実行されます」;
-        // 引擎 `FUN_004613c0` 以 +0x28 降序有序插入,等键插在既有节点之后。
+       
+       
         let mut s = Scheduler::new();
         s.spawn(seed_z("low", 1));
         s.spawn(seed_z("high", 300));
@@ -1124,7 +1057,7 @@ mod tests {
 
     #[test]
     fn main_task_defaults_to_priority_100_and_id_system() {
-        // 手册 `basic/task.html`:系统任务 ID = "SYSTEM",默认 Z = 100。
+       
         let seed = TaskSeed::main(0, 0);
         assert_eq!(seed.id, "SYSTEM");
         assert_eq!(seed.priority, 100);
@@ -1141,8 +1074,8 @@ mod tests {
         assert_eq!(r.commands_pumped, 5001);
     }
 
-    /// 墙钟预算:`Some(0)` 的 deadline 在构造时刻,第一次预算检查(首条
-    /// 命令前)即到点 ⇒ 一条不泵,下一帧继续。断出必须记入 `budget_breaks`。
+   
+   
     #[test]
     fn pump_stops_at_frame_budget_and_records_break() {
         let mut s = Scheduler::new().with_frame_budget_ms(Some(0));
@@ -1153,10 +1086,10 @@ mod tests {
         let r = s.tick_frame(&mut exec, 0);
         assert_eq!(r.commands_pumped, 0, "a 0ms budget must break out before the first command");
         assert!(r.budget_breaks >= 1, "budget break-outs must be counted");
-        // 预算不改变任务状态:任务仍在链上、pc 未动,下一帧继续泵。
+       
         assert_eq!(s.find_by_id("a").unwrap().pc, 0);
         assert_eq!(s.live_tasks(), 1);
-        // 无预算时同一脚本照常泵完(同一构造,对照)。
+       
         let mut s2 = Scheduler::new();
         s2.spawn(seed("a"));
         let mut exec2 = MockExec::new().script("a", v.clone());
@@ -1165,8 +1098,8 @@ mod tests {
         assert_eq!(r2.budget_breaks, 0);
     }
 
-    /// C-01 回归:同一逻辑帧内 A 自然 RETURN 后,后续任务泵入口必须看到
-    /// `A.finished=true`(否则 `TASKINFO[EXIST ID=A]` 读到 1 而非 0)。
+   
+   
     #[test]
     fn natural_finish_is_visible_to_next_task_in_same_frame() {
         let mut s = Scheduler::new();
@@ -1187,7 +1120,7 @@ mod tests {
         );
     }
 
-    /// C-01 回归:任务执行报错(Err 路径)同样立刻对同帧后续任务可见。
+   
     #[test]
     fn error_finish_is_visible_to_next_task_in_same_frame() {
         let mut s = Scheduler::new();

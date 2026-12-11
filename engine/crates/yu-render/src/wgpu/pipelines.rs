@@ -1,26 +1,3 @@
-//! 管线与 bind group 缓存。
-//!
-//! 管线按 `(blend mode, Rgba8Unorm)` 缓存;本 crate 只有一个目标格式,所以
-//! 键就是 [`BlendMode`]。bind group 按 `(texture id, sampler kind)` 缓存,
-//! 纹理身份不变就不会重建。
-//!
-//! 混合状态按 `yu-gfx` 固定管线的 D3D9 状态表实现(见
-//! `docs/render-parity.md` §5.2/§12.3):
-//!
-//! | MODE | stage 源色 | color | alpha(同因子) |
-//! |---|---|---|---|
-//! | 0 normal | `T` | `src·a + dst·(1−a)` | `a·a + dst·(1−a)` |
-//! | 1 add | `T` | `src·a + dst` | `a·a + dst` |
-//! | 2 subtract | `T·A` | `dst − src·a` | `dst − a·a` |
-//! | 6 lighten | `T·A` | `max(src,dst)` | `max(a,dst.a)` |
-//! | 7 darken | `T·A+(1−a)` | `min(src,dst)` | `min(a,dst.a)` |
-//!
-//! 着色器输出 `alpha = texture.a × layer_alpha`,RGB 不预乘;`a` 即这个
-//! 乘积。D3D9 未启用 `SEPARATEALPHABLENDENABLE` 时 alpha 与 RGB 使用同一组
-//! 因子,所以 alpha 源项是 `a²`(SRCALPHA 因子作用于 alpha 通道)。
-//! MODE 3/5/9 的颜色因子由 `BlendFactor::Src/OneMinusDst/OneMinusSrc`
-//! 对应 D3D9 的 `SRCCOLOR/INVDESTCOLOR/INVSRCCOLOR`;其余 MODE 返回 `None`。
-
 use std::collections::BTreeMap;
 
 use yu_gfx::{BlendMode, FilterMode};
@@ -29,11 +6,9 @@ use yu_log::Diag;
 use crate::wgpu::device::{code, GpuContext};
 use crate::wgpu::textures::Vertex;
 use crate::wgpu::ScaleFilter;
-/// 全 crate 唯一的目标格式。管线键里的 format 维度因此是常量;
-/// 若未来引入第二个格式,把 `pipelines` 的键改成 `(BlendMode, TextureFormat)`。
+
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-/// 采样器种类。`Anisotropic` 在本后端退化为线性(无 mip/无各向异性数据)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FilterKind {
     Point = 0,
@@ -49,19 +24,6 @@ impl FilterKind {
     }
 }
 
-/// D3D9 固定管线状态 → wgpu 混合状态。
-///
-/// WebGPU 的 `BlendFactor::Src` / `OneMinusDst` / `OneMinusSrc` 分别是
-/// D3D9 `SRCCOLOR` / `INVDESTCOLOR` / `INVSRCCOLOR` 的**逐通道**等价物
-/// (`Src` 对 alpha 通道就是 `As`),所以 MODE 3/5/9 可以精确表达,不需要
-/// framebuffer fetch/离屏 ping-pong:
-/// - Multiply  = `dst * src`        → src=Zero, dst=Src
-/// - Screen    = `src*(1-dst)+dst`  → src=OneMinusDst, dst=One
-/// - Exclusion = `src*(1-dst)+dst*(1-src)` → src=OneMinusDst, dst=OneMinusSrc
-///
-/// 源色归约(stage0/stage1)在主 shader 里用 `SRC_MODE` 常量完成;这里只
-/// 下发最终 blend 因子。`MODE 7` 的白色 TFACTOR 与 `MODE 6` 的单 stage
-/// 已由状态表定案(见 `docs/render-parity.md` §5.2)。
 pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
     use wgpu::{BlendComponent, BlendFactor, BlendOperation};
 
@@ -70,7 +32,7 @@ pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
         dst_factor,
         operation,
     };
-    // D3D9 未启用 SEPARATEALPHABLENDENABLE:alpha 与 RGB 同因子。
+   
     let both = |src_factor, dst_factor, operation| wgpu::BlendState {
         color: color(src_factor, dst_factor, operation),
         alpha: color(src_factor, dst_factor, operation),
@@ -104,15 +66,14 @@ pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
     })
 }
 
-/// 固定管线 stage0/stage1 的源色归约,对应 WGSL 的 `SRC_MODE` 常量。
 pub fn src_mode(mode: BlendMode) -> Option<u32> {
     Some(match mode {
         BlendMode::Normal | BlendMode::Add => 0,
         BlendMode::Subtract | BlendMode::Lighten | BlendMode::Exclusion => 1,
-        // `スクリーン`:MODE 5 的 stage1 是 BLENDCURRENTALPHA(CURRENT,
-        // BLACKTEXBUF),源 RGB = stage0(T·A) × C.a(纹理 alpha × 层 A)。
-        // 官方光照/flare 素材是「RGB=白、alpha=形状」的面;只按层 A 归约
-        // 会把白矩形整块 screen 到屏幕上(<v500-relirium> 车窗外白块,SPL2101)。
+       
+       
+       
+       
         BlendMode::Screen => 3,
         BlendMode::Multiply | BlendMode::Darken => 2,
         _ => return None,
@@ -121,18 +82,13 @@ pub fn src_mode(mode: BlendMode) -> Option<u32> {
 
 const SHADER: &str = crate::wgpu::shaders::QUAD;
 
-/// 快照上的 RECTPAINT 族(拷贝完成后在快照纹理上原地绘制)。
-///
-/// `write_alpha_only=1` 对应 RECTPAINT2;否则整像素写入(颜色由 uniform 给出,
-/// 已含 alpha 规则)。混合为替换,不做 blend。
 const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
 
-/// 引擎显示缩放滤镜变体(effect Pass2/Pass3)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum ScaleVariant {
-    /// Pass2 (psB):4-tap 锐利双线性。
+   
     PsB,
-    /// Pass3 (psA):16-tap 双三次。
+   
     PsA,
 }
 
@@ -159,7 +115,6 @@ impl ScaleVariant {
     }
 }
 
-/// 管线 + bind group 缓存。
 pub struct PipelineCache {
     bind_group_layout: wgpu::BindGroupLayout,
     layout: wgpu::PipelineLayout,
@@ -167,58 +122,58 @@ pub struct PipelineCache {
     samplers: [wgpu::Sampler; 2],
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
     bind_groups: BTreeMap<(u64, FilterKind), wgpu::BindGroup>,
-    /// 双纹理过渡(纹理 + mask + fade uniform)。
+   
     transition_layout: wgpu::BindGroupLayout,
     transition_pipeline_layout: wgpu::PipelineLayout,
-    /// 引擎 effect Pass1(psC,mask R;配对 + `TA>=1`)。
+   
     transition_psc_shader: wgpu::ShaderModule,
     transition_psc_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
-    /// 引擎 effect Pass0(psD,交叉淡化;`TA<1`,当前 gfx 不生成该 op)。
+   
     transition_psd_shader: wgpu::ShaderModule,
     transition_psd_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
-    /// 引擎显示缩放 effect Pass2/Pass3(`DAT_00801334` 2/3)。
+   
     scale_layout: wgpu::BindGroupLayout,
     scale_pipeline_layout: wgpu::PipelineLayout,
     scale_shaders: [wgpu::ShaderModule; 2],
     scale_pipelines: [Option<wgpu::RenderPipeline>; 2],
-    /// scale bind group:按 `(源纹理 id, 变体, uniform)` 缓存。
+   
     scale_groups: BTreeMap<(u64, ScaleVariant, [u32; 4]), wgpu::BindGroup>,
-    /// 快照上的 RECTPAINT 族:`[整像素, 只写 alpha]`。
+   
     paint_layout: wgpu::BindGroupLayout,
     paint_pipeline_layout: wgpu::PipelineLayout,
     paint_shader: wgpu::ShaderModule,
     paint_pipelines: [Option<wgpu::RenderPipeline>; 2],
-    /// `CGACT[MERGE/MERGE2]` 的 GPU 合成管线:`false` = 只写 RGB(保留目标
-    /// alpha,`MERGE`),`true` = 连同 alpha 一起写(`MERGE2`)。
+   
+   
     merge_pipelines: [Option<wgpu::RenderPipeline>; 2],
-    /// `CGACT[TRANSITION]` 的双源整数 lerp(两张纹理 → 目标表面)。
+   
     lerp_shader: wgpu::ShaderModule,
     lerp_layout: wgpu::BindGroupLayout,
     lerp_pipeline_layout: wgpu::PipelineLayout,
     lerp_pipeline: Option<wgpu::RenderPipeline>,
-    /// `CGACT[MERGE=1]` 的 GPU 整数合成(两张纹理,无 uniform)。
+   
     layer_merge_shader: wgpu::ShaderModule,
     layer_merge_layout: wgpu::BindGroupLayout,
     layer_merge_pipeline_layout: wgpu::PipelineLayout,
     layer_merge_pipeline: Option<wgpu::RenderPipeline>,
-    /// RECTPAINT 的颜色 uniform/bind group(同一颜色跨帧复用;语义不变)。
+   
     paint_groups: BTreeMap<(bool, [u32; 4]), wgpu::BindGroup>,
-    /// `CGACT[MERGE2/XOR/AND]` 的双纹理合成(lower + upper + mode uniform)。
+   
     composite_shader: wgpu::ShaderModule,
     composite_layout: wgpu::BindGroupLayout,
     composite_pipeline_layout: wgpu::PipelineLayout,
     composite_pipeline: Option<wgpu::RenderPipeline>,
-    /// 逐层原地滤镜族(reverse/镜像/meido/saido/akarusa/mono/sepia/mosaic/rotation)。
+   
     transform_shader: wgpu::ShaderModule,
     transform_layout: wgpu::BindGroupLayout,
     transform_pipeline_layout: wgpu::PipelineLayout,
     transform_pipeline: Option<wgpu::RenderPipeline>,
-    /// 区域重采样(`scale_region` 的 GPU 等价;物化 UV 采样窗)。
+   
     resample_shader: wgpu::ShaderModule,
     resample_layout: wgpu::BindGroupLayout,
     resample_pipeline_layout: wgpu::PipelineLayout,
     resample_pipeline: Option<wgpu::RenderPipeline>,
-    /// 带落点的 `TRANSITION` / `TRANSITION2`(base + 两/三源 + 参数)。
+   
     anchor_transition_shader: wgpu::ShaderModule,
     anchor_transition_layout: wgpu::BindGroupLayout,
     anchor_transition_pipeline_layout: wgpu::PipelineLayout,
@@ -227,7 +182,6 @@ pub struct PipelineCache {
     pub total_bind_groups_created: u64,
 }
 
-/// transition pipeline变体:引擎 psC / 引擎 psD。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TransitionVariant {
     PsC,
@@ -235,11 +189,11 @@ enum TransitionVariant {
 }
 
 impl PipelineCache {
-    /// 启动期把常用管线全部编译好(首次过渡/缩放/合成的驱动编译尖峰前移)。
-    ///
-    /// 失败不阻断启动:对应路径首次使用时仍会重试,并按原逻辑记诊断。
-    /// 是否调用由宿主决定(`RenderTuning.pipeline_prewarm`;关掉用于对比
-    /// 启动耗时),本函数不再读环境变量。
+   
+   
+   
+   
+   
     pub fn prewarm(&mut self, ctx: &GpuContext) {
         let mut failures = 0u32;
         macro_rules! warm {
@@ -261,7 +215,7 @@ impl PipelineCache {
         warm!(self.ensure_paint_pipeline(ctx, true));
         warm!(self.ensure_merge_pipeline(ctx, false));
         warm!(self.ensure_merge_pipeline(ctx, true));
-        // 过渡变体按 blend 模式缓存;只预热最常用的 Normal,避免 36 条管线。
+       
         warm!(self.ensure_psc_pipeline(ctx, BlendMode::Normal));
         warm!(self.ensure_psd_pipeline(ctx, BlendMode::Normal));
         if failures > 0 {
@@ -377,7 +331,7 @@ impl PipelineCache {
                     bind_group_layouts: &[&paint_layout],
                     push_constant_ranges: &[],
                 });
-        // `CGACT[TRANSITION]` 的双源整数 lerp(GPU):两张纹理 + f。
+       
         let lerp_shader = ctx
             .device
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -428,7 +382,7 @@ impl PipelineCache {
                     bind_group_layouts: &[&lerp_layout],
                     push_constant_ranges: &[],
                 });
-        // `CGACT[MERGE]` 的 GPU 整数合成(两张纹理,无参数)。
+       
         let layer_merge_shader = ctx
             .device
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -460,8 +414,8 @@ impl PipelineCache {
                             },
                             count: None,
                         },
-                        // binding 2 = 层不透明度 uniform(`[srcLayerAlpha, dstLayerAlpha]`)。
-                        // REA: MERGE `FUN_0043b33c` 只用上层,MERGE2 `FUN_0043b8ec` 两层都用。
+                       
+                       
                         wgpu::BindGroupLayoutEntry {
                             binding: 2,
                             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -481,7 +435,7 @@ impl PipelineCache {
                     bind_group_layouts: &[&layer_merge_layout],
                     push_constant_ranges: &[],
                 });
-        // `CGACT[MERGE2/XOR/AND]`:两张纹理 + mode uniform。
+       
         let composite_shader = ctx
             .device
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -514,7 +468,7 @@ impl PipelineCache {
                     bind_group_layouts: &[&composite_layout],
                     push_constant_ranges: &[],
                 });
-        // 原地滤镜族:一张纹理 + 参数 uniform。
+       
         let transform_shader = ctx
             .device
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -722,10 +676,10 @@ impl PipelineCache {
         self.bind_groups.get(&(texture_id, filter))
     }
 
-    /// 为某个混合模式建管线;不支持的模式返回 `None`(调用方已跳过)。
-    ///
-    /// `opaque_tex = true` 对应子组 RT:官方 RT alpha 不参与父级合成
-    /// (EVID-J-08),quad 采样时把纹理 alpha 固定为 1。
+   
+   
+   
+   
     pub fn ensure_pipeline(
         &mut self,
         ctx: &GpuContext,
@@ -817,12 +771,12 @@ impl PipelineCache {
         Ok(true)
     }
 
-    /// 引擎 psC(mask R)transition pipeline。
+   
     pub fn ensure_psc_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
         self.ensure_transition_variant(ctx, TransitionVariant::PsC, mode)
     }
 
-    /// 引擎 psD(交叉淡化)transition pipeline。
+   
     pub fn ensure_psd_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
         self.ensure_transition_variant(ctx, TransitionVariant::PsD, mode)
     }
@@ -891,7 +845,7 @@ impl PipelineCache {
         self.transition_psd_pipelines.get(&mode)
     }
 
-    /// 为显示缩放变体建管线(替换写,无 blend;全屏顶点由 shader 生成)。
+   
     pub fn ensure_scale_pipeline(
         &mut self,
         ctx: &GpuContext,
@@ -941,11 +895,11 @@ impl PipelineCache {
         self.scale_pipelines[variant.index()].as_ref()
     }
 
-    /// 为缩放 pass 建/复用 bind group。
-    ///
-    /// `tex_size` 是源纹理尺寸(引擎 `YS_TexSize`);`param` 对 psB 是
-    /// `SharpN`(引擎恒为 1.25),对 psA 是 `YS_TexDiffU`(引擎恒为 2/W)。
-    /// 采样器固定 point(D3DTEXF_POINT,`FUN_004195ec` 硬编码)。
+   
+   
+   
+   
+   
     pub fn ensure_scale_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -994,9 +948,9 @@ impl PipelineCache {
                 ],
             })
         })?;
-        // buffer 必须活到 bind group 销毁:wgpu 的 BindGroup 持有资源引用,
-        // 但为了明确生命周期,把 buffer 存进 group 缓存不现实;wgpu 内部
-        // 引用计数保证存活,这里可以释放 Rust 句柄。
+       
+       
+       
         self.scale_groups.insert(key, group);
         self.total_bind_groups_created += 1;
         Ok(())
@@ -1017,7 +971,7 @@ impl PipelineCache {
         ))
     }
 
-    /// 为一次过渡建 bind group(纹理 + mask + fade uniform)。
+   
     pub fn create_transition_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1058,7 +1012,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// `CGACT[TRANSITION]` 的双源整数 lerp pipeline(无顶点缓冲,全屏三角形)。
+   
     pub fn ensure_lerp_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.lerp_pipeline.is_some() {
             return Ok(());
@@ -1100,7 +1054,7 @@ impl PipelineCache {
         self.lerp_pipeline.as_ref()
     }
 
-    /// 双源 lerp 的 bind group(两张纹理 + `f` uniform)。
+   
     pub fn create_lerp_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1141,7 +1095,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// `CGACT[MERGE]` 的 GPU 整数合成管线(无顶点缓冲,全屏三角形)。
+   
     pub fn ensure_layer_merge_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.layer_merge_pipeline.is_some() {
             return Ok(());
@@ -1183,7 +1137,7 @@ impl PipelineCache {
         self.layer_merge_pipeline.as_ref()
     }
 
-    /// `CGACT[MERGE2/XOR/AND]` 的双纹理合成管线(无顶点缓冲,全屏三角形)。
+   
     pub fn ensure_composite_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.composite_pipeline.is_some() {
             return Ok(());
@@ -1205,7 +1159,7 @@ impl PipelineCache {
         self.composite_pipeline.as_ref()
     }
 
-    /// 带落点的 `TRANSITION` / 三源遮罩 `TRANSITION2` 管线。
+   
     pub fn ensure_anchor_transition_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.anchor_transition_pipeline.is_some() {
             return Ok(());
@@ -1227,10 +1181,10 @@ impl PipelineCache {
         self.anchor_transition_pipeline.as_ref()
     }
 
-    /// `base + from + to + mask` 四纹理 + 8×u32 uniform。
-    ///
-    /// `mode`:0 = TRANSITION(带 X/Y),1 = TRANSITION2。`mask` 在 mode 0
-    /// 由调用方传 `to` 的 view 作占位(shader 不读取)。
+   
+   
+   
+   
     #[allow(clippy::too_many_arguments)]
     pub fn create_anchor_transition_bind_group(
         &mut self,
@@ -1295,9 +1249,9 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// MERGE2/XOR/AND 的 bind group(`mode`:0=MERGE2,1=XOR,2=AND,3=MID)。
-    ///
-    /// `dx/dy` = 上层落点(`CGACT[X=… Y=…]`);MID(mode 3)由调用方传 0。
+   
+   
+   
     pub fn create_composite_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1309,7 +1263,7 @@ impl PipelineCache {
         dx: i32,
         dy: i32,
     ) -> Result<wgpu::BindGroup, Diag> {
-        // 8×u32 = 32B:与 WGSL `Params`(含 dx/dy 与补齐)一致。
+       
         let uniform = [
             mode,
             src_layer_alpha,
@@ -1352,7 +1306,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// 原地滤镜族管线(无顶点缓冲,全屏三角形)。
+   
     pub fn ensure_transform_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.transform_pipeline.is_some() {
             return Ok(());
@@ -1374,7 +1328,7 @@ impl PipelineCache {
         self.transform_pipeline.as_ref()
     }
 
-    /// 滤镜 bind group。`params = [mode, set, set2, pad]`;`m` 只给 ROTATION。
+   
     pub fn create_transform_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1385,8 +1339,8 @@ impl PipelineCache {
         self.create_transform_bind_group_n(ctx, view, params, m, [0; 4])
     }
 
-    /// 同上,额外带 4 个整数参数 `n`:旋涡的 `maxr`、扩散的
-    /// `(方向, it, 随机数基数, 每行块数)`;其余模式传 0。
+   
+   
     pub fn create_transform_bind_group_n(
         &mut self,
         ctx: &GpuContext,
@@ -1441,7 +1395,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// 区域重采样管线(`scale_region` 的 GPU 等价)。
+   
     pub fn ensure_resample_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.resample_pipeline.is_some() {
             return Ok(());
@@ -1463,7 +1417,7 @@ impl PipelineCache {
         self.resample_pipeline.as_ref()
     }
 
-    /// 重采样 bind group:`region` = 闭区间源矩形,`dst` = 输出尺寸。
+   
     pub fn create_resample_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1510,12 +1464,12 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// 双纹理 MERGE 的 bind group(lower + upper + 层不透明度 + 落点)。
-    ///
-    /// `src_layer_alpha` / `dst_layer_alpha` 是两张源层在命令时刻的
-    /// `[层+0x80]`(0..256)。REA:`MERGE` 只用上层,`MERGE2` 两层都用;
-    /// shader 侧按 `round(a·L/256)` 折进有效像素 alpha。
-    /// `dx/dy` = `CGACT[X=… Y=…]` 的落点(上层左上角在下层上的坐标)。
+   
+   
+   
+   
+   
+   
     pub fn create_layer_merge_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1562,7 +1516,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// 快照矩形填充管线:`alpha_only=false` 整像素,`true` 只写 alpha。
+   
     pub fn ensure_paint_pipeline(
         &mut self,
         ctx: &GpuContext,
@@ -1609,18 +1563,18 @@ impl PipelineCache {
         Ok(())
     }
 
-    /// `CGACT[MERGE/MERGE2]` 的**旧**合成管线(2b53786 之后的帧契约不再使用)。
-    ///
-    /// ⚠️ **已废弃,无调用点**。合并族现在走两个专用像素 shader:
-    /// `merge.wgsl`(MERGE,归一化 over)与 `composite.wgsl`(MERGE2/XOR/AND)。
-    /// 之所以保留这个函数而没有删除:它记录的「上层表面用一次带纹理 quad
-    /// 画到目标表面」这个**模型**在 2b 之前是对的;但函数本身用
-    /// `Normal` 混合 + 可选 alpha 写出,与现在的整数量化实现**不一致**,
-    /// 任何人接回去都会引入偏差。要么一并删除,要么先按 shader 重写。
-    ///
-    /// **勘误(2026-10-31)**:此注释曾把该模型归给官方 `FUN_004405a4`
-    /// (0x4405a4);那是 `EMOTE` 域处理体(依赖 YSEmote.dll),**不是**
-    /// CGACT 的 MERGE。合并族的真实执行体**尚未取证**。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn ensure_merge_pipeline(
         &mut self,
         ctx: &GpuContext,
@@ -1636,10 +1590,10 @@ impl PipelineCache {
         let Some(src_mode) = src_mode(BlendMode::Normal) else {
             return Ok(());
         };
-        // `MERGE` 只写 RGB:alpha 用 `One/Zero`(恒等)混合,配合
-        // `ColorWrites::COLOR` 不写出 —— 即目标 alpha 保持不变。
-        // 直接沿用 Normal 的 alpha 混合会让 alpha 被上层覆盖,
-        // 与软后端 `apply_merge`(merge2=false 不写 alpha)不一致。
+       
+       
+       
+       
         if !write_alpha {
             blend.alpha = wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::One,
@@ -1724,8 +1678,8 @@ impl PipelineCache {
         self.paint_pipelines[usize::from(alpha_only)].as_ref()
     }
 
-    /// 为 `(alpha_only, color)` 建/复用 RECTPAINT bind group。
-    /// 同一颜色(通常是黑幕/按钮涂色)在大量 op 间复用,语义不变。
+   
+   
     pub fn ensure_paint_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1736,8 +1690,8 @@ impl PipelineCache {
         if self.paint_groups.contains_key(&key) {
             return Ok(());
         }
-        // 颜色是脚本给的,长会话可能组合出很多不同值;没有淘汰会永久累积
-        // uniform + bind group。超过上限整体清空(下一次绘制按需重建)。
+       
+       
         if self.paint_groups.len() >= 512 {
             self.paint_groups.clear();
         }
@@ -1768,7 +1722,7 @@ impl PipelineCache {
         self.paint_groups.get(&(alpha_only, color))
     }
 
-    /// 为 `(texture, sampler)` 建 bind group;已存在则复用。
+   
     pub fn ensure_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -1801,36 +1755,36 @@ impl PipelineCache {
         Ok(())
     }
 
-    /// 目标纹理被重建时作废旧 bind group,避免持有已废弃的 view。
+   
     pub fn forget_texture(&mut self, texture_id: u64) {
         self.bind_groups.retain(|(id, _), _| *id != texture_id);
         self.scale_groups.retain(|(id, _, _), _| *id != texture_id);
     }
 
-    /// 只保留仍存活的纹理 id 对应的 bind group。
-    ///
-    /// `ensure_bind_group` 按 `(texture_id, filter)` 永久缓存,而图层表面
-    /// 纹理会被 `LayerSurfaces` 每帧替换(过渡/差分纯写动作)。旧实现只在
-    /// `TargetSet`/`TextureCache` 释放纹理时 `forget_texture`,图层表面
-    /// 走不到这里 ⇒ 每个历史表面都被自己的 bind group 钉住,D3D12 显存在
-    /// 长会话中单调增长,最终 `transition surface 1332x3351: Out of Memory`
-    /// 把立绘/表情层打成 1×1。这里按帧末的存活集合统一剪枝。
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn retain_textures(&mut self, live: &std::collections::BTreeSet<u64>) {
         self.bind_groups.retain(|(id, _), _| live.contains(id));
         self.scale_groups.retain(|(id, _, _), _| live.contains(id));
     }
 
-    /// 当前缓存的采样 bind group 数(诊断:应随存活纹理数有界,而不是
-    /// 随游玩时长/换差分次数增长)。
+   
+   
     pub fn bind_group_count(&self) -> usize {
         self.bind_groups.len()
     }
 
-    /// 重启时清空所有持有纹理 view / 颜色的运行时 bind group。
-    ///
-    /// 管线对象只依赖设备与着色器,保留;bind group 按需重建。不清空时,
-    /// 即使纹理缓存已释放,旧 `TextureView` 仍被 bind group 钉住,显存会
-    /// 随重启/换场景只增不减。
+   
+   
+   
+   
+   
     pub fn clear_runtime_groups(&mut self) {
         self.bind_groups.clear();
         self.scale_groups.clear();
@@ -1864,7 +1818,6 @@ fn texture_entry_unfilterable(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-/// 全屏三角形的render pipeline(无顶点缓冲、无混合、替换写入)。
 fn fullscreen_pipeline(
     ctx: &GpuContext,
     label: &str,
@@ -1961,7 +1914,7 @@ fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler {
         address_mode_w: wgpu::AddressMode::ClampToEdge,
         mag_filter: filter,
         min_filter: filter,
-        // 引擎 MIP=-1(NONE);本后端不生成 mip,固定 LOD 0。
+       
         mipmap_filter: wgpu::FilterMode::Nearest,
         lod_min_clamp: 0.0,
         lod_max_clamp: 0.0,
@@ -2005,7 +1958,7 @@ mod tests {
 
     #[test]
     fn color_factor_modes_use_componentwise_d3d9_equivalents() {
-        // D3D9 SRCCOLOR/INVDESTCOLOR/INVSRCCOLOR ↔ WebGPU Src/OneMinusDst/OneMinusSrc。
+       
         let multiply = blend_state(BlendMode::Multiply).expect("multiply");
         assert_eq!(multiply.color.src_factor, wgpu::BlendFactor::Zero);
         assert_eq!(multiply.color.dst_factor, wgpu::BlendFactor::Src);
@@ -2041,7 +1994,7 @@ mod tests {
         assert_eq!(state.color.src_factor, wgpu::BlendFactor::SrcAlpha);
         assert_eq!(state.color.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
         assert_eq!(state.color.operation, wgpu::BlendOperation::Add);
-        // D3D9 未开 separate alpha:alpha 源项也是 SRCALPHA,即 a·a + dst·(1−a)。
+       
         assert_eq!(state.alpha.src_factor, wgpu::BlendFactor::SrcAlpha);
         assert_eq!(state.alpha.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
     }

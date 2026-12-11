@@ -1,32 +1,21 @@
-//! Text style model and evidence gating.
-//!
-//! The engine's `FONT` command parameters are evidenced in
-//! `docs/font-provenance.md`. Every effect that the 0.495 engine does not
-//! exercise is still modeled here (so the API is complete), but is marked
-//! [`Support::Unverified`] and rejected by [`StylePolicy::Strict`] with a
-//! `font.unverified` diagnostic. [`StylePolicy::Reference`] is the explicit
-//! opt-in used by the reference renderer.
-
 use yu_log::{Boundary, Diag};
 
 use crate::code;
 use crate::color::Rgb;
 use crate::source::FaceId;
 
-/// How strongly a capability is backed by evidence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
-    /// Directly observed in the manual, compiled ERIS data or the engine.
+   
     Confirmed,
-    /// Backed by a manual statement plus a reasonable, documented inference.
+   
     Likely,
-    /// Implemented for API completeness but not evidenced for 0.495 text.
+   
     Unverified,
-    /// Known semantics with no implementation (returns a diagnostic).
+   
     Unimplemented,
 }
 
-/// One row of the capability matrix.
 #[derive(Clone, Copy, Debug)]
 pub struct Capability {
     pub name: &'static str,
@@ -34,7 +23,6 @@ pub struct Capability {
     pub note: &'static str,
 }
 
-/// Capability matrix rendered into `docs/font-contract.md`.
 pub const CAPABILITIES: &[Capability] = &[
     Capability {
         name: "SX/SY",
@@ -103,34 +91,31 @@ pub const CAPABILITIES: &[Capability] = &[
     },
 ];
 
-/// Antialiasing mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum AaMode {
-    /// 8-bit grayscale coverage (engine `ANTIALIASING=1`, the default).
+   
     #[default]
     Grayscale,
-    /// 1-bit coverage, threshold at 128 (engine `ANTIALIASING=0`).
+   
     None,
-    /// Subpixel RGB coverage. Never used by the 0.495 engine.
+   
     ClearType,
 }
 
-/// Pixel composition for the finished glyph layer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum DrawMode {
-    /// `DRAWMODE=0`: new pixels replace the destination, including alpha.
+   
     #[default]
     Replace,
-    /// `DRAWMODE=1`: source-over alpha compositing.
+   
     Blend,
 }
 
-/// `ROTATION` parameter. The engine stores and clamps `0..=8`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Rotation {
     #[default]
     None,
-    /// `n` × 45° clockwise around the pen origin. Mapping is inferred.
+   
     Octant(u8),
 }
 
@@ -153,12 +138,11 @@ impl Rotation {
     }
 }
 
-/// `GRADATION` parameter. The engine stores and clamps `0..=8`, default `1`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Gradation {
-    /// Solid [`TextStyle::color`].
+   
     None,
-    /// Direction selector `1..=8`; `1` is the engine default (vertical).
+   
     Direction { octant: u8 },
 }
 
@@ -189,24 +173,22 @@ impl Gradation {
     }
 }
 
-/// Gradient coordinate scope.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum GradationScope {
-    /// Recompute the gradient for every glyph box.
+   
     #[default]
     PerGlyph,
-    /// One gradient over the whole run (reference helper; not cached).
+   
     WholeRun,
 }
 
-/// Italic request. A real italic face is preferred; `Synthetic` shears.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Italic {
     #[default]
     None,
-    /// Ask for an italic face; if absent, fall back to [`Italic::Synthetic`].
+   
     Face,
-    /// Shear by `degrees` (positive leans right).
+   
     Synthetic { degrees: f32 },
 }
 
@@ -233,7 +215,6 @@ impl Italic {
     }
 }
 
-/// Stroke join mode. Only round joins are implemented.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum OutlineJoin {
     #[default]
@@ -241,11 +222,10 @@ pub enum OutlineJoin {
     Miter,
 }
 
-/// Outline stroke.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Outline {
-    /// Stroke radius in pixels, `1..=16` (a 1 px radius grows the silhouette
-    /// by roughly one pixel in every direction).
+   
+   
     pub width: u8,
     pub color: Rgb,
     pub join: OutlineJoin,
@@ -262,17 +242,16 @@ impl Outline {
     }
 }
 
-/// Drop shadow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Shadow {
-    /// Horizontal offset in pixels; positive moves right.
+   
     pub dx: i16,
-    /// Vertical offset in pixels; positive moves down.
+   
     pub dy: i16,
     pub color: Rgb,
-    /// Gaussian-like blur radius. Only `0` is implemented.
+   
     pub blur: u8,
-    /// Shadow the outline silhouette instead of the bare glyph.
+   
     pub include_outline: bool,
 }
 
@@ -289,33 +268,30 @@ impl Shadow {
     }
 }
 
-/// Kerning source.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Kerning {
-    /// The engine draws one character per `TextOutA`; no kerning.
+   
     #[default]
     None,
-    /// Legacy TrueType `kern` table, format 0. Not used by the engine.
+   
     Font,
 }
 
-/// Whether unverified effects are allowed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StylePolicy {
-    /// Production: reject every unverified effect with `font.unverified`.
+   
     #[default]
     Strict,
-    /// Reference rendering: allow implemented, unverified effects.
+   
     Reference,
 }
 
-/// Complete per-glyph text style.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     pub face: FaceId,
-    /// Horizontal size in pixels (`SX`), engine range `0..=256`.
+   
     pub sx: u16,
-    /// Vertical size in pixels (`SY`), engine range `0..=256`.
+   
     pub sy: u16,
     pub bold: bool,
     pub italic: Italic,
@@ -332,8 +308,8 @@ pub struct TextStyle {
 }
 
 impl TextStyle {
-    /// Engine defaults for one of the eight font slots: SX/SY=20, AA=1,
-    /// COLOR=COLOR2=0xffffff, GRADATION=1, ROTATION=0, DRAWMODE=0, BOLD=0.
+   
+   
     #[must_use]
     pub const fn engine_default(face: FaceId) -> Self {
         Self {
@@ -355,10 +331,10 @@ impl TextStyle {
         }
     }
 
-    /// Validate engine ranges plus policy gating.
-    ///
-    /// Returns the first diagnostic; use [`TextStyle::validate_all`] to collect
-    /// every issue.
+   
+   
+   
+   
     pub fn validate(&self, policy: StylePolicy) -> Result<(), Diag> {
         self.validate_all(policy)
             .into_iter()
@@ -366,7 +342,7 @@ impl TextStyle {
             .map_or(Ok(()), Err)
     }
 
-    /// Validate engine ranges plus policy gating, returning every issue.
+   
     #[must_use]
     pub fn validate_all(&self, policy: StylePolicy) -> Vec<Diag> {
         let mut out = Vec::new();
@@ -411,7 +387,7 @@ impl TextStyle {
             return out;
         }
 
-        // Strict policy: only evidenced effects.
+       
         if self.italic != Italic::None {
             out.push(unverified(
                 "italic",
@@ -452,7 +428,7 @@ impl TextStyle {
         out
     }
 
-    /// The same style with the face replaced.
+   
     #[must_use]
     pub fn with_face(mut self, face: FaceId) -> Self {
         self.face = face;

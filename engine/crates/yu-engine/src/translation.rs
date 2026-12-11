@@ -1,20 +1,3 @@
-//! `translate.json` 运行时装载(JSON → 已编码 `TranslationTable`)。
-//!
-//! 编码策略(与 `docs/translation-workflow.md` §5 一致):
-//!
-//! - 目标 codec = 当前补丁的**显示 codec**(`PatchProfile::text_default`);
-//! - CP932 工程:译文优先直接编码;CP932 表示不了的字符分配到 SJIS 隧道码,
-//!   并扩展 `sjis_ext.bin` 的既有表。隧道码是 CP932 前导 + 低位尾字节
-//!   (官方分配算法),脚本只按前导字节步进,`STRLEN`/`_strmid`/`TEXT[FILE]`
-//!   的语义不变;
-//! - GBK/Big5/CP949/CP1252 工程:直接按该 codec 编码;任何不可编码字符在
-//!   装载期显式报错,不静默替换;
-//! - UTF-8 工程(本地化发行版):直接写 UTF-8 字节,不需要隧道表;UTF-8
-//!   覆盖全部 Unicode 码位,装载期不会出现不可编码字符。
-//!
-//! 隧道分配会扫描脚本体窗口载荷、`ysv` 字符串初值与外置剧本,把源码中
-//! 实际出现过的双字节对全部保留,避免译文隧道码“劫持”未翻译原文。
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -29,7 +12,6 @@ use crate::json::{self, Value};
 use crate::patch::PatchProfile;
 use crate::Failure;
 
-/// 装载结果:表、扩展后的显示配置、诊断统计。
 #[derive(Clone, Debug)]
 pub struct LoadedTranslation {
     pub table: TranslationTable,
@@ -37,7 +19,6 @@ pub struct LoadedTranslation {
     pub report: TranslationReport,
 }
 
-/// 装载统计(启动日志/宿主展示用)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TranslationReport {
     pub words: usize,
@@ -101,7 +82,7 @@ struct Pending {
     origin: String,
     target: PendingTarget,
     text: String,
-    /// 条目声明的源 codec(旧文件没有该字段 = `None`)。
+   
     codec: Option<Codec>,
 }
 
@@ -111,7 +92,6 @@ fn entry_codec(item: &Value) -> Option<Codec> {
         .and_then(|name| Codec::from_name(name).ok())
 }
 
-/// 拆 `显示名／真名` 两段(无 `／` 时右段为空)。
 fn split_name_segments(text: &str) -> (&str, &str) {
     match text.split_once('／') {
         Some((left, right)) => (left, right),
@@ -119,14 +99,6 @@ fn split_name_segments(text: &str) -> (&str, &str) {
     }
 }
 
-/// 读取 `translate.json`,按目标 codec 编码并建立运行时表。
-///
-/// `true_names` = 真名显示策略(重温/鉴赏模式):`characters[]` 的
-/// `display_translation` 按官方约定携带 `显示名／真名` 两段,它是脚本层
-/// `es.CHARNAME.CHK` 的**匹配串**(台词前缀 = 匹配串 + 识别记号);真正
-/// 画进名牌/回放的**显示串**(`name_translation`)默认取左段,开启策略时
-/// 改取 `／` 右段。台词文本不再做任何截断,两段式前缀原样进 VM,由游戏的 es_Text 脚本
-/// 自行解析(ruby 按项目约定不进译文)。
 pub fn load(
     path: &Path,
     profile: &PatchProfile,
@@ -157,12 +129,12 @@ pub fn load(
     read_literals(&document, &mut pending)?;
     read_text(&document, &mut pending, &mut report)?;
 
-    // 多语 translate.json 可能含 base/cn/tw 三套同坐标条目:让与当前
-    // 显示 codec 一致(或无 codec 字段)的条目排在最后,后写覆盖前写。
+   
+   
     pending.sort_by_key(|entry| u8::from(entry.codec.is_none() || entry.codec == Some(codec)));
-    // 先按坐标去重,只编码/分配隧道给最终生效的条目。否则被覆盖的旧
-    // codec 条目只要含目标 codec 表外字符,就会把整份翻译打挂(它根本
-    // 不会生效),还会污染 sjis_ext。
+   
+   
+   
     let before = pending.len();
     let mut winners: Vec<Pending> = Vec::with_capacity(pending.len());
     let mut seen: BTreeSet<PendingTarget> = BTreeSet::new();
@@ -179,7 +151,7 @@ pub fn load(
             before - pending.len()
         ));
     }
-    // UTF-8 覆盖全部 Unicode 码位,不需要隧道分配(也没有可分配空间)。
+   
     let mut chars: BTreeSet<char> = BTreeSet::new();
     if codec != Codec::Utf8 {
         for entry in &pending {
@@ -223,7 +195,7 @@ pub fn load(
             .map_err(|d| Failure::runtime(format!("failed to build the extended tunnel table: {d}")))?;
         report.tunnel_chars = pairs.len();
         tunnel = Some(table);
-        // 分配结果必须都能从扩展表反查(否则编码阶段会再报错)。
+       
         if let Some(table) = tunnel.as_ref() {
             for (ch, pair) in &mapping {
                 if table.char_for(*pair) != Some(*ch) {
@@ -353,12 +325,12 @@ fn read_characters(
         if display.is_empty() && name.is_empty() {
             continue;
         }
-        // 官方 `es.CHAR.NAME` 语义(arg 下标 = GOSUB 字符串实参序):
-        //   arg0 = 匹配串 —— 与台词前缀(= 匹配串 + 识别记号)做前缀匹配,
-        //          数据约定 `显示名／真名` 两段,遮蔽期同显示名的角色靠右段
-        //          真名区分说话人;
-        //   arg1 = 显示串 —— 画进名牌/回放的左段;真名策略开启时改画右段
-        //          (`es_CharName.yst` 的变量覆盖同款效果,无变量槽时用)。
+       
+       
+       
+       
+       
+       
         let (left, true_name) = split_name_segments(&display);
         let shown = if true_names && !true_name.is_empty() {
             true_name.to_string()
@@ -495,7 +467,7 @@ fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Result<(), Fai
             text: translation,
             codec: entry_codec(item),
         });
-        // `report.literals` 在真正插入表后累加(空编码失败会终止装载)。
+       
     }
     Ok(())
 }
@@ -604,8 +576,8 @@ fn encode_text(
     origin: &str,
     report: &mut TranslationReport,
 ) -> Result<Vec<u8>, Failure> {
-    // UTF-8 没有 u16 码位表:`encode_char` 对非 ASCII 恒 `None`,必须走
-    // `as_bytes`(与 `Codec::encode` 的 UTF-8 分支同一口径)。
+   
+   
     if codec == Codec::Utf8 {
         return Ok(text.as_bytes().to_vec());
     }
@@ -639,8 +611,6 @@ fn valid_cp932_pair(pair: [u8; 2]) -> bool {
     matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC) && matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC)
 }
 
-/// 隧道码空间:CP932 前导 + 低位尾字节(官方 `idx_to_code_point` 的
-/// 取值域),也接受标准 CP932 双字节对。
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);
@@ -649,11 +619,6 @@ fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     lead && (standard || low)
 }
 
-/// 从源数据收集所有实际出现的 CP932 双字节对。
-///
-/// 覆盖:全部脚本体窗口载荷、`ysv` 字符串初值、外置剧本文件。扫描按
-/// 相邻字节滑动(比按 codec 步进更保守),目的是让隧道码永不覆盖源码中
-/// 已经存在的字节对。
 fn collect_source_pairs(
     source: &dyn DataSource,
     aux: Option<&dyn DataSource>,
@@ -725,10 +690,8 @@ fn collect_pairs(bytes: &[u8], used: &mut BTreeSet<[u8; 2]>) {
     }
 }
 
-/// `(新分配对, 字符→码对)`。
 type TunnelAllocation = (Vec<([u8; 2], char)>, BTreeMap<char, [u8; 2]>);
 
-/// 为 `chars` 分配隧道码;返回新分配对与字符→码对映射。
 fn allocate_tunnel(
     chars: impl Iterator<Item = char>,
     base: Option<&TunnelTable>,
@@ -790,7 +753,7 @@ mod tests {
         let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
         let mut profile = crate::patch::PatchProfile::default();
         profile.text_default = Codec::Utf8;
-        // 默认(官方行为):arg0 = 两段匹配串,arg1 = 左段显示名。
+       
         let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
         let arg =
             |loaded: &mut LoadedTranslation, pc: u32, which: u32| -> Vec<u8> {
@@ -805,13 +768,13 @@ mod tests {
             };
         assert_eq!(arg(&mut loaded, 4, 0), "？？？／惠辅".as_bytes());
         assert_eq!(arg(&mut loaded, 4, 1), "？？？".as_bytes());
-        // `name_translation` 缺省时显示串回退到左段。
+       
         assert_eq!(arg(&mut loaded, 5, 1), "广播".as_bytes());
-        // 真名策略(重温):显示串改取 `／` 右段;匹配串不变。
+       
         let mut loaded = load(&path, &profile, &source, None, [0; 4], true).unwrap();
         assert_eq!(arg(&mut loaded, 4, 0), "？？？／惠辅".as_bytes());
         assert_eq!(arg(&mut loaded, 4, 1), "惠辅".as_bytes());
-        // 单段注册不受策略影响。
+       
         assert_eq!(arg(&mut loaded, 5, 1), "叶".as_bytes());
         std::fs::remove_file(&path).unwrap();
     }
@@ -836,14 +799,13 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
     }
 
-
-    /// 真实数据集成(样例门控):改写后的 translate.json 必须以
-    /// 两段式名签 / 中文识别记号 / ruby 台词的形态进入装载表,并在 VM
-    /// boot 的 `es.CHAR.NAME` 注册链里落到字符串槽。缺 `game/` 样例或
-    /// 打包产物时显式 SKIP(`cargo run -p yu-translate` 先打包)。
+   
+   
+   
+   
     #[test]
     fn true_name_data_flows_through_load_and_boot() {
-        // 测试 CWD 是 crate 目录;样例与打包产物都在仓库根下。
+       
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let packed = repo_root.join("target/translate/translate.json");
         if !repo_root.join("game/yscfg.dat").is_file() || !packed.is_file() {
@@ -881,14 +843,14 @@ mod tests {
                 .unwrap()
         };
 
-        // characters[]:arg0 = 两段式匹配串(台词前缀 = 匹配串 + 记号),
-        // arg1 = 左段显示名(真名策略开启时由 load() 换成右段)。
+       
+       
         assert_eq!(call(&mut loaded, 5, 0), "？？？／惠辅");
         assert_eq!(call(&mut loaded, 5, 1), "？？？");
         assert_eq!(call(&mut loaded, 142, 0), "隔壁班的少女／凛音");
         assert_eq!(call(&mut loaded, 142, 1), "隔壁班的少女");
 
-        // MARK.SET 的记号串已改写为中文冒号(译文前缀风格 `名字：“…”`)。
+       
         for pc in [0u32, 1, 2] {
             let segments = loaded.table.literals_for(121, pc);
             let bytes = segments
@@ -899,8 +861,8 @@ mod tests {
             assert_eq!(decode(bytes), "：", "pc{pc} 的识别记号应为 ：");
         }
 
-        // 台词:两段式前缀原样进 WORD 表(截断已废除;ruby 按项目约定
-        // 不进译文,装载表里不允许出现 ≪≫)。
+       
+       
         assert_eq!(
             decode(&loaded.table.lookup_word(138, 256).unwrap()),
             "？？？／惠辅：“呜……”"
@@ -914,15 +876,15 @@ mod tests {
             "translations must not leave ruby notation behind"
         );
 
-        // 真名显示策略(重温):显示串改取右段,匹配串不变。
+       
         let mut true_loaded =
             load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, true).unwrap();
         assert_eq!(call(&mut true_loaded, 5, 0), "？？？／惠辅");
         assert_eq!(call(&mut true_loaded, 5, 1), "惠辅");
         assert_eq!(call(&mut true_loaded, 142, 1), "凛音");
 
-        // VM boot:SYSTEM_START 装配链执行 キャラ名定義 后,两段式匹配串
-        // 与左段显示串都已写入字符串槽(运行核的 GOSUB 参数替换生效)。
+       
+       
         let mut vm = yu_rt::Vm::boot_with_aux(
             source,
             Some(aux),
@@ -946,7 +908,7 @@ mod tests {
                 if let yu_rt::Value::Str(bytes) = value {
                     let text = decode(bytes);
                     found_match |= text.contains("？？？／惠辅");
-                    // pc5 显示串 = 左段 ？？？(不唯一);用 pc16 的显示串验证。
+                   
                     found_display |= text.contains("第一个合欢");
                 }
             }
@@ -999,7 +961,7 @@ mod tests {
         let mut report = TranslationReport::default();
         let bytes = encode_text("中文Aあ", Codec::Utf8, None, "t", &mut report).unwrap();
         assert_eq!(bytes, "中文Aあ".as_bytes());
-        // 4 字节码位(emoji)同样可直接编码。
+       
         let emoji = encode_text("🎮", Codec::Utf8, None, "t", &mut report).unwrap();
         assert_eq!(emoji, "🎮".as_bytes());
         assert!(report.warnings.is_empty());

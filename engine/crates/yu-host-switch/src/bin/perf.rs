@@ -1,32 +1,3 @@
-//! 性能 smoke 套件(`euphoria-perf`)。
-//!
-//! 用真实的页面入口标签(与宿主按键同一路径)把游戏驱动到各主要界面,
-//! 逐帧采集 `FrameReport`(tick/render/命令数/层/op/声音)与 `frame_build_ms`/
-//! `preload_ms`,每个场景结束后做一次状态审计(层数/op/任务/纹理预算/
-//! 图像与复制日志/诊断),并对可疑项输出 findings。
-//!
-//! 目标不是"截图对比",而是回答:哪个场景、在哪一帧、把时间花在
-//! VM 命令、合成建帧、渲染还是资产装载上;有没有随操作次数增长的
-//! 层/日志/内存/任务;有没有一次性尖峰(页面打开、场景切换)。
-//!
-//! ```text
-//! cargo build --profile fast -p yu-host-switch --bin euphoria-perf
-//! ./target/fast/euphoria-perf game                    # 全部常规场景
-//! ./target/fast/euphoria-perf game --long             # 加长时间剧情扫描
-//! ./target/fast/euphoria-perf game --scenario menu-config --shots
-//! ./target/fast/euphoria-perf game --baseline target/perf/report.json
-//! ```
-//!
-//! 默认输出 `target/perf/report.json`;`--save-baseline` 写基线、
-//! `--baseline` 与基线逐步骤比对(p50/p99/max 涨幅 >25% 记为回归)。
-//! `--fail-on warn|critical|never` 控制退出码(默认 critical:只在泄漏/
-//! Fatal 时失败;严格性能门禁用 `--fail-on warn`)。
-//!
-//! 注意:桌面宿主用 soft 后端(与真机 wgpu 的 GPU 侧不同),但 VM、
-//! 合成建帧、层/op 结构、资产装载是同一套代码;报告里的 `commands`、
-//! `layers`、`ops`、`build_ms` 对真机同样成立。`sound_*` 指标需要真机
-//! 音频线程,桌面上为 0。
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -35,8 +6,6 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use yu_engine::engine::{Engine, FrameOpSummary, FrameReport};
 use yu_host_switch::create_engine_with_gpu;
 use yu_format::json::Value as Json;
-
-// ------------------------------------------------------------------ 命令行
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum FailOn {
@@ -56,8 +25,8 @@ struct Options {
     strict_transitions: bool,
     true_names: bool,
     pump_cap: Option<usize>,
-    /// VM 墙钟预算(毫秒;`Some(0)` 视为关闭)。验证帧预算泵对突发帧的
-    /// 摊薄效果用;基线口径必须保持默认(无预算)。
+   
+   
     frame_budget_ms: Option<u64>,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
@@ -160,13 +129,11 @@ fn print_help() {
     );
 }
 
-// ------------------------------------------------------------------ 场景动作
-
 #[derive(Clone)]
 enum Action {
-    /// 纯等待(逻辑帧)。
+   
     Wait { name: &'static str, frames: u32 },
-    /// 每隔 `every` 帧在 `(x,y)` 点击一次(按下 1 帧、松开 1 帧)。
+   
     Click {
         name: &'static str,
         frames: u32,
@@ -174,33 +141,33 @@ enum Action {
         x: i64,
         y: i64,
     },
-    /// 依次把光标移到每个点并点击一次,每个点停留 `frames_each` 帧。
+   
     ClickPoints {
         name: &'static str,
         points: &'static [(i64, i64)],
         frames_each: u32,
     },
-    /// 只移动光标(悬停),每个点 `frames_each` 帧。
+   
     Hover {
         name: &'static str,
         points: &'static [(i64, i64)],
         frames_each: u32,
     },
-    /// 滚轮:每 `every` 帧一次上/下滚。
+   
     Wheel {
         name: &'static str,
         frames: u32,
         every: u32,
         down: bool,
     },
-    /// 按住一个键/按钮 `frames` 帧。
+   
     Hold {
         name: &'static str,
         button: &'static str,
         frames: u32,
     },
-    /// 按住 `button` 的同时每 `every` 帧点击一次;每次点击轮流落在 `points`
-    /// 的下一项(用于既要推进对话、又要越过选项框的长扫描)。
+   
+   
     HoldClick {
         name: &'static str,
         button: &'static str,
@@ -208,25 +175,25 @@ enum Action {
         every: u32,
         points: &'static [(i64, i64)],
     },
-    /// 调一次宿主页面入口标签,再等待 `frames` 帧(测量该页面的入场/退出尖峰)。
+   
     Call {
         name: &'static str,
         label: &'static [u8],
         frames: u32,
     },
-    /// 直接把主任务重置到指定脚本位置(诊断用,精确重放一段剧情)。
+   
     Jump {
         name: &'static str,
         script: u32,
         pc: u32,
     },
-    /// 写一张截图(不推进帧)。
+   
     Shot {
         name: &'static str,
         file: &'static str,
     },
-    /// 状态审计(不推进帧)。`anchor` 相同的审计才互相比较(判断增长);
-    /// 不同阶段的状态(例如读档后)不应和读档前比。
+   
+   
     Audit {
         name: &'static str,
         anchor: Option<&'static str>,
@@ -235,7 +202,7 @@ enum Action {
 
 struct StepDef {
     action: Action,
-    /// 步骤本身是一次页面/场景切换(单帧批量脚本),不是稳态输入。
+   
     transition: bool,
     warm: bool,
 }
@@ -268,7 +235,6 @@ fn scenario(name: &'static str, warm: Vec<Action>, steps: Vec<Action>) -> Scenar
     Scenario { name, steps: all }
 }
 
-// 画面坐标(1024×768,与宿主视口一致)。
 const ADVANCE: (i64, i64) = (820, 405);
 const CONFIG_TABS: &[(i64, i64)] = &[(240, 45), (392, 45), (548, 45), (724, 45)];
 const BOTTOM_BUTTONS: &[(i64, i64)] = &[
@@ -280,9 +246,9 @@ const BOTTOM_BUTTONS: &[(i64, i64)] = &[
     (820, 740),
     (920, 740),
 ];
-/// 长扫描的点击落点:正文推进 + 两个选项(有选项时点第一个/第二个)。
+
 const SCAN_POINTS: &[(i64, i64)] = &[ADVANCE, (500, 287), (500, 363)];
-/// 存档页的 10 个槽位(左列/右列 × 5 行)与 CG 鉴赏缩略图网格。
+
 const SAVE_SLOTS: &[(i64, i64)] = &[
     (130, 190),
     (610, 190),
@@ -311,7 +277,6 @@ const CG_THUMBS: &[(i64, i64)] = &[
 ];
 const MENU_BUTTONS: &[(i64, i64)] = &[(760, 390), (760, 440), (760, 490), (760, 550), (760, 610)];
 
-/// 标题画面(不点击)。
 fn warm_title() -> Vec<Action> {
     vec![
         Action::Wait {
@@ -325,7 +290,6 @@ fn warm_title() -> Vec<Action> {
     ]
 }
 
-/// 从标题点击进入游戏主画面(序章对话中)。
 fn warm_game() -> Vec<Action> {
     let mut warm = warm_title();
     warm.push(Action::Click {
@@ -344,7 +308,7 @@ fn warm_game() -> Vec<Action> {
 
 fn scenario_defs() -> Vec<Scenario> {
     vec![
-        // 启动到标题,再空转一段时间看标题动画/循环。
+       
         scenario(
             "boot-title",
             warm_title(),
@@ -363,7 +327,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 标题画面的设置页:打开 → 四个标签页 → 关闭,重复两轮。
+       
         scenario(
             "title-config",
             warm_title(),
@@ -403,7 +367,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 正文推进 + 快进:文本排版、场景切换、CG/声音装载的主路径。
+       
         scenario(
             "dialogue",
             warm_game(),
@@ -437,8 +401,8 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 人物介绍段:逐行切换立绘(st/x/y/z/set/wa/del/nop SET),
-        // 用调试跳转直达 s139 pc211,避开几十分钟的常规推进。
+       
+       
         scenario(
             "s139-sprites",
             warm_game(),
@@ -465,9 +429,9 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 历史规模检测:先快进 ~1500 帧把消息历史/已读状态堆起来,再开
-        // LOG 翻页返回——捕捉「随游玩时长线性变贵」的开销(LOG 重建、
-        // 已读落盘、历史层重建)。
+       
+       
+       
         scenario(
             "log-scale",
             warm_game(),
@@ -505,9 +469,9 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 存档风暴:连续 4 次快速存档 + 每次后审计。真机上每次存档都要过
-        // 系统 SaveData 提交;历史/已读状态增长后存档成本会爬升,这里直接
-        // 把逐次成本摆出来。
+       
+       
+       
         scenario(
             "save-storm",
             warm_game(),
@@ -550,11 +514,11 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 影片路径:跳到 es.MOVIEPLAY.SET 的真实调用点(s188@164,视频在
-        // pac/normal_bad.ypf)。桌面 perf 宿主未接影片后端,MOVIE 命令静默
-        // 不播放(movie_frames 保持 0),本场景覆盖的是宏设置/信息轮询/
-        // 让出回路;真机接 builtin 后端后 movie_frames>0 才是解码路径本身。
-        // 此前没有任何场景走进这条重路径(OPEN/LOST 检测仍需真机)。
+       
+       
+       
+       
+       
         scenario(
             "movie",
             warm_game(),
@@ -578,7 +542,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 游戏内菜单 → 环境设置:四个标签页、上下滚动、返回;三轮看增长。
+       
         scenario(
             "menu-config",
             warm_game(),
@@ -674,7 +638,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 存档页:翻页 + 选槽 + 返回,两轮。
+       
         scenario(
             "save-page",
             warm_game(),
@@ -753,7 +717,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 读档页:翻页/返回,再做一次真实读档(先快速存档保证有档)。
+       
         scenario(
             "load-page",
             warm_game(),
@@ -822,7 +786,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 快速存档/快速读档(不经菜单的存档路径)。
+       
         scenario(
             "qsave-qload",
             warm_game(),
@@ -853,7 +817,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 消息历史(LOG)页:翻页 + 返回。
+       
         scenario(
             "log-page",
             warm_game(),
@@ -886,7 +850,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // CG 鉴赏:CGMODE 打开 → 缩略图悬停 → 点开一张 → 逐级返回。
+       
         scenario(
             "cgmode",
             warm_game(),
@@ -926,7 +890,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 悬停:底部按钮栏 + 菜单按钮逐个划过(按钮 hover 会重画/合成缩略图)。
+       
         scenario(
             "hover-buttons",
             warm_game(),
@@ -957,7 +921,7 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-        // 长空闲:没有输入时的逐帧成本与状态漂移。
+       
         scenario(
             "idle",
             warm_game(),
@@ -1003,10 +967,6 @@ fn long_scenario() -> Scenario {
     )
 }
 
-// ------------------------------------------------------------ 统计与结果
-
-/// 字形缓存计数快照(诊断;`Engine::glyph_cache_stats` 的平面视图,
-/// perf 二进制不直接依赖 yu-font 类型)。
 #[derive(Clone, Copy, Default)]
 struct GlyphSnap {
     misses: u64,
@@ -1027,7 +987,6 @@ fn glyph_snap(engine: &Engine) -> GlyphSnap {
     )
 }
 
-/// `VARACT` 字符串子操作计数快照(`Engine::varact_op_stats` 的平面视图)。
 #[derive(Clone, Copy, Default)]
 struct VaractSnap {
     ops: u64,
@@ -1158,7 +1117,7 @@ impl StepStats {
         let mean = self.times.iter().sum::<f64>() / n;
         let mut wall = self.wall.clone();
         wall.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        // 步内漂移:前 1/3 与后 1/3 的 p50 比值(够长才有意义)。
+       
         let drift = if self.times.len() >= 180 {
             let third = self.times.len() / 3;
             let mut head = self.times[..third].to_vec();
@@ -1295,7 +1254,7 @@ struct VmProfile {
     step: &'static str,
     total_ns: u64,
     rows: Vec<(String, u64, u64)>,
-    /// 采样到的热点调用点 `(命令, script_id, pc, hits)`。
+   
     sites: Vec<(String, u32, u32, u64)>,
 }
 
@@ -1335,15 +1294,15 @@ struct ScenarioResult {
     name: &'static str,
     steps: Vec<StepResult>,
     audits: Vec<Audit>,
-    /// 非预热步骤里最慢的帧(真机体验口径)。
+   
     slow_frames: Vec<SlowFrame>,
-    /// 预热/启动阶段最慢的帧(启动耗时口径)。
+   
     warm_frames: Vec<SlowFrame>,
     profiles: Vec<VmProfile>,
     diags: BTreeMap<String, DiagAgg>,
     findings: Vec<Finding>,
     labels_missing: Vec<String>,
-    /// 场景内全部帧 `(是否预热, ms)`(用于场景级分位数;有界:几千帧)。
+   
     times: Vec<(bool, f64)>,
     wall_s: f64,
 }
@@ -1413,15 +1372,13 @@ impl ScenarioResult {
     }
 }
 
-// ------------------------------------------------------------ 执行
-
 fn display_label(label: &[u8]) -> String {
     String::from_utf8_lossy(label).into_owned()
 }
 
 fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
-    // 与宿主 `sdl.rs::activate` 同口径:标题态用 `es.IDSubTask`,其余用
-    // `es.IDBtnTask`;入口标签由场景显式给出。
+   
+   
     let title = engine.script_running("scenario_start.txt");
     let task = if title {
         "es.IDSubTask"
@@ -1465,7 +1422,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
     let action = &def.action;
     match action {
         Action::Jump { script, pc, .. } => {
-            // 目标任务:当前执行位 → 主任务 → 其余存活任务(按快照顺序)。
+           
             let mut candidates: Vec<String> = Vec::new();
             if let Some((_, _, task)) = engine.current_position() {
                 candidates.push(task);
@@ -1542,8 +1499,8 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             let profiling = opts.vm_profile
                 && (matches!(action, Action::Call { .. })
                     || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
-            // 页面入口的批量脚本集中在头几帧;只对前几帧采样,避免把整段
-            // 等待的稳态命令混进画像(也避免计时器拖慢整段)。
+           
+           
             let profile_frames = 3u32;
             if profiling {
                 engine.set_command_profile(true);
@@ -1780,11 +1737,9 @@ fn take_audit(
     }
 }
 
-// ------------------------------------------------------------ findings
-
 fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transitions: bool) {
-    // 稳态步骤 = Warn;页面切换 = 默认 Info(它天然是单帧批量脚本,
-    // 仍在报告与 JSON 里可见,`--strict` 可把它提升为 Warn)。
+   
+   
     let level = if step.warm {
         Level::Info
     } else if step.transition {
@@ -1856,9 +1811,9 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             ),
         );
     }
-    // 单帧绝对命令量门槛:与均值无关。真机每条命令成本 ≈ 桌面的 4-6 倍,
-    // 3 万条/帧在 Switch 上就是一帧超支(立绘切换、日志翻页这类批量的
-    // 直接信号;s139 段实测单帧 5.6 万)。
+   
+   
+   
     if !step.warm && step.max_commands >= 30_000 {
         result.find(
             Level::Warn,
@@ -1870,8 +1825,8 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             ),
         );
     }
-    // 字形缓存:未命中 = 本步新栅格化的字形(长对话首见字,正常);
-    // 淘汰 = LRU 翻转,同样的字反复重栅格,才是卡顿源。
+   
+   
     if step.glyph_evictions >= 256 {
         result.find(
             Level::Warn,
@@ -1933,7 +1888,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
         );
     }
     if step.max_render_ms > 25.0 {
-        // soft 后端是 CPU 光栅化,真机是 wgpu/GPU;这项只作参考,不参与门禁。
+       
         result.find(
             Level::Info,
             step.name,
@@ -1987,9 +1942,9 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
 }
 
 fn evaluate_audits(result: &mut ScenarioResult) {
-    // 状态快照的绝对量级:稳态下几千层/几千 op 不是"重"而是病态
-    // (2026-12 的设置页退出问题就是 10420 层 / 9932 op)。这项与
-    // 是否页面切换无关,必须始终可见。
+   
+   
+   
     let floods: Vec<(&'static str, u32, u32, u32, u32, usize, usize)> = result
         .audits
         .iter()
@@ -2053,8 +2008,8 @@ fn evaluate_audits(result: &mut ScenarioResult) {
             );
         }
     }
-    // 只有同一 anchor 的审计点才有可比性(cycle0/1/2、idle start/end)。
-    // 读档/换场景前后的状态变化是正常状态迁移,不能判成泄漏。
+   
+   
     let mut groups: BTreeMap<&'static str, Vec<usize>> = BTreeMap::new();
     for (index, audit) in result.audits.iter().enumerate() {
         if let Some(anchor) = audit.anchor {
@@ -2069,7 +2024,7 @@ fn evaluate_audits(result: &mut ScenarioResult) {
         let last_index = *indices.last().unwrap();
         compare_audits(result, first_index, last_index);
     }
-    // Fatal 诊断与阶段无关,始终上报。
+   
     let fatal: Vec<(String, u64, String)> = result
         .diags
         .iter()
@@ -2245,8 +2200,6 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     result
 }
 
-// ------------------------------------------------------------ 报告
-
 fn percentile(sorted: &[f64], q: f64) -> f64 {
     if sorted.is_empty() {
         0.0
@@ -2264,7 +2217,7 @@ struct Overall {
 }
 
 fn overall(result: &ScenarioResult) -> Overall {
-    // 场景级分位数只看非预热帧(启动/序章装载的尖峰单独在 `warm-*` 步骤里)。
+   
     let mut sorted: Vec<f64> = result
         .times
         .iter()
@@ -2668,8 +2621,6 @@ fn print_summary(results: &[ScenarioResult]) {
     }
 }
 
-// ------------------------------------------------------------ baseline
-
 fn load_baseline(path: &Path) -> Json {
     let text = std::fs::read_to_string(path)
         .unwrap_or_else(|error| panic!("failed to read baseline {}: {error}", path.display()));
@@ -2761,11 +2712,9 @@ fn compare_baseline(results: &mut [ScenarioResult], baseline: &Json) -> usize {
     regressions
 }
 
-// ------------------------------------------------------------ main
-
 fn main() {
     if std::env::var_os("EUPHORIA_PERF_LOG").is_some() {
-        // 宿主日志(ticksplit 等)默认是空实现;显式开启时才装载。
+       
         install_logger();
     }
     let opts = parse_args();
@@ -2803,7 +2752,7 @@ fn main() {
         let baseline = load_baseline(path);
         let regressions = compare_baseline(&mut results, &baseline);
         println!("baseline comparison: {regressions} regressions >25%");
-        // 对比结果重新落盘,便于 CI 存档。
+       
         let report = build_report(&results, &opts);
         std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");
     }

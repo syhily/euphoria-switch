@@ -1,15 +1,3 @@
-//! 外挂 ASS 字幕:解析、按资源名配轨、文本光栅化。
-//!
-//! 资料来自汉化补丁的 `vfs/` 字幕(`switch/assets/subtitles/*.ass`,Aegisub 导出):
-//! `OP.ASS` 配开场影片(`MOVIE[FILE]` 指向的 `pac/OP.ypf` — 伪装成包的
-//! MPEG-2 流),`*_COMMENT.ASS` 按**文件名 stem** 对应原版语音
-//! `voice/<stem>.ogg`(含官方拼写 `nat_commente`/`kan_coment`)。原版游戏
-//! 没有字幕机制(说明书/引擎均无),这份字幕是补丁作者对既有演出外挂的
-//! 翻译,时间轴以对应音频的开播为 0。
-//!
-//! 解析只取 `Dialogue` 的起止与文本;样式取补丁统一的视觉(白字黑描边、
-//! 底部居中),按视口高度等比换算(`PlayResY 806`)。
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -18,23 +6,21 @@ use yu_font::{
     TextStyle,
 };
 
-/// 一条字幕(毫秒;起点含、终点含)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleLine {
     pub start_ms: u64,
     pub end_ms: u64,
-    /// 已剥离 `{\...}` 标签、`\N` 归一成 `\n` 的显示文本。
+   
     pub text: String,
 }
 
-/// 一条字幕轨(按时间升序)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SubtitleTrack {
     pub lines: Vec<SubtitleLine>,
 }
 
 impl SubtitleTrack {
-    /// 命中 `ms` 的字幕(`start <= ms < end`);二分查找。
+   
     #[must_use]
     pub fn line_at(&self, ms: u64) -> Option<(usize, &SubtitleLine)> {
         let index = self
@@ -46,17 +32,16 @@ impl SubtitleTrack {
     }
 }
 
-/// 字幕轨集合:键 = 资源路径的文件名 stem(小写;`pac/OP.ypf` → `op`)。
 #[derive(Clone, Debug, Default)]
 pub struct SubtitleStore {
     tracks: BTreeMap<String, SubtitleTrack>,
 }
 
 impl SubtitleStore {
-    /// 从目录加载 `*.ass`(不递归;目录不存在/没有可用轨 = `None`)。
-    ///
-    /// 查找顺序由调用方给候选:发行布局 `<root>/subtitles`(NSP romfs 的
-    /// `game/subtitles`)、开发布局 `<root>/../switch/assets/subtitles`。
+   
+   
+   
+   
     #[must_use]
     pub fn load_dir(dir: &Path) -> Option<Self> {
         let entries = std::fs::read_dir(dir).ok()?;
@@ -94,7 +79,7 @@ impl SubtitleStore {
         (!tracks.is_empty()).then_some(Self { tracks })
     }
 
-    /// 按候选顺序发现字幕目录(首个含可用轨的目录胜出)。
+   
     #[must_use]
     pub fn discover(root: &Path) -> Option<Self> {
         let mut candidates: Vec<PathBuf> = vec![root.join("subtitles")];
@@ -114,24 +99,21 @@ impl SubtitleStore {
             })
     }
 
-    /// 资源路径 → 字幕轨(`voice/nem_comment.ogg` → `nem_comment`;
-    /// `pac/OP.ypf` → `op`;大小写不敏感)。
+   
+   
     #[must_use]
     pub fn track_for_key(&self, raw: &[u8]) -> Option<&SubtitleTrack> {
         let stem = normalize_stem(raw)?;
         self.tracks.get(&stem)
     }
 
-    /// 已加载的轨名(诊断)。
+   
     #[must_use]
     pub fn track_names(&self) -> Vec<&str> {
         self.tracks.keys().map(String::as_str).collect()
     }
 }
 
-/// 资源路径 → 匹配用的文件名 stem(小写)。
-///
-/// 分隔符同时认 `/` 与引擎索引的 `\`;无扩展名的裸名也接受。
 #[must_use]
 pub fn normalize_stem(raw: &[u8]) -> Option<String> {
     let start = raw
@@ -154,7 +136,6 @@ pub fn normalize_stem(raw: &[u8]) -> Option<String> {
     )
 }
 
-/// `h:mm:ss.cc` → 毫秒(ASS 的 `cc` 是百分秒)。
 fn parse_ass_time(value: &str) -> Option<u64> {
     let (clock, centis) = value.rsplit_once('.')?;
     let mut parts = clock.split(':');
@@ -165,7 +146,6 @@ fn parse_ass_time(value: &str) -> Option<u64> {
     Some(hours * 3_600_000 + minutes * 60_000 + seconds * 1_000 + centis * 10)
 }
 
-/// 剥离 `{\...}` 覆写标签;`\N`/`\n` 换行、`\h` 空格、`\{` `\}` 字面量。
 fn strip_ass_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut chars = raw.chars().peekable();
@@ -208,10 +188,6 @@ fn strip_ass_text(raw: &str) -> String {
     out.trim().to_string()
 }
 
-/// 解析 ASS 的 `Dialogue` 事件(只取起止与文本;样式/页眉忽略)。
-///
-/// 列序按 `[Events] Format:` 行解析,不假设固定列;`Text` 恒为末列
-/// (文本本身可含逗号)。BOM 与 CRLF 容忍。
 pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let text = String::from_utf8_lossy(bytes);
@@ -239,7 +215,7 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
             continue;
         };
         if columns.is_empty() {
-            // 无 Format 的 Dialogue 按标准 v4+ 十列解析。
+           
             columns = [
                 "layer",
                 "start",
@@ -261,7 +237,8 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
             return Err(format!("unparseable time: {start} / {end}"));
         };
         if end <= start {
-            continue; // 零/负时长 = 不可见,剔除。
+            continue;
+
         }
         let body = strip_ass_text(body);
         if body.is_empty() {
@@ -277,7 +254,6 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
     Ok(SubtitleTrack { lines })
 }
 
-/// `KEY: REST`(大小写不敏感;`Dialogue:` 无冒号空格也容忍)。
 fn strip_key<'a>(line: &'a str, key: &str) -> Option<&'a str> {
     let (head, tail) = line.split_once(':')?;
     head.trim()
@@ -285,7 +261,6 @@ fn strip_key<'a>(line: &'a str, key: &str) -> Option<&'a str> {
         .then(|| tail.trim_start())
 }
 
-/// 按列名取 `Start`/`End`,`Text` 为末列(允许含逗号)。
 fn extract_event<'a>(
     columns: &[&str],
     rest: &'a str,
@@ -293,7 +268,7 @@ fn extract_event<'a>(
     let start_at = columns.iter().position(|&c| c.eq_ignore_ascii_case("start"))?;
     let end_at = columns.iter().position(|&c| c.eq_ignore_ascii_case("end"))?;
     let text_at = columns.iter().position(|&c| c.eq_ignore_ascii_case("text"))?;
-    // `splitn(text_at+1)`:前 text_at 列各一段,余下整体是 Text(可含逗号)。
+   
     let fields: Vec<&str> = rest.splitn(text_at.max(1) + 1, ',').collect();
     let start = fields.get(start_at)?.trim();
     let end = fields.get(end_at)?.trim();
@@ -301,26 +276,23 @@ fn extract_event<'a>(
     Some((start, end, text))
 }
 
-/// 光栅化好的整条字幕(行居左排,水平居中由注入方按视口换算)。
 pub struct SubtitleBitmap {
     pub width: u32,
     pub height: u32,
-    /// 行主序 RGBA(已按行/列排好,空白透明)。
+   
     pub rgba: Vec<u8>,
 }
 
-/// 字幕文本光栅化器:复用宿主字体字节(`EngineOptions::font_bytes`),
-/// 白字黑描边(补丁 ASS 的 `Default` 样式:`&H00FFFFFF` / `Outline 3`)。
 pub struct SubtitleRasterizer {
     renderer: FontRenderer,
     sy: u16,
-    /// 行距(像素;`sy` 的 35%)。
+   
     line_gap: u16,
     style: TextStyle,
 }
 
 impl SubtitleRasterizer {
-    /// 字号随视口高度等比(ASS `PlayResY 806`,字号 30)。
+   
     pub fn new(font_bytes: &[Vec<u8>], viewport_h: i64) -> Result<Self, String> {
         let Some(bytes) = font_bytes.first() else {
             return Err("no host font bytes (not injected by the host); subtitles disabled".to_string());
@@ -342,8 +314,8 @@ impl SubtitleRasterizer {
             color: Rgb::BLACK,
             join: OutlineJoin::Round,
         });
-        // `StylePolicy::Strict` 只接受有引擎证据的效果;描边是引擎效果,
-        // 但仍先试渲染一笔:某些 face/参数组合被拒时降级为无描边。
+       
+       
         let mut renderer = FontRenderer::new(source, CacheLimits::default());
         if renderer.render_glyph('永', &style, StylePolicy::Strict).is_err() {
             style.outline = None;
@@ -356,12 +328,12 @@ impl SubtitleRasterizer {
         })
     }
 
-    /// 渲染一条字幕(`\n` 分行;逐行从左排,画布含描边留白)。
+   
     #[must_use]
     pub fn render(&mut self, text: &str) -> SubtitleBitmap {
         let pad = self.style.outline.as_ref().map_or(2, |o| i32::from(o.width) + 2);
         let line_step = i32::from(self.line_gap);
-        // 第一遍:收集每行字形(带画布坐标;宽度按最大行)。
+       
         let mut placed: Vec<(std::sync::Arc<yu_font::GlyphImage>, i32, i32)> = Vec::new();
         let mut max_width = 0i32;
         for (index, line) in text.split('\n').enumerate() {
@@ -370,7 +342,7 @@ impl SubtitleRasterizer {
             for ch in line.chars() {
                 let Ok(image) = self.renderer.render_glyph(ch, &self.style, StylePolicy::Strict)
                 else {
-                    // 字体缺字(生僻符号):跳过该字,不废整条字幕。
+                   
                     continue;
                 };
                 pen += image.advance / 256;
@@ -399,7 +371,6 @@ impl SubtitleRasterizer {
     }
 }
 
-/// 把一张 RGBA 字形按 alpha-over 叠进画布(越界裁剪)。
 fn blit_glyph(
     canvas: &mut [u8],
     canvas_w: u32,
@@ -424,7 +395,7 @@ fn blit_glyph(
             if alpha == 0 {
                 continue;
             }
-            // coverage 到画布的 alpha-over(字形 RGBA 的 RGB 已按 style 着色)。
+           
             for ch in 0..3 {
                 let src_c = u32::from(image.rgba[src + ch]);
                 let dst_c = u32::from(canvas[dst + ch]);
@@ -466,7 +437,7 @@ mod tests {
         let track = parse_ass(SAMPLE.as_bytes()).unwrap();
         assert!(track.line_at(0).is_none());
         assert_eq!(track.line_at(290).unwrap().0, 0);
-        // 两条字幕首尾相接(0:00:02.10 处换条):终点不含 ⇒ 旧条已过,新条接管。
+       
         assert_eq!(track.line_at(2_100).unwrap().0, 1);
         assert_eq!(track.line_at(2_099).unwrap().0, 0);
         assert_eq!(track.line_at(17_779).map(|(i, _)| i), Some(2));

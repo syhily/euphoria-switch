@@ -1,39 +1,3 @@
-//! 文本 / 角色表导出(跨平台,纯数据源 + 文件系统)。
-//!
-//! 用途:给翻译流程与运行时文本 hook 提供**稳定坐标**的原文表。不跑 VM、
-//! 不依赖渲染/桌面 API,桌面 CLI、Android 宿主与服务端都可以调用同一份。
-//!
-//! # 导出内容
-//!
-//! | 文件 | 来源 | 说明 |
-//! |---|---|---|
-//! | `text.csv` | `yst%05d.ybn` 的 `WORD` 载荷 | 编译进脚本的显示文本(0.495 及以前的主路径) |
-//! | `literals.csv` | 脚本里的 `M` 形字符串常量 | `CGACT[TEXT=1]`/UI 等非 `WORD` 文本;排除 `es.*` 方法名 |
-//! | `scenario.csv` | 555 外置剧本 `scenario/*.txt` / `sc_*_scenario/*.txt` | 台词宏(`\LC`/`\LE`/`\LT`…)、bare text line、命令后行内文本 |
-//! | `characters.csv` | 含 `es.CHAR.NAME` 结构的定义脚本(不依赖文件名) | 角色名表(按语言变体分列) |
-//! | `characters_runtime.csv` | boot 后运行时 STR 数组(`--runtime-characters`) | 注册表交叉验证 |
-//!
-//! `--format translate-json` 是另一种输出:**只写一个 `translate.json`**,
-//! 内含 `characters`、`choices` 与 `text`(WORD + 外置剧本),每条带空译文槽;不写
-//! `literals.csv`/`text.csv`/人读副本。
-//!
-//! # 坐标(给 hook 用)
-//!
-//! - 编译脚本:`script_id + pc`(`WORD` 每指令一个;`literals` 再加 `window + segment`)。
-//! - 外置剧本:`variant + 相对路径 + 行号`。
-//! - 角色表:`variant + table + 序号`(`table` 为定义脚本源路径;序号 = 文件内出现顺序)。
-//!
-//! # 编码
-//!
-//! 文本域 codec 由 `--text-codec` 决定。`auto` 先采样 `WORD`;没有 WORD 的
-//! 555 框架脚本再采样基准语种剧本文本,最后才用普通脚本字符串常量。采样只收
-//! 非 ASCII 占比 >=30% 的串(英文 + CP932 标点不参与,避免 GBK 靠汉字加权
-//! 误胜);平局或 CP932 出现全角假名时回退 CP932。CP932 路线若工程根有
-//! `sjis_ext.bin`,自动用隧道表回解扩展字。外置剧本按目录变体固定:
-//! `sc_cn_` = GBK、`sc_tw_` = Big5。
-//! CSV/人读副本是 **UTF-8 + BOM**;`translate.json`/`manifest.json` 是
-//! UTF-8 无 BOM(JSON 规范)。解码失败逐字节计数并写进清单,不静默替换。
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -45,29 +9,26 @@ use crate::json::{self, Value};
 use crate::project::{Project, CODEC};
 use crate::Failure;
 
-/// UTF-8 BOM(Windows 编辑器靠它认编码)。
 const BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
 
-/// 自动检测采样上限(与 `docs/tasks/task-p0-source-chain.md` P0 口径一致)。
 const AUTO_SAMPLE_BYTES: usize = 64 * 1024;
-/// 自动检测最多采样脚本数。
+
 const AUTO_SAMPLE_SCRIPTS: usize = 4;
 
-/// 文本域 codec 选择。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextCodecChoice {
-    /// 采样文本自动裁决(CP932/GBK/UTF-8;Big5/CP949/CP1252 需显式固定;平局 CP932)。
+   
     Auto,
-    /// 显式指定。
+   
     Fixed(yu_format::Codec),
 }
 
 impl TextCodecChoice {
-    /// 解析 CLI/宿主取值:`auto|cp932|gbk|big5|cp949|cp1252|utf8`。
-    ///
-    /// `auto` 之外接受常用别名(`sjis`/`cp936`/`cp950`/`uhc`/`euc-kr`/
-    /// `windows-1252`/`utf-8` 等);完整别名表见 [`yu_format::Codec::from_name`],
-    /// 本表只保证 CLI 文档列出的写法。
+   
+   
+   
+   
+   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "auto" => Ok(Self::Auto),
@@ -88,18 +49,17 @@ impl TextCodecChoice {
     }
 }
 
-/// 导出格式。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExportFormat {
-    /// CSV 表 + 人读副本(默认;诊断/批量处理)。
+   
     #[default]
     Csv,
-    /// 单个 `translate.json`:角色/选项/UI 字面量/正文,带空 `translation` 字段。
+   
     TranslateJson,
 }
 
 impl ExportFormat {
-    /// 解析 CLI/宿主取值:`csv|translate-json`(别名 `json`)。
+   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "csv" | "" => Ok(Self::Csv),
@@ -109,19 +69,18 @@ impl ExportFormat {
     }
 }
 
-/// 导出选项。
 #[derive(Clone, Debug)]
 pub struct ExportOptions {
     pub text_codec: TextCodecChoice,
-    /// 显式脚本密钥(8 位十六进制,已解析)。`None` = 启动探测。
+   
     pub script_key: Option<[u8; 4]>,
-    /// 是否导出脚本字符串常量(`literals.csv`)。
+   
     pub include_literals: bool,
-    /// 导出格式(`translate.json` 模式只写角色 + 正文)。
+   
     pub format: ExportFormat,
-    /// 运行时角色名验证:boot 后扫描字符串数组,输出 `characters_runtime.csv`。
+   
     pub runtime_characters: bool,
-    /// 运行时验证的 tick 上限(默认 600;角色定义通常在启动链早期完成)。
+   
     pub runtime_ticks: u32,
 }
 
@@ -138,13 +97,12 @@ impl Default for ExportOptions {
     }
 }
 
-/// 一次导出的结果(终端展示 + 清单同源)。
 #[derive(Clone, Debug)]
 pub struct ExportReport {
     pub text_codec: yu_format::Codec,
     pub text_codec_source: String,
     pub text_codec_scores: Option<(f64, f64)>,
-    /// 是否加载了 `sjis_ext.bin` 并用它回解文本。
+   
     pub text_tunnel: bool,
     pub script_key_hex: String,
     pub script_key_source: String,
@@ -156,9 +114,9 @@ pub struct ExportReport {
     pub scenario_units: u64,
     pub character_variants: u32,
     pub characters: u64,
-    /// `choices` 数组条目数(`ES.SEL.SET`/`ES.CSEL.SET` 的字符串参数)。
+   
     pub choices: u64,
-    /// 运行时验证命中的角色名数组个数 / 值个数。
+   
     pub runtime_character_slots: u32,
     pub runtime_character_values: u64,
     pub skipped: Vec<String>,
@@ -191,7 +149,6 @@ impl Default for ExportReport {
     }
 }
 
-/// 导出工程文本 / 角色表到 `out`。
 pub fn export_project(
     project: &Project,
     out: &Path,
@@ -218,7 +175,7 @@ pub fn export_project(
         ..ExportReport::default()
     };
 
-    // ---- 文本域 codec ----
+   
     let (codec, source_label, scores) = resolve_text_codec(
         source.as_ref(),
         &scripts,
@@ -231,8 +188,8 @@ pub fn export_project(
     report.text_codec_source = source_label;
     report.text_codec_scores = scores;
 
-    // SJIS 隧道(`sjis_ext.bin`)只作用于 CP932 路线:旧作把扩展字写成
-    // 合法 SJIS 码位,必须查表才能还原 Unicode(如 `<v488-x>` 的人名)。
+   
+   
     let tunnel = if codec == yu_format::Codec::Cp932 {
         crate::patch::load_tunnel(project)?
     } else {
@@ -241,7 +198,7 @@ pub fn export_project(
     report.text_tunnel = tunnel.is_some();
     let tunnel = tunnel.as_ref();
 
-    // ---- 编译脚本文本 + 字符串常量 ----
+   
     let mut text_rows: Vec<[String; 7]> = Vec::new();
     let mut literal_rows: Vec<[String; 9]> = Vec::new();
     let mut choice_rows: Vec<[String; 5]> = Vec::new();
@@ -306,7 +263,7 @@ pub fn export_project(
                     .push(format!("s{sid} pc{pc}: WORD missing its argument window; skipped"));
                 continue;
             };
-            // 空 WORD 是合法的空文本段(`len == 0`),不告警。
+           
             if u32::from_le_bytes(window.bytes[4..8].try_into().unwrap()) == 0 {
                 continue;
             }
@@ -363,8 +320,8 @@ pub fn export_project(
 
         if options.include_literals {
             for (pc, group) in script.groups.iter().enumerate() {
-                // 显示上下文: GOSUB 取标签名(如 `es.BT.NAME.SET`),其余取
-                // 命令名。翻译者据此只填显示 API 的常量,不碰内部层 ID。
+               
+               
                 let context = if group.command.as_ref() == "GOSUB" {
                     group_literal_bytes(group, &segs.args_data, codec)
                         .first()
@@ -429,9 +386,9 @@ pub fn export_project(
         }
     }
 
-    // ---- 555 外置剧本 ----
-    // 输出目录若在工程内(缺省 `<root>/export-text`),递归找剧本目录时必须
-    // 跳过它,否则第二次运行会把上次导出的 `scenario/` 当成源数据。
+   
+   
+   
     let skip_prefix = output_rel_prefix(project, out);
     let scenario_rows = export_scenarios(
         source.as_ref(),
@@ -443,7 +400,7 @@ pub fn export_project(
         &mut report,
     )?;
 
-    // ---- 角色表 ----
+   
     let character_rows = export_characters(
         source.as_ref(),
         &scripts,
@@ -472,7 +429,7 @@ pub fn export_project(
         }
     }
 
-    // ---- 清单 ----
+   
     if options.format == ExportFormat::TranslateJson {
         write_translate_json(
             project,
@@ -490,8 +447,6 @@ pub fn export_project(
     write_manifest(project, out, options, &report)?;
     Ok(report)
 }
-
-// ------------------------------------------------------------------ 数据源
 
 fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<Vec<u8>, Failure> {
     let key = LookupKey::new(path.as_bytes(), CODEC)
@@ -541,8 +496,6 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
     Ok(ids)
 }
 
-// ------------------------------------------------------------------ codec
-
 type TextCodecDecision = (yu_format::Codec, String, Option<(f64, f64)>);
 
 fn resolve_text_codec(
@@ -560,7 +513,7 @@ fn resolve_text_codec(
     let mut samples: Vec<Vec<u8>> = Vec::new();
     let mut bytes = 0usize;
 
-    // 1) WORD 载荷(0.495 及以前的显示文本主路径)。
+   
     for sid in scripts.iter().take(AUTO_SAMPLE_SCRIPTS) {
         let name = format!("ysbin/yst{sid:05}.ybn");
         let Ok(Some(data)) = read_optional(source, &name) else {
@@ -593,7 +546,7 @@ fn resolve_text_codec(
         }
     }
 
-    // 2) 555 外置剧本(基准语种):框架脚本没有 WORD,剧情才是显示文本主体。
+   
     if !samples_have_text(&samples) {
         for sample in scenario_text_samples(source)? {
             bytes += sample.len();
@@ -604,8 +557,8 @@ fn resolve_text_codec(
         }
     }
 
-    // 4) 最后才用普通脚本字符串常量;只取含非 ASCII 的,避免 ASCII 路径/方法名
-    //    把两种 codec 的得分都压在 valid_ratio 上。
+   
+   
     if !samples_have_text(&samples) {
         'scripts: for sid in scripts.iter().take(128) {
             let name = format!("ysbin/yst{sid:05}.ybn");
@@ -645,9 +598,9 @@ fn resolve_text_codec(
     let refs: Vec<&[u8]> = samples.iter().map(Vec::as_slice).collect();
     let detection = auto::detect(&refs);
     let mut codec = detection.codec;
-    // 安全网:CP932 解码出现可观的全角假名时,文本就是日文;GBK 靠汉字加权
-    // 险胜也只可能是标点/半角误读,不采用。UTF-8 是严格合法性裁决,不受此
-    // 规则约束(UTF-8 日文被 CP932 误读也会冒出大量假名)。
+   
+   
+   
     let kana_ratio = detection.cp932.kana as f64 / detection.cp932.total_bytes.max(1) as f64;
     if codec != yu_format::Codec::Cp932
         && codec != yu_format::Codec::Utf8
@@ -662,11 +615,6 @@ fn resolve_text_codec(
     ))
 }
 
-/// 只把“真正的非 ASCII 文本”纳入 codec 裁决。
-///
-/// 英文行里夹几个 CP932 标点(【】“”)时,GBK 会把 0x817A 解成汉字并凭
-/// han 加权误胜;要求非 ASCII 字节 >=4 且占比 >=30%,双字节正文自然满足,
-/// 英文句子 + 少量标点则被排除。
 fn is_text_sample(bytes: &[u8]) -> bool {
     let high = bytes.iter().filter(|b| **b >= 0x80).count();
     high >= 4 && high * 100 >= bytes.len() * 30
@@ -691,7 +639,6 @@ fn trim_ascii(bytes: &[u8]) -> &[u8] {
     &bytes[start..end]
 }
 
-/// 基准语种外置剧本里的行内文本(粗粒度、按 ASCII 语法切)。
 fn scenario_text_samples(source: &dyn DataSource) -> Result<Vec<Vec<u8>>, Failure> {
     let mut dirs = Vec::new();
     find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
@@ -747,9 +694,6 @@ fn scenario_text_samples(source: &dyn DataSource) -> Result<Vec<Vec<u8>>, Failur
     Ok(out)
 }
 
-// ------------------------------------------------------------------ 文本单元
-
-/// `WORD` 首窗口的载荷切片(`{len, off}` 在窗口 `+4/+8`)。
 fn word_payload<'a>(group: &yu_format::Group, args: &'a [u8]) -> Option<&'a [u8]> {
     let window = group.windows.first()?;
     window_payload(&window.bytes, args)
@@ -764,10 +708,6 @@ fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -> Option<&'a [u8]> {
     args.get(off..off.checked_add(len)?)
 }
 
-/// 脚本里的 `M` 形字符串常量的**原始字节**(未解码)。
-///
-/// 一个载荷里可能相邻存放多个引号串(`"name""annotation"`);逐段返回,
-/// 不把中间的引号当成内容(RxYuris 同样按引号段切)。
 fn group_literal_bytes<'a>(
     group: &yu_format::Group,
     args: &'a [u8],
@@ -788,8 +728,6 @@ fn group_literal_bytes<'a>(
     out
 }
 
-/// 按 `M` 记录切分字符串段(codec-aware;与运行时共用
-/// [`yu_format::literal::segments`])。
 fn quoted_segments<'a>(codec: yu_format::Codec, payload: &'a [u8]) -> Vec<&'a [u8]> {
     yu_format::literal::segments(payload, codec)
         .into_iter()
@@ -797,7 +735,6 @@ fn quoted_segments<'a>(codec: yu_format::Codec, payload: &'a [u8]) -> Vec<&'a [u
         .collect()
 }
 
-/// 脚本里的 `M` 形字符串常量(`'M' + u16 长度 + "…"`)。
 fn group_literals(
     group: &yu_format::Group,
     args: &[u8],
@@ -822,12 +759,11 @@ fn decode_text(
     (chars.into_iter().collect(), invalid)
 }
 
-/// 字面量是否像“可翻译文本”:解码全成功、无控制字符、不是资源路径/方法名。
 fn text_literal_ok(text: &str, invalid: usize) -> bool {
     if invalid > 0 || text.is_empty() || text.starts_with("es.") {
         return false;
     }
-    // 单个 ASCII 标点(`+`/`*`/`-`)是运算符,不是显示文本。
+   
     if text.len() == 1 && text.is_ascii() && !text.chars().next().unwrap().is_ascii_alphanumeric() {
         return false;
     }
@@ -837,11 +773,11 @@ fn text_literal_ok(text: &str, invalid: usize) -> bool {
     {
         return false;
     }
-    // 资源名(`bgm\...`、`cg/...`)不是译文,排除;对话里极少出现反斜杠。
+   
     if text.contains('\u{5C}') || text.contains('/') {
         return false;
     }
-    // 全大写点分标识符是标签/方法名(ES.GAMEMAIN.BTLOOP),不是显示文本。
+   
     if text.contains('.')
         && text
             .chars()
@@ -852,15 +788,12 @@ fn text_literal_ok(text: &str, invalid: usize) -> bool {
     true
 }
 
-/// 自动识别采样前的二进制过滤(控制字节/超长伪字符串)。
 fn looks_binary(bytes: &[u8]) -> bool {
     bytes.len() > 4096
         || bytes
             .iter()
             .any(|b| *b < 0x20 && *b != b'\t' && *b != b'\r' && *b != b'\n')
 }
-
-// ------------------------------------------------------------------ 外置剧本
 
 fn export_scenarios(
     source: &dyn DataSource,
@@ -877,7 +810,7 @@ fn export_scenarios(
     let scenario_dir = out.join("scenario");
     for (dir_name, dir_bytes) in scenario_dirs {
         let (variant, variant_codec) = scenario_variant(&dir_name, fallback_codec);
-        // 隧道只针对 CP932;cn/tw 变体各用 GBK/Big5,不查表。
+       
         let file_tunnel = if variant_codec == yu_format::Codec::Cp932 {
             tunnel
         } else {
@@ -922,10 +855,10 @@ fn export_scenarios(
                 file_rows += 1;
             }
             if file_rows > 0 && format == ExportFormat::Csv {
-                // 人读副本:整文件按本变体 codec 解码成 UTF-8,保留原行结构。
+               
                 let (file_text, invalid) = decode_text(variant_codec, file_tunnel, &bytes);
-                // 归档条目名来自不可信游戏数据:逐分量拒绝 `..`/盘符/绝对路径,
-                // 防止 `scenario_dir.join(rel)` 逃逸输出目录。
+               
+               
                 if invalid > 0 {
                     report.warnings.push(format!(
                         "{rel_path}: {} bytes failed to decode under {} (the human-readable copy contains U+FFFD; the CSV keeps dialogue lines only)",
@@ -965,7 +898,7 @@ fn is_scenario_dir(name: &str) -> bool {
 }
 
 fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
-    // 目录可能是嵌套路径(`data/scenario`);变体只看最后一级。
+   
     let leaf = dir.rsplit('/').next().unwrap_or(dir);
     let lower = leaf.to_ascii_lowercase();
     if lower == "scenario" {
@@ -980,7 +913,6 @@ fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String, yu_format
     }
 }
 
-/// 输出目录相对工程根的路径(在工程内才返回)。
 fn output_rel_prefix(project: &Project, out: &Path) -> Option<Vec<u8>> {
     let out_abs = std::fs::canonicalize(out).ok()?;
     for base in [project.data_root(), project.root()] {
@@ -997,7 +929,6 @@ fn output_rel_prefix(project: &Project, out: &Path) -> Option<Vec<u8>> {
     None
 }
 
-/// 递归查找剧本目录(`scenario` / `*_scenario`),返回 `(显示路径, 原始路径)`。
 pub(crate) fn find_scenario_dirs(
     source: &dyn DataSource,
     dir_bytes: &[u8],
@@ -1042,8 +973,8 @@ pub(crate) fn find_scenario_dirs(
                 continue;
             }
         }
-        // 上次导出的目录(含 manifest.json)不是源数据:即使本次输出到别处,
-        // 也要跳过,避免把 `export-text/scenario/` 当剧本二次导出。
+       
+       
         let mut marker = child.clone();
         marker.extend_from_slice(b"/manifest.json");
         if LookupKey::new(&marker, CODEC)
@@ -1061,7 +992,6 @@ pub(crate) fn find_scenario_dirs(
     Ok(())
 }
 
-/// 递归收集目录下的文件(保留相对路径与原始字节路径)。
 pub(crate) fn walk_files(
     source: &dyn DataSource,
     dir_bytes: &[u8],
@@ -1105,11 +1035,6 @@ fn display_name(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// 从外置剧本字节提取台词。
-///
-/// 返回 `(行号, 场景, 最近标签, kind, 宏/前导命令, 文本)`:
-/// - `kind = "macro"`: `\LC("…")` 等台词宏;
-/// - `kind = "text"`: bare text line,或命令后的行内文本(`\VO(id)【名字】「…」`)。
 #[allow(unused_assignments)]
 fn extract_scenario_lines(
     bytes: &[u8],
@@ -1184,10 +1109,6 @@ fn extract_scenario_lines(
     out
 }
 
-/// 去掉前导 `\命令(...)` 链,返回 `(首个命令名, 剩余文本)`。
-///
-/// 剧本里既有纯命令行(`\BGM(x)`),也有「命令 + 行内台词」
-/// (`\VO(x)【名字】「…」`);后者把命令之后的内容当台词。
 fn split_leading_command(line: &str) -> (Option<String>, Option<String>) {
     let mut chars: Vec<char> = line.chars().collect();
     let mut command = None;
@@ -1210,7 +1131,6 @@ fn split_leading_command(line: &str) -> (Option<String>, Option<String>) {
     }
 }
 
-/// 解析 `\NAME(...)` 的结束位置(字符下标;括号按嵌套与引号处理)。
 fn leading_command_end(line: &str) -> Option<(String, usize)> {
     let chars: Vec<char> = line.chars().collect();
     if chars.first() != Some(&'\u{5C}') {
@@ -1266,7 +1186,6 @@ fn leading_command_end(line: &str) -> Option<(String, usize)> {
     Some((name, chars.len()))
 }
 
-/// 去掉块注释与行注释(引号内的 `//`、`/*` 保留)。
 fn clean_line(line: &str, in_block: &mut bool) -> String {
     let chars: Vec<char> = line.chars().collect();
     let mut out = String::new();
@@ -1315,7 +1234,6 @@ fn clean_line(line: &str, in_block: &mut bool) -> String {
     out
 }
 
-/// `\NAME("…")` → `(NAME, 文本)`;支持 `\"` / `\\` 转义。
 fn extract_macros(line: &str) -> Vec<(String, String)> {
     let chars: Vec<char> = line.chars().collect();
     let mut out = Vec::new();
@@ -1379,8 +1297,6 @@ fn extract_macros(line: &str) -> Vec<(String, String)> {
     out
 }
 
-// ------------------------------------------------------------------ 角色表
-
 #[allow(clippy::too_many_arguments)]
 fn export_characters(
     source: &dyn DataSource,
@@ -1398,7 +1314,7 @@ fn export_characters(
     let mut marks: Vec<[String; 5]> = Vec::new();
     let mut variants: Vec<String> = Vec::new();
 
-    // 1) 散盘/包内的纯文本定义(部分工程把 キャラ名定義 当文本资源)。
+   
     for (path, variant, codec) in [
         (
             "data/script/userdefine/キャラ名定義.txt",
@@ -1454,11 +1370,11 @@ fn export_characters(
         }
     }
 
-    // 2) 编译脚本:按**结构**识别 `es.CHAR.NAME` 调用,不依赖文件名。
-    //
-    //    不同作品把定义表放在 `userdefine/キャラ名定義.txt`、`userdefine/jp_0002.txt`
-    //    等不同路径(ERIS demo 就是后者);文件名规则会漏。候选范围先按路径
-    //    收窄(`userdefine` / `char`)避免全量重解码,再用结构确认。
+   
+   
+   
+   
+   
     let Some(list_bytes) = read_optional(source, "ysbin/yst_list.ybn")? else {
         write_character_outputs(out, &all_rows, &marks, report, format == ExportFormat::Csv)?;
         return Ok(all_rows);
@@ -1472,9 +1388,9 @@ fn export_characters(
             .into_iter()
             .collect();
         let lower = path.to_ascii_lowercase();
-        // `es_charname.yst` 是框架函数(名字表由调用方传入),结构上也没有
-        // display/name 两段;显式排除避免误报。其余脚本全量过结构检查:
-        // 定义表可能放在任意路径(不同作品命名差异很大)。
+       
+       
+       
         if lower.contains("es_charname") {
             continue;
         }
@@ -1542,12 +1458,6 @@ fn export_characters(
     Ok(all_rows)
 }
 
-/// 运行时角色名验证:boot → 跑启动链 → 扫描字符串数组,按静态角色名匹配注册表。
-///
-/// 证据(2026-11-23,`<v488-x>`):角色定义脚本执行后,引擎把名字写进
-/// STR 数组(`$1671` 显示名 / `$1672` 本名,`[0]` 为空,长度 = 定义数),
-/// 之后再说话时按编号读。静态字面量 + 隧道表已能拿到同一份数据;这里用
-/// 运行时值做交叉验证,并为“名字由变量拼装”的作品保留通用通道。
 #[allow(clippy::too_many_arguments)]
 fn export_runtime_characters(
     project: &Project,
@@ -1679,7 +1589,6 @@ fn write_character_outputs(
     Ok(())
 }
 
-/// 角色表语言变体与显示 codec(`_cn`/`_tw` 按官方补丁约定固定)。
 fn character_variant(path: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
     let lower = path.to_ascii_lowercase();
     if lower.contains("_cn") || lower.contains("_chs") {
@@ -1691,11 +1600,6 @@ fn character_variant(path: &str, fallback: yu_format::Codec) -> (String, yu_form
     }
 }
 
-/// 从 `es.CHAR.NAME` / `es.CHAR.NAME.MARK.SET` 调用提取角色名与括号标记。
-///
-/// 定义脚本的一组调用形如:
-/// `GOSUB("es.CHAR.NAME", "【優理】", "優理", "", …)`;要求至少两段非方法
-/// 字面量,只有方法名的框架调用不会被误判。
 fn extract_character_rows(
     script: &yu_format::DecodedScript,
     args: &[u8],
@@ -1752,11 +1656,6 @@ fn extract_character_rows(
     (rows, marks)
 }
 
-/// 提取 `GOSUB("ES.SEL.SET"/"ES.CSEL.SET", "选项", …)` 的选项字符串。
-///
-/// `arg` 是**求值顺序**(0 起,标签窗口不算),与运行时
-/// `TranslationTable::translate_call_arg` 的键一致;长度 0 的窗口在运行期
-/// 被跳过,这里同样不计入序号。
 fn extract_choice_rows(
     group: &yu_format::Group,
     pc: usize,
@@ -1815,8 +1714,6 @@ const CHARACTER_HEADER: [&str; 8] = [
     "pc",
     "codec",
 ];
-
-// ------------------------------------------------------------------ 输出
 
 fn safe_name(path: &str) -> String {
     let mut out = String::new();
@@ -1882,12 +1779,6 @@ fn write_csv<const N: usize>(
     write_text(path, &text)
 }
 
-/// `translate.json` 写出:角色/选项/UI 字面量/正文,每条带空译文槽。
-///
-/// 坐标与 CSV 模式一致:
-/// - 角色:`variant + table + index`;
-/// - `WORD`:`script_id + pc`;
-/// - 外置剧本:`variant + file + line + seq`。
 fn write_translate_json(
     project: &Project,
     out: &Path,
@@ -2156,7 +2047,6 @@ fn write_manifest(
         .map_err(|e| Failure::runtime(format!("failed to write manifest.json: {e}")))
 }
 
-/// 报告一行摘要(CLI / 宿主共用文案)。
 pub fn summary(report: &ExportReport) -> String {
     let codec_label = if report.text_tunnel {
         format!("{}+tunnel", report.text_codec_source)
@@ -2177,7 +2067,6 @@ pub fn summary(report: &ExportReport) -> String {
     )
 }
 
-/// `translate.json` 模式的一行摘要。
 pub fn summary_translate(report: &ExportReport) -> String {
     let codec_label = if report.text_tunnel {
         format!("{}+tunnel", report.text_codec_source)
@@ -2197,7 +2086,6 @@ pub fn summary_translate(report: &ExportReport) -> String {
     )
 }
 
-/// 输出目录布局(供文档/宿主引用)。
 pub fn output_layout() -> [&'static str; 6] {
     [
         "manifest.json",
@@ -2209,15 +2097,10 @@ pub fn output_layout() -> [&'static str; 6] {
     ]
 }
 
-/// 供宿主直接写盘的工具(Android 也在用同一份目录构造)。
 pub fn default_output_dir(project_root: &Path) -> PathBuf {
     project_root.join("export-text")
 }
 
-/// 把归档条目/剧本变体的相对路径转成安全输出路径。
-///
-/// 只保留普通分量:`..`、空分量、含 `:` 的盘符/ADS 形态一律替换为 `_`,
-/// 防止 `join` 逃出目标目录。目录层级仍按原结构保留。
 fn sanitized_rel_path(rel: &str) -> PathBuf {
     let mut out = PathBuf::new();
     for part in rel.split(['/', '\\']) {
@@ -2288,7 +2171,7 @@ mod tests {
             TextCodecChoice::parse("gbk").unwrap(),
             TextCodecChoice::Fixed(yu_format::Codec::Gbk)
         );
-        // 6441e43 新增 UTF-8 本地化路线后 `utf8` 是合法取值。
+       
         assert_eq!(
             TextCodecChoice::parse("utf8").unwrap(),
             TextCodecChoice::Fixed(yu_format::Codec::Utf8)

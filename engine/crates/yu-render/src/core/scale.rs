@@ -1,8 +1,3 @@
-//! 共享区域重采样原语。
-//!
-//! GPU 后端只在「CPU 消费者确实需要像素」的读回路径使用它
-//! (`docs/architecture/backends.md` §4 的 ⚠️ 项),不作为常规渲染路径。
-
 use crate::core::texture::Texture;
 
 pub fn scale_region(

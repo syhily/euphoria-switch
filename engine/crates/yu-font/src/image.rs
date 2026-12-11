@@ -1,22 +1,14 @@
-//! Glyph bitmaps and composited images.
-
 use crate::color::Rgba;
 
-/// Rasterized coverage bitmap for one glyph at one size.
-///
-/// Coordinate convention: `bearing_x` is the left edge relative to the pen
-/// origin (positive right); `bearing_y` is the top edge relative to the
-/// baseline in a y-up font coordinate system (positive up). Raster pixels are
-/// stored top-down.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphBitmap {
     pub width: u32,
     pub height: u32,
     pub bearing_x: i32,
     pub bearing_y: i32,
-    /// Horizontal advance in pixels (fractional part kept as 1/256).
+   
     pub advance: i32,
-    /// 8-bit coverage, row-major, top-down. `len == width * height`.
+   
     pub coverage: Vec<u8>,
 }
 
@@ -33,13 +25,13 @@ impl GlyphBitmap {
         }
     }
 
-    /// Sum of coverage values (a stable shape/weight proxy).
+   
     #[must_use]
     pub fn mass(&self) -> u64 {
         self.coverage.iter().map(|&v| u64::from(v)).sum()
     }
 
-    /// Deterministic FNV-1a 64 hash over dimensions, metrics and coverage.
+   
     #[must_use]
     pub fn hash64(&self) -> u64 {
         let mut h = Fnv64::new();
@@ -58,19 +50,18 @@ impl GlyphBitmap {
     }
 }
 
-/// Fully composited glyph layer in straight-alpha RGBA, top-down.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphImage {
     pub width: u32,
     pub height: u32,
-    /// Left edge relative to the pen origin (positive right).
+   
     pub left: i32,
-    /// Top edge relative to the baseline in y-down raster coordinates
-    /// (negative above the baseline).
+   
+   
     pub top: i32,
-    /// Horizontal advance in 1/256 px.
+   
     pub advance: i32,
-    /// Row-major RGBA.
+   
     pub rgba: Vec<u8>,
 }
 
@@ -101,7 +92,7 @@ impl GlyphImage {
         ))
     }
 
-    /// Deterministic FNV-1a 64 hash over geometry and pixels.
+   
     #[must_use]
     pub fn hash64(&self) -> u64 {
         let mut h = Fnv64::new();
@@ -114,7 +105,7 @@ impl GlyphImage {
         h.finish()
     }
 
-    /// Alpha mass, useful for tests and benchmarks.
+   
     #[must_use]
     pub fn alpha_mass(&self) -> u64 {
         self.rgba.chunks_exact(4).map(|p| u64::from(p[3])).sum()
@@ -125,8 +116,8 @@ impl GlyphImage {
         self.width == 0 || self.height == 0
     }
 
-    /// Composite this image into an RGBA canvas at `(x, y)` with the chosen
-    /// composition mode.
+   
+   
     pub fn draw_onto(&self, dst: &mut [u8], dst_w: u32, dst_h: u32, x: i32, y: i32, blend: bool) {
         for sy in 0..self.height as i32 {
             let dy = y + sy;
@@ -154,18 +145,16 @@ impl GlyphImage {
     }
 }
 
-/// A horizontal run of composited glyphs (reference helper, not engine
-/// layout).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphRun {
     pub width: u32,
     pub height: u32,
-    /// Baseline origin inside the image; `x` is the left pen start, `y` is the
-    /// baseline row in y-down coordinates.
+   
+   
     pub baseline_x: i32,
     pub baseline_y: i32,
     pub rgba: Vec<u8>,
-    /// Advance sum in 1/256 px.
+   
     pub advance: i32,
 }
 
@@ -183,7 +172,6 @@ impl GlyphRun {
     }
 }
 
-/// FNV-1a 64, used for golden hashes (stable, dependency-free).
 #[derive(Clone, Copy, Debug)]
 pub struct Fnv64(u64);
 

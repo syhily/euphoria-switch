@@ -1,22 +1,3 @@
-//! 一帧的 GPU 执行计划:**常驻层表面**模型。
-//!
-//! # 契约(与官方引擎一致)
-//!
-//! 官方 `CGACT` 在命令处理器里**就地**改目标图层表面(`FUN_0042f809` 尾部
-//! `*(iVar4+0x90) = local_68`),`COPY` 直接读写纹理(`DIV-GFX-051`),存档
-//! 直接读层表面(`0x4477c0`)。所以本模块按 `CompositorFrame.passes` 的
-//! **命令序**把操作作用到 [`LayerSurfaces`] 的常驻内容上:
-//!
-//! 1. 每条 op 先做**身份判定**(动作 + 参数 + 源内容身份);与上一帧已应用
-//!    的前缀相同 ⇒ 直接复用(官方命令只执行一次,本内核每帧重发的是命令
-//!    日志)。前缀被折叠/改写 ⇒ 从基面重放这条链。
-//! 2. 像素动作写**一张新纹理**(永不原地;旧内容对本帧已登记的读取者仍然
-//!    有效 —— 命令时刻语义,EVID-T-15)。
-//! 3. `SIZE`/镜像只改采样窗(`Content.uv`),不重采样。
-//! 4. 快照三态:整幅 + 未采样 ⇒ 别名源内容句柄(零拷贝);否则区域拷贝;
-//!    CPU 像素按需读回(存档抓帧)。
-//! 5. 屏幕 pass 只把可见层按 `(z, seq)` blit 到后缓冲。
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -41,34 +22,21 @@ use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::{Content, Contents, LayerSurfaces, TexRef};
 use crate::wgpu::textures::{DeferredSnapshot, TargetSet, TextureCache, Vertex};
 
-/// `YU_PASS_TRACE` 开关(进程内只读一次)。
-///
-/// 旧实现逐纹理 op / 逐 copy / 每个屏幕 pass 都调 `std::env::var_os`
-/// (Windows `GetEnvironmentVariableW`);v555 场景 op 数上千时是纯 syscall 噪声。
 fn pass_trace() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("YU_PASS_TRACE").is_some())
 }
 
-/// 单条图像加工超过这个时长无条件留痕(约一帧,用于移动端现场)。
 const SLOW_OP_WARN_US: u64 = 20_000;
-/// `YURIS_TICK_SPLIT` 诊断档的低阈值。
+
 const SLOW_OP_TRACE_US: u64 = 5_000;
 
-/// 一帧的读者集合(延迟物化的门禁)。
-///
-/// - `layers`:被屏幕/离屏绘制或当作图像/复制源/目标的层;
-/// - `snapshots`:被层纹理或复制源直接引用的快照。
-///
-/// 不在这里的 COPY2 目标 = 本帧没有任何读者,可以只登记不物化。
 #[derive(Default)]
 struct PlanReads {
     snapshots: BTreeSet<CopyId>,
     layers: BTreeSet<LayerId>,
 }
 
-/// 只在本帧没有中间读取者的目标上复用私有合并表面。快照与其他图层
-/// 始终保有不可变的像素版本；终端屏幕/离屏绘制在纹理操作之后。
 #[derive(Default)]
 struct MergePatches {
     eligible: BTreeSet<LayerId>,
@@ -91,7 +59,7 @@ impl MergePatches {
                 match op {
                     Op::Copy(copy) => {
                         let CopySource::Layer(source) = &copy.source else {
-                            // 截屏/组复制可能读取任意成员的中间像素。
+                           
                             return Self::default();
                         };
                         blocked.insert(source.clone());
@@ -102,8 +70,8 @@ impl MergePatches {
                         if image.action == ImageAction::Merge && target != &image.source {
                             *counts.entry(target.clone()).or_default() += 1;
                         }
-                        // 原地动作在命令序中立即读取并产生新纹理，不会让
-                        // 旧内容逃逸。跨层读取则保守地保留原路径。
+                       
+                       
                         if &image.source != target {
                             blocked.insert(image.source.clone());
                         } else if !matches!(image.action, ImageAction::RectPaint3) {
@@ -125,10 +93,6 @@ impl MergePatches {
     }
 }
 
-/// 快照复制去重键:源纹理 + 内容版本 + 区域 + 输出尺寸。
-///
-/// 源内容纹理不可变(不变量 1),因此相同键的复制结果逐像素相同,
-/// 可以共享同一张快照纹理。
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct SnapshotDedupKey {
     source_tex: u64,
@@ -142,7 +106,6 @@ struct SnapshotDedupKey {
     full: bool,
 }
 
-/// 收集本帧仍会被读取的层与快照(只按 frame 的声明/命令序,不猜运行时)。
 fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> PlanReads {
     let mut reads = PlanReads {
         snapshots: BTreeSet::new(),
@@ -182,9 +145,9 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
                     reads.layers.insert(mask.mask.clone());
                 }
                 Op::Copy(copy) => {
-                    // `copy.dest` 是本 op 的**写**目标,不算读者;它若被屏幕
-                    // 绘制/后续 op 当源,会由对应的 `Layer`/`source` 分支
-                    // 收集进 `layers`。
+                   
+                   
+                   
                     if let CopySource::Layer(id) = &copy.source {
                         reads.layers.insert(id.clone());
                     }
@@ -213,7 +176,7 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
     for id in frame.text_revisions.keys() {
         reads.layers.insert(id.clone());
     }
-    // 被读取的层如果直接以快照为纹理,该快照同样必须物化。
+   
     for (id, layer) in layers {
         if reads.layers.contains(*id) {
             if let TextureRef::Snapshot(snapshot) = &layer.texture {
@@ -224,17 +187,12 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
     reads
 }
 
-/// 图像加工的**整层覆盖**判定(不读目标旧像素)。
-///
-/// 与 `apply_image_pixels` 的 `replaces` 同口径:过渡由两源决定;
-/// `RECTPAINT/RECTPAINT3` 无区域时后端用 `LoadOp::Clear` 覆盖整张表面。
-/// `RECTPAINT2`(只写 alpha)与区域填充/滤镜/MERGE 都读旧像素,不算覆盖。
 fn image_full_overwrite(image: &ImageOp) -> bool {
     if matches!(&image.action, ImageAction::Other("transition")) {
-        // 带落点的过渡只写求交矩形,矩形外保留目标旧像素,不是整层覆盖。
+       
         return image.source2.is_some() && image.x.is_none() && image.y.is_none();
     }
-    // `TRANSITION2` 读目标底面且带遮罩,永远不是整层覆盖。
+   
     if matches!(&image.action, ImageAction::Other("transition2")) {
         return false;
     }
@@ -253,12 +211,6 @@ fn image_target(image: &ImageOp) -> &LayerId {
     image.target.as_ref().unwrap_or(&image.source)
 }
 
-/// 找出"被紧接着的整层覆盖完全冲掉"的整层写(清色/过渡)。
-///
-/// 只处理**纹理 pass 里相邻的两条可执行图像加工**,且后一条不读目标层:
-/// 前一条的输出没有任何读者,跳过它不改变最终像素。保守到"必须紧邻",
-/// 因此不会跨过 COPY/文本/屏幕读取;真实的立绘链正是
-/// `RECTPAINT3(清色)` 紧接 `TRANSITION(写结果)`。
 fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
     let mut flat: Vec<Option<&ImageOp>> = Vec::new();
     for pass in &frame.passes {
@@ -271,7 +223,7 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
             }
             match op {
                 Op::Image(image) => flat.push(Some(image)),
-                // Copy/其他可执行 op 会读/写层,作为邻接屏障。
+               
                 _ => flat.push(None),
             }
         }
@@ -288,7 +240,7 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
         if target != image_target(next) {
             continue;
         }
-        // 后一条若把目标层当源读(自过渡/原地),前一条的输出仍有读者。
+       
         if matches!(&next.action, ImageAction::Other("transition"))
             && (next.source == *target || next.source2.as_ref() == Some(target))
         {
@@ -299,9 +251,6 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
     dead
 }
 
-// ------------------------------------------------------------------ 公共入口
-
-/// 规划一帧,同时产出与软后端字段一致的 `RenderReport`。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn plan(
     ctx: &GpuContext,
@@ -324,15 +273,15 @@ pub(crate) fn plan(
     surfaces.begin_frame(frame.frame);
     let materialized = targets.materialized_ids();
     targets.prune_snapshots(&live_snapshots(frame, &materialized), pipelines);
-    // 逐层规划/同步只覆盖本帧活跃层(绘制树 + 被读层及祖先)。`frame.layers`
-    // 仍是完整状态表:上面的快照保活、下面的存活剪枝/组尺寸查找都继续用它,
-    // 常驻但不可见的 UI 缓存层不会因此丢表面或烘焙前缀。
-    // `None` = 手工构造/快照重放帧,按全量处理(与旧行为一致)。
+   
+   
+   
+   
     let plan_layers: &[Arc<Layer>] = frame
         .active_layers
         .as_deref()
         .unwrap_or(frame.layers.as_slice());
-    // #74:存活层集合只建一次(借用 ID,零克隆),三处消费共用。
+   
     let live_ids: rustc_hash::FxHashSet<&LayerId> =
         frame.layers.iter().map(|layer| &layer.id).collect();
     {
@@ -371,15 +320,15 @@ pub(crate) fn plan(
     let mut transition_bind_groups: Vec<wgpu::BindGroup> = Vec::new();
     let mut transition_buffers: Vec<wgpu::Buffer> = Vec::new();
 
-    // 上一帧的常驻内容先进入本帧视图(未变化的层直接沿用)。
-    //
-    // **基面身份在这里统一核对**:`CG[FILE]` 换图后,旧表面(含文本合成
-    // 结果)必须作废 —— 否则被 `COPY` 读取/直接绘制时仍会拿到上一帧的
-    // 像素(ERIS 底部按钮栏每个按钮都渲染成同一段旧文字的根因;同一机制
-    // 还会让区域拷贝越界:旧内容的逻辑网格与新纹理尺寸不符)。
+   
+   
+   
+   
+   
+   
     for layer in plan_layers {
-        // 免查找:这里已经持有 `&Layer`,再让 `base_token` 去 `frame.layers`
-        // 里线性搜同一个 id 就是 O(层数²)。
+       
+       
         let token = base_token_of(frame, targets, &layer.id, Some(layer), None);
         if surfaces.sync_base(&layer.id, token) {
             contents.remove(&layer.id);
@@ -394,16 +343,16 @@ pub(crate) fn plan(
         }
     }
 
-    // 命令序结构核对 + 消费点采集(一次遍历):
-    //
-    // 1. 同一层的 op **序号前缀**必须与已应用前缀一致。日志被折叠
-    //    (`supersede_*`)或 `CG[FILE]` 重建时,表面反映的是旧序列,不能从
-    //    中间续接 ⇒ 回到基面重放(官方命令只执行一次,重放是幂等的)。
-    // 2. `first_read`:本帧第一次把某层当**源**读取的命令号(自读自不算)。
-    //    若上一帧的加工链越过了这个命令点,常驻表面是端点像素,不能当中间
-    //    前缀(否则槽位 1 的 MERGE2 会读到槽位 2 的滤镜结果 —— 缩略图全部
-    //    变成最后一张)。只有这类层本帧放弃缓存逐条重放,避免把立绘缩放等
-    //    「读源在所有加工之后」的链路整体退回逐帧重算。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     let mut first_read: BTreeMap<LayerId, u64> = BTreeMap::new();
     {
         let mut chain_seqs: BTreeMap<LayerId, Vec<u64>> = BTreeMap::new();
@@ -419,9 +368,9 @@ pub(crate) fn plan(
                     Op::Image(image) => {
                         let dest = image.target.as_ref().unwrap_or(&image.source);
                         chain_seqs.entry(dest.clone()).or_default().push(image.seq);
-                        // 历史项已在之前的帧执行完,它的读取不再要求本帧从
-                        // 基图重放中间像素;只有本帧新追加的读取才可能把
-                        // 消费点卡在已应用前缀中间。
+                       
+                       
+                       
                         if surfaces
                             .last_applied_seq(dest)
                             .is_some_and(|last| image.seq <= last)
@@ -453,8 +402,8 @@ pub(crate) fn plan(
             if applied == 0 {
                 continue;
             }
-            // gfx 已确认的常驻表面不会重发前缀。若上一帧只完成了
-            // 部分后缀，先恢复该确认点，再按本帧命令序重试。
+           
+           
             if let Some(&prefix) = frame.image_prefixes.get(&layer) {
                 if seqs.first().is_some_and(|&seq| seq > prefix) {
                     if let Some((len, content)) = surfaces.prepare_image_suffix(&layer, prefix) {
@@ -488,27 +437,27 @@ pub(crate) fn plan(
         .map(|(id, _)| id)
         .collect();
 
-    // 层表索引(`LayerId` → `&Layer`),本帧不变,建一次。
-    //
-    // 绘制规划里多处要「按 ID 找活层」(`resolve_source`/`layer_image`/
-    // `apply_text`/`screen_snapshot_content`…)。旧写法每次
-    // `frame.layers.iter().find(...)`,是 `op 数 × 层数` 的 `LayerId`
-    // (含 `Vec<u8>`)逐字节比较 —— 存档界面 541~1500 层 × 数十个 op,
-    // 实测 `plan` 阶段 4.8ms,是 render 尖峰的最大单项。
-    //
-    // 用 `&Layer` 而不是 clone:`frame` 在 `plan()` 期间只读。
+   
+   
+   
+   
+   
+   
+   
+   
+   
     let layer_index: HashMap<&LayerId, &Layer> =
         plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
 
-    // ---- 0.5 延迟物化补账 ----
-    //
-    // 上一帧登记为"当前无读者"的快照,本帧一旦被层/复制/文本引用,就必须
-    // 在**任何 op 执行之前**按登记时冻结的源内容补齐。源 `Content` 由登记
-    // 项持有 ⇒ 版本固定,补出来的像素仍是 COPY2 命令时刻的版本。
+   
+   
+   
+   
+   
     let reads = if targets.defer_enabled() {
         plan_reads(frame, &layer_index)
     } else {
-        // 延迟物化关闭时不需要读者集合(去重不依赖它),省一遍 ops 扫描。
+       
         PlanReads::default()
     };
     if targets.defer_enabled() {
@@ -542,8 +491,8 @@ pub(crate) fn plan(
                     ))
                 })?;
             let content = snapshot_content(id, tex.clone());
-            // 只有目标层当前仍引用这张快照时才写层内容;层已重建/被删时
-            // 只登记快照,避免覆盖新内容。
+           
+           
             let dest_uses_snapshot = layer_index
                 .get(&snapshot.dest)
                 .is_some_and(|layer| matches!(&layer.texture, TextureRef::Snapshot(sid) if *sid == id));
@@ -554,13 +503,13 @@ pub(crate) fn plan(
             }
         }
     }
-    // 被紧邻整层覆盖冲掉的整层写(清色/过渡):跳过可省一次全表面写。
+   
     let dead_writes = dead_full_writes(frame);
-    // 同帧同源同区域的快照去重:源内容不可变 ⇒ 结果逐像素相同,可共享纹理。
+   
     let mut snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>> = BTreeMap::new();
     let mut merge_patches = MergePatches::for_frame(frame);
 
-    // ---- 1. 纹理 pass:严格命令序(COPY 与图像加工交错) ----
+   
     let mark_ops = started.elapsed();
     for pass in &frame.passes {
         let PassTarget::Texture(pass_target) = &pass.target else {
@@ -683,7 +632,7 @@ pub(crate) fn plan(
     }
     let t_ops = started.elapsed() - mark_ops;
 
-    // ---- 2. 文本:`CGACT[TEXT]`/TextRun 进层表面(修订号驱动) ----
+   
     let mark_text = started.elapsed();
     text.begin_frame_stats();
     if let Some(gpu_text) = text_gpu.as_mut() {
@@ -709,13 +658,13 @@ pub(crate) fn plan(
         tuning,
     );
     let text_stats = text.take_frame_stats();
-    // 文本阶段到此为止。**必须在这里取边界**:旧实现在第 5 步(屏幕级
-    // 文本)之后才算 `t_text`,于是组 pass、屏幕 pass、顶点生成全被算进
-    // `phases.text_us` —— 真机日志里「角色出场 render=37ms 而 ops 只有 14」
-    // 就是这么误读的。下面 `rest_us` 用 `plan_us - image - text` 求得。
+   
+   
+   
+   
     let mark_text_done = started.elapsed();
 
-    // ---- 3. 组离屏 pass(后序;子组先于父组) ----
+   
     for pass in &frame.passes {
         let PassTarget::Offscreen(id) = &pass.target else {
             continue;
@@ -765,7 +714,7 @@ pub(crate) fn plan(
         acc.offscreen_passes += 1;
     }
 
-    // ---- 4. 屏幕 pass(最后;只画可见层) ----
+   
     let mut screen_planned = false;
     for pass in &frame.passes {
         if !matches!(pass.target, PassTarget::Screen) {
@@ -822,16 +771,16 @@ pub(crate) fn plan(
         });
     }
 
-    // 文本阶段只算 `apply_text` 本身(`mark_text` → `mark_text_done`);
-    // 组 pass / 屏幕 pass / 屏幕级文本的耗时归入 `rest_us`。
+   
+   
     let t_text = mark_text_done - mark_text;
 
-    // 重试只保留失败目标的确认点；临时 MERGE 小纹理的计划期引用
-    // 必须先释放，否则下面的池回收会把它们误认为仍被读者持有。
+   
+   
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);
     drop(merge_patches);
     surfaces.end_frame(&live_ids);
-    // 旧内容纹理回收:层当前内容之外、本帧写入过的纹理都交回池。
+   
     let mut live_ids: BTreeSet<u64> = BTreeSet::new();
     for layer in &frame.layers {
         if let Some(content) = surfaces.content(&layer.id) {
@@ -839,7 +788,7 @@ pub(crate) fn plan(
         }
     }
     for id in &live_ids {
-        // 还在用的纹理不能回池;池里只收本帧临时产物。
+       
         let _ = id;
     }
     for (_, tex) in std::mem::take(&mut keepalive) {
@@ -902,9 +851,9 @@ pub(crate) fn plan(
             stats.live_bytes / (1024 * 1024),
         );
     }
-    // 取证(`YU_PASS_TRACE=1`):逐 pass 记录目标/清屏色/draw 的纹理与类型。
-    // `YU_OP_TRACE` 只看得到「规划了哪些 draw」,看不到它落在哪个 pass、
-    // 采样的是哪张纹理;单帧闪黑必须靠 pass 级顺序与目标才能定位。
+   
+   
+   
     if pass_trace() {
         for (i, p) in passes.iter().enumerate() {
             let tgt = match &p.target {
@@ -966,9 +915,6 @@ pub(crate) fn plan(
     ))
 }
 
-// ------------------------------------------------------------------ 图像加工
-
-/// 一次图像加工在常驻表面上的应用。
 #[allow(clippy::too_many_arguments)]
 fn apply_image(
     ctx: &GpuContext,
@@ -995,21 +941,21 @@ fn apply_image(
     if target != pass_target {
         return Err("gfx.imageop.target.mismatch".to_string());
     }
-    // 目标基面身份:活层缺失(= 命令后已被 `CGEND`)时必须用**命令时刻**
-    // 记录的 `target_base`,不能退化成 `None`。
-    //
-    // 理由(命令时刻语义):同帧稍后的消费者 `MERGE tmpB→…` 把 `tmpB` 的
-    // 命令时刻纹理记为 `source_texture`(同一份 `target_base.texture`),
-    // 消费点 `sync` 会用这份纹理算 token。若生产者按 `None` 算,两者
-    // token 不同 ⇒ `sync_base` 把刚合成的 `contents[tmpB]` 清掉,消费者
-    // 退回裸基图资产 —— 台账症状:耳朵动作时 `SPLBUF602/603` 少了
-    // `sp.tmpC`(腮红)合成,只在切帧露一帧“睁眼无腮红”。
-    // 证据:`<game-c>` 实跑命令流 s159 pc59/pc63 + `YU_PASS_TRACE` 帧 4590;
-    // 回归 `merge_chain_keeps_command_time_base_when_intermediate_is_deleted`。
-    //
-    // 只用 `target_base` 覆盖**已删目标**(与 `resolve_target_base` 的
-    // `layer.is_none()` 同口径):活层仍存在时保持原行为,基面 token 与
-    // 活层像素来源一致,避免“token 按命令时刻、像素按活层”的新错位。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
     } else if layers.contains_key(target) {
@@ -1022,7 +968,7 @@ fn apply_image(
         contents.remove(target);
         chain_index.insert(target.clone(), 0);
     }
-    // 源层/第二源层的基面身份:与目标同一规则(读路径也校验,不只是写路径)。
+   
     {
         let mut sync = |id: &LayerId, fallback: Option<&TextureRef>| {
             let token = base_token(frame, targets, layers, id, fallback);
@@ -1096,9 +1042,9 @@ fn apply_image(
         None => None,
     };
     let resolve_us = resolve_started.elapsed().as_micros() as u64;
-    // 自引用(`ID` == 目标)时结果由**已应用前缀**决定,而前缀本身由
-    // `applied` 逐项核对;签名里必须用稳定的基面身份,不能用本帧内容的
-    // 修订号(否则第一帧「基面→物化」会让签名漂移,前缀永远命中不了)。
+   
+   
+   
     let source_hash = if &image.source == target {
         token
     } else {
@@ -1114,13 +1060,13 @@ fn apply_image(
     };
     let signature = image_signature(image, source_hash, source2_hash, source3_hash);
     let index = *chain_index.entry(target.clone()).or_insert(0);
-    // 已应用前缀按 **命令序号** 命中即可,不再比签名。
-    //
-    // 官方 `CGACT` 是命令到达时立即写层表面(REA `0x42f809`):历史项的
-    // 结果已经烘进表面。若源层内容之后变化,签名会漂移;此时用新源去重放
-    // 旧项既不符合官方语义,也会让文字窗口的 `MERGE2` 链每帧整条重算
-    // (实测 `MESW.TX` 累积 197 条后 render 线性上涨)。基图变化由
-    // `sync_base` 清空前缀,结构变化由下面的 seq 不匹配分支兜底。
+   
+   
+   
+   
+   
+   
+   
     if !force_materialize
         && surfaces
             .applied_at(target, index)
@@ -1130,9 +1076,9 @@ fn apply_image(
         surfaces.note_reused_layer();
         return Ok(());
     }
-    // 整层写被紧接着的整层覆盖冲掉:不落任何像素,只保留前缀记账。
-    // 任何中间读者都会让 `dead_full_writes` 不再把两条判为相邻,因此
-    // 这里不会吞掉被消费的中间态。
+   
+   
+   
     if !force_materialize && dead_writes.contains(&(target.clone(), image.seq)) {
         if surfaces.applied_len(target) > index {
             surfaces.truncate_applied(target, index);
@@ -1143,8 +1089,8 @@ fn apply_image(
         return Ok(());
     }
     if surfaces.applied_len(target) > index {
-        // 结构核对已在帧首做过;走到这里说明命令序号在中间漂移(日志被
-        // 折叠/CG 重建),表面不再是「当前前缀」的结果 ⇒ 回到基面整条重放。
+       
+       
         surfaces.truncate_applied(target, 0);
         surfaces.clear_content(target);
         contents.remove(target);
@@ -1158,8 +1104,8 @@ fn apply_image(
         merge_patches, target, image, source, source2, source3, force_bilinear_scale, tuning,
     )?;
     let op_us = op_started.elapsed().as_micros() as u64;
-    // ≥20ms 无条件留痕(移动端首帧/首次 TRIM/大资产解码的现场);5ms 以上
-    // 仅在 `YURIS_TICK_SPLIT` 诊断档打印。
+   
+   
     if op_us >= SLOW_OP_WARN_US
         || resolve_us >= SLOW_OP_WARN_US
         || (op_us >= SLOW_OP_TRACE_US && tuning.tick_split)
@@ -1182,20 +1128,6 @@ fn apply_image(
     Ok(())
 }
 
-/// 目标层的基面(像素动作的“下层”):组/空纹理按 soft 同一原因拒绝。
-///
-/// `fallback` 只在原地加工(源=目标)且目标层已被 `CGEND` 删除时使用:
-/// 官方命令到达时已写进层表面,删除不撤销;重放用命令时刻的基图。
-///
-/// `recorded` 是本动作**命令时刻**的目标基面。跨层动作(`MERGE` 等)的
-/// 目标层可能在同一 tick 稍后被 `CGEND` 删除;官方已在命令体内写完像素,
-/// 因此删除后要用记录值重建“下层”,而不是退回 1×1 符号表面。
-/// 目标层仍存活(包括随后被 `CG[FILE]` 换图)时一律用活层当前像素,
-/// 避免缩略图/hover 槽位读回上一张图。
-///
-/// `solid_size` 是 `RESIZE` 专用的**执行前**基数。活目标层的
-/// `LayerKind::Image.size` 在命令时刻已回写成 RESIZE 后的最终尺寸;
-/// 若按它重建 1×1 符号表面,`RESIZE` 的增量会被再加一遍。
 #[allow(clippy::too_many_arguments)]
 fn resolve_target_base(
     ctx: &GpuContext,
@@ -1214,9 +1146,9 @@ fn resolve_target_base(
         .get(id)
         .copied()
         .or_else(|| {
-            // 目标层已被本帧 `CGEND` 删除,但命令时刻屏幕快照里还留着它
-            // (存档缩略图的 `MERGE2` 写 `BT...THUMB`,随后 `BT.END`):
-            // 用快照里的图层表恢复命令时刻的基图,才能重放出缩略图。
+           
+           
+           
             frame
                 .screen_snapshots
                 .values()
@@ -1229,9 +1161,9 @@ fn resolve_target_base(
             return Err("gfx.imageop.target.group".to_string());
         }
     }
-    // 目标层仍存活 ⇒ 用活层当前基面(缩略图/hover 槽位会被 `CG[FILE]`
-    // 逐张复用,历史加工必须作用在当前图上)。只有目标已被 `CGEND` 删除
-    // 时才用命令时刻记录,重建已消失的下层。
+   
+   
+   
     let recorded_texture = if layer.is_none() {
         recorded.map(|base| &base.texture)
     } else {
@@ -1275,7 +1207,7 @@ fn resolve_target_base(
     });
     match texture {
         TextureRef::Snapshot(copy_id) if targets.snapshot(*copy_id).is_none() => {
-            // 区域切片是零拷贝 UV 别名(无物化纹理):直接返回采样窗。
+           
             if let Some(content) = targets.snapshot_content(*copy_id) {
                 return Ok(content.clone());
             }
@@ -1285,8 +1217,8 @@ fn resolve_target_base(
             let tex = resolve_ref(
                 ctx, textures, gpu, targets, id, texture, fill, SOLID_EMPTY, bases,
             )?;
-            // `CG[FILE=""]` 的 1×1 符号表面按命令时刻的显式尺寸铺开;
-            // 目标层已删除时只能依赖 `recorded.size`,否则会退化成 1×1。
+           
+           
             let (width, height) = match texture {
                 TextureRef::SolidBlack1x1 => explicit_size.unwrap_or((tex.width, tex.height)),
                 _ => (tex.width, tex.height),
@@ -1308,7 +1240,6 @@ fn resolve_target_base(
     }
 }
 
-/// 源层的当前像素(物化内容优先,否则基面)。
 #[allow(clippy::too_many_arguments)]
 fn resolve_source(
     ctx: &GpuContext,
@@ -1326,29 +1257,29 @@ fn resolve_source(
     missing: &'static str,
 ) -> Result<Content, String> {
     let layer = layers.get(id).copied();
-    // 命令时刻的纹理与活层不一致(被 `CGEND` 删除,或被同名 `CG[X]`
-    // 重建成空层):官方 COPY 已经读走旧像素 ⇒ 必须按 fallback 重放。
+   
+   
     let replaced = match (layer, fallback) {
         (Some(layer), Some(fallback)) => layer.texture != *fallback,
         _ => false,
     };
-    // 若旧 COPY 快照的写前缀刚重放完，活层已改指不妨碍读取这份像素。
+   
     let replayed_snapshot = matches!(fallback, Some(TextureRef::Snapshot(_)));
     if (!replaced || replayed_snapshot) && contents.base_matches(id, fallback) {
         if let Some(content) = contents.get(id) {
             return Ok(content.clone());
         }
-        // 上一帧已应用的同一条加工链(seq+签名命中)不会重写本帧 `contents`,
-        // 但消费点位于整条链之后时,常驻表面就是命令时刻像素,从这里取回;
-        // 若加工链越过消费点,帧首的 `force_materialize` 会改为逐条重建,
-        // 这里的 `consumer_seq` 只是最后一道防线(DIV-GFX-053 的读侧)。
+       
+       
+       
+       
         let base = base_token(frame, targets, layers, id, fallback);
         if let Some(content) = surfaces.applied_content_before(id, base, consumer_seq) {
             return Ok(content.clone());
         }
     }
     let texture = match (layer, fallback) {
-        // 命令时刻纹理与活层不一致 ⇒ 用命令时刻的;组源保持原有拒绝。
+       
         (Some(layer), Some(fallback)) if !layer.is_group() && layer.texture != *fallback => {
             fallback
         }
@@ -1358,7 +1289,7 @@ fn resolve_source(
         (None, None) => return Err(missing.to_string()),
     };
     if let TextureRef::Snapshot(copy_id) = texture {
-        // 区域切片是零拷贝 UV 别名:消费者直接拿采样窗。
+       
         if let Some(content) = targets.snapshot_content(*copy_id) {
             return Ok(content.clone());
         }
@@ -1377,9 +1308,9 @@ fn resolve_source(
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_bytes(&mut hash, id.as_bytes());
     fnv_mix(&mut hash, tex.id);
-    // `CG[FILE=""]` 的 1×1 黑在引擎里按 `SX/SY` 铺成显式尺寸的表面;
-    // 文本基面也必须按这块表面计算,否则 `CGACT[TEXT]` 的字符坐标
-    // (x=50/y=50 等)会落到 1×1 图外,字体预览整块空白。
+   
+   
+   
     let (width, height) = match texture {
         TextureRef::SolidBlack1x1 => layer
             .and_then(|layer| layer.image_size())
@@ -1406,19 +1337,19 @@ pub(crate) fn resolve_ref(
     id: &LayerId,
     texture: &TextureRef,
     fill: Option<[u8; 4]>,
-    // `blank`:`SolidBlack1x1` 且没有 `fill` 时使用的像素。
-    //
-    // 官方 `CG[FILE=""]` 的 1×1 表面**四个字节全 0**(REA `0x40c5f8`),
-    // 因此像素运算(`CGACT[SIZE]/COPY/MERGE` 的源)看到的是**透明**;
-    // 而同一张 1×1 在**直接绘制/过渡取样**时按手册呈现为黑
-    // (`cg.html`:「FILE="" で1x1サイズの黒画像生成」)。两者不是同一个
-    // 用途,不能共用一个默认像素:统一给黑会让 `SIZE` 把空白缓冲放大成
-    // 不透明黑(单帧闪黑,2026-11-15 实测),统一给透明会让黑幕/转场消失。
+   
+   
+   
+   
+   
+   
+   
+   
     blank: [u8; 4],
     bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
 ) -> Result<Rc<TexRef>, String> {
-    // 空白像素也是基面身份的一部分:同一个 `fill=None` 的 1×1 在像素运算
-    // (透明)与直接绘制/过渡(黑)下是两张不同的纹理,缓存键必须分开。
+   
+   
     let key = (
         id.clone(),
         texref_token(texture) ^ fill_token(fill) ^ fill_token(Some(blank)).rotate_left(17),
@@ -1487,7 +1418,6 @@ pub(crate) fn resolve_ref(
     Ok(tex)
 }
 
-/// `Layer.fill` 的身份 token(与 `texref_token` 一起组成基面缓存键)。
 fn fill_token(fill: Option<[u8; 4]>) -> u64 {
     let Some(px) = fill else { return 0 };
     let mut h = 0xcbf2_9ce4_8422_2325u64;
@@ -1498,8 +1428,6 @@ fn fill_token(fill: Option<[u8; 4]>) -> u64 {
     h
 }
 
-/// 纹理引用的身份(基面缓存键的一部分;同一层可在同一帧内被 `CG[FILE]`
-/// 换成不同资产,只按图层 id 缓存会串图)。
 fn texref_token(texture: &TextureRef) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     match texture {
@@ -1526,7 +1454,6 @@ fn texref_token(texture: &TextureRef) -> u64 {
     hash
 }
 
-/// 把 UV 采样修饰物化成真实像素(像素动作/复制/文本需要“整块像素”)。
 fn materialize(
     ctx: &GpuContext,
     pipelines: &mut PipelineCache,
@@ -1588,19 +1515,19 @@ fn apply_image_pixels(
     force_bilinear_scale: bool,
     tuning: crate::core::RenderTuning,
 ) -> Result<(), String> {
-    // 原地加工(源=目标)的目标层可能已被 `CGEND` 删除;官方命令到达时
-    // 已把结果写进层表面,删除不撤销 ⇒ 用命令时刻记录的基图重放。
+   
+   
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
     } else {
         None
     };
-    // 同名层被 `CG[FILE]` 逐槽复用时,旧生命周期的内容/基面必须丢弃:
-    // - 目标仍存活 ⇒ 以活层纹理为基面;contents 基面不同就是上一张图;
-    // - 目标已删除 ⇒ 用命令时刻 `target_base` 重建,供 MERGE/COPY 链使用。
+   
+   
+   
     let live_texture = layers.get(target).map(|layer| &layer.texture);
-    // 原地加工旧 COPY 快照时，写入内容也必须标记为旧快照版本，供
-    // 紧接着的 MERGE 读取；活层仍以帧末的最新 COPY 为准。
+   
+   
     let replayed_snapshot = target_fallback.filter(|t| matches!(t, TextureRef::Snapshot(_)));
     if let Some(base) = replayed_snapshot.or(live_texture) {
         if !contents.base_matches(target, Some(base)) {
@@ -1650,7 +1577,7 @@ fn apply_image_pixels(
         )
     });
 
-    // ---------------- 缩放族(纯采样修饰,零像素) ----------------
+   
     if image.action.is_scale() {
         let (Some(dw), Some(dh)) = (image.sx, image.sy) else {
             return Err("gfx.imageop.size.missing".to_string());
@@ -1682,8 +1609,8 @@ fn apply_image_pixels(
             display: Some((dw, dh)),
             hash,
         };
-        // 先摘掉 `contents` 的旧 clone,`set_sampled` 才能把被替换的
-        // 清色表面按引用计数放回池(下一帧整层清色直接复用)。
+       
+       
         contents.remove(target);
         surfaces.set_sampled(target, content.clone());
         contents.insert(target.clone(), content);
@@ -1691,7 +1618,7 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-    // ---------------- 镜像(纯采样修饰) ----------------
+   
     if matches!(
         image.action,
         ImageAction::Horizontal | ImageAction::Vertical
@@ -1717,7 +1644,7 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-    // ---------------- 带落点的过渡(TRANSITION X/Y / TRANSITION2) ----------------
+   
     let is_t2 = matches!(&image.action, ImageAction::Other("transition2"));
     let anchored = is_t2
         || (matches!(&image.action, ImageAction::Other("transition"))
@@ -1726,7 +1653,7 @@ fn apply_image_pixels(
         let Some(to) = source2.as_ref() else {
             return Err("gfx.imageop.source.missing".to_string());
         };
-        // 目标底面:官方只写求交矩形,矩形外保留目标旧像素。
+       
         let base_content = match contents.get(target).cloned() {
             Some(content) => content,
             None => resolve_target_base(
@@ -1776,7 +1703,7 @@ fn apply_image_pixels(
                 "transition mask",
             )?
         } else {
-            // mode 0 不读 binding 3;绑 `to` 作合法占位。
+           
             to_m.clone()
         };
         let dx = image.x.map_or(0, |v| v.round() as i32);
@@ -1831,7 +1758,7 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-    // ---------------- 双源过渡(lerp) ----------------
+   
     if matches!(&image.action, ImageAction::Other("transition")) {
         let Some(to) = source2 else {
             return Err("gfx.imageop.source.missing".to_string());
@@ -1841,16 +1768,16 @@ fn apply_image_pixels(
             .as_ref()
             .and_then(|value| value.as_int())
             .unwrap_or(0);
-        // 权重 = SET+1(官方执行体 `0x43bad0` 的 `iVar6 + 1`,范围 1..=256)。
-        // 见 shaders/lerp.wgsl 与 soft 的 `blend_transition`。
+       
+       
         let f = (blend.clamp(0, 255) as u32) + 1;
         if to.width == 0 || to.height == 0 {
             return Ok(());
         }
-        // 端点快路径:SET=255(k=256)时结果逐位等于 `to`;两源指向同一张
-        // 纹理时任何 k 都等于该纹理。`to` 为恒等采样窗时可直接别名,
-        // 省掉一次"读两源 + 写整张表面"的 lerp。非恒等 `to` 不能走
-        // 这条(过渡是整数坐标直采,不是重采样),继续走 lerp。
+       
+       
+       
+       
         if to.is_identity() && (f >= 256 || source.tex.id == to.tex.id) {
             let content = finish_content(
                 surfaces,
@@ -1866,8 +1793,8 @@ fn apply_image_pixels(
             return Ok(());
         }
         let out = surfaces.acquire(ctx, to.width, to.height, "transition surface")?;
-        // 取证:两源尺寸与内容 hash。`from_h == to_h` 说明脚本给的 ID2
-        // 与 ID 是同一张纹理(过渡恒等),`to` 尺寸异常则输出画布会错。
+       
+       
         if tuning.trans_debug {
             log::warn!(
                 target: "yu-render",
@@ -1897,33 +1824,33 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-    // ---------------- 两图层合成(MERGE/MERGE2/XOR/AND) ----------------
+   
     if image.action.is_layer_composite() {
-        // `X/Y` 是**落点**语义:上层左上角贴到下层表面的 `(X,Y)`。合并只
-        // 覆盖「上层尺寸 ∩ 下层表面」那块矩形,越界部分原样保留下层 ——
-        // 与 CPU 参考实现 `apply_merge_at_layers`/`apply_bitwise_at` 的
-        // 循环上界一致。
-        //
-        // 证据(REA 0.495):`MERGE` `0x43b33c` / `MERGE2` `0x43b8ec`
-        // 与 XOR/AND 等 4 个同族执行体都以 `X/Y` 为目标落点——`upper.width
-        // + X` 越过下层宽置剪切位 8、`upper.height + Y` 越界置 2、`X<0`
-        // 置 4、`Y<0` 置 1;共享 `FUN_0043b518`(0x43b518)按这些位把目标
-        // 起点夹到 `[0, lower)`、源起点夹到 `[-X, -Y]`、跨度取
-        // `min(upper, lower-X/Y)`,与本 shader 的 `p-(dx,dy)` + 越界返回
-        // 下层同义。
-        //
-        // 脚本侧:`es_SPExec.yst` 先把差分帧 `SIZE` 裁成 41×41 的 `sp.tmp`,
-        // 再 `CGACT[ID=sp.tmp ID2=<立绘缓冲> X=635 Y=309 MERGE=1]`;落点被
-        // 忽略时口型帧会贴到画布 `(0,0)`,在屏幕左上角露出错位碎片。
-        // 手册合并族无页(`DIV-GFX-086`)。
-        //
-        // 2b53786 曾把「带非零 X/Y 的合并」整条跳过;之后为救
-        // `RECTPAINT3 SET=0` 的补洞改成「忽略 X/Y、整面合成」——那是把
-        // 定位语义整个丢了。现在按落点贴入,两边都满足。
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
         let dx = image.x.map_or(0, |v| v.round() as i32);
         let dy = image.y.map_or(0, |v| v.round() as i32);
-        // 下层 = 目标层**当前**表面。清空是否可见由 alpha 的混合口径决定
-        // (见 `merge.wgsl` 头注)。
+       
+       
         let lower_content = match contents.get(target).cloned() {
             Some(content) => content,
             None => resolve_target_base(
@@ -1953,17 +1880,17 @@ fn apply_image_pixels(
         if width == 0 || height == 0 {
             return Ok(());
         }
-        // `CG[MID]` 的官方执行体要求两层表面宽高相等(REA
-        // `0x42a862..0x42a88c`);不等时不得把 mask 拉伸到目标尺寸。
-        // soft 侧在 `apply_image_op` 同样拒绝,两后端跳过口径必须一致。
+       
+       
+       
         if image.action == ImageAction::Other("mask_alpha")
             && (lower.tex.width != upper_content.tex.width
                 || lower.tex.height != upper_content.tex.height)
         {
             return Err("gfx.mask.size.mismatch".to_string());
         }
-        // MERGE 只写两表面求交矩形。批量小矩形若无中途读者，仅首个
-        // 合并复制全幅到私有表面；后续经小纹理落回该表面，保持原混合公式。
+       
+       
         let src_la = u32::try_from(image.source_alpha.clamp(0, 256)).unwrap_or(256);
         if image.action == ImageAction::Merge && merge_patches.eligible.contains(target) {
             if let Some((origin, extent)) = merge_patch_rect((width, height), (upper_content.width, upper_content.height), (dx, dy)) {
@@ -2004,10 +1931,10 @@ fn apply_image_pixels(
             }
         }
         let out = surfaces.acquire(ctx, width, height, "merge surface")?;
-        // MERGE 只用上层不透明度；MERGE2 另用下层（0x43b33c / 0x43b8ec）。
+       
         let dst_la = u32::try_from(image.target_alpha.clamp(0, 256)).unwrap_or(256);
-        // `MERGE` 用已验证逐位一致的专用 shader(`merge.wgsl`);`MERGE2`/
-        // `XOR`/`AND` 走 `composite.wgsl`(mode 0/1/2)。
+       
+       
         let (bind, pipeline) = if image.action == ImageAction::Merge {
             pipelines
                 .ensure_layer_merge_pipeline(ctx)
@@ -2031,7 +1958,7 @@ fn apply_image_pixels(
             let mode = match image.action {
                 ImageAction::Merge2 => 0,
                 ImageAction::Other("xor") => 1,
-                // `CG[MID]`:target.a = mask.r,RGB 不动(REA `0x42a88c`)。
+               
                 ImageAction::Other("mask_alpha") => 3,
                 _ => 2,
             };
@@ -2064,7 +1991,7 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-    // ---------------- RECTPAINT 族 ----------------
+   
     if matches!(
         image.action,
         ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
@@ -2091,8 +2018,8 @@ fn apply_image_pixels(
         let alpha_only = matches!(image.action, ImageAction::RectPaint2);
         let replaces = int_region.is_none() && !alpha_only;
         let display = current.display;
-        // 整层替换会被 clear 全覆盖:基面像素不参与结果,不必物化
-        // (非恒等采样时这里原本会白跑一次重采样 pass)。
+       
+       
         let base = if replaces {
             None
         } else {
@@ -2157,12 +2084,12 @@ fn apply_image_pixels(
                 ],
             };
             if replaces {
-                // **全图替换 = 整层填 SET 颜色** ⇒ 用硬件 `LoadOp::Clear`。
-                //
-                // 与画一个全屏 quad 逐像素等价(颜色相同、写入相同),但 clear
-                // 走 GPU 快速路径,不占采样/混合单元。立绘过渡链每帧要清
-                // 4 张 1332×3351(每张 17.8MB),旧写法是纯带宽浪费:实测
-                // `queue.submit` 被背压拖到 0.6~1.1ms,正是 `render` 抖动来源。
+               
+               
+               
+               
+               
+               
                 let mut pass = PlannedPass {
                     target: Some(PlannedTarget::Commands),
                     ..PlannedPass::default()
@@ -2203,7 +2130,7 @@ fn apply_image_pixels(
                 surfaces.stats_mut().surface_passes += 1;
             }
         } else {
-            // 区域为空:保留拷贝结果(与 CPU 循环不写像素一致)。
+           
             surfaces.stats_mut().surface_passes += 0;
         }
         let content = finish_content(surfaces, out, width, height, display, None);
@@ -2212,10 +2139,10 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-    // ---------------- 其余:需要整块像素的原地动作 ----------------
-    // `ID2` 原地滤镜(源 != 目标):官方读**源层**像素、写目标层。若从
-    // 目标基面起始,0.290 标题 logo 的
-    // `ROTATION ID=LOGO.BUF ID2=LOGO.1` 旋转的就是空白目标,中间的漩涡丢失。
+   
+   
+   
+   
     let filter_from_source = image
         .target
         .as_ref()
@@ -2252,14 +2179,14 @@ fn apply_image_pixels(
                 bases,
                 target_fallback,
                 image.target_base.as_ref(),
-                // 只有 `RESIZE` 会填 `resize_base`;其余动作传 `None`,与
-                // soft 的 `base_texture(..., solid_size)` 同一口径。
+               
+               
                 image.resize_base,
             )?,
         }
     };
-    // `DIFFUSION` 的 `SET/2 <= 0` 在官方只做一次整面 memcpy ⇒ 恒等;
-    // 提前返回,连基面都不必物化。
+   
+   
     if image.action.name() == "diffusion"
         && image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) / 2 <= 0
     {
@@ -2276,15 +2203,15 @@ fn apply_image_pixels(
         ImageAction::Other("sepia") => Some(7),
         ImageAction::Other("mosaic") => Some(8),
         ImageAction::Rotation | ImageAction::Other("rotation2") => Some(9),
-        // RASTER 族与 WHIRLPOOL 走 `transform.wgsl` 的 16..19。
+       
         ImageAction::Other("raster") => Some(16),
         ImageAction::Other("raster2") => Some(17),
         ImageAction::Other("raster3") => Some(18),
         ImageAction::Other("whirlpool") => Some(19),
         _ => None,
     };
-    // `DIFFUSION`(`FUN_004358d4`):每轮两遍(正向 + 反向),每遍一次 fullscreen
-    // pass;`SET/2` 轮。每块消耗一个 `rand()`,着色器按块号直跳第 k 个。
+   
+   
     if image.action.name() == "diffusion" {
         let (width, height) = (base.width, base.height);
         let passes = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) / 2;
@@ -2325,9 +2252,9 @@ fn apply_image_pixels(
         contents.insert(target.clone(), content);
         return Ok(());
     }
-    // `BLUR`/`BLUR2..6`:两遍盒式(先 X 再 Y),逐条对齐官方 0.495
-    // `FUN_00431d28`(action 0x02)与 `FUN_00434b7c`(action 0x07):
-    // 半径 = max(1, SET)、R/G/B 整数平均、除数 = 实际窗口像素数、alpha 保留。
+   
+   
+   
     let blur = matches!(
         &image.action,
         ImageAction::Other("blur" | "blur2" | "blur3" | "blur4" | "blur5" | "blur6")
@@ -2373,7 +2300,7 @@ fn apply_image_pixels(
         pipelines
             .ensure_transform_pipeline(ctx)
             .map_err(|d| format!("{}: {}", d.code, d.detail))?;
-        // 旋涡的半径表长度 trunc((hypot(w,h)+1)*0.5+1)(着色器无 f64)。
+       
         let n = if mode == 19 {
             let hyp = (f64::from(width)).powi(2) + (f64::from(height)).powi(2);
             let maxr = ((hyp.sqrt() + 1.0) * 0.5 + 1.0).max(1.0) as u32;
@@ -2447,25 +2374,25 @@ fn apply_image_pixels(
         return Ok(());
     }
     if image.action.is_trim() {
-        // 官方 0.495 `FUN_0043c539` 调用点:SET 缺失时值槽为 0
-        // (0x42c998..0x42c9b6),掩码 0 = 四边都不裁。缺省 0 不是错误。
+       
+       
         let set = image
             .set
             .as_ref()
             .and_then(|value| value.as_int())
             .unwrap_or(0);
         let (width, height) = (base.width, base.height);
-        // **优先走资产 alpha 缓存**:`TRIM` 只裁四周全透明的行/列,边界是
-        // 资产的固有属性(解码时 CPU 像素就在手上)。整图读回在移动端
-        // TBDR 上等于「全部 tile 刷回主存」,真机实测 100~291ms/次
-        // (`phases.image=291740us`) —— 这是「角色一出来就卡」的直接原因。
-        //
-        // 取不到资产 key(快照/离屏/合成结果)时先看**内容纹理本身**是否
-        // 就是一张资产纹理:整幅 COPY2 是零拷贝别名,快照图层拿到的
-        // `base.tex` 仍是资产纹理。这种情况直接用已解码的 CPU 像素算边界
-        // (免 GPU 读回);只有区域复制/合成结果才走四边窄带读回。
-        // 资产 CPU 像素已被预算回收时(`resident == false`)不重新解码,
-        // 改读 GPU —— 避免在渲染线程上再付一次解码成本。
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
+       
         let asset_key = source_asset_key(frame, target).or_else(|| {
             let key = gpu.asset_key_for_id(base.tex.id)?;
             textures.resident(key).then_some(key)
@@ -2478,12 +2405,12 @@ fn apply_image_pixels(
                     i64::from(b.2),
                     i64::from(b.3),
                 ),
-                // 资产已解析但整体全透明:官方保持原样(同 soft `apply_trim`)。
+               
                 None => return Ok(()),
             },
             None => {
-                // 非资产源没有 CPU 像素:旧路径每次整图读回。像素内容不可变
-                // ⇒ 按 `(纹理 id, 内容 hash, mask)` 缓存边界,首次之后零读回。
+               
+               
                 let key = (base.tex.id, base.hash, set);
                 if let Some(hit) = surfaces.content_trim_bounds(key) {
                     let Some(b) = hit else {
@@ -2552,7 +2479,6 @@ fn apply_image_pixels(
     Err("gfx.imageop.unsupported".to_string())
 }
 
-/// MERGE 的目标求交矩形；只在小块上走局部合成，以摊销全幅基面复制。
 fn merge_patch_rect(
     lower: (u32, u32),
     upper: (u32, u32),
@@ -2571,8 +2497,6 @@ fn merge_patch_rect(
         .then_some(((x0 as u32, y0 as u32), (w, h)))
 }
 
-/// 记录一次纹理区域复制;越界时显式报错(带路径标签与尺寸),不发
-/// wgpu 验证错误(那会让整条命令缓冲失效)。
 #[allow(clippy::too_many_arguments)]
 fn push_blit(
     writes: &mut SurfaceWrites<'_>,
@@ -2636,8 +2560,6 @@ fn finish_content(
     }
 }
 
-// ------------------------------------------------------------------ 快照
-
 #[allow(clippy::too_many_arguments)]
 fn apply_copy(
     ctx: &GpuContext,
@@ -2666,7 +2588,7 @@ fn apply_copy(
         return Err("gfx.copy.target.mismatch".to_string());
     }
     if targets.has_snapshot(copy.id) {
-        // 已冻结(EVID-T-12)。
+       
         return Ok(());
     }
     let layer_source = match &copy.source {
@@ -2674,13 +2596,13 @@ fn apply_copy(
         _ => None,
     };
     if let Some(id) = layer_source {
-        // 源层已被 `CGEND` 删除,但本帧图像加工刚产出内容(典型:
-        // `RECTPAINT3 → MERGE → COPY2 → CGEND` 的 CG 预览)。此时
-        // `contents` 是官方命令序里 COPY 真正读到的像素,不能因为层消失
-        // 就按基面 token 清掉;清掉后只能回退到 1×1 符号表面。
-        //
-        // 但同名层会被 `CG[FILE]` 逐槽复用:contents 的基面必须与本次
-        // COPY 的命令时刻 `source_texture` 一致,否则是上一张图。
+       
+       
+       
+       
+       
+       
+       
         let current_content = contents.contains_key(id)
             && contents.base_matches(id, copy.source_texture.as_ref());
         if layers.contains_key(id) || !current_content {
@@ -2690,10 +2612,10 @@ fn apply_copy(
             }
         }
     }
-    // 屏幕源由 `CopySource::Screen` **类型化**（gfx 在命令处定型），
-    // 后端不再按窗口表推断。屏幕表面每帧被呈现改写 ⇒ 不能零拷贝别名/
-    // 延迟物化（别名会在同一 encoder 末尾的屏幕拷贝里被下一帧像素覆盖，
-    // 点击帧 alpha 247 / 淡出黑屏的根因）。
+   
+   
+   
+   
     let screen_source = copy.source.is_screen();
     let source = match &copy.source {
         CopySource::Layer(id) if copy.has_frozen_empty_source() => {
@@ -2732,7 +2654,7 @@ fn apply_copy(
             if copy.texts.is_empty() {
                 content
             } else {
-                // 冻结文本:命令时刻已画的字形进快照(DIV-GFX-058)。
+               
                 let raw = surfaces.raw_content(id).unwrap_or_else(|| content.clone());
                 let (cpu, _info) = content_cpu(ctx, layers, textures, contents, id, &raw)?;
                 let refs: Vec<&yu_gfx::TextDraw> = copy.texts.iter().collect();
@@ -2760,8 +2682,8 @@ fn apply_copy(
                             texture: uploaded.texture.clone(),
                             view: uploaded.view.clone(),
                         });
-                        // 只在本次复制里消费;像素由 `TexRef` 持有,缓存项
-                        // 与 bind group 不必跨帧保留。
+                       
+                       
                         gpu.remove(id_upload, pipelines);
                         Content {
                             tex,
@@ -2777,9 +2699,9 @@ fn apply_copy(
                 }
             }
         }
-        // 主窗口屏幕：读命令时刻快照（同帧两次截屏可不同：CGTSS 旧屏 →
-        // 隐藏 UI → CGSSS 新屏）；无快照 = 上次呈现帧的真实 GPU 表面，
-        // 首帧回退清屏色。
+       
+       
+       
         CopySource::Screen(_) => {
             if pass_trace() {
                 let snap = frame.screen_snapshots.get(&copy.id);
@@ -2803,7 +2725,7 @@ fn apply_copy(
             } else if let Some(screen) = screen_surface {
                 Content::identity(Rc::new(screen.clone()), 0)
             } else {
-                // 首帧没有历史呈现面(D3D9 后缓冲初值 = 清屏色)。
+               
                 backbuffer_content(ctx, frame, gpu, pipelines, backbuffer, backbuffer_gpu, writes)?
             }
         }
@@ -2824,24 +2746,24 @@ fn apply_copy(
         height = sh;
     }
     let full = x0 == 0 && y0 == 0 && x1 == i64::from(sw) - 1 && y1 == i64::from(sh) - 1;
-    // 显式区域可能超出源表面(脚本给 `X2=263` 而源只有 200 宽)。soft 的
-    // `blit` 按源边界裁剪、落点仍在 (0,0);这里同样裁剪 —— 越界范围交给
-    // `copy_texture_to_texture` 会让整条命令缓冲失效。
+   
+   
+   
     let clip_x0 = x0.max(0);
     let clip_y0 = y0.max(0);
     let clip_x1 = x1.min(i64::from(sw) - 1);
     let clip_y1 = y1.min(i64::from(sh) - 1);
     let clip_w = (clip_x1 - clip_x0 + 1).max(0) as u32;
     let clip_h = (clip_y1 - clip_y0 + 1).max(0) as u32;
-    // 局部复制的快照表面保持**源表面尺寸**(EVID-T-11:区域块写到 (0,0),
-    // 其余清空),不能把区域放大到目标层尺寸。按钮状态层是典型:
-    // `COPY2 X=36 X2=53` 取 18×18 状态标,随后 `SIZE` 按 50×18 裁剪
-    // `X=0 X2=50`;若快照只有 18×18,`SIZE` 会把状态标横向拉伸 ≈2.8 倍,
-    // 盖住背景图里烤好的 “on/off” 标签(2026-11-05 商業包 環境設定)。
-    //
-    // 组源(主窗口截屏)保持区域尺寸,避免改变既有截图裁剪语义。
-    // 因此图层源的局部复制不再走 UV 零拷贝别名(别名只有区域尺寸);
-    // 区域外像素由下面的清屏保证透明。全幅复制的零拷贝快路径保持不变。
+   
+   
+   
+   
+   
+   
+   
+   
+   
     let layer_source = matches!(copy.source, CopySource::Layer(_));
     let (out_w, out_h) = if layer_source {
         (sw, sh)
@@ -2863,7 +2785,7 @@ fn apply_copy(
         clip_w,
         clip_h,
     };
-    // 同帧同源同区域去重:源内容不可变 ⇒ 结果逐像素相同,可共享纹理。
+   
     let dedup_key = (copy.texts.is_empty() && !screen_source).then(|| SnapshotDedupKey {
         source_tex: source.tex.id,
         source_hash: source.hash,
@@ -2875,16 +2797,16 @@ fn apply_copy(
         out_h,
         full,
     });
-    // 延迟物化只在当前帧**没有任何读者**时登记:目标层既不绘制也不被
-    // 后续 op 当源,快照本身也不被层/复制引用。后续帧真正用到时,由
-    // `plan` 头部按登记时冻结的源内容补齐(版本固定)。
+   
+   
+   
     let may_defer = copy.texts.is_empty()
         && !screen_source
         && !reads.snapshots.contains(&copy.id)
         && !reads.layers.contains(&copy.dest);
     let tex = if !screen_source && full && source.is_identity() && out_w == sw && out_h == sh {
-        // 别名:快照 = 源内容句柄(零拷贝)。内容纹理永不原地改写
-        // (surfaces 不变量 1)⇒ 冻结语义天然成立。
+       
+       
         surfaces.note_alias_hit();
         source.tex.clone()
     } else if let Some(hit) = dedup_key
@@ -2907,11 +2829,11 @@ fn apply_copy(
     };
     targets.set_snapshot(copy.id, tex.clone());
     let content = snapshot_content(copy.id, tex);
-    // 目标层仍持有这条快照(或已被 `CGEND` 删除)时才发布层内容;目标已被
-    // `CG[FILE]`/新 COPY 改指时,这条复制只是被活引用闭包拉起来物化的
-    // **命令时刻像素版本**(官方已写入表面,后续改指不撤销),写回活表面
-    // 会把旧场景像素灌进新内容。快照本身仍登记,供 `source_texture`/
-    // 过渡读取。
+   
+   
+   
+   
+   
     let dest_holds = layers.get(&copy.dest).is_none_or(|layer| {
         matches!(&layer.texture, TextureRef::Snapshot(sid) if *sid == copy.id)
     });
@@ -2923,7 +2845,6 @@ fn apply_copy(
     Ok(())
 }
 
-/// 快照内容身份(与既有 `COPY` 落点一致):`CopyId + 纹理 id`。
 fn snapshot_content(id: CopyId, tex: Rc<TexRef>) -> Content {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_mix(&mut hash, id.0);
@@ -2931,7 +2852,6 @@ fn snapshot_content(id: CopyId, tex: Rc<TexRef>) -> Content {
     Content::identity(tex, hash)
 }
 
-/// 按登记的复制参数物化一张快照(对 WGPU 和延迟补账共用)。
 fn materialize_snapshot_copy(
     ctx: &GpuContext,
     pipelines: &mut PipelineCache,
@@ -2949,7 +2869,7 @@ fn materialize_snapshot_copy(
     )?;
     let out = surfaces.acquire(ctx, snapshot.out_w, snapshot.out_h, "copy snapshot")?;
     writes.remember(&out);
-    // 区域未铺满目标表面时先清屏,保证区域外像素为透明。
+   
     if snapshot.clip_w < snapshot.out_w || snapshot.clip_h < snapshot.out_h {
         let mut pass = PlannedPass {
             target: Some(PlannedTarget::Commands),
@@ -2979,7 +2899,6 @@ fn materialize_snapshot_copy(
     Ok(out)
 }
 
-/// 上一帧呈现面(`COPY ID=:/W0/`;EVID-J3-06)。内容未变时复用 GPU 纹理。
 #[allow(clippy::too_many_arguments)]
 fn backbuffer_content(
     ctx: &GpuContext,
@@ -2991,8 +2910,8 @@ fn backbuffer_content(
     writes: &mut SurfaceWrites<'_>,
 ) -> Result<Content, String> {
     let Some(buffer) = backbuffer else {
-        // 首帧没有后缓冲(DIV-GFX-051):D3D9 设备创建后后缓冲即存在,
-        // 内容是初始化清屏色(DIV-GFX-010)。
+       
+       
         let (width, height) = (frame.viewport.width, frame.viewport.height);
         let rgba = frame
             .clear
@@ -3015,7 +2934,7 @@ fn backbuffer_content(
             texture: uploaded.texture.clone(),
             view: uploaded.view.clone(),
         });
-        // 只在首帧兜底使用;像素由 `TexRef` 持有。
+       
         gpu.remove(id, pipelines);
         writes.remember(&tex);
         return Ok(Content::identity(tex, 0));
@@ -3039,8 +2958,8 @@ fn backbuffer_content(
     let id = gpu
         .upload(ctx, buffer.width, buffer.height, &buffer.rgba, "backbuffer")
         .map_err(|diag| diag.code.to_string())?;
-    // 后缓冲内容每变一次就换一张上传纹理;旧 id 必须从 GPU 缓存与 bind
-    // group 里移除,否则逐帧变化的画面(对话/菜单淡入)会累积整屏纹理。
+   
+   
     if let Some((_, old_id)) = *backbuffer_gpu {
         gpu.remove(old_id, pipelines);
     }
@@ -3059,13 +2978,8 @@ fn backbuffer_content(
     Ok(Content::identity(tex, hash))
 }
 
-/// 组源的“当前内容”:按组 pass 现绘到一个离屏目标(EVID-T-12)。
 #[allow(clippy::too_many_arguments)]
-/// 合成命令时刻的主窗口屏幕快照(`COPY2 ID=:/W0/`)。
-///
-/// 快照自带命令时刻的图层表/组 pass/屏幕 pass;这里把它包成一个临时
-/// 离屏组合,走与普通组相同的 `compose_group_content` 路径(报告计数由
-/// 该函数回滚)。
+
 #[allow(clippy::too_many_arguments)]
 fn screen_snapshot_content(
     ctx: &GpuContext,
@@ -3101,9 +3015,9 @@ fn screen_snapshot_content(
         .find(|pass| matches!(pass.target, PassTarget::Screen))
         .map(|pass| pass.ops.clone())
         .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
-    // 合成目标用内部 ID;不会与脚本图层冲突(路径以 `__` 开头且只在
-    // 本函数内使用)。
-    // 合成组用内部 ID;若脚本恰好有同名层,追加下划线直到不撞名。
+   
+   
+   
     let mut synth_name = format!("__screen_snapshot_{}", copy_id.0);
     while snapshot
         .layer_ids
@@ -3120,22 +3034,22 @@ fn screen_snapshot_content(
     snap_frame.passes.push(Pass {
         target: PassTarget::Offscreen(synth.clone()),
         ops: screen_ops,
-        // `:/W0/` 拷贝的是窗口后缓冲,包含引擎默认清屏色(黑)。若用透明底,
-        // 没有满屏图层的场景(选择支/黑背景)会得到 alpha=0 的缩略图,在存档
-        // 界面显示成“没有背景”(2026-11-03 实测:黑屏场景缩略图 6970/7500
-        // 像素 alpha=0;官方同场景 alpha=254/255)。软后端同处用
-        // `frame.clear.rgba` 建屏幕面,语义一致。
+       
+       
+       
+       
+       
         clear: Some(frame.clear),
     });
-    // 快照里的文本要按**命令时刻**的 `text_draws` 重新烘焙:实时
-    // `contents` 只含本帧最终状态;被弹窗盖住的背景按钮文字若在本帧
-    // 被隐藏(`apply_text` 跳过),快照会只剩按钮底图(字体空白)。
-    // 用独立的 contents/bases 副本,避免污染本帧的真实绘制。
+   
+   
+   
+   
     let mut snap_contents = contents.clone();
-    // 快照层在同一帧里被 `CG[FILE]`/新 COPY 重新绑定后,`contents` 里已是
-    // **新层**的像素;命令时刻旧层的像素不能再用它。纹理身份不一致的层
-    // 一律退回快照自己记录的纹理/快照像素,禁止把新场景内容灌进旧快照
-    // (2026-11-03 真机:旧 CGS 幕布闪出当前场景不存在的立绘)。
+   
+   
+   
+   
     for snap_layer in &snapshot.layers {
         if let Some(live) = layers.get(&snap_layer.id).copied() {
             if live.texture != snap_layer.texture {
@@ -3144,15 +3058,15 @@ fn screen_snapshot_content(
         }
     }
     let mut snap_bases = bases.clone();
-    // 命令时刻的屏幕快照里,有些层本帧的图像加工排在截图命令之后/被
-    // 本帧的系统命令作废(存档缩略图的 `MERGE2` 就是这种):`contents`
-    // 没有它们,但 `surfaces` 里还留着上一帧的成品像素。快照必须用
-    // 这份成品,否则缩略图会在淡出时先消失(只剩按钮底图)。
+   
+   
+   
+   
     for id in &snapshot.layer_ids {
         if snap_contents.contains_key(id) {
             continue;
         }
-        // 同名层已换图/重建 ⇒ 常驻表面/旧内容属于新基面,不能补给旧快照。
+       
         let Some(snap_layer) = snapshot.layers.iter().find(|layer| &layer.id == id) else {
             continue;
         };
@@ -3169,17 +3083,17 @@ fn screen_snapshot_content(
         }
         snap_contents.set_base(id, snap_layer.texture.clone());
     }
-    // 快照合成必须使用**私有**的图层表面账:快照图层带的是捕获时刻的
-    // alpha/texture,若写进活 `LayerSurfaces`,`sync_base` 会让同名活层
-    // 在两套 base token 之间反复清空(读档丢背景的直接根因)。私有账按
-    // `CopyId` 跨帧保留,快照自己的文本/加工缓存仍然生效。
+   
+   
+   
+   
     let mut snap_surfaces = targets.take_snapshot_surfaces(copy_id);
     {
         let mut local = Accum::new(&snap_frame);
         let mut uploads = TextUploads::default();
         let mut no_gpu: Option<crate::wgpu::text_gpu::TextGpuRenderer> = None;
         let mut jobs = Vec::new();
-        // `snap_frame` 自己的层表(与活帧不同:含快照时刻已删除的层)。
+       
         let snap_layers: HashMap<&LayerId, &Layer> = snap_frame
             .layers
             .iter()
@@ -3203,8 +3117,8 @@ fn screen_snapshot_content(
             &mut jobs,
             tuning,
         );
-        // 快照文本的纹理只服务本次合成;`TextUploads` 是临时表,
-        // 不清理会把它上传的整层/整屏纹理永久留在 GPU 缓存。
+       
+       
         for id in uploads.clear() {
             gpu.remove(id, pipelines);
         }
@@ -3261,11 +3175,11 @@ fn compose_group_content(
         ..PlannedPass::default()
     };
     {
-        // 组内 op 的计数**回滚**:这次现绘不是 CompositorFrame 的独立 pass
-        // (soft `compose_group` 同口径)。
+       
+       
         let mut local = Accum::new(frame);
-        // 本函数可能被传入 `snap_frame`(屏幕快照的临时帧),所以索引必须
-        // 按**当前 `frame`** 建,不能借用外层的。
+       
+       
         let group_layers: HashMap<&LayerId, &Layer> =
             frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
         let mut planner = Planner {
@@ -3301,16 +3215,13 @@ fn compose_group_content(
     )))
 }
 
-// ------------------------------------------------------------------ 文本
-
-/// 文本合成的上传缓存(内容哈希命中时不重传)。
 #[derive(Default)]
 pub(crate) struct TextUploads {
     layers: BTreeMap<LayerId, (u64, Rc<TexRef>)>,
 }
 
 impl TextUploads {
-    /// 清空并返回被释放的纹理 id(调用方需要作废 GPU 缓存与 bind group)。
+   
     pub fn clear(&mut self) -> Vec<u64> {
         let mut removed = Vec::new();
         removed.extend(self.layers.values().map(|(_, tex)| tex.id));
@@ -3318,7 +3229,7 @@ impl TextUploads {
         removed
     }
 
-    /// 只保留仍存活的层,返回被释放的纹理 id。
+   
     pub fn retain(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) -> Vec<u64> {
         let mut removed = Vec::new();
         self.layers.retain(|id, (_, tex)| {
@@ -3332,13 +3243,12 @@ impl TextUploads {
         removed
     }
 
-    /// 当前文本上传纹理 id(供帧末 bind group 存活集合使用)。
+   
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
 }
 
-/// GPU 文本内容身份:修订 + 排版签名 + 基面像素 + 基面稳定身份。
 fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_mix(&mut hash, revision);
@@ -3348,7 +3258,6 @@ fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64
     hash
 }
 
-/// 文本绘制的身份(内容 + 排版 + 修订号):不变则不重烤、不重传。
 fn text_signature(
     draws: &[&yu_gfx::TextDraw],
     layout: Option<&yu_gfx::TextLayoutFrame>,
@@ -3379,7 +3288,7 @@ fn text_signature(
             fnv_mix(&mut hash, u64::from(image.width));
             fnv_mix(&mut hash, u64::from(image.height));
             fnv_mix(&mut hash, image.tint.map_or(u64::MAX, u64::from));
-            // v555 抠格单元参与缓存键:同一字形页不同单元是不同字形。
+           
             if let Some((cx, cy, cw, ch)) = image.cell {
                 fnv_mix(&mut hash, u64::from(cx));
                 fnv_mix(&mut hash, u64::from(cy));
@@ -3417,12 +3326,6 @@ fn text_signature(
     hash
 }
 
-/// 层内容是否仍由它的资产纹理构成(本帧没有像素 op 改写)。
-///
-/// 判据是**底层纹理身份**:`raw.tex.id == asset.tex.id` ⇒ 当前像素就是
-/// 资产本身(可能带 `SIZE` 族采样修饰)。这时直接复用资产 CPU 纹理:
-/// 恒等窗原样返回;采样窗按 `content_region` 做一次 `scale_region`(与
-/// `content_cpu` 读回后的缩放同式),两者都不需要同步 GPU 读回。
 fn asset_identity_base(
     ctx: &GpuContext,
     layers: &HashMap<&LayerId, &Layer>,
@@ -3450,7 +3353,7 @@ fn asset_identity_base(
     )
     .ok()?;
     if raw.tex.id != tex.id {
-        // 像素 op 产出了新纹理:内容已不是资产,必须读回。
+       
         return None;
     }
     let asset = textures.resolve_shared(key).ok()?;
@@ -3467,7 +3370,6 @@ fn asset_identity_base(
     )))
 }
 
-/// GPU 文本 pass 记账(逐帧)。
 #[derive(Default, Clone, Copy)]
 struct TextGpuStats {
     layers: u64,
@@ -3477,7 +3379,6 @@ struct TextGpuStats {
     fallback: u64,
 }
 
-/// CPU 基面取得的来源与耗时(诊断:资产克隆 vs 同步 GPU 读回)。
 #[derive(Default, Clone, Copy)]
 struct CpuBaseInfo {
     readback_us: u64,
@@ -3486,7 +3387,6 @@ struct CpuBaseInfo {
     asset_bytes: u64,
 }
 
-/// 文本合成的 CPU 基面像素(纯基图且可 CPU 解析时零读回)。
 fn content_cpu(
     ctx: &GpuContext,
     layers: &HashMap<&LayerId, &Layer>,
@@ -3566,8 +3466,6 @@ fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, String> {
     })
 }
 
-/// 解析文本绘制项里的图像字形资产(外字图)。缺资产时留空,合成器按
-/// `text.image_missing` 诊断,不猜。
 fn text_images_for_draws(
     textures: &mut TextureStore,
     draws: &[&yu_gfx::TextDraw],
@@ -3580,8 +3478,8 @@ fn text_images_for_draws(
         if images.contains_key(&image.asset) {
             continue;
         }
-        // `resolve_shared` 返回缓存内的 `Rc`,不再每次把整张字形页 RGBA
-        // 深拷贝一份(v555/0.500 预制字形页可达 1024²=4MB/次)。
+       
+       
         if let Ok(texture) = textures.resolve_shared(&image.asset) {
             images.insert(image.asset.clone(), texture);
         }
@@ -3589,7 +3487,6 @@ fn text_images_for_draws(
     images
 }
 
-/// 文本阶段:把 `CGACT[TEXT]`/`TextRun` 合成进图层常驻表面(W4)。
 #[allow(clippy::too_many_arguments)]
 fn apply_text(
     ctx: &GpuContext,
@@ -3618,9 +3515,9 @@ fn apply_text(
             ids.insert(target.clone());
         }
     }
-    // 文本绘制项按目标层分桶一次(#77):旧写法在每个文本层上
-    // `text_draws.iter().filter(...)` 全扫(`文本层数 × draws 数`)。
-    // 层内顺序 = `frame.text_draws` 命令序(分桶只做移动,不改序)。
+   
+   
+   
     let mut draws_by_target: HashMap<&LayerId, Vec<&yu_gfx::TextDraw>> = HashMap::new();
     for draw in frame.text_draws.iter() {
         draws_by_target
@@ -3672,8 +3569,8 @@ fn apply_text(
                 }
             },
         };
-        // 1×1 黑层(`CG[FILE=""]`)的文本基面是 `SX/SY` 大小的表面,
-        // 而不是那 1 个像素;绘制阶段缓存的 1×1 content 在这里纠正。
+       
+       
         if matches!(layer.texture, yu_gfx::TextureRef::SolidBlack1x1) {
             if let Some(size) = layer.image_size() {
                 if size.width > 0
@@ -3694,19 +3591,19 @@ fn apply_text(
         let signature = text_signature(&draws, layout, dims);
         let (cached_rev, cached_sig, cached_raw) = surfaces.text_state(&id);
         if cached_sig == signature && cached_rev == revision && cached_raw == raw.hash {
-            // 命中:常驻内容(基面 + 文本)直接回到绘制视图。
+           
             if let Some(content) = surfaces.content(&id) {
                 contents.insert(id, content.clone());
             }
             continue;
         }
-        // 缓存键用“基面像素来源”身份(基面 token + 操作前缀),不用混了
-        // 纹理池 id 的 `raw.hash`:同一基面换池后仍应命中。
+       
+       
         let base_key = surfaces.raw_identity(&id).unwrap_or(raw.hash);
-        // GPU 文本:恒等基面 + 非 layout 时,字形直接 compute 写进层表面。
-        //
-        // 图像字形(外字)不能走这条路径:compute 只收字形,图像项会被静默
-        // 跳过并把“无图”结果写进缓存。带图像项时一律走 CPU 合成。
+       
+       
+       
+       
         let has_image_glyph = draws.iter().any(|draw| draw.image.is_some());
         if let Some(gpu_text) = text_gpu.as_mut() {
             if !has_image_glyph && layout.is_none() && raw.is_identity() && !draws.is_empty() {
@@ -3715,8 +3612,8 @@ fn apply_text(
                 let mut gpu_glyphs = 0u32;
                 let mut gpu_missing = 0usize;
                 for draw in draws {
-                    // 缺字形按 CPU 路径同口径跳过(只记 missing),不整体失败:
-                    // 整层回退到 CPU 合成会同步读回整层像素(实测 25~30ms)。
+                   
+                   
                     match text.collect_glyphs_skipping_missing(draw) {
                         Ok((mut items, missing)) => {
                             gpu_missing = gpu_missing.saturating_add(missing);
@@ -3813,11 +3710,11 @@ fn apply_text(
                             continue;
                         }
                         Err(reason) => {
-                            // 回退到 CPU 文本合成 = 一次**同步**整层读回
-                            // (`content_cpu` → `read_back` → `read_now`),
-                            // 实测可达 25~30ms/帧。这里把原因留痕:回退本身
-                            // 是允许的(能力不足时必须回退),但静默回退会让
-                            // 「GPU 文本没生效」无从归因。
+                           
+                           
+                           
+                           
+                           
                             if tuning.text_gpu_debug {
                                 log::warn!(
                                     target: "yu-render",
@@ -3902,7 +3799,7 @@ fn apply_text(
         cpu_base_us = cpu_base_us
             .saturating_add(u64::try_from(cpu_started.elapsed().as_micros()).unwrap_or(u64::MAX));
         let images = text_images_for_draws(textures, &draws);
-        // 缺图时不记 baked 签名:下一帧会重新合成,资产晚到时还能补上。
+       
         let image_missing = draws.iter().any(|draw| {
             draw.image
                 .as_ref()
@@ -3954,14 +3851,14 @@ fn apply_text(
             }
             continue;
         };
-        // 先取上传缓存条目的 owned 快照,`match` 期间不再借用 map,
-        // 便于增量分支安全写回身份。
+       
+       
         let existing = text_uploads
             .layers
             .get(&id)
             .map(|(hash, tex)| (*hash, Rc::clone(tex)));
         let old_upload = existing.as_ref().map(|(_, tex)| tex.id);
-        // `(使用中的 GPU 纹理, 需要写回的缓存身份)`。
+       
         let (tex, cache_hash): (Rc<TexRef>, Option<u64>) = match existing {
             Some((hash, tex))
                 if hash == composed.hash
@@ -3976,10 +3873,10 @@ fn apply_text(
                     && tex.width == composed.texture.width
                     && tex.height == composed.texture.height =>
             {
-                // 逐字增量:只把新写到的像素矩形写进**现有的** GPU 纹理。
-                // 旧实现每个字符都新建整层纹理、整张上传、再删除旧纹理
-                // (推进剧情时的主要尖峰)。这里不新建/不删除纹理,
-                // bind group 也不失效;像素等价性由合成器的脏区保证。
+               
+               
+               
+               
                 let rect = composed.dirty.expect("dirty checked above");
                 let stride = composed.texture.width as usize * 4;
                 let offset = rect.y0 as usize * stride + rect.x0 as usize * 4;
@@ -4035,8 +3932,8 @@ fn apply_text(
                     texture: uploaded.texture.clone(),
                     view: uploaded.view.clone(),
                 });
-                // 整体重烤/换基面:换一张上传纹理;旧的必须从 GPU 缓存与
-                // bind group 里移除,否则一局游戏会累积数千张整层纹理。
+               
+               
                 if let Some(old_id) = old_upload {
                     gpu.remove(old_id, pipelines);
                 }
@@ -4077,14 +3974,13 @@ fn image_signature(image: &ImageOp, source: u64, source2: u64, source3: u64) -> 
     fnv_mix(&mut hash, source2);
     fnv_mix(&mut hash, source3);
     fnv_mix(&mut hash, u64::from(image.region_from_fixed));
-    // 层不透明度参与签名:`CG[A=…]` 改它必须让前缀复用失效,否则合并结果
-    // 会停在旧值(实测:同一 `<game>` 场景里改下层 A 后画面不更新)。
+   
+   
     fnv_mix(&mut hash, image.source_alpha as u16 as u64);
     fnv_mix(&mut hash, image.target_alpha as u16 as u64);
     hash
 }
 
-/// 内容 → 采样窗口在源纹理上的**闭区间像素矩形**(物化/复制用)。
 fn content_region(content: &Content) -> (i64, i64, i64, i64) {
     let w = content.tex.width as f32;
     let h = content.tex.height as f32;
@@ -4095,11 +3991,6 @@ fn content_region(content: &Content) -> (i64, i64, i64, i64) {
     (x0, y0, x1, y1)
 }
 
-/// 该层的当前纹理是否直接来自一个**资产**(`TextureRef::Asset`)。
-///
-/// 只有这种情况能用 `TextureStore` 里那份 CPU 像素算 `TRIM` 边界;
-/// 快照/离屏/影片的像素只存在于 GPU,必须回退读回(见
-/// `readback::trim_bounds` 的四边窄带扫描)。
 fn source_asset_key<'a>(frame: &'a CompositorFrame, id: &LayerId) -> Option<&'a [u8]> {
     let layer = frame.layers.iter().find(|layer| &layer.id == id)?;
     match &layer.texture {
@@ -4119,8 +4010,6 @@ fn fnv_bytes(hash: &mut u64, bytes: &[u8]) {
     }
 }
 
-/// 层基面的**身份**(只看纹理引用,不做 GPU 解析):基图或快照目标变化 ⇒
-/// 旧内容与操作前缀作废。
 fn base_token(
     frame: &CompositorFrame,
     targets: &TargetSet,
@@ -4131,11 +4020,6 @@ fn base_token(
     base_token_of(frame, targets, id, layers.get(id).copied(), fallback)
 }
 
-/// [`base_token`] 的**免查找**版本:调用方已经持有该层的 `&Layer`。
-///
-/// `plan()` 开头逐层取 token 时用这个 —— 否则每次都要在 `frame.layers`
-/// 里线性搜同一个 `LayerId`,退化成 O(层数²)(存档界面 541~1500 层,
-/// 实测是 `plan` 阶段的主要成本)。
 fn base_token_of(
     frame: &CompositorFrame,
     targets: &TargetSet,
@@ -4146,15 +4030,15 @@ fn base_token_of(
     let _ = frame;
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_bytes(&mut hash, id.as_bytes());
-    // 图层不透明度是基面身份的一部分:`CG[A=…]` 只改 alpha、不改纹理,若
-    // 不入 token,`sync_base` 会认为基面没变而跳过快照 ⇒ 该层的像素动作
-    // 全部停在旧 alpha 下算出的结果。
+   
+   
+   
     fnv_mix(
         &mut hash,
         layer.map_or(256, |layer| layer.alpha as u16 as u64),
     );
-    // 活层纹理与命令时刻不一致(删除后重建/换图)⇒ 以命令时刻的为准;
-    // 否则沿用活层,让同帧加工结果(`chain_index`)继续链式生效。
+   
+   
     let live = layer
         .map(|layer| &layer.texture)
         .filter(|texture| !matches!(texture, TextureRef::None));
@@ -4185,9 +4069,9 @@ fn base_token_of(
         Some(TextureRef::Snapshot(copy_id)) => {
             fnv_mix(&mut hash, 3);
             fnv_mix(&mut hash, copy_id.0);
-            // 零拷贝 UV 别名没有自己的纹理:身份取源纹理 id。缺了它,
-            // `sync_base` 每帧都会把别名内容判成「基面变了」并丢掉
-            // (屏幕上按钮整片消失,只在淡出合成里暴露)。
+           
+           
+           
             let snapshot_tex = targets
                 .snapshot(*copy_id)
                 .map(|target| target.id)

@@ -1,22 +1,18 @@
-//! 日志汇。显式注入,不设全局单例(A3: 确定性,无隐藏状态)。
-
 use crate::Diag;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
-/// 诊断输出目标。
 pub trait LogSink {
-    /// 输出一条诊断。失败时由调用方决定是否升级为致命错误。
+   
     fn emit(&mut self, diag: &Diag) -> io::Result<()>;
 
-    /// 刷出缓冲。
+   
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
-/// JSONL 文件汇: 一行一条确定性 JSON。
 pub struct JsonlSink<W: Write> {
     writer: W,
 }
@@ -32,7 +28,7 @@ impl<W: Write> JsonlSink<W> {
 }
 
 impl JsonlSink<BufWriter<File>> {
-    /// 创建/截断日志文件。
+   
     pub fn create(path: impl AsRef<Path>) -> io::Result<Self> {
         let file = File::create(path)?;
         Ok(Self::new(BufWriter::new(file)))
@@ -50,7 +46,6 @@ impl<W: Write> LogSink for JsonlSink<W> {
     }
 }
 
-/// 内存汇(测试与短生命周期装配用)。
 #[derive(Default)]
 pub struct MemorySink {
     records: Vec<Diag>,
@@ -69,7 +64,7 @@ impl MemorySink {
         std::mem::take(&mut self.records)
     }
 
-    /// 丢弃全部记录但保留容量(无人消费时的低成本排空)。
+   
     pub fn clear(&mut self) {
         self.records.clear();
     }
@@ -90,7 +85,6 @@ impl LogSink for MemorySink {
     }
 }
 
-/// 丢弃所有输出。
 pub struct NullSink;
 
 impl LogSink for NullSink {

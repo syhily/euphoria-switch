@@ -1,42 +1,12 @@
-//! `ysv.ybn`(魔数 `YSVR`)· 变量声明记录(无名字;变量 = 纯槽位 id)。
-//!
-//! 两个记录布局,由**结构闭合**判定(不按版本号硬编码):
-//!
-//! - `WithFlag`(0.495 ERIS 2568/2568、v555 3362/3362 精确闭合):
-//!   `kind u8, flag u8, file_id u16, slot u16, ty u8, dims u8`(8 字节头)。
-//! - `NoFlag`(v474 商业样本 2736/2736 精确闭合):没有 `flag` 字节,
-//!   `kind u8, file_id u16, slot u16, ty u8, dims u8`(7 字节头)。
-//!
-//! `flag` 在 `NoFlag` 布局下按 0(基础恢复组)处理。
-//!
-//! ```text
-//! +0x00 char[4] "YSVR"
-//! +0x04 u32     版本(诊断字段;不参与布局选择)
-//! +0x08 u16     条数
-//! +0x0A 记录[条数](变长,无对齐填充):
-//!        kind     1=全局(G_*) 2=局部(随脚本装载) 3=静态(S_*)
-//!        [flag]   恢复组号;仅 WithFlag 布局存在
-//!        file_id  u16,局部变量所属脚本号(kind==2 时有意义)
-//!        slot     u16,变量槽位(必须 < yst.ybn varCount+1)
-//!        ty       1=INT 2=FLT 3=STR **0=仅声明无初值**
-//!        dims     维数;>0 时随后 dims × u32 各维大小
-//!        初值:ty=1 → i64;ty=2 → f64;ty=3 → u16 长度 + 字节;
-//!              ty=0 → 无初值段(实测 ERIS 语料 452 条)
-//! ```
-//!
-//! 字符串初值内嵌的是 YSTB 参数数据同款形态(如 `4D 10 00 "SCENARIO_START"`,
-//! `M` + u16 长度 + 引号串);本层只存原始字节,解释归运行核。
-
 use crate::code;
 use crate::container::{read_header, truncated, u16_at};
 use yu_log::{Boundary, Diag};
 
-/// YSVR record header布局。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YsvLayout {
-    /// 8 字节头:kind + flag + file_id + slot + ty + dims(0.495 / v555)。
+   
     WithFlag,
-    /// 7 字节头:无 flag(v474 样本)。
+   
     NoFlag,
 }
 
@@ -50,7 +20,7 @@ impl YsvLayout {
 
     fn field_offsets(self) -> (usize, usize, usize) {
         match self {
-            // (file_id, slot, ty)
+           
             YsvLayout::WithFlag => (2, 4, 6),
             YsvLayout::NoFlag => (1, 3, 5),
         }
@@ -64,54 +34,51 @@ impl YsvLayout {
     }
 }
 
-/// 变量初值。
 #[derive(Clone, Debug, PartialEq)]
 pub enum Init {
-    /// `ty = 0`:仅声明,无初值段。
+   
     None,
-    /// `ty = 1`:i64。
+   
     Int(i64),
-    /// `ty = 2`:f64(按位参与比较)。
+   
     Float(f64),
-    /// `ty = 3`:原始字节(u16 长度之后的内容)。
+   
     Str(Vec<u8>),
 }
 
-/// 一条变量声明。
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecl {
-    /// `kind` 原始字节(1=全局 / 2=局部 / 3=静态;其余 = `fmt.ysv.field`)。
+   
     pub kind: u8,
-    /// `flag` 原始字节(恢复组号;G_* 族 0..=3 已实证,4 未见)。
+   
     pub flag: u8,
-    /// 局部变量所属脚本号。
+   
     pub file_id: u16,
-    /// 变量槽位。
+   
     pub slot: u16,
-    /// `ty` 原始字节(0..=3;其余 = `fmt.ysv.field`)。
+   
     pub ty: u8,
-    /// 各维大小(空 = 标量)。
+   
     pub dims: Vec<u32>,
-    /// 初值。
+   
     pub init: Init,
 }
 
-/// 已解码的变量声明表。
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecls {
-    /// 容器头版本(`+0x04`;诊断字段,不参与布局选择)。
+   
     pub version: u32,
-    /// 判定出的记录头布局。
+   
     pub layout: YsvLayout,
-    /// 声明(文件顺序)。
+   
     pub decls: Vec<VarDecl>,
 }
 
 impl VarDecls {
-    /// 解码 `ysv.ybn` 字节。
-    ///
-    /// 两种记录头布局都作为候选;只有"条数走完 + 恰好闭合(允许尾部零填充)"
-    /// 的布局才被接受。版本号只用于诊断,不参与判定。
+   
+   
+   
+   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSVR")?;
         let count = u16_at(buf, 8) as usize;
@@ -153,12 +120,12 @@ impl VarDecls {
         }))
     }
 
-    /// 引擎初始化装载视角(引擎传 `-1`):只收全局与静态。
+   
     pub fn loaded_at_init(&self) -> impl Iterator<Item = &VarDecl> {
         self.decls.iter().filter(|d| matches!(d.kind, 1 | 3))
     }
 
-    /// 引擎按脚本装载视角:只收该脚本号的局部声明。
+   
     pub fn loaded_for_script(&self, file_id: u16) -> impl Iterator<Item = &VarDecl> {
         self.decls
             .iter()
@@ -264,7 +231,6 @@ fn parse_records(
     Ok((decls, at))
 }
 
-/// 记录长度/偏移超出可表示范围 = `fmt.limit`(32 位目标不回绕)。
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
@@ -281,13 +247,13 @@ mod tests {
         buf.extend_from_slice(b"YSVR");
         buf.extend_from_slice(&474u32.to_le_bytes());
         buf.extend_from_slice(&2u16.to_le_bytes());
-        // 1) 全局 INT:kind,file_id,slot,ty,dims,init(i64)
+       
         buf.extend_from_slice(&[1]);
         buf.extend_from_slice(&0u16.to_le_bytes());
         buf.extend_from_slice(&10u16.to_le_bytes());
         buf.extend_from_slice(&[1, 0]);
         buf.extend_from_slice(&400i64.to_le_bytes());
-        // 2) 局部 STR 数组:kind,file_id,slot,ty,dims,dim[1],len+bytes
+       
         buf.extend_from_slice(&[2]);
         buf.extend_from_slice(&7u16.to_le_bytes());
         buf.extend_from_slice(&11u16.to_le_bytes());
@@ -314,10 +280,14 @@ mod tests {
         buf.extend_from_slice(b"YSVR");
         buf.extend_from_slice(&495u32.to_le_bytes());
         buf.extend_from_slice(&1u16.to_le_bytes());
-        buf.extend_from_slice(&[1, 2]); // kind, flag
-        buf.extend_from_slice(&0u16.to_le_bytes()); // file_id
-        buf.extend_from_slice(&3u16.to_le_bytes()); // slot
-        buf.extend_from_slice(&[1, 0]); // ty, dims
+        buf.extend_from_slice(&[1, 2]);
+
+        buf.extend_from_slice(&0u16.to_le_bytes());
+
+        buf.extend_from_slice(&3u16.to_le_bytes());
+
+        buf.extend_from_slice(&[1, 0]);
+
         buf.extend_from_slice(&9i64.to_le_bytes());
 
         let decls = VarDecls::parse(&buf, b"v495/ysv.ybn").unwrap();

@@ -1,10 +1,3 @@
-//! 标签检索探针(诊断用)。
-//!
-//! 从 `ysl.ybn` 倒出全部标签(可按子串过滤),用于给性能场景/宿主找
-//! 页面入口与 `MOVIE`/`OP`/字体选择这类演出入口。
-//!
-//! 用法:`cargo run -q -p yu-engine --example labels -- <game-root> [过滤子串]`
-
 use std::path::Path;
 
 use yu_engine::project::Project;

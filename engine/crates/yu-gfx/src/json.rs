@@ -1,13 +1,3 @@
-//! 稳定 JSON 序列化。
-//!
-//! 不引入 `serde`:字段顺序固定、浮点格式固定、字节串按 `\u00XX` 转义。
-//! **同一 `CompositorFrame` 两次序列化必须逐字节一致**(A3);所有集合都用
-//! `Vec`/`BTreeMap`,不存在散列表迭代序。
-//!
-//! 两种输出:
-//! - [`to_json`][]:完整契约(含全部图层状态快照);
-//! - [`to_display_json`]:显示列表(省略不可见层快照,用于 ERIS 首屏 golden)。
-
 use crate::frame::{Clear, CompositorFrame, TextureFilter, Viewport};
 use crate::layer::{
     BlendMode, EngineValue, ImageFormat, Layer, LayerId, LayerKind, LayerStatus, RectI, SizeU32,
@@ -46,12 +36,6 @@ fn esc_bytes(out: &mut String, b: &[u8]) {
     out.push('"');
 }
 
-/// 稳定、合法 JSON 的浮点格式。
-///
-/// - `NaN/±Inf` 不是合法 JSON → 输出 `null`(值不可表示,不做数字谎报);
-/// - 整数值 `128.0` 输出 `128.0`(不是 `1.3e2`);
-/// - `-0.0` 保留符号;
-/// - 其余用 Rust 的最短往返格式。
 fn fmt_f64(v: f64) -> String {
     if !v.is_finite() {
         return "null".to_string();
@@ -144,12 +128,12 @@ fn image_format(out: &mut String, f: ImageFormat) {
             ImageFormat::Jpg => 3,
             ImageFormat::Gif => 4,
             ImageFormat::Psb => 5,
-            // 通用扩展能力,不来自 `yscfg` 码表;诊断里用 6 与未知码区分。
+           
             ImageFormat::Webp => 6,
-            // 0.500 码 5 = `.ydg`(与旧表 5=psb 撞号);诊断码取 7,
-            // 以 `name` 为准。
+           
+           
             ImageFormat::Ydg => 7,
-            // 0.500 码 7/8/9;诊断码顺延,仍以 `name` 为准。
+           
             ImageFormat::Jxl => 8,
             ImageFormat::Qoi => 9,
             ImageFormat::Avif => 10,
@@ -214,7 +198,7 @@ fn transform(out: &mut String, t: &Transform) {
     out.push_str(&t.x.to_string());
     out.push_str(",\"y\":");
     out.push_str(&t.y.to_string());
-    // 仿射/滤镜字段(引擎 `+0x1b0..+0x214` 原值)。键名 = 参数名。
+   
     let a = &t.affine;
     out.push_str(",\"affine\":{");
     for (i, (name, value)) in [
@@ -414,7 +398,6 @@ fn opt_i64(out: &mut String, v: Option<i64>) {
     }
 }
 
-/// `SIZE/SIZE2` 的目标尺寸是浮点(实测 `SY=825.5`),保留小数。
 fn opt_f64(out: &mut String, v: Option<f64>) {
     match v {
         Some(n) => out.push_str(&n.to_string()),
@@ -483,8 +466,8 @@ pub fn op(out: &mut String, o: &Op) {
                     wid(out, x);
                     out.push('}');
                 }
-                // 与历史输出逐字节一致：屏幕源序列化为主窗口组。
-                // （类型在 Rust 侧区分，JSON 只是诊断投影。）
+               
+               
                 CopySource::Screen(x) => {
                     out.push_str("{\"kind\":\"group\",\"id\":");
                     wid(out, x);
@@ -668,7 +651,6 @@ fn text(out: &mut String, t: &crate::text::TextRun) {
     out.push('}');
 }
 
-/// 文本排版/`CGACT[TEXT]` 绘制项。空时不输出,保持无文本帧的 golden 稳定。
 fn text_frame_extras(out: &mut String, f: &crate::frame::CompositorFrame) {
     if let Some(l) = &f.text_layout {
         out.push_str(",\"text_layout\":{\"target\":");
@@ -744,8 +726,8 @@ fn text_frame_extras(out: &mut String, f: &crate::frame::CompositorFrame) {
                 Some(v) => out.push_str(&v.to_string()),
                 None => out.push_str("null"),
             }
-            // 非图像字形的 JSON 逐字节保持旧格式(既有 golden 的
-            // `display_json_sha256` 不因新增字段变化);只有外字项带 `image`。
+           
+           
             if let Some(img) = &d.image {
                 out.push_str(",\"image\":{\"asset\":");
                 esc_bytes(out, &img.asset);
@@ -782,7 +764,7 @@ fn diagnostics(out: &mut String, ds: &[crate::error::FrameDiag]) {
         esc_str(out, &d.detail);
         out.push_str(",\"count\":");
         out.push_str(&d.count.to_string());
-        // S1:发生位置。空时不写键,旧 golden(无位置诊断)逐字节不变。
+       
         if !d.at.is_empty() {
             out.push_str(",\"at\":[");
             for (j, at) in d.at.iter().enumerate() {
@@ -867,7 +849,6 @@ fn header(out: &mut String, f: &CompositorFrame) {
     out.push(']');
 }
 
-/// 完整契约 JSON(单行)。
 pub fn to_json(f: &CompositorFrame) -> String {
     let mut out = String::new();
     header(&mut out, f);
@@ -893,8 +874,8 @@ pub fn to_json(f: &CompositorFrame) -> String {
         text(&mut out, t);
     }
     out.push(']');
-    // `text_layout`/`text_draws` 是帧级兄弟成员(每个 extra 自带前导逗号);
-    // 在 `"text":[...]` 数组**闭合之后**追加,空 text + 非空 extras 也合法。
+   
+   
     text_frame_extras(&mut out, f);
     out.push_str(",\"diagnostics\":");
     diagnostics(&mut out, &f.diagnostics);
@@ -902,7 +883,6 @@ pub fn to_json(f: &CompositorFrame) -> String {
     out
 }
 
-/// 显示列表 JSON(单行;省略完整图层快照,用于 golden)。
 pub fn to_display_json(f: &CompositorFrame) -> String {
     let mut out = String::new();
     header(&mut out, f);
@@ -923,8 +903,8 @@ pub fn to_display_json(f: &CompositorFrame) -> String {
         text(&mut out, t);
     }
     out.push(']');
-    // 与 `to_json` 同口径:`text_layout`/`text_draws` 是帧级兄弟成员,
-    // 不在 `"text"` 数组内部(旧写法在空 text 时产出非法 JSON)。
+   
+   
     text_frame_extras(&mut out, f);
     out.push_str(",\"diagnostics\":");
     diagnostics(&mut out, &f.diagnostics);
@@ -932,7 +912,6 @@ pub fn to_display_json(f: &CompositorFrame) -> String {
     out
 }
 
-/// JSONL(单行 + 换行;多个 frame 可直接拼接)。
 pub fn to_jsonl(frames: &[CompositorFrame]) -> String {
     let mut out = String::new();
     for f in frames {
@@ -942,7 +921,6 @@ pub fn to_jsonl(frames: &[CompositorFrame]) -> String {
     out
 }
 
-/// 混合模式状态表 JSON(后端初始化用;不随每帧重复)。
 pub fn blend_table_json() -> String {
     let mut out = String::new();
     out.push('[');
@@ -1137,7 +1115,7 @@ mod tests {
         assert_eq!(fmt_f64(0.0), "0.0");
         assert_eq!(fmt_f64(-0.0), "-0.0");
         assert_eq!(fmt_f64(1.5), "1.5");
-        // NaN/Inf 不是合法 JSON 数字 ⇒ 显式 null,不写 "NaN"/"Infinity"。
+       
         assert_eq!(fmt_f64(f64::NAN), "null");
         assert_eq!(fmt_f64(f64::INFINITY), "null");
         assert_eq!(fmt_f64(f64::NEG_INFINITY), "null");

@@ -1,12 +1,3 @@
-//! Glyph rasterization through FreeType.
-//!
-//! Engine evidence: single characters are drawn with
-//! `CreateFontIndirectA` + `TextOutA` into an 8-bit DIB
-//! (`FUN_00445421` @ 0x445421, `FUN_004450c0` @ 0x4450c0). The engine therefore
-//! uses GDI's outline rasterizer and an 8-bit coverage mask; it does not use
-//! ClearType, `GetGlyphOutline`, `ExtTextOut` or `DrawText`. FreeType reproduces
-//! the coverage model. Byte-exact GDI parity is not claimed.
-
 use std::borrow::Borrow;
 use std::collections::HashMap;
 
@@ -20,7 +11,6 @@ use crate::image::GlyphBitmap;
 use crate::source::{FaceId, FontSource, ResolvedFace, SharedFaceData};
 use crate::style::{AaMode, Italic};
 
-/// Inputs that affect base coverage only.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RasterParams {
     pub sx: u16,
@@ -54,21 +44,18 @@ impl Borrow<[u8]> for SharedBytes {
 
 type FtFace = freetype::Face<SharedBytes>;
 
-/// Reusable FreeType library and face cache.
 pub struct Rasterizer {
     library: Result<Library, freetype::Error>,
     faces: HashMap<FaceId, FtFace>,
-    /// `(源 face, bold, italic 量化)` → 已解析 face。`resolve_style` 内部走
-    /// fontdb 查询,逐字形调用会在大字库上累积成毫秒级;同参必同果,记一次。
+   
+   
     style_memo: HashMap<(FaceId, bool, i16), ResolvedFace>,
-    /// 缺字负缓存:`(解析后 face, char)` → 同一份 `Diag`。
+   
     missing_memo: HashMap<(FaceId, char), Diag>,
-    /// 逐字形阶段耗时 trace(宿主参数 `font_trace`;默认关)。
+   
     trace: bool,
 }
 
-/// 缺字负缓存条目上限(病态字体/长文本下防无限增长;满了清空重来,
-/// 只影响性能,诊断内容不变)。
 const MISSING_MEMO_CAP: usize = 4096;
 
 impl Default for Rasterizer {
@@ -89,7 +76,7 @@ impl Rasterizer {
         }
     }
 
-    /// 显式开关逐字形 trace(宿主经 `EngineOptions.tuning.font_trace` 注入)。
+   
     pub fn set_trace(&mut self, trace: bool) {
         self.trace = trace;
     }
@@ -109,16 +96,16 @@ impl Rasterizer {
         Ok(self.faces.get(&face).expect("face was inserted"))
     }
 
-    /// Rasterize one character.
-    ///
-    /// * `sx`/`sy` are engine pixels; `sy == 0` or `sx == 0` yields an empty
-    ///   bitmap (the engine accepts 0 and draws nothing).
-    /// * BOLD 优先真实粗体面;缺失时按 GDI/Wine 的 faux bold 规则合成:
-    ///   强度 `ppem / 24` 像素,advance 额外 +1px。官方引擎走
-    ///   `CreateFontIndirectA(weight=700) + TextOutA`,没有 Bold face 的
-    ///   宋体就是靠这条 GDI 合成路径出粗体。
-    /// * Italic prefers a real italic face; otherwise a shear of the requested
-    ///   angle is applied. The engine has no italic parameter.
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
     pub fn rasterize(
         &mut self,
         source: &FontSource,

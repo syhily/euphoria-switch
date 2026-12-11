@@ -1,10 +1,3 @@
-//! 独立运行面的系统变量访问器。
-//!
-//! - `_PINT/_PFLT/_PSTR` / `_RINT/_RFLT/_RSTR` / `_PFLG/_RFLG` 读本模块的
-//!   三组帧,不碰共享 `GosubFrame`。
-//! - `_STR/_INT` 是 555 商业版的动态变量访问器(按槽号读变量表)。
-//! - `_DROPFILE/_DROPFILE_NUM` 读 `PRODUCT[COM=21/24]` 的枚举结果。
-
 use crate::code;
 use crate::diag;
 use crate::other::State;
@@ -88,7 +81,7 @@ fn read_rint(
     indices: &[i64],
 ) -> Result<Value, yu_log::Diag> {
     let n = param_index(indices)?;
-    // 任务基帧 = 空帧(与共享 `st.frames.last()` 的默认值一致)。
+   
     let frame = frames.last();
     let out = match name {
         "_RINT" => Ok(frame
@@ -107,10 +100,6 @@ fn read_rint(
     out
 }
 
-/// 读路径只有 `&Vm`:静默回退先入队,由 `Vm::step_command` 带命令位置发出。
-///
-/// Fatal 降为 Recoverable:调用方已经按 0/空串继续,不能同时让宿主弹
-/// 致命框;原始码/详情保留在文案里。
 fn note_read(state: &State, d: yu_log::Diag) {
     let d = if matches!(d.severity, yu_log::Severity::Fatal) {
         diag::recoverable(
@@ -264,8 +253,8 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
         );
         return Ok(Value::Int(0));
     };
-    // 槽号下界不下结论:官方片段只证据了目标变量类型检查(0x1a6c6),
-    // <1000 是否可读未取证;交给变量表查找,未声明自然返回 0。
+   
+   
     let Ok(slot) = u16::try_from(slot) else {
         note_read(
             state,
@@ -288,8 +277,8 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
         );
         return Ok(Value::Int(0));
     };
-    // 官方槽表把标量当 1 元素:无第二下标时元素 0 合法;非 0 越界。
-    // 只借维度判标量,不做 `dims.clone()`(`_INT` 读可能落在脚本循环里)。
+   
+   
     let scalar = vm.store().slot(var).map(|s| s.dims.is_empty()).unwrap_or(true);
     let read_index: &[i64] = if scalar {
         if index != 0 {

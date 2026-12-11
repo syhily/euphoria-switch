@@ -1,16 +1,3 @@
-//! `SAVE[ID]` / `LOAD[ID]` 的图层像素通道(Engine 装配)。
-//!
-//! - **读取**(`SAVE[ID]`):官方在命令处理器里直接读图层表面(读取端
-//!   `0x4477c0` 首 u32 = `0x640`)。本内核的层表面常驻在渲染器里(soft 是
-//!   `Surface`,wgpu 是 GPU 纹理),抓帧器只保留**按需**取得的快照像素:
-//!   - wgpu:`SAVE[ID]` 命令时刻通过 `SnapshotSource` 读上一帧已冻结快照,
-//!     没有 SAVE 不读;
-//!   - soft:快照本来就是 CPU 表面,渲染后镜像新快照(旧语义,无 GPU 等待)。
-//!   `observe` 只补“本帧 SAVE 已登记、但当帧尚未渲染”的 `wanted`。
-//! - **写入**(`LOAD[ID]`):把图像编码成 PNG,写入工程的合成资产叠层
-//!   ([`yu_vfs::SharedMem`],内容哈希命名),再把图层纹理指到该资产并注入
-//!   尺寸。渲染器走常规资产管线,无需任何后端改动。
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -23,28 +10,27 @@ use yu_log::Diag;
 use yu_rt::event::CapturedImage;
 use yu_vfs::SharedMem;
 
-/// 抓帧器:快照像素缓存 + 运行时合成资产叠层。
 pub struct GfxCapture {
-    /// 资产解码 + 按需回放(官方 `SAVE[ID]` 在命令时刻读层表面;同 tick
-    /// `COPY2→SAVE` 只能靠回放 `state.frame()` 取快照)。
+   
+   
     soft: SoftRenderer,
-    /// 上一帧呈现面(`COPY ID=:/W0/` 的后缓冲,回放用)。
+   
     last_screen: Option<Arc<Surface>>,
-    /// 合成资产叠层(`LOAD[ID]` 写入点;渲染器与 VM 共享)。
+   
     overlay: SharedMem,
-    /// eager(soft)路径已镜像过的快照(渲染后去重)。
+   
     seen: BTreeSet<CopyId>,
-    /// 快照像素(**按需**读回/软后端直接借用;不是每帧镜像)。
+   
     pixels: BTreeMap<CopyId, Rc<Texture>>,
-    /// 抓帧时仍缺像素的快照(下一帧渲染后由宿主补齐)。
+   
     wanted: BTreeSet<CopyId>,
-    /// `SAVE[ID]` 命令时刻的按需快照读回端口(wgpu;soft 走 CPU 镜像)。
+   
     source: Option<Box<dyn yu_render::core::SnapshotSource>>,
-    /// 是否在渲染后主动镜像所有新快照(soft:CPU 表面,便宜且保持旧语义)。
+   
     eager: bool,
-    /// 抓帧缺像素次数(显式计数,不静默)。
+   
     pub missing_pixels: u64,
-    /// 命令时刻软回放次数(诊断:同 tick `COPY2→SAVE` 的兜底路径)。
+   
     pub snapshot_replays: u64,
 }
 
@@ -58,31 +44,31 @@ impl GfxCapture {
             pixels: BTreeMap::new(),
             wanted: BTreeSet::new(),
             source: None,
-            // 默认保持旧语义:未注入按需端口时仍镜像新快照,避免独立
-            // 使用 `GfxCapture` 时悄悄丢 SAVE 像素。wgpu 引擎显式关掉。
+           
+           
             eager: true,
             missing_pixels: 0,
             snapshot_replays: 0,
         }
     }
 
-    /// 在 `frame` 渲染后调用:返回需要宿主读回像素的 `CopyId`。
-    ///
-    /// - wgpu:只返回本帧 `SAVE[ID]` 已登记、但当帧尚未渲染的 `wanted`;
-    ///   上一帧快照由 `SnapshotSource` 在 SAVE 命令时刻按需同步读回。
-    /// - soft:eager 镜像所有新快照(CPU 表面拷贝,不是 GPU 同步等待),
-    ///   保证下一帧 SAVE 也能拿到像素。
+   
+   
+   
+   
+   
+   
     pub fn observe(&mut self, frame: &CompositorFrame) -> Vec<CopyId> {
-        // 即使没有 wanted 也要清理死快照,避免 pixels/seen 长期滞留。
+       
         self.retain_live(frame);
         if !self.eager {
-            // wgpu:按需端口在 SAVE 命令时刻读上一帧快照;渲染后只补
-            // “本帧 SAVE 已登记、但当帧尚未渲染”的 wanted 快照。
+           
+           
             self.wanted.retain(|id| !self.pixels.contains_key(id));
             return self.wanted.iter().copied().collect();
         }
-        // soft:快照是 CPU 表面,渲染后镜像全部新快照(旧语义;成本是
-        // 内存拷贝,不是 GPU 同步读回)。这保证“下一帧 SAVE”仍拿得到像素。
+       
+       
         let mut fresh = Vec::new();
         for pass in &frame.passes {
             for op in &pass.ops {
@@ -132,7 +118,7 @@ impl GfxCapture {
         self.wanted.retain(|id| live.contains(id));
     }
 
-    /// 写入一张从渲染器读回的快照像素(宿主在 `observe` 之后调用)。
+   
     pub fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
         self.wanted.remove(&id);
         self.pixels.insert(
@@ -155,18 +141,18 @@ impl GfxCapture {
         self.eager = eager;
     }
 
-    /// 记录上一帧呈现面(`COPY ID=:/W0/` 的回放输入;引擎每帧渲染后注入)。
+   
     pub fn set_last_screen(&mut self, screen: Option<Arc<Surface>>) {
         self.last_screen = screen;
     }
 
-    /// 主窗口整屏快照(`COPY2 ID=:/W0/`)的**同 tick** 回退:上一帧呈现面。
-    ///
-    /// 沿层复制链找到根;根是主组拷贝时,命令时刻还没有 GPU 像素可用
-    /// (复制要到帧末才执行),整帧软回放又太慢(debug 1.5s,会吃掉同一帧
-    /// 开始的淡入/淡出)。GPU 后端优先读其常驻 screen surface —— 流式
-    /// CPU backbuffer 可能滞后或为空;CPU 后端无该端口时仍退回
-    /// `last_screen`,语义是“玩家此刻看到的画面”。
+   
+   
+   
+   
+   
+   
+   
     fn screen_frame_for(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
         let mut current = id;
         for _ in 0..8 {
@@ -175,7 +161,7 @@ impl GfxCapture {
                     copy.id == current && copy.status == yu_gfx::OpStatus::Executable
                 })?;
             match &copy.source {
-                // 屏幕源是类型化的 `:/W0/`：优先用后端保存的真实上一帧。
+               
                 CopySource::Screen(_) => {
                     let screen = if let Some(surface) =
                         self.source.as_mut().and_then(|source| source.read_screen())
@@ -202,7 +188,7 @@ impl GfxCapture {
         None
     }
 
-    /// 取快照像素:先查镜像;wgpu 端口存在时按需读上一帧快照并缓存。
+   
     fn snapshot_pixels(&mut self, id: CopyId) -> Option<Rc<Texture>> {
         if let Some(mirror) = self.pixels.get(&id) {
             return Some(Rc::clone(mirror));
@@ -217,11 +203,11 @@ impl GfxCapture {
         Some(mirror)
     }
 
-    /// 从已有的源快照/资产按 `COPY` 区域裁剪出目标快照,避免整帧软回放。
-    ///
-    /// 存档链 `SLTEMP2 = COPY2(SLTEMP)` 的源快照在打开存档界面时已冻结,
-    /// 这里只做一次裁剪;组/后缓冲源(`source_texture == None`)或带文本的
-    /// 拷贝返回 `None`,交给 [`Self::replay_snapshot`] 兜底。
+   
+   
+   
+   
+   
     fn chain_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
         const MAX_DEPTH: usize = 8;
         let mut chain: Vec<&yu_gfx::CopyOp> = Vec::new();
@@ -232,7 +218,7 @@ impl GfxCapture {
                 state.copies().iter().rev().find(|copy| {
                     copy.id == current && copy.status == yu_gfx::OpStatus::Executable
                 })?;
-            // 文本是渲染期覆盖层,裁剪不会带上;交给整帧回放保证内容完整。
+           
             if !copy.texts.is_empty() {
                 return None;
             }
@@ -240,13 +226,13 @@ impl GfxCapture {
             chain.push(copy);
             match source {
                 TextureRef::Snapshot(prev) => {
-                    // 源快照已物化(上一帧注册表/软镜像)⇒ 直接作为基面。
+                   
                     if let Some(pixels) = self.snapshot_pixels(*prev) {
                         base = Some(pixels);
                         break;
                     }
-                    // 同 tick 的主窗口整屏截图:用上一帧呈现面(见
-                    // `screen_frame_for`),避免整帧软回放。
+                   
+                   
                     if let Some(pixels) = self.screen_frame_for(*prev, state) {
                         base = Some(pixels);
                         break;
@@ -258,7 +244,7 @@ impl GfxCapture {
                     break;
                 }
                 TextureRef::Movie { asset, frame } => {
-                    // 影片帧与资产同型:走同一像素缓存(DIV-GFX-073)。
+                   
                     base = Some(
                         self.soft
                             .textures_mut()
@@ -292,12 +278,12 @@ impl GfxCapture {
         Some(base)
     }
 
-    /// 命令时刻按 `state.frame()` 软回放一次,取尚未渲染的快照。
-    ///
-    /// 官方 `COPY2` 在命令处理器里立即写层表面,因此同 tick 的
-    /// `COPY2→SAVE[ID]` 能读到像素(`es_saveload` pc313/pc319);
-    /// 主渲染器的快照要到帧末才存在,这里用与主后端同口径的 soft
-    /// 参考实现回放到命令时刻,低频(仅缺镜像的 SAVE)。
+   
+   
+   
+   
+   
+   
     fn replay_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
         let frame = state.frame();
         self.soft.set_last_screen(self.last_screen.clone());
@@ -323,34 +309,34 @@ impl GfxCapture {
 
 impl LayerCapture for GfxCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
-        // 抓帧器自己的资产缓存也要走帧边界预算:连续 SAVE 资产层而不触发
-        // 软回放时,`begin_frame` 不会由回放调用,预算必须在这里执行。
+       
+       
         self.soft.textures_mut().begin_frame();
         let parsed = yu_gfx::path::normalize(id, None, false);
         let Some(layer) = state.layer(&parsed.path) else {
             return Ok(None);
         };
         let texture = layer.texture.clone();
-        // 快照/资产都是「图层表面」的来源;其余纹理形态(离屏组/空层)没有
-        // 可直接序列化的像素面 ⇒ 交给 VM 报 Unimplemented。
+       
+       
         if matches!(texture, TextureRef::None | TextureRef::Offscreen(_)) {
             return Ok(None);
         }
-        // 表面**尺寸**:图层自己经 `CGACT[SIZE]` 定过尺寸就用它;否则沿复制
-        // 链找上游层的尺寸(`es_SaveLoad` 的缩略图链:`SLTEMP` 被
-        // `CGACT[SIZE2]` 定成 100×75 → `SLTEMP2` 只是 `COPY2` 的落点)。
+       
+       
+       
         let size = intended_size(state, layer);
         let surface = match &texture {
             TextureRef::Snapshot(copy_id) => {
-                // 解析顺序按语义优先级:
-                // 1. 已物化的冻结镜像/注册表(命令时刻像素);
-                // 2. 沿复制链从上游冻结快照裁剪(`SLTEMP2 ← SLTEMP ← :/W0/`);
-                // 3. 主组拷贝的上一帧呈现面(同 tick 兜底);
-                // 4. 整帧软回放。
-                //
-                // 旧顺序把 3 放在最前:玩家在存档界面停留后,上一帧呈现面
-                // 已经是存档 UI 本身,缩略图因此存成 UI 截图(2026-11-02
-                // 实测)。冻结快照可用时必须优先于呈现面。
+               
+               
+               
+               
+               
+               
+               
+               
+               
                 let mirror = self
                     .snapshot_pixels(*copy_id)
                     .or_else(|| self.chain_snapshot(*copy_id, state))
@@ -394,13 +380,13 @@ impl LayerCapture for GfxCapture {
                     })
             }
             TextureRef::SolidBlack1x1 => {
-                // `CG[FILE=""]` 的占位面:如果 SAVE 落到它,说明该层没有拿到
-                // 真正的拷贝(常见于 COPY2 源缺失)。显式留痕,不静默存 1×1。
-                //
-                // 取证:把该层在复制日志里的全部痕迹打出来 —— 只报「是占位面」
-                // 无法区分「COPY2 没执行」与「COPY2 执行了但被后来的 CG 重建
-                // 覆盖」。`state.copies()` 仍是保留状态(SLTEMP2 若真被 COPY2
-                // 写过,这里必有对应项)。
+               
+               
+               
+               
+               
+               
+               
                 let traces: Vec<String> = state
                     .copies()
                     .iter()
@@ -442,9 +428,9 @@ impl LayerCapture for GfxCapture {
                     && height > 1
                     && (width != surface.width || height != surface.height) =>
             {
-                // 官方 `CGACT[SIZE2]` 是真实 StretchRect(表面尺寸随之改变);
-                // 本内核的渲染器把缩放留到绘制时,这里在抓帧点补一次双线性
-                // 重采样,得到与官方同尺寸的表面。
+               
+               
+               
                 let src = Texture {
                     width: surface.width,
                     height: surface.height,
@@ -506,7 +492,6 @@ impl LayerCapture for GfxCapture {
     }
 }
 
-/// 离屏抓帧句柄(`Rc` 共享给 `GfxHost` 与 `Engine` 的逐帧 `observe`)。
 #[derive(Clone)]
 pub struct SharedCapture(pub Rc<std::cell::RefCell<GfxCapture>>);
 
@@ -539,7 +524,6 @@ impl LayerCapture for SharedCapture {
     }
 }
 
-/// 从源纹理取闭区间矩形(COPY 区域),输出落点恒为 (0,0)。
 fn crop_texture(src: &Texture, x: u32, y: u32, width: u32, height: u32) -> Texture {
     if x == 0 && y == 0 && width == src.width && height == src.height {
         return Texture {
@@ -562,7 +546,6 @@ fn crop_texture(src: &Texture, x: u32, y: u32, width: u32, height: u32) -> Textu
     }
 }
 
-/// 内容哈希键:同名资产必然同字节,渲染器缓存无需失效。
 fn synthetic_key(png: &[u8]) -> Vec<u8> {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(png);
@@ -574,15 +557,9 @@ fn synthetic_key(png: &[u8]) -> Vec<u8> {
     key
 }
 
-/// 抓帧表面尺寸:图层自身定过尺寸就用它,否则沿复制链找上游层。
-///
-/// 证据:官方 `CGACT[SIZE/SIZE2]` 是真实 StretchRect,层表面尺寸随之改变;
-/// `COPY2` 复制的是源**表面**(尺寸随源),`CG` 的 `SX/SY` 只对图层集有效
-/// (手册 `cg/cg.html`)。语料链 `SLTEMP`(`SIZE2` 100×75)→ `SLTEMP2`
-/// (`COPY2` 落点) ⇒ 缩略图表面 = 100×75。
 fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
     fn usable(size: SizeU32) -> Option<(u32, u32)> {
-        // 1×1 是 `FILE=""` 的占位尺寸,不代表用户声明的表面尺寸。
+       
         (size.width > 1 || size.height > 1).then_some((size.width, size.height))
     }
     if let Some(size) = layer.image_size().and_then(usable) {

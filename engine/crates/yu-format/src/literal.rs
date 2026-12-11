@@ -1,37 +1,25 @@
-//! 脚本文本常量(`0x4D` 记录)的运行时重写。
-//!
-//! YSTB 的字符串常量窗口形如 `M + u16 len + 内容`;内容可以是相邻的多个
-//! 引号段(`"a" "b"`)。翻译表以 `(script_id, pc, window, segment)` 定位
-//! 其中一段,这里按字节重写并更新每条 `M` 记录的 u16 长度。
-//!
-//! 与剧本 DSL 一样,引号/反斜杠的识别必须按 codec 前导表步进,否则双字节
-//! 字符的尾字节会被误当语法;译文中的单字节引号/反斜杠要转义。
-
 use crate::Codec;
 
-/// 一条要替换的段(段号 = 该窗口 payload 内所有引号段的出现顺序)。
 #[derive(Clone, Copy, Debug)]
 pub struct Replacement<'a> {
     pub segment: u32,
     pub bytes: &'a [u8],
 }
 
-/// 重写结果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rewrite {
-    /// `None` = 没有任何段命中,调用方保留原载荷。
+   
     pub payload: Option<Vec<u8>>,
     pub applied: usize,
-    /// 请求里段号超过该窗口实际段数(坐标过期)的数量。
+   
     pub missing: usize,
 }
 
-/// 重写失败原因(调用方保留原载荷并报告)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RewriteError {
-    /// `M`/表达式记录头越界,或引号段未闭合。
+   
     Malformed,
-    /// 替换后的 `M` 内容超过 u16 长度上限。
+   
     TooLong,
 }
 
@@ -55,7 +43,6 @@ fn step(codec: Codec, bytes: &[u8], at: usize) -> usize {
     }
 }
 
-/// 引号段(不含引号)的内部 span,按出现顺序。
 fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, RewriteError> {
     let mut spans = Vec::new();
     let mut i = 0usize;
@@ -70,10 +57,10 @@ fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, Rew
         let mut closed = None;
         while j < content.len() {
             if content[j] == b'\\' && j + 1 < content.len() {
-                // 收尾位(`limit - 1`)的 `\` + 界定符是官方字面量的真收尾
-                // (内容 = 一个 `\`,如 `<v555-kuro>` `es_fontcg.yst@358`
-                // 的 `22 5c 22`):界定符优先闭合。段内 `\"` 是翻译重写器
-                // 转义的引号,成对跳过。与 `yu-rt::expr` 的解码规则同一口径。
+               
+               
+               
+               
                 if j + 1 == content.len() - 1 && content[j + 1] == byte {
                     closed = Some(j + 1);
                     break;
@@ -96,7 +83,6 @@ fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, Rew
     Ok(spans)
 }
 
-/// 转义译文中的**单字节**引号/反斜杠;双字节字符整体保留。
 fn escape(codec: Codec, bytes: &[u8], quote: u8) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len() + 4);
     let mut at = 0usize;
@@ -111,10 +97,6 @@ fn escape(codec: Codec, bytes: &[u8], quote: u8) -> Vec<u8> {
     out
 }
 
-/// 枚举一个窗口 payload 里的引号段(段号跨所有 `0x4D` 记录连续)。
-///
-/// 导出与运行时共用这一份记录解析:不把 `M` 头长度字节/非字符串记录里的
-/// 引号字节误当段;引号内按 codec 前导表步进。
 #[must_use]
 pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
     let mut out = Vec::new();
@@ -140,10 +122,6 @@ pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
     out
 }
 
-/// 按 `(segment, bytes)` 重写一个窗口 payload。
-///
-/// 非 `0x4D` 记录按声明长度原样复制;`0x4D` 记录重写命中的引号段并更新
-/// u16 长度。段号跨该 payload 内所有 `M` 记录连续计数,与导出侧一致。
 pub fn rewrite_payload(
     codec: Codec,
     payload: &[u8],
@@ -240,7 +218,7 @@ mod tests {
 
     #[test]
     fn segments_ignore_header_and_non_string_records() {
-        // M 头长度低字节恰为 0x22 时不能被当成引号。
+       
         let payload = m_record(b"\"A\"");
         let got = segments(&payload, Codec::Cp932);
         assert_eq!(got, vec![(0, &b"A"[..])]);
@@ -250,8 +228,8 @@ mod tests {
 
     #[test]
     fn terminator_backslash_is_literal_content() {
-        // 官方字面量 `22 5c 22`(`<v555-kuro>` `es_fontcg.yst@358`):
-        // 收尾位 `\` + 界定符按字面 `\` + 闭合处理,内容 = 一个 `\`。
+       
+       
         let payload = m_record(b"\"\\\"");
         let got = segments(&payload, Codec::Cp932);
         assert_eq!(got, vec![(0, &b"\\"[..])]);
@@ -290,7 +268,7 @@ mod tests {
     #[test]
     fn escapes_ascii_quotes_but_not_tunnel_trails() {
         let payload = m_record(b"\"A\"");
-        // 隧道码 81 22:尾字节 22 不是引号,不能拆开;ASCII 引号要转义。
+       
         let out = rewrite_payload(
             Codec::Cp932,
             &payload,

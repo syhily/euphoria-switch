@@ -1,10 +1,3 @@
-//! 菜单页进出回归探针(宿主无窗口,soft 后端)。
-//!
-//! 复现真机报告的「进入设置/存/读档页面再退出后掉帧」:预热到游戏主画面,
-//! 依次打开页面 → 退出 → 关闭菜单,打印每段逻辑帧的层数/op 数与耗时。
-//! 用法:`cargo run --release -p yu-host-switch --example menu_probe -- game [warm] [mode]`
-//! `mode` = `config`(默认)/`save`/`load`。
-
 use std::path::Path;
 use std::time::Instant;
 
@@ -120,7 +113,7 @@ fn main() {
     stats("warm", &warm_times);
     let _ = engine.write_png(Path::new("target/menu_probe_boot.png"));
 
-    // 进菜单,再进目标页面。
+   
     call(&mut engine, b"ES.GAMEMAIN.BTN.MENU.ON");
     let menu_times = run(&mut engine, 40, "menu", 0);
     stats("menu", &menu_times);
@@ -145,7 +138,7 @@ fn main() {
         stats(&format!("closed{cycle}"), &closed);
     }
 
-    // 退出菜单回到游戏主画面。
+   
     call(&mut engine, b"ES.MENU.BTN.BACK.ON");
     let back_times = run(&mut engine, 180, "main", 0);
     stats("main", &back_times);

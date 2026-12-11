@@ -1,92 +1,53 @@
-//! `YMV` 影片容器(魔数 `YSMV`)· 帧序列 + 双平面(颜色 / alpha)。
-//!
-//! 布局(0.495 官方解析器 `0x459094` 逐指令取证;SDK 样例
-//! `data/pac/{rain,sample2,sample3}.ymv` 逐字节闭合):
-//!
-//! ```text
-//! +0x00 char[4] "YSMV"
-//! +0x04 u32     版本(样例恒 1;官方解码器不校验,本层只记录)
-//! +0x08 u32     帧数
-//! +0x0C u32     alpha 标志(1 = 第二平面存在且为 alpha;官方
-//!               `0x45934c` 用 `== 1` 置图层 `+0x86`)
-//! +0x10 u32     宽
-//! +0x14 u32     高
-//! +0x18 u32     fps(官方上限 30,由制作工具约束;引擎原样返回)
-//! +0x1C u32     未用(样例恒 0;官方解析器不读)
-//! +0x20 u32[帧数]  帧偏移(相对文件首)
-//! +…    u32[帧数]  颜色段长度
-//! +…    u32[帧数]  alpha 段长度
-//! 之后逐帧排布 [颜色段][alpha 段]
-//! ```
-//!
-//! **每段都是独立 XOR 混淆的基线 JPEG**:官方 `0x459094` 在挂接时把整段
-//! 就地按 `byte[i] ^= (i & 0x0f) + 0x10` 解混淆(`0x4591d8..0x45923b`,
-//! 两段各自从 0 起算);解后首字节 `FF D8 FF E0`(`JFIF`),颜色段为 RGB、
-//! alpha 段为灰度(实测 `rain` 8 位灰度 0..70、`sample2` 恒 255)。
-//!
-//! 本模块**只做容器切分与解混淆**,不解 JPEG、不碰 IO;像素在渲染端资产
-//! 管线物化(见 `yu-gfx::TextureRef::Movie`)。
-//!
-//! 安全边界:表/段越界返回类型化 [`Diag`](`fmt.magic` / `fmt.truncated` /
-//! `fmt.count` / `fmt.limit`),不 panic、不静默截断(官方不校验,本层校验
-//! 仅用于不越界读取,不改变可见语义)。
-
 use crate::code;
 use crate::container::{truncated, u32_at};
 use yu_log::{Boundary, Diag};
 
-/// 容器魔数。
 pub const MAGIC: [u8; 4] = *b"YSMV";
 
-/// 头部字节数(到 `+0x20` 为止)。
 pub const HEADER_BYTES: usize = 0x20;
 
-/// XOR 解混淆的基数:第 `i` 字节异或 `(i & 0x0f) + XOR_BASE`。
 pub const XOR_BASE: u8 = 0x10;
 
-/// 影片元数据(与官方图层影片结构 `+0..+0x10` 一一对应)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct YmvInfo {
-    /// `+0x04` 版本(样例恒 1)。
+   
     pub version: u32,
-    /// `+0x08` 帧数。
+   
     pub frames: u32,
-    /// `+0x10` 宽。
+   
     pub width: u32,
-    /// `+0x14` 高。
+   
     pub height: u32,
-    /// `+0x18` fps。
+   
     pub fps: u32,
-    /// `+0x0C == 1`:第二平面存在且为 alpha。
+   
     pub has_alpha: bool,
 }
 
-/// 一帧的两个平面(仍是 **XOR 混淆**后的原始字节;用 [`decrypt_plane`] 还原)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YmvFrame<'a> {
-    /// 颜色平面(JPEG 混淆段)。
+   
     pub color: &'a [u8],
-    /// alpha 平面(JPEG 灰度混淆段;`has_alpha == false` 时为 `None`)。
+   
     pub alpha: Option<&'a [u8]>,
 }
 
-/// 已解析的 `YSMV` 容器(借用原始字节,不复制平面)。
 #[derive(Clone, Debug)]
 pub struct Ymv<'a> {
     buf: &'a [u8],
     info: YmvInfo,
-    /// 三张表的起点(`+0x20`)。
+   
     tables: usize,
-    /// 颜色平面段长度表起点(`+0x20 + frames*4`)。
+   
     color_lens: usize,
-    /// alpha 平面段长度表起点(`+0x20 + frames*8`)。
+   
     alpha_lens: usize,
 }
 
 impl<'a> Ymv<'a> {
-    /// 解析头部与三张表,并校验所有帧段都落在文件内。
-    ///
-    /// `origin` 只用于诊断定位(资产路径)。
+   
+   
+   
     pub fn parse(buf: &'a [u8], origin: &[u8]) -> Result<Self, Diag> {
         if buf.len() < HEADER_BYTES {
             return Err(truncated(origin, HEADER_BYTES, buf.len(), "YSMV header"));
@@ -144,21 +105,21 @@ impl<'a> Ymv<'a> {
         Ok(ymv)
     }
 
-    /// 元数据。
+   
     #[must_use]
     pub fn info(&self) -> YmvInfo {
         self.info
     }
 
-    /// 帧数。
+   
     #[must_use]
     pub fn frames(&self) -> u32 {
         self.info.frames
     }
 
-    /// 第 `index` 帧的两个平面(原始混淆字节;越界返回 `None`)。
-    ///
-    /// alpha 标志为 0 时第二段长度按 0 处理(样例中该表项也是 0)。
+   
+   
+   
     #[must_use]
     pub fn frame_planes(&self, index: u32) -> Option<YmvFrame<'a>> {
         let (start, color_len, alpha_len) = self.span(index)?;
@@ -173,10 +134,10 @@ impl<'a> Ymv<'a> {
         Some(YmvFrame { color, alpha })
     }
 
-    /// 第 `index` 帧解混淆后的 JPEG 字节(颜色,`Some` = alpha)。
-    ///
-    /// 每次调用都会复制并解混淆该帧两段(`rain` 800×600 ≈ 56 KB/帧),
-    /// 渲染端按帧缓存,不要每帧重建。
+   
+   
+   
+   
     #[must_use]
     pub fn frame_jpegs(&self, index: u32) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
         let planes = self.frame_planes(index)?;
@@ -185,17 +146,17 @@ impl<'a> Ymv<'a> {
         Some((color, alpha))
     }
 
-    /// 第 `index` 帧的 `(段起点, 颜色段长, alpha 段长)`;越界返回 `None`。
-    ///
-    /// 表项与段区间在 [`Ymv::parse`] 已校验,这里只做边界复核(公开接口
-    /// 允许对任意下标调用)。
+   
+   
+   
+   
     #[must_use]
     pub fn frame_spans(&self, index: u32) -> Option<(usize, usize, usize)> {
         self.span(index)
             .map(|(start, color, alpha)| (start, color as usize, alpha as usize))
     }
 
-    /// 第 `index` 帧的 `(段起点, 颜色段长, alpha 段长)`;越界返回 `None`。
+   
     fn span(&self, index: u32) -> Option<(usize, u32, u32)> {
         let i = index as usize;
         if index >= self.info.frames {
@@ -218,7 +179,6 @@ impl<'a> Ymv<'a> {
     }
 }
 
-/// 解混淆一段平面:第 `i` 字节异或 `(i & 0x0f) + [`XOR_BASE`]`。
 #[must_use]
 pub fn decrypt_plane(plane: &[u8]) -> Vec<u8> {
     let mut out = plane.to_vec();
@@ -226,22 +186,12 @@ pub fn decrypt_plane(plane: &[u8]) -> Vec<u8> {
     out
 }
 
-/// 就地解混淆(渲染端缓存已复制过的段时省一次分配)。
 pub fn decrypt_in_place(plane: &mut [u8]) {
     for (i, byte) in plane.iter_mut().enumerate() {
         *byte ^= (i as u8 & 0x0f) + XOR_BASE;
     }
 }
 
-/// **常驻形态**的 `YSMV` 容器:整份字节持有、全部平面已解混淆。
-///
-/// 对应官方 `0x459094` 的产物 —— 它在 `YMV[FILE]` 命令内读入整份影片并把
-/// 每帧两段就地解混淆(`0x4591d8..0x45923b` 的双重循环),之后 `YMV[FRAME]`
-/// (`0x45934c`)只在这份缓冲上切段。播放期每帧的固定成本因此只有
-/// **两张 JPEG 解码**,没有文件 IO、没有 XOR。
-///
-/// 借用形态的 [`Ymv`] 适合一次性检查(元数据/单帧);要反复换帧的渲染端用
-/// 本类型。
 #[derive(Clone, Debug)]
 pub struct DecryptedYmv {
     buf: Vec<u8>,
@@ -250,7 +200,7 @@ pub struct DecryptedYmv {
 }
 
 impl DecryptedYmv {
-    /// 读入整份字节并解混淆所有平面(官方 `0x459094` 的等价形态)。
+   
     pub fn parse(bytes: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let borrowed = Ymv::parse(bytes, origin)?;
         let mut buf = bytes.to_vec();
@@ -273,13 +223,13 @@ impl DecryptedYmv {
         })
     }
 
-    /// 元数据。
+   
     #[must_use]
     pub fn info(&self) -> YmvInfo {
         self.info
     }
 
-    /// 第 `index` 帧**已解混淆**的两段(零拷贝)。
+   
     #[must_use]
     pub fn frame_planes(&self, index: u32) -> Option<(&[u8], Option<&[u8]>)> {
         let (start, color_len, alpha_len) = *self.spans.get(index as usize)?;
@@ -292,7 +242,7 @@ impl DecryptedYmv {
         Some((color, alpha))
     }
 
-    /// 常驻字节数(诊断/预算用)。
+   
     #[must_use]
     pub fn resident_bytes(&self) -> usize {
         self.buf.len()
@@ -309,8 +259,8 @@ fn limit_diag(origin: &[u8], at: u64, detail: impl Into<String>) -> Diag {
 mod tests {
     use super::*;
 
-    /// 造一个 `frames` 帧的样例:段内容 = `(帧号, 平面号, 序号)` 的伪 JPEG,
-    /// 混淆方式与官方一致。
+   
+   
     fn build(frames: u32, with_alpha: bool, w: u32, h: u32, fps: u32) -> Vec<u8> {
         let n = frames as usize;
         let mut color_planes: Vec<Vec<u8>> = Vec::new();
@@ -413,7 +363,7 @@ mod tests {
     #[test]
     fn rejects_frame_span_outside_file() {
         let mut bytes = build(2, true, 1, 1, 24);
-        // 把第 0 帧的颜色段长度改成超大值。
+       
         let at = HEADER_BYTES + 2 * 4;
         bytes[at..at + 4].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
         assert_eq!(
@@ -433,9 +383,9 @@ mod tests {
         );
     }
 
-    /// 官方 SDK 样例(需要 `YURIS_SAMPLE_SDK0495`)。
-    ///
-    /// 缺样本时跳过;CI/取证用 `YURIS_REQUIRE_SAMPLES=1` 强制要求(禁止空跑通过)。
+   
+   
+   
     #[test]
     fn sdk_samples_parse() {
         let Ok(root) = std::env::var("YURIS_SAMPLE_SDK0495") else {
@@ -444,7 +394,7 @@ mod tests {
             }
             return;
         };
-        // 样本电影属于数据目录而非 `システム` 本体:两者都试。
+       
         let dirs = [
             format!("{root}/data/pac"),
             format!("{root}/../data/pac"),

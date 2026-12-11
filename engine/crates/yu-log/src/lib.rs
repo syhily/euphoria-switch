@@ -1,13 +1,3 @@
-//! `yu-log` · 错误 + 日志一体包。
-//!
-//! 契约见 `docs/architecture.md` §8:
-//! - 错误是结构化数据 [`Diag`],不是字符串;
-//! - 稳定命名空间码见 [`code`];
-//! - 日志显式注入 [`LogSink`],不存在隐藏全局(A3 确定性);
-//! - JSONL 输出确定性、可逐字节往返。
-//!
-//! `clippy::result_large_err` 在此显式放行: [`Diag`] 承载边界归属、位置与
-//! 因果链(architecture §8 的契约),压缩它会迫使调用方到处装箱或丢上下文。
 #![allow(clippy::result_large_err)]
 
 pub mod code;
@@ -24,14 +14,6 @@ pub use sink::{JsonlSink, LogSink, MemorySink, NullSink};
 use std::borrow::Cow;
 use std::fmt;
 
-/// 严重级。语义对齐官方: `Unimplemented` = 已知语义未实装(挂号留痕);
-/// `Recoverable` = 调用方可继续;`Fatal` = 当前操作无法继续。
-///
-/// [`Severity::Verbose`] 是**只在显式开启时出现**的最低档:记录「正常但
-/// 值得留痕」的事实(幂等空操作、探测性查询的缺省值等)。它不属于普通
-/// 可见性阶梯 —— `quiet`/`info`/`debug`/`trace` 都不显示,只有
-/// `--log-level verbose`(或 `YU_LOG=verbose`)才出现。这样默认输出只留
-/// 真正需要动作的条目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Fatal,
@@ -56,8 +38,8 @@ impl Severity {
         Self::parse_str(s)
     }
 
-    /// 从 `as_str` 的输出解析(公开给把严重级存成字符串的序列化层,
-    /// 如 `yu-gfx::FrameDiag`);未知值显式 None,不猜。
+   
+   
     pub fn parse_str(s: &str) -> Option<Self> {
         match s {
             "Fatal" => Some(Severity::Fatal),
@@ -70,7 +52,6 @@ impl Severity {
     }
 }
 
-/// 边界归属。与 `architecture.md` §8 的码域对齐。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Boundary {
     Data,
@@ -106,7 +87,6 @@ impl Boundary {
     }
 }
 
-/// 诊断位置。脚本位置、数据位置、表名三者共用一种可序列化表达。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Loc {
     Script {
@@ -152,20 +132,6 @@ impl Loc {
     }
 }
 
-/// 结构化诊断的字段本体。
-///
-/// 只经 [`Diag`] 的 `Deref` 暴露;构造请走 [`Diag::new`] 一族或
-/// [`Diag::from_fields`]。
-///
-/// 之所以把字段整体装进 `Box`:诊断是**热路径的返回类型**。
-/// `Result<StepOutcome, VmError>` / `Result<Value, Diag>` 在每条命令的分派链
-/// 上各出现数次,而 `Diag` 内联 `Loc`(`Script` 变体 = 两个 `Option<String>`
-/// 加一个 `String`)时 `Diag` 有 160 字节 ⇒ `VmError` 168、`Result` 168/160。
-/// 每条命令因此在返回链上搬数百字节:ERIS 场景构建帧(130 万条命令)实测
-/// `sum_cmd=172ms`,绝大部分是这段内存来回复制。装箱后 `Diag` 8 字节,
-/// `Result<Value, Diag>` 32 字节、`Result<StepOutcome, VmError>` 24 字节。
-///
-/// 代价是**每次真正生成诊断**多一次分配(错误/挂号路径,相对罕见)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiagFields {
     pub code: Cow<'static, str>,
@@ -176,10 +142,6 @@ pub struct DiagFields {
     pub causes: Vec<Diag>,
 }
 
-/// 结构化诊断。`code` 允许 `'static` 常量,也允许从 JSONL 读回时拥有所有权。
-///
-/// 字段名与旧版完全一致、经 `Deref` 直达 [`DiagFields`],既有读取/改写点不必
-/// 改写;布局理由见 [`DiagFields`]。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diag(Box<DiagFields>);
 
@@ -208,9 +170,9 @@ impl Diag {
         }))
     }
 
-    /// 由已有字段装箱构造(供跨 crate 的字段级构造点使用)。
-    ///
-    /// 写成函数而不是暴露元组构造,是为了保持「`Diag` 的布局是内部实现」。
+   
+   
+   
     pub fn from_fields(fields: DiagFields) -> Self {
         Self(Box::new(fields))
     }
@@ -254,22 +216,22 @@ impl Diag {
         self
     }
 
-    /// 是否是"未找到"这一可继续的诊断。`Mount` 用它决定是否继续向下层查找。
+   
     pub fn is_missing(&self) -> bool {
         self.code == code::vfs::MISSING
     }
 
-    /// 确定性 JSON(单行)。
+   
     pub fn to_json_line(&self) -> String {
         let mut out = String::new();
         self.write_json(&mut out);
         out
     }
 
-    /// 确定性 JSON(单行),前置一个 `"sub"` 键(JSONL 混合流用)。
-    ///
-    /// 字段集与 [`Self::to_json_line`] 完全一致,只是对象多一个首键;
-    /// [`Self::from_json_line`] 忽略未知键,往返契约不受影响。
+   
+   
+   
+   
     pub fn to_json_line_with_sub(&self, sub: &str) -> String {
         let mut out = String::with_capacity(160);
         out.push_str("{\"sub\":");
@@ -286,7 +248,7 @@ impl Diag {
         out.push('}');
     }
 
-    /// 花括号之间的字段(供 `to_json_line` 与 `to_json_line_with_sub` 共用)。
+   
     fn write_json_fields(&self, out: &mut String) {
         out.push_str("\"code\":");
         json::write_string(out, self.code.as_ref());
@@ -344,7 +306,7 @@ impl Diag {
         out.push(']');
     }
 
-    /// 解析 [`Self::to_json_line`] 产生的单行 JSON。
+   
     pub fn from_json_line(line: &str) -> Result<Self, String> {
         let value = json::parse(line)?;
         Self::from_json(&value)

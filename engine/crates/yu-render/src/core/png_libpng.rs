@@ -1,39 +1,8 @@
-//! PNG 解码:官方 libpng(C 库)。
-//!
-//! # 为什么用 libpng 而不是纯 Rust 实现
-//!
-//! 差分图(RGBA8, bpp=4)的反滤波是整个解码里最贵的一段,而 `Paeth` /
-//! `Average` 有**逐字节的数据依赖**(每个字节依赖左邻居的已还原值),
-//! 纯 Rust 循环在 arm64 上无法向量化 —— LLVM 只对 x86_64 的这类模式
-//! 做自动向量化。
-//!
-//! libpng 自带手写 NEON 实现(`vendor/arm/filter_neon_intrinsics.c`):
-//! `png_read_filter_row_{up,sub3,sub4,avg3,avg4,paeth3,paeth4}_neon`,
-//! 运行期由 `png_init_filter_functions_neon` 按 CPU 能力挂到函数指针上。
-//! `libpng-sys` 的 `build_static` 在 `CARGO_CFG_TARGET_ARCH` 为
-//! `arm`/`aarch64` 时自动编译这些文件。
-//!
-//! # 覆盖面
-//!
-//! 用 `png_read_png` + 一组 transform 让 libpng 统一吐出 **8 位 RGBA**:
-//! 全部位深(1/2/4/8/16)、全部颜色类型(灰度/RGB/调色板/灰度+α/RGBA)、
-//! Adam7 隔行、`tRNS` 透明、`PLTE` 调色板都由库内部处理。
-//!
-//! # 回退
-//!
-//! 任何失败都返回 `Err`,调用方回落 `image` crate。成功路径与
-//! `image::load_from_memory(..).into_rgba8()` **逐字节相同**
-//! (有全量语料对拍用例)。
-
 use std::ffi::{c_char, c_int, CStr};
 
 use crate::core::texture::Texture;
 use libpng_sys::ffi;
 
-/// 错误信息收集器(`png_set_error_fn` 的 error_ptr)。
-///
-/// libpng 的错误路径是 `longjmp`,不是返回码;把消息写到这块缓冲后由调用方
-/// 在 `setjmp` 之外读取。
 struct ErrBuf {
     text: [u8; 256],
     len: usize,
@@ -49,7 +18,6 @@ impl ErrBuf {
 
 }
 
-/// libpng 错误回调:写入 `ErrBuf` 后不返回(longjmp 由 `setjmp` 接管)。
 unsafe extern "C" fn on_error(_png: *mut ffi::png_struct_def, msg: *const c_char) {
     let ctx = unsafe { ffi::png_get_error_ptr(&*_png) }.cast::<ErrBuf>();
     if ctx.is_null() {
@@ -67,7 +35,6 @@ unsafe extern "C" fn on_error(_png: *mut ffi::png_struct_def, msg: *const c_char
 
 unsafe extern "C" fn on_warning(_png: *mut ffi::png_struct_def, _msg: *const c_char) {}
 
-/// 从内存读数据的回调状态。
 struct Reader<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -80,7 +47,7 @@ unsafe extern "C" fn read_data(png: *mut ffi::png_struct_def, out: *mut u8, len:
     }
     let ctx = unsafe { &mut *ctx };
     if ctx.pos + len > ctx.bytes.len() {
-        // 数据不足:交给 libpng 的 error 路径(longjmp)。
+       
         unsafe {
             ffi::png_error(&mut *png, c"read out of bounds".as_ptr());
         }
@@ -92,14 +59,13 @@ unsafe extern "C" fn read_data(png: *mut ffi::png_struct_def, out: *mut u8, len:
     ctx.pos += len;
 }
 
-/// 解一张 PNG 到 RGBA8。
 pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     let mut err = ErrBuf::new();
     let mut reader = Reader { bytes, pos: 0 };
 
-    // SAFETY: 全部指针在本次调用内有效;错误路径由 libpng 的 longjmp 处理,
-    // 我们在每个可能跳转的调用之后检查返回值。`png_read_png` 内部完成
-    // 分配与读取,返回后 `info_ptr->row_pointers` 持有像素。
+   
+   
+   
     unsafe {
         let png_ptr = ffi::png_create_read_struct(
             ffi::PNG_LIBPNG_VER_STRING.cast(),
@@ -118,12 +84,12 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
         ffi::png_set_read_fn(&mut *png_ptr, (&mut reader as *mut Reader<'_>).cast(), Some(read_data));
 
-        // 目标格式统一为 **8 位 RGBA**:
-        // - `EXPAND`:调色板→RGB、低位深灰度→8 位、`tRNS`→alpha;
-        // - `STRIP_16`:16 位降到 8 位(取高字节,与 image 同口径);
-        // - `GRAY_TO_RGB`:灰度补成三通道;
-        // - `PACKING`:1/2/4 位解包;
-        // - `EXPAND` 已含 `tRNS`→alpha,灰度/真彩若原本无 alpha 由下面补 255。
+       
+       
+       
+       
+       
+       
         let transforms = (ffi::PNG_TRANSFORM_EXPAND
             | ffi::PNG_TRANSFORM_STRIP_16
             | ffi::PNG_TRANSFORM_GRAY_TO_RGB
@@ -192,7 +158,6 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     }
 }
 
-/// 解成渲染器用的 [`Texture`]。
 pub fn decode_texture(bytes: &[u8]) -> Result<Texture, String> {
     let (width, height, rgba) = decode(bytes)?;
     Ok(Texture {

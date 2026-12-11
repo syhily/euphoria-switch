@@ -1,21 +1,3 @@
-//! MT19937(引擎 `MATH[RND]` 的随机源;DIV-RT-014)。
-//!
-//! # 证据
-//!
-//! - 引擎初始化 `0x465f64`:`mt[0] = seed`,随后 624 项递推常数
-//!   `0x6c078965`(MT19937 `init_genrand` 的标准常数);
-//! - 种子来自 `GetTickCount`(`0x461f98` 调 `[0x58c408]` 后立即调
-//!   `0x465f64`)—— 非确定,故内核必须注入种子(A3 确定性);
-//! - `MATH[RND]`(`0x448571..0x4485b7`):
-//!   `SET`/`SET2` 取 64 位整数,若 `min > max` 交换;
-//!   `r = rand32 % (max - min + 1)`;结果 `min + r`。
-//!   手册 `math/math.html` 例 17:`MATH[LET=@A RND=1 SET=1 SET2=9]`
-//!   = 1..9 的随机整数。
-//!
-//! 默认种子 = 5489(MT19937 参考实现的缺省种子);要逐位复现官方 trace
-//! 必须注入同一种子(官方 trace 尚未采集,见 DIV-RT-014)。
-
-/// 标准 MT19937。
 #[derive(Clone, Debug)]
 pub struct Mt19937 {
     mt: [u32; 624],
@@ -34,7 +16,7 @@ impl Mt19937 {
         Self { mt, index: 624 }
     }
 
-    /// 下一个 32 位随机数(标准 MT19937 `genrand_int32`)。
+   
     pub fn next_u32(&mut self) -> u32 {
         const N: usize = 624;
         const M: usize = 397;
@@ -69,7 +51,7 @@ mod tests {
 
     #[test]
     fn reference_sequence_seed_5489() {
-        // MT19937 参考实现的前三个输出(seed=5489)。
+       
         let mut r = Mt19937::new(5489);
         assert_eq!(r.next_u32(), 3_499_211_612);
         assert_eq!(r.next_u32(), 581_869_302);
