@@ -249,19 +249,19 @@ pub fn detect_layout(raw: &[u8]) -> Option<Layout> {
 /// 解析图像块 raw 载荷。失败返回人读原因(诊断 detail)。
 pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
     if raw.len() < 8 {
-        return Err(format!("图像块长度 {} < 8(段长表缺失)", raw.len()));
+        return Err(format!("image block length {} < 8 (segment length table missing)", raw.len()));
     }
     let a_len = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]) as usize;
     let b_len = u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]) as usize;
     let a_end = 8usize
         .checked_add(a_len)
-        .ok_or_else(|| format!("A 段长度 {a_len} 溢出"))?;
+        .ok_or_else(|| format!("A segment length {a_len} overflows"))?;
     let b_end = a_end
         .checked_add(b_len)
-        .ok_or_else(|| format!("B 段长度 {b_len} 溢出"))?;
+        .ok_or_else(|| format!("B segment length {b_len} overflows"))?;
     if b_end > raw.len() {
         return Err(format!(
-            "图像块截断:A={a_len} B={b_len} 需 {b_end} 字节,实有 {}",
+            "image block truncated: A={a_len} B={b_len} needs {b_end} bytes, has {}",
             raw.len()
         ));
     }
@@ -289,7 +289,7 @@ pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
         }
     }
     Err(format!(
-        "图像块尺寸不可判:A={a_len}B={b_len}(w*h*4 与 B 段长度不符)"
+        "image block size undecidable: A={a_len} B={b_len} (w*h*4 disagrees with the B segment length)"
     ))
 }
 
@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(decode(&raw).unwrap(), img);
 
         let body = yu_format::yssd::encode_block_body_zlib9(1, 1, 0, &raw);
-        assert_eq!(&body[12..14], &[0x78, 0xda], "v555 图像块 zlib level9");
+        assert_eq!(&body[12..14], &[0x78, 0xda], "v555 image block zlib level 9");
         let clen = u32::from_le_bytes(body[8..12].try_into().unwrap());
         let restored = yu_format::yssd::zlib_decompress(&body[12..], clen, b"image", 3).unwrap();
         assert_eq!(restored, raw);

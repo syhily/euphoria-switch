@@ -178,12 +178,12 @@ mod tests {
             ),
         ];
         for (version, layout, var_id, scriptpos) in cases {
-            let profile = profile_for(version).unwrap_or_else(|| panic!("{version:#x} 无档案"));
-            assert_eq!(profile.image_layout, layout, "{version:#x} 图像块布局");
-            assert_eq!(profile.btype0_var_id, var_id, "{version:#x} var_id 策略");
+            let profile = profile_for(version).unwrap_or_else(|| panic!("{version:#x} has no profile"));
+            assert_eq!(profile.image_layout, layout, "{version:#x} image block layout");
+            assert_eq!(profile.btype0_var_id, var_id, "{version:#x} var_id policy");
             assert_eq!(
                 profile.scriptpos, scriptpos,
-                "{version:#x} SCRIPTPOS 线格式"
+                "{version:#x} SCRIPTPOS line format"
             );
         }
     }
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn unknown_versions_have_no_profile_and_never_invent_a_layout() {
         for version in [0x0139, 0x01DB, 0x01FF, 0x0555] {
-            assert!(profile_for(version).is_none(), "{version:#x} 不应有档案");
+            assert!(profile_for(version).is_none(), "{version:#x} must have no profile");
         }
     }
 

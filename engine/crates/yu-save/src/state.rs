@@ -349,7 +349,7 @@ impl SaveState {
             let Ok(bytes) = self.fs.read(&path) else {
                 self.push_diag(error::recoverable(
                     code::FILE_READ,
-                    format!("槽文件不可读: {name}"),
+                    format!("slot file unreadable: {name}"),
                 ));
                 continue;
             };
@@ -386,7 +386,7 @@ impl SaveState {
                                 if let Some(layout) = crate::image_block::detect_layout(&raw) {
                                     self.learned_image_layout = Some(layout);
                                     let detail = format!(
-                                        "图像块布局从 {name} 学到 A={} w/h@+{:#x}",
+                                        "image block layout learned from {name}: A={} w/h@+{:#x}",
                                         layout.descriptor_len, layout.wh_offset
                                     );
                                     self.push_diag(error::info(code::CONTAINER, detail));
@@ -414,7 +414,7 @@ impl SaveState {
                 Err(diag) => {
                     self.push_diag(error::recoverable(
                         code::CONTAINER,
-                        format!("槽文件解析失败: {name}: {diag}"),
+                        format!("slot file parse failed: {name}: {diag}"),
                     ));
                 }
             }
@@ -481,7 +481,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::unimplemented(
                         code::COMMAND_UNIMPLEMENTED,
-                        format!("存档/文件域命令 {other} 未接线"),
+                        format!("save/file domain command {other} is not wired"),
                     ),
                     *frame,
                     other,
@@ -556,7 +556,7 @@ impl SaveState {
             return Err(error::recoverable(
                 code::IMAGE_SHAPE,
                 format!(
-                    "SAVE[ID] 图像形状非法: {}x{} 需要 {} 字节,实有 {}",
+                    "invalid SAVE[ID] image shape: {}x{} needs {} bytes, has {}",
                     image.width,
                     image.height,
                     expected,
@@ -607,7 +607,7 @@ impl SaveState {
         }
     }
 
-    /// 宿主显式指定容器布局(无盘上样本时的兜底;有样本时以盘上为准)。
+    /// 宿主显式指定容器布局(无盘上样本时的fallback;有样本时以盘上为准)。
     pub fn set_container_layout(&mut self, layout: yu_format::yssd::YssdLayout) {
         self.container_layout = Some(layout);
     }
@@ -616,7 +616,7 @@ impl SaveState {
     ///
     /// 优先级:宿主显式覆盖(v555 语义)→ 同目录官方存档学到的布局 →
     /// `profile_for(容器版本)` 静态表。容器版本 0xC0 横跨 0.2xx/0.45x
-    /// 两代图像布局,静态表只能兜底,盘上官方产物才是事实。
+    /// 两代图像布局,静态表只能fallback,盘上官方产物才是事实。
     #[must_use]
     pub fn effective_image_layout(&self, version: u32) -> Option<crate::image_block::Layout> {
         self.image_layout_override
@@ -680,14 +680,14 @@ impl SaveState {
         if dno > limit {
             return Err(error::recoverable(
                 code::ARG_RANGE,
-                format!("SAVE DNO={dno} 越界(0..={limit})"),
+                format!("SAVE DNO={dno} out of range (0..={limit})"),
             ));
         }
         if self.duplicate_dno_error && self.staged_dnos.contains(&dno) {
             return Err(error::recoverable(
                 code::ARG_RANGE,
                 format!(
-                    "带 MEM 的 SAVE DNO={dno} 在同一写盘窗口内重复预约\
+                    "SAVE DNO={dno} with MEM is reserved twice in the same flush window\
                      (官方 SAVE 处理体的重复检查直接返回 -1,不覆盖前一块)"
                 ),
             ));
@@ -703,12 +703,12 @@ impl SaveState {
     /// 2. 同目录 `.sd` 学到的版本(官方存档是盘上事实);
     /// 3. 目标文件自己的版本(读改写兼容);
     /// 4. 按压缩层的现代默认([`yu_format::yssd::BlockCodec::default_container_version`]),
-    ///    并记一条 verbose 诊断(这是兜底,不是取证)。
+    ///    并记一条 verbose 诊断(这是fallback,不是取证)。
     pub fn flush(&mut self, file: &str) -> Result<(), Diag> {
         if !self.writable {
             return Err(error::recoverable(
                 code::WRITE_REFUSED,
-                format!("SAVE[FILE={file}] 拒绝:save 根为只读模式(显式构造)"),
+                format!("SAVE[FILE={file}] rejected: the save root is read-only by construction"),
             ));
         }
         let path = self.confined_path(file)?;
@@ -734,7 +734,7 @@ impl SaveState {
             image_layout_diags.push(error::verbose(
                 code::CONTAINER,
                 format!(
-                    "SAVE[FILE={file}] 带走了 SAVE[MEM=99999] 内存包(文件名不是 save*;\
+                    "SAVE[FILE={file}] took the SAVE[MEM=99999] memory pack (the file name is not save*;\
                      官方消费时机未逐分支取证)"
                 ),
             ));
@@ -762,7 +762,7 @@ impl SaveState {
             // `os error 5` 就是靠这条路径定位的)。
             error::recoverable(
                 code::FILE_WRITE,
-                format!("SAVE[FILE={file}] 写入失败: {e}(目标 {})", path.display()),
+                format!("SAVE[FILE={file}] write failed: {e} (target {})", path.display()),
             )
         })?;
         if had_pack {
@@ -856,7 +856,7 @@ impl SaveState {
             let raw_len = u32::try_from(raw.len()).map_err(|_| {
                 error::fatal(
                     code::INTERNAL,
-                    format!("SAVE[MEM=99999]: 槽 {slot} 长度 {} 超过 u32", raw.len()),
+                    format!("SAVE[MEM=99999]: slot {slot} length {} exceeds u32", raw.len()),
                 )
             })?;
             // 空槽官方写 0/0(不调用压缩器):`sStack_1c` 在 0 长时为 0,
@@ -869,14 +869,14 @@ impl SaveState {
             let comp_len = u32::try_from(compressed.len()).map_err(|_| {
                 error::fatal(
                     code::INTERNAL,
-                    format!("SAVE[MEM=99999]: 槽 {slot} 压缩长超过 u32"),
+                    format!("SAVE[MEM=99999]: slot {slot} compressed length exceeds u32"),
                 )
             })?;
             let add = |total: u32, n: u32| {
                 total.checked_add(8 + n).ok_or_else(|| {
                     error::fatal(
                         code::INTERNAL,
-                        "SAVE[MEM=99999]: 打包总长超过 u32(官方 32 位头同型)",
+                        "SAVE[MEM=99999]: packed total exceeds u32 (same shape as the official 32-bit header)",
                     )
                 })
             };
@@ -902,7 +902,7 @@ impl SaveState {
         if self.staged_blocks.remove(&1024) {
             self.push_diag(error::verbose(
                 code::CONTAINER,
-                "SAVE[MEM=99999] 内存包覆盖同窗口预约的 DNO=1024\
+                "SAVE[MEM=99999] memory pack overwrites DNO=1024 reserved in the same window\
                  (官方包直接写块缓冲,不执行重复检查)"
                     .to_string(),
             ));
@@ -940,14 +940,14 @@ impl SaveState {
         let Some(entry) = save.entry(1024) else {
             return Err(error::recoverable(
                 code::FILE_MISSING,
-                format!("LOAD[FILE={file} DNO=1024] 不在容器"),
+                format!("LOAD[FILE={file} DNO=1024] not in the container"),
             ));
         };
         if entry.btype != 0 || entry.strict != 1 || entry.var_id != 0 {
             return Err(error::recoverable(
                 code::CONTAINER,
                 format!(
-                    "LOAD[FILE={file} DNO=1024] 块头非 0/1/0: btype={} strict={} var={}",
+                    "LOAD[FILE={file} DNO=1024] block header is not 0/1/0: btype={} strict={} var={}",
                     entry.btype, entry.strict, entry.var_id
                 ),
             ));
@@ -961,7 +961,7 @@ impl SaveState {
             let Some(head) = payload.get(off..off + 8) else {
                 return Err(error::recoverable(
                     code::CONTAINER,
-                    format!("LOAD[FILE={file} DNO=1024] 槽 {slot} 头越界(off={off})"),
+                    format!("LOAD[FILE={file} DNO=1024] slot {slot} header out of bounds (off={off})"),
                 ));
             };
             let raw_len = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
@@ -974,7 +974,7 @@ impl SaveState {
                     return Err(error::recoverable(
                         code::CONTAINER,
                         format!(
-                            "LOAD[FILE={file} DNO=1024] 槽 {slot} raw_len=0 但 comp_len={comp_len}"
+                            "LOAD[FILE={file} DNO=1024] slot {slot} raw_len=0 but comp_len={comp_len}"
                         ),
                     ));
                 }
@@ -984,7 +984,7 @@ impl SaveState {
                 return Err(error::recoverable(
                     code::CONTAINER,
                     format!(
-                        "LOAD[FILE={file} DNO=1024] 槽 {slot} raw_len={raw_len} 超过上限 \
+                        "LOAD[FILE={file} DNO=1024] slot {slot} raw_len={raw_len} exceeds the cap \
                          {MAX_MEM_SLOT_BYTES}"
                     ),
                 ));
@@ -992,14 +992,14 @@ impl SaveState {
             let comp_len = usize::try_from(comp_len).map_err(|_| {
                 error::recoverable(
                     code::CONTAINER,
-                    format!("LOAD[FILE={file} DNO=1024] 槽 {slot} 压缩长超过 usize"),
+                    format!("LOAD[FILE={file} DNO=1024] slot {slot} compressed length exceeds usize"),
                 )
             })?;
             let Some(comp) = payload.get(off..off + comp_len) else {
                 return Err(error::recoverable(
                     code::CONTAINER,
                     format!(
-                        "LOAD[FILE={file} DNO=1024] 槽 {slot} 压缩数据越界(off={off}, len={comp_len})"
+                        "LOAD[FILE={file} DNO=1024] slot {slot} compressed data out of bounds (off={off}, len={comp_len})"
                     ),
                 ));
             };
@@ -1008,7 +1008,7 @@ impl SaveState {
                 .map_err(|d| {
                     error::recoverable(
                         code::CONTAINER,
-                        format!("LOAD[FILE={file} DNO=1024] 槽 {slot}: {d}"),
+                        format!("LOAD[FILE={file} DNO=1024] slot {slot}: {d}"),
                     )
                 })?;
             slots.insert(slot, raw);
@@ -1017,7 +1017,7 @@ impl SaveState {
             return Err(error::recoverable(
                 code::CONTAINER,
                 format!(
-                    "LOAD[FILE={file} DNO=1024] 槽区长度不符: 消耗 {off}/{}",
+                    "LOAD[FILE={file} DNO=1024] slot region length mismatch: consumed {off}/{}",
                     payload.len()
                 ),
             ));
@@ -1026,7 +1026,7 @@ impl SaveState {
             return Err(error::recoverable(
                 code::CONTAINER,
                 format!(
-                    "LOAD[FILE={file} DNO=1024] 块头 ulen={} 与槽头推算 {unpacked_total} 不符",
+                    "LOAD[FILE={file} DNO=1024] block header ulen={} disagrees with the slot-header total {unpacked_total}",
                     entry.ulen
                 ),
             ));
@@ -1060,7 +1060,7 @@ impl SaveState {
                 return Err(error::recoverable(
                     code::FILE_READ,
                     format!(
-                        "SAVE[FILE] 读取旧容器失败,拒绝覆盖(目标 {}): {e}",
+                        "SAVE[FILE] failed to read the existing container; refusing to overwrite (target {}): {e}",
                         path.display()
                     ),
                 ));
@@ -1070,7 +1070,7 @@ impl SaveState {
             error::recoverable(
                 code::CONTAINER,
                 format!(
-                    "SAVE[FILE] 旧容器解析失败,拒绝覆盖(目标 {}): {d}",
+                    "SAVE[FILE] existing container parse failed; refusing to overwrite (target {}): {d}",
                     path.display()
                 ),
             )
@@ -1117,9 +1117,9 @@ impl SaveState {
     /// 按预约表构造 YSSD 容器(文件存档与内存槽共用同一序列化)。
     ///
     /// 版本选择:宿主注入常量 → 盘上学到的版本 → 目标文件版本 →
-    /// 压缩层默认(最后一级留 verbose 诊断,标明是兜底不是取证)。
+    /// 压缩层默认(最后一级留 verbose 诊断,标明是fallback不是取证)。
     ///
-    /// 图像块布局/var_id 策略来自 [`crate::profile`](版本档案表);未知版本
+    /// 图像块布局/var_id policy来自 [`crate::profile`](版本档案表);未知版本
     /// 跳过图像块并通过 `diags` 返回挂号,**变量块照常序列化**。诊断由
     /// 调用方在目标落定后统一 `push_diag`,保持与旧 `flush` 相同的时序。
     fn build_container(
@@ -1143,8 +1143,8 @@ impl SaveState {
                 self.push_diag(error::verbose(
                     code::CONTAINER,
                     format!(
-                        "{source}: 无可参照的 .sd 与官方 exe 常量,容器版本按 \
-                         {} 压缩层兜底为 {version:#x}",
+                        "{source}: no reference .sd and no official exe constant; container version falls back to \
+                         {} 压缩层fallback为 {version:#x}",
                         codec.as_str()
                     ),
                 ));
@@ -1170,7 +1170,7 @@ impl SaveState {
         // 还没见过任何存档时用 zlib,与 0.495 官方产物逐字节一致。
         // 版本相关写盘策略的**唯一来源**是 `profile` 表:
         // 图像块布局(0.479 = A1536/w·h@+0x70;0.474/0.495/0.481 系 =
-        // A1600/w·h@+0x78)与块类型 0 的 var_id 策略。官方 0.479 LOAD 会
+        // A1600/w·h@+0x78)与块类型 0 的 var_id policy。官方 0.479 LOAD 会
         // 硬校验 A==0x600,写错布局的缩略图会让整份存档被拒收。
         // 未取证版本不猜:跳过图像块并挂号,变量块照常落盘。
         let save_profile = crate::profile::profile_for(version);
@@ -1189,7 +1189,7 @@ impl SaveState {
                 PreservedBlock::Legacy { .. } => diags.push(error::verbose(
                     code::CONTAINER,
                     format!(
-                        "{source} DNO={dno}: 旧文件是旧式记录容器而本次按现代块表写,跳过该块"
+                        "{source} DNO={dno}: the existing file is a legacy record container but this write uses the modern block table; skipping the block"
                     ),
                 )),
             }
@@ -1242,7 +1242,7 @@ impl SaveState {
                         diags.push(error::recoverable(
                             code::IMAGE_LAYOUT,
                             format!(
-                                "{source} DNO={}: 容器版本 {version:#x} 的图像块 \
+                                "{source} DNO={}: image block of container version {version:#x} \
                                  描述符布局未取证,跳过该缩略图块(变量块照常写盘)",
                                 fact.dno
                             ),
@@ -1262,7 +1262,7 @@ impl SaveState {
                 other => {
                     return Err(error::recoverable(
                         code::INTERNAL,
-                        format!("未知预约块类型 {other}"),
+                        format!("unknown reserved block type {other}"),
                     ));
                 }
             }
@@ -1299,7 +1299,7 @@ impl SaveState {
                 PreservedBlock::Modern(_) => diags.push(error::verbose(
                     code::CONTAINER,
                     format!(
-                        "{source} DNO={dno}: 旧文件是现代块表而本次按旧式记录写,跳过该块"
+                        "{source} DNO={dno}: the existing file is a modern block table but this write uses legacy records; skipping the block"
                     ),
                 )),
             }
@@ -1317,7 +1317,7 @@ impl SaveState {
                         diags.push(error::recoverable(
                             code::IMAGE_LAYOUT,
                             format!(
-                                "{source} DNO={}: 旧式容器(0.263)容器版本 {version:#x} \
+                                "{source} DNO={}: legacy container (0.263) container version {version:#x} \
                                  的图像块布局未取证,跳过该缩略图块(变量块照常写盘)",
                                 fact.dno
                             ),
@@ -1336,7 +1336,7 @@ impl SaveState {
                 2 => diags.push(error::recoverable(
                     code::CONTAINER,
                     format!(
-                        "{source} DNO={}: 旧式容器(0.263)的多变量块(btype 2)布局未取证,\
+                        "{source} DNO={}: the legacy (0.263) multi-variable block (btype 2) layout is not evidenced;\
                          跳过该块",
                         fact.dno
                     ),
@@ -1344,7 +1344,7 @@ impl SaveState {
                 other => {
                     return Err(error::recoverable(
                         code::INTERNAL,
-                        format!("未知预约块类型 {other}"),
+                        format!("unknown reserved block type {other}"),
                     ));
                 }
             }
@@ -1352,7 +1352,7 @@ impl SaveState {
         if mem_pack_block.is_some() {
             diags.push(error::verbose(
                 code::CONTAINER,
-                format!("{source}: 旧式容器(0.263)无 SAVE[MEM=99999] 内存包,忽略该块"),
+                format!("{source}: the legacy container (0.263) has no SAVE[MEM=99999] memory pack; ignoring the block"),
             ));
         }
         Ok(writer.build())
@@ -1393,7 +1393,7 @@ impl SaveState {
         let bytes = self.mem_slots.get(&slot).ok_or_else(|| {
             error::recoverable(
                 code::MEM_MISSING,
-                format!("LOAD[MEM={slot}] 内存槽不存在(先 SAVE[MEM={slot}])"),
+                format!("LOAD[MEM={slot}] memory slot does not exist (SAVE[MEM={slot}] first)"),
             )
         })?;
         let origin = format!("mem[{slot}]");
@@ -1410,11 +1410,11 @@ impl SaveState {
             Ok(bytes) => Ok(bytes),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(error::recoverable(
                 code::FILE_MISSING,
-                format!("LOAD 目标不存在: {file}"),
+                format!("LOAD target does not exist: {file}"),
             )),
             Err(e) => Err(error::recoverable(
                 code::FILE_READ,
-                format!("LOAD 读取失败: {file}: {e}"),
+                format!("LOAD read failed: {file}: {e}"),
             )),
         }
     }
@@ -1437,7 +1437,7 @@ impl SaveState {
             return Err(error::recoverable(
                 code::FILE_MISSING,
                 format!(
-                    "{source}] DNO={dno} 不在容器(共 {} 块)",
+                    "{source}] DNO={dno} not in the container ({} blocks)",
                     save.entries.len()
                 ),
             ));
@@ -1475,11 +1475,11 @@ impl SaveState {
             }
             1 => Err(error::recoverable(
                 code::COMMAND_UNIMPLEMENTED,
-                format!("{source} DNO={dno}] 配置块(btype 1)不解释(DIV-RT-012/B13)"),
+                format!("{source} DNO={dno}] config block (btype 1) is not interpreted (DIV-RT-012/B13)"),
             )),
             other => Err(error::recoverable(
                 code::CONTAINER,
-                format!("{source} DNO={dno}] 未知块类型 {other}"),
+                format!("{source} DNO={dno}] unknown block type {other}"),
             )),
         }
     }
@@ -1511,7 +1511,7 @@ impl SaveState {
         let bytes = self.mem_slots.get(&slot).ok_or_else(|| {
             error::recoverable(
                 code::MEM_MISSING,
-                format!("LOAD[MEM={slot}] 内存槽不存在(先 SAVE[MEM={slot}])"),
+                format!("LOAD[MEM={slot}] memory slot does not exist (SAVE[MEM={slot}] first)"),
             )
         })?;
         let origin = format!("mem[{slot}]");
@@ -1537,14 +1537,14 @@ impl SaveState {
         let Some(entry) = save.entry(dno) else {
             return Err(error::recoverable(
                 code::FILE_MISSING,
-                format!("{source}] DNO={dno} 不在容器"),
+                format!("{source}] DNO={dno} not in the container"),
             ));
         };
         if entry.btype != 1 {
             return Err(error::recoverable(
                 code::CONTAINER,
                 format!(
-                    "{source} DNO={dno}] 不是图像块(btype={})",
+                    "{source} DNO={dno}] is not an image block (btype={})",
                     entry.btype
                 ),
             ));
@@ -1555,7 +1555,7 @@ impl SaveState {
         crate::image_block::decode(&raw).map_err(|detail| {
             error::recoverable(
                 code::IMAGE_SHAPE,
-                format!("{source} DNO={dno}] 图像块解析失败: {detail}"),
+                format!("{source} DNO={dno}] image block parse failed: {detail}"),
             )
         })
     }
@@ -1603,21 +1603,21 @@ impl SaveState {
             self.push_diag(error::at_command(
                 error::unimplemented(
                     code::COMMAND_UNIMPLEMENTED,
-                    "FILEACT 图层导出(ID/BMP/PNG/JPG)未实现(需 gfx 图层像素导出面)".to_string(),
+                    "FILEACT layer export (ID/BMP/PNG/JPG) is not implemented (needs a gfx layer pixel export surface)".to_string(),
                 ),
                 frame,
                 "FILEACT",
             ));
         }
         if exec {
-            // 宿主安全策略,不是「未实现」:官方 Win32 exe 会启动子进程,
+            // host security policy,不是「未实现」:官方 Win32 exe 会启动子进程,
             // v555 更新检查就靠 FILEACT[EXEC] 拉起 updchk;内核明确拒绝
             // 执行外部程序(docs/divergences/DIV-SV-EXEC-host-policy.md)。
             // 用 Info 留痕:默认可见,但不再污染 Unimplemented 台账。
             self.push_diag(error::at_command(
                 error::info(
                     code::EXEC_REFUSED,
-                    "FILEACT[EXEC] 宿主安全策略拒绝外部程序(官方会启动子进程;本内核不执行 EXE)".to_string(),
+                    "FILEACT[EXEC] host security policy rejects external programs (official launches a subprocess; this kernel does not run EXEs)".to_string(),
                 ),
                 frame,
                 "FILEACT",
@@ -1638,7 +1638,7 @@ impl SaveState {
     fn fileact_copy(&mut self, frame: u64, file: Option<&str>, file2: Option<&str>) {
         let (Some(from), Some(to)) = (file, file2) else {
             self.push_diag(error::at_command(
-                error::recoverable(code::ARG_MISSING, "FILEACT[COPY] 需要 FILE 与 FILE2"),
+                error::recoverable(code::ARG_MISSING, "FILEACT[COPY] needs FILE and FILE2"),
                 frame,
                 "FILEACT",
             ));
@@ -1648,7 +1648,7 @@ impl SaveState {
             self.push_diag(error::at_command(
                 error::recoverable(
                     code::WRITE_REFUSED,
-                    format!("FILEACT[COPY {from} -> {to}] 拒绝:当前 save 根为只读观察模式"),
+                    format!("FILEACT[COPY {from} -> {to}] rejected: the save root is in read-only observation mode"),
                 ),
                 frame,
                 "FILEACT",
@@ -1678,7 +1678,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::recoverable(
                         code::FILE_MISSING,
-                        format!("FILEACT[COPY] 源不存在: {from}"),
+                        format!("FILEACT[COPY] source does not exist: {from}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1688,7 +1688,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::recoverable(
                         code::FILE_WRITE,
-                        format!("FILEACT[COPY] 失败: {from} -> {to}: {e}"),
+                        format!("FILEACT[COPY] failed: {from} -> {to}: {e}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1700,7 +1700,7 @@ impl SaveState {
     fn fileact_delete_file(&mut self, frame: u64, file: Option<&str>) {
         let Some(file) = file else {
             self.push_diag(error::at_command(
-                error::recoverable(code::ARG_MISSING, "FILEACT[DELETE] 缺 FILE"),
+                error::recoverable(code::ARG_MISSING, "FILEACT[DELETE] missing FILE"),
                 frame,
                 "FILEACT",
             ));
@@ -1710,7 +1710,7 @@ impl SaveState {
             self.push_diag(error::at_command(
                 error::recoverable(
                     code::WRITE_REFUSED,
-                    format!("FILEACT[DELETE {file}] 拒绝:当前 save 根为只读观察模式"),
+                    format!("FILEACT[DELETE {file}] rejected: the save root is in read-only observation mode"),
                 ),
                 frame,
                 "FILEACT",
@@ -1728,7 +1728,7 @@ impl SaveState {
             Ok(()) => {
                 self.refresh_slots();
                 self.push_diag(error::at_command(
-                    error::info(code::FILE_DELETED, format!("FILEACT[DELETE] 已删 {file}")),
+                    error::info(code::FILE_DELETED, format!("FILEACT[DELETE] deleted {file}")),
                     frame,
                     "FILEACT",
                 ));
@@ -1741,7 +1741,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::verbose(
                         code::FILE_MISSING,
-                        format!("FILEACT[DELETE] 目标本就不存在(幂等): {file}"),
+                        format!("FILEACT[DELETE] target does not exist (idempotent): {file}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1751,7 +1751,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::recoverable(
                         code::FILE_WRITE,
-                        format!("FILEACT[DELETE] 失败: {file}: {e}"),
+                        format!("FILEACT[DELETE] failed: {file}: {e}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1765,7 +1765,7 @@ impl SaveState {
             self.push_diag(error::at_command(
                 error::recoverable(
                     code::WRITE_REFUSED,
-                    format!("FILEACT[DELETE FOLDER {folder}] 拒绝:当前 save 根为只读观察模式"),
+                    format!("FILEACT[DELETE FOLDER {folder}] rejected: the save root is in read-only observation mode"),
                 ),
                 frame,
                 "FILEACT",
@@ -1785,7 +1785,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::info(
                         code::FILE_DELETED,
-                        format!("FILEACT[DELETE] 已删空文件夹 {folder}"),
+                        format!("FILEACT[DELETE] removed the empty folder {folder}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1795,7 +1795,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::recoverable(
                         code::FILE_MISSING,
-                        format!("FILEACT[DELETE] 文件夹不存在: {folder}"),
+                        format!("FILEACT[DELETE] folder does not exist: {folder}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1805,7 +1805,7 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::recoverable(
                         code::FILE_WRITE,
-                        format!("FILEACT[DELETE] 文件夹失败(仅空文件夹): {folder}: {e}"),
+                        format!("FILEACT[DELETE] folder failed (empty folders only): {folder}: {e}"),
                     ),
                     frame,
                     "FILEACT",
@@ -1825,7 +1825,7 @@ impl SaveState {
     /// 误判成越界(演出1 实测 2 条)。真正的安全边界仍是「不得越出 save 根」。
     fn confined_path(&self, name: &str) -> Result<PathBuf, Diag> {
         if name.is_empty() {
-            return Err(error::recoverable(code::ARG_MISSING, "路径名为空"));
+            return Err(error::recoverable(code::ARG_MISSING, "path name is empty"));
         }
         let raw = Path::new(name);
         // 绝对路径:只做越界校验(必须在 save 根内)。
@@ -1834,7 +1834,7 @@ impl SaveState {
                 if matches!(comp, std::path::Component::ParentDir) {
                     return Err(error::recoverable(
                         code::PATH_ESCAPE,
-                        format!("路径含 `..`: {name}"),
+                        format!("path contains `..`: {name}"),
                     ));
                 }
             }
@@ -1871,7 +1871,7 @@ impl SaveState {
                 } else {
                     Err(error::recoverable(
                         code::PATH_ESCAPE,
-                        format!("绝对路径不在 save 根内: {name}"),
+                        format!("absolute path outside the save root: {name}"),
                     ))
                 };
             };
@@ -1880,7 +1880,7 @@ impl SaveState {
             } else {
                 Err(error::recoverable(
                     code::PATH_ESCAPE,
-                    format!("目标解析后越出 save 根: {name}"),
+                    format!("target escapes the save root after resolution: {name}"),
                 ))
             };
         }
@@ -1899,23 +1899,23 @@ impl SaveState {
         let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
         let rel = normalized.strip_prefix("save/").unwrap_or(normalized);
         if rel.is_empty() {
-            return Err(error::recoverable(code::ARG_MISSING, "路径名为空"));
+            return Err(error::recoverable(code::ARG_MISSING, "path name is empty"));
         }
         if rel.split('/').any(|c| c == "..") {
             return Err(error::recoverable(
                 code::PATH_ESCAPE,
-                format!("路径含 `..`: {name}"),
+                format!("path contains `..`: {name}"),
             ));
         }
         // `Path::join` 遇到绝对路径会**替换**根:盘符(`C:/x`)、根相对
         // (`/x`)、UNC(`//server/share`)都能逃出 save 根;目标不存在时
-        // 下面的 canonicalize 兜底也不会执行。写盘(SAVE)会在根外建文件,
+        // 下面的 canonicalize fallback也不会执行。写盘(SAVE)会在根外建文件,
         // 必须在这里拒绝。`:` 只在 Windows 上是盘符语法;Unix 文件名
         // 可以合法含 `:`。
         if rel.starts_with('/') || (cfg!(windows) && rel.contains(':')) {
             return Err(error::recoverable(
                 code::PATH_ESCAPE,
-                format!("路径是绝对/带盘符形式,拒绝: {name}"),
+                format!("path is absolute or drive-prefixed; rejected: {name}"),
             ));
         }
         let joined = self.root.join(rel);
@@ -1926,7 +1926,7 @@ impl SaveState {
         let Some(root) = self.fs.canonicalize(&self.root) else {
             return Err(error::recoverable(
                 code::PATH_ESCAPE,
-                "save 根不存在(无法核界)",
+                "save root does not exist (cannot check boundaries)",
             ));
         };
         if resolved.starts_with(&root) {
@@ -1934,7 +1934,7 @@ impl SaveState {
         } else {
             Err(error::recoverable(
                 code::PATH_ESCAPE,
-                format!("目标解析后越出 save 根: {name}"),
+                format!("target escapes the save root after resolution: {name}"),
             ))
         }
     }
@@ -2073,7 +2073,7 @@ fn payload_to_snapshot(
         return Err(error::recoverable(
             code::CONTAINER,
             format!(
-                "DNO={dno}({}):元素数不符,解出 {}",
+                "DNO={dno} ({}): element count mismatch, decoded {}",
                 String::from_utf8_lossy(origin),
                 count
             ),
@@ -2108,7 +2108,7 @@ fn decode_name(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// `FILEACT[EXEC]` 是宿主安全策略,不是 Unimplemented:官方 Win32
+    /// `FILEACT[EXEC]` 是host security policy,不是 Unimplemented:官方 Win32
     /// 会启动子进程(v555 更新检查 updchk),内核拒绝,只留 Info。
     #[test]
     fn fileact_exec_is_host_policy_info() {
@@ -2119,7 +2119,7 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].code.as_ref(), code::EXEC_REFUSED);
         assert_eq!(diags[0].severity.as_str(), "Info");
-        assert!(diags[0].detail.contains("宿主安全策略"), "{}", diags[0].detail);
+        assert!(diags[0].detail.contains("host security policy"), "{}", diags[0].detail);
     }
 
     fn int_snapshot(vals: &[i64], dims: &[u32]) -> VarSnapshot {
@@ -2206,7 +2206,7 @@ mod tests {
         assert!(root.join("gsd-test.sd").exists());
         // 官方 `FUN_00469ac0(-1)` 写完即释放块缓冲:下一次 SAVE[FILE]
         // 不能带走本次块。kidoku/主存档交叉污染就是靠这条挡住的。
-        assert_eq!(state.reservations_len(), 0, "flush 后块快照必须释放");
+        assert_eq!(state.reservations_len(), 0, "block snapshots must be released after flush");
         // 读回:块类型 0(写 LET 目标)+ 块类型 2(自带 var)。
         let block = state.load_block("gsd-test.sd", 1).expect("load 1");
         assert_eq!(block.vars.len(), 1);
@@ -2249,7 +2249,7 @@ mod tests {
             )
             .expect("reserve main block");
         state.flush("main-test.sd").expect("flush main");
-        assert_eq!(state.reservations_len(), 0, "flush 后块快照必须释放");
+        assert_eq!(state.reservations_len(), 0, "block snapshots must be released after flush");
 
         state
             .reserve(
@@ -2262,7 +2262,7 @@ mod tests {
 
         let bytes = std::fs::read(root.join("kidoku-test.sd")).expect("read kidoku");
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"kidoku-test.sd").expect("parse");
-        assert_eq!(save.entries.len(), 1, "kidoku 不能带走主存档的块");
+        assert_eq!(save.entries.len(), 1, "kidoku must not take blocks from the main save");
         assert_eq!(save.entry(1).expect("dno1").var_id, 6686);
 
         let bytes = std::fs::read(root.join("main-test.sd")).expect("read main");
@@ -2329,11 +2329,11 @@ mod tests {
         state.reserve_image(2, &image).expect("reserve thumb");
         state.flush("save002.sd").expect("flush legacy save");
         let bytes = std::fs::read(root.join("save002.sd")).unwrap();
-        assert_eq!(&bytes[0x0c..0x10], &[0, 0, 0, 0], "旧式头 +0x0C = 0");
+        assert_eq!(&bytes[0x0c..0x10], &[0, 0, 0, 0], "legacy header +0x0C = 0");
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"save002.sd").unwrap();
         assert_eq!(save.layout, yu_format::yssd::YssdLayout::Legacy);
-        assert!(save.entry(2010).is_some(), "高位 DNO 未写入");
-        assert_eq!(save.entry(2).expect("thumb").btype, 1, "缩略图块类型");
+        assert!(save.entry(2010).is_some(), "high DNO not written");
+        assert_eq!(save.entry(2).expect("thumb").btype, 1, "thumbnail block type");
         let block = state.load_block("save002.sd", 2010).expect("load 2010");
         assert_eq!(block.vars[0].snap.dims, vec![2]);
         assert_eq!(
@@ -2385,12 +2385,12 @@ mod tests {
         assert_eq!(
             state.effective_image_layout(0x00C0),
             Some(crate::image_block::LAYOUT_0292),
-            "镜像布局应从官方存档学到,而不是用 0xC0 静态表(0x5F0)"
+            "the mirror layout must be learned from official saves, not from the static 0xC0 table (0x5F0)"
         );
         assert_eq!(
             state.learned_btype0_var_id,
             Some(crate::profile::Btype0VarId::Zero),
-            "官方 0.289 btype0 var_id 全 0"
+            "official 0.289 btype0 var_id is all zeros"
         );
 
         // 新写一块:布局与 var_id 都必须沿用官方样本。
@@ -2405,12 +2405,12 @@ mod tests {
         state.flush("save00002.sd").unwrap();
         let bytes = std::fs::read(root.join("save00002.sd")).unwrap();
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00002.sd").unwrap();
-        assert_eq!(save.entry(1).expect("dno1").var_id, 0, "var_id 策略");
+        assert_eq!(save.entry(1).expect("dno1").var_id, 0, "var_id policy");
         let raw = save.entry(3).expect("dno3").decompress(b"x").unwrap();
         assert_eq!(
             u32::from_le_bytes(raw[0..4].try_into().unwrap()),
             0x2B0,
-            "图像 A 段必须与官方样本一致"
+            "the image A segment must match the official sample"
         );
     }
 
@@ -2507,7 +2507,7 @@ mod tests {
     }
 
     /// 空目录 + 无官方 exe 常量:按压缩层取现代默认(0.495 = 0x1E0,
-    /// 0.481 Snappy = 0x1E1),并在诊断里明确这是兜底、不是取证。
+    /// 0.481 Snappy = 0x1E1),并在诊断里明确这是fallback、不是取证。
     #[test]
     fn empty_dir_falls_back_to_codec_default_version() {
         for (tag, codec, want) in [
@@ -2529,8 +2529,8 @@ mod tests {
             state.flush("save00001.sd").expect("flush");
             assert_eq!(sd_version(&root.join("save00001.sd")), want);
             assert!(
-                state.take_diags().iter().any(|d| d.detail.contains("兜底")),
-                "兜底版本必须留诊断"
+                state.take_diags().iter().any(|d| d.detail.contains("fallback")),
+                "the fallback version must leave a diagnostic"
             );
         }
     }
@@ -2608,7 +2608,7 @@ mod tests {
             code::PATH_ESCAPE
         );
         // 绝对/盘符/UNC 形式会在 `join` 时替换 save 根,必须拒绝
-        // (目标不存在时 canonicalize 兜底不执行,写盘会落到根外)。
+        // (目标不存在时 canonicalize fallback不执行,写盘会落到根外)。
         #[cfg(windows)]
         assert_eq!(
             state.confined_path("C:/Windows/x.sd").unwrap_err().code,
@@ -2618,7 +2618,7 @@ mod tests {
             assert_eq!(
                 state.confined_path(escape).unwrap_err().code,
                 code::PATH_ESCAPE,
-                "绝对形式必须拒绝: {escape}"
+                "the absolute form must be rejected: {escape}"
             );
         }
     }
@@ -2697,7 +2697,7 @@ mod tests {
         assert_eq!(
             save.entry(1).expect("DNO1").var_id,
             0,
-            "0.479 官方块类型 0 的 var_id 写 0"
+            "official 0.479 writes var_id 0 for block type 0"
         );
         let back = state.load_image("thumb0479.sd", 3).expect("load_image");
         assert_eq!(back, image);
@@ -2728,14 +2728,14 @@ mod tests {
         state.flush("thumb-unknown.sd").expect("flush");
         let bytes = std::fs::read(root.join("thumb-unknown.sd")).unwrap();
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"thumb-unknown.sd").unwrap();
-        assert!(save.entry(1).is_some(), "变量块必须照常落盘");
-        assert!(save.entry(3).is_none(), "未知布局的图像块必须跳过");
+        assert!(save.entry(1).is_some(), "variable blocks must still be written");
+        assert!(save.entry(3).is_none(), "image blocks with unknown layouts must be skipped");
         assert!(
             state
                 .take_diags()
                 .iter()
                 .any(|d| d.code == code::IMAGE_LAYOUT),
-            "跳过图像块必须挂号 sv.image.layout"
+            "skipping an image block must log sv.image.layout"
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2747,12 +2747,12 @@ mod tests {
     #[test]
     fn official_0479_thumbnail_honours_descriptor_wh_offset() {
         let Some(dir) = std::env::var_os("YURIS_SAMPLE_SAVE0479") else {
-            println!("SKIP[yssd] 未设置 YURIS_SAMPLE_SAVE0479(0.479 官方存档样本目录)");
+            println!("SKIP[yssd] YURIS_SAMPLE_SAVE0479 not set (official 0.479 save sample directory)");
             return;
         };
         let path = PathBuf::from(dir).join("save00001.sd");
         let bytes = std::fs::read(&path)
-            .unwrap_or_else(|e| panic!("0.479 官方 save00001.sd 不可读({e}): {}", path.display()));
+            .unwrap_or_else(|e| panic!("official 0.479 save00001.sd unreadable ({e}): {}", path.display()));
         let root = temp_root("sv-official-thumb-0479");
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
@@ -2780,24 +2780,24 @@ fn confined_path_accepts_cp932_projected_root() {
         .join("target/tmp/v555-2-测试/save");
     let state = SaveState::new(abs.clone(), false);
     let visible = script_visible_root(&abs);
-    assert_ne!(visible, abs, "测试前置:根里的中文必须在 CP932 下不可表示");
+    assert_ne!(visible, abs, "test precondition: the root must contain Chinese unrepresentable in CP932");
     let child = visible.join("save30001.sd");
     let got = state
         .confined_path(&child.to_string_lossy())
-        .expect("脚本可见投影前缀应放行");
-    assert_eq!(got, abs.join("save30001.sd"), "必须映射回真实根做 I/O");
+        .expect("script-visible projected prefixes must pass");
+    assert_eq!(got, abs.join("save30001.sd"), "must map back to the real root for I/O");
     // 祖先仍然拒绝:投影不能成为绕过前缀校验的后门。
-    let parent = visible.parent().expect("投影根有父目录");
+    let parent = visible.parent().expect("the projected root has a parent directory");
     assert!(
         state.confined_path(&parent.to_string_lossy()).is_err(),
-        "投影根的父目录必须拒绝"
+        "the parent of the projected root must be rejected"
     );
 }
 
 /// 路径越界防护:save 根的**祖先**绝不能被当作合法绝对路径。
 ///
 /// 回归点:`FILEACT[CREATE=1 FOLDER=$es.SAVEPATH]` 需要放行 save 根本身
-/// (及下层),但词法兜底若写成 `root.starts_with(raw)` 就会连
+/// (及下层),但词法fallback若写成 `root.starts_with(raw)` 就会连
 /// `D:/.../project-eris`(save 的父目录)一起放行 —— 脚本可以借此
 /// 在上层目录读删文件。
 #[test]
@@ -2808,25 +2808,25 @@ fn confined_path_rejects_save_root_ancestor() {    // 生产路径的 save 根�
         .join("target/tmp/sv-confine-a/b/save");
     let state = SaveState::new(abs.clone(), false);
     let root = state.root.clone();
-    assert!(root.is_absolute(), "测试前置:save 根须为绝对路径");
-    let parent = root.parent().expect("save 根有父目录").to_path_buf();
+    assert!(root.is_absolute(), "test precondition: the save root must be absolute");
+    let parent = root.parent().expect("the save root has a parent directory").to_path_buf();
 
     // save 根本身:放行(CREATE 场景)。
     state
         .confined_path(&root.to_string_lossy())
-        .expect("save 根本身应放行");
+        .expect("the save root itself must pass");
 
     // 其下层绝对路径:放行。
     let child = root.join("save30001.sd");
     state
         .confined_path(&child.to_string_lossy())
-        .expect("save 根下层应放行");
+        .expect("below the save root must pass");
 
     // 祖先目录:必须拒绝。
     let err = state
         .confined_path(&parent.to_string_lossy())
-        .expect_err("save 根的祖先必须被拒绝");
-    assert_eq!(err.code, code::PATH_ESCAPE, "祖先应报 PATH_ESCAPE");
+        .expect_err("ancestors of the save root must be rejected");
+    assert_eq!(err.code, code::PATH_ESCAPE, "ancestors must report PATH_ESCAPE");
     }
 
 /// v555 `SAVE[MEM=99999]` 打包(`0x44d7a8`):12 字节头
@@ -2862,7 +2862,7 @@ fn mem_99999_pack_matches_official_layout() {
     assert_eq!(
         usize::try_from(packed_total).unwrap(),
         packed.len() - 12,
-        "packed_total = 条目区实际长度"
+        "packed_total = actual entry region length"
     );
 
     let mut cursor = 12usize;
@@ -2876,7 +2876,7 @@ fn mem_99999_pack_matches_official_layout() {
         sum_unpacked += 8 + u64::from(raw_len);
         sum_packed += 8 + u64::from(comp_len);
         if raw_len == 0 {
-            assert_eq!(comp_len, 0, "空槽 {slot} 的压缩长必须为 0");
+            assert_eq!(comp_len, 0, "empty slot {slot} must have compressed length 0");
             continue;
         }
         let comp = &packed[cursor..cursor + usize::try_from(comp_len).unwrap()];
@@ -2886,13 +2886,13 @@ fn mem_99999_pack_matches_official_layout() {
         assert_eq!(
             &raw,
             state.mem_slot(slot).expect("saved slot"),
-            "槽 {slot} 解包后应等于 SAVE[MEM] 容器"
+            "slot {slot} must unpack to the SAVE[MEM] container"
         );
     }
-    assert_eq!(cursor, packed.len(), "条目区必须恰好耗尽");
+    assert_eq!(cursor, packed.len(), "the entry region must be exactly consumed");
     assert_eq!(u64::from(packed_total), sum_packed);
     assert_eq!(u64::from(unpacked_total), sum_unpacked);
-    assert!(packed_total < unpacked_total, "zlib 压缩应小于原始长度");
+    assert!(packed_total < unpacked_total, "zlib compression must be smaller than the original");
 }
 
 /// `SAVE[MEM=n DNO=0]`:内存槽 DNO 0 基(VM 已放宽),宿主不得再按 1 基拒绝。
@@ -2907,7 +2907,7 @@ fn mem_save_accepts_dno_zero() {
     };
     state
         .reserve(0, VarRef::new(VarSpace::At, 0x0a43), &snap)
-        .expect("MEM 的 DNO=0 必须被接受");
+        .expect("MEM DNO=0 must be accepted");
 }
 
 /// v555 的 DNO=1024 **不是**保留号;只有同一写盘窗口的重复预约才报错。
@@ -2926,19 +2926,19 @@ fn dno_1024_is_ordinary_and_v555_rejects_duplicate_reservation() {
     let mut v555 = SaveState::new(&root, false);
     v555.set_duplicate_dno_error(true);
     v555.reserve(1024, VarRef::new(VarSpace::At, 0x0a43), &snap)
-        .expect("v555 普通 DNO=1024 必须被接受(无 0x400 特例)");
+        .expect("v555 ordinary DNO=1024 must be accepted (no 0x400 special case)");
     let err = v555
         .reserve(1024, VarRef::new(VarSpace::At, 0x0a43), &snap)
-        .expect_err("v555 同窗口重复预约必须报错");
+        .expect_err("v555 duplicate reservation in one window must error");
     assert_eq!(err.code, code::ARG_RANGE);
 
     let mut legacy = SaveState::new(&root, false);
     legacy
         .reserve(1024, VarRef::new(VarSpace::At, 0x0a43), &snap)
-        .expect("旧版 1024 是普通块");
+        .expect("in legacy versions 1024 is an ordinary block");
     legacy
         .reserve(1024, VarRef::new(VarSpace::At, 0x0a43), &snap)
-        .expect("旧版同 DNO 仍是替换语义");
+        .expect("legacy same-DNO still replaces");
 }
 
 /// 官方 `SAVE[FILE]` 是更新已有容器:未预约的旧块必须保留。
@@ -2975,13 +2975,13 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
     assert_eq!(
         save.entry(4).expect("DNO4 preserved").compressed,
         old_dno4[12..],
-        "未预约的 DNO=4 必须逐字节保留"
+        "unreserved DNO=4 must be preserved byte for byte"
     );
     assert_eq!(save.entry(1001).expect("DNO1001").var_id, 0x0a45);
     assert_ne!(
         save.entry(1001).expect("DNO1001").compressed,
         yu_format::yssd::encode_block_body(0, 1, 0x0a45, b"old-info")[12..],
-        "预约块必须被新快照覆盖"
+        "reserved blocks must be overwritten by the new snapshot"
     );
 }
 
@@ -3012,26 +3012,26 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"save50001").expect("parse");
     let entry = save.entry(1024).expect("DNO=1024");
     assert_eq!((entry.btype, entry.strict, entry.var_id), (0, 1, 0));
-    assert_eq!(entry.compressed, packed[12..], "载荷 = 块体去掉 12 字节头");
+    assert_eq!(entry.compressed, packed[12..], "payload = block body minus the 12-byte header");
     assert_eq!(
         entry.compressed.len() as u32,
         u32::from_le_bytes(packed[4..8].try_into().unwrap()),
-        "块头 clen = 包内 packed_total"
+        "block header clen = packed_total of the pack"
     );
     assert_eq!(
         entry.ulen,
         u32::from_le_bytes(packed[8..12].try_into().unwrap()),
-        "块头 ulen = 包内 unpacked_total"
+        "block header ulen = unpacked_total of the pack"
     );
 
     // 待写标记已消费:随后的系统存档不得带 DNO=1024。
     state.flush("config.sd").expect("system flush");
     let bytes = std::fs::read(root.join("config.sd")).expect("read");
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"config.sd").expect("parse");
-    assert!(save.entry(1024).is_none(), "系统存档不得带内存包");
+    assert!(save.entry(1024).is_none(), "system saves must not carry a memory pack");
     // `SAVE[MEM]` 与 `SAVE[FILE]` 一样在返回前释放块缓冲;config.sd
     // 不能继承 save_mem 之前的 DNO=1 快照(跨文件泄漏)。
-    assert_eq!(save.entries.len(), 0, "系统存档不得继承内存存档的块");
+    assert_eq!(save.entries.len(), 0, "system saves must not inherit blocks from memory saves");
 }
 
 /// 包后普通 `SAVE[DNO=1024]`:官方包已写进块缓冲(重复表非零),
@@ -3049,7 +3049,7 @@ fn mem_pack_stages_dno_1024_and_rejects_later_reservation() {
     state.pack_mem().expect("pack");
     let err = state
         .reserve(1024, VarRef::new(VarSpace::At, 0x0a43), &snap)
-        .expect_err("包已暂存 1024,普通 1024 必须报重复");
+        .expect_err("the pack staged 1024; an ordinary 1024 must report a duplicate");
     assert_eq!(err.code, code::ARG_RANGE);
 }
 
@@ -3081,14 +3081,14 @@ fn mem_pack_after_ordinary_1024_overwrites_pack_block() {
     assert_eq!(
         entry.compressed,
         packed[12..],
-        "包后到必须覆盖普通 1024 块,不是普通快照"
+        "a later pack must overwrite the ordinary 1024 block, not the ordinary snapshot"
     );
     let diags = state.take_diags();
     assert!(
         diags
             .iter()
-            .any(|d| d.detail.contains("内存包覆盖同窗口预约的 DNO=1024")),
-        "覆盖必须有痕迹(官方静默): {:?}",
+            .any(|d| d.detail.contains("memory pack overwrites DNO=1024 reserved in the same window")),
+        "the overwrite must leave a trace (official is silent): {:?}",
         diags
     );
 }
@@ -3108,14 +3108,14 @@ fn mem_save_consumes_staged_pack() {
     let mem_save = yu_format::yssd::YssdSave::parse(mem_bytes, b"mem5").expect("parse mem slot");
     assert!(
         mem_save.entry(1024).is_some(),
-        "内存槽容器应带当前块缓冲里的 DNO=1024 包"
+        "the memory slot container must carry the DNO=1024 pack from the current block buffer"
     );
     state.flush("save00003.sd").expect("flush");
     let bytes = std::fs::read(root.join("save00003.sd")).expect("read");
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00003").expect("parse");
     assert!(
         save.entry(1024).is_none(),
-        "MEM 存档已清空块缓冲,后续文件存档不得再带包"
+        "MEM saves clear the block buffer; later file saves must not carry the pack"
     );
 }
 
@@ -3136,7 +3136,7 @@ fn save_end_discards_unflushed_pack() {
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00004").expect("parse");
     assert!(
         save.entry(1024).is_none(),
-        "SAVEEND 已释放块缓冲,包不得留到下一次文件存档"
+        "SAVEEND released the block buffer; the pack must not reach the next file save"
     );
 }
 
@@ -3155,7 +3155,7 @@ fn empty_mem_pack_is_4000_zero_bytes() {
         state.packed_mem().expect("packed")[12..]
             .iter()
             .all(|&b| b == 0),
-        "空包条目区必须是 500*8 个零字节"
+        "the empty pack entry region must be 500*8 zero bytes"
     );
     state.flush("save50001.sd").expect("flush");
     let bytes = std::fs::read(root.join("save50001.sd")).expect("read");
@@ -3214,45 +3214,45 @@ fn load_mem_pack_reads_official_500_slot_layout() {
     state.load_mem_pack("save70000.sd").expect("load pack");
     assert_eq!(state.mem_slot(0), Some(raw0.as_slice()));
     assert_eq!(state.mem_slot(499), Some(raw499.as_slice()));
-    assert_eq!(state.mem_slot(1), None, "空槽不得建槽");
+    assert_eq!(state.mem_slot(1), None, "empty slots must not create slots");
     assert_eq!(
         state.mem_slot(90_001),
         Some(b"high-slot".as_slice()),
-        "包只覆盖 0..499,高号稀疏槽保留"
+        "the pack covers 0..499 only; high sparse slots are kept"
     );
     assert_eq!(state.mem_slots_len(), 3);
 }
 
 /// 用官方玩家存档验证 500 槽读取(样本路径由环境变量显式给出,缺省跳过)。
 #[test]
-#[ignore = "设置 YURIS_OFFICIAL_SAVE=<官方玩家 .sd> 后手动运行"]
+#[ignore = "run manually with YURIS_OFFICIAL_SAVE=<official player .sd>"]
 fn official_player_save_pack_loads() {
     let Ok(path) = std::env::var("YURIS_OFFICIAL_SAVE") else {
-        eprintln!("skip: YURIS_OFFICIAL_SAVE 未设置");
+        eprintln!("skip: YURIS_OFFICIAL_SAVE not set");
         return;
     };
     let path = std::path::PathBuf::from(path);
-    let root = path.parent().expect("官方存档父目录").to_path_buf();
+    let root = path.parent().expect("official save parent directory").to_path_buf();
     let file = path
         .file_name()
-        .expect("官方存档文件名")
+        .expect("official save file name")
         .to_string_lossy()
         .into_owned();
     let bytes = std::fs::read(&path).expect("read official save");
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
     let official = save.entry(1024).expect("DNO=1024").compressed.clone();
     let mut state = SaveState::new(root, false);
-    state.load_mem_pack(&file).expect("官方 500 槽包");
+    state.load_mem_pack(&file).expect("official 500-slot pack");
     let used: Vec<u32> = state
         .mem_slots
         .keys()
         .copied()
         .filter(|slot| *slot < 500)
         .collect();
-    assert!(!used.is_empty(), "官方玩家存档应有非空内存槽");
+    assert!(!used.is_empty(), "an official player save should have a non-empty memory slot");
     for slot in used {
         let raw = state.mem_slot(slot).expect("slot");
-        assert_eq!(&raw[..4], b"YSSD", "槽 {slot} 应是完整 YSSD 容器");
+        assert_eq!(&raw[..4], b"YSSD", "slot {slot} should be a complete YSSD container");
     }
     // 读回后再 pack,载荷必须与官方 DNO=1024 逐字节一致。
     state.pack_mem().expect("repack");
@@ -3260,7 +3260,7 @@ fn official_player_save_pack_loads() {
     assert_eq!(
         &packed[12..],
         official.as_slice(),
-        "重打包载荷应与官方逐字节一致"
+        "the repacked payload should be byte-identical to the official one"
     );
     assert_eq!(&packed[..4], &[0, 1, 0, 0]);
     assert_eq!(
@@ -3276,16 +3276,16 @@ fn official_player_save_pack_loads() {
 /// 需 `YURIS_OFFICIAL_SAVE=<官方 .sd>` 手动运行:
 /// `YURIS_OFFICIAL_SAVE=... cargo test -p yu-save -- --ignored official_save_flush_preserves_all_blocks`
 #[test]
-#[ignore = "设置 YURIS_OFFICIAL_SAVE=<官方玩家 .sd> 后手动运行"]
+#[ignore = "run manually with YURIS_OFFICIAL_SAVE=<official player .sd>"]
 fn official_save_flush_preserves_all_blocks() {
     let Ok(path) = std::env::var("YURIS_OFFICIAL_SAVE") else {
-        eprintln!("skip: YURIS_OFFICIAL_SAVE 未设置");
+        eprintln!("skip: YURIS_OFFICIAL_SAVE not set");
         return;
     };
     let path = std::path::PathBuf::from(path);
     let file = path
         .file_name()
-        .expect("官方存档文件名")
+        .expect("official save file name")
         .to_string_lossy()
         .into_owned();
     let bytes = std::fs::read(&path).expect("read official save");
@@ -3302,16 +3302,16 @@ fn official_save_flush_preserves_all_blocks() {
     assert_eq!(
         rewritten.entries.len(),
         save.entries.len(),
-        "块数必须不变"
+        "the block count must not change"
     );
     for entry in &save.entries {
         let got = rewritten
             .entry(entry.dno)
-            .unwrap_or_else(|| panic!("DNO={} 丢失", entry.dno));
+            .unwrap_or_else(|| panic!("DNO={} lost", entry.dno));
         assert_eq!(
             (got.btype, got.strict, got.var_id),
             (entry.btype, entry.strict, entry.var_id),
-            "DNO={} 块头必须保留",
+            "the DNO={} block header must be preserved",
             entry.dno
         );
         assert_eq!(
@@ -3330,7 +3330,7 @@ fn official_save_flush_preserves_all_blocks() {
 #[ignore = "设置 YURIS_OFFICIAL_SAVE=<官方 v555 玩家 .sd> 后手动运行"]
 fn official_v555_thumbnail_recompresses_byte_exact() {
     let Ok(path) = std::env::var("YURIS_OFFICIAL_SAVE") else {
-        eprintln!("skip: YURIS_OFFICIAL_SAVE 未设置");
+        eprintln!("skip: YURIS_OFFICIAL_SAVE not set");
         return;
     };
     let bytes = std::fs::read(&path).expect("read official save");
