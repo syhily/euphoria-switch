@@ -299,6 +299,24 @@ pub struct MovieInfo {
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
 
+    fn apply_cg(
+        &mut self,
+        id: &[u8],
+        idno: Option<i64>,
+        args: &[ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        let mut all = Vec::with_capacity(args.len() + 2);
+        all.push(ArgValue::new(0, Value::Str(id.to_vec())));
+        if let Some(n) = idno {
+            all.push(ArgValue::new(1, Value::Int(n)));
+        }
+        all.extend_from_slice(args);
+        self.apply_domain(Domain::Graphics, "CG", &all, frame, script, pc);
+    }
+
     fn apply_domain(
         &mut self,
         domain: Domain,

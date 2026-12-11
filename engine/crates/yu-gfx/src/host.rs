@@ -48,6 +48,20 @@ impl GraphicsHost for GfxHost {
         self.state.borrow_mut().on_event(ev);
     }
 
+    fn apply_cg(
+        &mut self,
+        id: &[u8],
+        idno: Option<i64>,
+        args: &[ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        self.state
+            .borrow_mut()
+            .apply_cg_parts(id, idno, args, frame, script, pc);
+    }
+
     fn apply_domain(
         &mut self,
         domain: Domain,

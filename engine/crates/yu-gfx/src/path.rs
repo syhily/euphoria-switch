@@ -18,18 +18,39 @@ pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPa
         && !id.contains(&b'/')
         && id[0] != b':'
     {
-        let mut out = Vec::with_capacity(id.len() + 4);
-        out.extend_from_slice(b":/W0/");
-        out.extend_from_slice(id);
+        let mut out = smallvec::SmallVec::new();
+        out.push(b':');
+        out.push(b'/');
+        out.push(b'W');
+        out.push(b'0');
+        out.push(b'/');
+        let _ = out.extend_from_slice(id);
         return ParsedPath {
-            path: LayerId(out.into()),
+            path: LayerId(out),
             is_dir: false,
         };
     }
-    let mut bytes = id.to_vec();
+    let mut bytes = smallvec::SmallVec::<[u8; 32]>::new();
+    bytes.extend_from_slice(id);
     if let Some(n) = idno {
         bytes.push(b'.');
-        bytes.extend_from_slice(n.to_string().as_bytes());
+        let mut digits = [0u8; 20];
+        let mut len = 0;
+        let mut value = n.unsigned_abs();
+        loop {
+            digits[len] = b'0' + (value % 10) as u8;
+            len += 1;
+            value /= 10;
+            if value == 0 {
+                break;
+            }
+        }
+        if n < 0 {
+            bytes.push(b'-');
+        }
+        for &d in digits[..len].iter().rev() {
+            bytes.push(d);
+        }
     }
     normalize_bytes(&bytes, trailing_slash)
 }
@@ -50,7 +71,7 @@ pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
         }
     }
 
-    let mut segs: Vec<&[u8]> = Vec::new();
+    let mut segs: smallvec::SmallVec<[&[u8]; 16]> = smallvec::SmallVec::new();
     if !absolute {
         segs.push(DEFAULT_BASE);
     }
@@ -65,7 +86,8 @@ pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
         segs.push(seg);
     }
 
-    let mut out = Vec::with_capacity(bytes.len() + 2);
+    let total = segs.iter().map(|s| s.len() + 1).sum::<usize>();
+    let mut out = smallvec::SmallVec::<[u8; 32]>::with_capacity(total.max(2));
     out.extend_from_slice(b":/");
     for (i, seg) in segs.iter().enumerate() {
         if i > 0 {
@@ -74,7 +96,7 @@ pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
         out.extend_from_slice(seg);
     }
     ParsedPath {
-        path: LayerId(out.into()),
+        path: LayerId(out.into_vec().into()),
         is_dir,
     }
 }
@@ -127,6 +149,18 @@ mod tests {
 
     fn n(id: &str) -> String {
         normalize(id.as_bytes(), None, false).path.display()
+    }
+
+    #[test]
+    fn idno_paths_match_manual_joins() {
+        let n = |id: &str, no: Option<i64>| normalize(id.as_bytes(), no, false).path.display();
+        assert_eq!(n("es.BT.NO", Some(7)), ":/W0/es.BT.NO.7");
+        assert_eq!(n("es.BT.NO", Some(-7)), ":/W0/es.BT.NO.-7");
+        assert_eq!(n("es.BT.NO", Some(0)), ":/W0/es.BT.NO.0");
+        assert_eq!(n("es.BT.NO", None), ":/W0/es.BT.NO");
+        assert_eq!(normalize(b":/a/../b//c/", None, false).path.display(), ":/b/c");
+        assert_eq!(normalize(b"layer", None, true).is_dir, true);
+        assert_eq!(normalize(b"", None, false).path.display(), ":/W0");
     }
 
     #[test]

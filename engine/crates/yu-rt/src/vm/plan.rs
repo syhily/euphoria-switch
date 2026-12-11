@@ -4,6 +4,7 @@ use yu_log::{Boundary, Diag};
 
 use crate::code;
 use crate::diag;
+use crate::event::{ArgValue, Domain};
 use crate::expr::{ParamTy, RawInstr, SimpleExpr};
 use crate::semantics::{RefIntParamMode, SjisCodeMode, WindowPayloadMode};
 use crate::tables::{ScriptFile, WindowRec};
@@ -194,6 +195,14 @@ enum Plan {
         start: u32,
         len: u8,
     },
+    Cg {
+        id_start: u32,
+        id_len: u16,
+        idno_start: u32,
+        idno_len: u16,
+        args_start: u32,
+        args_len: u8,
+    },
     Go(LabelTarget),
     Gosub(u32),
     Return {
@@ -225,6 +234,7 @@ pub(super) struct CompiledScript {
     pub(super) str_parts: Box<[StrPart]>,
     pub(super) calls: Box<[CallPlan]>,
     pub(super) call_args: Box<[CallArg]>,
+    pub(super) cg_args: Box<[CgArg]>,
     pub(super) varinfos: Box<[VarInfoPlan]>,
     pub(super) cmds: Box<[Option<Box<Cmd>>]>,
     pub(super) failed: FxHashMap<u32, Diag>,
@@ -239,6 +249,13 @@ impl CompiledScript {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct CgArg {
+    slot: u8,
+    comp: u8,
+    expr: CallArgExpr,
+}
+
 #[derive(Default)]
 struct ScriptBuilder {
     exprs: Vec<ExprOp>,
@@ -248,6 +265,7 @@ struct ScriptBuilder {
     str_parts: Vec<StrPart>,
     calls: Vec<CallPlan>,
     call_args: Vec<CallArg>,
+    cg_args: Vec<CgArg>,
     varinfos: Vec<VarInfoPlan>,
 }
 
@@ -280,22 +298,24 @@ impl ScriptBuilder {
         Some(span)
     }
 
-    fn checkpoint(&self) -> (usize, usize, usize, usize, usize) {
-        (
+    fn checkpoint(&self) -> [usize; 6] {
+        [
             self.exprs.len(),
             self.ints.len(),
             self.strs.len(),
             self.str_spans.len(),
             self.str_parts.len(),
-        )
+            self.call_args.len(),
+        ]
     }
 
-    fn rollback(&mut self, mark: (usize, usize, usize, usize, usize)) {
-        self.exprs.truncate(mark.0);
-        self.ints.truncate(mark.1);
-        self.strs.truncate(mark.2);
-        self.str_spans.truncate(mark.3);
-        self.str_parts.truncate(mark.4);
+    fn rollback(&mut self, mark: [usize; 6]) {
+        self.exprs.truncate(mark[0]);
+        self.ints.truncate(mark[1]);
+        self.strs.truncate(mark[2]);
+        self.str_spans.truncate(mark[3]);
+        self.str_parts.truncate(mark[4]);
+        self.call_args.truncate(mark[5]);
     }
 }
 
@@ -366,6 +386,28 @@ impl Vm {
         }
     }
 
+    fn compile_str_expr_checked(&self, instrs: &[RawInstr], builder: &mut ScriptBuilder) -> Option<(u32, u8)> {
+        let mark = builder.checkpoint();
+        let out = self.compile_str_expr(instrs, builder);
+        if out.is_none() {
+            builder.rollback(mark);
+        }
+        out
+    }
+
+    fn materialize_expr(&self, expr: ExprRef, builder: &mut ScriptBuilder) -> Option<(u32, u16)> {
+        let start = u32::try_from(builder.exprs.len()).ok()?;
+        match expr {
+            ExprRef::Const(v) => {
+                let op = builder.add_int(i64::from(v))?;
+                builder.exprs.push(op);
+            }
+            ExprRef::Var(var) => builder.exprs.push(ExprOp::LoadVar(var)),
+            ExprRef::Code { start, len } => return Some((start, len)),
+        }
+        let len = u16::try_from(builder.exprs.len() - start as usize).ok()?;
+        Some((start, len))
+    }
     fn compile_str_expr(&self, instrs: &[RawInstr], builder: &mut ScriptBuilder) -> Option<(u32, u8)> {
         if instrs.is_empty() {
             return None;
@@ -861,6 +903,7 @@ impl Vm {
             str_parts: builder.str_parts.into_boxed_slice(),
             calls: builder.calls.into_boxed_slice(),
             call_args: builder.call_args.into_boxed_slice(),
+            cg_args: builder.cg_args.into_boxed_slice(),
             varinfos: builder.varinfos.into_boxed_slice(),
             cmds: std::iter::repeat_with(|| None).take(count).collect(),
             failed: FxHashMap::default(),
@@ -941,6 +984,18 @@ impl Vm {
             HandlerKind::Declare if !windows.is_empty() => self
                 .compile_declare(group.opcode, windows, script, builder)
                 .unwrap_or(Plan::Generic),
+            HandlerKind::Domain(Domain::Graphics)
+                if self
+                    .tables
+                    .boot
+                    .yscm
+                    .command(group.opcode)
+                    .is_some_and(|d| d.name == "CG")
+                    && !windows.is_empty() =>
+            {
+                self.compile_cg(group.opcode, windows, script, builder)
+                    .unwrap_or(Plan::Generic)
+            }
             HandlerKind::Go if !windows.is_empty() => (|| {
                 let instrs = self.decode_window_strict(payload(&windows[0]))?;
                 let name = self.decode_str_literal(&instrs)?;
@@ -971,6 +1026,84 @@ impl Vm {
             _ => Plan::Generic,
         };
         op
+    }
+
+    fn compile_cg(
+        &self,
+        opcode: u8,
+        windows: &[WindowRec],
+        script: &ScriptFile,
+        builder: &mut ScriptBuilder,
+    ) -> Option<Plan> {
+        let decl = self.tables.boot.yscm.command(opcode)?;
+        let mark = builder.checkpoint();
+        let args_start = u32::try_from(builder.cg_args.len()).ok()?;
+        let mut id: Option<(u32, u16)> = None;
+        let mut idno = (0u32, 0u16);
+        for w in windows {
+            if w.length == 0 {
+                continue;
+            }
+            let name = decl
+                .params
+                .get(usize::from(w.kind))
+                .map(|p| p.name.as_str())
+                .filter(|n| !n.is_empty())?;
+            let comp = (w.slot >> 8) as u32;
+            if comp > 2 {
+                builder.rollback(mark);
+                return None;
+            }
+            let instrs = self.decode_window_strict(script.window_payload(w))?;
+            match name {
+                "ID" => {
+                    let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
+                    id = Some((start, u16::from(len)));
+                }
+                "IDNO" => idno = self.materialize_expr(self.compile_expr_instrs(&instrs, builder)?, builder)?,
+                _ => {
+                    let int_mark = builder.checkpoint();
+                    let expr = match self.compile_expr_instrs(&instrs, builder) {
+                        Some(e) => CallArgExpr::Int(e),
+                        None => {
+                            builder.rollback(int_mark);
+                            if let Some(bytes) = self.decode_str_literal(&instrs) {
+                                CallArgExpr::StrLit(builder.add_str(&bytes)?)
+                            } else if let Some(var) = crate::expr::single_value_var(&instrs) {
+                                if var.space == VarSpace::Dollar && var.id >= self.sys_count {
+                                    CallArgExpr::StrVar(var)
+                                } else {
+                                    builder.rollback(mark);
+                                    return None;
+                                }
+                            } else {
+                                let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
+                                CallArgExpr::StrParts { start, len }
+                            }
+                        }
+                    };
+                    builder.cg_args.push(CgArg {
+                        slot: w.kind,
+                        comp: comp as u8,
+                        expr,
+                    });
+                }
+            }
+        }
+        let len = builder.cg_args.len() - args_start as usize;
+        let Some(args_len) = u8::try_from(len).ok() else {
+            builder.rollback(mark);
+            return None;
+        };
+        let (id_start, id_len) = id?;
+        Some(Plan::Cg {
+            id_start,
+            id_len,
+            idno_start: idno.0,
+            idno_len: idno.1,
+            args_start,
+            args_len,
+        })
     }
 
     fn compile_let(
@@ -1007,7 +1140,7 @@ impl Vm {
                         return Some(Plan::LetStrVar { dst: var, src });
                     }
                 }
-                if let Some((start, len)) = self.compile_str_expr(&rhs_instrs, builder) {
+                if let Some((start, len)) = self.compile_str_expr_checked(&rhs_instrs, builder) {
                     return Some(Plan::LetStrParts { var, start, len });
                 }
             }
@@ -1127,7 +1260,7 @@ impl Vm {
                             return Some(Plan::DeclareStrVar { dst: var, src });
                         }
                     }
-                    if let Some((start, len)) = self.compile_str_expr(&instrs, builder) {
+                    if let Some((start, len)) = self.compile_str_expr_checked(&instrs, builder) {
                         return Some(Plan::DeclareStrParts { var, start, len });
                     }
                     None
@@ -1161,7 +1294,7 @@ impl Vm {
                         return None;
                     }
                 } else {
-                    let (start, len) = self.compile_str_expr(&instrs, builder)?;
+                    let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
                     CallArgExpr::StrParts { start, len }
                 }
             }
@@ -1366,7 +1499,7 @@ impl Vm {
                             return None;
                         };
                         VarInfoKind::SearchStrLit { span, start }
-                    } else if let Some((parts_start, parts_len)) = self.compile_str_expr(&instrs, builder) {
+                    } else if let Some((parts_start, parts_len)) = self.compile_str_expr_checked(&instrs, builder) {
                         VarInfoKind::SearchStrParts {
                             parts_start,
                             parts_len,
@@ -1498,6 +1631,13 @@ impl Vm {
             }
         }
         true
+    }
+
+    #[inline]
+    fn eval_expr_stack_at(&self, st: &ExecState, script_id: u32, start: u32, len: u16) -> Option<i64> {
+        let mut stack = [0i64; EVAL_STACK_CAP];
+        let sp = self.eval_expr_stack(st, script_id, start, len, &mut stack)?;
+        (sp == 1).then_some(stack[0])
     }
 
     #[inline]
@@ -2014,6 +2154,76 @@ impl Vm {
                 if !ok {
                     return Ok(None);
                 }
+                Ok(Some(StepOutcome::Continue))
+            }
+            Plan::Cg {
+                id_start,
+                id_len,
+                idno_start,
+                idno_len,
+                args_start,
+                args_len,
+            } => {
+                if self.other.is_some() || self.graphics_host.is_none() {
+                    return Ok(None);
+                }
+                let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                let mut id_buf = std::mem::take(&mut self.str_scratch);
+                let built = self.eval_str_parts_into(st, script_id, id_start, id_len as u8, &mut id_buf);
+                let idno_value = if idno_len == 0 {
+                    Some(None)
+                } else {
+                    self.eval_expr_stack_at(st, script_id, idno_start, idno_len).map(Some)
+                };
+                let mut args = std::mem::take(&mut self.domain_args_scratch);
+                args.clear();
+                let start = args_start as usize;
+                let ok = built
+                    && idno_value.is_some()
+                    && (|| -> Option<()> {
+                        for arg in &table.cg_args[start..start + usize::from(args_len)] {
+                            let value = match arg.expr {
+                                CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
+                                CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
+                                CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
+                                CallArgExpr::StrParts { start: ps, len: pl } => {
+                                    let mut buf = Vec::new();
+                                    self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
+                                        .then_some(())
+                                        .or(None)?;
+                                    Value::Str(buf)
+                                }
+                            };
+                            let (value, offset) = match (arg.comp, value) {
+                                (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
+                                (2, Value::Float(f)) => (Value::Float(-f), true),
+                                (c, other) => (other, c != 0),
+                            };
+                            args.push(ArgValue {
+                                slot: arg.slot,
+                                value,
+                                reference: None,
+                                offset,
+                            });
+                        }
+                        Some(())
+                    })()
+                    .is_some();
+                if !ok {
+                    id_buf.clear();
+                    self.str_scratch = id_buf;
+                    args.clear();
+                    self.domain_args_scratch = args;
+                    return Ok(None);
+                }
+                let frame = self.frame;
+                if let Some(host) = self.graphics_host.as_mut() {
+                    host.apply_cg(&id_buf, idno_value.flatten(), &args, frame, Some(script_id), Some(pc));
+                }
+                id_buf.clear();
+                self.str_scratch = id_buf;
+                args.clear();
+                self.domain_args_scratch = args;
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Go(label) => {

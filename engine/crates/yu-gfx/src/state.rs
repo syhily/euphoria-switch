@@ -3229,6 +3229,32 @@ impl GfxState {
         }
     }
 
+    pub fn apply_cg_parts(
+        &mut self,
+        id: &[u8],
+        idno: Option<i64>,
+        args: &[ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        self.invalidate_frame();
+        self.frame = frame;
+        self.cur_call = script.zip(pc);
+        self.cur_call_cmd.clear();
+        self.cur_call_cmd.push_str("CG");
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
+        for a in args {
+            let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
+                self.arg_slot_missing("CG", a.slot);
+                continue;
+            };
+            params.push((name, EngineValue::from_value(&a.value), a.offset));
+        }
+        self.apply_cg_resolved(id, idno, &params);
+        self.cur_call = None;
+    }
+
     fn apply_cg_inner(&mut self, args: &[ArgValue]) {
         let mut id: Option<&[u8]> = None;
         let mut idno: Option<i64> = None;
@@ -3258,8 +3284,12 @@ impl GfxState {
             );
             return;
         };
+        self.apply_cg_resolved(id, idno, &params);
+    }
+
+    fn apply_cg_resolved(&mut self, id: &[u8], idno: Option<i64>, params: &[(std::rc::Rc<str>, EngineValue, bool)]) {
         let mut file_diags = Vec::new();
-        let mut file = take_file(&params, &mut file_diags);
+        let mut file = take_file(params, &mut file_diags);
 
         if cg_file_trace() {
             let at = self
@@ -3308,7 +3338,7 @@ impl GfxState {
             file = Some(TextureRef::SolidBlack1x1);
         }
         let trailing = id.ends_with(b"/");
-        let parsed = path::normalize(&id, idno, trailing);
+        let parsed = path::normalize(id, idno, trailing);
         let is_dir = parsed.is_dir;
         for d in file_diags {
             self.push_diag("CG", d);
@@ -3344,7 +3374,7 @@ impl GfxState {
             let (diags, order_changed) = {
                 let node = self.nodes.get_mut(&parsed.path).expect("group just ensured");
                 let prev = (node.layer.alpha, node.layer.z);
-                let diags = apply_layer_params(Arc::make_mut(&mut node.layer), &params, true, None);
+                let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, true, None);
                 (diags, (node.layer.alpha, node.layer.z) != prev)
             };
             if order_changed {
@@ -3353,7 +3383,7 @@ impl GfxState {
             for d in diags {
                 self.push_diag("CG", d);
             }
-            self.record_mask_op(&parsed.path, &params);
+            self.record_mask_op(&parsed.path, params);
             return;
         }
 
@@ -3475,7 +3505,7 @@ impl GfxState {
         let (diags, order_changed) = {
             let node = self.nodes.get_mut(&parsed.path).expect("layer just ensured");
             let prev = (node.layer.alpha, node.layer.z);
-            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), &params, false, copy_rect);
+            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, false, copy_rect);
             (diags, (node.layer.alpha, node.layer.z) != prev)
         };
         if order_changed {
@@ -3493,7 +3523,7 @@ impl GfxState {
                 }
             }
         }
-        self.record_mask_op(&parsed.path, &params);
+        self.record_mask_op(&parsed.path, params);
 
         if cg_file_trace() {
             if let Some(node) = self.nodes.get(&parsed.path) {
