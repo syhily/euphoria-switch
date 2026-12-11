@@ -6,7 +6,7 @@ license.workspace = true
 description = "Pack editable JSONL translations into the runtime translate.json"
 
 [dependencies]
-yu-json = { path = "../yu-json" }
+yu-format = { path = "../yu-format" }
 
 [[bin]]
 name = "pack-translation"

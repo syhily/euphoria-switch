@@ -13,8 +13,8 @@ desktop-smoke = []
 log = "0.4"
 yu-engine = { path = "../../yu-engine" }
 yu-rt = { path = "../../yu-rt" }
+yu-format = { path = "../../yu-format" }
 yu-render-core = { path = "../../yu-render/core" }
-yu-json = { path = "../../yu-json" }
 yu-backend-wgpu = { path = "../../yu-render/wgpu" }
 raw-window-handle = "0.6"
 wgpu = "27.0.1"

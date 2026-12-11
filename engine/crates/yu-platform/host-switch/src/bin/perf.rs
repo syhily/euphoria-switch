@@ -34,7 +34,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use yu_engine::engine::{Engine, FrameOpSummary, FrameReport};
 use yu_host_switch::create_engine_with_gpu;
-use yu_json::Value as Json;
+use yu_format::json::Value as Json;
 
 // ------------------------------------------------------------------ 命令行
 
@@ -2673,7 +2673,7 @@ fn print_summary(results: &[ScenarioResult]) {
 fn load_baseline(path: &Path) -> Json {
     let text = std::fs::read_to_string(path)
         .unwrap_or_else(|error| panic!("读取基线 {} 失败: {error}", path.display()));
-    yu_json::parse(&text).unwrap_or_else(|error| panic!("解析基线失败: {error}"))
+    yu_format::json::parse(&text).unwrap_or_else(|error| panic!("解析基线失败: {error}"))
 }
 
 fn baseline_step<'a>(baseline: &'a Json, scenario: &str, step: &str) -> Option<&'a Json> {
@@ -2789,14 +2789,14 @@ fn main() {
 
     let report = build_report(&results, &opts);
     let report_path = opts.out.join("report.json");
-    std::fs::write(&report_path, yu_json::to_pretty(&report)).expect("写 report.json 失败");
+    std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("写 report.json 失败");
     println!("\nreport: {}", report_path.display());
 
     if let Some(path) = &opts.save_baseline {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        std::fs::write(path, yu_json::to_pretty(&report)).expect("写基线失败");
+        std::fs::write(path, yu_format::json::to_pretty(&report)).expect("写基线失败");
         println!("baseline 已写入 {}", path.display());
     }
     if let Some(path) = &opts.baseline {
@@ -2805,7 +2805,7 @@ fn main() {
         println!("baseline 对比:{regressions} 处 >25% 回归");
         // 对比结果重新落盘,便于 CI 存档。
         let report = build_report(&results, &opts);
-        std::fs::write(&report_path, yu_json::to_pretty(&report)).expect("写 report.json 失败");
+        std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("写 report.json 失败");
     }
 
     print_hotspots(&results);

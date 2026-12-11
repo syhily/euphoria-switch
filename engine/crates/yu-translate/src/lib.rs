@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use yu_json::{self as json, Value};
+use yu_format::json::{self as json, Value};
 
 /// 运行时文件声明的 schema。
 pub const SCHEMA: &str = "yuris-translate-1";

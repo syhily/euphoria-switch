@@ -1800,7 +1800,6 @@ dependencies = [
  "yu-format",
  "yu-gfx",
  "yu-host-disk",
- "yu-json",
  "yu-log",
  "yu-movie-plmpeg",
  "yu-render-core",
@@ -1867,16 +1866,12 @@ dependencies = [
  "wgpu",
  "yu-backend-wgpu",
  "yu-engine",
+ "yu-format",
  "yu-horizon",
- "yu-json",
  "yu-render-core",
  "yu-rt",
  "yu-sound",
 ]
-
-[[package]]
-name = "yu-json"
-version = "0.5.9"
 
 [[package]]
 name = "yu-log"
@@ -1952,7 +1947,7 @@ dependencies = [
 name = "yu-translate"
 version = "0.5.9"
 dependencies = [
- "yu-json",
+ "yu-format",
 ]
 
 [[package]]
