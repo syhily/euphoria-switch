@@ -1,6 +1,5 @@
-/target
-/.cargo
-/dist
+target/
+dist/
 .DS_Store
 
 # Third-party sources stay out of the tree by default; the libc Switch port is

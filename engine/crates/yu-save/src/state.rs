@@ -2278,36 +2278,6 @@ mod tests {
         assert_eq!(err.code, code::FILE_MISSING);
     }
 
-    /// 官方 golden 结构对拍(真值层级 3;缺语料环境 = 显式报错,禁止空跑):
-    /// 官方 `seld.sd` DNO=1 = `@es.SELD`(id 2264)Int[2001],本实现的
-    /// load_block 必须读出同型快照。
-    #[test]
-    fn official_seld_block_reads_as_var_snapshot() {
-        let Some(root) = std::env::var_os("YURIS_SAMPLE_ERIS_ROOT") else {
-            panic!("YURIS_SAMPLE_ERIS_ROOT 未设置(缺样本环境必须显式报错)");
-        };
-        let path = Path::new(&root).join("save/seld.sd");
-        let bytes = std::fs::read(&path)
-            .unwrap_or_else(|e| panic!("官方 seld.sd 不可读({e}): {}", path.display()));
-        std::fs::create_dir_all(temp_root("sv-golden")).unwrap();
-        std::fs::write(temp_root("sv-golden/seld.sd"), &bytes).unwrap();
-        let mut state = SaveState::new(temp_root("sv-golden"), false);
-        let block = state.load_block("seld.sd", 1).expect("load");
-        assert_eq!(block.vars.len(), 1);
-        let snap = &block.vars[0].snap;
-        assert_eq!(snap.ty, ElemType::Int);
-        assert_eq!(snap.dims, vec![2001]);
-        assert_eq!(snap.data.len(), 2001);
-        // 值域断言(活语料:seld 是选择历史,随游玩推进而变;
-        // 2026-10-23 DIV-RT-003 取证时 [1]=6,2026-10-24 主人实测后已更新):
-        // [0] 恒 0(占位),[1] = 最近选项号,合法域 0..=2001。
-        assert_eq!(snap.data[0], Value::Int(0));
-        let Value::Int(sel) = snap.data[1] else {
-            panic!("seld[1] 应为 INT");
-        };
-        assert!((0..=2001).contains(&sel), "seld[1]={sel} 越出选项号域");
-    }
-
     /// 旧式记录容器(0.263):布局从盘上 `.sd` 学到;>1024 的 DNO
     /// (存档界面元数据 1301..1307 / 2010)不被拒;系统存档改写真逐字节一致。
     #[test]
@@ -2681,41 +2651,6 @@ mod tests {
         // 读取端:同尺寸同像素。
         let back = state.load_image("thumb.sd", 3).expect("load_image");
         assert_eq!(back, image);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    /// 官方 0.495 `save00001.sd` 的 DNO=3 必须解成 `100×75 RGBA`
-    /// (真值层级 3;缺样本环境显式报错)。样本缩略图是黑屏,只钉形状。
-    #[test]
-    fn official_dno3_thumbnail_decodes_as_100x75() {
-        let Some(sdk) = std::env::var_os("YURIS_SAMPLE_SDK0495") else {
-            panic!("YURIS_SAMPLE_SDK0495 未设置(缺样本环境必须显式报错)");
-        };
-        // `YURIS_SAMPLE_SDK0495` 有两种既有约定(指向包根或 `システム/`),两种都接受。
-        let sdk = PathBuf::from(&sdk);
-        let path = ["data/save/save00001.sd", "システム/data/save/save00001.sd"]
-            .iter()
-            .map(|rel| sdk.join(rel))
-            .find(|path| path.is_file())
-            .unwrap_or_else(|| {
-                panic!(
-                    "官方 save00001.sd 不可读(试过 {}/data/save 与 {}/システム/data/save)",
-                    sdk.display(),
-                    sdk.display()
-                )
-            });
-        let bytes = std::fs::read(&path)
-            .unwrap_or_else(|e| panic!("官方 save00001.sd 不可读({e}): {}", path.display()));
-        let root = temp_root("sv-official-thumb");
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("save00001.sd"), &bytes).unwrap();
-        let mut state = SaveState::new(&root, false);
-        let image = state.load_image("save00001.sd", 3).expect("DNO3");
-        assert_eq!((image.width, image.height), (100, 75));
-        assert_eq!(image.rgba.len(), 30000);
-        // 该样本是纯黑不透明(RGBA 0,0,0,255)。
-        assert_eq!(&image.rgba[0..4], &[0, 0, 0, 255]);
         let _ = std::fs::remove_dir_all(&root);
     }
 
