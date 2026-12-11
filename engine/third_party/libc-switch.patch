@@ -1,0 +1,291 @@
+--- a/Cargo.toml	2006-07-24 09:21:28
++++ b/Cargo.toml	2026-12-11 23:19:16
+@@ -13,7 +13,7 @@
+ edition = "2021"
+ rust-version = "1.65"
+ name = "libc"
+-version = "0.2.186"
++version = "0.2.191"
+ authors = ["The Rust Project Developers"]
+ build = "build.rs"
+ exclude = [
+--- a/src/new/horizon/mod.rs	2006-07-24 09:21:28
++++ b/src/new/horizon/mod.rs	2026-12-11 23:19:16
+@@ -1,2 +1,6 @@
+ //! Switch libc.
+ // FIXME(horizon): link to headers or manpages needed.
++
++use crate::prelude::*;
++
++pub const BUFSIZ: c_uint = 1024;
+--- a/src/new/mod.rs	2006-07-24 09:21:28
++++ b/src/new/mod.rs	2026-12-11 23:19:16
+@@ -77,7 +77,7 @@
+         // pub(crate) use hermit_abi::*;
+     } else if #[cfg(target_os = "horizon")] {
+         mod horizon;
+-        // pub(crate) use horizon::*;
++        pub use horizon::*;
+     } else if #[cfg(target_os = "hurd")] {
+         mod hurd;
+         // pub(crate) use hurd::*;
+--- a/src/unix/newlib/mod.rs	2006-07-24 09:21:28
++++ b/src/unix/newlib/mod.rs	2026-12-11 23:19:16
+@@ -1,7 +1,16 @@
+ use crate::prelude::*;
+ 
+-pub type blkcnt_t = i32;
+-pub type blksize_t = i32;
++// wotlk-nx: devkitA64's newlib (the Switch, aarch64 Horizon) has them as `long`; the 3DS's 32-bit sizes do not fit its
++// `struct stat`.
++cfg_if! {
++    if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub type blkcnt_t = c_long;
++        pub type blksize_t = c_long;
++    } else {
++        pub type blkcnt_t = i32;
++        pub type blksize_t = i32;
++    }
++}
+ 
+ pub type clockid_t = c_ulong;
+ 
+@@ -14,6 +23,12 @@
+         pub type dev_t = c_short;
+         pub type ino_t = c_ushort;
+         pub type off_t = c_int;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        // wotlk-nx: devkitA64's newlib (sys/_types.h, measured with its gcc): `struct stat` then lines up (st_size at 16,
++        // 104 bytes in all), as does `struct dirent` (d_name at 3).
++        pub type dev_t = c_short;
++        pub type ino_t = c_ushort;
++        pub type off_t = i64;
+     } else {
+         pub type dev_t = u32;
+         pub type ino_t = u32;
+@@ -34,7 +49,9 @@
+ pub type rlim_t = u32;
+ 
+ cfg_if! {
+-    if #[cfg(target_os = "horizon")] {
++    if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub type sa_family_t = u8; // wotlk-nx: libnx's BSD sockets
++    } else if #[cfg(target_os = "horizon")] {
+         pub type sa_family_t = u16;
+     } else {
+         pub type sa_family_t = u8;
+@@ -43,8 +60,14 @@
+ 
+ pub type socklen_t = u32;
+ pub type speed_t = u32;
+-pub type suseconds_t = i32;
+ cfg_if! {
++    if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub type suseconds_t = c_long; // wotlk-nx: devkitA64's newlib
++    } else {
++        pub type suseconds_t = i32;
++    }
++}
++cfg_if! {
+     if #[cfg(target_os = "espidf")] {
+         pub type tcflag_t = u16;
+     } else {
+@@ -222,6 +245,8 @@
+         bits: [u32; 32],
+     }
+ 
++    // wotlk-nx: devkitA64's holds pointers (8-byte aligned).
++    #[cfg_attr(all(target_os = "horizon", target_arch = "aarch64"), repr(align(8)))]
+     pub struct pthread_attr_t {
+         // Unverified
+         #[cfg(not(target_os = "espidf"))]
+@@ -249,18 +274,22 @@
+         __size: [u8; __SIZEOF_PTHREAD_RWLOCKATTR_T],
+     }
+ 
++    // wotlk-nx: devkitA64's are 4-byte aligned.
++    #[cfg_attr(all(target_os = "horizon", target_arch = "aarch64"), repr(align(4)))]
+     #[cfg_attr(
++        all(not(all(target_os = "horizon", target_arch = "aarch64")), any(
+         all(
+             target_pointer_width = "32",
+             any(target_arch = "mips", target_arch = "arm", target_arch = "powerpc")
+-        ),
++        ))),
+         repr(align(4))
+     )]
+     #[cfg_attr(
++        all(not(all(target_os = "horizon", target_arch = "aarch64")), any(
+         any(
+             target_pointer_width = "64",
+             not(any(target_arch = "mips", target_arch = "arm", target_arch = "powerpc"))
+-        ),
++        ))),
+         repr(align(8))
+     )]
+     pub struct pthread_mutex_t {
+@@ -268,18 +297,22 @@
+         size: [u8; crate::__SIZEOF_PTHREAD_MUTEX_T],
+     }
+ 
++    // wotlk-nx: devkitA64's are 4-byte aligned.
++    #[cfg_attr(all(target_os = "horizon", target_arch = "aarch64"), repr(align(4)))]
+     #[cfg_attr(
++        all(not(all(target_os = "horizon", target_arch = "aarch64")), any(
+         all(
+             target_pointer_width = "32",
+             any(target_arch = "mips", target_arch = "arm", target_arch = "powerpc")
+-        ),
++        ))),
+         repr(align(4))
+     )]
+     #[cfg_attr(
++        all(not(all(target_os = "horizon", target_arch = "aarch64")), any(
+         any(
+             target_pointer_width = "64",
+             not(any(target_arch = "mips", target_arch = "arm", target_arch = "powerpc"))
+-        ),
++        ))),
+         repr(align(8))
+     )]
+     pub struct pthread_rwlock_t {
+@@ -287,7 +320,10 @@
+         size: [u8; crate::__SIZEOF_PTHREAD_RWLOCK_T],
+     }
+ 
++    // wotlk-nx: devkitA64's are 4-byte aligned.
++    #[cfg_attr(all(target_os = "horizon", target_arch = "aarch64"), repr(align(4)))]
+     #[cfg_attr(
++        all(not(all(target_os = "horizon", target_arch = "aarch64")), any(
+         any(
+             target_pointer_width = "32",
+             target_arch = "x86_64",
+@@ -295,10 +331,11 @@
+             target_arch = "mips64",
+             target_arch = "s390x",
+             target_arch = "sparc64"
+-        ),
++        ))),
+         repr(align(4))
+     )]
+     #[cfg_attr(
++        all(not(all(target_os = "horizon", target_arch = "aarch64")), any(
+         not(any(
+             target_pointer_width = "32",
+             target_arch = "x86_64",
+@@ -306,7 +343,7 @@
+             target_arch = "mips64",
+             target_arch = "s390x",
+             target_arch = "sparc64"
+-        )),
++        )))),
+         repr(align(8))
+     )]
+     pub struct pthread_mutexattr_t {
+@@ -320,7 +357,9 @@
+         size: [u8; crate::__SIZEOF_PTHREAD_COND_T],
+     }
+ 
+-    #[repr(align(4))]
++    // wotlk-nx: devkitA64's is 8 bytes, 8-byte aligned (a clock id).
++    #[cfg_attr(not(all(target_os = "horizon", target_arch = "aarch64")), repr(align(4)))]
++    #[cfg_attr(all(target_os = "horizon", target_arch = "aarch64"), repr(align(8)))]
+     pub struct pthread_condattr_t {
+         // Unverified
+         size: [u8; crate::__SIZEOF_PTHREAD_CONDATTR_T],
+@@ -331,9 +370,15 @@
+ pub const PTHREAD_MUTEX_INITIALIZER: pthread_mutex_t = pthread_mutex_t {
+     size: [__PTHREAD_INITIALIZER_BYTE; __SIZEOF_PTHREAD_MUTEX_T],
+ };
++#[cfg(not(all(target_os = "horizon", target_arch = "aarch64")))]
+ pub const PTHREAD_COND_INITIALIZER: pthread_cond_t = pthread_cond_t {
+     size: [__PTHREAD_INITIALIZER_BYTE; __SIZEOF_PTHREAD_COND_T],
+ };
++// wotlk-nx: devkitA64's starts with its clock, CLOCK_REALTIME (1).
++#[cfg(all(target_os = "horizon", target_arch = "aarch64"))]
++pub const PTHREAD_COND_INITIALIZER: pthread_cond_t = pthread_cond_t {
++    size: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++};
+ pub const PTHREAD_RWLOCK_INITIALIZER: pthread_rwlock_t = pthread_rwlock_t {
+     size: [__PTHREAD_INITIALIZER_BYTE; __SIZEOF_PTHREAD_RWLOCK_T],
+ };
+@@ -367,6 +412,18 @@
+         pub const __SIZEOF_PTHREAD_RWLOCK_T: usize = 4;
+         pub const __SIZEOF_PTHREAD_RWLOCKATTR_T: usize = 4;
+         pub const __SIZEOF_PTHREAD_BARRIER_T: usize = 4;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        // wotlk-nx: devkitA64's newlib (sys/_pthreadtypes.h, sizes measured with its gcc). Its mutex and rwlock
++        // initializers are zeros; the condition variable's starts with CLOCK_REALTIME (1).
++        const __PTHREAD_INITIALIZER_BYTE: u8 = 0x00;
++        pub const __SIZEOF_PTHREAD_ATTR_T: usize = 24;
++        pub const __SIZEOF_PTHREAD_MUTEX_T: usize = 12;
++        pub const __SIZEOF_PTHREAD_MUTEXATTR_T: usize = 4;
++        pub const __SIZEOF_PTHREAD_COND_T: usize = 16;
++        pub const __SIZEOF_PTHREAD_CONDATTR_T: usize = 8;
++        pub const __SIZEOF_PTHREAD_RWLOCK_T: usize = 16;
++        pub const __SIZEOF_PTHREAD_RWLOCKATTR_T: usize = 8;
++        pub const __SIZEOF_PTHREAD_BARRIER_T: usize = 32;
+     } else if #[cfg(target_os = "rtems")] {
+         const __PTHREAD_INITIALIZER_BYTE: u8 = 0x00;
+         pub const __SIZEOF_PTHREAD_ATTR_T: usize = 96;
+@@ -578,6 +635,8 @@
+ cfg_if! {
+     if #[cfg(target_os = "espidf")] {
+         pub const PF_INET6: c_int = 10;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub const PF_INET6: c_int = 28; // wotlk-nx: libnx
+     } else {
+         pub const PF_INET6: c_int = 23;
+     }
+@@ -631,7 +690,9 @@
+ pub const SO_SNDTIMEO: c_int = 0x1005;
+ pub const SO_RCVTIMEO: c_int = 0x1006;
+ cfg_if! {
+-    if #[cfg(target_os = "horizon")] {
++    if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub const SO_ERROR: c_int = 0x1007; // wotlk-nx: libnx
++    } else if #[cfg(target_os = "horizon")] {
+         pub const SO_ERROR: c_int = 0x1009;
+     } else {
+         pub const SO_ERROR: c_int = 0x1007;
+@@ -669,6 +730,9 @@
+     } else if #[cfg(target_os = "espidf")] {
+         pub const TCP_NODELAY: c_int = 1;
+         pub const TCP_MAXSEG: c_int = 8194;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub const TCP_NODELAY: c_int = 1; // wotlk-nx: libnx
++        pub const TCP_MAXSEG: c_int = 2;
+     } else {
+         pub const TCP_NODELAY: c_int = 8193;
+         pub const TCP_MAXSEG: c_int = 8194;
+@@ -703,6 +767,8 @@
+         pub const IP_TTL: c_int = 4;
+     } else if #[cfg(target_os = "espidf")] {
+         pub const IP_TTL: c_int = 2;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub const IP_TTL: c_int = 4; // wotlk-nx: libnx
+     } else {
+         pub const IP_TTL: c_int = 8;
+     }
+@@ -727,6 +793,9 @@
+     } else if #[cfg(target_os = "espidf")] {
+         pub const IP_ADD_MEMBERSHIP: c_int = 3;
+         pub const IP_DROP_MEMBERSHIP: c_int = 4;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub const IP_ADD_MEMBERSHIP: c_int = 12; // wotlk-nx: libnx
++        pub const IP_DROP_MEMBERSHIP: c_int = 13;
+     } else {
+         pub const IP_ADD_MEMBERSHIP: c_int = 11;
+         pub const IP_DROP_MEMBERSHIP: c_int = 12;
+@@ -799,6 +868,11 @@
+         pub const EAI_FAMILY: c_int = 204;
+         pub const EAI_MEMORY: c_int = 203;
+         pub const EAI_NONAME: c_int = 200;
++        pub const EAI_SOCKTYPE: c_int = 10;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub const EAI_FAMILY: c_int = 5; // wotlk-nx: libnx's netdb.h
++        pub const EAI_MEMORY: c_int = 6;
++        pub const EAI_NONAME: c_int = 8;
+         pub const EAI_SOCKTYPE: c_int = 10;
+     } else if #[cfg(not(target_os = "vita"))] {
+         pub const EAI_FAMILY: c_int = -303;

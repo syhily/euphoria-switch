@@ -3,6 +3,7 @@
 export RUSTUP_TOOLCHAIN=nightly-2026-11-25
 export CARGO_TARGET_DIR="$ROOT/target"
 TARGET_SPEC="$ROOT/engine/targets/aarch64-nintendo-switch-newlib.json"
+ROOT="$ROOT" sh "$ROOT/engine/tools/libc-bootstrap.sh"
 A64=/opt/devkitpro/devkitA64/bin
 export CC_aarch64_nintendo_switch_newlib=$A64/aarch64-none-elf-gcc
 export AR_aarch64_nintendo_switch_newlib=$A64/aarch64-none-elf-ar
