@@ -869,7 +869,7 @@ pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_log::Diag {
     diag::fatal(
         code::rt::NESTING,
         Boundary::Script,
-        format!("{what} 嵌套超过上限:当前 {depth},引擎上限 {limit}"),
+        format!("{what} nesting over the cap: now {depth}, engine cap {limit}"),
     )
 }
 
@@ -985,9 +985,9 @@ mod tests {
         s.node_mut("a").unwrap().wait_frames = 2;
         let mut exec = MockExec::new().script("a", vec![StepOutcome::Yield]);
         s.tick_frame(&mut exec, 0);
-        assert_eq!(exec.count("a"), 0, "FRAME=2 第一帧休眠");
+        assert_eq!(exec.count("a"), 0, "FRAME=2 sleeps the first frame");
         s.tick_frame(&mut exec, 0);
-        assert_eq!(exec.count("a"), 1, "第二帧醒");
+        assert_eq!(exec.count("a"), 1, "wakes on the second frame");
     }
 
     #[test]
@@ -1051,7 +1051,7 @@ mod tests {
         s.tick_frame(&mut exec, 0);
         assert!(
             s.find_by_id("b").is_none(),
-            "TASKEND 后任务从链中移除(EXIST 立即为 0)"
+            "after TASKEND the task is removed from the chain (EXIST is immediately 0)"
         );
         assert_eq!(exec.count("b"), 0);
     }
@@ -1065,7 +1065,7 @@ mod tests {
             .script("a", vec![StepOutcome::Continue, StepOutcome::Continue])
             .effects("a", vec![Effect::FinishTask("a".to_string())]);
         s.tick_frame(&mut exec, 0);
-        assert_eq!(exec.count("a"), 1, "TASKEND 后立即停止泵,不再执行下一条");
+        assert_eq!(exec.count("a"), 1, "after TASKEND pumping stops immediately; the next command does not run");
     }
 
     #[test]
@@ -1081,7 +1081,7 @@ mod tests {
         let mut again = seed("a");
         again.pc = 7;
         s.spawn(again);
-        assert_eq!(s.find_by_id("a").unwrap().pc, 7, "重建不复用旧 pc");
+        assert_eq!(s.find_by_id("a").unwrap().pc, 7, "a rebuild does not reuse the old pc");
     }
 
     #[test]
@@ -1118,7 +1118,7 @@ mod tests {
         assert_eq!(
             exec.calls,
             vec!["high", "mid_a", "mid_b", "low"],
-            "泵顺序 = 优先级降序"
+            "pump order = descending priority"
         );
     }
 
@@ -1151,8 +1151,8 @@ mod tests {
         v.push(StepOutcome::Yield);
         let mut exec = MockExec::new().script("a", v.clone());
         let r = s.tick_frame(&mut exec, 0);
-        assert_eq!(r.commands_pumped, 0, "0ms 预算必须在首条命令前断出");
-        assert!(r.budget_breaks >= 1, "预算断出必须计数");
+        assert_eq!(r.commands_pumped, 0, "a 0ms budget must break out before the first command");
+        assert!(r.budget_breaks >= 1, "budget break-outs must be counted");
         // 预算不改变任务状态:任务仍在链上、pc 未动,下一帧继续泵。
         assert_eq!(s.find_by_id("a").unwrap().pc, 0);
         assert_eq!(s.live_tasks(), 1);
@@ -1180,10 +1180,10 @@ mod tests {
             .unfinished_at_call
             .iter()
             .find(|(id, _)| id == "b")
-            .expect("b 必须在同一逻辑帧内被泵");
+            .expect("b must be pumped in the same logical frame");
         assert!(
             !b_view.iter().any(|id| id == "a"),
-            "A 自然 RETURN 后同帧 B 必须看到 A 已结束(TASKINFO EXIST=0),实际视图 {b_view:?}"
+            "after A returns naturally, B in the same frame must see A ended (TASKINFO EXIST=0); actual view {b_view:?}"
         );
     }
 
@@ -1197,15 +1197,15 @@ mod tests {
             .fail_once("a", "boom")
             .script("b", vec![StepOutcome::Yield]);
         let r = s.tick_frame(&mut exec, 0);
-        assert_eq!(r.errors.len(), 1, "错误必须记录");
+        assert_eq!(r.errors.len(), 1, "errors must be recorded");
         let (_, b_view) = exec
             .unfinished_at_call
             .iter()
             .find(|(id, _)| id == "b")
-            .expect("b 必须在同一逻辑帧内被泵");
+            .expect("b must be pumped in the same logical frame");
         assert!(
             !b_view.iter().any(|id| id == "a"),
-            "A 报错结束后同帧 B 必须看到 A 已结束,实际视图 {b_view:?}"
+            "after A ends with an error, B in the same frame must see A ended; actual view {b_view:?}"
         );
     }
 }

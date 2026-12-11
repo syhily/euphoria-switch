@@ -454,12 +454,12 @@ impl<'a> Evaluator<'a> {
             Some(Slot::Ref(r)) => Err(diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                format!("求值结果是被引用的变量槽({}),不是值", r.display()),
+                format!("the evaluation result is a referenced variable slot ({}), not a value", r.display()),
             )),
             None => Err(diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                "空表达式(无结果)",
+                "empty expression (no result)",
             )),
         }
     }
@@ -471,12 +471,12 @@ impl<'a> Evaluator<'a> {
             Some(Slot::Ref(r)) => Err(diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                format!("表达式以变量引用 {} 结尾,此处需要值", r.display()),
+                format!("the expression ends with a variable reference {}; a value is required here", r.display()),
             )),
             None => Err(diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                "表达式窗口为空",
+                "the expression window is empty",
             )),
         }
     }
@@ -514,7 +514,7 @@ impl<'a> Evaluator<'a> {
             return Err(diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                "左值窗口为空",
+                "the lvalue window is empty",
             ));
         }
         // 单条变量指令 = 标量左值。
@@ -538,7 +538,7 @@ impl<'a> Evaluator<'a> {
                     diag::fatal(
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
-                        "变量引用载荷不是 3 字节",
+                        "the variable reference payload is not 3 bytes",
                     )
                 })?;
                 stack.push(Slot::Ref(r));
@@ -553,7 +553,7 @@ impl<'a> Evaluator<'a> {
                 diag::fatal(
                     code::rt::EXPR_MALFORMED,
                     Boundary::Script,
-                    "左值窗口不含变量引用",
+                    "the lvalue window has no variable reference",
                 )
             })?;
         let mut indices = smallvec::SmallVec::<[i64; 4]>::new();
@@ -564,21 +564,21 @@ impl<'a> Evaluator<'a> {
                     return Err(diag::fatal(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
-                        format!("下标必须是整数,得到 {}", other.type_name()),
+                        format!("indices must be integers; got {}", other.type_name()),
                     ))
                 }
                 Slot::Ref(r) => {
                     return Err(diag::fatal(
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
-                        format!("下标表混入变量引用 {}", r.display()),
+                        format!("the index list mixes in a variable reference {}", r.display()),
                     ))
                 }
             }
         }
         let var = match &stack[at] {
             Slot::Ref(r) => *r,
-            Slot::Val(_) => unreachable!("at 由 Ref 位置确定"),
+            Slot::Val(_) => unreachable!("at is determined by the Ref position"),
         };
         Ok(LValue { var, indices })
     }
@@ -649,7 +649,7 @@ impl<'a> Evaluator<'a> {
                     return Err(diag::fatal(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
-                        format!("下标必须是整数,得到 {}", other.type_name()),
+                        format!("indices must be integers; got {}", other.type_name()),
                     ))
                 }
             }
@@ -699,7 +699,7 @@ impl<'a> Evaluator<'a> {
                 self.codec,
             )?))),
             0x48 | 0x56 | 0x76 => {
-                let r = var_of(ins).ok_or_else(|| malformed(ins, "变量引用载荷不是 3 字节"))?;
+                let r = var_of(ins).ok_or_else(|| malformed(ins, "the variable reference payload is not 3 bytes"))?;
                 if ins.op == 0x48 {
                     let v = self.access.read(r, &[])?;
                     // 整数模式只认 i64 槽:FLT 变量取值向零截断(§3.9.3 的
@@ -725,7 +725,7 @@ impl<'a> Evaluator<'a> {
                         diag::fatal(
                             code::rt::EXPR_MALFORMED,
                             Boundary::Script,
-                            "数组取值没有变量引用(引擎 0x1a5ea 同族)",
+                            "array indexing has no variable reference (engine 0x1a5ea family)",
                         )
                     })?;
                 let var = match &stack[at] {
@@ -744,14 +744,14 @@ impl<'a> Evaluator<'a> {
                             return Err(diag::fatal(
                                 code::rt::VAR_TYPE,
                                 Boundary::Script,
-                                format!("数组下标必须是整数,得到 {}", other.type_name()),
+                                format!("array indices must be integers; got {}", other.type_name()),
                             ))
                         }
                         Slot::Ref(r) => {
                             return Err(diag::fatal(
                                 code::rt::EXPR_MALFORMED,
                                 Boundary::Script,
-                                format!("数组下标混入引用 {}", r.display()),
+                                format!("array indices mix in a reference {}", r.display()),
                             ))
                         }
                     }
@@ -807,7 +807,7 @@ impl<'a> Evaluator<'a> {
                         diag::fatal(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!("一元 - 需要数值,得到 {}", v.type_name()),
+                            format!("unary - needs a number; got {}", v.type_name()),
                         )
                     })?;
                     Value::Int(n.wrapping_neg())
@@ -829,7 +829,7 @@ impl<'a> Evaluator<'a> {
                     code::rt::EXPR_UNSUPPORTED,
                     Boundary::Script,
                     format!(
-                        "表达式操作码 {other:#04x}(窗口偏移 {})未取证/未实现",
+                        "expression opcode {other:#04x} (window offset {}) is not evidenced/implemented",
                         ins.offset
                     ),
                 ))
@@ -843,7 +843,7 @@ fn underflow(ins: &RawInstr) -> yu_log::Diag {
     diag::fatal(
         code::rt::EXPR_MALFORMED,
         Boundary::Script,
-        format!("操作数不足:op={:#04x} 偏移 {}", ins.op, ins.offset),
+        format!("not enough operands: op={:#04x} offset {}", ins.op, ins.offset),
     )
 }
 
@@ -894,7 +894,7 @@ fn binary_int(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
         0x5a => Value::Int((a >= b) as i64),
         0x26 => Value::Int(((a != 0) && (b != 0)) as i64),
         0x7c => Value::Int(((a != 0) || (b != 0)) as i64),
-        _ => unreachable!("binary_int() 调用点已限定 opcode"),
+        _ => unreachable!("binary_int() call sites already constrain the opcode"),
     })
 }
 
@@ -916,7 +916,7 @@ fn binary(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
         0x5a => Ok(Value::Int(lhs.ge(rhs)? as i64)),
         0x5e => lhs.bitxor(rhs),
         0x7c => lhs.logor(rhs),
-        _ => unreachable!("binary() 调用点已限定 opcode"),
+        _ => unreachable!("binary() call sites already constrain the opcode"),
     }
 }
 
@@ -932,7 +932,7 @@ fn split_record(window: &[u8], p: usize) -> Result<(usize, RawInstr), yu_log::Di
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,
             Boundary::Script,
-            format!("记录头截断:窗口偏移 {p},剩 {} 字节", window.len() - p),
+            format!("record header truncated: window offset {p}, {} bytes left", window.len() - p),
         ));
     }
     let op = window[p];
@@ -948,7 +948,7 @@ fn split_record(window: &[u8], p: usize) -> Result<(usize, RawInstr), yu_log::Di
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
                 format!(
-                    "操作数越界:op={op:#04x} 偏移 {p} 声明 {len} 字节,窗口共 {}",
+                    "operand out of bounds: op={op:#04x} offset {p} declares {len} bytes, window has {}",
                     window.len()
                 ),
             ));
@@ -1177,7 +1177,7 @@ fn malformed(ins: &RawInstr, what: &str) -> yu_log::Diag {
     diag::fatal(
         code::rt::EXPR_MALFORMED,
         Boundary::Script,
-        format!("{what}(op={:#04x} 偏移 {})", ins.op, ins.offset),
+        format!("{what} (op={:#04x} offset {})", ins.op, ins.offset),
     )
 }
 
@@ -1189,7 +1189,7 @@ fn read_i64(payload: &[u8]) -> Result<i64, yu_log::Diag> {
             diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                format!("8 字节立即数载荷长度不符:{}", payload.len()),
+                format!("8-byte immediate payload length mismatch: {}", payload.len()),
             )
         })?;
     Ok(i64::from_le_bytes(b))
@@ -1309,7 +1309,7 @@ pub fn decode_string_literal_with(
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,
             Boundary::Script,
-            "字符串字面量缺少界定符",
+            "string literal missing its delimiter",
         ));
     };
     let body = &payload[1..];
@@ -1333,7 +1333,7 @@ pub fn decode_string_literal_with(
                     return Err(diag::fatal(
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
-                        "字符串字面量以反斜杠结尾",
+                        "string literal ends with a backslash",
                     ))
                 }
                 Some(x) if *x == term => {
@@ -1384,7 +1384,7 @@ pub fn decode_string_literal_with(
     Err(diag::fatal(
         code::rt::EXPR_MALFORMED,
         Boundary::Script,
-        "字符串字面量未闭合",
+        "string literal unterminated",
     ))
 }
 
@@ -1457,7 +1457,7 @@ mod tests {
         let float = Evaluator::new(&mut acc).eval_value(&w).expect("auto");
         assert!(
             matches!(float, Value::Float(v) if (v - 16.0 / 16.666666666666668).abs() < 1e-12),
-            "对照:浮点系是 0.96,不是 1;得到 {float:?}"
+            "reference: the float coefficient is 0.96, not 1; got {float:?}"
         );
     }
 
@@ -1591,7 +1591,7 @@ mod tests {
     fn lead_followed_by_term_is_single_byte_not_a_pair() {
         let raw = [0x22, 0xde, 0x22];
         let out = decode_string_literal_with(&raw, yu_format::Codec::Big5)
-            .expect("界定符必须闭合");
+            .expect("the delimiter must close");
         assert_eq!(out, vec![0xde]);
 
         // 成对要求不破坏合法双字节:Big5 `0xC5 0x40`(trail 0x40 合法)。

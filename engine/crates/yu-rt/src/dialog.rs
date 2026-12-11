@@ -226,12 +226,12 @@ pub enum DialogError {
 impl std::fmt::Display for DialogError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DialogError::UnknownId(id) => write!(f, "DIALOG#{id} 不存在或已回答"),
+            DialogError::UnknownId(id) => write!(f, "DIALOG#{id} does not exist or is already answered"),
             DialogError::InvalidButton { id, button, count } => {
-                write!(f, "DIALOG#{id} 按钮序号 {button} 越界(合法 1..={count})")
+                write!(f, "DIALOG#{id} button ordinal {button} out of range (valid 1..={count})")
             }
             DialogError::MissingText { id } => {
-                write!(f, "DIALOG#{id} 是文本输入框,回答必须带文本")
+                write!(f, "DIALOG#{id} is a text input; the answer must carry text")
             }
         }
     }

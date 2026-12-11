@@ -2776,17 +2776,17 @@ impl GfxState {
             match r.name {
                 Some("ID") => match r.value {
                     Value::Str(b) => id = Some(b.clone()),
-                    _ => return Err(arg_type_diag("YMVINFO", "ID", "字符串")),
+                    _ => return Err(arg_type_diag("YMVINFO", "ID", "string")),
                 },
                 Some("IDNO") => match int_arg(r.value) {
                     Some(n) => idno = Some(n),
-                    None => return Err(arg_type_diag("YMVINFO", "IDNO", "整数")),
+                    None => return Err(arg_type_diag("YMVINFO", "IDNO", "integer")),
                 },
                 // `LET` 是答案目标,不进查询参数(由 VM 写回)。
                 Some("LET") => {}
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
-                        return Err(arg_type_diag("YMVINFO", name, "整数"));
+                        return Err(arg_type_diag("YMVINFO", name, "integer"));
                     };
                     if v != 0 {
                         flags.insert(name, v);
@@ -2853,31 +2853,31 @@ impl GfxState {
             match r.name {
                 Some("ID") => match r.value {
                     Value::Str(b) => id = Some(b.as_slice()),
-                    _ => return Err(arg_type_diag("CGINFO", "ID", "字符串")),
+                    _ => return Err(arg_type_diag("CGINFO", "ID", "string")),
                 },
                 Some("IDNO") => match int_arg(r.value) {
                     Some(n) => idno = Some(n),
-                    None => return Err(arg_type_diag("CGINFO", "IDNO", "整数")),
+                    None => return Err(arg_type_diag("CGINFO", "IDNO", "integer")),
                 },
                 // 0.2xx 表用 `NO` 表示图层号后缀(见 `idno_alias`)。
                 Some("NO") if self.idno_alias => match int_arg(r.value) {
                     Some(n) => idno = Some(n),
-                    None => return Err(arg_type_diag("CGINFO", "NO", "整数")),
+                    None => return Err(arg_type_diag("CGINFO", "NO", "integer")),
                 },
                 Some("LET") => {}
                 Some("SET") => {
                     set = Some(
-                        int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET", "整数"))?,
+                        int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET", "integer"))?,
                     );
                 }
                 Some("SET2") => {
                     set2 = Some(
-                        int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET2", "整数"))?,
+                        int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET2", "integer"))?,
                     );
                 }
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
-                        return Err(arg_type_diag("CGINFO", name, "整数"));
+                        return Err(arg_type_diag("CGINFO", name, "integer"));
                     };
                     if v != 0 {
                         // 顺序表之外的名字被官方 if/else 链忽略(旧实现只
@@ -3419,7 +3419,7 @@ impl GfxState {
                 Some("NO") => no = int_arg(r.value),
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
-                        return Err(arg_type_diag("FONTINFO", name, "整数"));
+                        return Err(arg_type_diag("FONTINFO", name, "integer"));
                     };
                     if v != 0 {
                         flags.insert(name, v);
@@ -3531,7 +3531,7 @@ impl GfxState {
                 Some("NO") => no = int_arg(r.value),
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
-                        return Err(arg_type_diag("WINDOWINFO", name, "整数"));
+                        return Err(arg_type_diag("WINDOWINFO", name, "integer"));
                     };
                     if v != 0 {
                         flags.insert(name, v);
@@ -3649,11 +3649,11 @@ impl GfxState {
                     match &*pname {
                         "ID" => match &a.value {
                             Value::Str(bytes) => id = Some(bytes.clone()),
-                            other => self.arg_type("MENU", &pname, "字符串", other),
+                            other => self.arg_type("MENU", &pname, "string", other),
                         },
                         "NAME" => match &a.value {
                             Value::Str(bytes) => entry.name = Some(bytes.clone()),
-                            other => self.arg_type("MENU", &pname, "字符串", other),
+                            other => self.arg_type("MENU", &pname, "string", other),
                         },
                         "E" => entry.enabled = int_arg(&a.value),
                         "A" => entry.alpha = int_arg(&a.value),
@@ -3833,11 +3833,11 @@ impl GfxState {
             match r.name.as_deref() {
                 Some("ID") => match &r.value {
                     Value::Str(b) => id = Some(b.clone()),
-                    _ => self.arg_type(command, "ID", "字符串", &r.value),
+                    _ => self.arg_type(command, "ID", "string", &r.value),
                 },
                 Some("IDNO") => match int_arg(&r.value) {
                     Some(n) => idno = Some(n),
-                    None => self.arg_type(command, "IDNO", "整数", &r.value),
+                    None => self.arg_type(command, "IDNO", "integer", &r.value),
                 },
                 Some(name) => rest.push((name.to_string(), r.value.clone())),
                 None => self.arg_slot_missing(command, r.slot),
@@ -3868,11 +3868,11 @@ impl GfxState {
             return None;
         };
         if want_str && !matches!(value, Value::Str(_)) {
-            self.arg_type(command, name, "字符串", value);
+            self.arg_type(command, name, "string", value);
             return None;
         }
         if !want_str && int_arg(value).is_none() {
-            self.arg_type(command, name, "整数", value);
+            self.arg_type(command, name, "integer", value);
             return None;
         }
         Some(value.clone())
@@ -4052,19 +4052,19 @@ impl GfxState {
             match name {
                 "NO" => match int_arg(&r.value) {
                     Some(n) => no = Some(n),
-                    None => self.arg_type("WINDOW", name, "整数", &r.value),
+                    None => self.arg_type("WINDOW", name, "integer", &r.value),
                 },
                 "CGID" => match &r.value {
                     Value::Str(b) => cgid = Some(b.clone()),
-                    _ => self.arg_type("WINDOW", name, "字符串", &r.value),
+                    _ => self.arg_type("WINDOW", name, "string", &r.value),
                 },
                 "E" => match int_arg(&r.value) {
                     Some(n) => e = Some(n),
-                    None => self.arg_type("WINDOW", name, "整数", &r.value),
+                    None => self.arg_type("WINDOW", name, "integer", &r.value),
                 },
                 "A" => match int_arg(&r.value) {
                     Some(n) => a = Some(n),
-                    None => self.arg_type("WINDOW", name, "整数", &r.value),
+                    None => self.arg_type("WINDOW", name, "integer", &r.value),
                 },
                 "X" => x = int_arg(&r.value),
                 "Y" => y = int_arg(&r.value),
@@ -4351,11 +4351,11 @@ impl GfxState {
             match &*name {
                 "ID" => match &a.value {
                     Value::Str(b) => id = Some(b.as_slice()),
-                    _ => self.arg_type("CG", "ID", "字符串", &a.value),
+                    _ => self.arg_type("CG", "ID", "string", &a.value),
                 },
                 "IDNO" => match int_arg(&a.value) {
                     Some(n) => idno = Some(n),
-                    None => self.arg_type("CG", "IDNO", "整数", &a.value),
+                    None => self.arg_type("CG", "IDNO", "integer", &a.value),
                 },
                 _ => params.push((name, EngineValue::from_value(&a.value), a.offset)),
             }
@@ -4533,7 +4533,7 @@ impl GfxState {
                         error::unimplemented(
                             error::code::IMAGE_RID_UNSUPPORTED,
                             "CG has only RID and the layer does not exist: the resource-map image provider is not implemented,\
-                             官方会经资源树建层;本内核不建鬼层",
+                             official builds the layer via the resource tree; this kernel creates no ghost layers",
                         ),
                     );
                     return;
@@ -4826,11 +4826,11 @@ impl GfxState {
             match &*name {
                 "ID" => match &a.value {
                     Value::Str(b) => id = Some(b.as_slice()),
-                    _ => self.arg_type("CGEND", "ID", "字符串", &a.value),
+                    _ => self.arg_type("CGEND", "ID", "string", &a.value),
                 },
                 "IDNO" => match int_arg(&a.value) {
                     Some(n) => idno = Some(n),
-                    None => self.arg_type("CGEND", "IDNO", "整数", &a.value),
+                    None => self.arg_type("CGEND", "IDNO", "integer", &a.value),
                 },
                 _ => {}
             }
@@ -4923,7 +4923,7 @@ impl GfxState {
             if let Some(i) = idx {
                 match &a.value {
                     Value::Str(b) => ids[i] = Some(b.as_slice()),
-                    _ => self.arg_type("CGACT", &name, "字符串", &a.value),
+                    _ => self.arg_type("CGACT", &name, "string", &a.value),
                 }
                 continue;
             }
@@ -4937,7 +4937,7 @@ impl GfxState {
             if let Some(i) = idx {
                 match int_arg(&a.value) {
                     Some(n) => idnos[i] = Some(n),
-                    None => self.arg_type("CGACT", &name, "整数", &a.value),
+                    None => self.arg_type("CGACT", &name, "integer", &a.value),
                 }
                 continue;
             }
@@ -5631,11 +5631,11 @@ impl GfxState {
                     match kind {
                         CopyKind::TexCopy => {
                             "TEXCOPY = official PASTESPRITE (FUN_0043ccd8→FUN_0040af1c,\
-                             多部件/tile 粘贴);像素未取证 ⇒ 保留目标层原纹理继续绘制"
+                             multi-part/tile paste); pixels not evidenced ⇒ the target layer keeps its texture and keeps drawing"
                         }
                         _ => {
                             "TEXSSCOPY = official GETSS (FUN_0043cd6c, capturing the current surface);\
-                             像素未取证 ⇒ 保留目标层原纹理继续绘制"
+                             pixels not evidenced ⇒ the target layer keeps its texture and keeps drawing"
                         }
                     },
                 ),
@@ -7361,13 +7361,13 @@ impl GfxState {
                         self.style.font_no = None;
                     }
                     Value::Str(b) => self.style.name = Some(b.clone()),
-                    _ => self.arg_type("FONT", name, "字符串", &r.value),
+                    _ => self.arg_type("FONT", name, "string", &r.value),
                 },
                 "COLOR" => match int_arg(&r.value) {
                     // 引擎 clamp(REA FONT 处理体 `0x444620..0x44464a`:
                     // 负值 → 0,超过 0xFFFFFF → 0xFFFFFF;**不是位掩码**)。
                     Some(n) => self.style.color = clamp_color(n),
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "COLOR2" => match int_arg(&r.value) {
                     // `es._txcolor` 的宏默认第二参数是 **-1**
@@ -7382,15 +7382,15 @@ impl GfxState {
                     // 的 `IF[@_PINT(2)>=-1 …]` 放行 -1 的写法一致。
                     Some(n) if n < 0 => self.style.color2 = None,
                     Some(n) => self.style.color2 = Some(clamp_color(n)),
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "SX" => match int_arg(&r.value) {
                     Some(n) => self.style.size_x = n,
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "SY" => match int_arg(&r.value) {
                     Some(n) => self.style.size_y = n,
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 // 0.2xx 的 `FONT[SIZE=n]` = 0.4xx+ 的 `SX`/`SY`(官方 0.292
                 // ysc 表只有 `SIZE`;0.495 拆成两维)。单值语义是方形字号,
@@ -7402,24 +7402,24 @@ impl GfxState {
                         self.style.size_x = n;
                         self.style.size_y = n;
                     }
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "BOLD" => self.style.bold = flag_value(&r.value),
                 "ANTIALIASING" => self.style.antialias = flag_value(&r.value),
                 "DRAWMODE" => match int_arg(&r.value) {
                     Some(n) => self.style.draw_mode = n,
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 // GRADATION/ROTATION:取值 + clamp(REA 0x444713/0x4447db);
                 // 渲染效果未取证(方向/旋转读取点未观察到),只保存原值,
                 // 由后端以 `Unverified` 处理(DIV-GFX-035 / DIV-FONT-003/004)。
                 "GRADATION" => match int_arg(&r.value) {
                     Some(n) => self.style.gradation = n,
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "ROTATION" => match int_arg(&r.value) {
                     Some(n) => self.style.rotation = n,
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 // NO:字体列表序号,值保留;真实字体由后端 `yu-font` 发现链
                 // (`face_by_no`)解析(本 crate 无字体 I/O)。
@@ -7429,7 +7429,7 @@ impl GfxState {
                         // NO 越界是引擎 clamp 到 `< 字体总数`;列表归字体层,
                         // 这里不判断。
                     }
-                    None => self.arg_type("FONT", name, "整数", &r.value),
+                    None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 // `BNO` = **文字样式槽号选择器**,不是字体序号(手册
                 // `font/font.html` 无页,REA 定案):

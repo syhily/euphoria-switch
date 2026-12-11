@@ -60,7 +60,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!("TEXT[FILE] 需要字符串,得到 {}", other.type_name()),
+                            format!("TEXT[FILE] needs a string; got {}", other.type_name()),
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -101,7 +101,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "TEXT[FILE] 缺 LET 目标(555 语义:FILE 必须配 LET)",
+                "TEXT[FILE] missing the LET target (555 semantics: FILE requires LET)",
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -116,7 +116,7 @@ impl Vm {
                 code::rt::TEXT_FILE,
                 Boundary::Script,
                 format!(
-                    "TEXT[FILE] 打不开 {:?}(官方处理体返回 -1,由调用方回退)",
+                    "TEXT[FILE] cannot open {:?} (the official handler returns -1 and the caller falls back)",
                     String::from_utf8_lossy(&path)
                 ),
             ));
@@ -132,7 +132,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("TEXT[LET] 目标未声明 {}", var.display()),
+                format!("TEXT[LET] target not declared: {}", var.display()),
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -141,7 +141,7 @@ impl Vm {
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
                 format!(
-                    "TEXT[LET] 必须是字符串一维数组,目标 {} = {}{:?}(官方错误号 0x18b14)",
+                    "TEXT[LET] must be a one-dimensional string array; target {} = {}{:?} (official error 0x18b14)",
                     var.display(),
                     ty.as_str(),
                     dims
@@ -153,7 +153,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "TEXT[LET] 目标带下标(555 语义要求整组字符串数组)",
+                "TEXT[LET] target carries indices (555 semantics requires the whole string array)",
             ));
             return Ok(StepOutcome::Continue);
         }
@@ -166,7 +166,7 @@ impl Vm {
             code::rt::TEXT_FILE_LINES,
             Boundary::Script,
             format!(
-                "TEXT[FILE] {:?}: {} 行 → {} (上限 {limit})",
+                "TEXT[FILE] {:?}: {} lines -> {} (cap {limit})",
                 String::from_utf8_lossy(&path),
                 lines.len(),
                 var.display()
@@ -248,7 +248,7 @@ impl Vm {
                     self.report(diag::recoverable(
                         code::rt::TEXT_FILE,
                         Boundary::Script,
-                        format!("翻译行重写失败 {file} line {line_no}: {error}(保留原行)"),
+                        format!("translated line rewrite failed {file} line {line_no}: {error} (keeping the original line)"),
                     ));
                     out.push(line);
                 }

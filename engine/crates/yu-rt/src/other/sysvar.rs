@@ -116,7 +116,7 @@ fn note_read(state: &State, d: yu_log::Diag) {
         diag::recoverable(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("读侧已按 0/空串继续(原 {}): {}", d.code, d.detail),
+            format!("the read side continued with 0/empty string (was {}): {}", d.code, d.detail),
         )
     } else {
         d
@@ -136,7 +136,7 @@ fn read_str(
             diag::verbose(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                "_STR 缺槽号下标:返回空串(官方缺参行为未取证)",
+                "_STR missing the slot index: returns an empty string (official missing-argument behavior not evidenced)",
             ),
         );
         return Ok(Value::Str(Vec::new()));
@@ -147,7 +147,7 @@ fn read_str(
             diag::verbose(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                format!("_STR 槽号 {slot} 超出变量 id 宽度 0..={}:返回空串", u16::MAX),
+                format!("_STR slot {slot} exceeds the variable id width 0..={}: returns an empty string", u16::MAX),
             ),
         );
         return Ok(Value::Str(Vec::new()));
@@ -174,7 +174,7 @@ fn read_str(
                 diag::verbose(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
-                    format!("_STR 槽 {slot} 不是已声明系统变量:返回空串"),
+                    format!("_STR slot {slot} is not a declared system variable: returns an empty string"),
                 ),
             );
             return Ok(Value::Str(Vec::new()));
@@ -186,7 +186,7 @@ fn read_str(
                     code::rt::VAR_TYPE,
                     Boundary::Script,
                     format!(
-                        "_STR 系统变量 {} 不属于字符串系统变量:返回空串",
+                        "_STR system variable {} is not a string system variable: returns an empty string",
                         decl.name
                     ),
                 ),
@@ -203,7 +203,7 @@ fn read_str(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
                         format!(
-                            "_STR 系统变量 {} 读回 {},按空串处理",
+                            "_STR system variable {} read back {}; treated as an empty string",
                             decl.name,
                             other.type_name()
                         ),
@@ -223,7 +223,7 @@ fn read_str(
             diag::verbose(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("_STR 槽 {slot} 未声明字符串变量:返回空串"),
+                format!("_STR slot {slot} has no declared string variable: returns an empty string"),
             ),
         );
         return Ok(Value::Str(Vec::new()));
@@ -237,7 +237,7 @@ fn read_str(
                     code::rt::VAR_TYPE,
                     Boundary::Script,
                     format!(
-                        "_STR {} 读回 {},按空串处理",
+                        "_STR {} read back {}; treated as an empty string",
                         var.display(),
                         other.type_name()
                     ),
@@ -259,7 +259,7 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
             diag::verbose(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                "_INT 缺槽号下标:按 0 处理(官方缺参行为未取证)",
+                "_INT missing the slot index: treated as 0 (official missing-argument behavior not evidenced)",
             ),
         );
         return Ok(Value::Int(0));
@@ -272,7 +272,7 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
             diag::verbose(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                format!("_INT 槽号 {slot} 超出变量 id 宽度 0..={}:按 0 处理", u16::MAX),
+                format!("_INT slot {slot} exceeds the variable id width 0..={}: treated as 0", u16::MAX),
             ),
         );
         return Ok(Value::Int(0));
@@ -283,7 +283,7 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
             diag::verbose(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("_INT 槽 {slot} 未声明:按 0 处理"),
+                format!("_INT slot {slot} is not declared: treated as 0"),
             ),
         );
         return Ok(Value::Int(0));
@@ -299,7 +299,7 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
                     code::rt::VAR_SHAPE,
                     Boundary::Script,
                     format!(
-                        "_INT {} 是标量,元素下标 {index} 越界:按 0 处理",
+                        "_INT {} is a scalar; element index {index} out of bounds: treated as 0",
                         var.display()
                     ),
                 ),
@@ -319,7 +319,7 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
                     code::rt::VAR_TYPE,
                     Boundary::Script,
                     format!(
-                        "_INT {} 是浮点槽,当前按截断读 int(官方读浮点槽语义未取证)",
+                        "_INT {} is a float slot; currently read as a truncated int (official float-slot read semantics not evidenced)",
                         var.display()
                     ),
                 ),
@@ -333,7 +333,7 @@ fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Di
                     code::rt::VAR_TYPE,
                     Boundary::Script,
                     format!(
-                        "_INT {} 读回 {},按 0 处理",
+                        "_INT {} read back {}; treated as 0",
                         var.display(),
                         other.type_name()
                     ),
@@ -357,7 +357,7 @@ fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_log::Dia
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
             format!(
-                "_STR/_INT 只支持 1..2 个下标(槽号[,元素号]),得到 {} 个",
+                "_STR/_INT support 1..2 indices (slot[, element]); got {}",
                 indices.len()
             ),
         )),
@@ -370,7 +370,7 @@ fn param_index(indices: &[i64]) -> Result<usize, yu_log::Diag> {
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("参数编号 {n} 超出 1..16(手册口径)"),
+            format!("parameter number {n} outside 1..16 (manual wording)"),
         ));
     }
     Ok((n - 1) as usize)

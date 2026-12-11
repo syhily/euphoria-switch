@@ -215,7 +215,7 @@ impl Value {
             Value::Str(_) => Err(diag::unimplemented(
                 code::rt::UNDETERMINED,
                 Boundary::Script,
-                "字符串真值语义未取证(手册仅给数值/字符串比较;DIV-RT-002)",
+                "string truthiness semantics are not evidenced (the manual only defines numeric/string comparison; DIV-RT-002)",
             )),
         }
     }
@@ -436,7 +436,7 @@ impl Value {
                     None => Err(diag::unimplemented(
                         code::rt::UNDETERMINED,
                         Boundary::Script,
-                        format!("字符串转数值失败:{t:?}(手册:β 版不確定;DIV-RT-002)"),
+                        format!("string-to-number conversion failed: {t:?} (manual: β version uncertain; DIV-RT-002)"),
                     )),
                 }
             }
@@ -482,7 +482,7 @@ fn type_mix(op: &str, a: &Value, b: &Value) -> yu_log::Diag {
         code::rt::VAR_TYPE,
         Boundary::Script,
         format!(
-            "{op} 两侧类型不支持:{} {op} {}(引擎读时转换细节未取证;DIV-RT-002)",
+            "{op} operand types are unsupported: {} {op} {} (engine load-time conversion details not evidenced; DIV-RT-002)",
             show(a),
             show(b)
         ),
@@ -626,17 +626,17 @@ fn array_index_bounds_error(
         // 官方 `dim-1` 在 32 位下溢成 0xFFFFFFFF,`index=-1` 与它相等 ⇒
         // `ja` 不跳,随后按 flat 越界读。内核不复刻该越界(安全边界)。
         format!(
-            "{who}下标[{k}] 为负:{idx}(维长 {dims:?});官方 0x4284b9 的无符号比较在维长 0 时下溢放行,\
+            "{who} index [{k}] is negative: {idx} (dims {dims:?}); official 0x4284b9's unsigned comparison underflows and lets it pass when a dim is 0,\
              随后越界读;内核对空数组拒绝越界访问(DIV-RT-002)"
         )
     } else if negative {
         format!(
-            "{who}下标[{k}] 为负:{idx}(维长 {dims:?});官方按无符号越界报 0x1a202\
+            "{who} index [{k}] is negative: {idx} (dims {dims:?}); official reports 0x1a202 as an unsigned out-of-bounds\
              (0.495 0x4284b9 cmp/ja;手册「負の値を指定」),本次访问忽略(DIV-RT-002)"
         )
     } else {
         format!(
-            "{who}下标[{k}]={idx} 越界(第 {k} 维长度 {dim},全维 {dims:?});\
+            "{who} index [{k}]={idx} out of bounds (dimension {k} length {dim}, all dims {dims:?});\
              官方报 0x1a202 并走脚本错误路径,本次访问忽略(DIV-RT-002)"
         )
     };
@@ -654,7 +654,7 @@ pub fn linear_offset_for(
             code::rt::VAR_SHAPE,
             Boundary::Script,
             format!(
-                "数组维数不匹配:目标 {} 维,给了 {} 个下标",
+                "array dimension mismatch: target has {} dimensions, got {} indices",
                 dims.len(),
                 indices.len()
             ),
@@ -693,7 +693,7 @@ pub fn linear_offset_prefix_for(
             code::rt::VAR_SHAPE,
             Boundary::Script,
             format!(
-                "数组维数不匹配:目标 {} 维,给了 {} 个下标",
+                "array dimension mismatch: target has {} dimensions, got {} indices",
                 dims.len(),
                 indices.len()
             ),
@@ -907,21 +907,21 @@ impl VariableStore {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
-                format!("DIMSIZE 新长度 {new_len} 超出防御上限 {MAX_ELEMS}(畸形脚本)"),
+                format!("DIMSIZE new length {new_len} exceeds the defensive cap {MAX_ELEMS} (malformed script)"),
             ));
         }
         let Some(slot) = self.cell_mut(r) else {
             return Err(diag::fatal(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("DIMSIZE 目标未声明 {}", r.display()),
+                format!("DIMSIZE target not declared: {}", r.display()),
             ));
         };
         if slot.dims.len() != 1 {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
-                format!("DIMSIZE 只支持一维数组,目标 {} 维", slot.dims.len()),
+                format!("DIMSIZE supports one-dimensional arrays only; target has {} dimensions", slot.dims.len()),
             ));
         }
         let old = slot.dims[0];
@@ -946,14 +946,14 @@ impl VariableStore {
             diag::unimplemented(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("PUSH/POP 目标未声明 {}", r.display()),
+                format!("PUSH/POP target not declared: {}", r.display()),
             )
         })?;
         if slot.dims.len() != 1 {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
-                "PUSH/POP 只支持一维数组",
+                "PUSH/POP supports one-dimensional arrays only",
             ));
         }
         let n = slot.dims[0];
@@ -1045,7 +1045,7 @@ impl VariableStore {
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
                 format!(
-                    "写入未声明变量 {}(引擎同族错误;脚本先声明或用工程 ysv 初值)",
+                    "write to undeclared variable {} (engine-family error; declare first or use the project's ysv initial values)",
                     r.display()
                 ),
             )
@@ -1085,7 +1085,7 @@ impl VariableStore {
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
                 format!(
-                    "写入未声明变量 {}(引擎同族错误;脚本先声明或用工程 ysv 初值)",
+                    "write to undeclared variable {} (engine-family error; declare first or use the project's ysv initial values)",
                     r.display()
                 ),
             )
@@ -1114,7 +1114,7 @@ impl VariableStore {
             diag::fatal(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("恢复目标未声明 {}(手册:读档前脚本须先声明)", r.display()),
+                format!("restore target not declared: {} (manual: declare before loading)", r.display()),
             )
         })?;
         if slot.data.len() != data.len() {
@@ -1122,7 +1122,7 @@ impl VariableStore {
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
                 format!(
-                    "恢复元素数不符:{} 槽 {} 个,块 {} 个",
+                    "restore element count mismatch: {} slots {} entries, block has {}",
                     r.display(),
                     slot.data.len(),
                     data.len()

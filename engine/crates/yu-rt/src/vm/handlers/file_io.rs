@@ -62,7 +62,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "CSV 缺少 LET 参数".to_string(),
+                "CSV missing the LET argument".to_string(),
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -70,7 +70,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "CSV 缺少 FILE 参数".to_string(),
+                "CSV missing the FILE argument".to_string(),
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -80,7 +80,7 @@ impl Vm {
                 code::rt::CSV,
                 Boundary::Script,
                 format!(
-                    "CSV 文件 `{}` 不可读(官方 fopen 失败 ⇒ 返回 -1,本帧让出)",
+                    "CSV file `{}` unreadable (official fopen failure ⇒ returns -1 and yields this frame)",
                     String::from_utf8_lossy(&path)
                 ),
             ));
@@ -114,7 +114,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("{cmd} 目标未声明 {}", var.display()),
+                format!("{cmd} target not declared: {}", var.display()),
             ));
             return Ok(());
         };
@@ -123,7 +123,7 @@ impl Vm {
                 code::rt::VAR_TYPE,
                 Boundary::Script,
                 format!(
-                    "{cmd} 目标 {} 不是字符串变量(官方 0x43f0d8 检查类型并报错)",
+                    "{cmd} target {} is not a string variable (official 0x43f0d8 checks the type and errors)",
                     var.display()
                 ),
             ));
@@ -138,7 +138,7 @@ impl Vm {
                     code::rt::CSV,
                     Boundary::Script,
                     format!(
-                        "{cmd} 单元格数 {total} 超过 LET 容量 {capacity}(官方会扩容;内核固定维长,余下忽略)"
+                        "{cmd} cell count {total} exceeds the LET capacity {capacity} (official grows it; the kernel keeps fixed dimension lengths and ignores the rest)"
                     ),
                 ));
                 break;
@@ -226,7 +226,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("CSVINFO 缺少 FILE 参数({})", if data { "DATA" } else { "SIZE" }),
+                format!("CSVINFO missing the FILE argument ({})", if data { "DATA" } else { "SIZE" }),
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -234,7 +234,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "CSVINFO 缺少 LET 参数".to_string(),
+                "CSVINFO missing the LET argument".to_string(),
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -243,7 +243,7 @@ impl Vm {
                 code::rt::CSV,
                 Boundary::Script,
                 format!(
-                    "CSVINFO 文件 `{}` 不可读(官方 fopen 失败 ⇒ 返回 -1,本帧让出)",
+                    "CSVINFO file `{}` unreadable (official fopen failure ⇒ returns -1 and yields this frame)",
                     String::from_utf8_lossy(&path)
                 ),
             ));
@@ -434,7 +434,7 @@ impl Vm {
             let Some(bytes) = file.clone() else {
                 self.report_unimplemented(
                     "FILEINFO",
-                    "RELATION=1 缺 FILE(file/fileinfo.html 例 4)",
+                    "RELATION=1 missing FILE (file/fileinfo.html example 4)",
                 );
                 return Ok(StepOutcome::Continue);
             };
@@ -452,7 +452,7 @@ impl Vm {
         // 查不到大小(手册注明),内核与官方一致:只查散盘/宿主路径。
         if size {
             let Some(bytes) = file.clone() else {
-                self.report_unimplemented("FILEINFO", "SIZE=1 缺 FILE(file/fileinfo.html 例 3)");
+                self.report_unimplemented("FILEINFO", "SIZE=1 missing FILE (file/fileinfo.html example 3)");
                 return Ok(StepOutcome::Continue);
             };
             let len = self
@@ -916,7 +916,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("SAVE DNO={dno} 越界({dno_min}..={dno_max})"),
+                    format!("SAVE DNO={dno} out of range ({dno_min}..={dno_max})"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -957,7 +957,7 @@ impl Vm {
                     }
                     None => self.report_unimplemented(
                         "SAVE",
-                        "SAVE[ID] 图层快照:图形宿主未提供图层像素(H-P4-02)",
+                        "SAVE[ID] layer snapshot: the graphics host provided no layer pixels (H-P4-02)",
                     ),
                 }
             } else if let Some((ty, group)) = group_slot {
@@ -1002,7 +1002,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_UNDECLARED,
                             Boundary::Script,
-                            format!("SAVE[SET] 目标未声明 {}(不猜块内容)", var.display()),
+                            format!("SAVE[SET] target not declared: {} (block content is not guessed)", var.display()),
                         ));
                     }
                 }
@@ -1012,7 +1012,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    "SAVE 缺 SET/G_*(无内容可预约)",
+                    "SAVE missing SET/G_* (nothing to reserve)",
                 ));
             }
         }
@@ -1022,7 +1022,7 @@ impl Vm {
             self.report(diag::verbose(
                 code::rt::MEM_TRACE,
                 Boundary::Script,
-                "SAVE 同时给 FILE 与 MEM:MEM 优先(官方 0x44b874),FILE 被忽略",
+                "SAVE given both FILE and MEM: MEM wins (official 0x44b874); FILE is ignored",
             ));
         }
         if let Some(slot) = mem {
@@ -1030,7 +1030,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("SAVE MEM={slot} 非法(内存槽号必须非负 32 位整数)"),
+                    format!("SAVE MEM={slot} is invalid (memory slot numbers must be non-negative 32-bit integers)"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -1051,7 +1051,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("SAVE[FILE] 名字含 .sd 超 32 字节(手册 file/save.html): {file}"),
+                    format!("SAVE[FILE] name with .sd exceeds 32 bytes (manual file/save.html): {file}"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -1165,7 +1165,7 @@ impl Vm {
             self.report(diag::verbose(
                 code::rt::MEM_TRACE,
                 Boundary::Script,
-                "LOAD 同时给 FILE 与 MEM:MEM 优先(官方 0x4447c8),FILE 被忽略",
+                "LOAD given both FILE and MEM: MEM wins (official 0x4447c8); FILE is ignored",
             ));
         }
         if layer_id {
@@ -1180,7 +1180,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    "LOAD[ID] 缺 FILE/DNO/ID",
+                    "LOAD[ID] missing FILE/DNO/ID",
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -1188,7 +1188,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    "LOAD[ID] 缺 DNO/ID",
+                    "LOAD[ID] missing DNO/ID",
                 ));
                 return Ok(StepOutcome::Continue);
             };
@@ -1201,7 +1201,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("LOAD DNO={dno} 越界({dno_min}..={dno_max})"),
+                    format!("LOAD DNO={dno} out of range ({dno_min}..={dno_max})"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -1212,7 +1212,7 @@ impl Vm {
                     self.report(diag::recoverable(
                         code::rt::CMD_SLOT,
                         Boundary::Script,
-                        format!("LOAD MEM={slot} 非法(内存槽号必须非负 32 位整数)"),
+                        format!("LOAD MEM={slot} is invalid (memory slot numbers must be non-negative 32-bit integers)"),
                     ));
                     return Ok(StepOutcome::Continue);
                 }
@@ -1225,7 +1225,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    "LOAD[MEM=99999]:官方 LOAD 无 99999 分支(SAVE 才有 0..499 \
+                    "LOAD[MEM=99999]: official LOAD has no 99999 branch (only SAVE has 0..499 \
                      打包);拒绝执行,不猜",
                 ));
                 return Ok(StepOutcome::Continue);
@@ -1239,7 +1239,7 @@ impl Vm {
                             self.report(diag::recoverable(
                                 code::rt::CMD_SLOT,
                                 Boundary::Script,
-                                "LOAD[ID] 缺 FILE/MEM",
+                                "LOAD[ID] missing FILE/MEM",
                             ));
                             return Ok(StepOutcome::Continue);
                         }
@@ -1257,7 +1257,7 @@ impl Vm {
                         Ok(true) => {}
                         Ok(false) => self.report_unimplemented(
                             "LOAD",
-                            "LOAD[ID] 图层恢复:图形宿主未接受图层像素(H-P4-02)",
+                            "LOAD[ID] layer restore: the graphics host did not accept layer pixels (H-P4-02)",
                         ),
                         Err(d) => self.report(d),
                     }
@@ -1271,7 +1271,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "LOAD 缺 FILE",
+                "LOAD missing FILE",
             ));
             return Ok(StepOutcome::Continue);
         }
@@ -1279,7 +1279,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "LOAD 缺 DNO",
+                "LOAD missing DNO",
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -1291,7 +1291,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("LOAD DNO={dno} 越界({dno_min}..={dno_max})"),
+                format!("LOAD DNO={dno} out of range ({dno_min}..={dno_max})"),
             ));
             return Ok(StepOutcome::Continue);
         }
@@ -1302,7 +1302,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("LOAD MEM={slot} 非法(内存槽号必须非负 32 位整数)"),
+                    format!("LOAD MEM={slot} is invalid (memory slot numbers must be non-negative 32-bit integers)"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -1313,7 +1313,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "LOAD[MEM=99999]:官方 LOAD 无 99999 分支(SAVE 才有 0..499 \
+                "LOAD[MEM=99999]: official LOAD has no 99999 branch (only SAVE has 0..499 \
                  打包);拒绝执行,不猜",
             ));
             return Ok(StepOutcome::Continue);
@@ -1326,7 +1326,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    "LOAD[FILE DNO=1024] 缺 FILE",
+                    "LOAD[FILE DNO=1024] missing FILE",
                 ));
                 return Ok(StepOutcome::Continue);
             };
@@ -1349,7 +1349,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::CMD_SLOT,
                             Boundary::Script,
-                            "LOAD 缺 FILE/MEM(无存档来源)",
+                            "LOAD missing FILE/MEM (no save source)",
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -1400,7 +1400,7 @@ impl Vm {
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
                 format!(
-                    "LOAD 目标未声明 {}(手册:读档前脚本须先声明同型变量)",
+                    "LOAD target not declared: {} (manual: the script must declare the same-typed variable before loading)",
                     var.display()
                 ),
             ));
@@ -1412,7 +1412,7 @@ impl Vm {
                     code::rt::VAR_SHAPE,
                     Boundary::Script,
                     format!(
-                        "LOAD 目标 {} 给了 {} 个下标,变量 {} 维(部分下标恢复未取证)",
+                        "LOAD target {} got {} indices for a {}-dimensional variable (partial-index restore is not evidenced)",
                         var.display(),
                         indices.len(),
                         dims.len()
@@ -1424,7 +1424,7 @@ impl Vm {
                     code::rt::VAR_SHAPE,
                     Boundary::Script,
                     format!(
-                        "LOAD 元素块类型/形状不符:目标 {} = {}(下标 {indices:?}),\
+                        "LOAD element block type/shape mismatch: target {} = {} (indices {indices:?}),\
                          块 = {}{:?}[{} 个元素](手册 load.html)",
                         var.display(),
                         ty.as_str(),
@@ -1443,7 +1443,7 @@ impl Vm {
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
                 format!(
-                    "LOAD 类型/维数不符:目标 {} = {}{:?},块 = {}{:?}(手册 load.html)",
+                    "LOAD type/dimension mismatch: target {} = {}{:?}, block = {}{:?} (manual load.html)",
                     var.display(),
                     ty.as_str(),
                     dims,

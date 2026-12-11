@@ -87,7 +87,7 @@ mod tests {
     #[test]
     fn cp932_lead_bytes_are_two_byte_chars() {
         let s = vec![0x83, 0x54, 0x81, 0x5b, 0x83, 0x4e, 0x83, 0x8b];
-        assert_eq!(char_count(&s), 4, "「サークル」是 4 个 CP932 字符");
+        assert_eq!(char_count(&s), 4, "「サークル」 is 4 CP932 characters");
         // 取前 4 字符 = 整个字符串(不是前 4 字节)。
         assert_eq!(slice_chars(&s, 0, 4), s);
         // 取前 1 字符 = サ(完整两字节)。

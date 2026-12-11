@@ -495,7 +495,7 @@ pub fn export_project(
 
 fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<Vec<u8>, Failure> {
     let key = LookupKey::new(path.as_bytes(), CODEC)
-        .map_err(|e| Failure::runtime(format!("查找键 {path} 非法: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("lookup key {path} is invalid: {e}")))?;
     source
         .open(&key)
         .map_err(|e| Failure::missing(format!("the data source lacks {path}: {e}")))
@@ -503,7 +503,7 @@ fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<
 
 fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>, Failure> {
     let key = LookupKey::new(path.as_bytes(), CODEC)
-        .map_err(|e| Failure::runtime(format!("查找键 {path} 非法: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("lookup key {path} is invalid: {e}")))?;
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),

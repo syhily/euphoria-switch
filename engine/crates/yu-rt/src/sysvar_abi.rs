@@ -365,7 +365,7 @@ impl SysVarTable {
                 Err(d) => failures.push(format!(
                     "{}: {}",
                     table.source_name(),
-                    d.detail.trim_start_matches("系统变量 ABI 校验失败:")
+                    d.detail.trim_start_matches("system variable ABI validation failed:")
                 )),
             }
         }
@@ -383,7 +383,7 @@ impl SysVarTable {
                     derived.push((distance, stats.cost, stats.shift, idx, table));
                 }
                 None => failures.push(format!(
-                    "{}: 结构对齐不成立(前缀 {prefix_len} 项)",
+                    "{}: structural alignment does not hold (first {prefix_len} entries)",
                     base.source_name()
                 )),
             }
@@ -398,7 +398,7 @@ impl SysVarTable {
                 return Ok(table.clone());
             }
             failures.push(format!(
-                "结构对齐有多个同分候选({} 个),拒绝猜测",
+                "structural alignment has {} tied candidates; refusing to guess",
                 derived
                     .iter()
                     .filter(|(d2, c2, s2, _, _)| (*d2, *c2, *s2) == first)
@@ -428,7 +428,7 @@ impl SysVarTable {
             code::table::VERSION,
             Boundary::Table,
             format!(
-                "工程 ysv.ybn 的系统变量指纹与所有已知 ABI 族都不符,且结构对齐无可唯一判定的候选;需要该构建的 ABI 表(自带 YSCom.ycd 或从其引擎 exe 提取)。逐族失配:{}(A5:不猜)",
+                "the project's ysv.ybn system-variable fingerprint matches none of the known ABI families, and structural alignment has no uniquely decidable candidate; this build needs its own ABI table (bundled YSCom.ycd or extracted from its engine exe). Per-family mismatches: {} (A5: no guessing)",
                 failures.join(" | ")
             ),
         )
@@ -735,7 +735,7 @@ impl SysVarTable {
             let decl = &self.decls[id];
             if rec.value_type != decl.value_type || rec.dims != decl.dims {
                 return Err(mismatch(format!(
-                    "id {id}({}) 不匹配:ABI(type {}, dims {:?}) vs ysv(type {}, dims {:?});                     说明该工程的引擎 ABI 与本表版本不同",
+                    "id {id} ({}) mismatch: ABI(type {}, dims {:?}) vs ysv(type {}, dims {:?});                     the project's engine ABI differs from this table's version",
                     decl.name, decl.value_type, decl.dims, rec.value_type, rec.dims
                 )));
             }
@@ -743,7 +743,7 @@ impl SysVarTable {
         }
         if let Some(missing) = seen.iter().position(|hit| !hit) {
             return Err(mismatch(format!(
-                "id {missing}({}) 在 ysv 中无镜像记录",
+                "id {missing} ({}) has no mirror record in ysv",
                 self.decls[missing].name
             )));
         }
@@ -772,7 +772,7 @@ fn mismatch(detail: String) -> yu_log::Diag {
     diag::fatal(
         code::table::VERSION,
         Boundary::Table,
-        format!("系统变量 ABI 校验失败:{detail}(DIV-RT-016)"),
+        format!("system variable ABI validation failed: {detail} (DIV-RT-016)"),
     )
     .at_table("ysv.ybn")
 }
@@ -863,7 +863,7 @@ mod tests {
     #[test]
     fn builtin_abi_has_expected_shape() {
         let t = SysVarTable::builtin_abi();
-        assert_eq!(t.len(), 548, "0.495 ABI 表 548 项");
+        assert_eq!(t.len(), 548, "the 0.495 ABI table has 548 entries");
         assert_eq!(t.id("_TIME"), Some(0));
         assert_eq!(t.id("_PAI"), Some(10));
         assert_eq!(t.id("_LC"), Some(48));
@@ -900,11 +900,11 @@ mod tests {
     #[test]
     fn fingerprint_selects_each_known_family() {
         let profiles = SysVarTable::known_profiles();
-        assert!(profiles.len() >= 4, "至少 0292/0466/0479/0495 四族");
+        assert!(profiles.len() >= 4, "at least the 0292/0466/0479/0495 four families");
         for p in &profiles {
             let vars = image_from(p);
             let sel = SysVarTable::select_for(&vars)
-                .unwrap_or_else(|e| panic!("{} 指纹应自选中: {e}", p.source_name()));
+                .unwrap_or_else(|e| panic!("the {} fingerprint should self-select: {e}", p.source_name()));
             // 多张 ycd 可能内容相同(如 0450/0451),指纹只能保证选到**等价**族。
             assert_eq!(
                 sel.decls
@@ -915,7 +915,7 @@ mod tests {
                     .iter()
                     .map(|d| (&d.name, d.value_type, &d.dims))
                     .collect::<Vec<_>>(),
-                "{} 被判给了内容不同的 {}",
+                "{} was assigned to the different-content {}",
                 p.source_name(),
                 sel.source_name()
             );
@@ -930,12 +930,12 @@ mod tests {
         for rec in vars.records.iter_mut().take(10) {
             rec.dims = vec![99];
         }
-        let e = SysVarTable::select_for(&vars).expect_err("失配必须拒绝");
+        let e = SysVarTable::select_for(&vars).expect_err("a mismatch must be rejected");
         assert_eq!(e.code, "table.version");
         for name in ["0292", "0466", "0479", "0495"] {
             assert!(
                 e.detail.contains(name),
-                "失配原因应含族名 {name}: {}",
+                "the mismatch reason must contain the family name {name}: {}",
                 e.detail
             );
         }
@@ -947,10 +947,10 @@ mod tests {
         let base = SysVarTable::builtin_abi();
         let mut vars = image_from(&base);
         vars.version = 494;
-        let sel = SysVarTable::select_for(&vars).expect("应按版本选中 0494");
+        let sel = SysVarTable::select_for(&vars).expect("version should select 0494");
         assert_eq!(sel.source_name(), "sysvar-abi-0494-185f14aa.tsv");
         vars.version = 495;
-        let sel = SysVarTable::select_for(&vars).expect("应按版本选中 0495");
+        let sel = SysVarTable::select_for(&vars).expect("version should select 0495");
         assert_eq!(sel.source_name(), "sysvar-abi-0495-a626e40a.tsv");
     }
 
@@ -961,10 +961,10 @@ mod tests {
         let base = SysVarTable::builtin_abi();
         let mut vars = image_from(&base);
         vars.records[50].dims = Vec::new();
-        let sel = SysVarTable::select_for(&vars).expect("单槽改型应派生");
+        let sel = SysVarTable::select_for(&vars).expect("a single-slot retyped variant should derive");
         assert_eq!(sel.get(50).unwrap().name, base.get(50).unwrap().name);
         assert!(sel.get(50).unwrap().dims.is_empty());
-        assert!(sel.derivation.is_some(), "派生表必须记录基线/统计");
+        assert!(sel.derivation.is_some(), "a derived table must record its baseline/stats");
     }
 
     /// 0.290 商业构建:Beta 3 的 0.292 表在 id 52 前多一个普通字符串槽,
@@ -984,12 +984,12 @@ mod tests {
             records.push(rec((id + 1) as u16, d.value_type, d.dims.clone()));
         }
         let vars = VarImage { version: 290, records };
-        let sel = SysVarTable::select_for(&vars).expect("0.290 变体应派生");
+        let sel = SysVarTable::select_for(&vars).expect("the 0.290 variant should derive");
         assert_eq!(sel.covers, "0290");
         assert_eq!(
             sel.get(52).unwrap().name,
             "_SAVE_PATH",
-            "`_PROJECT_PATH` 后的 STR 插入槽按官方槽位命名"
+            "STR insertion slots after `_PROJECT_PATH` follow the official slot naming"
         );
         assert_eq!(sel.get(53).unwrap().name, "_SYSTEM_VERSION");
         assert_eq!(sel.get(54).unwrap().name, "_SCREEN_COLOR");
@@ -1016,7 +1016,7 @@ mod tests {
             next += 1;
         }
         let vars = VarImage { version: 263, records };
-        let sel = SysVarTable::select_for(&vars).expect("0.263 变体应派生");
+        let sel = SysVarTable::select_for(&vars).expect("the 0.263 variant should derive");
         assert_eq!(sel.covers, "0263");
         assert_eq!(sel.get(210).unwrap().name, "_PAD_RIGHT");
         assert_eq!(sel.get(211).unwrap().name, "_PAD_BUTTON");
@@ -1055,10 +1055,10 @@ mod tests {
                 init: crate::tables::VarInit::None,
             });
         }
-        let sel = SysVarTable::select_for(&vars).expect("前缀匹配应通过");
+        let sel = SysVarTable::select_for(&vars).expect("prefix matching should pass");
         assert!(
             sel.len() >= 548,
-            "应选中 0495 或更新的族: {}",
+            "should select 0495 or a newer family: {}",
             sel.source_name()
         );
     }

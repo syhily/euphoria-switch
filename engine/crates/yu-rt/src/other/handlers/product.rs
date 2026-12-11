@@ -58,7 +58,7 @@ impl Vm {
                     Ok(other) => self.report(diag::recoverable(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
-                        format!("PRODUCT[PSTR] 需要字符串,得到 {}", other.type_name()),
+                        format!("PRODUCT[PSTR] needs a string; got {}", other.type_name()),
                     )),
                     Err(d) => self.report(d),
                 },
@@ -67,7 +67,7 @@ impl Vm {
                     Ok(other) => self.report(diag::recoverable(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
-                        format!("PRODUCT[PSTR2] 需要字符串,得到 {}", other.type_name()),
+                        format!("PRODUCT[PSTR2] needs a string; got {}", other.type_name()),
                     )),
                     Err(d) => self.report(d),
                 },
@@ -95,7 +95,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "PRODUCT 缺 COM",
+                "PRODUCT missing COM",
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -128,7 +128,7 @@ impl Vm {
                     self.report(diag::recoverable(
                         code::rt::CMD_SLOT,
                         Boundary::Script,
-                        format!("PRODUCT[COM={com}] 需要 LET 数组元素目标"),
+                        format!("PRODUCT[COM={com}] needs a LET array-element target"),
                     ));
                     return Ok(StepOutcome::Continue);
                 };
@@ -136,7 +136,7 @@ impl Vm {
                     self.report_unimplemented_variant(
                         "PRODUCT",
                         "COM=2",
-                        "PRODUCT[COM=2] 走官方错误消息分支(消息文本未取证)",
+                        "PRODUCT[COM=2] takes the official error-message branch (message text not evidenced)",
                     );
                     return Ok(StepOutcome::Continue);
                 }
@@ -149,7 +149,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            "PRODUCT[COM=1/3] 目标不是数值数组元素(官方报 0x18b14)",
+                            "PRODUCT[COM=1/3] target is not a numeric array element (official errors 0x18b14)",
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -157,7 +157,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::CMD_SLOT,
                             Boundary::Script,
-                            format!("PRODUCT[COM={com}] LET 目标未声明"),
+                            format!("PRODUCT[COM={com}] LET target not declared"),
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -179,7 +179,7 @@ impl Vm {
                     self.report(diag::recoverable(
                         code::rt::CMD_SLOT,
                         Boundary::Script,
-                        "PRODUCT[COM=12] 需要 PSTR(源)与 PSTR2(目标)",
+                        "PRODUCT[COM=12] needs PSTR (source) and PSTR2 (target)",
                     ));
                     return Ok(StepOutcome::Continue);
                 };
@@ -200,7 +200,7 @@ impl Vm {
                     self.report_unimplemented_variant(
                         "PRODUCT",
                         "COM=12/FILEACT",
-                        "工程 ysc 缺 FILEACT,PRODUCT[COM=12] 无法映射文件复制",
+                        "the project's ysc lacks FILEACT; PRODUCT[COM=12] cannot map the file copy",
                     );
                     return Ok(StepOutcome::Continue);
                 };
@@ -219,7 +219,7 @@ impl Vm {
                     self.report_unimplemented_variant(
                         "PRODUCT",
                         "COM=12/FILEACT-slots",
-                        "FILEACT 参数表缺 FILE/FILE2/COPY,PRODUCT[COM=12] 无法映射",
+                        "the FILEACT argument table lacks FILE/FILE2/COPY; PRODUCT[COM=12] cannot map it",
                     );
                     return Ok(StepOutcome::Continue);
                 };
@@ -257,11 +257,11 @@ impl Vm {
                 let label = pstr
                     .as_deref()
                     .map(|p| format!("{:?}", String::from_utf8_lossy(p)))
-                    .unwrap_or_else(|| "<缺 PSTR>".to_string());
+                    .unwrap_or_else(|| "<missing PSTR>".to_string());
                 self.report(diag::verbose(
                     code::rt::PRODUCT_TRACE,
                     Boundary::Script,
-                    format!("PRODUCT[COM={com}] PSTR={label}: 枚举 {count} 个文件"),
+                    format!("PRODUCT[COM={com}] PSTR={label}: enumerated {count} files"),
                 ));
             }
             // 0x16:555 独立剧本的词法器。完整状态机尚未移植;当前落地
@@ -327,7 +327,7 @@ impl Vm {
                         code::rt::PRODUCT_TRACE,
                         Boundary::Script,
                         format!(
-                            "PRODUCT[COM=22] 输出 {} {:?} / {} {:?}",
+                            "PRODUCT[COM=22] outputs {} {:?} / {} {:?}",
                             str_var.display(),
                             self.var_shape(str_var).map(|(_, d)| d),
                             int_var.display(),
@@ -357,7 +357,7 @@ impl Vm {
                             code::rt::VAR_SHAPE,
                             Boundary::Script,
                             format!(
-                                "PRODUCT[COM=22] token 数 {} 超过输出数组维度 \
+                                "PRODUCT[COM=22] token count {} exceeds the output array's dimension \
                                  STR={sdim} INT={idim};官方写手越界报错误 0x18b14",
                                 tokens.len()
                             ),
@@ -390,7 +390,7 @@ impl Vm {
                     self.report_unimplemented_variant(
                         "PRODUCT",
                         "COM=22/vars",
-                        "PRODUCT[COM=22] 未定位到 token 输出数组\
+                        "PRODUCT[COM=22] did not locate the token output array\
                          (PINT2/PINT3 未回填,且 ysv 无唯一 STR[1024]+INT[1024] 对);\
                          文本/类型码未写,只返回 token 数",
                     );
@@ -450,7 +450,7 @@ impl Vm {
                                         code::rt::PRODUCT_TRACE,
                                         Boundary::Script,
                                         format!(
-                                            "PRODUCT[COM=23] {} 行 → 长度数组 {} + LET",
+                                            "PRODUCT[COM=23] {} lines -> length array {} + LET",
                                             n,
                                             dst.display()
                                         ),
@@ -478,11 +478,11 @@ impl Vm {
                     Some(n) => self.report(diag::verbose(
                         code::rt::PRODUCT_TRACE,
                         Boundary::Script,
-                        format!("PRODUCT[COM=34] 存档盘剩余 {n}B → LET"),
+                        format!("PRODUCT[COM=34] save-disk free {n}B -> LET"),
                     )),
                     None => self.report_aligned_stub(
                         "PRODUCT.COM=34",
-                        "PRODUCT[COM=34] GetDiskFreeSpaceExA:宿主未注入磁盘剩余空间,写 0",
+                        "PRODUCT[COM=34] GetDiskFreeSpaceExA: the host injected no free-disk value; writing 0",
                     ),
                 }
             }
@@ -490,21 +490,21 @@ impl Vm {
             51 | 52 => {
                 self.report_aligned_stub(
                     "PRODUCT",
-                    "COM=51/52 日志初始化/写 debuglog.txt:宿主无该调试文件,同型 no-op",
+                    "COM=51/52 log init / write debuglog.txt: this host has no such debug file; same-shape no-op",
                 );
             }
             // 0x50/0x51:渲染路径(D3D)标志,宿主渲染路径由平台决定。
             80 | 81 => {
                 self.report_aligned_stub(
                     "PRODUCT",
-                    "COM=80/81 渲染路径标志 DAT_0087215c:宿主渲染路径由平台决定,no-op",
+                    "COM=80/81 render-path flag DAT_0087215c: the host's render path is platform-decided; no-op",
                 );
             }
             // 0x64/0x6E:ShowWindow(隐藏/显示)。窗口生命周期归宿主。
             100 | 110 => {
                 self.report_aligned_stub(
                     "PRODUCT",
-                    "COM=100/110 ShowWindow:窗口生命周期归宿主,no-op",
+                    "COM=100/110 ShowWindow: window lifecycle belongs to the host; no-op",
                 );
             }
             // 0x78:ShellExecuteA 打开 IE —— 安全拒绝,不执行外部程序。
@@ -512,14 +512,14 @@ impl Vm {
                 self.report_unimplemented_variant(
                     "PRODUCT",
                     "COM=120",
-                    "PRODUCT[COM=120] ShellExecuteA(打开 IE):宿主不执行外部程序(安全策略)",
+                    "PRODUCT[COM=120] ShellExecuteA (opening IE): the host does not run external programs (security policy)",
                 );
             }
             // 已取证但依赖 Win32 文件/对话框/注册表、或 LET 结果语义
             // 尚未闭合的分支:显式挂账,不猜值。
             26 | 33 | 36 | 37 | 38 | 10_201 | 10_205 | 21_000 | 21_031 | 0x2776..=0x2779 => {
                 let detail = format!(
-                    "PRODUCT[COM={com}] 分支已取证但未实现(文件/对话框/注册表工具;\
+                    "PRODUCT[COM={com}] branch is evidenced but not implemented (file/dialog/registry tools;\
                      见 docs/formats/v555-commercial.md §7.3)"
                 );
                 self.report_unimplemented_variant("PRODUCT", &format!("COM={com}"), &detail);
@@ -531,7 +531,7 @@ impl Vm {
             _ => {
                 let key = format!("PRODUCT.COM={com}");
                 let detail = format!(
-                    "PRODUCT[COM={com}] 未列入已取证分支;官方处理体未知,\
+                    "PRODUCT[COM={com}] is not among the evidenced branches; the official handler is unknown,\
                      按 no-op 对齐(如需实现请补 REA/trace 后加分支)"
                 );
                 self.report_aligned_stub(&key, &detail);

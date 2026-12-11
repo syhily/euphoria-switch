@@ -102,7 +102,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "MOVIEINFO 缺 LET 目标".to_string(),
+                "MOVIEINFO missing the LET target".to_string(),
             ));
             return Ok(StepOutcome::Continue);
         }
@@ -190,7 +190,7 @@ impl Vm {
                             code::rt::MOVIE_FILE,
                             Boundary::Script,
                             format!(
-                                "MOVIE 影片不存在或不可读:{}",
+                                "the MOVIE movie does not exist or is unreadable: {}",
                                 String::from_utf8_lossy(file)
                             ),
                         ));
@@ -208,7 +208,7 @@ impl Vm {
                                     code::rt::MOVIE_FILE,
                                     Boundary::Script,
                                     format!(
-                                        "MOVIE 影片读取失败:{}",
+                                        "MOVIE movie read failed: {}",
                                         String::from_utf8_lossy(file)
                                     ),
                                 )),
@@ -303,7 +303,7 @@ impl Vm {
                             code::rt::MOVIE_ASSET,
                             Boundary::Script,
                             format!(
-                                "YMV 影片 `{}` 不可用(资产缺失或非 YSMV);图层保持原状",
+                                "the YMV movie `{}` is unavailable (asset missing or not YSMV); the layer is unchanged",
                                 String::from_utf8_lossy(&key)
                             ),
                         ));
@@ -484,7 +484,7 @@ impl Vm {
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
                 format!(
-                    "MATH3D 需要 INT+FLT 两个数组窗口,得到 {}",
+                    "MATH3D needs both INT+FLT array windows; got {}",
                     cmd.windows.len()
                 ),
             )
@@ -508,7 +508,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "MATH3D 缺 INT/FLT 数组参数",
+                "MATH3D missing the INT/FLT array arguments",
             )
             .into());
         };
@@ -633,14 +633,14 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("{name} 缺 LET 目标"),
+                format!("{name} missing the LET target"),
             ));
             return Ok(StepOutcome::Continue);
         }
         let Some(mut host) = self.graphics_host.take() else {
             self.report_unimplemented(
                 name,
-                "未安装 GraphicsHost:INFO 查询无法在脚本执行期读取图形状态",
+                "no GraphicsHost installed: INFO queries cannot read graphics state during script execution",
             );
             return Ok(StepOutcome::Continue);
         };
@@ -765,14 +765,14 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "SOUNDINFO 缺 LET 目标".to_string(),
+                "SOUNDINFO missing the LET target".to_string(),
             ));
             return Ok(StepOutcome::Continue);
         }
         let Some(mut host) = self.sound_host.take() else {
             self.report_unimplemented(
                 "SOUNDINFO",
-                "未安装 SoundHost:声音查询无法在脚本执行期读取层状态",
+                "no SoundHost installed: sound queries cannot read layer state during script execution",
             );
             return Ok(StepOutcome::Continue);
         };

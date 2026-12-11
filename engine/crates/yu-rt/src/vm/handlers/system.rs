@@ -186,7 +186,7 @@ impl Vm {
                         return Err(diag::unimplemented(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            "CLIPACT[SET] 的表达式不是字符串(类型强制未取证;DIV-RT-045)"
+                            "the CLIPACT[SET] expression is not a string (type coercion not evidenced; DIV-RT-045)"
                                 .to_string(),
                         )
                         .into());
@@ -198,7 +198,7 @@ impl Vm {
                     return Err(diag::unimplemented(
                         code::rt::CMD_UNIMPLEMENTED,
                         Boundary::Script,
-                        format!("CLIPACT 参数 {other} 未在官方处理体中出现;DIV-RT-045"),
+                        format!("CLIPACT argument {other} does not appear in the official handler; DIV-RT-045"),
                     )
                     .into())
                 }
@@ -243,7 +243,7 @@ impl Vm {
                     return Err(diag::unimplemented(
                         code::rt::CMD_UNIMPLEMENTED,
                         Boundary::Script,
-                        format!("CLIPINFO 参数 {other} 未在官方处理体中出现;DIV-RT-045"),
+                        format!("CLIPINFO argument {other} does not appear in the official handler; DIV-RT-045"),
                     )
                     .into())
                 }
@@ -258,7 +258,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "CLIPINFO[TEXT] 缺 LET 目标".to_string(),
+                "CLIPINFO[TEXT] missing the LET target".to_string(),
             ));
             return Ok(StepOutcome::Continue);
         };
@@ -466,7 +466,7 @@ impl Vm {
                             code::rt::VAR_TYPE,
                             Boundary::Script,
                             format!(
-                                "DIALOG[{pname}] 的表达式不是字符串(类型强制未取证;DIV-RT-044)"
+                                "the DIALOG[{pname}] expression is not a string (type coercion not evidenced; DIV-RT-044)"
                             ),
                         )
                         .into());
@@ -485,7 +485,7 @@ impl Vm {
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
                             format!(
-                                "DIALOG[{pname}] 目标为系统变量 {}(写入语义未取证;DIV-RT-007)",
+                                "DIALOG[{pname}] target is the system variable {} (write semantics not evidenced; DIV-RT-007)",
                                 lv.var.display()
                             ),
                         )
@@ -570,7 +570,7 @@ impl Vm {
                 return Err(diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
-                    format!("DIALOG 写回目标未声明 {}", var.display()),
+                    format!("DIALOG write-back target not declared: {}", var.display()),
                 )
                 .into());
             }
@@ -581,7 +581,7 @@ impl Vm {
                 return Err(diag::fatal(
                     code::rt::VAR_TYPE,
                     Boundary::Script,
-                    "DIALOG[LET] 目标必须是数值变量(引擎错误 0x18b14)",
+                    "DIALOG[LET] target must be a numeric variable (engine error 0x18b14)",
                 )
                 .into());
             }
@@ -594,7 +594,7 @@ impl Vm {
                     return Err(diag::fatal(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
-                        "DIALOG[LETSTR] 目标必须是字符串变量(引擎错误 0x18b14)",
+                        "DIALOG[LETSTR] target must be a string variable (engine error 0x18b14)",
                     )
                     .into())
                 }
@@ -720,7 +720,7 @@ impl Vm {
         self.report(diag::verbose(
             code::rt::SYSTEM_TRACE,
             Boundary::Script,
-            format!("SYSTEM[SX={width} SY={height}]:引擎屏幕尺寸已更新(后缓冲重建归宿主)"),
+            format!("SYSTEM[SX={width} SY={height}]: the engine screen size was updated (backbuffer rebuild belongs to the host)"),
         ));
     }
 }

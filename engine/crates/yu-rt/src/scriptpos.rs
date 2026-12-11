@@ -184,11 +184,11 @@ impl ScriptPos {
             || self.gosub_entries.len() > u8::MAX as usize
             || self.loop_entries.len() > u8::MAX as usize
         {
-            return Err("SCRIPTPOS: 栈深度超过引擎字节上限(255)".into());
+            return Err("SCRIPTPOS: stack depth exceeds the engine byte cap (255)".into());
         }
         if self.script_name.len() > MAX_SCRIPT_NAME {
             return Err(format!(
-                "SCRIPTPOS: 脚本名 {} 字节超过引擎上限 {MAX_SCRIPT_NAME}",
+                "SCRIPTPOS: script name {} exceeds the engine cap {MAX_SCRIPT_NAME} bytes",
                 self.script_name.len()
             ));
         }
@@ -258,7 +258,7 @@ impl ScriptPos {
         // 它不是引擎串,不能静默按魔数错误处理;给出可操作的提示。
         if blob.len() == 8 && blob != MAGIC {
             return Err(
-                "SCRIPTPOS: 旧内核 8 字节 blob 不兼容;需要用 0.495 引擎串或重新生成存档".into(),
+                "SCRIPTPOS: legacy-kernel 8-byte blob is incompatible; use the 0.495 engine string or regenerate the save".into(),
             );
         }
         Self::decode_for_wire(blob, WIRE_GOSUB_U8).map(|(sp, _)| sp)
@@ -274,7 +274,7 @@ impl ScriptPos {
     ) -> Result<(Self, Option<ScriptPosWire>), String> {
         if blob.len() == 8 && blob != MAGIC {
             return Err(
-                "SCRIPTPOS: 旧内核 8 字节 blob 不兼容;需要用 0.495 引擎串或重新生成存档".into(),
+                "SCRIPTPOS: legacy-kernel 8-byte blob is incompatible; use the 0.495 engine string or regenerate the save".into(),
             );
         }
         // 显式尝试**两代规范线格式**(计数宽度与尾部字节成套,不能只换宽度),
@@ -299,13 +299,13 @@ impl ScriptPos {
         if let Ok(sp) = Self::decode_legacy(blob) {
             return Ok((sp, None));
         }
-        Err(first_err.unwrap_or_else(|| "SCRIPTPOS: 无法识别线格式".into()))
+        Err(first_err.unwrap_or_else(|| "SCRIPTPOS: unrecognized wire format".into()))
     }
 
     fn decode_with(blob: &[u8], wire: ScriptPosWire) -> Result<Self, String> {
         let mut cur = Reader { data: blob, pos: 0 };
         if cur.take(MAGIC.len())? != MAGIC {
-            return Err("SCRIPTPOS: 魔数不符(不是引擎执行位快照)".into());
+            return Err("SCRIPTPOS: magic mismatch (not an engine execution-position snapshot)".into());
         }
         let if_n = cur.byte()? as usize;
         let mut if_entries = Vec::with_capacity(if_n);
@@ -358,7 +358,7 @@ impl ScriptPos {
         let script_name = cur.take(name_len)?.to_vec();
         if cur.pos != blob.len() {
             return Err(format!(
-                "SCRIPTPOS: 线格式({wire:?})未精确消耗:读 {} / 总 {}",
+                "SCRIPTPOS: the wire format ({wire:?}) was not exactly consumed: read {} / total {}",
                 cur.pos,
                 blob.len()
             ));
@@ -379,7 +379,7 @@ impl ScriptPos {
     fn decode_legacy(blob: &[u8]) -> Result<Self, String> {
         let mut cur = Reader { data: blob, pos: 0 };
         if cur.take(MAGIC.len())? != MAGIC {
-            return Err("SCRIPTPOS: 魔数不符".into());
+            return Err("SCRIPTPOS: magic mismatch".into());
         }
         let if_n = cur.byte()? as usize;
         let mut if_entries = Vec::with_capacity(if_n);
@@ -420,7 +420,7 @@ impl ScriptPos {
         let script_name = cur.take(name_len)?.to_vec();
         if cur.pos != blob.len() {
             return Err(format!(
-                "SCRIPTPOS: 旧内核布局未精确消耗:读 {} / 总 {}",
+                "SCRIPTPOS: the legacy layout was not exactly consumed: read {} / total {}",
                 cur.pos,
                 blob.len()
             ));
@@ -456,11 +456,11 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        let end = self.pos.checked_add(n).ok_or("SCRIPTPOS: 长度溢出")?;
+        let end = self.pos.checked_add(n).ok_or("SCRIPTPOS: length overflow")?;
         let slice = self
             .data
             .get(self.pos..end)
-            .ok_or_else(|| format!("SCRIPTPOS: 截断(需要 {n} 字节)"))?;
+            .ok_or_else(|| format!("SCRIPTPOS: truncated (needs {n} bytes)"))?;
         self.pos = end;
         Ok(slice)
     }
@@ -470,7 +470,7 @@ impl<'a> Reader<'a> {
         let lo = self.take(1)?[0];
         if !(b'a'..=b'p').contains(&hi) || !(b'a'..=b'p').contains(&lo) {
             return Err(format!(
-                "SCRIPTPOS: 非法十六进制字符 {:?}/{:?}(应为 'a'..='p')",
+                "SCRIPTPOS: invalid hex character {:?}/{:?} (expected 'a'..='p')",
                 hi as char, lo as char
             ));
         }
@@ -672,7 +672,7 @@ mod tests {
     fn decode_rejects_legacy_eight_byte_blob() {
         let legacy = [0u8, 1, 0, 0, 2, 0, 0, 0];
         let err = ScriptPos::decode(&legacy).unwrap_err();
-        assert!(err.contains("旧内核 8 字节"), "{err}");
+        assert!(err.contains("legacy-kernel 8-byte"), "{err}");
     }
 
     #[test]
@@ -713,7 +713,7 @@ mod tests {
             0x30, 0x30, 0x5f, 0x6f, 0x70, 0x30, 0x30, 0x31, 0x2e, 0x74, 0x78, 0x74,
         ];
         let (sp, wire) =
-            ScriptPos::decode_for_wire(&BLOB, WIRE_GOSUB_U16).expect("官方 0.479 任务块");
+            ScriptPos::decode_for_wire(&BLOB, WIRE_GOSUB_U16).expect("official 0.479 task block");
         assert_eq!(wire.map(|w| w.gosub_count), Some(GosubCount::U16));
         assert!(sp.if_entries.is_empty());
         assert!(sp.gosub_entries.is_empty());
@@ -740,7 +740,7 @@ mod tests {
             0x73, 0x5c, 0x65, 0x73, 0x5f, 0x73, 0x63, 0x65, 0x6e, 0x61, 0x72, 0x69, 0x6f, 0x2e,
             0x79, 0x73, 0x74,
         ];
-        let (sp, _) = ScriptPos::decode_for_wire(&BLOB, WIRE_GOSUB_U16).expect("官方 0.479 任务块");
+        let (sp, _) = ScriptPos::decode_for_wire(&BLOB, WIRE_GOSUB_U16).expect("official 0.479 task block");
         assert_eq!(sp.gosub_entries.len(), 2);
         assert_eq!(sp.pc, 330);
         assert_eq!(sp.script_name, br"kuro2\script\eris\es_scenario.yst");
@@ -781,7 +781,7 @@ mod tests {
             0x69, 0x6f, 0x2e, 0x79, 0x73, 0x74,
         ];
         let (sp, wire) =
-            ScriptPos::decode_for_wire(&BLOB, WIRE_GOSUB_U8).expect("官方 0.495 任务块");
+            ScriptPos::decode_for_wire(&BLOB, WIRE_GOSUB_U8).expect("official 0.495 task block");
         assert_eq!(wire.map(|w| w.gosub_count), Some(GosubCount::U8));
         assert!(sp.if_entries.is_empty());
         assert_eq!(sp.gosub_entries.len(), 1);

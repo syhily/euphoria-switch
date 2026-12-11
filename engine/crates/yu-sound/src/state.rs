@@ -793,7 +793,7 @@ impl SoundState {
         let Some(norm) = crate::path::normalize(id) else {
             self.report(error::recoverable(
                 code::LAYER_INVALID_ID,
-                "SOUNDEND[ID] 含空格且含路径字符:官方规范化返回 -1,命令不应用".to_string(),
+                "SOUNDEND[ID] contains spaces and path characters: official normalization returns -1; the command is not applied".to_string(),
             ));
             return false;
         };
@@ -832,14 +832,14 @@ impl SoundState {
     pub fn report_unimplemented(&mut self, command: &str) {
         self.report(error::unimplemented(
             code::COMMAND_UNIMPLEMENTED,
-            format!("{command}: 声音域命令未取证/未实现(未知命令;MIDI 族/CDDA 走官方空桩对齐,不经此路)"),
+            format!("{command}: sound-domain command not evidenced/implemented (unknown command; the MIDI family/CDDA align with official empty stubs and bypass this path)"),
         ));
     }
 
     pub fn report_arg_type(&mut self, name: &str, value: &Value) {
         self.report(error::recoverable(
             code::ARG_TYPE,
-            format!("SOUND 参数 {name} 类型不符: {value:?}"),
+            format!("SOUND argument {name} type mismatch: {value:?}"),
         ));
     }
 
@@ -857,7 +857,7 @@ impl SoundState {
             self.diags.drain(..batch);
             self.diags.push(error::info(
                 code::LOG_TRUNCATED,
-                format!("声音诊断超过 {DIAG_CAP} 条，丢弃最旧 {batch} 条"),
+                format!("sound diagnostics exceed {DIAG_CAP}; dropped the oldest {batch}"),
             ));
         }
         self.diags.push(error::at_command(d, self.frame, "SOUND"));
@@ -947,7 +947,7 @@ impl SoundState {
             self.report(error::recoverable(
                 code::LAYER_INVALID_ID,
                 format!(
-                    "SOUND[ID] 含空格且含路径字符:官方规范化返回 -1,整条命令不应用({})",
+                    "SOUND[ID] contains spaces and path characters: official normalization returns -1; the whole command is not applied ({})",
                     display(&cmd.id)
                 ),
             ));
@@ -974,7 +974,7 @@ impl SoundState {
                         self.report(error::recoverable(
                             code::LAYER_INVALID_ID,
                             format!(
-                                "SOUND[ID] 以 `/` 结尾且带 FILE:官方返回错误(0x18bac),命令不应用({})",
+                                "SOUND[ID] ends with `/` and carries FILE: official returns an error (0x18bac); the command is not applied ({})",
                                 display(&cmd.id)
                             ),
                         ));
@@ -991,7 +991,7 @@ impl SoundState {
                     self.report(error::recoverable(
                         code::LAYER_MISSING,
                         format!(
-                            "SOUND[ID] 的父层不存在:官方不补建中间节点(0x18786),命令不应用({})",
+                            "SOUND[ID]'s parent layer does not exist: official does not create intermediate nodes (0x18786); the command is not applied ({})",
                             display(&cmd.id)
                         ),
                     ));
@@ -1045,7 +1045,7 @@ impl SoundState {
             if !(0..=256).contains(&v) {
                 self.report(error::recoverable(
                     code::ARG_RANGE,
-                    format!("SOUND[VOLUME={v}] 越界(0..256)，按引擎语义钳制"),
+                    format!("SOUND[VOLUME={v}] out of range (0..256); clamped per engine semantics"),
                 ));
             }
             let target = v.clamp(0, 256);
@@ -1072,7 +1072,7 @@ impl SoundState {
             if !(0..=512).contains(&p) {
                 self.report(error::recoverable(
                     code::ARG_RANGE,
-                    format!("SOUND[PAN={p}] 越界(0..512)，引擎回默认 256"),
+                    format!("SOUND[PAN={p}] out of range (0..512); the engine restores the default 256"),
                 ));
                 layer.pan = 256;
             } else {
@@ -1083,7 +1083,7 @@ impl SoundState {
             if !(0..=512).contains(&p) {
                 self.report(error::recoverable(
                     code::ARG_RANGE,
-                    format!("SOUND[PITCH={p}] 越界(0..512)，引擎回默认 256"),
+                    format!("SOUND[PITCH={p}] out of range (0..512); the engine restores the default 256"),
                 ));
                 layer.pitch = 256;
             } else {
@@ -1095,7 +1095,7 @@ impl SoundState {
             if l < 0 {
                 self.report(error::recoverable(
                     code::ARG_RANGE,
-                    format!("SOUND[LOOP={l}] <0；引擎未取证，按 0(无限)处理"),
+                    format!("SOUND[LOOP={l}] < 0; not evidenced; treated as 0 (infinite)"),
                 ));
                 layer.loop_setting = 0;
             } else {
@@ -1256,7 +1256,7 @@ impl SoundState {
                 .join(", ");
             self.report(error::verbose(
                 code::FILE_MISSING,
-                format!("SOUND 文件未找到: {}（已尝试: {tried}）", display(file)),
+                format!("SOUND file not found: {} (tried: {tried})", display(file)),
             ));
             return LoadOutcome::NotFound;
         };
@@ -1469,7 +1469,7 @@ impl SoundState {
             if let Some(note) = note {
                 errors.push(error::info(
                     code::STREAM_UNDERRUN,
-                    format!("声音窗口欠载(按需解码未覆盖播放光标):{note}"),
+                    format!("sound window underrun (on-demand decoding did not cover the play cursor): {note}"),
                 ));
             }
             if let Some(diag) = error {
@@ -1496,7 +1496,7 @@ impl SoundState {
         if fields.is_empty() {
             return Err(error::recoverable(
                 code::ARG_MISSING,
-                "SOUNDINFO 缺查询字段",
+                "SOUNDINFO missing the query field",
             ));
         }
         // 请求字段集用固定 22 位位集表示(位号 = 引擎检查顺序):去重、
@@ -1520,7 +1520,7 @@ impl SoundState {
         if effective_count > 1 {
             self.report(error::info(
                 code::QUERY_MULTI,
-                "SOUNDINFO 多字段同调（无短路字段）：按引擎检查顺序逐个写 LET，最后者胜出",
+                "SOUNDINFO with several fields at once (no short-circuit field): LET is written per field in engine check order; the last one wins",
             ));
         }
         let has_file = requested[usize::from(QueryField::File.order())];
@@ -1530,7 +1530,7 @@ impl SoundState {
             self.report(error::recoverable(
                 code::LAYER_INVALID_ID,
                 format!(
-                    "SOUNDINFO[ID] 含空格且含路径字符:官方规范化返回 -1({})",
+                    "SOUNDINFO[ID] contains spaces and path characters: official normalization returns -1 ({})",
                     display(id)
                 ),
             ));

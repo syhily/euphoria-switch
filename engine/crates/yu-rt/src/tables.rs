@@ -8,8 +8,8 @@
 //!
 //! 1. **运行核投影**:把格式类型适配成运行核形状(`ParamKind`/`Label`/
 //!    `VarRecord`/`GroupRec`/`WindowRec`),字段语义与旧实现逐一同源;
-//! 2. **运行时专用索引**:`by_name`(命令名/标签字节键)、每脚本
-//!    `label → script/pc`、脚本体共享池 `pool = args_data ‖ part4`;
+//! 2. **运行时专用索引**:`by_name`(命令名/标签字节键)、每script
+//!    `label → script/pc`、script体共享池 `pool = args_data ‖ part4`;
 //! 3. **错误码适配**:`yu-format` 的 `fmt.*` 诊断在本层包装为对外的
 //!    `table.bad_magic` / `table.incomplete`(原诊断挂 `causes`,见
 //!    [`wrap_table`]);缺表仍由 [`TableSet::load_from`] 的 `read` 报
@@ -30,7 +30,7 @@
 //! `label_count`、第 5 = `text_count`。[`ScriptEntry`] 已随之修正,
 //! `SYSTEMINFO[TEXTNUM]` 从此返回真实文本条数。
 //!
-//! # XOR(脚本主体)
+//! # XOR(script主体)
 //!
 //! 四区段异或(密钥 = `CRC32("Yu-ris")` 小端字节)由
 //! `yu_format::ystb::Segments::decrypt` 完成;换键游戏不得猜:显式
@@ -44,7 +44,7 @@ use crate::code;
 use crate::diag;
 use crate::value::ElemType;
 
-/// 默认脚本密钥:`CRC32("Yu-ris")` 的小端字节。**协议常量**,不是游戏常量。
+/// 默认script密钥:`CRC32("Yu-ris")` 的小端字节。**协议常量**,不是游戏常量。
 pub const DEFAULT_SCRIPT_KEY: [u8; 4] = yu_format::key::DEFAULT_KEY_BYTES;
 
 // ---------------------------------------------------------------- 错误码适配
@@ -79,7 +79,7 @@ pub enum ParamKind {
     /// `LET`/`SET` 参数种类为 4/5/6/8。旁线 §3.17 把 `f1=5` 记为 `Let`,
     /// 本节以「是否为输出变量引用」统一归类。
     VariableRef,
-    /// 2 = 数字 + 脚本内偏移(§3.17 `→2` 分支)。
+    /// 2 = 数字 + script内偏移(§3.17 `→2` 分支)。
     NumericOffset,
     /// 其它(未取证;保留原值)。
     Other(u8),
@@ -148,7 +148,7 @@ impl YscmTable {
                 return Err(diag::fatal(
                     code::table::INCOMPLETE,
                     Boundary::Table,
-                    format!("ysc.ybn: 命令名重复 `{}`", c.name),
+                    format!("ysc.ybn: duplicate command name `{}`", c.name),
                 )
                 .at_table("ysc.ybn"));
             }
@@ -208,7 +208,7 @@ pub struct Label {
     pub hash: u32,
     /// 目标组号(pc;文件 `field_b`,yu-format 语料测试证其在指令数内)。
     pub pc: u32,
-    /// 目标脚本号(文件 `script_no`)。
+    /// 目标script号(文件 `script_no`)。
     pub script_id: u16,
     /// 变量域基址 A(`task+0x3e`;0..0x40;文件 `field_d`)。
     pub base_a: u8,
@@ -234,7 +234,7 @@ impl LabelTable {
                 return Err(diag::fatal(
                     code::table::INCOMPLETE,
                     Boundary::Table,
-                    format!("ysl.ybn: 标签名重复 `{}`", String::from_utf8_lossy(&e.name)),
+                    format!("ysl.ybn: duplicate label name `{}`", String::from_utf8_lossy(&e.name)),
                 )
                 .at_table("ysl.ybn"));
             }
@@ -294,12 +294,12 @@ pub enum VarInit {
 /// YSVR 一条变量定义记录。
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarRecord {
-    /// 1 = 全局/静态(引擎一次装载)/ 2 = 局部(随脚本装载)/ 3 = 静态
+    /// 1 = 全局/静态(引擎一次装载)/ 2 = 局部(随script装载)/ 3 = 静态
     /// (旁线 `format-ybn.md` §10:`-1` 过滤收 `{1,3}`,文件号过滤收 `2`)。
     pub kind: u8,
     /// 恢复组号 1..4(`G_INT`..`G_INT4`;格式层字段名 `flag`)。
     pub group: u8,
-    /// 局部变量的所属脚本号(格式层字段名 `file_id`)。
+    /// 局部变量的所属script号(格式层字段名 `file_id`)。
     pub script_id: u16,
     /// 变量槽 id(格式层字段名 `slot`)。
     pub var_id: u16,
@@ -349,7 +349,7 @@ impl VarImage {
         self.records.iter().filter(|r| matches!(r.kind, 1 | 3))
     }
 
-    /// 某脚本的局部记录(引擎按文件号过滤:kind == 2 且 script_id 相等)。
+    /// 某script的局部记录(引擎按文件号过滤:kind == 2 且 script_id 相等)。
     pub fn locals_of(&self, script_id: u16) -> impl Iterator<Item = &VarRecord> {
         self.records
             .iter()
@@ -427,12 +427,12 @@ fn decode_str_init(raw: &[u8]) -> Vec<u8> {
 
 // ---------------------------------------------------------------- YSTL
 
-/// `yst_list.ybn` 的一条脚本清单项(解码 = `yu_format::ystl`)。
+/// `yst_list.ybn` 的一条script清单项(解码 = `yu_format::ystl`)。
 ///
 /// 字段定性(R12 勘误,见模块文档):尾部 20 字节 =
 /// `file_time(8) + var_count + label_count + text_count`;
 /// `label_count` 与 ysl 逐条互证(yu-format 语料测试),`text_count` 是
-/// 该脚本显示文本条数(`SYSTEMINFO[TEXTNUM]` 查它)。旧实现的
+/// 该script显示文本条数(`SYSTEMINFO[TEXTNUM]` 查它)。旧实现的
 /// `meta`/`file_no` 命名错位,已删除。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptEntry {
@@ -441,15 +441,15 @@ pub struct ScriptEntry {
     pub path: Vec<u8>,
     /// 源文件修改时间(FILETIME 64 位拼合)。
     pub file_time: u64,
-    /// 该脚本变量声明数(无脚本产物时 = `u32::MAX` 哨兵)。
+    /// 该script变量声明数(无script产物时 = `u32::MAX` 哨兵)。
     pub var_count: u32,
-    /// 该脚本标签数(与 ysl 逐条互证;无脚本产物时 = `u32::MAX`)。
+    /// 该script标签数(与 ysl 逐条互证;无script产物时 = `u32::MAX`)。
     pub label_count: u32,
-    /// 该脚本显示文本数(无脚本产物时 = 0)。
+    /// 该script显示文本数(无script产物时 = 0)。
     pub text_count: u32,
 }
 
-/// `yst_list.ybn` 脚本清单(解码 = `yu_format::ystl`;本结构 = 投影)。
+/// `yst_list.ybn` script清单(解码 = `yu_format::ystl`;本结构 = 投影)。
 #[derive(Clone, Debug)]
 pub struct ScriptList {
     pub version: u32,
@@ -457,7 +457,7 @@ pub struct ScriptList {
 }
 
 impl ScriptList {
-    /// 从 `yu-format` 的脚本清单投影(字段定性以 yu-format 为准,见
+    /// 从 `yu-format` 的script清单投影(字段定性以 yu-format 为准,见
     /// [`ScriptEntry`] 文档;字节解析唯一入口 = yu-format;R12)。
     pub fn from_format(fmt: yu_format::ystl::ScriptList) -> Result<Self, yu_log::Diag> {
         let entries = fmt
@@ -478,12 +478,12 @@ impl ScriptList {
         })
     }
 
-    /// 脚本号 → 文本条数(`SYSTEMINFO[TEXTNUM]` 的数据源)。
+    /// script号 → 文本条数(`SYSTEMINFO[TEXTNUM]` 的数据源)。
     pub fn text_count(&self, script_id: u16) -> Option<u32> {
         self.entries.get(script_id as usize).map(|e| e.text_count)
     }
 
-    /// 脚本号 → 源码路径(脚本号即清单下标;见 [`Self::entries`] 的顺序)。
+    /// script号 → 源码路径(script号即清单下标;见 [`Self::entries`] 的顺序)。
     pub fn path_of(&self, script_id: u16) -> Option<&[u8]> {
         self.entries
             .get(script_id as usize)
@@ -546,7 +546,7 @@ impl WindowRec {
     }
 }
 
-/// 已解码脚本体(解密/自检 = `yu_format::ystb::Segments`;本结构 =
+/// 已解码script体(解密/自检 = `yu_format::ystb::Segments`;本结构 =
 /// 区段的类型化视图 + 运行核索引)。引擎按 `ysl` 直接落 pc,不用
 /// `yu_format::DecodedScript` 的静态标签表,故运行核取 `Segments` 视图。
 #[derive(Clone, Debug)]
@@ -579,7 +579,7 @@ impl ScriptFile {
         Self::from_segments(script_id, segs)
     }
 
-    /// 解析单个脚本体(V5 或 V2;`table` 供 V2 按名识别 `RETURNCODE`)。
+    /// 解析单个script体(V5 或 V2;`table` 供 V2 按名识别 `RETURNCODE`)。
     pub fn parse_with_table(
         script_id: u32,
         data: &[u8],
@@ -701,7 +701,7 @@ impl ScriptFile {
         &self.pool
     }
 
-    /// 脚本内源码位置(`task+0x38` 起按 pc 取 dword;旁线 §3.2 表)。
+    /// script内源码位置(`task+0x38` 起按 pc 取 dword;旁线 §3.2 表)。
     ///
     /// 注意:该区在 0.495 语料里长度等于 part1(实测 137/137
     /// `part4_len == part1_len`),语义为「逐组源码行号/位置」——本仓库
@@ -771,7 +771,7 @@ pub struct BootTables {
     pub sysvars: crate::sysvar_abi::SysVarTable,
 }
 
-/// 表集合 + 已解码脚本。缺表即拒绝启动(A5)。
+/// 表集合 + 已解码script。缺表即拒绝启动(A5)。
 ///
 /// `Clone` 供测试构造“字段被清零”的内存快照(如 A5 的探测序拒绝用例);
 /// 生产路径只持有一份。
@@ -779,7 +779,7 @@ pub struct BootTables {
 pub struct TableSet {
     pub boot: BootTables,
     pub scripts: BTreeMap<u32, ScriptFile>,
-    /// 已加载脚本的源码路径(诊断用;CP932 字节)。
+    /// 已加载script的源码路径(诊断用;CP932 字节)。
     pub script_paths: BTreeMap<u32, Vec<u8>>,
     pub key: [u8; 4],
 }
@@ -826,7 +826,7 @@ impl TableSet {
             .map_err(|d| wrap_table("ysl.ybn", d))?,
         )?;
         // V2 的 `ysl.field_b` 是 code 段字节偏移,不是指令下标;装载期
-        // 按脚本预读 code 段(只走指令头)建立偏移集合后统一换算。
+        // 按script预读 code 段(只走指令头)建立偏移集合后统一换算。
         // 目标不是指令起点 = Fatal(不把偏移当组下标执行)。
         if yu_format::ystb::is_v2(labels.version) {
             convert_v2_labels(src, &mut labels, &yscm.format, key)?;
@@ -905,7 +905,7 @@ impl TableSet {
         })
     }
 
-    /// 按需装载脚本(`ysbin/yst%05d.ybn`)。
+    /// 按需装载script(`ysbin/yst%05d.ybn`)。
     pub fn load_script(
         &mut self,
         src: &dyn yu_vfs::DataSource,
@@ -913,12 +913,12 @@ impl TableSet {
     ) -> Result<&ScriptFile, yu_log::Diag> {
         if !self.scripts.contains_key(&script_id) {
             let path = format!("ysbin/yst{script_id:05}.ybn");
-            let bytes = read(src, path.as_bytes(), "脚本")?;
+            let bytes = read(src, path.as_bytes(), "script")?;
             let file =
                 ScriptFile::parse_with_table(script_id, &bytes, self.key, &self.boot.yscm.format)?;
             self.scripts.insert(script_id, file);
         }
-        Ok(self.scripts.get(&script_id).expect("刚刚插入"))
+        Ok(self.scripts.get(&script_id).expect("just inserted"))
     }
 
     pub fn script(&self, script_id: u32) -> Option<&ScriptFile> {
@@ -935,7 +935,7 @@ impl TableSet {
 
 /// V2:`ysl.field_b`(code 段字节偏移)→ 组下标。
 ///
-/// 标签表在脚本之前解析;这里按 `script_id` 预读 `yst%05d.ybn` 的 code 段
+/// 标签表在script之前解析;这里按 `script_id` 预读 `yst%05d.ybn` 的 code 段
 /// (只走指令头,XOR 后立即释放;不完整解码),建立偏移集合后再统一换算。
 /// 目标偏移不在指令起点 = `table.incomplete` Fatal——不能把偏移当组下标
 /// 执行(那会产生"看似能跑"的错位)。
@@ -951,18 +951,18 @@ fn convert_v2_labels(
         let script_id = label.script_id;
         if !offsets_by_script.contains_key(&script_id) {
             let path = format!("ysbin/yst{script_id:05}.ybn");
-            let bytes = read(src, path.as_bytes(), "标签目标脚本")?;
+            let bytes = read(src, path.as_bytes(), "label target script")?;
             let offsets = yu_format::ystb::v2_code_offsets(&bytes, &key, table, path.as_bytes())
                 .map_err(|d| wrap_table(&path, d))?;
             offsets_by_script.insert(script_id, offsets);
         }
-        let offsets = offsets_by_script.get(&script_id).expect("刚刚插入");
+        let offsets = offsets_by_script.get(&script_id).expect("just inserted");
         let pc = offsets.binary_search(&label.pc).map_err(|_| {
             diag::fatal(
                 code::table::INCOMPLETE,
                 Boundary::Table,
                 format!(
-                    "ysl.ybn: 标签 `{}` 的偏移 {:#x} 不是脚本 {} 的指令起点",
+                    "ysl.ybn: label `{}`'s offset {:#x} is not an instruction start of script {}",
                     label.name, label.pc, script_id
                 ),
             )
@@ -978,7 +978,7 @@ fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>
         diag::fatal(
             code::table::MISSING,
             Boundary::Table,
-            format!("{what}: 路径非法({})", String::from_utf8_lossy(path)),
+            format!("{what}: invalid path ({})", String::from_utf8_lossy(path)),
         )
         .caused_by(d)
     })?;
@@ -987,7 +987,7 @@ fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>
             code::table::MISSING,
             Boundary::Table,
             format!(
-                "{what}: 必需表不存在 `{}`(A5:缺表拒绝启动)",
+                "{what}: required table `{}` does not exist (A5: missing tables refuse startup)",
                 String::from_utf8_lossy(path)
             ),
         )
@@ -1035,7 +1035,7 @@ mod tests {
         data.extend_from_slice(&xor(&windows));
         data.extend_from_slice(&xor(&payload));
         data.extend_from_slice(&xor(line_no.as_slice()));
-        let sf = ScriptFile::parse(7, &data, k).expect("合成 YSTB 投影");
+        let sf = ScriptFile::parse(7, &data, k).expect("the synthetic YSTB projection");
         assert_eq!(sf.version, 495);
         assert_eq!(sf.group_count(), 1);
         assert_eq!(sf.group(0).unwrap().opcode, 43);

@@ -400,7 +400,7 @@ mod tests {
         assert!(p.partial_index);
         assert_eq!(p.save_image, SaveImageMode::ContainerProfile);
         assert!(p.save_mem_pack);
-        assert!(!p.is_v555(), "精确 555 判据不得吞并 0.500");
+        assert!(!p.is_v555(), "the exact-555 predicate must not swallow 0.500");
         assert!(p.is_v555_family());
 
         // 0.554 是 5xx 区间里的构建:`ysc.ybn`/`yse.ybn` 与 0.555 样本逐字节
@@ -419,7 +419,7 @@ mod tests {
             assert!(p.partial_index, "{version}");
             assert_eq!(p.save_image, SaveImageMode::ContainerProfile, "{version}");
             assert!(p.save_mem_pack, "{version}");
-            assert!(!p.is_v555(), "{version}:精确 555 判据不得吞并 554");
+            assert!(!p.is_v555(), "{version}: the exact-555 predicate must not swallow 554");
             assert!(p.is_v555_family(), "{version}");
         }
 

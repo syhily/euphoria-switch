@@ -943,8 +943,8 @@ mod tests {
         assert_eq!(t.cells.len(), 3);
         assert_eq!(t.cells[0].width, 24);
         assert_eq!(t.cells[0].height, 30);
-        assert_eq!(t.cells[0].delay, 7, "半角 WAIT/2");
-        assert_eq!(t.cells[1].delay, 15, "全角 WAIT");
+        assert_eq!(t.cells[0].delay, 7, "half-width WAIT/2");
+        assert_eq!(t.cells[1].delay, 15, "full-width WAIT");
         assert_eq!(t.cells[2].fg, 0x11_2233);
         assert_eq!(t.cells[2].bg, 0x44_5566);
         assert_eq!(
@@ -976,7 +976,7 @@ mod tests {
             _ => None,
         }).collect();
         assert_eq!(glyphs, [(b"\x82\x01".as_slice(), true), (b"A".as_slice(), false)]);
-        assert_eq!((t.reveal_bytes, t.reveal_flags), (3, 2), "孤立 FULL 没有两字节可画");
+        assert_eq!((t.reveal_bytes, t.reveal_flags), (3, 2), "an isolated FULL has no two bytes to draw");
     }
 
     #[test]
@@ -1070,18 +1070,18 @@ mod tests {
         t.push_flag_sized(flag::RETURN);
         t.push_flag(flag::END);
         assert_eq!(t.flags, vec![b'R', b'E']);
-        assert_eq!(t.cells[0].height, 20, "RETURN 带 SX/SY");
-        assert_eq!(t.cells[1].height, 0, "E 不写宽/高");
+        assert_eq!(t.cells[0].height, 20, "RETURN with SX/SY");
+        assert_eq!(t.cells[1].height, 0, "E does not write width/height");
         t.cursor_x = 7;
         t.cursor_y = 9;
         t.click = true;
         t.steps.push(TextStep::PageClear);
         t.clear();
         assert!(t.flags.is_empty() && t.bytes.is_empty());
-        assert_eq!(t.cursor_x, 7, "引擎 CLEAR 不重置光标 +0x14");
-        assert_eq!(t.cursor_y, 9, "引擎 CLEAR 不重置光标 +0x18");
-        assert!(t.click, "引擎 CLEAR 不重置点击状态 +0x35");
-        assert_eq!(t.steps.len(), 1, "CLEAR 不清已提交字形");
+        assert_eq!(t.cursor_x, 7, "engine CLEAR does not reset the cursor at +0x14");
+        assert_eq!(t.cursor_y, 9, "engine CLEAR does not reset the cursor at +0x18");
+        assert!(t.click, "engine CLEAR does not reset the click state at +0x35");
+        assert_eq!(t.steps.len(), 1, "CLEAR does not clear committed glyphs");
     }
 
     #[test]
@@ -1116,10 +1116,10 @@ mod tests {
         t.advance_reveal(0, false, false);
         assert_eq!((t.reveal_flags, t.reveal_bytes), (1, 1));
         t.advance_reveal(14, false, false);
-        assert_eq!(t.reveal_bytes, 1, "全角延迟 15ms 未到");
+        assert_eq!(t.reveal_bytes, 1, "full-width 15ms delay not reached");
         t.advance_reveal(15, false, false);
         assert_eq!((t.reveal_flags, t.reveal_bytes), (2, 3));
-        assert!(t.click, "遇到 'C' 置点击等待并停");
+        assert!(t.click, "on 'C' set click-wait and stop");
         assert_eq!(t.steps.len(), 2);
         match &t.steps[0] {
             TextStep::Glyph(g) => assert_eq!((g.x, g.y, g.full), (0, 0, false)),
@@ -1135,10 +1135,10 @@ mod tests {
         // R/E 在下一 tick 处理;行完成置 +0x36。
         t.advance_reveal(15, true, false);
         assert!(!t.click);
-        assert!(!t.line_complete(), "点击只消费 'C',R/E 留到下一帧");
+        assert!(!t.line_complete(), "a click consumes only 'C'; R/E stay for the next frame");
         t.advance_reveal(15, false, false);
         assert_eq!(t.cursor_x, 0);
-        assert_eq!(t.cursor_y, 20, "R 用该标志行高(SY=20)");
+        assert_eq!(t.cursor_y, 20, "R uses that flag's line height (SY=20)");
         assert!(t.line_complete());
         assert!(t.clear_pending);
     }
@@ -1266,9 +1266,9 @@ mod tests {
         assert_eq!(t.steps.len(), 1);
         let seq = t.page_clear_seq;
         t.reset_surface_epoch();
-        assert_eq!(t.steps.len(), 0, "新层从空表面开始");
+        assert_eq!(t.steps.len(), 0, "a new layer starts from an empty surface");
         assert_eq!(t.page_clear_seq, seq.wrapping_add(1));
-        assert_eq!(t.bytes, b"A", "待显示缓冲不清(官方只换 state+0x00)");
+        assert_eq!(t.bytes, b"A", "the pending display buffer is not cleared (official only swaps state+0x00)");
     }
 
     #[test]
@@ -1277,7 +1277,7 @@ mod tests {
         t.append_text(b"A");
         t.push_flag(flag::END);
         t.advance_reveal(1000, false, false);
-        assert_eq!(t.reveal_flags, 0, "state+0x00==0 官方直接返回");
+        assert_eq!(t.reveal_flags, 0, "state+0x00==0: official returns immediately");
         assert!(t.steps.is_empty());
     }
 
@@ -1287,7 +1287,7 @@ mod tests {
         t.set_output_mode(0);
         t.append_text(b"A");
         t.advance_reveal(1000, false, false);
-        assert_eq!(t.reveal_flags, 0, "手动模式无引擎自动推进");
+        assert_eq!(t.reveal_flags, 0, "manual mode has no engine auto-advance");
     }
 
     #[test]
@@ -1307,7 +1307,7 @@ mod tests {
         assert_eq!(
             TextState::fold_text_out_bytes(Codec::Cp932, &bytes),
             vec![0x41, 0x20, 0x20, 0x82, 0xB1, 0x20, 0x7E],
-            "0x01/0x7F 折空格;CP932 0x82B1 原样;0x20/0x7E 保留"
+            "0x01/0x7F fold to space; CP932 0x82B1 passes through; 0x20/0x7E kept"
         );
         // Big5 前导 0xA1 的尾字节 0x41 不能被误当 ASCII 大写折叠。
         assert_eq!(

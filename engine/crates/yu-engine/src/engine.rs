@@ -1970,7 +1970,7 @@ impl Engine {
             log::warn!(
                 target: "yu-cli::engine",
                 "[clock] explicit max_step cap dropped {dropped_ms}ms this frame; {}ms / {} frames total —— \
-                 该路径会让动画慢于真实时间,仅限调试",
+                 this path lets animation fall behind real time; debug only",
                 self.clock.dropped_total_ms,
                 self.clock.dropped_frames
             );
@@ -3279,7 +3279,7 @@ impl Engine {
                         log::warn!(
                             target: "yu-kernel",
                             "[movie] the movie is playing but delivered no audio samples (backend={}, track={}, {} ticks passed):\
-                             该片将无声。若音轨=unavailable,查 [movie] 音轨预检/解码器行;\
+                             the movie will be silent. If track=unavailable, check the [movie] track-probe/decoder lines;\
                              若后端=none,查外置/内置选择日志",
                             probe.backend,
                             if probe.info.is_some() {
@@ -3366,7 +3366,7 @@ impl Engine {
             _ => log::warn!(
                 target: "yu-kernel",
                 "[movie] audio end ({reason}): **no audio samples delivered at all** (this movie is silent);\
-                 混音侧无数据(源={}Hz 设备={}Hz)。查 [movie] 音轨预检/解码器行",
+                 no data on the mix side (source={}Hz device={}Hz). Check the [movie] track-probe/decoder lines",
                 src_rate,
                 out_rate,
             ),
@@ -4012,7 +4012,7 @@ fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) ->
         }
         log::info!(
             target: "yu-font",
-            "[patch] 补丁字体 {} -> family \"{family}\";只加入字体清单(未强制)",
+            "[patch] patch font {} -> family \"{family}\"; added to the font list only (not forced)",
             font.path.display()
         );
         return Ok(());
@@ -4025,7 +4025,7 @@ fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) ->
             opts.font_lock = true;
             log::info!(
                 target: "yu-font",
-                "[patch] 补丁字体 {} -> family \"{family}\";FONTCHANGER 同型,强制全部 FONT 请求",
+                "[patch] patch font {} -> family \"{family}\"; FONTCHANGER-style, forcing all FONT requests",
                 font.path.display()
             );
         }
@@ -4038,14 +4038,14 @@ fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) ->
             opts.font_lock = true;
             log::info!(
                 target: "yu-font",
-                "[patch] 宿主字体 \"{chosen}\" 即补丁字体 \"{family}\";提升为强制全部 FONT 请求"
+                "[patch] host font \"{chosen}\" is the patch font \"{family}\"; promoted to forcing all FONT requests"
             );
         }
         Some(chosen) if opts.font_lock => {
             log::warn!(
                 target: "yu-font",
-                "[patch] 检测到补丁字体 \"{family}\" ({}),但宿主 `--font-lock` 指定了 \
-                 \"{chosen}\";保留宿主强制字体(载体字可能显示为错形)",
+                "[patch] detected patch font \"{family}\" ({}), but the host `--font-lock` pinned \
+                 \"{chosen}\"; keeping the host-forced font (carrier glyphs may render wrong)",
                 font.path.display()
             );
         }
@@ -4057,8 +4057,8 @@ fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) ->
             opts.font_lock = true;
             log::warn!(
                 target: "yu-font",
-                "[patch] 宿主字体 \"{chosen}\" 未锁,被补丁字体 \"{family}\" 接管 \
-                 ({});要保留宿主字体请加 `--font-lock`/显式锁定",
+                "[patch] host font \"{chosen}\" is not locked; taken over by the patch font \"{family}\" \
+                 ({}); to keep the host font, add `--font-lock`/an explicit lock",
                 font.path.display()
             );
         }

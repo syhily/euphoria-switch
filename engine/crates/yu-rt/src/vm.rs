@@ -879,7 +879,7 @@ impl Vm {
                 diag::fatal(
                     code::rt::LABEL,
                     Boundary::Script,
-                    format!("入口标签 `{}` 不在工程 ysl.ybn(拒绝启动)", cfg.entry_label),
+                    format!("entry label `{}` is not in the project's ysl.ybn (refusing to start)", cfg.entry_label),
                 )
                 .at_table("ysl.ybn")
             })?
@@ -893,7 +893,7 @@ impl Vm {
                     code::rt::LABEL,
                     Boundary::Script,
                     format!(
-                        "入口标签 `{}` 指向 s{script_id} pc={pc},脚本仅 {} 组",
+                        "entry label `{}` points to s{script_id} pc={pc}, but the script has only {} groups",
                         cfg.entry_label,
                         script.group_count()
                     ),
@@ -1069,7 +1069,7 @@ impl Vm {
                     code::table::FALLBACK,
                     Boundary::Table,
                     format!(
-                        "工程无 system/YSCom/YSCom.ycd(商业发行版常态):按工程 ysv.ybn 指纹选择系统变量 ABI 族 {} (前缀已逐项校验通过,DIV-RT-016;表来自官方 ycd 或按工程 ysv 派生,见 profile 描述)。命令表/参数名来自 ysc.ybn,无版本兜底。",
+                        "the project has no system/YSCom/YSCom.ycd (normal for commercial releases): picking the system-variable ABI family {} by the ysv.ybn fingerprint (all prefixes verified item by item, DIV-RT-016; the table comes from the official ycd or is derived from the project's ysv, see the profile docs). Command table/argument names come from ysc.ybn, with no version fallback.",
                         vm.tables.boot.sysvars.describe()
                     ),
                 )
@@ -1896,7 +1896,7 @@ impl Vm {
                 code::rt::SYSVAR_COMPAT,
                 Boundary::Script,
                 format!(
-                    "汉化补丁兼容:执行文本 codec={:?},剧本词法器 {path} 仍按 CP932 \
+                    "CN-patch compat: runtime text codec={:?}, but the script lexer {path} stays CP932 \
                      前导范围编译;`VARINFO[SJISCODE]` 按官方汉化 exe 补丁返回 0x824F\
                      (证据:VA 0x455b10 mov eax,0x824F)",
                     self.script_codec
@@ -2059,7 +2059,7 @@ impl Vm {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("DIALOG#{id} 不存在或已回答"),
+                format!("DIALOG#{id} does not exist or is already answered"),
             ));
         };
         let request = &self.dialogs[pos];
@@ -2068,7 +2068,7 @@ impl Vm {
                 code::rt::CMD_SLOT,
                 Boundary::Script,
                 format!(
-                    "DIALOG#{id} 按钮序号 {button} 越界({} 的合法范围 1..={})",
+                    "DIALOG#{id} button ordinal {button} out of range (valid 1..={} for {})",
                     request.buttons.as_str(),
                     request.buttons.count()
                 ),
@@ -2348,8 +2348,8 @@ impl Vm {
                     code::rt::TEXT_FLAG,
                     Boundary::Script,
                     format!(
-                        "`_TEXT_FLAG` 含未知控制字节 0x{bad:02x};\
-                         官方 `FUN_00404914` 报错误 0xdbbaa 并停止布局"
+                        "`_TEXT_FLAG` contains an unknown control byte 0x{bad:02x};\
+                         official `FUN_00404914` reports error 0xdbbaa and stops the layout"
                     ),
                 ));
             }
@@ -2646,13 +2646,13 @@ impl Vm {
         let mut literal_applied = 0usize;
         let mut literal_missing = 0usize;
         let mut literal_errors: Vec<String> = Vec::new();
-        let script = self.tables.script(st.script_id).expect("刚刚装载");
+        let script = self.tables.script(st.script_id).expect("just loaded");
         let Some(group) = script.group(st.pc as usize) else {
             return Err(diag::fatal(
                 code::rt::SCRIPT_ERROR,
                 Boundary::Script,
                 format!(
-                    "s{} pc={} 越界(脚本 {} 组)",
+                    "s{} pc={} out of range (script has {} groups)",
                     st.script_id,
                     st.pc,
                     script.group_count()
@@ -2676,7 +2676,7 @@ impl Vm {
                     code::rt::CMD_UNKNOWN,
                     Boundary::Script,
                     format!(
-                        "s{} pc={}:opcode {} 不在工程 ysc.ybn({} 条命令)",
+                        "s{} pc={}: opcode {} is not in the project's ysc.ybn ({} commands)",
                         st.script_id,
                         st.pc,
                         group.opcode,
@@ -2697,7 +2697,7 @@ impl Vm {
                     code::fmt::OUT_OF_BOUNDS,
                     Boundary::Format,
                     format!(
-                        "s{} pc={}:窗口载荷 {}+{} 超出共享池",
+                        "s{} pc={}: window payload {}+{} exceeds the shared pool",
                         st.script_id, st.pc, rec.offset, rec.length
                     ),
                 )
@@ -2760,7 +2760,7 @@ impl Vm {
                         }
                     }
                     Err(error) => literal_errors.push(format!(
-                        "s{} pc{} 窗口 {window_index} 翻译常量重写失败: {error}(保留原文)",
+                        "s{} pc{} window {window_index} translated-constant rewrite failed: {error} (keeping the original text)",
                         st.script_id, st.pc
                     )),
                 }
@@ -2813,7 +2813,7 @@ impl Vm {
                     code::rt::WINDOW_LENGTH_STALE,
                     Boundary::Format,
                     format!(
-                        "s{} pc={}:窗口参数 {kind} 的 length={declared} 小于记录自定界 \
+                        "s{} pc={}: window argument {kind} has length={declared} smaller than the record's self-delimiting \
                          {actual} 字节;已按界定符补读(v555;汉化/重打包遗留元数据,\
                          见 DIV-RT-068)",
                         st.script_id, st.pc
@@ -3095,7 +3095,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::LABEL,
                 Boundary::Script,
-                format!("调试跳转目标 s{script_id} pc={pc} 超出脚本 {count} 组"),
+                format!("debug jump target s{script_id} pc={pc} exceeds the script's {count} groups"),
             )
             .into());
         }
@@ -3392,7 +3392,7 @@ impl VarAccess for VmAccess<'_> {
                 code::rt::EXPR_UNSUPPORTED,
                 Boundary::Script,
                 format!(
-                    "变量空间前缀 {:#04x}({})未取证:手册只定义 `@`/`$`(DIV-RT-017)",
+                    "variable space prefix {:#04x} ({}) not evidenced: the manual defines only `@`/`$` (DIV-RT-017)",
                     var.space.prefix(),
                     var.display()
                 ),
@@ -3426,7 +3426,7 @@ impl VarAccess for VmAccess<'_> {
                 code::rt::EXPR_UNSUPPORTED,
                 Boundary::Script,
                 format!(
-                    "变量空间前缀 {:#04x}({})未取证:手册只定义 `@`/`$`(DIV-RT-017)",
+                    "variable space prefix {:#04x} ({}) not evidenced: the manual defines only `@`/`$` (DIV-RT-017)",
                     var.space.prefix(),
                     var.display()
                 ),
@@ -3468,7 +3468,7 @@ impl TaskExecutor for Vm {
         }
         // 执行位必须临时移出 `self`,才能同时借 `&mut self` 跑脚本。
         // 装箱后这次移动只有指针 + 键,不再是 700B 整块。
-        let (id, mut st) = self.exec_slot.take().expect("刚刚填过");
+        let (id, mut st) = self.exec_slot.take().expect("just filled");
         let res = self.step_one(&mut st, task);
         // 同步任务记录(pc/脚本号;引擎 `task+0x20/+0x3c`)。
         task.pc = st.pc;
@@ -3856,7 +3856,7 @@ mod tests {
         let now = clock.now_ms();
         assert!(
             (1_050..1_500).contains(&now),
-            "锚点应把 50ms 墙钟加到 base_ms 上,实际 {now}"
+            "the anchor should add 50ms of wall clock to base_ms; got {now}"
         );
     }
 
@@ -3873,7 +3873,7 @@ mod tests {
         assert_eq!(
             lead_range_style_from_numbers([129, 159, 198, 201, 224, 252]),
             LeadRangeStyle::None,
-            "两套范围同时出现 = 词法器形态不明,不启用补丁兼容"
+            "both ranges at once = the lexer form is ambiguous; patch compat stays off"
         );
         assert_eq!(
             lead_range_style_from_numbers([129, 252, 159]),

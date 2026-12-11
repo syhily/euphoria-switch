@@ -96,7 +96,7 @@ impl Vm {
                             code::rt::TEXT_LAYER,
                             Boundary::Script,
                             format!(
-                                "TEXT[ID] 未命中已存在层 {:?};\
+                                "TEXT[ID] did not hit an existing layer {:?};\
                                  官方 FUN_00414559 报错并返回 -1(保留旧层,\
                                  后续参数跳过)",
                                 String::from_utf8_lossy(&id)
@@ -217,7 +217,7 @@ impl Vm {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "TEXTINFO 缺 LET 目标",
+                "TEXTINFO missing the LET target",
             ));
             return Ok(StepOutcome::Continue);
         };

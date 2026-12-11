@@ -1144,7 +1144,7 @@ impl SaveState {
                     code::CONTAINER,
                     format!(
                         "{source}: no reference .sd and no official exe constant; container version falls back to \
-                         {} 压缩层fallback为 {version:#x}",
+                         the {} compression layer falls back to {version:#x}",
                         codec.as_str()
                     ),
                 ));
@@ -1243,7 +1243,7 @@ impl SaveState {
                             code::IMAGE_LAYOUT,
                             format!(
                                 "{source} DNO={}: image block of container version {version:#x} \
-                                 描述符布局未取证,跳过该缩略图块(变量块照常写盘)",
+                                 descriptor layout is not evidenced; skipping the thumbnail block (variable blocks still write)",
                                 fact.dno
                             ),
                         ));
@@ -1318,7 +1318,7 @@ impl SaveState {
                             code::IMAGE_LAYOUT,
                             format!(
                                 "{source} DNO={}: legacy container (0.263) container version {version:#x} \
-                                 的图像块布局未取证,跳过该缩略图块(变量块照常写盘)",
+                                 image block layout is not evidenced; skipping the thumbnail block (variable blocks still write)",
                                 fact.dno
                             ),
                         ));
@@ -1337,7 +1337,7 @@ impl SaveState {
                     code::CONTAINER,
                     format!(
                         "{source} DNO={}: the legacy (0.263) multi-variable block (btype 2) layout is not evidenced;\
-                         跳过该块",
+                         skipping the block",
                         fact.dno
                     ),
                 )),
@@ -2529,7 +2529,7 @@ mod tests {
             state.flush("save00001.sd").expect("flush");
             assert_eq!(sd_version(&root.join("save00001.sd")), want);
             assert!(
-                state.take_diags().iter().any(|d| d.detail.contains("fallback")),
+                state.take_diags().iter().any(|d| d.detail.contains("falls back")),
                 "the fallback version must leave a diagnostic"
             );
         }
@@ -3327,7 +3327,7 @@ fn official_save_flush_preserves_all_blocks() {
 /// DNO=3 解出的 raw 按 level9 重压,压缩流必须与原块一致。
 /// 0.495/0.481 的缩略图不是 1680 描述符,显式跳过。
 #[test]
-#[ignore = "设置 YURIS_OFFICIAL_SAVE=<官方 v555 玩家 .sd> 后手动运行"]
+#[ignore = "run manually with YURIS_OFFICIAL_SAVE=<official v555 player .sd>"]
 fn official_v555_thumbnail_recompresses_byte_exact() {
     let Ok(path) = std::env::var("YURIS_OFFICIAL_SAVE") else {
         eprintln!("skip: YURIS_OFFICIAL_SAVE not set");

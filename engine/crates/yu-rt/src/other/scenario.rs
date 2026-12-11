@@ -89,7 +89,7 @@ pub fn tokenize_stateful(
     let n = line.len();
     while i < n {
         // 块注释(官方状态 0x63):不产生普通 token;行内 CR 仍写 EOL
-        // (0x45acc0),`*/` 后回到正常词法(0x45adb5)。
+        // (0x45acc0),back to normal lexing after `*/`(0x45adb5)。
         if state.block_comment {
             while i < n {
                 if line[i] == b'\r' {
@@ -318,7 +318,7 @@ mod tests {
         let mut state = LexState::default();
         let first = tokenize_stateful(b"/*\x82*/ hidden\r", Codec::Cp932, &mut state);
         assert_eq!(texts(&first), [b"\r".as_slice()]);
-        assert!(state.block_comment, "星号是前导后的不透明尾字节");
+        assert!(state.block_comment, "the asterisk is an opaque trailing byte after the lead");
         let second = tokenize_stateful(b"*/ visible\r", Codec::Cp932, &mut state);
         assert_eq!(texts(&second), [b"visible".as_slice(), b"\r"]);
         assert!(!state.block_comment);
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(t[0].code, 0x39);
         assert_eq!(t[1].code, 0x20);
         assert_eq!(t[2].code, EOL_CODE);
-        assert_eq!(EOL_CODE, 0, "官方 CR token 类型码 = 0");
+        assert_eq!(EOL_CODE, 0, "official CR token type code = 0");
     }
 
     /// `#=` 是标签别名前缀:合成**一个** token,后面的词才是标签名。
@@ -365,8 +365,8 @@ mod tests {
                 b"\r".as_slice()
             ]
         );
-        assert_eq!(t[0].code, 0x39, "`#=` 仍归 `#` 的专用码");
-        assert_eq!(t[1].code, 0x20, "标签名是词(token 0x20)");
+        assert_eq!(t[0].code, 0x39, "`#=` still maps to `#`'s dedicated code");
+        assert_eq!(t[1].code, 0x20, "label names are words (token 0x20)");
     }
 
     #[test]
@@ -402,8 +402,8 @@ mod tests {
 
     #[test]
     fn empty_line_has_no_tokens_blank_line_has_cr_token() {
-        assert!(cp932(b"").is_empty(), "空行 = 0 token(官方只写计数 0)");
-        assert!(cp932(b" \t").is_empty(), "纯空白无 CR = 0 token");
+        assert!(cp932(b"").is_empty(), "empty line = 0 tokens (official writes count 0 only)");
+        assert!(cp932(b" \t").is_empty(), "pure whitespace without CR = 0 tokens");
         let t = cp932(b" \t\r\n");
         assert_eq!(texts(&t), vec![b"\r".as_slice()]);
         assert_eq!(t[0].code, EOL_CODE);
@@ -413,9 +413,9 @@ mod tests {
     fn string_literal_keeps_cp932_bytes_without_quotes() {
         let t = cp932(b"\\LC(\"\x82\xa0\")");
         assert_eq!(t[3].text, b"\x82\xa0".to_vec());
-        assert_eq!(t[3].code, 0x1f, "官方字符串 token 类型码 0x1f");
+        assert_eq!(t[3].code, 0x1f, "official string token type code 0x1f");
         assert_eq!(t[4].code, 0x35); // 词法器码表:`)` = 0x35
-        assert_eq!(t.len(), 5, "无行尾 CR → 不追加 EOL token");
+        assert_eq!(t.len(), 5, "no trailing CR -> no EOL token appended");
     }
 
     /// 运算符表在 `0x879ca0`:`++` `+=` `-=` `*=` `/=` → 0x0b..0x0f。
@@ -460,11 +460,11 @@ mod tests {
         let mut state = LexState::default();
         let first = tokenize_stateful(b"a /* start\r", Codec::Cp932, &mut state);
         assert_eq!(texts(&first), vec![b"a".as_slice(), b"\r".as_slice()]);
-        assert!(state.block_comment, "本行未闭合,状态跨行保持");
+        assert!(state.block_comment, "unclosed on this line; the state carries over");
 
         let second = tokenize_stateful(b"still comment */ b\r", Codec::Cp932, &mut state);
         assert_eq!(texts(&second), vec![b"b".as_slice(), b"\r".as_slice()]);
-        assert!(!state.block_comment, "`*/` 后回到正常词法");
+        assert!(!state.block_comment, "back to normal lexing after `*/`");
     }
 
     /// 单独 `-` 是词首(官方 0x45aa34 → 状态 0x5b),不是未归类标点;

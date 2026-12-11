@@ -479,7 +479,7 @@ impl Counter {
     }
 
     /// 引擎 `FUN_00447014` 的脚本写回钳制:
-    /// 未按住时正数/零 → 0,负数保留;按住时正数保留,零/负数 → 0。
+    /// 未按住时正数/零 → 0,负数保留;positive values persist while held,零/负数 → 0。
     fn write(&mut self, value: i64) {
         self.value = if self.down {
             if value > 0 {
@@ -959,13 +959,13 @@ mod tests {
         tl.set(2, InputFrame::new(std::iter::empty::<&str>()));
         let mut st = InputState::new();
         st.advance(0, &tl);
-        assert_eq!(st.counter("KEY_Z"), 1, "本帧按下 = 1");
+        assert_eq!(st.counter("KEY_Z"), 1, "pressed this frame = 1");
         st.advance(1, &tl);
-        assert_eq!(st.counter("KEY_Z"), 2, "持续按住 = 2");
+        assert_eq!(st.counter("KEY_Z"), 2, "held = 2");
         st.advance(2, &tl);
-        assert_eq!(st.counter("KEY_Z"), -1, "松开当帧 = -1");
+        assert_eq!(st.counter("KEY_Z"), -1, "released this frame = -1");
         st.advance(3, &tl);
-        assert_eq!(st.counter("KEY_Z"), -2, "松开后继续递减");
+        assert_eq!(st.counter("KEY_Z"), -2, "keeps decrementing after release");
     }
 
     #[test]
@@ -978,11 +978,11 @@ mod tests {
         for f in 0..=10 {
             st.advance(f, &tl);
         }
-        assert_eq!(st.counter("KEY_Z"), -10, "松开 10 帧后 = -10");
+        assert_eq!(st.counter("KEY_Z"), -10, "10 frames after release = -10");
         st.advance(11, &tl);
-        assert_eq!(st.counter("KEY_Z"), 1, "重新按下的瞬间从 1 起算");
+        assert_eq!(st.counter("KEY_Z"), 1, "a fresh press restarts counting from 1");
         st.advance(12, &tl);
-        assert_eq!(st.counter("KEY_Z"), 2, "继续按住 = 2");
+        assert_eq!(st.counter("KEY_Z"), 2, "still held = 2");
     }
 
     #[test]
@@ -1017,12 +1017,12 @@ mod tests {
         let skip = [0x3ff; 4];
         assert!(
             st.text_advance_requested(&click, &skip),
-            "ENTER 默认是点击按钮"
+            "ENTER is the click button by default"
         );
         let click = [1, 0x3ff, 0x3ff, 0x3ff];
         assert!(
             !st.text_advance_requested(&click, &skip),
-            "改成鼠标后 ENTER 不再推进"
+            "after switching to the mouse, ENTER no longer advances"
         );
     }
 
@@ -1037,24 +1037,24 @@ mod tests {
         let before = st.counter("KEY_Z");
         st.apply_input(Some(false), None, None);
         st.advance(1, &tl);
-        assert_eq!(st.counter("KEY_Z"), before, "KEY 禁用时计数器冻结");
+        assert_eq!(st.counter("KEY_Z"), before, "counters freeze while KEY is disabled");
         st.apply_input(Some(true), None, None);
         st.advance(2, &tl);
-        assert_eq!(st.counter("KEY_Z"), 1, "重新启用后按物理状态产生按下沿");
+        assert_eq!(st.counter("KEY_Z"), 1, "re-enabling produces a press edge from the physical state");
     }
 
     #[test]
     fn script_write_is_clamped_by_physical_state() {
         let mut st = InputState::new();
         st.set_counter("MOUSE_L", 5);
-        assert_eq!(st.counter("MOUSE_L"), 0, "未按住时正数被清 0");
+        assert_eq!(st.counter("MOUSE_L"), 0, "positive values clear to 0 when not held");
         let mut tl = InputTimeline::new();
         tl.set(0, InputFrame::new(["MOUSE_L"]));
         st.advance(0, &tl);
         st.set_counter("MOUSE_L", 5);
-        assert_eq!(st.counter("MOUSE_L"), 5, "按住时正数保留");
+        assert_eq!(st.counter("MOUSE_L"), 5, "positive values persist while held");
         st.set_counter("MOUSE_L", 0);
-        assert_eq!(st.counter("MOUSE_L"), 0, "按住时写 0 清零");
+        assert_eq!(st.counter("MOUSE_L"), 0, "writing 0 while held clears");
     }
 
     #[test]
@@ -1067,9 +1067,9 @@ mod tests {
         tl.set(1, InputFrame::new(std::iter::empty::<&str>()));
         let mut st = InputState::new();
         st.advance(0, &tl);
-        assert_eq!(st.counter("MOUSE_U"), 1, "脉冲帧 = 1");
+        assert_eq!(st.counter("MOUSE_U"), 1, "pulse frame = 1");
         st.advance(1, &tl);
-        assert_eq!(st.counter("MOUSE_U"), -1, "下一帧自动抬起");
+        assert_eq!(st.counter("MOUSE_U"), -1, "auto-release the next frame");
     }
 
     #[test]
@@ -1084,19 +1084,19 @@ mod tests {
             st.advance(frame, &tl);
         }
         assert_eq!(st.keylast(), 65, "_KEYLAST = VK_A");
-        assert_eq!(st.mouselast(), 1, "_MOUSELAST = 左键码 1");
+        assert_eq!(st.mouselast(), 1, "_MOUSELAST = left button code 1");
     }
 
     #[test]
     fn inp_write_uses_same_clamp_as_named_buttons() {
         let mut st = InputState::new();
         st.set_counter_code(0x5a, 7);
-        assert_eq!(st.inp(0x5a).unwrap(), 0, "未按住时正数写回被清 0");
+        assert_eq!(st.inp(0x5a).unwrap(), 0, "positive write-backs clear to 0 when not held");
         let mut tl = InputTimeline::new();
         tl.set(0, InputFrame::new(["KEY_Z"]));
         st.advance(0, &tl);
         st.set_counter_code(0x5a, 7);
-        assert_eq!(st.inp(0x5a).unwrap(), 7, "按住时正数保留");
+        assert_eq!(st.inp(0x5a).unwrap(), 7, "positive values persist while held");
     }
 
     #[test]

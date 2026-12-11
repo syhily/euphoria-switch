@@ -186,7 +186,7 @@ impl Stream {
                 OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
                     error::recoverable(
                         code::DECODE_FAILED,
-                        format!("Ogg Opus 头解析失败({}): {e}", display(&name)),
+                        format!("Ogg Opus header parse failed ({}): {e}", display(&name)),
                     )
                 })?;
             let head = reader.head().clone();
@@ -194,13 +194,13 @@ impl Stream {
             let decoder = head.decoder(48_000).map_err(|e| {
                 error::recoverable(
                     code::DECODE_FAILED,
-                    format!("Ogg Opus 解码器初始化失败({}): {e}", display(&name)),
+                    format!("Ogg Opus decoder init failed ({}): {e}", display(&name)),
                 )
             })?;
             let trim = Trim::new(&head, 48_000, channels).map_err(|e| {
                 error::recoverable(
                     code::DECODE_FAILED,
-                    format!("Ogg Opus pre-skip 解析失败({}): {e}", display(&name)),
+                    format!("Ogg Opus pre-skip parse failed ({}): {e}", display(&name)),
                 )
             })?;
             Kind::Opus {
@@ -217,7 +217,7 @@ impl Stream {
                     .map_err(|e| {
                         error::recoverable(
                             code::DECODE_FAILED,
-                            format!("OGG 头解析失败({}): {e}", display(&name)),
+                            format!("OGG header parse failed ({}): {e}", display(&name)),
                         )
                     })?;
             Kind::Ogg { bytes, reader }
@@ -560,7 +560,7 @@ impl Stream {
                     Err(e) => {
                         self.error = Some(error::recoverable(
                             code::DECODE_FAILED,
-                            format!("OGG 解码失败({}): {e}", display(&self.name)),
+                            format!("OGG decode failed ({}): {e}", display(&self.name)),
                         ));
                         self.counters.add_error();
                         self.eof = true;
@@ -604,7 +604,7 @@ impl Stream {
                             Err(e) => {
                                 self.error = Some(error::recoverable(
                                     code::DECODE_FAILED,
-                                    format!("Ogg Opus 解码失败({}): {e}", display(&self.name)),
+                                    format!("Ogg Opus decode failed ({}): {e}", display(&self.name)),
                                 ));
                                 self.counters.add_error();
                                 self.eof = true;
@@ -615,7 +615,7 @@ impl Stream {
                     Err(e) => {
                         self.error = Some(error::recoverable(
                             code::DECODE_FAILED,
-                            format!("Ogg Opus 包读取失败({}): {e}", display(&self.name)),
+                            format!("Ogg Opus packet read failed ({}): {e}", display(&self.name)),
                         ));
                         self.counters.add_error();
                         self.eof = true;
@@ -642,7 +642,7 @@ impl Stream {
                 ) else {
                     self.error = Some(error::recoverable(
                         code::DECODE_FAILED,
-                        format!("OGG 重开失败({})", display(&self.name)),
+                        format!("OGG reopen failed ({})", display(&self.name)),
                     ));
                     self.counters.add_error();
                     return;
@@ -675,7 +675,7 @@ impl Stream {
                 if let Err(e) = reader.rewind() {
                     self.error = Some(error::recoverable(
                         code::DECODE_FAILED,
-                        format!("Ogg Opus 回退失败({}): {e}", display(&self.name)),
+                        format!("Ogg Opus fallback failed ({}): {e}", display(&self.name)),
                     ));
                     self.counters.add_error();
                     return;
@@ -683,7 +683,7 @@ impl Stream {
                 if let Err(e) = decoder.reset_state() {
                     self.error = Some(error::recoverable(
                         code::DECODE_FAILED,
-                        format!("Ogg Opus 解码器重置失败({}): {e}", display(&self.name)),
+                        format!("Ogg Opus decoder reset failed ({}): {e}", display(&self.name)),
                     ));
                     self.counters.add_error();
                     return;
@@ -693,7 +693,7 @@ impl Stream {
                     Err(e) => {
                         self.error = Some(error::recoverable(
                             code::DECODE_FAILED,
-                            format!("Ogg Opus pre-skip 重建失败({}): {e}", display(&self.name)),
+                            format!("Ogg Opus pre-skip rebuild failed ({}): {e}", display(&self.name)),
                         ));
                         self.counters.add_error();
                         return;

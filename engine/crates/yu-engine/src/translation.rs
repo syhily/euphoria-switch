@@ -228,7 +228,7 @@ pub fn load(
             for (ch, pair) in &mapping {
                 if table.char_for(*pair) != Some(*ch) {
                     return Err(Failure::runtime(format!(
-                        "隧道分配自检失败:U+{:04X} 未映射到 {:02X}{:02X}",
+                        "tunnel assignment self-check failed: U+{:04X} is not mapped to {:02X}{:02X}",
                         u32::from(*ch),
                         pair[0],
                         pair[1]
@@ -625,7 +625,7 @@ fn encode_text(
             continue;
         }
         let message = format!(
-            "{origin}: U+{:04X} ({ch:?}) 不能在 {} 或隧道表中编码",
+            "{origin}: U+{:04X} ({ch:?}) cannot be encoded in {} or the tunnel table",
             u32::from(ch),
             codec.as_str()
         );
@@ -661,7 +661,7 @@ fn collect_source_pairs(
 ) -> Result<BTreeSet<[u8; 2]>, Failure> {
     let mut used = BTreeSet::new();
     let mut tables = TableSet::load_from(source, aux, script_key)
-        .map_err(|d| Failure::runtime(format!("翻译隧道扫描:装载表失败 {d}")))?;
+        .map_err(|d| Failure::runtime(format!("translation tunnel scan: failed to load the tables {d}")))?;
     let ids: Vec<u32> = tables
         .boot
         .scripts
@@ -673,7 +673,7 @@ fn collect_source_pairs(
     for script_id in ids {
         let script = tables
             .load_script(source, script_id)
-            .map_err(|d| Failure::runtime(format!("翻译隧道扫描:装载脚本 {script_id} 失败 {d}")))?;
+            .map_err(|d| Failure::runtime(format!("translation tunnel scan: failed to load script {script_id}: {d}")))?;
         for window in &script.windows {
             if let Some(payload) = script.window_payload(window) {
                 collect_pairs(payload, &mut used);
@@ -701,12 +701,12 @@ fn collect_scenario_pairs(
         crate::export::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (_rel, name_bytes) in files {
             let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC)
-                .map_err(|e| Failure::runtime(format!("翻译隧道扫描:剧本键非法 {e}")))?;
+                .map_err(|e| Failure::runtime(format!("translation tunnel scan: invalid script key {e}")))?;
             match source.open(&key) {
                 Ok(bytes) => collect_pairs(&bytes, used),
                 Err(diag) => {
                     return Err(Failure::runtime(format!(
-                        "翻译隧道扫描:读剧本 {} 失败 {diag}",
+                        "translation tunnel scan: failed to read script {}: {diag}",
                         String::from_utf8_lossy(&name_bytes)
                     )))
                 }
@@ -758,7 +758,7 @@ fn allocate_tunnel(
         }
         let Some(pair) = chosen else {
             return Err(Failure::runtime(format!(
-                "隧道码空间不足:字符 U+{:04X} ({ch:?}) 无可用 CP932 双字节对",
+                "tunnel code space exhausted: character U+{:04X} ({ch:?}) has no free CP932 double-byte pair",
                 u32::from(ch)
             )));
         };
@@ -911,7 +911,7 @@ mod tests {
         );
         assert!(
             !decode(&loaded.table.lookup_word(139, 21).unwrap()).contains('≪'),
-            "译文不得残留 ruby 记法"
+            "translations must not leave ruby notation behind"
         );
 
         // 真名显示策略(重温):显示串改取右段,匹配串不变。

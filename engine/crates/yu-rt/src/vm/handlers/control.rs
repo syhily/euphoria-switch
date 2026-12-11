@@ -13,7 +13,7 @@ impl Vm {
     /// `GOSUB`:手册 `control/gosub.html`;引擎 §3.16(参数组 A + 调用栈)。
     pub(super) fn op_gosub(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
-            return Err(windows_error(cmd, "至少需要 # 标签窗口").into());
+            return Err(windows_error(cmd, "at least one # label window is required").into());
         }
         let label = self.label_from_window(st, cmd, 0)?;
         // 参数:窗口 kind ≥ 1 对应 PINT/PFLT/PSTRn(名字来自工程 ysc)。
@@ -110,7 +110,7 @@ impl Vm {
             ret[idx] = Some(ty.coerce(value));
             flags[idx] = true;
         }
-        let frame = st.frames.pop().expect("帧数 > 1");
+        let frame = st.frames.pop().expect("frame count > 1");
         // 被调层未闭合的 IF/LOOP 不得泄漏给调用方(块结构按调用层独立)。
         st.if_stack.truncate(frame.if_depth);
         st.loops.truncate(frame.loop_depth);
@@ -202,7 +202,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::LABEL,
                 Boundary::Script,
-                format!("宿主调用标签不存在:{}", cp932_lossy(name)),
+                format!("the host-called label does not exist: {}", cp932_lossy(name)),
             )
             .into());
         };
@@ -265,7 +265,7 @@ impl Vm {
     /// 为 0 则跳块出口)。
     pub(super) fn op_if(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 3 {
-            return Err(windows_error(cmd, "IF 需要 3 个窗口(条件/ELSE 目标/出口)").into());
+            return Err(windows_error(cmd, "IF needs 3 windows (condition / ELSE target / exit)").into());
         }
         if st.if_stack.len() >= NEST_LIMIT {
             return Err(crate::task::nesting_error("IF", st.if_stack.len(), NEST_LIMIT).into());
@@ -298,7 +298,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                "IF 假分支目标为 0(ELSE 目标与出口都未给)",
+                "the IF false-branch target is 0 (neither an ELSE target nor an exit was given)",
             )
             .into());
         }
@@ -327,13 +327,13 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         }
         if cmd.windows.len() < 3 {
-            return Err(windows_error(cmd, "ELSE 的窗口数既不是 0 也不是 3").into());
+            return Err(windows_error(cmd, "ELSE's window count is neither 0 nor 3").into());
         }
         let top = *st.if_stack.last().ok_or_else(|| {
             diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                "ELSE 无配对 IF(引擎同族报错)",
+                "ELSE without a matching IF (engine-family error)",
             )
         })?;
         // 条件求值与 `IF` 同策(见 [`Vm::eval_condition`]):可恢复失败
@@ -367,7 +367,7 @@ impl Vm {
     /// `IFBLEND`:无条件跳到当前块出口(§3.13;手册 IF 页)。
     pub(super) fn op_ifblend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let top = *st.if_stack.last().ok_or_else(|| {
-            diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "IFBLEND 无配对 IF")
+            diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "IFBLEND without a matching IF")
         })?;
         self.emit_flow(VmEvent::Jump {
             frame: self.frame(),
@@ -387,7 +387,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!("IFEND 无配对 IF(s{} pc={})", st.script_id, cmd.pc),
+                format!("IFEND without a matching IF (s{} pc={})", st.script_id, cmd.pc),
             )
             .into());
         }
@@ -425,7 +425,7 @@ impl Vm {
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
                 format!(
-                    "{} 层级 {lv} 越界(IF 深度 {})",
+                    "{} level {lv} out of range (IF depth {})",
                     if cont { "IFCONTINUE" } else { "IFBREAK" },
                     st.if_stack.len()
                 ),
@@ -469,7 +469,7 @@ impl Vm {
     /// `LOOP`:手册 `control/loop.html`;引擎 §3.13(opcode 56)。
     pub(super) fn op_loop(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {
-            return Err(windows_error(cmd, "LOOP 需要 2 个窗口(SET/LOOPEND 目标)").into());
+            return Err(windows_error(cmd, "LOOP needs 2 windows (SET / LOOPEND target)").into());
         }
         if st.loops.len() >= NEST_LIMIT {
             return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
@@ -507,7 +507,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!("LOOPEND 无配对 LOOP(s{} pc={})", st.script_id, cmd.pc),
+                format!("LOOPEND without a matching LOOP (s{} pc={})", st.script_id, cmd.pc),
             )
             .into());
         };
@@ -565,7 +565,7 @@ impl Vm {
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
                 format!(
-                    "{} 层级 {lv} 越界(LOOP 深度 {})",
+                    "{} level {lv} out of range (LOOP depth {})",
                     if cont { "LOOPCONTINUE" } else { "LOOPBREAK" },
                     st.loops.len()
                 ),
@@ -621,7 +621,7 @@ impl Vm {
                 diag::fatal(
                     code::rt::VAR_TYPE,
                     Boundary::Script,
-                    format!("WAIT 参数必须是整数,得到 {}", v.type_name()),
+                    format!("WAIT arguments must be integers; got {}", v.type_name()),
                 )
             })?;
             match w.rec.kind {
@@ -631,7 +631,7 @@ impl Vm {
                     return Err(diag::fatal(
                         code::rt::CMD_SLOT,
                         Boundary::Script,
-                        format!("WAIT 未声明参数序号 {other}(工程 ysc 只有 FRAME/TIME)"),
+                        format!("WAIT undeclared argument ordinal {other} (the project's ysc has only FRAME/TIME)"),
                     )
                     .into())
                 }
@@ -678,7 +678,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::CMD_SLOT,
                             Boundary::Script,
-                            format!("FPS[SET={n}] 超出手册范围 1..256"),
+                            format!("FPS[SET={n}] outside the manual's 1..256"),
                         )
                         .into());
                     }
@@ -689,7 +689,7 @@ impl Vm {
                     return Err(diag::fatal(
                         code::rt::CMD_SLOT,
                         Boundary::Script,
-                        format!("FPS 未声明参数序号 {other}"),
+                        format!("FPS undeclared argument ordinal {other}"),
                     )
                     .into())
                 }
@@ -756,7 +756,7 @@ impl Vm {
             None => Err(diag::fatal(
                 code::rt::LABEL,
                 Boundary::Script,
-                "标签不存在:(空标签)".to_string(),
+                "label does not exist: (empty label)".to_string(),
             )
             .into()),
         }
@@ -778,7 +778,7 @@ impl Vm {
         let w = cmd
             .windows
             .get(index)
-            .ok_or_else(|| windows_error(cmd, "缺少标签窗口"))?;
+            .ok_or_else(|| windows_error(cmd, "missing the label window"))?;
         // 常量标签(窗口里没有变量引用)按调用点缓存:官方语料的
         // `GOSUB #label` 每帧成千上万次,旧实现每次都重解码窗口、
         // 在 BTreeMap 里按字节查表、再把 `Label` 的两个堆字符串克隆一遍。
@@ -798,7 +798,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                format!("标签参数必须是字符串,得到 {}", value.type_name()),
+                format!("label arguments must be strings; got {}", value.type_name()),
             )
             .into());
         };
@@ -809,7 +809,7 @@ impl Vm {
                 Err(diag::fatal(
                     code::rt::LABEL,
                     Boundary::Script,
-                    "标签不存在:(空标签)".to_string(),
+                    "label does not exist: (empty label)".to_string(),
                 )
                 .into())
             };
@@ -818,7 +818,7 @@ impl Vm {
             let d = diag::fatal(
                 code::rt::LABEL,
                 Boundary::Script,
-                format!("标签不存在:{}", cp932_lossy(&name)),
+                format!("label does not exist: {}", cp932_lossy(&name)),
             );
             VmError::Fatal(d)
         })?;
@@ -843,7 +843,7 @@ impl Vm {
             diag::fatal(
                 code::rt::INTERNAL,
                 Boundary::Script,
-                format!("脚本 {to_script} 刚装载却取不到"),
+                format!("script {to_script} was just loaded but is unavailable"),
             )
         })?;
         if to_pc as usize >= script.group_count() {
@@ -851,7 +851,7 @@ impl Vm {
                 code::rt::LABEL,
                 Boundary::Script,
                 format!(
-                    "跳转目标 s{to_script} pc={to_pc} 超出脚本 {} 组",
+                    "jump target s{to_script} pc={to_pc} exceeds the script's {} groups",
                     script.group_count()
                 ),
             )

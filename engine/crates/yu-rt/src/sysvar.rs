@@ -30,7 +30,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("系统变量 id {} 超出系统变量 ABI 表范围", var.id),
+            format!("system variable id {} exceeds the system-variable ABI table range", var.id),
         ));
     };
     let name = decl.name.as_str();
@@ -59,7 +59,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 diag::fatal(
                     code::rt::INTERNAL,
                     Boundary::Script,
-                    "无调用帧却读 _PINT/_PFLT/_PSTR",
+                    "reading _PINT/_PFLT/_PSTR with no call frame",
                 )
             })?;
             match name {
@@ -87,7 +87,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 diag::fatal(
                     code::rt::INTERNAL,
                     Boundary::Script,
-                    "无调用帧却读 _RINT/_RFLT/_RSTR",
+                    "reading _RINT/_RFLT/_RSTR with no call frame",
                 )
             })?;
             match name {
@@ -141,7 +141,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 return Err(diag::unimplemented(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
-                    "_CHR 需要 1 个下标(字节值);手册无页(DIV-RT-007)".to_string(),
+                    "_CHR needs 1 index (the byte value); no manual page (DIV-RT-007)".to_string(),
                 ));
             };
             Ok(Value::Str(vec![(*v & 0xff) as u8]))
@@ -167,7 +167,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                     return Err(diag::fatal(
                         code::rt::SYSVAR_UNIMPLEMENTED,
                         Boundary::Script,
-                        "_TIME 需要两个下标(行=0当前/1启动,列=0..7)",
+                        "_TIME needs two indices (row 0=current / 1=startup, column 0..7)",
                     ))
                 }
             };
@@ -196,12 +196,12 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 0 => Err(diag::unimplemented(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
-                    "_OS_TIME(0) 需要宿主注入的 OS uptime;内核不读墙钟(A3/DIV-RT-009)",
+                    "_OS_TIME(0) needs the host-injected OS uptime; the kernel reads no wall clock (A3/DIV-RT-009)",
                 )),
                 other => Err(diag::fatal(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
-                    format!("_OS_TIME 下标 {other} 超出手册范围(0..1)"),
+                    format!("_OS_TIME index {other} outside the manual's 0..1"),
                 )),
             }
         }
@@ -215,7 +215,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         // 语料 570 次。
         "_DEBUGMODE" => Ok(Value::Int(vm.debug_mode() as i64)),
         // 手册:`@_SYSTEM_VERSION` = YU-RIS 版本 ×1000。真值来自工程
-        // `ysc.ybn`/`yscfg.ybn` 的 version 字段(同一工程内一致)。
+        // `ysc.ybn`/`yscfg.ybn` 的 version field(同一工程内一致)。
         "_SYSTEM_VERSION" => Ok(Value::Int(vm.engine_version() as i64 * 1000)),
         // 手册:`@_SCREEN_SIZE_X/Y` = 当前画面分辨率;真值 = 工程 `yscfg.ybn`
         // 的 width/height(u32;R12 起直接采用 yu_format::yscf;引擎
@@ -263,7 +263,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 None => Err(diag::unimplemented(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
-                    format!("{name}:宿主未注入路径(A2:内核不猜文件系统布局;DIV-RT-010)"),
+                    format!("{name}: the host did not inject a path (A2: the kernel does not guess filesystem layouts; DIV-RT-010)"),
                 )),
             }
         }
@@ -322,7 +322,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                         diag::fatal(
                             code::rt::SYSVAR_UNIMPLEMENTED,
                             Boundary::Script,
-                            format!("{name}:工程 ycd 声明了该码变量,但引擎按钮码表无此名"),
+                            format!("{name}: the project's ycd declares this code variable, but the engine button-code table has no such name"),
                         )
                     })?;
                     Ok(Value::Int(vm.input().code_value(var.id, default)))
@@ -330,13 +330,13 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 _ => Err(diag::fatal(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
-                    format!("{name}:下标形态不符(标量或 [n]/[n,m])"),
+                    format!("{name}: index shape mismatch (scalar or [n]/[n,m])"),
                 )),
             }
         }
         // 手册:`@_TEXT` / `_TEXT_FLAG` / `_TEXT_NUM` = 当前显示文本内容/标志/字数。
         // 文本层状态机在 `TEXT`/`_` 处理器里维护;`_` 语义未取证(DIV-RT-008)⇒
-        // 内容恒为空,按手册「空文本」返回空串,不猜其它字段。
+        // 内容恒为空,按手册「空文本」返回空串,不猜其它field。
         // 手册 `basic/svariable.html`:`$_TEXT` = 現在表示されているテキストの内容。
         // 缓冲由 `WORD`/`_` 追加、`$_TEXT` 写入替换(见 handlers)。
         "_TEXT" => Ok(Value::Str(vm.current_text())),
@@ -441,7 +441,7 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
             _ => Err(diag::fatal(
                 code::rt::SYSVAR_UNIMPLEMENTED,
                 Boundary::Script,
-                format!("{name}:下标形态不符(手柄需要 [n] 或 [n,m])"),
+                format!("{name}: index shape mismatch (gamepad needs [n] or [n,m])"),
             )),
         };
     }
@@ -450,14 +450,14 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("{name} 是标量,却给了 {} 个下标", indices.len()),
+            format!("{name} is a scalar but got {} indices", indices.len()),
         ));
     }
     let id = vm.binding().key_id(button).ok_or_else(|| {
         diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("{name}:工程 ycd 未声明该按钮(输入绑定缺失)"),
+            format!("{name}: the project's ycd does not declare this button (input binding missing)"),
         )
     })?;
     let _ = id;
@@ -470,20 +470,20 @@ fn param_index(indices: &[i64]) -> Result<usize, yu_log::Diag> {
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("参数编号 {n} 超出 1..16(手册口径)"),
+            format!("parameter number {n} outside 1..16 (manual wording)"),
         ));
     }
     Ok((n - 1) as usize)
 }
 
-/// 确定性注入时钟 → 日期字段。纪元基准 = 注入毫秒的原点
+/// 确定性注入时钟 → 日期field。纪元基准 = 注入毫秒的原点
 /// (1970-01-01T00:00:00Z,固定 UTC;宿主未注入本地时间时的回退,
 /// 见 DIV-RT-009)。
 fn time_field(ms: u32, col: i64) -> Result<Value, yu_log::Diag> {
     time_field_ms(i64::from(ms), col)
 }
 
-/// 宿主本地时间基准 + **逻辑流逝毫秒** → 日期字段。
+/// 宿主本地时间基准 + **逻辑流逝毫秒** → 日期field。
 ///
 /// 手册语义是系统本地时间;本函数把注入的本地日期时间当作一个无时区的
 /// 公历基准(不读墙钟),再叠加游戏逻辑时间 ⇒ 跨日/跨月/跨年自然进位。
@@ -514,7 +514,7 @@ fn time_field_ms(ms: i64, col: i64) -> Result<Value, yu_log::Diag> {
             return Err(diag::fatal(
                 code::rt::SYSVAR_UNIMPLEMENTED,
                 Boundary::Script,
-                format!("_TIME 列 {other} 超出手册范围(0..7)"),
+                format!("_TIME column {other} outside the manual's 0..7"),
             ))
         }
     };
@@ -560,7 +560,7 @@ fn undoc(name: &str) -> yu_log::Diag {
         code::rt::SYSVAR_UNIMPLEMENTED,
         Boundary::Script,
         format!(
-            "{name}:工程 ycd 声明了该变量,但官方手册无对应页(三层出处缺①)\
+            "{name}: the project's ycd declares this variable, but the official manual has no page for it (missing source layer 1)\
              ⇒ 不实现(DIV-RT-007)"
         ),
     )
@@ -595,19 +595,19 @@ mod tests {
     /// 宿主注入本地时间后必须给出真实年月日,而不是 1970 纪元。
     #[test]
     fn local_time_fields_and_midnight_carry() {
-        let base = HostLocalTime::new(2026, 10, 26, 23, 59, 59, 900).expect("合法本地时间");
-        let field = |elapsed, col| time_field_local(base, elapsed, col).expect("字段");
+        let base = HostLocalTime::new(2026, 10, 26, 23, 59, 59, 900).expect("valid local time");
+        let field = |elapsed, col| time_field_local(base, elapsed, col).expect("field");
         assert_eq!(field(0, 0), Value::Int(2026));
         assert_eq!(field(0, 1), Value::Int(10));
         assert_eq!(field(0, 2), Value::Int(26));
-        assert_eq!(field(0, 3), Value::Int(1), "2026-10-26 = 月曜(0=日)");
+        assert_eq!(field(0, 3), Value::Int(1), "2026-10-26 = Monday with 0=Sunday");
         assert_eq!(field(0, 4), Value::Int(23));
         assert_eq!(field(0, 5), Value::Int(59));
         assert_eq!(field(0, 6), Value::Int(59));
         assert_eq!(field(0, 7), Value::Int(900));
         // +200ms 跨到次日 00:00:00.100
         assert_eq!(field(200, 2), Value::Int(27));
-        assert_eq!(field(200, 3), Value::Int(2), "2026-10-27 = 火曜");
+        assert_eq!(field(200, 3), Value::Int(2), "2026-10-27 = Tuesday");
         assert_eq!(field(200, 4), Value::Int(0));
         assert_eq!(field(200, 5), Value::Int(0));
         assert_eq!(field(200, 6), Value::Int(0));

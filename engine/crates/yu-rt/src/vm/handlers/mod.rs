@@ -73,7 +73,7 @@ pub fn required_commands(yscm: &crate::tables::YscmTable) -> Result<(), yu_log::
             return Err(diag::fatal(
                 code::table::INCOMPLETE,
                 Boundary::Table,
-                format!("ysc.ybn 缺少运行核必需命令 `{name}`(工程命令表不完整)"),
+                format!("ysc.ybn lacks the runtime-core required command `{name}` (incomplete project command table)"),
             )
             .at_table("ysc.ybn"));
         }
@@ -671,7 +671,7 @@ impl Vm {
                         code::rt::SCRIPT_ERROR,
                         Boundary::Script,
                         format!(
-                            "命令 `{}` 未在官方分发表覆盖,落到默认槽 0x459e90:\
+                            "command `{}` is not covered by the official dispatch table and falls to the default slot 0x459e90:\
                              官方报「[内部エラー] スクリプト実行エラーが発生しました。」\
                              (yse 0xdbbd2)并返回 -1(本帧让出,不终止任务;DIV-RT-043)",
                             cmd.name
@@ -769,7 +769,7 @@ impl Vm {
                         // 终态 aligned-stub(声音台账 0-9/N0-10),不计挂号。
                         self.report_aligned_stub(
                             &cmd.name,
-                            "官方 0.495 处理体为空桩(0x44aa40/0x44aa60/0x44aa80、\
+                            "the official 0.495 handler is an empty stub (0x44aa40/0x44aa60/0x44aa80,\
                              CDDA 0x429fb0),同型对齐:只发域事件,无媒体输出(声音台账 N0-10)",
                         );
                     } else if domain == Domain::System {
@@ -788,7 +788,7 @@ impl Vm {
                         // 已对齐 —— 参数值照原样进事件载荷,平台层可作为。
                         self.report_aligned_stub(
                             &cmd.name,
-                            "SYSTEM 参数为宿主窗口/进程策略(屏保、后台执行、客户区尺寸、\
+                            "SYSTEM arguments are host window/process policy (screensaver, background execution, client-area size,\
                              计时器),无脚本可见返回;内核只发域事件(域事件契约 §9)",
                         );
                     } else if domain == Domain::Emote {
@@ -798,7 +798,7 @@ impl Vm {
                         // 不是待查项。
                         self.report_unimplemented(
                             &cmd.name,
-                             "E-mote 域:deferred(master)(路线图 B9,主人明令暂缓);\
+                             "E-mote domain: deferred (master) (roadmap B9, owner-ordered hold);\
                              语义属 E-mote 运行时,内核边界外",
                         );
                     } else {
@@ -808,7 +808,7 @@ impl Vm {
                         // 从来没有域边界章节(2026-10-24 核对)。
                         self.report_unimplemented(
                             &cmd.name,
-                            "域命令未接线:语义属宿主域状态机(域边界见 \
+                            "domain command not wired: the semantics belong to the host domain state machine (domain boundaries in \
                              crates/yu-rt/docs/domain-event-contracts.md §9)",
                         );
                     }
@@ -816,7 +816,7 @@ impl Vm {
                 Ok(StepOutcome::Continue)
             }
             HandlerKind::Unknown => {
-                self.report_unimplemented(&cmd.name, "命令无处理器(手册无页或语义未取证)");
+                self.report_unimplemented(&cmd.name, "the command has no handler (no manual page or semantics not evidenced)");
                 Ok(StepOutcome::Continue)
             }
         }
@@ -877,11 +877,11 @@ mod tests {
             &crate::semantics::SemanticProfile::from_yscm_version(555),
         );
         assert_eq!(t[0], HandlerKind::Noop, "v555 ALIAS = 0x423168 no-op");
-        assert_eq!(t[7], HandlerKind::Csv, "v555 CSV = 真实解析器");
+        assert_eq!(t[7], HandlerKind::Csv, "v555 CSV = a real parser");
         assert_eq!(
             t[117],
             HandlerKind::ScriptError,
-            "v555 SYSTEMMODE 仍是默认错误槽"
+            "v555 SYSTEMMODE is still the default error slot"
         );
     }
 
@@ -891,7 +891,7 @@ mod tests {
             &synthetic(495),
             &crate::semantics::SemanticProfile::from_yscm_version(495),
         );
-        assert_eq!(t[0], HandlerKind::Unknown, "0.495 表没有 ALIAS");
-        assert_eq!(t[7], HandlerKind::NoopEval, "0.495 CSV 是空桩");
+        assert_eq!(t[0], HandlerKind::Unknown, "the 0.495 table has no ALIAS");
+        assert_eq!(t[7], HandlerKind::NoopEval, "0.495 CSV is an empty stub");
     }
 }

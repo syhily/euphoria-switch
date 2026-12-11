@@ -497,7 +497,7 @@ impl MovieBackend {
             "builtin" => Ok(Self::Builtin),
             "external" => Ok(Self::External),
             other => Err(format!(
-                "movie_backend 只接受 auto|builtin|external,收到 `{other}`"
+                "movie_backend accepts only auto|builtin|external, got `{other}`"
             )),
         }
     }
@@ -806,7 +806,7 @@ pub trait SaveHost {
         let _ = file;
         Err(crate::diag::cmd_unimplemented(
             "LOAD",
-            "宿主未实现 LOAD[FILE DNO=1024] 内存打包槽",
+            "the host does not implement the LOAD[FILE DNO=1024] memory pack slot",
         ))
     }
 
@@ -816,7 +816,7 @@ pub trait SaveHost {
         let _ = slot;
         Err(crate::diag::cmd_unimplemented(
             "SAVE",
-            "宿主未实现 SAVE[MEM] 内存存档槽",
+            "the host does not implement the SAVE[MEM] memory save slot",
         ))
     }
 
@@ -829,7 +829,7 @@ pub trait SaveHost {
     fn pack_mem(&mut self) -> Result<(), Diag> {
         Err(crate::diag::cmd_unimplemented(
             "SAVE",
-            "宿主未实现 SAVE[MEM=99999] 内存槽打包",
+            "the host does not implement SAVE[MEM=99999] memory slot packing",
         ))
     }
 
@@ -838,7 +838,7 @@ pub trait SaveHost {
         let _ = (slot, dno);
         Err(crate::diag::cmd_unimplemented(
             "LOAD",
-            "宿主未实现 LOAD[MEM] 内存存档槽",
+            "the host does not implement the LOAD[MEM] memory save slot",
         ))
     }
 
@@ -847,7 +847,7 @@ pub trait SaveHost {
         let _ = (slot, dno);
         Err(crate::diag::cmd_unimplemented(
             "LOAD",
-            "宿主未实现 LOAD[MEM][ID] 图像块",
+            "the host does not implement the LOAD[MEM][ID] image block",
         ))
     }
 
@@ -860,7 +860,7 @@ pub trait SaveHost {
         let _ = (dno, image);
         Err(crate::diag::cmd_unimplemented(
             "SAVE",
-            "宿主未实现 SAVE[ID] 图像块",
+            "the host does not implement the SAVE[ID] image block",
         ))
     }
 
@@ -869,7 +869,7 @@ pub trait SaveHost {
         let _ = (file, dno);
         Err(crate::diag::cmd_unimplemented(
             "LOAD",
-            "宿主未实现 LOAD[ID] 图像块",
+            "the host does not implement the LOAD[ID] image block",
         ))
     }
 }

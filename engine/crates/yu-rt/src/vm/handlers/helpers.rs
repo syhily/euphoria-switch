@@ -225,7 +225,7 @@ pub(crate) fn windows_error(cmd: &Cmd, detail: &str) -> yu_log::Diag {
     diag::fatal(
         code::rt::CMD_WINDOWS,
         Boundary::Script,
-        format!("{}: {detail}(实给 {} 个窗口)", cmd.name, cmd.windows.len()),
+        format!("{}: {detail} (actually got {} windows)", cmd.name, cmd.windows.len()),
     )
 }
 
@@ -259,7 +259,7 @@ pub(crate) fn param_slot_index(name: &str, slot: u8, command: &str) -> Result<us
             code::rt::CMD_WINDOWS,
             Boundary::Script,
             format!(
-                "{command} 参数 `{name}`(槽 {slot})编号 {n} 超出 1..16(工程 ysc 表异常;DIV-RT-034)"
+                "{command} argument `{name}` (slot {slot}) number {n} outside 1..16 (project ysc table anomaly; DIV-RT-034)"
             ),
         )
         .into());
@@ -367,7 +367,7 @@ pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_l
             return Err(diag::fatal(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("LET 复合赋值码 {other} 超出语料观测范围 0..8"),
+                format!("LET compound-assign code {other} exceeds the corpus-observed range 0..8"),
             ))
         }
     })
@@ -392,14 +392,14 @@ pub(super) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_log::Diag> {
             diag::fatal(
                 code::rt::EXPR_MALFORMED,
                 Boundary::Script,
-                "声明窗口不含变量引用",
+                "the declare window has no variable reference",
             )
         })?;
     if first.payload.len() != 3 {
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,
             Boundary::Script,
-            "变量引用载荷不是 3 字节",
+            "the variable reference payload is not 3 bytes",
         ));
     }
     Ok(VarRef::new(
@@ -947,22 +947,22 @@ mod window_ops_tests {
         assert_eq!(
             compose_window_arg(1, Value::Int(8)),
             (Value::Int(8), true),
-            "+= 是正增量"
+            "+= is a positive increment"
         );
         assert_eq!(
             compose_window_arg(2, Value::Int(8)),
             (Value::Int(-8), true),
-            "-= 必须取负"
+            "-= must negate"
         );
         assert_eq!(
             compose_window_arg(2, Value::Float(2.5)),
             (Value::Float(-2.5), true),
-            "-= 浮点同样取负"
+            "-= negates floats the same way"
         );
         assert_eq!(
             compose_window_arg(0, Value::Int(256)),
             (Value::Int(256), false),
-            "普通赋值不加增量标志"
+            "plain assignment sets no increment flag"
         );
     }
 }
@@ -1030,7 +1030,7 @@ mod csv_parse_tests {
         assert_eq!(
             cells,
             vec![b"a".to_vec(), b"\"b".to_vec(), Vec::new()],
-            "引号内的换行仍断行,第二行无逗号被丢弃"
+            "a newline inside quotes still breaks the line; the second line without a comma is dropped"
         );
     }
 
@@ -1042,7 +1042,7 @@ mod csv_parse_tests {
         assert_eq!(
             cells,
             vec![b"a".to_vec(), b"'b".to_vec(), Vec::new()],
-            "单引号未复位 ⇒ 第二行逗号不分隔"
+            "an unclosed quote means the second line's comma does not split"
         );
     }
 

@@ -39,7 +39,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!("LET 窗口数 {} != 2", cmd.windows.len()),
+                format!("LET window count {} != 2", cmd.windows.len()),
             )
             .into());
         }
@@ -53,7 +53,7 @@ impl Vm {
                 code::rt::EXPR_UNSUPPORTED,
                 Boundary::Script,
                 format!(
-                    "写入未取证变量空间 {:#04x}({});本次写入被忽略(DIV-RT-017)",
+                    "write to the unevidenced variable space {:#04x} ({}); this write is ignored (DIV-RT-017)",
                     lval.var.space.prefix(),
                     lval.var.display()
                 ),
@@ -194,7 +194,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
-                            format!("{name}:写入下标形态不符"),
+                            format!("{name}: write index shape mismatch"),
                         )
                         .into())
                     }
@@ -233,7 +233,7 @@ impl Vm {
                                 code::rt::SYSVAR_WRITE,
                                 Boundary::Script,
                                 format!(
-                                    "_INT 写入需要 1..2 个下标(槽号[,元素]),得到 {} 个",
+                                    "_INT writes need 1..2 indices (slot[, element]); got {}",
                                     lval.indices.len()
                                 ),
                             ));
@@ -248,7 +248,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
-                            format!("_INT 目标槽 {slot} 超出变量 id 宽度 0..={}", u16::MAX),
+                            format!("_INT target slot {slot} exceeds the variable id width 0..={}", u16::MAX),
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -256,7 +256,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_UNDECLARED,
                             Boundary::Script,
-                            format!("_INT 目标变量 @{slot} 未声明(官方 0x1a6c6)"),
+                            format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -264,7 +264,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_UNDECLARED,
                             Boundary::Script,
-                            format!("_INT 目标变量 @{slot} 未声明(官方 0x1a6c6)"),
+                            format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -272,7 +272,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!("_INT 目标 @{slot} 不是 int(官方 0x1a6c6)"),
+                            format!("_INT target @{slot} is not an int (official 0x1a6c6)"),
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -283,7 +283,7 @@ impl Vm {
                             self.report(diag::recoverable(
                                 code::rt::VAR_SHAPE,
                                 Boundary::Script,
-                                format!("_INT 目标 @{slot} 是标量,元素下标 {index} 越界"),
+                                format!("_INT target @{slot} is a scalar; element index {index} out of bounds"),
                             ));
                             return Ok(StepOutcome::Continue);
                         }
@@ -312,7 +312,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
-                            "_PINT 写入缺参数号(官方缺参行为未取证,不猜)",
+                            "_PINT write missing the parameter number (official missing-argument behavior not evidenced; no guessing)",
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -320,7 +320,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
-                            format!("_PINT 参数编号 {n} 超出 1..16"),
+                            format!("_PINT parameter number {n} outside 1..16"),
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -329,7 +329,7 @@ impl Vm {
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
                             format!(
-                                "_PINT 写入只接受 1 个参数号,得到 {} 个下标",
+                                "_PINT writes accept exactly one parameter number; got {} indices",
                                 lval.indices.len()
                             ),
                         ));
@@ -346,7 +346,7 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
-                            "_PINT 写入时不在 GOSUB 帧内(官方 0x18b1e)",
+                            "_PINT write outside a GOSUB frame (official 0x18b1e)",
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -386,7 +386,7 @@ impl Vm {
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,
                 format!(
-                    "写入系统变量 {name}(手动 ○ 可赋值,但写入语义未取证);本次写入被忽略(DIV-RT-007)"
+                    "write to system variable {name} (manually assignable, but the write semantics are not evidenced); this write is ignored (DIV-RT-007)"
                 ),
             )
             .into());
@@ -448,7 +448,7 @@ impl Vm {
 
     pub(super) fn op_declare(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
-            return Err(windows_error(cmd, "声明命令缺少变量窗口").into());
+            return Err(windows_error(cmd, "the declare command is missing its variable window").into());
         }
         let ty = match cmd.name.as_str() {
             "INT" | "S_INT" => ElemType::Int,
@@ -495,7 +495,7 @@ impl Vm {
                             code::rt::PARAM_SLOT_TRACE,
                             Boundary::Script,
                             format!(
-                                "INT 声明引用→槽号:{} 下标{:?} → id {}",
+                                "INT declare reference -> slot: {} index{:?} -> id {}",
                                 lv.var.display(),
                                 lv.indices,
                                 lv.var.id
@@ -610,10 +610,10 @@ impl Vm {
             None => {
                 if let Some(name) = inert_stub {
                     let detail = if name == "VARINFO.NO2" {
-                        "VARINFO: NO2 是 STRFIRST 的结束下标从属参数,单独出现时\
+                        "VARINFO: NO2 is STRFIRST's end-index subordinate; when it appears alone\
                          没有查询项,按无操作对齐(v555 REA 0x455200)"
                     } else {
-                        "VARINFO: 官方 0.495 处理体不读该槽(0x456050..0x456ae4 对 \
+                        "VARINFO: the official 0.495 handler does not read that slot (0x456050..0x456ae4 for \
                          0x68416f/0x684170 零引用),按无操作对齐(no-manual;REA)"
                     };
                     self.report_aligned_stub(name, detail);
@@ -622,7 +622,7 @@ impl Vm {
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    "VARINFO 无查询项(手册:至少给 TYPE/LENGTH/DIMNUM/DIMSIZE*)",
+                    "VARINFO has no query item (manual: give at least TYPE/LENGTH/DIMNUM/DIMSIZE*)",
                 )
                 .into());
             }
@@ -631,7 +631,7 @@ impl Vm {
             diag::fatal(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "VARINFO 缺 SET(被查询变量)",
+                "VARINFO missing SET (the queried variable)",
             )
         })?;
         let set_var = set.var;
@@ -641,7 +641,7 @@ impl Vm {
                 return Err(diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
-                    format!("VARINFO 查询未声明变量 {}", set_var.display()),
+                    format!("VARINFO queries the undeclared variable {}", set_var.display()),
                 )
                 .into())
             }
@@ -666,7 +666,7 @@ impl Vm {
                         diag::fatal(
                             code::rt::CMD_SLOT,
                             Boundary::Script,
-                            format!("VARINFO 参数名 `{name}` 的维序号不可解析"),
+                            format!("VARINFO: the dimension ordinal of argument `{name}` is unparseable"),
                         )
                     })?,
                 };
@@ -676,7 +676,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::VAR_SHAPE,
                             Boundary::Script,
-                            format!("VARINFO {name} 超出维数 {}", shape.1.len()),
+                            format!("VARINFO {name} exceeds the dimension count {}", shape.1.len()),
                         )
                         .into())
                     }
@@ -699,7 +699,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!("VARINFO LENGTH 需要字符串变量,得到 {}", other.type_name()),
+                            format!("VARINFO LENGTH needs a string variable; got {}", other.type_name()),
                         )
                         .into())
                     }
@@ -724,7 +724,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            "VARINFO STRTYPE: 字符串为空(官方处理体首字节为 0 时报错 \
+                            "VARINFO STRTYPE: the string is empty (the official handler errors when the first byte is 0 \
                              0x18c4a 并返回 -1;REA 0x45674e)",
                         )
                         .into())
@@ -740,7 +740,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!("VARINFO STRTYPE 需要字符串变量,得到 {}", other.type_name()),
+                            format!("VARINFO STRTYPE needs a string variable; got {}", other.type_name()),
                         )
                         .into())
                     }
@@ -775,7 +775,7 @@ impl Vm {
                             code::rt::VAR_TYPE,
                             Boundary::Script,
                             format!(
-                                "VARINFO UTF8CODE 需要字符串变量,得到 {}",
+                                "VARINFO UTF8CODE needs a string variable; got {}",
                                 other.type_name()
                             ),
                         )
@@ -796,7 +796,7 @@ impl Vm {
                 if self.semantics().varinfo_sjis == crate::semantics::SjisCodeMode::Inert {
                     self.report_aligned_stub(
                         "VARINFO.SJISCODE",
-                        "0.495 处理体不读 SJISCODE 槽(0x456050..0x456ae4 对 \
+                        "the 0.495 handler does not read the SJISCODE slot (0x456050..0x456ae4 for \
                          0x68416f/0x684170 零引用),按无操作对齐;v555(ysc 555)\
                          才计算首字符码",
                     );
@@ -834,7 +834,7 @@ impl Vm {
                             code::rt::VAR_TYPE,
                             Boundary::Script,
                             format!(
-                                "VARINFO SJISCODE 需要字符串变量,得到 {}",
+                                "VARINFO SJISCODE needs a string variable; got {}",
                                 other.type_name()
                             ),
                         )
@@ -853,7 +853,7 @@ impl Vm {
                     return Err(diag::fatal(
                         code::rt::VAR_SHAPE,
                         Boundary::Script,
-                        format!("VARINFO SEARCH 只支持一维数组,目标 {} 维", dims.len()),
+                        format!("VARINFO SEARCH supports one-dimensional arrays only; target has {} dimensions", dims.len()),
                     )
                     .into());
                 }
@@ -891,7 +891,7 @@ impl Vm {
                         code::rt::VAR_SHAPE,
                         Boundary::Script,
                         format!(
-                            "VARINFO STRFIRST 需要字符串一维数组,目标 {} = {}{:?}",
+                            "VARINFO STRFIRST needs a one-dimensional string array; target {} = {}{:?}",
                             set_var.display(),
                             ty.as_str(),
                             dims
@@ -937,8 +937,8 @@ impl Vm {
                     code::rt::CMD_UNIMPLEMENTED,
                     Boundary::Script,
                     format!(
-                        "VARINFO 参数 `{}`(槽 {slot})未实现(无手册页/无 REA 证据)",
-                        other.unwrap_or("<不在工程 ysc 表>")
+                        "VARINFO argument `{}` (slot {slot}) is not implemented (no manual page / no REA evidence)",
+                        other.unwrap_or("<not in the project ysc table>")
                     ),
                 )
                 .into())
@@ -972,7 +972,7 @@ impl Vm {
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,
                 format!(
-                    "写入系统变量 {}(语义未取证;DIV-RT-007)",
+                    "write to system variable {} (semantics not evidenced; DIV-RT-007)",
                     var.display()
                 ),
             )
@@ -996,7 +996,7 @@ impl Vm {
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,
                 format!(
-                    "写入系统变量 {}(语义未取证;DIV-RT-007)",
+                    "write to system variable {} (semantics not evidenced; DIV-RT-007)",
                     var.display()
                 ),
             )
@@ -1069,7 +1069,7 @@ impl Vm {
                     code::rt::SYSVAR_WRITE,
                     Boundary::Script,
                     format!(
-                        "VARACT 目标为系统变量 {}(写入语义未取证;DIV-RT-007)",
+                        "VARACT target is the system variable {} (write semantics not evidenced; DIV-RT-007)",
                         t.var.display()
                     ),
                 )
@@ -1085,13 +1085,13 @@ impl Vm {
             // 写结果;LET 缺省时写回 `SET` 指向的变量。手册只示范了带 LET 的
             // 例 1/2,缺省形态无手册页 ⇒ `fixed(no-manual)`。
             let target = letv.as_ref().or(set_lvalue.as_ref()).ok_or_else(|| {
-                diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT 缺 SET/LET")
+                diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET")
             })?;
             let ty = self.var_shape(target.var).map(|s| s.0).ok_or_else(|| {
                 diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
-                    format!("VARACT 目标未声明 {}", target.var.display()),
+                    format!("VARACT target not declared: {}", target.var.display()),
                 )
             })?;
             let v = self.read_var(st, set_var, &set.indices)?;
@@ -1147,7 +1147,7 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                "VARACT 缺 SET(源变量)",
+                "VARACT missing SET (the source variable)",
             )
             .into());
         }
@@ -1164,14 +1164,14 @@ impl Vm {
                 diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
-                    format!("DIMSIZE 目标未声明 {}", set_var.display()),
+                    format!("DIMSIZE target not declared: {}", set_var.display()),
                 )
             })?;
             if dims.len() != 1 {
                 return Err(diag::fatal(
                     code::rt::VAR_SHAPE,
                     Boundary::Script,
-                    format!("DIMSIZE 只支持一维数组,目标 {} 维", dims.len()),
+                    format!("DIMSIZE supports one-dimensional arrays only; target has {} dimensions", dims.len()),
                 )
                 .into());
             }
@@ -1196,7 +1196,7 @@ impl Vm {
                     return Err(diag::unimplemented(
                         code::rt::CMD_UNIMPLEMENTED,
                         Boundary::Script,
-                        format!("DIMSIZE 复合码 {other} 未实现"),
+                        format!("DIMSIZE compound code {other} is not implemented"),
                     )
                     .into())
                 }
@@ -1219,14 +1219,14 @@ impl Vm {
         // ⇒ `fixed(no-manual)`。旧实现此处 Fatal(`rt.cmd.slot`),直接杀掉
         // `es_Text` 任务(用户实测演出 1 触发后全流程终止)。
         let target = letv.or(set_lvalue).ok_or_else(|| {
-            diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT 缺 SET/LET")
+            diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET")
         })?;
         let src = self.read_var(st, set_var, &set.indices)?;
         let Value::Str(bytes) = src else {
             return Err(diag::fatal(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                "VARACT 字符串加工需要字符串源变量",
+                "VARACT string ops need a string source variable",
             )
             .into());
         };
@@ -1267,7 +1267,7 @@ impl Vm {
             return Err(diag::unimplemented(
                 code::rt::CMD_UNIMPLEMENTED,
                 Boundary::Script,
-                "VARACT 无已识别的操作项(INIT/G_* 无手册页;DIV-RT-011)",
+                "VARACT has no recognized operation item (INIT/G_* have no manual page; DIV-RT-011)",
             )
             .into());
         }
@@ -1290,7 +1290,7 @@ impl Vm {
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,
                 format!(
-                    "{name}:字符串 RHS 按十进制解析写入 int(官方 v555 字符串→int \
+                    "{name}: the string RHS is parsed as decimal and written to the int (official v555 string->int \
                      分支未取证,DIV-RT-077)"
                 ),
             ));
@@ -1407,7 +1407,7 @@ impl Vm {
             }
         }
         let target = target
-            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "MATH 缺 LET"))?;
+            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "MATH missing LET"))?;
         // 官方判定链原序(旁线 §3.20;**与槽位序不同**)—— 首个在场的旗标生效。
         const MATH_CHAIN: [u8; 18] = [
             4, 7, 10, 5, 8, 6, 9, 13, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21,
@@ -1470,7 +1470,7 @@ impl Vm {
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("MATH 未声明参数 `{other}`"),
+                    format!("MATH undeclared argument `{other}`"),
                 )
                 .into())
             }
@@ -1566,7 +1566,7 @@ impl Vm {
                             diag::fatal(
                                 code::rt::LABEL,
                                 Boundary::Script,
-                                format!("TASK 入口标签不存在:{}", cp932_lossy(&bytes)),
+                                format!("TASK entry label does not exist: {}", cp932_lossy(&bytes)),
                             )
                         })?);
                     }
@@ -1619,8 +1619,8 @@ impl Vm {
                         code::rt::CMD_UNIMPLEMENTED,
                         Boundary::Script,
                         format!(
-                            "TASK 参数 `{}`(槽 {})未实现(DIV-RT-015;0.495 处理体无该槽分支)",
-                            other.unwrap_or("<不在工程 ysc 表>"),
+                            "TASK argument `{}` (slot {}) is not implemented (DIV-RT-015; the 0.495 handler has no branch for that slot)",
+                            other.unwrap_or("<not in the project ysc table>"),
                             w.rec.kind
                         ),
                     )
@@ -1714,7 +1714,7 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::TASK,
                             Boundary::Script,
-                            format!("TASK SCRIPTPOS: 目标任务 `{target_id}` 不存在"),
+                            format!("TASK SCRIPTPOS: target task `{target_id}` does not exist"),
                         )
                         .into());
                     }
@@ -1894,14 +1894,14 @@ impl Vm {
                         if !ORDER.contains(&name) {
                             self.report_aligned_stub(
                                 &format!("TASKINFO[{name}]"),
-                                "0.495 处理体 0x4523fc 无该查询槽分支;按官方 no-op(不写 LET)",
+                                "the 0.495 handler 0x4523fc has no branch for that query slot; official no-op (no LET write)",
                             );
                         }
                     }
                     None => {
                         self.report_aligned_stub(
                             &format!("TASKINFO[#{slot}]"),
-                            "0.495 处理体 0x4523fc 无该查询槽分支;按官方 no-op(不写 LET)",
+                            "the 0.495 handler 0x4523fc has no branch for that query slot; official no-op (no LET write)",
                         );
                     }
                 }
@@ -1962,7 +1962,7 @@ impl Vm {
                 let exec = if is_self { Some(&*st) } else { self.exec_of(&id) };
                 self.scriptpos_value(exec, facts.sid, facts.pc)?
             }
-            _ => unreachable!("ORDER 覆盖全部分支"),
+            _ => unreachable!("ORDER covers every branch"),
         };
         if let Some(t) = &target {
             self.write_taskinfo_value(st, t, query, &value)?;
@@ -2019,7 +2019,7 @@ impl Vm {
                 diag::fatal(
                     code::rt::SCRIPT_POS,
                     Boundary::Script,
-                    format!("SCRIPTPOS: 脚本号 {sid} 不在 yst_list 名字表"),
+                    format!("SCRIPTPOS: script id {sid} is not in the yst_list name table"),
                 )
                 .into()
             })?;
@@ -2108,7 +2108,7 @@ impl Vm {
                 return Err(diag::fatal(
                     code::rt::SCRIPT_POS,
                     Boundary::Script,
-                    format!("SCRIPTPOS: 旧内核 blob 的脚本号 {sid} 不在 yst_list 清单"),
+                    format!("SCRIPTPOS: the legacy-kernel blob's script id {sid} is not in the yst_list manifest"),
                 )
                 .into());
             }
@@ -2171,7 +2171,7 @@ impl Vm {
                 diag::fatal(
                     code::rt::SCRIPT_POS,
                     Boundary::Script,
-                    format!("SCRIPTPOS: 脚本名不在 yst_list 清单:{}", cp932_lossy(name)),
+                    format!("SCRIPTPOS: script name not in the yst_list manifest: {}", cp932_lossy(name)),
                 )
                 .into()
             })
@@ -2288,7 +2288,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::VAR_TYPE,
                     Boundary::Script,
-                    format!("TASKINFO[{query}] LET 目标类型 {ty:?} 与查询值类型不符;按引擎不写入"),
+                    format!("TASKINFO[{query}] LET target type {ty:?} disagrees with the query value type; the engine does not write"),
                 ));
             }
         }
