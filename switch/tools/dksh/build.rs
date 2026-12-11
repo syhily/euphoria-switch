@@ -3,12 +3,12 @@
 use std::path::PathBuf;
 
 fn main() {
-    // The Switch, and Linux for the shader checker (switch/shadercheck), which runs the same compiler on the host.
+    // The DKSH build tool runs on Linux and links uam as a build-time compiler.
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if os != "horizon" && !(os == "linux" && std::env::var_os("CARGO_FEATURE_HOST").is_some()) {
+    if os != "linux" {
         return;
     }
-    let uam = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../third_party/uam");
+    let uam = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../../engine/third_party/uam");
     let mesa = uam.join("mesa-imported");
     let gen = uam.join("generated");
     let mut c = vec![

@@ -6,7 +6,10 @@ deko3d backend loads DKSH by the SHA-256 of the generated GLSL and **fails loudl
 miss (error written to `sdmc:/switch/euphoria/error.txt`).
 
 Build-time guarantee: `switch/build.sh` runs the tool before compiling the game; any shader parse,
-validation, override resolution, GLSL generation or uam compile error aborts the NSP build.
+validation, override resolution, GLSL generation or uam compile error aborts the NSP build. The tool
+auto-enumerates every `.wgsl` file in `yu-render/src/wgpu/shaders/` (including the presentation
+shader moved out of `gpu.rs`) and fails if a shader declares an override with no declared value
+domain, so adding a shader cannot be silently omitted. Current build: 40 compiled shader stages.
 
 Runtime coverage can only be confirmed on hardware. Install the NSP and exercise, in order:
 

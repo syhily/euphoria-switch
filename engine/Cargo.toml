@@ -15,7 +15,6 @@ members = [
     "crates/yu-translate",
     "crates/yu-vfs",
     "crates/yu-backend-deko3d",
-    "crates/benilla-uam",
     "crates/yu-uam-glsl",
 ]
 

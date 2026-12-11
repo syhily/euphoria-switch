@@ -86,26 +86,3 @@ fn cache_key(stage: Stage, glsl: &str) -> u64 {
     }
     h
 }
-
-/// [`compile`], through the SD card cache.
-pub fn compile_cached(stage: Stage, glsl: &str) -> Result<Vec<u8>, String> {
-    let path = format!("{CACHE_DIR}/{:016x}", cache_key(stage, glsl));
-    if let Ok(dksh) = std::fs::read(format!("{path}.dksh")) {
-        if dksh.len() >= 24 && dksh[..4] == *b"DKSH" {
-            return Ok(dksh);
-        }
-    }
-    let r = compile(stage, glsl);
-    let _ = std::fs::create_dir_all(CACHE_DIR);
-    match &r {
-        Ok(dksh) => {
-            let _ = std::fs::write(format!("{path}.dksh"), dksh);
-            // Its source too, once: the whole set can be rechecked on the host (switch/shadercheck takes .glsl).
-            let _ = std::fs::write(format!("{path}.glsl"), glsl);
-        }
-        Err(log) => {
-            let _ = std::fs::write(format!("{path}.error.glsl"), format!("{glsl}\n/* uam:\n{log}\n*/\n"));
-        }
-    }
-    r
-}

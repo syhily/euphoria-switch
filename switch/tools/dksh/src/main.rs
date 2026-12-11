@@ -1,3 +1,5 @@
+mod uam;
+
 
 use std::path::PathBuf;
 
@@ -6,30 +8,36 @@ use naga::back::pipeline_constants::process_overrides;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 use sha2::{Digest, Sha256};
 
-const SHADERS: [(&str, &[&[(&str, f64)]]); 13] = [
-    ("quad.wgsl", &[
-        &[],
-        &[("SRC_MODE", 1.0)],
-        &[("SRC_MODE", 2.0)],
-        &[("SRC_MODE", 3.0)],
-        &[("OPAQUE_TEX", 1.0)],
-        &[("SRC_MODE", 1.0), ("OPAQUE_TEX", 1.0)],
-        &[("SRC_MODE", 2.0), ("OPAQUE_TEX", 1.0)],
-        &[("SRC_MODE", 3.0), ("OPAQUE_TEX", 1.0)],
-    ]),
-    ("merge.wgsl", &[&[]]),
-    ("transition.wgsl", &[&[]]),
-    ("transition_psc.wgsl", &[&[]]),
-    ("transition_psd.wgsl", &[&[]]),
-    ("scale_psa.wgsl", &[&[]]),
-    ("scale_psb.wgsl", &[&[]]),
-    ("text_glyph.wgsl", &[&[]]),
-    ("resample.wgsl", &[&[]]),
-    ("paint.wgsl", &[&[]]),
-    ("composite.wgsl", &[&[]]),
-    ("lerp.wgsl", &[&[]]),
-    ("transform.wgsl", &[&[]]),
+const OVERRIDE_VALUES: &[(&str, &[f64])] = &[
+    ("SRC_MODE", &[0.0, 1.0, 2.0, 3.0]),
+    ("OPAQUE_TEX", &[0.0, 1.0]),
 ];
+
+fn variants(module: &naga::Module) -> Result<Vec<naga::back::PipelineConstants>, String> {
+    let names: Vec<&str> = module
+        .overrides
+        .iter()
+        .filter_map(|(_, o)| o.name.as_deref())
+        .collect();
+    let mut result = vec![naga::back::PipelineConstants::new()];
+    for name in names {
+        let values = OVERRIDE_VALUES
+            .iter()
+            .find(|(candidate, _)| *candidate == name)
+            .map(|(_, values)| *values)
+            .ok_or_else(|| format!("unknown shader override `{name}`; add its value domain to OVERRIDE_VALUES"))?;
+        let mut next = Vec::new();
+        for base in &result {
+            for value in values {
+                let mut map = base.clone();
+                map.insert(name.to_string(), *value);
+                next.push(map);
+            }
+        }
+        result = next;
+    }
+    Ok(result)
+}
 
 fn kind_of(module: &naga::Module, ty: naga::Handle<naga::Type>) -> u8 {
     match &module.types[ty].inner {
@@ -69,19 +77,20 @@ fn main() -> Result<(), String> {
     let mut manifest = String::new();
     let mut compiled = 0usize;
 
-    for (file, variants) in SHADERS {
-        let wgsl = std::fs::read_to_string(src.join(file)).map_err(|e| e.to_string())?;
-        for constants in variants {
-            let parsed = naga::front::wgsl::parse_str(&wgsl).map_err(|e| e.to_string())?;
-            let info = Validator::new(ValidationFlags::all(), Capabilities::all())
-                .validate(&parsed)
-                .map_err(|e| e.to_string())?;
-            let mut cmap = naga::back::PipelineConstants::new();
-            for (name, value) in *constants {
-                if parsed.overrides.iter().any(|(_, o)| o.name.as_deref() == Some(*name)) {
-                    cmap.insert((*name).to_string(), *value);
-                }
-            }
+    let mut files: Vec<_> = std::fs::read_dir(&src)
+        .map_err(|e| e.to_string())?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("wgsl"))
+        .collect();
+    files.sort();
+    for file in files {
+        let wgsl = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+        let parsed = naga::front::wgsl::parse_str(&wgsl).map_err(|e| e.to_string())?;
+        let info = Validator::new(ValidationFlags::all(), Capabilities::all())
+            .validate(&parsed)
+            .map_err(|e| e.to_string())?;
+        for cmap in variants(&parsed)? {
             for (stage, entry) in [
                 (naga::ShaderStage::Vertex, "vs_main"),
                 (naga::ShaderStage::Fragment, "fs_main"),
@@ -97,15 +106,15 @@ fn main() -> Result<(), String> {
                 )
                 .map_err(|e| e.to_string())?;
                 let map = binding_map(&module);
-                let glsl = benilla_uam::write_glsl(&module, &info, stage, entry, map, false)
+                let glsl = yu_uam_glsl::write_glsl(&module, &info, stage, entry, map, false)
                     .map_err(|e| e.to_string())?
                     .0;
                 let uam_stage = match stage {
-                    naga::ShaderStage::Vertex => benilla_uam::Stage::Vertex,
-                    naga::ShaderStage::Fragment => benilla_uam::Stage::Fragment,
+                    naga::ShaderStage::Vertex => uam::Stage::Vertex,
+                    naga::ShaderStage::Fragment => uam::Stage::Fragment,
                     _ => unreachable!(),
                 };
-                let dksh = benilla_uam::compile(uam_stage, &glsl).map_err(|e| e.to_string())?;
+                let dksh = uam::compile(uam_stage, &glsl).map_err(|e| e.to_string())?;
                 let mut hash = Sha256::new();
                 hash.update(glsl.as_bytes());
                 let key = format!("{:x}", hash.finalize());
