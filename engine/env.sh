@@ -2,13 +2,11 @@
 : "${ROOT:?set ROOT to the euphoria-switch checkout}"
 export RUSTUP_TOOLCHAIN=nightly-2026-11-25
 export CARGO_TARGET_DIR="$ROOT/target"
-TARGET_SPEC="$ROOT/switch/aarch64-nintendo-switch-newlib.json"
+TARGET_SPEC="$ROOT/engine/targets/aarch64-nintendo-switch-newlib.json"
 A64=/opt/devkitpro/devkitA64/bin
-export CC=$A64/aarch64-none-elf-gcc
-export AR=$A64/aarch64-none-elf-ar
-export PKG_CONFIG=/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config
-export CC_aarch64_nintendo_switch_newlib=$CC
-export AR_aarch64_nintendo_switch_newlib=$AR
+export CC_aarch64_nintendo_switch_newlib=$A64/aarch64-none-elf-gcc
+export AR_aarch64_nintendo_switch_newlib=$A64/aarch64-none-elf-ar
+export PKG_CONFIG_aarch64_nintendo_switch_newlib=/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config
 export CFLAGS_aarch64_nintendo_switch_newlib="-march=armv8-a+crc+crypto -fPIE -D__SWITCH__ -I/opt/devkitpro/libnx/include"
 export CXX_aarch64_nintendo_switch_newlib=$A64/aarch64-none-elf-g++
 export CXXFLAGS_aarch64_nintendo_switch_newlib="$CFLAGS_aarch64_nintendo_switch_newlib"

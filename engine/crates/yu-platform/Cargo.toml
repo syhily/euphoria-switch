@@ -12,8 +12,6 @@ path = "src/lib.rs"
 [dependencies]
 yu-log = { path = "../yu-log" }
 yu-rt = { path = "../yu-rt" }
-# pl_mpeg 的纯 Rust 移植(MPEG-1 program stream demux + MPEG-1 视频 + MP2 音频)。
-# 只取 plmpeg 模块,不启用 av(FFmpeg 声明)等可选模块。
 southstar-codecs = { version = "1.0.5", default-features = false }
 
 [target.'cfg(target_os = "horizon")'.dependencies]

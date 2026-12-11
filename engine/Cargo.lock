@@ -1934,10 +1934,12 @@ version = "0.5.9"
 dependencies = [
  "arrayvec",
  "benilla-uam",
+ "cc",
  "log",
  "naga",
  "parking_lot",
  "raw-window-handle",
+ "wgpu",
  "wgpu-hal",
  "wgpu-types",
 ]
@@ -2043,6 +2045,7 @@ dependencies = [
  "raw-window-handle",
  "rustc-hash 2.1.4",
  "wgpu",
+ "yu-backend-deko3d",
  "yu-font",
  "yu-format",
  "yu-gfx",

@@ -33,8 +33,23 @@ evolution, including the Vulkan acquire-fence wait that upstream merged for #831
 
 ## Migration plan (implemented in Phase 5)
 
-Target: **no vendored wgpu at all**; `wgpu = "31"` from crates.io with the `custom` feature, and
-the deko3d backend as a first-party crate.
+Status 2026-12-12: **done for the custom-backend path.** The vendored wgpu tree is deleted; the
+workspace depends on crates.io wgpu 31. The deko3d backend lives in `engine/crates/yu-backend-deko3d`
+(ported to the wgpu-hal 31 trait surface) and registers through the public
+`wgpu::Instance::from_hal::<A: hal::Api>(hal_instance)` interop (see `yu-render/src/wgpu/device.rs`,
+horizon branch), wrapped safely in `yu_backend_deko3d::into_wgpu_instance`. `yu-host-switch` was
+ported to the wgpu 31 surface API (SurfaceColorSpace, CurrentSurfaceTexture, Queue::present,
+multiview_mask, MipmapFilterMode, Option-wrapped layouts). `benilla-uam` is a workspace crate at
+`engine/crates/benilla-uam` (naga 31); uam sources stay at `engine/third_party/uam`.
+
+Remaining (Phase 5.4, design): DKSH build-time precompilation to drop runtime uam. The blocker is
+coupling: pipeline shader compilation needs the per-pipeline binding maps that
+`yu-backend-deko3d` derives from hal `PipelineLayoutDescriptor`s, which wgpu-core derives from
+yu-render's bind group layouts. The clean path is to extract a device-independent "pipeline plan"
+(layouts + WGSL + override matrix) from `yu-render/src/wgpu/pipelines.rs` that both the runtime and
+a `switch/tools/dksh` host tool consume; the tool emits `romfs:/shaders/*.dksh` + a manifest, and
+the deko3d pipeline path loads DKSH by hash instead of compiling. Until then, runtime compilation
+stays (with the SD-card cache), so uam remains linked into the NRO.
 
 Mechanism verified in the vendored 27.0.x sources (same mechanism maintained on trunk):
 

@@ -247,6 +247,11 @@ pub struct Api;
 
 #[derive(Debug)]
 pub struct Instance;
+
+#[cfg(target_os = "horizon")]
+pub fn into_wgpu_instance(instance: Instance) -> wgpu::Instance {
+    unsafe { wgpu::Instance::from_hal::<Api>(instance) }
+}
 #[derive(Debug)]
 pub struct Adapter;
 

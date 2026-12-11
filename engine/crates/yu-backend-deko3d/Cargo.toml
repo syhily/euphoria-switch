@@ -19,3 +19,9 @@ wgpu-types = { version = "31", default-features = false }
 [lib]
 name = "yu_backend_deko3d"
 path = "src/lib.rs"
+
+[target.'cfg(target_os = "horizon")'.dependencies]
+wgpu = "31"
+
+[build-dependencies]
+cc = "1"

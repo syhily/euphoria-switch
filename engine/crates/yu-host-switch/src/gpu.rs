@@ -134,6 +134,7 @@ impl GpuPresenter {
             width,
             height,
             present_mode,
+            color_space: wgpu::SurfaceColorSpace::Auto,
             desired_maximum_frame_latency: 1,
             alpha_mode: capabilities
                 .alpha_modes
@@ -168,8 +169,8 @@ impl GpuPresenter {
         });
         let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Switch present pipeline layout"),
-            bind_group_layouts: &[&layout],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
         });
         let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Switch present shader"),
@@ -193,6 +194,7 @@ impl GpuPresenter {
         );
         let pointer = ctx.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Switch pointer"),
+            texture_binding_view_dimension: None,
             size: wgpu::Extent3d {
                 width: 24,
                 height: 24,
@@ -307,16 +309,19 @@ impl GpuPresenter {
             self.screen_view = Some(view);
             self.bound_screen = Some(screen_id);
         }
+        use wgpu::CurrentSurfaceTexture;
         let frame = match self.surface.get_current_texture() {
-            Ok(frame) => frame,
-            Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
+            CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {
                 self.surface.configure(&self.device, &self.config);
-                self.surface
-                    .get_current_texture()
-                    .map_err(|error| format!("reacquire Switch frame failed: {error}"))?
+                match self.surface.get_current_texture() {
+                    CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => frame,
+                    CurrentSurfaceTexture::Timeout => return Ok(()),
+                    other => return Err(format!("reacquire Switch frame failed: {other:?}")),
+                }
             }
-            Err(wgpu::SurfaceError::Timeout) => return Ok(()),
-            Err(error) => return Err(format!("acquire Switch frame failed: {error}")),
+            CurrentSurfaceTexture::Timeout => return Ok(()),
+            other => return Err(format!("acquire Switch frame failed: {other:?}")),
         };
         let target = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -326,6 +331,7 @@ impl GpuPresenter {
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Switch present pass"),
+                multiview_mask: None,
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &target,
                     resolve_target: None,
@@ -353,7 +359,7 @@ impl GpuPresenter {
             pass.draw(0..3, 0..1);
         }
         self.queue.submit([encoder.finish()]);
-        frame.present();
+        self.queue.present(frame);
         Ok(())
     }
 }
@@ -388,7 +394,7 @@ fn present_pipeline(
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }

@@ -172,9 +172,14 @@ impl std::fmt::Debug for GpuContext {
 impl GpuContext {
     pub fn new(options: &DeviceOptions) -> Result<Self, Diag> {
         let backends = options.backends.unwrap_or(wgpu::Backends::PRIMARY);
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = backends;
-        let instance = wgpu::Instance::new(descriptor);
+        #[cfg(target_os = "horizon")]
+        let instance = yu_backend_deko3d::into_wgpu_instance(yu_backend_deko3d::Instance);
+        #[cfg(not(target_os = "horizon"))]
+        let instance = {
+            let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+            descriptor.backends = backends;
+            wgpu::Instance::new(descriptor)
+        };
 
         let adapter = if let Some(wanted) = options.adapter_name.as_deref() {
             select_adapter_by_name(&instance, backends, wanted)?
