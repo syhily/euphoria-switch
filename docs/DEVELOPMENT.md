@@ -47,7 +47,6 @@ cd .. && ./target/fast/euphoria-perf game            # regular scenarios
 ./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
 ./target/fast/euphoria-perf game --scenario s139-sprites --shots
 ./target/fast/euphoria-perf game --vm-profile        # per-command cost for page entries
-./target/fast/euphoria-perf game --frame-budget-ms 12
 ./target/fast/euphoria-perf game --baseline target/perf/baseline.json
 ```
 

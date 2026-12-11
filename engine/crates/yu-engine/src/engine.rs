@@ -340,8 +340,6 @@ pub struct FrameReport {
 
     pub commands: u32,
 
-    pub budget_breaks: u32,
-
     pub sound_decode_ms: f64,
 
     pub sound_stream_ms: f64,
@@ -374,7 +372,6 @@ impl FrameReport {
             clock_ms: 0,
             lag_ms: 0,
             commands: 0,
-            budget_breaks: 0,
             sound_decode_ms: 0.0,
             sound_stream_ms: 0.0,
             sound_decodes: 0,
@@ -1619,12 +1616,6 @@ impl Engine {
         }
     }
 
-    pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_frame_budget_ms(budget);
-        }
-    }
-
     fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
         let vm = self.vm.as_mut().ok_or_else(|| Failure::runtime("engine not started"))?;
         let tick_started = Instant::now();
@@ -1660,7 +1651,6 @@ impl Engine {
 
         let t_vm = tick_started.elapsed();
         let commands_pumped = chain.commands_pumped;
-        let budget_breaks = chain.budget_breaks;
         self.main_finished |= chain.main_finished;
         if let Some(exit) = chain.program_exit {
             self.main_finished = true;
@@ -1932,7 +1922,6 @@ impl Engine {
             clock_ms: now_ms,
             lag_ms: self.last_clock_drop_ms,
             commands: u32::try_from(commands_pumped).unwrap_or(u32::MAX),
-            budget_breaks: u32::try_from(budget_breaks).unwrap_or(u32::MAX),
             sound_decode_ms: sound_stats.tick_decode_us as f64 / 1000.0,
             sound_stream_ms: sound_stats.decode_us as f64 / 1000.0,
             sound_decodes: u32::try_from(sound_stats.full_decodes).unwrap_or(u32::MAX),
@@ -2335,7 +2324,8 @@ impl Engine {
     fn sync_subtitles(&mut self, _now_ms: u64) {
         if !self.subtitles_checked {
             self.subtitles_checked = true;
-            self.subtitles = crate::subtitles::SubtitleStore::discover(self.project.root());
+            self.subtitles =
+                crate::subtitles::SubtitleStore::discover_with_fallback(self.project.root(), self.project.patch_root());
         }
         if self.subtitles.is_none() {
             return;

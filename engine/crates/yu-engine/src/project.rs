@@ -99,6 +99,8 @@ pub struct Project {
 
     resources: Option<PathBuf>,
 
+    patch_root: Option<PathBuf>,
+
     source_order: SourceOrder,
 
     checksum_policy: ChecksumPolicy,
@@ -265,6 +267,7 @@ impl Project {
             packs,
             loose,
             resources,
+            patch_root: None,
             source_order: SourceOrder::default(),
 
             checksum_policy: ChecksumPolicy::Strict,
@@ -313,6 +316,14 @@ impl Project {
 
     pub fn resources(&self) -> Option<&Path> {
         self.resources.as_deref()
+    }
+
+    pub fn patch_root(&self) -> Option<&Path> {
+        self.patch_root.as_deref()
+    }
+
+    pub fn set_patch_root(&mut self, root: Option<PathBuf>) {
+        self.patch_root = root;
     }
 
     pub fn entry(&self) -> DataEntry {
@@ -374,6 +385,14 @@ impl Project {
     }
 
     fn push_resources(&self, mount: &mut Mount) -> Result<(), Failure> {
+        if let Some(patch_root) = &self.patch_root {
+            let dir = patch_root.join("resources");
+            if dir.is_dir() && self.resources.as_deref() != Some(dir.as_path()) {
+                mount.push(Box::new(DirSource::open(&dir, CODEC).map_err(|d| {
+                    Failure::runtime(format!("failed to open {}: {d}", dir.display()))
+                })?));
+            }
+        }
         if let Some(dir) = &self.resources {
             mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
                 Failure::runtime(format!("failed to open {}: {d}", dir.display()))
@@ -684,6 +703,34 @@ mod tests {
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"cgsys/x.png"), b"resources");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn patch_root_resources_fallback_and_precedence() {
+        let root = temp_root("patch-root-game");
+        let patch = temp_root("patch-root-romfs");
+        write_pack(
+            &root.join("data.ypf"),
+            &[
+                (b"cg/ev/a.png".as_slice(), b"pack-a"),
+                (b"cg/ev/b.png", b"pack-b"),
+                (b"cg/ev/c.png", b"pack-c"),
+            ],
+        );
+        std::fs::create_dir_all(patch.join("resources/cg/ev")).unwrap();
+        std::fs::write(patch.join("resources/cg/ev/a.png"), b"romfs-a").unwrap();
+        std::fs::write(patch.join("resources/cg/ev/b.png"), b"romfs-b").unwrap();
+        std::fs::create_dir_all(root.join("resources/cg/ev")).unwrap();
+        std::fs::write(root.join("resources/cg/ev/b.png"), b"sd-b").unwrap();
+
+        let mut project = Project::discover(&root, None).unwrap();
+        project.set_patch_root(Some(patch.clone()));
+        let source = project.open_source().unwrap();
+        assert_eq!(lookup(source.as_ref(), b"cg/ev/a.png"), b"romfs-a");
+        assert_eq!(lookup(source.as_ref(), b"cg/ev/b.png"), b"sd-b");
+        assert_eq!(lookup(source.as_ref(), b"cg/ev/c.png"), b"pack-c");
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::remove_dir_all(&patch).ok();
     }
 
     #[test]

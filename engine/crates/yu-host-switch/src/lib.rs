@@ -122,14 +122,34 @@ pub fn create_engine_with_gpu(
     gpu_context: Option<yu_render::wgpu::GpuContext>,
     true_names: bool,
 ) -> Result<Engine, String> {
+    create_engine_with_gpu_and_patch(data_root, save_root, None, gpu_context, true_names)
+}
+
+pub fn create_engine_with_gpu_and_patch(
+    data_root: &Path,
+    save_root: &Path,
+    patch_root: Option<&Path>,
+    gpu_context: Option<yu_render::wgpu::GpuContext>,
+    true_names: bool,
+) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
-    let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    if let Some(patch_root) = patch_root {
+        project.set_patch_root(Some(patch_root.to_path_buf()));
+    }
     let localized_scripts = data_root.join("ysbin").is_dir();
-    let translation = data_root.join("translate.json");
+    let local_translation = data_root.join("translate.json");
+    let translation = if local_translation.is_file() {
+        Some(local_translation)
+    } else {
+        patch_root
+            .map(|root| root.join("translate.json"))
+            .filter(|path| path.is_file())
+    };
     let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
         "gbk"
-    } else if translation.is_file() {
+    } else if translation.is_some() {
         "tunnel"
     } else {
         "original"
@@ -163,7 +183,7 @@ pub fn create_engine_with_gpu(
         movie_backend: yu_rt::event::MovieBackend::Builtin,
         patch,
         script_key: Some([0x78, 0x1b, 0x73, 0x30]),
-        translate: translation.is_file().then_some(translation),
+        translate: translation,
         true_names,
         tuning,
         local_time: yu_engine::host_clock::local_now(),
@@ -178,10 +198,10 @@ pub fn run() -> Result<(), String> {
     system_save.migrate_legacy();
     let _system_save = system_save;
     let romfs = RomFs::mount();
-    let data_root = if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
-        SWITCH_ROMFS_DATA_ROOT
+    let (data_root, patch_root) = if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
+        (SWITCH_ROMFS_DATA_ROOT, None)
     } else {
-        SWITCH_DATA_ROOT
+        (SWITCH_DATA_ROOT, romfs.0.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)))
     };
     let mut display = sdl::Display::new(1024, 768)?;
     let context = gpu::context()?;
@@ -190,9 +210,10 @@ pub fn run() -> Result<(), String> {
     let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
         .map(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
         .unwrap_or(false);
-    let engine_result = create_engine_with_gpu(
+    let engine_result = create_engine_with_gpu_and_patch(
         Path::new(data_root),
         Path::new(SWITCH_SAVE_ROOT),
+        patch_root,
         Some(context),
         true_names,
     );
@@ -209,13 +230,6 @@ pub fn run() -> Result<(), String> {
         }
     }
 
-    let mut frame_budget_ms: Option<u64> = Some(12);
-    if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/frame_budget_ms.txt") {
-        if let Ok(value) = text.trim().parse::<u64>() {
-            frame_budget_ms = if value == 0 { None } else { Some(value) };
-        }
-    }
-    engine.set_frame_budget_ms(frame_budget_ms);
     let audio = audio::Audio::new()?;
     engine.attach_audio(Box::new(audio.clone()));
     let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);

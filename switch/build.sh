@@ -43,11 +43,28 @@ case "$BUNDLE" in
 esac
 
 ROMFS="$BUILD/romfs"
-mkdir -p "$ROMFS/licenses" "$ROMFS/shaders"
+mkdir -p "$ROMFS/licenses" "$ROMFS/shaders" "$ROMFS/game"
 cp "$ROOT/target/dksh/manifest.tsv" "$ROMFS/shaders/manifest.tsv"
 cp "$ROOT/target/dksh/"*.dksh "$ROMFS/shaders/"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
 cp -a "$ROOT/switch/assets/licenses/." "$ROMFS/licenses/"
+
+if [ -d "$ROOT/switch/assets/ysbin" ]; then
+  mkdir -p "$ROMFS/game/ysbin"
+  rsync -a "$ROOT/switch/assets/ysbin/" "$ROMFS/game/ysbin/"
+fi
+if [ -d "$ROOT/switch/assets/subtitles" ]; then
+  mkdir -p "$ROMFS/game/subtitles"
+  rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/subtitles/" "$ROMFS/game/subtitles/"
+fi
+if [ -d "$ROOT/switch/assets/resources" ]; then
+  mkdir -p "$ROMFS/game/resources"
+  rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/resources/" "$ROMFS/game/resources/"
+fi
+cargo run -q -p yu-translate --bin pack-translation -- \
+  --input "$ROOT/switch/assets/translate" \
+  --output "$ROMFS/game/translate.json"
+cp "$ROOT/switch/assets/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 
 set -- -k "$KEYSET" --nologo --keygeneration=1 \
   --titleid="$TITLE_ID" \
@@ -64,22 +81,6 @@ if [ "$BUNDLE" = 1 ]; then
   for name in yscfg.dat yssfs.dat; do
     if [ -f "$ROOT/game/$name" ]; then cp "$ROOT/game/$name" "$ROMFS/game/$name"; fi
   done
-  if [ -d "$ROOT/switch/assets/ysbin" ]; then
-    mkdir -p "$ROMFS/game/ysbin"
-    rsync -a "$ROOT/switch/assets/ysbin/" "$ROMFS/game/ysbin/"
-  fi
-  if [ -d "$ROOT/switch/assets/subtitles" ]; then
-    mkdir -p "$ROMFS/game/subtitles"
-    rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/subtitles/" "$ROMFS/game/subtitles/"
-  fi
-  if [ -d "$ROOT/switch/assets/resources" ]; then
-    mkdir -p "$ROMFS/game/resources"
-    rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/resources/" "$ROMFS/game/resources/"
-  fi
-  cargo run -q -p yu-translate --bin pack-translation -- \
-    --input "$ROOT/switch/assets/translate" \
-    --output "$ROMFS/game/translate.json"
-  cp "$ROOT/switch/assets/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 fi
 
 hacbrewpack "$@"

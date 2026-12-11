@@ -1734,10 +1734,6 @@ impl Vm {
         self.scheduler.set_pump_cap(cap);
     }
 
-    pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
-        self.scheduler.set_frame_budget_ms(budget);
-    }
-
     pub fn tick_at(&mut self, now_ms: u32, timeline: &InputTimeline) -> ChainReport {
         let next_frame = self.scheduler.frame().wrapping_add(1);
         self.input.advance(next_frame, timeline);

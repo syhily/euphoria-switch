@@ -154,8 +154,6 @@ pub struct ChainReport {
     pub tasks_stepped: u64,
     pub commands_pumped: u64,
 
-    pub budget_breaks: u64,
-
     pub errors: Vec<String>,
     pub main_finished: bool,
 
@@ -204,8 +202,6 @@ pub struct Scheduler {
     extra_frame: bool,
 
     pump_cap: Option<usize>,
-
-    frame_budget_ms: Option<u64>,
 }
 
 impl Default for Scheduler {
@@ -222,7 +218,6 @@ impl Scheduler {
             next_seq: 0,
             extra_frame: false,
             pump_cap: None,
-            frame_budget_ms: None,
         }
     }
 
@@ -241,15 +236,6 @@ impl Scheduler {
 
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.pump_cap = cap;
-    }
-
-    pub fn with_frame_budget_ms(mut self, budget: Option<u64>) -> Self {
-        self.frame_budget_ms = budget;
-        self
-    }
-
-    pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
-        self.frame_budget_ms = budget;
     }
 
     pub fn spawn(&mut self, seed: TaskSeed) -> usize {
@@ -319,14 +305,11 @@ impl Scheduler {
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
         let mut report = ChainReport::default();
 
-        let deadline = self
-            .frame_budget_ms
-            .map(|ms| std::time::Instant::now() + std::time::Duration::from_millis(ms));
         loop {
             self.extra_frame = false;
             self.frame = self.frame.wrapping_add(1);
             exec.begin_logical_frame(self.frame);
-            self.step_frame(exec, now_ms, &mut report, deadline);
+            self.step_frame(exec, now_ms, &mut report);
             exec.end_logical_frame(self.frame);
             report.logical_frames += 1;
 
@@ -351,20 +334,13 @@ impl Scheduler {
         report
     }
 
-    fn step_frame(
-        &mut self,
-        exec: &mut dyn TaskExecutor,
-        now_ms: u32,
-        report: &mut ChainReport,
-        deadline: Option<std::time::Instant>,
-    ) {
+    fn step_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32, report: &mut ChainReport) {
         let stamp = self.frame;
         let mut nodes = std::mem::take(&mut self.nodes);
 
         let end = nodes.len();
         let mut ctx = PumpCtx {
             cap: self.pump_cap,
-            deadline,
             extra: false,
             pending: Vec::new(),
             next_seq: self.next_seq,
@@ -465,8 +441,6 @@ fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
 
 struct PumpCtx {
     cap: Option<usize>,
-
-    deadline: Option<std::time::Instant>,
     extra: bool,
     pending: Vec<TaskNode>,
     next_seq: u64,
@@ -497,15 +471,6 @@ fn pump_node(
         if let Some(cap) = cap {
             if pumped >= cap {
                 break;
-            }
-        }
-
-        if pumped % 4096 == 0 {
-            if let Some(deadline) = ctx.deadline {
-                if std::time::Instant::now() >= deadline {
-                    report.budget_breaks = report.budget_breaks.saturating_add(1);
-                    break;
-                }
             }
         }
 
@@ -922,31 +887,6 @@ mod tests {
         let mut exec = MockExec::new().script("a", v);
         let r = s.tick_frame(&mut exec, 0);
         assert_eq!(r.commands_pumped, 5001);
-    }
-
-    #[test]
-    fn pump_stops_at_frame_budget_and_records_break() {
-        let mut s = Scheduler::new().with_frame_budget_ms(Some(0));
-        s.spawn(seed("a"));
-        let mut v = vec![StepOutcome::Continue; 5000];
-        v.push(StepOutcome::Yield);
-        let mut exec = MockExec::new().script("a", v.clone());
-        let r = s.tick_frame(&mut exec, 0);
-        assert_eq!(
-            r.commands_pumped, 0,
-            "a 0ms budget must break out before the first command"
-        );
-        assert!(r.budget_breaks >= 1, "budget break-outs must be counted");
-
-        assert_eq!(s.find_by_id("a").unwrap().pc, 0);
-        assert_eq!(s.live_tasks(), 1);
-
-        let mut s2 = Scheduler::new();
-        s2.spawn(seed("a"));
-        let mut exec2 = MockExec::new().script("a", v.clone());
-        let r2 = s2.tick_frame(&mut exec2, 0);
-        assert_eq!(r2.commands_pumped, 5001);
-        assert_eq!(r2.budget_breaks, 0);
     }
 
     #[test]

@@ -25,8 +25,6 @@ struct Options {
     strict_transitions: bool,
     true_names: bool,
     pump_cap: Option<usize>,
-
-    frame_budget_ms: Option<u64>,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
     fail_on: FailOn,
@@ -43,7 +41,6 @@ fn parse_args() -> Options {
         strict_transitions: false,
         true_names: false,
         pump_cap: None,
-        frame_budget_ms: None,
         baseline: None,
         save_baseline: None,
         fail_on: FailOn::Critical,
@@ -64,14 +61,6 @@ fn parse_args() -> Options {
                         .parse()
                         .expect("--pump-cap requires an integer"),
                 )
-            }
-            "--frame-budget-ms" => {
-                let value: u64 = args
-                    .next()
-                    .expect("--frame-budget-ms requires a millisecond count")
-                    .parse()
-                    .expect("--frame-budget-ms requires an integer");
-                opts.frame_budget_ms = if value == 0 { None } else { Some(value) };
             }
             "--scenario" => {
                 let value = args.next().expect("--scenario requires a name");
@@ -986,7 +975,6 @@ struct StepStats {
     max_render: f64,
     max_preload: f64,
     max_decode: f64,
-    budget_breaks: u64,
     sum_build: f64,
     sum_render: f64,
     sum_preload: f64,
@@ -1018,7 +1006,6 @@ impl StepStats {
             max_render: 0.0,
             max_preload: 0.0,
             max_decode: 0.0,
-            budget_breaks: 0,
             sum_build: 0.0,
             sum_render: 0.0,
             sum_preload: 0.0,
@@ -1052,7 +1039,6 @@ impl StepStats {
         self.sum_preload += preload_ms;
         self.underruns = self.underruns.saturating_add(u64::from(report.sound_underruns));
         self.slow_seeks = self.slow_seeks.saturating_add(u64::from(report.sound_slow_seeks));
-        self.budget_breaks = self.budget_breaks.saturating_add(u64::from(report.budget_breaks));
         self.end_frame = report.frame;
     }
 
@@ -1118,7 +1104,6 @@ impl StepStats {
             max_sound_decode_ms: self.max_decode,
             underruns: self.underruns,
             slow_seeks: self.slow_seeks,
-            budget_breaks: self.budget_breaks,
             glyph_misses: glyph1.misses.saturating_sub(glyph0.misses),
             glyph_insertions: glyph1.insertions.saturating_sub(glyph0.insertions),
             glyph_evictions: glyph1.evictions.saturating_sub(glyph0.evictions),
@@ -1163,7 +1148,6 @@ struct StepResult {
     max_sound_decode_ms: f64,
     underruns: u64,
     slow_seeks: u64,
-    budget_breaks: u64,
     glyph_misses: u64,
     glyph_insertions: u64,
     glyph_evictions: u64,
@@ -1567,7 +1551,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             evaluate_step(result, &finished, opts.strict_transitions);
             println!(
                 "  {:<18} n={:<5} p50={:>6.2} p90={:>7.2} p99={:>7.2} max={:>8.2} \
-                 cmd={:<7} maxcmd={:<7} ops={:<5} layers={:<5} vm={:<6.2} build={:<6.2} render={:<6.2} bb={} \
+                 cmd={:<7} maxcmd={:<7} ops={:<5} layers={:<5} vm={:<6.2} build={:<6.2} render={:<6.2} \
                  glyph=-{}/+{}(ev{},n{}) va={}",
                 finished.name,
                 finished.frames,
@@ -1582,7 +1566,6 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 finished.mean_vm_ms,
                 finished.mean_build_ms,
                 finished.mean_render_ms,
-                finished.budget_breaks,
                 finished.glyph_misses,
                 finished.glyph_insertions,
                 finished.glyph_evictions,
@@ -2073,7 +2056,6 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let mut engine =
         create_engine_with_gpu(root, &save_dir, None, opts.true_names).expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
-    engine.set_frame_budget_ms(opts.frame_budget_ms);
     let mut result = ScenarioResult::new(def.name);
     for def in &def.steps {
         run_action(&mut engine, def, &mut result, opts);
@@ -2188,7 +2170,6 @@ fn step_json(step: &StepResult) -> Json {
         ("max_sound_decode_ms", json_num(step.max_sound_decode_ms)),
         ("underruns", json_num(step.underruns as f64)),
         ("slow_seeks", json_num(step.slow_seeks as f64)),
-        ("budget_breaks", json_num(step.budget_breaks as f64)),
         ("glyph_misses", json_num(step.glyph_misses as f64)),
         ("glyph_insertions", json_num(step.glyph_insertions as f64)),
         ("glyph_evictions", json_num(step.glyph_evictions as f64)),

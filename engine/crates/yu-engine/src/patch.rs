@@ -1150,6 +1150,14 @@ fn read_any(project: &Project, key: &[u8], root_name: &str) -> Result<Option<Vec
             .map(Some)
             .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", path.display())));
     }
+    if let Some(patch_root) = project.patch_root() {
+        let fallback = patch_root.join(root_name);
+        if fallback.is_file() {
+            return std::fs::read(&fallback)
+                .map(Some)
+                .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", fallback.display())));
+        }
+    }
     Ok(None)
 }
 

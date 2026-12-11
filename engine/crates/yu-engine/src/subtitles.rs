@@ -70,7 +70,15 @@ impl SubtitleStore {
 
     #[must_use]
     pub fn discover(root: &Path) -> Option<Self> {
+        Self::discover_with_fallback(root, None)
+    }
+
+    #[must_use]
+    pub fn discover_with_fallback(root: &Path, fallback: Option<&Path>) -> Option<Self> {
         let mut candidates: Vec<PathBuf> = vec![root.join("subtitles")];
+        if let Some(fallback_root) = fallback {
+            candidates.push(fallback_root.join("subtitles"));
+        }
         if let Some(parent) = root.parent() {
             candidates.push(parent.join("switch").join("assets").join("subtitles"));
         }

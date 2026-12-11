@@ -48,8 +48,9 @@ docs/                   manuals and design notes
 5. **Game build** — `cargo build -p yu-host-switch --bin euphoria-switch --release` for the custom
    `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
 6. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
-   the precompiled shaders under `romfs:/shaders/`, and, when bundling, the game data and packed
-   `translate.json`.
+   the precompiled shaders under `romfs:/shaders/`, the localization assets (`resources/`,
+   `subtitles/`, packed `translate.json`, `sjis_ext.bin`) under `romfs:/game/`, and, when bundling
+   the game, `pac/` and `ys*.dat`.
 
 The runtime loads DKSH by SHA-256 of the generated GLSL; a missing entry is reported in
 `sdmc:/switch/euphoria/error.txt` rather than falling back to runtime compilation. See

@@ -16,7 +16,6 @@ behavior.
 | File | Effect |
 | --- | --- |
 | `pump_cap.txt` | Decimal VM-command cap per task per frame (e.g. `100000`). |
-| `frame_budget_ms.txt` | Frame budget in milliseconds; `0` disables the cap, default `12`. |
 | `true_names.txt` | `1` / `true` / `on` shows the true (right-segment) names on name plates and in the backlog; for replay and extras. Default off (official behavior). |
 
 ## Localization
