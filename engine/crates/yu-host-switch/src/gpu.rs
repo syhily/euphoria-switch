@@ -107,12 +107,16 @@ impl GpuPresenter {
             })
             .or_else(|| capabilities.formats.first().copied())
             .ok_or_else(|| "Switch surface has no supported formats".to_string())?;
-        let present_mode = if capabilities.present_modes.contains(&wgpu::PresentMode::Immediate) {
-            wgpu::PresentMode::Immediate
-        } else if capabilities.present_modes.contains(&wgpu::PresentMode::AutoNoVsync) {
-            wgpu::PresentMode::AutoNoVsync
-        } else {
+        let present_mode = if capabilities.present_modes.contains(&wgpu::PresentMode::Fifo) {
             wgpu::PresentMode::Fifo
+        } else if capabilities.present_modes.contains(&wgpu::PresentMode::AutoVsync) {
+            wgpu::PresentMode::AutoVsync
+        } else {
+            capabilities
+                .present_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::PresentMode::Fifo)
         };
         let (width, height) = NxWindow::size();
         let config = wgpu::SurfaceConfiguration {

@@ -288,6 +288,9 @@ impl CommandEncoder {
     }
 
     fn begin_timing(&mut self, label: hal::Label) {
+        if !super::PASS_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let start = self.timestamp();
         self.open_pass = Some((label.unwrap_or("unlabelled").into(), start));
     }

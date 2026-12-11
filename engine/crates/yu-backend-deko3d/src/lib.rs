@@ -113,24 +113,16 @@ pub(crate) mod stats {
         ticks as f64 / 19_200.0
     }
 
-    /// Every pipeline made, for the start's black hold (`StartHold`).
-    pub static PIPELINES_EVER: AtomicU64 = AtomicU64::new(0);
-
-    /// A pipeline made since `started`: its shaders translated and compiled, or read from the SD card's cache.
     pub fn pipeline(started: u64) {
         PIPELINES.fetch_add(1, Relaxed);
-        PIPELINES_EVER.fetch_add(1, Relaxed);
         PIPELINE_TICKS.fetch_add(ticks() - started, Relaxed);
     }
 
-    /// The overlay's reading (benilla-app's switch.rs): frames a second and GPU ms a frame, as f32 bits, every
-    /// `HUD_FRAMES` presents.
     static HUD_FPS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
     static HUD_GPU: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
     static HUD_STARTED: AtomicU64 = AtomicU64::new(0);
     const HUD_FRAMES: u64 = 15;
 
-    /// Frames a second and GPU ms a frame over the last few frames.
     pub fn frame_rate() -> (f32, f32) {
         (
             f32::from_bits(HUD_FPS.load(Relaxed)),
@@ -141,17 +133,24 @@ pub(crate) mod stats {
     pub fn present(shared: &super::Shared) {
         let now = ticks();
         let n = PRESENTS.fetch_add(1, Relaxed) + 1;
+        let timing_on = super::PASS_TIMING.load(Relaxed);
         if n % HUD_FRAMES == 0 {
             let span = now - HUD_STARTED.swap(now, Relaxed);
             if n > HUD_FRAMES {
-                let gpu = shared.timing.lock().take_hud_ticks() as f32 * 625.0 / 384.0 / 1e6 / HUD_FRAMES as f32;
+                let gpu = if timing_on {
+                    shared.timing.lock().take_hud_ticks() as f32 * 625.0 / 384.0 / 1e6 / HUD_FRAMES as f32
+                } else {
+                    0.0
+                };
                 HUD_FPS.store(((HUD_FRAMES as f64 * 1000.0 / ms(span)) as f32).to_bits(), Relaxed);
                 HUD_GPU.store(gpu.to_bits(), Relaxed);
             }
         }
         if n == 1 {
             STARTED.store(now, Relaxed);
-            shared.timing.lock().summary(1.0);
+            if timing_on {
+                shared.timing.lock().summary(1.0);
+            }
             log::info!(
                 "deko3d: first present: {} pipelines made in {:.0} ms, {} blocks made",
                 PIPELINES.swap(0, Relaxed),
@@ -178,7 +177,9 @@ pub(crate) mod stats {
             PIPELINES.swap(0, Relaxed),
             ms(PIPELINE_TICKS.swap(0, Relaxed)),
         );
-        log::info!("deko3d: {}", shared.timing.lock().summary(frames));
+        if timing_on {
+            log::info!("deko3d: {}", shared.timing.lock().summary(frames));
+        }
     }
 }
 
@@ -402,9 +403,6 @@ struct Swapchain {
     queue: DkQueue,
     format: wgt::TextureFormat,
     size: wgt::Extent3d,
-    /// The loading picture shown through the start's held frames, while they last.
-    picture: Option<StartPicture>,
-    /// The fence after the last presented frame's work ([`hal::Queue::present`]).
     last_frame: Option<Box<DkFence>>,
 }
 
@@ -474,84 +472,38 @@ pub(crate) struct PassTime {
 /// present wait on it, so the render thread stops at a frame boundary while the app holds it.
 static SCREEN: Mutex<()> = parking_lot::const_mutex(());
 
-/// The start's black hold: the first frames build their pipelines as they go, and their scene pops in piece by piece
-/// (a pipeline not ready yet draws nothing). Until no pipeline has been made for `QUIET_FRAMES` presents, or
-/// `MAX_TICKS` have passed, each frame is cleared to black before it is shown.
-struct StartHold {
-    done: bool,
-    first: u64,
-    pipelines: u64,
-    quiet: u32,
-    frames: u32,
-}
-
-static START_HOLD: Mutex<StartHold> = parking_lot::const_mutex(StartHold {
-    done: false,
-    first: 0,
-    pipelines: 0,
-    quiet: 0,
-    frames: 0,
-});
-
-impl StartHold {
-    const QUIET_FRAMES: u32 = 20;
-    /// 6 s of the 19.2 MHz counter.
-    const MAX_TICKS: u64 = 6 * 19_200_000;
-
-    /// Whether this present is still held black; counts it.
-    fn holding(&mut self) -> bool {
-        if self.done {
-            return false;
-        }
-        let now = stats::ticks();
-        let made = stats::PIPELINES_EVER.load(core::sync::atomic::Ordering::Relaxed);
-        if self.frames == 0 {
-            self.first = now;
-        }
-        self.frames += 1;
-        self.quiet = if made == self.pipelines { self.quiet + 1 } else { 0 };
-        self.pipelines = made;
-        if self.quiet >= Self::QUIET_FRAMES || now - self.first > Self::MAX_TICKS {
-            self.done = true;
-            log::info!(
-                "deko3d: the screen shows from frame {} ({:.0} ms after the first)",
-                self.frames,
-                stats::ms(now - self.first)
-            );
-            return false;
-        }
-        true
-    }
-}
-
-/// Whether frames reach the screen yet, past the start's black hold (benilla-app holds its env login until then).
 pub fn screen_shown() -> bool {
-    START_HOLD.lock().done
+    true
 }
 
-/// Frames a second and GPU ms a frame over the last few frames, for benilla-app's overlay.
 pub fn frame_rate() -> (f32, f32) {
     stats::frame_rate()
 }
 
-/// Holds every acquire and present until the guard drops (benilla-app's switch.rs, around the system keyboard).
 pub fn hold_screen() -> parking_lot::MutexGuard<'static, ()> {
     SCREEN.lock()
 }
 
-/// What starts a pipeline's label among the timed spans, to print pipelines apart from passes.
 pub(crate) const PIPELINE_MARK: &str = "@";
 
-/// Whether pipelines are timed too: `WOTLKNX_GPU_PIPELINES=1` (benilla.env). Off by default, since a report between
-/// draws can hold the GPU's pipeline up a little; the passes are always timed.
+pub(crate) static PASS_TIMING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 pub(crate) static PIPELINE_TIMING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
-fn pipeline_timing_asked() -> bool {
+fn env_flag(name: &core::ffi::CStr) -> bool {
     unsafe extern "C" {
         fn getenv(name: *const core::ffi::c_char) -> *const core::ffi::c_char;
     }
-    let value = unsafe { getenv(c"WOTLKNX_GPU_PIPELINES".as_ptr()) };
+    let value = unsafe { getenv(name.as_ptr()) };
     !value.is_null() && unsafe { core::ffi::CStr::from_ptr(value) }.to_bytes() == b"1"
+}
+
+fn pass_timing_asked() -> bool {
+    env_flag(c"WOTLKNX_GPU_TIMING") || pipeline_timing_asked()
+}
+
+fn pipeline_timing_asked() -> bool {
+    env_flag(c"WOTLKNX_GPU_PIPELINES")
 }
 
 /// Report slots: a frame's passes take two each, and they are read a frame or two later.
@@ -923,9 +875,6 @@ impl Surface {
                 dkQueueWaitIdle(c.queue);
                 dkSwapchainDestroy(c.dk);
                 dkMemBlockDestroy(c.memory);
-                if let Some(p) = c.picture {
-                    dkMemBlockDestroy(p.memory);
-                }
             }
         }
     }
@@ -968,38 +917,10 @@ unsafe fn run_once(shared: &Shared, record: impl FnOnce(DkCmdBuf)) {
     unsafe { dkMemBlockDestroy(memory) };
 }
 
-/// Fills swapchain images with the start's picture, or black without one: until the app's own frames are shown
-/// (`StartHold`), a present showed whatever the memory held, which was a white flash.
-unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d, picture: Option<&StartPicture>) {
+unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d) {
     unsafe {
         run_once(shared, |cmd| {
             let (width, height) = (extent.width, extent.height);
-            if let Some(p) = picture {
-                let mut from = core::mem::zeroed::<DkImageView>();
-                dkImageViewDefaults(&mut from, &*p.image);
-                let source = DkImageRect {
-                    x: 0,
-                    y: 0,
-                    z: 0,
-                    width: StartPicture::WIDTH,
-                    height: StartPicture::HEIGHT,
-                    depth: 1,
-                };
-                let whole = DkImageRect {
-                    x: 0,
-                    y: 0,
-                    z: 0,
-                    width,
-                    height,
-                    depth: 1,
-                };
-                for image in images {
-                    let mut to = core::mem::zeroed::<DkImageView>();
-                    dkImageViewDefaults(&mut to, image);
-                    dkCmdBufBlitImage(cmd, &from, &source, &to, &whole, 0, 0);
-                }
-                return;
-            }
             let mut write_all = core::mem::zeroed::<DkColorWriteState>();
             dkColorWriteStateDefaults(&mut write_all);
             dkCmdBufBindColorWriteState(cmd, &write_all);
@@ -1024,87 +945,6 @@ unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d,
     }
 }
 
-/// The loading picture benilla-horizon's screen.c shows at launch (`sdmc:/wotlk-nx/loading.rgba`, 1280×720 RGBA, made
-/// from the client's own loading screen art), kept on the screen through the start's held frames instead of black.
-#[derive(Debug)]
-struct StartPicture {
-    image: Box<DkImage>,
-    memory: DkMemBlock,
-}
-
-impl StartPicture {
-    const WIDTH: u32 = 1280;
-    const HEIGHT: u32 = 720;
-
-    /// Reads and uploads the picture; none without the file.
-    unsafe fn load(shared: &Shared, format: DkImageFormat) -> Option<Self> {
-        unsafe extern "C" {
-            fn fopen(path: *const core::ffi::c_char, mode: *const core::ffi::c_char) -> *mut c_void;
-            fn fread(to: *mut c_void, size: usize, count: usize, file: *mut c_void) -> usize;
-            fn fclose(file: *mut c_void) -> core::ffi::c_int;
-        }
-        let bytes = (Self::WIDTH * Self::HEIGHT * 4) as usize;
-        let plain = DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached;
-        let staging = unsafe {
-            mem_block(
-                shared.device,
-                align_up(bytes as u64, DK_MEMBLOCK_ALIGNMENT as u64) as u32,
-                plain,
-            )
-        }?;
-        let file = unsafe { fopen(c"sdmc:/wotlk-nx/loading.rgba".as_ptr(), c"rb".as_ptr()) };
-        let read = if file.is_null() {
-            0
-        } else {
-            let n = unsafe { fread(dkMemBlockGetCpuAddr(staging), 1, bytes, file) };
-            unsafe { fclose(file) };
-            n
-        };
-        if read != bytes {
-            unsafe { dkMemBlockDestroy(staging) };
-            return None;
-        }
-        let mut maker = unsafe { core::mem::zeroed::<DkImageLayoutMaker>() };
-        unsafe { dkImageLayoutMakerDefaults(&mut maker, shared.device) };
-        maker.flags = DkImageFlags_Usage2DEngine;
-        maker.format = format;
-        maker.dimensions = [Self::WIDTH, Self::HEIGHT, 1];
-        let mut layout = unsafe { core::mem::zeroed::<DkImageLayout>() };
-        unsafe { dkImageLayoutInitialize(&mut layout, &maker) };
-        let size = align_up(unsafe { dkImageLayoutGetSize(&layout) }, DK_MEMBLOCK_ALIGNMENT as u64) as u32;
-        let Some(memory) =
-            (unsafe { mem_block(shared.device, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) })
-        else {
-            unsafe { dkMemBlockDestroy(staging) };
-            return None;
-        };
-        let mut image = Box::new(unsafe { core::mem::zeroed::<DkImage>() });
-        unsafe { dkImageInitialize(&mut *image, &layout, memory, 0) };
-        unsafe {
-            run_once(shared, |cmd| {
-                let mut view = core::mem::zeroed::<DkImageView>();
-                dkImageViewDefaults(&mut view, &*image);
-                let from = DkCopyBuf {
-                    addr: dkMemBlockGetGpuAddr(staging),
-                    rowLength: 0,
-                    imageHeight: 0,
-                };
-                let rect = DkImageRect {
-                    x: 0,
-                    y: 0,
-                    z: 0,
-                    width: Self::WIDTH,
-                    height: Self::HEIGHT,
-                    depth: 1,
-                };
-                dkCmdBufCopyBufferToImage(cmd, &from, &view, &rect, 0);
-            });
-            dkMemBlockDestroy(staging);
-        }
-        Some(StartPicture { image, memory })
-    }
-}
-
 impl hal::Surface for Surface {
     type A = Api;
 
@@ -1115,11 +955,7 @@ impl hal::Surface for Surface {
 
         let mut maker = unsafe { core::mem::zeroed::<DkImageLayoutMaker>() };
         unsafe { dkImageLayoutMakerDefaults(&mut maker, dk) };
-        // The 2D engine blits the start's picture in (fill_start).
-        maker.flags = DkImageFlags_UsageRender
-            | DkImageFlags_UsagePresent
-            | DkImageFlags_HwCompression
-            | DkImageFlags_Usage2DEngine;
+        maker.flags = DkImageFlags_UsageRender | DkImageFlags_UsagePresent | DkImageFlags_HwCompression;
         maker.format = format;
         maker.dimensions = [config.extent.width, config.extent.height, 1];
         let mut layout = unsafe { core::mem::zeroed::<DkImageLayout>() };
@@ -1137,14 +973,7 @@ impl hal::Surface for Surface {
         for (i, image) in images.iter_mut().enumerate() {
             unsafe { dkImageInitialize(image, &layout, memory, (i as u64 * size) as u32) };
         }
-        let picture = if START_HOLD.lock().done {
-            None
-        } else {
-            unsafe { StartPicture::load(&device.shared, format) }
-        };
-        unsafe { fill_start(&device.shared, &images, config.extent, picture.as_ref()) };
-        // The launch's loading picture holds the window through a software framebuffer until here (benilla-horizon's
-        // screen.c, linked into every Switch binary of ours).
+        unsafe { fill_start(&device.shared, &images, config.extent) };
         unsafe extern "C" {
             fn wotlknx_release_start_screen();
         }
@@ -1172,7 +1001,6 @@ impl hal::Surface for Surface {
             queue: device.shared.queue,
             format: config.format,
             size: config.extent,
-            picture,
             last_frame: None,
         });
         Ok(())
@@ -1238,6 +1066,7 @@ impl hal::Adapter for Adapter {
         _limits: &wgt::Limits,
         _memory_hints: &wgt::MemoryHints,
     ) -> DeviceResult<hal::OpenDevice<Api>> {
+        PASS_TIMING.store(pass_timing_asked(), core::sync::atomic::Ordering::Relaxed);
         PIPELINE_TIMING.store(pipeline_timing_asked(), core::sync::atomic::Ordering::Relaxed);
         let mut dm = unsafe { core::mem::zeroed::<DkDeviceMaker>() };
         // Depth [0, 1] and an upper-left origin: WebGPU's conventions.
@@ -1463,18 +1292,9 @@ impl hal::Queue for Queue {
         let c = guard.as_mut().ok_or(hal::SurfaceError::Outdated)?;
         let slot = texture.slot.ok_or(hal::SurfaceError::Other("not a surface texture"))?;
         let screen = SCREEN.lock();
-        if START_HOLD.lock().holding() {
-            if let Some(image) = c.images.get(slot as usize) {
-                unsafe { fill_start(&c._shared, core::slice::from_ref(image), c.size, c.picture.as_ref()) };
-            }
-        }
         let mut q = c._shared.lock_queue();
         q.add(FLUSH_ENTRIES);
         unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
-        // One frame in flight: this frame's work gets a fence, and the render thread waits for the frame before it to
-        // finish on the GPU. Nothing limited how far ahead the CPU ran (three swapchain images, and deko3d's command
-        // memory blocking a submission only once full), so where the GPU is the limit (the character screen, 21 ms of
-        // GPU a frame) frames queued up: an input showed several frames late, and the wait landed inside a submission.
         q.add(FLUSH_ENTRIES);
         let mut done = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
         unsafe { dkQueueSignalFence(c.queue, &mut *done, true) };
@@ -1486,7 +1306,9 @@ impl hal::Queue for Queue {
             unsafe { dkFenceWait(&mut *before, -1) };
             stats::FRAME_WAIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
         }
-        c._shared.timing.lock().collect();
+        if PASS_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
+            c._shared.timing.lock().collect();
+        }
         stats::present(&c._shared);
         Ok(())
     }
