@@ -19,11 +19,11 @@
 {"codec": "cp932", "key": "word:s381:pc58", "line": 13, "pc": 58, "script_id": 381, "source": "word", "translation": "……有点吃惊。", "unit": 18}
 {"codec": "cp932", "key": "word:s381:pc60", "line": 14, "pc": 60, "script_id": 381, "source": "word", "translation": "莳羽……明明那么害怕合欢，", "unit": 19}
 {"codec": "cp932", "key": "word:s381:pc62", "line": 14, "pc": 62, "script_id": 381, "source": "word", "translation": "到底是怎么回事？", "unit": 20}
-{"codec": "cp932", "key": "word:s381:pc64", "line": 15, "pc": 64, "script_id": 381, "source": "word", "translation": "昨晚在VIP室，发生了让莳羽亲近合欢的契机吗？", "unit": 21}
+{"codec": "cp932", "key": "word:s381:pc64", "line": 15, "pc": 64, "script_id": 381, "source": "word", "translation": "昨晚在 VIP 室，发生了让莳羽亲近合欢的契机吗？", "unit": 21}
 {"codec": "cp932", "key": "word:s381:pc80", "line": 16, "pc": 80, "script_id": 381, "source": "word", "translation": "叶：“小惠。”", "unit": 22}
 {"codec": "cp932", "key": "word:s381:pc82", "line": 17, "pc": 82, "script_id": 381, "source": "word", "translation": "惠辅：“那两个人啊……什么时候变得那么要好了？”", "unit": 23}
-{"codec": "cp932", "key": "word:s381:pc88", "line": 18, "pc": 88, "script_id": 381, "source": "word", "translation": "叶：“好像在VIP室里受到了非常热心的照顾。”", "unit": 24}
-{"codec": "cp932", "key": "word:s381:pc90", "line": 19, "pc": 90, "script_id": 381, "source": "word", "translation": "惠辅：“哦……在VIP室里……”", "unit": 25}
+{"codec": "cp932", "key": "word:s381:pc88", "line": 18, "pc": 88, "script_id": 381, "source": "word", "translation": "叶：“好像在 VIP 室里受到了非常热心的照顾。”", "unit": 24}
+{"codec": "cp932", "key": "word:s381:pc90", "line": 19, "pc": 90, "script_id": 381, "source": "word", "translation": "惠辅：“哦……在 VIP 室里……”", "unit": 25}
 {"codec": "cp932", "key": "word:s381:pc92", "line": 20, "pc": 92, "script_id": 381, "source": "word", "translation": "那个老是捉弄莳羽的合欢？", "unit": 26}
 {"codec": "cp932", "key": "word:s381:pc94", "line": 20, "pc": 94, "script_id": 381, "source": "word", "translation": "对莳羽热心？到底是哪门子的心血来潮。", "unit": 27}
 {"codec": "cp932", "key": "word:s381:pc100", "line": 21, "pc": 100, "script_id": 381, "source": "word", "translation": "叶：“真是的，两个人已经完全要好起来了。", "unit": 28}
@@ -54,7 +54,7 @@
 {"codec": "cp932", "key": "word:s381:pc192", "line": 42, "pc": 192, "script_id": 381, "source": "word", "translation": "合欢向前迈出一步。", "unit": 53}
 {"codec": "cp932", "key": "word:s381:pc210", "line": 43, "pc": 210, "script_id": 381, "source": "word", "translation": "合欢：“都到这一步了，何必还做这种触主办方霉头的事呢？坦白讲，我不明白收集证据有什么意义，也感受不到任何好处。”", "unit": 54}
 {"codec": "cp932", "key": "word:s381:pc213", "line": 44, "pc": 213, "script_id": 381, "source": "word", "translation": "菜月：“现在也许是这样。可是呢，我想等出去以后，要整理心绪，这一定会派上用场的。”", "unit": 55}
-{"codec": "cp932", "key": "word:s381:pc219", "line": 45, "pc": 219, "script_id": 381, "source": "word", "translation": "合欢：“哈？外面？您这是在担心PTSD吗？”", "unit": 56}
+{"codec": "cp932", "key": "word:s381:pc219", "line": 45, "pc": 219, "script_id": 381, "source": "word", "translation": "合欢：“哈？外面？您这是在担心 PTSD 吗？”", "unit": 56}
 {"codec": "cp932", "key": "word:s381:pc225", "line": 46, "pc": 225, "script_id": 381, "source": "word", "translation": "菜月：“……难道关心一下也不行吗？”", "unit": 57}
 {"codec": "cp932", "key": "word:s381:pc231", "line": 47, "pc": 231, "script_id": 381, "source": "word", "translation": "合欢：“聚集在这里的各位，看起来可没那么脆弱哦。”", "unit": 58}
 {"codec": "cp932", "key": "word:s381:pc237", "line": 48, "pc": 237, "script_id": 381, "source": "word", "translation": "菜月：“现在大家都绷着神经，可是呢……”", "unit": 59}

@@ -48,10 +48,10 @@
 {"codec": "cp932", "key": "word:s526:pc119", "line": 43, "pc": 119, "script_id": 526, "source": "word", "translation": "我注意到主监视器亮着。", "unit": 47}
 {"codec": "cp932", "key": "word:s526:pc121", "line": 44, "pc": 121, "script_id": 526, "source": "word", "translation": "画面不时掠过沙暴般的杂讯。随着它，扬声器里响起声音。是嘈杂？喧闹？不，不对。", "unit": 48}
 {"codec": "cp932", "key": "word:s526:pc123", "line": 45, "pc": 123, "script_id": 526, "source": "word", "translation": "这是——惨叫！", "unit": 49}
-{"codec": "cp932", "key": "word:s526:pc132", "line": 46, "pc": 132, "script_id": 526, "source": "word", "translation": "女生A：“不、不要啊……唔咕……救……呃咕……！！！”", "unit": 50}
-{"codec": "cp932", "key": "word:s526:pc136", "line": 47, "pc": 136, "script_id": 526, "source": "word", "translation": "女生B：“受不了……饶了我吧……啊呜呜……嘶咕……好难受……好难受呀……！”", "unit": 51}
-{"codec": "cp932", "key": "word:s526:pc140", "line": 48, "pc": 140, "script_id": 526, "source": "word", "translation": "女生C：“咕噗！嗯咕！呕咦！呕、呕咕！呜咕！咦咕！嗯咕！呕咕唔！！”", "unit": 52}
-{"codec": "cp932", "key": "word:s526:pc144", "line": 49, "pc": 144, "script_id": 526, "source": "word", "translation": "女生D：“咿咿呜咕……咿呜呜……呃咕！嗯呜呜……哈、哈啊……咕嗯……哈啊……救命……救……我……”", "unit": 53}
+{"codec": "cp932", "key": "word:s526:pc132", "line": 46, "pc": 132, "script_id": 526, "source": "word", "translation": "女生 A：“不、不要啊……唔咕……救……呃咕……！！！”", "unit": 50}
+{"codec": "cp932", "key": "word:s526:pc136", "line": 47, "pc": 136, "script_id": 526, "source": "word", "translation": "女生 B：“受不了……饶了我吧……啊呜呜……嘶咕……好难受……好难受呀……！”", "unit": 51}
+{"codec": "cp932", "key": "word:s526:pc140", "line": 48, "pc": 140, "script_id": 526, "source": "word", "translation": "女生 C：“咕噗！嗯咕！呕咦！呕、呕咕！呜咕！咦咕！嗯咕！呕咕唔！！”", "unit": 52}
+{"codec": "cp932", "key": "word:s526:pc144", "line": 49, "pc": 144, "script_id": 526, "source": "word", "translation": "女生 D：“咿咿呜咕……咿呜呜……呃咕！嗯呜呜……哈、哈啊……咕嗯……哈啊……救命……救……我……”", "unit": 53}
 {"codec": "cp932", "key": "word:s526:pc148", "line": 50, "pc": 148, "script_id": 526, "source": "word", "translation": "这是怎么回事……", "unit": 54}
 {"codec": "cp932", "key": "word:s526:pc150", "line": 51, "pc": 150, "script_id": 526, "source": "word", "translation": "为什么……会这样……那是，学园……是操场……", "unit": 55}
 {"codec": "cp932", "key": "word:s526:pc152", "line": 52, "pc": 152, "script_id": 526, "source": "word", "translation": "见过的制服……听过的声音……惨叫……", "unit": 56}

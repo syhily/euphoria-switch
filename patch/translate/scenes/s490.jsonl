@@ -18,9 +18,9 @@
 {"codec": "cp932", "key": "word:s490:pc50", "line": 18, "pc": 50, "script_id": 490, "source": "word", "translation": "明明一脸若无其事，为什么能做出这种事？", "unit": 17}
 {"codec": "cp932", "key": "word:s490:pc52", "line": 19, "pc": 52, "script_id": 490, "source": "word", "translation": "还有，为什么周围这帮家伙能这么若无其事地", "unit": 18}
 {"codec": "cp932", "key": "word:s490:pc54", "line": 19, "pc": 54, "script_id": 490, "source": "word", "translation": "站在一旁？！", "unit": 19}
-{"codec": "cp932", "key": "word:s490:pc56", "line": 20, "pc": 56, "script_id": 490, "source": "word", "translation": "男生A：“应许之神、真实之神、净化之神啊……”", "unit": 20}
-{"codec": "cp932", "key": "word:s490:pc58", "line": 21, "pc": 58, "script_id": 490, "source": "word", "translation": "男生B：“圆满无缺者啊……”", "unit": 21}
-{"codec": "cp932", "key": "word:s490:pc60", "line": 22, "pc": 60, "script_id": 490, "source": "word", "translation": "男生C：“愿我等的肉与魂，比地上一切污秽更为洁净，", "unit": 22}
+{"codec": "cp932", "key": "word:s490:pc56", "line": 20, "pc": 56, "script_id": 490, "source": "word", "translation": "男生 A：“应许之神、真实之神、净化之神啊……”", "unit": 20}
+{"codec": "cp932", "key": "word:s490:pc58", "line": 21, "pc": 58, "script_id": 490, "source": "word", "translation": "男生 B：“圆满无缺者啊……”", "unit": 21}
+{"codec": "cp932", "key": "word:s490:pc60", "line": 22, "pc": 60, "script_id": 490, "source": "word", "translation": "男生 C：“愿我等的肉与魂，比地上一切污秽更为洁净，", "unit": 22}
 {"codec": "cp932", "key": "word:s490:pc62", "line": 22, "pc": 62, "script_id": 490, "source": "word", "translation": "引领我等前往应许之地……！”", "unit": 23}
 {"codec": "cp932", "key": "word:s490:pc64", "line": 23, "pc": 64, "script_id": 490, "source": "word", "translation": "一个个全都不对劲。", "unit": 24}
 {"codec": "cp932", "key": "word:s490:pc66", "line": 24, "pc": 66, "script_id": 490, "source": "word", "translation": "只能认为他们疯了。", "unit": 25}
@@ -58,8 +58,8 @@
 {"codec": "cp932", "key": "word:s490:pc185", "line": 54, "pc": 185, "script_id": 490, "source": "word", "translation": "对此，凛音点了点头。", "unit": 57}
 {"codec": "cp932", "key": "word:s490:pc188", "line": 55, "pc": 188, "script_id": 490, "source": "word", "translation": "凛音：“她认罪了。她迈出了重大的一步。”", "unit": 58}
 {"codec": "cp932", "key": "word:s490:pc190", "line": 56, "pc": 190, "script_id": 490, "source": "word", "translation": "学生们：“哦哦哦哦哦哦哦哦哦哦哦！！”", "unit": 59}
-{"codec": "cp932", "key": "word:s490:pc192", "line": 57, "pc": 192, "script_id": 490, "source": "word", "translation": "男生A：“那个真中合欢认罪了……！！”", "unit": 60}
-{"codec": "cp932", "key": "word:s490:pc194", "line": 58, "pc": 194, "script_id": 490, "source": "word", "translation": "男生B：“果然，白夜大人的教诲是绝对的……！”", "unit": 61}
+{"codec": "cp932", "key": "word:s490:pc192", "line": 57, "pc": 192, "script_id": 490, "source": "word", "translation": "男生 A：“那个真中合欢认罪了……！！”", "unit": 60}
+{"codec": "cp932", "key": "word:s490:pc194", "line": 58, "pc": 194, "script_id": 490, "source": "word", "translation": "男生 B：“果然，白夜大人的教诲是绝对的……！”", "unit": 61}
 {"codec": "cp932", "key": "word:s490:pc196", "line": 59, "pc": 196, "script_id": 490, "source": "word", "translation": "不对。跟教诲没关系。不管是谁，被拷问到那个地步，就算清白也会认罪！！", "unit": 62}
 {"codec": "cp932", "key": "word:s490:pc198", "line": 60, "pc": 198, "script_id": 490, "source": "word", "translation": "为什么就不明白这一点！！", "unit": 63}
 {"codec": "cp932", "key": "word:s490:pc201", "line": 61, "pc": 201, "script_id": 490, "source": "word", "translation": "凛音：“那么……遵从母亲的‘教诲’，举行净化仪式。”", "unit": 64}
@@ -70,8 +70,8 @@
 {"codec": "cp932", "key": "word:s490:pc215", "line": 66, "pc": 215, "script_id": 490, "source": "word", "translation": "凛音：“……这个不能答应。他有必要看清一切。”", "unit": 69}
 {"codec": "cp932", "key": "word:s490:pc219", "line": 67, "pc": 219, "script_id": 490, "source": "word", "translation": "合欢：“唔……”", "unit": 70}
 {"codec": "cp932", "key": "word:s490:pc222", "line": 68, "pc": 222, "script_id": 490, "source": "word", "translation": "凛音：“来吧，我的信徒们。把她的罪净化掉吧。”", "unit": 71}
-{"codec": "cp932", "key": "word:s490:pc224", "line": 69, "pc": 224, "script_id": 490, "source": "word", "translation": "男生A：“罪孽……”", "unit": 72}
-{"codec": "cp932", "key": "word:s490:pc226", "line": 70, "pc": 226, "script_id": 490, "source": "word", "translation": "男生B：“祓除这个女人的罪孽……”", "unit": 73}
+{"codec": "cp932", "key": "word:s490:pc224", "line": 69, "pc": 224, "script_id": 490, "source": "word", "translation": "男生 A：“罪孽……”", "unit": 72}
+{"codec": "cp932", "key": "word:s490:pc226", "line": 70, "pc": 226, "script_id": 490, "source": "word", "translation": "男生 B：“祓除这个女人的罪孽……”", "unit": 73}
 {"codec": "cp932", "key": "word:s490:pc228", "line": 71, "pc": 228, "script_id": 490, "source": "word", "translation": "好几个男人朝合欢逼近。", "unit": 74}
 {"codec": "cp932", "key": "word:s490:pc230", "line": 72, "pc": 230, "script_id": 490, "source": "word", "translation": "惠辅：“喂、喂……”", "unit": 75}
 {"codec": "cp932", "key": "word:s490:pc232", "line": 73, "pc": 232, "script_id": 490, "source": "word", "translation": "不用想也知道他们打算做什么。", "unit": 76}
@@ -87,16 +87,16 @@
 {"codec": "cp932", "key": "word:s490:pc256", "line": 83, "pc": 256, "script_id": 490, "source": "word", "translation": "凛音：“耐忍礼（END）……开始。”", "unit": 86}
 {"codec": "cp932", "key": "word:s490:pc271", "line": 84, "pc": 271, "script_id": 490, "source": "word", "translation": "噗滋！咕啾噜……噗滋噗滋噗滋……！", "unit": 87}
 {"codec": "cp932", "key": "word:s490:pc274", "line": 85, "pc": 274, "script_id": 490, "source": "word", "translation": "合欢：“呜、咕呜呜呜唔！！呜噗咕……嗯咕嗯咕哦……唔噗呜呜呜噗呜……呼呼咕呜呜呜呜……呜咕呜！”", "unit": 88}
-{"codec": "cp932", "key": "word:s490:pc276", "line": 86, "pc": 276, "script_id": 490, "source": "word", "translation": "男生A：“这是惩罚。”", "unit": 89}
-{"codec": "cp932", "key": "word:s490:pc278", "line": 87, "pc": 278, "script_id": 490, "source": "word", "translation": "男生B：“唯有领受惩罚，你的罪才能得到净化。”", "unit": 90}
-{"codec": "cp932", "key": "word:s490:pc280", "line": 88, "pc": 280, "script_id": 490, "source": "word", "translation": "男生A：“高兴吧。为罪孽得到净化而高兴……”", "unit": 91}
-{"codec": "cp932", "key": "word:s490:pc282", "line": 89, "pc": 282, "script_id": 490, "source": "word", "translation": "男生B：“为得到能去应许之地的资格而高兴吧。”", "unit": 92}
+{"codec": "cp932", "key": "word:s490:pc276", "line": 86, "pc": 276, "script_id": 490, "source": "word", "translation": "男生 A：“这是惩罚。”", "unit": 89}
+{"codec": "cp932", "key": "word:s490:pc278", "line": 87, "pc": 278, "script_id": 490, "source": "word", "translation": "男生 B：“唯有领受惩罚，你的罪才能得到净化。”", "unit": 90}
+{"codec": "cp932", "key": "word:s490:pc280", "line": 88, "pc": 280, "script_id": 490, "source": "word", "translation": "男生 A：“高兴吧。为罪孽得到净化而高兴……”", "unit": 91}
+{"codec": "cp932", "key": "word:s490:pc282", "line": 89, "pc": 282, "script_id": 490, "source": "word", "translation": "男生 B：“为得到能去应许之地的资格而高兴吧。”", "unit": 92}
 {"codec": "cp932", "key": "word:s490:pc284", "line": 90, "pc": 284, "script_id": 490, "source": "word", "translation": "男人们扑了上来，把阴茎一根根插进合欢的体内。", "unit": 93}
 {"codec": "cp932", "key": "word:s490:pc286", "line": 91, "pc": 286, "script_id": 490, "source": "word", "translation": "看样子这帮家伙完全不明白自己干的是什么。", "unit": 94}
 {"codec": "cp932", "key": "word:s490:pc290", "line": 92, "pc": 290, "script_id": 490, "source": "word", "translation": "合欢：“疼、好疼、疼……嗯噗呜、好痛！！”", "unit": 95}
-{"codec": "cp932", "key": "word:s490:pc292", "line": 93, "pc": 292, "script_id": 490, "source": "word", "translation": "男生A：“嗯？出血了。”", "unit": 96}
-{"codec": "cp932", "key": "word:s490:pc294", "line": 94, "pc": 294, "script_id": 490, "source": "word", "translation": "男生B：“说什么？之前还一副不可一世的样子，居然是个处女？”", "unit": 97}
-{"codec": "cp932", "key": "word:s490:pc296", "line": 95, "pc": 296, "script_id": 490, "source": "word", "translation": "男生A：“这家伙，连男人都没碰过，还瞧不起我们、想支配我们吗？”", "unit": 98}
+{"codec": "cp932", "key": "word:s490:pc292", "line": 93, "pc": 292, "script_id": 490, "source": "word", "translation": "男生 A：“嗯？出血了。”", "unit": 96}
+{"codec": "cp932", "key": "word:s490:pc294", "line": 94, "pc": 294, "script_id": 490, "source": "word", "translation": "男生 B：“说什么？之前还一副不可一世的样子，居然是个处女？”", "unit": 97}
+{"codec": "cp932", "key": "word:s490:pc296", "line": 95, "pc": 296, "script_id": 490, "source": "word", "translation": "男生 A：“这家伙，连男人都没碰过，还瞧不起我们、想支配我们吗？”", "unit": 98}
 {"codec": "cp932", "key": "word:s490:pc298", "line": 96, "pc": 298, "script_id": 490, "source": "word", "translation": "一边嘲笑着合欢，男人们脸上却浮现出近似愤怒的表情。", "unit": 99}
 {"codec": "cp932", "key": "word:s490:pc300", "line": 97, "pc": 300, "script_id": 490, "source": "word", "translation": "正因为彻底瞧不起合欢，一股说不清的怒火似乎反而涌了上来。", "unit": 100}
 {"codec": "cp932", "key": "word:s490:pc305", "line": 98, "pc": 305, "script_id": 490, "source": "word", "translation": "嘎吱！！噗滋！！滋啾！！噗滋呜！", "unit": 101}
@@ -110,9 +110,9 @@
 {"codec": "cp932", "key": "word:s490:pc325", "line": 105, "pc": 325, "script_id": 490, "source": "word", "translation": "阴道内被肉棒阵阵捣弄，合欢痛得放声惨叫。", "unit": 109}
 {"codec": "cp932", "key": "word:s490:pc327", "line": 106, "pc": 327, "script_id": 490, "source": "word", "translation": "平日里的从容连一丝影子都没有。", "unit": 110}
 {"codec": "cp932", "key": "word:s490:pc329", "line": 107, "pc": 329, "script_id": 490, "source": "word", "translation": "她忍着痛流着泪，全身细细地颤抖着。", "unit": 111}
-{"codec": "cp932", "key": "word:s490:pc331", "line": 108, "pc": 331, "script_id": 490, "source": "word", "translation": "男生A：“来，叫啊。再大声叫啊。”", "unit": 112}
+{"codec": "cp932", "key": "word:s490:pc331", "line": 108, "pc": 331, "script_id": 490, "source": "word", "translation": "男生 A：“来，叫啊。再大声叫啊。”", "unit": 112}
 {"codec": "cp932", "key": "word:s490:pc334", "line": 109, "pc": 334, "script_id": 490, "source": "word", "translation": "合欢：“哦哦咕哦哦哦哦哦哦！哦噗嗯咕哦哦！！哦哦哦咕哦哦哦……呜噗呜哦咕哦！！！”", "unit": 113}
-{"codec": "cp932", "key": "word:s490:pc336", "line": 110, "pc": 336, "script_id": 490, "source": "word", "translation": "男生B：“快后悔吧，后悔是自己不好。”", "unit": 114}
+{"codec": "cp932", "key": "word:s490:pc336", "line": 110, "pc": 336, "script_id": 490, "source": "word", "translation": "男生 B：“快后悔吧，后悔是自己不好。”", "unit": 114}
 {"codec": "cp932", "key": "word:s490:pc340", "line": 111, "pc": 340, "script_id": 490, "source": "word", "translation": "合欢：“嗯、咿？！！疼、嘎啊啊唔！！”", "unit": 115}
 {"codec": "cp932", "key": "word:s490:pc342", "line": 112, "pc": 342, "script_id": 490, "source": "word", "translation": "男人的手揉上合欢的胸，她发出了仿佛被绞榨出来般的惨叫。", "unit": 116}
 {"codec": "cp932", "key": "word:s490:pc344", "line": 113, "pc": 344, "script_id": 490, "source": "word", "translation": "怎么可能有什么快感。", "unit": 117}
@@ -126,23 +126,23 @@
 {"codec": "cp932", "key": "word:s490:pc361", "line": 121, "pc": 361, "script_id": 490, "source": "word", "translation": "可即便如此，男人们的脸上却挂着笑。", "unit": 125}
 {"codec": "cp932", "key": "word:s490:pc363", "line": 122, "pc": 363, "script_id": 490, "source": "word", "translation": "他们兴致勃勃地侵犯着合欢。", "unit": 126}
 {"codec": "cp932", "key": "word:s490:pc366", "line": 123, "pc": 366, "script_id": 490, "source": "word", "translation": "合欢：“唔噗呜呜……哦哦咕哦哦呼咕哦！！呜呜咕哦哦……哦哦噗哦哦咕哦咕哦咕哦哦！！”", "unit": 127}
-{"codec": "cp932", "key": "word:s490:pc368", "line": 124, "pc": 368, "script_id": 490, "source": "word", "translation": "男生A：“哦哦，小穴收紧的劲儿真不错。不愧是处女小穴。”", "unit": 128}
-{"codec": "cp932", "key": "word:s490:pc370", "line": 125, "pc": 370, "script_id": 490, "source": "word", "translation": "男生B：“嘴上功夫真够烂的。光含着不动。”", "unit": 129}
-{"codec": "cp932", "key": "word:s490:pc372", "line": 126, "pc": 372, "script_id": 490, "source": "word", "translation": "男生B：“不肯好好吮的话，我就从这边一个劲儿地往里干了。”", "unit": 130}
+{"codec": "cp932", "key": "word:s490:pc368", "line": 124, "pc": 368, "script_id": 490, "source": "word", "translation": "男生 A：“哦哦，小穴收紧的劲儿真不错。不愧是处女小穴。”", "unit": 128}
+{"codec": "cp932", "key": "word:s490:pc370", "line": 125, "pc": 370, "script_id": 490, "source": "word", "translation": "男生 B：“嘴上功夫真够烂的。光含着不动。”", "unit": 129}
+{"codec": "cp932", "key": "word:s490:pc372", "line": 126, "pc": 372, "script_id": 490, "source": "word", "translation": "男生 B：“不肯好好吮的话，我就从这边一个劲儿地往里干了。”", "unit": 130}
 {"codec": "cp932", "key": "word:s490:pc376", "line": 127, "pc": 376, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕唔哦？！咕、咕噗……哦、咕、咕唔哦哦哦！！！哦唔哦哦咕哦！！哦哦咕呜呜嗯咕呜！”", "unit": 131}
 {"codec": "cp932", "key": "word:s490:pc378", "line": 128, "pc": 378, "script_id": 490, "source": "word", "translation": "侵犯合欢嘴巴的男人，把肉棒整根捅了进去。", "unit": 132}
 {"codec": "cp932", "key": "word:s490:pc380", "line": 129, "pc": 380, "script_id": 490, "source": "word", "translation": "那样干的话，龟头肯定已经把喉咙堵死了。", "unit": 133}
 {"codec": "cp932", "key": "word:s490:pc382", "line": 130, "pc": 382, "script_id": 490, "source": "word", "translation": "明明不可能不明白这一点，男人脸上浮现的却依然是不变的笑容。", "unit": 134}
-{"codec": "cp932", "key": "word:s490:pc384", "line": 131, "pc": 384, "script_id": 490, "source": "word", "translation": "男生A：“哈哈哈！”", "unit": 135}
-{"codec": "cp932", "key": "word:s490:pc386", "line": 132, "pc": 386, "script_id": 490, "source": "word", "translation": "男生B：“哈哈哈哈哈哈哈！！”", "unit": 136}
+{"codec": "cp932", "key": "word:s490:pc384", "line": 131, "pc": 384, "script_id": 490, "source": "word", "translation": "男生 A：“哈哈哈！”", "unit": 135}
+{"codec": "cp932", "key": "word:s490:pc386", "line": 132, "pc": 386, "script_id": 490, "source": "word", "translation": "男生 B：“哈哈哈哈哈哈哈！！”", "unit": 136}
 {"codec": "cp932", "key": "word:s490:pc389", "line": 133, "pc": 389, "script_id": 490, "source": "word", "translation": "合欢：“咯噗、呜、呜……咕、诶诶诶唔！！呜呜咕呜！！呜咯哦咕哦哦咕哦咕哦哦哦！！！”", "unit": 137}
 {"codec": "cp932", "key": "word:s490:pc391", "line": 134, "pc": 391, "script_id": 490, "source": "word", "translation": "合欢的身体被剧烈地摇晃。", "unit": 138}
 {"codec": "cp932", "key": "word:s490:pc393", "line": 135, "pc": 393, "script_id": 490, "source": "word", "translation": "已经完全乱来了。", "unit": 139}
 {"codec": "cp932", "key": "word:s490:pc395", "line": 136, "pc": 395, "script_id": 490, "source": "word", "translation": "根本没考虑过对方也是人。", "unit": 140}
 {"codec": "cp932", "key": "word:s490:pc397", "line": 137, "pc": 397, "script_id": 490, "source": "word", "translation": "男人们挺动着勃起的肉棒，就这样让自己的情欲愈发高涨。", "unit": 141}
 {"codec": "cp932", "key": "word:s490:pc401", "line": 138, "pc": 401, "script_id": 490, "source": "word", "translation": "合欢：“咯呜、呜……嗯、咕噗、哦、嗯、嗯、嗯嗯嗯！嗯咕咕哦哦哦！哦哦咕哦哦嗯咕呜呜咕噗呜！”", "unit": 142}
-{"codec": "cp932", "key": "word:s490:pc403", "line": 139, "pc": 403, "script_id": 490, "source": "word", "translation": "男生A：“呃、我要射了。”", "unit": 143}
-{"codec": "cp932", "key": "word:s490:pc405", "line": 140, "pc": 405, "script_id": 490, "source": "word", "translation": "男生B：“别吐出来。全都给我喝下去。”", "unit": 144}
+{"codec": "cp932", "key": "word:s490:pc403", "line": 139, "pc": 403, "script_id": 490, "source": "word", "translation": "男生 A：“呃、我要射了。”", "unit": 143}
+{"codec": "cp932", "key": "word:s490:pc405", "line": 140, "pc": 405, "script_id": 490, "source": "word", "translation": "男生 B：“别吐出来。全都给我喝下去。”", "unit": 144}
 {"codec": "cp932", "key": "word:s490:pc409", "line": 141, "pc": 409, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕、嗯呜、呜、咕、咕、咕咕呜！！嗯咕呼咕呜呜呜！！呜咕呜咕呜噗呜噗呜呜！！！”", "unit": 145}
 {"codec": "cp932", "key": "word:s490:pc412", "line": 142, "pc": 412, "script_id": 490, "source": "word", "translation": "合欢：“呜咕呜噗呜呜咕呜！！呜呜咕呜呜噗咕呜！呜呜咕呜呜呜咕！！哦哦咕哦哦哦哦哦噗哦！”", "unit": 146}
 {"codec": "cp932", "key": "word:s490:pc415", "line": 143, "pc": 415, "script_id": 490, "source": "word", "translation": "合欢：“呜咯呜咯哦哦哦！哦哦咕哦哦哦哦！！嗯咕哦哦哦哦！哦噗呜呜呜……咕咕诶哦哦咕哦哦哦哦！！”", "unit": 147}
@@ -156,15 +156,15 @@
 {"codec": "cp932", "key": "word:s490:pc466", "line": 150, "pc": 466, "script_id": 490, "source": "word", "translation": "不许吐出来。", "unit": 155}
 {"codec": "cp932", "key": "word:s490:pc468", "line": 151, "pc": 468, "script_id": 490, "source": "word", "translation": "这一点从现场的气氛就能察觉。", "unit": 156}
 {"codec": "cp932", "key": "word:s490:pc470", "line": 152, "pc": 470, "script_id": 490, "source": "word", "translation": "男人们仍把肉棒插在里面，好一会儿都沉浸在余韵中。", "unit": 157}
-{"codec": "cp932", "key": "word:s490:pc472", "line": 153, "pc": 472, "script_id": 490, "source": "word", "translation": "男生A：“哈啊……爽翻了。”", "unit": 158}
-{"codec": "cp932", "key": "word:s490:pc474", "line": 154, "pc": 474, "script_id": 490, "source": "word", "translation": "男生B：“好久没这么爽过了。”", "unit": 159}
-{"codec": "cp932", "key": "word:s490:pc476", "line": 155, "pc": 476, "script_id": 490, "source": "word", "translation": "男生A：“而且，对象要是这个女人的话，那就更……”", "unit": 160}
+{"codec": "cp932", "key": "word:s490:pc472", "line": 153, "pc": 472, "script_id": 490, "source": "word", "translation": "男生 A：“哈啊……爽翻了。”", "unit": 158}
+{"codec": "cp932", "key": "word:s490:pc474", "line": 154, "pc": 474, "script_id": 490, "source": "word", "translation": "男生 B：“好久没这么爽过了。”", "unit": 159}
+{"codec": "cp932", "key": "word:s490:pc476", "line": 155, "pc": 476, "script_id": 490, "source": "word", "translation": "男生 A：“而且，对象要是这个女人的话，那就更……”", "unit": 160}
 {"codec": "cp932", "key": "word:s490:pc479", "line": 156, "pc": 479, "script_id": 490, "source": "word", "translation": "合欢：“呼唔……呼呼唔呜……呼呼唔呜……呼唔……唔……呜呜……呜……唔……呼呜……唔。”", "unit": 161}
-{"codec": "cp932", "key": "word:s490:pc485", "line": 157, "pc": 485, "script_id": 490, "source": "word", "translation": "男生B：“喂，别发呆。给我全部喝干净。”", "unit": 162}
+{"codec": "cp932", "key": "word:s490:pc485", "line": 157, "pc": 485, "script_id": 490, "source": "word", "translation": "男生 B：“喂，别发呆。给我全部喝干净。”", "unit": 162}
 {"codec": "cp932", "key": "word:s490:pc489", "line": 158, "pc": 489, "script_id": 490, "source": "word", "translation": "合欢：“嗯、咕、咕呜唔唔！呼呜呜咕唔呜……咕嘟……呜噗唔……咕嘟……呜唔……咕嘟……呜呜唔……！！”", "unit": 163}
 {"codec": "cp932", "key": "word:s490:pc492", "line": 159, "pc": 492, "script_id": 490, "source": "word", "translation": "合欢：“咕嘟……咕嘟……咕嘟、咕嘟、咕嘟……呜呜噗呜呜……咕嘟……咕嘟……嗯……咕嘟……！！”", "unit": 164}
-{"codec": "cp932", "key": "word:s490:pc494", "line": 160, "pc": 494, "script_id": 490, "source": "word", "translation": "男生C：“啊啊，我，不行了。”", "unit": 165}
-{"codec": "cp932", "key": "word:s490:pc496", "line": 161, "pc": 496, "script_id": 490, "source": "word", "translation": "男生D：“忍不住了。”", "unit": 166}
+{"codec": "cp932", "key": "word:s490:pc494", "line": 160, "pc": 494, "script_id": 490, "source": "word", "translation": "男生 C：“啊啊，我，不行了。”", "unit": 165}
+{"codec": "cp932", "key": "word:s490:pc496", "line": 161, "pc": 496, "script_id": 490, "source": "word", "translation": "男生 D：“忍不住了。”", "unit": 166}
 {"codec": "cp932", "key": "word:s490:pc500", "line": 162, "pc": 500, "script_id": 490, "source": "word", "translation": "合欢：“呜……诶……？”", "unit": 167}
 {"codec": "cp932", "key": "word:s490:pc502", "line": 163, "pc": 502, "script_id": 490, "source": "word", "translation": "在周围待命的男人们，正用手套弄着自己的肉棒。", "unit": 168}
 {"codec": "cp932", "key": "word:s490:pc504", "line": 164, "pc": 504, "script_id": 490, "source": "word", "translation": "合欢露出一脸发愣的表情，可结果马上就落到了她身上。", "unit": 169}
@@ -175,7 +175,7 @@
 {"codec": "cp932", "key": "word:s490:pc524", "line": 169, "pc": 524, "script_id": 490, "source": "word", "translation": "合欢一脸难受地皱紧了脸，但根本没给她擦掉的自由。", "unit": 174}
 {"codec": "cp932", "key": "word:s490:pc526", "line": 170, "pc": 526, "script_id": 490, "source": "word", "translation": "嘴和阴道里还插着肉棒，她被迫咽下黏稠的精液。", "unit": 175}
 {"codec": "cp932", "key": "word:s490:pc529", "line": 171, "pc": 529, "script_id": 490, "source": "word", "translation": "合欢：“呜噗唔……呜噗唔呼……呼唔……呜噗唔……呜噗咕……呼呜呜唔……呜噗唔……呜噗唔唔……咕噗唔……”", "unit": 176}
-{"codec": "cp932", "key": "word:s490:pc531", "line": 172, "pc": 531, "script_id": 490, "source": "word", "translation": "男生A：“恭喜你啊……这下又向乐园迈进了一步。”", "unit": 177}
+{"codec": "cp932", "key": "word:s490:pc531", "line": 172, "pc": 531, "script_id": 490, "source": "word", "translation": "男生 A：“恭喜你啊……这下又向乐园迈进了一步。”", "unit": 177}
 {"codec": "cp932", "key": "word:s490:pc537", "line": 173, "pc": 537, "script_id": 490, "source": "word", "translation": "噗咻……咕啾咕啾……嘟噜哦哦……", "unit": 178}
 {"codec": "cp932", "key": "word:s490:pc540", "line": 174, "pc": 540, "script_id": 490, "source": "word", "translation": "合欢：“咳呼、咳呼！咳哦哦！！哈啊哈啊……！哈哈啊……呼唔……唔唔……哈哈啊……咳呼！！”", "unit": 179}
 {"codec": "cp932", "key": "word:s490:pc542", "line": 175, "pc": 542, "script_id": 490, "source": "word", "translation": "男人们抽出阴茎，合欢剧烈地呛咳起来。", "unit": 180}
@@ -184,10 +184,10 @@
 {"codec": "cp932", "key": "word:s490:pc548", "line": 178, "pc": 548, "script_id": 490, "source": "word", "translation": "可尽管如此，这帮人个个都一脸兴奋。", "unit": 183}
 {"codec": "cp932", "key": "word:s490:pc550", "line": 179, "pc": 550, "script_id": 490, "source": "word", "translation": "这绝对不正常。", "unit": 184}
 {"codec": "cp932", "key": "word:s490:pc553", "line": 180, "pc": 553, "script_id": 490, "source": "word", "translation": "合欢：“疼、好疼……刺痛……啊啊……印痕上……精液……刺得生疼……唔……呜咕唔……呼噗唔……呜呜呜……”", "unit": 185}
-{"codec": "cp932", "key": "word:s490:pc555", "line": 181, "pc": 555, "script_id": 490, "source": "word", "translation": "男生E：“喂，可没工夫休息啊。”", "unit": 186}
-{"codec": "cp932", "key": "word:s490:pc557", "line": 182, "pc": 557, "script_id": 490, "source": "word", "translation": "男生F：“下一个就轮到我们了。”", "unit": 187}
+{"codec": "cp932", "key": "word:s490:pc555", "line": 181, "pc": 555, "script_id": 490, "source": "word", "translation": "男生 E：“喂，可没工夫休息啊。”", "unit": 186}
+{"codec": "cp932", "key": "word:s490:pc557", "line": 182, "pc": 557, "script_id": 490, "source": "word", "translation": "男生 F：“下一个就轮到我们了。”", "unit": 187}
 {"codec": "cp932", "key": "word:s490:pc562", "line": 183, "pc": 562, "script_id": 490, "source": "word", "translation": "合欢：“啊呃啊……等等……还……我……！！”", "unit": 188}
-{"codec": "cp932", "key": "word:s490:pc564", "line": 184, "pc": 564, "script_id": 490, "source": "word", "translation": "男生G：“给我拿出干劲来。”", "unit": 189}
+{"codec": "cp932", "key": "word:s490:pc564", "line": 184, "pc": 564, "script_id": 490, "source": "word", "translation": "男生 G：“给我拿出干劲来。”", "unit": 189}
 {"codec": "cp932", "key": "word:s490:pc567", "line": 185, "pc": 567, "script_id": 490, "source": "word", "translation": "合欢：“啊呃啊……咿唔唔呜……啊呃啊呃啊……啊啊啊啊啊啊啊啊啊啊啊……啊啊啊啊啊啊啊啊唔……！！！”", "unit": 190}
 {"codec": "cp932", "key": "word:s490:pc592", "line": 186, "pc": 592, "script_id": 490, "source": "word", "translation": "咕噜！滋噗呜呜！！滋噗！！滋滋噗呜！！滋噗！！滋啾！！滋噗！！滋噗呜！！滋噗呜呜呜！！", "unit": 191}
 {"codec": "cp932", "key": "word:s490:pc595", "line": 187, "pc": 595, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕喽哦哦哦哦哦唔唔？！！嗯咕咕哦哦哦！！哦唔唔呼呼咕呜呼咕咕咕喽哦咕哦咕哦哦！！”", "unit": 192}
@@ -199,9 +199,9 @@
 {"codec": "cp932", "key": "word:s490:pc610", "line": 193, "pc": 610, "script_id": 490, "source": "word", "translation": "合欢：“疼、好疼、呃……嗯咕喽、咕……呜呜呜呜唔唔！！！嗯咕哦咕哦哦！！哦哦咕唔呜！！”", "unit": 198}
 {"codec": "cp932", "key": "word:s490:pc612", "line": 194, "pc": 612, "script_id": 490, "source": "word", "translation": "男人们动了起来，合欢漏出闷哑的声音。", "unit": 199}
 {"codec": "cp932", "key": "word:s490:pc614", "line": 195, "pc": 614, "script_id": 490, "source": "word", "translation": "这次连屁眼都遭到了侵犯，痛苦的程度理应更进一步。", "unit": 200}
-{"codec": "cp932", "key": "word:s490:pc616", "line": 196, "pc": 616, "script_id": 490, "source": "word", "translation": "男生E：“这就是……去乐园所必需的。”", "unit": 201}
-{"codec": "cp932", "key": "word:s490:pc618", "line": 197, "pc": 618, "script_id": 490, "source": "word", "translation": "男生F：“你在反省吗？有没有后悔自己干过的事？”", "unit": 202}
-{"codec": "cp932", "key": "word:s490:pc620", "line": 198, "pc": 620, "script_id": 490, "source": "word", "translation": "男生G：“你在祈求净化罪孽吗？”", "unit": 203}
+{"codec": "cp932", "key": "word:s490:pc616", "line": 196, "pc": 616, "script_id": 490, "source": "word", "translation": "男生 E：“这就是……去乐园所必需的。”", "unit": 201}
+{"codec": "cp932", "key": "word:s490:pc618", "line": 197, "pc": 618, "script_id": 490, "source": "word", "translation": "男生 F：“你在反省吗？有没有后悔自己干过的事？”", "unit": 202}
+{"codec": "cp932", "key": "word:s490:pc620", "line": 198, "pc": 620, "script_id": 490, "source": "word", "translation": "男生 G：“你在祈求净化罪孽吗？”", "unit": 203}
 {"codec": "cp932", "key": "word:s490:pc624", "line": 199, "pc": 624, "script_id": 490, "source": "word", "translation": "合欢：“咳呼、呜、嗯咕、姆……呜噗诶、咳呼、咳呼咳呼！！哦哦咕……呜呜咕噗咕呜……呜咕唔呜！”", "unit": 204}
 {"codec": "cp932", "key": "word:s490:pc626", "line": 200, "pc": 626, "script_id": 490, "source": "word", "translation": "合欢痛苦地含着，一次次呛咳。", "unit": 205}
 {"codec": "cp932", "key": "word:s490:pc628", "line": 201, "pc": 628, "script_id": 490, "source": "word", "translation": "嘴边吐出分不清是唾液还是精液的东西，身体颤抖得近乎凄惨。", "unit": 206}
@@ -215,8 +215,8 @@
 {"codec": "cp932", "key": "word:s490:pc646", "line": 208, "pc": 646, "script_id": 490, "source": "word", "translation": "眼角不停地扑簌簌滚落泪水。", "unit": 214}
 {"codec": "cp932", "key": "word:s490:pc648", "line": 209, "pc": 648, "script_id": 490, "source": "word", "translation": "她似乎也试着甩头想把阴茎吐出来，但没有谁会容许这种举动。", "unit": 215}
 {"codec": "cp932", "key": "word:s490:pc652", "line": 210, "pc": 652, "script_id": 490, "source": "word", "translation": "合欢：“嗯、咕、姆……嗯咕唔……咕咕咕咕咕！！嗯咕哦咕咯诶诶！！嗯咯哦咕哦哦哦咕哦哦？！！”", "unit": 216}
-{"codec": "cp932", "key": "word:s490:pc654", "line": 211, "pc": 654, "script_id": 490, "source": "word", "translation": "男生E：“啊啊……小穴夹得好紧。”", "unit": 217}
-{"codec": "cp932", "key": "word:s490:pc656", "line": 212, "pc": 656, "script_id": 490, "source": "word", "translation": "男生F：“屁眼也……像吸住肉棒不放似的。”", "unit": 218}
+{"codec": "cp932", "key": "word:s490:pc654", "line": 211, "pc": 654, "script_id": 490, "source": "word", "translation": "男生 E：“啊啊……小穴夹得好紧。”", "unit": 217}
+{"codec": "cp932", "key": "word:s490:pc656", "line": 212, "pc": 656, "script_id": 490, "source": "word", "translation": "男生 F：“屁眼也……像吸住肉棒不放似的。”", "unit": 218}
 {"codec": "cp932", "key": "word:s490:pc659", "line": 213, "pc": 659, "script_id": 490, "source": "word", "translation": "合欢：“嗯、咕喽、哦……咕呼、咕、咕噜、叽……呜咕噗唔呜！！呜咕咕咯哦咕哦咕哦咕噗哦哦哦！”", "unit": 219}
 {"codec": "cp932", "key": "word:s490:pc662", "line": 214, "pc": 662, "script_id": 490, "source": "word", "translation": "合欢：“住手、呜……咯噗、求、求你……救……呜呜咕哦哦……呜噗咕唔咕咕哦哦……哦哦咕哦哦噗咕哦哦哦！”", "unit": 220}
 {"codec": "cp932", "key": "word:s490:pc664", "line": 215, "pc": 664, "script_id": 490, "source": "word", "translation": "合欢拼命喘着气，向男人们哀求。", "unit": 221}
@@ -224,10 +224,10 @@
 {"codec": "cp932", "key": "word:s490:pc669", "line": 217, "pc": 669, "script_id": 490, "source": "word", "translation": "合欢：“咳呼、呜、嗯咕、姆、咕诶……！呜咕呜噗咕呜唔！！", "unit": 223}
 {"codec": "cp932", "key": "word:s490:pc671", "line": 217, "pc": 671, "script_id": 490, "source": "word", "translation": "嗯咕呜咕唔呜咯咕哦哦哦哦咕哦！！”", "unit": 224}
 {"codec": "cp932", "key": "word:s490:pc674", "line": 218, "pc": 674, "script_id": 490, "source": "word", "translation": "合欢：“救、救命、呜、诶……嗯咕喽、呜、嗯咕、嗯咕、嗯咕咕咕！呜呜咕呜！！呜咕哦哦哦哦哦！！”", "unit": 225}
-{"codec": "cp932", "key": "word:s490:pc676", "line": 219, "pc": 676, "script_id": 490, "source": "word", "translation": "男生E：“看来你还没弄懂自己现在是什么处境。”", "unit": 226}
-{"codec": "cp932", "key": "word:s490:pc678", "line": 220, "pc": 678, "script_id": 490, "source": "word", "translation": "男生F：“我们可是给了你净化罪孽的机会啊。”", "unit": 227}
-{"codec": "cp932", "key": "word:s490:pc680", "line": 221, "pc": 680, "script_id": 490, "source": "word", "translation": "男生G：“你应该为此心怀感激。”", "unit": 228}
-{"codec": "cp932", "key": "word:s490:pc682", "line": 222, "pc": 682, "script_id": 490, "source": "word", "translation": "男生G：“罪孽得到净化，你本该更加高兴才对。”", "unit": 229}
+{"codec": "cp932", "key": "word:s490:pc676", "line": 219, "pc": 676, "script_id": 490, "source": "word", "translation": "男生 E：“看来你还没弄懂自己现在是什么处境。”", "unit": 226}
+{"codec": "cp932", "key": "word:s490:pc678", "line": 220, "pc": 678, "script_id": 490, "source": "word", "translation": "男生 F：“我们可是给了你净化罪孽的机会啊。”", "unit": 227}
+{"codec": "cp932", "key": "word:s490:pc680", "line": 221, "pc": 680, "script_id": 490, "source": "word", "translation": "男生 G：“你应该为此心怀感激。”", "unit": 228}
+{"codec": "cp932", "key": "word:s490:pc682", "line": 222, "pc": 682, "script_id": 490, "source": "word", "translation": "男生 G：“罪孽得到净化，你本该更加高兴才对。”", "unit": 229}
 {"codec": "cp932", "key": "word:s490:pc685", "line": 223, "pc": 685, "script_id": 490, "source": "word", "translation": "滋噗！！啾噗！！滋噗滋噗！！滋噗！！滋啾！！咕啾！！咕啾！！滋啵哦！", "unit": 230}
 {"codec": "cp932", "key": "word:s490:pc688", "line": 224, "pc": 688, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕喽哦哦哦哦哦哦哦哦哦哦哦哦唔唔！！！呜哦咕哦哦！！哦哦咕哦咕哦哦噗哦哦！！！”", "unit": 231}
 {"codec": "cp932", "key": "word:s490:pc690", "line": 225, "pc": 690, "script_id": 490, "source": "word", "translation": "合欢口中漏出一声粗重的惨叫。", "unit": 232}
@@ -235,9 +235,9 @@
 {"codec": "cp932", "key": "word:s490:pc694", "line": 227, "pc": 694, "script_id": 490, "source": "word", "translation": "明明曾是谁都畏惧的存在，如今的合欢却实在太过凄惨。", "unit": 234}
 {"codec": "cp932", "key": "word:s490:pc696", "line": 228, "pc": 696, "script_id": 490, "source": "word", "translation": "所谓无力意味着什么，她正用自己的身体证明这一点。", "unit": 235}
 {"codec": "cp932", "key": "word:s490:pc699", "line": 229, "pc": 699, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕姆、呜、嗯咕喽哦！咳呼……咳呼！！咳呼咕噗……嗯咕呜呜咕哦哦呼咕哦哦咕哦哦！！”", "unit": 236}
-{"codec": "cp932", "key": "word:s490:pc701", "line": 230, "pc": 701, "script_id": 490, "source": "word", "translation": "男生E：“啊啊……真、爽……”", "unit": 237}
-{"codec": "cp932", "key": "word:s490:pc703", "line": 231, "pc": 703, "script_id": 490, "source": "word", "translation": "男生F：“用起来，感觉还不赖。”", "unit": 238}
-{"codec": "cp932", "key": "word:s490:pc705", "line": 232, "pc": 705, "script_id": 490, "source": "word", "translation": "男生G：“嘴上的功夫……烂得很啊。”", "unit": 239}
+{"codec": "cp932", "key": "word:s490:pc701", "line": 230, "pc": 701, "script_id": 490, "source": "word", "translation": "男生 E：“啊啊……真、爽……”", "unit": 237}
+{"codec": "cp932", "key": "word:s490:pc703", "line": 231, "pc": 703, "script_id": 490, "source": "word", "translation": "男生 F：“用起来，感觉还不赖。”", "unit": 238}
+{"codec": "cp932", "key": "word:s490:pc705", "line": 232, "pc": 705, "script_id": 490, "source": "word", "translation": "男生 G：“嘴上的功夫……烂得很啊。”", "unit": 239}
 {"codec": "cp932", "key": "word:s490:pc708", "line": 233, "pc": 708, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕咕？！姆、咳哦哦！！嗯咕哦哦哦！嗯呜咕呜唔噗唔！！呜噗唔呜咯哦咕哦哦！”", "unit": 240}
 {"codec": "cp932", "key": "word:s490:pc710", "line": 234, "pc": 710, "script_id": 490, "source": "word", "translation": "侵犯着合欢嘴巴的男人烦躁地摆动起腰来。", "unit": 241}
 {"codec": "cp932", "key": "word:s490:pc712", "line": 235, "pc": 712, "script_id": 490, "source": "word", "translation": "当然，肉棒也动得又猛又急，想必粗暴地顶到了她的喉咙。", "unit": 242}
@@ -246,9 +246,9 @@
 {"codec": "cp932", "key": "word:s490:pc720", "line": 238, "pc": 720, "script_id": 490, "source": "word", "translation": "嘴边全是唾液，黏糊糊的。", "unit": 245}
 {"codec": "cp932", "key": "word:s490:pc722", "line": 239, "pc": 722, "script_id": 490, "source": "word", "translation": "这已经不是“过分”两个字能形容的对待方式了。", "unit": 246}
 {"codec": "cp932", "key": "word:s490:pc724", "line": 240, "pc": 724, "script_id": 490, "source": "word", "translation": "阴道和肛门也被插得乱七八糟，这根本不是对一个刚才还是处女的女孩该有的做爱方式。", "unit": 247}
-{"codec": "cp932", "key": "word:s490:pc726", "line": 241, "pc": 726, "script_id": 490, "source": "word", "translation": "男生E：“嗯嗯？小穴里面开始变湿了哦。”", "unit": 248}
-{"codec": "cp932", "key": "word:s490:pc728", "line": 242, "pc": 728, "script_id": 490, "source": "word", "translation": "男生F：“你知道这是惩罚吗？可不是为了让你舒服才干你的哦。”", "unit": 249}
-{"codec": "cp932", "key": "word:s490:pc730", "line": 243, "pc": 730, "script_id": 490, "source": "word", "translation": "男生G：“你不想去乐园了吗！”", "unit": 250}
+{"codec": "cp932", "key": "word:s490:pc726", "line": 241, "pc": 726, "script_id": 490, "source": "word", "translation": "男生 E：“嗯嗯？小穴里面开始变湿了哦。”", "unit": 248}
+{"codec": "cp932", "key": "word:s490:pc728", "line": 242, "pc": 728, "script_id": 490, "source": "word", "translation": "男生 F：“你知道这是惩罚吗？可不是为了让你舒服才干你的哦。”", "unit": 249}
+{"codec": "cp932", "key": "word:s490:pc730", "line": 243, "pc": 730, "script_id": 490, "source": "word", "translation": "男生 G：“你不想去乐园了吗！”", "unit": 250}
 {"codec": "cp932", "key": "word:s490:pc732", "line": 244, "pc": 732, "script_id": 490, "source": "word", "translation": "男人们搬出一套套歪理，不停地责难合欢。", "unit": 251}
 {"codec": "cp932", "key": "word:s490:pc734", "line": 245, "pc": 734, "script_id": 490, "source": "word", "translation": "他们之所以显得有些烦躁，或许是因为真的打心底相信着“乐园”。", "unit": 252}
 {"codec": "cp932", "key": "word:s490:pc736", "line": 246, "pc": 736, "script_id": 490, "source": "word", "translation": "但合欢自然没有接受的意思，到现在仍像是在拼命抵抗。", "unit": 253}
@@ -262,16 +262,16 @@
 {"codec": "cp932", "key": "word:s490:pc762", "line": 254, "pc": 762, "script_id": 490, "source": "word", "translation": "假如凛音下达那种命令，这些家伙也会毫不犹豫地照做。", "unit": 261}
 {"codec": "cp932", "key": "word:s490:pc764", "line": 255, "pc": 764, "script_id": 490, "source": "word", "translation": "只能说这已经疯了。", "unit": 262}
 {"codec": "cp932", "key": "word:s490:pc767", "line": 256, "pc": 767, "script_id": 490, "source": "word", "translation": "合欢：“咯、噗哦……哦、咕……咳呼咳呼……！”", "unit": 263}
-{"codec": "cp932", "key": "word:s490:pc769", "line": 257, "pc": 769, "script_id": 490, "source": "word", "translation": "男生E：“总觉得她的反应变迟钝了啊。”", "unit": 264}
-{"codec": "cp932", "key": "word:s490:pc771", "line": 258, "pc": 771, "script_id": 490, "source": "word", "translation": "男生F：“你以为这种程度就能净化罪孽吗？”", "unit": 265}
-{"codec": "cp932", "key": "word:s490:pc773", "line": 259, "pc": 773, "script_id": 490, "source": "word", "translation": "男生G：“你是打算辜负凛音大人难得的指引吗？”", "unit": 266}
+{"codec": "cp932", "key": "word:s490:pc769", "line": 257, "pc": 769, "script_id": 490, "source": "word", "translation": "男生 E：“总觉得她的反应变迟钝了啊。”", "unit": 264}
+{"codec": "cp932", "key": "word:s490:pc771", "line": 258, "pc": 771, "script_id": 490, "source": "word", "translation": "男生 F：“你以为这种程度就能净化罪孽吗？”", "unit": 265}
+{"codec": "cp932", "key": "word:s490:pc773", "line": 259, "pc": 773, "script_id": 490, "source": "word", "translation": "男生 G：“你是打算辜负凛音大人难得的指引吗？”", "unit": 266}
 {"codec": "cp932", "key": "word:s490:pc775", "line": 260, "pc": 775, "script_id": 490, "source": "word", "translation": "虽然骂骂咧咧，男人们却没有停手。", "unit": 267}
 {"codec": "cp932", "key": "word:s490:pc777", "line": 261, "pc": 777, "script_id": 490, "source": "word", "translation": "嘴上说着净化啦什么啦的，但看得出，他们打心底里享受着侵犯合欢。", "unit": 268}
 {"codec": "cp932", "key": "word:s490:pc780", "line": 262, "pc": 780, "script_id": 490, "source": "word", "translation": "合欢：“咳呼、呜、嗯……咳呼、咳呼咳呼……！”", "unit": 269}
 {"codec": "cp932", "key": "word:s490:pc783", "line": 263, "pc": 783, "script_id": 490, "source": "word", "translation": "合欢：“哦……哦……哦哦哦……！”", "unit": 270}
-{"codec": "cp932", "key": "word:s490:pc785", "line": 264, "pc": 785, "script_id": 490, "source": "word", "translation": "男生E：“呃，已经快射了。”", "unit": 271}
-{"codec": "cp932", "key": "word:s490:pc787", "line": 265, "pc": 787, "script_id": 490, "source": "word", "translation": "男生F：“我也……哦哦……！”", "unit": 272}
-{"codec": "cp932", "key": "word:s490:pc789", "line": 266, "pc": 789, "script_id": 490, "source": "word", "translation": "男生G：“喝下去……全、全部……！”", "unit": 273}
+{"codec": "cp932", "key": "word:s490:pc785", "line": 264, "pc": 785, "script_id": 490, "source": "word", "translation": "男生 E：“呃，已经快射了。”", "unit": 271}
+{"codec": "cp932", "key": "word:s490:pc787", "line": 265, "pc": 787, "script_id": 490, "source": "word", "translation": "男生 F：“我也……哦哦……！”", "unit": 272}
+{"codec": "cp932", "key": "word:s490:pc789", "line": 266, "pc": 789, "script_id": 490, "source": "word", "translation": "男生 G：“喝下去……全、全部……！”", "unit": 273}
 {"codec": "cp932", "key": "word:s490:pc791", "line": 267, "pc": 791, "script_id": 490, "source": "word", "translation": "滋噗滋噗呜呜呜呜！！咕噜……滋噗呜呜！！", "unit": 274}
 {"codec": "cp932", "key": "word:s490:pc793", "line": 267, "pc": 793, "script_id": 490, "source": "word", "translation": "滋噗！！滋咻！！滋噗呜！！滋噗呜唔唔！", "unit": 275}
 {"codec": "cp932", "key": "word:s490:pc796", "line": 268, "pc": 796, "script_id": 490, "source": "word", "translation": "合欢：“嗯咕、姆、咕、哦哦……嗯咕喽哦哦哦哦！！”", "unit": 276}
@@ -288,9 +288,9 @@
 {"codec": "cp932", "key": "word:s490:pc843", "line": 279, "pc": 843, "script_id": 490, "source": "word", "translation": "他们把自己的欲望，尽数灌进合欢的嘴、阴道与屁股之中。", "unit": 287}
 {"codec": "cp932", "key": "word:s490:pc849", "line": 280, "pc": 849, "script_id": 490, "source": "word", "translation": "嘟噗噜呜！！噗噜呜！！噗滋噗滋！！嘟噗！！嘟噗噗噜呜呜呜唔唔！！！", "unit": 288}
 {"codec": "cp932", "key": "word:s490:pc852", "line": 281, "pc": 852, "script_id": 490, "source": "word", "translation": "合欢：“呜呜噗唔……哦咕哦哦哦……咕嘟呜……咕嘟……咯噗……咕嘟……咕嘟……嗯……哦咯……哦噗……”", "unit": 289}
-{"codec": "cp932", "key": "word:s490:pc854", "line": 282, "pc": 854, "script_id": 490, "source": "word", "translation": "男生E：“嗯、嗯……”", "unit": 290}
-{"codec": "cp932", "key": "word:s490:pc856", "line": 283, "pc": 856, "script_id": 490, "source": "word", "translation": "男生F：“啊啊，真爽。”", "unit": 291}
-{"codec": "cp932", "key": "word:s490:pc858", "line": 284, "pc": 858, "script_id": 490, "source": "word", "translation": "男生G：“爽翻了。”", "unit": 292}
+{"codec": "cp932", "key": "word:s490:pc854", "line": 282, "pc": 854, "script_id": 490, "source": "word", "translation": "男生 E：“嗯、嗯……”", "unit": 290}
+{"codec": "cp932", "key": "word:s490:pc856", "line": 283, "pc": 856, "script_id": 490, "source": "word", "translation": "男生 F：“啊啊，真爽。”", "unit": 291}
+{"codec": "cp932", "key": "word:s490:pc858", "line": 284, "pc": 858, "script_id": 490, "source": "word", "translation": "男生 G：“爽翻了。”", "unit": 292}
 {"codec": "cp932", "key": "word:s490:pc860", "line": 285, "pc": 860, "script_id": 490, "source": "word", "translation": "男人们漏出欢喜的声音。", "unit": 293}
 {"codec": "cp932", "key": "word:s490:pc862", "line": 286, "pc": 862, "script_id": 490, "source": "word", "translation": "即便口口声声说着净化、惩罚，这群家伙心里揣着野兽般的冲动，这一点不会错。", "unit": 294}
 {"codec": "cp932", "key": "word:s490:pc864", "line": 287, "pc": 864, "script_id": 490, "source": "word", "translation": "当然，这并不只限于直接侵犯她的那帮家伙。", "unit": 295}

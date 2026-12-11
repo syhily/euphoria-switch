@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s300:pc3", "line": 1, "pc": 3, "script_id": 300, "source": "word", "translation": "回到主房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s300:pc17", "line": 2, "pc": 17, "script_id": 300, "source": "word", "translation": "梨香：“凛音学——姐！”", "unit": 1}
-{"codec": "cp932", "key": "word:s300:pc20", "line": 3, "pc": 20, "script_id": 300, "source": "word", "translation": "梨香：“VIP室打开了哟！”", "unit": 2}
+{"codec": "cp932", "key": "word:s300:pc20", "line": 3, "pc": 20, "script_id": 300, "source": "word", "translation": "梨香：“VIP 室打开了哟！”", "unit": 2}
 {"codec": "cp932", "key": "word:s300:pc22", "line": 4, "pc": 22, "script_id": 300, "source": "word", "translation": "满脸笑容的莳羽像只小狗似的扑了过来。", "unit": 3}
 {"codec": "cp932", "key": "word:s300:pc24", "line": 5, "pc": 24, "script_id": 300, "source": "word", "translation": "莳羽看上去已经完全跟白夜同学亲近起来了。", "unit": 4}
 {"codec": "cp932", "key": "word:s300:pc26", "line": 5, "pc": 26, "script_id": 300, "source": "word", "translation": "说是意外……确实有点吃惊。", "unit": 5}
@@ -44,4 +44,4 @@
 {"codec": "cp932", "key": "word:s300:pc191", "line": 38, "pc": 191, "script_id": 300, "source": "word", "translation": "合欢在远处兴致盎然地看着我四处打点。", "unit": 43}
 {"codec": "cp932", "key": "word:s300:pc193", "line": 38, "pc": 193, "script_id": 300, "source": "word", "translation": "一脸从容的表情。……真不知道她到底在想什么。", "unit": 44}
 {"codec": "cp932", "key": "word:s300:pc195", "line": 39, "pc": 195, "script_id": 300, "source": "word", "translation": "总之，能做的我都做了。", "unit": 45}
-{"codec": "cp932", "key": "word:s300:pc197", "line": 39, "pc": 197, "script_id": 300, "source": "word", "translation": "去VIP室吧。", "unit": 46}
+{"codec": "cp932", "key": "word:s300:pc197", "line": 39, "pc": 197, "script_id": 300, "source": "word", "translation": "去 VIP 室吧。", "unit": 46}

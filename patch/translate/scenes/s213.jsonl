@@ -17,7 +17,7 @@
 {"codec": "cp932", "key": "word:s213:pc63", "line": 16, "pc": 63, "script_id": 213, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 16}
 {"codec": "cp932", "key": "word:s213:pc67", "line": 17, "pc": 67, "script_id": 213, "source": "word", "translation": "门的指示灯转为绿色，", "unit": 17}
 {"codec": "cp932", "key": "word:s213:pc69", "line": 17, "pc": 69, "script_id": 213, "source": "word", "translation": "奖励游戏用的门开了。", "unit": 18}
-{"codec": "cp932", "key": "word:s213:pc71", "line": 18, "pc": 71, "script_id": 213, "source": "word", "translation": "还剩三次。奖励游戏和VIP室，", "unit": 19}
+{"codec": "cp932", "key": "word:s213:pc71", "line": 18, "pc": 71, "script_id": 213, "source": "word", "translation": "还剩三次。奖励游戏和 VIP 室，", "unit": 19}
 {"codec": "cp932", "key": "word:s213:pc73", "line": 18, "pc": 73, "script_id": 213, "source": "word", "translation": "然后，是第五回合的解锁作业。", "unit": 20}
 {"codec": "cp932", "key": "word:s213:pc75", "line": 19, "pc": 75, "script_id": 213, "source": "word", "translation": "已经刻不容缓。", "unit": 21}
 {"codec": "cp932", "key": "word:s213:pc77", "line": 19, "pc": 77, "script_id": 213, "source": "word", "translation": "还有三次。不对。只剩三次了。就这样。", "unit": 22}
@@ -30,7 +30,7 @@
 {"codec": "cp932", "key": "word:s213:pc94", "line": 26, "pc": 94, "script_id": 213, "source": "word", "translation": "房间中央放着一只箱子。", "unit": 29}
 {"codec": "cp932", "key": "word:s213:pc96", "line": 27, "pc": 96, "script_id": 213, "source": "word", "translation": "我想起上一次的内容。", "unit": 30}
 {"codec": "cp932", "key": "word:s213:pc98", "line": 28, "pc": 98, "script_id": 213, "source": "word", "translation": "奖励游戏的指令，很可能是对我不利的内容。必须更加绷紧神经……", "unit": 31}
-{"codec": "cp932", "key": "word:s213:pc102", "line": 29, "pc": 102, "script_id": 213, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁VIP室。”", "unit": 32}
+{"codec": "cp932", "key": "word:s213:pc102", "line": 29, "pc": 102, "script_id": 213, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁 VIP 室。”", "unit": 32}
 {"codec": "cp932", "key": "word:s213:pc105", "line": 30, "pc": 105, "script_id": 213, "source": "word", "translation": "合成声：“奖励游戏的解锁条件，以指令形式写在箱中的纸上。”", "unit": 33}
 {"codec": "cp932", "key": "word:s213:pc108", "line": 31, "pc": 108, "script_id": 213, "source": "word", "translation": "合成声：“另外，箱中的指令会反映前两回合读取到的精神与体能综合值。”", "unit": 34}
 {"codec": "cp932", "key": "word:s213:pc111", "line": 32, "pc": 111, "script_id": 213, "source": "word", "translation": "合成声：“开箱的时机，交由玩家的自由意志决定。”", "unit": 35}

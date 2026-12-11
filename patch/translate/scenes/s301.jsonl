@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s301:pc3", "line": 1, "pc": 3, "script_id": 301, "source": "word", "translation": "一进VIP室，门就像广播说的那样立刻锁上了。", "unit": 0}
+{"codec": "cp932", "key": "word:s301:pc3", "line": 1, "pc": 3, "script_id": 301, "source": "word", "translation": "一进 VIP 室，门就像广播说的那样立刻锁上了。", "unit": 0}
 {"codec": "cp932", "key": "word:s301:pc5", "line": 2, "pc": 5, "script_id": 301, "source": "word", "translation": "隔着玻璃看过，大致的样子心里有数，但只是看看和亲身体验完全是两回事。", "unit": 1}
 {"codec": "cp932", "key": "word:s301:pc7", "line": 3, "pc": 7, "script_id": 301, "source": "word", "translation": "真豪华。像之前电视节目里介绍过的那种酒店客房。", "unit": 2}
 {"codec": "cp932", "key": "word:s301:pc9", "line": 4, "pc": 9, "script_id": 301, "source": "word", "translation": "以前在宿舍食堂的电视前心不在焉地看着时，还以为这种房间和我一辈子无缘。", "unit": 3}
@@ -106,7 +106,7 @@
 {"codec": "cp932", "key": "word:s301:pc302", "line": 93, "pc": 302, "script_id": 301, "source": "word", "translation": "……", "unit": 105}
 {"codec": "cp932", "key": "word:s301:pc304", "line": 94, "pc": 304, "script_id": 301, "source": "word", "translation": "……", "unit": 106}
 {"codec": "cp932", "key": "word:s301:pc306", "line": 95, "pc": 306, "script_id": 301, "source": "word", "translation": "结果，像出口一样的秘密通道始终没有找到，灯突然熄灭，", "unit": 107}
-{"codec": "cp932", "key": "word:s301:pc308", "line": 95, "pc": 308, "script_id": 301, "source": "word", "translation": "我们放弃了对VIP室的搜索。", "unit": 108}
+{"codec": "cp932", "key": "word:s301:pc308", "line": 95, "pc": 308, "script_id": 301, "source": "word", "translation": "我们放弃了对 VIP 室的搜索。", "unit": 108}
 {"codec": "cp932", "key": "word:s301:pc312", "line": 96, "pc": 312, "script_id": 301, "source": "word", "translation": "我没坐沙发，而是在床上坐下。", "unit": 109}
 {"codec": "cp932", "key": "word:s301:pc314", "line": 96, "pc": 314, "script_id": 301, "source": "word", "translation": "白夜同学神色自然地在我身旁轻轻坐下。", "unit": 110}
 {"codec": "cp932", "key": "word:s301:pc316", "line": 97, "pc": 316, "script_id": 301, "source": "word", "translation": "……好紧张。", "unit": 111}

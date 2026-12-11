@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s392:pc3", "line": 1, "pc": 3, "script_id": 392, "source": "word", "translation": "一进VIP室，门就照广播说的那样立刻上了锁。", "unit": 0}
+{"codec": "cp932", "key": "word:s392:pc3", "line": 1, "pc": 3, "script_id": 392, "source": "word", "translation": "一进 VIP 室，门就照广播说的那样立刻上了锁。", "unit": 0}
 {"codec": "cp932", "key": "word:s392:pc5", "line": 2, "pc": 5, "script_id": 392, "source": "word", "translation": "虽然隔着玻璃看过，大致的情形都知道，但只是看看和亲身体验完全是两回事。", "unit": 1}
 {"codec": "cp932", "key": "word:s392:pc7", "line": 3, "pc": 7, "script_id": 392, "source": "word", "translation": "真豪华。很像之前看的电视节目里介绍过的酒店房间。", "unit": 2}
 {"codec": "cp932", "key": "word:s392:pc9", "line": 4, "pc": 9, "script_id": 392, "source": "word", "translation": "以前在宿舍食堂的电视前心不在焉地看着时，还以为这种房间和我一辈子无缘。", "unit": 3}
@@ -146,7 +146,7 @@
 {"codec": "cp932", "key": "word:s392:pc489", "line": 136, "pc": 489, "script_id": 392, "source": "word", "translation": "菜月：“那个啊，高远君。”", "unit": 145}
 {"codec": "cp932", "key": "word:s392:pc492", "line": 137, "pc": 492, "script_id": 392, "source": "word", "translation": "菜月：“是你和……真中同学的事情……”", "unit": 146}
 {"codec": "cp932", "key": "word:s392:pc494", "line": 138, "pc": 494, "script_id": 392, "source": "word", "translation": "惠辅：“我和她怎么了。”", "unit": 147}
-{"codec": "cp932", "key": "word:s392:pc500", "line": 139, "pc": 500, "script_id": 392, "source": "word", "translation": "菜月：“昨天的VIP室，你为什么把使用权让给了她？”", "unit": 148}
+{"codec": "cp932", "key": "word:s392:pc500", "line": 139, "pc": 500, "script_id": 392, "source": "word", "translation": "菜月：“昨天的 VIP 室，你为什么把使用权让给了她？”", "unit": 148}
 {"codec": "cp932", "key": "word:s392:pc502", "line": 140, "pc": 502, "script_id": 392, "source": "word", "translation": "……果然还是不自然吗？", "unit": 149}
 {"codec": "cp932", "key": "word:s392:pc504", "line": 141, "pc": 504, "script_id": 392, "source": "word", "translation": "惠辅：“那是……”", "unit": 150}
 {"codec": "cp932", "key": "word:s392:pc506", "line": 142, "pc": 506, "script_id": 392, "source": "word", "translation": "惠辅：“……”", "unit": 151}

@@ -15,6 +15,7 @@
 //! 隧道分配会扫描脚本体窗口载荷、`ysv` 字符串初值与外置剧本,把源码中
 //! 实际出现过的双字节对全部保留,避免译文隧道码“劫持”未翻译原文。
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -111,6 +112,52 @@ fn entry_codec(item: &Value) -> Option<Codec> {
         .and_then(|name| Codec::from_name(name).ok())
 }
 
+/// 名签两段式 `显示名／真名` 的右段是剧透答案,运行时只展示左段。
+///
+/// 仅剥掉**台词前缀**里的右段:左段与右段都不能跨句读标点,`／` 后必须紧跟
+/// `「『“：:` 之一。正文里的 `／`(`Supana／RYU☆JI`、`ＯＮ／ＯＦＦ`、`１／３`)
+/// 与 ruby(`≪表记／读法≫`)不会命中。
+fn strip_true_name(text: &str) -> Cow<'_, str> {
+    const LEFT_FORBIDDEN: &[char] = &[
+        '。', '！', '…', '：', ':', '“', '”', '「', '」', '『', '』', '≪', '≫', '\n', '\r', '\t',
+        '／',
+    ];
+    const RIGHT_FORBIDDEN: &[char] = &[
+        '。', '！', '？', '…', '：', ':', '“', '”', '「', '」', '『', '』', '≪', '≫', '\n', '\r',
+        '\t', '／',
+    ];
+
+    let Some(slash) = text.find('／') else {
+        return Cow::Borrowed(text);
+    };
+    let left = &text[..slash];
+    if left.is_empty()
+        || left.chars().count() > 32
+        || left.chars().any(|ch| LEFT_FORBIDDEN.contains(&ch))
+    {
+        return Cow::Borrowed(text);
+    }
+
+    let rest = &text[slash + '／'.len_utf8()..];
+    let mut right_len = 0usize;
+    for (offset, ch) in rest.char_indices() {
+        if matches!(ch, '「' | '『' | '“' | '：' | ':') {
+            if right_len == 0 || right_len > 32 {
+                break;
+            }
+            let mut out = String::with_capacity(slash + rest.len() - offset);
+            out.push_str(left);
+            out.push_str(&rest[offset..]);
+            return Cow::Owned(out);
+        }
+        if RIGHT_FORBIDDEN.contains(&ch) {
+            break;
+        }
+        right_len += 1;
+    }
+    Cow::Borrowed(text)
+}
+
 /// 读取 `translate.json`,按目标 codec 编码并建立运行时表。
 pub fn load(
     path: &Path,
@@ -140,6 +187,18 @@ pub fn load(
     read_choices(&document, &mut pending, &mut report)?;
     read_literals(&document, &mut pending)?;
     read_text(&document, &mut pending, &mut report)?;
+
+    // 名签右段是真名(剧透),装载期就剥掉:旧 translate.json 与未清理的
+    // 机翻条目也只会显示左段。
+    for entry in &mut pending {
+        let replacement = match strip_true_name(&entry.text) {
+            Cow::Owned(text) => Some(text),
+            Cow::Borrowed(_) => None,
+        };
+        if let Some(text) = replacement {
+            entry.text = text;
+        }
+    }
 
     // 多语 translate.json 可能含 base/cn/tw 三套同坐标条目:让与当前
     // 显示 codec 一致(或无 codec 字段)的条目排在最后,后写覆盖前写。
@@ -741,6 +800,57 @@ fn allocate_tunnel(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strips_true_name_from_dialogue_prefix() {
+        assert_eq!(
+            strip_true_name("？？？／恵輔「……そこにだれかいるのか？」"),
+            "？？？「……そこにだれかいるのか？」"
+        );
+        assert_eq!(
+            strip_true_name("隔壁班的少女／凛音：“闭嘴。我听不见。”"),
+            "隔壁班的少女：“闭嘴。我听不见。”"
+        );
+        assert_eq!(
+            strip_true_name("合歓／子合歓『だめなの…』"),
+            "合歓『だめなの…』"
+        );
+        assert_eq!(strip_true_name("叶？／叶「うん」"), "叶？「うん」");
+    }
+
+    #[test]
+    fn keeps_slashes_that_are_not_name_tags() {
+        let cases = [
+            "我是Supana／RYU☆JI。到底哪个才是真名呢？",
+            "１／３吗，真短呢…",
+            "ＶＩＰ房间门上的ＯＮ（开启）／ＯＦＦ（关闭）开关变了。",
+            "≪肉鎗／にくそう≫チンポを…",
+            "？？？／恵輔",
+        ];
+        for case in cases {
+            assert_eq!(strip_true_name(case), case, "{case}");
+        }
+    }
+
+    #[test]
+    fn load_strips_true_name_before_encoding() {
+        let path =
+            std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「……」","unit":0}]}"#,
+        )
+        .unwrap();
+        let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
+        let mut profile = crate::patch::PatchProfile::default();
+        profile.text_default = Codec::Utf8;
+        let mut loaded = load(&path, &profile, &source, None, [0; 4]).unwrap();
+        assert_eq!(
+            loaded.table.lookup_word(1, 2).unwrap(),
+            "？？？「……」".as_bytes()
+        );
+        std::fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn pair_scan_marks_valid_cp932_pairs() {

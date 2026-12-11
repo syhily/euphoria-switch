@@ -65,7 +65,7 @@
 {"codec": "cp932", "key": "word:s395:pc280", "line": 60, "pc": 280, "script_id": 395, "source": "word", "translation": "叶：“？怎么了？”", "unit": 64}
 {"codec": "cp932", "key": "word:s395:pc282", "line": 61, "pc": 282, "script_id": 395, "source": "word", "translation": "惠辅：“……”", "unit": 65}
 {"codec": "cp932", "key": "word:s395:pc284", "line": 62, "pc": 284, "script_id": 395, "source": "word", "translation": "凝视着叶。", "unit": 66}
-{"codec": "cp932", "key": "word:s395:pc286", "line": 63, "pc": 286, "script_id": 395, "source": "word", "translation": "……昨天，我没能顾及合欢的意思，和老师进了VIP室……", "unit": 67}
+{"codec": "cp932", "key": "word:s395:pc286", "line": 63, "pc": 286, "script_id": 395, "source": "word", "translation": "……昨天，我没能顾及合欢的意思，和老师进了 VIP 室……", "unit": 67}
 {"codec": "cp932", "key": "word:s395:pc298", "line": 64, "pc": 298, "script_id": 395, "source": "word", "translation": "看向合欢。", "unit": 68}
 {"codec": "cp932", "key": "word:s395:pc304", "line": 65, "pc": 304, "script_id": 395, "source": "word", "translation": "合欢：“……”", "unit": 69}
 {"codec": "cp932", "key": "word:s395:pc306", "line": 66, "pc": 306, "script_id": 395, "source": "word", "translation": "合欢立刻察觉到我的视线，浮起笑意。", "unit": 70}

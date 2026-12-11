@@ -43,7 +43,7 @@
 {"codec": "cp932", "key": "word:s268:pc108", "line": 43, "pc": 108, "script_id": 268, "source": "word", "translation": "叶：“哈哈啊……哈咿……咿、呀……啊啊……屁、屁穴……里的……更粗……”", "unit": 42}
 {"codec": "cp932", "key": "word:s268:pc110", "line": 44, "pc": 110, "script_id": 268, "source": "word", "translation": "惠辅：“答对了。给你答对的奖励吧。”", "unit": 43}
 {"codec": "cp932", "key": "word:s268:pc115", "line": 45, "pc": 115, "script_id": 268, "source": "word", "translation": "叶：“呼呜呜呜嗯……！！呜呜嗯！咕呼呜呜！！嗯呼呜呜咕……呜呜嗯！！”", "unit": 44}
-{"codec": "cp932", "key": "word:s268:pc117", "line": 46, "pc": 117, "script_id": 268, "source": "word", "translation": "我打开电压调节器的开关。ON灯亮起，电压表开始转。", "unit": 45}
+{"codec": "cp932", "key": "word:s268:pc117", "line": 46, "pc": 117, "script_id": 268, "source": "word", "translation": "我打开电压调节器的开关。ON 灯亮起，电压表开始转。", "unit": 45}
 {"codec": "cp932", "key": "word:s268:pc119", "line": 47, "pc": 119, "script_id": 268, "source": "word", "translation": "电流接通，微弱的脉冲流进叶的身体。一开始不会太狠……一开始。", "unit": 46}
 {"codec": "cp932", "key": "word:s268:pc122", "line": 48, "pc": 122, "script_id": 268, "source": "word", "translation": "叶：“咿呜……呜咕嗯……呼、呼咿……咿呀……啊呜啊呜……咕、嗯嗯……！！！”", "unit": 47}
 {"codec": "cp932", "key": "word:s268:pc124", "line": 49, "pc": 124, "script_id": 268, "source": "word", "translation": "惠辅：“难受吗？”", "unit": 48}

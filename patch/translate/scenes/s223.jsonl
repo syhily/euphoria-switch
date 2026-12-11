@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s223:pc89", "line": 22, "pc": 89, "script_id": 223, "source": "word", "translation": "箱子出现了。", "unit": 27}
 {"codec": "cp932", "key": "word:s223:pc92", "line": 23, "pc": 92, "script_id": 223, "source": "word", "translation": "箱子究竟是怎么出现的。", "unit": 28}
 {"codec": "cp932", "key": "word:s223:pc94", "line": 24, "pc": 94, "script_id": 223, "source": "word", "translation": "悄无声息，毫无气息，就像变魔术一样凭空出现。", "unit": 29}
-{"codec": "cp932", "key": "word:s223:pc96", "line": 25, "pc": 96, "script_id": 223, "source": "word", "translation": "我想起VIP室里食物的消失与出现。", "unit": 30}
+{"codec": "cp932", "key": "word:s223:pc96", "line": 25, "pc": 96, "script_id": 223, "source": "word", "translation": "我想起 VIP 室里食物的消失与出现。", "unit": 30}
 {"codec": "cp932", "key": "word:s223:pc98", "line": 26, "pc": 98, "script_id": 223, "source": "word", "translation": "正如我当时的推测，在这几分钟、或者几秒钟之间，我的意识是被切断了么？", "unit": 31}
 {"codec": "cp932", "key": "word:s223:pc100", "line": 27, "pc": 100, "script_id": 223, "source": "word", "translation": "我睁着眼睛直挺挺地站着，就像故事里的", "unit": 32}
 {"codec": "cp932", "key": "word:s223:pc102", "line": 27, "pc": 102, "script_id": 223, "source": "word", "translation": "石化的人，或是被停住了时间的人一样。", "unit": 33}

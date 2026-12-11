@@ -303,11 +303,11 @@
 {"codec": "cp932", "key": "word:s183:pc1012", "line": 228, "pc": 1012, "script_id": 183, "source": "word", "translation": "绝对要救她。", "unit": 302}
 {"codec": "cp932", "key": "word:s183:pc1014", "line": 229, "pc": 1014, "script_id": 183, "source": "word", "translation": "绝对、绝对、绝对、绝对！", "unit": 303}
 {"codec": "cp932", "key": "word:s183:pc1017", "line": 230, "pc": 1017, "script_id": 183, "source": "word", "translation": "合成声：“救出条件。”", "unit": 304}
-{"codec": "cp932", "key": "word:s183:pc1020", "line": 231, "pc": 1020, "script_id": 183, "source": "word", "translation": "合成声：“救出法A。”", "unit": 305}
+{"codec": "cp932", "key": "word:s183:pc1020", "line": 231, "pc": 1020, "script_id": 183, "source": "word", "translation": "合成声：“救出法 A。”", "unit": 305}
 {"codec": "cp932", "key": "word:s183:pc1023", "line": 232, "pc": 1023, "script_id": 183, "source": "word", "translation": "合成声：“以数值等价法，将主房间标记上记载的字符串换算为一位数。”", "unit": 306}
-{"codec": "cp932", "key": "word:s183:pc1026", "line": 233, "pc": 1026, "script_id": 183, "source": "word", "translation": "合成声：“逗号记为26，句点记为27，空格记为28。句点与字符串之间不存在空格。”", "unit": 307}
+{"codec": "cp932", "key": "word:s183:pc1026", "line": 233, "pc": 1026, "script_id": 183, "source": "word", "translation": "合成声：“逗号记为 26，句点记为 27，空格记为 28。句点与字符串之间不存在空格。”", "unit": 307}
 {"codec": "cp932", "key": "word:s183:pc1029", "line": 234, "pc": 1029, "script_id": 183, "source": "word", "translation": "合成声：“能将答案的一位数输入解除装置的，只有玩家本人。”", "unit": 308}
-{"codec": "cp932", "key": "word:s183:pc1032", "line": 235, "pc": 1032, "script_id": 183, "source": "word", "translation": "合成声：“救出法B。”", "unit": 309}
+{"codec": "cp932", "key": "word:s183:pc1032", "line": 235, "pc": 1032, "script_id": 183, "source": "word", "translation": "合成声：“救出法 B。”", "unit": 309}
 {"codec": "cp932", "key": "word:s183:pc1035", "line": 236, "pc": 1035, "script_id": 183, "source": "word", "translation": "合成声：“将指定物放入圆筒容器。”", "unit": 310}
 {"codec": "cp932", "key": "word:s183:pc1038", "line": 237, "pc": 1038, "script_id": 183, "source": "word", "translation": "合成声：“指定物由玩家自由选择。只要能备妥任意一种指定物，炸弹即会解除。”", "unit": 311}
 {"codec": "cp932", "key": "word:s183:pc1041", "line": 238, "pc": 1041, "script_id": 183, "source": "word", "translation": "合成声：“距爆炸还剩十分钟。”", "unit": 312}

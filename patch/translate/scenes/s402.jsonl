@@ -18,7 +18,7 @@
 {"codec": "cp932", "key": "word:s402:pc59", "line": 16, "pc": 59, "script_id": 402, "source": "word", "translation": "菜月：“可要是这么大的工程，就不好说了呢。室内装修也做得很像样……”", "unit": 17}
 {"codec": "cp932", "key": "word:s402:pc65", "line": 17, "pc": 65, "script_id": 402, "source": "word", "translation": "菜月：“不过呢，无论看起来多么特殊，就算是完全定制的，只要是人造出来的东西……”", "unit": 18}
 {"codec": "cp932", "key": "word:s402:pc68", "line": 18, "pc": 68, "script_id": 402, "source": "word", "translation": "菜月：“不同公司的产品就会显出各自的特征哦。”", "unit": 19}
-{"codec": "cp932", "key": "word:s402:pc71", "line": 19, "pc": 71, "script_id": 402, "source": "word", "translation": "菜月：“这房间里那么多的监视器、门、灯的形状……VIP室那扇封死的窗……”", "unit": 20}
+{"codec": "cp932", "key": "word:s402:pc71", "line": 19, "pc": 71, "script_id": 402, "source": "word", "translation": "菜月：“这房间里那么多的监视器、门、灯的形状……VIP 室那扇封死的窗……”", "unit": 20}
 {"codec": "cp932", "key": "word:s402:pc77", "line": 20, "pc": 77, "script_id": 402, "source": "word", "translation": "菜月：“虽然这次没有用到，但装在门旁的认证系统……”", "unit": 21}
 {"codec": "cp932", "key": "word:s402:pc80", "line": 21, "pc": 80, "script_id": 402, "source": "word", "translation": "菜月：“我会全部记住。出去之后写到纸上……”", "unit": 22}
 {"codec": "cp932", "key": "word:s402:pc83", "line": 22, "pc": 83, "script_id": 402, "source": "word", "translation": "菜月：“如果能从我记住的设备信息里，推算出是谁……哪家企业造的……”", "unit": 23}
@@ -85,7 +85,7 @@
 {"codec": "cp932", "key": "word:s402:pc287", "line": 77, "pc": 287, "script_id": 402, "source": "word", "translation": "不……不对，是我根本没想去察觉。", "unit": 84}
 {"codec": "cp932", "key": "word:s402:pc289", "line": 78, "pc": 289, "script_id": 402, "source": "word", "translation": "我一直都跟老师待在一起，对叶的事", "unit": 85}
 {"codec": "cp932", "key": "word:s402:pc291", "line": 78, "pc": 291, "script_id": 402, "source": "word", "translation": "丝毫没有放在心上。", "unit": 86}
-{"codec": "cp932", "key": "word:s402:pc293", "line": 79, "pc": 293, "script_id": 402, "source": "word", "translation": "早知道就该让叶进VIP室的。", "unit": 87}
+{"codec": "cp932", "key": "word:s402:pc293", "line": 79, "pc": 293, "script_id": 402, "source": "word", "translation": "早知道就该让叶进 VIP 室的。", "unit": 87}
 {"codec": "cp932", "key": "word:s402:pc295", "line": 79, "pc": 295, "script_id": 402, "source": "word", "translation": "老师一个人也能查。", "unit": 88}
 {"codec": "cp932", "key": "word:s402:pc298", "line": 80, "pc": 298, "script_id": 402, "source": "word", "translation": "叶：“……呼……呼……”", "unit": 89}
 {"codec": "cp932", "key": "word:s402:pc300", "line": 81, "pc": 300, "script_id": 402, "source": "word", "translation": "传来了叶的睡息。平稳而舒缓。", "unit": 90}

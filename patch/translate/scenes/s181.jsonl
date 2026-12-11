@@ -10,7 +10,7 @@
 {"codec": "cp932", "key": "word:s181:pc29", "line": 9, "pc": 29, "script_id": 181, "source": "word", "translation": "合欢的声音也透着走投无路的紧迫。", "unit": 9}
 {"codec": "cp932", "key": "word:s181:pc31", "line": 9, "pc": 31, "script_id": 181, "source": "word", "translation": "她朝我露出一张从未见过的紧张面孔。", "unit": 10}
 {"codec": "cp932", "key": "word:s181:pc34", "line": 10, "pc": 34, "script_id": 181, "source": "word", "translation": "合成声：“救出条件。”", "unit": 11}
-{"codec": "cp932", "key": "word:s181:pc37", "line": 11, "pc": 37, "script_id": 181, "source": "word", "translation": "合成声：“须将飞刀自动射出装置的启动开关切换为OFF。开关设置在目标对象的上方。”", "unit": 12}
+{"codec": "cp932", "key": "word:s181:pc37", "line": 11, "pc": 37, "script_id": 181, "source": "word", "translation": "合成声：“须将飞刀自动射出装置的启动开关切换为 OFF。开关设置在目标对象的上方。”", "unit": 12}
 {"codec": "cp932", "key": "word:s181:pc39", "line": 12, "pc": 39, "script_id": 181, "source": "word", "translation": "“声音”的条件一传进耳朵，", "unit": 13}
 {"codec": "cp932", "key": "word:s181:pc41", "line": 12, "pc": 41, "script_id": 181, "source": "word", "translation": "我唰地把视线投向合欢的上方。", "unit": 14}
 {"codec": "cp932", "key": "word:s181:pc43", "line": 13, "pc": 43, "script_id": 181, "source": "word", "translation": "找到了！在被绑作靶子的合欢身体正上方，赫然设置着一个街机游戏里常见的巨大开关。", "unit": 15}
@@ -155,7 +155,7 @@
 {"codec": "cp932", "key": "word:s181:pc508", "line": 133, "pc": 508, "script_id": 181, "source": "word", "translation": "怎么样了……通过了吗？结束了吗？！", "unit": 154}
 {"codec": "cp932", "key": "word:s181:pc510", "line": 134, "pc": 510, "script_id": 181, "source": "word", "translation": "惠辅：“哈啊……哈啊……哈啊……哈啊……！！”", "unit": 155}
 {"codec": "cp932", "key": "word:s181:pc512", "line": 135, "pc": 512, "script_id": 181, "source": "word", "translation": "我大口大口地粗喘着。冷汗流进眼睛，视野奇怪地模糊起来。血一滴一滴落在地板上。可恶……真的很痛啊……", "unit": 156}
-{"codec": "cp932", "key": "word:s181:pc515", "line": 136, "pc": 515, "script_id": 181, "source": "word", "translation": "合成声：“已确认开关OFF及解除。”", "unit": 157}
+{"codec": "cp932", "key": "word:s181:pc515", "line": 136, "pc": 515, "script_id": 181, "source": "word", "translation": "合成声：“已确认开关 OFF 及解除。”", "unit": 157}
 {"codec": "cp932", "key": "word:s181:pc518", "line": 137, "pc": 518, "script_id": 181, "source": "word", "translation": "合成声：“目标对象：存活。”", "unit": 158}
 {"codec": "cp932", "key": "word:s181:pc521", "line": 138, "pc": 521, "script_id": 181, "source": "word", "translation": "“声音”的广播响起。", "unit": 159}
 {"codec": "cp932", "key": "word:s181:pc523", "line": 138, "pc": 523, "script_id": 181, "source": "word", "translation": "确定了。我们确实得救了。", "unit": 160}

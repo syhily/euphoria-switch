@@ -32,7 +32,7 @@
 {"codec": "cp932", "key": "word:s534:pc118", "line": 32, "pc": 118, "script_id": 534, "source": "word", "translation": "惠辅：“这也能做得出来吗？”", "unit": 31}
 {"codec": "cp932", "key": "word:s534:pc124", "line": 33, "pc": 124, "script_id": 534, "source": "word", "translation": "菜月：“简单的东西倒是能做，我们先做两种吧。首先是……嗯，找到了。”", "unit": 32}
 {"codec": "cp932", "key": "word:s534:pc126", "line": 34, "pc": 126, "script_id": 534, "source": "word", "translation": "惠辅：“是什么？”", "unit": 33}
-{"codec": "cp932", "key": "word:s534:pc132", "line": 35, "pc": 132, "script_id": 534, "source": "word", "translation": "菜月：“是醋酸。多亏摄影社还在用银盐胶片呢。然后就是，OC了。”", "unit": 34}
+{"codec": "cp932", "key": "word:s534:pc132", "line": 35, "pc": 132, "script_id": 534, "source": "word", "translation": "菜月：“是醋酸。多亏摄影社还在用银盐胶片呢。然后就是，OC 了。”", "unit": 34}
 {"codec": "cp932", "key": "word:s534:pc134", "line": 36, "pc": 134, "script_id": 534, "source": "word", "translation": "惠辅：“OC？”", "unit": 35}
 {"codec": "cp932", "key": "word:s534:pc137", "line": 37, "pc": 137, "script_id": 534, "source": "word", "translation": "菜月：“辣椒油树脂。”", "unit": 36}
 {"codec": "cp932", "key": "word:s534:pc143", "line": 38, "pc": 143, "script_id": 534, "source": "word", "translation": "菜月：“说白了，就是辣椒。”", "unit": 37}
@@ -87,8 +87,8 @@
 {"codec": "cp932", "key": "word:s534:pc295", "line": 82, "pc": 295, "script_id": 534, "source": "word", "translation": "……", "unit": 86}
 {"codec": "cp932", "key": "word:s534:pc298", "line": 83, "pc": 298, "script_id": 534, "source": "word", "translation": "菜月：“差不多……可以了吧。”", "unit": 87}
 {"codec": "cp932", "key": "word:s534:pc301", "line": 84, "pc": 301, "script_id": 534, "source": "word", "translation": "打开体育馆的正面大门。", "unit": 88}
-{"codec": "cp932", "key": "word:s534:pc305", "line": 85, "pc": 305, "script_id": 534, "source": "word", "translation": "男生A：“呜、呜……”", "unit": 89}
-{"codec": "cp932", "key": "word:s534:pc307", "line": 86, "pc": 307, "script_id": 534, "source": "word", "translation": "男生B：“咳咳……呜……咳咳……”", "unit": 90}
+{"codec": "cp932", "key": "word:s534:pc305", "line": 85, "pc": 305, "script_id": 534, "source": "word", "translation": "男生 A：“呜、呜……”", "unit": 89}
+{"codec": "cp932", "key": "word:s534:pc307", "line": 86, "pc": 307, "script_id": 534, "source": "word", "translation": "男生 B：“咳咳……呜……咳咳……”", "unit": 90}
 {"codec": "cp932", "key": "word:s534:pc310", "line": 87, "pc": 310, "script_id": 534, "source": "word", "translation": "菜月：“好。”", "unit": 91}
 {"codec": "cp932", "key": "word:s534:pc312", "line": 88, "pc": 312, "script_id": 534, "source": "word", "translation": "老师递给我一副护目镜。说是准备周到呢……这护目镜该不会是游泳用的吧？", "unit": 92}
 {"codec": "cp932", "key": "word:s534:pc315", "line": 89, "pc": 315, "script_id": 534, "source": "word", "translation": "菜月：“我去把真中同学找出来。钥匙应该在她手上。”", "unit": 93}

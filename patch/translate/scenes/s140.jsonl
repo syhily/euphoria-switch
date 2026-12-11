@@ -8,15 +8,15 @@
 {"codec": "cp932", "key": "word:s140:pc20", "line": 6, "pc": 20, "script_id": 140, "source": "word", "translation": "合成声：“下面开始游戏说明。”", "unit": 7}
 {"codec": "cp932", "key": "word:s140:pc24", "line": 7, "pc": 24, "script_id": 140, "source": "word", "translation": "游戏？游戏是什么？？？", "unit": 8}
 {"codec": "cp932", "key": "word:s140:pc27", "line": 8, "pc": 27, "script_id": 140, "source": "word", "translation": "都子：“什么？这是什么？！到底要开始什么？！”", "unit": 9}
-{"codec": "cp932", "key": "word:s140:pc31", "line": 9, "pc": 31, "script_id": 140, "source": "word", "translation": "隔壁班的少女／凛音：“闭嘴。我听不见。”", "unit": 10}
+{"codec": "cp932", "key": "word:s140:pc31", "line": 9, "pc": 31, "script_id": 140, "source": "word", "translation": "隔壁班的少女：“闭嘴。我听不见。”", "unit": 10}
 {"codec": "cp932", "key": "word:s140:pc35", "line": 10, "pc": 35, "script_id": 140, "source": "word", "translation": "都子：“……？！！”", "unit": 11}
 {"codec": "cp932", "key": "word:s140:pc37", "line": 11, "pc": 37, "script_id": 140, "source": "word", "translation": "被隔壁班的少女一语截断，班长脸都扭曲了，还是硬生生把话咽了回去。", "unit": 12}
 {"codec": "cp932", "key": "word:s140:pc39", "line": 12, "pc": 39, "script_id": 140, "source": "word", "translation": "与此同时，“声音”仍在平淡地流淌。", "unit": 13}
 {"codec": "cp932", "key": "word:s140:pc41", "line": 13, "pc": 41, "script_id": 140, "source": "word", "translation": "因为声音被加工过，完全感觉不到人的气息。或许是用语音合成软件做出来的。", "unit": 14}
 {"codec": "cp932", "key": "word:s140:pc44", "line": 14, "pc": 44, "script_id": 140, "source": "word", "translation": "合成声：“六庆馆学园，2-B。高远惠辅。”", "unit": 15}
-{"codec": "cp932", "key": "word:s140:pc47", "line": 15, "pc": 47, "script_id": 140, "source": "word", "translation": "合成声：“同为2-B。安藤都子、帆刈叶。”", "unit": 16}
+{"codec": "cp932", "key": "word:s140:pc47", "line": 15, "pc": 47, "script_id": 140, "source": "word", "translation": "合成声：“同为 2-B。安藤都子、帆刈叶。”", "unit": 16}
 {"codec": "cp932", "key": "word:s140:pc49", "line": 16, "pc": 49, "script_id": 140, "source": "word", "translation": "“声音”接连不断地念出一串名字。", "unit": 17}
-{"codec": "cp932", "key": "word:s140:pc52", "line": 17, "pc": 52, "script_id": 140, "source": "word", "translation": "合成声：“同为2-B，真中合欢。2-A，白夜凛音。”", "unit": 18}
+{"codec": "cp932", "key": "word:s140:pc52", "line": 17, "pc": 52, "script_id": 140, "source": "word", "translation": "合成声：“同为 2-B，真中合欢。2-A，白夜凛音。”", "unit": 18}
 {"codec": "cp932", "key": "word:s140:pc55", "line": 18, "pc": 55, "script_id": 140, "source": "word", "translation": "合成声：“1-D，莳羽梨香。英语教师，葵菜月。”", "unit": 19}
 {"codec": "cp932", "key": "word:s140:pc58", "line": 19, "pc": 58, "script_id": 140, "source": "word", "translation": "合成声：“以上七人将作为一组开始游戏。”", "unit": 20}
 {"codec": "cp932", "key": "word:s140:pc61", "line": 20, "pc": 61, "script_id": 140, "source": "word", "translation": "合成声：“下面说明规则。”", "unit": 21}
@@ -25,8 +25,8 @@
 {"codec": "cp932", "key": "word:s140:pc70", "line": 23, "pc": 70, "script_id": 140, "source": "word", "translation": "合成声：“另外，用于‘钥匙孔’的钥匙放在解锁室的箱子里。”", "unit": 24}
 {"codec": "cp932", "key": "word:s140:pc73", "line": 24, "pc": 73, "script_id": 140, "source": "word", "translation": "合成声：“请‘解锁者’选择‘钥匙孔’，使用钥匙开门。”", "unit": 25}
 {"codec": "cp932", "key": "word:s140:pc76", "line": 25, "pc": 76, "script_id": 140, "source": "word", "translation": "合成声：“下面设定‘解锁者’与‘钥匙孔’。设定会依照某一条件自动分配。”", "unit": 26}
-{"codec": "cp932", "key": "word:s140:pc79", "line": 26, "pc": 79, "script_id": 140, "source": "word", "translation": "合成声：“性染色体为XY的个体，将成为‘解锁者’。”", "unit": 27}
-{"codec": "cp932", "key": "word:s140:pc82", "line": 27, "pc": 82, "script_id": 140, "source": "word", "translation": "合成声：“性染色体为XX的个体，将成为‘钥匙孔’。”", "unit": 28}
+{"codec": "cp932", "key": "word:s140:pc79", "line": 26, "pc": 79, "script_id": 140, "source": "word", "translation": "合成声：“性染色体为 XY 的个体，将成为‘解锁者’。”", "unit": 27}
+{"codec": "cp932", "key": "word:s140:pc82", "line": 27, "pc": 82, "script_id": 140, "source": "word", "translation": "合成声：“性染色体为 XX 的个体，将成为‘钥匙孔’。”", "unit": 28}
 {"codec": "cp932", "key": "word:s140:pc85", "line": 28, "pc": 85, "script_id": 140, "source": "word", "translation": "合成声：“身为‘解锁者’的男性，请将箱子里的钥匙用在被设为‘钥匙孔’的女性的口、阴道、乳房、臀部等部位。”", "unit": 29}
 {"codec": "cp932", "key": "word:s140:pc88", "line": 29, "pc": 88, "script_id": 140, "source": "word", "translation": "惠辅：“……？！”", "unit": 30}
 {"codec": "cp932", "key": "word:s140:pc90", "line": 30, "pc": 90, "script_id": 140, "source": "word", "translation": "平淡的“声音”冷不丁抛出如此不祥的内容，", "unit": 31}

@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s202:pc70", "line": 26, "pc": 70, "script_id": 202, "source": "word", "translation": "我们留意着别吵醒另外两人，悄悄离开了房间。", "unit": 27}
 {"codec": "cp932", "key": "word:s202:pc76", "line": 27, "pc": 76, "script_id": 202, "source": "word", "translation": "主房间的灯也熄了。门上方的红色指示灯，让人联想到应急灯。简直像深夜的医院。", "unit": 28}
 {"codec": "cp932", "key": "word:s202:pc78", "line": 28, "pc": 78, "script_id": 202, "source": "word", "translation": "我和叶沉默地在主房间里走着。像绕着中央那群监视器转圈似的往前走。", "unit": 29}
-{"codec": "cp932", "key": "word:s202:pc80", "line": 29, "pc": 80, "script_id": 202, "source": "word", "translation": "VIP室里垂着厚厚的窗帘。看不到里面的情形，让我稍稍安了心。", "unit": 30}
+{"codec": "cp932", "key": "word:s202:pc80", "line": 29, "pc": 80, "script_id": 202, "source": "word", "translation": "VIP 室里垂着厚厚的窗帘。看不到里面的情形，让我稍稍安了心。", "unit": 30}
 {"codec": "cp932", "key": "word:s202:pc82", "line": 30, "pc": 82, "script_id": 202, "source": "word", "translation": "在两扇隔断门敞开的地方，我停下了脚步。", "unit": 31}
 {"codec": "cp932", "key": "word:s202:pc84", "line": 31, "pc": 84, "script_id": 202, "source": "word", "translation": "隔断门打开的地方，看起来是一条走廊。", "unit": 32}
 {"codec": "cp932", "key": "word:s202:pc86", "line": 32, "pc": 86, "script_id": 202, "source": "word", "translation": "只要再打开三扇这样的门，就能出去了。", "unit": 33}
@@ -42,7 +42,7 @@
 {"codec": "cp932", "key": "word:s202:pc120", "line": 40, "pc": 120, "script_id": 202, "source": "word", "translation": "叶：“这样啊……”", "unit": 41}
 {"codec": "cp932", "key": "word:s202:pc122", "line": 41, "pc": 122, "script_id": 202, "source": "word", "translation": "叶轻轻地低下头。她是有话想说。看叶的表情就能明白。", "unit": 42}
 {"codec": "cp932", "key": "word:s202:pc128", "line": 42, "pc": 128, "script_id": 202, "source": "word", "translation": "叶：“那个……小惠，我、我呀……”", "unit": 43}
-{"codec": "cp932", "key": "word:s202:pc130", "line": 43, "pc": 130, "script_id": 202, "source": "word", "translation": "叶瞥了一眼VIP室的方向。", "unit": 44}
+{"codec": "cp932", "key": "word:s202:pc130", "line": 43, "pc": 130, "script_id": 202, "source": "word", "translation": "叶瞥了一眼 VIP 室的方向。", "unit": 44}
 {"codec": "cp932", "key": "word:s202:pc136", "line": 44, "pc": 136, "script_id": 202, "source": "word", "translation": "叶：“我就在想，只把负担压给真中同学一个人……这样真的好吗？”", "unit": 45}
 {"codec": "cp932", "key": "word:s202:pc142", "line": 45, "pc": 142, "script_id": 202, "source": "word", "translation": "叶：“所以、所以呀，小惠……我……”", "unit": 46}
 {"codec": "cp932", "key": "word:s202:pc144", "line": 46, "pc": 144, "script_id": 202, "source": "word", "translation": "惠辅：“叶。”", "unit": 47}

@@ -3,9 +3,9 @@
 {"codec": "cp932", "key": "word:s162:pc5", "line": 3, "pc": 5, "script_id": 162, "source": "word", "translation": "靠近中央的地板上放着一个小小的箱子。白色的箱子。那东西应该和奖励游戏有关。", "unit": 2}
 {"codec": "cp932", "key": "word:s162:pc7", "line": 4, "pc": 7, "script_id": 162, "source": "word", "translation": "和之前的房间没什么不同。不，区别在里面……没有通向淋浴间的门。", "unit": 3}
 {"codec": "cp932", "key": "word:s162:pc9", "line": 5, "pc": 9, "script_id": 162, "source": "word", "translation": "能从主房间过去的那种单间，全都是这种类型吗？", "unit": 4}
-{"codec": "cp932", "key": "word:s162:pc11", "line": 6, "pc": 11, "script_id": 162, "source": "word", "translation": "不，不对。还有VIP室。那个房间和其他的差别相当大。", "unit": 5}
+{"codec": "cp932", "key": "word:s162:pc11", "line": 6, "pc": 11, "script_id": 162, "source": "word", "translation": "不，不对。还有 VIP 室。那个房间和其他的差别相当大。", "unit": 5}
 {"codec": "cp932", "key": "word:s162:pc13", "line": 7, "pc": 13, "script_id": 162, "source": "word", "translation": "那房间固然豪华得让人有点放不开，但有正经的饭菜和床，真是帮大忙了。可能的话，真想让大家都能用上。", "unit": 6}
-{"codec": "cp932", "key": "word:s162:pc17", "line": 8, "pc": 17, "script_id": 162, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁VIP室。”", "unit": 7}
+{"codec": "cp932", "key": "word:s162:pc17", "line": 8, "pc": 17, "script_id": 162, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁 VIP 室。”", "unit": 7}
 {"codec": "cp932", "key": "word:s162:pc20", "line": 9, "pc": 20, "script_id": 162, "source": "word", "translation": "合成声：“奖励游戏的解锁条件，以指令形式写在箱中的纸上。”", "unit": 8}
 {"codec": "cp932", "key": "word:s162:pc22", "line": 10, "pc": 22, "script_id": 162, "source": "word", "translation": "指令都已经准备好了吗？和之前的回合差别真不小啊。", "unit": 9}
 {"codec": "cp932", "key": "word:s162:pc25", "line": 11, "pc": 25, "script_id": 162, "source": "word", "translation": "合成声：“另外，箱中的指令会反映前两回合读取到的精神与体能综合值。”", "unit": 10}

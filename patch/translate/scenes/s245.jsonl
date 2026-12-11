@@ -4,7 +4,7 @@
 {"codec": "cp932", "key": "word:s245:pc29", "line": 4, "pc": 29, "script_id": 245, "source": "word", "translation": "叶：“小惠？”", "unit": 3}
 {"codec": "cp932", "key": "word:s245:pc35", "line": 5, "pc": 35, "script_id": 245, "source": "word", "translation": "梨香：“呜、呜欸……梨香不可以吗？”", "unit": 4}
 {"codec": "cp932", "key": "word:s245:pc37", "line": 6, "pc": 37, "script_id": 245, "source": "word", "translation": "惠辅：“不，我把权利让给莳羽。", "unit": 5}
-{"codec": "cp932", "key": "word:s245:pc39", "line": 6, "pc": 39, "script_id": 245, "source": "word", "translation": "莳羽，你和叶一起进VIP室。”", "unit": 6}
+{"codec": "cp932", "key": "word:s245:pc39", "line": 6, "pc": 39, "script_id": 245, "source": "word", "translation": "莳羽，你和叶一起进 VIP 室。”", "unit": 6}
 {"codec": "cp932", "key": "word:s245:pc45", "line": 7, "pc": 45, "script_id": 245, "source": "word", "translation": "叶：“我是希望小惠也能用啊。”", "unit": 7}
 {"codec": "cp932", "key": "word:s245:pc47", "line": 8, "pc": 47, "script_id": 245, "source": "word", "translation": "惠辅：“这一点我也一样。我希望叶能休息。”", "unit": 8}
 {"codec": "cp932", "key": "word:s245:pc60", "line": 9, "pc": 60, "script_id": 245, "source": "word", "translation": "菜月：“我是想让努力过的两个人去用……”", "unit": 9}
@@ -17,7 +17,7 @@
 {"codec": "cp932", "key": "word:s245:pc98", "line": 14, "pc": 98, "script_id": 245, "source": "word", "translation": "菜月：“白夜同学怎么想？”", "unit": 16}
 {"codec": "cp932", "key": "word:s245:pc101", "line": 15, "pc": 101, "script_id": 245, "source": "word", "translation": "凛音：“……”", "unit": 17}
 {"codec": "cp932", "key": "word:s245:pc107", "line": 16, "pc": 107, "script_id": 245, "source": "word", "translation": "凛音：“我……”", "unit": 18}
-{"codec": "cp932", "key": "word:s245:pc110", "line": 17, "pc": 110, "script_id": 245, "source": "word", "translation": "凛音：“我认为VIP室里的东西应该由大家分享。”", "unit": 19}
+{"codec": "cp932", "key": "word:s245:pc110", "line": 17, "pc": 110, "script_id": 245, "source": "word", "translation": "凛音：“我认为 VIP 室里的东西应该由大家分享。”", "unit": 19}
 {"codec": "cp932", "key": "word:s245:pc113", "line": 18, "pc": 113, "script_id": 245, "source": "word", "translation": "菜月：“可是要怎么分？”", "unit": 20}
 {"codec": "cp932", "key": "word:s245:pc116", "line": 19, "pc": 116, "script_id": 245, "source": "word", "translation": "菜月：“‘声音’虽然说过，能进房间的是两个人，而单人状态下不可能换人……”", "unit": 21}
 {"codec": "cp932", "key": "word:s245:pc119", "line": 20, "pc": 119, "script_id": 245, "source": "word", "translation": "凛音：“一个人进去的时候，门还不会关上。‘声音’对人的进出规定得很细，但对房间里的东西却只字未提。”", "unit": 22}
@@ -61,4 +61,4 @@
 {"codec": "cp932", "key": "word:s245:pc310", "line": 51, "pc": 310, "script_id": 245, "source": "word", "translation": "合欢：“没必要怕成那样吧？”", "unit": 60}
 {"codec": "cp932", "key": "word:s245:pc318", "line": 52, "pc": 318, "script_id": 245, "source": "word", "translation": "梨香：“呀呜！”", "unit": 61}
 {"codec": "cp932", "key": "word:s245:pc320", "line": 53, "pc": 320, "script_id": 245, "source": "word", "translation": "听到背后传来合欢的声音，莳羽真的跳了起来。", "unit": 62}
-{"codec": "cp932", "key": "word:s245:pc332", "line": 54, "pc": 332, "script_id": 245, "source": "word", "translation": "合欢迈着悠然的脚步走向VIP室。莳羽却像僵住了一样留在原地。", "unit": 63}
+{"codec": "cp932", "key": "word:s245:pc332", "line": 54, "pc": 332, "script_id": 245, "source": "word", "translation": "合欢迈着悠然的脚步走向 VIP 室。莳羽却像僵住了一样留在原地。", "unit": 63}

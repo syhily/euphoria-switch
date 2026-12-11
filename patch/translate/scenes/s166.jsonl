@@ -40,7 +40,7 @@
 {"codec": "cp932", "key": "word:s166:pc352", "line": 38, "pc": 352, "script_id": 166, "source": "word", "translation": "真是个最差劲的男人。", "unit": 39}
 {"codec": "cp932", "key": "word:s166:pc361", "line": 39, "pc": 361, "script_id": 166, "source": "word", "translation": "合欢：“哎呀，早上好。”", "unit": 40}
 {"codec": "cp932", "key": "word:s166:pc363", "line": 40, "pc": 363, "script_id": 166, "source": "word", "translation": "……是合欢啊。", "unit": 41}
-{"codec": "cp932", "key": "word:s166:pc365", "line": 41, "pc": 365, "script_id": 166, "source": "word", "translation": "从VIP室里出来的合欢，朝我这边走近。", "unit": 42}
+{"codec": "cp932", "key": "word:s166:pc365", "line": 41, "pc": 365, "script_id": 166, "source": "word", "translation": "从 VIP 室里出来的合欢，朝我这边走近。", "unit": 42}
 {"codec": "cp932", "key": "word:s166:pc371", "line": 42, "pc": 371, "script_id": 166, "source": "word", "translation": "莳羽……啊，在那边啊。", "unit": 43}
 {"codec": "cp932", "key": "word:s166:pc379", "line": 43, "pc": 379, "script_id": 166, "source": "word", "translation": "离得相当远啊……", "unit": 44}
 {"codec": "cp932", "key": "word:s166:pc385", "line": 44, "pc": 385, "script_id": 166, "source": "word", "translation": "梨香：“……！”", "unit": 45}
@@ -77,8 +77,8 @@
 {"codec": "cp932", "key": "word:s166:pc530", "line": 74, "pc": 530, "script_id": 166, "source": "word", "translation": "合欢：“那个时刻，我已经迫不及待了……”", "unit": 76}
 {"codec": "cp932", "key": "word:s166:pc532", "line": 75, "pc": 532, "script_id": 166, "source": "word", "translation": "……真叫人不快。", "unit": 77}
 {"codec": "cp932", "key": "word:s166:pc534", "line": 76, "pc": 534, "script_id": 166, "source": "word", "translation": "惠辅：“你听到了？”", "unit": 78}
-{"codec": "cp932", "key": "word:s166:pc536", "line": 77, "pc": 536, "script_id": 166, "source": "word", "translation": "从VIP室里，能把主房间的声音听得一清二楚吗？", "unit": 79}
-{"codec": "cp932", "key": "word:s166:pc538", "line": 78, "pc": 538, "script_id": 166, "source": "word", "translation": "难不成她从那间豪华的VIP室里，把一切都看在眼里？真是恶趣味。", "unit": 80}
+{"codec": "cp932", "key": "word:s166:pc536", "line": 77, "pc": 536, "script_id": 166, "source": "word", "translation": "从 VIP 室里，能把主房间的声音听得一清二楚吗？", "unit": 79}
+{"codec": "cp932", "key": "word:s166:pc538", "line": 78, "pc": 538, "script_id": 166, "source": "word", "translation": "难不成她从那间豪华的 VIP 室里，把一切都看在眼里？真是恶趣味。", "unit": 80}
 {"codec": "cp932", "key": "word:s166:pc544", "line": 79, "pc": 544, "script_id": 166, "source": "word", "translation": "合欢：“没有哦。什么都没有呀？”", "unit": 81}
 {"codec": "cp932", "key": "word:s166:pc546", "line": 80, "pc": 546, "script_id": 166, "source": "word", "translation": "……可没法保证合欢说的是真话。", "unit": 82}
 {"codec": "cp932", "key": "word:s166:pc548", "line": 81, "pc": 548, "script_id": 166, "source": "word", "translation": "可是……啊，感觉真是糟透了。", "unit": 83}
@@ -131,7 +131,7 @@
 {"codec": "cp932", "key": "word:s166:pc701", "line": 122, "pc": 701, "script_id": 166, "source": "word", "translation": "没什么交谈，众人默默吃着索然无味的饭食，", "unit": 130}
 {"codec": "cp932", "key": "word:s166:pc703", "line": 122, "pc": 703, "script_id": 166, "source": "word", "translation": "移动到了主房间。", "unit": 131}
 {"codec": "cp932", "key": "word:s166:pc742", "line": 123, "pc": 742, "script_id": 166, "source": "word", "translation": "梨香：“☆”", "unit": 132}
-{"codec": "cp932", "key": "word:s166:pc744", "line": 124, "pc": 744, "script_id": 166, "source": "word", "translation": "或许是因为待过VIP室，莳羽心情很好。", "unit": 133}
+{"codec": "cp932", "key": "word:s166:pc744", "line": 124, "pc": 744, "script_id": 166, "source": "word", "translation": "或许是因为待过 VIP 室，莳羽心情很好。", "unit": 133}
 {"codec": "cp932", "key": "word:s166:pc746", "line": 124, "pc": 746, "script_id": 166, "source": "word", "translation": "一看，莳羽穿着的制服明显是崭新的。", "unit": 134}
 {"codec": "cp932", "key": "word:s166:pc748", "line": 125, "pc": 748, "script_id": 166, "source": "word", "translation": "应该是弄脏的制服和内衣都被换掉了。", "unit": 135}
 {"codec": "cp932", "key": "word:s166:pc756", "line": 126, "pc": 756, "script_id": 166, "source": "word", "translation": "监视器上的红色数字不断减少。", "unit": 136}

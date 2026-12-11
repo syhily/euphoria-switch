@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s261:pc3", "line": 1, "pc": 3, "script_id": 261, "source": "word", "translation": "回到主房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s261:pc5", "line": 2, "pc": 5, "script_id": 261, "source": "word", "translation": "莳羽跑了过来。", "unit": 1}
-{"codec": "cp932", "key": "word:s261:pc14", "line": 3, "pc": 14, "script_id": 261, "source": "word", "translation": "梨香：“VIP室打开了哟！”", "unit": 2}
+{"codec": "cp932", "key": "word:s261:pc14", "line": 3, "pc": 14, "script_id": 261, "source": "word", "translation": "梨香：“VIP 室打开了哟！”", "unit": 2}
 {"codec": "cp932", "key": "word:s261:pc16", "line": 4, "pc": 16, "script_id": 261, "source": "word", "translation": "惠辅：“这样啊。”", "unit": 3}
 {"codec": "cp932", "key": "word:s261:pc18", "line": 5, "pc": 18, "script_id": 261, "source": "word", "translation": "惠辅：“不过这次，是我和叶要用。可以吧？”", "unit": 4}
 {"codec": "cp932", "key": "word:s261:pc36", "line": 6, "pc": 36, "script_id": 261, "source": "word", "translation": "凛音：“……嗯。”", "unit": 5}
@@ -31,5 +31,5 @@
 {"codec": "cp932", "key": "word:s261:pc158", "line": 29, "pc": 158, "script_id": 261, "source": "word", "translation": "叶：“小惠……”", "unit": 30}
 {"codec": "cp932", "key": "word:s261:pc160", "line": 30, "pc": 160, "script_id": 261, "source": "word", "translation": "惠辅：“走吧。”", "unit": 31}
 {"codec": "cp932", "key": "word:s261:pc166", "line": 31, "pc": 166, "script_id": 261, "source": "word", "translation": "松开抓住的手腕，改成紧紧握住她的手。", "unit": 32}
-{"codec": "cp932", "key": "word:s261:pc168", "line": 31, "pc": 168, "script_id": 261, "source": "word", "translation": "朝VIP室走去。", "unit": 33}
+{"codec": "cp932", "key": "word:s261:pc168", "line": 31, "pc": 168, "script_id": 261, "source": "word", "translation": "朝 VIP 室走去。", "unit": 33}
 {"codec": "cp932", "key": "word:s261:pc170", "line": 32, "pc": 170, "script_id": 261, "source": "word", "translation": "手始终没有松开。", "unit": 34}

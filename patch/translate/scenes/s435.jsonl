@@ -1,29 +1,29 @@
 {"codec": "cp932", "key": "word:s435:pc0", "line": 1, "pc": 0, "script_id": 435, "source": "word", "translation": "……", "unit": 0}
 {"codec": "cp932", "key": "word:s435:pc2", "line": 2, "pc": 2, "script_id": 435, "source": "word", "translation": "……", "unit": 1}
 {"codec": "cp932", "key": "word:s435:pc4", "line": 3, "pc": 4, "script_id": 435, "source": "word", "translation": "……", "unit": 2}
-{"codec": "cp932", "key": "word:s435:pc15", "line": 4, "pc": 15, "script_id": 435, "source": "word", "translation": "看守F：“喂。”", "unit": 3}
+{"codec": "cp932", "key": "word:s435:pc15", "line": 4, "pc": 15, "script_id": 435, "source": "word", "translation": "看守 F：“喂。”", "unit": 3}
 {"codec": "cp932", "key": "word:s435:pc17", "line": 5, "pc": 17, "script_id": 435, "source": "word", "translation": "门开了，看守走了进来。", "unit": 4}
 {"codec": "cp932", "key": "word:s435:pc19", "line": 5, "pc": 19, "script_id": 435, "source": "word", "translation": "被踢完丢在这里，还没过十分钟。", "unit": 5}
 {"codec": "cp932", "key": "word:s435:pc21", "line": 6, "pc": 21, "script_id": 435, "source": "word", "translation": "对只是把脸从呕吐物挪开、此外什么都没做的我", "unit": 6}
 {"codec": "cp932", "key": "word:s435:pc23", "line": 6, "pc": 23, "script_id": 435, "source": "word", "translation": "看守轻轻皱起眉头。", "unit": 7}
-{"codec": "cp932", "key": "word:s435:pc25", "line": 7, "pc": 25, "script_id": 435, "source": "word", "translation": "看守F：“怎么，你好歹打扫一下啊。”", "unit": 8}
+{"codec": "cp932", "key": "word:s435:pc25", "line": 7, "pc": 25, "script_id": 435, "source": "word", "translation": "看守 F：“怎么，你好歹打扫一下啊。”", "unit": 8}
 {"codec": "cp932", "key": "word:s435:pc27", "line": 8, "pc": 27, "script_id": 435, "source": "word", "translation": "惠辅：“……再过一会儿，我就收拾。”", "unit": 9}
-{"codec": "cp932", "key": "word:s435:pc29", "line": 9, "pc": 29, "script_id": 435, "source": "word", "translation": "看守F：“不用，没事。我会叫别人来干。”", "unit": 10}
+{"codec": "cp932", "key": "word:s435:pc29", "line": 9, "pc": 29, "script_id": 435, "source": "word", "translation": "看守 F：“不用，没事。我会叫别人来干。”", "unit": 10}
 {"codec": "cp932", "key": "word:s435:pc35", "line": 10, "pc": 35, "script_id": 435, "source": "word", "translation": "看守说完，把脸探出教室外，", "unit": 11}
 {"codec": "cp932", "key": "word:s435:pc37", "line": 10, "pc": 37, "script_id": 435, "source": "word", "translation": "冲着走廊里的人喊道。", "unit": 12}
-{"codec": "cp932", "key": "word:s435:pc39", "line": 11, "pc": 39, "script_id": 435, "source": "word", "translation": "看守F：“喂！这边也拜托打扫一下。……不愿意？不愿意就叫别人来干！”", "unit": 13}
+{"codec": "cp932", "key": "word:s435:pc39", "line": 11, "pc": 39, "script_id": 435, "source": "word", "translation": "看守 F：“喂！这边也拜托打扫一下。……不愿意？不愿意就叫别人来干！”", "unit": 13}
 {"codec": "cp932", "key": "word:s435:pc41", "line": 12, "pc": 41, "script_id": 435, "source": "word", "translation": "走廊里的人：“……？！！……！！……！！！”", "unit": 14}
 {"codec": "cp932", "key": "word:s435:pc43", "line": 13, "pc": 43, "script_id": 435, "source": "word", "translation": "传回来一声像是抱怨的怒吼。", "unit": 15}
 {"codec": "cp932", "key": "word:s435:pc45", "line": 13, "pc": 45, "script_id": 435, "source": "word", "translation": "虽然听不清内容，但从语气能想象出是在抱怨。", "unit": 16}
-{"codec": "cp932", "key": "word:s435:pc47", "line": 14, "pc": 47, "script_id": 435, "source": "word", "translation": "看守F：“啊？！我不行。我要把这家伙带去体育馆。”", "unit": 17}
+{"codec": "cp932", "key": "word:s435:pc47", "line": 14, "pc": 47, "script_id": 435, "source": "word", "translation": "看守 F：“啊？！我不行。我要把这家伙带去体育馆。”", "unit": 17}
 {"codec": "cp932", "key": "word:s435:pc49", "line": 15, "pc": 49, "script_id": 435, "source": "word", "translation": "体育馆？是要带我去合欢那里吗？", "unit": 18}
-{"codec": "cp932", "key": "word:s435:pc57", "line": 16, "pc": 57, "script_id": 435, "source": "word", "translation": "看守F：“喂，你。”", "unit": 19}
+{"codec": "cp932", "key": "word:s435:pc57", "line": 16, "pc": 57, "script_id": 435, "source": "word", "translation": "看守 F：“喂，你。”", "unit": 19}
 {"codec": "cp932", "key": "word:s435:pc59", "line": 17, "pc": 59, "script_id": 435, "source": "word", "translation": "哗地一下，布蒙上了我的脸。", "unit": 20}
 {"codec": "cp932", "key": "word:s435:pc61", "line": 18, "pc": 61, "script_id": 435, "source": "word", "translation": "……被粗暴扔过来的那东西，", "unit": 21}
 {"codec": "cp932", "key": "word:s435:pc63", "line": 18, "pc": 63, "script_id": 435, "source": "word", "translation": "是洗好晾干的毛巾和衬衫。", "unit": 22}
-{"codec": "cp932", "key": "word:s435:pc65", "line": 19, "pc": 65, "script_id": 435, "source": "word", "translation": "看守F：“给，水。要去见合欢大人，把自己弄干净点。”", "unit": 23}
+{"codec": "cp932", "key": "word:s435:pc65", "line": 19, "pc": 65, "script_id": 435, "source": "word", "translation": "看守 F：“给，水。要去见合欢大人，把自己弄干净点。”", "unit": 23}
 {"codec": "cp932", "key": "word:s435:pc67", "line": 20, "pc": 67, "script_id": 435, "source": "word", "translation": "一桶水被放在了入口附近。", "unit": 24}
-{"codec": "cp932", "key": "word:s435:pc69", "line": 21, "pc": 69, "script_id": 435, "source": "word", "translation": "看守F：“五分钟过后我会再来。", "unit": 25}
+{"codec": "cp932", "key": "word:s435:pc69", "line": 21, "pc": 69, "script_id": 435, "source": "word", "translation": "看守 F：“五分钟过后我会再来。", "unit": 25}
 {"codec": "cp932", "key": "word:s435:pc71", "line": 21, "pc": 71, "script_id": 435, "source": "word", "translation": "在那之前把准备做好。”", "unit": 26}
 {"codec": "cp932", "key": "word:s435:pc78", "line": 22, "pc": 78, "script_id": 435, "source": "word", "translation": "看守走出教室。", "unit": 27}
 {"codec": "cp932", "key": "word:s435:pc80", "line": 23, "pc": 80, "script_id": 435, "source": "word", "translation": "……刚才那个看守，是张没见过的新面孔……", "unit": 28}
@@ -36,8 +36,8 @@
 {"codec": "cp932", "key": "word:s435:pc94", "line": 27, "pc": 94, "script_id": 435, "source": "word", "translation": "再用拧干的毛巾擦净身体，穿上衬衫。", "unit": 35}
 {"codec": "cp932", "key": "word:s435:pc96", "line": 28, "pc": 96, "script_id": 435, "source": "word", "translation": "制服上多少带点酸馊味，不过我不去计较。反正很快鼻子就会习惯，不再在意。", "unit": 36}
 {"codec": "cp932", "key": "word:s435:pc99", "line": 29, "pc": 99, "script_id": 435, "source": "word", "translation": "收拾妥当时，看守再次出现了。", "unit": 37}
-{"codec": "cp932", "key": "word:s435:pc113", "line": 30, "pc": 113, "script_id": 435, "source": "word", "translation": "看守F：“走吧。”", "unit": 38}
-{"codec": "cp932", "key": "word:s435:pc115", "line": 31, "pc": 115, "script_id": 435, "source": "word", "translation": "看守G：“站起来，双手举起来。好，就这样老实待着别动……”", "unit": 39}
+{"codec": "cp932", "key": "word:s435:pc113", "line": 30, "pc": 113, "script_id": 435, "source": "word", "translation": "看守 F：“走吧。”", "unit": 38}
+{"codec": "cp932", "key": "word:s435:pc115", "line": 31, "pc": 115, "script_id": 435, "source": "word", "translation": "看守 G：“站起来，双手举起来。好，就这样老实待着别动……”", "unit": 39}
 {"codec": "cp932", "key": "word:s435:pc124", "line": 32, "pc": 124, "script_id": 435, "source": "word", "translation": "绕到我背后的看守，在我身上捆了一根绳子。和拴在手铐上的那根不是同一根。", "unit": 40}
 {"codec": "cp932", "key": "word:s435:pc128", "line": 33, "pc": 128, "script_id": 435, "source": "word", "translation": "前面一人、后面一人，我就这样被两人押着走。", "unit": 41}
 {"codec": "cp932", "key": "word:s435:pc130", "line": 34, "pc": 130, "script_id": 435, "source": "word", "translation": "捆住身体的绳子由后面的看守牵着，", "unit": 42}
@@ -62,8 +62,8 @@
 {"codec": "cp932", "key": "word:s435:pc170", "line": 45, "pc": 170, "script_id": 435, "source": "word", "translation": "……不止一个人。有好几个。", "unit": 61}
 {"codec": "cp932", "key": "word:s435:pc172", "line": 46, "pc": 172, "script_id": 435, "source": "word", "translation": "合欢站在离牢笼有一段距离的地方，", "unit": 62}
 {"codec": "cp932", "key": "word:s435:pc174", "line": 46, "pc": 174, "script_id": 435, "source": "word", "translation": "脸上浮着从容悠闲的笑。", "unit": 63}
-{"codec": "cp932", "key": "word:s435:pc187", "line": 47, "pc": 187, "script_id": 435, "source": "word", "translation": "看守F：“别耍花样。”", "unit": 64}
-{"codec": "cp932", "key": "word:s435:pc189", "line": 48, "pc": 189, "script_id": 435, "source": "word", "translation": "看守G：“你要是闹起来，可就给我们添麻烦了。”", "unit": 65}
+{"codec": "cp932", "key": "word:s435:pc187", "line": 47, "pc": 187, "script_id": 435, "source": "word", "translation": "看守 F：“别耍花样。”", "unit": 64}
+{"codec": "cp932", "key": "word:s435:pc189", "line": 48, "pc": 189, "script_id": 435, "source": "word", "translation": "看守 G：“你要是闹起来，可就给我们添麻烦了。”", "unit": 65}
 {"codec": "cp932", "key": "word:s435:pc198", "line": 49, "pc": 198, "script_id": 435, "source": "word", "translation": "我被带到合欢面前。手铐和绳子原封未动。这下真有当囚犯的感觉了。", "unit": 66}
 {"codec": "cp932", "key": "word:s435:pc208", "line": 50, "pc": 208, "script_id": 435, "source": "word", "translation": "合欢：“来了呢。”", "unit": 67}
 {"codec": "cp932", "key": "word:s435:pc210", "line": 51, "pc": 210, "script_id": 435, "source": "word", "translation": "惠辅：“……叶在哪里。”", "unit": 68}

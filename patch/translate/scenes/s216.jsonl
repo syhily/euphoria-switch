@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s216:pc3", "line": 1, "pc": 3, "script_id": 216, "source": "word", "translation": "回到主房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s216:pc17", "line": 2, "pc": 17, "script_id": 216, "source": "word", "translation": "梨香：“合欢学姐——！”", "unit": 1}
-{"codec": "cp932", "key": "word:s216:pc23", "line": 3, "pc": 23, "script_id": 216, "source": "word", "translation": "梨香：“VIP室打开了哟！”", "unit": 2}
+{"codec": "cp932", "key": "word:s216:pc23", "line": 3, "pc": 23, "script_id": 216, "source": "word", "translation": "梨香：“VIP 室打开了哟！”", "unit": 2}
 {"codec": "cp932", "key": "word:s216:pc25", "line": 4, "pc": 25, "script_id": 216, "source": "word", "translation": "满脸笑容的莳羽像只小狗似的飞扑过来。", "unit": 3}
 {"codec": "cp932", "key": "word:s216:pc31", "line": 5, "pc": 31, "script_id": 216, "source": "word", "translation": "合欢：“是吗？也有好多美味佳肴吗？”", "unit": 4}
 {"codec": "cp932", "key": "word:s216:pc33", "line": 6, "pc": 33, "script_id": 216, "source": "word", "translation": "像贵妇人抚摸着跑过来的小狗那样", "unit": 5}
@@ -79,4 +79,4 @@
 {"codec": "cp932", "key": "word:s216:pc405", "line": 74, "pc": 405, "script_id": 216, "source": "word", "translation": "这次她倒露出一副异常温顺受伤的表情啊。……这家伙真是花样百出。", "unit": 78}
 {"codec": "cp932", "key": "word:s216:pc411", "line": 75, "pc": 411, "script_id": 216, "source": "word", "translation": "在这里手下留情也好，动了同情心也好，最后注定还是被她笑话。我绝不再被骗。", "unit": 79}
 {"codec": "cp932", "key": "word:s216:pc413", "line": 76, "pc": 413, "script_id": 216, "source": "word", "translation": "必须设法扭转这不利的局面，哪怕一丝一毫也好。", "unit": 80}
-{"codec": "cp932", "key": "word:s216:pc415", "line": 76, "pc": 415, "script_id": 216, "source": "word", "translation": "怀着决心，我朝VIP室走去。", "unit": 81}
+{"codec": "cp932", "key": "word:s216:pc415", "line": 76, "pc": 415, "script_id": 216, "source": "word", "translation": "怀着决心，我朝 VIP 室走去。", "unit": 81}

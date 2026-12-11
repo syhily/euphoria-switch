@@ -1,9 +1,9 @@
 {"codec": "cp932", "key": "word:s330:pc7", "line": 1, "pc": 7, "script_id": 330, "source": "word", "translation": "梨香：“当然梨香可以进去对吧？因为，梨香超级努力过了嘛！对吧？”", "unit": 0}
 {"codec": "cp932", "key": "word:s330:pc9", "line": 2, "pc": 9, "script_id": 330, "source": "word", "translation": "叶对莳羽的话点了点头。", "unit": 1}
-{"codec": "cp932", "key": "word:s330:pc27", "line": 3, "pc": 27, "script_id": 330, "source": "word", "translation": "叶：“我觉得，两个人都那么努力了，就让两个人一起用VIP室就好了。”", "unit": 2}
+{"codec": "cp932", "key": "word:s330:pc27", "line": 3, "pc": 27, "script_id": 330, "source": "word", "translation": "叶：“我觉得，两个人都那么努力了，就让两个人一起用 VIP 室就好了。”", "unit": 2}
 {"codec": "cp932", "key": "word:s330:pc40", "line": 4, "pc": 40, "script_id": 330, "source": "word", "translation": "凛音：“……”", "unit": 3}
-{"codec": "cp932", "key": "word:s330:pc43", "line": 5, "pc": 43, "script_id": 330, "source": "word", "translation": "凛音：“我认为VIP室里的东西应该由大家分享。”", "unit": 4}
-{"codec": "cp932", "key": "word:s330:pc49", "line": 6, "pc": 49, "script_id": 330, "source": "word", "translation": "凛音：“不过，参加过奖励游戏的两人，有决定VIP室怎么用的资格。”", "unit": 5}
+{"codec": "cp932", "key": "word:s330:pc43", "line": 5, "pc": 43, "script_id": 330, "source": "word", "translation": "凛音：“我认为 VIP 室里的东西应该由大家分享。”", "unit": 4}
+{"codec": "cp932", "key": "word:s330:pc49", "line": 6, "pc": 49, "script_id": 330, "source": "word", "translation": "凛音：“不过，参加过奖励游戏的两人，有决定 VIP 室怎么用的资格。”", "unit": 5}
 {"codec": "cp932", "key": "word:s330:pc65", "line": 7, "pc": 65, "script_id": 330, "source": "word", "translation": "菜月：“你是什么意见？”", "unit": 6}
 {"codec": "cp932", "key": "word:s330:pc67", "line": 8, "pc": 67, "script_id": 330, "source": "word", "translation": "老师看着这边问道。", "unit": 7}
 {"codec": "cp932", "key": "word:s330:pc69", "line": 9, "pc": 69, "script_id": 330, "source": "word", "translation": "惠辅：“问我吗？”", "unit": 8}
@@ -34,4 +34,4 @@
 {"codec": "cp932", "key": "word:s330:pc201", "line": 32, "pc": 201, "script_id": 330, "source": "word", "translation": "合欢：“没必要怕成那样吧？”", "unit": 33}
 {"codec": "cp932", "key": "word:s330:pc209", "line": 33, "pc": 209, "script_id": 330, "source": "word", "translation": "梨香：“呀呜！”", "unit": 34}
 {"codec": "cp932", "key": "word:s330:pc211", "line": 34, "pc": 211, "script_id": 330, "source": "word", "translation": "听见背后传来合欢的声音，莳羽当真跳了起来。", "unit": 35}
-{"codec": "cp932", "key": "word:s330:pc220", "line": 35, "pc": 220, "script_id": 330, "source": "word", "translation": "合欢迈着悠然的步伐朝VIP室走去。莳羽却像僵住了一样留在原地不动。", "unit": 36}
+{"codec": "cp932", "key": "word:s330:pc220", "line": 35, "pc": 220, "script_id": 330, "source": "word", "translation": "合欢迈着悠然的步伐朝 VIP 室走去。莳羽却像僵住了一样留在原地不动。", "unit": 36}

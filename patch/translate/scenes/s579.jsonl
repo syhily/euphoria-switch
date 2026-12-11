@@ -1,8 +1,8 @@
 {"codec": "cp932", "key": "word:s579:pc2", "line": 1, "pc": 2, "script_id": 579, "source": "word", "translation": "……", "unit": 0}
 {"codec": "cp932", "key": "word:s579:pc18", "line": 2, "pc": 18, "script_id": 579, "source": "word", "translation": "都子：“起立——敬礼！”", "unit": 1}
 {"codec": "cp932", "key": "word:s579:pc27", "line": 3, "pc": 27, "script_id": 579, "source": "word", "translation": "老师：“好——大家早上好。”", "unit": 2}
-{"codec": "cp932", "key": "word:s579:pc38", "line": 4, "pc": 38, "script_id": 579, "source": "word", "translation": "男生A：“喂、喂……那就是转学生吗……？”", "unit": 3}
-{"codec": "cp932", "key": "word:s579:pc40", "line": 5, "pc": 40, "script_id": 579, "source": "word", "translation": "男生B：“超漂亮的美少女啊……”", "unit": 4}
+{"codec": "cp932", "key": "word:s579:pc38", "line": 4, "pc": 38, "script_id": 579, "source": "word", "translation": "男生 A：“喂、喂……那就是转学生吗……？”", "unit": 3}
+{"codec": "cp932", "key": "word:s579:pc40", "line": 5, "pc": 40, "script_id": 579, "source": "word", "translation": "男生 B：“超漂亮的美少女啊……”", "unit": 4}
 {"codec": "cp932", "key": "word:s579:pc42", "line": 6, "pc": 42, "script_id": 579, "source": "word", "translation": "与老师一同走进来的美少女让教室一片骚动。不只是男生。那宛如人偶般、美得不似真人的长相，连女生们都看入了迷。", "unit": 5}
 {"codec": "cp932", "key": "word:s579:pc49", "line": 7, "pc": 49, "script_id": 579, "source": "word", "translation": "老师：“好了好了，安静！”", "unit": 6}
 {"codec": "cp932", "key": "word:s579:pc55", "line": 8, "pc": 55, "script_id": 579, "source": "word", "translation": "老师：“我来介绍一下转学生。从今天起转入这个班的，是真中合欢同学哦。”", "unit": 7}
@@ -119,26 +119,26 @@
 {"codec": "cp932", "key": "word:s579:pc323", "line": 113, "pc": 323, "script_id": 579, "source": "word", "translation": "惠辅：“我说，合欢……”", "unit": 118}
 {"codec": "cp932", "key": "word:s579:pc332", "line": 114, "pc": 332, "script_id": 579, "source": "word", "translation": "我招呼了一声正在旁边往书包里塞东西的合欢，她立刻抬起头，轻轻歪了歪脑袋。", "unit": 119}
 {"codec": "cp932", "key": "word:s579:pc334", "line": 115, "pc": 334, "script_id": 579, "source": "word", "translation": "惠辅：“今天呢……有点话想……”", "unit": 120}
-{"codec": "cp932", "key": "word:s579:pc339", "line": 116, "pc": 339, "script_id": 579, "source": "word", "translation": "女同学A：“真中同学——！”", "unit": 121}
+{"codec": "cp932", "key": "word:s579:pc339", "line": 116, "pc": 339, "script_id": 579, "source": "word", "translation": "女同学 A：“真中同学——！”", "unit": 121}
 {"codec": "cp932", "key": "word:s579:pc341", "line": 117, "pc": 341, "script_id": 579, "source": "word", "translation": "……哎呀。", "unit": 122}
 {"codec": "cp932", "key": "word:s579:pc343", "line": 118, "pc": 343, "script_id": 579, "source": "word", "translation": "注意到朝合欢跑来的女生，我闭上了嘴。", "unit": 123}
 {"codec": "cp932", "key": "word:s579:pc345", "line": 118, "pc": 345, "script_id": 579, "source": "word", "translation": "合欢周围立刻围上来一群人。", "unit": 124}
 {"codec": "cp932", "key": "word:s579:pc351", "line": 119, "pc": 351, "script_id": 579, "source": "word", "translation": "合欢：“……”", "unit": 125}
-{"codec": "cp932", "key": "word:s579:pc353", "line": 120, "pc": 353, "script_id": 579, "source": "word", "translation": "女同学B：“今天要去菜月老师那边吧？”", "unit": 126}
+{"codec": "cp932", "key": "word:s579:pc353", "line": 120, "pc": 353, "script_id": 579, "source": "word", "translation": "女同学 B：“今天要去菜月老师那边吧？”", "unit": 126}
 {"codec": "cp932", "key": "word:s579:pc355", "line": 121, "pc": 355, "script_id": 579, "source": "word", "translation": "菜月老师那边……啊，英语会话社的读书会啊……", "unit": 127}
 {"codec": "cp932", "key": "word:s579:pc357", "line": 121, "pc": 357, "script_id": 579, "source": "word", "translation": "从国外回来的合欢，在这种聚会上可是抢手的红人。", "unit": 128}
-{"codec": "cp932", "key": "word:s579:pc359", "line": 122, "pc": 359, "script_id": 579, "source": "word", "translation": "女同学C：“真中同学的英语超级棒，好期待！”", "unit": 129}
+{"codec": "cp932", "key": "word:s579:pc359", "line": 122, "pc": 359, "script_id": 579, "source": "word", "translation": "女同学 C：“真中同学的英语超级棒，好期待！”", "unit": 129}
 {"codec": "cp932", "key": "word:s579:pc365", "line": 123, "pc": 365, "script_id": 579, "source": "word", "translation": "合欢：“……谢谢。”", "unit": 130}
-{"codec": "cp932", "key": "word:s579:pc367", "line": 124, "pc": 367, "script_id": 579, "source": "word", "translation": "女同学B：“翻译的方式也特别有意思……有真中同学在，读书会热闹的程度完全不一样哦。”", "unit": 131}
+{"codec": "cp932", "key": "word:s579:pc367", "line": 124, "pc": 367, "script_id": 579, "source": "word", "translation": "女同学 B：“翻译的方式也特别有意思……有真中同学在，读书会热闹的程度完全不一样哦。”", "unit": 131}
 {"codec": "cp932", "key": "word:s579:pc373", "line": 125, "pc": 373, "script_id": 579, "source": "word", "translation": "合欢：“……是吗？不过我很开心哦。谢谢。”", "unit": 132}
-{"codec": "cp932", "key": "word:s579:pc375", "line": 126, "pc": 375, "script_id": 579, "source": "word", "translation": "女同学D：“真中同学，一起去社团活动室嘛——”", "unit": 133}
+{"codec": "cp932", "key": "word:s579:pc375", "line": 126, "pc": 375, "script_id": 579, "source": "word", "translation": "女同学 D：“真中同学，一起去社团活动室嘛——”", "unit": 133}
 {"codec": "cp932", "key": "word:s579:pc380", "line": 127, "pc": 380, "script_id": 579, "source": "word", "translation": "合欢一脸为难地看向我。似乎还惦记着刚才没说完的话。", "unit": 134}
 {"codec": "cp932", "key": "word:s579:pc383", "line": 128, "pc": 383, "script_id": 579, "source": "word", "translation": "合欢：“……”", "unit": 135}
 {"codec": "cp932", "key": "word:s579:pc389", "line": 129, "pc": 389, "script_id": 579, "source": "word", "translation": "合欢：“那个，稍微……等……”", "unit": 136}
 {"codec": "cp932", "key": "word:s579:pc391", "line": 130, "pc": 391, "script_id": 579, "source": "word", "translation": "惠辅：“不用，没事。回头再说。”", "unit": 137}
 {"codec": "cp932", "key": "word:s579:pc396", "line": 131, "pc": 396, "script_id": 579, "source": "word", "translation": "惠辅：“我在教室等你。”", "unit": 138}
 {"codec": "cp932", "key": "word:s579:pc402", "line": 132, "pc": 402, "script_id": 579, "source": "word", "translation": "合欢：“啊……嗯……那就回头见……”", "unit": 139}
-{"codec": "cp932", "key": "word:s579:pc404", "line": 133, "pc": 404, "script_id": 579, "source": "word", "translation": "女同学B：“那走吧，真中同学！”", "unit": 140}
+{"codec": "cp932", "key": "word:s579:pc404", "line": 133, "pc": 404, "script_id": 579, "source": "word", "translation": "女同学 B：“那走吧，真中同学！”", "unit": 140}
 {"codec": "cp932", "key": "word:s579:pc410", "line": 134, "pc": 410, "script_id": 579, "source": "word", "translation": "被班上的女生们簇拥着，", "unit": 141}
 {"codec": "cp932", "key": "word:s579:pc412", "line": 134, "pc": 412, "script_id": 579, "source": "word", "translation": "合欢离去了。", "unit": 142}
 {"codec": "cp932", "key": "word:s579:pc414", "line": 135, "pc": 414, "script_id": 579, "source": "word", "translation": "惠辅：“那么——……”", "unit": 143}

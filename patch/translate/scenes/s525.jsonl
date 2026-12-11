@@ -12,20 +12,20 @@
 {"codec": "cp932", "key": "word:s525:pc25", "line": 10, "pc": 25, "script_id": 525, "source": "word", "translation": "咚、咚、咚……", "unit": 11}
 {"codec": "cp932", "key": "word:s525:pc27", "line": 11, "pc": 27, "script_id": 525, "source": "word", "translation": "对面传来脚步声。刹那间，我弓身躲进洞窟的凹陷处，屏住呼吸。", "unit": 12}
 {"codec": "cp932", "key": "word:s525:pc29", "line": 12, "pc": 29, "script_id": 525, "source": "word", "translation": "人影越来越近……", "unit": 13}
-{"codec": "cp932", "key": "word:s525:pc43", "line": 13, "pc": 43, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“……”", "unit": 14}
-{"codec": "cp932", "key": "word:s525:pc45", "line": 14, "pc": 45, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“……”", "unit": 15}
+{"codec": "cp932", "key": "word:s525:pc43", "line": 13, "pc": 43, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“……”", "unit": 14}
+{"codec": "cp932", "key": "word:s525:pc45", "line": 14, "pc": 45, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“……”", "unit": 15}
 {"codec": "cp932", "key": "word:s525:pc47", "line": 15, "pc": 47, "script_id": 525, "source": "word", "translation": "两人走过时，那身异样的装扮把我吓了一跳。", "unit": 16}
 {"codec": "cp932", "key": "word:s525:pc49", "line": 15, "pc": 49, "script_id": 525, "source": "word", "translation": "怎么回事？那件长袍是？", "unit": 17}
 {"codec": "cp932", "key": "word:s525:pc51", "line": 16, "pc": 51, "script_id": 525, "source": "word", "translation": "而且，里面穿的还是校服？脸被长袍挡着看不清，他们是同一学园的学生吗？", "unit": 18}
 {"codec": "cp932", "key": "word:s525:pc53", "line": 17, "pc": 53, "script_id": 525, "source": "word", "translation": "……总之被发现的话，恐怕会有麻烦。", "unit": 19}
 {"codec": "cp932", "key": "word:s525:pc55", "line": 18, "pc": 55, "script_id": 525, "source": "word", "translation": "紧紧蜷在凹陷处藏好身体，静候对方走过去。", "unit": 20}
-{"codec": "cp932", "key": "word:s525:pc57", "line": 19, "pc": 57, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“差不多要到集会了啊。”", "unit": 21}
-{"codec": "cp932", "key": "word:s525:pc59", "line": 20, "pc": 59, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“是祈祷仪式那场吧？”", "unit": 22}
-{"codec": "cp932", "key": "word:s525:pc61", "line": 21, "pc": 61, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“啊啊，一想到能瞻仰那位大人美丽的尊容、聆听那位大人的声音", "unit": 23}
+{"codec": "cp932", "key": "word:s525:pc57", "line": 19, "pc": 57, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“差不多要到集会了啊。”", "unit": 21}
+{"codec": "cp932", "key": "word:s525:pc59", "line": 20, "pc": 59, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“是祈祷仪式那场吧？”", "unit": 22}
+{"codec": "cp932", "key": "word:s525:pc61", "line": 21, "pc": 61, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“啊啊，一想到能瞻仰那位大人美丽的尊容、聆听那位大人的声音", "unit": 23}
 {"codec": "cp932", "key": "word:s525:pc63", "line": 21, "pc": 63, "script_id": 525, "source": "word", "translation": "现在就已经满心期待了。”", "unit": 24}
-{"codec": "cp932", "key": "word:s525:pc68", "line": 22, "pc": 68, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“老是光顾着高兴，罪孽会加重的。”", "unit": 25}
-{"codec": "cp932", "key": "word:s525:pc73", "line": 23, "pc": 73, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“哎呀，对哦。地上的痛苦才是……嘛。”", "unit": 26}
-{"codec": "cp932", "key": "word:s525:pc75", "line": 24, "pc": 75, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“嗯。”", "unit": 27}
+{"codec": "cp932", "key": "word:s525:pc68", "line": 22, "pc": 68, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“老是光顾着高兴，罪孽会加重的。”", "unit": 25}
+{"codec": "cp932", "key": "word:s525:pc73", "line": 23, "pc": 73, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“哎呀，对哦。地上的痛苦才是……嘛。”", "unit": 26}
+{"codec": "cp932", "key": "word:s525:pc75", "line": 24, "pc": 75, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“嗯。”", "unit": 27}
 {"codec": "cp932", "key": "word:s525:pc84", "line": 25, "pc": 84, "script_id": 525, "source": "word", "translation": "穿长袍的学生们笑着远去了。", "unit": 28}
 {"codec": "cp932", "key": "word:s525:pc86", "line": 26, "pc": 86, "script_id": 525, "source": "word", "translation": "不只是装束，连对话内容都透着寒意啊……", "unit": 29}
 {"codec": "cp932", "key": "word:s525:pc88", "line": 26, "pc": 88, "script_id": 525, "source": "word", "translation": "祈祷仪式？痛苦？这是怎么回事？", "unit": 30}
@@ -37,7 +37,7 @@
 {"codec": "cp932", "key": "word:s525:pc107", "line": 31, "pc": 107, "script_id": 525, "source": "word", "translation": "下一个学生是单独一人。", "unit": 36}
 {"codec": "cp932", "key": "word:s525:pc109", "line": 32, "pc": 109, "script_id": 525, "source": "word", "translation": "好——", "unit": 37}
 {"codec": "cp932", "key": "word:s525:pc117", "line": 33, "pc": 117, "script_id": 525, "source": "word", "translation": "猛冲出去，从背后一把将他反剪锁住。", "unit": 38}
-{"codec": "cp932", "key": "word:s525:pc119", "line": 34, "pc": 119, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“呃！嘎？！”", "unit": 39}
+{"codec": "cp932", "key": "word:s525:pc119", "line": 34, "pc": 119, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“呃！嘎？！”", "unit": 39}
 {"codec": "cp932", "key": "word:s525:pc121", "line": 35, "pc": 121, "script_id": 525, "source": "word", "translation": "好……一定要成功啊……！！", "unit": 40}
 {"codec": "cp932", "key": "word:s525:pc123", "line": 36, "pc": 123, "script_id": 525, "source": "word", "translation": "持续收紧，压迫颈动脉。原本乱蹬乱挣的对方，身体一下子瘫软下来。", "unit": 41}
 {"codec": "cp932", "key": "word:s525:pc126", "line": 37, "pc": 126, "script_id": 525, "source": "word", "translation": "似乎成功了……作为临场头一遭，算是很顺利……", "unit": 42}
@@ -88,14 +88,14 @@
 {"codec": "cp932", "key": "word:s525:pc252", "line": 70, "pc": 252, "script_id": 525, "source": "word", "translation": "惠辅：“……”", "unit": 87}
 {"codec": "cp932", "key": "word:s525:pc254", "line": 71, "pc": 254, "script_id": 525, "source": "word", "translation": "我装作不经意地凑近一名学生。", "unit": 88}
 {"codec": "cp932", "key": "word:s525:pc256", "line": 72, "pc": 256, "script_id": 525, "source": "word", "translation": "惠辅：“呐……”", "unit": 89}
-{"codec": "cp932", "key": "word:s525:pc264", "line": 73, "pc": 264, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“嗯？什么事？”", "unit": 90}
+{"codec": "cp932", "key": "word:s525:pc264", "line": 73, "pc": 264, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“嗯？什么事？”", "unit": 90}
 {"codec": "cp932", "key": "word:s525:pc266", "line": 74, "pc": 266, "script_id": 525, "source": "word", "translation": "回答和刚才祈祷时的气氛截然不同，透着同龄人的味道，让我稍微安心了些。", "unit": 91}
 {"codec": "cp932", "key": "word:s525:pc268", "line": 75, "pc": 268, "script_id": 525, "source": "word", "translation": "惠辅：“那个人……真厉害啊。”", "unit": 92}
-{"codec": "cp932", "key": "word:s525:pc270", "line": 76, "pc": 270, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“啊，凛音大人，是真的厉害啊……”", "unit": 93}
+{"codec": "cp932", "key": "word:s525:pc270", "line": 76, "pc": 270, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“啊，凛音大人，是真的厉害啊……”", "unit": 93}
 {"codec": "cp932", "key": "word:s525:pc272", "line": 77, "pc": 272, "script_id": 525, "source": "word", "translation": "原来她被称作凛音大人……好。", "unit": 94}
 {"codec": "cp932", "key": "word:s525:pc274", "line": 78, "pc": 274, "script_id": 525, "source": "word", "translation": "惠辅：“凛音大人不在的时候……很不安吧……”", "unit": 95}
-{"codec": "cp932", "key": "word:s525:pc276", "line": 79, "pc": 276, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“真的是啊……不过，凛音大人回到了我们身边……”", "unit": 96}
-{"codec": "cp932", "key": "word:s525:pc278", "line": 80, "pc": 278, "script_id": 525, "source": "word", "translation": "穿长袍的学生A：“好，为了凛音大人也得把活继续干下去。", "unit": 97}
+{"codec": "cp932", "key": "word:s525:pc276", "line": 79, "pc": 276, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“真的是啊……不过，凛音大人回到了我们身边……”", "unit": 96}
+{"codec": "cp932", "key": "word:s525:pc278", "line": 80, "pc": 278, "script_id": 525, "source": "word", "translation": "穿长袍的学生 A：“好，为了凛音大人也得把活继续干下去。", "unit": 97}
 {"codec": "cp932", "key": "word:s525:pc280", "line": 80, "pc": 280, "script_id": 525, "source": "word", "translation": "你也要去吧？”", "unit": 98}
 {"codec": "cp932", "key": "word:s525:pc282", "line": 81, "pc": 282, "script_id": 525, "source": "word", "translation": "惠辅：“啊、啊，当然。”", "unit": 99}
 {"codec": "cp932", "key": "word:s525:pc288", "line": 82, "pc": 288, "script_id": 525, "source": "word", "translation": "在这里换话题也不自然。现在先跟着这家伙……然后……对了……去接触白夜同学吧。", "unit": 100}
@@ -106,63 +106,63 @@
 {"codec": "cp932", "key": "word:s525:pc300", "line": 87, "pc": 300, "script_id": 525, "source": "word", "translation": "这里是……", "unit": 105}
 {"codec": "cp932", "key": "word:s525:pc302", "line": 88, "pc": 302, "script_id": 525, "source": "word", "translation": "洞窟被瓦砾封死了。穿着长袍的众人聚集在那里，正在清除瓦砾。", "unit": 106}
 {"codec": "cp932", "key": "word:s525:pc304", "line": 89, "pc": 304, "script_id": 525, "source": "word", "translation": "惠辅：“这是……”", "unit": 107}
-{"codec": "cp932", "key": "word:s525:pc312", "line": 90, "pc": 312, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“哦、是增援的啊，帮大忙了。不好意思，不是这边，能去那边帮忙吗？”", "unit": 108}
+{"codec": "cp932", "key": "word:s525:pc312", "line": 90, "pc": 312, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“哦、是增援的啊，帮大忙了。不好意思，不是这边，能去那边帮忙吗？”", "unit": 108}
 {"codec": "cp932", "key": "word:s525:pc314", "line": 91, "pc": 314, "script_id": 525, "source": "word", "translation": "惠辅：“知、知道了。”", "unit": 109}
 {"codec": "cp932", "key": "word:s525:pc320", "line": 92, "pc": 320, "script_id": 525, "source": "word", "translation": "已经到了想逃都逃不掉的地步……没办法。先帮上一阵，再找机会脱身吧。", "unit": 110}
 {"codec": "cp932", "key": "word:s525:pc322", "line": 93, "pc": 322, "script_id": 525, "source": "word", "translation": "我默默地清除着瓦砾。", "unit": 111}
 {"codec": "cp932", "key": "word:s525:pc324", "line": 93, "pc": 324, "script_id": 525, "source": "word", "translation": "……这后面到底有什么？", "unit": 112}
 {"codec": "cp932", "key": "word:s525:pc326", "line": 94, "pc": 326, "script_id": 525, "source": "word", "translation": "惠辅：“这后面到底有什么啊……”", "unit": 113}
-{"codec": "cp932", "key": "word:s525:pc334", "line": 95, "pc": 334, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“啊，你没听说吗……据说啊……那边有个和凛音大人渊源很深的房间。”", "unit": 114}
+{"codec": "cp932", "key": "word:s525:pc334", "line": 95, "pc": 334, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“啊，你没听说吗……据说啊……那边有个和凛音大人渊源很深的房间。”", "unit": 114}
 {"codec": "cp932", "key": "word:s525:pc336", "line": 96, "pc": 336, "script_id": 525, "source": "word", "translation": "惠辅：“房间？”", "unit": 115}
-{"codec": "cp932", "key": "word:s525:pc338", "line": 97, "pc": 338, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“对。就是凛音大人她……嘿咻……给。”", "unit": 116}
+{"codec": "cp932", "key": "word:s525:pc338", "line": 97, "pc": 338, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“对。就是凛音大人她……嘿咻……给。”", "unit": 116}
 {"codec": "cp932", "key": "word:s525:pc340", "line": 98, "pc": 340, "script_id": 525, "source": "word", "translation": "惠辅：“哦……”", "unit": 117}
 {"codec": "cp932", "key": "word:s525:pc342", "line": 99, "pc": 342, "script_id": 525, "source": "word", "translation": "我接过递来的岩块瓦砾，传给身后的学生。", "unit": 118}
 {"codec": "cp932", "key": "word:s525:pc344", "line": 99, "pc": 344, "script_id": 525, "source": "word", "translation": "完全是纯手工作业。他们大概是打算花时间，一点点清除瓦砾吧。", "unit": 119}
 {"codec": "cp932", "key": "word:s525:pc346", "line": 100, "pc": 346, "script_id": 525, "source": "word", "translation": "惠辅：“凛音大人怎么了？”", "unit": 120}
 {"codec": "cp932", "key": "word:s525:pc348", "line": 101, "pc": 348, "script_id": 525, "source": "word", "translation": "我压下焦躁，催他继续说下去。", "unit": 121}
-{"codec": "cp932", "key": "word:s525:pc350", "line": 102, "pc": 350, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“嗯？啊……对了……听说凛音大人离开我们的那阵子……待在某个设施里。”", "unit": 122}
+{"codec": "cp932", "key": "word:s525:pc350", "line": 102, "pc": 350, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“嗯？啊……对了……听说凛音大人离开我们的那阵子……待在某个设施里。”", "unit": 122}
 {"codec": "cp932", "key": "word:s525:pc352", "line": 103, "pc": 352, "script_id": 525, "source": "word", "translation": "心脏咚地一跳。……设施。是那个白色房间吗？肯定是。想不出别的可能。", "unit": 123}
 {"codec": "cp932", "key": "word:s525:pc354", "line": 104, "pc": 354, "script_id": 525, "source": "word", "translation": "惠辅：“什么设施……”", "unit": 124}
-{"codec": "cp932", "key": "word:s525:pc356", "line": 105, "pc": 356, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“谁知道呢，详细的事她没有告诉我们，不过听说那个设施里有一条暗道。”", "unit": 125}
+{"codec": "cp932", "key": "word:s525:pc356", "line": 105, "pc": 356, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“谁知道呢，详细的事她没有告诉我们，不过听说那个设施里有一条暗道。”", "unit": 125}
 {"codec": "cp932", "key": "word:s525:pc358", "line": 106, "pc": 358, "script_id": 525, "source": "word", "translation": "惠辅：“暗道……”", "unit": 126}
 {"codec": "cp932", "key": "word:s525:pc360", "line": 107, "pc": 360, "script_id": 525, "source": "word", "translation": "暗道！居然有那种东西……！", "unit": 127}
 {"codec": "cp932", "key": "word:s525:pc362", "line": 108, "pc": 362, "script_id": 525, "source": "word", "translation": "白夜同学为什么不告诉我？！要是能顺着那个洞逃到地上，老师她……说不定还活着啊！", "unit": 128}
-{"codec": "cp932", "key": "word:s525:pc364", "line": 109, "pc": 364, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“啊，可惜暗道的尽头被瓦砾堵死了。……也就是说，就是这后面。”", "unit": 129}
-{"codec": "cp932", "key": "word:s525:pc366", "line": 110, "pc": 366, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“凛音大人虽然找到了暗道，却不可能回到我们身边。”", "unit": 130}
+{"codec": "cp932", "key": "word:s525:pc364", "line": 109, "pc": 364, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“啊，可惜暗道的尽头被瓦砾堵死了。……也就是说，就是这后面。”", "unit": 129}
+{"codec": "cp932", "key": "word:s525:pc366", "line": 110, "pc": 366, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“凛音大人虽然找到了暗道，却不可能回到我们身边。”", "unit": 130}
 {"codec": "cp932", "key": "word:s525:pc368", "line": 111, "pc": 368, "script_id": 525, "source": "word", "translation": "惠辅：“也就是说暗道虽然有……却是条死路？”", "unit": 131}
-{"codec": "cp932", "key": "word:s525:pc370", "line": 112, "pc": 370, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“就是这么回事。不过听说有重大发现。就是那个房间。”", "unit": 132}
-{"codec": "cp932", "key": "word:s525:pc372", "line": 113, "pc": 372, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“覆满红锈的门后有个房间……开不开那扇门，全凭凛音大人的意志……”", "unit": 133}
+{"codec": "cp932", "key": "word:s525:pc370", "line": 112, "pc": 370, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“就是这么回事。不过听说有重大发现。就是那个房间。”", "unit": 132}
+{"codec": "cp932", "key": "word:s525:pc372", "line": 113, "pc": 372, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“覆满红锈的门后有个房间……开不开那扇门，全凭凛音大人的意志……”", "unit": 133}
 {"codec": "cp932", "key": "word:s525:pc374", "line": 114, "pc": 374, "script_id": 525, "source": "word", "translation": "惠辅：“那就是该到来的时刻吗？”", "unit": 134}
-{"codec": "cp932", "key": "word:s525:pc376", "line": 115, "pc": 376, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“这可说不准？我这种人根本揣摩不透凛音大人的心思。”", "unit": 135}
+{"codec": "cp932", "key": "word:s525:pc376", "line": 115, "pc": 376, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“这可说不准？我这种人根本揣摩不透凛音大人的心思。”", "unit": 135}
 {"codec": "cp932", "key": "word:s525:pc378", "line": 116, "pc": 378, "script_id": 525, "source": "word", "translation": "惠辅：“说得……也是。”", "unit": 136}
-{"codec": "cp932", "key": "word:s525:pc380", "line": 117, "pc": 380, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“来，增员也到了，作业也终于到最后关头。别闲聊了，好好干活吧。”", "unit": 137}
+{"codec": "cp932", "key": "word:s525:pc380", "line": 117, "pc": 380, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“来，增员也到了，作业也终于到最后关头。别闲聊了，好好干活吧。”", "unit": 137}
 {"codec": "cp932", "key": "word:s525:pc382", "line": 118, "pc": 382, "script_id": 525, "source": "word", "translation": "惠辅：“啊，说得是。”", "unit": 138}
 {"codec": "cp932", "key": "word:s525:pc388", "line": 119, "pc": 388, "script_id": 525, "source": "word", "translation": "……已经没必要去见白夜同学了。把这些瓦砾清开，后面就有连通白色房间的暗道。", "unit": 139}
 {"codec": "cp932", "key": "word:s525:pc392", "line": 120, "pc": 392, "script_id": 525, "source": "word", "translation": "……", "unit": 140}
 {"codec": "cp932", "key": "word:s525:pc394", "line": 121, "pc": 394, "script_id": 525, "source": "word", "translation": "……", "unit": 141}
 {"codec": "cp932", "key": "word:s525:pc396", "line": 122, "pc": 396, "script_id": 525, "source": "word", "translation": "……", "unit": 142}
-{"codec": "cp932", "key": "word:s525:pc398", "line": 123, "pc": 398, "script_id": 525, "source": "word", "translation": "穿长袍的学生D：“好！打通了一部分！”", "unit": 143}
+{"codec": "cp932", "key": "word:s525:pc398", "line": 123, "pc": 398, "script_id": 525, "source": "word", "translation": "穿长袍的学生 D：“好！打通了一部分！”", "unit": 143}
 {"codec": "cp932", "key": "word:s525:pc402", "line": 124, "pc": 402, "script_id": 525, "source": "word", "translation": "欢呼声轰然响起，整个洞窟都沸腾了。瓦砾被搬走的那一角，开出了小隧道一样的口子。", "unit": 144}
 {"codec": "cp932", "key": "word:s525:pc404", "line": 125, "pc": 404, "script_id": 525, "source": "word", "translation": "那条隧道，是通向另一头的。", "unit": 145}
-{"codec": "cp932", "key": "word:s525:pc422", "line": 126, "pc": 422, "script_id": 525, "source": "word", "translation": "穿长袍的学生C：“去禀报凛音大人吧。”", "unit": 146}
-{"codec": "cp932", "key": "word:s525:pc424", "line": 127, "pc": 424, "script_id": 525, "source": "word", "translation": "穿长袍的学生D：“嗯，就这么办。我们把洞再挖大一点。”", "unit": 147}
-{"codec": "cp932", "key": "word:s525:pc426", "line": 128, "pc": 426, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“从另一头也一起挖吧。”", "unit": 148}
+{"codec": "cp932", "key": "word:s525:pc422", "line": 126, "pc": 422, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“去禀报凛音大人吧。”", "unit": 146}
+{"codec": "cp932", "key": "word:s525:pc424", "line": 127, "pc": 424, "script_id": 525, "source": "word", "translation": "穿长袍的学生 D：“嗯，就这么办。我们把洞再挖大一点。”", "unit": 147}
+{"codec": "cp932", "key": "word:s525:pc426", "line": 128, "pc": 426, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“从另一头也一起挖吧。”", "unit": 148}
 {"codec": "cp932", "key": "word:s525:pc428", "line": 129, "pc": 428, "script_id": 525, "source": "word", "translation": "惠辅：“要是有人去另一头，我也去。我帮忙。”", "unit": 149}
-{"codec": "cp932", "key": "word:s525:pc430", "line": 130, "pc": 430, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“那就我跟你……还有……”", "unit": 150}
+{"codec": "cp932", "key": "word:s525:pc430", "line": 130, "pc": 430, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“那就我跟你……还有……”", "unit": 150}
 {"codec": "cp932", "key": "word:s525:pc442", "line": 131, "pc": 442, "script_id": 525, "source": "word", "translation": "另外几个人举起了手。隧道已经拓宽到一个人能轻松通过的程度。", "unit": 151}
 {"codec": "cp932", "key": "word:s525:pc450", "line": 132, "pc": 450, "script_id": 525, "source": "word", "translation": "惠辅：“我先过去。”", "unit": 152}
-{"codec": "cp932", "key": "word:s525:pc452", "line": 133, "pc": 452, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“是吗……知道了。拜托了。”", "unit": 153}
+{"codec": "cp932", "key": "word:s525:pc452", "line": 133, "pc": 452, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“是吗……知道了。拜托了。”", "unit": 153}
 {"codec": "cp932", "key": "word:s525:pc458", "line": 134, "pc": 458, "script_id": 525, "source": "word", "translation": "我朝对方用力点头，弯下身子，小心翼翼地钻过刚打通的隧道。", "unit": 154}
 {"codec": "cp932", "key": "word:s525:pc461", "line": 135, "pc": 461, "script_id": 525, "source": "word", "translation": "……", "unit": 155}
 {"codec": "cp932", "key": "word:s525:pc463", "line": 136, "pc": 463, "script_id": 525, "source": "word", "translation": "……", "unit": 156}
 {"codec": "cp932", "key": "word:s525:pc465", "line": 137, "pc": 465, "script_id": 525, "source": "word", "translation": "……", "unit": 157}
 {"codec": "cp932", "key": "word:s525:pc468", "line": 138, "pc": 468, "script_id": 525, "source": "word", "translation": "惠辅：“到了……”", "unit": 158}
 {"codec": "cp932", "key": "word:s525:pc470", "line": 139, "pc": 470, "script_id": 525, "source": "word", "translation": "好，到了！", "unit": 159}
-{"codec": "cp932", "key": "word:s525:pc472", "line": 140, "pc": 472, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“喂——没事吧——？！”", "unit": 160}
+{"codec": "cp932", "key": "word:s525:pc472", "line": 140, "pc": 472, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“喂——没事吧——？！”", "unit": 160}
 {"codec": "cp932", "key": "word:s525:pc474", "line": 141, "pc": 474, "script_id": 525, "source": "word", "translation": "呼唤声传了过来。", "unit": 161}
 {"codec": "cp932", "key": "word:s525:pc476", "line": 141, "pc": 476, "script_id": 525, "source": "word", "translation": "我想尽量多争取一些离开这里的时间。", "unit": 162}
 {"codec": "cp932", "key": "word:s525:pc478", "line": 142, "pc": 478, "script_id": 525, "source": "word", "translation": "惠辅：“等我一下……！有几处危险的地方，我处理好了就出声叫你们！”", "unit": 163}
-{"codec": "cp932", "key": "word:s525:pc480", "line": 143, "pc": 480, "script_id": 525, "source": "word", "translation": "穿长袍的学生B：“哦、哦！知道了！”", "unit": 164}
+{"codec": "cp932", "key": "word:s525:pc480", "line": 143, "pc": 480, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“哦、哦！知道了！”", "unit": 164}
 {"codec": "cp932", "key": "word:s525:pc482", "line": 144, "pc": 482, "script_id": 525, "source": "word", "translation": "……这样就好。", "unit": 165}
 {"codec": "cp932", "key": "word:s525:pc484", "line": 145, "pc": 484, "script_id": 525, "source": "word", "translation": "我脱下长袍，朝洞窟深处跑去。", "unit": 166}
 {"codec": "cp932", "key": "word:s525:pc486", "line": 146, "pc": 486, "script_id": 525, "source": "word", "translation": "……", "unit": 167}

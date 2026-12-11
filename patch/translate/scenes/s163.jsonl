@@ -3,8 +3,8 @@
 {"codec": "cp932", "key": "word:s163:pc14", "line": 3, "pc": 14, "script_id": 163, "source": "word", "translation": "莳羽高兴地跑了过来。", "unit": 2}
 {"codec": "cp932", "key": "word:s163:pc16", "line": 4, "pc": 16, "script_id": 163, "source": "word", "translation": "惠辅：“莳羽，怎么了？”", "unit": 3}
 {"codec": "cp932", "key": "word:s163:pc22", "line": 5, "pc": 22, "script_id": 163, "source": "word", "translation": "梨香：“漂亮房间的门打开了——！”", "unit": 4}
-{"codec": "cp932", "key": "word:s163:pc24", "line": 6, "pc": 24, "script_id": 163, "source": "word", "translation": "漂亮的房间？啊，是VIP室啊。", "unit": 5}
-{"codec": "cp932", "key": "word:s163:pc26", "line": 7, "pc": 26, "script_id": 163, "source": "word", "translation": "朝VIP室看去，门已经开了。", "unit": 6}
+{"codec": "cp932", "key": "word:s163:pc24", "line": 6, "pc": 24, "script_id": 163, "source": "word", "translation": "漂亮的房间？啊，是 VIP 室啊。", "unit": 5}
+{"codec": "cp932", "key": "word:s163:pc26", "line": 7, "pc": 26, "script_id": 163, "source": "word", "translation": "朝 VIP 室看去，门已经开了。", "unit": 6}
 {"codec": "cp932", "key": "word:s163:pc28", "line": 8, "pc": 28, "script_id": 163, "source": "word", "translation": "奖励游戏的节奏，整体上比普通解锁回合舒缓得多。", "unit": 7}
 {"codec": "cp932", "key": "word:s163:pc34", "line": 9, "pc": 34, "script_id": 163, "source": "word", "translation": "梨香：“好厉害——呼啊啊……能进那个房间了呢……”", "unit": 8}
 {"codec": "cp932", "key": "word:s163:pc36", "line": 10, "pc": 36, "script_id": 163, "source": "word", "translation": "莳羽发出了又惊叹又羡慕的叹息。", "unit": 9}
@@ -12,10 +12,10 @@
 {"codec": "cp932", "key": "word:s163:pc48", "line": 12, "pc": 48, "script_id": 163, "source": "word", "translation": "梨香：“这地方就两个人待着也太宽敞了吧？梨香累了，肚子也饿了嘛……开玩笑的啦。”", "unit": 11}
 {"codec": "cp932", "key": "word:s163:pc50", "line": 13, "pc": 50, "script_id": 163, "source": "word", "translation": "莳羽朝我们这边偷偷使了好几次眼色。", "unit": 12}
 {"codec": "cp932", "key": "word:s163:pc52", "line": 13, "pc": 52, "script_id": 163, "source": "word", "translation": "说她不长记性也好，与其说是无语，倒不如说让人佩服。", "unit": 13}
-{"codec": "cp932", "key": "word:s163:pc59", "line": 14, "pc": 59, "script_id": 163, "source": "word", "translation": "合成声：“因通过奖励游戏，VIP室已开放。”", "unit": 14}
-{"codec": "cp932", "key": "word:s163:pc62", "line": 15, "pc": 62, "script_id": 163, "source": "word", "translation": "合成声：“可入室人数为两名。进入VIP室没有入室条件。”", "unit": 15}
+{"codec": "cp932", "key": "word:s163:pc59", "line": 14, "pc": 59, "script_id": 163, "source": "word", "translation": "合成声：“因通过奖励游戏，VIP 室已开放。”", "unit": 14}
+{"codec": "cp932", "key": "word:s163:pc62", "line": 15, "pc": 62, "script_id": 163, "source": "word", "translation": "合成声：“可入室人数为两名。进入 VIP 室没有入室条件。”", "unit": 15}
 {"codec": "cp932", "key": "word:s163:pc65", "line": 16, "pc": 65, "script_id": 163, "source": "word", "translation": "合成声：“入室时将获取入室者的个人数据。入室者达到两人后，门会上锁。”", "unit": 16}
-{"codec": "cp932", "key": "word:s163:pc68", "line": 17, "pc": 68, "script_id": 163, "source": "word", "translation": "合成声：“只有一人入室的情况下，该人退出VIP室时，门会上锁。”", "unit": 17}
+{"codec": "cp932", "key": "word:s163:pc68", "line": 17, "pc": 68, "script_id": 163, "source": "word", "translation": "合成声：“只有一人入室的情况下，该人退出 VIP 室时，门会上锁。”", "unit": 17}
 {"codec": "cp932", "key": "word:s163:pc71", "line": 18, "pc": 71, "script_id": 163, "source": "word", "translation": "合成声：“说明到此为止。”", "unit": 18}
 {"codec": "cp932", "key": "word:s163:pc74", "line": 19, "pc": 74, "script_id": 163, "source": "word", "translation": "合成声：“现在进入间隔时间。”", "unit": 19}
 {"codec": "cp932", "key": "word:s163:pc77", "line": 20, "pc": 77, "script_id": 163, "source": "word", "translation": "合成声：“间隔时间将在监视器上显示。”", "unit": 20}
@@ -38,6 +38,6 @@
 {"codec": "cp932", "key": "word:s163:pc116", "line": 33, "pc": 116, "script_id": 163, "source": "word", "translation": "就连喝水，也只能喝桶里那些温吞吞的。", "unit": 37}
 {"codec": "cp932", "key": "word:s163:pc118", "line": 34, "pc": 118, "script_id": 163, "source": "word", "translation": "连时间过了多久都无从知晓。没想到摸不清时间竟这么折磨人。", "unit": 38}
 {"codec": "cp932", "key": "word:s163:pc120", "line": 35, "pc": 120, "script_id": 163, "source": "word", "translation": "到最后，连倒计时的数字都像是救星了。", "unit": 39}
-{"codec": "cp932", "key": "word:s163:pc122", "line": 36, "pc": 122, "script_id": 163, "source": "word", "translation": "大家自然而然地聚到了VIP室门前。", "unit": 40}
+{"codec": "cp932", "key": "word:s163:pc122", "line": 36, "pc": 122, "script_id": 163, "source": "word", "translation": "大家自然而然地聚到了 VIP 室门前。", "unit": 40}
 {"codec": "cp932", "key": "word:s163:pc124", "line": 37, "pc": 124, "script_id": 163, "source": "word", "translation": "“声音”的说明已经结束。", "unit": 41}
-{"codec": "cp932", "key": "word:s163:pc126", "line": 37, "pc": 126, "script_id": 163, "source": "word", "translation": "接下来只需决定这间VIP室由谁来用。", "unit": 42}
+{"codec": "cp932", "key": "word:s163:pc126", "line": 37, "pc": 126, "script_id": 163, "source": "word", "translation": "接下来只需决定这间 VIP 室由谁来用。", "unit": 42}
