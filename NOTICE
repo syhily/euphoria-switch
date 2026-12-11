@@ -78,3 +78,7 @@ two OPPO fonts are covered by `switch/assets/licenses/OPPOSans-License.txt`.
 The bundled Simplified Chinese localization is based on the natsunokiseki 1.01
 patch. Its redistribution terms and credits are recorded in
 `switch/assets/licenses/Euphoria-Localization-License.txt`.
+
+The pointer artwork comes from `syhily/kobato`
+`apps/kobato/src/styles/cursors.css` and is used under the MIT License;
+`switch/assets/licenses/Kobato-License.txt` is the packaged text.

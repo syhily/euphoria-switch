@@ -1,16 +1,19 @@
 use std::env;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
+    let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
+    bake_pointers(&manifest, &out);
+
     println!("cargo:rerun-if-changed=src/sdl_shim.c");
     println!("cargo:rerun-if-changed=src/horizon.c");
     println!("cargo:rerun-if-changed=src/tls.c");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("horizon") {
         return;
     }
-    let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
-    let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
     let library = out.join("libyu_sdl_shim.a");
     let cc = env::var("CC").unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc".into());
     let ar = env::var("AR").unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar".into());
@@ -56,6 +59,44 @@ fn main() {
             println!("cargo:rustc-link-lib={lib}");
         }
     }
+}
+
+fn bake_pointers(manifest: &Path, out: &Path) {
+    let mut meta = bake_cursor(manifest, out, "pointer.png", "ARROW", (4.0, 4.0));
+    meta.push_str(&bake_cursor(manifest, out, "hand.png", "HAND", (9.0, 9.0)));
+    fs::write(out.join("pointer_meta.rs"), meta).expect("write pointer metadata");
+}
+
+fn bake_cursor(manifest: &Path, out: &Path, source_name: &str, prefix: &str, hotspot: (f32, f32)) -> String {
+    let source = manifest.join("assets").join(source_name);
+    println!("cargo:rerun-if-changed={}", source.display());
+    let image = image::open(&source)
+        .unwrap_or_else(|error| panic!("open assets/{source_name}: {error}"))
+        .to_rgba8();
+    let width = image.width() as usize;
+    let height = image.height() as usize;
+    let row_bytes = width * 4;
+    let padded_row = (row_bytes + 255) & !255;
+    let mut padded = vec![0u8; padded_row * height];
+    let rgba = image.as_raw();
+    for row in 0..height {
+        let start = row * row_bytes;
+        padded[row * padded_row..row * padded_row + row_bytes].copy_from_slice(&rgba[start..start + row_bytes]);
+    }
+    fs::write(out.join(format!("{}.rgba", prefix.to_ascii_lowercase())), padded)
+        .unwrap_or_else(|error| panic!("write {prefix} RGBA: {error}"));
+    format!(
+        "const {prefix}_SRC_W: u32 = {};\n\
+         const {prefix}_SRC_H: u32 = {};\n\
+         const {prefix}_ROW_BYTES: u32 = {};\n\
+         const {prefix}_HOTSPOT_X: f32 = {:?};\n\
+         const {prefix}_HOTSPOT_Y: f32 = {:?};\n",
+        image.width(),
+        image.height(),
+        padded_row,
+        hotspot.0,
+        hotspot.1
+    )
 }
 
 fn run(command: &mut Command, action: &str) {

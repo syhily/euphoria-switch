@@ -7,6 +7,8 @@ use yu_engine::project::Project;
 mod audio;
 #[cfg(any(target_os = "horizon", test))]
 mod audio_ring;
+#[cfg(any(target_os = "horizon", test))]
+mod cursor;
 #[cfg(target_os = "horizon")]
 mod gpu;
 #[cfg(any(target_os = "horizon", test))]
@@ -221,7 +223,9 @@ pub fn run() -> Result<(), String> {
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
         let _frame = engine.tick_realtime().map_err(|error| error.to_string())?;
-        presenter.present(&engine, display.cursor_position())?;
+        let cursor = display.cursor_position();
+        let hand = cursor::pointer_is_hand(engine.last_frame(), cursor);
+        presenter.present(&engine, cursor, hand)?;
         if presenter.requires_frame_pacing() {
             next_frame += frame_interval;
             let now = std::time::Instant::now();

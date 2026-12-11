@@ -12,11 +12,15 @@ desktop-smoke = []
 [dependencies]
 log = "0.4"
 yu-engine = { path = "../yu-engine" }
+yu-gfx = { path = "../yu-gfx" }
 yu-rt = { path = "../yu-rt" }
 yu-format = { path = "../yu-format" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
 raw-window-handle = "0.6"
 wgpu = "31"
+
+[build-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 yu-platform = { path = "../yu-platform" }

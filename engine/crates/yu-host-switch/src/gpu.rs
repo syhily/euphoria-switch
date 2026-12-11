@@ -9,34 +9,14 @@ use yu_render::wgpu::{DeviceOptions, GpuContext};
 
 use crate::viewport::{fit_viewport, pointer_origin};
 
-const SHADER: &str = r#"
-struct VertexOut {
-    @builtin(position) position: vec4f,
-    @location(0) uv: vec2f,
-}
+const SHADER: &str = include_str!("../../yu-render/src/wgpu/shaders/present.wgsl");
 
-@vertex
-fn vs_main(@builtin(vertex_index) index: u32) -> VertexOut {
-    var out: VertexOut;
-    let x = f32((index << 1u) & 2u);
-    let y = f32(index & 2u);
-    out.position = vec4f(x * 2.0 - 1.0, y * 2.0 - 1.0, 0.0, 1.0);
-    out.uv = vec2f(x, 1.0 - y);
-    return out;
-}
+include!(concat!(env!("OUT_DIR"), "/pointer_meta.rs"));
 
-@group(0) @binding(0) var image: texture_2d<f32>;
-@group(0) @binding(1) var image_sampler: sampler;
-
-@fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4f {
-    return textureSampleLevel(image, image_sampler, in.uv, 0.0);
-}
-"#;
-
-const POINTER_TEX: usize = 32;
-const POINTER_ROW_BYTES: usize = 256;
-const POINTER_BASE_SIZE: f32 = 26.0;
+const ARROW_PIXELS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arrow.rgba"));
+const HAND_PIXELS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hand.rgba"));
+const ARROW_BASE_HEIGHT: f32 = 26.0;
+const HAND_BASE_HEIGHT: f32 = 30.0;
 
 unsafe extern "C" {
     fn nwindowGetDefault() -> *mut core::ffi::c_void;
@@ -92,9 +72,12 @@ pub struct GpuPresenter {
     screen_view: Option<wgpu::TextureView>,
     screen_bind: Option<wgpu::BindGroup>,
     bound_screen: Option<u64>,
-    _pointer: wgpu::Texture,
-    _pointer_view: wgpu::TextureView,
-    pointer_bind: wgpu::BindGroup,
+    _arrow: wgpu::Texture,
+    _arrow_view: wgpu::TextureView,
+    arrow_bind: wgpu::BindGroup,
+    _hand: wgpu::Texture,
+    _hand_view: wgpu::TextureView,
+    hand_bind: wgpu::BindGroup,
 }
 
 pub fn context() -> Result<GpuContext, String> {
@@ -196,45 +179,6 @@ impl GpuPresenter {
             wgpu::BlendState::ALPHA_BLENDING,
             "Switch pointer pipeline",
         );
-        let pointer = ctx.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Switch pointer"),
-            texture_binding_view_dimension: None,
-            size: wgpu::Extent3d {
-                width: POINTER_TEX as u32,
-                height: POINTER_TEX as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        let pixels = pointer_rgba();
-        let mut padded = [0u8; POINTER_TEX * POINTER_ROW_BYTES];
-        for (row, source) in pixels.chunks_exact(POINTER_TEX * 4).enumerate() {
-            padded[row * POINTER_ROW_BYTES..row * POINTER_ROW_BYTES + source.len()].copy_from_slice(source);
-        }
-        ctx.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &pointer,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            &padded,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(POINTER_ROW_BYTES as u32),
-                rows_per_image: Some(POINTER_TEX as u32),
-            },
-            wgpu::Extent3d {
-                width: POINTER_TEX as u32,
-                height: POINTER_TEX as u32,
-                depth_or_array_layers: 1,
-            },
-        );
         let sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Switch present sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -244,21 +188,24 @@ impl GpuPresenter {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let pointer_view = pointer.create_view(&Default::default());
-        let pointer_bind = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Switch pointer bind group"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&pointer_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
+        let (arrow, arrow_view, arrow_bind) = pointer_texture(
+            ctx,
+            &layout,
+            &sampler,
+            "Switch arrow pointer",
+            ARROW_PIXELS,
+            (ARROW_SRC_W, ARROW_SRC_H),
+            ARROW_ROW_BYTES,
+        );
+        let (hand, hand_view, hand_bind) = pointer_texture(
+            ctx,
+            &layout,
+            &sampler,
+            "Switch hand pointer",
+            HAND_PIXELS,
+            (HAND_SRC_W, HAND_SRC_H),
+            HAND_ROW_BYTES,
+        );
         Ok(Self {
             surface,
             device: ctx.device.clone(),
@@ -271,9 +218,12 @@ impl GpuPresenter {
             screen_view: None,
             screen_bind: None,
             bound_screen: None,
-            _pointer: pointer,
-            _pointer_view: pointer_view,
-            pointer_bind,
+            _arrow: arrow,
+            _arrow_view: arrow_view,
+            arrow_bind,
+            _hand: hand,
+            _hand_view: hand_view,
+            hand_bind,
         })
     }
 
@@ -281,7 +231,7 @@ impl GpuPresenter {
         self.config.present_mode != wgpu::PresentMode::Fifo
     }
 
-    pub fn present(&mut self, engine: &Engine, cursor: (i64, i64)) -> Result<(), String> {
+    pub fn present(&mut self, engine: &Engine, cursor: (i64, i64), hand: bool) -> Result<(), String> {
         let renderer = engine
             .wgpu_renderer()
             .ok_or_else(|| "wgpu renderer is unavailable".to_string())?;
@@ -355,11 +305,38 @@ impl GpuPresenter {
                 pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
                 pass.draw(0..3, 0..1);
             }
-            let pointer_size = (self.config.height as f32 * POINTER_BASE_SIZE / 720.0).clamp(20.0, 30.0);
-            let (x, y) = pointer_origin(self.config.width, self.config.height, width, height, cursor);
+            let (bind, src_w, src_h, base_height, hotspot) = if hand {
+                (
+                    &self.hand_bind,
+                    HAND_SRC_W,
+                    HAND_SRC_H,
+                    HAND_BASE_HEIGHT,
+                    (HAND_HOTSPOT_X, HAND_HOTSPOT_Y),
+                )
+            } else {
+                (
+                    &self.arrow_bind,
+                    ARROW_SRC_W,
+                    ARROW_SRC_H,
+                    ARROW_BASE_HEIGHT,
+                    (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y),
+                )
+            };
+            let pointer_height = (self.config.height as f32 * base_height / 720.0).clamp(20.0, 34.0);
+            let (x, y, pointer_width, pointer_height) = pointer_rect(
+                self.config.width,
+                self.config.height,
+                width,
+                height,
+                cursor,
+                src_w,
+                src_h,
+                pointer_height,
+                hotspot,
+            );
             pass.set_pipeline(&self.pointer_pipeline);
-            pass.set_bind_group(0, &self.pointer_bind, &[]);
-            pass.set_viewport(x, y, pointer_size, pointer_size, 0.0, 1.0);
+            pass.set_bind_group(0, bind, &[]);
+            pass.set_viewport(x, y, pointer_width, pointer_height, 0.0, 1.0);
             pass.draw(0..3, 0..1);
         }
         self.queue.submit([encoder.finish()]);
@@ -403,87 +380,121 @@ fn present_pipeline(
     })
 }
 
-fn pointer_rgba() -> [u8; POINTER_TEX * POINTER_TEX * 4] {
-    const POINTS: [(f32, f32); 7] = [
-        (2.0, 2.0),
-        (2.0, 25.5),
-        (8.5, 18.5),
-        (12.5, 28.5),
-        (17.5, 26.5),
-        (13.5, 16.0),
-        (23.5, 15.0),
+fn pointer_texture(
+    ctx: &GpuContext,
+    layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+    label: &str,
+    pixels: &[u8],
+    size: (u32, u32),
+    row_bytes: u32,
+) -> (wgpu::Texture, wgpu::TextureView, wgpu::BindGroup) {
+    let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        texture_binding_view_dimension: None,
+        size: wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    ctx.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(row_bytes),
+            rows_per_image: Some(size.1),
+        },
+        wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+    );
+    let view = texture.create_view(&Default::default());
+    let bind = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    });
+    (texture, view, bind)
+}
+
+fn pointer_rect(
+    output_w: u32,
+    output_h: u32,
+    game_w: u32,
+    game_h: u32,
+    cursor: (i64, i64),
+    src_w: u32,
+    src_h: u32,
+    height: f32,
+    hotspot: (f32, f32),
+) -> (f32, f32, f32, f32) {
+    let width = height * src_w as f32 / src_h as f32;
+    let scale = height / src_h as f32;
+    let (origin_x, origin_y) = pointer_origin(output_w, output_h, game_w, game_h, cursor);
+    let x = (origin_x - hotspot.0 * scale).clamp(0.0, (output_w as f32 - width).max(0.0));
+    let y = (origin_y - hotspot.1 * scale).clamp(0.0, (output_h as f32 - height).max(0.0));
+    (x, y, width, height)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        pointer_rect, ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y, ARROW_SRC_H, ARROW_SRC_W, HAND_HOTSPOT_X, HAND_HOTSPOT_Y,
+        HAND_SRC_H, HAND_SRC_W,
+    };
+    use crate::viewport::pointer_origin;
+
+    const SHAPES: [(u32, u32, f32, (f32, f32)); 2] = [
+        (ARROW_SRC_W, ARROW_SRC_H, 26.0, (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y)),
+        (HAND_SRC_W, HAND_SRC_H, 30.0, (HAND_HOTSPOT_X, HAND_HOTSPOT_Y)),
     ];
-    let mut pixels = [0; POINTER_TEX * POINTER_TEX * 4];
-    for y in 0..POINTER_TEX {
-        for x in 0..POINTER_TEX {
-            let px = x as f32 + 0.5;
-            let py = y as f32 + 0.5;
-            let distance = pointer_signed_distance(px, py, &POINTS);
-            let alpha = smoothstep(-0.6, 0.6, distance);
-            let fill = smoothstep(0.9, 1.9, distance);
-            let shadow_distance = pointer_signed_distance(px - 1.0, py - 1.0, &POINTS);
-            let shadow_alpha = smoothstep(-0.6, 0.6, shadow_distance) * 0.30;
-            let outline = [22.0, 26.0, 34.0];
-            let body = [246.0, 248.0, 252.0];
-            let color = [
-                outline[0] + (body[0] - outline[0]) * fill,
-                outline[1] + (body[1] - outline[1]) * fill,
-                outline[2] + (body[2] - outline[2]) * fill,
-            ];
-            let index = (y * POINTER_TEX + x) * 4;
-            pixels[index..index + 4].copy_from_slice(&composite_pointer(color, alpha, shadow_alpha));
+
+    #[test]
+    fn pointer_hotspot_follows_the_game_cursor() {
+        for (src_w, src_h, height, hotspot) in SHAPES {
+            let (x, y, width, drawn_height) =
+                pointer_rect(1280, 720, 1024, 768, (512, 384), src_w, src_h, height, hotspot);
+            let (origin_x, origin_y) = pointer_origin(1280, 720, 1024, 768, (512, 384));
+            let scale = height / src_h as f32;
+
+            assert!((x + hotspot.0 * scale - origin_x).abs() < 0.001);
+            assert!((y + hotspot.1 * scale - origin_y).abs() < 0.001);
+            assert!((width - height * src_w as f32 / src_h as f32).abs() < 0.001);
+            assert_eq!(drawn_height, height);
         }
     }
-    pixels
-}
 
-fn composite_pointer(color: [f32; 3], alpha: f32, shadow_alpha: f32) -> [u8; 4] {
-    let out_alpha = alpha + shadow_alpha * (1.0 - alpha);
-    if out_alpha <= 0.0 {
-        return [0, 0, 0, 0];
-    }
-    let mut rgba = [0u8; 4];
-    for channel in 0..3 {
-        rgba[channel] = (color[channel] * alpha / out_alpha).clamp(0.0, 255.0).round() as u8;
-    }
-    rgba[3] = (out_alpha * 255.0).clamp(0.0, 255.0).round() as u8;
-    rgba
-}
-
-fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
-    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-fn pointer_signed_distance(px: f32, py: f32, points: &[(f32, f32)]) -> f32 {
-    let mut inside = false;
-    let mut nearest = f32::MAX;
-    for i in 0..points.len() {
-        let (ax, ay) = points[i];
-        let (bx, by) = points[(i + 1) % points.len()];
-        if (ay > py) != (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax {
-            inside = !inside;
+    #[test]
+    fn pointer_stays_inside_the_output() {
+        for (src_w, src_h, height, hotspot) in SHAPES {
+            let (x, y, width, drawn_height) = pointer_rect(1280, 720, 1024, 768, (0, 0), src_w, src_h, height, hotspot);
+            assert!(x >= 0.0 && y >= 0.0);
+            assert!(x + width <= 1280.0);
+            assert!(y + drawn_height <= 720.0);
         }
-        nearest = nearest.min(segment_distance(px, py, ax, ay, bx, by));
     }
-    if inside {
-        nearest
-    } else {
-        -nearest
-    }
-}
-
-fn segment_distance(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
-    let dx = bx - ax;
-    let dy = by - ay;
-    let length2 = dx * dx + dy * dy;
-    let t = if length2 > 0.0 {
-        ((px - ax) * dx + (py - ay) * dy) / length2
-    } else {
-        0.0
-    }
-    .clamp(0.0, 1.0);
-    let ex = px - (ax + t * dx);
-    let ey = py - (ay + t * dy);
-    ex.hypot(ey)
 }

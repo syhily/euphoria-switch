@@ -2001,6 +2001,7 @@ dependencies = [
  "wgpu",
  "yu-engine",
  "yu-format",
+ "yu-gfx",
  "yu-platform",
  "yu-render",
  "yu-rt",
