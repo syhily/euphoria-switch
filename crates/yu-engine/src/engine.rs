@@ -818,6 +818,22 @@ impl Renderer {
         }
     }
 
+    /// 字形缓存统计快照(诊断;未命中数 ≈ 当帧重新栅格化的字形数)。
+    ///
+    /// 性能套件用它区分「首见字栅格化」与「缓存抖动反复重栅格」:
+    /// 前者是长对话的正常成本,后者(高淘汰)才是卡顿源。
+    #[must_use]
+    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
+        match self {
+            Renderer::Soft(renderer) => renderer.glyph_cache_stats(),
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => renderer
+                .glyph_cache_stats()
+                .or_else(|| check.as_ref().and_then(|soft| soft.glyph_cache_stats())),
+        }
+    }
+
     /// 当前强制字体 family(`None` = 脚本语义)。
     fn force_font(&self) -> Option<&str> {
         match self {
@@ -1443,6 +1459,15 @@ impl Engine {
     #[must_use]
     pub fn font_summary(&self) -> Option<&str> {
         self.renderer.font_summary()
+    }
+
+    /// 字形缓存统计快照(诊断;未命中 ≈ 当帧重新栅格化的字形数)。
+    ///
+    /// 性能套件用它区分「首见字栅格化」(长对话的正常成本)与「缓存
+    /// 抖动反复重栅格」(高淘汰,卡顿源)。
+    #[must_use]
+    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
+        self.renderer.glyph_cache_stats()
     }
 
     /// 当前强制字体 family(补丁字体 / `--font-lock`;`None` = 脚本语义)。

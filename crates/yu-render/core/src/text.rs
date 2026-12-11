@@ -649,6 +649,12 @@ impl TextComposer {
         self.source_summary.as_deref()
     }
 
+    /// 字形缓存统计快照(诊断;未命中数 ≈ 当帧重新栅格化的字形数)。
+    #[must_use]
+    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
+        self.renderer.as_ref().map(|renderer| renderer.cache_stats())
+    }
+
     /// 强制所有 `FONT` 请求解析到这个 family(诊断/换字体用)。
     ///
     /// 传 `None` 恢复脚本原语义。已有解析缓存会被清空 —— 否则同一 `FONT`

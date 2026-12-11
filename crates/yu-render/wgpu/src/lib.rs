@@ -485,6 +485,12 @@ impl WgpuRenderer {
         self.text.source_summary()
     }
 
+    /// 字形缓存统计快照(诊断;见 `TextComposer::glyph_cache_stats`)。
+    #[must_use]
+    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
+        self.text.glyph_cache_stats()
+    }
+
     /// 当前强制字体 family(`None` = 脚本语义;补丁字体/诊断用)。
     #[must_use]
     pub fn force_font(&self) -> Option<&str> {

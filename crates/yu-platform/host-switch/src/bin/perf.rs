@@ -462,6 +462,119 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
+        // 历史规模检测:先快进 ~1500 帧把消息历史/已读状态堆起来,再开
+        // LOG 翻页返回——捕捉「随游玩时长线性变贵」的开销(LOG 重建、
+        // 已读落盘、历史层重建)。
+        scenario(
+            "log-scale",
+            warm_game(),
+            vec![
+                Action::HoldClick {
+                    name: "build-history",
+                    button: "KEY_CTRL",
+                    frames: 1500,
+                    every: 12,
+                    points: SCAN_POINTS,
+                },
+                Action::Audit {
+                    name: "mid",
+                    anchor: Some("scale"),
+                },
+                Action::Call {
+                    name: "log",
+                    label: b"ES.GAMEMAIN.BTN.LOG.ON",
+                    frames: 120,
+                },
+                Action::Wheel {
+                    name: "scroll-down",
+                    frames: 90,
+                    every: 6,
+                    down: true,
+                },
+                Action::Call {
+                    name: "back",
+                    label: b"ES.LOG.BTN.BACK.ON",
+                    frames: 90,
+                },
+                Action::Audit {
+                    name: "after",
+                    anchor: Some("scale"),
+                },
+            ],
+        ),
+        // 存档风暴:连续 4 次快速存档 + 每次后审计。真机上每次存档都要过
+        // 系统 SaveData 提交;历史/已读状态增长后存档成本会爬升,这里直接
+        // 把逐次成本摆出来。
+        scenario(
+            "save-storm",
+            warm_game(),
+            vec![
+                Action::Call {
+                    name: "qsave-0",
+                    label: b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd",
+                    frames: 90,
+                },
+                Action::Audit {
+                    name: "qs0",
+                    anchor: Some("qs"),
+                },
+                Action::Call {
+                    name: "qsave-1",
+                    label: b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd",
+                    frames: 90,
+                },
+                Action::Audit {
+                    name: "qs1",
+                    anchor: Some("qs"),
+                },
+                Action::Call {
+                    name: "qsave-2",
+                    label: b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd",
+                    frames: 90,
+                },
+                Action::Audit {
+                    name: "qs2",
+                    anchor: Some("qs"),
+                },
+                Action::Call {
+                    name: "qsave-3",
+                    label: b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd",
+                    frames: 90,
+                },
+                Action::Audit {
+                    name: "qs3",
+                    anchor: Some("qs"),
+                },
+            ],
+        ),
+        // 影片路径:跳到 es.MOVIEPLAY.SET 的真实调用点(s188@164,视频在
+        // pac/normal_bad.ypf)。桌面 perf 宿主未接影片后端,MOVIE 命令静默
+        // 不播放(movie_frames 保持 0),本场景覆盖的是宏设置/信息轮询/
+        // 让出回路;真机接 builtin 后端后 movie_frames>0 才是解码路径本身。
+        // 此前没有任何场景走进这条重路径(OPEN/LOST 检测仍需真机)。
+        scenario(
+            "movie",
+            warm_game(),
+            vec![
+                Action::Jump {
+                    name: "jump-movie",
+                    script: 188,
+                    pc: 164,
+                },
+                Action::Wait {
+                    name: "play",
+                    frames: 600,
+                },
+                Action::Shot {
+                    name: "shot-movie",
+                    file: "movie.png",
+                },
+                Action::Audit {
+                    name: "after",
+                    anchor: None,
+                },
+            ],
+        ),
         // 游戏内菜单 → 环境设置:四个标签页、上下滚动、返回;三轮看增长。
         scenario(
             "menu-config",
@@ -889,6 +1002,43 @@ fn long_scenario() -> Scenario {
 
 // ------------------------------------------------------------ 统计与结果
 
+/// 字形缓存计数快照(诊断;`Engine::glyph_cache_stats` 的平面视图,
+/// perf 二进制不直接依赖 yu-font 类型)。
+#[derive(Clone, Copy, Default)]
+struct GlyphSnap {
+    misses: u64,
+    insertions: u64,
+    evictions: u64,
+    entries: usize,
+}
+
+fn glyph_snap(engine: &Engine) -> GlyphSnap {
+    engine.glyph_cache_stats().map_or_else(
+        GlyphSnap::default,
+        |stats| GlyphSnap {
+            misses: stats.misses,
+            insertions: stats.insertions,
+            evictions: stats.evictions,
+            entries: stats.entries,
+        },
+    )
+}
+
+/// `VARACT` 字符串子操作计数快照(`Engine::varact_op_stats` 的平面视图)。
+#[derive(Clone, Copy, Default)]
+struct VaractSnap {
+    ops: u64,
+    bytes: u64,
+}
+
+fn varact_snap(engine: &Engine) -> VaractSnap {
+    let (ops, bytes) = engine.varact_op_stats();
+    VaractSnap {
+        ops: ops.iter().sum(),
+        bytes,
+    }
+}
+
 struct StepStats {
     name: &'static str,
     warm: bool,
@@ -992,7 +1142,13 @@ impl StepStats {
         }
     }
 
-    fn finish(&self) -> StepResult {
+    fn finish(
+        &self,
+        glyph0: GlyphSnap,
+        glyph1: GlyphSnap,
+        varact0: VaractSnap,
+        varact1: VaractSnap,
+    ) -> StepResult {
         let mut sorted = self.times.clone();
         sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let n = sorted.len().max(1) as f64;
@@ -1047,6 +1203,12 @@ impl StepStats {
             underruns: self.underruns,
             slow_seeks: self.slow_seeks,
             budget_breaks: self.budget_breaks,
+            glyph_misses: glyph1.misses.saturating_sub(glyph0.misses),
+            glyph_insertions: glyph1.insertions.saturating_sub(glyph0.insertions),
+            glyph_evictions: glyph1.evictions.saturating_sub(glyph0.evictions),
+            glyph_entries: glyph1.entries,
+            varact_ops: varact1.ops.saturating_sub(varact0.ops),
+            varact_bytes: varact1.bytes.saturating_sub(varact0.bytes),
             drift,
             start_frame: self.start_frame,
             end_frame: self.end_frame,
@@ -1086,6 +1248,12 @@ struct StepResult {
     underruns: u64,
     slow_seeks: u64,
     budget_breaks: u64,
+    glyph_misses: u64,
+    glyph_insertions: u64,
+    glyph_evictions: u64,
+    glyph_entries: usize,
+    varact_ops: u64,
+    varact_bytes: u64,
     drift: f64,
     start_frame: u64,
     end_frame: u64,
@@ -1364,6 +1532,8 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
         }
         _ => {
             let start_frame = engine.last_report().frame;
+            let glyph0 = glyph_snap(engine);
+            let varact0 = varact_snap(engine);
             let mut stats =
                 StepStats::new(step_name(action), def.warm, def.transition, start_frame);
             let profiling = opts.vm_profile
@@ -1502,11 +1672,17 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     sites,
                 });
             }
-            let finished = stats.finish();
+            let finished = stats.finish(
+                glyph0,
+                glyph_snap(engine),
+                varact0,
+                varact_snap(engine),
+            );
             evaluate_step(result, &finished, opts.strict_transitions);
             println!(
                 "  {:<18} n={:<5} p50={:>6.2} p90={:>7.2} p99={:>7.2} max={:>8.2} \
-                 cmd={:<7} maxcmd={:<7} ops={:<5} layers={:<5} vm={:<6.2} build={:<6.2} render={:<6.2} bb={}",
+                 cmd={:<7} maxcmd={:<7} ops={:<5} layers={:<5} vm={:<6.2} build={:<6.2} render={:<6.2} bb={} \
+                 glyph=-{}/+{}(ev{},n{}) va={}",
                 finished.name,
                 finished.frames,
                 finished.p50_ms,
@@ -1520,7 +1696,12 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 finished.mean_vm_ms,
                 finished.mean_build_ms,
                 finished.mean_render_ms,
-                finished.budget_breaks
+                finished.budget_breaks,
+                finished.glyph_misses,
+                finished.glyph_insertions,
+                finished.glyph_evictions,
+                finished.glyph_entries,
+                finished.varact_ops
             );
             result.steps.push(finished);
         }
@@ -1669,6 +1850,58 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
                 step.max_commands,
                 avg_commands,
                 f64::from(step.max_commands) / avg_commands.max(1.0)
+            ),
+        );
+    }
+    // 单帧绝对命令量门槛:与均值无关。真机每条命令成本 ≈ 桌面的 4-6 倍,
+    // 3 万条/帧在 Switch 上就是一帧超支(立绘切换、日志翻页这类批量的
+    // 直接信号;s139 段实测单帧 5.6 万)。
+    if !step.warm && step.max_commands >= 30_000 {
+        result.find(
+            Level::Warn,
+            step.name,
+            "burst-frame",
+            format!(
+                "单帧命令 {} ≥ 30000(真机一帧超支;均值 {:.0}/帧)",
+                step.max_commands, avg_commands
+            ),
+        );
+    }
+    // 字形缓存:未命中 = 本步新栅格化的字形(长对话首见字,正常);
+    // 淘汰 = LRU 翻转,同样的字反复重栅格,才是卡顿源。
+    if step.glyph_evictions >= 256 {
+        result.find(
+            Level::Warn,
+            step.name,
+            "glyph-churn",
+            format!(
+                "字形缓存淘汰 {} 次(未命中 {} / 插入 {}),缓存在线内反复翻转",
+                step.glyph_evictions, step.glyph_misses, step.glyph_insertions
+            ),
+        );
+    }
+    let avg_glyph_misses = f64::from(step.glyph_misses as u32) / f64::from(step.frames.max(1));
+    if avg_glyph_misses >= 150.0 {
+        result.find(
+            Level::Info,
+            step.name,
+            "glyph-raster-heavy",
+            format!(
+                "平均每帧新栅格化 {:.0} 个字形(未命中 {} / {} 帧)",
+                avg_glyph_misses, step.glyph_misses, step.frames
+            ),
+        );
+    }
+    let avg_varact = step.varact_ops as f64 / f64::from(step.frames.max(1));
+    if avg_varact >= 2_000.0 {
+        result.find(
+            Level::Info,
+            step.name,
+            "varact-heavy",
+            format!(
+                "平均每帧 VARACT 字符串子操作 {:.0} 次({:.1}KB 载荷/帧)",
+                avg_varact,
+                step.varact_bytes as f64 / f64::from(step.frames.max(1)) / 1024.0
             ),
         );
     }
@@ -2095,6 +2328,13 @@ fn step_json(step: &StepResult) -> Json {
         ("max_sound_decode_ms", json_num(step.max_sound_decode_ms)),
         ("underruns", json_num(step.underruns as f64)),
         ("slow_seeks", json_num(step.slow_seeks as f64)),
+        ("budget_breaks", json_num(step.budget_breaks as f64)),
+        ("glyph_misses", json_num(step.glyph_misses as f64)),
+        ("glyph_insertions", json_num(step.glyph_insertions as f64)),
+        ("glyph_evictions", json_num(step.glyph_evictions as f64)),
+        ("glyph_entries", json_num(step.glyph_entries as f64)),
+        ("varact_ops", json_num(step.varact_ops as f64)),
+        ("varact_bytes", json_num(step.varact_bytes as f64)),
         ("drift", json_num(step.drift)),
         ("movie_frames", json_num(f64::from(step.movie_frames))),
         ("start_frame", json_num(step.start_frame as f64)),

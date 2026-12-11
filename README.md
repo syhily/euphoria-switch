@@ -112,6 +112,28 @@ cargo test -p yu-translate --lib --locked
 cargo test -p yu-host-switch --lib --locked
 ```
 
+## Performance smoke suite
+
+`euphoria-perf` drives the real data through the main screens (title, dialogue,
+settings, save/load, log, CG gallery, hover, idle) plus three bottleneck
+probes: `s139-sprites` replays the scene-s139 sprite-switch stretch through a
+debug jump, `log-scale` fast-forwards ~1500 frames before opening the LOG page
+to expose history-size scaling, `save-storm` quick-saves four times in a row
+to show per-save cost as state grows, and `movie` jumps into the real
+`es.MOVIEPLAY.SET` call site (decoding itself needs the hardware movie
+backend).
+
+```bash
+cargo build --profile fast -p yu-host-switch --bin euphoria-perf
+./target/fast/euphoria-perf game                     # all regular scenarios
+./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
+./target/fast/euphoria-perf game --scenario menu-config --shots
+./target/fast/euphoria-perf game --scenario s139-sprites --shots
+./target/fast/euphoria-perf game --vm-profile        # per-command cost for page entries
+./target/fast/euphoria-perf game --frame-budget-ms 12
+./target/fast/euphoria-perf game --baseline target/perf/baseline.json
+```
+
 ## License
 
 GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts are collected in `switch/assets/licenses/` and packaged into the NSP as `romfs:/licenses/`. Game and localization assets are not relicensed by this project; the bundled localization redistribution notice is in `switch/assets/licenses/Euphoria-Localization-License.txt`.
