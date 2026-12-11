@@ -15,7 +15,7 @@ cargo run --release --quiet --manifest-path "$ROOT/switch/tools/dksh/Cargo.toml"
 
 cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
 mkdir -p "$DIST"
-"$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "1.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
+"$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "1.1.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 if [ ! -r "$KEYSET" ]; then
