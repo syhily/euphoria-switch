@@ -55,6 +55,9 @@ struct Options {
     vm_profile: bool,
     strict_transitions: bool,
     pump_cap: Option<usize>,
+    /// VM 墙钟预算(毫秒;`Some(0)` 视为关闭)。验证帧预算泵对突发帧的
+    /// 摊薄效果用;基线口径必须保持默认(无预算)。
+    frame_budget_ms: Option<u64>,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
     fail_on: FailOn,
@@ -70,6 +73,7 @@ fn parse_args() -> Options {
         vm_profile: false,
         strict_transitions: false,
         pump_cap: None,
+        frame_budget_ms: None,
         baseline: None,
         save_baseline: None,
         fail_on: FailOn::Critical,
@@ -89,6 +93,14 @@ fn parse_args() -> Options {
                         .parse()
                         .expect("--pump-cap 需要整数"),
                 )
+            }
+            "--frame-budget-ms" => {
+                let value: u64 = args
+                    .next()
+                    .expect("--frame-budget-ms 需要毫秒数")
+                    .parse()
+                    .expect("--frame-budget-ms 需要整数");
+                opts.frame_budget_ms = if value == 0 { None } else { Some(value) };
             }
             "--scenario" => {
                 let value = args.next().expect("--scenario 需要名字");
@@ -198,6 +210,12 @@ enum Action {
         name: &'static str,
         label: &'static [u8],
         frames: u32,
+    },
+    /// 直接把主任务重置到指定脚本位置(诊断用,精确重放一段剧情)。
+    Jump {
+        name: &'static str,
+        script: u32,
+        pc: u32,
     },
     /// 写一张截图(不推进帧)。
     Shot {
@@ -409,6 +427,34 @@ fn scenario_defs() -> Vec<Scenario> {
                 Action::Shot {
                     name: "shot-dialogue",
                     file: "dialogue.png",
+                },
+                Action::Audit {
+                    name: "after",
+                    anchor: None,
+                },
+            ],
+        ),
+        // 人物介绍段:逐行切换立绘(st/x/y/z/set/wa/del/nop SET),
+        // 用调试跳转直达 s139 pc211,避开几十分钟的常规推进。
+        scenario(
+            "s139-sprites",
+            warm_game(),
+            vec![
+                Action::Jump {
+                    name: "jump-s139",
+                    script: 139,
+                    pc: 211,
+                },
+                Action::Click {
+                    name: "intro-lines",
+                    frames: 240,
+                    every: 8,
+                    x: ADVANCE.0,
+                    y: ADVANCE.1,
+                },
+                Action::Shot {
+                    name: "shot-s139",
+                    file: "s139-sprites.png",
                 },
                 Action::Audit {
                     name: "after",
@@ -862,6 +908,7 @@ struct StepStats {
     max_render: f64,
     max_preload: f64,
     max_decode: f64,
+    budget_breaks: u64,
     sum_build: f64,
     sum_render: f64,
     sum_preload: f64,
@@ -893,6 +940,7 @@ impl StepStats {
             max_render: 0.0,
             max_preload: 0.0,
             max_decode: 0.0,
+            budget_breaks: 0,
             sum_build: 0.0,
             sum_render: 0.0,
             sum_preload: 0.0,
@@ -930,6 +978,9 @@ impl StepStats {
         self.slow_seeks = self
             .slow_seeks
             .saturating_add(u64::from(report.sound_slow_seeks));
+        self.budget_breaks = self
+            .budget_breaks
+            .saturating_add(u64::from(report.budget_breaks));
         self.end_frame = report.frame;
     }
 
@@ -995,6 +1046,7 @@ impl StepStats {
             max_sound_decode_ms: self.max_decode,
             underruns: self.underruns,
             slow_seeks: self.slow_seeks,
+            budget_breaks: self.budget_breaks,
             drift,
             start_frame: self.start_frame,
             end_frame: self.end_frame,
@@ -1033,6 +1085,7 @@ struct StepResult {
     max_sound_decode_ms: f64,
     underruns: u64,
     slow_seeks: u64,
+    budget_breaks: u64,
     drift: f64,
     start_frame: u64,
     end_frame: u64,
@@ -1240,6 +1293,47 @@ fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut Scenario
 fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, opts: &Options) {
     let action = &def.action;
     match action {
+        Action::Jump { script, pc, .. } => {
+            // 目标任务:当前执行位 → 主任务 → 其余存活任务(按快照顺序)。
+            let mut candidates: Vec<String> = Vec::new();
+            if let Some((_, _, task)) = engine.current_position() {
+                candidates.push(task);
+            }
+            candidates.push("SYSTEM".to_string());
+            for (name, _, _) in engine.task_positions() {
+                if !candidates.contains(&name) {
+                    candidates.push(name);
+                }
+            }
+            let mut jumped: Option<String> = None;
+            for task in &candidates {
+                match engine.debug_jump_task(task, *script, *pc) {
+                    Ok(true) => {
+                        jumped = Some(task.clone());
+                        break;
+                    }
+                    Ok(false) => {}
+                    Err(error) => {
+                        println!("  jump s{script} pc{pc} -> `{task}` 失败: {error}")
+                    }
+                }
+            }
+            match jumped {
+                Some(task) => {
+                    let after = engine
+                        .current_position()
+                        .map_or_else(String::new, |(s, p, _)| format!("{s}@{p}"));
+                    println!("  jump: `{task}` -> s{script} pc{pc} ({after})");
+                }
+                None => {
+                    let names: Vec<&str> = candidates.iter().map(String::as_str).collect();
+                    println!("  jump s{script} pc{pc}: 没有可跳转的任务 ({names:?})");
+                    result
+                        .labels_missing
+                        .push(format!("调试跳转 s{script} pc{pc}: 没有可跳转的任务"));
+                }
+            }
+        }
         Action::Shot { name, file } => {
             if opts.shots {
                 let path = opts.out.join(file);
@@ -1304,6 +1398,9 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                             engine.set_input("MOUSE_L", false);
                         }
                         tick_sample(engine, &mut stats, result);
+                        if profiling && i + 1 == profile_frames {
+                            engine.set_command_profile(false);
+                        }
                     }
                 }
                 Action::ClickPoints {
@@ -1392,7 +1489,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                         }
                     }
                 }
-                Action::Shot { .. } | Action::Audit { .. } => unreachable!(),
+                Action::Shot { .. } | Action::Audit { .. } | Action::Jump { .. } => unreachable!(),
             }
             if profiling {
                 engine.set_command_profile(false);
@@ -1409,7 +1506,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             evaluate_step(result, &finished, opts.strict_transitions);
             println!(
                 "  {:<18} n={:<5} p50={:>6.2} p90={:>7.2} p99={:>7.2} max={:>8.2} \
-                 cmd={:<7} maxcmd={:<7} ops={:<5} layers={:<5} vm={:<6.2} build={:<6.2} render={:<6.2}",
+                 cmd={:<7} maxcmd={:<7} ops={:<5} layers={:<5} vm={:<6.2} build={:<6.2} render={:<6.2} bb={}",
                 finished.name,
                 finished.frames,
                 finished.p50_ms,
@@ -1422,7 +1519,8 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 finished.max_layers,
                 finished.mean_vm_ms,
                 finished.mean_build_ms,
-                finished.mean_render_ms
+                finished.mean_render_ms,
+                finished.budget_breaks
             );
             result.steps.push(finished);
         }
@@ -1439,6 +1537,7 @@ fn step_name(action: &Action) -> &'static str {
         | Action::Hold { name, .. }
         | Action::HoldClick { name, .. }
         | Action::Call { name, .. }
+        | Action::Jump { name, .. }
         | Action::Shot { name, .. }
         | Action::Audit { name, .. } => name,
     }
@@ -1873,6 +1972,7 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let _ = std::fs::remove_dir_all(&save_dir);
     let mut engine = create_engine(root, &save_dir).expect("创建引擎失败");
     engine.set_pump_cap(opts.pump_cap);
+    engine.set_frame_budget_ms(opts.frame_budget_ms);
     let mut result = ScenarioResult::new(def.name);
     for def in &def.steps {
         run_action(&mut engine, def, &mut result, opts);

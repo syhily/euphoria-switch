@@ -1,11 +1,11 @@
-//! `pack-translation`:把 `patch/translate/*.jsonl` 合并成运行时 `translate.json`。
+//! `pack-translation`:把 `switch/assets/translate/*.jsonl` 合并成运行时 `translate.json`。
 
 use std::path::PathBuf;
 
 const USAGE: &str = "\
 用法: pack-translation [--input <目录>] [--output <文件>]
 
-默认输入 patch/translate,默认输出 target/translate/translate.json。
+默认输入 switch/assets/translate,默认输出 target/translate/translate.json。
 输入布局: metadata.json + <group>/<group>.jsonl + scenes/s<场景号>.jsonl
 (scenes/ 下的 *.jp.jsonl、*.human.jsonl 为审校参考, 打包时忽略)。";
 
@@ -17,7 +17,7 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    let mut input = PathBuf::from("patch/translate");
+    let mut input = PathBuf::from("switch/assets/translate");
     let mut output = PathBuf::from("target/translate/translate.json");
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {

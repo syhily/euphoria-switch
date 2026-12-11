@@ -15,7 +15,7 @@
 /staging/
 /extracted/
 
-# 游戏运行数据不得入库；patch/ysbin/ 中的汉化脚本例外
+# 游戏运行数据不得入库；switch/assets/ysbin/ 中的汉化脚本例外
 *.ypf
 *.ymv
 *.sd

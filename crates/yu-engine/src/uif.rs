@@ -345,7 +345,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         if conversion_codepage != 932 {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] text_processor.conversion_codepage={conversion_codepage};内核按当前 --patch/自动识别解码,\
+                "[uif] text_processor.conversion_codepage={conversion_codepage};内核按当前 --switch/assets/自动识别解码,\
                  请确保编码路线与该 code page 一致(如 936 用 --patch gbk)"
             );
             evidence.push(format!("uif: conversion_codepage={conversion_codepage}"));

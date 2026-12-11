@@ -175,7 +175,7 @@ pub struct MovieOverlay {
     pub rect: RectI,
 }
 
-/// 外挂字幕画面(宿主注入;`patch/subtitles` 的播放同步文本)。
+/// 外挂字幕画面(宿主注入;`switch/assets/subtitles` 的播放同步文本)。
 ///
 /// 与 [`MovieOverlay`] 同形:宿主把文本光栅化成 RGBA 资产,这里只带
 /// 目标矩形。画在**所有层之上**(影片模式跟在影片层后、普通模式追加在

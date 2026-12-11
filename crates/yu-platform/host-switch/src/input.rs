@@ -142,10 +142,7 @@ mod tests {
         assert_eq!(host_action(19), Some(HostAction::QuickSave));
         assert_eq!(HostAction::SaveMenu.label(), b"ES.GAMEMAIN.BTN.SAVE.ON");
         assert_eq!(HostAction::LoadMenu.label(), b"ES.GAMEMAIN.BTN.LOAD.ON");
-        assert_eq!(
-            HostAction::Config.label(),
-            b"ES.GAMEMAIN.BTN.MENU.ON"
-        );
+        assert_eq!(HostAction::Config.label(), b"ES.GAMEMAIN.BTN.MENU.ON");
         assert_eq!(
             HostAction::QuickSave.label(),
             b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd"
@@ -154,14 +151,8 @@ mod tests {
 
     #[test]
     fn config_entry_and_cancel_use_page_specific_scripts() {
-        assert_eq!(
-            HostAction::Config.title_label(),
-            b"ES.TITLE.BTN.CONFIG.ON"
-        );
-        assert_eq!(
-            HostAction::CloseConfig.label(),
-            b"ES.CONFIG.BTN.BACK.ON"
-        );
+        assert_eq!(HostAction::Config.title_label(), b"ES.TITLE.BTN.CONFIG.ON");
+        assert_eq!(HostAction::CloseConfig.label(), b"ES.CONFIG.BTN.BACK.ON");
     }
 
     #[test]

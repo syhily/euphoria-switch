@@ -1,6 +1,6 @@
 //! 外挂 ASS 字幕:解析、按资源名配轨、文本光栅化。
 //!
-//! 资料来自汉化补丁的 `vfs/` 字幕(`patch/subtitles/*.ass`,Aegisub 导出):
+//! 资料来自汉化补丁的 `vfs/` 字幕(`switch/assets/subtitles/*.ass`,Aegisub 导出):
 //! `OP.ASS` 配开场影片(`MOVIE[FILE]` 指向的 `pac/OP.ypf` — 伪装成包的
 //! MPEG-2 流),`*_COMMENT.ASS` 按**文件名 stem** 对应原版语音
 //! `voice/<stem>.ogg`(含官方拼写 `nat_commente`/`kan_coment`)。原版游戏
@@ -56,7 +56,7 @@ impl SubtitleStore {
     /// 从目录加载 `*.ass`(不递归;目录不存在/没有可用轨 = `None`)。
     ///
     /// 查找顺序由调用方给候选:发行布局 `<root>/subtitles`(NSP romfs 的
-    /// `game/subtitles`)、开发布局 `<root>/../patch/subtitles`。
+    /// `game/subtitles`)、开发布局 `<root>/../switch/assets/subtitles`。
     #[must_use]
     pub fn load_dir(dir: &Path) -> Option<Self> {
         let entries = std::fs::read_dir(dir).ok()?;
@@ -99,7 +99,7 @@ impl SubtitleStore {
     pub fn discover(root: &Path) -> Option<Self> {
         let mut candidates: Vec<PathBuf> = vec![root.join("subtitles")];
         if let Some(parent) = root.parent() {
-            candidates.push(parent.join("patch").join("subtitles"));
+            candidates.push(parent.join("switch").join("assets").join("subtitles"));
         }
         candidates
             .iter()

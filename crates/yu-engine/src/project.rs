@@ -134,7 +134,7 @@ pub struct Project {
     loose: Option<PathBuf>,
     /// 本地化资源叠层(`<data_root>/resources`)。
     ///
-    /// 仓库里的 `patch/resources/`(`cg/`、`cgsys/` 等替换图)经构建脚本
+    /// 仓库里的 `switch/assets/resources/`(`cg/`、`cgsys/` 等替换图)经构建脚本
     /// 原样落到 `ROMFS/game/resources/`;存在时作为一个独立 DirSource
     /// 挂在所有官方数据源之上、运行时内存叠层(`overlay`)之下,散盘里
     /// 同名文件以本层为准。目录缺失时整层不挂载,桌面开发不受影响。

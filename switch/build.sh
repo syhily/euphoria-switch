@@ -41,14 +41,8 @@ esac
 
 ROMFS="$BUILD/romfs"
 mkdir -p "$ROMFS/licenses"
-cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/third_party/libc/LICENSE-APACHE" \
-  "$ROOT/third_party/libc/LICENSE-MIT" "$ROMFS/licenses/"
-cp "$ROOT/patch/fonts/OPPOSans-License.txt" \
-  "$ROMFS/licenses/OPPOSans-License.txt"
-cp "$ROOT/patch/fonts/MiSans-License.pdf" \
-  "$ROMFS/licenses/MiSans-License.pdf"
-cp /opt/devkitpro/portlibs/switch/licenses/switch-freetype/FTL.TXT \
-  "$ROMFS/licenses/FreeType-FTL.txt"
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
+cp -a "$ROOT/switch/assets/licenses/." "$ROMFS/licenses/"
 
 set -- -k "$KEYSET" --nologo --keygeneration=1 \
   --titleid="$TITLE_ID" \
@@ -65,22 +59,22 @@ if [ "$BUNDLE" = 1 ]; then
   for name in yscfg.dat yssfs.dat; do
     if [ -f "$ROOT/game/$name" ]; then cp "$ROOT/game/$name" "$ROMFS/game/$name"; fi
   done
-  if [ -d "$ROOT/patch/ysbin" ]; then
+  if [ -d "$ROOT/switch/assets/ysbin" ]; then
     mkdir -p "$ROMFS/game/ysbin"
-    rsync -a "$ROOT/patch/ysbin/" "$ROMFS/game/ysbin/"
+    rsync -a "$ROOT/switch/assets/ysbin/" "$ROMFS/game/ysbin/"
   fi
-  if [ -d "$ROOT/patch/subtitles" ]; then
+  if [ -d "$ROOT/switch/assets/subtitles" ]; then
     mkdir -p "$ROMFS/game/subtitles"
-    rsync -a --exclude='.DS_Store' "$ROOT/patch/subtitles/" "$ROMFS/game/subtitles/"
+    rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/subtitles/" "$ROMFS/game/subtitles/"
   fi
-  if [ -d "$ROOT/patch/resources" ]; then
+  if [ -d "$ROOT/switch/assets/resources" ]; then
     mkdir -p "$ROMFS/game/resources"
-    rsync -a --exclude='.DS_Store' "$ROOT/patch/resources/" "$ROMFS/game/resources/"
+    rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/resources/" "$ROMFS/game/resources/"
   fi
   cargo run -q -p yu-translate --bin pack-translation -- \
-    --input "$ROOT/patch/translate" \
+    --input "$ROOT/switch/assets/translate" \
     --output "$ROMFS/game/translate.json"
-  cp "$ROOT/patch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
+  cp "$ROOT/switch/assets/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 fi
 
 hacbrewpack "$@"

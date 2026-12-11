@@ -2322,6 +2322,13 @@ impl Vm {
         self.scheduler.set_pump_cap(cap);
     }
 
+    /// 单次 tick 的 VM 墙钟预算(毫秒;`None` = 无限泵)。断出路径与
+    /// `set_pump_cap` 同类(DIV-HOST-002):任务在命令边界让出,下一帧
+    /// 续跑;用于立绘切换这类单帧上万条命令的批量脚本在慢 CPU 上的卡顿。
+    pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
+        self.scheduler.set_frame_budget_ms(budget);
+    }
+
     /// 时钟严格固定的单帧(对拍/测试)。
     pub fn tick_at(&mut self, now_ms: u32, timeline: &InputTimeline) -> ChainReport {
         let next_frame = self.scheduler.frame().wrapping_add(1);
@@ -3070,6 +3077,42 @@ impl Vm {
     /// 脚本文件显示名(诊断/事件头)。
     pub fn script_name(&self, script_id: u32) -> String {
         self.tables.script_path(script_id)
+    }
+
+    /// 把已有任务重置到 `(script_id, pc)`,只供性能探针重放精确脚本段。
+    pub fn debug_jump_task(
+        &mut self,
+        task: &str,
+        script_id: u32,
+        pc: u32,
+    ) -> Result<bool, VmError> {
+        self.ensure_script(script_id)?;
+        let count = self
+            .tables
+            .script(script_id)
+            .map_or(0, |script| script.group_count());
+        if pc as usize >= count {
+            return Err(diag::fatal(
+                code::rt::LABEL,
+                Boundary::Script,
+                format!("调试跳转目标 s{script_id} pc={pc} 超出脚本 {count} 组"),
+            )
+            .into());
+        }
+        let Some(st) = self.exec.get_mut(task) else {
+            return Ok(false);
+        };
+        let from = (st.script_id, st.pc);
+        **st = ExecState::new(script_id, pc);
+        self.emit_flow(VmEvent::Jump {
+            frame: self.frame(),
+            script: from.0,
+            pc: from.1,
+            to_pc: pc,
+            to_script: script_id,
+            kind: crate::event::JumpKind::Gosub,
+        });
+        Ok(true)
     }
 
     /// 脚本 pc → 源码行(诊断;未知返回 `None`)。

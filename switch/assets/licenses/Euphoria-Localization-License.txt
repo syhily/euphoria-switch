@@ -1,0 +1,42 @@
+Euphoria localization patch license
+Source: https://2dfan.com/downloads/14563
+Original post: http://bbs.natsunokiseki.org/forum.php?mod=viewthread&tid=18717
+Version: 1.01
+
+重传。1.01版
+前言
+其实当时刚出的时候就已经在做了，导入了好久文本……
+然后一测的时候虽然新增的功能没啥问题，但是测试中有强烈诟病当时的翻译文本的现象，所以后面测试升格润色，又润了好久文本……
+于是终于发布啦> <！
+这次新增了一些原版没能做到汉化的地方，也兼容了win10（WIN10LTSC之后版本不保证兼容），希望大家能再次感受下那个黄金年代（存在吗？）的意义吧～
+
+old.STAFF
+坑主：蝉&猫
+程序：amano
+翻译：r514783、少女罪、Y子、未完成な音、缀空、永垂不举、兔兔、桜落、ZeroTru、青山满墙、Yukino、u238zurker、Kotaiko、CelloString、ハッカちゃん
+校对：非天幻象、永垂未举、莫语、Y子、全年龄H、不协和音
+润色：非天幻象、水无月妙子、xianass、白河、fateforever、核弹头君、蝉&猫
+导入：ハッカちゃん、非天幻象、treetree520、萝莉安的新手MP
+修图：人妻女高、逍遥风、crhellsing
+字幕：蝉＆猫
+测试：奏、阿木木、fatal2929、团长、treetree520、萝莉安的新手MP、威拉德·H·莱特
+
+new.STAFF
+程序：Klamath
+文本整理：ハッカちゃん、蝉&猫
+新增文本翻译：ハッカちゃん
+re.润色：stsgsv
+修图：瞳中的鹦羽、しぐれ
+字幕：蝉&猫
+测试：七月初七、stsgsv、poi、阿浩、cat_kaite
+
+特别说明
+禁转载至"ACGFuture"或"黙示"等相关人员处，转载请完整转载并附上原帖（夏迹）地址。
+禁被用于任何形式的盈利行为，禁作为任何纸质或电子刊物的附加品而附带。谢绝任何组织的平台再移植。
+BUG请在此帖（http://bbs.natsunokiseki.org/read.php?tid=18716）回馈，我们将会尽力在后续补丁内解决BUG。
+
+update
+1.00→1.01
+补全了部分未封包的修图
+
+http://bbs.natsunokiseki.org/forum.php?mod=viewthread&tid=18717

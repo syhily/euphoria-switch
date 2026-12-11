@@ -245,6 +245,8 @@ pub struct ChainReport {
     pub logical_frames: u32,
     pub tasks_stepped: u64,
     pub commands_pumped: u64,
+    /// 本 tick 因墙钟预算到点而断出的次数(0 = 无预算或预算未触顶)。
+    pub budget_breaks: u64,
     /// 执行器报错(官方错误路径未取证 → 让出 + 结束 + 记录;DIV-RT-005)。
     pub errors: Vec<String>,
     pub main_finished: bool,
@@ -329,6 +331,13 @@ pub struct Scheduler {
     extra_frame: bool,
     /// 工程护栏(非引擎常量;`None` = 与引擎同构的无限泵)。
     pump_cap: Option<usize>,
+    /// 单次 tick 的 VM 墙钟预算(毫秒;`None` = 与引擎同构的无限泵)。
+    ///
+    /// 立绘切换这类单帧上万条命令的批量脚本,在 Switch 的 CPU 速度下会把
+    /// 一帧撑到几十毫秒(表现为每次人物切换卡一下)。预算在泵循环内按
+    /// 4096 条查询一次时钟,到点即以与 `pump_cap` 相同的断出路径让出,
+    /// 剩余命令下一帧继续;对脚本语义的分歧与 DIV-HOST-002 同类。
+    frame_budget_ms: Option<u64>,
 }
 
 impl Default for Scheduler {
@@ -345,6 +354,7 @@ impl Scheduler {
             next_seq: 0,
             extra_frame: false,
             pump_cap: None,
+            frame_budget_ms: None,
         }
     }
 
@@ -370,6 +380,17 @@ impl Scheduler {
     /// 运行期调整泵上限(宿主 `--pump-cap`;`None` = 与引擎同构的无限泵)。
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.pump_cap = cap;
+    }
+
+    /// 工程护栏:单次 tick 的 VM 墙钟预算(毫秒)。
+    pub fn with_frame_budget_ms(mut self, budget: Option<u64>) -> Self {
+        self.frame_budget_ms = budget;
+        self
+    }
+
+    /// 运行期调整 VM 墙钟预算;`None` = 与引擎同构的无限泵。
+    pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
+        self.frame_budget_ms = budget;
     }
 
     pub fn spawn(&mut self, seed: TaskSeed) -> usize {
@@ -448,12 +469,17 @@ impl Scheduler {
 
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
         let mut report = ChainReport::default();
+        // 预算按**整个 tick**计(含 END 触发的续帧),不是每个逻辑帧各一份,
+        // 否则 `FPS[...]` 连跑续帧时预算形同虚设。
+        let deadline = self.frame_budget_ms.map(|ms| {
+            std::time::Instant::now() + std::time::Duration::from_millis(ms)
+        });
         loop {
             // 引擎 `0x40413d`:续帧标志在逻辑帧开头清零。
             self.extra_frame = false;
             self.frame = self.frame.wrapping_add(1);
             exec.begin_logical_frame(self.frame);
-            self.step_frame(exec, now_ms, &mut report);
+            self.step_frame(exec, now_ms, &mut report, deadline);
             exec.end_logical_frame(self.frame);
             report.logical_frames += 1;
             // `END`:官方主循环在下一轮看到全局退出字节即不再跑帧泵
@@ -480,7 +506,13 @@ impl Scheduler {
         report
     }
 
-    fn step_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32, report: &mut ChainReport) {
+    fn step_frame(
+        &mut self,
+        exec: &mut dyn TaskExecutor,
+        now_ms: u32,
+        report: &mut ChainReport,
+        deadline: Option<std::time::Instant>,
+    ) {
         let stamp = self.frame;
         let mut nodes = std::mem::take(&mut self.nodes);
         // 链长在入口快照(`0x40438d`):步进中新建的节点留给下一逻辑帧
@@ -488,6 +520,7 @@ impl Scheduler {
         let end = nodes.len();
         let mut ctx = PumpCtx {
             cap: self.pump_cap,
+            deadline,
             extra: false,
             pending: Vec::new(),
             next_seq: self.next_seq,
@@ -612,6 +645,8 @@ fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
 /// 一帧泵的共享上下文(避免 `pump_node` 参数爆炸)。
 struct PumpCtx {
     cap: Option<usize>,
+    /// 本 tick 的 VM 墙钟预算(`None` = 无预算;到点即断,下一帧续泵)。
+    deadline: Option<std::time::Instant>,
     extra: bool,
     pending: Vec<TaskNode>,
     next_seq: u64,
@@ -645,6 +680,17 @@ fn pump_node(
         if let Some(cap) = cap {
             if pumped >= cap {
                 break;
+            }
+        }
+        // 墙钟预算:时钟读取 ~20-25ns,只在 4096 的倍数上查询,摊还后
+        // 可忽略;到点的断出路径与 `pump_cap` 完全一致(任务 pc 已保存,
+        // 下一帧从这里继续)。DIV-HOST-002 同类的显式宿主调度分歧。
+        if pumped % 4096 == 0 {
+            if let Some(deadline) = ctx.deadline {
+                if std::time::Instant::now() >= deadline {
+                    report.budget_breaks = report.budget_breaks.saturating_add(1);
+                    break;
+                }
             }
         }
         // 链只在 `drain_effects` 里变化;缓存索引命中时不必重扫。
@@ -1093,6 +1139,30 @@ mod tests {
         let mut exec = MockExec::new().script("a", v);
         let r = s.tick_frame(&mut exec, 0);
         assert_eq!(r.commands_pumped, 5001);
+    }
+
+    /// 墙钟预算:`Some(0)` 的 deadline 在构造时刻,第一次预算检查(首条
+    /// 命令前)即到点 ⇒ 一条不泵,下一帧继续。断出必须记入 `budget_breaks`。
+    #[test]
+    fn pump_stops_at_frame_budget_and_records_break() {
+        let mut s = Scheduler::new().with_frame_budget_ms(Some(0));
+        s.spawn(seed("a"));
+        let mut v = vec![StepOutcome::Continue; 5000];
+        v.push(StepOutcome::Yield);
+        let mut exec = MockExec::new().script("a", v.clone());
+        let r = s.tick_frame(&mut exec, 0);
+        assert_eq!(r.commands_pumped, 0, "0ms 预算必须在首条命令前断出");
+        assert!(r.budget_breaks >= 1, "预算断出必须计数");
+        // 预算不改变任务状态:任务仍在链上、pc 未动,下一帧继续泵。
+        assert_eq!(s.find_by_id("a").unwrap().pc, 0);
+        assert_eq!(s.live_tasks(), 1);
+        // 无预算时同一脚本照常泵完(同一构造,对照)。
+        let mut s2 = Scheduler::new();
+        s2.spawn(seed("a"));
+        let mut exec2 = MockExec::new().script("a", v.clone());
+        let r2 = s2.tick_frame(&mut exec2, 0);
+        assert_eq!(r2.commands_pumped, 5001);
+        assert_eq!(r2.budget_breaks, 0);
     }
 
     /// C-01 回归:同一逻辑帧内 A 自然 RETURN 后,后续任务泵入口必须看到

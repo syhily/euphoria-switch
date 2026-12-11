@@ -20,21 +20,37 @@ Euphoria Switch changes are maintained in the euphoria-switch project.
 This tree is based on NotFaceGUI/yuris-kernel at commit
 8b48cf1144b8d53d337f6a33f6401619007c1a8e.
 
-Third-party components remain under their own licenses. The vendored libc
-source retains its original license files.
+Third-party license texts are collected in `switch/assets/licenses/`. The engine
+license text is `switch/assets/licenses/yuris-kernel-License.txt`; the wgpu family
+uses `switch/assets/licenses/wgpu-MIT-License.txt` and
+`switch/assets/licenses/wgpu-Apache-2.0-License.txt`; the deko3d shader compiler
+adapter uses `switch/assets/licenses/uam-License.txt`. `switch/build.sh`
+copies that directory, together with `LICENSE` and `NOTICE`, into
+`romfs:/licenses/`.
+
+`Cargo-Dependencies-License.txt` is generated from the Cargo workspace
+dependency graph and lists the license text for each third-party crate used by
+the project.
+
+The vendored libc source is licensed under MIT OR Apache-2.0; its license
+texts are in `switch/assets/licenses/libc-MIT-License.txt` and
+`switch/assets/licenses/libc-Apache-2.0-License.txt`.
 
 Switch newlib/libc adaptations are based on nx-mod/wotlk-nx at commit
 d26e8a59d121cc1c065c043ee409fef94ee627ae, under MIT OR Apache-2.0.
-See third_party/LICENSE-MIT and third_party/LICENSE-APACHE.
 
 The Switch build links against devkitPro's switch-freetype package.
-FreeType is distributed under the FreeType License; the packaged license text
-is copied to licenses/FreeType-FTL.txt in RomFS. The freetype-rs/freetype-sys
-Rust bindings are MIT licensed.
+FreeType is distributed under the FreeType License;
+`switch/assets/licenses/FreeType-License.txt` is the packaged text. The
+freetype-rs/freetype-sys Rust bindings are MIT licensed and are covered by
+`Cargo-Dependencies-License.txt`.
 
 switch/application.json is adapted from switchbrew/nx-hbloader hbl.json at
 commit 82b95122c5ae8dc059bf23893ba7623c72c86773 and uses the ISC license.
-libnx is also ISC licensed. The custom application icon is original project artwork.
+libnx is also ISC licensed; its license text is in
+`switch/assets/licenses/libnx-License.txt`, and the nx-hbloader license text is in
+`switch/assets/licenses/nx-hbloader-License.txt`. The custom application icon is
+original project artwork.
 
 Copyright 2017-2018 nx-hbloader Authors
 Copyright 2017-2018 libnx Authors
@@ -52,9 +68,13 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 hacBrewPack is a build-only GPLv2 tool obtained from rlaphoenix/hacBrewPack
-at commit 745b16ecfc9ce055743067d200572204cb2aac6c. It is not vendored.
+at commit 745b16ecfc9ce055743067d200572204cb2aac6c. It is not vendored and is
+not included in the packaged license bundle.
 
 The bundled fonts are MiSans VF, OPPO Sans 4.0 and OPPO Serif SC from
-patch/fonts/. MiSans is covered by MiSans-License.pdf; the two OPPO
-fonts are covered by OPPOSans-License.txt. They are copied to
-romfs:/licenses/ by switch/build.sh.
+`switch/assets/fonts/`. MiSans is covered by `switch/assets/licenses/MiSans-License.pdf`; the
+two OPPO fonts are covered by `switch/assets/licenses/OPPOSans-License.txt`.
+
+The bundled Simplified Chinese localization is based on the natsunokiseki 1.01
+patch. Its redistribution terms and credits are recorded in
+`switch/assets/licenses/Euphoria-Localization-License.txt`.

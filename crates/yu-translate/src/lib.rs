@@ -1,6 +1,6 @@
 //! 把可编辑的 JSONL 翻译源合并成运行时 `translate.json`。
 //!
-//! 源目录约定(`patch/translate/`):
+//! 源目录约定(`switch/assets/translate/`):
 //!
 //! - `metadata.json`:完整 JSON 文档,提供 `schema` 与 `meta` 段;
 //! - `characters/characters.jsonl`、`choices/choices.jsonl`、

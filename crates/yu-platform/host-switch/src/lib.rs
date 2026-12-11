@@ -22,9 +22,9 @@ pub const SWITCH_SAVE_ROOT: &str = "save:/";
 #[cfg(target_os = "horizon")]
 const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
-static FONT_MISANS: &[u8] = include_bytes!("../../../../patch/fonts/MiSans.ttf");
-static FONT_OPPOSANS: &[u8] = include_bytes!("../../../../patch/fonts/OPPOSans.ttf");
-static FONT_OPPOSERIF: &[u8] = include_bytes!("../../../../patch/fonts/OPPOSerif.ttf");
+static FONT_MISANS: &[u8] = include_bytes!("../../../../switch/assets/fonts/MiSans.ttf");
+static FONT_OPPOSANS: &[u8] = include_bytes!("../../../../switch/assets/fonts/OPPOSans.ttf");
+static FONT_OPPOSERIF: &[u8] = include_bytes!("../../../../switch/assets/fonts/OPPOSerif.ttf");
 
 #[cfg(target_os = "horizon")]
 struct RomFs(bool);
@@ -206,6 +206,18 @@ pub fn run() -> Result<(), String> {
             }
         }
     }
+    // 帧预算:立绘切换这类单帧上万条命令的演出脚本在 Switch CPU 上会把
+    // 一帧撑到几十毫秒,表现为每次人物切换卡顿。默认 12ms(16.6ms 帧预算
+    // 留出合成/呈现余量):VM 泵到点即在命令边界让出,剩余命令下一帧续跑,
+    // 演出总时长不变,单帧不再超支。`frame_budget_ms.txt` 写 0 关闭、其他
+    // 十进制数覆盖默认;文件缺失 = 默认开启。
+    let mut frame_budget_ms: Option<u64> = Some(12);
+    if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/frame_budget_ms.txt") {
+        if let Ok(value) = text.trim().parse::<u64>() {
+            frame_budget_ms = if value == 0 { None } else { Some(value) };
+        }
+    }
+    engine.set_frame_budget_ms(frame_budget_ms);
     let audio = audio::Audio::new()?;
     engine.attach_audio(Box::new(audio.clone()));
     let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);

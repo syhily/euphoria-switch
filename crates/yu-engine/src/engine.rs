@@ -488,6 +488,8 @@ pub struct FrameReport {
     /// `ops` 只有十几个而命令可达十余万条。tick 慢必须先看这个数
     /// (`tick_ms × 1e6 / commands` = 每条命令的纳秒成本)。
     pub commands: u32,
+    /// 本帧因 VM 墙钟预算到点断出的次数(0 = 无预算或预算未触顶)。
+    pub budget_breaks: u32,
     /// 本帧落在 **tick 线程**的声音解码耗时(毫秒;装载 + 预取)。
     /// 验收口径:任一帧的 tick 增量里解码部分 ≤8ms。
     pub sound_decode_ms: f64,
@@ -522,6 +524,7 @@ impl FrameReport {
             clock_ms: 0,
             lag_ms: 0,
             commands: 0,
+            budget_breaks: 0,
             sound_decode_ms: 0.0,
             sound_stream_ms: 0.0,
             sound_decodes: 0,
@@ -1066,7 +1069,7 @@ pub struct Engine {
     /// 上一帧呈现画面(`SAVE[ID]` 抓帧渲染器的 `:/W0/` 后缓冲)。
     /// `SAVE[ID]` 的离屏抓帧器(逐帧 `observe`,在与主渲染器同刻冻结快照)。
     capture_bridge: Option<crate::capture::SharedCapture>,
-    /// 外挂字幕轨(`patch/subtitles`;懒加载一次,无目录 = 功能关闭)。
+    /// 外挂字幕轨(`switch/assets/subtitles`;懒加载一次,无目录 = 功能关闭)。
     subtitles: Option<crate::subtitles::SubtitleStore>,
     subtitles_checked: bool,
     /// 字幕光栅化器(首次画字幕时建;建失败 = 字幕停用)。
@@ -1987,6 +1990,15 @@ impl Engine {
         }
     }
 
+    /// 单次 tick 的 VM 墙钟预算(毫秒;`None` = 官方同构的无限泵)。到点
+    /// 后任务在命令边界让出、下一帧续跑(DIV-HOST-002 同类分歧);用于把
+    /// 立绘切换等单帧上万条命令的批量摊进帧预算,消除慢 CPU 上的卡顿。
+    pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_frame_budget_ms(budget);
+        }
+    }
+
     fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
         let vm = self
             .vm
@@ -2034,6 +2046,7 @@ impl Engine {
         // —— 有 ~380ms 不在既有三个子项里,必须拆开定位。
         let t_vm = tick_started.elapsed();
         let commands_pumped = chain.commands_pumped;
+        let budget_breaks = chain.budget_breaks;
         self.main_finished |= chain.main_finished;
         if let Some(exit) = chain.program_exit {
             // `END`:程序级退出。`main_finished` 供宿主关窗;`restart` 只暴露,
@@ -2349,6 +2362,7 @@ impl Engine {
             clock_ms: now_ms,
             lag_ms: self.last_clock_drop_ms,
             commands: u32::try_from(commands_pumped).unwrap_or(u32::MAX),
+            budget_breaks: u32::try_from(budget_breaks).unwrap_or(u32::MAX),
             sound_decode_ms: sound_stats.tick_decode_us as f64 / 1000.0,
             sound_stream_ms: sound_stats.decode_us as f64 / 1000.0,
             sound_decodes: u32::try_from(sound_stats.full_decodes).unwrap_or(u32::MAX),
@@ -2898,7 +2912,7 @@ impl Engine {
         }
     }
 
-    /// 外挂字幕(`patch/subtitles`):每 tick 选轨、计时、必要时重烤上屏。
+    /// 外挂字幕(`switch/assets/subtitles`):每 tick 选轨、计时、必要时重烤上屏。
     ///
     /// 配轨按**文件名 stem**(`pac/OP.ypf` ↔ `OP.ASS`;`voice/kan_coment.ogg`
     /// ↔ `KAN_COMENT.ASS`,连官方拼写都一致)。优先级:影片模式(时钟 =
@@ -3629,6 +3643,19 @@ impl Engine {
             .unwrap_or(Ok(false))
     }
 
+    /// 把已有任务重置到指定脚本位置(诊断/性能探针专用)。
+    pub fn debug_jump_task(
+        &mut self,
+        task: &str,
+        script_id: u32,
+        pc: u32,
+    ) -> Result<bool, yu_rt::VmError> {
+        self.vm
+            .as_mut()
+            .map(|vm| vm.debug_jump_task(task, script_id, pc))
+            .unwrap_or(Ok(false))
+    }
+
     /// 脚本 pc → 源码行(诊断用)。
     pub fn script_position(&self, script: u32, pc: u32) -> Option<u32> {
         self.vm
@@ -3641,6 +3668,14 @@ impl Engine {
         self.vm
             .as_mut()
             .map(|vm| vm.take_profile_sites(limit))
+            .unwrap_or_default()
+    }
+
+    /// 有执行栈的任务快照 `(任务名, 脚本号, pc)`(诊断/性能探针用)。
+    pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
+        self.vm
+            .as_ref()
+            .map(|vm| vm.task_positions())
             .unwrap_or_default()
     }
 
