@@ -82,7 +82,7 @@
 {"codec": "cp932", "key": "word:s438:pc206", "line": 64, "pc": 206, "script_id": 438, "source": "word", "translation": "惠辅：“白夜同学，听得见吗？！”", "unit": 81}
 {"codec": "cp932", "key": "word:s438:pc209", "line": 65, "pc": 209, "script_id": 438, "source": "word", "translation": "凛音：“呜、呜唔……”", "unit": 82}
 {"codec": "cp932", "key": "word:s438:pc211", "line": 66, "pc": 211, "script_id": 438, "source": "word", "translation": "惠辅：“你等一下……我这就把你嘴上的摘掉！”", "unit": 83}
-{"codec": "cp932", "key": "word:s438:pc214", "line": 67, "pc": 214, "script_id": 438, "source": "word", "translation": "对讲机里的声音：“不行。”", "unit": 84}
+{"codec": "cp932", "key": "word:s438:pc214", "line": 67, "pc": 214, "script_id": 438, "source": "word", "translation": "对讲机里的声音／合欢：“不行。”", "unit": 84}
 {"codec": "cp932", "key": "word:s438:pc216", "line": 68, "pc": 216, "script_id": 438, "source": "word", "translation": "听到从对讲机里响起的声音的瞬间，我全身汗毛倒竖。", "unit": 85}
 {"codec": "cp932", "key": "word:s438:pc218", "line": 69, "pc": 218, "script_id": 438, "source": "word", "translation": "惠辅：“合欢！！”", "unit": 86}
 {"codec": "cp932", "key": "word:s438:pc221", "line": 70, "pc": 221, "script_id": 438, "source": "word", "translation": "合欢：“呵呵……”", "unit": 87}

@@ -60,6 +60,8 @@ copied to `sdmc:/switch/euphoria/game/`.
 Editable JSONL sources live in `switch/assets/translate/`; the build packs them into the NSP.
 Terminology and style guidance are in `switch/assets/translate/docs/`.
 
+Translation data uses schema `yuris-translate-2`: character rows carry `match` / `name` source strings and `match_translation` / `name_translation`. Per-game name and marker conventions live in `metadata.json` under `text_pipeline`. Run `python3 switch/tools/translate/validate_translate.py` for the profile-aware checks, or `python3 switch/tools/translate/qa.py` for the full review report.
+
 ## License
 
 GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts

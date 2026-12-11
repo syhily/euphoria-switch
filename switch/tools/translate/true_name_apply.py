@@ -6,12 +6,13 @@
 
 动作(--apply 落盘,默认 dry-run 打印统计):
 1. characters.jsonl —— **只改 JP 匹配串带 `／` 的两段式注册**,其余条目不动:
-   display_translation = `显示名／真名`(匹配串,台词前缀 = 匹配串 + 记号),
+   match_translation = `显示名／真名`(匹配串,台词前缀 = 匹配串 + 记号),
    name_translation    = 左段(显示串,画进名牌/回放;真名策略开启时由引擎取右段)。
    两段式的中译以 characters.human.jsonl(人工审定表)为准:
-   human.display / human.name 就是审定后的 arg0 / arg1;缺项才回退
+   human.match / human.name 就是审定后的 arg0 / arg1;缺项才回退
    MT 左段 + MANUAL 映射。全角英数转半角、横线串折叠为 ——(语料契约)。
-2. literals.jsonl:s121 的 MARK.SET(pc0..2)记号串改写为 `：`(中文冒号,
+2. literals.jsonl:s121 的 MARK.SET(pc0..2)记号串按 metadata 的
+   `text_pipeline.mark_map` 改写(当前 `「/『 → ：`、`（ → （`),
    匹配译文 `名字：“…”` 前缀);清空 pc>=3 的旧名签段改写(与 characters[] 冲突)。
 3. scenes/*.jsonl:日文原文带 `A／B「` 两段前缀的行,译文前缀整体改写为
    注册表的两段式匹配串(左段以审定表为准,修正译者用词偏差);
@@ -36,6 +37,18 @@ DEFAULT_REG = os.path.join(lib.REPO_ROOT, "target", "translate", "charname_probe
 
 # 人工裁定覆盖(2026-12-11,用户逐条确认;优先级高于 characters.human.jsonl):
 # pc → (审定的 arg0 匹配串, 审定的 arg1 显示串)。
+def load_mark_profile():
+    """从 metadata.json 读取识别记号映射,返回 (source->target, 目标记号列表)。"""
+    path = os.path.join(TRANSLATE_DIR, "metadata.json")
+    with open(path, encoding="utf-8") as f:
+        profile = json.load(f).get("text_pipeline", {})
+    marks = profile.get("marks") or ["："]
+    mapping = profile.get("mark_map") or {
+        mark: marks[0] for mark in profile.get("source_marks") or ["「", "『", "（"]
+    }
+    return mapping, marks
+
+
 MANUAL_OVERRIDE = {
     31: ("沙袋／凛音", "沙袋"),
     70: ("黑西装／菜月", "黑西装"),
@@ -100,10 +113,10 @@ def load_human():
         return {}
     out = {}
     for row in load_jsonl(path):
-        display = row.get("display", "").strip()
+        match = row.get("match", "").strip()
         name = row.get("name", "").strip()
-        if display and name:
-            out[row["pc"]] = (normalize(display), normalize(name))
+        if match and name:
+            out[row["pc"]] = (normalize(match), normalize(name))
     return out
 
 
@@ -113,6 +126,7 @@ def main():
     ap.add_argument("--apply", action="store_true")
     opts = ap.parse_args()
 
+    mapping, target_marks = load_mark_profile()
     marks, reg = parse_registrations(opts.registrations)
     if not reg:
         sys.exit(f"注册表为空:先导出 {DEFAULT_REG}")
@@ -123,7 +137,13 @@ def main():
 
     # 1) characters.jsonl:两段式注册以 human 审定值为准,其余不动。
     new_char_rows = []
-    stats = {"two_segment": 0, "single": 0, "missing_human": [], "human_used": 0}
+    stats = {
+        "two_segment": 0,
+        "single": 0,
+        "missing_human": [],
+        "missing_true": [],
+        "human_used": 0,
+    }
     for pc in sorted(reg):
         jp_match, jp_display = reg[pc][0], reg[pc][1]
         existing = by_pc.get(pc, {})
@@ -140,28 +160,30 @@ def main():
             if approved is None:
                 stats["missing_human"].append((pc, jp_match))
                 continue
-            display, name = approved
+            match, name = approved
             stats["human_used"] += 1
-            if "／" not in display:
+            if "／" not in match:
                 stats["missing_true"].append((pc, jp_match))
                 continue
             stats["two_segment"] += 1
         else:
             approved = MANUAL_OVERRIDE.get(pc)
             if approved:
-                display, name = (normalize(v) for v in approved)
+                match, name = (normalize(v) for v in approved)
             else:
                 cn = normalize(
-                    existing.get("display_translation", "").strip() or jp_match
+                    existing.get("match_translation", "").strip() or jp_match
                 )
-                display = cn
+                match = cn
                 name = cn
             stats["single"] += 1
         new_char_rows.append(
             {
                 "codec": codec,
-                "display_translation": display,
+                "match": jp_match,
+                "match_translation": match,
                 "key": key,
+                "name": jp_display,
                 "name_translation": name,
                 "pc": pc,
                 "script_id": 121,
@@ -172,19 +194,20 @@ def main():
 
     # 2) literals.jsonl:s121 段与 characters[] 同步填充(双写一致:
     #    literals 在命令缓存构建期改写,调用点替换在求值期再覆盖一次,
-    #    两者值相同;记号调用点(pc0/1/2)固定改写为中文冒号)。
+    #    两者值相同;记号调用点按 profile 的 mark_map 映射)。
     #    窗口映射:w1:s0 = arg0 匹配串,w2:s0 = arg1 显示串。
     lit_path = os.path.join(TRANSLATE_DIR, "literals", "literals.jsonl")
     lit_rows = load_jsonl(lit_path)
     new_lit_rows = []
-    mark_set = {pc for pc, _ in marks}
+    mark_target = {pc: mapping.get(source, target_marks[0]) for pc, source in marks}
+    mark_set = set(mark_target)
     char_by_pc = {row["pc"]: row for row in new_char_rows}
     unfilled = []
     for row in lit_rows:
         if row.get("script_id") == 121:
             pc = row.get("pc")
             if pc in mark_set:
-                row = dict(row, translation="：")
+                row = dict(row, translation=mark_target[pc])
                 new_lit_rows.append(row)
                 continue
             entry = char_by_pc.get(pc)
@@ -193,7 +216,7 @@ def main():
                 new_lit_rows.append(row)
                 continue
             if row.get("window") == 1 and row.get("segment") == 0:
-                row = dict(row, translation=entry["display_translation"])
+                row = dict(row, translation=entry["match_translation"])
             elif row.get("window") == 2 and row.get("segment") == 0:
                 row = dict(row, translation=entry["name_translation"])
             new_lit_rows.append(row)
@@ -210,7 +233,7 @@ def main():
                     "pc": pc,
                     "script_id": 121,
                     "segment": 0,
-                    "translation": "：",
+                    "translation": mark_target[pc],
                     "window": 1,
                 }
             )
@@ -219,9 +242,18 @@ def main():
 
     # 3) scenes:两段式话者的行,前缀整体改写为注册匹配串;单段不动。
     jp_map = lib.load_text_jp()
-    JP_TAG_RE = re.compile(r"^(.{1,32})／(.{1,32})「")
-    CN_PREFIX_RE = re.compile(r"^([^：:]{1,40})：")
-    SPEAKER_RE = re.compile(r"^([^「』（]{1,40})「")
+    source_marks = sorted(mapping, key=len, reverse=True)
+    source_alt = "|".join(re.escape(mark) for mark in source_marks)
+    target_chars = "".join(re.escape(mark) for mark in target_marks)
+    target_alt = "|".join(re.escape(mark) for mark in target_marks)
+    JP_TAG_RE = re.compile(
+        r"^(.{1,32})／(.{1,32})(" + source_alt + r")"
+    )
+    CN_PREFIX_RE = re.compile(
+        r"^([^" + target_chars + r"]{1,40})(" + target_alt + r")"
+    )
+    SPEAKER_RE = re.compile(r"^([^" + target_chars + r"]{1,40})(?:" + source_alt + r")")
+    dialogue_mark = mapping.get("「", target_marks[0])
     match_to_pc = {}
     for pc, values in reg.items():
         match_to_pc.setdefault(values[0], pc)
@@ -250,22 +282,26 @@ def main():
             # 两段式:JP `A／B「` → 注册匹配串;人工裁定条目(含单段注册,
             # 如 ふたりの合歓 → 第二个合欢)以裁定显示串为准。
             pc = None
+            scene_mark = dialogue_mark
             m = JP_TAG_RE.match(j)
             if m:
-                pc = match_to_pc.get(m.group(0)[:-1])
+                pc = match_to_pc.get(m.group(0)[:-len(m.group(3))])
+                scene_mark = mapping.get(m.group(3), dialogue_mark)
             ovr_pc = override_by_jp.get(speaker.group(1))
             if ovr_pc is not None:
                 pc = ovr_pc
             if pc is None:
                 continue  # 单段且无裁定:不动(既有约定)
             entry = next(r for r in new_char_rows if r["pc"] == pc)
-            want = entry["display_translation"] + "："
+            want = entry["match_translation"] + scene_mark
             t = row.get("translation", "")
             pm = CN_PREFIX_RE.match(t)
             if not pm:
-                scene_stats["skipped"].append((row["key"], "译文无 ： 前缀"))
+                scene_stats["skipped"].append(
+                    (row["key"], f"译文无 {dialogue_mark} 前缀")
+                )
                 continue
-            if pm.group(1) + "：" == want:
+            if pm.group(1) + pm.group(2) == want:
                 scene_stats["already"] += 1
                 continue
             row["translation"] = want + t[pm.end():]
@@ -286,7 +322,10 @@ def main():
     )
     for key, why in scene_stats["skipped"][:10]:
         print(f"  skipped {key}: {why}")
-    print(f"marks: {[m for _, m in sorted(marks)]} -> ：")
+    print(
+        f"marks: {[m for _, m in sorted(marks)]} -> "
+        f"{[mark_target[pc] for pc, _ in sorted(marks)]}"
+    )
 
     if opts.apply:
         write_jsonl(os.path.join(CHAR_DIR, "characters.jsonl"), new_char_rows)

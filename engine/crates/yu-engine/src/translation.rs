@@ -118,9 +118,10 @@ pub fn load(
         ))
     })?;
 
-    if document.get("schema").and_then(Value::as_str) != Some("yuris-translate-1") {
+    let schema = document.get("schema").and_then(Value::as_str).unwrap_or("");
+    if schema != "yuris-translate-1" && schema != "yuris-translate-2" {
         return Err(Failure::runtime(format!(
-            "the schema of translation file {} is not `yuris-translate-1`",
+            "the schema of translation file {} is not `yuris-translate-1` or `yuris-translate-2`",
             path.display()
         )));
     }
@@ -128,7 +129,7 @@ pub fn load(
     let mut report = TranslationReport::default();
     let codec = profile.text_default;
     let mut pending = Vec::new();
-    read_characters(&document, &mut pending, &mut report, true_names)?;
+    read_characters(&document, schema, &mut pending, &mut report, true_names)?;
     read_choices(&document, &mut pending, &mut report)?;
     read_literals(&document, &mut pending)?;
     read_text(&document, &mut pending, &mut report)?;
@@ -277,12 +278,20 @@ pub fn load(
 
 fn read_characters(
     document: &Value,
+    schema: &str,
     pending: &mut Vec<Pending>,
     report: &mut TranslationReport,
     true_names: bool,
 ) -> Result<(), Failure> {
     let Some(items) = document.get("characters").and_then(Value::as_array) else {
         return Ok(());
+    };
+    // v2 separates the line-prefix match string from the name-plate string.
+    // v1's `display_translation` was the match string despite its name.
+    let match_field = if schema == "yuris-translate-2" {
+        "match_translation"
+    } else {
+        "display_translation"
     };
     for item in items {
         let key = item.get("key").and_then(Value::as_str).unwrap_or("<character>");
@@ -298,38 +307,31 @@ fn read_characters(
                 .push(format!("character {key}: 缺 pc(旧版导出),角色名替换已跳过"));
             continue;
         };
-        let display = item
-            .get("display_translation")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        let name = item
-            .get("name_translation")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        if display.is_empty() && name.is_empty() {
+        // Prefix matching uses the exact translated string; spaces are significant.
+        let display_raw = item.get(match_field).and_then(Value::as_str).unwrap_or("");
+        let name_raw = item.get("name_translation").and_then(Value::as_str).unwrap_or("");
+        let display_empty = display_raw.trim().is_empty();
+        let name_empty = name_raw.trim().is_empty();
+        if display_empty && name_empty {
             continue;
         }
 
-        let (left, true_name) = split_name_segments(&display);
-        let shown = if true_names && !true_name.is_empty() {
-            true_name.to_string()
-        } else if !name.is_empty() {
-            name
+        let (left, true_name) = split_name_segments(display_raw);
+        let shown = if true_names && !true_name.trim().is_empty() {
+            true_name.trim().to_string()
+        } else if !name_empty {
+            name_raw.to_string()
         } else {
-            left.to_string()
+            left.trim().to_string()
         };
         let script_id =
             u32::try_from(script_id).map_err(|_| Failure::runtime(format!("character {key}: script_id 超出 u32")))?;
         let pc = u32::try_from(pc).map_err(|_| Failure::runtime(format!("character {key}: pc 超出 u32")))?;
-        if !display.is_empty() {
+        if !display_empty {
             pending.push(Pending {
-                origin: format!("character {key} display"),
+                origin: format!("character {key} match"),
                 target: PendingTarget::Call { script_id, pc, arg: 0 },
-                text: display,
+                text: display_raw.to_string(),
                 codec: entry_codec(item),
             });
         }
@@ -685,15 +687,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn characters_compose_match_and_display_segments() {
-        let path = std::env::temp_dir().join(format!("yu-translate-char-seg-{}.json", std::process::id()));
+    fn characters_v2_separate_match_and_name_strings() {
+        let path = std::env::temp_dir().join(format!("yu-translate-char-v2-{}.json", std::process::id()));
         std::fs::write(
             &path,
-            r#"{"schema":"yuris-translate-1","characters":[
+            r#"{"schema":"yuris-translate-2","characters":[
                 {"codec":"utf8","key":"character:t:1","script_id":121,"pc":4,
-                 "display_translation":"？？？／惠辅","name_translation":"？？？"},
+                 "match_translation":" ？？？／惠辅 ","name_translation":" ？？？ "},
                 {"codec":"utf8","key":"character:t:2","script_id":121,"pc":5,
-                 "display_translation":"广播／叶"}
+                 "match_translation":"广播／叶"}
             ]}"#,
         )
         .unwrap();
@@ -712,16 +714,44 @@ mod tests {
                 .map(|entry| entry.bytes)
                 .unwrap()
         };
-        assert_eq!(arg(&mut loaded, 4, 0), "？？？／惠辅".as_bytes());
-        assert_eq!(arg(&mut loaded, 4, 1), "？？？".as_bytes());
+        assert_eq!(arg(&mut loaded, 4, 0), " ？？？／惠辅 ".as_bytes());
+        assert_eq!(arg(&mut loaded, 4, 1), " ？？？ ".as_bytes());
 
         assert_eq!(arg(&mut loaded, 5, 1), "广播".as_bytes());
 
         let mut loaded = load(&path, &profile, &source, None, [0; 4], true).unwrap();
-        assert_eq!(arg(&mut loaded, 4, 0), "？？？／惠辅".as_bytes());
+        assert_eq!(arg(&mut loaded, 4, 0), " ？？？／惠辅 ".as_bytes());
         assert_eq!(arg(&mut loaded, 4, 1), "惠辅".as_bytes());
 
         assert_eq!(arg(&mut loaded, 5, 1), "叶".as_bytes());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn legacy_v1_character_translation_maps_display_to_match() {
+        let path = std::env::temp_dir().join(format!("yu-translate-char-v1-{}.json", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"{"schema":"yuris-translate-1","characters":[
+                {"codec":"utf8","key":"character:t:1","script_id":121,"pc":4,
+                 "display_translation":"？？？／惠辅","name_translation":"？？？"}
+            ]}"#,
+        )
+        .unwrap();
+        let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
+        let mut profile = crate::patch::PatchProfile::default();
+        profile.text_default = Codec::Utf8;
+        let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
+        assert_eq!(
+            loaded
+                .table
+                .lookup_call(121, 4)
+                .unwrap()
+                .into_iter()
+                .find(|entry| entry.arg == 0)
+                .map(|entry| entry.bytes),
+            Some("？？？／惠辅".as_bytes().to_vec())
+        );
         std::fs::remove_file(&path).unwrap();
     }
 

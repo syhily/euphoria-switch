@@ -4,7 +4,7 @@
 
 ## 输出契约
 
-1. 直接编辑仓库 `switch/assets/translate/` 中的 JSONL 文件。每行是一个完整 JSON 对象，每个源 `key` 必须恰好出现一次；只改 `translation`、`display_translation` 或 `name_translation`，不改键、顺序、坐标，不合并或拆散条目。
+1. 直接编辑仓库 `switch/assets/translate/` 中的 JSONL 文件。每行是一个完整 JSON 对象，每个源 `key` 必须恰好出现一次；只改 `translation`、`match_translation` 或 `name_translation`，不改键、顺序、坐标，不合并或拆散条目。
 2. 每个条目必须保持单行。构建脚本会自动合并并压缩为运行时 `translate.json`，不要提交生成物。
 3. 正文必须全部翻译。规范明确列为按钮注册名、字体名、宏变量、调试信息或 Windows 专用内容的条目不应加入 JSONL。
 4. 同一 `(script_id, line)` 的多个条目在游戏内拼接显示。先看整段意思，再回填到各 key；每条都非空，顺序不变，不跨 key 移动引号，也不跨 key 合并；长句按原 key 边界拆。

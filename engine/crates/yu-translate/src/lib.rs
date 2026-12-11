@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use yu_format::json::{self as json, Value};
 
-pub const SCHEMA: &str = "yuris-translate-1";
+pub const SCHEMA_V1: &str = "yuris-translate-1";
+pub const SCHEMA_V2: &str = "yuris-translate-2";
 
 const GROUPS: [&str; 3] = ["characters", "choices", "literals"];
 
@@ -20,8 +21,12 @@ pub struct Counts {
 pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     let metadata_path = input.join("metadata.json");
     let metadata = read_json(&metadata_path)?;
-    if metadata.get("schema").and_then(Value::as_str) != Some(SCHEMA) {
-        return Err(format!("schema of {} is not `{SCHEMA}`", metadata_path.display()));
+    let schema = metadata.get("schema").and_then(Value::as_str);
+    if schema != Some(SCHEMA_V1) && schema != Some(SCHEMA_V2) {
+        return Err(format!(
+            "schema of {} is not `{SCHEMA_V1}` or `{SCHEMA_V2}`",
+            metadata_path.display()
+        ));
     }
     let Value::Object(mut root) = metadata else {
         return Err(format!("root of {} must be an object", metadata_path.display()));
@@ -139,7 +144,7 @@ mod tests {
         fs::create_dir_all(dir.join("scenes")).unwrap();
         fs::write(
             dir.join("metadata.json"),
-            r#"{"meta":{"text_codec":"cp932"},"schema":"yuris-translate-1"}"#,
+            r#"{"meta":{"text_codec":"cp932"},"schema":"yuris-translate-2"}"#,
         )
         .unwrap();
         for group in GROUPS {
@@ -147,7 +152,7 @@ mod tests {
         }
         fs::write(
             dir.join("characters/characters.jsonl"),
-            "{\"key\":\"character:1\",\"display_translation\":\"惠辅\"}\n",
+            "{\"key\":\"character:1\",\"match_translation\":\"惠辅\"}\n",
         )
         .unwrap();
         fs::write(
@@ -204,7 +209,7 @@ mod tests {
         assert!(packed.ends_with('\n'));
         assert_eq!(packed.lines().count(), 1, "the output must be single-line JSON");
         let value = json::parse(&packed).unwrap();
-        assert_eq!(value.get("schema").unwrap().as_str(), Some("yuris-translate-1"));
+        assert_eq!(value.get("schema").unwrap().as_str(), Some(SCHEMA_V2));
         let text = value.get("text").unwrap().as_array().unwrap();
         assert_eq!(text.len(), 2);
 

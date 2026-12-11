@@ -676,6 +676,31 @@ fn group_literals(
         .collect()
 }
 
+/// 按运行时求值序号返回 `GOSUB` 参数窗口的首个字符串字面量。
+///
+/// 与 VM 的 `arg_ord` 一致：标签窗口不计数，`rec.length == 0` 的缺省窗口
+/// 不计数；空字符串仍然占位。这样 `\CHAR.NAME("名", "", "c01")` 的第 2
+/// 参数是空串，第 3 参数才是 CG，不会把 `c01` 误当显示名。
+fn group_arg_literals(
+    group: &yu_format::Group,
+    args: &[u8],
+    codec: yu_format::Codec,
+    tunnel: Option<&yu_format::text::TunnelTable>,
+) -> Vec<Option<String>> {
+    let mut out = Vec::new();
+    for window in group.windows.iter().skip(1) {
+        if window.bytes[4..8] == [0, 0, 0, 0] {
+            continue;
+        }
+        let literal = window_payload(&window.bytes, args)
+            .filter(|payload| payload.first() == Some(&b'M'))
+            .and_then(|payload| quoted_segments(codec, payload).into_iter().next())
+            .map(|raw| decode_text(codec, tunnel, raw).0);
+        out.push(literal);
+    }
+    out
+}
+
 fn decode_text(
     codec: yu_format::Codec,
     tunnel: Option<&yu_format::text::TunnelTable>,
@@ -1478,6 +1503,10 @@ fn character_variant(path: &str, fallback: yu_format::Codec) -> (String, yu_form
     }
 }
 
+/// 从 `es.CHAR.NAME` / `es.CHAR.NAME.MARK.SET` 调用提取角色名与括号标记。
+///
+/// 官方参数为 `\CHAR.NAME(行首匹配串, 名牌显示串, 名牌 CG, …)`。按窗口
+/// 位置读取，空字符串占位，CG 参数不会前移成显示名。
 fn extract_character_rows(
     script: &yu_format::DecodedScript,
     args: &[u8],
@@ -1496,19 +1525,18 @@ fn extract_character_rows(
         let has_name = literals.iter().any(|text| text == "es.CHAR.NAME");
         let has_mark = literals.iter().any(|text| text == "es.CHAR.NAME.MARK.SET");
         if has_name {
-            let rest: Vec<String> = literals
-                .into_iter()
-                .filter(|text| !text.is_empty() && !text.starts_with("es."))
-                .collect();
-            if rest.len() < 2 {
+            let params = group_arg_literals(group, args, codec, tunnel);
+            let display = params.first().cloned().flatten().unwrap_or_default();
+            let name = params.get(1).cloned().flatten().unwrap_or_default();
+            if display.is_empty() {
                 continue;
             }
             rows.push([
                 variant.to_string(),
                 table.to_string(),
                 index.to_string(),
-                rest[0].clone(),
-                rest[1].clone(),
+                display,
+                name,
                 sid.to_string(),
                 pc.to_string(),
                 codec.as_str().to_string(),
@@ -1652,7 +1680,7 @@ fn write_translate_json(
     let number = |value: &str| -> Value { Value::Number(value.parse::<f64>().unwrap_or(0.0)) };
 
     let mut root = BTreeMap::new();
-    root.insert("schema".into(), Value::String("yuris-translate-1".into()));
+    root.insert("schema".into(), Value::String("yuris-translate-2".into()));
     let mut meta = BTreeMap::new();
     meta.insert(
         "project_root".into(),
@@ -1696,12 +1724,12 @@ fn write_translate_json(
         item.insert("variant".into(), Value::String(row[0].clone()));
         item.insert("table".into(), Value::String(row[1].clone()));
         item.insert("index".into(), number(&row[2]));
-        item.insert("display".into(), Value::String(row[3].clone()));
+        item.insert("match".into(), Value::String(row[3].clone()));
         item.insert("name".into(), Value::String(row[4].clone()));
         item.insert("script_id".into(), number(&row[5]));
         item.insert("pc".into(), number(&row[6]));
         item.insert("codec".into(), Value::String(row[7].clone()));
-        item.insert("display_translation".into(), Value::String(String::new()));
+        item.insert("match_translation".into(), Value::String(String::new()));
         item.insert("name_translation".into(), Value::String(String::new()));
         characters.push(Value::Object(item));
     }
@@ -1971,6 +1999,59 @@ mod tests {
         let payload = vec![b'M', 0x06, 0x00, 0x60, b'a', 0x60, 0x27, b'b', 0x27];
         let segments = quoted_segments(yu_format::Codec::Cp932, &payload);
         assert_eq!(segments, vec![&b"a"[..], &b"b"[..]]);
+    }
+
+    #[test]
+    fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
+        let mut args = Vec::new();
+        let mut push = |text: &str| -> (u32, u32) {
+            let encoded = yu_format::Codec::Cp932.encode_lossy(text, b"test");
+            let mut quoted = vec![b'"'];
+            quoted.extend_from_slice(&encoded);
+            quoted.push(b'"');
+            let mut payload = vec![b'M'];
+            payload.extend(u16::try_from(quoted.len()).unwrap().to_le_bytes());
+            payload.extend_from_slice(&quoted);
+            let offset = u32::try_from(args.len()).unwrap();
+            let len = u32::try_from(payload.len()).unwrap();
+            args.extend_from_slice(&payload);
+            (len, offset)
+        };
+        let window = |len: u32, offset: u32| {
+            let mut bytes = [0u8; 12];
+            bytes[0..2].copy_from_slice(&1u16.to_le_bytes());
+            bytes[4..8].copy_from_slice(&len.to_le_bytes());
+            bytes[8..12].copy_from_slice(&offset.to_le_bytes());
+            yu_format::Window { bytes }
+        };
+
+        let (label_len, label_off) = push("es.CHAR.NAME");
+        let (display_len, display_off) = push("【優理】");
+        let (name_len, name_off) = push("");
+        let (cg_len, cg_off) = push("c01");
+        let dynamic_off = u32::try_from(args.len()).unwrap();
+        args.extend_from_slice(b"H\0\0\0");
+        let group = yu_format::Group {
+            command: "GOSUB".into(),
+            windows: vec![
+                window(label_len, label_off),
+                window(display_len, display_off),
+                window(name_len, name_off),
+                window(cg_len, cg_off),
+                window(0, 0),
+                window(4, dynamic_off),
+            ],
+        };
+        let params = group_arg_literals(&group, &args, yu_format::Codec::Cp932, None);
+        assert_eq!(
+            params,
+            vec![
+                Some("【優理】".to_string()),
+                Some(String::new()),
+                Some("c01".to_string()),
+                None
+            ]
+        );
     }
 
     #[test]

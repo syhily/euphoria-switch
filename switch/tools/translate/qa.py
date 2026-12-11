@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import merge_lib as lib
+import validate_translate as pipeline
 
 OUT_DIR = os.path.join(lib.MERGE_DIR, "..", "qa")
 
@@ -36,6 +37,16 @@ def main():
     for sev, key, rule, detail in issues:
         counts[sev] = counts.get(sev, 0) + 1
         by_rule.setdefault(rule, []).append((sev, key, detail))
+
+    pipeline_checked = 0
+    try:
+        pipeline_issues, pipeline_checked, _profile = pipeline.validate()
+    except (OSError, ValueError) as error:
+        pipeline_issues = [("hard", "text_pipeline", "profile", str(error))]
+    for sev, key, rule, detail in pipeline_issues:
+        counts[sev] = counts.get(sev, 0) + 1
+        by_rule.setdefault(f"pipeline_{rule}", []).append((sev, key, detail))
+    write_tsv("pipeline.tsv", pipeline_issues)
 
     for rule, rows in sorted(by_rule.items()):
         write_tsv(f"{rule}.tsv", [(s, k, d) for s, k, d in rows])
@@ -90,7 +101,7 @@ def main():
 
     chars = lib.load_jsonl(lib.group_path("characters"))
     for o in chars:
-        for field in ("display_translation", "name_translation"):
+        for field in ("match_translation", "name_translation"):
             t = o.get(field, "")
             if t and lib.KANA_RE.search(t):
                 counts["hard"] = counts.get("hard", 0) + 1
@@ -124,6 +135,7 @@ def main():
     with open(os.path.join(OUT_DIR, "summary.md"), "w", encoding="utf-8") as f:
         f.write("# QA summary\n\n")
         f.write(f"- issues: {len(issues)} (hard={counts.get('hard',0)}, high={counts.get('high',0)}, medium={counts.get('medium',0)})\n")
+        f.write(f"- text_pipeline: checked={pipeline_checked} issues={len(pipeline_issues)}\n")
         f.write(f"- dup_groups: {len(dup_groups)}\n")
         f.write(f"- decision_dup: {len(dec_warn)}\n")
         f.write(f"- scenes: {actual['scenes']} (text={actual['text']})\n")
@@ -135,6 +147,7 @@ def main():
             f.write(f"- **metadata 不一致**: {m}\n")
 
     print(f"text issues={len(issues)} (hard={counts.get('hard',0)} high={counts.get('high',0)} medium={counts.get('medium',0)})")
+    print(f"text_pipeline checked={pipeline_checked} issues={len(pipeline_issues)}")
     print(f"dup_groups={len(dup_groups)} decision_dup={len(dec_warn)}")
     if meta_mismatch:
         print("metadata 不一致:")

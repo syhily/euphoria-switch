@@ -6,7 +6,7 @@
   python3 switch/tools/translate/pangu.py --check    # 只检查, 有遗漏返回 1
 
 只处理 switch/assets/translate 下打包用的机翻文件: characters/choices/literals
-与 scenes/s<sid>.jsonl。只改 translation/display_translation/name_translation
+与 scenes/s<sid>.jsonl。只改 translation/match_translation/name_translation
 字段, 不碰 key/坐标/日文(.jp)与真人(.human)参考文件。
 纯数字/公式/摩尔斯码行保留原有空格。
 """
@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import merge_lib as lib
 
-FIELDS = ("translation", "display_translation", "name_translation")
+FIELDS = ("translation", "match_translation", "name_translation")
 CJK = r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]"
 LATIN = r"[A-Za-z0-9]"
 CJK_TO_LATIN_RE = re.compile(f"({CJK})({LATIN})")

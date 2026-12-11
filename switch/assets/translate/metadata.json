@@ -16,5 +16,24 @@
       "complete": true
     }
   },
-  "schema": "yuris-translate-1"
+  "schema": "yuris-translate-2",
+  "text_pipeline": {
+    "mark_api": "es.CHAR.NAME.MARK.SET",
+    "mark_map": {"「": "：", "『": "：", "（": "（"},
+    "mark_sites": {
+      "literal:s121:pc0:w1:s0": "「",
+      "literal:s121:pc1:w1:s0": "『",
+      "literal:s121:pc2:w1:s0": "（"
+    },
+    "marks": ["：", "（"],
+    "name_api": "es.CHAR.NAME",
+    "ruby": {
+      "close": "≫",
+      "mid": "／",
+      "open": "≪"
+    },
+    "ruby_policy": "drop",
+    "source_marks": ["「", "『", "（"],
+    "two_part_separator": "／"
+  }
 }
