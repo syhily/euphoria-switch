@@ -19,9 +19,9 @@ use wgpu_types as wgt;
 
 /// The vertex stage's uniform buffer slot for the draw's first instance (`naga_vs_first_instance`): Maxwell's
 /// `gl_InstanceID` does not include it, and WebGPU's `instance_index` does.
-pub(crate) const FIRST_INSTANCE_SLOT: u32 = benilla_uam::FIRST_INSTANCE_SLOT;
+pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_uam_glsl::FIRST_INSTANCE_SLOT;
 /// Every stage's uniform buffer slot for push constants, which naga writes as a loose uniform.
-pub(crate) const PUSH_CONSTANT_SLOT: u32 = benilla_uam::PUSH_CONSTANT_SLOT;
+pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_uam_glsl::PUSH_CONSTANT_SLOT;
 /// Where they live in the driver's uniform buffer (the first instance is at 0).
 pub(crate) const PUSH_CONSTANT_OFFSET: u64 = 256;
 pub(crate) const PUSH_CONSTANT_SIZE: u32 = 256;
@@ -423,7 +423,7 @@ impl super::Device {
                 .validate(&module)
                 .map_err(|e| hal::PipelineError::Linkage(wgt_stage_flags, format!("{e:?}")))?
         };
-        let (output, reflection, _, _) = benilla_uam::write_glsl(
+        let (output, reflection, _, _) = yu_uam_glsl::write_glsl(
             &module,
             &info,
             naga_stage,

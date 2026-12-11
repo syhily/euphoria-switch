@@ -12,6 +12,7 @@ host = []
 
 [dependencies]
 naga = { version = "31", features = ["glsl-out"] }
+yu-uam-glsl = { path = "../yu-uam-glsl" }
 
 [build-dependencies]
 cc = "1"

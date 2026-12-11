@@ -16,6 +16,7 @@ members = [
     "crates/yu-vfs",
     "crates/yu-backend-deko3d",
     "crates/benilla-uam",
+    "crates/yu-uam-glsl",
 ]
 
 [workspace.package]

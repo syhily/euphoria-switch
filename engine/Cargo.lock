@@ -50,6 +50,7 @@ version = "0.5.9"
 dependencies = [
  "cc",
  "naga",
+ "yu-uam-glsl",
 ]
 
 [[package]]
@@ -1933,7 +1934,6 @@ name = "yu-backend-deko3d"
 version = "0.5.9"
 dependencies = [
  "arrayvec",
- "benilla-uam",
  "cc",
  "log",
  "naga",
@@ -1943,6 +1943,7 @@ dependencies = [
  "wgpu",
  "wgpu-hal",
  "wgpu-types",
+ "yu-uam-glsl",
 ]
 
 [[package]]
@@ -2091,6 +2092,13 @@ name = "yu-translate"
 version = "0.5.9"
 dependencies = [
  "yu-format",
+]
+
+[[package]]
+name = "yu-uam-glsl"
+version = "0.5.9"
+dependencies = [
+ "naga",
 ]
 
 [[package]]

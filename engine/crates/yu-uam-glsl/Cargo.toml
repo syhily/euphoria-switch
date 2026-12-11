@@ -1,0 +1,10 @@
+[package]
+name = "yu-uam-glsl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure-Rust GLSL generation for the deko3d shader pipeline"
+publish = false
+
+[dependencies]
+naga = { version = "31", features = ["glsl-out"] }

@@ -54,8 +54,9 @@ for the hardware coverage checklist. Runtime coverage parity depends on the tool
 derived binding maps matching the runtime's layout-derived maps; a mismatch shows up as a loud
 manifest miss in the smoke run, not as a silent wrong shader.
 
-Remaining refinement: `benilla-uam` is still linked into the NRO for `write_glsl`; moving its pure
-string helpers into a C-free crate would drop the uam C++ objects from the final binary entirely.
+`benilla-uam` (and uam itself) is now a **build-time-only** dependency of `switch/tools/dksh`.
+The pure-Rust `write_glsl` helpers live in `engine/crates/yu-uam-glsl`, which both the tool and the
+deko3d backend use; no uam C++ is linked into the NRO.
 
 Mechanism verified in the vendored 27.0.x sources (same mechanism maintained on trunk):
 
