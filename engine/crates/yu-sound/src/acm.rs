@@ -77,7 +77,7 @@ pub fn decode_acm_wave(name: &[u8], _fmt: &[u8], _data: &[u8]) -> Result<Pcm, Di
     Err(error::recoverable(
         code::DECODE_FAILED,
         format!(
-            "非 PCM WAVE({}) 需要 win32 ACM(官方 0x422e04 非 PCM 分支);本平台无 MSACM32,按装载失败对齐",
+            "non-PCM WAVE ({}) requires win32 ACM (the official 0x422e04 non-PCM branch); this platform has no MSACM32, aligned with the load-failure path",
             String::from_utf8_lossy(name)
         ),
     ))
@@ -88,7 +88,7 @@ pub fn decode_acm_wave(name: &[u8], _fmt: &[u8], _data: &[u8]) -> Result<Pcm, Di
 pub fn convert(_src: &[u8], _dst: &[u8], _data: &[u8]) -> Result<Vec<u8>, Diag> {
     Err(error::recoverable(
         code::DECODE_FAILED,
-        "win32 ACM 仅 Windows 宿主可用".to_string(),
+        "win32 ACM is available on Windows hosts only".to_string(),
     ))
 }
 

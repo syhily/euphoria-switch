@@ -68,7 +68,7 @@ impl LogLevel {
             "trace" => Ok(LogLevel::Trace),
             "verbose" => Ok(LogLevel::Verbose),
             other => Err(format!(
-                "log_level 只接受 {},收到 `{other}`",
+                "log_level accepts only {}, got `{other}`",
                 Self::ALL
                     .iter()
                     .map(|level| level.as_str())
@@ -133,13 +133,13 @@ mod tests {
             assert_eq!(LogLevel::parse(level.as_str()), Ok(level));
         }
         assert_eq!(LogLevel::parse("  VERBOSE "), Ok(LogLevel::Verbose));
-        assert_eq!(LogLevel::parse(""), Ok(LogLevel::Info), "空串 = 缺省");
+        assert_eq!(LogLevel::parse(""), Ok(LogLevel::Info), "empty string = default");
     }
 
     #[test]
     fn rejects_unknown_and_lists_choices_once() {
         let error = LogLevel::parse("loud").unwrap_err();
-        assert!(error.contains("verbose"), "错误文案要列全取值: {error}");
+        assert!(error.contains("verbose"), "the error text must list all accepted values: {error}");
         assert_eq!(LogLevel::from_value_or_default(Some("loud")), LogLevel::Info);
     }
 

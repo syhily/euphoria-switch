@@ -204,7 +204,7 @@ pub fn init(console: ConsoleFn) -> Option<FacadeLevel> {
                     FacadeLevel::Warn,
                     "yu-log",
                     &format!(
-                        "YU_LOG_JSONL `{}` 打开失败({error});文件日志未启用",
+                        "failed to open YU_LOG_JSONL `{}` ({error}); file logging disabled",
                         path.trim()
                     ),
                 );

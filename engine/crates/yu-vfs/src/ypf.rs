@@ -1766,7 +1766,7 @@ fn parse_index(
 ///
 /// 两代并存:0.495 与 v473 样本是 zlib;v555 工具说明 `compressed=1` 也可
 /// 是 Snappy(YPF_Tool 注释)。先按 zlib 解,失败再按 Snappy 解;两者都
-/// 必须满足索引 `usize`。若仍失败且命中 WZ 标记(RxYuris
+/// 必须满足索引 `usize`。若仍失败且命中 WZ marker(RxYuris
 /// `YPF::DecodeFile_WZ`:首 dword 低字节 `0x5A`),再试 WZ 反变换后的
 /// zlib/Snappy。WZ 无真包样本,标 `Likely`;成功仍要求长度闭合。
 fn decompress_payload(
@@ -1807,7 +1807,7 @@ fn decompress_payload(
             if let Ok(out) = snappy_payload(&unscrambled, expected) {
                 return Ok(out);
             }
-            "; wz 反变换后 zlib/snappy 仍不闭合"
+            "; zlib/snappy still does not close after the wz inverse transform"
         }
         None => "",
     };
@@ -1836,7 +1836,7 @@ fn looks_like_zlib_header(raw: &[u8]) -> bool {
 /// Adler 尾时裸解码会剩 4 字节,不会命中这里,避免放宽标准校验。
 fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     if !looks_like_zlib_header(raw) {
-        return Err("不是 zlib 头".to_string());
+        return Err("not a zlib header".to_string());
     }
     let body = &raw[2..];
     let mut decoder = Decompress::new(false);
@@ -1848,13 +1848,13 @@ fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String>
         let before_out = decoder.total_out();
         let status = decoder
             .decompress(&body[consumed..], &mut buf, FlushDecompress::Finish)
-            .map_err(|error| format!("裸 deflate 失败: {error}"))?;
+            .map_err(|error| format!("raw deflate failed: {error}"))?;
         let produced = (decoder.total_out() - before_out) as usize;
         consumed += (decoder.total_in() - before_in) as usize;
         out.extend_from_slice(&buf[..produced]);
         if out.len() > expected as usize {
             return Err(format!(
-                "裸 deflate 超长: 已解 {} 字节,索引声明 {}",
+                "raw deflate too long: decompressed {} bytes, index declares {}",
                 out.len(),
                 expected
             ));
@@ -1863,17 +1863,17 @@ fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String>
             break;
         }
         if produced == 0 && consumed >= body.len() {
-            return Err("裸 deflate 未闭合: 输入已耗尽".to_string());
+            return Err("raw deflate unterminated: input exhausted".to_string());
         }
     }
     if consumed != body.len() {
         return Err(format!(
-            "裸 deflate 后仍有 {} 字节尾随数据,不是无 Adler 形态",
+            "{} trailing bytes after raw deflate; not the no-Adler form",
             body.len() - consumed
         ));
     }
     if out.len() != expected as usize {
-        return Err(format!("解压 {} 字节,索引声明 {}", out.len(), expected));
+        return Err(format!("decompressed {} bytes, index declares {}", out.len(), expected));
     }
     Ok(out)
 }
@@ -1884,7 +1884,7 @@ fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     let mut decoder = ZlibDecoder::new(raw).take(u64::from(expected) + 1);
     match decoder.read_to_end(&mut out) {
         Ok(_) if out.len() as u64 == u64::from(expected) => Ok(out),
-        Ok(_) => Err(format!("解压 {} 字节,索引声明 {}", out.len(), expected)),
+        Ok(_) => Err(format!("decompressed {} bytes, index declares {}", out.len(), expected)),
         Err(e) => Err(format!("zlib inflate failed: {e}")),
     }
 }
@@ -1892,7 +1892,7 @@ fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
 fn snappy_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     match yu_format::snappy::decompress(raw, expected) {
         Ok(out) if out.len() as u64 == u64::from(expected) => Ok(out),
-        Ok(out) => Err(format!("解压 {} 字节,索引声明 {}", out.len(), expected)),
+        Ok(out) => Err(format!("decompressed {} bytes, index declares {}", out.len(), expected)),
         Err(error) => Err(error),
     }
 }
@@ -2126,7 +2126,7 @@ mod tests {
         let candidate = parse_index(&block, 1, 0x20, u32::MAX as u64, MODERN);
         assert_eq!(candidate.entries[0].data_offset, 1u64 << 32);
         assert_eq!(candidate.entries[0].unknown0, 1);
-        assert!(candidate.reject.is_some(), "1<<32 偏移在小文件里必须越界");
+        assert!(candidate.reject.is_some(), "a 1<<32 offset must be out of bounds in a small file");
     }
 
     /// v473:18 字节 meta + u32 offset + CRC32/Adler32 必须被解析器接受。
@@ -2254,7 +2254,7 @@ mod tests {
         assert_eq!(source.stats().parsed_entries, 0);
         assert!(source.stats().closed);
         let key = LookupKey::new(br"ysbin\yst00001.ybn", Codec::Cp932).unwrap();
-        assert!(source.open(&key).is_err(), "空包不能命中任何条目");
+        assert!(source.open(&key).is_err(), "an empty pack must not match any entry");
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -2285,7 +2285,7 @@ mod tests {
         assert_ne!(
             candidate.entries.first().map(|e| e.name.as_slice()),
             Some(name3.as_slice()),
-            "V000 必须解错"
+            "V000 must fail to decode"
         );
 
         // V010 对长度 0x0C 是恒等,V000 会映射成 0x10。
@@ -2312,7 +2312,7 @@ mod tests {
         assert_ne!(
             candidate.entries.first().map(|e| e.name.as_slice()),
             Some(name12.as_slice()),
-            "V000 必须解错"
+            "V000 must fail to decode"
         );
     }
 
@@ -2386,7 +2386,7 @@ mod tests {
         let d1 = u32::from_le_bytes(packed[4..8].try_into().unwrap()) ^ wz.len() as u32;
         wz[0..4].copy_from_slice(&d0.to_le_bytes());
         wz[4..8].copy_from_slice(&d1.to_le_bytes());
-        assert_eq!(wz[0], 0x5A, "WZ 标记");
+        assert_eq!(wz[0], 0x5A, "WZ marker");
 
         let out = decompress_payload(&wz, raw.len() as u32, b"t", 0).expect("wz+zlib");
         assert_eq!(out, raw);
@@ -2448,6 +2448,6 @@ mod tests {
         let block = vec![0u8; 16];
         let candidate = parse_index(&block, 99_999, 0x30, 0x30, MODERN);
         assert!(candidate.reject.is_some());
-        assert!(candidate.entries.len() <= 1, "不得按 entryCount 预分配");
+        assert!(candidate.entries.len() <= 1, "must not preallocate by entryCount");
     }
 }

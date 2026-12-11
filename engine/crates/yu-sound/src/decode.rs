@@ -114,7 +114,7 @@ pub fn decode(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     Err(error::recoverable(
         code::DECODE_FAILED,
         format!(
-            "无法识别的声音容器（{} 字节；只取证 OGG/RIFF WAVE）",
+            "unrecognized audio container ({} bytes; only OGG/RIFF WAVE are evidenced)",
             bytes.len()
         ),
     ))
@@ -127,7 +127,7 @@ fn decode_ogg(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     let mut reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes)).map_err(|e| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("OGG 头解析失败({}): {e}", display(name)),
+            format!("OGG header parse failed ({}): {e}", display(name)),
         )
     })?;
     let channels = u16::from(reader.ident_hdr.audio_channels);
@@ -140,7 +140,7 @@ fn decode_ogg(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
             Err(e) => {
                 return Err(error::recoverable(
                     code::DECODE_FAILED,
-                    format!("OGG 解码失败({}): {e}", display(name)),
+                    format!("OGG decode failed ({}): {e}", display(name)),
                 ))
             }
         }
@@ -149,7 +149,7 @@ fn decode_ogg(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
         return Err(error::fatal(
             code::DECODE_FAILED,
             format!(
-                "OGG 头非法({}): channels={channels} rate={sample_rate}",
+                "invalid OGG header ({}): channels={channels} rate={sample_rate}",
                 display(name)
             ),
         ));
@@ -172,7 +172,7 @@ fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     let mut reader = opus_pure::OggOpusReader::new(Cursor::new(bytes)).map_err(|e| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("Ogg Opus 头解析失败({}): {e}", display(name)),
+            format!("Ogg Opus header parse failed ({}): {e}", display(name)),
         )
     })?;
     let head = reader.head().clone();
@@ -180,19 +180,19 @@ fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     if channels == 0 {
         return Err(error::fatal(
             code::DECODE_FAILED,
-            format!("Ogg Opus 头非法({}): channels=0", display(name)),
+            format!("invalid Ogg Opus header ({}): channels=0", display(name)),
         ));
     }
     let mut decoder = head.decoder(48_000).map_err(|e| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("Ogg Opus 解码器初始化失败({}): {e}", display(name)),
+            format!("Ogg Opus decoder init failed ({}): {e}", display(name)),
         )
     })?;
     let mut trim = opus_pure::Trim::new(&head, 48_000, channels).map_err(|e| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("Ogg Opus pre-skip 解析失败({}): {e}", display(name)),
+            format!("Ogg Opus pre-skip parse failed ({}): {e}", display(name)),
         )
     })?;
     let mut packet = opus_pure::OggPacket::new(Vec::new(), -1, false);
@@ -207,7 +207,7 @@ fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
                     .map_err(|e| {
                         error::recoverable(
                             code::DECODE_FAILED,
-                            format!("Ogg Opus 解码失败({}): {e}", display(name)),
+                            format!("Ogg Opus decode failed ({}): {e}", display(name)),
                         )
                     })?;
                 let audio = trim.keep(&packet, &block[..n * channels]);
@@ -216,7 +216,7 @@ fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
             Err(e) => {
                 return Err(error::recoverable(
                     code::DECODE_FAILED,
-                    format!("Ogg Opus 包读取失败({}): {e}", display(name)),
+                    format!("Ogg Opus packet read failed ({}): {e}", display(name)),
                 ))
             }
         }
@@ -244,7 +244,7 @@ fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {    // 官方 WAV
                 let (data_off, data_len) = wav_chunk(bytes, b"data").ok_or_else(|| {
                     error::recoverable(
                         code::DECODE_FAILED,
-                        format!("WAVE 缺 data chunk({});官方 -0x2760 同型失败", display(name)),
+                        format!("WAVE missing data chunk ({}); official -0x2760 fails the same way", display(name)),
                     )
                 })?;
                 crate::acm::decode_acm_wave(name, &bytes[off..off + len], &bytes[data_off..data_off + data_len])
@@ -264,13 +264,13 @@ fn decode_wav_pcm(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
         Err(hound::Error::Unsupported) => {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("WAVE 编码不受支持({})", display(name)),
+                format!("unsupported WAVE encoding ({})", display(name)),
             ));
         }
         Err(e) => {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("WAVE 头解析失败({}): {e}", display(name)),
+                format!("WAVE header parse failed ({}): {e}", display(name)),
             ));
         }
     };
@@ -280,7 +280,7 @@ fn decode_wav_pcm(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
         return Err(error::fatal(
             code::DECODE_FAILED,
             format!(
-                "WAVE 头非法({}): channels={} rate={}",
+                "invalid WAVE header ({}): channels={} rate={}",
                 display(name),
                 spec.channels,
                 spec.sample_rate
@@ -299,7 +299,7 @@ fn decode_wav_pcm(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
                 let v = s.map_err(|e| {
                     error::recoverable(
                         code::DECODE_FAILED,
-                        format!("WAVE 采样读取失败({}): {e}", display(name)),
+                        format!("WAVE sample read failed ({}): {e}", display(name)),
                     )
                 })?;
                 samples.push(scale_to_i16(f64::from(v) / max));
@@ -310,7 +310,7 @@ fn decode_wav_pcm(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
                 let v = s.map_err(|e| {
                     error::recoverable(
                         code::DECODE_FAILED,
-                        format!("WAVE 采样读取失败({}): {e}", display(name)),
+                        format!("WAVE sample read failed ({}): {e}", display(name)),
                     )
                 })?;
                 samples.push(scale_to_i16(f64::from(v)));

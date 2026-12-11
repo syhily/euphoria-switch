@@ -328,7 +328,7 @@ mod tests {
         let mut out = vec![0.0f32; 960];
         m.render(&mut out, 48_000, 2);
         assert!(out.iter().all(|v| *v == 0.0));
-        assert_eq!(m.queued_frames(), 0, "静音也必须消费,避免恢复后滞后");
+        assert_eq!(m.queued_frames(), 0, "muted output must still be consumed to avoid lag after unmute");
     }
 
     #[test]
@@ -360,7 +360,7 @@ mod tests {
         m.render(&mut out, 48_000, 1);
         let g = volume_gain(256) / 32768.0;
         assert!((out[0] - 1000.0 * g).abs() < 0.001);
-        assert_eq!(out[1], 0.0, "第 2 帧欠载保持静音");
+        assert_eq!(out[1], 0.0, "underrun on frame 2 stays silent");
         assert!(m.stats().underrun_frames > 0);
     }
 
@@ -383,12 +383,12 @@ mod tests {
     #[test]
     fn out_rate_recorded_before_any_push() {
         let mut m = MovieAudio::new();
-        assert_eq!(m.out_rate(), 0, "初始未知");
+        assert_eq!(m.out_rate(), 0, "initially unknown");
         // 还没 push(rate == 0)、也没在播放:仍然要学到设备率。
         let mut out = [0.0f32; 32];
         m.render(&mut out, 48_000, 2);
-        assert_eq!(m.out_rate(), 48_000, "设备率与影片无关,必须先记");
-        assert_eq!(m.rate(), 0, "源率仍未知");
+        assert_eq!(m.out_rate(), 48_000, "the device rate is independent of the movie; record it first");
+        assert_eq!(m.rate(), 0, "source rate still unknown");
 
         // 设备路由变化(蓝牙/耳机)要跟着更新。
         m.render(&mut out, 44_100, 2);

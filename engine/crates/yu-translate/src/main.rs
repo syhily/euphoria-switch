@@ -28,7 +28,7 @@ fn run() -> Result<(), String> {
                 println!("{USAGE}");
                 return Ok(());
             }
-            other => return Err(format!("未知参数 `{other}`\n{USAGE}")),
+            other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
         }
     }
 
@@ -47,5 +47,5 @@ fn run() -> Result<(), String> {
 
 fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
     args.next()
-        .ok_or_else(|| format!("{flag} 缺少参数\n{USAGE}"))
+        .ok_or_else(|| format!("{flag} requires an argument\n{USAGE}"))
 }

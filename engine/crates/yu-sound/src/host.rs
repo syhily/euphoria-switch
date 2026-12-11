@@ -131,7 +131,7 @@ impl SoundHostTrait for SoundHost {
             // `HandlerKind::Domain` 分支);此臂是防御性不变量。
             return Err(error::recoverable(
                 code::COMMAND_UNIMPLEMENTED,
-                format!("SoundHost 不支持查询 {command}"),
+                format!("SoundHost does not support query {command}"),
             ));
         }
         // 参数名来自工程 yscm（槽号不跨版本稳定）。
@@ -166,7 +166,7 @@ impl SoundHostTrait for SoundHost {
             }
         }
         let Some(id) = id else {
-            return Err(error::recoverable(code::ARG_MISSING, "SOUNDINFO 缺 ID"));
+            return Err(error::recoverable(code::ARG_MISSING, "SOUNDINFO missing ID"));
         };
         self.state.lock().unwrap().query(&id, &fields)
     }

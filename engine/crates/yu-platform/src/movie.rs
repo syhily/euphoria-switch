@@ -259,13 +259,13 @@ impl MovieHost for PlmMovieHost {
                 Boundary::Data,
             )
             .with_detail(
-                "影片容器/码流无法解析(pl_mpeg 只支持 MPEG-1 program stream)".to_string(),
+                "movie container/bitstream is not parseable (pl_mpeg supports only MPEG-1 program streams)".to_string(),
             ));
         }
         let (w, h) = (plm.width(), plm.height());
         if w <= 0 || h <= 0 {
             return Err(Diag::recoverable("movie.decode", Boundary::Data)
-                .with_detail("影片没有可解码的视频流".to_string()));
+                .with_detail("movie has no decodable video stream".to_string()));
         }
         let rate = plm.framerate();
         self.frame_interval = if rate > 0.0 { 1.0 / rate } else { 1.0 / 30.0 };
@@ -407,28 +407,28 @@ mod tests {
     fn decodes_official_sample() {
         let Some(bytes) = sample() else {
             if std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-                panic!("YURIS_REQUIRE_SAMPLES=1 但 YURIS_SAMPLE_SDK0495/data/pac/op_movie.mpg 缺失");
+                panic!("YURIS_REQUIRE_SAMPLES=1 but YURIS_SAMPLE_SDK0495/data/pac/op_movie.mpg is missing");
             }
             return;
         };
         let mut host = PlmMovieHost::new();
         host.open(b"pac/op_movie.mpg", &bytes).expect("open");
         assert_eq!(host.media_size(), Some((800, 600)));
-        assert!(host.frame(0).is_none(), "未播放前没有帧");
+        assert!(host.frame(0).is_none(), "no frame before playback");
 
         host.set_playing(true).expect("play");
         // 30fps ⇒ 每 33.3ms 一帧;走到 0.5s 应已出帧。
         let frame = host.frame(500).expect("frame at 0.5s");
         assert_eq!((frame.width, frame.height), (800, 600));
         assert_eq!(frame.rgba.len(), 800 * 600 * 4);
-        assert!(frame.rgba.chunks_exact(4).all(|p| p[3] == 255), "alpha 恒 255");
+        assert!(frame.rgba.chunks_exact(4).all(|p| p[3] == 255), "alpha is always 255");
         // 画面非纯色(真实影片帧)。
         let distinct: std::collections::BTreeSet<[u8; 4]> = frame
             .rgba
             .chunks_exact(4)
             .map(|p| [p[0], p[1], p[2], p[3]])
             .collect();
-        assert!(distinct.len() > 64, "颜色过少:{}", distinct.len());
+        assert!(distinct.len() > 64, "too few distinct colors: {}", distinct.len());
 
         // 暂停:仍返回最后一帧(官方停止后画面保留)。
         host.set_playing(false).expect("pause");
@@ -439,10 +439,10 @@ mod tests {
         // 播到结尾:60 帧 / 30fps = 2s。
         host.set_playing(true).expect("resume");
         let _ = host.frame(20_000);
-        assert!(host.is_playing() || host.ended, "2s 后应结束或仍在播");
+        assert!(host.is_playing() || host.ended, "after 2s it should be ended or still playing");
 
         host.close();
-        assert!(host.frame(30_000).is_none(), "close 后不再出帧");
+        assert!(host.frame(30_000).is_none(), "no frames after close");
     }
 
     /// 非 MPEG-1 数据必须**显式失败**,不能假装播放。
@@ -451,7 +451,7 @@ mod tests {
         let mut host = PlmMovieHost::new();
         let err = host
             .open(b"x.avi", b"RIFF\x00\x00\x00\x00AVI LIST")
-            .expect_err("非 MPEG-1 必须失败");
+            .expect_err("non-MPEG-1 input must fail");
         assert_eq!(err.code, "movie.decode");
     }
 
@@ -463,16 +463,16 @@ mod tests {
     fn decodes_mp2_audio_track() {
         let Some(path) = std::env::var_os("YURIS_SAMPLE_MOVIE_MP2") else {
             if std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-                panic!("YURIS_REQUIRE_SAMPLES=1 但 YURIS_SAMPLE_MOVIE_MP2 缺失");
+                panic!("YURIS_REQUIRE_SAMPLES=1 but YURIS_SAMPLE_MOVIE_MP2 is missing");
             }
-            println!("SKIP[count=1] decodes_mp2_audio_track: 缺少 YURIS_SAMPLE_MOVIE_MP2");
+            println!("SKIP[count=1] decodes_mp2_audio_track: missing YURIS_SAMPLE_MOVIE_MP2");
             return;
         };
-        let bytes = std::fs::read(&path).expect("读 MP2 影片样本");
+        let bytes = std::fs::read(&path).expect("failed to read the MP2 movie sample");
         let mut host = PlmMovieHost::new();
         host.open(b"trance_Ignis.mpg", &bytes).expect("open");
-        assert!(host.has_audio(), "样本应有 MP2 音轨");
-        assert_eq!(host.audio_rate(), 48_000, "样本 MP2 = 48kHz");
+        assert!(host.has_audio(), "sample should have an MP2 audio track");
+        assert_eq!(host.audio_rate(), 48_000, "sample MP2 is 48kHz");
         host.set_playing(true).expect("play");
 
         let mut frames = 0usize;
@@ -486,12 +486,12 @@ mod tests {
                 nonzero |= pcm.iter().any(|s| *s != 0);
             }
         }
-        assert!(host.audio_packets() > 0, "应解码至少一个 MP2 包");
+        assert!(host.audio_packets() > 0, "should decode at least one MP2 packet");
         assert!(
             frames > 40_000,
-            "1.5s 影片应交付 >0.8s 音频,实际 {frames} 帧"
+            "a 1.5s movie should deliver >0.8s of audio, got {frames} frames"
         );
-        assert!(nonzero, "音频样本不应全 0");
+        assert!(nonzero, "audio samples must not be all zero");
 
         host.close();
         assert!(!host.has_audio());

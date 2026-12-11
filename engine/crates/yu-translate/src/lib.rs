@@ -39,12 +39,12 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     let metadata = read_json(&metadata_path)?;
     if metadata.get("schema").and_then(Value::as_str) != Some(SCHEMA) {
         return Err(format!(
-            "{} 的 schema 不是 `{SCHEMA}`",
+            "schema of {} is not `{SCHEMA}`",
             metadata_path.display()
         ));
     }
     let Value::Object(mut root) = metadata else {
-        return Err(format!("{} 的根节点必须是对象", metadata_path.display()));
+        return Err(format!("root of {} must be an object", metadata_path.display()));
     };
 
     let mut counts = Counts::default();
@@ -73,9 +73,9 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     packed.push('\n');
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)
-            .map_err(|error| format!("创建 {} 失败: {error}", parent.display()))?;
+            .map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
     }
-    fs::write(output, packed).map_err(|error| format!("写 {} 失败: {error}", output.display()))?;
+    fs::write(output, packed).map_err(|error| format!("failed to write {}: {error}", output.display()))?;
     Ok(counts)
 }
 
@@ -83,11 +83,11 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
 /// `s<sid>.jp.jsonl`、`s<sid>.human.jsonl` 与其他文件一律忽略。
 fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
     let read = fs::read_dir(scenes_dir)
-        .map_err(|error| format!("读 {} 失败: {error}", scenes_dir.display()))?;
+        .map_err(|error| format!("failed to read {}: {error}", scenes_dir.display()))?;
     let mut files: Vec<(u32, PathBuf)> = Vec::new();
     for entry in read {
         let path = entry
-            .map_err(|error| format!("读 {} 失败: {error}", scenes_dir.display()))?
+            .map_err(|error| format!("failed to read {}: {error}", scenes_dir.display()))?
             .path();
         if !path.is_file() {
             continue;
@@ -106,7 +106,7 @@ fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
         }
         let sid: u32 = sid
             .parse()
-            .map_err(|error| format!("{}: 场景号不合法: {error}", path.display()))?;
+            .map_err(|error| format!("{}: invalid scene number: {error}", path.display()))?;
         files.push((sid, path));
     }
     files.sort_by_key(|(sid, _)| *sid);
@@ -115,8 +115,8 @@ fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
 
 fn read_json(path: &Path) -> Result<Value, String> {
     let text =
-        fs::read_to_string(path).map_err(|error| format!("读 {} 失败: {error}", path.display()))?;
-    json::parse(&text).map_err(|error| format!("{} 不是合法 JSON: {error}", path.display()))
+        fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+    json::parse(&text).map_err(|error| format!("{} is not valid JSON: {error}", path.display()))
 }
 
 fn load_entries(path: &Path) -> Result<Vec<Value>, String> {
@@ -131,29 +131,29 @@ fn load_entries_into(
     entries: &mut Vec<Value>,
 ) -> Result<(), String> {
     let text =
-        fs::read_to_string(path).map_err(|error| format!("读 {} 失败: {error}", path.display()))?;
+        fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     for (index, line) in text.lines().enumerate() {
         let line_number = index + 1;
         if line.trim().is_empty() {
             continue;
         }
         let value = json::parse(line)
-            .map_err(|error| format!("{}:{line_number}: 不是合法 JSON: {error}", path.display()))?;
+            .map_err(|error| format!("{}:{line_number}: not valid JSON: {error}", path.display()))?;
         let Value::Object(entry) = &value else {
             return Err(format!(
-                "{}:{line_number}: 每行必须是 JSON 对象",
+                "{}:{line_number}: each line must be a JSON object",
                 path.display()
             ));
         };
         let Some(key) = entry.get("key").and_then(Value::as_str) else {
             return Err(format!(
-                "{}:{line_number}: 条目缺少字符串 `key`",
+                "{}:{line_number}: entry is missing the string `key`",
                 path.display()
             ));
         };
         if !keys.insert(key.to_owned()) {
             return Err(format!(
-                "{}:{line_number}: 重复的 key `{key}`",
+                "{}:{line_number}: duplicate key `{key}`",
                 path.display()
             ));
         }
@@ -223,7 +223,7 @@ mod tests {
         );
         let packed = fs::read_to_string(&output).unwrap();
         assert!(packed.ends_with('\n'));
-        assert_eq!(packed.lines().count(), 1, "输出必须是单行 JSON");
+        assert_eq!(packed.lines().count(), 1, "the output must be single-line JSON");
         let value = json::parse(&packed).unwrap();
         assert_eq!(
             value.get("schema").unwrap().as_str(),
@@ -248,7 +248,7 @@ mod tests {
         )
         .unwrap();
         let error = pack(&input, &input.join("out/translate.json")).unwrap_err();
-        assert!(error.contains("重复的 key"), "{error}");
+        assert!(error.contains("duplicate key"), "{error}");
         let _ = fs::remove_dir_all(&input);
     }
 

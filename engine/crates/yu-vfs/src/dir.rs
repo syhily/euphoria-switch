@@ -231,7 +231,7 @@ mod tests {
             .as_nanos();
         let dir = base.join(format!("yu-vfs-{tag}-{}-{unique}", std::process::id()));
         fs::create_dir_all(&dir)
-            .unwrap_or_else(|e| panic!("create_dir_all({}) 失败: {e}", dir.display()));
+            .unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
         dir
     }
 
@@ -297,7 +297,7 @@ mod tests {
             // 語 的 trail 0x5A 是 ASCII 'Z',多字节整对语义下不得折成 0x7A。
             let raw = [0xC8, 0xD5, 0xB1, 0xBE, 0xD5, 0x5A, 0x2E, 0x74, 0x78, 0x74];
             let key = LookupKey::new(&raw, Codec::Gbk).unwrap();
-            assert_eq!(key.as_bytes(), &raw, "多字节 trail 字节不得折大小写");
+            assert_eq!(key.as_bytes(), &raw, "multibyte trail bytes must not be case-folded");
             assert_eq!(src.open(&key).unwrap(), b"j");
             assert_eq!(src.skipped_count(), 0);
         }

@@ -198,7 +198,7 @@ pub struct CursorClock {
 
 /// 当前是否显示光标。
 ///
-/// - MODE 0 常隐 / 2 常显;
+/// - MODE 0 stays hidden / 2 常显;
 /// - MODE 1:键盘输入后 `TIME` 毫秒隐藏;鼠标输入(按 MOVE/CLICK/WHEEL
 ///   开关)立即重新显示。手册 `system/mouse.html` 的“自動的に消える”。
 pub fn cursor_visible(settings: &InputSettings, clock: CursorClock) -> bool {
@@ -264,9 +264,9 @@ mod tests {
             mouse_mode: 0,
             ..Default::default()
         };
-        assert!(!cursor_visible(&s, CursorClock::default()), "MODE 0 常隐");
+        assert!(!cursor_visible(&s, CursorClock::default()), "MODE 0 stays hidden");
         s.mouse_mode = 2;
-        assert!(cursor_visible(&s, CursorClock::default()), "MODE 2 常显");
+        assert!(cursor_visible(&s, CursorClock::default()), "MODE 2 stays visible");
         s.mouse_mode = 1;
         s.mouse_time_ms = 2500;
         let clock = CursorClock {
@@ -274,18 +274,18 @@ mod tests {
             last_keyboard_ms: 9_000,
             last_mouse_ms: 5_000,
         };
-        assert!(cursor_visible(&s, clock), "键盘后 1s < TIME 仍显示");
+        assert!(cursor_visible(&s, clock), "still visible 1s after key input, below TIME");
         let clock = CursorClock {
             now_ms: 12_000,
             last_keyboard_ms: 9_000,
             last_mouse_ms: 5_000,
         };
-        assert!(!cursor_visible(&s, clock), "键盘后超过 TIME 隐藏");
+        assert!(!cursor_visible(&s, clock), "hidden after TIME without input");
         let clock = CursorClock {
             now_ms: 12_000,
             last_keyboard_ms: 9_000,
             last_mouse_ms: 11_000,
         };
-        assert!(cursor_visible(&s, clock), "鼠标输入重新显示");
+        assert!(cursor_visible(&s, clock), "mouse input makes it visible again");
     }
 }

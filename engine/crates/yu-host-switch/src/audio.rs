@@ -173,7 +173,7 @@ fn spawn_mixer(shared: Shared) -> Result<(), String> {
             }
         })
         .map(|_| ())
-        .map_err(|error| format!("启动音频混音线程失败: {error}"))
+        .map_err(|error| format!("failed to start the audio mixing thread: {error}"))
 }
 
 fn last_error() -> String {

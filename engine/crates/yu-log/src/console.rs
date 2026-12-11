@@ -198,7 +198,7 @@ fn color_state() -> &'static (bool, Option<&'static str>) {
         if std::io::stderr().is_terminal() {
             (true, None)
         } else {
-            (false, Some("stderr 不是终端(--color on 可强制)"))
+            (false, Some("stderr is not a terminal (force with --color on)"))
         }
     })
 }
@@ -481,12 +481,12 @@ impl JsonlFile {
                     let _ = writeln!(
                         out,
                         "{{\"sub\":\"log\",\"level\":\"warn\",\"target\":\"yu-log\",\
-                         \"file\":null,\"line\":null,\"message\":\"写队列满,丢弃 {dropped} 行\"}}"
+                         \"file\":null,\"line\":null,\"message\":\"write queue full, dropped {dropped} lines\"}}"
                     );
                 }
                 let _ = out.flush();
             })
-            .map_err(|error| io::Error::other(format!("启动 JSONL 写线程失败: {error}")))?;
+            .map_err(|error| io::Error::other(format!("failed to start the JSONL writer thread: {error}")))?;
         Ok(Self(sink))
     }
 
@@ -1019,7 +1019,7 @@ mod tests {
         assert_eq!(console.agg_len(), 2);
         let lines = console.summary_lines();
         assert_eq!(lines.len(), 2);
-        assert!(lines[0].contains("x3"), "频次降序: {lines:?}");
+        assert!(lines[0].contains("x3"), "descending by frequency: {lines:?}");
         assert!(lines[0].contains("[gfx]"));
         assert!(lines[1].contains("vfs.missing"));
     }
@@ -1038,13 +1038,13 @@ mod tests {
         );
         let info = Diag::info("table.fallback", Boundary::Table).with_detail("lifecycle");
         console.emit_diag(&info, 1);
-        assert_eq!(console.recent_snapshot().len(), 0, "quiet 压掉 Info,不进控制台");
-        assert_eq!(console.agg_len(), 1, "聚合不受门槛影响(末尾汇总仍可见)");
+        assert_eq!(console.recent_snapshot().len(), 0, "quiet suppresses Info from the console");
+        assert_eq!(console.agg_len(), 1, "aggregation ignores the threshold (the final summary stays visible)");
         console.emit_diag(&gfx_diag(), 1);
         assert_eq!(console.recent_snapshot().len(), 1);
         assert!(console.recent_snapshot()[0].contains("s66 pc6028"));
         let summary = console.summary_lines();
-        assert_eq!(summary.len(), 1, "汇总同受 quiet 门槛(Info 被压)");
+        assert_eq!(summary.len(), 1, "the summary respects the quiet threshold too (Info suppressed)");
         assert!(summary[0].contains("gfx"), "{summary:?}");
     }
 
@@ -1063,8 +1063,8 @@ mod tests {
             1,
         );
         let summary = console.summary_lines();
-        assert_eq!(summary.len(), 2, "缺省(info)汇总不丢级别");
-        assert!(summary[0].contains("x2"), "频次降序: {summary:?}");
+        assert_eq!(summary.len(), 2, "the default (info) summary keeps level info");
+        assert!(summary[0].contains("x2"), "descending by frequency: {summary:?}");
     }
 
     #[test]
@@ -1091,13 +1091,13 @@ mod tests {
             Box::new(Shared(shared.clone())),
         );
         console.emit_diag(&gfx_diag(), 1);
-        console.emit_host(HostLevel::Warn, "host", "wgpu 启动失败;回退 soft");
+        console.emit_host(HostLevel::Warn, "host", "wgpu startup failed; falling back to soft backend");
         let text = String::from_utf8(shared.lock().unwrap().clone()).unwrap();
         let mut lines = text.lines();
         let first = lines.next().unwrap();
         assert!(first.starts_with("[   +0.000s] UNIMP [gfx] gfx.imageop.unsupported @ s66 pc6028"), "{first}");
         let second = lines.next().unwrap();
-        assert_eq!(second, "[   +0.000s] WARN  [host] wgpu 启动失败;回退 soft");
+        assert_eq!(second, "[   +0.000s] WARN  [host] wgpu startup failed; falling back to soft backend");
         assert!(lines.next().is_none());
     }
 
@@ -1117,7 +1117,7 @@ mod tests {
         let diag_line = lines.next().unwrap();
         assert!(diag_line.starts_with("{\"sub\":\"diag\",\"code\":\"gfx."), "{diag_line}");
         let back = Diag::from_json_line(diag_line).unwrap();
-        assert_eq!(back, gfx_diag(), "sub 前置不影响 Diag 往返");
+        assert_eq!(back, gfx_diag(), "sub prefix does not affect Diag round-trips");
         let log_line = lines.next().unwrap();
         assert_eq!(
             log_line,
@@ -1163,9 +1163,9 @@ mod tests {
         file.flush();
         assert!(
             std::fs::read_to_string(&path).unwrap().is_empty(),
-            "Verbose 的 Diag/host 行都不应落 JSONL"
+            "verbose Diag/host lines must not land in JSONL"
         );
-        assert_eq!(console.agg_len(), 1, "聚合仍计数,verbose 档可回看");
+        assert_eq!(console.agg_len(), 1, "aggregation still counts; the verbose level shows the details");
         let recoverable = Diag::recoverable("sv.path.escape", Boundary::Data)
             .with_detail("outside root");
         console.emit_diag(&recoverable, 1);

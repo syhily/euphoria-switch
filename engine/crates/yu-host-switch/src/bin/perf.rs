@@ -92,21 +92,21 @@ fn parse_args() -> Options {
             "--pump-cap" => {
                 opts.pump_cap = Some(
                     args.next()
-                        .expect("--pump-cap 需要命令数")
+                        .expect("--pump-cap requires a command count")
                         .parse()
-                        .expect("--pump-cap 需要整数"),
+                        .expect("--pump-cap requires an integer"),
                 )
             }
             "--frame-budget-ms" => {
                 let value: u64 = args
                     .next()
-                    .expect("--frame-budget-ms 需要毫秒数")
+                    .expect("--frame-budget-ms requires a millisecond count")
                     .parse()
-                    .expect("--frame-budget-ms 需要整数");
+                    .expect("--frame-budget-ms requires an integer");
                 opts.frame_budget_ms = if value == 0 { None } else { Some(value) };
             }
             "--scenario" => {
-                let value = args.next().expect("--scenario 需要名字");
+                let value = args.next().expect("--scenario requires a name");
                 opts.only.extend(
                     value
                         .split(',')
@@ -114,21 +114,21 @@ fn parse_args() -> Options {
                         .map(str::to_string),
                 );
             }
-            "--out" => opts.out = PathBuf::from(args.next().expect("--out 需要目录")),
+            "--out" => opts.out = PathBuf::from(args.next().expect("--out requires a directory")),
             "--baseline" => {
-                opts.baseline = Some(PathBuf::from(args.next().expect("--baseline 需要文件")))
+                opts.baseline = Some(PathBuf::from(args.next().expect("--baseline requires a file")))
             }
             "--save-baseline" => {
                 opts.save_baseline = Some(PathBuf::from(
-                    args.next().expect("--save-baseline 需要文件"),
+                    args.next().expect("--save-baseline requires a file"),
                 ))
             }
             "--fail-on" => {
-                opts.fail_on = match args.next().expect("--fail-on 需要级别").as_str() {
+                opts.fail_on = match args.next().expect("--fail-on requires a level").as_str() {
                     "never" => FailOn::Never,
                     "critical" => FailOn::Critical,
                     "warn" => FailOn::Warn,
-                    other => panic!("--fail-on 只接受 never|critical|warn,收到 {other}"),
+                    other => panic!("--fail-on accepts only never|critical|warn, got {other}"),
                 }
             }
             "--list" => {
@@ -145,7 +145,7 @@ fn parse_args() -> Options {
                 opts.root = PathBuf::from(other);
                 positional = false;
             }
-            other => panic!("未知参数 {other}(--help 查看用法)"),
+            other => panic!("unknown argument {other} (--help for usage)"),
         }
     }
     opts
@@ -1432,7 +1432,7 @@ fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
         Ok(true) => {}
         Ok(false) => result
             .labels_missing
-            .push(format!("{} (task `{task}` 不存在)", display_label(label))),
+            .push(format!("{} (task `{task}` does not exist)", display_label(label))),
         Err(error) => result
             .labels_missing
             .push(format!("{}: {error}", display_label(label))),
@@ -1441,7 +1441,7 @@ fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
 
 fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut ScenarioResult) {
     let wall = Instant::now();
-    let out = engine.tick().expect("执行游戏帧失败");
+    let out = engine.tick().expect("failed to run a game frame");
     let wall_ms = wall.elapsed().as_secs_f64() * 1000.0;
     let build_ms = engine.frame_build_ms();
     let preload_ms = engine.preload_ms();
@@ -1485,7 +1485,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                     Ok(false) => {}
                     Err(error) => {
-                        println!("  jump s{script} pc{pc} -> `{task}` 失败: {error}")
+                        println!("  jump s{script} pc{pc} -> `{task}` failed: {error}")
                     }
                 }
             }
@@ -1498,10 +1498,10 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 }
                 None => {
                     let names: Vec<&str> = candidates.iter().map(String::as_str).collect();
-                    println!("  jump s{script} pc{pc}: 没有可跳转的任务 ({names:?})");
+                    println!("  jump s{script} pc{pc}: no task to jump to ({names:?})");
                     result
                         .labels_missing
-                        .push(format!("调试跳转 s{script} pc{pc}: 没有可跳转的任务"));
+                        .push(format!("debug jump s{script} pc{pc}: no task to jump to"));
                 }
             }
         }
@@ -1513,7 +1513,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 }
                 match engine.write_png(&path) {
                     Ok(_) => println!("  shot {name}: {}", path.display()),
-                    Err(error) => println!("  shot {name} 失败: {error}"),
+                    Err(error) => println!("  shot {name} failed: {error}"),
                 }
             }
         }
@@ -1805,7 +1805,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "tick-heavy",
             format!(
-                "单帧 tick {:.1}ms(commands={}, vm≈{:.1}ms, build={:.1}ms, preload={:.1}ms)",
+                "frame tick {:.1}ms (commands={}, vm≈{:.1}ms, build={:.1}ms, preload={:.1}ms)",
                 step.max_tick_ms,
                 step.max_commands,
                 step.max_vm_ms,
@@ -1816,7 +1816,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
     }
     if step.max_ms > 60.0 && step.max_ms > step.p50_ms * 6.0 {
         let mut detail = format!(
-            "单帧 {:.1}ms(p50 {:.1}ms),commands={}, ops={}, layers={}",
+            "frame {:.1}ms (p50 {:.1}ms), commands={}, ops={}, layers={}",
             step.max_ms, step.p50_ms, step.max_commands, step.max_ops, step.max_layers
         );
         if step.max_build_ms > 1.0 {
@@ -1838,7 +1838,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "command-heavy",
             format!(
-                "平均每帧 {:.0} 条 VM 命令(总计 {:.0}/{} 帧)",
+                "average {:.0} VM commands per frame ({:.0} total / {} frames)",
                 avg_commands, step.commands, step.frames
             ),
         );
@@ -1849,7 +1849,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "command-burst",
             format!(
-                "单帧 {:.0} 条 VM 命令(均值 {:.0}/帧,×{:.1}),注意脚本批量路径",
+                "{:.0} VM commands in one frame (mean {:.0}/frame, ×{:.1}); watch batched script paths",
                 step.max_commands,
                 avg_commands,
                 f64::from(step.max_commands) / avg_commands.max(1.0)
@@ -1865,7 +1865,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "burst-frame",
             format!(
-                "单帧命令 {} ≥ 30000(真机一帧超支;均值 {:.0}/帧)",
+                "{} commands in one frame ≥ 30000 (over a console frame budget; mean {:.0}/frame)",
                 step.max_commands, avg_commands
             ),
         );
@@ -1878,7 +1878,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "glyph-churn",
             format!(
-                "字形缓存淘汰 {} 次(未命中 {} / 插入 {}),缓存在线内反复翻转",
+                "glyph cache evicted {} times (misses {} / inserts {}); the working set flips within the cache",
                 step.glyph_evictions, step.glyph_misses, step.glyph_insertions
             ),
         );
@@ -1890,7 +1890,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "glyph-raster-heavy",
             format!(
-                "平均每帧新栅格化 {:.0} 个字形(未命中 {} / {} 帧)",
+                "average {:.0} newly rasterized glyphs per frame (misses {} / {} frames)",
                 avg_glyph_misses, step.glyph_misses, step.frames
             ),
         );
@@ -1902,7 +1902,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "varact-heavy",
             format!(
-                "平均每帧 VARACT 字符串子操作 {:.0} 次({:.1}KB 载荷/帧)",
+                "average {:.0} VARACT string sub-ops per frame ({:.1}KB payload/frame)",
                 avg_varact,
                 step.varact_bytes as f64 / f64::from(step.frames.max(1)) / 1024.0
             ),
@@ -1913,7 +1913,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "layer-flood",
-            format!("单帧 {} 层", step.max_layers),
+            format!("{} layers in one frame", step.max_layers),
         );
     }
     if step.max_ops > 1_000 {
@@ -1921,7 +1921,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "op-flood",
-            format!("单帧 {} 个绘制 op", step.max_ops),
+            format!("{} draw ops in one frame", step.max_ops),
         );
     }
     if step.max_build_ms > 8.0 {
@@ -1929,7 +1929,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "build-heavy",
-            format!("frame() 建帧 {:.1}ms", step.max_build_ms),
+            format!("frame() build {:.1}ms", step.max_build_ms),
         );
     }
     if step.max_render_ms > 25.0 {
@@ -1938,7 +1938,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             Level::Info,
             step.name,
             "render-heavy",
-            format!("soft 渲染 {:.1}ms(真机为 GPU,口径不同)", step.max_render_ms),
+            format!("soft render {:.1}ms (the console uses the GPU; not comparable)", step.max_render_ms),
         );
     }
     if step.max_preload_ms > 15.0 {
@@ -1946,7 +1946,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "preload-heavy",
-            format!("资产预载 {:.1}ms", step.max_preload_ms),
+            format!("asset preload {:.1}ms", step.max_preload_ms),
         );
     }
     if step.underruns > 0 {
@@ -1954,7 +1954,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "sound-underrun",
-            format!("音频欠载 {} 次", step.underruns),
+            format!("audio underruns: {}", step.underruns),
         );
     }
     if step.slow_seeks > 0 {
@@ -1962,7 +1962,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "sound-seek",
-            format!("慢定位 {} 次", step.slow_seeks),
+            format!("slow seeks: {}", step.slow_seeks),
         );
     }
     if step.max_sound_decode_ms > 8.0 {
@@ -1970,7 +1970,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             level,
             step.name,
             "sound-decode",
-            format!("tick 内解码 {:.1}ms", step.max_sound_decode_ms),
+            format!("in-tick decode {:.1}ms", step.max_sound_decode_ms),
         );
     }
     if step.drift > 1.6 {
@@ -1979,7 +1979,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             step.name,
             "drift",
             format!(
-                "步内后段 p50 是前段的 {:.2} 倍({}→{} 帧)",
+                "second-half p50 is {:.2}× the first half ({}→{} frames)",
                 step.drift, step.start_frame, step.end_frame
             ),
         );
@@ -2011,14 +2011,14 @@ fn evaluate_audits(result: &mut ScenarioResult) {
                 Level::Critical,
                 name,
                 "state-layer-flood",
-                format!("稳态 {layers} 层(active {active})"),
+                format!("steady state {layers} layers (active {active})"),
             );
         } else if layers > 1_500 {
             result.find(
                 Level::Warn,
                 name,
                 "state-layer-heavy",
-                format!("稳态 {layers} 层(active {active})"),
+                format!("steady state {layers} layers (active {active})"),
             );
         }
         if ops > 3_000 {
@@ -2026,14 +2026,14 @@ fn evaluate_audits(result: &mut ScenarioResult) {
                 Level::Critical,
                 name,
                 "state-op-flood",
-                format!("稳态 {ops} 个绘制 op"),
+                format!("steady state {ops} draw ops"),
             );
         } else if ops > 1_000 {
             result.find(
                 Level::Warn,
                 name,
                 "state-op-heavy",
-                format!("稳态 {ops} 个绘制 op"),
+                format!("steady state {ops} draw ops"),
             );
         }
         if image_log > 4_096 {
@@ -2041,7 +2041,7 @@ fn evaluate_audits(result: &mut ScenarioResult) {
                 Level::Warn,
                 name,
                 "state-image-log",
-                format!("image_log 常驻 {image_log} 条"),
+                format!("image_log resident entries: {image_log}"),
             );
         }
         if copy_log > 2_048 {
@@ -2049,7 +2049,7 @@ fn evaluate_audits(result: &mut ScenarioResult) {
                 Level::Warn,
                 name,
                 "state-copy-log",
-                format!("copy_log 常驻 {copy_log} 条"),
+                format!("copy_log resident entries: {copy_log}"),
             );
         }
     }
@@ -2140,7 +2140,7 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
             last.name,
             "state-growth-layers",
             format!(
-                "层数 {} → {}(×{layers:.2},审计点 {} → {})",
+                "layers {} → {} (×{layers:.2}, audit points {} → {})",
                 first.layers, last.layers, first.name, last.name
             ),
         );
@@ -2150,7 +2150,7 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
             Level::Warn,
             last.name,
             "state-growth-ops",
-            format!("op 数 {} → {}(×{ops:.2})", first.ops, last.ops),
+            format!("ops {} → {} (×{ops:.2})", first.ops, last.ops),
         );
     }
     if tasks > 1.25 && last.tasks > first.tasks + 1 {
@@ -2158,7 +2158,7 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
             Level::Warn,
             last.name,
             "state-growth-tasks",
-            format!("任务数 {} → {}", first.tasks, last.tasks),
+            format!("tasks {} → {}", first.tasks, last.tasks),
         );
     }
     let copy_growth = growth(first.copy_log as u64, last.copy_log as u64);
@@ -2185,7 +2185,7 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
             last.name,
             "resident-growth",
             format!(
-                "纹理常驻 {:.1}MB → {:.1}MB",
+                "resident textures {:.1}MB → {:.1}MB",
                 first.resident_bytes as f64 / (1024.0 * 1024.0),
                 last.resident_bytes as f64 / (1024.0 * 1024.0)
             ),
@@ -2196,7 +2196,7 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
             Level::Warn,
             last.name,
             "cache-churn",
-            format!("纹理回收 {} → {}", first.evicted, last.evicted),
+            format!("texture recycling {} → {}", first.evicted, last.evicted),
         );
     }
 }
@@ -2207,7 +2207,7 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let save_dir = opts.out.join("save").join(def.name);
     let _ = std::fs::remove_dir_all(&save_dir);
     let mut engine = create_engine_with_gpu(root, &save_dir, None, opts.true_names)
-        .expect("创建引擎失败");
+        .expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_frame_budget_ms(opts.frame_budget_ms);
     let mut result = ScenarioResult::new(def.name);
@@ -2239,7 +2239,7 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
             Level::Info,
             "label",
             "label-missing",
-            format!("入口标签未命中:{label}"),
+            format!("entry label missed: {label}"),
         );
     }
     result
@@ -2672,8 +2672,8 @@ fn print_summary(results: &[ScenarioResult]) {
 
 fn load_baseline(path: &Path) -> Json {
     let text = std::fs::read_to_string(path)
-        .unwrap_or_else(|error| panic!("读取基线 {} 失败: {error}", path.display()));
-    yu_format::json::parse(&text).unwrap_or_else(|error| panic!("解析基线失败: {error}"))
+        .unwrap_or_else(|error| panic!("failed to read baseline {}: {error}", path.display()));
+    yu_format::json::parse(&text).unwrap_or_else(|error| panic!("failed to parse the baseline: {error}"))
 }
 
 fn baseline_step<'a>(baseline: &'a Json, scenario: &str, step: &str) -> Option<&'a Json> {
@@ -2776,10 +2776,10 @@ fn main() {
     if !opts.only.is_empty() {
         defs.retain(|def| opts.only.iter().any(|name| name == def.name));
         if defs.is_empty() {
-            panic!("没有匹配的场景;--list 查看可用名字");
+            panic!("no matching scenario; --list shows the available names");
         }
     }
-    std::fs::create_dir_all(&opts.out).expect("创建输出目录失败");
+    std::fs::create_dir_all(&opts.out).expect("failed to create the output directory");
 
     let mut results = Vec::new();
     for def in &defs {
@@ -2789,23 +2789,23 @@ fn main() {
 
     let report = build_report(&results, &opts);
     let report_path = opts.out.join("report.json");
-    std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("写 report.json 失败");
+    std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");
     println!("\nreport: {}", report_path.display());
 
     if let Some(path) = &opts.save_baseline {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        std::fs::write(path, yu_format::json::to_pretty(&report)).expect("写基线失败");
-        println!("baseline 已写入 {}", path.display());
+        std::fs::write(path, yu_format::json::to_pretty(&report)).expect("failed to write the baseline");
+        println!("baseline written to {}", path.display());
     }
     if let Some(path) = &opts.baseline {
         let baseline = load_baseline(path);
         let regressions = compare_baseline(&mut results, &baseline);
-        println!("baseline 对比:{regressions} 处 >25% 回归");
+        println!("baseline comparison: {regressions} regressions >25%");
         // 对比结果重新落盘,便于 CI 存档。
         let report = build_report(&results, &opts);
-        std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("写 report.json 失败");
+        std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");
     }
 
     print_hotspots(&results);

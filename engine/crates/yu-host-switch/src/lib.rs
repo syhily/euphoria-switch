@@ -64,7 +64,7 @@ impl SystemSave {
         if result == 0 {
             Ok(Self)
         } else {
-            Err(format!("挂载系统存档失败: 0x{result:08x}"))
+            Err(format!("failed to mount the system save data: 0x{result:08x}"))
         }
     }
 
@@ -124,7 +124,7 @@ pub fn create_engine_with_gpu(
     true_names: bool,
 ) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
-        .map_err(|error| format!("创建存档目录 {} 失败: {error}", save_root.display()))?;
+        .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
     let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     let localized_scripts = data_root.join("ysbin").is_dir();
     let translation = data_root.join("translate.json");
@@ -208,7 +208,7 @@ pub fn run() -> Result<(), String> {
     );
     let mut engine = engine_result?;
     if true_names {
-        log::info!(target: "yu-host-switch", "true_names: on(重温显示真名)");
+        log::info!(target: "yu-host-switch", "true_names: on (replay shows true names)");
     }
     // 可选:限制每个任务每帧的 VM 命令数(把设置页/存档页那种
     // 单帧上百万条脚本的入场批量摊到多帧,避免一次性长冻结)。
@@ -259,7 +259,7 @@ pub fn run() -> Result<(), String> {
 
 #[cfg(not(target_os = "horizon"))]
 pub fn run() -> Result<(), String> {
-    Err("euphoria-switch 需要在 Horizon/Switch 目标上运行；桌面验证请使用 euphoria-smoke".into())
+    Err("euphoria-switch must run on the Horizon/Switch target; use euphoria-smoke for desktop verification".into())
 }
 
 #[cfg(target_os = "horizon")]

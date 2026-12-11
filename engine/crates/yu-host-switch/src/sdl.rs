@@ -135,7 +135,7 @@ impl Display {
             action.label()
         };
         if let Err(error) = engine.call_task_at_label(task, label) {
-            log::warn!("游戏动作 {action:?} 执行失败: {error}");
+            log::warn!("game action {action:?} failed: {error}");
         }
     }
 

@@ -23,7 +23,7 @@ fn main() {
         .args(["--cflags", "sdl2"])
         .output()
         .expect("pkg-config --cflags sdl2");
-    assert!(cflags.status.success(), "SDL2 CFLAGS 查询失败");
+    assert!(cflags.status.success(), "SDL2 CFLAGS query failed");
     let mut objects = Vec::new();
     for name in ["sdl_shim", "horizon", "tls"] {
         let source = manifest.join(format!("src/{name}.c"));
@@ -37,19 +37,19 @@ fn main() {
         for flag in String::from_utf8_lossy(&cflags.stdout).split_whitespace() {
             compile.arg(flag);
         }
-        run(&mut compile, "编译 Horizon shim");
+        run(&mut compile, "compiling the Horizon shim");
         objects.push(object);
     }
     run(
         Command::new(ar).arg("rcs").arg(&library).args(&objects),
-        "归档 Horizon shim",
+        "archiving the Horizon shim",
     );
 
     let libs = Command::new(pkg_config)
         .args(["--static", "--libs", "sdl2"])
         .output()
         .expect("pkg-config --static --libs sdl2");
-    assert!(libs.status.success(), "SDL2 静态链接参数查询失败");
+    assert!(libs.status.success(), "SDL2 static link flags query failed");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static:+whole-archive=yu_sdl_shim");
     for flag in String::from_utf8_lossy(&libs.stdout).split_whitespace() {
@@ -64,6 +64,6 @@ fn main() {
 fn run(command: &mut Command, action: &str) {
     let status = command
         .status()
-        .unwrap_or_else(|error| panic!("{action}启动失败: {error}"));
-    assert!(status.success(), "{action}失败: {status}");
+        .unwrap_or_else(|error| panic!("failed to start {action}: {error}"));
+    assert!(status.success(), "{action} failed: {status}");
 }

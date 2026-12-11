@@ -66,7 +66,7 @@ pub fn probe(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     Err(error::recoverable(
         code::DECODE_FAILED,
         format!(
-            "无法识别的声音容器（{} 字节；只取证 OGG/RIFF WAVE）",
+            "unrecognized audio container ({} bytes; only OGG/RIFF WAVE are evidenced)",
             bytes.len()
         ),
     ))
@@ -91,24 +91,24 @@ fn probe_opus(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let fail = |detail: String| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("Ogg Opus 头解析失败({}): {detail}", display(name)),
+            format!("Ogg Opus header parse failed ({}): {detail}", display(name)),
         )
     };
-    let page = ogg_scan(bytes).ok_or_else(|| fail("page 链不完整".to_string()))?;
+    let page = ogg_scan(bytes).ok_or_else(|| fail("incomplete page chain".to_string()))?;
     let payload = page
         .first_payload
-        .ok_or_else(|| fail("缺首个 page 载荷".to_string()))?;
+        .ok_or_else(|| fail("missing first page payload".to_string()))?;
     // ident packet: "OpusHead"[version u8][channels u8][pre_skip u16 LE]
     //               [input_rate u32 LE][gain i16][mapping u8]
     if payload.len() < 19 || &payload[..8] != b"OpusHead" {
-        return Err(fail("首个包不是 OpusHead".to_string()));
+        return Err(fail("first packet is not OpusHead".to_string()));
     }
     let channels = u16::from(payload[9]);
     let pre_skip = u64::from(u16::from_le_bytes([payload[10], payload[11]]));
     if channels == 0 {
         return Err(error::fatal(
             code::DECODE_FAILED,
-            format!("Ogg Opus 头非法({}): channels=0", display(name)),
+            format!("invalid Ogg Opus header ({}): channels=0", display(name)),
         ));
     }
     Ok(AudioMeta {
@@ -129,16 +129,16 @@ fn probe_ogg(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let fail = |detail: String| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("OGG 头解析失败({}): {detail}", display(name)),
+            format!("OGG header parse failed ({}): {detail}", display(name)),
         )
     };
-    let page = ogg_scan(bytes).ok_or_else(|| fail("page 链不完整".to_string()))?;
+    let page = ogg_scan(bytes).ok_or_else(|| fail("incomplete page chain".to_string()))?;
     let payload = page
         .first_payload
-        .ok_or_else(|| fail("缺首个 page 载荷".to_string()))?;
+        .ok_or_else(|| fail("missing first page payload".to_string()))?;
     // ident packet: [0x01]["vorbis"][version u32][channels u8][rate u32]…
     if payload.len() < 16 || payload[0] != 0x01 || &payload[1..7] != b"vorbis" {
-        return Err(fail("首个包不是 Vorbis ident header".to_string()));
+        return Err(fail("first packet is not the Vorbis ident header".to_string()));
     }
     let channels = u16::from(payload[11]);
     let sample_rate = u32::from_le_bytes([payload[12], payload[13], payload[14], payload[15]]);
@@ -146,7 +146,7 @@ fn probe_ogg(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         return Err(error::fatal(
             code::DECODE_FAILED,
             format!(
-                "OGG 头非法({}): channels={channels} rate={sample_rate}",
+                "invalid OGG header ({}): channels={channels} rate={sample_rate}",
                 display(name)
             ),
         ));
@@ -335,13 +335,13 @@ fn probe_wav(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let (fmt_off, fmt_len) = wav_chunk(bytes, b"fmt ").ok_or_else(|| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("WAVE 头解析失败({}): 缺 fmt chunk", display(name)),
+            format!("WAVE header parse failed ({}): missing fmt chunk", display(name)),
         )
     })?;
     if fmt_len < 16 {
         return Err(error::recoverable(
             code::DECODE_FAILED,
-            format!("WAVE fmt chunk 过短({}): {fmt_len} 字节", display(name)),
+            format!("WAVE fmt chunk too short ({}): {fmt_len} bytes", display(name)),
         ));
     }
     let tag = u16::from_le_bytes([bytes[fmt_off], bytes[fmt_off + 1]]);
@@ -358,7 +358,7 @@ fn probe_wav(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         return Err(error::fatal(
             code::DECODE_FAILED,
             format!(
-                "WAVE 头非法({}): channels={channels} rate={sample_rate}",
+                "invalid WAVE header ({}): channels={channels} rate={sample_rate}",
                 display(name)
             ),
         ));
@@ -515,7 +515,7 @@ mod tests {
         ident.push(0xB8);
         let mut bytes = page(7, 0, &ident);
         bytes.extend_from_slice(&page(7, 12345, &[0u8; 4]));
-        assert!(!ogg_is_opus(&bytes), "Vorbis 不得误判为 Opus");
+        assert!(!ogg_is_opus(&bytes), "Vorbis must not be misdetected as Opus");
         let meta = probe(b"a.ogg", &bytes).expect("probe");
         assert_eq!(meta.codec, Codec::Ogg);
         assert_eq!(meta.channels, 2);
@@ -553,12 +553,12 @@ mod tests {
         let mut bytes = page(9, 0, &head);
         // 可播放 12345 帧 ⇒ granule = 12345 + pre_skip(312)。
         bytes.extend_from_slice(&page(9, 12_345 + 312, &[0u8; 4]));
-        assert!(ogg_is_opus(&bytes), "OpusHead 必须识别为 Opus");
+        assert!(ogg_is_opus(&bytes), "OpusHead must be detected as Opus");
         let meta = probe(b"a.opus", &bytes).expect("probe");
         assert_eq!(meta.codec, Codec::Ogg);
         assert_eq!(meta.channels, 2);
         assert_eq!(meta.bits, 16);
-        assert_eq!(meta.sample_rate, 48_000, "Opus 恒按 48 kHz 解码");
+        assert_eq!(meta.sample_rate, 48_000, "Opus always decodes at 48 kHz");
         assert_eq!(meta.total_frames, Some(12_345));
         assert_eq!(meta.total_ms(), Some(257));
         assert!(meta.is_exact());
