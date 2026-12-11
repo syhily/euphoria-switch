@@ -22,9 +22,9 @@ pub const SWITCH_SAVE_ROOT: &str = "save:/";
 #[cfg(target_os = "horizon")]
 const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
-static FONT_MISANS: &[u8] = include_bytes!("../../../../switch/assets/fonts/MiSans.ttf");
-static FONT_OPPOSANS: &[u8] = include_bytes!("../../../../switch/assets/fonts/OPPOSans.ttf");
-static FONT_OPPOSERIF: &[u8] = include_bytes!("../../../../switch/assets/fonts/OPPOSerif.ttf");
+static FONT_MISANS: &[u8] = include_bytes!("../../../../../switch/assets/fonts/MiSans.ttf");
+static FONT_OPPOSANS: &[u8] = include_bytes!("../../../../../switch/assets/fonts/OPPOSans.ttf");
+static FONT_OPPOSERIF: &[u8] = include_bytes!("../../../../../switch/assets/fonts/OPPOSerif.ttf");
 
 #[cfg(target_os = "horizon")]
 struct RomFs(bool);

@@ -35,20 +35,27 @@ Game data, saves, executables, NSPs, and keys must remain local.
 ## Repository layout
 
 ```text
+engine/                       all Rust sources: the cargo workspace, crates, and third_party
+├── crates/                   the yu-* engine crates
+├── third_party/libc/         rust-libc submodule with the Switch patch branch
+├── targets/                  the custom Rust target spec
+├── env.sh                    Switch build environment (toolchain, devkitA64, std injection)
+├── rust-toolchain.toml       pinned nightly toolchain
+└── Cargo.toml                workspace root
 switch/
 ├── assets/
-│   ├── fonts/                 bundled display fonts
-│   ├── licenses/              license texts copied into the NSP
-│   ├── resources/             replacement artwork
-│   ├── subtitles/             external subtitles
-│   ├── translate/             editable localization sources
-│   └── sjis_ext.bin           CP932 tunnel extension table
+│   ├── fonts/                bundled display fonts
+│   ├── licenses/             license texts copied into the NSP
+│   ├── resources/            replacement artwork
+│   ├── subtitles/            external subtitles
+│   ├── translate/            editable localization sources
+│   └── sjis_ext.bin          CP932 tunnel extension table
 ├── tools/
-│   ├── decrypt/               analysis tools for the original localization patch
-│   └── translate/             localization QA and review tools
-├── build.sh                   native build entry
-├── docker-build.sh            Docker build entry
-└── Dockerfile                 build container definition
+│   ├── decrypt/              analysis tools for the original localization patch
+│   └── translate/            localization QA and review tools
+├── build.sh                  native build entry
+├── docker-build.sh           Docker build entry
+└── Dockerfile                build container definition
 ```
 
 ## Build
@@ -117,7 +124,10 @@ Editing rules, terminology, and style guidance are in `switch/assets/translate/d
 
 ## Development checks
 
+Cargo commands run inside `engine/` (the workspace root); the pinned toolchain applies automatically.
+
 ```bash
+cd engine
 cargo check --workspace --all-targets --locked
 cargo test -p yu-translate --lib --locked
 cargo test -p yu-host-switch --lib --locked
@@ -135,8 +145,8 @@ to show per-save cost as state grows, and `movie` jumps into the real
 backend).
 
 ```bash
-cargo build --profile fast -p yu-host-switch --bin euphoria-perf
-./target/fast/euphoria-perf game                     # all regular scenarios
+cd engine && cargo build --profile fast -p yu-host-switch --bin euphoria-perf
+cd .. && ./target/fast/euphoria-perf game            # all regular scenarios
 ./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
 ./target/fast/euphoria-perf game --scenario menu-config --shots
 ./target/fast/euphoria-perf game --scenario s139-sprites --shots

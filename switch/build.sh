@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-. "$ROOT/switch/env.sh"
-cd "$ROOT"
+. "$ROOT/engine/env.sh"
+cd "$ROOT/engine"
 
 TITLE_ID=05E0F0A100000000
 TOOLS=${DEVKITPRO:-/opt/devkitpro}/tools/bin

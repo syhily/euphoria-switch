@@ -2737,7 +2737,7 @@ mod tests {
 
     fn misans_source() -> FontSource {
         FontSource::from_bytes(
-            include_bytes!("../../../../switch/assets/fonts/MiSans.ttf").to_vec(),
+            include_bytes!("../../../../../switch/assets/fonts/MiSans.ttf").to_vec(),
             yu_font::FaceOrigin::Embedded,
         )
         .expect("bundled MiSans font")
@@ -2827,9 +2827,9 @@ mod tests {
     #[test]
     fn bundled_fonts_prefers_misans_and_lists_backups() {
         let source = yu_font::FontSource::load_with_extra_bytes(&[
-            include_bytes!("../../../../switch/assets/fonts/MiSans.ttf").to_vec(),
-            include_bytes!("../../../../switch/assets/fonts/OPPOSans.ttf").to_vec(),
-            include_bytes!("../../../../switch/assets/fonts/OPPOSerif.ttf").to_vec(),
+            include_bytes!("../../../../../switch/assets/fonts/MiSans.ttf").to_vec(),
+            include_bytes!("../../../../../switch/assets/fonts/OPPOSans.ttf").to_vec(),
+            include_bytes!("../../../../../switch/assets/fonts/OPPOSerif.ttf").to_vec(),
         ])
         .unwrap();
         let mut text = TextComposer::with_source(source);

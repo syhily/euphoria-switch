@@ -3,10 +3,10 @@
 /dist
 .DS_Store
 
-# 第三方源码默认不入库；libc 的 Switch 移植在本仓库维护
-/third_party/*
-!/third_party/libc/
-!/third_party/wgpu-nx/
+# Third-party sources stay out of the tree by default; the libc Switch port is
+# maintained as a submodule with a patch branch
+/engine/third_party/*
+!/engine/third_party/libc/
 
 # 用户自备的日文 HD、汉化源程序和构建目录，只在本地保留
 /game/

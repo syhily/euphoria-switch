@@ -1,0 +1,4 @@
+# Keep every cargo build in the repo-root target/ directory, so host builds and
+# the Switch build share one layout (switch/build.sh expects it there).
+[build]
+target-dir = "../target"

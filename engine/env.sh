@@ -1,7 +1,8 @@
 #!/bin/sh
 : "${ROOT:?set ROOT to the euphoria-switch checkout}"
 export RUSTUP_TOOLCHAIN=nightly-2026-11-25
-TARGET_SPEC="$ROOT/switch/aarch64-nintendo-switch-newlib.json"
+export CARGO_TARGET_DIR="$ROOT/target"
+TARGET_SPEC="$ROOT/engine/targets/aarch64-nintendo-switch-newlib.json"
 A64=/opt/devkitpro/devkitA64/bin
 export CC=$A64/aarch64-none-elf-gcc
 export AR=$A64/aarch64-none-elf-ar
@@ -17,7 +18,7 @@ if [ ! -f "$SRC/.euphoria-switch-libc" ]; then
   rm -rf "$ROOT/target/switch-rust-src" && mkdir -p "$ROOT/target/switch-rust-src"
   cp -r "$(rustc --print sysroot)/lib/rustlib/src/rust/library" "$ROOT/target/switch-rust-src/"
   chmod -R u+w "$ROOT/target/switch-rust-src"
-  printf '\n# euphoria-switch: devkitA64 newlib types for aarch64 Horizon\nlibc = { path = "../../../third_party/libc" }\n' >> "$SRC/Cargo.toml"
+  printf '\n# euphoria-switch: devkitA64 newlib types for aarch64 Horizon\nlibc = { path = "../../../engine/third_party/libc" }\n' >> "$SRC/Cargo.toml"
   python3 -I - "$SRC/Cargo.lock" <<'PY'
 import re, sys
 p = sys.argv[1]
