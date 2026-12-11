@@ -131,12 +131,6 @@ pub(crate) struct FramePlan {
     pub text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob>,
 }
 
-impl FramePlan {
-    pub fn draw_calls(&self) -> usize {
-        self.passes.iter().map(|p| p.draws.len()).sum()
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) struct Planner<'a> {
     pub(crate) ctx: &'a GpuContext,
