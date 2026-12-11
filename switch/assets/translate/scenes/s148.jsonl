@@ -31,7 +31,7 @@
 {"codec": "cp932", "key": "word:s148:pc165", "line": 28, "pc": 165, "script_id": 148, "source": "word", "translation": "莳羽一露出害怕的样子，合欢反而愈发兴致盎然，", "unit": 30}
 {"codec": "cp932", "key": "word:s148:pc167", "line": 28, "pc": 167, "script_id": 148, "source": "word", "translation": "一步步逼近莳羽。", "unit": 31}
 {"codec": "cp932", "key": "word:s148:pc173", "line": 29, "pc": 173, "script_id": 148, "source": "word", "translation": "合欢：“呵呵，我都说了没必要那么害怕……你露出这种表情，我就更想说点什么了。”", "unit": 32}
-{"codec": "cp932", "key": "word:s148:pc185", "line": 30, "pc": 185, "script_id": 148, "source": "word", "translation": "？？？：“你也该适可而止了。”", "unit": 33}
+{"codec": "cp932", "key": "word:s148:pc185", "line": 30, "pc": 185, "script_id": 148, "source": "word", "translation": "？？？／凛音：“你也该适可而止了。”", "unit": 33}
 {"codec": "cp932", "key": "word:s148:pc187", "line": 31, "pc": 187, "script_id": 148, "source": "word", "translation": "倏地，悄无声息地，", "unit": 34}
 {"codec": "cp932", "key": "word:s148:pc189", "line": 31, "pc": 189, "script_id": 148, "source": "word", "translation": "一名黑发少女站到了合欢与莳羽之间。", "unit": 35}
 {"codec": "cp932", "key": "word:s148:pc195", "line": 32, "pc": 195, "script_id": 148, "source": "word", "translation": "合欢：“哎呀，你是……”", "unit": 36}

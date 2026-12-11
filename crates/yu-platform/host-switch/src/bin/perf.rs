@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use yu_engine::engine::{Engine, FrameOpSummary, FrameReport};
-use yu_host_switch::create_engine;
+use yu_host_switch::create_engine_with_gpu;
 use yu_json::Value as Json;
 
 // ------------------------------------------------------------------ 命令行
@@ -54,6 +54,7 @@ struct Options {
     shots: bool,
     vm_profile: bool,
     strict_transitions: bool,
+    true_names: bool,
     pump_cap: Option<usize>,
     /// VM 墙钟预算(毫秒;`Some(0)` 视为关闭)。验证帧预算泵对突发帧的
     /// 摊薄效果用;基线口径必须保持默认(无预算)。
@@ -72,6 +73,7 @@ fn parse_args() -> Options {
         shots: false,
         vm_profile: false,
         strict_transitions: false,
+        true_names: false,
         pump_cap: None,
         frame_budget_ms: None,
         baseline: None,
@@ -86,6 +88,7 @@ fn parse_args() -> Options {
             "--shots" => opts.shots = true,
             "--vm-profile" => opts.vm_profile = true,
             "--strict" => opts.strict_transitions = true,
+            "--true-names" => opts.true_names = true,
             "--pump-cap" => {
                 opts.pump_cap = Some(
                     args.next()
@@ -2203,7 +2206,8 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let started = Instant::now();
     let save_dir = opts.out.join("save").join(def.name);
     let _ = std::fs::remove_dir_all(&save_dir);
-    let mut engine = create_engine(root, &save_dir).expect("创建引擎失败");
+    let mut engine = create_engine_with_gpu(root, &save_dir, None, opts.true_names)
+        .expect("创建引擎失败");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_frame_budget_ms(opts.frame_budget_ms);
     let mut result = ScenarioResult::new(def.name);

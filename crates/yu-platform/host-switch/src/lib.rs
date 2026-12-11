@@ -113,13 +113,15 @@ impl Drop for SystemSave {
 }
 
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
-    create_engine_with_gpu(data_root, save_root, None)
+    create_engine_with_gpu(data_root, save_root, None, false)
 }
 
+/// `true_names` = 真名显示策略(重温/鉴赏):两段式名签的显示串改取右段。
 pub fn create_engine_with_gpu(
     data_root: &Path,
     save_root: &Path,
     gpu_context: Option<yu_backend_wgpu::GpuContext>,
+    true_names: bool,
 ) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("创建存档目录 {} 失败: {error}", save_root.display()))?;
@@ -167,6 +169,7 @@ pub fn create_engine_with_gpu(
         patch,
         script_key: Some([0x78, 0x1b, 0x73, 0x30]),
         translate: translation.is_file().then_some(translation),
+        true_names,
         tuning,
         local_time: yu_engine::host_clock::local_now(),
         ..EngineOptions::default()
@@ -188,12 +191,25 @@ pub fn run() -> Result<(), String> {
     let mut display = sdl::Display::new(1024, 768)?;
     let context = gpu::context()?;
     let mut presenter = gpu::GpuPresenter::new(&context)?;
+    // 真名显示策略(重温/鉴赏):`sdmc:/switch/euphoria/true_names.txt`
+    // 写 `1`/`true`/`on` 即启用;两段式名签 `显示名／真名` 的名牌/回放
+    // 显示串改取右段真名,台词前缀照常被剪除。文件缺失/无法解析 = 官方
+    // 行为(只显示左段)。
+    let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
+        .map(|text| {
+            matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes")
+        })
+        .unwrap_or(false);
     let engine_result = create_engine_with_gpu(
         Path::new(data_root),
         Path::new(SWITCH_SAVE_ROOT),
         Some(context),
+        true_names,
     );
     let mut engine = engine_result?;
+    if true_names {
+        log::info!(target: "yu-host-switch", "true_names: on(重温显示真名)");
+    }
     // 可选:限制每个任务每帧的 VM 命令数(把设置页/存档页那种
     // 单帧上百万条脚本的入场批量摊到多帧,避免一次性长冻结)。
     // 默认关闭以保持与官方同构的泵调度;`sdmc:/switch/euphoria/pump_cap.txt`

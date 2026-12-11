@@ -396,6 +396,11 @@ pub struct EngineOptions {
     /// `GOSUB` 参数坐标替换;文件外文本保持原样。译文按当前补丁显示
     /// codec 编码,CP932 工程自动分配 SJIS 隧道码。
     pub translate: Option<std::path::PathBuf>,
+    /// 真名显示策略(重温/鉴赏;`characters[]` 两段式名签)。默认
+    /// `false` = 官方行为:名牌/回放显示 `显示名／真名` 的左段。`true`
+    /// 时 `es.CHAR.NAME` 的显示串改取右段真名 —— 匹配串不变,台词前缀
+    /// 照常被 `es.TX.CHARNAME.CHK` 剪除。
+    pub true_names: bool,
     /// 全屏影片解码后端(跨平台设置,见
     /// [`yu_rt::event::MovieBackend`])。默认 `Auto`:有宿主注入的外置
     /// 后端就优先用,`open` 失败回退内置 pl_mpeg;`Builtin` 只用内置;
@@ -446,6 +451,7 @@ impl Default for EngineOptions {
             with_icon: false,
             patch: crate::patch::PatchSelection::default(),
             translate: None,
+            true_names: false,
             movie_backend: yu_rt::event::MovieBackend::Auto,
             movie_external_factory: None,
             compat: CompatMode::Auto,
@@ -4217,6 +4223,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
                 source.as_ref(),
                 Some(aux.as_ref()),
                 script_key.bytes,
+                opts.true_names,
             )?;
             for warning in &loaded.report.warnings {
                 log::warn!(target: "yu-cli::engine", "translate: {warning}");

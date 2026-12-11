@@ -1,3 +1,4 @@
+{"codec": "cp932", "display": "？？？", "display_translation": "？？？", "index": 0, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:0", "name_translation": "？？？", "pc": 3, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display": "？？？／叶", "display_translation": "？？？／叶", "index": 1, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:1", "name": "？？？", "name_translation": "", "pc": 4, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display": "？？？／恵輔", "display_translation": "？？？／惠辅", "index": 2, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:2", "name": "？？？", "name_translation": "", "pc": 5, "script_id": 121, "variant": "base"}
 {"codec": "cp932", "display": "？？？／研究員Ａ", "display_translation": "？？？／研究员A", "index": 3, "key": "character:base:data\\script\\userdefine\\キャラ名定義.txt:3", "name": "？？？", "name_translation": "", "pc": 6, "script_id": 121, "variant": "base"}

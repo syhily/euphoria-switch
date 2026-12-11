@@ -98,6 +98,17 @@ Saves use the Switch system SaveData interface, not a directory under `sdmc:/swi
 | Back | Escape. |
 | D-pad, including the left Joy-Con in JoyDual mode | Directional input. |
 
+## Optional config files
+
+Tuning files are read from `sdmc:/switch/euphoria/` (create them as plain text;
+missing or unparsable files keep the default behavior).
+
+| File | Effect |
+| --- | --- |
+| `pump_cap.txt` | Decimal VM-command cap per task per frame (e.g. `100000`). |
+| `frame_budget_ms.txt` | Frame budget in ms; `0` disables, default `12`. |
+| `true_names.txt` | `1`/`true`/`on` shows true names (right segment of two-part name tags) on name plates and the backlog — for replay/extras mode. Default off (official behavior: display names only). |
+
 ## Localization
 
 The editable JSONL sources live in `switch/assets/translate/`; the build packs them into `translate.json`. Review tools live in `switch/tools/translate/`.

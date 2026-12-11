@@ -547,23 +547,23 @@
 {"codec": "cp932", "key": "literal:s116:pc0:w1:s0", "pc": 0, "script_id": 116, "segment": 0, "translation": "UHYOO！新闻", "window": 1}
 {"codec": "cp932", "key": "literal:s116:pc1:w1:s0", "pc": 1, "script_id": 116, "segment": 0, "translation": "UHYOO！视频", "window": 1}
 {"codec": "cp932", "key": "literal:s116:pc2:w1:s0", "pc": 2, "script_id": 116, "segment": 0, "translation": "CLOCKUP Online……", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc4:w1:s0", "pc": 4, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc5:w1:s0", "pc": 5, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc6:w1:s0", "pc": 6, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc7:w1:s0", "pc": 7, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc8:w1:s0", "pc": 8, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc9:w1:s0", "pc": 9, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc10:w1:s0", "pc": 10, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc11:w1:s0", "pc": 11, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc12:w1:s0", "pc": 12, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc13:w1:s0", "pc": 13, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc14:w1:s0", "pc": 14, "script_id": 121, "segment": 0, "translation": "？？？", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc15:w1:s0", "pc": 15, "script_id": 121, "segment": 0, "translation": "——", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc16:w1:s0", "pc": 16, "script_id": 121, "segment": 0, "translation": "小小的合欢", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc16:w2:s0", "pc": 16, "script_id": 121, "segment": 0, "translation": "小小的合欢", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc17:w1:s0", "pc": 17, "script_id": 121, "segment": 0, "translation": "两个合欢", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc17:w2:s0", "pc": 17, "script_id": 121, "segment": 0, "translation": "两个合欢", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc18:w1:s0", "pc": 18, "script_id": 121, "segment": 0, "translation": "广播", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc4:w1:s0", "pc": 4, "script_id": 121, "segment": 0, "translation": "？？？／叶", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc5:w1:s0", "pc": 5, "script_id": 121, "segment": 0, "translation": "？？？／惠辅", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc6:w1:s0", "pc": 6, "script_id": 121, "segment": 0, "translation": "？？？／研究员 A", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc7:w1:s0", "pc": 7, "script_id": 121, "segment": 0, "translation": "？？？／研究员 B", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc8:w1:s0", "pc": 8, "script_id": 121, "segment": 0, "translation": "？？？／合欢", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc9:w1:s0", "pc": 9, "script_id": 121, "segment": 0, "translation": "？？？／菜月", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc10:w1:s0", "pc": 10, "script_id": 121, "segment": 0, "translation": "？？？／使者", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc11:w1:s0", "pc": 11, "script_id": 121, "segment": 0, "translation": "？？？／石川", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc12:w1:s0", "pc": 12, "script_id": 121, "segment": 0, "translation": "？？？／男学生 A", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc13:w1:s0", "pc": 13, "script_id": 121, "segment": 0, "translation": "？？？／梨香", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc14:w1:s0", "pc": 14, "script_id": 121, "segment": 0, "translation": "？？？／凛音", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc15:w1:s0", "pc": 15, "script_id": 121, "segment": 0, "translation": "——／小叶", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc16:w1:s0", "pc": 16, "script_id": 121, "segment": 0, "translation": "第一个合欢／小合欢", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc16:w2:s0", "pc": 16, "script_id": 121, "segment": 0, "translation": "第一个合欢", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc17:w1:s0", "pc": 17, "script_id": 121, "segment": 0, "translation": "第二个合欢", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc17:w2:s0", "pc": 17, "script_id": 121, "segment": 0, "translation": "第二个合欢", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc18:w1:s0", "pc": 18, "script_id": 121, "segment": 0, "translation": "广播／叶", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc18:w2:s0", "pc": 18, "script_id": 121, "segment": 0, "translation": "广播", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc19:w1:s0", "pc": 19, "script_id": 121, "segment": 0, "translation": "点数六十的男生", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc19:w2:s0", "pc": 19, "script_id": 121, "segment": 0, "translation": "点数六十的男生", "window": 2}
@@ -589,7 +589,7 @@
 {"codec": "cp932", "key": "literal:s121:pc29:w2:s0", "pc": 29, "script_id": 121, "segment": 0, "translation": "游戏参加者", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc30:w1:s0", "pc": 30, "script_id": 121, "segment": 0, "translation": "评论", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc30:w2:s0", "pc": 30, "script_id": 121, "segment": 0, "translation": "评论", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc31:w1:s0", "pc": 31, "script_id": 121, "segment": 0, "translation": "沙袋", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc31:w1:s0", "pc": 31, "script_id": 121, "segment": 0, "translation": "沙袋／凛音", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc31:w2:s0", "pc": 31, "script_id": 121, "segment": 0, "translation": "沙袋", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc32:w1:s0", "pc": 32, "script_id": 121, "segment": 0, "translation": "遍体鳞伤的学生", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc32:w2:s0", "pc": 32, "script_id": 121, "segment": 0, "translation": "遍体鳞伤的学生", "window": 2}
@@ -609,7 +609,7 @@
 {"codec": "cp932", "key": "literal:s121:pc39:w2:s0", "pc": 39, "script_id": 121, "segment": 0, "translation": "学生们的声音", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc40:w1:s0", "pc": 40, "script_id": 121, "segment": 0, "translation": "叶", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc40:w2:s0", "pc": 40, "script_id": 121, "segment": 0, "translation": "叶", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc41:w1:s0", "pc": 41, "script_id": 121, "segment": 0, "translation": "叶？", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc41:w1:s0", "pc": 41, "script_id": 121, "segment": 0, "translation": "叶？／叶", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc41:w2:s0", "pc": 41, "script_id": 121, "segment": 0, "translation": "叶？", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc42:w1:s0", "pc": 42, "script_id": 121, "segment": 0, "translation": "叶与合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc42:w2:s0", "pc": 42, "script_id": 121, "segment": 0, "translation": "叶与合欢", "window": 2}
@@ -621,9 +621,9 @@
 {"codec": "cp932", "key": "literal:s121:pc45:w2:s0", "pc": 45, "script_id": 121, "segment": 0, "translation": "惠辅", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc46:w1:s0", "pc": 46, "script_id": 121, "segment": 0, "translation": "狗", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc46:w2:s0", "pc": 46, "script_id": 121, "segment": 0, "translation": "狗", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc47:w1:s0", "pc": 47, "script_id": 121, "segment": 0, "translation": "狗", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc47:w1:s0", "pc": 47, "script_id": 121, "segment": 0, "translation": "狗／惠辅", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc47:w2:s0", "pc": 47, "script_id": 121, "segment": 0, "translation": "狗", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc48:w1:s0", "pc": 48, "script_id": 121, "segment": 0, "translation": "狗", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc48:w1:s0", "pc": 48, "script_id": 121, "segment": 0, "translation": "狗／梨香", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc48:w2:s0", "pc": 48, "script_id": 121, "segment": 0, "translation": "狗", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc49:w1:s0", "pc": 49, "script_id": 121, "segment": 0, "translation": "研究员 A", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc49:w2:s0", "pc": 49, "script_id": 121, "segment": 0, "translation": "研究员 A", "window": 2}
@@ -663,11 +663,11 @@
 {"codec": "cp932", "key": "literal:s121:pc66:w2:s0", "pc": 66, "script_id": 121, "segment": 0, "translation": "负责看守的男人", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc67:w1:s0", "pc": 67, "script_id": 121, "segment": 0, "translation": "合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc67:w2:s0", "pc": 67, "script_id": 121, "segment": 0, "translation": "合欢", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc68:w1:s0", "pc": 68, "script_id": 121, "segment": 0, "translation": "合欢", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc68:w1:s0", "pc": 68, "script_id": 121, "segment": 0, "translation": "合欢／小合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc68:w2:s0", "pc": 68, "script_id": 121, "segment": 0, "translation": "合欢", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc69:w1:s0", "pc": 69, "script_id": 121, "segment": 0, "translation": "合成声", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc69:w2:s0", "pc": 69, "script_id": 121, "segment": 0, "translation": "合成声", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc70:w1:s0", "pc": 70, "script_id": 121, "segment": 0, "translation": "黑西装", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc70:w1:s0", "pc": 70, "script_id": 121, "segment": 0, "translation": "黑西装／菜月", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc70:w2:s0", "pc": 70, "script_id": 121, "segment": 0, "translation": "黑西装", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc71:w1:s0", "pc": 71, "script_id": 121, "segment": 0, "translation": "蒙黑布的学生 A", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc71:w2:s0", "pc": 71, "script_id": 121, "segment": 0, "translation": "蒙黑布的学生 A", "window": 2}
@@ -685,7 +685,7 @@
 {"codec": "cp932", "key": "literal:s121:pc77:w2:s0", "pc": 77, "script_id": 121, "segment": 0, "translation": "黑布集团", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc78:w1:s0", "pc": 78, "script_id": 121, "segment": 0, "translation": "菜月", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc78:w2:s0", "pc": 78, "script_id": 121, "segment": 0, "translation": "菜月", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc79:w1:s0", "pc": 79, "script_id": 121, "segment": 0, "translation": "菜月？", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc79:w1:s0", "pc": 79, "script_id": 121, "segment": 0, "translation": "菜月？／菜月", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc79:w2:s0", "pc": 79, "script_id": 121, "segment": 0, "translation": "菜月？", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc80:w1:s0", "pc": 80, "script_id": 121, "segment": 0, "translation": "小猫", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc80:w2:s0", "pc": 80, "script_id": 121, "segment": 0, "translation": "小猫", "window": 2}
@@ -741,20 +741,20 @@
 {"codec": "cp932", "key": "literal:s121:pc105:w2:s0", "pc": 105, "script_id": 121, "segment": 0, "translation": "小川", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc106:w1:s0", "pc": 106, "script_id": 121, "segment": 0, "translation": "少女", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc106:w2:s0", "pc": 106, "script_id": 121, "segment": 0, "translation": "少女", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc107:w1:s0", "pc": 107, "script_id": 121, "segment": 0, "translation": "少女", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc107:w1:s0", "pc": 107, "script_id": 121, "segment": 0, "translation": "少女／小合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc107:w2:s0", "pc": 107, "script_id": 121, "segment": 0, "translation": "少女", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc108:w1:s0", "pc": 108, "script_id": 121, "segment": 0, "translation": "圣莲", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc108:w2:s0", "pc": 108, "script_id": 121, "segment": 0, "translation": "圣莲", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc109:w1:s0", "pc": 109, "script_id": 121, "segment": 0, "translation": "石川", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc109:w2:s0", "pc": 109, "script_id": 121, "segment": 0, "translation": "石川", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc110:w1:s0", "pc": 110, "script_id": 121, "segment": 0, "translation": "老师", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc110:w1:s0", "pc": 110, "script_id": 121, "segment": 0, "translation": "老师／菜月", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc110:w2:s0", "pc": 110, "script_id": 121, "segment": 0, "translation": "老师", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc111:w1:s0", "pc": 111, "script_id": 121, "segment": 0, "translation": "男人 A", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc111:w2:s0", "pc": 111, "script_id": 121, "segment": 0, "translation": "男人 A", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc112:w1:s0", "pc": 112, "script_id": 121, "segment": 0, "translation": "男孩", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc112:w2:s0", "pc": 112, "script_id": 121, "segment": 0, "translation": "男孩", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc113:w1:s0", "pc": 113, "script_id": 121, "segment": 0, "translation": "男孩", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc113:w2:s0", "pc": 113, "script_id": 121, "segment": 0, "translation": "男孩", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc113:w1:s0", "pc": 113, "script_id": 121, "segment": 0, "translation": "男孩子／惠辅", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc113:w2:s0", "pc": 113, "script_id": 121, "segment": 0, "translation": "男孩子", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc114:w1:s0", "pc": 114, "script_id": 121, "segment": 0, "translation": "男生 A", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc114:w2:s0", "pc": 114, "script_id": 121, "segment": 0, "translation": "男生 A", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc115:w1:s0", "pc": 115, "script_id": 121, "segment": 0, "translation": "男生 B", "window": 1}
@@ -801,7 +801,7 @@
 {"codec": "cp932", "key": "literal:s121:pc135:w2:s0", "pc": 135, "script_id": 121, "segment": 0, "translation": "男信徒 B", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc136:w1:s0", "pc": 136, "script_id": 121, "segment": 0, "translation": "男信徒 C", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc136:w2:s0", "pc": 136, "script_id": 121, "segment": 0, "translation": "男信徒 C", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc137:w1:s0", "pc": 137, "script_id": 121, "segment": 0, "translation": "对讲机里的声音", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc137:w1:s0", "pc": 137, "script_id": 121, "segment": 0, "translation": "对讲机里的声音／合欢", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc137:w2:s0", "pc": 137, "script_id": 121, "segment": 0, "translation": "对讲机里的声音", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc138:w1:s0", "pc": 138, "script_id": 121, "segment": 0, "translation": "都子", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc138:w2:s0", "pc": 138, "script_id": 121, "segment": 0, "translation": "都子", "window": 2}
@@ -811,8 +811,8 @@
 {"codec": "cp932", "key": "literal:s121:pc140:w2:s0", "pc": 140, "script_id": 121, "segment": 0, "translation": "梨香", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc141:w1:s0", "pc": 141, "script_id": 121, "segment": 0, "translation": "梨香&凛音", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc141:w2:s0", "pc": 141, "script_id": 121, "segment": 0, "translation": "梨香&凛音", "window": 2}
-{"codec": "cp932", "key": "literal:s121:pc142:w1:s0", "pc": 142, "script_id": 121, "segment": 0, "translation": "邻班的少女", "window": 1}
-{"codec": "cp932", "key": "literal:s121:pc142:w2:s0", "pc": 142, "script_id": 121, "segment": 0, "translation": "邻班的少女", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc142:w1:s0", "pc": 142, "script_id": 121, "segment": 0, "translation": "隔壁班的少女／凛音", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc142:w2:s0", "pc": 142, "script_id": 121, "segment": 0, "translation": "隔壁班的少女", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc143:w1:s0", "pc": 143, "script_id": 121, "segment": 0, "translation": "押送者", "window": 1}
 {"codec": "cp932", "key": "literal:s121:pc143:w2:s0", "pc": 143, "script_id": 121, "segment": 0, "translation": "押送者", "window": 2}
 {"codec": "cp932", "key": "literal:s121:pc144:w1:s0", "pc": 144, "script_id": 121, "segment": 0, "translation": "走廊里的人", "window": 1}
@@ -1016,3 +1016,6 @@
 {"codec": "cp932", "key": "literal:s593:pc452:w2:s3", "pc": 452, "script_id": 593, "segment": 3, "translation": "是是是，您说得对", "window": 2}
 {"codec": "cp932", "key": "literal:s593:pc457:w1:s0", "pc": 457, "script_id": 593, "segment": 0, "translation": "您说得对", "window": 1}
 {"codec": "cp932", "key": "literal:s593:pc457:w2:s0", "pc": 457, "script_id": 593, "segment": 0, "translation": "是是是，您说得对", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc0:w1:s0", "pc": 0, "script_id": 121, "segment": 0, "translation": "：", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc1:w1:s0", "pc": 1, "script_id": 121, "segment": 0, "translation": "：", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc2:w1:s0", "pc": 2, "script_id": 121, "segment": 0, "translation": "：", "window": 1}

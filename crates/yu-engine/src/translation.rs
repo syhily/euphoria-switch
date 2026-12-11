@@ -15,7 +15,6 @@
 //! 隧道分配会扫描脚本体窗口载荷、`ysv` 字符串初值与外置剧本,把源码中
 //! 实际出现过的双字节对全部保留,避免译文隧道码“劫持”未翻译原文。
 
-use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -112,59 +111,29 @@ fn entry_codec(item: &Value) -> Option<Codec> {
         .and_then(|name| Codec::from_name(name).ok())
 }
 
-/// 名签两段式 `显示名／真名` 的右段是剧透答案,运行时只展示左段。
-///
-/// 仅剥掉**台词前缀**里的右段:左段与右段都不能跨句读标点,`／` 后必须紧跟
-/// `「『“：:` 之一。正文里的 `／`(`Supana／RYU☆JI`、`ＯＮ／ＯＦＦ`、`１／３`)
-/// 与 ruby(`≪表记／读法≫`)不会命中。
-fn strip_true_name(text: &str) -> Cow<'_, str> {
-    const LEFT_FORBIDDEN: &[char] = &[
-        '。', '！', '…', '：', ':', '“', '”', '「', '」', '『', '』', '≪', '≫', '\n', '\r', '\t',
-        '／',
-    ];
-    const RIGHT_FORBIDDEN: &[char] = &[
-        '。', '！', '？', '…', '：', ':', '“', '”', '「', '」', '『', '』', '≪', '≫', '\n', '\r',
-        '\t', '／',
-    ];
-
-    let Some(slash) = text.find('／') else {
-        return Cow::Borrowed(text);
-    };
-    let left = &text[..slash];
-    if left.is_empty()
-        || left.chars().count() > 32
-        || left.chars().any(|ch| LEFT_FORBIDDEN.contains(&ch))
-    {
-        return Cow::Borrowed(text);
+/// 拆 `显示名／真名` 两段(无 `／` 时右段为空)。
+fn split_name_segments(text: &str) -> (&str, &str) {
+    match text.split_once('／') {
+        Some((left, right)) => (left, right),
+        None => (text, ""),
     }
-
-    let rest = &text[slash + '／'.len_utf8()..];
-    let mut right_len = 0usize;
-    for (offset, ch) in rest.char_indices() {
-        if matches!(ch, '「' | '『' | '“' | '：' | ':') {
-            if right_len == 0 || right_len > 32 {
-                break;
-            }
-            let mut out = String::with_capacity(slash + rest.len() - offset);
-            out.push_str(left);
-            out.push_str(&rest[offset..]);
-            return Cow::Owned(out);
-        }
-        if RIGHT_FORBIDDEN.contains(&ch) {
-            break;
-        }
-        right_len += 1;
-    }
-    Cow::Borrowed(text)
 }
 
 /// 读取 `translate.json`,按目标 codec 编码并建立运行时表。
+///
+/// `true_names` = 真名显示策略(重温/鉴赏模式):`characters[]` 的
+/// `display_translation` 按官方约定携带 `显示名／真名` 两段,它是脚本层
+/// `es.CHARNAME.CHK` 的**匹配串**(台词前缀 = 匹配串 + 识别记号);真正
+/// 画进名牌/回放的**显示串**(`name_translation`)默认取左段,开启策略时
+/// 改取 `／` 右段。台词文本不再做任何截断,两段式前缀原样进 VM,由游戏的 es_Text 脚本
+/// 自行解析(ruby 按项目约定不进译文)。
 pub fn load(
     path: &Path,
     profile: &PatchProfile,
     source: &dyn DataSource,
     aux: Option<&dyn DataSource>,
     script_key: [u8; 4],
+    true_names: bool,
 ) -> Result<LoadedTranslation, Failure> {
     let bytes = std::fs::read(path)
         .map_err(|e| Failure::runtime(format!("读翻译文件 {} 失败: {e}", path.display())))?;
@@ -183,22 +152,10 @@ pub fn load(
     let mut report = TranslationReport::default();
     let codec = profile.text_default;
     let mut pending = Vec::new();
-    read_characters(&document, &mut pending, &mut report)?;
+    read_characters(&document, &mut pending, &mut report, true_names)?;
     read_choices(&document, &mut pending, &mut report)?;
     read_literals(&document, &mut pending)?;
     read_text(&document, &mut pending, &mut report)?;
-
-    // 名签右段是真名(剧透),装载期就剥掉:旧 translate.json 与未清理的
-    // 机翻条目也只会显示左段。
-    for entry in &mut pending {
-        let replacement = match strip_true_name(&entry.text) {
-            Cow::Owned(text) => Some(text),
-            Cow::Borrowed(_) => None,
-        };
-        if let Some(text) = replacement {
-            entry.text = text;
-        }
-    }
 
     // 多语 translate.json 可能含 base/cn/tw 三套同坐标条目:让与当前
     // 显示 codec 一致(或无 codec 字段)的条目排在最后,后写覆盖前写。
@@ -359,6 +316,7 @@ fn read_characters(
     document: &Value,
     pending: &mut Vec<Pending>,
     report: &mut TranslationReport,
+    true_names: bool,
 ) -> Result<(), Failure> {
     let Some(items) = document.get("characters").and_then(Value::as_array) else {
         return Ok(());
@@ -395,6 +353,20 @@ fn read_characters(
         if display.is_empty() && name.is_empty() {
             continue;
         }
+        // 官方 `es.CHAR.NAME` 语义(arg 下标 = GOSUB 字符串实参序):
+        //   arg0 = 匹配串 —— 与台词前缀(= 匹配串 + 识别记号)做前缀匹配,
+        //          数据约定 `显示名／真名` 两段,遮蔽期同显示名的角色靠右段
+        //          真名区分说话人;
+        //   arg1 = 显示串 —— 画进名牌/回放的左段;真名策略开启时改画右段
+        //          (`es_CharName.yst` 的变量覆盖同款效果,无变量槽时用)。
+        let (left, true_name) = split_name_segments(&display);
+        let shown = if true_names && !true_name.is_empty() {
+            true_name.to_string()
+        } else if !name.is_empty() {
+            name
+        } else {
+            left.to_string()
+        };
         let script_id = u32::try_from(script_id)
             .map_err(|_| Failure::runtime(format!("character {key}: script_id 超出 u32")))?;
         let pc = u32::try_from(pc)
@@ -411,7 +383,7 @@ fn read_characters(
                 codec: entry_codec(item),
             });
         }
-        if !name.is_empty() {
+        if !shown.is_empty() {
             pending.push(Pending {
                 origin: format!("character {key} name"),
                 target: PendingTarget::Call {
@@ -419,7 +391,7 @@ fn read_characters(
                     pc,
                     arg: 1,
                 },
-                text: name,
+                text: shown,
                 codec: entry_codec(item),
             });
         }
@@ -802,54 +774,185 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strips_true_name_from_dialogue_prefix() {
-        assert_eq!(
-            strip_true_name("？？？／恵輔「……そこにだれかいるのか？」"),
-            "？？？「……そこにだれかいるのか？」"
-        );
-        assert_eq!(
-            strip_true_name("隔壁班的少女／凛音：“闭嘴。我听不见。”"),
-            "隔壁班的少女：“闭嘴。我听不见。”"
-        );
-        assert_eq!(
-            strip_true_name("合歓／子合歓『だめなの…』"),
-            "合歓『だめなの…』"
-        );
-        assert_eq!(strip_true_name("叶？／叶「うん」"), "叶？「うん」");
-    }
-
-    #[test]
-    fn keeps_slashes_that_are_not_name_tags() {
-        let cases = [
-            "我是Supana／RYU☆JI。到底哪个才是真名呢？",
-            "１／３吗，真短呢…",
-            "ＶＩＰ房间门上的ＯＮ（开启）／ＯＦＦ（关闭）开关变了。",
-            "≪肉鎗／にくそう≫チンポを…",
-            "？？？／恵輔",
-        ];
-        for case in cases {
-            assert_eq!(strip_true_name(case), case, "{case}");
-        }
-    }
-
-    #[test]
-    fn load_strips_true_name_before_encoding() {
+    fn characters_compose_match_and_display_segments() {
         let path =
-            std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
+            std::env::temp_dir().join(format!("yu-translate-char-seg-{}.json", std::process::id()));
         std::fs::write(
             &path,
-            r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「……」","unit":0}]}"#,
+            r#"{"schema":"yuris-translate-1","characters":[
+                {"codec":"utf8","key":"character:t:1","script_id":121,"pc":4,
+                 "display_translation":"？？？／惠辅","name_translation":"？？？"},
+                {"codec":"utf8","key":"character:t:2","script_id":121,"pc":5,
+                 "display_translation":"广播／叶"}
+            ]}"#,
         )
         .unwrap();
         let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
         let mut profile = crate::patch::PatchProfile::default();
         profile.text_default = Codec::Utf8;
-        let mut loaded = load(&path, &profile, &source, None, [0; 4]).unwrap();
+        // 默认(官方行为):arg0 = 两段匹配串,arg1 = 左段显示名。
+        let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
+        let arg =
+            |loaded: &mut LoadedTranslation, pc: u32, which: u32| -> Vec<u8> {
+                loaded
+                    .table
+                    .lookup_call(121, pc)
+                    .unwrap()
+                    .into_iter()
+                    .find(|entry| entry.arg == which)
+                    .map(|entry| entry.bytes)
+                    .unwrap()
+            };
+        assert_eq!(arg(&mut loaded, 4, 0), "？？？／惠辅".as_bytes());
+        assert_eq!(arg(&mut loaded, 4, 1), "？？？".as_bytes());
+        // `name_translation` 缺省时显示串回退到左段。
+        assert_eq!(arg(&mut loaded, 5, 1), "广播".as_bytes());
+        // 真名策略(重温):显示串改取 `／` 右段;匹配串不变。
+        let mut loaded = load(&path, &profile, &source, None, [0; 4], true).unwrap();
+        assert_eq!(arg(&mut loaded, 4, 0), "？？？／惠辅".as_bytes());
+        assert_eq!(arg(&mut loaded, 4, 1), "惠辅".as_bytes());
+        // 单段注册不受策略影响。
+        assert_eq!(arg(&mut loaded, 5, 1), "叶".as_bytes());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
+        let path =
+            std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
+        )
+        .unwrap();
+        let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
+        let mut profile = crate::patch::PatchProfile::default();
+        profile.text_default = Codec::Utf8;
+        let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
         assert_eq!(
             loaded.table.lookup_word(1, 2).unwrap(),
-            "？？？「……」".as_bytes()
+            "？？？／恵輔「≪専制／せんせい≫……」".as_bytes()
         );
         std::fs::remove_file(&path).unwrap();
+    }
+
+
+    /// 真实数据集成(样例门控):改写后的 translate.json 必须以
+    /// 两段式名签 / 中文识别记号 / ruby 台词的形态进入装载表,并在 VM
+    /// boot 的 `es.CHAR.NAME` 注册链里落到字符串槽。缺 `game/` 样例或
+    /// 打包产物时显式 SKIP(`cargo run -p yu-translate` 先打包)。
+    #[test]
+    fn true_name_data_flows_through_load_and_boot() {
+        // 测试 CWD 是 crate 目录;样例与打包产物都在仓库根下。
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let packed = repo_root.join("target/translate/translate.json");
+        if !repo_root.join("game/yscfg.dat").is_file() || !packed.is_file() {
+            println!("SKIP true_name_data_flows_through_load_and_boot: 缺 game/ 样例或打包产物");
+            return;
+        }
+        let project = crate::project::Project::discover(&repo_root.join("game"), None).unwrap();
+        let key = project.resolve_script_key(None).unwrap();
+        let profile = crate::patch::PatchSelection::parse("tunnel")
+            .unwrap()
+            .profile(&project)
+            .unwrap();
+        let source = project.open_source().unwrap();
+        let aux = project.open_aux().unwrap();
+        let mut loaded =
+            load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, false).unwrap();
+
+        let codec = loaded.display.default;
+        let tunnel = loaded.display.tunnel.clone();
+        let decode = |bytes: &[u8]| -> String {
+            let (chars, _) = match &tunnel {
+                Some(table) => yu_format::TextCodec::with_tunnel(codec, table).decode_lossy(bytes),
+                None => codec.decode_lossy(bytes),
+            };
+            chars.into_iter().collect()
+        };
+        let call = |loaded: &mut LoadedTranslation, pc: u32, which: u32| -> String {
+            loaded
+                .table
+                .lookup_call(121, pc)
+                .unwrap()
+                .into_iter()
+                .find(|entry| entry.arg == which)
+                .map(|entry| decode(&entry.bytes))
+                .unwrap()
+        };
+
+        // characters[]:arg0 = 两段式匹配串(台词前缀 = 匹配串 + 记号),
+        // arg1 = 左段显示名(真名策略开启时由 load() 换成右段)。
+        assert_eq!(call(&mut loaded, 5, 0), "？？？／惠辅");
+        assert_eq!(call(&mut loaded, 5, 1), "？？？");
+        assert_eq!(call(&mut loaded, 142, 0), "隔壁班的少女／凛音");
+        assert_eq!(call(&mut loaded, 142, 1), "隔壁班的少女");
+
+        // MARK.SET 的记号串已改写为中文冒号(译文前缀风格 `名字：“…”`)。
+        for pc in [0u32, 1, 2] {
+            let segments = loaded.table.literals_for(121, pc);
+            let bytes = segments
+                .iter()
+                .flat_map(|(_, segs)| segs.iter().map(|seg| seg.bytes.as_slice()))
+                .next()
+                .expect("mark literal 存在");
+            assert_eq!(decode(bytes), "：", "pc{pc} 的识别记号应为 ：");
+        }
+
+        // 台词:两段式前缀原样进 WORD 表(截断已废除;ruby 按项目约定
+        // 不进译文,装载表里不允许出现 ≪≫)。
+        assert_eq!(
+            decode(&loaded.table.lookup_word(138, 256).unwrap()),
+            "？？？／惠辅：“呜……”"
+        );
+        assert_eq!(
+            decode(&loaded.table.lookup_word(139, 25).unwrap()),
+            "帆刈叶。我的青梅竹马。"
+        );
+        assert!(
+            !decode(&loaded.table.lookup_word(139, 21).unwrap()).contains('≪'),
+            "译文不得残留 ruby 记法"
+        );
+
+        // 真名显示策略(重温):显示串改取右段,匹配串不变。
+        let mut true_loaded =
+            load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, true).unwrap();
+        assert_eq!(call(&mut true_loaded, 5, 0), "？？？／惠辅");
+        assert_eq!(call(&mut true_loaded, 5, 1), "惠辅");
+        assert_eq!(call(&mut true_loaded, 142, 1), "凛音");
+
+        // VM boot:SYSTEM_START 装配链执行 キャラ名定義 后,两段式匹配串
+        // 与左段显示串都已写入字符串槽(运行核的 GOSUB 参数替换生效)。
+        let mut vm = yu_rt::Vm::boot_with_aux(
+            source,
+            Some(aux),
+            yu_rt::BootConfig {
+                entry_label: "SYSTEM_START".into(),
+                script_key: key.bytes,
+                codecs: profile.codecs(),
+                display: loaded.display.clone(),
+                translation: Some(loaded.table),
+                ..yu_rt::BootConfig::default()
+            },
+        )
+        .unwrap();
+        for frame in 0..600u32 {
+            let _ = vm.tick_at(frame, &yu_rt::InputTimeline::new());
+        }
+        let mut found_match = false;
+        let mut found_display = false;
+        for (_var, slot) in vm.store().iter() {
+            for value in &slot.data {
+                if let yu_rt::Value::Str(bytes) = value {
+                    let text = decode(bytes);
+                    found_match |= text.contains("？？？／惠辅");
+                    // pc5 显示串 = 左段 ？？？(不唯一);用 pc16 的显示串验证。
+                    found_display |= text.contains("第一个合欢");
+                }
+            }
+        }
+        assert!(found_match, "boot 后注册表应含两段式匹配串 `？？？／惠辅`");
+        assert!(found_display, "boot 后注册表应含显示串 `第一个合欢`");
     }
 
     #[test]

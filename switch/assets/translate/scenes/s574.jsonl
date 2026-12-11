@@ -155,8 +155,8 @@
 {"codec": "cp932", "key": "word:s574:pc330", "line": 117, "pc": 330, "script_id": 574, "source": "word", "translation": "在我体内与“她”相同的基因", "unit": 154}
 {"codec": "cp932", "key": "word:s574:pc332", "line": 117, "pc": 332, "script_id": 574, "source": "word", "translation": "正是它使之成为可能的吗？", "unit": 155}
 {"codec": "cp932", "key": "word:s574:pc334", "line": 118, "pc": 334, "script_id": 574, "source": "word", "translation": "我开始做出和“她”一样的幸福之梦。", "unit": 156}
-{"codec": "cp932", "key": "word:s574:pc337", "line": 119, "pc": 337, "script_id": 574, "source": "word", "translation": "？？？：“——……”", "unit": 157}
-{"codec": "cp932", "key": "word:s574:pc339", "line": 120, "pc": 339, "script_id": 574, "source": "word", "translation": "？？？：“……、……、……”", "unit": 158}
+{"codec": "cp932", "key": "word:s574:pc337", "line": 119, "pc": 337, "script_id": 574, "source": "word", "translation": "？？？／研究员 A：“——……”", "unit": 157}
+{"codec": "cp932", "key": "word:s574:pc339", "line": 120, "pc": 339, "script_id": 574, "source": "word", "translation": "？？？／研究员 B：“……、……、……”", "unit": 158}
 {"codec": "cp932", "key": "word:s574:pc341", "line": 121, "pc": 341, "script_id": 574, "source": "word", "translation": "在做梦的我的身旁，", "unit": 159}
 {"codec": "cp932", "key": "word:s574:pc343", "line": 122, "pc": 343, "script_id": 574, "source": "word", "translation": "……有人在低语。", "unit": 160}
 {"codec": "cp932", "key": "word:s574:pc345", "line": 123, "pc": 345, "script_id": 574, "source": "word", "translation": "研究员 A：“这下……就能进入下一阶段了……”", "unit": 161}
@@ -178,10 +178,10 @@
 {"codec": "cp932", "key": "word:s574:pc377", "line": 135, "pc": 377, "script_id": 574, "source": "word", "translation": "在这个一无所有的白色世界里。", "unit": 177}
 {"codec": "cp932", "key": "word:s574:pc382", "line": 136, "pc": 382, "script_id": 574, "source": "word", "translation": "不。", "unit": 178}
 {"codec": "cp932", "key": "word:s574:pc386", "line": 137, "pc": 386, "script_id": 574, "source": "word", "translation": "还是什么都没有的时候更好。", "unit": 179}
-{"codec": "cp932", "key": "word:s574:pc389", "line": 138, "pc": 389, "script_id": 574, "source": "word", "translation": "四处奔逃的人：“嘎啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 180}
-{"codec": "cp932", "key": "word:s574:pc391", "line": 139, "pc": 391, "script_id": 574, "source": "word", "translation": "四处奔逃的人：“救命！！救命啊！！！”", "unit": 181}
-{"codec": "cp932", "key": "word:s574:pc394", "line": 140, "pc": 394, "script_id": 574, "source": "word", "translation": "四处奔逃的人：“不要啊啊啊啊啊啊啊啊啊啊谁来啊啊啊啊啊啊！！”", "unit": 182}
-{"codec": "cp932", "key": "word:s574:pc396", "line": 141, "pc": 396, "script_id": 574, "source": "word", "translation": "四处奔逃的人：“手臂！！手臂！！我的手臂啊啊啊啊啊！”", "unit": 183}
+{"codec": "cp932", "key": "word:s574:pc389", "line": 138, "pc": 389, "script_id": 574, "source": "word", "translation": "第二个合欢：“嘎啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 180}
+{"codec": "cp932", "key": "word:s574:pc391", "line": 139, "pc": 391, "script_id": 574, "source": "word", "translation": "第二个合欢：“救命！！救命啊！！！”", "unit": 181}
+{"codec": "cp932", "key": "word:s574:pc394", "line": 140, "pc": 394, "script_id": 574, "source": "word", "translation": "第二个合欢：“不要啊啊啊啊啊啊啊啊啊啊谁来啊啊啊啊啊啊！！”", "unit": 182}
+{"codec": "cp932", "key": "word:s574:pc396", "line": 141, "pc": 396, "script_id": 574, "source": "word", "translation": "第二个合欢：“手臂！！手臂！！我的手臂啊啊啊啊啊！”", "unit": 183}
 {"codec": "cp932", "key": "word:s574:pc398", "line": 142, "pc": 398, "script_id": 574, "source": "word", "translation": "不要……", "unit": 184}
 {"codec": "cp932", "key": "word:s574:pc400", "line": 143, "pc": 400, "script_id": 574, "source": "word", "translation": "别再这样了……！！！", "unit": 185}
 {"codec": "cp932", "key": "word:s574:pc402", "line": 144, "pc": 402, "script_id": 574, "source": "word", "translation": "为什么要让我看到这种东西？！", "unit": 186}

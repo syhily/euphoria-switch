@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s139:pc1", "line": 1, "pc": 1, "script_id": 139, "source": "word", "translation": "和先前那个房间相似的白色房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s139:pc3", "line": 1, "pc": 3, "script_id": 139, "source": "word", "translation": "待在那里的几道人影一齐朝这边看过来。", "unit": 1}
 {"codec": "cp932", "key": "word:s139:pc5", "line": 2, "pc": 5, "script_id": 139, "source": "word", "translation": "就在这时——", "unit": 2}
-{"codec": "cp932", "key": "word:s139:pc8", "line": 3, "pc": 8, "script_id": 139, "source": "word", "translation": "？？？：“小惠！”", "unit": 3}
+{"codec": "cp932", "key": "word:s139:pc8", "line": 3, "pc": 8, "script_id": 139, "source": "word", "translation": "？？？／叶：“小惠！”", "unit": 3}
 {"codec": "cp932", "key": "word:s139:pc17", "line": 4, "pc": 17, "script_id": 139, "source": "word", "translation": "朝我飞奔过来的，", "unit": 4}
 {"codec": "cp932", "key": "word:s139:pc19", "line": 4, "pc": 19, "script_id": 139, "source": "word", "translation": "是个穿制服的少女。我愣住了。", "unit": 5}
 {"codec": "cp932", "key": "word:s139:pc21", "line": 5, "pc": 21, "script_id": 139, "source": "word", "translation": "叶……这不是叶吗！", "unit": 6}
@@ -26,7 +26,7 @@
 {"codec": "cp932", "key": "word:s139:pc87", "line": 21, "pc": 87, "script_id": 139, "source": "word", "translation": "叶总是先担心我，再担心自己。", "unit": 25}
 {"codec": "cp932", "key": "word:s139:pc89", "line": 22, "pc": 89, "script_id": 139, "source": "word", "translation": "正因如此，我才更放心不下她。", "unit": 26}
 {"codec": "cp932", "key": "word:s139:pc91", "line": 23, "pc": 91, "script_id": 139, "source": "word", "translation": "惠辅：“啊，我完全没事。倒是叶你——”", "unit": 27}
-{"codec": "cp932", "key": "word:s139:pc97", "line": 24, "pc": 97, "script_id": 139, "source": "word", "translation": "？？？：“学长！哇啊啊啊啊！”", "unit": 28}
+{"codec": "cp932", "key": "word:s139:pc97", "line": 24, "pc": 97, "script_id": 139, "source": "word", "translation": "？？？／梨香：“学长！哇啊啊啊啊！”", "unit": 28}
 {"codec": "cp932", "key": "word:s139:pc103", "line": 25, "pc": 103, "script_id": 139, "source": "word", "translation": "我本想接着问一句“你没事吧？”，", "unit": 29}
 {"codec": "cp932", "key": "word:s139:pc105", "line": 25, "pc": 105, "script_id": 139, "source": "word", "translation": "话却被一声尖细的高音盖了过去。", "unit": 30}
 {"codec": "cp932", "key": "word:s139:pc111", "line": 26, "pc": 111, "script_id": 139, "source": "word", "translation": "一道娇小的制服身影猛地扑上来，紧紧抱住了我。", "unit": 31}
