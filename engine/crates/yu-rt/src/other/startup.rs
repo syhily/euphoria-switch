@@ -47,6 +47,9 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
                 lvalue_plan: None,
                 simple: None,
                 eval_fails: false,
+                label_const: false,
+                label: None,
+                int_expr: None,
             });
         }
         if !windows.is_empty() {

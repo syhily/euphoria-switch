@@ -512,8 +512,9 @@ impl Vm {
             )
         })?;
         let set_var = set.var;
-        let (shape_ty, shape_dims) = match self.var_shape(set_var) {
-            Some(v) => v,
+        let mut shape_dims: smallvec::SmallVec<[usize; 8]> = smallvec::SmallVec::new();
+        let shape_ty = match self.var_shape_into(set_var, &mut shape_dims) {
+            Some(ty) => ty,
             None => {
                 return Err(diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
@@ -775,7 +776,7 @@ impl Vm {
         };
 
         if let (Value::Int(n), Some(t)) = (&result_val, &target) {
-            if matches!(self.var_shape(t.var), Some((ElemType::Float, _))) {
+            if matches!(self.var_type(t.var), Some(ElemType::Float)) {
                 result_val = Value::Float(*n as f64);
             }
         }

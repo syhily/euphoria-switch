@@ -582,7 +582,7 @@ pub struct BootTables {
 #[derive(Clone)]
 pub struct TableSet {
     pub boot: BootTables,
-    pub scripts: BTreeMap<u32, ScriptFile>,
+    pub scripts: Vec<Option<Box<ScriptFile>>>,
 
     pub script_paths: BTreeMap<u32, Vec<u8>>,
     pub key: [u8; 4],
@@ -663,24 +663,28 @@ impl TableSet {
                 ycd,
                 sysvars,
             },
-            scripts: BTreeMap::new(),
+            scripts: Vec::new(),
             script_paths,
             key,
         })
     }
 
     pub fn load_script(&mut self, src: &dyn yu_vfs::DataSource, script_id: u32) -> Result<&ScriptFile, yu_log::Diag> {
-        if !self.scripts.contains_key(&script_id) {
+        if self.script(script_id).is_none() {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "script")?;
             let file = ScriptFile::parse_with_table(script_id, &bytes, self.key, &self.boot.yscm.format)?;
-            self.scripts.insert(script_id, file);
+            let index = script_id as usize;
+            if self.scripts.len() <= index {
+                self.scripts.resize_with(index + 1, || None);
+            }
+            self.scripts[index] = Some(Box::new(file));
         }
-        Ok(self.scripts.get(&script_id).expect("just inserted"))
+        Ok(self.script(script_id).expect("just inserted"))
     }
 
     pub fn script(&self, script_id: u32) -> Option<&ScriptFile> {
-        self.scripts.get(&script_id)
+        self.scripts.get(script_id as usize).and_then(|file| file.as_deref())
     }
 
     pub fn script_path(&self, script_id: u32) -> String {

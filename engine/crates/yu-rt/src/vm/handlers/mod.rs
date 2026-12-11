@@ -9,7 +9,7 @@ use crate::task::{Effect, StepOutcome, TaskSeed};
 use crate::value::{ElemType, Value, VarRef, VarSpace};
 use crate::vm::{Cmd, CmdWindow, ExecState, GosubFrame, IfFrame, LoopFrame, VaractPlan, Vm, VmError};
 
-const NEST_LIMIT: usize = 64;
+pub(crate) const NEST_LIMIT: usize = 64;
 
 pub(crate) const GOSUB_MAX_CALLS: usize = 64;
 
@@ -315,8 +315,15 @@ impl Vm {
     }
 
     pub(super) fn eval_arg_windows(&mut self, st: &mut ExecState, cmd: &Cmd) -> Vec<ArgValue> {
+        let mut args = Vec::with_capacity(cmd.windows.len());
+        self.eval_arg_windows_into(st, cmd, &mut args);
+        args
+    }
+
+    pub(super) fn eval_arg_windows_into(&mut self, st: &mut ExecState, cmd: &Cmd, args: &mut Vec<ArgValue>) {
+        args.clear();
         let ref_name = Self::reference_slot_names(&cmd.name);
-        let ref_slots: Vec<u8> = ref_name
+        let ref_slots: smallvec::SmallVec<[u8; 4]> = ref_name
             .map(|want| {
                 self.tables()
                     .boot
@@ -333,7 +340,6 @@ impl Vm {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        let mut args = Vec::with_capacity(cmd.windows.len());
 
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -360,7 +366,6 @@ impl Vm {
                 args.push(arg);
             }
         }
-        args
     }
 
     pub(super) fn domain_uses_generic_args(&self, kind: HandlerKind, cmd: &Cmd) -> bool {
@@ -517,6 +522,19 @@ impl Vm {
                     let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
                     self.apply_text_font(cmd, &args);
                     self.emit_domain_borrowed(domain, &cmd.name, args);
+                    return Ok(StepOutcome::Continue);
+                }
+
+                if domain_args.is_none()
+                    && !self.record_events
+                    && matches!(domain, Domain::Graphics | Domain::Window)
+                    && self.graphics_host.is_some()
+                {
+                    let mut scratch = std::mem::take(&mut self.domain_args_scratch);
+                    self.eval_arg_windows_into(st, cmd, &mut scratch);
+                    self.emit_domain_slice(domain, &cmd.name, &scratch);
+                    scratch.clear();
+                    self.domain_args_scratch = scratch;
                     return Ok(StepOutcome::Continue);
                 }
 

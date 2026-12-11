@@ -165,6 +165,16 @@ impl TranslationTable {
         self.literals.get(&(script_id, pc, window)).cloned()
     }
 
+    #[must_use]
+    pub fn has_literals(&self, script_id: u32, pc: u32) -> bool {
+        self.literal_sites.contains(&(script_id, pc))
+    }
+
+    #[must_use]
+    pub fn has_call(&self, script_id: u32, pc: u32) -> bool {
+        self.calls.contains_key(&(script_id, pc))
+    }
+
     pub fn note_literal_rewrite(&mut self, applied: usize, missing: usize) {
         self.stats.literal_hits += applied as u64;
         self.stats.literal_misses += missing as u64;

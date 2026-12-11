@@ -18,7 +18,10 @@ use crate::task::{
 };
 use crate::value::{ElemType, Value, VarRef, VarSpace, VariableStore};
 
+use plan::{CompiledScript, IntExpr, Op};
+
 pub(crate) mod handlers;
+mod plan;
 pub use handlers::HandlerKind;
 
 pub const DEFAULT_EVENT_CAPACITY: usize = 1 << 20;
@@ -26,9 +29,6 @@ pub const DEFAULT_EVENT_CAPACITY: usize = 1 << 20;
 const GLOBAL_RESTORE_KEYS: usize = 1 << 12;
 
 const DECODE_CACHE_CAP: usize = 200_000;
-
-const CMD_CACHE_SCRIPT_MAX: usize = 1 << 16;
-const CMD_CACHE_PC_MAX: usize = 1 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostLocalTime {
@@ -229,6 +229,26 @@ impl GosubFrame {
             ..Default::default()
         }
     }
+
+    #[inline]
+    pub(crate) fn clear_args(&mut self) {
+        for i in 0..16 {
+            if self.arg_flags[i] {
+                self.args[i] = None;
+                self.arg_flags[i] = false;
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn clear_ret(&mut self) {
+        for i in 0..16 {
+            if self.ret_flags[i] {
+                self.ret[i] = None;
+                self.ret_flags[i] = false;
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -263,6 +283,7 @@ pub struct ExecState {
 
     pub next_voice: i64,
     pub frames: Vec<GosubFrame>,
+    free_frames: Vec<GosubFrame>,
     pub if_stack: Vec<IfFrame>,
     pub loops: Vec<LoopFrame>,
     pub task_ints: [i64; 16],
@@ -279,11 +300,35 @@ impl ExecState {
             text_line: 0,
             next_voice: 0,
             frames: vec![GosubFrame::new(script_id, pc, 0)],
+            free_frames: Vec::new(),
             if_stack: Vec::new(),
             loops: Vec::new(),
             task_ints: [0; 16],
             task_floats: [0.0; 16],
             task_strs: std::array::from_fn(|_| Vec::new()),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> GosubFrame {
+        if let Some(mut frame) = self.free_frames.pop() {
+            frame.return_script = return_script;
+            frame.return_pc = return_pc;
+            frame.base_a = base_a;
+            frame.if_depth = 0;
+            frame.loop_depth = 0;
+            frame
+        } else {
+            GosubFrame::new(return_script, return_pc, base_a)
+        }
+    }
+
+    #[inline]
+    pub(crate) fn recycle_frame(&mut self, mut frame: GosubFrame) {
+        if self.free_frames.len() < 16 {
+            frame.clear_args();
+            frame.clear_ret();
+            self.free_frames.push(frame);
         }
     }
 }
@@ -298,6 +343,8 @@ pub struct Cmd {
     pub param_names: Rc<[String]>,
 
     pub varact_plan: Option<VaractPlan>,
+
+    pub call_translated: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -337,6 +384,12 @@ pub struct CmdWindow {
     pub simple: Option<crate::expr::SimpleExpr>,
 
     pub eval_fails: bool,
+
+    pub label_const: bool,
+
+    pub label: Option<LabelTarget>,
+
+    pub int_expr: Option<IntExpr>,
 }
 
 impl CmdWindow {
@@ -444,9 +497,13 @@ pub struct Vm {
 
     param_plans: Vec<Vec<(usize, crate::expr::ParamTy)>>,
 
-    cmd_cache: Vec<Vec<Option<Rc<Cmd>>>>,
+    compiled: Vec<Option<CompiledScript>>,
 
     eval_scratch: Vec<crate::expr::Slot>,
+
+    str_scratch: Vec<u8>,
+
+    domain_args_scratch: Vec<crate::event::ArgValue>,
 
     decode_cache: rustc_hash::FxHashMap<u64, Vec<DecodedWindow>>,
     decode_cache_entries: usize,
@@ -716,8 +773,10 @@ impl Vm {
             record_events: cfg.record_events,
             handler_of,
             param_plans,
-            cmd_cache: Vec::new(),
+            compiled: Vec::new(),
             eval_scratch: Vec::new(),
+            str_scratch: Vec::new(),
+            domain_args_scratch: Vec::new(),
             decode_cache: rustc_hash::FxHashMap::default(),
             decode_cache_entries: 0,
             texts: BTreeMap::new(),
@@ -1340,7 +1399,7 @@ impl Vm {
     pub fn set_translation(&mut self, translation: Option<crate::translation::TranslationTable>) {
         self.translation = translation;
 
-        self.cmd_cache.clear();
+        self.compiled.clear();
     }
 
     #[must_use]
@@ -1801,6 +1860,20 @@ impl Vm {
         self.emit_domain(domain, name, args);
     }
 
+    pub(crate) fn emit_domain_slice(
+        &mut self,
+        domain: crate::event::Domain,
+        name: &str,
+        args: &[crate::event::ArgValue],
+    ) {
+        let frame = self.frame;
+        let script = Some(self.cur_script);
+        let pc = Some(self.cur_pc);
+        if let Some(host) = self.graphics_host.as_mut() {
+            host.apply_domain(domain, name, args, frame, script, pc);
+        }
+    }
+
     pub(crate) fn emit_flow(&mut self, ev: VmEvent) {
         if self.record_events {
             self.emit(ev);
@@ -1891,14 +1964,9 @@ impl Vm {
         self.emit_diag(d);
     }
 
-    fn current_cmd(&self) -> Option<Rc<Cmd>> {
-        let script = self.cur_script as usize;
-        let pc = self.cur_pc as usize;
-        self.cmd_cache
-            .get(script)
-            .and_then(|list| list.get(pc))
-            .and_then(Option::as_ref)
-            .map(Rc::clone)
+    fn current_cmd(&self) -> Option<&Cmd> {
+        let table = self.compiled.get(self.cur_script as usize)?.as_ref()?;
+        table.cmds.get(self.cur_pc as usize)?.as_deref()
     }
 
     pub(crate) fn locate(&self, d: Diag) -> Diag {
@@ -1962,6 +2030,7 @@ impl Vm {
             if let Some(result) = self.other_on_script_loaded(script_id) {
                 result?;
             }
+            self.ensure_compiled(script_id);
             return Ok(());
         }
         self.tables.load_script(self.src.as_ref(), script_id)?;
@@ -1969,29 +2038,40 @@ impl Vm {
         if let Some(result) = self.other_on_script_loaded(script_id) {
             result?;
         }
+        self.ensure_compiled(script_id);
         Ok(())
     }
 
-    fn fill_cmd(&mut self, st: &ExecState, cmd: &mut Cmd) -> Result<(), Diag> {
-        self.ensure_script(st.script_id)?;
+    fn ensure_compiled(&mut self, script_id: u32) {
+        if self.compiled.get(script_id as usize).is_some_and(Option::is_some) {
+            return;
+        }
+        let compiled = self.compile_script(script_id);
+        let index = script_id as usize;
+        if self.compiled.len() <= index {
+            self.compiled.resize_with(index + 1, || None);
+        }
+        self.compiled[index] = Some(compiled);
+    }
 
+    fn fill_cmd(&mut self, script_id: u32, pc: u32, cmd: &mut Cmd) -> Result<(), Diag> {
         let literal_entries = self
             .translation
             .as_ref()
-            .map(|table| table.literals_for(st.script_id, st.pc))
+            .map(|table| table.literals_for(script_id, pc))
             .unwrap_or_default();
         let mut literal_applied = 0usize;
         let mut literal_missing = 0usize;
         let mut literal_errors: Vec<String> = Vec::new();
-        let script = self.tables.script(st.script_id).expect("just loaded");
-        let Some(group) = script.group(st.pc as usize) else {
+        let script = self.tables.script(script_id).expect("just loaded");
+        let Some(group) = script.group(pc as usize) else {
             return Err(diag::fatal(
                 code::rt::SCRIPT_ERROR,
                 Boundary::Script,
                 format!(
                     "s{} pc={} out of range (script has {} groups)",
-                    st.script_id,
-                    st.pc,
+                    script_id,
+                    pc,
                     script.group_count()
                 ),
             ));
@@ -2013,8 +2093,8 @@ impl Vm {
                     Boundary::Script,
                     format!(
                         "s{} pc={}: opcode {} is not in the project's ysc.ybn ({} commands)",
-                        st.script_id,
-                        st.pc,
+                        script_id,
+                        pc,
                         group.opcode,
                         self.tables.boot.yscm.len()
                     ),
@@ -2026,14 +2106,14 @@ impl Vm {
         let window_codec = self.script_codec;
 
         let mut stale_windows: Vec<(u8, u32, u32)> = Vec::new();
-        for (window_index, rec) in script.group_windows(st.pc as usize).iter().enumerate() {
+        for (window_index, rec) in script.group_windows(pc as usize).iter().enumerate() {
             let strict = script.window_payload(rec).ok_or_else(|| {
                 diag::fatal(
                     code::fmt::OUT_OF_BOUNDS,
                     Boundary::Format,
                     format!(
                         "s{} pc={}: window payload {}+{} exceeds the shared pool",
-                        st.script_id, st.pc, rec.offset, rec.length
+                        script_id, pc, rec.offset, rec.length
                     ),
                 )
             })?;
@@ -2091,7 +2171,7 @@ impl Vm {
                     }
                     Err(error) => literal_errors.push(format!(
                         "s{} pc{} window {window_index} translated-constant rewrite failed: {error} (keeping the original text)",
-                        st.script_id, st.pc
+                        script_id, pc
                     )),
                 }
             }
@@ -2106,6 +2186,13 @@ impl Vm {
                 None => !payload.is_empty(),
                 Some(instrs) => !instrs.iter().all(crate::expr::instr_supported),
             };
+            let label_const = instrs
+                .as_deref()
+                .is_some_and(|list| list.iter().all(|i| !matches!(i.op, 0x48 | 0x56 | 0x76)));
+            let label = match (&const_value, label_const) {
+                (Some(crate::value::Value::Str(name)), true) if !name.is_empty() => self.find_label_target(name),
+                _ => None,
+            };
             cmd.windows.push(CmdWindow {
                 rec: *rec,
                 payload: payload.to_vec(),
@@ -2114,14 +2201,21 @@ impl Vm {
                 lvalue_plan,
                 simple,
                 eval_fails,
+                label_const,
+                label,
+                int_expr: self.window_int_expr(simple),
             });
         }
         cmd.opcode = group.opcode;
         cmd.name.clear();
         cmd.name.push_str(name);
-        cmd.pc = st.pc;
+        cmd.pc = pc;
 
         cmd.varact_plan = (name == "VARACT").then(|| handlers::build_varact_plan(&cmd.param_names, &cmd.windows));
+        cmd.call_translated = self
+            .translation
+            .as_ref()
+            .is_some_and(|table| table.has_call(script_id, pc));
         if literal_applied > 0 || literal_missing > 0 {
             if let Some(table) = self.translation.as_mut() {
                 table.note_literal_rewrite(literal_applied, literal_missing);
@@ -2131,7 +2225,7 @@ impl Vm {
             self.report(diag::verbose(code::rt::SCRIPT_ERROR, Boundary::Script, error));
         }
         for (kind, declared, actual) in stale_windows {
-            let key = (st.script_id, st.pc, u16::from(kind));
+            let key = (script_id, pc, u16::from(kind));
             if self.window_payload_reported.insert(key) {
                 self.report(diag::verbose(
                     code::rt::WINDOW_LENGTH_STALE,
@@ -2140,7 +2234,7 @@ impl Vm {
                         "s{} pc={}: window argument {kind} has length={declared} smaller than the record's self-delimiting \
                          {actual} 字节;已按界定符补读(v555;汉化/重打包遗留元数据,\
                          见 DIV-RT-068)",
-                        st.script_id, st.pc
+                        script_id, pc
                     ),
                 ));
             }
@@ -2187,7 +2281,11 @@ impl Vm {
             .is_some_and(crate::tables::ScriptFile::is_v2)
     }
 
-    pub(crate) fn var_shape(&self, var: VarRef) -> Option<(crate::value::ElemType, Vec<usize>)> {
+    pub(crate) fn var_shape_into(
+        &self,
+        var: VarRef,
+        out: &mut smallvec::SmallVec<[usize; 8]>,
+    ) -> Option<crate::value::ElemType> {
         if var.id < self.sys_count {
             let d = self.sysvars().get(var.id)?;
             let ty = match d.value_type {
@@ -2195,13 +2293,42 @@ impl Vm {
                 3 => crate::value::ElemType::Str,
                 _ => crate::value::ElemType::Int,
             };
-            return Some((ty, d.dims.iter().map(|&x| x as usize).collect()));
+            out.clear();
+            out.extend(d.dims.iter().map(|&x| x as usize));
+            return Some(ty);
         }
-        if !var.space.is_legacy() {
-            return self.store.shape(var).map(|(ty, dims)| (ty, dims.to_vec()));
+        let target = if var.space.is_legacy() {
+            self.canonical_var(var)
+        } else {
+            var
+        };
+        let (ty, dims) = self.store.shape(target)?;
+        out.clear();
+        out.extend_from_slice(dims);
+        Some(ty)
+    }
+
+    pub(crate) fn var_type(&self, var: VarRef) -> Option<crate::value::ElemType> {
+        if var.id < self.sys_count {
+            let d = self.sysvars().get(var.id)?;
+            return Some(match d.value_type {
+                2 => crate::value::ElemType::Float,
+                3 => crate::value::ElemType::Str,
+                _ => crate::value::ElemType::Int,
+            });
         }
-        let canonical = self.canonical_var(var);
-        self.store.shape(canonical).map(|(ty, dims)| (ty, dims.to_vec()))
+        let target = if var.space.is_legacy() {
+            self.canonical_var(var)
+        } else {
+            var
+        };
+        self.store.shape(target).map(|(ty, _)| ty)
+    }
+
+    pub(crate) fn var_shape(&self, var: VarRef) -> Option<(crate::value::ElemType, Vec<usize>)> {
+        let mut out: smallvec::SmallVec<[usize; 8]> = smallvec::SmallVec::new();
+        let ty = self.var_shape_into(var, &mut out)?;
+        Some((ty, out.into_vec()))
     }
 
     fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
@@ -2228,6 +2355,11 @@ impl Vm {
         if let Some(value) = &w.const_value {
             return Ok(value.clone());
         }
+        if let Some(expr) = w.int_expr {
+            if let Some(value) = self.eval_int_expr(expr) {
+                return Ok(Value::Int(value));
+            }
+        }
         if let Some(simple) = w.simple {
             let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
@@ -2251,6 +2383,11 @@ impl Vm {
     pub(crate) fn eval_window_int(&mut self, st: &ExecState, w: &CmdWindow) -> Result<i64, Diag> {
         if let Some(value) = &w.const_value {
             return value.to_int_param();
+        }
+        if let Some(expr) = w.int_expr {
+            if let Some(value) = self.eval_int_expr(expr) {
+                return Ok(value);
+            }
         }
         if let Some(simple) = w.simple {
             let codec = self.script_codec;
@@ -2358,6 +2495,17 @@ impl Vm {
         self.tables
             .script(script_id)
             .and_then(|script| script.source_position(pc as usize))
+    }
+
+    pub fn active_script_ids(&self, out: &mut Vec<u32>) {
+        out.clear();
+        for node in self.scheduler.nodes() {
+            if !node.finished {
+                out.push(node.script_id);
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
     }
 
     #[must_use]
@@ -2635,19 +2783,85 @@ impl TaskExecutor for Vm {
     }
 
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String> {
+        self.step_burst(task, 1).1
+    }
+
+    fn step_burst(&mut self, task: &mut TaskNode, limit: usize) -> (usize, Result<StepOutcome, String>) {
         let cached = self.exec_slot.is_some() && self.exec_slot_seq == task.seq;
         if !cached {
             self.flush_exec_slot();
             let Some((id, st)) = self.exec.remove_entry(&task.id) else {
-                return Ok(StepOutcome::Finish);
+                return (1, Ok(StepOutcome::Finish));
             };
             self.exec_slot = Some((id, st));
             self.exec_slot_seq = task.seq;
         }
 
-        let (id, mut st) = self.exec_slot.take().expect("just filled");
-        let res = self.step_one(&mut st, task);
+        if self.cur_task_seq != task.seq {
+            self.cur_task_seq = task.seq;
+            self.cur_task.clear();
+            self.cur_task.push_str(&task.id);
+        }
 
+        let (id, mut st) = self.exec_slot.take().expect("just filled");
+        let fast_mode = !self.record_events && !self.prof_commands && self.other.is_none();
+        let mut ran = 0usize;
+        let mut last_site;
+
+        let res = loop {
+            last_site = (st.script_id, st.pc);
+            let step_res = if fast_mode {
+                self.step_one_fast(&mut st, task)
+            } else {
+                self.step_one(&mut st, task)
+            };
+            match step_res {
+                Ok(StepOutcome::Continue) => {
+                    ran += 1;
+                    if ran >= limit || !self.pending_effects.is_empty() {
+                        break Ok(StepOutcome::Continue);
+                    }
+                }
+                Ok(other) => {
+                    ran += 1;
+                    break Ok(other);
+                }
+                Err(e) => {
+                    self.cur_script = last_site.0;
+                    self.cur_pc = last_site.1;
+                    let (VmError::Fatal(d) | VmError::Diag(d)) = &e;
+                    let code = d.code.to_string();
+                    let detail = d.detail.clone();
+                    let recoverable = matches!(
+                        d.severity,
+                        yu_log::Severity::Unimplemented | yu_log::Severity::Recoverable
+                    );
+                    if matches!(d.severity, yu_log::Severity::Unimplemented) {
+                        let name = self.current_cmd().map(|cmd| cmd.name.clone()).unwrap_or_default();
+                        self.note_unimplemented(&name);
+                    }
+                    let positioned = self.locate(d.clone());
+                    self.events.push(VmEvent::Diag {
+                        frame: self.frame,
+                        code,
+                        detail,
+                    });
+                    self.emit_diag(positioned);
+                    if recoverable {
+                        ran += 1;
+                        if ran >= limit || !self.pending_effects.is_empty() {
+                            break Ok(StepOutcome::Continue);
+                        }
+                    } else {
+                        ran += 1;
+                        break Err(e.to_string());
+                    }
+                }
+            }
+        };
+
+        self.cur_script = last_site.0;
+        self.cur_pc = last_site.1;
         task.pc = st.pc;
         task.script_id = st.script_id;
 
@@ -2662,37 +2876,14 @@ impl TaskExecutor for Vm {
                         id: id.clone(),
                     });
                 }
-                Ok(out)
+                (ran, Ok(out))
             }
-            Err(e) => {
-                let (VmError::Fatal(d) | VmError::Diag(d)) = &e;
-                let code = d.code.to_string();
-                let detail = d.detail.clone();
-                let recoverable = matches!(
-                    d.severity,
-                    yu_log::Severity::Unimplemented | yu_log::Severity::Recoverable
-                );
-                if matches!(d.severity, yu_log::Severity::Unimplemented) {
-                    let name = self.current_cmd().map(|cmd| cmd.name.clone()).unwrap_or_default();
-                    self.note_unimplemented(&name);
-                }
-                let positioned = self.locate(d.clone());
-                self.events.push(VmEvent::Diag {
+            Err(msg) => {
+                self.events.push(VmEvent::TaskFinish {
                     frame: self.frame,
-                    code,
-                    detail,
+                    id: id.clone(),
                 });
-                self.emit_diag(positioned);
-                if recoverable {
-                    self.exec_slot = Some((id, st));
-                    Ok(StepOutcome::Continue)
-                } else {
-                    self.events.push(VmEvent::TaskFinish {
-                        frame: self.frame,
-                        id: id.clone(),
-                    });
-                    Err(e.to_string())
-                }
+                (ran, Err(msg))
             }
         }
     }
@@ -2745,33 +2936,63 @@ impl TaskExecutor for Vm {
 }
 
 impl Vm {
-    fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
-        let cmd = self.cached_cmd(st)?;
-
-        self.cur_script = st.script_id;
-        self.cur_pc = cmd.pc;
-        if self.cur_task_seq != task.seq {
-            self.cur_task_seq = task.seq;
-            self.cur_task.clear();
-            self.cur_task.push_str(&task.id);
+    #[inline]
+    fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
+        let script_id = st.script_id;
+        let pc = st.pc;
+        let entry = self.op_at(script_id, pc)?;
+        st.pc = pc.wrapping_add(1);
+        match self.run_op(st, script_id, pc, entry)? {
+            Some(outcome) => {
+                if let Some(hit) = self.command_hits.get_mut(usize::from(entry.opcode)) {
+                    *hit = hit.saturating_add(1);
+                }
+                Ok(outcome)
+            }
+            None => {
+                self.cur_script = script_id;
+                self.cur_pc = pc;
+                self.step_generic(st, task, (script_id, pc))
+            }
         }
+    }
+
+    fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
+        let site = (st.script_id, st.pc);
+        let entry = self.op_at(site.0, site.1)?;
+
+        self.cur_script = site.0;
+        self.cur_pc = site.1;
 
         st.pc = st.pc.wrapping_add(1);
 
         let rate = self.prof_sample;
         let sample = self.prof_commands && self.prof_calls % rate == 0;
         self.prof_calls = self.prof_calls.wrapping_add(1);
-        let opcode = cmd.opcode as usize;
+        let opcode = usize::from(entry.opcode);
         if self.prof_commands {
             if let Some(slot) = self.prof_hits.get_mut(opcode) {
                 *slot = slot.saturating_add(1);
             }
             if sample {
-                *self.prof_sites.entry((cmd.opcode, st.script_id, cmd.pc)).or_insert(0) += 1;
+                *self.prof_sites.entry((entry.opcode, site.0, site.1)).or_insert(0) += 1;
             }
         }
         let profile_started = sample.then(Instant::now);
-        let out = self.dispatch(st, task, &cmd);
+
+        let out = if self.record_events {
+            self.step_generic(st, task, site)
+        } else {
+            match self.run_op(st, site.0, site.1, entry)? {
+                Some(outcome) => {
+                    if let Some(hit) = self.command_hits.get_mut(opcode) {
+                        *hit = hit.saturating_add(1);
+                    }
+                    Ok(outcome)
+                }
+                None => self.step_generic(st, task, site),
+            }
+        };
 
         self.drain_other_read_diags();
         if let Some(started) = profile_started {
@@ -2783,28 +3004,69 @@ impl Vm {
         out
     }
 
-    fn cached_cmd(&mut self, st: &ExecState) -> Result<Rc<Cmd>, Diag> {
-        let script = st.script_id as usize;
-        let pc = st.pc as usize;
-        if script >= CMD_CACHE_SCRIPT_MAX || pc >= CMD_CACHE_PC_MAX {
-            let mut cmd = Cmd::default();
-            self.fill_cmd(st, &mut cmd)?;
-            return Ok(Rc::new(cmd));
+    fn step_generic(
+        &mut self,
+        st: &mut ExecState,
+        task: &mut TaskNode,
+        site: (u32, u32),
+    ) -> Result<StepOutcome, VmError> {
+        let owned = self.command(site.0, site.1)?;
+        let out = self.dispatch(st, task, &owned);
+        self.restore_cmd(site.0, site.1, owned);
+        out
+    }
+
+    fn op_at(&mut self, script_id: u32, pc: u32) -> Result<Op, Diag> {
+        let index = script_id as usize;
+        if self.compiled.get(index).is_none_or(Option::is_none) {
+            self.ensure_script(script_id)?;
         }
-        if self.cmd_cache.len() <= script {
-            self.cmd_cache.resize_with(script + 1, Vec::new);
+        let table = self.compiled[index].as_ref().expect("script compiled above");
+        match table.ops.get(pc as usize) {
+            Some(op) => Ok(*op),
+            None => Err(diag::fatal(
+                code::rt::SCRIPT_ERROR,
+                Boundary::Script,
+                format!(
+                    "s{script_id} pc={pc} out of range (script has {} groups)",
+                    table.ops.len()
+                ),
+            )),
         }
-        if self.cmd_cache[script].len() <= pc {
-            self.cmd_cache[script].resize_with(pc + 1, || None);
+    }
+
+    fn command(&mut self, script_id: u32, pc: u32) -> Result<Box<Cmd>, Diag> {
+        let index = script_id as usize;
+        if self.compiled.get(index).is_none_or(Option::is_none) {
+            self.ensure_script(script_id)?;
         }
-        if let Some(hit) = self.cmd_cache[script].get(pc).and_then(Option::as_ref) {
-            return Ok(Rc::clone(hit));
+        let table = self.compiled[index].as_mut().expect("script compiled above");
+        if let Some(cmd) = table.cmds.get_mut(pc as usize).and_then(Option::take) {
+            return Ok(cmd);
         }
-        let mut cmd = Cmd::default();
-        self.fill_cmd(st, &mut cmd)?;
-        let cmd = Rc::new(cmd);
-        self.cmd_cache[script][pc] = Some(Rc::clone(&cmd));
-        Ok(cmd)
+        if let Some(diag) = table.failed.get(&pc) {
+            return Err(diag.clone());
+        }
+        let mut cmd = Box::new(Cmd::default());
+        match self.fill_cmd(script_id, pc, &mut cmd) {
+            Ok(()) => Ok(cmd),
+            Err(diag) => {
+                if let Some(table) = self.compiled.get_mut(index).and_then(Option::as_mut) {
+                    table.failed.insert(pc, diag.clone());
+                }
+                Err(diag)
+            }
+        }
+    }
+
+    fn restore_cmd(&mut self, script_id: u32, pc: u32, cmd: Box<Cmd>) {
+        if let Some(Some(table)) = self.compiled.get_mut(script_id as usize) {
+            if let Some(slot) = table.cmds.get_mut(pc as usize) {
+                if slot.is_none() {
+                    *slot = Some(cmd);
+                }
+            }
+        }
     }
 }
 

@@ -9,7 +9,10 @@ impl Vm {
         }
         let label = self.label_from_window(st, cmd, 0)?;
 
-        let mut frame = GosubFrame::new(st.script_id, st.pc, st.base_a);
+        if st.frames.len() > GOSUB_MAX_CALLS {
+            return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
+        }
+        let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
         let mut arg_ord = 0u32;
         for w in cmd.windows.iter().skip(1) {
             if w.rec.length == 0 {
@@ -19,9 +22,13 @@ impl Vm {
             let idx = checked_param_index(n, cmd.opcode, w.rec.kind, self, "GOSUB")?;
             let value = self.eval_window(st, w)?;
 
-            let value = match self.translation.as_mut() {
-                Some(table) => table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value),
-                None => value,
+            let value = if cmd.call_translated {
+                match self.translation.as_mut() {
+                    Some(table) => table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value),
+                    None => value,
+                }
+            } else {
+                value
             };
             arg_ord += 1;
             frame.args[idx] = Some(ty.coerce(value));
@@ -45,9 +52,6 @@ impl Vm {
                 eprintln!("[sp] s{} pc{} -> {} args={:?}", st.script_id, cmd.pc, name, frame.args);
             }
         }
-        if st.frames.len() > GOSUB_MAX_CALLS {
-            return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
-        }
 
         frame.if_depth = st.if_stack.len();
         frame.loop_depth = st.loops.len();
@@ -63,8 +67,7 @@ impl Vm {
         if st.frames.len() <= 1 {
             return Ok(StepOutcome::Finish);
         }
-        let mut ret: [Option<Value>; 16] = Default::default();
-        let mut flags = [false; 16];
+        let mut rets: smallvec::SmallVec<[(usize, Value); 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
@@ -73,27 +76,26 @@ impl Vm {
             let (n, ty) = self.param_plan(cmd.opcode, w.rec.kind);
             let idx = checked_param_index(n, cmd.opcode, w.rec.kind, self, "RETURN")?;
             let value = self.eval_window(st, w)?;
-            ret[idx] = Some(ty.coerce(value));
-            flags[idx] = true;
+            rets.push((idx, ty.coerce(value)));
         }
         let frame = st.frames.pop().expect("frame count > 1");
+        let return_script = frame.return_script;
+        let return_pc = frame.return_pc;
+        let base_a = frame.base_a;
 
         st.if_stack.truncate(frame.if_depth);
         st.loops.truncate(frame.loop_depth);
 
         if let Some(caller) = st.frames.last_mut() {
-            caller.ret = ret;
-            caller.ret_flags = flags;
+            caller.clear_ret();
+            for (idx, value) in rets {
+                caller.ret[idx] = Some(value);
+                caller.ret_flags[idx] = true;
+            }
         }
+        st.recycle_frame(frame);
         let from_pc = cmd.pc;
-        self.jump_to(
-            st,
-            frame.return_script,
-            frame.return_pc,
-            frame.base_a,
-            JumpKind::Return,
-            from_pc,
-        )?;
+        self.jump_to(st, return_script, return_pc, base_a, JumpKind::Return, from_pc)?;
         Ok(StepOutcome::Continue)
     }
 
@@ -615,11 +617,10 @@ impl Vm {
             .get(index)
             .ok_or_else(|| windows_error(cmd, "missing the label window"))?;
 
-        let constant = w
-            .instrs
-            .as_deref()
-            .map(|instrs| instrs.iter().all(|i| !matches!(i.op, 0x48 | 0x56 | 0x76)))
-            .unwrap_or(false);
+        if let Some(target) = w.label {
+            return Ok(Some(target));
+        }
+        let constant = w.label_const;
         let site = (st.script_id, cmd.pc);
         if constant {
             if let Some(hit) = self.label_cache.get(&site) {

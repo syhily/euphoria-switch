@@ -50,9 +50,13 @@ impl Vm {
                 ty.coerce(self.eval_window(st, w)?)
             };
 
-            let value = match self.translation.as_mut() {
-                Some(table) => table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value),
-                None => value,
+            let value = if cmd.call_translated {
+                match self.translation.as_mut() {
+                    Some(table) => table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value),
+                    None => value,
+                }
+            } else {
+                value
             };
             arg_ord += 1;
             match ty {

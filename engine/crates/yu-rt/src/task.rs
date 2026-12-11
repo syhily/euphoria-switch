@@ -167,6 +167,11 @@ pub trait TaskExecutor {
 
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String>;
 
+    fn step_burst(&mut self, task: &mut TaskNode, limit: usize) -> (usize, Result<StepOutcome, String>) {
+        let _ = limit;
+        (1, self.step_command(task))
+    }
+
     fn sync_task_view(&mut self, _view: Vec<TaskView>) {}
 
     fn drain_effects(&mut self) -> Vec<Effect> {
@@ -484,7 +489,8 @@ fn pump_node(
                 index
             }
         };
-        let out = exec.step_command(&mut nodes[cur]);
+        let budget = cap.map_or(usize::MAX, |c| c.saturating_sub(pumped));
+        let (ran, out) = exec.step_burst(&mut nodes[cur], budget);
         let mut chain_changed = false;
         for effect in exec.drain_effects() {
             match effect {
@@ -540,6 +546,7 @@ fn pump_node(
             ctx.view_dirty = false;
         }
         if finished {
+            pumped += ran.saturating_sub(1);
             break;
         }
 
@@ -552,16 +559,16 @@ fn pump_node(
         };
         match out {
             Ok(StepOutcome::Continue) => {
+                pumped += ran;
                 if chain_changed && nodes.iter().position(|n| n.seq == seq).is_none() {
                     break;
                 }
-                pumped += 1;
             }
             Ok(StepOutcome::Yield | StepOutcome::TextYield) => {
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
-                pumped += 1;
+                pumped += ran;
                 nodes[cur].steps += 1;
                 if matches!(out, Ok(StepOutcome::TextYield)) {
                     nodes[cur].text_rest = true;
@@ -572,7 +579,7 @@ fn pump_node(
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
-                pumped += 1;
+                pumped += ran;
                 nodes[cur].finished = true;
                 nodes[cur].steps += 1;
 
@@ -584,7 +591,7 @@ fn pump_node(
                     break;
                 };
 
-                pumped += 1;
+                pumped += ran;
                 nodes[cur].finished = true;
                 nodes[cur].steps += 1;
                 ctx.program_exit = Some(ProgramExit { restart });
@@ -595,6 +602,7 @@ fn pump_node(
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
+                pumped += ran.saturating_sub(1);
 
                 let (id, script_id, pc, main) = (
                     nodes[cur].id.clone(),

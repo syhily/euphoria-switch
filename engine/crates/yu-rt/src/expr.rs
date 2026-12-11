@@ -707,7 +707,7 @@ fn binary_int(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     })
 }
 
-fn binary(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+pub(crate) fn binary(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     match op {
         0x21 => Ok(Value::Int(lhs.ne(rhs)? as i64)),
         0x25 => lhs.rem(rhs),
