@@ -3498,10 +3498,13 @@ impl GfxState {
             }
         }
 
-        let copy_rect = self
-            .nodes
-            .get(&parsed.path)
-            .and_then(|n| n.layer.display_rect.map(|id| self.snapshot_display_size(id)));
+        let copy_rect = if params.iter().any(|(name, _, _)| &**name == "SX" || &**name == "SY") {
+            self.nodes
+                .get(&parsed.path)
+                .and_then(|n| n.layer.display_rect.map(|id| self.snapshot_display_size(id)))
+        } else {
+            None
+        };
         let (diags, order_changed) = {
             let node = self.nodes.get_mut(&parsed.path).expect("layer just ensured");
             let prev = (node.layer.alpha, node.layer.z);
@@ -6158,6 +6161,15 @@ impl GfxState {
         self.snapshot_regions.retain(|id, _| live.contains(id));
     }
 
+    fn child_order(&self, node: &Node) -> std::rc::Rc<[LayerId]> {
+        if let Some(hit) = node.order.borrow().as_ref() {
+            return std::rc::Rc::clone(hit);
+        }
+        let sorted = self.build_order(&node.children);
+        *node.order.borrow_mut() = Some(std::rc::Rc::clone(&sorted));
+        sorted
+    }
+
     fn sorted_children(&self, parent: Option<&LayerId>, cache: &mut ProbeCache) -> std::rc::Rc<[LayerId]> {
         let key = parent.cloned();
         if let Some(hit) = cache.sorted.get(&key) {
@@ -6285,7 +6297,7 @@ impl GfxState {
             if node.children.is_empty() {
                 continue;
             }
-            for child in self.sorted_children(Some(&id), cache).iter().rev() {
+            for child in self.child_order(node).iter().rev() {
                 stack.push((child.clone(), false));
             }
         }
@@ -6373,12 +6385,15 @@ impl GfxState {
         produced: &rustc_hash::FxHashSet<LayerId>,
         cache: &mut ProbeCache,
     ) {
-        for child in self.sorted_children(Some(parent), cache).iter() {
+        let Some(node) = self.nodes.get(parent) else {
+            return;
+        };
+        for child in self.child_order(node).iter() {
             self.emit_node_ops(child, out, emitted, produced, cache);
         }
     }
 
-    fn collect_composited(&self, roots: &[LayerId], cache: &mut ProbeCache) -> rustc_hash::FxHashSet<LayerId> {
+    fn collect_composited(&self, roots: &[LayerId], _cache: &mut ProbeCache) -> rustc_hash::FxHashSet<LayerId> {
         let mut out = rustc_hash::FxHashSet::default();
         let mut stack: Vec<(LayerId, bool)> = roots.iter().cloned().map(|id| (id, true)).collect();
         while let Some((id, is_root)) = stack.pop() {
@@ -6391,7 +6406,7 @@ impl GfxState {
                 node.layer.visible && node.layer.alpha > 0
             };
             if !node.children.is_empty() {
-                for child in self.sorted_children(Some(&id), cache).iter() {
+                for child in self.child_order(node).iter() {
                     stack.push((child.clone(), false));
                 }
             }
@@ -6493,7 +6508,7 @@ impl GfxState {
                         continue;
                     };
                     stack.push(Frame::Emit(id.clone()));
-                    for child in self.sorted_children(Some(&id), cache).iter().rev() {
+                    for child in self.child_order(node).iter().rev() {
                         if self.nodes.get(child).is_some_and(|n| n.layer.is_group()) {
                             stack.push(Frame::Group(child.clone()));
                         } else {
