@@ -12,13 +12,10 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
     let library = out.join("libyu_sdl_shim.a");
-    let cc = env::var("CC")
-        .unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc".into());
-    let ar = env::var("AR")
-        .unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar".into());
-    let pkg_config = env::var("PKG_CONFIG").unwrap_or_else(|_| {
-        "/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config".into()
-    });
+    let cc = env::var("CC").unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc".into());
+    let ar = env::var("AR").unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar".into());
+    let pkg_config = env::var("PKG_CONFIG")
+        .unwrap_or_else(|_| "/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config".into());
     let cflags = Command::new(&pkg_config)
         .args(["--cflags", "sdl2"])
         .output()

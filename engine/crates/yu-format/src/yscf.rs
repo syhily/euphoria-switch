@@ -4,26 +4,20 @@ use yu_log::{Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YscfLayout {
-   
     New,
-   
+
     Old,
-   
+
     V292,
-   
+
     V263,
-   
+
     V255,
-   
-   
-   
-   
-   
+
     V500,
 }
 
 impl YscfLayout {
-   
     const ALL: [YscfLayout; 6] = [
         YscfLayout::New,
         YscfLayout::Old,
@@ -58,10 +52,6 @@ impl YscfLayout {
         self.title_len_off() + 2
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn has_image_ext_order(self) -> bool {
         !matches!(self, YscfLayout::V255)
@@ -81,44 +71,34 @@ impl YscfLayout {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Yscf {
-   
     pub version: u32,
-   
+
     pub layout: YscfLayout,
-   
+
     pub width: u32,
-   
+
     pub height: u32,
-   
+
     pub flag_18: u32,
-   
+
     pub image_ext_order: [u8; 8],
-   
+
     pub sound_ext_order: [u8; 4],
-   
+
     pub flag_28: u32,
-   
+
     pub switches: [u8; 8],
-   
-   
-   
-   
-   
-   
+
     pub file_priority_raw: [u32; 7],
-   
+
     pub unknown_34: [u8; 0x14],
-   
+
     pub unknown_48: u32,
-   
+
     pub title: Vec<u8>,
 }
 
 impl Yscf {
-   
-   
-   
-   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSCF")?;
         let mut accepted: Vec<Yscf> = Vec::new();
@@ -153,12 +133,7 @@ impl Yscf {
     }
 }
 
-fn parse_with_layout(
-    buf: &[u8],
-    origin: &[u8],
-    version: u32,
-    layout: YscfLayout,
-) -> Result<Yscf, Diag> {
+fn parse_with_layout(buf: &[u8], origin: &[u8], version: u32, layout: YscfLayout) -> Result<Yscf, Diag> {
     let title_len_off = layout.title_len_off();
     let title_off = layout.title_off();
     if buf.len() < title_off {
@@ -167,7 +142,6 @@ fn parse_with_layout(
     let width = u32_at(buf, layout.width_off());
     let height = u32_at(buf, layout.height_off());
     let flag_28 = match layout {
-       
         YscfLayout::V255 => 0,
         _ => u32_at(buf, 0x28),
     };
@@ -181,8 +155,7 @@ fn parse_with_layout(
             Ok(())
         }
     };
-   
-   
+
     if width != 0 || height != 0 {
         let bad_width = width.wrapping_sub(0x80) > 0x1F80;
         let bad_height = height.wrapping_sub(0x10) > 0x1FF0;
@@ -197,11 +170,7 @@ fn parse_with_layout(
             format!("screen height {height:#x} outside 0x10..=0x2000 (unsigned engine check)"),
         )?;
     }
-    check(
-        flag_28 > 1,
-        0x28,
-        format!("switch +0x28 = {flag_28}; only 0/1 allowed"),
-    )?;
+    check(flag_28 > 1, 0x28, format!("switch +0x28 = {flag_28}; only 0/1 allowed"))?;
     check(
         title_len > 0x80,
         title_len_off as u64,
@@ -263,10 +232,7 @@ fn parse_with_layout(
     };
 
     let (image_ext_order, sound_ext_order) = if layout.has_image_ext_order() {
-        (
-            buf[0x1C..0x24].try_into().unwrap(),
-            buf[0x24..0x28].try_into().unwrap(),
-        )
+        (buf[0x1C..0x24].try_into().unwrap(), buf[0x24..0x28].try_into().unwrap())
     } else {
         ([0u8; 8], [0u8; 4])
     };
@@ -342,7 +308,6 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-   
     #[test]
     fn v500_layout_uses_0x58_caption() {
         let title = b"SampleTitle";
@@ -356,7 +321,6 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-   
     #[test]
     fn v255_layout_uses_0x30_caption() {
         let title = b"ERIS Ver0.55";
@@ -376,7 +340,6 @@ mod tests {
         assert!(!cfg.layout.has_image_ext_order());
     }
 
-   
     #[test]
     fn v292_layout_reads_engine_fields() {
         let title = b"ERIS Ver0.92";
@@ -400,7 +363,6 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-   
     #[test]
     fn v263_layout_uses_0x3c_caption() {
         let title = b"TestGame";
@@ -423,16 +385,13 @@ mod tests {
         assert_eq!(cfg.title, title);
     }
 
-   
-   
-   
     #[test]
     fn multiple_closing_layouts_are_rejected() {
         let mut buf = vec![0u8; 0x42];
         buf[..4].copy_from_slice(b"YSCF");
         buf[0x14..0x18].copy_from_slice(&800u32.to_le_bytes());
         buf[0x18..0x1C].copy_from_slice(&600u32.to_le_bytes());
-       
+
         let error = Yscf::parse(&buf, b"ambiguous").unwrap_err();
         assert_eq!(error.code, code::YSCF_FIELD);
         assert!(error.detail.contains("multiple layouts"), "{}", error.detail);

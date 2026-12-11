@@ -4,22 +4,12 @@ pub const DEFAULT_BASE: &[u8] = b"W0";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedPath {
-   
     pub path: LayerId,
-   
+
     pub is_dir: bool,
 }
 
 pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPath {
-   
-   
-   
-   
-   
-   
-   
-   
-   
     if idno.is_none()
         && !trailing_slash
         && !id.is_empty()
@@ -47,7 +37,7 @@ pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPa
 pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
     let mut is_dir = trailing_slash;
     let mut rest = bytes;
-   
+
     while rest.last() == Some(&b'/') {
         is_dir = true;
         rest = &rest[..rest.len() - 1];
@@ -148,8 +138,6 @@ mod tests {
 
     #[test]
     fn empty_id_normalizes_to_w0_path() {
-       
-       
         assert_eq!(n(""), ":/W0");
     }
 
@@ -178,11 +166,10 @@ mod tests {
 
     #[test]
     fn idno_is_dot_decimal_suffix() {
-       
         let p = normalize(b"bg/title", Some(2), false);
         assert_eq!(p.path.display(), ":/W0/bg/title.2");
         assert!(!p.is_dir);
-       
+
         let p = normalize(b"id", Some(-1), false);
         assert_eq!(p.path.display(), ":/W0/id.-1");
     }

@@ -24,7 +24,6 @@ mod tests {
     #[test]
     fn local_now_reads_system_clock() {
         let Some(now) = super::local_now() else {
-           
             #[cfg(all(windows, not(target_arch = "wasm32")))]
             panic!("Windows must be able to read the system local time (save timestamps depend on it)");
             #[cfg(not(all(windows, not(target_arch = "wasm32"))))]

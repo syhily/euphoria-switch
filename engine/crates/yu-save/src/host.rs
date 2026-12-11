@@ -21,24 +21,15 @@ impl SaveHost {
         }
     }
 
-   
     pub fn state(&self) -> Arc<Mutex<SaveState>> {
         Arc::clone(&self.state)
     }
 
-   
-   
     pub fn apply_event(&self, ev: &VmEvent) {
-       
-       
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         state.apply_event(ev, &self.yscm);
     }
 
-   
     pub fn apply_events<'a>(&self, events: impl IntoIterator<Item = &'a VmEvent>) {
         for ev in events {
             self.apply_event(ev);
@@ -46,9 +37,7 @@ impl SaveHost {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, SaveState> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -61,13 +50,7 @@ impl yu_rt::event::SaveHost for SaveHost {
         self.lock().reserve(dno, var, snap)
     }
 
-    fn reserve_group(
-        &mut self,
-        dno: u32,
-        ty: ElemType,
-        group: u8,
-        vars: &[(u16, VarSnapshot)],
-    ) -> Result<(), Diag> {
+    fn reserve_group(&mut self, dno: u32, ty: ElemType, group: u8, vars: &[(u16, VarSnapshot)]) -> Result<(), Diag> {
         self.lock().reserve_group(dno, ty, group, vars)
     }
 
@@ -103,27 +86,15 @@ impl yu_rt::event::SaveHost for SaveHost {
         self.lock().load_block_mem(slot, dno)
     }
 
-    fn load_image_mem(
-        &mut self,
-        slot: u32,
-        dno: u32,
-    ) -> Result<yu_rt::event::CapturedImage, Diag> {
+    fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<yu_rt::event::CapturedImage, Diag> {
         self.lock().load_image_mem(slot, dno)
     }
 
-    fn reserve_image(
-        &mut self,
-        dno: u32,
-        image: &yu_rt::event::CapturedImage,
-    ) -> Result<(), Diag> {
+    fn reserve_image(&mut self, dno: u32, image: &yu_rt::event::CapturedImage) -> Result<(), Diag> {
         self.lock().reserve_image(dno, image)
     }
 
-    fn load_image(
-        &mut self,
-        file: &str,
-        dno: u32,
-    ) -> Result<yu_rt::event::CapturedImage, Diag> {
+    fn load_image(&mut self, file: &str, dno: u32) -> Result<yu_rt::event::CapturedImage, Diag> {
         self.lock().load_image(file, dno)
     }
 }

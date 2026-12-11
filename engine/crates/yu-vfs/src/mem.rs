@@ -21,22 +21,16 @@ impl MemSource {
         self.codec
     }
 
-   
     pub fn insert(&mut self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
         let key = LookupKey::new(raw_path, self.codec)?;
         if key.is_root() {
-            return Err(crate::collision(
-                &key,
-                "mem",
-                "cannot insert a file at the mount root",
-            ));
+            return Err(crate::collision(&key, "mem", "cannot insert a file at the mount root"));
         }
         self.tree.insert_file(&key, bytes.len() as u64)?;
         self.files.insert(key, bytes);
         Ok(())
     }
 
-   
     pub fn insert_dir(&mut self, raw_path: &[u8]) -> Result<(), Diag> {
         let key = LookupKey::new(raw_path, self.codec)?;
         self.tree.insert_dir(&key)
@@ -57,7 +51,8 @@ impl DataSource for MemSource {
             .get(path)
             .cloned()
             .ok_or_else(|| missing(path, self.source_name()))
-    }    fn exists(&self, path: &LookupKey) -> bool {
+    }
+    fn exists(&self, path: &LookupKey) -> bool {
         self.files.contains_key(path)
     }
 
@@ -88,21 +83,13 @@ impl SharedMem {
         }
     }
 
-   
     pub fn insert(&self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
-        let mut inner = self
-            .inner
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut inner = self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.insert(raw_path, bytes)
     }
 
-   
     pub fn len(&self) -> usize {
-        self.inner
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .len()
+        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).len()
     }
 
     pub fn is_empty(&self) -> bool {

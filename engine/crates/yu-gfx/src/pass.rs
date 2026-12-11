@@ -4,11 +4,10 @@ use crate::op::Op;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PassTarget {
-   
     Screen,
-   
+
     Offscreen(LayerId),
-   
+
     Texture(LayerId),
 }
 
@@ -26,7 +25,7 @@ impl PassTarget {
 pub struct Pass {
     pub target: PassTarget,
     pub ops: Vec<Op>,
-   
+
     pub clear: Option<Clear>,
 }
 

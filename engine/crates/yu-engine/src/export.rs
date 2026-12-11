@@ -17,30 +17,20 @@ const AUTO_SAMPLE_SCRIPTS: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextCodecChoice {
-   
     Auto,
-   
+
     Fixed(yu_format::Codec),
 }
 
 impl TextCodecChoice {
-   
-   
-   
-   
-   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "auto" => Ok(Self::Auto),
             "cp932" | "sjis" | "shift_jis" | "" => Ok(Self::Fixed(yu_format::Codec::Cp932)),
             "gbk" | "cp936" => Ok(Self::Fixed(yu_format::Codec::Gbk)),
             "big5" | "cp950" => Ok(Self::Fixed(yu_format::Codec::Big5)),
-            "cp949" | "uhc" | "euc-kr" | "euckr" | "kr" => {
-                Ok(Self::Fixed(yu_format::Codec::Cp949))
-            }
-            "cp1252" | "windows-1252" | "win1252" => {
-                Ok(Self::Fixed(yu_format::Codec::Cp1252))
-            }
+            "cp949" | "uhc" | "euc-kr" | "euckr" | "kr" => Ok(Self::Fixed(yu_format::Codec::Cp949)),
+            "cp1252" | "windows-1252" | "win1252" => Ok(Self::Fixed(yu_format::Codec::Cp1252)),
             "utf8" | "utf-8" => Ok(Self::Fixed(yu_format::Codec::Utf8)),
             other => Err(format!(
                 "text-codec accepts only auto|cp932|gbk|big5|cp949|cp1252|utf8, got `{other}`"
@@ -51,15 +41,13 @@ impl TextCodecChoice {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExportFormat {
-   
     #[default]
     Csv,
-   
+
     TranslateJson,
 }
 
 impl ExportFormat {
-   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "csv" | "" => Ok(Self::Csv),
@@ -72,15 +60,15 @@ impl ExportFormat {
 #[derive(Clone, Debug)]
 pub struct ExportOptions {
     pub text_codec: TextCodecChoice,
-   
+
     pub script_key: Option<[u8; 4]>,
-   
+
     pub include_literals: bool,
-   
+
     pub format: ExportFormat,
-   
+
     pub runtime_characters: bool,
-   
+
     pub runtime_ticks: u32,
 }
 
@@ -102,7 +90,7 @@ pub struct ExportReport {
     pub text_codec: yu_format::Codec,
     pub text_codec_source: String,
     pub text_codec_scores: Option<(f64, f64)>,
-   
+
     pub text_tunnel: bool,
     pub script_key_hex: String,
     pub script_key_source: String,
@@ -114,9 +102,9 @@ pub struct ExportReport {
     pub scenario_units: u64,
     pub character_variants: u32,
     pub characters: u64,
-   
+
     pub choices: u64,
-   
+
     pub runtime_character_slots: u32,
     pub runtime_character_values: u64,
     pub skipped: Vec<String>,
@@ -149,11 +137,7 @@ impl Default for ExportReport {
     }
 }
 
-pub fn export_project(
-    project: &Project,
-    out: &Path,
-    options: &ExportOptions,
-) -> Result<ExportReport, Failure> {
+pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) -> Result<ExportReport, Failure> {
     std::fs::create_dir_all(out)
         .map_err(|e| Failure::runtime(format!("failed to create the output directory {}: {e}", out.display())))?;
 
@@ -162,8 +146,8 @@ pub fn export_project(
     let origin = b"yu-cli export";
 
     let ysc = read_required(source.as_ref(), "ysbin/ysc.ybn", origin)?;
-    let table = yscm::CommandTable::parse(&ysc, origin)
-        .map_err(|e| Failure::runtime(format!("ysc.ybn parse failed: {e}")))?;
+    let table =
+        yscm::CommandTable::parse(&ysc, origin).map_err(|e| Failure::runtime(format!("ysc.ybn parse failed: {e}")))?;
     let list_bytes = read_required(source.as_ref(), "ysbin/yst_list.ybn", origin)?;
     let list = ystl::ScriptList::parse(&list_bytes, origin)
         .map_err(|e| Failure::runtime(format!("yst_list.ybn parse failed: {e}")))?;
@@ -175,21 +159,12 @@ pub fn export_project(
         ..ExportReport::default()
     };
 
-   
-    let (codec, source_label, scores) = resolve_text_codec(
-        source.as_ref(),
-        &scripts,
-        &table,
-        &key.bytes,
-        options,
-        &mut report,
-    )?;
+    let (codec, source_label, scores) =
+        resolve_text_codec(source.as_ref(), &scripts, &table, &key.bytes, options, &mut report)?;
     report.text_codec = codec;
     report.text_codec_source = source_label;
     report.text_codec_scores = scores;
 
-   
-   
     let tunnel = if codec == yu_format::Codec::Cp932 {
         crate::patch::load_tunnel(project)?
     } else {
@@ -198,7 +173,6 @@ pub fn export_project(
     report.text_tunnel = tunnel.is_some();
     let tunnel = tunnel.as_ref();
 
-   
     let mut text_rows: Vec<[String; 7]> = Vec::new();
     let mut literal_rows: Vec<[String; 9]> = Vec::new();
     let mut choice_rows: Vec<[String; 5]> = Vec::new();
@@ -237,13 +211,7 @@ pub fn export_project(
         };
         let entry = list.entries.iter().find(|e| e.index == *sid);
         let source_path: String = entry
-            .map(|e| {
-                yu_format::Codec::Cp932
-                    .decode_lossy(&e.name)
-                    .0
-                    .into_iter()
-                    .collect()
-            })
+            .map(|e| yu_format::Codec::Cp932.decode_lossy(&e.name).0.into_iter().collect())
             .unwrap_or_default();
         report.scripts += 1;
 
@@ -263,7 +231,7 @@ pub fn export_project(
                     .push(format!("s{sid} pc{pc}: WORD missing its argument window; skipped"));
                 continue;
             };
-           
+
             if u32::from_le_bytes(window.bytes[4..8].try_into().unwrap()) == 0 {
                 continue;
             }
@@ -305,14 +273,7 @@ pub fn export_project(
 
         if options.format == ExportFormat::TranslateJson {
             for (pc, group) in script.groups.iter().enumerate() {
-                let rows = extract_choice_rows(
-                    group,
-                    pc,
-                    &segs.args_data,
-                    codec,
-                    tunnel,
-                    *sid,
-                );
+                let rows = extract_choice_rows(group, pc, &segs.args_data, codec, tunnel, *sid);
                 report.choices += rows.len() as u64;
                 choice_rows.extend(rows);
             }
@@ -320,8 +281,6 @@ pub fn export_project(
 
         if options.include_literals {
             for (pc, group) in script.groups.iter().enumerate() {
-               
-               
                 let context = if group.command.as_ref() == "GOSUB" {
                     group_literal_bytes(group, &segs.args_data, codec)
                         .first()
@@ -356,15 +315,7 @@ pub fn export_project(
     if options.format == ExportFormat::Csv {
         write_csv(
             &out.join("text.csv"),
-            &[
-                "script_id",
-                "script_path",
-                "pc",
-                "unit",
-                "line",
-                "codec",
-                "text",
-            ],
+            &["script_id", "script_path", "pc", "unit", "line", "codec", "text"],
             &text_rows,
         )?;
         if options.include_literals {
@@ -386,9 +337,6 @@ pub fn export_project(
         }
     }
 
-   
-   
-   
     let skip_prefix = output_rel_prefix(project, out);
     let scenario_rows = export_scenarios(
         source.as_ref(),
@@ -400,7 +348,6 @@ pub fn export_project(
         &mut report,
     )?;
 
-   
     let character_rows = export_characters(
         source.as_ref(),
         &scripts,
@@ -423,13 +370,12 @@ pub fn export_project(
             out,
             &mut report,
         ) {
-            report
-                .warnings
-                .push(format!("runtime-characters: {e} (the static character table was still exported)"));
+            report.warnings.push(format!(
+                "runtime-characters: {e} (the static character table was still exported)"
+            ));
         }
     }
 
-   
     if options.format == ExportFormat::TranslateJson {
         write_translate_json(
             project,
@@ -467,8 +413,8 @@ fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>,
 }
 
 fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
-    let key = LookupKey::new(b"ysbin", CODEC)
-        .map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
+    let key =
+        LookupKey::new(b"ysbin", CODEC).map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
     let entries = source
         .list(&key)
         .map_err(|e| Failure::runtime(format!("failed to list ysbin: {e}")))?;
@@ -479,10 +425,7 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
         }
         let name = yu_format::Codec::Cp932.decode_lossy(&entry.name).0;
         let name: String = name.into_iter().collect();
-        let Some(digits) = name
-            .strip_prefix("yst")
-            .and_then(|rest| rest.strip_suffix(".ybn"))
-        else {
+        let Some(digits) = name.strip_prefix("yst").and_then(|rest| rest.strip_suffix(".ybn")) else {
             continue;
         };
         if digits.len() == 5 && digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -513,7 +456,6 @@ fn resolve_text_codec(
     let mut samples: Vec<Vec<u8>> = Vec::new();
     let mut bytes = 0usize;
 
-   
     for sid in scripts.iter().take(AUTO_SAMPLE_SCRIPTS) {
         let name = format!("ysbin/yst{sid:05}.ybn");
         let Ok(Some(data)) = read_optional(source, &name) else {
@@ -546,7 +488,6 @@ fn resolve_text_codec(
         }
     }
 
-   
     if !samples_have_text(&samples) {
         for sample in scenario_text_samples(source)? {
             bytes += sample.len();
@@ -557,8 +498,6 @@ fn resolve_text_codec(
         }
     }
 
-   
-   
     if !samples_have_text(&samples) {
         'scripts: for sid in scripts.iter().take(128) {
             let name = format!("ysbin/yst{sid:05}.ybn");
@@ -568,14 +507,11 @@ fn resolve_text_codec(
             let Ok(segs) = ystb::Segments::decrypt(&data, key, origin) else {
                 continue;
             };
-            let Ok(script) = ystb::decode(&segs, *sid, table, yu_format::Codec::Cp932, origin)
-            else {
+            let Ok(script) = ystb::decode(&segs, *sid, table, yu_format::Codec::Cp932, origin) else {
                 continue;
             };
             for group in &script.groups {
-                for (_, _, literal) in
-                    group_literal_bytes(group, &segs.args_data, yu_format::Codec::Cp932)
-                {
+                for (_, _, literal) in group_literal_bytes(group, &segs.args_data, yu_format::Codec::Cp932) {
                     if looks_binary(literal) || !is_text_sample(literal) {
                         continue;
                     }
@@ -598,14 +534,9 @@ fn resolve_text_codec(
     let refs: Vec<&[u8]> = samples.iter().map(Vec::as_slice).collect();
     let detection = auto::detect(&refs);
     let mut codec = detection.codec;
-   
-   
-   
+
     let kana_ratio = detection.cp932.kana as f64 / detection.cp932.total_bytes.max(1) as f64;
-    if codec != yu_format::Codec::Cp932
-        && codec != yu_format::Codec::Utf8
-        && kana_ratio >= 0.10
-    {
+    if codec != yu_format::Codec::Cp932 && codec != yu_format::Codec::Utf8 && kana_ratio >= 0.10 {
         codec = yu_format::Codec::Cp932;
     }
     Ok((
@@ -621,9 +552,7 @@ fn is_text_sample(bytes: &[u8]) -> bool {
 }
 
 fn samples_have_text(samples: &[Vec<u8>]) -> bool {
-    samples
-        .iter()
-        .any(|sample| sample.iter().any(|b| *b >= 0x80))
+    samples.iter().any(|sample| sample.iter().any(|b| *b >= 0x80))
 }
 
 fn trim_ascii(bytes: &[u8]) -> &[u8] {
@@ -763,7 +692,7 @@ fn text_literal_ok(text: &str, invalid: usize) -> bool {
     if invalid > 0 || text.is_empty() || text.starts_with("es.") {
         return false;
     }
-   
+
     if text.len() == 1 && text.is_ascii() && !text.chars().next().unwrap().is_ascii_alphanumeric() {
         return false;
     }
@@ -773,11 +702,11 @@ fn text_literal_ok(text: &str, invalid: usize) -> bool {
     {
         return false;
     }
-   
+
     if text.contains('\u{5C}') || text.contains('/') {
         return false;
     }
-   
+
     if text.contains('.')
         && text
             .chars()
@@ -810,7 +739,7 @@ fn export_scenarios(
     let scenario_dir = out.join("scenario");
     for (dir_name, dir_bytes) in scenario_dirs {
         let (variant, variant_codec) = scenario_variant(&dir_name, fallback_codec);
-       
+
         let file_tunnel = if variant_codec == yu_format::Codec::Cp932 {
             tunnel
         } else {
@@ -819,8 +748,8 @@ fn export_scenarios(
         let mut files = Vec::new();
         walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (rel_path, name_bytes) in files {
-            let key = LookupKey::new(&name_bytes, CODEC)
-                .map_err(|e| Failure::runtime(format!("invalid script key: {e}")))?;
+            let key =
+                LookupKey::new(&name_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid script key: {e}")))?;
             let bytes = match source.open(&key) {
                 Ok(bytes) => bytes,
                 Err(diag) => {
@@ -830,13 +759,8 @@ fn export_scenarios(
             };
             report.scenario_files += 1;
             let mut file_rows = 0usize;
-            let file_lines = extract_scenario_lines(
-                &bytes,
-                variant_codec,
-                file_tunnel,
-                &rel_path,
-                &mut report.warnings,
-            );
+            let file_lines =
+                extract_scenario_lines(&bytes, variant_codec, file_tunnel, &rel_path, &mut report.warnings);
             let mut decoded = String::new();
             for (line_no, seq, scene, label, kind, macro_name, text) in &file_lines {
                 rows.push([
@@ -855,10 +779,8 @@ fn export_scenarios(
                 file_rows += 1;
             }
             if file_rows > 0 && format == ExportFormat::Csv {
-               
                 let (file_text, invalid) = decode_text(variant_codec, file_tunnel, &bytes);
-               
-               
+
                 if invalid > 0 {
                     report.warnings.push(format!(
                         "{rel_path}: {} bytes failed to decode under {} (the human-readable copy contains U+FFFD; the CSV keeps dialogue lines only)",
@@ -867,13 +789,10 @@ fn export_scenarios(
                     ));
                 }
                 decoded.push_str(&file_text);
-                let dest = scenario_dir
-                    .join(&variant)
-                    .join(sanitized_rel_path(&rel_path));
+                let dest = scenario_dir.join(&variant).join(sanitized_rel_path(&rel_path));
                 if let Some(parent) = dest.parent() {
-                    std::fs::create_dir_all(parent).map_err(|e| {
-                        Failure::runtime(format!("failed to create {}: {e}", parent.display()))
-                    })?;
+                    std::fs::create_dir_all(parent)
+                        .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", parent.display())))?;
                 }
                 write_text(&dest, &decoded)?;
             }
@@ -883,8 +802,7 @@ fn export_scenarios(
         write_csv(
             &out.join("scenario.csv"),
             &[
-                "variant", "file", "line", "seq", "kind", "macro", "scene", "label", "codec",
-                "text",
+                "variant", "file", "line", "seq", "kind", "macro", "scene", "label", "codec", "text",
             ],
             &rows,
         )?;
@@ -898,7 +816,6 @@ fn is_scenario_dir(name: &str) -> bool {
 }
 
 fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
-   
     let leaf = dir.rsplit('/').next().unwrap_or(dir);
     let lower = leaf.to_ascii_lowercase();
     if lower == "scenario" {
@@ -943,8 +860,7 @@ pub(crate) fn find_scenario_dirs(
     let key = if dir_bytes.is_empty() {
         LookupKey::root()
     } else {
-        LookupKey::new(dir_bytes, CODEC)
-            .map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?
+        LookupKey::new(dir_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?
     };
     let entries = match source.list(&key) {
         Ok(entries) => entries,
@@ -967,14 +883,12 @@ pub(crate) fn find_scenario_dirs(
             format!("{display}/{name}")
         };
         if let Some(skip) = skip_prefix {
-            let inside = child.starts_with(skip)
-                && (child.len() == skip.len() || child.get(skip.len()) == Some(&b'/'));
+            let inside = child.starts_with(skip) && (child.len() == skip.len() || child.get(skip.len()) == Some(&b'/'));
             if inside {
                 continue;
             }
         }
-       
-       
+
         let mut marker = child.clone();
         marker.extend_from_slice(b"/manifest.json");
         if LookupKey::new(&marker, CODEC)
@@ -1002,8 +916,7 @@ pub(crate) fn walk_files(
     if depth > 3 {
         return Ok(());
     }
-    let key = LookupKey::new(dir_bytes, CODEC)
-        .map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?;
+    let key = LookupKey::new(dir_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?;
     let entries = match source.list(&key) {
         Ok(entries) => entries,
         Err(diag) if diag.is_missing() => return Ok(()),
@@ -1028,11 +941,7 @@ pub(crate) fn walk_files(
 }
 
 fn display_name(bytes: &[u8]) -> String {
-    yu_format::Codec::Cp932
-        .decode_lossy(bytes)
-        .0
-        .into_iter()
-        .collect()
+    yu_format::Codec::Cp932.decode_lossy(bytes).0.into_iter().collect()
 }
 
 #[allow(unused_assignments)]
@@ -1138,9 +1047,7 @@ fn leading_command_end(line: &str) -> Option<(String, usize)> {
     }
     let mut i = 1usize;
     let mut name = String::new();
-    while i < chars.len()
-        && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '.')
-    {
+    while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '.') {
         name.push(chars[i]);
         i += 1;
     }
@@ -1314,13 +1221,8 @@ fn export_characters(
     let mut marks: Vec<[String; 5]> = Vec::new();
     let mut variants: Vec<String> = Vec::new();
 
-   
     for (path, variant, codec) in [
-        (
-            "data/script/userdefine/キャラ名定義.txt",
-            "base",
-            fallback_codec,
-        ),
+        ("data/script/userdefine/キャラ名定義.txt", "base", fallback_codec),
         (
             "data/script/userdefine/キャラ名定義_cn.txt",
             "cn",
@@ -1347,11 +1249,7 @@ fn export_characters(
             if raw.is_empty() {
                 continue;
             }
-            let plain_tunnel = if codec == yu_format::Codec::Cp932 {
-                tunnel
-            } else {
-                None
-            };
+            let plain_tunnel = if codec == yu_format::Codec::Cp932 { tunnel } else { None };
             let (text, _) = decode_text(codec, plain_tunnel, raw);
             rows.push([
                 variant.to_string(),
@@ -1370,11 +1268,6 @@ fn export_characters(
         }
     }
 
-   
-   
-   
-   
-   
     let Some(list_bytes) = read_optional(source, "ysbin/yst_list.ybn")? else {
         write_character_outputs(out, &all_rows, &marks, report, format == ExportFormat::Csv)?;
         return Ok(all_rows);
@@ -1388,9 +1281,7 @@ fn export_characters(
             .into_iter()
             .collect();
         let lower = path.to_ascii_lowercase();
-       
-       
-       
+
         if lower.contains("es_charname") {
             continue;
         }
@@ -1400,9 +1291,10 @@ fn export_characters(
         let (variant, codec) = character_variant(&path, fallback_codec);
         let name = format!("ysbin/yst{:05}.ybn", entry.index);
         let Some(data) = read_optional(source, &name)? else {
-            report
-                .skipped
-                .push(format!("character table s{}: {name} missing from the pack", entry.index));
+            report.skipped.push(format!(
+                "character table s{}: {name} missing from the pack",
+                entry.index
+            ));
             continue;
         };
         let segs = match ystb::Segments::decrypt(&data, key, origin) {
@@ -1414,8 +1306,7 @@ fn export_characters(
                 continue;
             }
         };
-        let script = match ystb::decode(&segs, entry.index, table, yu_format::Codec::Cp932, origin)
-        {
+        let script = match ystb::decode(&segs, entry.index, table, yu_format::Codec::Cp932, origin) {
             Ok(script) => script,
             Err(e) => {
                 report
@@ -1424,11 +1315,7 @@ fn export_characters(
                 continue;
             }
         };
-        let file_tunnel = if codec == yu_format::Codec::Cp932 {
-            tunnel
-        } else {
-            None
-        };
+        let file_tunnel = if codec == yu_format::Codec::Cp932 { tunnel } else { None };
         let (rows, variant_marks) = extract_character_rows(
             &script,
             &segs.args_data,
@@ -1527,12 +1414,7 @@ fn export_runtime_characters(
         }
         slots += 1;
         for (index, text) in matched {
-            rows.push([
-                var.id.to_string(),
-                index.to_string(),
-                text.clone(),
-                var.display(),
-            ]);
+            rows.push([var.id.to_string(), index.to_string(), text.clone(), var.display()]);
         }
     }
     if rows.is_empty() {
@@ -1563,13 +1445,9 @@ fn write_character_outputs(
         return Ok(());
     }
     write_csv(&out.join("characters.csv"), &CHARACTER_HEADER, rows)?;
-    let mut by_variant: std::collections::BTreeMap<&str, Vec<[String; 8]>> =
-        std::collections::BTreeMap::new();
+    let mut by_variant: std::collections::BTreeMap<&str, Vec<[String; 8]>> = std::collections::BTreeMap::new();
     for row in rows {
-        by_variant
-            .entry(row[0].as_str())
-            .or_default()
-            .push(row.clone());
+        by_variant.entry(row[0].as_str()).or_default().push(row.clone());
     }
     for (variant, variant_rows) in by_variant {
         write_csv(
@@ -1738,42 +1616,23 @@ fn write_text(path: &Path, text: &str) -> Result<(), Failure> {
     let mut bytes = Vec::with_capacity(text.len() + 3);
     bytes.extend_from_slice(BOM);
     bytes.extend_from_slice(text.as_bytes());
-    std::fs::write(path, bytes)
-        .map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))
+    std::fs::write(path, bytes).map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))
 }
 
 fn csv_escape(field: &str) -> String {
-    if field
-        .chars()
-        .any(|c| c == ',' || c == '"' || c == '\n' || c == '\r')
-    {
+    if field.chars().any(|c| c == ',' || c == '"' || c == '\n' || c == '\r') {
         format!("\"{}\"", field.replace('"', "\"\""))
     } else {
         field.to_string()
     }
 }
 
-fn write_csv<const N: usize>(
-    path: &Path,
-    header: &[&str; N],
-    rows: &[[String; N]],
-) -> Result<(), Failure> {
+fn write_csv<const N: usize>(path: &Path, header: &[&str; N], rows: &[[String; N]]) -> Result<(), Failure> {
     let mut text = String::new();
-    text.push_str(
-        &header
-            .iter()
-            .map(|h| csv_escape(h))
-            .collect::<Vec<_>>()
-            .join(","),
-    );
+    text.push_str(&header.iter().map(|h| csv_escape(h)).collect::<Vec<_>>().join(","));
     text.push_str("\r\n");
     for row in rows {
-        text.push_str(
-            &row.iter()
-                .map(|field| csv_escape(field))
-                .collect::<Vec<_>>()
-                .join(","),
-        );
+        text.push_str(&row.iter().map(|field| csv_escape(field)).collect::<Vec<_>>().join(","));
         text.push_str("\r\n");
     }
     write_text(path, &text)
@@ -1809,24 +1668,15 @@ fn write_translate_json(
         Value::String(report.text_codec_source.clone()),
     );
     meta.insert("text_tunnel".into(), Value::Bool(report.text_tunnel));
-    meta.insert(
-        "script_key".into(),
-        Value::String(report.script_key_hex.clone()),
-    );
+    meta.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     meta.insert(
         "script_key_source".into(),
         Value::String(report.script_key_source.clone()),
     );
     let mut counts = BTreeMap::new();
-    counts.insert(
-        "characters".into(),
-        Value::Number(character_rows.len() as f64),
-    );
+    counts.insert("characters".into(), Value::Number(character_rows.len() as f64));
     counts.insert("word_units".into(), Value::Number(text_rows.len() as f64));
-    counts.insert(
-        "scenario_units".into(),
-        Value::Number(scenario_rows.len() as f64),
-    );
+    counts.insert("scenario_units".into(), Value::Number(scenario_rows.len() as f64));
     counts.insert(
         "text".into(),
         Value::Number((text_rows.len() + scenario_rows.len()) as f64),
@@ -1879,10 +1729,7 @@ fn write_translate_json(
         let mut item = BTreeMap::new();
         item.insert(
             "key".into(),
-            Value::String(format!(
-                "literal:s{}:pc{}:w{}:s{}",
-                row[0], row[2], row[4], row[5]
-            )),
+            Value::String(format!("literal:s{}:pc{}:w{}:s{}", row[0], row[2], row[4], row[5])),
         );
         item.insert("script_id".into(), number(&row[0]));
         item.insert("script_path".into(), Value::String(row[1].clone()));
@@ -1901,10 +1748,7 @@ fn write_translate_json(
     let mut text = Vec::with_capacity(text_rows.len() + scenario_rows.len());
     for row in text_rows {
         let mut item = BTreeMap::new();
-        item.insert(
-            "key".into(),
-            Value::String(format!("word:s{}:pc{}", row[0], row[2])),
-        );
+        item.insert("key".into(), Value::String(format!("word:s{}:pc{}", row[0], row[2])));
         item.insert("source".into(), Value::String("word".into()));
         item.insert("script_id".into(), number(&row[0]));
         item.insert("script_path".into(), Value::String(row[1].clone()));
@@ -1920,10 +1764,7 @@ fn write_translate_json(
         let mut item = BTreeMap::new();
         item.insert(
             "key".into(),
-            Value::String(format!(
-                "scenario:{}:{}:{}:{}",
-                row[0], row[1], row[2], row[3]
-            )),
+            Value::String(format!("scenario:{}:{}:{}:{}", row[0], row[1], row[2], row[3])),
         );
         item.insert("source".into(), Value::String("scenario".into()));
         item.insert("variant".into(), Value::String(row[0].clone()));
@@ -1962,10 +1803,7 @@ fn write_manifest(
         "data_root".into(),
         Value::String(project.data_root().display().to_string()),
     );
-    root.insert(
-        "text_codec".into(),
-        Value::String(report.text_codec.as_str().into()),
-    );
+    root.insert("text_codec".into(), Value::String(report.text_codec.as_str().into()));
     root.insert(
         "text_codec_source".into(),
         Value::String(report.text_codec_source.clone()),
@@ -1977,37 +1815,19 @@ fn write_manifest(
         scores.insert("gbk".into(), Value::Number(gbk));
         root.insert("text_codec_scores".into(), Value::Object(scores));
     }
-    root.insert(
-        "script_key".into(),
-        Value::String(report.script_key_hex.clone()),
-    );
+    root.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     root.insert(
         "script_key_source".into(),
         Value::String(report.script_key_source.clone()),
     );
-    root.insert(
-        "include_literals".into(),
-        Value::Bool(options.include_literals),
-    );
+    root.insert("include_literals".into(), Value::Bool(options.include_literals));
     let mut counts = BTreeMap::new();
     counts.insert("scripts".into(), Value::Number(report.scripts as f64));
     counts.insert("text_units".into(), Value::Number(report.text_units as f64));
-    counts.insert(
-        "literal_units".into(),
-        Value::Number(report.literal_units as f64),
-    );
-    counts.insert(
-        "literal_skipped".into(),
-        Value::Number(report.literal_skipped as f64),
-    );
-    counts.insert(
-        "scenario_files".into(),
-        Value::Number(report.scenario_files as f64),
-    );
-    counts.insert(
-        "scenario_units".into(),
-        Value::Number(report.scenario_units as f64),
-    );
+    counts.insert("literal_units".into(), Value::Number(report.literal_units as f64));
+    counts.insert("literal_skipped".into(), Value::Number(report.literal_skipped as f64));
+    counts.insert("scenario_files".into(), Value::Number(report.scenario_files as f64));
+    counts.insert("scenario_units".into(), Value::Number(report.scenario_units as f64));
     counts.insert(
         "character_variants".into(),
         Value::Number(report.character_variants as f64),
@@ -2024,23 +1844,11 @@ fn write_manifest(
     root.insert("counts".into(), Value::Object(counts));
     root.insert(
         "skipped".into(),
-        Value::Array(
-            report
-                .skipped
-                .iter()
-                .map(|s| Value::String(s.clone()))
-                .collect(),
-        ),
+        Value::Array(report.skipped.iter().map(|s| Value::String(s.clone())).collect()),
     );
     root.insert(
         "warnings".into(),
-        Value::Array(
-            report
-                .warnings
-                .iter()
-                .map(|s| Value::String(s.clone()))
-                .collect(),
-        ),
+        Value::Array(report.warnings.iter().map(|s| Value::String(s.clone())).collect()),
     );
     let text = json::to_pretty(&Value::Object(root));
     std::fs::write(out.join("manifest.json"), text)
@@ -2171,7 +1979,7 @@ mod tests {
             TextCodecChoice::parse("gbk").unwrap(),
             TextCodecChoice::Fixed(yu_format::Codec::Gbk)
         );
-       
+
         assert_eq!(
             TextCodecChoice::parse("utf8").unwrap(),
             TextCodecChoice::Fixed(yu_format::Codec::Utf8)

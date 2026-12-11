@@ -28,12 +28,7 @@ pub fn scale_region(
             return [0, 0, 0, 0];
         }
         let i = ((y as usize) * (src.width as usize) + x as usize) * 4;
-        [
-            src.rgba[i],
-            src.rgba[i + 1],
-            src.rgba[i + 2],
-            src.rgba[i + 3],
-        ]
+        [src.rgba[i], src.rgba[i + 1], src.rgba[i + 2], src.rgba[i + 3]]
     };
     for dy in 0..dst_h as i64 {
         for dx in 0..dst_w as i64 {

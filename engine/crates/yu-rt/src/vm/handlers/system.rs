@@ -1,26 +1,6 @@
 use super::*;
 
 impl Vm {
-
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_systeminfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<crate::expr::LValue> = None;
         let mut no: Option<i64> = None;
@@ -48,8 +28,6 @@ impl Vm {
             answers.push(Value::Int(count));
         }
         if want[2] {
-           
-           
             let n = match no {
                 Some(n) if n >= 1 && n <= count => self
                     .tables()
@@ -59,7 +37,6 @@ impl Vm {
                     .map(|c| c as i64)
                     .unwrap_or(0),
                 _ => 0,
-
             };
             answers.push(Value::Int(n));
         }
@@ -87,49 +64,18 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_input(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let vals = self.named_command_values(st, cmd)?;
-        let get = |name: &str| -> Option<&Value> {
-            vals.iter()
-                .rev()
-                .find(|(_, n, _)| *n == name)
-                .map(|(_, _, v)| v)
-        };
+        let get = |name: &str| -> Option<&Value> { vals.iter().rev().find(|(_, n, _)| *n == name).map(|(_, _, v)| v) };
         let flag = |name: &str| get(name).and_then(|v| v.as_int()).map(|v| v != 0);
-        self.input
-            .apply_input(flag("KEY"), flag("PAD"), flag("MOUSE"));
+        self.input.apply_input(flag("KEY"), flag("PAD"), flag("MOUSE"));
         self.emit_domain_from_values("INPUT", Domain::System, vals);
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_mouse(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let vals = self.named_command_values(st, cmd)?;
-        let get = |name: &str| -> Option<&Value> {
-            vals.iter()
-                .rev()
-                .find(|(_, n, _)| *n == name)
-                .map(|(_, _, v)| v)
-        };
+        let get = |name: &str| -> Option<&Value> { vals.iter().rev().find(|(_, n, _)| *n == name).map(|(_, _, v)| v) };
         let int = |name: &str| get(name).and_then(|v| v.as_int());
         let flag = |name: &str| int(name).map(|v| v != 0);
         let id = match get("ID") {
@@ -153,11 +99,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
     pub(super) fn op_clipact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut text_present = false;
@@ -167,10 +108,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match pname {
                 "TEXT" => {
                     text_present = true;
@@ -202,7 +140,7 @@ impl Vm {
                 }
             }
         }
-       
+
         if !text_present || set.is_none() {
             return Ok(StepOutcome::Continue);
         }
@@ -211,11 +149,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
     pub(super) fn op_clipinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut text_present = false;
@@ -225,10 +158,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match pname {
                 "TEXT" => {
                     text_present = true;
@@ -248,7 +178,7 @@ impl Vm {
             }
         }
         self.emit_domain(Domain::System, "CLIPINFO", args);
-       
+
         if !text_present {
             return Ok(StepOutcome::Continue);
         }
@@ -260,26 +190,11 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-        let filtered: Vec<u8> = self
-            .clipboard
-            .iter()
-            .copied()
-            .filter(|b| *b >= 0x20)
-            .collect();
+        let filtered: Vec<u8> = self.clipboard.iter().copied().filter(|b| *b >= 0x20).collect();
         self.write_target(st, &target, &Value::Str(filtered))?;
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_reginfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut key: Option<Vec<u8>> = None;
@@ -289,10 +204,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
 
             match pname {
                 "KEY" => {
@@ -306,20 +218,15 @@ impl Vm {
                     }
                 }
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
-               
-               
-               
+
                 _other => {}
             }
         }
-       
+
         let Some(target) = target else {
             return Ok(StepOutcome::Continue);
         };
-        let ty = self
-            .var_shape(target.var)
-            .map(|(t, _)| t)
-            .unwrap_or(ElemType::Int);
+        let ty = self.var_shape(target.var).map(|(t, _)| t).unwrap_or(ElemType::Int);
 
         let default = match ty {
             ElemType::Int => Value::Int(0),
@@ -327,7 +234,6 @@ impl Vm {
             ElemType::Str => Value::Str(Vec::new()),
         };
 
-       
         let Some(mut key) = key else {
             self.write_target(st, &target, &default)?;
             return Ok(StepOutcome::Continue);
@@ -350,7 +256,7 @@ impl Vm {
             (key.len() >= prefix.len() && key[..prefix.len()].eq_ignore_ascii_case(prefix))
                 .then_some((*hive, prefix.len()))
         });
-       
+
         let Some((hive, prefix_len)) = matched else {
             return Ok(StepOutcome::Continue);
         };
@@ -367,7 +273,6 @@ impl Vm {
                 }
             }
             Some(crate::event::RegistryValue::Dword(raw)) => {
-               
                 if ty == ElemType::Str {
                     let mut bytes = raw.to_le_bytes().to_vec();
                     if let Some(nul) = bytes.iter().position(|&b| b == 0) {
@@ -380,25 +285,15 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
     pub(super) fn op_error(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             let v = self.eval_window(st, w)?;
             let Some(rest) = pname.strip_prefix("COM_") else {
-               
                 continue;
             };
             let Some(opcode) = self.tables().boot.yscm.index_of(rest) else {
@@ -412,9 +307,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
     #[allow(dead_code)]
     pub(super) fn param_names(&self, opcode: u8) -> Vec<String> {
         self.tables()
@@ -425,15 +317,7 @@ impl Vm {
             .unwrap_or_default()
     }
 
-   
-   
-   
-   
-   
-   
     pub(super) fn op_dialog(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-       
-       
         let params: &[String] = &cmd.param_names;
         let mut caption = Vec::new();
         let mut text = Vec::new();
@@ -447,17 +331,14 @@ impl Vm {
         let mut input_limit = 0u32;
         let mut default_button = 0u8;
         let mut icon = crate::dialog::DialogIcon::None;
-       
+
         let mut ignored_params: Vec<String> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match pname {
                 "CAPTION" | "STR" | "DEFSTR" => {
                     let v = self.eval_window(st, w)?;
@@ -497,8 +378,7 @@ impl Vm {
                         letstr_target = Some(lv);
                     }
                 }
-               
-               
+
                 "OK" => {}
                 "OKCANCEL" => {
                     okcancel = true;
@@ -532,7 +412,7 @@ impl Vm {
                 }
                 "DEFBUTTON" => {
                     let v = self.eval_window(st, w)?;
-                   
+
                     default_button = match v.as_int().unwrap_or(0) {
                         1..=4 => v.as_int().unwrap_or(0) as u8,
                         _ => 0,
@@ -545,11 +425,6 @@ impl Vm {
                     event_args.push(ArgValue::new(w.rec.kind, v));
                 }
                 other => {
-                   
-                   
-                   
-                   
-                   
                     ignored_params.push(if other.is_empty() {
                         format!("@{}", w.rec.kind)
                     } else {
@@ -558,12 +433,9 @@ impl Vm {
                 }
             }
         }
-       
-       
+
         self.emit_domain(Domain::System, "DIALOG", event_args);
-       
-       
-       
+
         for target in [&let_target, &letstr_target].into_iter().flatten() {
             let var = self.canonical_var(target.var);
             if self.store.shape(var).is_none() {
@@ -601,10 +473,7 @@ impl Vm {
             }
         }
 
-       
-       
         let buttons = if input {
-           
             crate::dialog::DialogButtons::Ok
         } else if yesnocancel {
             crate::dialog::DialogButtons::YesNoCancel
@@ -615,7 +484,7 @@ impl Vm {
         } else {
             crate::dialog::DialogButtons::Ok
         };
-       
+
         let id = self.next_dialog_id;
         self.next_dialog_id = self.next_dialog_id.wrapping_add(1).max(1);
         let task = self.cur_task.clone();
@@ -639,7 +508,6 @@ impl Vm {
         Ok(StepOutcome::Yield)
     }
 
-   
     pub(super) fn op_labelinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<LValue> = None;
         let mut name: Option<Vec<u8>> = None;
@@ -654,7 +522,7 @@ impl Vm {
                         name = Some(b);
                     }
                 }
-               
+
                 1 => target = Some(self.eval_lvalue_window(st, w)?),
                 2 => exist = self.eval_window(st, w)?.as_int().unwrap_or(0) != 0,
                 _ => {}
@@ -662,7 +530,6 @@ impl Vm {
         }
         if exist {
             if let (Some(name), Some(t)) = (name, target) {
-               
                 let found = self.find_label_target(&name).is_some();
                 self.write_target(st, &t, &Value::Int(found as i64))?;
             }
@@ -670,16 +537,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn apply_system_screen(&mut self, st: &mut ExecState, cmd: &Cmd) {
         let names: &[String] = &cmd.param_names;
         let mut sx: Option<i64> = None;
@@ -688,10 +545,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             if name != "SX" && name != "SY" {
                 continue;
             }

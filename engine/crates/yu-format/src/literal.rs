@@ -8,18 +8,16 @@ pub struct Replacement<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rewrite {
-   
     pub payload: Option<Vec<u8>>,
     pub applied: usize,
-   
+
     pub missing: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RewriteError {
-   
     Malformed,
-   
+
     TooLong,
 }
 
@@ -57,10 +55,6 @@ fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, Rew
         let mut closed = None;
         while j < content.len() {
             if content[j] == b'\\' && j + 1 < content.len() {
-               
-               
-               
-               
                 if j + 1 == content.len() - 1 && content[j + 1] == byte {
                     closed = Some(j + 1);
                     break;
@@ -218,7 +212,6 @@ mod tests {
 
     #[test]
     fn segments_ignore_header_and_non_string_records() {
-       
         let payload = m_record(b"\"A\"");
         let got = segments(&payload, Codec::Cp932);
         assert_eq!(got, vec![(0, &b"A"[..])]);
@@ -228,8 +221,6 @@ mod tests {
 
     #[test]
     fn terminator_backslash_is_literal_content() {
-       
-       
         let payload = m_record(b"\"\\\"");
         let got = segments(&payload, Codec::Cp932);
         assert_eq!(got, vec![(0, &b"\\"[..])]);
@@ -268,7 +259,7 @@ mod tests {
     #[test]
     fn escapes_ascii_quotes_but_not_tunnel_trails() {
         let payload = m_record(b"\"A\"");
-       
+
         let out = rewrite_payload(
             Codec::Cp932,
             &payload,

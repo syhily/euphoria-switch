@@ -28,7 +28,6 @@ impl StreamCounters {
         self.decode_us.fetch_add(us, Ordering::Relaxed);
     }
 
-   
     pub(crate) fn add_us_direct(&self, us: u64) {
         self.decode_us.fetch_add(us, Ordering::Relaxed);
     }
@@ -53,8 +52,6 @@ impl StreamCounters {
         self.errors.fetch_add(1, Ordering::Relaxed);
     }
 
-   
-   
     pub(crate) fn take(&self) -> (u64, u64, u64, u64, u64, u64, u64) {
         (
             self.decode_us.swap(0, Ordering::Relaxed),
@@ -69,24 +66,22 @@ impl StreamCounters {
 }
 
 enum Kind {
-   
     Ogg {
         bytes: Arc<[u8]>,
         reader: lewton::inside_ogg::OggStreamReader<Cursor<Arc<[u8]>>>,
     },
-   
-   
+
     Opus {
         reader: OggOpusReader<Cursor<Arc<[u8]>>>,
         head: OpusHead,
         decoder: OpusDecoder,
         trim: Trim,
-       
+
         packet: OggPacket,
-       
+
         block: Vec<i16>,
     },
-   
+
     Pcm(Arc<Pcm>),
 }
 
@@ -99,21 +94,17 @@ pub(crate) struct Stream {
     total_frames: u64,
     total_ms: i64,
     kind: Kind,
-   
-   
-   
-   
-   
+
     window: Vec<i16>,
-   
+
     window_read: usize,
     window_start: u64,
     eof: bool,
     pending_seek: Option<u64>,
     error: Option<Diag>,
-   
+
     underrun_note: Option<String>,
-   
+
     underrun_reported: bool,
     counters: Arc<StreamCounters>,
 }
@@ -132,25 +123,15 @@ impl std::fmt::Debug for Stream {
 }
 
 impl Stream {
-   
-   
-   
-   
-    pub fn ogg(
-        name: Vec<u8>,
-        bytes: Vec<u8>,
-        meta: &AudioMeta,
-        counters: Arc<StreamCounters>,
-    ) -> Result<Self, Diag> {
+    pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta, counters: Arc<StreamCounters>) -> Result<Self, Diag> {
         let bytes: Arc<[u8]> = Arc::from(bytes.into_boxed_slice());
         let kind = if crate::meta::ogg_is_opus(&bytes) {
-            let reader =
-                OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
-                    error::recoverable(
-                        code::DECODE_FAILED,
-                        format!("Ogg Opus header parse failed ({}): {e}", display(&name)),
-                    )
-                })?;
+            let reader = OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
+                error::recoverable(
+                    code::DECODE_FAILED,
+                    format!("Ogg Opus header parse failed ({}): {e}", display(&name)),
+                )
+            })?;
             let head = reader.head().clone();
             let channels = usize::from(head.channel_count);
             let decoder = head.decoder(48_000).map_err(|e| {
@@ -174,14 +155,12 @@ impl Stream {
                 block: vec![0i16; opus_pure::MAX_PACKET_SAMPLES * channels],
             }
         } else {
-            let reader =
-                lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes)))
-                    .map_err(|e| {
-                        error::recoverable(
-                            code::DECODE_FAILED,
-                            format!("OGG header parse failed ({}): {e}", display(&name)),
-                        )
-                    })?;
+            let reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
+                error::recoverable(
+                    code::DECODE_FAILED,
+                    format!("OGG header parse failed ({}): {e}", display(&name)),
+                )
+            })?;
             Kind::Ogg { bytes, reader }
         };
         Ok(Self {
@@ -205,12 +184,7 @@ impl Stream {
         })
     }
 
-   
-    pub fn pcm(
-        name: Vec<u8>,
-        pcm: Arc<Pcm>,
-        counters: Arc<StreamCounters>,
-    ) -> Self {
+    pub fn pcm(name: Vec<u8>, pcm: Arc<Pcm>, counters: Arc<StreamCounters>) -> Self {
         let channels = pcm.channels;
         let bits = pcm.bits;
         let sample_rate = pcm.sample_rate;
@@ -262,12 +236,10 @@ impl Stream {
         self.total_ms
     }
 
-   
     pub fn take_error(&mut self) -> Option<Diag> {
         self.error.take()
     }
 
-   
     pub fn take_underrun_note(&mut self) -> Option<String> {
         self.underrun_note.take()
     }
@@ -286,7 +258,6 @@ impl Stream {
         }
     }
 
-   
     fn frame_at(&self, ms: i64) -> u64 {
         if self.sample_rate == 0 {
             return 0;
@@ -295,20 +266,15 @@ impl Stream {
         ((ms * u128::from(self.sample_rate)) / 1000) as u64
     }
 
-   
     pub fn request_seek_ms(&mut self, ms: i64) {
         if !matches!(self.kind, Kind::Ogg { .. }) {
             return;
         }
         let target = self.frame_at(ms).min(self.total_frames);
         if self.window.is_empty() && self.window_start == 0 && !self.eof {
-           
-           
-           
             return;
         }
         if target >= self.window_start && target < self.window_start + self.window_frames() {
-           
             return;
         }
         self.pending_seek = Some(target);
@@ -326,14 +292,11 @@ impl Stream {
         self.window_start + self.window_frames()
     }
 
-   
     pub fn prefetch(&mut self, playhead_ms: i64, lead_ms: i64) {
         if self.sample_rate == 0 {
             return;
         }
-       
-       
-       
+
         if let Some(target) = self.pending_seek.take() {
             self.apply_seek(target);
         }
@@ -344,7 +307,6 @@ impl Stream {
         self.ensure(target);
     }
 
-   
     pub fn discard_before(&mut self, frame: u64) {
         if !matches!(self.kind, Kind::Ogg { .. } | Kind::Opus { .. }) || self.channels == 0 {
             return;
@@ -360,9 +322,8 @@ impl Stream {
             self.window.clear();
             self.window_read = 0;
         } else {
-           
             self.window_read += samples;
-           
+
             if let Some(compact) = self.compact_if_needed() {
                 let _ = compact;
             }
@@ -370,7 +331,6 @@ impl Stream {
         self.window_start = keep_from;
     }
 
-   
     fn compact_if_needed(&mut self) -> Option<()> {
         if self.window_read == 0 || self.window_read * 2 < self.window.len() {
             return None;
@@ -380,35 +340,20 @@ impl Stream {
         Some(())
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn covers(&self, frame: u64) -> bool {
         match &self.kind {
-           
             Kind::Pcm(_) => frame < self.total_frames,
-           
-            Kind::Ogg { .. } | Kind::Opus { .. } => {
-                frame >= self.window_start && frame < self.window_end()
-            }
+
+            Kind::Ogg { .. } | Kind::Opus { .. } => frame >= self.window_start && frame < self.window_end(),
         }
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn seek_pending(&self) -> bool {
         self.pending_seek.is_some()
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn peek(&self, frame: u64, ch: usize) -> Option<i16> {
         let channels = usize::from(self.channels);
@@ -416,12 +361,11 @@ impl Stream {
             return None;
         }
         match &self.kind {
-           
             Kind::Pcm(pcm) => {
                 let idx = (frame as usize).checked_mul(channels)?.checked_add(ch)?;
                 pcm.samples.get(idx).copied()
             }
-           
+
             Kind::Ogg { .. } | Kind::Opus { .. } => {
                 if frame < self.window_start || frame >= self.window_end() {
                     return None;
@@ -432,9 +376,6 @@ impl Stream {
         }
     }
 
-   
-   
-   
     pub fn sample(&mut self, frame: u64, ch: usize) -> Option<i16> {
         if frame >= self.total_frames {
             return None;
@@ -456,20 +397,16 @@ impl Stream {
                     return None;
                 }
                 if frame < self.window_start {
-                   
                     self.counters.add_underrun();
                     self.note_underrun(frame);
                     return None;
                 }
-                let idx = (frame - self.window_start) as usize * usize::from(self.channels)
-                    + ch
-                    + self.window_read;
+                let idx = (frame - self.window_start) as usize * usize::from(self.channels) + ch + self.window_read;
                 self.window.get(idx).copied()
             }
         }
     }
 
-   
     fn ensure(&mut self, frame: u64) -> bool {
         if !matches!(self.kind, Kind::Ogg { .. } | Kind::Opus { .. }) {
             return frame < self.total_frames;
@@ -477,7 +414,6 @@ impl Stream {
         while self.window_end() <= frame {
             if self.eof {
                 if self.window_end() < self.total_frames {
-                   
                     let need = (frame + 1).min(self.total_frames) - self.window_end();
                     self.window
                         .resize(self.window.len() + need as usize * usize::from(self.channels), 0);
@@ -492,10 +428,9 @@ impl Stream {
         true
     }
 
-   
     fn decode_next(&mut self) -> bool {
         let channels = usize::from(self.channels);
-       
+
         let window_end = self.window_end();
         let total_frames = self.total_frames;
         let started = Instant::now();
@@ -503,9 +438,8 @@ impl Stream {
             Kind::Pcm(_) => false,
             Kind::Ogg { reader, .. } => {
                 let result = reader.read_dec_packet_itl();
-                self.counters.add_us(
-                    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
-                );
+                self.counters
+                    .add_us(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 match result {
                     Ok(Some(packet)) => {
                         let room = total_frames.saturating_sub(window_end) as usize;
@@ -539,41 +473,34 @@ impl Stream {
                 ..
             } => {
                 let result = reader.read_packet_into(packet);
-                self.counters.add_us(
-                    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
-                );
+                self.counters
+                    .add_us(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 match result {
                     Ok(false) => {
                         self.eof = true;
                         false
                     }
-                    Ok(true) => {
-                        match decoder.decode_s16(
-                            &packet.data,
-                            opus_pure::MAX_PACKET_SAMPLES,
-                            block,
-                        ) {
-                            Ok(n) => {
-                                let audio = &block[trim.keep_range(packet, n * channels)];
-                                let room = total_frames.saturating_sub(window_end) as usize;
-                                let frames = (audio.len() / channels.max(1)).min(room);
-                                let mut window = std::mem::take(&mut self.window);
-                                window.extend_from_slice(&audio[..frames * channels]);
-                                self.window = window;
-                                self.counters.add_frames(frames as u64);
-                                true
-                            }
-                            Err(e) => {
-                                self.error = Some(error::recoverable(
-                                    code::DECODE_FAILED,
-                                    format!("Ogg Opus decode failed ({}): {e}", display(&self.name)),
-                                ));
-                                self.counters.add_error();
-                                self.eof = true;
-                                false
-                            }
+                    Ok(true) => match decoder.decode_s16(&packet.data, opus_pure::MAX_PACKET_SAMPLES, block) {
+                        Ok(n) => {
+                            let audio = &block[trim.keep_range(packet, n * channels)];
+                            let room = total_frames.saturating_sub(window_end) as usize;
+                            let frames = (audio.len() / channels.max(1)).min(room);
+                            let mut window = std::mem::take(&mut self.window);
+                            window.extend_from_slice(&audio[..frames * channels]);
+                            self.window = window;
+                            self.counters.add_frames(frames as u64);
+                            true
                         }
-                    }
+                        Err(e) => {
+                            self.error = Some(error::recoverable(
+                                code::DECODE_FAILED,
+                                format!("Ogg Opus decode failed ({}): {e}", display(&self.name)),
+                            ));
+                            self.counters.add_error();
+                            self.eof = true;
+                            false
+                        }
+                    },
                     Err(e) => {
                         self.error = Some(error::recoverable(
                             code::DECODE_FAILED,
@@ -588,8 +515,6 @@ impl Stream {
         }
     }
 
-   
-   
     fn apply_seek(&mut self, target: u64) {
         let target = target.min(self.total_frames);
         self.underrun_reported = false;
@@ -599,9 +524,7 @@ impl Stream {
                 self.window_start = target;
             }
             Kind::Ogg { bytes, reader } => {
-                let Ok(fresh) = lewton::inside_ogg::OggStreamReader::new(
-                    Cursor::new(Arc::clone(bytes)),
-                ) else {
+                let Ok(fresh) = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(bytes))) else {
                     self.error = Some(error::recoverable(
                         code::DECODE_FAILED,
                         format!("OGG reopen failed ({})", display(&self.name)),
@@ -614,7 +537,7 @@ impl Stream {
                 self.window_read = 0;
                 self.window_start = 0;
                 self.eof = false;
-               
+
                 while self.window_end() < target && !self.eof {
                     if !self.decode_next() && self.eof {
                         break;
@@ -678,7 +601,7 @@ impl Stream {
                 }
             }
         }
-       
+
         let us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.counters.add_seek(us);
     }
@@ -695,4 +618,3 @@ fn display(bytes: &[u8]) -> String {
     }
     s
 }
-

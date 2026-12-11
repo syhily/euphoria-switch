@@ -25,24 +25,17 @@ pub fn is_ycg(bytes: &[u8]) -> bool {
 
 pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
     if bytes.len() < HEADER_BYTES {
-        return Err(truncated(
-            bytes,
-            HEADER_BYTES,
-            bytes.len(),
-            "YCG header",
-        ));
+        return Err(truncated(bytes, HEADER_BYTES, bytes.len(), "YCG header"));
     }
     if !is_ycg(bytes) {
-        return Err(Diag::fatal(code::MAGIC, Boundary::Format).with_detail(format!(
-            "YCG magic mismatch: {:02x?}",
-            &bytes[..4]
-        )));
+        return Err(
+            Diag::fatal(code::MAGIC, Boundary::Format).with_detail(format!("YCG magic mismatch: {:02x?}", &bytes[..4]))
+        );
     }
     let width = u32_at(bytes, 0x04);
     let height = u32_at(bytes, 0x08);
     if width == 0 || height == 0 {
-        return Err(Diag::fatal(code::LIMIT, Boundary::Format)
-            .with_detail(format!("YCG zero size: {width}x{height}")));
+        return Err(Diag::fatal(code::LIMIT, Boundary::Format).with_detail(format!("YCG zero size: {width}x{height}")));
     }
     if width > MAX_DIMENSION || height > MAX_DIMENSION {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format).with_detail(format!(
@@ -53,13 +46,11 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
         .checked_mul(height as usize)
         .and_then(|px| px.checked_mul(4))
         .ok_or_else(|| {
-            Diag::fatal(code::LIMIT, Boundary::Format)
-                .with_detail(format!("YCG pixel byte overflow: {width}x{height}"))
+            Diag::fatal(code::LIMIT, Boundary::Format).with_detail(format!("YCG pixel byte overflow: {width}x{height}"))
         })?;
     let method = u32_at(bytes, 0x10);
     let mut pixels = Vec::with_capacity(expected);
     match method {
-       
         0 => {
             let body = &bytes[HEADER_BYTES..];
             if body.len() < expected {
@@ -67,7 +58,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
             }
             pixels.extend_from_slice(&body[..expected]);
         }
-       
+
         1 => {
             let raw1 = u32_at(bytes, 0x20) as usize;
             let packed1 = u32_at(bytes, 0x24) as usize;
@@ -87,9 +78,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
                 if end > bytes.len() {
                     return Err(truncated(bytes, end, bytes.len(), "YCG zlib stream"));
                 }
-               
-               
-               
+
                 if raw == 0 {
                     offset = end;
                     continue;
@@ -97,27 +86,22 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
                 let mut decoder = ZlibDecoder::new(&bytes[offset..end]);
                 let mut decoded = Vec::with_capacity(raw);
                 decoder.read_to_end(&mut decoded).map_err(|error| {
-                    Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(format!(
-                        "YCG segment {which} zlib decompress failed: {error}"
-                    ))
+                    Diag::fatal(code::YCG_CODEC, Boundary::Format)
+                        .with_detail(format!("YCG segment {which} zlib decompress failed: {error}"))
                 })?;
                 if decoded.len() != raw {
-                    return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(
-                        format!(
-                            "YCG segment {which} length mismatch: header {raw}, got {}",
-                            decoded.len()
-                        ),
-                    ));
+                    return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(format!(
+                        "YCG segment {which} length mismatch: header {raw}, got {}",
+                        decoded.len()
+                    )));
                 }
                 pixels.extend_from_slice(&decoded);
                 offset = end;
             }
         }
         other => {
-            return Err(
-                Diag::fatal(code::YCG_UNSUPPORTED, Boundary::Format)
-                    .with_detail(format!("YCG method {other} (official pixels use method 0/1 only)")),
-            )
+            return Err(Diag::fatal(code::YCG_UNSUPPORTED, Boundary::Format)
+                .with_detail(format!("YCG method {other} (official pixels use method 0/1 only)")))
         }
     }
     if pixels.len() != expected {
@@ -126,7 +110,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
             pixels.len()
         )));
     }
-   
+
     for px in pixels.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
@@ -161,9 +145,6 @@ mod tests {
 
     #[test]
     fn method1_zero_raw_first_stream_still_advances_offset() {
-       
-       
-       
         let mut bytes = header(1, 1, 1);
         let empty = zlib(&[]);
         let pixel = zlib(&[0, 0, 0, 0]);
@@ -180,7 +161,7 @@ mod tests {
     #[test]
     fn method0_stored_bgra_becomes_rgba() {
         let mut bytes = header(2, 1, 0);
-       
+
         bytes.extend_from_slice(&[10, 20, 30, 255, 1, 2, 3, 4]);
         let image = decode(&bytes).expect("decode");
         assert_eq!((image.width, image.height), (2, 1));
@@ -189,7 +170,6 @@ mod tests {
 
     #[test]
     fn method1_two_zlib_streams_concatenate_in_order() {
-       
         let mut bytes = header(3, 2, 1);
         let row1 = [1u8, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255];
         let row2 = [11u8, 12, 13, 255, 14, 15, 16, 255, 17, 18, 19, 255];

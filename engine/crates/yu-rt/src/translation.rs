@@ -18,7 +18,7 @@ pub fn normalize_scenario_path(path: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ScenarioKey {
     pub file: String,
-   
+
     pub line: u32,
 }
 
@@ -34,25 +34,22 @@ impl ScenarioKey {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScenarioUnit {
-   
     pub seq: u32,
     pub kind: UnitKind,
-   
+
     pub name: Vec<u8>,
-   
+
     pub bytes: Vec<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CallArg {
-   
     pub arg: u32,
     pub bytes: Vec<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LiteralSegment {
-   
     pub segment: u32,
     pub bytes: Vec<u8>,
 }
@@ -75,12 +72,12 @@ pub struct TranslationStats {
 pub struct TranslationTable {
     words: FxHashMap<(u32, u32), Vec<u8>>,
     scenarios: FxHashMap<ScenarioKey, Vec<ScenarioUnit>>,
-   
+
     scenario_files: FxHashSet<String>,
     calls: FxHashMap<(u32, u32), Vec<CallArg>>,
-   
+
     literals: FxHashMap<(u32, u32, u16), Vec<LiteralSegment>>,
-   
+
     literal_sites: FxHashSet<(u32, u32)>,
     stats: TranslationStats,
 }
@@ -88,10 +85,7 @@ pub struct TranslationTable {
 impl TranslationTable {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.words.is_empty()
-            && self.scenarios.is_empty()
-            && self.calls.is_empty()
-            && self.literals.is_empty()
+        self.words.is_empty() && self.scenarios.is_empty() && self.calls.is_empty() && self.literals.is_empty()
     }
 
     #[must_use]
@@ -141,14 +135,7 @@ impl TranslationTable {
         }
     }
 
-    pub fn insert_literal(
-        &mut self,
-        script_id: u32,
-        pc: u32,
-        window: u16,
-        segment: u32,
-        bytes: Vec<u8>,
-    ) {
+    pub fn insert_literal(&mut self, script_id: u32, pc: u32, window: u16, segment: u32, bytes: Vec<u8>) {
         if bytes.is_empty() {
             return;
         }
@@ -162,7 +149,6 @@ impl TranslationTable {
         }
     }
 
-   
     #[must_use]
     pub fn literals_for(&self, script_id: u32, pc: u32) -> Vec<(u16, Vec<LiteralSegment>)> {
         if !self.literal_sites.contains(&(script_id, pc)) {
@@ -175,13 +161,7 @@ impl TranslationTable {
             .collect()
     }
 
-   
-    pub fn lookup_literals(
-        &mut self,
-        script_id: u32,
-        pc: u32,
-        window: u16,
-    ) -> Option<Vec<LiteralSegment>> {
+    pub fn lookup_literals(&mut self, script_id: u32, pc: u32, window: u16) -> Option<Vec<LiteralSegment>> {
         self.literals.get(&(script_id, pc, window)).cloned()
     }
 
@@ -190,7 +170,6 @@ impl TranslationTable {
         self.stats.literal_misses += missing as u64;
     }
 
-   
     pub fn lookup_word(&mut self, script_id: u32, pc: u32) -> Option<Vec<u8>> {
         match self.words.get(&(script_id, pc)) {
             Some(bytes) => {
@@ -204,7 +183,6 @@ impl TranslationTable {
         }
     }
 
-   
     pub fn lookup_scenario(&mut self, file: &str, line: u32) -> Option<Vec<ScenarioUnit>> {
         let key = ScenarioKey::new(file, line);
         if !self.scenario_files.contains(&key.file) {
@@ -223,7 +201,6 @@ impl TranslationTable {
         }
     }
 
-   
     pub fn lookup_call(&mut self, script_id: u32, pc: u32) -> Option<Vec<CallArg>> {
         self.calls.get(&(script_id, pc)).cloned()
     }
@@ -237,8 +214,6 @@ impl TranslationTable {
         self.stats
     }
 
-   
-   
     pub fn translate_call_arg(&mut self, script_id: u32, pc: u32, arg: u32, value: Value) -> Value {
         let Some(entries) = self.calls.get(&(script_id, pc)) else {
             return value;
@@ -266,18 +241,9 @@ mod tests {
 
     #[test]
     fn normalizes_scenario_paths() {
-        assert_eq!(
-            normalize_scenario_path("scenario\\Foo.TXT"),
-            "scenario/foo.txt"
-        );
-        assert_eq!(
-            normalize_scenario_path("./scenario/foo.txt"),
-            "scenario/foo.txt"
-        );
-        assert_eq!(
-            normalize_scenario_path("/scenario/foo.txt"),
-            "scenario/foo.txt"
-        );
+        assert_eq!(normalize_scenario_path("scenario\\Foo.TXT"), "scenario/foo.txt");
+        assert_eq!(normalize_scenario_path("./scenario/foo.txt"), "scenario/foo.txt");
+        assert_eq!(normalize_scenario_path("/scenario/foo.txt"), "scenario/foo.txt");
     }
 
     #[test]
@@ -317,10 +283,7 @@ mod tests {
             table.translate_call_arg(5, 12, 0, Value::Str(b"old".to_vec())),
             Value::Str(b"name".to_vec())
         );
-        assert_eq!(
-            table.translate_call_arg(5, 12, 0, Value::Int(1)),
-            Value::Int(1)
-        );
+        assert_eq!(table.translate_call_arg(5, 12, 0, Value::Int(1)), Value::Int(1));
         assert_eq!(
             table.translate_call_arg(5, 12, 7, Value::Str(b"x".to_vec())),
             Value::Str(b"x".to_vec())

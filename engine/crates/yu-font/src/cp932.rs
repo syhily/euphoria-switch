@@ -1,8 +1,7 @@
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DecodedText {
-   
     pub chars: Vec<char>,
-   
+
     pub invalid: usize,
 }
 
@@ -42,7 +41,6 @@ mod tests {
 
     #[test]
     fn ascii_punctuation_follows_cp932_not_shift_jis_strict() {
-       
         assert_eq!(decode_char(&[0x5C]), Some('\\'));
         assert_eq!(decode_char(&[0x7E]), Some('~'));
     }
@@ -55,10 +53,7 @@ mod tests {
 
     #[test]
     fn epilogue_text_decodes() {
-       
-        let bytes = [
-            0x83, 0x47, 0x83, 0x73, 0x83, 0x8D, 0x81, 0x5B, 0x83, 0x4F, 0x81, 0x42,
-        ];
+        let bytes = [0x83, 0x47, 0x83, 0x73, 0x83, 0x8D, 0x81, 0x5B, 0x83, 0x4F, 0x81, 0x42];
         let d = decode(&bytes);
         assert_eq!(d.chars, vec!['エ', 'ピ', 'ロ', 'ー', 'グ', '。']);
         assert_eq!(d.invalid, 0);

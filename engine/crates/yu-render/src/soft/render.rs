@@ -3,23 +3,21 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use yu_gfx::{
-    BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction,
-    ImageOp, ImageTargetBase, Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw,
-    TextureRef,
+    BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction, ImageOp, ImageTargetBase,
+    Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw, TextureRef,
 };
 
+use crate::core::{
+    blit, ImageCacheKey, ImageOpSig, ImageSource, RenderReport, SizeSource, SkippedOp, Surface, SOLID_BLACK_PX,
+    SOLID_EMPTY,
+};
 use crate::soft::imageop::{
-    apply_horizontal, apply_meido, apply_rect_paint, apply_resize, apply_reverse, apply_trim,
-    apply_vertical,
+    apply_horizontal, apply_meido, apply_rect_paint, apply_resize, apply_reverse, apply_trim, apply_vertical,
 };
 use crate::soft::text::{
     layer_base, layer_base_dims, text_base_key, texture_content_hash, TextComposer, TextPaintStats,
 };
 use crate::soft::texture::{Texture, TextureStore};
-use crate::core::{
-    blit, ImageCacheKey, ImageOpSig, ImageSource, RenderReport, SizeSource, SkippedOp, Surface,
-    SOLID_BLACK_PX, SOLID_EMPTY,
-};
 
 #[derive(Clone, Debug)]
 pub struct RenderOutput {
@@ -32,21 +30,13 @@ pub(crate) type Snapshots = BTreeMap<CopyId, Surface>;
 pub struct SoftRenderer {
     textures: TextureStore,
     snapshots: Snapshots,
-   
+
     last_screen: Option<Arc<Surface>>,
-   
-   
-   
-   
+
     image_cache: BTreeMap<ImageCacheKey, Rc<Texture>>,
-   
+
     text: TextComposer,
-   
-   
-   
-   
-   
-   
+
     diffusion_seed: u32,
 }
 
@@ -55,11 +45,7 @@ impl SoftRenderer {
         Self::new_with_tuning(textures, crate::core::RenderTuning::default())
     }
 
-   
-    pub fn new_with_tuning(
-        textures: TextureStore,
-        tuning: crate::core::RenderTuning,
-    ) -> Self {
+    pub fn new_with_tuning(textures: TextureStore, tuning: crate::core::RenderTuning) -> Self {
         Self {
             textures,
             snapshots: BTreeMap::new(),
@@ -70,20 +56,13 @@ impl SoftRenderer {
         }
     }
 
-   
-   
     pub fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
         self.textures.preload_parallel(keys);
         let mut errors = 0u64;
         for key in keys {
             if let Err(diag) = self.textures.resolve(key) {
                 errors += 1;
-               
-               
-               
-               
-               
-               
+
                 log::debug!(
                     target: "yu-render",
                     "[asset] preload miss key={}: {} {}",
@@ -96,70 +75,51 @@ impl SoftRenderer {
         (keys.len() as u64, errors)
     }
 
-   
-   
-   
-   
     pub fn prefetch_assets(&mut self, keys: &[Vec<u8>]) -> u64 {
         self.textures.prefetch_request(keys)
     }
 
-   
     pub fn prefetch_enabled(&self) -> bool {
         self.textures.prefetch_enabled()
     }
 
-   
     pub fn with_text_source(mut self, source: yu_font::FontSource) -> Self {
         self.text = TextComposer::with_source(source);
         self
     }
 
-   
     pub fn text_composer(&mut self) -> &mut TextComposer {
         &mut self.text
     }
 
-   
     pub fn warm_text(&mut self) {
         let _ = self.text.warm();
     }
 
-   
     #[must_use]
     pub fn font_summary(&self) -> Option<&str> {
         self.text.source_summary()
     }
 
-   
     #[must_use]
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         self.text.glyph_cache_stats()
     }
 
-   
     #[must_use]
     pub fn force_font(&self) -> Option<&str> {
         self.text.force_font()
     }
 
-   
     pub fn set_force_font(&mut self, family: Option<String>) {
         self.text.set_force_font(family);
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn reset(&mut self) {
         self.snapshots.clear();
         self.last_screen = None;
         self.image_cache.clear();
-       
+
         self.text.clear_text_caches();
     }
 
@@ -171,31 +131,19 @@ impl SoftRenderer {
         &mut self.textures
     }
 
-   
     pub fn asset_cached(&self, key: &[u8]) -> bool {
         self.textures.cached(key)
     }
 
-   
-   
-   
-   
     pub fn set_last_screen(&mut self, screen: Option<std::sync::Arc<Surface>>) {
         self.last_screen = screen;
     }
 
-   
-   
-   
-   
     pub fn snapshot_surface(&self, id: CopyId) -> Option<&Surface> {
         self.snapshots.get(&id)
     }
 
-   
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> RenderOutput {
-       
-       
         self.textures.begin_frame_for(frame);
         prune_snapshots(&mut self.snapshots, frame);
         let mut st = RenderState::new(frame, &mut self.text, &mut self.diffusion_seed);
@@ -258,40 +206,20 @@ impl SoftRenderer {
                     let clear = pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0]));
                     let mut surface = Surface::new(width, height, clear.rgba);
                     for op in &pass.ops {
-                        draw_op(
-                            &mut self.textures,
-                            &self.snapshots,
-                            frame,
-                            op,
-                            &mut surface,
-                            &mut st,
-                        );
+                        draw_op(&mut self.textures, &self.snapshots, frame, op, &mut surface, &mut st);
                     }
                     st.report.offscreen_passes += 1;
-                   
-                   
-                   
-                   
+
                     for px in surface.rgba.chunks_exact_mut(4) {
                         px[3] = 255;
                     }
                     st.offscreens.insert(id.clone(), surface);
                 }
                 PassTarget::Screen => {
-                   
-                   
                     let clear = frame.clear;
-                    let mut surface =
-                        Surface::new(frame.viewport.width, frame.viewport.height, clear.rgba);
+                    let mut surface = Surface::new(frame.viewport.width, frame.viewport.height, clear.rgba);
                     for op in &pass.ops {
-                        draw_op(
-                            &mut self.textures,
-                            &self.snapshots,
-                            frame,
-                            op,
-                            &mut surface,
-                            &mut st,
-                        );
+                        draw_op(&mut self.textures, &self.snapshots, frame, op, &mut surface, &mut st);
                     }
                     screen = Some(surface);
                 }
@@ -304,15 +232,9 @@ impl SoftRenderer {
             "every op must be either drawn or skipped exactly once"
         );
         st.report.missing_assets = self.textures.issues();
-        let mut surface = screen.unwrap_or_else(|| {
-            Surface::new(
-                frame.viewport.width,
-                frame.viewport.height,
-                frame.clear.rgba,
-            )
-        });
-       
-       
+        let mut surface =
+            screen.unwrap_or_else(|| Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba));
+
         if let Some(layout) = frame.text_layout.as_ref() {
             if let Some(target) = &layout.target {
                 if !frame.layers.iter().any(|l| &l.id == target) {
@@ -324,10 +246,7 @@ impl SoftRenderer {
                 }
             }
         }
-       
-       
-       
-       
+
         for px in surface.rgba.chunks_exact_mut(4) {
             px[3] = 255;
         }
@@ -354,16 +273,14 @@ fn prune_snapshots(snapshots: &mut Snapshots, frame: &CompositorFrame) {
         for op in &pass.ops {
             if let Op::Copy(copy) = op {
                 live.insert(copy.id);
-               
-               
+
                 if let Some(TextureRef::Snapshot(id)) = &copy.source_texture {
                     live.insert(*id);
                 }
             }
         }
     }
-   
-   
+
     for snapshot in frame.screen_snapshots.values() {
         live.extend(snapshot.snapshot_textures.iter().copied());
     }
@@ -383,67 +300,33 @@ fn apply_image_op(
     if target != pass_target {
         return Err("gfx.imageop.target.mismatch".to_string());
     }
-   
-   
+
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
     } else {
         None
     };
-   
-   
-   
-   
-   
-   
-   
-    let command_base = image
-        .target_base
-        .as_ref()
-        .map(|base| base.texture.clone())
-        .or_else(|| {
-            if target == &image.source {
-                image.source_texture.clone()
-            } else {
-                None
-            }
-        });
+
+    let command_base = image.target_base.as_ref().map(|base| base.texture.clone()).or_else(|| {
+        if target == &image.source {
+            image.source_texture.clone()
+        } else {
+            None
+        }
+    });
     if let Some(base) = command_base {
-        if st
-            .override_bases
-            .get(target)
-            .is_some_and(|prev| prev != &base)
-        {
+        if st.override_bases.get(target).is_some_and(|prev| prev != &base) {
             st.texture_overrides.remove(target);
         }
         st.override_bases.insert(target.clone(), base);
     } else {
-       
         st.override_bases.remove(target);
     }
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     if image.action.is_layer_composite() {
         let dx = image.x.map_or(0, |v| v.round() as i64);
         let dy = image.y.map_or(0, |v| v.round() as i64);
-       
+
         let upper = layer_surface(
             textures,
             snapshots,
@@ -454,17 +337,22 @@ fn apply_image_op(
         )?;
         let mut lower = match st.texture_overrides.remove(target) {
             Some(t) => Rc::try_unwrap(t).unwrap_or_else(|rc| (*rc).clone()),
-            None => base_texture(textures, snapshots, frame, target, target_fallback, image.target_base.as_ref(), None)?,
+            None => base_texture(
+                textures,
+                snapshots,
+                frame,
+                target,
+                target_fallback,
+                image.target_base.as_ref(),
+                None,
+            )?,
         };
         let upper = crate::soft::texture::Texture {
             width: upper.width,
             height: upper.height,
             rgba: upper.rgba,
         };
-       
-       
-       
-       
+
         let src_layer_alpha = u32::from(image.source_alpha.clamp(0, 256) as u16);
         let dst_layer_alpha = u32::from(image.target_alpha.clamp(0, 256) as u16);
         match &image.action {
@@ -476,7 +364,6 @@ fn apply_image_op(
                 dy,
                 src_layer_alpha,
                 256,
-
             ),
             ImageAction::Merge2 => crate::soft::imagefilters::apply_merge_at_layers(
                 &mut lower,
@@ -487,14 +374,9 @@ fn apply_image_op(
                 src_layer_alpha,
                 dst_layer_alpha,
             ),
-            ImageAction::Other("xor") => {
-                crate::soft::imagefilters::apply_bitwise_at(&mut lower, &upper, true, dx, dy)
-            }
-            ImageAction::Other("and") => {
-                crate::soft::imagefilters::apply_bitwise_at(&mut lower, &upper, false, dx, dy)
-            }
-           
-           
+            ImageAction::Other("xor") => crate::soft::imagefilters::apply_bitwise_at(&mut lower, &upper, true, dx, dy),
+            ImageAction::Other("and") => crate::soft::imagefilters::apply_bitwise_at(&mut lower, &upper, false, dx, dy),
+
             ImageAction::Other("mask_alpha") => {
                 if lower.width != upper.width || lower.height != upper.height {
                     return Err("gfx.mask.size.mismatch".to_string());
@@ -508,24 +390,14 @@ fn apply_image_op(
         st.texture_overrides.insert(target.clone(), Rc::new(lower));
         return Ok(());
     }
-   
-   
-   
-   
-   
-    let region = if matches!(
-        &image.action,
-        ImageAction::Other("transition" | "transition2")
-    ) {
+
+    let region = if matches!(&image.action, ImageAction::Other("transition" | "transition2")) {
         None
     } else {
         match (image.x, image.y, image.x2, image.y2) {
-            (Some(x), Some(y), Some(x2), Some(y2)) => Some((
-                x.round() as i64,
-                y.round() as i64,
-                x2.round() as i64,
-                y2.round() as i64,
-            )),
+            (Some(x), Some(y), Some(x2), Some(y2)) => {
+                Some((x.round() as i64, y.round() as i64, x2.round() as i64, y2.round() as i64))
+            }
             (None, None, None, None) => None,
             _ => return Err("gfx.imageop.region.partial".to_string()),
         }
@@ -534,11 +406,11 @@ fn apply_image_op(
         let (Some(dw), Some(dh)) = (image.sx, image.sy) else {
             return Err("gfx.imageop.size.missing".to_string());
         };
-       
+
         if dw <= 0.0 || dh <= 0.0 {
             return Ok(());
         }
-       
+
         let (dw, dh) = (dw.round() as u32, dh.round() as u32);
         let layer = frame
             .layers
@@ -574,7 +446,7 @@ fn apply_image_op(
                 return Ok(());
             }
         }
-       
+
         let source = layer_surface(
             textures,
             snapshots,
@@ -584,10 +456,6 @@ fn apply_image_op(
             image.source_texture.as_ref(),
         )?;
         if region.is_none() {
-           
-           
-           
-           
             let texture = crate::soft::texture::Texture {
                 width: source.width,
                 height: source.height,
@@ -618,22 +486,19 @@ fn apply_image_op(
         st.texture_overrides.insert(target.clone(), scaled);
         return Ok(());
     }
-   
-   
+
     if matches!(
         image.action,
         ImageAction::Reverse | ImageAction::Horizontal | ImageAction::Vertical
     ) {
         if let Some(src) = st.texture_overrides.get(&image.source) {
-           
             let mut texture = (**src).clone();
             match image.action {
                 ImageAction::Reverse => apply_reverse(&mut texture),
                 ImageAction::Vertical => apply_vertical(&mut texture),
                 _ => apply_horizontal(&mut texture),
             }
-            st.texture_overrides
-                .insert(target.clone(), Rc::new(texture));
+            st.texture_overrides.insert(target.clone(), Rc::new(texture));
             return Ok(());
         }
         if let Some(layer) = frame.layers.iter().find(|l| l.id == image.source) {
@@ -663,8 +528,15 @@ fn apply_image_op(
                     return Ok(());
                 }
             }
-            let mut texture =
-                base_texture(textures, snapshots, frame, target, target_fallback, image.target_base.as_ref(), None)?;
+            let mut texture = base_texture(
+                textures,
+                snapshots,
+                frame,
+                target,
+                target_fallback,
+                image.target_base.as_ref(),
+                None,
+            )?;
             match image.action {
                 ImageAction::Reverse => apply_reverse(&mut texture),
                 ImageAction::Vertical => apply_vertical(&mut texture),
@@ -678,29 +550,14 @@ fn apply_image_op(
             return Ok(());
         }
     }
-   
-   
-   
-   
-   
-   
-    if matches!(&image.action, ImageAction::Other("transition"))
-        && image.x.is_none()
-        && image.y.is_none()
-    {
+
+    if matches!(&image.action, ImageAction::Other("transition")) && image.x.is_none() && image.y.is_none() {
         let from_id = &image.source;
         let to_id = image
             .source2
             .as_ref()
             .ok_or_else(|| "gfx.imageop.source.missing".to_string())?;
-        let from = layer_surface(
-            textures,
-            snapshots,
-            frame,
-            from_id,
-            st,
-            image.source_texture.as_ref(),
-        )?;
+        let from = layer_surface(textures, snapshots, frame, from_id, st, image.source_texture.as_ref())?;
         let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
         let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
         let blended = crate::soft::imageop::blend_transition(
@@ -716,14 +573,10 @@ fn apply_image_op(
             },
             blend,
         );
-        st.texture_overrides
-            .insert(target.clone(), Rc::new(blended));
+        st.texture_overrides.insert(target.clone(), Rc::new(blended));
         return Ok(());
     }
-    if matches!(
-        &image.action,
-        ImageAction::Other("transition" | "transition2")
-    ) {
+    if matches!(&image.action, ImageAction::Other("transition" | "transition2")) {
         let from_id = &image.source;
         let to_id = image
             .source2
@@ -740,14 +593,7 @@ fn apply_image_op(
         } else {
             None
         };
-        let from = layer_surface(
-            textures,
-            snapshots,
-            frame,
-            from_id,
-            st,
-            image.source_texture.as_ref(),
-        )?;
+        let from = layer_surface(textures, snapshots, frame, from_id, st, image.source_texture.as_ref())?;
         let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
         let from = crate::soft::texture::Texture {
             width: from.width,
@@ -759,21 +605,33 @@ fn apply_image_op(
             height: to.height,
             rgba: to.rgba,
         };
-       
-       
-        let target_is_source =
-            target == from_id || target == to_id || mask_id.is_some_and(|id| target == id);
+
+        let target_is_source = target == from_id || target == to_id || mask_id.is_some_and(|id| target == id);
         let base = if target_is_source {
             match st.texture_overrides.get(target) {
                 Some(texture) => (**texture).clone(),
-                None => base_texture(textures, snapshots, frame, target, target_fallback, image.target_base.as_ref(), None)?,
+                None => base_texture(
+                    textures,
+                    snapshots,
+                    frame,
+                    target,
+                    target_fallback,
+                    image.target_base.as_ref(),
+                    None,
+                )?,
             }
         } else {
             match st.texture_overrides.remove(target) {
-                Some(texture) => {
-                    Rc::try_unwrap(texture).unwrap_or_else(|rc| (*rc).clone())
-                }
-                None => base_texture(textures, snapshots, frame, target, target_fallback, image.target_base.as_ref(), None)?,
+                Some(texture) => Rc::try_unwrap(texture).unwrap_or_else(|rc| (*rc).clone()),
+                None => base_texture(
+                    textures,
+                    snapshots,
+                    frame,
+                    target,
+                    target_fallback,
+                    image.target_base.as_ref(),
+                    None,
+                )?,
             }
         };
         let dx = image.x.map_or(0, |v| v.round() as i64);
@@ -795,16 +653,9 @@ fn apply_image_op(
         st.texture_overrides.insert(target.clone(), Rc::new(out));
         return Ok(());
     }
-   
-   
-   
-   
-   
-    let filter_from_source = image
-        .target
-        .as_ref()
-        .is_some_and(|t| t != &image.source)
-        && image.action.is_in_place_filter();
+
+    let filter_from_source =
+        image.target.as_ref().is_some_and(|t| t != &image.source) && image.action.is_in_place_filter();
     let mut texture = if filter_from_source {
         match st.texture_overrides.get(&image.source) {
             Some(texture) => (**texture).clone(),
@@ -858,8 +709,6 @@ fn apply_image_op(
             apply_vertical(&mut texture);
         }
         ImageAction::Resize => {
-           
-           
             let (x, y, x2, y2) = (
                 image.x.unwrap_or(0.0).round() as i64,
                 image.y.unwrap_or(0.0).round() as i64,
@@ -869,8 +718,6 @@ fn apply_image_op(
             apply_resize(&mut texture, x, y, x2, y2)?;
         }
         ImageAction::Trim => {
-           
-           
             let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
             apply_trim(&mut texture, set);
         }
@@ -885,9 +732,8 @@ fn apply_image_op(
             crate::soft::imagefilters::apply_rotation(&mut texture, deg);
         }
         ImageAction::Other(
-            name @ ("saido" | "akarusa" | "mono" | "mosaic" | "blur" | "diffusion" | "whirlpool"
-            | "raster" | "raster2" | "raster3" | "blur2" | "blur3" | "blur4" | "blur5"
-            | "blur6" | "rotation2"),
+            name @ ("saido" | "akarusa" | "mono" | "mosaic" | "blur" | "diffusion" | "whirlpool" | "raster" | "raster2"
+            | "raster3" | "blur2" | "blur3" | "blur4" | "blur5" | "blur6" | "rotation2"),
         ) => {
             let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
             let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
@@ -896,23 +742,12 @@ fn apply_image_op(
                 "akarusa" => crate::soft::imagefilters::apply_akarusa(&mut texture, set),
                 "mono" => crate::soft::imagefilters::apply_mono(&mut texture, set),
                 "mosaic" => crate::soft::imagefilters::apply_mosaic(&mut texture, set),
-               
-               
-               
-               
-               
-               
-               
-               
+
                 "blur" | "blur4" => {
                     crate::soft::imagefilters::apply_blur(&mut texture, set.max(1), image.alpha_aware);
                 }
-                "blur2" => {
-                    crate::soft::imagefilters::apply_blur_h(&mut texture, set.max(1), image.alpha_aware)
-                }
-                "blur3" => {
-                    crate::soft::imagefilters::apply_blur_v(&mut texture, set.max(1), image.alpha_aware)
-                }
+                "blur2" => crate::soft::imagefilters::apply_blur_h(&mut texture, set.max(1), image.alpha_aware),
+                "blur3" => crate::soft::imagefilters::apply_blur_v(&mut texture, set.max(1), image.alpha_aware),
                 "blur5" => crate::soft::imagefilters::apply_blur_alpha_mask(&mut texture, set.max(1)),
                 "blur6" => {
                     if image.alpha_aware {
@@ -921,14 +756,9 @@ fn apply_image_op(
                         crate::soft::imagefilters::apply_blur(&mut texture, set.max(1), false)
                     }
                 }
-                "diffusion" => {
-                    crate::soft::imagefilters::apply_diffusion(&mut texture, set, st.diffusion_seed)
-                }
+                "diffusion" => crate::soft::imagefilters::apply_diffusion(&mut texture, set, st.diffusion_seed),
                 "whirlpool" => crate::soft::imagefilters::apply_whirlpool(&mut texture, set),
-               
-               
-               
-               
+
                 "raster" => crate::soft::imagefilters::apply_raster(
                     &mut texture,
                     set,
@@ -947,7 +777,7 @@ fn apply_image_op(
                     set2,
                     crate::soft::imagefilters::RasterAxis::Both,
                 ),
-               
+
                 "rotation2" => crate::soft::imagefilters::apply_rotation(&mut texture, set),
                 _ => return Err("gfx.imageop.unsupported".to_string()),
             }
@@ -955,8 +785,7 @@ fn apply_image_op(
         ImageAction::Other("sepia") => crate::soft::imagefilters::apply_sepia(&mut texture),
         _ => return Err("gfx.imageop.unsupported".to_string()),
     }
-    st.texture_overrides
-        .insert(target.clone(), Rc::new(texture));
+    st.texture_overrides.insert(target.clone(), Rc::new(texture));
     Ok(())
 }
 
@@ -974,52 +803,29 @@ fn apply_copy_op(
         return Err("gfx.copy.target.mismatch".to_string());
     }
     if snapshots.contains_key(&copy.id) {
-       
         return Ok(());
     }
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     let source = match &copy.source {
-       
-       
         CopySource::Screen(_) => {
             if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
                 compose_screen_snapshot(textures, snapshots, frame, snapshot, st)?
             } else {
                 match last_screen {
                     Some(surface) => surface.clone(),
-                    None => Surface::new(
-                        frame.viewport.width,
-                        frame.viewport.height,
-                        frame.clear.rgba,
-                    ),
+                    None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
                 }
             }
         }
         CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
         CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
         CopySource::Layer(id) => {
-            let mut surface = match layer_surface(
-                textures,
-                snapshots,
-                frame,
-                id,
-                st,
-                copy.source_texture.as_ref(),
-            ) {
-                Err(reason) if copy.blank_if_source_missing
-                    && copy.texts.is_empty()
-                    && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
-                    && reason == crate::core::texture::code::MISSING =>
+            let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
+                Err(reason)
+                    if copy.blank_if_source_missing
+                        && copy.texts.is_empty()
+                        && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
+                        && reason == crate::core::texture::code::MISSING =>
                 {
                     Surface::new(1, 1, SOLID_EMPTY)
                 }
@@ -1031,23 +837,9 @@ fn apply_copy_op(
             surface
         }
     };
-   
-   
-   
-   
-   
-   
+
     let (x0, y0, x1, y1) = copy.region.resolve(source.width, source.height);
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     let layer_source = matches!(copy.source, yu_gfx::CopySource::Layer(_));
     let (width, height) = if layer_source {
         (source.width, source.height)
@@ -1066,12 +858,7 @@ fn apply_copy_op(
     Ok(())
 }
 
-fn compose_copy_texts(
-    textures: &mut TextureStore,
-    surface: &mut Surface,
-    copy: &CopyOp,
-    st: &mut RenderState,
-) {
+fn compose_copy_texts(textures: &mut TextureStore, surface: &mut Surface, copy: &CopyOp, st: &mut RenderState) {
     let base = Texture {
         width: surface.width,
         height: surface.height,
@@ -1079,9 +866,7 @@ fn compose_copy_texts(
     };
     let refs: Vec<&TextDraw> = copy.texts.iter().collect();
     let images = text_images_for_draws(textures, &refs);
-    let (composed, stats) = st
-        .text
-        .compose_layer_assets(&base, &copy.texts, None, &images);
+    let (composed, stats) = st.text.compose_layer_assets(&base, &copy.texts, None, &images);
     merge_text_stats(&mut st.report, stats);
     if let Some(texture) = composed {
         surface.width = texture.width;
@@ -1111,7 +896,6 @@ fn compose_screen_snapshot(
     snap_frame.text_revisions = snapshot.text_revisions.clone();
     snap_frame.text_layout = snapshot.text_layout.clone();
 
-   
     let saved_offscreens = std::mem::take(&mut st.offscreens);
     let saved_overrides = std::mem::take(&mut st.texture_overrides);
     let saved_bases = std::mem::take(&mut st.override_bases);
@@ -1119,11 +903,7 @@ fn compose_screen_snapshot(
     let saved_composed = std::mem::take(&mut st.text_composed);
     let saved_report = st.report.clone();
     let saved_skipped = st.skipped.clone();
-   
-   
-   
-   
-   
+
     st.texture_overrides = {
         let mut filtered = std::collections::BTreeMap::new();
         for (id, texture) in &saved_overrides {
@@ -1180,11 +960,7 @@ fn compose_screen_snapshot(
             .iter()
             .find(|pass| matches!(pass.target, PassTarget::Screen))
             .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
-        let mut surface = Surface::new(
-            frame.viewport.width,
-            frame.viewport.height,
-            frame.clear.rgba,
-        );
+        let mut surface = Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba);
         for op in &screen_pass.ops {
             draw_op(textures, snapshots, &snap_frame, op, &mut surface, st);
         }
@@ -1222,11 +998,7 @@ fn compose_group(
     }
     let clear = pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0]));
     let mut surface = Surface::new(width, height, clear.rgba);
-   
-   
-   
-   
-   
+
     let report = st.report.clone();
     let skipped = st.skipped.clone();
     for op in &pass.ops {
@@ -1271,15 +1043,12 @@ fn layer_surface(
     fallback: Option<&TextureRef>,
 ) -> Result<Surface, String> {
     let layer = frame.layers.iter().find(|layer| &layer.id == id);
-   
-   
+
     let replaced = matches!(
         (layer, fallback),
         (Some(layer), Some(fallback)) if layer.texture != *fallback
     );
-   
-   
-   
+
     if !replaced || matches!(fallback, Some(TextureRef::Snapshot(_))) {
         if let Some(texture) = st
             .texture_overrides
@@ -1296,7 +1065,6 @@ fn layer_surface(
         }
     }
     let texture = match (layer, fallback) {
-       
         (Some(layer), Some(fallback)) if layer.texture != *fallback => fallback,
         (Some(layer), _) => &layer.texture,
         (None, Some(fallback)) => fallback,
@@ -1311,9 +1079,7 @@ fn layer_surface(
             .resolve_movie(asset, *frame)
             .map(Surface::from_texture)
             .map_err(|diag| diag.code.to_string()),
-        TextureRef::SolidBlack1x1 => Ok(Surface::from_texture(&solid_fill_texture(
-            layer.map(|l| l.as_ref()),
-        ))),
+        TextureRef::SolidBlack1x1 => Ok(Surface::from_texture(&solid_fill_texture(layer.map(|l| l.as_ref())))),
         TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
             .cloned()
@@ -1333,9 +1099,7 @@ fn base_texture(
     solid_size: Option<(u32, u32)>,
 ) -> Result<Texture, String> {
     let layer = frame.layers.iter().find(|layer| &layer.id == target);
-   
-   
-   
+
     let recorded_texture = if layer.is_none() {
         recorded.map(|base| &base.texture)
     } else {
@@ -1454,9 +1218,7 @@ fn draw_op(
             }
             st.report.ops_drawn += 1;
         }
-        Op::Transition(transition) => {
-            draw_transition(textures, snapshots, frame, op, transition, dst, st)
-        }
+        Op::Transition(transition) => draw_transition(textures, snapshots, frame, op, transition, dst, st),
         Op::Mask(_) => {
             let reason = status_reason(op).unwrap_or("mask.unsupported");
             st.skip_op(op, reason);
@@ -1479,11 +1241,7 @@ fn apply_layer_text(
     layer: &Layer,
     st: &mut RenderState,
 ) {
-    let draws: Vec<&TextDraw> = frame
-        .text_draws
-        .iter()
-        .filter(|d| d.target == layer.id)
-        .collect();
+    let draws: Vec<&TextDraw> = frame.text_draws.iter().filter(|d| d.target == layer.id).collect();
     let layout = frame
         .text_layout
         .as_ref()
@@ -1494,21 +1252,17 @@ fn apply_layer_text(
     if !layer.visible {
         return;
     }
-   
-   
+
     if !st.text_composed.insert(layer.id.clone()) {
         return;
     }
-   
-   
-   
+
     let revision = frame.text_revisions.get(&layer.id).copied().unwrap_or(0);
     let override_hash = st
         .texture_overrides
         .get(&layer.id)
         .map(|t| texture_content_hash(t))
         .or_else(|| {
-           
             layer.fill.map(|px| {
                 let mut h = 0xcbf2_9ce4_8422_2325u64;
                 for b in px {
@@ -1527,19 +1281,13 @@ fn apply_layer_text(
     let composed = match dims {
         Ok(dims) => {
             let overrides = &st.texture_overrides;
-            st.text.compose_layer_cached_assets(
-                &layer.id,
-                revision,
-                base_key,
-                dims,
-                &draws,
-                layout,
-                &images,
-                || match overrides.get(&layer.id) {
-                    Some(t) => Ok(t.clone()),
-                    None => layer_base(textures, snapshots, layer).map(Rc::new),
-                },
-            )
+            st.text
+                .compose_layer_cached_assets(&layer.id, revision, base_key, dims, &draws, layout, &images, || {
+                    match overrides.get(&layer.id) {
+                        Some(t) => Ok(t.clone()),
+                        None => layer_base(textures, snapshots, layer).map(Rc::new),
+                    }
+                })
         }
         Err(reason) => Err(reason),
     };
@@ -1558,8 +1306,7 @@ fn apply_layer_text(
         }
     };
     if let Some(composed) = composed {
-        st.texture_overrides
-            .insert(layer.id.clone(), composed.texture);
+        st.texture_overrides.insert(layer.id.clone(), composed.texture);
         st.text_override_ids.insert(layer.id.clone());
     }
 }
@@ -1576,7 +1323,7 @@ fn text_images_for_draws(
         if images.contains_key(&image.asset) {
             continue;
         }
-       
+
         if let Ok(texture) = textures.resolve_shared(&image.asset) {
             images.insert(image.asset.clone(), texture);
         }
@@ -1618,15 +1365,12 @@ fn draw_transition(
         st.skip_op(op, format!("blend.{}", layer.blend.name()));
         return;
     };
-   
+
     let Some(to) = transition.to.as_ref() else {
         draw_layer(textures, snapshots, frame, op, layer, dst, st);
         return;
     };
-   
-   
-   
-   
+
     let layer_fill = |id: Option<&yu_gfx::LayerId>| {
         id.and_then(|id| frame.layers.iter().find(|l| &l.id == id))
             .and_then(|l| l.fill)
@@ -1645,22 +1389,11 @@ fn draw_transition(
             return;
         }
     };
-   
-   
-   
+
     let mask_fill = layer_fill(transition.to_layer.as_ref());
     let mask = match transition.to_base.as_ref() {
-        Some(base) => {
-            resolve_source_with_override(textures, snapshots, st, None, mask_fill, base)
-        }
-        None => resolve_source_with_override(
-            textures,
-            snapshots,
-            st,
-            transition.to_layer.as_ref(),
-            mask_fill,
-            to,
-        ),
+        Some(base) => resolve_source_with_override(textures, snapshots, st, None, mask_fill, base),
+        None => resolve_source_with_override(textures, snapshots, st, transition.to_layer.as_ref(), mask_fill, to),
     };
     let mask = match mask {
         Ok(image) => image,
@@ -1677,9 +1410,7 @@ fn draw_transition(
     };
     let filter = pick_filter(frame, from_ref.width, from_ref.height, width, height);
     let (x, y) = (layer.transform.x, layer.transform.y);
-   
-   
-   
+
     let alpha = ((f64::from(layer.alpha.clamp(0, 256)) * 255.0) / 256.0).round() as u8;
     let (draw_w, draw_h) = scaled_dims(layer, width, height);
     draw_image(
@@ -1762,9 +1493,7 @@ fn resolve_source(
                 rgba: texture.rgba.clone(),
             })
             .map_err(|diag| diag.code.to_string()),
-       
-       
-       
+
         TextureRef::SolidBlack1x1 => Ok(OwnedImage {
             width: 1,
             height: 1,
@@ -1816,10 +1545,9 @@ fn draw_layer(
         st.skip_op(op, format!("blend.{}", layer.blend.name()));
         return;
     };
-   
+
     let (scale_x, scale_y) = layer.affine_scale();
-   
-   
+
     let override_ok = st
         .override_bases
         .get(&layer.id)
@@ -1856,8 +1584,6 @@ fn draw_layer(
     };
 
     match &layer.texture {
-       
-       
         TextureRef::Movie {
             asset,
             frame: movie_frame,
@@ -1889,39 +1615,35 @@ fn draw_layer(
             }
             Err(diag) => st.skip_op(op, diag.code.to_string()),
         },
-        TextureRef::Asset(key) => {
-            match textures.resolve(key) {
-                Ok(texture) => {
-                    let (natural_width, natural_height) = (texture.width, texture.height);
-                   
-                   
-                   
-                    let (width, height) = match layer.image_size() {
-                        Some(size) => (size.width, size.height),
-                        None => (natural_width, natural_height),
-                    };
-                    let filter = pick_filter(frame, natural_width, natural_height, width, height);
-                    let (x, y) = (layer.transform.x, layer.transform.y);
-                    {
-                        let image = ImageRef::from_texture(texture);
-                        draw_image(
-                            dst,
-                            image,
-                            x,
-                            y,
-                            f64::from(width) * scale_x,
-                            f64::from(height) * scale_y,
-                            layer_alpha(layer.alpha),
-                            mode,
-                            filter,
-                            None,
-                        );
-                    }
-                    st.report.ops_drawn += 1;
+        TextureRef::Asset(key) => match textures.resolve(key) {
+            Ok(texture) => {
+                let (natural_width, natural_height) = (texture.width, texture.height);
+
+                let (width, height) = match layer.image_size() {
+                    Some(size) => (size.width, size.height),
+                    None => (natural_width, natural_height),
+                };
+                let filter = pick_filter(frame, natural_width, natural_height, width, height);
+                let (x, y) = (layer.transform.x, layer.transform.y);
+                {
+                    let image = ImageRef::from_texture(texture);
+                    draw_image(
+                        dst,
+                        image,
+                        x,
+                        y,
+                        f64::from(width) * scale_x,
+                        f64::from(height) * scale_y,
+                        layer_alpha(layer.alpha),
+                        mode,
+                        filter,
+                        None,
+                    );
                 }
-                Err(diag) => st.skip_op(op, diag.code.to_string()),
+                st.report.ops_drawn += 1;
             }
-        }
+            Err(diag) => st.skip_op(op, diag.code.to_string()),
+        },
         TextureRef::SolidBlack1x1 => {
             let width = explicit_width.unwrap_or(1);
             let height = explicit_height.unwrap_or(1);
@@ -2007,35 +1729,26 @@ fn draw_layer(
 
 struct RenderState<'a> {
     offscreens: BTreeMap<LayerId, Surface>,
-   
+
     diffusion_seed: &'a mut u32,
-   
+
     texture_overrides: BTreeMap<LayerId, Rc<Texture>>,
-   
-   
-   
+
     override_bases: BTreeMap<LayerId, TextureRef>,
-   
-   
+
     text_override_ids: BTreeSet<LayerId>,
-   
-   
-   
+
     text_composed: BTreeSet<LayerId>,
     skipped: BTreeMap<(&'static str, String, String), u32>,
-   
+
     failed_targets: BTreeSet<Vec<u8>>,
     report: RenderReport,
-   
+
     text: &'a mut TextComposer,
 }
 
 impl<'a> RenderState<'a> {
-    fn new(
-        frame: &CompositorFrame,
-        text: &'a mut TextComposer,
-        diffusion_seed: &'a mut u32,
-    ) -> Self {
+    fn new(frame: &CompositorFrame, text: &'a mut TextComposer, diffusion_seed: &'a mut u32) -> Self {
         let visible_layers = frame.layers.iter().filter(|l| l.visible).count();
         Self {
             offscreens: BTreeMap::new(),
@@ -2052,7 +1765,7 @@ impl<'a> RenderState<'a> {
                 viewport_width: frame.viewport.width,
                 viewport_height: frame.viewport.height,
                 layers: frame.layers.len(),
-               
+
                 active_layers: frame.layers.len(),
                 visible_layers,
                 passes: 0,
@@ -2114,7 +1827,7 @@ fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>) -> bool {
                 && supported_blend(group.layer.blend).is_some()
                 && offscreens.get(&group.offscreen).copied().unwrap_or(false)
         }
-       
+
         Op::Transition(transition) => {
             transition.layer.visible
                 && transition.layer.parts.is_empty()
@@ -2124,7 +1837,7 @@ fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>) -> bool {
                     TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
                 )
         }
-       
+
         Op::Mask(_) | Op::Copy(_) | Op::Image(_) => false,
     }
 }
@@ -2134,8 +1847,6 @@ fn layer_predict_drawable(layer: &Layer, offscreens: &BTreeMap<&LayerId, bool>) 
         return false;
     }
     match &layer.texture {
-       
-       
         TextureRef::Asset(_) | TextureRef::Movie { .. } => true,
         TextureRef::SolidBlack1x1 => true,
         TextureRef::Offscreen(id) => offscreens.get(id).copied().unwrap_or(false),
@@ -2162,9 +1873,6 @@ fn status_reason(op: &Op) -> Option<&'static str> {
 }
 
 fn supported_blend(mode: BlendMode) -> Option<BlendMode> {
-   
-   
-   
     Some(mode.engine_effective())
 }
 
@@ -2242,24 +1950,18 @@ impl<'a> ImageRef<'a> {
 
     fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
         let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
-        [
-            self.rgba[i],
-            self.rgba[i + 1],
-            self.rgba[i + 2],
-            self.rgba[i + 3],
-        ]
+        [self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]]
     }
 }
 
 #[derive(Clone, Copy)]
 struct TransitionMask<'a> {
-   
     image: ImageRef<'a>,
-   
+
     fade: f64,
-   
+
     fade2: f64,
-   
+
     transform: yu_gfx::MaskTransform,
 }
 
@@ -2290,22 +1992,14 @@ fn draw_image(
     {
         return;
     }
-   
-   
-   
+
     let flip_x = dest_width < 0.0;
     let flip_y = dest_height < 0.0;
     let (left, top) = if flip_x { (x + dest_width, y) } else { (x, y) };
-    let (left, top) = if flip_y {
-        (left, top + dest_height)
-    } else {
-        (left, top)
-    };
+    let (left, top) = if flip_y { (left, top + dest_height) } else { (left, top) };
     let width = dest_width.abs();
     let height = dest_height.abs();
-   
-   
-   
+
     let clip_x0 = (left.floor() as i64).max(0);
     let clip_y0 = (top.floor() as i64).max(0);
     let clip_x1 = ((left + width).ceil() as i64).min(i64::from(dst.width));
@@ -2313,10 +2007,8 @@ fn draw_image(
     if clip_x1 <= clip_x0 || clip_y1 <= clip_y0 {
         return;
     }
-   
-   
-    let integral =
-        left.fract() == 0.0 && top.fract() == 0.0 && width.fract() == 0.0 && height.fract() == 0.0;
+
+    let integral = left.fract() == 0.0 && top.fract() == 0.0 && width.fract() == 0.0 && height.fract() == 0.0;
     let dest_w_u = width as u32;
     let dest_h_u = height as u32;
     let direct = integral && dest_w_u == image.width && dest_h_u == image.height;
@@ -2333,12 +2025,10 @@ fn draw_image(
         );
         return;
     }
-   
+
     let shader_stage = transition.is_some();
     for py in clip_y0..clip_y1 {
         for px in clip_x0..clip_x1 {
-           
-           
             let dxf = if flip_x {
                 x - (px as f64 + 0.5)
             } else {
@@ -2368,44 +2058,30 @@ fn draw_image(
             let layer_a = alpha;
             let alpha = match transition {
                 Some(mask) => {
-                   
-                   
-                    let (mask_dxf, mask_dyf) =
-                        if mask.transform.flip_h || mask.transform.flip_v {
-                            if integral {
-                                (
-                                    if mask.transform.flip_h {
-                                        f64::from(dest_w_u) - 1.0 - dxf
-                                    } else {
-                                        dxf
-                                    },
-                                    if mask.transform.flip_v {
-                                        f64::from(dest_h_u) - 1.0 - dyf
-                                    } else {
-                                        dyf
-                                    },
-                                )
-                            } else {
-                                (
-                                    if mask.transform.flip_h {
-                                        dest_width - dxf
-                                    } else {
-                                        dxf
-                                    },
-                                    if mask.transform.flip_v {
-                                        dest_height - dyf
-                                    } else {
-                                        dyf
-                                    },
-                                )
-                            }
+                    let (mask_dxf, mask_dyf) = if mask.transform.flip_h || mask.transform.flip_v {
+                        if integral {
+                            (
+                                if mask.transform.flip_h {
+                                    f64::from(dest_w_u) - 1.0 - dxf
+                                } else {
+                                    dxf
+                                },
+                                if mask.transform.flip_v {
+                                    f64::from(dest_h_u) - 1.0 - dyf
+                                } else {
+                                    dyf
+                                },
+                            )
                         } else {
-                            (dxf, dyf)
-                        };
-                    let mut mask_px = if integral
-                        && dest_w_u == mask.image.width
-                        && dest_h_u == mask.image.height
-                    {
+                            (
+                                if mask.transform.flip_h { dest_width - dxf } else { dxf },
+                                if mask.transform.flip_v { dest_height - dyf } else { dyf },
+                            )
+                        }
+                    } else {
+                        (dxf, dyf)
+                    };
+                    let mut mask_px = if integral && dest_w_u == mask.image.width && dest_h_u == mask.image.height {
                         let mx = (mask_dxf.max(0.0) as u32).min(mask.image.width - 1);
                         let my = (mask_dyf.max(0.0) as u32).min(mask.image.height - 1);
                         mask.image.pixel(mx, my)
@@ -2419,29 +2095,14 @@ fn draw_image(
                             filter,
                         )
                     } else {
-                        sample_subpixel(
-                            mask.image,
-                            mask_dxf,
-                            mask_dyf,
-                            dest_width,
-                            dest_height,
-                            filter,
-                        )
+                        sample_subpixel(mask.image, mask_dxf, mask_dyf, dest_width, dest_height, filter)
                     };
                     if mask.transform.reverse {
                         mask_px[0] = 255 - mask_px[0];
                     }
-                   
-                   
-                   
-                   
-                   
-                   
-                   
+
                     let mask_value = (f64::from(mask_px[0]) + 1.0) / 256.0;
-                    let coverage = (mask.fade - 0.5 * mask_value)
-                        .mul_add(mask.fade2, 0.0)
-                        .clamp(0.0, 1.0);
+                    let coverage = (mask.fade - 0.5 * mask_value).mul_add(mask.fade2, 0.0).clamp(0.0, 1.0);
                     let coverage = (coverage * 255.0).round().clamp(0.0, 255.0) as u8;
                     mul255(alpha, coverage)
                 }
@@ -2450,9 +2111,7 @@ fn draw_image(
             let src_alpha = mul255(src[3], alpha);
             let dst_x = px as u32;
             let dst_y = py as u32;
-            let dst_px = dst
-                .pixel(dst_x, dst_y)
-                .expect("clipped destination is inside surface");
+            let dst_px = dst.pixel(dst_x, dst_y).expect("clipped destination is inside surface");
             let out = if shader_stage {
                 blend_pixel_shader(dst_px, src, layer_a, src_alpha, blend)
             } else {
@@ -2496,15 +2155,14 @@ fn draw_direct_normal(
             }
             let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
             if src_alpha == 255 {
-                dst.rgba[dst_index..dst_index + 4]
-                    .copy_from_slice(&image.rgba[src_index..src_index + 4]);
+                dst.rgba[dst_index..dst_index + 4].copy_from_slice(&image.rgba[src_index..src_index + 4]);
                 continue;
             }
             let a = u32::from(src_alpha);
             let inv = 255 - a;
             for channel in 0..3 {
-                let value = u32::from(image.rgba[src_index + channel]) * a
-                    + u32::from(dst.rgba[dst_index + channel]) * inv;
+                let value =
+                    u32::from(image.rgba[src_index + channel]) * a + u32::from(dst.rgba[dst_index + channel]) * inv;
                 dst.rgba[dst_index + channel] = ((value + 127) / 255) as u8;
             }
             let value = a * a + u32::from(dst.rgba[dst_index + 3]) * inv;
@@ -2513,24 +2171,12 @@ fn draw_direct_normal(
     }
 }
 
-fn sample(
-    image: ImageRef<'_>,
-    dx: u32,
-    dy: u32,
-    dest_width: u32,
-    dest_height: u32,
-    filter: FilterMode,
-) -> [u8; 4] {
+fn sample(image: ImageRef<'_>, dx: u32, dy: u32, dest_width: u32, dest_height: u32, filter: FilterMode) -> [u8; 4] {
     match filter {
         FilterMode::Point => {
-            let sx = (i64::from(dx) * 2 + 1).saturating_mul(i64::from(image.width))
-                / (i64::from(dest_width) * 2);
-            let sy = (i64::from(dy) * 2 + 1).saturating_mul(i64::from(image.height))
-                / (i64::from(dest_height) * 2);
-            image.pixel(
-                (sx as u32).min(image.width - 1),
-                (sy as u32).min(image.height - 1),
-            )
+            let sx = (i64::from(dx) * 2 + 1).saturating_mul(i64::from(image.width)) / (i64::from(dest_width) * 2);
+            let sy = (i64::from(dy) * 2 + 1).saturating_mul(i64::from(image.height)) / (i64::from(dest_height) * 2);
+            image.pixel((sx as u32).min(image.width - 1), (sy as u32).min(image.height - 1))
         }
         FilterMode::Linear | FilterMode::Anisotropic => {
             let (x0, fx) = axis_sample(dx, dest_width, image.width);
@@ -2548,11 +2194,7 @@ fn sample(
             let w01 = (65536 - fx) * fy;
             let w11 = fx * fy;
             let mix = |a: u8, b: u8, c: u8, d: u8| -> u8 {
-                let sum = u64::from(a) * w00
-                    + u64::from(b) * w10
-                    + u64::from(c) * w01
-                    + u64::from(d) * w11
-                    + (1 << 31);
+                let sum = u64::from(a) * w00 + u64::from(b) * w10 + u64::from(c) * w01 + u64::from(d) * w11 + (1 << 31);
                 (sum >> 32).min(255) as u8
             };
             [
@@ -2637,49 +2279,23 @@ fn mul255(value: u8, alpha: u8) -> u8 {
     ((u32::from(value) * u32::from(alpha) + 127) / 255) as u8
 }
 
-fn blend_pixel(
-    dst: [u8; 4],
-    src: [u8; 4],
-    layer_alpha: u8,
-    src_alpha: u8,
-    mode: BlendMode,
-) -> [u8; 4] {
+fn blend_pixel(dst: [u8; 4], src: [u8; 4], layer_alpha: u8, src_alpha: u8, mode: BlendMode) -> [u8; 4] {
     blend_pixel_with_stage(dst, src, layer_alpha, src_alpha, mode, false)
 }
 
-fn blend_pixel_shader(
-    dst: [u8; 4],
-    src: [u8; 4],
-    layer_alpha: u8,
-    src_alpha: u8,
-    mode: BlendMode,
-) -> [u8; 4] {
+fn blend_pixel_shader(dst: [u8; 4], src: [u8; 4], layer_alpha: u8, src_alpha: u8, mode: BlendMode) -> [u8; 4] {
     blend_pixel_with_stage(dst, src, layer_alpha, src_alpha, mode, true)
 }
 
-fn stage_reduce(
-    src: [u8; 4],
-    layer: f64,
-    a: f64,
-    mode: BlendMode,
-    shader_stage: bool,
-) -> (f64, f64, f64) {
+fn stage_reduce(src: [u8; 4], layer: f64, a: f64, mode: BlendMode, shader_stage: bool) -> (f64, f64, f64) {
     let tex = |i: usize| f64::from(src[i]) / 255.0;
     if shader_stage {
         return (tex(0), tex(1), tex(2));
     }
-   
+
     match mode.engine_effective() {
         BlendMode::Normal | BlendMode::Add => (tex(0), tex(1), tex(2)),
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
         BlendMode::Screen => (tex(0) * a * layer, tex(1) * a * layer, tex(2) * a * layer),
         BlendMode::Multiply | BlendMode::Darken => (
             tex(0) * layer * a + (1.0 - a),
@@ -2719,22 +2335,17 @@ fn blend_pixel_with_stage(
     if mode.engine_effective() == BlendMode::Normal {
         return blend_normal_integer(dst, src, src_alpha);
     }
-   
-   
-   
-   
-   
+
     let q = |v: f64| v.round().clamp(0.0, 255.0) as u8;
-   
+
     let mode = mode.engine_effective();
-   
-   
+
     let a = f64::from(src_alpha) / 255.0;
     let inv = 1.0 - a;
     let layer = f64::from(layer_alpha) / 255.0;
-   
+
     let (s0, s1, s2) = stage_reduce(src, layer, a, mode, shader_stage);
-   
+
     let s = [
         f64::from(q(s0 * 255.0)),
         f64::from(q(s1 * 255.0)),
@@ -2802,18 +2413,11 @@ pub fn frame_has_drawable_output(frame: &CompositorFrame) -> bool {
     for pass in &frame.passes {
         match &pass.target {
             PassTarget::Offscreen(id) => {
-                let drawable = pass
-                    .ops
-                    .iter()
-                    .any(|op| op_predict_drawable(op, &offscreen_drawable));
+                let drawable = pass.ops.iter().any(|op| op_predict_drawable(op, &offscreen_drawable));
                 offscreen_drawable.insert(id, drawable);
             }
             PassTarget::Screen => {
-                if pass
-                    .ops
-                    .iter()
-                    .any(|op| op_predict_drawable(op, &offscreen_drawable))
-                {
+                if pass.ops.iter().any(|op| op_predict_drawable(op, &offscreen_drawable)) {
                     return true;
                 }
             }
@@ -2829,22 +2433,9 @@ mod tests {
 
     #[test]
     fn blend_normal_uses_source_alpha_squared_for_alpha_channel() {
-       
-        let out = blend_pixel(
-            [0, 0, 0, 255],
-            [255, 255, 255, 255],
-            128,
-            128,
-            BlendMode::Normal,
-        );
+        let out = blend_pixel([0, 0, 0, 255], [255, 255, 255, 255], 128, 128, BlendMode::Normal);
         assert_eq!(out, [128, 128, 128, 191]);
-        let over_transparent = blend_pixel(
-            [0, 0, 0, 0],
-            [255, 255, 255, 255],
-            128,
-            128,
-            BlendMode::Normal,
-        );
+        let over_transparent = blend_pixel([0, 0, 0, 0], [255, 255, 255, 255], 128, 128, BlendMode::Normal);
         assert_eq!(over_transparent, [128, 128, 128, 64]);
     }
 
@@ -2870,10 +2461,7 @@ mod tests {
                     alpha,
                     (0, 0, 1, 1),
                 );
-                assert_eq!(
-                    surface.rgba,
-                    blend_pixel(dst, src, alpha, src_alpha, BlendMode::Normal)
-                );
+                assert_eq!(surface.rgba, blend_pixel(dst, src, alpha, src_alpha, BlendMode::Normal));
             }
         }
     }
@@ -2881,13 +2469,7 @@ mod tests {
     #[test]
     fn blend_add_and_subtract() {
         assert_eq!(
-            blend_pixel(
-                [10, 20, 30, 255],
-                [100, 100, 100, 255],
-                128,
-                128,
-                BlendMode::Add
-            ),
+            blend_pixel([10, 20, 30, 255], [100, 100, 100, 255], 128, 128, BlendMode::Add),
             [60, 70, 80, 255]
         );
         assert_eq!(
@@ -2898,8 +2480,6 @@ mod tests {
                 128,
                 BlendMode::Subtract
             ),
-           
-           
             [50, 50, 50, 191]
         );
     }
@@ -2908,49 +2488,33 @@ mod tests {
     fn blend_multiply_screen_lighten_darken_exclusion_opaque() {
         let dst = [100, 150, 200, 255];
         let src = [200, 100, 50, 255];
-        assert_eq!(
-            blend_pixel(dst, src, 255, 255, BlendMode::Multiply),
-            [78, 59, 39, 255]
-        );
-        assert_eq!(
-            blend_pixel(dst, src, 255, 255, BlendMode::Screen),
-            [222, 191, 211, 255]
-        );
+        assert_eq!(blend_pixel(dst, src, 255, 255, BlendMode::Multiply), [78, 59, 39, 255]);
+        assert_eq!(blend_pixel(dst, src, 255, 255, BlendMode::Screen), [222, 191, 211, 255]);
         assert_eq!(
             blend_pixel(dst, src, 255, 255, BlendMode::Lighten),
             [200, 150, 200, 255]
         );
-        assert_eq!(
-            blend_pixel(dst, src, 255, 255, BlendMode::Darken),
-            [100, 100, 50, 255]
-        );
+        assert_eq!(blend_pixel(dst, src, 255, 255, BlendMode::Darken), [100, 100, 50, 255]);
         assert_eq!(
             blend_pixel(dst, src, 255, 255, BlendMode::Exclusion),
-           
-           
             [143, 132, 172, 0]
         );
     }
 
     #[test]
     fn blend_screen_uses_stage1_current_alpha_for_source_rgb() {
-       
-       
-       
-       
         let dst = [100, 150, 200, 255];
         assert_eq!(
             blend_pixel(dst, [255, 255, 255, 0], 255, 0, BlendMode::Screen),
             dst,
             "a lit quad with texture alpha=0 must not change the screen"
         );
-       
+
         assert_eq!(
             blend_pixel(dst, [255, 255, 255, 128], 255, 128, BlendMode::Screen),
             [178, 203, 228, 255]
         );
-       
-       
+
         assert_eq!(
             blend_pixel([0, 0, 0, 0], [255, 255, 255, 255], 128, 128, BlendMode::Screen),
             [64, 64, 64, 128]
@@ -2959,9 +2523,6 @@ mod tests {
 
     #[test]
     fn blend_multiply_uses_stage1_current_alpha_for_white_mix() {
-       
-       
-       
         assert_eq!(
             blend_pixel(
                 [100, 100, 100, 255],
@@ -3001,8 +2562,8 @@ mod tests {
             width: 4,
             height: 2,
             rgba: vec![
-                1, 0, 0, 255, 1, 0, 0, 255, 2, 0, 0, 255, 2, 0, 0, 255, 1, 0, 0, 255, 1, 0, 0, 255,
-                2, 0, 0, 255, 2, 0, 0, 255,
+                1, 0, 0, 255, 1, 0, 0, 255, 2, 0, 0, 255, 2, 0, 0, 255, 1, 0, 0, 255, 1, 0, 0, 255, 2, 0, 0, 255, 2, 0,
+                0, 255,
             ],
         };
         let mut dst = Surface::new(4, 2, [0, 0, 0, 0]);
@@ -3014,9 +2575,6 @@ mod tests {
 
     #[test]
     fn shader_transition_bypasses_fixed_stage_reduction() {
-       
-       
-       
         assert_eq!(
             blend_pixel(
                 [100, 100, 100, 255],
@@ -3039,8 +2597,6 @@ mod tests {
         );
     }
 
-   
-   
     const BLEND_GRID: &[([u8; 4], [u8; 4], u8)] = &[
         ([0, 0, 0, 0], [0, 0, 0, 0], 0),
         ([0, 0, 0, 0], [0, 0, 0, 0], 255),
@@ -3056,10 +2612,6 @@ mod tests {
         ([128, 128, 128, 128], [200, 200, 200, 255], 128),
     ];
 
-   
-   
-   
-   
     fn d3d9_equation_from_state(
         dst: [u8; 4],
         reduced_src: [u8; 3],
@@ -3074,10 +2626,7 @@ mod tests {
             f64::from(src_alpha),
         ];
         let d: [f64; 4] = dst.map(f64::from);
-       
-       
-       
-       
+
         let factor = |kind: yu_gfx::BlendFactor| -> [f64; 4] {
             match kind {
                 yu_gfx::BlendFactor::Zero => [0.0; 4],
@@ -3106,14 +2655,9 @@ mod tests {
         out
     }
 
-   
-   
-   
-   
     #[test]
     fn blend_pixel_matches_generic_d3d9_equation_from_state_table() {
         for mode in BlendMode::ALL {
-           
             assert_eq!(
                 supported_blend(mode).is_some(),
                 mode.fixed_state().is_some(),

@@ -32,35 +32,30 @@ impl HostDialogSource {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostDialog {
-   
-   
-   
-   
     pub id: u64,
-   
+
     pub source: HostDialogSource,
-   
+
     pub task: String,
-   
+
     pub caption: String,
-   
+
     pub text: String,
-   
+
     pub buttons: DialogButtons,
-   
+
     pub default_button: u8,
-   
+
     pub icon: DialogIcon,
-   
+
     pub input: bool,
-   
+
     pub input_limit: u32,
-   
+
     pub default_input: String,
 }
 
 impl HostDialog {
-   
     pub fn from_request(request: &DialogRequest) -> Self {
         Self {
             id: request.id,
@@ -77,10 +72,6 @@ impl HostDialog {
         }
     }
 
-   
-   
-   
-   
     pub fn button_role(&self, index: u8) -> &'static str {
         self.buttons.label(index)
     }
@@ -88,20 +79,14 @@ impl HostDialog {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostDialogAnswer {
-   
     pub id: u64,
-   
+
     pub button: u8,
-   
-   
+
     pub input_text: Option<String>,
 }
 
 impl Engine {
-   
-   
-   
-   
     pub fn host_dialogs(&self) -> Vec<HostDialog> {
         self.pending_dialogs()
             .iter()
@@ -117,17 +102,7 @@ impl Engine {
             .collect()
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn answer_host_dialog(&mut self, answer: &HostDialogAnswer) -> Result<(), yu_log::Diag> {
-       
-       
         let codec = self
             .pending_dialogs()
             .iter()
@@ -146,10 +121,7 @@ pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
     for dialog in dialogs {
         let mut map = BTreeMap::new();
         map.insert("id".to_string(), Value::Number(dialog.id as f64));
-        map.insert(
-            "source".to_string(),
-            Value::String(dialog.source.as_str().to_string()),
-        );
+        map.insert("source".to_string(), Value::String(dialog.source.as_str().to_string()));
         map.insert("task".to_string(), Value::String(dialog.task.clone()));
         map.insert("caption".to_string(), Value::String(dialog.caption.clone()));
         map.insert("text".to_string(), Value::String(dialog.text.clone()));
@@ -161,19 +133,10 @@ pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
             "default_button".to_string(),
             Value::Number(f64::from(dialog.default_button)),
         );
-        map.insert(
-            "icon".to_string(),
-            Value::String(dialog.icon.as_str().to_string()),
-        );
+        map.insert("icon".to_string(), Value::String(dialog.icon.as_str().to_string()));
         map.insert("input".to_string(), Value::Bool(dialog.input));
-        map.insert(
-            "input_limit".to_string(),
-            Value::Number(f64::from(dialog.input_limit)),
-        );
-        map.insert(
-            "default_input".to_string(),
-            Value::String(dialog.default_input.clone()),
-        );
+        map.insert("input_limit".to_string(), Value::Number(f64::from(dialog.input_limit)));
+        map.insert("default_input".to_string(), Value::String(dialog.default_input.clone()));
         entries.push(Value::Object(map));
     }
     let mut root = BTreeMap::new();
@@ -210,20 +173,10 @@ impl AlertSeverity {
         }
     }
 
-   
-   
-   
-   
     pub const fn is_modal(self) -> bool {
         matches!(self, AlertSeverity::Error | AlertSeverity::Fatal)
     }
 
-   
-   
-   
-   
-   
-   
     pub const fn from_diag(severity: yu_log::Severity) -> Option<Self> {
         match severity {
             yu_log::Severity::Fatal => Some(AlertSeverity::Fatal),
@@ -237,23 +190,21 @@ impl AlertSeverity {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostAlert {
-   
     pub id: u64,
     pub severity: AlertSeverity,
-   
+
     pub title: String,
-   
+
     pub text: String,
-   
+
     pub code: String,
-   
+
     pub source: String,
-   
+
     pub location: String,
-   
+
     pub detail: String,
-   
-   
+
     pub modal: bool,
 }
 
@@ -287,10 +238,7 @@ pub const HOST_DIALOG_ID_BASE: u64 = 1 << 40;
 pub struct HostAlertQueue {
     next_id: u64,
     alerts: Vec<HostAlert>,
-   
-   
-   
-   
+
     seen: BTreeSet<(String, String, String)>,
 }
 
@@ -325,7 +273,6 @@ impl HostAlertQueue {
         &self.alerts
     }
 
-   
     pub fn clear(&mut self) {
         self.alerts.clear();
         self.seen.clear();
@@ -340,25 +287,19 @@ impl HostAlertQueue {
         id
     }
 
-   
-   
-   
-   
-   
     pub fn ingest_diag(&mut self, diag: &yu_log::Diag) -> u64 {
         let Some(severity) = AlertSeverity::from_diag(diag.severity) else {
             return 0;
         };
-        debug_assert!(severity.is_modal(), "non-crash-level diagnostics must not enter the user-visible queue");
+        debug_assert!(
+            severity.is_modal(),
+            "non-crash-level diagnostics must not enter the user-visible queue"
+        );
         if !severity.is_modal() {
             return 0;
         }
         let location = format_loc(&diag.where_);
-        let key = (
-            diag.code.to_string(),
-            location.clone(),
-            diag.detail.clone(),
-        );
+        let key = (diag.code.to_string(), location.clone(), diag.detail.clone());
         if !self.seen.insert(key) {
             return 0;
         }
@@ -370,38 +311,40 @@ impl HostAlertQueue {
         } else {
             diag.detail.clone()
         };
-        let mut alert =
-            HostAlert::new(severity, "YU-RIS Debug Info", text, diag.code.to_string(), "engine");
+        let mut alert = HostAlert::new(severity, "YU-RIS Debug Info", text, diag.code.to_string(), "engine");
         alert.location = location;
         alert.detail = diag_detail(diag);
         self.push(alert)
     }
 
-   
     pub fn ingest_script_error(&mut self, error: &str) -> u64 {
-        let key = (
-            "script.error".to_string(),
-            String::new(),
-            error.to_string(),
-        );
+        let key = ("script.error".to_string(), String::new(), error.to_string());
         if !self.seen.insert(key) {
             return 0;
         }
         if self.alerts.len() >= MAX_ALERTS {
             return 0;
         }
-        let mut alert =
-            HostAlert::new(AlertSeverity::Error, "YU-RIS Debug Info", error, "script.error", "script");
+        let mut alert = HostAlert::new(
+            AlertSeverity::Error,
+            "YU-RIS Debug Info",
+            error,
+            "script.error",
+            "script",
+        );
         alert.detail = error.to_string();
         self.push(alert)
     }
 
-   
     pub fn push_runtime_error(&mut self, message: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
             "运行错误",
-            if message.is_empty() { "kernel run failed" } else { message },
+            if message.is_empty() {
+                "kernel run failed"
+            } else {
+                message
+            },
             "host.runtime",
             "host",
         );
@@ -409,12 +352,15 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-   
     pub fn push_panic(&mut self, message: &str, location: &str, backtrace: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Fatal,
             "内核 Panic",
-            if message.is_empty() { "kernel terminated abnormally" } else { message },
+            if message.is_empty() {
+                "kernel terminated abnormally"
+            } else {
+                message
+            },
             "host.panic",
             "panic",
         );
@@ -427,12 +373,15 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-   
     pub fn push_boot_error(&mut self, message: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
             "启动失败",
-            if message.is_empty() { "the kernel returned no failure reason" } else { message },
+            if message.is_empty() {
+                "the kernel returned no failure reason"
+            } else {
+                message
+            },
             "host.boot",
             "boot",
         );
@@ -440,17 +389,12 @@ impl HostAlertQueue {
         self.push(alert)
     }
 
-   
     pub fn dismiss(&mut self, id: u64) -> bool {
         let before = self.alerts.len();
         self.alerts.retain(|alert| alert.id != id);
         before != self.alerts.len()
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn dialogs(&self) -> Vec<HostDialog> {
         self.alerts
@@ -482,7 +426,6 @@ impl HostAlertQueue {
             .collect()
     }
 
-   
     pub fn dismiss_dialog(&mut self, id: u64) -> bool {
         let Some(sequence) = id.checked_sub(HOST_DIALOG_ID_BASE) else {
             return false;
@@ -493,12 +436,7 @@ impl HostAlertQueue {
 
 fn format_loc(loc: &yu_log::Loc) -> String {
     match loc {
-        yu_log::Loc::Script {
-            file,
-            label,
-            pc,
-            cmd,
-        } => {
+        yu_log::Loc::Script { file, label, pc, cmd } => {
             let mut out = match label {
                 Some(label) => format!("{file}:{label}@{pc}"),
                 None => format!("{file}@{pc}"),
@@ -533,23 +471,17 @@ fn diag_detail(diag: &yu_log::Diag) -> String {
         out.push_str(&location);
     }
     for (index, cause) in diag.causes.iter().enumerate() {
-        out.push_str(&format!(
-            "\ncause[{}]: {} — {}",
-            index + 1,
-            cause.code,
-            cause.detail
-        ));
+        out.push_str(&format!("\ncause[{}]: {} — {}", index + 1, cause.code, cause.detail));
     }
     out
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BootProgress {
-   
     pub active: bool,
-   
+
     pub stage: String,
-   
+
     pub detail: String,
 }
 
@@ -695,10 +627,7 @@ mod tests {
         assert_eq!(buttons[0].as_str(), Some("ok"));
 
         let yes_no = &list[1];
-        assert_eq!(
-            yes_no.get("icon").and_then(Value::as_str),
-            Some("question")
-        );
+        assert_eq!(yes_no.get("icon").and_then(Value::as_str), Some("question"));
         let buttons = yes_no
             .get("buttons")
             .and_then(Value::as_array)
@@ -735,10 +664,7 @@ mod tests {
             None,
             "not-implemented notices go to the diagnostic panel only"
         );
-        assert_eq!(
-            AlertSeverity::from_diag(yu_log::Severity::Info),
-            None
-        );
+        assert_eq!(AlertSeverity::from_diag(yu_log::Severity::Info), None);
         assert!(AlertSeverity::Fatal.is_modal());
         assert!(!AlertSeverity::Warning.is_modal());
     }
@@ -765,8 +691,8 @@ mod tests {
     #[test]
     fn unimplemented_diag_stays_out_of_alert_queue() {
         let mut queue = HostAlertQueue::new();
-        let diag = yu_log::Diag::unimplemented("rt.cmd.unimplemented", yu_log::Boundary::Script)
-            .with_detail("CMD 9999");
+        let diag =
+            yu_log::Diag::unimplemented("rt.cmd.unimplemented", yu_log::Boundary::Script).with_detail("CMD 9999");
         assert_eq!(queue.ingest_diag(&diag), 0);
         assert!(queue.is_empty());
     }
@@ -813,7 +739,6 @@ mod tests {
             dialog.text
         );
 
-       
         let text = dialogs_json(&dialogs);
         let value = json::parse(&text).expect("must be valid JSON");
         let list = value
@@ -821,23 +746,14 @@ mod tests {
             .and_then(Value::as_array)
             .expect("the dialogs array");
         assert_eq!(list.len(), 1);
-        assert_eq!(
-            list[0].get("source").and_then(Value::as_str),
-            Some("host")
-        );
-        assert_eq!(
-            list[0].get("id").and_then(Value::as_u64),
-            Some(HOST_DIALOG_ID_BASE)
-        );
+        assert_eq!(list[0].get("source").and_then(Value::as_str), Some("host"));
+        assert_eq!(list[0].get("id").and_then(Value::as_u64), Some(HOST_DIALOG_ID_BASE));
         assert_eq!(
             list[0].get("text").and_then(Value::as_str),
             Some(dialog.text.as_str()),
             "escaping must round-trip"
         );
-        assert_eq!(
-            list[0].get("caption").and_then(Value::as_str),
-            Some("内核 Panic")
-        );
+        assert_eq!(list[0].get("caption").and_then(Value::as_str), Some("内核 Panic"));
 
         assert!(!queue.dismiss_dialog(7), "VM IDs cannot be consumed by host messages");
         assert!(queue.dismiss_dialog(HOST_DIALOG_ID_BASE));
@@ -853,7 +769,10 @@ mod tests {
             assert_eq!(queue.ingest_diag(&diag), 0, "warnings must not enter the modal queue");
         }
         assert!(queue.is_empty(), "warnings produce no user-visible prompt");
-        assert!(queue.dialogs().is_empty(), "warnings must not appear in the DIALOG snapshot");
+        assert!(
+            queue.dialogs().is_empty(),
+            "warnings must not appear in the DIALOG snapshot"
+        );
     }
 
     #[test]
@@ -885,14 +804,8 @@ mod tests {
         report_boot_progress("mount", "mounting game data…");
         let value = json::parse(&boot_progress_json()).expect("valid JSON");
         assert_eq!(value.get("active").and_then(Value::as_bool), Some(true));
-        assert_eq!(
-            value.get("stage").and_then(Value::as_str),
-            Some("mount")
-        );
-        assert_eq!(
-            value.get("detail").and_then(Value::as_str),
-            Some("mounting game data…")
-        );
+        assert_eq!(value.get("stage").and_then(Value::as_str), Some("mount"));
+        assert_eq!(value.get("detail").and_then(Value::as_str), Some("mounting game data…"));
 
         finish_boot_progress();
         let value = json::parse(&boot_progress_json()).expect("valid JSON");

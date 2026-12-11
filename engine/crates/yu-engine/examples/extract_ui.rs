@@ -8,12 +8,7 @@ fn decode(name: &[u8]) -> String {
     TextCodec::Cp932.decode_lossy(name).0.into_iter().collect()
 }
 
-fn walk(
-    source: &dyn yu_vfs::DataSource,
-    dir: &str,
-    out_root: &Path,
-    count: &mut usize,
-) {
+fn walk(source: &dyn yu_vfs::DataSource, dir: &str, out_root: &Path, count: &mut usize) {
     let key = match LookupKey::new(dir.as_bytes(), Codec::Cp932) {
         Ok(k) => k,
         Err(_) => return,

@@ -1,48 +1,22 @@
 use super::*;
 
 impl Vm {
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    pub(crate) fn op_product(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_product(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut com: Option<i64> = None;
         let mut target: Option<LValue> = None;
-       
+
         let mut pstr: Option<Vec<u8>> = None;
-       
+
         let mut pstr2: Option<Vec<u8>> = None;
-       
+
         let mut pints: [Option<i64>; 3] = [None; 3];
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match name {
-               
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
                 "COM" => match self.eval_window(st, w) {
                     Ok(v) => com = v.as_int(),
@@ -77,8 +51,7 @@ impl Vm {
                         Err(d) => self.report(d),
                     }
                 }
-               
-               
+
                 _ => {
                     if let Err(d) = self.eval_window(st, w) {
                         self.report(d);
@@ -94,10 +67,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-       
-       
-       
-       
+
         self.report(diag::verbose(
             code::rt::PRODUCT_TRACE,
             Boundary::Script,
@@ -110,14 +80,6 @@ impl Vm {
             ),
         ));
         match com {
-           
-           
-           
-           
-           
-           
-           
-           
             1 | 2 | 3 => {
                 let Some(target) = target else {
                     self.report(diag::recoverable(
@@ -137,9 +99,7 @@ impl Vm {
                 }
                 let value = match self.var_shape(target.var) {
                     Some((ElemType::Int, _)) => Value::Int(if com == 1 { 0x1F6 } else { 0 }),
-                    Some((ElemType::Float, _)) => {
-                        Value::Float(if com == 1 { 502.0 } else { 0.0 })
-                    }
+                    Some((ElemType::Float, _)) => Value::Float(if com == 1 { 502.0 } else { 0.0 }),
                     Some((ElemType::Str, _)) => {
                         self.report(diag::recoverable(
                             code::rt::VAR_TYPE,
@@ -159,16 +119,13 @@ impl Vm {
                 };
                 self.write_target(st, &target, &value)?;
             }
-           
+
             29 => {
                 if let Some(target) = target {
                     self.write_target(st, &target, &Value::Int(0))?;
                 }
             }
-           
-           
-           
-           
+
             12 => {
                 let (Some(from), Some(to)) = (pstr.as_deref(), pstr2.as_deref()) else {
                     self.report(diag::recoverable(
@@ -208,8 +165,7 @@ impl Vm {
                         .position(|p| p.name == name)
                         .and_then(|i| u8::try_from(i).ok())
                 };
-                let (Some(file_slot), Some(file2_slot), Some(copy_slot)) =
-                    (slot("FILE"), slot("FILE2"), slot("COPY"))
+                let (Some(file_slot), Some(file2_slot), Some(copy_slot)) = (slot("FILE"), slot("FILE2"), slot("COPY"))
                 else {
                     self.report_unimplemented_variant(
                         "PRODUCT",
@@ -228,8 +184,7 @@ impl Vm {
                     ],
                 );
             }
-           
-           
+
             21 | 24 => {
                 let count = match pstr.as_deref() {
                     Some(prefix) => {
@@ -259,39 +214,22 @@ impl Vm {
                     format!("PRODUCT[COM={com}] PSTR={label}: enumerated {count} files"),
                 ));
             }
-           
-           
-           
-           
-           
-           
-           
+
             22 => {
-               
-               
                 if let Some(line) = pstr.as_deref() {
                     let preview = &line[..line.len().min(96)];
                     self.report(diag::verbose(
                         code::rt::PRODUCT_TRACE,
                         Boundary::Script,
-                        format!(
-                            "PRODUCT[COM=22] line={:?}",
-                            String::from_utf8_lossy(preview)
-                        ),
+                        format!("PRODUCT[COM=22] line={:?}", String::from_utf8_lossy(preview)),
                     ));
                 }
                 let codec = self.script_text_codec(st.script_id);
-               
-                let mut lex = self
-                    .other
-                    .as_ref()
-                    .map(|s| s.scenario_lex)
-                    .unwrap_or_default();
+
+                let mut lex = self.other.as_ref().map(|s| s.scenario_lex).unwrap_or_default();
                 let tokens = pstr
                     .as_deref()
-                    .map(|line| {
-                        crate::other::scenario::tokenize_stateful(line, codec, &mut lex)
-                    })
+                    .map(|line| crate::other::scenario::tokenize_stateful(line, codec, &mut lex))
                     .unwrap_or_default();
                 if let Some(state) = self.other.as_mut() {
                     state.scenario_lex = lex;
@@ -310,13 +248,9 @@ impl Vm {
                         format!("PRODUCT[COM=22] tokens={}", dump.join(" | ")),
                     ));
                 }
-               
-               
-                let arrays = self.scenario_token_vars(
-                    pints[0].unwrap_or(0),
-                    pints[1].unwrap_or(0),
-                    pints[2].unwrap_or(0),
-                );
+
+                let arrays =
+                    self.scenario_token_vars(pints[0].unwrap_or(0), pints[1].unwrap_or(0), pints[2].unwrap_or(0));
                 if let Some((str_var, int_var)) = arrays {
                     self.report(diag::verbose(
                         code::rt::PRODUCT_TRACE,
@@ -330,9 +264,6 @@ impl Vm {
                         ),
                     ));
 
-                   
-                   
-                   
                     let offset = 0usize;
                     let sdim = self
                         .var_shape(str_var)
@@ -342,11 +273,7 @@ impl Vm {
                         .var_shape(int_var)
                         .and_then(|(_, d)| d.first().copied())
                         .unwrap_or(0);
-                   
-                   
-                   
-                   
-                   
+
                     if tokens.len() > sdim || tokens.len() > idim {
                         self.report(diag::recoverable(
                             code::rt::VAR_SHAPE,
@@ -360,28 +287,22 @@ impl Vm {
                     }
                     for (i, tok) in tokens.iter().enumerate() {
                         if offset + i < sdim {
-                            if let Err(d) = self.store_mut().write(
-                                str_var,
-                                &[(offset + i) as i64],
-                                &Value::Str(tok.text.clone()),
-                            ) {
+                            if let Err(d) =
+                                self.store_mut()
+                                    .write(str_var, &[(offset + i) as i64], &Value::Str(tok.text.clone()))
+                            {
                                 self.report(d);
                                 break;
                             }
                         }
                         if i < idim {
-                            if let Err(d) =
-                                self.store_mut()
-                                    .write(int_var, &[i as i64], &Value::Int(tok.code))
-                            {
+                            if let Err(d) = self.store_mut().write(int_var, &[i as i64], &Value::Int(tok.code)) {
                                 self.report(d);
                                 break;
                             }
                         }
                     }
                 } else {
-                   
-                   
                     self.report_unimplemented_variant(
                         "PRODUCT",
                         "COM=22/vars",
@@ -394,30 +315,18 @@ impl Vm {
                     self.write_target(st, &target, &Value::Int(tokens.len() as i64))?;
                 }
             }
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
+
             23 => {
                 let mut count = self.last_text_lines() as i64;
                 if let (Some(target_slot), Some(source_slot)) = (pints[0], pints[1]) {
-                    if let (Ok(target_slot), Ok(source_slot)) =
-                        (u16::try_from(target_slot), u16::try_from(source_slot))
+                    if let (Ok(target_slot), Ok(source_slot)) = (u16::try_from(target_slot), u16::try_from(source_slot))
                     {
                         let src = self.store().find_by_id(source_slot, VarSpace::Dollar);
                         let dst = self.store().find_by_id(target_slot, VarSpace::At);
                         if let (Some(src), Some(dst)) = (src, dst) {
                             let src_shape = self.var_shape(src);
                             let dst_shape = self.var_shape(dst);
-                            if let (Some((src_ty, src_dims)), Some((dst_ty, dst_dims))) =
-                                (src_shape, dst_shape)
-                            {
+                            if let (Some((src_ty, src_dims)), Some((dst_ty, dst_dims))) = (src_shape, dst_shape) {
                                 if src_ty == ElemType::Str && dst_ty == ElemType::Int {
                                     let src_len = src_dims.first().copied().unwrap_or(0);
                                     let dst_len = dst_dims.first().copied().unwrap_or(0);
@@ -430,11 +339,10 @@ impl Vm {
                                         if bytes.is_empty() {
                                             break;
                                         }
-                                        if let Err(d) = self.store_mut().write(
-                                            dst,
-                                            &[i as i64],
-                                            &Value::Int(bytes.len() as i64),
-                                        ) {
+                                        if let Err(d) =
+                                            self.store_mut()
+                                                .write(dst, &[i as i64], &Value::Int(bytes.len() as i64))
+                                        {
                                             self.report(d);
                                             break;
                                         }
@@ -444,11 +352,7 @@ impl Vm {
                                     self.report(diag::verbose(
                                         code::rt::PRODUCT_TRACE,
                                         Boundary::Script,
-                                        format!(
-                                            "PRODUCT[COM=23] {} lines -> length array {} + LET",
-                                            n,
-                                            dst.display()
-                                        ),
+                                        format!("PRODUCT[COM=23] {} lines -> length array {} + LET", n, dst.display()),
                                     ));
                                 }
                             }
@@ -459,10 +363,7 @@ impl Vm {
                     self.write_target(st, &target, &Value::Int(count))?;
                 }
             }
-           
-           
-           
-           
+
             34 => {
                 let free = self.disk_free_bytes();
                 if let Some(target) = target {
@@ -481,28 +382,28 @@ impl Vm {
                     ),
                 }
             }
-           
+
             51 | 52 => {
                 self.report_aligned_stub(
                     "PRODUCT",
                     "COM=51/52 log init / write debuglog.txt: this host has no such debug file; same-shape no-op",
                 );
             }
-           
+
             80 | 81 => {
                 self.report_aligned_stub(
                     "PRODUCT",
                     "COM=80/81 render-path flag DAT_0087215c: the host's render path is platform-decided; no-op",
                 );
             }
-           
+
             100 | 110 => {
                 self.report_aligned_stub(
                     "PRODUCT",
                     "COM=100/110 ShowWindow: window lifecycle belongs to the host; no-op",
                 );
             }
-           
+
             120 => {
                 self.report_unimplemented_variant(
                     "PRODUCT",
@@ -510,8 +411,7 @@ impl Vm {
                     "PRODUCT[COM=120] ShellExecuteA (opening IE): the host does not run external programs (security policy)",
                 );
             }
-           
-           
+
             26 | 33 | 36 | 37 | 38 | 10_201 | 10_205 | 21_000 | 21_031 | 0x2776..=0x2779 => {
                 let detail = format!(
                     "PRODUCT[COM={com}] branch is evidenced but not implemented (file/dialog/registry tools;\
@@ -519,9 +419,7 @@ impl Vm {
                 );
                 self.report_unimplemented_variant("PRODUCT", &format!("COM={com}"), &detail);
             }
-           
-           
-           
+
             90 | 1001 | 20_011..=20_014 => {}
             _ => {
                 let key = format!("PRODUCT.COM={com}");
@@ -535,21 +433,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    fn scenario_token_vars(
-        &mut self,
-        pint: i64,
-        pint2: i64,
-        pint3: i64,
-    ) -> Option<(VarRef, VarRef)> {
+    fn scenario_token_vars(&mut self, pint: i64, pint2: i64, pint3: i64) -> Option<(VarRef, VarRef)> {
         let records = &self.tables().boot.vars.records;
         let find = |id: u16, ty: u8| {
             records
@@ -568,11 +452,7 @@ impl Vm {
             if sdims.as_slice() != [1024] {
                 continue;
             }
-            for iid in [
-                sid.saturating_add(1),
-                sid.saturating_add(4),
-                sid.saturating_add(5),
-            ] {
+            for iid in [sid.saturating_add(1), sid.saturating_add(4), sid.saturating_add(5)] {
                 if let Some((i, idims)) = find(iid, 1) {
                     if idims.as_slice() == [1024] {
                         pair = Some(((s, sdims.clone()), (i, idims)));
@@ -596,10 +476,7 @@ impl Vm {
         if pair.is_none() {
             for w in records.windows(2) {
                 let (a, b) = (&w[0], &w[1]);
-                if a.value_type == 3
-                    && a.dims.as_slice() == [1024]
-                    && b.value_type == 1
-                    && b.dims.as_slice() == [1024]
+                if a.value_type == 3 && a.dims.as_slice() == [1024] && b.value_type == 1 && b.dims.as_slice() == [1024]
                 {
                     pair = Some(((a.var_id, a.dims.clone()), (b.var_id, b.dims.clone())));
                     break;
@@ -610,16 +487,9 @@ impl Vm {
         for (id, ty, dims) in [(sid, 3u8, sdims), (iid, 1u8, idims)] {
             let et = ElemType::from_code(ty)?;
             let dims: Vec<usize> = dims.iter().map(|&d| d as usize).collect();
-            self.store_mut().declare_if_absent(
-                VarRef::new(VarSpace::for_elem(et), id),
-                et,
-                &dims,
-                &et.default_value(),
-            );
+            self.store_mut()
+                .declare_if_absent(VarRef::new(VarSpace::for_elem(et), id), et, &dims, &et.default_value());
         }
-        Some((
-            VarRef::new(VarSpace::Dollar, sid),
-            VarRef::new(VarSpace::At, iid),
-        ))
+        Some((VarRef::new(VarSpace::Dollar, sid), VarRef::new(VarSpace::At, iid)))
     }
 }

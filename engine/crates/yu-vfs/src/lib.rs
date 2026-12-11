@@ -14,9 +14,7 @@ pub use encoding::{detect as detect_encoding, Decision as EncodingDecision, Text
 pub use key::{normalize_component, split_components, LookupKey};
 pub use mem::{MemSource, SharedMem};
 pub use mount::Mount;
-pub use ypf::{
-    ChecksumPolicy, YpfDialect, YpfEntryInfo, YpfHeader, YpfParseStats, YpfSource,
-};
+pub use ypf::{ChecksumPolicy, YpfDialect, YpfEntryInfo, YpfHeader, YpfParseStats, YpfSource};
 
 use std::collections::{BTreeMap, BTreeSet};
 use yu_log::{code, Boundary, Diag};
@@ -44,29 +42,18 @@ pub struct Entry {
 }
 
 pub trait DataSource: Send {
-   
     fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag>;
 
-   
-   
-   
-   
-   
-   
     fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
         let mut bytes = self.open(path)?;
         bytes.truncate(max);
         Ok(bytes)
     }
 
-   
     fn exists(&self, path: &LookupKey) -> bool;
 
-   
-   
     fn list(&self, path: &LookupKey) -> Result<Vec<Entry>, Diag>;
 
-   
     fn source_name(&self) -> &str;
 }
 
@@ -82,11 +69,7 @@ pub(crate) fn not_dir(path: &LookupKey, source: &str) -> Diag {
         .with_detail(format!("{source}: path is a file"))
 }
 
-pub(crate) fn collision(
-    path: &LookupKey,
-    source: &str,
-    detail: impl Into<String>,
-) -> Diag {
+pub(crate) fn collision(path: &LookupKey, source: &str, detail: impl Into<String>) -> Diag {
     Diag::fatal(code::vfs::PATH_COLLISION, Boundary::Data)
         .at_data(path.as_bytes().to_vec(), 0)
         .with_detail(format!("{source}: {}", detail.into()))
@@ -95,14 +78,7 @@ pub(crate) fn collision(
 #[derive(Default)]
 pub(crate) struct DirTree {
     children: BTreeMap<LookupKey, BTreeMap<Vec<u8>, Entry>>,
-   
-   
-   
-   
-   
-   
-   
-   
+
     child_order: BTreeMap<LookupKey, Vec<Vec<u8>>>,
     dirs: BTreeSet<LookupKey>,
     files: BTreeSet<LookupKey>,
@@ -133,14 +109,14 @@ impl DirTree {
             .map(|n| n.to_vec())
             .ok_or_else(|| collision(path, "dir-tree", "directory has no name"))?;
         self.dirs.insert(path.clone());
-        self.children
-            .entry(parent.clone())
-            .or_default()
-            .insert(name.clone(), Entry {
+        self.children.entry(parent.clone()).or_default().insert(
+            name.clone(),
+            Entry {
                 name: name.clone(),
                 kind: EntryKind::Dir,
                 size: None,
-            });
+            },
+        );
         Self::note_child_order(&mut self.child_order, parent, name);
         Ok(())
     }
@@ -154,41 +130,32 @@ impl DirTree {
             ));
         }
         let parent = path.parent().unwrap_or_else(LookupKey::root);
-       
-       
-       
+
         self.insert_dir(&parent)?;
         let name = path
             .file_name()
             .map(|n| n.to_vec())
             .ok_or_else(|| collision(path, "dir-tree", "file has no name"))?;
         self.files.insert(path.clone());
-        self.children
-            .entry(parent.clone())
-            .or_default()
-            .insert(name.clone(), Entry {
+        self.children.entry(parent.clone()).or_default().insert(
+            name.clone(),
+            Entry {
                 name: name.clone(),
                 kind: EntryKind::File,
                 size: Some(size),
-            });
+            },
+        );
         Self::note_child_order(&mut self.child_order, parent, name);
         Ok(())
     }
 
-   
-   
-    fn note_child_order(
-        order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>,
-        parent: LookupKey,
-        name: Vec<u8>,
-    ) {
+    fn note_child_order(order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>, parent: LookupKey, name: Vec<u8>) {
         let names = order.entry(parent).or_default();
         if !names.contains(&name) {
             names.push(name);
         }
     }
 
-   
     pub(crate) fn list(&self, path: &LookupKey, source: &str) -> Result<Vec<Entry>, Diag> {
         if self.files.contains(path) {
             return Err(not_dir(path, source));
@@ -202,10 +169,7 @@ impl DirTree {
         let Some(order) = self.child_order.get(path) else {
             return Ok(children.values().cloned().collect());
         };
-        Ok(order
-            .iter()
-            .filter_map(|name| children.get(name).cloned())
-            .collect())
+        Ok(order.iter().filter_map(|name| children.get(name).cloned()).collect())
     }
 }
 
@@ -213,11 +177,6 @@ impl DirTree {
 mod tests {
     use super::*;
 
-   
-   
-   
-   
-   
     #[test]
     fn dir_tree_lists_children_in_insertion_order() {
         let mut tree = DirTree::new();
@@ -230,7 +189,7 @@ mod tests {
         let root = tree.list(&LookupKey::root(), "test").unwrap();
         let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
         assert_eq!(names, vec![b"b.txt".as_slice(), b"a.txt", b"sub"]);
-       
+
         tree.insert_file(&b, 9).unwrap();
         let root = tree.list(&LookupKey::root(), "test").unwrap();
         let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
@@ -248,15 +207,9 @@ mod tests {
         let mut tree = DirTree::new();
         let a = LookupKey::new(b"a.txt", Codec::Cp932).unwrap();
         tree.insert_file(&a, 1).unwrap();
-        assert_eq!(
-            tree.list(&a, "test").unwrap_err().code,
-            code::vfs::NOT_DIR
-        );
+        assert_eq!(tree.list(&a, "test").unwrap_err().code, code::vfs::NOT_DIR);
         let missing_key = LookupKey::new(b"nope", Codec::Cp932).unwrap();
-        assert_eq!(
-            tree.list(&missing_key, "test").unwrap_err().code,
-            code::vfs::MISSING
-        );
+        assert_eq!(tree.list(&missing_key, "test").unwrap_err().code, code::vfs::MISSING);
     }
 
     #[test]
@@ -265,9 +218,6 @@ mod tests {
         let a = LookupKey::new(b"a", Codec::Cp932).unwrap();
         let ab = LookupKey::new(b"a/b", Codec::Cp932).unwrap();
         tree.insert_file(&a, 1).unwrap();
-        assert_eq!(
-            tree.insert_file(&ab, 2).unwrap_err().code,
-            code::vfs::PATH_COLLISION
-        );
+        assert_eq!(tree.insert_file(&ab, 2).unwrap_err().code, code::vfs::PATH_COLLISION);
     }
 }

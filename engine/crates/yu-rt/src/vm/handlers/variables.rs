@@ -2,20 +2,7 @@ use super::helpers::*;
 use super::*;
 
 impl Vm {
-
-   
-
-   
-   
-   
     pub(super) fn op_let(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-       
-       
-       
-       
-       
-       
-       
         if (cmd.windows[0].rec.slot >> 8) == 0 {
             if let Some(plan) = &cmd.windows[0].lvalue_plan {
                 let space = plan.var.space;
@@ -40,9 +27,7 @@ impl Vm {
             .into());
         }
         let mut lval = self.eval_lvalue_window(st, &cmd.windows[0])?;
-       
-       
-       
+
         lval.var = self.canonical_var(lval.var);
         if matches!(lval.var.space, VarSpace::Other(_)) {
             return Err(diag::unimplemented(
@@ -56,29 +41,17 @@ impl Vm {
             )
             .into());
         }
-       
+
         if lval.var.id < self.sys_count {
-           
-           
-           
             if let Some(code) = self.binding().key_code_of_id(lval.var.id) {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let v = rhs.as_int().unwrap_or(0);
-                self.input_state_mut()
-                    .set_counter_code(i64::from(code), v);
+                self.input_state_mut().set_counter_code(i64::from(code), v);
                 return Ok(StepOutcome::Continue);
             }
-           
-           
-           
-           
-           
+
             let button_family = {
-                let name = self
-                    .sysvars()
-                    .get(lval.var.id)
-                    .map(|d| d.name.as_str())
-                    .unwrap_or("");
+                let name = self.sysvars().get(lval.var.id).map(|d| d.name.as_str()).unwrap_or("");
                 button_family_rest(name).is_some()
             };
             if button_family {
@@ -92,18 +65,13 @@ impl Vm {
                 self.input_state_mut().set_counter(&button_name, v);
                 return Ok(StepOutcome::Continue);
             }
-           
-           
+
             let name: String = self
                 .sysvars()
                 .get(lval.var.id)
                 .map(|d| d.name.clone())
                 .unwrap_or_default();
-           
-           
-           
-           
-           
+
             if name == "_INP" {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let v = rhs.as_int().unwrap_or(0);
@@ -113,9 +81,7 @@ impl Vm {
                 self.input_state_mut().set_counter_code(code, v);
                 return Ok(StepOutcome::Continue);
             }
-           
-           
-           
+
             if name == "_KEYLAST" || name == "_MOUSELAST" {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let v = rhs.as_int().unwrap_or(0);
@@ -123,10 +89,7 @@ impl Vm {
                 self.input_state_mut().set_last(name == "_KEYLAST", v);
                 return Ok(StepOutcome::Continue);
             }
-           
-           
-           
-           
+
             if name == "_MENUCODE" {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let v = rhs.as_int().unwrap_or(0);
@@ -144,25 +107,21 @@ impl Vm {
                 self.set_window_exec(&which, v);
                 return Ok(StepOutcome::Continue);
             }
-           
+
             if name == "_TEXT" {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let bytes = into_str_bytes(rhs)?;
                 self.set_text(bytes);
                 return Ok(StepOutcome::Continue);
             }
-           
-           
-           
-           
-           
+
             if name == "_TEXT_FLAG" {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let bytes = into_str_bytes(rhs)?;
                 self.set_text_flags(bytes);
                 return Ok(StepOutcome::Continue);
             }
-           
+
             if name.starts_with("_CODE_") {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
                 let v = rhs.as_int().unwrap_or(0);
@@ -170,7 +129,7 @@ impl Vm {
                 self.input_state_mut().set_code(id, v);
                 return Ok(StepOutcome::Continue);
             }
-           
+
             if name.starts_with("_PADNUM_") || name.starts_with("_PAD_") {
                 let is_num = name.starts_with("_PADNUM_");
                 let base = name
@@ -203,16 +162,11 @@ impl Vm {
                 self.input_state_mut().set_pad_counter(code, v, is_num);
                 return Ok(StepOutcome::Continue);
             }
-           
-           
+
             if self.other.is_some() {
-               
-               
                 if name == "_DROPFILE_NUM" {
                     let rhs = self.eval_window(st, &cmd.windows[1])?;
-                   
-                   
-                   
+
                     self.note_lossy_int_rhs("_DROPFILE_NUM", &rhs);
                     let v = rhs.to_int_lossy();
                     if let Some(state) = self.other.as_mut() {
@@ -220,9 +174,7 @@ impl Vm {
                     }
                     return Ok(StepOutcome::Continue);
                 }
-               
-               
-               
+
                 if name == "_INT" {
                     let (slot, index) = match lval.indices.as_slice() {
                         [slot] => (*slot, 0i64),
@@ -239,10 +191,7 @@ impl Vm {
                             return Ok(StepOutcome::Continue);
                         }
                     };
-                   
-                   
-                   
-                   
+
                     if !(0..=i64::from(u16::MAX)).contains(&slot) {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
@@ -276,7 +225,7 @@ impl Vm {
                         return Ok(StepOutcome::Continue);
                     }
                     let scalar = shape.dims.is_empty();
-                   
+
                     let write_index: &[i64] = if scalar {
                         if index != 0 {
                             self.report(diag::recoverable(
@@ -295,18 +244,12 @@ impl Vm {
                     let rhs = Value::Int(rhs.to_int_lossy());
                     let op = (cmd.windows[0].rec.slot >> 8) as u8;
                     let cur = self.store().read(var, write_index).unwrap_or(Value::Int(0));
-                    let value = if op == 0 {
-                        rhs
-                    } else {
-                        compound(op, &cur, &rhs)?
-                    };
+                    let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
                     self.store.write(var, write_index, &value)?;
                     return Ok(StepOutcome::Continue);
                 }
-               
-               
+
                 if name == "_PINT" {
-                   
                     let Some(&n) = lval.indices.first() else {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
@@ -354,15 +297,9 @@ impl Vm {
                     self.note_lossy_int_rhs("_PINT", &rhs);
                     let rhs = Value::Int(rhs.to_int_lossy());
                     let op = (cmd.windows[0].rec.slot >> 8) as u8;
-                    let value = if op == 0 {
-                        rhs
-                    } else {
-                        compound(op, &cur, &rhs)?
-                    };
+                    let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
                     if let Some(state) = self.other.as_mut() {
-                        if let Some(frame) =
-                            state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut())
-                        {
+                        if let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut()) {
                             frame.args_int[idx] = Some(value);
                         }
                     }
@@ -370,11 +307,7 @@ impl Vm {
                 }
             }
         }
-       
-       
-       
-       
-       
+
         if lval.var.id < self.sys_count {
             let name = self
                 .sysvars()
@@ -393,7 +326,6 @@ impl Vm {
         let rhs = self.eval_window(st, &cmd.windows[1])?;
         let code = (cmd.windows[0].rec.slot >> 8) as u8;
         if code == 0 {
-           
             self.store.write_owned(lval.var, &lval.indices, rhs)?;
         } else {
             let cur = self.read_lvalue(&lval)?;
@@ -403,17 +335,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-    fn lvalue_indices_fast(
-        &self,
-        plan: &crate::expr::LValuePlan,
-    ) -> Option<smallvec::SmallVec<[i64; 4]>> {
+    fn lvalue_indices_fast(&self, plan: &crate::expr::LValuePlan) -> Option<smallvec::SmallVec<[i64; 4]>> {
         let mut indices: smallvec::SmallVec<[i64; 4]> = smallvec::SmallVec::new();
         for expr in &plan.indices {
             let value = match *expr {
@@ -455,9 +377,7 @@ impl Vm {
             "STR" | "S_STR" => ElemType::Str,
             _ => unreachable!(),
         };
-       
-       
-       
+
         if let Some(plan) = &cmd.windows[0].lvalue_plan {
             let init = match cmd.windows.get(1) {
                 None => Some(ty.default_value()),
@@ -472,18 +392,11 @@ impl Vm {
             }
         }
         let target = self.decl_target(st, &cmd.windows[0])?;
-        let dims: smallvec::SmallVec<[usize; 8]> =
-            target.iter().map(|&d| d.max(0) as usize).collect();
+        let dims: smallvec::SmallVec<[usize; 8]> = target.iter().map(|&d| d.max(0) as usize).collect();
         let init = match cmd.windows.get(1) {
             Some(w) if !w.payload.is_empty() => {
-               
-               
-               
-               
-               
                 let string_array_ref = ty == ElemType::Int
-                    && self.semantics().ref_int_param
-                        == crate::semantics::RefIntParamMode::SlotId
+                    && self.semantics().ref_int_param == crate::semantics::RefIntParamMode::SlotId
                     && w.lvalue_plan.is_some();
                 if string_array_ref {
                     let lv = self.eval_lvalue_window(st, w)?;
@@ -510,58 +423,32 @@ impl Vm {
             }
             _ => ty.default_value(),
         };
-       
-       
-       
+
         let decl_target = target_var(&cmd.windows[0])?;
-        self.store
-            .reset_declared(decl_target, ty, &dims, &init);
+        self.store.reset_declared(decl_target, ty, &dims, &init);
         Ok(StepOutcome::Continue)
     }
 
-   
     pub(super) fn decl_target(
         &mut self,
         st: &ExecState,
         w: &CmdWindow,
     ) -> Result<smallvec::SmallVec<[i64; 4]>, VmError> {
-       
         let lv = self.eval_lvalue_window(st, w)?;
         Ok(lv.indices)
     }
 
-   
     pub(super) fn op_varinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-       
-       
-       
         let varinfo_names: &[String] = &cmd.param_names;
         let mut target: Option<crate::expr::LValue> = None;
         let mut set: Option<crate::expr::LValue> = None;
         let mut op: Option<(u8, i64)> = None;
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
         let sjis_inert = self.semantics().varinfo_sjis == crate::semantics::SjisCodeMode::Inert;
-       
-       
+
         let utf8_active = self.script_text_codec(st.script_id) == yu_format::Codec::Utf8;
         let mut inert_stub: Option<&'static str> = None;
-       
+
         let mut flags: smallvec::SmallVec<[(u8, i64); 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -574,25 +461,16 @@ impl Vm {
                     let v = self.eval_window_ref(st, w)?;
                     if let Some(n) = v.as_int() {
                         flags.push((slot, n));
-                       
-                       
-                       
-                       
-                       
+
                         let name = varinfo_names.get(usize::from(slot)).map(String::as_str);
                         let is_helper = matches!(name, Some("INT" | "FLT" | "STR" | "NO" | "NO2"))
                             || (name == Some("UTF8CODE") && !utf8_active)
                             || (sjis_inert && name == Some("SJISCODE"));
                         if n != 0 {
                             match name {
-                                Some("SJISCODE") if sjis_inert => {
-                                    inert_stub = Some("VARINFO.SJISCODE")
-                                }
-                                Some("UTF8CODE") if !utf8_active => {
-                                    inert_stub = Some("VARINFO.UTF8CODE")
-                                }
-                               
-                               
+                                Some("SJISCODE") if sjis_inert => inert_stub = Some("VARINFO.SJISCODE"),
+                                Some("UTF8CODE") if !utf8_active => inert_stub = Some("VARINFO.UTF8CODE"),
+
                                 Some("NO2") => inert_stub = Some("VARINFO.NO2"),
                                 _ => {}
                             }
@@ -646,9 +524,7 @@ impl Vm {
             }
         };
         let shape = (shape_ty, shape_dims.as_slice());
-       
-       
-       
+
         let query = varinfo_names.get(usize::from(slot)).map(String::as_str);
         let mut result_val = match query {
             Some("TYPE") => Value::Int(match shape.0 {
@@ -657,7 +533,7 @@ impl Vm {
                 ElemType::Str => 3,
             }),
             Some("DIMNUM") => Value::Int(shape.1.len() as i64),
-           
+
             Some(name) if name.starts_with("DIMSIZE") => {
                 let k = match name.strip_prefix("DIMSIZE") {
                     None | Some("") => 1,
@@ -682,7 +558,6 @@ impl Vm {
                 }
             }
             Some("LENGTH") => {
-               
                 let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
                     smallvec::smallvec![0; shape.1.len()]
                 } else {
@@ -690,10 +565,9 @@ impl Vm {
                 };
                 let v = self.read_var(st, set_var, &idx)?;
                 match v {
-                    Value::Str(bytes) => Value::Int(str_char_count_with(
-                        self.script_text_codec(st.script_id),
-                        &bytes,
-                    ) as i64),
+                    Value::Str(bytes) => {
+                        Value::Int(str_char_count_with(self.script_text_codec(st.script_id), &bytes) as i64)
+                    }
                     other => {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
@@ -704,13 +578,7 @@ impl Vm {
                     }
                 }
             }
-           
-           
-           
-           
-           
-           
-           
+
             Some("STRTYPE") => {
                 let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
                     smallvec::smallvec![0; shape.1.len()]
@@ -719,22 +587,18 @@ impl Vm {
                 };
                 let v = self.read_var(st, set_var, &idx)?;
                 match v {
-                    Value::Str(bytes) if bytes.is_empty() => {
-                        return Err(diag::fatal(
-                            code::rt::VAR_TYPE,
-                            Boundary::Script,
-                            "VARINFO STRTYPE: the string is empty (the official handler errors when the first byte is 0 \
+                    Value::Str(bytes) if bytes.is_empty() => return Err(diag::fatal(
+                        code::rt::VAR_TYPE,
+                        Boundary::Script,
+                        "VARINFO STRTYPE: the string is empty (the official handler errors when the first byte is 0 \
                              0x18c4a 并返回 -1;REA 0x45674e)",
-                        )
-                        .into())
-                    }
-                    Value::Str(bytes) => {
-                        Value::Int(if self.script_text_codec(st.script_id).is_lead(bytes[0]) {
-                            2
-                        } else {
-                            1
-                        })
-                    }
+                    )
+                    .into()),
+                    Value::Str(bytes) => Value::Int(if self.script_text_codec(st.script_id).is_lead(bytes[0]) {
+                        2
+                    } else {
+                        1
+                    }),
                     other => {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
@@ -745,10 +609,7 @@ impl Vm {
                     }
                 }
             }
-           
-           
-           
-           
+
             Some("UTF8CODE") => {
                 let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
                     smallvec::smallvec![0; shape.1.len()]
@@ -773,24 +634,13 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!(
-                                "VARINFO UTF8CODE needs a string variable; got {}",
-                                other.type_name()
-                            ),
+                            format!("VARINFO UTF8CODE needs a string variable; got {}", other.type_name()),
                         )
                         .into())
                     }
                 }
             }
-           
-           
-           
-           
-           
-           
-           
-           
-           
+
             Some("SJISCODE") => {
                 if self.semantics().varinfo_sjis == crate::semantics::SjisCodeMode::Inert {
                     self.report_aligned_stub(
@@ -813,11 +663,6 @@ impl Vm {
                         let first = bytes[0];
                         let codec = self.script_text_codec(st.script_id);
                         if codec.is_lead(first) {
-                           
-                           
-                           
-                           
-                           
                             if let Some(fake) = self.sjis_lead_remap {
                                 Value::Int(i64::from(fake))
                             } else {
@@ -832,18 +677,13 @@ impl Vm {
                         return Err(diag::fatal(
                             code::rt::VAR_TYPE,
                             Boundary::Script,
-                            format!(
-                                "VARINFO SJISCODE needs a string variable; got {}",
-                                other.type_name()
-                            ),
+                            format!("VARINFO SJISCODE needs a string variable; got {}", other.type_name()),
                         )
                         .into())
                     }
                 }
             }
-           
-           
-           
+
             Some("SEARCH") => {
                 let need = array_needle(&varinfo_names, self, cmd, st, set_var)?;
                 let (ty, dims) = shape;
@@ -852,16 +692,16 @@ impl Vm {
                     return Err(diag::fatal(
                         code::rt::VAR_SHAPE,
                         Boundary::Script,
-                        format!("VARINFO SEARCH supports one-dimensional arrays only; target has {} dimensions", dims.len()),
+                        format!(
+                            "VARINFO SEARCH supports one-dimensional arrays only; target has {} dimensions",
+                            dims.len()
+                        ),
                     )
                     .into());
                 }
-               
+
                 let no_slot = varinfo_no_slot(&varinfo_names);
-                let start = no_slot
-                    .and_then(|s| flags_get(&flags, s))
-                    .unwrap_or(0)
-                    .max(0);
+                let start = no_slot.and_then(|s| flags_get(&flags, s)).unwrap_or(0).max(0);
                 let found = match &need {
                     Some(want) => self
                         .store
@@ -872,17 +712,7 @@ impl Vm {
                 };
                 Value::Int(found)
             }
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
+
             Some("STRFIRST") => {
                 let (ty, dims) = shape;
                 if ty != ElemType::Str || dims.len() != 1 {
@@ -943,10 +773,7 @@ impl Vm {
                 .into())
             }
         };
-       
-       
-       
-       
+
         if let (Value::Int(n), Some(t)) = (&result_val, &target) {
             if matches!(self.var_shape(t.var), Some((ElemType::Float, _))) {
                 result_val = Value::Float(*n as f64);
@@ -958,7 +785,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
     pub(crate) fn write_target(
         &mut self,
         _st: &ExecState,
@@ -981,8 +807,6 @@ impl Vm {
         Ok(())
     }
 
-   
-   
     pub(crate) fn write_target_owned(
         &mut self,
         _st: &ExecState,
@@ -1005,7 +829,6 @@ impl Vm {
         Ok(())
     }
 
-   
     pub(super) fn op_varact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         self.varact_calls = self.varact_calls.saturating_add(1);
         if self.prof_commands {
@@ -1032,8 +855,7 @@ impl Vm {
                 }
             }
         }
-       
-       
+
         let fallback_plan;
         let plan = match &cmd.varact_plan {
             Some(plan) => plan,
@@ -1048,20 +870,16 @@ impl Vm {
             slot.and_then(|slot| flags.iter().find(|(s, _)| *s == slot).map(|(_, v)| *v))
                 .unwrap_or(0)
         };
-       
-       
+
         let set_missing = set.is_none();
-       
-       
+
         let set_lvalue = set.clone();
         let set = set.unwrap_or(crate::expr::LValue {
             var: VarRef::new(VarSpace::At, 0),
             indices: smallvec::SmallVec::new(),
         });
         let set_var = set.var;
-       
-       
-       
+
         if let Some(t) = &letv {
             if t.var.id < self.sys_count {
                 return Err(diag::unimplemented(
@@ -1077,15 +895,11 @@ impl Vm {
         }
         if flag_slot(plan.type_slot) {
             self.varact_type_calls = self.varact_type_calls.saturating_add(1);
-           
-           
-           
-           
-           
-           
-            let target = letv.as_ref().or(set_lvalue.as_ref()).ok_or_else(|| {
-                diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET")
-            })?;
+
+            let target = letv
+                .as_ref()
+                .or(set_lvalue.as_ref())
+                .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
             let ty = self.var_shape(target.var).map(|s| s.0).ok_or_else(|| {
                 diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
@@ -1102,33 +916,11 @@ impl Vm {
             self.write_target(st, &target, &converted)?;
             return Ok(StepOutcome::Continue);
         }
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
         let any_g = plan.g_slots.iter().any(|(slot, _)| present(*slot));
         if flag_slot(plan.init_slot) || any_g {
             self.varact_init_calls = self.varact_init_calls.saturating_add(1);
             if !flag_slot(plan.init_slot) {
-               
-               
                 return Ok(StepOutcome::Continue);
             }
             let mut masks = [0u8; 3];
@@ -1151,13 +943,8 @@ impl Vm {
             )
             .into());
         }
-       
-       
-       
+
         if flag_slot(plan.dimsize_slot) {
-           
-           
-           
             let code = plan.dimsize_code;
             let operand = num(plan.dimsize_slot);
             let (ty, dims) = self.var_shape(set_var).ok_or_else(|| {
@@ -1171,7 +958,10 @@ impl Vm {
                 return Err(diag::fatal(
                     code::rt::VAR_SHAPE,
                     Boundary::Script,
-                    format!("DIMSIZE supports one-dimensional arrays only; target has {} dimensions", dims.len()),
+                    format!(
+                        "DIMSIZE supports one-dimensional arrays only; target has {} dimensions",
+                        dims.len()
+                    ),
                 )
                 .into());
             }
@@ -1183,12 +973,7 @@ impl Vm {
                 3 => old * operand,
                 4 => {
                     if operand == 0 {
-                        return Err(diag::fatal(
-                            code::rt::EXPR_DIV_ZERO,
-                            Boundary::Script,
-                            "DIMSIZE /= 0",
-                        )
-                        .into());
+                        return Err(diag::fatal(code::rt::EXPR_DIV_ZERO, Boundary::Script, "DIMSIZE /= 0").into());
                     }
                     old / operand
                 }
@@ -1210,17 +995,10 @@ impl Vm {
             self.shift_1d(set_var, pos, push)?;
             return Ok(StepOutcome::Continue);
         }
-       
-       
-       
-       
-       
-       
-       
-       
-        let target = letv.or(set_lvalue).ok_or_else(|| {
-            diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET")
-        })?;
+
+        let target = letv
+            .or(set_lvalue)
+            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
         let src = self.read_var(st, set_var, &set.indices)?;
         let Value::Str(bytes) = src else {
             return Err(diag::fatal(
@@ -1257,11 +1035,11 @@ impl Vm {
             out = fullwidth_case(&bytes, false, codec);
         } else if flag_slot(plan.hantozen_slot) {
             self.varact_ops[6] = self.varact_ops[6].saturating_add(1);
-           
+
             out = crate::case_tables::hantozen_with(&bytes, codec);
         } else if flag_slot(plan.zentohan_slot) {
             self.varact_ops[7] = self.varact_ops[7].saturating_add(1);
-           
+
             out = crate::case_tables::zentohan_with(&bytes, codec);
         } else {
             return Err(diag::unimplemented(
@@ -1275,15 +1053,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
     fn note_lossy_int_rhs(&mut self, name: &str, rhs: &Value) {
         if matches!(rhs, Value::Str(_)) {
             self.report(diag::recoverable(
@@ -1301,18 +1070,10 @@ impl Vm {
         self.store.read(lval.var, &lval.indices)
     }
 
-   
-   
-   
-   
-   
     pub(super) fn restore_globals(&mut self, st: &ExecState, masks: &[u8; 3]) -> Result<(), VmError> {
         let _ = st;
-       
-       
-       
-        let key =
-            usize::from(masks[0]) | (usize::from(masks[1]) << 4) | (usize::from(masks[2]) << 8);
+
+        let key = usize::from(masks[0]) | (usize::from(masks[1]) << 4) | (usize::from(masks[2]) << 8);
         let generation = self.store.generation();
         if self
             .last_global_restore
@@ -1325,10 +1086,8 @@ impl Vm {
             return Ok(());
         }
         let mut rows = 0u64;
-       
-       
+
         for g in &self.globals_restore {
-           
             if (1..=4).contains(&g.group) {
                 let bit = 1u8 << (g.group - 1);
                 if masks[g.family] & bit == 0 {
@@ -1336,8 +1095,7 @@ impl Vm {
                 }
             }
             rows += 1;
-           
-           
+
             self.store.reset_declared(g.var, g.ty, &g.dims, &g.init);
         }
         self.restore_rows = self.restore_rows.saturating_add(rows);
@@ -1347,10 +1105,8 @@ impl Vm {
         Ok(())
     }
 
-   
     pub(super) fn resize_1d(&mut self, var: VarRef, _ty: ElemType, new_len: usize) -> Result<(), VmError> {
         if new_len == 0 {
-           
             self.store.resize_1d(var, 0)?;
             return Ok(());
         }
@@ -1363,13 +1119,7 @@ impl Vm {
         Ok(())
     }
 
-   
-
-   
     pub(super) fn op_math(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-       
-       
-       
         let mut target: Option<LValue> = None;
         let mut set_raw: Option<Value> = None;
         let mut set: f64 = 0.0;
@@ -1390,15 +1140,10 @@ impl Vm {
                 2 => set2 = self.eval_window(st, w)?.as_f64().unwrap_or(0.0),
                 3 => {
                     if let Value::Str(b) = self.eval_window(st, w)? {
-                       
-                       
                         setstr = Some(b);
                     }
                 }
                 slot => {
-                   
-                   
-                   
                     let v = self.eval_window_ref(st, w)?;
                     if v.as_int().is_some() {
                         flags.push(slot);
@@ -1406,23 +1151,16 @@ impl Vm {
                 }
             }
         }
-        let target = target
-            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "MATH missing LET"))?;
-       
-        const MATH_CHAIN: [u8; 18] = [
-            4, 7, 10, 5, 8, 6, 9, 13, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21,
-        ];
+        let target = target.ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "MATH missing LET"))?;
+
+        const MATH_CHAIN: [u8; 18] = [4, 7, 10, 5, 8, 6, 9, 13, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21];
         let Some(slot) = MATH_CHAIN.into_iter().find(|s| flags.contains(s)) else {
-           
-           
-            self.store
-                .write(target.var, &target.indices, &Value::Float(set))?;
+            self.store.write(target.var, &target.indices, &Value::Float(set))?;
             return Ok(StepOutcome::Continue);
         };
-       
+
         let fname = self.param_name(cmd.opcode, slot).unwrap_or_default();
-       
-       
+
         let r: Value = match fname.as_str() {
             "SIN" => Value::Float(set.sin()),
             "ASIN" => Value::Float(set.asin()),
@@ -1436,8 +1174,6 @@ impl Vm {
             "TANH" => Value::Float(set.tanh()),
             "SQRT" => Value::Float(set.sqrt()),
             "ABS" => match set_raw {
-               
-               
                 Some(Value::Int(i)) => Value::Int(i.abs()),
                 _ => Value::Float(set.abs()),
             },
@@ -1446,8 +1182,6 @@ impl Vm {
             "LOG10" => Value::Float(set.log10()),
             "POW" => Value::Float(set.powf(set2)),
             "RND" => {
-               
-               
                 let a = set.trunc() as i64;
                 let b = set2.trunc() as i64;
                 let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
@@ -1459,13 +1193,7 @@ impl Vm {
                 };
                 Value::Int((lo as i128 + r) as i64)
             }
-            "HASH" => {
-               
-               
-                Value::Int(i64::from(crate::hash::crc32(
-                    setstr.as_deref().unwrap_or_default(),
-                )))
-            }
+            "HASH" => Value::Int(i64::from(crate::hash::crc32(setstr.as_deref().unwrap_or_default()))),
             other => {
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,
@@ -1479,13 +1207,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-
-   
-   
-   
-   
-   
     pub(super) fn op_task(
         &mut self,
         st: &mut ExecState,
@@ -1495,38 +1216,25 @@ impl Vm {
         let mut id: Option<String> = None;
         let mut enabled = true;
         let mut active = true;
-       
-       
-       
+
         let mut enabled_param = false;
         let mut active_param = false;
         let mut priority: i64 = 1;
         let mut label: Option<crate::tables::Label> = None;
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
         let names = std::rc::Rc::clone(&cmd.param_names);
         let mut tints = [0i64; 16];
         let mut tflts = [0f64; 16];
         let mut tstrs: [Vec<u8>; 16] = std::array::from_fn(|_| Vec::new());
-       
+
         let mut script_pos: Option<Vec<u8>> = None;
-       
+
         let mut request_restart = false;
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-           
-           
-           
+
             let pname = names.get(usize::from(w.rec.kind)).map(String::as_str);
             match pname {
                 Some("ID") => {
@@ -1538,28 +1246,28 @@ impl Vm {
                     enabled = self.eval_window(st, w)?.as_int().unwrap_or(1) != 0;
                     enabled_param = true;
                 }
-               
-               
-               
-               
-               
+
+
+
+
+
                 Some("A") => {
                     active = self.eval_window(st, w)?.as_int().unwrap_or(1) != 0;
                     active_param = true;
                 }
                 Some("Z") => priority = self.eval_window(st, w)?.as_int().unwrap_or(1),
-               
-               
-               
-               
+
+
+
+
                 Some("SCRIPTPOS") => {
                     if let Value::Str(bytes) = self.eval_window(st, w)? {
                         script_pos = Some(bytes);
                     }
                 }
-               
-               
-               
+
+
+
                 Some("#" | "") => {
                     if let Value::Str(bytes) = self.eval_window(st, w)? {
                         label = Some(self.find_label(&bytes).ok_or_else(|| {
@@ -1588,29 +1296,29 @@ impl Vm {
                         }
                     }
                 }
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                 Some("RESTART") => {
                     let on = self.eval_window(st, w)?.as_int().unwrap_or(0) != 0;
                     if on {
                         request_restart = true;
                     }
                 }
-               
-               
-               
+
+
+
                 Some("TEXTPOS") => {
                     let _ = self.eval_window(st, w)?;
                 }
@@ -1628,12 +1336,9 @@ impl Vm {
                 }
             }
         }
-       
+
         let target_id = id.unwrap_or_else(|| task.id.clone());
-       
-       
-       
-       
+
         let decoded = match script_pos {
             Some(bytes) => Some(self.decode_scriptpos_compat(&bytes)?),
             None => None,
@@ -1656,22 +1361,13 @@ impl Vm {
                 fresh.task_floats = tflts;
                 fresh.task_strs = tstrs.clone();
                 if seed.id == task.id {
-                   
-                   
-                   
-                   
-                   
-                   
-                   
                     fresh.text_line = st.text_line;
                     fresh.next_voice = st.next_voice;
                     if let (Some(sp), Some(sid)) = (decoded_pos.take(), decoded_sid) {
-                       
                         Self::apply_scriptpos(&mut fresh, sp, sid);
                     }
                     *st = fresh;
                 } else {
-                   
                     if let Some(old) = self.exec.get(&seed.id) {
                         fresh.text_line = old.text_line;
                         fresh.next_voice = old.next_voice;
@@ -1693,24 +1389,16 @@ impl Vm {
                 self.push_effect(Effect::RequestExtraFrame);
             }
             None => {
-               
                 if let (Some(sp), Some(sid)) = (decoded_pos.take(), decoded_sid) {
                     if target_id == task.id {
-                       
                         Self::apply_scriptpos(st, sp, sid);
                     } else if let Some(target_st) = self.exec.get_mut(&target_id) {
                         Self::apply_scriptpos(target_st, sp, sid);
-                    } else if self
-                        .task_view()
-                        .iter()
-                        .any(|n| n.id == target_id && !n.finished)
-                    {
-                       
+                    } else if self.task_view().iter().any(|n| n.id == target_id && !n.finished) {
                         let mut fresh = ExecState::new(sid, sp.pc);
                         Self::apply_scriptpos(&mut fresh, sp, sid);
                         self.exec.insert(target_id.clone(), Box::new(fresh));
                     } else {
-                       
                         return Err(diag::fatal(
                             code::rt::TASK,
                             Boundary::Script,
@@ -1719,8 +1407,7 @@ impl Vm {
                         .into());
                     }
                 }
-               
-               
+
                 if enabled_param {
                     self.push_effect(Effect::SetEnabled(target_id.clone(), enabled));
                 }
@@ -1735,16 +1422,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_taskend(
         &mut self,
         st: &mut ExecState,
@@ -1764,35 +1441,12 @@ impl Vm {
         }
         let target = id.unwrap_or_else(|| task.id.clone());
         if target == task.id {
-           
-           
             return Ok(StepOutcome::Finish);
         }
         self.push_effect(Effect::FinishTask(target));
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_taskinfo(
         &mut self,
         st: &mut ExecState,
@@ -1802,9 +1456,7 @@ impl Vm {
         let names = std::rc::Rc::clone(&cmd.param_names);
         let mut id: Option<String> = None;
         let mut target: Option<crate::expr::LValue> = None;
-       
-       
-       
+
         let mut present: smallvec::SmallVec<[u8; 16]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -1818,8 +1470,6 @@ impl Vm {
                 }
                 Some("LET") => target = Some(self.eval_lvalue_window(st, w)?),
                 Some(_) => {
-                   
-                   
                     let _ = self.eval_window(st, w)?;
                     present.push(w.rec.kind);
                 }
@@ -1829,24 +1479,20 @@ impl Vm {
                 }
             }
         }
-       
-       
+
         let id = id.unwrap_or_else(|| task.id.clone());
-       
-       
+
         let node_facts = self
             .task_view()
             .iter()
             .find(|n| n.id == id && !n.finished)
             .map(|n| (n.enabled, n.active, n.priority));
-       
-       
+
         let Some((enabled, active, priority)) = node_facts else {
             if let Some(t) = &target {
                 match self.taskinfo_default(t) {
                     Some(v) => self.write_target(st, t, &v)?,
-                   
-                   
+
                     None => {
                         self.write_target(st, t, &Value::Int(0))?;
                     }
@@ -1854,8 +1500,7 @@ impl Vm {
             }
             return Ok(StepOutcome::Continue);
         };
-       
-       
+
         const ORDER: [&str; 16] = [
             "EXIST",
             "E",
@@ -1874,7 +1519,7 @@ impl Vm {
             "FILENO0",
             "SCRIPTPOS",
         ];
-       
+
         let mut best: Option<usize> = None;
         for &slot in &present {
             let Some(name) = names.get(usize::from(slot)).map(String::as_str) else {
@@ -1885,9 +1530,6 @@ impl Vm {
             }
         }
         let Some(query) = best.map(|pos| ORDER[pos]) else {
-           
-           
-           
             for &slot in &present {
                 match names.get(usize::from(slot)).map(String::as_str) {
                     Some(name) => {
@@ -1909,17 +1551,14 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         };
         let is_self = id == task.id;
-       
-       
+
         let facts = {
             let exec: Option<&ExecState> = if is_self { Some(&*st) } else { self.exec_of(&id) };
             match exec {
                 Some(exec) => TaskinfoFacts {
                     sid: exec.script_id,
                     pc: exec.pc,
-                   
-                   
-                   
+
                     origin: exec
                         .frames
                         .get(1)
@@ -1937,27 +1576,25 @@ impl Vm {
         let value = match query {
             "EXIST" => Value::Int(1),
             "E" => Value::Int(enabled as i64),
-           
+
             "A" => Value::Int(active as i64),
             "Z" => Value::Int(priority),
-           
+
             "FILE" => Value::Str(self.script_path_bytes(facts.sid)),
             "FILENO" => Value::Int(i64::from(facts.sid)),
-           
+
             "LINE" => Value::Int(self.script_line(facts.sid, facts.pc)),
-           
+
             "FILE0" => Value::Str(self.script_path_bytes(facts.origin.0)),
             "FILENO0" => Value::Int(i64::from(facts.origin.0)),
             "LINE0" => Value::Int(self.script_line(facts.origin.0, facts.origin.1)),
-           
+
             "TEXTLINE" => Value::Int(facts.text_line),
             "NEXTVOICE" => Value::Int(facts.next_voice),
             "IFNEST" => Value::Int(facts.if_nest),
             "GOSUBNEST" => Value::Int(facts.gosub_nest),
             "LOOPNEST" => Value::Int(facts.loop_nest),
-           
-           
-           
+
             "SCRIPTPOS" => {
                 let exec = if is_self { Some(&*st) } else { self.exec_of(&id) };
                 self.scriptpos_value(exec, facts.sid, facts.pc)?
@@ -1966,9 +1603,7 @@ impl Vm {
         };
         if let Some(t) = &target {
             self.write_taskinfo_value(st, t, query, &value)?;
-           
-           
-           
+
             let scriptpos_present = names
                 .iter()
                 .position(|n| n == "SCRIPTPOS")
@@ -1985,23 +1620,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-    pub(super) fn scriptpos_value(
-        &self,
-        exec: Option<&ExecState>,
-        sid: u32,
-        pc: u32,
-    ) -> Result<Value, VmError> {
+    pub(super) fn scriptpos_value(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Value, VmError> {
         Ok(Value::Str(self.encode_scriptpos(exec, sid, pc)?))
     }
 
-    pub(super) fn encode_scriptpos(
-        &self,
-        exec: Option<&ExecState>,
-        sid: u32,
-        pc: u32,
-    ) -> Result<Vec<u8>, VmError> {
+    pub(super) fn encode_scriptpos(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Vec<u8>, VmError> {
         let fallback;
         let exec = match exec {
             Some(e) => e,
@@ -2023,11 +1646,7 @@ impl Vm {
                 )
                 .into()
             })?;
-       
-       
-       
-       
-       
+
         let to_code = |script_sid: u32, pc: u32| -> u32 {
             self.tables
                 .script(script_sid)
@@ -2071,32 +1690,18 @@ impl Vm {
             script_name: name,
             tail_byte: 0,
         };
-       
-       
-       
+
         sp.encode_with_wire(self.scriptpos_wire())
-            .map_err(|e| -> VmError {
-                diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into()
-            })
+            .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
     }
 
     pub(super) fn decode_scriptpos(&self, blob: &[u8]) -> Result<scriptpos::ScriptPos, VmError> {
         scriptpos::ScriptPos::decode_for_wire(blob, self.scriptpos_wire())
             .map(|(sp, _)| sp)
-            .map_err(|e| -> VmError {
-                diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into()
-            })
+            .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
     }
 
-   
-   
-   
-   
-   
-    pub(super) fn decode_scriptpos_compat(
-        &self,
-        bytes: &[u8],
-    ) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
+    pub(super) fn decode_scriptpos_compat(&self, bytes: &[u8]) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
         if bytes.len() == 8 && bytes != scriptpos::MAGIC.as_slice() {
             let sid = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
             let pc = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
@@ -2112,7 +1717,7 @@ impl Vm {
                 )
                 .into());
             }
-           
+
             return Ok((
                 scriptpos::ScriptPos {
                     pc,
@@ -2126,18 +1731,7 @@ impl Vm {
         Ok((self.scriptpos_wire_to_pc(sp, sid), Some(sid)))
     }
 
-   
-   
-   
-   
-   
-   
-   
-    fn scriptpos_wire_to_pc(
-        &self,
-        mut sp: scriptpos::ScriptPos,
-        sid: u32,
-    ) -> scriptpos::ScriptPos {
+    fn scriptpos_wire_to_pc(&self, mut sp: scriptpos::ScriptPos, sid: u32) -> scriptpos::ScriptPos {
         let to_pc = |script_sid: u32, offset: u32| -> u32 {
             self.tables
                 .script(script_sid)
@@ -2171,20 +1765,16 @@ impl Vm {
                 diag::fatal(
                     code::rt::SCRIPT_POS,
                     Boundary::Script,
-                    format!("SCRIPTPOS: script name not in the yst_list manifest: {}", cp932_lossy(name)),
+                    format!(
+                        "SCRIPTPOS: script name not in the yst_list manifest: {}",
+                        cp932_lossy(name)
+                    ),
                 )
                 .into()
             })
     }
 
-   
-   
-   
-   
     pub(super) fn apply_scriptpos(exec: &mut ExecState, sp: scriptpos::ScriptPos, sid: u32) {
-       
-       
-       
         let base_a = sp.if_entries.len() as u8;
         exec.script_id = sid;
         exec.pc = sp.pc;
@@ -2197,8 +1787,7 @@ impl Vm {
             .map(|(i, e)| IfFrame {
                 entry_pc: e.entry_pc,
                 end_pc: e.end_pc,
-               
-               
+
                 base_a: i as u8,
                 loop_depth: e.loop_depth as usize,
             })
@@ -2225,8 +1814,6 @@ impl Vm {
         }
     }
 
-   
-   
     pub(super) fn script_line(&self, sid: u32, pc: u32) -> i64 {
         self.tables
             .script(sid)
@@ -2235,8 +1822,6 @@ impl Vm {
             .unwrap_or(-1)
     }
 
-   
-   
     pub(super) fn script_path_bytes(&self, sid: u32) -> Vec<u8> {
         u16::try_from(sid)
             .ok()
@@ -2245,8 +1830,6 @@ impl Vm {
             .unwrap_or_default()
     }
 
-   
-   
     pub(super) fn taskinfo_default(&self, target: &crate::expr::LValue) -> Option<Value> {
         let (ty, _) = self.var_shape(target.var)?;
         Some(match ty {
@@ -2256,12 +1839,6 @@ impl Vm {
         })
     }
 
-   
-   
-   
-   
-   
-   
     pub(super) fn write_taskinfo_value(
         &mut self,
         st: &ExecState,
@@ -2269,7 +1846,6 @@ impl Vm {
         query: &str,
         value: &Value,
     ) -> Result<(), VmError> {
-       
         if target.var.id < self.sys_count {
             return self.write_target(st, target, value);
         }

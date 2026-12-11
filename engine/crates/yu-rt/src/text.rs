@@ -1,19 +1,19 @@
 pub mod flag {
-   
+
     pub const HALF: u8 = b'1';
-   
+
     pub const FULL: u8 = b'2';
-   
+
     pub const RETURN: u8 = b'R';
-   
+
     pub const PAGE: u8 = b'P';
-   
+
     pub const CLICK_RETURN: u8 = b'r';
-   
+
     pub const CLICK_PAGE: u8 = b'p';
-   
+
     pub const CLICK: u8 = b'C';
-   
+
     pub const END: u8 = b'E';
 }
 
@@ -51,21 +51,20 @@ pub const KINSOKU_PAIR_TAIL: [u8; 2] = [0x81, 0x48];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextCell {
-   
     pub width: i16,
-   
+
     pub height: i16,
-   
+
     pub delay: i16,
-   
+
     pub fg: u32,
-   
+
     pub bg: u32,
-   
+
     pub antialias: u8,
-   
+
     pub gradation: u8,
-   
+
     pub bold: u8,
 }
 
@@ -109,23 +108,22 @@ pub struct TextGlyphStyle {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextGlyphDraw {
-   
     pub codec: yu_format::Codec,
-   
+
     pub bytes: smallvec::SmallVec<[u8; 2]>,
-   
+
     pub full: bool,
-   
+
     pub x: i64,
     pub y: i64,
-   
+
     pub width: i16,
     pub height: i16,
-   
+
     pub style: TextGlyphStyle,
-   
+
     pub draw_mode: u8,
-   
+
     pub bno: u8,
 }
 
@@ -137,67 +135,55 @@ pub enum TextStep {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextState {
-   
     pub codec: yu_format::Codec,
-   
-   
-   
-   
-   
-   
+
     pub layer_id: Vec<u8>,
-   
-   
-   
-   
+
     pub bytes: Vec<u8>,
-   
+
     pub flags: Vec<u8>,
-   
+
     pub cells: Vec<TextCell>,
-   
+
     pub font: TextFontState,
-   
+
     pub output_mode: u8,
-   
+
     pub wait_ms: i64,
-   
+
     pub autoreturn: i64,
-   
+
     pub autopage: i64,
-   
+
     pub autoclick: i64,
-   
+
     pub click: bool,
-   
+
     pub clear_pending: bool,
-   
+
     pub clear_seq: u64,
-   
+
     pub page_clear_seq: u64,
-   
+
     pub reveal_flags: usize,
-   
+
     pub reveal_bytes: usize,
-   
+
     pub timer_reset: bool,
-   
+
     pub skip_mode: bool,
-   
+
     pub cursor_x: i64,
     pub cursor_y: i64,
-   
+
     pub click_buttons: [i64; 4],
-   
+
     pub skip_buttons: [i64; 4],
-   
-   
-   
-   
+
     window: Option<(i64, i64)>,
-   
+
     last_char_ms: u32,
-   
+
     steps: Vec<TextStep>,
 }
 
@@ -210,7 +196,7 @@ impl Default for TextState {
             flags: Vec::new(),
             cells: Vec::new(),
             font: TextFontState::default(),
-           
+
             output_mode: 1,
             wait_ms: 0,
             autoreturn: 1,
@@ -226,9 +212,7 @@ impl Default for TextState {
             skip_mode: false,
             cursor_x: 0,
             cursor_y: 0,
-           
-           
-           
+
             click_buttons: [1, 13, 0x3ff, 0x3ff],
             skip_buttons: [17, 0x3ff, 0x3ff, 0x3ff],
             window: None,
@@ -247,30 +231,25 @@ impl TextState {
         }
     }
 
-   
     #[must_use]
     pub fn window(&self) -> Option<(i64, i64)> {
         self.window
     }
 
-   
     pub fn set_window(&mut self, size: Option<(i64, i64)>) {
         self.window = size;
     }
 
-   
     #[must_use]
     pub fn steps_len(&self) -> usize {
         self.steps.len()
     }
 
-   
     #[must_use]
     pub fn steps(&self) -> &[TextStep] {
         &self.steps
     }
 
-   
     #[must_use]
     pub fn text_frame(&self, since: usize) -> TextFrame {
         let since = since.min(self.steps.len());
@@ -290,30 +269,15 @@ impl TextState {
         }
     }
 
-   
-   
-   
-   
     pub fn append_text(&mut self, bytes: &[u8]) {
         self.append_text_with_codec(self.codec, bytes);
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn fold_text_out_bytes(codec: yu_format::Codec, bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(bytes.len());
         let mut i = 0usize;
         while i < bytes.len() {
-           
-           
-           
             let width = if codec == yu_format::Codec::Utf8 {
                 codec.unit_len_at(bytes, i).max(1)
             } else {
@@ -331,7 +295,6 @@ impl TextState {
         out
     }
 
-   
     pub fn append_text_with_codec(&mut self, codec: yu_format::Codec, bytes: &[u8]) {
         if bytes.is_empty() {
             return;
@@ -340,9 +303,6 @@ impl TextState {
         let wait = self.wait_ms as i32;
         let mut i = 0;
         while i < bytes.len() {
-           
-           
-           
             let unit_len = if codec == yu_format::Codec::Utf8 {
                 codec.unit_len_at(bytes, i).max(1)
             } else {
@@ -365,14 +325,11 @@ impl TextState {
         }
     }
 
-   
     pub fn push_flag(&mut self, byte: u8) {
         self.flags.push(byte);
         self.cells.push(TextCell::default());
     }
 
-   
-   
     pub fn push_flag_sized(&mut self, byte: u8) {
         self.flags.push(byte);
         self.cells.push(TextCell {
@@ -382,27 +339,17 @@ impl TextState {
         });
     }
 
-   
-   
-   
-   
-   
     pub fn reset_surface_epoch(&mut self) {
         self.page_clear_seq = self.page_clear_seq.wrapping_add(1);
         self.steps.clear();
     }
 
-   
-   
-   
-   
     pub fn clear(&mut self) {
         self.reset_pending();
         self.clear_pending = false;
         self.clear_seq = self.clear_seq.wrapping_add(1);
     }
 
-   
     pub fn consume_clear_request(&mut self) {
         if self.clear_pending {
             self.reset_pending();
@@ -419,53 +366,35 @@ impl TextState {
         self.timer_reset = true;
     }
 
-   
     #[must_use]
     pub fn line_complete(&self) -> bool {
         self.reveal_flags >= self.flags.len()
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn advance_reveal(&mut self, now_ms: u32, click: bool, skip: bool) -> Option<u8> {
-       
         if self.output_mode != 1 {
             return None;
         }
-       
+
         self.window?;
         self.apply_advance(skip);
         let bad = self.layout(now_ms);
         self.apply_advance(click || skip);
         if bad.is_none() && self.line_complete() && self.reveal_flags > 0 {
-           
             self.clear_pending = true;
         }
         bad
     }
 
-   
     fn apply_advance(&mut self, advance: bool) {
         if !advance {
             return;
         }
         if self.click {
-           
             self.timer_reset = true;
             self.click = false;
             self.reveal_flags = self.reveal_flags.saturating_add(1);
         } else if !self.line_complete() {
-           
             self.skip_mode = true;
         }
     }
@@ -487,25 +416,23 @@ impl TextState {
                         return None;
                     }
                     if self.wrap_or_stop() {
-                       
                         self.reveal_flags += 1;
                         continue;
                     }
                     if !self.draw_current() {
-                       
                         return None;
                     }
                     self.reveal_flags += 1;
                 }
-               
+
                 flag::CLICK => {
                     self.click = true;
                     self.skip_mode = false;
                     return None;
                 }
-               
+
                 flag::END => self.reveal_flags += 1,
-               
+
                 flag::PAGE | flag::CLICK_PAGE => {
                     self.cursor_x = 0;
                     self.cursor_y = 0;
@@ -514,7 +441,7 @@ impl TextState {
                     self.steps.push(TextStep::PageClear);
                     self.reveal_flags += 1;
                 }
-               
+
                 flag::RETURN | flag::CLICK_RETURN => {
                     self.cursor_x = 0;
                     self.cursor_y += i64::from(self.cell(idx).height);
@@ -525,7 +452,6 @@ impl TextState {
         }
     }
 
-   
     fn timing_gate(&mut self, now_ms: u32) -> bool {
         if self.skip_mode || self.reveal_bytes == 0 {
             return true;
@@ -540,24 +466,15 @@ impl TextState {
 
     fn cell(&self, idx: usize) -> TextCell {
         self.cells.get(idx).copied().unwrap_or_default()
-
     }
 
-   
     fn bytes_at(&self, off: usize) -> [u8; 2] {
         [
             self.bytes.get(off).copied().unwrap_or(0),
-
             self.bytes.get(off.wrapping_add(1)).copied().unwrap_or(0),
-
         ]
     }
 
-   
-   
-   
-   
-   
     fn advance(cell: &TextCell, full: bool) -> i64 {
         let sx = i64::from(cell.width.max(0));
         if full {
@@ -577,10 +494,6 @@ impl TextState {
         }
     }
 
-   
-   
-   
-   
     fn draw_span(&mut self, len: usize, style_idx: usize) -> bool {
         let start = self.reveal_bytes;
         let Some(end) = start.checked_add(len) else {
@@ -589,7 +502,7 @@ impl TextState {
         if end > self.bytes.len() {
             return false;
         }
-       
+
         let full = len > 1;
         let cell = self.cell(style_idx);
         let mut bytes = smallvec::SmallVec::new();
@@ -613,9 +526,7 @@ impl TextState {
 
     fn draw_current(&mut self) -> bool {
         let idx = self.reveal_flags;
-       
-       
-       
+
         let len = if self.codec == yu_format::Codec::Utf8 {
             self.codec.unit_len_at(&self.bytes, self.reveal_bytes).max(1)
         } else {
@@ -624,10 +535,6 @@ impl TextState {
         self.draw_span(len, idx)
     }
 
-   
-   
-   
-   
     fn wrap_or_stop(&mut self) -> bool {
         let Some((win_w, win_h)) = self.window else {
             return true;
@@ -638,13 +545,12 @@ impl TextState {
         }
         let cur = self.cell(idx);
         let next_h = i64::from(self.cell(idx.saturating_add(1)).height);
-       
+
         if win_h <= self.cursor_y + 2 + next_h {
             self.reveal_bytes = self.bytes.len();
             return true;
         }
-       
-       
+
         let w = if self.codec == yu_format::Codec::Utf8 {
             Self::advance(&cur, self.flags[idx] == flag::FULL).max(0)
         } else {
@@ -654,14 +560,11 @@ impl TextState {
             return self.wrap_line(idx);
         }
         if self.cursor_x + 2 + 2 * w < win_w {
-           
             if win_w <= self.cursor_x + 2 + 4 * w && self.flags[idx] == flag::FULL {
                 if self.bytes_at(self.reveal_bytes) == KINSOKU_PAIR_HEAD
                     && self.flags.get(idx + 2) == Some(&flag::FULL)
                     && self.bytes_at(self.reveal_bytes + 2) == KINSOKU_PAIR_TAIL
                 {
-                   
-                   
                     let _ = self.draw_span(2, idx);
                     let _ = self.draw_span(2, idx);
                     return true;
@@ -672,17 +575,14 @@ impl TextState {
             }
             return false;
         }
-       
-        if self.flags[idx] == flag::FULL
-            && KINSOKU_LINE_START.contains(&self.bytes_at(self.reveal_bytes))
-        {
+
+        if self.flags[idx] == flag::FULL && KINSOKU_LINE_START.contains(&self.bytes_at(self.reveal_bytes)) {
             let _ = self.draw_span(2, idx);
             return true;
         }
         self.wrap_line(idx)
     }
 
-   
     fn wrap_line(&mut self, idx: usize) -> bool {
         let Some((_, win_h)) = self.window else {
             return true;
@@ -697,17 +597,14 @@ impl TextState {
         false
     }
 
-   
     pub fn set_output_mode(&mut self, v: i64) {
         self.output_mode = v as u8;
     }
 
-   
     pub fn set_button(slot: &mut i64, v: i64) {
         *slot = if v == 0 { 0x3ff } else { v };
     }
 
-   
     #[must_use]
     pub fn font_param(&self, name: &str) -> Option<i64> {
         Some(match name {
@@ -724,13 +621,6 @@ impl TextState {
         })
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn apply_font_param(&mut self, name: &str, value: i64) {
         match name {
             "SX" => self.font.sx = value.clamp(0, 0x100) as i32,
@@ -755,10 +645,10 @@ pub struct TextFrame {
     pub cursor_x: i64,
     pub cursor_y: i64,
     pub click: bool,
-   
+
     pub bytes: Vec<u8>,
     pub flags: Vec<u8>,
-   
+
     pub font: TextFontState,
     pub first_step: usize,
     pub total_steps: usize,
@@ -767,13 +657,12 @@ pub struct TextFrame {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextSnapshot {
-   
     pub layer_id: Vec<u8>,
     pub bytes: Vec<u8>,
     pub flags: Vec<u8>,
     pub cells: Vec<TextCell>,
     pub font: TextFontState,
-   
+
     pub codec: yu_format::Codec,
     pub output_mode: u8,
     pub wait_ms: i64,
@@ -784,11 +673,11 @@ pub struct TextSnapshot {
     pub clear_pending: bool,
     pub clear_seq: u64,
     pub page_clear_seq: u64,
-   
+
     pub reveal_flags: usize,
-   
+
     pub reveal_bytes: usize,
-   
+
     pub skip_mode: bool,
     pub cursor_x: i64,
     pub cursor_y: i64,
@@ -848,7 +737,7 @@ mod tests {
         t.font.gradation = 3;
         t.font.bold = 1;
         t.wait_ms = 15;
-       
+
         t.append_text(b"A\x82\xB1B");
         assert_eq!(t.bytes, b"A\x82\xB1B");
         assert_eq!(t.flags, vec![flag::HALF, flag::FULL, flag::HALF]);
@@ -859,16 +748,11 @@ mod tests {
         assert_eq!(t.cells[1].delay, 15, "full-width WAIT");
         assert_eq!(t.cells[2].fg, 0x11_2233);
         assert_eq!(t.cells[2].bg, 0x44_5566);
-        assert_eq!(
-            (t.cells[2].antialias, t.cells[2].gradation, t.cells[2].bold),
-            (1, 3, 1)
-        );
+        assert_eq!((t.cells[2].antialias, t.cells[2].gradation, t.cells[2].bold), (1, 3, 1));
     }
 
     #[test]
     fn legacy_fold_preserves_undecodable_pairs_and_dangling_leads() {
-       
-       
         for codec in [yu_format::Codec::Cp932, yu_format::Codec::Gbk, yu_format::Codec::Big5] {
             let bytes = b"A\x82\x01\x82\x7f\x82";
             assert_eq!(TextState::fold_text_out_bytes(codec, bytes), bytes, "{codec:?}");
@@ -883,12 +767,20 @@ mod tests {
         assert_eq!(t.flags, b"212");
         assert_eq!(t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(), [15, 7, 15]);
         t.advance_reveal(100, false, true);
-        let glyphs: Vec<_> = t.steps.iter().filter_map(|step| match step {
-            TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full)),
-            _ => None,
-        }).collect();
+        let glyphs: Vec<_> = t
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full)),
+                _ => None,
+            })
+            .collect();
         assert_eq!(glyphs, [(b"\x82\x01".as_slice(), true), (b"A".as_slice(), false)]);
-        assert_eq!((t.reveal_bytes, t.reveal_flags), (3, 2), "an isolated FULL has no two bytes to draw");
+        assert_eq!(
+            (t.reveal_bytes, t.reveal_flags),
+            (3, 2),
+            "an isolated FULL has no two bytes to draw"
+        );
     }
 
     #[test]
@@ -922,18 +814,28 @@ mod tests {
         t.append_text(b"\x81\x49\x81\x48\x82\xa0AB\x82\xa0C");
         t.advance_reveal(0, false, false);
         assert_eq!((t.reveal_bytes, t.reveal_flags), (4, 1));
-       
+
         t.set_window(Some((800, 600)));
         t.advance_reveal(1000, false, false);
-        let glyphs: Vec<_> = t.steps.iter().filter_map(|step| match step {
-            TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full)),
-            _ => None,
-        }).collect();
-        assert_eq!(glyphs, [
-            (b"\x81\x49".as_slice(), true), (b"\x81\x48".as_slice(), true),
-            (b"\x82\xa0".as_slice(), true), (b"AB".as_slice(), true),
-            (b"\x82".as_slice(), false), (b"\xa0".as_slice(), false),
-        ]);
+        let glyphs: Vec<_> = t
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            glyphs,
+            [
+                (b"\x81\x49".as_slice(), true),
+                (b"\x81\x48".as_slice(), true),
+                (b"\x82\xa0".as_slice(), true),
+                (b"AB".as_slice(), true),
+                (b"\x82".as_slice(), false),
+                (b"\xa0".as_slice(), false),
+            ]
+        );
         assert_eq!((t.reveal_bytes, t.reveal_flags), (10, 5));
     }
 
@@ -947,17 +849,29 @@ mod tests {
         t.wait_ms = 15;
         t.append_text(&bytes);
         assert_eq!(t.flags, b"12221");
-        assert_eq!(t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(), [7, 15, 15, 15, 7]);
+        assert_eq!(
+            t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(),
+            [7, 15, 15, 15, 7]
+        );
         t.advance_reveal(0, false, true);
-        let glyphs: Vec<_> = t.steps.iter().filter_map(|step| match step {
-            TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full, glyph.x)),
-            _ => None,
-        }).collect();
-        assert_eq!(glyphs, [
-            (b"A".as_slice(), false, 0), ("é".as_bytes(), true, 10),
-            ("終".as_bytes(), true, 30), ("😀".as_bytes(), true, 50),
-            (b"B".as_slice(), false, 70),
-        ]);
+        let glyphs: Vec<_> = t
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full, glyph.x)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            glyphs,
+            [
+                (b"A".as_slice(), false, 0),
+                ("é".as_bytes(), true, 10),
+                ("終".as_bytes(), true, 30),
+                ("😀".as_bytes(), true, 50),
+                (b"B".as_slice(), false, 70),
+            ]
+        );
         assert_eq!((t.reveal_bytes, t.reveal_flags), (bytes.len(), 5));
     }
 
@@ -969,10 +883,14 @@ mod tests {
         t.font.sy = 16;
         t.append_text(b"ABCDE");
         t.advance_reveal(0, false, false);
-        let positions: Vec<_> = t.steps.iter().filter_map(|step| match step {
-            TextStep::Glyph(glyph) => Some((glyph.x, glyph.y)),
-            _ => None,
-        }).collect();
+        let positions: Vec<_> = t
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                TextStep::Glyph(glyph) => Some((glyph.x, glyph.y)),
+                _ => None,
+            })
+            .collect();
         assert_eq!(positions, [(0, 0), (8, 0), (16, 0), (24, 0), (0, 16)]);
     }
 
@@ -1044,11 +962,12 @@ mod tests {
         }
         assert_eq!(t.cursor_x, 30);
 
-       
-       
         t.advance_reveal(15, true, false);
         assert!(!t.click);
-        assert!(!t.line_complete(), "a click consumes only 'C'; R/E stay for the next frame");
+        assert!(
+            !t.line_complete(),
+            "a click consumes only 'C'; R/E stay for the next frame"
+        );
         t.advance_reveal(15, false, false);
         assert_eq!(t.cursor_x, 0);
         assert_eq!(t.cursor_y, 20, "R uses that flag's line height (SY=20)");
@@ -1062,7 +981,7 @@ mod tests {
         t.append_text(b"AB");
         t.push_flag_sized(flag::PAGE);
         t.advance_reveal(0, false, false);
-       
+
         assert_eq!(t.steps, vec![TextStep::PageClear]);
         assert_eq!((t.cursor_x, t.cursor_y), (0, 0));
         assert_eq!(t.page_clear_seq, 1);
@@ -1073,7 +992,7 @@ mod tests {
         let mut t = with_window(70, 600);
         t.font.sx = 20;
         t.font.sy = 20;
-       
+
         t.append_text(b"\x82\xa0\x82\xa0\x82\xa0");
         t.advance_reveal(0, false, false);
         let pos: Vec<(i64, i64)> = t
@@ -1084,8 +1003,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-       
-       
+
         assert_eq!(pos, vec![(0, 0), (20, 0), (0, 20)]);
     }
 
@@ -1104,7 +1022,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-       
+
         assert_eq!(positions, [(0, 0), (8, 0), (0, 16)]);
     }
 
@@ -1112,7 +1030,7 @@ mod tests {
     fn line_end_prohibition_wraps_before_open_bracket() {
         let mut t = with_window(44, 600);
         t.font.sx = 20;
-       
+
         t.append_text(b"A\x81\x75");
         t.advance_reveal(0, false, false);
         let glyphs: Vec<(i64, i64)> = t
@@ -1123,8 +1041,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-       
-       
+
         assert_eq!(glyphs, vec![(0, 0), (0, 20)]);
     }
 
@@ -1143,8 +1060,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-       
-       
+
         assert_eq!(glyphs, vec![(0, 0), (10, 0)]);
     }
 
@@ -1153,8 +1069,7 @@ mod tests {
         let mut t = with_window(45, 600);
         t.font.sx = 11;
         t.wait_ms = 15;
-       
-       
+
         t.append_text(b"\x81\x49\x81\x48\x82\xa0");
         t.advance_reveal(0, false, false);
         let glyphs: Vec<(i64, i64)> = t
@@ -1165,10 +1080,9 @@ mod tests {
                 _ => None,
             })
             .collect();
-       
-       
+
         assert_eq!(glyphs, vec![(0, 0), (11, 0)]);
-       
+
         assert_eq!((t.reveal_bytes, t.reveal_flags), (4, 1));
     }
 
@@ -1182,7 +1096,10 @@ mod tests {
         t.reset_surface_epoch();
         assert_eq!(t.steps.len(), 0, "a new layer starts from an empty surface");
         assert_eq!(t.page_clear_seq, seq.wrapping_add(1));
-        assert_eq!(t.bytes, b"A", "the pending display buffer is not cleared (official only swaps state+0x00)");
+        assert_eq!(
+            t.bytes, b"A",
+            "the pending display buffer is not cleared (official only swaps state+0x00)"
+        );
     }
 
     #[test]
@@ -1212,8 +1129,6 @@ mod tests {
         assert_eq!(t.reveal_flags, 0);
     }
 
-   
-   
     #[test]
     fn text_out_fold_keeps_lead_pairs_and_spaces_controls() {
         use yu_format::Codec;
@@ -1223,7 +1138,7 @@ mod tests {
             vec![0x41, 0x20, 0x20, 0x82, 0xB1, 0x20, 0x7E],
             "0x01/0x7F fold to space; CP932 0x82B1 passes through; 0x20/0x7E kept"
         );
-       
+
         assert_eq!(
             TextState::fold_text_out_bytes(Codec::Big5, &[0xA1, 0x41]),
             vec![0xA1, 0x41]

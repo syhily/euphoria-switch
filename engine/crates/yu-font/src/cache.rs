@@ -68,7 +68,6 @@ impl GlyphKey {
         style.gradation_scope == GradationScope::PerGlyph
     }
 
-   
     #[must_use]
     pub fn italic_degrees(self) -> f32 {
         match self.italic_q {
@@ -78,7 +77,6 @@ impl GlyphKey {
         }
     }
 
-   
     #[must_use]
     pub fn italic_kind(self) -> Italic {
         match self.italic_q {
@@ -154,8 +152,6 @@ impl GlyphCache {
 
     #[must_use]
     pub fn get(&mut self, key: &GlyphKey) -> Option<Arc<GlyphImage>> {
-       
-       
         let tick = self.next_tick();
         let Some(entry) = self.entries.get_mut(key) else {
             self.stats.misses += 1;
@@ -170,7 +166,6 @@ impl GlyphCache {
         Some(image)
     }
 
-   
     pub fn insert(&mut self, key: GlyphKey, image: Arc<GlyphImage>) -> Arc<GlyphImage> {
         let pixels = u64::from(image.width) * u64::from(image.height);
         let bytes = pixels * 4 + 128;
@@ -213,7 +208,6 @@ impl GlyphCache {
         }
     }
 
-   
     #[must_use]
     pub fn stats(&self) -> CacheStats {
         let memory_bytes: u64 = self.entries.values().map(|e| e.bytes).sum();

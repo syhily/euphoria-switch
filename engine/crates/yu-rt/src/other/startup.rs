@@ -4,7 +4,6 @@ use crate::{code, diag};
 use yu_log::{Boundary, Diag, Severity};
 
 pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Diag> {
-   
     if vm.semantics().script_decls != crate::semantics::ScriptDeclMode::LoadTime {
         return Ok(());
     }
@@ -12,19 +11,13 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
         return Ok(());
     };
     let mut decls: Vec<(u32, ElemType, Vec<CmdWindow>)> = Vec::new();
-   
-   
+
     let mut pending: Vec<Diag> = Vec::new();
     for pc in 0..script.group_count() {
         let Some(group) = script.group(pc) else {
             continue;
         };
-        let name = vm
-            .tables()
-            .boot
-            .yscm
-            .command(group.opcode)
-            .map(|c| c.name.as_str());
+        let name = vm.tables().boot.yscm.command(group.opcode).map(|c| c.name.as_str());
         let ty = match name {
             Some("S_INT" | "INT") => ElemType::Int,
             Some("S_FLT" | "FLT") => ElemType::Float,
@@ -34,8 +27,6 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
         let mut windows = Vec::new();
         for rec in script.group_windows(pc) {
             let Some(payload) = script.window_payload(rec) else {
-               
-               
                 if rec.length != 0 {
                     pending.push(diag::recoverable(
                         code::rt::EXPR_MALFORMED,
@@ -71,9 +62,7 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
                 continue;
             }
         };
-       
-       
-       
+
         if vm.store().slot(lv.var).is_some() {
             continue;
         }
@@ -82,9 +71,6 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
             Some(w) if !w.payload.is_empty() => match vm.eval_window(&st, w) {
                 Ok(v) => v,
                 Err(d) => {
-                   
-                   
-                   
                     pending.push(declaration_failure(script_id, pc, d));
                     ty.default_value()
                 }
@@ -104,10 +90,7 @@ fn declaration_failure(script_id: u32, pc: u32, d: Diag) -> Diag {
         diag::recoverable(
             code::rt::EXPR_MALFORMED,
             Boundary::Script,
-            format!(
-                "装载期声明 s{script_id} pc{pc} 求值失败(原 {}): {}",
-                d.code, d.detail
-            ),
+            format!("装载期声明 s{script_id} pc{pc} 求值失败(原 {}): {}", d.code, d.detail),
         )
     } else {
         d

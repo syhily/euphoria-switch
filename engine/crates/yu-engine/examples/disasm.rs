@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::{ystb, yscm, yslb, Codec as TextCodec};
+use yu_format::{yscm, yslb, ystb, Codec as TextCodec};
 use yu_vfs::{Codec, LookupKey};
 
 fn cp932(bytes: &[u8]) -> String {
@@ -11,9 +11,7 @@ fn cp932(bytes: &[u8]) -> String {
 
 fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
     let key = LookupKey::new(path.as_bytes(), Codec::Cp932).expect("key");
-    source
-        .open(&key)
-        .unwrap_or_else(|e| panic!("open {path}: {e:?}"))
+    source.open(&key).unwrap_or_else(|e| panic!("open {path}: {e:?}"))
 }
 
 fn tokens(payload: &[u8]) -> String {
@@ -51,7 +49,10 @@ fn tokens(payload: &[u8]) -> String {
             0x46 if body.len() >= 8 => {
                 format!("{}f", f64::from_le_bytes(body[..8].try_into().unwrap()))
             }
-            0x4d => format!("str{}", cp932(&body.iter().copied().filter(|b| *b != 0).collect::<Vec<_>>())),
+            0x4d => format!(
+                "str{}",
+                cp932(&body.iter().copied().filter(|b| *b != 0).collect::<Vec<_>>())
+            ),
             0x2b => "+".into(),
             0x2d => "-".into(),
             0x2a => "*".into(),
@@ -105,25 +106,18 @@ fn main() {
     let key = project.resolve_script_key(None).expect("key");
     eprintln!("key={}", key.hex());
 
-    let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc")
-        .expect("ysc");
-    let ysl = yslb::YslLabels::parse(&read(source.as_ref(), "ysbin/ysl.ybn"), b"ysl")
-        .expect("ysl");
+    let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
+    let ysl = yslb::YslLabels::parse(&read(source.as_ref(), "ysbin/ysl.ybn"), b"ysl").expect("ysl");
 
     let path = format!("ysbin/yst{script_id:05}.ybn");
     let bytes = read(source.as_ref(), &path);
-    let segs = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes())
-        .expect("decrypt");
-    let script = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes())
-        .expect("decode");
+    let segs = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes()).expect("decrypt");
+    let script = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()).expect("decode");
 
     let mut labels: BTreeMap<u32, Vec<String>> = BTreeMap::new();
     for entry in &ysl.entries {
         if u32::from(entry.script_no) == script_id {
-            labels
-                .entry(entry.field_b)
-                .or_default()
-                .push(cp932(&entry.name));
+            labels.entry(entry.field_b).or_default().push(cp932(&entry.name));
         }
     }
 
@@ -144,8 +138,7 @@ fn main() {
             let len = u32::from_le_bytes([rec[4], rec[5], rec[6], rec[7]]) as usize;
             let off = u32::from_le_bytes([rec[8], rec[9], rec[10], rec[11]]) as usize;
             let payload = segs.args_data.get(off..off + len).unwrap_or(&[]);
-            let text = expr_text(payload)
-                .unwrap_or_else(|| format!("[{}] {}", hex(payload), tokens(payload)));
+            let text = expr_text(payload).unwrap_or_else(|| format!("[{}] {}", hex(payload), tokens(payload)));
             parts.push(format!("#{id}/t{ty} {text}"));
         }
         println!("{pc:5} {:<16} {}", group.command, parts.join(" | "));

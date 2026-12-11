@@ -257,8 +257,7 @@ impl Parser<'_> {
                 } else {
                     hi as u32
                 };
-                let ch = char::from_u32(code)
-                    .ok_or_else(|| format!("invalid unicode scalar {code:#08x}"))?;
+                let ch = char::from_u32(code).ok_or_else(|| format!("invalid unicode scalar {code:#08x}"))?;
                 out.push(ch);
             }
             other => return Err(format!("unknown escape \\{}", other as char)),
@@ -271,8 +270,7 @@ impl Parser<'_> {
             return Err("truncated \\u escape".to_string());
         }
         let text = &self.src[self.pos..self.pos + 4];
-        let value = u16::from_str_radix(text, 16)
-            .map_err(|_| format!("invalid hex in \\u escape: {text}"))?;
+        let value = u16::from_str_radix(text, 16).map_err(|_| format!("invalid hex in \\u escape: {text}"))?;
         self.pos += 4;
         Ok(value)
     }

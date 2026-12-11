@@ -2,10 +2,6 @@ use super::helpers::*;
 use super::*;
 
 impl Vm {
-
-   
-
-   
     pub(super) fn movie_int_arg(&self, params: &[String], args: &[ArgValue], name: &str) -> Option<i64> {
         let slot = params.iter().position(|p| p == name)?;
         args.iter()
@@ -17,7 +13,6 @@ impl Vm {
             })
     }
 
-   
     pub(super) fn movie_float_arg(&self, params: &[String], args: &[ArgValue], name: &str) -> Option<f64> {
         let slot = params.iter().position(|p| p == name)?;
         args.iter()
@@ -29,10 +24,7 @@ impl Vm {
             })
     }
 
-   
     pub(super) fn probe_movie_codec(&mut self, file: &[u8]) -> yu_format::movie::MovieCodec {
-       
-       
         match self.open_asset_prefix(file, yu_format::movie::PROBE_BYTES) {
             Some(bytes) => {
                 let head = &bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)];
@@ -42,36 +34,18 @@ impl Vm {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_movieinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
         let mut targets: Vec<crate::expr::LValue> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();
         let mut flags: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
-       
+
         let mut codec_file: Option<Vec<u8>> = None;
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             if pname == "LET" {
                 let lv = self.eval_lvalue_window(st, w)?;
                 let var = self.canonical_var(lv.var);
@@ -81,8 +55,7 @@ impl Vm {
                 targets.push(lv);
                 continue;
             }
-           
-           
+
             flags.push(pname);
             if let Ok(v) = self.eval_window(st, w) {
                 if pname == "CODEC" {
@@ -102,12 +75,11 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         }
-       
+
         let flag = ["PLAY", "X", "Y", "SX", "SY", "VOLUME", "CODEC"]
             .into_iter()
             .find(|name| flags.contains(name));
         let Some(flag) = flag else {
-           
             return Ok(StepOutcome::Continue);
         };
         let value = match flag {
@@ -118,7 +90,6 @@ impl Vm {
             "SY" => Value::Int(self.movie.geometry.sy.round() as i64),
             "VOLUME" => Value::Int(self.movie.volume),
             _ => {
-               
                 let code = match codec_file {
                     Some(file) => self.probe_movie_codec(&file).official_code(),
                     None => 0,
@@ -132,8 +103,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
     pub(super) fn movie_playing(&mut self) -> bool {
         match self.movie_host.as_mut() {
             Some(host) => host.is_playing(),
@@ -141,24 +110,10 @@ impl Vm {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_movie(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let args = self.eval_arg_windows(st, cmd);
         let params: &[String] = &cmd.param_names;
-       
-       
-       
-       
+
         let geometry = crate::event::MovieGeometry {
             x: self.movie_float_arg(params, &args, "X").unwrap_or(0.0),
 
@@ -167,14 +122,12 @@ impl Vm {
             sx: self.movie_float_arg(params, &args, "SX").unwrap_or(0.0),
 
             sy: self.movie_float_arg(params, &args, "SY").unwrap_or(0.0),
-
         };
         self.movie.geometry = geometry;
         if let Some(host) = self.movie_host.as_mut() {
             host.set_geometry(geometry);
         }
 
-       
         if let Some(slot) = params.iter().position(|p| p == "FILE") {
             let file = args
                 .iter()
@@ -199,18 +152,13 @@ impl Vm {
                         self.movie.file = Some(file.clone());
                         self.movie.playing = false;
                         if self.movie_host.is_some() {
-                           
-                           
                             let bytes = self.open_asset(file);
                             let result = match (self.movie_host.as_mut(), bytes) {
                                 (Some(host), Some(bytes)) => host.open(file, &bytes),
                                 _ => Err(diag::recoverable(
                                     code::rt::MOVIE_FILE,
                                     Boundary::Script,
-                                    format!(
-                                        "MOVIE movie read failed: {}",
-                                        String::from_utf8_lossy(file)
-                                    ),
+                                    format!("MOVIE movie read failed: {}", String::from_utf8_lossy(file)),
                                 )),
                             };
                             if let Err(d) = result {
@@ -223,7 +171,6 @@ impl Vm {
             }
         }
 
-       
         if let Some(volume) = self.movie_int_arg(params, &args, "VOLUME") {
             self.movie.volume = volume;
             if let Some(host) = self.movie_host.as_mut() {
@@ -231,7 +178,6 @@ impl Vm {
             }
         }
 
-       
         if let Some(play) = self.movie_int_arg(params, &args, "PLAY") {
             let playing = play != 0;
             self.movie.playing = playing;
@@ -246,10 +192,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
     pub(super) fn op_movieend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let args = self.eval_arg_windows(st, cmd);
         self.emit_domain(Domain::Movie, cmd.name.clone(), args);
@@ -262,20 +204,9 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_ymv(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let args = self.eval_arg_windows(st, cmd);
-       
+
         let file_slot = self
             .tables()
             .boot
@@ -284,13 +215,10 @@ impl Vm {
             .and_then(|c| c.params.iter().position(|p| p.name == "FILE"))
             .map(|i| i as u8);
         if let Some(slot) = file_slot {
-            let key = args
-                .iter()
-                .find(|a| a.slot == slot)
-                .and_then(|a| match &a.value {
-                    Value::Str(bytes) if !bytes.is_empty() => Some(bytes.clone()),
-                    _ => None,
-                });
+            let key = args.iter().find(|a| a.slot == slot).and_then(|a| match &a.value {
+                Value::Str(bytes) if !bytes.is_empty() => Some(bytes.clone()),
+                _ => None,
+            });
             if let Some(key) = key {
                 match self.resolve_movie_meta(&key) {
                     Some(info) => {
@@ -315,10 +243,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
     pub(crate) fn open_asset(&mut self, path: &[u8]) -> Option<Vec<u8>> {
         let lookup = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).ok()?;
         match self.src.open(&lookup) {
@@ -327,26 +251,14 @@ impl Vm {
         }
     }
 
-   
-   
-   
-   
     pub(super) fn open_asset_prefix(&mut self, path: &[u8], max: usize) -> Option<Vec<u8>> {
         let lookup = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).ok()?;
         match self.src.open_prefix(&lookup, max) {
             Ok(bytes) => Some(bytes),
-            Err(_) => self
-                .aux
-                .as_ref()
-                .and_then(|aux| aux.open_prefix(&lookup, max).ok()),
+            Err(_) => self.aux.as_ref().and_then(|aux| aux.open_prefix(&lookup, max).ok()),
         }
     }
 
-   
-   
-   
-   
-   
     pub(super) fn resolve_movie_meta(&mut self, key: &[u8]) -> Option<crate::event::MovieInfo> {
         if let Some(hit) = self.movie_meta_cache.get(key) {
             return *hit;
@@ -373,16 +285,10 @@ impl Vm {
                     break 'probe;
                 }
                 Err(err) => {
-                   
                     self.report(diag::recoverable(
                         code::rt::MOVIE_ASSET,
                         Boundary::Script,
-                        format!(
-                            "`{}`:{} {}",
-                            String::from_utf8_lossy(&path),
-                            err.code,
-                            err.detail
-                        ),
+                        format!("`{}`:{} {}", String::from_utf8_lossy(&path), err.code, err.detail),
                     ));
                     break 'probe;
                 }
@@ -392,25 +298,13 @@ impl Vm {
         found
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn resolve_asset_size(&mut self, key: &[u8]) -> Option<(u32, u32)> {
         if let Some(hit) = self.asset_size_cache.get(key) {
             return *hit;
         }
         let mut found = None;
         let ext_order = self.tables.boot.config.image_ext_order;
-       
-       
-       
+
         let v500 = self.tables.boot.yscm.version == 500;
         let mut candidates: Vec<Vec<u8>> = Vec::new();
         if has_image_extension_with(key, self.name_text_codec()) {
@@ -429,8 +323,7 @@ impl Vm {
                 candidates.push(path);
             }
         }
-       
-       
+
         if !has_image_extension_with(key, self.name_text_codec()) {
             let mut path = key.to_vec();
             path.extend_from_slice(b".webp");
@@ -439,19 +332,10 @@ impl Vm {
             }
         }
         'probe: for path in candidates {
-           
-           
-           
-           
-           
-           
-           
             let size = match self.open_asset_prefix(&path, IMAGE_HEADER_PROBE) {
                 Some(prefix) => match crate::image::pixel_size(&prefix) {
                     Some(size) => Some(size),
-                    None => self
-                        .open_asset(&path)
-                        .and_then(|full| crate::image::pixel_size(&full)),
+                    None => self.open_asset(&path).and_then(|full| crate::image::pixel_size(&full)),
                 },
                 None => None,
             };
@@ -464,29 +348,12 @@ impl Vm {
         found
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_math3d(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!(
-                    "MATH3D needs both INT+FLT array windows; got {}",
-                    cmd.windows.len()
-                ),
+                format!("MATH3D needs both INT+FLT array windows; got {}", cmd.windows.len()),
             )
             .into());
         }
@@ -512,20 +379,12 @@ impl Vm {
             )
             .into());
         };
-       
+
         let rd_i = |store: &crate::value::VariableStore, i: i64| -> i64 {
-            store
-                .read(int_var, &[i])
-                .ok()
-                .and_then(|v| v.as_int())
-                .unwrap_or(0)
+            store.read(int_var, &[i]).ok().and_then(|v| v.as_int()).unwrap_or(0)
         };
         let rd_f = |store: &crate::value::VariableStore, i: i64| -> f64 {
-            store
-                .read(flt_var, &[i])
-                .ok()
-                .and_then(|v| v.as_f64())
-                .unwrap_or(0.0)
+            store.read(flt_var, &[i]).ok().and_then(|v| v.as_f64()).unwrap_or(0.0)
         };
         let i1 = rd_i(&self.store, 1);
         let i2 = rd_i(&self.store, 2);
@@ -533,16 +392,9 @@ impl Vm {
         let wsx = rd_i(&self.store, 5) as f64;
         let wsy = rd_i(&self.store, 6) as f64;
         let tip = rd_i(&self.store, 7);
-        let (x, y, zx, zy) = math3d_project(
-            i1,
-            i2,
-            i4,
-            wsx,
-            wsy,
-            tip,
-            self.math3d_position_scale,
-            &|n| rd_f(&self.store, n),
-        );
+        let (x, y, zx, zy) = math3d_project(i1, i2, i4, wsx, wsy, tip, self.math3d_position_scale, &|n| {
+            rd_f(&self.store, n)
+        });
         let out_ty = self
             .store
             .shape(flt_var)
@@ -554,56 +406,27 @@ impl Vm {
             } else {
                 Value::Float(value)
             };
-           
+
             let _ = self.store.write(flt_var, &[idx], &stored);
         }
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-    pub(super) fn op_info(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-        name: &str,
-    ) -> Result<StepOutcome, VmError> {
-       
-       
-       
-       
-       
-       
-       
+    pub(super) fn op_info(&mut self, st: &mut ExecState, cmd: &Cmd, name: &str) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
-       
-       
+
         let mut targets: smallvec::SmallVec<[crate::expr::LValue; 1]> = smallvec::SmallVec::new();
-       
-       
-       
+
         let mut event_args: Option<Vec<ArgValue>> = self.record_events.then(Vec::new);
         let mut query_args: smallvec::SmallVec<[ArgValue; 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             if pname == "LET" {
-               
-               
-               
                 let lv = self.eval_lvalue_window(st, w)?;
-               
-               
+
                 let var = self.canonical_var(lv.var);
                 let read = self.read_var(st, var, &lv.indices);
                 if let (Some(args), Ok(v)) = (event_args.as_mut(), read) {
@@ -619,8 +442,7 @@ impl Vm {
                 query_args.push(ArgValue::new(w.rec.kind, v));
             }
         }
-       
-       
+
         let domain = if name == "WINDOWINFO" {
             Domain::Window
         } else {
@@ -644,35 +466,21 @@ impl Vm {
             );
             return Ok(StepOutcome::Continue);
         };
-       
-       
+
         let wanted = query_args.iter().find_map(|a| {
             params
                 .get(usize::from(a.slot))
                 .map(String::as_str)
-                .filter(|n| {
-                    matches!(
-                        *n,
-                        "SX" | "SY" | "COLOR" | "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3"
-                    )
-                })
+                .filter(|n| matches!(*n, "SX" | "SY" | "COLOR" | "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3"))
         });
         let result = host.query(name, &query_args);
         let mut value = match result {
             Ok(v) => Some(v),
             Err(d) => {
-               
-               
-               
-               
-               
                 let mut resolved = None;
                 if name == "CGINFO" && wanted.is_some() {
-                    let slot_of =
-                        |want: &str| params.iter().position(|p| p == want).map(|i| i as u8);
+                    let slot_of = |want: &str| params.iter().position(|p| p == want).map(|i| i as u8);
                     if let (Some(mfile_slot), Some(id_slot)) = (slot_of("MFILE"), slot_of("ID")) {
-                       
-                       
                         let idno_slot = slot_of("IDNO").or_else(|| slot_of("NO"));
                         let mut ask: Vec<ArgValue> = query_args
                             .iter()
@@ -682,22 +490,13 @@ impl Vm {
                         ask.push(ArgValue::new(mfile_slot, Value::Int(1)));
                         if let Ok(Value::Str(key)) = host.query("CGINFO", &ask) {
                             if !key.is_empty() {
-                               
-                               
-                               
-                               
-                               
-                               
-                               
-                               
                                 let (w, h) = self.resolve_asset_size(&key).unwrap_or((0, 0));
 
                                 host.note_asset_size(&key, w, h);
                                 resolved = match wanted {
                                     Some("SX") => Some(Value::Int(i64::from(w))),
                                     Some("SY") => Some(Value::Int(i64::from(h))),
-                                   
-                                   
+
                                     _ => host.query(name, &query_args).ok(),
                                 };
                             }
@@ -723,16 +522,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_soundinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-       
-       
         let params: &[String] = &cmd.param_names;
         let mut targets: Vec<crate::expr::LValue> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();
@@ -741,13 +531,8 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             if pname == "LET" {
-               
-               
                 let lv = self.eval_lvalue_window(st, w)?;
                 let var = self.canonical_var(lv.var);
                 if let Ok(v) = self.read_var(st, var, &lv.indices) {
@@ -837,10 +622,9 @@ mod math3d_tests {
             f[18] = 200.0;
 
             f[19] = 150.0;
-
         });
         let (x, y, zx, zy) = math3d_project(6, 2, 0, 800.0, 600.0, 0, 1.0, &|n| f[n as usize]);
-       
+
         assert_eq!((x, y), (300.0, 200.0));
         assert_eq!((zx, zy), (100.0, 100.0));
     }
@@ -858,10 +642,6 @@ mod math3d_tests {
         assert_eq!((zx, zy), (100.0, 100.0));
     }
 
-   
-   
-   
-   
     #[test]
     fn hd_build_scales_positions_by_1_28() {
         let f = sample(|f| {
@@ -876,4 +656,3 @@ mod math3d_tests {
         assert_eq!((zx, zy), (100.0, 100.0));
     }
 }
-

@@ -8,23 +8,16 @@ use yu_rt::value::Value;
 use crate::state::{GfxState, TextureSampler};
 
 pub trait LayerCapture {
-   
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag>;
 
-   
-    fn restore(
-        &mut self,
-        state: &mut GfxState,
-        id: &[u8],
-        image: &CapturedImage,
-    ) -> Result<bool, Diag>;
+    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag>;
 }
 
 pub struct GfxHost {
     state: Rc<RefCell<GfxState>>,
-   
+
     sampler: Option<Box<dyn TextureSampler>>,
-   
+
     capture: Option<Box<dyn LayerCapture>>,
 }
 
@@ -37,17 +30,14 @@ impl GfxHost {
         }
     }
 
-   
     pub fn set_texture_sampler(&mut self, sampler: Box<dyn TextureSampler>) {
         self.sampler = Some(sampler);
     }
 
-   
     pub fn set_layer_capture(&mut self, capture: Box<dyn LayerCapture>) {
         self.capture = Some(capture);
     }
 
-   
     pub fn state(&self) -> Rc<RefCell<GfxState>> {
         self.state.clone()
     }
@@ -58,9 +48,6 @@ impl GraphicsHost for GfxHost {
         self.state.borrow_mut().on_event(ev);
     }
 
-   
-   
-   
     fn apply_domain(
         &mut self,
         domain: Domain,
@@ -70,16 +57,12 @@ impl GraphicsHost for GfxHost {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        self.state
-            .borrow_mut()
-            .on_domain(domain, name, args, frame, script, pc);
+        self.state.borrow_mut().on_domain(domain, name, args, frame, script, pc);
     }
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
         let GfxHost { state, sampler, .. } = self;
-        let sampler = sampler
-            .as_mut()
-            .map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
+        let sampler = sampler.as_mut().map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
         state.borrow().query_info_with(command, args, sampler)
     }
 

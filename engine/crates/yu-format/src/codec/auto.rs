@@ -4,26 +4,24 @@ pub const TIE_THRESHOLD: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Score {
-   
     pub illegal_bytes: usize,
-   
+
     pub total_bytes: usize,
-   
+
     pub kana: usize,
-   
+
     pub half_kana: usize,
-   
+
     pub han: usize,
-   
+
     pub jp_punct: usize,
-   
+
     pub controls: usize,
-   
+
     pub points: f64,
 }
 
 impl Score {
-   
     #[must_use]
     pub fn valid_ratio(&self) -> f64 {
         if self.total_bytes == 0 {
@@ -42,13 +40,12 @@ impl Score {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Detection {
-   
     pub codec: Codec,
-   
+
     pub cp932: Score,
-   
+
     pub gbk: Score,
-   
+
     pub utf8: Score,
 }
 
@@ -88,7 +85,6 @@ pub fn detect(samples: &[&[u8]]) -> Detection {
     } else if gbk.points - cp932.points >= TIE_THRESHOLD {
         Codec::Gbk
     } else {
-       
         Codec::Cp932
     };
     Detection {
@@ -100,18 +96,13 @@ pub fn detect(samples: &[&[u8]]) -> Detection {
 }
 
 fn points(codec: Codec, s: &Score) -> f64 {
-   
-   
-   
     let hw_weight = if s.kana == 0 { 0.5 } else { 2.0 };
-    let mut p = 4.0 * s.valid_ratio()
-        - 8.0 * s.ratio(s.controls)
+    let mut p = 4.0 * s.valid_ratio() - 8.0 * s.ratio(s.controls)
         + 6.0 * s.ratio(s.kana)
         + hw_weight * s.ratio(s.half_kana)
         + 1.25 * s.ratio(s.jp_punct)
         + 0.3 * s.ratio(s.han);
     if codec == Codec::Gbk {
-       
         p += 4.0 * s.ratio(s.han) - 2.0 * s.ratio(s.kana + s.half_kana);
     }
     p
@@ -121,7 +112,6 @@ fn score_one(codec: Codec, bytes: &[u8], out: &mut Score) {
     out.total_bytes += bytes.len();
     let mut i = 0usize;
     while i < bytes.len() {
-       
         if bytes[i] < 0x80 {
             classify(bytes[i] as char, out);
             i += 1;
@@ -130,7 +120,7 @@ fn score_one(codec: Codec, bytes: &[u8], out: &mut Score) {
         let step = match codec {
             Codec::Cp932 => super::CP932_TABLE.step(bytes, i),
             Codec::Gbk => super::GBK_TABLE.step(bytes, i),
-           
+
             Codec::Big5 => super::BIG5_TABLE.step(bytes, i),
             Codec::Cp949 => super::CP949_TABLE.step(bytes, i),
             Codec::Cp1252 => super::CP1252_TABLE.step(bytes, i),
@@ -158,7 +148,6 @@ fn score_one(codec: Codec, bytes: &[u8], out: &mut Score) {
             None => {
                 out.illegal_bytes += 1;
                 i += 1;
-
             }
         }
     }

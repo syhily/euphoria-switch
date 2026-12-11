@@ -9,7 +9,6 @@ pub enum TextEncoding {
 }
 
 impl TextEncoding {
-   
     pub const CANDIDATES: [TextEncoding; 4] = [
         TextEncoding::Utf8,
         TextEncoding::Cp932,
@@ -26,10 +25,6 @@ impl TextEncoding {
         }
     }
 
-   
-   
-   
-   
     pub const fn as_codec(self) -> Option<Codec> {
         match self {
             TextEncoding::Cp932 => Some(Codec::Cp932),
@@ -53,19 +48,19 @@ impl From<Codec> for TextEncoding {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Score {
     pub encoding: TextEncoding,
-   
+
     pub points: i64,
-   
+
     pub double_bytes: usize,
-   
+
     pub fullwidth_kana: usize,
-   
+
     pub halfwidth_kana: usize,
-   
+
     pub cjk: usize,
-   
+
     pub invalid: usize,
-   
+
     pub controls: usize,
 }
 
@@ -86,28 +81,22 @@ impl Score {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decision {
-   
     pub encoding: TextEncoding,
-   
+
     pub only_candidate: bool,
-   
+
     pub decisive: bool,
-   
+
     pub bom: bool,
-   
+
     pub scores: [Score; 4],
 }
 
 impl Decision {
-   
-   
-   
-   
     pub fn codec(&self) -> Option<Codec> {
         self.encoding.as_codec()
     }
 
-   
     pub fn evidence_line(&self) -> String {
         let mut out = format!(
             "encoding={} bom={} only={} decisive={}",
@@ -151,12 +140,7 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
         };
     }
 
-    let scores = [
-        scan_utf8(bytes),
-        scan_cp932(bytes),
-        scan_gbk(bytes),
-        scan_big5(bytes),
-    ];
+    let scores = [scan_utf8(bytes), scan_cp932(bytes), scan_gbk(bytes), scan_big5(bytes)];
 
     let viable: Vec<usize> = scores
         .iter()
@@ -175,7 +159,6 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
         };
     }
 
-   
     let mut ranked: Vec<usize> = viable;
     ranked.sort_by(|&a, &b| scores[b].points.cmp(&scores[a].points));
 
@@ -213,10 +196,7 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
 
 fn base_points(bytes: &[u8], invalid: usize, controls: usize) -> i64 {
     let len = bytes.len().max(1) as i64;
-    let printable = bytes
-        .iter()
-        .filter(|b| **b >= 0x20 && **b != 0x7f)
-        .count() as i64;
+    let printable = bytes.iter().filter(|b| **b >= 0x20 && **b != 0x7f).count() as i64;
     100 * printable / len - 400 * invalid as i64 - 800 * controls as i64
 }
 
@@ -290,11 +270,9 @@ fn scan_cp932(bytes: &[u8]) -> Score {
             }
             i += 1;
         } else if (0xa1..=0xdf).contains(&b) {
-           
             score.halfwidth_kana += 1;
             i += 1;
-        } else if Codec::Cp932.is_lead(b) && i + 1 < bytes.len() && Codec::Cp932.is_trail(bytes[i + 1])
-        {
+        } else if Codec::Cp932.is_lead(b) && i + 1 < bytes.len() && Codec::Cp932.is_trail(bytes[i + 1]) {
             score.double_bytes += 1;
             if b == 0x82 || b == 0x83 {
                 score.fullwidth_kana += 1;
@@ -325,9 +303,7 @@ fn scan_gbk(bytes: &[u8]) -> Score {
                 score.controls += 1;
             }
             i += 1;
-        } else if Codec::Gbk.is_lead(b) && i + 1 < bytes.len() && Codec::Gbk.is_trail(bytes[i + 1])
-        {
-           
+        } else if Codec::Gbk.is_lead(b) && i + 1 < bytes.len() && Codec::Gbk.is_trail(bytes[i + 1]) {
             if (0xb0..=0xf7).contains(&b) && (0xa1..=0xfe).contains(&bytes[i + 1]) {
                 score.cjk += 1;
             }
@@ -338,9 +314,8 @@ fn scan_gbk(bytes: &[u8]) -> Score {
             i += 1;
         }
     }
-    score.points = base_points(bytes, score.invalid, score.controls)
-        + 35 * score.double_bytes as i64
-        + 300 * score.cjk as i64;
+    score.points =
+        base_points(bytes, score.invalid, score.controls) + 35 * score.double_bytes as i64 + 300 * score.cjk as i64;
     score
 }
 
@@ -368,9 +343,8 @@ fn scan_big5(bytes: &[u8]) -> Score {
             i += 1;
         }
     }
-    score.points = base_points(bytes, score.invalid, score.controls)
-        + 35 * score.double_bytes as i64
-        + 280 * score.cjk as i64;
+    score.points =
+        base_points(bytes, score.invalid, score.controls) + 35 * score.double_bytes as i64 + 280 * score.cjk as i64;
     score
 }
 
@@ -391,8 +365,7 @@ mod tests {
         let b = detect(b"ysbin/yst00001.ybn", None);
         assert_eq!(a, b, "detection must be deterministic");
         assert_eq!(a.encoding, TextEncoding::Cp932);
-       
-       
+
         assert!(!a.only_candidate);
         assert_eq!(a.evidence_line(), b.evidence_line());
     }
@@ -406,7 +379,6 @@ mod tests {
 
     #[test]
     fn cp932_fullwidth_kana_wins() {
-       
         let bytes = [0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd];
         let decision = detect(&bytes, None);
         assert_eq!(decision.encoding, TextEncoding::Cp932);
@@ -417,7 +389,6 @@ mod tests {
 
     #[test]
     fn gbk_long_hanzi_text_prefers_gbk() {
-       
         let bytes = [0xd6, 0xd0, 0xce, 0xc4, 0xb2, 0xe2, 0xca, 0xd4];
         let decision = detect(&bytes, None);
         assert_eq!(decision.encoding, TextEncoding::Gbk);

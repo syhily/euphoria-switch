@@ -14,8 +14,6 @@ impl Rgb {
         Self { r, g, b }
     }
 
-   
-   
     #[must_use]
     pub const fn from_rgb_u32(value: u32) -> Self {
         Self {
@@ -25,8 +23,6 @@ impl Rgb {
         }
     }
 
-   
-   
     pub fn from_script(value: i64) -> Option<Self> {
         if !(0..=0xff_ffff).contains(&value) {
             return None;
@@ -39,7 +35,6 @@ impl Rgb {
         ((self.r as u32) << 16) | ((self.g as u32) << 8) | self.b as u32
     }
 
-   
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         let t = t.clamp(0.0, 1.0);
@@ -54,7 +49,6 @@ impl Rgb {
         }
     }
 
-   
     #[must_use]
     pub const fn as_u32(self) -> u32 {
         self.to_rgb_u32()
@@ -82,7 +76,6 @@ impl Rgba {
         Self::new(c.r, c.g, c.b, 255)
     }
 
-   
     #[must_use]
     pub fn over(self, dst: Self) -> Self {
         if self.a == 0 {
@@ -110,8 +103,6 @@ impl Rgba {
         }
     }
 
-   
-   
     #[must_use]
     pub const fn replace_with(self, _dst: Self) -> Self {
         self

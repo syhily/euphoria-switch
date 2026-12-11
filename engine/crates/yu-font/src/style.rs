@@ -6,13 +6,12 @@ use crate::source::FaceId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
-   
     Confirmed,
-   
+
     Likely,
-   
+
     Unverified,
-   
+
     Unimplemented,
 }
 
@@ -93,21 +92,19 @@ pub const CAPABILITIES: &[Capability] = &[
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum AaMode {
-   
     #[default]
     Grayscale,
-   
+
     None,
-   
+
     ClearType,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum DrawMode {
-   
     #[default]
     Replace,
-   
+
     Blend,
 }
 
@@ -115,7 +112,7 @@ pub enum DrawMode {
 pub enum Rotation {
     #[default]
     None,
-   
+
     Octant(u8),
 }
 
@@ -140,9 +137,8 @@ impl Rotation {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Gradation {
-   
     None,
-   
+
     Direction { octant: u8 },
 }
 
@@ -157,9 +153,7 @@ impl Gradation {
     pub fn from_script(value: i64) -> Option<Self> {
         match value {
             0 => Some(Self::None),
-            1..=8 => Some(Self::Direction {
-                octant: value as u8,
-            }),
+            1..=8 => Some(Self::Direction { octant: value as u8 }),
             _ => None,
         }
     }
@@ -175,10 +169,9 @@ impl Gradation {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum GradationScope {
-   
     #[default]
     PerGlyph,
-   
+
     WholeRun,
 }
 
@@ -186,10 +179,12 @@ pub enum GradationScope {
 pub enum Italic {
     #[default]
     None,
-   
+
     Face,
-   
-    Synthetic { degrees: f32 },
+
+    Synthetic {
+        degrees: f32,
+    },
 }
 
 impl Italic {
@@ -224,8 +219,6 @@ pub enum OutlineJoin {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Outline {
-   
-   
     pub width: u8,
     pub color: Rgb,
     pub join: OutlineJoin,
@@ -244,14 +237,13 @@ impl Outline {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Shadow {
-   
     pub dx: i16,
-   
+
     pub dy: i16,
     pub color: Rgb,
-   
+
     pub blur: u8,
-   
+
     pub include_outline: bool,
 }
 
@@ -270,28 +262,26 @@ impl Shadow {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Kerning {
-   
     #[default]
     None,
-   
+
     Font,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StylePolicy {
-   
     #[default]
     Strict,
-   
+
     Reference,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     pub face: FaceId,
-   
+
     pub sx: u16,
-   
+
     pub sy: u16,
     pub bold: bool,
     pub italic: Italic,
@@ -308,8 +298,6 @@ pub struct TextStyle {
 }
 
 impl TextStyle {
-   
-   
     #[must_use]
     pub const fn engine_default(face: FaceId) -> Self {
         Self {
@@ -331,18 +319,10 @@ impl TextStyle {
         }
     }
 
-   
-   
-   
-   
     pub fn validate(&self, policy: StylePolicy) -> Result<(), Diag> {
-        self.validate_all(policy)
-            .into_iter()
-            .next()
-            .map_or(Ok(()), Err)
+        self.validate_all(policy).into_iter().next().map_or(Ok(()), Err)
     }
 
-   
     #[must_use]
     pub fn validate_all(&self, policy: StylePolicy) -> Vec<Diag> {
         let mut out = Vec::new();
@@ -377,9 +357,8 @@ impl TextStyle {
         if let Some(s) = self.shadow {
             if s.blur != 0 {
                 out.push(
-                    Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain).with_detail(
-                        "shadow blur has no engine evidence; only blur=0 is implemented",
-                    ),
+                    Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
+                        .with_detail("shadow blur has no engine evidence; only blur=0 is implemented"),
                 );
             }
         }
@@ -387,24 +366,14 @@ impl TextStyle {
             return out;
         }
 
-       
         if self.italic != Italic::None {
-            out.push(unverified(
-                "italic",
-                "FONT has no italic parameter in 0.495",
-            ));
+            out.push(unverified("italic", "FONT has no italic parameter in 0.495"));
         }
         if self.outline.is_some() {
-            out.push(unverified(
-                "outline",
-                "FONT has no outline parameter in 0.495",
-            ));
+            out.push(unverified("outline", "FONT has no outline parameter in 0.495"));
         }
         if self.shadow.is_some() {
-            out.push(unverified(
-                "shadow",
-                "FONT has no shadow parameter in 0.495",
-            ));
+            out.push(unverified("shadow", "FONT has no shadow parameter in 0.495"));
         }
         if self.rotation != Rotation::None {
             out.push(unverified(
@@ -428,7 +397,6 @@ impl TextStyle {
         out
     }
 
-   
     #[must_use]
     pub fn with_face(mut self, face: FaceId) -> Self {
         self.face = face;
@@ -437,9 +405,8 @@ impl TextStyle {
 }
 
 fn unverified(feature: &str, why: &str) -> Diag {
-    Diag::unimplemented(code::font::UNVERIFIED, Boundary::Domain).with_detail(format!(
-        "{feature}: {why}; use StylePolicy::Reference to render it"
-    ))
+    Diag::unimplemented(code::font::UNVERIFIED, Boundary::Domain)
+        .with_detail(format!("{feature}: {why}; use StylePolicy::Reference to render it"))
 }
 
 #[cfg(test)]

@@ -10,41 +10,21 @@ use crate::Failure;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PatchKind {
-   
     #[default]
     Auto,
-   
+
     Original,
-   
+
     Gbk,
-   
-   
-   
-   
-   
+
     Big5,
-   
-   
-   
-   
-   
-   
+
     Cp949,
-   
-   
-   
-   
-   
-   
+
     Cp1252,
-   
+
     Tunnel,
-   
-   
-   
-   
-   
-   
+
     Utf8,
 }
 
@@ -63,15 +43,10 @@ impl PatchKind {
         }
     }
 
-   
-   
-   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "auto" => Ok(PatchKind::Auto),
-            "original" | "off" | "none" | "cp932" | "sjis" | "shift_jis" => {
-                Ok(PatchKind::Original)
-            }
+            "original" | "off" | "none" | "cp932" | "sjis" | "shift_jis" => Ok(PatchKind::Original),
             "gbk" | "cp936" | "gb2312" => Ok(PatchKind::Gbk),
             "big5" | "cp950" | "big-5" => Ok(PatchKind::Big5),
             "cp949" | "uhc" | "euc-kr" | "euckr" | "kr" | "korean" => Ok(PatchKind::Cp949),
@@ -87,35 +62,33 @@ impl PatchKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PatchProfile {
-   
     pub kind: PatchKind,
-   
+
     pub execution: Codec,
-   
+
     pub text_default: Codec,
-   
+
     pub name: Codec,
-   
+
     pub tunnel: Option<TunnelTable>,
-   
+
     pub font: Option<PatchFont>,
-   
+
     pub uif: Option<crate::uif::UifProfile>,
-   
+
     pub source: PatchSource,
-   
+
     pub evidence: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatchSource {
-   
     Cli,
-   
+
     Manifest,
-   
+
     Heuristic,
-   
+
     Default,
 }
 
@@ -149,26 +122,21 @@ impl Default for PatchProfile {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PatchFont {
-   
     pub path: PathBuf,
-   
+
     pub declared_name: Option<String>,
-   
+
     pub source: String,
-   
-   
+
     pub force: bool,
 }
 
 impl PatchFont {
-   
     pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
-   
     pub fn load(&self) -> Result<Vec<u8>, Failure> {
-        let meta = std::fs::metadata(&self.path).map_err(|e| {
-            Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display()))
-        })?;
+        let meta = std::fs::metadata(&self.path)
+            .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display())))?;
         if meta.len() == 0 {
             return Err(Failure::runtime(format!(
                 "patch font {} is an empty file",
@@ -182,9 +150,8 @@ impl PatchFont {
                 Self::MAX_BYTES / (1024 * 1024)
             )));
         }
-        std::fs::read(&self.path).map_err(|e| {
-            Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display()))
-        })
+        std::fs::read(&self.path)
+            .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display())))
     }
 }
 
@@ -199,19 +166,10 @@ impl PatchSelection {
         Self { kind }
     }
 
-   
     pub fn parse(value: &str) -> Result<Self, String> {
         PatchKind::parse(value).map(Self::new)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn profile(self, project: &Project) -> Result<PatchProfile, Failure> {
         let mut profile = match self.kind {
             PatchKind::Original => PatchProfile {
@@ -267,9 +225,7 @@ impl PatchSelection {
             },
             PatchKind::Tunnel => {
                 let tunnel = read_tunnel(project, None)?.ok_or_else(|| {
-                    Failure::runtime(
-                        "patch type tunnel needs the game root's sjis_ext.bin (not found)",
-                    )
+                    Failure::runtime("patch type tunnel needs the game root's sjis_ext.bin (not found)")
                 })?;
                 PatchProfile {
                     kind: PatchKind::Tunnel,
@@ -300,7 +256,6 @@ impl PatchProfile {
         }
     }
 
-   
     #[must_use]
     pub fn display(&self) -> DisplayConfig {
         let transform = self
@@ -411,8 +366,6 @@ fn detect_route(project: &Project) -> Result<PatchProfile, Failure> {
         });
     }
 
-   
-   
     if let Some((codec, evidence)) = static_codec_for_v555(project) {
         let mut profile = match codec {
             Codec::Gbk => PatchProfile {
@@ -464,14 +417,6 @@ fn detect_route(project: &Project) -> Result<PatchProfile, Failure> {
         return Ok(profile);
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     if let Some(evidence) = detect_utf8_by_script_literals(project) {
         return Ok(PatchProfile {
             kind: PatchKind::Utf8,
@@ -568,21 +513,16 @@ fn detect_utf8_by_script_literals(project: &Project) -> Option<String> {
                     }
                     if op == 0x4d {
                         let body = &payload[pos + 3..end];
-                       
-                       
+
                         let content = body
                             .first()
                             .filter(|b| is_literal_quote(**b))
                             .map_or(body, |_| &body[1..]);
                         let content = strip_terminator(content);
                         if std::str::from_utf8(content).is_err() {
-                           
                             return None;
                         }
-                        multibyte_chars += content
-                            .iter()
-                            .filter(|b| **b >= 0x80)
-                            .count() as u64;
+                        multibyte_chars += content.iter().filter(|b| **b >= 0x80).count() as u64;
                         literals += 1;
                         script_literals += 1;
                         if script_literals >= PER_SCRIPT_LITERALS {
@@ -647,11 +587,9 @@ fn static_codec_for_v555(project: &Project) -> Option<(Codec, String)> {
         .collect();
     exes.sort_by_key(|path| std::fs::metadata(path).map(|m| m.len()).unwrap_or(0));
     exes.reverse();
-   
+
     let mut evidence: Vec<(Codec, String)> = Vec::new();
     for exe in exes {
-       
-       
         if is_helper_exe(&exe) {
             continue;
         }
@@ -724,8 +662,7 @@ fn probe_codec_by_script_literals(project: &Project, candidates: &[Codec]) -> Op
             Some((size, entry.name))
         })
         .collect();
-   
-   
+
     names.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     names.truncate(MAX_SCRIPTS);
 
@@ -765,7 +702,6 @@ fn probe_codec_by_script_literals(project: &Project, candidates: &[Codec]) -> Op
                         break;
                     };
                     if end > payload.len() {
-                       
                         break;
                     }
                     if op == 0x4d {
@@ -791,9 +727,7 @@ fn probe_codec_by_script_literals(project: &Project, candidates: &[Codec]) -> Op
     order.sort_by_key(|&index| scores[index].score);
     let best = scores[order[0]];
     let second = scores[order[1]];
-    if best.closed + best.unterminated < MIN_LITERALS
-        || best.non_ascii < MIN_NON_ASCII
-        || best.score + 8 > second.score
+    if best.closed + best.unterminated < MIN_LITERALS || best.non_ascii < MIN_NON_ASCII || best.score + 8 > second.score
     {
         return None;
     }
@@ -809,8 +743,6 @@ struct LiteralScore {
 }
 
 impl LiteralScore {
-   
-   
     fn score_literal(&mut self, payload: &[u8], codec: Codec) {
         let Some(&term) = payload.first() else {
             return;
@@ -840,7 +772,7 @@ impl LiteralScore {
                     index += 2;
                     continue;
                 }
-               
+
                 self.score += 12;
                 self.unterminated += 1;
                 self.non_ascii += non_ascii;
@@ -863,8 +795,6 @@ fn script_id_of_name(name: &[u8]) -> Option<u32> {
 }
 
 fn static_codec_in_bytes(bytes: &[u8]) -> Option<Codec> {
-   
-   
     const SIGNATURE_AT: usize = 0xA0;
     const SIGNATURE_LEN: usize = 0x60;
     if bytes.len() < 256 {
@@ -903,12 +833,11 @@ fn lead_table(codec: Codec) -> [u8; 256] {
             Codec::Cp932 => matches!(byte, 0x81..=0x9F | 0xE0..=0xFC),
             Codec::Gbk => matches!(byte, 0x81..=0xFE),
             Codec::Big5 => matches!(byte, 0x81..=0x9F | 0xA1..=0xFE),
-           
-           
+
             Codec::Cp949 => matches!(byte, 0x81..=0xFE),
-           
+
             Codec::Cp1252 => false,
-           
+
             Codec::Utf8 => false,
         });
     }
@@ -917,9 +846,8 @@ fn lead_table(codec: Codec) -> [u8; 256] {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct HookFont {
-   
     name: Option<String>,
-   
+
     file: Option<String>,
 }
 
@@ -945,9 +873,8 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
     let Some(hook) = find_hook_ini(root) else {
         return Ok(None);
     };
-    let meta = std::fs::metadata(&hook).map_err(|e| {
-        Failure::runtime(format!("failed to read patch config {}: {e}", hook.display()))
-    })?;
+    let meta = std::fs::metadata(&hook)
+        .map_err(|e| Failure::runtime(format!("failed to read patch config {}: {e}", hook.display())))?;
     if meta.len() > HOOK_INI_MAX_BYTES {
         return Err(Failure::runtime(format!(
             "patch config {} exceeds {}KiB",
@@ -955,15 +882,13 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
             HOOK_INI_MAX_BYTES / 1024
         )));
     }
-    let bytes = std::fs::read(&hook).map_err(|e| {
-        Failure::runtime(format!("failed to read patch config {}: {e}", hook.display()))
-    })?;
+    let bytes = std::fs::read(&hook)
+        .map_err(|e| Failure::runtime(format!("failed to read patch config {}: {e}", hook.display())))?;
     let parsed = parse_hook_font(&bytes);
     let Some(file) = parsed.file.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
-       
         return Ok(None);
     };
-   
+
     let relative = file.replace('\\', "/");
     let hook_dir = hook.parent().unwrap_or(root);
     let hook_fonts = hook_dir.join("fonts");
@@ -1068,10 +993,7 @@ fn parse_hook_font(bytes: &[u8]) -> HookFont {
             continue;
         };
         let key = key.trim().to_ascii_lowercase();
-        let value = value
-            .trim()
-            .trim_matches(|ch| ch == '"' || ch == '\'')
-            .trim();
+        let value = value.trim().trim_matches(|ch| ch == '"' || ch == '\'').trim();
         if value.is_empty() {
             continue;
         }
@@ -1088,10 +1010,8 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
     let Some(bytes) = read_any(project, b"codecs.json", "codecs.json")? else {
         return Ok(None);
     };
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
-    let value = json::parse(text)
-        .map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
+    let text = std::str::from_utf8(&bytes).map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
+    let value = json::parse(text).map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
     let object = value
         .as_object()
         .ok_or_else(|| Failure::runtime("the codecs.json top level must be an object"))?;
@@ -1108,8 +1028,7 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
         profile.text_default = cfg.text;
         profile.name = cfg.name;
     }
-   
-   
+
     if profile.execution == Codec::Cp932
         && profile.text_default == Codec::Cp932
         && profile.name == Codec::Cp932
@@ -1123,8 +1042,7 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
             Codec::Cp949 => PatchKind::Cp949,
             Codec::Cp1252 => PatchKind::Cp1252,
             Codec::Utf8 => PatchKind::Utf8,
-           
-           
+
             Codec::Cp932 => PatchKind::Gbk,
         };
     }
@@ -1194,9 +1112,7 @@ fn has_yuris_tools_signature(project: &Project) -> bool {
         if bytes
             .windows(b"yuris_tools\\ChangeFont".len())
             .any(|w| w == b"yuris_tools\\ChangeFont")
-            || bytes
-                .windows(b"MyDll.pdb".len())
-                .any(|w| w == b"MyDll.pdb")
+            || bytes.windows(b"MyDll.pdb".len()).any(|w| w == b"MyDll.pdb")
         {
             return true;
         }
@@ -1216,16 +1132,12 @@ fn read_tunnel(project: &Project, path: Option<&str>) -> Result<Option<TunnelTab
     if bytes.len() > 1024 * 1024 {
         return Err(Failure::runtime(format!("{path} exceeds 1MiB")));
     }
-    let table = TunnelTable::from_bytes(&bytes)
-        .map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
+    let table =
+        TunnelTable::from_bytes(&bytes).map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
     Ok((!table.is_empty()).then_some(table))
 }
 
-fn read_any(
-    project: &Project,
-    key: &[u8],
-    root_name: &str,
-) -> Result<Option<Vec<u8>>, Failure> {
+fn read_any(project: &Project, key: &[u8], root_name: &str) -> Result<Option<Vec<u8>>, Failure> {
     let source = project.open_source()?;
     if let Ok(key) = LookupKey::new(key, CODEC) {
         if let Ok(bytes) = source.open(&key) {
@@ -1251,27 +1163,19 @@ mod patch_font_tests {
     use super::*;
 
     fn temp_root(tag: &str) -> PathBuf {
-       
-       
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = base.join(format!(
-            "yu-patch-font-{tag}-{}-{unique}",
-            std::process::id()
-        ));
+        let dir = base.join(format!("yu-patch-font-{tag}-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
     fn sample_hook_ini() -> &'static [u8] {
-       
         b"# \xe4\xb8\x8d\xe9\x9c\x80\xe8\xa6\x81\xe7\x9a\x84\xe9\x83\xa8\xe5\x88\x86\xe5\x8f\xaf\xe4\xbb\xa5\xe7\x9b\xb4\xe6\x8e\xa5\xe5\x88\xa0\xe6\x8e\x89\r\n\
           [GLOBAL]\r\nDEBUG=0\r\n\r\n\
           [FONT]\r\n\
@@ -1351,8 +1255,14 @@ mod patch_font_tests {
         let root = temp_root("missing");
         std::fs::write(root.join("hook.ini"), sample_hook_ini()).unwrap();
         let err = detect_patch_font_in(&root).unwrap_err().to_string();
-        assert!(err.contains("qiandong.ttf"), "the error must mention the declared file name: {err}");
-        assert!(err.contains("file is missing"), "the error must say it was not found: {err}");
+        assert!(
+            err.contains("qiandong.ttf"),
+            "the error must mention the declared file name: {err}"
+        );
+        assert!(
+            err.contains("file is missing"),
+            "the error must say it was not found: {err}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1406,22 +1316,16 @@ mod static_codec_scan_tests {
     fn temp_root(tag: &str) -> PathBuf {
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = base.join(format!(
-            "yu-patch-static-{tag}-{}-{unique}",
-            std::process::id()
-        ));
+        let dir = base.join(format!("yu-patch-static-{tag}-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
-   
     fn synthetic_555(tag: &str, exes: &[(&str, Codec, usize)]) -> (Project, PathBuf) {
         let root = temp_root(tag);
         let data = root.join("data");
@@ -1449,28 +1353,21 @@ mod static_codec_scan_tests {
             "ysicon.exe",
             "エンジン設定.exe",
         ] {
-            assert!(is_helper_exe(Path::new(name)), "{name} should be classified as a helper");
+            assert!(
+                is_helper_exe(Path::new(name)),
+                "{name} should be classified as a helper"
+            );
         }
-        for name in [
-            "MainGame.exe",
-            "Sample5.exe",
-            "ゲーム本体.exe",
-            "sample.exe",
-        ] {
+        for name in ["MainGame.exe", "Sample5.exe", "ゲーム本体.exe", "sample.exe"] {
             assert!(!is_helper_exe(Path::new(name)), "{name} is not a helper");
         }
     }
 
     #[test]
     fn helper_exe_encoding_does_not_poison_or_override_main_exe() {
-       
-       
         let (project, root) = synthetic_555(
             "helper",
-            &[
-                ("MainGame.exe", Codec::Cp932, 1024),
-                ("游戏设置.exe", Codec::Gbk, 0),
-            ],
+            &[("MainGame.exe", Codec::Cp932, 1024), ("游戏设置.exe", Codec::Gbk, 0)],
         );
         let (codec, evidence) = static_codec_for_v555(&project).expect("the main-exe static table");
         assert_eq!(codec, Codec::Cp932);
@@ -1483,18 +1380,16 @@ mod static_codec_scan_tests {
     fn main_exe_conflict_is_none() {
         let (project, root) = synthetic_555(
             "conflict",
-            &[
-                ("main_a.exe", Codec::Cp932, 1024),
-                ("main_b.exe", Codec::Gbk, 512),
-            ],
+            &[("main_a.exe", Codec::Cp932, 1024), ("main_b.exe", Codec::Gbk, 512)],
         );
-        assert_eq!(static_codec_for_v555(&project), None, "main-exe codec conflict; no guessing");
+        assert_eq!(
+            static_codec_for_v555(&project),
+            None,
+            "main-exe codec conflict; no guessing"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
-   
-   
-   
     #[test]
     fn literal_scores_pick_the_table_that_closes_gbk_text() {
         let pc3 = b"\x22\xd1\xe0\x22";
@@ -1506,7 +1401,6 @@ mod static_codec_scan_tests {
         cp932.score_literal(pc3, Codec::Cp932);
         assert_eq!((cp932.closed, cp932.unterminated), (0, 1));
 
-       
         let long = b"\x22\xa1\xbe\xb9\xb2\xcd\xa8\xa1\xbf\xcc\xec\xca\xb9\
                      \xb3\xc1\xc3\xdf\xb5\xc4\xd0\xa1\xd5\xf2\xa1\xaa\xc3\xd7\
                      \xb5\xc2\xb1\xb4\xb6\xfb\x22";

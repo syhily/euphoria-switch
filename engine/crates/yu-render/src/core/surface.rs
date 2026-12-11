@@ -8,7 +8,6 @@ pub struct Surface {
 }
 
 impl Surface {
-   
     pub fn new(width: u32, height: u32, rgba: [u8; 4]) -> Self {
         let pixels = (width as usize).saturating_mul(height as usize);
         let mut bytes = Vec::with_capacity(pixels.saturating_mul(4));
@@ -27,12 +26,7 @@ impl Surface {
             return None;
         }
         let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
-        Some([
-            self.rgba[i],
-            self.rgba[i + 1],
-            self.rgba[i + 2],
-            self.rgba[i + 3],
-        ])
+        Some([self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]])
     }
 
     pub fn set_pixel(&mut self, x: u32, y: u32, px: [u8; 4]) {
@@ -86,8 +80,7 @@ pub fn blit_rgba(
         }
         let src_start = y as usize * src_stride + x0 as usize * 4;
         let dst_start = dy as usize * dst_stride;
-       
-       
+
         let available = src_rgba.len().saturating_sub(src_start);
         let bytes = (run * 4).min(available);
         if bytes == 0 {

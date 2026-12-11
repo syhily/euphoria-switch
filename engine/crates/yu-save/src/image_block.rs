@@ -2,9 +2,8 @@ use yu_rt::event::CapturedImage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Layout {
-   
     pub descriptor_len: usize,
-   
+
     pub wh_offset: usize,
 }
 
@@ -34,21 +33,14 @@ pub const LAYOUT_V555: Layout = Layout {
 };
 
 impl Layout {
-   
-   
-   
-   
     #[must_use]
     pub fn is_v555(self) -> bool {
-        self.descriptor_len == LAYOUT_V555.descriptor_len
-            && self.wh_offset == LAYOUT_V555.wh_offset
+        self.descriptor_len == LAYOUT_V555.descriptor_len && self.wh_offset == LAYOUT_V555.wh_offset
     }
 
-   
     #[must_use]
     pub fn is_legacy_0292(self) -> bool {
-        self.descriptor_len == LAYOUT_0292.descriptor_len
-            && self.wh_offset == LAYOUT_0292.wh_offset
+        self.descriptor_len == LAYOUT_0292.descriptor_len && self.wh_offset == LAYOUT_0292.wh_offset
     }
 }
 
@@ -75,9 +67,7 @@ fn swap_rb(pixels: &[u8]) -> Vec<u8> {
 
 pub fn encode(image: &CapturedImage, layout: Layout) -> Vec<u8> {
     let mut descriptor = vec![0u8; layout.descriptor_len];
-   
-   
-   
+
     if layout.is_v555() {
         descriptor[0x80..0x88].copy_from_slice(&DESCRIPTOR_CONST_V555);
     } else if !layout.is_legacy_0292() {
@@ -87,10 +77,8 @@ pub fn encode(image: &CapturedImage, layout: Layout) -> Vec<u8> {
     descriptor[wh..wh + 4].copy_from_slice(&image.width.to_le_bytes());
     descriptor[wh + 4..wh + 8].copy_from_slice(&image.height.to_le_bytes());
     if layout.is_v555() {
-        descriptor[WH_MIRROR_V555..WH_MIRROR_V555 + 4]
-            .copy_from_slice(&image.width.to_le_bytes());
-        descriptor[WH_MIRROR_V555 + 4..WH_MIRROR_V555 + 8]
-            .copy_from_slice(&image.height.to_le_bytes());
+        descriptor[WH_MIRROR_V555..WH_MIRROR_V555 + 4].copy_from_slice(&image.width.to_le_bytes());
+        descriptor[WH_MIRROR_V555 + 4..WH_MIRROR_V555 + 8].copy_from_slice(&image.height.to_le_bytes());
     }
     let mut out = Vec::with_capacity(8 + descriptor.len() + image.rgba.len());
     out.extend_from_slice(&(descriptor.len() as u32).to_le_bytes());
@@ -102,7 +90,6 @@ pub fn encode(image: &CapturedImage, layout: Layout) -> Vec<u8> {
 
 fn wh_offsets(a_len: usize) -> &'static [usize] {
     match a_len {
-       
         0x2B0 | 0x7E0 => &[LAYOUT_0292.wh_offset],
         1520 => &[LAYOUT_0466.wh_offset],
         1536 => &[LAYOUT_0479.wh_offset],
@@ -146,11 +133,7 @@ pub fn detect_layout(raw: &[u8]) -> Option<Layout> {
         if w == 0 || h == 0 {
             continue;
         }
-        if (w as usize)
-            .checked_mul(h as usize)
-            .and_then(|n| n.checked_mul(4))
-            == Some(b_len)
-        {
+        if (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4)) == Some(b_len) {
             return Some(Layout {
                 descriptor_len: a_len,
                 wh_offset: off,
@@ -162,7 +145,10 @@ pub fn detect_layout(raw: &[u8]) -> Option<Layout> {
 
 pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
     if raw.len() < 8 {
-        return Err(format!("image block length {} < 8 (segment length table missing)", raw.len()));
+        return Err(format!(
+            "image block length {} < 8 (segment length table missing)",
+            raw.len()
+        ));
     }
     let a_len = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]) as usize;
     let b_len = u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]) as usize;
@@ -190,9 +176,7 @@ pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
         if w == 0 || h == 0 {
             continue;
         }
-        let expected = (w as usize)
-            .checked_mul(h as usize)
-            .and_then(|n| n.checked_mul(4));
+        let expected = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4));
         if expected == Some(b_len) {
             return Ok(CapturedImage {
                 width: w,
@@ -232,7 +216,6 @@ mod tests {
         assert_eq!(decode(&raw).unwrap(), img);
     }
 
-   
     #[test]
     fn roundtrip_0466_uses_official_descriptor() {
         let img = sample(160, 90);
@@ -245,7 +228,6 @@ mod tests {
         assert_eq!(decode(&raw).unwrap(), img);
     }
 
-   
     #[test]
     fn detect_layout_matches_official_generations() {
         for (layout, w, h) in [
@@ -260,7 +242,6 @@ mod tests {
         assert_eq!(detect_layout(&[0u8; 8]), None);
     }
 
-   
     #[test]
     fn roundtrip_0292_uses_legacy_descriptor() {
         let img = sample(160, 90);
@@ -270,12 +251,11 @@ mod tests {
         let a = &raw[8..8 + 0x2B0];
         assert_eq!(u32::from_le_bytes(a[0x258..0x25C].try_into().unwrap()), 160);
         assert_eq!(u32::from_le_bytes(a[0x25C..0x260].try_into().unwrap()), 90);
-       
+
         assert!(a[0x80..0x90].iter().all(|&b| b == 0));
         assert_eq!(decode(&raw).unwrap(), img);
     }
 
-   
     #[test]
     fn roundtrip_0479_uses_official_descriptor() {
         let img = sample(137, 102);
@@ -288,7 +268,6 @@ mod tests {
         assert_eq!(decode(&raw).unwrap(), img);
     }
 
-   
     #[test]
     fn roundtrip_v555_uses_1680_descriptor() {
         let img = sample(137, 102);
@@ -307,8 +286,6 @@ mod tests {
         assert_eq!(restored, raw);
     }
 
-   
-   
     #[test]
     fn version_selects_layout_and_unknown_versions_do_not_guess() {
         let img = sample(3, 2);
@@ -325,8 +302,6 @@ mod tests {
         assert_eq!(layout_for_container_version(0x0555), None);
     }
 
-   
-   
     #[test]
     fn disk_pixel_order_is_official_bgra() {
         for layout in [LAYOUT_0466, LAYOUT_0479, LAYOUT_0495] {
@@ -337,10 +312,7 @@ mod tests {
             };
             let raw = encode(&img, layout);
             let b_at = 8 + layout.descriptor_len;
-            assert_eq!(
-                &raw[b_at..b_at + 8],
-                &[0x30, 0x20, 0x10, 0xFF, 0x60, 0x50, 0x40, 0x80]
-            );
+            assert_eq!(&raw[b_at..b_at + 8], &[0x30, 0x20, 0x10, 0xFF, 0x60, 0x50, 0x40, 0x80]);
             assert_eq!(decode(&raw).unwrap(), img);
         }
     }

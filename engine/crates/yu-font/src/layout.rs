@@ -4,14 +4,13 @@ use crate::style::{Kerning, TextStyle};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedGlyph {
     pub ch: char,
-   
+
     pub x: f32,
-   
+
     pub y: f32,
 }
 
 pub trait TextLayout {
-   
     fn layout(&mut self, source: &FontSource, style: &TextStyle, text: &str) -> Vec<PlacedGlyph>;
 }
 
@@ -32,20 +31,13 @@ impl TextLayout for HorizontalLayout {
         let mut out = Vec::with_capacity(text.chars().count());
         let mut pen = 0.0f32;
         let mut prev: Option<u16> = None;
-       
-       
-       
+
         let upem = if self.kerning == Kerning::Font {
-            source
-                .units_per_em(style.face)
-                .ok()
-                .filter(|&units| units != 0)
+            source.units_per_em(style.face).ok().filter(|&units| units != 0)
         } else {
             None
         };
         for (i, ch) in text.chars().enumerate() {
-           
-           
             let gid = source.glyph_index(style.face, ch).ok().flatten();
             if i > 0 && self.kerning == Kerning::Font {
                 if let (Some(left), Some(right), Some(upem)) = (prev, gid, upem) {

@@ -7,12 +7,7 @@ use yu_rt::tables::{ParamDecl, YscmTable};
 #[derive(Clone, Debug)]
 pub struct ParamTable {
     inner: YscmTable,
-   
-   
-   
-   
-   
-   
+
     names: Vec<Vec<Option<Rc<str>>>>,
 }
 
@@ -26,13 +21,9 @@ impl ParamTable {
                 .map(|cmd| {
                     cmd.params
                         .iter()
-                        .map(|p| {
-                           
-                            (!p.name.is_empty()).then(|| Rc::from(p.name.as_str()))
-                        })
+                        .map(|p| (!p.name.is_empty()).then(|| Rc::from(p.name.as_str())))
                         .collect()
                 })
-               
                 .unwrap_or_default();
             names.push(row);
         }
@@ -47,9 +38,6 @@ impl ParamTable {
         &self.inner
     }
 
-   
-   
-   
     #[must_use]
     pub fn names_for(&self, command: &str) -> Option<&[Option<Rc<str>>]> {
         let index = self.inner.index_of(command)?;
@@ -68,7 +56,6 @@ impl ParamTable {
             .map(|c| c.params.as_slice())
     }
 
-   
     pub fn param_name(&self, command: &str, slot: u8) -> Option<&str> {
         self.params(command)?
             .get(usize::from(slot))
@@ -76,14 +63,7 @@ impl ParamTable {
             .filter(|n| !n.is_empty())
     }
 
-   
-   
-    pub fn resolve<'a>(
-        &'a self,
-        command: &str,
-        args: &'a [ArgValue],
-    ) -> impl Iterator<Item = ResolvedArg<'a>> + 'a {
-       
+    pub fn resolve<'a>(&'a self, command: &str, args: &'a [ArgValue]) -> impl Iterator<Item = ResolvedArg<'a>> + 'a {
         let names = self.names_for(command);
         args.iter().map(move |a| ResolvedArg {
             name: names.and_then(|n| n.get(usize::from(a.slot)).and_then(|x| x.as_deref())),
@@ -93,17 +73,6 @@ impl ParamTable {
         })
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn validate(&self) -> Result<(), yu_log::Diag> {
         for required in ["CG", "CGACT", "CGEND"] {
             if !self.known(required) {
@@ -130,11 +99,9 @@ impl ParamTable {
 
 #[derive(Clone, Copy, Debug)]
 pub struct ResolvedArg<'a> {
-   
     pub name: Option<&'a str>,
     pub slot: u8,
     pub value: &'a yu_rt::value::Value,
-   
-   
+
     pub offset: bool,
 }

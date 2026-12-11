@@ -48,7 +48,7 @@ pub fn severity_color(severity: Severity) -> &'static str {
         Severity::Fatal => "1;37;41",
         Severity::Recoverable | Severity::Unimplemented => "33",
         Severity::Info => "32",
-       
+
         Severity::Verbose => "90",
     }
 }
@@ -109,8 +109,6 @@ pub enum HostLevel {
 }
 
 impl HostLevel {
-   
-   
     fn passes(self, min: MinLevel) -> bool {
         match self {
             HostLevel::Verbose => min == MinLevel::Verbose,
@@ -136,9 +134,6 @@ pub fn color_auto_off_reason() -> Option<&'static str> {
 
 fn color_state() -> &'static (bool, Option<&'static str>) {
     COLOR_STATE.get_or_init(|| {
-       
-       
-       
         if let Some(on) = COLOR_OVERRIDE.get() {
             return (*on, None);
         }
@@ -157,9 +152,7 @@ fn color_state() -> &'static (bool, Option<&'static str>) {
 }
 
 fn no_color_set() -> bool {
-    std::env::var_os("NO_COLOR")
-        .map(|v| !v.is_empty())
-        .unwrap_or(false)
+    std::env::var_os("NO_COLOR").map(|v| !v.is_empty()).unwrap_or(false)
 }
 
 fn clicolor_force() -> bool {
@@ -180,30 +173,29 @@ pub const TIME_COLOR: &str = "90";
 
 pub fn channel_color(channel: &str) -> &'static str {
     match channel {
-        "vm" => "36",       
+        "vm" => "36",
 
-        "gfx" => "35",      
+        "gfx" => "35",
 
-        "sound" => "34",    
+        "sound" => "34",
 
-        "save" => "96",     
+        "save" => "96",
 
-        "vfs" => "94",      
+        "vfs" => "94",
 
-        "fmt" => "95",      
+        "fmt" => "95",
 
-        "table" => "93",    
+        "table" => "93",
 
-        "inp" => "92",      
+        "inp" => "92",
 
-        "platform" => "37", 
+        "platform" => "37",
 
         "log" | "log-facade" => "90",
 
-        "host" => "93",     
+        "host" => "93",
 
-        _ => "97",          
-
+        _ => "97",
     }
 }
 
@@ -213,9 +205,9 @@ pub fn format_line(secs: f64, word: &str, color_code: &str, channel: &str, body:
         out.push_str("\x1b[90m");
         out.push_str(&format!("[{secs:>+9.3}s]"));
         out.push_str("\x1b[0m ");
-       
+
         out.push_str(&format!("\x1b[1;{color_code}m{word:<5}\x1b[0m "));
-       
+
         out.push_str(&format!("\x1b[{}m[{channel}]\x1b[0m ", channel_color(channel)));
     } else {
         out.push_str(&format!("[{secs:>+9.3}s] {word:<5} [{channel}] "));
@@ -245,9 +237,7 @@ pub fn format_line(secs: f64, word: &str, color_code: &str, channel: &str, body:
 pub fn loc_display(loc: &Loc) -> Option<String> {
     match loc {
         Loc::Script { file, pc, .. } => Some(format!("{file} pc{pc}")),
-        Loc::Data { path, offset } => {
-            Some(format!("{}+0x{offset:x}", String::from_utf8_lossy(path)))
-        }
+        Loc::Data { path, offset } => Some(format!("{}+0x{offset:x}", String::from_utf8_lossy(path))),
         Loc::Table { name } => Some(format!("table {name}")),
         Loc::None => None,
     }
@@ -304,12 +294,10 @@ fn strip_ansi(text: &str) -> String {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MinLevel {
-   
-   
     Quiet,
-   
+
     Normal,
-   
+
     Verbose,
 }
 
@@ -322,13 +310,6 @@ impl MinLevel {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn from_level_value(value: Option<&str>) -> Self {
         crate::level::LogLevel::from_value_or_default(value).min_level()
     }
@@ -350,7 +331,6 @@ struct JsonlSink {
 
 impl Drop for JsonlSink {
     fn drop(&mut self) {
-       
         let _ = self.tx.send(LogMsg::Shutdown);
     }
 }
@@ -360,7 +340,6 @@ const JSONL_QUEUE: usize = 65536;
 const JSONL_BUF: usize = 256 * 1024;
 
 impl JsonlFile {
-   
     pub fn create(path: impl AsRef<std::path::Path>) -> io::Result<Self> {
         let file = File::create(path)?;
         let (tx, rx) = std::sync::mpsc::sync_channel::<LogMsg>(JSONL_QUEUE);
@@ -386,7 +365,7 @@ impl JsonlFile {
                         }
                         Ok(LogMsg::Shutdown) | Err(_) => break 'main,
                     }
-                   
+
                     loop {
                         match rx.try_recv() {
                             Ok(LogMsg::Line(line)) => {
@@ -398,7 +377,7 @@ impl JsonlFile {
                                 let _ = ack.send(());
                             }
                             Ok(LogMsg::Shutdown) => break 'main,
-                           
+
                             Err(std::sync::mpsc::TryRecvError::Empty) => break,
                             Err(std::sync::mpsc::TryRecvError::Disconnected) => break 'main,
                         }
@@ -422,7 +401,7 @@ impl JsonlFile {
     fn write_owned(&self, line: String) {
         match self.0.tx.try_send(LogMsg::Line(line)) {
             Ok(()) => {}
-           
+
             Err(std::sync::mpsc::TrySendError::Full(_)) => {
                 self.0.dropped.fetch_add(1, Ordering::Relaxed);
             }
@@ -434,7 +413,6 @@ impl JsonlFile {
         self.write_owned(line.to_string());
     }
 
-   
     pub fn flush(&self) {
         let (ack_tx, ack_rx) = std::sync::mpsc::sync_channel(0);
         if self.0.tx.send(LogMsg::Flush(ack_tx)).is_ok() {
@@ -442,12 +420,10 @@ impl JsonlFile {
         }
     }
 
-   
     pub fn write_diag(&self, diag: &Diag) {
         self.write_owned(diag.to_json_line_with_sub("diag"));
     }
 
-   
     pub fn write_log_line(&self, level: &str, target: &str, message: &str) {
         self.write_owned(crate::facade::json_line(level, target, None, None, message));
     }
@@ -455,13 +431,13 @@ impl JsonlFile {
 
 pub struct ConsoleOptions {
     pub color: bool,
-   
+
     pub min: MinLevel,
-   
+
     pub live: bool,
-   
+
     pub recent_cap: usize,
-   
+
     pub file: Option<JsonlFile>,
 }
 
@@ -486,7 +462,7 @@ struct AggEntry {
     code: String,
     loc: String,
     detail: String,
-   
+
     cached_line: String,
 }
 
@@ -502,15 +478,13 @@ impl Console {
         let recent_cap = opts.recent_cap;
         Self {
             opts,
-           
-           
+
             out: Box::new(std::io::BufWriter::with_capacity(64 * 1024, std::io::stderr())),
             seen: HashMap::new(),
             recent: VecDeque::with_capacity(recent_cap.min(1024)),
         }
     }
 
-   
     pub fn with_writer(opts: ConsoleOptions, out: DynWrite) -> Self {
         let recent_cap = opts.recent_cap;
         Self {
@@ -521,7 +495,6 @@ impl Console {
         }
     }
 
-   
     pub fn stderr_live(min: MinLevel, recent_cap: usize, file: Option<JsonlFile>) -> Self {
         Self::new(ConsoleOptions {
             color: resolve_color(),
@@ -532,7 +505,6 @@ impl Console {
         })
     }
 
-   
     pub fn stderr_aggregate(min: MinLevel, file: Option<JsonlFile>) -> Self {
         Self::new(ConsoleOptions {
             color: resolve_color(),
@@ -543,12 +515,6 @@ impl Console {
         })
     }
 
-   
-   
-   
-   
-   
-   
     fn write_line(&mut self, line: String, flush: bool) {
         let _ = self.out.write_all(line.as_bytes());
         let _ = self.out.write_all(b"\n");
@@ -556,13 +522,7 @@ impl Console {
             let _ = self.out.flush();
         }
         if self.opts.recent_cap > 0 {
-           
-           
-            let plain = if self.opts.color {
-                strip_ansi(&line)
-            } else {
-                line
-            };
+            let plain = if self.opts.color { strip_ansi(&line) } else { line };
             if self.recent.len() == self.opts.recent_cap {
                 self.recent.pop_front();
             }
@@ -570,7 +530,6 @@ impl Console {
         }
     }
 
-   
     pub fn flush(&mut self) {
         let _ = self.out.flush();
         if let Some(file) = &self.opts.file {
@@ -578,11 +537,6 @@ impl Console {
         }
     }
 
-   
-   
-   
-   
-   
     pub fn emit_diag(&mut self, diag: &Diag, count: u64) {
         if self.opts.min.passes(diag.severity) {
             if let Some(file) = &self.opts.file {
@@ -631,36 +585,21 @@ impl Console {
                 line,
                 matches!(
                     diag.severity,
-                    crate::Severity::Fatal
-                        | crate::Severity::Recoverable
-                        | crate::Severity::Unimplemented
+                    crate::Severity::Fatal | crate::Severity::Recoverable | crate::Severity::Unimplemented
                 ),
             );
         }
     }
 
-   
     pub fn emit_facade(&mut self, level: FacadeLevel, target: &str, message: &str) {
         self.emit_facade_inner(level, target, message, true);
     }
 
-   
-   
-   
-   
-   
-   
     pub fn emit_facade_console_only(&mut self, level: FacadeLevel, target: &str, message: &str) {
         self.emit_facade_inner(level, target, message, false);
     }
 
-    fn emit_facade_inner(
-        &mut self,
-        level: FacadeLevel,
-        target: &str,
-        message: &str,
-        write_file: bool,
-    ) {
+    fn emit_facade_inner(&mut self, level: FacadeLevel, target: &str, message: &str, write_file: bool) {
         if write_file {
             if let Some(file) = &self.opts.file {
                 file.write_log_line(level.as_str(), target, message);
@@ -678,9 +617,6 @@ impl Console {
         self.write_line(line, matches!(level, FacadeLevel::Error | FacadeLevel::Warn));
     }
 
-   
-   
-   
     pub fn emit_host(&mut self, level: HostLevel, channel: &str, message: &str) {
         if !level.passes(self.opts.min) {
             return;
@@ -699,9 +635,6 @@ impl Console {
         self.write_line(line, matches!(level, HostLevel::Warn | HostLevel::Error));
     }
 
-   
-   
-   
     pub fn summary_lines(&mut self) -> Vec<String> {
         let min = self.opts.min;
         let mut entries: Vec<&mut AggEntry> = self
@@ -741,12 +674,10 @@ impl Console {
             .collect()
     }
 
-   
     pub fn agg_len(&self) -> usize {
         self.seen.len()
     }
 
-   
     pub fn print_summary(&mut self) {
         for line in self.summary_lines() {
             let _ = self.out.write_all(line.as_bytes());
@@ -755,12 +686,10 @@ impl Console {
         self.flush();
     }
 
-   
     pub fn recent_snapshot(&self) -> Vec<String> {
         self.recent.iter().cloned().collect()
     }
 
-   
     pub fn clear_recent(&mut self) {
         self.recent.clear();
     }
@@ -782,19 +711,15 @@ impl ConsoleHandle {
         Self(Arc::new(Mutex::new(console)))
     }
 
-   
-   
     fn with_lock<R>(&self, f: impl FnOnce(&mut Console) -> R) -> Option<R> {
         let mut console = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         Some(f(&mut console))
     }
 
-   
     pub fn emit_diag(&self, diag: &Diag) {
         self.with_lock(|console| console.emit_diag(diag, 1));
     }
 
-   
     pub fn emit_diag_counted(&self, diag: &Diag, count: u64) {
         self.with_lock(|console| console.emit_diag(diag, count));
     }
@@ -803,7 +728,6 @@ impl ConsoleHandle {
         self.with_lock(|console| console.emit_facade(level, target, message));
     }
 
-   
     pub fn emit_facade_console_only(&self, level: FacadeLevel, target: &str, message: &str) {
         self.with_lock(|console| console.emit_facade_console_only(level, target, message));
     }
@@ -824,7 +748,6 @@ impl ConsoleHandle {
         self.with_lock(|console| console.summary_lines()).unwrap_or_default()
     }
 
-   
     pub fn flush(&self) {
         self.with_lock(|console| console.flush());
     }
@@ -881,9 +804,7 @@ mod tests {
         );
         let warn = format_line(12.345, "WARN", "33", "gfx", "c", true);
         assert!(
-            warn.starts_with(
-                "\x1b[90m[  +12.345s]\x1b[0m \x1b[1;33mWARN \x1b[0m \x1b[35m[gfx]\x1b[0m \x1b[33mc"
-            ),
+            warn.starts_with("\x1b[90m[  +12.345s]\x1b[0m \x1b[1;33mWARN \x1b[0m \x1b[35m[gfx]\x1b[0m \x1b[33mc"),
             "{warn}"
         );
     }
@@ -917,7 +838,12 @@ mod tests {
         assert!(MinLevel::Quiet.passes(Severity::Fatal));
         assert!(MinLevel::Quiet.passes(Severity::Recoverable));
         assert!(MinLevel::Quiet.passes(Severity::Unimplemented));
-        for s in [Severity::Fatal, Severity::Recoverable, Severity::Unimplemented, Severity::Info] {
+        for s in [
+            Severity::Fatal,
+            Severity::Recoverable,
+            Severity::Unimplemented,
+            Severity::Info,
+        ] {
             assert!(MinLevel::Normal.passes(s));
         }
         assert_eq!(MinLevel::from_level_value(Some("QUIET")), MinLevel::Quiet);
@@ -928,12 +854,14 @@ mod tests {
 
     #[test]
     fn console_aggregates_and_summarizes_by_count() {
-        let mut console = Console::new(ConsoleOptions { live: false, ..Default::default() });
+        let mut console = Console::new(ConsoleOptions {
+            live: false,
+            ..Default::default()
+        });
         console.emit_diag(&gfx_diag(), 1);
         console.emit_diag(&gfx_diag(), 1);
         console.emit_diag(&gfx_diag(), 1);
-        let other = Diag::recoverable(code::vfs::MISSING, Boundary::Data)
-            .with_detail("entry not found");
+        let other = Diag::recoverable(code::vfs::MISSING, Boundary::Data).with_detail("entry not found");
         console.emit_diag(&other, 1);
         assert_eq!(console.agg_len(), 2);
         let lines = console.summary_lines();
@@ -957,13 +885,25 @@ mod tests {
         );
         let info = Diag::info("table.fallback", Boundary::Table).with_detail("lifecycle");
         console.emit_diag(&info, 1);
-        assert_eq!(console.recent_snapshot().len(), 0, "quiet suppresses Info from the console");
-        assert_eq!(console.agg_len(), 1, "aggregation ignores the threshold (the final summary stays visible)");
+        assert_eq!(
+            console.recent_snapshot().len(),
+            0,
+            "quiet suppresses Info from the console"
+        );
+        assert_eq!(
+            console.agg_len(),
+            1,
+            "aggregation ignores the threshold (the final summary stays visible)"
+        );
         console.emit_diag(&gfx_diag(), 1);
         assert_eq!(console.recent_snapshot().len(), 1);
         assert!(console.recent_snapshot()[0].contains("s66 pc6028"));
         let summary = console.summary_lines();
-        assert_eq!(summary.len(), 1, "the summary respects the quiet threshold too (Info suppressed)");
+        assert_eq!(
+            summary.len(),
+            1,
+            "the summary respects the quiet threshold too (Info suppressed)"
+        );
         assert!(summary[0].contains("gfx"), "{summary:?}");
     }
 
@@ -977,10 +917,7 @@ mod tests {
             file: None,
         });
         console.emit_diag(&gfx_diag(), 2);
-        console.emit_diag(
-            &Diag::info("table.fallback", Boundary::Table).with_detail("abi"),
-            1,
-        );
+        console.emit_diag(&Diag::info("table.fallback", Boundary::Table).with_detail("abi"), 1);
         let summary = console.summary_lines();
         assert_eq!(summary.len(), 2, "the default (info) summary keeps level info");
         assert!(summary[0].contains("x2"), "descending by frequency: {summary:?}");
@@ -1010,31 +947,43 @@ mod tests {
             Box::new(Shared(shared.clone())),
         );
         console.emit_diag(&gfx_diag(), 1);
-        console.emit_host(HostLevel::Warn, "host", "wgpu startup failed; falling back to soft backend");
+        console.emit_host(
+            HostLevel::Warn,
+            "host",
+            "wgpu startup failed; falling back to soft backend",
+        );
         let text = String::from_utf8(shared.lock().unwrap().clone()).unwrap();
         let mut lines = text.lines();
         let first = lines.next().unwrap();
-        assert!(first.starts_with("[   +0.000s] UNIMP [gfx] gfx.imageop.unsupported @ s66 pc6028"), "{first}");
+        assert!(
+            first.starts_with("[   +0.000s] UNIMP [gfx] gfx.imageop.unsupported @ s66 pc6028"),
+            "{first}"
+        );
         let second = lines.next().unwrap();
-        assert_eq!(second, "[   +0.000s] WARN  [host] wgpu startup failed; falling back to soft backend");
+        assert_eq!(
+            second,
+            "[   +0.000s] WARN  [host] wgpu startup failed; falling back to soft backend"
+        );
         assert!(lines.next().is_none());
     }
 
     #[test]
     fn jsonl_file_writes_diag_and_log_lines() {
-       
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("yu-log-test-{}.jsonl", std::process::id()));
         let file = JsonlFile::create(&path).unwrap();
         file.write_diag(&gfx_diag());
         file.write_log_line("info", "host", "data.ypf mounted");
-       
+
         file.flush();
         let text = std::fs::read_to_string(&path).unwrap();
         let mut lines = text.lines();
         let diag_line = lines.next().unwrap();
-        assert!(diag_line.starts_with("{\"sub\":\"diag\",\"code\":\"gfx."), "{diag_line}");
+        assert!(
+            diag_line.starts_with("{\"sub\":\"diag\",\"code\":\"gfx."),
+            "{diag_line}"
+        );
         let back = Diag::from_json_line(diag_line).unwrap();
         assert_eq!(back, gfx_diag(), "sub prefix does not affect Diag round-trips");
         let log_line = lines.next().unwrap();
@@ -1048,14 +997,9 @@ mod tests {
 
     #[test]
     fn jsonl_respects_min_level_for_verbose() {
-       
-       
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp");
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(format!(
-            "yu-log-test-gate-{}.jsonl",
-            std::process::id()
-        ));
+        let path = dir.join(format!("yu-log-test-gate-{}.jsonl", std::process::id()));
         let file = JsonlFile::create(&path).unwrap();
         let mut console = Console::new(ConsoleOptions {
             color: false,
@@ -1064,29 +1008,23 @@ mod tests {
             recent_cap: 0,
             file: Some(file.clone()),
         });
-        let verbose = Diag::new(
-            "rt.product.trace",
-            Severity::Verbose,
-            Boundary::Script,
-        )
-        .with_detail("PRODUCT[COM=3]");
+        let verbose = Diag::new("rt.product.trace", Severity::Verbose, Boundary::Script).with_detail("PRODUCT[COM=3]");
         console.emit_diag(&verbose, 1);
         console.emit_host(HostLevel::Verbose, "host", "frame 60 sample");
-       
-        console.emit_facade_console_only(
-            crate::facade::FacadeLevel::Warn,
-            "fontdb",
-            "already written by facade",
-        );
+
+        console.emit_facade_console_only(crate::facade::FacadeLevel::Warn, "fontdb", "already written by facade");
         console.flush();
         file.flush();
         assert!(
             std::fs::read_to_string(&path).unwrap().is_empty(),
             "verbose Diag/host lines must not land in JSONL"
         );
-        assert_eq!(console.agg_len(), 1, "aggregation still counts; the verbose level shows the details");
-        let recoverable = Diag::recoverable("sv.path.escape", Boundary::Data)
-            .with_detail("outside root");
+        assert_eq!(
+            console.agg_len(),
+            1,
+            "aggregation still counts; the verbose level shows the details"
+        );
+        let recoverable = Diag::recoverable("sv.path.escape", Boundary::Data).with_detail("outside root");
         console.emit_diag(&recoverable, 1);
         console.flush();
         file.flush();
@@ -1100,7 +1038,10 @@ mod tests {
     #[test]
     fn at_list_display_caps_and_folds() {
         let at: Vec<String> = (0..10).map(|i| format!("s{i} pc1")).collect();
-        assert_eq!(at_list_display(&at, 0), "s0 pc1,s1 pc1,s2 pc1,s3 pc1,s4 pc1,s5 pc1,s6 pc1,s7 pc1,+2");
+        assert_eq!(
+            at_list_display(&at, 0),
+            "s0 pc1,s1 pc1,s2 pc1,s3 pc1,s4 pc1,s5 pc1,s6 pc1,s7 pc1,+2"
+        );
         assert_eq!(at_list_display(&["a".to_string()], 3), "a,+3");
     }
 }

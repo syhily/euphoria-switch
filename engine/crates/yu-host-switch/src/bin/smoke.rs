@@ -6,10 +6,10 @@ fn main() {
     let frames = args
         .get(2)
         .map_or(900, |value| value.parse::<u32>().expect("frame count"));
-    let shot = args
-        .get(3)
-        .map_or("target/euphoria-smoke.png", String::as_str);
-    let click_interval = args.get(4).map_or(0, |value| value.parse::<u32>().expect("click interval"));
+    let shot = args.get(3).map_or("target/euphoria-smoke.png", String::as_str);
+    let click_interval = args
+        .get(4)
+        .map_or(0, |value| value.parse::<u32>().expect("click interval"));
     let save = Path::new("target/switch-save");
     let mut engine = yu_host_switch::create_engine(Path::new(root), save).expect("engine creation");
     for frame in 0..frames {

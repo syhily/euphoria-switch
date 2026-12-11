@@ -2,33 +2,6 @@ use super::helpers::*;
 use super::*;
 
 impl Vm {
-
-   
-
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn apply_text_font(&mut self, cmd: &Cmd, args: &[ArgValue]) {
         let names = &cmd.param_names;
         for a in args {
@@ -37,8 +10,6 @@ impl Vm {
             };
             let mut v = a.value.as_int().unwrap_or(0);
 
-           
-           
             if a.offset {
                 if let Some(current) = self.text.font_param(name) {
                     v = current.wrapping_add(v);
@@ -50,9 +21,7 @@ impl Vm {
 
     pub(super) fn op_text(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         use crate::text::flag as tflag;
-       
-       
-       
+
         let names: &[String] = &cmd.param_names;
         let mut vals: smallvec::SmallVec<[(u8, Value); 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
@@ -64,25 +33,15 @@ impl Vm {
         }
         let get = |n: &str| -> Option<&Value> {
             let slot = names.iter().position(|name| name == n)? as u8;
-            vals.iter()
-                .rev()
-                .find(|(s, _)| *s == slot)
-                .map(|(_, v)| v)
+            vals.iter().rev().find(|(s, _)| *s == slot).map(|(_, v)| v)
         };
 
-       
-       
-       
-       
-       
-       
         if let Some(Value::Str(b)) = get("ID") {
             let id = b.clone();
             match self.text_layer_probe.as_mut() {
                 Some(probe) => match probe(&id) {
                     Some((w, h)) => {
                         if self.text.layer_id != id {
-                           
                             self.text.reset_surface_epoch();
                             self.text.layer_id = id;
                         }
@@ -105,39 +64,28 @@ impl Vm {
                 None => self.text.layer_id = id,
             }
         }
-       
+
         if let Some(v) = get("OUTPUTMODE") {
             self.text.set_output_mode(v.as_int().unwrap_or(0));
         }
-       
-        const CLICK_BUTTONS: [&str; 4] = [
-            "CLICKBUTTON",
-            "CLICKBUTTON2",
-            "CLICKBUTTON3",
-            "CLICKBUTTON4",
-        ];
+
+        const CLICK_BUTTONS: [&str; 4] = ["CLICKBUTTON", "CLICKBUTTON2", "CLICKBUTTON3", "CLICKBUTTON4"];
         const SKIP_BUTTONS: [&str; 4] = ["SKIPBUTTON", "SKIPBUTTON2", "SKIPBUTTON3", "SKIPBUTTON4"];
         for (i, name) in CLICK_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                crate::text::TextState::set_button(
-                    &mut self.text.click_buttons[i],
-                    v.as_int().unwrap_or(0),
-                );
+                crate::text::TextState::set_button(&mut self.text.click_buttons[i], v.as_int().unwrap_or(0));
             }
         }
         for (i, name) in SKIP_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                crate::text::TextState::set_button(
-                    &mut self.text.skip_buttons[i],
-                    v.as_int().unwrap_or(0),
-                );
+                crate::text::TextState::set_button(&mut self.text.skip_buttons[i], v.as_int().unwrap_or(0));
             }
         }
-       
+
         if let Some(v) = get("WAIT") {
             self.text.wait_ms = v.as_int().unwrap_or(0);
         }
-       
+
         if get("CLICK").and_then(|v| v.as_int()) == Some(1) {
             self.text.push_flag_sized(tflag::CLICK);
             if self.text.output_mode != 0 {
@@ -149,7 +97,7 @@ impl Vm {
                 return Ok(StepOutcome::Yield);
             }
         }
-       
+
         for (name, flag) in [
             ("RETURN", tflag::RETURN),
             ("PAGE", tflag::PAGE),
@@ -157,16 +105,14 @@ impl Vm {
             ("CLICKPAGE", tflag::CLICK_PAGE),
         ] {
             if get(name).and_then(|v| v.as_int()) == Some(1) {
-               
-               
                 self.text.push_flag_sized(flag);
             }
         }
-       
+
         if get("CLEAR").and_then(|v| v.as_int()) == Some(1) {
             self.text.clear();
         }
-       
+
         for name in ["AUTORETURN", "AUTOPAGE", "AUTOCLICK"] {
             if let Some(v) = get(name) {
                 let n = v.as_int().unwrap_or(0);
@@ -185,19 +131,10 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_textinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-       
-       
         let names: &[String] = &cmd.param_names;
         let mut target: Option<crate::expr::LValue> = None;
-       
+
         let mut present: smallvec::SmallVec<[u8; 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -206,7 +143,7 @@ impl Vm {
             match names.get(usize::from(w.rec.kind)).map(String::as_str) {
                 Some("LET") => target = Some(self.eval_lvalue_window(st, w)?),
                 Some("") | None => {}
-               
+
                 Some(_) => present.push(w.rec.kind),
             }
         }
@@ -218,15 +155,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-        for name in [
-            "OUTPUTMODE",
-            "CX",
-            "CY",
-            "CLICK",
-            "AUTORETURN",
-            "AUTOPAGE",
-            "AUTOCLICK",
-        ] {
+        for name in ["OUTPUTMODE", "CX", "CY", "CLICK", "AUTORETURN", "AUTOPAGE", "AUTOCLICK"] {
             let slot = names
                 .iter()
                 .position(|n| n == name)
@@ -249,28 +178,14 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_text_out(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-           
+
             let bytes = into_str_bytes(self.eval_window(st, w)?)?;
-           
-           
+
             if self.text.bytes.len() + bytes.len() >= 0x1FFE {
                 self.report(diag::recoverable(
                     code::rt::TEXT_OUT_LIMIT,
@@ -286,10 +201,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::TEXT_OUT_LIMIT,
                     Boundary::Script,
-                    format!(
-                        "`_` 源串 {} 字节 > 0x400(官方 0x18e8e,返回 -1 让出)",
-                        bytes.len()
-                    ),
+                    format!("`_` 源串 {} 字节 > 0x400(官方 0x18e8e,返回 -1 让出)", bytes.len()),
                 ));
                 return Ok(StepOutcome::Yield);
             }
@@ -305,28 +217,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_word(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let Some(w) = cmd.windows.first() else {
-            return Err(
-                diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD 缺文本窗口").into(),
-            );
+            return Err(diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD 缺文本窗口").into());
         };
-       
-       
-       
+
         let translated = self
             .translation
             .as_mut()
@@ -352,48 +247,9 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(super) fn op_returncode(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         use crate::text::flag as tflag;
-       
-       
-       
-       
-       
-       
+
         let (line_id, packed_line, next_voice) = match cmd.windows.first() {
             Some(w) => {
                 let id = u32::from(w.rec.kind) | (u32::from(w.rec.flag) << 8);
@@ -407,7 +263,6 @@ impl Vm {
         match self.semantics().returncode {
             crate::semantics::ReturnCodeMode::Legacy => {
                 if self.text.output_mode != 0 {
-                   
                     if self.text.autoclick != 0 {
                         self.text.push_flag_sized(tflag::CLICK);
                     }
@@ -422,16 +277,6 @@ impl Vm {
                 }
             }
             crate::semantics::ReturnCodeMode::EndOnly => {
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
                 self.text.clear_pending = true;
             }
         }

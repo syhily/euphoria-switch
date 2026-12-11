@@ -7,17 +7,16 @@ use crate::transition::TransitionDraw;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
-   
     Layer(Arc<Layer>),
-   
+
     Group(GroupDraw),
-   
+
     Transition(TransitionDraw),
-   
+
     Mask(MaskDraw),
-   
+
     Copy(CopyOp),
-   
+
     Image(ImageOp),
 }
 
@@ -43,29 +42,26 @@ fn map_layer_status(s: crate::layer::LayerStatus) -> OpStatus {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpStatus {
-   
     Executable,
-   
+
     Unimplemented(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaskDraw {
-   
     pub layer: Arc<Layer>,
-   
+
     pub mask: LayerId,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyKind {
-   
     Copy,
-   
+
     Copy2,
-   
+
     TexCopy,
-   
+
     TexSsCopy,
 }
 
@@ -82,25 +78,18 @@ impl CopyKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CopySource {
-   
     Layer(LayerId),
-   
+
     Group(LayerId),
-   
-   
-   
-   
+
     Screen(LayerId),
 }
 
 impl CopySource {
-   
     pub const fn is_screen(&self) -> bool {
         matches!(self, Self::Screen(_))
     }
 
-   
-   
     pub fn layer(&self) -> Option<&LayerId> {
         match self {
             Self::Layer(id) | Self::Group(id) | Self::Screen(id) => Some(id),
@@ -111,15 +100,7 @@ impl CopySource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyRegion {
     Full,
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     Partial {
         x: Option<i64>,
         y: Option<i64>,
@@ -129,9 +110,6 @@ pub enum CopyRegion {
 }
 
 impl CopyRegion {
-   
-   
-   
     pub fn resolve(&self, width: u32, height: u32) -> (i64, i64, i64, i64) {
         match *self {
             CopyRegion::Full => (
@@ -152,48 +130,25 @@ impl CopyRegion {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyTiming {
-   
     CommandCurrent,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CopyOp {
-   
-   
-   
-   
     pub seq: u64,
-   
+
     pub id: CopyId,
     pub kind: CopyKind,
     pub source: CopySource,
-   
-   
-   
-   
-   
-   
-   
+
     pub source_texture: Option<TextureRef>,
-   
-   
-   
-   
-   
+
     pub dest_texture_before: Option<TextureRef>,
-   
-   
-   
+
     pub blank_if_source_missing: bool,
-   
-   
-   
-   
-   
-   
-   
+
     pub texts: Vec<TextDraw>,
-   
+
     pub dest: LayerId,
     pub region: CopyRegion,
     pub timing: CopyTiming,
@@ -201,7 +156,6 @@ pub struct CopyOp {
 }
 
 impl CopyOp {
-   
     #[must_use]
     pub fn has_frozen_empty_source(&self) -> bool {
         self.blank_if_source_missing && self.source_texture == Some(TextureRef::None)
@@ -221,11 +175,11 @@ pub enum ImageAction {
     Trim,
     Merge,
     Merge2,
-   
+
     Reverse,
-   
+
     Horizontal,
-   
+
     Vertical,
     Other(&'static str),
 }
@@ -251,18 +205,6 @@ impl ImageAction {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn is_scale(&self) -> bool {
         matches!(
             self,
@@ -270,46 +212,23 @@ impl ImageAction {
         )
     }
 
-   
     pub fn is_resize(&self) -> bool {
         matches!(self, Self::Resize)
     }
 
-   
     pub fn is_trim(&self) -> bool {
         matches!(self, Self::Trim)
     }
 
-   
     pub fn is_meido(&self) -> bool {
         matches!(self, Self::Other("meido"))
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn is_color_filter(&self) -> bool {
-        matches!(
-            self,
-            Self::Other("meido" | "saido" | "akarusa" | "mono" | "sepia")
-        )
+        matches!(self, Self::Other("meido" | "saido" | "akarusa" | "mono" | "sepia"))
     }
 
-   
-   
-   
-   
     pub fn is_in_place_filter(&self) -> bool {
         if matches!(self, Self::Rotation | Self::Resize | Self::Trim) {
             return true;
@@ -340,10 +259,6 @@ impl ImageAction {
         )
     }
 
-   
-   
-   
-   
     pub fn is_layer_composite(&self) -> bool {
         matches!(
             self,
@@ -351,139 +266,64 @@ impl ImageAction {
         )
     }
 
-   
     pub fn changes_extent(&self) -> bool {
         self.is_resize() || self.is_trim()
     }
 
-   
     pub fn is_bilinear_scale(&self) -> bool {
-        matches!(
-            self,
-            Self::SizeBilinear | Self::Other("size3" | "size4" | "size5")
-        )
+        matches!(self, Self::SizeBilinear | Self::Other("size3" | "size4" | "size5"))
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageTargetBase {
-   
     pub texture: TextureRef,
-   
+
     pub fill: Option<[u8; 4]>,
-   
+
     pub size: Option<SizeU32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageOp {
-   
     pub seq: u64,
-   
+
     pub source: LayerId,
-   
-   
-   
-   
-   
-   
-   
+
     pub source2: Option<LayerId>,
-   
-   
-   
-   
-   
+
     pub source3: Option<LayerId>,
-   
+
     pub target: Option<LayerId>,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub source_texture: Option<TextureRef>,
-   
-   
-   
-   
-   
+
     pub target_base: Option<ImageTargetBase>,
     pub action: ImageAction,
-   
+
     pub set: Option<EngineValue>,
-   
+
     pub set2: Option<EngineValue>,
-   
+
     pub set_str: Option<Vec<u8>>,
-   
-   
-   
-   
-   
+
     pub sx: Option<f64>,
-   
+
     pub sy: Option<f64>,
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub x: Option<f64>,
     pub y: Option<f64>,
     pub x2: Option<f64>,
     pub y2: Option<f64>,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub region_from_fixed: bool,
-   
-   
-   
-   
-   
+
     pub alpha_aware: bool,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub source_alpha: i16,
-   
-   
-   
+
     pub target_alpha: i16,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub resize_base: Option<(u32, u32)>,
     pub status: OpStatus,
 }

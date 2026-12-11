@@ -3,20 +3,18 @@ use crate::facade::FacadeLevel;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
-   
     Quiet,
     Error,
     Warn,
-   
+
     Info,
     Debug,
     Trace,
-   
+
     Verbose,
 }
 
 impl LogLevel {
-   
     pub const ALL: [LogLevel; 7] = [
         LogLevel::Quiet,
         LogLevel::Error,
@@ -27,7 +25,6 @@ impl LogLevel {
         LogLevel::Verbose,
     ];
 
-   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "" => Ok(LogLevel::Info),
@@ -49,15 +46,11 @@ impl LogLevel {
         }
     }
 
-   
-   
-   
     #[must_use]
     pub fn from_value_or_default(value: Option<&str>) -> Self {
         value.and_then(|raw| Self::parse(raw).ok()).unwrap_or(Self::Info)
     }
 
-   
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -71,7 +64,6 @@ impl LogLevel {
         }
     }
 
-   
     #[must_use]
     pub const fn min_level(self) -> MinLevel {
         match self {
@@ -81,7 +73,6 @@ impl LogLevel {
         }
     }
 
-   
     #[must_use]
     pub const fn facade_level(self) -> FacadeLevel {
         match self {
@@ -110,14 +101,15 @@ mod tests {
     #[test]
     fn rejects_unknown_and_lists_choices_once() {
         let error = LogLevel::parse("loud").unwrap_err();
-        assert!(error.contains("verbose"), "the error text must list all accepted values: {error}");
+        assert!(
+            error.contains("verbose"),
+            "the error text must list all accepted values: {error}"
+        );
         assert_eq!(LogLevel::from_value_or_default(Some("loud")), LogLevel::Info);
     }
 
     #[test]
     fn verbose_is_the_lowest_facade_level_not_a_downgrade() {
-       
-       
         assert_eq!(LogLevel::Verbose.facade_level(), FacadeLevel::Trace);
         assert_eq!(LogLevel::Trace.facade_level(), FacadeLevel::Trace);
         assert_eq!(LogLevel::Info.facade_level(), FacadeLevel::Info);

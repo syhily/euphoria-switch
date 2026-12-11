@@ -10,25 +10,23 @@ pub const XOR_BASE: u8 = 0x10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct YmvInfo {
-   
     pub version: u32,
-   
+
     pub frames: u32,
-   
+
     pub width: u32,
-   
+
     pub height: u32,
-   
+
     pub fps: u32,
-   
+
     pub has_alpha: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YmvFrame<'a> {
-   
     pub color: &'a [u8],
-   
+
     pub alpha: Option<&'a [u8]>,
 }
 
@@ -36,18 +34,15 @@ pub struct YmvFrame<'a> {
 pub struct Ymv<'a> {
     buf: &'a [u8],
     info: YmvInfo,
-   
+
     tables: usize,
-   
+
     color_lens: usize,
-   
+
     alpha_lens: usize,
 }
 
 impl<'a> Ymv<'a> {
-   
-   
-   
     pub fn parse(buf: &'a [u8], origin: &[u8]) -> Result<Self, Diag> {
         if buf.len() < HEADER_BYTES {
             return Err(truncated(origin, HEADER_BYTES, buf.len(), "YSMV header"));
@@ -66,7 +61,9 @@ impl<'a> Ymv<'a> {
         if frames == 0 {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, 8)
-                .with_detail("frame count is 0 (the official parser still builds an empty structure; no output)".to_string()));
+                .with_detail(
+                    "frame count is 0 (the official parser still builds an empty structure; no output)".to_string(),
+                ));
         }
         let frames_usize = frames as usize;
         let table_bytes = frames_usize
@@ -105,21 +102,16 @@ impl<'a> Ymv<'a> {
         Ok(ymv)
     }
 
-   
     #[must_use]
     pub fn info(&self) -> YmvInfo {
         self.info
     }
 
-   
     #[must_use]
     pub fn frames(&self) -> u32 {
         self.info.frames
     }
 
-   
-   
-   
     #[must_use]
     pub fn frame_planes(&self, index: u32) -> Option<YmvFrame<'a>> {
         let (start, color_len, alpha_len) = self.span(index)?;
@@ -134,10 +126,6 @@ impl<'a> Ymv<'a> {
         Some(YmvFrame { color, alpha })
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn frame_jpegs(&self, index: u32) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
         let planes = self.frame_planes(index)?;
@@ -146,17 +134,12 @@ impl<'a> Ymv<'a> {
         Some((color, alpha))
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn frame_spans(&self, index: u32) -> Option<(usize, usize, usize)> {
         self.span(index)
             .map(|(start, color, alpha)| (start, color as usize, alpha as usize))
     }
 
-   
     fn span(&self, index: u32) -> Option<(usize, u32, u32)> {
         let i = index as usize;
         if index >= self.info.frames {
@@ -169,9 +152,7 @@ impl<'a> Ymv<'a> {
         } else {
             0
         };
-        let end = start
-            .checked_add(color_len as usize)?
-            .checked_add(alpha_len as usize)?;
+        let end = start.checked_add(color_len as usize)?.checked_add(alpha_len as usize)?;
         if end > self.buf.len() || start < self.alpha_lens + self.info.frames as usize * 4 {
             return None;
         }
@@ -200,7 +181,6 @@ pub struct DecryptedYmv {
 }
 
 impl DecryptedYmv {
-   
     pub fn parse(bytes: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let borrowed = Ymv::parse(bytes, origin)?;
         let mut buf = bytes.to_vec();
@@ -223,13 +203,11 @@ impl DecryptedYmv {
         })
     }
 
-   
     #[must_use]
     pub fn info(&self) -> YmvInfo {
         self.info
     }
 
-   
     #[must_use]
     pub fn frame_planes(&self, index: u32) -> Option<(&[u8], Option<&[u8]>)> {
         let (start, color_len, alpha_len) = *self.spans.get(index as usize)?;
@@ -242,7 +220,6 @@ impl DecryptedYmv {
         Some((color, alpha))
     }
 
-   
     #[must_use]
     pub fn resident_bytes(&self) -> usize {
         self.buf.len()
@@ -259,8 +236,6 @@ fn limit_diag(origin: &[u8], at: u64, detail: impl Into<String>) -> Diag {
 mod tests {
     use super::*;
 
-   
-   
     fn build(frames: u32, with_alpha: bool, w: u32, h: u32, fps: u32) -> Vec<u8> {
         let n = frames as usize;
         let mut color_planes: Vec<Vec<u8>> = Vec::new();
@@ -342,16 +317,10 @@ mod tests {
     fn rejects_bad_magic_and_truncation() {
         let mut bytes = build(1, true, 1, 1, 24);
         bytes[0] = b'X';
-        assert_eq!(
-            Ymv::parse(&bytes, b"x").expect_err("magic").code,
-            code::MAGIC
-        );
+        assert_eq!(Ymv::parse(&bytes, b"x").expect_err("magic").code, code::MAGIC);
 
         let bytes = build(1, true, 1, 1, 24);
-        assert_eq!(
-            Ymv::parse(&bytes[..10], b"x").expect_err("short").code,
-            code::TRUNCATED
-        );
+        assert_eq!(Ymv::parse(&bytes[..10], b"x").expect_err("short").code, code::TRUNCATED);
         assert_eq!(
             Ymv::parse(&bytes[..HEADER_BYTES + 4], b"x")
                 .expect_err("tables cut")
@@ -363,13 +332,10 @@ mod tests {
     #[test]
     fn rejects_frame_span_outside_file() {
         let mut bytes = build(2, true, 1, 1, 24);
-       
+
         let at = HEADER_BYTES + 2 * 4;
         bytes[at..at + 4].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
-        assert_eq!(
-            Ymv::parse(&bytes, b"x").expect_err("span").code,
-            code::LIMIT
-        );
+        assert_eq!(Ymv::parse(&bytes, b"x").expect_err("span").code, code::LIMIT);
     }
 
     #[test]
@@ -377,15 +343,9 @@ mod tests {
         let bytes = build(1, true, 1, 1, 24);
         let mut b = bytes.clone();
         b[8..12].copy_from_slice(&0u32.to_le_bytes());
-        assert_eq!(
-            Ymv::parse(&b, b"x").expect_err("zero").code,
-            code::COUNT
-        );
+        assert_eq!(Ymv::parse(&b, b"x").expect_err("zero").code, code::COUNT);
     }
 
-   
-   
-   
     #[test]
     fn sdk_samples_parse() {
         let Ok(root) = std::env::var("YURIS_SAMPLE_SDK0495") else {
@@ -394,11 +354,8 @@ mod tests {
             }
             return;
         };
-       
-        let dirs = [
-            format!("{root}/data/pac"),
-            format!("{root}/../data/pac"),
-        ];
+
+        let dirs = [format!("{root}/data/pac"), format!("{root}/../data/pac")];
         let mut checked = 0usize;
         for dir in dirs {
             for (name, frames, w, h, fps) in [

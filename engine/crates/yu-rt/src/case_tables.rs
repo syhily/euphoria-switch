@@ -17,7 +17,6 @@ pub struct CaseTables {
 static TABLES: OnceLock<CaseTables> = OnceLock::new();
 
 impl CaseTables {
-   
     pub fn get() -> &'static CaseTables {
         TABLES.get_or_init(|| Self::parse(include_str!("../data/case-tables-0495.tsv")))
     }
@@ -102,7 +101,7 @@ fn zen_code(code: u16) -> u16 {
         if code == e.dst {
             return u16::from(e.src);
         }
-       
+
         if (code ^ e.dst) & 0xff00 == 0 && code > e.dst && code - e.dst < u16::from(e.span) {
             return u16::from(e.src);
         }
@@ -122,15 +121,12 @@ pub fn hantozen_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {
         let c = bytes[i];
         let len = char_len(codec, c);
         if len > 1 {
-           
             let end = (i + len).min(bytes.len());
             out.extend_from_slice(&bytes[i..end]);
             i = end;
             continue;
         }
         if (0xa1..=0xdf).contains(&c) {
-           
-           
             let v = t.kana_half[(c - 0xa1) as usize];
             out.push((v & 0xff) as u8);
             out.push((v >> 8) as u8);
@@ -190,12 +186,11 @@ mod tests {
 
     #[test]
     fn hantozen_ascii_and_halfwidth_katakana() {
-       
         assert_eq!(hantozen(b"A"), vec![0x82, 0x60]);
         assert_eq!(hantozen(b"1"), vec![0x82, 0x50]);
-       
+
         assert_eq!(hantozen(&[0xb1]), vec![0x83, 0x41]);
-       
+
         assert_eq!(hantozen(&[0x82, 0xa0]), vec![0x82, 0xa0]);
     }
 
@@ -203,9 +198,9 @@ mod tests {
     fn zentohan_reverses_both_tables() {
         assert_eq!(zentohan(&[0x82, 0x60]), b"A".to_vec());
         assert_eq!(zentohan(&[0x83, 0x41]), vec![0xb1]);
-       
+
         assert_eq!(zentohan(&[0x88, 0x9f]), vec![0x88, 0x9f]);
-       
+
         assert_eq!(zentohan(b"abc"), b"abc".to_vec());
     }
 }

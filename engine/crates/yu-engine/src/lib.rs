@@ -13,13 +13,13 @@ pub mod math3d_scale;
 pub mod movie;
 pub mod output;
 pub mod patch;
-pub mod translation;
-pub mod uif;
 pub mod project;
 pub mod sha;
 pub mod subtitles;
+pub mod translation;
+pub mod uif;
 
-pub use yu_format::json as json;
+pub use yu_format::json;
 
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_FAIL: i32 = 2;

@@ -67,22 +67,12 @@ impl Audio {
             running: running.clone(),
         });
         let mut device = 0;
-        let result = unsafe {
-            yu_sdl_audio_open(
-                &mut device,
-                Arc::as_ptr(&inner) as *mut c_void,
-                output_callback,
-            )
-        };
+        let result = unsafe { yu_sdl_audio_open(&mut device, Arc::as_ptr(&inner) as *mut c_void, output_callback) };
         if result != 0 {
             return Err(last_error());
         }
         Arc::get_mut(&mut inner).expect("audio owner").device = device;
-        spawn_mixer(Shared {
-            slot,
-            ring,
-            running,
-        })?;
+        spawn_mixer(Shared { slot, ring, running })?;
         Ok(Self { inner })
     }
 }
@@ -93,19 +83,11 @@ impl AudioOut for Audio {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .set_external_clock(true);
-        *self
-            .inner
-            .slot
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = Some(state);
+        *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = Some(state);
     }
 
     fn detach(&mut self) {
-        *self
-            .inner
-            .slot
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = None;
+        *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = None;
     }
 
     fn latency_ms(&self) -> u32 {
@@ -149,11 +131,7 @@ fn spawn_mixer(shared: Shared) -> Result<(), String> {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 }
-                let state = shared
-                    .slot
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner())
-                    .clone();
+                let state = shared.slot.lock().unwrap_or_else(|error| error.into_inner()).clone();
                 let Some(state) = state else {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
@@ -177,7 +155,5 @@ fn spawn_mixer(shared: Shared) -> Result<(), String> {
 }
 
 fn last_error() -> String {
-    unsafe { CStr::from_ptr(yu_sdl_error()) }
-        .to_string_lossy()
-        .into_owned()
+    unsafe { CStr::from_ptr(yu_sdl_error()) }.to_string_lossy().into_owned()
 }

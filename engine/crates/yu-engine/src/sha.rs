@@ -66,7 +66,6 @@ mod tests {
 
     #[test]
     fn websocket_accept_rfc_vector() {
-       
         assert_eq!(
             websocket_accept("dGhlIHNhbXBsZSBub25jZQ=="),
             "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="

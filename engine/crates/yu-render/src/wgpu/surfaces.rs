@@ -36,19 +36,16 @@ impl TexRef {
 #[derive(Clone)]
 pub struct Content {
     pub tex: Rc<TexRef>,
-   
+
     pub uv: [f32; 4],
-   
+
     pub width: u32,
     pub height: u32,
-   
+
     pub bilinear: bool,
-   
-   
-   
-   
+
     pub display: Option<(f64, f64)>,
-   
+
     pub hash: u64,
 }
 
@@ -66,34 +63,29 @@ impl Content {
         }
     }
 
-   
     pub fn is_identity(&self) -> bool {
-        self.uv == [0.0, 0.0, 1.0, 1.0]
-            && self.width == self.tex.width
-            && self.height == self.tex.height
+        self.uv == [0.0, 0.0, 1.0, 1.0] && self.width == self.tex.width && self.height == self.tex.height
     }
 }
 
 #[derive(Default)]
 struct LayerState {
-   
     base: u64,
-   
+
     applied: Vec<(u64, u64)>,
-   
+
     retry_prefix: Option<(u64, usize, Content)>,
-   
+
     content: Option<Content>,
-   
-   
+
     text_rev: u64,
-   
+
     text_sig: u64,
-   
+
     raw_hash: u64,
-   
+
     raw: Option<Content>,
-   
+
     last_frame: u64,
 }
 
@@ -111,40 +103,39 @@ impl LayerState {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SurfaceStats {
-   
     pub created: u64,
-   
+
     pub reused: u64,
-   
+
     pub released: u64,
-   
+
     pub snapshot_deduped: u64,
-   
+
     pub snapshots_deferred: u64,
-   
+
     pub dead_writes: u64,
-   
+
     pub transitions_elided: u64,
-   
+
     pub surface_passes: u64,
-   
+
     pub merge_pixels: u64,
     pub merge_patch_draws: u64,
-   
+
     pub blits: u64,
-   
+
     pub reused_layers: u64,
-   
+
     pub materialized: u64,
-   
+
     pub cpu_fallbacks: u64,
-   
+
     pub live_surfaces: usize,
     pub live_bytes: usize,
-   
+
     pub pooled: usize,
     pub pooled_bytes: usize,
-   
+
     pub alias_hits: u64,
 }
 
@@ -161,28 +152,16 @@ const MAX_SURFACE_TOTAL_BYTES: usize = 2 * 1024 * 1024 * 1024;
 pub struct LayerSurfaces {
     layers: BTreeMap<LayerId, LayerState>,
     pool: BTreeMap<(u32, u32), Vec<Rc<TexRef>>>,
-   
-   
-   
-   
-   
+
     content_trim: BTreeMap<(u64, u64, i64), Option<(i64, i64, i64, i64)>>,
-   
-   
-   
-   
-   
-   
-   
+
     owned_textures: rustc_hash::FxHashSet<u64>,
     frame: u64,
     next_revision: u64,
     pooled_bytes: usize,
     dropped_pooled: u64,
     stats: SurfaceStats,
-   
-   
-   
+
     diffusion_blocks: u32,
 }
 
@@ -208,7 +187,6 @@ impl LayerSurfaces {
         }
     }
 
-   
     pub fn begin_frame(&mut self, frame: u64) {
         self.frame = frame;
         self.stats = SurfaceStats::default();
@@ -223,12 +201,10 @@ impl LayerSurfaces {
         &mut self.stats
     }
 
-   
     pub fn diffusion_blocks(&self) -> u32 {
         self.diffusion_blocks
     }
 
-   
     pub fn advance_diffusion_blocks(&mut self, blocks: u32) {
         self.diffusion_blocks = self.diffusion_blocks.saturating_add(blocks);
     }
@@ -251,15 +227,10 @@ impl LayerSurfaces {
         value
     }
 
-   
     pub fn content(&self, id: &LayerId) -> Option<&Content> {
         self.layers.get(id).and_then(|state| state.content.as_ref())
     }
 
-   
-   
-   
-   
     pub fn materialized_layers(&self) -> Vec<(LayerId, Rc<TexRef>)> {
         self.layers
             .iter()
@@ -272,7 +243,6 @@ impl LayerSurfaces {
             .collect()
     }
 
-   
     pub fn materialized_layer_logical(&self) -> Vec<(LayerId, u32, u32)> {
         self.layers
             .iter()
@@ -285,12 +255,6 @@ impl LayerSurfaces {
             .collect()
     }
 
-   
-   
-   
-   
-   
-   
     pub fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
         for state in self.layers.values() {
             if let Some(content) = &state.content {
@@ -303,15 +267,12 @@ impl LayerSurfaces {
                 out.insert(saved.tex.id);
             }
         }
-       
-       
-       
+
         for tex in self.pool.values().flatten() {
             out.insert(tex.id);
         }
     }
 
-   
     pub fn prepare_image_suffix(&mut self, id: &LayerId, prefix: u64) -> Option<(usize, Content)> {
         let state = self.layers.get_mut(id)?;
         if state.applied.last().is_some_and(|&(seq, _)| seq == prefix) {
@@ -342,30 +303,11 @@ impl LayerSurfaces {
         }
     }
 
-   
-   
-   
-   
-   
     pub fn last_applied_seq(&self, id: &LayerId) -> Option<u64> {
         self.layers.get(id)?.applied.last().map(|(seq, _)| *seq)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    pub fn applied_content_before(
-        &self,
-        id: &LayerId,
-        base: u64,
-        consumer_seq: u64,
-    ) -> Option<&Content> {
+    pub fn applied_content_before(&self, id: &LayerId, base: u64, consumer_seq: u64) -> Option<&Content> {
         let state = self.layers.get(id)?;
         if state.base != base || state.raw.is_some() {
             return None;
@@ -377,14 +319,12 @@ impl LayerSurfaces {
         state.content.as_ref()
     }
 
-   
     pub fn has_state(&self, id: &LayerId) -> bool {
         self.layers
             .get(id)
             .is_some_and(|state| !state.applied.is_empty() || state.content.is_some())
     }
 
-   
     pub fn sync_base(&mut self, id: &LayerId, base: u64) -> bool {
         let state = self.layers.entry(id.clone()).or_default();
         if state.base == base {
@@ -395,12 +335,10 @@ impl LayerSurfaces {
         true
     }
 
-   
     pub fn applied_at(&self, id: &LayerId, index: usize) -> Option<(u64, u64)> {
         self.layers.get(id)?.applied.get(index).copied()
     }
 
-   
     pub fn clear_content(&mut self, id: &LayerId) {
         if let Some(state) = self.layers.get_mut(id) {
             state.content = None;
@@ -415,60 +353,45 @@ impl LayerSurfaces {
         self.layers.get(id).map_or(0, |state| state.applied.len())
     }
 
-   
     pub fn truncate_applied(&mut self, id: &LayerId, index: usize) {
         if let Some(state) = self.layers.get_mut(id) {
             state.applied.truncate(index);
         }
     }
 
-   
     pub fn push_applied(&mut self, id: &LayerId, entry: (u64, u64)) {
         let state = self.layers.entry(id.clone()).or_default();
         state.applied.push(entry);
     }
 
-   
     pub fn set_content(&mut self, id: &LayerId, content: Content) {
         let state = self.layers.entry(id.clone()).or_default();
         state.content = Some(content);
-       
-       
-       
-       
-       
-       
-       
+
         state.text_rev = 0;
         state.text_sig = 0;
         state.raw_hash = 0;
         state.raw = None;
     }
 
-   
     pub fn set_text_content(&mut self, id: &LayerId, content: Content, raw: Content) {
         let state = self.layers.entry(id.clone()).or_default();
         state.content = Some(content);
         state.raw = Some(raw);
     }
 
-   
     pub fn set_sampled(&mut self, id: &LayerId, content: Content) {
         let (old, old_raw) = {
             let state = self.layers.entry(id.clone()).or_default();
-           
-           
+
             (state.content.replace(content), state.raw.take())
         };
-       
-       
-       
+
         for tex in old.into_iter().chain(old_raw).map(|c| c.tex) {
             self.release(tex);
         }
     }
 
-   
     pub fn text_state(&self, id: &LayerId) -> (u64, u64, u64) {
         self.layers
             .get(id)
@@ -483,17 +406,11 @@ impl LayerSurfaces {
         state.raw_hash = raw_hash;
     }
 
-   
     pub fn set_raw(&mut self, id: &LayerId, content: Content) {
         let state = self.layers.entry(id.clone()).or_default();
         state.raw = Some(content);
     }
 
-   
-   
-   
-   
-   
     pub fn raw_identity(&self, id: &LayerId) -> Option<u64> {
         let state = self.layers.get(id)?;
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
@@ -505,35 +422,21 @@ impl LayerSurfaces {
         Some(hash)
     }
 
-   
     pub fn raw_content(&self, id: &LayerId) -> Option<Content> {
         self.layers.get(id).and_then(|state| state.raw.clone())
     }
 
-   
-    pub fn content_trim_bounds(
-        &self,
-        key: (u64, u64, i64),
-    ) -> Option<Option<(i64, i64, i64, i64)>> {
+    pub fn content_trim_bounds(&self, key: (u64, u64, i64)) -> Option<Option<(i64, i64, i64, i64)>> {
         self.content_trim.get(&key).copied()
     }
 
-   
-    pub fn set_content_trim_bounds(
-        &mut self,
-        key: (u64, u64, i64),
-        bounds: Option<(i64, i64, i64, i64)>,
-    ) {
+    pub fn set_content_trim_bounds(&mut self, key: (u64, u64, i64), bounds: Option<(i64, i64, i64, i64)>) {
         if self.content_trim.len() >= 256 && !self.content_trim.contains_key(&key) {
             self.content_trim.clear();
         }
         self.content_trim.insert(key, bounds);
     }
 
-   
-   
-   
-   
     pub fn acquire(
         &mut self,
         ctx: &GpuContext,
@@ -557,7 +460,6 @@ impl LayerSurfaces {
             }
         }
         if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
-           
             self.drop_pool();
             if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
                 return Err(format!(
@@ -571,6 +473,7 @@ impl LayerSurfaces {
             .map_err(|diag| diag.code.to_string())?;
         let _ = ctx_checked;
         let descriptor = wgpu::TextureDescriptor {
+            texture_binding_view_dimension: None,
             label: Some(what),
             size: wgpu::Extent3d {
                 width,
@@ -585,7 +488,6 @@ impl LayerSurfaces {
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::COPY_DST
-               
                 | wgpu::TextureUsages::STORAGE_BINDING,
             view_formats: &[],
         };
@@ -607,9 +509,6 @@ impl LayerSurfaces {
         }))
     }
 
-   
-   
-   
     pub fn end_frame(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) {
         self.layers.retain(|id, state| {
             state.last_frame = self.frame;
@@ -617,18 +516,12 @@ impl LayerSurfaces {
         });
         self.trim_pool();
         self.stats.live_surfaces = self.live_textures();
-       
-       
+
         self.stats.live_bytes = self.live_bytes();
         self.stats.pooled = self.pool.values().map(Vec::len).sum();
         self.stats.pooled_bytes = self.pooled_bytes;
     }
 
-   
-   
-   
-   
-   
     pub fn release(&mut self, tex: Rc<TexRef>) {
         if !self.owned_textures.contains(&tex.id) {
             return;
@@ -673,23 +566,15 @@ impl LayerSurfaces {
     }
 
     fn drop_pool(&mut self) {
-        self.dropped_pooled += self
-            .pool
-            .values()
-            .map(|list| list.len() as u64)
-            .sum::<u64>();
+        self.dropped_pooled += self.pool.values().map(|list| list.len() as u64).sum::<u64>();
         self.pool.clear();
         self.pooled_bytes = 0;
     }
 
     fn live_textures(&self) -> usize {
-        self.layers
-            .values()
-            .filter(|state| state.content.is_some())
-            .count()
+        self.layers.values().filter(|state| state.content.is_some()).count()
     }
 
-   
     pub fn live_bytes(&self) -> usize {
         self.layers
             .values()
@@ -711,12 +596,10 @@ impl LayerSurfaces {
         self.live_bytes() + self.pooled_bytes
     }
 
-   
     pub fn dropped_pooled(&self) -> u64 {
         self.dropped_pooled
     }
 
-   
     pub fn reset(&mut self) -> usize {
         let removed = self.layers.len();
         self.layers.clear();
@@ -726,11 +609,6 @@ impl LayerSurfaces {
         removed
     }
 
-   
-   
-   
-   
-   
     pub fn compose_uv(inner: [f32; 4], outer: [f32; 4]) -> [f32; 4] {
         [
             inner[0] + outer[0] * (inner[2] - inner[0]),
@@ -740,7 +618,6 @@ impl LayerSurfaces {
         ]
     }
 
-   
     pub fn bump_hash(&mut self) -> u64 {
         self.next_hash()
     }
@@ -757,12 +634,10 @@ impl Contents {
         Self::default()
     }
 
-   
     pub fn set_base(&mut self, id: &LayerId, base: TextureRef) {
         self.bases.insert(id.clone(), base);
     }
 
-   
     pub fn base_matches(&self, id: &LayerId, base: Option<&TextureRef>) -> bool {
         match base {
             Some(base) => self.bases.get(id).is_none_or(|known| known == base),
@@ -770,10 +645,6 @@ impl Contents {
         }
     }
 
-   
-   
-   
-   
     pub fn for_layer(&self, id: &LayerId, texture: &TextureRef) -> Option<&Content> {
         if !self.base_matches(id, Some(texture)) {
             return None;

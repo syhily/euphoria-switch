@@ -10,12 +10,8 @@ struct ErrBuf {
 
 impl ErrBuf {
     fn new() -> Self {
-        Self {
-            text: [0; 256],
-            len: 0,
-        }
+        Self { text: [0; 256], len: 0 }
     }
-
 }
 
 unsafe extern "C" fn on_error(_png: *mut ffi::png_struct_def, msg: *const c_char) {
@@ -47,7 +43,6 @@ unsafe extern "C" fn read_data(png: *mut ffi::png_struct_def, out: *mut u8, len:
     }
     let ctx = unsafe { &mut *ctx };
     if ctx.pos + len > ctx.bytes.len() {
-       
         unsafe {
             ffi::png_error(&mut *png, c"read out of bounds".as_ptr());
         }
@@ -63,9 +58,6 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     let mut err = ErrBuf::new();
     let mut reader = Reader { bytes, pos: 0 };
 
-   
-   
-   
     unsafe {
         let png_ptr = ffi::png_create_read_struct(
             ffi::PNG_LIBPNG_VER_STRING.cast(),
@@ -84,12 +76,6 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
         ffi::png_set_read_fn(&mut *png_ptr, (&mut reader as *mut Reader<'_>).cast(), Some(read_data));
 
-       
-       
-       
-       
-       
-       
         let transforms = (ffi::PNG_TRANSFORM_EXPAND
             | ffi::PNG_TRANSFORM_STRIP_16
             | ffi::PNG_TRANSFORM_GRAY_TO_RGB
@@ -160,9 +146,5 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
 pub fn decode_texture(bytes: &[u8]) -> Result<Texture, String> {
     let (width, height, rgba) = decode(bytes)?;
-    Ok(Texture {
-        width,
-        height,
-        rgba,
-    })
+    Ok(Texture { width, height, rgba })
 }

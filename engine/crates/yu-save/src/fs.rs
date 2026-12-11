@@ -3,31 +3,29 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FsEntry {
-   
     pub name: String,
-   
+
     pub size: u64,
-   
+
     pub is_dir: bool,
 }
 
 pub trait SaveFs: Send + Sync {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
-   
+
     fn read_prefix(&self, path: &Path, max: usize) -> io::Result<Vec<u8>> {
         let bytes = self.read(path)?;
         Ok(bytes[..bytes.len().min(max)].to_vec())
     }
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
-   
+
     fn list(&self, dir: &Path) -> io::Result<Vec<FsEntry>>;
     fn copy(&self, from: &Path, to: &Path) -> io::Result<u64>;
     fn remove_file(&self, path: &Path) -> io::Result<()>;
     fn remove_dir(&self, path: &Path) -> io::Result<()>;
     fn create_dir_all(&self, path: &Path) -> io::Result<()>;
     fn exists(&self, path: &Path) -> bool;
-   
-   
+
     fn canonicalize(&self, path: &Path) -> Option<PathBuf>;
 }
 
@@ -87,7 +85,6 @@ impl SaveFs for NativeSaveFs {
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
             let Ok(name) = entry.file_name().into_string() else {
-               
                 continue;
             };
             let meta = match entry.metadata() {
@@ -136,9 +133,8 @@ impl SaveFs for NativeSaveFs {
 
 #[cfg(target_os = "horizon")]
 fn commit_save_device() -> io::Result<()> {
-    yu_platform::horizon::commit_save_device().map_err(|result| {
-        io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}"))
-    })
+    yu_platform::horizon::commit_save_device()
+        .map_err(|result| io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}")))
 }
 
 #[cfg(not(target_os = "horizon"))]
@@ -150,14 +146,10 @@ fn commit_save_device() -> io::Result<()> {
 mod tests {
     use super::*;
 
-   
-   
     fn temp_root(tag: &str) -> PathBuf {
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         base.join(tag)
     }
 
@@ -184,10 +176,7 @@ mod tests {
     fn native_missing_is_not_found() {
         let fs = NativeSaveFs;
         let missing = temp_root("fs-port-missing").join("x.sd");
-        assert_eq!(
-            fs.read(&missing).unwrap_err().kind(),
-            io::ErrorKind::NotFound
-        );
+        assert_eq!(fs.read(&missing).unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!fs.exists(&missing));
         assert!(fs.canonicalize(&missing).is_none());
     }
@@ -202,7 +191,7 @@ mod tests {
 
         let fs = NativeSaveFs;
         assert_eq!(fs.read_prefix(&path, 8).unwrap(), b"YSSD\x03\x00\x00\x00");
-       
+
         assert_eq!(fs.read_prefix(&path, 4096).unwrap().len(), 15);
 
         let _ = std::fs::remove_dir_all(&root);

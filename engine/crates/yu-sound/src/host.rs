@@ -23,19 +23,9 @@ impl SoundHost {
         self.state.clone()
     }
 
-   
-   
-   
-    fn args_of<'a>(
-        &'a self,
-        ev: &'a VmEvent,
-    ) -> Vec<(std::borrow::Cow<'a, str>, &'a Value)> {
+    fn args_of<'a>(&'a self, ev: &'a VmEvent) -> Vec<(std::borrow::Cow<'a, str>, &'a Value)> {
         ev.domain_args(&self.yscm)
-            .map(|args| {
-                args.into_iter()
-                    .map(|a| (a.name, a.value))
-                    .collect()
-            })
+            .map(|args| args.into_iter().map(|a| (a.name, a.value)).collect())
             .unwrap_or_default()
     }
 }
@@ -62,9 +52,6 @@ impl SoundHostTrait for SoundHost {
                                     _ => arg_type(&self.state, "ID", value),
                                 },
                                 "FILE" => {
-                                   
-                                   
-                                   
                                     cmd.file_present = true;
                                     match value {
                                         Value::Str(s) => cmd.file = Some(s.clone()),
@@ -82,10 +69,7 @@ impl SoundHostTrait for SoundHost {
                                 "VOLUME" => cmd.volume = number(value),
                                 "PAN" => cmd.pan = number(value),
                                 "PITCH" => cmd.pitch = number(value),
-                               
-                               
-                               
-                               
+
                                 _ => {}
                             }
                         }
@@ -100,13 +84,10 @@ impl SoundHostTrait for SoundHost {
                                 _ => None,
                             });
                         if let Some(id) = id {
-                           
-                           
                             self.state.lock().unwrap().apply_soundend(&id);
                         }
                     }
-                   
-                   
+
                     _ => {}
                 }
             }
@@ -120,21 +101,15 @@ impl SoundHostTrait for SoundHost {
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
         if command != "SOUNDINFO" {
-           
-           
             return Err(error::recoverable(
                 code::COMMAND_UNIMPLEMENTED,
                 format!("SoundHost does not support query {command}"),
             ));
         }
-       
-        let decl = self
-            .yscm
-            .index_of("SOUNDINFO")
-            .and_then(|i| self.yscm.command(i as u8));
-        let name_of = |slot: u8| -> Option<&str> {
-            decl.and_then(|c| c.params.get(usize::from(slot)).map(|p| p.name.as_str()))
-        };
+
+        let decl = self.yscm.index_of("SOUNDINFO").and_then(|i| self.yscm.command(i as u8));
+        let name_of =
+            |slot: u8| -> Option<&str> { decl.and_then(|c| c.params.get(usize::from(slot)).map(|p| p.name.as_str())) };
         let mut id: Option<Vec<u8>> = None;
         let mut fields: Vec<QueryField> = Vec::new();
         for a in args {

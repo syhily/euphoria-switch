@@ -77,11 +77,11 @@ const ATLAS_IDLE_FRAMES: u64 = 120;
 struct AtlasPage {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
-   
+
     x: u32,
     y: u32,
     row_h: u32,
-   
+
     generation: u64,
 }
 
@@ -115,7 +115,6 @@ impl GlyphAtlas {
         }
     }
 
-   
     fn begin_frame(&mut self) {
         self.generation = self.generation.wrapping_add(1);
         loop {
@@ -123,9 +122,7 @@ impl GlyphAtlas {
                 .pages
                 .iter()
                 .enumerate()
-                .filter(|(_, page)| {
-                    page.generation.saturating_add(ATLAS_IDLE_FRAMES) < self.generation
-                })
+                .filter(|(_, page)| page.generation.saturating_add(ATLAS_IDLE_FRAMES) < self.generation)
                 .min_by_key(|(_, page)| page.generation)
                 .map(|(index, _)| index);
             let Some(victim) = victim else {
@@ -171,11 +168,6 @@ impl GlyphAtlas {
         )
     }
 
-   
-   
-   
-   
-   
     fn ensure(
         &mut self,
         ctx: &GpuContext,
@@ -197,7 +189,6 @@ impl GlyphAtlas {
             return Err("text.gpu.atlas_empty_glyph".to_string());
         }
         if width > ATLAS_PAGE || height > ATLAS_PAGE {
-           
             return Err("text.gpu.atlas_glyph_too_large".to_string());
         }
         let (page_index, x, y) = self.allocate(ctx, width, height)?;
@@ -236,13 +227,7 @@ impl GlyphAtlas {
         Ok((page_index, x, y, width, height))
     }
 
-    fn allocate(
-        &mut self,
-        ctx: &GpuContext,
-        width: u32,
-        height: u32,
-    ) -> Result<(usize, u32, u32), String> {
-       
+    fn allocate(&mut self, ctx: &GpuContext, width: u32, height: u32) -> Result<(usize, u32, u32), String> {
         for (index, page) in self.pages.iter_mut().enumerate() {
             if page.x + width > ATLAS_PAGE {
                 page.y += page.row_h;
@@ -274,6 +259,7 @@ impl GlyphAtlas {
             return Err("text.gpu.atlas_full".to_string());
         }
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            texture_binding_view_dimension: None,
             label: Some("yu-backend-wgpu glyph atlas"),
             size: wgpu::Extent3d {
                 width: ATLAS_PAGE,
@@ -312,7 +298,7 @@ struct GpuDraw {
     y: i32,
     w: u32,
     h: u32,
-   
+
     ax: u32,
     ay: u32,
     blend: u32,
@@ -352,76 +338,68 @@ const TEXT_GPU_MAX_ENTRIES: usize = 32;
 impl TextGpuRenderer {
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
         let _error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = ctx
-            .device
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("yu-backend-wgpu text glyph"),
-                source: wgpu::ShaderSource::Wgsl(include_str!("shaders/text_glyph.wgsl").into()),
-            });
-        let layout = ctx
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("yu-backend-wgpu text glyph layout"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::StorageTexture {
-                            access: wgpu::StorageTextureAccess::ReadWrite,
-                            format: wgpu::TextureFormat::Rgba8Unorm,
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                        },
-                        count: None,
+        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("yu-backend-wgpu text glyph"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/text_glyph.wgsl").into()),
+        });
+        let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("yu-backend-wgpu text glyph layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::StorageTexture {
+                        access: wgpu::StorageTextureAccess::ReadWrite,
+                        format: wgpu::TextureFormat::Rgba8Unorm,
+                        view_dimension: wgpu::TextureViewDimension::D2,
                     },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Uint,
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Uint,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
                     },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
-                ],
-            });
-        let pipeline_layout = ctx
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("yu-backend-wgpu text glyph pipeline layout"),
-                bind_group_layouts: &[&layout],
-                push_constant_ranges: &[],
-            });
-        let pipeline = ctx
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("yu-backend-wgpu text glyph pipeline"),
-                layout: Some(&pipeline_layout),
-                module: &shader,
-                entry_point: Some("main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                cache: None,
-            });
+                    count: None,
+                },
+            ],
+        });
+        let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("yu-backend-wgpu text glyph pipeline layout"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = ctx.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("yu-backend-wgpu text glyph pipeline"),
+            layout: Some(&pipeline_layout),
+            module: &shader,
+            entry_point: Some("main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
         Ok(Self {
             pipeline,
             layout,
@@ -434,17 +412,14 @@ impl TextGpuRenderer {
         })
     }
 
-   
     pub fn begin_frame(&mut self) {
         self.atlas.begin_frame();
     }
 
-   
     pub fn atlas_stats(&self) -> String {
         self.atlas.stats()
     }
 
-   
     pub fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {
         let entry = self.cache.get_mut(layer)?;
         if entry.identity != identity {
@@ -457,15 +432,10 @@ impl TextGpuRenderer {
 
     pub fn clear(&mut self) {
         self.cache.clear();
-       
-       
+
         self.atlas = GlyphAtlas::new();
     }
 
-   
-   
-   
-   
     #[allow(clippy::too_many_arguments)]
     pub fn build(
         &mut self,
@@ -481,25 +451,17 @@ impl TextGpuRenderer {
         }
         let width = base.width;
         let height = base.height;
-       
-       
-       
+
         let reused = self
             .cache
             .get(layer)
-            .filter(|entry| {
-                entry.target.width == width
-                    && entry.target.height == height
-                    && entry.target.id != base.id
-            })
+            .filter(|entry| entry.target.width == width && entry.target.height == height && entry.target.id != base.id)
             .map(|entry| Rc::clone(&entry.target));
         let target = match reused {
             Some(target) => target,
             None => surfaces.acquire(ctx, width, height, "text_gpu")?,
         };
-       
-       
-       
+
         let mut by_page: BTreeMap<usize, Vec<GpuDraw>> = BTreeMap::new();
         let mut glyph_keys = GlyphKeyCache::with_capacity(placements.len());
         for placement in placements {
@@ -528,8 +490,7 @@ impl TextGpuRenderer {
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            ctx.queue
-                .write_buffer(&draw_buf, 0, bytemuck::cast_slice(&draws));
+            ctx.queue.write_buffer(&draw_buf, 0, bytemuck::cast_slice(&draws));
             let draw_count = draws.len() as u32;
             let count_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("yu-backend-wgpu text draw count"),
@@ -537,8 +498,7 @@ impl TextGpuRenderer {
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            ctx.queue
-                .write_buffer(&count_buf, 0, &draw_count.to_le_bytes());
+            ctx.queue.write_buffer(&count_buf, 0, &draw_count.to_le_bytes());
             let bind_group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu text glyph bind group"),
                 layout: &self.layout,
@@ -566,11 +526,7 @@ impl TextGpuRenderer {
                 target: Rc::clone(&target),
                 bind_group,
                 draw_count,
-                glyphs: if copy_base {
-                    glyph_keys.unique_len() as u32
-                } else {
-                    0
-                },
+                glyphs: if copy_base { glyph_keys.unique_len() as u32 } else { 0 },
                 copy_base,
             });
             copy_base = false;
@@ -611,7 +567,6 @@ impl TextGpuRenderer {
 }
 
 impl TextGpuRenderer {
-   
     pub fn encode(&self, jobs: &[TextGpuJob], encoder: &mut wgpu::CommandEncoder) {
         for job in jobs {
             if job.copy_base && job.base.id != job.target.id {
@@ -671,9 +626,9 @@ mod tests {
         let mut cache = GlyphKeyCache::with_capacity(4);
 
         let first_key = cache.key_for(&first);
-       
+
         assert_eq!(cache.key_for(&first), first_key);
-       
+
         assert_eq!(cache.key_for(&same_pixels), first_key);
         let other_key = cache.key_for(&other);
         assert_ne!(first_key, other_key);

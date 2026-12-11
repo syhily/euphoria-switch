@@ -1,36 +1,30 @@
 use yu_log::{Boundary, Diag};
 
 pub mod code {
-   
+
     pub const ADAPTER_UNAVAILABLE: &str = "platform.gpu.adapter_unavailable";
-   
+
     pub const DEVICE: &str = "platform.gpu.device";
-   
+
     pub const LIMIT: &str = "platform.gpu.limit";
-   
+
     pub const TARGET: &str = "platform.gpu.target";
-   
+
     pub const READBACK: &str = "platform.gpu.readback";
 }
 
 #[derive(Clone, Debug)]
 pub struct DeviceOptions {
-   
     pub backends: Option<wgpu::Backends>,
-   
+
     pub power_preference: wgpu::PowerPreference,
-   
+
     pub adapter_name: Option<String>,
-   
+
     pub force_fallback_adapter: bool,
-   
+
     pub limits: wgpu::Limits,
-   
-   
-   
-   
-   
-   
+
     pub display: Option<AndroidNdkDisplay>,
 }
 
@@ -74,27 +68,19 @@ impl AdapterSummary {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GpuBackend {
-   
-   
-   
     #[default]
     Auto,
-   
+
     Primary,
     Dx12,
     Vulkan,
-   
+
     Gl,
-   
+
     All,
 }
 
 impl GpuBackend {
-   
-   
-   
-   
-   
     pub fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "" | "auto" => Ok(Self::Auto),
@@ -109,7 +95,6 @@ impl GpuBackend {
         }
     }
 
-   
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -121,7 +106,6 @@ impl GpuBackend {
         }
     }
 
-   
     pub const fn backends(self) -> Option<wgpu::Backends> {
         match self {
             Self::Auto => None,
@@ -133,13 +117,6 @@ impl GpuBackend {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn ladder(self) -> Vec<(&'static str, wgpu::Backends)> {
         if let Some(backends) = self.backends() {
             return vec![(self.as_str(), backends)];
@@ -154,16 +131,9 @@ impl GpuBackend {
         }
     }
 
-   
-   
-   
-   
     #[cfg(any(target_os = "android", test))]
     fn android_auto_ladder() -> Vec<(&'static str, wgpu::Backends)> {
-        vec![
-            ("vulkan", wgpu::Backends::VULKAN),
-            ("gles", wgpu::Backends::GL),
-        ]
+        vec![("vulkan", wgpu::Backends::VULKAN), ("gles", wgpu::Backends::GL)]
     }
 }
 
@@ -171,25 +141,21 @@ impl GpuBackend {
 pub struct AndroidNdkDisplay;
 
 impl raw_window_handle::HasDisplayHandle for AndroidNdkDisplay {
-    fn display_handle(
-        &self,
-    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
         Ok(raw_window_handle::DisplayHandle::android())
     }
 }
 
 #[derive(Clone)]
 pub struct GpuContext {
-   
     pub instance: wgpu::Instance,
     pub adapter: wgpu::Adapter,
     pub adapter_info: AdapterSummary,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
-   
+
     pub backend: wgpu::Backend,
-   
-   
+
     pub text_storage: bool,
 }
 
@@ -204,16 +170,11 @@ impl std::fmt::Debug for GpuContext {
 }
 
 impl GpuContext {
-   
-   
-   
-   
-   
     pub fn new(options: &DeviceOptions) -> Result<Self, Diag> {
         let backends = options.backends.unwrap_or(wgpu::Backends::PRIMARY);
-        let mut descriptor = wgpu::InstanceDescriptor::default();
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = backends;
-        let instance = wgpu::Instance::new(&descriptor);
+        let instance = wgpu::Instance::new(descriptor);
 
         let adapter = if let Some(wanted) = options.adapter_name.as_deref() {
             select_adapter_by_name(&instance, backends, wanted)?
@@ -222,6 +183,7 @@ impl GpuContext {
                 power_preference: options.power_preference,
                 force_fallback_adapter: options.force_fallback_adapter,
                 compatible_surface: None,
+                apply_limit_buckets: false,
             }))
             .map_err(|err| {
                 Diag::fatal(code::ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
@@ -234,13 +196,10 @@ impl GpuContext {
         let info = adapter.get_info();
         let adapter_info = AdapterSummary::from_info(&info);
 
-       
-       
         let format_flags = adapter
             .get_texture_format_features(wgpu::TextureFormat::Rgba8Unorm)
             .flags;
-        let text_storage =
-            format_flags.contains(wgpu::TextureFormatFeatureFlags::STORAGE_READ_WRITE);
+        let text_storage = format_flags.contains(wgpu::TextureFormatFeatureFlags::STORAGE_READ_WRITE);
         let features = if text_storage {
             adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
         } else {
@@ -248,6 +207,7 @@ impl GpuContext {
         };
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("yu-backend-wgpu device"),
+            default_queue: wgpu::QueueDescriptor { label: None },
             required_features: features,
             required_limits: options.limits.clone(),
             experimental_features: wgpu::ExperimentalFeatures::disabled(),
@@ -262,11 +222,6 @@ impl GpuContext {
             ))
         })?;
 
-       
-       
-       
-       
-       
         device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
             log::error!(target: "yu-render", "[wgpu] uncaptured error: {error:?}");
             #[cfg(target_os = "horizon")]
@@ -287,36 +242,26 @@ impl GpuContext {
         })
     }
 
-   
     pub fn max_texture_dimension_2d(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
     }
 
-   
     pub fn check_dimensions(&self, width: u32, height: u32, what: &str) -> Result<(), Diag> {
         if width == 0 || height == 0 {
             let detail = format!("{what} size {width}x{height}; cannot create the GPU target");
-           
-           
+
             log::warn!(target: "yu-render", "[wgpu] {detail}");
             return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
         }
         let max = self.max_texture_dimension_2d();
         if width > max || height > max {
-            let detail =
-                format!("{what} size {width}x{height} exceeds max_texture_dimension_2d={max}");
+            let detail = format!("{what} size {width}x{height} exceeds max_texture_dimension_2d={max}");
             log::warn!(target: "yu-render", "[wgpu] {detail}");
             return Err(Diag::fatal(code::LIMIT, Boundary::Platform).with_detail(detail));
         }
         Ok(())
     }
 
-   
-   
-   
-   
-   
-   
     pub fn checked_oom<T>(&self, _what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -325,13 +270,7 @@ impl GpuContext {
         Ok(value)
     }
 
-   
-    pub fn checked<T>(
-        &self,
-        _code: &'static str,
-        _what: &str,
-        f: impl FnOnce() -> T,
-    ) -> Result<T, Diag> {
+    pub fn checked<T>(&self, _code: &'static str, _what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let guard = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
         let _ = guard;
@@ -345,7 +284,7 @@ fn select_adapter_by_name(
     wanted: &str,
 ) -> Result<wgpu::Adapter, Diag> {
     let wanted_lower = wanted.to_ascii_lowercase();
-    let adapters = instance.enumerate_adapters(backends);
+    let adapters = pollster::block_on(instance.enumerate_adapters(backends));
     let mut available = Vec::with_capacity(adapters.len());
     for adapter in adapters {
         let info = adapter.get_info();
@@ -411,11 +350,10 @@ mod tests {
 
     #[test]
     fn gpu_backend_accepts_both_legacy_value_sets() {
-       
         for value in ["dx12", "d3d12", "vulkan", "gl", "gles", "primary", "all"] {
             assert!(GpuBackend::parse(value).is_ok(), "`{value}` should be accepted");
         }
-       
+
         for value in ["auto", "gles", "gl", "vulkan"] {
             assert!(GpuBackend::parse(value).is_ok(), "`{value}` should be accepted");
         }
@@ -426,7 +364,10 @@ mod tests {
     #[test]
     fn gpu_backend_rejects_unknown_with_single_message() {
         let error = GpuBackend::parse("metal").unwrap_err();
-        assert!(error.contains("auto|primary|dx12"), "the message must list everything: {error}");
+        assert!(
+            error.contains("auto|primary|dx12"),
+            "the message must list everything: {error}"
+        );
     }
 
     #[test]
@@ -452,11 +393,13 @@ mod tests {
 
     #[test]
     fn explicit_backend_yields_a_single_step_ladder() {
-       
         assert_eq!(GpuBackend::Vulkan.ladder().len(), 1);
         assert_eq!(GpuBackend::Vulkan.ladder()[0].1, wgpu::Backends::VULKAN);
         assert_eq!(GpuBackend::Gl.ladder()[0].1, wgpu::Backends::GL);
-        assert!(GpuBackend::Auto.backends().is_none(), "Auto lets the platform pick the order");
+        assert!(
+            GpuBackend::Auto.backends().is_none(),
+            "Auto lets the platform pick the order"
+        );
         assert!(!GpuBackend::Auto.ladder().is_empty());
     }
 }

@@ -12,11 +12,10 @@ pub const MAX_DIM: u16 = 0x2000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YdgCodec {
-   
     Qoi,
-   
+
     WebP,
-   
+
     Other(u8),
 }
 
@@ -35,14 +34,14 @@ impl YdgCodec {
 pub struct YdgFrame<'a> {
     pub codec: YdgCodec,
     pub height: u16,
-   
+
     pub bytes: &'a [u8],
 }
 
 #[derive(Clone, Debug)]
 pub struct Ydg<'a> {
     pub width: u16,
-   
+
     pub height: u16,
     pub frames: Vec<YdgFrame<'a>>,
 }
@@ -79,10 +78,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     let width = u16_at(0x20)?;
     let height = u16_at(0x22)?;
     if width == 0 || height == 0 || width > MAX_DIM || height > MAX_DIM {
-        return Err(broken(
-            code::LIMIT,
-            format!("invalid YDG canvas: {width}x{height}"),
-        ));
+        return Err(broken(code::LIMIT, format!("invalid YDG canvas: {width}x{height}")));
     }
     let file_size = u32_at(0x14)? as usize;
     if file_size > bytes.len() {
@@ -104,21 +100,15 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
         let codec = YdgCodec::from_code(bytes[base + 8]);
         let frame_h = u16_at(base + 0x0A)?;
         if frame_h == 0 {
-            return Err(broken(
-                code::LIMIT,
-                format!("YDG frame {index} has height 0"),
-            ));
+            return Err(broken(code::LIMIT, format!("YDG frame {index} has height 0")));
         }
-        let end = offset.checked_add(len).ok_or_else(|| {
-            broken(code::LIMIT, format!("YDG frame {index} length overflow"))
-        })?;
+        let end = offset
+            .checked_add(len)
+            .ok_or_else(|| broken(code::LIMIT, format!("YDG frame {index} length overflow")))?;
         if end > bytes.len() {
             return Err(broken(
                 code::COUNT,
-                format!(
-                    "YDG frame {index} crosses EOF: {offset:#x}+{len:#x} > {}",
-                    bytes.len()
-                ),
+                format!("YDG frame {index} crosses EOF: {offset:#x}+{len:#x} > {}", bytes.len()),
             ));
         }
         total_height = total_height.saturating_add(u32::from(frame_h));
@@ -134,11 +124,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
             format!("YDG canvas height {height} != frame height sum {total_height}"),
         ));
     }
-    Ok(Ydg {
-        width,
-        height,
-        frames,
-    })
+    Ok(Ydg { width, height, frames })
 }
 
 pub struct QoiImage {
@@ -173,11 +159,13 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             ),
         ));
     }
-   
-   
+
     let pixels = u64::from(width) * u64::from(height);
     if u64::from(height) > 400_000_000 / u64::from(width) || pixels > 64 * 1024 * 1024 {
-        return Err(broken(code::LIMIT, format!("QOI pixel count over the limit: {width}x{height}")));
+        return Err(broken(
+            code::LIMIT,
+            format!("QOI pixel count over the limit: {width}x{height}"),
+        ));
     }
 
     let mut out = Vec::with_capacity((pixels * 4) as usize);
@@ -239,10 +227,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
         }
         out.extend_from_slice(&px);
         produced += 1;
-        index[(usize::from(px[0]) * 3
-            + usize::from(px[1]) * 5
-            + usize::from(px[2]) * 7
-            + usize::from(px[3]) * 11)
+        index[(usize::from(px[0]) * 3 + usize::from(px[1]) * 5 + usize::from(px[2]) * 7 + usize::from(px[3]) * 11)
             % 64] = px;
     }
     Ok(QoiImage {
@@ -256,7 +241,6 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
 mod tests {
     use super::*;
 
-   
     fn qoi_2px() -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(b"qoif");
@@ -284,8 +268,6 @@ mod tests {
         assert!(decode_qoi(&qoi_2px(), (3, 1)).is_err());
     }
 
-   
-   
     #[test]
     fn qoi_accepts_wide_frame_beyond_naive_pixel_cap() {
         let w = 1920u32;

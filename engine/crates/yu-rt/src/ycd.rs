@@ -6,20 +6,20 @@ use crate::diag;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SysVarDecl {
     pub name: String,
-   
+
     pub value_type: u8,
-   
+
     pub dims: Vec<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YcdParam {
     pub name: String,
-   
+
     pub kind: u8,
     pub b1: u8,
     pub b2: u8,
-   
+
     pub checker: u8,
 }
 
@@ -34,45 +34,38 @@ pub struct YcdTable {
     pub version: u32,
     pub header_count: u32,
     pub commands: Vec<YcdCommand>,
-   
+
     pub system_variables: Vec<SysVarDecl>,
-   
+
     pub settings: Vec<String>,
-   
+
     pub keywords: Vec<String>,
-   
+
     pub command_section_end: usize,
-   
+
     pub placeholder_commands: usize,
-   
+
     by_name: std::collections::BTreeMap<String, u16>,
-   
+
     cmd_index: std::collections::BTreeMap<String, usize>,
 }
 
 impl YcdTable {
     pub fn parse(data: &[u8]) -> Result<Self, yu_log::Diag> {
         if data.len() < 0x10 {
-            return Err(
-                diag::fatal(code::table::INCOMPLETE, Boundary::Table, "YSCom.ycd 过短")
-                    .at_table("YSCom.ycd"),
-            );
+            return Err(diag::fatal(code::table::INCOMPLETE, Boundary::Table, "YSCom.ycd 过短").at_table("YSCom.ycd"));
         }
         if &data[0..4] != b"YSCD" {
             return Err(diag::fatal(
                 code::table::BAD_MAGIC,
                 Boundary::Table,
-                format!(
-                    "YSCom.ycd 魔数 {:?} != YSCD",
-                    String::from_utf8_lossy(&data[0..4])
-                ),
+                format!("YSCom.ycd 魔数 {:?} != YSCD", String::from_utf8_lossy(&data[0..4])),
             )
             .at_table("YSCom.ycd"));
         }
         let version = le_u32(data, 4);
         let header_count = le_u32(data, 8);
 
-       
         let mut off = 0x10usize;
         let mut commands = Vec::new();
         let mut placeholder_commands = 0usize;
@@ -121,13 +114,6 @@ impl YcdTable {
         }
         let command_section_end = off;
 
-       
-       
-       
-       
-       
-       
-       
         let (sys_off, count) = locate_system_section(data, command_section_end)?;
         let mut off = sys_off + 8;
         let mut system_variables = Vec::with_capacity(count);
@@ -167,29 +153,19 @@ impl YcdTable {
                 off += 4;
             }
             by_name.insert(name.clone(), i as u16);
-            system_variables.push(SysVarDecl {
-                name,
-                value_type,
-                dims,
-            });
+            system_variables.push(SysVarDecl { name, value_type, dims });
         }
         if off != data.len() {
-           
-           
             if !(off + 8 <= data.len() && le_u32(data, off + 4) == 0) {
                 return Err(diag::fatal(
                     code::table::INCOMPLETE,
                     Boundary::Table,
-                    format!(
-                        "YSCom.ycd 系统变量段尾不在段边界:走到 {off},文件 {} 字节",
-                        data.len()
-                    ),
+                    format!("YSCom.ycd 系统变量段尾不在段边界:走到 {off},文件 {} 字节", data.len()),
                 )
                 .at_table("YSCom.ycd"));
             }
         }
 
-       
         let settings = scan_settings(data, command_section_end, sys_off);
         let keywords = scan_keywords(data, command_section_end, sys_off);
 
@@ -219,7 +195,6 @@ impl YcdTable {
         self.cmd_index.get(name).map(|&i| &self.commands[i])
     }
 
-   
     pub fn param(&self, command: &str, slot: usize) -> Option<&YcdParam> {
         self.command(command)?.params.get(slot)
     }
@@ -231,10 +206,8 @@ fn locate_system_section(data: &[u8], from: usize) -> Result<(usize, usize), yu_
         let count = le_u32(data, off) as usize;
         if (1..=4096).contains(&count) && le_u32(data, off + 4) == 0 {
             if let Some(end) = walk_sys_vars(data, off + 8, count) {
-                let first_is_sysvar = cstr(data, off + 8)
-                    .map(|(n, _)| n.starts_with('_'))
-                    .unwrap_or(false);
-               
+                let first_is_sysvar = cstr(data, off + 8).map(|(n, _)| n.starts_with('_')).unwrap_or(false);
+
                 let followed_by_section = end == data.len()
                     || (end + 8 <= data.len()
                         && le_u32(data, end + 4) == 0
@@ -318,7 +291,7 @@ fn cstr(data: &[u8], off: usize) -> Option<(String, usize)> {
     }
     let rest = &data[off..];
     let end = rest.iter().position(|&b| b == 0)?;
-   
+
     let s = std::str::from_utf8(&rest[..end]).ok()?;
     if s.len() > 512 {
         return None;
@@ -330,7 +303,6 @@ fn cstr(data: &[u8], off: usize) -> Option<(String, usize)> {
 mod tests {
     use super::*;
 
-   
     #[test]
     fn parses_minimal_ycd() {
         let mut d = Vec::new();
@@ -338,18 +310,18 @@ mod tests {
         d.extend_from_slice(&495u32.to_le_bytes());
         d.extend_from_slice(&3u32.to_le_bytes());
         d.extend_from_slice(&0u32.to_le_bytes());
-       
+
         d.extend_from_slice(b"A\0");
         d.push(1);
         d.extend_from_slice(b"X\0");
         d.extend_from_slice(&[0, 0, 3, 0]);
-       
+
         d.extend_from_slice(b"B\0");
         d.push(0);
-       
+
         d.extend_from_slice(b");\0");
         d.push(0);
-       
+
         d.extend_from_slice(&2u32.to_le_bytes());
         d.extend_from_slice(&0u32.to_le_bytes());
         d.extend_from_slice(b"_A\0");

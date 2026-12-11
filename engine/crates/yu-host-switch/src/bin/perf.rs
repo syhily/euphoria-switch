@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use yu_engine::engine::{Engine, FrameOpSummary, FrameReport};
-use yu_host_switch::create_engine_with_gpu;
 use yu_format::json::Value as Json;
+use yu_host_switch::create_engine_with_gpu;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum FailOn {
@@ -25,8 +25,7 @@ struct Options {
     strict_transitions: bool,
     true_names: bool,
     pump_cap: Option<usize>,
-   
-   
+
     frame_budget_ms: Option<u64>,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
@@ -76,21 +75,13 @@ fn parse_args() -> Options {
             }
             "--scenario" => {
                 let value = args.next().expect("--scenario requires a name");
-                opts.only.extend(
-                    value
-                        .split(',')
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_string),
-                );
+                opts.only
+                    .extend(value.split(',').filter(|s| !s.is_empty()).map(str::to_string));
             }
             "--out" => opts.out = PathBuf::from(args.next().expect("--out requires a directory")),
-            "--baseline" => {
-                opts.baseline = Some(PathBuf::from(args.next().expect("--baseline requires a file")))
-            }
+            "--baseline" => opts.baseline = Some(PathBuf::from(args.next().expect("--baseline requires a file"))),
             "--save-baseline" => {
-                opts.save_baseline = Some(PathBuf::from(
-                    args.next().expect("--save-baseline requires a file"),
-                ))
+                opts.save_baseline = Some(PathBuf::from(args.next().expect("--save-baseline requires a file")))
             }
             "--fail-on" => {
                 opts.fail_on = match args.next().expect("--fail-on requires a level").as_str() {
@@ -131,9 +122,11 @@ fn print_help() {
 
 #[derive(Clone)]
 enum Action {
-   
-    Wait { name: &'static str, frames: u32 },
-   
+    Wait {
+        name: &'static str,
+        frames: u32,
+    },
+
     Click {
         name: &'static str,
         frames: u32,
@@ -141,33 +134,32 @@ enum Action {
         x: i64,
         y: i64,
     },
-   
+
     ClickPoints {
         name: &'static str,
         points: &'static [(i64, i64)],
         frames_each: u32,
     },
-   
+
     Hover {
         name: &'static str,
         points: &'static [(i64, i64)],
         frames_each: u32,
     },
-   
+
     Wheel {
         name: &'static str,
         frames: u32,
         every: u32,
         down: bool,
     },
-   
+
     Hold {
         name: &'static str,
         button: &'static str,
         frames: u32,
     },
-   
-   
+
     HoldClick {
         name: &'static str,
         button: &'static str,
@@ -175,25 +167,24 @@ enum Action {
         every: u32,
         points: &'static [(i64, i64)],
     },
-   
+
     Call {
         name: &'static str,
         label: &'static [u8],
         frames: u32,
     },
-   
+
     Jump {
         name: &'static str,
         script: u32,
         pc: u32,
     },
-   
+
     Shot {
         name: &'static str,
         file: &'static str,
     },
-   
-   
+
     Audit {
         name: &'static str,
         anchor: Option<&'static str>,
@@ -202,7 +193,7 @@ enum Action {
 
 struct StepDef {
     action: Action,
-   
+
     transition: bool,
     warm: bool,
 }
@@ -308,7 +299,6 @@ fn warm_game() -> Vec<Action> {
 
 fn scenario_defs() -> Vec<Scenario> {
     vec![
-       
         scenario(
             "boot-title",
             warm_title(),
@@ -327,7 +317,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "title-config",
             warm_title(),
@@ -367,7 +356,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "dialogue",
             warm_game(),
@@ -401,8 +389,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
-       
         scenario(
             "s139-sprites",
             warm_game(),
@@ -429,9 +415,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
-       
-       
         scenario(
             "log-scale",
             warm_game(),
@@ -469,9 +452,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
-       
-       
         scenario(
             "save-storm",
             warm_game(),
@@ -514,11 +494,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
-       
-       
-       
-       
         scenario(
             "movie",
             warm_game(),
@@ -542,7 +517,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "menu-config",
             warm_game(),
@@ -638,7 +612,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "save-page",
             warm_game(),
@@ -717,7 +690,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "load-page",
             warm_game(),
@@ -786,7 +758,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "qsave-qload",
             warm_game(),
@@ -817,7 +788,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "log-page",
             warm_game(),
@@ -850,7 +820,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "cgmode",
             warm_game(),
@@ -890,7 +859,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "hover-buttons",
             warm_game(),
@@ -921,7 +889,6 @@ fn scenario_defs() -> Vec<Scenario> {
                 },
             ],
         ),
-       
         scenario(
             "idle",
             warm_game(),
@@ -976,15 +943,14 @@ struct GlyphSnap {
 }
 
 fn glyph_snap(engine: &Engine) -> GlyphSnap {
-    engine.glyph_cache_stats().map_or_else(
-        GlyphSnap::default,
-        |stats| GlyphSnap {
+    engine
+        .glyph_cache_stats()
+        .map_or_else(GlyphSnap::default, |stats| GlyphSnap {
             misses: stats.misses,
             insertions: stats.insertions,
             evictions: stats.evictions,
             entries: stats.entries,
-        },
-    )
+        })
 }
 
 #[derive(Clone, Copy, Default)]
@@ -1084,15 +1050,9 @@ impl StepStats {
         self.sum_build += build_ms;
         self.sum_render += report.render_ms;
         self.sum_preload += preload_ms;
-        self.underruns = self
-            .underruns
-            .saturating_add(u64::from(report.sound_underruns));
-        self.slow_seeks = self
-            .slow_seeks
-            .saturating_add(u64::from(report.sound_slow_seeks));
-        self.budget_breaks = self
-            .budget_breaks
-            .saturating_add(u64::from(report.budget_breaks));
+        self.underruns = self.underruns.saturating_add(u64::from(report.sound_underruns));
+        self.slow_seeks = self.slow_seeks.saturating_add(u64::from(report.sound_slow_seeks));
+        self.budget_breaks = self.budget_breaks.saturating_add(u64::from(report.budget_breaks));
         self.end_frame = report.frame;
     }
 
@@ -1104,20 +1064,14 @@ impl StepStats {
         }
     }
 
-    fn finish(
-        &self,
-        glyph0: GlyphSnap,
-        glyph1: GlyphSnap,
-        varact0: VaractSnap,
-        varact1: VaractSnap,
-    ) -> StepResult {
+    fn finish(&self, glyph0: GlyphSnap, glyph1: GlyphSnap, varact0: VaractSnap, varact1: VaractSnap) -> StepResult {
         let mut sorted = self.times.clone();
         sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let n = sorted.len().max(1) as f64;
         let mean = self.times.iter().sum::<f64>() / n;
         let mut wall = self.wall.clone();
         wall.sort_by(|a, b| a.partial_cmp(b).unwrap());
-       
+
         let drift = if self.times.len() >= 180 {
             let third = self.times.len() / 3;
             let mut head = self.times[..third].to_vec();
@@ -1254,7 +1208,7 @@ struct VmProfile {
     step: &'static str,
     total_ns: u64,
     rows: Vec<(String, u64, u64)>,
-   
+
     sites: Vec<(String, u32, u32, u64)>,
 }
 
@@ -1294,15 +1248,15 @@ struct ScenarioResult {
     name: &'static str,
     steps: Vec<StepResult>,
     audits: Vec<Audit>,
-   
+
     slow_frames: Vec<SlowFrame>,
-   
+
     warm_frames: Vec<SlowFrame>,
     profiles: Vec<VmProfile>,
     diags: BTreeMap<String, DiagAgg>,
     findings: Vec<Finding>,
     labels_missing: Vec<String>,
-   
+
     times: Vec<(bool, f64)>,
     wall_s: f64,
 }
@@ -1377,22 +1331,14 @@ fn display_label(label: &[u8]) -> String {
 }
 
 fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
-   
-   
     let title = engine.script_running("scenario_start.txt");
-    let task = if title {
-        "es.IDSubTask"
-    } else {
-        "es.IDBtnTask"
-    };
+    let task = if title { "es.IDSubTask" } else { "es.IDBtnTask" };
     match engine.call_task_at_label(task, label) {
         Ok(true) => {}
         Ok(false) => result
             .labels_missing
             .push(format!("{} (task `{task}` does not exist)", display_label(label))),
-        Err(error) => result
-            .labels_missing
-            .push(format!("{}: {error}", display_label(label))),
+        Err(error) => result.labels_missing.push(format!("{}: {error}", display_label(label))),
     }
 }
 
@@ -1422,7 +1368,6 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
     let action = &def.action;
     match action {
         Action::Jump { script, pc, .. } => {
-           
             let mut candidates: Vec<String> = Vec::new();
             if let Some((_, _, task)) = engine.current_position() {
                 candidates.push(task);
@@ -1494,13 +1439,10 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             let start_frame = engine.last_report().frame;
             let glyph0 = glyph_snap(engine);
             let varact0 = varact_snap(engine);
-            let mut stats =
-                StepStats::new(step_name(action), def.warm, def.transition, start_frame);
+            let mut stats = StepStats::new(step_name(action), def.warm, def.transition, start_frame);
             let profiling = opts.vm_profile
-                && (matches!(action, Action::Call { .. })
-                    || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
-           
-           
+                && (matches!(action, Action::Call { .. }) || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
+
             let profile_frames = 3u32;
             if profiling {
                 engine.set_command_profile(true);
@@ -1513,11 +1455,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::Click {
-                    frames,
-                    every,
-                    x,
-                    y,
-                    ..
+                    frames, every, x, y, ..
                 } => {
                     let every = (*every).max(2);
                     for i in 0..*frames {
@@ -1534,9 +1472,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::ClickPoints {
-                    points,
-                    frames_each,
-                    ..
+                    points, frames_each, ..
                 } => {
                     let frames_each = (*frames_each).max(2);
                     for point in points.iter() {
@@ -1550,9 +1486,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::Hover {
-                    points,
-                    frames_each,
-                    ..
+                    points, frames_each, ..
                 } => {
                     for point in points.iter() {
                         engine.set_cursor(point.0, point.1);
@@ -1562,10 +1496,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::Wheel {
-                    frames,
-                    every,
-                    down,
-                    ..
+                    frames, every, down, ..
                 } => {
                     let every = (*every).max(1);
                     let button = if *down { "MOUSE_D" } else { "MOUSE_U" };
@@ -1632,12 +1563,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     sites,
                 });
             }
-            let finished = stats.finish(
-                glyph0,
-                glyph_snap(engine),
-                varact0,
-                varact_snap(engine),
-            );
+            let finished = stats.finish(glyph0, glyph_snap(engine), varact0, varact_snap(engine));
             evaluate_step(result, &finished, opts.strict_transitions);
             println!(
                 "  {:<18} n={:<5} p50={:>6.2} p90={:>7.2} p99={:>7.2} max={:>8.2} \
@@ -1693,9 +1619,7 @@ fn take_audit(
     let report = engine.last_report().clone();
     let (resident_bytes, evicted) = engine.texture_cache_bytes();
     let summary = engine.frame_op_summary(0);
-    let (image_log, copy_log) = summary
-        .as_ref()
-        .map_or((0, 0), |s| (s.image_log_len, s.copy_log_len));
+    let (image_log, copy_log) = summary.as_ref().map_or((0, 0), |s| (s.image_log_len, s.copy_log_len));
     for (diag, count) in engine.take_frame_diag_totals() {
         let key = format!("{}:{}", diag.command, diag.code);
         let entry = diags.entry(key).or_insert_with(|| DiagAgg {
@@ -1738,8 +1662,6 @@ fn take_audit(
 }
 
 fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transitions: bool) {
-   
-   
     let level = if step.warm {
         Level::Info
     } else if step.transition {
@@ -1761,11 +1683,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             "tick-heavy",
             format!(
                 "frame tick {:.1}ms (commands={}, vm≈{:.1}ms, build={:.1}ms, preload={:.1}ms)",
-                step.max_tick_ms,
-                step.max_commands,
-                step.max_vm_ms,
-                step.max_build_ms,
-                step.max_preload_ms
+                step.max_tick_ms, step.max_commands, step.max_vm_ms, step.max_build_ms, step.max_preload_ms
             ),
         );
     }
@@ -1811,9 +1729,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             ),
         );
     }
-   
-   
-   
+
     if !step.warm && step.max_commands >= 30_000 {
         result.find(
             Level::Warn,
@@ -1825,8 +1741,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
             ),
         );
     }
-   
-   
+
     if step.glyph_evictions >= 256 {
         result.find(
             Level::Warn,
@@ -1888,12 +1803,14 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
         );
     }
     if step.max_render_ms > 25.0 {
-       
         result.find(
             Level::Info,
             step.name,
             "render-heavy",
-            format!("soft render {:.1}ms (the console uses the GPU; not comparable)", step.max_render_ms),
+            format!(
+                "soft render {:.1}ms (the console uses the GPU; not comparable)",
+                step.max_render_ms
+            ),
         );
     }
     if step.max_preload_ms > 15.0 {
@@ -1942,9 +1859,6 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
 }
 
 fn evaluate_audits(result: &mut ScenarioResult) {
-   
-   
-   
     let floods: Vec<(&'static str, u32, u32, u32, u32, usize, usize)> = result
         .audits
         .iter()
@@ -2008,8 +1922,7 @@ fn evaluate_audits(result: &mut ScenarioResult) {
             );
         }
     }
-   
-   
+
     let mut groups: BTreeMap<&'static str, Vec<usize>> = BTreeMap::new();
     for (index, audit) in result.audits.iter().enumerate() {
         if let Some(anchor) = audit.anchor {
@@ -2024,7 +1937,7 @@ fn evaluate_audits(result: &mut ScenarioResult) {
         let last_index = *indices.last().unwrap();
         compare_audits(result, first_index, last_index);
     }
-   
+
     let fatal: Vec<(String, u64, String)> = result
         .diags
         .iter()
@@ -2085,11 +1998,7 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
     let ops = growth(u64::from(first.ops), u64::from(last.ops));
     let tasks = growth(first.tasks as u64, last.tasks as u64);
     if layers > 1.25 && last.layers.saturating_sub(first.layers) > 32 {
-        let level = if layers > 2.0 {
-            Level::Critical
-        } else {
-            Level::Warn
-        };
+        let level = if layers > 2.0 { Level::Critical } else { Level::Warn };
         result.find(
             level,
             last.name,
@@ -2161,8 +2070,8 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let started = Instant::now();
     let save_dir = opts.out.join("save").join(def.name);
     let _ = std::fs::remove_dir_all(&save_dir);
-    let mut engine = create_engine_with_gpu(root, &save_dir, None, opts.true_names)
-        .expect("failed to create the engine");
+    let mut engine =
+        create_engine_with_gpu(root, &save_dir, None, opts.true_names).expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_frame_budget_ms(opts.frame_budget_ms);
     let mut result = ScenarioResult::new(def.name);
@@ -2217,7 +2126,6 @@ struct Overall {
 }
 
 fn overall(result: &ScenarioResult) -> Overall {
-   
     let mut sorted: Vec<f64> = result
         .times
         .iter()
@@ -2246,12 +2154,7 @@ fn json_str(value: impl Into<String>) -> Json {
 }
 
 fn json_obj(pairs: Vec<(&str, Json)>) -> Json {
-    Json::Object(
-        pairs
-            .into_iter()
-            .map(|(key, value)| (key.to_string(), value))
-            .collect(),
-    )
+    Json::Object(pairs.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
 }
 
 fn step_json(step: &StepResult) -> Json {
@@ -2314,10 +2217,7 @@ fn audit_json(audit: &Audit) -> Json {
         ("textures", json_num(audit.textures as f64)),
         ("image_log", json_num(audit.image_log as f64)),
         ("copy_log", json_num(audit.copy_log as f64)),
-        (
-            "position",
-            audit.position.clone().map(json_str).unwrap_or(Json::Null),
-        ),
+        ("position", audit.position.clone().map(json_str).unwrap_or(Json::Null)),
     ])
 }
 
@@ -2354,10 +2254,7 @@ fn scenario_json(result: &ScenarioResult) -> Json {
                 ),
                 ("build_ms", json_num(frame.build_ms)),
                 ("preload_ms", json_num(frame.preload_ms)),
-                (
-                    "position",
-                    frame.position.clone().map(json_str).unwrap_or(Json::Null),
-                ),
+                ("position", frame.position.clone().map(json_str).unwrap_or(Json::Null)),
                 (
                     "image_log",
                     frame
@@ -2439,14 +2336,8 @@ fn scenario_json(result: &ScenarioResult) -> Json {
                 ("max_ms", json_num(overall.max)),
             ]),
         ),
-        (
-            "steps",
-            Json::Array(result.steps.iter().map(step_json).collect()),
-        ),
-        (
-            "audits",
-            Json::Array(result.audits.iter().map(audit_json).collect()),
-        ),
+        ("steps", Json::Array(result.steps.iter().map(step_json).collect())),
+        ("audits", Json::Array(result.audits.iter().map(audit_json).collect())),
         ("slow_frames", Json::Array(slow)),
         ("vm_profiles", Json::Array(profiles)),
         ("diags", Json::Array(diags)),
@@ -2480,10 +2371,7 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
                 ("critical", json_num(counts[2] as f64)),
             ]),
         ),
-        (
-            "scenarios",
-            Json::Array(results.iter().map(scenario_json).collect()),
-        ),
+        ("scenarios", Json::Array(results.iter().map(scenario_json).collect())),
     ])
 }
 
@@ -2646,14 +2534,7 @@ fn compare_baseline(results: &mut [ScenarioResult], baseline: &Json) -> usize {
         for index in 0..result.steps.len() {
             let (scenario, name, warm, p50, p99, max) = {
                 let step = &result.steps[index];
-                (
-                    result.name,
-                    step.name,
-                    step.warm,
-                    step.p50_ms,
-                    step.p99_ms,
-                    step.max_ms,
-                )
+                (result.name, step.name, step.warm, step.p50_ms, step.p99_ms, step.max_ms)
             };
             let Some(base) = baseline_step(baseline, scenario, name) else {
                 continue;
@@ -2714,7 +2595,6 @@ fn compare_baseline(results: &mut [ScenarioResult], baseline: &Json) -> usize {
 
 fn main() {
     if std::env::var_os("EUPHORIA_PERF_LOG").is_some() {
-       
         install_logger();
     }
     let opts = parse_args();
@@ -2752,7 +2632,7 @@ fn main() {
         let baseline = load_baseline(path);
         let regressions = compare_baseline(&mut results, &baseline);
         println!("baseline comparison: {regressions} regressions >25%");
-       
+
         let report = build_report(&results, &opts);
         std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");
     }

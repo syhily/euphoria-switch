@@ -1,19 +1,16 @@
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::{Codec, yscm, ystb, ystl};
+use yu_format::{yscm, ystb, ystl, Codec};
 use yu_vfs::{Codec as VfsCodec, LookupKey};
 
 fn cp932(bytes: &[u8]) -> String {
     Codec::Cp932.decode_lossy(bytes).0.into_iter().collect()
 }
 
-fn read_optional(
-    source: &dyn yu_vfs::DataSource,
-    path: &str,
-) -> Result<Option<Vec<u8>>, String> {
-    let key = LookupKey::new(path.as_bytes(), VfsCodec::Cp932)
-        .map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
+fn read_optional(source: &dyn yu_vfs::DataSource, path: &str) -> Result<Option<Vec<u8>>, String> {
+    let key =
+        LookupKey::new(path.as_bytes(), VfsCodec::Cp932).map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),

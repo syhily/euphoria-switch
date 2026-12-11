@@ -2,9 +2,9 @@
 
 use yu_log::Diag;
 
-use crate::decode::Pcm;
 #[cfg(windows)]
 use crate::decode::Codec;
+use crate::decode::Pcm;
 use crate::error::{self, code};
 
 #[cfg(windows)]
@@ -111,10 +111,7 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
         for ch in 0..channels as usize {
             let at = frame * block + ch * bytes_per_sample;
             let v = match bits {
-                8 => {
-                   
-                    (i16::from(out[at]) - 128).wrapping_mul(257)
-                }
+                8 => (i16::from(out[at]) - 128).wrapping_mul(257),
                 16 => i16::from_le_bytes([out[at], out[at + 1]]),
                 24 => {
                     let v = i32::from_le_bytes([out[at], out[at + 1], out[at + 2], 0]);
@@ -139,10 +136,6 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
 
 #[cfg(windows)]
 mod imp {
-   
-   
-   
-   
 
     use std::os::raw::c_void;
 
@@ -151,19 +144,15 @@ mod imp {
     use super::{attach, build_pcm, display, Pcm, WinFormat};
     use crate::error::{self, code};
 
-   
     const ACM_FORMATSUGGESTF_WFORMATTAG: u32 = 0x0001_0000;
-   
+
     const ACM_STREAMOPENF_NONREALTIME: u32 = 0x0000_0004;
-   
+
     const OFFICIAL_BUFFER_SLACK: usize = 0x400;
 
     type Mmresult = u32;
     type Hacmstream = *mut c_void;
 
-   
-   
-   
     pub fn decode_acm_wave(name: &[u8], fmt_chunk: &[u8], data: &[u8]) -> Result<Pcm, Diag> {
         let src = src_format(fmt_chunk);
         let dst = suggest_pcm_format(&src, name)?;
@@ -206,32 +195,13 @@ mod imp {
             dw_instance: usize,
             fdw_open: u32,
         ) -> Mmresult;
-        fn acmStreamSize(
-            has: Hacmstream,
-            cb_input: u32,
-            pdw_output_byte_size: *mut u32,
-            fdw_size: u32,
-        ) -> Mmresult;
-        fn acmStreamPrepareHeader(
-            has: Hacmstream,
-            pash: *mut AcmStreamHeader,
-            fdw_prepare: u32,
-        ) -> Mmresult;
-        fn acmStreamConvert(
-            has: Hacmstream,
-            pash: *mut AcmStreamHeader,
-            fdw_convert: u32,
-        ) -> Mmresult;
-        fn acmStreamUnprepareHeader(
-            has: Hacmstream,
-            pash: *mut AcmStreamHeader,
-            fdw_unprepare: u32,
-        ) -> Mmresult;
+        fn acmStreamSize(has: Hacmstream, cb_input: u32, pdw_output_byte_size: *mut u32, fdw_size: u32) -> Mmresult;
+        fn acmStreamPrepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_prepare: u32) -> Mmresult;
+        fn acmStreamConvert(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_convert: u32) -> Mmresult;
+        fn acmStreamUnprepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_unprepare: u32) -> Mmresult;
         fn acmStreamClose(has: Hacmstream, fdw_close: u32) -> Mmresult;
     }
 
-   
-   
     pub fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
         let mut buf = vec![0u8; fmt_chunk.len().max(18)];
         buf[..fmt_chunk.len()].copy_from_slice(fmt_chunk);
@@ -244,7 +214,6 @@ mod imp {
         buf
     }
 
-   
     pub fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
         let mut dst = WinFormat::PCM_ZEROED;
         let rc = unsafe {
@@ -257,7 +226,6 @@ mod imp {
             )
         };
         if rc != 0 {
-           
             return Err(error::recoverable(
                 code::DECODE_FAILED,
                 format!("acmFormatSuggest 失败 rc={rc}(官方 -0x27d8 同型): {}", display(name)),
@@ -266,8 +234,6 @@ mod imp {
         Ok(dst)
     }
 
-   
-   
     pub fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
         let mut has: Hacmstream = std::ptr::null_mut();
         let rc = unsafe {
@@ -289,7 +255,7 @@ mod imp {
             ));
         }
         let result = stream_convert(has, data);
-       
+
         unsafe {
             let _ = acmStreamClose(has, 0);
         }
@@ -345,7 +311,7 @@ mod imp {
                 format!("acmStreamConvert 失败 rc={rc}"),
             ))
         };
-       
+
         unsafe {
             let _ = acmStreamUnprepareHeader(has, &mut header, 0);
         }

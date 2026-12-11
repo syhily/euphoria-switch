@@ -1,0 +1,21 @@
+[package]
+name = "yu-backend-deko3d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "deko3d backend for wgpu-hal as a first-party custom backend (Switch only)"
+publish = false
+
+[dependencies]
+benilla-uam = { path = "../benilla-uam", features = ["host"] }
+naga = { version = "31", features = ["glsl-out"] }
+arrayvec = { version = "0.7", default-features = false }
+raw-window-handle = "0.6"
+parking_lot = "0.12"
+log = "0.4"
+wgpu-hal = { version = "31", default-features = false }
+wgpu-types = { version = "31", default-features = false }
+
+[lib]
+name = "yu_backend_deko3d"
+path = "src/lib.rs"

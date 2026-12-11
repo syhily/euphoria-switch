@@ -38,7 +38,6 @@ pub struct FontSlot {
 }
 
 impl FontSlot {
-   
     #[must_use]
     pub fn engine_default(name: impl Into<String>) -> Self {
         Self {
@@ -57,9 +56,6 @@ impl FontSlot {
         }
     }
 
-   
-   
-   
     pub fn apply(&mut self, cmd: &FontCommand, source: &FontSource) -> Result<(), Diag> {
         if let Some(v) = cmd.no {
             if v < 0 {
@@ -73,11 +69,7 @@ impl FontSlot {
             };
             self.no = no;
             if let Ok(info) = source.face_info(face) {
-                self.name = info
-                    .families
-                    .first()
-                    .cloned()
-                    .unwrap_or(info.post_script_name);
+                self.name = info.families.first().cloned().unwrap_or(info.post_script_name);
             }
         }
         if let Some(name) = &cmd.name {
@@ -86,15 +78,10 @@ impl FontSlot {
                     .with_detail(format!("FONT[NAME=\"{name}\"] is not installed")));
             };
             if let Ok(info) = source.face_info(face) {
-                self.name = info
-                    .families
-                    .first()
-                    .cloned()
-                    .unwrap_or(info.post_script_name);
+                self.name = info.families.first().cloned().unwrap_or(info.post_script_name);
             }
         }
         if let Some(v) = cmd.bno {
-           
             self.bno = Some(v);
         }
         if let Some(v) = cmd.antialiasing {
@@ -127,8 +114,6 @@ impl FontSlot {
         Ok(())
     }
 
-   
-   
     #[must_use]
     pub fn to_style(&self, face: crate::source::FaceId) -> TextStyle {
         let mut s = TextStyle::engine_default(face);
@@ -145,9 +130,7 @@ impl FontSlot {
         s.gradation = if self.gradation == 0 {
             Gradation::None
         } else {
-            Gradation::Direction {
-                octant: self.gradation,
-            }
+            Gradation::Direction { octant: self.gradation }
         };
         s.rotation = Rotation::from_script(i64::from(self.rotation)).unwrap_or(Rotation::None);
         s.draw_mode = if self.drawmode {
@@ -158,7 +141,6 @@ impl FontSlot {
         s
     }
 
-   
     pub fn validate(&self, face: crate::source::FaceId, policy: StylePolicy) -> Result<(), Diag> {
         self.to_style(face).validate(policy)
     }

@@ -1,0 +1,12 @@
+#!/bin/sh
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs')
+[ -z "$staged" ] && exit 0
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "pre-commit: cargo not found, skipping rustfmt check" >&2
+    exit 0
+fi
+root=$(git rev-parse --show-toplevel) || exit 1
+if ! (cd "$root/engine" && cargo fmt --all --check); then
+    echo "pre-commit: rustfmt check failed: cd engine && cargo fmt --all, then re-stage" >&2
+    exit 1
+fi

@@ -1,46 +1,41 @@
 use yu_log::{Boundary, Diag, Severity};
 
 pub mod code {
-   
+
     pub const COMMAND_UNIMPLEMENTED: &str = "sv.command.unimplemented";
-   
+
     pub const COMMAND_UNKNOWN: &str = "sv.command.unknown";
-   
+
     pub const ARG_TYPE: &str = "sv.arg.type";
-   
+
     pub const ARG_MISSING: &str = "sv.arg.missing";
-   
+
     pub const ARG_RANGE: &str = "sv.arg.range";
-   
+
     pub const FILE_MISSING: &str = "sv.file.missing";
-   
+
     pub const MEM_MISSING: &str = "sv.mem.missing";
-   
+
     pub const FILE_READ: &str = "sv.file.read";
-   
-   
+
     pub const FILE_WRITE: &str = "sv.file.write";
-   
+
     pub const FILE_DELETED: &str = "sv.file.deleted";
-   
+
     pub const CONTAINER: &str = "sv.container";
-   
+
     pub const IMAGE_SHAPE: &str = "sv.image.shape";
 
-   
-   
     pub const IMAGE_LAYOUT: &str = "sv.image.layout";
-   
+
     pub const PATH_ESCAPE: &str = "sv.path.escape";
-   
-   
+
     pub const WRITE_REFUSED: &str = "sv.write.refused";
-   
-   
+
     pub const EXEC_REFUSED: &str = "sv.exec.refused";
-   
+
     pub const INTERNAL: &str = "sv.internal";
-   
+
     pub const LOG_TRUNCATED: &str = "sv.log.truncated";
 }
 
@@ -86,12 +81,7 @@ pub fn verbose(code: &'static str, detail: impl Into<String>) -> Diag {
 }
 
 pub fn at_command(mut diag: Diag, frame: u64, command: &str) -> Diag {
-    diag.where_ = yu_log::Loc::script(
-        format!("sv@frame{frame}"),
-        None,
-        0,
-        Some(command.to_string()),
-    );
+    diag.where_ = yu_log::Loc::script(format!("sv@frame{frame}"), None, 0, Some(command.to_string()));
     diag
 }
 

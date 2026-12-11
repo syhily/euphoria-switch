@@ -39,7 +39,7 @@ fn detect_in_exe(bytes: &[u8]) -> Option<f64> {
     let pe = pe32_image_base(bytes)?;
     let (image_base, sections) = pe;
     let needle = SCALE.to_le_bytes();
-   
+
     let mut at = None;
     let mut pos = 0usize;
     while let Some(i) = find(&bytes[pos..], &needle) {
@@ -51,9 +51,9 @@ fn detect_in_exe(bytes: &[u8]) -> Option<f64> {
         pos = off + 1;
     }
     let off = at?;
-   
+
     let va = file_offset_to_va(image_base, &sections, off)?;
-   
+
     let ref_bytes = va.to_le_bytes();
     let mut refs = 0usize;
     let mut pos = 0usize;
@@ -71,9 +71,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
     }
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+    haystack.windows(needle.len()).position(|window| window == needle)
 }
 
 struct Section {
@@ -93,7 +91,6 @@ fn pe32_image_base(bytes: &[u8]) -> Option<(u32, Vec<Section>)> {
     let coff = e_lfanew + 4;
     let machine = u16_at(bytes, coff)?;
     if machine != 0x014c {
-       
         return None;
     }
     let nsec = u16_at(bytes, coff + 2)? as usize;
@@ -121,11 +118,8 @@ fn file_offset_to_va(image_base: u32, sections: &[Section], off: usize) -> Optio
     let off = u32::try_from(off).ok()?;
     sections.iter().find_map(|section| {
         let end = section.raw_ptr.checked_add(section.raw_size)?;
-        (section.raw_ptr <= off && off < end).then(|| {
-            image_base
-                .wrapping_add(section.va)
-                .wrapping_add(off - section.raw_ptr)
-        })
+        (section.raw_ptr <= off && off < end)
+            .then(|| image_base.wrapping_add(section.va).wrapping_add(off - section.raw_ptr))
     })
 }
 
@@ -141,7 +135,6 @@ fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
 mod tests {
     use super::detect_in_exe;
 
-   
     fn synthetic(refs: usize, with_constant: bool) -> Vec<u8> {
         const RAW_PTR: usize = 0x200;
         const RAW_SIZE: usize = 0x200;

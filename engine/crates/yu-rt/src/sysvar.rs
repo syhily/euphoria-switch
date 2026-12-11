@@ -10,29 +10,20 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!("system variable id {} exceeds the system-variable ABI table range", var.id),
+            format!(
+                "system variable id {} exceeds the system-variable ABI table range",
+                var.id
+            ),
         ));
     };
     let name = decl.name.as_str();
-   
+
     if let Some(result) = vm.other_sysvar_get(st, var, indices) {
         return result;
     }
     match name {
-       
-       
-       
-       
-       
         "_LC" => Ok(Value::Int(st.loops.last().map(|l| l.counter).unwrap_or(0))),
 
-       
-       
-       
-       
-       
-       
-       
         "_PINT" | "_PFLT" | "_PSTR" => {
             let n = param_index(indices)?;
             let frame = st.frames.last().ok_or_else(|| {
@@ -45,21 +36,14 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             match name {
                 "_PINT" => Ok(frame.args[n].clone().unwrap_or(Value::Int(0))),
                 "_PFLT" => Ok(Value::Float(
-                    frame.args[n]
-                        .as_ref()
-                        .and_then(|v| v.as_f64())
-                        .unwrap_or(0.0),
+                    frame.args[n].as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0),
                 )),
-                _ => Ok(frame.args[n]
-                    .clone()
-                    .unwrap_or_else(|| Value::Str(Vec::new()))),
+                _ => Ok(frame.args[n].clone().unwrap_or_else(|| Value::Str(Vec::new()))),
             }
         }
         "_PFLG" => {
             let n = param_index(indices)?;
-            Ok(Value::Int(
-                st.frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0),
-            ))
+            Ok(Value::Int(st.frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0)))
         }
         "_RINT" | "_RFLT" | "_RSTR" => {
             let n = param_index(indices)?;
@@ -73,29 +57,16 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             match name {
                 "_RINT" => Ok(frame.ret[n].clone().unwrap_or(Value::Int(0))),
                 "_RFLT" => Ok(Value::Float(
-                    frame.ret[n]
-                        .as_ref()
-                        .and_then(|v| v.as_f64())
-                        .unwrap_or(0.0),
+                    frame.ret[n].as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0),
                 )),
-                _ => Ok(frame.ret[n]
-                    .clone()
-                    .unwrap_or_else(|| Value::Str(Vec::new()))),
+                _ => Ok(frame.ret[n].clone().unwrap_or_else(|| Value::Str(Vec::new()))),
             }
         }
         "_RFLG" => {
             let n = param_index(indices)?;
-            Ok(Value::Int(
-                st.frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0),
-            ))
+            Ok(Value::Int(st.frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0)))
         }
 
-       
-       
-       
-       
-       
-       
         "_TINT" | "_TFLT" | "_TSTR" => {
             let n = param_index(indices)?;
             match name {
@@ -105,17 +76,6 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
         "_CHR" => {
             let [v] = indices else {
                 return Err(diag::unimplemented(
@@ -127,19 +87,8 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             Ok(Value::Str(vec![(*v & 0xff) as u8]))
         }
 
-       
-       
-       
         "_SYSTEM_FRAME" | "_SYSTEM_TASKFRAME" | "_SYSTEM_TIME" => Err(undoc(name)),
 
-       
-       
-       
-       
-       
-       
-       
-       
         "_TIME" => {
             let (row, col) = match indices {
                 [r, c] => (*r, *c),
@@ -166,9 +115,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 }
             }
         }
-       
-       
-       
+
         "_OS_TIME" => {
             let idx = indices.first().copied().unwrap_or(0);
             match idx {
@@ -186,49 +133,31 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-       
-       
-       
         "_PAI" => Ok(Value::Float(std::f64::consts::PI)),
-       
-       
-       
+
         "_DEBUGMODE" => Ok(Value::Int(vm.debug_mode() as i64)),
-       
-       
+
         "_SYSTEM_VERSION" => Ok(Value::Int(vm.engine_version() as i64 * 1000)),
-       
-       
-       
-       
+
         "_SCREEN_SIZE_X" => Ok(Value::Int(vm.screen().0 as i64)),
         "_SCREEN_SIZE_Y" => Ok(Value::Int(vm.screen().1 as i64)),
-       
-       
-       
+
         "_MEDIA_READONLY" => Ok(Value::Int(vm.media_readonly() as i64)),
         "_OS_SOUND" => Ok(Value::Int(vm.os_sound() as i64)),
-       
-       
+
         "_SCREEN_COLOR" => Ok(Value::Int(vm.screen_color() as i64)),
-       
-       
+
         "_DXMODE" => Ok(Value::Int(vm.dx_mode() as i64)),
-       
+
         "_ARGC" => Ok(Value::Int(vm.argv().len() as i64)),
         "_ARGV" => {
             let n = indices.first().copied().unwrap_or(0);
             if n < 0 {
                 return Ok(Value::Str(Vec::new()));
             }
-            Ok(Value::Str(
-                vm.argv().get(n as usize).cloned().unwrap_or_default(),
-            ))
+            Ok(Value::Str(vm.argv().get(n as usize).cloned().unwrap_or_default()))
         }
-       
-       
-       
-       
+
         "_SYSTEM_PATH" | "_SAVE_PATH" | "_APPDATA_PATH" | "_PERSONAL_PATH" | "_PROJECT_PATH" => {
             let p = vm.host_paths();
             let v = match name {
@@ -248,14 +177,8 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-       
-       
-        _ if name.starts_with("_KEY_") || name.starts_with("_MOUSE_") => {
-            read_button(vm, name, indices, var.id)
-        }
-       
-       
-       
+        _ if name.starts_with("_KEY_") || name.starts_with("_MOUSE_") => read_button(vm, name, indices, var.id),
+
         _ if name.starts_with("_KEYNUM_") || name.starts_with("_MOUSENUM_") => {
             let count = vm
                 .binding()
@@ -264,26 +187,15 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 .unwrap_or(0);
             Ok(Value::Int(count))
         }
-       
-       
-       
+
         "_INP" => {
             let idx = indices.first().copied().unwrap_or(0);
             vm.input().inp(idx).map(Value::Int)
         }
-       
-       
-       
-       
-       
-       
+
         "_KEYLAST" => Ok(Value::Int(vm.input().keylast())),
         "_MOUSELAST" => Ok(Value::Int(vm.input().mouselast())),
-       
-       
-       
-       
-       
+
         _ if name.starts_with("_CODE_") => {
             let base = name.strip_prefix("_CODE_").unwrap_or("");
             match (base, indices) {
@@ -314,93 +226,48 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 )),
             }
         }
-       
-       
-       
-       
-       
+
         "_TEXT" => Ok(Value::Str(vm.current_text())),
-       
-       
-       
-       
+
         "_TEXT_FLAG" => Ok(Value::Str(vm.text_flags())),
-       
-       
-       
-       
+
         "_TEXT_NUM" => Ok(Value::Int(vm.text_total())),
-       
-       
+
         "_MENUCODE" => Ok(Value::Int(vm.menu_code())),
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
         "_WINDOW_EXEC_MAX" | "_WINDOW_EXEC_MIN" | "_WINDOW_EXEC_CLOSE" | "_WINDOW_EXEC_CAPTION" => {
-            Ok(Value::Int(
-                vm.window_exec(name.rsplit('_').next().unwrap_or("")),
-            ))
+            Ok(Value::Int(vm.window_exec(name.rsplit('_').next().unwrap_or(""))))
         }
-       
-       
-       
+
         "_WINDOW_INIT_POS" => Ok(Value::Int(vm.window_init_pos())),
-       
-       
-       
-       
+
         "_SAVE_PATH_TYPE" => Ok(Value::Int(vm.save_path_type())),
-       
-       
-       
-       
-       
+
         "_RET" => Ok(Value::Int(999)),
 
-       
         _ => Err(undoc(name)),
     }
 }
 
 fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, yu_log::Diag> {
-   
-   
-   
     if indices.is_empty() {
         if let Some(code) = vm.binding().key_code_of_id(id) {
             return Ok(Value::Int(vm.input().counter_code(i64::from(code))));
         }
     }
-   
+
     match name {
         "_MOUSE_X" => return Ok(Value::Int(vm.input().cursor().0)),
         "_MOUSE_Y" => return Ok(Value::Int(vm.input().cursor().1)),
-       
-       
-       
-       
-       
-       
-       
-       
+
         "_MOUSE_X0" => return Ok(Value::Int(vm.input().cursor().0)),
         "_MOUSE_Y0" => return Ok(Value::Int(vm.input().cursor().1)),
-        "_MOUSE_X1" | "_MOUSE_X2" | "_MOUSE_X3" | "_MOUSE_Y1" | "_MOUSE_Y2" | "_MOUSE_Y3" => {
-            return Ok(Value::Int(0))
-        }
+        "_MOUSE_X1" | "_MOUSE_X2" | "_MOUSE_X3" | "_MOUSE_Y1" | "_MOUSE_Y2" | "_MOUSE_Y3" => return Ok(Value::Int(0)),
         "_KEY_ANY" => return Ok(Value::Int(vm.input().any_counter())),
         _ => {}
     }
     let button = name.trim_start_matches('_');
-   
-   
+
     if let Some(rest) = button.strip_prefix("PAD_") {
         let is_num = name.starts_with("_PADNUM_");
         return match (rest, indices) {
@@ -426,7 +293,6 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
         };
     }
     if !indices.is_empty() {
-       
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
@@ -462,8 +328,7 @@ fn time_field(ms: u32, col: i64) -> Result<Value, yu_log::Diag> {
 
 fn time_field_local(base: HostLocalTime, elapsed_ms: i64, col: i64) -> Result<Value, yu_log::Diag> {
     let days = days_from_civil(base.year, base.month, base.day);
-    let base_ms = (days * 86_400 + base.hour * 3_600 + base.minute * 60 + base.second) * 1_000
-        + base.millisecond;
+    let base_ms = (days * 86_400 + base.hour * 3_600 + base.minute * 60 + base.second) * 1_000 + base.millisecond;
     time_field_ms(base_ms + elapsed_ms, col)
 }
 
@@ -504,8 +369,7 @@ fn civil_from_days(z: i64) -> (i64, i64, i64, i64) {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
-   
-   
+
     let wd = (days_since_epoch(z) + 4).rem_euclid(7);
     (y, m, d, wd)
 }
@@ -560,8 +424,6 @@ mod tests {
         }
     }
 
-   
-   
     #[test]
     fn local_time_fields_and_midnight_carry() {
         let base = HostLocalTime::new(2026, 10, 26, 23, 59, 59, 900).expect("valid local time");
@@ -574,7 +436,7 @@ mod tests {
         assert_eq!(field(0, 5), Value::Int(59));
         assert_eq!(field(0, 6), Value::Int(59));
         assert_eq!(field(0, 7), Value::Int(900));
-       
+
         assert_eq!(field(200, 2), Value::Int(27));
         assert_eq!(field(200, 3), Value::Int(2), "2026-10-27 = Tuesday");
         assert_eq!(field(200, 4), Value::Int(0));

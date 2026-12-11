@@ -16,7 +16,6 @@ impl Mt19937 {
         Self { mt, index: 624 }
     }
 
-   
     pub fn next_u32(&mut self) -> u32 {
         const N: usize = 624;
         const M: usize = 397;
@@ -51,7 +50,6 @@ mod tests {
 
     #[test]
     fn reference_sequence_seed_5489() {
-       
         let mut r = Mt19937::new(5489);
         assert_eq!(r.next_u32(), 3_499_211_612);
         assert_eq!(r.next_u32(), 581_869_302);

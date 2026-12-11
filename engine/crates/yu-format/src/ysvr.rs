@@ -4,9 +4,8 @@ use yu_log::{Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YsvLayout {
-   
     WithFlag,
-   
+
     NoFlag,
 }
 
@@ -20,7 +19,6 @@ impl YsvLayout {
 
     fn field_offsets(self) -> (usize, usize, usize) {
         match self {
-           
             YsvLayout::WithFlag => (2, 4, 6),
             YsvLayout::NoFlag => (1, 3, 5),
         }
@@ -36,49 +34,42 @@ impl YsvLayout {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Init {
-   
     None,
-   
+
     Int(i64),
-   
+
     Float(f64),
-   
+
     Str(Vec<u8>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecl {
-   
     pub kind: u8,
-   
+
     pub flag: u8,
-   
+
     pub file_id: u16,
-   
+
     pub slot: u16,
-   
+
     pub ty: u8,
-   
+
     pub dims: Vec<u32>,
-   
+
     pub init: Init,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecls {
-   
     pub version: u32,
-   
+
     pub layout: YsvLayout,
-   
+
     pub decls: Vec<VarDecl>,
 }
 
 impl VarDecls {
-   
-   
-   
-   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSVR")?;
         let count = u16_at(buf, 8) as usize;
@@ -120,25 +111,16 @@ impl VarDecls {
         }))
     }
 
-   
     pub fn loaded_at_init(&self) -> impl Iterator<Item = &VarDecl> {
         self.decls.iter().filter(|d| matches!(d.kind, 1 | 3))
     }
 
-   
     pub fn loaded_for_script(&self, file_id: u16) -> impl Iterator<Item = &VarDecl> {
-        self.decls
-            .iter()
-            .filter(move |d| d.kind == 2 && d.file_id == file_id)
+        self.decls.iter().filter(move |d| d.kind == 2 && d.file_id == file_id)
     }
 }
 
-fn parse_records(
-    buf: &[u8],
-    count: usize,
-    origin: &[u8],
-    layout: YsvLayout,
-) -> Result<(Vec<VarDecl>, usize), Diag> {
+fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> Result<(Vec<VarDecl>, usize), Diag> {
     let head_len = layout.header_len();
     let (fid_off, slot_off, ty_off) = layout.field_offsets();
     let mut at = 0x0Ausize;
@@ -151,11 +133,7 @@ fn parse_records(
             return Err(truncated(origin, head_end, buf.len(), "YSVR record header"));
         }
         let kind = buf[at];
-        let flag = if layout == YsvLayout::WithFlag {
-            buf[at + 1]
-        } else {
-            0
-        };
+        let flag = if layout == YsvLayout::WithFlag { buf[at + 1] } else { 0 };
         let file_id = u16_at(buf, at + fid_off);
         let slot = u16_at(buf, at + slot_off);
         let ty = buf[at + ty_off];
@@ -163,7 +141,10 @@ fn parse_records(
         if !(1..=3).contains(&kind) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
                 .at_data(origin, at as u64)
-                .with_detail(format!("invalid variable kind byte: {kind} ({} layout)", layout.as_str())));
+                .with_detail(format!(
+                    "invalid variable kind byte: {kind} ({} layout)",
+                    layout.as_str()
+                )));
         }
         if !(0..=3).contains(&ty) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
@@ -247,13 +228,13 @@ mod tests {
         buf.extend_from_slice(b"YSVR");
         buf.extend_from_slice(&474u32.to_le_bytes());
         buf.extend_from_slice(&2u16.to_le_bytes());
-       
+
         buf.extend_from_slice(&[1]);
         buf.extend_from_slice(&0u16.to_le_bytes());
         buf.extend_from_slice(&10u16.to_le_bytes());
         buf.extend_from_slice(&[1, 0]);
         buf.extend_from_slice(&400i64.to_le_bytes());
-       
+
         buf.extend_from_slice(&[2]);
         buf.extend_from_slice(&7u16.to_le_bytes());
         buf.extend_from_slice(&11u16.to_le_bytes());

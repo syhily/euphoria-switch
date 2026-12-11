@@ -52,13 +52,7 @@ pub fn level_from_env(value: Option<&str>) -> FacadeLevel {
         .map_or(FacadeLevel::Warn, |level| level.facade_level())
 }
 
-pub(crate) fn json_line(
-    level: &str,
-    target: &str,
-    file: Option<&str>,
-    line: Option<u32>,
-    message: &str,
-) -> String {
+pub(crate) fn json_line(level: &str, target: &str, file: Option<&str>, line: Option<u32>, message: &str) -> String {
     let mut out = String::with_capacity(128);
     out.push_str("{\"sub\":\"log\",\"level\":\"");
     out.push_str(level);
@@ -87,21 +81,14 @@ pub struct FacadeLogger {
 }
 
 impl FacadeLogger {
-   
     #[must_use]
     pub fn new(level: FacadeLevel, jsonl: Option<JsonlFile>, console: ConsoleFn) -> Self {
-        Self {
-            level,
-            jsonl,
-            console,
-        }
+        Self { level, jsonl, console }
     }
 
-   
     pub fn record_json_line(&self, record: &log::Record<'_>) -> String {
         let mut message = String::new();
-       
-       
+
         let _ = std::fmt::write(&mut message, *record.args());
         json_line(
             FacadeLevel::from_log(record.level()).as_str(),
@@ -112,7 +99,6 @@ impl FacadeLogger {
         )
     }
 
-   
     pub fn console_parts(&self, record: &log::Record<'_>) -> (FacadeLevel, String, String) {
         let mut message = String::new();
         let _ = std::fmt::write(&mut message, *record.args());
@@ -142,7 +128,6 @@ impl log::Log for FacadeLogger {
     }
 
     fn flush(&self) {
-       
         if let Some(file) = &self.jsonl {
             file.flush();
         }
@@ -153,8 +138,7 @@ pub fn init(console: ConsoleFn) -> Option<FacadeLevel> {
     let jsonl = match std::env::var("YU_LOG_JSONL") {
         Ok(path) if !path.trim().is_empty() => match JsonlFile::create(path.trim()) {
             Ok(file) => Some(file),
-           
-           
+
             Err(error) => {
                 (console)(
                     FacadeLevel::Warn,
@@ -176,7 +160,7 @@ pub fn init_with(console: ConsoleFn, jsonl: Option<JsonlFile>) -> Option<FacadeL
     let level = level_from_env(std::env::var("YU_LOG").ok().as_deref());
     let logger = FacadeLogger::new(level, jsonl, console);
     log::set_max_level(level.to_log().to_level_filter());
-   
+
     if log::set_boxed_logger(Box::new(logger)).is_err() {
         return None;
     }
@@ -202,7 +186,6 @@ mod tests {
         CONSOLE_HITS.fetch_add(1, Ordering::SeqCst);
     }
 
-   
     macro_rules! test_record {
         ($level:expr, $target:expr, $message:expr) => {
             log::Record::builder()
@@ -222,7 +205,7 @@ mod tests {
         assert_eq!(level_from_env(Some("WARN")), FacadeLevel::Warn);
         assert_eq!(level_from_env(Some("quiet")), FacadeLevel::Warn);
         assert_eq!(level_from_env(Some("nonsense")), FacadeLevel::Warn);
-       
+
         assert_eq!(level_from_env(Some("verbose")), FacadeLevel::Trace);
     }
 
@@ -264,7 +247,10 @@ mod tests {
     fn console_parts_carry_level_target_message() {
         let logger = FacadeLogger::new(FacadeLevel::Warn, None, Arc::new(grab_console));
         let (level, target, message) = logger.console_parts(&test_record!(log::Level::Error, "naga", "bad shader"));
-        assert_eq!((level.as_str(), target.as_str(), message.as_str()), ("error", "naga", "bad shader"));
+        assert_eq!(
+            (level.as_str(), target.as_str(), message.as_str()),
+            ("error", "naga", "bad shader")
+        );
     }
 
     #[test]

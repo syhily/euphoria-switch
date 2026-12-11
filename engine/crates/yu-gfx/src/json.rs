@@ -1,7 +1,7 @@
 use crate::frame::{Clear, CompositorFrame, TextureFilter, Viewport};
 use crate::layer::{
-    BlendMode, EngineValue, ImageFormat, Layer, LayerId, LayerKind, LayerStatus, RectI, SizeU32,
-    StageArg, StageOp, TextureFactorRule, TextureRef, Transform, Transition,
+    BlendMode, EngineValue, ImageFormat, Layer, LayerId, LayerKind, LayerStatus, RectI, SizeU32, StageArg, StageOp,
+    TextureFactorRule, TextureRef, Transform, Transition,
 };
 use crate::op::{CopyRegion, CopySource, CopyTiming, ImageAction, Op, OpStatus};
 use crate::pass::{Pass, PassTarget};
@@ -128,12 +128,11 @@ fn image_format(out: &mut String, f: ImageFormat) {
             ImageFormat::Jpg => 3,
             ImageFormat::Gif => 4,
             ImageFormat::Psb => 5,
-           
+
             ImageFormat::Webp => 6,
-           
-           
+
             ImageFormat::Ydg => 7,
-           
+
             ImageFormat::Jxl => 8,
             ImageFormat::Qoi => 9,
             ImageFormat::Avif => 10,
@@ -198,7 +197,7 @@ fn transform(out: &mut String, t: &Transform) {
     out.push_str(&t.x.to_string());
     out.push_str(",\"y\":");
     out.push_str(&t.y.to_string());
-   
+
     let a = &t.affine;
     out.push_str(",\"affine\":{");
     for (i, (name, value)) in [
@@ -466,8 +465,7 @@ pub fn op(out: &mut String, o: &Op) {
                     wid(out, x);
                     out.push('}');
                 }
-               
-               
+
                 CopySource::Screen(x) => {
                     out.push_str("{\"kind\":\"group\",\"id\":");
                     wid(out, x);
@@ -726,8 +724,7 @@ fn text_frame_extras(out: &mut String, f: &crate::frame::CompositorFrame) {
                 Some(v) => out.push_str(&v.to_string()),
                 None => out.push_str("null"),
             }
-           
-           
+
             if let Some(img) = &d.image {
                 out.push_str(",\"image\":{\"asset\":");
                 esc_bytes(out, &img.asset);
@@ -764,7 +761,7 @@ fn diagnostics(out: &mut String, ds: &[crate::error::FrameDiag]) {
         esc_str(out, &d.detail);
         out.push_str(",\"count\":");
         out.push_str(&d.count.to_string());
-       
+
         if !d.at.is_empty() {
             out.push_str(",\"at\":[");
             for (j, at) in d.at.iter().enumerate() {
@@ -874,8 +871,7 @@ pub fn to_json(f: &CompositorFrame) -> String {
         text(&mut out, t);
     }
     out.push(']');
-   
-   
+
     text_frame_extras(&mut out, f);
     out.push_str(",\"diagnostics\":");
     diagnostics(&mut out, &f.diagnostics);
@@ -903,8 +899,7 @@ pub fn to_display_json(f: &CompositorFrame) -> String {
         text(&mut out, t);
     }
     out.push(']');
-   
-   
+
     text_frame_extras(&mut out, f);
     out.push_str(",\"diagnostics\":");
     diagnostics(&mut out, &f.diagnostics);
@@ -1115,7 +1110,7 @@ mod tests {
         assert_eq!(fmt_f64(0.0), "0.0");
         assert_eq!(fmt_f64(-0.0), "-0.0");
         assert_eq!(fmt_f64(1.5), "1.5");
-       
+
         assert_eq!(fmt_f64(f64::NAN), "null");
         assert_eq!(fmt_f64(f64::INFINITY), "null");
         assert_eq!(fmt_f64(f64::NEG_INFINITY), "null");

@@ -95,11 +95,7 @@ pub fn event_line(ev: &VmEvent) -> String {
     match ev {
         VmEvent::FrameStart { .. } | VmEvent::FrameEnd { .. } => {}
         VmEvent::Command {
-            script,
-            pc,
-            name,
-            args,
-            ..
+            script, pc, name, args, ..
         } => {
             o.push_str(",\"script\":");
             o.push_str(&script.to_string());
@@ -153,10 +149,7 @@ pub fn event_line(ev: &VmEvent) -> String {
             esc_str(&mut o, id);
         }
         VmEvent::Wait {
-            task,
-            frames,
-            time_ms,
-            ..
+            task, frames, time_ms, ..
         } => {
             o.push_str(",\"task\":");
             esc_str(&mut o, task);
@@ -173,8 +166,7 @@ pub fn event_line(ev: &VmEvent) -> String {
         }
         VmEvent::Text { id, bytes, .. } => {
             o.push_str(",\"id\":");
-           
-           
+
             esc_bytes(&mut o, id);
             o.push_str(",\"bytes\":");
             esc_bytes(&mut o, bytes);

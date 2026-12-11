@@ -23,7 +23,7 @@ yu-log = { path = "../yu-log" }
 yu-vfs = { path = "../yu-vfs" }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }
-wgpu = { version = "27.0.1", optional = true }
+wgpu = { version = "31", optional = true }
 raw-window-handle = { version = "0.6", optional = true }
 
 # PNG 解码在 **Android 上**走官方 libpng(C 库)。`libpng-sys` 的 build.rs 在

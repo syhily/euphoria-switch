@@ -4,10 +4,8 @@ use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
 pub trait LogSink {
-   
     fn emit(&mut self, diag: &Diag) -> io::Result<()>;
 
-   
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
@@ -28,7 +26,6 @@ impl<W: Write> JsonlSink<W> {
 }
 
 impl JsonlSink<BufWriter<File>> {
-   
     pub fn create(path: impl AsRef<Path>) -> io::Result<Self> {
         let file = File::create(path)?;
         Ok(Self::new(BufWriter::new(file)))
@@ -64,7 +61,6 @@ impl MemorySink {
         std::mem::take(&mut self.records)
     }
 
-   
     pub fn clear(&mut self) {
         self.records.clear();
     }

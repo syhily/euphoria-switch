@@ -85,9 +85,7 @@ impl SystemSave {
         let mut copied = false;
         for entry in entries.flatten() {
             let path = entry.path();
-            if !entry.file_type().is_ok_and(|kind| kind.is_file())
-                || path.extension().is_none_or(|ext| ext != "sd")
-            {
+            if !entry.file_type().is_ok_and(|kind| kind.is_file()) || path.extension().is_none_or(|ext| ext != "sd") {
                 continue;
             }
             let destination = Path::new(SWITCH_SAVE_ROOT).join(entry.file_name());
@@ -148,11 +146,7 @@ pub fn create_engine_with_gpu(
         },
         gpu_backend: yu_render::wgpu::GpuBackend::Gl,
         gpu_context,
-        font_bytes: vec![
-            FONT_MISANS.to_vec(),
-            FONT_OPPOSANS.to_vec(),
-            FONT_OPPOSERIF.to_vec(),
-        ],
+        font_bytes: vec![FONT_MISANS.to_vec(), FONT_OPPOSANS.to_vec(), FONT_OPPOSERIF.to_vec()],
         font: FontChoice::HostFont(0),
         font_lock: false,
         warm_text: true,
@@ -190,14 +184,9 @@ pub fn run() -> Result<(), String> {
     let mut display = sdl::Display::new(1024, 768)?;
     let context = gpu::context()?;
     let mut presenter = gpu::GpuPresenter::new(&context)?;
-   
-   
-   
-   
+
     let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
-        .map(|text| {
-            matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes")
-        })
+        .map(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
         .unwrap_or(false);
     let engine_result = create_engine_with_gpu(
         Path::new(data_root),
@@ -209,11 +198,7 @@ pub fn run() -> Result<(), String> {
     if true_names {
         log::info!(target: "yu-host-switch", "true_names: on (replay shows true names)");
     }
-   
-   
-   
-   
-   
+
     if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/pump_cap.txt") {
         if let Ok(cap) = text.trim().parse::<usize>() {
             if cap > 0 {
@@ -221,11 +206,7 @@ pub fn run() -> Result<(), String> {
             }
         }
     }
-   
-   
-   
-   
-   
+
     let mut frame_budget_ms: Option<u64> = Some(12);
     if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/frame_budget_ms.txt") {
         if let Ok(value) = text.trim().parse::<u64>() {

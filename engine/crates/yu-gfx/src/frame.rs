@@ -20,17 +20,11 @@ impl Viewport {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Clear {
-   
     pub rgba: [u8; 4],
     pub source: ClearSource,
 }
 
 impl Clear {
-   
-   
-   
-   
-   
     pub const fn default_black() -> Self {
         Self {
             rgba: [0, 0, 0, 255],
@@ -48,15 +42,13 @@ impl Clear {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClearSource {
-   
     EngineDefaultBlack,
-   
+
     Explicit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorSpace {
-   
     GammaEncodedSrgb8,
 }
 
@@ -125,9 +117,8 @@ impl MipFilter {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FilterSource {
-   
     EngineSettings,
-   
+
     Placeholder,
 }
 
@@ -149,7 +140,6 @@ pub struct TextureFilter {
 }
 
 impl TextureFilter {
-   
     pub const fn engine_settings(mag: FilterMode, min: FilterMode, mip: MipFilter) -> Self {
         Self {
             mag,
@@ -159,8 +149,6 @@ impl TextureFilter {
         }
     }
 
-   
-   
     pub const fn unknown() -> Self {
         Self {
             mag: FilterMode::Point,
@@ -173,58 +161,36 @@ impl TextureFilter {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowState {
-   
     pub number: u8,
-   
-   
+
     pub layer_set: Option<LayerId>,
-   
+
     pub visible: bool,
-   
+
     pub alpha: i16,
     pub x: i64,
     pub y: i64,
-   
+
     pub size: Option<SizeU32>,
-   
+
     pub z: i64,
-   
-   
-   
+
     pub outer_size: Option<SizeU32>,
-   
-   
+
     pub display_no: i64,
-   
+
     pub fullscreen: i64,
-   
+
     pub fullscreen_button: i64,
-   
-   
-   
+
     pub minimized: bool,
-   
-   
-   
-   
+
     pub close_mode: i64,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub max_mode: i64,
-   
-   
-   
+
     pub min_mode: i64,
-   
-   
+
     pub caption: i64,
 }
 
@@ -254,65 +220,36 @@ impl WindowState {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompositorFrame {
-   
     pub frame: u64,
     pub viewport: Viewport,
-   
-   
-   
-   
-   
-   
+
     pub dx_mode: u32,
     pub clear: Clear,
     pub color_space: ColorSpace,
     pub filter: TextureFilter,
-   
+
     pub image_probe_order: Vec<ImageFormat>,
-   
+
     pub windows: Vec<WindowState>,
-   
-   
-   
-   
+
     pub layers: Vec<Arc<Layer>>,
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub active_layers: Option<Vec<Arc<Layer>>>,
-   
+
     pub passes: Vec<Pass>,
-   
-   
+
     pub image_prefixes: BTreeMap<LayerId, u64>,
-   
+
     pub text: Vec<TextRun>,
-   
+
     pub text_layout: Option<TextLayoutFrame>,
-   
-   
-   
+
     pub text_draws: std::sync::Arc<[TextDraw]>,
-   
-   
-   
-   
+
     pub text_revisions: BTreeMap<LayerId, u64>,
-   
+
     pub diagnostics: Vec<FrameDiag>,
-   
-   
-   
-   
-   
-   
-   
+
     pub screen_snapshots: BTreeMap<crate::layer::CopyId, std::sync::Arc<ScreenSnapshot>>,
 }
 
@@ -339,29 +276,22 @@ impl CompositorFrame {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSnapshot {
-   
     pub layers: Vec<Arc<Layer>>,
-   
+
     pub passes: Vec<Pass>,
-   
+
     pub text_draws: std::sync::Arc<[TextDraw]>,
-   
+
     pub text_revisions: BTreeMap<LayerId, u64>,
-   
+
     pub text_layout: Option<TextLayoutFrame>,
-   
-   
+
     pub snapshot_textures: std::collections::BTreeSet<crate::layer::CopyId>,
-   
+
     pub layer_ids: std::collections::BTreeSet<LayerId>,
-   
+
     pub contract_key: u64,
-   
-   
-   
-   
-   
-   
+
     pub frame: u64,
 }
 
@@ -421,7 +351,6 @@ pub fn probe_order_from_codes_v500(codes: &[u8; 8]) -> Vec<ImageFormat> {
 mod tests {
     use super::*;
 
-   
     #[test]
     fn v500_probe_order_maps_code_five_to_ydg() {
         let order = probe_order_from_codes_v500(&[5, 1, 2, 6, 7, 8, 9, 3]);
@@ -431,10 +360,7 @@ mod tests {
         assert_eq!(order[3], ImageFormat::Webp);
         assert_eq!(order[7], ImageFormat::Jpg);
         let legacy = probe_order_from_codes(&[1, 2, 5, 0, 0, 0, 0, 0]);
-        assert_eq!(
-            legacy,
-            vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]
-        );
+        assert_eq!(legacy, vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]);
     }
 
     #[test]
@@ -447,7 +373,6 @@ mod tests {
         assert!(!first.same_output(&next));
     }
 
-   
     #[test]
     fn image_format_tables_match_shared_extension_table() {
         for code in 1..=9u8 {

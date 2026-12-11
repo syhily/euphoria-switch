@@ -25,16 +25,14 @@ const CONTENT_MARKERS: &[&str] = &[
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackSet {
-   
     pub base: Vec<PathBuf>,
-   
+
     pub updates: Vec<PathBuf>,
-   
+
     pub skipped: Vec<PathBuf>,
 }
 
 impl PackSet {
-   
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.base.is_empty() && self.updates.is_empty()
@@ -43,9 +41,8 @@ impl PackSet {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DataEntry {
-   
     Packed(PackSet),
-   
+
     Loose(PathBuf),
 }
 
@@ -58,7 +55,6 @@ impl DataEntry {
         }
     }
 
-   
     #[must_use]
     pub fn path(&self) -> &Path {
         match self {
@@ -74,10 +70,9 @@ impl DataEntry {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SourceOrder {
-   
     #[default]
     LooseFirst,
-   
+
     PackFirst,
 }
 
@@ -95,31 +90,19 @@ impl SourceOrder {
 pub struct Project {
     root: PathBuf,
     aux_root: PathBuf,
-   
+
     data_root: PathBuf,
-   
+
     packs: PackSet,
-   
+
     loose: Option<PathBuf>,
-   
-   
-   
-   
-   
-   
+
     resources: Option<PathBuf>,
-   
+
     source_order: SourceOrder,
-   
-   
-   
-   
-   
+
     checksum_policy: ChecksumPolicy,
-   
-   
-   
-   
+
     overlay: yu_vfs::SharedMem,
 }
 
@@ -128,16 +111,15 @@ pub struct DatasetInfo {
     pub kind: &'static str,
     pub path: PathBuf,
     pub bytes: u64,
-   
+
     pub packs: usize,
-   
+
     pub updates: usize,
-   
+
     pub skipped: usize,
 }
 
 impl DatasetInfo {
-   
     pub fn summary(&self) -> String {
         format!(
             "{}:{} ({} bytes, packs={} updates={} skipped={})",
@@ -164,13 +146,11 @@ impl DatasetInfo {
 }
 
 impl Project {
-   
     pub fn discover(root: &Path, data_override: Option<&Path>) -> Result<Self, Failure> {
         let overlay = yu_vfs::SharedMem::new(CODEC);
 
         if let Some(data) = data_override {
             if data.is_file() {
-               
                 let dir = parent_dir(data);
                 return Self::assemble(root, &dir, false, Some(data), overlay);
             }
@@ -197,21 +177,11 @@ impl Project {
             ));
         }
 
-       
         let dev = root.join("data");
-        let data_root = if dev.is_dir() {
-            dev
-        } else {
-            root.to_path_buf()
-        };
+        let data_root = if dev.is_dir() { dev } else { root.to_path_buf() };
         Self::assemble(root, &data_root, true, None, overlay)
     }
 
-   
-   
-   
-   
-   
     fn assemble(
         root: &Path,
         data_root: &Path,
@@ -236,7 +206,7 @@ impl Project {
                 .map(|e| e.path())
                 .filter(|p| p.is_file() && is_ypf_name(p))
                 .collect();
-           
+
             files.sort();
             for path in files {
                 let identity = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
@@ -256,8 +226,6 @@ impl Project {
 
         packs.base.sort();
         if let Some(preferred) = preferred {
-           
-           
             if !has_ypf_magic(preferred) {
                 return Err(Failure::new(
                     EXIT_MISSING,
@@ -287,7 +255,7 @@ impl Project {
 
         Ok(Self {
             root: root.to_path_buf(),
-           
+
             aux_root: if root.is_dir() {
                 root.to_path_buf()
             } else {
@@ -298,19 +266,16 @@ impl Project {
             loose,
             resources,
             source_order: SourceOrder::default(),
-           
-           
+
             checksum_policy: ChecksumPolicy::Strict,
             overlay,
         })
     }
 
-   
     pub fn checksum_policy(&self) -> ChecksumPolicy {
         self.checksum_policy
     }
 
-   
     pub fn set_checksum_policy(&mut self, policy: ChecksumPolicy) {
         self.checksum_policy = policy;
     }
@@ -319,10 +284,6 @@ impl Project {
         &self.root
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn ysc_version(&self) -> Option<u32> {
         let source = self.open_source().ok()?;
@@ -331,76 +292,49 @@ impl Project {
         if bytes.len() < 8 || &bytes[..4] != b"YSCM" {
             return None;
         }
-        Some(u32::from_le_bytes([
-            bytes[4], bytes[5], bytes[6], bytes[7],
-        ]))
+        Some(u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
     }
 
     pub fn aux_root(&self) -> &Path {
         &self.aux_root
     }
 
-   
     pub fn data_root(&self) -> &Path {
         &self.data_root
     }
 
-   
     pub fn packs(&self) -> &PackSet {
         &self.packs
     }
 
-   
     pub fn loose(&self) -> Option<&Path> {
         self.loose.as_deref()
     }
 
-   
     pub fn resources(&self) -> Option<&Path> {
         self.resources.as_deref()
     }
 
-   
     pub fn entry(&self) -> DataEntry {
         if self.packs.is_empty() {
-            DataEntry::Loose(
-                self.loose
-                    .clone()
-                    .unwrap_or_else(|| self.data_root.clone()),
-            )
+            DataEntry::Loose(self.loose.clone().unwrap_or_else(|| self.data_root.clone()))
         } else {
             DataEntry::Packed(self.packs.clone())
         }
     }
 
-   
-   
-   
-   
-   
-   
     pub fn update_packs(&self) -> Vec<PathBuf> {
         self.packs.updates.clone()
     }
 
-   
     pub fn source_order(&self) -> SourceOrder {
         self.source_order
     }
 
-   
     pub fn set_source_order(&mut self, order: SourceOrder) {
         self.source_order = order;
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     fn push_sources(&self, mount: &mut Mount) -> Result<(), Failure> {
         match self.source_order {
             SourceOrder::LooseFirst => {
@@ -413,7 +347,7 @@ impl Project {
             }
         }
         self.push_resources(mount)?;
-       
+
         mount.push(Box::new(self.overlay.clone()));
         Ok(())
     }
@@ -448,26 +382,22 @@ impl Project {
         Ok(())
     }
 
-   
     pub fn open_source(&self) -> Result<Box<dyn DataSource>, Failure> {
         let mut mount = Mount::new(CODEC);
         self.push_sources(&mut mount)?;
         Ok(Box::new(mount))
     }
 
-   
     pub fn overlay(&self) -> &yu_vfs::SharedMem {
         &self.overlay
     }
 
-   
     pub fn open_aux(&self) -> Result<Box<dyn DataSource>, Failure> {
-        Ok(Box::new(DirSource::open(&self.aux_root, CODEC).map_err(
-            |d| Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display())),
-        )?))
+        Ok(Box::new(DirSource::open(&self.aux_root, CODEC).map_err(|d| {
+            Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display()))
+        })?))
     }
 
-   
     pub fn mount(&self) -> Result<Mount, Failure> {
         let mut mount = Mount::new(CODEC);
         self.push_sources(&mut mount)?;
@@ -475,11 +405,7 @@ impl Project {
     }
 
     pub fn describe(&self) -> DatasetInfo {
-        let kind = if self.packs.is_empty() {
-            "loose"
-        } else {
-            "packed"
-        };
+        let kind = if self.packs.is_empty() { "loose" } else { "packed" };
         let path = self
             .packs
             .base
@@ -507,9 +433,7 @@ impl Project {
 }
 
 fn parent_dir(path: &Path) -> PathBuf {
-    path.parent()
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
+    path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
 }
 
 fn scan_dirs(roots: &[&Path]) -> Vec<PathBuf> {
@@ -525,8 +449,7 @@ fn scan_dirs(roots: &[&Path]) -> Vec<PathBuf> {
 }
 
 fn is_ypf_name(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
 }
 
 fn update_number(path: &Path) -> Option<u32> {
@@ -548,10 +471,7 @@ fn has_ypf_magic(path: &Path) -> bool {
 }
 
 fn looks_like_data_root(dir: &Path) -> bool {
-    dir.is_dir()
-        && CONTENT_MARKERS
-            .iter()
-            .any(|marker| dir.join(marker).is_dir())
+    dir.is_dir() && CONTENT_MARKERS.iter().any(|marker| dir.join(marker).is_dir())
 }
 
 fn open_ypf(path: &Path, checksum_policy: ChecksumPolicy) -> Result<YpfSource, Failure> {
@@ -585,31 +505,22 @@ mod tests {
     };
 
     fn temp_root(tag: &str) -> PathBuf {
-       
-       
-       
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let dir = base.join(format!("yu-cli-{tag}-{}-{unique}", std::process::id()));
-        std::fs::create_dir_all(&dir)
-            .unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
+        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
         dir
     }
 
-   
     fn write_pack(path: &Path, entries: &[(&[u8], &[u8])]) {
         write_pack_ex(path, entries, false);
     }
 
-   
-   
     fn write_pack_ex(path: &Path, entries: &[(&[u8], &[u8])], stale_hash: bool) {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).unwrap();
@@ -634,7 +545,6 @@ mod tests {
             index.extend_from_slice(&0u32.to_le_bytes());
 
             index.extend_from_slice(&0u32.to_le_bytes());
-
         }
         let data_start = 0x20 + index.len();
         let mut data = Vec::new();
@@ -644,11 +554,7 @@ mod tests {
             index[meta + 2..meta + 6].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
             index[meta + 6..meta + 10].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
             index[meta + 10..meta + 14].copy_from_slice(&(offset as u32).to_le_bytes());
-            let hash = if stale_hash {
-                0
-            } else {
-                murmur2(bytes, 0)
-            };
+            let hash = if stale_hash { 0 } else { murmur2(bytes, 0) };
             index[meta + 18..meta + 22].copy_from_slice(&hash.to_le_bytes());
             data.extend_from_slice(bytes);
             offset += bytes.len() as u64;
@@ -676,7 +582,7 @@ mod tests {
         write_pack(&root.join("data.ypf"), &[(b"a.txt".as_slice(), b"base")]);
         write_pack(&root.join("update3.ypf"), &[(b"a.txt", b"u3")]);
         write_pack(&root.join("update1.ypf"), &[(b"a.txt", b"u1")]);
-       
+
         write_pack(&root.join("update10.ypf"), &[(b"b.txt", b"u10")]);
         let project = Project::discover(&root, None).unwrap();
         let names: Vec<String> = project
@@ -709,12 +615,10 @@ mod tests {
         let project = Project::discover(&root, None).unwrap();
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"a.txt"), b"base");
-       
+
         assert_eq!(lookup(source.as_ref(), b"shared.txt"), b"u2");
         assert_eq!(lookup(source.as_ref(), b"only1.txt"), b"one");
-        let diag = source
-            .open(&LookupKey::new(b"nope.txt", CODEC).unwrap())
-            .unwrap_err();
+        let diag = source.open(&LookupKey::new(b"nope.txt", CODEC).unwrap()).unwrap_err();
         assert_eq!(diag.code, vfs::MISSING);
         std::fs::remove_dir_all(&root).ok();
     }
@@ -739,7 +643,6 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
     #[test]
     fn resources_overlay_overrides_pack_content() {
         let root = temp_root("resources-overlay");
@@ -751,13 +654,11 @@ mod tests {
             ],
         );
 
-       
         let project = Project::discover(&root, None).unwrap();
         assert!(project.resources().is_none());
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"cgsys/title/logo.png"), b"pack");
 
-       
         std::fs::create_dir_all(root.join("resources/cgsys/title")).unwrap();
         std::fs::write(root.join("resources/cgsys/title/logo.png"), b"patch").unwrap();
         let project = Project::discover(&root, None).unwrap();
@@ -769,7 +670,6 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
     #[test]
     fn resources_overlay_sits_above_loose() {
         let root = temp_root("resources-vs-loose");
@@ -786,26 +686,18 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
     #[test]
     fn project_checksum_policy_flows_into_open_source() {
         let root = temp_root("checksum-policy");
-        write_pack_ex(
-            &root.join("data.ypf"),
-            &[(b"a.txt".as_slice(), b"patched")],
-            true,
-        );
+        write_pack_ex(&root.join("data.ypf"), &[(b"a.txt".as_slice(), b"patched")], true);
 
         let mut project = Project::discover(&root, None).unwrap();
-       
+
         assert_eq!(project.checksum_policy(), ChecksumPolicy::Strict);
         let source = project.open_source().unwrap();
-        let diag = source
-            .open(&LookupKey::new(b"a.txt", CODEC).unwrap())
-            .unwrap_err();
+        let diag = source.open(&LookupKey::new(b"a.txt", CODEC).unwrap()).unwrap_err();
         assert_eq!(diag.code, vfs::YPF_CHECKSUM);
 
-       
         project.set_checksum_policy(ChecksumPolicy::Loose);
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"a.txt"), b"patched");
@@ -849,7 +741,7 @@ mod tests {
 
         let project = Project::discover(&root, None).unwrap();
         let mount = project.mount().unwrap();
-       
+
         assert_eq!(mount.open_path(b"shared.txt").unwrap(), b"loose");
         assert_eq!(mount.open_path(b"a.txt").unwrap(), b"base");
         assert_eq!(mount.open_path(b"only1.txt").unwrap(), b"one");
@@ -857,15 +749,13 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
-   
     #[test]
     fn pac_directory_multipack_is_discovered_and_non_ypf_is_skipped() {
         let root = temp_root("pac-multi");
         write_pack(&root.join("pac/bn.ypf"), &[(b"ysbin/a.ybn", b"script")]);
         write_pack(&root.join("pac/cg.ypf"), &[(b"cg/b.png", b"png")]);
         write_pack(&root.join("pac/update1.ypf"), &[(b"cg/b.png", b"png-u1")]);
-       
+
         std::fs::write(root.join("pac/ed01.ypf"), [0x00, 0x00, 0x01, 0xBA, 0x21]).unwrap();
 
         let project = Project::discover(&root, None).unwrap();
@@ -875,13 +765,17 @@ mod tests {
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, vec!["bn.ypf", "cg.ypf"], "base packs sort deterministically by file name");
+        assert_eq!(
+            names,
+            vec!["bn.ypf", "cg.ypf"],
+            "base packs sort deterministically by file name"
+        );
         assert_eq!(packs.updates.len(), 1);
         assert_eq!(packs.skipped.len(), 1, "ed01.ypf is not a YPF; skipped and counted");
 
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"ysbin/a.ybn"), b"script");
-       
+
         assert_eq!(lookup(source.as_ref(), b"cg/b.png"), b"png-u1");
 
         let info = project.describe();
@@ -890,7 +784,6 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
     #[test]
     fn root_and_pac_packs_are_both_scanned() {
         let root = temp_root("root-pac");
@@ -905,7 +798,6 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
     #[test]
     fn loose_only_project_uses_data_directory() {
         let root = temp_root("loose-only");
@@ -920,7 +812,6 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-   
     #[test]
     fn preferred_pack_overrides_base_and_updates_still_layer() {
         let root = temp_root("preferred");
@@ -933,7 +824,11 @@ mod tests {
             project.describe().path.file_name().unwrap().to_string_lossy(),
             "zzz.ypf"
         );
-        assert_eq!(project.describe().packs, 1, "an override mounts only the named base packs");
+        assert_eq!(
+            project.describe().packs,
+            1,
+            "an override mounts only the named base packs"
+        );
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"x.txt"), b"zzz");
         assert_eq!(lookup(source.as_ref(), b"y.txt"), b"u1");

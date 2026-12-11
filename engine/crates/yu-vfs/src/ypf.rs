@@ -156,12 +156,7 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     let mut h: u32 = seed ^ (data.len() as u32);
     let mut chunks = data.chunks_exact(4);
     for chunk in &mut chunks {
-        let mut k = u32::from_le_bytes([
-            chunk[0] ^ key,
-            chunk[1] ^ key,
-            chunk[2] ^ key,
-            chunk[3] ^ key,
-        ]);
+        let mut k = u32::from_le_bytes([chunk[0] ^ key, chunk[1] ^ key, chunk[2] ^ key, chunk[3] ^ key]);
         k = k.wrapping_mul(M);
         k ^= k >> R;
         k = k.wrapping_mul(M);
@@ -360,9 +355,8 @@ impl HashAlg {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IndexSizeMode {
-   
     AbsoluteDataStart,
-   
+
     RelativeSize,
 }
 
@@ -374,13 +368,12 @@ pub enum EntryWidth {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LenMap {
-   
     V000,
-   
+
     V004,
-   
+
     V010,
-   
+
     V500,
 }
 
@@ -401,7 +394,7 @@ pub struct YpfProfile {
     pub entry_width: EntryWidth,
     pub name_hash: HashAlg,
     pub data_hash: HashAlg,
-   
+
     pub name_key: u8,
     pub len_map: LenMap,
 }
@@ -432,10 +425,7 @@ impl YpfProfile {
 }
 
 fn candidate_profiles() -> Vec<YpfProfile> {
-    let index_modes = [
-        IndexSizeMode::AbsoluteDataStart,
-        IndexSizeMode::RelativeSize,
-    ];
+    let index_modes = [IndexSizeMode::AbsoluteDataStart, IndexSizeMode::RelativeSize];
     let families = [
         (EntryWidth::Meta22, HashAlg::Murmur2, HashAlg::Murmur2),
         (EntryWidth::Meta18, HashAlg::Crc32, HashAlg::Adler32),
@@ -477,21 +467,14 @@ fn index_len_for(mode: IndexSizeMode, dir_or_index: u32, file_len: u64) -> Optio
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YpfDialect {
-   
     HashedLen { index_start: usize, name_key: u8 },
-   
+
     Crc32U32 { index_start: usize, name_key: u8 },
-   
+
     Other { index_start: usize, name_key: u8 },
-   
-   
+
     NulXor { index_start: usize, key: u8 },
-   
-   
-   
-   
-   
-   
+
     Empty,
 }
 
@@ -506,8 +489,6 @@ impl YpfDialect {
         }
     }
 
-   
-   
     pub fn is_verified(self) -> bool {
         matches!(
             self,
@@ -529,42 +510,40 @@ impl YpfDialect {
 pub struct YpfHeader {
     pub version: u32,
     pub entry_count: u32,
-   
+
     pub data_start: u32,
-   
+
     pub reserved: [u8; 16],
     pub file_len: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YpfEntryInfo {
-   
     pub name: Vec<u8>,
-   
+
     pub normalized: LookupKey,
-   
+
     pub name_hash: u32,
-   
+
     pub name_hash_ok: bool,
-   
+
     pub name_hash_alg: HashAlg,
-   
-   
+
     pub file_type: u8,
-   
+
     pub compressed: bool,
     pub uncompressed_size: u32,
-   
+
     pub compressed_size: u32,
-   
+
     pub data_offset: u64,
-   
+
     pub unknown0: u32,
-   
+
     pub payload_hash: u32,
-   
+
     pub data_hash_alg: HashAlg,
-   
+
     pub raw_tail: Vec<u8>,
 }
 
@@ -572,75 +551,61 @@ pub struct YpfEntryInfo {
 pub struct YpfParseStats {
     pub declared_entries: u32,
     pub parsed_entries: usize,
-   
+
     pub index_start: usize,
     pub index_bytes: usize,
     pub consumed_bytes: usize,
     pub closed: bool,
-   
+
     pub name_hash_matches: usize,
-   
+
     pub name_key: u8,
-   
+
     pub profile: YpfProfile,
-   
+
     pub meta_len: usize,
-   
+
     pub type_counts: Vec<(u8, usize)>,
-   
+
     pub compressed_entries: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChecksumPolicy {
-   
     #[default]
     Strict,
-   
+
     Loose,
 }
 
 pub struct YpfSource {
     path: PathBuf,
     codec: Codec,
-   
+
     base_offset: u64,
     header: YpfHeader,
     dialect: YpfDialect,
     profile: YpfProfile,
     stats: YpfParseStats,
     entries: Vec<YpfEntryInfo>,
-   
-   
-   
+
     lookup: HashMap<LookupKey, usize>,
-   
-   
-   
-   
-   
-   
+
     lookup_ci: HashMap<Vec<u8>, Option<usize>>,
     tree: DirTree,
     file: Mutex<File>,
     warnings: Vec<Diag>,
-   
+
     checksum_policy: ChecksumPolicy,
-   
-   
+
     loose_warned: AtomicBool,
 }
 
 impl YpfSource {
-   
-   
-   
-   
     pub fn open(path: impl AsRef<Path>, codec: Codec) -> Result<Self, Diag> {
         Self::open_with_policy(path, codec, ChecksumPolicy::Strict)
     }
 
-   
     pub fn open_with_policy(
         path: impl AsRef<Path>,
         codec: Codec,
@@ -659,8 +624,6 @@ impl YpfSource {
         let base_offset = if magic == YPF_MAGIC {
             0
         } else if magic[..2] == *b"MZ" {
-           
-           
             find_embedded_ypf(&mut file, total_len, &path)?.ok_or_else(|| {
                 Diag::fatal(code::vfs::YPF_BAD_MAGIC, Boundary::Data)
                     .at_data(path_bytes(&path), 0)
@@ -669,9 +632,7 @@ impl YpfSource {
         } else {
             return Err(Diag::fatal(code::vfs::YPF_BAD_MAGIC, Boundary::Data)
                 .at_data(path_bytes(&path), 0)
-                .with_detail(format!(
-                    "expected YPF\\0 or MZ/YSER-embedded pack, found {magic:02x?}"
-                )));
+                .with_detail(format!("expected YPF\\0 or MZ/YSER-embedded pack, found {magic:02x?}")));
         };
         let file_len = total_len - base_offset;
 
@@ -691,19 +652,12 @@ impl YpfSource {
 
         let version = u32::from_le_bytes(head[4..8].try_into().unwrap());
         let entry_count = u32::from_le_bytes(head[8..12].try_into().unwrap());
-       
-       
+
         let dir_or_index = u32::from_le_bytes(head[12..16].try_into().unwrap());
         let reserved: [u8; 16] = head[0x10..0x20].try_into().unwrap();
 
-       
         let _ = VERIFIED_MAX_VERSION;
         if entry_count == 0 {
-           
-           
-           
-           
-           
             let profile = candidate_profiles()[0];
             return Ok(Self {
                 path,
@@ -742,13 +696,11 @@ impl YpfSource {
                 loose_warned: AtomicBool::new(false),
             });
         }
-       
+
         if entry_count as usize > MAX_ENTRY_COUNT {
             return Err(Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
                 .at_data(path_bytes(&path), 8)
-                .with_detail(format!(
-                    "entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}"
-                )));
+                .with_detail(format!("entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}")));
         }
 
         let profiles = candidate_profiles();
@@ -775,15 +727,8 @@ impl YpfSource {
                 .with_detail(format!("cannot read index block: {e}"))
         })?;
 
-        let (dialect, profile, data_start, mut entries, stats, warnings) = select_layout(
-            &block,
-            &profiles,
-            entry_count,
-            dir_or_index,
-            file_len,
-            codec,
-            &path,
-        )?;
+        let (dialect, profile, data_start, mut entries, stats, warnings) =
+            select_layout(&block, &profiles, entry_count, dir_or_index, file_len, codec, &path)?;
 
         let mut lookup = HashMap::new();
         let mut tree = DirTree::new();
@@ -791,11 +736,8 @@ impl YpfSource {
             if info.normalized.is_root() && !info.name.is_empty() {
                 info.normalized = LookupKey::new(&info.name, codec)?;
             }
-           
-           
+
             if lookup.insert(info.normalized.clone(), idx).is_some() {
-               
-               
                 return Err(Diag::fatal(code::vfs::YPF_DUPLICATE_NAME, Boundary::Data)
                     .at_data(info.normalized.as_bytes().to_vec(), 0)
                     .with_detail(format!(
@@ -804,8 +746,7 @@ impl YpfSource {
             }
             tree.insert_file(&info.normalized, info.uncompressed_size as u64)?;
         }
-       
-       
+
         let mut lookup_ci: HashMap<Vec<u8>, Option<usize>> = HashMap::new();
         for (idx, info) in entries.iter().enumerate() {
             let key = info.normalized.as_bytes().to_ascii_lowercase();
@@ -846,7 +787,6 @@ impl YpfSource {
         &self.header
     }
 
-   
     fn entry_index(&self, path: &LookupKey) -> Option<usize> {
         self.lookup.get(path).copied().or_else(|| {
             self.lookup_ci
@@ -856,7 +796,6 @@ impl YpfSource {
         })
     }
 
-   
     pub fn base_offset(&self) -> u64 {
         self.base_offset
     }
@@ -865,7 +804,6 @@ impl YpfSource {
         self.dialect
     }
 
-   
     pub fn profile(&self) -> YpfProfile {
         self.profile
     }
@@ -878,7 +816,6 @@ impl YpfSource {
         &self.entries
     }
 
-   
     pub fn warnings(&self) -> &[Diag] {
         &self.warnings
     }
@@ -891,7 +828,6 @@ impl YpfSource {
         &self.path
     }
 
-   
     fn read_stored(&self, entry: &YpfEntryInfo) -> Result<Vec<u8>, Diag> {
         let mut file = self.file.lock().map_err(|_| {
             Diag::fatal(code::vfs::IO, Boundary::Data)
@@ -912,31 +848,22 @@ impl YpfSource {
         Ok(raw)
     }
 
-   
-   
-   
-   
-   
     fn verify_payload_hash(&self, entry: &YpfEntryInfo, stored: &[u8]) -> Result<(), Diag> {
         let actual = entry.data_hash_alg.hash(stored);
         if actual == entry.payload_hash {
             return Ok(());
         }
-       
-       
-       
+
         let xxh = HashAlg::Xxh32.hash(stored);
         if entry.data_hash_alg != HashAlg::Xxh32 && xxh == entry.payload_hash {
             return Ok(());
         }
-       
+
         if let Some(unscrambled) = wz_unscramble(stored) {
             if entry.data_hash_alg.hash(&unscrambled) == entry.payload_hash {
                 return Ok(());
             }
-            if entry.data_hash_alg != HashAlg::Xxh32
-                && HashAlg::Xxh32.hash(&unscrambled) == entry.payload_hash
-            {
+            if entry.data_hash_alg != HashAlg::Xxh32 && HashAlg::Xxh32.hash(&unscrambled) == entry.payload_hash {
                 return Ok(());
             }
         }
@@ -946,10 +873,6 @@ impl YpfSource {
             entry.payload_hash
         );
         if self.checksum_policy == ChecksumPolicy::Loose {
-           
-           
-           
-           
             let name = String::from_utf8_lossy(&entry.name);
             if !self.loose_warned.swap(true, Ordering::Relaxed) {
                 log::warn!(
@@ -975,12 +898,9 @@ impl YpfSource {
         }
         Err(Diag::unimplemented(code::vfs::YPF_CHECKSUM, Boundary::Data)
             .at_data(entry.name.clone(), entry.data_offset)
-            .with_detail(format!(
-                "{hashes}; engine multi-segment fallback is unimplemented"
-            )))
+            .with_detail(format!("{hashes}; engine multi-segment fallback is unimplemented")))
     }
 
-   
     pub fn checksum_policy(&self) -> ChecksumPolicy {
         self.checksum_policy
     }
@@ -1002,16 +922,6 @@ impl std::fmt::Debug for YpfSource {
 }
 
 impl DataSource for YpfSource {
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
         let Some(idx) = self.entry_index(path) else {
             return Err(missing(path, self.source_name()));
@@ -1058,12 +968,7 @@ impl DataSource for YpfSource {
         self.verify_payload_hash(entry, &raw)?;
 
         if entry.compressed {
-            decompress_payload(
-                &raw,
-                entry.uncompressed_size,
-                path.as_bytes(),
-                entry.data_offset,
-            )
+            decompress_payload(&raw, entry.uncompressed_size, path.as_bytes(), entry.data_offset)
         } else {
             if entry.compressed_size != entry.uncompressed_size {
                 return Err(Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
@@ -1092,9 +997,8 @@ impl DataSource for YpfSource {
 
 #[derive(Clone, Debug)]
 struct RawEntry {
-   
     name_enc: Vec<u8>,
-   
+
     name: Vec<u8>,
     name_hash: u32,
     name_hash_ok: bool,
@@ -1102,7 +1006,7 @@ struct RawEntry {
     compressed: bool,
     uncompressed_size: u32,
     compressed_size: u32,
-   
+
     data_offset: u64,
     unknown0: u32,
     payload_hash: u32,
@@ -1111,7 +1015,7 @@ struct RawEntry {
 #[derive(Debug)]
 struct Candidate {
     profile: YpfProfile,
-   
+
     index_len: usize,
     entries: Vec<RawEntry>,
     consumed: usize,
@@ -1120,9 +1024,9 @@ struct Candidate {
     name_key: u8,
     type_counts: Vec<(u8, usize)>,
     compressed_entries: usize,
-   
+
     bad_compression: Option<(usize, u8)>,
-   
+
     reject: Option<(usize, String)>,
 }
 
@@ -1131,7 +1035,6 @@ impl Candidate {
         self.closed && self.reject.is_none() && self.bad_compression.is_none()
     }
 
-   
     fn full(&self) -> bool {
         self.usable() && self.name_hash_matches == self.entries.len()
     }
@@ -1152,26 +1055,14 @@ fn summarize_failures(failures: &[String]) -> String {
     if failures.is_empty() {
         return "no candidate index length fit".to_string();
     }
-    let mut out = failures
-        .iter()
-        .take(4)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(" | ");
+    let mut out = failures.iter().take(4).cloned().collect::<Vec<_>>().join(" | ");
     if failures.len() > 4 {
         out.push_str(&format!(" | … {} more", failures.len() - 4));
     }
     out
 }
 
-type LayoutOutcome = (
-    YpfDialect,
-    YpfProfile,
-    u32,
-    Vec<YpfEntryInfo>,
-    YpfParseStats,
-    Vec<Diag>,
-);
+type LayoutOutcome = (YpfDialect, YpfProfile, u32, Vec<YpfEntryInfo>, YpfParseStats, Vec<Diag>);
 
 fn select_layout(
     block: &[u8],
@@ -1207,22 +1098,12 @@ fn select_layout(
             continue;
         }
         let data_start = (HEADER_LEN + index_len) as u32;
-        let candidate = parse_index(
-            &block[..index_len],
-            entry_count,
-            data_start,
-            file_len,
-            profile,
-        );
+        let candidate = parse_index(&block[..index_len], entry_count, data_start, file_len, profile);
         if candidate.full() {
             best = Some(candidate);
             break;
         }
-        failures.push(format!(
-            "{}: {}",
-            profile.describe(),
-            candidate.reject_detail()
-        ));
+        failures.push(format!("{}: {}", profile.describe(), candidate.reject_detail()));
         let better = match &best {
             None => true,
             Some(current) => {
@@ -1238,14 +1119,12 @@ fn select_layout(
     }
 
     let Some(candidate) = best else {
-        return Err(
-            Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
-                .at_data(path_bytes(path), INDEX_START as u64)
-                .with_detail(format!(
-                    "no YPF profile validated; tried: {}",
-                    summarize_failures(&failures)
-                )),
-        );
+        return Err(Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
+            .at_data(path_bytes(path), INDEX_START as u64)
+            .with_detail(format!(
+                "no YPF profile validated; tried: {}",
+                summarize_failures(&failures)
+            )));
     };
 
     if !candidate.full() {
@@ -1254,8 +1133,7 @@ fn select_layout(
             .as_ref()
             .map(|(at, _)| *at)
             .unwrap_or(candidate.consumed);
-       
-       
+
         if candidate.name_hash_matches > 0 {
             if let Some((i, value)) = candidate.bad_compression {
                 return Err(Diag::unimplemented(
@@ -1273,21 +1151,16 @@ fn select_layout(
                 .with_detail(format!("{}: {reason}", candidate.profile.describe())));
         }
         let reason = candidate.reject_detail();
-        return Err(Diag::unimplemented(
-            code::vfs::YPF_UNKNOWN_DIALECT,
-            Boundary::Data,
-        )
-        .at_data(path_bytes(path), (INDEX_START + at) as u64)
-        .with_detail(format!(
-            "no YPF profile validated (best candidate matched {}/{} name hashes): {reason}; tried: {}",
-            candidate.name_hash_matches,
-            candidate.entries.len(),
-            summarize_failures(&failures)
-        )));
+        return Err(Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
+            .at_data(path_bytes(path), (INDEX_START + at) as u64)
+            .with_detail(format!(
+                "no YPF profile validated (best candidate matched {}/{} name hashes): {reason}; tried: {}",
+                candidate.name_hash_matches,
+                candidate.entries.len(),
+                summarize_failures(&failures)
+            )));
     }
 
-   
-   
     let profile = candidate.profile;
     let entry_len = candidate.entries.len();
     let name_key = candidate.name_key;
@@ -1410,8 +1283,7 @@ fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: boo
         let better = match best_score {
             None => true,
             Some(current) => {
-                score > current
-                    || (score == current && best_key != hint && (key == hint || key < best_key))
+                score > current || (score == current && best_key != hint && (key == hint || key < best_key))
             }
         };
         if better {
@@ -1419,26 +1291,19 @@ fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: boo
             best_key = key;
         }
         if score == entries.len() {
-           
             return key;
         }
     }
     best_key
 }
 
-fn parse_index(
-    block: &[u8],
-    entry_count: u32,
-    data_start: u32,
-    file_len: u64,
-    profile: YpfProfile,
-) -> Candidate {
+fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, profile: YpfProfile) -> Candidate {
     let table = profile.len_map.table();
     let meta = profile.meta_len();
     let step_extra = meta + 5;
     let skip = INDEX_START - HEADER_LEN;
     let mut pos = skip;
-   
+
     let capacity = (entry_count as usize).min(block.len() / step_extra + 1);
     let mut entries = Vec::with_capacity(capacity);
     let mut compressed_entries = 0;
@@ -1481,22 +1346,16 @@ fn parse_index(
         let name_enc = block[name_start..name_end].to_vec();
         let file_type = block[name_end];
         let compression = block[name_end + 1];
-        let uncompressed_size =
-            u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
-        let compressed_size =
-            u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
+        let uncompressed_size = u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
+        let compressed_size = u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
         let (data_offset, unknown0, payload_hash) = if profile.offset_u64() {
-           
             let low = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
             let high = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
-            let checksum =
-                u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
+            let checksum = u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
             ((u64::from(high) << 32) | u64::from(low), high, checksum)
         } else {
-           
             let off = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
-            let checksum =
-                u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
+            let checksum = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
             (u64::from(off), 0, checksum)
         };
         pos = meta_end;
@@ -1554,20 +1413,12 @@ fn parse_index(
             }
         }
         if compressed_size == 0 && data_offset != 0 && data_offset < u64::from(data_start) {
-            reject = Some((
-                name_end,
-                format!("entry {i}: empty payload offset {data_offset:#x}"),
-            ));
+            reject = Some((name_end, format!("entry {i}: empty payload offset {data_offset:#x}")));
             break;
         }
     }
 
     if reject.is_none() && pos != block.len() {
-       
-       
-       
-       
-       
         let tail = &block[pos..];
         let zero_padding = entries.len() == entry_count as usize
             && !tail.is_empty()
@@ -1587,20 +1438,13 @@ fn parse_index(
         }
     }
 
-   
-   
-   
     let exhaustive = reject.is_none() && entries.len() == entry_count as usize;
     let mut name_hash_matches = 0usize;
     let mut name_key = profile.name_key;
     if !entries.is_empty() {
         name_key = detect_name_key(&entries, profile.name_hash, profile.name_key, exhaustive);
         for entry in &mut entries {
-           
-           
-           
-            entry.name_hash_ok =
-                profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
+            entry.name_hash_ok = profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
             if entry.name_hash_ok {
                 name_hash_matches += 1;
             }
@@ -1627,21 +1471,12 @@ fn parse_index(
     }
 }
 
-fn decompress_payload(
-    raw: &[u8],
-    expected: u32,
-    origin: &[u8],
-    offset: u64,
-) -> Result<Vec<u8>, Diag> {
+fn decompress_payload(raw: &[u8], expected: u32, origin: &[u8], offset: u64) -> Result<Vec<u8>, Diag> {
     let zlib_error = match zlib_payload(raw, expected) {
         Ok(out) => return Ok(out),
         Err(error) => error,
     };
-   
-   
-   
-   
-   
+
     let raw_zlib_error = if looks_like_zlib_header(raw) {
         match zlib_header_raw_payload(raw, expected) {
             Ok(out) => return Ok(out),
@@ -1771,10 +1606,8 @@ fn find_embedded_ypf(file: &mut File, file_len: u64, path: &Path) -> Result<Opti
     let mut pos = 0u64;
     while pos < file_len {
         let want = ((file_len - pos) as usize).min(CHUNK + 8);
-        file.seek(SeekFrom::Start(pos))
-            .map_err(|e| io_error(path, e))?;
-        file.read_exact(&mut buf[..want])
-            .map_err(|e| io_error(path, e))?;
+        file.seek(SeekFrom::Start(pos)).map_err(|e| io_error(path, e))?;
+        file.read_exact(&mut buf[..want]).map_err(|e| io_error(path, e))?;
 
         let mut start = 0usize;
         while start + 4 <= want {
@@ -1787,8 +1620,7 @@ fn find_embedded_ypf(file: &mut File, file_len: u64, path: &Path) -> Result<Opti
                 if hs > 0 && hs < 0x0100_0000 {
                     let candidate = pos + at as u64 + u64::from(hs);
                     if candidate.checked_add(4).is_some_and(|end| end <= file_len) {
-                        file.seek(SeekFrom::Start(candidate))
-                            .map_err(|e| io_error(path, e))?;
+                        file.seek(SeekFrom::Start(candidate)).map_err(|e| io_error(path, e))?;
                         let mut magic = [0u8; 4];
                         file.read_exact(&mut magic).map_err(|e| io_error(path, e))?;
                         if magic == YPF_MAGIC {
@@ -1868,14 +1700,11 @@ mod tests {
         for map in [LenMap::V000, LenMap::V004, LenMap::V010, LenMap::V500] {
             assert!(profiles.iter().any(|p| p.len_map == map), "{map:?}");
         }
-        assert!(profiles
-            .iter()
-            .any(|p| p.index_size == IndexSizeMode::RelativeSize));
+        assert!(profiles.iter().any(|p| p.index_size == IndexSizeMode::RelativeSize));
     }
 
     #[test]
     fn crc32_matches_v473_pack_values() {
-       
         assert_eq!(crc32(br"bg\dot_sq_4.png"), 0x0077_293d);
         assert_eq!(crc32(br"bg\wipeopen\openwipe23.png"), 0x0226_476e);
         assert_eq!(crc32(br"bg\ef1\bg_kaisou_wh_waku.png"), 0x00ae_2b24);
@@ -1885,25 +1714,20 @@ mod tests {
     fn adler32_matches_reference_values() {
         assert_eq!(adler32(b""), 1);
         assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
-       
-       
     }
 
     #[test]
     fn murmur2_matches_official_pack_values() {
-       
         assert_eq!(murmur2(br"ysbin\yst00034.ybn", 0), 0x0033_ae52);
-       
+
         assert_eq!(murmur2(b"", 0), 0);
         assert_eq!(murmur2(b"hello", 0), 0xe561_29cb);
     }
 
-   
-   
     #[test]
     fn murmur2_xor_matches_bytewise_for_all_keys() {
         let xor = |data: &[u8], key: u8| -> Vec<u8> { data.iter().map(|b| b ^ key).collect() };
-       
+
         let samples: [&[u8]; 6] = [b"", b"a", b"ab", b"abc", b"abcd", br"ysbin\yst00034.ybn"];
         let long: Vec<u8> = (0..257u32).map(|i| (i * 37 + 11) as u8).collect();
         for key in 0u16..=255 {
@@ -1921,7 +1745,7 @@ mod tests {
                 murmur2(&xor(&long, key), 0),
                 "long key {key:#04x}"
             );
-           
+
             assert_eq!(
                 murmur2_xor(&long, key, 0x1234_5678),
                 murmur2(&xor(&long, key), 0x1234_5678),
@@ -1930,7 +1754,6 @@ mod tests {
         }
     }
 
-   
     #[test]
     fn verified_dialect_requires_engine_layout() {
         assert!(YpfDialect::HashedLen {
@@ -1950,7 +1773,6 @@ mod tests {
         .is_verified());
     }
 
-   
     #[test]
     fn data_offset_is_read_as_u64() {
         let name = b"a.bin";
@@ -1975,10 +1797,12 @@ mod tests {
         let candidate = parse_index(&block, 1, 0x20, u32::MAX as u64, MODERN);
         assert_eq!(candidate.entries[0].data_offset, 1u64 << 32);
         assert_eq!(candidate.entries[0].unknown0, 1);
-        assert!(candidate.reject.is_some(), "a 1<<32 offset must be out of bounds in a small file");
+        assert!(
+            candidate.reject.is_some(),
+            "a 1<<32 offset must be out of bounds in a small file"
+        );
     }
 
-   
     #[test]
     fn legacy_meta18_crc32_layout_parses() {
         let name = br"bg\dot_sq_4.png";
@@ -2007,22 +1831,16 @@ mod tests {
         assert_eq!(candidate.entries[0].payload_hash, adler32(payload));
         assert_eq!(candidate.name_key, 0xFF);
         assert!(candidate.name_hash_matches == 1);
-        assert!(
-            candidate.full(),
-            "18-byte profile must close and hash-match"
-        );
+        assert!(candidate.full(), "18-byte profile must close and hash-match");
     }
 
-   
     #[test]
     fn open_legacy_profile_end_to_end() {
         use std::fs;
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         let dir = base.join(format!("yu-vfs-legacy-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("legacy.ypf");
@@ -2061,10 +1879,7 @@ mod tests {
         assert_eq!(source.profile().entry_width, EntryWidth::Meta18);
         assert_eq!(source.profile().name_hash, HashAlg::Crc32);
         assert_eq!(source.profile().data_hash, HashAlg::Adler32);
-        assert_eq!(
-            source.profile().index_size,
-            IndexSizeMode::AbsoluteDataStart
-        );
+        assert_eq!(source.profile().index_size, IndexSizeMode::AbsoluteDataStart);
         assert_eq!(source.dialect().as_str(), "crc32-u32");
         assert_eq!(source.stats().name_hash_matches, 1);
         let key = LookupKey::new(name, Codec::Cp932).unwrap();
@@ -2074,23 +1889,17 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-   
-   
     #[test]
     fn open_zero_entry_pack_as_empty_mount() {
         use std::fs;
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         let dir = base.join(format!("yu-vfs-empty-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.ypf");
 
-       
-       
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"YPF\0");
         bytes.extend_from_slice(&486u32.to_le_bytes());
@@ -2118,7 +1927,6 @@ mod tests {
 
     #[test]
     fn v004_and_v010_length_tables_are_selectable() {
-       
         let name3 = b"abc";
         let code_v004 = 0xFFu8.wrapping_sub(NAME_LEN_TABLE_04[3]);
         let mut block = Vec::new();
@@ -2147,7 +1955,6 @@ mod tests {
             "V000 must fail to decode"
         );
 
-       
         let name12 = b"abcdefghijkl";
         let code_v010 = 0xFFu8.wrapping_sub(NAME_LEN_TABLE_10[12]);
         let mut block = Vec::new();
@@ -2218,9 +2025,7 @@ mod tests {
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-            });
+            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
         let dir = base.join(format!("yu-vfs-embedded-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("inst.exe");
@@ -2267,7 +2072,6 @@ mod tests {
         assert_eq!(err.code, code::vfs::YPF_DECOMPRESS);
     }
 
-   
     #[test]
     fn decompress_payload_accepts_zlib_header_without_adler() {
         use std::io::Write as _;
@@ -2285,7 +2089,6 @@ mod tests {
         assert_eq!(err.code, code::vfs::YPF_DECOMPRESS);
     }
 
-   
     #[test]
     fn decompress_payload_rejects_standard_zlib_with_bad_adler() {
         use std::io::Write as _;
@@ -2298,7 +2101,6 @@ mod tests {
         assert!(decompress_payload(&packed, raw.len() as u32, b"t", 0).is_err());
     }
 
-   
     #[test]
     fn xxh32_matches_reference_vectors() {
         assert_eq!(xxh32(b"", 0), 0x02CC_5D05);
@@ -2306,7 +2108,6 @@ mod tests {
         assert_eq!(xxh32(b"abc", 0), 0x32D1_53FF);
     }
 
-   
     #[test]
     fn hostile_entry_count_does_not_allocate() {
         let block = vec![0u8; 16];

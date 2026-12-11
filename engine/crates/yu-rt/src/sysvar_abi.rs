@@ -7,16 +7,15 @@ use crate::tables::VarImage;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SysVarDecl {
     pub name: String,
-   
+
     pub value_type: u8,
     pub dims: Vec<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SysVarSource {
-   
     Ycd { path: String, sha256: String },
-   
+
     AbiProfile { name: &'static str, sha256: String },
 }
 
@@ -37,12 +36,11 @@ impl SysVarSource {
 pub struct SysVarTable {
     pub decls: Vec<SysVarDecl>,
     pub source: SysVarSource,
-   
+
     pub covers: String,
-   
-   
+
     pub source_ysv_sha256: Option<String>,
-   
+
     pub derivation: Option<String>,
 }
 
@@ -103,7 +101,9 @@ fn project_prefix(vars: &VarImage) -> Vec<(u8, Vec<u32>)> {
     let mut out = Vec::new();
     for id in 0u32.. {
         let Ok(id16) = u16::try_from(id) else { break };
-        let Some((ty, dims)) = by_id.get(&id16) else { break };
+        let Some((ty, dims)) = by_id.get(&id16) else {
+            break;
+        };
         if *ty == 0 {
             break;
         }
@@ -112,10 +112,7 @@ fn project_prefix(vars: &VarImage) -> Vec<(u8, Vec<u32>)> {
     out
 }
 
-fn align_sysvars(
-    seq: &[(u8, Vec<u32>)],
-    base: &[SysVarDecl],
-) -> (Vec<Option<usize>>, AlignStats) {
+fn align_sysvars(seq: &[(u8, Vec<u32>)], base: &[SysVarDecl]) -> (Vec<Option<usize>>, AlignStats) {
     const GAP: u32 = 2;
     const SUB: u32 = 1;
     const INF_COST: u32 = u32::MAX / 4;
@@ -131,9 +128,7 @@ fn align_sysvars(
         dp[idx(i, 0)] = (i as u32 * GAP, 0);
         bt[idx(i, 0)] = 1;
     }
-   
-   
-   
+
     for j in 1..=m {
         dp[idx(0, j)] = (INF_COST, INF_SHIFT);
         bt[idx(0, j)] = 2;
@@ -143,9 +138,7 @@ fn align_sysvars(
         for j in 1..=m {
             let decl = &base[j - 1];
             let exact = *ty == decl.value_type && *dims == decl.dims;
-           
-           
-           
+
             let change = if exact {
                 0
             } else if *ty == decl.value_type {
@@ -210,12 +203,7 @@ fn align_sysvars(
 }
 
 impl SysVarTable {
-   
-    pub fn from_ycd(
-        ycd: &crate::ycd::YcdTable,
-        path: impl Into<String>,
-        sha256: impl Into<String>,
-    ) -> Self {
+    pub fn from_ycd(ycd: &crate::ycd::YcdTable, path: impl Into<String>, sha256: impl Into<String>) -> Self {
         Self {
             decls: ycd
                 .system_variables
@@ -236,20 +224,10 @@ impl SysVarTable {
         }
     }
 
-   
-   
     pub fn builtin_abi() -> Self {
         Self::from_tsv(ABI_TSV_0495, "sysvar-abi-0495.tsv")
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn known_profiles() -> Vec<Self> {
         vec![
             Self::from_tsv(ABI_TSV_0495, "sysvar-abi-0495-a626e40a.tsv"),
@@ -282,26 +260,11 @@ impl SysVarTable {
         ]
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn select_for(vars: &VarImage) -> Result<Self, yu_log::Diag> {
         let profiles = Self::known_profiles();
         let prefix_len = project_prefix(vars).len();
         let mut failures = Vec::new();
 
-       
         let mut exact = Vec::new();
         for table in &profiles {
             match table.verify_against_ysvr(vars) {
@@ -322,8 +285,6 @@ impl SysVarTable {
             return Ok(table);
         }
 
-       
-       
         let mut derived: Vec<(u32, u32, u64, usize, Self)> = Vec::new();
         for (idx, base) in profiles.iter().enumerate() {
             match Self::derive_from(base, vars) {
@@ -340,9 +301,7 @@ impl SysVarTable {
         derived.sort_by_key(|(d, c, s, idx, _)| (*d, *c, *s, *idx));
         if let Some((d, c, sh, _, table)) = derived.first() {
             let first = (*d, *c, *sh);
-            let unique = derived
-                .get(1)
-                .is_none_or(|(d2, c2, s2, _, _)| (*d2, *c2, *s2) != first);
+            let unique = derived.get(1).is_none_or(|(d2, c2, s2, _, _)| (*d2, *c2, *s2) != first);
             if unique {
                 return Ok(table.clone());
             }
@@ -355,7 +314,6 @@ impl SysVarTable {
             ));
         }
 
-       
         let mut partial: Vec<(usize, Self)> = Vec::new();
         for table in &profiles {
             let (wrong, missing) = table.diff_counts(vars);
@@ -372,7 +330,6 @@ impl SysVarTable {
             }
         }
 
-       
         Err(diag::fatal(
             code::table::VERSION,
             Boundary::Table,
@@ -384,14 +341,6 @@ impl SysVarTable {
         .at_table("ysv.ybn"))
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     fn name_path_insertions(decls: &mut [SysVarDecl]) {
         let Some(project) = decls.iter().position(|d| d.name == "_PROJECT_PATH") else {
             return;
@@ -410,7 +359,7 @@ impl SysVarTable {
         let inserted: Vec<usize> = (project + 1..version)
             .filter(|&i| decls[i].name.starts_with("_SYSVAR_"))
             .collect();
-       
+
         if inserted.len() != version - project - 1 || inserted.len() > 3 {
             return;
         }
@@ -422,24 +371,15 @@ impl SysVarTable {
         }
     }
 
-   
-   
-   
-   
-   
     fn derive_from(base: &Self, vars: &VarImage) -> Option<(Self, AlignStats)> {
         let seq = project_prefix(vars);
         if seq.is_empty() {
             return None;
         }
-       
-       
+
         let limit = (seq.len() + 64).min(base.decls.len());
         let (mapping, stats) = align_sysvars(&seq, &base.decls[..limit]);
-       
-       
-       
-       
+
         if stats.substitutions > 4 {
             return None;
         }
@@ -475,14 +415,13 @@ impl SysVarTable {
                 stats.summary()
             )),
         };
-       
+
         if table.verify_against_ysvr(vars).is_err() {
             return None;
         }
         Some((table, stats))
     }
 
-   
     #[must_use]
     pub fn covers_version(&self, version: u32) -> bool {
         let Some(rest) = self.covers.split_once('-') else {
@@ -495,7 +434,6 @@ impl SysVarTable {
         }
     }
 
-   
     fn version_distance(&self, version: u32) -> u32 {
         if self.covers.is_empty() {
             return u32::MAX / 4;
@@ -518,7 +456,6 @@ impl SysVarTable {
         }
     }
 
-   
     #[must_use]
     pub fn diff_counts(&self, vars: &VarImage) -> (usize, usize) {
         let mut wrong = 0usize;
@@ -538,7 +475,6 @@ impl SysVarTable {
         (wrong, missing)
     }
 
-   
     #[must_use]
     pub fn missing_ids(&self, vars: &VarImage) -> Vec<u32> {
         let present: std::collections::BTreeSet<u32> = vars
@@ -547,19 +483,16 @@ impl SysVarTable {
             .filter(|r| r.kind == 1)
             .map(|r| u32::from(r.var_id))
             .collect();
-        (0..self.len() as u32)
-            .filter(|id| !present.contains(id))
-            .collect()
+        (0..self.len() as u32).filter(|id| !present.contains(id)).collect()
     }
 
-   
     #[must_use]
     pub fn describe(&self) -> String {
         let base = if let Some(ysv_sha) = &self.source_ysv_sha256 {
             match &self.source {
-                SysVarSource::AbiProfile { name, .. } => format!(
-                    "engine ABI profile {name} (derived from project ysv fingerprint {ysv_sha})"
-                ),
+                SysVarSource::AbiProfile { name, .. } => {
+                    format!("engine ABI profile {name} (derived from project ysv fingerprint {ysv_sha})")
+                }
                 other => other.describe(),
             }
         } else {
@@ -576,7 +509,6 @@ impl SysVarTable {
         }
     }
 
-   
     pub fn source_name(&self) -> &str {
         match &self.source {
             SysVarSource::Ycd { .. } => "project YSCom.ycd",
@@ -584,8 +516,6 @@ impl SysVarTable {
         }
     }
 
-   
-   
     pub fn from_tsv_text(text: &str, name: &'static str) -> Self {
         Self::from_tsv(text, name)
     }
@@ -624,21 +554,16 @@ impl SysVarTable {
                 dims: if dims.trim().is_empty() {
                     Vec::new()
                 } else {
-                    dims.split(',')
-                        .filter_map(|d| d.trim().parse().ok())
-                        .collect()
+                    dims.split(',').filter_map(|d| d.trim().parse().ok()).collect()
                 },
             });
         }
         if covers.is_empty() {
-           
-           
             covers = name
                 .strip_prefix("sysvar-abi-")
                 .and_then(|r| r.strip_suffix(".tsv"))
                 .map(|r| r.split('-').next().unwrap_or(r).to_string())
                 .unwrap_or_default();
-
         }
         Self {
             decls,
@@ -650,10 +575,7 @@ impl SysVarTable {
     }
 
     pub fn id(&self, name: &str) -> Option<u16> {
-        self.decls
-            .iter()
-            .position(|d| d.name == name)
-            .map(|i| i as u16)
+        self.decls.iter().position(|d| d.name == name).map(|i| i as u16)
     }
 
     pub fn get(&self, id: u16) -> Option<&SysVarDecl> {
@@ -668,15 +590,6 @@ impl SysVarTable {
         self.decls.is_empty()
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn verify_against_ysvr(&self, vars: &VarImage) -> Result<(), yu_log::Diag> {
         let mut seen = vec![false; self.len()];
         for rec in vars.records.iter().filter(|r| r.kind == 1) {
@@ -702,10 +615,6 @@ impl SysVarTable {
         Ok(())
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn appended_ids(&self, vars: &VarImage) -> Vec<u32> {
         let mut out: Vec<u32> = vars
@@ -730,22 +639,18 @@ fn mismatch(detail: String) -> yu_log::Diag {
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
-   
     const K: [u32; 64] = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
-        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
-        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
-        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
-        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
-        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
-        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+        0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+        0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+        0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
         0xc67178f2,
     ];
     let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
     ];
     let mut msg = bytes.to_vec();
     let bit_len = (bytes.len() as u64).wrapping_mul(8);
@@ -757,20 +662,12 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     for chunk in msg.chunks_exact(64) {
         let mut w = [0u32; 64];
         for i in 0..16 {
-            w[i] = u32::from_be_bytes([
-                chunk[i * 4],
-                chunk[i * 4 + 1],
-                chunk[i * 4 + 2],
-                chunk[i * 4 + 3],
-            ]);
+            w[i] = u32::from_be_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(w[i - 7])
-                .wrapping_add(s1);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
         }
         let mut a = h;
         for i in 0..64 {
@@ -826,7 +723,6 @@ mod tests {
         assert!(matches!(t.source, SysVarSource::AbiProfile { .. }));
     }
 
-   
     fn image_from(table: &SysVarTable) -> VarImage {
         let records = table
             .decls
@@ -842,13 +738,9 @@ mod tests {
                 init: crate::tables::VarInit::None,
             })
             .collect();
-        VarImage {
-            version: 495,
-            records,
-        }
+        VarImage { version: 495, records }
     }
 
-   
     #[test]
     fn fingerprint_selects_each_known_family() {
         let profiles = SysVarTable::known_profiles();
@@ -857,7 +749,7 @@ mod tests {
             let vars = image_from(p);
             let sel = SysVarTable::select_for(&vars)
                 .unwrap_or_else(|e| panic!("the {} fingerprint should self-select: {e}", p.source_name()));
-           
+
             assert_eq!(
                 sel.decls
                     .iter()
@@ -874,11 +766,10 @@ mod tests {
         }
     }
 
-   
     #[test]
     fn fingerprint_rejects_unknown_and_lists_reasons() {
         let mut vars = image_from(&SysVarTable::builtin_abi());
-       
+
         for rec in vars.records.iter_mut().take(10) {
             rec.dims = vec![99];
         }
@@ -893,7 +784,6 @@ mod tests {
         }
     }
 
-   
     #[test]
     fn identical_tables_prefer_matching_version() {
         let base = SysVarTable::builtin_abi();
@@ -906,8 +796,6 @@ mod tests {
         assert_eq!(sel.source_name(), "sysvar-abi-0495-a626e40a.tsv");
     }
 
-   
-   
     #[test]
     fn single_slot_shape_change_is_derived() {
         let base = SysVarTable::builtin_abi();
@@ -916,12 +804,12 @@ mod tests {
         let sel = SysVarTable::select_for(&vars).expect("a single-slot retyped variant should derive");
         assert_eq!(sel.get(50).unwrap().name, base.get(50).unwrap().name);
         assert!(sel.get(50).unwrap().dims.is_empty());
-        assert!(sel.derivation.is_some(), "a derived table must record its baseline/stats");
+        assert!(
+            sel.derivation.is_some(),
+            "a derived table must record its baseline/stats"
+        );
     }
 
-   
-   
-   
     #[test]
     fn beta3_commercial_insertion_is_derived() {
         let base = SysVarTable::from_tsv(ABI_TSV_0292, "sysvar-abi-0292-e7016b1e.tsv");
@@ -948,9 +836,6 @@ mod tests {
         assert!(sel.derivation.as_deref().is_some_and(|d| d.contains("0292")));
     }
 
-   
-   
-   
     #[test]
     fn beta2_commercial_block_removal_is_derived() {
         let base = SysVarTable::from_tsv(ABI_TSV_0255, "sysvar-abi-0255-81a05c0c.tsv");
@@ -991,8 +876,6 @@ mod tests {
         }
     }
 
-   
-   
     #[test]
     fn trailing_extra_records_keep_newest_family() {
         let mut vars = image_from(&SysVarTable::builtin_abi());

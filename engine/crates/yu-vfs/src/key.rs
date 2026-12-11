@@ -12,12 +12,10 @@ impl Borrow<[u8]> for LookupKey {
 }
 
 impl LookupKey {
-   
     pub fn root() -> Self {
         Self(Vec::new())
     }
 
-   
     pub fn new(raw: &[u8], codec: Codec) -> Result<Self, Diag> {
         let components = split_components(raw, codec)?;
         let mut bytes = Vec::new();
@@ -37,7 +35,6 @@ impl LookupKey {
         self.0.is_empty()
     }
 
-   
     pub fn components(&self) -> Vec<&[u8]> {
         if self.0.is_empty() {
             Vec::new()
@@ -46,7 +43,6 @@ impl LookupKey {
         }
     }
 
-   
     pub fn parent(&self) -> Option<Self> {
         if self.0.is_empty() {
             return None;
@@ -57,7 +53,6 @@ impl LookupKey {
         }
     }
 
-   
     pub fn file_name(&self) -> Option<&[u8]> {
         if self.0.is_empty() {
             return None;
@@ -68,7 +63,6 @@ impl LookupKey {
         }
     }
 
-   
     pub fn display(&self) -> String {
         String::from_utf8_lossy(&self.0).into_owned()
     }
@@ -91,21 +85,15 @@ pub fn split_components(raw: &[u8], _codec: Codec) -> Result<Vec<Vec<u8>>, Diag>
     Ok(out)
 }
 
-fn flush_component(
-    out: &mut Vec<Vec<u8>>,
-    current: &mut Vec<u8>,
-    raw: &[u8],
-) -> Result<(), Diag> {
+fn flush_component(out: &mut Vec<Vec<u8>>, current: &mut Vec<u8>, raw: &[u8]) -> Result<(), Diag> {
     if current.is_empty() {
         return Ok(());
     }
     let component = std::mem::take(current);
     if component == b"." {
-       
         return Ok(());
     }
     if component == b".." {
-       
         if out.pop().is_none() {
             return Err(path_error(
                 raw,
@@ -166,10 +154,6 @@ mod tests {
 
     #[test]
     fn byte_wise_separator_unification_matches_across_slash_styles() {
-       
-       
-       
-       
         let entry = LookupKey::new(&[0x83, 0x5c, 0x41], Codec::Cp932).unwrap();
         let query = LookupKey::new(&[0x83, 0x2f, 0x41], Codec::Cp932).unwrap();
         assert_eq!(entry.as_bytes(), query.as_bytes());
@@ -179,8 +163,6 @@ mod tests {
 
     #[test]
     fn gbk_pack_name_with_forward_slashes_matches_backslash_entry() {
-       
-       
         let font = [0xb8u8, 0xfc, 0xc9, 0xb4, 0xba, 0xda, 0xcc, 0xe5];
         let mut entry = b"cgsysf\\".to_vec();
         entry.extend_from_slice(&font);
@@ -191,7 +173,7 @@ mod tests {
         let entry = LookupKey::new(&entry, Codec::Cp932).unwrap();
         let query_key = LookupKey::new(&query, Codec::Cp932).unwrap();
         assert_eq!(entry.as_bytes(), query_key.as_bytes());
-       
+
         let gbk = LookupKey::new(&query, Codec::Gbk).unwrap();
         assert_eq!(entry.as_bytes(), gbk.as_bytes());
     }
@@ -212,23 +194,15 @@ mod tests {
 
     #[test]
     fn normalizes_parent_components() {
-        assert_eq!(
-            LookupKey::new(b"a/../b", Codec::Cp932).unwrap().as_bytes(),
-            b"b"
-        );
+        assert_eq!(LookupKey::new(b"a/../b", Codec::Cp932).unwrap().as_bytes(), b"b");
         assert_eq!(
             LookupKey::new(b"cgsys/../system/window/windowbg.png", Codec::Cp932)
                 .unwrap()
                 .as_bytes(),
             b"system/window/windowbg.png"
         );
-        assert_eq!(
-            LookupKey::new(b"a/b/../../c", Codec::Cp932)
-                .unwrap()
-                .as_bytes(),
-            b"c"
-        );
-       
+        assert_eq!(LookupKey::new(b"a/b/../../c", Codec::Cp932).unwrap().as_bytes(), b"c");
+
         assert!(LookupKey::new(b"a/..", Codec::Cp932).unwrap().is_root());
     }
 
@@ -250,14 +224,7 @@ mod tests {
         assert_eq!(key.file_name(), Some(b"c.bin".as_slice()));
         assert_eq!(key.parent().unwrap().as_bytes(), b"a/b");
         assert_eq!(key.parent().unwrap().parent().unwrap().as_bytes(), b"a");
-        assert!(key
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .is_root());
+        assert!(key.parent().unwrap().parent().unwrap().parent().unwrap().is_root());
         assert!(LookupKey::root().parent().is_none());
     }
 }

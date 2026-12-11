@@ -28,10 +28,10 @@ mod tests {
     #[test]
     fn default_key_is_crc32_of_yu_ris() {
         assert_eq!(crc32(b"Yu-ris"), 0xD36F_AC96);
-       
+
         assert_eq!(DEFAULT_KEY_U32.to_le_bytes(), [0xD3, 0x6F, 0xAC, 0x96]);
         assert_eq!(DEFAULT_KEY_BYTES, [0xD3, 0x6F, 0xAC, 0x96]);
-       
+
         assert_eq!(DEFAULT_KEY_U32.swap_bytes(), crc32(b"Yu-ris"));
     }
 
@@ -44,7 +44,7 @@ mod tests {
         assert_ne!(a, orig);
         xor_segment(&mut a, &key);
         assert_eq!(a, orig);
-       
+
         let mut one = [0xFF];
         xor_segment(&mut one, &key);
         assert_eq!(one[0], 0xFF ^ key[0]);

@@ -4,9 +4,8 @@ use yu_log::{Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YstlLayout {
-   
     Old16,
-   
+
     New20,
 }
 
@@ -28,22 +27,20 @@ impl YstlLayout {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-   
     pub index: u32,
-   
+
     pub name: Vec<u8>,
-   
+
     pub file_time: u64,
-   
+
     pub var_count: u32,
-   
+
     pub label_count: u32,
-   
+
     pub text_count: u32,
 }
 
 impl Entry {
-   
     #[must_use]
     pub fn has_script(&self) -> bool {
         self.var_count != u32::MAX && self.label_count != u32::MAX
@@ -52,19 +49,14 @@ impl Entry {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptList {
-   
     pub version: u32,
-   
+
     pub layout: YstlLayout,
-   
+
     pub entries: Vec<Entry>,
 }
 
 impl ScriptList {
-   
-   
-   
-   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSTL")?;
         let count = header.word08 as usize;
@@ -107,12 +99,7 @@ impl ScriptList {
     }
 }
 
-fn parse_records(
-    buf: &[u8],
-    count: usize,
-    origin: &[u8],
-    layout: YstlLayout,
-) -> Result<(Vec<Entry>, usize), Diag> {
+fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YstlLayout) -> Result<(Vec<Entry>, usize), Diag> {
     let tail_len = layout.tail_len();
     let mut at = 0x0Cusize;
     let mut entries = Vec::with_capacity(count.min(4096));
@@ -124,8 +111,7 @@ fn parse_records(
             return Err(truncated(origin, rec_end, buf.len(), "YSTL record header"));
         }
         let index = u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]);
-        let name_len =
-            u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
+        let name_len = u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
         let name_at = at
             .checked_add(8)
             .ok_or_else(|| limit(origin, at as u64, "YSTL name start"))?;
@@ -146,11 +132,7 @@ fn parse_records(
             file_time: ((word(0) as u64) << 32) | word(4) as u64,
             var_count: word(8),
             label_count: word(12),
-            text_count: if layout == YstlLayout::New20 {
-                word(16)
-            } else {
-                0
-            },
+            text_count: if layout == YstlLayout::New20 { word(16) } else { 0 },
         });
         at = end;
     }
@@ -179,18 +161,8 @@ mod tests {
     fn old16_layout_parses_v474_shape() {
         let mut buf = header(2);
         for (idx, name, var, label) in [
-            (
-                0u32,
-                &b"data\\script\\advlib\\adv.yst"[..],
-                0x7bu32,
-                0x63u32,
-            ),
-            (
-                1,
-                &b"data\\script\\advlib\\global.txt"[..],
-                u32::MAX,
-                u32::MAX,
-            ),
+            (0u32, &b"data\\script\\advlib\\adv.yst"[..], 0x7bu32, 0x63u32),
+            (1, &b"data\\script\\advlib\\global.txt"[..], u32::MAX, u32::MAX),
         ] {
             buf.extend_from_slice(&idx.to_le_bytes());
             buf.extend_from_slice(&(name.len() as u32).to_le_bytes());

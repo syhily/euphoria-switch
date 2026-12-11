@@ -2,8 +2,7 @@
 pub enum Codec {
     Cp932,
     Gbk,
-   
-   
+
     Big5,
 }
 
@@ -16,7 +15,6 @@ impl Codec {
         }
     }
 
-   
     pub const fn is_lead(self, b: u8) -> bool {
         match self {
             Codec::Cp932 => (b >= 0x81 && b <= 0x9f) || (b >= 0xe0 && b <= 0xfc),
@@ -24,17 +22,15 @@ impl Codec {
         }
     }
 
-   
     pub const fn is_trail(self, b: u8) -> bool {
         match self {
             Codec::Cp932 => (b >= 0x40 && b <= 0x7e) || (b >= 0x80 && b <= 0xfc),
             Codec::Gbk => b >= 0x40 && b <= 0xfe && b != 0x7f,
-           
+
             Codec::Big5 => (b >= 0x40 && b <= 0x7e) || (b >= 0xa1 && b <= 0xfe),
         }
     }
 
-   
     pub(crate) fn to_format(self) -> yu_format::Codec {
         match self {
             Codec::Cp932 => yu_format::Codec::Cp932,
@@ -77,7 +73,7 @@ mod tests {
         assert!(Codec::Big5.is_lead(0x81));
         assert!(Codec::Big5.is_lead(0xfe));
         assert!(!Codec::Big5.is_lead(0x80));
-       
+
         assert!(!Codec::Big5.is_trail(0x80));
         assert!(!Codec::Big5.is_trail(0xa0));
         assert!(Codec::Big5.is_trail(0xa1));

@@ -78,10 +78,7 @@ pub fn parse(text: &str) -> Result<Value, String> {
     let value = parser.value()?;
     parser.skip_ws();
     if parser.at != parser.bytes.len() {
-        return Err(format!(
-            "json: {} trailing bytes",
-            parser.bytes.len() - parser.at
-        ));
+        return Err(format!("json: {} trailing bytes", parser.bytes.len() - parser.at));
     }
     Ok(value)
 }
@@ -111,10 +108,7 @@ impl<'a> Parser<'a> {
             self.at += 1;
             Ok(())
         } else {
-            Err(format!(
-                "json: expected `{}` at offset {}",
-                byte as char, self.at
-            ))
+            Err(format!("json: expected `{}` at offset {}", byte as char, self.at))
         }
     }
 
@@ -127,10 +121,7 @@ impl<'a> Parser<'a> {
             Some(b'f') => self.literal(b"false", Value::Bool(false)),
             Some(b'n') => self.literal(b"null", Value::Null),
             Some(byte) if byte == b'-' || byte.is_ascii_digit() => self.number(),
-            other => Err(format!(
-                "json: unexpected {:?} at offset {}",
-                other, self.at
-            )),
+            other => Err(format!("json: unexpected {:?} at offset {}", other, self.at)),
         }
     }
 
@@ -202,16 +193,12 @@ impl<'a> Parser<'a> {
         self.expect(b'"')?;
         let mut out = String::new();
         loop {
-            let byte = self
-                .peek()
-                .ok_or_else(|| "json: unterminated string".to_string())?;
+            let byte = self.peek().ok_or_else(|| "json: unterminated string".to_string())?;
             self.at += 1;
             match byte {
                 b'"' => return Ok(out),
                 b'\\' => {
-                    let escape = self
-                        .peek()
-                        .ok_or_else(|| "json: unterminated escape".to_string())?;
+                    let escape = self.peek().ok_or_else(|| "json: unterminated escape".to_string())?;
                     self.at += 1;
                     match escape {
                         b'"' => out.push('"'),
@@ -225,15 +212,13 @@ impl<'a> Parser<'a> {
                         b'u' => {
                             let code = self.hex4()?;
                             if (0xD800..=0xDBFF).contains(&code) {
-                               
                                 if self.peek() == Some(b'\\') {
                                     self.at += 1;
                                     self.expect(b'u')?;
                                     let low = self.hex4()?;
                                     if (0xDC00..=0xDFFF).contains(&low) {
-                                        let combined = 0x10000
-                                            + (((code as u32 - 0xD800) << 10)
-                                                | (low as u32 - 0xDC00));
+                                        let combined =
+                                            0x10000 + (((code as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));
                                         out.push(char::from_u32(combined).unwrap_or('\u{FFFD}'));
                                     } else {
                                         out.push('\u{FFFD}');
@@ -248,16 +233,13 @@ impl<'a> Parser<'a> {
                         other => return Err(format!("json: bad escape `\\{}`", other as char)),
                     }
                 }
-                byte if byte < 0x20 => {
-                    return Err(format!("json: control byte {byte:#x} in string"))
-                }
+                byte if byte < 0x20 => return Err(format!("json: control byte {byte:#x} in string")),
                 _ => {
-                   
                     let start = self.at - 1;
                     let width = utf8_width(byte);
                     let end = (start + width).min(self.bytes.len());
-                    let text = std::str::from_utf8(&self.bytes[start..end])
-                        .map_err(|_| "json: invalid UTF-8".to_string())?;
+                    let text =
+                        std::str::from_utf8(&self.bytes[start..end]).map_err(|_| "json: invalid UTF-8".to_string())?;
                     out.push_str(text);
                     self.at = end;
                 }
@@ -269,10 +251,9 @@ impl<'a> Parser<'a> {
         if self.at + 4 > self.bytes.len() {
             return Err("json: truncated \\u escape".to_string());
         }
-        let text = std::str::from_utf8(&self.bytes[self.at..self.at + 4])
-            .map_err(|_| "json: bad \\u escape".to_string())?;
-        let value =
-            u16::from_str_radix(text, 16).map_err(|_| "json: bad \\u escape".to_string())?;
+        let text =
+            std::str::from_utf8(&self.bytes[self.at..self.at + 4]).map_err(|_| "json: bad \\u escape".to_string())?;
+        let value = u16::from_str_radix(text, 16).map_err(|_| "json: bad \\u escape".to_string())?;
         self.at += 4;
         Ok(value)
     }
@@ -300,8 +281,7 @@ impl<'a> Parser<'a> {
                 self.at += 1;
             }
         }
-        let text = std::str::from_utf8(&self.bytes[start..self.at])
-            .map_err(|_| "json: bad number".to_string())?;
+        let text = std::str::from_utf8(&self.bytes[start..self.at]).map_err(|_| "json: bad number".to_string())?;
         text.parse::<f64>()
             .map(Value::Number)
             .map_err(|_| format!("json: bad number `{text}`"))
@@ -450,18 +430,13 @@ mod tests {
 
     #[test]
     fn parses_objects_arrays_and_escapes() {
-        let value = parse(
-            r#"{"name":"a\u3042","n":3,"flag":true,"list":[1,2.5,null,"x\"y"],"nested":{"k":-1e3}}"#,
-        )
-        .unwrap();
+        let value =
+            parse(r#"{"name":"a\u3042","n":3,"flag":true,"list":[1,2.5,null,"x\"y"],"nested":{"k":-1e3}}"#).unwrap();
         assert_eq!(value.get("name").unwrap().as_str().unwrap(), "aあ");
         assert_eq!(value.get("n").unwrap().as_u64(), Some(3));
         assert_eq!(value.get("flag").unwrap().as_bool(), Some(true));
         assert_eq!(value.get("list").unwrap().as_array().unwrap().len(), 4);
-        assert_eq!(
-            value.get("nested").unwrap().get("k").unwrap().as_f64(),
-            Some(-1000.0)
-        );
+        assert_eq!(value.get("nested").unwrap().get("k").unwrap().as_f64(), Some(-1000.0));
     }
 
     #[test]
@@ -481,7 +456,6 @@ mod tests {
         assert!(pretty.contains("\"a\": {"));
     }
 
-   
     #[test]
     fn compact_is_single_line_and_roundtrips() {
         let text = r#"{"b":[1,2.5,null],"a":{"x":true,"y":"q\"z\n"},"c":[]}"#;
@@ -489,7 +463,7 @@ mod tests {
         let compact = to_compact(&value);
         assert!(!compact.contains('\n'), "multiple lines would break JSONL: {compact}");
         assert_eq!(parse(&compact).unwrap(), value);
-       
+
         assert_eq!(parse(&to_pretty(&value)).unwrap(), value);
         assert!(compact.contains(r#""y":"q\"z\n""#), "{compact}");
     }

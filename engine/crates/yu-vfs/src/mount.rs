@@ -14,7 +14,6 @@ impl Mount {
         }
     }
 
-   
     pub fn push(&mut self, source: Box<dyn DataSource>) {
         self.sources.push(source);
     }
@@ -31,7 +30,6 @@ impl Mount {
         self.sources.is_empty()
     }
 
-   
     pub fn open_path(&self, raw: &[u8]) -> Result<Vec<u8>, Diag> {
         let key = LookupKey::new(raw, self.codec)?;
         DataSource::open(self, &key)
@@ -67,20 +65,9 @@ impl DataSource for Mount {
     }
 
     fn list(&self, path: &LookupKey) -> Result<Vec<Entry>, Diag> {
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
         let mut dir_sources = Vec::new();
         let mut saw_dir = false;
-       
+
         for source in self.sources.iter().rev() {
             match source.list(path) {
                 Ok(entries) => {
@@ -89,10 +76,8 @@ impl DataSource for Mount {
                 }
                 Err(diag) if diag.code == yu_log::code::vfs::NOT_DIR => {
                     if !saw_dir {
-                       
                         return Err(not_dir(path, self.source_name()));
                     }
-                   
                 }
                 Err(diag) if diag.is_missing() => continue,
                 Err(diag) => return Err(diag),
@@ -101,8 +86,7 @@ impl DataSource for Mount {
         if !saw_dir {
             return Err(missing(path, self.source_name()));
         }
-       
-       
+
         let mut merged: Vec<Entry> = Vec::new();
         let mut at: std::collections::BTreeMap<Vec<u8>, usize> = Default::default();
         for entries in dir_sources.into_iter().rev() {
@@ -147,16 +131,10 @@ mod tests {
         assert_eq!(mount.open_path(b"only_base.txt").unwrap(), b"b");
         assert_eq!(mount.open_path(b"only_update.txt").unwrap(), b"u");
 
-       
-       
-       
         let root = mount.list_path(b"").unwrap();
         let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
-        assert_eq!(
-            names,
-            vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]
-        );
-       
+        assert_eq!(names, vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]);
+
         assert_eq!(root[0].size, Some(6));
     }
 

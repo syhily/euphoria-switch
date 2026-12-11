@@ -3,9 +3,7 @@ use std::time::{Duration, Instant};
 
 use yu_engine::engine::Engine;
 
-use crate::input::{
-    apply_axis_event, button_names, host_action, pad_button_code, HostAction, YuEvent,
-};
+use crate::input::{apply_axis_event, button_names, host_action, pad_button_code, HostAction, YuEvent};
 
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
@@ -124,11 +122,7 @@ impl Display {
 
     fn activate(&mut self, action: HostAction, engine: &mut Engine) {
         let title = engine.script_running("scenario_start.txt");
-        let task = if title {
-            "es.IDSubTask"
-        } else {
-            "es.IDBtnTask"
-        };
+        let task = if title { "es.IDSubTask" } else { "es.IDBtnTask" };
         let label = if action == HostAction::Config && title {
             action.title_label()
         } else {
@@ -141,10 +135,7 @@ impl Display {
 
     fn move_pointer(&mut self, engine: &mut Engine) {
         let now = Instant::now();
-        let elapsed = now
-            .duration_since(self.pointer_updated)
-            .as_secs_f32()
-            .min(0.1);
+        let elapsed = now.duration_since(self.pointer_updated).as_secs_f32().min(0.1);
         self.pointer_updated = now;
         let speed = 900.0;
         let dx = self.pointer_stick.0 * self.pointer_stick.0.abs() * speed * elapsed;
@@ -199,7 +190,5 @@ impl Drop for Display {
 }
 
 fn last_error() -> String {
-    unsafe { CStr::from_ptr(yu_sdl_error()) }
-        .to_string_lossy()
-        .into_owned()
+    unsafe { CStr::from_ptr(yu_sdl_error()) }.to_string_lossy().into_owned()
 }

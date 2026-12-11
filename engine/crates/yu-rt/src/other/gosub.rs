@@ -20,12 +20,7 @@ pub(crate) struct GosubFrame {
 }
 
 impl Vm {
-   
-    pub(crate) fn other_op_gosub(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_gosub(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Err(windows_error(cmd, "至少需要 # 标签窗口").into());
         }
@@ -38,24 +33,14 @@ impl Vm {
             }
             let (n, ty) = self.param_plan(cmd.opcode, w.rec.kind);
             let idx = checked_param_index(n, cmd.opcode, w.rec.kind, self, "GOSUB")?;
-           
-           
+
             let ref_slot = matches!(ty, ParamTy::Int | ParamTy::Raw)
                 && self.semantics().ref_int_param == RefIntParamMode::SlotId
                 && w.lvalue_plan.is_some();
             let value = if ref_slot {
                 let lv = self.eval_lvalue_window(st, w)?;
-                let is_str_array = self
-                    .store()
-                    .slot(lv.var)
-                    .is_some_and(|s| matches!(s.ty, ElemType::Str));
-               
-               
-               
-               
-               
-               
-               
+                let is_str_array = self.store().slot(lv.var).is_some_and(|s| matches!(s.ty, ElemType::Str));
+
                 if !lv.indices.is_empty() && (is_str_array || lv.var.space.is_legacy()) {
                     Value::Int(i64::from(lv.var.id))
                 } else {
@@ -64,11 +49,9 @@ impl Vm {
             } else {
                 ty.coerce(self.eval_window(st, w)?)
             };
-           
+
             let value = match self.translation.as_mut() {
-                Some(table) => {
-                    table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value)
-                }
+                Some(table) => table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value),
                 None => value,
             };
             arg_ord += 1;
@@ -90,8 +73,7 @@ impl Vm {
                     Some(String::from_utf8_lossy(&rest[..len]).into_owned())
                 })
                 .unwrap_or_else(|| "<dynamic>".to_string());
-            static SP_TRACE_N: std::sync::atomic::AtomicU32 =
-                std::sync::atomic::AtomicU32::new(0);
+            static SP_TRACE_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let n = SP_TRACE_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if n < 30 {
                 eprintln!(
@@ -106,60 +88,37 @@ impl Vm {
             }
         }
         if st.frames.len() > GOSUB_MAX_CALLS {
-            return Err(
-                crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into(),
-            );
+            return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
         }
         let mut shared = SharedFrame::new(st.script_id, st.pc, st.base_a);
         shared.if_depth = st.if_stack.len();
         shared.loop_depth = st.loops.len();
         st.frames.push(shared);
-       
-       
-       
+
         let task = &self.cur_task;
         if let Some(state) = self.other.as_mut() {
             let frames = match state.gosub_frames.get_mut(task.as_str()) {
                 Some(frames) => frames,
                 None => state.gosub_frames.entry(task.clone()).or_default(),
             };
-           
-           
-           
-           
-           
+
             if st.frames.len() == 2 {
                 frames.clear();
                 frames.push(GosubFrame::default());
             }
             frames.push(frame);
         }
-       
-       
+
         let base_a = st.base_a;
-        self.jump_to(
-            st,
-            label.script_id as u32,
-            label.pc,
-            base_a,
-            JumpKind::Gosub,
-            cmd.pc,
-        )?;
+        self.jump_to(st, label.script_id as u32, label.pc, base_a, JumpKind::Gosub, cmd.pc)?;
         Ok(StepOutcome::Continue)
     }
 
-   
-    pub(crate) fn other_op_return(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_return(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if st.frames.len() <= 1 {
             return Ok(StepOutcome::Finish);
         }
-       
-       
-       
+
         let mut ret_int: [Option<Value>; 16] = Default::default();
         let mut ret_flt: [Option<Value>; 16] = Default::default();
         let mut ret_str: [Option<Value>; 16] = Default::default();

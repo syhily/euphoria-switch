@@ -1,9 +1,9 @@
 pub mod auto;
 
 mod table_big5;
+mod table_cp1252;
 mod table_cp932;
 mod table_cp949;
-mod table_cp1252;
 mod table_gbk;
 
 use std::collections::HashMap;
@@ -63,7 +63,6 @@ struct SingleByteTable {
 }
 
 impl SingleByteTable {
-   
     fn step(&self, bytes: &[u8], at: usize) -> Option<(u16, usize)> {
         let byte = bytes[at];
         if byte < 0x80 {
@@ -73,7 +72,6 @@ impl SingleByteTable {
         (unit != 0).then_some((unit, 1))
     }
 
-   
     fn build_map(&self) -> HashMap<char, u16> {
         let mut map = HashMap::with_capacity(0x100);
         for (i, &unit) in self.single_high.iter().enumerate() {
@@ -92,10 +90,6 @@ const CP1252_TABLE: SingleByteTable = SingleByteTable {
 };
 
 impl<const W: usize> TableRef<W> {
-   
-   
-   
-   
     fn step(&self, bytes: &[u8], at: usize) -> Option<(u16, usize)> {
         let lead = bytes[at];
         let single = self.single_high[usize::from(lead) - 0x80];
@@ -105,8 +99,7 @@ impl<const W: usize> TableRef<W> {
         if at + 1 < bytes.len() && (self.lead_lo..=self.lead_hi).contains(&lead) {
             let trail = bytes[at + 1];
             if (self.trail_lo..=self.trail_hi).contains(&trail) {
-                let unit = self.rows[usize::from(lead - self.lead_lo)]
-                    [usize::from(trail - self.trail_lo)];
+                let unit = self.rows[usize::from(lead - self.lead_lo)][usize::from(trail - self.trail_lo)];
                 if unit != 0 {
                     return Some((unit, 2));
                 }
@@ -115,7 +108,6 @@ impl<const W: usize> TableRef<W> {
         None
     }
 
-   
     fn build_map(&self, overrides: &[(u16, u16)]) -> HashMap<char, u16> {
         let mut map = HashMap::with_capacity(24_000);
         for (i, &unit) in self.single_high.iter().enumerate() {
@@ -130,8 +122,6 @@ impl<const W: usize> TableRef<W> {
             for (c, &unit) in row.iter().enumerate() {
                 if unit != 0 {
                     if let Some(ch) = char::from_u32(u32::from(unit)) {
-                       
-                       
                         let trail = u16::from(self.trail_lo + c as u8);
                         map.entry(ch).or_insert(lead | (trail << 8));
                     }
@@ -149,33 +139,20 @@ impl<const W: usize> TableRef<W> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Codec {
-   
     Cp932,
-   
+
     Gbk,
-   
+
     Big5,
-   
-   
-   
-   
-   
+
     Cp949,
-   
-   
-   
-   
+
     Cp1252,
-   
-   
-   
-   
-   
+
     Utf8,
 }
 
 impl Codec {
-   
     pub const ALL: [Codec; 6] = [
         Codec::Cp932,
         Codec::Gbk,
@@ -185,7 +162,6 @@ impl Codec {
         Codec::Utf8,
     ];
 
-   
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -198,29 +174,19 @@ impl Codec {
         }
     }
 
-   
     #[must_use]
     pub const fn is_lead(self, byte: u8) -> bool {
         match self {
             Codec::Cp932 => matches!(byte, 0x81..=0x9F | 0xE0..=0xFC),
-           
-           
-           
+
             Codec::Gbk | Codec::Big5 | Codec::Cp949 => matches!(byte, 0x81..=0xFE),
-           
+
             Codec::Cp1252 => false,
-           
+
             Codec::Utf8 => matches!(byte, 0xC2..=0xF4),
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub const fn is_trail(self, byte: u8) -> bool {
         match self {
@@ -228,28 +194,17 @@ impl Codec {
             Codec::Gbk => matches!(byte, 0x40..=0x7E | 0x80..=0xFE),
             Codec::Big5 => matches!(byte, 0x40..=0x7E | 0xA1..=0xFE),
             Codec::Cp949 => matches!(byte, 0x41..=0x5A | 0x61..=0x7A | 0x81..=0xFE),
-           
+
             Codec::Cp1252 => false,
             Codec::Utf8 => matches!(byte, 0x80..=0xBF),
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub const fn forms_two_byte(self, lead: u8, next: u8) -> bool {
         self.is_lead(lead) && self.is_trail(next)
     }
 
-   
-   
     #[must_use]
     pub fn char_len_at(self, bytes: &[u8], i: usize) -> usize {
         let Some(&byte) = bytes.get(i) else {
@@ -268,18 +223,6 @@ impl Codec {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn unit_len_at(self, bytes: &[u8], i: usize) -> usize {
         if i >= bytes.len() {
@@ -289,7 +232,6 @@ impl Codec {
             .map_or(1, |(_, width)| width.clamp(1, 4).min(bytes.len() - i))
     }
 
-   
     #[must_use]
     pub fn next_char(self, bytes: &[u8], i: usize) -> Option<(char, usize)> {
         let byte = *bytes.get(i)?;
@@ -312,7 +254,6 @@ impl Codec {
         Some((char::from_u32(u32::from(unit))?, width))
     }
 
-   
     #[must_use]
     pub fn decode_lossy(self, bytes: &[u8]) -> (Vec<char>, usize) {
         let mut chars = Vec::with_capacity(bytes.len());
@@ -331,12 +272,6 @@ impl Codec {
         (chars, invalid)
     }
 
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn encode_char(self, ch: char) -> Option<u16> {
         let u = u32::from(ch);
@@ -349,7 +284,6 @@ impl Codec {
         encode_map(self).get(&ch).copied()
     }
 
-   
     #[must_use]
     pub fn can_encode(self, ch: char) -> bool {
         if self == Codec::Utf8 {
@@ -358,7 +292,6 @@ impl Codec {
         ch.is_ascii() || encode_map(self).contains_key(&ch)
     }
 
-   
     pub fn from_name(name: &str) -> Result<Self, Diag> {
         match name {
             "cp932" | "sjis" | "shift_jis" => Ok(Codec::Cp932),
@@ -369,16 +302,11 @@ impl Codec {
             "utf8" | "utf-8" => Ok(Codec::Utf8),
             other => Err(Diag::fatal(code::CODEC_NAME, Boundary::Format).with_detail(format!(
                 "unknown codec `{other}`; available: {}",
-                Codec::ALL
-                    .iter()
-                    .map(|c| c.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                Codec::ALL.iter().map(|c| c.as_str()).collect::<Vec<_>>().join(", ")
             ))),
         }
     }
 
-   
     pub fn decode(self, bytes: &[u8], origin: &[u8]) -> Result<String, Diag> {
         if self == Codec::Utf8 {
             return match std::str::from_utf8(bytes) {
@@ -415,10 +343,10 @@ impl Codec {
             };
             match step {
                 Some((unit, width)) => {
-                   
-                    out.push(char::from_u32(u32::from(unit)).ok_or_else(|| {
-                        invalid(origin, i, &format!("invalid code point U+{unit:04X}"))
-                    })?);
+                    out.push(
+                        char::from_u32(u32::from(unit))
+                            .ok_or_else(|| invalid(origin, i, &format!("invalid code point U+{unit:04X}")))?,
+                    );
                     i += width;
                 }
                 None => {
@@ -433,7 +361,6 @@ impl Codec {
         Ok(out)
     }
 
-   
     pub fn encode(self, text: &str, origin: &[u8]) -> Result<Vec<u8>, Diag> {
         if self == Codec::Utf8 {
             return Ok(text.as_bytes().to_vec());
@@ -468,16 +395,6 @@ impl Codec {
         Ok(out)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn encode_lossy(self, text: &str, origin: &[u8]) -> Vec<u8> {
         if self == Codec::Utf8 {
@@ -508,7 +425,6 @@ impl Codec {
         }
     }
 
-   
     #[doc(hidden)]
     #[must_use]
     pub fn table_audit(self) -> (usize, usize) {
@@ -546,17 +462,12 @@ fn encode_map(codec: Codec) -> &'static HashMap<char, u16> {
     static CP1252: OnceLock<HashMap<char, u16>> = OnceLock::new();
     static EMPTY: OnceLock<HashMap<char, u16>> = OnceLock::new();
     match codec {
-        Codec::Cp932 => {
-            CP932.get_or_init(|| CP932_TABLE.build_map(&table_cp932::ALIAS_OVERRIDES))
-        }
+        Codec::Cp932 => CP932.get_or_init(|| CP932_TABLE.build_map(&table_cp932::ALIAS_OVERRIDES)),
         Codec::Gbk => GBK.get_or_init(|| GBK_TABLE.build_map(&table_gbk::ALIAS_OVERRIDES)),
         Codec::Big5 => BIG5.get_or_init(|| BIG5_TABLE.build_map(&table_big5::ALIAS_OVERRIDES)),
-        Codec::Cp949 => {
-            CP949.get_or_init(|| CP949_TABLE.build_map(&table_cp949::ALIAS_OVERRIDES))
-        }
+        Codec::Cp949 => CP949.get_or_init(|| CP949_TABLE.build_map(&table_cp949::ALIAS_OVERRIDES)),
         Codec::Cp1252 => CP1252.get_or_init(|| CP1252_TABLE.build_map()),
-       
-       
+
         Codec::Utf8 => EMPTY.get_or_init(HashMap::new),
     }
 }
@@ -565,15 +476,7 @@ fn encode_map(codec: Codec) -> &'static HashMap<char, u16> {
 mod tests {
     use super::*;
 
-   
-   
-   
-    fn roundtrip_table<const W: usize>(
-        codec: Codec,
-        table: &TableRef<W>,
-        expect_entries: usize,
-        aliases: usize,
-    ) {
+    fn roundtrip_table<const W: usize>(codec: Codec, table: &TableRef<W>, expect_entries: usize, aliases: usize) {
         let mut checked = 0usize;
         for (r, row) in table.rows.iter().enumerate() {
             let lead = table.lead_lo + r as u8;
@@ -584,23 +487,18 @@ mod tests {
                 checked += 1;
                 let bytes = [lead, table.trail_lo + c as u8];
                 let ch = char::from_u32(u32::from(unit)).unwrap();
-                assert_eq!(
-                    codec.decode(&bytes, b"t").unwrap(),
-                    ch.to_string(),
-                    "{bytes:?}"
-                );
+                assert_eq!(codec.decode(&bytes, b"t").unwrap(), ch.to_string(), "{bytes:?}");
                 let re = codec.encode(ch.to_string().as_str(), b"t").unwrap();
-                assert_eq!(
-                    codec.decode(&re, b"t").unwrap(),
-                    ch.to_string(),
-                    "round trip {bytes:?}"
-                );
+                assert_eq!(codec.decode(&re, b"t").unwrap(), ch.to_string(), "round trip {bytes:?}");
                 if aliases == 0 || re == bytes {
                     assert_eq!(re, bytes, "byte round trip {bytes:?}");
                 }
             }
         }
-        assert_eq!(checked, expect_entries, "entry counts must match the generator audit constants");
+        assert_eq!(
+            checked, expect_entries,
+            "entry counts must match the generator audit constants"
+        );
     }
 
     #[test]
@@ -627,7 +525,6 @@ mod tests {
         roundtrip_table(Codec::Cp949, &CP949_TABLE, entries, aliases);
     }
 
-   
     #[test]
     fn full_table_roundtrip_cp1252() {
         let (entries, _) = Codec::Cp1252.table_audit();
@@ -640,15 +537,11 @@ mod tests {
             let byte = 0x80 + i as u8;
             let ch = char::from_u32(u32::from(unit)).unwrap();
             assert_eq!(Codec::Cp1252.decode(&[byte], b"t").unwrap(), ch.to_string());
-            assert_eq!(
-                Codec::Cp1252.encode(ch.to_string().as_str(), b"t").unwrap(),
-                [byte]
-            );
+            assert_eq!(Codec::Cp1252.encode(ch.to_string().as_str(), b"t").unwrap(), [byte]);
         }
         assert_eq!(checked, entries);
     }
 
-   
     #[test]
     fn cp1252_spanish_roundtrip() {
         let codec = Codec::Cp1252;
@@ -661,8 +554,6 @@ mod tests {
         assert!(codec.encode("中文", b"t").is_err());
     }
 
-   
-   
     #[test]
     fn cp949_korean_roundtrip_and_trail_ranges() {
         let codec = Codec::Cp949;
@@ -684,7 +575,6 @@ mod tests {
         assert!(codec.is_trail(0xFE));
     }
 
-   
     #[test]
     fn utf8_roundtrip_and_stepping() {
         let codec = Codec::Utf8;
@@ -706,28 +596,26 @@ mod tests {
         assert_eq!(codec.char_len_at("｜".as_bytes(), 0), 3);
         assert_eq!(codec.char_len_at("😀".as_bytes(), 0), 4);
         assert_eq!(codec.char_len_at(b"a", 0), 1);
-       
+
         assert!(codec.decode(&[0xE3, 0x81], b"t").is_err());
         assert!(codec.decode(&[0x80], b"t").is_err());
         assert!(codec.next_char(&[0xE3, 0x81], 0).is_none());
-       
+
         assert_eq!(codec.encode_char('A'), Some(0x41));
         assert_eq!(codec.encode_char('終'), None);
         assert!(codec.can_encode('終'));
     }
 
-   
     #[test]
     fn auto_detects_utf8() {
         let jp = "ゲームコンテンツを終了します。".as_bytes();
         assert_eq!(auto::detect(&[jp]).codec, Codec::Utf8);
         assert_eq!(auto::detect(&[b"SCORE=100"]).codec, Codec::Cp932);
-       
+
         let bad: &[u8] = &[0x83, 0x65, 0x83, 0x58, 0x83, 0x67];
         assert_ne!(auto::detect(&[bad]).codec, Codec::Utf8);
     }
 
-   
     fn single_byte_roundtrip(codec: Codec) {
         let high: &[u16; 0x80] = match codec {
             Codec::Cp932 => CP932_TABLE.single_high,

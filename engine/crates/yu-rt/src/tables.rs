@@ -21,20 +21,14 @@ fn wrap_table(what: &str, cause: yu_log::Diag) -> yu_log::Diag {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParamKind {
-   
     Numeric,
-   
+
     String,
-   
-   
-   
-   
-   
-   
+
     VariableRef,
-   
+
     NumericOffset,
-   
+
     Other(u8),
 }
 
@@ -61,9 +55,9 @@ impl ParamKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParamDecl {
     pub name: String,
-   
+
     pub kind: ParamKind,
-   
+
     pub checker: u8,
 }
 
@@ -78,17 +72,11 @@ pub struct YscmTable {
     pub version: u32,
     pub commands: Vec<CommandDecl>,
     by_name: BTreeMap<String, usize>,
-   
-   
+
     pub format: yu_format::yscm::CommandTable,
 }
 
 impl YscmTable {
-   
-   
-   
-   
-   
     pub fn from_format(fmt: yu_format::yscm::CommandTable) -> Result<Self, yu_log::Diag> {
         let mut by_name = BTreeMap::new();
         let mut commands = Vec::with_capacity(fmt.commands.len());
@@ -138,7 +126,6 @@ impl YscmTable {
         self.commands.is_empty()
     }
 
-   
     pub fn param(&self, index: u8, slot: u8) -> Option<&ParamDecl> {
         self.command(index)?.params.get(slot as usize)
     }
@@ -146,19 +133,18 @@ impl YscmTable {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Label {
-   
     pub name_bytes: Vec<u8>,
-   
+
     pub name: String,
-   
+
     pub hash: u32,
-   
+
     pub pc: u32,
-   
+
     pub script_id: u16,
-   
+
     pub base_a: u8,
-   
+
     pub base_b: u8,
 }
 
@@ -170,7 +156,6 @@ pub struct LabelTable {
 }
 
 impl LabelTable {
-   
     pub fn from_format(fmt: yu_format::yslb::YslLabels) -> Result<Self, yu_log::Diag> {
         let mut by_name = BTreeMap::new();
         let mut labels = Vec::with_capacity(fmt.entries.len());
@@ -200,12 +185,10 @@ impl LabelTable {
         })
     }
 
-   
     pub fn get_bytes(&self, name: &[u8]) -> Option<&Label> {
         self.by_name.get(name).map(|&i| &self.labels[i])
     }
 
-   
     pub fn get(&self, name: &str) -> Option<&Label> {
         self.by_name.get(name.as_bytes()).map(|&i| &self.labels[i])
     }
@@ -218,7 +201,6 @@ impl LabelTable {
         self.labels.is_empty()
     }
 
-   
     pub fn iter(&self) -> impl Iterator<Item = &Label> {
         self.labels.iter()
     }
@@ -229,22 +211,20 @@ pub enum VarInit {
     Int(i64),
     Float(f64),
     Str(Vec<u8>),
-   
+
     None,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarRecord {
-   
-   
     pub kind: u8,
-   
+
     pub group: u8,
-   
+
     pub script_id: u16,
-   
+
     pub var_id: u16,
-   
+
     pub value_type: u8,
     pub dims: Vec<u32>,
     pub init: VarInit,
@@ -257,7 +237,6 @@ pub struct VarImage {
 }
 
 impl VarImage {
-   
     pub fn from_format(fmt: yu_format::ysvr::VarDecls) -> Result<Self, yu_log::Diag> {
         use yu_format::Init;
         let records = fmt
@@ -284,12 +263,10 @@ impl VarImage {
         })
     }
 
-   
     pub fn globals(&self) -> impl Iterator<Item = &VarRecord> {
         self.records.iter().filter(|r| matches!(r.kind, 1 | 3))
     }
 
-   
     pub fn locals_of(&self, script_id: u16) -> impl Iterator<Item = &VarRecord> {
         self.records
             .iter()
@@ -311,17 +288,6 @@ impl VarRecord {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn str_init_needs_eval(&self) -> bool {
         let VarInit::Str(raw) = &self.init else {
             return false;
@@ -335,7 +301,6 @@ impl VarRecord {
         }
     }
 
-   
     pub fn str_init_bytes(&self) -> Option<&[u8]> {
         match &self.init {
             VarInit::Str(raw) => Some(raw),
@@ -360,15 +325,15 @@ fn decode_str_init(raw: &[u8]) -> Vec<u8> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptEntry {
     pub index: u32,
-   
+
     pub path: Vec<u8>,
-   
+
     pub file_time: u64,
-   
+
     pub var_count: u32,
-   
+
     pub label_count: u32,
-   
+
     pub text_count: u32,
 }
 
@@ -379,8 +344,6 @@ pub struct ScriptList {
 }
 
 impl ScriptList {
-   
-   
     pub fn from_format(fmt: yu_format::ystl::ScriptList) -> Result<Self, yu_log::Diag> {
         let entries = fmt
             .entries
@@ -400,16 +363,12 @@ impl ScriptList {
         })
     }
 
-   
     pub fn text_count(&self, script_id: u16) -> Option<u32> {
         self.entries.get(script_id as usize).map(|e| e.text_count)
     }
 
-   
     pub fn path_of(&self, script_id: u16) -> Option<&[u8]> {
-        self.entries
-            .get(script_id as usize)
-            .map(|e| e.path.as_slice())
+        self.entries.get(script_id as usize).map(|e| e.path.as_slice())
     }
 
     pub fn len(&self) -> usize {
@@ -455,31 +414,26 @@ pub struct ScriptFile {
     pub version: u32,
     pub groups: Vec<GroupRec>,
     pub windows: Vec<WindowRec>,
-   
+
     first_window: Vec<usize>,
-   
+
     pool: Vec<u8>,
-   
+
     part4: Vec<u8>,
-   
+
     code_offsets: Vec<u32>,
-   
+
     window_offsets: Vec<u32>,
 }
 
 impl ScriptFile {
-   
-   
-   
-   
     pub fn parse(script_id: u32, data: &[u8], key: [u8; 4]) -> Result<Self, yu_log::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
-        let segs = yu_format::ystb::Segments::decrypt(data, &key, origin.as_bytes())
-            .map_err(|d| wrap_table(&origin, d))?;
+        let segs =
+            yu_format::ystb::Segments::decrypt(data, &key, origin.as_bytes()).map_err(|d| wrap_table(&origin, d))?;
         Self::from_segments(script_id, segs)
     }
 
-   
     pub fn parse_with_table(
         script_id: u32,
         data: &[u8],
@@ -492,14 +446,7 @@ impl ScriptFile {
         Self::from_segments(script_id, segs)
     }
 
-   
-   
-   
-   
-    fn from_segments(
-        script_id: u32,
-        segs: yu_format::ystb::Segments,
-    ) -> Result<Self, yu_log::Diag> {
+    fn from_segments(script_id: u32, segs: yu_format::ystb::Segments) -> Result<Self, yu_log::Diag> {
         let count = segs.count as usize;
         let mut groups = Vec::with_capacity(count);
         let mut first_window = Vec::with_capacity(count);
@@ -515,11 +462,7 @@ impl ScriptFile {
             acc += g.window_count as usize;
             groups.push(g);
         }
-        let windows: Vec<WindowRec> = segs
-            .args_index
-            .chunks_exact(12)
-            .map(WindowRec::from_bytes)
-            .collect();
+        let windows: Vec<WindowRec> = segs.args_index.chunks_exact(12).map(WindowRec::from_bytes).collect();
         let code_offsets = segs.code_offsets;
         let mut window_offsets: Vec<u32> = windows.iter().map(|w| w.offset).collect();
         window_offsets.sort_unstable();
@@ -547,7 +490,6 @@ impl ScriptFile {
         self.groups.get(pc)
     }
 
-   
     pub fn group_windows(&self, pc: usize) -> &[WindowRec] {
         let Some(&start) = self.first_window.get(pc) else {
             return &[];
@@ -556,19 +498,12 @@ impl ScriptFile {
         &self.windows[start..start + n]
     }
 
-   
     pub fn window_payload(&self, w: &WindowRec) -> Option<&[u8]> {
         let start = w.offset as usize;
         let end = start.checked_add(w.length as usize)?;
         self.pool.get(start..end)
     }
 
-   
-   
-   
-   
-   
-   
     pub fn window_payload_with_tail(&self, w: &WindowRec) -> Option<(&[u8], &[u8])> {
         let start = w.offset as usize;
         let end = start.checked_add(w.length as usize)?;
@@ -581,47 +516,32 @@ impl ScriptFile {
         Some((window, tail))
     }
 
-   
     fn next_window_offset(&self, start: usize) -> Option<usize> {
         let index = self
             .window_offsets
             .partition_point(|&offset| (offset as usize) <= start);
-        self.window_offsets
-            .get(index)
-            .map(|&offset| offset as usize)
+        self.window_offsets.get(index).map(|&offset| offset as usize)
     }
 
-   
     pub fn part4(&self) -> &[u8] {
         &self.part4
     }
 
-   
     pub fn pool(&self) -> &[u8] {
         &self.pool
     }
 
-   
-   
-   
-   
-   
     pub fn source_position(&self, pc: usize) -> Option<u32> {
         let off = pc * 4;
         let b = self.part4.get(off..off + 4)?;
         Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
-   
     #[must_use]
     pub fn is_v2(&self) -> bool {
         yu_format::ystb::is_v2(self.version)
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn pc_for_code_offset(&self, offset: u32) -> Option<u32> {
         self.code_offsets
@@ -630,16 +550,11 @@ impl ScriptFile {
             .and_then(|pc| u32::try_from(pc).ok())
     }
 
-   
     #[must_use]
     pub fn code_offset_at(&self, pc: usize) -> Option<u32> {
         self.code_offsets.get(pc).copied()
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn pc_covering_code_offset(&self, offset: u32) -> Option<u32> {
         match self.code_offsets.binary_search(&offset) {
@@ -656,15 +571,11 @@ pub struct BootTables {
     pub labels: LabelTable,
     pub vars: VarImage,
     pub scripts: ScriptList,
-   
-   
+
     pub config: yu_format::yscf::Yscf,
-   
+
     pub ycd: Option<crate::ycd::YcdTable>,
-   
-   
-   
-   
+
     pub sysvars: crate::sysvar_abi::SysVarTable,
 }
 
@@ -672,85 +583,50 @@ pub struct BootTables {
 pub struct TableSet {
     pub boot: BootTables,
     pub scripts: BTreeMap<u32, ScriptFile>,
-   
+
     pub script_paths: BTreeMap<u32, Vec<u8>>,
     pub key: [u8; 4],
 }
 
 impl TableSet {
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn load(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_log::Diag> {
         Self::load_from(src, None, key)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn load_from(
         src: &dyn yu_vfs::DataSource,
         aux: Option<&dyn yu_vfs::DataSource>,
         key: [u8; 4],
     ) -> Result<Self, yu_log::Diag> {
         let yscm = YscmTable::from_format(
-            yu_format::yscm::CommandTable::parse(
-                &read(src, b"ysbin/ysc.ybn", "ysc")?,
-                b"ysbin/ysc.ybn",
-            )
-            .map_err(|d| wrap_table("ysc.ybn", d))?,
+            yu_format::yscm::CommandTable::parse(&read(src, b"ysbin/ysc.ybn", "ysc")?, b"ysbin/ysc.ybn")
+                .map_err(|d| wrap_table("ysc.ybn", d))?,
         )?;
         let mut labels = LabelTable::from_format(
-            yu_format::yslb::YslLabels::parse(
-                &read(src, b"ysbin/ysl.ybn", "ysl")?,
-                b"ysbin/ysl.ybn",
-            )
-            .map_err(|d| wrap_table("ysl.ybn", d))?,
+            yu_format::yslb::YslLabels::parse(&read(src, b"ysbin/ysl.ybn", "ysl")?, b"ysbin/ysl.ybn")
+                .map_err(|d| wrap_table("ysl.ybn", d))?,
         )?;
-       
-       
-       
+
         if yu_format::ystb::is_v2(labels.version) {
             convert_v2_labels(src, &mut labels, &yscm.format, key)?;
         }
         let vars = VarImage::from_format(
-            yu_format::ysvr::VarDecls::parse(
-                &read(src, b"ysbin/ysv.ybn", "ysv")?,
-                b"ysbin/ysv.ybn",
-            )
-            .map_err(|d| wrap_table("ysv.ybn", d))?,
+            yu_format::ysvr::VarDecls::parse(&read(src, b"ysbin/ysv.ybn", "ysv")?, b"ysbin/ysv.ybn")
+                .map_err(|d| wrap_table("ysv.ybn", d))?,
         )?;
         let scripts = ScriptList::from_format(
-            yu_format::ystl::ScriptList::parse(
-                &read(src, b"ysbin/yst_list.ybn", "yst_list")?,
-                b"ysbin/yst_list.ybn",
-            )
-            .map_err(|d| wrap_table("yst_list.ybn", d))?,
+            yu_format::ystl::ScriptList::parse(&read(src, b"ysbin/yst_list.ybn", "yst_list")?, b"ysbin/yst_list.ybn")
+                .map_err(|d| wrap_table("yst_list.ybn", d))?,
         )?;
-        let config = yu_format::yscf::Yscf::parse(
-            &read(src, b"ysbin/yscfg.ybn", "yscfg")?,
-            b"ysbin/yscfg.ybn",
-        )
-        .map_err(|d| wrap_table("yscfg.ybn", d))?;
-       
+        let config = yu_format::yscf::Yscf::parse(&read(src, b"ysbin/yscfg.ybn", "yscfg")?, b"ysbin/yscfg.ybn")
+            .map_err(|d| wrap_table("yscfg.ybn", d))?;
+
         let ycd_bytes = match read(src, b"system/YSCom/YSCom.ycd", "YSCom.ycd") {
             Ok(b) => Some((b, "system/YSCom/YSCom.ycd".to_string())),
             Err(primary) => match aux {
                 Some(aux) => match read(aux, b"system/YSCom/YSCom.ycd", "YSCom.ycd (aux)") {
                     Ok(b) => Some((b, "system/YSCom/YSCom.ycd (aux)".to_string())),
                     Err(_) => {
-                       
                         let _ = primary;
                         None
                     }
@@ -765,17 +641,12 @@ impl TableSet {
                 let sysvars = crate::sysvar_abi::SysVarTable::from_ycd(&table, path, sha);
                 (Some(table), sysvars)
             }
-           
-           
+
             None => (None, crate::sysvar_abi::SysVarTable::select_for(&vars)?),
         };
 
-       
-       
-       
         sysvars.verify_against_ysvr(&vars)?;
-       
-       
+
         crate::vm::handlers::required_commands(&yscm)?;
 
         let mut script_paths = BTreeMap::new();
@@ -798,17 +669,11 @@ impl TableSet {
         })
     }
 
-   
-    pub fn load_script(
-        &mut self,
-        src: &dyn yu_vfs::DataSource,
-        script_id: u32,
-    ) -> Result<&ScriptFile, yu_log::Diag> {
+    pub fn load_script(&mut self, src: &dyn yu_vfs::DataSource, script_id: u32) -> Result<&ScriptFile, yu_log::Diag> {
         if !self.scripts.contains_key(&script_id) {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "script")?;
-            let file =
-                ScriptFile::parse_with_table(script_id, &bytes, self.key, &self.boot.yscm.format)?;
+            let file = ScriptFile::parse_with_table(script_id, &bytes, self.key, &self.boot.yscm.format)?;
             self.scripts.insert(script_id, file);
         }
         Ok(self.scripts.get(&script_id).expect("just inserted"))
@@ -886,11 +751,8 @@ fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>
 mod tests {
     use super::*;
 
-   
-   
     #[test]
     fn script_file_projection_roundtrip() {
-       
         let mut payload = vec![b'M'];
         payload.extend_from_slice(&7u16.to_le_bytes());
         payload.extend_from_slice(b"\"x\"");
@@ -913,12 +775,7 @@ mod tests {
         data.extend_from_slice(&4u32.to_le_bytes());
         data.extend_from_slice(&0u32.to_le_bytes());
         let k = [0x11u8, 0x22, 0x33, 0x44];
-        let xor = |d: &[u8]| {
-            d.iter()
-                .enumerate()
-                .map(|(i, b)| b ^ k[i % 4])
-                .collect::<Vec<u8>>()
-        };
+        let xor = |d: &[u8]| d.iter().enumerate().map(|(i, b)| b ^ k[i % 4]).collect::<Vec<u8>>();
         let line_no = 9u32.to_le_bytes();
         data.extend_from_slice(&xor(&inst));
         data.extend_from_slice(&xor(&windows));
@@ -936,29 +793,20 @@ mod tests {
         assert_eq!(sf.source_position(0), Some(9));
     }
 
-   
     #[test]
     fn ysvr_string_init_decodes_ystb_literal() {
-        assert_eq!(
-            decode_str_init(b"M\x10\x00\"SCENARIO_START\""),
-            b"SCENARIO_START"
-        );
-        assert_eq!(
-            decode_str_init(b"M\x13\x00\"es.ScenarioScript\""),
-            b"es.ScenarioScript"
-        );
-       
+        assert_eq!(decode_str_init(b"M\x10\x00\"SCENARIO_START\""), b"SCENARIO_START");
+        assert_eq!(decode_str_init(b"M\x13\x00\"es.ScenarioScript\""), b"es.ScenarioScript");
+
         assert_eq!(decode_str_init(b"M\x02\x00\"\""), b"");
     }
 
-   
     #[test]
     fn ysvr_string_init_keeps_escapes() {
         assert_eq!(decode_str_init(b"M\x06\x00\"a\\nb\""), b"a\nb");
         assert_eq!(decode_str_init(b"M\x06\x00\"a\\\\b\""), b"a\\b");
     }
 
-   
     #[test]
     fn ysvr_string_init_non_literal_is_verbatim() {
         assert_eq!(decode_str_init(b"plain"), b"plain");

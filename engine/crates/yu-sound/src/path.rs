@@ -2,9 +2,8 @@ pub const SOUND_ROOT: &[u8] = b"S0";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NormalizedId {
-   
     pub key: Vec<u8>,
-   
+
     pub trailing_slash: bool,
 }
 
@@ -12,17 +11,12 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
     let trailing_slash = id.last() == Some(&b'/');
     let special = id.iter().any(|&b| b == b'.' || b == b'/' || b == b':');
     if !special {
-       
-       
         let mut key = SOUND_ROOT.to_vec();
         key.push(b'/');
         key.extend_from_slice(id);
-        return Some(NormalizedId {
-            key,
-            trailing_slash,
-        });
+        return Some(NormalizedId { key, trailing_slash });
     }
-   
+
     let mut tmp: Vec<u8> = Vec::new();
     let rest = if id.first() == Some(&b':') {
         if id.get(1) == Some(&b'/') {
@@ -44,8 +38,7 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
     if tmp.contains(&b' ') {
         return None;
     }
-   
-   
+
     let mut segs: Vec<&[u8]> = Vec::new();
     let mut start = 0usize;
     for i in 0..=tmp.len() {
@@ -76,10 +69,7 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
         }
         key.extend_from_slice(seg);
     }
-    Some(NormalizedId {
-        key,
-        trailing_slash,
-    })
+    Some(NormalizedId { key, trailing_slash })
 }
 
 #[cfg(test)]
@@ -103,7 +93,6 @@ mod tests {
 
     #[test]
     fn absolute_ids_skip_prefix() {
-       
         assert_eq!(key(b":/S0/"), b"S0");
         assert_eq!(key(b":/S0/BGM/"), b"S0/BGM");
         assert_eq!(key(b":S0"), b"S0");
@@ -127,7 +116,7 @@ mod tests {
     #[test]
     fn space_is_rejected_on_slow_path_only() {
         assert!(normalize(b"BGM/A 1").is_none());
-       
+
         assert_eq!(key(b"BGM A"), b"S0/BGM A");
     }
 

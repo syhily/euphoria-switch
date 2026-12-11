@@ -6,21 +6,24 @@ use yu_log::Diag;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum VmEvent {
-   
-    FrameStart { frame: u64 },
-   
-    FrameEnd { frame: u64 },
-   
+    FrameStart {
+        frame: u64,
+    },
+
+    FrameEnd {
+        frame: u64,
+    },
+
     Command {
         frame: u64,
         script: u32,
         pc: u32,
-       
+
         name: String,
-       
+
         args: Vec<ArgValue>,
     },
-   
+
     Jump {
         frame: u64,
         script: u32,
@@ -29,51 +32,54 @@ pub enum VmEvent {
         to_script: u32,
         kind: JumpKind,
     },
-   
+
     TaskSpawn {
         frame: u64,
         id: String,
         script: u32,
         pc: u32,
         enabled: bool,
-       
+
         main: bool,
     },
-   
-    TaskFinish { frame: u64, id: String },
-   
+
+    TaskFinish {
+        frame: u64,
+        id: String,
+    },
+
     Wait {
         frame: u64,
         task: String,
         frames: Option<u32>,
         time_ms: Option<u32>,
     },
-   
+
     Text {
         frame: u64,
-       
-       
-       
-       
+
         id: Vec<u8>,
-       
+
         bytes: Vec<u8>,
     },
-   
-    ReturnCode { frame: u64, line: u32 },
-   
-    Fps { frame: u64, fps: u32, skip: bool },
-   
+
+    ReturnCode {
+        frame: u64,
+        line: u32,
+    },
+
+    Fps {
+        frame: u64,
+        fps: u32,
+        skip: bool,
+    },
+
     SystemCall {
         frame: u64,
         name: String,
         args: Vec<ArgValue>,
     },
-   
-   
-   
-   
-   
+
     DomainCall {
         frame: u64,
         domain: Domain,
@@ -82,9 +88,12 @@ pub enum VmEvent {
         script: Option<u32>,
         pc: Option<u32>,
     },
-   
-    End { frame: u64, restart: bool },
-   
+
+    End {
+        frame: u64,
+        restart: bool,
+    },
+
     Diag {
         frame: u64,
         code: String,
@@ -97,19 +106,7 @@ pub struct ArgValue {
     pub slot: u8,
     pub value: Value,
     pub reference: Option<VarRef>,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub offset: bool,
 }
 
@@ -123,7 +120,6 @@ impl ArgValue {
         }
     }
 
-   
     pub fn with_ref(slot: u8, value: Value, var: VarRef) -> Self {
         Self {
             slot,
@@ -136,13 +132,10 @@ impl ArgValue {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DomainArg<'a> {
-   
     pub name: std::borrow::Cow<'a, str>,
-   
+
     pub slot: u8,
-   
-   
-   
+
     pub value: &'a Value,
 }
 
@@ -215,17 +208,7 @@ impl Domain {
 }
 
 impl VmEvent {
-   
-   
-   
-   
-   
-   
-   
-    pub fn domain_args<'a>(
-        &'a self,
-        yscm: &'a crate::tables::YscmTable,
-    ) -> Option<Vec<DomainArg<'a>>> {
+    pub fn domain_args<'a>(&'a self, yscm: &'a crate::tables::YscmTable) -> Option<Vec<DomainArg<'a>>> {
         let VmEvent::DomainCall { name, args, .. } = self else {
             return None;
         };
@@ -247,7 +230,6 @@ impl VmEvent {
         )
     }
 
-   
     pub fn sub(&self) -> &'static str {
         match self {
             VmEvent::FrameStart { .. } | VmEvent::FrameEnd { .. } => "frame",
@@ -262,7 +244,6 @@ impl VmEvent {
         }
     }
 
-   
     pub fn kind(&self) -> &'static str {
         match self {
             VmEvent::FrameStart { .. } => "frame_start",
@@ -282,7 +263,6 @@ impl VmEvent {
         }
     }
 
-   
     pub fn frame(&self) -> u64 {
         match self {
             VmEvent::FrameStart { frame }
@@ -305,28 +285,20 @@ impl VmEvent {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MovieInfo {
-   
     pub frames: u32,
-   
+
     pub width: u32,
-   
+
     pub height: u32,
-   
+
     pub fps: u32,
-   
+
     pub has_alpha: bool,
 }
 
 pub trait GraphicsHost {
-   
     fn apply_event(&mut self, ev: &VmEvent);
 
-   
-   
-   
-   
-   
-   
     fn apply_domain(
         &mut self,
         domain: Domain,
@@ -346,46 +318,18 @@ pub trait GraphicsHost {
         });
     }
 
-   
-   
-   
-   
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag>;
 
-   
-   
-   
-   
-   
-   
     fn note_asset_size(&mut self, _key: &[u8], _width: u32, _height: u32) {}
 
-   
-   
-   
-   
-   
     fn note_movie(&mut self, _key: &[u8], _info: MovieInfo) {}
 
-   
-   
-   
-   
     fn set_pointer(&mut self, _x: i64, _y: i64) {}
 
-   
-   
-   
-   
-   
-   
     fn capture_layer(&mut self, _id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         Ok(None)
     }
 
-   
-   
-   
     fn restore_layer(&mut self, _id: &[u8], _image: &CapturedImage) -> Result<bool, Diag> {
         Ok(false)
     }
@@ -393,13 +337,12 @@ pub trait GraphicsHost {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MovieGeometry {
-   
     pub x: f64,
-   
+
     pub y: f64,
-   
+
     pub sx: f64,
-   
+
     pub sy: f64,
 }
 
@@ -412,9 +355,8 @@ pub struct MovieFrame<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MovieAudioInfo {
-   
     pub sample_rate: u32,
-   
+
     pub channels: u16,
 }
 
@@ -427,7 +369,6 @@ pub enum MovieBackend {
 }
 
 impl MovieBackend {
-   
     pub fn parse(text: &str) -> Result<Self, String> {
         match text.trim().to_ascii_lowercase().as_str() {
             "auto" => Ok(Self::Auto),
@@ -458,7 +399,6 @@ impl MovieHostFactory {
         Self(Arc::new(create))
     }
 
-   
     #[must_use]
     pub fn create(&self) -> Box<dyn MovieHost> {
         (self.0)()
@@ -472,132 +412,68 @@ impl fmt::Debug for MovieHostFactory {
 }
 
 pub trait MovieHost {
-   
-   
-   
-   
-   
-   
-   
     fn open(&mut self, file: &[u8], bytes: &[u8]) -> Result<(), Diag>;
 
-   
     fn set_playing(&mut self, playing: bool) -> Result<(), Diag>;
 
-   
     fn set_volume(&mut self, volume: i64);
 
-   
     fn set_geometry(&mut self, geometry: MovieGeometry);
 
-   
-   
-   
-   
-   
     fn is_playing(&mut self) -> bool {
         true
     }
 
-   
-   
     fn media_size(&mut self) -> Option<(u32, u32)> {
         None
     }
 
-   
-   
-   
-   
-   
-   
-   
     fn frame(&mut self, _now_ms: u64) -> Option<MovieFrame<'_>> {
         None
     }
 
-   
-   
-   
-   
-   
     fn take_frame(&mut self, now_ms: u64) -> Option<(u32, u32, Vec<u8>)> {
         let frame = self.frame(now_ms)?;
         Some((frame.width, frame.height, frame.rgba.to_vec()))
     }
 
-   
-   
-   
-   
     fn recycle_frame_buffer(&mut self, _rgba: Vec<u8>) {}
 
-   
-   
-   
-   
-   
-   
     fn audio_written_pts(&self) -> Option<f64> {
         None
     }
 
-   
-   
-   
     fn set_av_clock(&mut self, _clock_ms: Option<u64>) {}
 
-   
-   
-   
-   
-   
     fn take_audio(&mut self, _out: &mut Vec<i16>) -> Option<MovieAudioInfo> {
         None
     }
 
-   
-   
-   
-   
-    fn take_audio_limited(
-        &mut self,
-        out: &mut Vec<i16>,
-        _max_frames: usize,
-    ) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(&mut self, out: &mut Vec<i16>, _max_frames: usize) -> Option<MovieAudioInfo> {
         self.take_audio(out)
     }
 
-   
-   
-   
-   
     fn backend_label(&self) -> &'static str {
         "custom"
     }
 
-   
     fn close(&mut self);
 }
 
 pub trait SoundHost {
-   
     fn apply_event(&mut self, ev: &VmEvent);
 
-   
     fn advance(&mut self, _now_ms: u32) {}
 
-   
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag>;
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarSnapshot {
-   
     pub ty: ElemType,
-   
+
     pub dims: Vec<u32>,
-   
+
     pub data: Vec<Value>,
 }
 
@@ -613,66 +489,33 @@ pub struct LoadedBlock {
 }
 
 pub trait RegistryHost {
-   
-   
-   
-    fn read_value(
-        &mut self,
-        hive: &str,
-        subkey: &[u8],
-        name: Option<&[u8]>,
-    ) -> Option<RegistryValue>;
+    fn read_value(&mut self, hive: &str, subkey: &[u8], name: Option<&[u8]>) -> Option<RegistryValue>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RegistryValue {
-   
     String(Vec<u8>),
-   
-   
+
     Dword(u32),
 }
 
 pub trait SaveHost {
-   
-   
-   
     fn apply_event(&mut self, ev: &VmEvent);
 
-   
     fn reserve(&mut self, dno: u32, var: VarRef, snap: &VarSnapshot) -> Result<(), Diag>;
 
-   
-   
-   
-    fn reserve_group(
-        &mut self,
-        dno: u32,
-        ty: ElemType,
-        group: u8,
-        vars: &[(u16, VarSnapshot)],
-    ) -> Result<(), Diag>;
+    fn reserve_group(&mut self, dno: u32, ty: ElemType, group: u8, vars: &[(u16, VarSnapshot)]) -> Result<(), Diag>;
 
-   
     fn flush(&mut self, file: &str) -> Result<(), Diag>;
 
-   
-   
-   
-   
-   
     fn dno_limit(&self) -> u32 {
         1024
     }
 
-   
     fn save_end(&mut self);
 
-   
     fn load_block(&mut self, file: &str, dno: u32) -> Result<LoadedBlock, Diag>;
 
-   
-   
     fn load_mem_pack(&mut self, file: &str) -> Result<(), Diag> {
         let _ = file;
         Err(crate::diag::cmd_unimplemented(
@@ -681,8 +524,6 @@ pub trait SaveHost {
         ))
     }
 
-   
-   
     fn save_mem(&mut self, slot: u32) -> Result<(), Diag> {
         let _ = slot;
         Err(crate::diag::cmd_unimplemented(
@@ -691,12 +532,6 @@ pub trait SaveHost {
         ))
     }
 
-   
-   
-   
-   
-   
-   
     fn pack_mem(&mut self) -> Result<(), Diag> {
         Err(crate::diag::cmd_unimplemented(
             "SAVE",
@@ -704,7 +539,6 @@ pub trait SaveHost {
         ))
     }
 
-   
     fn load_block_mem(&mut self, slot: u32, dno: u32) -> Result<LoadedBlock, Diag> {
         let _ = (slot, dno);
         Err(crate::diag::cmd_unimplemented(
@@ -713,7 +547,6 @@ pub trait SaveHost {
         ))
     }
 
-   
     fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<CapturedImage, Diag> {
         let _ = (slot, dno);
         Err(crate::diag::cmd_unimplemented(
@@ -722,11 +555,6 @@ pub trait SaveHost {
         ))
     }
 
-   
-   
-   
-   
-   
     fn reserve_image(&mut self, dno: u32, image: &CapturedImage) -> Result<(), Diag> {
         let _ = (dno, image);
         Err(crate::diag::cmd_unimplemented(
@@ -735,7 +563,6 @@ pub trait SaveHost {
         ))
     }
 
-   
     fn load_image(&mut self, file: &str, dno: u32) -> Result<CapturedImage, Diag> {
         let _ = (file, dno);
         Err(crate::diag::cmd_unimplemented(
@@ -749,7 +576,7 @@ pub trait SaveHost {
 pub struct CapturedImage {
     pub width: u32,
     pub height: u32,
-   
+
     pub rgba: Vec<u8>,
 }
 

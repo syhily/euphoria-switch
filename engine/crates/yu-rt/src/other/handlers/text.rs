@@ -8,33 +8,7 @@ use crate::vm::{Cmd, ExecState, Vm, VmError};
 use yu_log::Boundary;
 
 impl Vm {
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    pub(crate) fn other_op_text_file(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_text_file(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut target: Option<LValue> = None;
@@ -43,10 +17,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match name {
                 "FILE" => match self.eval_window(st, w)? {
                     Value::Str(bytes) => file = Some(bytes),
@@ -66,15 +37,11 @@ impl Vm {
                     }
                 }
                 _ => {
-                   
-                   
                     let _ = self.eval_window(st, w);
                 }
             }
         }
         let Some(bytes) = file else {
-           
-           
             if clear {
                 self.clear_text();
             }
@@ -85,9 +52,7 @@ impl Vm {
             });
             return Ok(StepOutcome::Continue);
         };
-       
-       
-       
+
         let Some(lv) = target else {
             if clear {
                 self.clear_text();
@@ -99,13 +64,10 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-       
-       
-       
+
         let mut path = bytes;
         normalize_text_file_path(&mut path, self.script_text_codec(st.script_id));
         let Some(data) = self.open_asset(&path) else {
-           
             self.report(diag::recoverable(
                 code::rt::TEXT_FILE,
                 Boundary::Script,
@@ -116,8 +78,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Yield);
         };
-       
-       
+
         if clear {
             self.clear_text();
         }
@@ -169,13 +130,9 @@ impl Vm {
         let lines = self.rewrite_scenario_lines(st, &path, lines);
         for (index, line) in lines.into_iter().enumerate() {
             if index >= limit {
-               
                 break;
             }
-            if let Err(d) = self
-                .store_mut()
-                .write(var, &[index as i64], &Value::Str(line))
-            {
+            if let Err(d) = self.store_mut().write(var, &[index as i64], &Value::Str(line)) {
                 self.report(d);
                 break;
             }
@@ -188,21 +145,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    fn rewrite_scenario_lines(
-        &mut self,
-        st: &ExecState,
-        path: &[u8],
-        lines: Vec<Vec<u8>>,
-    ) -> Vec<Vec<u8>> {
+    fn rewrite_scenario_lines(&mut self, st: &ExecState, path: &[u8], lines: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
         if self.translation.is_none() {
             return lines;
         }
@@ -218,8 +161,6 @@ impl Vm {
                 .as_mut()
                 .and_then(|table| table.lookup_scenario(&file, line_no));
             let Some(units) = units else {
-               
-               
                 let _ = yu_format::scenario::scan_units(codec, &line, &mut state);
                 out.push(line);
                 continue;
@@ -242,7 +183,9 @@ impl Vm {
                     self.report(diag::recoverable(
                         code::rt::TEXT_FILE,
                         Boundary::Script,
-                        format!("translated line rewrite failed {file} line {line_no}: {error} (keeping the original line)"),
+                        format!(
+                            "translated line rewrite failed {file} line {line_no}: {error} (keeping the original line)"
+                        ),
                     ));
                     out.push(line);
                 }
@@ -257,9 +200,6 @@ fn normalize_text_file_path(path: &mut [u8], codec: yu_format::Codec) {
     while i < path.len() {
         let b = path[i];
         if codec.is_lead(b) {
-           
-           
-           
             i += if codec == yu_format::Codec::Utf8 {
                 codec.unit_len_at(path, i).max(1)
             } else {
@@ -305,8 +245,7 @@ fn text_file_lines(data: &[u8]) -> Vec<Vec<u8>> {
             _ => i += 1,
         }
     }
-   
-   
+
     lines.push(Vec::new());
     lines.push(Vec::new());
     lines
@@ -319,7 +258,6 @@ mod text_file_tests {
 
     #[test]
     fn utf8_invalid_lead_does_not_hide_ascii_path_bytes() {
-       
         let mut path = b"\xe3/A\xf0Z/\xe3\x81/A".to_vec();
         normalize_text_file_path(&mut path, Codec::Utf8);
         assert_eq!(path, b"\xe3\\a\xf0z\\\xe3\x81\\a");
@@ -332,9 +270,6 @@ mod text_file_tests {
         assert_eq!(path, "scenario\\é終😀\\a.txt".as_bytes());
     }
 
-   
-   
-   
     #[test]
     fn big5_trail_is_not_lowercased() {
         let mut path = vec![0xA1, 0x41, b'/', b'A'];
@@ -346,9 +281,6 @@ mod text_file_tests {
         );
     }
 
-   
-   
-   
     #[test]
     fn lead_stepping_is_independent_of_trail_validity() {
         let mut path = vec![0xA1, 0x2F, b'/'];
@@ -356,8 +288,6 @@ mod text_file_tests {
         assert_eq!(path, vec![0xA1, 0x2F, b'\\']);
     }
 
-   
-   
     #[test]
     fn cp932_trail_bytes_are_opaque() {
         let mut path = vec![0x83, 0x5C, b'/', b'X'];
@@ -365,7 +295,6 @@ mod text_file_tests {
         assert_eq!(path, vec![0x83, 0x5C, b'\\', b'x']);
     }
 
-   
     #[test]
     fn ascii_path_matches_legacy_normalization() {
         let mut path = b"SCENARIO/Start.TXT".to_vec();
@@ -373,7 +302,6 @@ mod text_file_tests {
         assert_eq!(path, b"scenario\\start.txt");
     }
 
-   
     #[test]
     fn crlf_lines_get_cr_and_two_terminators() {
         let lines = text_file_lines(b"#a\r\n#b\r\n");
@@ -390,7 +318,6 @@ mod text_file_tests {
         );
     }
 
-   
     #[test]
     fn lf_cr_and_mixed_terminators() {
         assert_eq!(
@@ -413,12 +340,8 @@ mod text_file_tests {
         );
     }
 
-   
     #[test]
     fn empty_file_keeps_terminator_rows() {
-        assert_eq!(
-            text_file_lines(b""),
-            vec![b"\r".to_vec(), Vec::new(), Vec::new()]
-        );
+        assert_eq!(text_file_lines(b""), vec![b"\r".to_vec(), Vec::new(), Vec::new()]);
     }
 }

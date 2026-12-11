@@ -5,30 +5,18 @@ use crate::diag;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VarSpace {
-   
     At,
-   
+
     Dollar,
-   
-   
-   
-   
-   
-   
-   
-   
+
     LegacyNum,
-   
-   
-   
-   
+
     LegacyStr,
-   
+
     Other(u8),
 }
 
 impl VarSpace {
-   
     pub const fn from_prefix(b: u8) -> Self {
         match b {
             0x40 => VarSpace::At,
@@ -39,7 +27,6 @@ impl VarSpace {
         }
     }
 
-   
     pub const fn for_elem(ty: ElemType) -> Self {
         match ty {
             ElemType::Int | ElemType::Float => VarSpace::At,
@@ -47,12 +34,10 @@ impl VarSpace {
         }
     }
 
-   
     pub const fn is_legacy(self) -> bool {
         matches!(self, VarSpace::LegacyNum | VarSpace::LegacyStr)
     }
 
-   
     pub const fn prefix(self) -> u8 {
         match self {
             VarSpace::At => 0x40,
@@ -75,7 +60,6 @@ impl VarRef {
         Self { space, id }
     }
 
-   
     pub fn display(&self) -> String {
         format!("{}{}", self.space.prefix() as char, self.id)
     }
@@ -138,10 +122,6 @@ impl Value {
         }
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn to_int_lossy(&self) -> i64 {
         match coerce_to(ElemType::Int, self) {
@@ -150,14 +130,6 @@ impl Value {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn to_int_param(&self) -> Result<i64, yu_log::Diag> {
         match self {
             Value::Int(v) => Ok(*v),
@@ -178,7 +150,6 @@ impl Value {
         }
     }
 
-   
     pub fn truthy(&self) -> Result<bool, yu_log::Diag> {
         match self {
             Value::Int(v) => Ok(*v != 0),
@@ -199,9 +170,6 @@ impl Value {
         }
     }
 
-   
-   
-   
     pub fn add(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
         match (self, rhs) {
             (Value::Str(a), Value::Str(b)) => {
@@ -238,15 +206,6 @@ impl Value {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn div(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
         match (self, rhs) {
             (Value::Int(_), Value::Int(0)) => Ok(Value::Int(0)),
@@ -259,8 +218,6 @@ impl Value {
         }
     }
 
-   
-   
     pub fn rem(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
         match (self, rhs) {
             (Value::Int(_), Value::Int(0)) => Ok(Value::Int(0)),
@@ -273,8 +230,6 @@ impl Value {
         }
     }
 
-   
-   
     pub fn eq(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
         match (self, rhs) {
             (Value::Str(a), Value::Str(b)) => Ok(a == b),
@@ -291,13 +246,6 @@ impl Value {
         Ok(!self.eq(rhs)?)
     }
 
-   
-   
-   
-   
-   
-   
-   
     fn ordering_number(&self) -> f64 {
         match self {
             Value::Int(v) => *v as f64,
@@ -306,7 +254,6 @@ impl Value {
         }
     }
 
-   
     fn cmp(&self, rhs: &Value) -> Result<std::cmp::Ordering, yu_log::Diag> {
         let (a, b) = (self.ordering_number(), rhs.ordering_number());
         Ok(match a.partial_cmp(&b) {
@@ -328,7 +275,6 @@ impl Value {
         Ok(self.cmp(rhs)? != std::cmp::Ordering::Less)
     }
 
-   
     pub fn bitand(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
         match (self, rhs) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a & b)),
@@ -348,7 +294,6 @@ impl Value {
         }
     }
 
-   
     pub fn logand(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
         Ok(Value::Int((self.truthy()? && rhs.truthy()?) as i64))
     }
@@ -364,11 +309,6 @@ impl Value {
         }
     }
 
-   
-   
-   
-   
-   
     pub fn cast_to_str(&self) -> Result<Value, yu_log::Diag> {
         Ok(match self {
             Value::Str(_) => self.clone(),
@@ -377,10 +317,6 @@ impl Value {
         })
     }
 
-   
-   
-   
-   
     pub fn cast_to_int(&self) -> Result<Value, yu_log::Diag> {
         match self {
             Value::Int(_) => Ok(self.clone()),
@@ -388,20 +324,17 @@ impl Value {
             Value::Str(bytes) => {
                 let text = String::from_utf8_lossy(bytes);
                 let t = text.trim();
-               
-               
-               
+
                 if t.is_empty() {
                     return Ok(Value::Int(0));
                 }
-                let parsed =
-                    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
-                        i64::from_str_radix(hex, 16).ok()
-                    } else if t.contains('.') {
-                        t.parse::<f64>().ok().map(|v| v as i64)
-                    } else {
-                        t.parse::<i64>().ok()
-                    };
+                let parsed = if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                    i64::from_str_radix(hex, 16).ok()
+                } else if t.contains('.') {
+                    t.parse::<f64>().ok().map(|v| v as i64)
+                } else {
+                    t.parse::<i64>().ok()
+                };
                 match parsed {
                     Some(v) => Ok(Value::Int(v)),
                     None => Err(diag::unimplemented(
@@ -432,8 +365,6 @@ fn format_float(v: f64) -> String {
 }
 
 fn type_mix(op: &str, a: &Value, b: &Value) -> yu_log::Diag {
-   
-   
     fn show(value: &Value) -> String {
         match value {
             Value::Int(v) => v.to_string(),
@@ -469,7 +400,7 @@ pub struct VarSlot {
 impl VarSlot {
     pub fn new(ty: ElemType, dims: &[usize], init: &Value) -> Self {
         let n = element_count(dims);
-       
+
         let mut data = Vec::with_capacity(n);
         for _ in 0..n {
             data.push(coerce_to(ty, init));
@@ -521,14 +452,14 @@ fn coerce_to_owned(ty: ElemType, v: Value) -> Value {
         (ElemType::Int, Value::Float(f)) => Value::Int(trunc_f64_to_i64(f)),
         (ElemType::Int, Value::Str(s)) => {
             let t = String::from_utf8_lossy(&s);
-           
+
             Value::Int(t.trim().parse::<i64>().unwrap_or(0))
         }
         (ElemType::Float, Value::Int(i)) => Value::Float(i as f64),
         (ElemType::Float, Value::Float(f)) => Value::Float(f),
         (ElemType::Float, Value::Str(s)) => {
             let t = String::from_utf8_lossy(&s);
-           
+
             Value::Float(t.trim().parse::<f64>().unwrap_or(0.0))
         }
         (ElemType::Str, Value::Str(s)) => Value::Str(s),
@@ -541,9 +472,6 @@ fn element_count(dims: &[usize]) -> usize {
     if dims.is_empty() {
         1
     } else {
-       
-       
-       
         const MAX_ELEMS: usize = 1 << 26;
         dims.iter()
             .try_fold(1usize, |a, &d| a.checked_mul(d))
@@ -566,8 +494,6 @@ fn array_index_bounds_error(
 ) -> yu_log::Diag {
     let who = var.map(|v| format!("{} ", v.display())).unwrap_or_default();
     let detail = if negative && dim == 0 {
-       
-       
         format!(
             "{who} index [{k}] is negative: {idx} (dims {dims:?}); official 0x4284b9's unsigned comparison underflows and lets it pass when a dim is 0,\
              随后越界读;内核对空数组拒绝越界访问(DIV-RT-002)"
@@ -586,11 +512,7 @@ fn array_index_bounds_error(
     diag::recoverable(code::rt::VAR_SHAPE, Boundary::Script, detail)
 }
 
-pub fn linear_offset_for(
-    var: Option<VarRef>,
-    dims: &[usize],
-    indices: &[i64],
-) -> Result<usize, yu_log::Diag> {
+pub fn linear_offset_for(var: Option<VarRef>, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
     if indices.len() != dims.len() {
         return Err(diag::fatal(
             code::rt::VAR_SHAPE,
@@ -609,9 +531,6 @@ pub fn linear_offset_for(
         }
         let idx = idx as usize;
         if idx >= dim {
-           
-           
-           
             return Err(array_index_bounds_error(var, k, idx as i64, dim, dims, false));
         }
         flat = flat * dim + idx;
@@ -619,11 +538,7 @@ pub fn linear_offset_for(
     Ok(flat)
 }
 
-pub fn linear_offset_prefix_for(
-    var: Option<VarRef>,
-    dims: &[usize],
-    indices: &[i64],
-) -> Result<usize, yu_log::Diag> {
+pub fn linear_offset_prefix_for(var: Option<VarRef>, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
     if indices.len() > dims.len() {
         return Err(diag::fatal(
             code::rt::VAR_SHAPE,
@@ -652,15 +567,12 @@ pub fn linear_offset_prefix_for(
 
 #[derive(Clone, Debug, Default)]
 pub struct VariableStore {
-   
     dense: [Vec<Option<Box<VarSlot>>>; 2],
-   
+
     overflow: rustc_hash::FxHashMap<(VarSpace, u16), VarSlot>,
-   
-   
+
     generation: u64,
-   
-   
+
     pub partial_index: bool,
 }
 
@@ -685,9 +597,7 @@ impl VariableStore {
         if index >= DENSE_CAP {
             return self.overflow.get(&(r.space, r.id));
         }
-        self.dense[dense_index(r.space)]
-            .get(index)
-            .and_then(Option::as_deref)
+        self.dense[dense_index(r.space)].get(index).and_then(Option::as_deref)
     }
 
     #[inline]
@@ -705,8 +615,6 @@ impl VariableStore {
         self.cell(r).is_some()
     }
 
-   
-   
     #[inline]
     pub fn scalar_int(&self, r: VarRef) -> Option<i64> {
         let slot = self.cell(r)?;
@@ -723,12 +631,6 @@ impl VariableStore {
         self.cell(r)
     }
 
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn find_by_id(&self, id: u16, prefer: VarSpace) -> Option<VarRef> {
         let index = usize::from(id);
@@ -736,26 +638,14 @@ impl VariableStore {
         let order = if prefer_str { [1usize, 0] } else { [0usize, 1] };
         if index < DENSE_CAP {
             for table in order {
-                if self.dense[table]
-                    .get(index)
-                    .and_then(Option::as_ref)
-                    .is_some()
-                {
-                    let space = if table == 1 {
-                        VarSpace::Dollar
-                    } else {
-                        VarSpace::At
-                    };
+                if self.dense[table].get(index).and_then(Option::as_ref).is_some() {
+                    let space = if table == 1 { VarSpace::Dollar } else { VarSpace::At };
                     return Some(VarRef { space, id });
                 }
             }
         }
         for table in order {
-            let space = if table == 1 {
-                VarSpace::Dollar
-            } else {
-                VarSpace::At
-            };
+            let space = if table == 1 { VarSpace::Dollar } else { VarSpace::At };
             if self.overflow.contains_key(&(space, id)) {
                 return Some(VarRef { space, id });
             }
@@ -778,11 +668,6 @@ impl VariableStore {
         self.bump();
     }
 
-   
-   
-   
-   
-   
     pub fn reset_declared(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
         if let Some(slot) = self.cell_mut(r) {
             if slot.ty == ty && slot.dims.as_slice() == dims {
@@ -796,7 +681,6 @@ impl VariableStore {
         self.declare(r, ty, dims, init);
     }
 
-   
     pub fn generation(&self) -> u64 {
         self.generation
     }
@@ -805,14 +689,7 @@ impl VariableStore {
         self.generation = self.generation.wrapping_add(1);
     }
 
-   
-   
-   
-   
-   
     pub fn resize_1d(&mut self, r: VarRef, new_len: usize) -> Result<(), yu_log::Diag> {
-       
-       
         const MAX_ELEMS: usize = 1 << 26;
         if new_len > MAX_ELEMS {
             return Err(diag::fatal(
@@ -832,7 +709,10 @@ impl VariableStore {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
-                format!("DIMSIZE supports one-dimensional arrays only; target has {} dimensions", slot.dims.len()),
+                format!(
+                    "DIMSIZE supports one-dimensional arrays only; target has {} dimensions",
+                    slot.dims.len()
+                ),
             ));
         }
         let old = slot.dims[0];
@@ -846,12 +726,6 @@ impl VariableStore {
         Ok(())
     }
 
-   
-   
-   
-   
-   
-   
     pub fn shift_1d(&mut self, r: VarRef, pos: usize, push: bool) -> Result<(), yu_log::Diag> {
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::unimplemented(
@@ -882,7 +756,6 @@ impl VariableStore {
         Ok(())
     }
 
-   
     pub fn declare_if_absent(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
         if self.cell(r).is_some() {
             return;
@@ -904,13 +777,7 @@ impl VariableStore {
         removed
     }
 
-   
-    fn flat_offset(
-        partial_index: bool,
-        r: VarRef,
-        dims: &[usize],
-        indices: &[i64],
-    ) -> Result<usize, yu_log::Diag> {
+    fn flat_offset(partial_index: bool, r: VarRef, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
         if indices.is_empty() {
             let zeros: smallvec::SmallVec<[i64; 4]> = smallvec::smallvec![0i64; dims.len()];
             linear_offset_for(Some(r), dims, &zeros)
@@ -921,13 +788,11 @@ impl VariableStore {
         }
     }
 
-   
-   
     pub fn read(&self, r: VarRef, indices: &[i64]) -> Result<Value, yu_log::Diag> {
         let slot = self.cell(r).ok_or_else(|| {
-           
-           
-           
+
+
+
             diag::fatal(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
@@ -940,15 +805,11 @@ impl VariableStore {
         if slot.is_scalar() && indices.is_empty() {
             return Ok(slot.data[0].clone());
         }
-       
+
         let flat = Self::flat_offset(self.partial_index, r, &slot.dims, indices)?;
         Ok(slot.data[flat].clone())
     }
 
-   
-   
-   
-   
     pub fn write(&mut self, r: VarRef, indices: &[i64], value: &Value) -> Result<(), yu_log::Diag> {
         let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
@@ -974,22 +835,11 @@ impl VariableStore {
         Ok(())
     }
 
-   
     pub fn shape(&self, r: VarRef) -> Option<(ElemType, &[usize])> {
         self.cell(r).map(|s| (s.ty, s.dims.as_slice()))
     }
 
-   
-   
-   
-   
-   
-    pub fn write_owned(
-        &mut self,
-        r: VarRef,
-        indices: &[i64],
-        value: Value,
-    ) -> Result<(), yu_log::Diag> {
+    pub fn write_owned(&mut self, r: VarRef, indices: &[i64], value: Value) -> Result<(), yu_log::Diag> {
         let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
@@ -1014,18 +864,15 @@ impl VariableStore {
         Ok(())
     }
 
-   
-   
-   
-   
-   
-   
     pub fn restore_elements(&mut self, r: VarRef, data: Vec<Value>) -> Result<(), yu_log::Diag> {
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!("restore target not declared: {} (manual: declare before loading)", r.display()),
+                format!(
+                    "restore target not declared: {} (manual: declare before loading)",
+                    r.display()
+                ),
             )
         })?;
         if slot.data.len() != data.len() {
@@ -1045,18 +892,7 @@ impl VariableStore {
         Ok(())
     }
 
-   
-   
-   
-   
-   
-    pub fn search_1d(
-        &self,
-        r: VarRef,
-        start: usize,
-        needle: &Value,
-        ty: ElemType,
-    ) -> Option<usize> {
+    pub fn search_1d(&self, r: VarRef, start: usize, needle: &Value, ty: ElemType) -> Option<usize> {
         let slot = self.cell(r)?;
         for (index, value) in slot.data.iter().enumerate().skip(start) {
             let hit = match ty {
@@ -1072,18 +908,9 @@ impl VariableStore {
         None
     }
 
-   
-   
-   
-   
-   
     pub fn iter(&self) -> impl Iterator<Item = (VarRef, &VarSlot)> {
         let mut rows: Vec<(VarSpace, u16, &VarSlot)> = Vec::with_capacity(self.len());
         for (table_index, table) in self.dense.iter().enumerate() {
-           
-           
-           
-           
             let space = if table_index == 1 {
                 VarSpace::Dollar
             } else {
@@ -1099,8 +926,7 @@ impl VariableStore {
             rows.push((space, id, slot));
         }
         rows.sort_unstable_by_key(|(space, id, _)| (*space, *id));
-        rows.into_iter()
-            .map(|(space, id, slot)| (VarRef { space, id }, slot))
+        rows.into_iter().map(|(space, id, slot)| (VarRef { space, id }, slot))
     }
 
     pub fn len(&self) -> usize {
@@ -1121,17 +947,12 @@ impl VariableStore {
 mod tests {
     use super::*;
 
-   
     #[test]
     fn cast_empty_string_to_int_is_zero() {
         assert_eq!(Value::Str(Vec::new()).cast_to_int().unwrap(), Value::Int(0));
-        assert_eq!(
-            Value::Str(b"  ".to_vec()).cast_to_int().unwrap(),
-            Value::Int(0)
-        );
+        assert_eq!(Value::Str(b"  ".to_vec()).cast_to_int().unwrap(), Value::Int(0));
     }
 
-   
     #[test]
     fn string_ordering_uses_official_numeric_zero() {
         let name = Value::Str(b"\x83\x6c\x83\x93".to_vec());
@@ -1139,9 +960,9 @@ mod tests {
         assert!(!name.gt(&Value::Int(8192)).unwrap());
         assert!(name.le(&Value::Int(8192)).unwrap());
         assert!(!name.ge(&Value::Int(8192)).unwrap());
-       
+
         assert!(Value::Int(8192).gt(&name).unwrap());
-       
+
         let other = Value::Str(b"abc".to_vec());
         assert!(!name.lt(&other).unwrap());
         assert!(name.le(&other).unwrap());
@@ -1161,24 +982,17 @@ mod tests {
     fn prefix_index_uses_provided_rank() {
         let dims = [256, 256];
         assert_eq!(linear_offset_prefix_for(None, &dims, &[129]).unwrap(), 129);
-        assert_eq!(
-            linear_offset_prefix_for(None, &dims, &[129, 0]).unwrap(),
-            129 * 256
-        );
-        assert_eq!(
-            linear_offset_prefix_for(None, &dims, &[1, 2]).unwrap(),
-            256 + 2
-        );
+        assert_eq!(linear_offset_prefix_for(None, &dims, &[129, 0]).unwrap(), 129 * 256);
+        assert_eq!(linear_offset_prefix_for(None, &dims, &[1, 2]).unwrap(), 256 + 2);
         assert!(linear_offset_prefix_for(None, &dims, &[256]).is_err());
     }
 
-   
     #[test]
     fn partial_index_store_is_opt_in() {
         let mut store = VariableStore::new();
         let r = VarRef::new(VarSpace::At, 1177);
         store.declare(r, ElemType::Int, &[256, 256], &Value::Int(0));
-       
+
         assert!(store.write(r, &[129], &Value::Int(2)).is_err());
         store.partial_index = true;
         store.write(r, &[129], &Value::Int(2)).unwrap();
@@ -1193,7 +1007,7 @@ mod tests {
         let r = VarRef::new(VarSpace::At, 1000);
         store.declare(r, ElemType::Int, &[10], &Value::Int(0));
         store.write(r, &[3], &Value::Int(7)).unwrap();
-       
+
         assert_eq!(store.read(r, &[]).unwrap(), Value::Int(0));
         assert_eq!(store.read(r, &[3]).unwrap(), Value::Int(7));
     }
@@ -1207,8 +1021,6 @@ mod tests {
         assert_eq!(d.code.as_ref(), code::rt::VAR_SHAPE);
     }
 
-   
-   
     #[test]
     fn negative_index_is_official_bounds_error() {
         let mut store = VariableStore::new();
@@ -1218,27 +1030,16 @@ mod tests {
         assert_eq!(d.code.as_ref(), code::rt::VAR_SHAPE);
         assert_eq!(d.severity, yu_log::Severity::Recoverable);
         assert!(d.detail.contains("0x1a202"), "{d:?}");
-       
+
         let d = linear_offset_prefix_for(None, &[50], &[-1]).unwrap_err();
         assert_eq!(d.severity, yu_log::Severity::Recoverable);
     }
 
     #[test]
     fn float_div_zero_keeps_dividend() {
-       
-       
-        assert_eq!(
-            Value::Float(5.0).div(&Value::Float(0.0)).unwrap(),
-            Value::Float(5.0)
-        );
-        assert_eq!(
-            Value::Float(-5.0).div(&Value::Float(0.0)).unwrap(),
-            Value::Float(-5.0)
-        );
-        assert_eq!(
-            Value::Float(0.0).div(&Value::Float(0.0)).unwrap(),
-            Value::Float(0.0)
-        );
+        assert_eq!(Value::Float(5.0).div(&Value::Float(0.0)).unwrap(), Value::Float(5.0));
+        assert_eq!(Value::Float(-5.0).div(&Value::Float(0.0)).unwrap(), Value::Float(-5.0));
+        assert_eq!(Value::Float(0.0).div(&Value::Float(0.0)).unwrap(), Value::Float(0.0));
     }
 
     #[test]
@@ -1246,7 +1047,7 @@ mod tests {
         let a = Value::Str(b"ABC".to_vec());
         let b = Value::Str(b".BMP".to_vec());
         assert_eq!(a.add(&b).unwrap(), Value::Str(b"ABC.BMP".to_vec()));
-       
+
         assert_eq!(Value::Int(1).div(&Value::Int(0)).unwrap(), Value::Int(0));
         assert_eq!(Value::Int(7).rem(&Value::Int(0)).unwrap(), Value::Int(0));
     }
@@ -1257,17 +1058,9 @@ mod tests {
             Value::Float(1.5).cast_to_str().unwrap(),
             Value::Str(b"1.500000".to_vec())
         );
-        assert_eq!(
-            Value::Int(123).cast_to_str().unwrap(),
-            Value::Str(b"123".to_vec())
-        );
+        assert_eq!(Value::Int(123).cast_to_str().unwrap(), Value::Str(b"123".to_vec()));
     }
 
-   
-   
-   
-   
-   
     #[test]
     fn to_int_lossy_truncates_float_toward_zero_and_parses_strings() {
         assert_eq!(Value::Float(3.7).to_int_lossy(), 3);
@@ -1277,16 +1070,9 @@ mod tests {
         assert_eq!(Value::Str(b" 42 ".to_vec()).to_int_lossy(), 42);
         assert_eq!(Value::Str(b"x".to_vec()).to_int_lossy(), 0);
         assert_eq!(Value::Int(-7).to_int_lossy(), -7);
-       
-       
-        assert_eq!(
-            Value::Float(9_223_372_036_854_775_808.0).to_int_lossy(),
-            i64::MIN
-        );
-        assert_eq!(
-            Value::Float(-9_223_372_036_854_775_808.0).to_int_lossy(),
-            i64::MIN
-        );
+
+        assert_eq!(Value::Float(9_223_372_036_854_775_808.0).to_int_lossy(), i64::MIN);
+        assert_eq!(Value::Float(-9_223_372_036_854_775_808.0).to_int_lossy(), i64::MIN);
         assert_eq!(Value::Float(f64::INFINITY).to_int_lossy(), i64::MIN);
         assert_eq!(Value::Float(f64::NAN).to_int_lossy(), i64::MIN);
     }

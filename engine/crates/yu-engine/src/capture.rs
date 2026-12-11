@@ -2,35 +2,31 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_render::soft::{png, scale_region, SoftRenderer, Surface, Texture, TextureStore};
-use yu_gfx::{
-    CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
-};
+use yu_gfx::{CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef};
 use yu_log::Diag;
+use yu_render::soft::{png, scale_region, SoftRenderer, Surface, Texture, TextureStore};
 use yu_rt::event::CapturedImage;
 use yu_vfs::SharedMem;
 
 pub struct GfxCapture {
-   
-   
     soft: SoftRenderer,
-   
+
     last_screen: Option<Arc<Surface>>,
-   
+
     overlay: SharedMem,
-   
+
     seen: BTreeSet<CopyId>,
-   
+
     pixels: BTreeMap<CopyId, Rc<Texture>>,
-   
+
     wanted: BTreeSet<CopyId>,
-   
+
     source: Option<Box<dyn yu_render::core::SnapshotSource>>,
-   
+
     eager: bool,
-   
+
     pub missing_pixels: u64,
-   
+
     pub snapshot_replays: u64,
 }
 
@@ -44,31 +40,20 @@ impl GfxCapture {
             pixels: BTreeMap::new(),
             wanted: BTreeSet::new(),
             source: None,
-           
-           
+
             eager: true,
             missing_pixels: 0,
             snapshot_replays: 0,
         }
     }
 
-   
-   
-   
-   
-   
-   
     pub fn observe(&mut self, frame: &CompositorFrame) -> Vec<CopyId> {
-       
         self.retain_live(frame);
         if !self.eager {
-           
-           
             self.wanted.retain(|id| !self.pixels.contains_key(id));
             return self.wanted.iter().copied().collect();
         }
-       
-       
+
         let mut fresh = Vec::new();
         for pass in &frame.passes {
             for op in &pass.ops {
@@ -103,32 +88,19 @@ impl GfxCapture {
                 Op::Copy(copy) => Some(copy.id),
                 _ => None,
             })
-            .chain(
-                frame
-                    .layers
-                    .iter()
-                    .filter_map(|layer| match &layer.texture {
-                        TextureRef::Snapshot(id) => Some(*id),
-                        _ => None,
-                    }),
-            )
+            .chain(frame.layers.iter().filter_map(|layer| match &layer.texture {
+                TextureRef::Snapshot(id) => Some(*id),
+                _ => None,
+            }))
             .collect();
         self.seen.retain(|id| live.contains(id));
         self.pixels.retain(|id, _| live.contains(id));
         self.wanted.retain(|id| live.contains(id));
     }
 
-   
     pub fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
         self.wanted.remove(&id);
-        self.pixels.insert(
-            id,
-            Rc::new(Texture {
-                width,
-                height,
-                rgba,
-            }),
-        );
+        self.pixels.insert(id, Rc::new(Texture { width, height, rgba }));
     }
 }
 
@@ -141,31 +113,21 @@ impl GfxCapture {
         self.eager = eager;
     }
 
-   
     pub fn set_last_screen(&mut self, screen: Option<Arc<Surface>>) {
         self.last_screen = screen;
     }
 
-   
-   
-   
-   
-   
-   
-   
     fn screen_frame_for(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
         let mut current = id;
         for _ in 0..8 {
-            let copy =
-                state.copies().iter().rev().find(|copy| {
-                    copy.id == current && copy.status == yu_gfx::OpStatus::Executable
-                })?;
+            let copy = state
+                .copies()
+                .iter()
+                .rev()
+                .find(|copy| copy.id == current && copy.status == yu_gfx::OpStatus::Executable)?;
             match &copy.source {
-               
                 CopySource::Screen(_) => {
-                    let screen = if let Some(surface) =
-                        self.source.as_mut().and_then(|source| source.read_screen())
-                    {
+                    let screen = if let Some(surface) = self.source.as_mut().and_then(|source| source.read_screen()) {
                         Arc::new(surface)
                     } else {
                         Arc::clone(self.last_screen.as_ref()?)
@@ -188,7 +150,6 @@ impl GfxCapture {
         None
     }
 
-   
     fn snapshot_pixels(&mut self, id: CopyId) -> Option<Rc<Texture>> {
         if let Some(mirror) = self.pixels.get(&id) {
             return Some(Rc::clone(mirror));
@@ -203,22 +164,18 @@ impl GfxCapture {
         Some(mirror)
     }
 
-   
-   
-   
-   
-   
     fn chain_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
         const MAX_DEPTH: usize = 8;
         let mut chain: Vec<&yu_gfx::CopyOp> = Vec::new();
         let mut current = id;
         let mut base: Option<Rc<Texture>> = None;
         for _ in 0..MAX_DEPTH {
-            let copy =
-                state.copies().iter().rev().find(|copy| {
-                    copy.id == current && copy.status == yu_gfx::OpStatus::Executable
-                })?;
-           
+            let copy = state
+                .copies()
+                .iter()
+                .rev()
+                .find(|copy| copy.id == current && copy.status == yu_gfx::OpStatus::Executable)?;
+
             if !copy.texts.is_empty() {
                 return None;
             }
@@ -226,13 +183,11 @@ impl GfxCapture {
             chain.push(copy);
             match source {
                 TextureRef::Snapshot(prev) => {
-                   
                     if let Some(pixels) = self.snapshot_pixels(*prev) {
                         base = Some(pixels);
                         break;
                     }
-                   
-                   
+
                     if let Some(pixels) = self.screen_frame_for(*prev, state) {
                         base = Some(pixels);
                         break;
@@ -244,13 +199,7 @@ impl GfxCapture {
                     break;
                 }
                 TextureRef::Movie { asset, frame } => {
-                   
-                    base = Some(
-                        self.soft
-                            .textures_mut()
-                            .resolve_movie_shared(asset, *frame)
-                            .ok()?,
-                    );
+                    base = Some(self.soft.textures_mut().resolve_movie_shared(asset, *frame).ok()?);
                     break;
                 }
                 TextureRef::SolidBlack1x1 => {
@@ -278,12 +227,6 @@ impl GfxCapture {
         Some(base)
     }
 
-   
-   
-   
-   
-   
-   
     fn replay_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
         let frame = state.frame();
         self.soft.set_last_screen(self.last_screen.clone());
@@ -309,34 +252,20 @@ impl GfxCapture {
 
 impl LayerCapture for GfxCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
-       
-       
         self.soft.textures_mut().begin_frame();
         let parsed = yu_gfx::path::normalize(id, None, false);
         let Some(layer) = state.layer(&parsed.path) else {
             return Ok(None);
         };
         let texture = layer.texture.clone();
-       
-       
+
         if matches!(texture, TextureRef::None | TextureRef::Offscreen(_)) {
             return Ok(None);
         }
-       
-       
-       
+
         let size = intended_size(state, layer);
         let surface = match &texture {
             TextureRef::Snapshot(copy_id) => {
-               
-               
-               
-               
-               
-               
-               
-               
-               
                 let mirror = self
                     .snapshot_pixels(*copy_id)
                     .or_else(|| self.chain_snapshot(*copy_id, state))
@@ -357,17 +286,11 @@ impl LayerCapture for GfxCapture {
                     rgba: mirror.rgba.clone(),
                 })
             }
-            TextureRef::Asset(key) => {
-                self.soft
-                    .textures_mut()
-                    .resolve(key)
-                    .ok()
-                    .map(|texture| Surface {
-                        width: texture.width,
-                        height: texture.height,
-                        rgba: texture.rgba.clone(),
-                    })
-            }
+            TextureRef::Asset(key) => self.soft.textures_mut().resolve(key).ok().map(|texture| Surface {
+                width: texture.width,
+                height: texture.height,
+                rgba: texture.rgba.clone(),
+            }),
             TextureRef::Movie { asset, frame } => {
                 self.soft
                     .textures_mut()
@@ -380,32 +303,16 @@ impl LayerCapture for GfxCapture {
                     })
             }
             TextureRef::SolidBlack1x1 => {
-               
-               
-               
-               
-               
-               
-               
                 let traces: Vec<String> = state
                     .copies()
                     .iter()
                     .filter(|copy| {
-                        copy.dest == parsed.path
-                            || copy
-                                .source
-                                .layer()
-                                .is_some_and(|source| *source == parsed.path)
+                        copy.dest == parsed.path || copy.source.layer().is_some_and(|source| *source == parsed.path)
                     })
                     .map(|copy| {
                         format!(
                             "id={} kind={:?} status={:?} source={:?} src_tex={:?} region={:?}",
-                            copy.id.0,
-                            copy.kind,
-                            copy.status,
-                            copy.source,
-                            copy.source_texture,
-                            copy.region
+                            copy.id.0, copy.kind, copy.status, copy.source, copy.source_texture, copy.region
                         )
                     })
                     .collect();
@@ -424,13 +331,8 @@ impl LayerCapture for GfxCapture {
         };
         let surface = surface.map(|surface| match size {
             Some((width, height))
-                if width > 1
-                    && height > 1
-                    && (width != surface.width || height != surface.height) =>
+                if width > 1 && height > 1 && (width != surface.width || height != surface.height) =>
             {
-               
-               
-               
                 let src = Texture {
                     width: surface.width,
                     height: surface.height,
@@ -453,12 +355,7 @@ impl LayerCapture for GfxCapture {
         }))
     }
 
-    fn restore(
-        &mut self,
-        state: &mut GfxState,
-        id: &[u8],
-        image: &CapturedImage,
-    ) -> Result<bool, Diag> {
+    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag> {
         if image.rgba.len() != image.len_bytes() || image.len_bytes() == 0 {
             return Ok(false);
         }
@@ -514,12 +411,7 @@ impl LayerCapture for SharedCapture {
         self.0.borrow_mut().capture(state, id)
     }
 
-    fn restore(
-        &mut self,
-        state: &mut GfxState,
-        id: &[u8],
-        image: &CapturedImage,
-    ) -> Result<bool, Diag> {
+    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag> {
         self.0.borrow_mut().restore(state, id, image)
     }
 }
@@ -539,11 +431,7 @@ fn crop_texture(src: &Texture, x: u32, y: u32, width: u32, height: u32) -> Textu
         let start = (y + row_index) as usize * stride + x as usize * 4;
         rgba.extend_from_slice(&src.rgba[start..start + row]);
     }
-    Texture {
-        width,
-        height,
-        rgba,
-    }
+    Texture { width, height, rgba }
 }
 
 fn synthetic_key(png: &[u8]) -> Vec<u8> {
@@ -559,7 +447,6 @@ fn synthetic_key(png: &[u8]) -> Vec<u8> {
 
 fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
     fn usable(size: SizeU32) -> Option<(u32, u32)> {
-       
         (size.width > 1 || size.height > 1).then_some((size.width, size.height))
     }
     if let Some(size) = layer.image_size().and_then(usable) {
@@ -607,11 +494,7 @@ mod tests {
 
     #[test]
     fn snapshot_source_reads_on_demand_and_caches() {
-        let store = TextureStore::new(
-            Box::new(MemSource::new(Codec::Cp932)),
-            Codec::Cp932,
-            Vec::new(),
-        );
+        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
         let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
         let calls = Rc::new(RefCell::new(0));
         capture.set_source(Box::new(FakeSource {

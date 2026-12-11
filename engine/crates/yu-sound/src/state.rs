@@ -34,12 +34,8 @@ pub enum PlayState {
 }
 
 impl PlayState {
-   
     pub const fn audible(self) -> bool {
-        matches!(
-            self,
-            PlayState::Playing | PlayState::Steady | PlayState::FadingOut
-        )
+        matches!(self, PlayState::Playing | PlayState::Steady | PlayState::FadingOut)
     }
 }
 
@@ -75,15 +71,12 @@ struct SoundMeta {
 
 #[derive(Debug)]
 pub struct Layer {
-   
-   
-   
     container: bool,
-   
+
     file_arg: Vec<u8>,
-   
+
     resolved: Vec<u8>,
-   
+
     meta: Option<SoundMeta>,
     enabled: bool,
     state: PlayState,
@@ -96,27 +89,18 @@ pub struct Layer {
     end_ms: i64,
     pan: i64,
     pitch: i64,
-   
+
     volume_current: i64,
-   
+
     volume_target: i64,
-   
-   
-   
-   
+
     stream: RefCell<Option<Box<Stream>>>,
     position_ms: i64,
-   
-   
+
     playhead_ms: f64,
     total_ms: i64,
     fade: Fade,
-   
-   
-   
-   
-   
-   
+
     delay_ms: f64,
 }
 
@@ -136,8 +120,7 @@ impl Layer {
             start_ms: 0,
             restart_ms: 0,
             end_ms: 0,
-           
-           
+
             pan: 256,
             pitch: 256,
             volume_current: 256,
@@ -151,24 +134,18 @@ impl Layer {
         }
     }
 
-   
-   
     fn container() -> Self {
         let mut layer = Self::new();
         layer.container = true;
         layer
     }
 
-   
     pub fn is_container(&self) -> bool {
         self.container
     }
 
     pub fn file_type(&self) -> FileType {
-        self.meta
-            .as_ref()
-            .map(|m| m.file_type)
-            .unwrap_or(FileType::None)
+        self.meta.as_ref().map(|m| m.file_type).unwrap_or(FileType::None)
     }
 
     pub fn state(&self) -> PlayState {
@@ -183,7 +160,6 @@ impl Layer {
         self.position_ms
     }
 
-   
     pub(crate) fn playhead_ms(&self) -> f64 {
         self.playhead_ms
     }
@@ -191,8 +167,7 @@ impl Layer {
     fn set_position(&mut self, ms: i64) {
         self.position_ms = ms;
         self.playhead_ms = ms as f64;
-       
-       
+
         if let Some(stream) = self.stream.get_mut() {
             stream.request_seek_ms(ms);
         }
@@ -206,12 +181,10 @@ impl Layer {
         self.loop_setting
     }
 
-   
     pub(crate) fn stream_mut(&self) -> RefMut<'_, Option<Box<Stream>>> {
         self.stream.borrow_mut()
     }
 
-   
     pub(crate) fn has_stream(&self) -> bool {
         self.stream.borrow().is_some()
     }
@@ -236,12 +209,10 @@ impl Layer {
         self.restart_ms
     }
 
-   
     pub(crate) fn delay_ms(&self) -> f64 {
         self.delay_ms
     }
 
-   
     pub fn audible_volume(&self) -> i64 {
         if self.enabled {
             self.volume_current.clamp(0, 256)
@@ -261,7 +232,7 @@ pub struct SoundSnapshot {
     pub loop_setting: i64,
     pub loop_count: i64,
     pub volume: i64,
-   
+
     pub effective_volume: i64,
     pub pan: i64,
     pub pitch: i64,
@@ -273,10 +244,9 @@ pub struct SoundSnapshot {
 #[derive(Clone, Debug, Default)]
 pub struct SoundCommand {
     pub id: Vec<u8>,
-   
+
     pub file: Option<Vec<u8>>,
-   
-   
+
     pub file_present: bool,
     pub e: Option<i64>,
     pub play: Option<i64>,
@@ -289,9 +259,6 @@ pub struct SoundCommand {
     pub volume: Option<i64>,
     pub pan: Option<i64>,
     pub pitch: Option<i64>,
-   
-   
-   
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -349,8 +316,6 @@ impl QueryField {
         })
     }
 
-   
-   
     pub const fn order(self) -> u8 {
         match self {
             Self::Exist => 0,
@@ -406,97 +371,60 @@ const QUERY_FIELDS_IN_ORDER: [QueryField; 22] = [
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DecodeStats {
-   
     pub full_decodes: u64,
-   
+
     pub decode_us: u64,
-   
+
     pub tick_decode_us: u64,
-   
+
     pub decoded_frames: u64,
-   
+
     pub seeks: u64,
     pub seek_us: u64,
-   
+
     pub slow_seeks: u64,
-   
+
     pub underruns: u64,
-   
+
     pub decode_errors: u64,
 }
 
 pub struct SoundState {
     layers: BTreeMap<Vec<u8>, Layer>,
     loader: Box<dyn SoundLoader>,
-   
-   
-   
-   
-   
-   
+
     pcm_cache: BTreeMap<Vec<u8>, std::sync::Arc<Pcm>>,
     pcm_cache_bytes: usize,
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     resolve_cache: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
-   
+
     resolve_cache_hits: u64,
-   
+
     pcm_cache_hits: u64,
     clock_ms: i64,
-   
+
     external_clock: bool,
     diags: Vec<Diag>,
     frame: u64,
-   
+
     stream_counters: Arc<StreamCounters>,
-   
-   
-   
-   
+
     pub(crate) clipped_samples: std::sync::atomic::AtomicU64,
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub(crate) rt_silence_samples: std::sync::atomic::AtomicU64,
-   
-   
-   
-   
+
     pub(crate) rt_miss_samples: std::sync::atomic::AtomicU64,
-   
-   
-   
-   
+
     pub(crate) movie: std::cell::RefCell<crate::movie::MovieAudio>,
-   
+
     pub(crate) debug_capture: std::sync::Mutex<Option<Vec<f32>>>,
-   
-   
-   
-   
+
     pub(crate) capture_active: std::sync::atomic::AtomicBool,
-   
+
     full_decodes: u64,
-   
+
     tick_decode_us: u64,
-   
-   
-   
-   
-   
+
     probe_opus: bool,
 }
 
@@ -508,9 +436,6 @@ const RESOLVE_CACHE_CAP: usize = 4096;
 
 impl SoundState {
     pub fn new(loader: Box<dyn SoundLoader>) -> Self {
-       
-       
-       
         let mut layers = BTreeMap::new();
         layers.insert(crate::path::SOUND_ROOT.to_vec(), Layer::container());
         Self {
@@ -538,30 +463,17 @@ impl SoundState {
         }
     }
 
-   
-   
-   
-   
-   
     pub fn set_probe_opus(&mut self, on: bool) {
         self.probe_opus = on;
         if !on {
-           
             self.resolve_cache.clear();
         }
     }
 
-   
-   
-   
-   
     pub fn movie_audio_push(&mut self, info: yu_rt::event::MovieAudioInfo, samples: &[i16]) {
-        self.movie
-            .get_mut()
-            .push(info.sample_rate, info.channels, samples);
+        self.movie.get_mut().push(info.sample_rate, info.channels, samples);
     }
 
-   
     pub fn movie_audio_push_with_pts(
         &mut self,
         info: yu_rt::event::MovieAudioInfo,
@@ -573,58 +485,44 @@ impl SoundState {
             .push_with_pts(info.sample_rate, info.channels, samples, end_pts);
     }
 
-   
     pub fn movie_audio_set_volume(&mut self, volume: i64) {
         self.movie.get_mut().set_volume(volume);
     }
 
-   
     pub fn movie_audio_set_playing(&mut self, playing: bool) {
         self.movie.get_mut().set_playing(playing);
     }
 
-   
     pub fn movie_audio_clear(&mut self) {
         self.movie.get_mut().clear();
     }
 
-   
     #[must_use]
     pub fn movie_audio_stats(&self) -> crate::movie::MovieAudioStats {
         self.movie.borrow().stats()
     }
 
-   
     #[must_use]
     pub fn movie_audio_queued_frames(&self) -> usize {
         self.movie.borrow().queued_frames()
     }
 
-   
-   
     #[must_use]
     pub fn movie_audio_free_frames(&self) -> usize {
         self.movie.borrow().free_frames()
     }
 
-   
     #[must_use]
     pub fn movie_audio_audible_pts(&self) -> Option<f64> {
         self.movie.borrow().audible_pts()
     }
 
-   
-   
-   
-   
-   
     #[must_use]
     pub fn movie_audio_rates(&self) -> (u32, u32) {
         let movie = self.movie.borrow();
         (movie.rate(), movie.out_rate())
     }
 
-   
     pub fn take_decode_stats(&mut self) -> DecodeStats {
         let (decode_us, decoded_frames, seeks, seek_us, slow_seeks, underruns, decode_errors) =
             self.stream_counters.take();
@@ -644,7 +542,6 @@ impl SoundState {
         stats
     }
 
-   
     pub fn pcm_cache_hits(&self) -> u64 {
         self.pcm_cache_hits
     }
@@ -666,7 +563,6 @@ impl SoundState {
         self.layers.iter()
     }
 
-   
     pub fn snapshot(&self) -> Vec<SoundSnapshot> {
         self.layers
             .iter()
@@ -689,21 +585,11 @@ impl SoundState {
             .collect()
     }
 
-   
-   
-   
-   
-   
-   
     pub fn effective_for_key(&self, key: &[u8]) -> i64 {
-       
         let mut acc: Option<i64> = None;
         let mut start = 0usize;
         loop {
-            let next = key[start..]
-                .iter()
-                .position(|&b| b == b'/')
-                .map(|p| start + p);
+            let next = key[start..].iter().position(|&b| b == b'/').map(|p| start + p);
             let end = next.unwrap_or(key.len());
             if let Some(layer) = self.layers.get(&key[..end]) {
                 let own = if layer.enabled {
@@ -724,7 +610,6 @@ impl SoundState {
         acc.unwrap_or(0)
     }
 
-   
     pub fn effective_volume(&self, id: &[u8]) -> i64 {
         match crate::path::normalize(id) {
             Some(n) => self.effective_for_key(&n.key),
@@ -732,15 +617,6 @@ impl SoundState {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn apply_soundend(&mut self, id: &[u8]) -> bool {
         let Some(norm) = crate::path::normalize(id) else {
             self.report(error::recoverable(
@@ -749,7 +625,7 @@ impl SoundState {
             ));
             return false;
         };
-       
+
         if !self.layers.contains_key(&norm.key) {
             return false;
         }
@@ -772,8 +648,6 @@ impl SoundState {
         true
     }
 
-   
-   
     fn parent_exists(&self, key: &[u8]) -> bool {
         match key.iter().rposition(|&b| b == b'/') {
             Some(pos) => self.layers.contains_key(&key[..pos]),
@@ -815,19 +689,15 @@ impl SoundState {
         self.diags.push(error::at_command(d, self.frame, "SOUND"));
     }
 
-   
     pub fn advance(&mut self, now_ms: u32) {
         let now = i64::from(now_ms);
         if now < self.clock_ms {
-           
             self.clock_ms = now;
             return;
         }
         let delta = now - self.clock_ms;
         self.clock_ms = now;
         if self.external_clock {
-           
-           
             self.prefetch_layers();
             self.drain_stream_errors();
             return;
@@ -837,10 +707,6 @@ impl SoundState {
         self.drain_stream_errors();
     }
 
-   
-   
-   
-   
     pub fn advance_samples(&mut self, frames: usize, out_rate: u32) {
         if frames == 0 || out_rate == 0 {
             return;
@@ -851,20 +717,13 @@ impl SoundState {
         }
     }
 
-   
-   
-   
-   
     pub fn render_and_advance(&mut self, out: &mut [f32], out_rate: u32, channels: usize) {
-       
-       
         self.render_with(out, out_rate, channels, false);
         if channels > 0 {
             self.advance_samples(out.len() / channels, out_rate);
         }
     }
 
-   
     pub fn set_external_clock(&mut self, on: bool) {
         self.external_clock = on;
     }
@@ -873,7 +732,6 @@ impl SoundState {
         self.external_clock
     }
 
-   
     pub fn advance_ms(&mut self, delta_ms: u32) {
         self.clock_ms = self.clock_ms.saturating_add(i64::from(delta_ms));
         self.advance_delta(i64::from(delta_ms));
@@ -890,11 +748,7 @@ impl SoundState {
         }
     }
 
-   
     pub fn apply_sound(&mut self, cmd: &SoundCommand) {
-       
-       
-       
         let Some(norm) = crate::path::normalize(&cmd.id) else {
             self.report(error::recoverable(
                 code::LAYER_INVALID_ID,
@@ -906,16 +760,9 @@ impl SoundState {
             return;
         };
         let key = norm.key;
-       
-       
+
         let file_present = cmd.file_present || cmd.file.is_some();
-       
-       
-       
-       
-       
-       
-       
+
         let mut layer = match self.layers.remove(&key) {
             Some(layer) => layer,
             None => {
@@ -935,8 +782,6 @@ impl SoundState {
                     (false, false) => None,
                 };
                 let Some(container) = create else {
-                   
-                   
                     return;
                 };
                 if !self.parent_exists(&key) {
@@ -957,21 +802,6 @@ impl SoundState {
             }
         };
 
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
         let same_file_reuse = cmd.file.as_ref().is_some_and(|file| {
             layer.file_arg == *file
                 && !layer.resolved.is_empty()
@@ -982,17 +812,15 @@ impl SoundState {
             if same_file_reuse {
                 reset_for_load(&mut layer);
             } else if self.load_file(&mut layer, file) == LoadOutcome::NotFound {
-               
-               
                 self.layers.insert(key, layer);
                 return;
             }
         }
-       
+
         if let Some(e) = cmd.e {
             layer.enabled = e != 0;
         }
-       
+
         if let Some(v) = cmd.volume {
             if !(0..=256).contains(&v) {
                 self.report(error::recoverable(
@@ -1003,23 +831,18 @@ impl SoundState {
             let target = v.clamp(0, 256);
             layer.volume_target = target;
             if cmd.play.is_some() {
-               
-               
                 layer.fade_ms = cmd.fade.unwrap_or(0).max(0);
             } else {
-               
-               
                 layer.volume_current = target;
                 if layer.state == PlayState::Playing {
                     layer.state = PlayState::Steady;
                     layer.fade = Fade::none();
                 } else if layer.state != PlayState::FadingOut {
-                   
                     layer.fade = Fade::none();
                 }
             }
         }
-       
+
         if let Some(p) = cmd.pan {
             if !(0..=512).contains(&p) {
                 self.report(error::recoverable(
@@ -1042,7 +865,7 @@ impl SoundState {
                 layer.pitch = p;
             }
         }
-       
+
         if let Some(l) = cmd.loop_ {
             if l < 0 {
                 self.report(error::recoverable(
@@ -1055,13 +878,7 @@ impl SoundState {
             }
             layer.loop_count = 0;
         }
-       
-       
-       
-       
-       
-       
-       
+
         if let Some(s) = cmd.start {
             layer.start_ms = normalize_start(s, layer.total_ms);
         }
@@ -1069,13 +886,9 @@ impl SoundState {
             layer.restart_ms = normalize_start(r, layer.total_ms);
         }
         if let Some(e) = cmd.end {
-            layer.end_ms = if e > layer.total_ms {
-                layer.total_ms
-            } else {
-                e
-            };
+            layer.end_ms = if e > layer.total_ms { layer.total_ms } else { e };
         }
-       
+
         if let Some(play) = cmd.play {
             let fade = cmd.fade.unwrap_or(0).max(0);
             layer.fade_ms = fade;
@@ -1085,50 +898,24 @@ impl SoundState {
                 stop_play(&mut layer, fade);
             }
         }
-       
-       
+
         if let Some(p) = cmd.pause {
             layer.paused = p != 0;
         }
 
         if cmd.file.is_some() && cmd.play.is_none() && layer.stream.borrow().is_some() {
-           
-           
             layer.state = PlayState::Loaded;
         }
         let should_prefetch = layer.state.audible() && !layer.paused;
         let position = layer.position_ms;
-       
-       
-       
-       
-       
-       
-       
+
         if should_prefetch {
-            self.tick_decode_us = self
-                .tick_decode_us
-                .saturating_add(prefetch_stream(&layer, position));
+            self.tick_decode_us = self.tick_decode_us.saturating_add(prefetch_stream(&layer, position));
         }
         self.layers.insert(key, layer);
     }
 
-   
-   
-   
-   
-   
     fn load_file(&mut self, layer: &mut Layer, file: &[u8]) -> LoadOutcome {
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
         let cached = self.resolve_cache.get(file).cloned();
         let mut found: Option<(Vec<u8>, Vec<u8>)> = None;
         let mut probed: Option<Vec<Vec<u8>>> = None;
@@ -1139,17 +926,12 @@ impl SoundState {
                 match self.loader.load(&name) {
                     Ok(Some(bytes)) => found = Some((name, bytes)),
                     _ => {
-                       
-                       
-                       
-                       
                         self.resolve_cache.remove(file);
                         probe = true;
                     }
                 }
             }
             Some(None) => {
-               
                 self.resolve_cache_hits = self.resolve_cache_hits.saturating_add(1);
             }
             None => probe = true,
@@ -1168,8 +950,7 @@ impl SoundState {
                     }
                 }
             }
-           
-           
+
             if self.resolve_cache.len() >= RESOLVE_CACHE_CAP {
                 self.resolve_cache.clear();
             }
@@ -1179,10 +960,7 @@ impl SoundState {
         }
         let Some((resolved, bytes)) = found else {
             let candidates = probed.unwrap_or_else(|| load_candidates(file, self.probe_opus));
-           
-           
-           
-           
+
             if layer.state != PlayState::Stopped {
                 layer.file_arg.clear();
                 layer.resolved.clear();
@@ -1192,15 +970,7 @@ impl SoundState {
                 layer.fade = Fade::none();
                 layer.state = PlayState::Stopped;
             }
-           
-           
-           
-           
-           
-           
-           
-           
-           
+
             let tried = candidates
                 .iter()
                 .map(|candidate| display(candidate))
@@ -1212,33 +982,23 @@ impl SoundState {
             ));
             return LoadOutcome::NotFound;
         };
-       
+
         let prev = (layer.meta.clone(), layer.total_ms);
-       
-       
+
         reset_for_load(layer);
         layer.stream.replace(None);
         layer.file_arg = resolved.clone();
         layer.resolved = resolved.clone();
 
-       
-       
-       
         let load_started = std::time::Instant::now();
         let probe = meta::probe(&resolved, &bytes);
         match probe {
             Ok(header) if header.codec == Codec::Ogg && header.is_exact() => {
-                let stream = Stream::ogg(
-                    resolved,
-                    bytes,
-                    &header,
-                    Arc::clone(&self.stream_counters),
-                );
-               
-               
-                self.tick_decode_us = self.tick_decode_us.saturating_add(
-                    u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX),
-                );
+                let stream = Stream::ogg(resolved, bytes, &header, Arc::clone(&self.stream_counters));
+
+                self.tick_decode_us = self
+                    .tick_decode_us
+                    .saturating_add(u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 match stream {
                     Ok(stream) => install_stream(layer, stream),
                     Err(diag) => {
@@ -1248,17 +1008,16 @@ impl SoundState {
                 }
             }
             Ok(_) => {
-                self.tick_decode_us = self.tick_decode_us.saturating_add(
-                    u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX),
-                );
-               
-               
+                self.tick_decode_us = self
+                    .tick_decode_us
+                    .saturating_add(u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX));
+
                 self.decode_whole(layer, resolved, bytes, prev);
             }
             Err(diag) => {
-                self.tick_decode_us = self.tick_decode_us.saturating_add(
-                    u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX),
-                );
+                self.tick_decode_us = self
+                    .tick_decode_us
+                    .saturating_add(u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 fail_load(layer, prev);
                 self.report(diag);
             }
@@ -1266,21 +1025,11 @@ impl SoundState {
         LoadOutcome::Loaded
     }
 
-   
-    fn decode_whole(
-        &mut self,
-        layer: &mut Layer,
-        key: Vec<u8>,
-        bytes: Vec<u8>,
-        prev: (Option<SoundMeta>, i64),
-    ) {
+    fn decode_whole(&mut self, layer: &mut Layer, key: Vec<u8>, bytes: Vec<u8>, prev: (Option<SoundMeta>, i64)) {
         if let Some(hit) = self.pcm_cache.get(&key) {
             let pcm = Arc::clone(hit);
             self.pcm_cache_hits = self.pcm_cache_hits.saturating_add(1);
-            install_stream(
-                layer,
-                Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)),
-            );
+            install_stream(layer, Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)));
             return;
         }
         let started = std::time::Instant::now();
@@ -1292,10 +1041,7 @@ impl SoundState {
                 self.full_decodes = self.full_decodes.saturating_add(1);
                 let pcm = Arc::new(pcm);
                 self.cache_put(key.clone(), Arc::clone(&pcm));
-                install_stream(
-                    layer,
-                    Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)),
-                );
+                install_stream(layer, Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)));
             }
             Err(diag) => {
                 let us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
@@ -1308,10 +1054,6 @@ impl SoundState {
         }
     }
 
-   
-   
-   
-   
     fn cache_put(&mut self, key: Vec<u8>, pcm: Arc<Pcm>) {
         let bytes_len = pcm.samples.len() * std::mem::size_of::<i16>();
         if let Some(old) = self.pcm_cache.remove(&key) {
@@ -1323,8 +1065,6 @@ impl SoundState {
             return;
         }
         while self.pcm_cache_bytes + bytes_len > PCM_CACHE_CAP {
-           
-           
             let Some((_, old)) = self.pcm_cache.pop_first() else {
                 break;
             };
@@ -1336,31 +1076,24 @@ impl SoundState {
         self.pcm_cache.insert(key, pcm);
     }
 
-   
-   
-   
     #[must_use]
-   
+
     pub fn start_debug_capture(&self, samples: usize) {
         if let Ok(mut slot) = self.debug_capture.lock() {
             *slot = Some(Vec::with_capacity(samples.min(1 << 22)));
-           
-           
-            self.capture_active
-                .store(true, std::sync::atomic::Ordering::Relaxed);
+
+            self.capture_active.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
-   
     #[must_use]
     pub fn take_debug_capture(&self) -> Option<Vec<f32>> {
         let taken = match self.debug_capture.lock() {
             Ok(mut slot) => slot.take(),
             Err(_) => None,
         };
-       
-        self.capture_active
-            .store(false, std::sync::atomic::Ordering::Relaxed);
+
+        self.capture_active.store(false, std::sync::atomic::Ordering::Relaxed);
         taken
     }
 
@@ -1368,25 +1101,14 @@ impl SoundState {
         self.clipped_samples.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-   
-   
-   
-   
     pub fn rt_silence_samples(&self) -> u64 {
-        self.rt_silence_samples
-            .load(std::sync::atomic::Ordering::Relaxed)
+        self.rt_silence_samples.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-   
     pub fn rt_miss_samples(&self) -> u64 {
-        self.rt_miss_samples
-            .load(std::sync::atomic::Ordering::Relaxed)
+        self.rt_miss_samples.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-   
-   
-   
-   
     pub fn prefetch_now(&mut self) {
         self.prefetch_layers();
     }
@@ -1405,8 +1127,6 @@ impl SoundState {
         self.tick_decode_us = self.tick_decode_us.saturating_add(us);
     }
 
-   
-   
     fn drain_stream_errors(&mut self) {
         let mut errors = Vec::new();
         for layer in self.layers.values_mut() {
@@ -1437,13 +1157,6 @@ impl SoundState {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn query(&mut self, id: &[u8], fields: &[QueryField]) -> Result<Value, Diag> {
         if fields.is_empty() {
             return Err(error::recoverable(
@@ -1451,15 +1164,12 @@ impl SoundState {
                 "SOUNDINFO missing the query field",
             ));
         }
-       
-       
-       
+
         let mut requested = [false; QUERY_FIELDS_IN_ORDER.len()];
         for field in fields {
             requested[usize::from(field.order())] = true;
         }
-       
-       
+
         let mut effective = [false; QUERY_FIELDS_IN_ORDER.len()];
         let effective_count;
         if let Some(first) = (0..=6).find(|&index| requested[index]) {
@@ -1476,8 +1186,7 @@ impl SoundState {
             ));
         }
         let has_file = requested[usize::from(QueryField::File.order())];
-       
-       
+
         let Some(norm) = crate::path::normalize(id) else {
             self.report(error::recoverable(
                 code::LAYER_INVALID_ID,
@@ -1493,7 +1202,6 @@ impl SoundState {
             });
         };
         let Some(layer) = self.layers.get(&norm.key) else {
-           
             return Ok(if has_file {
                 Value::Str(Vec::new())
             } else {
@@ -1501,8 +1209,7 @@ impl SoundState {
             });
         };
         let mut value: Option<Value> = None;
-       
-       
+
         let mut query_decode_us = 0u64;
         for (index, &on) in effective.iter().enumerate() {
             if !on {
@@ -1526,47 +1233,15 @@ impl SoundState {
                 QueryField::LoopCount => Value::Int(layer.loop_count),
                 QueryField::Time => Value::Int(layer.position_ms),
                 QueryField::TotalTime => Value::Int(layer.total_ms),
-                QueryField::Channel => Value::Int(
-                    layer
-                        .meta
-                        .as_ref()
-                        .map(|m| i64::from(m.channels))
-                        .unwrap_or(0),
-                ),
-                QueryField::Bit => {
-                    Value::Int(layer.meta.as_ref().map(|m| i64::from(m.bits)).unwrap_or(0))
-                }
-                QueryField::Sampling => Value::Int(
-                    layer
-                        .meta
-                        .as_ref()
-                        .map(|m| i64::from(m.sample_rate))
-                        .unwrap_or(0),
-                ),
+                QueryField::Channel => Value::Int(layer.meta.as_ref().map(|m| i64::from(m.channels)).unwrap_or(0)),
+                QueryField::Bit => Value::Int(layer.meta.as_ref().map(|m| i64::from(m.bits)).unwrap_or(0)),
+                QueryField::Sampling => Value::Int(layer.meta.as_ref().map(|m| i64::from(m.sample_rate)).unwrap_or(0)),
                 QueryField::DataLeft | QueryField::DataRight => {
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
                     let (v, us) = pcm_data_sample(layer, field == QueryField::DataRight);
                     query_decode_us = query_decode_us.saturating_add(us);
                     Value::Int(v)
                 }
-                QueryField::Codec => {
-                    Value::Int(layer.meta.as_ref().map(|m| m.codec.value()).unwrap_or(0))
-                }
+                QueryField::Codec => Value::Int(layer.meta.as_ref().map(|m| m.codec.value()).unwrap_or(0)),
             });
         }
         self.tick_decode_us = self.tick_decode_us.saturating_add(query_decode_us);
@@ -1579,9 +1254,8 @@ impl SoundState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LoadOutcome {
-   
     NotFound,
-   
+
     Loaded,
 }
 
@@ -1602,9 +1276,6 @@ fn release_layer(layers: &mut BTreeMap<Vec<u8>, Layer>, key: &[u8]) {
 }
 
 fn reset_for_load(layer: &mut Layer) {
-   
-   
-   
     layer.pan = 256;
     layer.pitch = 256;
     layer.start_ms = 0;
@@ -1644,28 +1315,21 @@ fn fail_load(layer: &mut Layer, prev: (Option<SoundMeta>, i64)) {
 
 fn start_play(layer: &mut Layer, fade_ms: i64) {
     if layer.stream.borrow().is_none() {
-       
         return;
     }
     match layer.state {
         PlayState::Stopped | PlayState::Loaded => {
-           
-           
             if layer.end_ms <= layer.start_ms {
                 layer.start_ms = 0;
             }
-           
-           
-           
-           
-           
+
             layer.delay_ms = if layer.start_ms < 0 {
                 -layer.start_ms as f64
             } else {
                 0.0
             };
             layer.set_position(layer.start_ms.max(0).min(layer.total_ms.max(0)));
-           
+
             layer.state = PlayState::Playing;
             if fade_ms > 0 {
                 layer.volume_current = 0;
@@ -1682,7 +1346,6 @@ fn start_play(layer: &mut Layer, fade_ms: i64) {
             }
         }
         PlayState::Playing | PlayState::Steady => {
-           
             if fade_ms > 0 {
                 layer.fade = Fade {
                     active: true,
@@ -1696,7 +1359,6 @@ fn start_play(layer: &mut Layer, fade_ms: i64) {
             }
         }
         PlayState::FadingOut => {
-           
             layer.fade = Fade::none();
             layer.state = PlayState::Stopped;
         }
@@ -1720,7 +1382,7 @@ fn stop_play(layer: &mut Layer, fade_ms: i64) {
         layer.state = PlayState::Stopped;
         layer.fade = Fade::none();
         layer.delay_ms = 0.0;
-       
+
         layer.volume_current = 256;
         layer.volume_target = 256;
     }
@@ -1730,7 +1392,7 @@ fn advance_layer(layer: &mut Layer, delta_ms: f64) {
     if !layer.state.audible() || layer.paused {
         return;
     }
-   
+
     if layer.fade.active {
         layer.fade.start_ms += delta_ms.round() as i64;
         if layer.fade.start_ms >= layer.fade.duration_ms {
@@ -1752,37 +1414,32 @@ fn advance_layer(layer: &mut Layer, delta_ms: f64) {
         }
     }
 
-   
-   
     if layer.delay_ms > 0.0 {
         let take = delta_ms.min(layer.delay_ms);
         layer.delay_ms -= take;
         return;
     }
-   
+
     let speed = layer.pitch.clamp(0, 512);
     let advance = delta_ms * (speed + 256) as f64 / 512.0;
     layer.playhead_ms += advance;
     layer.position_ms = layer.playhead_ms.round() as i64;
 
-   
     if layer.position_ms >= layer.end_ms {
         let next = layer.loop_count.saturating_add(1);
-       
+
         if layer.loop_setting != 0 && next == layer.loop_setting {
             layer.loop_setting = 0;
             layer.loop_count = 0;
             layer.set_position(0);
-           
-           
+
             layer.start_ms = 0;
             layer.restart_ms = 0;
             layer.delay_ms = 0.0;
             layer.state = PlayState::Stopped;
         } else {
             layer.loop_count = next;
-           
-           
+
             if layer.restart_ms < 0 {
                 layer.delay_ms = -layer.restart_ms as f64;
                 layer.set_position(0);
@@ -1808,17 +1465,14 @@ fn div_round(num: i64, den: i64) -> i64 {
 fn pcm_data_sample(layer: &Layer, right: bool) -> (i64, u64) {
     let started = std::time::Instant::now();
     let value = pcm_data_sample_inner(layer, right);
-    (
-        value,
-        u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
-    )
+    (value, u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX))
 }
 
 fn pcm_data_sample_inner(layer: &Layer, right: bool) -> i64 {
     let Some(meta) = layer.meta.as_ref() else {
         return -1;
     };
-   
+
     if !matches!(meta.channels, 1 | 2) || !matches!(meta.bits, 8 | 16) {
         return -1;
     }
@@ -1831,25 +1485,23 @@ fn pcm_data_sample_inner(layer: &Layer, right: bool) -> i64 {
         return -1;
     }
     let total = stream.total_frames();
-   
+
     let frame = (layer.playhead_ms * rate / 1000.0).floor() as i64;
     if frame < 0 || frame as u64 >= total {
         return -1;
     }
-   
+
     let abs16 = |v: i16| -> i64 { i64::from(i32::from(v).wrapping_abs() as i16) };
     if !right {
         return stream.sample(frame as u64, 0).map(abs16).unwrap_or(-1);
     }
     if meta.channels == 1 {
-       
         return -1;
     }
     if meta.bits == 8 {
-       
         return stream.sample(frame as u64, 1).map(abs16).unwrap_or(-1);
     }
-   
+
     let next = frame as u64 + 1;
     if next >= total {
         return -1;
@@ -1884,10 +1536,7 @@ fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
 
 pub fn probe_names(file: &[u8]) -> Vec<Vec<u8>> {
     let mut out = vec![file.to_vec()];
-    if !(ends_with_ascii_ci(file, b".ogg")
-        || ends_with_ascii_ci(file, b".wav")
-        || ends_with_ascii_ci(file, b".opus"))
-    {
+    if !(ends_with_ascii_ci(file, b".ogg") || ends_with_ascii_ci(file, b".wav") || ends_with_ascii_ci(file, b".opus")) {
         let mut ogg = file.to_vec();
         ogg.extend_from_slice(b".ogg");
         out.push(ogg);
@@ -1900,10 +1549,7 @@ pub fn probe_names(file: &[u8]) -> Vec<Vec<u8>> {
 
 pub fn probe_names_opus(file: &[u8]) -> Vec<Vec<u8>> {
     let mut out = vec![file.to_vec()];
-    if !(ends_with_ascii_ci(file, b".ogg")
-        || ends_with_ascii_ci(file, b".wav")
-        || ends_with_ascii_ci(file, b".opus"))
-    {
+    if !(ends_with_ascii_ci(file, b".ogg") || ends_with_ascii_ci(file, b".wav") || ends_with_ascii_ci(file, b".opus")) {
         for ext in [b".wav".as_slice(), b".ogg", b".opus"] {
             let mut name = file.to_vec();
             name.extend_from_slice(ext);
@@ -1956,9 +1602,6 @@ fn display(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-   
-   
-   
     #[test]
     fn query_field_order_is_an_inverse_mapping() {
         assert_eq!(QUERY_FIELDS_IN_ORDER.len(), 22);

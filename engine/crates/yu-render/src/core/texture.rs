@@ -4,18 +4,18 @@ use yu_gfx::{ImageFormat, TextureRef};
 use yu_log::{Boundary, Diag, Severity};
 use yu_vfs::{Codec, DataSource, EntryKind, LookupKey};
 
-use crate::core::tuning::RenderTuning;
 #[cfg(target_os = "android")]
 use crate::core::tuning::PngBackend;
+use crate::core::tuning::RenderTuning;
 
 pub mod code {
-   
+
     pub const MISSING: &str = "asset.missing";
-   
+
     pub const DECODE: &str = "asset.decode";
-   
+
     pub const UNSUPPORTED: &str = "asset.unsupported";
-   
+
     pub const MOVIE: &str = "asset.movie";
 }
 
@@ -23,7 +23,7 @@ pub mod code {
 pub struct Texture {
     pub width: u32,
     pub height: u32,
-   
+
     pub rgba: Vec<u8>,
 }
 
@@ -32,7 +32,6 @@ pub const SOLID_BLACK_PX: [u8; 4] = [0, 0, 0, 255];
 pub const SOLID_EMPTY: [u8; 4] = [0, 0, 0, 0];
 
 impl Texture {
-   
     pub fn solid_black_1x1() -> Self {
         Self {
             width: 1,
@@ -46,12 +45,7 @@ impl Texture {
             return None;
         }
         let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
-        Some([
-            self.rgba[i],
-            self.rgba[i + 1],
-            self.rgba[i + 2],
-            self.rgba[i + 3],
-        ])
+        Some([self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]])
     }
 
     fn from_rgba8(img: image::RgbaImage) -> Self {
@@ -65,16 +59,14 @@ impl Texture {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetIssue {
-   
     pub key: Vec<u8>,
-   
+
     pub code: String,
-   
+
     pub detail: String,
 }
 
 impl AssetIssue {
-   
     pub fn key_display(&self) -> String {
         display_bytes(&self.key)
     }
@@ -85,10 +77,8 @@ const MAX_FAILED_CACHE_ENTRIES: usize = 4096;
 type CacheKey = std::rc::Rc<[u8]>;
 
 struct Cached {
-   
-   
     resolved: Option<CacheKey>,
-   
+
     result: Result<std::rc::Rc<Texture>, Diag>,
 }
 
@@ -97,8 +87,7 @@ struct Entry {
     bytes: usize,
     used: u64,
     inserted: u64,
-   
-   
+
     issue: Option<std::rc::Rc<AssetIssue>>,
 }
 
@@ -121,11 +110,10 @@ struct Prefetched {
 }
 
 struct PrefetchWorker {
-   
     jobs: Option<std::sync::mpsc::Sender<PrefetchJob>>,
     done: std::sync::mpsc::Receiver<PrefetchDone>,
     handle: Option<std::thread::JoinHandle<()>>,
-   
+
     pending: FxHashSet<Vec<u8>>,
 }
 
@@ -145,89 +133,65 @@ pub struct TextureStore {
     codec: Codec,
     probe_order: Vec<ImageFormat>,
     cache: FxHashMap<CacheKey, Entry>,
-   
-   
+
     issues: FxHashMap<(Vec<u8>, std::borrow::Cow<'static, str>), std::rc::Rc<AssetIssue>>,
     solid: Texture,
     decoded: u64,
-   
-   
-   
-   
+
     decode_us: u64,
     decode_bytes: u64,
-   
-   
+
     budget_bytes: usize,
-   
+
     resident_bytes: usize,
-   
+
     clock: u64,
-   
-   
-   
-   
-   
+
     failed_entries: usize,
-   
-   
-   
-   
-   
-   
-   
-   
+
     trim_bounds: FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>,
-   
+
     fresh: FxHashSet<CacheKey>,
-   
+
     evicted: u64,
-   
+
     evicted_keys: Vec<Vec<u8>>,
-   
+
     budget_warned: bool,
-   
-   
+
     name_fallback: bool,
-   
+
     name_fallback_hits: u64,
-   
+
     movie_keeper: FxHashMap<Vec<u8>, u32>,
-   
-   
-   
-   
-   
+
     movies: FxHashMap<Vec<u8>, MovieSlot>,
-   
+
     prefetch: Option<PrefetchWorker>,
-   
-   
+
     tuning: RenderTuning,
-   
+
     prefetch_pool: FxHashMap<Vec<u8>, Prefetched>,
     prefetch_bytes: usize,
     prefetch_budget_bytes: usize,
     prefetch_clock: u64,
-   
+
     prefetch_hits: u64,
-   
+
     prefetch_dropped: u64,
-   
+
     prefetch_errors: u64,
 }
 
 #[derive(Clone)]
 enum MovieSlot {
-   
     Missing,
-   
+
     Ready {
-       
         path: Vec<u8>,
         container: std::rc::Rc<yu_format::ymv::DecryptedYmv>,
     },
-   
+
     Broken {
         path: Vec<u8>,
         code: String,
@@ -236,21 +200,15 @@ enum MovieSlot {
 }
 
 impl TextureStore {
-   
     #[must_use]
     pub fn decode_stats(&self) -> (u64, u64) {
         (self.decode_us, self.decode_bytes)
     }
-   
-   
+
     pub fn new(source: Box<dyn DataSource>, codec: Codec, probe_order: Vec<ImageFormat>) -> Self {
         Self::new_with_tuning(source, codec, probe_order, RenderTuning::default())
     }
 
-   
-   
-   
-   
     pub fn new_with_tuning(
         source: Box<dyn DataSource>,
         codec: Codec,
@@ -335,13 +293,11 @@ impl TextureStore {
         })
     }
 
-   
     #[must_use]
     pub fn prefetch_enabled(&self) -> bool {
         self.prefetch.is_some()
     }
 
-   
     pub fn set_prefetch_enabled(&mut self, enabled: bool) {
         if enabled == self.prefetch.is_some() {
             return;
@@ -361,13 +317,11 @@ impl TextureStore {
         }
     }
 
-   
     pub fn set_prefetch_budget_bytes(&mut self, bytes: usize) {
         self.prefetch_budget_bytes = bytes;
         self.evict_prefetch();
     }
 
-   
     #[must_use]
     pub fn prefetch_stats(&self) -> (u64, u64, u64, usize, usize) {
         (
@@ -379,12 +333,6 @@ impl TextureStore {
         )
     }
 
-   
-   
-   
-   
-   
-   
     pub fn prefetch_request(&mut self, keys: &[Vec<u8>]) -> u64 {
         if self.prefetch.is_none() {
             return 0;
@@ -411,14 +359,14 @@ impl TextureStore {
             let Some(worker) = self.prefetch.as_mut() else {
                 break;
             };
-            let sent = worker
-                .jobs
-                .as_ref()
-                .is_some_and(|jobs| jobs.send(PrefetchJob {
+            let sent = worker.jobs.as_ref().is_some_and(|jobs| {
+                jobs.send(PrefetchJob {
                     key: key.clone(),
                     resolved,
                     bytes,
-                }).is_ok());
+                })
+                .is_ok()
+            });
             if sent {
                 worker.pending.insert(key.clone());
                 queued += 1;
@@ -427,7 +375,6 @@ impl TextureStore {
         queued
     }
 
-   
     fn drain_prefetch(&mut self) {
         if self.prefetch.is_none() {
             return;
@@ -443,7 +390,6 @@ impl TextureStore {
             match result.result {
                 Ok(texture) => {
                     if self.cache.contains_key(result.key.as_slice()) {
-                       
                         self.prefetch_dropped += 1;
                         continue;
                     }
@@ -464,14 +410,12 @@ impl TextureStore {
                     self.prefetch_bytes = self.prefetch_bytes.saturating_add(bytes);
                     self.evict_prefetch();
                 }
-               
-               
+
                 Err(_) => self.prefetch_errors += 1,
             }
         }
     }
 
-   
     fn evict_prefetch(&mut self) {
         while self.prefetch_bytes > self.prefetch_budget_bytes {
             let Some(key) = self
@@ -489,7 +433,6 @@ impl TextureStore {
         }
     }
 
-   
     fn promote_prefetch(&mut self, key: &[u8]) -> bool {
         let Some(entry) = self.prefetch_pool.remove(key) else {
             return false;
@@ -508,60 +451,38 @@ impl TextureStore {
         true
     }
 
-   
     pub fn set_name_fallback(&mut self, enabled: bool) {
         self.name_fallback = enabled;
     }
 
-   
     #[must_use]
     pub fn name_fallback_hits(&self) -> u64 {
         self.name_fallback_hits
     }
 
-   
     pub fn set_budget_bytes(&mut self, bytes: usize) {
         self.budget_bytes = bytes;
         let live = FxHashSet::default();
         self.enforce_budget(false, &live);
     }
 
-   
     #[must_use]
     pub fn resident_bytes(&self) -> usize {
         self.resident_bytes
     }
 
-   
     #[must_use]
     pub fn evicted_count(&self) -> u64 {
         self.evicted
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn take_evicted_keys(&mut self) -> Vec<Vec<u8>> {
         std::mem::take(&mut self.evicted_keys)
     }
 
     fn insert_cached(&mut self, key: CacheKey, cached: Cached) {
         self.clock = self.clock.wrapping_add(1);
-        let bytes = cached
-            .result
-            .as_ref()
-            .map(|texture| texture.rgba.len())
-            .unwrap_or(0);
+        let bytes = cached.result.as_ref().map(|texture| texture.rgba.len()).unwrap_or(0);
         let entry = Entry {
             cached,
             bytes,
@@ -580,13 +501,8 @@ impl TextureStore {
             self.failed_entries = self.failed_entries.saturating_add(1);
         }
         self.fresh.insert(key);
-       
-       
-       
     }
 
-   
-   
     fn enforce_failed_cap(&mut self) {
         if self.failed_entries <= MAX_FAILED_CACHE_ENTRIES {
             return;
@@ -610,12 +526,7 @@ impl TextureStore {
         }
     }
 
-   
-    fn budget_victim(
-        &self,
-        skip_fresh: bool,
-        live: &FxHashSet<&[u8]>,
-    ) -> Option<CacheKey> {
+    fn budget_victim(&self, skip_fresh: bool, live: &FxHashSet<&[u8]>) -> Option<CacheKey> {
         self.cache
             .iter()
             .filter(|(_, entry)| entry.bytes > 0)
@@ -633,13 +544,7 @@ impl TextureStore {
             .map(|(key, _)| key.clone())
     }
 
-   
-   
-   
-   
     fn enforce_budget(&mut self, skip_fresh: bool, live: &FxHashSet<&[u8]>) {
-       
-       
         self.enforce_failed_cap();
         if self.budget_bytes == 0 {
             return;
@@ -676,26 +581,16 @@ impl TextureStore {
                         entry.bytes
                     );
                 }
-               
+
                 self.evicted_keys.push(key.to_vec());
             }
         }
     }
 
-   
-   
-   
-   
     pub fn begin_frame(&mut self) {
         self.begin_frame_inner(None);
     }
 
-   
-   
-   
-   
-   
-   
     pub fn begin_frame_for(&mut self, frame: &yu_gfx::CompositorFrame) {
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let live = live_asset_keys(frame);
@@ -705,7 +600,6 @@ impl TextureStore {
         }
     }
 
-   
     pub fn begin_frame_with_live(&mut self, live: &FxHashSet<&[u8]>) {
         self.begin_frame_inner(Some(live));
     }
@@ -714,7 +608,7 @@ impl TextureStore {
         self.issues.clear();
         self.decode_us = 0;
         self.decode_bytes = 0;
-       
+
         self.drain_prefetch();
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let empty = FxHashSet::default();
@@ -726,10 +620,6 @@ impl TextureStore {
         self.fresh.clear();
     }
 
-   
-   
-   
-   
     pub fn resolve(&mut self, key: &[u8]) -> Result<&Texture, Diag> {
         self.ensure(key)?;
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
@@ -742,70 +632,31 @@ impl TextureStore {
         Err(diag)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
-        if let Some(hit) = self
-            .trim_bounds
-            .get(key)
-            .and_then(|by_mask| by_mask.get(&mask))
-        {
+        if let Some(hit) = self.trim_bounds.get(key).and_then(|by_mask| by_mask.get(&mask)) {
             return *hit;
         }
         let bounds = match self.resolve(key) {
             Ok(tex) => trim_bounds_of(tex, mask),
             Err(_) => None,
         };
-        self.trim_bounds
-            .entry(key.to_vec())
-            .or_default()
-            .insert(mask, bounds);
+        self.trim_bounds.entry(key.to_vec()).or_default().insert(mask, bounds);
         bounds
     }
 
-   
     pub fn resident(&self, key: &[u8]) -> bool {
-        self.cache
-            .get(key)
-            .is_some_and(|entry| entry.cached.result.is_ok())
+        self.cache.get(key).is_some_and(|entry| entry.cached.result.is_ok())
     }
 
-   
-   
-   
-   
     pub fn cached(&self, key: &[u8]) -> bool {
         self.cache.contains_key(key)
     }
 
-   
-   
-   
-   
-   
     #[must_use]
     pub fn generation(&self, key: &[u8]) -> Option<u64> {
         self.cache.get(key).map(|entry| entry.inserted)
     }
 
-   
-   
-   
-   
     pub fn resolve_shared(&mut self, key: &[u8]) -> Result<std::rc::Rc<Texture>, Diag> {
         self.ensure(key)?;
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
@@ -818,10 +669,8 @@ impl TextureStore {
         Err(diag)
     }
 
-   
     fn ensure(&mut self, key: &[u8]) -> Result<(), Diag> {
         if !self.cache.contains_key(key) {
-           
             self.drain_prefetch();
             if !self.promote_prefetch(key) {
                 let cached = self.load(key);
@@ -831,12 +680,7 @@ impl TextureStore {
         Ok(())
     }
 
-   
-    fn touched_entry<'a>(
-        cache: &'a mut FxHashMap<CacheKey, Entry>,
-        clock: &mut u64,
-        key: &[u8],
-    ) -> &'a mut Entry {
+    fn touched_entry<'a>(cache: &'a mut FxHashMap<CacheKey, Entry>, clock: &mut u64, key: &[u8]) -> &'a mut Entry {
         *clock = clock.wrapping_add(1);
         let used = *clock;
         let entry = cache.get_mut(key).expect("cache entry inserted above");
@@ -844,10 +688,6 @@ impl TextureStore {
         entry
     }
 
-   
-   
-   
-   
     fn failure_issue(entry: &mut Entry, key: &[u8]) -> (Diag, std::rc::Rc<AssetIssue>) {
         let diag = match &entry.cached.result {
             Ok(_) => unreachable!("failure_issue is for failed entries only"),
@@ -868,11 +708,10 @@ impl TextureStore {
         (diag, issue)
     }
 
-   
     pub fn resolve_ref(&mut self, texture: &TextureRef) -> Result<&Texture, Diag> {
         match texture {
             TextureRef::Asset(key) => self.resolve(key),
-           
+
             TextureRef::Movie { asset, frame } => self.resolve_movie(asset, *frame),
             TextureRef::SolidBlack1x1 => Ok(&self.solid),
             TextureRef::Offscreen(id) => Err(unimplemented(
@@ -889,25 +728,10 @@ impl TextureStore {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn resolve_movie(&mut self, asset: &[u8], frame: u32) -> Result<&Texture, Diag> {
-       
         let key = movie_cache_key(asset, frame);
         self.movie_frame_keyed(asset, frame, &key)?;
-        let entry = self
-            .cache
-            .get(key.as_slice())
-            .expect("movie frame ensured above");
+        let entry = self.cache.get(key.as_slice()).expect("movie frame ensured above");
         Ok(entry
             .cached
             .result
@@ -915,39 +739,16 @@ impl TextureStore {
             .expect("movie_frame_keyed returns Ok only when the frame succeeded"))
     }
 
-   
-    pub fn resolve_movie_shared(
-        &mut self,
-        asset: &[u8],
-        frame: u32,
-    ) -> Result<std::rc::Rc<Texture>, Diag> {
+    pub fn resolve_movie_shared(&mut self, asset: &[u8], frame: u32) -> Result<std::rc::Rc<Texture>, Diag> {
         let key = movie_cache_key(asset, frame);
         self.movie_frame_keyed(asset, frame, &key)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-    pub fn insert_rgba(
-        &mut self,
-        key: &[u8],
-        width: u32,
-        height: u32,
-        rgba: Vec<u8>,
-    ) -> Option<Vec<u8>> {
+    pub fn insert_rgba(&mut self, key: &[u8], width: u32, height: u32, rgba: Vec<u8>) -> Option<Vec<u8>> {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
         let spare = self.take_rgba_vec(key);
-        let texture = std::rc::Rc::new(Texture {
-            width,
-            height,
-            rgba,
-        });
-       
+        let texture = std::rc::Rc::new(Texture { width, height, rgba });
+
         let key: CacheKey = std::rc::Rc::from(key);
         let cached = Cached {
             resolved: Some(std::rc::Rc::clone(&key)),
@@ -957,20 +758,13 @@ impl TextureStore {
         spare
     }
 
-   
-   
-   
-   
     fn take_rgba_vec(&mut self, key: &[u8]) -> Option<Vec<u8>> {
         let entry = self.cache.get_mut(key)?;
         let slot = match &mut entry.cached.result {
             Ok(rc) => rc,
             Err(_) => return None,
         };
-        let old = std::mem::replace(
-            slot,
-            std::rc::Rc::new(Texture::solid_black_1x1()),
-        );
+        let old = std::mem::replace(slot, std::rc::Rc::new(Texture::solid_black_1x1()));
         match std::rc::Rc::try_unwrap(old) {
             Ok(texture) => Some(texture.rgba),
             Err(old) => {
@@ -980,12 +774,6 @@ impl TextureStore {
         }
     }
 
-   
-   
-   
-   
-   
-   
     fn movie_container(&mut self, asset: &[u8]) -> MovieSlot {
         if let Some(hit) = self.movies.get(asset) {
             return hit.clone();
@@ -1022,17 +810,7 @@ impl TextureStore {
         slot
     }
 
-   
-   
-   
-   
-   
-    fn movie_frame_keyed(
-        &mut self,
-        asset: &[u8],
-        frame: u32,
-        key: &[u8],
-    ) -> Result<std::rc::Rc<Texture>, Diag> {
+    fn movie_frame_keyed(&mut self, asset: &[u8], frame: u32, key: &[u8]) -> Result<std::rc::Rc<Texture>, Diag> {
         if !self.cache.contains_key(key) {
             let cached = self.load_movie(asset, frame);
             self.insert_cached(std::rc::Rc::from(key), cached);
@@ -1054,20 +832,15 @@ impl TextureStore {
             let tex = entry.cached.result.as_ref().expect("checked above");
             return Ok(std::rc::Rc::clone(tex));
         }
-       
+
         let (diag, issue) = Self::failure_issue(entry, asset);
         self.issues.insert((asset.to_vec(), diag.code.clone()), issue);
         Err(diag)
     }
 
-   
     pub fn issues(&self) -> Vec<AssetIssue> {
-        let mut out: Vec<AssetIssue> = self
-            .issues
-            .values()
-            .map(|issue| (**issue).clone())
-            .collect();
-       
+        let mut out: Vec<AssetIssue> = self.issues.values().map(|issue| (**issue).clone()).collect();
+
         out.sort_by(|a, b| {
             a.key
                 .cmp(&b.key)
@@ -1077,24 +850,18 @@ impl TextureStore {
         out
     }
 
-   
     pub fn decoded_count(&self) -> u64 {
         self.decoded
     }
 
-   
     pub fn cache_len(&self) -> usize {
         self.cache.len()
     }
 
-   
     pub fn resolved_path(&self, key: &[u8]) -> Option<&[u8]> {
-        self.cache
-            .get(key)
-            .and_then(|entry| entry.cached.resolved.as_deref())
+        self.cache.get(key).and_then(|entry| entry.cached.resolved.as_deref())
     }
 
-   
     fn load(&mut self, key: &[u8]) -> Cached {
         let started = std::time::Instant::now();
         let cached = self.load_inner(key);
@@ -1117,14 +884,6 @@ impl TextureStore {
         cached
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     fn codec_as_format(codec: Codec) -> yu_format::Codec {
         match codec {
             Codec::Cp932 => yu_format::Codec::Cp932,
@@ -1137,9 +896,7 @@ impl TextureStore {
         if candidate.iter().all(|b| *b < 0x80) {
             return None;
         }
-       
-       
-       
+
         let script = Self::codec_as_format(self.codec);
         let (dir, name) = split_dir_name(candidate, self.codec);
         let want = script.decode(name, name).ok()?;
@@ -1159,7 +916,6 @@ impl TextureStore {
             if matched {
                 if hit.is_some() {
                     return None;
-
                 }
                 hit = Some(entry.name.clone());
             }
@@ -1170,12 +926,6 @@ impl TextureStore {
         Some(full)
     }
 
-   
-   
-   
-   
-   
-   
     fn encoding_mismatch_hint(&self, key: &[u8]) -> Option<String> {
         if key.iter().all(|b| *b < 0x80) {
             return None;
@@ -1209,8 +959,6 @@ impl TextureStore {
         None
     }
 
-   
-   
     fn read_source(&mut self, key: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Cached> {
         let candidates = self.candidates(key);
         for (candidate, format) in candidates {
@@ -1319,15 +1067,11 @@ impl TextureStore {
                 resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
-                    .with_detail(format!(
-                        "hit {} but decoding failed: {err}",
-                        display_bytes(&candidate)
-                    ))),
+                    .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(&candidate)))),
             },
         }
     }
 
-   
     fn load_movie(&mut self, asset: &[u8], frame: u32) -> Cached {
         let started = std::time::Instant::now();
         let cached = self.load_movie_inner(asset, frame);
@@ -1351,16 +1095,6 @@ impl TextureStore {
         cached
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     fn load_movie_inner(&mut self, asset: &[u8], frame: u32) -> Cached {
         let container = match self.movie_container(asset) {
             MovieSlot::Missing => {
@@ -1373,11 +1107,7 @@ impl TextureStore {
                     )),
                 };
             }
-            MovieSlot::Broken {
-                path,
-                code,
-                detail,
-            } => {
+            MovieSlot::Broken { path, code, detail } => {
                 return Cached {
                     resolved: Some(std::rc::Rc::from(path.as_slice())),
                     result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
@@ -1429,8 +1159,7 @@ impl TextureStore {
                     .with_detail(format!("color plane size is 0 (frame {frame})"))),
             };
         }
-       
-       
+
         let mut alpha_note = None;
         let alpha = alpha_jpeg.and_then(|jpeg| match image::load_from_memory(jpeg) {
             Ok(img) => {
@@ -1471,21 +1200,11 @@ impl TextureStore {
         self.decoded += 1;
         Cached {
             resolved: Some(std::rc::Rc::from(candidate.as_slice())),
-            result: Ok(std::rc::Rc::new(Texture {
-                width,
-                height,
-                rgba,
-            })),
+            result: Ok(std::rc::Rc::new(Texture { width, height, rgba })),
         }
     }
 
-   
-   
-   
-   
-   
     pub fn preload_parallel(&mut self, keys: &[Vec<u8>]) {
-       
         self.drain_prefetch();
         for key in keys {
             if !self.cache.contains_key(key.as_slice()) {
@@ -1516,8 +1235,7 @@ impl TextureStore {
         let read_us = u64::try_from(read_started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let started = std::time::Instant::now();
         let tuning = self.tuning;
-       
-       
+
         if jobs.len() == 1 {
             let (_, _, bytes) = &jobs[0];
             let result = std::panic::catch_unwind(|| decode_asset(bytes, tuning))
@@ -1536,9 +1254,7 @@ impl TextureStore {
             self.store_preload_result(0, result, &jobs);
             return;
         }
-       
-       
-       
+
         let workers = std::thread::available_parallelism()
             .map(|n| n.get().saturating_sub(1))
             .unwrap_or(3)
@@ -1590,7 +1306,6 @@ impl TextureStore {
         }
     }
 
-   
     fn store_preload_result(
         &mut self,
         index: usize,
@@ -1611,10 +1326,7 @@ impl TextureStore {
                 resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
-                    .with_detail(format!(
-                        "hit {} but decoding failed: {err}",
-                        display_bytes(candidate)
-                    ))),
+                    .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(candidate)))),
             },
         };
         self.insert_cached(std::rc::Rc::from(key.as_slice()), cached);
@@ -1633,14 +1345,8 @@ impl TextureStore {
             candidate.extend_from_slice(ext.as_bytes());
             out.push((candidate, Some(*format)));
         }
-       
-       
-        if !has_extension(key, self.codec)
-            && !self
-                .probe_order
-                .iter()
-                .any(|f| f.extension() == Some(".webp"))
-        {
+
+        if !has_extension(key, self.codec) && !self.probe_order.iter().any(|f| f.extension() == Some(".webp")) {
             let mut candidate = key.to_vec();
             candidate.extend_from_slice(b".webp");
             out.push((candidate, Some(ImageFormat::Webp)));
@@ -1655,10 +1361,7 @@ impl TextureStore {
 fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
     use yu_gfx::Op;
 
-    fn add_texture<'a>(
-        out: &mut FxHashSet<&'a [u8]>,
-        texture: &'a TextureRef,
-    ) {
+    fn add_texture<'a>(out: &mut FxHashSet<&'a [u8]>, texture: &'a TextureRef) {
         if let TextureRef::Asset(key) = texture {
             out.insert(key.as_slice());
         }
@@ -1674,8 +1377,6 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
         }
     }
     for pass in &frame.passes {
-       
-       
         for op in &pass.ops {
             match op {
                 Op::Layer(layer) => add_texture(&mut out, &layer.texture),
@@ -1746,10 +1447,7 @@ fn strip_image_ext(text: &str) -> &str {
     ];
     let bytes = text.as_bytes();
     for ext in EXTS {
-        if bytes.len() > ext.len()
-            && bytes[bytes.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
-        {
-           
+        if bytes.len() > ext.len() && bytes[bytes.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes()) {
             return &text[..bytes.len() - ext.len()];
         }
     }
@@ -1772,7 +1470,6 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     } else if ends_with_ascii_ci(key, b".psb") {
         Some(ImageFormat::Psb)
     } else if ends_with_ascii_ci(key, b".ydg") {
-       
         Some(ImageFormat::Ydg)
     } else if ends_with_ascii_ci(key, b".jxl") {
         Some(ImageFormat::Jxl)
@@ -1781,7 +1478,6 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     } else if ends_with_ascii_ci(key, b".avif") {
         Some(ImageFormat::Avif)
     } else if ends_with_ascii_ci(key, b".webp") {
-       
         Some(ImageFormat::Webp)
     } else {
         None
@@ -1789,27 +1485,17 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
 }
 
 fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
-   
-   
-   
-   
     if yu_format::ycg::is_ycg(bytes) {
-        let image = yu_format::ycg::decode(bytes)
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let image = yu_format::ycg::decode(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
             width: image.width,
             height: image.height,
             rgba: image.rgba,
         });
     }
-   
-   
-   
-   
-   
+
     if yu_format::ydg::is_ydg(bytes) {
-        let ydg = yu_format::ydg::parse(bytes)
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let ydg = yu_format::ydg::parse(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         let width = u32::from(ydg.width);
         let height = u32::from(ydg.height);
         let mut rgba = vec![0u8; (width * height * 4) as usize];
@@ -1825,9 +1511,10 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
                         rgba: image.rgba,
                     }
                 }
-               
-                yu_format::ydg::YdgCodec::WebP => decode_with_image(frame.bytes)
-                    .map_err(|e| format!("YDG frame {index} WebP: {e}"))?,
+
+                yu_format::ydg::YdgCodec::WebP => {
+                    decode_with_image(frame.bytes).map_err(|e| format!("YDG frame {index} WebP: {e}"))?
+                }
                 yu_format::ydg::YdgCodec::Other(code) => {
                     return Err(format!("YDG frame codec {code} has no decoder wired"));
                 }
@@ -1846,43 +1533,32 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
             }
             y += piece.height;
         }
-        return Ok(Texture {
-            width,
-            height,
-            rgba,
-        });
+        return Ok(Texture { width, height, rgba });
     }
-   
+
     if bytes.len() >= 14 && bytes.starts_with(b"qoif") {
         let w = u16::try_from(u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
             .map_err(|_| "QOI width exceeds u16".to_string())?;
         let h = u16::try_from(u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]))
             .map_err(|_| "QOI height exceeds u16".to_string())?;
-        let image = yu_format::ydg::decode_qoi(bytes, (w, h))
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let image =
+            yu_format::ydg::decode_qoi(bytes, (w, h)).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
             width: image.width,
             height: image.height,
             rgba: image.rgba,
         });
     }
-   
-   
-   
-   
-   
-   
+
     if let Some(result) = decode_bmp32_bgra(bytes) {
         return result;
     }
     #[cfg(target_os = "android")]
     if is_png(bytes) && _tuning.png_backend == PngBackend::Libpng {
-       
-       
         let started = std::time::Instant::now();
         let fast = crate::core::png_libpng::decode_texture(bytes);
         let fast_us = started.elapsed().as_micros();
-       
+
         if _tuning.png_cmp {
             let t2 = std::time::Instant::now();
             let slow = decode_with_image(bytes);
@@ -1918,12 +1594,8 @@ fn decode_bmp32_bgra(bytes: &[u8]) -> Option<Result<Texture, String>> {
         return None;
     }
     let u16_at = |off: usize| u16::from_le_bytes([bytes[off], bytes[off + 1]]);
-    let u32_at = |off: usize| {
-        u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]])
-    };
-    let i32_at = |off: usize| {
-        i32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]])
-    };
+    let u32_at = |off: usize| u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
+    let i32_at = |off: usize| i32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
     let data_off = u32_at(10) as usize;
     let dib = u32_at(14);
     if dib < 40 {
@@ -2035,8 +1707,6 @@ mod tests {
     use image::{ExtendedColorType, ImageEncoder, Rgba, RgbaImage};
     use yu_vfs::{Codec, MemSource};
 
-   
-   
     fn ymv_fixture(frames: u32, color: [u8; 3], alpha: u8) -> Vec<u8> {
         use yu_format::ymv::{decrypt_in_place, MAGIC};
         let mut color_jpeg = Vec::new();
@@ -2094,14 +1764,13 @@ mod tests {
         out
     }
 
-   
     #[test]
     fn movie_frame_composes_color_with_alpha_plane() {
         let mut store = store(
             &[(b"pac/sample2.ymv", ymv_fixture(3, [10, 200, 30], 64))],
             vec![ImageFormat::Png],
         );
-       
+
         let tex = store.resolve_movie(b"pac/sample2", 0).expect("frame 0");
         assert_eq!((tex.width, tex.height), (3, 2));
         let px = tex.pixel(1, 1).expect("pixel");
@@ -2113,30 +1782,26 @@ mod tests {
             store.resolved_path(b"\x00ymv\x00pac/sample2\x00\x00\x00\x00\x00"),
             Some(b"pac/sample2.ymv".as_slice())
         );
-       
+
         let _ = store.resolve_movie(b"pac/sample2", 0).expect("cached");
         assert_eq!(store.decoded_count(), 1);
-       
+
         let _ = store.resolve_movie(b"pac/sample2", 2).expect("frame 2");
         assert_eq!(store.decoded_count(), 2);
         assert_eq!(store.cache_len(), 1, "movies keep only the latest frame per asset");
-       
+
         let back = store.resolve_movie(b"pac/sample2", 0).expect("frame 0 again");
         assert_eq!((back.width, back.height), (3, 2));
         assert_eq!(store.cache_len(), 1);
-       
-        let err = store
-            .resolve_movie(b"pac/sample2", 3)
-            .expect_err("frame out of range");
+
+        let err = store.resolve_movie(b"pac/sample2", 3).expect_err("frame out of range");
         assert_eq!(err.code, code::MOVIE);
     }
 
     #[test]
     fn movie_missing_asset_reports_missing() {
         let mut store = store(&[], vec![ImageFormat::Png]);
-        let err = store
-            .resolve_movie(b"pac/none", 0)
-            .expect_err("missing movie");
+        let err = store.resolve_movie(b"pac/none", 0).expect_err("missing movie");
         assert_eq!(err.code, code::MISSING);
         let issues = store.issues();
         assert_eq!(issues.len(), 1);
@@ -2175,16 +1840,11 @@ mod tests {
         TextureStore::new(Box::new(source), Codec::Cp932, order)
     }
 
-   
-   
     fn wait_prefetch_idle(store: &mut TextureStore) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
             store.drain_prefetch();
-            let idle = store
-                .prefetch
-                .as_ref()
-                .is_some_and(|worker| worker.pending.is_empty());
+            let idle = store.prefetch.as_ref().is_some_and(|worker| worker.pending.is_empty());
             if idle {
                 return;
             }
@@ -2212,7 +1872,6 @@ mod tests {
         assert!(bytes > 0, "background results must enter the prefetch pool");
         assert_eq!(store.cache_len(), 0, "prefetch must not write the main cache early");
 
-       
         let tex = store.resolve(b"img/foo").expect("resolve");
         assert_eq!((tex.width, tex.height), (2, 1));
         assert_eq!(tex.pixel(0, 0), Some([255, 0, 0, 255]));
@@ -2228,10 +1887,14 @@ mod tests {
     fn prefetch_miss_falls_back_to_sync_load() {
         let mut store = store(&[], vec![ImageFormat::Png]);
         store.set_prefetch_enabled(true);
-       
+
         assert_eq!(store.prefetch_request(&[b"img/missing".to_vec()]), 0);
         assert!(store.resolve(b"img/missing").is_err());
-        assert_eq!(store.prefetch_stats().2, 0, "pack read failures must not count as decode failures");
+        assert_eq!(
+            store.prefetch_stats().2,
+            0,
+            "pack read failures must not count as decode failures"
+        );
     }
 
     #[test]
@@ -2245,15 +1908,16 @@ mod tests {
         );
         store.set_prefetch_enabled(true);
         store.set_prefetch_budget_bytes(1);
-        assert_eq!(
-            store.prefetch_request(&[b"img/a".to_vec(), b"img/b".to_vec()]),
-            2
-        );
+        assert_eq!(store.prefetch_request(&[b"img/a".to_vec(), b"img/b".to_vec()]), 2);
         wait_prefetch_idle(&mut store);
-        assert_eq!(store.prefetch_stats().3, 0, "over-budget results must not stay in the pool");
+        assert_eq!(
+            store.prefetch_stats().3,
+            0,
+            "over-budget results must not stay in the pool"
+        );
         assert!(store.prefetch_stats().1 >= 1, "over-budget must count as dropped");
         assert_eq!(store.cache_len(), 0);
-       
+
         let tex = store.resolve(b"img/a").expect("sync fallback");
         assert_eq!(tex.pixel(0, 0), Some([1, 2, 3, 255]));
         assert_eq!(store.prefetch_stats().0, 0, "this one is not a prefetch hit");
@@ -2269,11 +1933,8 @@ mod tests {
         assert_eq!((tex.width, tex.height), (2, 1));
         assert_eq!(tex.pixel(0, 0), Some([255, 0, 0, 255]));
         assert_eq!(tex.pixel(1, 0), Some([0, 255, 0, 128]));
-        assert_eq!(
-            store.resolved_path(b"img/foo"),
-            Some(b"img/foo.png".as_slice())
-        );
-       
+        assert_eq!(store.resolved_path(b"img/foo"), Some(b"img/foo.png".as_slice()));
+
         let _ = store.resolve(b"img/foo").expect("cached resolve");
         assert_eq!(store.decoded_count(), 1);
         assert_eq!(store.cache_len(), 1);
@@ -2286,8 +1947,6 @@ mod tests {
         assert_eq!(tex.width, 2);
     }
 
-   
-   
     #[test]
     fn cp932_trail_backslash_is_not_a_path_separator() {
         let key = b"cg/\x83\x5c.png";
@@ -2309,8 +1968,6 @@ mod tests {
         );
     }
 
-   
-   
     #[test]
     fn last_component_never_splits_trail_backslash() {
         for lead in (0x81u8..=0x9f).chain(0xe0..=0xfc) {
@@ -2344,16 +2001,11 @@ mod tests {
         ];
         let unique = [b"a/img".as_slice(), b"b/img", b"c/img"];
 
-       
         let mut sequential = store(&files, vec![ImageFormat::Png]);
         for key in unique {
             sequential.resolve(key).expect("sequential");
         }
-        let missing = sequential
-            .resolve(b"missing")
-            .expect_err("missing")
-            .code
-            .to_string();
+        let missing = sequential.resolve(b"missing").expect_err("missing").code.to_string();
 
         let mut parallel = store(&files, vec![ImageFormat::Png]);
         parallel.preload_parallel(&keys);
@@ -2370,12 +2022,8 @@ mod tests {
             );
             assert_eq!(parallel.resolved_path(key), sequential.resolved_path(key));
         }
-        assert_eq!(
-            parallel.resolve(b"missing").expect_err("missing").code,
-            missing
-        );
+        assert_eq!(parallel.resolve(b"missing").expect_err("missing").code, missing);
 
-       
         parallel.preload_parallel(&keys);
         assert_eq!(parallel.decoded_count(), 3);
     }
@@ -2389,11 +2037,15 @@ mod tests {
             ],
             vec![ImageFormat::Png],
         );
-       
+
         store.set_budget_bytes(8);
         let held = store.resolve_shared(b"a/img").expect("a");
         store.resolve(b"b/img").expect("b");
-        assert_eq!(store.resident_bytes(), 16, "no eviction during insertion (temporary over-budget within the frame is allowed)");
+        assert_eq!(
+            store.resident_bytes(),
+            16,
+            "no eviction during insertion (temporary over-budget within the frame is allowed)"
+        );
         assert_eq!(
             store.resolved_path(b"a/img"),
             Some(b"a/img.png".as_slice()),
@@ -2409,8 +2061,7 @@ mod tests {
         assert_eq!(store.resolved_path(b"b/img"), Some(b"b/img.png".as_slice()));
         assert_eq!(store.evicted_count(), 1);
         assert_eq!(store.resident_bytes(), 8);
-       
-       
+
         assert_eq!(store.take_evicted_keys(), vec![b"a/img".to_vec()]);
         assert!(
             store.take_evicted_keys().is_empty(),
@@ -2430,26 +2081,27 @@ mod tests {
         store.set_budget_bytes(8);
         store.resolve(b"a/img").expect("a");
         store.resolve(b"b/img").expect("b");
-       
-       
+
         store.begin_frame();
-       
-       
-        let live: FxHashSet<&[u8]> =
-            std::iter::once(b"a/img".as_slice()).collect();
+
+        let live: FxHashSet<&[u8]> = std::iter::once(b"a/img".as_slice()).collect();
         store.begin_frame_with_live(&live);
         assert_eq!(
             store.resolved_path(b"a/img"),
             Some(b"a/img.png".as_slice()),
             "assets still live this frame must not be evicted by budget"
         );
-        assert!(store.resolved_path(b"b/img").is_none(), "non-live assets are evicted LRU");
+        assert!(
+            store.resolved_path(b"b/img").is_none(),
+            "non-live assets are evicted LRU"
+        );
         assert_eq!(store.evicted_count(), 1);
         assert_eq!(store.take_evicted_keys(), vec![b"b/img".to_vec()]);
     }
 
     #[test]
-    fn preload_batch_survives_budget_until_next_frame() {        let mut store = store(
+    fn preload_batch_survives_budget_until_next_frame() {
+        let mut store = store(
             &[
                 (b"a/img.png", png_solid([1, 2, 3, 255])),
                 (b"b/img.png", png_solid([4, 5, 6, 255])),
@@ -2458,16 +2110,17 @@ mod tests {
         );
         store.set_budget_bytes(8);
         store.preload_parallel(&[b"a/img".to_vec(), b"b/img".to_vec()]);
-        assert_eq!(store.resident_bytes(), 16, "warmup allows temporary over-budget within the frame");
+        assert_eq!(
+            store.resident_bytes(),
+            16,
+            "warmup allows temporary over-budget within the frame"
+        );
 
-       
-       
         store.begin_frame();
         assert!(store.resolved_path(b"a/img").is_some());
         assert!(store.resolved_path(b"b/img").is_some());
         assert_eq!(store.resident_bytes(), 16);
 
-       
         store.begin_frame();
         assert!(store.resolved_path(b"a/img").is_none());
         assert_eq!(store.resolved_path(b"b/img"), Some(b"b/img.png".as_slice()));
@@ -2483,20 +2136,13 @@ mod tests {
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].key, b"nope");
         assert_eq!(issues[0].code, code::MISSING);
-       
+
         assert!(issues[0].detail.contains("tried 3 candidates"));
     }
 
-   
-   
     #[test]
     fn resolves_same_name_in_other_encoding() {
-       
-       
-        let mut store = store(
-            &[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())],
-            vec![ImageFormat::Png],
-        );
+        let mut store = store(&[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())], vec![ImageFormat::Png]);
         let tex = store.resolve(b"cgsys/x/tip_s_\x81\x5e").expect("fallback hit");
         assert_eq!(tex.width, 2);
         assert_eq!(
@@ -2506,14 +2152,9 @@ mod tests {
         assert_eq!(store.name_fallback_hits(), 1);
     }
 
-   
-   
     #[test]
     fn missing_asset_reports_same_name_in_other_encoding_when_fallback_off() {
-        let mut store = store(
-            &[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())],
-            vec![ImageFormat::Png],
-        );
+        let mut store = store(&[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())], vec![ImageFormat::Png]);
         store.set_name_fallback(false);
         let err = store
             .resolve(b"cgsys/x/tip_s_\x81\x5e")
@@ -2526,7 +2167,6 @@ mod tests {
         );
     }
 
-   
     #[test]
     fn exact_bytes_win_over_encoding_fallback() {
         let mut store = store(
@@ -2544,10 +2184,7 @@ mod tests {
     #[test]
     fn decode_failure_is_terminal_for_first_hit() {
         let mut store = store(
-            &[
-                (b"broken.png", b"not a png".to_vec()),
-                (b"broken.bmp", png_2x1()),
-            ],
+            &[(b"broken.png", b"not a png".to_vec()), (b"broken.bmp", png_2x1())],
             vec![ImageFormat::Png, ImageFormat::Bmp],
         );
         let err = store.resolve(b"broken").expect_err("decode must fail");
@@ -2566,12 +2203,9 @@ mod tests {
     #[test]
     fn solid_black_and_other_refs() {
         let mut store = store(&[], vec![ImageFormat::Png]);
-        let black = store
-            .resolve_ref(&TextureRef::SolidBlack1x1)
-            .expect("solid");
+        let black = store.resolve_ref(&TextureRef::SolidBlack1x1).expect("solid");
         assert_eq!((black.width, black.height), (1, 1));
-       
-       
+
         assert_eq!(black.pixel(0, 0), Some(SOLID_BLACK_PX));
 
         for texture in [
@@ -2582,18 +2216,16 @@ mod tests {
             let err = store.resolve_ref(&texture).expect_err("unsupported");
             assert_eq!(err.code, code::UNSUPPORTED);
         }
-        assert!(store.issues().is_empty(), "non-asset refs do not enter the missing list");
+        assert!(
+            store.issues().is_empty(),
+            "non-asset refs do not enter the missing list"
+        );
     }
 
-   
     #[test]
     fn insert_rgba_returns_replaced_buffer() {
-        let mut store = TextureStore::new(
-            Box::new(MemSource::new(Codec::Cp932)),
-            Codec::Cp932,
-            Vec::new(),
-        );
-       
+        let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+
         assert!(store.insert_rgba(b"movie", 1, 1, vec![1, 2, 3, 4]).is_none());
         let spare = store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 8]);
         assert_eq!(spare.as_deref(), Some(&[1u8, 2, 3, 4][..]));
@@ -2612,9 +2244,8 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
         let row = (y as usize) * (w as usize) * 4;
         (0..w as usize).all(|x| tex.rgba[row + x * 4 + 3] == 0)
     };
-    let col_clear = |x: u32| -> bool {
-        (0..h as usize).all(|y| tex.rgba[(y * (w as usize) + x as usize) * 4 + 3] == 0)
-    };
+    let col_clear =
+        |x: u32| -> bool { (0..h as usize).all(|y| tex.rgba[(y * (w as usize) + x as usize) * 4 + 3] == 0) };
     let (mut top, mut bottom, mut left, mut right) = (0u32, 0u32, 0u32, 0u32);
     if mask & 8 != 0 {
         while top < h && row_clear(top) {
@@ -2639,7 +2270,6 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
     let new_w = w.saturating_sub(left + right);
     let new_h = h.saturating_sub(top + bottom);
     if new_w == 0 || new_h == 0 {
-       
         return None;
     }
     Some((left, top, left + new_w - 1, top + new_h - 1))
@@ -2649,7 +2279,6 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
 mod ydg_assembly_tests {
     use super::decode_asset;
 
-   
     fn qoi(width: u32, height: u32, pixels: &[[u8; 4]]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(b"qoif");
@@ -2665,7 +2294,6 @@ mod ydg_assembly_tests {
         out
     }
 
-   
     #[test]
     fn ydg_vertical_tiles_are_assembled_into_one_image() {
         let top = qoi(2, 1, &[[10, 20, 30, 40], [10, 20, 30, 40]]);
@@ -2691,8 +2319,7 @@ mod ydg_assembly_tests {
         ydg.extend_from_slice(&top);
         ydg.extend_from_slice(&bottom);
 
-        let texture =
-            decode_asset(&ydg, crate::core::RenderTuning::default()).expect("decode ydg");
+        let texture = decode_asset(&ydg, crate::core::RenderTuning::default()).expect("decode ydg");
         assert_eq!((texture.width, texture.height), (2, 2));
         assert_eq!(&texture.rgba[0..4], &[10, 20, 30, 40]);
         assert_eq!(&texture.rgba[8..12], &[50, 60, 70, 80]);
@@ -2703,7 +2330,6 @@ mod ydg_assembly_tests {
 mod ydg_real_sample_tests {
     use super::{decode_asset, decode_bmp32_bgra};
 
-   
     #[test]
     fn real_bmp32_sample_preserves_alpha() {
         let Ok(path) = std::env::var("YURIS_SAMPLE_BMP32") else {
@@ -2714,11 +2340,13 @@ mod ydg_real_sample_tests {
         let t = decode_asset(&bytes, crate::core::RenderTuning::default()).expect("decode bmp32");
         let transparent = t.rgba.chunks_exact(4).filter(|p| p[3] == 0).count();
         let opaque = t.rgba.chunks_exact(4).filter(|p| p[3] == 255).count();
-        assert!(transparent > 0, "the sample should have transparent pixels: {transparent}");
+        assert!(
+            transparent > 0,
+            "the sample should have transparent pixels: {transparent}"
+        );
         assert!(opaque > 0, "the sample should have opaque pixels: {opaque}");
     }
 
-   
     fn bmp32(w: i32, h: i32, pixels: &[[u8; 4]]) -> Vec<u8> {
         let mut out = vec![0u8; 54];
         out[0..2].copy_from_slice(b"BM");
@@ -2736,10 +2364,8 @@ mod ydg_real_sample_tests {
         out
     }
 
-   
     #[test]
     fn bmp32_bi_rgb_uses_alpha_channel() {
-       
         let pixels = [
             [10, 20, 30, 0],
             [40, 50, 60, 128],
@@ -2753,13 +2379,10 @@ mod ydg_real_sample_tests {
         assert_eq!(&t.rgba[8..12], &[30, 20, 10, 0]);
         assert_eq!(&t.rgba[12..16], &[60, 50, 40, 128]);
 
-        let opaque = decode_bmp32_bgra(&bmp32(1, 1, &[[1, 2, 3, 0]]))
-            .unwrap()
-            .unwrap();
+        let opaque = decode_bmp32_bgra(&bmp32(1, 1, &[[1, 2, 3, 0]])).unwrap().unwrap();
         assert_eq!(&opaque.rgba[..], &[3, 2, 1, 255]);
     }
 
-   
     #[test]
     fn real_title_background_decodes_full_canvas() {
         let Ok(path) = std::env::var("YURIS_SAMPLE_YDG_BACK") else {
@@ -2770,12 +2393,18 @@ mod ydg_real_sample_tests {
         let texture = decode_asset(&bytes, crate::core::RenderTuning::default()).expect("decode");
         assert_eq!((texture.width, texture.height), (1920, 1080));
         let opaque = texture.rgba.chunks_exact(4).filter(|p| p[3] > 0).count();
-        assert!(opaque > 1920 * 1080 / 2, "the background should be mostly opaque: {opaque}");
+        assert!(
+            opaque > 1920 * 1080 / 2,
+            "the background should be mostly opaque: {opaque}"
+        );
         let non_black = texture
             .rgba
             .chunks_exact(4)
             .filter(|p| p[0] > 16 || p[1] > 16 || p[2] > 16)
             .count();
-        assert!(non_black > 1920 * 1080 / 2, "the background should be mostly non-black: {non_black}");
+        assert!(
+            non_black > 1920 * 1080 / 2,
+            "the background should be mostly non-black: {non_black}"
+        );
     }
 }

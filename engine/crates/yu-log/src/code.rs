@@ -1,47 +1,46 @@
 pub mod vfs {
-   
+
     pub const MISSING: &str = "vfs.missing";
-   
+
     pub const NOT_DIR: &str = "vfs.not_dir";
-   
+
     pub const PATH: &str = "vfs.path";
-   
+
     pub const PATH_COLLISION: &str = "vfs.path.collision";
-   
+
     pub const IO: &str = "vfs.io";
 
-   
     pub const YPF_BAD_MAGIC: &str = "vfs.ypf.bad_magic";
-   
+
     pub const YPF_BAD_VERSION: &str = "vfs.ypf.bad_version";
-   
+
     pub const YPF_BAD_HEADER: &str = "vfs.ypf.bad_header";
-   
+
     pub const YPF_BAD_INDEX: &str = "vfs.ypf.bad_index";
-   
+
     pub const YPF_UNKNOWN_DIALECT: &str = "vfs.ypf.unknown_dialect";
-   
+
     pub const YPF_UNSUPPORTED: &str = "vfs.ypf.unsupported";
-   
+
     pub const YPF_DECOMPRESS: &str = "vfs.ypf.decompress";
-   
+
     pub const YPF_BAD_ENTRY: &str = "vfs.ypf.bad_entry";
-   
+
     pub const YPF_HASH_MISMATCH: &str = "vfs.ypf.hash_mismatch";
-   
+
     pub const YPF_CHECKSUM: &str = "vfs.ypf.checksum";
-   
+
     pub const YPF_AMBIGUOUS_KEY: &str = "vfs.ypf.ambiguous_key";
-   
+
     pub const YPF_DUPLICATE_NAME: &str = "vfs.ypf.duplicate_name";
-   
+
     pub const YPF_ALIAS_COLLISION: &str = "vfs.ypf.alias_collision";
 }
 
 pub mod log {
-   
+
     pub const IO: &str = "log.io";
-   
+
     pub const JSON: &str = "log.json";
 }
 

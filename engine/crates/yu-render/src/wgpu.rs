@@ -34,40 +34,40 @@ use crate::wgpu::textures::{TargetSet, Vertex};
 #[derive(Clone, Debug)]
 pub struct GpuStats {
     pub adapter: AdapterSummary,
-   
+
     pub draw_calls: u64,
-   
+
     pub texture_uploads: u64,
-   
+
     pub upload_bytes: u64,
-   
+
     pub total_texture_uploads: u64,
-   
+
     pub total_upload_bytes: u64,
-   
+
     pub pipelines_created: u64,
-   
+
     pub bind_groups_created: u64,
-   
+
     pub pipelines: usize,
-   
+
     pub bind_groups: usize,
-   
+
     pub cached_textures: usize,
-   
+
     pub offscreen_targets: usize,
-   
+
     pub layer_composites: usize,
-   
+
     pub vertex_bytes: u64,
-   
+
     pub readback_bytes: u64,
 }
 
 #[derive(Clone, Debug)]
 pub struct WgpuRenderOutput {
     pub surface: Arc<Surface>,
-   
+
     pub report: RenderReport,
     pub stats: GpuStats,
 }
@@ -83,9 +83,8 @@ pub struct StreamingFrameOutput {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScaleFilter {
-   
     Sharp,
-   
+
     Bicubic,
 }
 
@@ -98,7 +97,7 @@ struct WgpuSnapshotSource {
     ctx: GpuContext,
     readback: readback::ReadbackCache,
     registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
-   
+
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
 }
 
@@ -109,15 +108,10 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
             let target = registry.get(&id)?;
             (target.width, target.height, target.texture.clone())
         };
-        let encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu snapshot source"),
-            });
-        self.readback
-            .read_now(&self.ctx, &texture, width, height, encoder)
-            .ok()
+        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu snapshot source"),
+        });
+        self.readback.read_now(&self.ctx, &texture, width, height, encoder).ok()
     }
 
     fn read_screen(&mut self) -> Option<Surface> {
@@ -126,15 +120,10 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
             let target = screen.as_ref()?;
             (target.width, target.height, target.texture.clone())
         };
-        let encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu screen source"),
-            });
-        self.readback
-            .read_now(&self.ctx, &texture, width, height, encoder)
-            .ok()
+        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu screen source"),
+        });
+        self.readback.read_now(&self.ctx, &texture, width, height, encoder).ok()
     }
 }
 
@@ -146,72 +135,52 @@ pub struct WgpuRenderer {
     targets: TargetSet,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
-   
+
     scale_readback: ReadbackCache,
-   
-   
+
     snapshot_readback: ReadbackCache,
-   
+
     frame_copy_bytes: u64,
     frame_copy_count: u64,
     total_draw_calls: u64,
-   
+
     surfaces: LayerSurfaces,
-   
+
     text_uploads: plan::TextUploads,
-   
+
     backbuffer: Option<Arc<Surface>>,
-   
+
     backbuffer_gpu: Option<(u64, u64)>,
-   
-   
-   
-   
+
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
-   
+
     text: crate::core::TextComposer,
-   
+
     text_gpu: Option<text_gpu::TextGpuRenderer>,
-   
+
     snapshot_registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
-   
+
     snapshot_registry_rev: std::cell::Cell<u64>,
-   
+
     last_phases: crate::core::RenderPhases,
-   
-   
-   
-   
+
     force_bilinear_scale: bool,
-   
-   
+
     tuning: crate::core::RenderTuning,
 }
 
 impl WgpuRenderer {
-   
-   
-   
-   
     pub fn new(textures: TextureStore) -> Result<Self, Diag> {
         Self::new_with_options(textures, &DeviceOptions::default())
     }
 
-   
-   
-   
-   
-   
-   
     pub fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
         self.textures.preload_parallel(keys);
         let mut errors = 0u64;
         for key in keys {
             if let Err(diag) = self.textures.resolve(key) {
                 errors += 1;
-               
-               
-               
+
                 log::debug!(
                     target: "yu-render",
                     "[asset] preload miss key={}: {} {}",
@@ -224,36 +193,26 @@ impl WgpuRenderer {
         (keys.len() as u64, errors)
     }
 
-   
-   
     pub fn prefetch_assets(&mut self, keys: &[Vec<u8>]) -> u64 {
         self.textures.prefetch_request(keys)
     }
 
-   
     pub fn prefetch_enabled(&self) -> bool {
         self.textures.prefetch_enabled()
     }
 
-   
     pub fn set_defer_snapshots(&mut self, enabled: bool) {
         self.targets.set_defer_enabled(enabled);
     }
 
-   
     pub fn defer_snapshots_enabled(&self) -> bool {
         self.targets.defer_enabled()
     }
 
-   
     pub fn set_force_bilinear_scale(&mut self, enabled: bool) {
         self.force_bilinear_scale = enabled;
     }
 
-   
-   
-   
-   
     pub fn refresh_snapshot_registry(&self) {
         let rev = self.targets.snapshot_rev();
         if self.snapshot_registry_rev.get() == rev {
@@ -263,7 +222,6 @@ impl WgpuRenderer {
         self.snapshot_registry_rev.set(rev);
     }
 
-   
     pub fn snapshot_source(&self) -> Box<dyn crate::core::SnapshotSource> {
         Box::new(WgpuSnapshotSource {
             ctx: self.ctx.clone(),
@@ -273,20 +231,14 @@ impl WgpuRenderer {
         })
     }
 
-   
-   
-   
-   
     pub fn new_with_context(textures: TextureStore, ctx: GpuContext) -> Result<Self, Diag> {
         Self::new_with_context_and_tuning(textures, ctx, Default::default())
     }
 
-   
     pub fn new_with_options(textures: TextureStore, options: &DeviceOptions) -> Result<Self, Diag> {
         Self::new_with_options_and_tuning(textures, options, Default::default())
     }
 
-   
     pub fn new_with_context_and_tuning(
         textures: TextureStore,
         ctx: GpuContext,
@@ -295,7 +247,6 @@ impl WgpuRenderer {
         Self::from_context(textures, ctx, tuning)
     }
 
-   
     pub fn new_with_options_and_tuning(
         textures: TextureStore,
         options: &DeviceOptions,
@@ -305,15 +256,9 @@ impl WgpuRenderer {
         Self::from_context(textures, ctx, tuning)
     }
 
-   
-    fn from_context(
-        textures: TextureStore,
-        ctx: GpuContext,
-        tuning: crate::core::RenderTuning,
-    ) -> Result<Self, Diag> {
+    fn from_context(textures: TextureStore, ctx: GpuContext, tuning: crate::core::RenderTuning) -> Result<Self, Diag> {
         let mut pipelines = PipelineCache::new(&ctx)?;
-       
-       
+
         if tuning.pipeline_prewarm {
             pipelines.prewarm(&ctx);
         }
@@ -364,24 +309,20 @@ impl WgpuRenderer {
         })
     }
 
-   
     pub fn with_text_source(mut self, source: yu_font::FontSource) -> Self {
         self.text = crate::core::TextComposer::with_source(source);
         self
     }
 
-   
     pub fn text_composer(&mut self) -> &mut crate::core::TextComposer {
         &mut self.text
     }
 
-   
     #[must_use]
     pub fn render_phases(&self) -> crate::core::RenderPhases {
         self.last_phases
     }
 
-   
     #[must_use]
     pub fn resource_counts(&self) -> (usize, usize, usize) {
         (
@@ -391,48 +332,40 @@ impl WgpuRenderer {
         )
     }
 
-   
     #[must_use]
     pub fn surface_stats(&self) -> crate::wgpu::surfaces::SurfaceStats {
         self.surfaces.stats()
     }
 
-   
     #[must_use]
     pub fn target_bytes(&self) -> usize {
         self.targets.allocated_bytes() + self.surfaces.total_bytes()
     }
 
-   
     #[must_use]
     pub fn has_snapshot(&self, id: CopyId) -> bool {
         self.targets.snapshot(id).is_some()
     }
 
-   
     pub fn warm_text(&mut self) {
         let _ = self.text.warm();
     }
 
-   
     #[must_use]
     pub fn font_summary(&self) -> Option<&str> {
         self.text.source_summary()
     }
 
-   
     #[must_use]
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         self.text.glyph_cache_stats()
     }
 
-   
     #[must_use]
     pub fn force_font(&self) -> Option<&str> {
         self.text.force_font()
     }
 
-   
     pub fn set_force_font(&mut self, family: Option<String>) {
         self.text.set_force_font(family);
     }
@@ -445,8 +378,6 @@ impl WgpuRenderer {
         &self.ctx.adapter_info
     }
 
-   
-   
     pub fn gpu(&self) -> &GpuContext {
         &self.ctx
     }
@@ -455,14 +386,6 @@ impl WgpuRenderer {
         backend_name(self.ctx.backend)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn reset(&mut self) {
         self.backbuffer = None;
         self.backbuffer_gpu = None;
@@ -477,12 +400,11 @@ impl WgpuRenderer {
         self.snapshot_registry.borrow_mut().clear();
         self.targets.clear_snapshots(&mut self.pipelines);
         self.targets.clear_offscreen(&mut self.pipelines);
-       
-       
+
         self.gpu_textures.clear_transient(&mut self.pipelines);
         self.pipelines.clear_runtime_groups();
         self.readback = ReadbackCache::new();
-       
+
         self.text.clear_text_caches();
     }
 
@@ -494,29 +416,18 @@ impl WgpuRenderer {
         &mut self.textures
     }
 
-   
     pub fn asset_cached(&self, key: &[u8]) -> bool {
         self.textures.cached(key)
     }
 
-   
     pub fn total_draw_calls(&self) -> u64 {
         self.total_draw_calls
     }
 
-   
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> Result<WgpuRenderOutput, Diag> {
         self.render_inner(frame, None, false).map(|(out, _)| out)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn render_frame_scaled(
         &mut self,
         frame: &CompositorFrame,
@@ -527,24 +438,11 @@ impl WgpuRenderer {
             .map(|(out, _)| out)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-    pub fn render_frame_streaming(
-        &mut self,
-        frame: &CompositorFrame,
-    ) -> Result<StreamingFrameOutput, Diag> {
+    pub fn render_frame_streaming(&mut self, frame: &CompositorFrame) -> Result<StreamingFrameOutput, Diag> {
         let (out, screen) = self.render_inner(frame, None, true)?;
         let Some(screen) = screen else {
-            return Err(
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("a streaming frame has no screen target"),
-            );
+            return Err(Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                .with_detail("a streaming frame has no screen target"));
         };
         Ok(StreamingFrameOutput {
             surface: out.surface,
@@ -556,32 +454,20 @@ impl WgpuRenderer {
         })
     }
 
-   
-   
-   
-   
-   
     #[must_use]
     pub fn screen_target(&self) -> Option<(u64, u32, u32, &wgpu::Texture)> {
         let target = self.targets.screen()?;
         Some((target.id, target.width, target.height, &target.texture))
     }
 
-   
-   
-   
-   
     pub fn read_snapshot(&mut self, id: CopyId) -> Option<Surface> {
         let (width, height, texture) = {
             let target = self.targets.snapshot(id)?;
             (target.width, target.height, target.texture.clone())
         };
-        let encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu read snapshot"),
-            });
+        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu read snapshot"),
+        });
         let surface = self
             .snapshot_readback
             .read_now(&self.ctx, &texture, width, height, encoder)
@@ -589,35 +475,21 @@ impl WgpuRenderer {
         Some(surface)
     }
 
-   
     pub fn read_screen_now(&mut self) -> Result<Surface, Diag> {
         let (width, height, texture) = {
             let target = self.targets.screen().ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("no screen target to read")
+                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail("no screen target to read")
             })?;
             (target.width, target.height, target.texture.clone())
         };
-        let encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu read screen now"),
-            });
-        let mut surface = self
-            .readback
-            .read_now(&self.ctx, &texture, width, height, encoder)?;
+        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu read screen now"),
+        });
+        let mut surface = self.readback.read_now(&self.ctx, &texture, width, height, encoder)?;
         force_opaque(&mut surface);
         Ok(surface)
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn materialized_layer_sizes(&self) -> Vec<(String, u32, u32)> {
         self.surfaces
             .materialized_layer_logical()
@@ -626,20 +498,6 @@ impl WgpuRenderer {
             .collect()
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn resource_snapshot(&self) -> String {
         let s = self.surfaces.stats();
         let (composites, offscreen, snapshots) = self.targets.resource_counts();
@@ -679,24 +537,11 @@ impl WgpuRenderer {
         )
     }
 
-   
     pub fn bind_group_count(&self) -> usize {
         self.pipelines.bind_group_count()
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-    pub fn dump_layers(
-        &mut self,
-        filter: &str,
-        mut emit: impl FnMut(&str, &Surface),
-    ) -> Result<usize, Diag> {
+    pub fn dump_layers(&mut self, filter: &str, mut emit: impl FnMut(&str, &Surface)) -> Result<usize, Diag> {
         let items = self.surfaces.materialized_layers();
         let mut written = 0usize;
         for (id, tex) in items {
@@ -704,22 +549,16 @@ impl WgpuRenderer {
             if !filter.is_empty() && !name.contains(filter) {
                 continue;
             }
-            let encoder = self
-                .ctx
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("yu-backend-wgpu dump layer"),
-                });
+            let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu dump layer"),
+            });
             let surface = self
                 .readback
                 .read_now(&self.ctx, &tex.texture, tex.width, tex.height, encoder)?;
             emit(&name, &surface);
             written += 1;
         }
-       
-       
-       
-       
+
         let snaps: Vec<(u64, Rc<crate::wgpu::surfaces::TexRef>)> = self
             .targets
             .snapshot_refs()
@@ -727,12 +566,9 @@ impl WgpuRenderer {
             .map(|(id, tex)| (id.0, tex))
             .collect();
         for (copy_id, tex) in snaps {
-            let encoder = self
-                .ctx
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("yu-backend-wgpu dump snapshot"),
-                });
+            let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu dump snapshot"),
+            });
             let surface = self
                 .readback
                 .read_now(&self.ctx, &tex.texture, tex.width, tex.height, encoder)?;
@@ -750,18 +586,12 @@ impl WgpuRenderer {
     ) -> Result<(WgpuRenderOutput, Option<(u64, u32, u32)>), Diag> {
         let timing = self.tuning.render_timing;
         let started = std::time::Instant::now();
-       
-       
-       
+
         self.textures.begin_frame_for(frame);
-       
-       
-       
+
         let evicted = self.textures.take_evicted_keys();
         if !evicted.is_empty() {
-            let released = self
-                .gpu_textures
-                .release_evicted(&evicted, &mut self.pipelines);
+            let released = self.gpu_textures.release_evicted(&evicted, &mut self.pipelines);
             log::debug!(
                 target: "yu-render",
                 "[asset] gpu textures released={released} (cache evicted={})",
@@ -801,30 +631,17 @@ impl WgpuRenderer {
         let draw_calls = plan.draw_calls() as u64 + u64::from(scale.is_some());
         self.total_draw_calls += draw_calls;
 
-        let mut encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu frame"),
-            });
+        let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu frame"),
+        });
         if let Some(text_gpu) = &self.text_gpu {
             text_gpu.encode(&plan.text_jobs, &mut encoder);
         }
         self.encode_passes(&plan, &mut encoder)?;
-       
-       
-       
+
         self.capture_screen_surface(&mut encoder, frame.viewport.width, frame.viewport.height)?;
         let t_encode = started.elapsed() - t_plan;
 
-       
-       
-       
-       
-       
-       
-       
-       
         {
             let mut live_tex = std::collections::BTreeSet::new();
             self.surfaces.live_texture_ids(&mut live_tex);
@@ -834,31 +651,10 @@ impl WgpuRenderer {
             self.pipelines.retain_textures(&live_tex);
         }
 
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
         let screen_width = frame.viewport.width;
         let screen_height = frame.viewport.height;
         let needs_cpu_screen = !streaming || frame_needs_cpu_backbuffer(frame);
-       
-       
-       
+
         if self.tuning.readback_debug {
             let group_copies: Vec<String> = frame
                 .passes
@@ -869,13 +665,7 @@ impl WgpuRenderer {
                     _ => None,
                 })
                 .filter(|c| matches!(c.source, yu_gfx::CopySource::Group(_)))
-                .map(|c| {
-                    format!(
-                        "copy{}snap={}",
-                        c.id.0,
-                        frame.screen_snapshots.contains_key(&c.id)
-                    )
-                })
+                .map(|c| format!("copy{}snap={}", c.id.0, frame.screen_snapshots.contains_key(&c.id)))
                 .collect();
             let total_copy = frame
                 .passes
@@ -894,16 +684,10 @@ impl WgpuRenderer {
                 frame.screen_snapshots.len()
             );
         }
-       
-       
-       
-       
+
         let t_read0 = started.elapsed();
         let mut screen_surface = {
             if !needs_cpu_screen {
-               
-               
-               
                 self.ctx.queue.submit(Some(encoder.finish()));
                 match self.backbuffer.as_deref() {
                     Some(prev) => prev.clone(),
@@ -916,23 +700,13 @@ impl WgpuRenderer {
                 })?;
                 let t_inside = started.elapsed();
                 let out = if streaming {
-                    self.readback.read(
-                        &self.ctx,
-                        &screen.texture,
-                        screen_width,
-                        screen_height,
-                        encoder,
-                    )?
+                    self.readback
+                        .read(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
                 } else {
-                    self.readback.read_now(
-                        &self.ctx,
-                        &screen.texture,
-                        screen_width,
-                        screen_height,
-                        encoder,
-                    )?
+                    self.readback
+                        .read_now(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
                 };
-               
+
                 if self.tuning.readback_debug {
                     log::warn!(
                         target: "yu-kernel",
@@ -953,46 +727,30 @@ impl WgpuRenderer {
         phases.draw_calls = draw_calls;
         phases.copy_bytes = self.frame_copy_bytes;
         phases.copy_count = self.frame_copy_count;
-        phases.snapshot_alloc = self
-            .targets
-            .resource_counts()
-            .2
-            .saturating_sub(snapshots_before) as u64;
+        phases.snapshot_alloc = self.targets.resource_counts().2.saturating_sub(snapshots_before) as u64;
         phases.uploads = self.gpu_textures.total_uploads - uploads_before;
         phases.upload_bytes = self.gpu_textures.total_upload_bytes - bytes_before;
-        phases.upload_asset_bytes = self
-            .gpu_textures
-            .asset_upload_bytes
-            .saturating_sub(asset_before);
-       
-       
+        phases.upload_asset_bytes = self.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);
+
         force_opaque(&mut screen_surface);
-       
+
         let screen_surface = Arc::new(screen_surface);
 
         let readback_bytes;
         let surface = match scale {
             Some((output, filter)) => {
-                let mut encoder =
-                    self.ctx
-                        .device
-                        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                            label: Some("yu-backend-wgpu display scale"),
-                        });
+                let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("yu-backend-wgpu display scale"),
+                });
                 self.encode_scale(filter, output, &mut encoder)?;
                 let target = self.targets.scale().ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
                         .with_detail("missing the display scale target")
                 })?;
-               
-               
-                let mut surface = self.scale_readback.read_now(
-                    &self.ctx,
-                    &target.texture,
-                    output.width,
-                    output.height,
-                    encoder,
-                )?;
+
+                let mut surface =
+                    self.scale_readback
+                        .read_now(&self.ctx, &target.texture, output.width, output.height, encoder)?;
                 force_opaque(&mut surface);
                 readback_bytes = screen_surface.rgba.len() as u64 + surface.rgba.len() as u64;
                 Arc::new(surface)
@@ -1047,49 +805,30 @@ impl WgpuRenderer {
             readback_bytes,
         };
 
-        Ok((
-            WgpuRenderOutput {
-                surface,
-                report,
-                stats,
-            },
-            screen_handle,
-        ))
+        Ok((WgpuRenderOutput { surface, report, stats }, screen_handle))
     }
 
     fn upload_vertices(&mut self, bytes: &[u8]) -> Result<(), Diag> {
         let needed = bytes.len() as u64;
-        let recreate = self
-            .vertex_buffer
-            .as_ref()
-            .is_none_or(|slot| slot.capacity < needed);
+        let recreate = self.vertex_buffer.as_ref().is_none_or(|slot| slot.capacity < needed);
         if recreate {
             let capacity = needed.next_power_of_two().max(64 * 1024);
-            let buffer = self
-                .ctx
-                .checked_oom(&format!("vertex buffer {capacity}B"), || {
-                    self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
-                        label: Some("yu-backend-wgpu vertices"),
-                        size: capacity,
-                        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                        mapped_at_creation: false,
-                    })
-                })?;
+            let buffer = self.ctx.checked_oom(&format!("vertex buffer {capacity}B"), || {
+                self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("yu-backend-wgpu vertices"),
+                    size: capacity,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                })
+            })?;
             self.vertex_buffer = Some(VertexBufferSlot { buffer, capacity });
         }
-        let slot = self
-            .vertex_buffer
-            .as_ref()
-            .expect("vertex buffer created above");
+        let slot = self.vertex_buffer.as_ref().expect("vertex buffer created above");
         self.ctx.queue.write_buffer(&slot.buffer, 0, bytes);
         Ok(())
     }
 
-    fn encode_passes(
-        &mut self,
-        plan: &passes::FramePlan,
-        encoder: &mut wgpu::CommandEncoder,
-    ) -> Result<(), Diag> {
+    fn encode_passes(&mut self, plan: &passes::FramePlan, encoder: &mut wgpu::CommandEncoder) -> Result<(), Diag> {
         let pipelines = &self.pipelines;
         let targets = &self.targets;
         let gpu = &self.gpu_textures;
@@ -1107,13 +846,10 @@ impl WgpuRenderer {
                 .or_else(|| targets.texture_by_id(id))
         };
         for pass in &plan.passes {
-           
             for id in &pass.clear_targets {
                 let Some(view) = resolve_view(*id) else {
-                    return Err(
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail(format!("clear target {id} missing")),
-                    );
+                    return Err(Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        .with_detail(format!("clear target {id} missing")));
                 };
                 let attachments = [Some(wgpu::RenderPassColorAttachment {
                     view,
@@ -1125,6 +861,7 @@ impl WgpuRenderer {
                     },
                 })];
                 let _ = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    multiview_mask: None,
                     label: Some("yu-backend-wgpu clear"),
                     color_attachments: &attachments,
                     depth_stencil_attachment: None,
@@ -1132,15 +869,11 @@ impl WgpuRenderer {
                     occlusion_query_set: None,
                 });
             }
-           
-           
-           
+
             for (id, color) in &pass.clear_colors {
                 let Some(view) = resolve_view(*id) else {
-                    return Err(
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail(format!("solid clear target {id} missing")),
-                    );
+                    return Err(Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        .with_detail(format!("solid clear target {id} missing")));
                 };
                 let attachments = [Some(wgpu::RenderPassColorAttachment {
                     view,
@@ -1157,6 +890,7 @@ impl WgpuRenderer {
                     },
                 })];
                 let _ = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    multiview_mask: None,
                     label: Some("yu-backend-wgpu clear color"),
                     color_attachments: &attachments,
                     depth_stencil_attachment: None,
@@ -1168,17 +902,16 @@ impl WgpuRenderer {
                 continue;
             };
             if matches!(planned_target, PlannedTarget::Commands) {
-               
                 for blit in &pass.blits {
                     let source = resolve_texture(blit.source_id).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
-                            format!("blit({}) source texture {} missing", blit.label, blit.source_id),
-                        )
+                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
+                            "blit({}) source texture {} missing",
+                            blit.label, blit.source_id
+                        ))
                     })?;
                     let dest = resolve_texture(blit.dest_id).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
-                            format!("blit({}) target texture {} missing", blit.label, blit.dest_id),
-                        )
+                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                            .with_detail(format!("blit({}) target texture {} missing", blit.label, blit.dest_id))
                     })?;
                     encoder.copy_texture_to_texture(
                         wgpu::TexelCopyTextureInfo {
@@ -1214,13 +947,11 @@ impl WgpuRenderer {
                     );
                     self.frame_copy_count += 1;
                 }
-               
+
                 for paint in &pass.paints {
                     let Some(view) = resolve_view(paint.target_id) else {
-                        return Err(
-                            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                                .with_detail(format!("fill target {} missing", paint.target_id)),
-                        );
+                        return Err(Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                            .with_detail(format!("fill target {} missing", paint.target_id)));
                     };
                     let pipeline = pipelines.paint_pipeline(paint.alpha_only).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
@@ -1242,12 +973,13 @@ impl WgpuRenderer {
                         },
                     })];
                     let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        multiview_mask: None,
                         label: Some("yu-backend-wgpu surface paint"),
                         color_attachments: &attachments,
                         depth_stencil_attachment: None,
                         timestamp_writes: None,
                         occlusion_query_set: None,
-                        });
+                    });
                     if let Some(buffer) = vertex_buffer {
                         render_pass.set_vertex_buffer(0, buffer.slice(..));
                     }
@@ -1258,19 +990,14 @@ impl WgpuRenderer {
                 continue;
             }
             let target_view: &wgpu::TextureView = match planned_target {
-                PlannedTarget::Screen => {
-                    targets.screen().map(|target| &target.view).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail("missing the screen target")
-                    })?
-                }
-                PlannedTarget::Offscreen(id) => targets
-                    .offscreen(id)
-                    .map(|target| &target.view)
-                    .ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail(format!("missing offscreen target {}", id.display()))
-                    })?,
+                PlannedTarget::Screen => targets.screen().map(|target| &target.view).ok_or_else(|| {
+                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        .with_detail("missing the screen target")
+                })?,
+                PlannedTarget::Offscreen(id) => targets.offscreen(id).map(|target| &target.view).ok_or_else(|| {
+                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        .with_detail(format!("missing offscreen target {}", id.display()))
+                })?,
                 PlannedTarget::Surface(id) => resolve_view(*id).ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
                         .with_detail(format!("missing layer surface {id}"))
@@ -1292,6 +1019,7 @@ impl WgpuRenderer {
                 },
             })];
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                multiview_mask: None,
                 label: Some("yu-backend-wgpu pass"),
                 color_attachments: &attachments,
                 depth_stencil_attachment: None,
@@ -1309,12 +1037,8 @@ impl WgpuRenderer {
                 let (pipeline, pipe_kind) = match &draw.kind {
                     passes::DrawKind::Quad => (pipelines.pipeline(draw.blend, false), 0u8),
                     passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, true), 4u8),
-                    passes::DrawKind::TransitionPsc { .. } => {
-                        (pipelines.psc_pipeline(draw.blend), 2)
-                    }
-                    passes::DrawKind::TransitionPsd { .. } => {
-                        (pipelines.psd_pipeline(draw.blend), 3)
-                    }
+                    passes::DrawKind::TransitionPsc { .. } => (pipelines.psc_pipeline(draw.blend), 2),
+                    passes::DrawKind::TransitionPsd { .. } => (pipelines.psd_pipeline(draw.blend), 3),
                     passes::DrawKind::Aux { pipeline, .. } => match pipeline {
                         passes::AuxPipeline::LayerMerge => (pipelines.layer_merge_pipeline(), 10),
                         passes::AuxPipeline::Composite => (pipelines.composite_pipeline(), 6),
@@ -1325,13 +1049,11 @@ impl WgpuRenderer {
                     },
                 };
                 let pipeline = pipeline.ok_or_else(|| {
-                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
-                        format!(
-                            "missing the {} pipeline for blend {}",
-                            draw.blend.name(),
-                            if pipe_kind == 0 { "" } else { "surface write" }
-                        ),
-                    )
+                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
+                        "missing the {} pipeline for blend {}",
+                        draw.blend.name(),
+                        if pipe_kind == 0 { "" } else { "surface write" }
+                    ))
                 })?;
                 let key = (draw.blend, pipe_kind);
                 if current_pipeline != Some(key) {
@@ -1339,40 +1061,31 @@ impl WgpuRenderer {
                     current_pipeline = Some(key);
                 }
                 let bind = match &draw.kind {
-                    passes::DrawKind::TransitionPsc { bind_index }
-                    | passes::DrawKind::TransitionPsd { bind_index } => {
+                    passes::DrawKind::TransitionPsc { bind_index } | passes::DrawKind::TransitionPsd { bind_index } => {
                         &plan.transition_bind_groups[*bind_index as usize]
                     }
-                    passes::DrawKind::Aux { bind_index, .. } => {
-                        &plan.aux_bind_groups[*bind_index as usize]
+                    passes::DrawKind::Aux { bind_index, .. } => &plan.aux_bind_groups[*bind_index as usize],
+                    passes::DrawKind::Quad | passes::DrawKind::GroupQuad => {
+                        pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
+                            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
+                                "missing the bind group for texture {} / {:?}",
+                                draw.texture_id, draw.filter
+                            ))
+                        })?
                     }
-                    passes::DrawKind::Quad | passes::DrawKind::GroupQuad => pipelines
-                        .bind_group(draw.texture_id, draw.filter)
-                        .ok_or_else(|| {
-                            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                                .with_detail(format!(
-                                    "missing the bind group for texture {} / {:?}",
-                                    draw.texture_id, draw.filter
-                                ))
-                        })?,
                 };
                 let bind_key = match &draw.kind {
-                    passes::DrawKind::TransitionPsc { bind_index }
-                    | passes::DrawKind::TransitionPsd { bind_index } => {
+                    passes::DrawKind::TransitionPsc { bind_index } | passes::DrawKind::TransitionPsd { bind_index } => {
                         (u64::MAX - u64::from(*bind_index), draw.filter)
                     }
-                    passes::DrawKind::Aux { bind_index, .. } => {
-                        (u64::MAX / 2 - u64::from(*bind_index), draw.filter)
-                    }
-                    passes::DrawKind::Quad | passes::DrawKind::GroupQuad => {
-                        (draw.texture_id, draw.filter)
-                    }
+                    passes::DrawKind::Aux { bind_index, .. } => (u64::MAX / 2 - u64::from(*bind_index), draw.filter),
+                    passes::DrawKind::Quad | passes::DrawKind::GroupQuad => (draw.texture_id, draw.filter),
                 };
                 if current_bind != Some(bind_key) {
                     render_pass.set_bind_group(0, bind, &[]);
                     current_bind = Some(bind_key);
                 }
-               
+
                 if matches!(draw.kind, passes::DrawKind::Aux { .. }) {
                     render_pass.draw(0..3, 0..1);
                 } else {
@@ -1384,17 +1097,6 @@ impl WgpuRenderer {
         Ok(())
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     fn capture_screen_surface(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -1402,8 +1104,9 @@ impl WgpuRenderer {
         height: u32,
     ) -> Result<(), Diag> {
         if width == 0 || height == 0 {
-            return Err(Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                .with_detail("screen surface size is 0"));
+            return Err(
+                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail("screen surface size is 0")
+            );
         }
         let needs_new = self
             .screen_surface
@@ -1412,6 +1115,7 @@ impl WgpuRenderer {
             .is_none_or(|s| s.width != width || s.height != height);
         if needs_new {
             let texture = self.ctx.device.create_texture(&wgpu::TextureDescriptor {
+                texture_binding_view_dimension: None,
                 label: Some("yu screen surface (last presented)"),
                 size: wgpu::Extent3d {
                     width,
@@ -1471,10 +1175,6 @@ impl WgpuRenderer {
         Ok(())
     }
 
-   
-   
-   
-   
     fn encode_scale(
         &mut self,
         filter: ScaleFilter,
@@ -1491,7 +1191,7 @@ impl WgpuRenderer {
         let source_view = screen.view.clone();
 
         self.pipelines.ensure_scale_pipeline(&self.ctx, filter)?;
-       
+
         let param = match filter {
             ScaleFilter::Sharp => [1.25, 1.25],
             ScaleFilter::Bicubic => [2.0 / source_width as f32, 0.0],
@@ -1513,12 +1213,7 @@ impl WgpuRenderer {
         })?;
         let bind = self
             .pipelines
-            .scale_bind_group(
-                source_id,
-                filter,
-                [source_width as f32, source_height as f32],
-                param,
-            )
+            .scale_bind_group(source_id, filter, [source_width as f32, source_height as f32], param)
             .ok_or_else(|| {
                 Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
                     .with_detail("missing the display scale bind group")
@@ -1538,6 +1233,7 @@ impl WgpuRenderer {
             },
         })];
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            multiview_mask: None,
             label: Some("yu-backend-wgpu display scale"),
             color_attachments: &attachments,
             depth_stencil_attachment: None,
@@ -1569,9 +1265,6 @@ fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {
 }
 
 fn force_opaque(surface: &mut Surface) {
-   
-   
-   
     let rgba = &mut surface.rgba;
     let mut chunks = rgba.chunks_exact_mut(64);
     for px in &mut chunks {

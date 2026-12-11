@@ -14,8 +14,7 @@ use crate::expr::{Evaluator, LValue, VarAccess};
 use crate::input::{InputBinding, InputState, InputTimeline};
 use crate::tables::{TableSet, VarRecord, WindowRec};
 use crate::task::{
-    ChainReport, Effect, Scheduler, StepOutcome, TaskExecutor, TaskNode, TaskSeed, TaskView,
-    MAIN_TASK_ID,
+    ChainReport, Effect, Scheduler, StepOutcome, TaskExecutor, TaskNode, TaskSeed, TaskView, MAIN_TASK_ID,
 };
 use crate::value::{ElemType, Value, VarRef, VarSpace, VariableStore};
 
@@ -43,17 +42,8 @@ pub struct HostLocalTime {
 }
 
 impl HostLocalTime {
-   
     #[must_use]
-    pub fn new(
-        year: i64,
-        month: i64,
-        day: i64,
-        hour: i64,
-        minute: i64,
-        second: i64,
-        millisecond: i64,
-    ) -> Option<Self> {
+    pub fn new(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64, millisecond: i64) -> Option<Self> {
         if !(1..=12).contains(&month)
             || !(1..=31).contains(&day)
             || !(0..=23).contains(&hour)
@@ -77,108 +67,52 @@ impl HostLocalTime {
 
 #[derive(Clone, Debug)]
 pub struct BootConfig {
-   
     pub entry_label: String,
-   
+
     pub fps: u32,
-   
+
     pub start_ms: u32,
-   
-   
-   
-   
-   
+
     pub local_time: Option<HostLocalTime>,
-   
+
     pub frame_ms: u32,
-   
+
     pub script_key: [u8; 4],
-   
+
     pub debug_mode: bool,
-   
+
     pub argv: Vec<Vec<u8>>,
-   
-   
-   
-   
+
     pub screen_color: u32,
-   
+
     pub paths: HostPaths,
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub save_root: Option<std::path::PathBuf>,
-   
-   
+
     pub system_root: Option<std::path::PathBuf>,
-   
-   
-   
-   
+
     pub media_readonly: bool,
-   
+
     pub os_sound: bool,
-   
-   
-   
-   
-   
+
     pub dx_mode: u32,
-   
-   
-   
-   
-   
+
     pub window_init_pos: i64,
-   
-   
-   
-   
-   
-   
-   
+
     pub save_path_type: i64,
-   
-   
-   
-   
-   
+
     pub disk_free_bytes: Option<u64>,
-   
-   
+
     pub rng_seed: u32,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub math3d_position_scale: f64,
-   
-   
-   
-   
-   
-   
-   
+
     pub record_events: bool,
-   
+
     pub codecs: CodecConfig,
-   
+
     pub display: DisplayConfig,
-   
+
     pub translation: Option<crate::translation::TranslationTable>,
 }
 
@@ -214,7 +148,7 @@ impl Default for BootConfig {
             disk_free_bytes: None,
             rng_seed: 5489,
             math3d_position_scale: 1.0,
-           
+
             record_events: true,
             codecs: CodecConfig::default(),
             display: DisplayConfig::default(),
@@ -249,13 +183,12 @@ impl std::fmt::Display for VmError {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MovieState {
-   
     pub file: Option<Vec<u8>>,
-   
+
     pub playing: bool,
-   
+
     pub geometry: crate::event::MovieGeometry,
-   
+
     pub volume: i64,
 }
 
@@ -274,22 +207,15 @@ impl Default for MovieState {
 pub struct GosubFrame {
     pub return_script: u32,
     pub return_pc: u32,
-   
+
     pub base_a: u8,
-   
+
     pub args: [Option<Value>; 16],
     pub arg_flags: [bool; 16],
-   
+
     pub ret: [Option<Value>; 16],
     pub ret_flags: [bool; 16],
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub if_depth: usize,
     pub loop_depth: usize,
 }
@@ -310,7 +236,7 @@ pub struct IfFrame {
     pub entry_pc: u32,
     pub end_pc: u32,
     pub base_a: u8,
-   
+
     pub loop_depth: usize,
 }
 
@@ -318,9 +244,9 @@ pub struct IfFrame {
 pub struct LoopFrame {
     pub body_pc: u32,
     pub end_pc: u32,
-   
+
     pub limit: i64,
-   
+
     pub counter: i64,
     pub if_depth: usize,
     pub base_a: u8,
@@ -330,19 +256,11 @@ pub struct LoopFrame {
 pub struct ExecState {
     pub script_id: u32,
     pub pc: u32,
-   
+
     pub base_a: u8,
-   
-   
-   
-   
-   
-   
+
     pub text_line: i64,
-   
-   
-   
-   
+
     pub next_voice: i64,
     pub frames: Vec<GosubFrame>,
     pub if_stack: Vec<IfFrame>,
@@ -376,16 +294,9 @@ pub struct Cmd {
     pub name: String,
     pub pc: u32,
     pub windows: Vec<CmdWindow>,
-   
-   
-   
-   
-   
+
     pub param_names: Rc<[String]>,
-   
-   
-   
-   
+
     pub varact_plan: Option<VaractPlan>,
 }
 
@@ -394,13 +305,13 @@ pub struct VaractPlan {
     pub type_slot: Option<u8>,
     pub init_slot: Option<u8>,
     pub dimsize_slot: Option<u8>,
-   
+
     pub dimsize_code: u8,
     pub push_slot: Option<u8>,
     pub pop_slot: Option<u8>,
     pub copy_slot: Option<u8>,
     pub cut_slot: Option<u8>,
-   
+
     pub pos_slot: Option<u8>,
     pub length_slot: Option<u8>,
     pub upper_slot: Option<u8>,
@@ -409,29 +320,22 @@ pub struct VaractPlan {
     pub lower2_slot: Option<u8>,
     pub hantozen_slot: Option<u8>,
     pub zentohan_slot: Option<u8>,
-   
-   
-   
-   
+
     pub g_slots: Vec<(u8, Option<(u8, u8)>)>,
 }
 
 pub struct CmdWindow {
     pub rec: WindowRec,
     pub payload: Vec<u8>,
-   
-   
+
     pub instrs: Option<Rc<[crate::expr::RawInstr]>>,
-   
+
     pub const_value: Option<Value>,
-   
+
     pub lvalue_plan: Option<crate::expr::LValuePlan>,
-   
+
     pub simple: Option<crate::expr::SimpleExpr>,
-   
-   
-   
-   
+
     pub eval_fails: bool,
 }
 
@@ -460,56 +364,42 @@ impl HostClock {
         Self { anchor, base_ms }
     }
 
-   
     pub fn now_ms(&self) -> u32 {
         let elapsed = std::time::Instant::now()
             .saturating_duration_since(self.anchor)
             .as_millis();
-        self.base_ms
-            .saturating_add(u32::try_from(elapsed).unwrap_or(u32::MAX))
+        self.base_ms.saturating_add(u32::try_from(elapsed).unwrap_or(u32::MAX))
     }
 }
 
 pub struct Vm {
     src: Box<dyn yu_vfs::DataSource>,
-   
+
     aux: Option<Box<dyn yu_vfs::DataSource>>,
     tables: TableSet,
-   
-   
-   
-   
+
     semantics: crate::semantics::SemanticProfile,
-   
-   
+
     pub(crate) label_cache: rustc_hash::FxHashMap<(u32, u32), LabelTarget>,
     scheduler: Scheduler,
     store: VariableStore,
-   
-   
-   
-   
+
     exec: rustc_hash::FxHashMap<String, Box<ExecState>>,
-   
-   
-   
-   
-   
+
     exec_slot: Option<(String, Box<ExecState>)>,
-   
+
     exec_slot_seq: u64,
     input: InputState,
     binding: InputBinding,
-   
+
     graphics_host: Option<Box<dyn crate::event::GraphicsHost>>,
-   
+
     sound_host: Option<Box<dyn crate::event::SoundHost>>,
-   
+
     save_host: Option<Box<dyn crate::event::SaveHost>>,
-   
-   
+
     scriptpos_wire: crate::scriptpos::ScriptPosWire,
-   
+
     registry_host: Option<Box<dyn crate::event::RegistryHost>>,
     events: Vec<VmEvent>,
     diags: MemorySink,
@@ -517,209 +407,150 @@ pub struct Vm {
     script_errors: Vec<String>,
     frame: u64,
     now_ms: u32,
-   
-   
-   
-   
-   
-   
-   
-   
+
     live_clock: Option<HostClock>,
     start_ms: u32,
-   
+
     local_time: Option<HostLocalTime>,
     frame_ms: u32,
     fps: u32,
     skip: bool,
     sys_count: u16,
-   
+
     text_total: i64,
     screen: (u32, u32),
     debug_mode: bool,
     argv: Vec<Vec<u8>>,
     screen_color: u32,
     paths: HostPaths,
-   
+
     save_root: Option<std::path::PathBuf>,
     system_root: Option<std::path::PathBuf>,
     media_readonly: bool,
     os_sound: bool,
     dx_mode: u32,
-   
+
     math3d_position_scale: f64,
     window_init_pos: i64,
-   
+
     save_path_type: i64,
-   
+
     disk_free_bytes: Option<u64>,
-   
+
     rng: crate::rng::Mt19937,
     record_events: bool,
-   
+
     handler_of: Vec<crate::vm::handlers::HandlerKind>,
-   
-   
+
     param_plans: Vec<Vec<(usize, crate::expr::ParamTy)>>,
-   
-   
-   
-   
-   
+
     cmd_cache: Vec<Vec<Option<Rc<Cmd>>>>,
-   
+
     eval_scratch: Vec<crate::expr::Slot>,
-   
-   
+
     decode_cache: rustc_hash::FxHashMap<u64, Vec<DecodedWindow>>,
     decode_cache_entries: usize,
     texts: BTreeMap<String, Vec<u8>>,
-   
-   
+
     text: crate::text::TextState,
-   
-   
-   
-   
-   
+
     text_layer_probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>,
-   
+
     script_codec: yu_format::Codec,
-   
-   
-   
-   
-   
-   
-   
-   
+
     sjis_lead_remap: Option<u16>,
-   
+
     name_codec: yu_format::Codec,
-   
+
     display: DisplayConfig,
-   
+
     pub(crate) translation: Option<crate::translation::TranslationTable>,
-   
+
     menu_code: i64,
-   
-   
-   
-   
-   
-   
+
     window_exec_max: i64,
     window_exec_min: i64,
     window_exec_close: i64,
-   
-   
+
     window_exec_caption: i64,
     executed: u64,
-   
-   
-   
+
     command_hits: Vec<u64>,
-   
-   
-   
+
     hit_mark: Vec<u64>,
-   
-   
-   
+
     prof_commands: bool,
-   
-   
-   
+
     prof_ns: Vec<u64>,
-   
+
     prof_calls: u64,
-   
+
     prof_sample: u64,
-   
+
     prof_hits: Vec<u64>,
-   
-   
-   
-   
+
     globals_restore: Vec<GlobalRestore>,
-   
-   
+
     last_global_restore: Vec<Option<u64>>,
-   
+
     varact_calls: u64,
     varact_init_calls: u64,
     varact_type_calls: u64,
     restore_skips: u64,
     restore_rows: u64,
-   
+
     prof_varact_sites: BTreeMap<(u32, u32), u64>,
-   
-   
+
     prof_sites: rustc_hash::FxHashMap<(u8, u32, u32), u64>,
-   
-   
+
     varact_ops: [u64; 8],
-   
+
     varact_bytes: u64,
-   
-   
+
     script_slot_hits: u64,
-   
+
     script_error_reported: bool,
-   
-   
+
     dialogs: Vec<crate::dialog::DialogRequest>,
     next_dialog_id: u64,
-   
-   
+
     clipboard: Vec<u8>,
-   
+
     pub(crate) other: Option<crate::other::State>,
-   
-   
-   
+
     drop_files: Vec<Vec<u8>>,
-   
-   
+
     last_text_lines: usize,
-   
+
     command_enable: Vec<u8>,
     unimplemented_cmds: BTreeMap<String, u64>,
     unimplemented_reported: std::collections::BTreeSet<String>,
-   
+
     aligned_stub_reported: std::collections::BTreeSet<String>,
-   
-   
+
     taskinfo_type_reported: std::collections::BTreeSet<String>,
-   
-   
+
     window_payload_reported: std::collections::BTreeSet<(u32, u32, u16)>,
-   
+
     event_capacity: usize,
-   
+
     events_dropped: u64,
-   
-   
-   
+
     cur_script: u32,
     cur_pc: u32,
-   
-   
+
     pub(crate) cur_task: String,
-   
+
     cur_task_seq: u64,
-   
+
     task_view: Vec<TaskView>,
-   
+
     asset_size_cache: FxHashMap<Vec<u8>, Option<(u32, u32)>>,
-   
-   
-   
-   
+
     movie_meta_cache: FxHashMap<Vec<u8>, Option<crate::event::MovieInfo>>,
-   
+
     movie: MovieState,
-   
+
     movie_host: Option<Box<dyn crate::event::MovieHost>>,
 }
 
@@ -734,9 +565,9 @@ struct GlobalRestore {
     ty: ElemType,
     dims: Vec<usize>,
     init: Value,
-   
+
     group: u8,
-   
+
     family: usize,
 }
 
@@ -752,17 +583,10 @@ fn window_hash(bytes: &[u8]) -> u64 {
 }
 
 impl Vm {
-   
-   
-   
     pub fn boot(src: Box<dyn yu_vfs::DataSource>, cfg: BootConfig) -> Result<Self, Diag> {
         Self::boot_with_aux(src, None, cfg)
     }
 
-   
-   
-   
-   
     pub fn boot_with_aux(
         src: Box<dyn yu_vfs::DataSource>,
         aux: Option<Box<dyn yu_vfs::DataSource>>,
@@ -778,16 +602,9 @@ impl Vm {
     ) -> Result<Self, Diag> {
         let mut tables = TableSet::load_from(src.as_ref(), aux.as_deref(), cfg.script_key)?;
         let semantics = crate::semantics::SemanticProfile::from_boot(&tables.boot);
-        let handler_of =
-            crate::vm::handlers::build_handler_table(&tables.boot.yscm, &semantics);
+        let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm, &semantics);
         let param_plans = build_param_plans(&tables.boot.yscm);
 
-       
-       
-       
-       
-       
-       
         let entry_name = match yu_format::Codec::Cp932.encode(&cfg.entry_label, b"entry") {
             Ok(bytes) => bytes,
             Err(_) => cfg.entry_label.as_bytes().to_vec(),
@@ -800,7 +617,10 @@ impl Vm {
                 diag::fatal(
                     code::rt::LABEL,
                     Boundary::Script,
-                    format!("entry label `{}` is not in the project's ysl.ybn (refusing to start)", cfg.entry_label),
+                    format!(
+                        "entry label `{}` is not in the project's ysl.ybn (refusing to start)",
+                        cfg.entry_label
+                    ),
                 )
                 .at_table("ysl.ybn")
             })?
@@ -826,8 +646,7 @@ impl Vm {
         let sys_count = tables.boot.sysvars.len() as u16;
         let screen = (tables.boot.config.width, tables.boot.config.height);
         let binding = InputBinding::from_sysvars(&tables.boot.sysvars);
-       
-       
+
         let text_total: i64 = {
             let total: u64 = tables
                 .boot
@@ -839,7 +658,7 @@ impl Vm {
                 .sum();
             total.min(i64::MAX as u64) as i64
         };
-       
+
         let command_hits = vec![0u64; handler_of.len()];
         let handler_len = command_hits.len();
 
@@ -965,10 +784,8 @@ impl Vm {
         vm.apply_script_locals(script_id);
         vm.detect_legacy_cp932_lexer();
 
-        vm.exec.insert(
-            MAIN_TASK_ID.to_string(),
-            Box::new(ExecState::new(script_id, pc)),
-        );
+        vm.exec
+            .insert(MAIN_TASK_ID.to_string(), Box::new(ExecState::new(script_id, pc)));
         vm.scheduler.spawn(TaskSeed::main(script_id, pc));
         vm.events.push(VmEvent::TaskSpawn {
             frame: 0,
@@ -978,12 +795,7 @@ impl Vm {
             enabled: true,
             main: true,
         });
-       
-       
-       
-       
-       
-       
+
         if vm.tables.boot.ycd.is_none() {
             vm.emit_diag(
                 diag::info(
@@ -1000,30 +812,11 @@ impl Vm {
         Ok(vm)
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     fn ysv_init_value(&mut self, r: &VarRecord, ty: ElemType, script_id: u32) -> Value {
         if let Some(raw) = r.str_init_bytes().filter(|_| r.str_init_needs_eval()) {
             return match self.eval_init_expr(raw, script_id) {
-               
                 Ok(v) => crate::expr::ParamTy::Str.coerce(v),
                 Err(d) => {
-                   
-                   
                     self.report(d);
                     Value::Str(Vec::new())
                 }
@@ -1032,7 +825,6 @@ impl Vm {
         r.init_value().unwrap_or_else(|| ty.default_value())
     }
 
-   
     fn eval_init_expr(&mut self, raw: &[u8], script_id: u32) -> Result<Value, Diag> {
         let instrs = self.decoded_window(raw)?;
         if let Some(var) = crate::expr::single_value_var(&instrs) {
@@ -1043,8 +835,7 @@ impl Vm {
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let st = ExecState::new(script_id, 0);
         let mut access = VmAccess { vm: self, st: &st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec)
-            .eval_value_instrs(&instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(&instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
@@ -1063,26 +854,15 @@ impl Vm {
         for r in records {
             let Some(ty) = r.elem_type() else { continue };
             if r.var_id < sys_count {
-               
-               
                 continue;
             }
             let dims: Vec<usize> = r.dims.iter().map(|&d| d as usize).collect();
             let init = self.ysv_init_value(&r, ty, 0);
-            self.store.declare(
-                VarRef::new(VarSpace::for_elem(ty), r.var_id),
-                ty,
-                &dims,
-                &init,
-            );
+            self.store
+                .declare(VarRef::new(VarSpace::for_elem(ty), r.var_id), ty, &dims, &init);
         }
     }
 
-   
-   
-   
-   
-   
     fn build_globals_restore(&mut self) -> Vec<GlobalRestore> {
         let sys_count = self.sys_count;
         let records: Vec<_> = self
@@ -1116,45 +896,25 @@ impl Vm {
     }
 
     fn apply_script_locals(&mut self, script_id: u32) {
-        let records: Vec<_> = self
-            .tables
-            .boot
-            .vars
-            .locals_of(script_id as u16)
-            .cloned()
-            .collect();
+        let records: Vec<_> = self.tables.boot.vars.locals_of(script_id as u16).cloned().collect();
         for r in records {
             let Some(ty) = r.elem_type() else { continue };
             let dims: Vec<usize> = r.dims.iter().map(|&d| d as usize).collect();
             let init = self.ysv_init_value(&r, ty, script_id);
-           
-            self.store.declare_if_absent(
-                VarRef::new(VarSpace::for_elem(ty), r.var_id),
-                ty,
-                &dims,
-                &init,
-            );
+
+            self.store
+                .declare_if_absent(VarRef::new(VarSpace::for_elem(ty), r.var_id), ty, &dims, &init);
         }
     }
-
-   
 
     pub fn tables(&self) -> &TableSet {
         &self.tables
     }
 
-   
-   
-   
-   
     pub fn semantics(&self) -> crate::semantics::SemanticProfile {
         self.semantics
     }
 
-   
-   
-   
-   
     pub fn tables_mut(&mut self) -> &mut TableSet {
         &mut self.tables
     }
@@ -1163,103 +923,68 @@ impl Vm {
         &self.events
     }
 
-   
     pub fn take_events(&mut self) -> Vec<VmEvent> {
         std::mem::take(&mut self.events)
     }
 
-   
     pub fn drain_events(&mut self, out: &mut Vec<VmEvent>) {
         out.append(&mut self.events);
     }
 
-   
     pub fn with_event_capacity(mut self, cap: usize) -> Self {
         self.event_capacity = cap.max(1);
         self.events.truncate(self.event_capacity);
         self
     }
 
-   
-   
-   
-   
-   
     pub fn set_graphics_host(&mut self, host: Box<dyn crate::event::GraphicsHost>) {
         self.graphics_host = Some(host);
     }
 
-   
     pub fn take_graphics_host(&mut self) -> Option<Box<dyn crate::event::GraphicsHost>> {
         self.graphics_host.take()
     }
 
-   
-   
-   
-   
-   
     pub fn set_movie_host(&mut self, host: Box<dyn crate::event::MovieHost>) {
         self.movie_host = Some(host);
     }
 
-   
     pub fn take_movie_host(&mut self) -> Option<Box<dyn crate::event::MovieHost>> {
         self.movie_host.take()
     }
 
-   
     pub fn movie_host_mut(&mut self) -> Option<&mut (dyn crate::event::MovieHost + 'static)> {
         self.movie_host.as_deref_mut()
     }
 
-   
-   
-   
-   
-   
     pub fn movie_mode(&self) -> bool {
         self.movie.file.is_some()
     }
 
-   
     pub fn movie_state(&self) -> &MovieState {
         &self.movie
     }
 
-   
-   
-   
     pub fn set_sound_host(&mut self, host: Box<dyn crate::event::SoundHost>) {
         self.sound_host = Some(host);
     }
 
-   
     pub fn set_scriptpos_wire(&mut self, wire: crate::scriptpos::ScriptPosWire) {
         self.scriptpos_wire = wire;
     }
 
-   
     pub fn scriptpos_wire(&self) -> crate::scriptpos::ScriptPosWire {
         self.scriptpos_wire
     }
 
-   
     pub fn take_sound_host(&mut self) -> Option<Box<dyn crate::event::SoundHost>> {
         self.sound_host.take()
     }
 
-   
-   
-   
-   
-   
-   
     pub fn set_save_host(&mut self, host: Box<dyn crate::event::SaveHost>) {
         self.save_host = Some(host);
     }
 
-   
     pub fn install_other_runtime(&mut self) {
         crate::other::install(self);
         crate::other::apply_initial_script_statics(self);
@@ -1269,17 +994,14 @@ impl Vm {
         self.exec.get(MAIN_TASK_ID).map(|st| st.script_id)
     }
 
-   
     pub fn take_save_host(&mut self) -> Option<Box<dyn crate::event::SaveHost>> {
         self.save_host.take()
     }
 
-   
     pub fn set_registry_host(&mut self, host: Box<dyn crate::event::RegistryHost>) {
         self.registry_host = Some(host);
     }
 
-   
     pub fn events_dropped(&self) -> u64 {
         self.events_dropped
     }
@@ -1296,7 +1018,6 @@ impl Vm {
         self.diags.take()
     }
 
-   
     pub fn clear_diags(&mut self) {
         self.diags.clear();
     }
@@ -1309,7 +1030,6 @@ impl Vm {
         &self.scheduler
     }
 
-   
     pub(crate) fn task_view(&self) -> &[TaskView] {
         &self.task_view
     }
@@ -1342,12 +1062,10 @@ impl Vm {
         self.live_clock.map_or(self.now_ms, |clock| clock.now_ms())
     }
 
-   
     pub fn set_live_clock(&mut self, clock: Option<HostClock>) {
         self.live_clock = clock;
     }
 
-   
     pub fn tick_now_ms(&self) -> u32 {
         self.now_ms
     }
@@ -1356,8 +1074,6 @@ impl Vm {
         self.start_ms
     }
 
-   
-   
     pub fn debug_sysvar(&self, id: u16, indices: &[i64]) -> Result<Value, yu_log::Diag> {
         let st = ExecState::new(0, 0);
         let result = crate::sysvar::read(
@@ -1366,16 +1082,13 @@ impl Vm {
             crate::value::VarRef::new(crate::value::VarSpace::At, id),
             indices,
         );
-       
-       
-       
+
         if let Some(state) = self.other.as_ref() {
             state.read_diags.borrow_mut().clear();
         }
         result
     }
 
-   
     pub fn local_time(&self) -> Option<HostLocalTime> {
         self.local_time
     }
@@ -1388,7 +1101,6 @@ impl Vm {
         &self.argv
     }
 
-   
     #[must_use]
     pub fn drop_files_len(&self) -> usize {
         self.other
@@ -1396,7 +1108,6 @@ impl Vm {
             .map_or(self.drop_files.len(), |state| state.drop_files.len())
     }
 
-   
     #[must_use]
     pub fn drop_file(&self, index: usize) -> Option<&[u8]> {
         match self.other.as_ref() {
@@ -1405,7 +1116,6 @@ impl Vm {
         }
     }
 
-   
     #[must_use]
     pub fn last_text_lines(&self) -> usize {
         self.other
@@ -1413,15 +1123,11 @@ impl Vm {
             .map_or(self.last_text_lines, |state| state.last_text_lines)
     }
 
-   
     #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.scheduler.live_tasks()
     }
 
-   
-   
-   
     #[must_use]
     pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
         let mut out: Vec<(String, u32, u32)> = self
@@ -1433,24 +1139,10 @@ impl Vm {
         out
     }
 
-   
     pub(crate) fn current_task(&self) -> &str {
         &self.cur_task
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub(crate) fn list_asset_dir(&self, prefix: &[u8]) -> Vec<Vec<u8>> {
         let Ok(key) = yu_vfs::LookupKey::new(prefix, yu_vfs::Codec::Cp932) else {
             return Vec::new();
@@ -1474,18 +1166,10 @@ impl Vm {
         self.screen
     }
 
-   
-   
-   
-   
     pub fn set_screen(&mut self, width: u32, height: u32) {
         self.screen = (width, height);
     }
 
-   
-   
-   
-   
     pub(crate) fn exec_of(&self, id: &str) -> Option<&ExecState> {
         if let Some((slot_id, st)) = &self.exec_slot {
             if slot_id == id {
@@ -1495,7 +1179,6 @@ impl Vm {
         self.exec.get(id).map(|st| &**st)
     }
 
-   
     fn flush_exec_slot(&mut self) {
         if let Some((id, st)) = self.exec_slot.take() {
             self.exec.insert(id, st);
@@ -1503,78 +1186,54 @@ impl Vm {
         self.exec_slot_seq = u64::MAX;
     }
 
-   
-   
     pub fn input_state_mut(&mut self) -> &mut InputState {
         &mut self.input
     }
 
-   
     pub fn screen_color(&self) -> u32 {
         self.screen_color
     }
 
-   
     pub fn host_paths(&self) -> &HostPaths {
         &self.paths
     }
 
-   
     pub fn media_readonly(&self) -> bool {
         self.media_readonly
     }
 
-   
     pub fn os_sound(&self) -> bool {
         self.os_sound
     }
 
-   
     pub fn dx_mode(&self) -> u32 {
         self.dx_mode
     }
 
-   
     pub fn window_init_pos(&self) -> i64 {
         self.window_init_pos
     }
 
-   
     pub fn save_path_type(&self) -> i64 {
         self.save_path_type
     }
 
-   
     pub fn disk_free_bytes(&self) -> Option<u64> {
         self.disk_free_bytes
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn text_total(&self) -> i64 {
-       
         self.text_total
     }
 
-   
-   
-   
-   
     pub fn engine_version(&self) -> u32 {
         self.semantics.ysc_version
     }
 
-   
     pub fn sysvars(&self) -> &crate::sysvar_abi::SysVarTable {
         &self.tables.boot.sysvars
     }
 
-   
     pub fn table_provenance(&self) -> Vec<String> {
         let mut out = vec![
             format!(
@@ -1599,9 +1258,7 @@ impl Vm {
             ),
             format!(
                 "yscfg: v{} ({}x{})",
-                self.tables.boot.config.version,
-                self.tables.boot.config.width,
-                self.tables.boot.config.height
+                self.tables.boot.config.version, self.tables.boot.config.width, self.tables.boot.config.height
             ),
             format!(
                 "sysvars: {} 项 <- {}",
@@ -1610,11 +1267,7 @@ impl Vm {
             ),
         ];
         if let Some(ycd) = &self.tables.boot.ycd {
-            out.push(format!(
-                "ycd: v{} ({} 命令)",
-                ycd.version,
-                ycd.commands.len()
-            ));
+            out.push(format!("ycd: v{} ({} 命令)", ycd.version, ycd.commands.len()));
         } else {
             out.push("ycd: 不存在(商业发行版;系统变量改用引擎 ABI 表 + ysv 校验)".to_string());
         }
@@ -1625,32 +1278,26 @@ impl Vm {
         &self.texts
     }
 
-   
     pub fn current_text(&self) -> Vec<u8> {
         self.text.bytes.clone()
     }
 
-   
     pub fn text_flags(&self) -> Vec<u8> {
         self.text.flags.clone()
     }
 
-   
     pub fn text_bytes(&self) -> &[u8] {
         &self.text.bytes
     }
 
-   
     pub fn text_flags_ref(&self) -> &[u8] {
         &self.text.flags
     }
 
-   
     pub fn text_output_mode(&self) -> u8 {
         self.text.output_mode
     }
 
-   
     pub(crate) fn text_window_none(&self) -> bool {
         self.text.window().is_none()
     }
@@ -1663,22 +1310,18 @@ impl Vm {
         crate::text::TextSnapshot::from(&self.text)
     }
 
-   
     pub fn text_frame(&self, since: usize) -> crate::text::TextFrame {
         self.text.text_frame(since)
     }
 
-   
     pub fn text_steps_len(&self) -> usize {
         self.text.steps_len()
     }
 
-   
     pub fn text_page_clear_seq(&self) -> u64 {
         self.text.page_clear_seq
     }
 
-   
     fn text_advance_buttons(&self) -> (bool, bool) {
         (
             self.input.text_click_requested(&self.text.click_buttons),
@@ -1686,30 +1329,20 @@ impl Vm {
         )
     }
 
-   
     pub fn text_layer_id(&self) -> &[u8] {
         &self.text.layer_id
     }
 
-   
-    pub fn set_text_layer_probe(
-        &mut self,
-        probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>,
-    ) {
+    pub fn set_text_layer_probe(&mut self, probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>) {
         self.text_layer_probe = probe;
     }
 
-   
-   
-   
-   
     pub fn set_translation(&mut self, translation: Option<crate::translation::TranslationTable>) {
         self.translation = translation;
-       
+
         self.cmd_cache.clear();
     }
 
-   
     #[must_use]
     pub fn translation_stats(&self) -> Option<crate::translation::TranslationStats> {
         self.translation
@@ -1717,63 +1350,35 @@ impl Vm {
             .map(crate::translation::TranslationTable::stats)
     }
 
-   
     #[must_use]
     pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
-        self.translation.as_ref().map(|table| {
-            (
-                table.word_count(),
-                table.scenario_count(),
-                table.call_count(),
-            )
-        })
+        self.translation
+            .as_ref()
+            .map(|table| (table.word_count(), table.scenario_count(), table.call_count()))
     }
 
-   
     pub fn set_text_window(&mut self, size: Option<(i64, i64)>) {
         self.text.set_window(size);
     }
 
-   
     pub fn set_text_click(&mut self, click: bool) {
         self.text.click = click;
     }
 
-   
-   
-   
-   
-    pub(crate) fn append_text_for_script(
-        &mut self,
-        script_id: u32,
-        bytes: &[u8],
-    ) -> yu_format::Codec {
+    pub(crate) fn append_text_for_script(&mut self, script_id: u32, bytes: &[u8]) -> yu_format::Codec {
         let _ = script_id;
         let codec = self.display.codec();
         self.text.append_text_with_codec(codec, bytes);
         codec
     }
 
-   
     pub(crate) fn script_text_codec(&self, _script_id: u32) -> yu_format::Codec {
         self.script_codec
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     fn detect_legacy_cp932_lexer(&mut self) {
         use crate::semantics::SjisCodeMode;
-        if self.semantics.varinfo_sjis != SjisCodeMode::FirstChar
-            || self.script_codec == yu_format::Codec::Cp932
-        {
+        if self.semantics.varinfo_sjis != SjisCodeMode::FirstChar || self.script_codec == yu_format::Codec::Cp932 {
             return;
         }
         let entries: Vec<(u32, Vec<u8>)> = self
@@ -1796,11 +1401,7 @@ impl Vm {
                 if !wanted {
                     continue;
                 }
-                let Ok(script) = self
-                    .tables
-                    .load_script(self.src.as_ref(), *sid)
-                    .map(|s| s.clone())
-                else {
+                let Ok(script) = self.tables.load_script(self.src.as_ref(), *sid).map(|s| s.clone()) else {
                     continue;
                 };
                 let style = script_lead_range_style(&script, &self.tables.boot.yscm);
@@ -1826,58 +1427,36 @@ impl Vm {
         }
     }
 
-   
     pub(crate) fn name_text_codec(&self) -> yu_format::Codec {
         self.name_codec
     }
 
-   
-   
     pub(crate) fn set_text(&mut self, bytes: Vec<u8>) {
-       
-       
         self.text.bytes = bytes;
     }
 
-   
-   
     pub(crate) fn clear_text(&mut self) {
         self.text.clear();
     }
 
-   
-   
-   
-   
-   
     pub(crate) fn set_text_flags(&mut self, bytes: Vec<u8>) {
-       
         self.text.flags = bytes;
     }
 
-   
     pub(crate) fn menu_code(&self) -> i64 {
         self.menu_code
     }
 
-   
     pub fn set_menu_code(&mut self, code: i64) {
         self.menu_code = code;
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub(crate) fn window_exec(&self, which: &str) -> i64 {
         match which {
             "MAX" => self.window_exec_max,
             "MIN" => self.window_exec_min,
             "CAPTION" => self.window_exec_caption,
-           
+
             _ => self.window_exec_close,
         }
     }
@@ -1892,90 +1471,43 @@ impl Vm {
         }
     }
 
-   
-   
-   
-   
     pub fn request_window_close(&mut self) {
         self.set_window_exec("CLOSE", 1);
     }
 
-   
     pub fn request_window_maximize(&mut self) {
         self.set_window_exec("MAX", 1);
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn request_window_minimize(&mut self) {
         self.set_window_exec("MIN", 1);
     }
 
-   
-   
-   
-   
-   
-   
     pub fn request_window_caption(&mut self) {
         self.set_window_exec("CAPTION", 1);
     }
 
-   
-
-   
-   
     pub fn pending_dialogs(&self) -> &[crate::dialog::DialogRequest] {
         &self.dialogs
     }
 
-   
     pub fn dialog_of_task(&self, task: &str) -> Option<u64> {
         self.dialogs.iter().find(|d| d.task == task).map(|d| d.id)
     }
 
-   
-
-   
     pub fn clipboard(&self) -> &[u8] {
         &self.clipboard
     }
 
-   
     pub fn set_clipboard(&mut self, bytes: Vec<u8>) {
         self.clipboard = bytes;
     }
 
-   
-   
-   
-   
     pub fn command_enable(&self) -> &[u8] {
         &self.command_enable
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    pub fn answer_dialog(
-        &mut self,
-        id: u64,
-        button: u8,
-        text: Option<&[u8]>,
-    ) -> Result<(), yu_log::Diag> {
+    pub fn answer_dialog(&mut self, id: u64, button: u8, text: Option<&[u8]>) -> Result<(), yu_log::Diag> {
         let Some(pos) = self.dialogs.iter().position(|d| d.id == id) else {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,
@@ -2003,14 +1535,14 @@ impl Vm {
             ));
         }
         let request = self.dialogs.remove(pos);
-       
+
         if let Some(target) = &request.let_target {
             let var = self.canonical_var(target.var);
             self.store
                 .write(var, &target.indices, &Value::Int(i64::from(button)))
                 .map_err(|d| self.locate(d))?;
         }
-       
+
         if request.input {
             if let (Some(target), Some(bytes)) = (&request.letstr_target, text) {
                 let var = self.canonical_var(target.var);
@@ -2019,12 +1551,10 @@ impl Vm {
                     .map_err(|d| self.locate(d))?;
             }
         }
-       
-       
+
         Ok(())
     }
 
-   
     pub fn input_settings(&self) -> &crate::input::InputSettings {
         self.input.settings()
     }
@@ -2037,37 +1567,26 @@ impl Vm {
         self.executed
     }
 
-   
-   
-   
     pub fn command_hits(&self) -> &[u64] {
         &self.command_hits
     }
 
-   
-   
-   
-   
     pub fn script_slot_hits(&self) -> u64 {
         self.script_slot_hits
     }
 
-   
     pub fn script_error_reported(&self) -> bool {
         self.script_error_reported
     }
 
-   
     pub(crate) fn note_script_slot(&mut self) {
         self.script_slot_hits = self.script_slot_hits.saturating_add(1);
     }
 
-   
     pub(crate) fn mark_script_error_reported(&mut self) {
         self.script_error_reported = true;
     }
 
-   
     pub fn top_commands(&self, limit: usize) -> Vec<(String, u64)> {
         let mut out: Vec<(String, u64)> = self
             .command_hits
@@ -2088,17 +1607,10 @@ impl Vm {
         out
     }
 
-   
-   
     pub fn handler_kind(&self, opcode: u8) -> Option<HandlerKind> {
         self.handler_of.get(opcode as usize).copied()
     }
 
-   
-   
-   
-   
-   
     pub fn take_command_hit_deltas(&mut self) -> Vec<(u8, u64)> {
         let mut out = Vec::new();
         for (index, total) in self.command_hits.iter().copied().enumerate() {
@@ -2116,7 +1628,6 @@ impl Vm {
         out
     }
 
-   
     pub fn command_name(&self, opcode: u8) -> String {
         self.tables
             .boot
@@ -2126,7 +1637,6 @@ impl Vm {
             .unwrap_or_else(|| format!("#{opcode}"))
     }
 
-   
     pub fn varact_stats(&self) -> [u64; 6] {
         let other = self
             .varact_calls
@@ -2142,26 +1652,18 @@ impl Vm {
         ]
     }
 
-   
     pub fn take_varact_sites(&mut self, limit: usize) -> Vec<((u32, u32), u64)> {
-        let mut out: Vec<((u32, u32), u64)> = self
-            .prof_varact_sites
-            .iter()
-            .map(|(k, v)| (*k, *v))
-            .collect();
+        let mut out: Vec<((u32, u32), u64)> = self.prof_varact_sites.iter().map(|(k, v)| (*k, *v)).collect();
         out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         out.truncate(limit);
         self.prof_varact_sites.clear();
         out
     }
 
-   
     pub fn varact_op_stats(&self) -> ([u64; 8], u64) {
         (self.varact_ops, self.varact_bytes)
     }
 
-   
-   
     pub fn set_command_profile_sample(&mut self, sample: u64) {
         self.prof_sample = sample.max(1);
     }
@@ -2170,12 +1672,6 @@ impl Vm {
         self.prof_commands = on;
     }
 
-   
-   
-   
-   
-   
-   
     pub fn reset_command_profile(&mut self) {
         self.prof_ns.fill(0);
         self.prof_hits.fill(0);
@@ -2216,9 +1712,6 @@ impl Vm {
         (rows, total_ns)
     }
 
-   
-
-   
     pub fn tick(&mut self, timeline: &InputTimeline) -> ChainReport {
         let next_frame = self.scheduler.frame().wrapping_add(1);
         self.input.advance(next_frame, timeline);
@@ -2230,28 +1723,21 @@ impl Vm {
         let mut sched = std::mem::take(&mut self.scheduler);
         let report = sched.tick_frame(self, now);
         self.scheduler = sched;
-       
+
         let step = 1000u32.checked_div(self.fps).unwrap_or(self.frame_ms);
 
         self.now_ms = self.now_ms.wrapping_add(step);
         report
     }
 
-   
-   
-   
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.scheduler.set_pump_cap(cap);
     }
 
-   
-   
-   
     pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
         self.scheduler.set_frame_budget_ms(budget);
     }
 
-   
     pub fn tick_at(&mut self, now_ms: u32, timeline: &InputTimeline) -> ChainReport {
         let next_frame = self.scheduler.frame().wrapping_add(1);
         self.input.advance(next_frame, timeline);
@@ -2259,10 +1745,7 @@ impl Vm {
         if let Some(host) = self.sound_host.as_mut() {
             host.advance(now_ms);
         }
-       
-       
-       
-       
+
         if self.scheduler.text_waiting() {
             let (click, skip) = self.text_advance_buttons();
             if let Some(bad) = self.text.advance_reveal(now_ms, click, skip) {
@@ -2282,11 +1765,6 @@ impl Vm {
         report
     }
 
-   
-
-   
-   
-   
     pub(crate) fn emit_domain(
         &mut self,
         domain: crate::event::Domain,
@@ -2306,12 +1784,6 @@ impl Vm {
         });
     }
 
-   
-   
-   
-   
-   
-   
     pub(crate) fn emit_domain_borrowed(
         &mut self,
         domain: crate::event::Domain,
@@ -2319,10 +1791,7 @@ impl Vm {
         args: Vec<crate::event::ArgValue>,
     ) {
         if !self.record_events
-            && matches!(
-                domain,
-                crate::event::Domain::Graphics | crate::event::Domain::Window
-            )
+            && matches!(domain, crate::event::Domain::Graphics | crate::event::Domain::Window)
             && self.graphics_host.is_some()
         {
             let frame = self.frame;
@@ -2336,12 +1805,6 @@ impl Vm {
         self.emit_domain(domain, name, args);
     }
 
-   
-   
-   
-   
-   
-   
     pub(crate) fn emit_flow(&mut self, ev: VmEvent) {
         if self.record_events {
             self.emit(ev);
@@ -2349,21 +1812,13 @@ impl Vm {
     }
 
     pub(crate) fn emit(&mut self, ev: VmEvent) {
-       
-       
         let graphics_relevant = matches!(
             &ev,
             VmEvent::FrameStart { .. }
                 | VmEvent::FrameEnd { .. }
                 | VmEvent::Text { .. }
                 | VmEvent::DomainCall {
-                   
-                   
-                   
-                   
-                    domain: crate::event::Domain::Graphics
-                        | crate::event::Domain::Window
-                        | crate::event::Domain::Movie,
+                    domain: crate::event::Domain::Graphics | crate::event::Domain::Window | crate::event::Domain::Movie,
                     ..
                 }
         );
@@ -2371,14 +1826,11 @@ impl Vm {
         if graphics_relevant {
             if let Some(host) = self.graphics_host.as_mut() {
                 host.apply_event(&ev);
-               
-               
+
                 consumed_by_host = true;
             }
         }
-       
-       
-       
+
         if !self.record_events
             && consumed_by_host
             && matches!(
@@ -2405,10 +1857,7 @@ impl Vm {
                 host.apply_event(&ev);
             }
         }
-       
-       
-       
-       
+
         let save_relevant = matches!(
             &ev,
             VmEvent::DomainCall {
@@ -2422,9 +1871,6 @@ impl Vm {
             }
         }
         if self.events.len() >= self.event_capacity {
-           
-           
-           
             let batch = (self.event_capacity / 4).max(1);
             let n = batch.min(self.events.len());
             self.events.drain(..n);
@@ -2433,15 +1879,11 @@ impl Vm {
         self.events.push(ev);
     }
 
-   
     pub(crate) fn emit_diag(&mut self, d: Diag) {
-       
-       
         let _ = self.diags.emit(&d);
     }
 
     pub(crate) fn report(&mut self, d: Diag) {
-       
         let d = self.locate(d);
         let code = d.code.to_string();
         let detail = d.detail.clone();
@@ -2453,7 +1895,6 @@ impl Vm {
         self.emit_diag(d);
     }
 
-   
     fn current_cmd(&self) -> Option<Rc<Cmd>> {
         let script = self.cur_script as usize;
         let pc = self.cur_pc as usize;
@@ -2464,7 +1905,6 @@ impl Vm {
             .map(Rc::clone)
     }
 
-   
     pub(crate) fn locate(&self, d: Diag) -> Diag {
         if !matches!(d.where_, yu_log::Loc::None) {
             return d;
@@ -2475,10 +1915,6 @@ impl Vm {
         diag::at_script_task(d, file, task, self.cur_pc, cmd)
     }
 
-   
-   
-   
-   
     pub(crate) fn report_unimplemented(&mut self, name: &str, detail: &str) {
         match self.unimplemented_cmds.get_mut(name) {
             Some(hit) => *hit += 1,
@@ -2492,14 +1928,7 @@ impl Vm {
         }
     }
 
-   
-   
-    pub(crate) fn report_unimplemented_variant(
-        &mut self,
-        command: &str,
-        variant: &str,
-        detail: &str,
-    ) {
+    pub(crate) fn report_unimplemented_variant(&mut self, command: &str, variant: &str, detail: &str) {
         match self.unimplemented_cmds.get_mut(command) {
             Some(hit) => *hit += 1,
             None => {
@@ -2512,9 +1941,6 @@ impl Vm {
         }
     }
 
-   
-   
-   
     pub(crate) fn report_aligned_stub(&mut self, name: &str, detail: &str) {
         if !self.aligned_stub_reported.contains(name) {
             self.aligned_stub_reported.insert(name.to_string());
@@ -2526,9 +1952,6 @@ impl Vm {
         }
     }
 
-   
-   
-   
     pub(crate) fn note_unimplemented(&mut self, name: &str) {
         match self.unimplemented_cmds.get_mut(name) {
             Some(hit) => *hit += 1,
@@ -2537,8 +1960,6 @@ impl Vm {
             }
         }
     }
-
-   
 
     fn ensure_script(&mut self, script_id: u32) -> Result<(), Diag> {
         if self.tables.script(script_id).is_some() {
@@ -2555,11 +1976,9 @@ impl Vm {
         Ok(())
     }
 
-   
     fn fill_cmd(&mut self, st: &ExecState, cmd: &mut Cmd) -> Result<(), Diag> {
         self.ensure_script(st.script_id)?;
-       
-       
+
         let literal_entries = self
             .translation
             .as_ref()
@@ -2581,8 +2000,7 @@ impl Vm {
                 ),
             ));
         };
-       
-       
+
         cmd.param_names = self
             .tables
             .boot
@@ -2590,7 +2008,6 @@ impl Vm {
             .command(group.opcode)
             .map(|c| c.params.iter().map(|p| p.name.clone()).collect::<Vec<_>>())
             .unwrap_or_default()
-
             .into();
         let name = match self.tables.boot.yscm.command(group.opcode) {
             Some(decl) => decl.name.as_str(),
@@ -2609,10 +2026,9 @@ impl Vm {
             }
         };
         cmd.windows.clear();
-        let record_delimited = self.semantics.window_payload
-            == crate::semantics::WindowPayloadMode::RecordDelimited;
+        let record_delimited = self.semantics.window_payload == crate::semantics::WindowPayloadMode::RecordDelimited;
         let window_codec = self.script_codec;
-       
+
         let mut stale_windows: Vec<(u8, u32, u32)> = Vec::new();
         for (window_index, rec) in script.group_windows(st.pc as usize).iter().enumerate() {
             let strict = script.window_payload(rec).ok_or_else(|| {
@@ -2630,9 +2046,6 @@ impl Vm {
                 .map(Rc::<[crate::expr::RawInstr]>::from);
             let mut extended: Option<Vec<u8>> = None;
             if record_delimited {
-               
-               
-               
                 let retry = strict.first() == Some(&0x4d)
                     && match &instrs {
                         Some(_) => crate::expr::window_literal_unclosed(strict, window_codec),
@@ -2640,8 +2053,7 @@ impl Vm {
                     };
                 if retry {
                     if let Some((window, tail)) = script.window_payload_with_tail(rec) {
-                        if let Some((records, new_len)) =
-                            crate::expr::decode_self_delimited(window, tail, window_codec)
+                        if let Some((records, new_len)) = crate::expr::decode_self_delimited(window, tail, window_codec)
                         {
                             if new_len > window.len() {
                                 let start = rec.offset as usize;
@@ -2656,8 +2068,7 @@ impl Vm {
                 }
             }
             let mut payload: &[u8] = extended.as_deref().unwrap_or(strict);
-           
-           
+
             let mut rewritten_payload: Option<Vec<u8>> = None;
             if let Some(entries) = literal_entries
                 .iter()
@@ -2694,8 +2105,7 @@ impl Vm {
             let const_value = instrs.as_deref().and_then(crate::expr::const_value_instrs);
             let lvalue_plan = instrs.as_deref().and_then(crate::expr::lvalue_plan);
             let simple = instrs.as_deref().and_then(crate::expr::simple_expr);
-           
-           
+
             let eval_fails = match &instrs {
                 None => !payload.is_empty(),
                 Some(instrs) => !instrs.iter().all(crate::expr::instr_supported),
@@ -2714,20 +2124,15 @@ impl Vm {
         cmd.name.clear();
         cmd.name.push_str(name);
         cmd.pc = st.pc;
-       
-        cmd.varact_plan = (name == "VARACT")
-            .then(|| handlers::build_varact_plan(&cmd.param_names, &cmd.windows));
+
+        cmd.varact_plan = (name == "VARACT").then(|| handlers::build_varact_plan(&cmd.param_names, &cmd.windows));
         if literal_applied > 0 || literal_missing > 0 {
             if let Some(table) = self.translation.as_mut() {
                 table.note_literal_rewrite(literal_applied, literal_missing);
             }
         }
         for error in literal_errors {
-            self.report(diag::verbose(
-                code::rt::SCRIPT_ERROR,
-                Boundary::Script,
-                error,
-            ));
+            self.report(diag::verbose(code::rt::SCRIPT_ERROR, Boundary::Script, error));
         }
         for (kind, declared, actual) in stale_windows {
             let key = (st.script_id, st.pc, u16::from(kind));
@@ -2747,44 +2152,22 @@ impl Vm {
         Ok(())
     }
 
-   
-   
-   
-   
-    pub(crate) fn read_var(
-        &self,
-        st: &ExecState,
-        var: VarRef,
-        indices: &[i64],
-    ) -> Result<Value, Diag> {
+    pub(crate) fn read_var(&self, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, Diag> {
         if var.id < self.sys_count {
             return crate::sysvar::read(self, st, var, indices);
         }
         self.store.read(var, indices)
     }
 
-   
-   
-   
-   
-   
     #[inline]
     pub(crate) fn canonical_var(&self, var: VarRef) -> VarRef {
         if !var.space.is_legacy() {
             return var;
         }
-       
-        let ty = if self
-            .store
-            .shape(VarRef::new(VarSpace::At, var.id))
-            .is_some()
-        {
+
+        let ty = if self.store.shape(VarRef::new(VarSpace::At, var.id)).is_some() {
             crate::value::ElemType::Int
-        } else if self
-            .store
-            .shape(VarRef::new(VarSpace::Dollar, var.id))
-            .is_some()
-        {
+        } else if self.store.shape(VarRef::new(VarSpace::Dollar, var.id)).is_some() {
             crate::value::ElemType::Str
         } else if var.id < self.sys_count {
             match self.sysvars().get(var.id).map(|d| d.value_type) {
@@ -2793,7 +2176,6 @@ impl Vm {
                 _ => crate::value::ElemType::Int,
             }
         } else {
-           
             match var.space {
                 VarSpace::LegacyStr => crate::value::ElemType::Str,
                 _ => crate::value::ElemType::Int,
@@ -2802,10 +2184,6 @@ impl Vm {
         VarRef::new(VarSpace::for_elem(ty), var.id)
     }
 
-   
-   
-   
-   
     #[inline]
     pub(crate) fn script_is_v2(&self, script_id: u32) -> bool {
         self.tables
@@ -2813,7 +2191,6 @@ impl Vm {
             .is_some_and(crate::tables::ScriptFile::is_v2)
     }
 
-   
     pub(crate) fn var_shape(&self, var: VarRef) -> Option<(crate::value::ElemType, Vec<usize>)> {
         if var.id < self.sys_count {
             let d = self.sysvars().get(var.id)?;
@@ -2828,15 +2205,9 @@ impl Vm {
             return self.store.shape(var).map(|(ty, dims)| (ty, dims.to_vec()));
         }
         let canonical = self.canonical_var(var);
-        self.store
-            .shape(canonical)
-            .map(|(ty, dims)| (ty, dims.to_vec()))
+        self.store.shape(canonical).map(|(ty, dims)| (ty, dims.to_vec()))
     }
 
-   
-   
-   
-   
     fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
         let key = window_hash(payload);
         if let Some(bucket) = self.decode_cache.get(&key) {
@@ -2849,18 +2220,14 @@ impl Vm {
             self.decode_cache.clear();
             self.decode_cache_entries = 0;
         }
-        self.decode_cache
-            .entry(key)
-            .or_default()
-            .push(DecodedWindow {
-                payload: payload.to_vec(),
-                instrs: Rc::clone(&decoded),
-            });
+        self.decode_cache.entry(key).or_default().push(DecodedWindow {
+            payload: payload.to_vec(),
+            instrs: Rc::clone(&decoded),
+        });
         self.decode_cache_entries += 1;
         Ok(decoded)
     }
 
-   
     pub(crate) fn eval_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<Value, Diag> {
         if let Some(value) = &w.const_value {
             return Ok(value.clone());
@@ -2880,27 +2247,12 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec)
-            .eval_value_instrs(&instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(&instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    pub(crate) fn eval_window_int(
-        &mut self,
-        st: &ExecState,
-        w: &CmdWindow,
-    ) -> Result<i64, Diag> {
+    pub(crate) fn eval_window_int(&mut self, st: &ExecState, w: &CmdWindow) -> Result<i64, Diag> {
         if let Some(value) = &w.const_value {
             return value.to_int_param();
         }
@@ -2929,10 +2281,6 @@ impl Vm {
         r
     }
 
-   
-   
-   
-   
     pub(crate) fn eval_window_ref<'a>(
         &mut self,
         st: &ExecState,
@@ -2944,12 +2292,7 @@ impl Vm {
         Ok(std::borrow::Cow::Owned(self.eval_window(st, w)?))
     }
 
-   
-    pub(crate) fn eval_lvalue_window(
-        &mut self,
-        st: &ExecState,
-        w: &CmdWindow,
-    ) -> Result<LValue, Diag> {
+    pub(crate) fn eval_lvalue_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<LValue, Diag> {
         if let Some(plan) = &w.lvalue_plan {
             let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
@@ -2967,53 +2310,30 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec)
-            .eval_lvalue_instrs_with(&instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_lvalue_instrs_with(&instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
 
-   
-   
-   
-   
-   
-   
     pub(crate) fn param_plan(&self, opcode: u8, slot: u8) -> (usize, crate::expr::ParamTy) {
         self.param_plans
             .get(usize::from(opcode))
             .and_then(|plan| plan.get(usize::from(slot)))
             .copied()
-           
             .unwrap_or((1, crate::expr::ParamTy::Raw))
     }
 
-   
     pub(crate) fn param_name(&self, opcode: u8, slot: u8) -> Option<String> {
-        self.tables
-            .boot
-            .yscm
-            .param(opcode, slot)
-            .map(|p| p.name.clone())
+        self.tables.boot.yscm.param(opcode, slot).map(|p| p.name.clone())
     }
 
-   
     pub fn script_name(&self, script_id: u32) -> String {
         self.tables.script_path(script_id)
     }
 
-   
-    pub fn debug_jump_task(
-        &mut self,
-        task: &str,
-        script_id: u32,
-        pc: u32,
-    ) -> Result<bool, VmError> {
+    pub fn debug_jump_task(&mut self, task: &str, script_id: u32, pc: u32) -> Result<bool, VmError> {
         self.ensure_script(script_id)?;
-        let count = self
-            .tables
-            .script(script_id)
-            .map_or(0, |script| script.group_count());
+        let count = self.tables.script(script_id).map_or(0, |script| script.group_count());
         if pc as usize >= count {
             return Err(diag::fatal(
                 code::rt::LABEL,
@@ -3038,26 +2358,12 @@ impl Vm {
         Ok(true)
     }
 
-   
     pub fn script_position(&self, script_id: u32, pc: u32) -> Option<u32> {
         self.tables
             .script(script_id)
             .and_then(|script| script.source_position(pc as usize))
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     #[must_use]
     pub fn prefetch_declarations(&self, window: usize) -> Vec<Vec<u8>> {
         let mut out: Vec<Vec<u8>> = Vec::new();
@@ -3071,8 +2377,7 @@ impl Vm {
             if node.finished {
                 continue;
             }
-           
-           
+
             let mut budget = 4096usize;
             self.scan_prefetch(
                 node.script_id,
@@ -3104,8 +2409,6 @@ impl Vm {
             return;
         }
         let Some(script) = self.tables.script(script_id) else {
-           
-           
             return;
         };
         if !seen_scripts.insert(script_id) {
@@ -3126,8 +2429,6 @@ impl Vm {
             match decl.name.as_str() {
                 "CG" => {
                     for rec in script.group_windows(pc) {
-                       
-                       
                         let Some(param) = decl.params.get(rec.slot as usize) else {
                             continue;
                         };
@@ -3173,12 +2474,7 @@ impl Vm {
         }
     }
 
-   
-    fn static_label(
-        &self,
-        script: &crate::tables::ScriptFile,
-        pc: usize,
-    ) -> Option<crate::tables::Label> {
+    fn static_label(&self, script: &crate::tables::ScriptFile, pc: usize) -> Option<crate::tables::Label> {
         let rec = script.group_windows(pc).first()?;
         let payload = script.window_payload(rec)?;
         let value = crate::expr::decode(payload)
@@ -3190,18 +2486,10 @@ impl Vm {
         self.find_label(&name)
     }
 
-   
-   
-   
     pub fn current_position(&self) -> (String, u32, String) {
-        (
-            self.script_name(self.cur_script),
-            self.cur_pc,
-            self.cur_task.clone(),
-        )
+        (self.script_name(self.cur_script), self.cur_pc, self.cur_task.clone())
     }
 
-   
     pub fn take_profile_sites(&mut self, limit: usize) -> Vec<(String, u32, u32, u64)> {
         let mut rows: Vec<(String, u32, u32, u64)> = self
             .prof_sites
@@ -3223,20 +2511,14 @@ impl Vm {
         rows
     }
 
-   
     pub fn has_aux_source(&self) -> bool {
         self.aux.is_some()
     }
 
-   
     pub(crate) fn find_label(&self, name: &[u8]) -> Option<crate::tables::Label> {
         self.tables.boot.labels.get_bytes(name).cloned()
     }
 
-   
-   
-   
-   
     pub(crate) fn find_label_target(&self, name: &[u8]) -> Option<LabelTarget> {
         let label = self.tables.boot.labels.get_bytes(name)?;
         Some(LabelTarget {
@@ -3247,14 +2529,7 @@ impl Vm {
         })
     }
 
-    pub(crate) fn record_command(
-        &mut self,
-        st: &ExecState,
-        cmd: &Cmd,
-        args: Vec<crate::event::ArgValue>,
-    ) {
-       
-       
+    pub(crate) fn record_command(&mut self, st: &ExecState, cmd: &Cmd, args: Vec<crate::event::ArgValue>) {
         if let Some(hit) = self.command_hits.get_mut(cmd.opcode as usize) {
             *hit += 1;
         }
@@ -3292,18 +2567,7 @@ struct VmAccess<'a> {
 
 impl VarAccess for VmAccess<'_> {
     fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, Diag> {
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-        let dollar_at =
-            var.space == VarSpace::LegacyStr && self.vm.script_is_v2(self.st.script_id);
+        let dollar_at = var.space == VarSpace::LegacyStr && self.vm.script_is_v2(self.st.script_id);
         let var = if var.space.is_legacy() {
             self.vm.canonical_var(var)
         } else {
@@ -3320,7 +2584,7 @@ impl VarAccess for VmAccess<'_> {
                 ),
             ));
         }
-       
+
         let value = if var.id < self.vm.sys_count {
             crate::sysvar::read(self.vm, self.st, var, indices)?
         } else {
@@ -3334,7 +2598,6 @@ impl VarAccess for VmAccess<'_> {
     }
 
     fn read_scalar_int(&mut self, var: VarRef) -> Result<Option<i64>, Diag> {
-       
         if var.space == VarSpace::LegacyStr && self.vm.script_is_v2(self.st.script_id) {
             return Ok(None);
         }
@@ -3372,13 +2635,10 @@ impl TaskExecutor for Vm {
     }
 
     fn end_logical_frame(&mut self, frame: u64) {
-       
         self.emit(VmEvent::FrameEnd { frame });
     }
 
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String> {
-       
-       
         let cached = self.exec_slot.is_some() && self.exec_slot_seq == task.seq;
         if !cached {
             self.flush_exec_slot();
@@ -3388,24 +2648,18 @@ impl TaskExecutor for Vm {
             self.exec_slot = Some((id, st));
             self.exec_slot_seq = task.seq;
         }
-       
-       
+
         let (id, mut st) = self.exec_slot.take().expect("just filled");
         let res = self.step_one(&mut st, task);
-       
+
         task.pc = st.pc;
         task.script_id = st.script_id;
 
         match res {
             Ok(out) => {
-               
-               
-                let finishing =
-                    matches!(out, StepOutcome::Finish | StepOutcome::ExitProgram { .. });
+                let finishing = matches!(out, StepOutcome::Finish | StepOutcome::ExitProgram { .. });
                 if !finishing {
                     self.exec_slot = Some((id, st));
-                   
-                   
                 } else {
                     self.emit(VmEvent::TaskFinish {
                         frame: self.frame,
@@ -3415,7 +2669,6 @@ impl TaskExecutor for Vm {
                 Ok(out)
             }
             Err(e) => {
-               
                 let (VmError::Fatal(d) | VmError::Diag(d)) = &e;
                 let code = d.code.to_string();
                 let detail = d.detail.clone();
@@ -3424,10 +2677,7 @@ impl TaskExecutor for Vm {
                     yu_log::Severity::Unimplemented | yu_log::Severity::Recoverable
                 );
                 if matches!(d.severity, yu_log::Severity::Unimplemented) {
-                    let name = self
-                        .current_cmd()
-                        .map(|cmd| cmd.name.clone())
-                        .unwrap_or_default();
+                    let name = self.current_cmd().map(|cmd| cmd.name.clone()).unwrap_or_default();
                     self.note_unimplemented(&name);
                 }
                 let positioned = self.locate(d.clone());
@@ -3438,12 +2688,9 @@ impl TaskExecutor for Vm {
                 });
                 self.emit_diag(positioned);
                 if recoverable {
-                   
-                   
                     self.exec_slot = Some((id, st));
                     Ok(StepOutcome::Continue)
                 } else {
-                   
                     self.events.push(VmEvent::TaskFinish {
                         frame: self.frame,
                         id: id.clone(),
@@ -3459,7 +2706,6 @@ impl TaskExecutor for Vm {
     }
 
     fn task_removed(&mut self, id: &str) {
-       
         let cached_hit = matches!(&self.exec_slot, Some((slot_id, _)) if slot_id == id);
         if cached_hit {
             self.exec_slot = None;
@@ -3478,26 +2724,14 @@ impl TaskExecutor for Vm {
             .text_advance_requested(&self.text.click_buttons, &self.text.skip_buttons)
     }
 
-   
-   
-   
-   
-   
     fn text_auto_mode(&self) -> bool {
         self.text.output_mode == 1
     }
 
-   
-   
-   
-   
-   
     fn consume_text_clear_request(&mut self) {
         self.text.consume_clear_request();
     }
 
-   
-   
     fn text_reveal_complete(&self) -> bool {
         if let Some(v) = self.other_text_reveal_complete() {
             return v;
@@ -3510,21 +2744,14 @@ impl TaskExecutor for Vm {
     }
 
     fn sync_task_view(&mut self, view: Vec<TaskView>) {
-       
         self.task_view = view;
     }
 }
 
 impl Vm {
-    fn step_one(
-        &mut self,
-        st: &mut ExecState,
-        task: &mut TaskNode,
-    ) -> Result<StepOutcome, VmError> {
-       
+    fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         let cmd = self.cached_cmd(st)?;
-       
-       
+
         self.cur_script = st.script_id;
         self.cur_pc = cmd.pc;
         if self.cur_task_seq != task.seq {
@@ -3532,12 +2759,9 @@ impl Vm {
             self.cur_task.clear();
             self.cur_task.push_str(&task.id);
         }
-       
+
         st.pc = st.pc.wrapping_add(1);
-       
-       
-       
-       
+
         let rate = self.prof_sample;
         let sample = self.prof_commands && self.prof_calls % rate == 0;
         self.prof_calls = self.prof_calls.wrapping_add(1);
@@ -3547,17 +2771,12 @@ impl Vm {
                 *slot = slot.saturating_add(1);
             }
             if sample {
-                *self
-                    .prof_sites
-                    .entry((cmd.opcode, st.script_id, cmd.pc))
-                    .or_insert(0) += 1;
+                *self.prof_sites.entry((cmd.opcode, st.script_id, cmd.pc)).or_insert(0) += 1;
             }
         }
         let profile_started = sample.then(Instant::now);
         let out = self.dispatch(st, task, &cmd);
-       
-       
-       
+
         self.drain_other_read_diags();
         if let Some(started) = profile_started {
             let ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
@@ -3568,13 +2787,10 @@ impl Vm {
         out
     }
 
-   
-   
     fn cached_cmd(&mut self, st: &ExecState) -> Result<Rc<Cmd>, Diag> {
         let script = st.script_id as usize;
         let pc = st.pc as usize;
         if script >= CMD_CACHE_SCRIPT_MAX || pc >= CMD_CACHE_PC_MAX {
-           
             let mut cmd = Cmd::default();
             self.fill_cmd(st, &mut cmd)?;
             return Ok(Rc::new(cmd));
@@ -3596,7 +2812,8 @@ impl Vm {
     }
 }
 
-fn param_index_bytes(name: &[u8]) -> usize {    let mut end = name.len();
+fn param_index_bytes(name: &[u8]) -> usize {
+    let mut end = name.len();
     while end > 0 && name[end - 1].is_ascii_digit() {
         end -= 1;
     }
@@ -3611,12 +2828,9 @@ fn param_index_bytes(name: &[u8]) -> usize {    let mut end = name.len();
         }
     }
     n as usize
-
 }
 
-fn build_param_plans(
-    yscm: &crate::tables::YscmTable,
-) -> Vec<Vec<(usize, crate::expr::ParamTy)>> {
+fn build_param_plans(yscm: &crate::tables::YscmTable) -> Vec<Vec<(usize, crate::expr::ParamTy)>> {
     (0..yscm.len())
         .map(|index| {
             let Ok(opcode) = u8::try_from(index) else {
@@ -3653,10 +2867,7 @@ enum LeadRangeStyle {
     Gbk,
 }
 
-fn script_lead_range_style(
-    script: &crate::tables::ScriptFile,
-    yscm: &crate::tables::YscmTable,
-) -> LeadRangeStyle {
+fn script_lead_range_style(script: &crate::tables::ScriptFile, yscm: &crate::tables::YscmTable) -> LeadRangeStyle {
     let mut nums = Vec::new();
     let mut has_sjis = false;
     for pc in 0..script.group_count() {
@@ -3664,11 +2875,7 @@ fn script_lead_range_style(
             if let Some(cmd) = yscm.command(group.opcode) {
                 if cmd.name == "VARINFO" {
                     for w in script.group_windows(pc) {
-                        if cmd
-                            .params
-                            .get(w.kind as usize)
-                            .is_some_and(|p| p.name == "SJISCODE")
-                        {
+                        if cmd.params.get(w.kind as usize).is_some_and(|p| p.name == "SJISCODE") {
                             has_sjis = true;
                         }
                     }
@@ -3718,7 +2925,7 @@ fn lead_range_style_from_numbers<I: IntoIterator<Item = i64>>(nums: I) -> LeadRa
     match (cp932, gbk) {
         (true, false) => LeadRangeStyle::Cp932,
         (false, true) => LeadRangeStyle::Gbk,
-       
+
         _ => LeadRangeStyle::None,
     }
 }
@@ -3726,10 +2933,7 @@ fn lead_range_style_from_numbers<I: IntoIterator<Item = i64>>(nums: I) -> LeadRa
 fn int_immediate(ins: &crate::expr::RawInstr) -> Option<i64> {
     match (ins.op, ins.payload.len()) {
         (0x42, 1) => Some(i64::from(ins.payload[0] as i8)),
-        (0x57, 2) => Some(i64::from(i16::from_le_bytes([
-            ins.payload[0],
-            ins.payload[1],
-        ]))),
+        (0x57, 2) => Some(i64::from(i16::from_le_bytes([ins.payload[0], ins.payload[1]]))),
         (0x49, 4) => Some(i64::from(i32::from_le_bytes([
             ins.payload[0],
             ins.payload[1],
@@ -3788,30 +2992,17 @@ mod tests {
             LeadRangeStyle::None,
             "both ranges at once = the lexer form is ambiguous; patch compat stays off"
         );
-        assert_eq!(
-            lead_range_style_from_numbers([129, 252, 159]),
-            LeadRangeStyle::None
-        );
+        assert_eq!(lead_range_style_from_numbers([129, 252, 159]), LeadRangeStyle::None);
     }
 
     #[test]
     fn int_immediate_decodes_all_integer_widths() {
-        let ins = |op, payload: Vec<u8>| crate::expr::RawInstr {
-            offset: 0,
-            op,
-            payload,
-        };
+        let ins = |op, payload: Vec<u8>| crate::expr::RawInstr { offset: 0, op, payload };
         assert_eq!(int_immediate(&ins(0x42, vec![0x7f])), Some(127));
         assert_eq!(int_immediate(&ins(0x42, vec![0xff])), Some(-1));
         assert_eq!(int_immediate(&ins(0x57, vec![0x81, 0x00])), Some(129));
-        assert_eq!(
-            int_immediate(&ins(0x57, vec![0xc6, 0x00])),
-            Some(198)
-        );
-        assert_eq!(
-            int_immediate(&ins(0x49, vec![0xfc, 0x00, 0x00, 0x00])),
-            Some(252)
-        );
+        assert_eq!(int_immediate(&ins(0x57, vec![0xc6, 0x00])), Some(198));
+        assert_eq!(int_immediate(&ins(0x49, vec![0xfc, 0x00, 0x00, 0x00])), Some(252));
         assert_eq!(int_immediate(&ins(0x4d, vec![0x22])), None);
     }
 }

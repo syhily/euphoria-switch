@@ -7,13 +7,11 @@ pub enum PointerButton {
     Left,
     Middle,
     Right,
-   
+
     Other(u16),
 }
 
 impl PointerButton {
-   
-   
     pub fn from_index(index: i64) -> Option<Self> {
         match index {
             0 => Some(Self::Left),
@@ -104,7 +102,7 @@ pub fn key_button(physical_code: &str) -> Option<String> {
         };
         named.to_string()
     };
-   
+
     yu_rt::input::button_code(&suffix)?;
     Some(format!("KEY_{suffix}"))
 }
@@ -168,8 +166,7 @@ pub fn cursor_visible(settings: &InputSettings, clock: CursorClock) -> bool {
         2 => true,
         _ => {
             if clock.last_keyboard_ms > clock.last_mouse_ms {
-                clock.now_ms.saturating_sub(clock.last_keyboard_ms)
-                    < settings.mouse_time_ms.max(0) as u64
+                clock.now_ms.saturating_sub(clock.last_keyboard_ms) < settings.mouse_time_ms.max(0) as u64
             } else {
                 true
             }
@@ -201,18 +198,9 @@ mod tests {
 
     #[test]
     fn pointer_and_wheel_map_to_engine_buttons() {
-        assert_eq!(
-            PointerButton::from_index(0).unwrap().name(),
-            Some("MOUSE_L")
-        );
-        assert_eq!(
-            PointerButton::from_index(1).unwrap().name(),
-            Some("MOUSE_M")
-        );
-        assert_eq!(
-            PointerButton::from_index(2).unwrap().name(),
-            Some("MOUSE_R")
-        );
+        assert_eq!(PointerButton::from_index(0).unwrap().name(), Some("MOUSE_L"));
+        assert_eq!(PointerButton::from_index(1).unwrap().name(), Some("MOUSE_M"));
+        assert_eq!(PointerButton::from_index(2).unwrap().name(), Some("MOUSE_R"));
         assert_eq!(PointerButton::from_index(3).unwrap().name(), None);
         assert_eq!(wheel_button(120.0), Some("MOUSE_U"));
         assert_eq!(wheel_button(-120.0), Some("MOUSE_D"));
@@ -235,7 +223,10 @@ mod tests {
             last_keyboard_ms: 9_000,
             last_mouse_ms: 5_000,
         };
-        assert!(cursor_visible(&s, clock), "still visible 1s after key input, below TIME");
+        assert!(
+            cursor_visible(&s, clock),
+            "still visible 1s after key input, below TIME"
+        );
         let clock = CursorClock {
             now_ms: 12_000,
             last_keyboard_ms: 9_000,

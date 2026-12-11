@@ -26,10 +26,7 @@ fn main() {
     );
     println!(
         "index bytes={} name-hash {}/{} compressed={}",
-        stats.index_bytes,
-        stats.name_hash_matches,
-        stats.parsed_entries,
-        stats.compressed_entries
+        stats.index_bytes, stats.name_hash_matches, stats.parsed_entries, stats.compressed_entries
     );
 
     let root = LookupKey::new(b"", Codec::Cp932).unwrap();

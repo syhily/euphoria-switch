@@ -5,37 +5,36 @@ use yu_log::{Boundary, Diag};
 use yu_rt::event::{MovieAudioInfo, MovieFrame, MovieGeometry, MovieHost};
 
 pub struct PlmMovieHost {
-   
     plm: Option<Plm>,
-   
+
     media: Option<(u32, u32)>,
-   
+
     frame_interval: f64,
-   
+
     playing: bool,
-   
+
     start_ms: Option<u64>,
-   
+
     ended: bool,
-   
+
     volume: i64,
-   
+
     geometry: MovieGeometry,
-   
+
     rgba: Vec<u8>,
-   
+
     size: (u32, u32),
-   
+
     frame_time: Option<f64>,
-   
+
     has_audio: bool,
-   
+
     audio_rate: u32,
-   
+
     audio_time: f64,
-   
+
     audio_out: Vec<i16>,
-   
+
     audio_packets: u64,
 }
 
@@ -68,41 +67,31 @@ impl PlmMovieHost {
         }
     }
 
-   
     #[must_use]
     pub fn has_audio(&self) -> bool {
         self.has_audio
     }
 
-   
     #[must_use]
     pub fn audio_rate(&self) -> u32 {
         self.audio_rate
     }
 
-   
     #[must_use]
     pub fn audio_packets(&self) -> u64 {
         self.audio_packets
     }
 
-   
     #[must_use]
     pub fn pending_audio_samples(&self) -> usize {
         self.audio_out.len()
     }
 
-   
     #[must_use]
     pub fn media_size(&self) -> Option<(u32, u32)> {
         self.media
     }
 
-   
-   
-   
-   
-   
     fn convert_frame(&mut self, frame: &PlmFrame<'_>) {
         let (w, h) = (frame.width, frame.height);
         if w == 0 || h == 0 {
@@ -116,9 +105,17 @@ impl PlmMovieHost {
         let chroma_h = frame.cr.height;
         for y in 0..h {
             let row = y * w;
-            let cy = if chroma_h == 0 { 0 } else { (y * chroma_h / h).min(chroma_h - 1) };
+            let cy = if chroma_h == 0 {
+                0
+            } else {
+                (y * chroma_h / h).min(chroma_h - 1)
+            };
             for x in 0..w {
-                let cx = if chroma_w == 0 { 0 } else { (x * chroma_w / w).min(chroma_w - 1) };
+                let cx = if chroma_w == 0 {
+                    0
+                } else {
+                    (x * chroma_w / w).min(chroma_w - 1)
+                };
                 let luma = frame.y.data[row + x] as i32;
                 let cb = frame.cb.data[cy * chroma_w + cx] as i32 - 128;
                 let cr = frame.cr.data[cy * chroma_w + cx] as i32 - 128;
@@ -135,7 +132,6 @@ impl PlmMovieHost {
         }
     }
 
-   
     fn current(&self) -> Option<MovieFrame<'_>> {
         let (w, h) = self.size;
         if w == 0 || h == 0 || self.rgba.is_empty() {
@@ -148,19 +144,17 @@ impl PlmMovieHost {
         })
     }
 
-   
     fn advance_to(&mut self, target: f64, budget: u32) {
         let Some(mut plm) = self.plm.take() else {
             return;
         };
-       
+
         let rate = plm.framerate();
         if rate > 0.0 {
             self.frame_interval = 1.0 / rate;
         }
         let mut used = 0u32;
         while used < budget {
-           
             if let Some(time) = self.frame_time {
                 if time + self.frame_interval > target {
                     break;
@@ -182,12 +176,6 @@ impl PlmMovieHost {
         self.plm = Some(plm);
     }
 
-   
-   
-   
-   
-   
-   
     fn pump_audio(&mut self, target: f64) {
         if !self.has_audio || self.audio_rate == 0 {
             return;
@@ -205,7 +193,6 @@ impl PlmMovieHost {
             let frames = samples.interleaved.len() / 2;
             self.audio_out.reserve(samples.interleaved.len());
             for &sample in &samples.interleaved {
-               
                 self.audio_out.push((sample * 32767.0) as i16);
             }
             self.audio_time = samples.time + frames as f64 / rate;
@@ -218,14 +205,9 @@ impl PlmMovieHost {
 
 impl MovieHost for PlmMovieHost {
     fn open(&mut self, _file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
-       
         let mut plm = Plm::new(bytes.to_vec());
         if !plm.has_headers() {
-            return Err(Diag::recoverable(
-                "movie.decode",
-                Boundary::Data,
-            )
-            .with_detail(
+            return Err(Diag::recoverable("movie.decode", Boundary::Data).with_detail(
                 "movie container/bitstream is not parseable (pl_mpeg supports only MPEG-1 program streams)".to_string(),
             ));
         }
@@ -236,7 +218,7 @@ impl MovieHost for PlmMovieHost {
         }
         let rate = plm.framerate();
         self.frame_interval = if rate > 0.0 { 1.0 / rate } else { 1.0 / 30.0 };
-       
+
         let audio_streams = plm.num_audio_streams();
         let audio_rate = if audio_streams > 0 {
             plm.samplerate().max(0) as u32
@@ -264,15 +246,12 @@ impl MovieHost for PlmMovieHost {
             return Ok(());
         }
         self.playing = playing;
-       
-       
+
         if playing {
             if self.start_ms.is_none() {
-               
                 self.start_ms = None;
             }
         } else {
-           
             self.start_ms = None;
         }
         Ok(())
@@ -304,16 +283,11 @@ impl MovieHost for PlmMovieHost {
         self.take_audio_limited(out, usize::MAX)
     }
 
-    fn take_audio_limited(
-        &mut self,
-        out: &mut Vec<i16>,
-        max_frames: usize,
-    ) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(&mut self, out: &mut Vec<i16>, max_frames: usize) -> Option<MovieAudioInfo> {
         if !self.has_audio || self.audio_rate == 0 {
             return None;
         }
-       
-       
+
         let channels = 2usize;
         let frames = self.audio_out.len() / channels;
         let take = max_frames.min(frames);
@@ -350,7 +324,6 @@ impl MovieHost for PlmMovieHost {
 }
 
 impl PlmMovieHost {
-   
     #[must_use]
     pub fn frame_shared(&self) -> Option<(u32, u32, Rc<Vec<u8>>)> {
         let frame = self.current()?;
@@ -368,7 +341,6 @@ mod tests {
         std::fs::read(&path).ok()
     }
 
-   
     #[test]
     fn decodes_official_sample() {
         let Some(bytes) = sample() else {
@@ -383,35 +355,32 @@ mod tests {
         assert!(host.frame(0).is_none(), "no frame before playback");
 
         host.set_playing(true).expect("play");
-       
+
         let frame = host.frame(500).expect("frame at 0.5s");
         assert_eq!((frame.width, frame.height), (800, 600));
         assert_eq!(frame.rgba.len(), 800 * 600 * 4);
         assert!(frame.rgba.chunks_exact(4).all(|p| p[3] == 255), "alpha is always 255");
-       
-        let distinct: std::collections::BTreeSet<[u8; 4]> = frame
-            .rgba
-            .chunks_exact(4)
-            .map(|p| [p[0], p[1], p[2], p[3]])
-            .collect();
+
+        let distinct: std::collections::BTreeSet<[u8; 4]> =
+            frame.rgba.chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]).collect();
         assert!(distinct.len() > 64, "too few distinct colors: {}", distinct.len());
 
-       
         host.set_playing(false).expect("pause");
         let paused = host.frame(10_000).expect("paused frame");
         assert_eq!(paused.rgba.len(), 800 * 600 * 4);
         assert!(!host.is_playing());
 
-       
         host.set_playing(true).expect("resume");
         let _ = host.frame(20_000);
-        assert!(host.is_playing() || host.ended, "after 2s it should be ended or still playing");
+        assert!(
+            host.is_playing() || host.ended,
+            "after 2s it should be ended or still playing"
+        );
 
         host.close();
         assert!(host.frame(30_000).is_none(), "no frames after close");
     }
 
-   
     #[test]
     fn rejects_non_mpeg1() {
         let mut host = PlmMovieHost::new();
@@ -421,10 +390,6 @@ mod tests {
         assert_eq!(err.code, "movie.decode");
     }
 
-   
-   
-   
-   
     #[test]
     fn decodes_mp2_audio_track() {
         let Some(path) = std::env::var_os("YURIS_SAMPLE_MOVIE_MP2") else {
@@ -444,7 +409,6 @@ mod tests {
         let mut frames = 0usize;
         let mut nonzero = false;
         for tick in 0..90u64 {
-           
             let _ = host.frame(tick * 16);
             let mut pcm = Vec::new();
             if host.take_audio(&mut pcm).is_some() {

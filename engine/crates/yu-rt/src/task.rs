@@ -12,10 +12,9 @@ pub struct TaskView {
     pub id: TaskId,
     pub script_id: u32,
     pub pc: u32,
-   
+
     pub enabled: bool,
-   
-   
+
     pub active: bool,
     pub priority: i64,
     pub finished: bool,
@@ -24,71 +23,49 @@ pub struct TaskView {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepOutcome {
-   
     Continue,
-   
+
     Yield,
-   
-   
-   
+
     TextYield,
-   
+
     Finish,
-   
-   
-   
-   
-   
-   
-    ExitProgram {
-       
-        restart: bool,
-    },
+
+    ExitProgram { restart: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProgramExit {
-   
-   
     pub restart: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
-   
     RequestExtraFrame,
-   
+
     SpawnTask(TaskSeed),
-   
+
     SetEnabled(TaskId, bool),
-   
+
     SetActive(TaskId, bool),
-   
-   
+
     FinishTask(TaskId),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskSeed {
-   
     pub id: TaskId,
-   
+
     pub script_id: u32,
-   
+
     pub pc: u32,
-   
+
     pub enabled: bool,
-   
-   
-   
-   
-   
-   
-   
+
     pub active: bool,
-   
+
     pub priority: i64,
-   
+
     pub main: bool,
 }
 
@@ -99,12 +76,9 @@ impl TaskSeed {
             script_id,
             pc,
             enabled: true,
-           
-           
+
             active: true,
-           
-           
-           
+
             priority: 100,
             main: true,
         }
@@ -119,26 +93,25 @@ pub struct TaskNode {
     pub main: bool,
     pub script_id: u32,
     pub pc: u32,
-   
+
     pub wait_frames: u32,
-   
+
     pub deadline_ms: Option<u32>,
-   
+
     pub enabled: bool,
-   
+
     pub active: bool,
-   
+
     pub priority: i64,
-   
+
     pub finished: bool,
-   
-   
+
     pub text_rest: bool,
-   
+
     pub last_frame: u64,
-   
+
     pub seq: u64,
-   
+
     pub steps: u64,
 }
 
@@ -162,10 +135,6 @@ impl TaskNode {
         }
     }
 
-   
-   
-   
-   
     fn reconfigure(&mut self, seed: TaskSeed) {
         self.script_id = seed.script_id;
         self.pc = seed.pc;
@@ -181,100 +150,61 @@ impl TaskNode {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChainReport {
-   
     pub logical_frames: u32,
     pub tasks_stepped: u64,
     pub commands_pumped: u64,
-   
+
     pub budget_breaks: u64,
-   
+
     pub errors: Vec<String>,
     pub main_finished: bool,
-   
+
     pub program_exit: Option<ProgramExit>,
 }
 
 pub trait TaskExecutor {
-   
     fn begin_logical_frame(&mut self, _frame: u64) {}
-   
-   
+
     fn end_logical_frame(&mut self, _frame: u64) {}
-   
+
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String>;
-   
-   
+
     fn sync_task_view(&mut self, _view: Vec<TaskView>) {}
-   
+
     fn drain_effects(&mut self) -> Vec<Effect> {
         Vec::new()
     }
-   
-   
-   
+
     fn task_removed(&mut self, _id: &str) {}
-   
-   
-   
-   
-   
-   
-   
+
     fn text_advance_requested(&self) -> bool {
         false
     }
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     fn text_auto_mode(&self) -> bool {
         false
     }
-   
-   
-   
+
     fn consume_text_clear_request(&mut self) {}
-   
-   
-   
-   
-   
-   
+
     fn text_reveal_complete(&self) -> bool {
         false
     }
-   
+
     fn dialog_pending(&self, _task: &str) -> bool {
         false
     }
 }
 
 pub struct Scheduler {
-   
-   
     nodes: Vec<TaskNode>,
     frame: u64,
     next_seq: u64,
-   
+
     extra_frame: bool,
-   
+
     pump_cap: Option<usize>,
-   
-   
-   
-   
-   
-   
+
     frame_budget_ms: Option<u64>,
 }
 
@@ -296,11 +226,6 @@ impl Scheduler {
         }
     }
 
-   
-   
-   
-   
-   
     #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.nodes
@@ -309,24 +234,20 @@ impl Scheduler {
             .count()
     }
 
-   
     pub fn with_pump_cap(mut self, cap: Option<usize>) -> Self {
         self.pump_cap = cap;
         self
     }
 
-   
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.pump_cap = cap;
     }
 
-   
     pub fn with_frame_budget_ms(mut self, budget: Option<u64>) -> Self {
         self.frame_budget_ms = budget;
         self
     }
 
-   
     pub fn set_frame_budget_ms(&mut self, budget: Option<u64>) {
         self.frame_budget_ms = budget;
     }
@@ -337,8 +258,6 @@ impl Scheduler {
         insert_sorted(&mut self.nodes, TaskNode::from_seed(seed, seq))
     }
 
-   
-   
     pub fn upsert(&mut self, seed: TaskSeed) -> usize {
         if let Some(i) = self.nodes.iter().position(|n| n.id == seed.id) {
             let mut node = self.nodes.remove(i);
@@ -349,7 +268,6 @@ impl Scheduler {
         }
     }
 
-   
     pub fn finish_by_id(&mut self, id: &str) -> bool {
         match self.nodes.iter().position(|n| n.id == id) {
             Some(i) => {
@@ -370,7 +288,6 @@ impl Scheduler {
         }
     }
 
-   
     pub fn nodes(&self) -> &[TaskNode] {
         &self.nodes
     }
@@ -379,13 +296,10 @@ impl Scheduler {
         self.nodes.get(i)
     }
 
-   
     pub fn node_mut(&mut self, id: &str) -> Option<&mut TaskNode> {
         self.nodes.iter_mut().find(|n| n.id == id)
     }
 
-   
-   
     pub fn find_by_id(&self, id: &str) -> Option<&TaskNode> {
         self.nodes.iter().find(|n| n.id == id && !n.finished)
     }
@@ -398,30 +312,24 @@ impl Scheduler {
         self.frame
     }
 
-   
-   
-   
     pub fn text_waiting(&self) -> bool {
         self.nodes.iter().any(|n| n.text_rest)
     }
 
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
         let mut report = ChainReport::default();
-       
-       
-        let deadline = self.frame_budget_ms.map(|ms| {
-            std::time::Instant::now() + std::time::Duration::from_millis(ms)
-        });
+
+        let deadline = self
+            .frame_budget_ms
+            .map(|ms| std::time::Instant::now() + std::time::Duration::from_millis(ms));
         loop {
-           
             self.extra_frame = false;
             self.frame = self.frame.wrapping_add(1);
             exec.begin_logical_frame(self.frame);
             self.step_frame(exec, now_ms, &mut report, deadline);
             exec.end_logical_frame(self.frame);
             report.logical_frames += 1;
-           
-           
+
             if report.program_exit.is_some() {
                 break;
             }
@@ -429,12 +337,11 @@ impl Scheduler {
                 break;
             }
         }
-       
+
         if let Some(m) = self.nodes.iter().find(|n| n.main) {
             report.main_finished |= m.finished;
         }
         if report.program_exit.is_some() {
-           
             report.main_finished = true;
             for n in &mut self.nodes {
                 n.finished = true;
@@ -453,8 +360,7 @@ impl Scheduler {
     ) {
         let stamp = self.frame;
         let mut nodes = std::mem::take(&mut self.nodes);
-       
-       
+
         let end = nodes.len();
         let mut ctx = PumpCtx {
             cap: self.pump_cap,
@@ -467,8 +373,6 @@ impl Scheduler {
         };
         let mut visited = 0usize;
         while visited < end {
-           
-           
             let Some(i) = nodes.iter().position(|n| n.last_frame != stamp) else {
                 break;
             };
@@ -477,37 +381,20 @@ impl Scheduler {
             if !nodes[i].enabled || !nodes[i].active || nodes[i].finished {
                 continue;
             }
-           
-           
-           
-           
-           
-           
-           
+
             if nodes[i].text_rest {
-               
-               
-               
-               
                 if exec.text_auto_mode() && !exec.text_reveal_complete() {
                     continue;
                 }
                 nodes[i].text_rest = false;
-               
-               
-               
-               
-               
-               
-               
+
                 exec.consume_text_clear_request();
             }
-           
-           
+
             if exec.dialog_pending(&nodes[i].id) {
                 continue;
             }
-           
+
             if nodes[i].wait_frames > 0 {
                 nodes[i].wait_frames -= 1;
             }
@@ -533,8 +420,6 @@ impl Scheduler {
         let extra = ctx.extra;
         let mut pending = std::mem::take(&mut ctx.pending);
         if ctx.program_exit.is_some() {
-           
-           
             for n in pending.iter_mut() {
                 n.finished = true;
             }
@@ -580,15 +465,14 @@ fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
 
 struct PumpCtx {
     cap: Option<usize>,
-   
+
     deadline: Option<std::time::Instant>,
     extra: bool,
     pending: Vec<TaskNode>,
     next_seq: u64,
-   
+
     program_exit: Option<ProgramExit>,
-   
-   
+
     view_dirty: bool,
 }
 
@@ -602,11 +486,9 @@ fn pump_node(
     let cap = ctx.cap;
     let mut pumped = 0usize;
     let mut finished = false;
-   
-   
+
     let mut cur_index: Option<usize> = None;
-   
-   
+
     if ctx.view_dirty {
         exec.sync_task_view(view_of(nodes, &ctx.pending));
         ctx.view_dirty = false;
@@ -617,9 +499,7 @@ fn pump_node(
                 break;
             }
         }
-       
-       
-       
+
         if pumped % 4096 == 0 {
             if let Some(deadline) = ctx.deadline {
                 if std::time::Instant::now() >= deadline {
@@ -628,7 +508,7 @@ fn pump_node(
                 }
             }
         }
-       
+
         let cur = match cur_index {
             Some(index) if nodes.get(index).is_some_and(|node| node.seq == seq) => index,
             _ => {
@@ -657,15 +537,12 @@ fn pump_node(
                     chain_changed = true;
                 }
                 Effect::SetEnabled(id, on) => {
-                   
-                   
                     if let Some(n) = nodes.iter_mut().find(|n| n.id == id) {
                         n.enabled = on;
                     } else if let Some(n) = ctx.pending.iter_mut().find(|n| n.id == id) {
                         n.enabled = on;
                     }
-                   
-                   
+
                     chain_changed = true;
                 }
                 Effect::SetActive(id, on) => {
@@ -677,9 +554,6 @@ fn pump_node(
                     chain_changed = true;
                 }
                 Effect::FinishTask(id) => {
-                   
-                   
-                   
                     if let Some(pos) = nodes.iter().position(|n| n.id == id && !n.finished) {
                         let removed = nodes.remove(pos);
                         exec.task_removed(&id);
@@ -696,16 +570,14 @@ fn pump_node(
         }
         if chain_changed {
             cur_index = None;
-           
-           
+
             exec.sync_task_view(view_of(nodes, &ctx.pending));
             ctx.view_dirty = false;
         }
         if finished {
             break;
         }
-       
-       
+
         let node_now = |nodes: &[TaskNode]| {
             if chain_changed {
                 nodes.iter().position(|n| n.seq == seq)
@@ -715,8 +587,6 @@ fn pump_node(
         };
         match out {
             Ok(StepOutcome::Continue) => {
-               
-               
                 if chain_changed && nodes.iter().position(|n| n.seq == seq).is_none() {
                     break;
                 }
@@ -740,8 +610,7 @@ fn pump_node(
                 pumped += 1;
                 nodes[cur].finished = true;
                 nodes[cur].steps += 1;
-               
-               
+
                 ctx.view_dirty = true;
                 break;
             }
@@ -749,9 +618,7 @@ fn pump_node(
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
-               
-               
-               
+
                 pumped += 1;
                 nodes[cur].finished = true;
                 nodes[cur].steps += 1;
@@ -763,16 +630,14 @@ fn pump_node(
                 let Some(cur) = node_now(nodes) else {
                     break;
                 };
-               
+
                 let (id, script_id, pc, main) = (
                     nodes[cur].id.clone(),
                     nodes[cur].script_id,
                     nodes[cur].pc,
                     nodes[cur].main,
                 );
-                report
-                    .errors
-                    .push(format!("task {id} s{script_id} pc{pc}: {e}"));
+                report.errors.push(format!("task {id} s{script_id} pc{pc}: {e}"));
                 if main {
                     report.main_finished = true;
                 }
@@ -792,10 +657,7 @@ fn pump_node(
 }
 
 pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
-    nodes
-        .iter()
-        .map(|n| (n.id.as_str(), (n.script_id, n.pc)))
-        .collect()
+    nodes.iter().map(|n| (n.id.as_str(), (n.script_id, n.pc))).collect()
 }
 
 pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_log::Diag {
@@ -816,11 +678,11 @@ mod tests {
         effects_on_first: HashMap<String, Vec<Effect>>,
         first_seen: HashMap<String, usize>,
         calls: Vec<String>,
-       
+
         view: Vec<TaskView>,
-       
+
         unfinished_at_call: Vec<(String, Vec<String>)>,
-       
+
         fail_once: HashMap<String, String>,
     }
 
@@ -856,14 +718,8 @@ mod tests {
     impl TaskExecutor for MockExec {
         fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String> {
             self.calls.push(task.id.clone());
-            let unfinished = self
-                .view
-                .iter()
-                .filter(|v| !v.finished)
-                .map(|v| v.id.clone())
-                .collect();
-            self.unfinished_at_call
-                .push((task.id.clone(), unfinished));
+            let unfinished = self.view.iter().filter(|v| !v.finished).map(|v| v.id.clone()).collect();
+            self.unfinished_at_call.push((task.id.clone(), unfinished));
             task.pc += 1;
             if let Some(msg) = self.fail_once.remove(&task.id) {
                 return Err(msg);
@@ -905,10 +761,7 @@ mod tests {
     }
 
     fn seed_z(id: &str, priority: i64) -> TaskSeed {
-        TaskSeed {
-            priority,
-            ..seed(id)
-        }
+        TaskSeed { priority, ..seed(id) }
     }
 
     #[test]
@@ -941,10 +794,7 @@ mod tests {
         s.spawn(seed("a"));
         let mut exec = MockExec::new()
             .script("a", vec![StepOutcome::Yield])
-            .effects(
-                "a",
-                vec![Effect::RequestExtraFrame, Effect::SpawnTask(seed("b"))],
-            );
+            .effects("a", vec![Effect::RequestExtraFrame, Effect::SpawnTask(seed("b"))]);
         let r = s.tick_frame(&mut exec, 0);
         assert_eq!(r.logical_frames, 2);
         assert_eq!(exec.count("b"), 1);
@@ -991,14 +841,17 @@ mod tests {
 
     #[test]
     fn taskend_of_self_stops_the_current_pump() {
-       
         let mut s = Scheduler::new();
         s.spawn(seed("a"));
         let mut exec = MockExec::new()
             .script("a", vec![StepOutcome::Continue, StepOutcome::Continue])
             .effects("a", vec![Effect::FinishTask("a".to_string())]);
         s.tick_frame(&mut exec, 0);
-        assert_eq!(exec.count("a"), 1, "after TASKEND pumping stops immediately; the next command does not run");
+        assert_eq!(
+            exec.count("a"),
+            1,
+            "after TASKEND pumping stops immediately; the next command does not run"
+        );
     }
 
     #[test]
@@ -1037,8 +890,6 @@ mod tests {
 
     #[test]
     fn higher_priority_runs_first_and_equal_priority_keeps_creation_order() {
-       
-       
         let mut s = Scheduler::new();
         s.spawn(seed_z("low", 1));
         s.spawn(seed_z("high", 300));
@@ -1057,7 +908,6 @@ mod tests {
 
     #[test]
     fn main_task_defaults_to_priority_100_and_id_system() {
-       
         let seed = TaskSeed::main(0, 0);
         assert_eq!(seed.id, "SYSTEM");
         assert_eq!(seed.priority, 100);
@@ -1074,8 +924,6 @@ mod tests {
         assert_eq!(r.commands_pumped, 5001);
     }
 
-   
-   
     #[test]
     fn pump_stops_at_frame_budget_and_records_break() {
         let mut s = Scheduler::new().with_frame_budget_ms(Some(0));
@@ -1084,12 +932,15 @@ mod tests {
         v.push(StepOutcome::Yield);
         let mut exec = MockExec::new().script("a", v.clone());
         let r = s.tick_frame(&mut exec, 0);
-        assert_eq!(r.commands_pumped, 0, "a 0ms budget must break out before the first command");
+        assert_eq!(
+            r.commands_pumped, 0,
+            "a 0ms budget must break out before the first command"
+        );
         assert!(r.budget_breaks >= 1, "budget break-outs must be counted");
-       
+
         assert_eq!(s.find_by_id("a").unwrap().pc, 0);
         assert_eq!(s.live_tasks(), 1);
-       
+
         let mut s2 = Scheduler::new();
         s2.spawn(seed("a"));
         let mut exec2 = MockExec::new().script("a", v.clone());
@@ -1098,8 +949,6 @@ mod tests {
         assert_eq!(r2.budget_breaks, 0);
     }
 
-   
-   
     #[test]
     fn natural_finish_is_visible_to_next_task_in_same_frame() {
         let mut s = Scheduler::new();
@@ -1120,7 +969,6 @@ mod tests {
         );
     }
 
-   
     #[test]
     fn error_finish_is_visible_to_next_task_in_same_frame() {
         let mut s = Scheduler::new();

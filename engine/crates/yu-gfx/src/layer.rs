@@ -18,7 +18,6 @@ impl LayerId {
         String::from_utf8_lossy(&self.0)
     }
 
-   
     pub fn display(&self) -> String {
         let mut s = String::new();
         for &b in &self.0 {
@@ -64,14 +63,6 @@ impl EngineValue {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn as_px(&self) -> Option<i64> {
         match self {
             Self::Int(i) => Some(*i),
@@ -104,32 +95,16 @@ pub struct RectI {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextureRef {
-   
     Asset(Vec<u8>),
-   
-   
-   
-   
-   
-   
-   
+
     SolidBlack1x1,
-   
+
     Offscreen(LayerId),
-   
+
     Snapshot(CopyId),
-   
-   
-   
-   
-   
-    Movie {
-       
-        asset: Vec<u8>,
-       
-        frame: u32,
-    },
-   
+
+    Movie { asset: Vec<u8>, frame: u32 },
+
     None,
 }
 
@@ -137,27 +112,24 @@ pub use yu_rt::event::MovieInfo;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieOverlay {
-   
     pub asset: Vec<u8>,
-   
+
     pub rect: RectI,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleOverlay {
-   
     pub asset: Vec<u8>,
-   
+
     pub rect: RectI,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieState {
-   
     pub asset: Vec<u8>,
-   
+
     pub info: MovieInfo,
-   
+
     pub frame: u32,
 }
 
@@ -170,27 +142,23 @@ pub enum ImageFormat {
     Bmp,
     Jpg,
     Gif,
-   
+
     Psb,
-   
-   
-   
-   
+
     Webp,
-   
+
     Ydg,
-   
+
     Jxl,
-   
+
     Qoi,
-   
+
     Avif,
-   
+
     Other(u8),
 }
 
 impl ImageFormat {
-   
     pub fn from_code(code: u8) -> Self {
         match code {
             1 => Self::Png,
@@ -202,12 +170,6 @@ impl ImageFormat {
         }
     }
 
-   
-   
-   
-   
-   
-   
     pub fn from_code_v500(code: u8) -> Self {
         match code {
             1 => Self::Bmp,
@@ -375,7 +337,6 @@ impl BlendMode {
         }
     }
 
-   
     pub const fn manual_name(self) -> &'static str {
         match self {
             Self::Normal => "通常",
@@ -400,18 +361,6 @@ impl BlendMode {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub const fn engine_effective(self) -> Self {
         match self {
             Self::Divide
@@ -429,12 +378,6 @@ impl BlendMode {
         }
     }
 
-   
-   
-   
-   
-   
-   
     pub fn fixed_state(self) -> Option<FixedPipelineState> {
         use BlendFactor as B;
         use BlendOp as O;
@@ -457,7 +400,7 @@ impl BlendMode {
                         color_op: P::SelectArg1,
                         color_arg1: Some(A::Texture),
                         color_arg2: None,
-                       
+
                         alpha_op: P::Disable,
                         alpha_arg1: None,
                         alpha_arg2: None,
@@ -612,19 +555,13 @@ impl BlendMode {
         })
     }
 
-   
     pub const fn confidence(self) -> BlendConfidence {
         match self {
             Self::Normal => BlendConfidence::Likely,
             Self::Add | Self::Subtract => BlendConfidence::Confirmed,
-           
-           
-            Self::Multiply | Self::Screen | Self::Lighten | Self::Darken | Self::Exclusion => {
-                BlendConfidence::Likely
-            }
-           
-           
-           
+
+            Self::Multiply | Self::Screen | Self::Lighten | Self::Darken | Self::Exclusion => BlendConfidence::Likely,
+
             Self::Divide
             | Self::Difference
             | Self::Overlay
@@ -639,35 +576,22 @@ impl BlendMode {
         }
     }
 
-   
-   
-   
-   
-   
-   
     #[allow(clippy::unused_self)]
     pub const fn needs_shader(self) -> bool {
-       
         false
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlendConfidence {
-   
     Confirmed,
-   
+
     Likely,
-   
+
     Unverified,
-   
+
     Unimplemented,
-   
-   
-   
-   
-   
-   
+
     Unsupported,
 }
 
@@ -796,9 +720,8 @@ impl StageState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextureFactorRule {
-   
     AlphaGray,
-   
+
     OpaqueWhite,
 }
 
@@ -813,44 +736,30 @@ pub struct FixedPipelineState {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Affine {
-   
     pub bx: f64,
     pub by: f64,
-   
-   
-   
-   
+
     pub cx: f64,
     pub cy: f64,
-   
-   
-   
-   
-   
+
     pub rx: f64,
     pub ry: f64,
     pub rz: f64,
-   
-   
-   
-   
+
     pub ex: f64,
     pub ey: f64,
     pub ez: f64,
-   
+
     pub sd: i32,
-   
+
     pub md: i32,
-   
+
     pub qu: i8,
-   
+
     pub flags: i16,
 }
 
 impl Affine {
-   
-   
-   
     pub const fn engine_default() -> Self {
         Self {
             bx: 10000.0,
@@ -870,17 +779,10 @@ impl Affine {
         }
     }
 
-   
     pub fn is_default(&self) -> bool {
         *self == Self::engine_default()
     }
 
-   
-   
-   
-   
-   
-   
     pub fn has_unimplemented_effect_fields(&self) -> bool {
         self.rz != 0.0
             || self.ex != 0.0
@@ -899,33 +801,23 @@ impl Default for Affine {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Transform {
-   
-   
-   
-   
-   
-   
-   
     pub x: f64,
-   
+
     pub y: f64,
-   
+
     pub affine: Affine,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transition {
-   
     pub t: i16,
-   
+
     pub ta: i16,
-   
+
     pub tid: Option<LayerId>,
-   
+
     pub tid_raw: Option<Vec<u8>>,
-   
-   
-   
+
     pub tid_no: Option<i64>,
 }
 
@@ -942,10 +834,6 @@ impl Default for Transition {
 }
 
 impl Transition {
-   
-   
-   
-   
     pub fn fade_value(&self) -> Option<f64> {
         if self.ta < 1 {
             return None;
@@ -955,11 +843,6 @@ impl Transition {
         Some(f64::from(self.t) / denom * (1.0 / 256.0))
     }
 
-   
-   
-   
-   
-   
     pub fn is_complete(&self) -> bool {
         self.t >= 256
     }
@@ -976,20 +859,14 @@ pub fn shader_alpha(a: i16) -> f64 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part {
     pub texture: TextureRef,
-   
+
     pub raw: Vec<i32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LayerKind {
-    Image {
-       
-        size: Option<SizeU32>,
-    },
-    Group {
-       
-        size: Option<SizeU32>,
-    },
+    Image { size: Option<SizeU32> },
+    Group { size: Option<SizeU32> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1000,98 +877,45 @@ pub enum LayerStatus {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
-   
     pub id: LayerId,
-   
+
     pub seq: u64,
-   
+
     pub z: i64,
-   
+
     pub alpha: i16,
-   
+
     pub blend: BlendMode,
-   
+
     pub visible: bool,
     pub kind: LayerKind,
     pub texture: TextureRef,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub display_rect: Option<CopyId>,
-   
-   
-   
-   
-   
-   
-   
+
     pub fill: Option<[u8; 4]>,
-   
+
     pub parts: Vec<Part>,
     pub transform: Transform,
-   
+
     pub mask: Option<LayerId>,
-   
+
     pub transition: Option<Transition>,
-   
+
     pub clip: Option<RectI>,
-   
-   
-   
-   
-   
-   
+
     pub tex: i64,
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     pub alpha_aware: bool,
-   
-   
-   
-   
+
     pub movie: Option<MovieState>,
-   
+
     pub status: LayerStatus,
-   
+
     pub(crate) texture_status: LayerStatus,
-   
+
     pub(crate) param_status: LayerStatus,
-   
-   
-   
-   
+
     pub extra: BTreeMap<std::rc::Rc<str>, EngineValue>,
 }
 
@@ -1114,22 +938,10 @@ impl Layer {
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
     pub fn affine_scale(&self) -> (f64, f64) {
-        (
-            self.transform.affine.bx / 10000.0,
-            self.transform.affine.by / 10000.0,
-        )
+        (self.transform.affine.bx / 10000.0, self.transform.affine.by / 10000.0)
     }
 
-   
-   
     pub(crate) fn refresh_status(&mut self) {
         self.status = match self.texture_status {
             LayerStatus::Executable => self.param_status,
@@ -1142,7 +954,6 @@ impl Layer {
         self.refresh_status();
     }
 
-   
     pub(crate) fn reset_status(&mut self) {
         self.texture_status = LayerStatus::Executable;
         self.param_status = LayerStatus::Executable;

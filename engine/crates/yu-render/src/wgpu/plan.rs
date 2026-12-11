@@ -2,21 +2,19 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::core::{
+    RenderPhases, RenderReport, Surface, TextComposer, Texture, TextureStore, SOLID_BLACK_PX, SOLID_EMPTY,
+};
 use yu_gfx::{
-    Clear, CompositorFrame, CopyId, CopyOp, CopySource, ImageAction, ImageOp, ImageTargetBase,
-    Layer, LayerId, Op, OpStatus, Pass, PassTarget, ScreenSnapshot, TextureRef,
+    Clear, CompositorFrame, CopyId, CopyOp, CopySource, ImageAction, ImageOp, ImageTargetBase, Layer, LayerId, Op,
+    OpStatus, Pass, PassTarget, ScreenSnapshot, TextureRef,
 };
 use yu_log::Diag;
-use crate::core::{
-    RenderPhases, RenderReport, Surface, TextComposer, Texture, TextureStore, SOLID_BLACK_PX,
-    SOLID_EMPTY,
-};
 
 use crate::wgpu::device::{code, GpuContext};
 use crate::wgpu::passes::{
-    clear_color, group_surface_size, hash_rgba, live_snapshots, merge_text_stats, note_text_diag,
-    push_quad, Accum, AuxPipeline, BlitCmd, FramePlan, PaintCmd, PlannedPass, PlannedTarget,
-    Planner, SurfaceWrites,
+    clear_color, group_surface_size, hash_rgba, live_snapshots, merge_text_stats, note_text_diag, push_quad, Accum,
+    AuxPipeline, BlitCmd, FramePlan, PaintCmd, PlannedPass, PlannedTarget, Planner, SurfaceWrites,
 };
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::{Content, Contents, LayerSurfaces, TexRef};
@@ -59,7 +57,6 @@ impl MergePatches {
                 match op {
                     Op::Copy(copy) => {
                         let CopySource::Layer(source) = &copy.source else {
-                           
                             return Self::default();
                         };
                         blocked.insert(source.clone());
@@ -70,8 +67,7 @@ impl MergePatches {
                         if image.action == ImageAction::Merge && target != &image.source {
                             *counts.entry(target.clone()).or_default() += 1;
                         }
-                       
-                       
+
                         if &image.source != target {
                             blocked.insert(image.source.clone());
                         } else if !matches!(image.action, ImageAction::RectPaint3) {
@@ -145,9 +141,6 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
                     reads.layers.insert(mask.mask.clone());
                 }
                 Op::Copy(copy) => {
-                   
-                   
-                   
                     if let CopySource::Layer(id) = &copy.source {
                         reads.layers.insert(id.clone());
                     }
@@ -176,7 +169,7 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
     for id in frame.text_revisions.keys() {
         reads.layers.insert(id.clone());
     }
-   
+
     for (id, layer) in layers {
         if reads.layers.contains(*id) {
             if let TextureRef::Snapshot(snapshot) = &layer.texture {
@@ -189,19 +182,13 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
 
 fn image_full_overwrite(image: &ImageOp) -> bool {
     if matches!(&image.action, ImageAction::Other("transition")) {
-       
         return image.source2.is_some() && image.x.is_none() && image.y.is_none();
     }
-   
+
     if matches!(&image.action, ImageAction::Other("transition2")) {
         return false;
     }
-    if image.region_from_fixed
-        || image.x.is_some()
-        || image.y.is_some()
-        || image.x2.is_some()
-        || image.y2.is_some()
-    {
+    if image.region_from_fixed || image.x.is_some() || image.y.is_some() || image.x2.is_some() || image.y2.is_some() {
         return false;
     }
     matches!(image.action, ImageAction::RectPaint | ImageAction::RectPaint3)
@@ -223,7 +210,7 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
             }
             match op {
                 Op::Image(image) => flat.push(Some(image)),
-               
+
                 _ => flat.push(None),
             }
         }
@@ -240,7 +227,7 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
         if target != image_target(next) {
             continue;
         }
-       
+
         if matches!(&next.action, ImageAction::Other("transition"))
             && (next.source == *target || next.source2.as_ref() == Some(target))
         {
@@ -273,17 +260,10 @@ pub(crate) fn plan(
     surfaces.begin_frame(frame.frame);
     let materialized = targets.materialized_ids();
     targets.prune_snapshots(&live_snapshots(frame, &materialized), pipelines);
-   
-   
-   
-   
-    let plan_layers: &[Arc<Layer>] = frame
-        .active_layers
-        .as_deref()
-        .unwrap_or(frame.layers.as_slice());
-   
-    let live_ids: rustc_hash::FxHashSet<&LayerId> =
-        frame.layers.iter().map(|layer| &layer.id).collect();
+
+    let plan_layers: &[Arc<Layer>] = frame.active_layers.as_deref().unwrap_or(frame.layers.as_slice());
+
+    let live_ids: rustc_hash::FxHashSet<&LayerId> = frame.layers.iter().map(|layer| &layer.id).collect();
     {
         targets.prune_composites(&live_ids, pipelines);
         let mut live_offscreen: BTreeSet<LayerId> = frame
@@ -320,15 +300,7 @@ pub(crate) fn plan(
     let mut transition_bind_groups: Vec<wgpu::BindGroup> = Vec::new();
     let mut transition_buffers: Vec<wgpu::Buffer> = Vec::new();
 
-   
-   
-   
-   
-   
-   
     for layer in plan_layers {
-       
-       
         let token = base_token_of(frame, targets, &layer.id, Some(layer), None);
         if surfaces.sync_base(&layer.id, token) {
             contents.remove(&layer.id);
@@ -343,16 +315,6 @@ pub(crate) fn plan(
         }
     }
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     let mut first_read: BTreeMap<LayerId, u64> = BTreeMap::new();
     {
         let mut chain_seqs: BTreeMap<LayerId, Vec<u64>> = BTreeMap::new();
@@ -368,13 +330,8 @@ pub(crate) fn plan(
                     Op::Image(image) => {
                         let dest = image.target.as_ref().unwrap_or(&image.source);
                         chain_seqs.entry(dest.clone()).or_default().push(image.seq);
-                       
-                       
-                       
-                        if surfaces
-                            .last_applied_seq(dest)
-                            .is_some_and(|last| image.seq <= last)
-                        {
+
+                        if surfaces.last_applied_seq(dest).is_some_and(|last| image.seq <= last) {
                             continue;
                         }
                         if &image.source != dest {
@@ -402,8 +359,7 @@ pub(crate) fn plan(
             if applied == 0 {
                 continue;
             }
-           
-           
+
             if let Some(&prefix) = frame.image_prefixes.get(&layer) {
                 if seqs.first().is_some_and(|&seq| seq > prefix) {
                     if let Some((len, content)) = surfaces.prepare_image_suffix(&layer, prefix) {
@@ -429,35 +385,15 @@ pub(crate) fn plan(
     }
     let force_materialize: BTreeSet<LayerId> = first_read
         .into_iter()
-        .filter(|(id, seq)| {
-            surfaces
-                .last_applied_seq(id)
-                .is_some_and(|last| last >= *seq)
-        })
+        .filter(|(id, seq)| surfaces.last_applied_seq(id).is_some_and(|last| last >= *seq))
         .map(|(id, _)| id)
         .collect();
 
-   
-   
-   
-   
-   
-   
-   
-   
-   
-    let layer_index: HashMap<&LayerId, &Layer> =
-        plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
+    let layer_index: HashMap<&LayerId, &Layer> = plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
 
-   
-   
-   
-   
-   
     let reads = if targets.defer_enabled() {
         plan_reads(frame, &layer_index)
     } else {
-       
         PlanReads::default()
     };
     if targets.defer_enabled() {
@@ -483,16 +419,13 @@ pub(crate) fn plan(
                 textures: &mut textures_map,
                 keepalive: &mut keepalive,
             };
-            let tex = materialize_snapshot_copy(ctx, pipelines, surfaces, &mut writes, &snapshot)
-                .map_err(|detail| {
-                    Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
-                        "deferred snapshot {} failed to materialize: {detail}",
-                        id.0
-                    ))
+            let tex =
+                materialize_snapshot_copy(ctx, pipelines, surfaces, &mut writes, &snapshot).map_err(|detail| {
+                    Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+                        .with_detail(format!("deferred snapshot {} failed to materialize: {detail}", id.0))
                 })?;
             let content = snapshot_content(id, tex.clone());
-           
-           
+
             let dest_uses_snapshot = layer_index
                 .get(&snapshot.dest)
                 .is_some_and(|layer| matches!(&layer.texture, TextureRef::Snapshot(sid) if *sid == id));
@@ -503,13 +436,12 @@ pub(crate) fn plan(
             }
         }
     }
-   
+
     let dead_writes = dead_full_writes(frame);
-   
+
     let mut snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>> = BTreeMap::new();
     let mut merge_patches = MergePatches::for_frame(frame);
 
-   
     let mark_ops = started.elapsed();
     for pass in &frame.passes {
         let PassTarget::Texture(pass_target) = &pass.target else {
@@ -632,7 +564,6 @@ pub(crate) fn plan(
     }
     let t_ops = started.elapsed() - mark_ops;
 
-   
     let mark_text = started.elapsed();
     text.begin_frame_stats();
     if let Some(gpu_text) = text_gpu.as_mut() {
@@ -658,13 +589,9 @@ pub(crate) fn plan(
         tuning,
     );
     let text_stats = text.take_frame_stats();
-   
-   
-   
-   
+
     let mark_text_done = started.elapsed();
 
-   
     for pass in &frame.passes {
         let PassTarget::Offscreen(id) = &pass.target else {
             continue;
@@ -714,7 +641,6 @@ pub(crate) fn plan(
         acc.offscreen_passes += 1;
     }
 
-   
     let mut screen_planned = false;
     for pass in &frame.passes {
         if !matches!(pass.target, PassTarget::Screen) {
@@ -771,16 +697,12 @@ pub(crate) fn plan(
         });
     }
 
-   
-   
     let t_text = mark_text_done - mark_text;
 
-   
-   
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);
     drop(merge_patches);
     surfaces.end_frame(&live_ids);
-   
+
     let mut live_ids: BTreeSet<u64> = BTreeSet::new();
     for layer in &frame.layers {
         if let Some(content) = surfaces.content(&layer.id) {
@@ -788,7 +710,6 @@ pub(crate) fn plan(
         }
     }
     for id in &live_ids {
-       
         let _ = id;
     }
     for (_, tex) in std::mem::take(&mut keepalive) {
@@ -806,9 +727,7 @@ pub(crate) fn plan(
         text_us: t_text.as_micros() as u64,
         snap_us: 0,
         copy_text_us: 0,
-        rest_us: total
-            .as_micros()
-            .saturating_sub(t_ops.as_micros() + t_text.as_micros()) as u64,
+        rest_us: total.as_micros().saturating_sub(t_ops.as_micros() + t_text.as_micros()) as u64,
         text_bake_us: (text_stats.bake_ms * 1e3) as u64,
         text_hash_us: (text_stats.hash_ms * 1e3) as u64,
         text_paint_us: (text_stats.paint_ms * 1e3) as u64,
@@ -851,9 +770,7 @@ pub(crate) fn plan(
             stats.live_bytes / (1024 * 1024),
         );
     }
-   
-   
-   
+
     if pass_trace() {
         for (i, p) in passes.iter().enumerate() {
             let tgt = match &p.target {
@@ -941,21 +858,7 @@ fn apply_image(
     if target != pass_target {
         return Err("gfx.imageop.target.mismatch".to_string());
     }
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
     } else if layers.contains_key(target) {
@@ -968,7 +871,7 @@ fn apply_image(
         contents.remove(target);
         chain_index.insert(target.clone(), 0);
     }
-   
+
     {
         let mut sync = |id: &LayerId, fallback: Option<&TextureRef>| {
             let token = base_token(frame, targets, layers, id, fallback);
@@ -1042,14 +945,8 @@ fn apply_image(
         None => None,
     };
     let resolve_us = resolve_started.elapsed().as_micros() as u64;
-   
-   
-   
-    let source_hash = if &image.source == target {
-        token
-    } else {
-        source.hash
-    };
+
+    let source_hash = if &image.source == target { token } else { source.hash };
     let source2_hash = match &image.source2 {
         Some(id) if id == target => token,
         _ => source2.as_ref().map_or(0, |content| content.hash),
@@ -1060,13 +957,7 @@ fn apply_image(
     };
     let signature = image_signature(image, source_hash, source2_hash, source3_hash);
     let index = *chain_index.entry(target.clone()).or_insert(0);
-   
-   
-   
-   
-   
-   
-   
+
     if !force_materialize
         && surfaces
             .applied_at(target, index)
@@ -1076,9 +967,7 @@ fn apply_image(
         surfaces.note_reused_layer();
         return Ok(());
     }
-   
-   
-   
+
     if !force_materialize && dead_writes.contains(&(target.clone(), image.seq)) {
         if surfaces.applied_len(target) > index {
             surfaces.truncate_applied(target, index);
@@ -1089,8 +978,6 @@ fn apply_image(
         return Ok(());
     }
     if surfaces.applied_len(target) > index {
-       
-       
         surfaces.truncate_applied(target, 0);
         surfaces.clear_content(target);
         contents.remove(target);
@@ -1100,16 +987,29 @@ fn apply_image(
     let cpu_before = surfaces.stats().cpu_fallbacks;
     let op_started = std::time::Instant::now();
     apply_image_pixels(
-        ctx, frame, layers, textures, gpu, pipelines, targets, surfaces, contents, bases, writes,
-        merge_patches, target, image, source, source2, source3, force_bilinear_scale, tuning,
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        bases,
+        writes,
+        merge_patches,
+        target,
+        image,
+        source,
+        source2,
+        source3,
+        force_bilinear_scale,
+        tuning,
     )?;
     let op_us = op_started.elapsed().as_micros() as u64;
-   
-   
-    if op_us >= SLOW_OP_WARN_US
-        || resolve_us >= SLOW_OP_WARN_US
-        || (op_us >= SLOW_OP_TRACE_US && tuning.tick_split)
-    {
+
+    if op_us >= SLOW_OP_WARN_US || resolve_us >= SLOW_OP_WARN_US || (op_us >= SLOW_OP_TRACE_US && tuning.tick_split) {
         log::warn!(
             target: "yu-kernel",
             "[slowop] action={} target={} src={}x{} tex={} resolve={}us cpu_fb={} total={}us",
@@ -1142,28 +1042,20 @@ fn resolve_target_base(
     recorded: Option<&ImageTargetBase>,
     solid_size: Option<(u32, u32)>,
 ) -> Result<Content, String> {
-    let layer = layers
-        .get(id)
-        .copied()
-        .or_else(|| {
-           
-           
-           
-            frame
-                .screen_snapshots
-                .values()
-                .rev()
-                .find_map(|snapshot| snapshot.layers.iter().find(|layer| &layer.id == id))
-                .map(AsRef::as_ref)
-        });
+    let layer = layers.get(id).copied().or_else(|| {
+        frame
+            .screen_snapshots
+            .values()
+            .rev()
+            .find_map(|snapshot| snapshot.layers.iter().find(|layer| &layer.id == id))
+            .map(AsRef::as_ref)
+    });
     if let Some(layer) = layer {
         if layer.is_group() {
             return Err("gfx.imageop.target.group".to_string());
         }
     }
-   
-   
-   
+
     let recorded_texture = if layer.is_none() {
         recorded.map(|base| &base.texture)
     } else {
@@ -1207,18 +1099,14 @@ fn resolve_target_base(
     });
     match texture {
         TextureRef::Snapshot(copy_id) if targets.snapshot(*copy_id).is_none() => {
-           
             if let Some(content) = targets.snapshot_content(*copy_id) {
                 return Ok(content.clone());
             }
             Err("gfx.imageop.copy_source.unsupported".to_string())
         }
         texture => {
-            let tex = resolve_ref(
-                ctx, textures, gpu, targets, id, texture, fill, SOLID_EMPTY, bases,
-            )?;
-           
-           
+            let tex = resolve_ref(ctx, textures, gpu, targets, id, texture, fill, SOLID_EMPTY, bases)?;
+
             let (width, height) = match texture {
                 TextureRef::SolidBlack1x1 => explicit_size.unwrap_or((tex.width, tex.height)),
                 _ => (tex.width, tex.height),
@@ -1257,39 +1145,31 @@ fn resolve_source(
     missing: &'static str,
 ) -> Result<Content, String> {
     let layer = layers.get(id).copied();
-   
-   
+
     let replaced = match (layer, fallback) {
         (Some(layer), Some(fallback)) => layer.texture != *fallback,
         _ => false,
     };
-   
+
     let replayed_snapshot = matches!(fallback, Some(TextureRef::Snapshot(_)));
     if (!replaced || replayed_snapshot) && contents.base_matches(id, fallback) {
         if let Some(content) = contents.get(id) {
             return Ok(content.clone());
         }
-       
-       
-       
-       
+
         let base = base_token(frame, targets, layers, id, fallback);
         if let Some(content) = surfaces.applied_content_before(id, base, consumer_seq) {
             return Ok(content.clone());
         }
     }
     let texture = match (layer, fallback) {
-       
-        (Some(layer), Some(fallback)) if !layer.is_group() && layer.texture != *fallback => {
-            fallback
-        }
+        (Some(layer), Some(fallback)) if !layer.is_group() && layer.texture != *fallback => fallback,
         (Some(layer), _) if !layer.is_group() => &layer.texture,
         (Some(_), _) => return Err("gfx.copy.source.group_unsupported".to_string()),
         (None, Some(fallback)) => fallback,
         (None, None) => return Err(missing.to_string()),
     };
     if let TextureRef::Snapshot(copy_id) = texture {
-       
         if let Some(content) = targets.snapshot_content(*copy_id) {
             return Ok(content.clone());
         }
@@ -1308,9 +1188,7 @@ fn resolve_source(
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_bytes(&mut hash, id.as_bytes());
     fnv_mix(&mut hash, tex.id);
-   
-   
-   
+
     let (width, height) = match texture {
         TextureRef::SolidBlack1x1 => layer
             .and_then(|layer| layer.image_size())
@@ -1337,19 +1215,10 @@ pub(crate) fn resolve_ref(
     id: &LayerId,
     texture: &TextureRef,
     fill: Option<[u8; 4]>,
-   
-   
-   
-   
-   
-   
-   
-   
+
     blank: [u8; 4],
     bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
 ) -> Result<Rc<TexRef>, String> {
-   
-   
     let key = (
         id.clone(),
         texref_token(texture) ^ fill_token(fill) ^ fill_token(Some(blank)).rotate_left(17),
@@ -1362,9 +1231,7 @@ pub(crate) fn resolve_ref(
             let gpu_id = gpu
                 .ensure_movie(ctx, textures, asset, *frame)
                 .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu
-                .get(gpu_id)
-                .ok_or_else(|| "gpu.asset_missing".to_string())?;
+            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?;
             Rc::new(TexRef {
                 id: uploaded.id,
                 width: uploaded.width,
@@ -1377,9 +1244,7 @@ pub(crate) fn resolve_ref(
             let gpu_id = gpu
                 .ensure_asset(ctx, textures, key)
                 .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu
-                .get(gpu_id)
-                .ok_or_else(|| "gpu.asset_missing".to_string())?;
+            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?;
             Rc::new(TexRef {
                 id: uploaded.id,
                 width: uploaded.width,
@@ -1392,9 +1257,7 @@ pub(crate) fn resolve_ref(
             let gpu_id = gpu
                 .ensure_solid_color(ctx, fill.unwrap_or(blank))
                 .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu
-                .get(gpu_id)
-                .ok_or_else(|| "gpu.solid_missing".to_string())?;
+            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.solid_missing".to_string())?;
             Rc::new(TexRef {
                 id: uploaded.id,
                 width: uploaded.width,
@@ -1515,19 +1378,14 @@ fn apply_image_pixels(
     force_bilinear_scale: bool,
     tuning: crate::core::RenderTuning,
 ) -> Result<(), String> {
-   
-   
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
     } else {
         None
     };
-   
-   
-   
+
     let live_texture = layers.get(target).map(|layer| &layer.texture);
-   
-   
+
     let replayed_snapshot = target_fallback.filter(|t| matches!(t, TextureRef::Snapshot(_)));
     if let Some(base) = replayed_snapshot.or(live_texture) {
         if !contents.base_matches(target, Some(base)) {
@@ -1535,17 +1393,13 @@ fn apply_image_pixels(
         }
         contents.set_base(target, base.clone());
     } else {
-        let command_base = image
-            .target_base
-            .as_ref()
-            .map(|base| base.texture.clone())
-            .or_else(|| {
-                if target == &image.source {
-                    image.source_texture.clone()
-                } else {
-                    None
-                }
-            });
+        let command_base = image.target_base.as_ref().map(|base| base.texture.clone()).or_else(|| {
+            if target == &image.source {
+                image.source_texture.clone()
+            } else {
+                None
+            }
+        });
         if let Some(base) = command_base {
             if !contents.base_matches(target, Some(&base)) {
                 contents.remove(target);
@@ -1568,16 +1422,9 @@ fn apply_image_pixels(
     } else {
         None
     };
-    let int_region = region.map(|(x, y, x2, y2)| {
-        (
-            x.round() as i64,
-            y.round() as i64,
-            x2.round() as i64,
-            y2.round() as i64,
-        )
-    });
+    let int_region =
+        region.map(|(x, y, x2, y2)| (x.round() as i64, y.round() as i64, x2.round() as i64, y2.round() as i64));
 
-   
     if image.action.is_scale() {
         let (Some(dw), Some(dh)) = (image.sx, image.sy) else {
             return Err("gfx.imageop.size.missing".to_string());
@@ -1609,8 +1456,7 @@ fn apply_image_pixels(
             display: Some((dw, dh)),
             hash,
         };
-       
-       
+
         contents.remove(target);
         surfaces.set_sampled(target, content.clone());
         contents.insert(target.clone(), content);
@@ -1618,11 +1464,7 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-   
-    if matches!(
-        image.action,
-        ImageAction::Horizontal | ImageAction::Vertical
-    ) {
+    if matches!(image.action, ImageAction::Horizontal | ImageAction::Vertical) {
         let mut uv = source.uv;
         match image.action {
             ImageAction::Horizontal => uv.swap(0, 2),
@@ -1644,16 +1486,14 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-   
     let is_t2 = matches!(&image.action, ImageAction::Other("transition2"));
     let anchored = is_t2
-        || (matches!(&image.action, ImageAction::Other("transition"))
-            && (image.x.is_some() || image.y.is_some()));
+        || (matches!(&image.action, ImageAction::Other("transition")) && (image.x.is_some() || image.y.is_some()));
     if anchored {
         let Some(to) = source2.as_ref() else {
             return Err("gfx.imageop.source.missing".to_string());
         };
-       
+
         let base_content = match contents.get(target).cloned() {
             Some(content) => content,
             None => resolve_target_base(
@@ -1670,62 +1510,25 @@ fn apply_image_pixels(
                 None,
             )?,
         };
-        let base = materialize(
-            ctx,
-            pipelines,
-            surfaces,
-            writes,
-            &base_content,
-            "transition base",
-        )?;
+        let base = materialize(ctx, pipelines, surfaces, writes, &base_content, "transition base")?;
         if base.width == 0 || base.height == 0 {
             return Ok(());
         }
-        let from = materialize(
-            ctx,
-            pipelines,
-            surfaces,
-            writes,
-            &source,
-            "transition from",
-        )?;
+        let from = materialize(ctx, pipelines, surfaces, writes, &source, "transition from")?;
         let to_m = materialize(ctx, pipelines, surfaces, writes, to, "transition to")?;
         let mask = if is_t2 {
             let Some(mask) = source3.as_ref() else {
                 return Err("gfx.imageop.source.missing".to_string());
             };
-            materialize(
-                ctx,
-                pipelines,
-                surfaces,
-                writes,
-                mask,
-                "transition mask",
-            )?
+            materialize(ctx, pipelines, surfaces, writes, mask, "transition mask")?
         } else {
-           
             to_m.clone()
         };
         let dx = image.x.map_or(0, |v| v.round() as i32);
         let dy = image.y.map_or(0, |v| v.round() as i32);
-        let set = image
-            .set
-            .as_ref()
-            .and_then(|v| v.as_int())
-            .unwrap_or(0)
-            .clamp(0, 256) as i32;
-        let set2 = image
-            .set2
-            .as_ref()
-            .and_then(|v| v.as_int())
-            .unwrap_or(0)
-            .clamp(0, 256) as i32;
-        let out = surfaces.acquire(
-            ctx,
-            base.width,
-            base.height,
-            "transition anchored surface",
-        )?;
+        let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0).clamp(0, 256) as i32;
+        let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0).clamp(0, 256) as i32;
+        let out = surfaces.acquire(ctx, base.width, base.height, "transition anchored surface")?;
         pipelines
             .ensure_anchor_transition_pipeline(ctx)
             .map_err(|d| d.code.to_string())?;
@@ -1745,56 +1548,32 @@ fn apply_image_pixels(
             .map_err(|diag| diag.code.to_string())?;
         writes.fullscreen(&out, bind, AuxPipeline::Transition);
         surfaces.stats_mut().surface_passes += 1;
-        let content = finish_content(
-            surfaces,
-            out,
-            base.width,
-            base.height,
-            base_content.display,
-            None,
-        );
+        let content = finish_content(surfaces, out, base.width, base.height, base_content.display, None);
         surfaces.set_content(target, content.clone());
         contents.insert(target.clone(), content);
         return Ok(());
     }
 
-   
     if matches!(&image.action, ImageAction::Other("transition")) {
         let Some(to) = source2 else {
             return Err("gfx.imageop.source.missing".to_string());
         };
-        let blend = image
-            .set
-            .as_ref()
-            .and_then(|value| value.as_int())
-            .unwrap_or(0);
-       
-       
+        let blend = image.set.as_ref().and_then(|value| value.as_int()).unwrap_or(0);
+
         let f = (blend.clamp(0, 255) as u32) + 1;
         if to.width == 0 || to.height == 0 {
             return Ok(());
         }
-       
-       
-       
-       
+
         if to.is_identity() && (f >= 256 || source.tex.id == to.tex.id) {
-            let content = finish_content(
-                surfaces,
-                to.tex.clone(),
-                to.width,
-                to.height,
-                None,
-                None,
-            );
+            let content = finish_content(surfaces, to.tex.clone(), to.width, to.height, None, None);
             surfaces.set_content(target, content.clone());
             contents.insert(target.clone(), content);
             surfaces.stats_mut().transitions_elided += 1;
             return Ok(());
         }
         let out = surfaces.acquire(ctx, to.width, to.height, "transition surface")?;
-       
-       
+
         if tuning.trans_debug {
             log::warn!(
                 target: "yu-render",
@@ -1810,9 +1589,7 @@ fn apply_image_pixels(
                 f
             );
         }
-        pipelines
-            .ensure_lerp_pipeline(ctx)
-            .map_err(|d| d.code.to_string())?;
+        pipelines.ensure_lerp_pipeline(ctx).map_err(|d| d.code.to_string())?;
         let bind = pipelines
             .create_lerp_bind_group(ctx, &source.tex.view, &to.tex.view, f)
             .map_err(|diag| diag.code.to_string())?;
@@ -1824,33 +1601,10 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-   
     if image.action.is_layer_composite() {
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
         let dx = image.x.map_or(0, |v| v.round() as i32);
         let dy = image.y.map_or(0, |v| v.round() as i32);
-       
-       
+
         let lower_content = match contents.get(target).cloned() {
             Some(content) => content,
             None => resolve_target_base(
@@ -1868,32 +1622,23 @@ fn apply_image_pixels(
             )?,
         };
         let upper_content = materialize(ctx, pipelines, surfaces, writes, &source, "merge upper")?;
-        let lower = materialize(
-            ctx,
-            pipelines,
-            surfaces,
-            writes,
-            &lower_content,
-            "merge lower",
-        )?;
+        let lower = materialize(ctx, pipelines, surfaces, writes, &lower_content, "merge lower")?;
         let (width, height) = (lower.width, lower.height);
         if width == 0 || height == 0 {
             return Ok(());
         }
-       
-       
-       
+
         if image.action == ImageAction::Other("mask_alpha")
-            && (lower.tex.width != upper_content.tex.width
-                || lower.tex.height != upper_content.tex.height)
+            && (lower.tex.width != upper_content.tex.width || lower.tex.height != upper_content.tex.height)
         {
             return Err("gfx.mask.size.mismatch".to_string());
         }
-       
-       
+
         let src_la = u32::try_from(image.source_alpha.clamp(0, 256)).unwrap_or(256);
         if image.action == ImageAction::Merge && merge_patches.eligible.contains(target) {
-            if let Some((origin, extent)) = merge_patch_rect((width, height), (upper_content.width, upper_content.height), (dx, dy)) {
+            if let Some((origin, extent)) =
+                merge_patch_rect((width, height), (upper_content.width, upper_content.height), (dx, dy))
+            {
                 let reuse = merge_patches.private.get(target) == Some(&lower.tex.id);
                 let out = if reuse {
                     lower.tex.clone()
@@ -1908,12 +1653,23 @@ fn apply_image_pixels(
                         tex
                     }
                 };
-                pipelines.ensure_layer_merge_pipeline(ctx).map_err(|d| d.code.to_string())?;
-                let bind = pipelines.create_layer_merge_bind_group(
-                    ctx, &out.view, &upper_content.tex.view, src_la, 256, origin, dx, dy,
-                ).map_err(|d| d.code.to_string())?;
+                pipelines
+                    .ensure_layer_merge_pipeline(ctx)
+                    .map_err(|d| d.code.to_string())?;
+                let bind = pipelines
+                    .create_layer_merge_bind_group(ctx, &out.view, &upper_content.tex.view, src_la, 256, origin, dx, dy)
+                    .map_err(|d| d.code.to_string())?;
                 if !reuse {
-                    push_blit(writes, "merge private base", &lower.tex, &out, (0, 0), (0, 0), width, height)?;
+                    push_blit(
+                        writes,
+                        "merge private base",
+                        &lower.tex,
+                        &out,
+                        (0, 0),
+                        (0, 0),
+                        width,
+                        height,
+                    )?;
                     surfaces.stats_mut().blits += 1;
                 }
                 writes.fullscreen(&patch, bind, AuxPipeline::LayerMerge);
@@ -1931,10 +1687,9 @@ fn apply_image_pixels(
             }
         }
         let out = surfaces.acquire(ctx, width, height, "merge surface")?;
-       
+
         let dst_la = u32::try_from(image.target_alpha.clamp(0, 256)).unwrap_or(256);
-       
-       
+
         let (bind, pipeline) = if image.action == ImageAction::Merge {
             pipelines
                 .ensure_layer_merge_pipeline(ctx)
@@ -1958,7 +1713,7 @@ fn apply_image_pixels(
             let mode = match image.action {
                 ImageAction::Merge2 => 0,
                 ImageAction::Other("xor") => 1,
-               
+
                 ImageAction::Other("mask_alpha") => 3,
                 _ => 2,
             };
@@ -1991,7 +1746,6 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-   
     if matches!(
         image.action,
         ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
@@ -2018,19 +1772,11 @@ fn apply_image_pixels(
         let alpha_only = matches!(image.action, ImageAction::RectPaint2);
         let replaces = int_region.is_none() && !alpha_only;
         let display = current.display;
-       
-       
+
         let base = if replaces {
             None
         } else {
-            Some(materialize(
-                ctx,
-                pipelines,
-                surfaces,
-                writes,
-                &current,
-                "paint base",
-            )?)
+            Some(materialize(ctx, pipelines, surfaces, writes, &current, "paint base")?)
         };
         let (width, height) = base
             .as_ref()
@@ -2046,16 +1792,7 @@ fn apply_image_pixels(
             };
             pass.clear_targets.push(out.id);
             writes.passes.push(pass);
-            push_blit(
-                writes,
-                "paint",
-                &base.tex,
-                &out,
-                (0, 0),
-                (0, 0),
-                width,
-                height,
-            )?;
+            push_blit(writes, "paint", &base.tex, &out, (0, 0), (0, 0), width, height)?;
         }
         let (x0, y0, x1, y1) = match int_region {
             Some(region) => region,
@@ -2084,12 +1821,6 @@ fn apply_image_pixels(
                 ],
             };
             if replaces {
-               
-               
-               
-               
-               
-               
                 let mut pass = PlannedPass {
                     target: Some(PlannedTarget::Commands),
                     ..PlannedPass::default()
@@ -2130,7 +1861,6 @@ fn apply_image_pixels(
                 surfaces.stats_mut().surface_passes += 1;
             }
         } else {
-           
             surfaces.stats_mut().surface_passes += 0;
         }
         let content = finish_content(surfaces, out, width, height, display, None);
@@ -2139,15 +1869,8 @@ fn apply_image_pixels(
         return Ok(());
     }
 
-   
-   
-   
-   
-    let filter_from_source = image
-        .target
-        .as_ref()
-        .is_some_and(|t| t != &image.source)
-        && image.action.is_in_place_filter();
+    let filter_from_source =
+        image.target.as_ref().is_some_and(|t| t != &image.source) && image.action.is_in_place_filter();
     let current = if filter_from_source {
         match contents.get(&image.source).cloned() {
             Some(content) => content,
@@ -2179,17 +1902,12 @@ fn apply_image_pixels(
                 bases,
                 target_fallback,
                 image.target_base.as_ref(),
-               
-               
                 image.resize_base,
             )?,
         }
     };
-   
-   
-    if image.action.name() == "diffusion"
-        && image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) / 2 <= 0
-    {
+
+    if image.action.name() == "diffusion" && image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) / 2 <= 0 {
         return Ok(());
     }
     let base = materialize(ctx, pipelines, surfaces, writes, &current, "image base")?;
@@ -2203,15 +1921,14 @@ fn apply_image_pixels(
         ImageAction::Other("sepia") => Some(7),
         ImageAction::Other("mosaic") => Some(8),
         ImageAction::Rotation | ImageAction::Other("rotation2") => Some(9),
-       
+
         ImageAction::Other("raster") => Some(16),
         ImageAction::Other("raster2") => Some(17),
         ImageAction::Other("raster3") => Some(18),
         ImageAction::Other("whirlpool") => Some(19),
         _ => None,
     };
-   
-   
+
     if image.action.name() == "diffusion" {
         let (width, height) = (base.width, base.height);
         let passes = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) / 2;
@@ -2252,9 +1969,7 @@ fn apply_image_pixels(
         contents.insert(target.clone(), content);
         return Ok(());
     }
-   
-   
-   
+
     let blur = matches!(
         &image.action,
         ImageAction::Other("blur" | "blur2" | "blur3" | "blur4" | "blur5" | "blur6")
@@ -2264,12 +1979,7 @@ fn apply_image_pixels(
         if width == 0 || height == 0 {
             return Ok(());
         }
-        let radius = image
-            .set
-            .as_ref()
-            .and_then(|v| v.as_int())
-            .unwrap_or(0)
-            .max(1) as i32;
+        let radius = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0).max(1) as i32;
         pipelines
             .ensure_transform_pipeline(ctx)
             .map_err(|d| format!("{}: {}", d.code, d.detail))?;
@@ -2300,7 +2010,7 @@ fn apply_image_pixels(
         pipelines
             .ensure_transform_pipeline(ctx)
             .map_err(|d| format!("{}: {}", d.code, d.detail))?;
-       
+
         let n = if mode == 19 {
             let hyp = (f64::from(width)).powi(2) + (f64::from(height)).powi(2);
             let maxr = ((hyp.sqrt() + 1.0) * 0.5 + 1.0).max(1.0) as u32;
@@ -2374,43 +2084,20 @@ fn apply_image_pixels(
         return Ok(());
     }
     if image.action.is_trim() {
-       
-       
-        let set = image
-            .set
-            .as_ref()
-            .and_then(|value| value.as_int())
-            .unwrap_or(0);
+        let set = image.set.as_ref().and_then(|value| value.as_int()).unwrap_or(0);
         let (width, height) = (base.width, base.height);
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
         let asset_key = source_asset_key(frame, target).or_else(|| {
             let key = gpu.asset_key_for_id(base.tex.id)?;
             textures.resident(key).then_some(key)
         });
         let bounds = match asset_key {
             Some(key) => match textures.trim_bounds(key, set) {
-                Some(b) => (
-                    i64::from(b.0),
-                    i64::from(b.1),
-                    i64::from(b.2),
-                    i64::from(b.3),
-                ),
-               
+                Some(b) => (i64::from(b.0), i64::from(b.1), i64::from(b.2), i64::from(b.3)),
+
                 None => return Ok(()),
             },
             None => {
-               
-               
                 let key = (base.tex.id, base.hash, set);
                 if let Some(hit) = surfaces.content_trim_bounds(key) {
                     let Some(b) = hit else {
@@ -2418,35 +2105,17 @@ fn apply_image_pixels(
                     };
                     b
                 } else {
-                    let bounds = crate::wgpu::readback::trim_bounds(
-                        ctx,
-                        &base.tex.texture,
-                        width,
-                        height,
-                        set,
-                    )
-                    .map_err(|diag| diag.code.to_string())?;
+                    let bounds = crate::wgpu::readback::trim_bounds(ctx, &base.tex.texture, width, height, set)
+                        .map_err(|diag| diag.code.to_string())?;
                     surfaces.stats_mut().cpu_fallbacks += 1;
                     surfaces.set_content_trim_bounds(
                         key,
-                        bounds.map(|(x0, y0, x1, y1)| {
-                            (
-                                i64::from(x0),
-                                i64::from(y0),
-                                i64::from(x1),
-                                i64::from(y1),
-                            )
-                        }),
+                        bounds.map(|(x0, y0, x1, y1)| (i64::from(x0), i64::from(y0), i64::from(x1), i64::from(y1))),
                     );
                     let Some(b) = bounds else {
                         return Ok(());
                     };
-                    (
-                        i64::from(b.0),
-                        i64::from(b.1),
-                        i64::from(b.2),
-                        i64::from(b.3),
-                    )
+                    (i64::from(b.0), i64::from(b.1), i64::from(b.2), i64::from(b.3))
                 }
             }
         };
@@ -2479,11 +2148,7 @@ fn apply_image_pixels(
     Err("gfx.imageop.unsupported".to_string())
 }
 
-fn merge_patch_rect(
-    lower: (u32, u32),
-    upper: (u32, u32),
-    at: (i32, i32),
-) -> Option<((u32, u32), (u32, u32))> {
+fn merge_patch_rect(lower: (u32, u32), upper: (u32, u32), at: (i32, i32)) -> Option<((u32, u32), (u32, u32))> {
     let (x, y) = (i64::from(at.0), i64::from(at.1));
     let (x0, y0) = (x.max(0), y.max(0));
     let x1 = (x + i64::from(upper.0)).min(i64::from(lower.0));
@@ -2493,8 +2158,7 @@ fn merge_patch_rect(
     }
     let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
     let area = u64::from(lower.0) * u64::from(lower.1);
-    (u64::from(w) * u64::from(h) <= area / 8)
-        .then_some(((x0 as u32, y0 as u32), (w, h)))
+    (u64::from(w) * u64::from(h) <= area / 8).then_some(((x0 as u32, y0 as u32), (w, h)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2588,7 +2252,6 @@ fn apply_copy(
         return Err("gfx.copy.target.mismatch".to_string());
     }
     if targets.has_snapshot(copy.id) {
-       
         return Ok(());
     }
     let layer_source = match &copy.source {
@@ -2596,15 +2259,7 @@ fn apply_copy(
         _ => None,
     };
     if let Some(id) = layer_source {
-       
-       
-       
-       
-       
-       
-       
-        let current_content = contents.contains_key(id)
-            && contents.base_matches(id, copy.source_texture.as_ref());
+        let current_content = contents.contains_key(id) && contents.base_matches(id, copy.source_texture.as_ref());
         if layers.contains_key(id) || !current_content {
             let token = base_token(frame, targets, layers, id, copy.source_texture.as_ref());
             if surfaces.sync_base(id, token) {
@@ -2612,15 +2267,20 @@ fn apply_copy(
             }
         }
     }
-   
-   
-   
-   
+
     let screen_source = copy.source.is_screen();
     let source = match &copy.source {
         CopySource::Layer(id) if copy.has_frozen_empty_source() => {
             let tex = resolve_ref(
-                ctx, textures, gpu, targets, id, &TextureRef::SolidBlack1x1, None, SOLID_EMPTY, bases,
+                ctx,
+                textures,
+                gpu,
+                targets,
+                id,
+                &TextureRef::SolidBlack1x1,
+                None,
+                SOLID_EMPTY,
+                bases,
             )?;
             Content::identity(tex, 0)
         }
@@ -2640,13 +2300,23 @@ fn apply_copy(
                 copy.seq,
                 "gfx.copy.source.gone",
             ) {
-                Err(reason) if copy.blank_if_source_missing
-                    && copy.texts.is_empty()
-                    && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
-                    && reason == crate::core::texture::code::MISSING =>
+                Err(reason)
+                    if copy.blank_if_source_missing
+                        && copy.texts.is_empty()
+                        && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
+                        && reason == crate::core::texture::code::MISSING =>
                 {
-                    let tex = resolve_ref(ctx, textures, gpu, targets, id,
-                        &TextureRef::SolidBlack1x1, None, SOLID_EMPTY, bases)?;
+                    let tex = resolve_ref(
+                        ctx,
+                        textures,
+                        gpu,
+                        targets,
+                        id,
+                        &TextureRef::SolidBlack1x1,
+                        None,
+                        SOLID_EMPTY,
+                        bases,
+                    )?;
                     Content::identity(tex, 0)
                 }
                 result => result?,
@@ -2654,7 +2324,6 @@ fn apply_copy(
             if copy.texts.is_empty() {
                 content
             } else {
-               
                 let raw = surfaces.raw_content(id).unwrap_or_else(|| content.clone());
                 let (cpu, _info) = content_cpu(ctx, layers, textures, contents, id, &raw)?;
                 let refs: Vec<&yu_gfx::TextDraw> = copy.texts.iter().collect();
@@ -2664,17 +2333,9 @@ fn apply_copy(
                 match composed {
                     Some(composed) => {
                         let id_upload = gpu
-                            .upload(
-                                ctx,
-                                composed.width,
-                                composed.height,
-                                &composed.rgba,
-                                "copy text source",
-                            )
+                            .upload(ctx, composed.width, composed.height, &composed.rgba, "copy text source")
                             .map_err(|diag| diag.code.to_string())?;
-                        let uploaded = gpu
-                            .get(id_upload)
-                            .ok_or_else(|| "gpu.upload_missing".to_string())?;
+                        let uploaded = gpu.get(id_upload).ok_or_else(|| "gpu.upload_missing".to_string())?;
                         let tex = Rc::new(TexRef {
                             id: id_upload,
                             width: uploaded.width,
@@ -2682,8 +2343,7 @@ fn apply_copy(
                             texture: uploaded.texture.clone(),
                             view: uploaded.view.clone(),
                         });
-                       
-                       
+
                         gpu.remove(id_upload, pipelines);
                         Content {
                             tex,
@@ -2699,9 +2359,7 @@ fn apply_copy(
                 }
             }
         }
-       
-       
-       
+
         CopySource::Screen(_) => {
             if pass_trace() {
                 let snap = frame.screen_snapshots.get(&copy.id);
@@ -2717,22 +2375,20 @@ fn apply_copy(
             if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
                 Content::identity(
                     screen_snapshot_content(
-                        ctx, frame, layers, snapshot, textures, gpu, pipelines, targets,
-                        surfaces, contents, bases, writes, text, copy.id, tuning,
+                        ctx, frame, layers, snapshot, textures, gpu, pipelines, targets, surfaces, contents, bases,
+                        writes, text, copy.id, tuning,
                     )?,
                     0,
                 )
             } else if let Some(screen) = screen_surface {
                 Content::identity(Rc::new(screen.clone()), 0)
             } else {
-               
                 backbuffer_content(ctx, frame, gpu, pipelines, backbuffer, backbuffer_gpu, writes)?
             }
         }
         CopySource::Group(group) => {
             let tex = compose_group_content(
-                ctx, frame, textures, gpu, pipelines, targets, surfaces, contents, bases,
-                writes, group,
+                ctx, frame, textures, gpu, pipelines, targets, surfaces, contents, bases, writes, group,
             )?;
             Content::identity(tex, 0)
         }
@@ -2746,30 +2402,16 @@ fn apply_copy(
         height = sh;
     }
     let full = x0 == 0 && y0 == 0 && x1 == i64::from(sw) - 1 && y1 == i64::from(sh) - 1;
-   
-   
-   
+
     let clip_x0 = x0.max(0);
     let clip_y0 = y0.max(0);
     let clip_x1 = x1.min(i64::from(sw) - 1);
     let clip_y1 = y1.min(i64::from(sh) - 1);
     let clip_w = (clip_x1 - clip_x0 + 1).max(0) as u32;
     let clip_h = (clip_y1 - clip_y0 + 1).max(0) as u32;
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
     let layer_source = matches!(copy.source, CopySource::Layer(_));
-    let (out_w, out_h) = if layer_source {
-        (sw, sh)
-    } else {
-        (width, height)
-    };
+    let (out_w, out_h) = if layer_source { (sw, sh) } else { (width, height) };
     let snapshot = DeferredSnapshot {
         dest: copy.dest.clone(),
         source: source.clone(),
@@ -2785,7 +2427,7 @@ fn apply_copy(
         clip_w,
         clip_h,
     };
-   
+
     let dedup_key = (copy.texts.is_empty() && !screen_source).then(|| SnapshotDedupKey {
         source_tex: source.tex.id,
         source_hash: source.hash,
@@ -2797,22 +2439,15 @@ fn apply_copy(
         out_h,
         full,
     });
-   
-   
-   
+
     let may_defer = copy.texts.is_empty()
         && !screen_source
         && !reads.snapshots.contains(&copy.id)
         && !reads.layers.contains(&copy.dest);
     let tex = if !screen_source && full && source.is_identity() && out_w == sw && out_h == sh {
-       
-       
         surfaces.note_alias_hit();
         source.tex.clone()
-    } else if let Some(hit) = dedup_key
-        .as_ref()
-        .and_then(|key| dedup.get(key).cloned())
-    {
+    } else if let Some(hit) = dedup_key.as_ref().and_then(|key| dedup.get(key).cloned()) {
         surfaces.note_alias_hit();
         surfaces.stats_mut().snapshot_deduped += 1;
         hit
@@ -2829,14 +2464,10 @@ fn apply_copy(
     };
     targets.set_snapshot(copy.id, tex.clone());
     let content = snapshot_content(copy.id, tex);
-   
-   
-   
-   
-   
-    let dest_holds = layers.get(&copy.dest).is_none_or(|layer| {
-        matches!(&layer.texture, TextureRef::Snapshot(sid) if *sid == copy.id)
-    });
+
+    let dest_holds = layers
+        .get(&copy.dest)
+        .is_none_or(|layer| matches!(&layer.texture, TextureRef::Snapshot(sid) if *sid == copy.id));
     if dest_holds {
         contents.insert(copy.dest.clone(), content.clone());
         contents.set_base(&copy.dest, TextureRef::Snapshot(copy.id));
@@ -2859,17 +2490,10 @@ fn materialize_snapshot_copy(
     writes: &mut SurfaceWrites<'_>,
     snapshot: &DeferredSnapshot,
 ) -> Result<Rc<TexRef>, String> {
-    let materialized = materialize(
-        ctx,
-        pipelines,
-        surfaces,
-        writes,
-        &snapshot.source,
-        "copy source",
-    )?;
+    let materialized = materialize(ctx, pipelines, surfaces, writes, &snapshot.source, "copy source")?;
     let out = surfaces.acquire(ctx, snapshot.out_w, snapshot.out_h, "copy snapshot")?;
     writes.remember(&out);
-   
+
     if snapshot.clip_w < snapshot.out_w || snapshot.clip_h < snapshot.out_h {
         let mut pass = PlannedPass {
             target: Some(PlannedTarget::Commands),
@@ -2910,8 +2534,6 @@ fn backbuffer_content(
     writes: &mut SurfaceWrites<'_>,
 ) -> Result<Content, String> {
     let Some(buffer) = backbuffer else {
-       
-       
         let (width, height) = (frame.viewport.width, frame.viewport.height);
         let rgba = frame
             .clear
@@ -2924,9 +2546,7 @@ fn backbuffer_content(
         let id = gpu
             .upload(ctx, width, height, &rgba, "backbuffer initial clear")
             .map_err(|diag| diag.code.to_string())?;
-        let uploaded = gpu
-            .get(id)
-            .ok_or_else(|| "gpu.upload_missing".to_string())?;
+        let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
         let tex = Rc::new(TexRef {
             id,
             width: uploaded.width,
@@ -2934,7 +2554,7 @@ fn backbuffer_content(
             texture: uploaded.texture.clone(),
             view: uploaded.view.clone(),
         });
-       
+
         gpu.remove(id, pipelines);
         writes.remember(&tex);
         return Ok(Content::identity(tex, 0));
@@ -2958,15 +2578,12 @@ fn backbuffer_content(
     let id = gpu
         .upload(ctx, buffer.width, buffer.height, &buffer.rgba, "backbuffer")
         .map_err(|diag| diag.code.to_string())?;
-   
-   
+
     if let Some((_, old_id)) = *backbuffer_gpu {
         gpu.remove(old_id, pipelines);
     }
     *backbuffer_gpu = Some((hash, id));
-    let uploaded = gpu
-        .get(id)
-        .ok_or_else(|| "gpu.upload_missing".to_string())?;
+    let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
     let tex = Rc::new(TexRef {
         id,
         width: uploaded.width,
@@ -2979,7 +2596,6 @@ fn backbuffer_content(
 }
 
 #[allow(clippy::too_many_arguments)]
-
 #[allow(clippy::too_many_arguments)]
 fn screen_snapshot_content(
     ctx: &GpuContext,
@@ -3015,18 +2631,10 @@ fn screen_snapshot_content(
         .find(|pass| matches!(pass.target, PassTarget::Screen))
         .map(|pass| pass.ops.clone())
         .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
-   
-   
-   
+
     let mut synth_name = format!("__screen_snapshot_{}", copy_id.0);
-    while snapshot
-        .layer_ids
-        .iter()
-        .any(|layer| layer.display() == synth_name)
-        || frame
-            .layers
-            .iter()
-            .any(|layer| layer.id.display() == synth_name)
+    while snapshot.layer_ids.iter().any(|layer| layer.display() == synth_name)
+        || frame.layers.iter().any(|layer| layer.id.display() == synth_name)
     {
         synth_name.push('_');
     }
@@ -3034,22 +2642,12 @@ fn screen_snapshot_content(
     snap_frame.passes.push(Pass {
         target: PassTarget::Offscreen(synth.clone()),
         ops: screen_ops,
-       
-       
-       
-       
-       
+
         clear: Some(frame.clear),
     });
-   
-   
-   
-   
+
     let mut snap_contents = contents.clone();
-   
-   
-   
-   
+
     for snap_layer in &snapshot.layers {
         if let Some(live) = layers.get(&snap_layer.id).copied() {
             if live.texture != snap_layer.texture {
@@ -3058,22 +2656,16 @@ fn screen_snapshot_content(
         }
     }
     let mut snap_bases = bases.clone();
-   
-   
-   
-   
+
     for id in &snapshot.layer_ids {
         if snap_contents.contains_key(id) {
             continue;
         }
-       
+
         let Some(snap_layer) = snapshot.layers.iter().find(|layer| &layer.id == id) else {
             continue;
         };
-        if layers
-            .get(id)
-            .is_some_and(|live| live.texture != snap_layer.texture)
-        {
+        if layers.get(id).is_some_and(|live| live.texture != snap_layer.texture) {
             continue;
         }
         if let Some(raw) = surfaces.raw_content(id) {
@@ -3083,17 +2675,14 @@ fn screen_snapshot_content(
         }
         snap_contents.set_base(id, snap_layer.texture.clone());
     }
-   
-   
-   
-   
+
     let mut snap_surfaces = targets.take_snapshot_surfaces(copy_id);
     {
         let mut local = Accum::new(&snap_frame);
         let mut uploads = TextUploads::default();
         let mut no_gpu: Option<crate::wgpu::text_gpu::TextGpuRenderer> = None;
         let mut jobs = Vec::new();
-       
+
         let snap_layers: HashMap<&LayerId, &Layer> = snap_frame
             .layers
             .iter()
@@ -3117,8 +2706,7 @@ fn screen_snapshot_content(
             &mut jobs,
             tuning,
         );
-       
-       
+
         for id in uploads.clear() {
             gpu.remove(id, pipelines);
         }
@@ -3175,11 +2763,8 @@ fn compose_group_content(
         ..PlannedPass::default()
     };
     {
-       
-       
         let mut local = Accum::new(frame);
-       
-       
+
         let group_layers: HashMap<&LayerId, &Layer> =
             frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
         let mut planner = Planner {
@@ -3221,7 +2806,6 @@ pub(crate) struct TextUploads {
 }
 
 impl TextUploads {
-   
     pub fn clear(&mut self) -> Vec<u64> {
         let mut removed = Vec::new();
         removed.extend(self.layers.values().map(|(_, tex)| tex.id));
@@ -3229,7 +2813,6 @@ impl TextUploads {
         removed
     }
 
-   
     pub fn retain(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) -> Vec<u64> {
         let mut removed = Vec::new();
         self.layers.retain(|id, (_, tex)| {
@@ -3243,7 +2826,6 @@ impl TextUploads {
         removed
     }
 
-   
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
@@ -3258,11 +2840,7 @@ fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64
     hash
 }
 
-fn text_signature(
-    draws: &[&yu_gfx::TextDraw],
-    layout: Option<&yu_gfx::TextLayoutFrame>,
-    dims: (u32, u32),
-) -> u64 {
+fn text_signature(draws: &[&yu_gfx::TextDraw], layout: Option<&yu_gfx::TextLayoutFrame>, dims: (u32, u32)) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_mix(&mut hash, u64::from(dims.0));
     fnv_mix(&mut hash, u64::from(dims.1));
@@ -3288,7 +2866,7 @@ fn text_signature(
             fnv_mix(&mut hash, u64::from(image.width));
             fnv_mix(&mut hash, u64::from(image.height));
             fnv_mix(&mut hash, image.tint.map_or(u64::MAX, u64::from));
-           
+
             if let Some((cx, cy, cw, ch)) = image.cell {
                 fnv_mix(&mut hash, u64::from(cx));
                 fnv_mix(&mut hash, u64::from(cy));
@@ -3353,7 +2931,6 @@ fn asset_identity_base(
     )
     .ok()?;
     if raw.tex.id != tex.id {
-       
         return None;
     }
     let asset = textures.resolve_shared(key).ok()?;
@@ -3401,10 +2978,7 @@ fn content_cpu(
         match layer.map(|layer| &layer.texture) {
             Some(TextureRef::Asset(key)) => {
                 let t = std::time::Instant::now();
-                let texture = textures
-                    .resolve(key)
-                    .cloned()
-                    .map_err(|diag| diag.code.to_string())?;
+                let texture = textures.resolve(key).cloned().map_err(|diag| diag.code.to_string())?;
                 info.asset_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
                 info.asset_bytes = texture.rgba.len() as u64;
                 texture
@@ -3445,20 +3019,14 @@ fn content_cpu(
             content.bilinear,
         );
     } else if texture.width != content.width || texture.height != content.height {
-        texture =
-            crate::core::scale_region(&texture, content.width, content.height, None, false);
+        texture = crate::core::scale_region(&texture, content.width, content.height, None, false);
     }
     Ok((texture, info))
 }
 
 fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, String> {
-    let surface = crate::wgpu::readback::read_texture(
-        ctx,
-        &content.tex.texture,
-        content.tex.width,
-        content.tex.height,
-    )
-    .map_err(|diag| diag.code.to_string())?;
+    let surface = crate::wgpu::readback::read_texture(ctx, &content.tex.texture, content.tex.width, content.tex.height)
+        .map_err(|diag| diag.code.to_string())?;
     Ok(Texture {
         width: surface.width,
         height: surface.height,
@@ -3466,10 +3034,7 @@ fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, String> {
     })
 }
 
-fn text_images_for_draws(
-    textures: &mut TextureStore,
-    draws: &[&yu_gfx::TextDraw],
-) -> BTreeMap<Vec<u8>, Rc<Texture>> {
+fn text_images_for_draws(textures: &mut TextureStore, draws: &[&yu_gfx::TextDraw]) -> BTreeMap<Vec<u8>, Rc<Texture>> {
     let mut images = BTreeMap::new();
     for draw in draws {
         let Some(image) = &draw.image else {
@@ -3478,8 +3043,7 @@ fn text_images_for_draws(
         if images.contains_key(&image.asset) {
             continue;
         }
-       
-       
+
         if let Ok(texture) = textures.resolve_shared(&image.asset) {
             images.insert(image.asset.clone(), texture);
         }
@@ -3515,15 +3079,10 @@ fn apply_text(
             ids.insert(target.clone());
         }
     }
-   
-   
-   
+
     let mut draws_by_target: HashMap<&LayerId, Vec<&yu_gfx::TextDraw>> = HashMap::new();
     for draw in frame.text_draws.iter() {
-        draws_by_target
-            .entry(&draw.target)
-            .or_default()
-            .push(draw);
+        draws_by_target.entry(&draw.target).or_default().push(draw);
     }
     for id in ids {
         let Some(layer) = layers.get(&id).copied() else {
@@ -3533,14 +3092,8 @@ fn apply_text(
         if !layer.visible {
             continue;
         }
-        let draws: &[&yu_gfx::TextDraw] = draws_by_target
-            .get(&id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        let layout = frame
-            .text_layout
-            .as_ref()
-            .filter(|l| l.target.as_ref() == Some(&id));
+        let draws: &[&yu_gfx::TextDraw] = draws_by_target.get(&id).map(Vec::as_slice).unwrap_or(&[]);
+        let layout = frame.text_layout.as_ref().filter(|l| l.target.as_ref() == Some(&id));
         let revision = frame.text_revisions.get(&id).copied().unwrap_or(0);
         let mut raw = match surfaces
             .raw_content(&id)
@@ -3569,14 +3122,10 @@ fn apply_text(
                 }
             },
         };
-       
-       
+
         if matches!(layer.texture, yu_gfx::TextureRef::SolidBlack1x1) {
             if let Some(size) = layer.image_size() {
-                if size.width > 0
-                    && size.height > 0
-                    && (raw.width != size.width || raw.height != size.height)
-                {
+                if size.width > 0 && size.height > 0 && (raw.width != size.width || raw.height != size.height) {
                     raw.width = size.width;
                     raw.height = size.height;
                     raw.bilinear = false;
@@ -3591,19 +3140,14 @@ fn apply_text(
         let signature = text_signature(&draws, layout, dims);
         let (cached_rev, cached_sig, cached_raw) = surfaces.text_state(&id);
         if cached_sig == signature && cached_rev == revision && cached_raw == raw.hash {
-           
             if let Some(content) = surfaces.content(&id) {
                 contents.insert(id, content.clone());
             }
             continue;
         }
-       
-       
+
         let base_key = surfaces.raw_identity(&id).unwrap_or(raw.hash);
-       
-       
-       
-       
+
         let has_image_glyph = draws.iter().any(|draw| draw.image.is_some());
         if let Some(gpu_text) = text_gpu.as_mut() {
             if !has_image_glyph && layout.is_none() && raw.is_identity() && !draws.is_empty() {
@@ -3612,8 +3156,6 @@ fn apply_text(
                 let mut gpu_glyphs = 0u32;
                 let mut gpu_missing = 0usize;
                 for draw in draws {
-                   
-                   
                     match text.collect_glyphs_skipping_missing(draw) {
                         Ok((mut items, missing)) => {
                             gpu_missing = gpu_missing.saturating_add(missing);
@@ -3660,27 +3202,13 @@ fn apply_text(
                             },
                         );
                         gpu_stats.cached += 1;
-                        let content = finish_content(
-                            surfaces,
-                            target,
-                            dims.0,
-                            dims.1,
-                            raw.display,
-                            Some(raw.bilinear),
-                        );
+                        let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
                         surfaces.set_text_content(&id, content.clone(), raw.clone());
                         surfaces.note_text_baked(&id, revision, signature, raw.hash);
                         contents.insert(id.clone(), content);
                         continue;
                     }
-                    match gpu_text.build(
-                        ctx,
-                        surfaces,
-                        &id,
-                        identity,
-                        Rc::clone(&raw.tex),
-                        &placements,
-                    ) {
+                    match gpu_text.build(ctx, surfaces, &id, identity, Rc::clone(&raw.tex), &placements) {
                         Ok((target, jobs)) => {
                             merge_text_stats(
                                 acc,
@@ -3696,25 +3224,14 @@ fn apply_text(
                                 gpu_stats.draws += u64::from(job.draw_count);
                                 text_jobs.push(job);
                             }
-                            let content = finish_content(
-                                surfaces,
-                                target,
-                                dims.0,
-                                dims.1,
-                                raw.display,
-                                Some(raw.bilinear),
-                            );
+                            let content =
+                                finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
                             surfaces.set_text_content(&id, content.clone(), raw.clone());
                             surfaces.note_text_baked(&id, revision, signature, raw.hash);
                             contents.insert(id.clone(), content);
                             continue;
                         }
                         Err(reason) => {
-                           
-                           
-                           
-                           
-                           
                             if tuning.text_gpu_debug {
                                 log::warn!(
                                     target: "yu-render",
@@ -3761,13 +3278,9 @@ fn apply_text(
             }
         }
         let cpu_started = std::time::Instant::now();
-        let cpu_base: Result<Rc<Texture>, String> = if let Some(hit) =
-            text.cached_base(&id, base_key)
-        {
+        let cpu_base: Result<Rc<Texture>, String> = if let Some(hit) = text.cached_base(&id, base_key) {
             Ok(hit)
-        } else if let Some(asset) =
-            asset_identity_base(ctx, layers, textures, gpu, targets, bases, &id, &raw)
-        {
+        } else if let Some(asset) = asset_identity_base(ctx, layers, textures, gpu, targets, bases, &id, &raw) {
             text.store_base(&id, base_key, Rc::clone(&asset));
             Ok(asset)
         } else {
@@ -3796,10 +3309,9 @@ fn apply_text(
                 Err(reason) => Err(reason),
             }
         };
-        cpu_base_us = cpu_base_us
-            .saturating_add(u64::try_from(cpu_started.elapsed().as_micros()).unwrap_or(u64::MAX));
+        cpu_base_us = cpu_base_us.saturating_add(u64::try_from(cpu_started.elapsed().as_micros()).unwrap_or(u64::MAX));
         let images = text_images_for_draws(textures, &draws);
-       
+
         let image_missing = draws.iter().any(|draw| {
             draw.image
                 .as_ref()
@@ -3816,16 +3328,8 @@ fn apply_text(
                 images.len()
             );
         }
-        let composed = text.compose_layer_cached_assets(
-            &id,
-            revision,
-            raw.hash,
-            dims,
-            &draws,
-            layout,
-            &images,
-            || cpu_base,
-        );
+        let composed =
+            text.compose_layer_cached_assets(&id, revision, raw.hash, dims, &draws, layout, &images, || cpu_base);
         let (composed, stats) = match composed {
             Ok(value) => value,
             Err(reason) => {
@@ -3851,14 +3355,10 @@ fn apply_text(
             }
             continue;
         };
-       
-       
-        let existing = text_uploads
-            .layers
-            .get(&id)
-            .map(|(hash, tex)| (*hash, Rc::clone(tex)));
+
+        let existing = text_uploads.layers.get(&id).map(|(hash, tex)| (*hash, Rc::clone(tex)));
         let old_upload = existing.as_ref().map(|(_, tex)| tex.id);
-       
+
         let (tex, cache_hash): (Rc<TexRef>, Option<u64>) = match existing {
             Some((hash, tex))
                 if hash == composed.hash
@@ -3873,10 +3373,6 @@ fn apply_text(
                     && tex.width == composed.texture.width
                     && tex.height == composed.texture.height =>
             {
-               
-               
-               
-               
                 let rect = composed.dirty.expect("dirty checked above");
                 let stride = composed.texture.width as usize * 4;
                 let offset = rect.y0 as usize * stride + rect.x0 as usize * 4;
@@ -3917,10 +3413,7 @@ fn apply_text(
                 ) {
                     Ok(id) => id,
                     Err(diag) => {
-                        note_text_diag(
-                            acc,
-                            format!("text.layer_base: {} {}", diag.code, diag.detail),
-                        );
+                        note_text_diag(acc, format!("text.layer_base: {} {}", diag.code, diag.detail));
                         continue;
                     }
                 };
@@ -3932,8 +3425,7 @@ fn apply_text(
                     texture: uploaded.texture.clone(),
                     view: uploaded.view.clone(),
                 });
-               
-               
+
                 if let Some(old_id) = old_upload {
                     gpu.remove(old_id, pipelines);
                 }
@@ -3941,9 +3433,7 @@ fn apply_text(
             }
         };
         if let Some(hash) = cache_hash {
-            text_uploads
-                .layers
-                .insert(id.clone(), (hash, Rc::clone(&tex)));
+            text_uploads.layers.insert(id.clone(), (hash, Rc::clone(&tex)));
         }
         let content = finish_content(surfaces, tex, dims.0, dims.1, raw.display, None);
         surfaces.set_text_content(&id, content.clone(), raw.clone());
@@ -3974,8 +3464,7 @@ fn image_signature(image: &ImageOp, source: u64, source2: u64, source3: u64) -> 
     fnv_mix(&mut hash, source2);
     fnv_mix(&mut hash, source3);
     fnv_mix(&mut hash, u64::from(image.region_from_fixed));
-   
-   
+
     fnv_mix(&mut hash, image.source_alpha as u16 as u64);
     fnv_mix(&mut hash, image.target_alpha as u16 as u64);
     hash
@@ -4030,15 +3519,9 @@ fn base_token_of(
     let _ = frame;
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_bytes(&mut hash, id.as_bytes());
-   
-   
-   
-    fnv_mix(
-        &mut hash,
-        layer.map_or(256, |layer| layer.alpha as u16 as u64),
-    );
-   
-   
+
+    fnv_mix(&mut hash, layer.map_or(256, |layer| layer.alpha as u16 as u64));
+
     let live = layer
         .map(|layer| &layer.texture)
         .filter(|texture| !matches!(texture, TextureRef::None));
@@ -4069,26 +3552,17 @@ fn base_token_of(
         Some(TextureRef::Snapshot(copy_id)) => {
             fnv_mix(&mut hash, 3);
             fnv_mix(&mut hash, copy_id.0);
-           
-           
-           
+
             let snapshot_tex = targets
                 .snapshot(*copy_id)
                 .map(|target| target.id)
-                .or_else(|| {
-                    targets
-                        .snapshot_content(*copy_id)
-                        .map(|content| content.tex.id)
-                });
+                .or_else(|| targets.snapshot_content(*copy_id).map(|content| content.tex.id));
             fnv_mix(&mut hash, snapshot_tex.unwrap_or(0));
         }
         Some(TextureRef::Offscreen(group)) => {
             fnv_mix(&mut hash, 4);
             fnv_bytes(&mut hash, group.as_bytes());
-            fnv_mix(
-                &mut hash,
-                targets.offscreen(group).map_or(0, |target| target.id),
-            );
+            fnv_mix(&mut hash, targets.offscreen(group).map_or(0, |target| target.id));
         }
         Some(TextureRef::None) | None => fnv_mix(&mut hash, 5),
     }

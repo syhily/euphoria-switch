@@ -4,11 +4,10 @@ use crate::code;
 use crate::diag;
 use crate::event::{ArgValue, Domain, JumpKind, VmEvent};
 use crate::expr::LValue;
-use crate::scriptpos;use crate::task::{Effect, StepOutcome, TaskSeed};
+use crate::scriptpos;
+use crate::task::{Effect, StepOutcome, TaskSeed};
 use crate::value::{ElemType, Value, VarRef, VarSpace};
-use crate::vm::{
-    Cmd, CmdWindow, ExecState, GosubFrame, IfFrame, LoopFrame, VaractPlan, Vm, VmError,
-};
+use crate::vm::{Cmd, CmdWindow, ExecState, GosubFrame, IfFrame, LoopFrame, VaractPlan, Vm, VmError};
 
 const NEST_LIMIT: usize = 64;
 
@@ -16,8 +15,8 @@ pub(crate) const GOSUB_MAX_CALLS: usize = 64;
 
 pub fn required_commands(yscm: &crate::tables::YscmTable) -> Result<(), yu_log::Diag> {
     const REQUIRED: &[&str] = &[
-        "GOSUB", "RETURN", "GO", "IF", "ELSE", "IFBLEND", "IFEND", "LOOP", "LOOPEND", "WAIT",
-        "LET", "INT", "FLT", "STR", "END",
+        "GOSUB", "RETURN", "GO", "IF", "ELSE", "IFBLEND", "IFEND", "LOOP", "LOOPEND", "WAIT", "LET", "INT", "FLT",
+        "STR", "END",
     ];
     for name in REQUIRED {
         if yscm.index_of(name).is_none() {
@@ -59,59 +58,54 @@ pub enum HandlerKind {
     Taskend,
     Taskinfo,
     Systeminfo,
-   
+
     Fileinfo,
-   
+
     Math3d,
-   
+
     Cginfo,
     Fontinfo,
     Windowinfo,
-   
+
     Movie,
-   
+
     Movieend,
-   
+
     Movieinfo,
-   
+
     Ymvinfo,
-   
+
     Ymv,
     Text,
     TextOut,
     Word,
     ReturnCode,
     Labelinfo,
-   
+
     Textinfo,
-   
+
     Dialog,
-   
+
     Clipact,
-   
+
     Clipinfo,
-   
+
     ErrorTable,
-   
+
     Reginfo,
-   
+
     NoopEval,
-   
-   
+
     Csv,
-   
-   
+
     Csvinfo,
-   
+
     Domain(Domain),
-   
-   
-   
+
     Noop,
-   
-   
+
     ScriptError,
-   
+
     Unknown,
 }
 
@@ -153,10 +147,6 @@ const NOOP_COMMANDS_0495: &[&str] = &[
     "S_INT",
     "S_FLT",
     "S_STR",
-   
-   
-   
-   
     "SAVEINFO",
     "VAR",
 ];
@@ -190,15 +180,7 @@ const DEFAULT_SLOT_COMMANDS_0555: &[&str] = &[
     "PROJECTFOLDER",
 ];
 
-const NOOP_COMMANDS_0555: &[&str] = &[
-    "ALIAS",
-    "DEBUGLIST",
-    "PREP",
-    "RETURNBREAK",
-    "S_INT",
-    "S_FLT",
-    "S_STR",
-];
+const NOOP_COMMANDS_0555: &[&str] = &["ALIAS", "DEBUGLIST", "PREP", "RETURNBREAK", "S_INT", "S_FLT", "S_STR"];
 
 const GUARD_NOOP_COMMANDS_0555: &[&str] = &["LABEL", "SAVEINFO", "VAR"];
 
@@ -206,11 +188,6 @@ pub fn build_handler_table(
     yscm: &crate::tables::YscmTable,
     semantics: &crate::semantics::SemanticProfile,
 ) -> Vec<HandlerKind> {
-   
-   
-   
-   
-   
     let v555 = semantics.is_v555_family();
     let v500 = semantics.ysc_version == 500;
     let (default_slots, noop_slots) = if v555 {
@@ -220,15 +197,11 @@ pub fn build_handler_table(
     };
     let mut table = Vec::with_capacity(yscm.len());
     for i in 0..yscm.len() {
-       
         let name = yscm.command(i as u8).map(|c| c.name.as_str()).unwrap_or("");
-       
-       
+
         let mut kind = if default_slots.contains(&name) {
             HandlerKind::ScriptError
-        } else if noop_slots.contains(&name)
-            || (v555 && GUARD_NOOP_COMMANDS_0555.contains(&name))
-        {
+        } else if noop_slots.contains(&name) || (v555 && GUARD_NOOP_COMMANDS_0555.contains(&name)) {
             HandlerKind::Noop
         } else {
             match name {
@@ -269,25 +242,14 @@ pub fn build_handler_table(
                 "TEXTINFO" => HandlerKind::Textinfo,
                 "LABELINFO" => HandlerKind::Labelinfo,
                 "DIALOG" => HandlerKind::Dialog,
-               
+
                 "TRAY" => HandlerKind::Domain(Domain::System),
                 "CLIPACT" => HandlerKind::Clipact,
                 "CLIPINFO" => HandlerKind::Clipinfo,
-               
+
                 "PLUG" | "ERRORINFO" => HandlerKind::NoopEval,
-               
-               
-               
-               
-               
-               
-               
-               
+
                 "CSV" => {
-                   
-                   
-                   
-                   
                     let has_line = yscm
                         .command(i as u8)
                         .is_some_and(|c| c.params.iter().any(|p| p.name == "LINE"));
@@ -299,19 +261,14 @@ pub fn build_handler_table(
                 }
                 "CSVINFO" => HandlerKind::Csvinfo,
                 "ERROR" => HandlerKind::ErrorTable,
-               
+
                 "REGINFO" => HandlerKind::Reginfo,
-               
-               
+
                 "YMVINFO" => HandlerKind::Ymvinfo,
-               
-               
-               
+
                 "YMV" => HandlerKind::Ymv,
                 "YMVEND" => HandlerKind::Domain(Domain::Movie),
-               
-               
-               
+
                 "MOVIE" => HandlerKind::Movie,
                 "MOVIEEND" => HandlerKind::Movieend,
                 "MOVIEINFO" => HandlerKind::Movieinfo,
@@ -325,12 +282,7 @@ pub fn build_handler_table(
                 }
             }
         };
-       
-       
-       
-       
-       
-       
+
         if v500 && matches!(name, "MOVIE2" | "MOVIE2END" | "MOVIE2INFO" | "REGINFO") {
             kind = HandlerKind::NoopEval;
         }
@@ -354,11 +306,6 @@ use helpers::{compose_window_arg, domain_of};
 pub(crate) use helpers::build_varact_plan;
 
 impl Vm {
-   
-   
-   
-   
-   
     pub(super) fn reference_slot_names(cmd: &str) -> Option<&'static str> {
         match cmd {
             "SAVE" => Some("SET"),
@@ -367,10 +314,7 @@ impl Vm {
         }
     }
 
-   
-   
     pub(super) fn eval_arg_windows(&mut self, st: &mut ExecState, cmd: &Cmd) -> Vec<ArgValue> {
-       
         let ref_name = Self::reference_slot_names(&cmd.name);
         let ref_slots: Vec<u8> = ref_name
             .map(|want| {
@@ -390,24 +334,16 @@ impl Vm {
             })
             .unwrap_or_default();
         let mut args = Vec::with_capacity(cmd.windows.len());
-       
-       
-       
-       
-       
-       
+
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
             }
-           
-           
-           
+
             if w.eval_fails {
                 continue;
             }
             if ref_slots.contains(&w.rec.kind) {
-               
                 if let Ok(lv) = self.eval_lvalue_window(st, w) {
                     let var = self.canonical_var(lv.var);
                     if let Ok(v) = self.read_var(st, var, &lv.indices) {
@@ -417,19 +353,6 @@ impl Vm {
                 }
             }
             if let Ok(v) = self.eval_window(st, w) {
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
-               
                 let comp = w.rec.slot >> 8;
                 let (value, offset) = compose_window_arg(comp, v);
                 let mut arg = ArgValue::new(w.rec.kind, value);
@@ -440,11 +363,6 @@ impl Vm {
         args
     }
 
-   
-   
-   
-   
-   
     pub(super) fn domain_uses_generic_args(&self, kind: HandlerKind, cmd: &Cmd) -> bool {
         let HandlerKind::Domain(domain) = kind else {
             return false;
@@ -452,10 +370,7 @@ impl Vm {
         match domain {
             Domain::System if matches!(cmd.name.as_str(), "INPUT" | "MOUSE") => false,
             Domain::Sound if cmd.name == "SOUNDINFO" && self.sound_host.is_some() => false,
-            Domain::Save
-                if self.save_host.is_some()
-                    && matches!(cmd.name.as_str(), "SAVE" | "LOAD" | "SAVEEND") =>
-            {
+            Domain::Save if self.save_host.is_some() && matches!(cmd.name.as_str(), "SAVE" | "LOAD" | "SAVEEND") => {
                 false
             }
             _ => true,
@@ -468,20 +383,12 @@ impl Vm {
         task: &mut crate::task::TaskNode,
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
-       
         let kind = self
             .handler_of
             .get(cmd.opcode as usize)
             .copied()
             .unwrap_or(HandlerKind::Unknown);
-       
-       
-       
-       
-       
-       
-       
-       
+
         let reuse_for_domain = self.domain_uses_generic_args(kind, cmd);
         let mut domain_args: Option<Vec<ArgValue>> = None;
         if self.record_events {
@@ -497,7 +404,6 @@ impl Vm {
             self.record_command(st, cmd, Vec::new());
         }
 
-       
         if let Some(result) = self.other_intercept_command(st, cmd) {
             return result;
         }
@@ -552,22 +458,18 @@ impl Vm {
             HandlerKind::Csv => self.op_csv(st, cmd),
             HandlerKind::Csvinfo => self.op_csvinfo(st, cmd),
             HandlerKind::NoopEval => {
-               
-               
                 for w in &cmd.windows {
                     if w.rec.length == 0 {
                         continue;
                     }
-                   
-                   
+
                     let _ = self.eval_window(st, w);
                 }
                 Ok(StepOutcome::Continue)
             }
-           
+
             HandlerKind::Noop => Ok(StepOutcome::Continue),
-           
-           
+
             HandlerKind::ScriptError => {
                 self.note_script_slot();
                 if !self.script_error_reported() {
@@ -586,30 +488,22 @@ impl Vm {
                 Ok(StepOutcome::Yield)
             }
             HandlerKind::Domain(domain) => {
-               
-               
                 if domain == Domain::System {
                     match cmd.name.as_str() {
                         "INPUT" => return self.op_input(st, cmd),
                         "MOUSE" => return self.op_mouse(st, cmd),
-                       
-                       
-                       
+
                         "SYSTEM" if self.semantics().is_v555_family() => {
                             self.apply_system_screen(st, cmd);
                         }
                         _ => {}
                     }
                 }
-               
-               
-               
+
                 if domain == Domain::Sound && cmd.name == "SOUNDINFO" && self.sound_host.is_some() {
                     return self.op_soundinfo(st, cmd);
                 }
-               
-               
-               
+
                 if domain == Domain::Save && self.save_host.is_some() {
                     match cmd.name.as_str() {
                         "SAVE" => return self.op_save(st, cmd),
@@ -618,99 +512,46 @@ impl Vm {
                         _ => {}
                     }
                 }
-               
-               
-               
+
                 if domain == Domain::Graphics && cmd.name == "FONT" {
-                    let args = domain_args
-                        .take()
-                        .unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+                    let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
                     self.apply_text_font(cmd, &args);
                     self.emit_domain_borrowed(domain, &cmd.name, args);
                     return Ok(StepOutcome::Continue);
                 }
-               
-               
-               
-               
-                let args = domain_args
-                    .take()
-                    .unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+
+                let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
                 self.emit_domain_borrowed(domain, &cmd.name, args);
-               
-               
-               
-               
-                let handled = (self.graphics_host.is_some()
-                    && matches!(domain, Domain::Graphics | Domain::Window))
+
+                let handled = (self.graphics_host.is_some() && matches!(domain, Domain::Graphics | Domain::Window))
                     || (self.graphics_host.is_some()
                         && domain == Domain::Menu
                         && matches!(cmd.name.as_str(), "MENU" | "MENUEND"))
-                   
-                   
-                   
-                    || (self.graphics_host.is_some()
-                        && domain == Domain::Movie
-                        && cmd.name == "YMVEND")
+                    || (self.graphics_host.is_some() && domain == Domain::Movie && cmd.name == "YMVEND")
                     || (self.sound_host.is_some()
                         && domain == Domain::Sound
                         && matches!(cmd.name.as_str(), "SOUND" | "SOUNDEND"))
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                   
-                    || (self.save_host.is_some()
-                        && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
+                    || (self.save_host.is_some() && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
                 if !handled {
                     if matches!(cmd.name.as_str(), "MIDI" | "MIDIEND" | "MIDIINFO" | "CDDA") {
-                       
-                       
-                       
-                       
                         self.report_aligned_stub(
                             &cmd.name,
                             "the official 0.495 handler is an empty stub (0x44aa40/0x44aa60/0x44aa80,\
                              CDDA 0x429fb0),同型对齐:只发域事件,无媒体输出(声音台账 N0-10)",
                         );
                     } else if domain == Domain::System {
-                       
-                       
-                       
-                       
-                       
-                       
-                       
-                       
-                       
-                       
-                       
-                       
-                       
                         self.report_aligned_stub(
                             &cmd.name,
                             "SYSTEM arguments are host window/process policy (screensaver, background execution, client-area size,\
                              计时器),无脚本可见返回;内核只发域事件(域事件契约 §9)",
                         );
                     } else if domain == Domain::Emote {
-                       
-                       
-                       
-                       
                         self.report_unimplemented(
                             &cmd.name,
-                             "E-mote domain: deferred (master) (roadmap B9, owner-ordered hold);\
+                            "E-mote domain: deferred (master) (roadmap B9, owner-ordered hold);\
                              语义属 E-mote 运行时,内核边界外",
                         );
                     } else {
-                       
-                       
-                       
-                       
                         self.report_unimplemented(
                             &cmd.name,
                             "domain command not wired: the semantics belong to the host domain state machine (domain boundaries in \
@@ -721,7 +562,10 @@ impl Vm {
                 Ok(StepOutcome::Continue)
             }
             HandlerKind::Unknown => {
-                self.report_unimplemented(&cmd.name, "the command has no handler (no manual page or semantics not evidenced)");
+                self.report_unimplemented(
+                    &cmd.name,
+                    "the command has no handler (no manual page or semantics not evidenced)",
+                );
                 Ok(StepOutcome::Continue)
             }
         }
@@ -743,7 +587,7 @@ mod tests {
                 117 => "SYSTEMMODE".to_string(),
                 _ => format!("X{i}"),
             };
-           
+
             let args: Vec<Arg> = if i == 7 {
                 vec![
                     Arg {

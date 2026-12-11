@@ -13,31 +13,23 @@ pub struct MovieAudioStats {
 
 pub struct MovieAudio {
     ring: Vec<i16>,
-   
+
     read: usize,
-   
+
     len: usize,
-   
+
     rate: u32,
-   
-   
-   
-   
-   
+
     out_rate: u32,
-   
+
     channels: u16,
-   
+
     volume: i64,
-   
+
     playing: bool,
-   
+
     phase: f64,
-   
-   
-   
-   
-   
+
     end_pts: Option<f64>,
     stats: MovieAudioStats,
 }
@@ -66,7 +58,6 @@ impl MovieAudio {
         }
     }
 
-   
     pub fn clear(&mut self) {
         self.read = 0;
         self.len = 0;
@@ -85,19 +76,11 @@ impl MovieAudio {
         self.playing = playing;
     }
 
-   
     pub fn push(&mut self, sample_rate: u32, channels: u16, samples: &[i16]) {
         self.push_with_pts(sample_rate, channels, samples, None);
     }
 
-   
-    pub fn push_with_pts(
-        &mut self,
-        sample_rate: u32,
-        channels: u16,
-        samples: &[i16],
-        end_pts: Option<f64>,
-    ) {
+    pub fn push_with_pts(&mut self, sample_rate: u32, channels: u16, samples: &[i16], end_pts: Option<f64>) {
         if sample_rate == 0 || channels == 0 || samples.is_empty() {
             return;
         }
@@ -107,14 +90,12 @@ impl MovieAudio {
             self.channels = channels;
         }
         if self.ring.is_empty() {
-           
             self.ring = vec![0i16; RING_SAMPLES];
         }
         let src_ch = usize::from(channels);
         let frames = samples.len() / src_ch;
         let cap_frames = RING_SAMPLES / 2;
-       
-       
+
         let skip = frames.saturating_sub(cap_frames);
         let frames = frames - skip;
         if self.len + frames > cap_frames {
@@ -143,17 +124,7 @@ impl MovieAudio {
         self.stats.pushed_frames += frames as u64;
     }
 
-   
-   
-   
-   
     pub fn render(&mut self, out: &mut [f32], out_rate: u32, channels: usize) {
-       
-       
-       
-       
-       
-       
         if out_rate != 0 {
             self.out_rate = out_rate;
         }
@@ -168,10 +139,7 @@ impl MovieAudio {
         let ratio = f64::from(self.rate) / f64::from(out_rate);
         let cap_frames = RING_SAMPLES / 2;
         let mut produced = 0usize;
-       
-       
-       
-       
+
         const I16_SCALE: f32 = 1.0 / 32768.0;
         while produced < out_frames {
             if self.len == 0 {
@@ -179,17 +147,11 @@ impl MovieAudio {
                 break;
             }
             let a = self.read & RING_MASK;
-            let (l0, r0) = (
-                self.ring[a] as f32 * I16_SCALE,
-                self.ring[a + 1] as f32 * I16_SCALE,
-            );
-           
+            let (l0, r0) = (self.ring[a] as f32 * I16_SCALE, self.ring[a + 1] as f32 * I16_SCALE);
+
             let (l1, r1) = if self.len >= 2 {
                 let b = (self.read + 2) & RING_MASK;
-                (
-                    self.ring[b] as f32 * I16_SCALE,
-                    self.ring[b + 1] as f32 * I16_SCALE,
-                )
+                (self.ring[b] as f32 * I16_SCALE, self.ring[b + 1] as f32 * I16_SCALE)
             } else {
                 (l0, r0)
             };
@@ -214,7 +176,6 @@ impl MovieAudio {
                 }
             }
             if self.phase >= 1.0 {
-               
                 self.phase = 0.0;
                 if produced < out_frames {
                     self.stats.underrun_frames += (out_frames - produced) as u64;
@@ -236,22 +197,15 @@ impl MovieAudio {
         self.len
     }
 
-   
-   
     #[must_use]
     pub fn free_frames(&self) -> usize {
         (RING_SAMPLES / 2).saturating_sub(self.len)
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn audible_pts(&self) -> Option<f64> {
         let end = self.end_pts?;
         if !end.is_finite() || self.rate == 0 {
-           
             return None;
         }
         Some(end - self.len as f64 / f64::from(self.rate))
@@ -262,7 +216,6 @@ impl MovieAudio {
         self.rate
     }
 
-   
     #[must_use]
     pub fn out_rate(&self) -> u32 {
         self.out_rate
@@ -278,7 +231,7 @@ mod tests {
         let mut m = MovieAudio::new();
         m.set_playing(true);
         m.set_volume(256);
-       
+
         let mut pcm = Vec::with_capacity(960);
         for _ in 0..480 {
             pcm.push(1000);
@@ -303,7 +256,11 @@ mod tests {
         let mut out = vec![0.0f32; 960];
         m.render(&mut out, 48_000, 2);
         assert!(out.iter().all(|v| *v == 0.0));
-        assert_eq!(m.queued_frames(), 0, "muted output must still be consumed to avoid lag after unmute");
+        assert_eq!(
+            m.queued_frames(),
+            0,
+            "muted output must still be consumed to avoid lag after unmute"
+        );
     }
 
     #[test]
@@ -311,7 +268,7 @@ mod tests {
         let mut m = MovieAudio::new();
         m.set_playing(true);
         m.set_volume(256);
-       
+
         let mut pcm = Vec::with_capacity(2 * 2000);
         for i in 0..2000 {
             let v = i as i16;
@@ -350,28 +307,24 @@ mod tests {
         assert_eq!(m.rate(), 0);
     }
 
-   
-   
-   
-   
-   
-   
     #[test]
     fn out_rate_recorded_before_any_push() {
         let mut m = MovieAudio::new();
         assert_eq!(m.out_rate(), 0, "initially unknown");
-       
+
         let mut out = [0.0f32; 32];
         m.render(&mut out, 48_000, 2);
-        assert_eq!(m.out_rate(), 48_000, "the device rate is independent of the movie; record it first");
+        assert_eq!(
+            m.out_rate(),
+            48_000,
+            "the device rate is independent of the movie; record it first"
+        );
         assert_eq!(m.rate(), 0, "source rate still unknown");
 
-       
         m.render(&mut out, 44_100, 2);
         assert_eq!(m.out_rate(), 44_100, "路由变化后设备率要更新");
     }
 
-   
     #[test]
     fn out_rate_pairs_with_source_rate() {
         let mut m = MovieAudio::new();

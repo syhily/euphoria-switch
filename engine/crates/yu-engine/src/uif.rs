@@ -87,10 +87,7 @@ const DEFAULT_API_SETS: &[(&str, &[&str])] = &[
         "gettextextentpoint32",
         &["gettextextentpoint32a", "gettextextentpoint32w"],
     ),
-    (
-        "gettextextentpoint",
-        &["gettextextentpointa", "gettextextentpointw"],
-    ),
+    ("gettextextentpoint", &["gettextextentpointa", "gettextextentpointw"]),
     ("textout", &["textouta", "textoutw"]),
     ("exttextout", &["exttextouta", "exttextoutw"]),
     ("appendmenu", &["appendmenua", "appendmenuw"]),
@@ -105,29 +102,24 @@ const DEFAULT_API_SETS: &[(&str, &[&str])] = &[
     ("tabbedtextout", &["tabbedtextouta", "tabbedtextoutw"]),
     ("messagebox", &["messageboxa", "messageboxw"]),
     ("messageboxex", &["messageboxexa", "messageboxexw"]),
-    (
-        "messageboxindirect",
-        &["messageboxindirecta", "messageboxindirectw"],
-    ),
-   
+    ("messageboxindirect", &["messageboxindirecta", "messageboxindirectw"]),
     ("msg", &["nccreate", "settext"]),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UifProfile {
-   
     pub render: TextTransform,
-   
+
     pub ui: TextTransform,
-   
+
     pub font: Option<PatchFont>,
-   
+
     pub window_title: Option<String>,
-   
+
     pub tunnel: Option<TunnelTable>,
-   
+
     pub conversion_codepage: u32,
-   
+
     pub evidence: Vec<String>,
 }
 
@@ -147,7 +139,6 @@ impl UifProfile {
         )
     }
 
-   
     #[must_use]
     pub fn apply_ui(&self, text: &str) -> String {
         if self.ui.is_empty() {
@@ -173,20 +164,19 @@ fn load_config(root: &Path) -> Result<Option<(PathBuf, Value)>, Failure> {
         if json_path.is_file() {
             let text = std::fs::read_to_string(&json_path)
                 .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", json_path.display())))?;
-           
-           
+
             let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
             let text = strip_json_comments(text);
-            let value = json::parse(&text)
-                .map_err(|e| Failure::runtime(format!("uif_config.json parse failed: {e}")))?;
+            let value =
+                json::parse(&text).map_err(|e| Failure::runtime(format!("uif_config.json parse failed: {e}")))?;
             return Ok(Some((json_path, value)));
         }
         let dat_path = current.join("uif_config.dat");
         if dat_path.is_file() {
             let bytes = std::fs::read(&dat_path)
                 .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", dat_path.display())))?;
-            let value = parse_bson(&bytes)
-                .map_err(|e| Failure::runtime(format!("uif_config.dat (BSON) parse failed: {e}")))?;
+            let value =
+                parse_bson(&bytes).map_err(|e| Failure::runtime(format!("uif_config.dat (BSON) parse failed: {e}")))?;
             return Ok(Some((dat_path, value)));
         }
         dir = current.parent();
@@ -230,7 +220,7 @@ fn strip_json_comments(text: &str) -> String {
                 }
                 Some('*') => {
                     chars.next();
-                   
+
                     out.push(' ');
                     let mut prev = '\0';
                     for next in chars.by_ref() {
@@ -278,7 +268,6 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
     let mut render = TextTransform::default();
     let mut ui = TextTransform::default();
 
-   
     let text_processor = object.get("text_processor").filter(|s| enabled(s));
     let custom_sets = text_processor
         .map(|tp| parse_custom_api_sets(tp, &mut evidence))
@@ -288,8 +277,6 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         .map(|v| parse_api_mask(Some(v), &custom_sets, &mut evidence))
         .unwrap_or(ApiMask::All);
 
-   
-   
     if let Some(section) = object.get("character_substitution") {
         if enabled(section) {
             if let Some(map) = char_map_lenient(
@@ -303,7 +290,6 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         }
     }
 
-   
     let mut conversion_codepage = 932u32;
     let mut use_tunnel = false;
     let mut tunnel_mapping: Option<String> = None;
@@ -421,13 +407,8 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         ));
     }
 
-   
-   
     let tunnel = if use_tunnel {
-        tunnel_mapping
-            .as_deref()
-            .map(tunnel_from_mapping)
-            .transpose()?
+        tunnel_mapping.as_deref().map(tunnel_from_mapping).transpose()?
     } else {
         let section = object.get("tunnel_decoder").filter(|s| enabled(s));
         let table = section
@@ -447,10 +428,8 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         }
     }
 
-   
     let font = parse_font_manager(root, object.get("font_manager"), &mut evidence)?;
 
-   
     let window_title = object
         .get("window_manager")
         .filter(|section| enabled(section))
@@ -462,7 +441,6 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         evidence.push(format!("uif: window_manager title={title}"));
     }
 
-   
     warn_unsupported_features(object, &mut evidence);
 
     Ok(Some(UifProfile {
@@ -503,9 +481,7 @@ fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Ve
                     target: "yu-engine::uif",
                     "[uif] memory_patcher has {patches} memory patches; the kernel does not rewrite process memory"
                 );
-                evidence.push(format!(
-                    "uif: memory_patcher patches={patches} (unsupported)"
-                ));
+                evidence.push(format!("uif: memory_patcher patches={patches} (unsupported)"));
             }
         }
     }
@@ -548,9 +524,7 @@ fn parse_font_manager(
         evidence.push("uif: font_manager spoof_enumeration (ignored by renderer)".to_string());
     }
     if let Some(charset) = override_charset {
-        evidence.push(format!(
-            "uif: font_manager override_charset={charset} (ignored)"
-        ));
+        evidence.push(format!("uif: font_manager override_charset={charset} (ignored)"));
     }
 
     let files = section
@@ -734,10 +708,7 @@ fn collect_mask(
     }
 }
 
-fn parse_custom_api_sets(
-    text_processor: &Value,
-    evidence: &mut Vec<String>,
-) -> BTreeMap<String, BTreeSet<String>> {
+fn parse_custom_api_sets(text_processor: &Value, evidence: &mut Vec<String>) -> BTreeMap<String, BTreeSet<String>> {
     let mut custom = BTreeMap::new();
     let Some(object) = text_processor.get("api_sets").and_then(Value::as_object) else {
         return custom;
@@ -782,8 +753,7 @@ fn mask_applies(rule: &ApiMask, enabled: &ApiMask, sink: Sink) -> bool {
         Sink::Render => RENDER_APIS,
         Sink::Ui => UI_APIS,
     };
-    apis.iter()
-        .any(|api| rule.matches(api) && enabled.matches(api))
+    apis.iter().any(|api| rule.matches(api) && enabled.matches(api))
 }
 
 fn enabled(section: &Value) -> bool {
@@ -865,8 +835,7 @@ fn tunnel_from_mapping(mapping: &str) -> Result<TunnelTable, Failure> {
     for unit in mapping.encode_utf16() {
         bytes.extend_from_slice(&unit.to_le_bytes());
     }
-    TunnelTable::from_bytes(&bytes)
-        .map_err(|d| Failure::runtime(format!("invalid UIF tunnel_mapping: {d}")))
+    TunnelTable::from_bytes(&bytes).map_err(|d| Failure::runtime(format!("invalid UIF tunnel_mapping: {d}")))
 }
 
 fn parse_bson(raw: &[u8]) -> Result<Value, String> {
@@ -926,8 +895,8 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
             }
             let start = at + 4;
             let stop = start + length as usize - 1;
-            let text = std::str::from_utf8(&bytes[start..stop])
-                .map_err(|e| format!("BSON string is not UTF-8: {e}"))?;
+            let text =
+                std::str::from_utf8(&bytes[start..stop]).map_err(|e| format!("BSON string is not UTF-8: {e}"))?;
             Ok((Value::String(text.to_string()), start + length as usize))
         }
         0x03 => bson_document(bytes, at),
@@ -944,10 +913,7 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
                 items.push((index, value));
             }
             items.sort_by_key(|(index, _)| *index);
-            Ok((
-                Value::Array(items.into_iter().map(|(_, value)| value).collect()),
-                next,
-            ))
+            Ok((Value::Array(items.into_iter().map(|(_, value)| value).collect()), next))
         }
         0x05 => {
             let length = read_i32(bytes, at, end)?;
@@ -955,7 +921,7 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
                 return Err("invalid BSON binary length".to_string());
             }
             let next = at + 4 + 1 + length as usize;
-           
+
             Ok((Value::String(format!("<binary {length} bytes>")), next))
         }
         0x06 | 0x0A | 0x7F | 0xFF => Ok((Value::Null, at)),
@@ -988,8 +954,7 @@ fn bson_cstring(bytes: &[u8], at: usize, end: usize) -> Result<(String, usize), 
     if pos >= end {
         return Err("BSON cstring out of bounds".to_string());
     }
-    let text =
-        std::str::from_utf8(&bytes[at..pos]).map_err(|e| format!("BSON key is not UTF-8: {e}"))?;
+    let text = std::str::from_utf8(&bytes[at..pos]).map_err(|e| format!("BSON key is not UTF-8: {e}"))?;
     Ok((text.to_string(), pos + 1))
 }
 
@@ -1015,11 +980,7 @@ mod tests {
     fn msg_api_set_only_covers_window_text() {
         let custom = BTreeMap::new();
         let mut evidence = Vec::new();
-        let mask = parse_api_mask(
-            Some(&json::Value::String("@MSG".into())),
-            &custom,
-            &mut evidence,
-        );
+        let mask = parse_api_mask(Some(&json::Value::String("@MSG".into())), &custom, &mut evidence);
         assert!(mask.matches("nccreate"));
         assert!(mask.matches("settext"));
         assert!(!mask.matches("messageboxa"));
@@ -1040,11 +1001,7 @@ mod tests {
         let mut evidence = Vec::new();
         let custom = parse_custom_api_sets(&tp, &mut evidence);
         let mut evidence = Vec::new();
-        let mask = parse_api_mask(
-            Some(&json::Value::String("@MSG".into())),
-            &custom,
-            &mut evidence,
-        );
+        let mask = parse_api_mask(Some(&json::Value::String("@MSG".into())), &custom, &mut evidence);
         assert!(mask.matches("textouta"));
         assert!(!mask.matches("nccreate"));
         let glyph = parse_api_mask(
@@ -1059,11 +1016,7 @@ mod tests {
     #[test]
     fn star_mask_enables_all_apis() {
         let mut evidence = Vec::new();
-        let mask = parse_api_mask(
-            Some(&json::Value::String("*".into())),
-            &BTreeMap::new(),
-            &mut evidence,
-        );
+        let mask = parse_api_mask(Some(&json::Value::String("*".into())), &BTreeMap::new(), &mut evidence);
         assert!(matches!(mask, ApiMask::All));
     }
 
@@ -1126,10 +1079,7 @@ mod tests {
         }
         let value = parse_bson(&bytes).unwrap();
         assert_eq!(
-            value
-                .get("rules")
-                .and_then(Value::as_array)
-                .map(|items| items.len()),
+            value.get("rules").and_then(Value::as_array).map(|items| items.len()),
             Some(2)
         );
     }

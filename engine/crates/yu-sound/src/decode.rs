@@ -35,8 +35,6 @@ impl Pcm {
         }
     }
 
-   
-   
     pub fn total_ms(&self) -> i64 {
         if self.sample_rate == 0 {
             return 0;
@@ -54,17 +52,12 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     let mut off = 12usize;
     while off + 8 <= bytes.len() {
         let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([
-            bytes[off + 4],
-            bytes[off + 5],
-            bytes[off + 6],
-            bytes[off + 7],
-        ]) as usize;
+        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
         let data = off + 8;
         if id == want && data + size <= bytes.len() {
             return Some((data, size));
         }
-       
+
         if size == 0 && id != want {
             off += 8;
         } else {
@@ -127,7 +120,7 @@ fn decode_ogg(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     Ok(Pcm {
         samples,
         channels,
-       
+
         bits: 16,
         sample_rate,
         codec: Codec::Ogg,
@@ -191,17 +184,14 @@ fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
         samples,
         channels: channels as u16,
         bits: 16,
-       
+
         sample_rate: 48_000,
-       
+
         codec: Codec::Ogg,
     })
 }
 
-fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {   
-
-   
-   
+fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     match wav_chunk(bytes, b"fmt ") {
         Some((off, len)) if len >= 2 => {
             let tag = u16::from_le_bytes([bytes[off], bytes[off + 1]]);
@@ -211,14 +201,16 @@ fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
                 let (data_off, data_len) = wav_chunk(bytes, b"data").ok_or_else(|| {
                     error::recoverable(
                         code::DECODE_FAILED,
-                        format!("WAVE missing data chunk ({}); official -0x2760 fails the same way", display(name)),
+                        format!(
+                            "WAVE missing data chunk ({}); official -0x2760 fails the same way",
+                            display(name)
+                        ),
                     )
                 })?;
                 crate::acm::decode_acm_wave(name, &bytes[off..off + len], &bytes[data_off..data_off + data_len])
             }
         }
-       
-       
+
         _ => decode_wav_pcm(name, bytes),
     }
 }
@@ -226,8 +218,7 @@ fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
 fn decode_wav_pcm(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     let mut reader = match hound::WavReader::new(Cursor::new(bytes)) {
         Ok(reader) => reader,
-       
-       
+
         Err(hound::Error::Unsupported) => {
             return Err(error::recoverable(
                 code::DECODE_FAILED,

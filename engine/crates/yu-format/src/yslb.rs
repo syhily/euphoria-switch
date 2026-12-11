@@ -6,32 +6,29 @@ pub const HASH_BLOCK_BYTES: usize = 0x400;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelRecord {
-   
     pub name: Vec<u8>,
-   
+
     pub field_a: u32,
-   
+
     pub field_b: u32,
-   
+
     pub script_no: u16,
-   
+
     pub field_d: u8,
-   
+
     pub field_e: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YslLabels {
-   
     pub version: u32,
-   
+
     pub hash_block: Box<[u8; HASH_BLOCK_BYTES]>,
-   
+
     pub entries: Vec<LabelRecord>,
 }
 
 impl YslLabels {
-   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSLB")?;
         let count = header.word08 as usize;
@@ -45,9 +42,10 @@ impl YslLabels {
         let mut at = records_at;
         let mut entries = Vec::with_capacity(count.min(8192));
         for _ in 0..count {
-            let name_len = *buf.get(at).ok_or_else(|| {
-                truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length")
-            })? as usize;
+            let name_len = *buf
+                .get(at)
+                .ok_or_else(|| truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length"))?
+                as usize;
             let name_at = at
                 .checked_add(1)
                 .ok_or_else(|| limit(origin, at as u64, "YSLB name start"))?;
@@ -60,9 +58,7 @@ impl YslLabels {
             if end > buf.len() {
                 return Err(truncated(origin, end, buf.len(), "YSLB record tail"));
             }
-            let word = |i: usize| {
-                u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap())
-            };
+            let word = |i: usize| u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap());
             entries.push(LabelRecord {
                 name: buf[name_at..tail_at].to_vec(),
                 field_a: word(0),
@@ -80,7 +76,6 @@ impl YslLabels {
         })
     }
 
-   
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<&LabelRecord> {
         self.entries.iter().find(|e| e.name == name)

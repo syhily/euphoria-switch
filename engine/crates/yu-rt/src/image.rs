@@ -2,19 +2,12 @@ pub(crate) fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 12 && bytes.starts_with(b"YCG\0") {
         let w = le32(&bytes[4..8]);
         let h = le32(&bytes[8..12]);
-       
-       
-        if w > 0
-            && h > 0
-            && w <= yu_format::ycg::MAX_DIMENSION
-            && h <= yu_format::ycg::MAX_DIMENSION
-        {
+
+        if w > 0 && h > 0 && w <= yu_format::ycg::MAX_DIMENSION && h <= yu_format::ycg::MAX_DIMENSION {
             return Some((w, h));
         }
     }
     if bytes.len() >= 0x24 && bytes.starts_with(b"YDG\0YU-RIS\0\0") {
-       
-       
         let w = u16::from_le_bytes([bytes[0x20], bytes[0x21]]) as u32;
         let h = u16::from_le_bytes([bytes[0x22], bytes[0x23]]) as u32;
         if w > 0 && h > 0 && w <= 0x2000 && h <= 0x2000 {
@@ -68,8 +61,7 @@ fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
     } else {
         return None;
     };
-   
-   
+
     const MAX_WEBP_DIMENSION: u32 = 0x3FFF;
     if w > 0 && h > 0 && w <= MAX_WEBP_DIMENSION && h <= MAX_WEBP_DIMENSION {
         Some((w, h))
@@ -86,7 +78,7 @@ fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
             continue;
         }
         let marker = bytes[i + 1];
-       
+
         if marker == 0xFF {
             i += 1;
             continue;
@@ -95,7 +87,7 @@ fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
             i += 2;
             continue;
         }
-       
+
         if marker == 0xDA {
             return None;
         }
@@ -165,7 +157,6 @@ mod tests {
 
     #[test]
     fn webp_headers() {
-       
         let mut b = vec![0u8; 40];
         b[..4].copy_from_slice(b"RIFF");
         b[8..12].copy_from_slice(b"WEBP");
@@ -174,7 +165,6 @@ mod tests {
         b[27..30].copy_from_slice(&(720u32 - 1).to_le_bytes()[..3]);
         assert_eq!(pixel_size(&b), Some((1280, 720)));
 
-       
         let mut b = vec![0u8; 40];
         b[..4].copy_from_slice(b"RIFF");
         b[8..12].copy_from_slice(b"WEBP");
@@ -184,7 +174,6 @@ mod tests {
         b[28..30].copy_from_slice(&720u16.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1280, 720)));
 
-       
         let mut b = vec![0u8; 40];
         b[..4].copy_from_slice(b"RIFF");
         b[8..12].copy_from_slice(b"WEBP");
@@ -194,21 +183,17 @@ mod tests {
         b[21..25].copy_from_slice(&bits.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1280, 720)));
 
-       
         assert_eq!(pixel_size(b"RIFF\x00\x00\x00\x00WEB"), None);
     }
 
     #[test]
     fn ydg_header() {
-       
-       
-       
         let mut b = vec![0u8; 0x40];
         b[..12].copy_from_slice(b"YDG\0YU-RIS\0\0");
         b[0x20..0x22].copy_from_slice(&1920u16.to_le_bytes());
         b[0x22..0x24].copy_from_slice(&1080u16.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1920, 1080)));
-       
+
         assert_eq!(pixel_size(b"YDG\0YU-RIS\0\0"), None);
         b[0x20..0x22].copy_from_slice(&0u16.to_le_bytes());
         assert_eq!(pixel_size(&b), None);
@@ -218,14 +203,12 @@ mod tests {
 
     #[test]
     fn ycg_header() {
-       
-       
         let mut b = vec![0u8; 0x38];
         b[..4].copy_from_slice(b"YCG\0");
         b[0x04..0x08].copy_from_slice(&1280u32.to_le_bytes());
         b[0x08..0x0c].copy_from_slice(&960u32.to_le_bytes());
         assert_eq!(pixel_size(&b), Some((1280, 960)));
-       
+
         assert_eq!(pixel_size(b"YCG\0"), None);
         b[0x04..0x08].copy_from_slice(&0u32.to_le_bytes());
         assert_eq!(pixel_size(&b), None);

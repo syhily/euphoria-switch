@@ -16,7 +16,7 @@ yu-rt = { path = "../yu-rt" }
 yu-format = { path = "../yu-format" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
 raw-window-handle = "0.6"
-wgpu = "27.0.1"
+wgpu = "31"
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 yu-platform = { path = "../yu-platform" }

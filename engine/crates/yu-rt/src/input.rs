@@ -7,41 +7,27 @@ pub type ButtonName = String;
 
 #[derive(Clone, Debug, Default)]
 pub struct InputBinding {
-   
     key_ids: BTreeMap<ButtonName, u16>,
-   
+
     count_ids: BTreeMap<ButtonName, u16>,
-   
+
     inp_id: Option<u16>,
-   
+
     keylast_id: Option<u16>,
     mouselast_id: Option<u16>,
-   
+
     any_id: Option<u16>,
-   
+
     inp_len: usize,
-   
-   
+
     code_ids: BTreeMap<u16, u16>,
-   
-   
-   
-   
-   
+
     key_code_by_id: Vec<Option<u16>>,
-   
+
     count_code_by_id: Vec<Option<u16>>,
 }
 
 impl InputBinding {
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn from_sysvars(sysvars: &crate::sysvar_abi::SysVarTable) -> Self {
         let mut b = InputBinding {
             key_code_by_id: vec![None; sysvars.decls.len()],
@@ -61,8 +47,6 @@ impl InputBinding {
                 "_KEY_ANY" => b.any_id = Some(id),
                 _ => {
                     if let Some(rest) = name.strip_prefix("_CODE_") {
-                       
-                       
                         if let Some(code) = button_code(rest) {
                             b.code_ids.insert(id, code);
                         }
@@ -77,7 +61,6 @@ impl InputBinding {
                         b.key_ids.insert(format!("KEY_{rest}"), id);
                         b.key_code_by_id[id as usize] = button_code(rest);
                     } else if let Some(rest) = name.strip_prefix("_MOUSE_") {
-                       
                         if is_mouse_button(rest) {
                             let button = format!("MOUSE_{rest}");
                             b.key_ids.insert(button.clone(), id);
@@ -94,12 +77,8 @@ impl InputBinding {
         self.key_ids.get(button).copied()
     }
 
-   
     pub fn button_of_id(&self, id: u16) -> Option<&str> {
-        self.key_ids
-            .iter()
-            .find(|(_, &v)| v == id)
-            .map(|(k, _)| k.as_str())
+        self.key_ids.iter().find(|(_, &v)| v == id).map(|(k, _)| k.as_str())
     }
 
     pub fn count_id(&self, button: &str) -> Option<u16> {
@@ -126,38 +105,28 @@ impl InputBinding {
         self.any_id
     }
 
-   
     pub fn code_of_id(&self, id: u16) -> Option<u16> {
         self.code_ids.get(&id).copied()
     }
 
-   
     pub fn key_code_of_id(&self, id: u16) -> Option<u16> {
         self.key_code_by_id.get(usize::from(id)).copied().flatten()
     }
 
-   
     pub fn count_code_of_id(&self, id: u16) -> Option<u16> {
-        self.count_code_by_id
-            .get(usize::from(id))
-            .copied()
-            .flatten()
+        self.count_code_by_id.get(usize::from(id)).copied().flatten()
     }
 
-   
     pub fn buttons(&self) -> impl Iterator<Item = &str> {
         self.key_ids.keys().map(|s| s.as_str())
     }
 }
 
 fn is_mouse_button(rest: &str) -> bool {
-   
     let base = rest.trim_start_matches("NUM_");
     let mut chars = base.chars();
-    matches!(
-        chars.next(),
-        Some('L') | Some('R') | Some('M') | Some('U') | Some('D')
-    ) && chars.all(|c| c.is_ascii_digit())
+    matches!(chars.next(), Some('L') | Some('R') | Some('M') | Some('U') | Some('D'))
+        && chars.all(|c| c.is_ascii_digit())
 }
 
 static BUTTON_CODE_ABI: std::sync::LazyLock<Vec<(String, u16)>> =
@@ -174,8 +143,6 @@ fn parse_button_code_abi(tsv: &str) -> Vec<(String, u16)> {
 }
 
 pub fn button_code(base: &str) -> Option<u16> {
-   
-   
     static BUTTON_CODE_MAP: std::sync::LazyLock<std::collections::HashMap<String, u16>> =
         std::sync::LazyLock::new(|| {
             let mut map: std::collections::HashMap<String, u16> =
@@ -212,23 +179,20 @@ pub fn pad_button_code(pad: i64, button: i64) -> i64 {
 
 pub fn button_of_code(code: i64) -> Option<String> {
     let code = u16::try_from(code).ok()?;
-    BUTTON_CODE_ABI
-        .iter()
-        .find(|(_, c)| *c == code)
-        .map(|(n, _)| {
-            if n.starts_with("MOUSE") {
-                n.clone()
-            } else {
-                format!("KEY_{n}")
-            }
-        })
+    BUTTON_CODE_ABI.iter().find(|(_, c)| *c == code).map(|(n, _)| {
+        if n.starts_with("MOUSE") {
+            n.clone()
+        } else {
+            format!("KEY_{n}")
+        }
+    })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputFrame {
     pub pressed: BTreeSet<ButtonName>,
     pub pulses: BTreeSet<ButtonName>,
-   
+
     pub cursor: (i64, i64),
 }
 
@@ -246,7 +210,6 @@ impl InputFrame {
         self
     }
 
-   
     pub fn with_pulse(mut self, button: impl Into<ButtonName>) -> Self {
         self.pulses.insert(button.into());
         self
@@ -267,7 +230,6 @@ impl InputTimeline {
         Self::default()
     }
 
-   
     pub fn set(&mut self, frame: u64, frame_state: InputFrame) {
         self.frames.insert(frame, Rc::new(frame_state));
     }
@@ -276,23 +238,16 @@ impl InputTimeline {
         self.frames.get(&frame).map(Rc::as_ref)
     }
 
-   
     pub fn effective(&self, frame: u64) -> InputFrame {
-       
         self.effective_ref(frame).cloned().unwrap_or_default()
     }
 
-   
     pub fn effective_ref(&self, frame: u64) -> Option<&InputFrame> {
         self.frames.range(..=frame).next_back().map(|(_, f)| &**f)
     }
 
-   
     pub fn effective_shared(&self, frame: u64) -> Option<Rc<InputFrame>> {
-        self.frames
-            .range(..=frame)
-            .next_back()
-            .map(|(_, f)| Rc::clone(f))
+        self.frames.range(..=frame).next_back().map(|(_, f)| Rc::clone(f))
     }
 
     pub fn prune_before(&mut self, frame: u64) {
@@ -310,29 +265,28 @@ impl InputTimeline {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputSettings {
-   
     pub keyboard: bool,
-   
+
     pub mouse: bool,
-   
+
     pub pad: bool,
-   
+
     pub mouse_mode: u8,
-   
+
     pub mouse_time_ms: i64,
-   
+
     pub move_reactive: bool,
-   
+
     pub click_reactive: bool,
-   
+
     pub wheel_reactive: bool,
-   
+
     pub cursor: i64,
-   
+
     pub cursor_hotspot: (i64, i64),
-   
+
     pub cursor_id: Vec<u8>,
-   
+
     pub cursor_warp: Option<(Option<i64>, Option<i64>)>,
 }
 
@@ -342,8 +296,7 @@ impl Default for InputSettings {
             keyboard: true,
             mouse: true,
             pad: true,
-           
-           
+
             mouse_mode: 2,
             mouse_time_ms: 2500,
             move_reactive: true,
@@ -378,9 +331,8 @@ pub fn source_of_code(code: u16) -> InputSource {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counter {
-   
     pub value: i64,
-   
+
     pub down: bool,
 }
 
@@ -395,8 +347,6 @@ impl Counter {
         self.down = down;
     }
 
-   
-   
     fn write(&mut self, value: i64) {
         self.value = if self.down {
             if value > 0 {
@@ -417,18 +367,17 @@ pub struct InputState {
     counters: BTreeMap<u16, Counter>,
     counts: BTreeMap<u16, i64>,
     settings: InputSettings,
-   
+
     prev: Rc<InputFrame>,
     current: Rc<InputFrame>,
-   
+
     empty_frame: Rc<InputFrame>,
-   
-   
+
     button_codes: FxHashMap<String, Option<u16>>,
-   
+
     keylast: i64,
     mouselast: i64,
-   
+
     code_overrides: BTreeMap<u16, i64>,
 }
 
@@ -441,13 +390,13 @@ impl Default for InputState {
 impl InputState {
     pub fn new() -> Self {
         let mut counters = BTreeMap::new();
-       
+
         counters.insert(0, Counter::default());
-       
+
         for code in 1..=7u16 {
             counters.insert(code, Counter::default());
         }
-       
+
         for (_, code) in BUTTON_CODE_ABI.iter() {
             counters.entry(*code).or_insert_with(Counter::default);
         }
@@ -465,7 +414,6 @@ impl InputState {
         }
     }
 
-   
     pub fn settings(&self) -> &InputSettings {
         &self.settings
     }
@@ -474,7 +422,6 @@ impl InputState {
         &mut self.settings
     }
 
-   
     pub fn apply_input(&mut self, key: Option<bool>, pad: Option<bool>, mouse: Option<bool>) {
         if let Some(v) = key {
             self.settings.keyboard = v;
@@ -487,7 +434,6 @@ impl InputState {
         }
     }
 
-   
     #[allow(clippy::too_many_arguments)]
     pub fn apply_mouse(
         &mut self,
@@ -542,29 +488,26 @@ impl InputState {
         }
     }
 
-   
     pub fn take_cursor_warp(&mut self) -> Option<(Option<i64>, Option<i64>)> {
         self.settings.cursor_warp.take()
     }
 
-   
     pub fn advance(&mut self, frame: u64, timeline: &InputTimeline) {
-       
-       
         let now = timeline
             .effective_shared(frame)
             .unwrap_or_else(|| Rc::clone(&self.empty_frame));
-       
+
         let mut down = DownSet::default();
         for name in now.pressed.iter().chain(now.pulses.iter()) {
             if let Some(code) = self.resolve_button_code(name) {
                 down.insert(code);
             }
         }
-       
-        let any_down = self.counters.iter().any(|(code, _)| {
-            source_of_code(*code) == InputSource::Keyboard && *code != 0 && down.contains(*code)
-        });
+
+        let any_down = self
+            .counters
+            .iter()
+            .any(|(code, _)| source_of_code(*code) == InputSource::Keyboard && *code != 0 && down.contains(*code));
 
         let keyboard = self.settings.keyboard;
         let mouse = self.settings.mouse;
@@ -577,25 +520,17 @@ impl InputState {
                 InputSource::Pad => pad,
             };
             if !allowed {
-               
                 continue;
             }
-            let pressed = if *code == 0 {
-                any_down
-            } else {
-                down.contains(*code)
-            };
+            let pressed = if *code == 0 { any_down } else { down.contains(*code) };
             let rising = pressed && !counter.down;
             counter.step(pressed);
             if rising {
                 *self.counts.entry(*code).or_insert(0) += 1;
                 match source {
                     InputSource::Keyboard => self.keylast = i64::from(*code),
-                   
-                   
-                    InputSource::Mouse if matches!(*code, 1 | 2 | 4) => {
-                        self.mouselast = i64::from(*code)
-                    }
+
+                    InputSource::Mouse if matches!(*code, 1 | 2 | 4) => self.mouselast = i64::from(*code),
                     _ => {}
                 }
             }
@@ -604,7 +539,6 @@ impl InputState {
         self.current = now;
     }
 
-   
     fn resolve_button_code(&mut self, name: &str) -> Option<u16> {
         if let Some(hit) = self.button_codes.get(name) {
             return *hit;
@@ -614,14 +548,12 @@ impl InputState {
         code
     }
 
-   
     pub fn counter(&self, button: &str) -> i64 {
         code_of_button_name(button)
             .and_then(|code| self.counters.get(&code).map(|c| c.value))
             .unwrap_or(0)
     }
 
-   
     pub fn counter_code(&self, code: i64) -> i64 {
         u16::try_from(code)
             .ok()
@@ -629,28 +561,20 @@ impl InputState {
             .unwrap_or(0)
     }
 
-   
     pub fn count(&self, button: &str) -> i64 {
         code_of_button_name(button)
             .and_then(|code| self.counts.get(&code).copied())
             .unwrap_or(0)
     }
 
-   
     pub fn count_code(&self, code: u16) -> i64 {
-       
         self.counts.get(&code).copied().unwrap_or(0)
     }
 
-   
     pub fn any_counter(&self) -> i64 {
         self.counters.get(&0).map(|c| c.value).unwrap_or(0)
     }
 
-   
-   
-   
-   
     pub fn inp(&self, index: i64) -> Result<i64, yu_log::Diag> {
         if index <= 0 {
             return Ok(0);
@@ -658,49 +582,30 @@ impl InputState {
         Ok(self.counter_code(index))
     }
 
-   
     pub fn code_value(&self, id: u16, default: u16) -> i64 {
         *self.code_overrides.get(&id).unwrap_or(&(default as i64))
     }
 
-   
     pub fn set_code(&mut self, id: u16, value: i64) {
         self.code_overrides.insert(id, value);
     }
 
-   
-   
-   
-   
-   
-   
-   
-    pub fn text_advance_requested(
-        &self,
-        click_buttons: &[i64; 4],
-        skip_buttons: &[i64; 4],
-    ) -> bool {
+    pub fn text_advance_requested(&self, click_buttons: &[i64; 4], skip_buttons: &[i64; 4]) -> bool {
         self.text_click_requested(click_buttons) || self.text_skip_requested(skip_buttons)
     }
 
-   
-   
-   
-   
     pub fn text_click_requested(&self, click_buttons: &[i64; 4]) -> bool {
         click_buttons
             .iter()
             .any(|code| *code > 0 && *code != 0x3ff && self.counter_code(*code) == 1)
     }
 
-   
     pub fn text_skip_requested(&self, skip_buttons: &[i64; 4]) -> bool {
         skip_buttons
             .iter()
             .any(|code| *code > 0 && *code != 0x3ff && self.counter_code(*code) > 0)
     }
 
-   
     pub fn pad_counter(&self, code: i64, is_num: bool) -> i64 {
         let code = u16::try_from(code).unwrap_or(u16::MAX);
         if is_num {
@@ -710,7 +615,6 @@ impl InputState {
         }
     }
 
-   
     pub fn set_pad_counter(&mut self, code: i64, value: i64, is_num: bool) {
         let Ok(code) = u16::try_from(code) else {
             return;
@@ -722,19 +626,12 @@ impl InputState {
         }
     }
 
-   
-   
-   
-   
-   
-   
     pub fn set_counter(&mut self, button: &str, value: i64) {
         if let Some(code) = code_of_button_name(button) {
             self.counters.entry(code).or_default().write(value);
         }
     }
 
-   
     pub fn set_counter_code(&mut self, code: i64, value: i64) {
         let Ok(code) = u16::try_from(code) else {
             return;
@@ -749,7 +646,6 @@ impl InputState {
         self.current.cursor
     }
 
-   
     pub fn set_cursor(&mut self, x: i64, y: i64) {
         Rc::make_mut(&mut self.current).cursor = (x, y);
     }
@@ -762,12 +658,6 @@ impl InputState {
         self.mouselast
     }
 
-   
-   
-   
-   
-   
-   
     pub fn set_last(&mut self, key: bool, value: i64) {
         if key {
             self.keylast = value;
@@ -776,17 +666,14 @@ impl InputState {
         }
     }
 
-   
     pub fn current(&self) -> &InputFrame {
         self.current.as_ref()
     }
 
-   
     pub fn previous(&self) -> &InputFrame {
         self.prev.as_ref()
     }
 
-   
     pub fn counter_codes(&self) -> impl Iterator<Item = u16> + '_ {
         self.counters.keys().copied()
     }
@@ -835,10 +722,7 @@ fn code_of_button_name(name: &str) -> Option<u16> {
 
 fn pad_code_of_name(rest: &str) -> Option<u16> {
     let (kind, rest) = rest.split_once(|c: char| c.is_ascii_digit())?;
-    let number = rest
-        .chars()
-        .take_while(|c| c.is_ascii_digit())
-        .collect::<String>();
+    let number = rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>();
     let pad: i64 = number.parse().ok()?;
     let code = match kind {
         "UP" => pad_dir_code(0, pad),
@@ -946,7 +830,11 @@ mod tests {
         assert_eq!(st.counter("KEY_Z"), before, "counters freeze while KEY is disabled");
         st.apply_input(Some(true), None, None);
         st.advance(2, &tl);
-        assert_eq!(st.counter("KEY_Z"), 1, "re-enabling produces a press edge from the physical state");
+        assert_eq!(
+            st.counter("KEY_Z"),
+            1,
+            "re-enabling produces a press edge from the physical state"
+        );
     }
 
     #[test]
@@ -966,10 +854,7 @@ mod tests {
     #[test]
     fn wheel_pulse_is_one_frame() {
         let mut tl = InputTimeline::new();
-        tl.set(
-            0,
-            InputFrame::new(std::iter::empty::<&str>()).with_pulse("MOUSE_U"),
-        );
+        tl.set(0, InputFrame::new(std::iter::empty::<&str>()).with_pulse("MOUSE_U"));
         tl.set(1, InputFrame::new(std::iter::empty::<&str>()));
         let mut st = InputState::new();
         st.advance(0, &tl);
@@ -997,7 +882,11 @@ mod tests {
     fn inp_write_uses_same_clamp_as_named_buttons() {
         let mut st = InputState::new();
         st.set_counter_code(0x5a, 7);
-        assert_eq!(st.inp(0x5a).unwrap(), 0, "positive write-backs clear to 0 when not held");
+        assert_eq!(
+            st.inp(0x5a).unwrap(),
+            0,
+            "positive write-backs clear to 0 when not held"
+        );
         let mut tl = InputTimeline::new();
         tl.set(0, InputFrame::new(["KEY_Z"]));
         st.advance(0, &tl);

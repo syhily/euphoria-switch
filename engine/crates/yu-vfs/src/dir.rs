@@ -7,26 +7,21 @@ use yu_log::{code, Boundary, Diag};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DirSkip {
-   
     pub path: String,
-   
-   
+
     pub reason: &'static str,
 }
 
 pub struct DirSource {
     root: PathBuf,
     codec: Codec,
-   
-   
-   
+
     files: HashMap<LookupKey, PathBuf>,
     tree: DirTree,
     skipped: Vec<DirSkip>,
 }
 
 impl DirSource {
-   
     pub fn open(root: impl AsRef<Path>, codec: Codec) -> Result<Self, Diag> {
         let root = root.as_ref().to_path_buf();
         let meta = fs::symlink_metadata(&root).map_err(|e| io_error(&root, e))?;
@@ -54,7 +49,6 @@ impl DirSource {
         &self.root
     }
 
-   
     pub fn skipped(&self) -> &[DirSkip] {
         &self.skipped
     }
@@ -63,7 +57,6 @@ impl DirSource {
         self.skipped.len()
     }
 
-   
     pub fn file_count(&self) -> usize {
         self.files.len()
     }
@@ -117,8 +110,6 @@ impl DirSource {
         Ok(())
     }
 
-   
-   
     fn relative_key(&mut self, rel: &Path) -> Option<Vec<u8>> {
         let mut bytes = Vec::new();
         for component in rel.components() {
@@ -206,18 +197,12 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_root(tag: &str) -> PathBuf {
-       
-       
-        let base = std::env::var_os("YURIS_TEST_TMP").map(PathBuf::from).unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-        });
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let base = std::env::var_os("YURIS_TEST_TMP")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let dir = base.join(format!("yu-vfs-{tag}-{}-{unique}", std::process::id()));
-        fs::create_dir_all(&dir)
-            .unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
+        fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
         dir
     }
 
@@ -244,12 +229,12 @@ mod tests {
     fn non_ascii_names_are_folded_to_codec_bytes() {
         let root = temp_root("nonascii");
         fs::write(root.join("ascii.txt"), b"a").unwrap();
-       
+
         let jp = root.join("日本語.txt");
         if fs::write(&jp, b"j").is_ok() {
             let src = DirSource::open(&root, Codec::Cp932).unwrap();
             assert!(src.exists(&LookupKey::new(b"ascii.txt", Codec::Cp932).unwrap()));
-           
+
             let raw = [0x93, 0xFA, 0x96, 0x7B, 0x8C, 0xEA, 0x2E, 0x74, 0x78, 0x74];
             let key = LookupKey::new(&raw, Codec::Cp932).unwrap();
             assert_eq!(src.open(&key).unwrap(), b"j");
@@ -262,7 +247,7 @@ mod tests {
     fn unencodable_name_is_skipped_and_counted() {
         let root = temp_root("unencodable");
         fs::write(root.join("ascii.txt"), b"a").unwrap();
-       
+
         let emoji = root.join("🙂.txt");
         if fs::write(&emoji, b"e").is_ok() {
             let src = DirSource::open(&root, Codec::Cp932).unwrap();
@@ -279,8 +264,7 @@ mod tests {
         let jp = root.join("日本語.txt");
         if fs::write(&jp, b"j").is_ok() {
             let src = DirSource::open(&root, Codec::Gbk).unwrap();
-           
-           
+
             let raw = [0xC8, 0xD5, 0xB1, 0xBE, 0xD5, 0x5A, 0x2E, 0x74, 0x78, 0x74];
             let key = LookupKey::new(&raw, Codec::Gbk).unwrap();
             assert_eq!(key.as_bytes(), &raw, "multibyte trail bytes must not be case-folded");

@@ -52,32 +52,25 @@ pub fn slice_chars(bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
 mod tests {
     use super::*;
 
-   
-   
-   
-   
     #[test]
     fn cp932_lead_bytes_are_two_byte_chars() {
         let s = vec![0x83, 0x54, 0x81, 0x5b, 0x83, 0x4e, 0x83, 0x8b];
         assert_eq!(char_count(&s), 4, "「サークル」 is 4 CP932 characters");
-       
+
         assert_eq!(slice_chars(&s, 0, 4), s);
-       
+
         assert_eq!(slice_chars(&s, 0, 1), vec![0x83, 0x54]);
         assert_eq!(slice_chars(&s, 1, 2), vec![0x81, 0x5b]);
     }
 
-   
     #[test]
     fn mixed_ascii_and_double_byte() {
-       
         let s = vec![b'a', 0x83, 0x54, b'b'];
         assert_eq!(char_count(&s), 3);
         assert_eq!(slice_chars(&s, 0, 2), vec![b'a', 0x83, 0x54]);
         assert_eq!(slice_chars(&s, 1, 3), vec![0x83, 0x54, b'b']);
     }
 
-   
     #[test]
     fn truncated_trailing_lead_is_single() {
         let s = vec![b'A', 0x83];

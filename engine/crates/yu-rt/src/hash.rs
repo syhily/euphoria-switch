@@ -33,12 +33,10 @@ pub fn crc32(data: &[u8]) -> u32 {
 mod tests {
     #[test]
     fn standard_check_value() {
-       
         assert_eq!(super::crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(super::crc32(b""), 0);
     }
 
-   
     #[test]
     fn table_matches_bitwise_reference() {
         fn bitwise(data: &[u8]) -> u32 {

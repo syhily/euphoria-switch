@@ -9,23 +9,20 @@ pub struct AudioMeta {
     pub channels: u16,
     pub bits: u16,
     pub sample_rate: u32,
-   
+
     pub total_frames: Option<u64>,
 }
 
 impl AudioMeta {
-   
     pub fn total_ms(&self) -> Option<i64> {
         let frames = self.total_frames?;
         if self.sample_rate == 0 {
             return Some(0);
         }
-        let ms = (u128::from(frames) * 1000 + u128::from(self.sample_rate) / 2)
-            / u128::from(self.sample_rate);
+        let ms = (u128::from(frames) * 1000 + u128::from(self.sample_rate) / 2) / u128::from(self.sample_rate);
         Some(ms as i64)
     }
 
-   
     pub fn is_exact(&self) -> bool {
         self.total_frames.is_some() && self.sample_rate != 0
     }
@@ -70,8 +67,7 @@ fn probe_opus(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let payload = page
         .first_payload
         .ok_or_else(|| fail("missing first page payload".to_string()))?;
-   
-   
+
     if payload.len() < 19 || &payload[..8] != b"OpusHead" {
         return Err(fail("first packet is not OpusHead".to_string()));
     }
@@ -84,15 +80,12 @@ fn probe_opus(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         ));
     }
     Ok(AudioMeta {
-       
         codec: Codec::Ogg,
         channels,
         bits: 16,
-       
+
         sample_rate: 48_000,
-        total_frames: page
-            .total_frames
-            .map(|granule| granule.saturating_sub(pre_skip)),
+        total_frames: page.total_frames.map(|granule| granule.saturating_sub(pre_skip)),
     })
 }
 
@@ -107,7 +100,7 @@ fn probe_ogg(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let payload = page
         .first_payload
         .ok_or_else(|| fail("missing first page payload".to_string()))?;
-   
+
     if payload.len() < 16 || payload[0] != 0x01 || &payload[1..7] != b"vorbis" {
         return Err(fail("first packet is not the Vorbis ident header".to_string()));
     }
@@ -122,13 +115,11 @@ fn probe_ogg(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
             ),
         ));
     }
-   
-   
-   
+
     Ok(AudioMeta {
         codec: Codec::Ogg,
         channels,
-       
+
         bits: 16,
         sample_rate,
         total_frames: page.total_frames,
@@ -143,17 +134,16 @@ struct OggScan<'a> {
 fn ogg_scan(bytes: &[u8]) -> Option<OggScan<'_>> {
     let first = first_page(bytes)?;
     let first_payload = Some(first.payload);
-   
-   
-    if let Some(total) = last_granule(bytes, first.serial, 8 * 1024)
-        .or_else(|| last_granule(bytes, first.serial, 160 * 1024))
+
+    if let Some(total) =
+        last_granule(bytes, first.serial, 8 * 1024).or_else(|| last_granule(bytes, first.serial, 160 * 1024))
     {
         return Some(OggScan {
             first_payload,
             total_frames: Some(total),
         });
     }
-   
+
     scan_forward(bytes, first_payload)
 }
 
@@ -200,12 +190,7 @@ fn parse_page(bytes: &[u8], off: usize) -> Option<Page> {
         bytes[off + 12],
         bytes[off + 13],
     ]);
-    let serial = u32::from_le_bytes([
-        bytes[off + 14],
-        bytes[off + 15],
-        bytes[off + 16],
-        bytes[off + 17],
-    ]);
+    let serial = u32::from_le_bytes([bytes[off + 14], bytes[off + 15], bytes[off + 16], bytes[off + 17]]);
     let segments = usize::from(bytes[off + 26]);
     if segments == 0 || off + 27 + segments > bytes.len() {
         return None;
@@ -240,10 +225,7 @@ fn last_granule(bytes: &[u8], serial: u32, window: usize) -> Option<u64> {
         if &bytes[i..i + 4] == b"OggS" {
             if let Some(page) = parse_page(bytes, i) {
                 let trailing = &bytes[page.payload_end..];
-                if page.serial == serial
-                    && page.granule >= 0
-                    && trailing.iter().all(|&b| b == 0)
-                {
+                if page.serial == serial && page.granule >= 0 && trailing.iter().all(|&b| b == 0) {
                     return Some(page.granule as u64);
                 }
             }
@@ -255,10 +237,7 @@ fn last_granule(bytes: &[u8], serial: u32, window: usize) -> Option<u64> {
     }
 }
 
-fn scan_forward<'a>(
-    bytes: &'a [u8],
-    first_payload: Option<&'a [u8]>,
-) -> Option<OggScan<'a>> {
+fn scan_forward<'a>(bytes: &'a [u8], first_payload: Option<&'a [u8]>) -> Option<OggScan<'a>> {
     let mut off = 0usize;
     let search_end = bytes.len().min(64 * 1024);
     while off + 4 <= search_end && &bytes[off..off + 4] != b"OggS" {
@@ -273,8 +252,6 @@ fn scan_forward<'a>(
             None => serial = Some(page.serial),
             Some(first) => {
                 if first != page.serial && page.granule > 0 {
-                   
-                   
                     other_audio_stream = true;
                 }
             }
@@ -323,8 +300,6 @@ fn probe_wav(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         ));
     }
     if tag != 1 {
-       
-       
         return Ok(AudioMeta {
             codec: Codec::Acm,
             channels: 0,
@@ -353,12 +328,7 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     let mut off = 12usize;
     while off + 8 <= bytes.len() {
         let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([
-            bytes[off + 4],
-            bytes[off + 5],
-            bytes[off + 6],
-            bytes[off + 7],
-        ]) as usize;
+        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
         let data = off + 8;
         if id == want && data + size <= bytes.len() {
             return Some((data, size));
@@ -388,7 +358,6 @@ fn display(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-   
     fn wav(frames: u32, rate: u32, channels: u16) -> Vec<u8> {
         let block = channels * 2;
         let data = frames * u32::from(block);
@@ -423,7 +392,6 @@ mod tests {
 
     #[test]
     fn wav_total_matches_pcm_conversion_exactly() {
-       
         for (frames, rate) in [(1u32, 44100u32), (1000, 44100), (132300, 44100), (48001, 48000)] {
             let bytes = wav(frames, rate, 1);
             let meta = probe(b"a", &bytes).expect("probe");
@@ -435,7 +403,7 @@ mod tests {
     #[test]
     fn non_pcm_wav_reports_unknown_duration() {
         let mut bytes = wav(10, 44100, 1);
-       
+
         bytes[20] = 3;
         let meta = probe(b"a", &bytes).expect("probe");
         assert_eq!(meta.codec, Codec::Acm);
@@ -445,7 +413,6 @@ mod tests {
 
     #[test]
     fn ogg_ident_and_granule_are_read_without_decoding() {
-       
         fn page(serial: u32, granule: i64, payload: &[u8]) -> Vec<u8> {
             assert!(payload.len() <= 255);
             let mut out = Vec::new();
@@ -489,7 +456,6 @@ mod tests {
 
     #[test]
     fn ogg_opus_head_and_granule_are_read() {
-       
         fn page(serial: u32, granule: i64, payload: &[u8]) -> Vec<u8> {
             assert!(payload.len() <= 255);
             let mut out = Vec::new();
@@ -519,7 +485,7 @@ mod tests {
         head.push(0);
 
         let mut bytes = page(9, 0, &head);
-       
+
         bytes.extend_from_slice(&page(9, 12_345 + 312, &[0u8; 4]));
         assert!(ogg_is_opus(&bytes), "OpusHead must be detected as Opus");
         let meta = probe(b"a.opus", &bytes).expect("probe");

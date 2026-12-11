@@ -17,47 +17,33 @@ pub fn supported_engine_version(version: u32) -> bool {
 pub struct IconImage {
     pub width: u32,
     pub height: u32,
-   
+
     pub rgba: Vec<u8>,
 }
 
 #[derive(Clone, Debug)]
 pub struct Identity {
-   
     pub project_name: String,
-   
+
     pub game_title: Option<String>,
-   
+
     pub engine_version: u32,
-   
+
     pub kernel_version: &'static str,
-   
+
     pub icon: Option<IconImage>,
 }
 
 impl Identity {
-   
-   
-   
-   
     #[must_use]
-    pub fn from_boot(
-        project: &Project,
-        title_bytes: &[u8],
-        engine_version: u32,
-        with_icon: bool,
-    ) -> Self {
+    pub fn from_boot(project: &Project, title_bytes: &[u8], engine_version: u32, with_icon: bool) -> Self {
         let project_name = project
             .root()
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let game_title = decode_title(title_bytes);
-        let icon = if with_icon {
-            load_icon(project.root())
-        } else {
-            None
-        };
+        let icon = if with_icon { load_icon(project.root()) } else { None };
         Self {
             project_name,
             game_title,
@@ -67,7 +53,6 @@ impl Identity {
         }
     }
 
-   
     #[must_use]
     pub fn display_title(&self) -> &str {
         match &self.game_title {
@@ -76,32 +61,21 @@ impl Identity {
         }
     }
 
-   
     #[must_use]
     pub fn engine_version_text(&self) -> String {
-        format!(
-            "{}.{:03}",
-            self.engine_version / 1000,
-            self.engine_version % 1000
-        )
+        format!("{}.{:03}", self.engine_version / 1000, self.engine_version % 1000)
     }
 
-   
-   
-   
-   
     #[must_use]
     pub fn engine_supported(&self) -> bool {
         supported_engine_version(self.engine_version)
     }
 
-   
     #[must_use]
     pub fn window_title(&self) -> String {
         self.window_title_for(self.display_title())
     }
 
-   
     #[must_use]
     pub fn window_title_for(&self, display: &str) -> String {
         format!(
@@ -113,7 +87,6 @@ impl Identity {
         )
     }
 
-   
     #[must_use]
     pub fn summary(&self) -> String {
         let icon = match &self.icon {
@@ -129,7 +102,6 @@ impl Identity {
         )
     }
 
-   
     #[must_use]
     pub fn to_json(&self) -> String {
         let icon = match &self.icon {
@@ -157,12 +129,8 @@ fn decode_title(bytes: &[u8]) -> Option<String> {
     if bytes.is_empty() {
         return None;
     }
-    let text = TextCodec::Cp932
-        .decode(bytes, b"ysbin/yscfg.ybn")
-        .ok()?;
-    let trimmed = text
-        .trim_matches(|c: char| c == '\0' || c.is_whitespace())
-        .to_string();
+    let text = TextCodec::Cp932.decode(bytes, b"ysbin/yscfg.ybn").ok()?;
+    let trimmed = text.trim_matches(|c: char| c == '\0' || c.is_whitespace()).to_string();
     if trimmed.is_empty() {
         None
     } else {
@@ -208,7 +176,7 @@ fn has_exe_extension(path: &Path) -> bool {
 
 struct Pe<'a> {
     data: &'a [u8],
-   
+
     sections: Vec<(u32, u32, u32, u32)>,
     resource_rva: u32,
 }
@@ -249,12 +217,7 @@ impl<'a> Pe<'a> {
             let virtual_address = read_u32(data, at + 12)?;
             let raw_size = read_u32(data, at + 16)?;
             let raw_pointer = read_u32(data, at + 20)?;
-            sections_out.push((
-                virtual_address,
-                virtual_size.max(raw_size),
-                raw_pointer,
-                raw_size,
-            ));
+            sections_out.push((virtual_address, virtual_size.max(raw_size), raw_pointer, raw_size));
         }
         Some(Self {
             data,
@@ -360,11 +323,7 @@ fn parse_icon_group(bytes: &[u8]) -> Vec<(u32, u16, u16)> {
         if at + 14 > bytes.len() {
             break;
         }
-        let width = if bytes[at] == 0 {
-            256
-        } else {
-            u32::from(bytes[at])
-        };
+        let width = if bytes[at] == 0 { 256 } else { u32::from(bytes[at]) };
         let Some(bpp) = read_u16(bytes, at + 6) else {
             break;
         };
@@ -399,10 +358,7 @@ fn icon_from_pe(data: &[u8]) -> Option<IconImage> {
     if icons.is_empty() {
         return None;
     }
-    let mut candidates: Vec<(u32, u16, u16)> = groups
-        .iter()
-        .flat_map(|(_, bytes)| parse_icon_group(bytes))
-        .collect();
+    let mut candidates: Vec<(u32, u16, u16)> = groups.iter().flat_map(|(_, bytes)| parse_icon_group(bytes)).collect();
     candidates.sort_by(|a, b| icon_rank(*a).cmp(&icon_rank(*b)));
     for (_, _, id) in candidates {
         let Some((_, bytes)) = icons.iter().find(|(icon_id, _)| *icon_id == u32::from(id)) else {
@@ -498,7 +454,7 @@ fn decode_dib_icon(bytes: &[u8]) -> Option<IconImage> {
             rgba[at + 3] = a;
         }
     }
-   
+
     if bpp == 32 && !any_alpha {
         for alpha in rgba.iter_mut().skip(3).step_by(4) {
             *alpha = 255;
@@ -547,7 +503,6 @@ fn read_i32(data: &[u8], at: usize) -> Option<i32> {
 mod tests {
     use super::*;
 
-   
     #[test]
     fn supported_range_matches_readme() {
         for version in [0, 255, 276, 292, 450, 466, 481, 486, 495, 500, 555] {

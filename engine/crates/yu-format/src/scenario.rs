@@ -2,24 +2,22 @@ use crate::Codec;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum UnitKind {
-   
     Macro,
-   
+
     Text,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnitSpan {
-   
     pub seq: u32,
     pub kind: UnitKind,
-   
+
     pub name: Vec<u8>,
-   
+
     pub text_start: usize,
-   
+
     pub text_end: usize,
-   
+
     pub quote: Option<u8>,
 }
 
@@ -38,21 +36,25 @@ pub struct Replacement<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RewriteError {
-   
     MissingSpan { seq: u32 },
-   
+
     LineBreak { seq: u32 },
-   
+
     Syntax { seq: u32 },
 }
 
 impl std::fmt::Display for RewriteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MissingSpan { seq } => write!(f, "replacement unit {seq} has no matching span in the line"),
+            Self::MissingSpan { seq } => {
+                write!(f, "replacement unit {seq} has no matching span in the line")
+            }
             Self::LineBreak { seq } => write!(f, "translation {seq} contains a newline"),
             Self::Syntax { seq } => {
-                write!(f, "inline translation {seq} would introduce a comment/scene marker/command prefix")
+                write!(
+                    f,
+                    "inline translation {seq} would introduce a comment/scene marker/command prefix"
+                )
             }
         }
     }
@@ -83,7 +85,6 @@ fn quoted(codec: Codec, bytes: &[u8], at: usize) -> Option<(usize, usize, usize)
     }
     let mut i = at + 1;
     while i < bytes.len() {
-       
         if bytes[i] == b'\\' && i + 1 < bytes.len() && bytes[i] < 0x80 {
             i += 2;
             continue;
@@ -99,7 +100,7 @@ fn quoted(codec: Codec, bytes: &[u8], at: usize) -> Option<(usize, usize, usize)
 struct MacroCall {
     name: Vec<u8>,
     end: usize,
-   
+
     first_quote: Option<(usize, usize, u8)>,
 }
 
@@ -187,9 +188,9 @@ pub fn scan_units(codec: Codec, line: &[u8], state: &mut LineState) -> Vec<UnitS
     let mut i = 0usize;
     let mut command_end: Option<usize> = None;
     let mut saw_command = false;
-   
+
     let mut content_start: Option<usize> = None;
-   
+
     let mut comment_at: Option<usize> = None;
     while i < line.len() {
         if state.in_block_comment {
@@ -251,10 +252,9 @@ pub fn scan_units(codec: Codec, line: &[u8], state: &mut LineState) -> Vec<UnitS
         return units;
     }
 
-   
     let text_start = if saw_command {
         let mut at = command_end.unwrap_or(first);
-       
+
         loop {
             let next = skip_ascii_space(line, at);
             if line.get(next) == Some(&b'\\') {
@@ -274,7 +274,6 @@ pub fn scan_units(codec: Codec, line: &[u8], state: &mut LineState) -> Vec<UnitS
         return units;
     }
 
-   
     let mut end = comment_at.unwrap_or(line.len());
     if end <= text_start {
         return units;
@@ -308,41 +307,28 @@ pub fn rewrite_line(
             continue;
         }
         if replacement.bytes.iter().any(|b| *b == b'\r' || *b == b'\n') {
-            return Err(RewriteError::LineBreak {
-                seq: replacement.seq,
-            });
+            return Err(RewriteError::LineBreak { seq: replacement.seq });
         }
         let Some(unit) = units.iter().find(|unit| {
             unit.seq == replacement.seq
                 && unit.kind == replacement.kind
                 && (unit.kind == UnitKind::Text || unit.name == uppercase_name(replacement.name))
         }) else {
-            return Err(RewriteError::MissingSpan {
-                seq: replacement.seq,
-            });
+            return Err(RewriteError::MissingSpan { seq: replacement.seq });
         };
         if unit.kind == UnitKind::Text {
-           
-           
             let trimmed = replacement
                 .bytes
                 .iter()
                 .position(|b| !b.is_ascii_whitespace())
                 .map_or(replacement.bytes, |at| &replacement.bytes[at..]);
-            let comment = replacement
-                .bytes
-                .windows(2)
-                .any(|pair| pair == b"//" || pair == b"/*");
+            let comment = replacement.bytes.windows(2).any(|pair| pair == b"//" || pair == b"/*");
             if comment || matches!(trimmed.first(), Some(b'#') | Some(b'\\')) {
-                return Err(RewriteError::Syntax {
-                    seq: replacement.seq,
-                });
+                return Err(RewriteError::Syntax { seq: replacement.seq });
             }
         }
         let mut bytes = replacement.bytes.to_vec();
         if let Some(quote) = unit.quote {
-           
-           
             let mut escaped = Vec::with_capacity(bytes.len() + 4);
             let mut at = 0usize;
             while at < bytes.len() {
@@ -394,10 +380,7 @@ mod tests {
         let units = scan_units(Codec::Cp932, line, &mut state);
         assert_eq!(units.len(), 1);
         assert_eq!(units[0].kind, UnitKind::Text);
-        assert_eq!(
-            &line[units[0].text_start..units[0].text_end],
-            b"\x96\x7b\x95\xb6"
-        );
+        assert_eq!(&line[units[0].text_start..units[0].text_end], b"\x96\x7b\x95\xb6");
     }
 
     #[test]
@@ -408,10 +391,7 @@ mod tests {
         assert_eq!(units.len(), 1);
         assert_eq!(units[0].kind, UnitKind::Text);
         assert_eq!(units[0].name, b"");
-        assert_eq!(
-            &line[units[0].text_start..units[0].text_end],
-            b"\x81\x79name\x81\x7a"
-        );
+        assert_eq!(&line[units[0].text_start..units[0].text_end], b"\x81\x79name\x81\x7a");
     }
 
     #[test]
@@ -426,7 +406,6 @@ mod tests {
 
     #[test]
     fn gbk_trail_backslash_is_not_syntax() {
-       
         let mut state = LineState::default();
         let line = b"\x81\x5c\r";
         let units = scan_units(Codec::Gbk, line, &mut state);
@@ -447,7 +426,6 @@ mod tests {
 
     #[test]
     fn tunnel_quote_trail_does_not_close_string() {
-       
         let mut state = LineState::default();
         let line = b"\\LC(\"\x81\x22x\")\r";
         let units = scan_units(Codec::Cp932, line, &mut state);
@@ -465,7 +443,7 @@ mod tests {
             }],
         )
         .unwrap();
-       
+
         assert_eq!(out, b"\\LC(\"\x81\x5cy\")\r");
     }
 

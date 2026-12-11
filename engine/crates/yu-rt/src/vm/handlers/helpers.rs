@@ -6,12 +6,6 @@ pub(crate) fn sp_trace() -> bool {
 }
 
 impl Vm {
-
-   
-   
-   
-   
-   
     pub(super) fn named_command_values<'a>(
         &mut self,
         st: &mut ExecState,
@@ -23,10 +17,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
 
             let value = self.eval_window(st, w)?;
             out.push((w.rec.kind, name, value));
@@ -40,7 +31,6 @@ impl Vm {
         domain: Domain,
         vals: smallvec::SmallVec<[(u8, &str, Value); 8]>,
     ) {
-       
         let args = vals
             .into_iter()
             .map(|(slot, _, value)| ArgValue::new(slot, value))
@@ -141,11 +131,7 @@ pub(super) fn array_needle(
         Some(ElemType::Int) => "INT",
         None => return Ok(None),
     };
-    let Some(slot) = varinfo_names
-        .iter()
-        .position(|n| n == want)
-        .map(|i| i as u8)
-    else {
+    let Some(slot) = varinfo_names.iter().position(|n| n == want).map(|i| i as u8) else {
         return Ok(None);
     };
     for w in &cmd.windows {
@@ -163,10 +149,7 @@ pub(super) fn varinfo_no_slot(varinfo_names: &[String]) -> Option<u8> {
 }
 
 pub(super) fn varinfo_slot(varinfo_names: &[String], name: &str) -> Option<u8> {
-    varinfo_names
-        .iter()
-        .position(|n| n == name)
-        .map(|i| i as u8)
+    varinfo_names.iter().position(|n| n == name).map(|i| i as u8)
 }
 
 pub(super) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
@@ -275,10 +258,7 @@ pub(super) fn coerce_param(name: &str, v: Value) -> Value {
             other => Value::Str(other.to_event_repr().into_bytes()),
         }
     } else if name.starts_with("PINT") || name.starts_with("RINT") {
-        Value::Int(
-            v.as_int()
-                .unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64),
-        )
+        Value::Int(v.as_int().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64))
     } else {
         v
     }
@@ -387,7 +367,6 @@ pub(super) fn ascii_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> 
     while i < bytes.len() {
         let step = codec.char_len_at(bytes, i);
         if step == 2 {
-           
             out.extend_from_slice(&bytes[i..i + step]);
             i += step;
             continue;
@@ -455,33 +434,23 @@ pub(super) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_log::Diag> {
 }
 
 pub(super) fn button_family_rest(name: &str) -> Option<&str> {
-    let rest = name
-        .strip_prefix("_KEY_")
-        .or_else(|| name.strip_prefix("_MOUSE_"))?;
+    let rest = name.strip_prefix("_KEY_").or_else(|| name.strip_prefix("_MOUSE_"))?;
     let excluded = matches!(rest, "LAST" | "X" | "Y")
-       
         || rest
             .strip_suffix(['0', '1', '2', '3'])
             .map(|base| matches!(base, "X" | "Y"))
             .unwrap_or(false)
-        || rest
-            .chars()
-            .next()
-            .map(|c| c.is_ascii_digit())
-            .unwrap_or(true);
+        || rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true);
     (!excluded).then_some(rest)
 }
 
 pub(super) fn cp932_lossy(bytes: &[u8]) -> String {
-   
-   
     use std::fmt::Write as _;
     let mut s = String::with_capacity(bytes.len());
     for &b in bytes {
         if (0x20..0x7F).contains(&b) {
             s.push(b as char);
         } else {
-           
             let _ = write!(s, "\\x{b:02x}");
         }
     }
@@ -547,8 +516,7 @@ pub(super) fn parse_csv_cells_lined(bytes: &[u8], codec: yu_format::Codec) -> Ve
             pos += advance;
             field_start = pos;
             in_double = false;
-           
-           
+
             seen_nonspace = false;
             empty = true;
             saw_comma = false;
@@ -607,7 +575,7 @@ pub(super) fn count_csv_cells_0466(bytes: &[u8], codec: yu_format::Codec, line: 
             }
             pos += advance;
             in_double = false;
-           
+
             seen = false;
             cur += 1;
             continue;
@@ -679,7 +647,7 @@ pub(super) fn count_csv_cells(bytes: &[u8], codec: yu_format::Codec) -> usize {
             }
             pos += advance;
             in_double = false;
-           
+
             seen = false;
             continue;
         }
@@ -706,16 +674,9 @@ pub(super) fn count_csv_cells(bytes: &[u8], codec: yu_format::Codec) -> usize {
 pub(super) fn domain_of(name: &str) -> Domain {
     if name.starts_with("CG") {
         Domain::Graphics
-    } else if name.starts_with("SOUND")
-        || name == "CDDA"
-        || name == "MIDI"
-        || name == "MIDIEND"
-        || name == "MIDIINFO"
-    {
-       
+    } else if name.starts_with("SOUND") || name == "CDDA" || name == "MIDI" || name == "MIDIEND" || name == "MIDIINFO" {
         Domain::Sound
-    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND"
-    {
+    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND" {
         Domain::Save
     } else if name.starts_with("FILE") {
         Domain::File
@@ -732,7 +693,6 @@ pub(super) fn domain_of(name: &str) -> Domain {
     } else if name.starts_with("SYSTEM") || name == "INPUT" || name == "MOUSE" {
         Domain::System
     } else if name.starts_with("FONT") {
-       
         Domain::Graphics
     } else {
         Domain::Other
@@ -749,9 +709,6 @@ pub(super) fn math3d_project(
     pos_scale: f64,
     f: &dyn Fn(i64) -> f64,
 ) -> (f64, f64, f64, f64) {
-   
-   
-   
     let cam_x = f(3) * pos_scale + f(28);
     let cam_y = f(4) * pos_scale + f(29);
     let cam_z = f(5) + f(30);
@@ -759,14 +716,11 @@ pub(super) fn math3d_project(
     let mx = f(20) / 100.0;
     let my = f(21) / 100.0;
     if tip != 0 {
-       
         let x = f(13) * pos_scale - f(18) * f(16) / 100.0;
         let y = f(14) * pos_scale - f(19) * f(17) / 100.0;
         return (x, y, f(16), f(17));
     }
-   
-   
-   
+
     let z_bg = ((cam_z + def_z - f(8)) / 100.0).exp2();
     let mut z_layer = ((cam_z + def_z - f(15)) / 100.0).exp2();
     let mut x = ((f(6) - f(9)) - cam_x * mx) * z_bg + f(11) * mx + wsx * 0.5;
@@ -778,7 +732,6 @@ pub(super) fn math3d_project(
             x = bx + (f(13) * pos_scale * mx - f(18)) * z_layer;
             y = by + (f(14) * pos_scale * my - f(19)) * z_layer;
         } else {
-           
             z_layer = ((cam_z + def_z - f(24)) / 100.0).exp2();
             x = bx + (((f(13) + f(22)) * pos_scale * mx - f(18)) - f(25)) * z_layer;
             y = by + (((f(14) + f(23)) * pos_scale * my - f(19)) - f(26)) * z_layer;
@@ -794,11 +747,6 @@ mod window_ops_tests {
     use super::compose_window_arg;
     use crate::value::Value;
 
-   
-   
-   
-   
-   
     #[test]
     fn plus_and_minus_operators_are_distinct() {
         assert_eq!(
@@ -828,8 +776,6 @@ mod window_ops_tests {
 mod image_extension_tests {
     use super::has_image_extension;
 
-   
-   
     #[test]
     fn cp932_trail_backslash_is_not_a_path_separator() {
         assert!(has_image_extension(b"cg/\x83\x5c.png"));
@@ -844,8 +790,6 @@ mod image_extension_tests {
         assert!(!has_image_extension(b"cg/a"));
     }
 
-   
-   
     #[test]
     fn trail_backslash_never_splits_last_component() {
         for lead in (0x81u8..=0x9f).chain(0xe0..=0xfc) {
@@ -861,24 +805,15 @@ mod image_extension_tests {
 
 #[cfg(test)]
 mod csv_parse_tests {
-    use super::{
-        count_csv_cells, count_csv_cells_0466, csv_line_count_0466, parse_csv_cells,
-        parse_csv_cells_lined,
-    };
+    use super::{count_csv_cells, count_csv_cells_0466, csv_line_count_0466, parse_csv_cells, parse_csv_cells_lined};
     use yu_format::Codec;
 
-   
-   
     #[test]
     fn comma_inside_quotes_is_not_a_separator() {
         let cells = parse_csv_cells(b"a,\"b,c\"\r\n", Codec::Cp932);
-        assert_eq!(
-            cells,
-            vec![b"a".to_vec(), b"\"b,c\"".to_vec(), Vec::new()]
-        );
+        assert_eq!(cells, vec![b"a".to_vec(), b"\"b,c\"".to_vec(), Vec::new()]);
     }
 
-   
     #[test]
     fn newline_terminates_even_inside_quotes() {
         let cells = parse_csv_cells(b"a,\"b\nc\"\r\n", Codec::Cp932);
@@ -889,8 +824,6 @@ mod csv_parse_tests {
         );
     }
 
-   
-   
     #[test]
     fn single_quote_state_persists_across_lines() {
         let cells = parse_csv_cells(b"a,'b\r\nc,d\r\n", Codec::Cp932);
@@ -901,15 +834,12 @@ mod csv_parse_tests {
         );
     }
 
-   
     #[test]
     fn csvinfo_does_not_count_unterminated_last_cell() {
         assert_eq!(count_csv_cells(b"a,b\r\nc,d", Codec::Cp932), 3);
         assert_eq!(count_csv_cells(b"a,\"b,c\"\r\n", Codec::Cp932), 2);
     }
 
-   
-   
     #[test]
     fn lined_cells_carry_one_based_line_numbers() {
         let cells = parse_csv_cells_lined(b"a,b\r\nc,d\r\n", Codec::Cp932);
@@ -925,28 +855,16 @@ mod csv_parse_tests {
         );
     }
 
-   
-   
     #[test]
     fn csvinfo_0466_counts_eof_cell_and_filters_line() {
         assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, None), 4);
-        assert_eq!(
-            count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)),
-            2
-        );
-        assert_eq!(
-            count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)),
-            2
-        );
-        assert_eq!(
-            count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)),
-            0
-        );
-       
+        assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)), 2);
+        assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)), 2);
+        assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)), 0);
+
         assert_eq!(count_csv_cells_0466(b"a\r\n\r\n", Codec::Cp932, None), 1);
     }
 
-   
     #[test]
     fn csvinfo_0466_line_count_counts_all_newlines() {
         assert_eq!(csv_line_count_0466(b""), 1);

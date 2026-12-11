@@ -4,20 +4,17 @@ use yu_log::{Boundary, Diag};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-   
     pub id: u32,
-   
+
     pub name: Vec<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YserTable {
-   
     pub entries: Vec<Entry>,
 }
 
 impl YserTable {
-   
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSER")?;
         let count = header.word08 as usize;

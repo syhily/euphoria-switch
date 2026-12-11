@@ -9,7 +9,6 @@ pub enum DialogButtons {
 }
 
 impl DialogButtons {
-   
     pub const fn count(self) -> u8 {
         match self {
             DialogButtons::Ok => 1,
@@ -27,7 +26,6 @@ impl DialogButtons {
         }
     }
 
-   
     pub const fn label(self, index: u8) -> &'static str {
         match (self, index) {
             (DialogButtons::Ok, 1) => "ok",
@@ -76,88 +74,61 @@ impl DialogIcon {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DialogRequest {
-   
     pub id: u64,
-   
+
     pub task: String,
-   
+
     pub caption: Vec<u8>,
-   
+
     pub text: Vec<u8>,
-   
+
     pub buttons: DialogButtons,
-   
+
     pub default_button: u8,
-   
+
     pub icon: DialogIcon,
-   
+
     pub input: bool,
-   
+
     pub input_limit: u32,
-   
+
     pub default_input: Vec<u8>,
-   
+
     pub let_target: Option<LValue>,
-   
+
     pub letstr_target: Option<LValue>,
-   
-   
-   
-   
-   
-   
-   
+
     pub ignored_params: Vec<String>,
-   
-   
-   
+
     pub codec: yu_format::Codec,
 }
 
 impl DialogRequest {
-   
     pub fn accepts_button(&self, button: u8) -> bool {
         (1..=self.buttons.count()).contains(&button)
     }
 
-   
     pub fn requires_text(&self) -> bool {
         self.input
     }
 
-   
-   
-   
-   
-   
     pub fn caption_display(&self) -> String {
         decode_display(&self.caption, self.codec)
     }
 
-   
     pub fn text_display(&self) -> String {
         decode_display(&self.text, self.codec)
     }
 
-   
     pub fn default_input_display(&self) -> String {
         decode_display(&self.default_input, self.codec)
     }
 
-   
-   
-   
-   
-   
     pub fn encode_input(text: &str) -> Result<Vec<u8>, yu_log::Diag> {
         Self::encode_input_with(yu_format::Codec::Cp932, text)
     }
 
-   
-    pub fn encode_input_with(
-        codec: yu_format::Codec,
-        text: &str,
-    ) -> Result<Vec<u8>, yu_log::Diag> {
+    pub fn encode_input_with(codec: yu_format::Codec, text: &str) -> Result<Vec<u8>, yu_log::Diag> {
         codec.encode(text, &[])
     }
 }
@@ -165,7 +136,7 @@ impl DialogRequest {
 fn decode_display(bytes: &[u8], codec: yu_format::Codec) -> String {
     match codec.decode(bytes, bytes) {
         Ok(text) => text,
-       
+
         Err(_) => codec.decode_lossy(bytes).0.into_iter().collect(),
     }
 }
@@ -180,9 +151,14 @@ pub enum DialogError {
 impl std::fmt::Display for DialogError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DialogError::UnknownId(id) => write!(f, "DIALOG#{id} does not exist or is already answered"),
+            DialogError::UnknownId(id) => {
+                write!(f, "DIALOG#{id} does not exist or is already answered")
+            }
             DialogError::InvalidButton { id, button, count } => {
-                write!(f, "DIALOG#{id} button ordinal {button} out of range (valid 1..={count})")
+                write!(
+                    f,
+                    "DIALOG#{id} button ordinal {button} out of range (valid 1..={count})"
+                )
             }
             DialogError::MissingText { id } => {
                 write!(f, "DIALOG#{id} is a text input; the answer must carry text")

@@ -1,16 +1,13 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use yu_font::{
-    CacheLimits, FaceOrigin, FontRenderer, FontSource, Outline, OutlineJoin, Rgb, StylePolicy,
-    TextStyle,
-};
+use yu_font::{CacheLimits, FaceOrigin, FontRenderer, FontSource, Outline, OutlineJoin, Rgb, StylePolicy, TextStyle};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleLine {
     pub start_ms: u64,
     pub end_ms: u64,
-   
+
     pub text: String,
 }
 
@@ -20,13 +17,9 @@ pub struct SubtitleTrack {
 }
 
 impl SubtitleTrack {
-   
     #[must_use]
     pub fn line_at(&self, ms: u64) -> Option<(usize, &SubtitleLine)> {
-        let index = self
-            .lines
-            .partition_point(|line| line.start_ms <= ms)
-            .checked_sub(1)?;
+        let index = self.lines.partition_point(|line| line.start_ms <= ms).checked_sub(1)?;
         let line = &self.lines[index];
         (ms < line.end_ms).then_some((index, line))
     }
@@ -38,10 +31,6 @@ pub struct SubtitleStore {
 }
 
 impl SubtitleStore {
-   
-   
-   
-   
     #[must_use]
     pub fn load_dir(dir: &Path) -> Option<Self> {
         let entries = std::fs::read_dir(dir).ok()?;
@@ -79,35 +68,28 @@ impl SubtitleStore {
         (!tracks.is_empty()).then_some(Self { tracks })
     }
 
-   
     #[must_use]
     pub fn discover(root: &Path) -> Option<Self> {
         let mut candidates: Vec<PathBuf> = vec![root.join("subtitles")];
         if let Some(parent) = root.parent() {
             candidates.push(parent.join("switch").join("assets").join("subtitles"));
         }
-        candidates
-            .iter()
-            .find_map(|dir| Self::load_dir(dir))
-            .inspect(|store| {
-                log::info!(
-                    target: "yu-engine::subtitles",
-                    "[subtitles] loaded {} subtitle tracks: {:?}",
-                    store.tracks.len(),
-                    store.tracks.keys().collect::<Vec<_>>()
-                );
-            })
+        candidates.iter().find_map(|dir| Self::load_dir(dir)).inspect(|store| {
+            log::info!(
+                target: "yu-engine::subtitles",
+                "[subtitles] loaded {} subtitle tracks: {:?}",
+                store.tracks.len(),
+                store.tracks.keys().collect::<Vec<_>>()
+            );
+        })
     }
 
-   
-   
     #[must_use]
     pub fn track_for_key(&self, raw: &[u8]) -> Option<&SubtitleTrack> {
         let stem = normalize_stem(raw)?;
         self.tracks.get(&stem)
     }
 
-   
     #[must_use]
     pub fn track_names(&self) -> Vec<&str> {
         self.tracks.keys().map(String::as_str).collect()
@@ -129,11 +111,7 @@ pub fn normalize_stem(raw: &[u8]) -> Option<String> {
     if stem.is_empty() {
         return None;
     }
-    Some(
-        stem.iter()
-            .map(|&b| b.to_ascii_lowercase() as char)
-            .collect(),
-    )
+    Some(stem.iter().map(|&b| b.to_ascii_lowercase() as char).collect())
 }
 
 fn parse_ass_time(value: &str) -> Option<u64> {
@@ -215,18 +193,8 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
             continue;
         };
         if columns.is_empty() {
-           
             columns = [
-                "layer",
-                "start",
-                "end",
-                "style",
-                "name",
-                "marginl",
-                "marginr",
-                "marginv",
-                "effect",
-                "text",
+                "layer", "start", "end", "style", "name", "marginl", "marginr", "marginv", "effect", "text",
             ]
             .to_vec();
         }
@@ -238,7 +206,6 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
         };
         if end <= start {
             continue;
-
         }
         let body = strip_ass_text(body);
         if body.is_empty() {
@@ -256,19 +223,14 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
 
 fn strip_key<'a>(line: &'a str, key: &str) -> Option<&'a str> {
     let (head, tail) = line.split_once(':')?;
-    head.trim()
-        .eq_ignore_ascii_case(key)
-        .then(|| tail.trim_start())
+    head.trim().eq_ignore_ascii_case(key).then(|| tail.trim_start())
 }
 
-fn extract_event<'a>(
-    columns: &[&str],
-    rest: &'a str,
-) -> Option<(&'a str, &'a str, &'a str)> {
+fn extract_event<'a>(columns: &[&str], rest: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
     let start_at = columns.iter().position(|&c| c.eq_ignore_ascii_case("start"))?;
     let end_at = columns.iter().position(|&c| c.eq_ignore_ascii_case("end"))?;
     let text_at = columns.iter().position(|&c| c.eq_ignore_ascii_case("text"))?;
-   
+
     let fields: Vec<&str> = rest.splitn(text_at.max(1) + 1, ',').collect();
     let start = fields.get(start_at)?.trim();
     let end = fields.get(end_at)?.trim();
@@ -279,20 +241,19 @@ fn extract_event<'a>(
 pub struct SubtitleBitmap {
     pub width: u32,
     pub height: u32,
-   
+
     pub rgba: Vec<u8>,
 }
 
 pub struct SubtitleRasterizer {
     renderer: FontRenderer,
     sy: u16,
-   
+
     line_gap: u16,
     style: TextStyle,
 }
 
 impl SubtitleRasterizer {
-   
     pub fn new(font_bytes: &[Vec<u8>], viewport_h: i64) -> Result<Self, String> {
         let Some(bytes) = font_bytes.first() else {
             return Err("no host font bytes (not injected by the host); subtitles disabled".to_string());
@@ -314,8 +275,7 @@ impl SubtitleRasterizer {
             color: Rgb::BLACK,
             join: OutlineJoin::Round,
         });
-       
-       
+
         let mut renderer = FontRenderer::new(source, CacheLimits::default());
         if renderer.render_glyph('永', &style, StylePolicy::Strict).is_err() {
             style.outline = None;
@@ -328,57 +288,37 @@ impl SubtitleRasterizer {
         })
     }
 
-   
     #[must_use]
     pub fn render(&mut self, text: &str) -> SubtitleBitmap {
         let pad = self.style.outline.as_ref().map_or(2, |o| i32::from(o.width) + 2);
         let line_step = i32::from(self.line_gap);
-       
+
         let mut placed: Vec<(std::sync::Arc<yu_font::GlyphImage>, i32, i32)> = Vec::new();
         let mut max_width = 0i32;
         for (index, line) in text.split('\n').enumerate() {
             let baseline = pad + i32::from(self.sy) + index as i32 * line_step;
             let mut pen = pad;
             for ch in line.chars() {
-                let Ok(image) = self.renderer.render_glyph(ch, &self.style, StylePolicy::Strict)
-                else {
-                   
+                let Ok(image) = self.renderer.render_glyph(ch, &self.style, StylePolicy::Strict) else {
                     continue;
                 };
                 pen += image.advance / 256;
-                placed.push((
-                    std::sync::Arc::clone(&image),
-                    pen + image.left,
-                    baseline + image.top,
-                ));
+                placed.push((std::sync::Arc::clone(&image), pen + image.left, baseline + image.top));
             }
             max_width = max_width.max(pen + pad);
         }
         let width = max_width.max(1) as u32;
-        let height = (pad + i32::from(self.sy)
-            + text.split('\n').count().saturating_sub(1) as i32 * line_step
-            + pad)
+        let height = (pad + i32::from(self.sy) + text.split('\n').count().saturating_sub(1) as i32 * line_step + pad)
             .max(1) as u32;
         let mut rgba = vec![0u8; width as usize * height as usize * 4];
         for (image, x, y) in placed {
             blit_glyph(&mut rgba, width, height, &image, x, y);
         }
-        SubtitleBitmap {
-            width,
-            height,
-            rgba,
-        }
+        SubtitleBitmap { width, height, rgba }
     }
 }
 
-fn blit_glyph(
-    canvas: &mut [u8],
-    canvas_w: u32,
-    canvas_h: u32,
-    image: &yu_font::GlyphImage,
-    at_x: i32,
-    at_y: i32,
-) {
+fn blit_glyph(canvas: &mut [u8], canvas_w: u32, canvas_h: u32, image: &yu_font::GlyphImage, at_x: i32, at_y: i32) {
     for row in 0..image.height as i32 {
         let cy = at_y + row;
         if cy < 0 || cy >= canvas_h as i32 {
@@ -395,7 +335,7 @@ fn blit_glyph(
             if alpha == 0 {
                 continue;
             }
-           
+
             for ch in 0..3 {
                 let src_c = u32::from(image.rgba[src + ch]);
                 let dst_c = u32::from(canvas[dst + ch]);
@@ -437,7 +377,7 @@ mod tests {
         let track = parse_ass(SAMPLE.as_bytes()).unwrap();
         assert!(track.line_at(0).is_none());
         assert_eq!(track.line_at(290).unwrap().0, 0);
-       
+
         assert_eq!(track.line_at(2_100).unwrap().0, 1);
         assert_eq!(track.line_at(2_099).unwrap().0, 0);
         assert_eq!(track.line_at(17_779).map(|(i, _)| i), Some(2));
@@ -454,18 +394,9 @@ mod tests {
     fn stems_match_game_resources() {
         assert_eq!(normalize_stem(b"pac/OP.ypf").as_deref(), Some("op"));
         assert_eq!(normalize_stem(b"pac\\OP.ypf").as_deref(), Some("op"));
-        assert_eq!(
-            normalize_stem(b"voice/nem_comment.ogg").as_deref(),
-            Some("nem_comment")
-        );
-        assert_eq!(
-            normalize_stem(b"voice/kan_coment.ogg").as_deref(),
-            Some("kan_coment")
-        );
-        assert_eq!(
-            normalize_stem(b"NAT_COMMENTE.ASS").as_deref(),
-            Some("nat_commente")
-        );
+        assert_eq!(normalize_stem(b"voice/nem_comment.ogg").as_deref(), Some("nem_comment"));
+        assert_eq!(normalize_stem(b"voice/kan_coment.ogg").as_deref(), Some("kan_coment"));
+        assert_eq!(normalize_stem(b"NAT_COMMENTE.ASS").as_deref(), Some("nat_commente"));
         assert_eq!(normalize_stem(b"bare").as_deref(), Some("bare"));
         assert_eq!(normalize_stem(b"dir/.hidden"), None);
         assert_eq!(normalize_stem(b""), None);

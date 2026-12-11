@@ -4,43 +4,37 @@ use crate::layer::LayerId;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextStyle {
-   
     pub name: Option<Vec<u8>>,
-   
+
     pub font_no: Option<i64>,
-   
+
     pub color: u32,
-   
+
     pub color2: Option<u32>,
-   
+
     pub size_x: i64,
-   
+
     pub size_y: i64,
-   
+
     pub bold: bool,
-   
+
     pub antialias: bool,
-   
+
     pub draw_mode: i64,
-   
-   
-   
+
     pub gradation: i64,
-   
-   
-   
+
     pub rotation: i64,
-   
+
     pub line_spacing: Option<i64>,
-   
+
     pub stroke: Option<TextStroke>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TextStroke {
-   
     pub color: u32,
-   
+
     pub width: i64,
 }
 
@@ -88,8 +82,6 @@ impl Default for TextStyle {
 }
 
 impl TextStyle {
-   
-   
     pub fn clamp(&mut self) {
         self.color &= 0x00FF_FFFF;
         if let Some(c) = &mut self.color2 {
@@ -102,11 +94,6 @@ impl TextStyle {
         self.draw_mode = self.draw_mode.clamp(0, 1);
     }
 
-   
-   
-   
-   
-   
     pub fn cell_width(&self, full: bool) -> i64 {
         let sx = if self.size_x == 0 {
             DEFAULT_FONT_SIZE
@@ -120,8 +107,6 @@ impl TextStyle {
         }
     }
 
-   
-   
     pub fn line_height(&self) -> i64 {
         if let Some(v) = self.line_spacing {
             return v;
@@ -133,12 +118,6 @@ impl TextStyle {
         }
     }
 
-   
-   
-   
-   
-   
-   
     pub fn font_request(&self) -> TextFontRequest {
         if let Some(name) = &self.name {
             TextFontRequest::Name(name.clone())
@@ -152,153 +131,115 @@ impl TextStyle {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextFontRequest {
-   
     Name(Vec<u8>),
-   
+
     No(i64),
-   
+
     Default,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphAtlasRef {
-   
     pub key: Vec<u8>,
-   
+
     pub version: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextRun {
-   
     pub id: LayerId,
-   
+
     pub bytes: Vec<u8>,
-   
-   
-   
+
     pub flags: Option<Vec<u8>>,
-   
+
     pub style: TextStyle,
-   
+
     pub origin: Option<(i64, i64)>,
-   
+
     pub atlas: Option<GlyphAtlasRef>,
-   
+
     pub frame: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextGlyph {
-   
-   
-   
     pub bytes: smallvec::SmallVec<[u8; 4]>,
-   
+
     pub codec: yu_format::Codec,
-   
+
     pub full: bool,
-   
+
     pub x: i64,
-   
+
     pub y: i64,
-   
+
     pub width: i16,
     pub height: i16,
-   
+
     pub style: TextGlyphStyle,
-   
+
     pub draw_mode: u8,
-   
+
     pub bno: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextLayoutFrame {
-   
     pub target: Option<LayerId>,
-   
+
     pub origin: (i64, i64),
-   
+
     pub style: TextStyle,
-   
+
     pub glyphs: Vec<TextGlyph>,
-   
+
     pub line_height: i64,
-   
+
     pub chars: usize,
-   
+
     pub flags_source: TextFlagsSource,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextFlagsSource {
-   
     TextFlag,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextDraw {
-   
     pub target: LayerId,
-   
+
     pub bytes: Vec<u8>,
-   
+
     pub codec: yu_format::Codec,
-   
+
     pub x: i64,
-   
+
     pub y: i64,
-   
+
     pub style: TextStyle,
-   
-   
+
     pub set: i64,
-   
+
     pub bno: Option<i64>,
-   
-   
-   
+
     pub image: Option<TextImage>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextImage {
-   
     pub asset: Vec<u8>,
-   
-   
-   
-   
-   
-   
-   
+
     pub cell: Option<(u32, u32, u32, u32)>,
-   
+
     pub width: u32,
     pub height: u32,
-   
-   
-   
+
     pub tint: Option<u32>,
 }
 
 impl TextDraw {
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
     pub fn composite_offsets(&self) -> ([(i32, i32); 9], usize) {
         let mut out = [(0i32, 0i32); 9];
         if self.set == 0 {
@@ -322,13 +263,10 @@ impl TextDraw {
         (out, 3)
     }
 
-   
     pub fn composite_passes(&self) -> u32 {
         self.composite_offsets().1 as u32
     }
 
-   
-   
     #[must_use]
     pub fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
@@ -344,12 +282,6 @@ impl TextDraw {
         h.finish()
     }
 
-   
-   
-   
-   
-   
-   
     pub fn dedup_key(&self) -> TextDrawKey {
         TextDrawKey {
             bytes: self.bytes.clone(),
@@ -377,10 +309,6 @@ pub struct TextDrawKey {
 }
 
 impl TextDrawKey {
-   
-   
-   
-   
     #[must_use]
     pub fn matches_draw(&self, draw: &TextDraw) -> bool {
         self.bytes == draw.bytes
@@ -421,12 +349,11 @@ mod tests {
             bno: None,
             image: None,
         };
-       
+
         assert_eq!(d.composite_passes(), 1);
         let (off, n) = d.composite_offsets();
         assert_eq!((n, off[0]), (1, (0, 0)));
 
-       
         d.set = 1;
         assert_eq!(d.composite_passes(), 9);
         let (off, n) = d.composite_offsets();
@@ -440,7 +367,6 @@ mod tests {
         let (off, _) = d.composite_offsets();
         assert!(off[..9].contains(&(-10, 10)));
 
-       
         d.set = 11;
         assert_eq!(d.composite_passes(), 3);
         let (off, n) = d.composite_offsets();

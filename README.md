@@ -38,7 +38,6 @@ Game data, saves, executables, NSPs, and keys must remain local.
 engine/                       all Rust sources: the cargo workspace, crates, and third_party
 ├── crates/                   the yu-* engine crates
 ├── third_party/libc/         rust-libc submodule with the Switch patch branch
-├── targets/                  the custom Rust target spec
 ├── env.sh                    Switch build environment (toolchain, devkitA64, std injection)
 ├── rust-toolchain.toml       pinned nightly toolchain
 └── Cargo.toml                workspace root
@@ -128,10 +127,13 @@ Cargo commands run inside `engine/` (the workspace root); the pinned toolchain a
 
 ```bash
 cd engine
+cargo fmt --all --check
 cargo check --workspace --all-targets --locked
 cargo test -p yu-translate --lib --locked
 cargo test -p yu-host-switch --lib --locked
 ```
+
+Enable the pre-commit hook (blocks commits with unformatted Rust) once per clone: `git config core.hooksPath engine/hooks`.
 
 ## Performance smoke suite
 
