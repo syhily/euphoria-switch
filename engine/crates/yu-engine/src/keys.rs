@@ -92,7 +92,7 @@ pub struct ScriptKey {
 impl ScriptKey {
     /// 宿主取值 → 4 字节密钥。
     ///
-    /// 接受 8 位十六进制,允许空白/下划线/冒号分隔与 `0x` 前缀
+    /// 接受 8 hex digits,允许空白/下划线/冒号分隔与 `0x` 前缀
     /// (`D36FAC96` / `D3 6F AC 96` / `0xD3_6F_AC_96` 等价)。
     ///
     /// 全平台唯一一份:`yu-cli --script-key` 与 Android `run-config.json` 的
@@ -109,13 +109,13 @@ impl ScriptKey {
             .unwrap_or(&cleaned);
         if hex.len() != 8 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(format!(
-                "script_key 需要 8 位十六进制(4 字节),收到 `{value}`"
+                "script_key needs 8 hex digits (4 bytes), got `{value}`"
             ));
         }
         let mut key = [0u8; 4];
         for (index, slot) in key.iter_mut().enumerate() {
             *slot = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16)
-                .map_err(|_| format!("script_key 解析失败:`{value}`"))?;
+                .map_err(|_| format!("script_key parse failed: `{value}`"))?;
         }
         Ok(key)
     }
@@ -171,13 +171,13 @@ impl Project {
         if v2 > 0 {
             if v2 != samples.len() {
                 return Err(Failure::runtime(format!(
-                    "脚本样本混合 V2/V5 版本({v2}/{}),无法用同一密钥族裁决",
+                    "the script samples mix V2/V5 versions ({v2}/{}); one key family cannot decide",
                     samples.len()
                 )));
             }
             let Some(table) = table.as_ref() else {
                 return Err(Failure::runtime(
-                    "V2 取钥需要 `ysbin/ysc.ybn` 命令表(按名识别 RETURNCODE);\
+                    "V2 key recovery needs the `ysbin/ysc.ybn` command table (RETURNCODE by name);\
                      表缺失或解析失败",
                 ));
             };
@@ -210,8 +210,8 @@ impl Project {
             return Ok(key);
         }
         Err(Failure::runtime(
-            "无法解析脚本密钥:首窗口自举、窗口投票、默认值、exe 扫描都未通过结构自检;\
-             换钥作品可用 --script-key 显式指定(8 位十六进制)",
+            "cannot resolve the script key: first-window bootstrap, window voting, defaults, and exe scan all failed the structural self-check;\
+             换钥作品可用 --script-key 显式指定(8 hex digits)",
         ))
     }
 
@@ -221,7 +221,7 @@ impl Project {
     ) -> Result<(Vec<Sample>, Option<usize>, Option<yu_format::yscm::CommandTable>), Failure> {
         let source = self.open_source()?;
         let dir = LookupKey::new(b"ysbin", CODEC)
-            .map_err(|d| Failure::runtime(format!("构造 ysbin 键失败: {d}")))?;
+            .map_err(|d| Failure::runtime(format!("failed to build the ysbin key: {d}")))?;
         let entries = source.list(&dir).unwrap_or_default();
         let mut scripts: Vec<(u64, Vec<u8>)> = entries
             .into_iter()
@@ -373,11 +373,11 @@ fn resolve_v2_key(
     }
     match passed.len() {
         1 => {
-            let (bytes, source) = passed.pop().expect("长度 1");
+            let (bytes, source) = passed.pop().expect("length 1");
             Ok(ScriptKey { bytes, source })
         }
         0 => Err(Failure::runtime(format!(
-            "V2 密钥自举失败:{} 个候选全部未通过结构走查({})",
+            "V2 key bootstrap failed: all {} candidates failed the structural walk ({})",
             candidates.len(),
             candidates
                 .iter()
@@ -386,7 +386,7 @@ fn resolve_v2_key(
                 .join(", ")
         ))),
         _ => Err(Failure::runtime(format!(
-            "V2 密钥不唯一:{} 个候选同时通过结构走查({}),拒绝猜测",
+            "V2 key not unique: {} candidates passed the structural walk ({}); refusing to guess",
             passed.len(),
             passed
                 .iter()
@@ -611,7 +611,7 @@ mod tests {
     fn script_key_parse_hex_rejects_wrong_forms() {
         for value in ["", "D36FAC9", "D36FAC960", "zzzzzzzz", "0x"] {
             let error = ScriptKey::parse_hex(value).unwrap_err();
-            assert!(error.contains("8 位十六进制"), "`{value}`: {error}");
+            assert!(error.contains("8 hex digits"), "`{value}`: {error}");
         }
     }
 
@@ -721,7 +721,7 @@ mod tests {
             data: synthetic_v2(key, 292),
             version: 292,
         }];
-        let found = resolve_v2_key(&samples, &table).expect("V2 自举应命中旧键");
+        let found = resolve_v2_key(&samples, &table).expect("V2 bootstrap should hit the old key");
         assert_eq!(found.bytes, key);
         assert!(matches!(found.source, KeySource::V2Probe { .. }));
     }
@@ -733,7 +733,7 @@ mod tests {
             data: synthetic_v2(DEFAULT_KEY_BYTES, 292),
             version: 292,
         }];
-        let found = resolve_v2_key(&samples, &table).expect("V2 自举应命中默认键");
+        let found = resolve_v2_key(&samples, &table).expect("V2 bootstrap should hit the default key");
         assert_eq!(found.bytes, DEFAULT_KEY_BYTES);
     }
 
@@ -746,7 +746,7 @@ mod tests {
         }];
         let error = resolve_v2_key(&samples, &table).unwrap_err();
         assert!(
-            error.to_string().contains("V2 密钥自举失败"),
+            error.to_string().contains("V2 key bootstrap failed"),
             "{}",
             error
         );
@@ -795,7 +795,7 @@ mod tests {
                 .as_nanos()
         ));
         std::fs::write(&exe, b"\x00\x01\x02ClockupDl\x00Yu-ris\x00").unwrap();
-        let found = scan_one_exe(&exe, &samples, Some(119)).expect("exe 扫描应命中");
+        let found = scan_one_exe(&exe, &samples, Some(119)).expect("the exe scan should hit");
         assert_eq!(found.bytes, key);
         assert!(matches!(found.source, KeySource::ExeScan { .. }));
         std::fs::remove_file(&exe).ok();

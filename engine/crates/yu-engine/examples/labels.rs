@@ -16,7 +16,7 @@ fn cp932(bytes: &[u8]) -> String {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root = args.next().expect("usage: labels <game-root> [过滤子串]");
+    let root = args.next().expect("usage: labels <game-root> [filter substring]");
     let filter = args.next().unwrap_or_default().to_ascii_uppercase();
 
     let project = Project::discover(Path::new(&root), None).expect("project");

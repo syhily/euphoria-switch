@@ -30,7 +30,7 @@ pub fn build_movie_host(opts: &EngineOptions) -> Box<dyn MovieHost> {
             None => {
                 log::warn!(
                     target: "yu-kernel",
-                    "[movie] movie_backend=external,但本宿主没有注入外置解码后端;播片时会显式报诊断"
+                    "[movie] movie_backend=external, but this host injected no external decode backend; playback will report an explicit diagnostic"
                 );
                 Box::new(UnavailableMovieHost)
             }
@@ -130,7 +130,7 @@ impl MovieHostSelector {
         let Some(host) = self.external.as_mut() else {
             return Err(
                 Diag::recoverable("movie.decode", Boundary::Platform).with_detail(
-                    "movie_backend=external,但本宿主没有注入外置视频解码后端".to_string(),
+                    "movie_backend=external, but this host injected no external video decode backend".to_string(),
                 ),
             );
         };
@@ -139,7 +139,7 @@ impl MovieHostSelector {
         self.apply_pending();
         log::info!(
             target: "yu-kernel",
-            "[movie] 外置后端已打开 {}",
+            "[movie] the external backend opened {}",
             String::from_utf8_lossy(file)
         );
         Ok(())
@@ -171,7 +171,7 @@ impl MovieHost for MovieHostSelector {
                     // 时保留内置错误为主因。
                     log::info!(
                         target: "yu-kernel",
-                        "[movie] 内置 pl_mpeg 打不开 MPEG-1 PS {}，尝试外置: {}",
+                        "[movie] builtin pl_mpeg cannot open the MPEG-1 PS {}; trying external: {}",
                         String::from_utf8_lossy(file),
                         error
                     );
@@ -199,7 +199,7 @@ impl MovieHost for MovieHostSelector {
                             }
                             log::info!(
                                 target: "yu-kernel",
-                                "[movie] 外置后端打不开 {}，回退内置 pl_mpeg: {}",
+                                "[movie] the external backend cannot open {}; falling back to builtin pl_mpeg: {}",
                                 String::from_utf8_lossy(file),
                                 error
                             );
@@ -213,7 +213,7 @@ impl MovieHost for MovieHostSelector {
                         // 合并语义,不重复调用外置 open(避免二次副作用)。
                         if builtin_error.detail.is_empty() {
                             builtin_error.detail =
-                                "内置 pl_mpeg 与可选外置后端都无法解析该影片".to_string();
+                                "neither builtin pl_mpeg nor the optional external backend can parse this movie".to_string();
                         }
                         Err(builtin_error)
                     }
@@ -323,7 +323,7 @@ struct UnavailableMovieHost;
 impl MovieHost for UnavailableMovieHost {
     fn open(&mut self, _file: &[u8], _bytes: &[u8]) -> Result<(), Diag> {
         Err(Diag::recoverable("movie.decode", Boundary::Platform).with_detail(
-            "movie_backend=external,但本宿主没有外置视频解码后端;请改选 auto/builtin,或在宿主注入外置后端"
+            "movie_backend=external, but this host has no external video decode backend; pick auto/builtin or inject one in the host"
                 .to_string(),
         ))
     }
@@ -442,11 +442,11 @@ mod tests {
             FakeHost::new("builtin", true),
             Some(external),
         );
-        host.open(b"a.mp4", b"data").expect("builtin 应接住");
+        host.open(b"a.mp4", b"data").expect("builtin should handle it");
         assert_eq!(host.backend_label(), "builtin");
         assert!(
             events.borrow().iter().any(|event| event == "close"),
-            "外置失败后必须 close 掉部分初始化的资源"
+            "after external failure the partially initialized resources must be closed"
         );
     }
 
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(
             events.borrow().as_slice(),
             ["close"],
-            "MPEG-1 PS 只应做换片前清理,不应尝试外置 open"
+            "an MPEG-1 PS should only clean up before a movie change, never attempt an external open"
         );
     }
 
@@ -497,7 +497,7 @@ mod tests {
         assert_eq!(
             events.borrow().as_slice(),
             ["close", "open", "close", "open"],
-            "首次 open 前的清理 close 无害;真正的换片必须先 close 再 open"
+            "a cleanup close before the first open is harmless; a real movie change must close then open"
         );
     }
 
@@ -508,7 +508,7 @@ mod tests {
             FakeHost::new("builtin", true),
             Some(FakeHost::new("external", false)),
         );
-        let error = host.open(b"a.mp4", b"data").expect_err("必须显式失败");
+        let error = host.open(b"a.mp4", b"data").expect_err("must fail explicitly");
         assert_eq!(error.code, "movie.decode");
         assert_eq!(host.backend_label(), "none");
     }
@@ -518,9 +518,9 @@ mod tests {
         let mut host = selector_with(MovieBackend::External, FakeHost::new("builtin", true), None);
         let error = host
             .open(b"a.mp4", b"data")
-            .expect_err("没有外置后端必须失败");
+            .expect_err("no external backend must fail");
         assert_eq!(error.code, "movie.decode");
-        assert!(error.detail.contains("外置视频解码后端"));
+        assert!(error.detail.contains("external video decode backend"));
     }
 
     #[test]
@@ -577,6 +577,6 @@ mod tests {
         assert_eq!(error.code, "movie.decode");
         assert_eq!(error.boundary, Boundary::Platform);
         assert!(error.detail.contains("auto/builtin"));
-        assert!(!host.is_playing(), "没有解码器不能报“正在播放”");
+        assert!(!host.is_playing(), "cannot report “playing” without a decoder");
     }
 }

@@ -107,7 +107,7 @@ impl SubtitleStore {
             .inspect(|store| {
                 log::info!(
                     target: "yu-engine::subtitles",
-                    "[subtitles] 加载 {} 条字幕轨: {:?}",
+                    "[subtitles] loaded {} subtitle tracks: {:?}",
                     store.tracks.len(),
                     store.tracks.keys().collect::<Vec<_>>()
                 );
@@ -258,7 +258,7 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
             continue;
         };
         let (Some(start), Some(end)) = (parse_ass_time(start), parse_ass_time(end)) else {
-            return Err(format!("时间无法解析:{start} / {end}"));
+            return Err(format!("unparseable time: {start} / {end}"));
         };
         if end <= start {
             continue; // 零/负时长 = 不可见,剔除。
@@ -323,13 +323,13 @@ impl SubtitleRasterizer {
     /// 字号随视口高度等比(ASS `PlayResY 806`,字号 30)。
     pub fn new(font_bytes: &[Vec<u8>], viewport_h: i64) -> Result<Self, String> {
         let Some(bytes) = font_bytes.first() else {
-            return Err("没有宿主字体字节(host 未注入),字幕禁用".to_string());
+            return Err("no host font bytes (not injected by the host); subtitles disabled".to_string());
         };
         let source = FontSource::from_bytes(bytes.clone(), FaceOrigin::Embedded)
-            .map_err(|d| format!("字体解析失败: {d}"))?;
+            .map_err(|d| format!("font parse failed: {d}"))?;
         let face = source
             .default_face()
-            .map_err(|d| format!("字体没有默认 face: {d}"))?;
+            .map_err(|d| format!("the font has no default face: {d}"))?;
         let scale = viewport_h.max(1) as f64 / 806.0;
         let sy = ((30.0 * scale).round() as i64).clamp(16, 64) as u16;
         let outline_px = ((3.0 * scale).round() as i64).clamp(1, 6) as u8;
@@ -453,7 +453,7 @@ mod tests {
     #[test]
     fn parses_dialogues_with_tags_and_commas() {
         let track = parse_ass(SAMPLE.as_bytes()).unwrap();
-        assert_eq!(track.lines.len(), 3, "零长字幕剔除");
+        assert_eq!(track.lines.len(), 3, "zero-length subtitles are dropped");
         assert_eq!(track.lines[0].start_ms, 290);
         assert_eq!(track.lines[0].end_ms, 2_100);
         assert_eq!(track.lines[0].text, "各位。");
@@ -470,7 +470,7 @@ mod tests {
         assert_eq!(track.line_at(2_100).unwrap().0, 1);
         assert_eq!(track.line_at(2_099).unwrap().0, 0);
         assert_eq!(track.line_at(17_779).map(|(i, _)| i), Some(2));
-        assert!(track.line_at(17_780).is_none(), "最后一条终点不含");
+        assert!(track.line_at(17_780).is_none(), "the last entry's end is excluded");
     }
 
     #[test]

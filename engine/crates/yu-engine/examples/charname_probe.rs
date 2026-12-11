@@ -20,11 +20,11 @@ fn read_optional(
     path: &str,
 ) -> Result<Option<Vec<u8>>, String> {
     let key = LookupKey::new(path.as_bytes(), VfsCodec::Cp932)
-        .map_err(|e| format!("查找键 {path} 非法: {e}"))?;
+        .map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),
-        Err(diag) => Err(format!("读 {path} 失败: {diag}")),
+        Err(diag) => Err(format!("failed to read {path}: {diag}")),
     }
 }
 
@@ -56,13 +56,13 @@ fn main() {
 
     let key = project.resolve_script_key(None).expect("script key");
     let list_bytes = read_optional(source.as_ref(), "ysbin/yst_list.ybn")
-        .expect("读 yst_list")
-        .expect("缺 yst_list.ybn");
-    let list = ystl::ScriptList::parse(&list_bytes, b"ysl").expect("ystl 解析");
+        .expect("reading yst_list")
+        .expect("missing yst_list.ybn");
+    let list = ystl::ScriptList::parse(&list_bytes, b"ysl").expect("ystl parsing");
     let ysc_bytes = read_optional(source.as_ref(), "ysbin/ysc.ybn")
-        .expect("读 ysc")
-        .expect("缺 ysc.ybn");
-    let table = yscm::CommandTable::parse(&ysc_bytes, b"yscm").expect("yscm 解析");
+        .expect("reading ysc")
+        .expect("missing ysc.ybn");
+    let table = yscm::CommandTable::parse(&ysc_bytes, b"yscm").expect("yscm parsing");
 
     for entry in &list.entries {
         let path = cp932(&entry.name);
@@ -71,7 +71,7 @@ fn main() {
             continue;
         }
         let name = format!("ysbin/yst{:05}.ybn", entry.index);
-        let Some(data) = read_optional(source.as_ref(), &name).expect("读脚本") else {
+        let Some(data) = read_optional(source.as_ref(), &name).expect("reading the script") else {
             continue;
         };
         let origin = name.as_bytes();

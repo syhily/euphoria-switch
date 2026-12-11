@@ -28,11 +28,11 @@ fn run() -> Result<(), String> {
         match flag.to_string_lossy().as_ref() {
             "--text-codec" => {
                 let Some(value) = argv.next() else {
-                    return Err("--text-codec 需要一个取值".into());
+                    return Err("--text-codec requires a value".into());
                 };
                 text_codec = TextCodecChoice::parse(&value.to_string_lossy())?;
             }
-            other => return Err(format!("未知参数 `{other}`\n{usage}")),
+            other => return Err(format!("unknown argument `{other}`\n{usage}")),
         }
     }
 

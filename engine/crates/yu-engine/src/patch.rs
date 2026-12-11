@@ -104,7 +104,7 @@ impl PatchKind {
             "tunnel" | "sjis_ext" => Ok(PatchKind::Tunnel),
             "utf8" | "utf-8" => Ok(PatchKind::Utf8),
             other => Err(format!(
-                "未知补丁类型 `{other}`;可用:auto | original | gbk | big5 | cp949 | cp1252 | tunnel | utf8"
+                "unknown patch type `{other}`; available: auto | original | gbk | big5 | cp949 | cp1252 | tunnel | utf8"
             )),
         }
     }
@@ -197,26 +197,26 @@ impl PatchFont {
     /// 字体单文件上限(与 CLI `--font` 同口径)。
     pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
-    /// 读取字体字节(空文件/超大文件显式报错,不静默降级)。
+    /// 读取字体字节(empty file/超大文件显式报错,不静默降级)。
     pub fn load(&self) -> Result<Vec<u8>, Failure> {
         let meta = std::fs::metadata(&self.path).map_err(|e| {
-            Failure::runtime(format!("读补丁字体 {} 失败: {e}", self.path.display()))
+            Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display()))
         })?;
         if meta.len() == 0 {
             return Err(Failure::runtime(format!(
-                "补丁字体 {} 是空文件",
+                "patch font {} is an empty file",
                 self.path.display()
             )));
         }
         if meta.len() > Self::MAX_BYTES {
             return Err(Failure::runtime(format!(
-                "补丁字体 {} 超过 {}MiB",
+                "patch font {} exceeds {}MiB",
                 self.path.display(),
                 Self::MAX_BYTES / (1024 * 1024)
             )));
         }
         std::fs::read(&self.path).map_err(|e| {
-            Failure::runtime(format!("读补丁字体 {} 失败: {e}", self.path.display()))
+            Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display()))
         })
     }
 }
@@ -302,7 +302,7 @@ impl PatchSelection {
             PatchKind::Tunnel => {
                 let tunnel = read_tunnel(project, None)?.ok_or_else(|| {
                     Failure::runtime(
-                        "补丁类型 tunnel 需要游戏根的 sjis_ext.bin(未找到)",
+                        "patch type tunnel needs the game root's sjis_ext.bin (not found)",
                     )
                 })?;
                 PatchProfile {
@@ -391,7 +391,7 @@ fn attach_uif(profile: &mut PatchProfile, project: &Project) -> Result<(), Failu
         if let Some(existing) = profile.font.as_ref() {
             log::warn!(
                 target: "yu-font",
-                "[uif] hook.ini 补丁字体 {} 与 UIF font_manager {} 同时存在;UIF 优先",
+                "[uif] the hook.ini patch font {} and the UIF font_manager {} both exist; UIF wins",
                 existing.path.display(),
                 font.path.display()
             );
@@ -405,7 +405,7 @@ fn attach_uif(profile: &mut PatchProfile, project: &Project) -> Result<(), Failu
             } else {
                 log::warn!(
                     target: "yu-engine::uif",
-                    "[uif] tunnel_mapping 存在,但当前执行编码 {} 不是 CP932;忽略隧道",
+                    "[uif] tunnel_mapping exists, but the current runtime codec {} is not CP932; ignoring the tunnel",
                     profile.execution.as_str()
                 );
             }
@@ -414,7 +414,7 @@ fn attach_uif(profile: &mut PatchProfile, project: &Project) -> Result<(), Failu
     profile.evidence.extend(uif.evidence.clone());
     log::info!(
         target: "yu-engine::uif",
-        "[uif] 识别到 UniversalInjectorFramework 补丁: {}",
+        "[uif] detected a UniversalInjectorFramework patch: {}",
         uif.summary()
     );
     profile.uif = Some(uif);
@@ -1052,17 +1052,17 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
         return Ok(None);
     };
     let meta = std::fs::metadata(&hook).map_err(|e| {
-        Failure::runtime(format!("读补丁配置 {} 失败: {e}", hook.display()))
+        Failure::runtime(format!("failed to read patch config {}: {e}", hook.display()))
     })?;
     if meta.len() > HOOK_INI_MAX_BYTES {
         return Err(Failure::runtime(format!(
-            "补丁配置 {} 超过 {}KiB",
+            "patch config {} exceeds {}KiB",
             hook.display(),
             HOOK_INI_MAX_BYTES / 1024
         )));
     }
     let bytes = std::fs::read(&hook).map_err(|e| {
-        Failure::runtime(format!("读补丁配置 {} 失败: {e}", hook.display()))
+        Failure::runtime(format!("failed to read patch config {}: {e}", hook.display()))
     })?;
     let parsed = parse_hook_font(&bytes);
     let Some(file) = parsed.file.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
@@ -1088,23 +1088,23 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
             .collect::<Vec<_>>()
             .join(", ");
         return Err(Failure::runtime(format!(
-            "补丁 {} 声明了字体 `{file}`,但找不到文件(已查找: {searched});\
-             请把字体与 hook.ini 一起放进游戏根",
+            "patch {} declares font `{file}` but the file is missing (searched: {searched});\
+             put the font next to hook.ini in the game root",
             hook.display()
         )));
     };
     let size = std::fs::metadata(&path)
-        .map_err(|e| Failure::runtime(format!("读补丁字体 {} 失败: {e}", path.display())))?
+        .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", path.display())))?
         .len();
     if size == 0 {
         return Err(Failure::runtime(format!(
-            "补丁字体 {} 是空文件",
+            "patch font {} is an empty file",
             path.display()
         )));
     }
     if size > PatchFont::MAX_BYTES {
         return Err(Failure::runtime(format!(
-            "补丁字体 {} 超过 {}MiB",
+            "patch font {} exceeds {}MiB",
             path.display(),
             PatchFont::MAX_BYTES / (1024 * 1024)
         )));
@@ -1203,12 +1203,12 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
         return Ok(None);
     };
     let text = std::str::from_utf8(&bytes)
-        .map_err(|e| Failure::runtime(format!("codecs.json 不是 UTF-8: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
     let value = json::parse(text)
-        .map_err(|e| Failure::runtime(format!("codecs.json 解析失败: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
     let object = value
         .as_object()
-        .ok_or_else(|| Failure::runtime("codecs.json 顶层必须是对象"))?;
+        .ok_or_else(|| Failure::runtime("the codecs.json top level must be an object"))?;
 
     let mut profile = PatchProfile {
         kind: PatchKind::Gbk,
@@ -1245,13 +1245,13 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
     if let Some(tunnel) = object.get("tunnel") {
         let obj = tunnel
             .as_object()
-            .ok_or_else(|| Failure::runtime("codecs.json `tunnel` 必须是对象"))?;
+            .ok_or_else(|| Failure::runtime("codecs.json `tunnel` must be an object"))?;
         let path = obj
             .get("path")
             .and_then(json::Value::as_str)
-            .ok_or_else(|| Failure::runtime("codecs.json tunnel.path 缺失"))?;
+            .ok_or_else(|| Failure::runtime("codecs.json tunnel.path is missing"))?;
         let table = read_tunnel(project, Some(path))?
-            .ok_or_else(|| Failure::runtime(format!("tunnel 表不存在: {path}")))?;
+            .ok_or_else(|| Failure::runtime(format!("the tunnel table does not exist: {path}")))?;
         profile.tunnel = Some(table);
         profile.kind = PatchKind::Tunnel;
         profile.execution = Codec::Cp932;
@@ -1263,14 +1263,14 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
 fn parse_codec_object(value: &json::Value) -> Result<CodecConfig, Failure> {
     let object = value
         .as_object()
-        .ok_or_else(|| Failure::runtime("codec 配置项必须是对象"))?;
+        .ok_or_else(|| Failure::runtime("codec config entries must be objects"))?;
     let mut cfg = CodecConfig::default();
     for (key, value) in object {
         let name = value
             .as_str()
-            .ok_or_else(|| Failure::runtime(format!("codec 字段 `{key}` 必须是字符串")))?;
+            .ok_or_else(|| Failure::runtime(format!("codec field `{key}` must be a string")))?;
         let codec = Codec::from_name(name.trim())
-            .map_err(|d| Failure::runtime(format!("codec 字段 `{key}` 非法: {d}")))?;
+            .map_err(|d| Failure::runtime(format!("codec field `{key}` is invalid: {d}")))?;
         match key.as_str() {
             "script" => cfg.script = codec,
             "text" => cfg.text = codec,
@@ -1333,10 +1333,10 @@ fn read_tunnel(project: &Project, path: Option<&str>) -> Result<Option<TunnelTab
         return Ok(None);
     };
     if bytes.len() > 1024 * 1024 {
-        return Err(Failure::runtime(format!("{path} 超过 1MiB")));
+        return Err(Failure::runtime(format!("{path} exceeds 1MiB")));
     }
     let table = TunnelTable::from_bytes(&bytes)
-        .map_err(|d| Failure::runtime(format!("解析 {path} 失败: {d}")))?;
+        .map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
     Ok((!table.is_empty()).then_some(table))
 }
 
@@ -1355,7 +1355,7 @@ fn read_any(
     if path.is_file() {
         return std::fs::read(&path)
             .map(Some)
-            .map_err(|e| Failure::runtime(format!("读 {} 失败: {e}", path.display())));
+            .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", path.display())));
     }
     Ok(None)
 }
@@ -1471,8 +1471,8 @@ mod patch_font_tests {
         let root = temp_root("missing");
         std::fs::write(root.join("hook.ini"), sample_hook_ini()).unwrap();
         let err = detect_patch_font_in(&root).unwrap_err().to_string();
-        assert!(err.contains("qiandong.ttf"), "报错需含声明文件名: {err}");
-        assert!(err.contains("找不到文件"), "报错需说明未找到: {err}");
+        assert!(err.contains("qiandong.ttf"), "the error must mention the declared file name: {err}");
+        assert!(err.contains("file is missing"), "the error must say it was not found: {err}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1482,7 +1482,7 @@ mod patch_font_tests {
         std::fs::write(root.join("hook.ini"), sample_hook_ini()).unwrap();
         std::fs::write(root.join("qiandong.ttf"), b"").unwrap();
         let err = detect_patch_font_in(&root).unwrap_err().to_string();
-        assert!(err.contains("空文件"), "{err}");
+        assert!(err.contains("empty file"), "{err}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1515,7 +1515,7 @@ mod patch_font_tests {
         let mut both = Vec::new();
         both.extend_from_slice(&lead_table(Codec::Cp932));
         both.extend_from_slice(&lead_table(Codec::Gbk));
-        assert_eq!(static_codec_in_bytes(&both), None, "两种表同时命中不猜");
+        assert_eq!(static_codec_in_bytes(&both), None, "both tables hit; no guessing");
     }
 }
 
@@ -1569,7 +1569,7 @@ mod static_codec_scan_tests {
             "ysicon.exe",
             "エンジン設定.exe",
         ] {
-            assert!(is_helper_exe(Path::new(name)), "{name} 应判为 helper");
+            assert!(is_helper_exe(Path::new(name)), "{name} should be classified as a helper");
         }
         for name in [
             "MainGame.exe",
@@ -1577,7 +1577,7 @@ mod static_codec_scan_tests {
             "ゲーム本体.exe",
             "sample.exe",
         ] {
-            assert!(!is_helper_exe(Path::new(name)), "{name} 不是 helper");
+            assert!(!is_helper_exe(Path::new(name)), "{name} is not a helper");
         }
     }
 
@@ -1592,7 +1592,7 @@ mod static_codec_scan_tests {
                 ("游戏设置.exe", Codec::Gbk, 0),
             ],
         );
-        let (codec, evidence) = static_codec_for_v555(&project).expect("main exe 静态表");
+        let (codec, evidence) = static_codec_for_v555(&project).expect("the main-exe static table");
         assert_eq!(codec, Codec::Cp932);
         assert!(evidence.contains("MainGame.exe"), "{evidence}");
         assert!(!evidence.contains("游戏设置.exe"), "{evidence}");
@@ -1608,7 +1608,7 @@ mod static_codec_scan_tests {
                 ("main_b.exe", Codec::Gbk, 512),
             ],
         );
-        assert_eq!(static_codec_for_v555(&project), None, "主 exe 编码冲突不猜");
+        assert_eq!(static_codec_for_v555(&project), None, "main-exe codec conflict; no guessing");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1633,8 +1633,8 @@ mod static_codec_scan_tests {
         gbk.score_literal(long, Codec::Gbk);
         let mut cp932 = LiteralScore::default();
         cp932.score_literal(long, Codec::Cp932);
-        assert_eq!(gbk.score, 0, "GBK 应闭合");
-        assert!(cp932.score >= 8, "CP932 应未闭合: {}", cp932.score);
+        assert_eq!(gbk.score, 0, "GBK should close");
+        assert!(cp932.score >= 8, "CP932 should not close: {}", cp932.score);
     }
 
     #[test]

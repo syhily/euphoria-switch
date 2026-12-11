@@ -143,7 +143,7 @@ impl Backend {
             "soft" => Ok(Self::Soft),
             "wgpu" => Ok(Self::Wgpu),
             other => Err(Failure::usage(format!(
-                "--backend 只接受 soft|wgpu,收到 `{other}`"
+                "--backend accepts only soft|wgpu, got `{other}`"
             ))),
         }
     }
@@ -279,7 +279,7 @@ impl CompatMode {
             "auto" => Ok(Self::Auto),
             "strict" => Ok(Self::Strict),
             "loose" => Ok(Self::Loose),
-            other => Err(format!("未知兼容模式 `{other}`(只接受 auto|strict|loose)")),
+            other => Err(format!("unknown compat mode `{other}` (accepts auto|strict|loose only)")),
         }
     }
 
@@ -955,7 +955,7 @@ impl Renderer {
                     // 由宿主直接采样(省掉读回 CPU → 再整帧上传的两次拷贝)。
                     let streaming = renderer
                         .render_frame_streaming(frame)
-                        .map_err(|d| Failure::runtime(format!("wgpu 渲染失败: {d}")))?;
+                        .map_err(|d| Failure::runtime(format!("wgpu render failed: {d}")))?;
                     let screen = Some((
                         streaming.screen_id,
                         streaming.screen_width,
@@ -966,7 +966,7 @@ impl Renderer {
                 // 首帧(或对账帧):走精确路径,先与软后端对账。
                 let out = renderer
                     .render_frame(frame)
-                    .map_err(|d| Failure::runtime(format!("wgpu 渲染失败: {d}")))?;
+                    .map_err(|d| Failure::runtime(format!("wgpu render failed: {d}")))?;
                 if let Some(soft) = check.as_mut() {
                     let soft_out = soft.render_frame(frame);
                     compare_reports(&soft_out.report, &out.report)?;
@@ -1013,7 +1013,7 @@ pub struct Engine {
     audio: Option<Box<dyn AudioOut>>,
     /// 影片音频交付缓冲(每 tick 复用,不逐帧分配)。
     movie_audio_buf: Vec<i16>,
-    /// 当前影片音频对应的文件名(换片时清空声音域队列;只在变化时存)。
+    /// 当前影片音频对应的文件名(movie change时清空声音域队列;只在变化时存)。
     movie_audio_file: Option<Vec<u8>>,
     /// 本片累计交付的 i16 样本数(`0` = 全程静音,诊断定位用)。
     movie_audio_samples: u64,
@@ -1130,7 +1130,7 @@ impl Engine {
                     Err(strict_failure) => {
                         log::warn!(
                             target: "yu-kernel",
-                            "[boot] compat-mode=auto: 严格启动失败,改用宽松重试: {strict_failure}"
+                            "[boot] compat-mode=auto: strict startup failed; retrying loose: {strict_failure}"
                         );
                         project.set_checksum_policy(CompatMode::Loose.checksum_policy());
                         match boot(&project, &opts) {
@@ -1139,7 +1139,7 @@ impl Engine {
                                 return Err(Failure::new(
                                     strict_failure.exit,
                                     format!(
-                                        "兼容模式 auto:严格与宽松均启动失败\n\
+                                        "compat mode auto: both strict and loose startup failed\n\
                                          严格: {strict_failure}\n\
                                          宽松: {loose_failure}"
                                     ),
@@ -1181,7 +1181,7 @@ impl Engine {
             opts.tuning.font_fallback = true;
             log::info!(
                 target: "yu-font",
-                "[patch] 非 CP932 补丁路线:开启逐字形缺字回退"
+                "[patch] non-CP932 patch route: enabling per-glyph missing-glyph fallback"
             );
         }
         // 补丁字体必须在渲染器创建/任何文字绘制前落入字体选择:补丁正文是
@@ -1223,7 +1223,7 @@ impl Engine {
                 }
                 .map_err(|d| {
                     Failure::runtime(format!(
-                        "wgpu 初始化失败: {d};可用 --wgpu-backend/--wgpu-adapter,或改用 --backend soft"
+                        "wgpu init failed: {d}; try --wgpu-backend/--wgpu-adapter, or switch to --backend soft"
                     ))
                 })?;
                 let configured = opts.reconcile;
@@ -1299,7 +1299,7 @@ impl Engine {
             FontChoice::HostFont(index) => {
                 let bytes = opts.font_bytes.get(*index).ok_or_else(|| {
                     Failure::runtime(format!(
-                        "FontChoice::HostFont({index}) 越界:font_bytes 只有 {} 项",
+                        "FontChoice::HostFont({index}) out of range: font_bytes has {} entries",
                         opts.font_bytes.len()
                     ))
                 })?;
@@ -1308,7 +1308,7 @@ impl Engine {
                     .next()
                     .ok_or_else(|| {
                         Failure::runtime(format!(
-                            "font_bytes[{index}] 没有可用 family(fontdb 未识别)"
+                            "font_bytes[{index}] has no usable family (fontdb did not recognize it)"
                         ))
                     })?;
                 if opts.font_lock {
@@ -1969,7 +1969,7 @@ impl Engine {
         {
             log::warn!(
                 target: "yu-cli::engine",
-                "[clock] 显式 max_step 上限丢弃 {dropped_ms}ms(本帧);累计 {}ms / {} 帧 —— \
+                "[clock] explicit max_step cap dropped {dropped_ms}ms this frame; {}ms / {} frames total —— \
                  该路径会让动画慢于真实时间,仅限调试",
                 self.clock.dropped_total_ms,
                 self.clock.dropped_frames
@@ -2034,7 +2034,7 @@ impl Engine {
         let vm = self
             .vm
             .as_mut()
-            .ok_or_else(|| Failure::runtime("engine 未启动"))?;
+            .ok_or_else(|| Failure::runtime("engine not started"))?;
         let tick_started = Instant::now();
         // 资产预取(默认关):从存活任务的脚本声明链预测**本 tick 后续**
         // 的 `CG[FILE]`,在 VM 执行前提交后台解码。入场脚本常在一个 tick
@@ -2207,7 +2207,7 @@ impl Engine {
             let state = self
                 .state
                 .as_ref()
-                .ok_or_else(|| Failure::runtime("engine 未启动"))?;
+                .ok_or_else(|| Failure::runtime("engine not started"))?;
             let mut gfx = state.borrow_mut();
             match text_frame {
                 Some(frame) => {
@@ -2230,7 +2230,7 @@ impl Engine {
         let frame = self
             .state
             .as_ref()
-            .ok_or_else(|| Failure::runtime("engine 未启动"))?
+            .ok_or_else(|| Failure::runtime("engine not started"))?
             .borrow()
             .frame();
         self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
@@ -2663,7 +2663,7 @@ impl Engine {
             None => Err(yu_rt::diag::recoverable(
                 yu_rt::code::rt::CMD_SLOT,
                 yu_log::Boundary::Script,
-                format!("DIALOG#{id} 无法回答:引擎未启动(无 Vm)"),
+                format!("DIALOG#{id} cannot be answered: engine not started (no VM)"),
             )),
         }
     }
@@ -2985,7 +2985,7 @@ impl Engine {
                 self.subtitle_raster_failed = true;
                 log::warn!(
                     target: "yu-engine::subtitles",
-                    "[subtitles] 字幕光栅化失败,后续字幕停用: {error}"
+                    "[subtitles] subtitle rasterization failed; later subtitles disabled: {error}"
                 );
             }
             self.subtitles = None;
@@ -3041,7 +3041,7 @@ impl Engine {
         let bitmap = self
             .subtitle_raster
             .as_mut()
-            .expect("上面已初始化")
+            .expect("already initialized above")
             .render(text);
         // `insert_rgba` 返回的旧缓冲只服务影片解码线程复用;字幕纹理小,
         // 直接丢弃。
@@ -3086,7 +3086,7 @@ impl Engine {
     ///
     /// 官方音频由系统媒体栈与画面一起播放(`mciSendString`/`IBasicAudio`)。
     /// 内核只交付 PCM;`MOVIE[VOLUME]` 在声音域按 COM/DSBVOLUME 曲线
-    /// (振幅 = `(v/256)^2`)应用。换片/`MOVIEEND` 时清空队列,避免上一部
+    /// (振幅 = `(v/256)^2`)应用。movie change/`MOVIEEND` 时清空队列,避免上一部
     /// 影片的残留样本串到下一部。
     ///
     /// # 自证日志(2026-11-29,issue #5)
@@ -3095,10 +3095,10 @@ impl Engine {
     /// 进混音环、`MOVIE[VOLUME]=0`,三种原因在日志里长得一模一样(都没有
     /// 行)。现在无论成功还是失败都会留下:
     ///
-    /// - 换片/开播:`[movie] 音频开播 backend=... 文件=...`(warn);
+    /// - movie change/开播:`[movie] 音频开播 backend=... 文件=...`(warn);
     /// - 首次拿到样本:`[movie] 音频就绪 <rate>Hz <ch>ch`(warn,每片一次);
     /// - 2 秒仍无任何样本:`[movie] 影片在播但未交付任何音频样本`(warn,每片一次);
-    /// - 收尾/换片:`[movie] 音频结束 pushed/played/under/drop`(warn)。
+    /// - 收尾/movie change:`[movie] 音频结束 pushed/played/under/drop`(warn)。
     ///
     /// **一律用 warn,不用 info**:这些行是「有没有声音」的主证据,而用户
     /// 提 issue 时多半跑在发布档(日志门槛 `Warn`)。info 会被 `quiet` 压掉,
@@ -3162,11 +3162,11 @@ impl Engine {
             }
         };
 
-        // 2) 处理:换片收尾 → 挂载/交付 → 自证日志。
+        // 2) 处理:movie change收尾 → 挂载/交付 → 自证日志。
         match probe {
             None => {
                 // 退出影片模式(含 `MOVIEEND`):收尾统计 + 清队列。
-                self.finish_movie_audio("影片结束");
+                self.finish_movie_audio("movie ended");
                 self.movie_clock = None;
             }
             Some(probe) => {
@@ -3176,9 +3176,9 @@ impl Engine {
                     _ => true,
                 };
                 if changed {
-                    // 换片:先把上一部的统计结算掉,再重置本片计数。
+                    // movie change:先把上一部的统计结算掉,再重置本片计数。
                     if self.movie_audio_file.is_some() {
-                        self.finish_movie_audio("换片");
+                        self.finish_movie_audio("movie change");
                     }
                     self.movie_audio_file = probe.file.clone();
                     self.movie_audio_samples = 0;
@@ -3203,7 +3203,7 @@ impl Engine {
                     // 120 对应 22% 振幅,不是 47%。
                     log::warn!(
                         target: "yu-kernel",
-                        "[movie] 音频开播 backend={} 文件={} MOVIE[VOLUME]={}(0..256 ⇒ 振幅 {:.0}%)",
+                        "[movie] audio start backend={} file={} MOVIE[VOLUME]={} (0..256 ⇒ amplitude {:.0}%)",
                         probe.backend,
                         String::from_utf8_lossy(probe.file.as_deref().unwrap_or(b"?")),
                         probe.volume,
@@ -3228,17 +3228,17 @@ impl Engine {
                         if probe.samples > 0 {
                             state.movie_audio_push_with_pts(info, &buf, probe.written);
                             if !self.movie_audio_born {
-                                // 源 ↔ 设备采样率必须同一行:两者不等即在重采样,
+                                // 源 ↔ 设备采样率必须同一行:两者不等即在resampled,
                                 // 这是「同一部片有人有声音有人没有」的头号嫌疑
                                 // (issue #5:48000 源 / 44100 设备)。
                                 let (src, out) = state.movie_audio_rates();
                                 if out > 0 {
                                     // 设备率已知 → 这条才是完整的判据行。
                                     self.movie_audio_born = true;
-                                    let resample = if src == out { "直通" } else { "重采样" };
+                                    let resample = if src == out { "passthrough" } else { "resampled" };
                                     log::warn!(
                                         target: "yu-kernel",
-                                        "[movie] 音频就绪 {}Hz {}ch → 设备 {}Hz({resample}, 首块 {} 个 i16)",
+                                        "[movie] audio ready {}Hz {}ch → device {}Hz ({resample}, first chunk {} i16)",
                                         info.sample_rate,
                                         info.channels,
                                         out,
@@ -3253,7 +3253,7 @@ impl Engine {
                                     self.movie_audio_rate_pending = true;
                                     log::warn!(
                                         target: "yu-kernel",
-                                        "[movie] 音频就绪 {}Hz {}ch(设备采样率待首次混音回调)",
+                                        "[movie] audio ready {}Hz {}ch (device rate pending the first mix callback)",
                                         info.sample_rate,
                                         info.channels,
                                     );
@@ -3278,12 +3278,12 @@ impl Engine {
                         self.movie_audio_silent_warned = true;
                         log::warn!(
                             target: "yu-kernel",
-                            "[movie] 影片在播但未交付任何音频样本(backend={}, 音轨={}, 已过 {} tick):\
+                            "[movie] the movie is playing but delivered no audio samples (backend={}, track={}, {} ticks passed):\
                              该片将无声。若音轨=unavailable,查 [movie] 音轨预检/解码器行;\
                              若后端=none,查外置/内置选择日志",
                             probe.backend,
                             if probe.info.is_some() {
-                                "已选中但无数据"
+                                "selected but no data"
                             } else {
                                 "unavailable"
                             },
@@ -3296,9 +3296,9 @@ impl Engine {
         self.movie_audio_buf = buf;
     }
 
-    /// 结算当前影片的音频统计并清空队列(`MOVIEEND`/换片/重启)。
+    /// 结算当前影片的音频统计并清空队列(`MOVIEEND`/movie change/重启)。
     ///
-    /// `reason` 进日志,便于区分是「片子放完了」还是「被换片打断」。
+    /// `reason` 进日志,便于区分是「片子放完了」还是「被movie change打断」。
     ///
     /// 本函数也会从 [`Drop`] 调用(用户直接退游戏时没有 `MOVIEEND`),
     /// 所以**不能** `unwrap()` 互斥锁:Drop 期 panic 会直接 abort,
@@ -3309,7 +3309,7 @@ impl Engine {
             return;
         }
         // 采样率快照必须在 `movie_audio_clear()` 之前取 —— clear 会把
-        // `rate`/`out_rate` 归零,之后就查不出「这段有没有在重采样」了。
+        // `rate`/`out_rate` 归零,之后就查不出「这段有没有在resampled」了。
         let (src_rate, out_rate) = self
             .sound
             .as_ref()
@@ -3345,7 +3345,7 @@ impl Engine {
         match (ended, frames > 0) {
             (Some(delta), true) => log::warn!(
                 target: "yu-kernel",
-                "[movie] 音频结束({reason}): 交付 {} 帧,混音 pushed={} played={} under={} drop={}, 源={}Hz 设备={}Hz",
+                "[movie] audio end ({reason}): delivered {} frames, mix pushed={} played={} under={} drop={}, source={}Hz device={}Hz",
                 frames,
                 delta.pushed,
                 delta.played,
@@ -3357,7 +3357,7 @@ impl Engine {
             // 交付了样本但混音域没挂载:如实报告「交付量」,不下无声结论。
             (None, true) => log::warn!(
                 target: "yu-kernel",
-                "[movie] 音频结束({reason}): 交付 {} 帧(声音域未挂载,无混音侧计数), 源={}Hz 设备={}Hz",
+                "[movie] audio end ({reason}): delivered {} frames (sound domain not mounted; no mix-side counters), source={}Hz device={}Hz",
                 frames,
                 src_rate,
                 out_rate,
@@ -3365,7 +3365,7 @@ impl Engine {
             // 一个样本都没交付 —— 这才是「画面正常、全程无声」。
             _ => log::warn!(
                 target: "yu-kernel",
-                "[movie] 音频结束({reason}): **全程未交付任何音频样本**(本片无声);\
+                "[movie] audio end ({reason}): **no audio samples delivered at all** (this movie is silent);\
                  混音侧无数据(源={}Hz 设备={}Hz)。查 [movie] 音轨预检/解码器行",
                 src_rate,
                 out_rate,
@@ -3809,15 +3809,15 @@ impl Engine {
         let surface = self
             .last_surface
             .as_deref()
-            .ok_or_else(|| Failure::runtime("没有可写的帧"))?;
+            .ok_or_else(|| Failure::runtime("no frame to write"))?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
-                .map_err(|e| Failure::runtime(format!("创建 {} 失败: {e}", parent.display())))?;
+                .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", parent.display())))?;
         }
         let bytes =
-            png::png_bytes(surface).map_err(|e| Failure::runtime(format!("PNG 编码失败: {e}")))?;
+            png::png_bytes(surface).map_err(|e| Failure::runtime(format!("PNG encode failed: {e}")))?;
         std::fs::write(path, &bytes)
-            .map_err(|e| Failure::runtime(format!("写 {} 失败: {e}", path.display())))?;
+            .map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))?;
         Ok(bytes.len())
     }
 
@@ -3833,11 +3833,11 @@ impl Engine {
         pub fn dump_layers(&mut self, dir: &std::path::Path, filter: &str) -> CliResult<usize> {
         let out_dir = dir.join("layers");
         std::fs::create_dir_all(&out_dir)
-            .map_err(|e| Failure::runtime(format!("创建 {} 失败: {e}", out_dir.display())))?;
+            .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", out_dir.display())))?;
         let mut failures: Vec<String> = Vec::new();
         let count = {
             let Renderer::Wgpu { renderer, .. } = &mut self.renderer else {
-                return Err(Failure::runtime("图层导出只支持 wgpu 后端"));
+                return Err(Failure::runtime("layer export supports the wgpu backend only"));
             };
             renderer
                 .dump_layers(filter, |name, surface| {
@@ -3853,11 +3853,11 @@ impl Engine {
                         failures.push(format!("{}: {error}", path.display()));
                     }
                 })
-                .map_err(|d| Failure::runtime(format!("读回图层失败: {d}")))?
+                .map_err(|d| Failure::runtime(format!("layer readback failed: {d}")))?
         };
         if let Some(first) = failures.first() {
             return Err(Failure::runtime(format!(
-                "{} 个图层写盘失败(首个: {first})",
+                "{} layers failed to write (first: {first})",
                 failures.len()
             )));
         }
@@ -3883,7 +3883,7 @@ impl Engine {
     /// 全量渲染资源计数(诊断;soft 后端为 `None`)。
     ///
     /// 一次给齐「会不会越来越卡」需要的所有计数 —— 新建/复用/归还的层表面、
-    /// 重采样次数、池占用、合成目标/离屏/快照、显存总量。
+    /// resampled次数、池占用、合成目标/离屏/快照、显存总量。
     pub fn render_resource_snapshot(&self) -> Option<String> {
         match &self.renderer {
                         Renderer::Wgpu { renderer, .. } => Some(renderer.resource_snapshot()),
@@ -3926,7 +3926,7 @@ impl Engine {
                         Renderer::Wgpu { renderer, .. } => Some(
                 renderer
                     .read_screen_now()
-                    .map_err(|d| Failure::runtime(format!("读回屏幕失败: {d}")))?,
+                    .map_err(|d| Failure::runtime(format!("screen readback failed: {d}")))?,
             ),
             Renderer::Soft(_) => None,
         };
@@ -3945,10 +3945,10 @@ impl Engine {
 ///
 /// 实测 2026-11-29:第二次播 OP 中途退出,日志停在 `音频就绪`,
 /// 无法判断到底是没声音、还是用户自己退的。这里补一条 `Drop` 收尾行,
-/// 用 `(进程退出)` 作为 reason 与正常的「影片结束」区分。
+/// 用 `(process exit)` 作为 reason 与正常的「movie ended」区分。
 impl Drop for Engine {
     fn drop(&mut self) {
-        self.finish_movie_audio("进程退出");
+        self.finish_movie_audio("process exit");
         // 收尾行必须落盘:退出路径上的 Flush 由宿主做,但 Drop 可能发生在
         // 宿主 flush 之后(会话从 thread_local 里 take 出去再析构)。
         // 这里主动刷一次,保证最后一条 `[movie]` 不丢。
@@ -3969,7 +3969,7 @@ impl SoundLoader for VfsSoundLoader {
         let key = yu_vfs::LookupKey::new(name, CODEC).map_err(|d| {
             yu_sound::error::recoverable(
                 yu_sound::error::code::FILE_READ,
-                format!("声音路径非法: {d}"),
+                format!("invalid sound path: {d}"),
             )
         })?;
         if !self.source.exists(&key) {
@@ -3978,7 +3978,7 @@ impl SoundLoader for VfsSoundLoader {
         self.source.open(&key).map(Some).map_err(|d| {
             yu_sound::error::recoverable(
                 yu_sound::error::code::FILE_READ,
-                format!("读取声音文件失败: {d}"),
+                format!("failed to read the sound file: {d}"),
             )
         })
     }
@@ -4001,7 +4001,7 @@ fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) ->
         .next()
         .ok_or_else(|| {
             Failure::runtime(format!(
-                "补丁字体 {} 没有可用 family(fontdb 未识别)",
+                "patch font {} has no usable family (fontdb did not recognize it)",
                 font.path.display()
             ))
         })?;
@@ -4156,7 +4156,7 @@ fn resolve_math3d_scale(opts: &EngineOptions, project: &Project) -> f64 {
         Some((scale, path)) => {
             log::info!(
                 target: "yu-cli::engine",
-                "math3d: 自动识别位置缩放 {scale} ({})",
+                "math3d: auto-detected position scale {scale} ({})",
                 path.display()
             );
             scale
@@ -4176,7 +4176,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         }
     }
     let _boot_progress_reset = ResetBootProgress;
-    crate::host_ui::report_boot_progress("project", "读取工程数据…");
+    crate::host_ui::report_boot_progress("project", "reading project data…");
     // 存档根(P4 M-C;2026-10-24 主人令改为默认可写):缺省 = 工程根
     // `save/`(官方原版已备份至 `save-backup-20261024/`,引擎按语义正常
     // 读写);`--save-root`/用例 = 显式重定向目录。
@@ -4189,10 +4189,10 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         None => project.root().join("save"),
     };
     yu_save::ensure_save_root_with(&save_root, &NativeSaveFs::default())
-        .map_err(|e| Failure::runtime(format!("创建 save 根 {} 失败: {e}", save_root.display())))?;
+        .map_err(|e| Failure::runtime(format!("failed to create the save root {}: {e}", save_root.display())))?;
     let source = project.open_source()?;
     let aux = project.open_aux()?;
-    crate::host_ui::report_boot_progress("mount", "挂载游戏数据…");
+    crate::host_ui::report_boot_progress("mount", "mounting game data…");
     // 脚本密钥:显式优先,否则按 exe 扫描 → 数据自举 → 默认值解析
     // (换钥作品不再停在 `fmt.ybn.key`)。解析结果留痕,便于排查"为什么行为不同"。
     let script_key = project.resolve_script_key(opts.script_key)?;
@@ -4285,10 +4285,10 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         math3d_position_scale: resolve_math3d_scale(opts, project),
         ..BootConfig::default()
     };
-    crate::host_ui::report_boot_progress("tables", "装载脚本与表…");
+    crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
     let mut vm = Vm::boot_with_aux(source, Some(aux), boot)
-        .map_err(|d| Failure::runtime(format!("boot 失败: {d}")))?;
-    crate::host_ui::report_boot_progress("vm", "初始化虚拟机…");
+        .map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
+    crate::host_ui::report_boot_progress("vm", "initializing the VM…");
     // 独立商业分支运行面:555 商业族(0.500/0.555)安装;旧版不安装,
     // 保持 c1549eb 行为。0.500 的 `ysc.ybn` 是 121 槽同族表,`TEXT` 等
     // 处理体已按反编译对拍确认与 v555 同形(`<v500-relirium>`)。
@@ -4315,7 +4315,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     );
     if viewport.width == 0 || viewport.height == 0 {
         return Err(Failure::runtime(format!(
-            "工程 yscfg 视口非法: {}x{}",
+            "invalid project yscfg viewport: {}x{}",
             viewport.width, viewport.height
         )));
     }
@@ -4345,9 +4345,9 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         gfx_config = gfx_config.with_image_probe_order(probe_order.clone());
     }
     gfx_config.cg_timing = opts.tuning.cg_timing;
-    crate::host_ui::report_boot_progress("render", "初始化渲染…");
+    crate::host_ui::report_boot_progress("render", "initializing rendering…");
     let mut gfx_state = GfxState::from_tables(vm.tables(), gfx_config)
-        .map_err(|d| Failure::runtime(format!("GfxState 构造失败: {d}")))?;
+        .map_err(|d| Failure::runtime(format!("GfxState construction failed: {d}")))?;
     // 引擎全局纹理过滤真值:`FUN_00460924` 读完 `yscfg.dat` 后**无条件**写
     // `MAG=1`/`MIN=1`/`MIP=0`(LINEAR/LINEAR/POINT,无各向异性),不从设置
     // 文件读(docs/render-parity.md §4)。此前从未注入,后端一直用
@@ -4525,7 +4525,7 @@ fn compare_reports(soft: &RenderReport, wgpu: &RenderReport) -> Result<(), Failu
         Ok(())
     } else {
         Err(Failure::runtime(format!(
-            "双后端计数不一致(exit 2):{}",
+            "backend counts disagree (exit 2): {}",
             diffs.join("; ")
         )))
     }
@@ -4770,14 +4770,14 @@ mod save_version_probe_tests {
     #[test]
     fn detect_reads_official_0495_constant() {
         let Some(sdk) = std::env::var_os("YURIS_SAMPLE_SDK0495") else {
-            eprintln!("skip: YURIS_SAMPLE_SDK0495 未设置(无官方 SDK 样本,显式跳过)");
+            eprintln!("skip: YURIS_SAMPLE_SDK0495 not set (no official SDK sample; skipping explicitly)");
             return;
         };
         let sdk = std::path::PathBuf::from(&sdk);
         let dir = [sdk.clone(), sdk.join("システム")]
             .into_iter()
             .find(|dir| dir.join("yu-ris.exe").is_file())
-            .unwrap_or_else(|| panic!("官方 yu-ris.exe 不可读: {}", sdk.display()));
+            .unwrap_or_else(|| panic!("the official yu-ris.exe is unreadable: {}", sdk.display()));
         assert_eq!(detect_save_container_version(&dir), Some(0x1E0));
     }
 }
@@ -4823,7 +4823,7 @@ mod realtime_clock_tests {
         clock.cap_ms = None;
         let (now_ms, delta_ms, dropped_ms) = clock.advance(t0 + Duration::from_millis(1400));
         assert_eq!((now_ms, delta_ms, dropped_ms), (1200, 700, 0));
-        assert_eq!(clock.dropped_total_ms, 200, "清掉上限后不再新增丢弃");
+        assert_eq!(clock.dropped_total_ms, 200, "no new drops once the cap is cleared");
     }
 
     #[test]
@@ -4849,8 +4849,8 @@ mod realtime_clock_tests {
             let (_, delta_ms, _) = clock.advance(t0 + Duration::from_micros(16_667 * u64::from(i)));
             sum += delta_ms;
         }
-        assert_eq!(clock.last_ms, 1000, "60×16.667ms 应取整到 1000ms");
-        assert_eq!(sum, 1000, "逐帧增量之和必须等于总推进,不能丢毫秒");
+        assert_eq!(clock.last_ms, 1000, "60×16.667ms should round to 1000ms");
+        assert_eq!(sum, 1000, "the sum of per-frame increments must equal the total advance; no lost milliseconds");
     }
 }
 
@@ -4863,21 +4863,21 @@ mod patch_font_engine_tests {
     #[test]
     fn real_patch_font_is_detected_and_forced() {
         let Some(root) = std::env::var_os("YURIS_SAMPLE_FONT_PATCH") else {
-            eprintln!("skip: YURIS_SAMPLE_FONT_PATCH 未设置(无字体补丁样本,显式跳过)");
+            eprintln!("skip: YURIS_SAMPLE_FONT_PATCH not set (no font patch sample; skipping explicitly)");
             return;
         };
         let font = crate::patch::detect_patch_font_in(std::path::Path::new(&root))
             .unwrap()
-            .expect("应检测到补丁字体");
+            .expect("the patch font should be detected");
         let actual = yu_font::families_from_bytes(&font.load().unwrap())
             .into_iter()
             .next()
-            .expect("字体应有 family");
+            .expect("the font should have a family");
 
         // 默认(宿主未选字体):注入 + 强制全部 FONT 请求。
         let mut opts = EngineOptions::default();
         apply_patch_font(&mut opts, &font).unwrap();
-        assert!(opts.font_lock, "补丁字体必须强制,否则脚本点名的文本错形");
+        assert!(opts.font_lock, "patch fonts must be forced, or text named by scripts renders with the wrong glyphs");
         assert_eq!(opts.font_bytes.len(), 1);
         assert!(matches!(opts.font, FontChoice::HostFont(0)));
 
@@ -4887,8 +4887,8 @@ mod patch_font_engine_tests {
             ..EngineOptions::default()
         };
         apply_patch_font(&mut opts, &font).unwrap();
-        assert!(opts.font_lock, "同 family 的宿主选择也要提升为强制");
-        assert_eq!(opts.font_bytes.len(), 1, "只有名字没有字节时必须补注入");
+        assert!(opts.font_lock, "a host choice of the same family must also be promoted to forced");
+        assert_eq!(opts.font_bytes.len(), 1, "a name without bytes must be injected on demand");
 
         // 宿主选了别的 family 但没有锁:补丁字体接管(载体字只有它能解码)。
         let mut opts = EngineOptions {
@@ -4896,7 +4896,7 @@ mod patch_font_engine_tests {
             ..EngineOptions::default()
         };
         apply_patch_font(&mut opts, &font).unwrap();
-        assert!(opts.font_lock, "未锁的宿主字体不足以解码载体字");
+        assert!(opts.font_lock, "an unlocked host font cannot decode the carrier glyphs");
         assert_eq!(opts.font_bytes.len(), 1);
 
         // 宿主显式 `--font-lock` 指定别的字体:尊重宿主。
@@ -4907,7 +4907,7 @@ mod patch_font_engine_tests {
         };
         apply_patch_font(&mut opts, &font).unwrap();
         assert!(opts.font_lock);
-        assert!(opts.font_bytes.is_empty(), "显式锁定的宿主字体优先");
+        assert!(opts.font_bytes.is_empty(), "an explicitly locked host font wins");
     }
 
     #[test]

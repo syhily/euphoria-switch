@@ -1,9 +1,9 @@
 //! 命令扫描探针(诊断用)。
 //!
-//! 按命令名扫描一段脚本号范围,打印所有命中 `(script_id, pc)` 与参数摘要,
+//! 按command扫描一段脚本号范围,打印所有命中 `(script_id, pc)` 与参数摘要,
 //! 用于定位演出入口(`MOVIE`/`CGMODE`/`FONT` 等)给性能场景取坐标。
 //!
-//! 用法:`cargo run -q -p yu-engine --example cmdscan -- <game-root> <命令名> [起] [止]`
+//! 用法:`cargo run -q -p yu-engine --example cmdscan -- <game-root> <command> [start] [end]`
 
 use std::path::Path;
 
@@ -13,10 +13,10 @@ use yu_vfs::{Codec, LookupKey};
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root = args.next().expect("usage: cmdscan <game-root> <命令名> [起] [止]");
-    let want = args.next().expect("命令名").to_ascii_uppercase();
-    let from: u32 = args.next().map(|v| v.parse().expect("起")).unwrap_or(0);
-    let to: u32 = args.next().map(|v| v.parse().expect("止")).unwrap_or(160);
+    let root = args.next().expect("usage: cmdscan <game-root> <command> [start] [end]");
+    let want = args.next().expect("command").to_ascii_uppercase();
+    let from: u32 = args.next().map(|v| v.parse().expect("start")).unwrap_or(0);
+    let to: u32 = args.next().map(|v| v.parse().expect("end")).unwrap_or(160);
 
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
@@ -68,7 +68,7 @@ fn main() {
 }
 
 fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
-    read_opt(source, path).unwrap_or_else(|| panic!("open {path} 失败"))
+    read_opt(source, path).unwrap_or_else(|| panic!("failed to open {path}"))
 }
 
 fn read_opt(source: &dyn yu_vfs::DataSource, path: &str) -> Option<Vec<u8>> {

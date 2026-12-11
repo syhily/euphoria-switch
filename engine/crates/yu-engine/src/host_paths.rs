@@ -202,7 +202,7 @@ mod tests {
             paths.personal_path.as_deref(),
             Some(b"/home/u/Documents/".as_slice())
         );
-        assert_eq!(paths.project_path, None, "手册无页 ⇒ 不猜");
+        assert_eq!(paths.project_path, None, "manual has no page ⇒ no guessing");
     }
 
     /// 含日文的存档根必须按 CP932 注入:脚本/存档层按 CP932 解字节。
@@ -220,7 +220,7 @@ mod tests {
         let bytes = paths.save_path.expect("save_path");
         let decoded = yu_format::Codec::Cp932
             .decode(&bytes, b"test")
-            .expect("注入字节必须是合法 CP932");
+            .expect("injected bytes must be valid CP932");
         assert_eq!(decoded, "D:/games/サンプル/save/");
         // 不能是 UTF-8:日文部分会解成另一串字符。
         assert_ne!(bytes, decoded.as_bytes());
@@ -258,7 +258,7 @@ mod tests {
         );
         assert_eq!(paths.system_path.as_deref(), Some(b"/opt/game/".as_slice()));
         assert_eq!(paths.save_path.as_deref(), Some(b"/opt/game/save/".as_slice()));
-        assert_eq!(paths.appdata_path, None, "没有主目录就不编一个出来");
+        assert_eq!(paths.appdata_path, None, "no home directory means we do not invent one");
         assert_eq!(paths.personal_path, None);
     }
 }

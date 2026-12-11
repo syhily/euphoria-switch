@@ -136,15 +136,15 @@ pub fn load(
     true_names: bool,
 ) -> Result<LoadedTranslation, Failure> {
     let bytes = std::fs::read(path)
-        .map_err(|e| Failure::runtime(format!("读翻译文件 {} 失败: {e}", path.display())))?;
+        .map_err(|e| Failure::runtime(format!("failed to read the translation file {}: {e}", path.display())))?;
     let text = std::str::from_utf8(&bytes)
-        .map_err(|e| Failure::runtime(format!("翻译文件 {} 不是 UTF-8: {e}", path.display())))?;
+        .map_err(|e| Failure::runtime(format!("the translation file {} is not UTF-8: {e}", path.display())))?;
     let document = json::parse(text)
-        .map_err(|e| Failure::runtime(format!("翻译文件 {} JSON 解析失败: {e}", path.display())))?;
+        .map_err(|e| Failure::runtime(format!("the translation file {} failed JSON parsing: {e}", path.display())))?;
 
     if document.get("schema").and_then(Value::as_str) != Some("yuris-translate-1") {
         return Err(Failure::runtime(format!(
-            "翻译文件 {} 的 schema 不是 `yuris-translate-1`",
+            "the schema of translation file {} is not `yuris-translate-1`",
             path.display()
         )));
     }
@@ -175,7 +175,7 @@ pub fn load(
     let pending = winners;
     if pending.len() != before {
         report.warnings.push(format!(
-            "translate.json 有 {} 条同坐标条目被覆盖,只编码最终生效项",
+            "translate.json has {} same-position entries overwritten; only the final effective entry is encoded",
             before - pending.len()
         ));
     }
@@ -207,7 +207,7 @@ pub fn load(
                 }
             }
             return Err(Failure::runtime(format!(
-                "翻译文本含 {} 个 {} 不可编码字符;请换 GBK/Big5/CP949/CP1252/UTF-8 补丁或改用 CP932+隧道路线{detail}",
+                "the translated text has {} characters not encodable in {}; switch to a GBK/Big5/CP949/CP1252/UTF-8 patch or the CP932+tunnel route{detail}",
                 chars.len(),
                 codec.as_str()
             )));
@@ -220,7 +220,7 @@ pub fn load(
         }
         all_pairs.extend(pairs.iter().copied());
         let table = TunnelTable::from_pairs(all_pairs)
-            .map_err(|d| Failure::runtime(format!("扩展隧道表构造失败: {d}")))?;
+            .map_err(|d| Failure::runtime(format!("failed to build the extended tunnel table: {d}")))?;
         report.tunnel_chars = pairs.len();
         tunnel = Some(table);
         // 分配结果必须都能从扩展表反查(否则编码阶段会再报错)。

@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | `text.csv` | `yst%05d.ybn` 的 `WORD` 载荷 | 编译进脚本的显示文本(0.495 及以前的主路径) |
 //! | `literals.csv` | 脚本里的 `M` 形字符串常量 | `CGACT[TEXT=1]`/UI 等非 `WORD` 文本;排除 `es.*` 方法名 |
-//! | `scenario.csv` | 555 外置剧本 `scenario/*.txt` / `sc_*_scenario/*.txt` | 台词宏(`\LC`/`\LE`/`\LT`…)、裸文本行、命令后行内文本 |
+//! | `scenario.csv` | 555 外置剧本 `scenario/*.txt` / `sc_*_scenario/*.txt` | 台词宏(`\LC`/`\LE`/`\LT`…)、bare text line、命令后行内文本 |
 //! | `characters.csv` | 含 `es.CHAR.NAME` 结构的定义脚本(不依赖文件名) | 角色名表(按语言变体分列) |
 //! | `characters_runtime.csv` | boot 后运行时 STR 数组(`--runtime-characters`) | 注册表交叉验证 |
 //!
@@ -82,7 +82,7 @@ impl TextCodecChoice {
             }
             "utf8" | "utf-8" => Ok(Self::Fixed(yu_format::Codec::Utf8)),
             other => Err(format!(
-                "text-codec 只接受 auto|cp932|gbk|big5|cp949|cp1252|utf8,收到 `{other}`"
+                "text-codec accepts only auto|cp932|gbk|big5|cp949|cp1252|utf8, got `{other}`"
             )),
         }
     }
@@ -104,7 +104,7 @@ impl ExportFormat {
         match value.trim().to_ascii_lowercase().as_str() {
             "csv" | "" => Ok(Self::Csv),
             "translate-json" | "translate" | "json" => Ok(Self::TranslateJson),
-            other => Err(format!("format 只接受 csv|translate-json,收到 `{other}`")),
+            other => Err(format!("format accepts only csv|translate-json, got `{other}`")),
         }
     }
 }
@@ -198,7 +198,7 @@ pub fn export_project(
     options: &ExportOptions,
 ) -> Result<ExportReport, Failure> {
     std::fs::create_dir_all(out)
-        .map_err(|e| Failure::runtime(format!("建输出目录 {} 失败: {e}", out.display())))?;
+        .map_err(|e| Failure::runtime(format!("failed to create the output directory {}: {e}", out.display())))?;
 
     let source = project.open_source()?;
     let key = project.resolve_script_key(options.script_key)?;
@@ -206,10 +206,10 @@ pub fn export_project(
 
     let ysc = read_required(source.as_ref(), "ysbin/ysc.ybn", origin)?;
     let table = yscm::CommandTable::parse(&ysc, origin)
-        .map_err(|e| Failure::runtime(format!("ysc.ybn 解析失败: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("ysc.ybn parse failed: {e}")))?;
     let list_bytes = read_required(source.as_ref(), "ysbin/yst_list.ybn", origin)?;
     let list = ystl::ScriptList::parse(&list_bytes, origin)
-        .map_err(|e| Failure::runtime(format!("yst_list.ybn 解析失败: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("yst_list.ybn parse failed: {e}")))?;
 
     let scripts = collect_scripts(source.as_ref())?;
     let mut report = ExportReport {
@@ -248,7 +248,7 @@ pub fn export_project(
     let text_dir = out.join("text");
     if options.format == ExportFormat::Csv {
         std::fs::create_dir_all(&text_dir)
-            .map_err(|e| Failure::runtime(format!("建 {} 失败: {e}", text_dir.display())))?;
+            .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", text_dir.display())))?;
     }
 
     for sid in &scripts {
@@ -256,25 +256,25 @@ pub fn export_project(
         let data = match read_optional(source.as_ref(), &name) {
             Ok(Some(bytes)) => bytes,
             Ok(None) => {
-                report.skipped.push(format!("s{sid}: 包内缺 {name}"));
+                report.skipped.push(format!("s{sid}: {name} missing from the pack"));
                 continue;
             }
             Err(e) => {
-                report.skipped.push(format!("s{sid}: 读 {name} 失败: {e}"));
+                report.skipped.push(format!("s{sid}: failed to read {name}: {e}"));
                 continue;
             }
         };
         let segs = match ystb::Segments::decrypt(&data, &key.bytes, origin) {
             Ok(segs) => segs,
             Err(e) => {
-                report.skipped.push(format!("s{sid}: 解密失败: {e}"));
+                report.skipped.push(format!("s{sid}: decrypt failed: {e}"));
                 continue;
             }
         };
         let script = match ystb::decode(&segs, *sid, &table, yu_format::Codec::Cp932, origin) {
             Ok(script) => script,
             Err(e) => {
-                report.skipped.push(format!("s{sid}: 解码失败: {e}"));
+                report.skipped.push(format!("s{sid}: decode failed: {e}"));
                 continue;
             }
         };
@@ -303,7 +303,7 @@ pub fn export_project(
             let Some(window) = group.windows.first() else {
                 report
                     .warnings
-                    .push(format!("s{sid} pc{pc}: WORD 缺参数窗口,已跳过"));
+                    .push(format!("s{sid} pc{pc}: WORD missing its argument window; skipped"));
                 continue;
             };
             // 空 WORD 是合法的空文本段(`len == 0`),不告警。
@@ -313,13 +313,13 @@ pub fn export_project(
             let Some(payload) = window_payload(&window.bytes, &segs.args_data) else {
                 report
                     .warnings
-                    .push(format!("s{sid} pc{pc}: WORD 载荷越界,已跳过"));
+                    .push(format!("s{sid} pc{pc}: WORD payload out of bounds; skipped"));
                 continue;
             };
             let (text, invalid) = decode_text(codec, tunnel, payload);
             if invalid > 0 {
                 report.warnings.push(format!(
-                    "s{sid} pc{pc}: {} 字节在 {} 下解码失败(已按 U+FFFD 导出)",
+                    "s{sid} pc{pc}: {} bytes failed to decode under {} (exported as U+FFFD)",
                     invalid,
                     codec.as_str()
                 ));
@@ -468,7 +468,7 @@ pub fn export_project(
         ) {
             report
                 .warnings
-                .push(format!("runtime-characters: {e}(静态角色表仍已导出)"));
+                .push(format!("runtime-characters: {e} (the static character table was still exported)"));
         }
     }
 
@@ -498,7 +498,7 @@ fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<
         .map_err(|e| Failure::runtime(format!("查找键 {path} 非法: {e}")))?;
     source
         .open(&key)
-        .map_err(|e| Failure::missing(format!("数据源缺少 {path}: {e}")))
+        .map_err(|e| Failure::missing(format!("the data source lacks {path}: {e}")))
 }
 
 fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>, Failure> {
@@ -507,16 +507,16 @@ fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>,
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),
-        Err(diag) => Err(Failure::runtime(format!("读 {path} 失败: {diag}"))),
+        Err(diag) => Err(Failure::runtime(format!("failed to read {path}: {diag}"))),
     }
 }
 
 fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
     let key = LookupKey::new(b"ysbin", CODEC)
-        .map_err(|e| Failure::runtime(format!("ysbin 查找键非法: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
     let entries = source
         .list(&key)
-        .map_err(|e| Failure::runtime(format!("列 ysbin 失败: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("failed to list ysbin: {e}")))?;
     let mut ids = Vec::new();
     for entry in entries {
         if !matches!(entry.kind, EntryKind::File) {
@@ -639,7 +639,7 @@ fn resolve_text_codec(
     if samples.is_empty() {
         report
             .warnings
-            .push("codec.auto.no_samples: 没有可用文本样本,回退 CP932".into());
+            .push("codec.auto.no_samples: no usable text samples; falling back to CP932".into());
         return Ok((yu_format::Codec::Cp932, "default".into(), None));
     }
     let refs: Vec<&[u8]> = samples.iter().map(Vec::as_slice).collect();
@@ -887,11 +887,11 @@ fn export_scenarios(
         walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (rel_path, name_bytes) in files {
             let key = LookupKey::new(&name_bytes, CODEC)
-                .map_err(|e| Failure::runtime(format!("剧本键非法: {e}")))?;
+                .map_err(|e| Failure::runtime(format!("invalid script key: {e}")))?;
             let bytes = match source.open(&key) {
                 Ok(bytes) => bytes,
                 Err(diag) => {
-                    report.skipped.push(format!("{rel_path}: 读取失败 {diag}"));
+                    report.skipped.push(format!("{rel_path}: read failed {diag}"));
                     continue;
                 }
             };
@@ -928,7 +928,7 @@ fn export_scenarios(
                 // 防止 `scenario_dir.join(rel)` 逃逸输出目录。
                 if invalid > 0 {
                     report.warnings.push(format!(
-                        "{rel_path}: {} 字节在 {} 下解码失败(人读副本含 U+FFFD;CSV 只含台词行)",
+                        "{rel_path}: {} bytes failed to decode under {} (the human-readable copy contains U+FFFD; the CSV keeps dialogue lines only)",
                         invalid,
                         variant_codec.as_str()
                     ));
@@ -939,7 +939,7 @@ fn export_scenarios(
                     .join(sanitized_rel_path(&rel_path));
                 if let Some(parent) = dest.parent() {
                     std::fs::create_dir_all(parent).map_err(|e| {
-                        Failure::runtime(format!("建 {} 失败: {e}", parent.display()))
+                        Failure::runtime(format!("failed to create {}: {e}", parent.display()))
                     })?;
                 }
                 write_text(&dest, &decoded)?;
@@ -1013,12 +1013,12 @@ pub(crate) fn find_scenario_dirs(
         LookupKey::root()
     } else {
         LookupKey::new(dir_bytes, CODEC)
-            .map_err(|e| Failure::runtime(format!("目录键非法: {e}")))?
+            .map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?
     };
     let entries = match source.list(&key) {
         Ok(entries) => entries,
         Err(diag) if diag.is_missing() => return Ok(()),
-        Err(diag) => return Err(Failure::runtime(format!("列 {display} 失败: {diag}"))),
+        Err(diag) => return Err(Failure::runtime(format!("failed to list {display}: {diag}"))),
     };
     for entry in entries {
         if !matches!(entry.kind, EntryKind::Dir) {
@@ -1073,11 +1073,11 @@ pub(crate) fn walk_files(
         return Ok(());
     }
     let key = LookupKey::new(dir_bytes, CODEC)
-        .map_err(|e| Failure::runtime(format!("目录键非法: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?;
     let entries = match source.list(&key) {
         Ok(entries) => entries,
         Err(diag) if diag.is_missing() => return Ok(()),
-        Err(diag) => return Err(Failure::runtime(format!("列 {dir_display} 失败: {diag}"))),
+        Err(diag) => return Err(Failure::runtime(format!("failed to list {dir_display}: {diag}"))),
     };
     for entry in entries {
         let mut child = dir_bytes.to_vec();
@@ -1109,7 +1109,7 @@ fn display_name(bytes: &[u8]) -> String {
 ///
 /// 返回 `(行号, 场景, 最近标签, kind, 宏/前导命令, 文本)`:
 /// - `kind = "macro"`: `\LC("…")` 等台词宏;
-/// - `kind = "text"`: 裸文本行,或命令后的行内文本(`\VO(id)【名字】「…」`)。
+/// - `kind = "text"`: bare text line,或命令后的行内文本(`\VO(id)【名字】「…」`)。
 #[allow(unused_assignments)]
 fn extract_scenario_lines(
     bytes: &[u8],
@@ -1175,7 +1175,7 @@ fn extract_scenario_lines(
         }
         if line_units > 0 && invalid > 0 {
             warnings.push(format!(
-                "{file} line {line_no}: {} 字节在 {} 下解码失败(该行含台词)",
+                "{file} line {line_no}: {} bytes failed to decode under {} (the line contains dialogue)",
                 invalid,
                 codec.as_str()
             ));
@@ -1424,7 +1424,7 @@ fn export_characters(
         }
         let bytes = source
             .open(&key_bytes)
-            .map_err(|e| Failure::runtime(format!("读 {path} 失败: {e}")))?;
+            .map_err(|e| Failure::runtime(format!("failed to read {path}: {e}")))?;
         let mut rows = Vec::new();
         for (index, raw) in bytes.split(|b| *b == b'\n').enumerate() {
             let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
@@ -1464,7 +1464,7 @@ fn export_characters(
         return Ok(all_rows);
     };
     let list = ystl::ScriptList::parse(&list_bytes, origin)
-        .map_err(|e| Failure::runtime(format!("yst_list.ybn 解析失败: {e}")))?;
+        .map_err(|e| Failure::runtime(format!("yst_list.ybn parse failed: {e}")))?;
     for entry in &list.entries {
         let path: String = yu_format::Codec::Cp932
             .decode_lossy(&entry.name)
@@ -1486,7 +1486,7 @@ fn export_characters(
         let Some(data) = read_optional(source, &name)? else {
             report
                 .skipped
-                .push(format!("角色表 s{}: 包内缺 {name}", entry.index));
+                .push(format!("character table s{}: {name} missing from the pack", entry.index));
             continue;
         };
         let segs = match ystb::Segments::decrypt(&data, key, origin) {
@@ -1494,7 +1494,7 @@ fn export_characters(
             Err(e) => {
                 report
                     .skipped
-                    .push(format!("角色表 s{}: 解密失败 {e}", entry.index));
+                    .push(format!("character table s{}: decrypt failed {e}", entry.index));
                 continue;
             }
         };
@@ -1504,7 +1504,7 @@ fn export_characters(
             Err(e) => {
                 report
                     .skipped
-                    .push(format!("角色表 s{}: 解码失败 {e}", entry.index));
+                    .push(format!("character table s{}: decode failed {e}", entry.index));
                 continue;
             }
         };
@@ -1534,7 +1534,7 @@ fn export_characters(
 
     if all_rows.is_empty() {
         report.warnings.push(
-            "未找到角色表(结构化 es.CHAR.NAME / キャラ名定義);若本作没有角色名表属正常".into(),
+            "no character table found (structured es.CHAR.NAME / キャラ名定義); normal if this title has none".into(),
         );
     }
     write_character_outputs(out, &all_rows, &marks, report, format == ExportFormat::Csv)?;
@@ -1571,7 +1571,7 @@ fn export_runtime_characters(
     if names.is_empty() {
         report
             .warnings
-            .push("runtime-characters: 静态角色表为空,跳过运行时匹配".into());
+            .push("runtime-characters: the static character table is empty; skipping runtime matching".into());
         return Ok(());
     }
 
@@ -1591,7 +1591,7 @@ fn export_runtime_characters(
             ..BootConfig::default()
         },
     )
-    .map_err(|e| Failure::runtime(format!("boot 失败: {e}")))?;
+    .map_err(|e| Failure::runtime(format!("boot failed: {e}")))?;
     for frame in 0..ticks.max(1) {
         let _ = vm.tick_at(frame, &InputTimeline::new());
     }
@@ -1627,7 +1627,7 @@ fn export_runtime_characters(
     }
     if rows.is_empty() {
         report.warnings.push(format!(
-            "runtime-characters: boot {ticks} 帧后未找到匹配数组(定义脚本可能未执行或名字为动态拼装)"
+            "runtime-characters: no matching array after {ticks} boot ticks (the defining script may not run, or names are assembled dynamically)"
         ));
         return Ok(());
     }
@@ -1842,7 +1842,7 @@ fn write_text(path: &Path, text: &str) -> Result<(), Failure> {
     bytes.extend_from_slice(BOM);
     bytes.extend_from_slice(text.as_bytes());
     std::fs::write(path, bytes)
-        .map_err(|e| Failure::runtime(format!("写 {} 失败: {e}", path.display())))
+        .map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))
 }
 
 fn csv_escape(field: &str) -> String {
@@ -2052,7 +2052,7 @@ fn write_translate_json(
 
     let serialized = json::to_pretty(&Value::Object(root));
     std::fs::write(out.join("translate.json"), serialized)
-        .map_err(|e| Failure::runtime(format!("写 translate.json 失败: {e}")))
+        .map_err(|e| Failure::runtime(format!("failed to write translate.json: {e}")))
 }
 
 fn write_manifest(
@@ -2153,7 +2153,7 @@ fn write_manifest(
     );
     let text = json::to_pretty(&Value::Object(root));
     std::fs::write(out.join("manifest.json"), text)
-        .map_err(|e| Failure::runtime(format!("写 manifest.json 失败: {e}")))
+        .map_err(|e| Failure::runtime(format!("failed to write manifest.json: {e}")))
 }
 
 /// 报告一行摘要(CLI / 宿主共用文案)。
@@ -2263,9 +2263,9 @@ mod tests {
         let (command, text) = split_leading_command(r"\BGM(x)");
         assert_eq!(command.as_deref(), Some("BGM"));
         assert_eq!(text, None);
-        let (command, text) = split_leading_command("裸文本行");
+        let (command, text) = split_leading_command("bare text line");
         assert_eq!(command, None);
-        assert_eq!(text.as_deref(), Some("裸文本行"));
+        assert_eq!(text.as_deref(), Some("bare text line"));
     }
 
     #[test]

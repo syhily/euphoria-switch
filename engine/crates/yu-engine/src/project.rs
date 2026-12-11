@@ -211,7 +211,7 @@ impl Project {
             }
             return Err(Failure::new(
                 EXIT_MISSING,
-                format!("--data 指向的路径不存在:{}", data.display()),
+                format!("the path --data points to does not exist: {}", data.display()),
             ));
         }
 
@@ -223,7 +223,7 @@ impl Project {
             return Err(Failure::new(
                 EXIT_MISSING,
                 format!(
-                    "工程根不存在:{};期望 <project>/data.ypf、<project>/data/ 或 <project>/pac/*.ypf",
+                    "the project root does not exist: {}; expected <project>/data.ypf, <project>/data/ or <project>/pac/*.ypf",
                     root.display()
                 ),
             ));
@@ -294,7 +294,7 @@ impl Project {
                 return Err(Failure::new(
                     EXIT_MISSING,
                     format!(
-                        "指定的数据包不是 YPF(魔数不符):{}",
+                        "the given data pack is not a YPF (magic mismatch): {}",
                         preferred.display()
                     ),
                 ));
@@ -309,7 +309,7 @@ impl Project {
             return Err(Failure::new(
                 EXIT_MISSING,
                 format!(
-                    "找不到数据入口:{} 下没有 YPF 包,也没有散盘数据目录(ysbin/cg/config/save/pac 等)",
+                    "no data entry point: no YPF packs and no loose data directories under {} (ysbin/cg/config/save/pac etc.)",
                     data_root.display()
                 ),
             ));
@@ -464,7 +464,7 @@ impl Project {
         if let Some(dir) = &self.loose {
             if dir.is_dir() {
                 mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
-                    Failure::runtime(format!("打开 {} 失败: {d}", dir.display()))
+                    Failure::runtime(format!("failed to open {}: {d}", dir.display()))
                 })?));
             }
         }
@@ -474,7 +474,7 @@ impl Project {
     fn push_resources(&self, mount: &mut Mount) -> Result<(), Failure> {
         if let Some(dir) = &self.resources {
             mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
-                Failure::runtime(format!("打开 {} 失败: {d}", dir.display()))
+                Failure::runtime(format!("failed to open {}: {d}", dir.display()))
             })?));
         }
         Ok(())
@@ -495,7 +495,7 @@ impl Project {
     /// 辅助源:工程根(`system/YSCom/YSCom.ycd` 可能在这里;缺失不是错误)。
     pub fn open_aux(&self) -> Result<Box<dyn DataSource>, Failure> {
         Ok(Box::new(DirSource::open(&self.aux_root, CODEC).map_err(
-            |d| Failure::runtime(format!("打开 {} 失败: {d}", self.aux_root.display())),
+            |d| Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display())),
         )?))
     }
 
@@ -593,7 +593,7 @@ fn looks_like_data_root(dir: &Path) -> bool {
 
 fn open_ypf(path: &Path, checksum_policy: ChecksumPolicy) -> Result<YpfSource, Failure> {
     YpfSource::open_with_policy(path, CODEC, checksum_policy)
-        .map_err(|d| Failure::runtime(format!("打开 {} 失败: {d}", path.display())))
+        .map_err(|d| Failure::runtime(format!("failed to open {}: {d}", path.display())))
 }
 
 pub fn json_escape(value: &str) -> String {
@@ -636,7 +636,7 @@ mod tests {
             .as_nanos();
         let dir = base.join(format!("yu-cli-{tag}-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(&dir)
-            .unwrap_or_else(|e| panic!("create_dir_all({}) 失败: {e}", dir.display()));
+            .unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
         dir
     }
 
@@ -718,7 +718,7 @@ mod tests {
         assert_eq!(
             project.describe().packs,
             2,
-            "data.ypf + update10.ypf 都是基础包"
+            "data.ypf + update10.ypf are both base packs"
         );
         std::fs::remove_dir_all(&root).ok();
     }
@@ -905,9 +905,9 @@ mod tests {
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, vec!["bn.ypf", "cg.ypf"], "基础包按文件名确定性排序");
+        assert_eq!(names, vec!["bn.ypf", "cg.ypf"], "base packs sort deterministically by file name");
         assert_eq!(packs.updates.len(), 1);
-        assert_eq!(packs.skipped.len(), 1, "ed01.ypf 非 YPF,跳过并计数");
+        assert_eq!(packs.skipped.len(), 1, "ed01.ypf is not a YPF; skipped and counted");
 
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"ysbin/a.ybn"), b"script");
@@ -963,7 +963,7 @@ mod tests {
             project.describe().path.file_name().unwrap().to_string_lossy(),
             "zzz.ypf"
         );
-        assert_eq!(project.describe().packs, 1, "覆盖时只挂指定的基础包");
+        assert_eq!(project.describe().packs, 1, "an override mounts only the named base packs");
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"x.txt"), b"zzz");
         assert_eq!(lookup(source.as_ref(), b"y.txt"), b"u1");

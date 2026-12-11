@@ -53,12 +53,12 @@ mod tests {
         let Some(now) = super::local_now() else {
             // wasm/受限环境拿不到时区是合法结果;桌面必须能读(存档时间依赖)。
             #[cfg(all(windows, not(target_arch = "wasm32")))]
-            panic!("Windows 必须能读系统本地时间(存档时间依赖)");
+            panic!("Windows must be able to read the system local time (save timestamps depend on it)");
             #[cfg(not(all(windows, not(target_arch = "wasm32"))))]
             return;
         };
-        assert!((2000..=2100).contains(&now.year), "本地年份异常: {now:?}");
-        assert!((1..=12).contains(&now.month), "本地月份异常: {now:?}");
-        assert!((0..=23).contains(&now.hour), "本地小时异常: {now:?}");
+        assert!((2000..=2100).contains(&now.year), "abnormal local year: {now:?}");
+        assert!((1..=12).contains(&now.month), "abnormal local month: {now:?}");
+        assert!((0..=23).contains(&now.hour), "abnormal local hour: {now:?}");
     }
 }

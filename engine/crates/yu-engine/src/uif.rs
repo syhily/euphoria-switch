@@ -201,21 +201,21 @@ fn load_config(root: &Path) -> Result<Option<(PathBuf, Value)>, Failure> {
         let json_path = current.join("uif_config.json");
         if json_path.is_file() {
             let text = std::fs::read_to_string(&json_path)
-                .map_err(|e| Failure::runtime(format!("读 {} 失败: {e}", json_path.display())))?;
+                .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", json_path.display())))?;
             // UIF 用 nlohmann `ignore_comments=true` 解析,且常见 UTF-8 BOM;
             // 内核的 JSON 解析器是严格模式,先去掉 BOM 与注释再交给它。
             let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
             let text = strip_json_comments(text);
             let value = json::parse(&text)
-                .map_err(|e| Failure::runtime(format!("uif_config.json 解析失败: {e}")))?;
+                .map_err(|e| Failure::runtime(format!("uif_config.json parse failed: {e}")))?;
             return Ok(Some((json_path, value)));
         }
         let dat_path = current.join("uif_config.dat");
         if dat_path.is_file() {
             let bytes = std::fs::read(&dat_path)
-                .map_err(|e| Failure::runtime(format!("读 {} 失败: {e}", dat_path.display())))?;
+                .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", dat_path.display())))?;
             let value = parse_bson(&bytes)
-                .map_err(|e| Failure::runtime(format!("uif_config.dat(BSON)解析失败: {e}")))?;
+                .map_err(|e| Failure::runtime(format!("uif_config.dat (BSON) parse failed: {e}")))?;
             return Ok(Some((dat_path, value)));
         }
         dir = current.parent();
@@ -282,11 +282,11 @@ fn strip_json_comments(text: &str) -> String {
 fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifProfile>, Failure> {
     let object = value
         .as_object()
-        .ok_or_else(|| Failure::runtime("UIF 配置顶层必须是对象(识别特征)"))?;
+        .ok_or_else(|| Failure::runtime("the UIF config top level must be an object (detection signature)"))?;
     if !UIF_KEYS.iter().any(|key| object.contains_key(*key)) {
         log::debug!(
             target: "yu-engine::uif",
-            "[uif] {} 不含任何 UIF 顶层键,按普通 JSON 忽略",
+            "[uif] {} has no UIF top-level keys; ignoring as plain JSON",
             path.display()
         );
         return Ok(None);
@@ -299,7 +299,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
     {
         log::info!(
             target: "yu-engine::uif",
-            "[uif] injector.enable=false;跳过 UIF 适配"
+            "[uif] injector.enable=false; skipping UIF adaptation"
         );
         return Ok(None);
     }
@@ -345,7 +345,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         if conversion_codepage != 932 {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] text_processor.conversion_codepage={conversion_codepage};内核按当前 --switch/assets/自动识别解码,\
+                "[uif] text_processor.conversion_codepage={conversion_codepage}; the kernel auto-detects decoding via the current --switch/assets/,\
                  请确保编码路线与该 code page 一致(如 936 用 --patch gbk)"
             );
             evidence.push(format!("uif: conversion_codepage={conversion_codepage}"));
@@ -354,7 +354,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
         if use_tunnel && conversion_codepage != 932 {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] text_processor.use_tunnel_decoder 需要 conversion_codepage=932;当前 {conversion_codepage},按 UIF 行为禁用"
+                "[uif] text_processor.use_tunnel_decoder needs conversion_codepage=932; current {conversion_codepage}; disabled per UIF behavior"
             );
             use_tunnel = false;
         }
@@ -371,7 +371,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
             for rule in items {
                 rules += 1;
                 let Some(kind) = rule.get("type").and_then(Value::as_str) else {
-                    log::warn!(target: "yu-engine::uif", "[uif] text_processor rule 缺 type,跳过");
+                    log::warn!(target: "yu-engine::uif", "[uif] a text_processor rule is missing type; skipped");
                     continue;
                 };
                 let rule_mask = parse_api_mask(rule.get("apis"), &custom_sets, &mut evidence);
@@ -433,14 +433,14 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
                     "replace_regex" => {
                         log::warn!(
                             target: "yu-engine::uif",
-                            "[uif] text_processor.replace_regex 需要正则引擎,当前未实现;规则已跳过"
+                            "[uif] text_processor.replace_regex needs a regex engine, not implemented yet; rule skipped"
                         );
                         evidence.push("uif: replace_regex unsupported".to_string());
                     }
                     other => {
                         log::warn!(
                             target: "yu-engine::uif",
-                            "[uif] 未知 text_processor rule type `{other}`,已跳过"
+                            "[uif] unknown text_processor rule type `{other}`; skipped"
                         );
                     }
                 }
@@ -516,7 +516,7 @@ fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Ve
             if actions > 0 || section.get("log_all").and_then(Value::as_bool) == Some(true) {
                 log::warn!(
                     target: "yu-engine::uif",
-                    "[uif] file_monitor 有 {actions} 条动作;内核不模拟文件重定向,补丁可能缺资源"
+                    "[uif] file_monitor has {actions} actions; the kernel does not emulate file redirection, so the patch may lack resources"
                 );
                 evidence.push(format!("uif: file_monitor actions={actions} (unsupported)"));
             }
@@ -531,7 +531,7 @@ fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Ve
             if patches > 0 {
                 log::warn!(
                     target: "yu-engine::uif",
-                    "[uif] memory_patcher 有 {patches} 条内存补丁;内核不执行进程内存改写"
+                    "[uif] memory_patcher has {patches} memory patches; the kernel does not rewrite process memory"
                 );
                 evidence.push(format!(
                     "uif: memory_patcher patches={patches} (unsupported)"
@@ -543,7 +543,7 @@ fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Ve
         if enabled(section) {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] custom_feature 需要加载自定义 DLL;内核不执行注入"
+                "[uif] custom_feature needs custom DLL loading; the kernel performs no injection"
             );
             evidence.push("uif: custom_feature (unsupported)".to_string());
         }
@@ -551,7 +551,7 @@ fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Ve
     if object.get("locale_emulator").is_some_and(enabled) {
         log::info!(
             target: "yu-engine::uif",
-            "[uif] locale_emulator 是 Windows 宿主行为;内核自己处理编码,忽略"
+            "[uif] locale_emulator is a Windows host behavior; the kernel handles codecs itself; ignored"
         );
         evidence.push("uif: locale_emulator (host-level, ignored)".to_string());
     }
@@ -592,7 +592,7 @@ fn parse_font_manager(
         if override_face.is_some() {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] font_manager 有 override_face 但没有 resource_files;无法注入字体"
+                "[uif] font_manager has override_face but no resource_files; cannot inject the font"
             );
         }
         return Ok(None);
@@ -605,7 +605,7 @@ fn parse_font_manager(
         } else {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] font_manager 资源字体不存在: {}",
+                "[uif] a font_manager resource font does not exist: {}",
                 path.display()
             );
         }
@@ -616,7 +616,7 @@ fn parse_font_manager(
     if existing.len() > 1 {
         log::warn!(
             target: "yu-engine::uif",
-            "[uif] font_manager 有 {} 个资源字体;内核当前只接管一个(优先 override_face 匹配)",
+            "[uif] font_manager has {} resource fonts; the kernel currently takes over one (preferring the override_face match)",
             existing.len()
         );
     }
@@ -628,7 +628,7 @@ fn parse_font_manager(
             None => {
                 log::warn!(
                     target: "yu-engine::uif",
-                    "[uif] 资源字体 family 与 override_face `{}` 不匹配;取第一个字体",
+                    "[uif] the resource font's family does not match override_face `{}`; taking the first font",
                     override_face.as_deref().unwrap_or("")
                 );
                 0
@@ -639,17 +639,17 @@ fn parse_font_manager(
     };
     let path = existing[chosen].clone();
     let size = std::fs::metadata(&path)
-        .map_err(|e| Failure::runtime(format!("读 {} 失败: {e}", path.display())))?
+        .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", path.display())))?
         .len();
     if size == 0 {
         return Err(Failure::runtime(format!(
-            "UIF 字体 {} 是空文件",
+            "UIF font {} is an empty file",
             path.display()
         )));
     }
     if size > PatchFont::MAX_BYTES {
         return Err(Failure::runtime(format!(
-            "UIF 字体 {} 超过 {}MiB",
+            "UIF font {} exceeds {}MiB",
             path.display(),
             PatchFont::MAX_BYTES / (1024 * 1024)
         )));
@@ -753,7 +753,7 @@ fn collect_mask(
                 } else {
                     log::warn!(
                         target: "yu-engine::uif",
-                        "[uif] 未知 api set `@{set_name}`(按 UIF 行为忽略)"
+                        "[uif] unknown api set `@{set_name}` (ignored per UIF behavior)"
                     );
                     evidence.push(format!("uif: unknown api set @{set_name}"));
                 }
@@ -844,7 +844,7 @@ fn char_map_lenient(source: Option<&str>, target: Option<&str>, context: &str) -
     if source.len() != target.len() {
         log::warn!(
             target: "yu-engine::uif",
-            "[uif] {context}: source {} 字,target {} 字;按 UIF 行为取较短长度",
+            "[uif] {context}: source {} chars, target {} chars; the shorter length wins per UIF behavior",
             source.len(),
             target.len()
         );
@@ -866,10 +866,10 @@ fn parse_string_list(value: &Value) -> Result<Vec<String>, Failure> {
             .map(|item| {
                 item.as_str()
                     .map(str::to_string)
-                    .ok_or_else(|| Failure::runtime("uif 规则数组里出现非字符串"))
+                    .ok_or_else(|| Failure::runtime("a non-string appeared in a uif rule array"))
             })
             .collect(),
-        _ => Err(Failure::runtime("uif 规则字段必须是字符串或字符串数组")),
+        _ => Err(Failure::runtime("uif rule fields must be a string or a string array")),
     }
 }
 
@@ -887,7 +887,7 @@ fn parse_pairs(rule: &Value, context: &str) -> Result<Vec<(String, String)>, Fai
     if matches.len() != replacements.len() {
         log::warn!(
             target: "yu-engine::uif",
-            "[uif] {context}: match {} 条,replacement {} 条;按 UIF 行为取较短长度",
+            "[uif] {context}: {} match entries, {} replacement entries; the shorter length wins per UIF behavior",
             matches.len(),
             replacements.len()
         );
@@ -902,7 +902,7 @@ fn tunnel_from_mapping(mapping: &str) -> Result<TunnelTable, Failure> {
         bytes.extend_from_slice(&unit.to_le_bytes());
     }
     TunnelTable::from_bytes(&bytes)
-        .map_err(|d| Failure::runtime(format!("UIF tunnel_mapping 非法: {d}")))
+        .map_err(|d| Failure::runtime(format!("invalid UIF tunnel_mapping: {d}")))
 }
 
 // ── uif_config.dat(BSON)──────────────────────────────────────────────────
@@ -918,7 +918,7 @@ fn parse_bson(raw: &[u8]) -> Result<Value, String> {
     let (value, used) = bson_document(&bytes, 0)?;
     if used != bytes.len() {
         return Err(format!(
-            "BSON 尾部多出 {} 字节",
+            "{} extra bytes after the BSON",
             bytes.len().saturating_sub(used)
         ));
     }
@@ -928,14 +928,14 @@ fn parse_bson(raw: &[u8]) -> Result<Value, String> {
 fn bson_document(bytes: &[u8], at: usize) -> Result<(Value, usize), String> {
     let length = read_i32(bytes, at, bytes.len())?;
     if length < 5 {
-        return Err(format!("BSON document 长度 {length} 非法"));
+        return Err(format!("invalid BSON document length {length}"));
     }
     let end = at + length as usize;
     if end > bytes.len() {
-        return Err("BSON document 越界".to_string());
+        return Err("BSON document out of bounds".to_string());
     }
     if bytes[end - 1] != 0 {
-        return Err("BSON document 缺少结尾 0".to_string());
+        return Err("BSON document missing its trailing 0".to_string());
     }
     let mut object = BTreeMap::new();
     let mut pos = at + 4;
@@ -949,7 +949,7 @@ fn bson_document(bytes: &[u8], at: usize) -> Result<(Value, usize), String> {
         object.insert(key, value);
     }
     if pos != end - 1 {
-        return Err("BSON document 元素未对齐".to_string());
+        return Err("BSON document elements misaligned".to_string());
     }
     Ok((Value::Object(object), end))
 }
@@ -963,25 +963,25 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
         0x02 | 0x0D | 0x0E => {
             let length = read_i32(bytes, at, end)?;
             if length < 1 || at + 4 + length as usize > end {
-                return Err("BSON string 长度非法".to_string());
+                return Err("invalid BSON string length".to_string());
             }
             let start = at + 4;
             let stop = start + length as usize - 1;
             let text = std::str::from_utf8(&bytes[start..stop])
-                .map_err(|e| format!("BSON string 不是 UTF-8: {e}"))?;
+                .map_err(|e| format!("BSON string is not UTF-8: {e}"))?;
             Ok((Value::String(text.to_string()), start + length as usize))
         }
         0x03 => bson_document(bytes, at),
         0x04 => {
             let (value, next) = bson_document(bytes, at)?;
             let Value::Object(object) = value else {
-                return Err("BSON array 不是 document".to_string());
+                return Err("BSON array is not a document".to_string());
             };
             let mut items = Vec::with_capacity(object.len());
             for (key, value) in object {
                 let index: usize = key
                     .parse()
-                    .map_err(|_| format!("BSON array 键 `{key}` 不是数字"))?;
+                    .map_err(|_| format!("BSON array key `{key}` is not numeric"))?;
                 items.push((index, value));
             }
             items.sort_by_key(|(index, _)| *index);
@@ -993,7 +993,7 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
         0x05 => {
             let length = read_i32(bytes, at, end)?;
             if length < 0 || at + 4 + 1 + length as usize > end {
-                return Err("BSON binary 长度非法".to_string());
+                return Err("invalid BSON binary length".to_string());
             }
             let next = at + 4 + 1 + length as usize;
             // UIF 配置不使用 binary;保留成占位字符串,避免整份配置失败。
@@ -1017,7 +1017,7 @@ fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, u
             let value = read_i32(bytes, at, end)?;
             Ok((Value::Number(value as f64), at + 4))
         }
-        other => Err(format!("BSON 类型 0x{other:02x} 未支持")),
+        other => Err(format!("unsupported BSON type 0x{other:02x}")),
     }
 }
 
@@ -1027,16 +1027,16 @@ fn bson_cstring(bytes: &[u8], at: usize, end: usize) -> Result<(String, usize), 
         pos += 1;
     }
     if pos >= end {
-        return Err("BSON cstring 越界".to_string());
+        return Err("BSON cstring out of bounds".to_string());
     }
     let text =
-        std::str::from_utf8(&bytes[at..pos]).map_err(|e| format!("BSON key 不是 UTF-8: {e}"))?;
+        std::str::from_utf8(&bytes[at..pos]).map_err(|e| format!("BSON key is not UTF-8: {e}"))?;
     Ok((text.to_string(), pos + 1))
 }
 
 fn read_exact<const N: usize>(bytes: &[u8], at: usize, end: usize) -> Result<[u8; N], String> {
     if at + N > end || at + N > bytes.len() {
-        return Err("BSON 读取越界".to_string());
+        return Err("BSON read out of bounds".to_string());
     }
     let mut out = [0u8; N];
     out.copy_from_slice(&bytes[at..at + N]);

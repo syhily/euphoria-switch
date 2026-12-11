@@ -484,14 +484,14 @@ impl LayerCapture for GfxCapture {
         let png = png::png_bytes(&surface).map_err(|e| {
             yu_gfx::error::recoverable(
                 yu_gfx::error::code::INFO_UNSUPPORTED,
-                format!("LOAD[ID] 缩略图 PNG 编码失败: {e}"),
+                format!("LOAD[ID] thumbnail PNG encode failed: {e}"),
             )
         })?;
         let key = synthetic_key(&png);
         self.overlay.insert(&key, png).map_err(|d| {
             yu_gfx::error::recoverable(
                 yu_gfx::error::code::INFO_UNSUPPORTED,
-                format!("LOAD[ID] 缩略图写入合成资产叠层失败: {d}"),
+                format!("LOAD[ID] thumbnail write to the composite asset overlay failed: {d}"),
             )
         })?;
         let parsed = yu_gfx::path::normalize(id, None, false);
@@ -645,13 +645,13 @@ mod tests {
         let first = capture.snapshot_pixels(CopyId(7)).expect("source read");
         assert_eq!((first.width, first.height), (2, 2));
         assert_eq!(first.rgba, Surface::new(2, 2, [1, 2, 3, 255]).rgba);
-        assert_eq!(*calls.borrow(), 1, "首次按需读取");
+        assert_eq!(*calls.borrow(), 1, "first read is on demand");
 
         let second = capture.snapshot_pixels(CopyId(7)).expect("cached");
         assert_eq!(Rc::ptr_eq(&first, &second), true);
-        assert_eq!(*calls.borrow(), 1, "第二次必须命中缓存");
+        assert_eq!(*calls.borrow(), 1, "the second read must hit the cache");
 
         assert!(capture.snapshot_pixels(CopyId(8)).is_none());
-        assert_eq!(*calls.borrow(), 2, "未知快照只查一次端口");
+        assert_eq!(*calls.borrow(), 2, "an unknown snapshot queries the port only once");
     }
 }

@@ -176,7 +176,7 @@ impl Engine {
 
 /// 把呈现视图序列化成稳定的 JSON 契约(非 Rust 壳使用)。
 ///
-/// 顶层固定 `{"protocol":1,"dialogs":[...]}`;数组为空时也返回合法 JSON。
+/// 顶层固定 `{"protocol":1,"dialogs":[...]}`;数组为空时也返回valid JSON。
 /// 字符串是 UTF-8 显示文本(CP932 已解码),壳不需要也不应重新解码;
 /// `buttons` 按 1 基顺序给角色名,壳自己映射成本地化文案。
 pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
@@ -418,7 +418,7 @@ impl HostAlertQueue {
         let Some(severity) = AlertSeverity::from_diag(diag.severity) else {
             return 0;
         };
-        debug_assert!(severity.is_modal(), "非崩溃级诊断不应进入用户可见队列");
+        debug_assert!(severity.is_modal(), "non-crash-level diagnostics must not enter the user-visible queue");
         if !severity.is_modal() {
             return 0;
         }
@@ -470,7 +470,7 @@ impl HostAlertQueue {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
             "运行错误",
-            if message.is_empty() { "内核运行失败" } else { message },
+            if message.is_empty() { "kernel run failed" } else { message },
             "host.runtime",
             "host",
         );
@@ -483,7 +483,7 @@ impl HostAlertQueue {
         let mut alert = HostAlert::new(
             AlertSeverity::Fatal,
             "内核 Panic",
-            if message.is_empty() { "内核异常终止" } else { message },
+            if message.is_empty() { "kernel terminated abnormally" } else { message },
             "host.panic",
             "panic",
         );
@@ -501,7 +501,7 @@ impl HostAlertQueue {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
             "启动失败",
-            if message.is_empty() { "内核没有返回失败原因" } else { message },
+            if message.is_empty() { "the kernel returned no failure reason" } else { message },
             "host.boot",
             "boot",
         );
@@ -684,7 +684,7 @@ mod tests {
     fn cp932(text: &str) -> Vec<u8> {
         yu_format::Codec::Cp932
             .encode(text, &[])
-            .expect("测试文本必须可编码")
+            .expect("the test text must be encodable")
     }
 
     fn input_request() -> DialogRequest {
@@ -736,7 +736,7 @@ mod tests {
         assert!(dialog.input);
         assert_eq!(dialog.buttons, DialogButtons::Ok);
         assert_eq!(dialog.button_role(1), "ok");
-        assert_eq!(dialog.button_role(2), "", "OK 型没有第 2 个按钮");
+        assert_eq!(dialog.button_role(2), "", "an OK-style dialog has no second button");
     }
 
     #[test]
@@ -746,12 +746,12 @@ mod tests {
             HostDialog::from_request(&yes_no_request()),
         ];
         let text = dialogs_json(&dialogs);
-        let value = json::parse(&text).expect("必须是合法 JSON");
+        let value = json::parse(&text).expect("must be valid JSON");
         assert_eq!(value.get("protocol").and_then(Value::as_u64), Some(1));
         let list = value
             .get("dialogs")
             .and_then(Value::as_array)
-            .expect("dialogs 数组");
+            .expect("the dialogs array");
         assert_eq!(list.len(), 2);
 
         let input = &list[0];
@@ -759,7 +759,7 @@ mod tests {
         assert_eq!(
             input.get("source").and_then(Value::as_str),
             Some("script"),
-            "脚本 DIALOG 必须标 source=script"
+            "a script DIALOG must be marked source=script"
         );
         assert_eq!(input.get("caption").and_then(Value::as_str), Some("名前"));
         assert_eq!(input.get("input").and_then(Value::as_bool), Some(true));
@@ -770,7 +770,7 @@ mod tests {
         let buttons = input
             .get("buttons")
             .and_then(Value::as_array)
-            .expect("buttons 数组");
+            .expect("the buttons array");
         assert_eq!(buttons.len(), 1);
         assert_eq!(buttons[0].as_str(), Some("ok"));
 
@@ -782,15 +782,15 @@ mod tests {
         let buttons = yes_no
             .get("buttons")
             .and_then(Value::as_array)
-            .expect("buttons 数组");
+            .expect("the buttons array");
         let roles: Vec<&str> = buttons.iter().filter_map(Value::as_str).collect();
-        assert_eq!(roles, vec!["yes", "no"], "按钮角色按 1 基顺序");
+        assert_eq!(roles, vec!["yes", "no"], "button roles follow 1-based order");
         assert_eq!(yes_no.get("input").and_then(Value::as_bool), Some(false));
     }
 
     fn fatal_diag() -> yu_log::Diag {
         yu_log::Diag::fatal("rt.expr.div_zero", yu_log::Boundary::Script)
-            .with_detail("整数除以 0")
+            .with_detail("integer division by 0")
             .at(yu_log::Loc::script(
                 "es_Scenario",
                 Some("SHOW".to_string()),
@@ -808,12 +808,12 @@ mod tests {
         assert_eq!(
             AlertSeverity::from_diag(yu_log::Severity::Recoverable),
             None,
-            "警告只进日志/诊断面板,不弹给用户"
+            "warnings go to the log/diagnostic panel only, never to the user"
         );
         assert_eq!(
             AlertSeverity::from_diag(yu_log::Severity::Unimplemented),
             None,
-            "未实现挂号只进诊断面板"
+            "not-implemented notices go to the diagnostic panel only"
         );
         assert_eq!(
             AlertSeverity::from_diag(yu_log::Severity::Info),
@@ -830,7 +830,7 @@ mod tests {
         let id = queue.ingest_diag(&diag);
         assert!(id > 0);
         assert_eq!(queue.len(), 1);
-        assert_eq!(queue.ingest_diag(&diag), 0, "同一条诊断不应重复弹");
+        assert_eq!(queue.ingest_diag(&diag), 0, "the same diagnostic must not pop twice");
         assert_eq!(queue.alerts()[0].severity, AlertSeverity::Fatal);
         assert_eq!(queue.alerts()[0].source, "engine");
         assert_eq!(queue.alerts()[0].location, "es_Scenario:SHOW@321 (LET)");
@@ -839,7 +839,7 @@ mod tests {
 
         assert!(queue.dismiss(id));
         assert!(queue.is_empty());
-        assert!(!queue.dismiss(id), "重复 dismiss 必须显式失败");
+        assert!(!queue.dismiss(id), "a repeated dismiss must fail explicitly");
     }
 
     #[test]
@@ -856,9 +856,9 @@ mod tests {
         let mut queue = HostAlertQueue::new();
         let first = queue.push_panic("boom", "src/lib.rs:1:1", "backtrace");
         let second = queue.push_panic("boom", "src/lib.rs:1:1", "backtrace");
-        assert_ne!(first, second, "两次 panic 必须各自可确认");
+        assert_ne!(first, second, "two panics must each be individually acknowledged");
         assert_eq!(queue.alerts().len(), 2);
-        let boot = queue.push_boot_error("data.ypf 不存在");
+        let boot = queue.push_boot_error("data.ypf does not exist");
         assert_eq!(queue.alerts()[2].severity, AlertSeverity::Error);
         assert_eq!(queue.alerts()[2].source, "boot");
         assert!(queue.dismiss(boot));
@@ -889,17 +889,17 @@ mod tests {
         assert!(!dialog.input);
         assert!(
             dialog.text.contains("line1\nline2"),
-            "诊断详情必须并入正文: {}",
+            "diagnostic details must be merged into the body: {}",
             dialog.text
         );
 
         // 与脚本 DIALOG 走同一份 JSON 契约,转义照旧。
         let text = dialogs_json(&dialogs);
-        let value = json::parse(&text).expect("必须是合法 JSON");
+        let value = json::parse(&text).expect("must be valid JSON");
         let list = value
             .get("dialogs")
             .and_then(Value::as_array)
-            .expect("dialogs 数组");
+            .expect("the dialogs array");
         assert_eq!(list.len(), 1);
         assert_eq!(
             list[0].get("source").and_then(Value::as_str),
@@ -912,14 +912,14 @@ mod tests {
         assert_eq!(
             list[0].get("text").and_then(Value::as_str),
             Some(dialog.text.as_str()),
-            "转义必须可逆"
+            "escaping must round-trip"
         );
         assert_eq!(
             list[0].get("caption").and_then(Value::as_str),
             Some("内核 Panic")
         );
 
-        assert!(!queue.dismiss_dialog(7), "VM 的 ID 不能被宿主消息消费");
+        assert!(!queue.dismiss_dialog(7), "VM IDs cannot be consumed by host messages");
         assert!(queue.dismiss_dialog(HOST_DIALOG_ID_BASE));
         assert!(queue.dialogs().is_empty());
     }
@@ -930,10 +930,10 @@ mod tests {
         for index in 0..(MAX_ALERTS + 4) {
             let diag = yu_log::Diag::recoverable("gfx.texture.missing", yu_log::Boundary::Domain)
                 .with_detail(format!("layer {index}"));
-            assert_eq!(queue.ingest_diag(&diag), 0, "警告不能进模态队列");
+            assert_eq!(queue.ingest_diag(&diag), 0, "warnings must not enter the modal queue");
         }
-        assert!(queue.is_empty(), "警告不产生任何用户可见提示");
-        assert!(queue.dialogs().is_empty(), "警告不能出现在 DIALOG 快照里");
+        assert!(queue.is_empty(), "warnings produce no user-visible prompt");
+        assert!(queue.dialogs().is_empty(), "warnings must not appear in the DIALOG snapshot");
     }
 
     #[test]
@@ -945,9 +945,9 @@ mod tests {
         let text = dialogs_json(&[HostDialog::from_request(&request)]);
         assert!(
             text.contains(r#""text":"a\"b\\c\n""#),
-            "引号/反斜杠/换行必须转义: {text}"
+            "quotes/backslashes/newlines must be escaped: {text}"
         );
-        let value = json::parse(&text).expect("转义后仍是合法 JSON");
+        let value = json::parse(&text).expect("still valid JSON after escaping");
         assert_eq!(
             value
                 .get("dialogs")
@@ -956,14 +956,14 @@ mod tests {
                 .and_then(|dialog| dialog.get("text"))
                 .and_then(Value::as_str),
             Some("a\"b\\c\n"),
-            "转义必须可逆"
+            "escaping must round-trip"
         );
     }
 
     #[test]
     fn boot_progress_json_has_stable_contract() {
-        report_boot_progress("mount", "挂载游戏数据…");
-        let value = json::parse(&boot_progress_json()).expect("合法 JSON");
+        report_boot_progress("mount", "mounting game data…");
+        let value = json::parse(&boot_progress_json()).expect("valid JSON");
         assert_eq!(value.get("active").and_then(Value::as_bool), Some(true));
         assert_eq!(
             value.get("stage").and_then(Value::as_str),
@@ -971,11 +971,11 @@ mod tests {
         );
         assert_eq!(
             value.get("detail").and_then(Value::as_str),
-            Some("挂载游戏数据…")
+            Some("mounting game data…")
         );
 
         finish_boot_progress();
-        let value = json::parse(&boot_progress_json()).expect("合法 JSON");
+        let value = json::parse(&boot_progress_json()).expect("valid JSON");
         assert_eq!(value.get("active").and_then(Value::as_bool), Some(false));
         assert_eq!(value.get("stage").and_then(Value::as_str), Some("ready"));
     }
