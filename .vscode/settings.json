@@ -13,6 +13,7 @@
         "mtune",
         "newlib",
         "playthrough",
+        "precompiler",
         "pthread",
         "QSAVE",
         "relro",

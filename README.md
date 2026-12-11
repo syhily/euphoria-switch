@@ -1,7 +1,7 @@
 # Euphoria Switch
 
 A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
-`NotFaceGUI/yuris-kernel` (commit `配串）和 name_translation（名牌串）`).
+`NotFaceGUI/yuris-kernel` (commit `36fdab4703b2f399bcca3c7e9c92336344d1edb6`).
 
 The forked engine runs on Rust with wgpu 31 and a first-party deko3d backend for the Switch GPU; the
 public `wgpu::Instance::from_hal` interop registers it, so no vendored wgpu is needed. Shaders are
