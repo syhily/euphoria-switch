@@ -34,6 +34,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
 }
 "#;
 
+const POINTER_TEX: usize = 32;
+const POINTER_ROW_BYTES: usize = 256;
+const POINTER_BASE_SIZE: f32 = 26.0;
+
 unsafe extern "C" {
     fn nwindowGetDefault() -> *mut core::ffi::c_void;
     fn nwindowGetDimensions(window: *mut core::ffi::c_void, width: *mut u32, height: *mut u32) -> i32;
@@ -196,8 +200,8 @@ impl GpuPresenter {
             label: Some("Switch pointer"),
             texture_binding_view_dimension: None,
             size: wgpu::Extent3d {
-                width: 24,
-                height: 24,
+                width: POINTER_TEX as u32,
+                height: POINTER_TEX as u32,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -208,9 +212,9 @@ impl GpuPresenter {
             view_formats: &[],
         });
         let pixels = pointer_rgba();
-        let mut padded = [0u8; 24 * 256];
-        for (row, source) in pixels.chunks_exact(24 * 4).enumerate() {
-            padded[row * 256..row * 256 + source.len()].copy_from_slice(source);
+        let mut padded = [0u8; POINTER_TEX * POINTER_ROW_BYTES];
+        for (row, source) in pixels.chunks_exact(POINTER_TEX * 4).enumerate() {
+            padded[row * POINTER_ROW_BYTES..row * POINTER_ROW_BYTES + source.len()].copy_from_slice(source);
         }
         ctx.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
@@ -222,12 +226,12 @@ impl GpuPresenter {
             &padded,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(256),
-                rows_per_image: Some(24),
+                bytes_per_row: Some(POINTER_ROW_BYTES as u32),
+                rows_per_image: Some(POINTER_TEX as u32),
             },
             wgpu::Extent3d {
-                width: 24,
-                height: 24,
+                width: POINTER_TEX as u32,
+                height: POINTER_TEX as u32,
                 depth_or_array_layers: 1,
             },
         );
@@ -351,7 +355,7 @@ impl GpuPresenter {
                 pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
                 pass.draw(0..3, 0..1);
             }
-            let pointer_size = self.config.height as f32 * 40.0 / 720.0;
+            let pointer_size = (self.config.height as f32 * POINTER_BASE_SIZE / 720.0).clamp(20.0, 30.0);
             let (x, y) = pointer_origin(self.config.width, self.config.height, width, height, cursor);
             pass.set_pipeline(&self.pointer_pipeline);
             pass.set_bind_group(0, &self.pointer_bind, &[]);
@@ -399,47 +403,77 @@ fn present_pipeline(
     })
 }
 
-fn pointer_rgba() -> [u8; 24 * 24 * 4] {
+fn pointer_rgba() -> [u8; POINTER_TEX * POINTER_TEX * 4] {
     const POINTS: [(f32, f32); 7] = [
-        (1.0, 1.0),
-        (1.0, 20.0),
-        (7.0, 16.0),
-        (11.0, 23.0),
-        (15.0, 21.0),
-        (11.0, 13.0),
-        (19.0, 12.0),
+        (2.0, 2.0),
+        (2.0, 25.5),
+        (8.5, 18.5),
+        (12.5, 28.5),
+        (17.5, 26.5),
+        (13.5, 16.0),
+        (23.5, 15.0),
     ];
-    let mut pixels = [0; 24 * 24 * 4];
-    for y in 0..24 {
-        for x in 0..24 {
+    let mut pixels = [0; POINTER_TEX * POINTER_TEX * 4];
+    for y in 0..POINTER_TEX {
+        for x in 0..POINTER_TEX {
             let px = x as f32 + 0.5;
             let py = y as f32 + 0.5;
-            let mut inside = false;
-            let mut edge = 10000.0f32;
-            for i in 0..POINTS.len() {
-                let j = (i + POINTS.len() - 1) % POINTS.len();
-                let (ax, ay) = POINTS[j];
-                let (bx, by) = POINTS[i];
-                if (ay > py) != (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax {
-                    inside = !inside;
-                }
-                edge = edge.min(edge_distance2(px, py, ax, ay, bx, by));
-            }
-            if !inside && edge > 1.0 {
-                continue;
-            }
-            let index = (y * 24 + x) * 4;
-            let shade = if edge <= 1.0 { 24 } else { 248 };
-            pixels[index] = shade;
-            pixels[index + 1] = shade;
-            pixels[index + 2] = shade;
-            pixels[index + 3] = 255;
+            let distance = pointer_signed_distance(px, py, &POINTS);
+            let alpha = smoothstep(-0.6, 0.6, distance);
+            let fill = smoothstep(0.9, 1.9, distance);
+            let shadow_distance = pointer_signed_distance(px - 1.0, py - 1.0, &POINTS);
+            let shadow_alpha = smoothstep(-0.6, 0.6, shadow_distance) * 0.30;
+            let outline = [22.0, 26.0, 34.0];
+            let body = [246.0, 248.0, 252.0];
+            let color = [
+                outline[0] + (body[0] - outline[0]) * fill,
+                outline[1] + (body[1] - outline[1]) * fill,
+                outline[2] + (body[2] - outline[2]) * fill,
+            ];
+            let index = (y * POINTER_TEX + x) * 4;
+            pixels[index..index + 4].copy_from_slice(&composite_pointer(color, alpha, shadow_alpha));
         }
     }
     pixels
 }
 
-fn edge_distance2(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+fn composite_pointer(color: [f32; 3], alpha: f32, shadow_alpha: f32) -> [u8; 4] {
+    let out_alpha = alpha + shadow_alpha * (1.0 - alpha);
+    if out_alpha <= 0.0 {
+        return [0, 0, 0, 0];
+    }
+    let mut rgba = [0u8; 4];
+    for channel in 0..3 {
+        rgba[channel] = (color[channel] * alpha / out_alpha).clamp(0.0, 255.0).round() as u8;
+    }
+    rgba[3] = (out_alpha * 255.0).clamp(0.0, 255.0).round() as u8;
+    rgba
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn pointer_signed_distance(px: f32, py: f32, points: &[(f32, f32)]) -> f32 {
+    let mut inside = false;
+    let mut nearest = f32::MAX;
+    for i in 0..points.len() {
+        let (ax, ay) = points[i];
+        let (bx, by) = points[(i + 1) % points.len()];
+        if (ay > py) != (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax {
+            inside = !inside;
+        }
+        nearest = nearest.min(segment_distance(px, py, ax, ay, bx, by));
+    }
+    if inside {
+        nearest
+    } else {
+        -nearest
+    }
+}
+
+fn segment_distance(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
     let dx = bx - ax;
     let dy = by - ay;
     let length2 = dx * dx + dy * dy;
@@ -451,5 +485,5 @@ fn edge_distance2(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
     .clamp(0.0, 1.0);
     let ex = px - (ax + t * dx);
     let ey = py - (ay + t * dy);
-    ex * ex + ey * ey
+    ex.hypot(ey)
 }

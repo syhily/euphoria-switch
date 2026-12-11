@@ -464,14 +464,12 @@ impl super::Device {
     }
 
     fn compile(&self, glsl: &str, naga_stage: naga::ShaderStage) -> Result<CompiledStage, hal::PipelineError> {
-        let stage = match naga_stage {
-            naga::ShaderStage::Vertex => benilla_uam::Stage::Vertex,
-            naga::ShaderStage::Fragment => benilla_uam::Stage::Fragment,
-            _ => benilla_uam::Stage::Compute,
-        };
-        let dksh = benilla_uam::compile_cached(stage, glsl).map_err(|log| {
-            log::error!("uam ({naga_stage:?}): {log}\n{glsl}");
-            hal::PipelineError::Linkage(wgt_stage(naga_stage), log)
+        use sha2::{Digest, Sha256};
+        let key = format!("{:x}", Sha256::digest(glsl.as_bytes()));
+        let dksh = load_precompiled(&key).ok_or_else(|| {
+            let message = format!("precompiled DKSH {key} missing (romfs:/shaders/manifest.tsv)");
+            log::error!("{message}");
+            hal::PipelineError::Linkage(wgt_stage(naga_stage), message)
         })?;
         let shader = self
             .shared
@@ -829,4 +827,24 @@ impl hal::ComputePipeline for ComputePipeline {
     fn get_subgroup_size(&self) -> Option<u32> {
         None
     }
+}
+
+fn load_precompiled(key: &str) -> Option<Vec<u8>> {
+    use std::sync::OnceLock;
+    static INDEX: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
+    let index = INDEX.get_or_init(|| {
+        let mut map = std::collections::HashMap::new();
+        let Ok(text) = std::fs::read_to_string("romfs:/shaders/manifest.tsv") else {
+            return map;
+        };
+        for line in text.lines() {
+            let mut parts = line.split('\t');
+            if let (Some(k), Some(name)) = (parts.next(), parts.next()) {
+                map.insert(k.to_string(), name.to_string());
+            }
+        }
+        map
+    });
+    let name = index.get(key)?;
+    std::fs::read(format!("romfs:/shaders/{name}")).ok()
 }

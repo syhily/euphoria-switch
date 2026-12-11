@@ -10,6 +10,9 @@ DIST="$ROOT/dist"
 BUILD="$ROOT/target/nsp"
 ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
+cargo run --release --quiet --manifest-path "$ROOT/switch/tools/dksh/Cargo.toml" -- \
+  "$ROOT/target/dksh" "$ROOT/engine/crates/yu-render/src/wgpu/shaders"
+
 cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
 mkdir -p "$DIST"
 "$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "1.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
@@ -40,7 +43,9 @@ case "$BUNDLE" in
 esac
 
 ROMFS="$BUILD/romfs"
-mkdir -p "$ROMFS/licenses"
+mkdir -p "$ROMFS/licenses" "$ROMFS/shaders"
+cp "$ROOT/target/dksh/manifest.tsv" "$ROMFS/shaders/manifest.tsv"
+cp "$ROOT/target/dksh/"*.dksh "$ROMFS/shaders/"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
 cp -a "$ROOT/switch/assets/licenses/." "$ROMFS/licenses/"
 

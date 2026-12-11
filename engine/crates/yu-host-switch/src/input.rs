@@ -18,6 +18,32 @@ pub(crate) fn apply_axis_event(pointer_stick: &mut (f32, f32), scroll_y: &mut f3
     }
 }
 
+pub(crate) const POINTER_MAX_SPEED: f32 = 900.0;
+
+pub(crate) fn pointer_velocity(stick: (f32, f32), elapsed: f32) -> (f32, f32) {
+    let length = stick.0.hypot(stick.1);
+    if length <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let curve = length.min(1.0);
+    let speed = POINTER_MAX_SPEED * curve * curve * curve;
+    let scale = speed * elapsed / length;
+    (stick.0 * scale, stick.1 * scale)
+}
+
+pub(crate) fn advance_pointer_axis(current: i64, carry: f32, delta: f32, limit: i64) -> (i64, f32) {
+    let value = current as f32 + carry + delta;
+    let integer = value.trunc() as i64;
+    let fraction = value - integer as f32;
+    if integer < 0 {
+        (0, 0.0)
+    } else if integer > limit {
+        (limit, 0.0)
+    } else {
+        (integer, fraction)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum HostAction {
     SaveMenu,
@@ -95,7 +121,10 @@ pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_axis_event, button_names, host_action, pad_button_code, HostAction, YuEvent};
+    use super::{
+        advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, pointer_velocity,
+        HostAction, YuEvent,
+    };
 
     #[test]
     fn left_stick_y_reads_transmitted_axis_value() {
@@ -114,6 +143,46 @@ mod tests {
 
         assert_eq!(pointer_stick, (0.0, -0.75));
         assert_eq!(scroll_y, 0.0);
+    }
+
+    #[test]
+    fn pointer_speed_starts_slow_and_accelerates() {
+        let (slow, _) = pointer_velocity((0.25, 0.0), 1.0);
+        let (mid, _) = pointer_velocity((0.5, 0.0), 1.0);
+        let (fast, _) = pointer_velocity((1.0, 0.0), 1.0);
+
+        assert!((slow - 14.0625).abs() < 0.001);
+        assert!((mid - 112.5).abs() < 0.001);
+        assert!((fast - 900.0).abs() < 0.001);
+        assert!(slow < mid / 4.0);
+        assert!(mid < fast / 4.0);
+    }
+
+    #[test]
+    fn pointer_diagonal_stays_within_max_speed() {
+        let (dx, dy) = pointer_velocity((1.0, 1.0), 1.0);
+        assert!((dx.hypot(dy) - 900.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn subpixel_pointer_movement_is_accumulated() {
+        let (x, carry) = advance_pointer_axis(10, 0.0, 0.4, 100);
+        assert_eq!(x, 10);
+        assert!((carry - 0.4).abs() < 0.001);
+
+        let (x, carry) = advance_pointer_axis(x, carry, 0.4, 100);
+        assert_eq!(x, 10);
+        assert!((carry - 0.8).abs() < 0.001);
+
+        let (x, carry) = advance_pointer_axis(x, carry, 0.4, 100);
+        assert_eq!(x, 11);
+        assert!((carry - 0.2).abs() < 0.001);
+    }
+
+    #[test]
+    fn pointer_axis_clamps_without_keeping_fraction() {
+        assert_eq!(advance_pointer_axis(100, 0.5, 10.0, 100), (100, 0.0));
+        assert_eq!(advance_pointer_axis(0, 0.5, -10.0, 100), (0, 0.0));
     }
 
     #[test]

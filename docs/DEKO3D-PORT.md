@@ -44,14 +44,18 @@ multiview_mask, MipmapFilterMode, Option-wrapped layouts). `benilla-uam` is a wo
 `engine/tools/uam-bootstrap.sh` fetches devkitPro/uam at the pinned commit, applies a 32KB patch,
 and restores the nine generated parser sources from `engine/third_party/uam-generated/`.
 
-Remaining (Phase 5.4, design): DKSH build-time precompilation to drop runtime uam. The blocker is
-coupling: pipeline shader compilation needs the per-pipeline binding maps that
-`yu-backend-deko3d` derives from hal `PipelineLayoutDescriptor`s, which wgpu-core derives from
-yu-render's bind group layouts. The clean path is to extract a device-independent "pipeline plan"
-(layouts + WGSL + override matrix) from `yu-render/src/wgpu/pipelines.rs` that both the runtime and
-a `switch/tools/dksh` host tool consume; the tool emits `romfs:/shaders/*.dksh` + a manifest, and
-the deko3d pipeline path loads DKSH by hash instead of compiling. Until then, runtime compilation
-stays (with the SD-card cache), so uam remains linked into the NRO.
+Phase 5.4b (build-time DKSH) is implemented: `switch/tools/dksh` parses the static WGSL set with
+naga, applies the finite override matrix (only `quad.wgsl` declares overrides), generates GLSL via
+the same `benilla_uam::write_glsl` path the runtime uses, and compiles it to DKSH with uam's `host`
+feature. `switch/build.sh` runs the tool before compiling the game and packs the output into
+`romfs:/shaders/` (manifest + `.dksh`). The deko3d backend loads DKSH by SHA-256 of the GLSL and
+fails loudly on a manifest miss; there is no silent runtime fallback. See `docs/SHADER-SMOKE.md`
+for the hardware coverage checklist. Runtime coverage parity depends on the tool's reflection-
+derived binding maps matching the runtime's layout-derived maps; a mismatch shows up as a loud
+manifest miss in the smoke run, not as a silent wrong shader.
+
+Remaining refinement: `benilla-uam` is still linked into the NRO for `write_glsl`; moving its pure
+string helpers into a C-free crate would drop the uam C++ objects from the final binary entirely.
 
 Mechanism verified in the vendored 27.0.x sources (same mechanism maintained on trunk):
 

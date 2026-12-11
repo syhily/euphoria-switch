@@ -3,7 +3,10 @@ use std::time::{Duration, Instant};
 
 use yu_engine::engine::Engine;
 
-use crate::input::{apply_axis_event, button_names, host_action, pad_button_code, HostAction, YuEvent};
+use crate::input::{
+    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, pointer_velocity, HostAction,
+    YuEvent,
+};
 
 unsafe extern "C" {
     fn yu_sdl_new(width: c_int, height: c_int, out: *mut *mut c_void) -> c_int;
@@ -18,6 +21,7 @@ pub struct Display {
     height: u32,
     quit: bool,
     cursor: (i64, i64),
+    pointer_subpixel: (f32, f32),
     pointer_stick: (f32, f32),
     scroll_y: f32,
     scroll_direction: i8,
@@ -40,6 +44,7 @@ impl Display {
             height,
             quit: false,
             cursor: ((width / 2) as i64, (height / 2) as i64),
+            pointer_subpixel: (0.0, 0.0),
             pointer_stick: (0.0, 0.0),
             scroll_y: 0.0,
             scroll_direction: 0,
@@ -80,6 +85,7 @@ impl Display {
                         (event.x * (self.width - 1) as f32) as i64,
                         (event.y * (self.height - 1) as f32) as i64,
                     );
+                    self.pointer_subpixel = (0.0, 0.0);
                     engine.set_cursor(self.cursor.0, self.cursor.1);
                 }
                 3 => {
@@ -137,12 +143,12 @@ impl Display {
         let now = Instant::now();
         let elapsed = now.duration_since(self.pointer_updated).as_secs_f32().min(0.1);
         self.pointer_updated = now;
-        let speed = 900.0;
-        let dx = self.pointer_stick.0 * self.pointer_stick.0.abs() * speed * elapsed;
-        let dy = self.pointer_stick.1 * self.pointer_stick.1.abs() * speed * elapsed;
-        self.cursor.0 = (self.cursor.0 + dx.round() as i64).clamp(0, self.width as i64 - 1);
-        self.cursor.1 = (self.cursor.1 + dy.round() as i64).clamp(0, self.height as i64 - 1);
-        engine.set_cursor(self.cursor.0, self.cursor.1);
+        let (dx, dy) = pointer_velocity(self.pointer_stick, elapsed);
+        let (x, carry_x) = advance_pointer_axis(self.cursor.0, self.pointer_subpixel.0, dx, self.width as i64 - 1);
+        let (y, carry_y) = advance_pointer_axis(self.cursor.1, self.pointer_subpixel.1, dy, self.height as i64 - 1);
+        self.cursor = (x, y);
+        self.pointer_subpixel = (carry_x, carry_y);
+        engine.set_cursor(x, y);
     }
 
     fn update_scroll(&mut self, engine: &mut Engine) {

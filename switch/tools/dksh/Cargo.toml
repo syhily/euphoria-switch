@@ -1,0 +1,10 @@
+[package]
+name = "dksh"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+benilla-uam = { path = "../../../engine/crates/benilla-uam", features = ["host"] }
+naga = { version = "31", features = ["wgsl-in", "glsl-out"] }
+sha2 = "0.10"
