@@ -537,7 +537,7 @@ pub(crate) fn plan(
             let tex = materialize_snapshot_copy(ctx, pipelines, surfaces, &mut writes, &snapshot)
                 .map_err(|detail| {
                     Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
-                        "延迟快照 {} 物化失败: {detail}",
+                        "deferred snapshot {} failed to materialize: {detail}",
                         id.0
                     ))
                 })?;
@@ -2112,7 +2112,7 @@ fn apply_image_pixels(
         let out = surfaces.acquire(ctx, width, height, "paint surface")?;
         writes.remember(&out);
         if !replaces {
-            let base = base.as_ref().expect("非整层替换必须有基面");
+            let base = base.as_ref().expect("a partial-layer replace must have a base surface");
             let mut pass = PlannedPass {
                 target: Some(PlannedTarget::Commands),
                 ..PlannedPass::default()

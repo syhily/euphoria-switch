@@ -375,12 +375,12 @@ impl TextureCache {
             .and_then(|pixels| pixels.checked_mul(4))
             .ok_or_else(|| {
                 Diag::fatal(code::LIMIT, yu_log::Boundary::Platform)
-                    .with_detail(format!("{label} 尺寸 {width}x{height} 溢出 usize"))
+                    .with_detail(format!("{label} size {width}x{height} overflows usize"))
             })?;
         if rgba.len() != expected {
             return Err(
                 Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
-                    "{label} 字节数 {} 与 {width}x{height}x4={expected} 不符",
+                    "{label} byte count {} disagrees with {width}x{height}x4={expected}",
                     rgba.len()
                 )),
             );
@@ -870,7 +870,7 @@ impl TargetSet {
         if !reusable {
             if !self.budget_ok(width, height) {
                 return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("组离屏目标预算不足"));
+                    .with_detail("group offscreen target over budget"));
             }
             if let Some(old) = self.offscreen.remove(id) {
                 pipelines.forget_texture(old.id);
@@ -900,7 +900,7 @@ impl TargetSet {
         if !reusable {
             if !self.budget_ok(width, height) {
                 return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("图层合成目标预算不足"));
+                    .with_detail("layer composite target over budget"));
             }
             if let Some(old) = self.composites.remove(&key) {
                 pipelines.forget_texture(old.id);

@@ -57,7 +57,7 @@ impl ReadbackCache {
         let padded_row = unpadded_row.div_ceil(alignment) * alignment;
         let size = padded_row.checked_mul(u64::from(height)).ok_or_else(|| {
             Diag::fatal(code::READBACK, Boundary::Platform)
-                .with_detail(format!("读回缓冲 {width}x{height} 尺寸溢出"))
+                .with_detail(format!("readback buffer {width}x{height} size overflow"))
         })?;
         Ok((padded_row, size))
     }
@@ -122,7 +122,7 @@ impl ReadbackCache {
                     offset: 0,
                     bytes_per_row: Some(u32::try_from(padded_row).map_err(|_| {
                         Diag::fatal(code::READBACK, Boundary::Platform)
-                            .with_detail("读回行跨度超过 u32")
+                            .with_detail("readback row stride exceeds u32")
                     })?),
                     rows_per_image: Some(height),
                 },
@@ -152,7 +152,7 @@ impl ReadbackCache {
     ) -> Result<Surface, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                .with_detail(format!("区域读回尺寸为 {width}x{height}")));
+                .with_detail(format!("region readback size is {width}x{height}")));
         }
         let (padded_row, size) = Self::row_layout(width, height)?;
         // 独立缓冲:区域读回的尺寸与主路径不同,共用会反复重建。
@@ -190,17 +190,17 @@ impl ReadbackCache {
                 .poll(wgpu::PollType::wait_indefinitely())
                 .map_err(|err| {
                     Diag::fatal(code::READBACK, Boundary::Platform)
-                        .with_detail(format!("等待区域读回失败: {err}"))
+                        .with_detail(format!("waiting for region readback failed: {err}"))
                 })?;
             receiver
                 .recv()
                 .map_err(|_| {
                     Diag::fatal(code::READBACK, Boundary::Platform)
-                        .with_detail("区域读回映射回调丢失")
+                        .with_detail("region readback map callback lost")
                 })?
                 .map_err(|err| {
                     Diag::fatal(code::READBACK, Boundary::Platform)
-                        .with_detail(format!("区域读回缓冲映射失败: {err}"))
+                        .with_detail(format!("region readback buffer map failed: {err}"))
                 })?;
         }
         let mut rgba = Vec::with_capacity((u64::from(width) * 4 * u64::from(height)) as usize);
@@ -241,7 +241,7 @@ impl ReadbackCache {
     ) -> Result<Surface, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                .with_detail(format!("读回尺寸为 {width}x{height}")));
+                .with_detail(format!("readback size is {width}x{height}")));
         }
         if self.receiver.is_some() {
             self.try_collect(ctx)?;
@@ -282,7 +282,7 @@ impl ReadbackCache {
     ) -> Result<Surface, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                .with_detail(format!("读回尺寸为 {width}x{height}")));
+                .with_detail(format!("readback size is {width}x{height}")));
         }
         // 先把挂着的上一帧收掉(否则缓冲仍 mapped,不能写入)。
         if self.receiver.is_some() {
@@ -294,7 +294,7 @@ impl ReadbackCache {
         self.layout = Some((width, height, padded_row));
         ctx.queue.submit(Some(encoder.finish()));
         self.collect_blocking(ctx)?.ok_or_else(|| {
-            Diag::fatal(code::READBACK, Boundary::Platform).with_detail("精确读回缺缓冲布局")
+            Diag::fatal(code::READBACK, Boundary::Platform).with_detail("exact readback missing the buffer layout")
         })
     }
 
@@ -317,13 +317,13 @@ impl ReadbackCache {
             Ok(Err(err)) => {
                 self.receiver = None;
                 return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("读回缓冲映射失败: {err}")));
+                    .with_detail(format!("readback buffer map failed: {err}")));
             }
             Err(mpsc::TryRecvError::Empty) => return Ok(()),
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.receiver = None;
                 return Err(
-                    Diag::fatal(code::READBACK, Boundary::Platform).with_detail("读回映射回调丢失")
+                    Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback map callback lost")
                 );
             }
         }
@@ -382,11 +382,11 @@ impl ReadbackCache {
             receiver
                 .recv()
                 .map_err(|_| {
-                    Diag::fatal(code::READBACK, Boundary::Platform).with_detail("读回映射回调丢失")
+                    Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback map callback lost")
                 })?
                 .map_err(|err| {
                     Diag::fatal(code::READBACK, Boundary::Platform)
-                        .with_detail(format!("读回缓冲映射失败: {err}"))
+                        .with_detail(format!("readback buffer map failed: {err}"))
                 })?;
             self.receiver = None;
         }
@@ -399,7 +399,7 @@ impl ReadbackCache {
             .map(|_| ())
             .map_err(|err| {
                 Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("等待 GPU 读回失败: {err}"))
+                    .with_detail(format!("waiting for GPU readback failed: {err}"))
             })
     }
 }

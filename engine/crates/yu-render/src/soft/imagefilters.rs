@@ -963,7 +963,7 @@ mod tests {
         let mut t = solid(1, 1, [200, 100, 0, 255]);
         apply_saido(&mut t, 64);
         assert_eq!(&t.rgba[0..3], &[150, 100, 50]);
-        assert_eq!(t.rgba[3], 255, "alpha 不变");
+        assert_eq!(t.rgba[3], 255, "alpha unchanged");
     }
 
     /// `SET=192` 的增饱和分支:先按原始 k 试算,再按越界收缩 k。
@@ -985,7 +985,7 @@ mod tests {
         let mut t = solid(1, 1, [100, 50, 20, 255]);
         apply_akarusa(&mut t, 192);
         assert_eq!(&t.rgba[0..3], &[164, 114, 84]);
-        assert_eq!(t.rgba[3], 255, "alpha 不变");
+        assert_eq!(t.rgba[3], 255, "alpha unchanged");
         // 上溢夹到 255
         let mut hi = solid(1, 1, [250, 200, 10, 255]);
         apply_akarusa(&mut hi, 192);
@@ -1012,7 +1012,7 @@ mod tests {
         let mut t = solid(1, 1, [200, 100, 0, 255]);
         apply_sepia(&mut t);
         assert_eq!(&t.rgba[0..3], &[136, 118, 74]);
-        assert_eq!(t.rgba[3], 255, "alpha 不变");
+        assert_eq!(t.rgba[3], 255, "alpha unchanged");
         // 灰阶:l10 = 1024*px ⇒ 三通道 = px + 各自偏移(R+17.9/G-0.3/B-44.2)。
         let mut g = solid(1, 1, [128, 128, 128, 255]);
         apply_sepia(&mut g);
@@ -1041,7 +1041,7 @@ mod tests {
         apply_mosaic(&mut t, 4);
         let first = t.rgba[0];
         for x in 0..4 {
-            assert_eq!(t.rgba[x * 4], first, "整块应同色");
+            assert_eq!(t.rgba[x * 4], first, "the whole block should be one color");
         }
     }
 
@@ -1066,11 +1066,11 @@ mod tests {
         t.rgba[(1 * 3 + 1) * 4 + 3] = 200;
         apply_blur_h(&mut t, 1, false);
         let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
-        assert_eq!(&px(0, 0)[0..3], &[0, 0, 0], "上排不参与水平遍");
-        assert_eq!(&px(0, 1)[0..3], &[45, 0, 0], "左: (0+90)/2");
-        assert_eq!(&px(1, 1)[0..3], &[30, 0, 0], "中: 90/3");
-        assert_eq!(&px(2, 1)[0..3], &[45, 0, 0], "右: (90+0)/2");
-        assert_eq!(px(1, 1)[3], 200, "flag=0:alpha 保持源值");
+        assert_eq!(&px(0, 0)[0..3], &[0, 0, 0], "the top row does not join the horizontal pass");
+        assert_eq!(&px(0, 1)[0..3], &[45, 0, 0], "left: (0+90)/2");
+        assert_eq!(&px(1, 1)[0..3], &[30, 0, 0], "center: 90/3");
+        assert_eq!(&px(2, 1)[0..3], &[45, 0, 0], "right: (90+0)/2");
+        assert_eq!(px(1, 1)[3], 200, "flag=0: alpha keeps the source value");
     }
 
     /// `BLUR3`(action 0x04)= **只有垂直遍**,且 flag=0 时 alpha 从源图拷贝
@@ -1086,11 +1086,11 @@ mod tests {
         t.rgba[(1 * 3 + 1) * 4 + 3] = 200;
         apply_blur_v(&mut t, 1, false);
         let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
-        assert_eq!(&px(0, 1)[0..3], &[0, 0, 0], "左列不参与垂直遍");
-        assert_eq!(px(1, 0)[1], 45, "上: (0+90)/2");
-        assert_eq!(px(1, 1)[1], 30, "中: 90/3");
-        assert_eq!(px(1, 2)[1], 45, "下: (90+0)/2");
-        assert_eq!(px(1, 1)[3], 200, "flag=0:alpha 从源图拷贝");
+        assert_eq!(&px(0, 1)[0..3], &[0, 0, 0], "the left column does not join the vertical pass");
+        assert_eq!(px(1, 0)[1], 45, "top: (0+90)/2");
+        assert_eq!(px(1, 1)[1], 30, "center: 90/3");
+        assert_eq!(px(1, 2)[1], 45, "bottom: (90+0)/2");
+        assert_eq!(px(1, 1)[3], 200, "flag=0: alpha is copied from the source image");
     }
 
     /// `BLUR4`(action 0x05)= 与 BLUR 同核的 H→V 两遍:
@@ -1106,10 +1106,10 @@ mod tests {
         apply_blur(&mut t, 1, false);
         let r = |x: usize, y: usize| t.rgba[(y * 3 + x) * 4];
         // 水平遍:row1 = [45, 30, 45];垂直遍再平均(整数除法)。
-        assert_eq!(r(1, 1), 10, "中心: (0+30+0)/3");
-        assert_eq!(r(0, 1), 15, "左: (0+45+0)/3");
-        assert_eq!(r(1, 0), 15, "上: (0+30)/2");
-        assert_eq!(r(0, 0), 22, "角: (0+45)/2");
+        assert_eq!(r(1, 1), 10, "center: (0+30+0)/3");
+        assert_eq!(r(0, 1), 15, "left: (0+45+0)/3");
+        assert_eq!(r(1, 0), 15, "top: (0+30)/2");
+        assert_eq!(r(0, 0), 22, "corner: (0+45)/2");
     }
 
     /// `BLUR5`(action 0x06)/ BLUR6 的 flag=1 分支:alpha-only 两遍,
@@ -1129,9 +1129,9 @@ mod tests {
         let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
         assert!(t.rgba.chunks_exact(4).all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0));
         // 水平遍:127 / 85 / 127;垂直遍:63 / 42 / 63 与 42 / 28 / 42。
-        assert_eq!(px(1, 1)[3], 28, "中心: 85/3");
-        assert_eq!(px(0, 1)[3], 42, "左: 127/3");
-        assert_eq!(px(0, 0)[3], 63, "角: 127/2");
+        assert_eq!(px(1, 1)[3], 28, "center: 85/3");
+        assert_eq!(px(0, 1)[3], 42, "left: 127/3");
+        assert_eq!(px(0, 0)[3], 63, "corner: 127/2");
     }
 
     /// flag=1(层 `[+0x86]` 置位)时四通道一起平均。
@@ -1144,8 +1144,8 @@ mod tests {
         };
         apply_blur_h(&mut t, 1, true);
         assert_eq!(t.rgba[0], 50);
-        assert_eq!(t.rgba[3], 15, "alpha 也参与水平平均");
-        assert_eq!(t.rgba[7], 20, "三像素窗口: (10+20+30)/3");
+        assert_eq!(t.rgba[3], 15, "alpha joins the horizontal average");
+        assert_eq!(t.rgba[7], 20, "three-pixel window: (10+20+30)/3");
         assert_eq!(t.rgba[11], 25);
     }
 
@@ -1176,7 +1176,7 @@ mod tests {
         let mut seed = 1u32;
         let mut t = base.clone();
         apply_diffusion(&mut t, 1, &mut seed);
-        assert_eq!(t.rgba, base.rgba, "SET/2 = 0 ⇒ 不置换");
+        assert_eq!(t.rgba, base.rgba, "SET/2 = 0 ⇒ no swap");
     }
 
     /// 手册例 23:`MERGE` 只反映上层 alpha ⇒ 上层全透明时下层不变。
@@ -1221,10 +1221,10 @@ mod tests {
         let px = |x: usize, y: usize| {
             &lower.rgba[(y * 8 + x) * 4..(y * 8 + x) * 4 + 4]
         };
-        assert_eq!(&px(5, 4)[0..3], &[200, 100, 50], "落点左上角 = 上层像素");
-        assert_eq!(&px(7, 5)[0..3], &[200, 100, 50], "落点右下角");
-        assert_eq!(&px(4, 4)[0..3], &[10, 20, 30], "落点左侧不被覆盖");
-        assert_eq!(&px(7, 3)[0..3], &[10, 20, 30], "落点上侧不被覆盖");
+        assert_eq!(&px(5, 4)[0..3], &[200, 100, 50], "the landing top-left = the upper-layer pixel");
+        assert_eq!(&px(7, 5)[0..3], &[200, 100, 50], "the landing bottom-right corner");
+        assert_eq!(&px(4, 4)[0..3], &[10, 20, 30], "left of the landing point stays uncovered");
+        assert_eq!(&px(7, 3)[0..3], &[10, 20, 30], "above the landing point stays uncovered");
 
         // 越界裁剪:(7,7) 落点只露出上层 (0,0);其余像素不变。
         let mut lower = solid(8, 8, [10, 20, 30, 255]);
@@ -1387,9 +1387,9 @@ mod tests {
         assert_eq!(
             &lower.rgba[..3],
             &[255, 0, 0],
-            "下层 alpha=0 ⇒ 它的 RGB 一个权重都不该占"
+            "lower alpha=0 ⇒ its RGB must carry no weight"
         );
-        assert_eq!(lower.rgba[3], 128, "结果 alpha 就是上层 alpha");
+        assert_eq!(lower.rgba[3], 128, "the result alpha is exactly the upper alpha");
     }
 
     /// 下层不透明时仍是标准 over(与 2b53786 之前的 `out.a = lower.a` 一致)。
@@ -1406,11 +1406,11 @@ mod tests {
             rgba: vec![220, 30, 20, 128],
         };
         apply_merge(&mut lower, &upper, false);
-        assert_eq!(lower.rgba[3], 255, "下层不透明 ⇒ 结果不透明");
+        assert_eq!(lower.rgba[3], 255, "opaque lower layer ⇒ opaque result");
         assert_eq!(
             &lower.rgba[..3],
             &[130, 75, 110],
-            "(220·128 + 40·127)/255 = 130 等"
+            "(220·128 + 40·127)/255 = 130, etc."
         );
     }
 
@@ -1485,16 +1485,16 @@ mod tests {
         let none = run(0);
         // srcA=256:下层不透明 ⇒ a'=255,U'=floor(128·256/255)=128,
         //        co = L + (U−L)·128/256 = 40+90=130。
-        assert_eq!(full[..3], [130, 75, 110], "srcA=256 应为标准 over");
+        assert_eq!(full[..3], [130, 75, 110], "srcA=256 should be the standard over");
         // srcA=0:U'·0 ⇒ co = L.c 原样,alpha 也不变。
-        assert_eq!(none, [40, 120, 200, 255], "srcA=0 ⇒ 下层原样");
+        assert_eq!(none, [40, 120, 200, 255], "srcA=0 ⇒ lower layer unchanged");
         // srcA=128:强度减半 ⇒ co = L + (U−L)·128/512。
-        assert_eq!(half[..3], [85, 97, 155], "srcA=128 ⇒ 强度减半");
-        assert_eq!(half[3], 255, "下层不透明 ⇒ alpha 恒 255");
+        assert_eq!(half[..3], [85, 97, 155], "srcA=128 ⇒ half strength");
+        assert_eq!(half[3], 255, "opaque lower layer ⇒ alpha is always 255");
         // 单调性:强度越大越接近上层。
         assert!(
             full[1] < half[1] && half[1] < none[1],
-            "绿色分量应随层 alpha 单调: full={} half={} none={}",
+            "the green channel must be monotonic in layer alpha: full={} half={} none={}",
             full[1],
             half[1],
             none[1]
@@ -1504,7 +1504,7 @@ mod tests {
         //   L.a=255 & U.a=255 ⇒ T=255 ⇒ w=0 ⇒ a'=255,与 srcA 无关。
         let (mut lo, up) = mk();
         apply_merge_layers(&mut lo, &up, false, 128, 256);
-        assert_eq!(lo.rgba[3], 255, "下层不透明 ⇒ a' 恒 255");
+        assert_eq!(lo.rgba[3], 255, "opaque lower layer ⇒ a' is always 255");
         // 下层清空后 a' 直接等于上层贡献项:srcA·U.a/256。
         let mut cleared = Texture {
             width: 1,
@@ -1678,13 +1678,13 @@ mod tests {
         let mut seed = 1u32;
         let mut t = grid(2, 2);
         apply_diffusion(&mut t, 2, &mut seed);
-        assert_eq!(px_at(&t, 0, 0), [0, 0, 7, 200], "P00 原位");
-        assert_eq!(px_at(&t, 1, 0), [10, 10, 7, 200], "P11 落到 (1,0)");
-        assert_eq!(px_at(&t, 0, 1), [0, 10, 7, 200], "P01 原位");
-        assert_eq!(px_at(&t, 1, 1), [10, 0, 7, 200], "P10 落到 (1,1)");
+        assert_eq!(px_at(&t, 0, 0), [0, 0, 7, 200], "P00 stays in place");
+        assert_eq!(px_at(&t, 1, 0), [10, 10, 7, 200], "P11 lands at (1,0)");
+        assert_eq!(px_at(&t, 0, 1), [0, 10, 7, 200], "P01 stays in place");
+        assert_eq!(px_at(&t, 1, 1), [10, 0, 7, 200], "P10 lands at (1,1)");
         assert!(
             t.rgba.chunks_exact(4).all(|p| p[3] == 200),
-            "DIFFUSION 只置换 RGB,alpha 不动"
+            "DIFFUSION swaps RGB only; alpha stays"
         );
     }
 
@@ -1715,7 +1715,7 @@ mod tests {
         let mut t = grid(5, 5);
         apply_whirlpool(&mut t, 900);
         let base = grid(5, 5);
-        assert_eq!(px_at(&t, 2, 2), [20, 20, 7, 200], "圆心不动");
+        assert_eq!(px_at(&t, 2, 2), [20, 20, 7, 200], "the center stays in place");
         assert_eq!(px_at(&t, 3, 2), px_at(&base, 2, 2), "(3,2) ← (2,2)");
         assert_eq!(px_at(&t, 4, 2), px_at(&base, 3, 3), "(4,2) ← (3,3)");
         assert_eq!(px_at(&t, 2, 3), px_at(&base, 1, 2), "(2,3) ← (1,2)");
@@ -1745,8 +1745,8 @@ mod tests {
         assert_eq!(px_at(&t, 0, 0), px_at(&base, 1, 0));
         assert_eq!(px_at(&t, 1, 0), px_at(&base, 2, 0));
         assert_eq!(px_at(&t, 2, 0), px_at(&base, 3, 0));
-        assert_eq!(px_at(&t, 3, 0), px_at(&base, 3, 0), "夹取到 x1-1");
-        assert_eq!(px_at(&t, 4, 0), px_at(&base, 3, 0), "末列同样夹到 x1-1");
+        assert_eq!(px_at(&t, 3, 0), px_at(&base, 3, 0), "clamped to x1-1");
+        assert_eq!(px_at(&t, 4, 0), px_at(&base, 3, 0), "the last column clamps to x1-1 as well");
     }
 
     /// `RASTER2`:`SET=1 SET2=0` ⇒ `cos(0°)=1` ⇒ 每列整体下移 1,
@@ -1760,7 +1760,7 @@ mod tests {
         assert_eq!(px_at(&t, 0, 1), px_at(&base, 0, 2));
         assert_eq!(px_at(&t, 0, 2), px_at(&base, 0, 3));
         assert_eq!(px_at(&t, 0, 3), px_at(&base, 0, 4));
-        assert_eq!(px_at(&t, 0, 4), px_at(&base, 0, 4), "夹取到 y1");
+        assert_eq!(px_at(&t, 0, 4), px_at(&base, 0, 4), "clamped to y1");
     }
 
     /// `RASTER3` 同时叠加两个方向的位移(`SET2=45` ⇒ sin=cos=0.7071;

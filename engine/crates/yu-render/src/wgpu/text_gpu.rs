@@ -242,7 +242,7 @@ impl GlyphAtlas {
         debug_assert_eq!(
             (key.width, key.height),
             (image.width, image.height),
-            "GlyphAtlasKey 与 GlyphImage 尺寸不一致"
+            "GlyphAtlasKey and GlyphImage sizes disagree"
         );
         if let Some(entry) = self.entries.get(&key) {
             self.pages[entry.page].generation = self.generation;

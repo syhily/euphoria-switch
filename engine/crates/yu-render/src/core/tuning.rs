@@ -25,7 +25,7 @@ impl PngBackend {
             "" | "image" | "stb" => Ok(Self::Image),
             "libpng" => Ok(Self::Libpng),
             other => Err(format!(
-                "png_backend 只接受 image|libpng,收到 `{other}`"
+                "png_backend accepts only image|libpng, got `{other}`"
             )),
         }
     }

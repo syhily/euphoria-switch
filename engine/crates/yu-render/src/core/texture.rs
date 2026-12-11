@@ -331,7 +331,7 @@ impl TextureStore {
                 Err(err) => {
                     log::warn!(
                         target: "yu-render",
-                        "[asset] prefetch worker 启动失败,退回全同步装载: {err}"
+                        "[asset] prefetch worker failed to start; falling back to fully synchronous loading: {err}"
                     );
                     None
                 }
@@ -382,7 +382,7 @@ impl TextureStore {
             .spawn(move || {
                 while let Ok(job) = job_rx.recv() {
                     let result = std::panic::catch_unwind(|| decode_asset(&job.bytes, tuning))
-                        .unwrap_or_else(|_| Err("预取解码线程 panic".to_string()));
+                        .unwrap_or_else(|_| Err("prefetch decode thread panicked".to_string()));
                     if done_tx
                         .send(PrefetchDone {
                             key: job.key,
@@ -419,7 +419,7 @@ impl TextureStore {
                 Ok(worker) => self.prefetch = Some(worker),
                 Err(err) => log::warn!(
                     target: "yu-render",
-                    "[asset] prefetch worker 启动失败,保持全同步装载: {err}"
+                    "[asset] prefetch worker failed to start; staying fully synchronous: {err}"
                 ),
             }
         } else {
@@ -581,7 +581,7 @@ impl TextureStore {
         self.name_fallback = enabled;
     }
 
-    /// 名称编码回退命中次数。
+    /// 名称编码fallback hit次数。
     #[must_use]
     pub fn name_fallback_hits(&self) -> u64 {
         self.name_fallback_hits
@@ -918,7 +918,7 @@ impl TextureStore {
     /// 旧实现每帧每失败项都克隆 key/code/detail 重建一份。
     fn failure_issue(entry: &mut Entry, key: &[u8]) -> (Diag, std::rc::Rc<AssetIssue>) {
         let diag = match &entry.cached.result {
-            Ok(_) => unreachable!("failure_issue 只用于失败条目"),
+            Ok(_) => unreachable!("failure_issue is for failed entries only"),
             Err(diag) => diag.clone(),
         };
         let issue = match &entry.issue {
@@ -946,14 +946,14 @@ impl TextureStore {
             TextureRef::Offscreen(id) => Err(unimplemented(
                 code::UNSUPPORTED,
                 id.as_bytes().to_vec(),
-                "离屏纹理由渲染器的 offscreen 表面提供,不经资产管线",
+                "offscreen textures come from the renderer's offscreen surface, not the asset pipeline",
             )),
             TextureRef::Snapshot(id) => Err(unimplemented(
                 code::UNSUPPORTED,
                 id.0.to_le_bytes().to_vec(),
-                "快照纹理:COPY 时序未取证,后端不物化",
+                "snapshot textures: COPY timing is not evidenced; the backend does not materialize them",
             )),
-            TextureRef::None => Err(unimplemented(code::UNSUPPORTED, Vec::new(), "图层没有纹理")),
+            TextureRef::None => Err(unimplemented(code::UNSUPPORTED, Vec::new(), "the layer has no texture")),
         }
     }
 
@@ -980,7 +980,7 @@ impl TextureStore {
             .cached
             .result
             .as_ref()
-            .expect("movie_frame_keyed 只在该帧成功时返回 Ok"))
+            .expect("movie_frame_keyed returns Ok only when the frame succeeded"))
     }
 
     /// 同 [`Self::resolve_movie`],返回共享句柄(`Rc` 克隆,O(1))。
@@ -1264,7 +1264,7 @@ impl TextureStore {
                 };
                 if strip_image_ext(&text).eq_ignore_ascii_case(name_stem) {
                     return Some(format!(
-                        ";同名条目存在但编码不同: 脚本 {} `{}` ↔ 数据源 {} `{}`",
+                        "; an entry with the same name exists under a different codec: script {} `{}` ↔ data source {} `{}`",
                         script.as_str(),
                         key_text,
                         codec.as_str(),
@@ -1290,7 +1290,7 @@ impl TextureStore {
                             code::MISSING,
                             key.to_vec(),
                             format!(
-                                "候选路径无法归一: {} ({})",
+                                "candidate path cannot be normalized: {} ({})",
                                 display_bytes(&candidate),
                                 diag.detail
                             ),
@@ -1330,7 +1330,7 @@ impl TextureStore {
                             code::UNSUPPORTED,
                             key.to_vec(),
                             format!(
-                                "命中 {}:引擎格式码 {} 没有解码器",
+                                "hit {}: no decoder for engine format code {}",
                                 display_bytes(&resolved),
                                 format.as_str()
                             ),
@@ -1346,7 +1346,7 @@ impl TextureStore {
                         result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
                             .at_data(resolved.clone(), 0)
                             .with_detail(format!(
-                                "命中 {} 但读取失败: {}",
+                                "hit {} but reading failed: {}",
                                 display_bytes(&resolved),
                                 diag.detail
                             ))),
@@ -1362,7 +1362,7 @@ impl TextureStore {
             result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
                 .at_data(key.to_vec(), 0)
                 .with_detail(format!(
-                    "资产 {} 不存在;已尝试 {tried} 个候选{hint}",
+                    "asset {} does not exist; tried {tried} candidates{hint}",
                     display_bytes(key)
                 ))),
         })
@@ -1387,7 +1387,7 @@ impl TextureStore {
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
                     .with_detail(format!(
-                        "命中 {} 但解码失败: {err}",
+                        "hit {} but decoding failed: {err}",
                         display_bytes(&candidate)
                     ))),
             },
@@ -1436,7 +1436,7 @@ impl TextureStore {
                     result: Err(unimplemented(
                         code::MISSING,
                         asset.to_vec(),
-                        format!("影片资产不存在: {}", display_bytes(asset)),
+                        format!("movie asset does not exist: {}", display_bytes(asset)),
                     )),
                 };
             }
@@ -1463,7 +1463,7 @@ impl TextureStore {
                 result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                     .at_data(asset.to_vec(), 0)
                     .with_detail(format!(
-                        "帧号 {frame} 越界(影片共 {} 帧;gfx 侧应已钳位)",
+                        "frame number {frame} out of range ({} frames; the gfx side should have clamped)",
                         info.frames
                     ))),
             };
@@ -1473,7 +1473,7 @@ impl TextureStore {
                 resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                     .at_data(asset.to_vec(), 0)
-                    .with_detail(format!("第 {frame} 帧段区间不可读"))),
+                    .with_detail(format!("the segment range of frame {frame} is unreadable"))),
             };
         };
         let color = match image::load_from_memory(color_jpeg) {
@@ -1483,7 +1483,7 @@ impl TextureStore {
                     resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                         .at_data(asset.to_vec(), 0)
-                        .with_detail(format!("颜色平面 JPEG 解码失败(帧 {frame}): {err}"))),
+                        .with_detail(format!("color plane JPEG decode failed (frame {frame}): {err}"))),
                 };
             }
         };
@@ -1493,7 +1493,7 @@ impl TextureStore {
                 resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(asset.to_vec(), 0)
-                    .with_detail(format!("颜色平面尺寸为 0(帧 {frame})"))),
+                    .with_detail(format!("color plane size is 0 (frame {frame})"))),
             };
         }
         // alpha 平面:只有 `标志 == 1` 且段存在时才合成;尺寸不一致时按
@@ -1506,7 +1506,7 @@ impl TextureStore {
                     Some(luma.into_raw())
                 } else {
                     alpha_note = Some(format!(
-                        "alpha 平面 {}x{} 与颜色平面 {}x{} 不一致;按不透明处理",
+                        "alpha plane {}x{} disagrees with the color plane {}x{}; treated as opaque",
                         luma.width(),
                         luma.height(),
                         width,
@@ -1516,7 +1516,7 @@ impl TextureStore {
                 }
             }
             Err(err) => {
-                alpha_note = Some(format!("alpha 平面 JPEG 解码失败: {err};按不透明处理"));
+                alpha_note = Some(format!("alpha plane JPEG decode failed: {err}; treated as opaque"));
                 None
             }
         });
@@ -1529,7 +1529,7 @@ impl TextureStore {
         if let Some(note) = alpha_note {
             log::warn!(
                 target: "yu-render",
-                "[movie] {} 帧 {}:{}",
+                "[movie] {} frame {}:{}",
                 display_bytes(asset),
                 frame,
                 note
@@ -1588,7 +1588,7 @@ impl TextureStore {
         if jobs.len() == 1 {
             let (_, _, bytes) = &jobs[0];
             let result = std::panic::catch_unwind(|| decode_asset(bytes, tuning))
-                .unwrap_or_else(|_| Err("PNG 解码线程 panic".to_string()));
+                .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
             let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             self.decode_us = self.decode_us.saturating_add(elapsed_us);
             if tuning.asset_timing {
@@ -1620,7 +1620,7 @@ impl TextureStore {
                         .enumerate()
                         .map(|(offset, (_, _, bytes))| {
                             let result = std::panic::catch_unwind(|| decode_asset(bytes, tuning))
-                                .unwrap_or_else(|_| Err("PNG 解码线程 panic".to_string()));
+                                .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
                             (base * chunk + offset, result)
                         })
                         .collect::<Vec<_>>()
@@ -1679,7 +1679,7 @@ impl TextureStore {
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
                     .with_detail(format!(
-                        "命中 {} 但解码失败: {err}",
+                        "hit {} but decoding failed: {err}",
                         display_bytes(candidate)
                     ))),
             },
@@ -1932,14 +1932,14 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
                 }
                 // WebP 帧交给宿主解码器(与 `.webp` 资产同一路径)。
                 yu_format::ydg::YdgCodec::WebP => decode_with_image(frame.bytes)
-                    .map_err(|e| format!("YDG 帧 {index} WebP: {e}"))?,
+                    .map_err(|e| format!("YDG frame {index} WebP: {e}"))?,
                 yu_format::ydg::YdgCodec::Other(code) => {
-                    return Err(format!("YDG 帧编码 {code} 未接入解码器"));
+                    return Err(format!("YDG frame codec {code} has no decoder wired"));
                 }
             };
             if piece.width != width || piece.height != u32::from(frame.height) {
                 return Err(format!(
-                    "YDG 帧 {index} 尺寸 {}x{} 与帧表 {}x{} 不一致",
+                    "YDG frame {index} size {}x{} disagrees with the frame table {}x{}",
                     piece.width, piece.height, width, frame.height
                 ));
             }
@@ -1960,9 +1960,9 @@ fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> 
     // 独立 `.qoi`(0.500 扩展码 8;无 YDG 容器)复用同一 QOI 解码器。
     if bytes.len() >= 14 && bytes.starts_with(b"qoif") {
         let w = u16::try_from(u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
-            .map_err(|_| "QOI 宽超出 u16".to_string())?;
+            .map_err(|_| "QOI width exceeds u16".to_string())?;
         let h = u16::try_from(u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]))
-            .map_err(|_| "QOI 高超出 u16".to_string())?;
+            .map_err(|_| "QOI height exceeds u16".to_string())?;
         let image = yu_format::ydg::decode_qoi(bytes, (w, h))
             .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
@@ -2047,11 +2047,11 @@ fn decode_bmp32_bgra(bytes: &[u8]) -> Option<Result<Texture, String>> {
     let h = height.unsigned_abs() as usize;
     let stride = w.saturating_mul(4);
     let Some(end) = data_off.checked_add(stride.saturating_mul(h)) else {
-        return Some(Err("BMP32 像素区偏移溢出".to_string()));
+        return Some(Err("BMP32 pixel region offset overflow".to_string()));
     };
     if end > bytes.len() {
         return Some(Err(format!(
-            "BMP32 像素区截断: need {end}, got {}",
+            "BMP32 pixel region truncated: need {end}, got {}",
             bytes.len()
         )));
     }
@@ -2235,7 +2235,7 @@ mod tests {
         // 换帧:新帧解码,旧帧从缓存摘掉(每资产只留最近一帧,防长片无界增长)。
         let _ = store.resolve_movie(b"pac/sample2", 2).expect("frame 2");
         assert_eq!(store.decoded_count(), 2);
-        assert_eq!(store.cache_len(), 1, "影片每资产只保留最近一帧");
+        assert_eq!(store.cache_len(), 1, "movies keep only the latest frame per asset");
         // 回到旧帧:已不在缓存,重新解码(结果一致)。
         let back = store.resolve_movie(b"pac/sample2", 0).expect("frame 0 again");
         assert_eq!((back.width, back.height), (3, 2));
@@ -2315,7 +2315,7 @@ mod tests {
         assert_eq!(
             store.prefetch_request(&[b"img/foo".to_vec()]),
             0,
-            "预取关闭时不得提交任何任务"
+            "no jobs may be submitted while prefetch is off"
         );
         assert!(!store.prefetch_enabled());
 
@@ -2325,8 +2325,8 @@ mod tests {
         wait_prefetch_idle(&mut store);
         let (hits, dropped, errors, bytes, pending) = store.prefetch_stats();
         assert_eq!((hits, dropped, errors, pending), (0, 0, 0, 0));
-        assert!(bytes > 0, "后台结果必须进入预取池");
-        assert_eq!(store.cache_len(), 0, "预取不得提前写主缓存");
+        assert!(bytes > 0, "background results must enter the prefetch pool");
+        assert_eq!(store.cache_len(), 0, "prefetch must not write the main cache early");
 
         // 主路径采用预取结果:像素与同步解码一致,且不再解码第二次。
         let tex = store.resolve(b"img/foo").expect("resolve");
@@ -2337,7 +2337,7 @@ mod tests {
         assert_eq!(store.decoded_count(), 1);
         assert_eq!(store.prefetch_stats().0, 1);
         let _ = store.resolve(b"img/foo").expect("cached");
-        assert_eq!(store.decoded_count(), 1, "第二次必须命中主缓存");
+        assert_eq!(store.decoded_count(), 1, "the second lookup must hit the main cache");
     }
 
     #[test]
@@ -2347,7 +2347,7 @@ mod tests {
         // 缺失/坏 key 不提交(读包失败直接忽略,不污染诊断)。
         assert_eq!(store.prefetch_request(&[b"img/missing".to_vec()]), 0);
         assert!(store.resolve(b"img/missing").is_err());
-        assert_eq!(store.prefetch_stats().2, 0, "读包失败不得计入解码失败");
+        assert_eq!(store.prefetch_stats().2, 0, "pack read failures must not count as decode failures");
     }
 
     #[test]
@@ -2366,13 +2366,13 @@ mod tests {
             2
         );
         wait_prefetch_idle(&mut store);
-        assert_eq!(store.prefetch_stats().3, 0, "超预算结果不得留在池里");
-        assert!(store.prefetch_stats().1 >= 1, "超预算必须计入丢弃");
+        assert_eq!(store.prefetch_stats().3, 0, "over-budget results must not stay in the pool");
+        assert!(store.prefetch_stats().1 >= 1, "over-budget must count as dropped");
         assert_eq!(store.cache_len(), 0);
         // 预取被丢弃不改变正确性:主路径照常同步解码。
         let tex = store.resolve(b"img/a").expect("sync fallback");
         assert_eq!(tex.pixel(0, 0), Some([1, 2, 3, 255]));
-        assert_eq!(store.prefetch_stats().0, 0, "这次不是预取命中");
+        assert_eq!(store.prefetch_stats().0, 0, "this one is not a prefetch hit");
     }
 
     #[test]
@@ -2436,7 +2436,7 @@ mod tests {
             assert_eq!(
                 last_component(&key, Codec::Cp932),
                 &[lead, 0x5c],
-                "lead={lead:#04x} 被切开"
+                "lead={lead:#04x} is split"
             );
             assert!(!has_extension(&key, Codec::Cp932));
             key.extend_from_slice(b".png");
@@ -2481,7 +2481,7 @@ mod tests {
             assert_eq!(
                 (got.width, got.height, got.rgba.as_slice()),
                 (want.width, want.height, want.rgba.as_slice()),
-                "并行结果必须与串行逐字节一致: {}",
+                "parallel results must be byte-identical to serial: {}",
                 String::from_utf8_lossy(key)
             );
             assert_eq!(parallel.resolved_path(key), sequential.resolved_path(key));
@@ -2509,18 +2509,18 @@ mod tests {
         store.set_budget_bytes(8);
         let held = store.resolve_shared(b"a/img").expect("a");
         store.resolve(b"b/img").expect("b");
-        assert_eq!(store.resident_bytes(), 16, "插入阶段不回收(允许本帧暂时超额)");
+        assert_eq!(store.resident_bytes(), 16, "no eviction during insertion (temporary over-budget within the frame is allowed)");
         assert_eq!(
             store.resolved_path(b"a/img"),
             Some(b"a/img.png".as_slice()),
-            "图层/快照仍持有的纹理不得回收"
+            "textures still held by layers/snapshots must not be evicted"
         );
 
         drop(held);
         store.set_budget_bytes(8);
         assert!(
             store.resolved_path(b"a/img").is_none(),
-            "无外部引用后应被预算回收"
+            "should be evicted by budget once externally unreferenced"
         );
         assert_eq!(store.resolved_path(b"b/img"), Some(b"b/img.png".as_slice()));
         assert_eq!(store.evicted_count(), 1);
@@ -2530,7 +2530,7 @@ mod tests {
         assert_eq!(store.take_evicted_keys(), vec![b"a/img".to_vec()]);
         assert!(
             store.take_evicted_keys().is_empty(),
-            "取走一次后必须清空,否则后端每帧重复释放同一 key"
+            "must be cleared after one take, or the backend frees the same key every frame"
         );
     }
 
@@ -2557,9 +2557,9 @@ mod tests {
         assert_eq!(
             store.resolved_path(b"a/img"),
             Some(b"a/img.png".as_slice()),
-            "本帧仍在场的资产不得被预算回收"
+            "assets still live this frame must not be evicted by budget"
         );
-        assert!(store.resolved_path(b"b/img").is_none(), "非 live 资产按 LRU 回收");
+        assert!(store.resolved_path(b"b/img").is_none(), "non-live assets are evicted LRU");
         assert_eq!(store.evicted_count(), 1);
         assert_eq!(store.take_evicted_keys(), vec![b"b/img".to_vec()]);
     }
@@ -2574,7 +2574,7 @@ mod tests {
         );
         store.set_budget_bytes(8);
         store.preload_parallel(&[b"a/img".to_vec(), b"b/img".to_vec()]);
-        assert_eq!(store.resident_bytes(), 16, "预热允许本帧暂时超额");
+        assert_eq!(store.resident_bytes(), 16, "warmup allows temporary over-budget within the frame");
 
         // 预热发生在渲染前:本帧 begin_frame 必须豁免刚插入的条目,
         // 否则渲染首用会重新解码。
@@ -2600,7 +2600,7 @@ mod tests {
         assert_eq!(issues[0].key, b"nope");
         assert_eq!(issues[0].code, code::MISSING);
         // 码表 2 项 + 通用追加的 `.webp` = 3 个候选。
-        assert!(issues[0].detail.contains("已尝试 3 个候选"));
+        assert!(issues[0].detail.contains("tried 3 candidates"));
     }
 
     /// 包内名字按主机 ACP(GBK)落盘、脚本字面量是 CP932 时,原始字节
@@ -2613,7 +2613,7 @@ mod tests {
             &[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())],
             vec![ImageFormat::Png],
         );
-        let tex = store.resolve(b"cgsys/x/tip_s_\x81\x5e").expect("回退命中");
+        let tex = store.resolve(b"cgsys/x/tip_s_\x81\x5e").expect("fallback hit");
         assert_eq!(tex.width, 2);
         assert_eq!(
             store.resolved_path(b"cgsys/x/tip_s_\x81\x5e"),
@@ -2633,12 +2633,12 @@ mod tests {
         store.set_name_fallback(false);
         let err = store
             .resolve(b"cgsys/x/tip_s_\x81\x5e")
-            .expect_err("回退关闭时必须 miss");
+            .expect_err("must miss with the fallback off");
         assert_eq!(err.code, code::MISSING);
         let detail = &store.issues()[0].detail;
         assert!(
-            detail.contains("编码不同") && detail.contains("gbk"),
-            "detail 必须指出 GBK 同名条目: {detail}"
+            detail.contains("different codec") && detail.contains("gbk"),
+            "detail must point out the GBK same-name entry: {detail}"
         );
     }
 
@@ -2698,7 +2698,7 @@ mod tests {
             let err = store.resolve_ref(&texture).expect_err("unsupported");
             assert_eq!(err.code, code::UNSUPPORTED);
         }
-        assert!(store.issues().is_empty(), "非资产 ref 不进入缺失清单");
+        assert!(store.issues().is_empty(), "non-asset refs do not enter the missing list");
     }
 
     /// 影片纹理覆盖时把旧缓冲还回来(解码线程复用),且新纹理内容正确。
@@ -2830,15 +2830,15 @@ mod ydg_real_sample_tests {
     #[test]
     fn real_bmp32_sample_preserves_alpha() {
         let Ok(path) = std::env::var("YURIS_SAMPLE_BMP32") else {
-            eprintln!("skip: 未设置 YURIS_SAMPLE_BMP32");
+            eprintln!("skip: YURIS_SAMPLE_BMP32 not set");
             return;
         };
         let bytes = std::fs::read(&path).expect("read bmp32 sample");
         let t = decode_asset(&bytes, crate::core::RenderTuning::default()).expect("decode bmp32");
         let transparent = t.rgba.chunks_exact(4).filter(|p| p[3] == 0).count();
         let opaque = t.rgba.chunks_exact(4).filter(|p| p[3] == 255).count();
-        assert!(transparent > 0, "样本应含透明像素: {transparent}");
-        assert!(opaque > 0, "样本应含不透明像素: {opaque}");
+        assert!(transparent > 0, "the sample should have transparent pixels: {transparent}");
+        assert!(opaque > 0, "the sample should have opaque pixels: {opaque}");
     }
 
     /// 真实 `<v500-relirium>` 标题背景:4 片 1920×270 拼成 1920×1080。
@@ -2886,19 +2886,19 @@ mod ydg_real_sample_tests {
     #[test]
     fn real_title_background_decodes_full_canvas() {
         let Ok(path) = std::env::var("YURIS_SAMPLE_YDG_BACK") else {
-            eprintln!("skip: 未设置 YURIS_SAMPLE_YDG_BACK");
+            eprintln!("skip: YURIS_SAMPLE_YDG_BACK not set");
             return;
         };
         let bytes = std::fs::read(&path).expect("read ydg sample");
         let texture = decode_asset(&bytes, crate::core::RenderTuning::default()).expect("decode");
         assert_eq!((texture.width, texture.height), (1920, 1080));
         let opaque = texture.rgba.chunks_exact(4).filter(|p| p[3] > 0).count();
-        assert!(opaque > 1920 * 1080 / 2, "背景应大部分不透明: {opaque}");
+        assert!(opaque > 1920 * 1080 / 2, "the background should be mostly opaque: {opaque}");
         let non_black = texture
             .rgba
             .chunks_exact(4)
             .filter(|p| p[0] > 16 || p[1] > 16 || p[2] > 16)
             .count();
-        assert!(non_black > 1920 * 1080 / 2, "背景应大部分非黑: {non_black}");
+        assert!(non_black > 1920 * 1080 / 2, "the background should be mostly non-black: {non_black}");
     }
 }

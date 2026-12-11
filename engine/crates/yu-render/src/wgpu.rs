@@ -408,7 +408,7 @@ impl WgpuRenderer {
                 Err(diag) => {
                     log::warn!(
                         target: "yu-render",
-                        "[text-gpu] 禁用,回退 CPU 合成: {}",
+                        "[text-gpu] disabled, falling back to CPU composition: {}",
                         diag.detail
                     );
                     None
@@ -628,7 +628,7 @@ impl WgpuRenderer {
         let Some(screen) = screen else {
             return Err(
                 Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("流式帧没有屏幕目标"),
+                    .with_detail("a streaming frame has no screen target"),
             );
         };
         Ok(StreamingFrameOutput {
@@ -679,7 +679,7 @@ impl WgpuRenderer {
         let (width, height, texture) = {
             let target = self.targets.screen().ok_or_else(|| {
                 Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("没有屏幕目标可读")
+                    .with_detail("no screen target to read")
             })?;
             (target.width, target.height, target.texture.clone())
         };
@@ -997,7 +997,7 @@ impl WgpuRenderer {
             } else {
                 let screen = self.targets.screen().ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                        .with_detail("帧结束时没有屏幕目标")
+                        .with_detail("no screen target at frame end")
                 })?;
                 let t_inside = started.elapsed();
                 let out = if streaming {
@@ -1067,7 +1067,7 @@ impl WgpuRenderer {
                 self.encode_scale(filter, output, &mut encoder)?;
                 let target = self.targets.scale().ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                        .with_detail("缺少显示缩放目标")
+                        .with_detail("missing the display scale target")
                 })?;
                 // 缩放输出只服务对账/测试的精确像素:保持当帧同步读,
                 // 且用独立的缓冲(与主读回同帧两次读会互踩)。
@@ -1197,7 +1197,7 @@ impl WgpuRenderer {
                 let Some(view) = resolve_view(*id) else {
                     return Err(
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail(format!("清屏目标 {id} 缺失")),
+                            .with_detail(format!("clear target {id} missing")),
                     );
                 };
                 let attachments = [Some(wgpu::RenderPassColorAttachment {
@@ -1224,7 +1224,7 @@ impl WgpuRenderer {
                 let Some(view) = resolve_view(*id) else {
                     return Err(
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail(format!("实色清屏目标 {id} 缺失")),
+                            .with_detail(format!("solid clear target {id} missing")),
                     );
                 };
                 let attachments = [Some(wgpu::RenderPassColorAttachment {
@@ -1257,12 +1257,12 @@ impl WgpuRenderer {
                 for blit in &pass.blits {
                     let source = resolve_texture(blit.source_id).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
-                            format!("blit({}) 源纹理 {} 缺失", blit.label, blit.source_id),
+                            format!("blit({}) source texture {} missing", blit.label, blit.source_id),
                         )
                     })?;
                     let dest = resolve_texture(blit.dest_id).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
-                            format!("blit({}) 目标纹理 {} 缺失", blit.label, blit.dest_id),
+                            format!("blit({}) target texture {} missing", blit.label, blit.dest_id),
                         )
                     })?;
                     encoder.copy_texture_to_texture(
@@ -1304,18 +1304,18 @@ impl WgpuRenderer {
                     let Some(view) = resolve_view(paint.target_id) else {
                         return Err(
                             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                                .with_detail(format!("填充目标 {} 缺失", paint.target_id)),
+                                .with_detail(format!("fill target {} missing", paint.target_id)),
                         );
                     };
                     let pipeline = pipelines.paint_pipeline(paint.alpha_only).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail("填充管线缺失")
+                            .with_detail("fill pipeline missing")
                     })?;
                     let bind = pipelines
                         .paint_bind_group(paint.alpha_only, paint.color)
                         .ok_or_else(|| {
                             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                                .with_detail("填充 bind group 缺失")
+                                .with_detail("fill bind group missing")
                         })?;
                     let attachments = [Some(wgpu::RenderPassColorAttachment {
                         view,
@@ -1346,7 +1346,7 @@ impl WgpuRenderer {
                 PlannedTarget::Screen => {
                     targets.screen().map(|target| &target.view).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail("缺少屏幕目标")
+                            .with_detail("missing the screen target")
                     })?
                 }
                 PlannedTarget::Offscreen(id) => targets
@@ -1354,11 +1354,11 @@ impl WgpuRenderer {
                     .map(|target| &target.view)
                     .ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                            .with_detail(format!("缺少离屏目标 {}", id.display()))
+                            .with_detail(format!("missing offscreen target {}", id.display()))
                     })?,
                 PlannedTarget::Surface(id) => resolve_view(*id).ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                        .with_detail(format!("缺少层表面 {id}"))
+                        .with_detail(format!("missing layer surface {id}"))
                 })?,
                 PlannedTarget::Commands => unreachable!("handled above"),
             };
@@ -1412,9 +1412,9 @@ impl WgpuRenderer {
                 let pipeline = pipeline.ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
                         format!(
-                            "缺少 blend {} 的{}管线",
+                            "missing the {} pipeline for blend {}",
                             draw.blend.name(),
-                            if pipe_kind == 0 { "" } else { "表面写入" }
+                            if pipe_kind == 0 { "" } else { "surface write" }
                         ),
                     )
                 })?;
@@ -1436,7 +1436,7 @@ impl WgpuRenderer {
                         .ok_or_else(|| {
                             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
                                 .with_detail(format!(
-                                    "缺少纹理 {} / {:?} 的 bind group",
+                                    "missing the bind group for texture {} / {:?}",
                                     draw.texture_id, draw.filter
                                 ))
                         })?,
@@ -1488,7 +1488,7 @@ impl WgpuRenderer {
     ) -> Result<(), Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                .with_detail("屏幕表面尺寸为 0"));
+                .with_detail("screen surface size is 0"));
         }
         let needs_new = self
             .screen_surface
@@ -1524,7 +1524,7 @@ impl WgpuRenderer {
         let screen_texture = {
             let screen = self.targets.screen().ok_or_else(|| {
                 Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("帧结束时没有屏幕目标")
+                    .with_detail("no screen target at frame end")
             })?;
             screen.texture.clone()
         };
@@ -1568,7 +1568,7 @@ impl WgpuRenderer {
     ) -> Result<(), Diag> {
         let screen = self.targets.screen().ok_or_else(|| {
             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                .with_detail("显示缩放缺少屏幕源纹理")
+                .with_detail("display scale missing the screen source texture")
         })?;
         let source_id = screen.id;
         let source_width = screen.width;
@@ -1594,7 +1594,7 @@ impl WgpuRenderer {
 
         let pipeline = self.pipelines.scale_pipeline(filter).ok_or_else(|| {
             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                .with_detail("缺少显示缩放管线")
+                .with_detail("missing the display scale pipeline")
         })?;
         let bind = self
             .pipelines
@@ -1606,11 +1606,11 @@ impl WgpuRenderer {
             )
             .ok_or_else(|| {
                 Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("缺少显示缩放 bind group")
+                    .with_detail("missing the display scale bind group")
             })?;
         let target = self.targets.scale().ok_or_else(|| {
             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                .with_detail("缺少显示缩放目标")
+                .with_detail("missing the display scale target")
         })?;
 
         let attachments = [Some(wgpu::RenderPassColorAttachment {

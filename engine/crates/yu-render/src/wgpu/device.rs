@@ -132,7 +132,7 @@ impl GpuBackend {
             "gl" | "gles" => Ok(Self::Gl),
             "all" => Ok(Self::All),
             other => Err(format!(
-                "gpu_backend 只接受 auto|primary|dx12|vulkan|gl|gles|all,收到 `{other}`"
+                "gpu_backend accepts only auto|primary|dx12|vulkan|gl|gles|all, got `{other}`"
             )),
         }
     }
@@ -264,7 +264,7 @@ impl GpuContext {
             }))
             .map_err(|err| {
                 Diag::fatal(code::ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
-                    "request_adapter 失败(backends={}): {err}",
+                    "request_adapter failed (backends={}): {err}",
                     backends_name(backends)
                 ))
             })?
@@ -295,7 +295,7 @@ impl GpuContext {
         }))
         .map_err(|err| {
             Diag::fatal(code::DEVICE, Boundary::Platform).with_detail(format!(
-                "request_device 失败(adapter={} backend={}): {err}",
+                "request_device failed (adapter={} backend={}): {err}",
                 info.name,
                 backend_name(info.backend)
             ))
@@ -334,7 +334,7 @@ impl GpuContext {
     /// 校验目标尺寸;超限返回 [`code::LIMIT`] 而不是让 wgpu panic。
     pub fn check_dimensions(&self, width: u32, height: u32, what: &str) -> Result<(), Diag> {
         if width == 0 || height == 0 {
-            let detail = format!("{what} 尺寸为 {width}x{height},无法创建 GPU 目标");
+            let detail = format!("{what} size {width}x{height}; cannot create the GPU target");
             // 尺寸为 0 会让调用方按 op 跳过;没有这条日志时只能看到
             // `platform.gpu.target` 这个码,无法回答「是哪个目标、什么尺寸」。
             log::warn!(target: "yu-render", "[wgpu] {detail}");
@@ -343,7 +343,7 @@ impl GpuContext {
         let max = self.max_texture_dimension_2d();
         if width > max || height > max {
             let detail =
-                format!("{what} 尺寸 {width}x{height} 超过 max_texture_dimension_2d={max}");
+                format!("{what} size {width}x{height} exceeds max_texture_dimension_2d={max}");
             log::warn!(target: "yu-render", "[wgpu] {detail}");
             return Err(Diag::fatal(code::LIMIT, Boundary::Platform).with_detail(detail));
         }
@@ -397,9 +397,9 @@ fn select_adapter_by_name(
     available.sort();
     Err(
         Diag::fatal(code::ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
-            "没有名称包含 {wanted:?} 的适配器;可用: {}",
+            "no adapter whose name contains {wanted:?}; available: {}",
             if available.is_empty() {
-                "(无)".to_string()
+                "(none)".to_string()
             } else {
                 available.join(", ")
             }
@@ -453,11 +453,11 @@ mod tests {
     fn gpu_backend_accepts_both_legacy_value_sets() {
         // CLI --wgpu-backend(旧 YURIS_WGPU_BACKEND)侧的取值。
         for value in ["dx12", "d3d12", "vulkan", "gl", "gles", "primary", "all"] {
-            assert!(GpuBackend::parse(value).is_ok(), "`{value}` 应被接受");
+            assert!(GpuBackend::parse(value).is_ok(), "`{value}` should be accepted");
         }
         // Android 配置侧的取值。
         for value in ["auto", "gles", "gl", "vulkan"] {
-            assert!(GpuBackend::parse(value).is_ok(), "`{value}` 应被接受");
+            assert!(GpuBackend::parse(value).is_ok(), "`{value}` should be accepted");
         }
         assert_eq!(GpuBackend::parse(""), Ok(GpuBackend::Auto));
         assert_eq!(GpuBackend::parse(" GLES "), Ok(GpuBackend::Gl));
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn gpu_backend_rejects_unknown_with_single_message() {
         let error = GpuBackend::parse("metal").unwrap_err();
-        assert!(error.contains("auto|primary|dx12"), "文案要列全: {error}");
+        assert!(error.contains("auto|primary|dx12"), "the message must list everything: {error}");
     }
 
     #[test]
@@ -496,7 +496,7 @@ mod tests {
         assert_eq!(GpuBackend::Vulkan.ladder().len(), 1);
         assert_eq!(GpuBackend::Vulkan.ladder()[0].1, wgpu::Backends::VULKAN);
         assert_eq!(GpuBackend::Gl.ladder()[0].1, wgpu::Backends::GL);
-        assert!(GpuBackend::Auto.backends().is_none(), "Auto 由平台定顺序");
+        assert!(GpuBackend::Auto.backends().is_none(), "Auto lets the platform pick the order");
         assert!(!GpuBackend::Auto.ladder().is_empty());
     }
 }

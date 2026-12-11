@@ -245,7 +245,7 @@ mod scale_tests {
 /// 0x43c9c6  LEA ESI,[ESI+EAX-1]   ; newH = srcH + Y + Y2
 /// ```
 /// 因此四个参数是**四边相对扩缩量**,不是源区域。
-/// 扩出的部分透明(`memset(0)`),缩掉的部分裁掉;原图贴到 `(X, Y)`。
+/// the expanded area is transparent(`memset(0)`),缩掉的部分裁掉;原图贴到 `(X, Y)`。
 pub fn apply_resize(
     texture: &mut Texture,
     x: i64,
@@ -751,23 +751,23 @@ mod blend_tests {
         assert_eq!(
             blend_transition(&from, &to, 0).rgba,
             vec![1, 0, 0, 255],
-            "k=1 时几乎全旧图但不为零(官方 `iVar6+1` 语义)"
+            "k=1 is almost all old image but not zero (official `iVar6+1` semantics)"
         );
         assert_eq!(
             blend_transition(&from, &to, 255).rgba,
             vec![200, 100, 50, 255],
-            "SET=255 → k=256 = 逐位新图"
+            "SET=255 → k=256 = bit-exact new image"
         );
         assert_eq!(
             blend_transition(&from, &to, 400).rgba,
             vec![200, 100, 50, 255],
-            "SET 超上限也钳到 k=256"
+            "SET over the cap also clamps to k=256"
         );
         // SET=128 → k=129:200*129/256 = 100.78 → 101
         assert_eq!(
             blend_transition(&from, &to, 128).rgba,
             vec![101, 50, 25, 255],
-            "中点四舍五入,不是截断"
+            "midpoints round, not truncate"
         );
     }
 
@@ -802,12 +802,12 @@ mod blend_tests {
         assert_eq!(
             out.rgba,
             vec![34, 2, 16, 21],
-            "全透明源的 RGB 不得参与混合(实际 {:?})",
+            "an all-transparent source's RGB must not join the blend (got {:?})",
             out.rgba
         );
         // 反向:to 全透明时,from 的 RGB 原样保留。
         let rev = blend_transition(&to, &from, 204);
-        assert_eq!(rev.rgba, vec![34, 2, 16, 5], "to 全透明只降 alpha");
+        assert_eq!(rev.rgba, vec![34, 2, 16, 5], "an all-transparent target only lowers alpha");
     }
 
     /// 参考实现 = **朴素全图逐像素**版(跨度优化的对照基线)。
@@ -908,7 +908,7 @@ mod blend_tests {
         };
         assert_eq!(px(1, 1), &[200, 100, 50, 255]);
         assert_eq!(px(2, 2), &[200, 100, 50, 255]);
-        assert_eq!(px(0, 0), &[10, 20, 30, 255], "矩形外保持目标旧像素");
+        assert_eq!(px(0, 0), &[10, 20, 30, 255], "outside the rect keeps the target's old pixels");
         assert_eq!(px(3, 3), &[10, 20, 30, 255]);
         // 负落点 + 越界:只写实际交集,源从 (-dx,-dy) 起。
         let out = transition_into(base.clone(), &from, &to, -1, -1, 255);
@@ -916,8 +916,8 @@ mod blend_tests {
             let i = (y * 4 + x) * 4;
             &out.rgba[i..i + 4]
         };
-        assert_eq!(px(0, 0), &[200, 100, 50, 255], "源 (1,1) 落到目标 (0,0)");
-        assert_eq!(px(3, 0), &[10, 20, 30, 255], "矩形外不动");
+        assert_eq!(px(0, 0), &[200, 100, 50, 255], "source (1,1) lands at target (0,0)");
+        assert_eq!(px(3, 0), &[10, 20, 30, 255], "outside the rect is unchanged");
     }
 
     /// `TRANSITION2` 端点:`SET=0` 拷贝源 A,`SET>=255` 拷贝源 B。
@@ -947,8 +947,8 @@ mod blend_tests {
             rgba: vec![0, 0, 0, 255, 0, 0, 255, 255],
         };
         let out = transition2_into(base.clone(), &from, &to, &mask, 0, 0, 128, 256);
-        assert_eq!(&out.rgba[0..4], &[0, 100, 0, 255], "mask=0 → 源 B");
-        assert_eq!(&out.rgba[4..8], &[200, 0, 0, 255], "mask=255 → 源 A");
+        assert_eq!(&out.rgba[0..4], &[0, 100, 0, 255], "mask=0 → source B");
+        assert_eq!(&out.rgba[4..8], &[200, 0, 0, 255], "mask=255 → source A");
     }
 
     /// `SET2=0` 退化为均匀混合:权重 `k+1` 与遮罩无关。
@@ -984,8 +984,8 @@ mod blend_tests {
         // dx=-1 ⇒ 目标 x=0 对应源 x=1;B 宽 1 ⇒ 越界零。
         // SET=255 ⇒ 端点直拷源 B。
         let out = transition2_into(base, &from, &to, &mask, -1, 0, 255, 0);
-        assert_eq!(&out.rgba[0..4], &[0, 0, 0, 0], "越界 B 取零,不能读第二行");
-        assert_eq!(&out.rgba[4..8], &[0, 0, 0, 0], "源 x=2 同样越界");
+        assert_eq!(&out.rgba[0..4], &[0, 0, 0, 0], "out-of-bounds B reads zero; the second row must not be read");
+        assert_eq!(&out.rgba[4..8], &[0, 0, 0, 0], "source x=2 is likewise out of bounds");
     }
 }
 
@@ -1030,10 +1030,10 @@ mod flip_tests {
     fn vertical_swaps_rows_only() {
         let mut t = tex2x2();
         apply_vertical(&mut t);
-        assert_eq!(&t.rgba[0..4], &[0, 0, 255, 255], "新行 0 = 原行 1 左");
-        assert_eq!(&t.rgba[4..8], &[255, 255, 255, 128], "新行 0 = 原行 1 右");
-        assert_eq!(&t.rgba[8..12], &[255, 0, 0, 255], "新行 1 = 原行 0 左");
-        assert_eq!(&t.rgba[12..16], &[0, 255, 0, 255], "新行 1 = 原行 0 右");
+        assert_eq!(&t.rgba[0..4], &[0, 0, 255, 255], "new row 0 = old row 1, left");
+        assert_eq!(&t.rgba[4..8], &[255, 255, 255, 128], "new row 0 = old row 1, right");
+        assert_eq!(&t.rgba[8..12], &[255, 0, 0, 255], "new row 1 = old row 0, left");
+        assert_eq!(&t.rgba[12..16], &[0, 255, 0, 255], "new row 1 = old row 0, right");
     }
 
     /// `HORIZONTAL` = 左右翻转:列互换、行不变;且两次翻转回到原图。
@@ -1041,10 +1041,10 @@ mod flip_tests {
     fn horizontal_swaps_columns_only_and_roundtrips() {
         let mut t = tex2x2();
         apply_horizontal(&mut t);
-        assert_eq!(&t.rgba[0..4], &[0, 255, 0, 255], "新行 0 左 = 原行 0 右");
-        assert_eq!(&t.rgba[8..12], &[255, 255, 255, 128], "新行 1 左 = 原行 1 右");
+        assert_eq!(&t.rgba[0..4], &[0, 255, 0, 255], "new row 0 left = old row 0 right");
+        assert_eq!(&t.rgba[8..12], &[255, 255, 255, 128], "new row 1 left = old row 1 right");
         apply_horizontal(&mut t);
-        assert_eq!(t.rgba, tex2x2().rgba, "两次水平翻转应还原");
+        assert_eq!(t.rgba, tex2x2().rgba, "two horizontal flips must restore");
     }
 
     /// 三次垂直翻转应等于一次(奇偶性),且 alpha 不变。
@@ -1053,7 +1053,7 @@ mod flip_tests {
         let mut t = tex2x2();
         apply_vertical(&mut t);
         apply_vertical(&mut t);
-        assert_eq!(t.rgba, tex2x2().rgba, "两次垂直翻转应还原");
+        assert_eq!(t.rgba, tex2x2().rgba, "two vertical flips must restore");
     }
 }
 
@@ -1089,9 +1089,9 @@ mod extent_tests {
         apply_resize(&mut t, 5, 2, -3, -1).unwrap();
         assert_eq!((t.width, t.height), (12, 11), "newW=srcW+X+X2");
         // 原图左上角贴到 (5,2):(0,0) 仍在透明补齐区
-        assert_eq!(px(&t, 0, 0), [0, 0, 0, 0], "扩出的部分透明");
-        assert_eq!(px(&t, 5, 2), [0, 0, 7, 255], "原图 (0,0) 落到 (X,Y)");
-        assert_eq!(px(&t, 6, 3), [10, 10, 7, 255], "原图 (1,1)");
+        assert_eq!(px(&t, 0, 0), [0, 0, 0, 0], "the expanded area is transparent");
+        assert_eq!(px(&t, 5, 2), [0, 0, 7, 255], "original (0,0) lands at (X,Y)");
+        assert_eq!(px(&t, 6, 3), [10, 10, 7, 255], "original (1,1)");
     }
 
     /// 负边距裁掉部分原图(左/上被切)。
@@ -1108,8 +1108,8 @@ mod extent_tests {
     #[test]
     fn resize_rejects_non_positive_and_too_large() {
         let mut t = tex(10, 10);
-        assert!(apply_resize(&mut t, -20, 0, 0, 0).is_err(), "newW<1 应报错");
-        assert!(apply_resize(&mut t, 9000, 0, 0, 0).is_err(), "超过 0x2000 应报错");
+        assert!(apply_resize(&mut t, -20, 0, 0, 0).is_err(), "newW<1 should error");
+        assert!(apply_resize(&mut t, 9000, 0, 0, 0).is_err(), "above 0x2000 should error");
     }
 
     /// 手册例 22:`SET=15` 四边全裁,只裁 alpha 全 0 的行/列。
@@ -1133,7 +1133,7 @@ mod extent_tests {
         assert_eq!(px(&t, 0, 0), [9, 0, 0, 255]);
     }
 
-    /// 只裁指定方向:`SET=8` 只裁上边。
+    /// 只裁指定方向:`SET=8` crops the top edge only。
     #[test]
     fn trim_honours_direction_mask() {
         let mut t = Texture {
@@ -1149,8 +1149,8 @@ mod extent_tests {
             }
         }
         apply_trim(&mut t, 8);
-        assert_eq!(t.height, 2, "只裁上边");
-        assert_eq!(t.width, 2, "宽度不变");
+        assert_eq!(t.height, 2, "crops the top edge only");
+        assert_eq!(t.width, 2, "width unchanged");
     }
 
     /// `SET` 缺失时官方值槽为 0(0.495 `0x42c998..0x42c9b6`):
@@ -1185,7 +1185,7 @@ mod extent_tests {
         };
         apply_meido(&mut t, 0x00ff_ff00);
         // 0xFF/0x80 ≈ 1.992 ⇒ 100*255/128 = 199
-        assert_eq!(px(&t, 0, 0), [199, 199, 0, 255], "蓝色增益 0 ⇒ 0");
+        assert_eq!(px(&t, 0, 0), [199, 199, 0, 255], "blue gain 0 ⇒ 0");
     }
 
     /// 默认值 `0x808080` 必须等价于不变(语料 `@L.MD=0x808080` 用作「无效果」)。

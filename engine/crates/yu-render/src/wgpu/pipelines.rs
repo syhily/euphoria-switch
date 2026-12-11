@@ -181,7 +181,7 @@ pub struct PipelineCache {
     scale_pipeline_layout: wgpu::PipelineLayout,
     scale_shaders: [wgpu::ShaderModule; 2],
     scale_pipelines: [Option<wgpu::RenderPipeline>; 2],
-    /// 缩放 bind group:按 `(源纹理 id, 变体, uniform)` 缓存。
+    /// scale bind group:按 `(源纹理 id, 变体, uniform)` 缓存。
     scale_groups: BTreeMap<(u64, ScaleVariant, [u32; 4]), wgpu::BindGroup>,
     /// 快照上的 RECTPAINT 族:`[整像素, 只写 alpha]`。
     paint_layout: wgpu::BindGroupLayout,
@@ -227,7 +227,7 @@ pub struct PipelineCache {
     pub total_bind_groups_created: u64,
 }
 
-/// 过渡管线变体:引擎 psC / 引擎 psD。
+/// transition pipeline变体:引擎 psC / 引擎 psD。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TransitionVariant {
     PsC,
@@ -267,7 +267,7 @@ impl PipelineCache {
         if failures > 0 {
             log::debug!(
                 target: "yu-render",
-                "[pipeline] prewarm 有 {failures} 条失败(首次使用时会重试并照常记诊断)"
+                "[pipeline] prewarm has {failures} failures (retried on first use with the usual diagnostics)"
             );
         }
     }
@@ -750,7 +750,7 @@ impl PipelineCache {
         } else {
             format!("yu-backend-wgpu blend {}", mode.name())
         };
-        let pipeline = ctx.checked(code::TARGET, "渲染管线", || {
+        let pipeline = ctx.checked(code::TARGET, "render pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(&label),
@@ -817,12 +817,12 @@ impl PipelineCache {
         Ok(true)
     }
 
-    /// 引擎 psC(mask R)过渡管线。
+    /// 引擎 psC(mask R)transition pipeline。
     pub fn ensure_psc_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
         self.ensure_transition_variant(ctx, TransitionVariant::PsC, mode)
     }
 
-    /// 引擎 psD(交叉淡化)过渡管线。
+    /// 引擎 psD(交叉淡化)transition pipeline。
     pub fn ensure_psd_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
         self.ensure_transition_variant(ctx, TransitionVariant::PsD, mode)
     }
@@ -848,7 +848,7 @@ impl PipelineCache {
             TransitionVariant::PsD => (&self.transition_psd_shader, "transition psD"),
         };
         let label = format!("yu-backend-wgpu {} {}", label, mode.name());
-        let pipeline = ctx.checked(code::TARGET, "过渡管线", || {
+        let pipeline = ctx.checked(code::TARGET, "transition pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(&label),
@@ -903,7 +903,7 @@ impl PipelineCache {
         }
         let label = format!("yu-backend-wgpu {}", variant.label());
         let shader = &self.scale_shaders[variant.index()];
-        let pipeline = ctx.checked(code::TARGET, "显示缩放管线", || {
+        let pipeline = ctx.checked(code::TARGET, "display scale pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(&label),
@@ -972,7 +972,7 @@ impl PipelineCache {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
-        let group = ctx.checked(code::TARGET, "缩放 bind group", || {
+        let group = ctx.checked(code::TARGET, "scale bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu scale bind group"),
                 layout: &self.scale_layout,
@@ -1026,7 +1026,7 @@ impl PipelineCache {
         filter: FilterKind,
         fade: &wgpu::Buffer,
     ) -> Result<wgpu::BindGroup, Diag> {
-        let group = ctx.checked(code::TARGET, "过渡 bind group", || {
+        let group = ctx.checked(code::TARGET, "transition bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu transition bind group"),
                 layout: &self.transition_layout,
@@ -1058,12 +1058,12 @@ impl PipelineCache {
         Ok(group)
     }
 
-    /// `CGACT[TRANSITION]` 的双源整数 lerp 管线(无顶点缓冲,全屏三角形)。
+    /// `CGACT[TRANSITION]` 的双源整数 lerp pipeline(无顶点缓冲,全屏三角形)。
     pub fn ensure_lerp_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.lerp_pipeline.is_some() {
             return Ok(());
         }
-        let pipeline = ctx.checked(code::TARGET, "lerp 管线", || {
+        let pipeline = ctx.checked(code::TARGET, "lerp pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("yu-backend-wgpu lerp"),
@@ -1146,7 +1146,7 @@ impl PipelineCache {
         if self.layer_merge_pipeline.is_some() {
             return Ok(());
         }
-        let pipeline = ctx.checked(code::TARGET, "merge 管线", || {
+        let pipeline = ctx.checked(code::TARGET, "merge pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("yu-backend-wgpu merge"),
@@ -1188,7 +1188,7 @@ impl PipelineCache {
         if self.composite_pipeline.is_some() {
             return Ok(());
         }
-        let pipeline = ctx.checked(code::TARGET, "composite 管线", || {
+        let pipeline = ctx.checked(code::TARGET, "composite pipeline", || {
             fullscreen_pipeline(
                 ctx,
                 "yu-backend-wgpu composite",
@@ -1210,7 +1210,7 @@ impl PipelineCache {
         if self.anchor_transition_pipeline.is_some() {
             return Ok(());
         }
-        let pipeline = ctx.checked(code::TARGET, "transition anchored 管线", || {
+        let pipeline = ctx.checked(code::TARGET, "anchored transition pipeline", || {
             fullscreen_pipeline(
                 ctx,
                 "yu-backend-wgpu transition anchored",
@@ -1357,7 +1357,7 @@ impl PipelineCache {
         if self.transform_pipeline.is_some() {
             return Ok(());
         }
-        let pipeline = ctx.checked(code::TARGET, "transform 管线", || {
+        let pipeline = ctx.checked(code::TARGET, "transform pipeline", || {
             fullscreen_pipeline(
                 ctx,
                 "yu-backend-wgpu transform",
@@ -1446,7 +1446,7 @@ impl PipelineCache {
         if self.resample_pipeline.is_some() {
             return Ok(());
         }
-        let pipeline = ctx.checked(code::TARGET, "resample 管线", || {
+        let pipeline = ctx.checked(code::TARGET, "resample pipeline", || {
             fullscreen_pipeline(
                 ctx,
                 "yu-backend-wgpu resample",
@@ -1577,7 +1577,7 @@ impl PipelineCache {
         } else {
             "yu-backend-wgpu paint rgba"
         };
-        let pipeline = ctx.checked(code::TARGET, "快照填充管线", || {
+        let pipeline = ctx.checked(code::TARGET, "snapshot fill pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
@@ -1653,7 +1653,7 @@ impl PipelineCache {
         } else {
             "yu-backend-wgpu merge"
         };
-        let pipeline = ctx.checked(code::TARGET, "MERGE 合成管线", || {
+        let pipeline = ctx.checked(code::TARGET, "MERGE composite pipeline", || {
             ctx.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
@@ -1749,7 +1749,7 @@ impl PipelineCache {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
-        let group = ctx.checked(code::TARGET, "填充 bind group", || {
+        let group = ctx.checked(code::TARGET, "fill bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu paint bind group"),
                 layout: &self.paint_layout,
@@ -1864,7 +1864,7 @@ fn texture_entry_unfilterable(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-/// 全屏三角形的渲染管线(无顶点缓冲、无混合、替换写入)。
+/// 全屏三角形的render pipeline(无顶点缓冲、无混合、替换写入)。
 fn fullscreen_pipeline(
     ctx: &GpuContext,
     label: &str,

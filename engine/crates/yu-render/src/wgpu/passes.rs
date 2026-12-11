@@ -982,7 +982,7 @@ impl Planner<'_> {
             // 调用方已用 `supported_blend` 过滤;走到这里说明计划器与管线
             // 能力表不一致,按环境错误上报而不是静默吞掉。
             return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
-                .with_detail(format!("没有为 blend {} 建立管线", blend.name())));
+                .with_detail(format!("no pipeline built for blend {}", blend.name())));
         }
         self.pipelines
             .ensure_bind_group(self.ctx, texture_id, view, filter)?;
@@ -1176,7 +1176,7 @@ impl Accum {
         debug_assert_eq!(
             self.ops_total,
             self.ops_drawn + self.skipped_ops_total as usize,
-            "每个 op 必须恰好被绘制或跳过"
+            "every op must be either drawn or skipped exactly once"
         );
         RenderReport {
             frame: self.frame,

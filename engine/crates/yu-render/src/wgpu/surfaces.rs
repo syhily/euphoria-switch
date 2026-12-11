@@ -610,7 +610,7 @@ impl LayerSurfaces {
             self.drop_pool();
             if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
                 return Err(format!(
-                    "gpu.surface.budget {width}x{height} (常驻 {}MB)",
+                    "gpu.surface.budget {width}x{height} (resident {}MB)",
                     self.live_bytes() / (1024 * 1024)
                 ));
             }

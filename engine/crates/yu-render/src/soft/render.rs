@@ -333,7 +333,7 @@ impl SoftRenderer {
         debug_assert_eq!(
             st.report.ops_total,
             st.report.ops_drawn + st.report.skipped_ops_total as usize,
-            "每个 op 必须恰好被绘制或跳过"
+            "every op must be either drawn or skipped exactly once"
         );
         st.report.missing_assets = self.textures.issues();
         let mut surface = screen.unwrap_or_else(|| {
@@ -3097,7 +3097,7 @@ mod tests {
         assert_eq!(
             blend_pixel(dst, [255, 255, 255, 0], 255, 0, BlendMode::Screen),
             dst,
-            "纹理 alpha=0 的光照面不得改变屏幕"
+            "a lit quad with texture alpha=0 must not change the screen"
         );
         // 层 A=255、纹理 alpha=128:源 RGB = 255·1·(128/255) = 128。
         assert_eq!(
@@ -3272,7 +3272,7 @@ mod tests {
             assert_eq!(
                 supported_blend(mode).is_some(),
                 mode.fixed_state().is_some(),
-                "mode {} 的可执行集与状态表不一致",
+                "mode {} executable set disagrees with the state table",
                 mode.code()
             );
             let Some(state) = mode.fixed_state() else {

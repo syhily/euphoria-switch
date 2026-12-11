@@ -359,7 +359,7 @@ pub fn content_hash_rgba(width: u32, height: u32, rgba: &[u8]) -> u64 {
         ^ u64::from(height);
     let mut chunks = rgba.chunks_exact(8);
     for chunk in &mut chunks {
-        let word = u64::from_le_bytes(chunk.try_into().expect("chunks_exact(8) 长度为 8"));
+        let word = u64::from_le_bytes(chunk.try_into().expect("chunks_exact(8) yields length 8"));
         h = (h ^ word).wrapping_mul(PRIME);
         h ^= h >> 32;
     }
@@ -1557,7 +1557,7 @@ impl TextComposer {
             stats.note("text.image_missing");
             log::debug!(
                 target: "yu-render",
-                "[text-image] 缺图像字形资产: {}",
+                "[text-image] missing image glyph asset: {}",
                 String::from_utf8_lossy(&image.asset)
             );
             return;
@@ -2026,7 +2026,7 @@ impl TextComposer {
                         self.cache_clock += 1;
                         hit.last_use = self.cache_clock;
                         let CachedKind::Layout { stats, .. } = &hit.kind else {
-                            unreachable!("baked_visible 只来自 Layout 条目");
+                            unreachable!("baked_visible must come from Layout entries only");
                         };
                         let stats = stats.paint_stats(layout.chars);
                         self.frame_stats.hits += 1;
@@ -2045,7 +2045,7 @@ impl TextComposer {
                             stats: cached_stats, ..
                         } = &hit.kind
                         else {
-                            unreachable!("baked_visible 只来自 Layout 条目");
+                            unreachable!("baked_visible must come from Layout entries only");
                         };
                         let mut stats = cached_stats.paint_stats(layout.chars);
                         let bytes_before = hit.bytes;
@@ -2231,7 +2231,7 @@ impl TextComposer {
                 self.frame_stats.incremental += 1;
                 let t0 = Instant::now();
                 let CachedKind::Draws { baked: old_baked } = hit.kind else {
-                    unreachable!("extends 只对 Draws 成立");
+                    unreachable!("extends only holds for Draws");
                 };
                 let baked_len = old_baked.len();
                 let mut texture = match Rc::try_unwrap(hit.texture) {
@@ -2582,7 +2582,7 @@ mod tests {
         assert_ne!(
             out.expect("reveal 1").texture.rgba,
             full_pixels,
-            "reveal=1 不得显示第二个字"
+            "reveal=1 must not show the second glyph"
         );
 
         // 再推进到全量:只补画新露出的尾部,必须与首次整体重烤逐字节一致。
@@ -2590,7 +2590,7 @@ mod tests {
         assert_eq!(
             out.expect("incremental").texture.rgba,
             full_pixels,
-            "增量补画必须与整体重烤逐字节一致"
+            "incremental repaint must be byte-identical to a full rebake"
         );
         assert_eq!(stats.glyphs, 2);
         assert_eq!(stats.draws, full.chars);
@@ -2607,7 +2607,7 @@ mod tests {
         let (out, _) = compose(&mut text, &full);
         let inc = out.expect("incremental again");
         let rel = &inc.texture.rgba;
-        let dirty = inc.dirty.expect("增量必须报告脏区");
+        let dirty = inc.dirty.expect("the incremental path must report a dirty rect");
         let mut bx0 = u32::MAX;
         let mut by0 = u32::MAX;
         let mut bx1 = 0u32;
@@ -2623,10 +2623,10 @@ mod tests {
                 }
             }
         }
-        assert!(bx1 > bx0 && by1 > by0, "两次布局必须有差异像素");
+        assert!(bx1 > bx0 && by1 > by0, "the two layouts must have differing pixels");
         assert!(
             dirty.x0 <= bx0 && dirty.y0 <= by0 && dirty.x1 >= bx1 && dirty.y1 >= by1,
-            "脏区 {dirty:?} 未覆盖实际差异 ({bx0},{by0})..({bx1},{by1})"
+            "dirty rect {dirty:?} does not cover the actual difference ({bx0},{by0})..({bx1},{by1})"
         );
         let mut patched = reveal1;
         for y in dirty.y0..dirty.y1 {
@@ -2637,7 +2637,7 @@ mod tests {
         }
         assert_eq!(
             &patched, rel,
-            "只应用脏区必须与整体结果逐字节一致(局部上传等价性)"
+            "applying only the dirty rect must be byte-identical to the full result (partial-upload equivalence)"
         );
 
         // 布局内容变化(第二个字移位)⇒ 代次失效,重烤结果与直接合成一致。
@@ -2647,11 +2647,11 @@ mod tests {
         assert_eq!(
             out.expect("moved").texture.rgba,
             reference.rgba,
-            "内容变化必须重烤,且像素与直接合成一致"
+            "content changes must rebake, with pixels matching direct composition"
         );
     }
 
-    /// `CGACT[TEXT]` 逐字追加:增量必须报告脏区,且“只拷脏区”的局部上传
+    /// `CGACT[TEXT]` 逐字追加:the incremental path must report a dirty rect,且“只拷脏区”的局部上传
     /// 与整体重烤逐字节一致。
     #[test]
     fn draws_incremental_reports_dirty_rect_covering_changes() {
@@ -2696,12 +2696,12 @@ mod tests {
 
         let (out, _) = compose(&mut text, 1, &[&d0]);
         let first = out.expect("baked");
-        assert!(first.dirty.is_none(), "整体重烤不报告脏区");
+        assert!(first.dirty.is_none(), "a full rebake does not report a dirty rect");
 
         let (out, _) = compose(&mut text, 2, &[&d0, &d1]);
         let inc = out.expect("incremental");
-        assert_eq!(inc.prev_hash, Some(first.hash), "增量必须携带上一状态身份");
-        let dirty = inc.dirty.expect("增量必须报告脏区");
+        assert_eq!(inc.prev_hash, Some(first.hash), "the incremental path must carry the previous state identity");
+        let dirty = inc.dirty.expect("the incremental path must report a dirty rect");
         let mut bx0 = u32::MAX;
         let mut by0 = u32::MAX;
         let mut bx1 = 0u32;
@@ -2717,10 +2717,10 @@ mod tests {
                 }
             }
         }
-        assert!(bx1 > bx0 && by1 > by0, "追加字符必须产生差异像素");
+        assert!(bx1 > bx0 && by1 > by0, "appending a character must produce differing pixels");
         assert!(
             dirty.x0 <= bx0 && dirty.y0 <= by0 && dirty.x1 >= bx1 && dirty.y1 >= by1,
-            "脏区 {dirty:?} 未覆盖实际差异 ({bx0},{by0})..({bx1},{by1})"
+            "dirty rect {dirty:?} does not cover the actual difference ({bx0},{by0})..({bx1},{by1})"
         );
         let mut patched = first.texture.rgba.clone();
         for y in dirty.y0..dirty.y1 {
@@ -2731,7 +2731,7 @@ mod tests {
         }
         assert_eq!(
             &patched, &inc.texture.rgba,
-            "只应用脏区必须与增量结果逐字节一致(局部上传等价性)"
+            "applying only the dirty rect must be byte-identical to the incremental result (partial-upload equivalence)"
         );
     }
 
@@ -2779,7 +2779,7 @@ mod tests {
         assert_eq!(text.default_font(), Some(host.as_str()));
         assert!(!text.faces.contains_key(&engine_key));
         let after = text.resolve_face(&engine_key).expect("mapped default").0;
-        assert_eq!(after, host_face, "默认字体名必须映射到宿主默认字体");
+        assert_eq!(after, host_face, "the default font name must map to the host default font");
 
         assert_eq!(
             text.resolve_face(&FaceKey::Name(Vec::new()))
@@ -2806,9 +2806,9 @@ mod tests {
         assert_eq!(
             catalog.iter().filter(|name| **name == host_bytes).count(),
             1,
-            "宿主默认名只能出现一次"
+            "the host default name may appear only once"
         );
-        assert_eq!(text.catalog_cp932(), catalog, "清单必须缓存且稳定");
+        assert_eq!(text.catalog_cp932(), catalog, "the listing must be cached and stable");
         let names = text.catalog_cp932();
         let faces = text.catalog_faces.clone().expect("catalog faces");
         assert_eq!(names.len(), faces.len());
@@ -2819,7 +2819,7 @@ mod tests {
                     .expect("catalog NO")
                     .0,
                 *face,
-                "清单第 {index} 项与 FONT[NO] 错位"
+                "listing entry {index} misaligns with FONT[NO]"
             );
         }
     }
@@ -2869,7 +2869,7 @@ mod tests {
                 .catalog_cp932()
                 .iter()
                 .any(|entry| entry == &cp932(name)),
-            "未安装的宿主默认名不得出现在清单"
+            "an uninstalled host default name must not appear in the listing"
         );
     }
 }
@@ -2940,12 +2940,12 @@ mod image_glyph_tests {
         for y in 0..2 {
             for x in 0..2 {
                 let i = (y * 8 + x) * 4;
-                assert_eq!(&out.rgba[i..i + 4], &[255, 255, 255, 255], "cell 单元像素");
+                assert_eq!(&out.rgba[i..i + 4], &[255, 255, 255, 255], "cell unit pixels");
             }
         }
-        // cell 外保持透明(2×2 单元,不扩大到整页 4×4)。
+        // outside the cell stays transparent(2×2 单元,不扩大到整页 4×4)。
         let i = (2 * 8) * 4;
-        assert_eq!(&out.rgba[i..i + 4], &[0, 0, 0, 0], "cell 外保持透明");
+        assert_eq!(&out.rgba[i..i + 4], &[0, 0, 0, 0], "outside the cell stays transparent");
         assert_eq!(stats.glyphs, 1);
     }
 
@@ -2972,8 +2972,8 @@ mod image_glyph_tests {
         );
         let out = out.expect("composed");
         let px = &out.rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
-        assert_eq!(px, [127, 127, 127, 255], "MEIDO 0x40 = 50%(整数除法)");
-        assert_eq!(&out.rgba[0..4], [0, 0, 0, 0], "图像外保持透明");
+        assert_eq!(px, [127, 127, 127, 255], "MEIDO 0x40 = 50% (integer division)");
+        assert_eq!(&out.rgba[0..4], [0, 0, 0, 0], "outside the image stays transparent");
         assert_eq!(stats.glyphs, 1);
         assert!(!stats.diags.iter().any(|d| d.contains("missing")));
     }
@@ -3054,7 +3054,7 @@ mod image_glyph_tests {
             .expect("compose");
         assert!(out.is_some());
         assert_eq!(stats.missing, 1);
-        assert!(composer.compose_cache.is_empty(), "缺图结果不得进缓存");
+        assert!(composer.compose_cache.is_empty(), "missing-image results must not enter the cache");
 
         // 资产晚到:下一帧必须重烤并画上,而不是命中缺图缓存。
         let mut assets = BTreeMap::new();
