@@ -22,6 +22,7 @@ struct Options {
     long: bool,
     shots: bool,
     vm_profile: bool,
+    gpu: bool,
     strict_transitions: bool,
     true_names: bool,
     pump_cap: Option<usize>,
@@ -38,6 +39,7 @@ fn parse_args() -> Options {
         long: false,
         shots: false,
         vm_profile: false,
+        gpu: false,
         strict_transitions: false,
         true_names: false,
         pump_cap: None,
@@ -52,6 +54,7 @@ fn parse_args() -> Options {
             "--long" => opts.long = true,
             "--shots" => opts.shots = true,
             "--vm-profile" => opts.vm_profile = true,
+            "--gpu" => opts.gpu = true,
             "--strict" => opts.strict_transitions = true,
             "--true-names" => opts.true_names = true,
             "--pump-cap" => {
@@ -977,6 +980,7 @@ struct StepStats {
     max_decode: f64,
     sum_build: f64,
     sum_render: f64,
+    phases: [f64; 4],
     sum_preload: f64,
     underruns: u64,
     slow_seeks: u64,
@@ -1008,6 +1012,7 @@ impl StepStats {
             max_decode: 0.0,
             sum_build: 0.0,
             sum_render: 0.0,
+            phases: [0.0; 4],
             sum_preload: 0.0,
             underruns: 0,
             slow_seeks: 0,
@@ -1099,6 +1104,7 @@ impl StepStats {
             mean_build_ms: self.sum_build / n,
             max_render_ms: self.max_render,
             mean_render_ms: self.sum_render / n,
+            mean_phase_ms: self.phases.map(|sum| sum / n),
             max_preload_ms: self.max_preload,
             mean_preload_ms: self.sum_preload / n,
             max_sound_decode_ms: self.max_decode,
@@ -1143,6 +1149,7 @@ struct StepResult {
     mean_build_ms: f64,
     max_render_ms: f64,
     mean_render_ms: f64,
+    mean_phase_ms: [f64; 4],
     max_preload_ms: f64,
     mean_preload_ms: f64,
     max_sound_decode_ms: f64,
@@ -1333,6 +1340,12 @@ fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut Scenario
     let build_ms = engine.frame_build_ms();
     let preload_ms = engine.preload_ms();
     stats.push(&out.report, wall_ms, build_ms, preload_ms);
+    if let Some(phases) = engine.render_phases() {
+        let us = [phases.plan_us, phases.encode_us, phases.readback_us, phases.tail_us];
+        for (sum, value) in stats.phases.iter_mut().zip(us) {
+            *sum += value as f64 / 1000.0;
+        }
+    }
     if engine.movie_active() {
         stats.movie_frames += 1;
     }
@@ -1548,6 +1561,13 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 });
             }
             let finished = stats.finish(glyph0, glyph_snap(engine), varact0, varact_snap(engine));
+            if opts.gpu {
+                let p = finished.mean_phase_ms;
+                println!(
+                    "    render phases (mean ms): plan={:.3} encode={:.3} readback={:.3} tail={:.3}",
+                    p[0], p[1], p[2], p[3]
+                );
+            }
             evaluate_step(result, &finished, opts.strict_transitions);
             println!(
                 "  {:<18} n={:<5} p50={:>6.2} p90={:>7.2} p99={:>7.2} max={:>8.2} \
@@ -2053,8 +2073,20 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let started = Instant::now();
     let save_dir = opts.out.join("save").join(def.name);
     let _ = std::fs::remove_dir_all(&save_dir);
+    let gpu_context = if opts.gpu {
+        Some(
+            yu_render::wgpu::GpuContext::new(&yu_render::wgpu::DeviceOptions {
+                backends: Some(wgpu::Backends::GL | wgpu::Backends::METAL),
+                ..Default::default()
+            })
+            .map_err(|error| format!("create wgpu context failed: {error}"))
+            .expect("failed to create the GPU context"),
+        )
+    } else {
+        None
+    };
     let mut engine =
-        create_engine_with_gpu(root, &save_dir, None, opts.true_names).expect("failed to create the engine");
+        create_engine_with_gpu(root, &save_dir, gpu_context, opts.true_names).expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     let mut result = ScenarioResult::new(def.name);
     for def in &def.steps {
@@ -2165,6 +2197,10 @@ fn step_json(step: &StepResult) -> Json {
         ("mean_build_ms", json_num(step.mean_build_ms)),
         ("max_render_ms", json_num(step.max_render_ms)),
         ("mean_render_ms", json_num(step.mean_render_ms)),
+        (
+            "mean_render_phases_ms",
+            Json::Array(step.mean_phase_ms.iter().map(|v| json_num(*v)).collect()),
+        ),
         ("max_preload_ms", json_num(step.max_preload_ms)),
         ("mean_preload_ms", json_num(step.mean_preload_ms)),
         ("max_sound_decode_ms", json_num(step.max_sound_decode_ms)),

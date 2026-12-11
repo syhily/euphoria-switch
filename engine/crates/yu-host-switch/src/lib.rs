@@ -165,7 +165,7 @@ pub fn create_engine_with_gpu_and_patch(
         tuning.png_backend = yu_render::core::PngBackend::Libpng;
     }
     let options = EngineOptions {
-        backend: if cfg!(target_os = "horizon") {
+        backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
             Backend::Wgpu
         } else {
             Backend::Soft
