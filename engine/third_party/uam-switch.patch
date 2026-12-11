@@ -1,0 +1,844 @@
+--- a/CMakeLists.txt	1970-01-01 08:00:00
++++ b/CMakeLists.txt	2026-11-18 13:32:06
+@@ -0,0 +1,80 @@
++# uam 1.1.0 (devkitPro's deko3d shader compiler: Mesa's GLSL frontend + nouveau's nv50_ir) without meson:
++# the static library 'uamlib' (compiler core + uam_api.h) for the desktop/headless builds and the Switch.
++# Mirrors meson.build and its subdir()s; the bison/flex/mako outputs are committed in generated/
++# (tools/generate.sh). Our patches: PATCHES.md.
++# Used from the main project (add_subdirectory) or on its own (cmake -S runtime/third_party/uam):
++#   WWHD_UAM_TEST=ON  also builds uam_dksh_test (compares DKSH bytes with reference .dksh files)
++#   the 'uam' command line tool (target uam_tool) is defined on desktop builds, built only on request
++cmake_minimum_required(VERSION 3.20)
++if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
++  project(uam C CXX)
++  if(NOT CMAKE_BUILD_TYPE)
++    set(CMAKE_BUILD_TYPE Release)
++  endif()
++endif()
++
++set(UAM_DIR ${CMAKE_CURRENT_SOURCE_DIR})
++set(UAM_MESA ${UAM_DIR}/mesa-imported)
++set(UAM_GEN ${UAM_DIR}/generated)
++
++set(UAM_SOURCES
++  ${UAM_DIR}/source/compiler_iface.cpp
++  ${UAM_DIR}/source/glsl_frontend.cpp
++  ${UAM_DIR}/source/mini-os.c
++  ${UAM_DIR}/source/tgsi_support.cpp
++  ${UAM_DIR}/uam_api.cpp
++  # generated (glsl/meson.build, glsl/glcpp/meson.build)
++  ${UAM_GEN}/glsl/glsl_parser.cpp
++  ${UAM_GEN}/glsl/glsl_lexer.cpp
++  ${UAM_GEN}/glsl/glcpp/glcpp-parse.c
++  ${UAM_GEN}/glsl/glcpp/glcpp-lex.c
++  ${UAM_MESA}/glsl/glcpp/pp.c)
++
++# the plain file lists of mesa-imported/*/meson.build
++foreach(sub codegen tgsi util cso_cache glsl compiler program state_tracker main)
++  file(READ ${UAM_MESA}/${sub}/meson.build _mb)
++  string(REGEX MATCHALL "files\\(([^)]*)\\)" _blocks "${_mb}")
++  foreach(_block IN LISTS _blocks)
++    string(REGEX MATCHALL "'[^']+'" _names "${_block}")
++    foreach(_n IN LISTS _names)
++      string(REPLACE "'" "" _n "${_n}")
++      list(APPEND UAM_SOURCES ${UAM_MESA}/${sub}/${_n})
++    endforeach()
++  endforeach()
++  # a source list change upstream must re-run the configure
++  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${UAM_MESA}/${sub}/meson.build)
++endforeach()
++
++add_library(uamlib STATIC ${UAM_SOURCES})
++target_include_directories(uamlib PUBLIC ${UAM_DIR})  # uam_api.h
++target_include_directories(uamlib PRIVATE ${UAM_DIR}/source ${UAM_MESA} ${UAM_GEN} ${UAM_GEN}/glsl ${UAM_GEN}/glsl/glcpp)
++# meson.build's project options: c99 / c++11 (flex output uses 'register', gone in C++17), release asserts
++set_target_properties(uamlib PROPERTIES C_STANDARD 99 C_EXTENSIONS OFF CXX_STANDARD 11 CXX_EXTENSIONS OFF
++                                        POSITION_INDEPENDENT_CODE ON)
++target_compile_definitions(uamlib PRIVATE "PACKAGE_STRING=\"uam 1.1.0\"" DESKTOP _USE_MATH_DEFINES _GNU_SOURCE
++                                          HAVE_POSIX_MEMALIGN
++                                          # always: Mesa's asserts abort, and a Debug game build must not
++                                          NDEBUG)
++target_compile_options(uamlib PRIVATE -ffunction-sections -fdata-sections -w -O2
++                                      $<$<COMPILE_LANGUAGE:C>:-Werror=implicit-function-declaration>)
++if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows" AND NOT DEFINED NX_ROOT)
++  find_package(Threads REQUIRED)
++  target_link_libraries(uamlib PUBLIC Threads::Threads)  # c11/threads.h: pthread mutexes
++endif()
++
++if(NOT DEFINED NX_ROOT)
++  # the uam command line tool, as upstream (reference outputs, offline DKSH caches)
++  add_executable(uam_tool EXCLUDE_FROM_ALL ${UAM_DIR}/source/main.cpp)
++  target_include_directories(uam_tool PRIVATE ${UAM_DIR}/source ${UAM_MESA} ${UAM_GEN} ${UAM_GEN}/glsl)
++  target_compile_definitions(uam_tool PRIVATE "PACKAGE_STRING=\"uam 1.1.0\"" DESKTOP NDEBUG)
++  set_target_properties(uam_tool PROPERTIES OUTPUT_NAME uam CXX_STANDARD 11)
++  target_compile_options(uam_tool PRIVATE -w)
++  target_link_libraries(uam_tool PRIVATE uamlib)
++endif()
++
++option(WWHD_UAM_TEST "build uam_dksh_test (desktop)" OFF)
++if(WWHD_UAM_TEST AND NOT DEFINED NX_ROOT)
++  add_executable(uam_dksh_test ${UAM_DIR}/test/uam_dksh_test.cpp)
++  set_target_properties(uam_dksh_test PROPERTIES CXX_STANDARD 17)
++  target_link_libraries(uam_dksh_test PRIVATE uamlib)
++endif()
+--- a/PATCHES.md	1970-01-01 08:00:00
++++ b/PATCHES.md	2026-11-18 13:32:06
+@@ -0,0 +1,49 @@
++# uam in SwitchWakerHD
++
++uam 1.1.0, https://github.com/devkitPro/uam at `5a5afc2` (LICENSE: zlib for uam's own files, MIT for
++mesa-imported/). Built by `CMakeLists.txt` (no meson) as the static library `uamlib`; the renderer uses
++it through `uam_api.h` (init / compile, one thread only). `generated/` holds what meson would produce
++with bison, flex and mako: rerun `tools/generate.sh` (bison, flex, python3-mako; e.g. the `uam-host`
++Docker image) after editing a `.yy`, `.ll`, `.y`, `.l` or `ir_expression_operation.py`.
++
++Every change to upstream files is marked `SwitchWakerHD patch N`.
++
++1. **Real mutexes** (`mesa-imported/c11/threads.h`). Upstream's header is a single-threaded stub; it
++   now maps to pthread mutexes. uam is still NOT reentrant (static `gl_context` in
++   `source/glsl_frontend.cpp`; three threads crash even with these mutexes): compile on one thread.
++2. **DKSH in memory**: `DekoCompiler::WriteDksh(std::vector<uint8_t>&)` next to `OutputDksh`, same
++   bytes without a file (`source/compiler_iface.*`).
++3. **Log callback** (`source/uam_log.h`, `source/mini-os.c`): the frontend's and the compiler
++   interface's `fprintf(stderr)`, Mesa's `_mesa_warning` / out-of-memory messages, `os_log_message`
++   and nv50_ir's `ERROR()` (a no-op in release builds before) go to `uam_set_log_callback` (stderr
++   when unset). `uam::compile` collects them in `Result::log`.
++4. **No exit()/abort() from CompileGlsl**: the `exit(1)` in `st_glsl_to_tgsi.cpp`, the `abort()` in
++   `lower_mat_op_to_vec.cpp` and `nv50_ir_from_tgsi.cpp`, nv50_ir's `FATAL()` and flex's
++   `YY_FATAL_ERROR` (both lexers) call `uam_fatal()`, which logs and `longjmp`s back to
++   `DekoCompiler::CompileGlsl`; the compile returns false and what it had allocated is leaked.
++   Mesa's `assert`/`unreachable` stay compiled out (`NDEBUG` is always defined for `uamlib`); the
++   `abort()`s in `ir_validate.cpp` exist only in `DEBUG` builds.
++5. **Resident frontend** (`DekoCompiler::SetFrontendResident`, `uam::init(true)`): Mesa's built-in
++   GLSL function library and type tables are built on the first compile and kept, instead of being
++   rebuilt and freed around every `DekoCompiler` as the uam tool does. Same bytes; about 20 % less
++   compile time on the host.
++6. **Deterministic scheduling data** (`mesa-imported/codegen/nv50_ir.cpp`, `Instruction::init`):
++   `sched` starts at 0x7e0. `SchedDataCalculatorGM107::setDelay` reads the wait mask of the next
++   block's first instruction before that block is visited, i.e. uninitialised heap memory (valgrind:
++   "Conditional jump or move depends on uninitialised value(s)" in `setDelay`). Upstream uam's stall
++   counts therefore depend on what the heap held: compiled in one process after other shaders, 89 of
++   the prototype's 1561 Cemu shaders came out different from the uam tool's files, and a fresh run of
++   the prototype's own uam binary no longer reproduces 5 of the reference files it wrote. 0x7e0 (no
++   barrier, nothing to wait on) is what the scheduler gives every instruction before it runs.
++
++7. **No dual issue** (`mesa-imported/codegen/nv50_ir_emit_gm107.cpp`, `SchedDataCalculatorGM107::setDelay`):
++   uam's Maxwell dual-issue scheduling (README: "enhanced with new experimental findings"; Mesa 20.1,
++   which gfx/gl runs on, never dual-issues) made 4x8-pixel blocks (one 32-thread fragment warp) of
++   sunlit surfaces flicker with wrong lighting on Outset and in Dragon Roost Cavern. Bisected on the
++   console (2026-10-07) with the renderer's load-time patch of the scheduling words: as compiled =
++   specks, no dual issue = clean, same fps. Every instruction now gets its normal stall count instead
++   of a zero-delay pair.
++
++Check: `uam_dksh_test` (`-DWWHD_UAM_TEST=ON`) compiles a directory of GLSL files in one process and
++compares the DKSH bytes with reference files written by the `uam` tool (target `uam_tool`), one
++process per shader.
+--- a/WOTLK-NX.md	1970-01-01 08:00:00
++++ b/WOTLK-NX.md	2026-11-18 13:32:06
+@@ -0,0 +1,5 @@
++# uam for wotlk-nx
++
++uam 1.1.0 (devkitPro's deko3d shader compiler), copied from rexglue-sdk-nx's `thirdparty/uam` with its patches
++(`PATCHES.md`, from centollOS/SwitchWakerHD). Built for the Switch by `crates/benilla-uam` (cc, mirroring
++`CMakeLists.txt`); `test/` is left out.
+--- a/mesa-imported/c11/threads.h	2020-12-16 21:37:13
++++ b/mesa-imported/c11/threads.h	2026-11-18 13:32:06
+@@ -1,12 +1,25 @@
+ #pragma once
+ 
+-// This header is fake.
++// Real mutexes (SwitchWakerHD patch 1, see PATCHES.md). uam's own header was a single-threaded stub
++// (every lock a no-op), which let two threads build Mesa's built-in GLSL function library at the
++// same time and damage the ralloc heap. uam stays NOT reentrant (static gl_context in
++// glsl_frontend.cpp): this only keeps Mesa's global tables consistent; compile on one thread.
++#include <pthread.h>
+ 
+-typedef int mtx_t;
++typedef pthread_mutex_t mtx_t;
++enum { mtx_plain = 0, mtx_recursive = 1, mtx_timed = 2 };
+ 
+-#define mtx_init(_m,...) ((void)(_m))
+-#define mtx_destroy(_m,...) ((void)(_m))
+-#define mtx_lock(_m,...) ((void)(_m))
+-#define mtx_unlock(_m,...) ((void)(_m))
++static inline int mtx_init(mtx_t *m, int type)
++{
++	pthread_mutexattr_t a;
++	pthread_mutexattr_init(&a);
++	pthread_mutexattr_settype(&a, (type & mtx_recursive) ? PTHREAD_MUTEX_RECURSIVE : PTHREAD_MUTEX_NORMAL);
++	int r = pthread_mutex_init(m, &a);
++	pthread_mutexattr_destroy(&a);
++	return r;
++}
++static inline void mtx_destroy(mtx_t *m) { pthread_mutex_destroy(m); }
++static inline int mtx_lock(mtx_t *m) { return pthread_mutex_lock(m); }
++static inline int mtx_unlock(mtx_t *m) { return pthread_mutex_unlock(m); }
+ 
+-#define _MTX_INITIALIZER_NP 0
++#define _MTX_INITIALIZER_NP PTHREAD_MUTEX_INITIALIZER
+--- a/mesa-imported/codegen/nv50_ir.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/codegen/nv50_ir.cpp	2026-11-18 13:32:06
+@@ -590,6 +590,12 @@
+    predSrc = -1;
+    flagsDef = -1;
+    flagsSrc = -1;
++
++   // SwitchWakerHD patch 6: SchedDataCalculatorGM107::setDelay reads the wait mask of the next block's
++   // first instruction before that block's visit sets it; uninitialised, the output depended on what
++   // the heap held (stale data from an earlier compile in the same process). 0x7e0 is the value the
++   // scheduler starts every instruction with (no barriers, nothing to wait on).
++   sched = 0x7e0;
+ }
+ 
+ Instruction::Instruction()
+--- a/mesa-imported/codegen/nv50_ir_emit_gm107.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/codegen/nv50_ir_emit_gm107.cpp	2026-11-18 13:32:06
+@@ -4128,7 +4128,11 @@
+       }
+    }
+ 
+-   if (lastDualIssued || !next || delay > 1 || !targ->canDualIssue(insn, next)) {
++   // wwhd patch 7: no dual issue. On the console a dual-issued pair in the lit (sunlight) terms of the game's
++   // shaders made whole 32-thread fragment warps (4x8-pixel screen blocks) flicker with wrong lighting;
++   // gfx/gl's Mesa 20.1 never dual-issues. See runtime/third_party/uam/PATCHES.md.
++   static const bool kDualIssue = false;
++   if (!kDualIssue || lastDualIssued || !next || delay > 1 || !targ->canDualIssue(insn, next)) {
+       delay = CLAMP(delay, GM107_MIN_ISSUE_DELAY, GM107_MAX_ISSUE_DELAY);
+       lastDualIssued = false;
+    } else {
+--- a/mesa-imported/codegen/nv50_ir_from_tgsi.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/codegen/nv50_ir_from_tgsi.cpp	2026-11-18 13:32:06
+@@ -29,6 +29,7 @@
+ 
+ #include "codegen/nv50_ir.h"
+ #include "codegen/nv50_ir_util.h"
++#include "uam_log.h" // SwitchWakerHD patch 4
+ #include "codegen/nv50_ir_build_util.h"
+ 
+ namespace tgsi {
+@@ -3846,8 +3847,8 @@
+       break;
+    case TGSI_OPCODE_SWITCH:
+    case TGSI_OPCODE_CASE:
+-      ERROR("switch/case opcode encountered, should have been lowered\n");
+-      abort();
++      // SwitchWakerHD patch 4: fail the compile, not the process
++      uam_fatal("ERROR: switch/case opcode encountered, should have been lowered\n");
+       break;
+    case TGSI_OPCODE_LOAD:
+       handleLOAD(dst0);
+--- a/mesa-imported/codegen/nv50_ir_util.h	2020-12-16 21:37:13
++++ b/mesa-imported/codegen/nv50_ir_util.h	2026-11-18 13:32:06
+@@ -28,6 +28,7 @@
+ #include <stdio.h>
+ #include <memory>
+ #include <map>
++#include "uam_log.h" // SwitchWakerHD patch 4
+ 
+ #ifndef NDEBUG
+ # include <typeinfo>
+@@ -36,7 +37,8 @@
+ #include "util/u_inlines.h"
+ #include "util/u_memory.h"
+ 
+-#define ERROR(args...) debug_printf("ERROR: " args)
++// SwitchWakerHD patch 3: errors reach the log callback in release builds too (debug_printf is DEBUG-only)
++#define ERROR(args...) _debug_printf("ERROR: " args)
+ #define WARN(args...) debug_printf("WARNING: " args)
+ #define INFO(args...) debug_printf(args)
+ 
+@@ -46,11 +48,8 @@
+          debug_printf(args);             \
+    } while(0)
+ 
+-#define FATAL(args...)          \
+-   do {                         \
+-      fprintf(stderr, args);    \
+-      abort();                  \
+-   } while(0)
++// SwitchWakerHD patch 4: fail the compile, not the process
++#define FATAL(args...) uam_fatal(args)
+ 
+ 
+ #define NV50_IR_FUNC_ALLOC_OBJ_DEF(obj, f, args...)               \
+--- a/mesa-imported/glsl/glcpp/glcpp-lex.l	2020-12-16 21:37:13
++++ b/mesa-imported/glsl/glcpp/glcpp-lex.l	2026-11-18 13:32:06
+@@ -28,6 +28,8 @@
+ 
+ #include "glsl/glcpp/glcpp.h" // fincs-edit
+ #include "glsl/glcpp/glcpp-parse.h" // fincs-edit
++#include "uam_log.h" // SwitchWakerHD patch 4: flex fails the compile, not the process
++#define YY_FATAL_ERROR(msg) uam_fatal("flex: %s\n", msg)
+ 
+ /* Flex annoyingly generates some functions without making them
+  * static. Let's declare them here. */
+--- a/mesa-imported/glsl/glsl_lexer.ll	2020-12-16 21:37:13
++++ b/mesa-imported/glsl/glsl_lexer.ll	2026-11-18 13:32:06
+@@ -28,6 +28,8 @@
+ #include "glsl/ast.h" // fincs-edit
+ #include "glsl/glsl_parser_extras.h" // fincs-edit
+ #include "glsl/glsl_parser.h" // fincs-edit
++#include "uam_log.h" // SwitchWakerHD patch 4: flex fails the compile, not the process
++#define YY_FATAL_ERROR(msg) uam_fatal("flex: %s\n", msg)
+ 
+ static int classify_identifier(struct _mesa_glsl_parse_state *, const char *,
+ 			       unsigned name_len, YYSTYPE *output);
+--- a/mesa-imported/glsl/linker.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/glsl/linker.cpp	2026-11-18 13:32:06
+@@ -64,6 +64,7 @@
+  * \author Ian Romanick <ian.d.romanick@intel.com>
+  */
+ 
++#include "uam_log.h" // SwitchWakerHD patch 3
+ #include <ctype.h>
+ #include "util/strndup.h"
+ #include "glsl_symbol_table.h"
+@@ -4263,7 +4264,7 @@
+    int name_length = strlen(interface_name) + 1 + strlen(field_name) + 1;
+    char *full_instanced_name = (char *) calloc(name_length, sizeof(char));
+    if (!full_instanced_name) {
+-      fprintf(stderr, "%s: Cannot allocate space for name\n", __func__);
++      uam_logf("%s: Cannot allocate space for name\n", __func__); // SwitchWakerHD patch 3
+       return false;
+    }
+ 
+--- a/mesa-imported/glsl/lower_mat_op_to_vec.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/glsl/lower_mat_op_to_vec.cpp	2026-11-18 13:32:06
+@@ -32,6 +32,7 @@
+  */
+ 
+ #include "ir.h"
++#include "uam_log.h" // SwitchWakerHD patch 4
+ #include "ir_expression_flattening.h"
+ #include "compiler/glsl_types.h"
+ 
+@@ -427,9 +428,9 @@
+       break;
+ 
+    default:
+-      printf("FINISHME: Handle matrix operation for %s\n",
+-	     ir_expression_operation_strings[orig_expr->operation]);
+-      abort();
++      // SwitchWakerHD patch 4: fail the compile, not the process
++      uam_fatal("FINISHME: Handle matrix operation for %s\n",
++                ir_expression_operation_strings[orig_expr->operation]);
+    }
+    orig_assign->remove();
+    this->made_progress = true;
+--- a/mesa-imported/glsl/standalone_scaffolding.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/glsl/standalone_scaffolding.cpp	2026-11-18 13:32:06
+@@ -35,6 +35,7 @@
+ #include "util/ralloc.h"
+ #include "util/strtod.h"
+ #include "main/mtypes.h"
++#include "uam_log.h" // SwitchWakerHD patch 3
+ 
+ void
+ _mesa_warning(struct gl_context *ctx, const char *fmt, ...)
+@@ -44,12 +45,10 @@
+ 
+     va_start(vargs, fmt);
+ 
+-    /* This output is not thread-safe, but that's good enough for the
+-     * standalone compiler.
+-     */
+-    fprintf(stderr, "Mesa warning: ");
+-    vfprintf(stderr, fmt, vargs);
+-    fprintf(stderr, "\n");
++    /* SwitchWakerHD patch 3: one message to the log callback */
++    char msg[1024];
++    vsnprintf(msg, sizeof(msg), fmt, vargs);
++    uam_logf("Mesa warning: %s\n", msg);
+ 
+     va_end(vargs);
+ }
+@@ -58,7 +57,7 @@
+ void
+ _mesa_error_no_memory(const char *caller)
+ {
+-    fprintf(stderr, "Mesa error: out of memory in %s\n", caller);
++    uam_logf("Mesa error: out of memory in %s\n", caller); // SwitchWakerHD patch 3
+ }
+ 
+ void
+--- a/mesa-imported/state_tracker/st_glsl_to_tgsi.cpp	2020-12-16 21:37:13
++++ b/mesa-imported/state_tracker/st_glsl_to_tgsi.cpp	2026-11-18 13:32:06
+@@ -31,6 +31,7 @@
+  */
+ 
+ #include "st_glsl_to_tgsi.h"
++#include "uam_log.h" // SwitchWakerHD patch 4
+ 
+ #include "glsl/glsl_parser_extras.h" // fincs-edit
+ #include "glsl/ir_optimization.h" // fincs-edit
+@@ -1487,10 +1488,9 @@
+       this->result.file = PROGRAM_UNDEFINED;
+       ir->operands[operand]->accept(this);
+       if (this->result.file == PROGRAM_UNDEFINED) {
+-         printf("Failed to get tree for expression operand:\n");
+-         ir->operands[operand]->print();
+-         printf("\n");
+-         exit(1);
++         // SwitchWakerHD patch 4: fail the compile, not the process
++         uam_fatal("Failed to get tree for expression operand (%s)\n",
++                   ir_expression_operation_strings[ir->operation]);
+       }
+       op[operand] = this->result;
+ 
+@@ -2732,8 +2732,8 @@
+       }
+ 
+       if (!entry) {
+-         printf("Failed to make storage for %s\n", var->name);
+-         exit(1);
++         // SwitchWakerHD patch 4: fail the compile, not the process
++         uam_fatal("Failed to make storage for %s\n", var->name);
+       }
+    }
+ 
+--- a/source/compiler_iface.cpp	2020-12-16 21:37:13
++++ b/source/compiler_iface.cpp	2026-11-18 13:32:06
+@@ -1,4 +1,5 @@
+ #include "compiler_iface.h"
++#include "uam_log.h"
+ 
+ namespace
+ {
+@@ -26,6 +27,20 @@
+ 		long pos = ftell(f);
+ 		FileWritePadding(f, Align256(pos) - pos);
+ 	}
++
++	// WriteDksh's counterparts of fwrite and FileAlign256 (padding is zero bytes, as above)
++	void VecWrite(std::vector<uint8_t>& v, const void* p, size_t n)
++	{
++		const uint8_t* b = static_cast<const uint8_t*>(p);
++		v.insert(v.end(), b, b + n);
++	}
++
++	void VecAlign256(std::vector<uint8_t>& v)
++	{
++		v.resize(Align256(v.size()), 0);
++	}
++
++	bool s_frontendResident = false;
+ }
+ 
+ /* NOTE: Using a[0x270] in FP may cause an error even if we're using less than
+@@ -286,11 +301,35 @@
+ 	if (m_glsl)
+ 		glsl_program_free(m_glsl);
+ 
+-	glsl_frontend_exit();
++	if (!s_frontendResident)
++		glsl_frontend_exit();
+ }
+ 
++void DekoCompiler::SetFrontendResident(bool resident)
++{
++	s_frontendResident = resident;
++}
++
++// SwitchWakerHD patch 4: a uam_fatal() anywhere below (Mesa, nv50_ir, flex) lands here and fails this
++// compile instead of exiting the process; what the aborted compile had allocated is leaked
+ bool DekoCompiler::CompileGlsl(const char* glsl)
+ {
++	jmp_buf fatal;
++	jmp_buf* const outer = uam_fatal_jmp;
++	if (setjmp(fatal))
++	{
++		uam_fatal_jmp = outer;
++		uam_logf("error: compile aborted by the fatal error above\n");
++		return false;
++	}
++	uam_fatal_jmp = &fatal;
++	const bool ok = CompileGlslUnguarded(glsl);
++	uam_fatal_jmp = outer;
++	return ok;
++}
++
++bool DekoCompiler::CompileGlslUnguarded(const char* glsl)
++{
+ 	m_glsl = glsl_program_create(glsl, m_stage);
+ 	if (!m_glsl) return false;
+ 
+@@ -301,14 +340,14 @@
+ 	int ret = nv50_ir_generate_code(&m_info);
+ 	if (ret < 0)
+ 	{
+-		fprintf(stderr, "Error compiling program: %d\n", ret);
++		uam_logf("Error compiling program: %d\n", ret);
+ 		return false;
+ 	}
+ 
+ 	if (m_info.io.fp64_rcprsq)
+-		fprintf(stderr, "warning: program uses 64-bit floating point reciprocal/square root, for which only a rough approximation with 20 bits of mantissa is supported by hardware\n");
++		uam_logf("warning: program uses 64-bit floating point reciprocal/square root, for which only a rough approximation with 20 bits of mantissa is supported by hardware\n");
+ 	if (m_info.io.int_divmod)
+-		fprintf(stderr, "warning: program uses non-constant integer division/modulo, which is unsupported by hardware; floating point emulation with resulting loss of precision has been applied\n");
++		uam_logf("warning: program uses non-constant integer division/modulo, which is unsupported by hardware; floating point emulation with resulting loss of precision has been applied\n");
+ 
+ 	m_data = glsl_program_get_constant_buffer(m_glsl, m_dataSize);
+ 	RetrieveAndPadCode();
+@@ -656,6 +695,39 @@
+ 		}
+ 
+ 		fclose(f);
++	}
++}
++
++void DekoCompiler::WriteDksh(std::vector<uint8_t>& out) const
++{
++	DkshHeader hdr = {};
++	hdr.magic        = DKSH_MAGIC;
++	hdr.header_sz    = sizeof(DkshHeader);
++	hdr.control_sz   = Align256(sizeof(DkshHeader) + sizeof(DkshProgramHeader));
++	hdr.code_sz      = Align256((m_stage != pipeline_stage_compute ? 0x80 : 0x00) + m_codeSize) + Align256(m_dataSize);
++	hdr.programs_off = sizeof(DkshHeader);
++	hdr.num_programs = 1;
++
++	out.clear();
++	out.reserve(hdr.control_sz + hdr.code_sz);
++	VecWrite(out, &hdr, sizeof(hdr));
++	VecWrite(out, &m_dkph, sizeof(m_dkph));
++	VecAlign256(out);
++
++	if (m_stage != pipeline_stage_compute)
++	{
++		static const char s_padding[s_shaderStartOffset] = "lol nvidia why did you make us waste space here";
++		VecWrite(out, s_padding, sizeof(s_padding));
++		VecWrite(out, &m_nvsh, sizeof(m_nvsh));
++	}
++
++	VecWrite(out, m_code, m_codeSize);
++	VecAlign256(out);
++
++	if (m_dataSize)
++	{
++		VecWrite(out, m_data, m_dataSize);
++		VecAlign256(out);
+ 	}
+ }
+ 
+--- a/source/compiler_iface.h	2020-12-16 21:37:13
++++ b/source/compiler_iface.h	2026-11-18 13:32:06
+@@ -3,6 +3,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <vector>
+ 
+ #include "tgsi/tgsi_text.h"
+ #include "tgsi/tgsi_dump.h"
+@@ -32,6 +33,7 @@
+ 
+ 	void RetrieveAndPadCode();
+ 	void GenerateHeaders();
++	bool CompileGlslUnguarded(const char* glsl);
+ 
+ public:
+ 	DekoCompiler(pipeline_stage stage, int optLevel = 3);
+@@ -39,6 +41,11 @@
+ 
+ 	bool CompileGlsl(const char* glsl);
+ 	void OutputDksh(const char* dkshFile);
++	void WriteDksh(std::vector<uint8_t>& out) const; // SwitchWakerHD patch 2: OutputDksh's bytes, in memory
++
++	// SwitchWakerHD patch 5: true keeps Mesa's built-in functions and type tables between compilers
++	// (built once, on the first compile) instead of releasing them in every destructor
++	static void SetFrontendResident(bool resident);
+ 	void OutputRawCode(const char* rawFile);
+ 	void OutputTgsi(const char* tgsiFile);
+ };
+--- a/source/glsl_frontend.cpp	2020-12-16 21:37:13
++++ b/source/glsl_frontend.cpp	2026-11-18 13:32:06
+@@ -27,6 +27,7 @@
+ }
+ 
+ #include "glsl_frontend.h"
++#include "uam_log.h"
+ 
+ class dead_variable_visitor : public ir_hierarchical_visitor {
+ public:
+@@ -143,7 +144,7 @@
+ 		return prog;
+ 	}
+ 	default:
+-		printf("bad target in new_program\n");
++		uam_logf("bad target in new_program\n");
+ 		return NULL;
+ 	}
+ }
+@@ -403,9 +404,9 @@
+ 	_mesa_glsl_compile_shader(&gl_ctx, shader, false, false, true);
+ 	if (shader->CompileStatus != COMPILE_SUCCESS)
+ 	{
+-		fprintf(stderr, "Shader failed to compile.\n");
++		uam_logf("Shader failed to compile.\n");
+ 		if (shader->InfoLog && shader->InfoLog[0])
+-			fprintf(stderr, "%s\n", shader->InfoLog);
++			uam_logf("%s\n", shader->InfoLog);
+ 		goto _fail;
+ 	}
+ 	_mesa_clear_shader_program_data(&gl_ctx, prg);
+@@ -414,9 +415,9 @@
+ 	link_shaders(&gl_ctx, prg);
+ 	if (prg->data->LinkStatus != LINKING_SUCCESS)
+ 	{
+-		fprintf(stderr, "Shader failed to link.\n");
++		uam_logf("Shader failed to link.\n");
+ 		if (prg->data->InfoLog && prg->data->InfoLog[0])
+-			fprintf(stderr, "%s\n", prg->data->InfoLog);
++			uam_logf("%s\n", prg->data->InfoLog);
+ 		goto _fail;
+ 	}
+ 	else
+@@ -437,18 +438,18 @@
+ 		// Do the TGSI conversion
+ 		if (!st_link_shader(&gl_ctx, prg))
+ 		{
+-			fprintf(stderr, "st_link_shader failed\n");
++			uam_logf("st_link_shader failed\n");
+ 			goto _fail;
+ 		}
+ 
+ 		// Force OriginUpperLeft
+ 		if (linked_shader->Program->OriginUpperLeft)
+-			fprintf(stderr, "warning: origin_upper_left has no effect\n");
++			uam_logf("warning: origin_upper_left has no effect\n");
+ 		linked_shader->Program->OriginUpperLeft = GL_TRUE;
+ 
+ 		// Check for PixelCenterInteger (unsupported)
+ 		if (linked_shader->Program->PixelCenterInteger == GL_TRUE) {
+-			fprintf(stderr, "error: pixel_center_integer is not supported\n");
++			uam_logf("error: pixel_center_integer is not supported\n");
+ 			goto _fail;
+ 		}
+ 
+@@ -476,13 +477,13 @@
+ 				rc = tgsi_translate_compute(&gl_ctx, linked_shader->Program);
+ 				break;
+ 			default:
+-				fprintf(stderr, "Unsupported stage\n");
++				uam_logf("Unsupported stage\n");
+ 				goto _fail;
+ 		}
+ 
+ 		if (!rc)
+ 		{
+-			fprintf(stderr, "Translation failed\n");
++			uam_logf("Translation failed\n");
+ 			goto _fail;
+ 		}
+ 
+@@ -501,7 +502,7 @@
+ 			if (location != last_location)
+ 			{
+ 				last_location = location;
+-				fprintf(stderr, "error: uniform '%s' in driver constbuf (c[0x1][0x%03x]) not supported\n",
++				uam_logf("error: uniform '%s' in driver constbuf (c[0x1][0x%03x]) not supported\n",
+ 					p->Name,
+ 					// "(type=%d dim=%ux%u size=%u)"
+ 					//storage->type->base_type,
+--- a/source/mini-os.c	2020-12-16 21:37:13
++++ b/source/mini-os.c	2026-11-18 13:32:06
+@@ -1,10 +1,51 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include "util/os_misc.h"
++#include "uam_log.h"
+ 
++// SwitchWakerHD patches 3 and 4: the log callback and the fatal-error jump (see uam_log.h)
++static uam_log_fn s_log_fn;
++static void* s_log_user;
++jmp_buf* uam_fatal_jmp;
++
++void uam_set_log_callback(uam_log_fn fn, void* user)
++{
++	s_log_fn = fn;
++	s_log_user = user;
++}
++
++void uam_vlogf(const char* fmt, va_list ap)
++{
++	char buf[4096];
++	vsnprintf(buf, sizeof(buf), fmt, ap);
++	if (s_log_fn)
++		s_log_fn(buf, s_log_user);
++	else
++		fputs(buf, stderr);
++}
++
++void uam_logf(const char* fmt, ...)
++{
++	va_list ap;
++	va_start(ap, fmt);
++	uam_vlogf(fmt, ap);
++	va_end(ap);
++}
++
++void uam_fatal(const char* fmt, ...)
++{
++	va_list ap;
++	va_start(ap, fmt);
++	uam_vlogf(fmt, ap);
++	va_end(ap);
++	if (uam_fatal_jmp)
++		longjmp(*uam_fatal_jmp, 1);
++	abort();
++}
++
+ void os_log_message(const char *message)
+ {
+-	fputs(message, stderr);
++	uam_logf("%s", message);
+ }
+ 
+ const char* os_get_option(const char *name)
+--- a/source/uam_log.h	1970-01-01 08:00:00
++++ b/source/uam_log.h	2026-11-18 13:32:06
+@@ -0,0 +1,33 @@
++#pragma once
++// SwitchWakerHD patches 3 and 4 (see PATCHES.md): uam's diagnostics go through one settable callback
++// instead of stderr, and fatal errors reachable from DekoCompiler::CompileGlsl fail the compile
++// (longjmp back to it) instead of calling exit() or abort().
++#include <stdarg.h>
++#include <setjmp.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// receives whole messages (usually newline terminated); NULL restores the default (stderr)
++typedef void (*uam_log_fn)(const char* msg, void* user);
++void uam_set_log_callback(uam_log_fn fn, void* user);
++
++void uam_logf(const char* fmt, ...)
++#if defined(__GNUC__)
++	__attribute__((format(printf, 1, 2)))
++#endif
++	;
++void uam_vlogf(const char* fmt, va_list ap);
++
++// set by CompileGlsl while it runs (NULL otherwise); uam_fatal() logs and jumps there, or aborts
++// when nothing is armed (uam used outside CompileGlsl)
++extern jmp_buf* uam_fatal_jmp;
++#if defined(__GNUC__)
++__attribute__((noreturn, format(printf, 1, 2)))
++#endif
++void uam_fatal(const char* fmt, ...);
++
++#ifdef __cplusplus
++}
++#endif
+--- a/tools/generate.sh	1970-01-01 08:00:00
++++ b/tools/generate.sh	2026-11-18 13:32:06
+@@ -0,0 +1,14 @@
++#!/bin/bash
++# regenerates uam's bison/flex/mako outputs into generated/ (run from runtime/third_party/uam)
++set -e
++G=generated
++mkdir -p $G/glsl/glcpp
++bison -o $G/glsl/glsl_parser.cpp -p _mesa_glsl_ --defines=$G/glsl/glsl_parser.h mesa-imported/glsl/glsl_parser.yy
++flex -o $G/glsl/glsl_lexer.cpp mesa-imported/glsl/glsl_lexer.ll
++for m in enum constant strings; do
++  case $m in enum) o=ir_expression_operation.h;; constant) o=ir_expression_operation_constant.h;; strings) o=ir_expression_operation_strings.h;; esac
++  python3 mesa-imported/glsl/ir_expression_operation.py $m > $G/glsl/$o
++done
++bison -o $G/glsl/glcpp/glcpp-parse.c -p glcpp_parser_ --defines=$G/glsl/glcpp/glcpp-parse.h mesa-imported/glsl/glcpp/glcpp-parse.y
++flex -o $G/glsl/glcpp/glcpp-lex.c mesa-imported/glsl/glcpp/glcpp-lex.l
++bison --version | head -1; flex --version
+--- a/uam_api.cpp	1970-01-01 08:00:00
++++ b/uam_api.cpp	2026-11-18 13:32:06
+@@ -0,0 +1,54 @@
++// uam_api.h on top of uam's DekoCompiler (one thread only, see the header)
++#include "uam_api.h"
++
++#include "compiler_iface.h"
++#include "uam_log.h"
++
++namespace uam {
++namespace {
++
++void append_log(const char* msg, void* user) {
++    static_cast<std::string*>(user)->append(msg);
++}
++
++pipeline_stage to_pipeline_stage(Stage s) {
++    switch (s) {
++        case Stage::Vertex: return pipeline_stage_vertex;
++        case Stage::TessCtrl: return pipeline_stage_tess_ctrl;
++        case Stage::TessEval: return pipeline_stage_tess_eval;
++        case Stage::Geometry: return pipeline_stage_geometry;
++        case Stage::Fragment: return pipeline_stage_fragment;
++        case Stage::Compute: return pipeline_stage_compute;
++    }
++    return pipeline_stage_fragment;
++}
++
++bool g_resident = false;
++
++}  // namespace
++
++void init(bool resident_frontend) {
++    glsl_frontend_init();
++    g_resident = resident_frontend;
++    DekoCompiler::SetFrontendResident(resident_frontend);
++}
++
++void shutdown() {
++    if (g_resident) glsl_frontend_exit();
++    g_resident = false;
++    DekoCompiler::SetFrontendResident(false);
++}
++
++Result compile(Stage stage, const char* glsl) {
++    Result r;
++    uam_set_log_callback(append_log, &r.log);
++    {
++        DekoCompiler c(to_pipeline_stage(stage), 3);
++        r.ok = glsl && c.CompileGlsl(glsl);
++        if (r.ok) c.WriteDksh(r.dksh);
++    }
++    uam_set_log_callback(nullptr, nullptr);
++    return r;
++}
++
++}  // namespace uam
+--- a/uam_api.h	1970-01-01 08:00:00
++++ b/uam_api.h	2026-11-18 13:32:06
+@@ -0,0 +1,34 @@
++#pragma once
++// The renderer's view of uam (devkitPro's deko3d shader compiler, vendored here with the patches in
++// PATCHES.md): GLSL source in, DKSH bytes out (the same bytes the uam command line tool writes).
++//
++// NOT thread-safe and NOT reentrant: Mesa's GLSL frontend inside uam keeps one static gl_context and
++// global tables, so init() and every compile() must run on ONE thread (the renderer's compile worker).
++// That thread needs a large stack (Mesa's parser and nv50_ir recurse deeply: 8 MB on the Switch).
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace uam {
++
++enum class Stage { Vertex, TessCtrl, TessEval, Geometry, Fragment, Compute };
++
++struct Result {
++    bool ok = false;
++    std::vector<uint8_t> dksh;  // a whole .dksh file (header, program header, code, constants); empty on failure
++    std::string log;            // everything uam reported for this shader (errors, warnings); may be set when ok
++};
++
++// once, before the first compile(). resident_frontend keeps Mesa's built-in GLSL function library and
++// type tables alive between compiles (built on the first compile, a few MB); false rebuilds and frees
++// them around every compile, as the uam tool does.
++void init(bool resident_frontend = true);
++// frees what init() and the compiles kept; compile() works again after another init()
++void shutdown();
++
++// compiles one stage of a separable program (uam has no linking; every binding must be explicit).
++// A compile error, and any fatal error inside Mesa or nv50_ir, returns ok = false with the reason in
++// log; it never exits the process.
++Result compile(Stage stage, const char* glsl);
++
++}  // namespace uam

@@ -6,6 +6,8 @@ dist/
 # maintained as a submodule with a patch branch
 /engine/third_party/*
 !/engine/third_party/libc-switch.patch
+!/engine/third_party/uam-switch.patch
+!/engine/third_party/uam-generated/
 
 # 用户自备的日文 HD、汉化源程序和构建目录，只在本地保留
 /game/
