@@ -6385,22 +6385,18 @@ impl GfxState {
             let Some(node) = self.nodes.get(&id) else {
                 continue;
             };
-            if node.layer.is_group() {
-                if !is_root && !node.layer.visible {
-                    continue;
-                }
-                out.insert(id.clone());
+            let keep = if node.layer.is_group() {
+                is_root || node.layer.visible
             } else {
-                if node.layer.visible && node.layer.alpha > 0 {
-                    out.insert(id.clone());
+                node.layer.visible && node.layer.alpha > 0
+            };
+            if !node.children.is_empty() {
+                for child in self.sorted_children(Some(&id), cache).iter() {
+                    stack.push((child.clone(), false));
                 }
             }
-
-            if node.children.is_empty() {
-                continue;
-            }
-            for child in self.sorted_children(Some(&id), cache).iter() {
-                stack.push((child.clone(), false));
+            if keep {
+                out.insert(id);
             }
         }
         out

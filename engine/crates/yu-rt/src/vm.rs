@@ -2940,7 +2940,9 @@ impl Vm {
     fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         let script_id = st.script_id;
         let pc = st.pc;
-        let entry = self.op_at(script_id, pc)?;
+        let Some(entry) = self.op_at_fast(script_id, pc) else {
+            return self.step_one(st, task);
+        };
         st.pc = pc.wrapping_add(1);
         match self.run_op(st, script_id, pc, entry)? {
             Some(outcome) => {
@@ -3014,6 +3016,12 @@ impl Vm {
         let out = self.dispatch(st, task, &owned);
         self.restore_cmd(site.0, site.1, owned);
         out
+    }
+
+    #[inline]
+    fn op_at_fast(&self, script_id: u32, pc: u32) -> Option<Op> {
+        let table = self.compiled.get(script_id as usize)?.as_ref()?;
+        table.ops.get(pc as usize).copied()
     }
 
     fn op_at(&mut self, script_id: u32, pc: u32) -> Result<Op, Diag> {
