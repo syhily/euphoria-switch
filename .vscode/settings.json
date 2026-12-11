@@ -6,6 +6,7 @@
         "codegen",
         "deko",
         "devkitpro",
+        "DKSH",
         "flate",
         "libc",
         "libnx",

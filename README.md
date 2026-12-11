@@ -1,9 +1,9 @@
 # Euphoria Switch
 
 A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
-`NotFaceGUI/yuris-kernel` (commit `8b48cf1144b8d53d337f6a33f6401619007c1a8e`).
+`NotFaceGUI/yuris-kernel` (commit `配串）和 name_translation（名牌串）`).
 
-The engine runs on Rust with wgpu 31 and a first-party deko3d backend for the Switch GPU; the
+The forked engine runs on Rust with wgpu 31 and a first-party deko3d backend for the Switch GPU; the
 public `wgpu::Instance::from_hal` interop registers it, so no vendored wgpu is needed. Shaders are
 precompiled to DKSH at build time, and the repository carries no vendored libc or uam sources —
 both are fetched from upstream and patched during the build.
@@ -60,7 +60,10 @@ copied to `sdmc:/switch/euphoria/game/`.
 Editable JSONL sources live in `switch/assets/translate/`; the build packs them into the NSP.
 Terminology and style guidance are in `switch/assets/translate/docs/`.
 
-Translation data uses schema `yuris-translate-2`: character rows carry `match` / `name` source strings and `match_translation` / `name_translation`. Per-game name and marker conventions live in `metadata.json` under `text_pipeline`. Run `python3 switch/tools/translate/validate_translate.py` for the profile-aware checks, or `python3 switch/tools/translate/qa.py` for the full review report.
+Translation data uses schema `yuris-translate-2`: character rows carry `match` / `name` source strings and `match_translation` / `name_translation`.
+Per-game name and marker conventions live in `metadata.json` under `text_pipeline`.
+Run `python3 switch/tools/translate/validate_translate.py` for the profile-aware checks,
+or `python3 switch/tools/translate/qa.py` for the full review report.
 
 ## License
 
