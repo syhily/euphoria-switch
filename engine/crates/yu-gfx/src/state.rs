@@ -758,7 +758,7 @@ impl GfxState {
         if config.image_probe_order.is_empty() {
             return Err(error::fatal(
                 error::code::CONFIG_PROBE_ORDER_MISSING,
-                "工程 yscfg 的 image_ext_order 为空,且宿主未显式注入探测序;按 A5 拒绝启动(禁止内置兜底表)",
+                "the project's yscfg image_ext_order is empty and the host did not inject a probe order; refusing to start per A5 (no built-in fallback table)",
             )
             .at_table("yscfg"));
         }
@@ -1064,7 +1064,7 @@ impl GfxState {
             error::verbose(
                 error::code::TEXTURE_MISSING,
                 format!(
-                    "LOAD[ID] 图层 `{}` 装图 {}x{}(created={created})",
+                    "LOAD[ID] layer `{}` image {}x{} (created={created})",
                     id.display(),
                     size.width,
                     size.height
@@ -1783,7 +1783,7 @@ impl GfxState {
                     yu_log::Severity::Verbose,
                     "CGACT",
                     format!(
-                        "跳过不可物化复制 #{}: `{}` ← `{}`;目标保留原像素",
+                        "skipped non-materializable copy #{}: `{}` ← `{}`; target keeps its pixels",
                         c.id.0,
                         c.dest.display(),
                         source
@@ -1897,7 +1897,7 @@ impl GfxState {
                 read_groups.insert(id.clone());
             }
         }
-        // 窗口图层集:主窗口缺省用 `main_layer_set`(与屏幕 pass 一致);
+        // 窗口图层集:主窗口缺省用 `main_layer_set`(与the screen pass 一致);
         // 子窗口可见时其图层集也参与合成。
         let mut window_roots: Vec<LayerId> = Vec::new();
         if self.windows.get(&0).is_none_or(|w| w.visible) {
@@ -2142,12 +2142,12 @@ impl GfxState {
 
         // 2. 组离屏 pass(后序;子组先于父组;显式栈,深树不爆栈)。
         let mut emitted_groups = rustc_hash::FxHashSet::default();
-        // 生产层集合本帧不变:算一次给全部组 pass 与屏幕 pass 共用。
+        // 生产层集合本帧不变:算一次给全部组 pass 与the screen pass 共用。
         let produced = self.surface_producers();
         // 帧投影遍历缓存(排序子表/组可见性/过渡基图):本帧内图层树不变。
         self.build_group_passes(&mut passes, &mut emitted_groups, &produced, &mut probe);
 
-        // 3. 屏幕 pass(最后)。
+        // 3. the screen pass(最后)。
         //
         // 手册 window/window.html:NO=0 是主窗口,CGID 指定其显示的图层组;
         // 1..3 是子窗口。gfx 只把**主窗口图层组**合成到屏幕;其余根组仍产出
@@ -2185,7 +2185,7 @@ impl GfxState {
                 );
             }
         }
-        // 字幕画在所有层之上:追加在屏幕 pass 末尾(后端按 ops 序绘制)。
+        // 字幕画在所有层之上:追加在the screen pass 末尾(后端按 ops 序绘制)。
         // 不进 `capture_screen_snapshot`:COPY2/存档缩略图是游戏自身画面,
         // 不含外挂字幕。
         let subtitle_layer = self.subtitle_overlay.as_ref().map(Self::subtitle_layer_arc);
@@ -2244,7 +2244,7 @@ impl GfxState {
                 *cache = Some((self.windows_rev, view));
             }
             f.windows
-                .clone_from(&cache.as_ref().expect("窗口投影缓存已在上方按代次填充").1);
+                .clone_from(&cache.as_ref().expect("the window projection cache was already filled per generation above").1);
         }
         // 图层状态表也剪掉「不参与绘制且无人引用」的空叶子层。
         //
@@ -2332,7 +2332,7 @@ impl GfxState {
                 *cache = Some((self.diags_rev, view));
             }
             f.diagnostics
-                .clone_from(&cache.as_ref().expect("诊断投影缓存已在上方按代次填充").1);
+                .clone_from(&cache.as_ref().expect("the diagnostic projection cache was already filled per generation above").1);
         }
         // 方案 E 诊断:文本层在**本帧**携带多少条图像字形。用于区分
         // “被清掉/没进列表”和“进了列表但合成未画”。
@@ -2348,7 +2348,7 @@ impl GfxState {
                     yu_log::Severity::Verbose,
                     "CGACT",
                     format!(
-                        "文本层 {} 携带 {} 条图像字形(共 {} 条)",
+                        "text layer {} carries {} image glyphs (of {} total)",
                         id.display(),
                         images,
                         texts.draws.len()
@@ -2535,7 +2535,7 @@ impl GfxState {
     /// 命令时刻的主窗口屏幕快照(`COPY2 ID=:/W0/` 用)。
     ///
     /// 与 [`GfxState::frame`] 的最终帧同构:组离屏 pass(命令时刻状态)+
-    /// 屏幕 pass;图层表也取命令时刻(含随后被 `CGEND` 删除的层)。后端
+    /// the screen pass;图层表也取命令时刻(含随后被 `CGEND` 删除的层)。后端
     /// 用它在复制命令处重放「当时的画面」,同帧两次截屏因此可以不同
     /// (ERIS 的旧屏 → 隐藏后画面交叉叠化)。
     ///
@@ -2675,7 +2675,7 @@ impl GfxState {
         text_layout: Option<&crate::text::TextLayoutFrame>,
     ) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        // 组/屏幕 pass(纹理 pass 由 copy/image 日志直接表达,见下)。
+        // 组/the screen pass(纹理 pass 由 copy/image 日志直接表达,见下)。
         let pass_count = passes
             .iter()
             .filter(|pass| !matches!(pass.target, PassTarget::Texture(_)))
@@ -2755,7 +2755,7 @@ impl GfxState {
             "YMVINFO" => self.query_ymvinfo(args),
             other => Err(error::unimplemented(
                 error::code::INFO_UNSUPPORTED,
-                format!("未知 INFO 命令 `{other}`"),
+                format!("unknown INFO command `{other}`"),
             )),
         }
     }
@@ -2795,7 +2795,7 @@ impl GfxState {
                 None => {
                     return Err(error::unimplemented(
                         error::code::ARG_MISSING,
-                        format!("YMVINFO 槽 {} 不在 ysc 参数表内", r.slot),
+                        format!("YMVINFO slot {} is not in the ysc argument table", r.slot),
                     ));
                 }
             }
@@ -2809,13 +2809,13 @@ impl GfxState {
         let Some(flag) = flag else {
             return Err(error::unimplemented(
                 error::code::INFO_MULTI,
-                "YMVINFO 未给出查询字段",
+                "YMVINFO given no query field",
             ));
         };
         let Some(id) = id else {
             return Err(error::recoverable(
                 error::code::ARG_MISSING,
-                "YMVINFO 缺 ID",
+                "YMVINFO missing ID",
             ));
         };
         // 官方:层查不到 → 写 0;层存在但没挂影片 → 也写 0。
@@ -2890,7 +2890,7 @@ impl GfxState {
                 None => {
                     return Err(error::unimplemented(
                         error::code::ARG_MISSING,
-                        format!("CGINFO 槽 {} 不在 ysc 参数表内", r.slot),
+                        format!("CGINFO slot {} is not in the ysc argument table", r.slot),
                     ));
                 }
             }
@@ -2906,11 +2906,11 @@ impl GfxState {
         else {
             return Err(error::unimplemented(
                 error::code::INFO_MULTI,
-                "CGINFO 未给出查询字段",
+                "CGINFO given no query field",
             ));
         };
         let Some(id) = id else {
-            return Err(error::recoverable(error::code::ARG_MISSING, "CGINFO 缺 ID"));
+            return Err(error::recoverable(error::code::ARG_MISSING, "CGINFO missing ID"));
         };
         let parsed = path::normalize(&id, idno, id.ends_with(b"/"));
         if flag == "EXIST" {
@@ -2942,7 +2942,7 @@ impl GfxState {
             }
             return Err(error::unimplemented(
                 error::code::INFO_MISSING,
-                format!("CGINFO[{}] 目标 `{}` 不存在", flag, parsed.path.display()),
+                format!("CGINFO[{}] target `{}` does not exist", flag, parsed.path.display()),
             ));
         };
         let layer = &node.layer;
@@ -3024,7 +3024,7 @@ impl GfxState {
                 let sampler = sampler.ok_or_else(|| {
                     error::unimplemented(
                         error::code::INFO_UNSUPPORTED,
-                        format!("CGINFO[{flag}] 需要纹理采样器(宿主未注入)"),
+                        format!("CGINFO[{flag}] needs a texture sampler (not injected by the host)"),
                     )
                 })?;
                 // COLOR 是显式坐标查询:缺省 (0,0),不继承鼠标位置
@@ -3043,7 +3043,7 @@ impl GfxState {
                 // TEX/LINT 等无手册语义或未取证。
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
-                    format!("CGINFO[{other}] 需要像素/未分类语义,未取证"),
+                    format!("CGINFO[{other}] needs pixel/unclassified semantics; not evidenced"),
                 ));
             }
         })
@@ -3071,7 +3071,7 @@ impl GfxState {
         if matches!(layer.kind, LayerKind::Group { .. }) {
             return Err(error::unimplemented(
                 error::code::INFO_UNSUPPORTED,
-                "CGINFO[ONMOUSE*] 查询图层组:组无单一表面,未取证",
+                "CGINFO[ONMOUSE*] queries a layer group; groups have no single surface; not evidenced",
             ));
         }
         // `COPY/COPY2` 快照层没有独立像素面可采样;若快照源是资产
@@ -3110,7 +3110,7 @@ impl GfxState {
                     if self.snapshot_files.contains_key(&id) {
                         return Err(error::unimplemented(
                             error::code::INFO_ASSET_SIZE,
-                            "CGINFO[ONMOUSE*/COLOR] COPY 目标快照的源资产尺寸未注入",
+                            "CGINFO[ONMOUSE*/COLOR] source asset size of the COPY target snapshot was not injected",
                         ));
                     }
                     None
@@ -3136,7 +3136,7 @@ impl GfxState {
             if matches!(texture, TextureRef::Asset(_)) {
                 return Err(error::unimplemented(
                     error::code::INFO_ASSET_SIZE,
-                    "CGINFO[ONMOUSE*/COLOR] 图层尺寸未知(资产头未注入)",
+                    "CGINFO[ONMOUSE*/COLOR] layer size unknown (asset header not injected)",
                 ));
             }
             return Ok(Value::Int(-1));
@@ -3335,7 +3335,7 @@ impl GfxState {
                         Err(error::unimplemented(
                             error::code::INFO_ASSET_SIZE,
                             format!(
-                                "COPY 目标快照的源资产尺寸尚未注入: {}",
+                                "source asset size of the COPY target snapshot not yet injected: {}",
                                 String::from_utf8_lossy(file)
                             ),
                         ))
@@ -3365,7 +3365,7 @@ impl GfxState {
                 None => Err(error::unimplemented(
                     error::code::INFO_ASSET_SIZE,
                     format!(
-                        "资源图尺寸尚未由资产元数据提供者注入(TODO DIV-GFX-024):{}",
+                        "resource-map size not yet injected by the asset metadata provider (TODO DIV-GFX-024): {}",
                         String::from_utf8_lossy(key)
                     ),
                 )),
@@ -3386,7 +3386,7 @@ impl GfxState {
                 None => Err(error::unimplemented(
                     error::code::INFO_ASSET_SIZE,
                     format!(
-                        "影片元数据尚未注入(资产缺失或非 YSMV):{}",
+                        "movie metadata not yet injected (asset missing or not YSMV): {}",
                         display_key(asset)
                     ),
                 )),
@@ -3395,13 +3395,13 @@ impl GfxState {
                 let Some(n) = self.nodes.get(id) else {
                     return Err(error::unimplemented(
                         error::code::INFO_MISSING,
-                        format!("离屏组 `{}` 不存在", id.display()),
+                        format!("offscreen group `{}` does not exist", id.display()),
                     ));
                 };
                 let Some(s) = n.layer.group_size() else {
                     return Err(error::unimplemented(
                         error::code::INFO_UNSUPPORTED,
-                        "离屏组尺寸未指定",
+                        "offscreen group size unspecified",
                     ));
                 };
                 Ok(i64::from(if width { s.width } else { s.height }))
@@ -3428,7 +3428,7 @@ impl GfxState {
                 None => {
                     return Err(error::unimplemented(
                         error::code::ARG_MISSING,
-                        format!("FONTINFO 槽 {} 不在 ysc 参数表内", r.slot),
+                        format!("FONTINFO slot {} is not in the ysc argument table", r.slot),
                     ));
                 }
             }
@@ -3436,7 +3436,7 @@ impl GfxState {
         let Some((flag, _)) = single_flag(&flags, "FONTINFO")? else {
             return Err(error::unimplemented(
                 error::code::INFO_MULTI,
-                "FONTINFO 未给出查询字段",
+                "FONTINFO given no query field",
             ));
         };
         Ok(match flag {
@@ -3491,7 +3491,7 @@ impl GfxState {
                             None => {
                                 return Err(error::unimplemented(
                                     error::code::INFO_UNSUPPORTED,
-                                    "FONTINFO[NAME] 当前未设置字体名;系统默认名未取证",
+                                    "FONTINFO[NAME] no font name set; the system default name is not evidenced",
                                 ));
                             }
                         },
@@ -3515,7 +3515,7 @@ impl GfxState {
                 // GRADATION/ROTATION/PITCH 已在上方分支按官方值写回。
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
-                    format!("FONTINFO[{other}] 未取证语义"),
+                    format!("FONTINFO[{other}] semantics not evidenced"),
                 ));
             }
         })
@@ -3540,7 +3540,7 @@ impl GfxState {
                 None => {
                     return Err(error::unimplemented(
                         error::code::ARG_MISSING,
-                        format!("WINDOWINFO 槽 {} 不在 ysc 参数表内", r.slot),
+                        format!("WINDOWINFO slot {} is not in the ysc argument table", r.slot),
                     ));
                 }
             }
@@ -3548,7 +3548,7 @@ impl GfxState {
         let Some((flag, _)) = single_flag(&flags, "WINDOWINFO")? else {
             return Err(error::unimplemented(
                 error::code::INFO_MULTI,
-                "WINDOWINFO 未给出查询字段",
+                "WINDOWINFO given no query field",
             ));
         };
         // 缺 NO = 主窗口 0(引擎窗口表零初始化)。
@@ -3556,7 +3556,7 @@ impl GfxState {
         if !(0..=3).contains(&no) {
             return Err(error::unimplemented(
                 error::code::INFO_UNSUPPORTED,
-                format!("WINDOWINFO[NO={no}] 超出手册 0..3"),
+                format!("WINDOWINFO[NO={no}] outside the manual's 0..3"),
             ));
         }
         let window = self.windows.get(&(no as u8));
@@ -3566,7 +3566,7 @@ impl GfxState {
         let Some(window) = window else {
             return Err(error::unimplemented(
                 error::code::INFO_MISSING,
-                format!("WINDOWINFO[NO={no}] 窗口不存在"),
+                format!("WINDOWINFO[NO={no}] window does not exist"),
             ));
         };
         Ok(match flag {
@@ -3622,7 +3622,7 @@ impl GfxState {
             other => {
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
-                    format!("WINDOWINFO[{other}] 未取证语义(宿主窗口状态外)"),
+                    format!("WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"),
                 ));
             }
         })
@@ -3664,7 +3664,7 @@ impl GfxState {
                             "MENU",
                             error::unimplemented(
                                 error::code::PARAM_NONVISUAL,
-                                format!("MENU 参数 `{other}` 未分类"),
+                                format!("MENU argument `{other}` is unclassified"),
                             ),
                         ),
                     }
@@ -3672,7 +3672,7 @@ impl GfxState {
                 let Some(id) = id else {
                     self.push_diag(
                         "MENU",
-                        error::recoverable(error::code::ARG_MISSING, "MENU 缺 ID"),
+                        error::recoverable(error::code::ARG_MISSING, "MENU missing ID"),
                     );
                     return;
                 };
@@ -3714,7 +3714,7 @@ impl GfxState {
                 other,
                 error::unimplemented(
                     error::code::COMMAND_UNIMPLEMENTED,
-                    "菜单域命令未接线(MENU/MENUEND 之外的 MENU* 尚无宿主状态机)",
+                    "menu domain commands are not wired (MENU* beyond MENU/MENUEND has no host state machine yet)",
                 ),
             ),
         }
@@ -3737,7 +3737,7 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!("命令 `{other}` 不在工程 ysc 表中,无法解析参数名"),
+                            format!("command `{other}` is not in the project's ysc table; argument names cannot be resolved"),
                         ),
                     );
                     return;
@@ -3746,7 +3746,7 @@ impl GfxState {
                     other,
                     error::unimplemented(
                         error::code::COMMAND_UNIMPLEMENTED,
-                        "图形域命令未接线(首屏未使用)",
+                        "graphics domain command not wired (unused by the first screen)",
                     ),
                 );
             }
@@ -3767,14 +3767,14 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!("窗口域命令 `{other}` 不在工程 ysc 表中"),
+                            format!("window domain command `{other}` is not in the project's ysc table"),
                         ),
                     );
                     return;
                 }
                 self.push_diag(
                     other,
-                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "窗口域命令未接线"),
+                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "window domain command not wired"),
                 );
             }
         }
@@ -3802,14 +3802,14 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!("影片域命令 `{other}` 不在工程 ysc 表中"),
+                            format!("movie domain command `{other}` is not in the project's ysc table"),
                         ),
                     );
                     return;
                 }
                 self.push_diag(
                     other,
-                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "影片域命令未接线"),
+                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "movie domain command not wired"),
                 );
             }
         }
@@ -3848,7 +3848,7 @@ impl GfxState {
                 command,
                 error::recoverable(
                     error::code::ARG_MISSING,
-                    format!("{command} 缺 ID(无法定位图层)"),
+                    format!("{command} missing ID (cannot locate the layer)"),
                 ),
             );
             return None;
@@ -3920,7 +3920,7 @@ impl GfxState {
                 "YMV",
                 error::recoverable(
                     error::code::LAYER_MISSING,
-                    format!("YMV 目标图层 `{}` 不存在", path.display()),
+                    format!("YMV target layer `{}` does not exist", path.display()),
                 ),
             );
             return;
@@ -3935,7 +3935,7 @@ impl GfxState {
                     error::recoverable(
                         error::code::TEXTURE_MISSING,
                         format!(
-                            "YMV 影片 `{}` 元数据未注入(资产缺失或非 YSMV)",
+                            "YMV movie `{}` metadata not injected (asset missing or not YSMV)",
                             LayerId::new(asset.clone()).display()
                         ),
                     ),
@@ -4007,7 +4007,7 @@ impl GfxState {
                 "YMVEND",
                 error::recoverable(
                     error::code::LAYER_MISSING,
-                    format!("YMVEND 目标图层 `{}` 不存在", path.display()),
+                    format!("YMVEND target layer `{}` does not exist", path.display()),
                 ),
             );
             return;
@@ -4134,13 +4134,13 @@ impl GfxState {
                 "WINDOW",
                 error::recoverable(
                     error::code::WINDOW_UNSUPPORTED,
-                    format!("WINDOW[NO={no}] 超出手册 0..3"),
+                    format!("WINDOW[NO={no}] outside the manual's 0..3"),
                 ),
             );
             return;
         }
         if !unknown.is_empty() {
-            let detail = format!("窗口参数未分类: {}", unknown.join(","));
+            let detail = format!("unclassified window argument: {}", unknown.join(","));
             self.push_diag(
                 "WINDOW",
                 error::unimplemented(error::code::WINDOW_UNSUPPORTED, detail),
@@ -4153,7 +4153,7 @@ impl GfxState {
                 Err(_) => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("WINDOW[A={v}] 超出 s16 存储范围"),
+                        format!("WINDOW[A={v}] exceeds the s16 storage range"),
                     ));
                     None
                 }
@@ -4169,7 +4169,7 @@ impl GfxState {
                 _ => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("WINDOW[SX={w} SY={h}] 超出 u32 范围"),
+                        format!("WINDOW[SX={w} SY={h}] exceeds u32"),
                     ));
                     None
                 }
@@ -4177,7 +4177,7 @@ impl GfxState {
             (Some(_), None) | (None, Some(_)) => {
                 pending = Some(error::unimplemented(
                     error::code::WINDOW_UNSUPPORTED,
-                    "WINDOW 只给 SX/SY 之一:窗口尺寸部分更新未取证",
+                    "WINDOW given only one of SX/SY: partial window size updates are not evidenced",
                 ));
                 None
             }
@@ -4193,7 +4193,7 @@ impl GfxState {
                 _ => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("WINDOW[WSX={w} WSY={h}] 超出 u32 范围"),
+                        format!("WINDOW[WSX={w} WSY={h}] exceeds u32"),
                     ));
                     None
                 }
@@ -4201,7 +4201,7 @@ impl GfxState {
             (Some(_), None) | (None, Some(_)) => {
                 pending = Some(error::unimplemented(
                     error::code::WINDOW_UNSUPPORTED,
-                    "WINDOW 只给 WSX/WSY 之一:窗口整体尺寸部分更新未取证",
+                    "WINDOW given only one of WSX/WSY: partial whole-window size updates are not evidenced",
                 ));
                 None
             }
@@ -4279,7 +4279,7 @@ impl GfxState {
                 "WINDOWEND",
                 error::recoverable(
                     error::code::WINDOW_UNSUPPORTED,
-                    "WINDOWEND 不能删除主窗口(手册 window/windowend.html)",
+                    "WINDOWEND cannot delete the main window (manual window/windowend.html)",
                 ),
             );
             return;
@@ -4289,7 +4289,7 @@ impl GfxState {
                 "WINDOWEND",
                 error::recoverable(
                     error::code::WINDOW_UNSUPPORTED,
-                    format!("WINDOWEND[NO={no}] 超出手册 1..3"),
+                    format!("WINDOWEND[NO={no}] outside the manual's 1..3"),
                 ),
             );
             return;
@@ -4363,7 +4363,7 @@ impl GfxState {
         let Some(id) = id else {
             self.push_diag(
                 "CG",
-                error::recoverable(error::code::ARG_MISSING, "CG 缺 ID(无法定位图层)"),
+                error::recoverable(error::code::ARG_MISSING, "CG missing ID (cannot locate the layer)"),
             );
             return;
         };
@@ -4438,7 +4438,7 @@ impl GfxState {
                     error::info(
                         error::code::TEXTURE_MISSING,
                         format!(
-                            "[cg-file-dir] at={at} ID=`{}` key=`{key}` ⇒ solid1x1 空白表面",
+                            "[cg-file-dir] at={at} ID=`{}` key=`{key}` ⇒ solid 1x1 blank surface",
                             String::from_utf8_lossy(&id)
                         ),
                     ),
@@ -4460,7 +4460,7 @@ impl GfxState {
                     "CG",
                     error::recoverable(
                         error::code::LAYER_KIND,
-                        format!("`{}` 已是图像层,不能当图层组使用", parsed.path.display()),
+                        format!("`{}` is already an image layer; cannot be used as a layer group", parsed.path.display()),
                     ),
                 );
                 return;
@@ -4473,7 +4473,7 @@ impl GfxState {
                     "CG",
                     error::unimplemented(
                         error::code::LAYER_KIND,
-                        "FILE 只对图像层有效;图层组忽略 FILE",
+                        "FILE applies to image layers only; layer groups ignore FILE",
                     ),
                 );
             }
@@ -4501,7 +4501,7 @@ impl GfxState {
                 "CG",
                 error::recoverable(
                     error::code::LAYER_KIND,
-                    format!("`{}` 已是图层组,不能当图像层使用", parsed.path.display()),
+                    format!("`{}` is already a layer group; cannot be used as an image layer", parsed.path.display()),
                 ),
             );
             return;
@@ -4532,7 +4532,7 @@ impl GfxState {
                         "CG",
                         error::unimplemented(
                             error::code::IMAGE_RID_UNSUPPORTED,
-                            "CG 仅有 RID 且层不存在:资源图取图 provider 未实现,\
+                            "CG has only RID and the layer does not exist: the resource-map image provider is not implemented,\
                              官方会经资源树建层;本内核不建鬼层",
                         ),
                     );
@@ -4558,7 +4558,7 @@ impl GfxState {
                             "CG",
                             error::verbose(
                                 error::code::LAYER_MISSING,
-                                "CG 无 FILE/RID 且目标层不存在:官方返回 -1,不建节点",
+                                "CG with neither FILE nor RID and no target layer: official returns -1 and creates no node",
                             ),
                         );
                     }
@@ -4732,7 +4732,7 @@ impl GfxState {
                 "CG",
                 error::recoverable(
                     error::code::MASK_UNSUPPORTED,
-                    "组图层 MID:组合成表面的 alpha 写入路径未实现;基图继续绘制",
+                    "layer-group MID: the composite surface alpha write path is not implemented; the base image keeps drawing",
                 ),
             );
             return;
@@ -4807,7 +4807,7 @@ impl GfxState {
                 "CG",
                 error::recoverable(
                     error::code::MASK_UNSUPPORTED,
-                    format!("MID 未合成({reason});基图继续绘制"),
+                    format!("MID not composited ({reason}); the base image keeps drawing"),
                 ),
             );
         }
@@ -4838,7 +4838,7 @@ impl GfxState {
         let Some(id) = id else {
             self.push_diag(
                 "CGEND",
-                error::recoverable(error::code::ARG_MISSING, "CGEND 缺 ID"),
+                error::recoverable(error::code::ARG_MISSING, "CGEND missing ID"),
             );
             return;
         };
@@ -4846,7 +4846,7 @@ impl GfxState {
         if path::is_root(&parsed.path) {
             self.push_diag(
                 "CGEND",
-                error::recoverable(error::code::LAYER_INVALID_ID, "不能删除根 `:/`"),
+                error::recoverable(error::code::LAYER_INVALID_ID, "cannot delete the root `:/`"),
             );
             return;
         }
@@ -4860,7 +4860,7 @@ impl GfxState {
                 error::verbose(
                     error::code::LAYER_ALREADY_ABSENT,
                     format!(
-                        "删除本就不存在的图层 `{}`(幂等空操作)",
+                        "deleting layer `{}` that never existed (idempotent no-op)",
                         parsed.path.display()
                     ),
                 ),
@@ -4950,7 +4950,7 @@ impl GfxState {
         let Some(source) = paths[0].clone() else {
             self.push_diag(
                 "CGACT",
-                error::recoverable(error::code::ARG_MISSING, "CGACT 缺 ID"),
+                error::recoverable(error::code::ARG_MISSING, "CGACT missing ID"),
             );
             return;
         };
@@ -4977,7 +4977,7 @@ impl GfxState {
                 "CGACT",
                 error::verbose(
                     error::code::PARAM_NONVISUAL,
-                    "ID3/ID4 仅被 TRANSITION/TRANSITION2 消费;该动作之外官方也不读取",
+                    "ID3/ID4 are consumed by TRANSITION/TRANSITION2 only; official does not read them outside those actions",
                 ),
             );
         }
@@ -4987,7 +4987,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::IMAGEOP_UNSUPPORTED,
-                    format!("CGACT 同时给出 {action_count} 个图像动作;只记录第一个"),
+                    format!("CGACT gives {action_count} image actions at once; only the first is recorded"),
                 ),
             );
         }
@@ -5072,7 +5072,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::IMAGEOP_UNSUPPORTED,
-                    "COPY/SWAP 与图像动作并存:引擎执行顺序未取证",
+                    "COPY/SWAP alongside image actions: engine execution order is not evidenced",
                 ),
             );
         }
@@ -5177,7 +5177,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::IMAGEOP_UNSUPPORTED,
-                    "CGACT 无动作参数(仅属性/坐标)语义未取证",
+                    "CGACT without action arguments (attributes/coords only) is not evidenced",
                 ),
             );
         }
@@ -5292,7 +5292,7 @@ impl GfxState {
             let oracle = self.scan_snapshot_readers();
             debug_assert_eq!(
                 reads, oracle,
-                "snapshot_reads 索引与全扫描不一致(索引维护漏了某条日志路径)"
+                "the snapshot_reads index disagrees with a full scan (index maintenance missed a log path)"
             );
         }
         for node in self.nodes.values() {
@@ -5435,7 +5435,7 @@ impl GfxState {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(error::code::LAYER_MISSING,
-                        format!("复制源 `{}` 不存在", source.display())),
+                        format!("copy source `{}` does not exist", source.display())),
                 );
                 return;
             }
@@ -5444,7 +5444,7 @@ impl GfxState {
             self.push_diag(
                 "CGACT",
                 error::verbose(error::code::LAYER_MISSING,
-                    format!("复制源 `{}` 不存在:保留已清空目标的透明结果", source.display())),
+                    format!("copy source `{}` does not exist: keeping the cleared target's transparent result", source.display())),
             );
         }
         // 主窗口 `:/W0/` = 屏幕表面，不是离屏组：类型在这里定型，后端不再
@@ -5459,7 +5459,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::COPY_UNSUPPORTED,
-                    "复制目标为图层组:复制到组合成纹理的语义未取证",
+                    "copy target is a layer group: copy-to-composite-texture semantics are not evidenced",
                 ),
             );
             return;
@@ -5630,11 +5630,11 @@ impl GfxState {
                     error::code::COPY_UNSUPPORTED,
                     match kind {
                         CopyKind::TexCopy => {
-                            "TEXCOPY = 官方 PASTESPRITE(FUN_0043ccd8→FUN_0040af1c,\
+                            "TEXCOPY = official PASTESPRITE (FUN_0043ccd8→FUN_0040af1c,\
                              多部件/tile 粘贴);像素未取证 ⇒ 保留目标层原纹理继续绘制"
                         }
                         _ => {
-                            "TEXSSCOPY = 官方 GETSS(FUN_0043cd6c,截取当前表面);\
+                            "TEXSSCOPY = official GETSS (FUN_0043cd6c, capturing the current surface);\
                              像素未取证 ⇒ 保留目标层原纹理继续绘制"
                         }
                     },
@@ -5804,7 +5804,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::COPY_UNSUPPORTED,
-                    format!("{} 不执行: {why}", kind.name()),
+                    format!("{} not executed: {why}", kind.name()),
                 ),
             );
         }
@@ -5853,7 +5853,7 @@ impl GfxState {
         let Some(to) = to else {
             self.push_diag(
                 "CGACT",
-                error::recoverable(error::code::ARG_MISSING, format!("{label} 缺 ID2(第二源)")),
+                error::recoverable(error::code::ARG_MISSING, format!("{label} missing ID2 (the second source)")),
             );
             return;
         };
@@ -5862,7 +5862,7 @@ impl GfxState {
                 "CGACT",
                 error::recoverable(
                     error::code::ARG_MISSING,
-                    format!("{label} 缺 {dst_slot}(输出层)"),
+                    format!("{label} missing {dst_slot} (the output layer)"),
                 ),
             );
             return;
@@ -5872,7 +5872,7 @@ impl GfxState {
                 "CGACT",
                 error::recoverable(
                     error::code::ARG_MISSING,
-                    "TRANSITION2 缺 ID3(遮罩);不会降级成 TRANSITION",
+                    "TRANSITION2 missing ID3 (the mask); no downgrade to TRANSITION",
                 ),
             );
             return;
@@ -5894,7 +5894,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("{label} 源 `{}` 不存在", id.display()),
+                        format!("{label} source `{}` does not exist", id.display()),
                     ),
                 );
                 return;
@@ -5908,7 +5908,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::IMAGEOP_UNSUPPORTED,
-                    format!("{label} 输出为图层组:写入组合成纹理的语义未取证"),
+                    format!("{label} output is a layer group: write-to-composite-texture semantics are not evidenced"),
                 ),
             );
             return;
@@ -5941,7 +5941,7 @@ impl GfxState {
                     "CGACT",
                     error::unimplemented(
                         error::code::IMAGEOP_UNSUPPORTED,
-                        format!("{label} 源 `{}` 无法解析像素: {why}", id.display()),
+                        format!("{label} source `{}` pixels cannot be resolved: {why}", id.display()),
                     ),
                 );
                 return;
@@ -5985,7 +5985,7 @@ impl GfxState {
                 error::recoverable(
                     error::code::LAYER_MISSING,
                     format!(
-                        "SWAP 源/目标不存在: `{}` / `{}`",
+                        "SWAP source/target does not exist: `{}` / `{}`",
                         source.display(),
                         dest.display()
                     ),
@@ -5998,7 +5998,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::COPY_UNSUPPORTED,
-                    "图层组 SWAP 语义未取证(仅图像层)",
+                    "layer-group SWAP is not evidenced (image layers only)",
                 ),
             );
             return;
@@ -6016,7 +6016,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("SWAP 源在交换中消失: `{}`", source.display()),
+                        format!("the SWAP source vanished during the swap: `{}`", source.display()),
                     ),
                 );
                 return;
@@ -6036,7 +6036,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("SWAP 目标在交换中消失: `{}`", dest.display()),
+                        format!("the SWAP target vanished during the swap: `{}`", dest.display()),
                     ),
                 );
                 return;
@@ -6062,7 +6062,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("SWAP 源在属性交换中消失: `{}`", source.display()),
+                        format!("the SWAP source vanished during the attribute swap: `{}`", source.display()),
                     ),
                 );
                 return;
@@ -6073,7 +6073,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("SWAP 目标在属性交换中消失: `{}`", dest.display()),
+                        format!("the SWAP target vanished during the attribute swap: `{}`", dest.display()),
                     ),
                 );
                 return;
@@ -6133,7 +6133,7 @@ impl GfxState {
                 "CGACT",
                 error::recoverable(
                     error::code::LAYER_MISSING,
-                    format!("CGACT[TEXT] 目标层 `{}` 不存在", target.display()),
+                    format!("CGACT[TEXT] target layer `{}` does not exist", target.display()),
                 ),
             );
             return;
@@ -6143,7 +6143,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::IMAGEOP_UNSUPPORTED,
-                    "CGACT[TEXT] 目标为图层组:写入组合成纹理的语义未取证",
+                    "CGACT[TEXT] target is a layer group: write-to-composite-texture semantics are not evidenced",
                 ),
             );
             return;
@@ -6158,9 +6158,9 @@ impl GfxState {
             Some(b) if !b.is_empty() => b,
             other => {
                 let detail = if other.is_some() {
-                    "CGACT[TEXT] SETSTR 为空字符串:官方不绘制(es_Text 逐字推进到空字/无名字时的正常路径)"
+                    "CGACT[TEXT] SETSTR is an empty string: official draws nothing (the normal path when es_Text advances to a NUL or missing name)"
                 } else {
-                    "CGACT[TEXT] 未给 SETSTR:官方按参数表缺省空串处理(不绘制)"
+                    "CGACT[TEXT] without SETSTR: official treats it as the argument table's empty-string default (draws nothing)"
                 };
                 self.push_diag("CGACT", error::verbose(error::code::TEXT_EMPTY, detail));
                 return;
@@ -6209,7 +6209,7 @@ impl GfxState {
                 error::recoverable(
                     error::code::TEXT_UNSUPPORTED,
                     format!(
-                        "单层文本绘制项达到上限 {MAX_TEXT_DRAWS_PER_LAYER},丢弃最旧 {dropped} 项",
+                        "text draws for one layer hit the {MAX_TEXT_DRAWS_PER_LAYER} cap; dropped the oldest {dropped}",
                     ),
                 ),
             );
@@ -6712,7 +6712,7 @@ impl GfxState {
                                     error::recoverable(
                                         error::code::PERF,
                                         format!(
-                                            "字形链推导未命中 `{}`: {reason}",
+                                            "glyph chain derivation missed `{}`: {reason}",
                                             source.display()
                                         ),
                                     ),
@@ -6758,7 +6758,7 @@ impl GfxState {
                         error::verbose(
                             error::code::TEXT_IMAGE_GLYPH,
                             format!(
-                                "外字链降级: {} -> {} asset={} cell={:?} {}x{} tint={:?} at ({},{})",
+                                "external glyph chain fallback: {} -> {} asset={} cell={:?} {}x{} tint={:?} at ({},{})",
                                 source.display(),
                                 t.display(),
                                 String::from_utf8_lossy(&image.asset),
@@ -6869,7 +6869,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("图像加工源 `{}` 不存在", source.display()),
+                        format!("image-op source `{}` does not exist", source.display()),
                     ),
                 );
                 return;
@@ -6891,7 +6891,7 @@ impl GfxState {
                     "CGACT",
                     error::unimplemented(
                         error::code::IMAGEOP_UNSUPPORTED,
-                        "图像加工目标为图层组:写入组合成纹理的语义未取证",
+                        "image-op target is a layer group: write-to-composite-texture semantics are not evidenced",
                     ),
                 );
                 return;
@@ -7284,7 +7284,7 @@ impl GfxState {
                 error::unimplemented(
                     error::code::IMAGEOP_UNSUPPORTED,
                     format!(
-                        "图像加工 `{name}` 未执行: {reason};只记录原始参数,\
+                        "image op `{name}` not executed: {reason}; only the raw arguments are recorded,\
                          保留层现有基图/加工结果继续绘制"
                     ),
                 ),
@@ -7450,7 +7450,7 @@ impl GfxState {
                     "FONT",
                     error::unimplemented(
                         error::code::PARAM_NONVISUAL,
-                        format!("FONT 参数 `{name}` 未分类"),
+                        format!("FONT argument `{name}` is unclassified"),
                     ),
                 ),
             }
@@ -7511,7 +7511,7 @@ impl GfxState {
                 error::verbose(
                     error::code::TEXT_IMAGE_GLYPH,
                     format!(
-                        "清文本层 {}: 丢弃 {} 条图像字形(共 {} 条)",
+                        "clearing text layer {}: dropped {} image glyphs (of {} total)",
                         id.display(),
                         images,
                         draws
@@ -8753,7 +8753,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::LOG_TRUNCATED,
-                    format!("复制日志达到上限 {MAX_OP_LOG},最旧项被丢弃"),
+                    format!("the copy log hit the {MAX_OP_LOG} cap; the oldest entry was dropped"),
                 ),
             );
         }
@@ -8774,7 +8774,7 @@ impl GfxState {
                 "CGACT",
                 error::unimplemented(
                     error::code::LOG_TRUNCATED,
-                    format!("图像日志达到上限 {MAX_OP_LOG},最旧项被丢弃"),
+                    format!("the image log hit the {MAX_OP_LOG} cap; the oldest entry was dropped"),
                 ),
             );
         }
@@ -9079,7 +9079,7 @@ impl GfxState {
         // 语料实测:`es_Sprite.yst` 立绘淡入结束时,同一帧里脚本先发
         // `SIZE2`(源 = 过渡临时层 `SPLBUFb601`)、再发 `SIZE2`(源 = 数据层
         // `SPLBUF601`)。两条都留着时,先前那条把 `SPL601` 的绘制修饰绑到
-        // 已删除的 `SPLBUFb601` 上 ⇒ 屏幕 pass 报 `gfx.copy.source.gone`
+        // 已删除的 `SPLBUFb601` 上 ⇒ the screen pass 报 `gfx.copy.source.gone`
         // ⇒ 整层消失一帧(归位闪,`H-SPRITE-PARITY` §5)。
         //
         // 过渡族仍比 `source`:同帧连发的数十条 `TRANSITION` 源相同、
@@ -9268,7 +9268,7 @@ impl GfxState {
             command,
             error::unimplemented(
                 error::code::ARG_MISSING,
-                format!("槽 {slot} 不在 `{command}` 的 ysc 参数表内"),
+                format!("slot {slot} is not in `{command}`'s ysc argument table"),
             ),
         );
     }
@@ -9278,7 +9278,7 @@ impl GfxState {
             command,
             error::recoverable(
                 error::code::ARG_TYPE,
-                format!("参数 `{name}` 期望 {expected},实际 {}", value.type_name()),
+                format!("argument `{name}` expects {expected}, got {}", value.type_name()),
             ),
         );
     }
@@ -9345,7 +9345,7 @@ fn single_flag<'a>(
         return Err(error::unimplemented(
             error::code::INFO_MULTI,
             format!(
-                "{command} 同时置位 {} 个查询字段;多字段 LET 写回顺序未取证",
+                "{command} sets {} query fields at once; multi-field LET write-back order is not evidenced",
                 flags.len()
             ),
         ));
@@ -9356,7 +9356,7 @@ fn single_flag<'a>(
 fn arg_type_diag(command: &str, name: &str, expected: &str) -> Diag {
     error::recoverable(
         error::code::ARG_TYPE,
-        format!("{command}[{name}] 期望 {expected}"),
+        format!("{command}[{name}] expects {expected}"),
     )
 }
 
@@ -9448,7 +9448,7 @@ fn take_file(
             _ => {
                 diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `FILE` 期望字符串",
+                    "argument `FILE` expects a string",
                 ));
                 None
             }
@@ -10137,7 +10137,7 @@ fn apply_layer_params(
                 Some(n) => layer.visible = n != 0,
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `E` 期望整数",
+                    "argument `E` expects an integer",
                 )),
             },
             "A" => match value.as_int() {
@@ -10151,13 +10151,13 @@ fn apply_layer_params(
                         Ok(v) => layer.alpha = v,
                         Err(_) => diags.push(error::recoverable(
                             error::code::ARG_TYPE,
-                            format!("参数 `A={next}` 超出 s16 存储范围"),
+                            format!("argument `A={next}` exceeds the s16 storage range"),
                         )),
                     }
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `A` 期望整数",
+                    "argument `A` expects an integer",
                 )),
             },
             // `X/Y` 读**浮点**(`as_f64`),`Z`/`SX`/`SY` 取整(`as_px`)。
@@ -10181,14 +10181,14 @@ fn apply_layer_params(
                 Some(v) => layer.transform.x = if *offset { layer.transform.x + v } else { v },
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `X` 期望数值",
+                    "argument `X` expects a number",
                 )),
             },
             "Y" => match value.as_f64() {
                 Some(v) => layer.transform.y = if *offset { layer.transform.y + v } else { v },
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `Y` 期望数值",
+                    "argument `Y` expects a number",
                 )),
             },
             "Z" => match value.as_px() {
@@ -10197,7 +10197,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `Z` 期望数值",
+                    "argument `Z` expects a number",
                 )),
             },
             "SX" => sx = value.as_px(),
@@ -10218,7 +10218,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `TEX` 期望整数",
+                    "argument `TEX` expects an integer",
                 )),
             },
             "MODE" => match value.as_int() {
@@ -10234,14 +10234,14 @@ fn apply_layer_params(
                                 mark_param_unimplemented(layer, "gfx.blend.unverified");
                                 diags.push(error::unimplemented(
                                     error::code::BLEND_UNVERIFIED,
-                                    format!("MODE={n}({}) 固定管线状态已取证,语义未对拍", m.name()),
+                                    format!("MODE={n} ({}) fixed-pipeline state is evidenced; semantics not cross-checked", m.name()),
                                 ));
                             }
                             BlendConfidence::Unimplemented => {
                                 mark_param_unimplemented(layer, "gfx.blend.unsupported");
                                 diags.push(error::unimplemented(
                                     error::code::BLEND_UNSUPPORTED,
-                                    format!("MODE={n}({}) 着色器路径未取证", m.name()),
+                                    format!("MODE={n} ({}) shader path is not evidenced", m.name()),
                                 ));
                             }
                         }
@@ -10252,27 +10252,27 @@ fn apply_layer_params(
                         mark_param_unimplemented(layer, "gfx.blend.unsupported");
                         diags.push(error::unimplemented(
                             error::code::BLEND_UNSUPPORTED,
-                            format!("MODE={n} 超出手册 0..18"),
+                            format!("MODE={n} outside the manual's 0..18"),
                         ));
                     }
                 },
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `MODE` 期望整数",
+                    "argument `MODE` expects an integer",
                 )),
             },
             "T" | "TA" => {
                 let Some(n) = value.as_int() else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("参数 `{name}` 期望整数"),
+                        format!("argument `{name}` expects an integer"),
                     ));
                     continue;
                 };
                 let Ok(v) = i16::try_from(n) else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("参数 `{name}={n}` 超出 s16 存储范围"),
+                        format!("argument `{name}={n}` exceeds the s16 storage range"),
                     ));
                     continue;
                 };
@@ -10293,7 +10293,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `TIDNO` 期望整数",
+                    "argument `TIDNO` expects an integer",
                 )),
             },
             "TID" => match value.as_bytes() {
@@ -10311,7 +10311,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `TID` 期望字符串",
+                    "argument `TID` expects a string",
                 )),
             },
             "MID" => match value.as_bytes() {
@@ -10325,7 +10325,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `MID` 期望字符串",
+                    "argument `MID` expects a string",
                 )),
             },
             // `RID`:资源图 ID —— 与 `FILE` 并列的另一条取图路径。引擎在
@@ -10338,7 +10338,7 @@ fn apply_layer_params(
                 mark_param_unimplemented(layer, "gfx.image.rid.unsupported");
                 diags.push(error::unimplemented(
                     error::code::IMAGE_RID_UNSUPPORTED,
-                    "`RID` 资源图取图路径未实现(缺资源 provider)",
+                    "the `RID` resource-map image path is not implemented (no resource provider)",
                 ));
             }
             // `LINT` / `LINT2` / `REMALLOC`:合法的**非视觉**参数。
@@ -10395,7 +10395,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `FX` 期望数值",
+                    "argument `FX` expects a number",
                 )),
             },
             "FY" => match value.as_f64() {
@@ -10406,7 +10406,7 @@ fn apply_layer_params(
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    "参数 `FY` 期望数值",
+                    "argument `FY` expects a number",
                 )),
             },
             // 其余仿射/滤镜字段按引擎原值保存(百分位/角度×100/位掩码),
@@ -10415,14 +10415,14 @@ fn apply_layer_params(
                 let Some(v) = value.as_f64() else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("参数 `{name}` 期望数值"),
+                        format!("argument `{name}` expects a number"),
                     ));
                     continue;
                 };
                 let Some(slot) = affine_slot(&mut layer.transform.affine, name) else {
                     diags.push(error::recoverable(
                         error::code::PARAM_NONVISUAL,
-                        format!("参数 `{name}` 没有对应的仿射字段"),
+                        format!("argument `{name}` has no matching affine field"),
                     ));
                     continue;
                 };
@@ -10433,7 +10433,7 @@ fn apply_layer_params(
                 let Some(n) = value.as_int() else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("参数 `{name}` 期望整数"),
+                        format!("argument `{name}` expects an integer"),
                     ));
                     continue;
                 };
@@ -10469,7 +10469,7 @@ fn apply_layer_params(
                 layer.extra.insert(std::rc::Rc::from(other), value.clone());
                 diags.push(error::unimplemented(
                     error::code::PARAM_NONVISUAL,
-                    format!("参数 `{other}` 已原样保留,视觉语义未分类"),
+                    format!("argument `{other}` kept as-is; visual semantics unclassified"),
                 ));
             }
         }
@@ -10511,7 +10511,7 @@ fn apply_layer_params(
     {
         diags.push(error::recoverable(
             error::code::AFFINE_EFFECT_UNVERIFIED,
-            "仿射几何已实现;该层带主窗口/滤镜字段(rz/ex/ey/sd/md/F),普通绘制按 no-op",
+            "affine geometry is implemented; this layer carries main-window/filter fields (rz/ex/ey/sd/md/F), so ordinary draws are no-ops",
         ));
     }
     if layer.mask.is_some() {
@@ -10535,7 +10535,7 @@ fn apply_layer_params(
                 }
                 _ => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    format!("图层组 SX={sx} SY={sy} 超出 u32 范围"),
+                    format!("layer group SX={sx} SY={sy} exceeds u32"),
                 )),
             }
         }
@@ -10584,7 +10584,7 @@ fn apply_layer_params(
                 }
                 _ => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
-                    format!("图像层 SX={w} SY={h} 超出 u32 范围"),
+                    format!("image layer SX={w} SY={h} exceeds u32"),
                 )),
             },
             (Some(w), None) | (None, Some(w)) => {
@@ -10604,12 +10604,12 @@ fn apply_layer_params(
                         layer.display_rect = None;
                         diags.push(error::recoverable(
                             error::code::IMAGE_SIZE_UNSUPPORTED,
-                            "图像层只给 SX/SY 之一:缺省轴按引擎层构造默认 1",
+                            "image layer given only one of SX/SY: the missing axis defaults to 1 per the engine layer constructor",
                         ));
                     }
                     _ => diags.push(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("图像层 SX={w} SY={h} 超出 u32 范围"),
+                        format!("image layer SX={w} SY={h} exceeds u32"),
                     )),
                 }
             }
@@ -10692,9 +10692,9 @@ mod snapshot_index_tests {
         // 删除只登记,日志留到帧末统一裁剪(单帧上千次 CGEND 的关键)。
         let removed = state.remove_subtree(&path);
         state.pending_removed.extend(removed.iter().cloned());
-        assert_eq!(state.image_log.len(), 1, "命令时刻不裁剪日志");
+        assert_eq!(state.image_log.len(), 1, "no log trimming at command time");
         state.on_event(&yu_rt::event::VmEvent::FrameEnd { frame: 11 });
-        assert!(state.image_log.is_empty(), "FrameEnd 一次裁剪本帧所有删除");
+        assert!(state.image_log.is_empty(), "FrameEnd trims all of the frame's deletions at once");
     }
 
     #[test]
@@ -10708,7 +10708,7 @@ mod snapshot_index_tests {
         state.create_image(&path, TextureRef::SolidBlack1x1, None);
         state.push_image_log(snapshot_image_op(20, &path, CopyId(19)));
         state.on_event(&yu_rt::event::VmEvent::FrameEnd { frame: 21 });
-        assert_eq!(state.image_log.len(), 1, "重建层的加工项必须保留");
+        assert_eq!(state.image_log.len(), 1, "image-op entries of rebuilt layers must be kept");
     }
 
     #[test]
@@ -10765,16 +10765,16 @@ mod subtitle_overlay_tests {
             .passes
             .iter()
             .find(|p| p.target == PassTarget::Screen)
-            .expect("屏幕 pass");
+            .expect("the screen pass");
         let Some(Op::Layer(last)) = screen.ops.last() else {
-            panic!("字幕应是屏幕 pass 的最后一个 op");
+            panic!("subtitles should be the screen pass's last op");
         };
         assert_eq!(last.id.display(), ":/SUBTITLE");
         // 状态表按 z 升序,z=MAX 的字幕层排最后。
         assert_eq!(
             frame.layers.last().unwrap().id.display(),
             ":/SUBTITLE",
-            "字幕层应在 f.layers 末尾(z 最大)"
+            "the subtitle layer should be last in f.layers (max z)"
         );
     }
 
@@ -10795,8 +10795,8 @@ mod subtitle_overlay_tests {
         assert!(frame.layers.iter().any(|l| l.id.display() == ":/MOVIE"));
         let last = frame.layers.last().unwrap();
         assert_eq!(last.id.display(), ":/SUBTITLE");
-        assert_eq!(frame.passes.len(), 1, "影片模式仍是单屏幕 pass");
-        assert_eq!(frame.passes[0].ops.len(), 2, "影片层 + 字幕层");
+        assert_eq!(frame.passes.len(), 1, "movie mode is still a single screen pass");
+        assert_eq!(frame.passes[0].ops.len(), 2, "movie layer + subtitle layer");
     }
 
     #[test]
@@ -10819,7 +10819,7 @@ mod subtitle_overlay_tests {
                     .layer_ids
                     .iter()
                     .all(|id| id.display() != ":/SUBTITLE"),
-                "屏幕快照不得包含字幕层"
+                "screen snapshots must not include the subtitle layer"
             );
         }
     }
@@ -10863,7 +10863,7 @@ mod alpha_zero_leaf_tests {
             .passes
             .iter()
             .find(|p| p.target == PassTarget::Screen)
-            .expect("屏幕 pass");
+            .expect("the screen pass");
         screen
             .ops
             .iter()
@@ -10882,14 +10882,14 @@ mod alpha_zero_leaf_tests {
 
         let frame = state.frame();
         let ops = screen_layer_ids(&frame);
-        assert!(ops.contains(&shown.display()), "可见层应上屏:{ops:?}");
+        assert!(ops.contains(&shown.display()), "visible layers should be on screen: {ops:?}");
         assert!(
             !ops.contains(&hidden.display()),
-            "A=0 的空叶子不应发射绘制 op:{ops:?}"
+            "an A=0 empty leaf must not emit draw ops: {ops:?}"
         );
         assert!(
             !frame.layers.iter().any(|l| l.id == hidden),
-            "A=0 且无人引用的空叶子不进帧状态表"
+            "an A=0 unreferenced empty leaf does not enter the frame state table"
         );
         assert!(frame.layers.iter().any(|l| l.id == shown));
 
@@ -10901,7 +10901,7 @@ mod alpha_zero_leaf_tests {
         assert_eq!(
             ops,
             vec![shown.display(), hidden.display()],
-            "显示后按 (z, seq) 排在可见层之后"
+            "after display it sorts after visible layers by (z, seq)"
         );
     }
 
@@ -10921,7 +10921,7 @@ mod alpha_zero_leaf_tests {
         assert_eq!(
             screen_layer_ids(&state.frame()),
             vec![a.display(), c.display(), b.display()],
-            "Z 变化后要按新顺序重排"
+            "after a Z change it reorders by the new order"
         );
     }
 }

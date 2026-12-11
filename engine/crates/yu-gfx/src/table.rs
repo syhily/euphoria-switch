@@ -116,7 +116,7 @@ impl ParamTable {
             if !self.known(required) {
                 return Err(error::fatal(
                     error::code::TABLE_MISSING,
-                    format!("ysc.ybn 缺少图形域必需命令 `{required}`"),
+                    format!("ysc.ybn lacks the graphics-domain required command `{required}`"),
                 ));
             }
         }
@@ -127,7 +127,7 @@ impl ParamTable {
             if cmd.name.is_empty() && i != 0 {
                 return Err(error::fatal(
                     error::code::TABLE_MISSING,
-                    format!("ysc.ybn: 命令 {i} 名字为空(仅 opcode 0 占位槽允许)"),
+                    format!("ysc.ybn: command {i} has an empty name (only the opcode 0 placeholder slot allows that)"),
                 ));
             }
         }
