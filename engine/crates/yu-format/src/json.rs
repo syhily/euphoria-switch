@@ -499,7 +499,7 @@ mod tests {
         let text = r#"{"b":[1,2.5,null],"a":{"x":true,"y":"q\"z\n"},"c":[]}"#;
         let value = parse(text).unwrap();
         let compact = to_compact(&value);
-        assert!(!compact.contains('\n'), "多行会破坏 JSONL: {compact}");
+        assert!(!compact.contains('\n'), "multiple lines would break JSONL: {compact}");
         assert_eq!(parse(&compact).unwrap(), value);
         // 与 pretty 是同一份数据,只是空白不同。
         assert_eq!(parse(&to_pretty(&value)).unwrap(), value);

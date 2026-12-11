@@ -30,7 +30,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
     let declared = read_varint(src, &mut at)?;
     if declared != expected_len {
         return Err(format!(
-            "Snappy 未压长不符:varint 称 {declared},块头 ulen = {expected_len}"
+            "Snappy uncompressed length mismatch: varint says {declared}, block header ulen = {expected_len}"
         ));
     }
     let mut out: Vec<u8> = Vec::with_capacity(declared as usize);
@@ -46,7 +46,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                 if field >= 60 {
                     let extra = field - 59;
                     if at + extra > src.len() {
-                        return Err("Snappy 字面量长度字段截断".to_string());
+                        return Err("Snappy literal length field truncated".to_string());
                     }
                     let mut v: usize = 0;
                     for i in 0..extra {
@@ -56,7 +56,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                     len = v + 1;
                 }
                 if at + len > src.len() {
-                    return Err("Snappy 字面量截断".to_string());
+                    return Err("Snappy literal truncated".to_string());
                 }
                 out.extend_from_slice(&src[at..at + len]);
                 at += len;
@@ -65,7 +65,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                 let (len, offset) = match kind {
                     1 => {
                         if at >= src.len() {
-                            return Err("Snappy 1 字节复制偏移截断".to_string());
+                            return Err("Snappy 1-byte copy offset truncated".to_string());
                         }
                         let len = usize::from((tag >> 2) & 0x07) + 4;
                         let offset =
@@ -75,7 +75,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                     }
                     2 => {
                         if at + 2 > src.len() {
-                            return Err("Snappy 2 字节复制偏移截断".to_string());
+                            return Err("Snappy 2-byte copy offset truncated".to_string());
                         }
                         let len = usize::from(tag >> 2) + 1;
                         let offset =
@@ -85,7 +85,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                     }
                     _ => {
                         if at + 4 > src.len() {
-                            return Err("Snappy 4 字节复制偏移截断".to_string());
+                            return Err("Snappy 4-byte copy offset truncated".to_string());
                         }
                         let len = usize::from(tag >> 2) + 1;
                         let offset = usize::try_from(u32::from_le_bytes([
@@ -94,14 +94,14 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                             src[at + 2],
                             src[at + 3],
                         ]))
-                        .map_err(|_| "Snappy 复制偏移超 32 位".to_string())?;
+                        .map_err(|_| "Snappy copy offset exceeds 32 bits".to_string())?;
                         at += 4;
                         (len, offset)
                     }
                 };
                 if offset == 0 || offset > out.len() {
                     return Err(format!(
-                        "Snappy 复制偏移越界:offset={offset},已产出 {} 字节",
+                        "Snappy copy offset out of bounds: offset={offset}, {} bytes produced",
                         out.len()
                     ));
                 }
@@ -121,7 +121,7 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
     }
     if out.len() != declared as usize {
         return Err(format!(
-            "Snappy 产出长度不符:声明 {declared},实际 {}",
+            "Snappy output length mismatch: declared {declared}, got {}",
             out.len()
         ));
     }
@@ -132,20 +132,20 @@ fn read_varint(src: &[u8], at: &mut usize) -> Result<u32, String> {
     let mut value: u32 = 0;
     for shift in 0..5 {
         let Some(&b) = src.get(*at) else {
-            return Err("Snappy varint 截断".to_string());
+            return Err("Snappy varint truncated".to_string());
         };
         *at += 1;
         // 第 5 字节只剩 4 个有效位;高位非零是超出 u32 的值,显式报错
         // 而不是靠 `<<` 静默丢位。
         if shift == 4 && b > 0x0F {
-            return Err("Snappy varint 超出 32 位".to_string());
+            return Err("Snappy varint exceeds 32 bits".to_string());
         }
         value |= u32::from(b & 0x7F) << (7 * shift);
         if b & 0x80 == 0 {
             return Ok(value);
         }
     }
-    Err("Snappy varint 超过 5 字节".to_string())
+    Err("Snappy varint exceeds 5 bytes".to_string())
 }
 
 // ---------------------------------------------------------------- 编码
@@ -285,7 +285,7 @@ mod tests {
         for raw in cases {
             let block = compress(&raw);
             assert_eq!(decompress(&block, raw.len() as u32).unwrap(), raw);
-            assert!(block.len() < raw.len() + raw.len() / 8 + 16, "编码不应膨胀过多");
+            assert!(block.len() < raw.len() + raw.len() / 8 + 16, "encoding must not inflate much");
         }
     }
 

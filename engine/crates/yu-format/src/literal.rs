@@ -38,8 +38,8 @@ pub enum RewriteError {
 impl std::fmt::Display for RewriteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Malformed => write!(f, "字符串常量记录头/引号段不完整"),
-            Self::TooLong => write!(f, "替换后字符串常量超过 u16 长度上限"),
+            Self::Malformed => write!(f, "string literal record header/quote segment is incomplete"),
+            Self::TooLong => write!(f, "string literal exceeds the u16 length limit after replacement"),
         }
     }
 }

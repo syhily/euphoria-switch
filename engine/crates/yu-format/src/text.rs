@@ -131,7 +131,7 @@ impl CharMap {
         let target: Vec<char> = target.chars().collect();
         if source.len() != target.len() {
             return Err(format!(
-                "字符映射长度不一致: source={} target={}",
+                "character map length mismatch: source={} target={}",
                 source.len(),
                 target.len()
             ));
@@ -274,7 +274,7 @@ impl TunnelTable {
         if !bytes.len().is_multiple_of(2) {
             return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(
                 format!(
-                    "sjis_ext.bin 长度 {} 不是 2 的倍数(UTF-16LE)",
+                    "sjis_ext.bin length {} is not a multiple of 2 (UTF-16LE)",
                     bytes.len()
                 ),
             ));
@@ -290,12 +290,12 @@ impl TunnelTable {
             let ch = if (0xD800..=0xDBFF).contains(&unit) {
                 let Some(low) = units.get(i + 1).copied() else {
                     return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                        .with_detail(format!("sjis_ext.bin 在索引 {i} 处有孤立高代理")));
+                        .with_detail(format!("sjis_ext.bin has a lone high surrogate at index {i}")));
                 };
                 if !(0xDC00..=0xDFFF).contains(&low) {
                     return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
                         .with_detail(format!(
-                            "sjis_ext.bin 在索引 {i} 处高代理后不是低代理:0x{low:04X}"
+                            "sjis_ext.bin index {i}: not a low surrogate after the high surrogate: 0x{low:04X}"
                         )));
                 }
                 let scalar = 0x1_0000
@@ -304,16 +304,16 @@ impl TunnelTable {
                 i += 2;
                 char::from_u32(scalar).ok_or_else(|| {
                     Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                        .with_detail(format!("sjis_ext.bin 代理对生成非法码位 U+{scalar:04X}"))
+                        .with_detail(format!("sjis_ext.bin surrogate pair yields invalid code point U+{scalar:04X}"))
                 })?
             } else if (0xDC00..=0xDFFF).contains(&unit) {
                 return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                    .with_detail(format!("sjis_ext.bin 在索引 {i} 处有孤立低代理")));
+                    .with_detail(format!("sjis_ext.bin has a lone low surrogate at index {i}")));
             } else {
                 i += 1;
                 char::from_u32(u32::from(unit)).ok_or_else(|| {
                     Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                        .with_detail(format!("sjis_ext.bin 索引 {i} 处非法码位"))
+                        .with_detail(format!("sjis_ext.bin invalid code point at index {i}"))
                 })?
             };
             chars.push(ch);
@@ -369,14 +369,14 @@ impl TunnelTable {
             if !valid_tunnel_pair(pair) {
                 return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
                     .with_detail(format!(
-                        "隧道码对 {:02X}{:02X} 不在可用隧道空间",
+                        "tunnel code pair {:02X}{:02X} is outside the usable tunnel space",
                         pair[0], pair[1]
                     )));
             }
             if map.insert(pair, ch).is_some() {
                 return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
                     .with_detail(format!(
-                        "隧道码对 {:02X}{:02X} 重复",
+                        "tunnel code pair {:02X}{:02X} is duplicated",
                         pair[0], pair[1]
                     )));
             }

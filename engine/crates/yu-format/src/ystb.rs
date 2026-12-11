@@ -171,7 +171,7 @@ impl Segments {
             return Err(Diag::unimplemented(code::YBN_UNSUPPORTED, Boundary::Format)
                 .at_data(origin, 4)
                 .with_detail(format!(
-                    "YSTB V2(版本 {version})布局与 V5 不同;按 ysc 命令名识别 \
+                    "YSTB V2 (version {version}) layout differs from V5; detected via ysc command names \
                      RETURNCODE 需要命令表,请用 `Segments::decrypt_with_table`\
                      (见 divergences/DIV-007)"
                 )));
@@ -208,7 +208,7 @@ impl Segments {
         let a3 = checked_at(a2, s3, origin)?;
         let end = checked_at(a3, s4, origin)?;
         if end > data.len() {
-            return Err(truncated(origin, end, data.len(), "YSTB 四区段"));
+            return Err(truncated(origin, end, data.len(), "YSTB four regions"));
         }
         let mut inst = data[0x20..a1].to_vec();
         let mut args_index = data[a1..a2].to_vec();
@@ -250,7 +250,7 @@ impl Segments {
         let code_end = checked_at(0x20, code_size, origin)?;
         let expr_end = checked_at(expr_offset, expr_size, origin)?;
         if expr_end > data.len() {
-            return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr 段"));
+            return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr region"));
         }
         let mut code = data[0x20..code_end].to_vec();
         let mut expr = data[expr_offset..expr_end].to_vec();
@@ -298,7 +298,7 @@ impl Segments {
                                 Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
                                     .at_data(origin, at as u64)
                                     .with_detail(format!(
-                                        "V2 控制流目标 {target:#x} 不是指令起始地址\
+                                        "V2 control-flow target {target:#x} is not an instruction start\
                                          (指令 {pc} 的窗口 {slot})"
                                     ))
                             })?;
@@ -345,7 +345,7 @@ impl Segments {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, 8)
                 .with_detail(format!(
-                    "头 count={count} 需要 {inst_bytes} 字节指令区,实际 {} 字节",
+                    "header count={count} needs {inst_bytes} bytes of instructions, got {} bytes",
                     self.inst.len()
                 )));
         }
@@ -354,16 +354,16 @@ impl Segments {
             let argc = usize::from(self.inst[index * 4 + 1]);
             windows = windows
                 .checked_add(argc)
-                .ok_or_else(|| limit(origin, (index * 4 + 1) as u64, "argc 累计"))?;
+                .ok_or_else(|| limit(origin, (index * 4 + 1) as u64, "argc sum"))?;
         }
         let expected = windows
             .checked_mul(12)
-            .ok_or_else(|| limit(origin, 0x10, "窗口字节数"))?;
+            .ok_or_else(|| limit(origin, 0x10, "window bytes"))?;
         if expected != self.args_index.len() {
             return Err(key_suspect(
                 origin,
                 format!(
-                    "Σ argc × 12 = {expected} 与参数索引区 {} 字节不符",
+                    "Σ argc × 12 = {expected} disagrees with the argument index region of {} bytes",
                     self.args_index.len()
                 ),
             ));
@@ -386,7 +386,7 @@ impl Segments {
                     return Err(key_suspect(
                         origin,
                         format!(
-                            "窗口 {slot} 的 offset {offset} + size {size} 超出参数数据区 {} 字节",
+                            "window {slot} offset {offset} + size {size} exceeds the argument data region of {} bytes",
                             self.args_data.len()
                         ),
                     ));
@@ -460,7 +460,7 @@ fn ystb_version(data: &[u8], origin: &[u8]) -> Result<u32, Diag> {
         return Err(Diag::fatal(code::MAGIC, Boundary::Format)
             .at_data(origin, 0)
             .with_detail(format!(
-                "魔数不符:期望 YSTB,实际 {:?}",
+                "magic mismatch: expected YSTB, got {:?}",
                 String::from_utf8_lossy(data.get(0..4).unwrap_or(b""))
             )));
     }
@@ -483,7 +483,7 @@ fn v2_header(data: &[u8], origin: &[u8]) -> Result<(usize, usize, usize, [u32; 3
         return Err(Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
             .at_data(origin, 0x10)
             .with_detail(format!(
-                "V2 头不闭合:expr_offset {expr_offset:#x} != 0x20 + code_size {expected:#x}"
+                "V2 header does not close: expr_offset {expr_offset:#x} != 0x20 + code_size {expected:#x}"
             )));
     }
     Ok((
@@ -527,7 +527,7 @@ fn walk_v2(
             return Err(Diag::fatal(code::TRUNCATED, Boundary::Format)
                 .at_data(origin, at as u64)
                 .with_detail(format!(
-                    "V2 指令头截断:偏移 {at},剩 {} 字节",
+                    "V2 instruction header truncated: offset {at}, {} bytes left",
                     code.len() - at
                 )));
         }
@@ -538,7 +538,7 @@ fn walk_v2(
             return Err(Diag::fatal(code::YBN_OPCODE, Boundary::Format)
                 .at_data(origin, head as u64)
                 .with_detail(format!(
-                    "V2 指令的序号 {op} 超出 ysc 表(共 {} 条)",
+                    "V2 instruction ordinal {op} exceeds the ysc table ({} entries)",
                     table.commands.len()
                 )));
         }
@@ -550,7 +550,7 @@ fn walk_v2(
                 return Err(Diag::fatal(code::TRUNCATED, Boundary::Format)
                     .at_data(origin, at as u64)
                     .with_detail(format!(
-                        "V2 RETURNCODE 载荷截断:偏移 {at} 需要 {width} 字节,剩 {}",
+                        "V2 RETURNCODE payload truncated: offset {at} needs {width} bytes, {} left",
                         code.len() - at
                     )));
             }
@@ -573,7 +573,7 @@ fn walk_v2(
             return Err(Diag::fatal(code::TRUNCATED, Boundary::Format)
                 .at_data(origin, at as u64)
                 .with_detail(format!(
-                    "V2 参数窗口截断:指令偏移 {head},argc {argc},剩 {} 字节",
+                    "V2 argument window truncated: instruction offset {head}, argc {argc}, {} bytes left",
                     code.len() - at
                 )));
         }
@@ -593,7 +593,7 @@ fn walk_v2(
                     return Err(key_suspect(
                         origin,
                         format!(
-                            "V2 窗口(指令偏移 {head},槽 {slot})offset {offset} + size {size} \
+                            "V2 window (instruction offset {head}, slot {slot}) offset {offset} + size {size} \
                              超出 expr 段 {expr_size} 字节"
                         ),
                     ));
@@ -630,7 +630,7 @@ fn returncode_op(table: &CommandTable, origin: &[u8]) -> Result<u8, Diag> {
         .ok_or_else(|| {
             Diag::fatal(code::YBN_OPCODE, Boundary::Format)
                 .at_data(origin, 0)
-                .with_detail("V2 解码需要 ysc 表含 `RETURNCODE`(按名识别,禁止硬编码)")
+                .with_detail("V2 decoding requires `RETURNCODE` in the ysc table (by name; no hardcoding)")
         })
 }
 
@@ -648,14 +648,14 @@ pub fn v2_code_offsets(
         return Err(Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
             .at_data(origin, 4)
             .with_detail(format!(
-                "v2_code_offsets 收到非 V2 版本 {version}(V5 的标签已是指令下标)"
+                "v2_code_offsets got non-V2 version {version} (V5 labels are already instruction indices)"
             )));
     }
     let (code_size, expr_size, expr_offset, _) = v2_header(data, origin)?;
     let code_end = checked_at(0x20, code_size, origin)?;
     let expr_end = checked_at(expr_offset, expr_size, origin)?;
     if expr_end > data.len() {
-        return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr 段"));
+        return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr region"));
     }
     let mut code = data[0x20..code_end].to_vec();
     xor_segment(&mut code, key);
@@ -684,7 +684,7 @@ pub fn decode(
         return Err(Diag::fatal(code::COUNT, Boundary::Format)
             .at_data(origin, 8)
             .with_detail(format!(
-                "头 count={count} 需要 {inst_bytes} 字节指令区,实际 {} 字节",
+                "header count={count} needs {inst_bytes} bytes of instructions, got {} bytes",
                 segs.inst.len()
             )));
     }
@@ -710,19 +710,19 @@ pub fn decode(
             Diag::fatal(code::YBN_OPCODE, Boundary::Format)
                 .at_data(origin, index as u64)
                 .with_detail(format!(
-                    "指令 {index} 的序号 {opcode} 超出 ysc 表(共 {} 条)",
+                    "instruction {index} ordinal {opcode} exceeds the ysc table ({} entries)",
                     table.len()
                 ))
         })?;
         let need = argc
             .checked_mul(12)
             .and_then(|n| arg_at.checked_add(n))
-            .ok_or_else(|| limit(origin, arg_at as u64, "参数窗口累计"))?;
+            .ok_or_else(|| limit(origin, arg_at as u64, "argument window sum"))?;
         if need > segs.args_index.len() {
             return Err(Diag::fatal(code::YBN_ARGS, Boundary::Format)
                 .at_data(origin, arg_at as u64)
                 .with_detail(format!(
-                    "指令 {index}({name})的参数窗口越界:索引区共 {} 字节",
+                    "argument window of instruction {index} ({name}) is out of bounds: index region is {} bytes",
                     segs.args_index.len()
                 )));
         }
@@ -753,7 +753,7 @@ pub fn decode(
         return Err(Diag::fatal(code::YBN_ARGS, Boundary::Format)
             .at_data(origin, arg_at as u64)
             .with_detail(format!(
-                "参数索引区剩余 {0} 字节未被任何指令消费",
+                "{} bytes left in the argument index region unconsumed by any instruction",
                 segs.args_index.len() - arg_at
             )));
     }
@@ -845,19 +845,19 @@ fn window_u32(window: &Window, at: usize) -> u32 {
 /// `base + len` 的 32 位/64 位可移植 checked 版本(usize 在 32 位目标可能回绕)。
 fn checked_at(base: usize, len: usize, origin: &[u8]) -> Result<usize, Diag> {
     base.checked_add(len)
-        .ok_or_else(|| limit(origin, base as u64, "区段边界"))
+        .ok_or_else(|| limit(origin, base as u64, "region boundary"))
 }
 
 /// 计数/尺寸超出可表示范围 = `fmt.limit`(不 panic,不静默截断)。
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }
 
 /// 结构自检失败时的诊断:优先按错误密钥解释(`fmt.ybn.key`)。
 fn key_suspect(origin: &[u8], detail: String) -> Diag {
     Diag::fatal(code::YBN_KEY, Boundary::Format)
         .at_data(origin, 0)
-        .with_detail(format!("{detail}(结构自检失败,疑似密钥不符)"))
+        .with_detail(format!("{detail} (structural self-check failed; likely a key mismatch)"))
 }

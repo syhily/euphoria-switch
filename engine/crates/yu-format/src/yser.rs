@@ -42,24 +42,24 @@ impl YserTable {
         for _ in 0..count {
             let name_at = at
                 .checked_add(4)
-                .ok_or_else(|| limit(origin, at as u64, "YSER 记录头"))?;
+                .ok_or_else(|| limit(origin, at as u64, "YSER record header"))?;
             if name_at > buf.len() {
                 return Err(crate::container::truncated(
                     origin,
                     name_at,
                     buf.len(),
-                    "YSER 记录头",
+                    "YSER record header",
                 ));
             }
             let id = crate::container::u32_at(buf, at);
-            let end = find_nul(buf, name_at, origin, "YSER 名字")?;
+            let end = find_nul(buf, name_at, origin, "YSER name")?;
             entries.push(Entry {
                 id,
                 name: buf[name_at..end].to_vec(),
             });
             at = end
                 .checked_add(1)
-                .ok_or_else(|| limit(origin, end as u64, "YSER 记录步进"))?;
+                .ok_or_else(|| limit(origin, end as u64, "YSER record stride"))?;
         }
         Ok(Self { entries })
     }
@@ -69,5 +69,5 @@ impl YserTable {
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }

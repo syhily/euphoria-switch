@@ -33,14 +33,14 @@ impl YstdHeader {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSTD")?;
         if buf.len() < 16 {
-            return Err(crate::container::truncated(origin, 16, buf.len(), "YSTD 头"));
+            return Err(crate::container::truncated(origin, 16, buf.len(), "YSTD header"));
         }
         let var_count = u32_at(buf, 8);
         if var_count == u32::MAX {
             // 槽位数 = var_count + 1;u32::MAX 无法表示 +1,引擎侧此值也非法。
             return Err(Diag::fatal(code::LIMIT, Boundary::Format)
                 .at_data(origin, 8)
-                .with_detail("YSTD varCount = u32::MAX,槽位数 varCount+1 溢出"));
+                .with_detail("YSTD varCount = u32::MAX; slot count varCount+1 overflows"));
         }
         Ok(Self {
             version: header.version,

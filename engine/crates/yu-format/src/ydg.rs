@@ -117,18 +117,18 @@ fn broken(code: &'static str, detail: impl Into<String>) -> Diag {
 /// 解析头部与帧表(不检查编码是否支持)。
 pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     if !is_ydg(bytes) {
-        return Err(malformed("YDG 魔数不匹配"));
+        return Err(malformed("YDG magic mismatch"));
     }
     let u16_at = |off: usize| -> Result<u16, Diag> {
         let pair = bytes
             .get(off..off + 2)
-            .ok_or_else(|| broken(code::TRUNCATED, format!("YDG 头在 {off:#x} 截断")))?;
+            .ok_or_else(|| broken(code::TRUNCATED, format!("YDG header truncated at {off:#x}")))?;
         Ok(u16::from_le_bytes([pair[0], pair[1]]))
     };
     let u32_at = |off: usize| -> Result<u32, Diag> {
         let quad = bytes
             .get(off..off + 4)
-            .ok_or_else(|| broken(code::TRUNCATED, format!("YDG 头在 {off:#x} 截断")))?;
+            .ok_or_else(|| broken(code::TRUNCATED, format!("YDG header truncated at {off:#x}")))?;
         Ok(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]))
     };
     let width = u16_at(0x20)?;
@@ -136,19 +136,19 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     if width == 0 || height == 0 || width > MAX_DIM || height > MAX_DIM {
         return Err(broken(
             code::LIMIT,
-            format!("YDG 画布非法: {width}x{height}"),
+            format!("invalid YDG canvas: {width}x{height}"),
         ));
     }
     let file_size = u32_at(0x14)? as usize;
     if file_size > bytes.len() {
         return Err(broken(
             code::COUNT,
-            format!("YDG 头声明 {file_size} 字节,实际 {}", bytes.len()),
+            format!("YDG header declares {file_size} bytes, file has {}", bytes.len()),
         ));
     }
     let count = u32_at(0x30)? as usize;
     if count == 0 || count > MAX_FRAMES {
-        return Err(broken(code::LIMIT, format!("YDG 帧数非法: {count}")));
+        return Err(broken(code::LIMIT, format!("invalid YDG frame count: {count}")));
     }
     let mut frames = Vec::with_capacity(count);
     let mut total_height = 0u32;
@@ -161,17 +161,17 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
         if frame_h == 0 {
             return Err(broken(
                 code::LIMIT,
-                format!("YDG 帧 {index} 高度为 0"),
+                format!("YDG frame {index} has height 0"),
             ));
         }
         let end = offset.checked_add(len).ok_or_else(|| {
-            broken(code::LIMIT, format!("YDG 帧 {index} 长度溢出"))
+            broken(code::LIMIT, format!("YDG frame {index} length overflow"))
         })?;
         if end > bytes.len() {
             return Err(broken(
                 code::COUNT,
                 format!(
-                    "YDG 帧 {index} 越过文件尾: {offset:#x}+{len:#x} > {}",
+                    "YDG frame {index} crosses EOF: {offset:#x}+{len:#x} > {}",
                     bytes.len()
                 ),
             ));
@@ -186,7 +186,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     if total_height != u32::from(height) {
         return Err(broken(
             code::COUNT,
-            format!("YDG 画布高 {height} != 帧高之和 {total_height}"),
+            format!("YDG canvas height {height} != frame height sum {total_height}"),
         ));
     }
     Ok(Ydg {
@@ -210,26 +210,26 @@ pub struct QoiImage {
 /// 推进目标行)。
 pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
     if bytes.len() < 22 || &bytes[..4] != b"qoif" {
-        return Err(broken(code::MAGIC, "QOI 头魔数不匹配"));
+        return Err(broken(code::MAGIC, "QOI header magic mismatch"));
     }
     let width = u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     let height = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
     let channels = bytes[12];
     let colorspace = bytes[13];
     if width == 0 || height == 0 || width > 0x2000 || height > 0x2000 {
-        return Err(broken(code::LIMIT, format!("QOI 尺寸非法: {width}x{height}")));
+        return Err(broken(code::LIMIT, format!("invalid QOI size: {width}x{height}")));
     }
     if channels != 3 && channels != 4 {
-        return Err(broken(code::LIMIT, format!("QOI channels 非法: {channels}")));
+        return Err(broken(code::LIMIT, format!("invalid QOI channels: {channels}")));
     }
     if colorspace > 1 {
-        return Err(broken(code::LIMIT, format!("QOI colorspace 非法: {colorspace}")));
+        return Err(broken(code::LIMIT, format!("invalid QOI colorspace: {colorspace}")));
     }
     if u32::from(expect.0) != width || u32::from(expect.1) != height {
         return Err(broken(
             code::COUNT,
             format!(
-                "QOI 尺寸 {width}x{height} 与 YDG 帧表 {}x{} 不一致",
+                "QOI size {width}x{height} disagrees with the YDG frame table {}x{}",
                 expect.0, expect.1
             ),
         ));
@@ -238,7 +238,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
     // `height < 400000000 / width`(宽度/高度分开比,不是 w*h)。
     let pixels = u64::from(width) * u64::from(height);
     if u64::from(height) > 400_000_000 / u64::from(width) || pixels > 64 * 1024 * 1024 {
-        return Err(broken(code::LIMIT, format!("QOI 像素数超限: {width}x{height}")));
+        return Err(broken(code::LIMIT, format!("QOI pixel count over the limit: {width}x{height}")));
     }
 
     let mut out = Vec::with_capacity((pixels * 4) as usize);
@@ -249,7 +249,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
     while produced < pixels {
         let op = *bytes
             .get(p)
-            .ok_or_else(|| broken(code::TRUNCATED, "QOI 数据在像素完成前截断"))?;
+            .ok_or_else(|| broken(code::TRUNCATED, "QOI data truncated before the pixels complete"))?;
         p += 1;
         match op {
             0x00..=0x3f => px = index[op as usize],
@@ -261,7 +261,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             0x80..=0xbf => {
                 let b2 = *bytes
                     .get(p)
-                    .ok_or_else(|| broken(code::TRUNCATED, "QOI LUMA 缺第二字节"))?;
+                    .ok_or_else(|| broken(code::TRUNCATED, "QOI LUMA missing its second byte"))?;
                 p += 1;
                 let dg = (op & 0x3f).wrapping_sub(32);
                 px[0] = px[0].wrapping_add(dg.wrapping_add((b2 >> 4).wrapping_sub(8)));
@@ -284,7 +284,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             0xfe => {
                 let rgb = bytes
                     .get(p..p + 3)
-                    .ok_or_else(|| broken(code::TRUNCATED, "QOI RGB 载荷截断"))?;
+                    .ok_or_else(|| broken(code::TRUNCATED, "QOI RGB payload truncated"))?;
                 px[0] = rgb[0];
                 px[1] = rgb[1];
                 px[2] = rgb[2];
@@ -293,7 +293,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             0xff => {
                 let rgba = bytes
                     .get(p..p + 4)
-                    .ok_or_else(|| broken(code::TRUNCATED, "QOI RGBA 载荷截断"))?;
+                    .ok_or_else(|| broken(code::TRUNCATED, "QOI RGBA payload truncated"))?;
                 px = [rgba[0], rgba[1], rgba[2], rgba[3]];
                 p += 4;
             }

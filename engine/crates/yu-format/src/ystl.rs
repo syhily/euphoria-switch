@@ -34,7 +34,7 @@ use crate::code;
 use crate::container::{read_header, truncated};
 use yu_log::{Boundary, Diag};
 
-/// YSTL 记录尾布局。
+/// YSTL record tail布局。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YstlLayout {
     /// 16 字节尾:filetime + var_count + label_count(无 text_count)。
@@ -120,7 +120,7 @@ impl ScriptList {
                             Diag::fatal(code::YSTL_FIELD, Boundary::Format)
                                 .at_data(origin, consumed as u64)
                                 .with_detail(format!(
-                                    "{} 布局走完 {count} 条后仍有 {} 字节非零尾部",
+                                    "{} layout still has {} non-zero trailing bytes after {count} records",
                                     layout.as_str(),
                                     buf.len() - consumed
                                 )),
@@ -137,7 +137,7 @@ impl ScriptList {
         Err(first_error.unwrap_or_else(|| {
             Diag::fatal(code::YSTL_FIELD, Boundary::Format)
                 .at_data(origin, 0x0C)
-                .with_detail("yst_list.ybn 无任何结构闭合的记录尾布局")
+                .with_detail("no structurally consistent record-tail layout for yst_list.ybn")
         }))
     }
 }
@@ -154,24 +154,24 @@ fn parse_records(
     for _ in 0..count {
         let rec_end = at
             .checked_add(8)
-            .ok_or_else(|| limit(origin, at as u64, "YSTL 记录头"))?;
+            .ok_or_else(|| limit(origin, at as u64, "YSTL record header"))?;
         if rec_end > buf.len() {
-            return Err(truncated(origin, rec_end, buf.len(), "YSTL 记录头"));
+            return Err(truncated(origin, rec_end, buf.len(), "YSTL record header"));
         }
         let index = u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]);
         let name_len =
             u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
         let name_at = at
             .checked_add(8)
-            .ok_or_else(|| limit(origin, at as u64, "YSTL 名字起点"))?;
+            .ok_or_else(|| limit(origin, at as u64, "YSTL name start"))?;
         let tail_at = name_at
             .checked_add(name_len)
-            .ok_or_else(|| limit(origin, name_at as u64, "YSTL 名字长度"))?;
+            .ok_or_else(|| limit(origin, name_at as u64, "YSTL name length"))?;
         let end = tail_at
             .checked_add(tail_len)
-            .ok_or_else(|| limit(origin, tail_at as u64, "YSTL 记录尾"))?;
+            .ok_or_else(|| limit(origin, tail_at as u64, "YSTL record tail"))?;
         if end > buf.len() {
-            return Err(truncated(origin, end, buf.len(), "YSTL 记录尾"));
+            return Err(truncated(origin, end, buf.len(), "YSTL record tail"));
         }
         let tail = &buf[tail_at..end];
         let word = |i: usize| u32::from_le_bytes([tail[i], tail[i + 1], tail[i + 2], tail[i + 3]]);
@@ -196,7 +196,7 @@ fn parse_records(
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }
 
 #[cfg(test)]
@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(list.entries[0].name, b"data\\script\\advlib\\adv.yst");
         assert_eq!(list.entries[0].var_count, 0x7b);
         assert_eq!(list.entries[0].label_count, 0x63);
-        assert_eq!(list.entries[0].text_count, 0, "Old16 无 text_count 字段");
+        assert_eq!(list.entries[0].text_count, 0, "Old16 has no text_count field");
         assert!(!list.entries[1].has_script());
     }
 

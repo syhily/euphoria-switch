@@ -65,10 +65,10 @@ pub enum RewriteError {
 impl std::fmt::Display for RewriteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MissingSpan { seq } => write!(f, "第 {seq} 个替换单元在行内找不到对应 span"),
-            Self::LineBreak { seq } => write!(f, "第 {seq} 个译文中含换行"),
+            Self::MissingSpan { seq } => write!(f, "replacement unit {seq} has no matching span in the line"),
+            Self::LineBreak { seq } => write!(f, "translation {seq} contains a newline"),
             Self::Syntax { seq } => {
-                write!(f, "第 {seq} 个行内文本译文会引入注释/场景标记/命令前缀")
+                write!(f, "inline translation {seq} would introduce a comment/scene marker/command prefix")
             }
         }
     }

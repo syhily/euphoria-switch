@@ -31,7 +31,7 @@ use crate::code;
 use crate::container::{read_header, truncated, u16_at};
 use yu_log::{Boundary, Diag};
 
-/// YSVR 记录头布局。
+/// YSVR record header布局。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YsvLayout {
     /// 8 字节头:kind + flag + file_id + slot + ty + dims(0.495 / v555)。
@@ -132,7 +132,7 @@ impl VarDecls {
                             Diag::fatal(code::YSV_FIELD, Boundary::Format)
                                 .at_data(origin, consumed as u64)
                                 .with_detail(format!(
-                                    "{} 布局走完 {count} 条后仍有 {} 字节非零尾部",
+                                    "{} layout still has {} non-zero trailing bytes after {count} records",
                                     layout.as_str(),
                                     buf.len() - consumed
                                 )),
@@ -149,7 +149,7 @@ impl VarDecls {
         Err(first_error.unwrap_or_else(|| {
             Diag::fatal(code::YSV_FIELD, Boundary::Format)
                 .at_data(origin, 0x0A)
-                .with_detail("ysv.ybn 无任何结构闭合的记录布局")
+                .with_detail("no structurally consistent record layout for ysv.ybn")
         }))
     }
 
@@ -179,9 +179,9 @@ fn parse_records(
     for _ in 0..count {
         let head_end = at
             .checked_add(head_len)
-            .ok_or_else(|| limit(origin, at as u64, "YSVR 记录头"))?;
+            .ok_or_else(|| limit(origin, at as u64, "YSVR record header"))?;
         if head_end > buf.len() {
-            return Err(truncated(origin, head_end, buf.len(), "YSVR 记录头"));
+            return Err(truncated(origin, head_end, buf.len(), "YSVR record header"));
         }
         let kind = buf[at];
         let flag = if layout == YsvLayout::WithFlag {
@@ -196,21 +196,21 @@ fn parse_records(
         if !(1..=3).contains(&kind) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
                 .at_data(origin, at as u64)
-                .with_detail(format!("变量种类字节非法:{kind}({} 布局)", layout.as_str())));
+                .with_detail(format!("invalid variable kind byte: {kind} ({} layout)", layout.as_str())));
         }
         if !(0..=3).contains(&ty) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
                 .at_data(origin, (at + ty_off) as u64)
-                .with_detail(format!("变量类型字节非法:{ty}({} 布局)", layout.as_str())));
+                .with_detail(format!("invalid variable type byte: {ty} ({} layout)", layout.as_str())));
         }
         at = head_end;
         let mut dim_sizes = Vec::with_capacity(dims);
         for _ in 0..dims {
             let dim_end = at
                 .checked_add(4)
-                .ok_or_else(|| limit(origin, at as u64, "YSVR 维度表"))?;
+                .ok_or_else(|| limit(origin, at as u64, "YSVR dimension table"))?;
             if dim_end > buf.len() {
-                return Err(truncated(origin, dim_end, buf.len(), "YSVR 维度表"));
+                return Err(truncated(origin, dim_end, buf.len(), "YSVR dimension table"));
             }
             dim_sizes.push(crate::container::u32_at(buf, at));
             at = dim_end;
@@ -220,9 +220,9 @@ fn parse_records(
             1 | 2 => {
                 let value_end = at
                     .checked_add(8)
-                    .ok_or_else(|| limit(origin, at as u64, "YSVR 数值初值"))?;
+                    .ok_or_else(|| limit(origin, at as u64, "YSVR numeric initial value"))?;
                 if value_end > buf.len() {
-                    return Err(truncated(origin, value_end, buf.len(), "YSVR 数值初值"));
+                    return Err(truncated(origin, value_end, buf.len(), "YSVR numeric initial value"));
                 }
                 let raw = &buf[at..value_end];
                 at = value_end;
@@ -235,16 +235,16 @@ fn parse_records(
             _ => {
                 let body = at
                     .checked_add(2)
-                    .ok_or_else(|| limit(origin, at as u64, "YSVR 串初值长度"))?;
+                    .ok_or_else(|| limit(origin, at as u64, "YSVR string initial value length"))?;
                 if body > buf.len() {
-                    return Err(truncated(origin, body, buf.len(), "YSVR 串初值长度"));
+                    return Err(truncated(origin, body, buf.len(), "YSVR string initial value length"));
                 }
                 let len = usize::from(u16_at(buf, at));
                 let end = body
                     .checked_add(len)
-                    .ok_or_else(|| limit(origin, body as u64, "YSVR 串初值"))?;
+                    .ok_or_else(|| limit(origin, body as u64, "YSVR string initial value"))?;
                 if end > buf.len() {
-                    return Err(truncated(origin, end, buf.len(), "YSVR 串初值"));
+                    return Err(truncated(origin, end, buf.len(), "YSVR string initial value"));
                 }
                 let content = buf[body..end].to_vec();
                 at = end;
@@ -268,7 +268,7 @@ fn parse_records(
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }
 
 #[cfg(test)]
@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(decls.version, 474);
         assert_eq!(decls.layout, YsvLayout::NoFlag);
         assert_eq!(decls.decls.len(), 2);
-        assert_eq!(decls.decls[0].flag, 0, "no-flag 布局 flag 恒 0");
+        assert_eq!(decls.decls[0].flag, 0, "the no-flag layout always has flag 0");
         assert_eq!(decls.decls[0].slot, 10);
         assert_eq!(decls.decls[0].init, Init::Int(400));
         assert_eq!(decls.decls[1].file_id, 7);

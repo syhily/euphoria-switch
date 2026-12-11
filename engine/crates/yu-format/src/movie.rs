@@ -140,14 +140,14 @@ mod tests {
     fn sdk_sample_is_mpeg1() {
         let Ok(root) = std::env::var("YURIS_SAMPLE_SDK0495") else {
             if std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-                panic!("YURIS_REQUIRE_SAMPLES=1 但 YURIS_SAMPLE_SDK0495 未设置");
+                panic!("YURIS_REQUIRE_SAMPLES=1 but YURIS_SAMPLE_SDK0495 is not set");
             }
             return;
         };
         let path = format!("{root}/data/pac/op_movie.mpg");
         let Ok(bytes) = std::fs::read(&path) else {
             if std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-                panic!("YURIS_REQUIRE_SAMPLES=1 但 {path} 缺失");
+                panic!("YURIS_REQUIRE_SAMPLES=1 but {path} is missing");
             }
             return;
         };

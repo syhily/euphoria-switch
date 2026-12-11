@@ -59,7 +59,7 @@ use crate::code;
 use crate::container::{read_header, truncated, u16_at, u32_at};
 use yu_log::{Boundary, Diag};
 
-/// YSCF 头部布局。
+/// YSCF header布局。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YscfLayout {
     /// 0.495:宽 +0x10/高 +0x14,titleLen @ 0x4C,title @ 0x4E。
@@ -193,18 +193,18 @@ impl Yscf {
             }
         }
         match accepted.len() {
-            1 => Ok(accepted.pop().expect("长度 1")),
+            1 => Ok(accepted.pop().expect("length 1")),
             0 => Err(first_error.unwrap_or_else(|| {
                 Diag::fatal(code::YSCF_FIELD, Boundary::Format)
                     .at_data(origin, 0x10)
-                    .with_detail("yscfg.ybn 无任何结构闭合的头部布局")
+                    .with_detail("no structurally consistent header layout for yscfg.ybn")
             })),
             _ => {
                 let names: Vec<&str> = accepted.iter().map(|y| y.layout.as_str()).collect();
                 Err(Diag::fatal(code::YSCF_FIELD, Boundary::Format)
                     .at_data(origin, 0x10)
                     .with_detail(format!(
-                        "yscfg.ybn 有多个布局同时闭合({}),无法唯一裁决",
+                        "multiple layouts close for yscfg.ybn ({}); no unique verdict",
                         names.join("/")
                     )))
             }
@@ -221,7 +221,7 @@ fn parse_with_layout(
     let title_len_off = layout.title_len_off();
     let title_off = layout.title_off();
     if buf.len() < title_off {
-        return Err(truncated(origin, title_off, buf.len(), "YSCF 头部"));
+        return Err(truncated(origin, title_off, buf.len(), "YSCF header"));
     }
     let width = u32_at(buf, layout.width_off());
     let height = u32_at(buf, layout.height_off());
@@ -248,35 +248,35 @@ fn parse_with_layout(
         check(
             bad_width,
             layout.width_off() as u64,
-            format!("画面宽 {width:#x} 不在 0x80..=0x2000(引擎无符号判定)"),
+            format!("screen width {width:#x} outside 0x80..=0x2000 (unsigned engine check)"),
         )?;
         check(
             bad_height,
             layout.height_off() as u64,
-            format!("画面高 {height:#x} 不在 0x10..=0x2000(引擎无符号判定)"),
+            format!("screen height {height:#x} outside 0x10..=0x2000 (unsigned engine check)"),
         )?;
     }
     check(
         flag_28 > 1,
         0x28,
-        format!("开关 +0x28 = {flag_28},只允许 0/1"),
+        format!("switch +0x28 = {flag_28}; only 0/1 allowed"),
     )?;
     check(
         title_len > 0x80,
         title_len_off as u64,
-        format!("标题长度 {title_len} 超过 0x80"),
+        format!("title length {title_len} exceeds 0x80"),
     )?;
     let end = title_off
         .checked_add(title_len)
-        .ok_or_else(|| limit(origin, title_off as u64, "YSCF 标题长度"))?;
+        .ok_or_else(|| limit(origin, title_off as u64, "YSCF title length"))?;
     if end > buf.len() {
-        return Err(truncated(origin, end, buf.len(), "YSCF 标题"));
+        return Err(truncated(origin, end, buf.len(), "YSCF title"));
     }
     if buf[end..].iter().any(|&b| b != 0) {
         return Err(Diag::fatal(code::YSCF_FIELD, Boundary::Format)
             .at_data(origin, end as u64)
             .with_detail(format!(
-                "{} 布局走完标题后仍有 {} 字节非零尾部",
+                "{} layout still has {} non-zero trailing bytes after the title",
                 layout.as_str(),
                 buf.len() - end
             )));
@@ -350,7 +350,7 @@ fn parse_with_layout(
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }
 
 #[cfg(test)]
@@ -490,6 +490,6 @@ mod tests {
         // 0x30 与 0x40 的 titleLen 都是 0;中部全零 ⇒ V255/V292 同时闭合。
         let error = Yscf::parse(&buf, b"ambiguous").unwrap_err();
         assert_eq!(error.code, code::YSCF_FIELD);
-        assert!(error.detail.contains("多个布局"), "{}", error.detail);
+        assert!(error.detail.contains("multiple layouts"), "{}", error.detail);
     }
 }

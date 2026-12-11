@@ -89,7 +89,7 @@ impl<'a> Ymv<'a> {
     /// `origin` 只用于诊断定位(资产路径)。
     pub fn parse(buf: &'a [u8], origin: &[u8]) -> Result<Self, Diag> {
         if buf.len() < HEADER_BYTES {
-            return Err(truncated(origin, HEADER_BYTES, buf.len(), "YSMV 头"));
+            return Err(truncated(origin, HEADER_BYTES, buf.len(), "YSMV header"));
         }
         if buf[0..4] != MAGIC {
             return Err(Diag::fatal(code::MAGIC, Boundary::Format)
@@ -105,17 +105,17 @@ impl<'a> Ymv<'a> {
         if frames == 0 {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, 8)
-                .with_detail("帧数为 0(官方解析器会按 0 帧建结构,无法出图)".to_string()));
+                .with_detail("frame count is 0 (the official parser still builds an empty structure; no output)".to_string()));
         }
         let frames_usize = frames as usize;
         let table_bytes = frames_usize
             .checked_mul(12)
-            .ok_or_else(|| limit_diag(origin, 8, "帧数 × 12 溢出 32 位"))?;
+            .ok_or_else(|| limit_diag(origin, 8, "frame count × 12 overflows 32 bits"))?;
         let tables_end = HEADER_BYTES
             .checked_add(table_bytes)
-            .ok_or_else(|| limit_diag(origin, 8, "表区终点溢出"))?;
+            .ok_or_else(|| limit_diag(origin, 8, "table region end overflow"))?;
         if buf.len() < tables_end {
-            return Err(truncated(origin, tables_end, buf.len(), "YSMV 三张表"));
+            return Err(truncated(origin, tables_end, buf.len(), "YSMV three tables"));
         }
         let ymv = Self {
             buf,
@@ -136,7 +136,7 @@ impl<'a> Ymv<'a> {
                 Diag::fatal(code::LIMIT, Boundary::Format)
                     .at_data(origin, tables_end as u64)
                     .with_detail(format!(
-                        "第 {i} 帧的段区间越界(偏移/长度表与文件长度 {} 不自洽)",
+                        "segment range of frame {i} is out of bounds (offset/length tables inconsistent with file length {})",
                         buf.len()
                     ))
             })?;
@@ -258,7 +258,7 @@ impl DecryptedYmv {
         for i in 0..borrowed.frames() {
             let (start, color_len, alpha_len) = borrowed
                 .frame_spans(i)
-                .ok_or_else(|| limit_diag(origin, 0, format!("第 {i} 帧段区间不可读")))?;
+                .ok_or_else(|| limit_diag(origin, 0, format!("segment range of frame {i} is unreadable")))?;
             let color_end = start + color_len;
             decrypt_in_place(&mut buf[start..color_end]);
             if alpha_len > 0 {
@@ -440,7 +440,7 @@ mod tests {
     fn sdk_samples_parse() {
         let Ok(root) = std::env::var("YURIS_SAMPLE_SDK0495") else {
             if std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-                panic!("YURIS_REQUIRE_SAMPLES=1 但 YURIS_SAMPLE_SDK0495 未设置");
+                panic!("YURIS_REQUIRE_SAMPLES=1 but YURIS_SAMPLE_SDK0495 is not set");
             }
             return;
         };
@@ -467,15 +467,15 @@ mod tests {
                 assert!(info.has_alpha, "{name}");
                 let last = ymv
                     .frame_jpegs(frames - 1)
-                    .unwrap_or_else(|| panic!("{name} 末帧可解"));
-                assert_eq!(&last.0[0..4], &[0xFF, 0xD8, 0xFF, 0xE0], "{name} 颜色段 JPEG");
+                    .unwrap_or_else(|| panic!("{name} last frame decodes"));
+                assert_eq!(&last.0[0..4], &[0xFF, 0xD8, 0xFF, 0xE0], "{name} color segment JPEG");
                 let alpha = last.1.expect("alpha");
-                assert_eq!(&alpha[0..4], &[0xFF, 0xD8, 0xFF, 0xE0], "{name} alpha 段 JPEG");
+                assert_eq!(&alpha[0..4], &[0xFF, 0xD8, 0xFF, 0xE0], "{name} alpha segment JPEG");
                 checked += 1;
             }
         }
         if checked == 0 && std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-            panic!("YURIS_REQUIRE_SAMPLES=1 但 {root} 下未找到 data/pac/*.ymv");
+            panic!("YURIS_REQUIRE_SAMPLES=1 but no data/pac/*.ymv under {root}");
         }
     }
 }

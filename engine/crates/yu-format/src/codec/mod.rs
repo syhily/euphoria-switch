@@ -387,7 +387,7 @@ impl Codec {
             "cp1252" | "windows-1252" | "win1252" => Ok(Codec::Cp1252),
             "utf8" | "utf-8" => Ok(Codec::Utf8),
             other => Err(Diag::fatal(code::CODEC_NAME, Boundary::Format).with_detail(format!(
-                "未知编解码器 `{other}`;可用:{}",
+                "unknown codec `{other}`; available: {}",
                 Codec::ALL
                     .iter()
                     .map(|c| c.as_str())
@@ -408,7 +408,7 @@ impl Codec {
                         origin,
                         at,
                         &format!(
-                            "非法/不完整 UTF-8 序列,起点 0x{:02X}",
+                            "invalid or incomplete UTF-8 sequence starting at 0x{:02X}",
                             bytes.get(at).copied().unwrap_or(0)
                         ),
                     ))
@@ -436,7 +436,7 @@ impl Codec {
                 Some((unit, width)) => {
                     // 生成表保证非零码位均为合法 BMP 标量
                     out.push(char::from_u32(u32::from(unit)).ok_or_else(|| {
-                        invalid(origin, i, &format!("码位 U+{unit:04X} 非法"))
+                        invalid(origin, i, &format!("invalid code point U+{unit:04X}"))
                     })?);
                     i += width;
                 }
@@ -444,7 +444,7 @@ impl Codec {
                     return Err(invalid(
                         origin,
                         i,
-                        &format!("非法/不完整字节序列,起点 0x{b:02X}"),
+                        &format!("invalid or incomplete byte sequence starting at 0x{b:02X}"),
                     ));
                 }
             }
@@ -478,7 +478,7 @@ impl Codec {
                     return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
                         .at_data(origin, index as u64)
                         .with_detail(format!(
-                            "字符 U+{u:04X}({ch:?}) 在 {} 中不可映射",
+                            "character U+{u:04X} ({ch:?}) is not mappable in {}",
                             self.as_str()
                         )));
                 }
@@ -616,14 +616,14 @@ mod tests {
                 assert_eq!(
                     codec.decode(&re, b"t").unwrap(),
                     ch.to_string(),
-                    "往返 {bytes:?}"
+                    "round trip {bytes:?}"
                 );
                 if aliases == 0 || re == bytes {
-                    assert_eq!(re, bytes, "字节往返 {bytes:?}");
+                    assert_eq!(re, bytes, "byte round trip {bytes:?}");
                 }
             }
         }
-        assert_eq!(checked, expect_entries, "条目数应与生成器审计常量一致");
+        assert_eq!(checked, expect_entries, "entry counts must match the generator audit constants");
     }
 
     #[test]
@@ -719,8 +719,8 @@ mod tests {
         while offset < bytes.len() {
             let (ch, width) = codec
                 .next_char(&bytes, offset)
-                .unwrap_or_else(|| panic!("offset {offset} 应可解码"));
-            assert_eq!(width, ch.len_utf8(), "字符 {ch:?} 宽度");
+                .unwrap_or_else(|| panic!("offset {offset} should decode"));
+            assert_eq!(width, ch.len_utf8(), "width of {ch:?}");
             assert_eq!(codec.char_len_at(&bytes, offset), width);
             offset += width;
             chars += 1;
@@ -758,7 +758,7 @@ mod tests {
             Codec::Big5 => BIG5_TABLE.single_high,
             Codec::Cp949 => CP949_TABLE.single_high,
             Codec::Cp1252 => CP1252_TABLE.single_high,
-            Codec::Utf8 => panic!("UTF-8 没有单字节表;本用例只覆盖单/双字节码表"),
+            Codec::Utf8 => panic!("UTF-8 has no single-byte table; this case covers single/double-byte tables only"),
         };
         for b in 0x00u16..0x100 {
             let bytes = [b as u8];
@@ -769,7 +769,7 @@ mod tests {
             }
             let unit = high[usize::from(b) - 0x80];
             if unit == 0 {
-                assert!(decoded.is_err(), "0x{b:02X} 应为非法");
+                assert!(decoded.is_err(), "0x{b:02X} should be invalid");
             } else {
                 let ch = char::from_u32(u32::from(unit)).unwrap();
                 assert_eq!(decoded.unwrap(), ch.to_string());

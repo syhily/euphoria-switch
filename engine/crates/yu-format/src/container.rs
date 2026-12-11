@@ -1,4 +1,4 @@
-//! `.ybn` 家族通用容器头与字节读取工具。
+//! `.ybn` 家族通用container header与字节读取工具。
 //!
 //! 家族成员(证据:ERIS 语料实测 + 旁线 `format-ybn.md` §1):
 //! `YSCM`(ysc)/`YSCF`(yscfg)/`YSER`(yse)/`YSLB`(ysl)/`YSTD`(yst)/
@@ -12,7 +12,7 @@
 use crate::code;
 use yu_log::{Boundary, Diag};
 
-/// 已解析的 16 字节容器头。
+/// 已解析的 16 字节container header。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     /// `+0x04` 版本(ERIS 语料为 495)。
@@ -23,16 +23,16 @@ pub struct Header {
     pub word0c: u32,
 }
 
-/// 读容器头并校验魔数。`origin` 用于诊断定位(如 `ysbin/ysc.ybn`)。
+/// 读container header并校验魔数。`origin` 用于诊断定位(如 `ysbin/ysc.ybn`)。
 pub fn read_header(buf: &[u8], origin: &[u8], magic: &[u8; 4]) -> Result<Header, Diag> {
     if buf.len() < 16 {
-        return Err(truncated(origin, 16, buf.len(), "容器头"));
+        return Err(truncated(origin, 16, buf.len(), "container header"));
     }
     if &buf[0..4] != magic {
         return Err(Diag::fatal(code::MAGIC, Boundary::Format)
             .at_data(origin, 0)
             .with_detail(format!(
-                "魔数不符:期望 {:?},实际 {:?}",
+                "magic mismatch: expected {:?}, got {:?}",
                 std::str::from_utf8(magic).unwrap_or("?"),
                 String::from_utf8_lossy(&buf[0..4])
             )));
@@ -47,7 +47,7 @@ pub fn read_header(buf: &[u8], origin: &[u8], magic: &[u8; 4]) -> Result<Header,
 pub(crate) fn truncated(origin: &[u8], need: usize, have: usize, what: &str) -> Diag {
     Diag::fatal(code::TRUNCATED, Boundary::Format)
         .at_data(origin, have as u64)
-        .with_detail(format!("{what}:需要 {need} 字节,实际 {have} 字节"))
+        .with_detail(format!("{what}: needs {need} bytes, got {have} bytes"))
 }
 
 pub(crate) fn u32_at(buf: &[u8], at: usize) -> u32 {

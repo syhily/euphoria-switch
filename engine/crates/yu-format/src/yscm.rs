@@ -74,20 +74,20 @@ impl CommandTable {
         let mut at = 0x10usize;
         let mut commands = Vec::with_capacity(count.min(4096));
         for _index in 0..count {
-            let name_end = find_nul(buf, at, origin, "YSCM 命令名")?;
+            let name_end = find_nul(buf, at, origin, "YSCM command name")?;
             let name = &buf[at..name_end];
             let argc = *buf.get(name_end + 1).ok_or_else(|| {
-                truncated(origin, name_end + 2, buf.len(), "YSCM 命令参数个数")
+                truncated(origin, name_end + 2, buf.len(), "YSCM command argument count")
             })?;
             let mut at_arg = name_end + 2;
             let mut args = Vec::with_capacity(usize::from(argc));
             for _ in 0..argc {
-                let end = find_nul(buf, at_arg, origin, "YSCM 参数名")?;
+                let end = find_nul(buf, at_arg, origin, "YSCM argument name")?;
                 let flag = *buf.get(end + 1).ok_or_else(|| {
-                    truncated(origin, end + 2, buf.len(), "YSCM 参数元数据")
+                    truncated(origin, end + 2, buf.len(), "YSCM argument metadata")
                 })?;
                 let kind = *buf.get(end + 2).ok_or_else(|| {
-                    truncated(origin, end + 3, buf.len(), "YSCM 参数元数据")
+                    truncated(origin, end + 3, buf.len(), "YSCM argument metadata")
                 })?;
                 args.push(Arg {
                     name: String::from_utf8_lossy(&buf[at_arg..end]).into_owned().into(),
@@ -105,7 +105,7 @@ impl CommandTable {
         }
         let mut messages = Vec::with_capacity(MESSAGE_COUNT);
         for _ in 0..MESSAGE_COUNT {
-            let end = find_nul(buf, at, origin, "YSCM 消息")?;
+            let end = find_nul(buf, at, origin, "YSCM message")?;
             messages.push(buf[at..end].to_vec());
             at = end + 1;
         }
@@ -114,7 +114,7 @@ impl CommandTable {
                 origin,
                 at + KEY_TABLE_BYTES,
                 buf.len(),
-                "YSCM 尾部附表",
+                "YSCM trailing table",
             ));
         }
         let mut key_table = Box::new([0u8; KEY_TABLE_BYTES]);

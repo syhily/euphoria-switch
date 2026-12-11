@@ -67,7 +67,7 @@ impl YslLabels {
         let block_at = 0x0Cusize;
         let records_at = block_at + HASH_BLOCK_BYTES;
         if records_at > buf.len() {
-            return Err(truncated(origin, records_at, buf.len(), "YSLB 索引块"));
+            return Err(truncated(origin, records_at, buf.len(), "YSLB index block"));
         }
         let mut hash_block = Box::new([0u8; HASH_BLOCK_BYTES]);
         hash_block.copy_from_slice(&buf[block_at..records_at]);
@@ -75,19 +75,19 @@ impl YslLabels {
         let mut entries = Vec::with_capacity(count.min(8192));
         for _ in 0..count {
             let name_len = *buf.get(at).ok_or_else(|| {
-                truncated(origin, at.saturating_add(1), buf.len(), "YSLB 名字长度")
+                truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length")
             })? as usize;
             let name_at = at
                 .checked_add(1)
-                .ok_or_else(|| limit(origin, at as u64, "YSLB 名字起点"))?;
+                .ok_or_else(|| limit(origin, at as u64, "YSLB name start"))?;
             let tail_at = name_at
                 .checked_add(name_len)
-                .ok_or_else(|| limit(origin, name_at as u64, "YSLB 名字长度"))?;
+                .ok_or_else(|| limit(origin, name_at as u64, "YSLB name length"))?;
             let end = tail_at
                 .checked_add(12)
-                .ok_or_else(|| limit(origin, tail_at as u64, "YSLB 记录尾"))?;
+                .ok_or_else(|| limit(origin, tail_at as u64, "YSLB record tail"))?;
             if end > buf.len() {
-                return Err(truncated(origin, end, buf.len(), "YSLB 记录尾"));
+                return Err(truncated(origin, end, buf.len(), "YSLB record tail"));
             }
             let word = |i: usize| {
                 u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap())
@@ -120,5 +120,5 @@ impl YslLabels {
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }

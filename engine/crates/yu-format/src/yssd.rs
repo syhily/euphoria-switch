@@ -124,7 +124,7 @@ impl YssdSave {
             return Err(Diag::fatal(code::LIMIT, Boundary::Format)
                 .at_data(origin, 0x0C)
                 .with_detail(format!(
-                    "YSSD 偏移表容量 {capacity:#x} 超出 16 位块号槽上限"
+                    "YSSD offset table capacity {capacity:#x} exceeds the 16-bit block slot cap"
                 )));
         }
         let table_end = capacity
@@ -133,10 +133,10 @@ impl YssdSave {
             .ok_or_else(|| {
                 Diag::fatal(code::LIMIT, Boundary::Format)
                     .at_data(origin, 0x0C)
-                    .with_detail(format!("YSSD 偏移表容量 {capacity:#x} 导致表长溢出"))
+                    .with_detail(format!("YSSD offset table capacity {capacity:#x} overflows the table length"))
             })?;
         if buf.len() < table_end {
-            return Err(truncated(origin, table_end, buf.len(), "YSSD 头+偏移表"));
+            return Err(truncated(origin, table_end, buf.len(), "YSSD header + offset table"));
         }
         let mut entries = Vec::new();
         let mut index: std::collections::BTreeMap<u32, u16> = Default::default();
@@ -150,9 +150,9 @@ impl YssdSave {
         for i in 0..block_count {
             let head_end = at
                 .checked_add(0x10)
-                .ok_or_else(|| limit(origin, at as u64, "YSSD 块头"))?;
+                .ok_or_else(|| limit(origin, at as u64, "YSSD block header"))?;
             if head_end > buf.len() {
-                return Err(truncated(origin, head_end, buf.len(), "YSSD 块头"));
+                return Err(truncated(origin, head_end, buf.len(), "YSSD block header"));
             }
             let dno = u32_at(buf, at);
             let slot = usize::try_from(dno)
@@ -162,12 +162,12 @@ impl YssdSave {
                 .ok_or_else(|| {
                     Diag::fatal(code::COUNT, Boundary::Format)
                         .at_data(origin, at as u64)
-                        .with_detail(format!("YSSD 块 {i} 的 DNO={dno} 不在 1..={capacity}"))
+                        .with_detail(format!("YSSD block {i} has DNO={dno} outside 1..={capacity}"))
                 })?;
             if index.contains_key(&dno) {
                 return Err(Diag::fatal(code::COUNT, Boundary::Format)
                     .at_data(origin, at as u64)
-                    .with_detail(format!("YSSD 块 {i}: DNO={dno} 重复")));
+                    .with_detail(format!("YSSD block {i}: duplicate DNO={dno}")));
             }
             // 真实 DNO 的表项必须回指本块(官方容器两处一致)。
             let table_off = u32_at(buf, 0x10 + slot * 4) as usize;
@@ -175,16 +175,16 @@ impl YssdSave {
                 return Err(Diag::fatal(code::COUNT, Boundary::Format)
                     .at_data(origin, (0x10 + slot * 4) as u64)
                     .with_detail(format!(
-                        "YSSD 块号与偏移表不符:DNO={dno} 表项={table_off:#x},实际块偏移={at:#x}"
+                        "YSSD block number disagrees with the offset table: DNO={dno} table entry={table_off:#x}, actual block offset={at:#x}"
                     )));
             }
             let clen = u32_at(buf, at + 8) as usize;
             let payload_at = at + 0x10;
             let end = payload_at
                 .checked_add(clen)
-                .ok_or_else(|| limit(origin, payload_at as u64, "YSSD 块载荷"))?;
+                .ok_or_else(|| limit(origin, payload_at as u64, "YSSD block payload"))?;
             if end > buf.len() {
-                return Err(truncated(origin, end, buf.len(), "YSSD 块载荷"));
+                return Err(truncated(origin, end, buf.len(), "YSSD block payload"));
             }
             index.insert(dno, entries.len() as u16);
             entries.push(YssdEntry {
@@ -203,7 +203,7 @@ impl YssdSave {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, at as u64)
                 .with_detail(format!(
-                    "YSSD 块区之后仍有 {} 字节非零尾随(块数 {block_count})",
+                    "{} non-zero trailing bytes after the YSSD block region (block count {block_count})",
                     buf.len() - at
                 )));
         }
@@ -235,18 +235,18 @@ impl YssdSave {
         for i in 0..count {
             let head_end = at
                 .checked_add(8)
-                .ok_or_else(|| limit(origin, at as u64, "YSSD 旧式记录头"))?;
+                .ok_or_else(|| limit(origin, at as u64, "YSSD legacy record header"))?;
             if head_end > buf.len() {
-                return Err(truncated(origin, head_end, buf.len(), "YSSD 旧式记录头"));
+                return Err(truncated(origin, head_end, buf.len(), "YSSD legacy record header"));
             }
             let dno = u32_at(buf, at);
-            // 官方记录按 id 升序(gsd = 1,2,3,4,11,12,13);0/倒序说明
+            // 官方records are ascending by id(gsd = 1,2,3,4,11,12,13);0/倒序说明
             // 布局判断错了,不能当成“空槽”放行。
             if dno == 0 || dno <= prev_dno {
                 return Err(Diag::fatal(code::COUNT, Boundary::Format)
                     .at_data(origin, at as u64)
                     .with_detail(format!(
-                        "YSSD 旧式记录 {i}: id={dno} 非升序(前一条 {prev_dno})"
+                        "YSSD legacy record {i}: id={dno} not ascending (previous {prev_dno})"
                     )));
             }
             prev_dno = dno;
@@ -264,7 +264,7 @@ impl YssdSave {
                     return Err(Diag::fatal(code::LIMIT, Boundary::Format)
                         .at_data(origin, payload_at as u64)
                         .with_detail(format!(
-                            "YSSD 旧式记录 DNO={dno}: btype={other} 载荷长度规则未取证"
+                            "YSSD legacy record DNO={dno}: btype={other} payload length rule is not evidenced"
                         )));
                 }
             };
@@ -290,7 +290,7 @@ impl YssdSave {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, at as u64)
                 .with_detail(format!(
-                    "YSSD 旧式记录区之后仍有 {} 字节非零尾随(记录数 {count})",
+                    "{} non-zero trailing bytes after the YSSD legacy record region (record count {count})",
                     buf.len() - at
                 )));
         }
@@ -315,30 +315,30 @@ impl YssdSave {
 /// 计算旧式记录里 `YssdValue` 载荷的结束偏移(只读头,不解数据)。
 fn legacy_value_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<usize, Diag> {
     if at + 8 > buf.len() {
-        return Err(truncated(origin, at + 8, buf.len(), "YSSD 旧式值头"));
+        return Err(truncated(origin, at + 8, buf.len(), "YSSD legacy value header"));
     }
     let ty = u32_at(buf, at);
     if !matches!(ty, 1..=3) {
         return Err(Diag::fatal(code::COUNT, Boundary::Format)
             .at_data(origin, at as u64)
-            .with_detail(format!("YSSD 旧式记录 DNO={dno}: 值类型 {ty} 不在 1..=3")));
+            .with_detail(format!("YSSD legacy record DNO={dno}: value type {ty} outside 1..=3")));
     }
     let dim = u32_at(buf, at + 4) as usize;
     if dim > 8 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, (at + 4) as u64)
-            .with_detail(format!("YSSD 旧式记录 DNO={dno}: 维数 {dim} > 8")));
+            .with_detail(format!("YSSD legacy record DNO={dno}: dimensions {dim} > 8")));
     }
     let head = at + 8 + dim * 4 + 4;
     if head > buf.len() {
-        return Err(truncated(origin, head, buf.len(), "YSSD 旧式值边界"));
+        return Err(truncated(origin, head, buf.len(), "YSSD legacy value boundary"));
     }
     let dlen = u32_at(buf, at + 8 + dim * 4) as usize;
     let end = head
         .checked_add(dlen)
-        .ok_or_else(|| limit(origin, head as u64, "YSSD 旧式值载荷"))?;
+        .ok_or_else(|| limit(origin, head as u64, "YSSD legacy value payload"))?;
     if end > buf.len() {
-        return Err(truncated(origin, end, buf.len(), "YSSD 旧式值载荷"));
+        return Err(truncated(origin, end, buf.len(), "YSSD legacy value payload"));
     }
     Ok(end)
 }
@@ -354,12 +354,12 @@ pub fn zlib_decompress(
     let mut decoder = flate2::read::ZlibDecoder::new(src);
     decoder
         .read_to_end(&mut out)
-        .map_err(|e| codec_diag(origin, dno, format!("zlib 解压失败: {e}")))?;
+        .map_err(|e| codec_diag(origin, dno, format!("zlib decompress failed: {e}")))?;
     if out.len() as u64 != u64::from(expected_len) {
         return Err(codec_diag(
             origin,
             dno,
-            format!("zlib 解压长不符:头称 {},实际 {}", expected_len, out.len()),
+            format!("zlib decompress length mismatch: header says {}, got {}", expected_len, out.len()),
         ));
     }
     Ok(out)
@@ -403,7 +403,7 @@ fn codec_diag(origin: &[u8], dno: u32, detail: String) -> Diag {
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
-        .with_detail(format!("{what} 超出可表示范围"))
+        .with_detail(format!("{what} exceeds the representable range"))
 }
 
 /// 已解压的值载荷(块类型 0;`FUN_0044564d` 同族消费形态)。
@@ -461,13 +461,13 @@ impl YssdValue {
     /// 从已解压字节解析(结构闭合校验;官方 7 文件全量通过)。
     pub fn parse(raw: &[u8], origin: &[u8], dno: u32) -> Result<Self, Diag> {
         if raw.len() < 8 {
-            return Err(truncated(origin, 8, raw.len(), "YSSD 值载荷头"));
+            return Err(truncated(origin, 8, raw.len(), "YSSD value payload header"));
         }
         let Some(ty) = YssdValueType::parse(u32_at(raw, 0)) else {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, 0)
                 .with_detail(format!(
-                    "DNO={dno}:值类型 {} 不在 1(INT)/2(FLT)/3(STR)",
+                    "DNO={dno}: value type {} outside 1(INT)/2(FLT)/3(STR)",
                     u32_at(raw, 0)
                 )));
         };
@@ -475,12 +475,12 @@ impl YssdValue {
         if dim > 8 {
             return Err(Diag::fatal(code::LIMIT, Boundary::Format)
                 .at_data(origin, 4)
-                .with_detail(format!("DNO={dno}:维数 {dim} > 8(引擎上限 900000 同族)")));
+                .with_detail(format!("DNO={dno}: dimensions {dim} > 8 (engine caps the family at 900000)")));
         }
         let dims_at = 8;
         let dlen_at = dims_at + dim * 4;
         if raw.len() < dlen_at + 4 {
-            return Err(truncated(origin, dlen_at + 4, raw.len(), "YSSD 值载荷边界"));
+            return Err(truncated(origin, dlen_at + 4, raw.len(), "YSSD value payload boundary"));
         }
         let dims: Vec<u32> = raw[dims_at..dlen_at]
             .chunks_exact(4)
@@ -493,7 +493,7 @@ impl YssdValue {
                 origin,
                 data_at + dlen,
                 raw.len(),
-                "YSSD 值载荷数据",
+                "YSSD value payload data",
             ));
         }
         let data = raw[data_at..data_at + dlen].to_vec();
@@ -521,7 +521,7 @@ impl YssdValue {
                             origin,
                             data_at + cursor + 4,
                             data_at + data.len(),
-                            &format!("DNO={dno}:STR 元素[{i}]长度头"),
+                            &format!("DNO={dno}: STR element [{i}] length header"),
                         ));
                     }
                     let len = u32_at(&data[cursor..], 0) as u64;
@@ -531,7 +531,7 @@ impl YssdValue {
                             origin,
                             data_at + cursor + len as usize,
                             data_at + data.len(),
-                            &format!("DNO={dno}:STR 元素[{i}]内容"),
+                            &format!("DNO={dno}: STR element [{i}] content"),
                         ));
                     }
                     cursor += len as usize;
@@ -544,7 +544,7 @@ impl YssdValue {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, dlen_at as u64)
                 .with_detail(format!(
-                    "DNO={dno}:数据长 {dlen} 与类型/维数闭合不符(应 {elements})"
+                    "DNO={dno}: data length {dlen} disagrees with type/dimensions (expected {elements})"
                 )));
         }
         Ok(Self { ty, dims, data })
@@ -590,7 +590,7 @@ impl BlockCodec {
         match value.trim().to_ascii_lowercase().as_str() {
             "zlib" => Ok(Self::Zlib),
             "snappy" => Ok(Self::Snappy),
-            other => Err(format!("save_codec 只接受 zlib|snappy,收到 `{other}`")),
+            other => Err(format!("save_codec accepts only zlib|snappy, got `{other}`")),
         }
     }
 
@@ -733,7 +733,7 @@ impl YssdWriter {
     pub fn set_block(&mut self, dno: u32, body: Vec<u8>) {
         debug_assert!(
             (1..=1024).contains(&dno),
-            "DNO 越界(手册 file/save.html:1~1024)"
+            "DNO out of range (manual file/save.html: 1~1024)"
         );
         self.blocks.push((dno, body));
     }
@@ -825,7 +825,7 @@ impl YssdLegacyWriter {
 /// (`w*h*4`);两者都是自描述长度,旧式记录因此不需要 `clen/ulen`。
 fn legacy_image_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<usize, Diag> {
     if at + 8 > buf.len() {
-        return Err(truncated(origin, at + 8, buf.len(), "YSSD 旧式图像头"));
+        return Err(truncated(origin, at + 8, buf.len(), "YSSD legacy image header"));
     }
     let a_len = u32_at(buf, at) as usize;
     let b_len = u32_at(buf, at + 4) as usize;
@@ -833,21 +833,21 @@ fn legacy_image_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<us
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, at as u64)
             .with_detail(format!(
-                "YSSD 旧式记录 DNO={dno}: 图像 A 段长度 {a_len} 不在 1..=0x10000"
+                "YSSD legacy record DNO={dno}: image A segment length {a_len} outside 1..=0x10000"
             )));
     }
     if b_len == 0 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, (at + 4) as u64)
-            .with_detail(format!("YSSD 旧式记录 DNO={dno}: 图像 B 段长度为 0")));
+            .with_detail(format!("YSSD legacy record DNO={dno}: image B segment length is 0")));
     }
     let end = at
         .checked_add(8)
         .and_then(|n| n.checked_add(a_len))
         .and_then(|n| n.checked_add(b_len))
-        .ok_or_else(|| limit(origin, at as u64, "YSSD 旧式图像载荷"))?;
+        .ok_or_else(|| limit(origin, at as u64, "YSSD legacy image payload"))?;
     if end > buf.len() {
-        return Err(truncated(origin, end, buf.len(), "YSSD 旧式图像载荷"));
+        return Err(truncated(origin, end, buf.len(), "YSSD legacy image payload"));
     }
     Ok(end)
 }
@@ -867,7 +867,7 @@ impl YssdConfigPayload {
                 origin,
                 8,
                 raw.len(),
-                &format!("DNO={dno} 配置载荷头"),
+                &format!("DNO={dno} config payload header"),
             ));
         }
         let (a_len, b_len) = (u32_at(raw, 0) as usize, u32_at(raw, 4) as usize);
@@ -876,7 +876,7 @@ impl YssdConfigPayload {
                 origin,
                 8 + a_len + b_len,
                 raw.len(),
-                &format!("DNO={dno} 配置载荷段(头称 A={a_len} B={b_len})"),
+                &format!("DNO={dno} config payload segments (header says A={a_len} B={b_len})"),
             ));
         }
         Ok(Self {
@@ -930,7 +930,7 @@ fn decompress_payload(
                 origin,
                 dno,
                 format!(
-                    "压缩层既不是 zlib 也不是 snappy(zlib: {};snappy: {snappy_err})",
+                    "the compression layer is neither zlib nor snappy (zlib: {}; snappy: {snappy_err})",
                     zlib_err.detail
                 ),
             )),
@@ -948,7 +948,7 @@ pub fn parse_multi_payload(raw: &[u8], origin: &[u8], dno: u32) -> Result<Vec<Ys
                 origin,
                 cursor + 12,
                 raw.len(),
-                &format!("DNO={dno} 多变量子块头"),
+                &format!("DNO={dno} multi-variable sub-block header"),
             ));
         }
         let pad = u16_at(raw, cursor);
@@ -961,7 +961,7 @@ pub fn parse_multi_payload(raw: &[u8], origin: &[u8], dno: u32) -> Result<Vec<Ys
                 origin,
                 cursor + clen,
                 raw.len(),
-                "YSSD 多变量子块载荷",
+                "YSSD multi-variable sub-block payload",
             ));
         }
         subs.push(YssdSubBlock {
@@ -1025,7 +1025,7 @@ mod tests {
         assert_eq!(BlockCodec::parse("zlib"), Ok(BlockCodec::Zlib));
         assert_eq!(BlockCodec::parse(" Snappy "), Ok(BlockCodec::Snappy));
         let error = BlockCodec::parse("lz4").unwrap_err();
-        assert!(error.contains("zlib|snappy"), "文案要列全取值: {error}");
+        assert!(error.contains("zlib|snappy"), "the message must list all accepted values: {error}");
         // 规范名可往返。
         for codec in [BlockCodec::Zlib, BlockCodec::Snappy] {
             assert_eq!(BlockCodec::parse(codec.as_str()), Ok(codec));
@@ -1134,7 +1134,7 @@ mod tests {
             bytes.extend_from_slice(&0u32.to_le_bytes()); // 块数
             bytes.extend_from_slice(&DEFAULT_OFFSET_TABLE_LEN.to_le_bytes());
             bytes.resize(DEFAULT_TABLE_END, 0);
-            let save = YssdSave::parse(&bytes, b"t").expect("结构合法即接受");
+            let save = YssdSave::parse(&bytes, b"t").expect("a valid structure is accepted");
             assert_eq!(save.version, version);
             assert!(save.entries.is_empty());
         }
@@ -1145,7 +1145,7 @@ mod tests {
         zero.extend_from_slice(&0x1234u32.to_le_bytes());
         zero.extend_from_slice(&0u32.to_le_bytes());
         zero.extend_from_slice(&0u32.to_le_bytes());
-        let empty = YssdSave::parse(&zero, b"t").expect("空旧式容器");
+        let empty = YssdSave::parse(&zero, b"t").expect("empty legacy container");
         assert_eq!(empty.layout, YssdLayout::Legacy);
         assert!(empty.entries.is_empty());
 
@@ -1182,7 +1182,7 @@ mod tests {
         let save = YssdSave::parse(&bytes, b"t").expect("parse");
         assert_eq!(save.entry(2).expect("dno2").var_id, 0x1234);
         assert!(save.entry(1).is_none());
-        assert!(save.entry(5).is_none(), "超出表容量 = None");
+        assert!(save.entry(5).is_none(), "past the table capacity = None");
     }
 
     #[test]
@@ -1256,7 +1256,7 @@ mod tests {
         assert_eq!(
             save.entries.iter().map(|e| e.dno).collect::<Vec<_>>(),
             vec![1, 2010],
-            "记录按 id 升序"
+            "records are ascending by id"
         );
         assert_eq!(
             save.entry(2010).expect("dno 2010").decompress(b"t").unwrap(),
@@ -1293,7 +1293,7 @@ mod tests {
         let mut writer = YssdLegacyWriter::new(0x107);
         writer.set_block(1, 2, 0, 0, payload.to_bytes());
         let bytes = writer.build();
-        let err = YssdSave::parse(&bytes, b"t").expect_err("btype 2 长度未知");
+        let err = YssdSave::parse(&bytes, b"t").expect_err("btype 2 length unknown");
         assert!(err.detail.contains("btype=2"), "{}", err.detail);
     }
 

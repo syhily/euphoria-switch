@@ -82,12 +82,12 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
             bytes,
             HEADER_BYTES,
             bytes.len(),
-            "YCG 头部",
+            "YCG header",
         ));
     }
     if !is_ycg(bytes) {
         return Err(Diag::fatal(code::MAGIC, Boundary::Format).with_detail(format!(
-            "YCG 魔数不符: {:02x?}",
+            "YCG magic mismatch: {:02x?}",
             &bytes[..4]
         )));
     }
@@ -95,11 +95,11 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
     let height = u32_at(bytes, 0x08);
     if width == 0 || height == 0 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
-            .with_detail(format!("YCG 尺寸为 0: {width}x{height}")));
+            .with_detail(format!("YCG zero size: {width}x{height}")));
     }
     if width > MAX_DIMENSION || height > MAX_DIMENSION {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format).with_detail(format!(
-            "YCG 尺寸超过官方上限 {MAX_DIMENSION}: {width}x{height}"
+            "YCG size exceeds the official cap {MAX_DIMENSION}: {width}x{height}"
         )));
     }
     let expected = (width as usize)
@@ -107,7 +107,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
         .and_then(|px| px.checked_mul(4))
         .ok_or_else(|| {
             Diag::fatal(code::LIMIT, Boundary::Format)
-                .with_detail(format!("YCG 像素字节溢出: {width}x{height}"))
+                .with_detail(format!("YCG pixel byte overflow: {width}x{height}"))
         })?;
     let method = u32_at(bytes, 0x10);
     let mut pixels = Vec::with_capacity(expected);
@@ -116,7 +116,7 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
         0 => {
             let body = &bytes[HEADER_BYTES..];
             if body.len() < expected {
-                return Err(truncated(bytes, HEADER_BYTES + expected, bytes.len(), "YCG 原样像素"));
+                return Err(truncated(bytes, HEADER_BYTES + expected, bytes.len(), "YCG raw pixels"));
             }
             pixels.extend_from_slice(&body[..expected]);
         }
@@ -128,17 +128,17 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
             let packed2 = u32_at(bytes, 0x34) as usize;
             if raw1.checked_add(raw2) != Some(expected) {
                 return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(format!(
-                    "YCG 两段长度 raw1={raw1}+raw2={raw2} != 像素字节 {expected}"
+                    "YCG segment lengths raw1={raw1}+raw2={raw2} != pixel bytes {expected}"
                 )));
             }
             let mut offset = HEADER_BYTES;
             for (packed, raw, which) in [(packed1, raw1, 1u8), (packed2, raw2, 2u8)] {
                 let end = offset.checked_add(packed).ok_or_else(|| {
                     Diag::fatal(code::LIMIT, Boundary::Format)
-                        .with_detail("YCG 压缩流偏移溢出".to_string())
+                        .with_detail("YCG compressed stream offset overflow".to_string())
                 })?;
                 if end > bytes.len() {
-                    return Err(truncated(bytes, end, bytes.len(), "YCG zlib 流"));
+                    return Err(truncated(bytes, end, bytes.len(), "YCG zlib stream"));
                 }
                 // `raw == 0` 的段仍占 `packed` 字节（官方按 `[+0x24]` 跳过
                 // 第一段的位置再读第二段；`cgsys/dummy` 就是 raw1=0/
@@ -151,13 +151,13 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
                 let mut decoded = Vec::with_capacity(raw);
                 decoder.read_to_end(&mut decoded).map_err(|error| {
                     Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(format!(
-                        "YCG 第 {which} 段 zlib 解压失败: {error}"
+                        "YCG segment {which} zlib decompress failed: {error}"
                     ))
                 })?;
                 if decoded.len() != raw {
                     return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(
                         format!(
-                            "YCG 第 {which} 段长度不符: 头部 {raw},实际 {}",
+                            "YCG segment {which} length mismatch: header {raw}, got {}",
                             decoded.len()
                         ),
                     ));
@@ -169,13 +169,13 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
         other => {
             return Err(
                 Diag::fatal(code::YCG_UNSUPPORTED, Boundary::Format)
-                    .with_detail(format!("YCG method {other}(官方只写 method 0/1 像素)")),
+                    .with_detail(format!("YCG method {other} (official pixels use method 0/1 only)")),
             )
         }
     }
     if pixels.len() != expected {
         return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(format!(
-            "YCG 像素字节不符: 期望 {expected},实际 {}",
+            "YCG pixel byte mismatch: expected {expected}, got {}",
             pixels.len()
         )));
     }
@@ -268,19 +268,19 @@ mod tests {
     fn rejects_unsupported_method_and_bad_lengths() {
         let mut bytes = header(1, 1, 2);
         bytes.extend_from_slice(&[0, 0, 0, 0]);
-        assert!(decode(&bytes).is_err(), "method 2 必须显式失败");
+        assert!(decode(&bytes).is_err(), "method 2 must fail explicitly");
 
         let mut bytes = header(1, 1, 1);
         bytes[0x20..0x24].copy_from_slice(&8u32.to_le_bytes());
         bytes[0x24..0x28].copy_from_slice(&0u32.to_le_bytes());
         bytes[0x30..0x34].copy_from_slice(&4u32.to_le_bytes());
         bytes[0x34..0x38].copy_from_slice(&0u32.to_le_bytes());
-        assert!(decode(&bytes).is_err(), "raw1+raw2 必须等于像素字节");
+        assert!(decode(&bytes).is_err(), "raw1+raw2 must equal the pixel bytes");
     }
 
     #[test]
     fn respects_official_dimension_limit() {
         let bytes = header(MAX_DIMENSION + 1, 1, 0);
-        assert!(decode(&bytes).is_err(), "超过 0x2000 必须拒绝");
+        assert!(decode(&bytes).is_err(), "sizes above 0x2000 must be rejected");
     }
 }
