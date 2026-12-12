@@ -1297,27 +1297,13 @@ pub(crate) fn resolve_ref(
             let gpu_id = gpu
                 .ensure_movie(ctx, textures, asset, *frame)
                 .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?;
-            Rc::new(TexRef {
-                id: uploaded.id,
-                width: uploaded.width,
-                height: uploaded.height,
-                texture: uploaded.texture.clone(),
-                view: uploaded.view.clone(),
-            })
+            gpu.shared(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?
         }
         TextureRef::Asset(key) => {
             let gpu_id = gpu
                 .ensure_asset(ctx, textures, key)
                 .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?;
-            Rc::new(TexRef {
-                id: uploaded.id,
-                width: uploaded.width,
-                height: uploaded.height,
-                texture: uploaded.texture.clone(),
-                view: uploaded.view.clone(),
-            })
+            gpu.shared(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?
         }
         TextureRef::SolidBlack1x1 => {
             let gpu_id = gpu
@@ -2321,7 +2307,7 @@ fn apply_copy(
         return Ok(());
     }
     let layer_source = match &copy.source {
-        CopySource::Layer(id) if !copy.has_frozen_empty_source() => Some(id),
+        CopySource::Layer(id) if !copy.has_frozen_empty_source() && copy.frozen_pixel.is_none() => Some(id),
         _ => None,
     };
     if let Some(id) = layer_source {
@@ -2336,7 +2322,7 @@ fn apply_copy(
 
     let screen_source = copy.source.is_screen();
     let source = match &copy.source {
-        CopySource::Layer(id) if copy.has_frozen_empty_source() => {
+        CopySource::Layer(id) if copy.has_frozen_empty_source() || copy.frozen_pixel.is_some() => {
             let tex = resolve_ref(
                 ctx,
                 textures,
@@ -2344,7 +2330,7 @@ fn apply_copy(
                 targets,
                 id,
                 &TextureRef::SolidBlack1x1,
-                None,
+                copy.frozen_pixel,
                 SOLID_EMPTY,
                 bases,
             )?;
@@ -2462,10 +2448,7 @@ fn apply_copy(
             if width == 0 || height == 0 {
                 return Err("group.size.zero".to_string());
             }
-            let target = targets
-                .ensure_offscreen(ctx, group, width, height, pipelines)
-                .map_err(|diag| diag.code.to_string())?;
-            let tex = Rc::new(TexRef::from_target(target));
+            let tex = surfaces.acquire(ctx, width, height, "frozen group")?;
             let group_layers = frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
             compose_copy_pass(
                 ctx,
@@ -2520,7 +2503,8 @@ fn apply_copy(
         clip_h,
     };
 
-    let dedup_key = (copy.texts.is_empty() && !screen_source).then(|| SnapshotDedupKey {
+    let reusable = !screen_source && !targets.is_offscreen_texture(source.tex.id);
+    let dedup_key = (copy.texts.is_empty() && reusable).then(|| SnapshotDedupKey {
         source_tex: source.tex.id,
         source_hash: source.hash,
         x0,
@@ -2532,12 +2516,10 @@ fn apply_copy(
         full,
     });
 
-    let may_defer = copy.texts.is_empty()
-        && !screen_source
-        && !reads.snapshots.contains(&copy.id)
-        && !reads.layers.contains(&copy.dest);
+    let may_defer =
+        copy.texts.is_empty() && reusable && !reads.snapshots.contains(&copy.id) && !reads.layers.contains(&copy.dest);
     let frozen_screen = screen_source && frame.screen_snapshots.contains_key(&copy.id);
-    let tex = if (!screen_source || frozen_screen) && full && source.is_identity() && out_w == sw && out_h == sh {
+    let tex = if (reusable || frozen_screen) && full && source.is_identity() && out_w == sw && out_h == sh {
         surfaces.note_alias_hit();
         source.tex.clone()
     } else if let Some(hit) = dedup_key.as_ref().and_then(|key| dedup.get(key).cloned()) {
@@ -3554,6 +3536,7 @@ fn apply_text(
             }
             Some((hash, tex))
                 if composed.dirty.is_some()
+                    && !targets.holds_snapshot_texture(tex.id)
                     && composed.prev_hash == Some(hash)
                     && tex.width == composed.texture.width
                     && tex.height == composed.texture.height =>

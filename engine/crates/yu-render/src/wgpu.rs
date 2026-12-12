@@ -1341,6 +1341,7 @@ mod tests {
                 kind: CopyKind::Copy2,
                 source: CopySource::Screen(LayerId::new("screen")),
                 source_texture: None,
+                frozen_pixel: None,
                 dest_texture_before: None,
                 blank_if_source_missing: false,
                 texts: Vec::new(),
@@ -1350,6 +1351,103 @@ mod tests {
                 status: OpStatus::Executable,
             })],
         }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn copy_keeps_group_pixels_after_group_is_redrawn() {
+        let mut renderer = test_renderer();
+        let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
+        let group = LayerId::new("group");
+        let red = [255, 0, 0, 255];
+        let blue = [0, 0, 255, 255];
+        let mut pass = copy(1);
+        let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
+        op.source = CopySource::Group(group.clone());
+        frame.passes = vec![
+            Pass {
+                target: PassTarget::Offscreen(group),
+                clear: Some(Clear::explicit(red)),
+                ops: vec![],
+            },
+            pass,
+        ];
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, red.repeat(8));
+        frame.frame += 1;
+        frame.passes[0].clear = Some(Clear::explicit(blue));
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, red.repeat(8));
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn copy_keeps_deferred_crop_after_same_size_asset_update() {
+        let mut renderer = test_renderer();
+        renderer.set_defer_snapshots(true);
+        let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
+        let key = b"live";
+        let red = [255, 0, 0, 255];
+        let blue = [0, 0, 255, 255];
+        let mut pass = copy(1);
+        let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
+        op.source = CopySource::Layer(LayerId::new("source"));
+        op.source_texture = Some(TextureRef::Asset(key.to_vec()));
+        let mut full = pass.clone();
+        let Op::Copy(op) = &mut full.ops[0] else { unreachable!() };
+        op.id = CopyId(2);
+        op.seq = 2;
+        op.dest = LayerId::new("live-dest");
+        full.target = PassTarget::Texture(op.dest.clone());
+        let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
+        op.region = CopyRegion::Partial {
+            x: Some(1),
+            y: Some(0),
+            x2: Some(2),
+            y2: Some(0),
+        };
+        frame.passes.push(pass);
+        renderer.textures_mut().insert_rgba(key, 4, 2, red.repeat(8));
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert!(renderer.read_snapshot(CopyId(1)).is_none());
+        frame.frame += 1;
+        frame.passes.push(full);
+        renderer.textures_mut().insert_rgba(key, 4, 2, blue.repeat(8));
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.read_snapshot(CopyId(2)).unwrap().rgba, blue.repeat(8));
+        frame.frame += 1;
+        frame.text_revisions.insert(LayerId::new("copy-1"), 1);
+        renderer.render_frame_streaming(&frame).unwrap();
+        let mut expected = red.repeat(2);
+        expected.resize(32, 0);
+        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, expected);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn copy_keeps_pixels_after_same_size_asset_update() {
+        let mut renderer = test_renderer();
+        let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
+        let key = b"live";
+        let red = [255, 0, 0, 255];
+        let blue = [0, 0, 255, 255];
+        let asset_copy = |id| {
+            let mut pass = copy(id);
+            let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
+            op.source = CopySource::Layer(LayerId::new("source"));
+            op.source_texture = Some(TextureRef::Asset(key.to_vec()));
+            pass
+        };
+        renderer.textures_mut().insert_rgba(key, 4, 2, red.repeat(8));
+        frame.passes.push(asset_copy(1));
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, red.repeat(8));
+        frame.frame += 1;
+        renderer.textures_mut().insert_rgba(key, 4, 2, blue.repeat(8));
+        frame.passes.push(asset_copy(2));
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.read_snapshot(CopyId(2)).unwrap().rgba, blue.repeat(8));
+        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, red.repeat(8));
     }
 
     #[test]

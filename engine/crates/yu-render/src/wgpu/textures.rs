@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::core::TextureStore;
@@ -23,13 +24,7 @@ const TARGET_USAGE: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT
     .union(wgpu::TextureUsages::COPY_DST)
     .union(wgpu::TextureUsages::STORAGE_BINDING);
 
-pub struct GpuTexture {
-    pub id: u64,
-    pub width: u32,
-    pub height: u32,
-    pub texture: wgpu::Texture,
-    pub view: wgpu::TextureView,
-}
+pub type GpuTexture = TexRef;
 
 const MOVIE_SLOTS: usize = 4;
 
@@ -42,7 +37,7 @@ struct MovieSlot {
 }
 
 pub struct TextureCache {
-    textures: BTreeMap<u64, GpuTexture>,
+    textures: BTreeMap<u64, Rc<GpuTexture>>,
 
     asset_ids: BTreeMap<Vec<u8>, (u64, u64)>,
 
@@ -113,7 +108,17 @@ impl TextureCache {
     }
 
     pub fn get(&self, id: u64) -> Option<&GpuTexture> {
-        self.textures.get(&id)
+        self.textures.get(&id).map(Rc::as_ref)
+    }
+
+    pub(crate) fn shared(&self, id: u64) -> Option<Rc<TexRef>> {
+        self.textures.get(&id).cloned()
+    }
+
+    fn can_overwrite(&self, id: u64, width: u32, height: u32) -> bool {
+        self.textures
+            .get(&id)
+            .is_some_and(|entry| Rc::strong_count(entry) == 1 && entry.width == width && entry.height == height)
     }
 
     pub fn asset_id(&self, key: &[u8]) -> Option<u64> {
@@ -133,11 +138,7 @@ impl TextureCache {
                 return Ok(id);
             }
 
-            let overwritten = self
-                .textures
-                .get(&id)
-                .is_some_and(|entry| entry.width == width && entry.height == height);
-            if overwritten {
+            if self.can_overwrite(id, width, height) {
                 let started = std::time::Instant::now();
                 let entry = self.textures.get(&id).expect("checked above");
                 let upload = wgpu::TexelCopyTextureInfo {
@@ -173,6 +174,7 @@ impl TextureCache {
             self.asset_texture_ids.remove(&id);
             self.asset_keys.remove(&id);
             self.asset_ids.remove(key);
+            self.textures.remove(&id);
         }
         let bytes = texture.rgba.len();
         let started = std::time::Instant::now();
@@ -216,7 +218,7 @@ impl TextureCache {
             .movie_slots
             .get(asset)
             .and_then(|s| s.get(index))
-            .filter(|s| s.width == width && s.height == height)
+            .filter(|s| s.width == width && s.height == height && self.can_overwrite(s.id, width, height))
             .map(|s| s.id);
         let id = match reusable {
             Some(id) => {
@@ -339,13 +341,13 @@ impl TextureCache {
         let id = allocate_texture_id();
         self.textures.insert(
             id,
-            GpuTexture {
+            Rc::new(GpuTexture {
                 id,
                 width,
                 height,
                 texture,
                 view,
-            },
+            }),
         );
         self.total_upload_bytes += rgba.len() as u64;
         self.total_uploads += 1;
@@ -370,6 +372,8 @@ impl TextureCache {
     }
 
     pub fn clear_transient(&mut self, pipelines: &mut PipelineCache) {
+        self.solid_fills.clear();
+        self.movie_slots.clear();
         let stale: Vec<u64> = self
             .textures
             .keys()
@@ -511,6 +515,16 @@ impl TargetSet {
 
     pub fn snapshot_content(&self, id: CopyId) -> Option<&Content> {
         self.snapshot_contents.get(&id)
+    }
+
+    pub(crate) fn is_offscreen_texture(&self, id: u64) -> bool {
+        self.offscreen.values().any(|target| target.id == id)
+    }
+
+    pub(crate) fn holds_snapshot_texture(&self, id: u64) -> bool {
+        self.snapshots.values().any(|tex| tex.id == id)
+            || self.snapshot_contents.values().any(|content| content.tex.id == id)
+            || self.deferred.values().any(|snap| snap.source.tex.id == id)
     }
 
     pub fn has_snapshot(&self, id: CopyId) -> bool {

@@ -2,7 +2,7 @@ use super::*;
 #[cfg(not(target_os = "horizon"))]
 use std::fmt::Write;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Reg {
     Imm(i64),
     Load(u16),
@@ -27,6 +27,15 @@ enum Sink {
     EndIf,
     Blend,
     Loop(u32),
+    MoveRows {
+        base: u16,
+        indices: [u16; 3],
+        arrays: Vec<u16>,
+        start: usize,
+        count: i32,
+        hits: [u8; 3],
+        end: u32,
+    },
     ClearRows {
         ids: [u16; 4],
         cols: i32,
@@ -306,7 +315,72 @@ fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Statemen
     Some(head)
 }
 
-fn native_block(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Vec<Statement> {
+fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) -> Option<Statement> {
+    let Plan::Loop { end_pc: end, .. } = ops.get(pc)?.plan else {
+        return None;
+    };
+    let body = ops.get(pc..=end as usize)?;
+    if body.len() < 8 || !matches!(body.last()?.plan, Plan::LoopEnd) {
+        return None;
+    }
+    let inner = match body[3].plan {
+        Plan::RowCopy(index) => rows.get(index as usize)?.clone(),
+        Plan::Loop { .. } => row_copy_plan(ops, exprs, pc + 3)?,
+        _ => return None,
+    };
+    if inner.end_pc.checked_add(1)? != end || inner.arrays.len() > 64 {
+        return None;
+    }
+    let src = lower(body[1], exprs)?;
+    let dst = lower(body[2], exprs)?;
+    let [Reg::Load(base), Reg::Counter, Reg::Binary(0x2d, 0, 1), Reg::Imm(1), Reg::Binary(0x2b, 2, 3)] =
+        src.regs.as_slice()
+    else {
+        return None;
+    };
+    let indices = [inner.src, inner.dst, inner.column];
+    if src.result != 4
+        || dst.result != 5
+        || dst.regs.len() != 6
+        || dst.regs[..5] != src.regs
+        || dst.regs[5] != Reg::Binary(0x2b, 4, 3)
+        || src.sink != Sink::Assign(inner.src.id, 0)
+        || dst.sink != Sink::Assign(inner.dst.id, 0)
+        || indices.iter().any(|v| v.space != VarSpace::At || v.id == *base)
+        || inner.src == inner.dst
+        || inner
+            .arrays
+            .iter()
+            .enumerate()
+            .any(|(i, v)| v.space != VarSpace::At || inner.arrays[..i].contains(v))
+    {
+        return None;
+    }
+    let hits = [body[1].opcode, body[0].opcode, body.last()?.opcode];
+    if body[3].opcode != hits[1]
+        || body[body.len() - 2].opcode != hits[2]
+        || body[2].opcode != hits[0]
+        || body[4..body.len() - 2].iter().any(|op| op.opcode != hits[0])
+    {
+        return None;
+    }
+    let mut head = lower(body[0], exprs)?;
+    head.sink = Sink::MoveRows {
+        base: *base,
+        indices: indices.map(|v| v.id),
+        arrays: inner.arrays.iter().map(|v| v.id).collect(),
+        start: inner.start,
+        count: inner.count,
+        hits,
+        end,
+    };
+    Some(head)
+}
+
+fn native_block(ops: &[Op], builder: &ScriptBuilder, rows: &[RowCopy], pc: usize) -> Vec<Statement> {
+    if let Some(head) = descending_rows(ops, &builder.exprs, rows, pc) {
+        return vec![head];
+    }
     if let Some(head) = clear_rows(ops, builder, pc) {
         return vec![head];
     }
@@ -322,6 +396,9 @@ fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
     }
     let mut out = Vec::new();
     for &op in ops.iter().skip(pc).take(12) {
+        if !out.is_empty() && matches!(op.plan, Plan::Loop { .. }) {
+            break;
+        }
         let Some(stmt) = lower(op, exprs) else { break };
         let end = !matches!(
             stmt.sink,
@@ -391,7 +468,7 @@ impl Vm {
                 if pc < covered_until && hits < 10000 {
                     continue;
                 }
-                let body = native_block(&ops, &builder, pc);
+                let body = native_block(&ops, &builder, &[], pc);
                 if body.is_empty() {
                     continue;
                 }
@@ -472,6 +549,52 @@ fn is_loop(body: &[Statement]) -> bool {
 }
 
 #[cfg(not(target_os = "horizon"))]
+#[derive(Default)]
+struct BlockValues {
+    live: std::collections::BTreeMap<Reg, usize>,
+    next: usize,
+}
+
+#[cfg(not(target_os = "horizon"))]
+impl BlockValues {
+    fn operand(reg: &Reg, ids: &[usize]) -> Reg {
+        match *reg {
+            Reg::Index(v, a) => Reg::Index(v, ids[a]),
+            Reg::Cell(v, a, b) => Reg::Cell(v, ids[a], ids[b]),
+            Reg::Binary(op, a, b) => Reg::Binary(op, ids[a], ids[b]),
+            Reg::Negate(a) => Reg::Negate(ids[a]),
+            Reg::StrArgEq(which, i, span, ne) => Reg::StrArgEq(which, ids[i], span, ne),
+            Reg::StrArrEq(arr, i, var, ne) => Reg::StrArrEq(arr, ids[i], var, ne),
+            _ => reg.clone(),
+        }
+    }
+
+    fn commit(&mut self, sink: &Sink, ids: &[usize], result: usize) {
+        match *sink {
+            Sink::Declare(v) | Sink::Assign(v, _) | Sink::Array(v, ..) | Sink::Shift(v, false, _) => {
+                self.live
+                    .retain(|key, _| !matches!(key, Reg::Load(id) | Reg::Index(id, _) | Reg::Cell(id, ..) if *id == v));
+                let stored = match sink {
+                    Sink::Declare(_) | Sink::Assign(_, 0) => Reg::Load(v),
+                    Sink::Array(_, 0, indices) => match indices.as_slice() {
+                        [a] => Reg::Index(v, ids[*a]),
+                        [a, b] => Reg::Cell(v, ids[*a], ids[*b]),
+                        _ => return,
+                    },
+                    _ => return,
+                };
+                self.live.insert(stored, ids[result]);
+            }
+            Sink::Shift(v, true, _) => {
+                self.live
+                    .retain(|key, _| !matches!(key, Reg::StrArrEq(arr, _, var, _) if *arr == v || *var == v));
+            }
+            _ => self.live.clear(),
+        }
+    }
+}
+
+#[cfg(not(target_os = "horizon"))]
 fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     writeln!(
         out,
@@ -479,19 +602,25 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     )
     .unwrap();
     let loop_body = is_loop(body);
-    let mut known = std::collections::BTreeMap::<u16, usize>::new();
+    let mut values = BlockValues::default();
     for (i, stmt) in body.iter().enumerate() {
         let here = pc + i;
         if loop_body && matches!(stmt.sink, Sink::EndLoop) {
             out.push_str("}\n");
         }
-        for (r, reg) in stmt.regs.iter().enumerate() {
-            let rhs = match reg {
+        let mut ids = Vec::with_capacity(stmt.regs.len());
+        for local in &stmt.regs {
+            let reg = BlockValues::operand(local, &ids);
+            if let Some(&id) = values.live.get(&reg) {
+                ids.push(id);
+                continue;
+            }
+            let r = values.next;
+            values.next += 1;
+            ids.push(r);
+            let rhs = match &reg {
                 Reg::Imm(n) => format!("{n}i64"),
-                Reg::Load(v) => match known.get(v) {
-                    Some(previous) => format!("scalar_{previous}"),
-                    None => format!("vm.store.scalar_int(at({v}))?"),
-                },
+                Reg::Load(v) => format!("vm.store.scalar_int(at({v}))?"),
                 Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
                 Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
                 Reg::StrArgEq(which,i,span,ne)=>format!("i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"),
@@ -505,8 +634,9 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
             };
             writeln!(out, "let r{r}:i64={rhs};").unwrap();
+            values.live.insert(reg, r);
         }
-        let val = stmt.result;
+        let val = ids.get(stmt.result).copied().unwrap_or_default();
         match &stmt.sink {
             Sink::Declare(v) => writeln!(out, "vm.store.reset_scalar_int(at({v}),r{val});"),
             Sink::Assign(v, op) => writeln!(
@@ -518,7 +648,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.varact_calls=vm.varact_calls.saturating_add(1);")
             }
             Sink::Array(v, op, indices) => {
-                let args = indices.iter().map(|i| format!("r{i}")).collect::<Vec<_>>().join(",");
+                let args = indices.iter().map(|&i| format!("r{}", ids[i])).collect::<Vec<_>>().join(",");
                 writeln!(
                     out,
                     "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
@@ -533,6 +663,8 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             Sink::EndIf => writeln!(out, "st.if_stack.pop()?;st.base_a=st.if_stack.len() as u8;"),
             Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
             Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
+            Sink::MoveRows {base,indices,arrays,start,count,hits,end} => writeln!(out,
+                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),{start},{count},{hits:?})?;st.pc={};", end+1),
             Sink::ClearRows { ids, cols, hits } => writeln!(
                 out,
                 "reset_rows(vm,st,{ids:?},r{val},{cols},{hits:?})?;st.pc={};",
@@ -562,31 +694,15 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         if i > 0 {
             writeln!(out, "hit(vm,{});", stmt.opcode).unwrap();
         }
+        values.commit(&stmt.sink, &ids, stmt.result);
         match stmt.sink {
-            Sink::Declare(v) | Sink::Assign(v, 0) => {
-                writeln!(out, "let scalar_{i}=r{val};").unwrap();
-                known.insert(v, i);
-            }
-            Sink::Shift(..) => {
-                if let [Reg::Load(pos)] = stmt.regs.as_slice() {
-                    if !known.contains_key(pos) {
-                        writeln!(out, "let scalar_{i}=r{val};").unwrap();
-                        known.insert(*pos, i);
-                    }
-                }
-            }
-            Sink::Assign(v, _) | Sink::Array(v, ..) => {
-                known.remove(&v);
-            }
             Sink::Loop(end) if loop_body => {
-                known.clear();
                 writeln!(out, "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{").unwrap();
             }
             Sink::Branch(..) if loop_body => {
                 writeln!(out, "if st.pc=={} {{", here + 1).unwrap();
             }
             Sink::EndIf if loop_body => {
-                known.clear();
                 out.push_str("}\n");
             }
             Sink::EndLoop if loop_body => {
@@ -605,6 +721,45 @@ type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> 
 
 #[cfg(yu_aot)]
 impl Vm {
+    #[inline]
+    pub(in crate::vm) fn run_native_chain(&mut self, st: &mut ExecState) -> usize {
+        let Some(before) = self.fused_commands else { return 0 };
+        let mut blocks = 0;
+        loop {
+            let (script, pc) = (st.script_id, st.pc);
+            let Some(Some(table)) = self.compiled.get(script as usize) else {
+                break;
+            };
+            let Some(&Op {
+                plan: Plan::Native(index),
+                opcode,
+            }) = table.ops.get(pc as usize)
+            else {
+                break;
+            };
+            let run = table.native[index as usize].0;
+            let finished = run(self, st).is_some();
+            if !finished && (st.script_id, st.pc) == (script, pc) {
+                break;
+            }
+            if let Some(hit) = self.command_hits.get_mut(usize::from(opcode)) {
+                *hit = hit.saturating_add(1);
+            }
+            blocks += 1;
+            if !self.pending_effects.is_empty() {
+                self.cur_script = script;
+                self.cur_pc = pc;
+                break;
+            }
+        }
+        if blocks != 0 {
+            self.aot_stats.native += (blocks + self.fused_commands.unwrap() - before) as u64;
+            self.aot_stats.native_blocks += blocks as u64;
+            self.aot_stats.native_chains += 1;
+        }
+        blocks
+    }
+
     pub(in crate::vm) fn bound_runtime(&self, id: u32, opcode: u8) -> Option<Runtime> {
         if self.fused_commands.is_none() || !self.compiled.get(id as usize)?.as_ref()?.from_archive {
             return None;
@@ -672,6 +827,38 @@ fn start_loop(st: &mut ExecState, pc: u32, end: u32, limit: i64) -> Option<()> {
     }
     st.pc = pc + 1;
     enter_loop(st, pc, end, limit).ok()?;
+    Some(())
+}
+
+#[cfg(yu_aot)]
+#[allow(clippy::too_many_arguments)]
+fn move_rows(
+    vm: &mut Vm,
+    st: &ExecState,
+    limit: i64,
+    base: u16,
+    indices: [u16; 3],
+    arrays: &[VarRef],
+    start: usize,
+    count: usize,
+    hits: [u8; 3],
+) -> Option<()> {
+    let rows = usize::try_from(limit).ok()?;
+    let last = usize::try_from(vm.store.scalar_int(at(base))?).ok()?;
+    if st.loops.len() + 2 > NEST_LIMIT
+        || !vm
+            .store
+            .move_rows_down(arrays, indices.map(at), last, rows, start, count)
+    {
+        return None;
+    }
+    let assignments = 2 + count * (arrays.len() + 1);
+    for (opcode, n) in hits.into_iter().zip([assignments, 1, count + 1]) {
+        if let Some(hit) = vm.command_hits.get_mut(usize::from(opcode)) {
+            *hit = hit.saturating_add((rows * n) as u64);
+        }
+    }
+    *vm.fused_commands.as_mut().expect("uncapped execution") += rows * (assignments + count + 2);
     Some(())
 }
 
@@ -850,10 +1037,10 @@ pub(super) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
 }
 
 #[cfg(yu_aot)]
-pub(super) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder) -> Box<[(Native, Op)]> {
+pub(super) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder, rows: &[RowCopy]) -> Box<[(Native, Op)]> {
     let mut installed = Vec::new();
     for &(pc, expected, run) in entries(id) {
-        let ir = native_block(ops, builder, pc);
+        let ir = native_block(ops, builder, rows, pc);
         if ir.is_empty() || format!("{ir:?}") != expected {
             continue;
         }
@@ -989,6 +1176,27 @@ mod tests {
     }
 
     #[test]
+    fn straight_line_block_stops_before_an_independently_compiled_loop() {
+        let ops = [
+            scalar(ExprRef::Const(4)),
+            Op {
+                opcode: 41,
+                plan: Plan::Loop {
+                    limit: ExprRef::Const(3),
+                    end_pc: 3,
+                },
+            },
+            scalar(ExprRef::Const(7)),
+            Op {
+                opcode: 44,
+                plan: Plan::LoopEnd,
+            },
+        ];
+        assert_eq!(block(&ops, &[], 0).len(), 1);
+        assert_eq!(block(&ops, &[], 1).len(), 3);
+    }
+
+    #[test]
     fn structured_loop_includes_the_back_edge_and_checks_nested_branches() {
         let op = |plan| Op { opcode: 1, plan };
         let mut ops = [
@@ -1017,6 +1225,50 @@ mod tests {
 
     #[cfg(not(target_os = "horizon"))]
     #[test]
+    fn reused_index_and_arithmetic_follow_array_and_index_writes() {
+        let idx = VarRef::new(VarSpace::At, 1401);
+        let array = VarRef::new(VarSpace::At, 1402);
+        let exprs = [
+            ExprOp::LoadVar(idx),
+            ExprOp::LoadArr1(array),
+            ExprOp::ConstI32(1),
+            ExprOp::Bin(0x2b),
+            ExprOp::LoadVar(idx),
+            ExprOp::ConstI32(5),
+        ];
+        let read = scalar(ExprRef::Code { start: 0, len: 4 });
+        let write = Op {
+            opcode: 7,
+            plan: Plan::LetArray {
+                var: array,
+                dims: 1,
+                op: 0,
+                code_len: 2,
+                code_start: 4,
+            },
+        };
+        let bump = Op {
+            opcode: 7,
+            plan: Plan::LetScalar {
+                var: idx,
+                op: 1,
+                value: ExprRef::Const(1),
+            },
+        };
+        let mut code = String::new();
+        emit(
+            &mut code,
+            0,
+            0,
+            &block(&[read, read, write, read, bump, read], &exprs, 0),
+        );
+        assert_eq!(code.matches("vm.store.scalar_int(at(1401))?").count(), 2);
+        assert_eq!(code.matches("vm.store.array_int_1d(at(1402)").count(), 2);
+        assert_eq!(code.matches("int_binary(").count(), 3);
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
     fn scalar_forwarding_stops_after_a_compound_update() {
         let var = VarRef::new(VarSpace::At, 1400);
         let ops = [
@@ -1034,7 +1286,7 @@ mod tests {
         ];
         let mut generated = String::new();
         emit(&mut generated, 0, 0, &block(&ops, &[], 0));
-        assert_eq!(generated.matches("=scalar_0;").count(), 1);
+        assert_eq!(generated.matches("write_scalar_int_op(at(1400),0,r0)").count(), 2);
         assert_eq!(generated.matches("vm.store.scalar_int(at(1400))?").count(), 1);
     }
 

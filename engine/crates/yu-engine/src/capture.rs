@@ -251,7 +251,10 @@ impl GfxCapture {
                     break;
                 }
                 TextureRef::SolidBlack1x1 => {
-                    base = Some(MirrorPixels::Texture(Rc::new(Texture::solid_black_1x1())));
+                    base = Some(match copy.frozen_pixel {
+                        Some(pixel) => MirrorPixels::Surface(Arc::new(Surface::new(1, 1, pixel))),
+                        None => MirrorPixels::Texture(Rc::new(Texture::solid_black_1x1())),
+                    });
                     break;
                 }
                 TextureRef::None | TextureRef::Offscreen(_) => return None,
@@ -333,6 +336,13 @@ impl LayerCapture for GfxCapture {
                     })
             }
             TextureRef::SolidBlack1x1 => {
+                if let Some(pixel) = state.solid_pixel(&parsed.path) {
+                    return Ok(Some(CapturedImage {
+                        width: 1,
+                        height: 1,
+                        rgba: pixel.to_vec(),
+                    }));
+                }
                 let traces: Vec<String> = state
                     .copies()
                     .iter()
@@ -508,6 +518,9 @@ fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
         let Some(copy) = state.copies().iter().rev().find(|copy| copy.id == copy_id) else {
             break;
         };
+        if copy.frozen_pixel.is_some() {
+            return Some((1, 1));
+        }
         let CopySource::Layer(source) = &copy.source else {
             break;
         };
@@ -581,7 +594,8 @@ mod tests {
             version: 495,
             commands: vec![
                 command("CG", &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY"]),
-                command("CGACT", &["ID", "ID2", "COPY", "COPY2"]),
+                command("CGACT", &["ID", "ID2", "COPY", "COPY2", "RECTPAINT3", "SET"]),
+                command("CGEND", &["ID"]),
             ],
             messages: Vec::new(),
             key_table: Box::new([0u8; yu_format::yscm::KEY_TABLE_BYTES]),
@@ -611,6 +625,128 @@ mod tests {
             args,
             script: None,
             pc: None,
+        }
+    }
+
+    fn same_frame_copies(recreate: bool) -> (GfxState, [CopyId; 2]) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 2)));
+        let source = |cmd| arg(&table, cmd, "ID", Value::Str(b"source".to_vec()));
+        let create = || {
+            call(
+                1,
+                "CG",
+                vec![source("CG"), arg(&table, "CG", "FILE", Value::Str(Vec::new()))],
+            )
+        };
+        let paint = |color| {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    source("CGACT"),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(color)),
+                ],
+            )
+        };
+        let copy = |kind, dest: &[u8]| {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    source("CGACT"),
+                    arg(&table, "CGACT", "ID2", Value::Str(dest.to_vec())),
+                    arg(&table, "CGACT", kind, Value::Int(1)),
+                ],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            create(),
+            paint(0xffff0000),
+            copy("COPY", b"red"),
+            paint(0xff0000ff),
+            copy("COPY2", b"blue"),
+        ]);
+        if recreate {
+            gfx.consume_events(&[call(1, "CGEND", vec![source("CGEND")]), create(), paint(0xff00ff00)]);
+        }
+        gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+        let ids = [b"red".as_slice(), b"blue"].map(|id| {
+            let layer = gfx.layer(&yu_gfx::path::normalize(id, None, false).path).unwrap();
+            let TextureRef::Snapshot(id) = layer.texture else {
+                panic!("expected COPY snapshot")
+            };
+            id
+        });
+        (gfx, ids)
+    }
+
+    #[test]
+    fn same_frame_copy_freezes_each_paint_for_save_before_render() {
+        let (gfx, _) = same_frame_copies(true);
+        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
+        for (id, expected) in [
+            (b"red".as_slice(), [255, 0, 0, 255]),
+            (b"blue", [0, 0, 255, 255]),
+            (b"source", [0, 255, 0, 255]),
+        ] {
+            let image = capture.capture(&gfx, id).unwrap().unwrap();
+            assert_eq!(image.rgba, expected, "SAVE ID={id:?}");
+        }
+        assert_eq!(capture.snapshot_replays, 0);
+        assert!(gfx.images().is_empty(), "solid fills must not be replayed");
+    }
+
+    #[test]
+    fn same_frame_copy_freezes_each_paint_soft() {
+        for recreate in [false, true] {
+            let (gfx, [red, blue]) = same_frame_copies(recreate);
+            let frame = gfx.frame();
+            let mut renderer = SoftRenderer::new(TextureStore::new(
+                Box::new(MemSource::new(Codec::Cp932)),
+                Codec::Cp932,
+                vec![],
+            ));
+            renderer.render_frame(&frame);
+            assert_eq!(
+                renderer.snapshot_surface(red).unwrap().rgba,
+                [255, 0, 0, 255],
+                "red, recreate={recreate}"
+            );
+            assert_eq!(
+                renderer.snapshot_surface(blue).unwrap().rgba,
+                [0, 0, 255, 255],
+                "blue, recreate={recreate}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn same_frame_copy_freezes_each_paint_gpu() {
+        for recreate in [false, true] {
+            let (gfx, [red, blue]) = same_frame_copies(recreate);
+            let frame = gfx.frame();
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new(TextureStore::new(
+                Box::new(MemSource::new(Codec::Cp932)),
+                Codec::Cp932,
+                vec![],
+            ))
+            .unwrap();
+            renderer.render_frame_streaming(&frame).unwrap();
+            assert_eq!(
+                renderer.read_snapshot(red).unwrap().rgba,
+                [255, 0, 0, 255],
+                "red, recreate={recreate}"
+            );
+            assert_eq!(
+                renderer.read_snapshot(blue).unwrap().rgba,
+                [0, 0, 255, 255],
+                "blue, recreate={recreate}"
+            );
         }
     }
 

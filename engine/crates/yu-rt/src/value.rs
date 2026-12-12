@@ -1158,6 +1158,63 @@ impl VariableStore {
         true
     }
 
+    #[cfg(any(yu_aot, test))]
+    pub(crate) fn move_rows_down(
+        &mut self,
+        arrays: &[VarRef],
+        indices: [VarRef; 3],
+        last: usize,
+        rows: usize,
+        start: usize,
+        count: usize,
+    ) -> bool {
+        let Some(dst) = last.checked_add(1) else { return false };
+        let Some(first) = dst.checked_sub(rows) else {
+            return false;
+        };
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        if rows == 0 || count == 0 || arrays.is_empty() || indices.iter().any(|&id| self.scalar_int(id).is_none()) {
+            return false;
+        }
+        for &id in arrays {
+            let Some(slot) = self.cell(id) else { return false };
+            let [height, width] = slot.dims.as_slice() else {
+                return false;
+            };
+            if dst >= *height
+                || end > *width
+                || !matches!(slot.storage, SlotData::Int(_))
+                || height.checked_mul(*width) != Some(slot.len())
+            {
+                return false;
+            }
+        }
+        for &id in arrays {
+            let slot = self.cell_mut(id).expect("validated array");
+            let width = slot.dims[1];
+            let SlotData::Int(values) = &mut slot.storage else {
+                unreachable!()
+            };
+            if width == count {
+                values.copy_within(first * width..dst * width, (first + 1) * width);
+            } else {
+                for row in (first..dst).rev() {
+                    let offset = row * width + start;
+                    values.copy_within(offset..offset + count, offset + width);
+                }
+            }
+            slot.invalidate_search();
+        }
+        let writes = rows as u64 * (2 + (arrays.len() as u64 + 1) * count as u64);
+        self.generation = self.generation.wrapping_add(writes - 3);
+        for (id, value) in indices.into_iter().zip([first, first + 1, end - 1]) {
+            self.write_scalar_int_op(id, 0, value as i64);
+        }
+        true
+    }
+
     pub(crate) fn copy_int_rows(
         &mut self,
         arrays: &[VarRef],
@@ -2160,6 +2217,39 @@ mod tests {
                     Value::Str(if reset { vec![] } else { vec![1] })
                 );
             }
+        }
+    }
+
+    #[test]
+    fn descending_rows_match_nested_copy_and_preserve_unselected_columns() {
+        let mut store = VariableStore::new();
+        let [src, dst, col, a, b] = [1300, 1301, 1302, 1303, 1304].map(|i| VarRef::new(VarSpace::At, i));
+        for id in [src, dst, col] {
+            store.declare(id, ElemType::Int, &[], &Value::Int(-1));
+        }
+        for (id, width) in [(a, 3), (b, 5)] {
+            store.declare(id, ElemType::Int, &[6, width], &Value::Int(-1));
+            for i in 0..6 {
+                store.fill_2d_row_int(id, i, 0, width, i as i64);
+            }
+        }
+        let before = store.generation();
+        let vars = [src, dst, col];
+        assert!(!store.move_rows_down(&[b, a], vars, 4, 3, 1, 3));
+        assert!(!store.move_rows_down(&[a, b], vars, 5, 3, 0, 3));
+        assert!(!store.move_rows_down(&[a, b], vars, 1, 3, 0, 3));
+        assert_eq!(store.generation(), before);
+        assert!(store.move_rows_down(&[a, b], vars, 4, 3, 0, 3));
+        assert_eq!(store.generation() - before, 3 * (2 + 3 * 3));
+        assert_eq!(vars.map(|v| store.scalar_int(v)), [Some(2), Some(3), Some(2)]);
+        for i in 0..6 {
+            for j in 0..3 {
+                for var in [a, b] {
+                    assert_eq!(store.array_int_2d(var, i, j), Some(if i >= 3 { i - 1 } else { i }));
+                }
+            }
+            assert_eq!(store.array_int_2d(b, i, 3), Some(i));
+            assert_eq!(store.array_int_2d(b, i, 4), Some(i));
         }
     }
 

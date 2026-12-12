@@ -5,7 +5,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use yu_engine::engine::{Engine, FrameOpSummary, FrameReport};
 use yu_format::json::Value as Json;
-use yu_host_switch::create_engine_with_gpu;
+use yu_host_switch::create_engine_at;
 use yu_render::core::RenderPhases;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -29,9 +29,29 @@ struct Options {
     strict_transitions: bool,
     true_names: bool,
     pump_cap: Option<usize>,
+    clock: yu_rt::HostLocalTime,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
     fail_on: FailOn,
+}
+
+fn replay_clock(input: &str) -> Option<yu_rt::HostLocalTime> {
+    let mut fields = input.split(':');
+    let hour = fields.next()?.parse().ok()?;
+    let minute = fields.next()?.parse().ok()?;
+    let second = fields.next()?.parse().ok()?;
+    if fields.next().is_some() {
+        return None;
+    }
+    yu_rt::HostLocalTime::new(2026, 11, 12, hour, minute, second, 0)
+}
+
+#[test]
+fn replay_clock_checks_time_fields() {
+    assert_eq!(replay_clock("01:02:03").unwrap().minute, 2);
+    for invalid in ["24:00:00", "12:60:00", "12:12:60", "12:00", "12:00:00:01"] {
+        assert!(replay_clock(invalid).is_none());
+    }
 }
 
 fn parse_args() -> Options {
@@ -48,6 +68,7 @@ fn parse_args() -> Options {
         strict_transitions: false,
         true_names: false,
         pump_cap: None,
+        clock: replay_clock("12:34:20").unwrap(),
         baseline: None,
         save_baseline: None,
         fail_on: FailOn::Critical,
@@ -64,6 +85,13 @@ fn parse_args() -> Options {
             "--gpu" => opts.gpu = true,
             "--strict" => opts.strict_transitions = true,
             "--true-names" => opts.true_names = true,
+            "--clock" => {
+                opts.clock = args
+                    .next()
+                    .as_deref()
+                    .and_then(replay_clock)
+                    .expect("--clock requires HH:MM:SS");
+            }
             "--pump-cap" => {
                 opts.pump_cap = Some(
                     args.next()
@@ -114,7 +142,7 @@ fn print_help() {
     println!(
         "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile] [--aot-profile] [--render-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\
-         \x20             [--pump-cap n]\n\
+         \x20             [--pump-cap n] [--clock HH:MM:SS]\n\
          \x20             [--fail-on never|critical|warn] [--list]"
     );
 }
@@ -2182,8 +2210,8 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     } else {
         None
     };
-    let mut engine =
-        create_engine_with_gpu(root, &save_dir, gpu_context, opts.true_names).expect("failed to create the engine");
+    let mut engine = create_engine_at(root, &save_dir, None, gpu_context, opts.true_names, Some(opts.clock))
+        .expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     if let Some(renderer) = engine.wgpu_renderer_mut() {
         renderer.set_render_timing(opts.render_profile);
@@ -2493,6 +2521,8 @@ fn scenario_json(result: &ScenarioResult) -> Json {
         ("name", json_str(result.name)),
         ("wall_s", json_num(result.wall_s)),
         ("aot_commands", json_num(result.aot.native as f64)),
+        ("aot_blocks", json_num(result.aot.native_blocks as f64)),
+        ("aot_chains", json_num(result.aot.native_chains as f64)),
         ("archived_commands", json_num(result.aot.archived as f64)),
         ("runtime_commands", json_num(result.aot.runtime as f64)),
         ("generic_commands", json_num(result.aot.generic as f64)),
@@ -2536,6 +2566,18 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("root", json_str(opts.root.display().to_string())),
         ("tool", json_str("euphoria-perf")),
         ("timestamp_unix", json_num(timestamp as f64)),
+        (
+            "script_clock",
+            json_str(format!(
+                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+                opts.clock.year,
+                opts.clock.month,
+                opts.clock.day,
+                opts.clock.hour,
+                opts.clock.minute,
+                opts.clock.second
+            )),
+        ),
         (
             "summary",
             json_obj(vec![

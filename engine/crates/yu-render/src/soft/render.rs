@@ -846,35 +846,40 @@ fn apply_copy_op(
         return Ok(());
     }
 
-    let source = match &copy.source {
-        CopySource::Screen(_) => {
-            if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
-                compose_screen_snapshot(textures, snapshots, frame, snapshot, st)?
-            } else {
-                match last_screen {
-                    Some(surface) => surface.clone(),
-                    None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
+    let source = if let Some(pixel) = copy.frozen_pixel {
+        Surface::new(1, 1, pixel)
+    } else {
+        match &copy.source {
+            CopySource::Screen(_) => {
+                if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
+                    compose_screen_snapshot(textures, snapshots, frame, snapshot, st)?
+                } else {
+                    match last_screen {
+                        Some(surface) => surface.clone(),
+                        None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
+                    }
                 }
             }
-        }
-        CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
-        CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
-        CopySource::Layer(id) => {
-            let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
-                Err(reason)
-                    if copy.blank_if_source_missing
-                        && copy.texts.is_empty()
-                        && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
-                        && reason == crate::core::texture::code::MISSING =>
+            CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
+            CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
+            CopySource::Layer(id) => {
+                let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref())
                 {
-                    Surface::new(1, 1, SOLID_EMPTY)
+                    Err(reason)
+                        if copy.blank_if_source_missing
+                            && copy.texts.is_empty()
+                            && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
+                            && reason == crate::core::texture::code::MISSING =>
+                    {
+                        Surface::new(1, 1, SOLID_EMPTY)
+                    }
+                    result => result?,
+                };
+                if !copy.texts.is_empty() {
+                    compose_copy_texts(textures, &mut surface, copy, st);
                 }
-                result => result?,
-            };
-            if !copy.texts.is_empty() {
-                compose_copy_texts(textures, &mut surface, copy, st);
+                surface
             }
-            surface
         }
     };
 

@@ -316,6 +316,7 @@ fn snapshots_same(
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSnapshot {
+    /// Includes hidden sources for later image commands. Use `replay_layers` for draw order.
     pub layers: Vec<Arc<Layer>>,
 
     pub passes: Vec<Pass>,
@@ -345,6 +346,7 @@ impl ScreenSnapshot {
                 .filter(|layer| referenced.contains(&layer.id))
                 .cloned(),
         );
+        layers.sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
         layers
     }
 }

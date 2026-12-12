@@ -16,6 +16,13 @@ cargo test --workspace --lib
 `cargo test --workspace` runs the library and doc tests; a few `yu-save` tests are
 `#[ignore]`d and require local sample corpora (`YURIS_*` environment variables).
 
+For the desktop save/load smoke test, run from `engine/` with local game data and a Metal or GL adapter. It uses a temporary save directory under `target/`, restarts the engine, loads the first player slot and checks scenario progress and text.
+
+```bash
+cargo run --locked -p yu-rt --example yu-aot -- ../game ../target/save-smoke.rs
+YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored
+```
+
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
 commits with unformatted Rust.
 
@@ -53,6 +60,10 @@ cd .. && ./target/fast/euphoria-perf game            # regular scenarios
 ./target/fast/euphoria-perf game --gpu --render-profile --scenario title-config,menu-config
 ./target/fast/euphoria-perf game --baseline target/perf/baseline.json
 ```
+
+`euphoria-perf` starts the script clock at 2026-11-12 12:34:20 for repeatable menu and save timestamp formatting. Use `--clock HH:MM:SS` to exercise other times on that date. Frame timings still use the host monotonic clock.
+
+In each scenario, `aot_blocks` counts executed native blocks and `aot_chains` counts runs of consecutive blocks. Their ratio measures the average number of blocks per VM dispatch into native code. Use `aot_commands` for command coverage.
 
 With `--gpu`, each step in `report.json` includes `rendered_frames` and `peak_render` and `peak_submit` samples for the slowest render and the longest submission without screen readback, respectively. `mean_render_phases_ms` averages plan, encode, submit or readback, and tail over all ticks, counting reused frames as zero. `--render-profile` enables per-COPY timing. `apply_copy_us` is part of `image_and_copy_us`; asset upload and decode can overlap these measurements. Submit and readback measure host time, including any waits.
 

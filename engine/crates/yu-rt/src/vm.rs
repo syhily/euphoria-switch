@@ -490,6 +490,8 @@ pub struct AotStats {
     pub loaded_scripts: u64,
     pub lowered_scripts: u64,
     pub native: u64,
+    pub native_blocks: u64,
+    pub native_chains: u64,
     pub archived: u64,
     pub runtime: u64,
     pub generic: u64,
@@ -2885,6 +2887,15 @@ impl TaskExecutor for Vm {
         let mut last_site;
 
         let res = loop {
+            #[cfg(yu_aot)]
+            if self.fused_commands.is_some() {
+                let blocks = self.run_native_chain(&mut st);
+                ran += blocks;
+                if blocks != 0 && !self.pending_effects.is_empty() {
+                    last_site = (self.cur_script, self.cur_pc);
+                    break Ok(StepOutcome::Continue);
+                }
+            }
             last_site = (st.script_id, st.pc);
             let step_res = if fast_mode {
                 self.step_one_fast(&mut st, task)
@@ -3022,20 +3033,17 @@ impl Vm {
             None => self.op_at(script_id, pc)?,
         };
         let before = self.fused_commands.unwrap_or_default();
-        let native_before = self.aot_stats.native;
         st.pc = pc.wrapping_add(1);
         match self.run_op(st, script_id, pc, entry)? {
             Some(outcome) => {
-                if native_before == self.aot_stats.native {
-                    let n = (1 + self.fused_commands.unwrap_or_default() - before) as u64;
-                    if self.compiled[script_id as usize]
-                        .as_ref()
-                        .is_some_and(|s| s.from_archive)
-                    {
-                        self.aot_stats.archived += n;
-                    } else {
-                        self.aot_stats.unbound += n;
-                    }
+                let n = (1 + self.fused_commands.unwrap_or_default() - before) as u64;
+                if self.compiled[script_id as usize]
+                    .as_ref()
+                    .is_some_and(|s| s.from_archive)
+                {
+                    self.aot_stats.archived += n;
+                } else {
+                    self.aot_stats.unbound += n;
                 }
                 if let Some(hit) = self.command_hits.get_mut(usize::from(entry.opcode)) {
                     *hit = hit.saturating_add(1);

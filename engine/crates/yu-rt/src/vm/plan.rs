@@ -1147,7 +1147,7 @@ impl Vm {
         }
         #[cfg(yu_aot)]
         let native = if from_archive {
-            aot::install(script_id, &mut ops, &builder)
+            aot::install(script_id, &mut ops, &builder, &row_copies)
         } else {
             Box::default()
         };
@@ -2597,19 +2597,10 @@ impl Vm {
         match op.plan {
             #[cfg(yu_aot)]
             Plan::Native(index) => {
-                let (run, original) = self.compiled[script_id as usize]
+                let (_, original) = self.compiled[script_id as usize]
                     .as_ref()
                     .expect("compiled script")
                     .native[index as usize];
-                if let Some(before) = self.fused_commands {
-                    st.pc = pc;
-                    let finished = run(self, st).is_some();
-                    if finished || st.pc != pc {
-                        self.aot_stats.native += (self.fused_commands.unwrap() - before + 1) as u64;
-                        return Ok(Some(StepOutcome::Continue));
-                    }
-                    st.pc = pc + 1;
-                }
                 self.run_op(st, script_id, pc, original)
             }
             Plan::NumberedLayers(index) => {
@@ -3246,6 +3237,7 @@ fn numbered_layers(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Num
     })
 }
 
+#[derive(Clone)]
 struct RowCopy {
     column: VarRef,
     src: VarRef,

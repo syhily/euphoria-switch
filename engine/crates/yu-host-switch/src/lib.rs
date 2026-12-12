@@ -133,6 +133,24 @@ pub fn create_engine_with_gpu_and_patch(
     gpu_context: Option<yu_render::wgpu::GpuContext>,
     true_names: bool,
 ) -> Result<Engine, String> {
+    create_engine_at(
+        data_root,
+        save_root,
+        patch_root,
+        gpu_context,
+        true_names,
+        yu_engine::host_clock::local_now(),
+    )
+}
+
+pub fn create_engine_at(
+    data_root: &Path,
+    save_root: &Path,
+    patch_root: Option<&Path>,
+    gpu_context: Option<yu_render::wgpu::GpuContext>,
+    true_names: bool,
+    local_time: Option<yu_rt::HostLocalTime>,
+) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
@@ -191,7 +209,7 @@ pub fn create_engine_with_gpu_and_patch(
         translate: translation,
         true_names,
         tuning,
-        local_time: yu_engine::host_clock::local_now(),
+        local_time,
         ..EngineOptions::default()
     };
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;

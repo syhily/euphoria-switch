@@ -264,6 +264,7 @@ pub struct GfxState {
     text_codec: Codec,
 
     nodes: FxHashMap<LayerId, Node>,
+    roots: rustc_hash::FxHashSet<LayerId>,
     frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
     seq: u64,
     copy_seq: u64,
@@ -522,6 +523,7 @@ impl GfxState {
             config,
             text_codec,
             nodes: FxHashMap::default(),
+            roots: Default::default(),
             frame_order: Default::default(),
             seq: 0,
             copy_seq: 0,
@@ -770,6 +772,20 @@ impl GfxState {
 
     pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
         self.nodes.get(id).map(|n| n.layer.as_ref())
+    }
+
+    pub fn solid_pixel(&self, id: &LayerId) -> Option<[u8; 4]> {
+        let layer = self.layer(id)?;
+        if !matches!(layer.texture, TextureRef::SolidBlack1x1)
+            || layer.image_size().is_some_and(|s| (s.width, s.height) != (1, 1))
+            || self.image_target_counts.contains_key(id)
+            || self.baked_images.borrow().contains_key(id)
+            || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
+            || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
+        {
+            return None;
+        }
+        layer.fill
     }
 
     #[must_use]
@@ -1135,14 +1151,17 @@ impl GfxState {
         let mut passes = Vec::new();
 
         let pin_snap_tex = self.snapshot_texture_ids();
-        let mut needed_snapshots: rustc_hash::FxHashSet<CopyId> = self
-            .nodes
-            .values()
-            .filter_map(|n| match &n.layer.texture {
-                TextureRef::Snapshot(id) => Some(*id),
-                _ => None,
-            })
-            .collect();
+        let baked_copies = self.baked_copies.borrow();
+        let mut consumed_snapshots = rustc_hash::FxHashSet::default();
+        let mut needed_snapshots = rustc_hash::FxHashSet::default();
+        for node in self.nodes.values() {
+            if let TextureRef::Snapshot(id) = node.layer.texture {
+                needed_snapshots.insert(id);
+                if self.screen_snapshots.contains_key(&id) && !baked_copies.contains(&id) {
+                    consumed_snapshots.insert(id);
+                }
+            }
+        }
 
         let old_copy_base = |op: &ImageOp| {
             let target = op.target.as_ref().unwrap_or(&op.source);
@@ -1194,17 +1213,6 @@ impl GfxState {
             }
         }
 
-        let baked_copies = self.baked_copies.borrow();
-        let mut consumed_snapshots: rustc_hash::FxHashSet<CopyId> = self
-            .nodes
-            .values()
-            .filter_map(|node| match &node.layer.texture {
-                TextureRef::Snapshot(id) if self.screen_snapshots.contains_key(id) && !baked_copies.contains(id) => {
-                    Some(*id)
-                }
-                _ => None,
-            })
-            .collect();
         for copy in &self.copy_log {
             if let Some(TextureRef::Snapshot(id)) = &copy.source_texture {
                 if (self.nodes.contains_key(&copy.dest) || needed_snapshots.contains(&copy.id))
@@ -1887,9 +1895,7 @@ impl GfxState {
                 return Some(std::sync::Arc::clone(cached));
             }
         }
-        let mut layers: Vec<Arc<Layer>> = self.nodes.values().map(|n| Arc::clone(&n.layer)).collect();
-
-        layers.sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
+        let layers = self.nodes.values().map(|n| Arc::clone(&n.layer)).collect();
 
         let mut snapshot_textures = BTreeSet::new();
         let mut add = |texture: &TextureRef| {
@@ -4167,7 +4173,7 @@ impl GfxState {
     }
 
     fn copy_source_unresolvable(&self, c: &CopyOp) -> bool {
-        if c.has_frozen_empty_source() {
+        if c.frozen_pixel.is_some() || c.has_frozen_empty_source() {
             return false;
         }
         let Some(layer) = (match &c.source {
@@ -4215,6 +4221,9 @@ impl GfxState {
     }
 
     fn copy_target_is_clear(&self, dest: &LayerId) -> bool {
+        if self.solid_pixel(dest) == Some([0; 4]) {
+            return true;
+        }
         let Some(node) = self.nodes.get(dest) else {
             return false;
         };
@@ -4527,7 +4536,13 @@ impl GfxState {
         } else {
             None
         };
+        let frozen_pixel = if !texture_copy && !source_is_group && !source_missing {
+            self.solid_pixel(source)
+        } else {
+            None
+        };
         self.push_copy_log(CopyOp {
+            frozen_pixel,
             seq,
             id: copy_id,
             kind,
@@ -5764,7 +5779,22 @@ impl GfxState {
                         set.as_ref().and_then(EngineValue::as_int),
                         node.layer.fill,
                     ) {
-                        Arc::make_mut(&mut node.layer).fill = Some(px);
+                        let layer = Arc::make_mut(&mut node.layer);
+                        layer.fill = Some(px);
+                        if image_action == ImageAction::RectPaint3
+                            && layer.image_size().is_none_or(|s| (s.width, s.height) == (1, 1))
+                            && !self.image_target_counts.contains_key(source)
+                            && !self.image_source_counts.contains_key(source)
+                            && !self.baked_images.borrow().contains_key(source)
+                            && !self.copy_log.iter().any(|copy| {
+                                copy.frozen_pixel.is_none()
+                                    && matches!(&copy.source,CopySource::Layer(id) if id == source)
+                            })
+                        {
+                            layer.alpha_aware |= marks_alpha;
+                            self.clear_layer_texts(source);
+                            return;
+                        }
                     }
                 }
             }
@@ -6114,6 +6144,7 @@ impl GfxState {
             extra: BTreeMap::new(),
         };
         *self.frame_order.get_mut() = None;
+        self.roots.insert(w0.clone());
         self.nodes.insert(
             w0,
             Node {
@@ -6255,6 +6286,8 @@ impl GfxState {
             }
 
             self.invalidate_order(&parent);
+        } else {
+            self.roots.insert(path.clone());
         }
     }
 
@@ -6264,6 +6297,9 @@ impl GfxState {
         let mut stack = vec![path.clone()];
         while let Some(p) = stack.pop() {
             if let Some(node) = self.nodes.remove(&p) {
+                if node.parent.is_none() {
+                    self.roots.remove(&p);
+                }
                 removed.insert(p.clone());
 
                 stack.extend(node.children);
@@ -6529,9 +6565,10 @@ impl GfxState {
                 .unwrap_or_default()
         } else {
             let mut roots: Vec<_> = self
-                .nodes
-                .values()
-                .filter(|node| node.parent.is_none() && !node.hidden_leaf())
+                .roots
+                .iter()
+                .filter_map(|id| self.nodes.get(id))
+                .filter(|node| !node.hidden_leaf())
                 .map(|node| (node.layer.z, node.layer.seq, &node.layer.id))
                 .collect();
             roots.sort_unstable();
@@ -8056,6 +8093,7 @@ fn hash_copy_op(h: &mut impl Hasher, copy: &CopyOp) {
     copy.id.hash(h);
     copy.kind.name().hash(h);
     copy.blank_if_source_missing.hash(h);
+    copy.frozen_pixel.hash(h);
     match &copy.source {
         CopySource::Layer(id) => {
             0u8.hash(h);
@@ -9002,6 +9040,28 @@ mod alpha_zero_leaf_tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn root_order_tracks_removal_recreation_and_hidden_leaves() {
+        let mut state = state();
+        let root = LayerId::new(b":/OVERLAY");
+        let roots = |s: &GfxState| {
+            s.sorted_children(None, &mut ProbeCache::default())
+                .iter()
+                .map(|id| (*id).clone())
+                .collect::<Vec<_>>()
+        };
+        let initial = roots(&state);
+        state.create_group(&root);
+        assert!(roots(&state).contains(&root));
+        state.remove_subtree(&root);
+        assert_eq!(roots(&state), initial);
+        state.create_image(&root, TextureRef::SolidBlack1x1, None);
+        Arc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 0;
+        assert_eq!(roots(&state), initial);
+        Arc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 256;
+        assert!(roots(&state).contains(&root));
     }
 
     #[test]
