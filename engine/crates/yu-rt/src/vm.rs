@@ -498,6 +498,35 @@ pub struct AotStats {
     pub unbound: u64,
 }
 
+impl AotStats {
+    pub fn logical_commands(&self) -> u64 {
+        self.native + self.archived + self.runtime + self.generic + self.unbound
+    }
+}
+
+#[derive(Default)]
+struct CommandHits {
+    by_opcode: Vec<u64>,
+    total: u64,
+}
+
+impl CommandHits {
+    fn new(count: usize) -> Self {
+        Self {
+            by_opcode: vec![0; count],
+            total: 0,
+        }
+    }
+
+    #[inline(always)]
+    fn add(&mut self, opcode: u8, count: u64) {
+        if let Some(n) = self.by_opcode.get_mut(usize::from(opcode)) {
+            *n = n.saturating_add(count);
+            self.total = self.total.saturating_add(count);
+        }
+    }
+}
+
 pub struct Vm {
     src: Box<dyn yu_vfs::DataSource>,
 
@@ -609,7 +638,8 @@ pub struct Vm {
     window_exec_caption: i64,
     executed: u64,
 
-    command_hits: Vec<u64>,
+    command_hits: CommandHits,
+    unfused: bool,
 
     hit_mark: Vec<u64>,
 
@@ -804,8 +834,8 @@ impl Vm {
             total.min(i64::MAX as u64) as i64
         };
 
-        let command_hits = vec![0u64; handler_of.len()];
-        let handler_len = command_hits.len();
+        let handler_len = handler_of.len();
+        let command_hits = CommandHits::new(handler_len);
 
         let mut vm = Vm {
             src,
@@ -885,6 +915,7 @@ impl Vm {
             window_exec_caption: 0,
             executed: 0,
             command_hits,
+            unfused: false,
             hit_mark: vec![0u64; handler_len],
             prof_commands: false,
             prof_ns: vec![0u64; handler_len],
@@ -1684,7 +1715,11 @@ impl Vm {
     }
 
     pub fn command_hits(&self) -> &[u64] {
-        &self.command_hits
+        &self.command_hits.by_opcode
+    }
+
+    pub fn set_unfused(&mut self, enabled: bool) {
+        self.unfused = enabled;
     }
 
     pub fn script_slot_hits(&self) -> u64 {
@@ -1706,6 +1741,7 @@ impl Vm {
     pub fn top_commands(&self, limit: usize) -> Vec<(String, u64)> {
         let mut out: Vec<(String, u64)> = self
             .command_hits
+            .by_opcode
             .iter()
             .enumerate()
             .filter(|(_, hits)| **hits > 0)
@@ -1729,7 +1765,7 @@ impl Vm {
 
     pub fn take_command_hit_deltas(&mut self) -> Vec<(u8, u64)> {
         let mut out = Vec::new();
-        for (index, total) in self.command_hits.iter().copied().enumerate() {
+        for (index, total) in self.command_hits.by_opcode.iter().copied().enumerate() {
             let Some(mark) = self.hit_mark.get_mut(index) else {
                 continue;
             };
@@ -2751,9 +2787,7 @@ impl Vm {
     }
 
     pub(crate) fn record_command(&mut self, st: &ExecState, cmd: &Cmd, args: Vec<crate::event::ArgValue>) {
-        if let Some(hit) = self.command_hits.get_mut(cmd.opcode as usize) {
-            *hit += 1;
-        }
+        self.command_hits.add(cmd.opcode, 1);
         if !self.record_events {
             return;
         }
@@ -2881,7 +2915,7 @@ impl TaskExecutor for Vm {
         }
 
         let (id, mut st) = self.exec_slot.take().expect("just filled");
-        let fast_mode = !self.record_events && !self.prof_commands && self.other.is_none();
+        let fast_mode = !self.unfused && !self.record_events && !self.prof_commands && self.other.is_none();
         self.fused_commands = (fast_mode && limit == usize::MAX).then_some(0);
         let mut ran = 0usize;
         let mut last_site;
@@ -3032,22 +3066,11 @@ impl Vm {
             Some(op) => op,
             None => self.op_at(script_id, pc)?,
         };
-        let before = self.fused_commands.unwrap_or_default();
+        let before = self.command_hits.total;
         st.pc = pc.wrapping_add(1);
         match self.run_op(st, script_id, pc, entry)? {
             Some(outcome) => {
-                let n = (1 + self.fused_commands.unwrap_or_default() - before) as u64;
-                if self.compiled[script_id as usize]
-                    .as_ref()
-                    .is_some_and(|s| s.from_archive)
-                {
-                    self.aot_stats.archived += n;
-                } else {
-                    self.aot_stats.unbound += n;
-                }
-                if let Some(hit) = self.command_hits.get_mut(usize::from(entry.opcode)) {
-                    *hit = hit.saturating_add(1);
-                }
+                self.record_planned(script_id, entry.opcode, before);
                 Ok(outcome)
             }
             None => {
@@ -3055,8 +3078,8 @@ impl Vm {
                 self.cur_pc = pc;
                 #[cfg(yu_aot)]
                 if let Some(run) = self.bound_runtime(script_id, entry.opcode) {
-                    self.aot_stats.runtime += 1;
                     let cmd = self.command(script_id, pc)?;
+                    self.aot_stats.runtime += 1;
                     self.record_command(st, &cmd, Vec::new());
                     let result = run(self, st, task, &cmd);
                     self.restore_cmd(script_id, pc, cmd);
@@ -3064,6 +3087,20 @@ impl Vm {
                 }
                 self.step_generic(st, task, (script_id, pc))
             }
+        }
+    }
+
+    #[inline(always)]
+    fn record_planned(&mut self, script_id: u32, opcode: u8, before: u64) {
+        self.command_hits.add(opcode, 1);
+        let n = self.command_hits.total - before;
+        if self.compiled[script_id as usize]
+            .as_ref()
+            .is_some_and(|s| s.from_archive)
+        {
+            self.aot_stats.archived += n;
+        } else {
+            self.aot_stats.unbound += n;
         }
     }
 
@@ -3090,14 +3127,13 @@ impl Vm {
         }
         let profile_started = sample.then(Instant::now);
 
-        let out = if self.record_events {
+        let out = if self.record_events || self.unfused {
             self.step_generic(st, task, site)
         } else {
+            let before = self.command_hits.total;
             match self.run_op(st, site.0, site.1, entry)? {
                 Some(outcome) => {
-                    if let Some(hit) = self.command_hits.get_mut(opcode) {
-                        *hit = hit.saturating_add(1);
-                    }
+                    self.record_planned(site.0, entry.opcode, before);
                     Ok(outcome)
                 }
                 None => self.step_generic(st, task, site),
@@ -3120,8 +3156,8 @@ impl Vm {
         task: &mut TaskNode,
         site: (u32, u32),
     ) -> Result<StepOutcome, VmError> {
-        self.aot_stats.generic += 1;
         let owned = self.command(site.0, site.1)?;
+        self.aot_stats.generic += 1;
         let out = self.dispatch(st, task, &owned);
         self.restore_cmd(site.0, site.1, owned);
         out

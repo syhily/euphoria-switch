@@ -2628,9 +2628,7 @@ impl Vm {
                                 pc: pc + 1,
                             });
                             for op in &table.ops[pc as usize + 1..=pc as usize + 2] {
-                                if let Some(hit) = self.command_hits.get_mut(usize::from(op.opcode)) {
-                                    *hit = hit.saturating_add(count as u64);
-                                }
+                                self.command_hits.add(op.opcode, count as u64);
                             }
                             *extra += count * 2;
                             st.pc = pc + 3;
@@ -2668,9 +2666,7 @@ impl Vm {
                             )
                         {
                             for opcode in [assign, end] {
-                                if let Some(hit) = self.command_hits.get_mut(usize::from(opcode)) {
-                                    *hit = hit.saturating_add(count as u64);
-                                }
+                                self.command_hits.add(opcode, count as u64);
                             }
                             *extra += count as usize * 2;
                             st.pc = pc + 3;
@@ -2687,9 +2683,7 @@ impl Vm {
                     if st.loops.len() < NEST_LIMIT && row.apply(&mut self.store) {
                         let body = &table.ops[pc as usize + 1..=row.end_pc as usize];
                         for op in body {
-                            if let Some(hit) = self.command_hits.get_mut(usize::from(op.opcode)) {
-                                *hit = hit.saturating_add(row.count as u64);
-                            }
+                            self.command_hits.add(op.opcode, row.count as u64);
                         }
                         *extra += body.len() * row.count as usize;
                         st.pc = row.end_pc + 1;
@@ -2710,9 +2704,7 @@ impl Vm {
                     return Ok(None);
                 }
                 if limit == 0 {
-                    if let Some(hit) = self.command_hits.get_mut(usize::from(plan.loopend_opcode)) {
-                        *hit = hit.saturating_add(1);
-                    }
+                    self.command_hits.add(plan.loopend_opcode, 1);
                     st.pc = pc + 3;
                     return Ok(Some(StepOutcome::Continue));
                 }
@@ -2752,13 +2744,8 @@ impl Vm {
                 if !ok {
                     return Ok(None);
                 }
-                let iters = count as u64;
-                if let Some(hit) = self.command_hits.get_mut(usize::from(plan.let_opcode)) {
-                    *hit = hit.saturating_add(iters);
-                }
-                if let Some(hit) = self.command_hits.get_mut(usize::from(plan.loopend_opcode)) {
-                    *hit = hit.saturating_add(iters);
-                }
+                self.command_hits.add(plan.let_opcode, count as u64);
+                self.command_hits.add(plan.loopend_opcode, count as u64);
                 st.pc = pc + 3;
                 Ok(Some(StepOutcome::Continue))
             }
@@ -3353,7 +3340,7 @@ fn fuse_if_end_ops(ops: &mut [Op]) {
 #[inline]
 fn skip_fused_if_end(
     st: &mut ExecState,
-    command_hits: &mut [u64],
+    command_hits: &mut super::CommandHits,
     extra: &mut Option<usize>,
     end_pc: u32,
     fused_end_opcode: u8,
@@ -3370,9 +3357,7 @@ fn skip_fused_if_end(
         st.base_a = st.if_stack.len() as u8;
     }
     st.pc = end_pc + 1;
-    if let Some(hit) = command_hits.get_mut(usize::from(fused_end_opcode)) {
-        *hit = hit.saturating_add(1);
-    }
+    command_hits.add(fused_end_opcode, 1);
     true
 }
 
@@ -3618,22 +3603,25 @@ mod tests {
             base_a: 0,
             loop_depth: 0,
         });
-        let mut hits = vec![0u64; 12];
+        let mut hits = super::super::CommandHits::new(12);
 
         assert!(!skip_fused_if_end(&mut st, &mut hits, &mut None, 7, 11));
-        assert_eq!((st.pc, hits[11]), (1, 0));
+        assert_eq!((st.pc, hits.by_opcode[11]), (1, 0));
         let mut extra = Some(0);
         assert!(skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 11));
         assert_eq!(extra, Some(1));
         assert_eq!(st.pc, 8);
         assert_eq!(st.base_a, 1);
         assert_eq!(st.if_stack.len(), 1);
-        assert_eq!(hits[11], 1);
+        assert_eq!(hits.by_opcode[11], 1);
 
+        assert_eq!(hits.total, 1);
         let before = st.pc;
         assert!(!skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 0));
         assert_eq!(st.pc, before);
-        assert_eq!(hits[11], 1);
+        assert_eq!(hits.by_opcode[11], 1);
+        assert!(skip_fused_if_end(&mut st, &mut hits, &mut extra, before, 11));
+        assert_eq!((hits.total, hits.by_opcode[11], extra), (2, 2, Some(1)));
     }
 
     #[test]

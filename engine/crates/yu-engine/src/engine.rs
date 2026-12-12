@@ -2842,6 +2842,16 @@ impl Engine {
         self.vm.as_ref().map(|vm| vm.top_commands(limit)).unwrap_or_default()
     }
 
+    pub fn set_unfused(&mut self, enabled: bool) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_unfused(enabled);
+        }
+    }
+
+    pub fn command_hits(&self) -> &[u64] {
+        self.vm.as_ref().map(Vm::command_hits).unwrap_or_default()
+    }
+
     pub fn aot_stats(&self) -> yu_rt::vm::AotStats {
         self.vm.as_ref().map(Vm::aot_stats).unwrap_or_default()
     }

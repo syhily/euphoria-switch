@@ -63,7 +63,7 @@ cd .. && ./target/fast/euphoria-perf game            # regular scenarios
 
 `euphoria-perf` starts the script clock at 2026-11-12 12:34:20 for repeatable menu and save timestamp formatting. Use `--clock HH:MM:SS` to exercise other times on that date. Frame timings still use the host monotonic clock.
 
-In each scenario, `aot_blocks` counts executed native blocks and `aot_chains` counts runs of consecutive blocks. Their ratio measures the average number of blocks per VM dispatch into native code. Use `aot_commands` for command coverage.
+In each scenario, `aot_blocks` counts executed native blocks and `aot_chains` counts runs of consecutive blocks. Their ratio measures the average number of blocks per VM dispatch into native code. Compute native coverage as `aot_commands / logical_commands` (sum both fields across scenarios before dividing). `logical_commands` counts each executed opcode, including iterations inside fused loops. `scheduled_commands` sums the scheduler's step counts. Run the same scenarios with `--unfused` to dispatch each command through the interpreter and compare `opcode_hits` by opcode, audits and screenshots. Keep reference timings separate from performance measurements.
 
 With `--gpu`, each step in `report.json` includes `rendered_frames` and `peak_render` and `peak_submit` samples for the slowest render and the longest submission without screen readback, respectively. `mean_render_phases_ms` averages plan, encode, submit or readback, and tail over all ticks, counting reused frames as zero. `--render-profile` enables per-COPY timing. `apply_copy_us` is part of `image_and_copy_us`; asset upload and decode can overlap these measurements. Submit and readback measure host time, including any waits.
 

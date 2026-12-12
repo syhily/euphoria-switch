@@ -69,6 +69,7 @@ fn save_restart_and_continue() {
         let stats = e.aot_stats();
         assert!(stats.native > 0 && stats.native_chains > 0);
         assert!(stats.native_blocks > stats.native_chains);
+        assert_eq!(stats.logical_commands(), e.command_hits().iter().sum::<u64>());
         e
     };
     let mut e = boot();

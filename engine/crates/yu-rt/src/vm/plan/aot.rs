@@ -723,7 +723,10 @@ type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> 
 impl Vm {
     #[inline]
     pub(in crate::vm) fn run_native_chain(&mut self, st: &mut ExecState) -> usize {
-        let Some(before) = self.fused_commands else { return 0 };
+        if self.fused_commands.is_none() {
+            return 0;
+        }
+        let before = self.command_hits.total;
         let mut blocks = 0;
         loop {
             let (script, pc) = (st.script_id, st.pc);
@@ -742,9 +745,7 @@ impl Vm {
             if !finished && (st.script_id, st.pc) == (script, pc) {
                 break;
             }
-            if let Some(hit) = self.command_hits.get_mut(usize::from(opcode)) {
-                *hit = hit.saturating_add(1);
-            }
+            self.command_hits.add(opcode, 1);
             blocks += 1;
             if !self.pending_effects.is_empty() {
                 self.cur_script = script;
@@ -753,7 +754,7 @@ impl Vm {
             }
         }
         if blocks != 0 {
-            self.aot_stats.native += (blocks + self.fused_commands.unwrap() - before) as u64;
+            self.aot_stats.native += self.command_hits.total - before;
             self.aot_stats.native_blocks += blocks as u64;
             self.aot_stats.native_chains += 1;
         }
@@ -781,9 +782,7 @@ fn at(id: u16) -> VarRef {
 
 #[cfg(yu_aot)]
 fn hit(vm: &mut Vm, opcode: u8) {
-    if let Some(n) = vm.command_hits.get_mut(usize::from(opcode)) {
-        *n = n.saturating_add(1);
-    }
+    vm.command_hits.add(opcode, 1);
     *vm.fused_commands.as_mut().expect("uncapped execution") += 1;
 }
 
@@ -795,9 +794,7 @@ fn branch(vm: &mut Vm, st: &mut ExecState, pc: u32, alt: u32, end: u32, opcode: 
     if cond == 0 && opcode != 0 && alt == 0 {
         st.pc = end + 1;
         if end == pc + 1 {
-            if let Some(n) = vm.command_hits.get_mut(usize::from(opcode)) {
-                *n = n.saturating_add(1);
-            }
+            vm.command_hits.add(opcode, 1);
             return Some(());
         }
         hit(vm, opcode);
@@ -854,9 +851,7 @@ fn move_rows(
     }
     let assignments = 2 + count * (arrays.len() + 1);
     for (opcode, n) in hits.into_iter().zip([assignments, 1, count + 1]) {
-        if let Some(hit) = vm.command_hits.get_mut(usize::from(opcode)) {
-            *hit = hit.saturating_add((rows * n) as u64);
-        }
+        vm.command_hits.add(opcode, (rows * n) as u64);
     }
     *vm.fused_commands.as_mut().expect("uncapped execution") += rows * (assignments + count + 2);
     Some(())
@@ -870,9 +865,7 @@ fn reset_rows(vm: &mut Vm, st: &ExecState, ids: [u16; 4], limit: i64, cols: usiz
     }
     let inner = 2 * cols as u64;
     for (opcode, count) in hits.into_iter().zip([inner + 2, 2, inner + 1]) {
-        if let Some(hit) = vm.command_hits.get_mut(usize::from(opcode)) {
-            *hit = hit.saturating_add(count * rows as u64);
-        }
+        vm.command_hits.add(opcode, count * rows as u64);
     }
     *vm.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
     Some(())
@@ -889,9 +882,7 @@ fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Op
     let skipped = scan_false_iterations(st, values, op, constant);
     if skipped != 0 {
         for opcode in hits {
-            if let Some(n) = vm.command_hits.get_mut(usize::from(opcode)) {
-                *n = n.saturating_add(skipped as u64);
-            }
+            vm.command_hits.add(opcode, skipped as u64);
         }
         *vm.fused_commands.as_mut().expect("uncapped execution") += skipped * 3;
     }

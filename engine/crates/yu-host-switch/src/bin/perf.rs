@@ -29,6 +29,7 @@ struct Options {
     strict_transitions: bool,
     true_names: bool,
     pump_cap: Option<usize>,
+    unfused: bool,
     clock: yu_rt::HostLocalTime,
     baseline: Option<PathBuf>,
     save_baseline: Option<PathBuf>,
@@ -68,6 +69,7 @@ fn parse_args() -> Options {
         strict_transitions: false,
         true_names: false,
         pump_cap: None,
+        unfused: false,
         clock: replay_clock("12:34:20").unwrap(),
         baseline: None,
         save_baseline: None,
@@ -92,6 +94,7 @@ fn parse_args() -> Options {
                     .and_then(replay_clock)
                     .expect("--clock requires HH:MM:SS");
             }
+            "--unfused" => opts.unfused = true,
             "--pump-cap" => {
                 opts.pump_cap = Some(
                     args.next()
@@ -142,7 +145,7 @@ fn print_help() {
     println!(
         "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile] [--aot-profile] [--render-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\
-         \x20             [--pump-cap n] [--clock HH:MM:SS]\n\
+         \x20             [--pump-cap n] [--clock HH:MM:SS] [--unfused]\n\
          \x20             [--fail-on never|critical|warn] [--list]"
     );
 }
@@ -1367,6 +1370,7 @@ struct ScenarioResult {
     warm_frames: Vec<SlowFrame>,
     profiles: Vec<VmProfile>,
     aot: yu_rt::vm::AotStats,
+    opcode_hits: Vec<u64>,
     diags: BTreeMap<String, DiagAgg>,
     findings: Vec<Finding>,
     labels_missing: Vec<String>,
@@ -1385,6 +1389,7 @@ impl ScenarioResult {
             warm_frames: Vec::new(),
             profiles: Vec::new(),
             aot: Default::default(),
+            opcode_hits: Vec::new(),
             diags: BTreeMap::new(),
             findings: Vec::new(),
             labels_missing: Vec::new(),
@@ -2213,6 +2218,7 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let mut engine = create_engine_at(root, &save_dir, None, gpu_context, opts.true_names, Some(opts.clock))
         .expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
+    engine.set_unfused(opts.unfused);
     if let Some(renderer) = engine.wgpu_renderer_mut() {
         renderer.set_render_timing(opts.render_profile);
     }
@@ -2222,6 +2228,17 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     }
     result.wall_s = started.elapsed().as_secs_f64();
     result.aot = engine.aot_stats();
+    result.opcode_hits = engine.command_hits().to_vec();
+    let logical = result.opcode_hits.iter().sum::<u64>();
+    let classified = result.aot.logical_commands();
+    if logical != classified {
+        result.find(
+            Level::Critical,
+            "scenario",
+            "command-accounting",
+            format!("{logical} opcode hits, {classified} classified commands"),
+        );
+    }
     println!("  AOT: {:?}", result.aot);
     for profile in &result.profiles {
         let top: Vec<String> = profile
@@ -2520,6 +2537,15 @@ fn scenario_json(result: &ScenarioResult) -> Json {
     json_obj(vec![
         ("name", json_str(result.name)),
         ("wall_s", json_num(result.wall_s)),
+        ("logical_commands", json_num(result.aot.logical_commands() as f64)),
+        (
+            "scheduled_commands",
+            json_num(result.steps.iter().map(|s| s.commands).sum::<u64>() as f64),
+        ),
+        (
+            "opcode_hits",
+            Json::Array(result.opcode_hits.iter().map(|&n| json_num(n as f64)).collect()),
+        ),
         ("aot_commands", json_num(result.aot.native as f64)),
         ("aot_blocks", json_num(result.aot.native_blocks as f64)),
         ("aot_chains", json_num(result.aot.native_chains as f64)),
@@ -2566,6 +2592,7 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("root", json_str(opts.root.display().to_string())),
         ("tool", json_str("euphoria-perf")),
         ("timestamp_unix", json_num(timestamp as f64)),
+        ("unfused", Json::Bool(opts.unfused)),
         (
             "script_clock",
             json_str(format!(
