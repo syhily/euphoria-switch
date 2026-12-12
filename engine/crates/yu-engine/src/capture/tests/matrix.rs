@@ -760,6 +760,54 @@ fn last_reader_releases_copies_from_an_earlier_frame() {
 }
 
 #[test]
+#[ignore = "requires a GPU adapter"]
+fn hidden_scaled_surface_uploads_only_when_read() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(5, 4)));
+    let mut gpu = WgpuRenderer::new(empty_store()).unwrap();
+    gpu.set_defer_snapshots(true);
+    let input = fixture(3, 3, 42, 0);
+    let expected = reference_scale(&input, (3, 3), (5, 4), true, None);
+    gpu.textures_mut().insert_rgba(b"A", 3, 3, input);
+    gfx.set_resident_assets(gpu.textures().resident_assets());
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    for step in [
+        Create(0),
+        ScaleTo(0, 1, (5, 4), true, None),
+        Show(1, false),
+        End(0),
+        Render,
+    ] {
+        gfx.consume_events(&[event(&table, 1, step)]);
+    }
+    let layer = gfx.layer(&yu_gfx::path::normalize(b"B", None, false).path).unwrap();
+    let TextureRef::Snapshot(id) = layer.texture else {
+        panic!("expected a frozen scale")
+    };
+    for (frame, visible) in [(1, false), (2, true), (3, false), (4, true)] {
+        if frame > 1 {
+            gfx.consume_events(&[
+                VmEvent::FrameStart { frame },
+                event(&table, frame, Show(1, visible)),
+                event(&table, frame, Render),
+            ]);
+        }
+        check_state(&gfx).unwrap();
+        check_report(&gpu.render_frame_streaming(&gfx.frame()).unwrap().report).unwrap();
+        gpu.refresh_snapshot_registry();
+        assert_eq!(gpu.has_snapshot(id), visible, "frame={frame}");
+        if frame == 1 {
+            assert_eq!(gpu.texture_inventory().asset_upload_bytes, 0);
+        }
+        if visible {
+            assert_eq!(gpu.read_snapshot(id).unwrap().rgba, expected);
+        }
+        assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.snapshot_replays, 0);
+    }
+}
+
+#[test]
 fn cross_scale_changes_pixels_but_preserves_target_file() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));

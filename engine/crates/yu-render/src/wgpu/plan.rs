@@ -133,7 +133,10 @@ pub(super) fn plan_reads(frame: &CompositorFrame, targets: &TargetSet) -> PlanRe
                     if let Some(mask) = &transition.layer.mask {
                         reads.layers.insert(mask.clone());
                     }
-                    for texture in std::iter::once(&transition.from).chain(transition.to.iter()) {
+                    for texture in std::iter::once(&transition.from)
+                        .chain(transition.to.iter())
+                        .chain(transition.to_base.iter())
+                    {
                         if let TextureRef::Snapshot(id) = texture {
                             reads.snapshots.insert(*id);
                         }
@@ -162,8 +165,14 @@ pub(super) fn plan_reads(frame: &CompositorFrame, targets: &TargetSet) -> PlanRe
                     if let Some(target) = &image.target {
                         reads.layers.insert(target.clone());
                     }
-                    if let Some(TextureRef::Snapshot(id)) = &image.source_texture {
-                        reads.snapshots.insert(*id);
+                    for texture in image
+                        .source_texture
+                        .iter()
+                        .chain(image.target_base.iter().map(|base| &base.texture))
+                    {
+                        if let TextureRef::Snapshot(id) = texture {
+                            reads.snapshots.insert(*id);
+                        }
                     }
                 }
             }
@@ -264,7 +273,7 @@ pub(super) fn prepare_frozen(
     for (&id, surface) in &frame.frozen_pixels {
         if targets.defer_enabled()
             && !reads.snapshots.contains(&id)
-            && matches!(surface, yu_gfx::FrozenSurface::Asset(asset) if !asset.is_full())
+            && matches!(surface, yu_gfx::FrozenSurface::Asset(_))
         {
             live.remove(&id);
         } else {
