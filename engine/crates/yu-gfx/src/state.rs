@@ -4401,7 +4401,7 @@ impl GfxState {
         reads
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, debug_assertions))]
     fn scan_snapshot_readers(&self) -> rustc_hash::FxHashMap<CopyId, u64> {
         let mut reads = rustc_hash::FxHashMap::<CopyId, u64>::default();
         {
