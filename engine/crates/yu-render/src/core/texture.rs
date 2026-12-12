@@ -1296,31 +1296,36 @@ impl TextureStore {
         }
 
         let workers = std::thread::available_parallelism()
-            .map(|n| n.get().saturating_sub(1))
+            .map(|n| n.get())
             .unwrap_or(3)
-            .clamp(1, 4)
+            .clamp(1, 8)
             .min(jobs.len());
-        let chunk = jobs.len().div_ceil(workers);
+        let job_list = jobs.as_slice();
+        let next = std::sync::atomic::AtomicUsize::new(0);
         let decoded: Vec<(usize, Result<(usize, Result<Texture, String>), Diag>)> = std::thread::scope(|scope| {
             let mut handles = Vec::new();
-            for (base, part) in jobs.chunks(chunk).enumerate() {
+            for _ in 0..workers {
                 let source = std::sync::Arc::clone(&source);
+                let next = &next;
                 handles.push(scope.spawn(move || {
-                    part.iter()
-                        .enumerate()
-                        .map(|(offset, (_, _, lookup))| {
-                            let outcome = match source.open(lookup) {
-                                Ok(bytes) => {
-                                    let len = bytes.len();
-                                    let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
-                                        .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
-                                    Ok((len, result))
-                                }
-                                Err(diag) => Err(diag),
-                            };
-                            (base * chunk + offset, outcome)
-                        })
-                        .collect::<Vec<_>>()
+                    let mut rows = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some((_, _, lookup)) = job_list.get(index) else {
+                            break;
+                        };
+                        let outcome = match source.open(lookup) {
+                            Ok(bytes) => {
+                                let len = bytes.len();
+                                let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                                    .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
+                                Ok((len, result))
+                            }
+                            Err(diag) => Err(diag),
+                        };
+                        rows.push((index, outcome));
+                    }
+                    rows
                 }));
             }
             handles

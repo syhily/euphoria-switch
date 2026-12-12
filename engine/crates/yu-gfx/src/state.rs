@@ -383,6 +383,13 @@ struct TextSurface {
     rev: u64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FastCg {
+    Miss,
+    NoOp,
+    Changed,
+}
+
 #[derive(Default)]
 struct ProbeCache {
     sorted: rustc_hash::FxHashMap<Option<LayerId>, std::rc::Rc<[LayerId]>>,
@@ -790,10 +797,17 @@ impl GfxState {
     }
 
     pub fn apply_text_frame(&mut self, frame: &yu_rt::text::TextFrame) {
-        self.invalidate_frame();
         let id = text_layer_path(&frame.layer_id);
         let changed =
             self.text_surface.layer.as_ref() != Some(&id) || self.text_surface.page_seq != frame.page_clear_seq;
+        let pending_style = self.style.clone();
+        let pending_changed = self.text_pending.as_ref().is_none_or(|p| {
+            p.bytes != frame.bytes || p.flags.as_deref() != Some(frame.flags.as_slice()) || p.style != pending_style
+        });
+        if !changed && !pending_changed && frame.steps.is_empty() && self.current_text == id {
+            return;
+        }
+        self.invalidate_frame();
         if changed {
             let rev = self.text_surface.rev.wrapping_add(1);
             self.text_surface = TextSurface {
@@ -805,10 +819,6 @@ impl GfxState {
         }
         self.current_text = id;
 
-        let pending_style = self.style.clone();
-        let pending_changed = self.text_pending.as_ref().is_none_or(|p| {
-            p.bytes != frame.bytes || p.flags.as_deref() != Some(frame.flags.as_slice()) || p.style != pending_style
-        });
         if pending_changed {
             self.text_pending = Some(TextPending {
                 bytes: frame.bytes.clone(),
@@ -857,6 +867,9 @@ impl GfxState {
     }
 
     pub fn clear_text_pending(&mut self) {
+        if self.text_pending.is_none() {
+            return;
+        }
         self.invalidate_frame();
         self.text_pending = None;
     }
@@ -3243,11 +3256,16 @@ impl GfxState {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        self.invalidate_frame();
         self.frame = frame;
-        if self.try_apply_cg_fast(id, idno, args) {
-            return;
+        match self.try_apply_cg_fast(id, idno, args) {
+            FastCg::NoOp => return,
+            FastCg::Changed => {
+                self.invalidate_frame();
+                return;
+            }
+            FastCg::Miss => {}
         }
+        self.invalidate_frame();
         self.cur_call = script.zip(pc);
         self.cur_call_cmd.clear();
         self.cur_call_cmd.push_str("CG");
@@ -3263,14 +3281,14 @@ impl GfxState {
         self.cur_call = None;
     }
 
-    fn try_apply_cg_fast(&mut self, id: &[u8], idno: Option<i64>, args: &[ArgValue]) -> bool {
+    fn try_apply_cg_fast(&mut self, id: &[u8], idno: Option<i64>, args: &[ArgValue]) -> FastCg {
         if cg_file_trace() {
-            return false;
+            return FastCg::Miss;
         }
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
         let is_dir = path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
         let Some(node) = self.nodes.get_mut(path_buf.as_slice()) else {
-            return false;
+            return FastCg::Miss;
         };
         if node.layer.is_group() != is_dir
             || node.layer.param_status != LayerStatus::Executable
@@ -3281,7 +3299,7 @@ impl GfxState {
                 BlendConfidence::Unverified | BlendConfidence::Unimplemented
             )
         {
-            return false;
+            return FastCg::Miss;
         }
         let prev_visible = node.layer.visible;
         let prev_alpha = node.layer.alpha;
@@ -3297,19 +3315,19 @@ impl GfxState {
 
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).and_then(Option::as_deref) else {
-                return false;
+                return FastCg::Miss;
             };
             match name {
                 "ID" | "IDNO" => {}
                 "E" => {
                     let Some(n) = int_arg(&a.value) else {
-                        return false;
+                        return FastCg::Miss;
                     };
                     visible = n != 0;
                 }
                 "A" => {
                     let Some(n) = int_arg(&a.value) else {
-                        return false;
+                        return FastCg::Miss;
                     };
                     let next = if a.offset {
                         i64::from(alpha).saturating_add(n)
@@ -3317,7 +3335,7 @@ impl GfxState {
                         n
                     };
                     let Ok(v) = i16::try_from(next) else {
-                        return false;
+                        return FastCg::Miss;
                     };
                     alpha = v;
                 }
@@ -3325,7 +3343,7 @@ impl GfxState {
                     let v = match &a.value {
                         Value::Int(i) => *i as f64,
                         Value::Float(f) => *f,
-                        Value::Str(_) => return false,
+                        Value::Str(_) => return FastCg::Miss,
                     };
                     x = if a.offset { x + v } else { v };
                 }
@@ -3333,7 +3351,7 @@ impl GfxState {
                     let v = match &a.value {
                         Value::Int(i) => *i as f64,
                         Value::Float(f) => *f,
-                        Value::Str(_) => return false,
+                        Value::Str(_) => return FastCg::Miss,
                     };
                     y = if a.offset { y + v } else { v };
                 }
@@ -3341,11 +3359,11 @@ impl GfxState {
                     let n = match &a.value {
                         Value::Int(i) => *i,
                         Value::Float(f) if f.is_finite() => f.round() as i64,
-                        _ => return false,
+                        _ => return FastCg::Miss,
                     };
                     z = if a.offset { z + n } else { n };
                 }
-                _ => return false,
+                _ => return FastCg::Miss,
             }
         }
 
@@ -3355,7 +3373,7 @@ impl GfxState {
             && y.to_bits() == prev_y.to_bits()
             && z == prev_z
         {
-            return true;
+            return FastCg::NoOp;
         }
         let layer = Arc::make_mut(&mut node.layer);
         layer.visible = visible;
@@ -3367,7 +3385,7 @@ impl GfxState {
             let layer_id = node.layer.id.clone();
             self.invalidate_order(&layer_id);
         }
-        true
+        FastCg::Changed
     }
 
     fn apply_cg_inner(&mut self, args: &[ArgValue]) {
