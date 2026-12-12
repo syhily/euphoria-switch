@@ -19,7 +19,7 @@ impl Surface {
 
     pub fn from_frozen(surface: &yu_gfx::FrozenSurface) -> Self {
         match surface {
-            yu_gfx::FrozenSurface::Fill(fill) => Self::from_fill(*fill),
+            yu_gfx::FrozenSurface::Fill(fill) => Self::from_fill(fill),
             yu_gfx::FrozenSurface::Asset(asset) => {
                 let src = &asset.pixels;
                 if asset.is_full() {
@@ -42,7 +42,7 @@ impl Surface {
         }
     }
 
-    pub fn from_fill(fill: yu_gfx::FrozenFill) -> Self {
+    pub fn from_fill(fill: &yu_gfx::FrozenFill) -> Self {
         let (width, height) = (fill.canvas.width, fill.canvas.height);
         if fill.canvas == fill.covered {
             return Self::new(width, height, fill.rgba);

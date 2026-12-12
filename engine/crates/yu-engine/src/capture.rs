@@ -571,7 +571,7 @@ mod tests {
                     ],
                 ),
                 command("CGEND", &["ID"]),
-                command("CGINFO", &["ID", "COLOR", "MFILE"]),
+                command("CGINFO", &["ID", "COLOR", "MFILE", "SX"]),
             ],
             messages: Vec::new(),
             key_table: Box::new([0u8; yu_format::yscm::KEY_TABLE_BYTES]),
@@ -1066,6 +1066,108 @@ mod tests {
             [INK, blank, blank, blank, blank, blank].concat(),
             blank.repeat(6),
         ]
+    }
+
+    fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxState, [CopyId; 3]) {
+        let (mut gfx, [old, _, _]) = resident_crop_chain(store);
+        let before = gfx.frame();
+        let table = screen_copy_table();
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let write = |action, color| {
+            call(
+                2,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"left".to_vec())),
+                    act(action, Value::Int(1)),
+                    act("SET", Value::Int(color)),
+                ],
+            )
+        };
+        let copy = |dest: &[u8]| {
+            call(
+                2,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"left".to_vec())),
+                    act("ID2", Value::Str(dest.to_vec())),
+                    act("COPY2", Value::Int(1)),
+                ],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            copy(b"original"),
+            write("RECTPAINT", 0x102030),
+            copy(b"opaque"),
+            write("RECTPAINT2", 64),
+            copy(b"faded"),
+            write("RECTPAINT3", 0x80402010),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        let ids = [b"original".as_slice(), b"opaque", b"faded"].map(|name| {
+            let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
+            let TextureRef::Snapshot(id) = layer.texture else {
+                panic!("snapshot")
+            };
+            id
+        });
+        assert_eq!(
+            Surface::from_frozen(&before.frozen_pixels[&old]).rgba,
+            resident_crop_expected()[0]
+        );
+        (before, gfx, ids)
+    }
+
+    fn repaint_expected() -> [Vec<u8>; 3] {
+        [
+            resident_crop_expected()[0].clone(),
+            [16, 32, 48, 255].repeat(6),
+            [16, 32, 48, 64].repeat(6),
+        ]
+    }
+
+    #[test]
+    fn repaint_crop_soft_and_save() {
+        let mut store = glyph_store();
+        let (before, gfx, ids) = repaint_crop(&mut store);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let image = capture.capture(&gfx, b"left").unwrap().unwrap();
+        assert_eq!(image.rgba, [64, 32, 16, 128].repeat(6));
+        let mut renderer = SoftRenderer::new(store);
+        renderer.render_frame(&before);
+        renderer.render_frame(&gfx.frame());
+        for (id, expected) in ids.into_iter().zip(repaint_expected()) {
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+        }
+        assert!(gfx.images().is_empty() && gfx.copies().is_empty());
+        assert_eq!(capture.snapshot_replays, 0);
+        let table = screen_copy_table();
+        let info = |key| {
+            gfx.query_info(
+                "CGINFO",
+                &[
+                    arg(&table, "CGINFO", "ID", Value::Str(b"left".to_vec())),
+                    arg(&table, "CGINFO", key, Value::Int(1)),
+                ],
+            )
+            .unwrap()
+        };
+        assert_eq!(info("MFILE"), Value::Str(b"patch".to_vec()));
+        assert_eq!(info("SX"), Value::Int(2));
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn repaint_crop_gpu() {
+        let mut store = glyph_store();
+        let (before, gfx, ids) = repaint_crop(&mut store);
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        renderer.render_frame_streaming(&before).unwrap();
+        renderer.render_frame_streaming(&gfx.frame()).unwrap();
+        for (id, expected) in ids.into_iter().zip(repaint_expected()) {
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+        }
     }
 
     #[test]

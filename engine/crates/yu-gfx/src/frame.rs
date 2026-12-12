@@ -220,8 +220,9 @@ impl WindowState {
 
 /// A top-left colour rectangle with transparent padding. Layer COPY keeps the
 /// physical canvas, even when the display rectangle is smaller.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrozenFill {
+    pub(crate) source_file: Option<std::rc::Rc<[u8]>>,
     pub canvas: SizeU32,
     pub covered: SizeU32,
     pub display: SizeU32,
@@ -234,6 +235,7 @@ impl FrozenFill {
         (1..=128 * 1024 * 1024 / 4).contains(&pixels).then_some(Self {
             canvas,
             covered: canvas,
+            source_file: None,
             display: canvas,
             rgba,
         })

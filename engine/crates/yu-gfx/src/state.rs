@@ -2298,7 +2298,8 @@ impl GfxState {
                 TextureRef::Asset(key) => key.clone(),
                 TextureRef::Snapshot(id) => match self.frozen_surface(*id) {
                     Some(crate::FrozenSurface::Asset(asset)) => asset.key.to_vec(),
-                    _ => self.snapshot_files.get(id).cloned().unwrap_or_default(),
+                    Some(crate::FrozenSurface::Fill(fill)) => fill.source_file.as_deref().unwrap_or_default().to_vec(),
+                    None => self.snapshot_files.get(id).cloned().unwrap_or_default(),
                 },
                 _ => Vec::new(),
             }),
@@ -5663,6 +5664,49 @@ impl GfxState {
         (texts.draws.iter().cloned().collect(), signature)
     }
 
+    fn repaint_snapshot(
+        &mut self,
+        source: &LayerId,
+        previous: CopyId,
+        action: &ImageAction,
+        set: Option<i64>,
+        marks_alpha: bool,
+    ) -> bool {
+        let Some(surface) = self.frozen_surface(previous) else {
+            return false;
+        };
+        let current = match surface {
+            crate::FrozenSurface::Fill(fill) if fill.covered == fill.canvas => Some(fill.rgba),
+            _ if *action == ImageAction::RectPaint2 => return false,
+            _ => None,
+        };
+        let Some(rgba) = rect_paint_fill(action, set, current) else {
+            return false;
+        };
+        if self.image_target_counts.contains_key(source)
+            || self.baked_images.borrow().contains_key(source)
+            || self
+                .image_log
+                .iter()
+                .any(|op| op.source2.as_ref() == Some(source) || op.source3.as_ref() == Some(source))
+        {
+            return false;
+        }
+        let Some(next) = surface.repaint(rgba) else {
+            return false;
+        };
+        let id = CopyId(self.next_copy());
+        self.frozen_pixels.insert(id, (source.clone(), next));
+        let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("paint target").layer);
+        layer.texture = TextureRef::Snapshot(id);
+        if layer.display_rect == Some(previous) {
+            layer.display_rect = Some(id);
+        }
+        layer.alpha_aware |= marks_alpha;
+        self.clear_layer_texts(source);
+        true
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn cgact_image(
         &mut self,
@@ -5899,6 +5943,17 @@ impl GfxState {
             && y2.is_none()
             && !region_from_fixed
         {
+            if let Some(TextureRef::Snapshot(previous)) = &source_texture {
+                if self.repaint_snapshot(
+                    source,
+                    *previous,
+                    &image_action,
+                    set.as_ref().and_then(EngineValue::as_int),
+                    marks_alpha,
+                ) {
+                    return;
+                }
+            }
             if let Some(node) = self.nodes.get_mut(source) {
                 if matches!(node.layer.texture, TextureRef::SolidBlack1x1) {
                     if let Some(px) = rect_paint_fill(

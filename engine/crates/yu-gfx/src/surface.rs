@@ -81,6 +81,23 @@ pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
 }
 
 impl FrozenSurface {
+    pub(crate) fn repaint(&self, rgba: [u8; 4]) -> Option<Self> {
+        let (canvas, source_file) = match self {
+            Self::Fill(fill) => (fill.canvas, fill.source_file.clone()),
+            Self::Asset(asset) => (
+                SizeU32 {
+                    width: asset.pixels.width,
+                    height: asset.pixels.height,
+                },
+                Some(Rc::clone(&asset.key)),
+            ),
+        };
+        let mut fill = FrozenFill::new(canvas, rgba)?;
+        fill.display = self.size();
+        fill.source_file = source_file;
+        Some(Self::Fill(fill))
+    }
+
     pub(crate) fn copy_region(self, region: crate::CopyRegion, display: SizeU32) -> Self {
         match self {
             Self::Fill(fill) => Self::Fill(fill.crop(region, display)),
