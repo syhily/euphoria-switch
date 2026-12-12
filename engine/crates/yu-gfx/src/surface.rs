@@ -31,6 +31,54 @@ impl Texture {
 }
 
 #[derive(Clone, Copy)]
+pub enum PixelTransform {
+    Horizontal,
+    Vertical,
+    Reverse,
+}
+
+impl PixelTransform {
+    pub(crate) fn from_action(action: &crate::ImageAction) -> Option<Self> {
+        match action {
+            crate::ImageAction::Horizontal => Some(Self::Horizontal),
+            crate::ImageAction::Vertical => Some(Self::Vertical),
+            crate::ImageAction::Reverse => Some(Self::Reverse),
+            _ => None,
+        }
+    }
+
+    pub fn apply(self, texture: &mut Texture) {
+        let stride = texture.width as usize * 4;
+        if stride == 0 {
+            return;
+        }
+        match self {
+            Self::Horizontal => {
+                for row in texture.rgba.chunks_exact_mut(stride) {
+                    let (left, right) = row.split_at_mut(texture.width as usize / 2 * 4);
+                    for (a, b) in left.chunks_exact_mut(4).zip(right.rchunks_exact_mut(4)) {
+                        a.swap_with_slice(b);
+                    }
+                }
+            }
+            Self::Vertical => {
+                let (top, bottom) = texture.rgba.split_at_mut(texture.height as usize / 2 * stride);
+                for (a, b) in top.chunks_exact_mut(stride).zip(bottom.rchunks_exact_mut(stride)) {
+                    a.swap_with_slice(b);
+                }
+            }
+            Self::Reverse => {
+                for px in texture.rgba.chunks_exact_mut(4) {
+                    for channel in &mut px[..3] {
+                        *channel = !*channel;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub enum Paint {
     Color([u8; 4]),
     Alpha(u8),
@@ -165,11 +213,11 @@ impl FrozenSurface {
         if w == 0 || h == 0 {
             return self;
         }
-        let source_file = match &self {
-            Self::Fill(fill) => fill.source_file.clone(),
-            Self::Asset(asset) => Some(Rc::clone(&asset.key)),
-        };
         if (w, h) == (canvas.width, canvas.height) {
+            let source_file = match &self {
+                Self::Fill(fill) => fill.source_file.clone(),
+                Self::Asset(asset) => Some(Rc::clone(&asset.key)),
+            };
             let color = match (&self, paint) {
                 (_, Paint::Color(rgba)) => Some(rgba),
                 (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => Some(paint.color(fill.rgba)),
@@ -185,18 +233,41 @@ impl FrozenSurface {
                 });
             }
         }
-        let mut pixels = match self {
-            Self::Asset(asset) if asset.is_full() => asset.pixels,
-            other => Rc::new(other.to_texture()),
+        self.edit_pixels(|texture| paint.apply(texture, region))
+    }
+
+    pub(crate) fn transform(self, transform: PixelTransform) -> Self {
+        match self {
+            Self::Fill(mut fill) if fill.covered == fill.canvas => {
+                if matches!(transform, PixelTransform::Reverse) {
+                    for channel in &mut fill.rgba[..3] {
+                        *channel = !*channel;
+                    }
+                }
+                Self::Fill(fill)
+            }
+            other => other.edit_pixels(|texture| transform.apply(texture)),
+        }
+    }
+
+    fn edit_pixels(self, edit: impl FnOnce(&mut Texture)) -> Self {
+        let canvas = self.canvas();
+        let display = self.size();
+        let mut asset = match self {
+            Self::Asset(asset) if asset.is_full() => asset,
+            other => FrozenAsset {
+                key: match &other {
+                    Self::Asset(asset) => Rc::clone(&asset.key),
+                    Self::Fill(fill) => fill.source_file.clone().unwrap_or_default(),
+                },
+                pixels: Rc::new(other.to_texture()),
+                origin: (0, 0),
+                covered: canvas,
+                display,
+            },
         };
-        paint.apply(Rc::make_mut(&mut pixels), region);
-        Self::Asset(FrozenAsset {
-            key: source_file.unwrap_or_default(),
-            pixels,
-            origin: (0, 0),
-            covered: canvas,
-            display,
-        })
+        edit(Rc::make_mut(&mut asset.pixels));
+        Self::Asset(asset)
     }
 
     pub(crate) fn copy_region(self, region: crate::CopyRegion, display: SizeU32) -> Self {

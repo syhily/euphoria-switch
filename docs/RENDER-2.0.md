@@ -113,6 +113,7 @@
 - [x] 已知纯色画布：无历史依赖的整面 RECTPAINT、RECTPAINT2、RECTPAINT3 在命令期更新颜色。COPY/COPY2 冻结画布尺寸、有效色块、显示尺寸与 RGBA，连续裁剪保留透明边界。软件合成和渲染前存档共用 `Surface::from_frozen`；GPU 在文字等读取前批量提交新画布。`solid_canvas_*`、`same_frame_copy_*`、`frozen_copy_chain_*` 验证零历史操作、自拷贝、连续复制、SWAP2 和 CGEND；`glyph_copy_pixels` 分别验证图片、纯色和同帧冻结基面。
 - [x] 冻结副本整面改写：没有未迁移图像依赖时，RECTPAINT、RECTPAINT3 直接发布新纯色版本，整面纯色的 RECTPAINT2 保留 RGB 并替换透明度。`repaint_crop_*` 核对跨帧旧版本、同帧连续复制、显示宽度、文件名和渲染前存档像素；图像与 COPY 日志均为零。
 - [x] 冻结副本的整数坐标局部 RECTPAINT、RECTPAINT2、RECTPAINT3 和非纯色整面透明度写入：无旧操作依赖时，按画布裁剪并在命令期写时复制。`partial_repaint_*` 验证原裁剪、透明补边、仅写 Alpha、保留区域外 RGB、同帧中间副本以及渲染前存档读回；图像与 COPY 日志均为零。
+- [x] 无旧操作依赖的冻结副本：HORIZONTAL、VERTICAL、REVERSE 使用与局部重绘相同的写时复制路径。`transform_crop_*` 验证同帧连续变换、各步 COPY2、透明补边反色时保留 Alpha，以及渲染前存档、软件和 GPU 读回；图像与 COPY 日志均为零。
 - [ ] H1：迁移后的 CGACT 在命令期写入版本，进入旧日志和历史执行的次数均为 0；帧复用、隐藏、重试也须成立。
 - [x] 已驻留、无待处理图像和文字的整图 COPY/COPY2：在命令期持有解码版本，替换同名资源时保留旧缓冲区。`resident_copy_before_render_*` 验证首次渲染前同名替换和 CGEND 后的两版像素、文件名和取色，存档捕获无重放。四场景各审计点减少一条 COPY 日志。
 - [x] 已驻留图片的局部 COPY/COPY2：命令期把连续裁剪折算到同一不可变版本上的矩形，保留画布、显示尺寸和透明补边。`resident_crop_chain_*` 检查同帧替换原图、删除源、连续裁剪、存档与重复渲染；`hidden_resident_crop_*` 检查隐藏后释放 GPU 副本、再次显示时从旧版本恢复。设置页退出审计比整图迁移后再少 52 条 COPY 日志。

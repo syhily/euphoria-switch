@@ -1068,6 +1068,98 @@ mod tests {
         ]
     }
 
+    fn transformed_crop(store: &mut TextureStore) -> (GfxState, [CopyId; 4]) {
+        let (mut gfx, _) = resident_crop_chain(store);
+        let table = screen_copy_table();
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let change = |kind| {
+            call(
+                2,
+                "CGACT",
+                vec![act("ID", Value::Str(b"left".to_vec())), act(kind, Value::Int(1))],
+            )
+        };
+        let copy = |key: &[u8]| {
+            call(
+                2,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"left".to_vec())),
+                    act("ID2", Value::Str(key.to_vec())),
+                    act("COPY2", Value::Int(1)),
+                ],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            copy(b"before"),
+            change("HORIZONTAL"),
+            copy(b"across"),
+            change("VERTICAL"),
+            copy(b"both"),
+            change("REVERSE"),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        let ids = [b"before".as_slice(), b"across", b"both", b"left"].map(|key| {
+            let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+            let TextureRef::Snapshot(id) = layer.texture else {
+                panic!("snapshot")
+            };
+            id
+        });
+        (gfx, ids)
+    }
+
+    fn transform_expected() -> [Vec<u8>; 4] {
+        let blank = [0; 4];
+        [
+            resident_crop_expected()[0].clone(),
+            [blank, OTHER, INK, blank, INK, PAPER].concat(),
+            [blank, INK, PAPER, blank, OTHER, INK].concat(),
+            [
+                [255, 255, 255, 0],
+                [35, 75, 215, 255],
+                [243, 219, 201, 255],
+                [255, 255, 255, 0],
+                [185, 215, 135, 255],
+                [35, 75, 215, 255],
+            ]
+            .concat(),
+        ]
+    }
+
+    #[test]
+    fn transform_crop_save_and_soft() {
+        let mut store = glyph_store();
+        let (gfx, ids) = transformed_crop(&mut store);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        for (key, expected) in [b"before".as_slice(), b"across", b"both", b"left"]
+            .into_iter()
+            .zip(transform_expected())
+        {
+            assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, expected, "{key:?}");
+        }
+        assert!(gfx.images().is_empty() && gfx.copies().is_empty());
+        assert_eq!(capture.snapshot_replays, 0);
+        let mut renderer = SoftRenderer::new(store);
+        renderer.render_frame(&gfx.frame());
+        for (id, expected) in ids.into_iter().zip(transform_expected()) {
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn transform_crop_gpu() {
+        let mut store = glyph_store();
+        let (gfx, ids) = transformed_crop(&mut store);
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        renderer.render_frame_streaming(&gfx.frame()).unwrap();
+        for (id, expected) in ids.into_iter().zip(transform_expected()) {
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+        }
+    }
+
     fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxState, [CopyId; 3]) {
         let (mut gfx, [old, _, _]) = resident_crop_chain(store);
         let before = gfx.frame();

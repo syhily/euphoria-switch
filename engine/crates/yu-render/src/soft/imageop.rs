@@ -14,28 +14,11 @@ pub fn apply_rect_paint(
 }
 
 pub fn apply_reverse(texture: &mut Texture) {
-    for px in texture.rgba.chunks_exact_mut(4) {
-        px[0] = 255 - px[0];
-        px[1] = 255 - px[1];
-        px[2] = 255 - px[2];
-    }
+    yu_gfx::surface::PixelTransform::Reverse.apply(texture);
 }
 
 pub fn apply_horizontal(texture: &mut Texture) {
-    let w = texture.width as usize;
-    if w < 2 {
-        return;
-    }
-    let stride = w * 4;
-    for row in texture.rgba.chunks_exact_mut(stride) {
-        for x in 0..(w / 2) {
-            let a = x * 4;
-            let b = (w - 1 - x) * 4;
-            for c in 0..4 {
-                row.swap(a + c, b + c);
-            }
-        }
-    }
+    yu_gfx::surface::PixelTransform::Horizontal.apply(texture);
 }
 
 #[cfg(test)]
@@ -742,19 +725,7 @@ mod blend_tests {
 }
 
 pub fn apply_vertical(texture: &mut Texture) {
-    let h = texture.height as usize;
-    let w = texture.width as usize;
-    if h < 2 || w == 0 {
-        return;
-    }
-    let stride = w * 4;
-    for y in 0..(h / 2) {
-        let a = y * stride;
-        let b = (h - 1 - y) * stride;
-        for i in 0..stride {
-            texture.rgba.swap(a + i, b + i);
-        }
-    }
+    yu_gfx::surface::PixelTransform::Vertical.apply(texture);
 }
 
 #[cfg(test)]

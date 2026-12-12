@@ -5666,13 +5666,12 @@ impl GfxState {
         (texts.draws.iter().cloned().collect(), signature)
     }
 
-    fn repaint_snapshot(
+    fn update_snapshot(
         &mut self,
         source: &LayerId,
         previous: CopyId,
-        paint: crate::surface::Paint,
-        region: Option<(i64, i64, i64, i64)>,
         marks_alpha: bool,
+        update: impl FnOnce(crate::FrozenSurface) -> crate::FrozenSurface,
     ) -> bool {
         let Some(surface) = self.frozen_surface(previous) else {
             return false;
@@ -5695,12 +5694,12 @@ impl GfxState {
         let pixels = if pinned {
             surface.clone()
         } else {
-            self.frozen_pixels.remove(&previous).expect("frozen paint target").1
+            self.frozen_pixels.remove(&previous).expect("frozen surface target").1
         };
-        let next = pixels.repaint(paint, region);
+        let next = update(pixels);
         let id = CopyId(self.next_copy());
         self.frozen_pixels.insert(id, (source.clone(), next));
-        let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("paint target").layer);
+        let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
         layer.texture = TextureRef::Snapshot(id);
         if layer.display_rect == Some(previous) {
             layer.display_rect = Some(id);
@@ -5803,24 +5802,29 @@ impl GfxState {
                     Err(reason) => OpStatus::Unimplemented(reason),
                 }
             }
-        } else if matches!(
-            action,
-            ImageAction::Reverse | ImageAction::Horizontal | ImageAction::Vertical
-        ) {
+        } else if let Some(transform) = crate::surface::PixelTransform::from_action(&action) {
             if explicit_target && target.as_ref() != Some(source) {
                 OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
             } else if x.is_some() || y.is_some() || x2.is_some() || y2.is_some() {
                 OpStatus::Unimplemented("gfx.imageop.region.unsupported")
             } else {
-                match self.nodes.get(source) {
-                    Some(n)
-                        if matches!(
-                            n.layer.texture,
-                            TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
-                        ) && n.layer.texture_status == LayerStatus::Executable =>
-                    {
-                        OpStatus::Executable
+                match self
+                    .nodes
+                    .get(source)
+                    .map(|n| (&n.layer.texture, n.layer.texture_status))
+                {
+                    Some((TextureRef::Snapshot(previous), LayerStatus::Executable)) => {
+                        let previous = *previous;
+                        if self.update_snapshot(source, previous, false, |surface| surface.transform(transform)) {
+                            self.next_texture_seq();
+                            return;
+                        }
+                        OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported")
                     }
+                    Some((
+                        TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. },
+                        LayerStatus::Executable,
+                    )) => OpStatus::Executable,
                     _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
                 }
             }
@@ -5951,7 +5955,7 @@ impl GfxState {
                         }
                         _ => None,
                     };
-                    if self.repaint_snapshot(source, *previous, paint, region, marks_alpha) {
+                    if self.update_snapshot(source, *previous, marks_alpha, |surface| surface.repaint(paint, region)) {
                         return;
                     }
                 }
