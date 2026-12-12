@@ -1,7 +1,7 @@
 # Euphoria Switch
 
 A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
-`NotFaceGUI/yuris-kernel` (commit `36fdab4703b2f399bcca3c7e9c92336344d1edb6`).
+`NotFaceGUI/yuris-kernel` (commit `41bb8f76b17a5dc96aa9743bd9b133519d8e49bc`).
 
 The forked engine runs on Rust with wgpu 31 and a first-party deko3d backend for the Switch GPU; the
 public `wgpu::Instance::from_hal` interop registers it, so no vendored wgpu is needed. Shaders are
@@ -61,8 +61,9 @@ Editable JSONL sources live in `switch/assets/translate/`; the build packs them 
 Terminology and style guidance are in `switch/assets/translate/docs/`.
 
 Translation data uses schema `yuris-translate-2`: character rows carry `match` / `name` source strings and `match_translation` / `name_translation`.
-Per-game name and marker conventions live in `metadata.json` under `text_pipeline`.
-Run `python3 switch/tools/translate/validate_translate.py` for the profile-aware checks,
+Per-game name, marker and codec conventions (`codec`, `script_codec`, `name_api`, `mark_api`, `arg_mapping`, `marks`, `ruby`, `two_part_separator`) live in `metadata.json` under `meta.text_pipeline` alongside `meta.character_marks`.
+`yu-export --text-profile switch/assets/translate/euphoria-profile.json` emits profile-driven `characters`, `meta.character_marks`, and `meta.text_pipeline` (raw mode without a profile), and `yu-unpack` inspects or extracts merged game archives read-only.
+Run `python3 switch/tools/translate/validate_translate.py` for profile-driven checks (with `--mark` / `--source-mark` / `--ruby-*` / `--two-part-separator` overrides),
 or `python3 switch/tools/translate/qa.py` for the full review report.
 
 ## License

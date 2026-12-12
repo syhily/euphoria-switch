@@ -1016,3 +1016,6 @@
 {"codec": "cp932", "key": "literal:s593:pc452:w2:s3", "pc": 452, "script_id": 593, "segment": 3, "text": "ハイハイその通りですね", "window": 2}
 {"codec": "cp932", "key": "literal:s593:pc457:w1:s0", "pc": 457, "script_id": 593, "segment": 0, "text": "その通りですね", "window": 1}
 {"codec": "cp932", "key": "literal:s593:pc457:w2:s0", "pc": 457, "script_id": 593, "segment": 0, "text": "ハイハイその通りですね", "window": 2}
+{"codec": "cp932", "key": "literal:s121:pc0:w1:s0", "pc": 0, "script_id": 121, "segment": 0, "text": "「", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc1:w1:s0", "pc": 1, "script_id": 121, "segment": 0, "text": "『", "window": 1}
+{"codec": "cp932", "key": "literal:s121:pc2:w1:s0", "pc": 2, "script_id": 121, "segment": 0, "text": "（", "window": 1}

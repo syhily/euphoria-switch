@@ -31,3 +31,4 @@ shots_*/
 dump_tex/
 __pycache__/
 *.pyc
+/.tmp/

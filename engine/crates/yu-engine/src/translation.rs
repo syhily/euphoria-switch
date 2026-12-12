@@ -286,8 +286,6 @@ fn read_characters(
     let Some(items) = document.get("characters").and_then(Value::as_array) else {
         return Ok(());
     };
-    // v2 separates the line-prefix match string from the name-plate string.
-    // v1's `display_translation` was the match string despite its name.
     let match_field = if schema == "yuris-translate-2" {
         "match_translation"
     } else {
@@ -307,7 +305,6 @@ fn read_characters(
                 .push(format!("character {key}: 缺 pc(旧版导出),角色名替换已跳过"));
             continue;
         };
-        // Prefix matching uses the exact translated string; spaces are significant.
         let display_raw = item.get(match_field).and_then(Value::as_str).unwrap_or("");
         let name_raw = item.get("name_translation").and_then(Value::as_str).unwrap_or("");
         let display_empty = display_raw.trim().is_empty();
@@ -817,14 +814,14 @@ mod tests {
         assert_eq!(call(&mut loaded, 142, 0), "隔壁班的少女／凛音");
         assert_eq!(call(&mut loaded, 142, 1), "隔壁班的少女");
 
-        for pc in [0u32, 1, 2] {
+        for (pc, expected) in [(0u32, "："), (1, "："), (2, "（")] {
             let segments = loaded.table.literals_for(121, pc);
             let bytes = segments
                 .iter()
                 .flat_map(|(_, segs)| segs.iter().map(|seg| seg.bytes.as_slice()))
                 .next()
                 .expect("mark literal 存在");
-            assert_eq!(decode(bytes), "：", "pc{pc} 的识别记号应为 ：");
+            assert_eq!(decode(bytes), expected, "pc{pc} 的识别记号应为 {expected}");
         }
 
         assert_eq!(
@@ -869,12 +866,12 @@ mod tests {
                     let text = decode(bytes);
                     found_match |= text.contains("？？？／惠辅");
 
-                    found_display |= text.contains("第一个合欢");
+                    found_display |= text.contains("小小的合欢");
                 }
             }
         }
         assert!(found_match, "boot 后注册表应含两段式匹配串 `？？？／惠辅`");
-        assert!(found_display, "boot 后注册表应含显示串 `第一个合欢`");
+        assert!(found_display, "boot 后注册表应含显示串 `小小的合欢`");
     }
 
     #[test]

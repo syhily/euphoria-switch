@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Validate translated text against a per-game text pipeline profile.
-
-The profile lives in switch/assets/translate/metadata.json. It describes the
-game's name API, recognition marks, ruby markers and two-part separator. The
-runtime stays generic; this tool owns the game-specific checks.
-
-Usage: python3 switch/tools/translate/validate_translate.py
-"""
 
 import argparse
 import json
@@ -17,15 +9,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import merge_lib as lib
 
-DEFAULT_PROFILE = {
-    "mark_api": "es.CHAR.NAME.MARK.SET",
-    "marks": ["："],
-    "name_api": "es.CHAR.NAME",
-    "ruby": {"open": "≪", "mid": "／", "close": "≫"},
-    "ruby_policy": "drop",
-    "source_marks": ["「", "『", "（"],
-    "two_part_separator": "／",
-}
+BRACKET_PAIRS = (
+    ("【", "】"),
+    ("「", "」"),
+    ("『", "』"),
+    ("（", "）"),
+    ("(", ")"),
+    ("“", "”"),
+)
 
 
 def load_json(path):
@@ -33,14 +24,88 @@ def load_json(path):
         return json.load(f)
 
 
-def load_profile():
+def bracket_pair(text):
+    for left, right in BRACKET_PAIRS:
+        if len(text) >= len(left) + len(right) and text.startswith(left) and text.endswith(right):
+            return left, right
+    return None
+
+
+def extract_meta_marks(meta):
+    raw_marks = meta.get("character_marks") if isinstance(meta, dict) else None
+    if not isinstance(raw_marks, list):
+        return []
+    marks = []
+    seen = set()
+    for item in raw_marks:
+        mark = item.get("mark") if isinstance(item, dict) else None
+        if isinstance(mark, str) and mark and mark not in seen:
+            seen.add(mark)
+            marks.append(mark)
+    return marks
+
+
+def extract_two_part_separator(pipeline):
+    sep = pipeline.get("two_part_separator")
+    if isinstance(sep, str) and sep:
+        return sep
+    two_part = pipeline.get("two_part")
+    if isinstance(two_part, str) and two_part:
+        return two_part
+    if isinstance(two_part, dict):
+        nested = two_part.get("separator")
+        if isinstance(nested, str) and nested:
+            return nested
+    return ""
+
+
+def load_profile(overrides=None):
     metadata = load_json(os.path.join(lib.TRANSLATE_DIR, "metadata.json"))
-    profile = dict(DEFAULT_PROFILE)
-    profile.update(metadata.get("text_pipeline") or {})
-    ruby = dict(DEFAULT_PROFILE["ruby"])
-    ruby.update(profile.get("ruby") or {})
-    profile["ruby"] = ruby
-    return metadata, profile
+    meta = metadata.get("meta") if isinstance(metadata.get("meta"), dict) else {}
+    raw_pipeline = meta.get("text_pipeline")
+    if not isinstance(raw_pipeline, dict):
+        raw_pipeline = metadata.get("text_pipeline")
+    pipeline = dict(raw_pipeline) if isinstance(raw_pipeline, dict) else {}
+
+    meta_marks = extract_meta_marks(meta)
+    overrides = overrides or {}
+
+    cli_marks = [mark for mark in overrides.get("marks", []) if mark]
+    if cli_marks:
+        marks = cli_marks
+    else:
+        raw_marks = pipeline.get("marks")
+        marks = [mark for mark in raw_marks if isinstance(mark, str) and mark] if isinstance(raw_marks, list) else []
+        if not marks:
+            marks = list(meta_marks)
+    pipeline["marks"] = marks
+
+    cli_source_marks = [mark for mark in overrides.get("source_marks", []) if mark]
+    if cli_source_marks:
+        source_marks = cli_source_marks
+    else:
+        raw_source_marks = pipeline.get("source_marks")
+        source_marks = (
+            [mark for mark in raw_source_marks if isinstance(mark, str) and mark]
+            if isinstance(raw_source_marks, list)
+            else []
+        )
+        if not source_marks:
+            source_marks = list(meta_marks) if meta_marks else list(marks)
+    pipeline["source_marks"] = source_marks
+
+    raw_ruby = pipeline.get("ruby") if isinstance(pipeline.get("ruby"), dict) else {}
+    ruby_open = overrides["ruby_open"] if overrides.get("ruby_open") is not None else (raw_ruby.get("open") or "")
+    ruby_mid = overrides["ruby_mid"] if overrides.get("ruby_mid") is not None else (raw_ruby.get("mid") or "")
+    ruby_close = overrides["ruby_close"] if overrides.get("ruby_close") is not None else (raw_ruby.get("close") or "")
+    pipeline["ruby"] = {"open": ruby_open, "mid": ruby_mid, "close": ruby_close}
+
+    two_part_override = overrides.get("two_part_separator")
+    pipeline["two_part_separator"] = (
+        two_part_override if two_part_override is not None else extract_two_part_separator(pipeline)
+    )
+
+    return metadata, pipeline
 
 
 def source_string(row, *names):
@@ -52,6 +117,8 @@ def source_string(row, *names):
 
 
 def build_match_entries(characters, jp_characters, source_marks):
+    if not source_marks:
+        return []
     jp_by_key = {row.get("key"): row for row in jp_characters}
     entries = []
     for row in characters:
@@ -76,32 +143,45 @@ def find_prefix(source, entries):
 
 
 def check_characters(characters, profile, issues):
-    separator = profile.get("two_part_separator", "／")
+    separator = profile.get("two_part_separator") or ""
     for row in characters:
         key = row.get("key", "<character>")
         source = source_string(row, "match", "display")
         target = source_string(row, "match_translation", "display_translation")
-        if source and separator in source and target and separator not in target:
-            issues.append(("hard", key, "two_part_separator",
-                           f"{source!r} 的匹配串丢失分隔符 {separator!r}"))
         name_source = source_string(row, "name")
         name_target = source_string(row, "name_translation")
+        pair = bracket_pair(source) if source else None
+        if pair and target and not (target.startswith(pair[0]) and target.endswith(pair[1])):
+            issues.append(("hard", key, "bracket_pair",
+                           f"{source!r} 的匹配串未保留括号 {pair[0]}{pair[1]}"))
+        if separator and source and separator in source and target:
+            if separator not in target:
+                issues.append(("hard", key, "two_part_separator",
+                               f"{source!r} 的匹配串丢失分隔符 {separator!r}"))
+            else:
+                src_left, src_right = source.rsplit(separator, 1)
+                tgt_left, tgt_right = target.rsplit(separator, 1)
+                if not tgt_left.strip() or not tgt_right.strip():
+                    issues.append(("hard", key, "two_part_separator",
+                                   f"{target!r} 的两段匹配串左右段不能为空"))
+                elif src_left and src_right and name_source == src_left and name_target and name_target != tgt_left:
+                    issues.append(("hard", key, "two_part_name_mismatch",
+                                   f"名牌 {name_target!r} 与两段匹配串左段 {tgt_left!r} 不一致"))
         if name_source and not name_target:
             issues.append(("medium", key, "empty_name_translation",
                            "名牌显示串未翻译; 将保留原文"))
 
 
 def check_text(entries, jp_text, profile, match_entries, issues):
-    marks = tuple(profile.get("marks") or DEFAULT_PROFILE["marks"])
-    source_marks = tuple(sorted(profile.get("source_marks") or DEFAULT_PROFILE["source_marks"],
-                                key=len, reverse=True))
-    separator = profile.get("two_part_separator", "／")
-    ruby = profile["ruby"]
+    marks = tuple(profile.get("marks") or ())
+    source_marks = tuple(sorted(profile.get("source_marks") or (), key=len, reverse=True))
+    ruby = profile.get("ruby") or {}
     ruby_policy = profile.get("ruby_policy", "preserve")
-    ruby_open = ruby.get("open", "≪")
-    ruby_close = ruby.get("close", "≫")
-    ruby_mid = ruby.get("mid", "／")
-    ruby_span = re.compile(re.escape(ruby_open) + r"(.*?)" + re.escape(ruby_close))
+    ruby_open = ruby.get("open") or ""
+    ruby_close = ruby.get("close") or ""
+    ruby_mid = ruby.get("mid") or ""
+    check_ruby = bool(ruby_open and ruby_close)
+    ruby_span = re.compile(re.escape(ruby_open) + r"(.*?)" + re.escape(ruby_close)) if check_ruby else None
     checked = 0
 
     for row in entries:
@@ -110,7 +190,7 @@ def check_text(entries, jp_text, profile, match_entries, issues):
         key = row.get("key", "<text>")
         source = jp_text.get(key, "")
         translation = row.get("translation", "")
-        hit = find_prefix(source, match_entries)
+        hit = find_prefix(source, match_entries) if marks and match_entries else None
         if hit:
             source_match, target_match, source_prefix = hit
             checked += 1
@@ -128,13 +208,13 @@ def check_text(entries, jp_text, profile, match_entries, issues):
                 issues.append(("hard", key, "recognition_mark",
                                f"译文识别记号不在 profile marks {list(marks)!r} 中"))
             elif translation.startswith(target_match):
-                issues.append(("medium", key, "speaker_prefix",
+                issues.append(("hard", key, "speaker_prefix",
                                f"译文含匹配串 {target_match!r} 但没有识别记号; 名牌不会被识别"))
             else:
-                issues.append(("medium", key, "speaker_prefix_omitted",
-                               f"日文行有说话人前缀 {source_prefix!r}; 译文未保留"))
+                issues.append(("hard", key, "speaker_prefix_omitted",
+                               f"日文行有说话人前缀 {source_prefix!r}; 译文前缀与 {target_match!r} 不一致"))
 
-        if ruby_open in translation or ruby_close in translation:
+        if check_ruby and (ruby_open in translation or ruby_close in translation):
             if ruby_policy == "drop":
                 issues.append(("hard", key, "ruby_policy",
                                f"ruby_policy=drop, 但译文含 {ruby_open!r}/{ruby_close!r}"))
@@ -144,7 +224,7 @@ def check_text(entries, jp_text, profile, match_entries, issues):
                 if len(source_spans) != len(target_spans):
                     issues.append(("hard", key, "ruby_count",
                                    f"ruby 数量 {len(source_spans)} -> {len(target_spans)}"))
-                else:
+                elif ruby_mid:
                     for index, (before, after) in enumerate(zip(source_spans, target_spans), 1):
                         if ruby_mid in before and ruby_mid not in after:
                             issues.append(("hard", key, "ruby_separator",
@@ -168,13 +248,20 @@ def check_marks(literals, profile, issues):
                            f"识别记号 {source_mark!r} 应写为 {expected!r}, 实际 {actual!r}"))
 
 
-def validate():
-    metadata, profile = load_profile()
+def validate(overrides=None):
+    metadata, profile = load_profile(overrides)
     schema = metadata.get("schema")
     if schema not in ("yuris-translate-1", "yuris-translate-2"):
         raise ValueError(f"schema must be yuris-translate-1/2, got {schema!r}")
 
     issues = []
+    if not profile.get("marks") or not profile.get("source_marks"):
+        issues.append((
+            "medium",
+            "text_pipeline",
+            "marks",
+            "no text_pipeline.marks / character_marks / --mark: speaker-prefix checks are skipped",
+        ))
     characters = lib.load_jsonl(lib.group_path("characters"))
     jp_characters = lib.load_jsonl(lib.group_path("characters", ".jp"))
     literals = lib.load_jsonl(lib.group_path("literals"))
@@ -183,8 +270,7 @@ def validate():
 
     check_characters(characters, profile, issues)
     check_marks(literals, profile, issues)
-    match_entries = build_match_entries(characters, jp_characters,
-                                        profile.get("source_marks") or DEFAULT_PROFILE["source_marks"])
+    match_entries = build_match_entries(characters, jp_characters, profile.get("source_marks") or ())
     checked = check_text(entries, jp_text, profile, match_entries, issues)
     return issues, checked, profile
 
@@ -192,9 +278,33 @@ def validate():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
+    parser.add_argument(
+        "--mark",
+        action="append",
+        default=[],
+        help="recognition mark appended to a translated match string; repeatable",
+    )
+    parser.add_argument(
+        "--source-mark",
+        action="append",
+        default=[],
+        help="recognition mark appended to a source match string; repeatable",
+    )
+    parser.add_argument("--ruby-open", default=None, help="override profile ruby opening marker")
+    parser.add_argument("--ruby-mid", default=None, help="override profile ruby middle separator")
+    parser.add_argument("--ruby-close", default=None, help="override profile ruby closing marker")
+    parser.add_argument("--two-part-separator", default=None, help="override profile two-part separator")
     args = parser.parse_args()
+    overrides = {
+        "marks": args.mark,
+        "source_marks": args.source_mark,
+        "ruby_open": args.ruby_open,
+        "ruby_mid": args.ruby_mid,
+        "ruby_close": args.ruby_close,
+        "two_part_separator": args.two_part_separator,
+    }
     try:
-        issues, checked, profile = validate()
+        issues, checked, profile = validate(overrides)
     except (OSError, ValueError) as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2

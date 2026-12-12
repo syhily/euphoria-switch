@@ -1,0 +1,37 @@
+{
+  "schema": "yuris-text-pipeline-1",
+  "source": "manual",
+  "adapter": "eris",
+  "codec": "cp932",
+  "script_codec": null,
+  "char_def": null,
+  "text_define": null,
+  "name_api": "es.CHAR.NAME",
+  "mark_api": "es.CHAR.NAME.MARK.SET",
+  "arg_mapping": {
+    "match": 0,
+    "name": 1,
+    "cg": 2
+  },
+  "marks": [],
+  "two_part": {
+    "separator": "／",
+    "enabled": true
+  },
+  "ruby": {
+    "open": "≪",
+    "mid": "／",
+    "close": "≫"
+  },
+  "confidence": {
+    "codec": "high",
+    "name_api": "high",
+    "mark_api": "high",
+    "arg_mapping": "high",
+    "two_part": "high",
+    "ruby": "high"
+  },
+  "unresolved": [
+    "char_def and text_define are absent from compiled YPF packs; characters and marks are extracted from compiled scripts"
+  ]
+}

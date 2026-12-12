@@ -18,6 +18,7 @@ pub mod sha;
 pub mod subtitles;
 pub mod translation;
 pub mod uif;
+pub mod unpack;
 
 pub use yu_format::json;
 

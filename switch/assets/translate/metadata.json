@@ -1,5 +1,19 @@
 {
   "meta": {
+    "character_marks": [
+      {
+        "mark": "「",
+        "variant": "base"
+      },
+      {
+        "mark": "『",
+        "variant": "base"
+      },
+      {
+        "mark": "（",
+        "variant": "base"
+      }
+    ],
     "counts": {
       "characters": 150,
       "choices": 53,
@@ -9,31 +23,50 @@
       "word_units": 37774
     },
     "text_codec": "cp932",
-    "text_codec_source": "auto",
+    "text_codec_source": "profile",
+    "text_pipeline": {
+      "adapter": "eris",
+      "arg_mapping": {
+        "cg": 2,
+        "match": 0,
+        "name": 1
+      },
+      "codec": "cp932",
+      "mark_api": "es.CHAR.NAME.MARK.SET",
+      "mark_map": {
+        "「": "：",
+        "『": "：",
+        "（": "（"
+      },
+      "mark_sites": {
+        "literal:s121:pc0:w1:s0": "「",
+        "literal:s121:pc1:w1:s0": "『",
+        "literal:s121:pc2:w1:s0": "（"
+      },
+      "marks": [
+        "：",
+        "（"
+      ],
+      "name_api": "es.CHAR.NAME",
+      "ruby": {
+        "close": "≫",
+        "mid": "／",
+        "open": "≪"
+      },
+      "ruby_policy": "drop",
+      "script_codec": null,
+      "source_marks": [
+        "「",
+        "『",
+        "（"
+      ],
+      "two_part_separator": "／"
+    },
     "text_tunnel": false,
     "translation_status": {
-      "stage": "reviewed",
-      "complete": true
+      "complete": true,
+      "stage": "reviewed"
     }
   },
-  "schema": "yuris-translate-2",
-  "text_pipeline": {
-    "mark_api": "es.CHAR.NAME.MARK.SET",
-    "mark_map": {"「": "：", "『": "：", "（": "（"},
-    "mark_sites": {
-      "literal:s121:pc0:w1:s0": "「",
-      "literal:s121:pc1:w1:s0": "『",
-      "literal:s121:pc2:w1:s0": "（"
-    },
-    "marks": ["：", "（"],
-    "name_api": "es.CHAR.NAME",
-    "ruby": {
-      "close": "≫",
-      "mid": "／",
-      "open": "≪"
-    },
-    "ruby_policy": "drop",
-    "source_marks": ["「", "『", "（"],
-    "two_part_separator": "／"
-  }
+  "schema": "yuris-translate-2"
 }
