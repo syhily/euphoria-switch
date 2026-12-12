@@ -19,6 +19,9 @@ cargo test --workspace --lib
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
 commits with unformatted Rust.
 
+For the translation review generator and its disk-write API, run
+`python3 -m unittest switch/tools/translate/test_git_review.py -v` from the repository root.
+
 ## Layout
 
 | Path | Contents |

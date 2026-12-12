@@ -14,9 +14,7 @@ GNU General Public License for more details.
 SPDX-License-Identifier: GPL-3.0-or-later
 
 Euphoria Switch changes are maintained in the euphoria-switch project. This tree
-is based on NotFaceGUI/yuris-kernel at commit
-8b48cf1144b8d53d337f6a33f6401619007c1a8e, with engine changes ported through
-44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4 (0.6.0).
+is based on NotFaceGUI/yuris-kernel at commit 44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4 (0.6.0).
 
 Third-party components
 ----------------------
