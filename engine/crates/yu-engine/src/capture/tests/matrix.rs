@@ -26,7 +26,7 @@ enum Step {
     Show(usize, bool),
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
-    Scale(usize, (usize, usize), bool),
+    Scale(usize, (usize, usize), bool, Option<Rect>),
     Swap(usize, usize),
     Render,
 }
@@ -49,27 +49,34 @@ fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
         .collect()
 }
 
-fn reference_scale(input: &[u8], (w, h): (usize, usize), (dw, dh): (usize, usize), linear: bool) -> Vec<u8> {
-    // Integrate the tent weights over all source samples, including replicated edge texels.
-    let weights = |pos: usize, src: usize, dst: usize| {
-        let center = ((2 * pos + 1) * src) as isize;
+fn reference_scale(
+    input: &[u8],
+    (w, h): (usize, usize),
+    (dw, dh): (usize, usize),
+    linear: bool,
+    region: Option<Rect>,
+) -> Vec<u8> {
+    let [x, y, x2, y2] = region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+    let weights = |pos: usize, src: usize, dst: usize, lo: i64, hi: i64| {
+        let center = (2 * pos + 1) as i64 * (hi - lo + 1) + 2 * lo * dst as i64;
         let mut taps = vec![0; src];
         if linear {
-            for k in -1..=src as isize {
-                let distance = center.abs_diff((2 * k + 1) * dst as isize);
-                taps[k.clamp(0, src as isize - 1) as usize] += (2 * dst).saturating_sub(distance);
+            let center = center.clamp(dst as i64, ((2 * src - 1) * dst) as i64);
+            for (k, tap) in taps.iter_mut().enumerate() {
+                let distance = center.abs_diff(((2 * k + 1) * dst) as i64);
+                *tap = (2 * dst).saturating_sub(distance as usize);
             }
         } else {
-            taps[center as usize / (2 * dst)] = 2 * dst;
+            taps[(center.max(0) as usize / (2 * dst)).min(src - 1)] = 2 * dst;
         }
         taps
     };
     let mut out = Vec::with_capacity(dw * dh * 4);
     let denom = 4 * dw * dh;
-    for y in 0..dh {
-        let rows = weights(y, h, dh);
-        for x in 0..dw {
-            let cols = weights(x, w, dw);
+    for dy in 0..dh {
+        let rows = weights(dy, h, dh, y, y2);
+        for dx in 0..dw {
+            let cols = weights(dx, w, dw, x, x2);
             let mut sum = [0; 4];
             for (i, px) in input.chunks_exact(4).enumerate() {
                 for c in 0..4 {
@@ -113,9 +120,9 @@ impl Model {
                 self.layers[i] = Some(fixture(w, h, self.seed, i));
                 self.visible[i] = true;
             }
-            Scale(i, size, linear) => {
+            Scale(i, size, linear, region) => {
                 let old = self.layers[i].take()?;
-                self.layers[i] = Some(reference_scale(&old, self.sizes[i], size, linear));
+                self.layers[i] = Some(reference_scale(&old, self.sizes[i], size, linear, region));
                 self.sizes[i] = size;
             }
             Canvas(i, size) => {
@@ -252,12 +259,15 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             bounds = rect;
         }
         Swap(a, b) => args.extend([act("ID", id(a)), act("ID2", id(b)), act("SWAP2", Value::Int(1))]),
-        Scale(i, (w, h), linear) => args.extend([
-            act("ID", id(i)),
-            act(if linear { "SIZE2" } else { "SIZE" }, Value::Int(1)),
-            act("SX", Value::Int(w as i64)),
-            act("SY", Value::Int(h as i64)),
-        ]),
+        Scale(i, (w, h), linear, rect) => {
+            bounds = rect;
+            args.extend([
+                act("ID", id(i)),
+                act(if linear { "SIZE2" } else { "SIZE" }, Value::Int(1)),
+                act("SX", Value::Int(w as i64)),
+                act("SY", Value::Int(h as i64)),
+            ]);
+        }
         Modify(i, op) => {
             args.push(act("ID", id(i)));
             let name = match op {
@@ -455,7 +465,7 @@ impl Runner {
             model.execute(step).expect("illegal test input");
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
-            if let Scale(i, (w, h), _) = step {
+            if let Scale(i, (w, h), ..) = step {
                 for (key, value) in [("SX", w), ("SY", h)] {
                     let result = gfx.query_info(
                         "CGINFO",
@@ -554,7 +564,20 @@ fn scale_cases(runner: &mut Runner) {
     for size in SIZES {
         let (w, h) = size;
         for linear in [false, true] {
-            for dst in [size, (w + 2, h + 1), (2, 2), (1, h), (w, 1)] {
+            let right = w as i64 - 1;
+            let bottom = h as i64 - 1;
+            for (dst, region) in [
+                (size, None),
+                ((w + 2, h + 1), None),
+                ((2, 2), None),
+                ((1, h), None),
+                ((w, 1), None),
+                (size, Some([1, 1, right, bottom])),
+                ((w + 2, h + 1), Some([-1, 0, right, bottom + 1])),
+                ((2, 2), Some([0, 0, right, bottom])),
+                ((1, h), Some([right, 0, right, bottom])),
+                ((w, 1), Some([right + 1, -2, right + 2, -1])),
+            ] {
                 for (i, setup) in [
                     (0, vec![Create(0)]),
                     (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x82549be6, None))]),
@@ -576,10 +599,10 @@ fn scale_cases(runner: &mut Runner) {
                                 steps.push(Render);
                             }
                             steps.extend([
-                                Scale(i, dst, linear),
+                                Scale(i, dst, linear, region),
                                 Copy(i, 3, false, None),
                                 Render,
-                                Scale(i, size, !linear),
+                                Scale(i, size, !linear, None),
                                 Render,
                                 End(i),
                                 Render,
@@ -679,12 +702,34 @@ fn paint_queries_follow_the_current_surface_before_render() {
 }
 
 #[test]
+fn region_scale_samples_neighbors_and_clamps_at_canvas_edges() {
+    let input = [[0, 16, 32, 0], [80, 96, 112, 64], [240, 224, 208, 192]].concat();
+    for (rect, linear, expected) in [
+        ([1, 0, 1, 0], true, [[60, 76, 92, 48], [120, 128, 136, 96]]),
+        ([-1, 0, 0, 0], false, [[0, 16, 32, 0]; 2]),
+        ([2, 0, 3, 0], true, [[240, 224, 208, 192]; 2]),
+    ] {
+        assert_eq!(
+            reference_scale(&input, (3, 1), (2, 1), linear, Some(rect)),
+            expected.concat()
+        );
+    }
+    let mut runner = Runner::new(false);
+    for linear in [false, true] {
+        let span = Some([i32::MIN as i64, 0, i32::MAX as i64, 2]);
+        runner
+            .run((3, 3), 42, &[Create(0), Scale(0, (3, 3), linear, span), Render])
+            .unwrap();
+    }
+}
+
+#[test]
 fn swap_keeps_scaled_dimensions_with_pixels() {
     let steps = [
         Create(0),
         Copy(0, 1, true, None),
         Copy(0, 2, false, Some([1, 0, 2, 2])),
-        Scale(1, (4, 6), false),
+        Scale(1, (4, 6), false, None),
         Swap(1, 2),
         Render,
         End(1),
@@ -774,8 +819,8 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         let a = 1 + rng.take(3);
         let b = 1 + rng.take(3);
         let step = match rng.take(15) {
-            13 => Scale(a, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0),
-            14 => Scale(0, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0),
+            13 => Scale(a, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, None),
+            14 => Scale(0, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, None),
             0 => Modify(a, H),
             1 => Modify(a, V),
             2 => Modify(a, Invert),
@@ -808,7 +853,10 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         steps.push(Modify(0, [H, V, Invert][rng.take(3)]));
         steps.push(Copy(0, dst, rng.take(2) == 0, Some(rng.rect(size))));
     }
-    steps.extend([End(0), Render]);
+    let target = rng.take(4);
+    let scaled = (1 + rng.take(8), 1 + rng.take(7));
+    steps.push(Scale(target, scaled, rng.take(2) == 0, Some(rng.rect(size))));
+    steps.extend([Copy(target, 1 + rng.take(3), false, None), End(0), Render]);
     steps
 }
 

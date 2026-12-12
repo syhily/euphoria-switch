@@ -5731,7 +5731,7 @@ impl GfxState {
             }
         }
         let next = match edit {
-            SurfaceEdit::Scale(size, linear) => surface.scaled(size, linear),
+            SurfaceEdit::Scale(size, linear, region) => surface.scaled(size, linear, region),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
         };
@@ -6003,15 +6003,25 @@ impl GfxState {
             });
         if executable && target.as_ref() == Some(source) && !region_from_fixed {
             if let Some(size) = scaled_size {
+                let region = match (x, y, x2, y2) {
+                    (Some(x), Some(y), Some(x2), Some(y2)) if x <= x2 && y <= y2 => {
+                        let coords = [x, y, x2, y2];
+                        coords
+                            .iter()
+                            .all(|&v| f64::from(v as i32) == v)
+                            .then(|| coords.map(|v| v as i32))
+                    }
+                    _ => None,
+                };
                 if matches!(image_action, ImageAction::SizeNearest | ImageAction::SizeBilinear)
-                    && [x, y, x2, y2].iter().all(Option::is_none)
+                    && (region.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
                     && self.update_surface(
                         source,
                         false,
-                        SurfaceEdit::Scale(size, image_action.is_bilinear_scale()),
+                        SurfaceEdit::Scale(size, image_action.is_bilinear_scale(), region),
                     )
                 {
                     self.set_scaled_size(source, size);
@@ -7880,7 +7890,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit {
-    Scale(SizeU32, bool),
+    Scale(SizeU32, bool, Option<[i32; 4]>),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }

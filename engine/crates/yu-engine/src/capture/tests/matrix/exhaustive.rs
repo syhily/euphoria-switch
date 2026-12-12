@@ -106,7 +106,7 @@ impl State {
                 return Some((self, Copy(a, b, op == "COPY", (op == "COPY2").then_some([1, 0, 2, 2]))));
             }
             "SWAP2" if a != b && self.slots[b] == Ready => Swap(a, b),
-            "SIZE" | "SIZE2" => Scale(a, (4, 2), op == "SIZE2"),
+            "SIZE" | "SIZE2" => Scale(a, (4, 2), op == "SIZE2", None),
             "HORIZONTAL" => Modify(a, H),
             "VERTICAL" => Modify(a, V),
             "REVERSE" => Modify(a, Invert),

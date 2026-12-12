@@ -236,7 +236,7 @@ impl FrozenSurface {
         self.edit_pixels(|texture| paint.apply(texture, region))
     }
 
-    pub(crate) fn scaled(mut self, size: SizeU32, linear: bool) -> Self {
+    pub(crate) fn scaled(mut self, size: SizeU32, linear: bool, region: Option<[i32; 4]>) -> Self {
         let src = self.canvas();
         if let Self::Fill(fill) = &mut self {
             if fill.covered == src {
@@ -246,32 +246,32 @@ impl FrozenSurface {
                 return self;
             }
         }
-        if src == size {
+        let full = [0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1];
+        let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
+        if src == size && rect == full {
             match &mut self {
                 Self::Fill(fill) => fill.display = size,
                 Self::Asset(asset) => asset.display = size,
             }
             return self;
         }
-        let axis = |n: u32, from: u32, to: u32| {
-            let center = (2 * u64::from(n) + 1) * u64::from(from);
-            let unit = u64::from(to) * 2;
-            let offset = if linear {
-                center.saturating_sub(u64::from(to))
-            } else {
-                center
-            };
-            let left = (offset / unit) as i64;
-            (left, (left + 1).min(i64::from(from) - 1), offset % unit)
+        let [left, top, right, bottom] = rect;
+        let axis = |n: u32, from: u32, to: u32, start: i64, end: i64| {
+            let unit = i64::from(to) * 2;
+            let center = start * unit + (2 * i64::from(n) + 1) * (end - start + 1);
+            let offset = (center - if linear { i64::from(to) } else { 0 }).max(0);
+            let last = i64::from(from) - 1;
+            let left = (offset / unit).min(last);
+            (left, (left + 1).min(last), (offset % unit) as u64)
         };
         let SizeU32 { width, height } = size;
-        let columns: Vec<_> = (0..width).map(|x| axis(x, src.width, width)).collect();
+        let columns: Vec<_> = (0..width).map(|x| axis(x, src.width, width, left, right)).collect();
         let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
         let wx = 2 * u64::from(width);
         let wy = 2 * u64::from(height);
         let pixel = |x, y| self.pixel(x, y).unwrap_or_default();
         for y in 0..height {
-            let (y0, y1, fy) = axis(y, src.height, height);
+            let (y0, y1, fy) = axis(y, src.height, height, top, bottom);
             for &(x0, x1, fx) in &columns {
                 let a = pixel(x0, y0);
                 if !linear {

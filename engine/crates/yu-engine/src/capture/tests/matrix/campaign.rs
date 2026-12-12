@@ -133,7 +133,7 @@ impl Stats {
                     visible.swap(a, b);
                     "SWAP2"
                 }
-                Scale(_, _, linear) => {
+                Scale(_, _, linear, _) => {
                     if linear {
                         "SIZE2"
                     } else {
