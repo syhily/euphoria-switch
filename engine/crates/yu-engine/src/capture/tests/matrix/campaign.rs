@@ -81,8 +81,8 @@ pub(super) struct Stats {
     sequences: u64,
     commands: u64,
     frames: u64,
-    pairs: BTreeMap<[OpName; 2], u64>,
-    triples: BTreeMap<[OpName; 3], u64>,
+    pub(super) pairs: BTreeMap<[OpName; 2], u64>,
+    pub(super) triples: BTreeMap<[OpName; 3], u64>,
     states: BTreeMap<(OpName, u8, u8, bool), u64>,
 }
 

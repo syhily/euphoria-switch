@@ -1,4 +1,5 @@
 mod campaign;
+mod exhaustive;
 
 use super::*;
 use yu_render::core::RenderReport;
