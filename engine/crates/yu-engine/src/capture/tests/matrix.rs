@@ -667,6 +667,28 @@ fn parameterized(runner: &mut Runner) {
 }
 
 #[test]
+fn last_reader_releases_copies_from_an_earlier_frame() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    for step in [
+        Create(0),
+        Copy(0, 1, true, None),
+        Copy(1, 2, false, None),
+        End(1),
+        Render,
+    ] {
+        gfx.consume_events(&[event(&table, 1, step)]);
+    }
+    assert_eq!(gfx.copies().len(), 2);
+    gfx.consume_events(&[
+        VmEvent::FrameStart { frame: 2 },
+        event(&table, 2, End(2)),
+        event(&table, 2, Render),
+    ]);
+    assert!(gfx.copies().is_empty(), "orphaned copies: {}", gfx.copies().len());
+}
+
+#[test]
 fn paint_queries_follow_the_current_surface_before_render() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));

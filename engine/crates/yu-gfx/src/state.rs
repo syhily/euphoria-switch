@@ -807,6 +807,35 @@ impl GfxState {
             }))
     }
 
+    fn retire_orphan_copies(&mut self) {
+        let mut orphaned: rustc_hash::FxHashSet<_> = self
+            .copy_log
+            .iter()
+            .filter(|op| !self.nodes.contains_key(&op.dest) && !self.snapshot_reads.contains_key(&op.id))
+            .map(|op| op.id)
+            .collect();
+        if orphaned.is_empty() {
+            return;
+        }
+        for id in Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log) {
+            orphaned.remove(&id);
+        }
+        if orphaned.is_empty() {
+            return;
+        }
+        for node in self.nodes.values() {
+            if let TextureRef::Snapshot(id) = node.layer.texture {
+                orphaned.remove(&id);
+            }
+            if let Some(id) = node.layer.display_rect {
+                orphaned.remove(&id);
+            }
+        }
+        if !orphaned.is_empty() {
+            self.prune_copy_log(|op| orphaned.contains(&op.id));
+        }
+    }
+
     fn retire_frozen_pixels(&mut self) {
         if self.frozen_pixels.is_empty() {
             return;
@@ -1080,6 +1109,7 @@ impl GfxState {
             VmEvent::FrameEnd { frame } => {
                 self.frame = *frame;
                 self.flush_pending_removals();
+                self.retire_orphan_copies();
                 self.retire_frozen_pixels();
             }
             VmEvent::Text { frame, id, bytes } => {
