@@ -579,6 +579,7 @@ mod tests {
                         "REVERSE",
                         "MEIDO",
                         "MERGE",
+                        "MERGE2",
                         "SWAP2",
                         "SIZE",
                         "SIZE2",

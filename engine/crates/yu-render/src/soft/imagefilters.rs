@@ -480,30 +480,7 @@ pub fn apply_sepia(texture: &mut Texture) {
     }
 }
 
-struct MergeTables {
-    t: Vec<u16>,
-    u: Vec<u16>,
-}
-
-static MERGE_TABLES: std::sync::OnceLock<MergeTables> = std::sync::OnceLock::new();
-
-fn merge_tables() -> &'static MergeTables {
-    MERGE_TABLES.get_or_init(|| {
-        let mut t = vec![0u16; 1 << 16];
-        let mut u = vec![0u16; 1 << 16];
-        for la in 0u32..256 {
-            for ua in 0u32..256 {
-                t[((la << 8) | ua) as usize] = (la * ua / 255) as u16;
-            }
-        }
-        for a in 1u32..256 {
-            for j in 0u32..256 {
-                u[((a << 8) | j) as usize] = (j * 256 / a) as u16;
-            }
-        }
-        MergeTables { t, u }
-    })
-}
+pub use yu_gfx::surface::merge::apply_merge_at_layers;
 
 pub fn apply_merge(lower: &mut Texture, upper: &Texture, merge2: bool) {
     apply_merge_at(lower, upper, merge2, 0, 0);
@@ -533,93 +510,6 @@ pub fn apply_merge_layers(
 
 pub fn apply_merge_at(lower: &mut Texture, upper: &Texture, merge2: bool, dx: i64, dy: i64) {
     apply_merge_at_layers(lower, upper, merge2, dx, dy, 256, 256)
-}
-
-pub fn apply_merge_at_layers(
-    lower: &mut Texture,
-    upper: &Texture,
-    merge2: bool,
-    dx: i64,
-    dy: i64,
-    src_layer_alpha: u32,
-    dst_layer_alpha: u32,
-) {
-    let src_la = src_layer_alpha.min(256);
-    let dst_la = if merge2 { dst_layer_alpha.min(256) } else { 256 };
-    let (uw, uh) = (upper.width as i64, upper.height as i64);
-    if uw == 0 || uh == 0 || lower.width == 0 || lower.height == 0 {
-        return;
-    }
-
-    let x_start = dx.max(0);
-    let y_start = dy.max(0);
-    let x_end = (dx + uw).min(i64::from(lower.width));
-    let y_end = (dy + uh).min(i64::from(lower.height));
-    let w = (x_end - x_start).max(0) as usize;
-    let h = (y_end - y_start).max(0) as usize;
-    if w == 0 || h == 0 {
-        return;
-    }
-    let lstride = lower.width as usize * 4;
-    let ustride = upper.width as usize * 4;
-    let ux0 = (x_start - dx) as usize;
-    let uy0 = (y_start - dy) as usize;
-
-    let skip_transparent_upper = !merge2 || dst_la == 256;
-
-    let tb = merge_tables();
-    for y in 0..h {
-        let uy = uy0 + y;
-        let urow = &upper.rgba[uy * ustride + ux0 * 4..uy * ustride + (ux0 + w) * 4];
-
-        let (x0, x1) = if skip_transparent_upper {
-            let span = crate::soft::imageop::alpha_span(urow, w);
-            if span.0 > span.1 {
-                continue;
-            }
-            span
-        } else {
-            (0, w - 1)
-        };
-        let dy_row = (y_start as usize) + y;
-        let dx_col = (x_start as usize) + x0;
-        let lrow = &mut lower.rgba[dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
-        let urow = &urow[x0 * 4..(x1 + 1) * 4];
-        for (lp, up) in lrow.chunks_exact_mut(4).zip(urow.chunks_exact(4)) {
-            let la_px = u32::from(lp[3]);
-            let ua_px = u32::from(up[3]);
-            if ua_px == 0 && !merge2 {
-                continue;
-            }
-            if merge2 {
-                let a1 = (la_px * dst_la) >> 8;
-                let t = ((ua_px + 1) * a1) >> 8;
-                let w = (((ua_px as i32) - (t as i32)) * (src_la as i32)) >> 8;
-                let a_out = (a1 as i32 + w).clamp(0, 255);
-                let den = a_out + 1;
-                for c in 0..3 {
-                    let delta = (((i32::from(up[c])) - (i32::from(lp[c]))) * (src_la as i32)) >> 8;
-
-                    let v = i32::from(lp[c]) + delta * (ua_px as i32) / den;
-                    lp[c] = v.clamp(0, 255) as u8;
-                }
-                lp[3] = a_out as u8;
-            } else {
-                let t = u32::from(tb.t[((la_px << 8) | ua_px) as usize]);
-                let w = (((ua_px as i32) - (t as i32)) * (src_la as i32)) >> 8;
-                let a_out = (la_px as i32 + w).clamp(0, 255) as u32;
-                lp[3] = a_out as u8;
-                let u_w = i32::from(tb.u[((a_out << 8) | ua_px) as usize]);
-
-                let prod = u_w * src_la as i32;
-                for c in 0..3 {
-                    let delta = i32::from(up[c]) - i32::from(lp[c]);
-                    let v = i32::from(lp[c]) + ((delta * prod) >> 16);
-                    lp[c] = v.clamp(0, 255) as u8;
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -935,7 +825,6 @@ mod tests {
         let mut out = lower.clone();
         let w = out.width.min(upper.width);
         let h = out.height.min(upper.height);
-        let tb = merge_tables();
         for y in 0..h {
             for x in 0..w {
                 let ui = ((y * upper.width + x) * 4) as usize;
@@ -956,11 +845,11 @@ mod tests {
                     }
                     out.rgba[li + 3] = a_out as u8;
                 } else {
-                    let t = u32::from(tb.t[((la_px << 8) | ua_px) as usize]);
+                    let t = la_px * ua_px / 255;
                     let w2 = (((ua_px as i32) - (t as i32)) * p3 as i32) >> 8;
                     let a_out = (la_px as i32 + w2).clamp(0, 255) as u32;
                     out.rgba[li + 3] = a_out as u8;
-                    let u_w = u32::from(tb.u[((a_out << 8) | ua_px) as usize]);
+                    let u_w = (ua_px * 256).checked_div(a_out).unwrap_or(0);
                     let prod = u_w as i32 * p3 as i32;
                     for c in 0..3 {
                         let delta = i32::from(upper.rgba[ui + c]) - i32::from(out.rgba[li + c]);

@@ -129,6 +129,14 @@ impl Stats {
                         "COPY2"
                     }
                 }
+                Alpha(..) => "ALPHA",
+                Merge(_, _, second, ..) => {
+                    if second {
+                        "MERGE2"
+                    } else {
+                        "MERGE"
+                    }
+                }
                 Swap(a, b) => {
                     visible.swap(a, b);
                     "SWAP2"

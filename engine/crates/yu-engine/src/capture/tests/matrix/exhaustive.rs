@@ -21,6 +21,9 @@ const CLASSES: &[Name] = &[
     "RECTPAINT",
     "RECTPAINT2",
     "RECTPAINT3",
+    "ALPHA",
+    "MERGE",
+    "MERGE2",
     "FRAME",
 ];
 
@@ -92,6 +95,11 @@ impl State {
                 End(a)
             }
             "SHOW" | "HIDE" => Show(a, op == "SHOW"),
+            "ALPHA" => Alpha(a, 127),
+            "MERGE" | "MERGE2" if slot == Ready && self.slots[b] == Ready => {
+                self.focus = b;
+                return Some((self, Merge(a, b, op == "MERGE2", -1, 1)));
+            }
             "RECTPAINT" | "RECTPAINT2" | "RECTPAINT3" => {
                 self.slots[a] = Ready;
                 let mode = match op {
@@ -129,7 +137,10 @@ impl State {
         };
         for offset in 0..4 {
             let a = (self.focus + offset) % 4;
-            let choices = if matches!(op, "COPY" | "COPY2" | "SWAP2" | "SIZE_TO" | "SIZE2_TO") {
+            let choices = if matches!(
+                op,
+                "COPY" | "COPY2" | "SWAP2" | "SIZE_TO" | "SIZE2_TO" | "MERGE" | "MERGE2"
+            ) {
                 3
             } else {
                 1

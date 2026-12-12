@@ -5594,7 +5594,7 @@ impl GfxState {
                     self.glyph_chains.insert(source.clone(), chain);
                 } else if matches!(
                     self.nodes.get(source).map(|n| &n.layer.texture),
-                    Some(TextureRef::Snapshot(_))
+                    Some(TextureRef::Snapshot(id)) if self.frozen_surface(*id).is_none()
                 ) {
                     match self.derive_chain_from_copy(source) {
                         Ok(chain) => {
@@ -5729,6 +5729,7 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
+            (_, _, SurfaceEdit::Merge(..)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
@@ -5780,6 +5781,7 @@ impl GfxState {
                 }
                 result
             }
+            SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
         };
@@ -6052,6 +6054,28 @@ impl GfxState {
                 height: h.round() as u32,
             });
         if executable && !region_from_fixed {
+            if matches!(image_action, ImageAction::Merge | ImageAction::Merge2)
+                && [sx, sy, x2, y2].iter().all(Option::is_none)
+                && set.is_none()
+                && set2.is_none()
+                && set_str.is_none()
+            {
+                if let (Some(dest), Some(upper)) = (target.as_ref(), self.layer_surface(source)) {
+                    let blend = crate::surface::merge::Blend {
+                        second: image_action == ImageAction::Merge2,
+                        offset: (
+                            x.unwrap_or_default().round() as i64,
+                            y.unwrap_or_default().round() as i64,
+                        ),
+                        src_alpha: source_layer_alpha.clamp(0, 256) as u32,
+                        dst_alpha: target_layer_alpha.clamp(0, 256) as u32,
+                    };
+                    if self.update_surface(dest, false, SurfaceEdit::Merge(&upper, blend)) {
+                        self.glyph_chains.remove(dest);
+                        return;
+                    }
+                }
+            }
             if let (Some(size), Some(dest)) = (scaled_size, target.as_ref()) {
                 let region = match (x, y, x2, y2) {
                     (Some(x), Some(y), Some(x2), Some(y2)) if x <= x2 && y <= y2 => {
@@ -7941,6 +7965,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit<'a> {
+    Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),

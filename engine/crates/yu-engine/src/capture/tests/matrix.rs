@@ -1,5 +1,6 @@
 mod campaign;
 mod exhaustive;
+mod merge;
 mod soak;
 
 use super::*;
@@ -24,6 +25,8 @@ enum Step {
     Canvas(usize, (usize, usize)),
     End(usize),
     Show(usize, bool),
+    Alpha(usize, i64),
+    Merge(usize, usize, bool, i64, i64),
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
     Scale(usize, (usize, usize), bool, Option<Rect>),
@@ -99,6 +102,7 @@ struct Model {
     layers: [Option<Vec<u8>>; 4],
     sizes: [(usize, usize); 4],
     visible: [bool; 4],
+    alpha: [i64; 4],
 }
 
 impl Model {
@@ -110,6 +114,7 @@ impl Model {
             layers: Default::default(),
             sizes: [(w, h); 4],
             visible: [true; 4],
+            alpha: [256; 4],
         }
     }
 
@@ -120,6 +125,7 @@ impl Model {
                 self.sizes[i] = (w, h);
                 self.layers[i] = Some(fixture(w, h, self.seed, i));
                 self.visible[i] = true;
+                self.alpha[i] = 256;
             }
             Scale(src, size, linear, region) | ScaleTo(src, _, size, linear, region) => {
                 let dst = match step {
@@ -129,6 +135,7 @@ impl Model {
                 let old = self.layers[src].as_ref()?;
                 if self.layers[dst].is_none() {
                     self.visible[dst] = true;
+                    self.alpha[dst] = 256;
                 }
                 self.layers[dst] = Some(reference_scale(old, self.sizes[src], size, linear, region));
                 self.sizes[dst] = size;
@@ -138,9 +145,15 @@ impl Model {
                 self.sizes[i] = size;
                 self.layers[i] = Some([0, 0, 0, 255].repeat(w * h));
                 self.visible[i] = true;
+                self.alpha[i] = 256;
             }
             End(i) => {
                 self.layers[i].take()?;
+            }
+            Merge(src, dst, second, dx, dy) => self.merge(src, dst, second, dx, dy)?,
+            Alpha(i, a) => {
+                self.layers[i].as_ref()?;
+                self.alpha[i] = a;
             }
             Show(i, v) => {
                 self.layers[i].as_ref()?;
@@ -152,8 +165,10 @@ impl Model {
                 self.sizes[dst] = (w, h);
                 if attrs {
                     self.visible[dst] = self.visible[src];
+                    self.alpha[dst] = self.alpha[src];
                 } else if self.layers[dst].is_none() {
                     self.visible[dst] = true;
+                    self.alpha[dst] = 256;
                 }
                 let mut out = vec![0; w * h * 4];
                 let [x0, y0, x1, y1] = rect.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
@@ -175,6 +190,7 @@ impl Model {
                 self.layers.swap(a, b);
                 self.sizes.swap(a, b);
                 self.visible.swap(a, b);
+                self.alpha.swap(a, b);
             }
             Modify(i, op) => {
                 let (w, h) = self.sizes[i];
@@ -258,6 +274,20 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 ],
             )
         }
+        Alpha(i, alpha) => {
+            return call(
+                frame,
+                "CG",
+                vec![arg(table, "CG", "ID", id(i)), arg(table, "CG", "A", Value::Int(alpha))],
+            )
+        }
+        Merge(src, dst, second, x, y) => args.extend([
+            act("ID", id(src)),
+            act("ID2", id(dst)),
+            act(if second { "MERGE2" } else { "MERGE" }, Value::Int(1)),
+            act("X", Value::Int(x)),
+            act("Y", Value::Int(y)),
+        ]),
         Copy(a, b, attrs, rect) => {
             args.extend([
                 act("ID", id(a)),
@@ -495,7 +525,9 @@ impl Runner {
             }
             for (i, expected) in model.layers.iter().enumerate() {
                 let layer = gfx.layer(&yu_gfx::path::normalize(NAMES[i], None, false).path);
-                if layer.map(|l| l.visible) != expected.as_ref().map(|_| model.visible[i]) {
+                if layer.map(|l| (l.visible, i64::from(l.alpha)))
+                    != expected.as_ref().map(|_| (model.visible[i], model.alpha[i]))
+                {
                     return Err((n, Failure::Visibility(i)));
                 }
                 let image = capture.capture(&gfx, NAMES[i]).map_err(|_| (n, Failure::Missing(i)))?;
@@ -689,6 +721,7 @@ fn cross_scale_cases(runner: &mut Runner) {
 }
 
 fn parameterized(runner: &mut Runner) {
+    merge::cases(runner);
     cross_scale_cases(runner);
     scale_cases(runner);
     direct_changes(runner, false);
@@ -1040,6 +1073,10 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     let rect = (rng.take(2) == 0).then(|| rng.rect(size));
     steps.extend([
         ScaleTo(0, dst, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, rect),
+        Alpha(0, rng.take(257) as i64),
+        Alpha(dst, rng.take(257) as i64),
+        Merge(0, dst, rng.take(2) == 0, rng.take(7) as i64 - 3, rng.take(7) as i64 - 3),
+        Merge(dst, dst, rng.take(2) == 0, 1, -1),
         End(0),
         Render,
     ]);
@@ -1053,8 +1090,8 @@ fn legal(steps: &[Step]) -> bool {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
-            Modify(i, _) | Scale(i, ..) | Show(i, _) if live[i] => {}
-            Swap(a, b) if live[a] && live[b] => {}
+            Modify(i, _) | Scale(i, ..) | Show(i, _) | Alpha(i, _) if live[i] => {}
+            Swap(a, b) | Merge(a, b, ..) if live[a] && live[b] => {}
             Render => {}
             _ => return false,
         }

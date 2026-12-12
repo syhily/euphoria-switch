@@ -222,19 +222,7 @@ fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
     (first, last)
 }
 
-pub fn alpha_span(row: &[u8], width: usize) -> (usize, usize) {
-    let mut first = usize::MAX;
-    let mut last = 0usize;
-    for (x, px) in row.chunks_exact(4).take(width).enumerate() {
-        if px[3] != 0 {
-            if first == usize::MAX {
-                first = x;
-            }
-            last = x;
-        }
-    }
-    (first, last)
-}
+pub use yu_gfx::surface::merge::alpha_span;
 
 #[inline]
 fn lerp_weighted(from: [u8; 4], to: [u8; 4], weight: u32) -> [u8; 4] {
