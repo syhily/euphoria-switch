@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use yu_format::json::{self as json, Value};
 
+pub mod review;
+pub mod tools;
+
 pub const SCHEMA_V1: &str = "yuris-translate-1";
 pub const SCHEMA_V2: &str = "yuris-translate-2";
 
@@ -132,6 +135,47 @@ fn load_entries_into(path: &Path, keys: &mut BTreeSet<String>, entries: &mut Vec
         entries.push(value);
     }
     Ok(())
+}
+
+const USAGE: &str = "\
+usage: yu-translate pack [--input <dir>] [--output <file>]
+       pack-translation [--input <dir>] [--output <file>]
+
+Defaults: input switch/assets/translate, output target/translate/translate.json.
+Input layout: metadata.json + <group>/<group>.jsonl + scenes/s<scene>.jsonl
+(*.jp.jsonl and *.human.jsonl under scenes/ are review references and are ignored).";
+
+pub fn pack_cli(mut args: impl Iterator<Item = String>, root: PathBuf) -> Result<(), String> {
+    let mut input = root.join("switch/assets/translate");
+    let mut output = root.join("target/translate/translate.json");
+    while let Some(flag) = args.next() {
+        match flag.as_str() {
+            "--input" => input = value(&mut args, "--input")?.into(),
+            "--output" => output = value(&mut args, "--output")?.into(),
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
+        }
+    }
+
+    let counts = pack(&input, &output)?;
+    println!(
+        "wrote {} (characters={} choices={} literals={} text={} scenes={})",
+        output.display(),
+        counts.characters,
+        counts.choices,
+        counts.literals,
+        counts.text,
+        counts.scenes
+    );
+    Ok(())
+}
+
+fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
+    args.next()
+        .ok_or_else(|| format!("{flag} requires an argument\n{USAGE}"))
 }
 
 #[cfg(test)]

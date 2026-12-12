@@ -1,0 +1,174 @@
+{
+  "modes": [
+    {
+      "id": "compare",
+      "label": "对照校",
+      "description": "日文 → 中文，核准确性、术语、主客、数字和既有决策。"
+    },
+    {
+      "id": "original",
+      "label": "原译对照",
+      "description": "日文与当前采用稿连续对读。"
+    },
+    {
+      "id": "triple",
+      "label": "三稿对照",
+      "description": "对照原文、基准稿与采用稿。"
+    },
+    {
+      "id": "final",
+      "label": "定稿",
+      "description": "阅读本轮采用稿，未选处沿用工作区。"
+    },
+    {
+      "id": "game",
+      "label": "游戏预览",
+      "description": "按游戏显示段落翻页，查看名签、动态称呼和分页。"
+    },
+    {
+      "id": "delivery",
+      "label": "提交稿",
+      "description": "以当前 HEAD 合并已选条目。"
+    },
+    {
+      "id": "cold",
+      "label": "冷读",
+      "description": "隐藏日文，只读中文，标记卡顿、翻译腔和指代问题。"
+    },
+    {
+      "id": "voice",
+      "label": "声线／H",
+      "description": "按角色与阶段核对声线、权力关系和场景转折。"
+    },
+    {
+      "id": "read",
+      "label": "朗读",
+      "description": "按连续块检查换气、停顿、重复和段落节奏。"
+    }
+  ],
+  "dimensions": [
+    "accuracy",
+    "naturalness",
+    "voice",
+    "rhythm",
+    "scene"
+  ],
+  "statusLabels": {
+    "introduced": "润色版新增",
+    "fixed": "润色版修复",
+    "both": "两版均存在",
+    "review": "待人工判断",
+    "reference": "参考"
+  },
+  "contractRules": [
+    "ascii_ellipsis",
+    "bang_before_ques",
+    "block_count",
+    "ellipsis_period",
+    "fullwidth_alnum",
+    "jp_dash",
+    "odd_dash",
+    "odd_ellipsis",
+    "ruby"
+  ],
+  "rules": {
+    "kana": [
+      "假名残留",
+      "GBK 与排版"
+    ],
+    "jp_kanji": [
+      "日文新字体残留",
+      "GBK 与排版"
+    ],
+    "jp_term": [
+      "日文解剖词或机制词残留",
+      "GBK 与排版"
+    ],
+    "jp_quote": [
+      "日文引号",
+      "标点（简体中文国标）"
+    ],
+    "tilde": [
+      "禁用波浪号",
+      "标点（简体中文国标）"
+    ],
+    "interpunct": [
+      "禁用中点",
+      "GBK 与排版"
+    ],
+    "note": [
+      "音符不在 GBK 中",
+      "GBK 与排版"
+    ],
+    "ruby": [
+      "ruby 残留",
+      "输出契约"
+    ],
+    "jp_dash": [
+      "非规范破折号",
+      "标点（简体中文国标）"
+    ],
+    "odd_dash": [
+      "破折号数量不成对",
+      "标点（简体中文国标）"
+    ],
+    "ascii_ellipsis": [
+      "ASCII／日文省略号",
+      "标点（简体中文国标）"
+    ],
+    "odd_ellipsis": [
+      "省略号数量不成对",
+      "标点（简体中文国标）"
+    ],
+    "bang_before_ques": [
+      "问叹号顺序",
+      "标点（简体中文国标）"
+    ],
+    "ellipsis_period": [
+      "省略号后多句号",
+      "标点（简体中文国标）"
+    ],
+    "fullwidth_alnum": [
+      "全角英数字",
+      "标点（简体中文国标）"
+    ],
+    "edge_space": [
+      "首尾普通空格",
+      "GBK 与排版"
+    ],
+    "gbk": [
+      "GBK 不可编码",
+      "GBK 与排版"
+    ],
+    "newline_tab": [
+      "换行或 Tab",
+      "输出契约"
+    ],
+    "block_count": [
+      "遮蔽符数量不一致",
+      "输出契约"
+    ]
+  },
+  "characters": [
+    "惠辅",
+    "合欢",
+    "叶",
+    "都子",
+    "凛音",
+    "梨香",
+    "菜月",
+    "合成声",
+    "石川",
+    "使者"
+  ],
+  "files": [
+    "style-guide.md",
+    "glossary.md",
+    "decisions.md",
+    "examples.md",
+    "scenes.md",
+    "h-scene-review.md",
+    "rubric.md",
+    "translation-style.md"
+  ]
+}

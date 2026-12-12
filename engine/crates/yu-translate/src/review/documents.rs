@@ -1,0 +1,325 @@
+use super::{model::Scene, *};
+use regex::Regex;
+use std::{
+    collections::{BTreeSet, HashSet},
+    path::Path,
+    sync::LazyLock,
+};
+
+pub fn policy() -> &'static Value {
+    static DATA: LazyLock<Value> =
+        LazyLock::new(|| serde_json::from_str(include_str!("policy.json")).expect("review policy"));
+    &DATA
+}
+#[derive(Default)]
+pub struct Index {
+    docs: BTreeMap<String, Value>,
+    sections: BTreeMap<String, String>,
+    revisions: BTreeMap<String, String>,
+    refs: BTreeMap<String, Vec<String>>,
+    voices: BTreeMap<String, (String, String)>,
+    examples: BTreeMap<String, Vec<Value>>,
+    pub approved: HashSet<(String, String)>,
+    pub terms: Vec<Value>,
+    h_terms: Vec<Value>,
+    matcher: Option<Regex>,
+    lookup: BTreeMap<String, usize>,
+}
+fn numbers(s: &str) -> Vec<u32> {
+    static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([0-9]+)(?:[–~-]([0-9]+))?").unwrap());
+    let mut out = vec![];
+    for cap in NUM.captures_iter(s) {
+        if let Ok(first) = cap[1].parse::<u32>() {
+            let last = cap.get(2).and_then(|m| m.as_str().parse().ok()).unwrap_or(first);
+            if last.saturating_sub(first) <= 1000 {
+                out.extend(first..=last);
+            }
+        }
+    }
+    out
+}
+fn heading(line: &str) -> Option<(usize, &str)> {
+    let (h, title) = line.split_once(' ')?;
+    ((2..=4).contains(&h.len()) && h.bytes().all(|b| b == b'#')).then_some((h.len(), title.trim()))
+}
+impl Index {
+    pub fn load(root: &Path) -> Result<Self> {
+        let mut index = Self::default();
+        for file in policy()["files"].as_array().unwrap() {
+            let name = file.as_str().unwrap();
+            let path = root.join("docs/translate").join(name);
+            if path.exists() {
+                let raw = std::fs::read_to_string(path)?.replace("\r\n", "\n");
+                index.parse(name, &raw);
+            }
+        }
+        let mut sources: Vec<_> = index.lookup.keys().collect();
+        sources.sort_by_key(|s| std::cmp::Reverse(s.chars().count()));
+        if !sources.is_empty() {
+            index.matcher = Some(Regex::new(
+                &sources.iter().map(|x| regex::escape(x)).collect::<Vec<_>>().join("|"),
+            )?);
+        }
+        Ok(index)
+    }
+    pub fn metadata(&self) -> Value {
+        let mut data = policy().clone();
+        let map = data.as_object_mut().unwrap();
+        for k in ["rules", "characters", "files"] {
+            map.remove(k);
+        }
+        data["documents"] = json!(self.docs);
+        data["revisions"] = json!(self.revisions);
+        data
+    }
+    fn parse(&mut self, file: &str, raw: &str) {
+        static REF: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(
+                r"s([0-9]+)(?:[–~-]s?([0-9]+))?(?::pc([0-9]+(?:[–~-][0-9]+)?(?:、(?:pc)?[0-9]+(?:[–~-][0-9]+)?)*))?",
+            )
+            .unwrap()
+        });
+        let path = format!("docs/translate/{file}");
+        self.revisions.insert(path.clone(), hash(raw.as_bytes()));
+        let lines: Vec<_> = raw.lines().collect();
+        let mut section = "";
+        let mut title = "";
+        let mut section_id = String::new();
+        for (pos, raw_line) in lines.iter().enumerate() {
+            let n = pos + 1;
+            let line = raw_line.trim();
+            if let Some((level, t)) = heading(raw_line) {
+                if level == 2 {
+                    section = t;
+                }
+                title = t;
+                section_id = format!("{file}:{n}");
+                self.sections.entry(t.into()).or_insert_with(|| section_id.clone());
+                let content = lines[n..]
+                    .iter()
+                    .take_while(|l| !heading(l).is_some_and(|(h, _)| h <= level))
+                    .map(|l| l.trim())
+                    .filter(|l| {
+                        !l.is_empty() && !(l.starts_with('|') && l.trim_matches(['|', '-', ':', ' ']).is_empty())
+                    })
+                    .take(9)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let mut excerpt: String = content.chars().take(720).collect();
+                if excerpt.len() < content.len() {
+                    excerpt.push('…');
+                }
+                self.docs.insert(
+                    section_id.clone(),
+                    json!({"id":section_id,"title":t,"line":n,"path":path,"excerpt":excerpt}),
+                );
+            }
+            if title.is_empty() || line.is_empty() {
+                continue;
+            }
+            let id = format!("{file}:L{n}");
+            if file == "style-guide.md" && section == "主要角色" {
+                if let Some((name, body)) = line.strip_prefix("- **").and_then(|s| s.split_once("**：")) {
+                    self.voices.insert(name.into(), (body.into(), section_id.clone()));
+                }
+            }
+            let mut refs = BTreeSet::new();
+            if file == "scenes.md" && line.starts_with('|') {
+                if let Some(cell) = line
+                    .trim_matches('|')
+                    .split('|')
+                    .nth(usize::from(title.contains("剧情阶段")))
+                {
+                    refs.extend(numbers(cell).into_iter().map(|i| format!("s{i}")));
+                }
+            }
+            for cap in REF.captures_iter(line) {
+                let start = cap.get(0).unwrap().start();
+                if start > 0 && line.as_bytes()[start - 1].is_ascii_alphanumeric() {
+                    continue;
+                }
+                let sid = &cap[1];
+                if let Some(pc) = cap.get(3).filter(|_| cap.get(2).is_none()) {
+                    refs.extend(numbers(pc.as_str()).into_iter().map(|p| format!("word:s{sid}:pc{p}")));
+                } else if file != "glossary.md" {
+                    let end = cap.get(2).map_or(sid, |s| s.as_str());
+                    refs.extend(numbers(&format!("{sid}-{end}")).into_iter().map(|i| format!("s{i}")));
+                }
+            }
+            let term = file == "glossary.md" && self.glossary(section, line, &id);
+            if refs.is_empty() && !term {
+                continue;
+            }
+            let mut excerpt = line.to_owned();
+            if file == "examples.md" && line.starts_with("- `") {
+                let body: Vec<_> = lines[n..]
+                    .iter()
+                    .take_while(|l| l.starts_with("  "))
+                    .map(|s| s.trim())
+                    .collect();
+                for item in &lines[n..n + body.len()] {
+                    excerpt.push('\n');
+                    excerpt.push_str(item);
+                }
+                if title == "正例" {
+                    if let (Some(c), Some(text)) = (REF.captures(line), body.iter().find_map(|l| l.strip_prefix('>'))) {
+                        let key = format!("word:{}", &c[0]);
+                        let text = text.trim();
+                        let reason = body.iter().find_map(|l| l.strip_prefix("——")).unwrap_or("").trim();
+                        self.approved.insert((key.clone(), text.to_owned()));
+                        self.examples
+                            .entry(section.into())
+                            .or_default()
+                            .push(json!({"key":key,"text":text,"reason":reason,"doc":section_id}));
+                    }
+                }
+            }
+            self.docs.insert(
+                id.clone(),
+                json!({"id":id,"title":title,"line":n,"path":path,"excerpt":excerpt.trim()}),
+            );
+            for k in refs {
+                self.refs.entry(k).or_default().push(id.clone());
+            }
+        }
+    }
+    fn glossary(&mut self, section: &str, line: &str, doc: &str) -> bool {
+        if !line.starts_with('|')
+            || !matches!(
+                section,
+                "角色与学校" | "称呼" | "游戏机制与播报" | "剧情、地点与道具" | "H 场景口语化用词"
+            )
+        {
+            return false;
+        }
+        let mut cells = line.trim_matches('|').split('|').map(|s| s.trim().trim_matches('`'));
+        let (Some(src), Some(dest)) = (cells.next(), cells.next()) else {
+            return false;
+        };
+        if matches!(src, "日文" | "原文" | "书面／学术词") || src.trim_matches(['-', ':', ' ']).is_empty() {
+            return false;
+        }
+        let sources = if src.starts_with('≪') {
+            vec![src]
+        } else {
+            src.split('／').collect()
+        };
+        let dest = dest.split(['。', '，', '；']).next().unwrap_or_default();
+        let targets: Vec<_> = dest.split('／').collect();
+        for (i, s) in sources.iter().enumerate() {
+            let source = s.trim().trim_matches('`');
+            if !(2..=40).contains(&source.chars().count()) || source.contains(['＋', '（', '的']) {
+                continue;
+            }
+            let expected = if sources.len() == targets.len() {
+                targets[i]
+            } else {
+                dest
+            };
+            let value = json!({"source":source,"expected":expected,"doc":doc});
+            if section.starts_with("H ") {
+                self.h_terms.push(value);
+            } else {
+                self.lookup.insert(source.to_owned(), self.terms.len());
+                self.terms.push(value);
+            }
+        }
+        true
+    }
+    pub fn voices(&self, speakers: &str) -> Vec<Value> {
+        let names: Vec<_> = speakers.split(['、', '／', ',', '，', ' ']).collect();
+        let mut result = vec![];
+        for c in policy()["characters"].as_array().unwrap() {
+            let name = c.as_str().unwrap();
+            if !names.contains(&name) {
+                continue;
+            }
+            let voice = self.voices.get(name);
+            let examples = self
+                .examples
+                .get(name)
+                .into_iter()
+                .flatten()
+                .take(3)
+                .collect::<Vec<_>>();
+            result.push(json!({"character":name,"summary":voice.map_or("请回到角色声线章节审校。",|v|v.0.as_str()),"doc":voice.map(|v|&v.1),"examples":examples}));
+        }
+        result
+    }
+    pub fn references(&self, id: &str) -> &[String] {
+        self.refs.get(id).map_or(&[], Vec::as_slice)
+    }
+    pub fn cards(
+        &self,
+        scene: &Scene,
+        key: &str,
+        before: Option<&str>,
+        after: Option<&str>,
+        include_refs: bool,
+    ) -> Vec<Value> {
+        static SIMPLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[一-鿿A-Za-z0-9“”‘’· -]{1,16}$").unwrap());
+        let jp = scene.jp.get(key).map_or("", String::as_str);
+        let mut a = before.map(|t| quality::issues(t, jp)).unwrap_or_default();
+        let mut b = after.map(|t| quality::issues(t, jp)).unwrap_or_default();
+        // A full-width spacer in the original script is intentional (s404:pc317).
+        if before == Some("　") && after == before && include_refs {
+            a.remove("empty");
+            b.remove("empty");
+        }
+        let mut cards = vec![];
+        for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {
+            let meta = &policy()["rules"][rule];
+            let doc = self.sections.get(meta[1].as_str().unwrap_or("输出契约"));
+            let status = match (a.contains_key(rule), b.contains_key(rule)) {
+                (true, true) => "both",
+                (true, false) => "fixed",
+                _ => "introduced",
+            };
+            let detail = |value: Option<&str>| value.map(|s| s.chars().take(50).collect::<String>());
+            cards.push(json!({"id":quality::id(&scene.id,key,rule),"kind":"qa","rule":rule,"title":meta[0].as_str().unwrap_or("译文不能为空"),"severity":b.get(rule).or(a.get(rule)),"status":status,"before":detail(before.filter(|_|a.contains_key(rule))),"after":detail(after.filter(|_|b.contains_key(rule))),"doc":doc}));
+        }
+        let mut seen = HashSet::new();
+        if let Some(re) = &self.matcher {
+            for m in re.find_iter(jp) {
+                let src = m.as_str();
+                if !seen.insert(src) {
+                    continue;
+                }
+                let t = &self.terms[self.lookup[src]];
+                let expected = t["expected"].as_str().unwrap();
+                let trend = if SIMPLE.is_match(expected) {
+                    match (
+                        before.unwrap_or("").contains(expected),
+                        after.unwrap_or("").contains(expected),
+                    ) {
+                        (true, false) => Some("introduced"),
+                        (false, true) => Some("fixed"),
+                        _ => None,
+                    }
+                } else {
+                    None
+                };
+                cards.push(json!({"id":format!("term:{key}:{src}"),"kind":"term","title":format!("术语：{src}"),"severity":"reference","status":"review","trend":trend,"source":src,"expected":expected,"doc":t["doc"]}));
+            }
+        }
+        if scene.h > 0 {
+            for term in &self.h_terms {
+                let src = term["source"].as_str().unwrap();
+                let old = before.filter(|s| s.contains(src)).map(|_| src);
+                let new = after.filter(|s| s.contains(src)).map(|_| src);
+                if old.is_some() || new.is_some() {
+                    cards.push(json!({"id":format!("term:{key}:{src}"),"kind":"term","title":format!("H 用词：{src}"),"severity":"reference","status":"review","source":src,"before":old,"after":new,"expected":term["expected"],"doc":term["doc"]}));
+                }
+            }
+        }
+        if include_refs {
+            for doc in self.references(key) {
+                if cards.iter().any(|c| c["doc"] == doc.as_str()) {
+                    continue;
+                }
+                cards.push(json!({"id":format!("doc:{key}:{doc}"),"kind":if doc.starts_with("examples.md:"){"example"}else{"decision"},"title":self.docs[doc]["title"],"severity":"reference","status":"reference","doc":doc}));
+            }
+        }
+        cards
+    }
+}

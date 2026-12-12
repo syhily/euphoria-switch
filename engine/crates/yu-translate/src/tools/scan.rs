@@ -1,0 +1,268 @@
+use super::*;
+
+const SIGNALS: [&str; 5] = ["hot", "diverge", "marker", "rule", "same"];
+struct Rule {
+    cat: String,
+    pattern: String,
+    hint: String,
+    matcher: Matcher,
+}
+enum Matcher {
+    Literal,
+    Regex(Regex),
+    Suffix(String, Regex, bool),
+}
+impl Matcher {
+    fn compile(pattern: &str) -> Result<Self> {
+        if let Some(rest) = pattern.strip_prefix("(?<!") {
+            let (exclude, word) = rest.split_once(')').context("无效前置条件")?;
+            ensure!(exclude.chars().count() == 1, "预期单字符前置条件");
+            return Ok(Self::Regex(Regex::new(&format!("(?:^|[^{exclude}]){word}"))?));
+        }
+        for (op, want) in [("(?=", true), ("(?!", false)] {
+            if let Some((word, end)) = pattern.split_once(op) {
+                let suffix = end.strip_suffix(')').context("无效后置条件")?;
+                return Ok(Self::Suffix(word.into(), Regex::new(&format!("^(?:{suffix})"))?, want));
+            }
+        }
+        Ok(Self::Regex(Regex::new(pattern)?))
+    }
+}
+impl Rule {
+    fn matches(&self, j: &str) -> bool {
+        match &self.matcher {
+            Matcher::Literal => j.contains(&self.pattern),
+            Matcher::Regex(r) => r.is_match(j),
+            Matcher::Suffix(word, r, want) => j
+                .match_indices(word)
+                .any(|(i, _)| r.is_match(&j[i + word.len()..]) == *want),
+        }
+    }
+}
+fn rules() -> Result<Vec<Rule>> {
+    let rows: Vec<(String, String, String, Option<String>)> = serde_json::from_str(include_str!("scan_rules.json"))?;
+    let mut rules = vec![];
+    for (cat, kind, pattern, hint) in rows {
+        let mut hint = hint.unwrap_or_default();
+        let matcher = match kind.as_str() {
+            "re" => Matcher::compile(&pattern)?,
+            "sub" | "onomat" => Matcher::Literal,
+            _ => bail!("未知规则类型 {kind}"),
+        };
+        let mut variants = vec![];
+        if kind == "onomat" {
+            hint = "拟态词: 按状态/节奏意译, 别译成生硬动词".into();
+            let kata: String = pattern
+                .chars()
+                .map(|c| {
+                    if matches!(c, 'ぁ'..='ゖ') {
+                        char::from_u32(c as u32 + 0x60).unwrap()
+                    } else {
+                        c
+                    }
+                })
+                .collect();
+            if kata != pattern {
+                variants.push(Rule {
+                    cat: cat.clone(),
+                    pattern: kata,
+                    hint: hint.clone(),
+                    matcher: Matcher::Literal,
+                });
+            }
+        }
+        rules.push(Rule {
+            cat,
+            pattern,
+            hint,
+            matcher,
+        });
+        rules.extend(variants);
+    }
+    Ok(rules)
+}
+fn similarity(j: &str, m: &str, h: &str) -> Option<f64> {
+    static MT: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[^：:]{1,6}[:：]").unwrap());
+    static HU: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[^「]{1,6}「").unwrap());
+    if h.is_empty()
+        || h == j
+        || j.chars().count() < 30
+            && j.chars()
+                .all(|c| matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ') || "ー「」『』…！？・。、　".contains(c))
+    {
+        return None;
+    }
+    let m = MT.replace(m, "").replace(['“', '”'], "");
+    let h = HU.replace(h, "").replace(['「', '」'], "");
+    (m.chars().count() >= 6 && h.chars().count() >= 6).then(|| dice(&m, &h))
+}
+#[derive(Default)]
+struct Counter(HashMap<String, (usize, usize)>);
+impl Counter {
+    fn add(&mut self, key: &str) {
+        let i = self.0.len();
+        self.0.entry(key.to_owned()).or_insert((0, i)).0 += 1;
+    }
+    fn ranked(&self) -> Vec<(&String, &(usize, usize))> {
+        let mut entries = self.0.iter().collect::<Vec<_>>();
+        entries.sort_by_key(|(_, (n, i))| (std::cmp::Reverse(*n), *i));
+        entries
+    }
+}
+#[derive(Default)]
+struct Report {
+    rows: Rows,
+    jp: usize,
+    hu: usize,
+    signals: [usize; 5],
+    scenes: BTreeMap<(String, u32), usize>,
+    cats: Counter,
+    patterns: Counter,
+}
+impl Report {
+    fn collect(&mut self, rules: &[Rule], origin: &str, sid: u32, v: Versions) {
+        for (r, j, m, h) in v.entries() {
+            if j.is_empty() || m.is_empty() || j == m {
+                continue;
+            }
+            self.jp += 1;
+            self.hu += usize::from(!h.is_empty());
+            let mut cats = vec![];
+            let mut hints = vec![];
+            for rule in rules.iter().filter(|rule| rule.matches(j)) {
+                if !cats.contains(&rule.cat.as_str()) {
+                    cats.push(rule.cat.as_str());
+                }
+                if !rule.hint.is_empty() && !hints.contains(&&rule.hint) {
+                    hints.push(&rule.hint);
+                }
+                self.patterns.add(&format!("{}\t{}", rule.cat, rule.pattern));
+            }
+            let d = similarity(j, m, h);
+            let signal = if d.is_some_and(|n| n < 0.10) {
+                1
+            } else if cats.is_empty() {
+                continue;
+            } else if cats.iter().all(|&c| matches!(c, "tone" | "favor")) {
+                3
+            } else if d.is_some_and(|n| n >= 0.85) {
+                4
+            } else if d.is_some_and(|n| n < 0.30) {
+                0
+            } else {
+                2
+            };
+            if cats.is_empty() {
+                cats.push("diverge");
+            }
+            for cat in &cats {
+                self.cats.add(cat);
+            }
+            self.signals[signal] += 1;
+            *self.scenes.entry((origin.into(), sid)).or_default() += 1;
+            let distance = d.map_or_else(|| json!(""), |n| json!(format!("{n:.3}").parse::<f64>().unwrap()));
+            self.rows.push(json!({
+                "key": key(r), "origin": origin, "signal": SIGNALS[signal], "cats": cats.join("+"),
+                "d": distance, "hints": hints, "jp": j, "mt": m, "hu": h
+            }));
+        }
+    }
+    fn summary(&self) -> String {
+        let [hot, diverge, marker, rule, same] = self.signals;
+        let mut out = format!(
+            "# special_scan summary\n\n- 扫描 {} 行(有日文+现译), 其中 {} 行有真人参考\n\
+             - 候选 {} 行: hot={hot}(标记+真人分歧0.10~0.30), diverge={diverge}(真人分歧<0.10), \
+             marker={marker}(仅标记), rule={rule}(decisions.md 已定标准, 过目), same={same}(现译≈真人)\n\n## 按类别\n\n",
+            self.jp, self.hu, self.rows.len()
+        );
+        for (c, (n, _)) in self.cats.ranked() {
+            writeln!(out, "- {c}: {n}").unwrap();
+        }
+        out.push_str("\n## 按标记(前 30)\n\n```\n");
+        for (pat, (n, _)) in self.patterns.ranked().into_iter().take(30) {
+            writeln!(out, "  {pat}\t{n}{}", if *n > 200 { " <- 建议规则级处理" } else { "" }).unwrap();
+        }
+        out.push_str("```\n");
+        out
+    }
+    fn output(mut self, dir: &Path, preview: bool) -> Result<()> {
+        fn order(r: &Value) -> (Option<usize>, &str, &str) {
+            (SIGNALS.iter().position(|s| r["signal"] == *s), val(r, "cats"), key(r))
+        }
+        self.rows.sort_by(|a, b| order(a).cmp(&order(b)));
+        let mut table = String::from("signal\tcats\tkey\tdice\thint\tjp\tmt\thu\n");
+        for (i, r) in self.rows.iter().enumerate() {
+            let d = if r["d"].is_number() {
+                r["d"].to_string()
+            } else {
+                String::new()
+            };
+            let hint = r["hints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(" | ");
+            let (signal, cats, k) = (val(r, "signal"), val(r, "cats"), key(r));
+            let [j, m, h] = ["jp", "mt", "hu"].map(|s| val(r, s));
+            writeln!(
+                table,
+                "{signal}\t{cats}\t{k}\t{d}\t{hint}\t{}\t{}\t{}",
+                cut(j, 48),
+                cut(m, 48),
+                cut(h, 48)
+            )?;
+            if preview && i < 40 {
+                println!(
+                    "[{signal}] {cats} {k} d={d}\n  JP: {}\n  MT: {}",
+                    cut(j, 60),
+                    cut(m, 60)
+                );
+                if !h.is_empty() {
+                    println!("  HU: {}", cut(h, 60));
+                }
+            }
+        }
+        let mut scenes = String::from("origin\tsid\tcandidates\n");
+        for ((origin, sid), n) in &self.scenes {
+            writeln!(scenes, "{origin}\t{sid}\t{n}")?;
+        }
+        let summary = self.summary();
+        changes(vec![
+            (dir.join("candidates.jsonl"), serialize(&self.rows)),
+            (dir.join("candidates.tsv"), table.into_bytes()),
+            (dir.join("by_scene.tsv"), scenes.into_bytes()),
+            (dir.join("summary.md"), summary.clone().into_bytes()),
+        ])?;
+        println!(
+            "{}\n-> {}/summary.md",
+            summary.lines().skip(2).take(2).collect::<Vec<_>>().join("\n"),
+            dir.display()
+        );
+        Ok(())
+    }
+}
+pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    let out = option(&mut args, "--output")?
+        .map(PathBuf::from)
+        .unwrap_or_else(|| p.reports.join("special"));
+    let rules = rules()?;
+    let mut report = Report::default();
+    let all = args.is_empty();
+    let ids = if all {
+        p.ids()?
+    } else {
+        args.iter().map(|s| s.parse::<u32>()).collect::<Result<Vec<_>, _>>()?
+    };
+    for sid in ids {
+        report.collect(&rules, "scene", sid, Versions::load(|s| p.scene(sid, s))?);
+    }
+    if all {
+        for group in crate::GROUPS {
+            report.collect(&rules, group, 0, Versions::load(|s| p.group(group, s))?);
+        }
+    }
+    report.output(&out, !all)?;
+    Ok(0)
+}

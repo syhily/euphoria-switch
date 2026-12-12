@@ -1,0 +1,342 @@
+use super::{
+    model::{Choices, Scene},
+    *,
+};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use std::{collections::HashSet, fs, io::Write, path::Path};
+
+// Legacy signatures use sorted JSON with Python's default separators and ASCII escaping.
+pub fn canonical(value: &Value, ascii: bool) -> String {
+    fn append(v: &Value, s: &mut String, ascii: bool) {
+        use std::fmt::Write;
+        match v {
+            Value::Object(map) => {
+                s.push('{');
+                for (i, (k, v)) in map.iter().enumerate() {
+                    if i > 0 {
+                        s.push_str(", ");
+                    }
+                    append(&json!(k), s, ascii);
+                    s.push_str(": ");
+                    append(v, s, ascii);
+                }
+                s.push('}');
+            }
+            Value::Array(arr) => {
+                s.push('[');
+                for (i, v) in arr.iter().enumerate() {
+                    if i > 0 {
+                        s.push_str(", ");
+                    }
+                    append(v, s, ascii);
+                }
+                s.push(']');
+            }
+            _ => {
+                let raw = v.to_string();
+                if ascii {
+                    for c in raw.encode_utf16() {
+                        if c >= 127 {
+                            write!(s, "\\u{c:04x}").unwrap();
+                        } else {
+                            s.push(c as u8 as char);
+                        }
+                    }
+                } else {
+                    s.push_str(&raw);
+                }
+            }
+        }
+    }
+    let mut out = String::new();
+    append(value, &mut out, ascii);
+    out
+}
+pub fn serialize(rows: &[Value]) -> Vec<u8> {
+    let mut s = String::new();
+    for row in rows {
+        s.push_str(&canonical(row, false));
+        s.push('\n');
+    }
+    s.into_bytes()
+}
+pub fn optional(path: &Path) -> Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(v) => Ok(Some(v)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+pub fn write(path: &Path, data: Option<&[u8]>) -> Result<()> {
+    let Some(bytes) = data else {
+        if path.exists() {
+            fs::remove_file(path)?;
+        }
+        return Ok(());
+    };
+    let parent = path.parent().context("无效输出路径")?;
+    fs::create_dir_all(parent)?;
+    let mut file = tempfile::NamedTempFile::new_in(parent)?;
+    if let Ok(meta) = path.metadata() {
+        file.as_file().set_permissions(meta.permissions())?;
+    }
+    file.write_all(bytes)?;
+    file.persist(path)?;
+    Ok(())
+}
+fn save(path: &Path, data: &Value, always: bool) -> Result<()> {
+    if path.exists() {
+        let folder = path.parent().unwrap().join("backups");
+        fs::create_dir_all(&folder)?;
+        let prefix = format!("{}-", path.file_stem().unwrap().to_string_lossy());
+        let mut files: Vec<_> = fs::read_dir(&folder)?
+            .filter_map(|f| f.ok())
+            .map(|f| f.path())
+            .filter(|f| f.file_name().unwrap().to_string_lossy().starts_with(&prefix))
+            .collect();
+        files.sort();
+        if always
+            || files
+                .last()
+                .and_then(|p| p.metadata().ok()?.modified().ok()?.elapsed().ok())
+                .is_none_or(|v| v.as_secs() >= 600)
+        {
+            fs::copy(
+                path,
+                folder.join(format!(
+                    "{prefix}{}.json",
+                    time::OffsetDateTime::now_utc().unix_timestamp_nanos()
+                )),
+            )?;
+            for file in files.iter().rev().skip(19) {
+                fs::remove_file(file)?;
+            }
+        }
+    }
+    write(path, Some(&serde_json::to_vec(data)?))
+}
+fn read(path: &Path) -> Result<Value> {
+    Ok(serde_json::from_slice(
+        &optional(path)?.unwrap_or_else(|| b"{}".to_vec()),
+    )?)
+}
+fn local(root: &Path, name: &str) -> Result<PathBuf> {
+    let p = root.join(".translation-review").join(name);
+    let old = root.join("target/review").join(name);
+    if !p.exists() && old.is_file() {
+        save(&p, &read(&old)?, false)?;
+    }
+    Ok(p)
+}
+
+pub struct Store {
+    path: PathBuf,
+    book: PathBuf,
+    saved: Value,
+    pub applied: Choices,
+    pub revision: u64,
+    signatures: BTreeMap<String, String>,
+}
+impl Store {
+    pub fn load(opt: &Options, head: &str) -> Result<Self> {
+        let mut paths = opt.paths.clone();
+        paths.sort();
+        let name = hash(canonical(&json!([opt.base, paths]), true).as_bytes());
+        let path = local(&opt.project, &format!("sessions/{}.json", &name[..24]))?;
+        let book = local(&opt.project, "translation-notebook.json")?;
+        let mut saved = read(&path)?;
+        if saved["head"] != head {
+            saved["files"] = json!({});
+        }
+        let revision = saved["revision"].as_u64().unwrap_or(0);
+        Ok(Self {
+            path,
+            book,
+            saved,
+            revision,
+            applied: Choices::new(),
+            signatures: BTreeMap::new(),
+        })
+    }
+    pub fn notebook(&self) -> Result<Value> {
+        let data = optional(&self.book)?.unwrap_or_else(|| b"{}".to_vec());
+        let mut book: Value = serde_json::from_slice(&data)?;
+        for k in ["notes", "approved", "accepted"] {
+            if book[k].is_null() {
+                book[k] = json!({});
+            }
+        }
+        book["revision"] = json!(hash(&data));
+        Ok(book)
+    }
+    pub fn save_book(&self, p: &Value) -> Result<Value> {
+        let mut book = self.notebook()?;
+        ensure!(
+            p["revision"] == book["revision"],
+            "校勘记录已更新，请导出批注后重新载入"
+        );
+        book.as_object_mut().unwrap().remove("revision");
+        for k in ["notes", "approved", "accepted"] {
+            if let Some(data) = p.get(k) {
+                ensure!(data.is_object(), "校勘记录格式无效");
+                book[k] = data.clone();
+            }
+        }
+        save(&self.book, &book, true)?;
+        Ok(json!({"revision":self.notebook()?["revision"]}))
+    }
+    pub fn paths(&self) -> Vec<String> {
+        self.saved["files"]
+            .as_object()
+            .into_iter()
+            .flat_map(|files| files.keys())
+            .filter(|s| s.starts_with(&format!("{SCENES}/")))
+            .cloned()
+            .collect()
+    }
+    pub fn original(&mut self, id: &str, path: &str, bytes: Option<Vec<u8>>) -> Result<Option<Vec<u8>>> {
+        let f = &self.saved["files"][path];
+        if f.is_object() && f["digest"] == json!(bytes.as_deref().map(hash)) {
+            self.applied
+                .insert(id.into(), serde_json::from_value(f["choices"].clone())?);
+            return Ok(f["bytes"].as_str().map(|s| STANDARD.decode(s)).transpose()?);
+        }
+        Ok(bytes)
+    }
+    pub fn record(&mut self, s: &Scene) -> Result<()> {
+        for key in s.pairs.keys() {
+            let (a, b) = s.pair(key)?;
+            let item = json!([{"key":key,"before":a,"after":b},s.jp.get(key)]);
+            self.signatures
+                .insert(key.clone(), hash(canonical(&item, true).as_bytes())[..24].to_owned());
+        }
+        Ok(())
+    }
+    pub fn restore(&self, public: &mut Value) -> Result<()> {
+        let mut state = self.saved["state"].clone();
+        if !state.is_object() {
+            state = json!({});
+        }
+        let stale: HashSet<_> = self.saved["signatures"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(k, v)| self.signatures.get(*k).map(String::as_str) != v.as_str())
+            .map(|(k, _)| k.as_str())
+            .collect();
+        let mut invalid = BTreeMap::new();
+        for k in [
+            "reviewId",
+            "revision",
+            "notes",
+            "accepted",
+            "approved",
+            "bookError",
+            "syncRevision",
+        ] {
+            state.as_object_mut().unwrap().remove(k);
+        }
+        if let Some(groups) = state.get_mut("choices").and_then(Value::as_object_mut) {
+            groups.retain(|_, choices| {
+                let Some(map) = choices.as_object_mut() else {
+                    return false;
+                };
+                map.retain(|k, _| {
+                    let ok = self.signatures.contains_key(k) && !stale.contains(k.as_str());
+                    if !ok {
+                        invalid.insert(k.clone(), ());
+                    }
+                    ok
+                });
+                !map.is_empty()
+            });
+        }
+        for group in [
+            "flags",
+            "checks",
+            "locks",
+            "riskChecks",
+            "versions",
+            "drafts",
+            "issueStates",
+        ] {
+            if let Some(map) = state.get_mut(group).and_then(Value::as_object_mut) {
+                map.retain(|k, _| {
+                    let key = match group {
+                        "drafts" => k
+                            .strip_prefix("note:")
+                            .unwrap_or_else(|| k.rsplit_once(':').map_or(k.as_str(), |p| p.0)),
+                        "issueStates" => k
+                            .splitn(3, ':')
+                            .nth(2)
+                            .and_then(|s| s.rsplit_once(':'))
+                            .map_or(k.as_str(), |p| p.0),
+                        _ => k,
+                    };
+                    if stale.contains(key) {
+                        if group == "drafts" {
+                            invalid.insert(key.to_owned(), ());
+                        }
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
+        }
+        let applied = json!(self.applied);
+        if !stale.is_empty() || state["applied"] != applied {
+            let affected: HashSet<_> = stale.iter().filter_map(|k| k.split(':').nth(1)).collect();
+            for group in ["finished", "blockReviews"] {
+                if let Some(map) = state.get_mut(group).and_then(Value::as_object_mut) {
+                    map.retain(|k, _| !affected.contains(k.split(':').next().unwrap_or("")));
+                }
+            }
+            for stack in ["past", "future"] {
+                if let Some(history) = state.get_mut(stack).and_then(Value::as_array_mut) {
+                    history.retain(|a| {
+                        a["disk"] != true
+                            && a["changes"].as_array().is_some_and(|changes| {
+                                changes.iter().all(|p| {
+                                    matches!(p[0].as_str(), Some("choices" | "checks" | "flags"))
+                                        && !stale.contains(p[1].as_str().unwrap_or(""))
+                                })
+                            })
+                    });
+                }
+            }
+        }
+        state["applied"] = applied;
+        public["resume"] = state;
+        public["preferences"] = self.saved.get("preferences").cloned().unwrap_or_else(|| json!({}));
+        public["stale"] = json!(invalid.into_keys().collect::<Vec<_>>());
+        public["sessionRevision"] = json!(self.revision);
+        public["notebook"] = self.notebook()?;
+        Ok(())
+    }
+    pub fn save(&mut self, head: &str, scenes: &BTreeMap<String, Scene>, state: Option<&Value>) -> Result<()> {
+        let mut saved = read(&self.path)?;
+        ensure!(
+            saved["revision"].as_u64().unwrap_or(0) == self.revision,
+            "另一会话已更新工作进度，请重新生成页面"
+        );
+        if let Some(p) = state {
+            ensure!(p["state"].is_object() && p["preferences"].is_object(), "进度格式无效");
+            saved["state"] = p["state"].clone();
+            saved["preferences"] = p["preferences"].clone();
+        }
+        let mut files = json!({});
+        for (id, c) in &self.applied {
+            let scene = scenes.get(id).context("未知场景")?;
+            files[&scene.path] =
+                json!({"choices":c,"digest":scene.digest,"bytes":scene.original.as_ref().map(|v|STANDARD.encode(v))});
+        }
+        saved["files"] = files;
+        saved["head"] = json!(head);
+        saved["revision"] = json!(self.revision + 1);
+        saved["signatures"] = json!(self.signatures);
+        save(&self.path, &saved, false)?;
+        self.revision += 1;
+        Ok(())
+    }
+}

@@ -1,4 +1,5 @@
 target/
+/.translation-review/
 dist/
 .DS_Store
 

@@ -1,0 +1,203 @@
+use super::*;
+use std::io::{self, Read};
+
+pub(super) fn decision_ids(p: &Project) -> Result<Vec<u32>> {
+    let dir = p.reports.join("merge/decisions");
+    if dir.try_exists()? {
+        ids(&dir)
+    } else {
+        Ok(vec![])
+    }
+}
+fn select(mut ids: Vec<u32>, args: &[String], optional: bool) -> Result<Vec<u32>> {
+    let (lo, hi) = match args {
+        [] if optional => return Ok(ids),
+        [sid] => {
+            let n = sid.parse::<u32>()?;
+            (n, n)
+        }
+        [lo, hi] => (lo.parse()?, hi.parse()?),
+        _ => bail!("请指定场景号 SID 或闭区间 SID END"),
+    };
+    ensure!(lo <= hi, "场景范围逆序");
+    ids.retain(|s| (lo..=hi).contains(s));
+    ensure!(!ids.is_empty(), "{lo}..{hi} 未找到对应文件");
+    Ok(ids)
+}
+fn progress(p: &Project) -> Result<BTreeMap<u32, String>> {
+    let path = p.reports.join("merge/progress.tsv");
+    let mut rows = BTreeMap::new();
+    if path.try_exists()? {
+        for line in fs::read_to_string(path)?.lines().filter(|l| !l.is_empty()) {
+            let (sid, _) = line.split_once('\t').context("progress.tsv 缺少制表符")?;
+            rows.insert(sid.parse()?, line.to_owned());
+        }
+    }
+    Ok(rows)
+}
+fn record(p: &Project, sid: u32, verdict: &str, note: &str) -> Result<()> {
+    ensure!(
+        matches!(verdict, "mt" | "hu" | "mix") && !note.contains(['\t', '\n', '\r']),
+        "progress SID mt|hu|mix [单行备注]"
+    );
+    let ids = p.ids()?;
+    ensure!(ids.contains(&sid), "未知场景 s{sid}");
+    let mut rows = progress(p)?;
+    let path = p.decisions(sid);
+    let n = if path.try_exists()? { read(&path)?.len() } else { 0 };
+    rows.insert(sid, format!("{sid}\t{verdict}\t{n}\t{note}"));
+    let data = rows.values().map(|s| format!("{s}\n")).collect::<String>();
+    save(&p.reports.join("merge/progress.tsv"), &data)?;
+    println!("s{sid}: {verdict} decisions={n} | done {}/{}", rows.len(), ids.len());
+    Ok(())
+}
+fn export(sid: u32, v: &Versions) -> String {
+    let mut out = format!("######## scene s{sid} ({} keys) ########\n", v.text.len());
+    for (r, j, m, h) in v.entries() {
+        writeln!(out, "--- {} line={} ---\nJP: {j}", key(r), r["line"]).unwrap();
+        if h == m {
+            writeln!(out, "MT=HU: {m}").unwrap();
+        } else {
+            writeln!(out, "MT: {m}\nHU: {}", if h == j { "(未译,同日文)" } else { h }).unwrap();
+        }
+    }
+    out
+}
+fn body(s: &str, mark: char) -> String {
+    let text = if cut(s, 8).contains(mark) && !(mark == '：' && s.starts_with('“')) {
+        s.split_once(mark).unwrap().1
+    } else {
+        s
+    };
+    text.replace(['“', '”', '「', '」'], "")
+}
+fn dump(sid: u32, v: &Versions) {
+    println!("===== s{sid} ({} lines) =====", v.text.len());
+    for (r, j, m, h) in v.entries() {
+        let mut d = String::new();
+        let mut mark = "";
+        if !j.is_empty() && h != j && m.chars().count() > 6 && h.chars().count() > 6 {
+            d = format!("{:.2}", dice(&body(m, '：'), &body(h, '「')));
+            if d.as_str() < "0.15" {
+                mark = " <<<";
+            }
+        }
+        println!("[{}|pc{}|{d}] {}\n  JP: {j}\n  MT: {m}", r["line"], r["pc"], key(r));
+        if !h.is_empty() {
+            println!("  HU: {h}{mark}");
+        }
+    }
+}
+pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
+    let jp = field(read(&p.scene(sid, ".jp"))?, "japanese");
+    let rows = read(&p.scene(sid, ""))?;
+    let keys: HashSet<_> = rows.iter().map(key).collect();
+    let mut seen = HashSet::new();
+    let mut decisions = vec![];
+    for (idx, line) in data.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let n = idx + 1;
+        let (k, text) = line.split_once('\t').with_context(|| format!("L{n}: 缺少制表符"))?;
+        let k = k.trim();
+        ensure!(keys.contains(k) && jp.contains_key(k), "L{n}: s{sid} 缺少 {k}");
+        ensure!(seen.insert(k), "L{n}: {k} 重复");
+        let fixed = normalize::decision(text).with_context(|| format!("L{n}: {k}"))?;
+        decisions.push(json!({"key":k,"text":fixed}));
+    }
+    ensure!(!decisions.is_empty(), "输入为空，保留已有决策");
+    changes(vec![(p.decisions(sid), serialize(&decisions))])?;
+    println!("s{sid}: 写入 {} 条决策", decisions.len());
+    Ok(())
+}
+fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
+    let mut corpus = p.all()?;
+    let mut pending = vec![];
+    let mut decisions = vec![];
+    let mut changed = 0;
+    let mut indexes: HashMap<_, _> = corpus.text.iter_mut().map(|r| (key(r).to_owned(), r)).collect();
+    let mut seen = HashSet::new();
+    for &sid in sids {
+        let path = p.scene(sid, "");
+        let mut rows = read(&path)?;
+        let start = changed;
+        let mut by_key: HashMap<_, _> = rows.iter_mut().map(|r| (key(r).to_owned(), r)).collect();
+        for mut d in read(&p.decisions(sid))? {
+            let k = key(&d);
+            ensure!(seen.insert(k.to_owned()), "重复决策 {k}");
+            let row = by_key.get_mut(k).with_context(|| format!("s{sid} 不存在 {k}"))?;
+            ensure!(corpus.jp.contains_key(k), "{k} 缺少日文原文");
+            let fixed = normalize::decision(val(&d, "text")).with_context(|| k.to_owned())?;
+            if row["translation"] != fixed {
+                row["translation"] = json!(fixed);
+                indexes.get_mut(k).context("场景已变化")?["translation"] = json!(fixed);
+                changed += 1;
+            }
+            d["text"] = json!(fixed);
+            decisions.push(d);
+        }
+        if start != changed {
+            pending.push((path, serialize(&rows)));
+        }
+    }
+    let warnings = qa::warnings(&corpus, &decisions);
+    if !check {
+        changes(pending)?;
+    }
+    println!(
+        "scenes={} decisions={} {}={changed} noop={} dup_warn={}",
+        sids.len(),
+        decisions.len(),
+        if check { "pending" } else { "applied" },
+        decisions.len() - changed,
+        warnings.len()
+    );
+    for w in warnings.iter().take(40) {
+        print!("  DUP: {w}");
+    }
+    Ok(i32::from(check && changed > 0))
+}
+pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    ensure!(!args.is_empty(), "请指定 merge 子命令，见 merge --help");
+    let mode = args.remove(0);
+    match mode.as_str() {
+        "decide" if args.len() == 1 => {
+            let sid = args[0].parse()?;
+            let mut data = String::new();
+            io::stdin().read_to_string(&mut data)?;
+            decide(p, sid, &data)?;
+        }
+        "progress" if args.len() >= 2 => record(p, args[0].parse()?, &args[1], &args[2..].join(" "))?,
+        "apply" => {
+            let check = flag(&mut args, "--check");
+            return apply(p, &select(decision_ids(p)?, &args, true)?, check);
+        }
+        "proof" => {
+            let (kind, range) = args.split_first().context("proof negation|direction [SID [END]]")?;
+            proof::run(p, kind, select(p.ids()?, range, true)?)?;
+        }
+        "dump" | "export" | "scan" => {
+            let ids = if mode == "export" && args == ["--todo"] {
+                let done = progress(p)?;
+                p.ids()?.into_iter().filter(|id| !done.contains_key(id)).collect()
+            } else {
+                select(p.ids()?, &args, false)?
+            };
+            let dir = p.reports.join("merge/review");
+            for &sid in &ids {
+                let v = Versions::load(|s| p.scene(sid, s))?;
+                match mode.as_str() {
+                    "dump" => dump(sid, &v),
+                    "scan" => proof::scan(sid, &v),
+                    _ => save(&dir.join(format!("s{sid}.txt")), &export(sid, &v))?,
+                }
+            }
+            if mode == "export" {
+                println!("exported {} scenes -> {}", ids.len(), dir.display());
+            }
+        }
+        _ => bail!("merge 参数错误，见 merge --help"),
+    }
+    Ok(0)
+}

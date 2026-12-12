@@ -26,10 +26,36 @@ YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p y
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
 commits with unformatted Rust.
 
-From the repository root, launch the translation review tool with
-`python3 switch/tools/translate/git_review.py`. Its Python modules, web assets, and tests
-live in `switch/tools/translate/git_review/`. Run the suite with
-`python3 -m unittest discover -s switch/tools/translate/git_review/tests -v`.
+## Translation tools
+
+See the [translation CLI guide](../switch/assets/translate/README.md) for `validate`, `qa`,
+`split`, `merge`, `normalize`, `scan` and the mapping from the Python scripts. The Python
+entry points and their resources remain available for existing workflows.
+
+From `engine/`, use the built-in `yu-translate` commands:
+
+```bash
+cargo run --locked -p yu-translate -- review
+cargo run --locked -p yu-translate -- review --full --generate-only
+cargo run --locked -p yu-translate -- pack
+cargo test --locked -p yu-translate
+```
+
+The first command opens the local review page. `review --no-browser` prints its URL.
+Paths passed to `review` are relative to the Git root. `--base REV` changes the comparison
+base; `--pr NUMBER` uses `gh` and an isolated worktree and pushes reviewed commits to the
+PR source branch. The Switch build uses the compatible `pack-translation` binary.
+
+Use `--full` to open all scene files, including unchanged text. The default scene directory
+supports switching between changes and the entire manuscript in the sidebar. Local review
+sessions and notes live under `.translation-review/`; the tool imports legacy files from
+`target/review/` on first use. Each record keeps up to 20 prior snapshots under its sibling
+`backups/` directory. To restore one, stop the tool and copy the chosen snapshot over its
+corresponding JSON file before restarting.
+
+The `yu-translate` binary embeds the web assets and uses `yu_rt::TextState` directly for
+glyph positions. It reads `game/pac/bn.ypf` for dynamic address slots when available.
+Preview dimensions and font settings are adjustable. Static HTML uses the browser estimate.
 
 ## Layout
 

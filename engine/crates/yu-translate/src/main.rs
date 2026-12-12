@@ -1,49 +1,38 @@
 use std::path::PathBuf;
+use yu_translate::{pack_cli, review};
 
-const USAGE: &str = "\
-usage: pack-translation [--input <dir>] [--output <file>]
-
-Defaults: input switch/assets/translate, output target/translate/translate.json.
-Input layout: metadata.json + <group>/<group>.jsonl + scenes/s<scene>.jsonl
-(*.jp.jsonl and *.human.jsonl under scenes/ are review references and are ignored).";
-
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("pack-translation: {error}");
-        std::process::exit(2);
-    }
-}
-
-fn run() -> Result<(), String> {
-    let mut input = PathBuf::from("switch/assets/translate");
-    let mut output = PathBuf::from("target/translate/translate.json");
-    let mut args = std::env::args().skip(1);
-    while let Some(flag) = args.next() {
-        match flag.as_str() {
-            "--input" => input = value(&mut args, "--input")?.into(),
-            "--output" => output = value(&mut args, "--output")?.into(),
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return Ok(());
+fn main() -> anyhow::Result<()> {
+    let mut args = std::env::args().skip(1).peekable();
+    match args.peek().map(String::as_str) {
+        Some("review") => {
+            args.next();
+            review::run(args)
+        }
+        Some("validate" | "qa" | "split" | "merge" | "normalize" | "scan") => {
+            let command = args.next().unwrap();
+            match yu_translate::tools::run(&command, args) {
+                Ok(0) => Ok(()),
+                Ok(code) => std::process::exit(code),
+                Err(error) => {
+                    eprintln!("{command}: {error:#}");
+                    std::process::exit(2)
+                }
             }
-            other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
+        }
+        Some("--help" | "-h") => {
+            println!("yu-translate [pack] [--input DIR] [--output FILE]\nyu-translate review [--full] [--base REV | --pr PR] [PATH...]\n{}", yu_translate::tools::HELP);
+            Ok(())
+        }
+        _ => {
+            if args.peek().is_some_and(|s| s == "pack") {
+                args.next();
+            }
+            let root = std::env::current_dir()?
+                .ancestors()
+                .find(|p| p.join("switch/assets/translate/metadata.json").exists())
+                .map(PathBuf::from)
+                .unwrap_or_default();
+            pack_cli(args, root).map_err(anyhow::Error::msg)
         }
     }
-
-    let counts = yu_translate::pack(&input, &output)?;
-    println!(
-        "wrote {} (characters={} choices={} literals={} text={} scenes={})",
-        output.display(),
-        counts.characters,
-        counts.choices,
-        counts.literals,
-        counts.text,
-        counts.scenes
-    );
-    Ok(())
-}
-
-fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
-    args.next()
-        .ok_or_else(|| format!("{flag} requires an argument\n{USAGE}"))
 }
