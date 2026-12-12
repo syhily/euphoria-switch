@@ -717,9 +717,10 @@ impl WgpuRenderer {
         let asset_us_before = self.gpu_textures.asset_upload_us;
 
         let mut prepared = Vec::new();
-        let fills = plan::prepare_fills(
+        let fills = plan::prepare_frozen(
             &self.ctx,
             frame,
+            &mut self.textures,
             &mut self.gpu_textures,
             &mut self.pipelines,
             &mut self.targets,

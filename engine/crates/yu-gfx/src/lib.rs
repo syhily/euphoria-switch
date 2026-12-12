@@ -11,6 +11,8 @@ pub mod op;
 pub mod pass;
 pub mod path;
 pub mod state;
+pub mod surface;
+pub use surface::{FrozenAsset, FrozenSurface, ResidentAssets};
 pub mod table;
 pub mod text;
 pub mod transition;

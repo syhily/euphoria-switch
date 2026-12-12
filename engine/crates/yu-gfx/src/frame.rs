@@ -289,7 +289,7 @@ pub struct CompositorFrame {
 
     pub diagnostics: Vec<FrameDiag>,
 
-    pub frozen_pixels: BTreeMap<crate::layer::CopyId, FrozenFill>,
+    pub frozen_pixels: BTreeMap<crate::layer::CopyId, crate::FrozenSurface>,
     pub screen_snapshots: BTreeMap<crate::layer::CopyId, std::sync::Arc<ScreenSnapshot>>,
 }
 

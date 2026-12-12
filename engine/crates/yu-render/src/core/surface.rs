@@ -17,6 +17,13 @@ impl Surface {
         }
     }
 
+    pub fn from_frozen(surface: &yu_gfx::FrozenSurface) -> Self {
+        match surface {
+            yu_gfx::FrozenSurface::Fill(fill) => Self::from_fill(*fill),
+            yu_gfx::FrozenSurface::Asset(asset) => Self::from_texture(&asset.pixels),
+        }
+    }
+
     pub fn from_fill(fill: yu_gfx::FrozenFill) -> Self {
         let (width, height) = (fill.canvas.width, fill.canvas.height);
         if fill.canvas == fill.covered {

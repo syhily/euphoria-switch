@@ -924,6 +924,7 @@ impl Engine {
 
         let renderer_started = Instant::now();
         let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
+        state.borrow_mut().set_resident_assets(store.resident_assets());
         let mut renderer = match opts.backend {
             Backend::Soft => Renderer::Soft(SoftRenderer::new_with_tuning(store, opts.tuning)),
             Backend::Wgpu => {

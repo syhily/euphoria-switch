@@ -195,8 +195,8 @@ impl GfxCapture {
         let mut current = id;
         let mut base: Option<MirrorPixels> = None;
         for _ in 0..MAX_DEPTH {
-            if let Some(fill) = state.frozen_fill(current) {
-                base = Some(MirrorPixels::Surface(Arc::new(Surface::from_fill(fill))));
+            if let Some(frozen) = state.frozen_surface(current) {
+                base = Some(MirrorPixels::Surface(Arc::new(Surface::from_frozen(frozen))));
                 break;
             }
             let copy = state
@@ -282,9 +282,9 @@ impl LayerCapture for GfxCapture {
         }
 
         let size = intended_size(state, layer);
-        let fill = state.layer_fill(&parsed.path);
+        let frozen = state.layer_surface(&parsed.path);
         let surface = match &texture {
-            _ if fill.is_some() => fill.map(Surface::from_fill),
+            _ if frozen.is_some() => frozen.as_ref().map(Surface::from_frozen),
             TextureRef::Snapshot(copy_id) => {
                 let mirror = self
                     .snapshot_pixels(*copy_id)
@@ -571,6 +571,7 @@ mod tests {
                     ],
                 ),
                 command("CGEND", &["ID"]),
+                command("CGINFO", &["ID", "COLOR", "MFILE"]),
             ],
             messages: Vec::new(),
             key_table: Box::new([0u8; yu_format::yscm::KEY_TABLE_BYTES]),
@@ -835,10 +836,10 @@ mod tests {
         let second = gfx.frame();
         assert!(gfx.copies().is_empty());
         assert_eq!(second.frozen_pixels.len(), 2);
-        assert_eq!(gfx.frozen_fill(red), None);
-        assert_eq!(gfx.frozen_fill(blue), None);
-        assert_eq!(first.frozen_pixels[&red].rgba, [255, 0, 0, 255]);
-        assert_eq!(first.frozen_pixels[&blue].rgba, [0, 0, 255, 255]);
+        assert_eq!(gfx.frozen_surface(red), None);
+        assert_eq!(gfx.frozen_surface(blue), None);
+        assert_eq!(Surface::from_frozen(&first.frozen_pixels[&red]).rgba, [255, 0, 0, 255]);
+        assert_eq!(Surface::from_frozen(&first.frozen_pixels[&blue]).rgba, [0, 0, 255, 255]);
         let pixel = |name| {
             gfx.layer_fill(&yu_gfx::path::normalize(name, None, false).path)
                 .map(|fill| fill.rgba)
@@ -920,6 +921,99 @@ mod tests {
                 [0, 0, 255, 255],
                 "blue, recreate={recreate}"
             );
+        }
+    }
+
+    fn replace_before_render(store: &mut TextureStore) -> (GfxState, [CopyId; 2]) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 1)));
+        let layer = |key: &[u8]| yu_gfx::path::normalize(key, None, false).path;
+        gfx.set_resident_assets(store.resident_assets());
+        gfx.set_layer_asset(&layer(b"src"), b"patch".to_vec(), SizeU32 { width: 2, height: 1 });
+        let copy = |dest: &[u8], kind| {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"src".to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(dest.to_vec())),
+                    arg(&table, "CGACT", kind, Value::Int(1)),
+                ],
+            )
+        };
+        store.insert_rgba(b"patch", 2, 1, INK.repeat(2));
+        gfx.consume_events(&[VmEvent::FrameStart { frame: 1 }, copy(b"old", "COPY")]);
+        assert!(store.insert_rgba(b"patch", 2, 1, PAPER.repeat(2)).is_none());
+        gfx.consume_events(&[
+            copy(b"new", "COPY2"),
+            call(
+                1,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        let ids = [b"old", b"new"].map(|key| {
+            let TextureRef::Snapshot(id) = gfx.layer(&layer(key)).unwrap().texture else {
+                panic!("snapshot")
+            };
+            id
+        });
+        (gfx, ids)
+    }
+
+    #[test]
+    fn resident_copy_before_render_info() {
+        struct NoLookup;
+        impl yu_gfx::TextureSampler for NoLookup {
+            fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+                panic!("live size lookup")
+            }
+            fn sample(&mut self, _: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+                panic!("live pixel lookup")
+            }
+        }
+        let table = screen_copy_table();
+        let (gfx, _) = replace_before_render(&mut glyph_store());
+        let query = |name| {
+            gfx.query_info_with(
+                "CGINFO",
+                &[
+                    arg(&table, "CGINFO", "ID", Value::Str(b"old".to_vec())),
+                    arg(&table, "CGINFO", name, Value::Int(1)),
+                ],
+                Some(&mut NoLookup),
+            )
+            .unwrap()
+        };
+        assert_eq!(query("MFILE"), Value::Str(b"patch".to_vec()));
+        assert_eq!(query("COLOR"), Value::Int(0x28b4dc));
+    }
+
+    #[test]
+    fn resident_copy_before_render_soft_and_save() {
+        let mut store = glyph_store();
+        let (gfx, ids) = replace_before_render(&mut store);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let mut renderer = SoftRenderer::new(store);
+        renderer.render_frame(&gfx.frame());
+        for ((id, key), color) in ids.into_iter().zip([b"old", b"new"]).zip([INK, PAPER]) {
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, color.repeat(2));
+            assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, color.repeat(2));
+        }
+        assert_eq!(capture.snapshot_replays, 0);
+        assert!(gfx.copies().is_empty());
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn resident_copy_before_render_gpu() {
+        let mut store = glyph_store();
+        let (gfx, ids) = replace_before_render(&mut store);
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        renderer.render_frame_streaming(&gfx.frame()).unwrap();
+        for (id, color) in ids.into_iter().zip([INK, PAPER]) {
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, color.repeat(2));
         }
     }
 

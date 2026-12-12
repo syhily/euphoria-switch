@@ -129,6 +129,22 @@ impl TextureCache {
         self.asset_keys.get(&id).map(Vec::as_slice)
     }
 
+    pub(crate) fn frozen_asset(
+        &mut self,
+        ctx: &GpuContext,
+        store: &mut TextureStore,
+        asset: &yu_gfx::FrozenAsset,
+    ) -> Result<Rc<TexRef>, Diag> {
+        if store.is_current(asset) {
+            let id = self.ensure_asset(ctx, store, &asset.key)?;
+            return Ok(self.shared(id).expect("resident texture"));
+        }
+        let pixels = &asset.pixels;
+        let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
+        self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.rgba.len() as u64);
+        Ok(self.textures.remove(&id).expect("uploaded frozen texture"))
+    }
+
     pub fn ensure_asset(&mut self, ctx: &GpuContext, store: &mut TextureStore, key: &[u8]) -> Result<u64, Diag> {
         let texture = store.resolve_shared(key)?;
         let generation = store.generation(key).unwrap_or(0);

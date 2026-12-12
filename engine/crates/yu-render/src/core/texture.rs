@@ -19,43 +19,11 @@ pub mod code {
     pub const MOVIE: &str = "asset.movie";
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Texture {
-    pub width: u32,
-    pub height: u32,
-
-    pub rgba: Vec<u8>,
-}
+pub use yu_gfx::surface::Texture;
 
 pub const SOLID_BLACK_PX: [u8; 4] = [0, 0, 0, 255];
 
 pub const SOLID_EMPTY: [u8; 4] = [0, 0, 0, 0];
-
-impl Texture {
-    pub fn solid_black_1x1() -> Self {
-        Self {
-            width: 1,
-            height: 1,
-            rgba: SOLID_BLACK_PX.to_vec(),
-        }
-    }
-
-    pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
-        if x >= self.width || y >= self.height {
-            return None;
-        }
-        let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
-        Some([self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]])
-    }
-
-    fn from_rgba8(img: image::RgbaImage) -> Self {
-        Self {
-            width: img.width(),
-            height: img.height(),
-            rgba: img.into_raw(),
-        }
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetIssue {
@@ -138,6 +106,7 @@ pub struct TextureStore {
     codec: Codec,
     probe_order: Vec<ImageFormat>,
     cache: FxHashMap<CacheKey, Entry>,
+    resident_assets: yu_gfx::ResidentAssets,
 
     issues: FxHashMap<(Vec<u8>, std::borrow::Cow<'static, str>), std::rc::Rc<AssetIssue>>,
     solid: Texture,
@@ -246,6 +215,7 @@ impl TextureStore {
             codec,
             probe_order,
             cache: FxHashMap::default(),
+            resident_assets: Default::default(),
             issues: FxHashMap::default(),
             solid: Texture::solid_black_1x1(),
             decoded: 0,
@@ -530,7 +500,22 @@ impl TextureStore {
         std::mem::take(&mut self.evicted_keys)
     }
 
+    pub fn resident_assets(&self) -> yu_gfx::ResidentAssets {
+        self.resident_assets.clone()
+    }
+
+    pub(crate) fn is_current(&self, asset: &yu_gfx::FrozenAsset) -> bool {
+        self.cache
+            .get(&asset.key)
+            .and_then(|entry| entry.cached.result.as_ref().ok())
+            .is_some_and(|pixels| std::rc::Rc::ptr_eq(pixels, &asset.pixels))
+    }
+
     fn insert_cached(&mut self, key: CacheKey, cached: Cached) {
+        match &cached.result {
+            Ok(pixels) => self.resident_assets.publish(key.clone(), pixels),
+            Err(_) => self.resident_assets.forget(&key),
+        }
         self.clock = self.clock.wrapping_add(1);
         let bytes = cached.result.as_ref().map(|texture| texture.rgba.len()).unwrap_or(0);
         let entry = Entry {
@@ -618,6 +603,7 @@ impl TextureStore {
             };
             self.fresh.remove(&key);
             if let Some(entry) = self.cache.remove(&key) {
+                self.resident_assets.forget(&key);
                 self.resident_bytes = self.resident_bytes.saturating_sub(entry.bytes);
                 if entry.bytes == 0 {
                     self.failed_entries = self.failed_entries.saturating_sub(1);
@@ -890,6 +876,7 @@ impl TextureStore {
                 if previous != frame {
                     let stale = movie_cache_key(asset, previous);
                     if let Some(entry) = self.cache.remove(stale.as_slice()) {
+                        self.resident_assets.forget(&stale);
                         self.resident_bytes = self.resident_bytes.saturating_sub(entry.bytes);
                         if entry.bytes == 0 {
                             self.failed_entries = self.failed_entries.saturating_sub(1);
@@ -1848,7 +1835,14 @@ fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
     #[cfg(target_os = "android")]
     let started = std::time::Instant::now();
     let out = image::load_from_memory(bytes)
-        .map(|img| Texture::from_rgba8(img.into_rgba8()))
+        .map(|img| {
+            let img = img.into_rgba8();
+            Texture {
+                width: img.width(),
+                height: img.height(),
+                rgba: img.into_raw(),
+            }
+        })
         .map_err(|e| e.to_string());
     #[cfg(target_os = "android")]
     {

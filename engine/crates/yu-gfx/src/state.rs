@@ -297,7 +297,8 @@ pub struct GfxState {
     text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
 
     glyph_chains: BTreeMap<LayerId, GlyphChain>,
-    frozen_pixels: BTreeMap<CopyId, (LayerId, crate::FrozenFill)>,
+    resident_assets: crate::ResidentAssets,
+    frozen_pixels: BTreeMap<CopyId, (LayerId, crate::FrozenSurface)>,
     copy_log: Vec<CopyOp>,
     image_log: Vec<ImageOp>,
 
@@ -544,6 +545,7 @@ impl GfxState {
             text_draws_cache: std::cell::RefCell::new(None),
             pending_removed: rustc_hash::FxHashSet::default(),
             glyph_chains: BTreeMap::new(),
+            resident_assets: Default::default(),
             frozen_pixels: BTreeMap::new(),
             copy_log: Vec::new(),
             image_log: Vec::new(),
@@ -653,8 +655,8 @@ impl GfxState {
         let mut regions: Vec<CopyRegion> = Vec::new();
         for _ in 0..64 {
             let mut base = None;
-            if let Some(fill) = self.frozen_fill(current) {
-                base = Some(fill.display);
+            if let Some(surface) = self.frozen_surface(current) {
+                base = Some(surface.size());
             } else if let Some(size) = self.snapshot_sizes.get(&current) {
                 base = Some(*size);
             } else if let Some(file) = self.snapshot_files.get(&current) {
@@ -778,8 +780,12 @@ impl GfxState {
         self.nodes.get(id).map(|n| n.layer.as_ref())
     }
 
-    pub fn frozen_fill(&self, id: CopyId) -> Option<crate::FrozenFill> {
-        self.frozen_pixels.get(&id).map(|(_, fill)| *fill)
+    pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
+        self.resident_assets = assets;
+    }
+
+    pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
+        self.frozen_pixels.get(&id).map(|(_, surface)| surface)
     }
 
     fn retire_frozen_pixels(&mut self) {
@@ -823,6 +829,13 @@ impl GfxState {
     }
 
     pub fn layer_fill(&self, id: &LayerId) -> Option<crate::FrozenFill> {
+        match self.layer_surface(id)? {
+            crate::FrozenSurface::Fill(fill) => Some(fill),
+            _ => None,
+        }
+    }
+
+    pub fn layer_surface(&self, id: &LayerId) -> Option<crate::FrozenSurface> {
         let layer = self.layer(id)?;
         if self.image_target_counts.contains_key(id)
             || self.baked_images.borrow().contains_key(id)
@@ -831,12 +844,14 @@ impl GfxState {
         {
             return None;
         }
-        match layer.texture {
+        match &layer.texture {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                 layer.fill?,
-            ),
-            TextureRef::Snapshot(id) => self.frozen_fill(id),
+            )
+            .map(crate::FrozenSurface::Fill),
+            TextureRef::Asset(key) => self.resident_assets.freeze(key).map(crate::FrozenSurface::Asset),
+            TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
             _ => None,
         }
     }
@@ -1781,8 +1796,11 @@ impl GfxState {
             f.diagnostics
                 .sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
         }
-        f.frozen_pixels
-            .extend(self.frozen_pixels.iter().map(|(&id, (_, pixel))| (id, *pixel)));
+        f.frozen_pixels.extend(
+            self.frozen_pixels
+                .iter()
+                .map(|(&id, (_, surface))| (id, surface.clone())),
+        );
         f.screen_snapshots = self.screen_snapshots.clone();
 
         self.last_screen_key.set(Some(Self::screen_contract_key(
@@ -2278,7 +2296,10 @@ impl GfxState {
             ),
             "MFILE" => Value::Str(match &layer.texture {
                 TextureRef::Asset(key) => key.clone(),
-                TextureRef::Snapshot(id) => self.snapshot_files.get(id).cloned().unwrap_or_default(),
+                TextureRef::Snapshot(id) => match self.frozen_surface(*id) {
+                    Some(crate::FrozenSurface::Asset(asset)) => asset.key.to_vec(),
+                    _ => self.snapshot_files.get(id).cloned().unwrap_or_default(),
+                },
                 _ => Vec::new(),
             }),
             "SX" | "SY" => Value::Int(self.query_layer_size(layer, flag == "SX")?),
@@ -2342,7 +2363,13 @@ impl GfxState {
             Some(key) => TextureRef::Asset(key.clone()),
             None => layer.texture.clone(),
         };
-        let texture_size = sampler.size(&texture);
+        let frozen = match &texture {
+            TextureRef::Snapshot(id) => self.frozen_surface(*id),
+            _ => None,
+        };
+        let texture_size = frozen
+            .map(crate::FrozenSurface::size)
+            .or_else(|| sampler.size(&texture));
 
         let display = if let Some(id) = layer.display_rect {
             match self.snapshot_display_size(id) {
@@ -2412,7 +2439,11 @@ impl GfxState {
                 _ => (lx, ly),
             },
         };
-        let Some(mut px) = sampler.sample(&texture, tx, ty) else {
+        let sampled = match frozen {
+            Some(surface) => surface.pixel(tx, ty),
+            None => sampler.sample(&texture, tx, ty),
+        };
+        let Some(mut px) = sampled else {
             return Ok(Value::Int(-1));
         };
 
@@ -2468,7 +2499,13 @@ impl GfxState {
                 Some(key) => TextureRef::Asset(key),
                 None => l.texture.clone(),
             };
-            let texture_size = sampler.size(&texture);
+            let frozen = match &texture {
+                TextureRef::Snapshot(id) => self.frozen_surface(*id),
+                _ => None,
+            };
+            let texture_size = frozen
+                .map(crate::FrozenSurface::size)
+                .or_else(|| sampler.size(&texture));
             let display = l
                 .display_rect
                 .and_then(|id| self.snapshot_display_size(id))
@@ -2504,7 +2541,11 @@ impl GfxState {
                     _ => (lx, ly),
                 },
             };
-            if let Some(px) = sampler.sample(&texture, tx, ty) {
+            let sampled = match frozen {
+                Some(surface) => surface.pixel(tx, ty),
+                None => sampler.sample(&texture, tx, ty),
+            };
+            if let Some(px) = sampled {
                 if px != [0, 0, 0, 0] {
                     return Some(px);
                 }
@@ -4603,10 +4644,15 @@ impl GfxState {
             None
         };
         if !texture_copy && !source_is_group && !source_missing {
-            if let Some(fill) = self.layer_fill(source) {
-                let display = snapshot_region_display(fill.display, region).map_or(fill.display, |(size, _)| size);
-                self.frozen_pixels
-                    .insert(copy_id, (dest.clone(), fill.crop(region, display)));
+            let frozen = self.layer_surface(source).and_then(|surface| {
+                let (display, _) = snapshot_region_display(surface.size(), region)?;
+                surface.copy_region(region, display)
+            });
+            if let Some(surface) = frozen {
+                if matches!(surface, crate::FrozenSurface::Asset(_)) {
+                    self.glyph_chains.remove(dest);
+                }
+                self.frozen_pixels.insert(copy_id, (dest.clone(), surface));
                 self.bind_copy(kind, source, dest, copy_id, status);
                 if self.copy_dest_counts.contains_key(dest) {
                     self.prune_copy_log(|op| &op.dest == dest);

@@ -238,9 +238,11 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
     dead
 }
 
-pub(crate) fn prepare_fills(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_frozen(
     ctx: &GpuContext,
     frame: &CompositorFrame,
+    store: &mut TextureStore,
     gpu: &mut TextureCache,
     pipelines: &mut PipelineCache,
     targets: &mut TargetSet,
@@ -254,10 +256,18 @@ pub(crate) fn prepare_fills(
     targets.prune_snapshots(&live, pipelines);
     let mut vertices: Vec<Vertex> = Vec::new();
     let mut passes = Vec::new();
-    for (&id, &fill) in &frame.frozen_pixels {
+    for (&id, surface) in &frame.frozen_pixels {
         if targets.has_snapshot(id) {
             continue;
         }
+        let fill = match surface {
+            yu_gfx::FrozenSurface::Asset(asset) => {
+                let tex = gpu.frozen_asset(ctx, store, asset)?;
+                targets.set_snapshot(id, tex);
+                continue;
+            }
+            yu_gfx::FrozenSurface::Fill(fill) => fill,
+        };
         let (width, height) = (fill.canvas.width, fill.canvas.height);
         if (width, height) == (1, 1) {
             let tex = gpu.ensure_solid_color(ctx, fill.rgba)?;
