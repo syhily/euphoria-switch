@@ -1,25 +1,25 @@
-{"codec": "cp932", "key": "word:s381:pc0", "line": 1, "pc": 0, "script_id": 381, "source": "word", "translation": "这是片刻的休息。", "unit": 0}
-{"codec": "cp932", "key": "word:s381:pc2", "line": 1, "pc": 2, "script_id": 381, "source": "word", "translation": "尽量让身体和脑子歇一歇吧。", "unit": 1}
-{"codec": "cp932", "key": "word:s381:pc4", "line": 2, "pc": 4, "script_id": 381, "source": "word", "translation": "只要稍微闭上眼，三十分钟什么的", "unit": 2}
-{"codec": "cp932", "key": "word:s381:pc6", "line": 2, "pc": 6, "script_id": 381, "source": "word", "translation": "转眼间就过去了。", "unit": 3}
+{"codec": "cp932", "key": "word:s381:pc0", "line": 1, "pc": 0, "script_id": 381, "source": "word", "translation": "只能歇一小会儿。", "unit": 0}
+{"codec": "cp932", "key": "word:s381:pc2", "line": 1, "pc": 2, "script_id": 381, "source": "word", "translation": "趁现在，让身体和脑子都歇一歇吧。", "unit": 1}
+{"codec": "cp932", "key": "word:s381:pc4", "line": 2, "pc": 4, "script_id": 381, "source": "word", "translation": "眼睛一闭，三十分钟", "unit": 2}
+{"codec": "cp932", "key": "word:s381:pc6", "line": 2, "pc": 6, "script_id": 381, "source": "word", "translation": "转眼就过去了。", "unit": 3}
 {"codec": "cp932", "key": "word:s381:pc8", "line": 3, "pc": 8, "script_id": 381, "source": "word", "translation": "……好累。", "unit": 4}
 {"codec": "cp932", "key": "word:s381:pc10", "line": 4, "pc": 10, "script_id": 381, "source": "word", "translation": "走近中央的监视装置，", "unit": 5}
 {"codec": "cp932", "key": "word:s381:pc12", "line": 4, "pc": 12, "script_id": 381, "source": "word", "translation": "打开规则的画面。", "unit": 6}
-{"codec": "cp932", "key": "word:s381:pc20", "line": 5, "pc": 20, "script_id": 381, "source": "word", "translation": "再次确认最终回合。", "unit": 7}
-{"codec": "cp932", "key": "word:s381:pc22", "line": 6, "pc": 22, "script_id": 381, "source": "word", "translation": "当然，记得是第几回合结束。", "unit": 8}
-{"codec": "cp932", "key": "word:s381:pc24", "line": 6, "pc": 24, "script_id": 381, "source": "word", "translation": "即便如此，还是想这样看着画面确认一遍。", "unit": 9}
+{"codec": "cp932", "key": "word:s381:pc20", "line": 5, "pc": 20, "script_id": 381, "source": "word", "translation": "我又看了看游戏要到第几回合才结束。", "unit": 7}
+{"codec": "cp932", "key": "word:s381:pc22", "line": 6, "pc": 22, "script_id": 381, "source": "word", "translation": "当然，我记得游戏一共几个回合。", "unit": 8}
+{"codec": "cp932", "key": "word:s381:pc24", "line": 6, "pc": 24, "script_id": 381, "source": "word", "translation": "可我还是想对着屏幕再确认一遍。", "unit": 9}
 {"codec": "cp932", "key": "word:s381:pc26", "line": 7, "pc": 26, "script_id": 381, "source": "word", "translation": "总共五回合。", "unit": 10}
-{"codec": "cp932", "key": "word:s381:pc28", "line": 7, "pc": 28, "script_id": 381, "source": "word", "translation": "现在刚结束三回合。", "unit": 11}
+{"codec": "cp932", "key": "word:s381:pc28", "line": 7, "pc": 28, "script_id": 381, "source": "word", "translation": "现在刚过完第三回合。", "unit": 11}
 {"codec": "cp932", "key": "word:s381:pc30", "line": 8, "pc": 30, "script_id": 381, "source": "word", "translation": "……", "unit": 12}
 {"codec": "cp932", "key": "word:s381:pc36", "line": 9, "pc": 36, "script_id": 381, "source": "word", "translation": "还剩两回合吗……", "unit": 13}
 {"codec": "cp932", "key": "word:s381:pc39", "line": 10, "pc": 39, "script_id": 381, "source": "word", "translation": "梨香：“讨厌啦，学长也太奇怪了吧！”", "unit": 14}
 {"codec": "cp932", "key": "word:s381:pc41", "line": 11, "pc": 41, "script_id": 381, "source": "word", "translation": "突然响起一阵热闹的人声，我抬起头。是莳羽的笑声。", "unit": 15}
 {"codec": "cp932", "key": "word:s381:pc54", "line": 12, "pc": 54, "script_id": 381, "source": "word", "translation": "朝声音的方向看去。", "unit": 16}
 {"codec": "cp932", "key": "word:s381:pc56", "line": 12, "pc": 56, "script_id": 381, "source": "word", "translation": "莳羽面前的人是……合欢。两人正谈笑风生。", "unit": 17}
-{"codec": "cp932", "key": "word:s381:pc58", "line": 13, "pc": 58, "script_id": 381, "source": "word", "translation": "……有点吃惊。", "unit": 18}
+{"codec": "cp932", "key": "word:s381:pc58", "line": 13, "pc": 58, "script_id": 381, "source": "word", "translation": "……我有点吃惊。", "unit": 18}
 {"codec": "cp932", "key": "word:s381:pc60", "line": 14, "pc": 60, "script_id": 381, "source": "word", "translation": "莳羽……明明那么害怕合欢，", "unit": 19}
 {"codec": "cp932", "key": "word:s381:pc62", "line": 14, "pc": 62, "script_id": 381, "source": "word", "translation": "到底是怎么回事？", "unit": 20}
-{"codec": "cp932", "key": "word:s381:pc64", "line": 15, "pc": 64, "script_id": 381, "source": "word", "translation": "昨晚在 VIP 室，发生了让莳羽亲近合欢的契机吗？", "unit": 21}
+{"codec": "cp932", "key": "word:s381:pc64", "line": 15, "pc": 64, "script_id": 381, "source": "word", "translation": "昨晚在 VIP 室里，是不是出了什么事，才让莳羽跟合欢这么亲近？", "unit": 21}
 {"codec": "cp932", "key": "word:s381:pc80", "line": 16, "pc": 80, "script_id": 381, "source": "word", "translation": "叶：“小惠。”", "unit": 22}
 {"codec": "cp932", "key": "word:s381:pc82", "line": 17, "pc": 82, "script_id": 381, "source": "word", "translation": "惠辅：“那两个人啊……什么时候变得那么要好了？”", "unit": 23}
 {"codec": "cp932", "key": "word:s381:pc88", "line": 18, "pc": 88, "script_id": 381, "source": "word", "translation": "叶：“好像在 VIP 室里受到了非常热心的照顾。”", "unit": 24}

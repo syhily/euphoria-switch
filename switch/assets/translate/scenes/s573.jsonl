@@ -16,11 +16,11 @@
 {"codec": "cp932", "key": "word:s573:pc42", "line": 13, "pc": 42, "script_id": 573, "source": "word", "translation": "我被帆刈阿姨带着，走到了外面。", "unit": 15}
 {"codec": "cp932", "key": "word:s573:pc45", "line": 14, "pc": 45, "script_id": 573, "source": "word", "translation": "白色房间外面，传来可怕的声音，一片鲜红，", "unit": 16}
 {"codec": "cp932", "key": "word:s573:pc47", "line": 14, "pc": 47, "script_id": 573, "source": "word", "translation": "我好害怕、好害怕，哭了又哭。", "unit": 17}
-{"codec": "cp932", "key": "word:s573:pc49", "line": 15, "pc": 49, "script_id": 573, "source": "word", "translation": "阿姨说过，是要去地上。", "unit": 18}
+{"codec": "cp932", "key": "word:s573:pc49", "line": 15, "pc": 49, "script_id": 573, "source": "word", "translation": "阿姨说，要到地上去。", "unit": 18}
 {"codec": "cp932", "key": "word:s573:pc52", "line": 16, "pc": 52, "script_id": 573, "source": "word", "translation": "跑过长长的走廊，来到了黑暗的洞窟。", "unit": 19}
 {"codec": "cp932", "key": "word:s573:pc54", "line": 16, "pc": 54, "script_id": 573, "source": "word", "translation": "好可怕。我想回白色的小房间。", "unit": 20}
-{"codec": "cp932", "key": "word:s573:pc56", "line": 17, "pc": 56, "script_id": 573, "source": "word", "translation": "我哭了。阿姨发出了可怕的声音。", "unit": 21}
-{"codec": "cp932", "key": "word:s573:pc58", "line": 17, "pc": 58, "script_id": 573, "source": "word", "translation": "那也好可怕，我又哭了。", "unit": 22}
+{"codec": "cp932", "key": "word:s573:pc56", "line": 17, "pc": 56, "script_id": 573, "source": "word", "translation": "我哭了。阿姨的声音变得好可怕。", "unit": 21}
+{"codec": "cp932", "key": "word:s573:pc58", "line": 17, "pc": 58, "script_id": 573, "source": "word", "translation": "我又吓哭了。", "unit": 22}
 {"codec": "cp932", "key": "word:s573:pc60", "line": 18, "pc": 60, "script_id": 573, "source": "word", "translation": "因为我……还很年幼。", "unit": 23}
 {"codec": "cp932", "key": "word:s573:pc62", "line": 18, "pc": 62, "script_id": 573, "source": "word", "translation": "只是害怕，只是一直哭个不停。", "unit": 24}
 {"codec": "cp932", "key": "word:s573:pc64", "line": 19, "pc": 64, "script_id": 573, "source": "word", "translation": "阿姨一个劲儿地拽着我的手，", "unit": 25}
@@ -60,8 +60,8 @@
 {"codec": "cp932", "key": "word:s573:pc139", "line": 48, "pc": 139, "script_id": 573, "source": "word", "translation": "在这儿等着，我去叫奶奶来。”", "unit": 59}
 {"codec": "cp932", "key": "word:s573:pc141", "line": 49, "pc": 141, "script_id": 573, "source": "word", "translation": "啊……不行，不行的……", "unit": 60}
 {"codec": "cp932", "key": "word:s573:pc143", "line": 50, "pc": 143, "script_id": 573, "source": "word", "translation": "不行……", "unit": 61}
-{"codec": "cp932", "key": "word:s573:pc145", "line": 51, "pc": 145, "script_id": 573, "source": "word", "translation": "拼命想发出声音。虽然没能好好发出，", "unit": 62}
-{"codec": "cp932", "key": "word:s573:pc147", "line": 51, "pc": 147, "script_id": 573, "source": "word", "translation": "努力，努力，发出了声音。", "unit": 63}
+{"codec": "cp932", "key": "word:s573:pc145", "line": 51, "pc": 145, "script_id": 573, "source": "word", "translation": "我拼命想出声。怎么也说不好，", "unit": 62}
+{"codec": "cp932", "key": "word:s573:pc147", "line": 51, "pc": 147, "script_id": 573, "source": "word", "translation": "就使劲儿，再使劲儿，总算出了声。", "unit": 63}
 {"codec": "cp932", "key": "word:s573:pc156", "line": 52, "pc": 156, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“大人是不行的……”", "unit": 64}
 {"codec": "cp932", "key": "word:s573:pc158", "line": 53, "pc": 158, "script_id": 573, "source": "word", "translation": "男孩子／惠辅：“诶？什么？不行吗？”", "unit": 65}
 {"codec": "cp932", "key": "word:s573:pc161", "line": 54, "pc": 161, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“不行的……”", "unit": 66}
@@ -71,11 +71,11 @@
 {"codec": "cp932", "key": "word:s573:pc173", "line": 58, "pc": 173, "script_id": 573, "source": "word", "translation": "啊，怎么办……", "unit": 70}
 {"codec": "cp932", "key": "word:s573:pc175", "line": 59, "pc": 175, "script_id": 573, "source": "word", "translation": "越来越害怕了……", "unit": 71}
 {"codec": "cp932", "key": "word:s573:pc177", "line": 60, "pc": 177, "script_id": 573, "source": "word", "translation": "比刚才还要害怕……", "unit": 72}
-{"codec": "cp932", "key": "word:s573:pc179", "line": 61, "pc": 179, "script_id": 573, "source": "word", "translation": "有人来到身边，然后，又离开的话", "unit": 73}
-{"codec": "cp932", "key": "word:s573:pc181", "line": 61, "pc": 181, "script_id": 573, "source": "word", "translation": "原来会这么可怕……这么寂寞……", "unit": 74}
-{"codec": "cp932", "key": "word:s573:pc183", "line": 62, "pc": 183, "script_id": 573, "source": "word", "translation": "比起从一开始就孤身一人……现在的我……", "unit": 75}
-{"codec": "cp932", "key": "word:s573:pc185", "line": 62, "pc": 185, "script_id": 573, "source": "word", "translation": "害怕啊……", "unit": 76}
-{"codec": "cp932", "key": "word:s573:pc187", "line": 63, "pc": 187, "script_id": 573, "source": "word", "translation": "心中不安，我哭了。", "unit": 77}
+{"codec": "cp932", "key": "word:s573:pc179", "line": 61, "pc": 179, "script_id": 573, "source": "word", "translation": "有人来陪我，后来又走了，", "unit": 73}
+{"codec": "cp932", "key": "word:s573:pc181", "line": 61, "pc": 181, "script_id": 573, "source": "word", "translation": "原来会这么害怕……这么寂寞……", "unit": 74}
+{"codec": "cp932", "key": "word:s573:pc183", "line": 62, "pc": 183, "script_id": 573, "source": "word", "translation": "比起一开始就只有我一个人……现在这样……", "unit": 75}
+{"codec": "cp932", "key": "word:s573:pc185", "line": 62, "pc": 185, "script_id": 573, "source": "word", "translation": "我更害怕……", "unit": 76}
+{"codec": "cp932", "key": "word:s573:pc187", "line": 63, "pc": 187, "script_id": 573, "source": "word", "translation": "我一个人心里发慌，哭了起来。", "unit": 77}
 {"codec": "cp932", "key": "word:s573:pc189", "line": 64, "pc": 189, "script_id": 573, "source": "word", "translation": "就算哭着的时候，男孩回来了", "unit": 78}
 {"codec": "cp932", "key": "word:s573:pc191", "line": 64, "pc": 191, "script_id": 573, "source": "word", "translation": "眼泪也停不下来。", "unit": 79}
 {"codec": "cp932", "key": "word:s573:pc193", "line": 65, "pc": 193, "script_id": 573, "source": "word", "translation": "回来的男孩一脸为难。", "unit": 80}
@@ -88,9 +88,9 @@
 {"codec": "cp932", "key": "word:s573:pc218", "line": 71, "pc": 218, "script_id": 573, "source": "word", "translation": "合欢：“哈……嗯唔……”", "unit": 87}
 {"codec": "cp932", "key": "word:s573:pc224", "line": 72, "pc": 224, "script_id": 573, "source": "word", "translation": "合欢：“唔，唔，唔……！”", "unit": 88}
 {"codec": "cp932", "key": "word:s573:pc226", "line": 73, "pc": 226, "script_id": 573, "source": "word", "translation": "男孩：“好吃吧？喏，还有好多呢。”", "unit": 89}
-{"codec": "cp932", "key": "word:s573:pc232", "line": 74, "pc": 232, "script_id": 573, "source": "word", "translation": "合欢：“好好次、好好次哟……啊姆……唔姆……！”", "unit": 90}
+{"codec": "cp932", "key": "word:s573:pc232", "line": 74, "pc": 232, "script_id": 573, "source": "word", "translation": "合欢：“好好次、好好次哟……啊呜……嗯唔……！”", "unit": 90}
 {"codec": "cp932", "key": "word:s573:pc234", "line": 75, "pc": 234, "script_id": 573, "source": "word", "translation": "惠辅：“哈哈，知道了知道了，", "unit": 91}
-{"codec": "cp932", "key": "word:s573:pc236", "line": 75, "pc": 236, "script_id": 573, "source": "word", "translation": "要么说话要么吃，选一样啦。”", "unit": 92}
+{"codec": "cp932", "key": "word:s573:pc236", "line": 75, "pc": 236, "script_id": 573, "source": "word", "translation": "说话就别舔，舔糖就别说话嘛。”", "unit": 92}
 {"codec": "cp932", "key": "word:s573:pc242", "line": 76, "pc": 242, "script_id": 573, "source": "word", "translation": "合欢：“……谢谢你。”", "unit": 93}
 {"codec": "cp932", "key": "word:s573:pc244", "line": 77, "pc": 244, "script_id": 573, "source": "word", "translation": "男孩：“哦、哦……”", "unit": 94}
 {"codec": "cp932", "key": "word:s573:pc247", "line": 78, "pc": 247, "script_id": 573, "source": "word", "translation": "合欢：“……”", "unit": 95}
@@ -115,7 +115,7 @@
 {"codec": "cp932", "key": "word:s573:pc298", "line": 93, "pc": 298, "script_id": 573, "source": "word", "translation": "他一脸自豪地告诉我。", "unit": 114}
 {"codec": "cp932", "key": "word:s573:pc301", "line": 94, "pc": 301, "script_id": 573, "source": "word", "translation": "惠辅：“你就是这个秘密基地的二号队员。", "unit": 115}
 {"codec": "cp932", "key": "word:s573:pc303", "line": 94, "pc": 303, "script_id": 573, "source": "word", "translation": "身为队长，我绝对会保护你的！”", "unit": 116}
-{"codec": "cp932", "key": "word:s573:pc305", "line": 95, "pc": 305, "script_id": 573, "source": "word", "translation": "好开心。", "unit": 117}
+{"codec": "cp932", "key": "word:s573:pc305", "line": 95, "pc": 305, "script_id": 573, "source": "word", "translation": "我好开心。", "unit": 117}
 {"codec": "cp932", "key": "word:s573:pc307", "line": 95, "pc": 307, "script_id": 573, "source": "word", "translation": "他说要保护我，好开心呀。", "unit": 118}
 {"codec": "cp932", "key": "word:s573:pc309", "line": 96, "pc": 309, "script_id": 573, "source": "word", "translation": "谢谢……", "unit": 119}
 {"codec": "cp932", "key": "word:s573:pc311", "line": 97, "pc": 311, "script_id": 573, "source": "word", "translation": "谢谢你……惠辅君……", "unit": 120}
@@ -125,8 +125,8 @@
 {"codec": "cp932", "key": "word:s573:pc320", "line": 100, "pc": 320, "script_id": 573, "source": "word", "translation": "从早上，到天黑，一直陪在我身边……", "unit": 124}
 {"codec": "cp932", "key": "word:s573:pc323", "line": 101, "pc": 323, "script_id": 573, "source": "word", "translation": "惠辅：“喂——饭，拿来啦——”", "unit": 125}
 {"codec": "cp932", "key": "word:s573:pc325", "line": 102, "pc": 325, "script_id": 573, "source": "word", "translation": "惠辅：“唉，真是没辙了。”", "unit": 126}
-{"codec": "cp932", "key": "word:s573:pc327", "line": 103, "pc": 327, "script_id": 573, "source": "word", "translation": "惠辅：“带饭的事被人发现啦。", "unit": 127}
-{"codec": "cp932", "key": "word:s573:pc329", "line": 103, "pc": 329, "script_id": 573, "source": "word", "translation": "还被人问是不是养了猫呢。”", "unit": 128}
+{"codec": "cp932", "key": "word:s573:pc327", "line": 103, "pc": 327, "script_id": 573, "source": "word", "translation": "惠辅：“我带饭过来的事被发现啦。", "unit": 127}
+{"codec": "cp932", "key": "word:s573:pc329", "line": 103, "pc": 329, "script_id": 573, "source": "word", "translation": "他们还问我是不是养了只猫呢。”", "unit": 128}
 {"codec": "cp932", "key": "word:s573:pc338", "line": 104, "pc": 338, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“猫咪？猫咪是什么呀？”", "unit": 129}
 {"codec": "cp932", "key": "word:s573:pc340", "line": 105, "pc": 340, "script_id": 573, "source": "word", "translation": "惠辅：“你不知道吗？”", "unit": 130}
 {"codec": "cp932", "key": "word:s573:pc346", "line": 106, "pc": 346, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“嗯，不知道。”", "unit": 131}
@@ -153,12 +153,12 @@
 {"codec": "cp932", "key": "word:s573:pc432", "line": 126, "pc": 432, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“温柔……”", "unit": 152}
 {"codec": "cp932", "key": "word:s573:pc434", "line": 127, "pc": 434, "script_id": 573, "source": "word", "translation": "惠辅：“对。像这样……温柔地摸它。”", "unit": 153}
 {"codec": "cp932", "key": "word:s573:pc440", "line": 128, "pc": 440, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“温柔地，温柔地……”", "unit": 154}
-{"codec": "cp932", "key": "word:s573:pc442", "line": 129, "pc": 442, "script_id": 573, "source": "word", "translation": "温柔地抚摸着，猫咪轻轻发出一声小小的“咕哇”，打了个哈欠，闭上了眼睛。", "unit": 155}
+{"codec": "cp932", "key": "word:s573:pc442", "line": 129, "pc": 442, "script_id": 573, "source": "word", "translation": "我轻轻摸着它。小猫小声“咕哇”了一下，打了个哈欠，闭上眼睛。", "unit": 155}
 {"codec": "cp932", "key": "word:s573:pc448", "line": 130, "pc": 448, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“睡着了……”", "unit": 156}
 {"codec": "cp932", "key": "word:s573:pc450", "line": 131, "pc": 450, "script_id": 573, "source": "word", "translation": "惠辅：“它是放心了哦。温柔对待的话，就会安心的，对吧？”", "unit": 157}
 {"codec": "cp932", "key": "word:s573:pc453", "line": 132, "pc": 453, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“温柔对待的话……就会安心……”", "unit": 158}
 {"codec": "cp932", "key": "word:s573:pc459", "line": 133, "pc": 459, "script_id": 573, "source": "word", "translation": "安心。嗯，是啊。惠辅君。", "unit": 159}
-{"codec": "cp932", "key": "word:s573:pc461", "line": 133, "pc": 461, "script_id": 573, "source": "word", "translation": "我被惠辅君温柔对待着，很安心。", "unit": 160}
+{"codec": "cp932", "key": "word:s573:pc461", "line": 133, "pc": 461, "script_id": 573, "source": "word", "translation": "惠辅君对我这么温柔，我就安心了。", "unit": 160}
 {"codec": "cp932", "key": "word:s573:pc463", "line": 134, "pc": 463, "script_id": 573, "source": "word", "translation": "温柔的惠辅君。", "unit": 161}
 {"codec": "cp932", "key": "word:s573:pc465", "line": 135, "pc": 465, "script_id": 573, "source": "word", "translation": "待在惠辅君身边，心里就暖乎乎的。", "unit": 162}
 {"codec": "cp932", "key": "word:s573:pc467", "line": 136, "pc": 467, "script_id": 573, "source": "word", "translation": "暖暖的，好开心。", "unit": 163}
@@ -180,25 +180,25 @@
 {"codec": "cp932", "key": "word:s573:pc518", "line": 149, "pc": 518, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“诶……！”", "unit": 179}
 {"codec": "cp932", "key": "word:s573:pc520", "line": 150, "pc": 520, "script_id": 573, "source": "word", "translation": "惠辅：“不行吗……？”", "unit": 180}
 {"codec": "cp932", "key": "word:s573:pc526", "line": 151, "pc": 526, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“外面……很可怕的……”", "unit": 181}
-{"codec": "cp932", "key": "word:s573:pc532", "line": 152, "pc": 532, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“不行。外面，是不行的。”", "unit": 182}
-{"codec": "cp932", "key": "word:s573:pc535", "line": 153, "pc": 535, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“外面很可怕。说是不能出去的。要是被发现……就会发生可怕的事。”", "unit": 183}
+{"codec": "cp932", "key": "word:s573:pc532", "line": 152, "pc": 532, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“不行。不能出去。”", "unit": 182}
+{"codec": "cp932", "key": "word:s573:pc535", "line": 153, "pc": 535, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“外面很可怕。他们说不能出去的。要是被发现……会发生很可怕的事。”", "unit": 183}
 {"codec": "cp932", "key": "word:s573:pc537", "line": 154, "pc": 537, "script_id": 573, "source": "word", "translation": "惠辅：“……是会被那些追捕合欢的坏人抓回去吗？”", "unit": 184}
 {"codec": "cp932", "key": "word:s573:pc543", "line": 155, "pc": 543, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“嗯……”", "unit": 185}
-{"codec": "cp932", "key": "word:s573:pc545", "line": 156, "pc": 545, "script_id": 573, "source": "word", "translation": "惠辅：“这样啊，那我行动就得小心才行……”", "unit": 186}
-{"codec": "cp932", "key": "word:s573:pc547", "line": 157, "pc": 547, "script_id": 573, "source": "word", "translation": "惠辅君抱着手臂思考。", "unit": 187}
+{"codec": "cp932", "key": "word:s573:pc545", "line": 156, "pc": 545, "script_id": 573, "source": "word", "translation": "惠辅：“这样啊，那咱们可得小心点……”", "unit": 186}
+{"codec": "cp932", "key": "word:s573:pc547", "line": 157, "pc": 547, "script_id": 573, "source": "word", "translation": "惠辅君抱着胳膊想了想。", "unit": 187}
 {"codec": "cp932", "key": "word:s573:pc549", "line": 158, "pc": 549, "script_id": 573, "source": "word", "translation": "惠辅：“对了。”", "unit": 188}
 {"codec": "cp932", "key": "word:s573:pc551", "line": 159, "pc": 551, "script_id": 573, "source": "word", "translation": "惠辅君两眼放光地看着我。", "unit": 189}
-{"codec": "cp932", "key": "word:s573:pc553", "line": 160, "pc": 553, "script_id": 573, "source": "word", "translation": "惠辅：“晚上的话，不就没事了吗？”", "unit": 190}
+{"codec": "cp932", "key": "word:s573:pc553", "line": 160, "pc": 553, "script_id": 573, "source": "word", "translation": "惠辅：“晚上出去不就没事了吗？”", "unit": 190}
 {"codec": "cp932", "key": "word:s573:pc556", "line": 161, "pc": 556, "script_id": 573, "source": "word", "translation": "……", "unit": 191}
 {"codec": "cp932", "key": "word:s573:pc558", "line": 162, "pc": 558, "script_id": 573, "source": "word", "translation": "……", "unit": 192}
 {"codec": "cp932", "key": "word:s573:pc560", "line": 163, "pc": 560, "script_id": 573, "source": "word", "translation": "……", "unit": 193}
 {"codec": "cp932", "key": "word:s573:pc562", "line": 164, "pc": 562, "script_id": 573, "source": "word", "translation": "夜晚，是什么呢？", "unit": 194}
-{"codec": "cp932", "key": "word:s573:pc564", "line": 165, "pc": 564, "script_id": 573, "source": "word", "translation": "在那间白色的房间里，阿姨和叔叔们", "unit": 195}
-{"codec": "cp932", "key": "word:s573:pc566", "line": 165, "pc": 566, "script_id": 573, "source": "word", "translation": "说过再过一阵子，就会教我各种各样的东西……", "unit": 196}
-{"codec": "cp932", "key": "word:s573:pc568", "line": 166, "pc": 568, "script_id": 573, "source": "word", "translation": "可是在那之前，我就先从白色房间里出来了，所以我还什么都不知道。", "unit": 197}
-{"codec": "cp932", "key": "word:s573:pc570", "line": 167, "pc": 570, "script_id": 573, "source": "word", "translation": "糖果，我也不知道。", "unit": 198}
-{"codec": "cp932", "key": "word:s573:pc572", "line": 167, "pc": 572, "script_id": 573, "source": "word", "translation": "小猫，我也不知道。", "unit": 199}
-{"codec": "cp932", "key": "word:s573:pc574", "line": 168, "pc": 574, "script_id": 573, "source": "word", "translation": "外面，我也不知道。", "unit": 200}
+{"codec": "cp932", "key": "word:s573:pc564", "line": 165, "pc": 564, "script_id": 573, "source": "word", "translation": "在那个白色房间里，叔叔阿姨们", "unit": 195}
+{"codec": "cp932", "key": "word:s573:pc566", "line": 165, "pc": 566, "script_id": 573, "source": "word", "translation": "说，再过一阵子就教我好多好多东西……", "unit": 196}
+{"codec": "cp932", "key": "word:s573:pc568", "line": 166, "pc": 568, "script_id": 573, "source": "word", "translation": "可我没等到那时候就从白色房间里出来了，所以我还什么都不知道。", "unit": 197}
+{"codec": "cp932", "key": "word:s573:pc570", "line": 167, "pc": 570, "script_id": 573, "source": "word", "translation": "不知道什么是糖。", "unit": 198}
+{"codec": "cp932", "key": "word:s573:pc572", "line": 167, "pc": 572, "script_id": 573, "source": "word", "translation": "不知道什么是猫。", "unit": 199}
+{"codec": "cp932", "key": "word:s573:pc574", "line": 168, "pc": 574, "script_id": 573, "source": "word", "translation": "也不知道外面是什么样。", "unit": 200}
 {"codec": "cp932", "key": "word:s573:pc576", "line": 169, "pc": 576, "script_id": 573, "source": "word", "translation": "……外面，很可怕。", "unit": 201}
 {"codec": "cp932", "key": "word:s573:pc579", "line": 170, "pc": 579, "script_id": 573, "source": "word", "translation": "可是。", "unit": 202}
 {"codec": "cp932", "key": "word:s573:pc581", "line": 171, "pc": 581, "script_id": 573, "source": "word", "translation": "因为惠辅君说了，会和我在一起……", "unit": 203}
@@ -216,20 +216,20 @@
 {"codec": "cp932", "key": "word:s573:pc630", "line": 182, "pc": 630, "script_id": 573, "source": "word", "translation": "好害怕……非常害怕……", "unit": 215}
 {"codec": "cp932", "key": "word:s573:pc632", "line": 182, "pc": 632, "script_id": 573, "source": "word", "translation": "可是，惠辅君的手很温暖。", "unit": 216}
 {"codec": "cp932", "key": "word:s573:pc634", "line": 183, "pc": 634, "script_id": 573, "source": "word", "translation": "两个人走在夜晚的森林里。", "unit": 217}
-{"codec": "cp932", "key": "word:s573:pc636", "line": 184, "pc": 636, "script_id": 573, "source": "word", "translation": "每当我就要摔倒的时候，", "unit": 218}
-{"codec": "cp932", "key": "word:s573:pc638", "line": 184, "pc": 638, "script_id": 573, "source": "word", "translation": "惠辅君都稳稳地扶住了我。", "unit": 219}
+{"codec": "cp932", "key": "word:s573:pc636", "line": 184, "pc": 636, "script_id": 573, "source": "word", "translation": "有好几次我差点摔倒，", "unit": 218}
+{"codec": "cp932", "key": "word:s573:pc638", "line": 184, "pc": 638, "script_id": 573, "source": "word", "translation": "惠辅君每次都稳稳地扶住了我。", "unit": 219}
 {"codec": "cp932", "key": "word:s573:pc650", "line": 185, "pc": 650, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“哇……！！”", "unit": 220}
 {"codec": "cp932", "key": "word:s573:pc654", "line": 186, "pc": 654, "script_id": 573, "source": "word", "translation": "惠辅：“怎么样，厉害吧？这里谁也找不到，星星也看得特别清楚。”", "unit": 221}
 {"codec": "cp932", "key": "word:s573:pc657", "line": 187, "pc": 657, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“嗯！好厉害！好厉害……！”", "unit": 222}
 {"codec": "cp932", "key": "word:s573:pc660", "line": 188, "pc": 660, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“好……漂亮……”", "unit": 223}
-{"codec": "cp932", "key": "word:s573:pc662", "line": 189, "pc": 662, "script_id": 573, "source": "word", "translation": "惠辅：“夏天的夜空，天河特别漂亮吧。”", "unit": 224}
+{"codec": "cp932", "key": "word:s573:pc662", "line": 189, "pc": 662, "script_id": 573, "source": "word", "translation": "惠辅：“夏天的夜空，天河特别漂亮，是吧？”", "unit": 224}
 {"codec": "cp932", "key": "word:s573:pc665", "line": 190, "pc": 665, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“天……河？”", "unit": 225}
-{"codec": "cp932", "key": "word:s573:pc667", "line": 191, "pc": 667, "script_id": 573, "source": "word", "translation": "惠辅：“你看，天上啊，有一片白白的……星星聚在一起的地方吧？那就是天河。写作天之河。”", "unit": 226}
-{"codec": "cp932", "key": "word:s573:pc670", "line": 192, "pc": 670, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“天河……天河……”", "unit": 227}
-{"codec": "cp932", "key": "word:s573:pc672", "line": 193, "pc": 672, "script_id": 573, "source": "word", "translation": "惠辅：“然后，天河那边的那颗是牛郎星。天河这边、对面发亮的，是织女星。”", "unit": 228}
+{"codec": "cp932", "key": "word:s573:pc667", "line": 191, "pc": 667, "script_id": 573, "source": "word", "translation": "惠辅：“你看，天上有一片白白的……好多星星聚在一起，看见了吗？那就是天河。天上的天，河流的河。”", "unit": 226}
+{"codec": "cp932", "key": "word:s573:pc670", "line": 192, "pc": 670, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“天……河……天河……”", "unit": 227}
+{"codec": "cp932", "key": "word:s573:pc672", "line": 193, "pc": 672, "script_id": 573, "source": "word", "translation": "惠辅：“天河那边的那颗是牛郎星。隔着天河，在这边发亮的那颗是织女星。”", "unit": 228}
 {"codec": "cp932", "key": "word:s573:pc675", "line": 194, "pc": 675, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“牛郎星……织女星……哇啊……好厉害呀……闪闪发亮呢……”", "unit": 229}
 {"codec": "cp932", "key": "word:s573:pc677", "line": 195, "pc": 677, "script_id": 573, "source": "word", "translation": "惠辅：“闪闪发亮啊……”", "unit": 230}
-{"codec": "cp932", "key": "word:s573:pc679", "line": 196, "pc": 679, "script_id": 573, "source": "word", "translation": "惠辅：“一闪一闪☆一闪一闪☆☆”", "unit": 231}
+{"codec": "cp932", "key": "word:s573:pc679", "line": 196, "pc": 679, "script_id": 573, "source": "word", "translation": "惠辅：“一闪一闪☆一闪一闪☆☆！”", "unit": 231}
 {"codec": "cp932", "key": "word:s573:pc682", "line": 197, "pc": 682, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“那是什么呀？”", "unit": 232}
 {"codec": "cp932", "key": "word:s573:pc684", "line": 198, "pc": 684, "script_id": 573, "source": "word", "translation": "惠辅：“那是一首星星的歌，你不知道吗？”", "unit": 233}
 {"codec": "cp932", "key": "word:s573:pc687", "line": 199, "pc": 687, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“不知道……”", "unit": 234}
@@ -239,25 +239,25 @@
 {"codec": "cp932", "key": "word:s573:pc697", "line": 203, "pc": 697, "script_id": 573, "source": "word", "translation": "……", "unit": 238}
 {"codec": "cp932", "key": "word:s573:pc699", "line": 204, "pc": 699, "script_id": 573, "source": "word", "translation": "……", "unit": 239}
 {"codec": "cp932", "key": "word:s573:pc710", "line": 205, "pc": 710, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“一闪一闪，一闪一闪，小星星……”", "unit": 240}
-{"codec": "cp932", "key": "word:s573:pc713", "line": 206, "pc": 713, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“惠辅君什么都懂呢……好厉害呀……”", "unit": 241}
-{"codec": "cp932", "key": "word:s573:pc715", "line": 207, "pc": 715, "script_id": 573, "source": "word", "translation": "惠辅：“这点事就佩服的话，往后让你吃惊的事还多着呢。随便翻翻书、看看电视就明白了。这个世界上啊，我们不知道的东西还多得很。”", "unit": 242}
+{"codec": "cp932", "key": "word:s573:pc713", "line": 206, "pc": 713, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“惠辅君什么都知道呢……好厉害呀……”", "unit": 241}
+{"codec": "cp932", "key": "word:s573:pc715", "line": 207, "pc": 715, "script_id": 573, "source": "word", "translation": "惠辅：“这就觉得厉害啦？那让你吃惊的事可多了。翻翻书、看看电视就知道，这世界上还有好多好多事，连我们都不知道呢。”", "unit": 242}
 {"codec": "cp932", "key": "word:s573:pc718", "line": 208, "pc": 718, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“是这样吗？”", "unit": 243}
 {"codec": "cp932", "key": "word:s573:pc720", "line": 209, "pc": 720, "script_id": 573, "source": "word", "translation": "惠辅：“嗯。所以我长大以后，要环游世界，把各种各样的地方都看个遍——这就是我的梦想。”", "unit": 244}
 {"codec": "cp932", "key": "word:s573:pc722", "line": 210, "pc": 722, "script_id": 573, "source": "word", "translation": "惠辅：“世界上还有更厉害的事，还有好多我们不知道的事。我想看看更广阔的世界。”", "unit": 245}
-{"codec": "cp932", "key": "word:s573:pc724", "line": 211, "pc": 724, "script_id": 573, "source": "word", "translation": "惠辅：“我想用自己的双脚，跑遍那样的世界，直到天涯海角。”", "unit": 246}
-{"codec": "cp932", "key": "word:s573:pc726", "line": 212, "pc": 726, "script_id": 573, "source": "word", "translation": "惠辅：“你知道吗？合欢，在叫做南半球的地球另一侧，能看到不一样的星星哦。”", "unit": 247}
+{"codec": "cp932", "key": "word:s573:pc724", "line": 211, "pc": 724, "script_id": 573, "source": "word", "translation": "惠辅：“我想靠自己的两条腿，跑遍整个世界，哪儿都去看看。”", "unit": 246}
+{"codec": "cp932", "key": "word:s573:pc726", "line": 212, "pc": 726, "script_id": 573, "source": "word", "translation": "惠辅：“合欢，你知道吗？地球另一边叫南半球，在那儿能看见不一样的星星哦。”", "unit": 247}
 {"codec": "cp932", "key": "word:s573:pc728", "line": 213, "pc": 728, "script_id": 573, "source": "word", "translation": "惠辅：“等我长大了，就去看看那些星星。买一台天文望远镜，骑着自行车去。”", "unit": 248}
 {"codec": "cp932", "key": "word:s573:pc730", "line": 214, "pc": 730, "script_id": 573, "source": "word", "translation": "惠辅：“去看那些在这里看不到的星星。”", "unit": 249}
 {"codec": "cp932", "key": "word:s573:pc732", "line": 215, "pc": 732, "script_id": 573, "source": "word", "translation": "惠辅：“不是照片，我想看真正的星星。”", "unit": 250}
 {"codec": "cp932", "key": "word:s573:pc735", "line": 216, "pc": 735, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“我、我也想去！”", "unit": 251}
-{"codec": "cp932", "key": "word:s573:pc737", "line": 217, "pc": 737, "script_id": 573, "source": "word", "translation": "惠辅：“是吗，那一起去吧。”", "unit": 252}
-{"codec": "cp932", "key": "word:s573:pc739", "line": 218, "pc": 739, "script_id": 573, "source": "word", "translation": "惠辅：“这个世界上，有很多我们不知道的地方。那里一定闪闪发亮，装满了开心、快乐的事。”", "unit": 253}
-{"codec": "cp932", "key": "word:s573:pc742", "line": 219, "pc": 742, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“闪闪发亮……好开心……好快乐……”", "unit": 254}
+{"codec": "cp932", "key": "word:s573:pc737", "line": 217, "pc": 737, "script_id": 573, "source": "word", "translation": "惠辅：“这样啊，那就一起去吧。”", "unit": 252}
+{"codec": "cp932", "key": "word:s573:pc739", "line": 218, "pc": 739, "script_id": 573, "source": "word", "translation": "惠辅：“世界上还有好多我们不知道的地方。那里一定闪闪发亮，到处都是让人开心、快乐的事。”", "unit": 253}
+{"codec": "cp932", "key": "word:s573:pc742", "line": 219, "pc": 742, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“闪闪发亮……开心……快乐……”", "unit": 254}
 {"codec": "cp932", "key": "word:s573:pc744", "line": 220, "pc": 744, "script_id": 573, "source": "word", "translation": "惠辅：“一起去吧！”", "unit": 255}
 {"codec": "cp932", "key": "word:s573:pc747", "line": 221, "pc": 747, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“嗯！……嗯！”", "unit": 256}
-{"codec": "cp932", "key": "word:s573:pc750", "line": 222, "pc": 750, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“我们所不知道的世界……”", "unit": 257}
-{"codec": "cp932", "key": "word:s573:pc753", "line": 223, "pc": 753, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“那个世界，就像天上这些小星星一样闪闪发亮呢……真美好呢……惠辅君……”", "unit": 258}
-{"codec": "cp932", "key": "word:s573:pc756", "line": 224, "pc": 756, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“世界原来这么美好呢……惠辅君！”", "unit": 259}
+{"codec": "cp932", "key": "word:s573:pc750", "line": 222, "pc": 750, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“我们不知道的世界……”", "unit": 257}
+{"codec": "cp932", "key": "word:s573:pc753", "line": 223, "pc": 753, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“那个世界，就像天上的星星一样闪闪发亮呢……真美好呀……惠辅君……”", "unit": 258}
+{"codec": "cp932", "key": "word:s573:pc756", "line": 224, "pc": 756, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“世界真美好呢……惠辅君！”", "unit": 259}
 {"codec": "cp932", "key": "word:s573:pc758", "line": 225, "pc": 758, "script_id": 573, "source": "word", "translation": "惠辅：“直接叫我惠辅就好。", "unit": 260}
 {"codec": "cp932", "key": "word:s573:pc760", "line": 225, "pc": 760, "script_id": 573, "source": "word", "translation": "我也是这么叫合欢的嘛。”", "unit": 261}
 {"codec": "cp932", "key": "word:s573:pc763", "line": 226, "pc": 763, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“好、好的……那……”", "unit": 262}
@@ -288,17 +288,17 @@
 {"codec": "cp932", "key": "word:s573:pc838", "line": 248, "pc": 838, "script_id": 573, "source": "word", "translation": "研究员 A：“那是……”", "unit": 287}
 {"codec": "cp932", "key": "word:s573:pc847", "line": 249, "pc": 847, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“住手！！求求你们，求求了……不要杀……不要杀小惠……！”", "unit": 288}
 {"codec": "cp932", "key": "word:s573:pc849", "line": 250, "pc": 849, "script_id": 573, "source": "word", "translation": "研究员 B：“……原来如此。”", "unit": 289}
-{"codec": "cp932", "key": "word:s573:pc851", "line": 251, "pc": 851, "script_id": 573, "source": "word", "translation": "研究员 A：“据预测，如果处理掉那个少年，会对合欢的精神造成严重的负面影响。”", "unit": 290}
+{"codec": "cp932", "key": "word:s573:pc851", "line": 251, "pc": 851, "script_id": 573, "source": "word", "translation": "研究员 A：“要是处理掉那个少年，恐怕会严重影响合欢的精神状态。”", "unit": 290}
 {"codec": "cp932", "key": "word:s573:pc853", "line": 252, "pc": 853, "script_id": 573, "source": "word", "translation": "研究员 B：“在这个节骨眼上那么做……可不妙啊。”", "unit": 291}
-{"codec": "cp932", "key": "word:s573:pc855", "line": 253, "pc": 855, "script_id": 573, "source": "word", "translation": "研究员 B：“没法子。夺走记忆，让他恢复原样。", "unit": 292}
+{"codec": "cp932", "key": "word:s573:pc855", "line": 253, "pc": 855, "script_id": 573, "source": "word", "translation": "研究员 B：“没办法。抹掉他的记忆，让他恢复原样。", "unit": 292}
 {"codec": "cp932", "key": "word:s573:pc857", "line": 253, "pc": 857, "script_id": 573, "source": "word", "translation": "正好是个合适的实验体。”", "unit": 293}
-{"codec": "cp932", "key": "word:s573:pc859", "line": 254, "pc": 859, "script_id": 573, "source": "word", "translation": "研究员 A：“是那个吗？可是，那个还没有做过充分的临床实验……”", "unit": 294}
+{"codec": "cp932", "key": "word:s573:pc859", "line": 254, "pc": 859, "script_id": 573, "source": "word", "translation": "研究员 A：“要用那个？可是，临床试验还没做够……”", "unit": 294}
 {"codec": "cp932", "key": "word:s573:pc861", "line": 255, "pc": 861, "script_id": 573, "source": "word", "translation": "研究员 B：“可以。就算结果把大脑破坏了也不要紧。", "unit": 295}
 {"codec": "cp932", "key": "word:s573:pc863", "line": 255, "pc": 863, "script_id": 573, "source": "word", "translation": "善后交给那帮人去做就行。付那么高的钱，就是为了这个。”", "unit": 296}
 {"codec": "cp932", "key": "word:s573:pc869", "line": 256, "pc": 869, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“记忆……？要夺走小惠的记忆吗？”", "unit": 297}
 {"codec": "cp932", "key": "word:s573:pc871", "line": 257, "pc": 871, "script_id": 573, "source": "word", "translation": "研究员 B：“遇上你，算是他倒霉透顶。", "unit": 298}
 {"codec": "cp932", "key": "word:s573:pc873", "line": 257, "pc": 873, "script_id": 573, "source": "word", "translation": "那个吵吵闹闹的少年，未来只有两种。”", "unit": 299}
-{"codec": "cp932", "key": "word:s573:pc875", "line": 258, "pc": 875, "script_id": 573, "source": "word", "translation": "研究员 B：“要么失去记忆回家里去，要么在这里被杀掉。”", "unit": 300}
+{"codec": "cp932", "key": "word:s573:pc875", "line": 258, "pc": 875, "script_id": 573, "source": "word", "translation": "研究员 B：“要么忘了这一切，回家去，要么就死在这里。”", "unit": 300}
 {"codec": "cp932", "key": "word:s573:pc881", "line": 259, "pc": 881, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“……！”", "unit": 301}
 {"codec": "cp932", "key": "word:s573:pc884", "line": 260, "pc": 884, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“小惠……不要杀……求求了……”", "unit": 302}
 {"codec": "cp932", "key": "word:s573:pc886", "line": 261, "pc": 886, "script_id": 573, "source": "word", "translation": "研究员 B：“就这么定了。”", "unit": 303}
@@ -315,7 +315,7 @@
 {"codec": "cp932", "key": "word:s573:pc921", "line": 271, "pc": 921, "script_id": 573, "source": "word", "translation": "手里握着一个小小的开关。", "unit": 314}
 {"codec": "cp932", "key": "word:s573:pc923", "line": 272, "pc": 923, "script_id": 573, "source": "word", "translation": "只差一点点……", "unit": 315}
 {"codec": "cp932", "key": "word:s573:pc925", "line": 272, "pc": 925, "script_id": 573, "source": "word", "translation": "我就要从小惠的记忆里消失了。", "unit": 316}
-{"codec": "cp932", "key": "word:s573:pc927", "line": 273, "pc": 927, "script_id": 573, "source": "word", "translation": "是我要抹掉的。", "unit": 317}
+{"codec": "cp932", "key": "word:s573:pc927", "line": 273, "pc": 927, "script_id": 573, "source": "word", "translation": "是我亲手把自己抹掉的。", "unit": 317}
 {"codec": "cp932", "key": "word:s573:pc929", "line": 274, "pc": 929, "script_id": 573, "source": "word", "translation": "是我……", "unit": 318}
 {"codec": "cp932", "key": "word:s573:pc933", "line": 275, "pc": 933, "script_id": 573, "source": "word", "translation": "惠辅：“合欢！！”", "unit": 319}
 {"codec": "cp932", "key": "word:s573:pc942", "line": 276, "pc": 942, "script_id": 573, "source": "word", "translation": "合欢／小合欢：“小惠……”", "unit": 320}
@@ -336,8 +336,8 @@
 {"codec": "cp932", "key": "word:s573:pc976", "line": 289, "pc": 976, "script_id": 573, "source": "word", "translation": "与我的相遇，就会变成从未发生过。", "unit": 335}
 {"codec": "cp932", "key": "word:s573:pc978", "line": 290, "pc": 978, "script_id": 573, "source": "word", "translation": "甜甜的糖果……毛茸茸的小猫……", "unit": 336}
 {"codec": "cp932", "key": "word:s573:pc980", "line": 291, "pc": 980, "script_id": 573, "source": "word", "translation": "漂亮的星空……", "unit": 337}
-{"codec": "cp932", "key": "word:s573:pc982", "line": 292, "pc": 982, "script_id": 573, "source": "word", "translation": "全都是小惠给我的、闪闪发亮的", "unit": 338}
-{"codec": "cp932", "key": "word:s573:pc984", "line": 292, "pc": 984, "script_id": 573, "source": "word", "translation": "我的宝物……", "unit": 339}
+{"codec": "cp932", "key": "word:s573:pc982", "line": 292, "pc": 982, "script_id": 573, "source": "word", "translation": "全都是小惠送给我的，闪闪发亮的", "unit": 338}
+{"codec": "cp932", "key": "word:s573:pc984", "line": 292, "pc": 984, "script_id": 573, "source": "word", "translation": "宝贝……", "unit": 339}
 {"codec": "cp932", "key": "word:s573:pc986", "line": 293, "pc": 986, "script_id": 573, "source": "word", "translation": "谢谢你……谢谢你……小惠……", "unit": 340}
 {"codec": "cp932", "key": "word:s573:pc988", "line": 294, "pc": 988, "script_id": 573, "source": "word", "translation": "是你让我认识了这个世界……谢谢你……", "unit": 341}
 {"codec": "cp932", "key": "word:s573:pc990", "line": 295, "pc": 990, "script_id": 573, "source": "word", "translation": "小惠……最喜欢你了……", "unit": 342}
@@ -349,11 +349,11 @@
 {"codec": "cp932", "key": "word:s573:pc1017", "line": 301, "pc": 1017, "script_id": 573, "source": "word", "translation": "……不会忘记。", "unit": 348}
 {"codec": "cp932", "key": "word:s573:pc1020", "line": 302, "pc": 1020, "script_id": 573, "source": "word", "translation": "绝对不会忘记。", "unit": 349}
 {"codec": "cp932", "key": "word:s573:pc1023", "line": 303, "pc": 1023, "script_id": 573, "source": "word", "translation": "和你的约定，我绝对不会忘记。", "unit": 350}
-{"codec": "cp932", "key": "word:s573:pc1026", "line": 304, "pc": 1026, "script_id": 573, "source": "word", "translation": "我从你那里夺走的，你和我的记忆。还有约定。", "unit": 351}
+{"codec": "cp932", "key": "word:s573:pc1026", "line": 304, "pc": 1026, "script_id": 573, "source": "word", "translation": "我要从你那里夺走的，是我们两个人的记忆。还有约定。", "unit": 351}
 {"codec": "cp932", "key": "word:s573:pc1028", "line": 304, "pc": 1028, "script_id": 573, "source": "word", "translation": "绝对不会忘记。", "unit": 352}
 {"codec": "cp932", "key": "word:s573:pc1031", "line": 305, "pc": 1031, "script_id": 573, "source": "word", "translation": "你教给我的事。", "unit": 353}
-{"codec": "cp932", "key": "word:s573:pc1034", "line": 306, "pc": 1034, "script_id": 573, "source": "word", "translation": "——世界很美丽这件事。", "unit": 354}
-{"codec": "cp932", "key": "word:s573:pc1037", "line": 307, "pc": 1037, "script_id": 573, "source": "word", "translation": "没能实现的约定。已经失去的约定。", "unit": 355}
+{"codec": "cp932", "key": "word:s573:pc1034", "line": 306, "pc": 1034, "script_id": 573, "source": "word", "translation": "——你说，世界很美。", "unit": 354}
+{"codec": "cp932", "key": "word:s573:pc1037", "line": 307, "pc": 1037, "script_id": 573, "source": "word", "translation": "没能兑现的约定。弄丢了的约定。", "unit": 355}
 {"codec": "cp932", "key": "word:s573:pc1039", "line": 307, "pc": 1039, "script_id": 573, "source": "word", "translation": "绝对不会忘记。", "unit": 356}
-{"codec": "cp932", "key": "word:s573:pc1042", "line": 308, "pc": 1042, "script_id": 573, "source": "word", "translation": "你……", "unit": 357}
-{"codec": "cp932", "key": "word:s573:pc1045", "line": 309, "pc": 1045, "script_id": 573, "source": "word", "translation": "喜欢——", "unit": 358}
+{"codec": "cp932", "key": "word:s573:pc1042", "line": 308, "pc": 1042, "script_id": 573, "source": "word", "translation": "我……", "unit": 357}
+{"codec": "cp932", "key": "word:s573:pc1045", "line": 309, "pc": 1045, "script_id": 573, "source": "word", "translation": "喜欢你——", "unit": 358}

@@ -9,12 +9,12 @@
 {"codec": "cp932", "key": "word:s512:pc20", "line": 8, "pc": 20, "script_id": 512, "source": "word", "translation": "梨香一边哭一边站起身。要去哪里……我只能用目光追着梨香。", "unit": 8}
 {"codec": "cp932", "key": "word:s512:pc22", "line": 9, "pc": 22, "script_id": 512, "source": "word", "translation": "梨香走向门边。梨香一敲门，门开出一条细缝，门外看守不耐烦的声音传了进来。", "unit": 9}
 {"codec": "cp932", "key": "word:s512:pc24", "line": 10, "pc": 24, "script_id": 512, "source": "word", "translation": "看守 A：“干什么。”", "unit": 10}
-{"codec": "cp932", "key": "word:s512:pc27", "line": 11, "pc": 27, "script_id": 512, "source": "word", "translation": "梨香：“求求你……给我点水吧……梨香想帮学长处理伤口的……”", "unit": 11}
+{"codec": "cp932", "key": "word:s512:pc27", "line": 11, "pc": 27, "script_id": 512, "source": "word", "translation": "梨香：“求求你……给梨香点水吧……梨香想帮学长处理伤口……”", "unit": 11}
 {"codec": "cp932", "key": "word:s512:pc29", "line": 12, "pc": 29, "script_id": 512, "source": "word", "translation": "看守 A：“就那种程度，死不了人啦。”", "unit": 12}
 {"codec": "cp932", "key": "word:s512:pc31", "line": 13, "pc": 31, "script_id": 512, "source": "word", "translation": "门啪地一声关上了。", "unit": 13}
 {"codec": "cp932", "key": "word:s512:pc34", "line": 14, "pc": 34, "script_id": 512, "source": "word", "translation": "梨香：“等等……等等……！求求你，别管梨香……水……梨香不喝也行……呜……学长看起来好难受呀……！”", "unit": 14}
 {"codec": "cp932", "key": "word:s512:pc37", "line": 15, "pc": 37, "script_id": 512, "source": "word", "translation": "梨香：“谁来……求求你……帮帮我们……想给学长……处理伤口……明明想处理的……呜。”", "unit": 15}
-{"codec": "cp932", "key": "word:s512:pc39", "line": 16, "pc": 39, "script_id": 512, "source": "word", "translation": "教室的门再没有任何回应。梨香颓然垂下肩膀，拖着脚步慢慢挪回来。", "unit": 16}
+{"codec": "cp932", "key": "word:s512:pc39", "line": 16, "pc": 39, "script_id": 512, "source": "word", "translation": "门那边再没了动静。梨香沮丧地垮下肩膀，拖着脚步慢慢走了回来。", "unit": 16}
 {"codec": "cp932", "key": "word:s512:pc41", "line": 17, "pc": 41, "script_id": 512, "source": "word", "translation": "梨香无力地瘫坐在我身旁。", "unit": 17}
 {"codec": "cp932", "key": "word:s512:pc50", "line": 18, "pc": 50, "script_id": 512, "source": "word", "translation": "梨香：“呜……呜呜……呜嗝……”", "unit": 18}
 {"codec": "cp932", "key": "word:s512:pc52", "line": 19, "pc": 52, "script_id": 512, "source": "word", "translation": "别哭……梨香……", "unit": 19}
@@ -27,7 +27,7 @@
 {"codec": "cp932", "key": "word:s512:pc72", "line": 26, "pc": 72, "script_id": 512, "source": "word", "translation": "一开口，嘴里的伤、脸上的伤就火辣辣地疼，可我没去管它。", "unit": 26}
 {"codec": "cp932", "key": "word:s512:pc74", "line": 27, "pc": 74, "script_id": 512, "source": "word", "translation": "惠辅：“那个完全动弹不得的梨香居然……哈哈……”", "unit": 27}
 {"codec": "cp932", "key": "word:s512:pc76", "line": 28, "pc": 76, "script_id": 512, "source": "word", "translation": "我回想起来便笑了。想起梨香在电椅的房间里连挪都挪不动、我背着她走的那时候……", "unit": 28}
-{"codec": "cp932", "key": "word:s512:pc78", "line": 29, "pc": 78, "script_id": 512, "source": "word", "translation": "总是一筹莫展，明明盼着谁来搭救，自己却什么也不做、什么也做不了、哪儿也去不了的梨香。", "unit": 29}
+{"codec": "cp932", "key": "word:s512:pc78", "line": 29, "pc": 78, "script_id": 512, "source": "word", "translation": "那个总是束手无策，只盼着有人来救，自己却什么也不做、什么也做不了、哪儿也去不了的梨香。", "unit": 29}
 {"codec": "cp932", "key": "word:s512:pc80", "line": 30, "pc": 80, "script_id": 512, "source": "word", "translation": "惠辅：“真没想到你居然会去拦那帮跟班……说实话，我都有点慌了。”", "unit": 30}
 {"codec": "cp932", "key": "word:s512:pc82", "line": 31, "pc": 82, "script_id": 512, "source": "word", "translation": "惠辅：“那种时候啊，什么都不用做就好。在什么都不用做的时候，没必要拿出那么大的勇气吧……我说啊，梨香。”", "unit": 31}
 {"codec": "cp932", "key": "word:s512:pc88", "line": 32, "pc": 88, "script_id": 512, "source": "word", "translation": "梨香：“因为梨香……讨厌那样嘛！！”", "unit": 32}
@@ -40,10 +40,10 @@
 {"codec": "cp932", "key": "word:s512:pc111", "line": 38, "pc": 111, "script_id": 512, "source": "word", "translation": "梨香：“学长……梨香把腿借给你枕……请睡吧。", "unit": 39}
 {"codec": "cp932", "key": "word:s512:pc113", "line": 38, "pc": 113, "script_id": 512, "source": "word", "translation": "哪怕休息一会儿也好……”", "unit": 40}
 {"codec": "cp932", "key": "word:s512:pc115", "line": 39, "pc": 115, "script_id": 512, "source": "word", "translation": "惠辅：“嗯……谢谢。”", "unit": 41}
-{"codec": "cp932", "key": "word:s512:pc117", "line": 40, "pc": 117, "script_id": 512, "source": "word", "translation": "光是抬起头就费了好大的劲，但梨香的心意让我高兴。我总算没发出呻吟，把头枕上了梨香的腿。", "unit": 42}
+{"codec": "cp932", "key": "word:s512:pc117", "line": 40, "pc": 117, "script_id": 512, "source": "word", "translation": "光抬起头就够费劲了，可梨香这份心意让我很高兴。我忍着没哼出声，总算把头枕到了她腿上。", "unit": 42}
 {"codec": "cp932", "key": "word:s512:pc119", "line": 41, "pc": 119, "script_id": 512, "source": "word", "translation": "惠辅：“那我睡一会儿……”", "unit": 43}
 {"codec": "cp932", "key": "word:s512:pc122", "line": 42, "pc": 122, "script_id": 512, "source": "word", "translation": "梨香：“嗯……”", "unit": 44}
-{"codec": "cp932", "key": "word:s512:pc128", "line": 43, "pc": 128, "script_id": 512, "source": "word", "translation": "梨香的手掌贴上我的额头。对烧得发烫的身体来说，梨香微凉的掌心真是舒服。", "unit": 45}
+{"codec": "cp932", "key": "word:s512:pc128", "line": 43, "pc": 128, "script_id": 512, "source": "word", "translation": "梨香把手贴在我额头上。我正烧得浑身滚烫，她的掌心凉丝丝的，真舒服。", "unit": 45}
 {"codec": "cp932", "key": "word:s512:pc130", "line": 44, "pc": 130, "script_id": 512, "source": "word", "translation": "啊……真舒服啊……", "unit": 46}
 {"codec": "cp932", "key": "word:s512:pc132", "line": 45, "pc": 132, "script_id": 512, "source": "word", "translation": "睡意像波浪一样缓缓涌上来。", "unit": 47}
 {"codec": "cp932", "key": "word:s512:pc136", "line": 46, "pc": 136, "script_id": 512, "source": "word", "translation": "梨香：“学长……”", "unit": 48}
@@ -58,17 +58,17 @@
 {"codec": "cp932", "key": "word:s512:pc160", "line": 55, "pc": 160, "script_id": 512, "source": "word", "translation": "梨香：“……那个啊，学长。”", "unit": 57}
 {"codec": "cp932", "key": "word:s512:pc163", "line": 56, "pc": 163, "script_id": 512, "source": "word", "translation": "梨香：“学长醒来的时候……在那个仓库里，谢谢你说了会对梨香负责……”", "unit": 58}
 {"codec": "cp932", "key": "word:s512:pc166", "line": 57, "pc": 166, "script_id": 512, "source": "word", "translation": "梨香：“那个……梨香呢，就算学长不像梨香喜欢学长那样……喜欢梨香……”", "unit": 59}
-{"codec": "cp932", "key": "word:s512:pc169", "line": 58, "pc": 169, "script_id": 512, "source": "word", "translation": "梨香：“就算在学长心里……梨香不如叶学姐重要……即便如此，梨香还是喜欢学长。”", "unit": 60}
+{"codec": "cp932", "key": "word:s512:pc169", "line": 58, "pc": 169, "script_id": 512, "source": "word", "translation": "梨香：“就算……在学长心里，叶学姐比梨香更重要……梨香还是喜欢学长。”", "unit": 60}
 {"codec": "cp932", "key": "word:s512:pc172", "line": 59, "pc": 172, "script_id": 512, "source": "word", "translation": "梨香：“为什么呢，就这样喜欢上了。”", "unit": 61}
 {"codec": "cp932", "key": "word:s512:pc175", "line": 60, "pc": 175, "script_id": 512, "source": "word", "translation": "梨香：“这样很奇怪吧？明明说了那么讨厌你……这次却说喜欢得不得了……”", "unit": 62}
 {"codec": "cp932", "key": "word:s512:pc178", "line": 61, "pc": 178, "script_id": 512, "source": "word", "translation": "梨香：“……”", "unit": 63}
 {"codec": "cp932", "key": "word:s512:pc181", "line": 62, "pc": 181, "script_id": 512, "source": "word", "translation": "梨香：“学长在这里被合欢学姐的跟班欺负的时候，合欢学姐说过……”", "unit": 64}
-{"codec": "cp932", "key": "word:s512:pc184", "line": 63, "pc": 184, "script_id": 512, "source": "word", "translation": "梨香：“说你们的恋情是吊桥效应……说梨香把不是恋爱的心跳，错当成了恋爱的心跳……”", "unit": 65}
-{"codec": "cp932", "key": "word:s512:pc187", "line": 64, "pc": 187, "script_id": 512, "source": "word", "translation": "梨香：“要是能逃出这个古怪的世界，这份喜欢学长的心情也会消失不见呢……”", "unit": 66}
-{"codec": "cp932", "key": "word:s512:pc190", "line": 65, "pc": 190, "script_id": 512, "source": "word", "translation": "梨香：“……那样的话，梨香就这样留在这个世界也可以呢。”", "unit": 67}
-{"codec": "cp932", "key": "word:s512:pc193", "line": 66, "pc": 193, "script_id": 512, "source": "word", "translation": "梨香：“想一直喜欢学长下去……”", "unit": 68}
+{"codec": "cp932", "key": "word:s512:pc184", "line": 63, "pc": 184, "script_id": 512, "source": "word", "translation": "梨香：“她说你们这叫吊桥效应……梨香明明是因为别的事才心跳得那么快，却以为那就是心动……”", "unit": 65}
+{"codec": "cp932", "key": "word:s512:pc187", "line": 64, "pc": 187, "script_id": 512, "source": "word", "translation": "梨香：“要是逃出了这个怪里怪气的世界，梨香就不会再喜欢学长了吧……”", "unit": 66}
+{"codec": "cp932", "key": "word:s512:pc190", "line": 65, "pc": 190, "script_id": 512, "source": "word", "translation": "梨香：“……那梨香就这么留在这个世界里也好呀。”", "unit": 67}
+{"codec": "cp932", "key": "word:s512:pc193", "line": 66, "pc": 193, "script_id": 512, "source": "word", "translation": "梨香：“梨香想一直喜欢学长……”", "unit": 68}
 {"codec": "cp932", "key": "word:s512:pc196", "line": 67, "pc": 196, "script_id": 512, "source": "word", "translation": "梨香：“……”", "unit": 69}
-{"codec": "cp932", "key": "word:s512:pc198", "line": 68, "pc": 198, "script_id": 512, "source": "word", "translation": "梨香的手指轻轻地……真的非——常轻地……碰上我眼睑旁的伤口……没有疼痛。是很温柔的手指。", "unit": 70}
+{"codec": "cp932", "key": "word:s512:pc198", "line": 68, "pc": 198, "script_id": 512, "source": "word", "translation": "梨香的手指轻轻地……轻得不能再轻地……碰了碰我眼皮旁边的伤口……一点也不疼。她的手指好温柔。", "unit": 70}
 {"codec": "cp932", "key": "word:s512:pc201", "line": 69, "pc": 201, "script_id": 512, "source": "word", "translation": "梨香：“果然还是不要啊……”", "unit": 71}
 {"codec": "cp932", "key": "word:s512:pc204", "line": 70, "pc": 204, "script_id": 512, "source": "word", "translation": "梨香：“想去学长不会受伤的地方。”", "unit": 72}
 {"codec": "cp932", "key": "word:s512:pc210", "line": 71, "pc": 210, "script_id": 512, "source": "word", "translation": "……", "unit": 73}

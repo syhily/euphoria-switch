@@ -1,5 +1,5 @@
 {"codec": "cp932", "key": "word:s307:pc2", "line": 1, "pc": 2, "script_id": 307, "source": "word", "translation": "门关上了。", "unit": 0}
-{"codec": "cp932", "key": "word:s307:pc5", "line": 2, "pc": 5, "script_id": 307, "source": "word", "translation": "一如既往的“声音”响了起来。", "unit": 1}
+{"codec": "cp932", "key": "word:s307:pc5", "line": 2, "pc": 5, "script_id": 307, "source": "word", "translation": "和往常一样，“声音”响了起来。", "unit": 1}
 {"codec": "cp932", "key": "word:s307:pc7", "line": 3, "pc": 7, "script_id": 307, "source": "word", "translation": "我察觉到自己还一直握着白夜同学的手，", "unit": 2}
 {"codec": "cp932", "key": "word:s307:pc9", "line": 3, "pc": 9, "script_id": 307, "source": "word", "translation": "慌忙松开了手。", "unit": 3}
 {"codec": "cp932", "key": "word:s307:pc11", "line": 4, "pc": 11, "script_id": 307, "source": "word", "translation": "惠辅：“抱歉。”", "unit": 4}
@@ -15,13 +15,13 @@
 {"codec": "cp932", "key": "word:s307:pc51", "line": 12, "pc": 51, "script_id": 307, "source": "word", "translation": "箱子出现了。", "unit": 14}
 {"codec": "cp932", "key": "word:s307:pc53", "line": 13, "pc": 53, "script_id": 307, "source": "word", "translation": "箱子究竟是怎么出现的。", "unit": 15}
 {"codec": "cp932", "key": "word:s307:pc55", "line": 14, "pc": 55, "script_id": 307, "source": "word", "translation": "悄无声息，毫无气息，就像变魔术一样凭空出现。", "unit": 16}
-{"codec": "cp932", "key": "word:s307:pc57", "line": 15, "pc": 57, "script_id": 307, "source": "word", "translation": "一个大箱子被放置在眼前。", "unit": 17}
-{"codec": "cp932", "key": "word:s307:pc59", "line": 15, "pc": 59, "script_id": 307, "source": "word", "translation": "这次没有放在中央，而是紧贴着墙壁。", "unit": 18}
+{"codec": "cp932", "key": "word:s307:pc57", "line": 15, "pc": 57, "script_id": 307, "source": "word", "translation": "眼前摆着个大箱子。", "unit": 17}
+{"codec": "cp932", "key": "word:s307:pc59", "line": 15, "pc": 59, "script_id": 307, "source": "word", "translation": "这次箱子没放在正中间，紧挨着墙。", "unit": 18}
 {"codec": "cp932", "key": "word:s307:pc61", "line": 16, "pc": 61, "script_id": 307, "source": "word", "translation": "依然不知道它是怎么被搬进来的。", "unit": 19}
 {"codec": "cp932", "key": "word:s307:pc63", "line": 17, "pc": 63, "script_id": 307, "source": "word", "translation": "我走向箱子。", "unit": 20}
 {"codec": "cp932", "key": "word:s307:pc65", "line": 17, "pc": 65, "script_id": 307, "source": "word", "translation": "我按下了箱子的开合开关。", "unit": 21}
-{"codec": "cp932", "key": "word:s307:pc67", "line": 18, "pc": 67, "script_id": 307, "source": "word", "translation": "哐当。箱子的三面向外侧倒下。", "unit": 22}
-{"codec": "cp932", "key": "word:s307:pc69", "line": 18, "pc": 69, "script_id": 307, "source": "word", "translation": "倒下之后，几乎与地板的瓷砖融为一体。", "unit": 23}
+{"codec": "cp932", "key": "word:s307:pc67", "line": 18, "pc": 67, "script_id": 307, "source": "word", "translation": "哐当一声，箱子的三面向外倒了下去。", "unit": 22}
+{"codec": "cp932", "key": "word:s307:pc69", "line": 18, "pc": 69, "script_id": 307, "source": "word", "translation": "箱板一落地，几乎就和地砖融为一体了。", "unit": 23}
 {"codec": "cp932", "key": "word:s307:pc71", "line": 19, "pc": 71, "script_id": 307, "source": "word", "translation": "箱子里的东西映入眼帘。", "unit": 24}
 {"codec": "cp932", "key": "word:s307:pc73", "line": 19, "pc": 73, "script_id": 307, "source": "word", "translation": "这就是这次的钥匙。", "unit": 25}
 {"codec": "cp932", "key": "word:s307:pc75", "line": 20, "pc": 75, "script_id": 307, "source": "word", "translation": "墙上清晰地映出鲜红的文字。", "unit": 26}

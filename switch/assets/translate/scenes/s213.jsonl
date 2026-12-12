@@ -15,7 +15,7 @@
 {"codec": "cp932", "key": "word:s213:pc50", "line": 14, "pc": 50, "script_id": 213, "source": "word", "translation": "莳羽已经彻底迷上合欢了。", "unit": 14}
 {"codec": "cp932", "key": "word:s213:pc60", "line": 15, "pc": 60, "script_id": 213, "source": "word", "translation": "合成声：“奖励游戏开始。”", "unit": 15}
 {"codec": "cp932", "key": "word:s213:pc63", "line": 16, "pc": 63, "script_id": 213, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 16}
-{"codec": "cp932", "key": "word:s213:pc67", "line": 17, "pc": 67, "script_id": 213, "source": "word", "translation": "门的指示灯转为绿色，", "unit": 17}
+{"codec": "cp932", "key": "word:s213:pc67", "line": 17, "pc": 67, "script_id": 213, "source": "word", "translation": "门上的指示灯变绿，", "unit": 17}
 {"codec": "cp932", "key": "word:s213:pc69", "line": 17, "pc": 69, "script_id": 213, "source": "word", "translation": "奖励游戏用的门开了。", "unit": 18}
 {"codec": "cp932", "key": "word:s213:pc71", "line": 18, "pc": 71, "script_id": 213, "source": "word", "translation": "还剩三次。奖励游戏和 VIP 室，", "unit": 19}
 {"codec": "cp932", "key": "word:s213:pc73", "line": 18, "pc": 73, "script_id": 213, "source": "word", "translation": "然后，是第五回合的解锁作业。", "unit": 20}
@@ -23,7 +23,7 @@
 {"codec": "cp932", "key": "word:s213:pc77", "line": 19, "pc": 77, "script_id": 213, "source": "word", "translation": "还有三次。不对。只剩三次了。就这样。", "unit": 22}
 {"codec": "cp932", "key": "word:s213:pc79", "line": 20, "pc": 79, "script_id": 213, "source": "word", "translation": "至今我从未轻视过合欢，也从没放过水。", "unit": 23}
 {"codec": "cp932", "key": "word:s213:pc81", "line": 21, "pc": 81, "script_id": 213, "source": "word", "translation": "但接下来必须比之前更加认真对待。", "unit": 24}
-{"codec": "cp932", "key": "word:s213:pc83", "line": 22, "pc": 83, "script_id": 213, "source": "word", "translation": "惠辅：“走了。”", "unit": 25}
+{"codec": "cp932", "key": "word:s213:pc83", "line": 22, "pc": 83, "script_id": 213, "source": "word", "translation": "惠辅：“走吧。”", "unit": 25}
 {"codec": "cp932", "key": "word:s213:pc85", "line": 23, "pc": 85, "script_id": 213, "source": "word", "translation": "不摆被动等待的架势。要是怕失败而畏缩，就真的会来不及了。", "unit": 26}
 {"codec": "cp932", "key": "word:s213:pc87", "line": 24, "pc": 87, "script_id": 213, "source": "word", "translation": "我朝奖励游戏用的房间走去。", "unit": 27}
 {"codec": "cp932", "key": "word:s213:pc92", "line": 25, "pc": 92, "script_id": 213, "source": "word", "translation": "门像算准两人进去的时机，关上了。", "unit": 28}

@@ -37,8 +37,8 @@
 {"codec": "cp932", "key": "word:s184:pc96", "line": 33, "pc": 96, "script_id": 184, "source": "word", "translation": "B 与 A。仿佛是以选 B 为前提的选项。", "unit": 36}
 {"codec": "cp932", "key": "word:s184:pc98", "line": 33, "pc": 98, "script_id": 184, "source": "word", "translation": "只能选 B 吗？不，等等。", "unit": 37}
 {"codec": "cp932", "key": "word:s184:pc100", "line": 33, "pc": 100, "script_id": 184, "source": "word", "translation": "还有时间……先冷静……", "unit": 38}
-{"codec": "cp932", "key": "word:s184:pc136", "line": 34, "pc": 136, "script_id": 184, "source": "word", "translation": "看向合欢和凛音", "unit": 39}
-{"codec": "cp932", "key": "word:s184:pc138", "line": 34, "pc": 138, "script_id": 184, "source": "word", "translation": "。", "unit": 40}
+{"codec": "cp932", "key": "word:s184:pc136", "line": 34, "pc": 136, "script_id": 184, "source": "word", "translation": "我看向合欢和", "unit": 39}
+{"codec": "cp932", "key": "word:s184:pc138", "line": 34, "pc": 138, "script_id": 184, "source": "word", "translation": "凛音。", "unit": 40}
 {"codec": "cp932", "key": "word:s184:pc140", "line": 35, "pc": 140, "script_id": 184, "source": "word", "translation": "惠辅：“合欢，", "unit": 41}
 {"codec": "cp932", "key": "word:s184:pc142", "line": 35, "pc": 142, "script_id": 184, "source": "word", "translation": "凛音，哪个都行。”", "unit": 42}
 {"codec": "cp932", "key": "word:s184:pc144", "line": 36, "pc": 144, "script_id": 184, "source": "word", "translation": "就算我不记得，她们俩也有可能记得。", "unit": 43}
@@ -346,7 +346,7 @@
 {"codec": "cp932", "key": "word:s184:pc1623", "line": 294, "pc": 1623, "script_id": 184, "source": "word", "translation": "惠辅：“……就是说，到最后一刻也不能放弃吧。”", "unit": 345}
 {"codec": "cp932", "key": "word:s184:pc1629", "line": 295, "pc": 1629, "script_id": 184, "source": "word", "translation": "叶：“嗯……是啊。”", "unit": 346}
 {"codec": "cp932", "key": "word:s184:pc1631", "line": 296, "pc": 1631, "script_id": 184, "source": "word", "translation": "惠辅：“去下一个房间吧。这是最后一个了。”", "unit": 347}
-{"codec": "cp932", "key": "word:s184:pc1639", "line": 297, "pc": 1639, "script_id": 184, "source": "word", "translation": "叶：“欸……？”", "unit": 348}
+{"codec": "cp932", "key": "word:s184:pc1639", "line": 297, "pc": 1639, "script_id": 184, "source": "word", "translation": "叶：“诶……？”", "unit": 348}
 {"codec": "cp932", "key": "word:s184:pc1641", "line": 298, "pc": 1641, "script_id": 184, "source": "word", "translation": "叶不安地眨了眨眼。", "unit": 349}
 {"codec": "cp932", "key": "word:s184:pc1676", "line": 299, "pc": 1676, "script_id": 184, "source": "word", "translation": "叶：“可是……还有老师和小梨香……”", "unit": 350}
 {"codec": "cp932", "key": "word:s184:pc1678", "line": 300, "pc": 1678, "script_id": 184, "source": "word", "translation": "惠辅：“老师……没能救下。”", "unit": 351}

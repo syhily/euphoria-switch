@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s399:pc1", "line": 1, "pc": 1, "script_id": 399, "source": "word", "translation": "……", "unit": 0}
 {"codec": "cp932", "key": "word:s399:pc3", "line": 2, "pc": 3, "script_id": 399, "source": "word", "translation": "……", "unit": 1}
 {"codec": "cp932", "key": "word:s399:pc5", "line": 3, "pc": 5, "script_id": 399, "source": "word", "translation": "……", "unit": 2}
-{"codec": "cp932", "key": "word:s399:pc10", "line": 4, "pc": 10, "script_id": 399, "source": "word", "translation": "我把钥匙放回箱里。", "unit": 3}
+{"codec": "cp932", "key": "word:s399:pc10", "line": 4, "pc": 10, "script_id": 399, "source": "word", "translation": "我把钥匙放回了箱子。", "unit": 3}
 {"codec": "cp932", "key": "word:s399:pc12", "line": 4, "pc": 12, "script_id": 399, "source": "word", "translation": "解锁条件判定阶段也通过了。", "unit": 4}
 {"codec": "cp932", "key": "word:s399:pc14", "line": 5, "pc": 14, "script_id": 399, "source": "word", "translation": "单间里只有我一个人。", "unit": 5}
 {"codec": "cp932", "key": "word:s399:pc16", "line": 5, "pc": 16, "script_id": 399, "source": "word", "translation": "老师正在淋浴。", "unit": 6}
@@ -41,7 +41,7 @@
 {"codec": "cp932", "key": "word:s399:pc149", "line": 36, "pc": 149, "script_id": 399, "source": "word", "translation": "惠辅：“呃……这个……是……”", "unit": 40}
 {"codec": "cp932", "key": "word:s399:pc151", "line": 37, "pc": 151, "script_id": 399, "source": "word", "translation": "惠辅：“……我会反省的。”", "unit": 41}
 {"codec": "cp932", "key": "word:s399:pc157", "line": 38, "pc": 157, "script_id": 399, "source": "word", "translation": "菜月：“好，很好。”", "unit": 42}
-{"codec": "cp932", "key": "word:s399:pc159", "line": 39, "pc": 159, "script_id": 399, "source": "word", "translation": "老师开心地笑了。", "unit": 43}
+{"codec": "cp932", "key": "word:s399:pc159", "line": 39, "pc": 159, "script_id": 399, "source": "word", "translation": "老师笑了笑。", "unit": 43}
 {"codec": "cp932", "key": "word:s399:pc165", "line": 40, "pc": 165, "script_id": 399, "source": "word", "translation": "菜月：“那么，我们到外面去吧。”", "unit": 44}
 {"codec": "cp932", "key": "word:s399:pc167", "line": 41, "pc": 167, "script_id": 399, "source": "word", "translation": "惠辅：“好。”", "unit": 45}
 {"codec": "cp932", "key": "word:s399:pc173", "line": 42, "pc": 173, "script_id": 399, "source": "word", "translation": "老师先走了出去。我望着她的背影。", "unit": 46}

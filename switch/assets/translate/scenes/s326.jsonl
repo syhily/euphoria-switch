@@ -32,12 +32,12 @@
 {"codec": "cp932", "key": "word:s326:pc139", "line": 29, "pc": 139, "script_id": 326, "source": "word", "translation": "莳羽把视线从我身上移开。想必是对接下来的游戏有太多不安，没法坦率地高兴吧。", "unit": 31}
 {"codec": "cp932", "key": "word:s326:pc146", "line": 30, "pc": 146, "script_id": 326, "source": "word", "translation": "合成声：“已确认参加。”", "unit": 32}
 {"codec": "cp932", "key": "word:s326:pc148", "line": 31, "pc": 148, "script_id": 326, "source": "word", "translation": "当然，不是为了莳羽一个人。可以的话，我倒希望大家都能进去。", "unit": 33}
-{"codec": "cp932", "key": "word:s326:pc150", "line": 32, "pc": 150, "script_id": 326, "source": "word", "translation": "但现在还不说。连通关都还没做到，就算计这些也没用。", "unit": 34}
-{"codec": "cp932", "key": "word:s326:pc152", "line": 33, "pc": 152, "script_id": 326, "source": "word", "translation": "首先，先挑战游戏吧。", "unit": 35}
-{"codec": "cp932", "key": "word:s326:pc154", "line": 34, "pc": 154, "script_id": 326, "source": "word", "translation": "毕竟不知道会被出什么样的难题。", "unit": 36}
+{"codec": "cp932", "key": "word:s326:pc150", "line": 32, "pc": 150, "script_id": 326, "source": "word", "translation": "不过，现在先不说。奖励游戏还没通过，想这些也太早了。", "unit": 34}
+{"codec": "cp932", "key": "word:s326:pc152", "line": 33, "pc": 152, "script_id": 326, "source": "word", "translation": "先去试试吧。", "unit": 35}
+{"codec": "cp932", "key": "word:s326:pc154", "line": 34, "pc": 154, "script_id": 326, "source": "word", "translation": "还不知道会有什么难题等着我们呢。", "unit": 36}
 {"codec": "cp932", "key": "word:s326:pc157", "line": 35, "pc": 157, "script_id": 326, "source": "word", "translation": "合成声：“奖励游戏开始。”", "unit": 37}
 {"codec": "cp932", "key": "word:s326:pc160", "line": 36, "pc": 160, "script_id": 326, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 38}
 {"codec": "cp932", "key": "word:s326:pc163", "line": 37, "pc": 163, "script_id": 326, "source": "word", "translation": "一扇门的指示灯变成绿色。", "unit": 39}
 {"codec": "cp932", "key": "word:s326:pc165", "line": 38, "pc": 165, "script_id": 326, "source": "word", "translation": "奖励游戏用的门打开了。", "unit": 40}
 {"codec": "cp932", "key": "word:s326:pc167", "line": 39, "pc": 167, "script_id": 326, "source": "word", "translation": "我们朝房间走去。", "unit": 41}
-{"codec": "cp932", "key": "word:s326:pc169", "line": 39, "pc": 169, "script_id": 326, "source": "word", "translation": "总之必须先通关游戏。", "unit": 42}
+{"codec": "cp932", "key": "word:s326:pc169", "line": 39, "pc": 169, "script_id": 326, "source": "word", "translation": "总之，得先通过奖励游戏。", "unit": 42}

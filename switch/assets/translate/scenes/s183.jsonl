@@ -21,7 +21,7 @@
 {"codec": "cp932", "key": "word:s183:pc81", "line": 14, "pc": 81, "script_id": 183, "source": "word", "translation": "合成声：“七、六、五……”", "unit": 20}
 {"codec": "cp932", "key": "word:s183:pc83", "line": 15, "pc": 83, "script_id": 183, "source": "word", "translation": "朝着绳子全速冲刺。要在那根绳子松脱之前，", "unit": 21}
 {"codec": "cp932", "key": "word:s183:pc85", "line": 15, "pc": 85, "script_id": 183, "source": "word", "translation": "一把抓住绳子向上拽的话——！！", "unit": 22}
-{"codec": "cp932", "key": "word:s183:pc87", "line": 16, "pc": 87, "script_id": 183, "source": "word", "translation": "惠辅：“唔！”", "unit": 23}
+{"codec": "cp932", "key": "word:s183:pc87", "line": 16, "pc": 87, "script_id": 183, "source": "word", "translation": "惠辅：“——！”", "unit": 23}
 {"codec": "cp932", "key": "word:s183:pc89", "line": 17, "pc": 89, "script_id": 183, "source": "word", "translation": "靠近了才注意到。绳子上密密麻麻缠满带刺铁丝。", "unit": 24}
 {"codec": "cp932", "key": "word:s183:pc91", "line": 18, "pc": 91, "script_id": 183, "source": "word", "translation": "又是这样！！！", "unit": 25}
 {"codec": "cp932", "key": "word:s183:pc93", "line": 19, "pc": 93, "script_id": 183, "source": "word", "translation": "至今为止一直如此，这次也一样，这陷阱恶意十足，哪里还称得上“救出游戏”。", "unit": 26}
@@ -63,8 +63,8 @@
 {"codec": "cp932", "key": "word:s183:pc238", "line": 47, "pc": 238, "script_id": 183, "source": "word", "translation": "我对合欢的火气怎么样都无所谓。", "unit": 62}
 {"codec": "cp932", "key": "word:s183:pc240", "line": 47, "pc": 240, "script_id": 183, "source": "word", "translation": "一切都等", "unit": 63}
 {"codec": "cp932", "key": "word:s183:pc242", "line": 47, "pc": 242, "script_id": 183, "source": "word", "translation": "救出之后再说。", "unit": 64}
-{"codec": "cp932", "key": "word:s183:pc244", "line": 48, "pc": 244, "script_id": 183, "source": "word", "translation": "现在，只准专心救出凛音", "unit": 65}
-{"codec": "cp932", "key": "word:s183:pc246", "line": 48, "pc": 246, "script_id": 183, "source": "word", "translation": "，其他一概不准想……！", "unit": 66}
+{"codec": "cp932", "key": "word:s183:pc244", "line": 48, "pc": 244, "script_id": 183, "source": "word", "translation": "现在，", "unit": 65}
+{"codec": "cp932", "key": "word:s183:pc246", "line": 48, "pc": 246, "script_id": 183, "source": "word", "translation": "只管集中精神救凛音……！", "unit": 66}
 {"codec": "cp932", "key": "word:s183:pc256", "line": 49, "pc": 256, "script_id": 183, "source": "word", "translation": "开什么玩笑……！！", "unit": 67}
 {"codec": "cp932", "key": "word:s183:pc258", "line": 50, "pc": 258, "script_id": 183, "source": "word", "translation": "与其求这种女人帮忙，就算这双手被撕成碎片，我也绝对要靠自己的力量把凛音", "unit": 68}
 {"codec": "cp932", "key": "word:s183:pc260", "line": 50, "pc": 260, "script_id": 183, "source": "word", "translation": "救出来……！！", "unit": 69}
@@ -80,8 +80,8 @@
 {"codec": "cp932", "key": "word:s183:pc287", "line": 60, "pc": 287, "script_id": 183, "source": "word", "translation": "站在我身旁的合欢，声音一如既往地从容清冷。", "unit": 79}
 {"codec": "cp932", "key": "word:s183:pc289", "line": 60, "pc": 289, "script_id": 183, "source": "word", "translation": "但现在连生气的余力都没有。", "unit": 80}
 {"codec": "cp932", "key": "word:s183:pc291", "line": 61, "pc": 291, "script_id": 183, "source": "word", "translation": "惠辅：“求你了。”", "unit": 81}
-{"codec": "cp932", "key": "word:s183:pc293", "line": 62, "pc": 293, "script_id": 183, "source": "word", "translation": "现在，只准一门心思救出凛音", "unit": 82}
-{"codec": "cp932", "key": "word:s183:pc295", "line": 62, "pc": 295, "script_id": 183, "source": "word", "translation": "，其他什么都不要想。", "unit": 83}
+{"codec": "cp932", "key": "word:s183:pc293", "line": 62, "pc": 293, "script_id": 183, "source": "word", "translation": "现在，", "unit": 82}
+{"codec": "cp932", "key": "word:s183:pc295", "line": 62, "pc": 295, "script_id": 183, "source": "word", "translation": "脑子里只能想着怎么救凛音。", "unit": 83}
 {"codec": "cp932", "key": "word:s183:pc297", "line": 63, "pc": 297, "script_id": 183, "source": "word", "translation": "惠辅：“……我身上……多出来的带刺铁丝……”", "unit": 84}
 {"codec": "cp932", "key": "word:s183:pc303", "line": 64, "pc": 303, "script_id": 183, "source": "word", "translation": "合欢：“不用再说下去了。”", "unit": 85}
 {"codec": "cp932", "key": "word:s183:pc305", "line": 65, "pc": 305, "script_id": 183, "source": "word", "translation": "合欢从胸前解下领结。", "unit": 86}
@@ -103,7 +103,7 @@
 {"codec": "cp932", "key": "word:s183:pc357", "line": 77, "pc": 357, "script_id": 183, "source": "word", "translation": "合欢：“数‘一、二、三’就可以了吧？”", "unit": 102}
 {"codec": "cp932", "key": "word:s183:pc359", "line": 78, "pc": 359, "script_id": 183, "source": "word", "translation": "惠辅：“嗯。”", "unit": 103}
 {"codec": "cp932", "key": "word:s183:pc362", "line": 79, "pc": 362, "script_id": 183, "source": "word", "translation": "合欢：“一、二……三！”", "unit": 104}
-{"codec": "cp932", "key": "word:s183:pc364", "line": 80, "pc": 364, "script_id": 183, "source": "word", "translation": "惠辅：“咕呜呜呜哦哦哦哦哦哦哦哦哦哦哦哦哦哦哦哦哦哦！”", "unit": 105}
+{"codec": "cp932", "key": "word:s183:pc364", "line": 80, "pc": 364, "script_id": 183, "source": "word", "translation": "惠辅：“咕呜呜呜哦哦哦哦哦哦哦哦哦哦哦哦哦哦！！”", "unit": 105}
 {"codec": "cp932", "key": "word:s183:pc367", "line": 81, "pc": 367, "script_id": 183, "source": "word", "translation": "合欢：“嗯呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜！”", "unit": 106}
 {"codec": "cp932", "key": "word:s183:pc369", "line": 82, "pc": 369, "script_id": 183, "source": "word", "translation": "两人同时攥紧带刺铁丝，", "unit": 107}
 {"codec": "cp932", "key": "word:s183:pc371", "line": 82, "pc": 371, "script_id": 183, "source": "word", "translation": "将剩余的体力全部倾泻出来。", "unit": 108}
@@ -241,7 +241,7 @@
 {"codec": "cp932", "key": "word:s183:pc829", "line": 176, "pc": 829, "script_id": 183, "source": "word", "translation": "惠辅：“呃……！哈啊……哈啊……哈啊……！！！”", "unit": 240}
 {"codec": "cp932", "key": "word:s183:pc831", "line": 177, "pc": 831, "script_id": 183, "source": "word", "translation": "一口气拉起来……已经没有别的办法了……不容失败……上吧……上吧……", "unit": 241}
 {"codec": "cp932", "key": "word:s183:pc833", "line": 178, "pc": 833, "script_id": 183, "source": "word", "translation": "在剧痛如火花般四溅的脑壳里默念倒计时……三、二、一……！！", "unit": 242}
-{"codec": "cp932", "key": "word:s183:pc835", "line": 179, "pc": 835, "script_id": 183, "source": "word", "translation": "惠辅：“咕呜呜呜呜哦哦哦哦哦哦哦哦哦哦哦哦哦哦！！”", "unit": 243}
+{"codec": "cp932", "key": "word:s183:pc835", "line": 179, "pc": 835, "script_id": 183, "source": "word", "translation": "惠辅：“咕呜呜呜哦哦哦哦哦哦哦哦哦哦哦哦哦哦！！”", "unit": 243}
 {"codec": "cp932", "key": "word:s183:pc837", "line": 180, "pc": 837, "script_id": 183, "source": "word", "translation": "攥紧带刺铁丝，", "unit": 244}
 {"codec": "cp932", "key": "word:s183:pc839", "line": 180, "pc": 839, "script_id": 183, "source": "word", "translation": "将剩余的体力全部倾泻出来。", "unit": 245}
 {"codec": "cp932", "key": "word:s183:pc841", "line": 181, "pc": 841, "script_id": 183, "source": "word", "translation": "倾尽全身力气，一口气把绳子拉起！", "unit": 246}

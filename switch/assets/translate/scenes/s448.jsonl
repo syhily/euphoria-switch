@@ -82,7 +82,7 @@
 {"codec": "cp932", "key": "word:s448:pc260", "line": 60, "pc": 260, "script_id": 448, "source": "word", "translation": "再这样下去，叶会被压垮的。", "unit": 81}
 {"codec": "cp932", "key": "word:s448:pc263", "line": 61, "pc": 263, "script_id": 448, "source": "word", "translation": "叶：“那个呀……小惠。", "unit": 82}
 {"codec": "cp932", "key": "word:s448:pc265", "line": 61, "pc": 265, "script_id": 448, "source": "word", "translation": "我从其他孩子那里听说过……”", "unit": 83}
-{"codec": "cp932", "key": "word:s448:pc267", "line": 62, "pc": 267, "script_id": 448, "source": "word", "translation": "惠辅：“怎么了？”", "unit": 84}
+{"codec": "cp932", "key": "word:s448:pc267", "line": 62, "pc": 267, "script_id": 448, "source": "word", "translation": "惠辅：“听说什么了？”", "unit": 84}
 {"codec": "cp932", "key": "word:s448:pc273", "line": 63, "pc": 273, "script_id": 448, "source": "word", "translation": "叶怯生生地开始讲的，", "unit": 85}
 {"codec": "cp932", "key": "word:s448:pc275", "line": 63, "pc": 275, "script_id": 448, "source": "word", "translation": "是学园外面的事。", "unit": 86}
 {"codec": "cp932", "key": "word:s448:pc277", "line": 64, "pc": 277, "script_id": 448, "source": "word", "translation": "学园外面，由于突然爆发的战争或恐怖袭击，", "unit": 87}
@@ -111,7 +111,7 @@
 {"codec": "cp932", "key": "word:s448:pc337", "line": 81, "pc": 337, "script_id": 448, "source": "word", "translation": "当然，是带上你一起。”", "unit": 110}
 {"codec": "cp932", "key": "word:s448:pc340", "line": 82, "pc": 340, "script_id": 448, "source": "word", "translation": "叶：“小惠……”", "unit": 111}
 {"codec": "cp932", "key": "word:s448:pc346", "line": 83, "pc": 346, "script_id": 448, "source": "word", "translation": "叶：“想求你一件事。”", "unit": 112}
-{"codec": "cp932", "key": "word:s448:pc348", "line": 84, "pc": 348, "script_id": 448, "source": "word", "translation": "惠辅：“怎么了？”", "unit": 113}
+{"codec": "cp932", "key": "word:s448:pc348", "line": 84, "pc": 348, "script_id": 448, "source": "word", "translation": "惠辅：“什么事？”", "unit": 113}
 {"codec": "cp932", "key": "word:s448:pc354", "line": 85, "pc": 354, "script_id": 448, "source": "word", "translation": "叶：“不用管我……就算只有小惠一个，也快逃吧。”", "unit": 114}
 {"codec": "cp932", "key": "word:s448:pc356", "line": 86, "pc": 356, "script_id": 448, "source": "word", "translation": "惠辅：“胡说！！”", "unit": 115}
 {"codec": "cp932", "key": "word:s448:pc358", "line": 87, "pc": 358, "script_id": 448, "source": "word", "translation": "惠辅：“我怎么能丢下你走！”", "unit": 116}
@@ -119,7 +119,7 @@
 {"codec": "cp932", "key": "word:s448:pc363", "line": 89, "pc": 363, "script_id": 448, "source": "word", "translation": "惠辅：“为什么！”", "unit": 118}
 {"codec": "cp932", "key": "word:s448:pc369", "line": 90, "pc": 369, "script_id": 448, "source": "word", "translation": "叶：“要是我逃了，那个牢笼里的……", "unit": 119}
 {"codec": "cp932", "key": "word:s448:pc371", "line": 90, "pc": 371, "script_id": 448, "source": "word", "translation": "大家……会被杀掉的……！”", "unit": 120}
-{"codec": "cp932", "key": "word:s448:pc373", "line": 91, "pc": 373, "script_id": 448, "source": "word", "translation": "惠辅：“呃！！！”", "unit": 121}
+{"codec": "cp932", "key": "word:s448:pc373", "line": 91, "pc": 373, "script_id": 448, "source": "word", "translation": "惠辅：“……！！！”", "unit": 121}
 {"codec": "cp932", "key": "word:s448:pc375", "line": 92, "pc": 375, "script_id": 448, "source": "word", "translation": "是合欢吗……！！！", "unit": 122}
 {"codec": "cp932", "key": "word:s448:pc377", "line": 93, "pc": 377, "script_id": 448, "source": "word", "translation": "这威胁精准地戳中了叶的软肋，我浑身发冷。", "unit": 123}
 {"codec": "cp932", "key": "word:s448:pc379", "line": 94, "pc": 379, "script_id": 448, "source": "word", "translation": "可恶……叶已经不会动摇了。", "unit": 124}

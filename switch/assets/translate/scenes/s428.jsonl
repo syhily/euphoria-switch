@@ -42,12 +42,12 @@
 {"codec": "cp932", "key": "word:s428:pc97", "line": 30, "pc": 97, "script_id": 428, "source": "word", "translation": "……", "unit": 41}
 {"codec": "cp932", "key": "word:s428:pc99", "line": 31, "pc": 99, "script_id": 428, "source": "word", "translation": "……", "unit": 42}
 {"codec": "cp932", "key": "word:s428:pc101", "line": 32, "pc": 101, "script_id": 428, "source": "word", "translation": "……", "unit": 43}
-{"codec": "cp932", "key": "word:s428:pc105", "line": 33, "pc": 105, "script_id": 428, "source": "word", "translation": "集会场挤满了人，水泄不通。", "unit": 44}
+{"codec": "cp932", "key": "word:s428:pc105", "line": 33, "pc": 105, "script_id": 428, "source": "word", "translation": "集会场里挤满了人。", "unit": 44}
 {"codec": "cp932", "key": "word:s428:pc107", "line": 33, "pc": 107, "script_id": 428, "source": "word", "translation": "几乎清一色是穿校服的。", "unit": 45}
 {"codec": "cp932", "key": "word:s428:pc109", "line": 34, "pc": 109, "script_id": 428, "source": "word", "translation": "集会场笼罩在开战之前那股异样的热气之中。", "unit": 46}
 {"codec": "cp932", "key": "word:s428:pc111", "line": 34, "pc": 111, "script_id": 428, "source": "word", "translation": "然而，很安静。", "unit": 47}
 {"codec": "cp932", "key": "word:s428:pc113", "line": 35, "pc": 113, "script_id": 428, "source": "word", "translation": "谁都不说话。", "unit": 48}
-{"codec": "cp932", "key": "word:s428:pc115", "line": 35, "pc": 115, "script_id": 428, "source": "word", "translation": "唯有挤作一团的人们的呼吸声，弥漫在集会场里。", "unit": 49}
+{"codec": "cp932", "key": "word:s428:pc115", "line": 35, "pc": 115, "script_id": 428, "source": "word", "translation": "集会场里，只听得见挤成一团的人们的呼吸声。", "unit": 49}
 {"codec": "cp932", "key": "word:s428:pc117", "line": 36, "pc": 117, "script_id": 428, "source": "word", "translation": "惠辅：“……”", "unit": 50}
 {"codec": "cp932", "key": "word:s428:pc120", "line": 37, "pc": 120, "script_id": 428, "source": "word", "translation": "凛音：“你来了。”", "unit": 51}
 {"codec": "cp932", "key": "word:s428:pc122", "line": 38, "pc": 122, "script_id": 428, "source": "word", "translation": "站在入口处的我，听见背后传来了声音。", "unit": 52}
@@ -172,7 +172,7 @@
 {"codec": "cp932", "key": "word:s428:pc491", "line": 123, "pc": 491, "script_id": 428, "source": "word", "translation": "对那个地下游戏，", "unit": 171}
 {"codec": "cp932", "key": "word:s428:pc493", "line": 123, "pc": 493, "script_id": 428, "source": "word", "translation": "她是不是其实已经想到了什么？", "unit": 172}
 {"codec": "cp932", "key": "word:s428:pc495", "line": 124, "pc": 495, "script_id": 428, "source": "word", "translation": "惠辅：“", "unit": 173}
-{"codec": "cp932", "key": "word:s428:pc497", "line": 124, "pc": 497, "script_id": 428, "source": "word", "translation": "！”", "unit": 174}
+{"codec": "cp932", "key": "word:s428:pc497", "line": 124, "pc": 497, "script_id": 428, "source": "word", "translation": "凛音！”", "unit": 174}
 {"codec": "cp932", "key": "word:s428:pc499", "line": 125, "pc": 499, "script_id": 428, "source": "word", "translation": "拨开开始前进的沉默人群，呼唤", "unit": 175}
 {"codec": "cp932", "key": "word:s428:pc501", "line": 125, "pc": 501, "script_id": 428, "source": "word", "translation": "她的名字。", "unit": 176}
 {"codec": "cp932", "key": "word:s428:pc503", "line": 126, "pc": 503, "script_id": 428, "source": "word", "translation": "然而，", "unit": 177}

@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s216:pc3", "line": 1, "pc": 3, "script_id": 216, "source": "word", "translation": "回到主房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s216:pc17", "line": 2, "pc": 17, "script_id": 216, "source": "word", "translation": "梨香：“合欢学姐——！”", "unit": 1}
 {"codec": "cp932", "key": "word:s216:pc23", "line": 3, "pc": 23, "script_id": 216, "source": "word", "translation": "梨香：“VIP 室打开了哟！”", "unit": 2}
-{"codec": "cp932", "key": "word:s216:pc25", "line": 4, "pc": 25, "script_id": 216, "source": "word", "translation": "满脸笑容的莳羽像只小狗似的飞扑过来。", "unit": 3}
+{"codec": "cp932", "key": "word:s216:pc25", "line": 4, "pc": 25, "script_id": 216, "source": "word", "translation": "莳羽满脸笑容，像只小狗似的扑了过来。", "unit": 3}
 {"codec": "cp932", "key": "word:s216:pc31", "line": 5, "pc": 31, "script_id": 216, "source": "word", "translation": "合欢：“是吗？也有好多美味佳肴吗？”", "unit": 4}
 {"codec": "cp932", "key": "word:s216:pc33", "line": 6, "pc": 33, "script_id": 216, "source": "word", "translation": "像贵妇人抚摸着跑过来的小狗那样", "unit": 5}
 {"codec": "cp932", "key": "word:s216:pc35", "line": 6, "pc": 35, "script_id": 216, "source": "word", "translation": "合欢雍容大方地应付着。", "unit": 6}
@@ -58,7 +58,7 @@
 {"codec": "cp932", "key": "word:s216:pc303", "line": 55, "pc": 303, "script_id": 216, "source": "word", "translation": "叶：“嗯，我希望你这么做。”", "unit": 57}
 {"codec": "cp932", "key": "word:s216:pc317", "line": 56, "pc": 317, "script_id": 216, "source": "word", "translation": "凛音：“权利属于你。”", "unit": 58}
 {"codec": "cp932", "key": "word:s216:pc331", "line": 57, "pc": 331, "script_id": 216, "source": "word", "translation": "菜月：“加上上次的事，确实由高远君来用比较妥当。真中同学也……很累了吧。”", "unit": 59}
-{"codec": "cp932", "key": "word:s216:pc345", "line": 58, "pc": 345, "script_id": 216, "source": "word", "translation": "梨香：“诶。”", "unit": 60}
+{"codec": "cp932", "key": "word:s216:pc345", "line": 58, "pc": 345, "script_id": 216, "source": "word", "translation": "梨香：“诶？”", "unit": 60}
 {"codec": "cp932", "key": "word:s216:pc347", "line": 59, "pc": 347, "script_id": 216, "source": "word", "translation": "在大家接连表示同意之中，", "unit": 61}
 {"codec": "cp932", "key": "word:s216:pc349", "line": 59, "pc": 349, "script_id": 216, "source": "word", "translation": "唯有莳羽一人发出了不满的声音。", "unit": 62}
 {"codec": "cp932", "key": "word:s216:pc355", "line": 60, "pc": 355, "script_id": 216, "source": "word", "translation": "梨香：“那、那个，上次可是让给梨香了的吧？学长……梨香，已经累得不得了了……”", "unit": 63}

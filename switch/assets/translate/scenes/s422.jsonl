@@ -49,5 +49,5 @@
 {"codec": "cp932", "key": "word:s422:pc105", "line": 43, "pc": 105, "script_id": 422, "source": "word", "translation": "脑子里，想说的话抢先一步炸开了。", "unit": 48}
 {"codec": "cp932", "key": "word:s422:pc107", "line": 44, "pc": 107, "script_id": 422, "source": "word", "translation": "总算见到人了。我一直在找，看有没有人在。", "unit": 49}
 {"codec": "cp932", "key": "word:s422:pc109", "line": 45, "pc": 109, "script_id": 422, "source": "word", "translation": "校舍的样子我看到了。你们或许也不好受，可我们也很惨。真的很惨。", "unit": 50}
-{"codec": "cp932", "key": "word:s422:pc112", "line": 46, "pc": 112, "script_id": 422, "source": "word", "translation": "惠辅：“喂——……！！！”", "unit": 51}
-{"codec": "cp932", "key": "word:s422:pc114", "line": 47, "pc": 114, "script_id": 422, "source": "word", "translation": "喂——救救我！就在我正要这样喊出声的瞬间，被火焰照亮的光景让我的舌头僵住了。", "unit": 52}
+{"codec": "cp932", "key": "word:s422:pc112", "line": 46, "pc": 112, "script_id": 422, "source": "word", "translation": "惠辅：“喂……——！！！”", "unit": 51}
+{"codec": "cp932", "key": "word:s422:pc114", "line": 47, "pc": 114, "script_id": 422, "source": "word", "translation": "喂——救命啊！我正要喊，火光下的景象却让我一个字也喊不出来。", "unit": 52}

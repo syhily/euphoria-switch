@@ -1,8 +1,8 @@
 {"codec": "cp932", "key": "word:s277:pc3", "line": 1, "pc": 3, "script_id": 277, "source": "word", "translation": "确认入室的“声音”在单间里回响。", "unit": 0}
-{"codec": "cp932", "key": "word:s277:pc5", "line": 2, "pc": 5, "script_id": 277, "source": "word", "translation": "很快就明白是和之前相同的内容。", "unit": 1}
-{"codec": "cp932", "key": "word:s277:pc7", "line": 3, "pc": 7, "script_id": 277, "source": "word", "translation": "我静静等待“声音”讲完说明。", "unit": 2}
+{"codec": "cp932", "key": "word:s277:pc5", "line": 2, "pc": 5, "script_id": 277, "source": "word", "translation": "我一听就知道，内容跟上次一样。", "unit": 1}
+{"codec": "cp932", "key": "word:s277:pc7", "line": 3, "pc": 7, "script_id": 277, "source": "word", "translation": "我静静地等着“声音”把话说完。", "unit": 2}
 {"codec": "cp932", "key": "word:s277:pc16", "line": 4, "pc": 16, "script_id": 277, "source": "word", "translation": "照明熄灭了。", "unit": 3}
-{"codec": "cp932", "key": "word:s277:pc18", "line": 4, "pc": 18, "script_id": 277, "source": "word", "translation": "在完全的黑暗中，我察觉到自己微微紧张起来的身体。", "unit": 4}
+{"codec": "cp932", "key": "word:s277:pc18", "line": 4, "pc": 18, "script_id": 277, "source": "word", "translation": "眼前一片漆黑，我感到身子微微绷紧了。", "unit": 4}
 {"codec": "cp932", "key": "word:s277:pc21", "line": 5, "pc": 21, "script_id": 277, "source": "word", "translation": "灯亮了。", "unit": 5}
 {"codec": "cp932", "key": "word:s277:pc24", "line": 6, "pc": 24, "script_id": 277, "source": "word", "translation": "房间中央附近，放着一个小箱子。", "unit": 6}
 {"codec": "cp932", "key": "word:s277:pc26", "line": 7, "pc": 26, "script_id": 277, "source": "word", "translation": "依然不知道它是怎么被搬进来的。", "unit": 7}
@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s277:pc34", "line": 10, "pc": 34, "script_id": 277, "source": "word", "translation": "箱子里的东西映入眼帘。", "unit": 11}
 {"codec": "cp932", "key": "word:s277:pc36", "line": 10, "pc": 36, "script_id": 277, "source": "word", "translation": "这就是这次的钥匙。", "unit": 12}
 {"codec": "cp932", "key": "word:s277:pc38", "line": 11, "pc": 38, "script_id": 277, "source": "word", "translation": "箱子打开的同时，", "unit": 13}
-{"codec": "cp932", "key": "word:s277:pc40", "line": 11, "pc": 40, "script_id": 277, "source": "word", "translation": "解锁条件清晰地映照在墙上。", "unit": 14}
+{"codec": "cp932", "key": "word:s277:pc40", "line": 11, "pc": 40, "script_id": 277, "source": "word", "translation": "墙上清清楚楚地映出了解锁条件。", "unit": 14}
 {"codec": "cp932", "key": "word:s277:pc42", "line": 12, "pc": 42, "script_id": 277, "source": "word", "translation": "红色的文字映入眼中，格外刺眼。", "unit": 15}
 {"codec": "cp932", "key": "word:s277:pc50", "line": 13, "pc": 50, "script_id": 277, "source": "word", "translation": "我和白夜同学面面相觑。或许是因为上次的内容太出格，总觉得这次相形逊色……不，该说是让人泄气。", "unit": 16}
 {"codec": "cp932", "key": "word:s277:pc52", "line": 14, "pc": 52, "script_id": 277, "source": "word", "translation": "这种程度就可以了吗？", "unit": 17}

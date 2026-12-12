@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s187:pc63", "line": 4, "pc": 63, "script_id": 187, "source": "word", "translation": "起初什么都看不见，不过渐渐能分辨出来了。", "unit": 4}
 {"codec": "cp932", "key": "word:s187:pc65", "line": 5, "pc": 65, "script_id": 187, "source": "word", "translation": "看来是一条混凝土隧道。", "unit": 5}
 {"codec": "cp932", "key": "word:s187:pc67", "line": 6, "pc": 67, "script_id": 187, "source": "word", "translation": "和之前的景象明显不同。", "unit": 6}
-{"codec": "cp932", "key": "word:s187:pc69", "line": 6, "pc": 69, "script_id": 187, "source": "word", "translation": "可是，这点光亮……到底是从哪儿来的？", "unit": 7}
+{"codec": "cp932", "key": "word:s187:pc69", "line": 6, "pc": 69, "script_id": 187, "source": "word", "translation": "可是，这光……到底是从哪儿来的？", "unit": 7}
 {"codec": "cp932", "key": "word:s187:pc71", "line": 7, "pc": 71, "script_id": 187, "source": "word", "translation": "惠辅：“！！”", "unit": 8}
 {"codec": "cp932", "key": "word:s187:pc73", "line": 8, "pc": 73, "script_id": 187, "source": "word", "translation": "深处——是从深处来的！！！远处隐约可见的应急灯，只有那点光勉强照亮了视野——", "unit": 9}
 {"codec": "cp932", "key": "word:s187:pc75", "line": 9, "pc": 75, "script_id": 187, "source": "word", "translation": "看清那东西的瞬间，我的视线被死死钉住了。", "unit": 10}
@@ -44,7 +44,7 @@
 {"codec": "cp932", "key": "word:s187:pc279", "line": 38, "pc": 279, "script_id": 187, "source": "word", "translation": "惠辅：“哈啊！哈啊！！哈……哈……哈啊！！”", "unit": 43}
 {"codec": "cp932", "key": "word:s187:pc281", "line": 39, "pc": 281, "script_id": 187, "source": "word", "translation": "到了！！！到了！！！", "unit": 44}
 {"codec": "cp932", "key": "word:s187:pc284", "line": 40, "pc": 284, "script_id": 187, "source": "word", "translation": "叶：“哈啊、哈、嗯……哈啊……哈啊……！！！”", "unit": 45}
-{"codec": "cp932", "key": "word:s187:pc286", "line": 41, "pc": 286, "script_id": 187, "source": "word", "translation": "那扇门像核掩体或金库一样，厚重而坚固。", "unit": 46}
+{"codec": "cp932", "key": "word:s187:pc286", "line": 41, "pc": 286, "script_id": 187, "source": "word", "translation": "那扇门厚重结实，像是防核避难所或金库的大门。", "unit": 46}
 {"codec": "cp932", "key": "word:s187:pc288", "line": 41, "pc": 288, "script_id": 187, "source": "word", "translation": "连开合的阀门也大得吓人。", "unit": 47}
 {"codec": "cp932", "key": "word:s187:pc290", "line": 42, "pc": 290, "script_id": 187, "source": "word", "translation": "但绝不可能拧不动。", "unit": 48}
 {"codec": "cp932", "key": "word:s187:pc292", "line": 43, "pc": 292, "script_id": 187, "source": "word", "translation": "快点打开！", "unit": 49}
@@ -61,10 +61,10 @@
 {"codec": "cp932", "key": "word:s187:pc322", "line": 51, "pc": 322, "script_id": 187, "source": "word", "translation": "叶：“不、没事的……哈啊……只是有点喘不上气而已……所以……哈……哈……啊……”", "unit": 60}
 {"codec": "cp932", "key": "word:s187:pc324", "line": 52, "pc": 324, "script_id": 187, "source": "word", "translation": "那个藏不住疲惫的笑容，看得人格外心疼。", "unit": 61}
 {"codec": "cp932", "key": "word:s187:pc327", "line": 53, "pc": 327, "script_id": 187, "source": "word", "translation": "叶：“而且，你看……哈啊……开门这件事，大家齐心协力肯定开得更容易，所以……再等一下……哦……？”", "unit": 62}
-{"codec": "cp932", "key": "word:s187:pc329", "line": 54, "pc": 329, "script_id": 187, "source": "word", "translation": "惠辅：“是、啊……”", "unit": 63}
+{"codec": "cp932", "key": "word:s187:pc329", "line": 54, "pc": 329, "script_id": 187, "source": "word", "translation": "惠辅：“是、是啊……”", "unit": 63}
 {"codec": "cp932", "key": "word:s187:pc331", "line": 55, "pc": 331, "script_id": 187, "source": "word", "translation": "对叶的提议，我点头应允。", "unit": 64}
 {"codec": "cp932", "key": "word:s187:pc337", "line": 56, "pc": 337, "script_id": 187, "source": "word", "translation": "叶：“嗯，太好了。”", "unit": 65}
-{"codec": "cp932", "key": "word:s187:pc339", "line": 57, "pc": 339, "script_id": 187, "source": "word", "translation": "惠辅：“咦……？”", "unit": 66}
+{"codec": "cp932", "key": "word:s187:pc339", "line": 57, "pc": 339, "script_id": 187, "source": "word", "translation": "惠辅：“诶……？”", "unit": 66}
 {"codec": "cp932", "key": "word:s187:pc342", "line": 58, "pc": 342, "script_id": 187, "source": "word", "translation": "叶：“小惠好好地朝我这边看过来了。”", "unit": 67}
 {"codec": "cp932", "key": "word:s187:pc344", "line": 59, "pc": 344, "script_id": 187, "source": "word", "translation": "惠辅：“……”", "unit": 68}
 {"codec": "cp932", "key": "word:s187:pc351", "line": 60, "pc": 351, "script_id": 187, "source": "word", "translation": "叶调整好呼吸站起身来。手依然牵着。", "unit": 69}
@@ -127,7 +127,7 @@
 {"codec": "cp932", "key": "word:s187:pc1145", "line": 113, "pc": 1145, "script_id": 187, "source": "word", "translation": "凛音：“开了……”", "unit": 126}
 {"codec": "cp932", "key": "word:s187:pc1148", "line": 114, "pc": 1148, "script_id": 187, "source": "word", "translation": "叶：“哈……哈啊……哈……！！！开、开了……”", "unit": 127}
 {"codec": "cp932", "key": "word:s187:pc1161", "line": 115, "pc": 1161, "script_id": 187, "source": "word", "translation": "梨香：“让开！！梨香要到外面去！！”", "unit": 128}
-{"codec": "cp932", "key": "word:s187:pc1177", "line": 116, "pc": 1177, "script_id": 187, "source": "word", "translation": "叶：“呀。”", "unit": 129}
+{"codec": "cp932", "key": "word:s187:pc1177", "line": 116, "pc": 1177, "script_id": 187, "source": "word", "translation": "叶：“呀！”", "unit": 129}
 {"codec": "cp932", "key": "word:s187:pc1179", "line": 117, "pc": 1179, "script_id": 187, "source": "word", "translation": "莳羽一边乱叫一边把叶撞开似的，从窄窄的缝隙里哧溜钻了出去，消失在了另一侧。", "unit": 130}
 {"codec": "cp932", "key": "word:s187:pc1181", "line": 118, "pc": 1181, "script_id": 187, "source": "word", "translation": "惠辅：“莳羽！”", "unit": 131}
 {"codec": "cp932", "key": "word:s187:pc1184", "line": 119, "pc": 1184, "script_id": 187, "source": "word", "translation": "叶：“没事的，小惠……我们也走吧……去外面。”", "unit": 132}

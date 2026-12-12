@@ -1,5 +1,5 @@
 {"codec": "cp932", "key": "word:s248:pc3", "line": 1, "pc": 3, "script_id": 248, "source": "word", "translation": "惠辅：“……”", "unit": 0}
-{"codec": "cp932", "key": "word:s248:pc5", "line": 2, "pc": 5, "script_id": 248, "source": "word", "translation": "“声音”重复着同样的内容。", "unit": 1}
+{"codec": "cp932", "key": "word:s248:pc5", "line": 2, "pc": 5, "script_id": 248, "source": "word", "translation": "“声音”又把刚才的话重复了一遍。", "unit": 1}
 {"codec": "cp932", "key": "word:s248:pc7", "line": 2, "pc": 7, "script_id": 248, "source": "word", "translation": "这期间没有交谈，我们一直静静地站着。", "unit": 2}
 {"codec": "cp932", "key": "word:s248:pc11", "line": 3, "pc": 11, "script_id": 248, "source": "word", "translation": "电灯熄灭。", "unit": 3}
 {"codec": "cp932", "key": "word:s248:pc13", "line": 4, "pc": 13, "script_id": 248, "source": "word", "translation": "箱子就会出现。", "unit": 4}
@@ -7,7 +7,7 @@
 {"codec": "cp932", "key": "word:s248:pc18", "line": 6, "pc": 18, "script_id": 248, "source": "word", "translation": "白色房间里，出现了箱子。", "unit": 6}
 {"codec": "cp932", "key": "word:s248:pc26", "line": 7, "pc": 26, "script_id": 248, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 7}
 {"codec": "cp932", "key": "word:s248:pc28", "line": 8, "pc": 28, "script_id": 248, "source": "word", "translation": "箱子打开的同时，", "unit": 8}
-{"codec": "cp932", "key": "word:s248:pc30", "line": 8, "pc": 30, "script_id": 248, "source": "word", "translation": "红色的文字清晰地显示在墙上。", "unit": 9}
+{"codec": "cp932", "key": "word:s248:pc30", "line": 8, "pc": 30, "script_id": 248, "source": "word", "translation": "墙上清晰地映出了红字。", "unit": 9}
 {"codec": "cp932", "key": "word:s248:pc39", "line": 9, "pc": 39, "script_id": 248, "source": "word", "translation": "叶：“啊……”", "unit": 10}
 {"codec": "cp932", "key": "word:s248:pc41", "line": 10, "pc": 41, "script_id": 248, "source": "word", "translation": "叶轻轻出了声。脸颊泛红。", "unit": 11}
 {"codec": "cp932", "key": "word:s248:pc46", "line": 11, "pc": 46, "script_id": 248, "source": "word", "translation": "瞟了我一眼。但视线很快游移开。", "unit": 12}

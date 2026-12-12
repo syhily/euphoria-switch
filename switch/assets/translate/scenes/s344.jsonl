@@ -7,5 +7,5 @@
 {"codec": "cp932", "key": "word:s344:pc25", "line": 6, "pc": 25, "script_id": 344, "source": "word", "translation": "梨香：“梨、梨香也！参加！”", "unit": 6}
 {"codec": "cp932", "key": "word:s344:pc32", "line": 7, "pc": 32, "script_id": 344, "source": "word", "translation": "合成声：“奖励游戏开始。”", "unit": 7}
 {"codec": "cp932", "key": "word:s344:pc35", "line": 8, "pc": 35, "script_id": 344, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 8}
-{"codec": "cp932", "key": "word:s344:pc39", "line": 9, "pc": 39, "script_id": 344, "source": "word", "translation": "门上的指示灯转为绿色，", "unit": 9}
-{"codec": "cp932", "key": "word:s344:pc41", "line": 9, "pc": 41, "script_id": 344, "source": "word", "translation": "奖励游戏用的门打开了。", "unit": 10}
+{"codec": "cp932", "key": "word:s344:pc39", "line": 9, "pc": 39, "script_id": 344, "source": "word", "translation": "门上的指示灯变绿，", "unit": 9}
+{"codec": "cp932", "key": "word:s344:pc41", "line": 9, "pc": 41, "script_id": 344, "source": "word", "translation": "奖励游戏用的门开了。", "unit": 10}

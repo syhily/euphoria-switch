@@ -12,10 +12,10 @@
 {"codec": "cp932", "key": "word:s285:pc37", "line": 12, "pc": 37, "script_id": 285, "source": "word", "translation": "惠辅：“莳羽的事？”", "unit": 11}
 {"codec": "cp932", "key": "word:s285:pc39", "line": 13, "pc": 39, "script_id": 285, "source": "word", "translation": "惠辅：“……是 VIP 室那件事吗？”", "unit": 12}
 {"codec": "cp932", "key": "word:s285:pc45", "line": 14, "pc": 45, "script_id": 285, "source": "word", "translation": "凛音：“她非常软弱。”", "unit": 13}
-{"codec": "cp932", "key": "word:s285:pc51", "line": 15, "pc": 51, "script_id": 285, "source": "word", "translation": "凛音：“当然，软弱并不就等于恶。”", "unit": 14}
-{"codec": "cp932", "key": "word:s285:pc54", "line": 16, "pc": 54, "script_id": 285, "source": "word", "translation": "凛音：“可是，她的软弱生长得太过巨大，已经在她心中化作了恶魔。”", "unit": 15}
+{"codec": "cp932", "key": "word:s285:pc51", "line": 15, "pc": 51, "script_id": 285, "source": "word", "translation": "凛音：“当然，软弱并不等于恶。”", "unit": 14}
+{"codec": "cp932", "key": "word:s285:pc54", "line": 16, "pc": 54, "script_id": 285, "source": "word", "translation": "凛音：“可她的软弱已经膨胀到了极点，在她心里化成了恶魔。”", "unit": 15}
 {"codec": "cp932", "key": "word:s285:pc56", "line": 17, "pc": 56, "script_id": 285, "source": "word", "translation": "惠辅：“恶魔什么的，也太夸张了吧。”", "unit": 16}
-{"codec": "cp932", "key": "word:s285:pc62", "line": 18, "pc": 62, "script_id": 285, "source": "word", "translation": "凛音：“而事实上，她的言行已经在这个设施内造成了摩擦。”", "unit": 17}
+{"codec": "cp932", "key": "word:s285:pc62", "line": 18, "pc": 62, "script_id": 285, "source": "word", "translation": "凛音：“事实上，她的言行已经在这座设施里引起了摩擦。”", "unit": 17}
 {"codec": "cp932", "key": "word:s285:pc64", "line": 19, "pc": 64, "script_id": 285, "source": "word", "translation": "惠辅：“那确实……”", "unit": 18}
 {"codec": "cp932", "key": "word:s285:pc66", "line": 20, "pc": 66, "script_id": 285, "source": "word", "translation": "莳羽的言行确实成了这个设施里麻烦的根源。合欢是刻意招惹麻烦，莳羽则完全是无意识的。", "unit": 19}
 {"codec": "cp932", "key": "word:s285:pc68", "line": 21, "pc": 68, "script_id": 285, "source": "word", "translation": "莳羽那像婴儿撒娇似的可爱言行，放在平日，属于让人忍不住想宠溺她的那类……", "unit": 20}
@@ -72,7 +72,7 @@
 {"codec": "cp932", "key": "word:s285:pc249", "line": 68, "pc": 249, "script_id": 285, "source": "word", "translation": "惠辅：“不，不用道歉。”", "unit": 71}
 {"codec": "cp932", "key": "word:s285:pc255", "line": 69, "pc": 255, "script_id": 285, "source": "word", "translation": "凛音：“你觉得我是个让人毛骨悚然的女人吧？”", "unit": 72}
 {"codec": "cp932", "key": "word:s285:pc257", "line": 70, "pc": 257, "script_id": 285, "source": "word", "translation": "她那平日便平淡如水的声音，愈发失去了温度和感情的色彩。我听不下去了。", "unit": 73}
-{"codec": "cp932", "key": "word:s285:pc259", "line": 71, "pc": 259, "script_id": 285, "source": "word", "translation": "惠辅：“才没有那回事。”", "unit": 74}
+{"codec": "cp932", "key": "word:s285:pc259", "line": 71, "pc": 259, "script_id": 285, "source": "word", "translation": "惠辅：“没有那回事。”", "unit": 74}
 {"codec": "cp932", "key": "word:s285:pc261", "line": 72, "pc": 261, "script_id": 285, "source": "word", "translation": "吃惊固然吃惊，但我并不觉得毛骨悚然。为了让这份心意传达到她那里，我认真地回答白夜同学。", "unit": 75}
 {"codec": "cp932", "key": "word:s285:pc267", "line": 73, "pc": 267, "script_id": 285, "source": "word", "translation": "凛音：“……谢谢你。”", "unit": 76}
 {"codec": "cp932", "key": "word:s285:pc269", "line": 74, "pc": 269, "script_id": 285, "source": "word", "translation": "白夜同学的声音，从那因失去血色而发紫的嘴唇间，如叹息般泄了出来。", "unit": 77}

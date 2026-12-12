@@ -112,7 +112,7 @@
 {"codec": "cp932", "key": "word:s207:pc328", "line": 102, "pc": 328, "script_id": 207, "source": "word", "translation": "别沉默。快否定。说我和你不一样。", "unit": 111}
 {"codec": "cp932", "key": "word:s207:pc330", "line": 103, "pc": 330, "script_id": 207, "source": "word", "translation": "惠辅：“我当然是这么想的。发自内心……我和你不一样。”", "unit": 112}
 {"codec": "cp932", "key": "word:s207:pc336", "line": 104, "pc": 336, "script_id": 207, "source": "word", "translation": "合欢：“是吗？那你最好尽快知道。”", "unit": 113}
-{"codec": "cp932", "key": "word:s207:pc338", "line": 105, "pc": 338, "script_id": 207, "source": "word", "translation": "惠辅：“知道什么。”", "unit": 114}
+{"codec": "cp932", "key": "word:s207:pc338", "line": 105, "pc": 338, "script_id": 207, "source": "word", "translation": "惠辅：“知道什么？”", "unit": 114}
 {"codec": "cp932", "key": "word:s207:pc344", "line": 106, "pc": 344, "script_id": 207, "source": "word", "translation": "合欢：“你已经回不去你盼望的日常了。”", "unit": 115}
 {"codec": "cp932", "key": "word:s207:pc347", "line": 107, "pc": 347, "script_id": 207, "source": "word", "translation": "合欢：“而且早已为时太晚。”", "unit": 116}
 {"codec": "cp932", "key": "word:s207:pc349", "line": 108, "pc": 349, "script_id": 207, "source": "word", "translation": "惠辅：“……才没有那种事。”", "unit": 117}
@@ -138,7 +138,7 @@
 {"codec": "cp932", "key": "word:s207:pc408", "line": 128, "pc": 408, "script_id": 207, "source": "word", "translation": "从刚才那番话，怎么会得出这种结论？", "unit": 137}
 {"codec": "cp932", "key": "word:s207:pc410", "line": 128, "pc": 410, "script_id": 207, "source": "word", "translation": "跳得也太没边了。", "unit": 138}
 {"codec": "cp932", "key": "word:s207:pc412", "line": 129, "pc": 412, "script_id": 207, "source": "word", "translation": "惠辅：“愚蠢透顶……”", "unit": 139}
-{"codec": "cp932", "key": "word:s207:pc418", "line": 130, "pc": 418, "script_id": 207, "source": "word", "translation": "合欢：“要拒绝？”", "unit": 140}
+{"codec": "cp932", "key": "word:s207:pc418", "line": 130, "pc": 418, "script_id": 207, "source": "word", "translation": "合欢：“你要拒绝吗？”", "unit": 140}
 {"codec": "cp932", "key": "word:s207:pc420", "line": 131, "pc": 420, "script_id": 207, "source": "word", "translation": "惠辅：“没错。要我成为你的东西……唯独这件事，绝无可能。”", "unit": 141}
 {"codec": "cp932", "key": "word:s207:pc425", "line": 132, "pc": 425, "script_id": 207, "source": "word", "translation": "我断然否定，合欢轻轻耸了耸肩。", "unit": 142}
 {"codec": "cp932", "key": "word:s207:pc427", "line": 133, "pc": 427, "script_id": 207, "source": "word", "translation": "和往常一样，一副没怎么受打击的样子。所以我才更火大。", "unit": 143}

@@ -37,7 +37,7 @@
 {"codec": "cp932", "key": "word:s562:pc94", "line": 31, "pc": 94, "script_id": 562, "source": "word", "translation": "叶：“下午的课要开始了哦。快，走吧。”", "unit": 36}
 {"codec": "cp932", "key": "word:s562:pc100", "line": 32, "pc": 100, "script_id": 562, "source": "word", "translation": "叶：“啊，等等，头发翘起来了。”", "unit": 37}
 {"codec": "cp932", "key": "word:s562:pc106", "line": 33, "pc": 106, "script_id": 562, "source": "word", "translation": "叶向我伸出手，温柔地把我的头发抚平。", "unit": 38}
-{"codec": "cp932", "key": "word:s562:pc108", "line": 33, "pc": 108, "script_id": 562, "source": "word", "translation": "叶发间传来柑橘的清香。", "unit": 39}
+{"codec": "cp932", "key": "word:s562:pc108", "line": 33, "pc": 108, "script_id": 562, "source": "word", "translation": "叶发间淡淡的柑橘香钻进我的鼻子，痒痒的。", "unit": 39}
 {"codec": "cp932", "key": "word:s562:pc110", "line": 33, "pc": 110, "script_id": 562, "source": "word", "translation": "好香……是洗发水吗？", "unit": 40}
 {"codec": "cp932", "key": "word:s562:pc112", "line": 34, "pc": 112, "script_id": 562, "source": "word", "translation": "风的触感、叶的气息……远处传来的学生们的声音……这一切都太过真实……", "unit": 41}
 {"codec": "cp932", "key": "word:s562:pc114", "line": 35, "pc": 114, "script_id": 562, "source": "word", "translation": "仿佛直到刚才的一切，反倒像是梦中的经历，", "unit": 42}
@@ -67,13 +67,13 @@
 {"codec": "cp932", "key": "word:s562:pc181", "line": 55, "pc": 181, "script_id": 562, "source": "word", "translation": "泪水涌了上来。太好了……我终于回来了。", "unit": 66}
 {"codec": "cp932", "key": "word:s562:pc183", "line": 55, "pc": 183, "script_id": 562, "source": "word", "translation": "我一直在做梦。做了一个可怕的梦。", "unit": 67}
 {"codec": "cp932", "key": "word:s562:pc189", "line": 56, "pc": 189, "script_id": 562, "source": "word", "translation": "叶：“小惠……没事吧？别哭……”", "unit": 68}
-{"codec": "cp932", "key": "word:s562:pc191", "line": 57, "pc": 191, "script_id": 562, "source": "word", "translation": "叶抚摸着我的头。那手心的温柔又让我险些落泪。现在的我，实在太容易掉泪。", "unit": 69}
+{"codec": "cp932", "key": "word:s562:pc191", "line": 57, "pc": 191, "script_id": 562, "source": "word", "translation": "叶摸了摸我的头。她的手那么温柔，害我又差点哭出来。我现在也太爱掉眼泪了。", "unit": 69}
 {"codec": "cp932", "key": "word:s562:pc193", "line": 58, "pc": 193, "script_id": 562, "source": "word", "translation": "不过，这次是例外。就是那么可怕的一场噩梦。回头得这么跟叶解释才行。", "unit": 70}
 {"codec": "cp932", "key": "word:s562:pc195", "line": 59, "pc": 195, "script_id": 562, "source": "word", "translation": "惠辅：“嗯，谢谢……已经没事了。”", "unit": 71}
 {"codec": "cp932", "key": "word:s562:pc201", "line": 60, "pc": 201, "script_id": 562, "source": "word", "translation": "叶：“是嘛。太好了。”", "unit": 72}
 {"codec": "cp932", "key": "word:s562:pc203", "line": 61, "pc": 203, "script_id": 562, "source": "word", "translation": "叶微微一笑。", "unit": 73}
 {"codec": "cp932", "key": "word:s562:pc205", "line": 61, "pc": 205, "script_id": 562, "source": "word", "translation": "那纯真无邪的笑颜，让我又安心了几分。", "unit": 74}
-{"codec": "cp932", "key": "word:s562:pc211", "line": 62, "pc": 211, "script_id": 562, "source": "word", "translation": "叶：“走了。下一节是古文课，老师再怎么慢悠悠，也大意不得哦。”", "unit": 75}
+{"codec": "cp932", "key": "word:s562:pc211", "line": 62, "pc": 211, "script_id": 562, "source": "word", "translation": "叶：“走吧。下节是古文课，别看老师慢悠悠的，可不能大意哦。”", "unit": 75}
 {"codec": "cp932", "key": "word:s562:pc213", "line": 63, "pc": 213, "script_id": 562, "source": "word", "translation": "惠辅：“是啊，走吧。”", "unit": 76}
 {"codec": "cp932", "key": "word:s562:pc219", "line": 64, "pc": 219, "script_id": 562, "source": "word", "translation": "和叶结伴，迈步朝校舍走去。", "unit": 77}
 {"codec": "cp932", "key": "word:s562:pc222", "line": 65, "pc": 222, "script_id": 562, "source": "word", "translation": "叶：“啊，小惠稍等一下，你忘拿东西了！”", "unit": 78}
@@ -87,7 +87,7 @@
 {"codec": "cp932", "key": "word:s562:pc246", "line": 70, "pc": 246, "script_id": 562, "source": "word", "translation": "那，是一个挂着锁链的狗项圈。", "unit": 86}
 {"codec": "cp932", "key": "word:s562:pc251", "line": 71, "pc": 251, "script_id": 562, "source": "word", "translation": "叶把锁链递到我手里。项圈留在叶的手中。", "unit": 87}
 {"codec": "cp932", "key": "word:s562:pc253", "line": 71, "pc": 253, "script_id": 562, "source": "word", "translation": "叶开怀地笑了。笑得那么开朗、爽朗。", "unit": 88}
-{"codec": "cp932", "key": "word:s562:pc257", "line": 72, "pc": 257, "script_id": 562, "source": "word", "translation": "叶：“不行的哦，忘了可不行，知道吗？”", "unit": 89}
+{"codec": "cp932", "key": "word:s562:pc257", "line": 72, "pc": 257, "script_id": 562, "source": "word", "translation": "叶：“下次可不许再忘了，好吗？”", "unit": 89}
 {"codec": "cp932", "key": "word:s562:pc259", "line": 73, "pc": 259, "script_id": 562, "source": "word", "translation": "惠辅：“叶。”", "unit": 90}
 {"codec": "cp932", "key": "word:s562:pc265", "line": 74, "pc": 265, "script_id": 562, "source": "word", "translation": "叶：“小惠……”", "unit": 91}
 {"codec": "cp932", "key": "word:s562:pc271", "line": 75, "pc": 271, "script_id": 562, "source": "word", "translation": "叶：“要好好地别放开我哦，永远把我留在身边。”", "unit": 92}

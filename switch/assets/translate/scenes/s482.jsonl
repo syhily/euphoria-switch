@@ -8,7 +8,7 @@
 {"codec": "cp932", "key": "word:s482:pc23", "line": 8, "pc": 23, "script_id": 482, "source": "word", "translation": "凛音：“一到地上你就倒下了。”", "unit": 7}
 {"codec": "cp932", "key": "word:s482:pc25", "line": 9, "pc": 25, "script_id": 482, "source": "word", "translation": "惠辅：“等等……”", "unit": 8}
 {"codec": "cp932", "key": "word:s482:pc27", "line": 10, "pc": 27, "script_id": 482, "source": "word", "translation": "朦胧的记忆开始浮现。", "unit": 9}
-{"codec": "cp932", "key": "word:s482:pc29", "line": 11, "pc": 29, "script_id": 482, "source": "word", "translation": "惠辅：“对了……我从洞窟里出来就倒下了……”", "unit": 10}
+{"codec": "cp932", "key": "word:s482:pc29", "line": 11, "pc": 29, "script_id": 482, "source": "word", "translation": "惠辅：“对了……我……刚从洞窟出来就倒下了……”", "unit": 10}
 {"codec": "cp932", "key": "word:s482:pc32", "line": 12, "pc": 32, "script_id": 482, "source": "word", "translation": "凛音：“是我和帆刈同学把你抬回来的。”", "unit": 11}
 {"codec": "cp932", "key": "word:s482:pc34", "line": 13, "pc": 34, "script_id": 482, "source": "word", "translation": "惠辅：“这样啊……给你添麻烦了……”", "unit": 12}
 {"codec": "cp932", "key": "word:s482:pc36", "line": 14, "pc": 36, "script_id": 482, "source": "word", "translation": "说不定当时的状况相当危险。", "unit": 13}
@@ -21,12 +21,12 @@
 {"codec": "cp932", "key": "word:s482:pc51", "line": 20, "pc": 51, "script_id": 482, "source": "word", "translation": "凛音：“一周以上。”", "unit": 20}
 {"codec": "cp932", "key": "word:s482:pc53", "line": 21, "pc": 53, "script_id": 482, "source": "word", "translation": "惠辅：“这样啊……”", "unit": 21}
 {"codec": "cp932", "key": "word:s482:pc55", "line": 22, "pc": 55, "script_id": 482, "source": "word", "translation": "惠辅：“我睡了那么久吗……那段时间一直麻烦你照顾我，谢谢。”", "unit": 22}
-{"codec": "cp932", "key": "word:s482:pc61", "line": 23, "pc": 61, "script_id": 482, "source": "word", "translation": "凛音：“不。”", "unit": 23}
+{"codec": "cp932", "key": "word:s482:pc61", "line": 23, "pc": 61, "script_id": 482, "source": "word", "translation": "凛音：“不用谢。”", "unit": 23}
 {"codec": "cp932", "key": "word:s482:pc63", "line": 24, "pc": 63, "script_id": 482, "source": "word", "translation": "说着，凛音轻轻摇了摇头。", "unit": 24}
 {"codec": "cp932", "key": "word:s482:pc65", "line": 25, "pc": 65, "script_id": 482, "source": "word", "translation": "月光下，她的脸比平时更加苍白。", "unit": 25}
 {"codec": "cp932", "key": "word:s482:pc67", "line": 25, "pc": 67, "script_id": 482, "source": "word", "translation": "是不眠不休地照顾了我吗……", "unit": 26}
 {"codec": "cp932", "key": "word:s482:pc69", "line": 26, "pc": 69, "script_id": 482, "source": "word", "translation": "惠辅：“那么，这里是……”", "unit": 27}
-{"codec": "cp932", "key": "word:s482:pc71", "line": 27, "pc": 71, "script_id": 482, "source": "word", "translation": "是个没有印象的地方。", "unit": 28}
+{"codec": "cp932", "key": "word:s482:pc71", "line": 27, "pc": 71, "script_id": 482, "source": "word", "translation": "这地方我没见过。", "unit": 28}
 {"codec": "cp932", "key": "word:s482:pc73", "line": 28, "pc": 73, "script_id": 482, "source": "word", "translation": "相当昏暗，看不清房间里的情形。", "unit": 29}
 {"codec": "cp932", "key": "word:s482:pc75", "line": 29, "pc": 75, "script_id": 482, "source": "word", "translation": "只有窗外的月光勉强照进来，暗示着这里是半地下的仓库。", "unit": 30}
 {"codec": "cp932", "key": "word:s482:pc77", "line": 30, "pc": 77, "script_id": 482, "source": "word", "translation": "……房间里只有凛音一个人。", "unit": 31}
@@ -41,7 +41,7 @@
 {"codec": "cp932", "key": "word:s482:pc108", "line": 39, "pc": 108, "script_id": 482, "source": "word", "translation": "这里因为是半地下，多少让人有些压抑，", "unit": 40}
 {"codec": "cp932", "key": "word:s482:pc110", "line": 39, "pc": 110, "script_id": 482, "source": "word", "translation": "让我想起地下。", "unit": 41}
 {"codec": "cp932", "key": "word:s482:pc112", "line": 40, "pc": 112, "script_id": 482, "source": "word", "translation": "可以的话我想出去。出去，呼吸地上的空气。想看天空。想看看外面。", "unit": 42}
-{"codec": "cp932", "key": "word:s482:pc118", "line": 41, "pc": 118, "script_id": 482, "source": "word", "translation": "凛音：“我知道了。”", "unit": 43}
+{"codec": "cp932", "key": "word:s482:pc118", "line": 41, "pc": 118, "script_id": 482, "source": "word", "translation": "凛音：“知道了。”", "unit": 43}
 {"codec": "cp932", "key": "word:s482:pc124", "line": 42, "pc": 124, "script_id": 482, "source": "word", "translation": "凛音：“去外面吧。”", "unit": 44}
 {"codec": "cp932", "key": "word:s482:pc131", "line": 43, "pc": 131, "script_id": 482, "source": "word", "translation": "朝仓库的出口走去。", "unit": 45}
 {"codec": "cp932", "key": "word:s482:pc133", "line": 44, "pc": 133, "script_id": 482, "source": "word", "translation": "穿过安全出口，来到细长隧道般的地方，发现那里的墙上有一架梯子。", "unit": 46}
@@ -50,7 +50,7 @@
 {"codec": "cp932", "key": "word:s482:pc139", "line": 47, "pc": 139, "script_id": 482, "source": "word", "translation": "我小心翼翼地移动着手脚，一点点向上爬。", "unit": 49}
 {"codec": "cp932", "key": "word:s482:pc148", "line": 48, "pc": 148, "script_id": 482, "source": "word", "translation": "惠辅：“啊……”", "unit": 50}
 {"codec": "cp932", "key": "word:s482:pc150", "line": 49, "pc": 150, "script_id": 482, "source": "word", "translation": "是光。", "unit": 51}
-{"codec": "cp932", "key": "word:s482:pc152", "line": 50, "pc": 152, "script_id": 482, "source": "word", "translation": "看到光了。", "unit": 52}
+{"codec": "cp932", "key": "word:s482:pc152", "line": 50, "pc": 152, "script_id": 482, "source": "word", "translation": "看见光了。", "unit": 52}
 {"codec": "cp932", "key": "word:s482:pc154", "line": 51, "pc": 154, "script_id": 482, "source": "word", "translation": "是出口吗？", "unit": 53}
 {"codec": "cp932", "key": "word:s482:pc156", "line": 52, "pc": 156, "script_id": 482, "source": "word", "translation": "能从那里到外面去吗？", "unit": 54}
 {"codec": "cp932", "key": "word:s482:pc158", "line": 53, "pc": 158, "script_id": 482, "source": "word", "translation": "压住急切的心情，继续往上爬。", "unit": 55}

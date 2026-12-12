@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s276:pc51", "line": 11, "pc": 51, "script_id": 276, "source": "word", "translation": "我注视着那双颜色深邃的眼睛，唤出了白夜同学的名字。", "unit": 11}
 {"codec": "cp932", "key": "word:s276:pc53", "line": 12, "pc": 53, "script_id": 276, "source": "word", "translation": "白夜同学轻轻点了点头。", "unit": 12}
 {"codec": "cp932", "key": "word:s276:pc60", "line": 13, "pc": 60, "script_id": 276, "source": "word", "translation": "合成声：“‘钥匙孔’设定：白夜凛音。”", "unit": 13}
-{"codec": "cp932", "key": "word:s276:pc62", "line": 14, "pc": 62, "script_id": 276, "source": "word", "translation": "“声音”回响。眼角瞥见的合欢看上去很高兴。其他人的反应也与上次大致相同。", "unit": 14}
+{"codec": "cp932", "key": "word:s276:pc62", "line": 14, "pc": 62, "script_id": 276, "source": "word", "translation": "“声音”响起。我用余光瞥见合欢一脸喜色。其他人的反应也跟上次差不多。", "unit": 14}
 {"codec": "cp932", "key": "word:s276:pc65", "line": 15, "pc": 65, "script_id": 276, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 15}
 {"codec": "cp932", "key": "word:s276:pc68", "line": 16, "pc": 68, "script_id": 276, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 16}
 {"codec": "cp932", "key": "word:s276:pc72", "line": 17, "pc": 72, "script_id": 276, "source": "word", "translation": "门开了。", "unit": 17}

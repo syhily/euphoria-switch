@@ -79,7 +79,7 @@
 {"codec": "cp932", "key": "word:s376:pc263", "line": 72, "pc": 263, "script_id": 376, "source": "word", "translation": "她在看什么呢？是在找什么东西吗？", "unit": 78}
 {"codec": "cp932", "key": "word:s376:pc265", "line": 73, "pc": 265, "script_id": 376, "source": "word", "translation": "在这座设施里，到底能找什么……？", "unit": 79}
 {"codec": "cp932", "key": "word:s376:pc267", "line": 74, "pc": 267, "script_id": 376, "source": "word", "translation": "惠辅：“……这里就是班长待过的房间吧。”", "unit": 80}
-{"codec": "cp932", "key": "word:s376:pc276", "line": 75, "pc": 276, "script_id": 376, "source": "word", "translation": "菜月：“是呢……”", "unit": 81}
+{"codec": "cp932", "key": "word:s376:pc276", "line": 75, "pc": 276, "script_id": 376, "source": "word", "translation": "菜月：“是啊……”", "unit": 81}
 {"codec": "cp932", "key": "word:s376:pc278", "line": 76, "pc": 278, "script_id": 376, "source": "word", "translation": "惠辅：“班长到底会在哪里呢？”", "unit": 82}
 {"codec": "cp932", "key": "word:s376:pc284", "line": 77, "pc": 284, "script_id": 376, "source": "word", "translation": "菜月：“……不知道呢。”", "unit": 83}
 {"codec": "cp932", "key": "word:s376:pc286", "line": 78, "pc": 286, "script_id": 376, "source": "word", "translation": "老师神色悲痛地垂下视线。", "unit": 84}
@@ -214,7 +214,7 @@
 {"codec": "cp932", "key": "word:s376:pc685", "line": 194, "pc": 685, "script_id": 376, "source": "word", "translation": "菜月：“我也这么想。”", "unit": 213}
 {"codec": "cp932", "key": "word:s376:pc687", "line": 195, "pc": 687, "script_id": 376, "source": "word", "translation": "惠辅：“老师也……这么想吗？”", "unit": 214}
 {"codec": "cp932", "key": "word:s376:pc693", "line": 196, "pc": 693, "script_id": 376, "source": "word", "translation": "菜月：“意外吗？”", "unit": 215}
-{"codec": "cp932", "key": "word:s376:pc695", "line": 197, "pc": 695, "script_id": 376, "source": "word", "translation": "惠辅：“……是的。”", "unit": 216}
+{"codec": "cp932", "key": "word:s376:pc695", "line": 197, "pc": 695, "script_id": 376, "source": "word", "translation": "惠辅：“……是。”", "unit": 216}
 {"codec": "cp932", "key": "word:s376:pc697", "line": 198, "pc": 697, "script_id": 376, "source": "word", "translation": "我一直以为，老师是打算多少牺牲一下自己，让这个游戏不出乱子、稳妥地了结。", "unit": 217}
 {"codec": "cp932", "key": "word:s376:pc703", "line": 199, "pc": 703, "script_id": 376, "source": "word", "translation": "菜月：“规则就像列车的铁轨。只要沿轨道一路跑下去，结局是有保证的。”", "unit": 218}
 {"codec": "cp932", "key": "word:s376:pc706", "line": 200, "pc": 706, "script_id": 376, "source": "word", "translation": "菜月：“……大概吧。”", "unit": 219}
@@ -228,7 +228,7 @@
 {"codec": "cp932", "key": "word:s376:pc736", "line": 208, "pc": 736, "script_id": 376, "source": "word", "translation": "菜月：“不知道呀。‘声音’什么都没说过。”", "unit": 227}
 {"codec": "cp932", "key": "word:s376:pc739", "line": 209, "pc": 739, "script_id": 376, "source": "word", "translation": "菜月：“正因如此，我才会想：说不定就算摘下项圈，也不会有惩罚。”", "unit": 228}
 {"codec": "cp932", "key": "word:s376:pc742", "line": 210, "pc": 742, "script_id": 376, "source": "word", "translation": "菜月：“不过，摘下项圈的利弊也得考虑进去就是了。”", "unit": 229}
-{"codec": "cp932", "key": "word:s376:pc744", "line": 211, "pc": 744, "script_id": 376, "source": "word", "translation": "惠辅：“……也是。”", "unit": 230}
+{"codec": "cp932", "key": "word:s376:pc744", "line": 211, "pc": 744, "script_id": 376, "source": "word", "translation": "惠辅：“……是啊。”", "unit": 230}
 {"codec": "cp932", "key": "word:s376:pc750", "line": 212, "pc": 750, "script_id": 376, "source": "word", "translation": "菜月：“还有……这是最重要的一点。”", "unit": 231}
 {"codec": "cp932", "key": "word:s376:pc752", "line": 213, "pc": 752, "script_id": 376, "source": "word", "translation": "惠辅：“是什么？”", "unit": 232}
 {"codec": "cp932", "key": "word:s376:pc758", "line": 214, "pc": 758, "script_id": 376, "source": "word", "translation": "菜月：“遭了这种罪，就算日后平安逃出去，也不可能一切都恢复原样。”", "unit": 233}

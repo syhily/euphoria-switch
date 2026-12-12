@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s421:pc2", "line": 1, "pc": 2, "script_id": 421, "source": "word", "translation": "走着走着，远处的光看不见了。", "unit": 0}
+{"codec": "cp932", "key": "word:s421:pc2", "line": 1, "pc": 2, "script_id": 421, "source": "word", "translation": "走着走着，远处的亮光就看不见了。", "unit": 0}
 {"codec": "cp932", "key": "word:s421:pc4", "line": 2, "pc": 4, "script_id": 421, "source": "word", "translation": "取而代之，一座巨大混凝土建筑的剪影开始在树木间时隐时现。", "unit": 1}
 {"codec": "cp932", "key": "word:s421:pc7", "line": 3, "pc": 7, "script_id": 421, "source": "word", "translation": "那是什么？是校舍……吗？到底是不是……？", "unit": 2}
 {"codec": "cp932", "key": "word:s421:pc9", "line": 4, "pc": 9, "script_id": 421, "source": "word", "translation": "一边压下急切的心情，一边朝巨大建筑的黑色影子走下去。", "unit": 3}
@@ -102,7 +102,7 @@
 {"codec": "cp932", "key": "word:s421:pc233", "line": 87, "pc": 233, "script_id": 421, "source": "word", "translation": "惠辅：“没有人吗……？”", "unit": 101}
 {"codec": "cp932", "key": "word:s421:pc235", "line": 88, "pc": 235, "script_id": 421, "source": "word", "translation": "试着朝黑暗的那一头喊了话。", "unit": 102}
 {"codec": "cp932", "key": "word:s421:pc237", "line": 88, "pc": 237, "script_id": 421, "source": "word", "translation": "没有人回应我的呼喊。", "unit": 103}
-{"codec": "cp932", "key": "word:s421:pc241", "line": 89, "pc": 241, "script_id": 421, "source": "word", "translation": "没有人……", "unit": 104}
+{"codec": "cp932", "key": "word:s421:pc241", "line": 89, "pc": 241, "script_id": 421, "source": "word", "translation": "一个人也没有……", "unit": 104}
 {"codec": "cp932", "key": "word:s421:pc245", "line": 90, "pc": 245, "script_id": 421, "source": "word", "translation": "这里也……", "unit": 105}
 {"codec": "cp932", "key": "word:s421:pc250", "line": 91, "pc": 250, "script_id": 421, "source": "word", "translation": "这里也没有……", "unit": 106}
 {"codec": "cp932", "key": "word:s421:pc253", "line": 92, "pc": 253, "script_id": 421, "source": "word", "translation": "穿过教学楼，朝特别栋走去。", "unit": 107}

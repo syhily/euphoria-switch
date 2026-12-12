@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s246:pc36", "line": 11, "pc": 36, "script_id": 246, "source": "word", "translation": "惠辅：“嗯……”", "unit": 11}
 {"codec": "cp932", "key": "word:s246:pc42", "line": 12, "pc": 42, "script_id": 246, "source": "word", "translation": "叶：“要、聊聊吗……？”", "unit": 12}
 {"codec": "cp932", "key": "word:s246:pc44", "line": 13, "pc": 44, "script_id": 246, "source": "word", "translation": "惠辅：“……也好。”", "unit": 13}
-{"codec": "cp932", "key": "word:s246:pc50", "line": 14, "pc": 50, "script_id": 246, "source": "word", "translation": "为了不打扰其他人，轻轻起了身", "unit": 14}
+{"codec": "cp932", "key": "word:s246:pc50", "line": 14, "pc": 50, "script_id": 246, "source": "word", "translation": "为了不吵醒别人，我们轻手轻脚地起身，", "unit": 14}
 {"codec": "cp932", "key": "word:s246:pc52", "line": 14, "pc": 52, "script_id": 246, "source": "word", "translation": "朝主房间走去。", "unit": 15}
 {"codec": "cp932", "key": "word:s246:pc55", "line": 15, "pc": 55, "script_id": 246, "source": "word", "translation": "……", "unit": 16}
 {"codec": "cp932", "key": "word:s246:pc57", "line": 16, "pc": 57, "script_id": 246, "source": "word", "translation": "……", "unit": 17}
@@ -148,7 +148,7 @@
 {"codec": "cp932", "key": "word:s246:pc419", "line": 132, "pc": 419, "script_id": 246, "source": "word", "translation": "惠辅：“……”", "unit": 147}
 {"codec": "cp932", "key": "word:s246:pc421", "line": 133, "pc": 421, "script_id": 246, "source": "word", "translation": "叶很温柔。叶很可爱。心地善良，又坚强，", "unit": 148}
 {"codec": "cp932", "key": "word:s246:pc423", "line": 133, "pc": 423, "script_id": 246, "source": "word", "translation": "头脑聪明，厨艺又好，叶她……叶她……", "unit": 149}
-{"codec": "cp932", "key": "word:s246:pc426", "line": 134, "pc": 426, "script_id": 246, "source": "word", "translation": "啊啊……", "unit": 150}
+{"codec": "cp932", "key": "word:s246:pc426", "line": 134, "pc": 426, "script_id": 246, "source": "word", "translation": "啊……", "unit": 150}
 {"codec": "cp932", "key": "word:s246:pc428", "line": 135, "pc": 428, "script_id": 246, "source": "word", "translation": "真是的……为什么……我、对叶她……", "unit": 151}
 {"codec": "cp932", "key": "word:s246:pc431", "line": 136, "pc": 431, "script_id": 246, "source": "word", "translation": "终究没法把叶看成青梅竹马以上的人吧……", "unit": 152}
 {"codec": "cp932", "key": "word:s246:pc433", "line": 137, "pc": 433, "script_id": 246, "source": "word", "translation": "惠辅：“对不起，叶。”", "unit": 153}

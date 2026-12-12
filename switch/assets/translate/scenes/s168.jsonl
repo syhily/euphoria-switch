@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s168:pc2", "line": 1, "pc": 2, "script_id": 168, "source": "word", "translation": "走出单间，各自站到指定的位置上。", "unit": 0}
 {"codec": "cp932", "key": "word:s168:pc5", "line": 2, "pc": 5, "script_id": 168, "source": "word", "translation": "合成声：“已确认‘解锁者’与已解锁的‘钥匙孔’。”", "unit": 1}
-{"codec": "cp932", "key": "word:s168:pc8", "line": 3, "pc": 8, "script_id": 168, "source": "word", "translation": "门上的灯变为绿色，门开了。", "unit": 2}
+{"codec": "cp932", "key": "word:s168:pc8", "line": 3, "pc": 8, "script_id": 168, "source": "word", "translation": "门上的指示灯变绿，门开了。", "unit": 2}
 {"codec": "cp932", "key": "word:s168:pc10", "line": 4, "pc": 10, "script_id": 168, "source": "word", "translation": "这样就是第三扇门了啊。", "unit": 3}
 {"codec": "cp932", "key": "word:s168:pc14", "line": 5, "pc": 14, "script_id": 168, "source": "word", "translation": "合成声：“第三回合结束。”", "unit": 4}
 {"codec": "cp932", "key": "word:s168:pc17", "line": 6, "pc": 17, "script_id": 168, "source": "word", "translation": "合成声：“现在进入间隔时间。”", "unit": 5}

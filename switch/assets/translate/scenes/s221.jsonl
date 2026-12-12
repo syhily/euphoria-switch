@@ -98,9 +98,9 @@
 {"codec": "cp932", "key": "word:s221:pc300", "line": 94, "pc": 300, "script_id": 221, "source": "word", "translation": "合欢：“我也是这么解释的。就算不知道是否正确，这也是最妥当的解释呢。”", "unit": 97}
 {"codec": "cp932", "key": "word:s221:pc306", "line": 95, "pc": 306, "script_id": 221, "source": "word", "translation": "合欢：“说说你的解释。”", "unit": 98}
 {"codec": "cp932", "key": "word:s221:pc308", "line": 96, "pc": 308, "script_id": 221, "source": "word", "translation": "合欢催促我说下去。无视她的话很简单。但我也想整理一下自己的思路。", "unit": 99}
-{"codec": "cp932", "key": "word:s221:pc310", "line": 97, "pc": 310, "script_id": 221, "source": "word", "translation": "惠辅：“……‘声音’解释过，项圈能把我们玩家的精神和体能转化为数值读取。”", "unit": 100}
-{"codec": "cp932", "key": "word:s221:pc312", "line": 98, "pc": 312, "script_id": 221, "source": "word", "translation": "惠辅：“那么，问题就来了：能做到的只有读取吗？通过藏在这个项圈内侧的装置，我们的意识也存在被操作的可能性。”", "unit": 101}
-{"codec": "cp932", "key": "word:s221:pc314", "line": 99, "pc": 314, "script_id": 221, "source": "word", "translation": "惠辅：“在此之前，已有好几件事若非如此便无法解释。”", "unit": 102}
+{"codec": "cp932", "key": "word:s221:pc310", "line": 97, "pc": 310, "script_id": 221, "source": "word", "translation": "惠辅：“……‘声音’说过，项圈能把我们玩家的精神和体能转成数值读出来。”", "unit": 100}
+{"codec": "cp932", "key": "word:s221:pc312", "line": 98, "pc": 312, "script_id": 221, "source": "word", "translation": "惠辅：“问题是，它真的只能读取吗？藏在项圈内侧的装置，说不定还能操控我们的意识。”", "unit": 101}
+{"codec": "cp932", "key": "word:s221:pc314", "line": 99, "pc": 314, "script_id": 221, "source": "word", "translation": "惠辅：“不然，之前好几件事都说不通。”", "unit": 102}
 {"codec": "cp932", "key": "word:s221:pc317", "line": 100, "pc": 317, "script_id": 221, "source": "word", "translation": "合欢：“比如？”", "unit": 103}
 {"codec": "cp932", "key": "word:s221:pc319", "line": 101, "pc": 319, "script_id": 221, "source": "word", "translation": "惠辅：“醒来时、班长被掳走时、箱子出现时……这三种情况。若不切断我们意识的开关，根本做不到这种本事。”", "unit": 104}
 {"codec": "cp932", "key": "word:s221:pc321", "line": 102, "pc": 321, "script_id": 221, "source": "word", "translation": "惠辅：“不过醒来时，说不定只是药之类的自然过了劲……”", "unit": 105}
@@ -108,10 +108,10 @@
 {"codec": "cp932", "key": "word:s221:pc332", "line": 104, "pc": 332, "script_id": 221, "source": "word", "translation": "合欢：“精彩极了，几乎不需要我再补充了呢。”", "unit": 107}
 {"codec": "cp932", "key": "word:s221:pc334", "line": 105, "pc": 334, "script_id": 221, "source": "word", "translation": "对自己刚才的说明，我觉得一阵反胃。", "unit": 108}
 {"codec": "cp932", "key": "word:s221:pc336", "line": 105, "pc": 336, "script_id": 221, "source": "word", "translation": "就算被合欢夸奖，也丝毫高兴不起来。", "unit": 109}
-{"codec": "cp932", "key": "word:s221:pc338", "line": 106, "pc": 338, "script_id": 221, "source": "word", "translation": "我不寒而栗。我们的身体和精神全都任凭主办者们摆布。也就是说，我们正被控制着。", "unit": 110}
-{"codec": "cp932", "key": "word:s221:pc340", "line": 107, "pc": 340, "script_id": 221, "source": "word", "translation": "只要主办者像按电视遥控器一样把开关拨到“关”，我们就会像人体模型一样僵在原地。", "unit": 111}
-{"codec": "cp932", "key": "word:s221:pc342", "line": 108, "pc": 342, "script_id": 221, "source": "word", "translation": "关掉意识的开关。这个说法再贴切不过。……我想吐。", "unit": 112}
-{"codec": "cp932", "key": "word:s221:pc344", "line": 109, "pc": 344, "script_id": 221, "source": "word", "translation": "惠辅：“我们岂不是成了被远程操控的机器人？既然主办方能随意到这个地步，那我们根本就没有意志，不是吗……？”", "unit": 113}
+{"codec": "cp932", "key": "word:s221:pc338", "line": 106, "pc": 338, "script_id": 221, "source": "word", "translation": "我不寒而栗。我们的身体和精神都任凭主办方摆布。也就是说，我们完全在他们的掌控之下。", "unit": 110}
+{"codec": "cp932", "key": "word:s221:pc340", "line": 107, "pc": 340, "script_id": 221, "source": "word", "translation": "主办方只要像用电视遥控器那样按一下“关”，我们就会像假人一样僵在原地。", "unit": 111}
+{"codec": "cp932", "key": "word:s221:pc342", "line": 108, "pc": 342, "script_id": 221, "source": "word", "translation": "关掉意识的开关。这个说法再贴切不过了……真想吐。", "unit": 112}
+{"codec": "cp932", "key": "word:s221:pc344", "line": 109, "pc": 344, "script_id": 221, "source": "word", "translation": "惠辅：“我们不就成了遥控机器人吗？主办方都能这样随意摆布我们了，我们还有自己的意志吗……？”", "unit": 113}
 {"codec": "cp932", "key": "word:s221:pc350", "line": 110, "pc": 350, "script_id": 221, "source": "word", "translation": "合欢：“那不可能呢。”", "unit": 114}
 {"codec": "cp932", "key": "word:s221:pc352", "line": 111, "pc": 352, "script_id": 221, "source": "word", "translation": "惠辅：“你凭什么说得这么肯定？”", "unit": 115}
 {"codec": "cp932", "key": "word:s221:pc358", "line": 112, "pc": 358, "script_id": 221, "source": "word", "translation": "合欢：“哎呀，因为……呵呵，你不也一样想象得到吗？那么，就别指望我，自己想想看吧。”", "unit": 116}
@@ -138,7 +138,7 @@
 {"codec": "cp932", "key": "word:s221:pc430", "line": 133, "pc": 430, "script_id": 221, "source": "word", "translation": "惠辅：“昨天？”", "unit": 137}
 {"codec": "cp932", "key": "word:s221:pc436", "line": 134, "pc": 436, "script_id": 221, "source": "word", "translation": "合欢：“嗯，因为昨天也有一个一样的箱子。应该是送来的礼物吧。里面写着，可以随意带走哦。”", "unit": 138}
 {"codec": "cp932", "key": "word:s221:pc438", "line": 135, "pc": 438, "script_id": 221, "source": "word", "translation": "惠辅：“你一个人吃掉了？”", "unit": 139}
-{"codec": "cp932", "key": "word:s221:pc441", "line": 136, "pc": 441, "script_id": 221, "source": "word", "translation": "合欢：“嗯，是啊。”", "unit": 140}
+{"codec": "cp932", "key": "word:s221:pc441", "line": 136, "pc": 441, "script_id": 221, "source": "word", "translation": "合欢：“嗯，没错。”", "unit": 140}
 {"codec": "cp932", "key": "word:s221:pc443", "line": 137, "pc": 443, "script_id": 221, "source": "word", "translation": "惠辅：“……明明大家一起分掉就好了。”", "unit": 141}
 {"codec": "cp932", "key": "word:s221:pc449", "line": 138, "pc": 449, "script_id": 221, "source": "word", "translation": "合欢：“呵呵，是啊。那么，这句话，就好好说给她本人听吧。”", "unit": 142}
 {"codec": "cp932", "key": "word:s221:pc455", "line": 139, "pc": 455, "script_id": 221, "source": "word", "translation": "合欢：“把那些全都吃掉的，就是那孩子……小梨香嘛。”", "unit": 143}

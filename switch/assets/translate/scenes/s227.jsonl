@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s227:pc72", "line": 26, "pc": 72, "script_id": 227, "source": "word", "translation": "惠辅：“我没有。”", "unit": 27}
 {"codec": "cp932", "key": "word:s227:pc78", "line": 27, "pc": 78, "script_id": 227, "source": "word", "translation": "合欢：“哎呀，好可怕。”", "unit": 28}
 {"codec": "cp932", "key": "word:s227:pc80", "line": 28, "pc": 80, "script_id": 227, "source": "word", "translation": "惠辅：“我没心情和你说话。别来烦我。”", "unit": 29}
-{"codec": "cp932", "key": "word:s227:pc86", "line": 29, "pc": 86, "script_id": 227, "source": "word", "translation": "合欢：“如果我说不要呢？”", "unit": 30}
+{"codec": "cp932", "key": "word:s227:pc86", "line": 29, "pc": 86, "script_id": 227, "source": "word", "translation": "合欢：“要是我说不呢？”", "unit": 30}
 {"codec": "cp932", "key": "word:s227:pc88", "line": 30, "pc": 88, "script_id": 227, "source": "word", "translation": "惠辅：“——”", "unit": 31}
 {"codec": "cp932", "key": "word:s227:pc93", "line": 31, "pc": 93, "script_id": 227, "source": "word", "translation": "对毫不理会我的反应、照常笑着的合欢，我该如何说明自己涌起的这份感情才好。", "unit": 32}
 {"codec": "cp932", "key": "word:s227:pc95", "line": 32, "pc": 95, "script_id": 227, "source": "word", "translation": "……", "unit": 33}
@@ -48,7 +48,7 @@
 {"codec": "cp932", "key": "word:s227:pc129", "line": 45, "pc": 129, "script_id": 227, "source": "word", "translation": "只是像这样与合欢对峙，那份感情就再次涌了上来。", "unit": 47}
 {"codec": "cp932", "key": "word:s227:pc131", "line": 46, "pc": 131, "script_id": 227, "source": "word", "translation": "惠辅：“回到外面之后，我和你就只是陌生人。绝对不要缠着我。绝对不要。”", "unit": 48}
 {"codec": "cp932", "key": "word:s227:pc133", "line": 47, "pc": 133, "script_id": 227, "source": "word", "translation": "我……不想向这份感情屈服！", "unit": 49}
-{"codec": "cp932", "key": "word:s227:pc139", "line": 48, "pc": 139, "script_id": 227, "source": "word", "translation": "合欢：“呵呵……好眼神……我一直想看看露出这种眼神的人呢。”", "unit": 50}
+{"codec": "cp932", "key": "word:s227:pc139", "line": 48, "pc": 139, "script_id": 227, "source": "word", "translation": "合欢：“呵呵……这眼神真好……我一直想见见能露出这种眼神的人呢。”", "unit": 50}
 {"codec": "cp932", "key": "word:s227:pc141", "line": 49, "pc": 141, "script_id": 227, "source": "word", "translation": "可恶，果然如此。这个女人才不会把我说的当回事。", "unit": 51}
 {"codec": "cp932", "key": "word:s227:pc143", "line": 50, "pc": 143, "script_id": 227, "source": "word", "translation": "……不，不是这样。她是想把我想要否定的东西、想要压住的东西拖出来，才故意逼我。", "unit": 52}
 {"codec": "cp932", "key": "word:s227:pc145", "line": 51, "pc": 145, "script_id": 227, "source": "word", "translation": "别被这种女人迷惑。别听这种女人说的话。", "unit": 53}
@@ -89,7 +89,7 @@
 {"codec": "cp932", "key": "word:s227:pc249", "line": 83, "pc": 249, "script_id": 227, "source": "word", "translation": "惠辅：“……叶。”", "unit": 88}
 {"codec": "cp932", "key": "word:s227:pc254", "line": 84, "pc": 254, "script_id": 227, "source": "word", "translation": "于是，我唤出了心中渴求的那个名字。", "unit": 89}
 {"codec": "cp932", "key": "word:s227:pc260", "line": 85, "pc": 260, "script_id": 227, "source": "word", "translation": "叶：“原来你在这里。”", "unit": 90}
-{"codec": "cp932", "key": "word:s227:pc266", "line": 86, "pc": 266, "script_id": 227, "source": "word", "translation": "叶朝我走了过来。", "unit": 91}
+{"codec": "cp932", "key": "word:s227:pc266", "line": 86, "pc": 266, "script_id": 227, "source": "word", "translation": "叶朝我走来。", "unit": 91}
 {"codec": "cp932", "key": "word:s227:pc268", "line": 87, "pc": 268, "script_id": 227, "source": "word", "translation": "惠辅：“莳羽呢？”", "unit": 92}
 {"codec": "cp932", "key": "word:s227:pc270", "line": 88, "pc": 270, "script_id": 227, "source": "word", "translation": "我无言地离开合欢，朝叶走去。", "unit": 93}
 {"codec": "cp932", "key": "word:s227:pc279", "line": 89, "pc": 279, "script_id": 227, "source": "word", "translation": "叶：“嗯，她哭累了，睡着了。”", "unit": 94}
@@ -136,7 +136,7 @@
 {"codec": "cp932", "key": "word:s227:pc412", "line": 126, "pc": 412, "script_id": 227, "source": "word", "translation": "惠辅：“陪在我身边……”", "unit": 135}
 {"codec": "cp932", "key": "word:s227:pc418", "line": 127, "pc": 418, "script_id": 227, "source": "word", "translation": "叶：“嗯。”", "unit": 136}
 {"codec": "cp932", "key": "word:s227:pc421", "line": 128, "pc": 421, "script_id": 227, "source": "word", "translation": "叶：“我们一起去看星星吧。”", "unit": 137}
-{"codec": "cp932", "key": "word:s227:pc427", "line": 129, "pc": 427, "script_id": 227, "source": "word", "translation": "叶：“流星群一定也在等着我们哦……所以，好不好？”", "unit": 138}
+{"codec": "cp932", "key": "word:s227:pc427", "line": 129, "pc": 427, "script_id": 227, "source": "word", "translation": "叶：“流星雨也一定在等着我们呢……所以，好不好？”", "unit": 138}
 {"codec": "cp932", "key": "word:s227:pc429", "line": 130, "pc": 429, "script_id": 227, "source": "word", "translation": "惠辅：“嗯，一定没问题的。”", "unit": 139}
 {"codec": "cp932", "key": "word:s227:pc435", "line": 131, "pc": 435, "script_id": 227, "source": "word", "translation": "没问题的。", "unit": 140}
 {"codec": "cp932", "key": "word:s227:pc437", "line": 132, "pc": 437, "script_id": 227, "source": "word", "translation": "我没问题。", "unit": 141}

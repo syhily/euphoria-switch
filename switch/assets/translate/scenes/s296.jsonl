@@ -6,5 +6,5 @@
 {"codec": "cp932", "key": "word:s296:pc21", "line": 6, "pc": 21, "script_id": 296, "source": "word", "translation": "我们几乎同时回答。", "unit": 5}
 {"codec": "cp932", "key": "word:s296:pc28", "line": 7, "pc": 28, "script_id": 296, "source": "word", "translation": "合成声：“奖励游戏开始。”", "unit": 6}
 {"codec": "cp932", "key": "word:s296:pc31", "line": 8, "pc": 31, "script_id": 296, "source": "word", "translation": "合成声：“奖励游戏用的门将要打开。参加者请移动到奖励游戏用的房间。”", "unit": 7}
-{"codec": "cp932", "key": "word:s296:pc35", "line": 9, "pc": 35, "script_id": 296, "source": "word", "translation": "门的指示灯变为绿色，", "unit": 8}
-{"codec": "cp932", "key": "word:s296:pc37", "line": 9, "pc": 37, "script_id": 296, "source": "word", "translation": "奖励游戏用的门打开。", "unit": 9}
+{"codec": "cp932", "key": "word:s296:pc35", "line": 9, "pc": 35, "script_id": 296, "source": "word", "translation": "门上的指示灯变绿，", "unit": 8}
+{"codec": "cp932", "key": "word:s296:pc37", "line": 9, "pc": 37, "script_id": 296, "source": "word", "translation": "奖励游戏用的门开了。", "unit": 9}
