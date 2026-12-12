@@ -1721,7 +1721,10 @@ impl Engine {
             self.sync_input();
         }
 
-        self.pulses.clear();
+        if !self.pulses.is_empty() {
+            self.pulses.clear();
+            self.sync_input();
+        }
 
         if !self.deferred_release.is_empty() {
             let releases = std::mem::take(&mut self.deferred_release);

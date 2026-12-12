@@ -39,13 +39,17 @@ struct AudioInner {
     slot: Slot,
     ring: Arc<SpscRing>,
     running: Arc<AtomicBool>,
+    mixer: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Drop for AudioInner {
     fn drop(&mut self) {
-        self.running.store(false, Ordering::Release);
         if self.device != 0 {
             unsafe { yu_sdl_audio_close(self.device) };
+        }
+        self.running.store(false, Ordering::Release);
+        if let Some(mixer) = self.mixer.lock().unwrap_or_else(|error| error.into_inner()).take() {
+            let _ = mixer.join();
         }
     }
 }
@@ -65,6 +69,7 @@ impl Audio {
             slot: slot.clone(),
             ring: ring.clone(),
             running: running.clone(),
+            mixer: Mutex::new(None),
         });
         let mut device = 0;
         let result = unsafe { yu_sdl_audio_open(&mut device, Arc::as_ptr(&inner) as *mut c_void, output_callback) };
@@ -72,7 +77,8 @@ impl Audio {
             return Err(last_error());
         }
         Arc::get_mut(&mut inner).expect("audio owner").device = device;
-        spawn_mixer(Shared { slot, ring, running })?;
+        let mixer = spawn_mixer(Shared { slot, ring, running })?;
+        *inner.mixer.lock().unwrap_or_else(|error| error.into_inner()) = Some(mixer);
         Ok(Self { inner })
     }
 }
@@ -113,7 +119,7 @@ extern "C" fn output_callback(userdata: *mut c_void, stream: *mut i16, bytes: c_
     }
 }
 
-fn spawn_mixer(shared: Shared) -> Result<(), String> {
+fn spawn_mixer(shared: Shared) -> Result<std::thread::JoinHandle<()>, String> {
     std::thread::Builder::new()
         .name("yu-audio-mix".to_string())
         .spawn(move || {
@@ -151,7 +157,6 @@ fn spawn_mixer(shared: Shared) -> Result<(), String> {
                 std::thread::sleep(Duration::from_millis(1));
             }
         })
-        .map(|_| ())
         .map_err(|error| format!("failed to start the audio mixing thread: {error}"))
 }
 

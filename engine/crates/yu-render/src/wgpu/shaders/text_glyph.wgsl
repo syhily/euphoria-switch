@@ -90,6 +90,6 @@ fn main(@builtin(local_invocation_index) tid: u32) {
                 ),
             );
         }
-        workgroupBarrier();
+        textureBarrier();
     }
 }

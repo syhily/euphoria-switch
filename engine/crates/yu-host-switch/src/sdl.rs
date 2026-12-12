@@ -21,6 +21,7 @@ pub struct Display {
     height: u32,
     quit: bool,
     cursor: (i64, i64),
+    sent_cursor: Option<(i64, i64)>,
     pointer_subpixel: (f32, f32),
     pointer_stick: (f32, f32),
     scroll_y: f32,
@@ -44,6 +45,7 @@ impl Display {
             height,
             quit: false,
             cursor: ((width / 2) as i64, (height / 2) as i64),
+            sent_cursor: None,
             pointer_subpixel: (0.0, 0.0),
             pointer_stick: (0.0, 0.0),
             scroll_y: 0.0,
@@ -86,7 +88,7 @@ impl Display {
                         (event.y * (self.height - 1) as f32) as i64,
                     );
                     self.pointer_subpixel = (0.0, 0.0);
-                    engine.set_cursor(self.cursor.0, self.cursor.1);
+                    self.sync_cursor(engine);
                 }
                 3 => {
                     let code = pad_button_code(event.code);
@@ -148,7 +150,14 @@ impl Display {
         let (y, carry_y) = advance_pointer_axis(self.cursor.1, self.pointer_subpixel.1, dy, self.height as i64 - 1);
         self.cursor = (x, y);
         self.pointer_subpixel = (carry_x, carry_y);
-        engine.set_cursor(x, y);
+        self.sync_cursor(engine);
+    }
+
+    fn sync_cursor(&mut self, engine: &mut Engine) {
+        if self.sent_cursor != Some(self.cursor) {
+            engine.set_cursor(self.cursor.0, self.cursor.1);
+            self.sent_cursor = Some(self.cursor);
+        }
     }
 
     fn update_scroll(&mut self, engine: &mut Engine) {
