@@ -11,12 +11,12 @@ impl Drop for Saves {
     }
 }
 
-fn boot() -> (Saves, Engine) {
+fn boot(case: &str) -> (Saves, Engine) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .canonicalize()
         .unwrap();
-    let path = root.join(format!("target/lifecycle-{}", std::process::id()));
+    let path = root.join(format!("target/lifecycle-{case}-{}", std::process::id()));
     std::fs::create_dir(&path).unwrap();
     let saves = Saves(path);
     let ctx = GpuContext::new(&DeviceOptions {
@@ -89,17 +89,18 @@ struct Sample {
     rss_kib: usize,
 }
 
+fn visible(e: &Engine, key: &str) -> usize {
+    e.last_frame()
+        .unwrap()
+        .layers
+        .iter()
+        .filter(|l| l.visible && l.alpha > 0 && l.id.display().contains(key))
+        .count()
+}
+
 fn sample(e: &Engine, cycle: usize, opened: bool) -> Sample {
-    let visible = |key: &str| {
-        e.last_frame()
-            .unwrap()
-            .layers
-            .iter()
-            .filter(|l| l.visible && l.alpha > 0 && l.id.display().contains(key))
-            .count()
-    };
-    let config = visible("ES.CONFIG.");
-    let menu = visible("ES.MENU.");
+    let config = visible(e, "ES.CONFIG.");
+    let menu = visible(e, "ES.MENU.");
     assert!(
         if opened {
             config >= 10 && menu == 0
@@ -109,6 +110,10 @@ fn sample(e: &Engine, cycle: usize, opened: bool) -> Sample {
         "cycle {cycle} frame {}: expected settings={opened}, config={config} menu={menu}",
         e.last_report().frame
     );
+    resources(e, cycle, if opened { "settings" } else { "menu" })
+}
+
+fn resources(e: &Engine, cycle: usize, phase: &str) -> Sample {
     let r = e.wgpu_renderer().unwrap();
     r.context().device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     let out = std::process::Command::new("ps")
@@ -130,7 +135,7 @@ fn sample(e: &Engine, cycle: usize, opened: bool) -> Sample {
         rss_kib,
     };
     eprintln!(
-        "cycle={cycle} open={opened} frame={} {point:?} hidden={} pool={}/{} registry={} \
+        "cycle={cycle} phase={phase} frame={} {point:?} hidden={} pool={}/{} registry={} \
          pending={}/{} completed/submitted={}/{} decoded={} cache={:?} uploads={}/{} asset_bytes={}",
         e.last_report().frame,
         gfx.hidden_leaf_count(),
@@ -198,10 +203,8 @@ fn memory_summary(cycle: usize) {
     }
 }
 
-#[test]
-#[ignore = "requires local game data, AOT, a GPU adapter and ps"]
-fn settings_cycles() {
-    let (_saves, mut e) = boot();
+fn start_story(case: &str) -> (Saves, Engine) {
+    let (saves, mut e) = boot(case);
     let mut warm = Peak::default();
     warm.tick(&mut e, 540);
     e.set_cursor(820, 405);
@@ -214,6 +217,14 @@ fn settings_cycles() {
     }
     warm.tick(&mut e, 60);
     assert!(e.aot_stats().native > 0);
+    (saves, e)
+}
+
+#[test]
+#[ignore = "requires local game data, AOT, a GPU adapter and ps"]
+fn settings_cycles() {
+    let (_saves, mut e) = start_story("settings");
+    let mut warm = Peak::default();
     assert!(e
         .call_task_at_label("es.IDBtnTask", b"ES.GAMEMAIN.BTN.MENU.ON")
         .unwrap());
@@ -245,4 +256,103 @@ fn settings_cycles() {
     if exits.len() > 20 {
         check_window(&exits);
     }
+}
+
+impl Peak {
+    fn click(&mut self, e: &mut Engine, x: i64, y: i64, wait: usize) {
+        e.set_cursor(x, y);
+        self.tick(e, 2);
+        e.set_input("MOUSE_L", true);
+        self.tick(e, 1);
+        e.set_input("MOUSE_L", false);
+        self.tick(e, wait);
+    }
+
+    fn call(&mut self, e: &mut Engine, label: &[u8], frames: usize) {
+        assert!(e.call_task_at_label("es.IDBtnTask", label).unwrap());
+        self.tick(e, frames);
+    }
+}
+
+fn scenario(e: &Engine) -> (u32, u32) {
+    e.task_positions()
+        .into_iter()
+        .find(|(name, _, _)| name == "es.ScenarioScript")
+        .map(|(_, s, p)| (s, p))
+        .expect("live scenario")
+}
+
+fn expect_page(e: &Engine, expected: &str) {
+    let pages = ["GAMEMAIN", "MENU", "SAVE", "SAVECONF", "LOAD", "LOADCONF", "CGMODE"];
+    let active: Vec<_> = pages
+        .into_iter()
+        .filter(|key| visible(e, &format!("ES.{key}.")) > 0)
+        .collect();
+    assert_eq!(active, [expected], "frame {}", e.last_report().frame);
+}
+
+#[test]
+#[ignore = "requires local game data, AOT, a GPU adapter and ps"]
+fn save_load_gallery_cycles() {
+    let (saves, mut e) = start_story("gallery");
+    let slot = saves.0.join("save00001.sd");
+    let saved = scenario(&e);
+    let text = e.debug_text_state().unwrap();
+    assert!(!text.0.is_empty());
+    expect_page(&e, "GAMEMAIN");
+    resources(&e, 0, "story");
+    let profile = std::env::var("YU_PROFILE_RSS").as_deref() == Ok("1");
+    let mut exits = Vec::with_capacity(20);
+    for cycle in 1..=20 {
+        let mut peak = Peak::default();
+        peak.call(&mut e, b"ES.GAMEMAIN.BTN.MENU.ON", 90);
+        expect_page(&e, "MENU");
+        peak.call(&mut e, b"ES.MENU.BTN.SAVE.ON", 90);
+        expect_page(&e, "SAVE");
+        let writes = e.save_snapshot().unwrap().save_calls;
+        peak.click(&mut e, 130, 190, 52);
+        if cycle > 1 {
+            expect_page(&e, "SAVECONF");
+            peak.click(&mut e, 410, 382, 127);
+        } else {
+            peak.tick(&mut e, 75);
+        }
+        expect_page(&e, "SAVE");
+        assert!(slot.is_file() && e.save_snapshot().unwrap().save_calls > writes);
+        resources(&e, cycle, "saved");
+        peak.call(&mut e, b"ES.SAVE.BTN.BACK.ON", 90);
+        expect_page(&e, "MENU");
+        peak.call(&mut e, b"ES.MENU.BTN.BACK.ON", 90);
+        expect_page(&e, "GAMEMAIN");
+        for _ in 0..12 {
+            peak.click(&mut e, 820, 405, 7);
+        }
+        peak.tick(&mut e, 60);
+        assert_ne!(scenario(&e), saved);
+        peak.call(&mut e, b"ES.GAMEMAIN.BTN.MENU.ON", 90);
+        expect_page(&e, "MENU");
+        peak.call(&mut e, b"ES.MENU.BTN.LOAD.ON", 90);
+        expect_page(&e, "LOAD");
+        peak.click(&mut e, 130, 190, 52);
+        expect_page(&e, "LOADCONF");
+        let reads = e.save_snapshot().unwrap().load_calls;
+        peak.click(&mut e, 410, 382, 247);
+        expect_page(&e, "GAMEMAIN");
+        assert!(e.save_snapshot().unwrap().load_calls > reads);
+        assert_eq!(scenario(&e), saved);
+        assert!(e.debug_text_state().unwrap() == text);
+        resources(&e, cycle, "loaded");
+        peak.call(&mut e, b"ES.GAMEMAIN.BTN.CGMODE.ON", 120);
+        expect_page(&e, "CGMODE");
+        resources(&e, cycle, "gallery");
+        peak.call(&mut e, b"ES.CGMODE.BTN.BACK.ON", 90);
+        expect_page(&e, "GAMEMAIN");
+        assert_eq!(scenario(&e), saved);
+        exits.push(resources(&e, cycle, "exit"));
+        if profile && matches!(cycle, 6 | 10 | 16 | 20) {
+            memory_summary(cycle);
+        }
+        eprintln!("cycle={cycle} {peak:?}");
+    }
+    check_window(&exits);
 }
