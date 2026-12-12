@@ -321,11 +321,21 @@ struct Entry {
     last_use: u64,
 }
 
+struct TextJobSlot {
+    draw_buf: wgpu::Buffer,
+    draw_cap: u64,
+    count_buf: wgpu::Buffer,
+    bind_key: Option<(u64, usize)>,
+    bind_group: Option<wgpu::BindGroup>,
+}
+
 pub(crate) struct TextGpuRenderer {
     pipeline: wgpu::ComputePipeline,
     layout: wgpu::BindGroupLayout,
     cache: BTreeMap<LayerId, Entry>,
     atlas: GlyphAtlas,
+    job_slots: Vec<TextJobSlot>,
+    next_slot: usize,
     clock: u64,
     pub total_jobs: u64,
     pub total_glyphs: u64,
@@ -411,6 +421,8 @@ impl TextGpuRenderer {
             layout,
             cache: BTreeMap::new(),
             atlas: GlyphAtlas::new(),
+            job_slots: Vec::new(),
+            next_slot: 0,
             clock: 0,
             total_jobs: 0,
             total_glyphs: 0,
@@ -420,6 +432,7 @@ impl TextGpuRenderer {
 
     pub fn begin_frame(&mut self) {
         self.atlas.begin_frame();
+        self.next_slot = 0;
     }
 
     pub fn atlas_stats(&self) -> String {
@@ -438,7 +451,8 @@ impl TextGpuRenderer {
 
     pub fn clear(&mut self) {
         self.cache.clear();
-
+        self.job_slots.clear();
+        self.next_slot = 0;
         self.atlas = GlyphAtlas::new();
     }
 
@@ -490,43 +504,73 @@ impl TextGpuRenderer {
         for (page, draws) in by_page {
             let draw_bytes = (draws.len() * std::mem::size_of::<GpuDraw>()).max(4) as u64;
             draw_bytes_total += draw_bytes as usize;
-            let draw_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("yu-backend-wgpu text draws"),
-                size: draw_bytes,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            ctx.queue.write_buffer(&draw_buf, 0, bytemuck::cast_slice(&draws));
+            let slot_idx = self.next_slot;
+            self.next_slot += 1;
+            if slot_idx == self.job_slots.len() {
+                let draw_cap = draw_bytes.next_power_of_two().max(4096);
+                let draw_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("yu-backend-wgpu text draws"),
+                    size: draw_cap,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let count_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("yu-backend-wgpu text draw count"),
+                    size: 4,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                self.job_slots.push(TextJobSlot {
+                    draw_buf,
+                    draw_cap,
+                    count_buf,
+                    bind_key: None,
+                    bind_group: None,
+                });
+            }
+            let slot = &mut self.job_slots[slot_idx];
+            if draw_bytes > slot.draw_cap {
+                let draw_cap = draw_bytes.next_power_of_two();
+                slot.draw_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("yu-backend-wgpu text draws"),
+                    size: draw_cap,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                slot.draw_cap = draw_cap;
+                slot.bind_key = None;
+                slot.bind_group = None;
+            }
+            ctx.queue.write_buffer(&slot.draw_buf, 0, bytemuck::cast_slice(&draws));
             let draw_count = draws.len() as u32;
-            let count_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("yu-backend-wgpu text draw count"),
-                size: 4,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            ctx.queue.write_buffer(&count_buf, 0, &draw_count.to_le_bytes());
-            let bind_group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("yu-backend-wgpu text glyph bind group"),
-                layout: &self.layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&target.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&self.atlas.pages[page].view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: draw_buf.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: count_buf.as_entire_binding(),
-                    },
-                ],
-            });
+            ctx.queue.write_buffer(&slot.count_buf, 0, &draw_count.to_le_bytes());
+            let bind_key = (target.id, page);
+            if slot.bind_key != Some(bind_key) || slot.bind_group.is_none() {
+                slot.bind_group = Some(ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("yu-backend-wgpu text glyph bind group"),
+                    layout: &self.layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(&target.view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(&self.atlas.pages[page].view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: slot.draw_buf.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: slot.count_buf.as_entire_binding(),
+                        },
+                    ],
+                }));
+                slot.bind_key = Some(bind_key);
+            }
+            let bind_group = slot.bind_group.as_ref().expect("bind group created above").clone();
             jobs.push(TextGpuJob {
                 base: Rc::clone(&base),
                 target: Rc::clone(&target),
@@ -567,7 +611,15 @@ impl TextGpuRenderer {
             let Some(victim) = victim else {
                 break;
             };
-            self.cache.remove(&victim);
+            if let Some(removed) = self.cache.remove(&victim) {
+                let target_id = removed.target.id;
+                for slot in &mut self.job_slots {
+                    if slot.bind_key.is_some_and(|(id, _)| id == target_id) {
+                        slot.bind_key = None;
+                        slot.bind_group = None;
+                    }
+                }
+            }
         }
     }
 }
