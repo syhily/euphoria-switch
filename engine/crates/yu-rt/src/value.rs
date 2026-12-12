@@ -1021,6 +1021,15 @@ impl VariableStore {
         true
     }
 
+    #[cfg(any(yu_aot, test))]
+    pub(crate) fn write_skipped_counter(&mut self, r: VarRef, skipped: usize) -> bool {
+        if skipped == 0 || !self.write_scalar_int_op(r, 0, skipped as i64) {
+            return false;
+        }
+        self.generation = self.generation.wrapping_add(skipped as u64 - 1);
+        true
+    }
+
     #[inline]
     pub fn write_array_int_op(&mut self, r: VarRef, indices: &[i64], op: u8, rhs: i64) -> bool {
         let Some(slot) = self.cell_mut(r) else {
@@ -2181,6 +2190,24 @@ mod tests {
                 assert_eq!(store.slot(var).unwrap().to_values(), expected);
             }
         }
+    }
+
+    #[test]
+    fn skipped_counter_matches_sequential_writes_and_generation() {
+        let mut store = VariableStore::new();
+        let counter = VarRef::new(VarSpace::At, 7);
+        store.reset_scalar_int(counter, 99);
+        let before = store.generation();
+        assert!(!store.write_skipped_counter(counter, 0));
+        assert_eq!(store.scalar_int(counter), Some(99));
+        assert!(store.write_skipped_counter(counter, 76));
+        assert_eq!(store.scalar_int(counter), Some(76));
+        assert_eq!(store.generation(), before + 76);
+        store.declare(counter, ElemType::Int, &[2], &Value::Int(5));
+        let before = store.generation();
+        assert!(!store.write_skipped_counter(counter, 76));
+        assert_eq!(store.generation(), before);
+        assert_eq!(store.array_int_1d(counter, 1), Some(5));
     }
 
     #[test]

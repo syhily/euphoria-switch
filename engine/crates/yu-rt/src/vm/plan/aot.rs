@@ -43,6 +43,7 @@ enum Sink {
     },
     Scan {
         end: u32,
+        counter: Option<(u16, u8)>,
         array: u16,
         op: u8,
         constant: Option<i64>,
@@ -220,7 +221,13 @@ fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
     if tail < pc + 4 || !matches!(ops.get(tail)?.plan, Plan::LoopEnd) || !matches!(ops[tail - 1].plan, Plan::IfEnd) {
         return None;
     }
-    let guard = lower(ops[pc + 1], exprs)?;
+    let first = lower(ops[pc + 1], exprs)?;
+    let (counter, guard) = match first.sink {
+        Sink::Assign(id, 0) if first.regs == [Reg::Counter] && tail >= pc + 5 => {
+            (Some((id, first.opcode)), lower(ops[pc + 2], exprs)?)
+        }
+        _ => (None, first),
+    };
     let Sink::Branch(0, close, fused) = guard.sink else {
         return None;
     };
@@ -229,6 +236,11 @@ fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
     }
     let (array, op, constant) = match guard.regs.as_slice() {
         [Reg::Counter, Reg::Index(v, 0), Reg::Imm(n), Reg::Binary(op, 1, 2)] => (*v, *op, Some(*n)),
+        [Reg::Load(id), Reg::Index(v, 0), Reg::Imm(n), Reg::Binary(op, 1, 2)]
+            if counter.is_some_and(|(var, _)| var == *id) =>
+        {
+            (*v, *op, Some(*n))
+        }
         [Reg::Imm(0), Reg::Index(a, 0), Reg::Counter, Reg::Index(b, 2), Reg::Binary(op, 1, 3)] if a == b => {
             (*a, *op, None)
         }
@@ -240,6 +252,7 @@ fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
     let mut head = lower(ops[pc], exprs)?;
     head.sink = Sink::Scan {
         end,
+        counter,
         array,
         op,
         constant,
@@ -672,14 +685,19 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             ),
             Sink::Scan {
                 end,
+                counter,
                 array,
                 op,
                 constant,
                 hits,
-            } => writeln!(
-                out,
-                "start_loop(st,{here},{end},r{val})?;scan_prefix(vm,st,{array},{op},{constant:?},{hits:?});"
-            ),
+            } => {
+                writeln!(out, "start_loop(st,{here},{end},r{val})?;").unwrap();
+                if let Some((var, opcode)) = counter {
+                    writeln!(out, "scan_counted_prefix(vm,st,{array},{op},{constant:?},{hits:?},({var},{opcode}));")
+                } else {
+                    writeln!(out, "scan_prefix(vm,st,{array},{op},{constant:?},{hits:?});")
+                }
+            },
             Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
             Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
             Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
@@ -872,13 +890,34 @@ fn reset_rows(vm: &mut Vm, st: &ExecState, ids: [u16; 4], limit: i64, cols: usiz
 }
 
 #[cfg(yu_aot)]
-#[inline(always)]
-fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Option<i64>, hits: [u8; 3]) {
-    let Some(slot) = vm.store.slot(at(array)) else { return };
-    let ([len], crate::value::SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
+fn scan_counted_prefix(
+    vm: &mut Vm,
+    st: &mut ExecState,
+    array: u16,
+    op: u8,
+    constant: Option<i64>,
+    hits: [u8; 3],
+    (id, opcode): (u16, u8),
+) {
+    if vm.store.scalar_int(at(id)).is_none() {
         return;
+    }
+    let skipped = scan_prefix(vm, st, array, op, constant, hits);
+    if skipped > 0 {
+        assert!(vm.store.write_skipped_counter(at(id), skipped));
+        vm.command_hits.add(opcode, skipped as u64);
+        *vm.fused_commands.as_mut().expect("uncapped execution") += skipped;
+    }
+}
+
+#[cfg(yu_aot)]
+#[inline(always)]
+fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Option<i64>, hits: [u8; 3]) -> usize {
+    let Some(slot) = vm.store.slot(at(array)) else { return 0 };
+    let ([len], crate::value::SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
+        return 0;
     };
-    let Some(values) = values.get(..*len) else { return };
+    let Some(values) = values.get(..*len) else { return 0 };
     let skipped = scan_false_iterations(st, values, op, constant);
     if skipped != 0 {
         for opcode in hits {
@@ -886,6 +925,7 @@ fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Op
         }
         *vm.fused_commands.as_mut().expect("uncapped execution") += skipped * 3;
     }
+    skipped
 }
 
 #[cfg(any(yu_aot, test))]
@@ -1147,6 +1187,41 @@ mod tests {
             *else_pc = 2;
         }
         assert!(!generated(&ops).contains("scan_prefix"));
+    }
+
+    #[test]
+    fn guarded_scan_forwards_only_a_plain_loop_counter_assignment() {
+        let op = |plan| Op { opcode: 7, plan };
+        let mut ops = [
+            op(Plan::Loop {
+                limit: ExprRef::Const(3),
+                end_pc: 5,
+            }),
+            scalar(ExprRef::Code { start: 0, len: 1 }),
+            op(Plan::If {
+                cond: ExprRef::Code { start: 1, len: 4 },
+                else_pc: 0,
+                end_pc: 4,
+                fused_end_opcode: 7,
+            }),
+            Op::GENERIC,
+            op(Plan::IfEnd),
+            op(Plan::LoopEnd),
+        ];
+        let mut exprs = [
+            ExprOp::LoadLc,
+            ExprOp::LoadVar(VarRef::new(VarSpace::At, 1400)),
+            ExprOp::LoadArr1(VarRef::new(VarSpace::At, 12)),
+            ExprOp::ConstI32(0),
+            ExprOp::Bin(0x3e),
+        ];
+        assert!(guarded_scan(&ops, &exprs, 0).is_some());
+        exprs[1] = ExprOp::LoadVar(VarRef::new(VarSpace::At, 1401));
+        assert!(guarded_scan(&ops, &exprs, 0).is_none());
+        exprs[1] = ExprOp::LoadLc;
+        assert!(guarded_scan(&ops, &exprs, 0).is_some());
+        ops[1] = scalar(ExprRef::Const(1));
+        assert!(guarded_scan(&ops, &exprs, 0).is_none());
     }
 
     #[test]
