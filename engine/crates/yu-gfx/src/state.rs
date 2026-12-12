@@ -2329,8 +2329,7 @@ impl GfxState {
             "MFILE" => Value::Str(match &layer.texture {
                 TextureRef::Asset(key) => key.clone(),
                 TextureRef::Snapshot(id) => match self.frozen_surface(*id) {
-                    Some(crate::FrozenSurface::Asset(asset)) => asset.key.to_vec(),
-                    Some(crate::FrozenSurface::Fill(fill)) => fill.source_file.as_deref().unwrap_or_default().to_vec(),
+                    Some(surface) => surface.source_file().map_or_else(Vec::new, |file| file.to_vec()),
                     None => self.snapshot_files.get(id).cloned().unwrap_or_default(),
                 },
                 _ => Vec::new(),
@@ -5712,34 +5711,38 @@ impl GfxState {
         }
     }
 
-    fn update_surface(&mut self, source: &LayerId, marks_alpha: bool, edit: SurfaceEdit) -> bool {
-        let Some(layer) = self.layer(source) else {
+    fn update_surface(&mut self, target: &LayerId, marks_alpha: bool, edit: SurfaceEdit<'_>) -> bool {
+        let Some(layer) = self.layer(target) else {
             return false;
         };
-        let solid = matches!(layer.texture, TextureRef::SolidBlack1x1);
-        let previous = match layer.texture {
-            TextureRef::Snapshot(id) => Some(id),
-            _ => None,
-        };
-        if self.image_target_counts.contains_key(source) || self.baked_images.borrow().contains_key(source) {
+        if layer.texture_status != LayerStatus::Executable
+            || self.image_target_counts.contains_key(target)
+            || self.baked_images.borrow().contains_key(target)
+        {
             return false;
         }
+        let solid = matches!(layer.texture, TextureRef::SolidBlack1x1);
+        let previous = match layer.texture {
+            TextureRef::Snapshot(id) if self.frozen_surface(id).is_some() => Some(id),
+            TextureRef::Snapshot(_) | TextureRef::Movie { .. } | TextureRef::Offscreen(_) => return false,
+            _ => None,
+        };
         let surface = match (previous, solid, &edit) {
-            (_, _, SurfaceEdit::Scale(..)) => self.layer_surface(source),
+            (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                 layer.fill.unwrap_or_default(),
             )
             .map(crate::FrozenSurface::Fill),
-            _ => self.layer_surface(source),
+            _ => self.layer_surface(target),
         };
         let Some(surface) = surface else {
             return false;
         };
         if previous.is_none()
-            && (self.image_source_counts.contains_key(source)
-                || self.copy_log.iter().any(|copy| copy.source.layer() == Some(source)))
+            && (self.image_source_counts.contains_key(target)
+                || self.copy_log.iter().any(|copy| copy.source.layer() == Some(target)))
         {
             return false;
         }
@@ -5748,10 +5751,18 @@ impl GfxState {
             || self
                 .image_log
                 .iter()
-                .any(|op| op.source2.as_ref() == Some(source) || op.source3.as_ref() == Some(source))
+                .any(|op| op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target))
         {
             return false;
         }
+        let cross_file = match edit {
+            SurfaceEdit::Scale(input, ..) if input != target => Some(match &layer.texture {
+                TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(key.as_slice())),
+                TextureRef::Snapshot(id) => self.frozen_surface(*id).and_then(|s| s.source_file().cloned()),
+                _ => None,
+            }),
+            _ => None,
+        };
         if let Some(previous) = previous {
             let pinned = self.snapshot_reads.contains_key(&previous)
                 || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
@@ -5761,29 +5772,38 @@ impl GfxState {
             }
         }
         let next = match edit {
-            SurfaceEdit::Scale(size, linear, region) => surface.scaled(size, linear, region),
+            SurfaceEdit::Scale(_, size, linear, region) => {
+                let mut result = surface.scaled(size, linear, region);
+                if let Some(file) = cross_file {
+                    self.glyph_chains.remove(target);
+                    result.set_source_file(file);
+                }
+                result
+            }
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
         };
         if solid {
             if let crate::FrozenSurface::Fill(fill) = &next {
-                let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
-                layer.fill = Some(fill.rgba);
-                layer.alpha_aware |= marks_alpha;
-                self.clear_layer_texts(source);
-                return true;
+                if fill.canvas == fill.covered && fill.source_file.is_none() {
+                    let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+                    layer.fill = Some(fill.rgba);
+                    layer.alpha_aware |= marks_alpha;
+                    self.clear_layer_texts(target);
+                    return true;
+                }
             }
         }
         let id = CopyId(self.next_copy());
-        self.frozen_pixels.insert(id, (source.clone(), next));
-        let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
+        self.frozen_pixels.insert(id, (target.clone(), next));
+        let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
         if previous.is_some() && layer.display_rect == previous {
             layer.display_rect = Some(id);
         }
         layer.alpha_aware |= marks_alpha;
-        self.clear_layer_texts(source);
+        self.clear_layer_texts(target);
         true
     }
 
@@ -6031,8 +6051,8 @@ impl GfxState {
                 width: w.round() as u32,
                 height: h.round() as u32,
             });
-        if executable && target.as_ref() == Some(source) && !region_from_fixed {
-            if let Some(size) = scaled_size {
+        if executable && !region_from_fixed {
+            if let (Some(size), Some(dest)) = (scaled_size, target.as_ref()) {
                 let region = match (x, y, x2, y2) {
                     (Some(x), Some(y), Some(x2), Some(y2)) if x <= x2 && y <= y2 => {
                         let coords = [x, y, x2, y2];
@@ -6049,17 +6069,18 @@ impl GfxState {
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
                     && self.update_surface(
-                        source,
+                        dest,
                         false,
-                        SurfaceEdit::Scale(size, image_action.is_bilinear_scale(), region),
+                        SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region),
                     )
                 {
-                    self.set_scaled_size(source, size);
+                    self.set_scaled_size(dest, size);
                     return;
                 }
             }
             if let Some(paint) = set
                 .as_ref()
+                .filter(|_| target.as_ref() == Some(source))
                 .and_then(EngineValue::as_int)
                 .and_then(|value| crate::surface::Paint::new(&image_action, value))
             {
@@ -7919,8 +7940,8 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
     (width > 0 && height > 0).then_some((SizeU32 { width, height }, Some((x0, y0))))
 }
 
-enum SurfaceEdit {
-    Scale(SizeU32, bool, Option<[i32; 4]>),
+enum SurfaceEdit<'a> {
+    Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }

@@ -133,6 +133,17 @@ impl Stats {
                     visible.swap(a, b);
                     "SWAP2"
                 }
+                ScaleTo(_, dst, _, linear, _) => {
+                    if !live[dst] {
+                        visible[dst] = true;
+                    }
+                    live[dst] = true;
+                    if linear {
+                        "SIZE2_TO"
+                    } else {
+                        "SIZE_TO"
+                    }
+                }
                 Scale(_, _, linear, _) => {
                     if linear {
                         "SIZE2"

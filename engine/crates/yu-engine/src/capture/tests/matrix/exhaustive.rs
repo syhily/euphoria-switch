@@ -13,6 +13,8 @@ const CLASSES: &[Name] = &[
     "SWAP2",
     "SIZE",
     "SIZE2",
+    "SIZE_TO",
+    "SIZE2_TO",
     "HORIZONTAL",
     "VERTICAL",
     "REVERSE",
@@ -107,6 +109,11 @@ impl State {
             }
             "SWAP2" if a != b && self.slots[b] == Ready => Swap(a, b),
             "SIZE" | "SIZE2" => Scale(a, (4, 2), op == "SIZE2", None),
+            "SIZE_TO" | "SIZE2_TO" if a != b => {
+                self.slots[b] = Ready;
+                self.focus = b;
+                return Some((self, ScaleTo(a, b, (4, 2), op == "SIZE2_TO", None)));
+            }
             "HORIZONTAL" => Modify(a, H),
             "VERTICAL" => Modify(a, V),
             "REVERSE" => Modify(a, Invert),
@@ -122,7 +129,11 @@ impl State {
         };
         for offset in 0..4 {
             let a = (self.focus + offset) % 4;
-            let choices = if matches!(op, "COPY" | "COPY2" | "SWAP2") { 3 } else { 1 };
+            let choices = if matches!(op, "COPY" | "COPY2" | "SWAP2" | "SIZE_TO" | "SIZE2_TO") {
+                3
+            } else {
+                1
+            };
             for delta in 1..=choices {
                 if let Some((next, step)) = self.bind(op, a, (a + delta) % 4) {
                     steps.push(step);

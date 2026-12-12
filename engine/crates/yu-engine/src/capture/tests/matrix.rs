@@ -27,6 +27,7 @@ enum Step {
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
     Scale(usize, (usize, usize), bool, Option<Rect>),
+    ScaleTo(usize, usize, (usize, usize), bool, Option<Rect>),
     Swap(usize, usize),
     Render,
 }
@@ -120,10 +121,17 @@ impl Model {
                 self.layers[i] = Some(fixture(w, h, self.seed, i));
                 self.visible[i] = true;
             }
-            Scale(i, size, linear, region) => {
-                let old = self.layers[i].take()?;
-                self.layers[i] = Some(reference_scale(&old, self.sizes[i], size, linear, region));
-                self.sizes[i] = size;
+            Scale(src, size, linear, region) | ScaleTo(src, _, size, linear, region) => {
+                let dst = match step {
+                    ScaleTo(_, dst, ..) => dst,
+                    _ => src,
+                };
+                let old = self.layers[src].as_ref()?;
+                if self.layers[dst].is_none() {
+                    self.visible[dst] = true;
+                }
+                self.layers[dst] = Some(reference_scale(old, self.sizes[src], size, linear, region));
+                self.sizes[dst] = size;
             }
             Canvas(i, size) => {
                 assert_eq!(size, (w, h));
@@ -259,7 +267,10 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             bounds = rect;
         }
         Swap(a, b) => args.extend([act("ID", id(a)), act("ID2", id(b)), act("SWAP2", Value::Int(1))]),
-        Scale(i, (w, h), linear, rect) => {
+        Scale(i, (w, h), linear, rect) | ScaleTo(i, _, (w, h), linear, rect) => {
+            if let ScaleTo(_, dst, ..) = step {
+                args.push(act("ID2", id(dst)));
+            }
             bounds = rect;
             args.extend([
                 act("ID", id(i)),
@@ -465,7 +476,7 @@ impl Runner {
             model.execute(step).expect("illegal test input");
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
-            if let Scale(i, (w, h), ..) = step {
+            if let Scale(i, (w, h), ..) | ScaleTo(_, i, (w, h), ..) = step {
                 for (key, value) in [("SX", w), ("SY", h)] {
                     let result = gfx.query_info(
                         "CGINFO",
@@ -618,7 +629,67 @@ fn scale_cases(runner: &mut Runner) {
     }
 }
 
+fn cross_scale_cases(runner: &mut Runner) {
+    for size in SIZES {
+        let (w, h) = size;
+        for linear in [false, true] {
+            for rect in [None, Some([-1, 1, w as i64 - 1, h as i64])] {
+                for (src, setup) in [
+                    (0, vec![Create(0)]),
+                    (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x6c47a3d9, None))]),
+                    (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
+                    (
+                        1,
+                        vec![
+                            Create(0),
+                            Copy(0, 1, false, Some([1, 0, w as i64, h as i64 - 2])),
+                            End(0),
+                        ],
+                    ),
+                ] {
+                    for prior in [
+                        vec![],
+                        vec![Create(2)],
+                        vec![Canvas(2, size), Modify(2, Paint(3, 0x78dd42ef, None))],
+                        vec![Copy(src, 2, true, None)],
+                    ] {
+                        for visible in [false, true] {
+                            for cross_frame in [false, true] {
+                                let mut steps = setup.clone();
+                                steps.push(Show(src, visible));
+                                steps.extend_from_slice(&prior);
+                                if !prior.is_empty() {
+                                    steps.extend([Show(2, !visible), Copy(2, 3, false, None)]);
+                                }
+                                if cross_frame {
+                                    steps.push(Render);
+                                }
+                                steps.extend([
+                                    ScaleTo(src, 2, (w + 2, 2), linear, rect),
+                                    Modify(src, Invert),
+                                    End(src),
+                                    Create(src),
+                                    Render,
+                                    Scale(2, (2, h + 1), !linear, None),
+                                    Render,
+                                    ScaleTo(2, src, size, linear, rect),
+                                    End(2),
+                                    Render,
+                                ]);
+                                if let Err((n, err)) = runner.run(size, 42, &steps) {
+                                    panic!("size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}", steps[n]);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn parameterized(runner: &mut Runner) {
+    cross_scale_cases(runner);
     scale_cases(runner);
     direct_changes(runner, false);
     direct_changes(runner, true);
@@ -686,6 +757,44 @@ fn last_reader_releases_copies_from_an_earlier_frame() {
         event(&table, 2, Render),
     ]);
     assert!(gfx.copies().is_empty(), "orphaned copies: {}", gfx.copies().len());
+}
+
+#[test]
+fn cross_scale_changes_pixels_but_preserves_target_file() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let mut store = empty_store();
+    for (i, key) in NAMES.iter().take(2).enumerate() {
+        store.insert_rgba(key, 3, 3, fixture(3, 3, 42, i));
+    }
+    gfx.set_resident_assets(store.resident_assets());
+    let steps = [
+        Create(0),
+        Create(1),
+        ScaleTo(0, 1, (6, 6), false, None),
+        End(0),
+        Copy(1, 2, false, None),
+        ScaleTo(1, 3, (6, 6), true, None),
+    ];
+    for step in steps {
+        gfx.consume_events(&[event(&table, 1, step)]);
+        check_state(&gfx).unwrap();
+    }
+    for (i, file) in [(1, b"B".as_slice()), (2, b"B"), (3, b"")] {
+        let query = |key| {
+            gfx.query_info_with(
+                "CGINFO",
+                &[
+                    arg(&table, "CGINFO", "ID", Value::Str(NAMES[i].to_vec())),
+                    arg(&table, "CGINFO", key, Value::Int(1)),
+                ],
+                Some(&mut NoLookup),
+            )
+            .unwrap()
+        };
+        assert_eq!(query("MFILE"), Value::Str(file.to_vec()));
+        assert_eq!(query("COLOR"), Value::Int(0x38b52a));
+    }
 }
 
 #[test]
@@ -878,7 +987,14 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     let target = rng.take(4);
     let scaled = (1 + rng.take(8), 1 + rng.take(7));
     steps.push(Scale(target, scaled, rng.take(2) == 0, Some(rng.rect(size))));
-    steps.extend([Copy(target, 1 + rng.take(3), false, None), End(0), Render]);
+    steps.push(Copy(target, 1 + rng.take(3), false, None));
+    let dst = 1 + rng.take(3);
+    let rect = (rng.take(2) == 0).then(|| rng.rect(size));
+    steps.extend([
+        ScaleTo(0, dst, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, rect),
+        End(0),
+        Render,
+    ]);
     steps
 }
 
@@ -888,7 +1004,7 @@ fn legal(steps: &[Step]) -> bool {
         match step {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
-            Copy(a, b, ..) if live[a] => live[b] = true,
+            Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
             Modify(i, _) | Scale(i, ..) | Show(i, _) if live[i] => {}
             Swap(a, b) if live[a] && live[b] => {}
             Render => {}

@@ -123,6 +123,7 @@ impl Paint {
 #[derive(Clone)]
 pub struct FrozenAsset {
     pub key: Rc<[u8]>,
+    source_file: Option<Rc<[u8]>>,
     pub pixels: Rc<Texture>,
     origin: (u32, u32),
     covered: SizeU32,
@@ -152,6 +153,7 @@ impl PartialEq for FrozenAsset {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.pixels, &other.pixels)
             && self.key == other.key
+            && self.source_file == other.source_file
             && self.origin == other.origin
             && self.covered == other.covered
             && self.display == other.display
@@ -171,6 +173,20 @@ pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
 }
 
 impl FrozenSurface {
+    pub(crate) fn source_file(&self) -> Option<&Rc<[u8]>> {
+        match self {
+            Self::Asset(asset) => asset.source_file.as_ref(),
+            Self::Fill(fill) => fill.source_file.as_ref(),
+        }
+    }
+
+    pub(crate) fn set_source_file(&mut self, file: Option<Rc<[u8]>>) {
+        match self {
+            Self::Asset(asset) => asset.source_file = file,
+            Self::Fill(fill) => fill.source_file = file,
+        }
+    }
+
     pub(crate) fn canvas(&self) -> SizeU32 {
         match self {
             Self::Fill(fill) => fill.canvas,
@@ -214,10 +230,7 @@ impl FrozenSurface {
             return self;
         }
         if (w, h) == (canvas.width, canvas.height) {
-            let source_file = match &self {
-                Self::Fill(fill) => fill.source_file.clone(),
-                Self::Asset(asset) => Some(Rc::clone(&asset.key)),
-            };
+            let source_file = self.source_file().cloned();
             let color = match (&self, paint) {
                 (_, Paint::Color(rgba)) => Some(rgba),
                 (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => Some(paint.color(fill.rgba)),
@@ -288,12 +301,13 @@ impl FrozenSurface {
                 }
             }
         }
-        let key = match self {
-            Self::Asset(asset) => asset.key,
-            Self::Fill(fill) => fill.source_file.unwrap_or_default(),
+        let (key, source_file) = match self {
+            Self::Asset(asset) => (asset.key, asset.source_file),
+            Self::Fill(fill) => (Rc::default(), fill.source_file),
         };
         Self::Asset(FrozenAsset {
             key,
+            source_file,
             pixels: Rc::new(Texture { width, height, rgba }),
             origin: (0, 0),
             covered: size,
@@ -321,9 +335,10 @@ impl FrozenSurface {
         let mut asset = match self {
             Self::Asset(asset) if asset.is_full() => asset,
             other => FrozenAsset {
+                source_file: other.source_file().cloned(),
                 key: match &other {
                     Self::Asset(asset) => Rc::clone(&asset.key),
-                    Self::Fill(fill) => fill.source_file.clone().unwrap_or_default(),
+                    Self::Fill(_) => Rc::default(),
                 },
                 pixels: Rc::new(other.to_texture()),
                 origin: (0, 0),
@@ -399,6 +414,7 @@ impl ResidentAssets {
         };
         Some(FrozenAsset {
             key: Rc::clone(key),
+            source_file: Some(Rc::clone(key)),
             origin: (0, 0),
             covered: size,
             display: size,
