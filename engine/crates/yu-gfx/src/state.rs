@@ -1633,7 +1633,11 @@ impl GfxState {
         {
             let mut cache = self.diags_cache.borrow_mut();
             if cache.as_ref().is_none_or(|(rev, _)| *rev != self.diags_rev) {
-                let view: Vec<error::FrameDiag> = self.diags.values().cloned().collect();
+                let view: Vec<error::FrameDiag> = {
+                    let mut view: Vec<error::FrameDiag> = self.diags.values().cloned().collect();
+                    view.sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
+                    view
+                };
                 *cache = Some((self.diags_rev, view));
             }
             f.diagnostics.clone_from(
@@ -1644,9 +1648,11 @@ impl GfxState {
             );
         }
 
+        let mut extra_diags = false;
         for (id, texts) in &self.text_draws {
             let images = texts.draws.iter().filter(|draw| draw.image.is_some()).count();
             if images > 0 {
+                extra_diags = true;
                 f.diagnostics.push(crate::error::FrameDiag::new(
                     "gfx.text.image_draws",
                     yu_log::Severity::Verbose,
@@ -1661,8 +1667,10 @@ impl GfxState {
             }
         }
 
-        f.diagnostics
-            .sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
+        if extra_diags {
+            f.diagnostics
+                .sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
+        }
         f.screen_snapshots = self.screen_snapshots.clone();
 
         self.last_screen_key.set(Some(Self::screen_contract_key(
@@ -3817,10 +3825,7 @@ impl GfxState {
                 "CGEND",
                 error::verbose(
                     error::code::LAYER_ALREADY_ABSENT,
-                    format!(
-                        "deleting layer `{}` that never existed (idempotent no-op)",
-                        LayerId::display_bytes(&path_buf)
-                    ),
+                    "deleting layer that never existed (idempotent no-op)",
                 ),
             );
             return;
@@ -4225,7 +4230,15 @@ impl GfxState {
                     return false;
                 }
 
-                &op.source != dest || target == dest || snapshot.is_some()
+                let immutable_source = matches!(
+                    op.source_texture,
+                    Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
+                );
+                let keep = &op.source != dest || target == dest || immutable_source;
+                if !keep {
+                    dropped.push(op.clone());
+                }
+                keep
             });
             for op in &dropped {
                 self.index_forget_image(op);
@@ -6029,8 +6042,18 @@ impl GfxState {
         let frame_start = self.frame_start_seq;
         let previous_len = self.image_log.len();
         self.image_log.retain(|i| {
-            let touches = i.target.as_ref().is_none_or(|t| t != path) && i.source != *path;
-            touches || i.seq >= frame_start
+            let target = i.target.as_ref().unwrap_or(&i.source);
+            if target == path {
+                return i.seq >= frame_start;
+            }
+            if i.source == *path {
+                let immutable_source = matches!(
+                    i.source_texture,
+                    Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
+                );
+                return i.seq >= frame_start || immutable_source;
+            }
+            true
         });
         if self.image_log.len() != previous_len {
             self.rebuild_log_indices();
@@ -8455,6 +8478,52 @@ mod snapshot_index_tests {
             1,
             "image-op entries of rebuilt layers must be kept"
         );
+    }
+
+    #[test]
+    fn file_reset_forgets_cross_layer_ops_and_preserves_immutable_sources() {
+        let mut state = state();
+        let dest = LayerId::new(b"dest".to_vec());
+        let target = LayerId::new(b"target".to_vec());
+        let mut mutable = snapshot_image_op(10, &dest, CopyId(1));
+        mutable.target = Some(target.clone());
+        mutable.source_texture = None;
+        state.push_image_log(mutable);
+        let mut immutable = snapshot_image_op(11, &dest, CopyId(2));
+        immutable.target = Some(target.clone());
+        immutable.source_texture = Some(TextureRef::Asset(b"asset.png".to_vec()));
+        state.push_image_log(immutable);
+
+        state.prune_rebound_image_ops(&dest, true);
+
+        assert_eq!(state.image_log.len(), 1);
+        assert_eq!(state.image_target_counts.get(&target), Some(&1));
+        assert_eq!(
+            state.image_log[0].source_texture,
+            Some(TextureRef::Asset(b"asset.png".to_vec()))
+        );
+    }
+
+    #[test]
+    fn recreated_temporary_layer_keeps_old_immutable_cross_layer_merge() {
+        let mut state = state();
+        let source = LayerId::new(b"tmp".to_vec());
+        let target = LayerId::new(b"target".to_vec());
+        let mut immutable = snapshot_image_op(10, &source, CopyId(1));
+        immutable.target = Some(target.clone());
+        immutable.source_texture = Some(TextureRef::Asset(b"asset.png".to_vec()));
+        state.push_image_log(immutable);
+        let mut mutable = snapshot_image_op(11, &source, CopyId(2));
+        mutable.target = Some(target);
+        mutable.source_texture = None;
+        state.push_image_log(mutable);
+        state.frame_start_seq = 100;
+
+        state.create_image(&source, TextureRef::SolidBlack1x1, None);
+
+        assert_eq!(state.image_log.len(), 1);
+        assert_eq!(state.image_log[0].seq, 10);
+        assert_eq!(state.image_target_counts.len(), 1);
     }
 
     #[test]
