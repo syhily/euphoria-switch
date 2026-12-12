@@ -28,7 +28,7 @@ The result is `dist/euphoria-switch.nsp`. `EUPHORIA_BUNDLE_GAME=0` builds a prog
 reads game data from the SD card (`sdmc:/switch/euphoria/game/`).
 
 Build mechanics — toolchain, the libc/uam bootstraps, the DKSH shader precompiler and packaging —
-are covered in <docs/BUILD.md>.
+are covered in [docs/BUILD.md](docs/BUILD.md).
 
 ## Install
 
@@ -51,8 +51,8 @@ copied to `sdmc:/switch/euphoria/game/`.
 
 ## Localization
 
-Editable JSONL sources live in <switch/assets/translate/>; the build packs them into the NSP.
-Terminology and style guidance are in <docs/translate/>.
+Editable JSONL sources live in [switch/assets/translate/](switch/assets/translate/); the build packs them into the NSP.
+Terminology and style guidance are in [docs/translate/](docs/translate/).
 
 Translation data uses schema `yuris-translate-2`.
 See [NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md) for options.
