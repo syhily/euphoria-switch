@@ -159,8 +159,8 @@ fn check_window(exits: &[Sample]) {
             values[2]
         };
         let early = median(&exits[5..10]);
-        let late = median(&exits[15..20]);
-        eprintln!("median {name} {early} -> {late}");
+        let late = median(&exits[exits.len() - 5..]);
+        eprintln!("median {name} {early} -> {late} (through cycle {})", exits.len());
         if late * 100 > early * percent {
             growth.push(name);
         }
@@ -179,6 +179,23 @@ fn check_window(exits: &[Sample]) {
         eprintln!("RSS increased for five successive cycles; inspect per-cycle deltas");
     }
     assert!(growth.is_empty(), "resource growth: {growth:?}");
+}
+
+fn memory_summary(cycle: usize) {
+    let output = std::process::Command::new("vmmap")
+        .args(["-summary", &std::process::id().to_string()])
+        .output()
+        .expect("YU_PROFILE_RSS requires macOS vmmap");
+    assert!(output.status.success(), "vmmap failed: {}", output.status);
+    let summary = std::str::from_utf8(&output.stdout).unwrap();
+    assert!(summary.contains("MALLOC ZONE"), "missing allocator statistics");
+    for line in summary.lines().filter(|line| {
+        ["Physical footprint:", "IOAccelerator", "MALLOC ZONE", "TOTAL "]
+            .iter()
+            .any(|key| line.starts_with(key))
+    }) {
+        eprintln!("cycle={cycle} {line}");
+    }
 }
 
 #[test]
@@ -202,8 +219,10 @@ fn settings_cycles() {
         .unwrap());
     warm.tick(&mut e, 90);
     sample(&e, 0, false);
-    let mut exits = Vec::new();
-    for cycle in 1..=20 {
+    let profile = std::env::var("YU_PROFILE_RSS").as_deref() == Ok("1");
+    let cycles = if profile { 60 } else { 20 };
+    let mut exits = Vec::with_capacity(cycles);
+    for cycle in 1..=cycles {
         let mut peak = Peak::default();
         assert!(e.call_task_at_label("es.IDBtnTask", b"ES.MENU.BTN.CONFIG.ON").unwrap());
         peak.tick(&mut e, 120);
@@ -211,6 +230,9 @@ fn settings_cycles() {
         assert!(e.call_task_at_label("es.IDBtnTask", b"ES.CONFIG.BTN.BACK.ON").unwrap());
         peak.tick(&mut e, 90);
         exits.push(sample(&e, cycle, false));
+        if profile && matches!(cycle, 6 | 20 | 40 | 60) {
+            memory_summary(cycle);
+        }
         eprintln!("cycle={cycle} {peak:?}");
         if cycle > 1 {
             assert!(
@@ -219,5 +241,8 @@ fn settings_cycles() {
             );
         }
     }
-    check_window(&exits);
+    check_window(&exits[..20]);
+    if exits.len() > 20 {
+        check_window(&exits);
+    }
 }
