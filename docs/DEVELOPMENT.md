@@ -16,7 +16,7 @@ cargo test --workspace --lib
 `cargo test --workspace` runs the library and doc tests; a few `yu-save` tests are
 `#[ignore]`d and require local sample corpora (`YURIS_*` environment variables).
 
-For the desktop save/load smoke test, run from `engine/` with local game data and a Metal or GL adapter. It uses a temporary save directory under `target/`, restarts the engine, loads the first player slot and checks scenario progress and text.
+For the desktop save/load smoke test, run from `engine/` with local game data and a Metal or GL adapter. It uses a temporary save directory under `target/`, checks the on-disk thumbnail against the full-resolution scene frozen when the menu opens, restarts the engine, loads the first player slot and checks scenario progress and text.
 
 ```bash
 cargo run --locked -p yu-rt --example yu-aot -- ../game ../target/save-smoke.rs
