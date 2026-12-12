@@ -3,7 +3,7 @@ use std::path::Path;
 use yu_engine::engine::{Backend, Engine, EngineOptions, FontChoice};
 use yu_engine::project::Project;
 
-#[cfg(target_os = "horizon")]
+#[cfg(any(target_os = "horizon", test))]
 mod audio;
 #[cfg(any(target_os = "horizon", test))]
 mod audio_ring;
@@ -13,7 +13,7 @@ mod cursor;
 mod gpu;
 #[cfg(any(target_os = "horizon", test))]
 mod input;
-#[cfg(target_os = "horizon")]
+#[cfg(any(target_os = "horizon", test))]
 mod sdl;
 #[cfg(any(target_os = "horizon", test))]
 mod viewport;

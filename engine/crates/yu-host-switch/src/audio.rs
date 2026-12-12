@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(dead_code))]
+
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -162,4 +164,37 @@ fn spawn_mixer(shared: Shared) -> Result<std::thread::JoinHandle<()>, String> {
 
 fn last_error() -> String {
     unsafe { CStr::from_ptr(yu_sdl_error()) }.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+#[export_name = "yu_sdl_audio_close"]
+extern "C" fn audio_close_stub(_device: u32) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drop_stops_and_joins_the_mixer_thread() {
+        let running = Arc::new(AtomicBool::new(true));
+        let thread_running = Arc::clone(&running);
+        let (finished_tx, finished_rx) = std::sync::mpsc::channel();
+        let mixer = std::thread::spawn(move || {
+            while thread_running.load(Ordering::Acquire) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            finished_tx.send(()).unwrap();
+        });
+        let inner = AudioInner {
+            device: 0,
+            slot: Slot::default(),
+            ring: Arc::new(SpscRing::new(64)),
+            running,
+            mixer: Mutex::new(Some(mixer)),
+        };
+
+        drop(inner);
+
+        assert!(finished_rx.try_recv().is_ok(), "Drop must wait for the mixer to exit");
+    }
 }

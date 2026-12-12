@@ -1721,10 +1721,13 @@ impl Engine {
             self.sync_input();
         }
 
-        if !self.pulses.is_empty() {
-            self.pulses.clear();
-            self.sync_input();
-        }
+        expire_input_pulses(
+            &mut self.pulses,
+            &mut self.timeline,
+            self.frame,
+            &self.held,
+            self.cursor,
+        );
 
         if !self.deferred_release.is_empty() {
             let releases = std::mem::take(&mut self.deferred_release);
@@ -2174,12 +2177,13 @@ impl Engine {
     }
 
     fn sync_input(&mut self) {
-        let next = self.frame.saturating_add(1);
-        let mut frame = InputFrame::new(self.held.iter().cloned()).with_cursor(self.cursor.0, self.cursor.1);
-        for button in &self.pulses {
-            frame.pulses.insert(button.clone());
-        }
-        self.timeline.set(next, frame);
+        write_input_timeline(
+            &mut self.timeline,
+            self.frame.saturating_add(1),
+            &self.held,
+            &self.pulses,
+            self.cursor,
+        );
     }
 
     pub fn take_sound_diags(&mut self) -> Vec<yu_log::Diag> {
@@ -3723,6 +3727,69 @@ fn first_version_cmp(window: &[u8]) -> Option<u32> {
 
 fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|window| window == needle)
+}
+
+fn write_input_timeline(
+    timeline: &mut InputTimeline,
+    next: u64,
+    held: &BTreeSet<String>,
+    pulses: &BTreeSet<String>,
+    cursor: (i64, i64),
+) {
+    let mut frame = InputFrame::new(held.iter().cloned()).with_cursor(cursor.0, cursor.1);
+    frame.pulses.extend(pulses.iter().cloned());
+    timeline.set(next, frame);
+}
+
+fn expire_input_pulses(
+    pulses: &mut BTreeSet<String>,
+    timeline: &mut InputTimeline,
+    frame: u64,
+    held: &BTreeSet<String>,
+    cursor: (i64, i64),
+) {
+    if pulses.is_empty() {
+        return;
+    }
+    pulses.clear();
+    write_input_timeline(timeline, frame.saturating_add(1), held, pulses, cursor);
+}
+
+#[cfg(test)]
+mod input_pulse_tests {
+    use super::*;
+
+    #[test]
+    fn consumed_pulse_writes_an_unpressed_successor_frame() {
+        let mut timeline = InputTimeline::new();
+        let mut pulses = BTreeSet::from(["MOUSE_U".to_string()]);
+        let held = BTreeSet::new();
+        write_input_timeline(&mut timeline, 1, &held, &pulses, (512, 384));
+        assert!(timeline.effective_shared(1).expect("pulse frame").is_pressed("MOUSE_U"));
+
+        timeline.prune_before(1);
+        expire_input_pulses(&mut pulses, &mut timeline, 1, &held, (512, 384));
+        timeline.prune_before(2);
+
+        assert!(pulses.is_empty());
+        assert!(!timeline
+            .effective_shared(2)
+            .expect("release frame")
+            .is_pressed("MOUSE_U"));
+        assert_eq!(timeline.at(2).expect("release frame").cursor, (512, 384));
+        assert!(!timeline.effective_shared(3).expect("idle frame").is_pressed("MOUSE_U"));
+    }
+
+    #[test]
+    fn held_buttons_survive_pulse_expiration() {
+        let mut timeline = InputTimeline::new();
+        let mut pulses = BTreeSet::from(["MOUSE_D".to_string()]);
+        let held = BTreeSet::from(["KEY_Z".to_string()]);
+        expire_input_pulses(&mut pulses, &mut timeline, 8, &held, (1, 2));
+        let frame = timeline.at(9).expect("release frame");
+        assert!(frame.is_pressed("KEY_Z"));
+        assert!(!frame.is_pressed("MOUSE_D"));
+    }
 }
 
 #[cfg(test)]

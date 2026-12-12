@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(dead_code))]
+
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::time::{Duration, Instant};
 
@@ -154,10 +156,7 @@ impl Display {
     }
 
     fn sync_cursor(&mut self, engine: &mut Engine) {
-        if self.sent_cursor != Some(self.cursor) {
-            engine.set_cursor(self.cursor.0, self.cursor.1);
-            self.sent_cursor = Some(self.cursor);
-        }
+        sync_cursor_state(self.cursor, &mut self.sent_cursor, engine);
     }
 
     fn update_scroll(&mut self, engine: &mut Engine) {
@@ -185,6 +184,23 @@ impl Display {
     }
 }
 
+trait CursorSink {
+    fn set_cursor(&mut self, x: i64, y: i64);
+}
+
+impl CursorSink for Engine {
+    fn set_cursor(&mut self, x: i64, y: i64) {
+        Engine::set_cursor(self, x, y);
+    }
+}
+
+fn sync_cursor_state(cursor: (i64, i64), sent: &mut Option<(i64, i64)>, sink: &mut impl CursorSink) {
+    if *sent != Some(cursor) {
+        sink.set_cursor(cursor.0, cursor.1);
+        *sent = Some(cursor);
+    }
+}
+
 fn config_visible(engine: &Engine) -> bool {
     engine.last_frame().is_some_and(|frame| {
         frame.layers.iter().any(|layer| {
@@ -206,4 +222,34 @@ impl Drop for Display {
 
 fn last_error() -> String {
     unsafe { CStr::from_ptr(yu_sdl_error()) }.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct CursorLog {
+        positions: Vec<(i64, i64)>,
+    }
+
+    impl CursorSink for CursorLog {
+        fn set_cursor(&mut self, x: i64, y: i64) {
+            self.positions.push((x, y));
+        }
+    }
+
+    #[test]
+    fn cursor_sync_sends_initial_position_and_only_actual_changes() {
+        let mut sent = None;
+        let mut log = CursorLog::default();
+        sync_cursor_state((512, 384), &mut sent, &mut log);
+        sync_cursor_state((512, 384), &mut sent, &mut log);
+        sync_cursor_state((513, 384), &mut sent, &mut log);
+        sync_cursor_state((513, 384), &mut sent, &mut log);
+        sync_cursor_state((512, 384), &mut sent, &mut log);
+
+        assert_eq!(log.positions, vec![(512, 384), (513, 384), (512, 384)]);
+        assert_eq!(sent, Some((512, 384)));
+    }
 }
