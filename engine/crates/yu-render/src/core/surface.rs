@@ -19,44 +19,15 @@ impl Surface {
 
     pub fn from_frozen(surface: &yu_gfx::FrozenSurface) -> Self {
         match surface {
-            yu_gfx::FrozenSurface::Fill(fill) => Self::from_fill(fill),
-            yu_gfx::FrozenSurface::Asset(asset) => {
-                let src = &asset.pixels;
-                if asset.is_full() {
-                    return Self::from_texture(src);
-                }
-                let ((x, y), size) = asset.region();
-                let mut out = Self::new(src.width, src.height, [0; 4]);
-                blit_rgba(
-                    src.width,
-                    src.height,
-                    &src.rgba,
-                    &mut out,
-                    i64::from(x),
-                    i64::from(y),
-                    i64::from(x + size.width) - 1,
-                    i64::from(y + size.height) - 1,
-                );
-                out
+            yu_gfx::FrozenSurface::Fill(fill) if fill.canvas == fill.covered => {
+                Self::new(fill.canvas.width, fill.canvas.height, fill.rgba)
+            }
+            yu_gfx::FrozenSurface::Asset(asset) if asset.is_full() => Self::from_texture(&asset.pixels),
+            _ => {
+                let Texture { width, height, rgba } = surface.to_texture();
+                Self { width, height, rgba }
             }
         }
-    }
-
-    pub fn from_fill(fill: &yu_gfx::FrozenFill) -> Self {
-        let (width, height) = (fill.canvas.width, fill.canvas.height);
-        if fill.canvas == fill.covered {
-            return Self::new(width, height, fill.rgba);
-        }
-        let mut out = Self::new(width, height, [0; 4]);
-        let row = fill.rgba.repeat(fill.covered.width as usize);
-        for dst in out
-            .rgba
-            .chunks_exact_mut(width as usize * 4)
-            .take(fill.covered.height as usize)
-        {
-            dst[..row.len()].copy_from_slice(&row);
-        }
-        out
     }
 
     pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {

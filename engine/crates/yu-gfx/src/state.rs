@@ -788,6 +788,25 @@ impl GfxState {
         self.frozen_pixels.get(&id).map(|(_, surface)| surface)
     }
 
+    fn indirect_readers<'a>(
+        screens: &'a BTreeMap<CopyId, Arc<crate::frame::ScreenSnapshot>>,
+        copies: &'a [CopyOp],
+        images: &'a [ImageOp],
+    ) -> impl Iterator<Item = CopyId> + 'a {
+        let bases = copies.iter().filter_map(|op| op.dest_texture_before.as_ref()).chain(
+            images
+                .iter()
+                .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
+        );
+        screens
+            .values()
+            .flat_map(|snap| snap.snapshot_textures.iter().copied())
+            .chain(bases.filter_map(|texture| match texture {
+                TextureRef::Snapshot(id) => Some(*id),
+                _ => None,
+            }))
+    }
+
     fn retire_frozen_pixels(&mut self) {
         if self.frozen_pixels.is_empty() {
             return;
@@ -804,25 +823,8 @@ impl GfxState {
             }
             pinned
                 .get_or_insert_with(|| {
-                    let mut ids = rustc_hash::FxHashSet::default();
-                    for snapshot in self.screen_snapshots.values() {
-                        ids.extend(snapshot.snapshot_textures.iter().copied());
-                    }
-                    for texture in self
-                        .copy_log
-                        .iter()
-                        .filter_map(|op| op.dest_texture_before.as_ref())
-                        .chain(
-                            self.image_log
-                                .iter()
-                                .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
-                        )
-                    {
-                        if let TextureRef::Snapshot(id) = texture {
-                            ids.insert(*id);
-                        }
-                    }
-                    ids
+                    Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
+                        .collect::<rustc_hash::FxHashSet<_>>()
                 })
                 .contains(id)
         });
@@ -5668,21 +5670,17 @@ impl GfxState {
         &mut self,
         source: &LayerId,
         previous: CopyId,
-        action: &ImageAction,
-        set: Option<i64>,
+        paint: crate::surface::Paint,
+        region: Option<(i64, i64, i64, i64)>,
         marks_alpha: bool,
     ) -> bool {
         let Some(surface) = self.frozen_surface(previous) else {
             return false;
         };
-        let current = match surface {
-            crate::FrozenSurface::Fill(fill) if fill.covered == fill.canvas => Some(fill.rgba),
-            _ if *action == ImageAction::RectPaint2 => return false,
-            _ => None,
-        };
-        let Some(rgba) = rect_paint_fill(action, set, current) else {
+        let canvas = surface.canvas();
+        if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4 {
             return false;
-        };
+        }
         if self.image_target_counts.contains_key(source)
             || self.baked_images.borrow().contains_key(source)
             || self
@@ -5692,9 +5690,14 @@ impl GfxState {
         {
             return false;
         }
-        let Some(next) = surface.repaint(rgba) else {
-            return false;
+        let pinned = self.snapshot_reads.contains_key(&previous)
+            || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log).any(|id| id == previous);
+        let pixels = if pinned {
+            surface.clone()
+        } else {
+            self.frozen_pixels.remove(&previous).expect("frozen paint target").1
         };
+        let next = pixels.repaint(paint, region);
         let id = CopyId(self.next_copy());
         self.frozen_pixels.insert(id, (source.clone(), next));
         let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("paint target").layer);
@@ -5935,6 +5938,25 @@ impl GfxState {
         ) && set.as_ref().and_then(EngineValue::as_int).is_some_and(|v| v >= 2))
             || image_action.is_resize();
 
+        if executable && target.as_ref() == Some(source) && !region_from_fixed {
+            if let Some(TextureRef::Snapshot(previous)) = &source_texture {
+                if let Some(paint) = set
+                    .as_ref()
+                    .and_then(EngineValue::as_int)
+                    .and_then(|value| crate::surface::Paint::new(&image_action, value))
+                {
+                    let region = match (x, y, x2, y2) {
+                        (Some(x), Some(y), Some(x2), Some(y2)) => {
+                            Some((x.round() as i64, y.round() as i64, x2.round() as i64, y2.round() as i64))
+                        }
+                        _ => None,
+                    };
+                    if self.repaint_snapshot(source, *previous, paint, region, marks_alpha) {
+                        return;
+                    }
+                }
+            }
+        }
         if executable
             && target.as_ref() == Some(source)
             && x.is_none()
@@ -5943,17 +5965,6 @@ impl GfxState {
             && y2.is_none()
             && !region_from_fixed
         {
-            if let Some(TextureRef::Snapshot(previous)) = &source_texture {
-                if self.repaint_snapshot(
-                    source,
-                    *previous,
-                    &image_action,
-                    set.as_ref().and_then(EngineValue::as_int),
-                    marks_alpha,
-                ) {
-                    return;
-                }
-            }
             if let Some(node) = self.nodes.get_mut(source) {
                 if matches!(node.layer.texture, TextureRef::SolidBlack1x1) {
                     if let Some(px) = rect_paint_fill(
@@ -7844,26 +7855,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 fn rect_paint_fill(action: &ImageAction, set: Option<i64>, current: Option<[u8; 4]>) -> Option<[u8; 4]> {
-    let set = set? as u32;
-    Some(match action {
-        ImageAction::RectPaint => [
-            ((set >> 16) & 0xFF) as u8,
-            ((set >> 8) & 0xFF) as u8,
-            (set & 0xFF) as u8,
-            255,
-        ],
-        ImageAction::RectPaint2 => {
-            let rgb = current.unwrap_or([0, 0, 0, 255]);
-            [rgb[0], rgb[1], rgb[2], (set & 0xFF) as u8]
-        }
-        ImageAction::RectPaint3 => [
-            ((set >> 16) & 0xFF) as u8,
-            ((set >> 8) & 0xFF) as u8,
-            (set & 0xFF) as u8,
-            ((set >> 24) & 0xFF) as u8,
-        ],
-        _ => return None,
-    })
+    Some(crate::surface::Paint::new(action, set?)?.color(current.unwrap_or([0; 4])))
 }
 
 #[allow(clippy::too_many_arguments)]

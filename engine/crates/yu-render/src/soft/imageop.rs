@@ -8,56 +8,8 @@ pub fn apply_rect_paint(
     set: i64,
     region: Option<(i64, i64, i64, i64)>,
 ) -> Result<(), &'static str> {
-    let mode = match action {
-        ImageAction::RectPaint => 1,
-        ImageAction::RectPaint2 => 2,
-        ImageAction::RectPaint3 => 3,
-        _ => return Err("gfx.imageop.not_rectpaint"),
-    };
-    if texture.width == 0 || texture.height == 0 {
-        return Ok(());
-    }
-    let (x0, y0, x1, y1) = match region {
-        Some((x, y, x2, y2)) => (x, y, x2, y2),
-        None => (0, 0, i64::from(texture.width) - 1, i64::from(texture.height) - 1),
-    };
-    if x1 < x0 || y1 < y0 {
-        return Ok(());
-    }
-    let x0 = x0.max(0) as u32;
-    let y0 = y0.max(0) as u32;
-    let x1 = x1.min(i64::from(texture.width) - 1);
-    let y1 = y1.min(i64::from(texture.height) - 1);
-    if x1 < i64::from(x0) || y1 < i64::from(y0) {
-        return Ok(());
-    }
-    let x1 = x1 as u32;
-    let y1 = y1 as u32;
-    let set = set as u32;
-
-    for y in y0..=y1 {
-        let row = (y as usize) * (texture.width as usize) * 4;
-        for x in x0..=x1 {
-            let i = row + (x as usize) * 4;
-            match mode {
-                1 => {
-                    texture.rgba[i] = ((set >> 16) & 0xFF) as u8;
-                    texture.rgba[i + 1] = ((set >> 8) & 0xFF) as u8;
-                    texture.rgba[i + 2] = (set & 0xFF) as u8;
-                    texture.rgba[i + 3] = 0xFF;
-                }
-                2 => {
-                    texture.rgba[i + 3] = (set & 0xFF) as u8;
-                }
-                _ => {
-                    texture.rgba[i] = ((set >> 16) & 0xFF) as u8;
-                    texture.rgba[i + 1] = ((set >> 8) & 0xFF) as u8;
-                    texture.rgba[i + 2] = (set & 0xFF) as u8;
-                    texture.rgba[i + 3] = ((set >> 24) & 0xFF) as u8;
-                }
-            }
-        }
-    }
+    let paint = yu_gfx::surface::Paint::new(&action, set).ok_or("gfx.imageop.not_rectpaint")?;
+    paint.apply(texture, region);
     Ok(())
 }
 

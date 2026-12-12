@@ -30,6 +30,48 @@ impl Texture {
     }
 }
 
+#[derive(Clone, Copy)]
+pub enum Paint {
+    Color([u8; 4]),
+    Alpha(u8),
+}
+
+impl Paint {
+    pub fn new(action: &crate::ImageAction, set: i64) -> Option<Self> {
+        let [b, g, r, a] = (set as u32).to_le_bytes();
+        match action {
+            crate::ImageAction::RectPaint => Some(Self::Color([r, g, b, 255])),
+            crate::ImageAction::RectPaint2 => Some(Self::Alpha(b)),
+            crate::ImageAction::RectPaint3 => Some(Self::Color([r, g, b, a])),
+            _ => None,
+        }
+    }
+
+    pub fn color(self, current: [u8; 4]) -> [u8; 4] {
+        match self {
+            Self::Color(px) => px,
+            Self::Alpha(a) => [current[0], current[1], current[2], a],
+        }
+    }
+
+    pub fn apply(self, texture: &mut Texture, region: Option<(i64, i64, i64, i64)>) {
+        let (x, y, x2, y2) = region.unwrap_or((0, 0, i64::MAX, i64::MAX));
+        let (x, w) = clip_axis(x, x2, texture.width);
+        let (y, h) = clip_axis(y, y2, texture.height);
+        if w == 0 || h == 0 {
+            return;
+        }
+        let stride = texture.width as usize * 4;
+        for row in texture.rgba.chunks_exact_mut(stride).skip(y as usize).take(h as usize) {
+            let span = &mut row[x as usize * 4..(x + w) as usize * 4];
+            match self {
+                Self::Color(px) => span.chunks_exact_mut(4).for_each(|dst| dst.copy_from_slice(&px)),
+                Self::Alpha(a) => span.chunks_exact_mut(4).for_each(|dst| dst[3] = a),
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct FrozenAsset {
     pub key: Rc<[u8]>,
@@ -81,21 +123,80 @@ pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
 }
 
 impl FrozenSurface {
-    pub(crate) fn repaint(&self, rgba: [u8; 4]) -> Option<Self> {
-        let (canvas, source_file) = match self {
-            Self::Fill(fill) => (fill.canvas, fill.source_file.clone()),
-            Self::Asset(asset) => (
-                SizeU32 {
-                    width: asset.pixels.width,
-                    height: asset.pixels.height,
-                },
-                Some(Rc::clone(&asset.key)),
-            ),
+    pub(crate) fn canvas(&self) -> SizeU32 {
+        match self {
+            Self::Fill(fill) => fill.canvas,
+            Self::Asset(asset) => SizeU32 {
+                width: asset.pixels.width,
+                height: asset.pixels.height,
+            },
+        }
+    }
+
+    pub fn to_texture(&self) -> Texture {
+        let SizeU32 { width, height } = self.canvas();
+        let stride = width as usize * 4;
+        let mut rgba = vec![0; stride * height as usize];
+        match self {
+            Self::Asset(asset) => {
+                let (x, y) = asset.origin;
+                let len = asset.covered.width as usize * 4;
+                for row in 0..asset.covered.height as usize {
+                    let start = (y as usize + row) * stride + x as usize * 4;
+                    rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels.rgba[start..start + len]);
+                }
+            }
+            Self::Fill(fill) => {
+                let row = fill.rgba.repeat(fill.covered.width as usize);
+                for dst in rgba.chunks_exact_mut(stride).take(fill.covered.height as usize) {
+                    dst[..row.len()].copy_from_slice(&row);
+                }
+            }
+        }
+        Texture { width, height, rgba }
+    }
+
+    pub(crate) fn repaint(self, paint: Paint, region: Option<(i64, i64, i64, i64)>) -> Self {
+        let canvas = self.canvas();
+        let display = self.size();
+        let (x, y, x2, y2) = region.unwrap_or((0, 0, i64::MAX, i64::MAX));
+        let (_, w) = clip_axis(x, x2, canvas.width);
+        let (_, h) = clip_axis(y, y2, canvas.height);
+        if w == 0 || h == 0 {
+            return self;
+        }
+        let source_file = match &self {
+            Self::Fill(fill) => fill.source_file.clone(),
+            Self::Asset(asset) => Some(Rc::clone(&asset.key)),
         };
-        let mut fill = FrozenFill::new(canvas, rgba)?;
-        fill.display = self.size();
-        fill.source_file = source_file;
-        Some(Self::Fill(fill))
+        if (w, h) == (canvas.width, canvas.height) {
+            let color = match (&self, paint) {
+                (_, Paint::Color(rgba)) => Some(rgba),
+                (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => Some(paint.color(fill.rgba)),
+                _ => None,
+            };
+            if let Some(rgba) = color {
+                return Self::Fill(FrozenFill {
+                    canvas,
+                    covered: canvas,
+                    display,
+                    source_file,
+                    rgba,
+                });
+            }
+        }
+        let mut pixels = match self {
+            Self::Asset(asset) if asset.is_full() => asset.pixels,
+            other => Rc::new(other.to_texture()),
+        };
+        paint.apply(Rc::make_mut(&mut pixels), region);
+        Self::Asset(FrozenAsset {
+            key: source_file.unwrap_or_default(),
+            pixels,
+            origin: (0, 0),
+            covered: canvas,
+            display,
+        })
     }
 
     pub(crate) fn copy_region(self, region: crate::CopyRegion, display: SizeU32) -> Self {

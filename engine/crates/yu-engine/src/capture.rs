@@ -1127,6 +1127,110 @@ mod tests {
         ]
     }
 
+    fn partial_repaint(store: &mut TextureStore) -> (GfxState, [CopyId; 3]) {
+        let (mut gfx, _) = resident_crop_chain(store);
+        let table = screen_copy_table();
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let write = |kind, color, rect: Option<[i64; 4]>| {
+            let mut args = vec![
+                act("ID", Value::Str(b"left".to_vec())),
+                act(kind, Value::Int(1)),
+                act("SET", Value::Int(color)),
+            ];
+            if let Some(rect) = rect {
+                for (name, value) in ["X", "Y", "X2", "Y2"].into_iter().zip(rect) {
+                    args.push(act(name, Value::Int(value)));
+                }
+            }
+            call(2, "CGACT", args)
+        };
+        let copy = |key: &[u8]| {
+            call(
+                2,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"left".to_vec())),
+                    act("ID2", Value::Str(key.to_vec())),
+                    act("COPY2", Value::Int(1)),
+                ],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            copy(b"before"),
+            write("RECTPAINT2", 96, None),
+            copy(b"alpha"),
+            write("RECTPAINT", 0x112233, Some([-1, 0, 0, 0])),
+            write("RECTPAINT3", 0x80402010, Some([1, 1, 5, 2])),
+            write("RECTPAINT2", 0, Some([1, 0, 1, 0])),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        let ids = [b"before".as_slice(), b"alpha", b"left"].map(|key| {
+            let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+            let TextureRef::Snapshot(id) = layer.texture else {
+                panic!("snapshot")
+            };
+            id
+        });
+        (gfx, ids)
+    }
+
+    fn partial_expected() -> [Vec<u8>; 3] {
+        [
+            resident_crop_expected()[0].clone(),
+            [
+                [220, 180, 40, 96],
+                [70, 40, 120, 96],
+                [0, 0, 0, 96],
+                [12, 36, 54, 96],
+                [220, 180, 40, 96],
+                [0, 0, 0, 96],
+            ]
+            .concat(),
+            [
+                [17, 34, 51, 255],
+                [70, 40, 120, 0],
+                [0, 0, 0, 96],
+                [12, 36, 54, 96],
+                [64, 32, 16, 128],
+                [64, 32, 16, 128],
+            ]
+            .concat(),
+        ]
+    }
+
+    #[test]
+    fn partial_repaint_save_and_soft() {
+        let mut store = glyph_store();
+        let (gfx, ids) = partial_repaint(&mut store);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let mut renderer = SoftRenderer::new(store);
+        for (key, expected) in [b"before".as_slice(), b"alpha", b"left"]
+            .into_iter()
+            .zip(partial_expected())
+        {
+            assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, expected);
+        }
+        assert!(gfx.images().is_empty() && gfx.copies().is_empty());
+        assert_eq!(capture.snapshot_replays, 0);
+        renderer.render_frame(&gfx.frame());
+        for (id, expected) in ids.into_iter().zip(partial_expected()) {
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn partial_repaint_gpu() {
+        let mut store = glyph_store();
+        let (gfx, ids) = partial_repaint(&mut store);
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        renderer.render_frame_streaming(&gfx.frame()).unwrap();
+        for (id, expected) in ids.into_iter().zip(partial_expected()) {
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+        }
+    }
+
     #[test]
     fn repaint_crop_soft_and_save() {
         let mut store = glyph_store();
