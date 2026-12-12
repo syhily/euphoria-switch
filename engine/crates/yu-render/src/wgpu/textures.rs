@@ -626,7 +626,12 @@ impl TargetSet {
         live: &std::collections::BTreeSet<LayerId>,
         pipelines: &mut crate::wgpu::pipelines::PipelineCache,
     ) {
-        let stale: Vec<LayerId> = self.offscreen.keys().filter(|id| !live.contains(id)).cloned().collect();
+        let stale: Vec<LayerId> = self
+            .offscreen
+            .keys()
+            .filter(|id| !live.contains(*id))
+            .cloned()
+            .collect();
         for id in stale {
             if let Some(target) = self.offscreen.remove(&id) {
                 pipelines.forget_texture(target.id);

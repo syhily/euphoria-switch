@@ -9,7 +9,13 @@ pub struct ParsedPath {
     pub is_dir: bool,
 }
 
-pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPath {
+pub fn normalize_into(
+    id: &[u8],
+    idno: Option<i64>,
+    trailing_slash: bool,
+    out: &mut smallvec::SmallVec<[u8; 64]>,
+) -> bool {
+    out.clear();
     if idno.is_none()
         && !trailing_slash
         && !id.is_empty()
@@ -18,19 +24,11 @@ pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPa
         && !id.contains(&b'/')
         && id[0] != b':'
     {
-        let mut out = smallvec::SmallVec::new();
-        out.push(b':');
-        out.push(b'/');
-        out.push(b'W');
-        out.push(b'0');
-        out.push(b'/');
-        let _ = out.extend_from_slice(id);
-        return ParsedPath {
-            path: LayerId(out),
-            is_dir: false,
-        };
+        out.extend_from_slice(b":/W0/");
+        out.extend_from_slice(id);
+        return false;
     }
-    let mut bytes = smallvec::SmallVec::<[u8; 32]>::new();
+    let mut bytes = smallvec::SmallVec::<[u8; 64]>::new();
     bytes.extend_from_slice(id);
     if let Some(n) = idno {
         bytes.push(b'.');
@@ -52,10 +50,11 @@ pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPa
             bytes.push(d);
         }
     }
-    normalize_bytes(&bytes, trailing_slash)
+    normalize_bytes_into(&bytes, trailing_slash, out)
 }
 
-pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
+pub fn normalize_bytes_into(bytes: &[u8], trailing_slash: bool, out: &mut smallvec::SmallVec<[u8; 64]>) -> bool {
+    out.clear();
     let mut is_dir = trailing_slash;
     let mut rest = bytes;
 
@@ -86,8 +85,6 @@ pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
         segs.push(seg);
     }
 
-    let total = segs.iter().map(|s| s.len() + 1).sum::<usize>();
-    let mut out = smallvec::SmallVec::<[u8; 32]>::with_capacity(total.max(2));
     out.extend_from_slice(b":/");
     for (i, seg) in segs.iter().enumerate() {
         if i > 0 {
@@ -95,8 +92,23 @@ pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
         }
         out.extend_from_slice(seg);
     }
+    is_dir
+}
+
+pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPath {
+    let mut out = smallvec::SmallVec::<[u8; 64]>::new();
+    let is_dir = normalize_into(id, idno, trailing_slash, &mut out);
     ParsedPath {
-        path: LayerId(out.into_vec().into()),
+        path: LayerId::from_slice(&out),
+        is_dir,
+    }
+}
+
+pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
+    let mut out = smallvec::SmallVec::<[u8; 64]>::new();
+    let is_dir = normalize_bytes_into(bytes, trailing_slash, &mut out);
+    ParsedPath {
+        path: LayerId::from_slice(&out),
         is_dir,
     }
 }
@@ -108,9 +120,9 @@ pub fn parent(path: &LayerId) -> Option<LayerId> {
     }
     let pos = b.iter().rposition(|&x| x == b'/')?;
     if pos <= 1 {
-        Some(LayerId::new(b":/".to_vec()))
+        Some(LayerId::from_slice(b":/"))
     } else {
-        Some(LayerId::new(b[..pos].to_vec()))
+        Some(LayerId::from_slice(&b[..pos]))
     }
 }
 
@@ -131,12 +143,13 @@ pub fn leaf(path: &LayerId) -> &[u8] {
 }
 
 pub fn child(parent: &LayerId, name: &[u8]) -> LayerId {
-    let mut b = parent.as_bytes().to_vec();
+    let mut b = smallvec::SmallVec::<[u8; 64]>::new();
+    b.extend_from_slice(parent.as_bytes());
     if !b.ends_with(b"/") {
         b.push(b'/');
     }
     b.extend_from_slice(name);
-    LayerId(b.into())
+    LayerId::from_slice(&b)
 }
 
 pub fn is_root(path: &LayerId) -> bool {
@@ -215,5 +228,24 @@ mod tests {
         assert_eq!(depth(&p), 2);
         assert_eq!(leaf(&p), b"ABC");
         assert!(is_root(&LayerId::new(b":/".to_vec())));
+    }
+
+    #[test]
+    fn borrow_slice_lookup_matches_layer_id() {
+        let mut map = rustc_hash::FxHashMap::default();
+        let long = normalize(b"BT.MASKES.CONFIG.ALWAYSTOP=0=1", None, false).path;
+        map.insert(long.clone(), 42u32);
+        let mut buf = smallvec::SmallVec::<[u8; 64]>::new();
+        assert!(!normalize_into(
+            b"BT.MASKES.CONFIG.ALWAYSTOP=0=1",
+            None,
+            false,
+            &mut buf
+        ));
+        assert_eq!(map.get(buf.as_slice()), Some(&42));
+        assert_eq!(
+            std::mem::size_of::<LayerId>(),
+            std::mem::size_of::<std::sync::Arc<[u8]>>()
+        );
     }
 }

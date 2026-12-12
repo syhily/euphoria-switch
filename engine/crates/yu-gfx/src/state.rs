@@ -2089,11 +2089,12 @@ impl GfxState {
         let Some(id) = id else {
             return Err(error::recoverable(error::code::ARG_MISSING, "CGINFO missing ID"));
         };
-        let parsed = path::normalize(&id, idno, id.ends_with(b"/"));
+        let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
+        path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
         if flag == "EXIST" {
-            return Ok(Value::Int(i64::from(self.nodes.contains_key(&parsed.path))));
+            return Ok(Value::Int(i64::from(self.nodes.contains_key(path_buf.as_slice()))));
         }
-        let Some(node) = self.nodes.get(&parsed.path) else {
+        let Some(node) = self.nodes.get(path_buf.as_slice()) else {
             match flag {
                 "TEX" => return Ok(Value::Int(0)),
 
@@ -2106,7 +2107,11 @@ impl GfxState {
             }
             return Err(error::unimplemented(
                 error::code::INFO_MISSING,
-                format!("CGINFO[{}] target `{}` does not exist", flag, parsed.path.display()),
+                format!(
+                    "CGINFO[{}] target `{}` does not exist",
+                    flag,
+                    LayerId::display_bytes(&path_buf)
+                ),
             ));
         };
         let layer = &node.layer;
@@ -3338,13 +3343,20 @@ impl GfxState {
             file = Some(TextureRef::SolidBlack1x1);
         }
         let trailing = id.ends_with(b"/");
-        let parsed = path::normalize(id, idno, trailing);
-        let is_dir = parsed.is_dir;
+        let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
+        let is_dir = path::normalize_into(id, idno, trailing, &mut path_buf);
         for d in file_diags {
             self.push_diag("CG", d);
         }
 
-        let existing = self.nodes.get(&parsed.path).map(|n| n.layer.is_group());
+        let (existing, parsed_path) = match self.nodes.get(path_buf.as_slice()) {
+            Some(node) => (Some(node.layer.is_group()), node.layer.id.clone()),
+            None => (None, LayerId::from_slice(&path_buf)),
+        };
+        let parsed = path::ParsedPath {
+            path: parsed_path,
+            is_dir,
+        };
         if is_dir {
             if existing == Some(false) {
                 self.push_diag(
@@ -3663,28 +3675,29 @@ impl GfxState {
             );
             return;
         };
-        let parsed = path::normalize(&id, idno, id.ends_with(b"/"));
-        if path::is_root(&parsed.path) {
+        let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
+        path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
+        if path_buf.as_slice() == b":/" {
             self.push_diag(
                 "CGEND",
                 error::recoverable(error::code::LAYER_INVALID_ID, "cannot delete the root `:/`"),
             );
             return;
         }
-        if !self.nodes.contains_key(&parsed.path) {
+        let Some(existing_id) = self.nodes.get(path_buf.as_slice()).map(|n| n.layer.id.clone()) else {
             self.push_diag(
                 "CGEND",
                 error::verbose(
                     error::code::LAYER_ALREADY_ABSENT,
                     format!(
                         "deleting layer `{}` that never existed (idempotent no-op)",
-                        parsed.path.display()
+                        LayerId::display_bytes(&path_buf)
                     ),
                 ),
             );
             return;
-        }
-        let removed = self.remove_subtree(&parsed.path);
+        };
+        let removed = self.remove_subtree(&existing_id);
 
         self.pending_removed.extend(removed.iter().cloned());
 
@@ -3705,7 +3718,7 @@ impl GfxState {
             };
             self.text_pending = None;
         }
-        if parsed.path == Self::w0() && !self.nodes.contains_key(&Self::w0()) {
+        if existing_id.as_bytes() == b":/W0" && !self.nodes.contains_key(b":/W0".as_slice()) {
             self.ensure_w0();
         }
     }
@@ -5454,17 +5467,17 @@ impl GfxState {
 
         let source_texture = self
             .nodes
-            .get(&source)
+            .get(source)
             .map(|n| n.layer.texture.clone())
             .filter(|t| !matches!(t, TextureRef::None));
 
-        let alpha_aware = self.nodes.get(&source).is_some_and(|n| n.layer.alpha_aware);
+        let alpha_aware = self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware);
 
-        let source_layer_alpha = self.nodes.get(&source).map(|n| n.layer.alpha).unwrap_or(256);
+        let source_layer_alpha = self.nodes.get(source).map(|n| n.layer.alpha).unwrap_or(256);
 
         let target_layer_alpha = target
             .as_ref()
-            .or(Some(&source))
+            .or(Some(source))
             .and_then(|id| self.nodes.get(id))
             .map(|n| n.layer.alpha)
             .unwrap_or(256);
@@ -5483,7 +5496,7 @@ impl GfxState {
             && y2.is_none()
             && !region_from_fixed
         {
-            if let Some(node) = self.nodes.get_mut(&source) {
+            if let Some(node) = self.nodes.get_mut(source) {
                 if matches!(node.layer.texture, TextureRef::SolidBlack1x1) {
                     if let Some(px) = rect_paint_fill(
                         &image_action,
@@ -5559,7 +5572,7 @@ impl GfxState {
             }
         }
         if marks_alpha {
-            if let Some(node) = self.nodes.get_mut(&source) {
+            if let Some(node) = self.nodes.get_mut(source) {
                 Arc::make_mut(&mut node.layer).alpha_aware = true;
             }
         }

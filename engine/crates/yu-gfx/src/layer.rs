@@ -3,13 +3,26 @@ use std::collections::BTreeMap;
 use yu_rt::value::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct LayerId(pub smallvec::SmallVec<[u8; 24]>);
+pub struct LayerId(pub std::sync::Arc<[u8]>);
+
+impl std::borrow::Borrow<[u8]> for LayerId {
+    #[inline]
+    fn borrow(&self) -> &[u8] {
+        &self.0
+    }
+}
 
 impl LayerId {
-    pub fn new(bytes: impl Into<Vec<u8>>) -> Self {
-        Self(smallvec::SmallVec::from_vec(bytes.into()))
+    pub fn new(bytes: impl AsRef<[u8]>) -> Self {
+        Self(std::sync::Arc::from(bytes.as_ref()))
     }
 
+    #[inline]
+    pub fn from_slice(bytes: &[u8]) -> Self {
+        Self(std::sync::Arc::from(bytes))
+    }
+
+    #[inline]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
@@ -18,9 +31,9 @@ impl LayerId {
         String::from_utf8_lossy(&self.0)
     }
 
-    pub fn display(&self) -> String {
+    pub fn display_bytes(bytes: &[u8]) -> String {
         let mut s = String::new();
-        for &b in &self.0 {
+        for &b in bytes {
             if (0x20..0x7f).contains(&b) {
                 s.push(b as char);
             } else {
@@ -28,6 +41,10 @@ impl LayerId {
             }
         }
         s
+    }
+
+    pub fn display(&self) -> String {
+        Self::display_bytes(&self.0)
     }
 }
 
