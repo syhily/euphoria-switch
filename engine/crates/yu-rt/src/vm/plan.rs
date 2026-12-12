@@ -57,7 +57,178 @@ pub(super) enum ExprOp {
 }
 
 #[derive(Clone, Copy)]
+enum DirectExpr {
+    Arg {
+        slot: u8,
+        ret: bool,
+    },
+    Index(VarRef, VarRef),
+    IndexedBinary(VarRef, VarRef, u8, i32),
+    Either(VarRef, VarRef, i32),
+    SelectedCell {
+        row: VarRef,
+        col: i32,
+        array: VarRef,
+        selector: VarRef,
+        expected: i32,
+    },
+    LoopOffset(VarRef, i32),
+    Filter {
+        index: Option<VarRef>,
+        tags: VarRef,
+        tag: i32,
+        values: VarRef,
+        a: VarRef,
+        b: VarRef,
+    },
+    Binary(VarRef, u8, VarRef),
+    Immediate(VarRef, u8, i32),
+    Range {
+        index: VarRef,
+        value: VarRef,
+        low: VarRef,
+        high: VarRef,
+    },
+}
+
+impl DirectExpr {
+    fn lower(code: &[ExprOp]) -> Option<Self> {
+        use ExprOp::*;
+        match *code {
+            [ConstI32(n @ 1..=16), op @ (LoadPint | LoadRint)] => Some(Self::Arg {
+                slot: (n - 1) as u8,
+                ret: matches!(op, LoadRint),
+            }),
+            [LoadVar(i), LoadArr1(arr), ConstI32(n), Bin(op)] => Some(Self::IndexedBinary(arr, i, op, n)),
+            [LoadVar(a), ConstI32(x), Bin(0x3d), LoadVar(b), ConstI32(y), Bin(0x3d), Bin(0x7c)] if x == y => {
+                Some(Self::Either(a, b, x))
+            }
+            [LoadVar(row), ConstI32(col), LoadArr2(array), LoadVar(selector), ConstI32(expected), Bin(0x3d), Bin(0x2a)] => {
+                Some(Self::SelectedCell {
+                    row,
+                    col,
+                    array,
+                    selector,
+                    expected,
+                })
+            }
+            [LoadVar(base), LoadLc, ConstI32(n), Bin(0x2d), Bin(0x2b)] => Some(Self::LoopOffset(base, n)),
+            [i, LoadArr1(tags), ConstI32(tag), Bin(0x3d), j, LoadArr1(values), LoadVar(a), Bin(0x3d), k, LoadArr1(other), LoadVar(b), Bin(0x3d), Bin(0x7c), Bin(0x26)]
+                if values == other =>
+            {
+                let index = match (i, j, k) {
+                    (LoadLc, LoadLc, LoadLc) => None,
+                    (LoadVar(x), LoadVar(y), LoadVar(z)) if x == y && y == z => Some(x),
+                    _ => return None,
+                };
+                Some(Self::Filter {
+                    index,
+                    tags,
+                    tag,
+                    values,
+                    a,
+                    b,
+                })
+            }
+            [LoadVar(i), LoadArr1(arr)] => Some(Self::Index(arr, i)),
+            [LoadVar(a), LoadVar(b), Bin(op)] => Some(Self::Binary(a, op, b)),
+            [LoadVar(a), ConstI32(b), Bin(op)] => Some(Self::Immediate(a, op, b)),
+            [LoadVar(a), ConstI32(b), Neg, Bin(op)] => Some(Self::Immediate(a, op, b.checked_neg()?)),
+            [LoadVar(index), LoadArr1(low), LoadVar(value), Bin(0x53), LoadVar(j), LoadArr1(high), LoadVar(v), Bin(0x5a), Bin(0x26)]
+                if index == j && value == v =>
+            {
+                Some(Self::Range {
+                    index,
+                    value,
+                    low,
+                    high,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    #[inline]
+    fn eval(self, store: &crate::value::VariableStore, st: &ExecState) -> Option<i64> {
+        match self {
+            Self::Arg { slot, ret } => {
+                let frame = st.frames.last()?;
+                match &(if ret { &frame.ret } else { &frame.args })[usize::from(slot)] {
+                    None => Some(0),
+                    Some(Value::Int(n)) => Some(*n),
+                    _ => None,
+                }
+            }
+            Self::IndexedBinary(arr, i, op, n) => Some(int_binary(
+                op,
+                store.array_int_1d(arr, store.scalar_int(i)?)?,
+                i64::from(n),
+            )),
+            Self::Either(a, b, n) => {
+                let lhs = store.scalar_int(a)?;
+                let rhs = store.scalar_int(b)?;
+                Some(i64::from(lhs == i64::from(n) || rhs == i64::from(n)))
+            }
+            Self::SelectedCell {
+                row,
+                col,
+                array,
+                selector,
+                expected,
+            } => {
+                let cell = store.array_int_2d(array, store.scalar_int(row)?, i64::from(col))?;
+                Some(if store.scalar_int(selector)? == i64::from(expected) {
+                    cell
+                } else {
+                    0
+                })
+            }
+            Self::LoopOffset(base, n) => Some(
+                store
+                    .scalar_int(base)?
+                    .wrapping_add(st.loops.last().map_or(0, |l| l.counter))
+                    .wrapping_sub(i64::from(n)),
+            ),
+            Self::Filter {
+                index,
+                tags,
+                tag,
+                values,
+                a,
+                b,
+            } => {
+                let i = match index {
+                    Some(var) => store.scalar_int(var)?,
+                    None => st.loops.last().map_or(0, |l| l.counter),
+                };
+                let actual = store.array_int_1d(tags, i)?;
+                let value = store.array_int_1d(values, i)?;
+                let lhs = store.scalar_int(a)?;
+                let rhs = store.scalar_int(b)?;
+                Some(i64::from(actual == i64::from(tag) && (value == lhs || value == rhs)))
+            }
+            Self::Index(arr, i) => store.array_int_1d(arr, store.scalar_int(i)?),
+            Self::Binary(a, op, b) => Some(int_binary(op, store.scalar_int(a)?, store.scalar_int(b)?)),
+            Self::Immediate(a, op, b) => Some(int_binary(op, store.scalar_int(a)?, i64::from(b))),
+            Self::Range {
+                index,
+                value,
+                low,
+                high,
+            } => {
+                let i = store.scalar_int(index)?;
+                let lo = store.array_int_1d(low, i)?;
+                let x = store.scalar_int(value)?;
+                let hi = store.array_int_1d(high, i)?;
+                Some(i64::from(lo <= x && x <= hi))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(super) enum ExprRef {
+    Direct(u32),
     Const(i32),
     Var(VarRef),
     Code { start: u32, len: u16 },
@@ -168,6 +339,7 @@ enum Plan {
         end_pc: u32,
     },
     LoopFill(u32),
+    RowCopy(u32),
     LetScalar {
         var: VarRef,
         op: u8,
@@ -256,6 +428,8 @@ pub(super) struct CompiledScript {
     pub(super) cg_args: Box<[CgArg]>,
     pub(super) varinfos: Box<[VarInfoPlan]>,
     pub(super) loop_fills: Box<[LoopFillPlan]>,
+    row_copies: Box<[RowCopy]>,
+    direct: Box<[DirectExpr]>,
     pub(super) cmds: Box<[Option<Box<Cmd>>]>,
     pub(super) failed: FxHashMap<u32, Diag>,
 }
@@ -425,6 +599,7 @@ impl Vm {
             }
             ExprRef::Var(var) => builder.exprs.push(ExprOp::LoadVar(var)),
             ExprRef::Code { start, len } => return Some((start, len)),
+            ExprRef::Direct(_) => return None,
         }
         let len = u16::try_from(builder.exprs.len() - start as usize).ok()?;
         Some((start, len))
@@ -916,7 +1091,34 @@ impl Vm {
             }
         }
         fuse_if_end_ops(&mut ops);
+        let mut row_copies = Vec::new();
+        for pc in 0..ops.len() {
+            if let Some(plan) = row_copy_plan(&ops, &builder.exprs, pc) {
+                ops[pc].plan = Plan::RowCopy(row_copies.len() as u32);
+                row_copies.push(plan);
+            }
+        }
+        let mut direct = Vec::new();
+        if self.other.is_none() {
+            for op in &mut ops {
+                let expr = match &mut op.plan {
+                    Plan::LetScalar { value, .. } => value,
+                    Plan::DeclareInt { init, .. } => init,
+                    Plan::If { cond, .. } | Plan::ElseCond { cond, .. } => cond,
+                    _ => continue,
+                };
+                if let ExprRef::Code { start, len } = *expr {
+                    let start = start as usize;
+                    if let Some(simple) = DirectExpr::lower(&builder.exprs[start..start + len as usize]) {
+                        *expr = ExprRef::Direct(direct.len() as u32);
+                        direct.push(simple);
+                    }
+                }
+            }
+        }
         CompiledScript {
+            direct: direct.into_boxed_slice(),
+            row_copies: row_copies.into_boxed_slice(),
             ops: ops.into_boxed_slice(),
             exprs: builder.exprs.into_boxed_slice(),
             ints: builder.ints.into_boxed_slice(),
@@ -1831,6 +2033,13 @@ impl Vm {
     #[inline]
     fn eval_expr_ref(&self, st: &ExecState, script_id: u32, expr: ExprRef) -> Option<i64> {
         match expr {
+            ExprRef::Direct(i) => {
+                let expr = self.compiled.get(script_id as usize)?.as_ref()?.direct[i as usize];
+                if self.other.is_some() && matches!(expr, DirectExpr::Arg { .. }) {
+                    return None;
+                }
+                expr.eval(&self.store, st)
+            }
             ExprRef::Const(v) => Some(i64::from(v)),
             ExprRef::Var(var) => self.store.scalar_int(var),
             ExprRef::Code { start, len } => {
@@ -2100,6 +2309,7 @@ impl Vm {
         Ok(())
     }
 
+    #[inline(always)]
     pub(super) fn run_op(
         &mut self,
         st: &mut ExecState,
@@ -2170,7 +2380,15 @@ impl Vm {
                 let Some(truthy) = self.eval_expr_ref(st, script_id, cond).map(|v| v != 0) else {
                     return Ok(None);
                 };
-                if !truthy && skip_fused_if_end(st, &mut self.command_hits, end_pc, fused_end_opcode) {
+                if !truthy
+                    && skip_fused_if_end(
+                        st,
+                        &mut self.command_hits,
+                        &mut self.fused_commands,
+                        end_pc,
+                        fused_end_opcode,
+                    )
+                {
                     return Ok(Some(StepOutcome::Continue));
                 }
                 if st.if_stack.len() >= NEST_LIMIT {
@@ -2232,21 +2450,57 @@ impl Vm {
                 let Some(limit) = self.eval_expr_ref(st, script_id, limit) else {
                     return Ok(None);
                 };
-                if st.loops.len() >= NEST_LIMIT {
-                    return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
-                }
-                st.loops.push(LoopFrame {
-                    body_pc: pc + 1,
-                    end_pc,
-                    limit,
-                    counter: 1,
-                    if_depth: st.if_stack.len(),
-                    base_a: st.base_a,
-                });
-                if limit == 0 {
-                    st.pc = end_pc;
+                enter_loop(st, pc, end_pc, limit)
+            }
+            Plan::LetScalar {
+                var,
+                op: compound_op,
+                value,
+            } => {
+                let Some(v) = self.eval_expr_ref(st, script_id, value) else {
+                    return Ok(None);
+                };
+                if !self.store.write_scalar_int_op(var, compound_op, v) {
+                    return Ok(None);
                 }
                 Ok(Some(StepOutcome::Continue))
+            }
+            Plan::DeclareInt { var, init } => {
+                let Some(v) = self.eval_expr_ref(st, script_id, init) else {
+                    return Ok(None);
+                };
+                self.store.reset_scalar_int(var, v);
+                Ok(Some(StepOutcome::Continue))
+            }
+            _ => self.run_complex_op(st, script_id, pc, op),
+        }
+    }
+
+    fn run_complex_op(
+        &mut self,
+        st: &mut ExecState,
+        script_id: u32,
+        pc: u32,
+        op: Op,
+    ) -> Result<Option<StepOutcome>, VmError> {
+        match op.plan {
+            Plan::RowCopy(index) => {
+                let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
+                let row = &table.row_copies[index as usize];
+                if let Some(extra) = &mut self.fused_commands {
+                    if st.loops.len() < NEST_LIMIT && row.apply(&mut self.store) {
+                        let body = &table.ops[pc as usize + 1..=row.end_pc as usize];
+                        for op in body {
+                            if let Some(hit) = self.command_hits.get_mut(usize::from(op.opcode)) {
+                                *hit = hit.saturating_add(row.count as u64);
+                            }
+                        }
+                        *extra += body.len() * row.count as usize;
+                        st.pc = row.end_pc + 1;
+                        return Ok(Some(StepOutcome::Continue));
+                    }
+                }
+                enter_loop(st, pc, row.end_pc, i64::from(row.count))
             }
             Plan::LoopFill(idx) => {
                 let plan = self.compiled[script_id as usize]
@@ -2312,19 +2566,6 @@ impl Vm {
                 st.pc = pc + 3;
                 Ok(Some(StepOutcome::Continue))
             }
-            Plan::LetScalar {
-                var,
-                op: compound_op,
-                value,
-            } => {
-                let Some(v) = self.eval_expr_ref(st, script_id, value) else {
-                    return Ok(None);
-                };
-                if !self.store.write_scalar_int_op(var, compound_op, v) {
-                    return Ok(None);
-                }
-                Ok(Some(StepOutcome::Continue))
-            }
             Plan::LetArray {
                 var,
                 dims,
@@ -2369,13 +2610,6 @@ impl Vm {
                 if !ok {
                     return Ok(None);
                 }
-                Ok(Some(StepOutcome::Continue))
-            }
-            Plan::DeclareInt { var, init } => {
-                let Some(v) = self.eval_expr_ref(st, script_id, init) else {
-                    return Ok(None);
-                };
-                self.store.reset_scalar_int(var, v);
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::DeclareFloat { var, pool_idx } => {
@@ -2719,26 +2953,159 @@ impl Vm {
                 }
                 Ok(Some(StepOutcome::Continue))
             }
+            _ => unreachable!("handled by run_op"),
         }
     }
 }
 
+fn enter_loop(st: &mut ExecState, pc: u32, end_pc: u32, limit: i64) -> Result<Option<StepOutcome>, VmError> {
+    if st.loops.len() >= NEST_LIMIT {
+        return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
+    }
+    st.loops.push(LoopFrame {
+        body_pc: pc + 1,
+        end_pc,
+        limit,
+        counter: 1,
+        if_depth: st.if_stack.len(),
+        base_a: st.base_a,
+    });
+    if limit == 0 {
+        st.pc = end_pc;
+    }
+    Ok(Some(StepOutcome::Continue))
+}
+
+struct RowCopy {
+    column: VarRef,
+    src: VarRef,
+    dst: VarRef,
+    arrays: Box<[VarRef]>,
+    start: usize,
+    count: i32,
+    end_pc: u32,
+}
+
+impl RowCopy {
+    fn apply(&self, store: &mut crate::value::VariableStore) -> bool {
+        let (Some(src), Some(dst)) = (store.scalar_int(self.src), store.scalar_int(self.dst)) else {
+            return false;
+        };
+        let (Ok(src), Ok(dst)) = (usize::try_from(src), usize::try_from(dst)) else {
+            return false;
+        };
+        store.copy_int_rows(&self.arrays, src, dst, self.column, self.start, self.count as usize)
+    }
+}
+
+fn row_copy_plan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<RowCopy> {
+    use ExprOp::*;
+    let Plan::Loop {
+        limit: ExprRef::Const(count @ 1..),
+        end_pc,
+    } = ops[pc].plan
+    else {
+        return None;
+    };
+    let body = ops.get(pc + 1..end_pc as usize)?;
+    let (first, copies) = body.split_first()?;
+    if copies.is_empty() || !matches!(ops.get(end_pc as usize)?.plan, Plan::LoopEnd) {
+        return None;
+    }
+    let Plan::LetScalar {
+        var: column,
+        op: 0,
+        value: ExprRef::Code { start, len },
+    } = first.plan
+    else {
+        return None;
+    };
+    let start = start as usize;
+    let offset = match &exprs[start..start + usize::from(len)] {
+        [LoadLc] => 0,
+        [LoadLc, ConstI32(n), Bin(0x2b)] => i64::from(*n),
+        [LoadLc, ConstI32(n), Bin(0x2d)] => -i64::from(*n),
+        _ => return None,
+    };
+    let mut rows = None;
+    let mut arrays = Vec::new();
+    for copy in copies {
+        let Plan::LetArray {
+            var,
+            dims: 2,
+            op: 0,
+            code_start,
+            code_len: 5,
+        } = copy.plan
+        else {
+            return None;
+        };
+        let i = code_start as usize;
+        let [LoadVar(dst), LoadVar(a), LoadVar(src), LoadVar(b), LoadArr2(array)] = &exprs[i..i + 5] else {
+            return None;
+        };
+        if *a != column
+            || *b != column
+            || *array != var
+            || *dst == column
+            || *src == column
+            || rows.is_some_and(|r| r != (*src, *dst))
+        {
+            return None;
+        }
+        rows = Some((*src, *dst));
+        arrays.push(var);
+    }
+    let (src, dst) = rows?;
+    Some(RowCopy {
+        column,
+        src,
+        dst,
+        arrays: arrays.into_boxed_slice(),
+        start: usize::try_from(1 + offset).ok()?,
+        count,
+        end_pc,
+    })
+}
+
 fn fuse_if_end_ops(ops: &mut [Op]) {
-    for pc in 0..ops.len().saturating_sub(1) {
-        let can_fuse = matches!(ops[pc + 1].plan, Plan::IfEnd)
-            && matches!(ops[pc].plan, Plan::If { else_pc: 0, end_pc, .. } if end_pc as usize == pc + 1);
-        if can_fuse {
-            let end_opcode = ops[pc + 1].opcode;
+    for pc in 0..ops.len() {
+        let Plan::If { else_pc: 0, end_pc, .. } = ops[pc].plan else {
+            continue;
+        };
+        if end_pc as usize <= pc {
+            continue;
+        }
+        if let Some(&Op {
+            plan: Plan::IfEnd,
+            opcode,
+        }) = ops.get(end_pc as usize)
+        {
             if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
-                *fused_end_opcode = end_opcode;
+                *fused_end_opcode = opcode;
             }
         }
     }
 }
 
-fn skip_fused_if_end(st: &mut ExecState, command_hits: &mut [u64], end_pc: u32, fused_end_opcode: u8) -> bool {
+#[inline]
+fn skip_fused_if_end(
+    st: &mut ExecState,
+    command_hits: &mut [u64],
+    extra: &mut Option<usize>,
+    end_pc: u32,
+    fused_end_opcode: u8,
+) -> bool {
     if fused_end_opcode == 0 {
         return false;
+    }
+    if st.pc != end_pc {
+        let Some(extra) = extra else { return false };
+        if st.if_stack.len() >= NEST_LIMIT {
+            return false;
+        }
+        *extra += 1;
+        st.base_a = st.if_stack.len() as u8;
     }
     st.pc = end_pc + 1;
     if let Some(hit) = command_hits.get_mut(usize::from(fused_end_opcode)) {
@@ -2848,6 +3215,71 @@ mod tests {
     }
 
     #[test]
+    fn row_copy_requires_matching_columns_and_validates_all_arrays_before_writing() {
+        use ExprOp::*;
+        let [index, dst, src, a, b] = [1300, 1301, 1302, 1303, 1304].map(|id| VarRef::new(VarSpace::At, id));
+        let mut exprs = vec![LoadLc, ConstI32(1), Bin(0x2d)];
+        let mut ops = vec![
+            Op {
+                opcode: 1,
+                plan: Plan::Loop {
+                    limit: ExprRef::Const(8),
+                    end_pc: 4,
+                },
+            },
+            Op {
+                opcode: 2,
+                plan: Plan::LetScalar {
+                    var: index,
+                    op: 0,
+                    value: ExprRef::Code { start: 0, len: 3 },
+                },
+            },
+        ];
+        for var in [a, b] {
+            ops.push(Op {
+                opcode: 2,
+                plan: Plan::LetArray {
+                    var,
+                    dims: 2,
+                    op: 0,
+                    code_start: exprs.len() as u32,
+                    code_len: 5,
+                },
+            });
+            exprs.extend([
+                LoadVar(dst),
+                LoadVar(index),
+                LoadVar(src),
+                LoadVar(index),
+                LoadArr2(var),
+            ]);
+        }
+        ops.push(Op {
+            opcode: 3,
+            plan: Plan::LoopEnd,
+        });
+        let mut store = crate::value::VariableStore::new();
+        for (var, val) in [(index, -1), (src, 0), (dst, 1)] {
+            store.declare(var, ElemType::Int, &[], &Value::Int(val));
+        }
+        store.declare(a, ElemType::Int, &[2, 8], &Value::Int(0));
+        store.fill_2d_row_int(a, 0, 0, 8, 42);
+        let plan = row_copy_plan(&ops, &exprs, 0).unwrap();
+        assert!(!plan.apply(&mut store));
+        assert_eq!(store.array_int_2d(a, 1, 0), Some(0));
+        assert_eq!(store.scalar_int(index), Some(-1));
+        store.declare(b, ElemType::Int, &[2, 8], &Value::Int(0));
+        let before = store.generation();
+        assert!(plan.apply(&mut store));
+        assert_eq!(store.generation() - before, 24);
+        assert_eq!(store.array_int_2d(a, 1, 7), Some(42));
+        assert_eq!(store.scalar_int(index), Some(7));
+        exprs[6] = LoadVar(dst);
+        assert!(row_copy_plan(&ops, &exprs, 0).is_none());
+    }
+
+    #[test]
     fn if_end_fusion_requires_direct_no_else_exit() {
         let if_op = |else_pc, end_pc| Op {
             opcode: 10,
@@ -2866,6 +3298,16 @@ mod tests {
         fuse_if_end_ops(&mut eligible);
         assert!(matches!(
             eligible[0].plan,
+            Plan::If {
+                fused_end_opcode: 11,
+                ..
+            }
+        ));
+
+        let mut nonempty = vec![if_op(0, 2), Op::GENERIC, if_end];
+        fuse_if_end_ops(&mut nonempty);
+        assert!(matches!(
+            nonempty[0].plan,
             Plan::If {
                 fused_end_opcode: 11,
                 ..
@@ -2916,16 +3358,93 @@ mod tests {
         });
         let mut hits = vec![0u64; 12];
 
-        assert!(skip_fused_if_end(&mut st, &mut hits, 7, 11));
+        assert!(!skip_fused_if_end(&mut st, &mut hits, &mut None, 7, 11));
+        assert_eq!((st.pc, hits[11]), (1, 0));
+        let mut extra = Some(0);
+        assert!(skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 11));
+        assert_eq!(extra, Some(1));
         assert_eq!(st.pc, 8);
         assert_eq!(st.base_a, 1);
         assert_eq!(st.if_stack.len(), 1);
         assert_eq!(hits[11], 1);
 
         let before = st.pc;
-        assert!(!skip_fused_if_end(&mut st, &mut hits, 7, 0));
+        assert!(!skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 0));
         assert_eq!(st.pc, before);
         assert_eq!(hits[11], 1);
+    }
+
+    #[test]
+    fn lowered_expressions_preserve_bounds_and_argument_types() {
+        use ExprOp::*;
+        let mut store = crate::value::VariableStore::new();
+        let mut st = ExecState::new(0, 0);
+        let [idx, x, lo, hi] = [1400, 1401, 1402, 1403].map(|id| VarRef::new(VarSpace::At, id));
+        store.reset_scalar_int(idx, 1);
+        store.reset_scalar_int(x, 9);
+        store.declare(lo, ElemType::Int, &[2], &Value::Int(5));
+        store.declare(hi, ElemType::Int, &[2], &Value::Int(9));
+        let range = [
+            LoadVar(idx),
+            LoadArr1(lo),
+            LoadVar(x),
+            Bin(0x53),
+            LoadVar(idx),
+            LoadArr1(hi),
+            LoadVar(x),
+            Bin(0x5a),
+            Bin(0x26),
+        ];
+        let check = DirectExpr::lower(&range).unwrap();
+        assert_eq!(check.eval(&store, &st), Some(1));
+        store.reset_scalar_int(x, 10);
+        assert_eq!(check.eval(&store, &st), Some(0));
+        store.reset_scalar_int(idx, -1);
+        assert_eq!(check.eval(&store, &st), None);
+        let arg = DirectExpr::lower(&[ConstI32(1), LoadPint]).unwrap();
+        assert_eq!(arg.eval(&store, &st), Some(0));
+        st.frames[0].args[0] = Some(Value::Int(42));
+        assert_eq!(arg.eval(&store, &st), Some(42));
+        st.frames[0].args[0] = Some(Value::Float(42.0));
+        assert_eq!(arg.eval(&store, &st), None);
+        assert!(DirectExpr::lower(&[ConstI32(17), LoadPint]).is_none());
+        assert!(DirectExpr::lower(&[LoadVar(x), LoadSys(1), Bin(0x2b)]).is_none());
+    }
+
+    #[test]
+    fn direct_filters_check_both_operands_and_match_indices() {
+        use ExprOp::*;
+        let [i, tags, values, a, b] = [1400, 1401, 1402, 1403, 1404].map(|id| VarRef::new(VarSpace::At, id));
+        let mut store = crate::value::VariableStore::new();
+        let st = ExecState::new(0, 0);
+        let mut code = [
+            LoadVar(i),
+            LoadArr1(tags),
+            ConstI32(3),
+            Bin(0x3d),
+            LoadVar(i),
+            LoadArr1(values),
+            LoadVar(a),
+            Bin(0x3d),
+            LoadVar(i),
+            LoadArr1(values),
+            LoadVar(b),
+            Bin(0x3d),
+            Bin(0x7c),
+            Bin(0x26),
+        ];
+        let filter = DirectExpr::lower(&code).unwrap();
+        store.reset_scalar_int(i, 0);
+        store.reset_scalar_int(a, 1);
+        store.declare(tags, ElemType::Int, &[1], &Value::Int(3));
+        store.declare(values, ElemType::Int, &[1], &Value::Int(1));
+        assert_eq!(filter.eval(&store, &st), None);
+        store.reset_scalar_int(b, 2);
+        assert_eq!(filter.eval(&store, &st), Some(1));
+        store.reset_scalar_int(a, 3);
+        assert_eq!(filter.eval(&store, &st), Some(0));
+        code[8] = LoadLc;
+        assert!(DirectExpr::lower(&code).is_none());
     }
 
     #[test]

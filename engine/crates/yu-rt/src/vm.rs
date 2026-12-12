@@ -601,6 +601,7 @@ pub struct Vm {
     prof_ns: Vec<u64>,
 
     prof_calls: u64,
+    fused_commands: Option<usize>,
 
     prof_sample: u64,
 
@@ -859,6 +860,7 @@ impl Vm {
             prof_commands: false,
             prof_ns: vec![0u64; handler_len],
             prof_calls: 0,
+            fused_commands: None,
             prof_sample: 32,
             prof_hits: vec![0u64; handler_len],
             globals_restore: Vec::new(),
@@ -2879,6 +2881,7 @@ impl TaskExecutor for Vm {
 
         let (id, mut st) = self.exec_slot.take().expect("just filled");
         let fast_mode = !self.record_events && !self.prof_commands && self.other.is_none();
+        self.fused_commands = (fast_mode && limit == usize::MAX).then_some(0);
         let mut ran = 0usize;
         let mut last_site;
 
@@ -2934,6 +2937,7 @@ impl TaskExecutor for Vm {
             }
         };
 
+        ran += self.fused_commands.take().unwrap_or(0);
         self.cur_script = last_site.0;
         self.cur_pc = last_site.1;
         task.pc = st.pc;
@@ -3010,7 +3014,7 @@ impl TaskExecutor for Vm {
 }
 
 impl Vm {
-    #[inline]
+    #[inline(always)]
     fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         let script_id = st.script_id;
         let pc = st.pc;

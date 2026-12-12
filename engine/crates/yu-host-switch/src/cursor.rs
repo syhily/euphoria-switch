@@ -8,7 +8,6 @@ pub(crate) fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64
         layer.visible
             && layer.alpha > 0
             && layer.status == LayerStatus::Executable
-            && is_button_layer(&layer.id)
             && rect_contains(
                 layer.image_size(),
                 layer.transform.x,
@@ -17,6 +16,7 @@ pub(crate) fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64
                 layer.clip,
                 cursor,
             )
+            && is_button_layer(&layer.id)
     })
 }
 

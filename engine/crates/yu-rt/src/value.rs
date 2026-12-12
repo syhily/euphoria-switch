@@ -1040,6 +1040,49 @@ impl VariableStore {
         self.write_array_int_op(r, indices, op, rhs)
     }
 
+    pub(crate) fn copy_int_rows(
+        &mut self,
+        arrays: &[VarRef],
+        src: usize,
+        dst: usize,
+        column: VarRef,
+        start: usize,
+        count: usize,
+    ) -> bool {
+        if count == 0 || self.scalar_int(column).is_none() {
+            return false;
+        }
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        for &var in arrays {
+            let Some(slot) = self.cell(var) else { return false };
+            let [rows, cols] = slot.dims.as_slice() else {
+                return false;
+            };
+            if !matches!(slot.storage, SlotData::Int(_))
+                || src.max(dst) >= *rows
+                || end > *cols
+                || rows.checked_mul(*cols) != Some(slot.len())
+            {
+                return false;
+            }
+        }
+        for &var in arrays {
+            let slot = self.cell_mut(var).expect("validated array");
+            let width = slot.dims[1];
+            let SlotData::Int(values) = &mut slot.storage else {
+                unreachable!()
+            };
+            values.copy_within(src * width + start..src * width + end, dst * width + start);
+            slot.invalidate_search();
+        }
+        self.generation = self
+            .generation
+            .wrapping_add((count as u64).wrapping_mul(arrays.len() as u64 + 1) - 1);
+        self.write_scalar_int_op(column, 0, (end - 1) as i64)
+    }
+
     pub fn fill_1d_int(&mut self, r: VarRef, start: usize, count: usize, value: i64) -> bool {
         let Some(slot) = self.cell_mut(r) else {
             return false;

@@ -5,7 +5,7 @@ pointer.
 
 | Input | Action |
 | --- | --- |
-| Left stick | Move the pointer. |
+| Left stick | Nudge for precise clicks; hold to accelerate. Release or reverse to restart at low speed. |
 | Right stick up/down | Scroll. |
 | A | Confirm / left-click at the current pointer position. |
 | Touch | Move the pointer to the touched position and left-click. |

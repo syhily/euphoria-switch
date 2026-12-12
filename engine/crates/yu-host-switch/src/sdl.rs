@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use yu_engine::engine::Engine;
 
 use crate::input::{
-    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, pointer_velocity, HostAction,
+    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, HostAction, PointerMotion,
     YuEvent,
 };
 
@@ -26,6 +26,7 @@ pub struct Display {
     sent_cursor: Option<(i64, i64)>,
     pointer_subpixel: (f32, f32),
     pointer_stick: (f32, f32),
+    motion: PointerMotion,
     scroll_y: f32,
     scroll_direction: i8,
     scroll_repeat: Instant,
@@ -50,6 +51,7 @@ impl Display {
             sent_cursor: None,
             pointer_subpixel: (0.0, 0.0),
             pointer_stick: (0.0, 0.0),
+            motion: PointerMotion::default(),
             scroll_y: 0.0,
             scroll_direction: 0,
             scroll_repeat: Instant::now(),
@@ -89,6 +91,7 @@ impl Display {
                         (event.x * (self.width - 1) as f32) as i64,
                         (event.y * (self.height - 1) as f32) as i64,
                     );
+                    self.motion = PointerMotion::default();
                     self.pointer_subpixel = (0.0, 0.0);
                     self.sync_cursor(engine);
                 }
@@ -145,9 +148,9 @@ impl Display {
 
     fn move_pointer(&mut self, engine: &mut Engine) {
         let now = Instant::now();
-        let elapsed = now.duration_since(self.pointer_updated).as_secs_f32().min(0.1);
+        let elapsed = now.duration_since(self.pointer_updated).as_secs_f32();
         self.pointer_updated = now;
-        let (dx, dy) = pointer_velocity(self.pointer_stick, elapsed);
+        let (dx, dy) = self.motion.step(self.pointer_stick, elapsed);
         let (x, carry_x) = advance_pointer_axis(self.cursor.0, self.pointer_subpixel.0, dx, self.width as i64 - 1);
         let (y, carry_y) = advance_pointer_axis(self.cursor.1, self.pointer_subpixel.1, dy, self.height as i64 - 1);
         self.cursor = (x, y);

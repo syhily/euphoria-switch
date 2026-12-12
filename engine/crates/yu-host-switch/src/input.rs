@@ -18,15 +18,37 @@ pub(crate) fn apply_axis_event(pointer_stick: &mut (f32, f32), scroll_y: &mut f3
     }
 }
 
-pub(crate) const POINTER_MAX_SPEED: f32 = 900.0;
+pub(crate) const POINTER_MAX_SPEED: f32 = 1200.0;
 
-pub(crate) fn pointer_velocity(stick: (f32, f32), elapsed: f32) -> (f32, f32) {
-    let length = stick.0.hypot(stick.1);
+#[derive(Default)]
+pub(crate) struct PointerMotion {
+    previous: (f32, f32),
+    held: f32,
+}
+
+impl PointerMotion {
+    pub(crate) fn step(&mut self, stick: (f32, f32), elapsed: f32) -> (f32, f32) {
+        if stick.0 * self.previous.0 + stick.1 * self.previous.1 <= 0.0 {
+            self.held = 0.0;
+        }
+        self.previous = stick;
+        let dt = elapsed.min(0.05);
+        let t = ((self.held + dt * 0.5 - 0.10) / 0.35).clamp(0.0, 1.0);
+        self.held = (self.held + dt).min(0.45);
+        let ramp = t * t * (3.0 - 2.0 * t);
+        pointer_velocity(stick, dt, ramp)
+    }
+}
+
+pub(crate) fn pointer_velocity(stick: (f32, f32), elapsed: f32, ramp: f32) -> (f32, f32) {
+    let length = (stick.0 * stick.0 + stick.1 * stick.1).sqrt();
     if length <= 0.0 {
         return (0.0, 0.0);
     }
     let curve = length.min(1.0);
-    let speed = POINTER_MAX_SPEED * curve * curve * curve;
+    let cruise = POINTER_MAX_SPEED * curve * curve * curve;
+    let precise = (900.0 * curve * curve * curve).min(96.0);
+    let speed = precise + (cruise - precise) * ramp;
     let scale = speed * elapsed / length;
     (stick.0 * scale, stick.1 * scale)
 }
@@ -123,7 +145,7 @@ pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
 mod tests {
     use super::{
         advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, pointer_velocity,
-        HostAction, YuEvent,
+        HostAction, PointerMotion, YuEvent,
     };
 
     #[test]
@@ -146,22 +168,47 @@ mod tests {
     }
 
     #[test]
-    fn pointer_speed_starts_slow_and_accelerates() {
-        let (slow, _) = pointer_velocity((0.25, 0.0), 1.0);
-        let (mid, _) = pointer_velocity((0.5, 0.0), 1.0);
-        let (fast, _) = pointer_velocity((1.0, 0.0), 1.0);
+    fn full_deflection_starts_precise_then_reaches_cruise_speed() {
+        let mut motion = PointerMotion::default();
+        let mut step = || motion.step((1.0, 0.0), 1.0 / 60.0).0;
+        let first = step();
+        let last = (0..30).map(|_| step()).last().unwrap();
+        assert!(first <= 2.0 && last >= 15.0, "first={first}, last={last}");
+    }
 
-        assert!((slow - 14.0625).abs() < 0.001);
-        assert!((mid - 112.5).abs() < 0.001);
-        assert!((fast - 900.0).abs() < 0.001);
+    #[test]
+    fn release_or_reversal_resets_motion_and_stalls_are_bounded() {
+        let mut motion = PointerMotion::default();
+        let dt = 1.0 / 60.0;
+        for _ in 0..30 {
+            motion.step((1.0, 0.0), dt);
+        }
+        assert!(motion.step((1.0, 0.0), 1.0).0 <= 60.0);
+        assert!(motion.step((-1.0, 0.0), dt).0.abs() < 2.0);
+        for _ in 0..30 {
+            motion.step((-1.0, 0.0), dt);
+        }
+        assert_eq!(motion.step((0.0, 0.0), dt), (0.0, 0.0));
+        assert!(motion.step((-1.0, 0.0), dt).0.abs() < 2.0);
+    }
+
+    #[test]
+    fn pointer_speed_scales_with_deflection() {
+        let (slow, _) = pointer_velocity((0.25, 0.0), 1.0, 1.0);
+        let (mid, _) = pointer_velocity((0.5, 0.0), 1.0, 1.0);
+        let (fast, _) = pointer_velocity((1.0, 0.0), 1.0, 1.0);
+
+        assert!((slow - 18.75).abs() < 0.001);
+        assert!((mid - 150.0).abs() < 0.001);
+        assert!((fast - 1200.0).abs() < 0.001);
         assert!(slow < mid / 4.0);
         assert!(mid < fast / 4.0);
     }
 
     #[test]
     fn pointer_diagonal_stays_within_max_speed() {
-        let (dx, dy) = pointer_velocity((1.0, 1.0), 1.0);
-        assert!((dx.hypot(dy) - 900.0).abs() < 0.001);
+        let (dx, dy) = pointer_velocity((1.0, 1.0), 1.0, 1.0);
+        assert!((dx.hypot(dy) - 1200.0).abs() < 0.001);
     }
 
     #[test]

@@ -140,6 +140,12 @@ struct Node {
     order: std::cell::RefCell<Option<std::rc::Rc<[LayerId]>>>,
 }
 
+impl Node {
+    fn hidden_leaf(&self) -> bool {
+        self.layer.alpha <= 0 && self.children.is_empty() && !self.layer.is_group()
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 struct LayerTexts {
     draws: std::collections::VecDeque<TextDraw>,
@@ -234,6 +240,7 @@ pub struct GfxState {
     text_codec: Codec,
 
     nodes: FxHashMap<LayerId, Node>,
+    frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
     seq: u64,
     copy_seq: u64,
 
@@ -272,6 +279,7 @@ pub struct GfxState {
 
     snapshot_reads: rustc_hash::FxHashMap<CopyId, smallvec::SmallVec<[(u64, u32); 2]>>,
     image_target_counts: rustc_hash::FxHashMap<LayerId, u32>,
+    image_source_counts: rustc_hash::FxHashMap<LayerId, u32>,
     copy_dest_counts: rustc_hash::FxHashMap<LayerId, u32>,
 
     layer_tail: rustc_hash::FxHashMap<LayerId, LayerTail>,
@@ -490,6 +498,7 @@ impl GfxState {
             config,
             text_codec,
             nodes: FxHashMap::default(),
+            frame_order: Default::default(),
             seq: 0,
             copy_seq: 0,
             texture_seq: 0,
@@ -512,6 +521,7 @@ impl GfxState {
             image_log: Vec::new(),
             snapshot_reads: rustc_hash::FxHashMap::default(),
             image_target_counts: rustc_hash::FxHashMap::default(),
+            image_source_counts: Default::default(),
             copy_dest_counts: rustc_hash::FxHashMap::default(),
             layer_tail: rustc_hash::FxHashMap::default(),
             chain_diag_budget: 8,
@@ -708,6 +718,7 @@ impl GfxState {
         layer.alpha = 256;
         layer.visible = true;
         layer.reset_status();
+        self.invalidate_order(id);
         true
     }
 
@@ -1564,43 +1575,49 @@ impl GfxState {
             );
         }
 
-        let baked = self.baked_images.borrow();
-        let baked_copy_dests: rustc_hash::FxHashSet<LayerId> = {
-            let copies = self.baked_copies.borrow();
-            self.copy_log
-                .iter()
-                .filter(|c| copies.contains(&c.id))
-                .map(|c| c.dest.clone())
-                .collect()
-        };
-        f.layers = self
-            .nodes
-            .values()
-            .filter(|n| {
-                !(n.layer.alpha <= 0
-                    && n.children.is_empty()
-                    && !n.layer.is_group()
-                    && !active_ids.contains(&n.layer.id)
-                    && !baked.contains_key(&n.layer.id)
-                    && !baked_copy_dests.contains(&n.layer.id))
-            })
-            .map(|n| {
-                let mut layer = Arc::clone(&n.layer);
-
-                if let Some((skip_id, prev)) = copy_overrides.get(&n.layer.id) {
-                    if matches!(&n.layer.texture, TextureRef::Snapshot(x) if x == skip_id) {
-                        Arc::make_mut(&mut layer).texture = prev.clone();
-                    }
+        let mut order = self.frame_order.borrow_mut();
+        let ordered = order.get_or_insert_with(|| {
+            let mut keys: Vec<_> = self
+                .nodes
+                .values()
+                .filter(|node| !node.hidden_leaf())
+                .map(|n| (n.layer.z, n.layer.seq, n.layer.id.clone()))
+                .collect();
+            keys.sort_unstable();
+            keys.into_iter().map(|(_, _, id)| id).collect()
+        });
+        let project = |node: &Node| {
+            let mut layer = Arc::clone(&node.layer);
+            if let Some((skip_id, prev)) = copy_overrides.get(&layer.id) {
+                if matches!(&layer.texture, TextureRef::Snapshot(x) if x == skip_id) {
+                    Arc::make_mut(&mut layer).texture = prev.clone();
                 }
-                layer
-            })
-            .collect::<Vec<_>>();
-
+            }
+            layer
+        };
+        f.layers = ordered.iter().map(|id| project(&self.nodes[id])).collect();
+        let baked = self.baked_images.borrow();
+        let copies = self.baked_copies.borrow();
+        let mut extra = rustc_hash::FxHashSet::default();
+        for id in active_ids
+            .iter()
+            .chain(baked.keys())
+            .chain(self.copy_log.iter().filter(|c| copies.contains(&c.id)).map(|c| &c.dest))
+        {
+            if let Some(node) = self.nodes.get(id) {
+                if node.hidden_leaf() && extra.insert(id) {
+                    f.layers.push(project(node));
+                }
+            }
+        }
         if let Some(sub_layer) = subtitle_layer {
             f.layers.push(sub_layer);
         }
-        f.layers
-            .sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
+        if f.layers.len() != ordered.len() {
+            f.layers
+                .sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
+        }
+        drop(order);
         f.active_layers = Some(
             f.layers
                 .iter()
@@ -1913,7 +1930,7 @@ impl GfxState {
         text_revisions: &BTreeMap<LayerId, u64>,
         text_layout: Option<&crate::text::TextLayoutFrame>,
     ) -> u64 {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let mut h = rustc_hash::FxHasher::default();
 
         let pass_count = passes
             .iter()
@@ -3388,7 +3405,7 @@ impl GfxState {
         layer.transform.x = x;
         layer.transform.y = y;
         layer.z = z;
-        if alpha != prev_alpha || z != prev_z {
+        if (alpha > 0) != (prev_alpha > 0) || z != prev_z {
             let layer_id = node.layer.id.clone();
             self.invalidate_order(&layer_id);
         }
@@ -3520,9 +3537,9 @@ impl GfxState {
             }
             let (diags, order_changed) = {
                 let node = self.nodes.get_mut(&parsed.path).expect("group just ensured");
-                let prev = (node.layer.alpha, node.layer.z);
+                let prev = (node.layer.alpha > 0, node.layer.z);
                 let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, true, None);
-                (diags, (node.layer.alpha, node.layer.z) != prev)
+                (diags, (node.layer.alpha > 0, node.layer.z) != prev)
             };
             if order_changed {
                 self.invalidate_order(&parsed.path);
@@ -3654,9 +3671,9 @@ impl GfxState {
         };
         let (diags, order_changed) = {
             let node = self.nodes.get_mut(&parsed.path).expect("layer just ensured");
-            let prev = (node.layer.alpha, node.layer.z);
+            let prev = (node.layer.alpha > 0, node.layer.z);
             let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, false, copy_rect);
-            (diags, (node.layer.alpha, node.layer.z) != prev)
+            (diags, (node.layer.alpha > 0, node.layer.z) != prev)
         };
         if order_changed {
             self.invalidate_order(&parsed.path);
@@ -4472,14 +4489,8 @@ impl GfxState {
         }
         if kind == CopyKind::Copy {
             let attrs = Arc::clone(&self.nodes[source].layer);
-            let mut order_changed = false;
             if let Some(node) = self.nodes.get_mut(dest) {
-                let prev = (node.layer.alpha, node.layer.z);
                 copy_attributes(&attrs, Arc::make_mut(&mut node.layer));
-                order_changed = (node.layer.alpha, node.layer.z) != prev;
-            }
-            if order_changed {
-                self.invalidate_order(dest);
             }
         }
 
@@ -4559,6 +4570,7 @@ impl GfxState {
                 OpStatus::Unimplemented(why) => LayerStatus::Unimplemented(why),
             });
         }
+        self.invalidate_order(dest);
         if !texture_copy {
             self.prune_copy_log(|c| c.dest == *dest && c.id != copy_id);
         }
@@ -5675,6 +5687,7 @@ impl GfxState {
                         };
 
                         layer.display_rect = None;
+                        self.invalidate_order(target.as_ref().unwrap_or(&source));
                     }
                 }
             }
@@ -5731,6 +5744,7 @@ impl GfxState {
                             };
 
                             layer.display_rect = None;
+                            self.invalidate_order(t);
                         }
                     }
                 }
@@ -5982,6 +5996,7 @@ impl GfxState {
             param_status: LayerStatus::Executable,
             extra: BTreeMap::new(),
         };
+        *self.frame_order.get_mut() = None;
         self.nodes.insert(
             w0,
             Node {
@@ -6039,23 +6054,25 @@ impl GfxState {
         self.baked_images.borrow_mut().remove(path);
 
         let frame_start = self.frame_start_seq;
-        let previous_len = self.image_log.len();
-        self.image_log.retain(|i| {
-            let target = i.target.as_ref().unwrap_or(&i.source);
-            if target == path {
-                return i.seq >= frame_start;
+        if self.image_target_counts.contains_key(path) || self.image_source_counts.contains_key(path) {
+            let previous_len = self.image_log.len();
+            self.image_log.retain(|i| {
+                let target = i.target.as_ref().unwrap_or(&i.source);
+                if target == path {
+                    return i.seq >= frame_start;
+                }
+                if i.source == *path {
+                    let immutable_source = matches!(
+                        i.source_texture,
+                        Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
+                    );
+                    return i.seq >= frame_start || immutable_source;
+                }
+                true
+            });
+            if self.image_log.len() != previous_len {
+                self.rebuild_log_indices();
             }
-            if i.source == *path {
-                let immutable_source = matches!(
-                    i.source_texture,
-                    Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
-                );
-                return i.seq >= frame_start || immutable_source;
-            }
-            true
-        });
-        if self.image_log.len() != previous_len {
-            self.rebuild_log_indices();
         }
         self.ensure_parents(path);
         let layer = Layer {
@@ -6103,6 +6120,7 @@ impl GfxState {
     fn insert_node(&mut self, path: &LayerId, layer: Layer) {
         self.pending_removed.remove(path);
         let parent = path::parent(path).filter(|p| !path::is_root(p));
+        *self.frame_order.get_mut() = None;
         self.nodes.insert(
             path.clone(),
             Node {
@@ -6124,6 +6142,7 @@ impl GfxState {
     }
 
     fn remove_subtree(&mut self, path: &LayerId) -> BTreeSet<LayerId> {
+        *self.frame_order.get_mut() = None;
         let mut removed = BTreeSet::new();
         let mut stack = vec![path.clone()];
         while let Some(p) = stack.pop() {
@@ -6341,32 +6360,26 @@ impl GfxState {
         if let Some(hit) = cache.sorted.get(&parent) {
             return std::rc::Rc::clone(hit);
         }
-        let mut keyed: Vec<(i64, u64, &'a LayerId)> = if let Some(parent) = parent {
+        let sorted: std::rc::Rc<[&'a LayerId]> = if let Some(parent) = parent {
             self.nodes
                 .get(parent)
                 .map(|node| {
-                    node.children
+                    self.child_order(node)
                         .iter()
-                        .filter_map(|id| {
-                            let child = self.nodes.get(id)?;
-                            if !child.layer.is_group() && child.layer.alpha <= 0 && child.children.is_empty() {
-                                return None;
-                            }
-                            Some((child.layer.z, child.layer.seq, id))
-                        })
+                        .map(|id| &self.nodes[id].layer.id)
                         .collect()
                 })
                 .unwrap_or_default()
         } else {
-            self.nodes
+            let mut roots: Vec<_> = self
+                .nodes
                 .values()
-                .filter(|node| node.parent.is_none())
-                .filter(|node| node.layer.is_group() || node.layer.alpha > 0 || !node.children.is_empty())
+                .filter(|node| node.parent.is_none() && !node.hidden_leaf())
                 .map(|node| (node.layer.z, node.layer.seq, &node.layer.id))
-                .collect()
+                .collect();
+            roots.sort_unstable();
+            roots.into_iter().map(|(_, _, id)| id).collect()
         };
-        keyed.sort_unstable();
-        let sorted: std::rc::Rc<[&'a LayerId]> = keyed.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>().into();
         cache.sorted.insert(parent, std::rc::Rc::clone(&sorted));
         sorted
     }
@@ -6376,7 +6389,7 @@ impl GfxState {
             .iter()
             .filter_map(|id| {
                 let node = self.nodes.get(id)?;
-                if !node.layer.is_group() && node.layer.alpha <= 0 && node.children.is_empty() {
+                if node.hidden_leaf() {
                     return None;
                 }
                 Some((node.layer.z, node.layer.seq, id.clone()))
@@ -6388,6 +6401,7 @@ impl GfxState {
     }
 
     fn invalidate_order(&self, id: &LayerId) {
+        self.frame_order.borrow_mut().take();
         let Some(parent) = self.nodes.get(id).and_then(|n| n.parent.as_ref()) else {
             return;
         };
@@ -6929,6 +6943,7 @@ impl GfxState {
             self.note_snapshot_read(op.source_texture.as_ref(), op.seq);
         }
         let target = op.target.as_ref().unwrap_or(&op.source);
+        *self.image_source_counts.entry(op.source.clone()).or_insert(0) += 1;
         *self.image_target_counts.entry(target.clone()).or_insert(0) += 1;
         let tail = self.layer_tail.entry(target.clone()).or_default();
         if op.status != OpStatus::Executable || !op.action.is_meido() || target != &op.source {
@@ -6957,6 +6972,7 @@ impl GfxState {
         }
         let target = op.target.as_ref().unwrap_or(&op.source);
         decrement_layer_count(&mut self.image_target_counts, target);
+        decrement_layer_count(&mut self.image_source_counts, &op.source);
 
         if let Some(tail) = self.layer_tail.get_mut(target) {
             if tail.last_meido.is_some_and(|(seq, _)| seq == op.seq) {
@@ -7018,24 +7034,9 @@ impl GfxState {
         self.image_target_counts.clear();
         self.copy_dest_counts.clear();
         self.layer_tail.clear();
+        self.image_source_counts.clear();
         for op in &image_log {
-            if op.status == OpStatus::Executable {
-                self.note_snapshot_read(op.source_texture.as_ref(), op.seq);
-            }
-            let target = op.target.as_ref().unwrap_or(&op.source);
-            *self.image_target_counts.entry(target.clone()).or_insert(0) += 1;
-            let tail = self.layer_tail.entry(target.clone()).or_default();
-            if op.status != OpStatus::Executable || !op.action.is_meido() || target != &op.source {
-                tail.last_non_meido_seq = op.seq;
-            } else {
-                tail.last_meido = Some((
-                    op.seq,
-                    op.set
-                        .as_ref()
-                        .and_then(EngineValue::as_int)
-                        .map(|v| (v as u32) & 0x00FF_FFFF),
-                ));
-            }
+            self.index_note_image(op);
         }
         for op in &copy_log {
             if op.status == OpStatus::Executable {
@@ -8596,6 +8597,20 @@ mod snapshot_index_tests {
     }
 
     #[test]
+    fn reusing_a_source_only_layer_prunes_mutable_image_reads() {
+        let mut state = state();
+        let path = LayerId::new(b"tmp".to_vec());
+        let mut op = snapshot_image_op(571, &path, CopyId(551));
+        op.target = Some(LayerId::new(b"dest".to_vec()));
+        op.source_texture = None;
+        state.push_image_log(op);
+        state.frame_start_seq = 1000;
+        state.create_image(&path, TextureRef::SolidBlack1x1, None);
+        assert!(state.image_log.is_empty());
+        assert!(state.image_source_counts.is_empty());
+    }
+
+    #[test]
     fn create_image_rebuilds_snapshot_readers_after_pruning_old_layers() {
         let mut state = state();
         let path = LayerId::new(b"tmp".to_vec());
@@ -8778,6 +8793,23 @@ mod alpha_zero_leaf_tests {
             vec![shown.display(), hidden.display()],
             "after display it sorts after visible layers by (z, seq)"
         );
+    }
+
+    #[test]
+    fn hidden_setting_layers_reuse_order_and_remain_addressable() {
+        let mut state = state();
+        let shown = add(&mut state, "SHOWN", 256, 1);
+        let hidden = add(&mut state, "HIDDEN", 0, 0);
+        let parent = state.nodes[&hidden].parent.clone().unwrap();
+        let _ = state.frame();
+        let order = state.child_order(&state.nodes[&parent]);
+        let mut probe = ProbeCache::default();
+        let children = state.sorted_children(Some(&parent), &mut probe);
+        assert_eq!(children.as_ref(), &[&shown]);
+        assert!(std::rc::Rc::ptr_eq(&order, &state.child_order(&state.nodes[&parent])));
+        state.set_layer_asset(&hidden, b"test".to_vec(), SizeU32 { width: 8, height: 8 });
+        assert!(state.child_order(&state.nodes[&parent]).contains(&hidden));
+        assert!(state.frame().layers.iter().any(|l| l.id == hidden));
     }
 
     #[test]
