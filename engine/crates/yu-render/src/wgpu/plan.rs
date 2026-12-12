@@ -740,20 +740,7 @@ pub(crate) fn plan(
     drop(merge_patches);
     surfaces.end_frame(&live_ids);
 
-    let mut live_ids: BTreeSet<u64> = BTreeSet::new();
-    for layer in &frame.layers {
-        if let Some(content) = surfaces.content(&layer.id) {
-            live_ids.insert(content.tex.id);
-        }
-    }
-    for id in &live_ids {
-        let _ = id;
-    }
-    for (_, tex) in std::mem::take(&mut keepalive) {
-        if !live_ids.contains(&tex.id) {
-            surfaces.release(tex);
-        }
-    }
+    drop(keepalive);
 
     let missing_assets = textures.issues();
     let total = started.elapsed();

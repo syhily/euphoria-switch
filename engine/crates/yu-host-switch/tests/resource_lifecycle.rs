@@ -66,7 +66,12 @@ impl Peak {
                 self.created += s.created;
                 self.reused += s.reused;
                 self.released += s.released;
-                assert!(s.pooled_bytes <= 64 * 1024 * 1024);
+                assert!(s.pooled_bytes + s.pending_bytes <= 64 * 1024 * 1024);
+                assert!(s.last_recycled <= s.retirement_completed);
+                assert!(s.retirement_completed <= s.retirement_submitted);
+                if s.released > 0 {
+                    assert!(s.last_recycled > 0);
+                }
             }
         }
         assert!(e.script_errors().is_empty());
@@ -126,12 +131,16 @@ fn sample(e: &Engine, cycle: usize, opened: bool) -> Sample {
     };
     eprintln!(
         "cycle={cycle} open={opened} frame={} {point:?} hidden={} pool={}/{} registry={} \
-         decoded={} cache={:?} uploads={}/{} asset_bytes={}",
+         pending={}/{} completed/submitted={}/{} decoded={} cache={:?} uploads={}/{} asset_bytes={}",
         e.last_report().frame,
         gfx.hidden_leaf_count(),
         s.pooled,
         s.pooled_bytes,
         t.registered_versions,
+        s.pending,
+        s.pending_bytes,
+        s.retirement_completed,
+        s.retirement_submitted,
         e.textures_decoded(),
         e.texture_cache_bytes(),
         t.uploads,
@@ -203,6 +212,12 @@ fn settings_cycles() {
         peak.tick(&mut e, 90);
         exits.push(sample(&e, cycle, false));
         eprintln!("cycle={cycle} {peak:?}");
+        if cycle > 1 {
+            assert!(
+                peak.created == 0 || peak.reused > 0,
+                "settings reopened without surface reuse: {peak:?}"
+            );
+        }
     }
     check_window(&exits);
 }

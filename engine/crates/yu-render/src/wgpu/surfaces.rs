@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use yu_gfx::{LayerId, TextureRef};
 
@@ -135,6 +137,11 @@ pub struct SurfaceStats {
 
     pub pooled: usize,
     pub pooled_bytes: usize,
+    pub pending: usize,
+    pub pending_bytes: usize,
+    pub retirement_submitted: u64,
+    pub retirement_completed: u64,
+    pub last_recycled: u64,
 
     pub alias_hits: u64,
 }
@@ -155,7 +162,11 @@ pub struct LayerSurfaces {
 
     content_trim: BTreeMap<(u64, u64, i64), Option<(i64, i64, i64, i64)>>,
 
-    owned_textures: rustc_hash::FxHashMap<u64, std::rc::Weak<TexRef>>,
+    checked_out: Vec<Rc<TexRef>>,
+    pending: std::collections::VecDeque<(u64, Rc<TexRef>)>,
+    pending_bytes: usize,
+    submitted: u64,
+    completed: Arc<AtomicU64>,
     frame: u64,
     next_revision: u64,
     pooled_bytes: usize,
@@ -177,7 +188,11 @@ impl LayerSurfaces {
             layers: BTreeMap::new(),
             pool: BTreeMap::new(),
             content_trim: BTreeMap::new(),
-            owned_textures: rustc_hash::FxHashMap::default(),
+            checked_out: Vec::new(),
+            pending: Default::default(),
+            pending_bytes: 0,
+            submitted: 0,
+            completed: Arc::default(),
             frame: 0,
             next_revision: 1,
             pooled_bytes: 0,
@@ -189,14 +204,24 @@ impl LayerSurfaces {
 
     pub fn begin_frame(&mut self, frame: u64) {
         self.frame = frame;
-        // The last reader can be a snapshot or text cache, outside release().
-        self.owned_textures.retain(|_, tex| tex.strong_count() != 0);
         self.stats = SurfaceStats::default();
+        let completed = self.completed.load(Ordering::Acquire);
+        while self.pending.front().is_some_and(|(serial, _)| *serial <= completed) {
+            let (serial, tex) = self.pending.pop_front().unwrap();
+            self.pending_bytes -= tex.bytes();
+            self.recycle(serial, tex);
+        }
         self.stats.live_surfaces = self.live_textures();
     }
 
     pub fn stats(&self) -> SurfaceStats {
-        self.stats
+        SurfaceStats {
+            pending: self.pending.len(),
+            pending_bytes: self.pending_bytes,
+            retirement_submitted: self.submitted,
+            retirement_completed: self.completed.load(Ordering::Acquire),
+            ..self.stats
+        }
     }
 
     pub fn stats_mut(&mut self) -> &mut SurfaceStats {
@@ -264,7 +289,7 @@ impl LayerSurfaces {
     }
 
     pub(crate) fn owned_count(&self) -> usize {
-        self.owned_textures.len()
+        self.checked_out.len() + self.pending.len() + self.stats.pooled
     }
 
     pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
@@ -278,7 +303,13 @@ impl LayerSurfaces {
                 visit(content.tex.id, content.tex.bytes());
             }
         }
-        for tex in self.pool.values().flatten() {
+        for tex in self
+            .pool
+            .values()
+            .flatten()
+            .chain(&self.checked_out)
+            .chain(self.pending.iter().map(|(_, tex)| tex))
+        {
             visit(tex.id, tex.bytes());
         }
     }
@@ -391,15 +422,9 @@ impl LayerSurfaces {
     }
 
     pub fn set_sampled(&mut self, id: &LayerId, content: Content) {
-        let (old, old_raw) = {
-            let state = self.layers.entry(id.clone()).or_default();
-
-            (state.content.replace(content), state.raw.take())
-        };
-
-        for tex in old.into_iter().chain(old_raw).map(|c| c.tex) {
-            self.release(tex);
-        }
+        let state = self.layers.entry(id.clone()).or_default();
+        state.content = Some(content);
+        state.raw = None;
     }
 
     pub fn text_state(&self, id: &LayerId) -> (u64, u64, u64) {
@@ -465,6 +490,7 @@ impl LayerSurfaces {
             if let Some(tex) = list.pop() {
                 self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
                 self.stats.reused += 1;
+                self.checked_out.push(Rc::clone(&tex));
                 return Ok(tex);
             }
         }
@@ -515,7 +541,7 @@ impl LayerSurfaces {
             texture,
             view,
         });
-        self.owned_textures.insert(id, Rc::downgrade(&tex));
+        self.checked_out.push(Rc::clone(&tex));
         Ok(tex)
     }
 
@@ -524,7 +550,7 @@ impl LayerSurfaces {
             state.last_frame = self.frame;
             live.contains(id)
         });
-        self.trim_pool();
+        self.pool.retain(|_, list| !list.is_empty());
         self.stats.live_surfaces = self.live_textures();
 
         self.stats.live_bytes = self.live_bytes();
@@ -532,55 +558,45 @@ impl LayerSurfaces {
         self.stats.pooled_bytes = self.pooled_bytes;
     }
 
-    pub fn release(&mut self, tex: Rc<TexRef>) {
-        if !self
-            .owned_textures
-            .get(&tex.id)
-            .is_some_and(|owner| owner.as_ptr() == Rc::as_ptr(&tex))
-            || Rc::strong_count(&tex) > 1
-        {
-            return;
+    pub(crate) fn after_submit(&mut self, queue: &wgpu::Queue) {
+        // A snapshot can release the last reader long after the layer was removed.
+        // Fence the submission where we first observe exclusive ownership.
+        let serial = self.submitted + 1;
+        let mut index = 0;
+        while index < self.checked_out.len() {
+            if Rc::strong_count(&self.checked_out[index]) != 1 {
+                index += 1;
+                continue;
+            }
+            let tex = self.checked_out.swap_remove(index);
+            let bytes = tex.bytes();
+            if bytes > POOL_MAX_TEXTURE_BYTES || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES {
+                continue;
+            }
+            self.pending_bytes += bytes;
+            self.pending.push_back((serial, tex));
         }
-        let bytes = tex.bytes();
-        if bytes > POOL_MAX_TEXTURE_BYTES {
+        if self.pending.back().is_some_and(|(id, _)| *id == serial) {
+            self.submitted = serial;
+            let completed = Arc::clone(&self.completed);
+            queue.on_submitted_work_done(move || {
+                completed.fetch_max(serial, Ordering::Release);
+            });
+        }
+    }
+
+    fn recycle(&mut self, serial: u64, tex: Rc<TexRef>) {
+        if Rc::strong_count(&tex) != 1 {
             return;
         }
         let entry = self.pool.entry((tex.width, tex.height)).or_default();
         if entry.len() >= POOL_PER_SIZE {
             return;
         }
+        self.pooled_bytes += tex.bytes();
         entry.push(tex);
-        self.pooled_bytes += bytes;
         self.stats.released += 1;
-        self.stats.pooled += 1;
-        if self.pooled_bytes > POOL_MAX_BYTES {
-            self.trim_pool();
-            self.stats.pooled = self.pool.values().map(Vec::len).sum();
-        }
-        self.stats.pooled_bytes = self.pooled_bytes;
-    }
-
-    fn trim_pool(&mut self) {
-        while self.pooled_bytes > POOL_MAX_BYTES {
-            let key = match self.pool.keys().next().copied() {
-                Some(key) => key,
-                None => break,
-            };
-            let mut empty = false;
-            if let Some(list) = self.pool.get_mut(&key) {
-                match list.pop() {
-                    Some(tex) => {
-                        self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
-                        self.dropped_pooled += 1;
-                    }
-                    None => empty = true,
-                }
-            }
-            if empty {
-                self.pool.remove(&key);
-            }
-        }
-        self.pool.retain(|_, list| !list.is_empty());
+        self.stats.last_recycled = serial;
     }
 
     fn drop_pool(&mut self) {
@@ -611,7 +627,7 @@ impl LayerSurfaces {
     }
 
     pub fn total_bytes(&self) -> usize {
-        self.live_bytes() + self.pooled_bytes
+        self.live_bytes() + self.pooled_bytes + self.pending_bytes
     }
 
     pub fn dropped_pooled(&self) -> u64 {
@@ -622,7 +638,10 @@ impl LayerSurfaces {
         let removed = self.layers.len();
         self.layers.clear();
         self.content_trim.clear();
-        self.owned_textures.clear();
+        self.checked_out.clear();
+        self.pending.clear();
+        self.pending_bytes = 0;
+        self.stats = SurfaceStats::default();
         self.drop_pool();
         removed
     }

@@ -837,6 +837,7 @@ impl WgpuRenderer {
             let bytes = out.rgba.len() as u64;
             (Arc::new(out), bytes)
         };
+        self.surfaces.after_submit(&self.ctx.queue);
         // Screen COPY commands run before the next screen pass overwrites this target.
         *self.screen_surface.borrow_mut() = self.targets.screen().map(surfaces::TexRef::from_target);
         let t_readback = started.elapsed() - t_read0;
@@ -1530,6 +1531,61 @@ mod tests {
                 .count(),
             keys.len()
         );
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn recycled_copy_clears_uncovered_pixels() {
+        let mut renderer = test_renderer();
+        renderer.set_defer_snapshots(false);
+        let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
+        frame.clear = Clear::explicit([255, 0, 0, 255]);
+        renderer.render_frame_streaming(&frame).unwrap();
+        frame.frame = 1;
+        frame.passes.push(copy(1));
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(
+            renderer.read_snapshot(CopyId(1)).unwrap().rgba,
+            [255, 0, 0, 255].repeat(4)
+        );
+        renderer.refresh_snapshot_registry();
+        frame.frame = 2;
+        frame.clear = Clear::explicit([0, 255, 255, 255]);
+        frame.passes.clear();
+        renderer.render_frame(&frame).unwrap();
+        let held = renderer.surface_stats();
+        assert_eq!((held.pending, held.pooled), (0, 0));
+        assert_eq!(renderer.texture_inventory().registered_versions, 1);
+        renderer.refresh_snapshot_registry();
+        frame.frame = 3;
+        renderer.render_frame_streaming(&frame).unwrap();
+        let retired = renderer.surface_stats();
+        assert_eq!((retired.pending, retired.pooled), (1, 0));
+        assert!(retired.retirement_submitted > 0);
+        renderer
+            .context()
+            .device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
+        frame.frame = 4;
+        let mut crop = copy(2);
+        let Op::Copy(op) = &mut crop.ops[0] else { unreachable!() };
+        op.region = CopyRegion::Partial {
+            x: Some(2),
+            y: Some(0),
+            x2: Some(5),
+            y2: Some(0),
+        };
+        frame.passes.push(crop);
+        renderer.render_frame(&frame).unwrap();
+        let recycled = renderer.surface_stats();
+        assert_eq!(recycled.last_recycled, retired.retirement_submitted);
+        assert!(recycled.retirement_completed >= recycled.last_recycled);
+        assert_eq!(recycled.reused, 1);
+        assert_eq!(recycled.created, 0);
+        let mut expected = [0, 255, 255, 255].repeat(2);
+        expected.resize(16, 0);
+        assert_eq!(renderer.read_snapshot(CopyId(2)).unwrap().rgba, expected);
     }
 
     #[test]
