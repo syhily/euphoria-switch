@@ -212,9 +212,11 @@ pub struct GosubFrame {
 
     pub args: [Option<Value>; 16],
     pub arg_flags: [bool; 16],
+    arg_mask: u16,
 
     pub ret: [Option<Value>; 16],
     pub ret_flags: [bool; 16],
+    ret_mask: u16,
 
     pub if_depth: usize,
     pub loop_depth: usize,
@@ -231,22 +233,56 @@ impl GosubFrame {
     }
 
     #[inline]
-    pub(crate) fn clear_args(&mut self) {
-        for i in 0..16 {
-            if self.arg_flags[i] {
-                self.args[i] = None;
-                self.arg_flags[i] = false;
+    pub(crate) fn set_arg(&mut self, idx: usize, value: Value) {
+        self.args[idx] = Some(value);
+        self.arg_flags[idx] = true;
+        self.arg_mask |= 1u16 << idx;
+    }
+
+    #[inline]
+    pub(crate) fn set_ret(&mut self, idx: usize, value: Value) {
+        self.ret[idx] = Some(value);
+        self.ret_flags[idx] = true;
+        self.ret_mask |= 1u16 << idx;
+    }
+
+    #[inline]
+    pub(crate) fn clear_args_into(&mut self, pool: &mut Vec<Vec<u8>>) {
+        let mut mask = self.arg_mask;
+        if mask == 0 {
+            return;
+        }
+        self.arg_mask = 0;
+        while mask != 0 {
+            let i = mask.trailing_zeros() as usize;
+            mask &= mask - 1;
+            if let Some(Value::Str(mut buf)) = self.args[i].take() {
+                if pool.len() < 32 && buf.capacity() <= 4096 {
+                    buf.clear();
+                    pool.push(buf);
+                }
             }
+            self.arg_flags[i] = false;
         }
     }
 
     #[inline]
-    pub(crate) fn clear_ret(&mut self) {
-        for i in 0..16 {
-            if self.ret_flags[i] {
-                self.ret[i] = None;
-                self.ret_flags[i] = false;
+    pub(crate) fn clear_ret_into(&mut self, pool: &mut Vec<Vec<u8>>) {
+        let mut mask = self.ret_mask;
+        if mask == 0 {
+            return;
+        }
+        self.ret_mask = 0;
+        while mask != 0 {
+            let i = mask.trailing_zeros() as usize;
+            mask &= mask - 1;
+            if let Some(Value::Str(mut buf)) = self.ret[i].take() {
+                if pool.len() < 32 && buf.capacity() <= 4096 {
+                    buf.clear();
+                    pool.push(buf);
+                }
             }
+            self.ret_flags[i] = false;
         }
     }
 }
@@ -282,8 +318,9 @@ pub struct ExecState {
     pub text_line: i64,
 
     pub next_voice: i64,
-    pub frames: Vec<GosubFrame>,
-    free_frames: Vec<GosubFrame>,
+    pub frames: Vec<Box<GosubFrame>>,
+    free_frames: Vec<Box<GosubFrame>>,
+    str_pool: Vec<Vec<u8>>,
     pub if_stack: Vec<IfFrame>,
     pub loops: Vec<LoopFrame>,
     pub task_ints: [i64; 16],
@@ -299,8 +336,9 @@ impl ExecState {
             base_a: 0,
             text_line: 0,
             next_voice: 0,
-            frames: vec![GosubFrame::new(script_id, pc, 0)],
+            frames: vec![Box::new(GosubFrame::new(script_id, pc, 0))],
             free_frames: Vec::new(),
+            str_pool: Vec::new(),
             if_stack: Vec::new(),
             loops: Vec::new(),
             task_ints: [0; 16],
@@ -310,7 +348,20 @@ impl ExecState {
     }
 
     #[inline]
-    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> GosubFrame {
+    pub(crate) fn take_str_buf(&mut self) -> Vec<u8> {
+        self.str_pool.pop().unwrap_or_default()
+    }
+
+    #[inline]
+    pub(crate) fn recycle_str_buf(&mut self, mut buf: Vec<u8>) {
+        if self.str_pool.len() < 32 && buf.capacity() <= 4096 {
+            buf.clear();
+            self.str_pool.push(buf);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> Box<GosubFrame> {
         if let Some(mut frame) = self.free_frames.pop() {
             frame.return_script = return_script;
             frame.return_pc = return_pc;
@@ -319,15 +370,22 @@ impl ExecState {
             frame.loop_depth = 0;
             frame
         } else {
-            GosubFrame::new(return_script, return_pc, base_a)
+            Box::new(GosubFrame::new(return_script, return_pc, base_a))
         }
     }
 
     #[inline]
-    pub(crate) fn recycle_frame(&mut self, mut frame: GosubFrame) {
+    pub(crate) fn clear_caller_ret(&mut self) {
+        if let Some(caller) = self.frames.last_mut() {
+            caller.clear_ret_into(&mut self.str_pool);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn recycle_frame(&mut self, mut frame: Box<GosubFrame>) {
         if self.free_frames.len() < 16 {
-            frame.clear_args();
-            frame.clear_ret();
+            frame.clear_args_into(&mut self.str_pool);
+            frame.clear_ret_into(&mut self.str_pool);
             self.free_frames.push(frame);
         }
     }
@@ -502,6 +560,8 @@ pub struct Vm {
     eval_scratch: Vec<crate::expr::Slot>,
 
     str_scratch: Vec<u8>,
+
+    call_ret_scratch: Vec<(u8, Value)>,
 
     domain_args_scratch: Vec<crate::event::ArgValue>,
 
@@ -776,6 +836,7 @@ impl Vm {
             compiled: Vec::new(),
             eval_scratch: Vec::new(),
             str_scratch: Vec::new(),
+            call_ret_scratch: Vec::new(),
             domain_args_scratch: Vec::new(),
             decode_cache: rustc_hash::FxHashMap::default(),
             decode_cache_entries: 0,

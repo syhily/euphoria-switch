@@ -5,7 +5,7 @@ use crate::task::StepOutcome;
 use crate::value::{ElemType, Value};
 use crate::vm::handlers::helpers::{checked_param_index, sp_trace, windows_error};
 use crate::vm::handlers::GOSUB_MAX_CALLS;
-use crate::vm::{Cmd, ExecState, GosubFrame as SharedFrame, Vm, VmError};
+use crate::vm::{Cmd, ExecState, Vm, VmError};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct GosubFrame {
@@ -94,7 +94,7 @@ impl Vm {
         if st.frames.len() > GOSUB_MAX_CALLS {
             return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
         }
-        let mut shared = SharedFrame::new(st.script_id, st.pc, st.base_a);
+        let mut shared = st.alloc_frame(st.script_id, st.pc, st.base_a);
         shared.if_depth = st.if_stack.len();
         shared.loop_depth = st.loops.len();
         st.frames.push(shared);
@@ -142,8 +142,12 @@ impl Vm {
             flags[idx] = true;
         }
         let shared = st.frames.pop().expect("帧数 > 1");
+        let return_script = shared.return_script;
+        let return_pc = shared.return_pc;
+        let base_a = shared.base_a;
         st.if_stack.truncate(shared.if_depth);
         st.loops.truncate(shared.loop_depth);
+        st.recycle_frame(shared);
         let task = &self.cur_task;
         if let Some(state) = self.other.as_mut() {
             if let Some(frames) = state.gosub_frames.get_mut(task.as_str()) {
@@ -156,14 +160,7 @@ impl Vm {
                 }
             }
         }
-        self.jump_to(
-            st,
-            shared.return_script,
-            shared.return_pc,
-            shared.base_a,
-            JumpKind::Return,
-            cmd.pc,
-        )?;
+        self.jump_to(st, return_script, return_pc, base_a, JumpKind::Return, cmd.pc)?;
         Ok(StepOutcome::Continue)
     }
 }

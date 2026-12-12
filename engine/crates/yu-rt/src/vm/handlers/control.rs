@@ -31,8 +31,7 @@ impl Vm {
                 value
             };
             arg_ord += 1;
-            frame.args[idx] = Some(ty.coerce(value));
-            frame.arg_flags[idx] = true;
+            frame.set_arg(idx, ty.coerce(value));
         }
 
         if sp_trace() {
@@ -86,11 +85,10 @@ impl Vm {
         st.if_stack.truncate(frame.if_depth);
         st.loops.truncate(frame.loop_depth);
 
+        st.clear_caller_ret();
         if let Some(caller) = st.frames.last_mut() {
-            caller.clear_ret();
             for (idx, value) in rets {
-                caller.ret[idx] = Some(value);
-                caller.ret_flags[idx] = true;
+                caller.set_ret(idx, value);
             }
         }
         st.recycle_frame(frame);
@@ -147,7 +145,7 @@ impl Vm {
             if st.frames.len() > GOSUB_MAX_CALLS {
                 return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
             }
-            let mut frame = GosubFrame::new(st.script_id, st.pc, st.base_a);
+            let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
             frame.if_depth = st.if_stack.len();
             frame.loop_depth = st.loops.len();
             st.frames.push(frame);

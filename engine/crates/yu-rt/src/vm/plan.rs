@@ -1859,37 +1859,33 @@ impl Vm {
         Some(sp)
     }
 
-    fn eval_call_args(
-        &self,
-        st: &ExecState,
-        script_id: u32,
-        start: u32,
-        len: u8,
-    ) -> Option<SmallVec<[(u8, Value); 8]>> {
-        let mut out: SmallVec<[(u8, Value); 8]> = SmallVec::with_capacity(usize::from(len));
-        if len == 0 {
-            return Some(out);
-        }
+    fn eval_call_arg_value(&self, st: &mut ExecState, script_id: u32, arg: CallArg) -> Option<Value> {
         let table = self.compiled.get(script_id as usize)?.as_ref()?;
-        let start = start as usize;
-        let args = &table.call_args[start..start + usize::from(len)];
-        for arg in args {
-            let value = match arg.expr {
-                CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
-                CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
-                CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
-                CallArgExpr::StrParts { start: ps, len: pl } => {
-                    let mut buf = Vec::with_capacity(32);
-                    if !self.eval_str_parts_into(st, script_id, ps, pl, &mut buf) {
-                        return None;
-                    }
-                    Value::Str(buf)
+        let _ = arg.ty;
+        Some(match arg.expr {
+            CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
+            CallArgExpr::StrLit(span) => {
+                let mut buf = st.take_str_buf();
+                buf.clear();
+                buf.extend_from_slice(table.str_bytes(span));
+                Value::Str(buf)
+            }
+            CallArgExpr::StrVar(var) => {
+                let bytes = self.store.scalar_str(var)?;
+                let mut buf = st.take_str_buf();
+                buf.clear();
+                buf.extend_from_slice(bytes);
+                Value::Str(buf)
+            }
+            CallArgExpr::StrParts { start: ps, len: pl } => {
+                let mut buf = st.take_str_buf();
+                if !self.eval_str_parts_into(st, script_id, ps, pl, &mut buf) {
+                    st.recycle_str_buf(buf);
+                    return None;
                 }
-            };
-            let _ = arg.ty;
-            out.push((arg.idx, value));
-        }
-        Some(out)
+                Value::Str(buf)
+            }
+        })
     }
 
     #[inline]
@@ -2254,17 +2250,25 @@ impl Vm {
                     .as_ref()
                     .expect("script compiled")
                     .calls[call_idx as usize];
-                let Some(args) = self.eval_call_args(st, script_id, plan.args_start, plan.args_len) else {
-                    return Ok(None);
-                };
-                if st.frames.len() > GOSUB_MAX_CALLS {
-                    return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
-                }
                 let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
-                for (idx, value) in args {
-                    let i = usize::from(idx);
-                    frame.args[i] = Some(value);
-                    frame.arg_flags[i] = true;
+                if plan.args_len > 0 {
+                    let start = plan.args_start as usize;
+                    let end = start + usize::from(plan.args_len);
+                    for i in start..end {
+                        let arg = self.compiled[script_id as usize]
+                            .as_ref()
+                            .expect("script compiled")
+                            .call_args[i];
+                        let Some(value) = self.eval_call_arg_value(st, script_id, arg) else {
+                            st.recycle_frame(frame);
+                            return Ok(None);
+                        };
+                        frame.set_arg(usize::from(arg.idx), value);
+                    }
+                }
+                if st.frames.len() > GOSUB_MAX_CALLS {
+                    st.recycle_frame(frame);
+                    return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
                 }
                 frame.if_depth = st.if_stack.len();
                 frame.loop_depth = st.loops.len();
@@ -2280,23 +2284,58 @@ impl Vm {
                 if st.frames.len() <= 1 {
                     return Ok(Some(StepOutcome::Finish));
                 }
-                let Some(rets) = self.eval_call_args(st, script_id, rets_start, rets_len) else {
+                if rets_len == 0 {
+                    let frame = st.frames.pop().expect("frame count > 1");
+                    let return_script = frame.return_script;
+                    let return_pc = frame.return_pc;
+                    let base_a = frame.base_a;
+                    st.if_stack.truncate(frame.if_depth);
+                    st.loops.truncate(frame.loop_depth);
+                    st.clear_caller_ret();
+                    st.recycle_frame(frame);
+                    self.fast_jump(st, return_script, return_pc, base_a)?;
+                    return Ok(Some(StepOutcome::Continue));
+                }
+                let mut rets = std::mem::take(&mut self.call_ret_scratch);
+                rets.clear();
+                let start = rets_start as usize;
+                let end = start + usize::from(rets_len);
+                let mut ok = true;
+                for i in start..end {
+                    let arg = self.compiled[script_id as usize]
+                        .as_ref()
+                        .expect("script compiled")
+                        .call_args[i];
+                    let Some(value) = self.eval_call_arg_value(st, script_id, arg) else {
+                        ok = false;
+                        break;
+                    };
+                    rets.push((arg.idx, value));
+                }
+                if !ok {
+                    for (_, value) in rets.drain(..) {
+                        if let Value::Str(buf) = value {
+                            st.recycle_str_buf(buf);
+                        }
+                    }
+                    self.call_ret_scratch = rets;
                     return Ok(None);
-                };
+                }
                 let frame = st.frames.pop().expect("frame count > 1");
                 let return_script = frame.return_script;
                 let return_pc = frame.return_pc;
                 let base_a = frame.base_a;
                 st.if_stack.truncate(frame.if_depth);
                 st.loops.truncate(frame.loop_depth);
+                st.clear_caller_ret();
                 if let Some(caller) = st.frames.last_mut() {
-                    caller.clear_ret();
-                    for (idx, value) in rets {
-                        let i = usize::from(idx);
-                        caller.ret[i] = Some(value);
-                        caller.ret_flags[i] = true;
+                    for (idx, value) in rets.drain(..) {
+                        caller.set_ret(usize::from(idx), value);
                     }
+                } else {
+                    rets.clear();
                 }
+                self.call_ret_scratch = rets;
                 st.recycle_frame(frame);
                 self.fast_jump(st, return_script, return_pc, base_a)?;
                 Ok(Some(StepOutcome::Continue))

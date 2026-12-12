@@ -1806,9 +1806,9 @@ impl Vm {
             })
             .collect();
         exec.frames.clear();
-        exec.frames.push(GosubFrame::new(sid, sp.pc, base_a));
+        exec.frames.push(Box::new(GosubFrame::new(sid, sp.pc, base_a)));
         for e in &sp.gosub_entries {
-            let mut f = GosubFrame::new(e.return_script as u32, e.return_pc, e.if_depth);
+            let mut f = Box::new(GosubFrame::new(e.return_script as u32, e.return_pc, e.if_depth));
             f.if_depth = e.if_depth as usize;
             f.loop_depth = e.loop_depth as usize;
             exec.frames.push(f);
