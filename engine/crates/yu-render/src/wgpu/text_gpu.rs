@@ -435,6 +435,17 @@ impl TextGpuRenderer {
         self.next_slot = 0;
     }
 
+    pub fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        for entry in self.cache.values() {
+            visit(entry.target.id, entry.target.bytes());
+        }
+    }
+
+    pub fn atlas_usage(&self) -> (usize, usize) {
+        let pages = self.atlas.pages.len();
+        (pages, pages * atlas_page_bytes())
+    }
+
     pub fn atlas_stats(&self) -> String {
         self.atlas.stats()
     }

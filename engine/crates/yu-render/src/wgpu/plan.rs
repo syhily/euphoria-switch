@@ -2857,6 +2857,12 @@ impl TextUploads {
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
+
+    pub fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        for (_, tex) in self.layers.values() {
+            visit(tex.id, tex.bytes());
+        }
+    }
 }
 
 fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64) -> u64 {

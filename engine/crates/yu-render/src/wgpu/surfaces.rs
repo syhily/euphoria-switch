@@ -257,21 +257,29 @@ impl LayerSurfaces {
             .collect()
     }
 
-    pub fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
+    pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(crate) fn owned_count(&self) -> usize {
+        self.owned_textures.len()
+    }
+
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         for state in self.layers.values() {
-            if let Some(content) = &state.content {
-                out.insert(content.tex.id);
-            }
-            if let Some(raw) = &state.raw {
-                out.insert(raw.tex.id);
-            }
-            if let Some((_, _, saved)) = &state.retry_prefix {
-                out.insert(saved.tex.id);
+            for content in state
+                .content
+                .iter()
+                .chain(&state.raw)
+                .chain(state.retry_prefix.iter().map(|(_, _, saved)| saved))
+            {
+                visit(content.tex.id, content.tex.bytes());
             }
         }
-
         for tex in self.pool.values().flatten() {
-            out.insert(tex.id);
+            visit(tex.id, tex.bytes());
         }
     }
 

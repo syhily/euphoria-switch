@@ -789,6 +789,16 @@ impl GfxState {
     }
 
     #[must_use]
+    pub fn logical_layer_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    #[must_use]
+    pub fn hidden_leaf_count(&self) -> usize {
+        self.nodes.values().filter(|node| node.hidden_leaf()).count()
+    }
+
+    #[must_use]
     pub fn layer_snapshot(&self) -> Vec<(String, i64, i16, bool, f64, f64)> {
         let mut out: Vec<(String, i64, i16, bool, f64, f64)> = self
             .nodes

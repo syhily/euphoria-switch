@@ -362,6 +362,12 @@ impl TextureCache {
         out.extend(self.textures.keys().copied());
     }
 
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        for tex in self.textures.values() {
+            visit(tex.id, tex.bytes());
+        }
+    }
+
     pub fn remove(&mut self, id: u64, pipelines: &mut PipelineCache) {
         if self.is_pinned(id) {
             return;
@@ -769,6 +775,12 @@ impl TargetSet {
     }
 
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         for target in self
             .screen
             .iter()
@@ -776,20 +788,18 @@ impl TargetSet {
             .chain(self.composites.values())
             .chain(self.scale.iter())
         {
-            out.insert(target.id);
+            visit(target.id, target.width as usize * target.height as usize * 4);
         }
-        for tex in self.snapshots.values() {
-            out.insert(tex.id);
-        }
-        for content in self.snapshot_contents.values() {
-            out.insert(content.tex.id);
-        }
-
-        for snapshot in self.deferred.values() {
-            out.insert(snapshot.source.tex.id);
+        for tex in self
+            .snapshots
+            .values()
+            .chain(self.snapshot_contents.values().map(|c| &c.tex))
+            .chain(self.deferred.values().map(|s| &s.source.tex))
+        {
+            visit(tex.id, tex.bytes());
         }
         for surfaces in self.snapshot_surfaces.values() {
-            surfaces.live_texture_ids(out);
+            surfaces.visit_textures(visit);
         }
     }
 

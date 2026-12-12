@@ -31,6 +31,20 @@ use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::textures::{TargetSet, Vertex};
 
+/// Renderer-owned textures, counted once per physical ID plus dedicated glyph pages.
+/// Bytes are pixel payloads; driver overhead and in-flight command buffers are excluded.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TextureInventory {
+    pub textures: usize,
+    pub bytes: usize,
+    pub frozen_versions: usize,
+    pub registered_versions: usize,
+    pub surface_owner_ids: usize,
+    pub uploads: u64,
+    pub upload_bytes: u64,
+    pub asset_upload_bytes: u64,
+}
+
 #[derive(Clone, Debug)]
 pub struct GpuStats {
     pub adapter: AdapterSummary,
@@ -387,6 +401,42 @@ impl WgpuRenderer {
             self.targets.offscreen_count(),
             self.targets.snapshot_count(),
         )
+    }
+
+    #[must_use]
+    pub fn texture_inventory(&self) -> TextureInventory {
+        let mut ids = rustc_hash::FxHashSet::default();
+        let mut bytes = 0;
+        let mut visit = |id, size| {
+            if ids.insert(id) {
+                bytes += size;
+            }
+        };
+        self.surfaces.visit_textures(&mut visit);
+        self.targets.visit_textures(&mut visit);
+        self.gpu_textures.visit_textures(&mut visit);
+        self.source_text_uploads.visit_textures(&mut visit);
+        self.text_uploads.visit_textures(&mut visit);
+        let registry = self.snapshot_registry.borrow();
+        for tex in registry.values() {
+            visit(tex.id, tex.bytes());
+        }
+        let (pages, page_bytes) = self.text_gpu.as_ref().map_or((0, 0), |text| {
+            text.visit_textures(&mut visit);
+            text.atlas_usage()
+        });
+        let mut frozen = self.targets.materialized_ids();
+        frozen.extend(registry.keys().copied());
+        TextureInventory {
+            textures: ids.len() + pages,
+            bytes: bytes + page_bytes,
+            frozen_versions: frozen.len(),
+            registered_versions: registry.len(),
+            surface_owner_ids: self.surfaces.owned_count(),
+            uploads: self.gpu_textures.total_uploads,
+            upload_bytes: self.gpu_textures.total_upload_bytes,
+            asset_upload_bytes: self.gpu_textures.asset_upload_bytes,
+        }
     }
 
     #[must_use]
