@@ -22,4 +22,4 @@ behavior.
 
 The editable JSONL sources live in `switch/assets/translate/` and are packed into the NSP at build
 time. Editing rules, the terminology glossary and the review rubric are in
-`switch/assets/translate/docs/`.
+`docs/translate/`.

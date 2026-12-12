@@ -53,12 +53,12 @@ copied to `sdmc:/switch/euphoria/game/`.
 | [docs/SHADER-SMOKE.md](docs/SHADER-SMOKE.md) | Hardware checklist for the precompiled shaders. |
 | [docs/DEKO3D-PORT.md](docs/DEKO3D-PORT.md) | How the deko3d backend replaced the vendored wgpu fork. |
 | [docs/PATCHES-libc.md](docs/PATCHES-libc.md) | The minimal libc patch for aarch64 Horizon. |
-| [switch/assets/translate/docs](switch/assets/translate/docs/) | Localization editing rules, glossary and review guidance. |
+| [docs/translate](docs/translate/) | Localization editing rules, glossary and review guidance. |
 
 ## Localization
 
 Editable JSONL sources live in `switch/assets/translate/`; the build packs them into the NSP.
-Terminology and style guidance are in `switch/assets/translate/docs/`.
+Terminology and style guidance are in `docs/translate/`.
 
 Translation data uses schema `yuris-translate-2`: character rows carry `match` / `name` source strings and `match_translation` / `name_translation`.
 Per-game name, marker and codec conventions (`codec`, `script_codec`, `name_api`, `mark_api`, `arg_mapping`, `marks`, `ruby`, `two_part_separator`) live in `metadata.json` under `meta.text_pipeline` alongside `meta.character_marks`.
