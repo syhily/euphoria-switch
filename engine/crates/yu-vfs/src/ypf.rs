@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use yu_log::{code, Boundary, Diag};
@@ -596,6 +598,8 @@ pub struct YpfSource {
     lookup_ci: HashMap<Vec<u8>, Option<usize>>,
     tree: DirTree,
     file: Mutex<File>,
+    #[cfg(test)]
+    payload_bytes_read: AtomicUsize,
     warnings: Vec<Diag>,
 
     checksum_policy: ChecksumPolicy,
@@ -693,6 +697,8 @@ impl YpfSource {
                 lookup_ci: HashMap::new(),
                 tree: DirTree::new(),
                 file: Mutex::new(file),
+                #[cfg(test)]
+                payload_bytes_read: AtomicUsize::new(0),
                 warnings: Vec::new(),
                 checksum_policy,
                 loose_warned: AtomicBool::new(false),
@@ -779,6 +785,8 @@ impl YpfSource {
             lookup_ci,
             tree,
             file: Mutex::new(file),
+            #[cfg(test)]
+            payload_bytes_read: AtomicUsize::new(0),
             warnings,
             checksum_policy,
             loose_warned: AtomicBool::new(false),
@@ -851,6 +859,8 @@ impl YpfSource {
                     entry.data_offset
                 ))
         })?;
+        #[cfg(test)]
+        self.payload_bytes_read.fetch_add(len, Ordering::Relaxed);
         Ok(raw)
     }
 
@@ -2250,13 +2260,26 @@ mod tests {
             .join(format!("yu-vfs-prefix-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("prefix.ypf");
-        std::fs::write(&path, pack).unwrap();
+        std::fs::write(&path, &pack).unwrap();
         let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+        source.payload_bytes_read.store(0, Ordering::Relaxed);
         let key = LookupKey::new(b"cg/big.png", Codec::Cp932).unwrap();
         assert_eq!(source.open_prefix(&key, 64).unwrap(), raw[..64]);
+        assert_eq!(source.payload_bytes_read.load(Ordering::Relaxed), 4096);
+        assert!(source.payload_bytes_read.load(Ordering::Relaxed) < compressed.len());
         assert_eq!(source.open_range(&key, 10, 32).unwrap(), raw[10..42]);
         assert_eq!(source.file_len(&key), None);
         assert_eq!(source.open(&key).unwrap(), raw);
+
+        let mut corrupt = pack;
+        let hash_at = data_start - 4;
+        corrupt[hash_at..hash_at + 4].copy_from_slice(&0xDEAD_BEEFu32.to_le_bytes());
+        let corrupt_path = dir.join("corrupt.ypf");
+        std::fs::write(&corrupt_path, corrupt).unwrap();
+        let corrupt_source = YpfSource::open(&corrupt_path, Codec::Cp932).unwrap();
+        let diag = corrupt_source.open_prefix(&key, raw.len()).unwrap_err();
+        assert_eq!(diag.code, yu_log::code::vfs::YPF_CHECKSUM);
+        assert_eq!(corrupt_source.open_prefix(&key, 64).unwrap(), raw[..64]);
         std::fs::remove_dir_all(&dir).ok();
     }
 

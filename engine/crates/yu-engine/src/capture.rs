@@ -259,28 +259,7 @@ impl GfxCapture {
         }
         let mut base = base?;
         for copy in chain.into_iter().rev() {
-            let (base_width, base_height) = (base.width(), base.height());
-            let (x0, y0, x1, y1) = copy.region.resolve(base_width, base_height);
-            let cx0 = x0.max(0);
-            let cy0 = y0.max(0);
-            let cx1 = x1.min(i64::from(base_width) - 1);
-            let cy1 = y1.min(i64::from(base_height) - 1);
-            let width = (cx1 - cx0 + 1).max(0) as u32;
-            let height = (cy1 - cy0 + 1).max(0) as u32;
-            if width == 0 || height == 0 || width > base_width || height > base_height {
-                return None;
-            }
-            if cx0 == 0 && cy0 == 0 && width == base_width && height == base_height {
-                continue;
-            }
-            base = MirrorPixels::Texture(Rc::new(crop_rgba(
-                base_width,
-                base.rgba(),
-                cx0 as u32,
-                cy0 as u32,
-                width,
-                height,
-            )));
+            base = crop_mirror_region(base, &copy.region)?;
         }
         self.pixels.insert(id, base.clone());
         Some(base)
@@ -465,6 +444,31 @@ impl LayerCapture for SharedCapture {
     fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag> {
         self.0.borrow_mut().restore(state, id, image)
     }
+}
+
+fn crop_mirror_region(base: MirrorPixels, region: &yu_gfx::CopyRegion) -> Option<MirrorPixels> {
+    let (base_width, base_height) = (base.width(), base.height());
+    let (x0, y0, x1, y1) = region.resolve(base_width, base_height);
+    let cx0 = x0.max(0);
+    let cy0 = y0.max(0);
+    let cx1 = x1.min(i64::from(base_width) - 1);
+    let cy1 = y1.min(i64::from(base_height) - 1);
+    let width = (cx1 - cx0 + 1).max(0) as u32;
+    let height = (cy1 - cy0 + 1).max(0) as u32;
+    if width == 0 || height == 0 || width > base_width || height > base_height {
+        return None;
+    }
+    if cx0 == 0 && cy0 == 0 && width == base_width && height == base_height {
+        return Some(base);
+    }
+    Some(MirrorPixels::Texture(Rc::new(crop_rgba(
+        base_width,
+        base.rgba(),
+        cx0 as u32,
+        cy0 as u32,
+        width,
+        height,
+    ))))
 }
 
 fn crop_rgba(src_width: u32, src_rgba: &[u8], x: u32, y: u32, width: u32, height: u32) -> Texture {
@@ -675,6 +679,28 @@ mod tests {
             panic!("screen mirror must retain its Surface allocation");
         };
         assert!(Arc::ptr_eq(&screen, &actual));
+    }
+
+    #[test]
+    fn full_crop_preserves_identity_and_partial_crop_copies_exact_region() {
+        let mirror = MirrorPixels::Surface(Arc::new(Surface::new(4, 4, [1, 2, 3, 255])));
+        let original = mirror.clone();
+        let full = crop_mirror_region(mirror, &yu_gfx::CopyRegion::Full).expect("full crop");
+        assert!(full.ptr_eq(&original));
+        assert!(full.ptr_eq(&full.clone()));
+
+        let partial = crop_mirror_region(
+            original,
+            &yu_gfx::CopyRegion::Partial {
+                x: Some(1),
+                y: Some(1),
+                x2: Some(2),
+                y2: Some(2),
+            },
+        )
+        .expect("partial crop");
+        assert_eq!((partial.width(), partial.height()), (2, 2));
+        assert_eq!(partial.rgba(), Surface::new(2, 2, [1, 2, 3, 255]).rgba);
     }
 
     #[test]

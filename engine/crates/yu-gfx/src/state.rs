@@ -8529,6 +8529,73 @@ mod snapshot_index_tests {
     }
 
     #[test]
+    fn absent_cgend_diagnostic_dedupes_across_different_layer_names() {
+        let mut state = state();
+        state.cgend_names = vec![Some(std::rc::Rc::from("ID"))];
+        for id in [b"MISSING_A".as_slice(), b"MISSING_B".as_slice()] {
+            state.apply_cgend(&[ArgValue::new(0, Value::Str(id.to_vec()))]);
+        }
+        let frame = state.frame();
+        let diagnostics: Vec<_> = frame
+            .diagnostics
+            .iter()
+            .filter(|diag| diag.code == error::code::LAYER_ALREADY_ABSENT)
+            .collect();
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(
+            diagnostics[0].detail,
+            "deleting layer that never existed (idempotent no-op)"
+        );
+    }
+
+    #[test]
+    fn diagnostic_cache_and_extra_image_diagnostics_remain_sorted() {
+        let mut state = state();
+        state.push_diag("ZTEST", error::verbose("zz.test", "last"));
+        state.push_diag("ATEST", error::verbose("aa.test", "first"));
+        let id = LayerId::new(b"TEXT".to_vec());
+        state
+            .text_draws
+            .entry(id.clone())
+            .or_default()
+            .draws
+            .push_back(TextDraw {
+                target: id,
+                bytes: vec![b'A'],
+                codec: yu_format::Codec::Cp932,
+                x: 0,
+                y: 0,
+                style: TextStyle::default(),
+                set: 0,
+                bno: None,
+                image: Some(crate::text::TextImage {
+                    asset: b"glyph.png".to_vec(),
+                    cell: None,
+                    width: 1,
+                    height: 1,
+                    tint: None,
+                }),
+            });
+
+        for _ in 0..2 {
+            let frame = state.frame();
+            assert!(frame
+                .diagnostics
+                .windows(2)
+                .all(|pair| (&pair[0].code, &pair[0].command, &pair[0].detail)
+                    <= (&pair[1].code, &pair[1].command, &pair[1].detail)));
+            assert_eq!(
+                frame
+                    .diagnostics
+                    .iter()
+                    .filter(|diag| diag.code == "gfx.text.image_draws")
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
     fn create_image_rebuilds_snapshot_readers_after_pruning_old_layers() {
         let mut state = state();
         let path = LayerId::new(b"tmp".to_vec());
