@@ -899,6 +899,7 @@ impl Engine {
             uif,
             font_fallback,
         } = boot_bundle;
+        vm.set_data_loose(resolved_compat == CompatMode::Loose);
 
         if font_fallback {
             opts.tuning.font_fallback = true;
@@ -3413,6 +3414,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         display: display.clone(),
         translation,
         math3d_position_scale: resolve_math3d_scale(opts, project),
+        sjis_lead_remap: crate::sjis_remap::detect(project.root()).map(|(value, _)| value),
         ..BootConfig::default()
     };
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");

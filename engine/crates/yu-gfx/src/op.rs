@@ -270,6 +270,11 @@ impl ImageAction {
         self.is_resize() || self.is_trim()
     }
 
+    #[must_use]
+    pub fn reads_source_pixels(&self) -> bool {
+        !matches!(self, Self::RectPaint | Self::RectPaint2 | Self::RectPaint3)
+    }
+
     pub fn is_bilinear_scale(&self) -> bool {
         matches!(self, Self::SizeBilinear | Self::Other("size3" | "size4" | "size5"))
     }
@@ -299,6 +304,9 @@ pub struct ImageOp {
     pub source_texture: Option<TextureRef>,
 
     pub target_base: Option<ImageTargetBase>,
+    pub texts: Vec<TextDraw>,
+    pub texts_signature: u64,
+
     pub action: ImageAction,
 
     pub set: Option<EngineValue>,

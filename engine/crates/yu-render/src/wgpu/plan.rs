@@ -248,6 +248,8 @@ pub(crate) fn plan(
     targets: &mut TargetSet,
     surfaces: &mut LayerSurfaces,
     text_uploads: &mut TextUploads,
+    source_text_uploads: &mut TextUploads,
+
     backbuffer: Option<&Surface>,
     backbuffer_gpu: &mut Option<(u64, u64)>,
     screen_surface: Option<&TexRef>,
@@ -280,6 +282,9 @@ pub(crate) fn plan(
             }
         }
         targets.prune_offscreen(&live_offscreen, pipelines);
+    }
+    for id in source_text_uploads.retain_derived(&live_ids, SOURCE_TEXT_SUFFIX) {
+        gpu.remove(id, pipelines);
     }
     for id in text_uploads.retain(&live_ids) {
         gpu.remove(id, pipelines);
@@ -496,6 +501,9 @@ pub(crate) fn plan(
                         surfaces,
                         &mut contents,
                         &mut bases,
+                        text,
+                        source_text_uploads,
+                        &mut acc,
                         &mut writes,
                         &mut merge_patches,
                         &mut chain_index,
@@ -844,6 +852,9 @@ fn apply_image(
     surfaces: &mut LayerSurfaces,
     contents: &mut Contents,
     bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    text: &mut TextComposer,
+    source_text_uploads: &mut TextUploads,
+    acc: &mut Accum,
     writes: &mut SurfaceWrites<'_>,
     merge_patches: &mut MergePatches,
     chain_index: &mut BTreeMap<LayerId, usize>,
@@ -908,6 +919,29 @@ fn apply_image(
             "gfx.copy.source.gone"
         },
     )?;
+    let source = if image.texts.is_empty() {
+        source
+    } else {
+        source_with_texts(
+            ctx,
+            frame,
+            layers,
+            textures,
+            gpu,
+            pipelines,
+            targets,
+            surfaces,
+            contents,
+            text,
+            source_text_uploads,
+            acc,
+            &image.source,
+            image.source_texture.as_ref(),
+            source,
+            &image.texts,
+            image.texts_signature,
+        )?
+    };
     let source2 = match &image.source2 {
         Some(id) => Some(resolve_source(
             ctx,
@@ -2826,6 +2860,20 @@ impl TextUploads {
         removed
     }
 
+    pub fn retain_derived(&mut self, live: &rustc_hash::FxHashSet<&LayerId>, suffix: &[u8]) -> Vec<u64> {
+        let mut removed = Vec::new();
+        self.layers
+            .retain(|id, (_, tex)| match id.as_bytes().strip_suffix(suffix) {
+                Some(source) if live.contains(&LayerId::new(source)) => true,
+                Some(_) => {
+                    removed.push(tex.id);
+                    false
+                }
+                None => true,
+            });
+        removed
+    }
+
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
@@ -3049,6 +3097,127 @@ fn text_images_for_draws(textures: &mut TextureStore, draws: &[&yu_gfx::TextDraw
         }
     }
     images
+}
+
+const SOURCE_TEXT_SUFFIX: &[u8] = b"\0#t";
+
+#[allow(clippy::too_many_arguments)]
+fn source_with_texts(
+    ctx: &GpuContext,
+    frame: &CompositorFrame,
+    layers: &HashMap<&LayerId, &Layer>,
+    textures: &mut TextureStore,
+    gpu: &mut TextureCache,
+    pipelines: &mut PipelineCache,
+    targets: &TargetSet,
+    surfaces: &LayerSurfaces,
+    contents: &Contents,
+    text: &mut TextComposer,
+    uploads: &mut TextUploads,
+    acc: &mut Accum,
+    id: &LayerId,
+    fallback: Option<&TextureRef>,
+    source: Content,
+    texts: &[yu_gfx::TextDraw],
+    signature: u64,
+) -> Result<Content, String> {
+    let dims = (source.width, source.height);
+    if dims.0 == 0 || dims.1 == 0 {
+        note_text_diag(acc, "text.layer_base: text.layer_size_unknown".to_string());
+        return Ok(source);
+    }
+    let key = LayerId::new([id.as_bytes(), SOURCE_TEXT_SUFFIX].concat());
+    let mut base_key = base_token(frame, targets, layers, id, fallback);
+    fnv_mix(&mut base_key, surfaces.raw_identity(id).unwrap_or(source.hash));
+    let refs: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
+    let images = text_images_for_draws(textures, &refs);
+    let composed = text.compose_layer_cached_assets(&key, signature, base_key, dims, &refs, None, &images, || {
+        source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
+            .map(|(texture, _)| Rc::new(texture))
+    });
+    let (composed, stats) = match composed {
+        Ok(value) => value,
+        Err(reason) => {
+            note_text_diag(acc, format!("text.layer_base: {reason}"));
+            return Ok(source);
+        }
+    };
+    merge_text_stats(acc, stats);
+    let Some(composed) = composed else {
+        return Ok(source);
+    };
+    let cached = uploads.layers.get(&key).map(|(hash, tex)| (*hash, Rc::clone(tex)));
+    let reused = cached.as_ref().is_some_and(|(hash, tex)| {
+        *hash == composed.hash && tex.width == composed.texture.width && tex.height == composed.texture.height
+    });
+    let tex = if reused {
+        cached.expect("reused checked above").1
+    } else {
+        if let Some((_, old_tex)) = cached {
+            gpu.remove(old_tex.id, pipelines);
+        }
+        let id_upload = gpu
+            .upload(
+                ctx,
+                composed.texture.width,
+                composed.texture.height,
+                &composed.texture.rgba,
+                "cgact source text",
+            )
+            .map_err(|diag| diag.code.to_string())?;
+        let uploaded = gpu.get(id_upload).ok_or_else(|| "gpu.upload_missing".to_string())?;
+        Rc::new(TexRef {
+            id: id_upload,
+            width: uploaded.width,
+            height: uploaded.height,
+            texture: uploaded.texture.clone(),
+            view: uploaded.view.clone(),
+        })
+    };
+    uploads.layers.insert(key, (composed.hash, Rc::clone(&tex)));
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    fnv_mix(&mut hash, source.hash);
+    fnv_mix(&mut hash, signature);
+    fnv_mix(&mut hash, composed.hash);
+    Ok(Content {
+        tex,
+        uv: [0.0, 0.0, 1.0, 1.0],
+        width: dims.0,
+        height: dims.1,
+        bilinear: source.bilinear,
+        display: source.display,
+        hash,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn source_text_cpu_base(
+    ctx: &GpuContext,
+    layers: &HashMap<&LayerId, &Layer>,
+    textures: &mut TextureStore,
+    contents: &Contents,
+    id: &LayerId,
+    fallback: Option<&TextureRef>,
+    source: &Content,
+) -> Result<(Texture, CpuBaseInfo), String> {
+    let layer = layers.get(id).copied();
+    let replaced = matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
+    if !replaced && !contents.contains_key(id) && source.uv == [0.0, 0.0, 1.0, 1.0] {
+        if let Some(layer) = layer {
+            if matches!(layer.texture, TextureRef::SolidBlack1x1) {
+                let px = layer.fill.unwrap_or(SOLID_EMPTY);
+                return Ok((
+                    Texture {
+                        width: source.width,
+                        height: source.height,
+                        rgba: px.repeat(source.width as usize * source.height as usize),
+                    },
+                    CpuBaseInfo::default(),
+                ));
+            }
+        }
+    }
+    content_cpu(ctx, layers, textures, contents, id, source)
 }
 
 #[allow(clippy::too_many_arguments)]

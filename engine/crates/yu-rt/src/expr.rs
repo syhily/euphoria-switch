@@ -1349,6 +1349,20 @@ mod self_delimited_tests {
     use super::*;
 
     #[test]
+    fn stale_window_length_from_0412_repack_is_completed() {
+        let window = b"\x4d\x12\x00\x22\xc8\xb7\xb6\xa8\xbd\xe1\xca\xf8\xd3\xce\xcf\xb7\xc2\xf0";
+        let tail = b"\x22";
+        assert!(window_literal_unclosed(window, yu_format::Codec::Gbk));
+        let (records, consumed) = decode_self_delimited(window, tail, yu_format::Codec::Gbk).expect("self-delimited");
+        assert_eq!(records.len(), 1);
+        assert_eq!(consumed, 19);
+        assert_eq!(
+            records[0].payload,
+            b"\x22\xc8\xb7\xb6\xa8\xbd\xe1\xca\xf8\xd3\xce\xcf\xb7\xc2\xf0\x22"
+        );
+    }
+
+    #[test]
     fn record_length_short_of_window_is_completed_from_tail() {
         let window = b"\x4d\x0c\x00\x22\xd0\xa1\xca\xb1\xba\xf2\xb5";
         let tail = b"\xc9\xd4\xad\x22";

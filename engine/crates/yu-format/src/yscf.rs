@@ -104,6 +104,10 @@ impl Yscf {
         let mut accepted: Vec<Yscf> = Vec::new();
         let mut first_error: Option<Diag> = None;
         for layout in YscfLayout::ALL {
+            if layout == YscfLayout::V500 && header.version < 0x1F4 {
+                continue;
+            }
+
             match parse_with_layout(buf, origin, header.version, layout) {
                 Ok(y) => accepted.push(y),
                 Err(error) => {
@@ -297,6 +301,18 @@ mod tests {
     }
 
     #[test]
+    fn old_title_zero_padding_does_not_make_v500_close() {
+        let mut buf = base(0x5A);
+        buf[0x40..0x42].copy_from_slice(&24u16.to_le_bytes());
+        buf[0x42..0x4F].copy_from_slice(b"\xb1\xb3\xb5\xc2Sensation");
+
+        let cfg = Yscf::parse(&buf, b"v474/yscfg.ybn").unwrap();
+        assert_eq!(cfg.layout, YscfLayout::Old);
+        assert_eq!(cfg.title.len(), 24);
+        assert_eq!(&cfg.title[..13], b"\xb1\xb3\xb5\xc2Sensation");
+    }
+
+    #[test]
     fn new_layout_uses_0x4c_caption() {
         let title = b"new-title";
         let mut buf = base(0x4E + title.len());
@@ -312,6 +328,8 @@ mod tests {
     fn v500_layout_uses_0x58_caption() {
         let title = b"SampleTitle";
         let mut buf = base(0x5A + title.len());
+        buf[4..8].copy_from_slice(&500u32.to_le_bytes());
+
         buf[0x58..0x5A].copy_from_slice(&(title.len() as u16).to_le_bytes());
         buf[0x5A..].copy_from_slice(title);
 

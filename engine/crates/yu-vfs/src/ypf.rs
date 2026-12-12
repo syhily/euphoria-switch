@@ -25,6 +25,7 @@ pub const ENTRY_META_LEN: usize = 22;
 
 pub const ENTRY_STEP_EXTRA: usize = 27;
 
+pub const LEGACY_REPACK_TAIL_PER_ENTRY: usize = 4;
 pub const LEGACY_ENTRY_META_LEN: usize = 18;
 
 pub const LEGACY_ENTRY_STEP_EXTRA: usize = 23;
@@ -1373,6 +1374,7 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
     let mut bad_compression = None;
     let mut reject: Option<(usize, String)> = None;
     let mut zero_padded = false;
+    let mut legacy_tail_ignored = false;
 
     for i in 0..entry_count as usize {
         let Some(head) = pos.checked_add(5) else {
@@ -1488,6 +1490,11 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
             && tail.iter().all(|&b| b == 0);
         if zero_padding {
             zero_padded = true;
+        } else if entries.len() == entry_count as usize
+            && profile.meta_len() == LEGACY_ENTRY_META_LEN
+            && tail.len() == entry_count as usize * LEGACY_REPACK_TAIL_PER_ENTRY
+        {
+            legacy_tail_ignored = true;
         } else {
             reject = Some((
                 pos,
@@ -1523,7 +1530,7 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
         index_len: block.len(),
         entries,
         consumed: pos.saturating_sub(skip),
-        closed: (pos == block.len() || zero_padded) && reject.is_none(),
+        closed: (pos == block.len() || zero_padded || legacy_tail_ignored) && reject.is_none(),
         name_hash_matches,
         name_key,
         type_counts: type_counts.into_iter().collect(),
@@ -2010,6 +2017,94 @@ mod tests {
         assert_eq!(candidate.name_key, 0xFF);
         assert!(candidate.name_hash_matches == 1);
         assert!(candidate.full(), "18-byte profile must close and hash-match");
+    }
+
+    #[test]
+    fn legacy_repack_tail_is_ignored_end_to_end() {
+        use std::fs;
+
+        let base = std::env::var_os("YURIS_TEST_TMP")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+        let dir = base.join(format!("yu-vfs-legacy-tail-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("legacy-tail.ypf");
+
+        let entries = [
+            (br"bg\dot_sq_4.png".as_slice(), b"\x89PNG\r\n\x1a\nlegacy".as_slice()),
+            (br"bg\dot_sq_5.png".as_slice(), b"second".as_slice()),
+        ];
+        let mut index = Vec::new();
+        for (name, payload) in entries {
+            index.extend_from_slice(&crc32(name).to_le_bytes());
+            index.push(name_len_code(name.len() as u8, 473));
+            index.extend(name.iter().map(|b| !*b));
+            index.push(2); // png
+            index.push(0); // stored
+            index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+            index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+            index.extend_from_slice(&0u32.to_le_bytes()); // offset 占位
+            index.extend_from_slice(&adler32(payload).to_le_bytes());
+        }
+        let tail: Vec<u8> = (0..8u8).map(|i| 0xA0 | i).collect();
+        let data_start = (HEADER_LEN + index.len() + tail.len()) as u32;
+        let mut off = data_start;
+        let mut cursor = 0usize;
+        for (name, payload) in entries {
+            let meta = 4 + 1 + name.len();
+            index[cursor + meta + 10..cursor + meta + 14].copy_from_slice(&off.to_le_bytes());
+            cursor += meta + LEGACY_ENTRY_META_LEN;
+            off += payload.len() as u32;
+        }
+
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"YPF\0");
+        bytes.extend_from_slice(&473u32.to_le_bytes());
+        bytes.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&data_start.to_le_bytes());
+        bytes.extend_from_slice(&[0u8; 16]);
+        bytes.extend_from_slice(&index);
+        bytes.extend_from_slice(&tail);
+        for (_, payload) in entries {
+            bytes.extend_from_slice(payload);
+        }
+        fs::write(&path, &bytes).unwrap();
+
+        let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+        assert_eq!(source.profile().entry_width, EntryWidth::Meta18);
+        assert_eq!(source.stats().parsed_entries, 2);
+        assert_eq!(source.entries().len(), 2);
+        assert!(source.stats().closed, "4×entryCount legacy tail must count as closed");
+        assert_eq!(source.stats().consumed_bytes, index.len());
+        assert_eq!(source.stats().index_bytes, index.len() + tail.len());
+        for (name, payload) in entries {
+            let key = LookupKey::new(name, Codec::Cp932).unwrap();
+            assert_eq!(source.open(&key).unwrap(), payload);
+        }
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_tail_with_wrong_length_still_rejected() {
+        let name = b"a.bin";
+        let mut block = Vec::new();
+        block.extend_from_slice(&crc32(name).to_le_bytes());
+        block.push(name_len_code(name.len() as u8, 473));
+        block.extend(name.iter().map(|b| !*b));
+        block.push(2); // png
+        block.push(0); // stored
+        block.extend_from_slice(&0u32.to_le_bytes()); // usize
+        block.extend_from_slice(&0u32.to_le_bytes()); // csize
+        block.extend_from_slice(&0u32.to_le_bytes()); // offset
+        block.extend_from_slice(&adler32(b"").to_le_bytes());
+        block.extend_from_slice(&[1, 2, 3, 4, 5]); // 非 4×count
+
+        let candidate = parse_index(&block, 1, 0x20, 0x1000, LEGACY_CRC);
+        assert_eq!(candidate.entries.len(), 1);
+        assert!(!candidate.closed);
+        assert!(candidate.reject.is_some());
+        assert!(!candidate.full());
     }
 
     #[test]

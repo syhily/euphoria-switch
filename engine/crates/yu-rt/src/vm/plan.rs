@@ -555,7 +555,7 @@ impl Vm {
 
     fn decode_window_strict(&self, payload: Option<&[u8]>) -> Option<Vec<RawInstr>> {
         let bytes = payload?;
-        if self.semantics.window_payload == WindowPayloadMode::RecordDelimited
+        if (self.semantics.window_payload == WindowPayloadMode::RecordDelimited || self.data_loose)
             && bytes.first() == Some(&0x4d)
             && crate::expr::window_literal_unclosed(bytes, self.script_codec)
         {

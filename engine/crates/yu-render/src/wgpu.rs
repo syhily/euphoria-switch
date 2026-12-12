@@ -152,6 +152,7 @@ pub struct WgpuRenderer {
     surfaces: LayerSurfaces,
 
     text_uploads: plan::TextUploads,
+    source_text_uploads: plan::TextUploads,
 
     backbuffer: Option<Arc<Surface>>,
 
@@ -305,6 +306,8 @@ impl WgpuRenderer {
             total_draw_calls: 0,
             surfaces: LayerSurfaces::new(),
             text_uploads: plan::TextUploads::default(),
+            source_text_uploads: plan::TextUploads::default(),
+
             backbuffer: None,
             backbuffer_gpu: None,
             screen_surface: Rc::new(RefCell::new(None)),
@@ -402,6 +405,9 @@ impl WgpuRenderer {
         self.backbuffer_gpu = None;
         *self.screen_surface.borrow_mut() = None;
         self.surfaces.reset();
+        for id in self.source_text_uploads.clear() {
+            self.gpu_textures.remove(id, &mut self.pipelines);
+        }
         for id in self.text_uploads.clear() {
             self.gpu_textures.remove(id, &mut self.pipelines);
         }
@@ -625,6 +631,7 @@ impl WgpuRenderer {
             &mut self.targets,
             &mut self.surfaces,
             &mut self.text_uploads,
+            &mut self.source_text_uploads,
             self.backbuffer.as_deref(),
             &mut self.backbuffer_gpu,
             self.screen_surface.borrow().as_ref(),
@@ -659,6 +666,7 @@ impl WgpuRenderer {
             self.surfaces.live_texture_ids(&mut self.live_tex_scratch);
             self.targets.live_texture_ids(&mut self.live_tex_scratch);
             self.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
+            self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.pipelines.retain_textures(&self.live_tex_scratch);
         }

@@ -107,6 +107,7 @@ pub struct BootConfig {
 
     pub math3d_position_scale: f64,
 
+    pub sjis_lead_remap: Option<u16>,
     pub record_events: bool,
 
     pub codecs: CodecConfig,
@@ -149,6 +150,7 @@ impl Default for BootConfig {
             rng_seed: 5489,
             math3d_position_scale: 1.0,
 
+            sjis_lead_remap: None,
             record_events: true,
             codecs: CodecConfig::default(),
             display: DisplayConfig::default(),
@@ -490,6 +492,7 @@ pub struct Vm {
     tables: TableSet,
 
     semantics: crate::semantics::SemanticProfile,
+    data_loose: bool,
 
     pub(crate) label_cache: rustc_hash::FxHashMap<(u32, u32), LabelTarget>,
     scheduler: Scheduler,
@@ -785,6 +788,7 @@ impl Vm {
             aux,
             tables,
             semantics,
+            data_loose: false,
             label_cache: rustc_hash::FxHashMap::default(),
             scheduler: Scheduler::new(),
             store: {
@@ -845,7 +849,7 @@ impl Vm {
             text: crate::text::TextState::with_codec(cfg.display.default),
             text_layer_probe: None,
             script_codec: cfg.codecs.script,
-            sjis_lead_remap: None,
+            sjis_lead_remap: cfg.sjis_lead_remap,
             name_codec: cfg.codecs.name,
             display: cfg.display,
             translation: cfg.translation,
@@ -904,7 +908,6 @@ impl Vm {
         let restore = vm.build_globals_restore();
         vm.globals_restore = restore;
         vm.apply_script_locals(script_id);
-        vm.detect_legacy_cp932_lexer();
 
         vm.exec
             .insert(MAIN_TASK_ID.to_string(), Box::new(ExecState::new(script_id, pc)));
@@ -1035,6 +1038,14 @@ impl Vm {
 
     pub fn semantics(&self) -> crate::semantics::SemanticProfile {
         self.semantics
+    }
+
+    pub fn set_data_loose(&mut self, loose: bool) {
+        self.data_loose = loose;
+    }
+
+    pub fn data_loose(&self) -> bool {
+        self.data_loose
     }
 
     pub fn tables_mut(&mut self) -> &mut TableSet {
@@ -1496,57 +1507,6 @@ impl Vm {
 
     pub(crate) fn script_text_codec(&self, _script_id: u32) -> yu_format::Codec {
         self.script_codec
-    }
-
-    fn detect_legacy_cp932_lexer(&mut self) {
-        use crate::semantics::SjisCodeMode;
-        if self.semantics.varinfo_sjis != SjisCodeMode::FirstChar || self.script_codec == yu_format::Codec::Cp932 {
-            return;
-        }
-        let entries: Vec<(u32, Vec<u8>)> = self
-            .tables
-            .boot
-            .scripts
-            .entries
-            .iter()
-            .map(|e| (e.index, e.path.clone()))
-            .collect();
-        let mut hit = None;
-        'outer: for pass in 0..2 {
-            for (sid, path) in &entries {
-                let lower = String::from_utf8_lossy(path).to_ascii_lowercase();
-                let wanted = if pass == 0 {
-                    lower.contains("lexer")
-                } else {
-                    lower.contains("scenario")
-                };
-                if !wanted {
-                    continue;
-                }
-                let Ok(script) = self.tables.load_script(self.src.as_ref(), *sid).map(|s| s.clone()) else {
-                    continue;
-                };
-                let style = script_lead_range_style(&script, &self.tables.boot.yscm);
-                if style != LeadRangeStyle::None {
-                    hit = Some((style, self.tables.script_path(*sid)));
-                    break 'outer;
-                }
-            }
-        }
-        let Some((style, path)) = hit else { return };
-        if style == LeadRangeStyle::Cp932 {
-            self.sjis_lead_remap = Some(0x824F);
-            self.emit_diag(diag::info(
-                code::rt::SYSVAR_COMPAT,
-                Boundary::Script,
-                format!(
-                    "CN-patch compat: runtime text codec={:?}, but the script lexer {path} stays CP932 \
-                     前导范围编译;`VARINFO[SJISCODE]` 按官方汉化 exe 补丁返回 0x824F\
-                     (证据:VA 0x455b10 mov eax,0x824F)",
-                    self.script_codec
-                ),
-            ));
-        }
     }
 
     pub(crate) fn name_text_codec(&self) -> yu_format::Codec {
@@ -2165,7 +2125,8 @@ impl Vm {
             }
         };
         cmd.windows.clear();
-        let record_delimited = self.semantics.window_payload == crate::semantics::WindowPayloadMode::RecordDelimited;
+        let record_delimited =
+            self.semantics.window_payload == crate::semantics::WindowPayloadMode::RecordDelimited || self.data_loose;
         let window_codec = self.script_codec;
 
         let mut stale_windows: Vec<(u8, u32, u32)> = Vec::new();
@@ -2295,7 +2256,7 @@ impl Vm {
                     Boundary::Format,
                     format!(
                         "s{} pc={}: window argument {kind} has length={declared} smaller than the record's self-delimiting \
-                         {actual} 字节;已按界定符补读(v555;汉化/重打包遗留元数据,\
+                         {actual} 字节;已按界定符补读(汉化/重打包遗留元数据,\
                          见 DIV-RT-068)",
                         script_id, pc
                     ),
@@ -3204,100 +3165,6 @@ fn build_param_plans(yscm: &crate::tables::YscmTable) -> Vec<Vec<(usize, crate::
         .collect()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LeadRangeStyle {
-    None,
-    Cp932,
-    Gbk,
-}
-
-fn script_lead_range_style(script: &crate::tables::ScriptFile, yscm: &crate::tables::YscmTable) -> LeadRangeStyle {
-    let mut nums = Vec::new();
-    let mut has_sjis = false;
-    for pc in 0..script.group_count() {
-        if let Some(group) = script.group(pc) {
-            if let Some(cmd) = yscm.command(group.opcode) {
-                if cmd.name == "VARINFO" {
-                    for w in script.group_windows(pc) {
-                        if cmd.params.get(w.kind as usize).is_some_and(|p| p.name == "SJISCODE") {
-                            has_sjis = true;
-                        }
-                    }
-                }
-            }
-        }
-        for w in script.group_windows(pc) {
-            let Some(payload) = script.window_payload(w) else {
-                continue;
-            };
-            let Ok(instrs) = crate::expr::decode(payload) else {
-                continue;
-            };
-            for ins in &instrs {
-                if let Some(n) = int_immediate(ins) {
-                    nums.push(n);
-                }
-            }
-        }
-    }
-    if !has_sjis {
-        return LeadRangeStyle::None;
-    }
-    lead_range_style_from_numbers(nums)
-}
-
-fn lead_range_style_from_numbers<I: IntoIterator<Item = i64>>(nums: I) -> LeadRangeStyle {
-    let mut n129 = false;
-    let mut n159 = false;
-    let mut n198 = false;
-    let mut n201 = false;
-    let mut n224 = false;
-    let mut n252 = false;
-    for n in nums {
-        match n {
-            129 => n129 = true,
-            159 => n159 = true,
-            198 => n198 = true,
-            201 => n201 = true,
-            224 => n224 = true,
-            252 => n252 = true,
-            _ => {}
-        }
-    }
-    let cp932 = n129 && n252 && n159 && n224;
-    let gbk = n129 && n252 && n198 && n201;
-    match (cp932, gbk) {
-        (true, false) => LeadRangeStyle::Cp932,
-        (false, true) => LeadRangeStyle::Gbk,
-
-        _ => LeadRangeStyle::None,
-    }
-}
-
-fn int_immediate(ins: &crate::expr::RawInstr) -> Option<i64> {
-    match (ins.op, ins.payload.len()) {
-        (0x42, 1) => Some(i64::from(ins.payload[0] as i8)),
-        (0x57, 2) => Some(i64::from(i16::from_le_bytes([ins.payload[0], ins.payload[1]]))),
-        (0x49, 4) => Some(i64::from(i32::from_le_bytes([
-            ins.payload[0],
-            ins.payload[1],
-            ins.payload[2],
-            ins.payload[3],
-        ]))),
-        (0x4c, 8) => Some(i64::from_le_bytes([
-            ins.payload[0],
-            ins.payload[1],
-            ins.payload[2],
-            ins.payload[3],
-            ins.payload[4],
-            ins.payload[5],
-            ins.payload[6],
-            ins.payload[7],
-        ])),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3319,34 +3186,5 @@ mod tests {
             (1_050..1_500).contains(&now),
             "the anchor should add 50ms of wall clock to base_ms; got {now}"
         );
-    }
-
-    #[test]
-    fn lead_range_style_distinguishes_cp932_and_gbk_lexers() {
-        assert_eq!(
-            lead_range_style_from_numbers([129, 159, 224, 252, 7, 256]),
-            LeadRangeStyle::Cp932
-        );
-        assert_eq!(
-            lead_range_style_from_numbers([129, 198, 201, 252, 7, 256]),
-            LeadRangeStyle::Gbk
-        );
-        assert_eq!(
-            lead_range_style_from_numbers([129, 159, 198, 201, 224, 252]),
-            LeadRangeStyle::None,
-            "both ranges at once = the lexer form is ambiguous; patch compat stays off"
-        );
-        assert_eq!(lead_range_style_from_numbers([129, 252, 159]), LeadRangeStyle::None);
-    }
-
-    #[test]
-    fn int_immediate_decodes_all_integer_widths() {
-        let ins = |op, payload: Vec<u8>| crate::expr::RawInstr { offset: 0, op, payload };
-        assert_eq!(int_immediate(&ins(0x42, vec![0x7f])), Some(127));
-        assert_eq!(int_immediate(&ins(0x42, vec![0xff])), Some(-1));
-        assert_eq!(int_immediate(&ins(0x57, vec![0x81, 0x00])), Some(129));
-        assert_eq!(int_immediate(&ins(0x57, vec![0xc6, 0x00])), Some(198));
-        assert_eq!(int_immediate(&ins(0x49, vec![0xfc, 0x00, 0x00, 0x00])), Some(252));
-        assert_eq!(int_immediate(&ins(0x4d, vec![0x22])), None);
     }
 }

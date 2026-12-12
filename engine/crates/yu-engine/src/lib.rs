@@ -72,3 +72,5 @@ impl From<&str> for Failure {
 }
 
 pub type CliResult<T> = Result<T, Failure>;
+
+mod sjis_remap;

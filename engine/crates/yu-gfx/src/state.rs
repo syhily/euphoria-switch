@@ -3760,6 +3760,8 @@ impl GfxState {
         let source_alpha = self.nodes.get(&mask_path).map(|n| n.layer.alpha).unwrap_or(256);
 
         let target_base = self.image_target_base(&target);
+        let snapshot_texts = self.source_text_snapshot(&mask_path);
+
         self.push_image_log(ImageOp {
             seq,
             source: mask_path.clone(),
@@ -3768,6 +3770,12 @@ impl GfxState {
             source_texture: mask_texture,
             target_base,
             target: Some(target.clone()),
+            texts: if mask_path == *target {
+                Vec::new()
+            } else {
+                snapshot_texts.0
+            },
+            texts_signature: if mask_path == *target { 0 } else { snapshot_texts.1 },
             action: ImageAction::Other("mask_alpha"),
             set: None,
             set2: None,
@@ -4709,6 +4717,12 @@ impl GfxState {
         }
         let seq = self.next_texture_seq();
         let target_base = self.image_target_base(&dst);
+        let (texts, texts_signature) = if from != &dst {
+            self.source_text_snapshot(from)
+        } else {
+            (Vec::new(), 0)
+        };
+
         self.push_image_log(ImageOp {
             seq,
             source: from.clone(),
@@ -4717,6 +4731,8 @@ impl GfxState {
             source_texture: None,
             target_base,
             target: Some(dst.clone()),
+            texts,
+            texts_signature,
             action,
             set: Some(EngineValue::Int(blend.clamp(0, 256))),
             set2: blend2.map(|v| EngineValue::Int(v.clamp(0, 256))),
@@ -5412,6 +5428,21 @@ impl GfxState {
         })
     }
 
+    fn source_text_snapshot(&self, source: &LayerId) -> (Vec<TextDraw>, u64) {
+        let Some(texts) = self.text_draws.get(source) else {
+            return (Vec::new(), 0);
+        };
+        if texts.draws.is_empty() {
+            return (Vec::new(), 0);
+        }
+        let mut signature = 0xcbf2_9ce4_8422_2325_u64;
+        for draw in &texts.draws {
+            signature ^= draw.fingerprint();
+            signature = signature.wrapping_mul(0x100_0000_01b3);
+        }
+        (texts.draws.iter().cloned().collect(), signature)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn cgact_image(
         &mut self,
@@ -5692,6 +5723,12 @@ impl GfxState {
                 }
             }
         }
+        let (texts, texts_signature) =
+            if executable && explicit_target && target.as_ref() != Some(source) && image_action.reads_source_pixels() {
+                self.source_text_snapshot(source)
+            } else {
+                (Vec::new(), 0)
+            };
         self.push_image_log(ImageOp {
             seq,
             source: source.clone(),
@@ -5700,6 +5737,8 @@ impl GfxState {
             source_texture,
             target_base,
             target: target.clone(),
+            texts,
+            texts_signature,
             action,
             set,
             set2,
@@ -7940,6 +7979,7 @@ fn hash_copy_op(h: &mut impl Hasher, copy: &CopyOp) {
 
 fn hash_image_op(h: &mut impl Hasher, image: &ImageOp) {
     image.seq.hash(h);
+    image.texts_signature.hash(h);
     image.source.hash(h);
     image.source2.hash(h);
     image.target.hash(h);
@@ -8428,6 +8468,8 @@ mod snapshot_index_tests {
             target: None,
             source_texture: Some(TextureRef::Snapshot(snapshot)),
             target_base: None,
+            texts: Vec::new(),
+            texts_signature: 0,
             action: ImageAction::Merge,
             set: None,
             set2: None,
@@ -8547,6 +8589,51 @@ mod snapshot_index_tests {
             diagnostics[0].detail,
             "deleting layer that never existed (idempotent no-op)"
         );
+    }
+
+    #[test]
+    fn cross_layer_scale_freezes_hidden_source_text_at_command_time() {
+        let mut state = state();
+        let source = LayerId::new(b":/W0/BUF".to_vec());
+        let dst = LayerId::new(b":/W0/DST".to_vec());
+        state.create_image(
+            &source,
+            TextureRef::SolidBlack1x1,
+            Some(SizeU32 { width: 64, height: 24 }),
+        );
+        Arc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer).visible = false;
+        let draw = TextDraw {
+            target: source.clone(),
+            bytes: b"A".to_vec(),
+            codec: yu_format::Codec::Cp932,
+            x: 0,
+            y: 0,
+            style: TextStyle::default(),
+            set: 0,
+            bno: None,
+            image: None,
+        };
+        state.push_text_draw(&source, draw.clone());
+        state.cgact_image(
+            "SIZE",
+            ImageAction::SizeBilinear,
+            &source,
+            Some(dst),
+            None,
+            None,
+            None,
+            Some(64.0),
+            Some(24.0),
+            None,
+            None,
+            None,
+            None,
+            false,
+        );
+        state.clear_layer_texts(&source);
+        let image = state.image_log.last().unwrap();
+        assert_eq!(image.texts, [draw]);
+        assert_ne!(image.texts_signature, 0);
     }
 
     #[test]

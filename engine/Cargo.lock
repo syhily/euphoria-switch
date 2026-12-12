@@ -1922,7 +1922,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "yu-backend-deko3d"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "arrayvec",
  "cc",
@@ -1939,7 +1939,7 @@ dependencies = [
 
 [[package]]
 name = "yu-engine"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "log",
  "memchr",
@@ -1961,7 +1961,7 @@ dependencies = [
 
 [[package]]
 name = "yu-font"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "encoding_rs",
  "fontdb",
@@ -1973,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "yu-format"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "flate2",
  "libz-sys",
@@ -1982,7 +1982,7 @@ dependencies = [
 
 [[package]]
 name = "yu-gfx"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "rustc-hash 2.1.4",
  "smallvec",
@@ -1993,7 +1993,7 @@ dependencies = [
 
 [[package]]
 name = "yu-host-switch"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "image",
  "log",
@@ -2010,14 +2010,14 @@ dependencies = [
 
 [[package]]
 name = "yu-log"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "log",
 ]
 
 [[package]]
 name = "yu-platform"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "getrandom 0.2.17",
  "getrandom 0.3.4",
@@ -2030,7 +2030,7 @@ dependencies = [
 
 [[package]]
 name = "yu-render"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "cc",
@@ -2052,7 +2052,7 @@ dependencies = [
 
 [[package]]
 name = "yu-rt"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "rustc-hash 2.1.4",
  "smallvec",
@@ -2063,7 +2063,7 @@ dependencies = [
 
 [[package]]
 name = "yu-save"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "yu-format",
  "yu-log",
@@ -2073,7 +2073,7 @@ dependencies = [
 
 [[package]]
 name = "yu-sound"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "hound",
  "lewton",
@@ -2084,21 +2084,21 @@ dependencies = [
 
 [[package]]
 name = "yu-translate"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "yu-format",
 ]
 
 [[package]]
 name = "yu-uam-glsl"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "naga",
 ]
 
 [[package]]
 name = "yu-vfs"
-version = "0.5.9"
+version = "0.6.0"
 dependencies = [
  "cc",
  "flate2",

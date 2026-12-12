@@ -331,13 +331,15 @@ fn apply_image_op(
         let dx = image.x.map_or(0, |v| v.round() as i64);
         let dy = image.y.map_or(0, |v| v.round() as i64);
 
-        let upper = layer_surface(
+        let upper = image_source_surface(
             textures,
             snapshots,
             frame,
-            &image.source,
             st,
+            &image.source,
             image.source_texture.as_ref(),
+            &image.texts,
+            image.texts_signature,
         )?;
         let mut lower = match st.texture_overrides.remove(target) {
             Some(t) => Rc::try_unwrap(t).unwrap_or_else(|rc| (*rc).clone()),
@@ -421,7 +423,7 @@ fn apply_image_op(
             .iter()
             .find(|layer| layer.id == image.source)
             .ok_or_else(|| "gfx.copy.source.missing".to_string())?;
-        let source_key = if st.texture_overrides.contains_key(&image.source) {
+        let source_key = if st.texture_overrides.contains_key(&image.source) || !image.texts.is_empty() {
             None
         } else {
             match &layer.texture {
@@ -451,13 +453,15 @@ fn apply_image_op(
             }
         }
 
-        let source = layer_surface(
+        let source = image_source_surface(
             textures,
             snapshots,
             frame,
-            &image.source,
             st,
+            &image.source,
             image.source_texture.as_ref(),
+            &image.texts,
+            image.texts_signature,
         )?;
         if region.is_none() {
             let texture = crate::soft::texture::Texture {
@@ -561,7 +565,16 @@ fn apply_image_op(
             .source2
             .as_ref()
             .ok_or_else(|| "gfx.imageop.source.missing".to_string())?;
-        let from = layer_surface(textures, snapshots, frame, from_id, st, image.source_texture.as_ref())?;
+        let from = image_source_surface(
+            textures,
+            snapshots,
+            frame,
+            st,
+            from_id,
+            image.source_texture.as_ref(),
+            &image.texts,
+            image.texts_signature,
+        )?;
         let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
         let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
         let blended = crate::soft::imageop::blend_transition(
@@ -597,7 +610,16 @@ fn apply_image_op(
         } else {
             None
         };
-        let from = layer_surface(textures, snapshots, frame, from_id, st, image.source_texture.as_ref())?;
+        let from = image_source_surface(
+            textures,
+            snapshots,
+            frame,
+            st,
+            from_id,
+            image.source_texture.as_ref(),
+            &image.texts,
+            image.texts_signature,
+        )?;
         let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
         let from = crate::soft::texture::Texture {
             width: from.width,
@@ -660,7 +682,7 @@ fn apply_image_op(
 
     let filter_from_source =
         image.target.as_ref().is_some_and(|t| t != &image.source) && image.action.is_in_place_filter();
-    let mut texture = if filter_from_source {
+    let texture = if filter_from_source {
         match st.texture_overrides.get(&image.source) {
             Some(texture) => (**texture).clone(),
             None => base_texture(
@@ -687,6 +709,20 @@ fn apply_image_op(
             )?,
         }
     };
+    let mut texture = texture;
+    if filter_from_source && !image.texts.is_empty() && !st.text_override_ids.contains(&image.source) {
+        let base_key = source_text_base_key(frame, st, &image.source, image.source_texture.as_ref());
+        let composed = compose_source_texts(
+            textures,
+            st,
+            &image.source,
+            texture,
+            base_key,
+            &image.texts,
+            image.texts_signature,
+        )?;
+        texture = (*composed).clone();
+    }
     match image.action {
         ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3 => {
             let Some(set) = image.set.as_ref().and_then(|v| v.as_int()) else {
@@ -1036,6 +1072,84 @@ fn solid_fill_texture_with(fill: Option<[u8; 4]>, size: Option<(u32, u32)>) -> T
             rgba: px.to_vec(),
         },
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn image_source_surface(
+    textures: &mut TextureStore,
+    snapshots: &Snapshots,
+    frame: &CompositorFrame,
+    st: &mut RenderState,
+    id: &LayerId,
+    fallback: Option<&TextureRef>,
+    texts: &[yu_gfx::TextDraw],
+    texts_signature: u64,
+) -> Result<Surface, String> {
+    let surface = layer_surface(textures, snapshots, frame, id, st, fallback)?;
+    if texts.is_empty() {
+        return Ok(surface);
+    }
+    let base_key = source_text_base_key(frame, st, id, fallback);
+    let base = Texture {
+        width: surface.width,
+        height: surface.height,
+        rgba: surface.rgba,
+    };
+    let composed = compose_source_texts(textures, st, id, base, base_key, texts, texts_signature)?;
+    Ok(Surface::from_texture(composed.as_ref()))
+}
+
+fn source_text_base_key(frame: &CompositorFrame, st: &RenderState, id: &LayerId, fallback: Option<&TextureRef>) -> u64 {
+    let layer = frame.layers.iter().find(|layer| &layer.id == id);
+    let texture = match (layer, fallback) {
+        (Some(layer), Some(fallback)) if layer.texture != *fallback => Some(fallback),
+        (Some(layer), _) => Some(&layer.texture),
+        (None, fallback) => fallback,
+    };
+    let Some(texture) = texture else {
+        return 0;
+    };
+    let override_hash = st
+        .texture_overrides
+        .get(id)
+        .filter(|_| !st.text_override_ids.contains(id))
+        .map(|texture| crate::core::text::texture_content_hash(texture))
+        .or_else(|| {
+            layer.and_then(|layer| layer.fill).map(|px| {
+                let mut h = 0xcbf2_9ce4_8422_2325u64;
+                for b in px {
+                    h ^= u64::from(b);
+                    h = h.wrapping_mul(0x100_0000_01b3);
+                }
+                h
+            })
+        });
+    crate::core::text::text_base_key(texture, override_hash)
+}
+
+fn compose_source_texts(
+    textures: &mut TextureStore,
+    st: &mut RenderState,
+    source: &LayerId,
+    base: Texture,
+    base_key: u64,
+    texts: &[yu_gfx::TextDraw],
+    texts_signature: u64,
+) -> Result<Rc<Texture>, String> {
+    let dims = (base.width, base.height);
+    if dims.0 == 0 || dims.1 == 0 {
+        return Err("text.layer_base: text.layer_size_unknown".to_string());
+    }
+    let draws: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
+    let images = text_images_for_draws(textures, &draws);
+    let key = LayerId::new([source.as_bytes(), b"\0#t"].concat());
+    let base = Rc::new(base);
+    let (composed, _stats) =
+        st.text
+            .compose_layer_cached_assets(&key, texts_signature, base_key, dims, &draws, None, &images, || {
+                Ok(Rc::clone(&base))
+            })?;
+    Ok(composed.map_or(base, |composed| composed.texture))
 }
 
 fn layer_surface(
