@@ -548,10 +548,27 @@ mod tests {
         let fmt = CommandTable {
             version: 495,
             commands: vec![
-                command("CG", &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE"]),
+                command(
+                    "CG",
+                    &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA"],
+                ),
                 command(
                     "CGACT",
-                    &["ID", "ID2", "COPY", "COPY2", "RECTPAINT3", "SET", "X", "Y", "X2", "Y2"],
+                    &[
+                        "ID",
+                        "ID2",
+                        "COPY",
+                        "COPY2",
+                        "RECTPAINT3",
+                        "SET",
+                        "X",
+                        "Y",
+                        "X2",
+                        "Y2",
+                        "HORIZONTAL",
+                        "VERTICAL",
+                        "REVERSE",
+                    ],
                 ),
                 command("CGEND", &["ID"]),
             ],
@@ -795,6 +812,94 @@ mod tests {
             VmEvent::FrameEnd { frame: 1 },
         ]);
         gfx.frame()
+    }
+
+    fn masked_transition_store() -> TextureStore {
+        let mut store = patch_store(&Surface::new(2, 2, [255; 4]));
+        let mask = [0, 63, 127, 255].map(|r| [r, 11, 230, 255]);
+        store.insert_rgba(b"mask", 2, 2, mask.concat());
+        store
+    }
+
+    fn check_masked_transition(mut render: impl FnMut(&CompositorFrame) -> Arc<Surface>) {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(2, 2));
+        config.clear = yu_gfx::Clear::explicit([0, 0, 0, 255]);
+        let mut gfx = GfxState::new(table.clone(), config);
+        let cg = |key, value| arg(&table, "CG", key, value);
+        gfx.consume_events(&[
+            call(
+                0,
+                "CG",
+                vec![
+                    cg("ID", Value::Str(b"hidden".to_vec())),
+                    cg("FILE", Value::Str(b"mask".to_vec())),
+                    cg("A", Value::Int(0)),
+                ],
+            ),
+            call(
+                0,
+                "CG",
+                vec![
+                    cg("ID", Value::Str(b"src".to_vec())),
+                    cg("FILE", Value::Str(b"patch".to_vec())),
+                    cg("TID", Value::Str(b"hidden".to_vec())),
+                    cg("TA", Value::Int(2)),
+                ],
+            ),
+        ]);
+        // Halfway through TA=2, red levels 0/63/127/255 leave 255/192/128/0 of 256 steps.
+        for (i, (t, action, expected)) in [
+            (0, None, [0; 4]),
+            (128, None, [254, 191, 128, 0]),
+            (128, Some("HORIZONTAL"), [191, 254, 0, 128]),
+            (128, Some("VERTICAL"), [0, 128, 191, 254]),
+            (128, Some("REVERSE"), [254, 127, 63, 0]),
+            (256, None, [255; 4]),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let frame = i as u64 + 1;
+            gfx.consume_events(&[
+                VmEvent::FrameStart { frame },
+                call(
+                    frame,
+                    "CG",
+                    vec![cg("ID", Value::Str(b"src".to_vec())), cg("T", Value::Int(t))],
+                ),
+            ]);
+            if let Some(action) = action {
+                gfx.consume_events(&[call(
+                    frame,
+                    "CGACT",
+                    vec![
+                        arg(&table, "CGACT", "ID", Value::Str(b"hidden".to_vec())),
+                        arg(&table, "CGACT", action, Value::Int(1)),
+                    ],
+                )]);
+            }
+            gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
+            let screen = render(&gfx.frame());
+            assert_eq!(
+                screen.rgba,
+                expected.map(|v| [v, v, v, 255]).concat(),
+                "frame={frame} T={t} action={action:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn soft_masked_transition_pixels() {
+        let mut renderer = SoftRenderer::new(masked_transition_store());
+        check_masked_transition(|frame| renderer.render_frame(frame).surface);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_masked_transition_pixels() {
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(masked_transition_store()).unwrap();
+        check_masked_transition(|frame| renderer.render_frame(frame).unwrap().surface);
     }
 
     fn check_blend_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {

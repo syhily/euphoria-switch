@@ -2172,29 +2172,9 @@ fn draw_image(
             let layer_a = alpha;
             let alpha = match transition {
                 Some(mask) => {
-                    let (mask_dxf, mask_dyf) = if mask.transform.flip_h || mask.transform.flip_v {
-                        if integral {
-                            (
-                                if mask.transform.flip_h {
-                                    f64::from(dest_w_u) - 1.0 - dxf
-                                } else {
-                                    dxf
-                                },
-                                if mask.transform.flip_v {
-                                    f64::from(dest_h_u) - 1.0 - dyf
-                                } else {
-                                    dyf
-                                },
-                            )
-                        } else {
-                            (
-                                if mask.transform.flip_h { dest_width - dxf } else { dxf },
-                                if mask.transform.flip_v { dest_height - dyf } else { dyf },
-                            )
-                        }
-                    } else {
-                        (dxf, dyf)
-                    };
+                    // dxf and dyf are pixel centres, even for integral destinations.
+                    let mask_dxf = if mask.transform.flip_h { dest_width - dxf } else { dxf };
+                    let mask_dyf = if mask.transform.flip_v { dest_height - dyf } else { dyf };
                     let mut mask_px = if integral && dest_w_u == mask.image.width && dest_h_u == mask.image.height {
                         let mx = (mask_dxf.max(0.0) as u32).min(mask.image.width - 1);
                         let my = (mask_dyf.max(0.0) as u32).min(mask.image.height - 1);

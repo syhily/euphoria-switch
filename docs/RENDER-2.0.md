@@ -48,7 +48,8 @@
 
 - [ ] 同帧交错多次 CGACT、COPY、COPY2；同名 CGEND 后立即重建。源、副本、保存前捕获各自与手写 RGBA 样本比较，含自拷贝和副本的副本。
 - [x] 本机软件和 GPU 后端：透明度 0/半透明/不透明、正常/加法/减法混合、负坐标和越界裁剪、最近邻/双线性放大、双线性缩小。`yu-engine/src/capture.rs` 的 `capture::tests` 使用手算 RGBA 向量逐通道精确比较；采样样本选取可精确表示的插值结果。运行 `cargo test --locked -p yu-engine --lib capture::tests -- --include-ignored --test-threads=1`。
-- [ ] 固定字形位图验证文字基面、跨层文字、遮罩与转场首中末帧。
+- [x] `masked_transition_pixels` 通过 CG / CGACT 创建并变换隐藏遮罩，软件和 GPU 分别对照手写 RGBA 验证 T=0、128、256 及中途连续水平翻转、垂直翻转和反色。
+- [ ] 固定字形位图验证文字基面、跨层文字。
 - [x] `recycled_copy_clears_uncovered_pixels` 验证快照注册表持有期间不可回收、释放后先进入等待队列、完成后同尺寸反色 COPY 复用原表面，越界处透明。
 - [ ] 标题、设置首开/切页/退出/重开、菜单、剧情精灵和 CG 鉴赏在固定帧截取最终画面，与人工核准的独立参考图比较；两后端互相比对仅用于定位。素材和截图保留在本机。
 - [x] 本机 `save_roundtrip` 从第一玩家槽独立解析 DNO 3 的 112×84 BGRA 图片。参考源是菜单打开首帧的 `:/W0/SLTEMP_` 全屏冻结版本（1024×768，不含对话框）。按 64:7 像素中心映射、整数双线性权重逐通道比较；RGB 仅在精确半整数处允许相邻舍入值，Alpha 必须为 255。
