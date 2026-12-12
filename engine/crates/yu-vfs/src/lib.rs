@@ -41,7 +41,7 @@ pub struct Entry {
     pub size: Option<u64>,
 }
 
-pub trait DataSource: Send {
+pub trait DataSource: Send + Sync {
     fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag>;
 
     fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {

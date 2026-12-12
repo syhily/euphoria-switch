@@ -94,13 +94,18 @@ struct Entry {
 struct PrefetchJob {
     key: Vec<u8>,
     resolved: Vec<u8>,
-    bytes: Vec<u8>,
+    lookup: LookupKey,
+}
+
+enum PrefetchOutcome {
+    Decoded(Result<Texture, String>),
+    ReadFailed,
 }
 
 struct PrefetchDone {
     key: Vec<u8>,
     resolved: Vec<u8>,
-    result: Result<Texture, String>,
+    outcome: PrefetchOutcome,
 }
 
 struct Prefetched {
@@ -129,7 +134,7 @@ impl Drop for PrefetchWorker {
 const PREFETCH_MAX_PENDING: usize = 32;
 
 pub struct TextureStore {
-    source: Box<dyn DataSource>,
+    source: std::sync::Arc<dyn DataSource>,
     codec: Codec,
     probe_order: Vec<ImageFormat>,
     cache: FxHashMap<CacheKey, Entry>,
@@ -215,8 +220,9 @@ impl TextureStore {
         probe_order: Vec<ImageFormat>,
         tuning: RenderTuning,
     ) -> Self {
+        let source: std::sync::Arc<dyn DataSource> = std::sync::Arc::from(source);
         let prefetch = if tuning.prefetch {
-            match Self::spawn_prefetch_worker(tuning) {
+            match Self::spawn_prefetch_worker(std::sync::Arc::clone(&source), tuning) {
                 Ok(worker) => Some(worker),
                 Err(err) => {
                     log::warn!(
@@ -264,20 +270,29 @@ impl TextureStore {
         }
     }
 
-    fn spawn_prefetch_worker(tuning: RenderTuning) -> std::io::Result<PrefetchWorker> {
+    fn spawn_prefetch_worker(
+        source: std::sync::Arc<dyn DataSource>,
+        tuning: RenderTuning,
+    ) -> std::io::Result<PrefetchWorker> {
         let (job_tx, job_rx) = std::sync::mpsc::channel::<PrefetchJob>();
         let (done_tx, done_rx) = std::sync::mpsc::channel::<PrefetchDone>();
         let handle = std::thread::Builder::new()
             .name("yu-asset-prefetch".to_string())
             .spawn(move || {
                 while let Ok(job) = job_rx.recv() {
-                    let result = std::panic::catch_unwind(|| decode_asset(&job.bytes, tuning))
-                        .unwrap_or_else(|_| Err("prefetch decode thread panicked".to_string()));
+                    let outcome = match source.open(&job.lookup) {
+                        Ok(bytes) => {
+                            let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                                .unwrap_or_else(|_| Err("prefetch decode thread panicked".to_string()));
+                            PrefetchOutcome::Decoded(result)
+                        }
+                        Err(_) => PrefetchOutcome::ReadFailed,
+                    };
                     if done_tx
                         .send(PrefetchDone {
                             key: job.key,
                             resolved: job.resolved,
-                            result,
+                            outcome,
                         })
                         .is_err()
                     {
@@ -303,7 +318,7 @@ impl TextureStore {
             return;
         }
         if enabled {
-            match Self::spawn_prefetch_worker(self.tuning) {
+            match Self::spawn_prefetch_worker(std::sync::Arc::clone(&self.source), self.tuning) {
                 Ok(worker) => self.prefetch = Some(worker),
                 Err(err) => log::warn!(
                     target: "yu-render",
@@ -352,7 +367,7 @@ impl TextureStore {
             if worker.pending.len() >= PREFETCH_MAX_PENDING {
                 break;
             }
-            let (resolved, bytes) = match self.read_source(key) {
+            let (resolved, lookup) = match self.resolve_lookup(key) {
                 Ok(value) => value,
                 Err(_) => continue,
             };
@@ -363,7 +378,7 @@ impl TextureStore {
                 jobs.send(PrefetchJob {
                     key: key.clone(),
                     resolved,
-                    bytes,
+                    lookup,
                 })
                 .is_ok()
             });
@@ -387,8 +402,8 @@ impl TextureStore {
             }
         }
         for result in done {
-            match result.result {
-                Ok(texture) => {
+            match result.outcome {
+                PrefetchOutcome::Decoded(Ok(texture)) => {
                     if self.cache.contains_key(result.key.as_slice()) {
                         self.prefetch_dropped += 1;
                         continue;
@@ -411,7 +426,8 @@ impl TextureStore {
                     self.evict_prefetch();
                 }
 
-                Err(_) => self.prefetch_errors += 1,
+                PrefetchOutcome::Decoded(Err(_)) => self.prefetch_errors += 1,
+                PrefetchOutcome::ReadFailed => {}
             }
         }
     }
@@ -959,7 +975,7 @@ impl TextureStore {
         None
     }
 
-    fn read_source(&mut self, key: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Cached> {
+    fn resolve_lookup(&mut self, key: &[u8]) -> Result<(Vec<u8>, LookupKey), Cached> {
         let candidates = self.candidates(key);
         for (candidate, format) in candidates {
             let mut lookup = match LookupKey::new(&candidate, self.codec) {
@@ -1019,22 +1035,7 @@ impl TextureStore {
                     });
                 }
             }
-            let bytes = match self.source.open(&lookup) {
-                Ok(bytes) => bytes,
-                Err(diag) => {
-                    return Err(Cached {
-                        resolved: Some(std::rc::Rc::from(resolved.as_slice())),
-                        result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
-                            .at_data(resolved.clone(), 0)
-                            .with_detail(format!(
-                                "hit {} but reading failed: {}",
-                                display_bytes(&resolved),
-                                diag.detail
-                            ))),
-                    });
-                }
-            };
-            return Ok((resolved, bytes));
+            return Ok((resolved, lookup));
         }
         let tried = self.candidates(key).len();
         let hint = self.encoding_mismatch_hint(key).unwrap_or_default();
@@ -1047,6 +1048,23 @@ impl TextureStore {
                     display_bytes(key)
                 ))),
         })
+    }
+
+    fn read_source(&mut self, key: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Cached> {
+        let (resolved, lookup) = self.resolve_lookup(key)?;
+        match self.source.open(&lookup) {
+            Ok(bytes) => Ok((resolved, bytes)),
+            Err(diag) => Err(Cached {
+                resolved: Some(std::rc::Rc::from(resolved.as_slice())),
+                result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
+                    .at_data(resolved.clone(), 0)
+                    .with_detail(format!(
+                        "hit {} but reading failed: {}",
+                        display_bytes(&resolved),
+                        diag.detail
+                    ))),
+            }),
+        }
     }
 
     fn load_inner(&mut self, key: &[u8]) -> Cached {
@@ -1211,18 +1229,15 @@ impl TextureStore {
                 self.promote_prefetch(key);
             }
         }
-        let mut jobs = Vec::new();
+        let mut jobs: Vec<(Vec<u8>, Vec<u8>, LookupKey)> = Vec::new();
         let mut seen = FxHashSet::default();
-        let read_started = std::time::Instant::now();
-        let mut read_bytes = 0usize;
         for key in keys {
             if self.cache.contains_key(key.as_slice()) || !seen.insert(key.as_slice()) {
                 continue;
             }
-            match self.read_source(key) {
-                Ok((candidate, bytes)) => {
-                    read_bytes = read_bytes.saturating_add(bytes.len());
-                    jobs.push((key.clone(), candidate, bytes));
+            match self.resolve_lookup(key) {
+                Ok((candidate, lookup)) => {
+                    jobs.push((key.clone(), candidate, lookup));
                 }
                 Err(cached) => {
                     self.insert_cached(std::rc::Rc::from(key.as_slice()), cached);
@@ -1232,26 +1247,51 @@ impl TextureStore {
         if jobs.is_empty() {
             return;
         }
-        let read_us = u64::try_from(read_started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let started = std::time::Instant::now();
         let tuning = self.tuning;
+        let source = std::sync::Arc::clone(&self.source);
 
         if jobs.len() == 1 {
-            let (_, _, bytes) = &jobs[0];
-            let result = std::panic::catch_unwind(|| decode_asset(bytes, tuning))
-                .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
+            let (_, candidate, lookup) = &jobs[0];
+            let outcome = match source.open(lookup) {
+                Ok(bytes) => {
+                    let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                        .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
+                    Ok((bytes.len(), result))
+                }
+                Err(diag) => Err(diag),
+            };
             let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             self.decode_us = self.decode_us.saturating_add(elapsed_us);
-            if tuning.asset_timing {
-                log::warn!(
-                    target: "yu-render",
-                    "[asset] preload keys=1 read={}us decode={}us bytes={}",
-                    read_us,
-                    elapsed_us,
-                    read_bytes
-                );
+            match outcome {
+                Ok((read_bytes, result)) => {
+                    if tuning.asset_timing {
+                        log::warn!(
+                            target: "yu-render",
+                            "[asset] preload keys=1 total={}us bytes={}",
+                            elapsed_us,
+                            read_bytes
+                        );
+                    }
+                    self.store_preload_result(0, result, &jobs);
+                }
+                Err(diag) => {
+                    let key = &jobs[0].0;
+                    self.insert_cached(
+                        std::rc::Rc::from(key.as_slice()),
+                        Cached {
+                            resolved: Some(std::rc::Rc::from(candidate.as_slice())),
+                            result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
+                                .at_data(candidate.clone(), 0)
+                                .with_detail(format!(
+                                    "hit {} but reading failed: {}",
+                                    display_bytes(candidate),
+                                    diag.detail
+                                ))),
+                        },
+                    );
+                }
             }
-            self.store_preload_result(0, result, &jobs);
             return;
         }
 
@@ -1261,16 +1301,24 @@ impl TextureStore {
             .clamp(1, 4)
             .min(jobs.len());
         let chunk = jobs.len().div_ceil(workers);
-        let decoded: Vec<(usize, Result<Texture, String>)> = std::thread::scope(|scope| {
+        let decoded: Vec<(usize, Result<(usize, Result<Texture, String>), Diag>)> = std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for (base, part) in jobs.chunks(chunk).enumerate() {
+                let source = std::sync::Arc::clone(&source);
                 handles.push(scope.spawn(move || {
                     part.iter()
                         .enumerate()
-                        .map(|(offset, (_, _, bytes))| {
-                            let result = std::panic::catch_unwind(|| decode_asset(bytes, tuning))
-                                .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
-                            (base * chunk + offset, result)
+                        .map(|(offset, (_, _, lookup))| {
+                            let outcome = match source.open(lookup) {
+                                Ok(bytes) => {
+                                    let len = bytes.len();
+                                    let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                                        .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
+                                    Ok((len, result))
+                                }
+                                Err(diag) => Err(diag),
+                            };
+                            (base * chunk + offset, outcome)
                         })
                         .collect::<Vec<_>>()
                 }));
@@ -1291,18 +1339,39 @@ impl TextureStore {
         });
         let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.decode_us = self.decode_us.saturating_add(elapsed_us);
+        let mut read_bytes = 0usize;
+        for (index, outcome) in decoded {
+            match outcome {
+                Ok((bytes, result)) => {
+                    read_bytes = read_bytes.saturating_add(bytes);
+                    self.store_preload_result(index, result, &jobs);
+                }
+                Err(diag) => {
+                    let (key, candidate, _) = &jobs[index];
+                    self.insert_cached(
+                        std::rc::Rc::from(key.as_slice()),
+                        Cached {
+                            resolved: Some(std::rc::Rc::from(candidate.as_slice())),
+                            result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
+                                .at_data(candidate.clone(), 0)
+                                .with_detail(format!(
+                                    "hit {} but reading failed: {}",
+                                    display_bytes(candidate),
+                                    diag.detail
+                                ))),
+                        },
+                    );
+                }
+            }
+        }
         if tuning.asset_timing {
             log::warn!(
                 target: "yu-render",
-                "[asset] preload keys={} read={}us decode={}us bytes={}",
+                "[asset] preload keys={} total={}us bytes={}",
                 jobs.len(),
-                read_us,
                 elapsed_us,
                 read_bytes
             );
-        }
-        for (index, result) in decoded {
-            self.store_preload_result(index, result, &jobs);
         }
     }
 
@@ -1310,7 +1379,7 @@ impl TextureStore {
         &mut self,
         index: usize,
         result: Result<Texture, String>,
-        jobs: &[(Vec<u8>, Vec<u8>, Vec<u8>)],
+        jobs: &[(Vec<u8>, Vec<u8>, LookupKey)],
     ) {
         let (key, candidate, _) = &jobs[index];
         let cached = match result {

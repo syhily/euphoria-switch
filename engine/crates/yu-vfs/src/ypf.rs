@@ -1,5 +1,7 @@
 use crate::{missing, Codec, DataSource, DirTree, Entry, LookupKey};
+#[cfg(not(target_os = "horizon"))]
 use flate2::read::ZlibDecoder;
+#[cfg(not(target_os = "horizon"))]
 use flate2::{Decompress, FlushDecompress, Status};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -1522,6 +1524,59 @@ fn looks_like_zlib_header(raw: &[u8]) -> bool {
         && u16::from_be_bytes([raw[0], raw[1]]) % 31 == 0
 }
 
+#[cfg(target_os = "horizon")]
+unsafe extern "C" {
+    fn yu_zlib_inflate(
+        src: *const u8,
+        src_len: usize,
+        dst: *mut u8,
+        dst_len: usize,
+        window_bits: core::ffi::c_int,
+        out_consumed: *mut usize,
+        out_produced: *mut usize,
+    ) -> core::ffi::c_int;
+}
+
+#[cfg(target_os = "horizon")]
+fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
+    if !looks_like_zlib_header(raw) {
+        return Err("not a zlib header".to_string());
+    }
+    let want = expected as usize;
+    if want > 64 * 1024 * 1024 {
+        return Err(format!("raw deflate expected size {expected} exceeds cap"));
+    }
+    let body = &raw[2..];
+    let mut out = vec![0u8; want];
+    let mut consumed = 0usize;
+    let mut produced = 0usize;
+    let rc = unsafe {
+        yu_zlib_inflate(
+            body.as_ptr(),
+            body.len(),
+            out.as_mut_ptr(),
+            out.len(),
+            -15,
+            &mut consumed,
+            &mut produced,
+        )
+    };
+    if rc != 1 {
+        return Err(format!("raw deflate failed: rc={rc}"));
+    }
+    if consumed != body.len() {
+        return Err(format!(
+            "{} trailing bytes after raw deflate; not the no-Adler form",
+            body.len() - consumed
+        ));
+    }
+    if produced != want {
+        return Err(format!("decompressed {produced} bytes, index declares {expected}"));
+    }
+    Ok(out)
+}
+
+#[cfg(not(target_os = "horizon"))]
 fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     if !looks_like_zlib_header(raw) {
         return Err("not a zlib header".to_string());
@@ -1566,6 +1621,36 @@ fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String>
     Ok(out)
 }
 
+#[cfg(target_os = "horizon")]
+fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
+    let want = expected as usize;
+    if want > 64 * 1024 * 1024 {
+        return Err(format!("zlib expected size {expected} exceeds cap"));
+    }
+    let mut out = vec![0u8; want];
+    let mut consumed = 0usize;
+    let mut produced = 0usize;
+    let rc = unsafe {
+        yu_zlib_inflate(
+            raw.as_ptr(),
+            raw.len(),
+            out.as_mut_ptr(),
+            out.len(),
+            15,
+            &mut consumed,
+            &mut produced,
+        )
+    };
+    if rc != 1 {
+        return Err(format!("zlib inflate failed: rc={rc}"));
+    }
+    if produced != want {
+        return Err(format!("decompressed {produced} bytes, index declares {expected}"));
+    }
+    Ok(out)
+}
+
+#[cfg(not(target_os = "horizon"))]
 fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     let cap = (expected as usize).min(64 * 1024 * 1024);
     let mut out = Vec::with_capacity(cap);

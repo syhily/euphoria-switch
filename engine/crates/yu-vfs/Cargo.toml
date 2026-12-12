@@ -9,3 +9,6 @@ yu-log = { path = "../yu-log" }
 yu-format = { path = "../yu-format" }
 flate2.workspace = true
 log = "0.4"
+
+[build-dependencies]
+cc = "1"
