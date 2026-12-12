@@ -22,6 +22,7 @@ enum Step {
     Show(usize, bool),
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
+    Scale(usize, (usize, usize), bool),
     Swap(usize, usize),
     Render,
 }
@@ -44,6 +45,39 @@ fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
         .collect()
 }
 
+fn reference_scale(input: &[u8], (w, h): (usize, usize), (dw, dh): (usize, usize), linear: bool) -> Vec<u8> {
+    // Integrate the tent weights over all source samples, including replicated edge texels.
+    let weights = |pos: usize, src: usize, dst: usize| {
+        let center = ((2 * pos + 1) * src) as isize;
+        let mut taps = vec![0; src];
+        if linear {
+            for k in -1..=src as isize {
+                let distance = center.abs_diff((2 * k + 1) * dst as isize);
+                taps[k.clamp(0, src as isize - 1) as usize] += (2 * dst).saturating_sub(distance);
+            }
+        } else {
+            taps[center as usize / (2 * dst)] = 2 * dst;
+        }
+        taps
+    };
+    let mut out = Vec::with_capacity(dw * dh * 4);
+    let denom = 4 * dw * dh;
+    for y in 0..dh {
+        let rows = weights(y, h, dh);
+        for x in 0..dw {
+            let cols = weights(x, w, dw);
+            let mut sum = [0; 4];
+            for (i, px) in input.chunks_exact(4).enumerate() {
+                for c in 0..4 {
+                    sum[c] += px[c] as usize * rows[i / w] * cols[i % w];
+                }
+            }
+            out.extend(sum.map(|v| ((v + denom / 2) / denom) as u8));
+        }
+    }
+    out
+}
+
 // This model owns flat byte arrays. It never reads engine frame, texture or operation types.
 #[derive(Clone)]
 struct Model {
@@ -51,6 +85,7 @@ struct Model {
     h: usize,
     seed: u64,
     layers: [Option<Vec<u8>>; 4],
+    sizes: [(usize, usize); 4],
     visible: [bool; 4],
 }
 
@@ -61,6 +96,7 @@ impl Model {
             h,
             seed,
             layers: Default::default(),
+            sizes: [(w, h); 4],
             visible: [true; 4],
         }
     }
@@ -69,11 +105,18 @@ impl Model {
         let (w, h) = (self.w, self.h);
         match step {
             Create(i) => {
+                self.sizes[i] = (w, h);
                 self.layers[i] = Some(fixture(w, h, self.seed, i));
                 self.visible[i] = true;
             }
+            Scale(i, size, linear) => {
+                let old = self.layers[i].take()?;
+                self.layers[i] = Some(reference_scale(&old, self.sizes[i], size, linear));
+                self.sizes[i] = size;
+            }
             Canvas(i, size) => {
                 assert_eq!(size, (w, h));
+                self.sizes[i] = size;
                 self.layers[i] = Some([0, 0, 0, 255].repeat(w * h));
                 self.visible[i] = true;
             }
@@ -86,6 +129,8 @@ impl Model {
             }
             Copy(src, dst, attrs, rect) => {
                 let input = self.layers[src].as_ref()?;
+                let (w, h) = self.sizes[src];
+                self.sizes[dst] = (w, h);
                 if attrs {
                     self.visible[dst] = self.visible[src];
                 } else if self.layers[dst].is_none() {
@@ -109,9 +154,11 @@ impl Model {
                 self.layers[a].as_ref()?;
                 self.layers[b].as_ref()?;
                 self.layers.swap(a, b);
+                self.sizes.swap(a, b);
                 self.visible.swap(a, b);
             }
             Modify(i, op) => {
+                let (w, h) = self.sizes[i];
                 let bytes = self.layers[i].as_mut()?;
                 let old = bytes.clone();
                 for (n, px) in bytes.chunks_exact_mut(4).enumerate() {
@@ -201,6 +248,12 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             bounds = rect;
         }
         Swap(a, b) => args.extend([act("ID", id(a)), act("ID2", id(b)), act("SWAP2", Value::Int(1))]),
+        Scale(i, (w, h), linear) => args.extend([
+            act("ID", id(i)),
+            act(if linear { "SIZE2" } else { "SIZE" }, Value::Int(1)),
+            act("SX", Value::Int(w as i64)),
+            act("SY", Value::Int(h as i64)),
+        ]),
         Modify(i, op) => {
             args.push(act("ID", id(i)));
             let name = match op {
@@ -231,6 +284,7 @@ enum Failure {
     Skipped(u32),
     History(usize),
     Missing(usize),
+    Dimensions(usize, (usize, usize), (usize, usize)),
     Visibility(usize),
     Pixel {
         layer: usize,
@@ -383,6 +437,20 @@ impl Runner {
             model.execute(step).expect("illegal test input");
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
+            if let Scale(i, (w, h), _) = step {
+                for (key, value) in [("SX", w), ("SY", h)] {
+                    let result = gfx.query_info(
+                        "CGINFO",
+                        &[
+                            arg(&self.table, "CGINFO", "ID", Value::Str(NAMES[i].to_vec())),
+                            arg(&self.table, "CGINFO", key, Value::Int(1)),
+                        ],
+                    );
+                    if result.ok() != Some(Value::Int(value as i64)) {
+                        return Err((n, Failure::Missing(i)));
+                    }
+                }
+            }
             if matches!(step, Render) {
                 self.render(&gfx.frame(), &model, &gfx).map_err(|err| (n, err))?;
             }
@@ -394,7 +462,11 @@ impl Runner {
                 let image = capture.capture(&gfx, NAMES[i]).map_err(|_| (n, Failure::Missing(i)))?;
                 match (expected, image) {
                     (None, None) => {}
-                    (Some(expected), Some(got)) if (got.width as usize, got.height as usize) == size => {
+                    (Some(expected), Some(got)) => {
+                        let actual = (got.width as usize, got.height as usize);
+                        if actual != model.sizes[i] {
+                            return Err((n, Failure::Dimensions(i, actual, model.sizes[i])));
+                        }
                         compare(i, &got.rgba, expected).map_err(|err| (n, err))?
                     }
                     _ => return Err((n, Failure::Missing(i))),
@@ -460,7 +532,53 @@ fn direct_changes(runner: &mut Runner, solid: bool) {
     }
 }
 
+fn scale_cases(runner: &mut Runner) {
+    for size in SIZES {
+        let (w, h) = size;
+        for linear in [false, true] {
+            for dst in [size, (w + 2, h + 1), (2, 2), (1, h), (w, 1)] {
+                for (i, setup) in [
+                    (0, vec![Create(0)]),
+                    (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x82549be6, None))]),
+                    (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
+                    (
+                        1,
+                        vec![
+                            Create(0),
+                            Copy(0, 1, false, Some([1, 1, w as i64 - 1, h as i64 - 1])),
+                            End(0),
+                        ],
+                    ),
+                ] {
+                    for visible in [true, false] {
+                        for cross_frame in [true, false] {
+                            let mut steps = setup.clone();
+                            steps.extend([Show(i, visible), Copy(i, 2, true, None)]);
+                            if cross_frame {
+                                steps.push(Render);
+                            }
+                            steps.extend([
+                                Scale(i, dst, linear),
+                                Copy(i, 3, false, None),
+                                Render,
+                                Scale(i, size, !linear),
+                                Render,
+                                End(i),
+                                Render,
+                            ]);
+                            if let Err((n, err)) = runner.run(size, 42, &steps) {
+                                panic!("size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}", steps[n]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn parameterized(runner: &mut Runner) {
+    scale_cases(runner);
     direct_changes(runner, false);
     direct_changes(runner, true);
     for size in SIZES {
@@ -543,6 +661,21 @@ fn paint_queries_follow_the_current_surface_before_render() {
 }
 
 #[test]
+fn swap_keeps_scaled_dimensions_with_pixels() {
+    let steps = [
+        Create(0),
+        Copy(0, 1, true, None),
+        Copy(0, 2, false, Some([1, 0, 2, 2])),
+        Scale(1, (4, 6), false),
+        Swap(1, 2),
+        Render,
+        End(1),
+        Render,
+    ];
+    Runner::new(false).run((3, 3), 42, &steps).unwrap();
+}
+
+#[test]
 fn command_oracle() {
     parameterized(&mut Runner::new(false));
 }
@@ -622,7 +755,9 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     for _ in 0..(8 + rng.take(17)) {
         let a = 1 + rng.take(3);
         let b = 1 + rng.take(3);
-        let step = match rng.take(13) {
+        let step = match rng.take(15) {
+            13 => Scale(a, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0),
+            14 => Scale(0, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0),
             0 => Modify(a, H),
             1 => Modify(a, V),
             2 => Modify(a, Invert),
@@ -666,7 +801,7 @@ fn legal(steps: &[Step]) -> bool {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) if live[a] => live[b] = true,
-            Modify(i, _) | Show(i, _) if live[i] => {}
+            Modify(i, _) | Scale(i, ..) | Show(i, _) if live[i] => {}
             Swap(a, b) if live[a] && live[b] => {}
             Render => {}
             _ => return false,

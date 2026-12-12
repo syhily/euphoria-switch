@@ -236,6 +236,71 @@ impl FrozenSurface {
         self.edit_pixels(|texture| paint.apply(texture, region))
     }
 
+    pub(crate) fn scaled(mut self, size: SizeU32, linear: bool) -> Self {
+        let src = self.canvas();
+        if let Self::Fill(fill) = &mut self {
+            if fill.covered == src {
+                fill.canvas = size;
+                fill.covered = size;
+                fill.display = size;
+                return self;
+            }
+        }
+        if src == size {
+            match &mut self {
+                Self::Fill(fill) => fill.display = size,
+                Self::Asset(asset) => asset.display = size,
+            }
+            return self;
+        }
+        let axis = |n: u32, from: u32, to: u32| {
+            let center = (2 * u64::from(n) + 1) * u64::from(from);
+            let unit = u64::from(to) * 2;
+            let offset = if linear {
+                center.saturating_sub(u64::from(to))
+            } else {
+                center
+            };
+            let left = (offset / unit) as i64;
+            (left, (left + 1).min(i64::from(from) - 1), offset % unit)
+        };
+        let SizeU32 { width, height } = size;
+        let columns: Vec<_> = (0..width).map(|x| axis(x, src.width, width)).collect();
+        let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+        let wx = 2 * u64::from(width);
+        let wy = 2 * u64::from(height);
+        let pixel = |x, y| self.pixel(x, y).unwrap_or_default();
+        for y in 0..height {
+            let (y0, y1, fy) = axis(y, src.height, height);
+            for &(x0, x1, fx) in &columns {
+                let a = pixel(x0, y0);
+                if !linear {
+                    rgba.extend_from_slice(&a);
+                    continue;
+                }
+                let b = pixel(x1, y0);
+                let c = pixel(x0, y1);
+                let d = pixel(x1, y1);
+                for i in 0..4 {
+                    let top = u64::from(a[i]) * (wx - fx) + u64::from(b[i]) * fx;
+                    let bottom = u64::from(c[i]) * (wx - fx) + u64::from(d[i]) * fx;
+                    rgba.push(((top * (wy - fy) + bottom * fy + wx * wy / 2) / (wx * wy)) as u8);
+                }
+            }
+        }
+        let key = match self {
+            Self::Asset(asset) => asset.key,
+            Self::Fill(fill) => fill.source_file.unwrap_or_default(),
+        };
+        Self::Asset(FrozenAsset {
+            key,
+            pixels: Rc::new(Texture { width, height, rgba }),
+            origin: (0, 0),
+            covered: size,
+            display: size,
+        })
+    }
+
     pub(crate) fn transform(self, transform: PixelTransform) -> Self {
         match self {
             Self::Fill(mut fill) if fill.covered == fill.canvas => {

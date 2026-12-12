@@ -5040,6 +5040,8 @@ impl GfxState {
         }
         if !image_only {
             let swap_attrs = |a: &mut Layer, b: &Layer| {
+                a.kind = b.kind.clone();
+                a.display_rect = b.display_rect;
                 a.visible = b.visible;
                 a.alpha = b.alpha;
                 a.blend = b.blend;
@@ -5671,6 +5673,15 @@ impl GfxState {
         (texts.draws.iter().cloned().collect(), signature)
     }
 
+    fn set_scaled_size(&mut self, id: &LayerId, size: SizeU32) {
+        if let Some(node) = self.nodes.get_mut(id) {
+            let layer = Arc::make_mut(&mut node.layer);
+            layer.kind = LayerKind::Image { size: Some(size) };
+            layer.display_rect = None;
+            self.invalidate_order(id);
+        }
+    }
+
     fn update_surface(&mut self, source: &LayerId, marks_alpha: bool, edit: SurfaceEdit) -> bool {
         let Some(layer) = self.layer(source) else {
             return false;
@@ -5684,6 +5695,7 @@ impl GfxState {
             return false;
         }
         let surface = match (previous, solid, &edit) {
+            (_, _, SurfaceEdit::Scale(..)) => self.layer_surface(source),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
@@ -5719,6 +5731,7 @@ impl GfxState {
             }
         }
         let next = match edit {
+            SurfaceEdit::Scale(size, linear) => surface.scaled(size, linear),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
         };
@@ -5981,7 +5994,30 @@ impl GfxState {
         ) && set.as_ref().and_then(EngineValue::as_int).is_some_and(|v| v >= 2))
             || image_action.is_resize();
 
+        let scaled_size = sx
+            .zip(sy)
+            .filter(|_| executable && image_action.is_scale())
+            .map(|(w, h)| SizeU32 {
+                width: w.round() as u32,
+                height: h.round() as u32,
+            });
         if executable && target.as_ref() == Some(source) && !region_from_fixed {
+            if let Some(size) = scaled_size {
+                if matches!(image_action, ImageAction::SizeNearest | ImageAction::SizeBilinear)
+                    && [x, y, x2, y2].iter().all(Option::is_none)
+                    && (1..=8192).contains(&size.width)
+                    && (1..=8192).contains(&size.height)
+                    && size.width * size.height <= 128 * 1024 * 1024 / 4
+                    && self.update_surface(
+                        source,
+                        false,
+                        SurfaceEdit::Scale(size, image_action.is_bilinear_scale()),
+                    )
+                {
+                    self.set_scaled_size(source, size);
+                    return;
+                }
+            }
             if let Some(paint) = set
                 .as_ref()
                 .and_then(EngineValue::as_int)
@@ -6076,25 +6112,8 @@ impl GfxState {
             }
         }
 
-        if executable && image_action.is_scale() {
-            if let (Some(w), Some(h)) = (sx, sy) {
-                if w > 0.0 && h > 0.0 {
-                    if let Some(t) = target.as_ref() {
-                        if let Some(node) = self.nodes.get_mut(t) {
-                            let layer = Arc::make_mut(&mut node.layer);
-                            layer.kind = LayerKind::Image {
-                                size: Some(SizeU32 {
-                                    width: w.round() as u32,
-                                    height: h.round() as u32,
-                                }),
-                            };
-
-                            layer.display_rect = None;
-                            self.invalidate_order(t);
-                        }
-                    }
-                }
-            }
+        if let (Some(t), Some(size)) = (target.as_ref(), scaled_size) {
+            self.set_scaled_size(t, size);
         }
         if !executable {
             let reason = match status {
@@ -7861,6 +7880,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit {
+    Scale(SizeU32, bool),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }
