@@ -677,6 +677,17 @@ mod tests {
     }
 
     #[test]
+    fn glyph_shader_validates_with_storage_texture_barrier() {
+        let source = include_str!("shaders/text_glyph.wgsl");
+        assert!(source.contains("textureBarrier();"));
+        assert!(!source.contains("workgroupBarrier();"));
+        let module = naga::front::wgsl::parse_str(source).expect("valid text glyph WGSL");
+        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+            .validate(&module)
+            .expect("text glyph shader must pass naga validation");
+    }
+
+    #[test]
     fn glyph_key_cache_dedups_by_arc_and_keeps_pixel_identity_count() {
         let first = glyph([0x11; 4]);
         let same_pixels = glyph([0x11; 4]);

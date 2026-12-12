@@ -1011,6 +1011,8 @@ impl DataSource for YpfSource {
                 .at_data(entry.name.clone(), entry.data_offset + offset)
                 .with_detail(format!("payload range read failed ({want} bytes at +{offset:#x}): {e}"))
         })?;
+        #[cfg(test)]
+        self.payload_bytes_read.fetch_add(want, Ordering::Relaxed);
         Ok(raw)
     }
 
@@ -2060,6 +2062,10 @@ mod tests {
         assert_eq!(source.stats().name_hash_matches, 1);
         let key = LookupKey::new(name, Codec::Cp932).unwrap();
         assert_eq!(source.open(&key).unwrap(), payload);
+        assert_eq!(source.file_len(&key), Some(payload.len() as u64));
+        source.payload_bytes_read.store(0, Ordering::Relaxed);
+        assert_eq!(source.open_range(&key, 8, 6).unwrap(), b"legacy");
+        assert_eq!(source.payload_bytes_read.load(Ordering::Relaxed), 6);
         assert_eq!(source.header().data_start, data_start);
 
         fs::remove_dir_all(&dir).ok();

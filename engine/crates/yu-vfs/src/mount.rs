@@ -161,6 +161,9 @@ mod tests {
         assert_eq!(mount.open_path(b"a.txt").unwrap(), b"update");
         assert_eq!(mount.open_path(b"only_base.txt").unwrap(), b"b");
         assert_eq!(mount.open_path(b"only_update.txt").unwrap(), b"u");
+        let key = LookupKey::new(b"a.txt", Codec::Cp932).unwrap();
+        assert_eq!(mount.open_range(&key, 1, 3).unwrap(), b"pda");
+        assert_eq!(mount.file_len(&key), Some(6));
 
         let root = mount.list_path(b"").unwrap();
         let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
