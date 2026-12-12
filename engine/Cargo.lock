@@ -2037,6 +2037,7 @@ dependencies = [
  "image",
  "libpng-sys",
  "log",
+ "naga",
  "pollster",
  "raw-window-handle",
  "rustc-hash 2.1.4",
