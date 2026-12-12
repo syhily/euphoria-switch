@@ -104,7 +104,7 @@
 {"codec": "cp932", "key": "word:s402:pc341", "line": 91, "pc": 341, "script_id": 402, "source": "word", "translation": "菜月：“没关系的，你陪着帆刈同学就好。”", "unit": 103}
 {"codec": "cp932", "key": "word:s402:pc343", "line": 92, "pc": 343, "script_id": 402, "source": "word", "translation": "惠辅：“对不起……”", "unit": 104}
 {"codec": "cp932", "key": "word:s402:pc346", "line": 93, "pc": 346, "script_id": 402, "source": "word", "translation": "菜月：“你现在的职责，就是待在帆刈同学身边……明白吗？”", "unit": 105}
-{"codec": "cp932", "key": "word:s402:pc348", "line": 94, "pc": 348, "script_id": 402, "source": "word", "translation": "惠辅：“……好。”", "unit": 106}
+{"codec": "cp932", "key": "word:s402:pc348", "line": 94, "pc": 348, "script_id": 402, "source": "word", "translation": "惠辅：“……明白了。”", "unit": 106}
 {"codec": "cp932", "key": "word:s402:pc354", "line": 95, "pc": 354, "script_id": 402, "source": "word", "translation": "菜月：“对帆刈同学，对其他所有人来说，这都是难熬的时光……不过呢。”", "unit": 107}
 {"codec": "cp932", "key": "word:s402:pc360", "line": 96, "pc": 360, "script_id": 402, "source": "word", "translation": "菜月：“因为天总有一天会亮的。”", "unit": 108}
 {"codec": "cp932", "key": "word:s402:pc362", "line": 97, "pc": 362, "script_id": 402, "source": "word", "translation": "惠辅：“老师……”", "unit": 109}
@@ -160,7 +160,7 @@
 {"codec": "cp932", "key": "word:s402:pc516", "line": 139, "pc": 516, "script_id": 402, "source": "word", "translation": "叶的心意、她的话语，让我很高兴。", "unit": 159}
 {"codec": "cp932", "key": "word:s402:pc518", "line": 140, "pc": 518, "script_id": 402, "source": "word", "translation": "她把我对老师做下的那种过分的事都看在眼里，却依然说老师和我的心意都很珍贵。", "unit": 160}
 {"codec": "cp932", "key": "word:s402:pc520", "line": 141, "pc": 520, "script_id": 402, "source": "word", "translation": "老师是否喜欢我，我无从知晓。", "unit": 161}
-{"codec": "cp932", "key": "word:s402:pc522", "line": 142, "pc": 522, "script_id": 402, "source": "word", "translation": "但是……", "unit": 162}
+{"codec": "cp932", "key": "word:s402:pc522", "line": 142, "pc": 522, "script_id": 402, "source": "word", "translation": "可是……", "unit": 162}
 {"codec": "cp932", "key": "word:s402:pc524", "line": 143, "pc": 524, "script_id": 402, "source": "word", "translation": "不。", "unit": 163}
 {"codec": "cp932", "key": "word:s402:pc526", "line": 144, "pc": 526, "script_id": 402, "source": "word", "translation": "什么老师原谅，什么我原谅自己干下的事，", "unit": 164}
 {"codec": "cp932", "key": "word:s402:pc528", "line": 144, "pc": 528, "script_id": 402, "source": "word", "translation": "这些都不是现在的我能决定的事。", "unit": 165}
@@ -172,13 +172,13 @@
 {"codec": "cp932", "key": "word:s402:pc542", "line": 149, "pc": 542, "script_id": 402, "source": "word", "translation": "……", "unit": 171}
 {"codec": "cp932", "key": "word:s402:pc547", "line": 150, "pc": 547, "script_id": 402, "source": "word", "translation": "惠辅：“——”", "unit": 172}
 {"codec": "cp932", "key": "word:s402:pc549", "line": 151, "pc": 549, "script_id": 402, "source": "word", "translation": "我醒了过来。", "unit": 173}
-{"codec": "cp932", "key": "word:s402:pc551", "line": 152, "pc": 551, "script_id": 402, "source": "word", "translation": "似乎不知不觉间睡着了。", "unit": 174}
+{"codec": "cp932", "key": "word:s402:pc551", "line": 152, "pc": 551, "script_id": 402, "source": "word", "translation": "我好像不知不觉睡着了。", "unit": 174}
 {"codec": "cp932", "key": "word:s402:pc553", "line": 153, "pc": 553, "script_id": 402, "source": "word", "translation": "惠辅：“——”", "unit": 175}
 {"codec": "cp932", "key": "word:s402:pc555", "line": 154, "pc": 555, "script_id": 402, "source": "word", "translation": "身边没有叶。", "unit": 176}
-{"codec": "cp932", "key": "word:s402:pc557", "line": 155, "pc": 557, "script_id": 402, "source": "word", "translation": "我站起身，环视四周。", "unit": 177}
+{"codec": "cp932", "key": "word:s402:pc557", "line": 155, "pc": 557, "script_id": 402, "source": "word", "translation": "我站起身，环顾四周。", "unit": 177}
 {"codec": "cp932", "key": "word:s402:pc559", "line": 156, "pc": 559, "script_id": 402, "source": "word", "translation": "惠辅：“……”", "unit": 178}
 {"codec": "cp932", "key": "word:s402:pc561", "line": 157, "pc": 561, "script_id": 402, "source": "word", "translation": "静得出奇。", "unit": 179}
 {"codec": "cp932", "key": "word:s402:pc563", "line": 158, "pc": 563, "script_id": 402, "source": "word", "translation": "一片死寂——连一点声响都没有。不，房间外传来倒计时的电子音。", "unit": 180}
 {"codec": "cp932", "key": "word:s402:pc565", "line": 159, "pc": 565, "script_id": 402, "source": "word", "translation": "但除此之外……", "unit": 181}
-{"codec": "cp932", "key": "word:s402:pc567", "line": 160, "pc": 567, "script_id": 402, "source": "word", "translation": "别说声响了……", "unit": 182}
+{"codec": "cp932", "key": "word:s402:pc567", "line": 160, "pc": 567, "script_id": 402, "source": "word", "translation": "别说听见什么了……", "unit": 182}
 {"codec": "cp932", "key": "word:s402:pc569", "line": 161, "pc": 569, "script_id": 402, "source": "word", "translation": "好像连半点人的动静都没有……", "unit": 183}

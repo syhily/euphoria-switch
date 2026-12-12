@@ -1,5 +1,5 @@
-{"codec": "cp932", "key": "word:s333:pc3", "line": 1, "pc": 3, "script_id": 333, "source": "word", "translation": "主房间也亮着灯了啊。", "unit": 0}
-{"codec": "cp932", "key": "word:s333:pc5", "line": 2, "pc": 5, "script_id": 333, "source": "word", "translation": "灯一亮，就相当于白天了。", "unit": 1}
+{"codec": "cp932", "key": "word:s333:pc3", "line": 1, "pc": 3, "script_id": 333, "source": "word", "translation": "主房间的灯也亮了啊。", "unit": 0}
+{"codec": "cp932", "key": "word:s333:pc5", "line": 2, "pc": 5, "script_id": 333, "source": "word", "translation": "灯一亮，就算是白天了。", "unit": 1}
 {"codec": "cp932", "key": "word:s333:pc7", "line": 3, "pc": 7, "script_id": 333, "source": "word", "translation": "VIP 室的门打开，合欢和莳羽两人走了出来。只有合欢朝我走近。", "unit": 2}
 {"codec": "cp932", "key": "word:s333:pc9", "line": 4, "pc": 9, "script_id": 333, "source": "word", "translation": "一如既往从容自若的合欢站在我面前。", "unit": 3}
 {"codec": "cp932", "key": "word:s333:pc18", "line": 5, "pc": 18, "script_id": 333, "source": "word", "translation": "合欢：“早上好。”", "unit": 4}
@@ -37,7 +37,7 @@
 {"codec": "cp932", "key": "word:s333:pc120", "line": 35, "pc": 120, "script_id": 333, "source": "word", "translation": "一旦上了这家伙的贼船就完了。", "unit": 36}
 {"codec": "cp932", "key": "word:s333:pc122", "line": 36, "pc": 122, "script_id": 333, "source": "word", "translation": "惠辅：“莳羽她是怎么说的。”", "unit": 37}
 {"codec": "cp932", "key": "word:s333:pc128", "line": 37, "pc": 128, "script_id": 333, "source": "word", "translation": "合欢：“那孩子的话，正在等着你的告白哦。”", "unit": 38}
-{"codec": "cp932", "key": "word:s333:pc130", "line": 38, "pc": 130, "script_id": 333, "source": "word", "translation": "惠辅：“……我知道了。”", "unit": 39}
+{"codec": "cp932", "key": "word:s333:pc130", "line": 38, "pc": 130, "script_id": 333, "source": "word", "translation": "惠辅：“……知道了。”", "unit": 39}
 {"codec": "cp932", "key": "word:s333:pc136", "line": 39, "pc": 136, "script_id": 333, "source": "word", "translation": "我朝忐忑不安地等在远处的莳羽走去。", "unit": 40}
 {"codec": "cp932", "key": "word:s333:pc138", "line": 40, "pc": 138, "script_id": 333, "source": "word", "translation": "惠辅：“莳羽。”", "unit": 41}
 {"codec": "cp932", "key": "word:s333:pc146", "line": 41, "pc": 146, "script_id": 333, "source": "word", "translation": "听到我的呼唤，莳羽怯怯地抬起眼来。", "unit": 42}
@@ -151,6 +151,6 @@
 {"codec": "cp932", "key": "word:s333:pc490", "line": 136, "pc": 490, "script_id": 333, "source": "word", "translation": "……", "unit": 150}
 {"codec": "cp932", "key": "word:s333:pc492", "line": 137, "pc": 492, "script_id": 333, "source": "word", "translation": "……", "unit": 151}
 {"codec": "cp932", "key": "word:s333:pc494", "line": 138, "pc": 494, "script_id": 333, "source": "word", "translation": "……", "unit": 152}
-{"codec": "cp932", "key": "word:s333:pc500", "line": 139, "pc": 500, "script_id": 333, "source": "word", "translation": "监视器上红色的数字不断减少。", "unit": 153}
-{"codec": "cp932", "key": "word:s333:pc502", "line": 140, "pc": 502, "script_id": 333, "source": "word", "translation": "身体逐渐被一种独特的紧张感支配。", "unit": 154}
-{"codec": "cp932", "key": "word:s333:pc504", "line": 141, "pc": 504, "script_id": 333, "source": "word", "translation": "那场游戏，又要开始了。", "unit": 155}
+{"codec": "cp932", "key": "word:s333:pc500", "line": 139, "pc": 500, "script_id": 333, "source": "word", "translation": "监视器上的红色数字不断往下跳。", "unit": 153}
+{"codec": "cp932", "key": "word:s333:pc502", "line": 140, "pc": 502, "script_id": 333, "source": "word", "translation": "那股特有的紧张感又来了，我的身体渐渐绷紧。", "unit": 154}
+{"codec": "cp932", "key": "word:s333:pc504", "line": 141, "pc": 504, "script_id": 333, "source": "word", "translation": "那场游戏又要开始了。", "unit": 155}

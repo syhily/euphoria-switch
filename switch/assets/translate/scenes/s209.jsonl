@@ -11,7 +11,7 @@
 {"codec": "cp932", "key": "word:s209:pc26", "line": 11, "pc": 26, "script_id": 209, "source": "word", "translation": "我什么也没说，视线也不相接，与合欢擦身而过。", "unit": 10}
 {"codec": "cp932", "key": "word:s209:pc28", "line": 12, "pc": 28, "script_id": 209, "source": "word", "translation": "我默不作声，独自走向了解锁的单间。", "unit": 11}
 {"codec": "cp932", "key": "word:s209:pc30", "line": 13, "pc": 30, "script_id": 209, "source": "word", "translation": "朝合欢的方向，我一次也没有回头。", "unit": 12}
-{"codec": "cp932", "key": "word:s209:pc37", "line": 14, "pc": 37, "script_id": 209, "source": "word", "translation": "熟悉的“声音”响了起来。", "unit": 13}
+{"codec": "cp932", "key": "word:s209:pc37", "line": 14, "pc": 37, "script_id": 209, "source": "word", "translation": "熟悉的“声音”又响了起来。", "unit": 13}
 {"codec": "cp932", "key": "word:s209:pc40", "line": 15, "pc": 40, "script_id": 209, "source": "word", "translation": "合欢：“呐……”", "unit": 14}
 {"codec": "cp932", "key": "word:s209:pc42", "line": 16, "pc": 42, "script_id": 209, "source": "word", "translation": "我完全无视了合欢的搭话。", "unit": 15}
 {"codec": "cp932", "key": "word:s209:pc44", "line": 17, "pc": 44, "script_id": 209, "source": "word", "translation": "“声音”照旧倾泻着一模一样的话语。", "unit": 16}
@@ -26,8 +26,8 @@
 {"codec": "cp932", "key": "word:s209:pc62", "line": 24, "pc": 62, "script_id": 209, "source": "word", "translation": "已经够了吧。我什么都知道。全都清楚。废话已经听腻了。快让我干了这个女人。", "unit": 25}
 {"codec": "cp932", "key": "word:s209:pc64", "line": 25, "pc": 64, "script_id": 209, "source": "word", "translation": "我会不带一丝怜悯，把她干个彻底。", "unit": 26}
 {"codec": "cp932", "key": "word:s209:pc68", "line": 26, "pc": 68, "script_id": 209, "source": "word", "translation": "视野暗了下来。", "unit": 27}
-{"codec": "cp932", "key": "word:s209:pc70", "line": 27, "pc": 70, "script_id": 209, "source": "word", "translation": "在那仅于箱子出现的短暂瞬间降临的黑暗中，", "unit": 28}
-{"codec": "cp932", "key": "word:s209:pc72", "line": 27, "pc": 72, "script_id": 209, "source": "word", "translation": "等待着早已心知肚明的下一步。", "unit": 29}
+{"codec": "cp932", "key": "word:s209:pc70", "line": 27, "pc": 70, "script_id": 209, "source": "word", "translation": "每次箱子出现，四周都会黑上那么一小会儿。", "unit": 28}
+{"codec": "cp932", "key": "word:s209:pc72", "line": 27, "pc": 72, "script_id": 209, "source": "word", "translation": "我等着下一步。会发生什么，我早就知道了。", "unit": 29}
 {"codec": "cp932", "key": "word:s209:pc75", "line": 28, "pc": 75, "script_id": 209, "source": "word", "translation": "看，来了。", "unit": 30}
 {"codec": "cp932", "key": "word:s209:pc78", "line": 29, "pc": 78, "script_id": 209, "source": "word", "translation": "是箱子。白箱子。里面装着只为干合欢而准备的钥匙。", "unit": 31}
 {"codec": "cp932", "key": "word:s209:pc85", "line": 30, "pc": 85, "script_id": 209, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 32}

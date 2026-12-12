@@ -1,5 +1,5 @@
-{"codec": "cp932", "key": "word:s203:pc3", "line": 1, "pc": 3, "script_id": 203, "source": "word", "translation": "主房间的灯也已经亮了啊。", "unit": 0}
-{"codec": "cp932", "key": "word:s203:pc5", "line": 2, "pc": 5, "script_id": 203, "source": "word", "translation": "灯一亮，就等于白天了。", "unit": 1}
+{"codec": "cp932", "key": "word:s203:pc3", "line": 1, "pc": 3, "script_id": 203, "source": "word", "translation": "主房间的灯也亮了啊。", "unit": 0}
+{"codec": "cp932", "key": "word:s203:pc5", "line": 2, "pc": 5, "script_id": 203, "source": "word", "translation": "灯一亮，就算是白天了。", "unit": 1}
 {"codec": "cp932", "key": "word:s203:pc7", "line": 3, "pc": 7, "script_id": 203, "source": "word", "translation": "主房间里没有人影。还没人起床吗？", "unit": 2}
 {"codec": "cp932", "key": "word:s203:pc10", "line": 4, "pc": 10, "script_id": 203, "source": "word", "translation": "惠辅：“……”", "unit": 3}
 {"codec": "cp932", "key": "word:s203:pc12", "line": 5, "pc": 12, "script_id": 203, "source": "word", "translation": "……不，不对。有人在这里。", "unit": 4}

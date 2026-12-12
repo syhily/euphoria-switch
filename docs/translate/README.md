@@ -15,6 +15,7 @@
 | 文件 | 角色 |
 | --- | --- |
 | `examples.md` | 角色正例/反例库，冷读与声线校准用 |
+| [duplicate-review.md](duplicate-review.md) | 全库同文多译中按语境保留的译法、坐标与依据 |
 | `scenes.md` | 剧情阶段、关键场景、H 场景地图 |
 | `scene-index.tsv` | 453 个 script_id 的完整索引（行号、H 行数、主要说话人） |
 

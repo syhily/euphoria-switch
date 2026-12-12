@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s253:pc3", "line": 1, "pc": 3, "script_id": 253, "source": "word", "translation": "熟悉的“声音”响起。", "unit": 0}
+{"codec": "cp932", "key": "word:s253:pc3", "line": 1, "pc": 3, "script_id": 253, "source": "word", "translation": "熟悉的“声音”又响了起来。", "unit": 0}
 {"codec": "cp932", "key": "word:s253:pc5", "line": 2, "pc": 5, "script_id": 253, "source": "word", "translation": "惠辅：“……以后，别再说那种话了。”", "unit": 1}
 {"codec": "cp932", "key": "word:s253:pc7", "line": 3, "pc": 7, "script_id": 253, "source": "word", "translation": "我望着前方，对叶说道。", "unit": 2}
 {"codec": "cp932", "key": "word:s253:pc16", "line": 4, "pc": 16, "script_id": 253, "source": "word", "translation": "叶：“哪种话？”", "unit": 3}
@@ -9,8 +9,8 @@
 {"codec": "cp932", "key": "word:s253:pc30", "line": 8, "pc": 30, "script_id": 253, "source": "word", "translation": "叶轻描淡写地说。", "unit": 8}
 {"codec": "cp932", "key": "word:s253:pc32", "line": 9, "pc": 32, "script_id": 253, "source": "word", "translation": "惠辅：“叶——”", "unit": 9}
 {"codec": "cp932", "key": "word:s253:pc38", "line": 10, "pc": 38, "script_id": 253, "source": "word", "translation": "视野暗了下来。", "unit": 10}
-{"codec": "cp932", "key": "word:s253:pc40", "line": 11, "pc": 40, "script_id": 253, "source": "word", "translation": "在那仅于箱子出现的短暂瞬间降临的黑暗中，", "unit": 11}
-{"codec": "cp932", "key": "word:s253:pc42", "line": 11, "pc": 42, "script_id": 253, "source": "word", "translation": "等待着视野再度亮起。", "unit": 12}
+{"codec": "cp932", "key": "word:s253:pc40", "line": 11, "pc": 40, "script_id": 253, "source": "word", "translation": "每次箱子出现，四周都会黑上那么一小会儿。", "unit": 11}
+{"codec": "cp932", "key": "word:s253:pc42", "line": 11, "pc": 42, "script_id": 253, "source": "word", "translation": "我等着眼前重新亮起来。", "unit": 12}
 {"codec": "cp932", "key": "word:s253:pc45", "line": 12, "pc": 45, "script_id": 253, "source": "word", "translation": "箱子忽然出现了。", "unit": 13}
 {"codec": "cp932", "key": "word:s253:pc47", "line": 13, "pc": 47, "script_id": 253, "source": "word", "translation": "原理无从知晓。我们就这样在不明所以之中，被驯化得习惯了箱子的出现。", "unit": 14}
 {"codec": "cp932", "key": "word:s253:pc55", "line": 14, "pc": 55, "script_id": 253, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 15}

@@ -99,7 +99,7 @@
 {"codec": "cp932", "key": "word:s493:pc280", "line": 99, "pc": 280, "script_id": 493, "source": "word", "translation": "可万一被人袭击的话……", "unit": 98}
 {"codec": "cp932", "key": "word:s493:pc282", "line": 100, "pc": 282, "script_id": 493, "source": "word", "translation": "要是逃跑的事被凛音察觉，合欢的存在也许就会成为拖累。", "unit": 99}
 {"codec": "cp932", "key": "word:s493:pc284", "line": 101, "pc": 284, "script_id": 493, "source": "word", "translation": "真到那种时候，就算丢下合欢也必须逃走。", "unit": 100}
-{"codec": "cp932", "key": "word:s493:pc286", "line": 102, "pc": 286, "script_id": 493, "source": "word", "translation": "惠辅：“我知道了。”", "unit": 101}
+{"codec": "cp932", "key": "word:s493:pc286", "line": 102, "pc": 286, "script_id": 493, "source": "word", "translation": "惠辅：“知道了。”", "unit": 101}
 {"codec": "cp932", "key": "word:s493:pc295", "line": 103, "pc": 295, "script_id": 493, "source": "word", "translation": "我把合欢背到了背上。", "unit": 102}
 {"codec": "cp932", "key": "word:s493:pc297", "line": 104, "pc": 297, "script_id": 493, "source": "word", "translation": "虽然有点沉，但我自然不会说出口。", "unit": 103}
 {"codec": "cp932", "key": "word:s493:pc299", "line": 105, "pc": 299, "script_id": 493, "source": "word", "translation": "更麻烦的问题是，什么时候会被凛音发现。", "unit": 104}
@@ -131,7 +131,7 @@
 {"codec": "cp932", "key": "word:s493:pc375", "line": 131, "pc": 375, "script_id": 493, "source": "word", "translation": "背起合欢的时候，我本来想过一旦被追上就丢下她。", "unit": 130}
 {"codec": "cp932", "key": "word:s493:pc377", "line": 132, "pc": 377, "script_id": 493, "source": "word", "translation": "可是——", "unit": 131}
 {"codec": "cp932", "key": "word:s493:pc388", "line": 133, "pc": 388, "script_id": 493, "source": "word", "translation": "男生 A：“站住！”", "unit": 132}
-{"codec": "cp932", "key": "word:s493:pc390", "line": 134, "pc": 390, "script_id": 493, "source": "word", "translation": "惠辅：“哇？！”", "unit": 133}
+{"codec": "cp932", "key": "word:s493:pc390", "line": 134, "pc": 390, "script_id": 493, "source": "word", "translation": "惠辅：“呜哇？！”", "unit": 133}
 {"codec": "cp932", "key": "word:s493:pc392", "line": 135, "pc": 392, "script_id": 493, "source": "word", "translation": "一个男人扑了上来，我连着合欢一起被按倒在地。", "unit": 134}
 {"codec": "cp932", "key": "word:s493:pc395", "line": 136, "pc": 395, "script_id": 493, "source": "word", "translation": "叶：“小惠？！”", "unit": 135}
 {"codec": "cp932", "key": "word:s493:pc405", "line": 137, "pc": 405, "script_id": 493, "source": "word", "translation": "男生 B：“抓到了！”", "unit": 136}

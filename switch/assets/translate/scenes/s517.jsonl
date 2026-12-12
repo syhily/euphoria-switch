@@ -6,29 +6,29 @@
 {"codec": "cp932", "key": "word:s517:pc14", "line": 5, "pc": 14, "script_id": 517, "source": "word", "translation": "大家都在体育馆里？！叶也在？", "unit": 5}
 {"codec": "cp932", "key": "word:s517:pc16", "line": 6, "pc": 16, "script_id": 517, "source": "word", "translation": "我蹬地朝体育馆跑去。", "unit": 6}
 {"codec": "cp932", "key": "word:s517:pc20", "line": 7, "pc": 20, "script_id": 517, "source": "word", "translation": "体育馆的正门开着。我冲进体育馆。", "unit": 7}
-{"codec": "cp932", "key": "word:s517:pc22", "line": 8, "pc": 22, "script_id": 517, "source": "word", "translation": "恐慌、混乱与怒号支配着体育馆。争斗的中心是两个集团。一群像是合欢跟班的学生，以及……另一方是……什么？那帮……穿兜帽的家伙是什么人？", "unit": 8}
+{"codec": "cp932", "key": "word:s517:pc22", "line": 8, "pc": 22, "script_id": 517, "source": "word", "translation": "体育馆里乱成一团，到处是惊慌的喊叫和怒吼。两拨人正在混战。一边像是合欢手下的学生，另一边……那是……怎么回事？那帮戴着兜帽的家伙是谁？", "unit": 8}
 {"codec": "cp932", "key": "word:s517:pc35", "line": 9, "pc": 35, "script_id": 517, "source": "word", "translation": "跟班 A：“这帮家伙是怎么回事……！！！”", "unit": 9}
-{"codec": "cp932", "key": "word:s517:pc37", "line": 10, "pc": 37, "script_id": 517, "source": "word", "translation": "看来跟班们也不知道兜帽集团的真面目，正朝逼近的兜帽集团胡乱挥舞武器。", "unit": 10}
+{"codec": "cp932", "key": "word:s517:pc37", "line": 10, "pc": 37, "script_id": 517, "source": "word", "translation": "看来跟班们也不知道那群戴兜帽的是什么人。眼看对方逼近，他们只顾胡乱挥舞手里的武器。", "unit": 10}
 {"codec": "cp932", "key": "word:s517:pc47", "line": 11, "pc": 47, "script_id": 517, "source": "word", "translation": "穿兜帽的学生 A：“哦哦哦哦……哦哦哦哦哦哦……！！！”", "unit": 11}
-{"codec": "cp932", "key": "word:s517:pc49", "line": 12, "pc": 49, "script_id": 517, "source": "word", "translation": "兜帽集团谁都没有武器。可是……明显被压制的，反倒是跟班一方。", "unit": 12}
+{"codec": "cp932", "key": "word:s517:pc49", "line": 12, "pc": 49, "script_id": 517, "source": "word", "translation": "戴兜帽的那群人个个赤手空拳。可是……明显落了下风的反倒是跟班们。", "unit": 12}
 {"codec": "cp932", "key": "word:s517:pc62", "line": 13, "pc": 62, "script_id": 517, "source": "word", "translation": "跟班 C：“你这混蛋！去死！去死！！”", "unit": 13}
 {"codec": "cp932", "key": "word:s517:pc75", "line": 14, "pc": 75, "script_id": 517, "source": "word", "translation": "穿兜帽的学生 B：“……咕哈！！”", "unit": 14}
 {"codec": "cp932", "key": "word:s517:pc77", "line": 15, "pc": 77, "script_id": 517, "source": "word", "translation": "被竹刀打中肩膀的兜帽学生当场直挺挺地倒下。被打得那么狠，骨头该不会断了吧……？！", "unit": 15}
 {"codec": "cp932", "key": "word:s517:pc84", "line": 16, "pc": 84, "script_id": 517, "source": "word", "translation": "穿兜帽的学生 B：“呜、呜呜……呜呜呜呜……！！”", "unit": 16}
-{"codec": "cp932", "key": "word:s517:pc93", "line": 17, "pc": 93, "script_id": 517, "source": "word", "translation": "面对慢吞吞站起来的兜帽学生，跟班", "unit": 17}
-{"codec": "cp932", "key": "word:s517:pc95", "line": 17, "pc": 95, "script_id": 517, "source": "word", "translation": "沉不住气，烦躁地吼骂起来。", "unit": 18}
+{"codec": "cp932", "key": "word:s517:pc93", "line": 17, "pc": 93, "script_id": 517, "source": "word", "translation": "眼看那个戴兜帽的学生慢吞吞地站起来，跟班", "unit": 17}
+{"codec": "cp932", "key": "word:s517:pc95", "line": 17, "pc": 95, "script_id": 517, "source": "word", "translation": "急了，冲着他大吼大叫。", "unit": 18}
 {"codec": "cp932", "key": "word:s517:pc113", "line": 18, "pc": 113, "script_id": 517, "source": "word", "translation": "跟班 C：“打了又打……打了又打……还像丧尸一样……一次次站起来……可恶！！！没完没了了！”", "unit": 19}
-{"codec": "cp932", "key": "word:s517:pc126", "line": 19, "pc": 126, "script_id": 517, "source": "word", "translation": "跟班们正一步步后退……是机会……！我扑向一个注意力完全被兜帽集团吸引住的跟班，打掉武器，把他按倒在地。", "unit": 20}
+{"codec": "cp932", "key": "word:s517:pc126", "line": 19, "pc": 126, "script_id": 517, "source": "word", "translation": "跟班们一步步往后退……好机会……！他们只顾盯着那群戴兜帽的。我一把揪住其中一个，打掉他手里的武器，把他按倒在地。", "unit": 20}
 {"codec": "cp932", "key": "word:s517:pc132", "line": 20, "pc": 132, "script_id": 517, "source": "word", "translation": "跟班 B：“咿呀……！”", "unit": 21}
 {"codec": "cp932", "key": "word:s517:pc134", "line": 21, "pc": 134, "script_id": 517, "source": "word", "translation": "没想到课上学过的格斗术在这种地方派上了用场。该说幸亏当时认真学了吗？", "unit": 22}
 {"codec": "cp932", "key": "word:s517:pc136", "line": 22, "pc": 136, "script_id": 517, "source": "word", "translation": "不知道这场混乱会持续多久。没闲工夫慢慢来。我抓住他的后颈，猛地勒紧他的脖子。", "unit": 23}
-{"codec": "cp932", "key": "word:s517:pc138", "line": 23, "pc": 138, "script_id": 517, "source": "word", "translation": "跟班 B：“咕、嘎吱……咕、好、好难受……！”", "unit": 24}
+{"codec": "cp932", "key": "word:s517:pc138", "line": 23, "pc": 138, "script_id": 517, "source": "word", "translation": "跟班 B：“咕、咿咿……好、好难受……！”", "unit": 24}
 {"codec": "cp932", "key": "word:s517:pc140", "line": 24, "pc": 140, "script_id": 517, "source": "word", "translation": "惠辅：“……叶在哪里。最近抓来的那个扎丝带的波波头女孩，你们有吧？她在哪！”", "unit": 25}
-{"codec": "cp932", "key": "word:s517:pc142", "line": 25, "pc": 142, "script_id": 517, "source": "word", "translation": "跟班 B：“咿、呜咿……那、和合欢大人……在一起……”", "unit": 26}
+{"codec": "cp932", "key": "word:s517:pc142", "line": 25, "pc": 142, "script_id": 517, "source": "word", "translation": "跟班 B：“咿、咿呃……和、和合欢大人……在一起……”", "unit": 26}
 {"codec": "cp932", "key": "word:s517:pc144", "line": 26, "pc": 144, "script_id": 517, "source": "word", "translation": "听到这句话的瞬间，我松开了跟班。", "unit": 27}
 {"codec": "cp932", "key": "word:s517:pc146", "line": 26, "pc": 146, "script_id": 517, "source": "word", "translation": "跟班咳个不停，蹲坐在原地，转眼就被黑布集团的人拿下了。", "unit": 28}
-{"codec": "cp932", "key": "word:s517:pc148", "line": 27, "pc": 148, "script_id": 517, "source": "word", "translation": "跟班 B：“住、住手……住手……我已经不想和你们打了……没……嘎、嘎啊啊啊……！！！”", "unit": 29}
-{"codec": "cp932", "key": "word:s517:pc150", "line": 28, "pc": 150, "script_id": 517, "source": "word", "translation": "我对喊叫的跟班看都不看，像拨开前方的集团一样向前推进。", "unit": 30}
+{"codec": "cp932", "key": "word:s517:pc148", "line": 27, "pc": 148, "script_id": 517, "source": "word", "translation": "跟班 B：“住、住手……快住手……我已经不想跟你们打了……不……嘎、嘎啊啊啊啊……！！！”", "unit": 29}
+{"codec": "cp932", "key": "word:s517:pc150", "line": 28, "pc": 150, "script_id": 517, "source": "word", "translation": "我没理会那跟班的叫喊，拨开面前的人群往里挤。", "unit": 30}
 {"codec": "cp932", "key": "word:s517:pc152", "line": 29, "pc": 152, "script_id": 517, "source": "word", "translation": "我的目的只有一个——叶！", "unit": 31}
 {"codec": "cp932", "key": "word:s517:pc154", "line": 30, "pc": 154, "script_id": 517, "source": "word", "translation": "惠辅：“叶！叶！你在哪里！叶！在的话就回答我！！”", "unit": 32}
 {"codec": "cp932", "key": "word:s517:pc156", "line": 31, "pc": 156, "script_id": 517, "source": "word", "translation": "在混乱与狂乱的漩涡正中，我嘶喊着叶的名字。拜托……叶……听见了就喊我一声！！！", "unit": 33}
@@ -38,10 +38,10 @@
 {"codec": "cp932", "key": "word:s517:pc167", "line": 35, "pc": 167, "script_id": 517, "source": "word", "translation": "我朝声音传来的方向跑去。找到了！是叶！！", "unit": 37}
 {"codec": "cp932", "key": "word:s517:pc169", "line": 35, "pc": 169, "script_id": 517, "source": "word", "translation": "循声望去，我顿时愕然。", "unit": 38}
 {"codec": "cp932", "key": "word:s517:pc171", "line": 36, "pc": 171, "script_id": 517, "source": "word", "translation": "体育馆里摆着一个巨大的牢笼。", "unit": 39}
-{"codec": "cp932", "key": "word:s517:pc173", "line": 37, "pc": 173, "script_id": 517, "source": "word", "translation": "简直像是关马戏团猛兽的笼子。", "unit": 40}
-{"codec": "cp932", "key": "word:s517:pc175", "line": 38, "pc": 175, "script_id": 517, "source": "word", "translation": "铁栅栏另一侧有人影。", "unit": 41}
+{"codec": "cp932", "key": "word:s517:pc173", "line": 37, "pc": 173, "script_id": 517, "source": "word", "translation": "简直像马戏团里关猛兽的牢笼。", "unit": 40}
+{"codec": "cp932", "key": "word:s517:pc175", "line": 38, "pc": 175, "script_id": 517, "source": "word", "translation": "铁栅栏那头有人影。", "unit": 41}
 {"codec": "cp932", "key": "word:s517:pc177", "line": 38, "pc": 177, "script_id": 517, "source": "word", "translation": "……不止一个人。有好几个。", "unit": 42}
-{"codec": "cp932", "key": "word:s517:pc179", "line": 39, "pc": 179, "script_id": 517, "source": "word", "translation": "我和一个手搭在牢笼支柱上的人影对上了视线。", "unit": 43}
+{"codec": "cp932", "key": "word:s517:pc179", "line": 39, "pc": 179, "script_id": 517, "source": "word", "translation": "有个人把手搭在牢笼的柱子上。我和他对上了眼。", "unit": 43}
 {"codec": "cp932", "key": "word:s517:pc182", "line": 40, "pc": 182, "script_id": 517, "source": "word", "translation": "叶：“小惠……”", "unit": 44}
 {"codec": "cp932", "key": "word:s517:pc184", "line": 41, "pc": 184, "script_id": 517, "source": "word", "translation": "是叶。", "unit": 45}
 {"codec": "cp932", "key": "word:s517:pc186", "line": 42, "pc": 186, "script_id": 517, "source": "word", "translation": "我扒住牢笼，大喊叶的名字。", "unit": 46}
@@ -69,59 +69,59 @@
 {"codec": "cp932", "key": "word:s517:pc245", "line": 62, "pc": 245, "script_id": 517, "source": "word", "translation": "唰！", "unit": 68}
 {"codec": "cp932", "key": "word:s517:pc254", "line": 63, "pc": 254, "script_id": 517, "source": "word", "translation": "惠辅：“咕呜？！！”", "unit": 69}
 {"codec": "cp932", "key": "word:s517:pc257", "line": 64, "pc": 257, "script_id": 517, "source": "word", "translation": "叶：“啊呜！！！”", "unit": 70}
-{"codec": "cp932", "key": "word:s517:pc266", "line": 65, "pc": 266, "script_id": 517, "source": "word", "translation": "那是一瞬间的事。", "unit": 71}
+{"codec": "cp932", "key": "word:s517:pc266", "line": 65, "pc": 266, "script_id": 517, "source": "word", "translation": "一切都发生在一瞬间。", "unit": 71}
 {"codec": "cp932", "key": "word:s517:pc268", "line": 66, "pc": 268, "script_id": 517, "source": "word", "translation": "回过神来，已经摔倒在地面上了。", "unit": 72}
 {"codec": "cp932", "key": "word:s517:pc279", "line": 67, "pc": 279, "script_id": 517, "source": "word", "translation": "惠辅：“呜、咕……”", "unit": 73}
 {"codec": "cp932", "key": "word:s517:pc281", "line": 68, "pc": 281, "script_id": 517, "source": "word", "translation": "完全不明白发生了什么……", "unit": 74}
-{"codec": "cp932", "key": "word:s517:pc283", "line": 69, "pc": 283, "script_id": 517, "source": "word", "translation": "刚想动一动，身体侧面就窜过一阵剧痛。", "unit": 75}
+{"codec": "cp932", "key": "word:s517:pc283", "line": 69, "pc": 283, "script_id": 517, "source": "word", "translation": "我刚想动，身侧就一阵剧痛。", "unit": 75}
 {"codec": "cp932", "key": "word:s517:pc285", "line": 69, "pc": 285, "script_id": 517, "source": "word", "translation": "这是……被踢了吗……？", "unit": 76}
-{"codec": "cp932", "key": "word:s517:pc287", "line": 70, "pc": 287, "script_id": 517, "source": "word", "translation": "只要稍微动一动身体，剧痛就窜上来。", "unit": 77}
-{"codec": "cp932", "key": "word:s517:pc289", "line": 70, "pc": 289, "script_id": 517, "source": "word", "translation": "呼吸停住。眼前火花四溅。", "unit": 78}
-{"codec": "cp932", "key": "word:s517:pc291", "line": 71, "pc": 291, "script_id": 517, "source": "word", "translation": "这是搞什么……根本动不了啊……？！", "unit": 79}
+{"codec": "cp932", "key": "word:s517:pc287", "line": 70, "pc": 287, "script_id": 517, "source": "word", "translation": "身子稍微一动，剧痛就窜了上来。", "unit": 77}
+{"codec": "cp932", "key": "word:s517:pc289", "line": 70, "pc": 289, "script_id": 517, "source": "word", "translation": "我喘不过气，眼前火花四溅。", "unit": 78}
+{"codec": "cp932", "key": "word:s517:pc291", "line": 71, "pc": 291, "script_id": 517, "source": "word", "translation": "搞什么……我根本动不了啊……？！", "unit": 79}
 {"codec": "cp932", "key": "word:s517:pc293", "line": 72, "pc": 293, "script_id": 517, "source": "word", "translation": "对手……敌人的身影都看不见……", "unit": 80}
-{"codec": "cp932", "key": "word:s517:pc295", "line": 73, "pc": 295, "script_id": 517, "source": "word", "translation": "惠辅：“咕呜哦、可……恶……”", "unit": 81}
-{"codec": "cp932", "key": "word:s517:pc297", "line": 74, "pc": 297, "script_id": 517, "source": "word", "translation": "这种疼，不像是单纯骨折能解释的……到底是什么……", "unit": 82}
-{"codec": "cp932", "key": "word:s517:pc299", "line": 74, "pc": 299, "script_id": 517, "source": "word", "translation": "光是呼吸，就有强烈的剧痛如电流般窜遍全身。", "unit": 83}
+{"codec": "cp932", "key": "word:s517:pc295", "line": 73, "pc": 295, "script_id": 517, "source": "word", "translation": "惠辅：“咕呜、可……恶……”", "unit": 81}
+{"codec": "cp932", "key": "word:s517:pc297", "line": 74, "pc": 297, "script_id": 517, "source": "word", "translation": "怎么会这么疼……光是骨折，不至于这样啊……", "unit": 82}
+{"codec": "cp932", "key": "word:s517:pc299", "line": 74, "pc": 299, "script_id": 517, "source": "word", "translation": "只要一喘气，剧痛就像电流一样窜遍全身。", "unit": 83}
 {"codec": "cp932", "key": "word:s517:pc302", "line": 75, "pc": 302, "script_id": 517, "source": "word", "translation": "叶：“呜咿……呜呜……呃……呜……！！”", "unit": 84}
 {"codec": "cp932", "key": "word:s517:pc304", "line": 76, "pc": 304, "script_id": 517, "source": "word", "translation": "听得见叶苦闷的声音。叶也被同样放倒了……被看不见的敌人……畜生！！", "unit": 85}
-{"codec": "cp932", "key": "word:s517:pc312", "line": 77, "pc": 312, "script_id": 517, "source": "word", "translation": "有人站到了趴在地上挣扎的我面前。", "unit": 86}
-{"codec": "cp932", "key": "word:s517:pc314", "line": 77, "pc": 314, "script_id": 517, "source": "word", "translation": "一双从未见过的鞋进入视野。", "unit": 87}
-{"codec": "cp932", "key": "word:s517:pc316", "line": 78, "pc": 316, "script_id": 517, "source": "word", "translation": "……这是怎么回事。不是学生。是谁？", "unit": 88}
+{"codec": "cp932", "key": "word:s517:pc312", "line": 77, "pc": 312, "script_id": 517, "source": "word", "translation": "我趴在地上挣扎，有人站到了我面前。", "unit": 86}
+{"codec": "cp932", "key": "word:s517:pc314", "line": 77, "pc": 314, "script_id": 517, "source": "word", "translation": "我眼前多了一双没见过的鞋。", "unit": 87}
+{"codec": "cp932", "key": "word:s517:pc316", "line": 78, "pc": 316, "script_id": 517, "source": "word", "translation": "……怎么回事？不是学生。那是谁？", "unit": 88}
 {"codec": "cp932", "key": "word:s517:pc318", "line": 79, "pc": 318, "script_id": 517, "source": "word", "translation": "没见过这种鞋……啊啊，可恶……要是能抬起脸，就能看清这家伙的真面目了……", "unit": 89}
-{"codec": "cp932", "key": "word:s517:pc320", "line": 80, "pc": 320, "script_id": 517, "source": "word", "translation": "不用想也知道……穿着这双鞋的家伙……", "unit": 90}
+{"codec": "cp932", "key": "word:s517:pc320", "line": 80, "pc": 320, "script_id": 517, "source": "word", "translation": "不用想也知道……穿这双鞋的家伙……", "unit": 90}
 {"codec": "cp932", "key": "word:s517:pc322", "line": 81, "pc": 322, "script_id": 517, "source": "word", "translation": "就是一瞬间放倒我们的那个人……", "unit": 91}
-{"codec": "cp932", "key": "word:s517:pc328", "line": 82, "pc": 328, "script_id": 517, "source": "word", "translation": "眼前的鞋忽然消失了。", "unit": 92}
+{"codec": "cp932", "key": "word:s517:pc328", "line": 82, "pc": 328, "script_id": 517, "source": "word", "translation": "眼前那双鞋突然不见了。", "unit": 92}
 {"codec": "cp932", "key": "word:s517:pc340", "line": 83, "pc": 340, "script_id": 517, "source": "word", "translation": "惠辅：“啊咕？！”", "unit": 93}
-{"codec": "cp932", "key": "word:s517:pc342", "line": 84, "pc": 342, "script_id": 517, "source": "word", "translation": "后脑勺被人从身后抓住，", "unit": 94}
-{"codec": "cp932", "key": "word:s517:pc344", "line": 84, "pc": 344, "script_id": 517, "source": "word", "translation": "身体被提了起来。", "unit": 95}
-{"codec": "cp932", "key": "word:s517:pc346", "line": 85, "pc": 346, "script_id": 517, "source": "word", "translation": "脚尖悬在差一点才碰得到地面的位置，", "unit": 96}
-{"codec": "cp932", "key": "word:s517:pc348", "line": 85, "pc": 348, "script_id": 517, "source": "word", "translation": "整个人被吊在了半空。", "unit": 97}
-{"codec": "cp932", "key": "word:s517:pc350", "line": 86, "pc": 350, "script_id": 517, "source": "word", "translation": "只用一只手，就把我的身体提了起来……", "unit": 98}
-{"codec": "cp932", "key": "word:s517:pc352", "line": 86, "pc": 352, "script_id": 517, "source": "word", "translation": "……这家伙的力气到底有多大啊……！", "unit": 99}
-{"codec": "cp932", "key": "word:s517:pc354", "line": 87, "pc": 354, "script_id": 517, "source": "word", "translation": "冰冷的器具抵上了颈后。", "unit": 100}
-{"codec": "cp932", "key": "word:s517:pc356", "line": 88, "pc": 356, "script_id": 517, "source": "word", "translation": "惠辅：“你要干……什……么……”", "unit": 101}
+{"codec": "cp932", "key": "word:s517:pc342", "line": 84, "pc": 342, "script_id": 517, "source": "word", "translation": "有人从背后一把抓住我的后脑勺，", "unit": 94}
+{"codec": "cp932", "key": "word:s517:pc344", "line": 84, "pc": 344, "script_id": 517, "source": "word", "translation": "把我提了起来。", "unit": 95}
+{"codec": "cp932", "key": "word:s517:pc346", "line": 85, "pc": 346, "script_id": 517, "source": "word", "translation": "我的脚尖差一点就能碰到地面，", "unit": 96}
+{"codec": "cp932", "key": "word:s517:pc348", "line": 85, "pc": 348, "script_id": 517, "source": "word", "translation": "整个人就这么悬在半空。", "unit": 97}
+{"codec": "cp932", "key": "word:s517:pc350", "line": 86, "pc": 350, "script_id": 517, "source": "word", "translation": "只用一只手就把我拎起来了……", "unit": 98}
+{"codec": "cp932", "key": "word:s517:pc352", "line": 86, "pc": 352, "script_id": 517, "source": "word", "translation": "这家伙到底有多大力气……！", "unit": 99}
+{"codec": "cp932", "key": "word:s517:pc354", "line": 87, "pc": 354, "script_id": 517, "source": "word", "translation": "冰冷的器具抵上了我的后颈。", "unit": 100}
+{"codec": "cp932", "key": "word:s517:pc356", "line": 88, "pc": 356, "script_id": 517, "source": "word", "translation": "惠辅：“你要干……什么……”", "unit": 101}
 {"codec": "cp932", "key": "word:s517:pc359", "line": 89, "pc": 359, "script_id": 517, "source": "word", "translation": "噗嘶——！", "unit": 102}
 {"codec": "cp932", "key": "word:s517:pc361", "line": 90, "pc": 361, "script_id": 517, "source": "word", "translation": "器具刚按上来，", "unit": 103}
-{"codec": "cp932", "key": "word:s517:pc363", "line": 90, "pc": 363, "script_id": 517, "source": "word", "translation": "全身的剧痛便消失了。", "unit": 104}
-{"codec": "cp932", "key": "word:s517:pc365", "line": 91, "pc": 365, "script_id": 517, "source": "word", "translation": "同时，全身一下子松弛下来。", "unit": 105}
+{"codec": "cp932", "key": "word:s517:pc363", "line": 90, "pc": 363, "script_id": 517, "source": "word", "translation": "全身的剧痛就消失了。", "unit": 104}
+{"codec": "cp932", "key": "word:s517:pc365", "line": 91, "pc": 365, "script_id": 517, "source": "word", "translation": "与此同时，我浑身一软。", "unit": 105}
 {"codec": "cp932", "key": "word:s517:pc367", "line": 92, "pc": 367, "script_id": 517, "source": "word", "translation": "惠辅：“哈、咕……呜呜……”", "unit": 106}
-{"codec": "cp932", "key": "word:s517:pc369", "line": 93, "pc": 369, "script_id": 517, "source": "word", "translation": "声音发不出来……舌头也松弛无力……", "unit": 107}
+{"codec": "cp932", "key": "word:s517:pc369", "line": 93, "pc": 369, "script_id": 517, "source": "word", "translation": "出不了声……连舌头都使不上劲……", "unit": 107}
 {"codec": "cp932", "key": "word:s517:pc371", "line": 94, "pc": 371, "script_id": 517, "source": "word", "translation": "……是麻醉吗？", "unit": 108}
 {"codec": "cp932", "key": "word:s517:pc373", "line": 95, "pc": 373, "script_id": 517, "source": "word", "translation": "我试着挣扎，看能不能至少动动小指。", "unit": 109}
-{"codec": "cp932", "key": "word:s517:pc375", "line": 96, "pc": 375, "script_id": 517, "source": "word", "translation": "可是，毫无办法。感觉和麻醉不一样……但力气却……一丝也使不上……", "unit": 110}
+{"codec": "cp932", "key": "word:s517:pc375", "line": 96, "pc": 375, "script_id": 517, "source": "word", "translation": "可怎么挣扎都没用。感觉不像是麻醉……可我连一点力气……都使不上……", "unit": 110}
 {"codec": "cp932", "key": "word:s517:pc377", "line": 97, "pc": 377, "script_id": 517, "source": "word", "translation": "惠辅：“……呃……”", "unit": 111}
-{"codec": "cp932", "key": "word:s517:pc379", "line": 98, "pc": 379, "script_id": 517, "source": "word", "translation": "拖着松弛的身体悬在半空，", "unit": 112}
+{"codec": "cp932", "key": "word:s517:pc379", "line": 98, "pc": 379, "script_id": 517, "source": "word", "translation": "我浑身瘫软，悬在半空，", "unit": 112}
 {"codec": "cp932", "key": "word:s517:pc381", "line": 98, "pc": 381, "script_id": 517, "source": "word", "translation": "恨恨地咬紧牙关。", "unit": 113}
 {"codec": "cp932", "key": "word:s517:pc383", "line": 99, "pc": 383, "script_id": 517, "source": "word", "translation": "训练有素的行家，既不松懈，也绝不留情。", "unit": 114}
-{"codec": "cp932", "key": "word:s517:pc385", "line": 99, "pc": 385, "script_id": 517, "source": "word", "translation": "胜负，几乎都在几分钟内分出。体感却只有几秒。", "unit": 115}
+{"codec": "cp932", "key": "word:s517:pc385", "line": 99, "pc": 385, "script_id": 517, "source": "word", "translation": "不过几分钟，胜负就见了分晓。我却觉得只过了几秒。", "unit": 115}
 {"codec": "cp932", "key": "word:s517:pc387", "line": 100, "pc": 387, "script_id": 517, "source": "word", "translation": "踩着枯草，缓缓地——", "unit": 116}
 {"codec": "cp932", "key": "word:s517:pc389", "line": 100, "pc": 389, "script_id": 517, "source": "word", "translation": "朝这边靠近的脚步声传进耳中。", "unit": 117}
-{"codec": "cp932", "key": "word:s517:pc391", "line": 101, "pc": 391, "script_id": 517, "source": "word", "translation": "来的是谁，无须多想……", "unit": 118}
-{"codec": "cp932", "key": "word:s517:pc393", "line": 102, "pc": 393, "script_id": 517, "source": "word", "translation": "所以在看见对方身影之前，我先唤出了那个名字。", "unit": 119}
+{"codec": "cp932", "key": "word:s517:pc391", "line": 101, "pc": 391, "script_id": 517, "source": "word", "translation": "不用想也知道是谁来了……", "unit": 118}
+{"codec": "cp932", "key": "word:s517:pc393", "line": 102, "pc": 393, "script_id": 517, "source": "word", "translation": "所以还没看见人影，我就叫出了她的名字。", "unit": 119}
 {"codec": "cp932", "key": "word:s517:pc395", "line": 103, "pc": 395, "script_id": 517, "source": "word", "translation": "惠辅：“……合欢。”", "unit": 120}
 {"codec": "cp932", "key": "word:s517:pc404", "line": 104, "pc": 404, "script_id": 517, "source": "word", "translation": "合欢：“呵呵……”", "unit": 121}
-{"codec": "cp932", "key": "word:s517:pc406", "line": 105, "pc": 406, "script_id": 517, "source": "word", "translation": "合欢迈着从容的步伐出现在我的眼前。", "unit": 122}
-{"codec": "cp932", "key": "word:s517:pc408", "line": 106, "pc": 408, "script_id": 517, "source": "word", "translation": "浮现在那张脸上的，是如假包换的胜者笑容。", "unit": 123}
+{"codec": "cp932", "key": "word:s517:pc406", "line": 105, "pc": 406, "script_id": 517, "source": "word", "translation": "合欢不紧不慢地走到我面前。", "unit": 122}
+{"codec": "cp932", "key": "word:s517:pc408", "line": 106, "pc": 408, "script_id": 517, "source": "word", "translation": "那分明是胜利者的笑容。", "unit": 123}
 {"codec": "cp932", "key": "word:s517:pc411", "line": 107, "pc": 411, "script_id": 517, "source": "word", "translation": "合欢：“你就一点儿也没想过，我是怎么维持住对学园的支配的吗？”", "unit": 124}
 {"codec": "cp932", "key": "word:s517:pc417", "line": 108, "pc": 417, "script_id": 517, "source": "word", "translation": "合欢：“真是傻得可以……呵呵……嘻嘻……真是……真的太可笑了……呵呵……呵呵呵呵……啊哈哈……”", "unit": 125}
 {"codec": "cp932", "key": "word:s517:pc423", "line": 109, "pc": 423, "script_id": 517, "source": "word", "translation": "合欢：“啊哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈哈！！”", "unit": 126}
@@ -148,7 +148,7 @@
 {"codec": "cp932", "key": "word:s517:pc496", "line": 127, "pc": 496, "script_id": 517, "source": "word", "translation": "梨香……叶……", "unit": 147}
 {"codec": "cp932", "key": "word:s517:pc502", "line": 128, "pc": 502, "script_id": 517, "source": "word", "translation": "合欢：“呵呵呵……你现在的表情真是美极了……为了莳羽同学和帆刈同学……竟痛苦成这副样子……”", "unit": 148}
 {"codec": "cp932", "key": "word:s517:pc505", "line": 129, "pc": 505, "script_id": 517, "source": "word", "translation": "合欢：“两个都很重要呢。”", "unit": 149}
-{"codec": "cp932", "key": "word:s517:pc507", "line": 130, "pc": 507, "script_id": 517, "source": "word", "translation": "合欢笑了。松弛的身体深处骤然一阵发冷。", "unit": 150}
+{"codec": "cp932", "key": "word:s517:pc507", "line": 130, "pc": 507, "script_id": 517, "source": "word", "translation": "合欢笑了。我浑身瘫软，心底猛地一寒。", "unit": 150}
 {"codec": "cp932", "key": "word:s517:pc509", "line": 131, "pc": 509, "script_id": 517, "source": "word", "translation": "若说世上有让人如坠冰窟的笑容，那此刻合欢脸上的笑，就是了。", "unit": 151}
 {"codec": "cp932", "key": "word:s517:pc515", "line": 132, "pc": 515, "script_id": 517, "source": "word", "translation": "合欢：“好吧，看在你那张又蠢又好看的脸的份上，我们来玩个小游戏吧。”", "unit": 152}
 {"codec": "cp932", "key": "word:s517:pc521", "line": 133, "pc": 521, "script_id": 517, "source": "word", "translation": "合欢：“放心，和至今为止的游戏不同，这次真的是个小小的游戏哟。”", "unit": 153}

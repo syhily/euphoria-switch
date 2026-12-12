@@ -57,7 +57,7 @@
 {"codec": "cp932", "key": "word:s312:pc197", "line": 48, "pc": 197, "script_id": 312, "source": "word", "translation": "惠辅：“白夜同学！！”", "unit": 56}
 {"codec": "cp932", "key": "word:s312:pc203", "line": 49, "pc": 203, "script_id": 312, "source": "word", "translation": "凛音：“呜呜啊啊啊……啊咕咳呃啊……！啊啊啊咿咿咿啊啊咕唔唔……呜咕唔嗯嗯嗯嗯嗯嗯嗯咳啊嗯啊啊唔啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊！！”", "unit": 57}
 {"codec": "cp932", "key": "word:s312:pc205", "line": 50, "pc": 205, "script_id": 312, "source": "word", "translation": "白夜同学全身像疟疾发作一般剧烈颤抖，甩乱了长长的黑发，放声惨叫，蜷缩在原地。", "unit": 58}
-{"codec": "cp932", "key": "word:s312:pc211", "line": 51, "pc": 211, "script_id": 312, "source": "word", "translation": "凛音：“！！”", "unit": 59}
+{"codec": "cp932", "key": "word:s312:pc211", "line": 51, "pc": 211, "script_id": 312, "source": "word", "translation": "凛音：“……！！”", "unit": 59}
 {"codec": "cp932", "key": "word:s312:pc213", "line": 52, "pc": 213, "script_id": 312, "source": "word", "translation": "白夜同学猛地抬起头。她的双眼睁到了极限。我又望向背后。", "unit": 60}
 {"codec": "cp932", "key": "word:s312:pc216", "line": 53, "pc": 216, "script_id": 312, "source": "word", "translation": "凛音：“啊、啊啊啊……不行……别过来……我……我……不是……”", "unit": 61}
 {"codec": "cp932", "key": "word:s312:pc218", "line": 54, "pc": 218, "script_id": 312, "source": "word", "translation": "身后没有任何人。什么都看不见。", "unit": 62}
@@ -66,7 +66,7 @@
 {"codec": "cp932", "key": "word:s312:pc228", "line": 57, "pc": 228, "script_id": 312, "source": "word", "translation": "就算抓住她的手臂，再怎么剧烈地摇晃那纤细的身体，", "unit": 65}
 {"codec": "cp932", "key": "word:s312:pc230", "line": 57, "pc": 230, "script_id": 312, "source": "word", "translation": "白夜同学也没有回过神来。", "unit": 66}
 {"codec": "cp932", "key": "word:s312:pc232", "line": 58, "pc": 232, "script_id": 312, "source": "word", "translation": "惠辅：“凛音！！！”", "unit": 67}
-{"codec": "cp932", "key": "word:s312:pc239", "line": 59, "pc": 239, "script_id": 312, "source": "word", "translation": "凛音：“！！”", "unit": 68}
+{"codec": "cp932", "key": "word:s312:pc239", "line": 59, "pc": 239, "script_id": 312, "source": "word", "translation": "凛音：“……！！”", "unit": 68}
 {"codec": "cp932", "key": "word:s312:pc246", "line": 60, "pc": 246, "script_id": 312, "source": "word", "translation": "听到这用尽全身力气的呼喊，白夜同学的身体猛地一颤。", "unit": 69}
 {"codec": "cp932", "key": "word:s312:pc248", "line": 60, "pc": 248, "script_id": 312, "source": "word", "translation": "她眨了几次眼，长长地吐出一口气……视线的焦点终于对上了。", "unit": 70}
 {"codec": "cp932", "key": "word:s312:pc251", "line": 61, "pc": 251, "script_id": 312, "source": "word", "translation": "惠辅：“太好了……”", "unit": 71}
@@ -190,7 +190,7 @@
 {"codec": "cp932", "key": "word:s312:pc635", "line": 162, "pc": 635, "script_id": 312, "source": "word", "translation": "凛音：“不用。”", "unit": 189}
 {"codec": "cp932", "key": "word:s312:pc638", "line": 163, "pc": 638, "script_id": 312, "source": "word", "translation": "凛音：“我会用我自己的方法实现理想。", "unit": 190}
 {"codec": "cp932", "key": "word:s312:pc640", "line": 163, "pc": 640, "script_id": 312, "source": "word", "translation": "这里……已经不需要了。”", "unit": 191}
-{"codec": "cp932", "key": "word:s312:pc642", "line": 164, "pc": 642, "script_id": 312, "source": "word", "translation": "惠辅：“……是吗？”", "unit": 192}
+{"codec": "cp932", "key": "word:s312:pc642", "line": 164, "pc": 642, "script_id": 312, "source": "word", "translation": "惠辅：“……这样啊。”", "unit": 192}
 {"codec": "cp932", "key": "word:s312:pc644", "line": 165, "pc": 644, "script_id": 312, "source": "word", "translation": "细节上的事我不明白。", "unit": 193}
 {"codec": "cp932", "key": "word:s312:pc646", "line": 166, "pc": 646, "script_id": 312, "source": "word", "translation": "不过，这座昏暗的洞窟和这扇锈红的旧门，", "unit": 194}
 {"codec": "cp932", "key": "word:s312:pc648", "line": 166, "pc": 648, "script_id": 312, "source": "word", "translation": "与凛音的过去有关——这一点我明白了。", "unit": 195}

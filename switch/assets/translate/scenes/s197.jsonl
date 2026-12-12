@@ -51,7 +51,7 @@
 {"codec": "cp932", "key": "word:s197:pc176", "line": 48, "pc": 176, "script_id": 197, "source": "word", "translation": "自动立起，恢复成原来的箱子。", "unit": 50}
 {"codec": "cp932", "key": "word:s197:pc178", "line": 49, "pc": 178, "script_id": 197, "source": "word", "translation": "简直像在看倒放的影像。", "unit": 51}
 {"codec": "cp932", "key": "word:s197:pc181", "line": 50, "pc": 181, "script_id": 197, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 52}
-{"codec": "cp932", "key": "word:s197:pc188", "line": 51, "pc": 188, "script_id": 197, "source": "word", "translation": "通过了……这样第二扇门就会打开。", "unit": 53}
+{"codec": "cp932", "key": "word:s197:pc188", "line": 51, "pc": 188, "script_id": 197, "source": "word", "translation": "通过了……这下第二扇门就会开了。", "unit": 53}
 {"codec": "cp932", "key": "word:s197:pc191", "line": 52, "pc": 191, "script_id": 197, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 54}
 {"codec": "cp932", "key": "word:s197:pc196", "line": 53, "pc": 196, "script_id": 197, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 55}
 {"codec": "cp932", "key": "word:s197:pc199", "line": 54, "pc": 199, "script_id": 197, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请在任意时机退出。”", "unit": 56}
@@ -65,7 +65,7 @@
 {"codec": "cp932", "key": "word:s197:pc228", "line": 61, "pc": 228, "script_id": 197, "source": "word", "translation": "……", "unit": 64}
 {"codec": "cp932", "key": "word:s197:pc230", "line": 62, "pc": 230, "script_id": 197, "source": "word", "translation": "……", "unit": 65}
 {"codec": "cp932", "key": "word:s197:pc232", "line": 63, "pc": 232, "script_id": 197, "source": "word", "translation": "……", "unit": 66}
-{"codec": "cp932", "key": "word:s197:pc244", "line": 64, "pc": 244, "script_id": 197, "source": "word", "translation": "合欢：“让你久等了。”", "unit": 67}
+{"codec": "cp932", "key": "word:s197:pc244", "line": 64, "pc": 244, "script_id": 197, "source": "word", "translation": "合欢：“久等了。”", "unit": 67}
 {"codec": "cp932", "key": "word:s197:pc246", "line": 65, "pc": 246, "script_id": 197, "source": "word", "translation": "从淋浴间出来的合欢，实在和平常没什么两样。", "unit": 68}
 {"codec": "cp932", "key": "word:s197:pc248", "line": 66, "pc": 248, "script_id": 197, "source": "word", "translation": "连刚才那场残酷行为的半点残迹都找不到。", "unit": 69}
 {"codec": "cp932", "key": "word:s197:pc254", "line": 67, "pc": 254, "script_id": 197, "source": "word", "translation": "合欢：“来，走吧？”", "unit": 70}

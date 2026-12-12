@@ -5,10 +5,10 @@
 {"codec": "cp932", "key": "word:s587:pc11", "line": 5, "pc": 11, "script_id": 587, "source": "word", "translation": "叽叽叽……啾啾……", "unit": 4}
 {"codec": "cp932", "key": "word:s587:pc13", "line": 6, "pc": 13, "script_id": 587, "source": "word", "translation": "我听到了鸟鸣。仿佛被那声音吸引，", "unit": 5}
 {"codec": "cp932", "key": "word:s587:pc15", "line": 6, "pc": 15, "script_id": 587, "source": "word", "translation": "我仰头望向天空。", "unit": 6}
-{"codec": "cp932", "key": "word:s587:pc18", "line": 7, "pc": 18, "script_id": 587, "source": "word", "translation": "晴朗无云的天空，明亮得像是在开玩笑。", "unit": 7}
+{"codec": "cp932", "key": "word:s587:pc18", "line": 7, "pc": 18, "script_id": 587, "source": "word", "translation": "晴空万里，亮得简直像在开玩笑。", "unit": 7}
 {"codec": "cp932", "key": "word:s587:pc20", "line": 8, "pc": 20, "script_id": 587, "source": "word", "translation": "惠辅：“……是外面。”", "unit": 8}
 {"codec": "cp932", "key": "word:s587:pc22", "line": 9, "pc": 22, "script_id": 587, "source": "word", "translation": "我活着回来了。但也仅此而已。", "unit": 9}
-{"codec": "cp932", "key": "word:s587:pc24", "line": 10, "pc": 24, "script_id": 587, "source": "word", "translation": "没有喜悦涌上心头。也不觉得一切已经结束。", "unit": 10}
+{"codec": "cp932", "key": "word:s587:pc24", "line": 10, "pc": 24, "script_id": 587, "source": "word", "translation": "我高兴不起来。也没觉得一切就这么结束了。", "unit": 10}
 {"codec": "cp932", "key": "word:s587:pc26", "line": 11, "pc": 26, "script_id": 587, "source": "word", "translation": "能从那白色房间里活着走出来，", "unit": 11}
 {"codec": "cp932", "key": "word:s587:pc28", "line": 11, "pc": 28, "script_id": 587, "source": "word", "translation": "靠的不是我自己的力量。", "unit": 12}
 {"codec": "cp932", "key": "word:s587:pc30", "line": 12, "pc": 30, "script_id": 587, "source": "word", "translation": "我不过是个棋子，只是靠别人的温情才留下一命的", "unit": 13}
@@ -18,5 +18,5 @@
 {"codec": "cp932", "key": "word:s587:pc40", "line": 14, "pc": 40, "script_id": 587, "source": "word", "translation": "仿佛，是假的一样。", "unit": 17}
 {"codec": "cp932", "key": "word:s587:pc42", "line": 15, "pc": 42, "script_id": 587, "source": "word", "translation": "我轻轻摇了摇头，迈开脚步。", "unit": 18}
 {"codec": "cp932", "key": "word:s587:pc44", "line": 16, "pc": 44, "script_id": 587, "source": "word", "translation": "——我相信这个世界是真实的。", "unit": 19}
-{"codec": "cp932", "key": "word:s587:pc46", "line": 17, "pc": 46, "script_id": 587, "source": "word", "translation": "两手空空，独自前行。", "unit": 20}
+{"codec": "cp932", "key": "word:s587:pc46", "line": 17, "pc": 46, "script_id": 587, "source": "word", "translation": "我两手空空，独自迈出了脚步。", "unit": 20}
 {"codec": "cp932", "key": "word:s587:pc48", "line": 18, "pc": 48, "script_id": 587, "source": "word", "translation": "为了再一次，与你相见。", "unit": 21}

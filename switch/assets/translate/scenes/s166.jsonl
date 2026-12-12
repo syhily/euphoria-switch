@@ -75,7 +75,7 @@
 {"codec": "cp932", "key": "word:s166:pc521", "line": 72, "pc": 521, "script_id": 166, "source": "word", "translation": "合欢：“你选出了那个最不可以选的人，对此我感到非常满意。”", "unit": 74}
 {"codec": "cp932", "key": "word:s166:pc524", "line": 73, "pc": 524, "script_id": 166, "source": "word", "translation": "合欢：“和帆刈同学的游戏时间，一定会推动真正的你觉醒。”", "unit": 75}
 {"codec": "cp932", "key": "word:s166:pc530", "line": 74, "pc": 530, "script_id": 166, "source": "word", "translation": "合欢：“那个时刻，我已经迫不及待了……”", "unit": 76}
-{"codec": "cp932", "key": "word:s166:pc532", "line": 75, "pc": 532, "script_id": 166, "source": "word", "translation": "……真叫人不快。", "unit": 77}
+{"codec": "cp932", "key": "word:s166:pc532", "line": 75, "pc": 532, "script_id": 166, "source": "word", "translation": "……真叫人不舒服。", "unit": 77}
 {"codec": "cp932", "key": "word:s166:pc534", "line": 76, "pc": 534, "script_id": 166, "source": "word", "translation": "惠辅：“你听到了？”", "unit": 78}
 {"codec": "cp932", "key": "word:s166:pc536", "line": 77, "pc": 536, "script_id": 166, "source": "word", "translation": "从 VIP 室里，能把主房间的声音听得一清二楚吗？", "unit": 79}
 {"codec": "cp932", "key": "word:s166:pc538", "line": 78, "pc": 538, "script_id": 166, "source": "word", "translation": "难不成她从那间豪华的 VIP 室里，把一切都看在眼里？真是恶趣味。", "unit": 80}
@@ -89,7 +89,7 @@
 {"codec": "cp932", "key": "word:s166:pc558", "line": 85, "pc": 558, "script_id": 166, "source": "word", "translation": "我甩了甩头。心里的暴戾正急剧膨胀。这样一来，就正中合欢的下怀了。", "unit": 88}
 {"codec": "cp932", "key": "word:s166:pc560", "line": 86, "pc": 560, "script_id": 166, "source": "word", "translation": "惠辅：“没有真正的我，也没有虚伪的我。现在的我就是我的全部。”", "unit": 89}
 {"codec": "cp932", "key": "word:s166:pc566", "line": 87, "pc": 566, "script_id": 166, "source": "word", "translation": "合欢：“……”", "unit": 90}
-{"codec": "cp932", "key": "word:s166:pc572", "line": 88, "pc": 572, "script_id": 166, "source": "word", "translation": "合欢：“是呢。”", "unit": 91}
+{"codec": "cp932", "key": "word:s166:pc572", "line": 88, "pc": 572, "script_id": 166, "source": "word", "translation": "合欢：“是啊。”", "unit": 91}
 {"codec": "cp932", "key": "word:s166:pc578", "line": 89, "pc": 578, "script_id": 166, "source": "word", "translation": "再待下去也没什么可说的了。别待在主房间了，去大房间吧。", "unit": 92}
 {"codec": "cp932", "key": "word:s166:pc589", "line": 90, "pc": 589, "script_id": 166, "source": "word", "translation": "……白夜同学。", "unit": 93}
 {"codec": "cp932", "key": "word:s166:pc591", "line": 91, "pc": 591, "script_id": 166, "source": "word", "translation": "发生了种种事情。也做了种种事情。", "unit": 94}
@@ -134,9 +134,9 @@
 {"codec": "cp932", "key": "word:s166:pc744", "line": 124, "pc": 744, "script_id": 166, "source": "word", "translation": "或许是因为待过 VIP 室，莳羽心情很好。", "unit": 133}
 {"codec": "cp932", "key": "word:s166:pc746", "line": 124, "pc": 746, "script_id": 166, "source": "word", "translation": "一看，莳羽穿着的制服明显是崭新的。", "unit": 134}
 {"codec": "cp932", "key": "word:s166:pc748", "line": 125, "pc": 748, "script_id": 166, "source": "word", "translation": "应该是弄脏的制服和内衣都被换掉了。", "unit": 135}
-{"codec": "cp932", "key": "word:s166:pc756", "line": 126, "pc": 756, "script_id": 166, "source": "word", "translation": "监视器上的红色数字不断减少。", "unit": 136}
-{"codec": "cp932", "key": "word:s166:pc758", "line": 127, "pc": 758, "script_id": 166, "source": "word", "translation": "那股独特的紧张感渐渐支配了身体。", "unit": 137}
-{"codec": "cp932", "key": "word:s166:pc760", "line": 128, "pc": 760, "script_id": 166, "source": "word", "translation": "那个游戏，又要开始了。", "unit": 138}
+{"codec": "cp932", "key": "word:s166:pc756", "line": 126, "pc": 756, "script_id": 166, "source": "word", "translation": "监视器上的红色数字不断往下跳。", "unit": 136}
+{"codec": "cp932", "key": "word:s166:pc758", "line": 127, "pc": 758, "script_id": 166, "source": "word", "translation": "那股特有的紧张感又来了，我的身体渐渐绷紧。", "unit": 137}
+{"codec": "cp932", "key": "word:s166:pc760", "line": 128, "pc": 760, "script_id": 166, "source": "word", "translation": "那场游戏又要开始了。", "unit": 138}
 {"codec": "cp932", "key": "word:s166:pc765", "line": 129, "pc": 765, "script_id": 166, "source": "word", "translation": "……", "unit": 139}
 {"codec": "cp932", "key": "word:s166:pc767", "line": 130, "pc": 767, "script_id": 166, "source": "word", "translation": "……", "unit": 140}
 {"codec": "cp932", "key": "word:s166:pc769", "line": 131, "pc": 769, "script_id": 166, "source": "word", "translation": "……", "unit": 141}

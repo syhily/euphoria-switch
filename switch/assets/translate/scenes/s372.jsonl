@@ -1,10 +1,10 @@
-{"codec": "cp932", "key": "word:s372:pc7", "line": 1, "pc": 7, "script_id": 372, "source": "word", "translation": "只是没有倒计时，轻松倒也轻松……开箱吧。", "unit": 0}
+{"codec": "cp932", "key": "word:s372:pc7", "line": 1, "pc": 7, "script_id": 372, "source": "word", "translation": "没有倒计时，好歹轻松了点……开箱子吧。", "unit": 0}
 {"codec": "cp932", "key": "word:s372:pc9", "line": 2, "pc": 9, "script_id": 372, "source": "word", "translation": "我拿起箱子。又小又轻。", "unit": 1}
 {"codec": "cp932", "key": "word:s372:pc11", "line": 3, "pc": 11, "script_id": 372, "source": "word", "translation": "一按按钮，盖子就轻易弹开了。", "unit": 2}
 {"codec": "cp932", "key": "word:s372:pc13", "line": 3, "pc": 13, "script_id": 372, "source": "word", "translation": "我从箱里取出指令。", "unit": 3}
 {"codec": "cp932", "key": "word:s372:pc15", "line": 4, "pc": 15, "script_id": 372, "source": "word", "translation": "我读着写在纸上的指令。", "unit": 4}
 {"codec": "cp932", "key": "word:s372:pc17", "line": 5, "pc": 17, "script_id": 372, "source": "word", "translation": "惠辅：“……”", "unit": 5}
-{"codec": "cp932", "key": "word:s372:pc19", "line": 6, "pc": 19, "script_id": 372, "source": "word", "translation": "我不由得沉默了。", "unit": 6}
+{"codec": "cp932", "key": "word:s372:pc19", "line": 6, "pc": 19, "script_id": 372, "source": "word", "translation": "我一时说不出话来。", "unit": 6}
 {"codec": "cp932", "key": "word:s372:pc28", "line": 7, "pc": 28, "script_id": 372, "source": "word", "translation": "菜月：“哎呀。”", "unit": 7}
 {"codec": "cp932", "key": "word:s372:pc30", "line": 8, "pc": 30, "script_id": 372, "source": "word", "translation": "惠辅：“老、老师！”", "unit": 8}
 {"codec": "cp932", "key": "word:s372:pc32", "line": 9, "pc": 32, "script_id": 372, "source": "word", "translation": "老师从背后探过头来出声，我不由得攥紧指令纸，往后跳开。", "unit": 9}
@@ -22,7 +22,7 @@
 {"codec": "cp932", "key": "word:s372:pc71", "line": 20, "pc": 71, "script_id": 372, "source": "word", "translation": "惠辅：“我觉得……不做也可以。", "unit": 21}
 {"codec": "cp932", "key": "word:s372:pc73", "line": 20, "pc": 73, "script_id": 372, "source": "word", "translation": "那个，反正也没有惩罚……”", "unit": 22}
 {"codec": "cp932", "key": "word:s372:pc79", "line": 21, "pc": 79, "script_id": 372, "source": "word", "translation": "菜月：“那可不行哦。”", "unit": 23}
-{"codec": "cp932", "key": "word:s372:pc82", "line": 22, "pc": 82, "script_id": 372, "source": "word", "translation": "菜月：“可爱的学生想要好吃的饭、舒服的床，那就得好好通关才行呢。”", "unit": 24}
+{"codec": "cp932", "key": "word:s372:pc82", "line": 22, "pc": 82, "script_id": 372, "source": "word", "translation": "菜月：“我可爱的学生想吃顿好的，睡张舒服的床。那咱们可得通过这次奖励游戏才行呢。”", "unit": 24}
 {"codec": "cp932", "key": "word:s372:pc88", "line": 23, "pc": 88, "script_id": 372, "source": "word", "translation": "菜月：“还是说，你不愿意被我做吗？”", "unit": 25}
 {"codec": "cp932", "key": "word:s372:pc90", "line": 24, "pc": 90, "script_id": 372, "source": "word", "translation": "惠辅：“呜……”", "unit": 26}
 {"codec": "cp932", "key": "word:s372:pc92", "line": 25, "pc": 92, "script_id": 372, "source": "word", "translation": "面对老师的问话，我别开了视线。", "unit": 27}
@@ -33,7 +33,7 @@
 {"codec": "cp932", "key": "word:s372:pc110", "line": 30, "pc": 110, "script_id": 372, "source": "word", "translation": "老师笑着说的这番话，几分玩笑几分认真，无从判断，反倒更叫人害怕。", "unit": 32}
 {"codec": "cp932", "key": "word:s372:pc112", "line": 31, "pc": 112, "script_id": 372, "source": "word", "translation": "……不。", "unit": 33}
 {"codec": "cp932", "key": "word:s372:pc114", "line": 32, "pc": 114, "script_id": 372, "source": "word", "translation": "老师说得没错。一直以来我把老师的身体随意糟蹋了那么多，如今就甘心受着吧。", "unit": 34}
-{"codec": "cp932", "key": "word:s372:pc120", "line": 33, "pc": 120, "script_id": 372, "source": "word", "translation": "……不过。", "unit": 35}
+{"codec": "cp932", "key": "word:s372:pc120", "line": 33, "pc": 120, "script_id": 372, "source": "word", "translation": "……可是。", "unit": 35}
 {"codec": "cp932", "key": "word:s372:pc122", "line": 34, "pc": 122, "script_id": 372, "source": "word", "translation": "冷静想想，这条指令……", "unit": 36}
 {"codec": "cp932", "key": "word:s372:pc124", "line": 35, "pc": 124, "script_id": 372, "source": "word", "translation": "不如说，这对我而言岂不是天大的优待吗？", "unit": 37}
 {"codec": "cp932", "key": "word:s372:pc130", "line": 36, "pc": 130, "script_id": 372, "source": "word", "translation": "……", "unit": 38}

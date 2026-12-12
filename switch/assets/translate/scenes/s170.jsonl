@@ -8,6 +8,6 @@
 {"codec": "cp932", "key": "word:s170:pc22", "line": 8, "pc": 22, "script_id": 170, "source": "word", "translation": "合成声：“间隔时间将在监视器上显示。”", "unit": 7}
 {"codec": "cp932", "key": "word:s170:pc25", "line": 9, "pc": 25, "script_id": 170, "source": "word", "translation": "合成声：“间隔时间结束的同时进入下一回合。”", "unit": 8}
 {"codec": "cp932", "key": "word:s170:pc29", "line": 10, "pc": 29, "script_id": 170, "source": "word", "translation": "中央监视器上，显示着红色的数字。", "unit": 9}
-{"codec": "cp932", "key": "word:s170:pc59", "line": 11, "pc": 59, "script_id": 170, "source": "word", "translation": "间隔时间，是十分钟……", "unit": 10}
+{"codec": "cp932", "key": "word:s170:pc59", "line": 11, "pc": 59, "script_id": 170, "source": "word", "translation": "间隔时间，十分钟……", "unit": 10}
 {"codec": "cp932", "key": "word:s170:pc61", "line": 11, "pc": 61, "script_id": 170, "source": "word", "translation": "十分钟吗……", "unit": 11}
 {"codec": "cp932", "key": "word:s170:pc63", "line": 12, "pc": 63, "script_id": 170, "source": "word", "translation": "也就是说……", "unit": 12}

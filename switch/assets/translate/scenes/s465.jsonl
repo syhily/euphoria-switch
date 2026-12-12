@@ -2,7 +2,7 @@
 {"codec": "cp932", "key": "word:s465:pc3", "line": 2, "pc": 3, "script_id": 465, "source": "word", "translation": "我静静地撑起了身子。", "unit": 1}
 {"codec": "cp932", "key": "word:s465:pc5", "line": 3, "pc": 5, "script_id": 465, "source": "word", "translation": "看着在身旁熟睡的叶。", "unit": 2}
 {"codec": "cp932", "key": "word:s465:pc7", "line": 4, "pc": 7, "script_id": 465, "source": "word", "translation": "轻轻抚摸了她的脸颊。", "unit": 3}
-{"codec": "cp932", "key": "word:s465:pc9", "line": 5, "pc": 9, "script_id": 465, "source": "word", "translation": "缓缓站起身来。", "unit": 4}
+{"codec": "cp932", "key": "word:s465:pc9", "line": 5, "pc": 9, "script_id": 465, "source": "word", "translation": "我慢慢站起身。", "unit": 4}
 {"codec": "cp932", "key": "word:s465:pc11", "line": 6, "pc": 11, "script_id": 465, "source": "word", "translation": "走吧……", "unit": 5}
 {"codec": "cp932", "key": "word:s465:pc16", "line": 7, "pc": 16, "script_id": 465, "source": "word", "translation": "门毫不费力地开了。", "unit": 6}
 {"codec": "cp932", "key": "word:s465:pc18", "line": 8, "pc": 18, "script_id": 465, "source": "word", "translation": "走廊里空无一人。", "unit": 7}
@@ -67,7 +67,7 @@
 {"codec": "cp932", "key": "word:s465:pc172", "line": 55, "pc": 172, "script_id": 465, "source": "word", "translation": "好痛。", "unit": 66}
 {"codec": "cp932", "key": "word:s465:pc176", "line": 56, "pc": 176, "script_id": 465, "source": "word", "translation": "警笛声停了。", "unit": 67}
 {"codec": "cp932", "key": "word:s465:pc178", "line": 57, "pc": 178, "script_id": 465, "source": "word", "translation": "磁带缓缓转动起来。", "unit": 68}
-{"codec": "cp932", "key": "word:s465:pc181", "line": 58, "pc": 181, "script_id": 465, "source": "word", "translation": "广播／叶：“各位，你们好。”", "unit": 69}
+{"codec": "cp932", "key": "word:s465:pc181", "line": 58, "pc": 181, "script_id": 465, "source": "word", "translation": "广播／叶：“大家好。”", "unit": 69}
 {"codec": "cp932", "key": "word:s465:pc184", "line": 59, "pc": 184, "script_id": 465, "source": "word", "translation": "广播／叶：“欢迎来到杀人游戏。”", "unit": 70}
 {"codec": "cp932", "key": "word:s465:pc187", "line": 60, "pc": 187, "script_id": 465, "source": "word", "translation": "广播／叶：“这是一场决定独裁者的游戏。", "unit": 71}
 {"codec": "cp932", "key": "word:s465:pc189", "line": 60, "pc": 189, "script_id": 465, "source": "word", "translation": "成为独裁者的资格，是屠杀、拷问。”", "unit": 72}

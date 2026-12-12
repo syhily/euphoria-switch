@@ -25,7 +25,7 @@
 {"codec": "cp932", "key": "word:s185:pc103", "line": 22, "pc": 103, "script_id": 185, "source": "word", "translation": "我看向合欢，然后朝莳羽跑去。", "unit": 24}
 {"codec": "cp932", "key": "word:s185:pc105", "line": 23, "pc": 105, "script_id": 185, "source": "word", "translation": "我与被亚克力板夹住的莳羽正面相对，放声大喊。", "unit": 25}
 {"codec": "cp932", "key": "word:s185:pc107", "line": 24, "pc": 107, "script_id": 185, "source": "word", "translation": "惠辅：“莳羽！我会救你的！绝对！！”", "unit": 26}
-{"codec": "cp932", "key": "word:s185:pc110", "line": 25, "pc": 110, "script_id": 185, "source": "word", "translation": "梨香：“呃！！”", "unit": 27}
+{"codec": "cp932", "key": "word:s185:pc110", "line": 25, "pc": 110, "script_id": 185, "source": "word", "translation": "梨香：“唔！！”", "unit": 27}
 {"codec": "cp932", "key": "word:s185:pc112", "line": 26, "pc": 112, "script_id": 185, "source": "word", "translation": "正在惨叫的莳羽朝我看来。", "unit": 28}
 {"codec": "cp932", "key": "word:s185:pc115", "line": 27, "pc": 115, "script_id": 185, "source": "word", "translation": "梨香：“呜呜呜呜呜呜呜呜呜呜呜！！！不要……已经不要了啊啊啊啊啊啊！！最讨厌学长了！！”", "unit": 29}
 {"codec": "cp932", "key": "word:s185:pc118", "line": 28, "pc": 118, "script_id": 185, "source": "word", "translation": "梨香：“明明那么讨厌梨香，还逞什么英雄啊！学长！到头来还是要抛下梨香的！！！”", "unit": 30}
@@ -93,7 +93,7 @@
 {"codec": "cp932", "key": "word:s185:pc356", "line": 82, "pc": 356, "script_id": 185, "source": "word", "translation": "破口大骂的合欢狠狠一拳挥在我的脸颊上。", "unit": 92}
 {"codec": "cp932", "key": "word:s185:pc358", "line": 83, "pc": 358, "script_id": 185, "source": "word", "translation": "脸颊轰地热起来的同时，一股仿佛后脑挨了记闷击般的冲击袭来。", "unit": 93}
 {"codec": "cp932", "key": "word:s185:pc361", "line": 84, "pc": 361, "script_id": 185, "source": "word", "translation": "合欢：“现在是你发呆的时候吗？！你这个废物！！磨磨蹭蹭的！！！你不是谁都不想杀吗！！！”", "unit": 94}
-{"codec": "cp932", "key": "word:s185:pc363", "line": 85, "pc": 363, "script_id": 185, "source": "word", "translation": "惠辅：“呜……”", "unit": 95}
+{"codec": "cp932", "key": "word:s185:pc363", "line": 85, "pc": 363, "script_id": 185, "source": "word", "translation": "惠辅：“唔……”", "unit": 95}
 {"codec": "cp932", "key": "word:s185:pc375", "line": 86, "pc": 375, "script_id": 185, "source": "word", "translation": "我知道！！我知道啊！！合欢！！！", "unit": 96}
 {"codec": "cp932", "key": "word:s185:pc377", "line": 87, "pc": 377, "script_id": 185, "source": "word", "translation": "你总是让我动怒、煽动我、粉碎理智与良心，把我变成冲动的野兽。", "unit": 97}
 {"codec": "cp932", "key": "word:s185:pc379", "line": 88, "pc": 379, "script_id": 185, "source": "word", "translation": "是你，啊对，是你，能让我毫不犹豫打到昏过去的，只有你！！", "unit": 98}

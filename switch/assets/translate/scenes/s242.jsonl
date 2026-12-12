@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s242:pc5", "line": 1, "pc": 5, "script_id": 242, "source": "word", "translation": "至少没有倒计时，说轻松也确实轻松……打开箱子吧。", "unit": 0}
+{"codec": "cp932", "key": "word:s242:pc5", "line": 1, "pc": 5, "script_id": 242, "source": "word", "translation": "没有倒计时，好歹轻松了点……开箱子吧。", "unit": 0}
 {"codec": "cp932", "key": "word:s242:pc7", "line": 2, "pc": 7, "script_id": 242, "source": "word", "translation": "我拿起箱子。又小又轻。", "unit": 1}
 {"codec": "cp932", "key": "word:s242:pc9", "line": 3, "pc": 9, "script_id": 242, "source": "word", "translation": "一按按钮，盖子就轻易弹开了。", "unit": 2}
 {"codec": "cp932", "key": "word:s242:pc11", "line": 3, "pc": 11, "script_id": 242, "source": "word", "translation": "我从箱里取出指令。", "unit": 3}
@@ -37,7 +37,7 @@
 {"codec": "cp932", "key": "word:s242:pc112", "line": 33, "pc": 112, "script_id": 242, "source": "word", "translation": "正因为如此，才更不能说。", "unit": 36}
 {"codec": "cp932", "key": "word:s242:pc114", "line": 34, "pc": 114, "script_id": 242, "source": "word", "translation": "暴露自己的秘密，借此求得轻松，", "unit": 37}
 {"codec": "cp932", "key": "word:s242:pc116", "line": 34, "pc": 116, "script_id": 242, "source": "word", "translation": "却让叶难过这种事……绝对不做。", "unit": 38}
-{"codec": "cp932", "key": "word:s242:pc118", "line": 35, "pc": 118, "script_id": 242, "source": "word", "translation": "惠辅：“没事。”", "unit": 39}
+{"codec": "cp932", "key": "word:s242:pc118", "line": 35, "pc": 118, "script_id": 242, "source": "word", "translation": "惠辅：“没事的。”", "unit": 39}
 {"codec": "cp932", "key": "word:s242:pc120", "line": 36, "pc": 120, "script_id": 242, "source": "word", "translation": "转换心情吧。我看着叶。", "unit": 40}
 {"codec": "cp932", "key": "word:s242:pc122", "line": 37, "pc": 122, "script_id": 242, "source": "word", "translation": "惠辅：“不是为了莳羽。”", "unit": 41}
 {"codec": "cp932", "key": "word:s242:pc125", "line": 38, "pc": 125, "script_id": 242, "source": "word", "translation": "叶：“诶……”", "unit": 42}

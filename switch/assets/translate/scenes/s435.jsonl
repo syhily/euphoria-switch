@@ -57,8 +57,8 @@
 {"codec": "cp932", "key": "word:s435:pc160", "line": 42, "pc": 160, "script_id": 435, "source": "word", "translation": "白天他们是聚在别处吗？", "unit": 56}
 {"codec": "cp932", "key": "word:s435:pc162", "line": 43, "pc": 162, "script_id": 435, "source": "word", "translation": "在舞台附近，我发现有个与体育馆极不相称的", "unit": 57}
 {"codec": "cp932", "key": "word:s435:pc164", "line": 43, "pc": 164, "script_id": 435, "source": "word", "translation": "巨大牢笼摆在那里。", "unit": 58}
-{"codec": "cp932", "key": "word:s435:pc166", "line": 44, "pc": 166, "script_id": 435, "source": "word", "translation": "简直像关马戏团猛兽用的牢笼。", "unit": 59}
-{"codec": "cp932", "key": "word:s435:pc168", "line": 45, "pc": 168, "script_id": 435, "source": "word", "translation": "铁栅栏对面有人影。", "unit": 60}
+{"codec": "cp932", "key": "word:s435:pc166", "line": 44, "pc": 166, "script_id": 435, "source": "word", "translation": "简直像马戏团里关猛兽的牢笼。", "unit": 59}
+{"codec": "cp932", "key": "word:s435:pc168", "line": 45, "pc": 168, "script_id": 435, "source": "word", "translation": "铁栅栏那头有人影。", "unit": 60}
 {"codec": "cp932", "key": "word:s435:pc170", "line": 45, "pc": 170, "script_id": 435, "source": "word", "translation": "……不止一个人。有好几个。", "unit": 61}
 {"codec": "cp932", "key": "word:s435:pc172", "line": 46, "pc": 172, "script_id": 435, "source": "word", "translation": "合欢站在离牢笼有一段距离的地方，", "unit": 62}
 {"codec": "cp932", "key": "word:s435:pc174", "line": 46, "pc": 174, "script_id": 435, "source": "word", "translation": "脸上浮着从容悠闲的笑。", "unit": 63}

@@ -145,7 +145,7 @@
 {"codec": "cp932", "key": "word:s488:pc478", "line": 132, "pc": 478, "script_id": 488, "source": "word", "translation": "凛音：“刚才太夸张了呢。别放在心上。”", "unit": 144}
 {"codec": "cp932", "key": "word:s488:pc481", "line": 133, "pc": 481, "script_id": 488, "source": "word", "translation": "凛音：“不是什么大事。”", "unit": 145}
 {"codec": "cp932", "key": "word:s488:pc484", "line": 134, "pc": 484, "script_id": 488, "source": "word", "translation": "凛音：“你是来问接下来怎么办的吧。”", "unit": 146}
-{"codec": "cp932", "key": "word:s488:pc486", "line": 135, "pc": 486, "script_id": 488, "source": "word", "translation": "惠辅：“是、是的……”", "unit": 147}
+{"codec": "cp932", "key": "word:s488:pc486", "line": 135, "pc": 486, "script_id": 488, "source": "word", "translation": "惠辅：“啊、嗯……”", "unit": 147}
 {"codec": "cp932", "key": "word:s488:pc488", "line": 136, "pc": 488, "script_id": 488, "source": "word", "translation": "话题被强行岔开了。", "unit": 148}
 {"codec": "cp932", "key": "word:s488:pc490", "line": 136, "pc": 490, "script_id": 488, "source": "word", "translation": "……没办法的事。况且那个话题更要紧。", "unit": 149}
 {"codec": "cp932", "key": "word:s488:pc496", "line": 137, "pc": 496, "script_id": 488, "source": "word", "translation": "凛音：“……”", "unit": 150}
@@ -160,7 +160,7 @@
 {"codec": "cp932", "key": "word:s488:pc523", "line": 146, "pc": 523, "script_id": 488, "source": "word", "translation": "凛音：“待会儿，让帆刈同学也一起来。我会派人去接。”", "unit": 159}
 {"codec": "cp932", "key": "word:s488:pc530", "line": 147, "pc": 530, "script_id": 488, "source": "word", "translation": "凛音说完，便朝洞窟深处走去。", "unit": 160}
 {"codec": "cp932", "key": "word:s488:pc532", "line": 148, "pc": 532, "script_id": 488, "source": "word", "translation": "惠辅：“等、等一下！”", "unit": 161}
-{"codec": "cp932", "key": "word:s488:pc541", "line": 149, "pc": 541, "script_id": 488, "source": "word", "translation": "凛音：“什么事。”", "unit": 162}
+{"codec": "cp932", "key": "word:s488:pc541", "line": 149, "pc": 541, "script_id": 488, "source": "word", "translation": "凛音：“什么事？”", "unit": 162}
 {"codec": "cp932", "key": "word:s488:pc543", "line": 150, "pc": 543, "script_id": 488, "source": "word", "translation": "惠辅：“那个，总觉得……”", "unit": 163}
 {"codec": "cp932", "key": "word:s488:pc545", "line": 151, "pc": 545, "script_id": 488, "source": "word", "translation": "总觉得……气氛好像稍微变了……", "unit": 164}
 {"codec": "cp932", "key": "word:s488:pc547", "line": 152, "pc": 547, "script_id": 488, "source": "word", "translation": "是错觉吗……？", "unit": 165}

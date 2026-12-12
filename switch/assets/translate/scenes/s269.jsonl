@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s269:pc3", "line": 1, "pc": 3, "script_id": 269, "source": "word", "translation": "合成声：“请把钥匙放回箱子。”", "unit": 0}
 {"codec": "cp932", "key": "word:s269:pc5", "line": 2, "pc": 5, "script_id": 269, "source": "word", "translation": "解开束缚，把叶抱起来。", "unit": 1}
 {"codec": "cp932", "key": "word:s269:pc8", "line": 3, "pc": 8, "script_id": 269, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 2}
-{"codec": "cp932", "key": "word:s269:pc10", "line": 4, "pc": 10, "script_id": 269, "source": "word", "translation": "宛如倒放的影像，向四方展开的侧面一个个立起，恢复成最初箱子的形状。", "unit": 3}
+{"codec": "cp932", "key": "word:s269:pc10", "line": 4, "pc": 10, "script_id": 269, "source": "word", "translation": "就像录像倒放一样，倒向四周的箱板一面接一面立起来，又拼成了原来的箱子。", "unit": 3}
 {"codec": "cp932", "key": "word:s269:pc17", "line": 5, "pc": 17, "script_id": 269, "source": "word", "translation": "这下就结束了。", "unit": 4}
 {"codec": "cp932", "key": "word:s269:pc19", "line": 6, "pc": 19, "script_id": 269, "source": "word", "translation": "这样我们就能出去了。", "unit": 5}
 {"codec": "cp932", "key": "word:s269:pc22", "line": 7, "pc": 22, "script_id": 269, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 6}

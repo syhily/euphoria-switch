@@ -1,46 +1,46 @@
 {"codec": "cp932", "key": "word:s575:pc3", "line": 1, "pc": 3, "script_id": 575, "source": "word", "translation": "合欢：“……六庆馆学园？”", "unit": 0}
-{"codec": "cp932", "key": "word:s575:pc5", "line": 2, "pc": 5, "script_id": 575, "source": "word", "translation": "研究员 A：“没错。是和这座研究所同处一座山中的学园。”", "unit": 1}
-{"codec": "cp932", "key": "word:s575:pc7", "line": 3, "pc": 7, "script_id": 575, "source": "word", "translation": "研究员 B：“还是全寄宿制哦。虽然历史尚浅，却是所相当不错的学园。”", "unit": 2}
-{"codec": "cp932", "key": "word:s575:pc10", "line": 4, "pc": 10, "script_id": 575, "source": "word", "translation": "合欢：“我，也能去学园上学吗？普通的……", "unit": 3}
-{"codec": "cp932", "key": "word:s575:pc12", "line": 4, "pc": 12, "script_id": 575, "source": "word", "translation": "和其他孩子一样吗？”", "unit": 4}
-{"codec": "cp932", "key": "word:s575:pc14", "line": 5, "pc": 14, "script_id": 575, "source": "word", "translation": "研究员 A：“当然。多交些朋友会很好。”", "unit": 5}
+{"codec": "cp932", "key": "word:s575:pc5", "line": 2, "pc": 5, "script_id": 575, "source": "word", "translation": "研究员 A：“对。那所学园和研究所就在同一座山上。”", "unit": 1}
+{"codec": "cp932", "key": "word:s575:pc7", "line": 3, "pc": 7, "script_id": 575, "source": "word", "translation": "研究员 B：“全寄宿制。建校没多久，地方倒是挺不错的。”", "unit": 2}
+{"codec": "cp932", "key": "word:s575:pc10", "line": 4, "pc": 10, "script_id": 575, "source": "word", "translation": "合欢：“我也能去学园上学吗？像普通的……", "unit": 3}
+{"codec": "cp932", "key": "word:s575:pc12", "line": 4, "pc": 12, "script_id": 575, "source": "word", "translation": "像其他孩子一样？”", "unit": 4}
+{"codec": "cp932", "key": "word:s575:pc14", "line": 5, "pc": 14, "script_id": 575, "source": "word", "translation": "研究员 A：“当然。多交几个朋友吧。”", "unit": 5}
 {"codec": "cp932", "key": "word:s575:pc17", "line": 6, "pc": 17, "script_id": 575, "source": "word", "translation": "合欢：“……”", "unit": 6}
 {"codec": "cp932", "key": "word:s575:pc19", "line": 7, "pc": 19, "script_id": 575, "source": "word", "translation": "到地上去，就能像普通孩子们一样学习。", "unit": 7}
 {"codec": "cp932", "key": "word:s575:pc21", "line": 7, "pc": 21, "script_id": 575, "source": "word", "translation": "就能过和普通孩子一样的生活。", "unit": 8}
-{"codec": "cp932", "key": "word:s575:pc23", "line": 7, "pc": 23, "script_id": 575, "source": "word", "translation": "这件事，让我由衷地高兴。", "unit": 9}
-{"codec": "cp932", "key": "word:s575:pc25", "line": 8, "pc": 25, "script_id": 575, "source": "word", "translation": "可是，要我纯粹地高兴——", "unit": 10}
-{"codec": "cp932", "key": "word:s575:pc27", "line": 8, "pc": 27, "script_id": 575, "source": "word", "translation": "我被展示过的悲剧，实在太多了。", "unit": 11}
-{"codec": "cp932", "key": "word:s575:pc29", "line": 9, "pc": 29, "script_id": 575, "source": "word", "translation": "这次一定也会有什么……我不禁这样怀疑。", "unit": 12}
-{"codec": "cp932", "key": "word:s575:pc31", "line": 10, "pc": 31, "script_id": 575, "source": "word", "translation": "研究员 A：“为了让你能顺利地过地上的生活，", "unit": 13}
-{"codec": "cp932", "key": "word:s575:pc33", "line": 10, "pc": 33, "script_id": 575, "source": "word", "translation": "我们也准备了辅助人员。”", "unit": 14}
-{"codec": "cp932", "key": "word:s575:pc35", "line": 11, "pc": 35, "script_id": 575, "source": "word", "translation": "辅助人员……说白了，就是监视员呢。", "unit": 15}
-{"codec": "cp932", "key": "word:s575:pc37", "line": 11, "pc": 37, "script_id": 575, "source": "word", "translation": "会以老师的身份前来赴任吗？", "unit": 16}
+{"codec": "cp932", "key": "word:s575:pc23", "line": 7, "pc": 23, "script_id": 575, "source": "word", "translation": "光是想想，我就打心眼里高兴。", "unit": 9}
+{"codec": "cp932", "key": "word:s575:pc25", "line": 8, "pc": 25, "script_id": 575, "source": "word", "translation": "可我已经被逼着看了太多悲剧，", "unit": 10}
+{"codec": "cp932", "key": "word:s575:pc27", "line": 8, "pc": 27, "script_id": 575, "source": "word", "translation": "实在没法只顾着高兴。", "unit": 11}
+{"codec": "cp932", "key": "word:s575:pc29", "line": 9, "pc": 29, "script_id": 575, "source": "word", "translation": "我忍不住怀疑……这次一定也有什么蹊跷。", "unit": 12}
+{"codec": "cp932", "key": "word:s575:pc31", "line": 10, "pc": 31, "script_id": 575, "source": "word", "translation": "研究员 A：“为了让你在地上生活得顺利些，", "unit": 13}
+{"codec": "cp932", "key": "word:s575:pc33", "line": 10, "pc": 33, "script_id": 575, "source": "word", "translation": "我们还给你安排了个帮手。”", "unit": 14}
+{"codec": "cp932", "key": "word:s575:pc35", "line": 11, "pc": 35, "script_id": 575, "source": "word", "translation": "帮手……说白了，就是派人盯着我吧。", "unit": 15}
+{"codec": "cp932", "key": "word:s575:pc37", "line": 11, "pc": 37, "script_id": 575, "source": "word", "translation": "会来学园里当老师吗？", "unit": 16}
 {"codec": "cp932", "key": "word:s575:pc39", "line": 12, "pc": 39, "script_id": 575, "source": "word", "translation": "研究员 A：“进来吧。”", "unit": 17}
 {"codec": "cp932", "key": "word:s575:pc43", "line": 13, "pc": 43, "script_id": 575, "source": "word", "translation": "？？？／叶：“打扰了。”", "unit": 18}
 {"codec": "cp932", "key": "word:s575:pc45", "line": 14, "pc": 45, "script_id": 575, "source": "word", "translation": "出现在眼前的，是和我年纪相仿的女孩。", "unit": 19}
-{"codec": "cp932", "key": "word:s575:pc47", "line": 14, "pc": 47, "script_id": 575, "source": "word", "translation": "真意外……我本以为她肯定年长些……", "unit": 20}
+{"codec": "cp932", "key": "word:s575:pc47", "line": 14, "pc": 47, "script_id": 575, "source": "word", "translation": "真没想到……我还以为一定会是个比我大的人……", "unit": 20}
 {"codec": "cp932", "key": "word:s575:pc49", "line": 15, "pc": 49, "script_id": 575, "source": "word", "translation": "……", "unit": 21}
 {"codec": "cp932", "key": "word:s575:pc51", "line": 16, "pc": 51, "script_id": 575, "source": "word", "translation": "因为我很少有机会和同龄的孩子说话……", "unit": 22}
 {"codec": "cp932", "key": "word:s575:pc54", "line": 17, "pc": 54, "script_id": 575, "source": "word", "translation": "叶：“初次见面，我叫叶。”", "unit": 23}
 {"codec": "cp932", "key": "word:s575:pc57", "line": 18, "pc": 57, "script_id": 575, "source": "word", "translation": "合欢：“初次见面，我叫合欢。”", "unit": 24}
 {"codec": "cp932", "key": "word:s575:pc59", "line": 19, "pc": 59, "script_id": 575, "source": "word", "translation": "我握住了叶同学伸来的手。", "unit": 25}
 {"codec": "cp932", "key": "word:s575:pc61", "line": 19, "pc": 61, "script_id": 575, "source": "word", "translation": "那只手很小，却非常冰冷。", "unit": 26}
-{"codec": "cp932", "key": "word:s575:pc63", "line": 20, "pc": 63, "script_id": 575, "source": "word", "translation": "……有个我在为此感到高兴。", "unit": 27}
-{"codec": "cp932", "key": "word:s575:pc65", "line": 20, "pc": 65, "script_id": 575, "source": "word", "translation": "这是我第一个同性朋友。", "unit": 28}
+{"codec": "cp932", "key": "word:s575:pc63", "line": 20, "pc": 63, "script_id": 575, "source": "word", "translation": "……我心里竟有点高兴。", "unit": 27}
+{"codec": "cp932", "key": "word:s575:pc65", "line": 20, "pc": 65, "script_id": 575, "source": "word", "translation": "这是我第一次和女孩子交朋友。", "unit": 28}
 {"codec": "cp932", "key": "word:s575:pc76", "line": 21, "pc": 76, "script_id": 575, "source": "word", "translation": "菜月：“……”", "unit": 29}
-{"codec": "cp932", "key": "word:s575:pc78", "line": 22, "pc": 78, "script_id": 575, "source": "word", "translation": "研究员 C：“哦，意外地还挺像那么回事。”", "unit": 30}
-{"codec": "cp932", "key": "word:s575:pc81", "line": 23, "pc": 81, "script_id": 575, "source": "word", "translation": "菜月：“说是今年四月起新来赴任的英语教师呢。”", "unit": 31}
-{"codec": "cp932", "key": "word:s575:pc83", "line": 24, "pc": 83, "script_id": 575, "source": "word", "translation": "研究员 C：“爱喝酒的佣兵偏偏去当什么教师啊……", "unit": 32}
-{"codec": "cp932", "key": "word:s575:pc85", "line": 24, "pc": 85, "script_id": 575, "source": "word", "translation": "岂不是只会给孩子们带来坏影响？”", "unit": 33}
-{"codec": "cp932", "key": "word:s575:pc91", "line": 25, "pc": 91, "script_id": 575, "source": "word", "translation": "菜月：“工作的话，我自有办法。”", "unit": 34}
+{"codec": "cp932", "key": "word:s575:pc78", "line": 22, "pc": 78, "script_id": 575, "source": "word", "translation": "研究员 C：“嚯，换身打扮还真认不出来了。”", "unit": 30}
+{"codec": "cp932", "key": "word:s575:pc81", "line": 23, "pc": 81, "script_id": 575, "source": "word", "translation": "菜月：“说是让我从今年四月起去当英语老师。”", "unit": 31}
+{"codec": "cp932", "key": "word:s575:pc83", "line": 24, "pc": 83, "script_id": 575, "source": "word", "translation": "研究员 C：“你个酒鬼佣兵，干什么不好，偏要当老师……", "unit": 32}
+{"codec": "cp932", "key": "word:s575:pc85", "line": 24, "pc": 85, "script_id": 575, "source": "word", "translation": "就不怕把孩子们带坏了？”", "unit": 33}
+{"codec": "cp932", "key": "word:s575:pc91", "line": 25, "pc": 91, "script_id": 575, "source": "word", "translation": "菜月：“既然是工作，我自然有办法。”", "unit": 34}
 {"codec": "cp932", "key": "word:s575:pc93", "line": 26, "pc": 93, "script_id": 575, "source": "word", "translation": "研究员 C：“我知道。可别忘了原本的任务。”", "unit": 35}
-{"codec": "cp932", "key": "word:s575:pc99", "line": 27, "pc": 99, "script_id": 575, "source": "word", "translation": "菜月：“护卫次代的‘睡美人’嘛，理所当然。”", "unit": 36}
-{"codec": "cp932", "key": "word:s575:pc105", "line": 28, "pc": 105, "script_id": 575, "source": "word", "translation": "菜月：“比起这个，那孩子没问题吗？”", "unit": 37}
+{"codec": "cp932", "key": "word:s575:pc99", "line": 27, "pc": 99, "script_id": 575, "source": "word", "translation": "菜月：“保护下一代‘睡美人’嘛，我当然记得。”", "unit": 36}
+{"codec": "cp932", "key": "word:s575:pc105", "line": 28, "pc": 105, "script_id": 575, "source": "word", "translation": "菜月：“倒是那孩子，没问题吗？”", "unit": 37}
 {"codec": "cp932", "key": "word:s575:pc107", "line": 29, "pc": 107, "script_id": 575, "source": "word", "translation": "研究员 C：“那孩子？啊……你说的是叶啊。”", "unit": 38}
 {"codec": "cp932", "key": "word:s575:pc109", "line": 30, "pc": 109, "script_id": 575, "source": "word", "translation": "研究员 C：“虽然年轻，但非常优秀。而且是上头亲自提拔的。", "unit": 39}
 {"codec": "cp932", "key": "word:s575:pc111", "line": 30, "pc": 111, "script_id": 575, "source": "word", "translation": "不会错的。”", "unit": 40}
 {"codec": "cp932", "key": "word:s575:pc114", "line": 31, "pc": 114, "script_id": 575, "source": "word", "translation": "菜月：“是啊……”", "unit": 41}
-{"codec": "cp932", "key": "word:s575:pc117", "line": 32, "pc": 117, "script_id": 575, "source": "word", "translation": "菜月：“本事看上去倒是不小……呢。”", "unit": 42}
+{"codec": "cp932", "key": "word:s575:pc117", "line": 32, "pc": 117, "script_id": 575, "source": "word", "translation": "菜月：“看起来倒是挺能干的……是吧。”", "unit": 42}
 {"codec": "cp932", "key": "word:s575:pc125", "line": 33, "pc": 125, "script_id": 575, "source": "word", "translation": "……", "unit": 43}
 {"codec": "cp932", "key": "word:s575:pc127", "line": 34, "pc": 127, "script_id": 575, "source": "word", "translation": "……", "unit": 44}
 {"codec": "cp932", "key": "word:s575:pc129", "line": 35, "pc": 129, "script_id": 575, "source": "word", "translation": "……", "unit": 45}

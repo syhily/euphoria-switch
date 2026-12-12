@@ -24,7 +24,7 @@
 {"codec": "cp932", "key": "word:s202:pc51", "line": 22, "pc": 51, "script_id": 202, "source": "word", "translation": "我撑起上半身。", "unit": 23}
 {"codec": "cp932", "key": "word:s202:pc59", "line": 23, "pc": 59, "script_id": 202, "source": "word", "translation": "回头一看，叶也在床上坐了起来。她双脚落地站起身，看着我。", "unit": 24}
 {"codec": "cp932", "key": "word:s202:pc62", "line": 24, "pc": 62, "script_id": 202, "source": "word", "translation": "叶：“去外面聊一会儿吧？”", "unit": 25}
-{"codec": "cp932", "key": "word:s202:pc64", "line": 25, "pc": 64, "script_id": 202, "source": "word", "translation": "惠辅：“……也是。”", "unit": 26}
+{"codec": "cp932", "key": "word:s202:pc64", "line": 25, "pc": 64, "script_id": 202, "source": "word", "translation": "惠辅：“……也好。”", "unit": 26}
 {"codec": "cp932", "key": "word:s202:pc70", "line": 26, "pc": 70, "script_id": 202, "source": "word", "translation": "我们留意着别吵醒另外两人，悄悄离开了房间。", "unit": 27}
 {"codec": "cp932", "key": "word:s202:pc76", "line": 27, "pc": 76, "script_id": 202, "source": "word", "translation": "主房间的灯也熄了。门上方的红色指示灯，让人联想到应急灯。简直像深夜的医院。", "unit": 28}
 {"codec": "cp932", "key": "word:s202:pc78", "line": 28, "pc": 78, "script_id": 202, "source": "word", "translation": "我和叶沉默地在主房间里走着。像绕着中央那群监视器转圈似的往前走。", "unit": 29}
@@ -50,7 +50,7 @@
 {"codec": "cp932", "key": "word:s202:pc152", "line": 48, "pc": 152, "script_id": 202, "source": "word", "translation": "听到我的呼唤，叶把接下来的话咽了回去。", "unit": 49}
 {"codec": "cp932", "key": "word:s202:pc154", "line": 49, "pc": 154, "script_id": 202, "source": "word", "translation": "叶接下来想说什么，我很清楚。", "unit": 50}
 {"codec": "cp932", "key": "word:s202:pc156", "line": 49, "pc": 156, "script_id": 202, "source": "word", "translation": "所以我不想让她说出来。", "unit": 51}
-{"codec": "cp932", "key": "word:s202:pc158", "line": 50, "pc": 158, "script_id": 202, "source": "word", "translation": "惠辅：“别再说了。”", "unit": 52}
+{"codec": "cp932", "key": "word:s202:pc158", "line": 50, "pc": 158, "script_id": 202, "source": "word", "translation": "惠辅：“别再往下说了。”", "unit": 52}
 {"codec": "cp932", "key": "word:s202:pc164", "line": 51, "pc": 164, "script_id": 202, "source": "word", "translation": "叶：“可是呀，小惠。”", "unit": 53}
 {"codec": "cp932", "key": "word:s202:pc166", "line": 52, "pc": 166, "script_id": 202, "source": "word", "translation": "惠辅：“求你了。”", "unit": 54}
 {"codec": "cp932", "key": "word:s202:pc172", "line": 53, "pc": 172, "script_id": 202, "source": "word", "translation": "叶：“……”", "unit": 55}
@@ -125,7 +125,7 @@
 {"codec": "cp932", "key": "word:s202:pc370", "line": 121, "pc": 370, "script_id": 202, "source": "word", "translation": "好想回家啊，叶。", "unit": 124}
 {"codec": "cp932", "key": "word:s202:pc372", "line": 122, "pc": 372, "script_id": 202, "source": "word", "translation": "我们两个人，一起回去吧。", "unit": 125}
 {"codec": "cp932", "key": "word:s202:pc381", "line": 123, "pc": 381, "script_id": 202, "source": "word", "translation": "回到房间，钻进被窝。", "unit": 126}
-{"codec": "cp932", "key": "word:s202:pc384", "line": 124, "pc": 384, "script_id": 202, "source": "word", "translation": "一闭上眼，睡意立刻就来了。", "unit": 127}
+{"codec": "cp932", "key": "word:s202:pc384", "line": 124, "pc": 384, "script_id": 202, "source": "word", "translation": "一闭上眼，睡意就来了。", "unit": 127}
 {"codec": "cp932", "key": "word:s202:pc386", "line": 125, "pc": 386, "script_id": 202, "source": "word", "translation": "……", "unit": 128}
 {"codec": "cp932", "key": "word:s202:pc388", "line": 126, "pc": 388, "script_id": 202, "source": "word", "translation": "……", "unit": 129}
 {"codec": "cp932", "key": "word:s202:pc390", "line": 127, "pc": 390, "script_id": 202, "source": "word", "translation": "……", "unit": 130}

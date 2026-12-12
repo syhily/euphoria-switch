@@ -35,7 +35,7 @@
 {"codec": "cp932", "key": "word:s180:pc108", "line": 32, "pc": 108, "script_id": 180, "source": "word", "translation": "水中的老师非常美丽。", "unit": 34}
 {"codec": "cp932", "key": "word:s180:pc110", "line": 33, "pc": 110, "script_id": 180, "source": "word", "translation": "头发在水中摇曳起舞。", "unit": 35}
 {"codec": "cp932", "key": "word:s180:pc112", "line": 33, "pc": 112, "script_id": 180, "source": "word", "translation": "我想起了在水槽里如起舞般游动的热带鱼。", "unit": 36}
-{"codec": "cp932", "key": "word:s180:pc114", "line": 34, "pc": 114, "script_id": 180, "source": "word", "translation": "会冒出这种念头，也许就说明我已经彻底不正常了。", "unit": 37}
+{"codec": "cp932", "key": "word:s180:pc114", "line": 34, "pc": 114, "script_id": 180, "source": "word", "translation": "会这么想，也许我真的已经彻底不正常了。", "unit": 37}
 {"codec": "cp932", "key": "word:s180:pc116", "line": 35, "pc": 116, "script_id": 180, "source": "word", "translation": "老师明明……已经知道自己会死，却一直对我说着话。", "unit": 38}
 {"codec": "cp932", "key": "word:s180:pc118", "line": 36, "pc": 118, "script_id": 180, "source": "word", "translation": "她一直在……担心我……", "unit": 39}
 {"codec": "cp932", "key": "word:s180:pc121", "line": 37, "pc": 121, "script_id": 180, "source": "word", "translation": "菜月：“不要放弃……”", "unit": 40}
@@ -54,7 +54,7 @@
 {"codec": "cp932", "key": "word:s180:pc156", "line": 48, "pc": 156, "script_id": 180, "source": "word", "translation": "水中的老师非常美丽。", "unit": 53}
 {"codec": "cp932", "key": "word:s180:pc158", "line": 49, "pc": 158, "script_id": 180, "source": "word", "translation": "头发在水中摇曳起舞。", "unit": 54}
 {"codec": "cp932", "key": "word:s180:pc160", "line": 49, "pc": 160, "script_id": 180, "source": "word", "translation": "我想起了在水槽里如起舞般游动的热带鱼。", "unit": 55}
-{"codec": "cp932", "key": "word:s180:pc162", "line": 50, "pc": 162, "script_id": 180, "source": "word", "translation": "虽然会有这种想法本身，也许就意味着我已经彻底不正常了。", "unit": 56}
+{"codec": "cp932", "key": "word:s180:pc162", "line": 50, "pc": 162, "script_id": 180, "source": "word", "translation": "会这么想，也许我真的已经彻底不正常了。", "unit": 56}
 {"codec": "cp932", "key": "word:s180:pc164", "line": 51, "pc": 164, "script_id": 180, "source": "word", "translation": "另一个我在嗤笑。", "unit": 57}
 {"codec": "cp932", "key": "word:s180:pc167", "line": 52, "pc": 167, "script_id": 180, "source": "word", "translation": "反正，从一开始就已经坏掉了吧？", "unit": 58}
 {"codec": "cp932", "key": "word:s180:pc169", "line": 53, "pc": 169, "script_id": 180, "source": "word", "translation": "其实——你不就是想看老师这副样子吗？", "unit": 59}
@@ -91,6 +91,6 @@
 {"codec": "cp932", "key": "word:s180:pc247", "line": 81, "pc": 247, "script_id": 180, "source": "word", "translation": "我站在门前。", "unit": 90}
 {"codec": "cp932", "key": "word:s180:pc250", "line": 82, "pc": 250, "script_id": 180, "source": "word", "translation": "合成声：“第二回合。”", "unit": 91}
 {"codec": "cp932", "key": "word:s180:pc254", "line": 83, "pc": 254, "script_id": 180, "source": "word", "translation": "合成声：“门即将打开。”", "unit": 92}
-{"codec": "cp932", "key": "word:s180:pc256", "line": 84, "pc": 256, "script_id": 180, "source": "word", "translation": "诶？", "unit": 93}
+{"codec": "cp932", "key": "word:s180:pc256", "line": 84, "pc": 256, "script_id": 180, "source": "word", "translation": "咦？", "unit": 93}
 {"codec": "cp932", "key": "word:s180:pc258", "line": 85, "pc": 258, "script_id": 180, "source": "word", "translation": "目标对象的名字呢？救出条件呢？", "unit": 94}
 {"codec": "cp932", "key": "word:s180:pc261", "line": 86, "pc": 261, "script_id": 180, "source": "word", "translation": "门上的传感器仿佛在嘲笑不知所措的我似的起了反应。门开了。", "unit": 95}

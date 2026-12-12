@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s289:pc7", "line": 3, "pc": 7, "script_id": 289, "source": "word", "translation": "我解开动弹不得的白夜同学的手枷，", "unit": 2}
 {"codec": "cp932", "key": "word:s289:pc9", "line": 3, "pc": 9, "script_id": 289, "source": "word", "translation": "让她仰面躺好，脱下制服盖在她身上。", "unit": 3}
 {"codec": "cp932", "key": "word:s289:pc12", "line": 4, "pc": 12, "script_id": 289, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 4}
-{"codec": "cp932", "key": "word:s289:pc19", "line": 5, "pc": 19, "script_id": 289, "source": "word", "translation": "这样一来，第三扇门就会打开。", "unit": 5}
+{"codec": "cp932", "key": "word:s289:pc19", "line": 5, "pc": 19, "script_id": 289, "source": "word", "translation": "这下第三扇门就会开了。", "unit": 5}
 {"codec": "cp932", "key": "word:s289:pc22", "line": 6, "pc": 22, "script_id": 289, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 6}
 {"codec": "cp932", "key": "word:s289:pc27", "line": 7, "pc": 27, "script_id": 289, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 7}
 {"codec": "cp932", "key": "word:s289:pc30", "line": 8, "pc": 30, "script_id": 289, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请在任意时机退出。”", "unit": 8}
@@ -62,12 +62,12 @@
 {"codec": "cp932", "key": "word:s289:pc159", "line": 53, "pc": 159, "script_id": 289, "source": "word", "translation": "凛音：“对。可万一是我记错了，哪里都没有地板上的机关呢？”", "unit": 61}
 {"codec": "cp932", "key": "word:s289:pc162", "line": 54, "pc": 162, "script_id": 289, "source": "word", "translation": "凛音：“希望之后的绝望，会黑暗深沉得可怕……所以我想，在找到之前不能说。”", "unit": 62}
 {"codec": "cp932", "key": "word:s289:pc164", "line": 55, "pc": 164, "script_id": 289, "source": "word", "translation": "惠辅：“地板上的机关，是什么样的东西？能当作逃出去的线索来用吗？”", "unit": 63}
-{"codec": "cp932", "key": "word:s289:pc167", "line": 56, "pc": 167, "script_id": 289, "source": "word", "translation": "凛音：“如果我的记忆没错，就能通往别的地方。运气好的话，还能逃到外面。”", "unit": 64}
+{"codec": "cp932", "key": "word:s289:pc167", "line": 56, "pc": 167, "script_id": 289, "source": "word", "translation": "凛音：“如果我没记错，这里能通到别的地方。顺利的话，还能到外面去。”", "unit": 64}
 {"codec": "cp932", "key": "word:s289:pc169", "line": 57, "pc": 169, "script_id": 289, "source": "word", "translation": "惠辅：“外面吗……”", "unit": 65}
 {"codec": "cp932", "key": "word:s289:pc172", "line": 58, "pc": 172, "script_id": 289, "source": "word", "translation": "凛音：“游戏已经来到第三次了。所以，或许没有必要特意去冒这个险。”", "unit": 66}
 {"codec": "cp932", "key": "word:s289:pc175", "line": 59, "pc": 175, "script_id": 289, "source": "word", "translation": "凛音：“我也不是不想要剩下的惩罚。”", "unit": 67}
 {"codec": "cp932", "key": "word:s289:pc178", "line": 60, "pc": 178, "script_id": 289, "source": "word", "translation": "凛音：“但是……考虑到已经精疲力竭的其他人，继续寻找出去的手段并不是徒劳。”", "unit": 68}
-{"codec": "cp932", "key": "word:s289:pc180", "line": 61, "pc": 180, "script_id": 289, "source": "word", "translation": "惠辅：“说得对。”", "unit": 69}
+{"codec": "cp932", "key": "word:s289:pc180", "line": 61, "pc": 180, "script_id": 289, "source": "word", "translation": "惠辅：“是啊。”", "unit": 69}
 {"codec": "cp932", "key": "word:s289:pc182", "line": 62, "pc": 182, "script_id": 289, "source": "word", "translation": "惠辅：“我觉得白夜同学说得对。在找到地板上的机关之前，不应该告诉其他人。”", "unit": 70}
 {"codec": "cp932", "key": "word:s289:pc184", "line": 63, "pc": 184, "script_id": 289, "source": "word", "translation": "惠辅：“但如果找到了，就和其他人商量吧。只要有人希望尽早逃离这个地方，就值得一试。”", "unit": 71}
 {"codec": "cp932", "key": "word:s289:pc186", "line": 64, "pc": 186, "script_id": 289, "source": "word", "translation": "惠辅：“不过，说到剩下的地方……第四、五次解锁用的单间……还有，VIP 室吗？”", "unit": 72}

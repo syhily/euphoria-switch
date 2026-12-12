@@ -1,5 +1,5 @@
 {"codec": "cp932", "key": "word:s287:pc3", "line": 1, "pc": 3, "script_id": 287, "source": "word", "translation": "惠辅：“……”", "unit": 0}
-{"codec": "cp932", "key": "word:s287:pc5", "line": 2, "pc": 5, "script_id": 287, "source": "word", "translation": "“声音”重复着相同的内容。", "unit": 1}
+{"codec": "cp932", "key": "word:s287:pc5", "line": 2, "pc": 5, "script_id": 287, "source": "word", "translation": "“声音”又把刚才的话重复了一遍。", "unit": 1}
 {"codec": "cp932", "key": "word:s287:pc7", "line": 2, "pc": 7, "script_id": 287, "source": "word", "translation": "这期间没有交谈，我们一直静静地站着。", "unit": 2}
 {"codec": "cp932", "key": "word:s287:pc12", "line": 3, "pc": 12, "script_id": 287, "source": "word", "translation": "电灯熄灭。", "unit": 3}
 {"codec": "cp932", "key": "word:s287:pc14", "line": 4, "pc": 14, "script_id": 287, "source": "word", "translation": "箱子就会出现。", "unit": 4}
@@ -7,9 +7,9 @@
 {"codec": "cp932", "key": "word:s287:pc19", "line": 6, "pc": 19, "script_id": 287, "source": "word", "translation": "白色房间里，出现了箱子。", "unit": 6}
 {"codec": "cp932", "key": "word:s287:pc27", "line": 7, "pc": 27, "script_id": 287, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 7}
 {"codec": "cp932", "key": "word:s287:pc29", "line": 8, "pc": 29, "script_id": 287, "source": "word", "translation": "箱子打开的同时，", "unit": 8}
-{"codec": "cp932", "key": "word:s287:pc31", "line": 8, "pc": 31, "script_id": 287, "source": "word", "translation": "鲜红的文字清晰地显示在墙上。", "unit": 9}
+{"codec": "cp932", "key": "word:s287:pc31", "line": 8, "pc": 31, "script_id": 287, "source": "word", "translation": "墙上清晰地映出了红字。", "unit": 9}
 {"codec": "cp932", "key": "word:s287:pc33", "line": 9, "pc": 33, "script_id": 287, "source": "word", "translation": "即使看到指令，白夜同学也没有动摇。", "unit": 10}
-{"codec": "cp932", "key": "word:s287:pc35", "line": 10, "pc": 35, "script_id": 287, "source": "word", "translation": "带着一如既往、令人联想到深邃湖面的平静双眼，", "unit": 11}
+{"codec": "cp932", "key": "word:s287:pc35", "line": 10, "pc": 35, "script_id": 287, "source": "word", "translation": "那双眼睛一如既往地平静，让我想起幽深的湖水。", "unit": 11}
 {"codec": "cp932", "key": "word:s287:pc37", "line": 10, "pc": 37, "script_id": 287, "source": "word", "translation": "白夜同学注视着我。", "unit": 12}
 {"codec": "cp932", "key": "word:s287:pc46", "line": 11, "pc": 46, "script_id": 287, "source": "word", "translation": "凛音：“你怎么对待我都可以。”", "unit": 13}
 {"codec": "cp932", "key": "word:s287:pc52", "line": 12, "pc": 52, "script_id": 287, "source": "word", "translation": "凛音：“虽然我说过，要如何接受你的行为，是我的自由……”", "unit": 14}
@@ -30,7 +30,7 @@
 {"codec": "cp932", "key": "word:s287:pc102", "line": 27, "pc": 102, "script_id": 287, "source": "word", "translation": "惠辅：“……”", "unit": 29}
 {"codec": "cp932", "key": "word:s287:pc104", "line": 28, "pc": 104, "script_id": 287, "source": "word", "translation": "我们在同一个地方做着同样的事，却各自随心怀着不同的情感。宛如一场同床异梦。", "unit": 30}
 {"codec": "cp932", "key": "word:s287:pc106", "line": 29, "pc": 106, "script_id": 287, "source": "word", "translation": "回想起来的，是第二次选择她时的对话。", "unit": 31}
-{"codec": "cp932", "key": "word:s287:pc120", "line": 30, "pc": 120, "script_id": 287, "source": "word", "translation": "凛音：“在这个世界被给予的痛苦，无一不是惩罚。”", "unit": 32}
+{"codec": "cp932", "key": "word:s287:pc120", "line": 30, "pc": 120, "script_id": 287, "source": "word", "translation": "凛音：“这世上，一切苦痛都是惩罚。”", "unit": 32}
 {"codec": "cp932", "key": "word:s287:pc122", "line": 31, "pc": 122, "script_id": 287, "source": "word", "translation": "惠辅：“白夜同学你……”", "unit": 33}
 {"codec": "cp932", "key": "word:s287:pc124", "line": 32, "pc": 124, "script_id": 287, "source": "word", "translation": "惠辅：“做过该受惩罚的事吗？是犯了罪，所以想要接受惩罚吗？”", "unit": 34}
 {"codec": "cp932", "key": "word:s287:pc130", "line": 33, "pc": 130, "script_id": 287, "source": "word", "translation": "凛音：“可以说是，也可以说不是。”", "unit": 35}

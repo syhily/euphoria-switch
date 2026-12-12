@@ -1,5 +1,5 @@
 {"codec": "cp932", "key": "word:s256:pc8", "line": 1, "pc": 8, "script_id": 256, "source": "word", "translation": "叶：“小惠。”", "unit": 0}
-{"codec": "cp932", "key": "word:s256:pc10", "line": 2, "pc": 10, "script_id": 256, "source": "word", "translation": "叶走近过来。", "unit": 1}
+{"codec": "cp932", "key": "word:s256:pc10", "line": 2, "pc": 10, "script_id": 256, "source": "word", "translation": "叶朝我走来。", "unit": 1}
 {"codec": "cp932", "key": "word:s256:pc16", "line": 3, "pc": 16, "script_id": 256, "source": "word", "translation": "叶：“下一次奖励游戏……我觉得一定又会是我们两个。”", "unit": 2}
 {"codec": "cp932", "key": "word:s256:pc18", "line": 4, "pc": 18, "script_id": 256, "source": "word", "translation": "惠辅：“是啊……”", "unit": 3}
 {"codec": "cp932", "key": "word:s256:pc31", "line": 5, "pc": 31, "script_id": 256, "source": "word", "translation": "叶：“下一次，想两个人一起在那房间里过夜呢。”", "unit": 4}

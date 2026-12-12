@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s368:pc3", "line": 1, "pc": 3, "script_id": 368, "source": "word", "translation": "合成声：“请把钥匙放回箱子。”", "unit": 0}
 {"codec": "cp932", "key": "word:s368:pc5", "line": 2, "pc": 5, "script_id": 368, "source": "word", "translation": "老师动不了。我尽量轻手轻脚地取下道具，放进箱里。", "unit": 1}
 {"codec": "cp932", "key": "word:s368:pc8", "line": 3, "pc": 8, "script_id": 368, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 2}
-{"codec": "cp932", "key": "word:s368:pc15", "line": 4, "pc": 15, "script_id": 368, "source": "word", "translation": "通关了……这样一来，第二扇门就开了。", "unit": 3}
+{"codec": "cp932", "key": "word:s368:pc15", "line": 4, "pc": 15, "script_id": 368, "source": "word", "translation": "通过了……这下第二扇门就会开了。", "unit": 3}
 {"codec": "cp932", "key": "word:s368:pc18", "line": 5, "pc": 18, "script_id": 368, "source": "word", "translation": "合成声：“将解除当前位置的门锁。”", "unit": 4}
 {"codec": "cp932", "key": "word:s368:pc23", "line": 6, "pc": 23, "script_id": 368, "source": "word", "translation": "合成声：“移动到主房间后，‘解锁者’与‘钥匙孔’站上指定位置，正面隔断门将开启一扇。”", "unit": 5}
 {"codec": "cp932", "key": "word:s368:pc26", "line": 7, "pc": 26, "script_id": 368, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请在任意时机退出。”", "unit": 6}

@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s364:pc5", "line": 1, "pc": 5, "script_id": 364, "source": "word", "translation": "照明熄灭了。", "unit": 0}
-{"codec": "cp932", "key": "word:s364:pc7", "line": 1, "pc": 7, "script_id": 364, "source": "word", "translation": "在彻底的黑暗里，我感觉身体微微绷紧。", "unit": 1}
+{"codec": "cp932", "key": "word:s364:pc7", "line": 1, "pc": 7, "script_id": 364, "source": "word", "translation": "眼前一片漆黑，我感到身子微微绷紧了。", "unit": 1}
 {"codec": "cp932", "key": "word:s364:pc10", "line": 2, "pc": 10, "script_id": 364, "source": "word", "translation": "灯亮了。", "unit": 2}
-{"codec": "cp932", "key": "word:s364:pc13", "line": 3, "pc": 13, "script_id": 364, "source": "word", "translation": "箱子放在地板上。", "unit": 3}
+{"codec": "cp932", "key": "word:s364:pc13", "line": 3, "pc": 13, "script_id": 364, "source": "word", "translation": "地板上放着一个箱子。", "unit": 3}
 {"codec": "cp932", "key": "word:s364:pc15", "line": 4, "pc": 15, "script_id": 364, "source": "word", "translation": "依然不知道它是怎么被搬进来的。", "unit": 4}
 {"codec": "cp932", "key": "word:s364:pc17", "line": 5, "pc": 17, "script_id": 364, "source": "word", "translation": "我走向箱子。", "unit": 5}
 {"codec": "cp932", "key": "word:s364:pc19", "line": 5, "pc": 19, "script_id": 364, "source": "word", "translation": "我按下了箱子的开合开关。", "unit": 6}
@@ -9,7 +9,7 @@
 {"codec": "cp932", "key": "word:s364:pc23", "line": 7, "pc": 23, "script_id": 364, "source": "word", "translation": "箱子里的东西映入眼帘。", "unit": 8}
 {"codec": "cp932", "key": "word:s364:pc25", "line": 7, "pc": 25, "script_id": 364, "source": "word", "translation": "这就是这次的钥匙。", "unit": 9}
 {"codec": "cp932", "key": "word:s364:pc27", "line": 8, "pc": 27, "script_id": 364, "source": "word", "translation": "箱子打开的同时，", "unit": 10}
-{"codec": "cp932", "key": "word:s364:pc29", "line": 8, "pc": 29, "script_id": 364, "source": "word", "translation": "解锁条件清晰地投射在墙上。", "unit": 11}
+{"codec": "cp932", "key": "word:s364:pc29", "line": 8, "pc": 29, "script_id": 364, "source": "word", "translation": "墙上清清楚楚地映出了解锁条件。", "unit": 11}
 {"codec": "cp932", "key": "word:s364:pc31", "line": 9, "pc": 31, "script_id": 364, "source": "word", "translation": "红色的文字映入眼中，格外刺眼。", "unit": 12}
 {"codec": "cp932", "key": "word:s364:pc40", "line": 10, "pc": 40, "script_id": 364, "source": "word", "translation": "菜月：“……！……”", "unit": 13}
 {"codec": "cp932", "key": "word:s364:pc42", "line": 11, "pc": 42, "script_id": 364, "source": "word", "translation": "老师的脸色变了。确实在动摇。", "unit": 14}

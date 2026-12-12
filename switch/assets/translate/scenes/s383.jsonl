@@ -1,8 +1,8 @@
 {"codec": "cp932", "key": "word:s383:pc2", "line": 1, "pc": 2, "script_id": 383, "source": "word", "translation": "一进房间，我便松开了手。", "unit": 0}
-{"codec": "cp932", "key": "word:s383:pc5", "line": 2, "pc": 5, "script_id": 383, "source": "word", "translation": "熟悉的“声音”回响起来。", "unit": 1}
+{"codec": "cp932", "key": "word:s383:pc5", "line": 2, "pc": 5, "script_id": 383, "source": "word", "translation": "熟悉的“声音”又响了起来。", "unit": 1}
 {"codec": "cp932", "key": "word:s383:pc10", "line": 3, "pc": 10, "script_id": 383, "source": "word", "translation": "视野暗了下来。", "unit": 2}
-{"codec": "cp932", "key": "word:s383:pc12", "line": 4, "pc": 12, "script_id": 383, "source": "word", "translation": "在那仅于箱子出现的短暂瞬间降临的黑暗中，", "unit": 3}
-{"codec": "cp932", "key": "word:s383:pc14", "line": 4, "pc": 14, "script_id": 383, "source": "word", "translation": "等待视野重新亮起。", "unit": 4}
+{"codec": "cp932", "key": "word:s383:pc12", "line": 4, "pc": 12, "script_id": 383, "source": "word", "translation": "每次箱子出现，四周都会黑上那么一小会儿。", "unit": 3}
+{"codec": "cp932", "key": "word:s383:pc14", "line": 4, "pc": 14, "script_id": 383, "source": "word", "translation": "我等着眼前重新亮起来。", "unit": 4}
 {"codec": "cp932", "key": "word:s383:pc18", "line": 5, "pc": 18, "script_id": 383, "source": "word", "translation": "箱子忽然出现了。", "unit": 5}
 {"codec": "cp932", "key": "word:s383:pc20", "line": 6, "pc": 20, "script_id": 383, "source": "word", "translation": "原理无从知晓。我们就这样在不明所以之中，被驯化得习惯了箱子的出现。", "unit": 6}
 {"codec": "cp932", "key": "word:s383:pc27", "line": 7, "pc": 27, "script_id": 383, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 7}

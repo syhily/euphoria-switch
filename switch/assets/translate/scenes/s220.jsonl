@@ -20,7 +20,7 @@
 {"codec": "cp932", "key": "word:s220:pc72", "line": 18, "pc": 72, "script_id": 220, "source": "word", "translation": "惠辅：“去操场吃行吗？”", "unit": 19}
 {"codec": "cp932", "key": "word:s220:pc81", "line": 19, "pc": 81, "script_id": 220, "source": "word", "translation": "叶：“嗯。今天天气这么好，风一定也很舒服。”", "unit": 20}
 {"codec": "cp932", "key": "word:s220:pc86", "line": 20, "pc": 86, "script_id": 220, "source": "word", "translation": "从走廊望向窗外。山间的红叶映入眼帘。", "unit": 21}
-{"codec": "cp932", "key": "word:s220:pc88", "line": 21, "pc": 88, "script_id": 220, "source": "word", "translation": "这里是坐落在山中的学园。", "unit": 22}
+{"codec": "cp932", "key": "word:s220:pc88", "line": 21, "pc": 88, "script_id": 220, "source": "word", "translation": "学园就在山里。", "unit": 22}
 {"codec": "cp932", "key": "word:s220:pc90", "line": 21, "pc": 90, "script_id": 220, "source": "word", "translation": "完全不愁没有红叶看。", "unit": 23}
 {"codec": "cp932", "key": "word:s220:pc92", "line": 22, "pc": 92, "script_id": 220, "source": "word", "translation": "惠辅：“已经是深秋了啊。”", "unit": 24}
 {"codec": "cp932", "key": "word:s220:pc95", "line": 23, "pc": 95, "script_id": 220, "source": "word", "translation": "叶：“是啊。”", "unit": 25}
