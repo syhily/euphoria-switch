@@ -7,7 +7,8 @@ const CSS: &str = bundle!(
     "css/review.css",
     "css/edition.css",
     "css/workbench.css",
-    "css/delivery.css"
+    "css/delivery.css",
+    "css/guidance.css"
 );
 const JS: &str = bundle!(
     "js/library.js",
@@ -17,6 +18,7 @@ const JS: &str = bundle!(
     "js/quality.js",
     "js/delivery.js",
     "js/proof.js",
+    "js/guidance.js",
     "js/review.js"
 );
 fn escape(s: &str) -> String {

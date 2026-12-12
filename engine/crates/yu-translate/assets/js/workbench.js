@@ -1,4 +1,4 @@
-const defaults = { size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '白夜同学', revealName: '遮蔽' };
+const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '白夜同学', revealName: '遮蔽' };
 let prefs = Object.assign({}, defaults);
 let syncTimer, syncChain = Promise.resolve(), syncReady = false;
 let historyIndex = -1;
@@ -69,6 +69,13 @@ function bindWorkspace() {
   prefs = Object.assign({}, defaults, review.preferences, state.preferences);
   state.preferences = prefs;
   applyTypography();
+  $('numbering').onchange = event => {
+    prefs.numbering = event.target.value;
+    rerender();
+    $('numbering').focus({preventScroll:true});
+  };
+  const measureHead = () => document.documentElement.style.setProperty('--manuscript-head', `${$('manuscript-head').offsetHeight}px`);
+  new ResizeObserver(measureHead).observe($('manuscript-head'));
   for (const spec of [['字号', 'size', [16,17,18,19,20,22,24]], ['行高', 'leading', [1.55,1.75,1.9,2.1,2.3]], ['段距', 'spacing', [4,8,10,14,18,24]], ['栏区宽度', 'width', [980,1160,1360,1560,1920]], ['正文', 'face', ['系统黑体', '宋体']], ['差异', 'highlight', ['完整','柔和','关闭']]]) {
     $('type-controls').append(setting(...spec, applyTypography));
   }
@@ -96,7 +103,8 @@ function bindWorkspace() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!syncReady || panel.hidden || desk) return;
-      const row = [...entriesNode.children].find(el => el.getBoundingClientRect().bottom > 125);
+      const edge = $('manuscript-head').getBoundingClientRect().bottom;
+      const row = [...entriesNode.children].find(el => el.getBoundingClientRect().bottom > edge);
       if (row) {
         state.anchor = { key: row.dataset.key, top: row.getBoundingClientRect().top };
         saveProject();
@@ -164,6 +172,9 @@ function selectKey(key, scroll = false) {
   if (previous) previous.classList.remove('current');
   selectedKey = state.cursor = key;
   node.classList.add('current');
+  for (const label of node.querySelectorAll('.line-number')) {
+    label.classList.toggle('active-line',label.dataset.keys.split(' ').includes(key));
+  }
   for (const part of node.querySelectorAll('.part')) part.classList.toggle('active-part',part.dataset.key===key);
   if (scroll) {
     node.focus({ preventScroll: true });
@@ -262,10 +273,32 @@ function groupEntries(entries) {
   return result;
 }
 
+function lineGutter(group) {
+  const gutter = element('div','line-gutter');
+  const mode = panel.dataset.numbering;
+  const values = group.map(entry => {
+    if (mode === 'pc' && entry.pc != null) return `pc${entry.pc}`;
+    if (mode === 'global' && entry.globalLine != null) return String(entry.globalLine);
+    if (mode === 'local' && entry.line != null) return String(entry.line);
+    return entry.pc != null ? `pc${entry.pc}` : '—';
+  });
+  for (const value of new Set(values)) {
+    const entries = group.filter((_,index) => values[index] === value);
+    const label = element('span','line-number',value);
+    label.title = entries.map(lineAddress).join('\n');
+    label.dataset.keys = entries.map(entry => entry.key).join(' ');
+    label.classList.toggle('active-line',entries.some(entry => entry.key === selectedKey));
+    if (entries.some(entry => entry.constraints.some(card => card.kind === 'focus'))) label.classList.add('focus-line');
+    gutter.append(label);
+  }
+  return gutter;
+}
+
 function paragraph(scene, group) {
   const row = element('article','entry');
   row.tabIndex = -1;
   row.dataset.key = group[0].key;
+  if (panel.dataset.numbering !== 'off') row.append(lineGutter(group));
   const reading = columns().length===1;
   const pair = element('div','pair');
   const selected = choicesFor(scene.id);
@@ -300,6 +333,7 @@ function paragraph(scene, group) {
       text.append(part);
       entryNodes.set(entry.key,row);
     }
+    if (!reading) side.append(element('span', 'version-label', columnNames[base]));
     side.append(text);
     if (state.reviewMode==='compare' && group.some(e=>e.initialChange)) {
       const choice=base==='old'?'old':'new';

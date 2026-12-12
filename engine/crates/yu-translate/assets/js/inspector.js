@@ -92,7 +92,7 @@ function inspect(key, tab = 'source', arg = '') {
   inspectTab = tab;
   $('inspector').hidden = false;
   document.body.classList.add('inspecting');
-  $('cursor').textContent = `${scene.id} · ${entry.pc == null ? key : `PC ${entry.pc}`}`;
+  $('cursor').textContent = `${scene.id} · ${lineAddress(entry)}`;
   const body = $('inspect-body');
   body.replaceChildren();
   if (paragraph.length > 1) {
@@ -135,7 +135,16 @@ function inspect(key, tab = 'source', arg = '') {
     }
     body.append(actions,passControl(paragraph,'compare','本段已校'),passControl(paragraph,'cold','本段冷读'),passControl(paragraph,'read','本段朗读'));
     for (const item of openNotes(key)) body.append(element('p','marginalia',item.body));
-    if (!cold) body.append(riskDetails(entry));
+    if (!cold) {
+      const guide = sceneGuides(scene).lead;
+      if (guide && !entry.constraints.some(card => card.doc === guide.id)) {
+        const focus = element('details','line-brief');
+        focus.append(element('summary','',`${guideLabels[guide.kind]} · ${guide.title}`),
+          element('p','',guideText(guide)),makeCitation(guide));
+        body.append(focus);
+      }
+      body.append(riskDetails(entry));
+    }
     const conflict = conflictByText.get(entry.japanese);
     if (conflict && !cold) body.append(conflictCard(conflict));
     const area = element('div','qa-current');
@@ -156,7 +165,7 @@ function inspect(key, tab = 'source', arg = '') {
   else gamePreview(body,paragraph);
   $('inspector').scrollTop = 0;
   if (anchor && !narrow.matches && before > 0 && before < window.innerHeight) window.scrollBy(0,anchor.getBoundingClientRect().top - before);
-  if (anchor && narrow.matches && before > window.innerHeight * .42) window.scrollBy(0,before - window.innerHeight * .3);
+  if (anchor && narrow.matches) anchor.scrollIntoView({block:'nearest'});
 }
 
 function showCards(area,scene,entry) {

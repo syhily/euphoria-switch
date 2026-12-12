@@ -27,19 +27,37 @@ body[data-review-mode="delivery"] .pair { cursor:text; }
 #preflight-list { overflow-wrap:anywhere; }
 #preflight-list button { margin:.2rem .5rem .2rem 0; }
 #preflight-list p { font-size:1rem; color:var(--ink); }
-@container (max-width: 40rem) {
-  #scene-panel[data-cols="3"] .pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #scene-panel[data-cols="3"] .col-jp { grid-column:1/-1; color:var(--muted); border-top:1px solid var(--line); }
-  #scene-panel[data-cols="3"] .col-old { border-left:0; }
-  #scene-panel[data-cols="3"] .column-headings > div, #scene-panel[data-cols="3"] .side { padding-inline:.35rem; }
-  .column-headings div { gap:.2rem; font-size:.8rem; flex-wrap:wrap; }
-}
-
 .game-reader { padding:1rem; }
 .game-reader .tool-actions { margin-bottom:1rem; }
 .game-reader .game-box { container-type:inline-size; margin-bottom:1rem; }
-@container (max-width:40rem) {
-  #scene-panel[data-cols="3"] .column-headings { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:.15rem; }
-  #scene-panel[data-cols="3"] .column-headings div:first-child { grid-column:1/-1; }
-  #scene-panel[data-cols="3"] .side:last-of-type { padding-right:.35rem; }
+
+.version-label { display: none; }
+@media (max-width: 43rem), (max-width: 60rem) and (pointer: coarse) {
+  #scene-panel:not([data-cols="1"]) .pair { display: flex; flex-direction: column; }
+  #scene-panel:not([data-cols="1"]) .entry + .entry { border-block-start: 1px solid var(--line); }
+  #scene-panel[data-cols] .pair .side { border: 0; padding-inline: .6rem .2rem; }
+  #scene-panel .pair :is(.pick-button, .line-toggle) { display: none; }
+  .version-label {
+    display: block;
+    float: inline-start;
+    margin-inline-end: .55rem;
+    line-height: calc(min(1rem, var(--size)) * var(--leading));
+    color: var(--muted);
+    font-size: .74rem;
+    user-select: none;
+  }
+  .col-jp .version-label { color: var(--accent); }
+  :is(.col-new, .col-adopted, .col-commit) .version-label { color: #296749; }
+  #manuscript-head .column-headings { display: none; }
+  body[data-review-mode="compare"] #manuscript-head .column-headings {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: .2rem .4rem;
+    font-size: .8rem;
+  }
+  #manuscript-head .column-headings div { padding: 0; }
+  .column-headings div:first-child::after { content: '↓'; margin-inline-end: .42rem; }
+  .column-headings div:last-child { flex: 1; }
+  .column-headings button { margin-inline-start: auto; min-height: 1.9rem; }
 }

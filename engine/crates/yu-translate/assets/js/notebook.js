@@ -48,8 +48,10 @@ function locate(key, annotate = false) {
   showPanel("toggle-guide", false);
   const node = entryNodes.get(key);
   node.focus({ preventScroll: true });
-  node.scrollIntoView({ block: "center" });
   inspect(key, annotate ? 'note' : 'source');
+  requestAnimationFrame(() => {
+    if (node.isConnected && selectedKey === key) node.scrollIntoView({ block: 'center' });
+  });
 }
 
 function sourceLink(key) {

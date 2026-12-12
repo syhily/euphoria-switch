@@ -166,15 +166,15 @@ function matchesConstraint(entry, index) {
 }
 
 function matchesCategory(scene) {
-  if (state.category === "h") return scene.hLines > 0;
-  if (state.category === "non-h") return scene.hLines === 0;
+  if (state.category === "h") return scene.hReview;
+  if (state.category === "non-h") return !scene.hReview;
   if (state.category === "emotional") return scene.emotional;
   return true;
 }
 
 function matchesSearch(scene, entry) {
   const q = state.query;
-  if (!q || scene.id.includes(q) || scene.speakers.includes(q)) return true;
+  if (!q || scene.id.includes(q) || scene.speakers.includes(q) || sceneGuides(scene).search.includes(q)) return true;
   const choice = choicesFor(scene.id)[entry.key];
   return [entry.key, entry.japanese, entry.before, entry.after, choice && choice.text]
     .some(text => text && text.toLowerCase().includes(q));
@@ -328,7 +328,7 @@ function makeSourceDetails(scene, index) {
   for (let position = start; position < end; position += 1) {
     const item = scene.entries[position];
     const context = element("div", `context-entry${position === index ? " current" : ""}`);
-    context.append(element("code", "", item.key));
+    context.append(element("code", "", lineAddress(item)));
     if (state.reviewMode !== "cold") {
       const jp = element("span", "", item.japanese || "（无日文参考）");
       jp.lang = "ja";
@@ -353,7 +353,9 @@ function makeConstraintDetails(scene, entry) {
     const node = element("article", `constraint-card ${card.status}`);
     const head = element("div", "constraint-card-head");
     head.append(element("strong", "", card.title));
-    head.append(element("span", "constraint-status", constraintLabel(card.status)));
+    const label = {focus:'本场要点',voice:'角色转折',decision:'既有判例',example:'声线例句'}[card.kind];
+    if (label) node.dataset.guide = card.kind;
+    head.append(element("span", "constraint-status", label || constraintLabel(card.status)));
     if (card.kind === "qa") head.append(element("span", "severity-label", card.severity));
     node.append(head);
     if (card.source || card.expected) {
@@ -375,8 +377,8 @@ function makeConstraintDetails(scene, entry) {
     }
     const doc = docFor(card);
     if (doc) {
-      if (card.kind === "decision" || card.kind === "example") node.append(element("p", "", `文档提及 ${entry.key}`));
-      node.append(element("p", "doc-excerpt", doc.excerpt));
+      if (doc.habit) node.append(element('p','guide-habit',doc.habit));
+      node.append(element("p", "doc-excerpt", label ? guideText(doc) : doc.excerpt));
       node.append(makeCitation(doc));
     }
     const canDispose = activeIssue(entry, card) && card.severity === "high" && !contains(review.constraints.contractRules, card.rule);
@@ -468,7 +470,9 @@ function renderSceneConstraints(scene) {
   const container = $("scene-constraint-content");
   const opened = [...container.querySelectorAll("details")].map(d => d.open);
   container.replaceChildren();
-  if (scene.decisionGuides.length) {
+  renderBrief(scene);
+  appendSceneGuides(container,scene);
+  if (scene.decisionGuides.length && state.reviewMode !== 'cold') {
     const section = element("section", "constraint-section");
     section.append(element("h3", "", "本场景规范与既有决策"));
     const grid = element("div", "guide-grid");
@@ -701,7 +705,10 @@ for (const tab of tabs) {
   const progress = element("progress");
   progress.max = scene.changeCount;
   progress.setAttribute("aria-label", `${scene.id} 进度`);
-  tab.append(element("span", "sample", scene.sample || scene.stage), progress);
+  const {lead} = sceneGuides(scene);
+  const keyScene = lead && ['key','emotion'].includes(lead.kind);
+  tab.append(element("span", "sample", keyScene ? lead.title : scene.sample || scene.stage), progress);
+  if (keyScene) tab.title = `${lead.title} · ${lead.excerpt}`;
   tab.addEventListener("click", () => goToScene(scene.id));
   tab.addEventListener("keydown", event => {
     const visible = tabs.filter(t => !t.hidden);
@@ -714,8 +721,8 @@ for (const tab of tabs) {
 }
 for (const stage of stages) $("stage-filter").append(new Option(stage, stage));
 $("category-count-all").textContent = review.scenes.length;
-$("category-count-h").textContent = review.scenes.filter(s => s.hLines).length;
-$("category-count-non-h").textContent = review.scenes.filter(s => !s.hLines).length;
+$("category-count-h").textContent = review.scenes.filter(s => s.hReview).length;
+$("category-count-non-h").textContent = review.scenes.filter(s => !s.hReview).length;
 $("category-count-emotional").textContent = review.scenes.filter(s => s.emotional).length;
 for (const b of document.querySelectorAll("[data-category]")) b.onclick = () => { state.category = b.dataset.category; applyFilters(); };
 $("stage-filter").onchange = event => { state.stage = event.target.value; applyFilters(); };

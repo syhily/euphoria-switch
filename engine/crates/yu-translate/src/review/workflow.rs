@@ -34,6 +34,10 @@ fn view(scene: &Scene, docs: &documents::Index, meta: &[&str]) -> Result<Value> 
     let sid = &scene.id;
     let num = sid.trim_start_matches('s').parse().unwrap_or(0);
     let heads: BTreeMap<_, _> = scene.head.iter().map(|row| (key(row), translation(row))).collect();
+    let col = |i: usize| meta.get(i).copied().unwrap_or("");
+    let first = col(2).parse::<usize>().ok().filter(|&n| {
+        n > 0 && n.checked_add(scene.work.len()) == col(3).parse::<usize>().ok().and_then(|last| last.checked_add(1))
+    });
     let mut entries = vec![];
     let mut count = 0;
     let mut summary = json!({"introduced":0,"fixed":0,"both":0,"review":0,"reference":0});
@@ -58,13 +62,23 @@ fn view(scene: &Scene, docs: &documents::Index, meta: &[&str]) -> Result<Value> 
         let status = ["introduced", "both", "fixed", "review", "reference"]
             .into_iter()
             .find(|&s| cards.iter().any(|c| c["status"] == s));
-        entries.push(json!({"key":k,"pc":row["pc"],"line":row["line"],"before":old,"after":new,"head":heads.get(k),"changed":changed,"diff":diff(old,new),"japanese":scene.jp.get(k).map_or("",String::as_str),"constraints":cards,"constraintStatus":status}));
+        // The scene index counts JSONL records. Several records can share a script line.
+        let global_line = first.zip(scene.pairs[k].1).map(|(start, index)| start + index);
+        entries.push(json!({
+            "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
+            "before": old, "after": new, "head": heads.get(k), "changed": changed,
+            "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str),
+            "constraints": cards, "constraintStatus": status
+        }));
     }
     let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
-    let col = |i: usize| meta.get(i).copied().unwrap_or("");
-    Ok(
-        json!({"id":sid,"path":scene.path,"segment":col(1),"stage":stage(num),"route":route(num),"hLines":scene.h,"emotional":emotional(num)&&scene.h==0,"speakers":col(6),"sample":col(7),"changeCount":count,"entries":entries,"constraintSummary":summary,"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(col(6)),"blocks":blocks}),
-    )
+    Ok(json!({
+        "id":sid,"path":scene.path,"segment":col(1),"stage":docs.stage(num),"route":route(num),
+        "hLines":scene.h,"hReview":scene.h>0 || docs.has_guide(num,"key"),
+        "emotional":docs.emotional(num) && scene.h==0 && !docs.has_guide(num,"key"),
+        "speakers":col(6),"sample":col(7),"changeCount":count,"entries":entries,"constraintSummary":summary,
+        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(col(6)),"blocks":blocks
+    }))
 }
 
 impl Review {
@@ -110,7 +124,7 @@ impl Review {
             .collect();
         let stages: BTreeMap<_, _> = metadata
             .keys()
-            .map(|id| (id, stage(id[1..].parse().unwrap_or(0))))
+            .map(|id| (id, docs.stage(id[1..].parse().unwrap_or(0))))
             .collect();
         let mut scenes = BTreeMap::new();
         let mut views = vec![];

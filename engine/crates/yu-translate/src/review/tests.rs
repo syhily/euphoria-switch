@@ -130,6 +130,66 @@ fn references_are_precise() -> Result<()> {
     Ok(())
 }
 #[test]
+fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
+    let f = Fixture::new()?;
+    let dir = f.root().join("docs/translate");
+    fs::write(dir.join("scenes.md"),"## 剧情阶段\n| 大场 | 1–5、7 | 过场 | 回顾 |\n| 支线 | 1–2 | 改称 | 先称姓 |\n## 关键 H 场景\n| 1 | 甲 | 问答 | 88–95 | 0 | pc1、3 放慢，接 s2:pc4 |\n## 情感场景\n| 2–3 | 争执 | 接 s1 |\n")?;
+    fs::write(dir.join("h-scene-review.md"), "## 甲与乙\n| s1 → s3 | 先急后缓 |\n")?;
+    fs::write(
+        dir.join("style-guide.md"),
+        "## 角色口吻与转折\n| 甲 | 轻声 | s1:pc1 先问，pc3 回应；s2:pc4 接话 |\n",
+    )?;
+    let review = f.review()?;
+    let docs = &review.docs;
+    assert_eq!(docs.stage(1), "支线");
+    assert_eq!(docs.stage(7), "大场");
+    assert!(docs.has_guide(1, "key") && !docs.emotional(1) && docs.emotional(2));
+    assert!(!docs.has_guide(2, "sequence") && docs.has_guide(3, "sequence"));
+    assert!(docs.guides(88).is_empty());
+    let page = public(&review);
+    let scene = &page["scenes"][0];
+    assert_eq!(scene["hReview"], true);
+    assert_eq!(scene["hLines"], 0);
+    assert_eq!(scene["guides"][0], "scenes.md:L5");
+    let cards = |i: usize| scene["entries"][i]["constraints"].as_array().unwrap();
+    for i in [0, 1] {
+        assert!(cards(i).iter().any(|c| c["kind"] == "focus"));
+        let voice = cards(i).iter().find(|c| c["kind"] == "voice").unwrap();
+        assert_eq!(
+            page["constraints"]["documents"][voice["doc"].as_str().unwrap()]["excerpt"],
+            "s1:pc1 先问，pc3 回应"
+        );
+    }
+    assert!(!cards(2).iter().any(|c| c["kind"] == "focus" || c["kind"] == "voice"));
+    Ok(())
+}
+#[test]
+fn manuscript_numbers_follow_record_order_across_fragments() -> Result<()> {
+    let f = Fixture::new()?;
+    let index = f.root().join("docs/translate/scene-index.tsv");
+    let set_range = |end| {
+        fs::write(
+            &index,
+            format!("id\tsegment\tfirst\tlast\ttotal\th\tcast\tsample\n1\tseg01\t101\t{end}\t3\t0\t惠辅\t样例\n"),
+        )
+    };
+    set_range(103)?;
+    let mut rows = parse_rows(&f.file(), FILE)?;
+    for (row, line) in rows.iter_mut().zip([1, 1, 2]) {
+        row["line"] = json!(line);
+    }
+    fs::write(f.root().join(FILE), serialize(&rows))?;
+    let page = public(&f.review()?);
+    let entries = &page["scenes"][0]["entries"];
+    assert_eq!(entries[0]["globalLine"], 101);
+    assert_eq!(entries[1]["globalLine"], 102);
+    assert_eq!(entries[2]["globalLine"], 103);
+    assert!(entries[3]["globalLine"].is_null());
+    set_range(104)?;
+    assert!(public(&f.review()?)["scenes"][0]["entries"][0]["globalLine"].is_null());
+    Ok(())
+}
+#[test]
 fn qa_and_encoding() {
     for (sample, issue) in [
         ("「错」", "jp_quote"),

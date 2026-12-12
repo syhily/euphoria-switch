@@ -83,6 +83,13 @@ function drawHeadings() {
   $('next-pending').disabled = state.reviewMode === 'delivery';
   document.body.dataset.reviewMode = state.reviewMode;
   panel.dataset.cols = names.length;
+  const scene = sceneById.get(state.activeScene);
+  const numbering = $('numbering');
+  const indexed = scene.entries.some(entry => entry.globalLine != null);
+  numbering.options[0].disabled = !indexed;
+  numbering.value = prefs.numbering === 'global' && !indexed ? 'local' : prefs.numbering;
+  numbering.hidden = state.reviewMode === 'game';
+  panel.dataset.numbering = numbering.value;
 }
 
 function deliveryEntries(scene) {

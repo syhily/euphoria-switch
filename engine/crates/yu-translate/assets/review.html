@@ -61,7 +61,7 @@
         <h2><select id="workspace-mode" aria-label="工作空间"><option value="changes">变更审校</option><option value="full">全稿校阅</option></select><span id="scene-total"></span></h2>
         <button id="finished-list" hidden>查看结案记录</button>
         <label class="sr" for="search">搜索场景、日文、译文或 key</label>
-        <input id="search" type="search" placeholder="搜索场景、原文、译文或 key">
+        <input id="search" type="search" placeholder="场景、要点、原译文或 key">
         <details class="filters"><summary>场景筛选与跳转</summary>
           <div class="categories" role="group" aria-label="内容分类">
             <button data-category="all">全部场景 <span id="category-count-all"></span></button><button data-category="emotional">关键情感 <span id="category-count-emotional"></span></button>
@@ -93,7 +93,16 @@
         <button id="clear-block" hidden>退出连续块</button>
         <section id="scene-constraints" hidden><p id="mode-description"></p><p id="scene-meta"></p><p id="scene-sample"></p><p id="constraint-overview-status"></p><div id="scene-constraint-content"></div></section>
         <div id="zen-strip"><button id="exit-zen">退出专注</button><span id="zen-progress"></span></div>
-        <div class="column-headings"><div>现有译稿</div><div>变更译稿</div></div>
+        <div id="manuscript-head">
+          <div class="scene-strip">
+            <section id="scene-brief" aria-label="本场审校要点"></section>
+            <select id="numbering" aria-label="译稿行号" title="译稿行号">
+              <option value="global">全稿行号</option><option value="local">场内行号</option>
+              <option value="pc">PC 坐标</option><option value="off">隐藏行号</option>
+            </select>
+          </div>
+          <div class="column-headings"><div>现有译稿</div><div>变更译稿</div></div>
+        </div>
         <div id="entries"></div><p id="empty-filter" hidden>当前条件下没有条目。<button id="clear-filter">显示本场全部条目</button></p>
       </section>
       <aside id="inspector" hidden aria-label="逐句审校">

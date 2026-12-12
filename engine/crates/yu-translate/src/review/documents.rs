@@ -1,3 +1,4 @@
+mod guidance;
 use super::{model::Scene, *};
 use regex::Regex;
 use std::{
@@ -17,6 +18,7 @@ pub struct Index {
     sections: BTreeMap<String, String>,
     revisions: BTreeMap<String, String>,
     refs: BTreeMap<String, Vec<String>>,
+    guides: BTreeMap<u32, Vec<String>>,
     voices: BTreeMap<String, (String, String)>,
     examples: BTreeMap<String, Vec<Value>>,
     pub approved: HashSet<(String, String)>,
@@ -123,14 +125,24 @@ impl Index {
                     self.voices.insert(name.into(), (body.into(), section_id.clone()));
                 }
             }
+            if matches!(file, "scenes.md" | "h-scene-review.md")
+                || (file == "style-guide.md" && section.starts_with("角色口吻与转折") && line.starts_with('|'))
+            {
+                if line.starts_with('|') {
+                    self.guide_row(file, section, n, line);
+                }
+                continue;
+            }
+            if file == "examples.md" && raw_line.starts_with("  ") {
+                continue;
+            }
             let mut refs = BTreeSet::new();
-            if file == "scenes.md" && line.starts_with('|') {
-                if let Some(cell) = line
-                    .trim_matches('|')
-                    .split('|')
-                    .nth(usize::from(title.contains("剧情阶段")))
-                {
-                    refs.extend(numbers(cell).into_iter().map(|i| format!("s{i}")));
+            if file == "decisions.md" {
+                let scoped = guidance::coordinates(line, None);
+                if scoped.len() == 1 {
+                    for (sid, pcs) in scoped {
+                        refs.extend(pcs.into_iter().map(|pc| format!("word:s{sid}:pc{pc}")));
+                    }
                 }
             }
             for cap in REF.captures_iter(line) {
@@ -302,7 +314,13 @@ impl Index {
                 cards.push(json!({"id":format!("term:{key}:{src}"),"kind":"term","title":format!("术语：{src}"),"severity":"reference","status":"review","trend":trend,"source":src,"expected":expected,"doc":t["doc"]}));
             }
         }
-        if scene.h > 0 {
+        if scene.h > 0
+            || scene
+                .id
+                .strip_prefix('s')
+                .and_then(|s| s.parse().ok())
+                .is_some_and(|n| self.has_guide(n, "key"))
+        {
             for term in &self.h_terms {
                 let src = term["source"].as_str().unwrap();
                 let old = before.filter(|s| s.contains(src)).map(|_| src);
@@ -317,7 +335,13 @@ impl Index {
                 if cards.iter().any(|c| c["doc"] == doc.as_str()) {
                     continue;
                 }
-                cards.push(json!({"id":format!("doc:{key}:{doc}"),"kind":if doc.starts_with("examples.md:"){"example"}else{"decision"},"title":self.docs[doc]["title"],"severity":"reference","status":"reference","doc":doc}));
+                let kind = match self.docs[doc]["kind"].as_str() {
+                    Some("key" | "emotion") => "focus",
+                    Some("voice") => "voice",
+                    _ if doc.starts_with("examples.md:") => "example",
+                    _ => "decision",
+                };
+                cards.push(json!({"id":format!("doc:{key}:{doc}"),"kind":kind,"title":self.docs[doc]["title"],"severity":"reference","status":"reference","doc":doc}));
             }
         }
         cards

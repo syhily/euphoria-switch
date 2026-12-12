@@ -43,6 +43,7 @@ function renderPasses() {
   box.replaceChildren(title);
   const status=sceneStatus(scene);
   box.append(element('p','', [status.label,...status.issues].join(' · ')),element('small','',(status.averages || []).join('　')));
+  passGuidance(box);
   const changed = state.full ? scene.entries : scene.entries.filter(e => e.changed);
   for (const [id,name,sets] of [['compare','对照校',changed.map(e=>[e])],['cold','冷读',groups],['read','朗读',groups]]) {
     const completed = sets.filter(group => group.every(e => (state.checks[e.key] || {})[id])).length;

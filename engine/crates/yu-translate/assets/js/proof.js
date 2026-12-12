@@ -174,7 +174,7 @@ function sceneStatus(scene) {
   const complete=samples.filter(s=>review.constraints.dimensions.every(d=>s.scores[d]!=='' && s.scores[d]!=null));
   if (samples.some(s=>!s.note.trim())) issues.push('补充评分理由');
   if (samples.some(s=>Object.keys(s.scores).some(d=>s.scores[d]!=='' && Number(s.scores[d])<2) && !/s\d+:pc\d+/.test(s.note))) issues.push('低分项须注明待修 key');
-  const required=scene.emotional || scene.hLines ? scene.blocks.length : Math.min(scene.blocks.length,Math.max(2,Math.ceil(scene.blocks.length/10)));
+  const required=scene.emotional || scene.hReview ? scene.blocks.length : Math.min(scene.blocks.length,Math.max(2,Math.ceil(scene.blocks.length/10)));
   if (complete.length<required) issues.push(`完整评分 ${complete.length}/${required} 块`);
   if (entries.some(e=>isCustomChoice(chosen[e.key]) && !qaCache.has(JSON.stringify([e.key,chosen[e.key].text])))) issues.push('手改稿待校验');
   return {issues,averages,label:pending?`待选 ${pending}`:flags||qa?'待复核':!compared?'已选稿':!cold?'已校对':!read?'已通读':issues.length?'待复核':'本场可交付'};
