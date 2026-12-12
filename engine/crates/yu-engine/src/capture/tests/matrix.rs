@@ -1,5 +1,6 @@
 mod campaign;
 mod exhaustive;
+mod soak;
 
 use super::*;
 use yu_render::core::RenderReport;
@@ -408,6 +409,16 @@ impl Runner {
     }
 
     fn run(&mut self, size: (usize, usize), seed: u64, steps: &[Step]) -> Result<(), (usize, Failure)> {
+        self.run_stream(size, seed, steps.iter().copied(), Self::render)
+    }
+
+    fn run_stream(
+        &mut self,
+        size: (usize, usize),
+        seed: u64,
+        steps: impl IntoIterator<Item = Step>,
+        mut render: impl FnMut(&mut Self, &CompositorFrame, &Model, &GfxState) -> Result<(), Failure>,
+    ) -> Result<(), (usize, Failure)> {
         let (w, h) = size;
         self.soft.reset();
         if let Some(gpu) = &mut self.gpu {
@@ -416,7 +427,11 @@ impl Runner {
         }
         let mut model = Model::new(size, seed);
         let mut gfx = GfxState::new(self.table.clone(), GfxConfig::new(Viewport::new(w as u32, h as u32)));
-        gfx.set_resident_assets(self.soft.textures().resident_assets());
+        let store = self
+            .gpu
+            .as_ref()
+            .map_or_else(|| self.soft.textures(), WgpuRenderer::textures);
+        gfx.set_resident_assets(store.resident_assets());
         let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
         for (i, key) in NAMES.iter().enumerate() {
             gfx.set_asset_size(
@@ -436,7 +451,7 @@ impl Runner {
         }
         let mut frame = 1;
         gfx.consume_events(&[VmEvent::FrameStart { frame }]);
-        for (n, &step) in steps.iter().enumerate() {
+        for (n, step) in steps.into_iter().enumerate() {
             model.execute(step).expect("illegal test input");
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
@@ -455,7 +470,7 @@ impl Runner {
                 }
             }
             if matches!(step, Render) {
-                self.render(&gfx.frame(), &model, &gfx).map_err(|err| (n, err))?;
+                render(self, &gfx.frame(), &model, &gfx).map_err(|err| (n, err))?;
             }
             for (i, expected) in model.layers.iter().enumerate() {
                 let layer = gfx.layer(&yu_gfx::path::normalize(NAMES[i], None, false).path);
