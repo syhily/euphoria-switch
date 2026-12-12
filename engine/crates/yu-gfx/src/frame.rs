@@ -262,16 +262,56 @@ impl CompositorFrame {
             && self.filter == other.filter
             && self.image_probe_order == other.image_probe_order
             && self.windows == other.windows
-            && self.layers == other.layers
-            && self.active_layers == other.active_layers
-            && self.passes == other.passes
+            && layers_same(&self.layers, &other.layers)
+            && match (&self.active_layers, &other.active_layers) {
+                (Some(a), Some(b)) => layers_same(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+            && passes_same(&self.passes, &other.passes)
             && self.image_prefixes == other.image_prefixes
             && self.text == other.text
             && self.text_layout == other.text_layout
-            && self.text_draws == other.text_draws
+            && (Arc::ptr_eq(&self.text_draws, &other.text_draws) || self.text_draws == other.text_draws)
             && self.text_revisions == other.text_revisions
-            && self.screen_snapshots == other.screen_snapshots
+            && snapshots_same(&self.screen_snapshots, &other.screen_snapshots)
     }
+}
+
+#[inline]
+fn layers_same(a: &[Arc<Layer>], b: &[Arc<Layer>]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| Arc::ptr_eq(x, y) || x == y)
+}
+
+#[inline]
+fn op_same(a: &crate::op::Op, b: &crate::op::Op) -> bool {
+    match (a, b) {
+        (crate::op::Op::Layer(x), crate::op::Op::Layer(y)) => Arc::ptr_eq(x, y) || x == y,
+        (crate::op::Op::Group(x), crate::op::Op::Group(y)) => {
+            (Arc::ptr_eq(&x.layer, &y.layer) || x.layer == y.layer) && x.offscreen == y.offscreen
+        }
+        _ => a == b,
+    }
+}
+
+fn passes_same(a: &[Pass], b: &[Pass]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(x, y)| {
+            x.target == y.target
+                && x.clear == y.clear
+                && x.ops.len() == y.ops.len()
+                && x.ops.iter().zip(&y.ops).all(|(ox, oy)| op_same(ox, oy))
+        })
+}
+
+fn snapshots_same(
+    a: &BTreeMap<crate::layer::CopyId, Arc<ScreenSnapshot>>,
+    b: &BTreeMap<crate::layer::CopyId, Arc<ScreenSnapshot>>,
+) -> bool {
+    a.len() == b.len()
+        && a.iter()
+            .zip(b)
+            .all(|((ka, va), (kb, vb))| ka == kb && (Arc::ptr_eq(va, vb) || va == vb))
 }
 
 #[derive(Clone, Debug, PartialEq)]

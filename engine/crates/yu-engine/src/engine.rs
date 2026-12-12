@@ -1822,67 +1822,70 @@ impl Engine {
         }
         let drawable = frame_has_drawable_output(&frame);
 
-        let sweep_started = Instant::now();
-        let mut missing_assets: Vec<Vec<u8>> = Vec::new();
-        {
-            let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();
-            for layer in &frame.layers {
-                if let TextureRef::Asset(key) = &layer.texture {
-                    if !self.renderer.asset_cached(key) && seen.insert(key.as_slice()) {
-                        missing_assets.push(key.clone());
+        let unchanged = self
+            .last_frame
+            .as_ref()
+            .is_some_and(|previous| frame.same_output(previous));
+        let will_render = (self.opts.render && !unchanged) || self.last_render_out.is_none();
+
+        if will_render {
+            let sweep_started = Instant::now();
+            let mut missing_assets: Vec<Vec<u8>> = Vec::new();
+            {
+                let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();
+                for layer in &frame.layers {
+                    if let TextureRef::Asset(key) = &layer.texture {
+                        if !self.renderer.asset_cached(key) && seen.insert(key.as_slice()) {
+                            missing_assets.push(key.clone());
+                        }
+                    }
+                }
+                for draw in frame.text_draws.iter() {
+                    let Some(image) = &draw.image else { continue };
+                    if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
+                        missing_assets.push(image.asset.clone());
                     }
                 }
             }
-            for draw in frame.text_draws.iter() {
-                let Some(image) = &draw.image else { continue };
-                if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
-                    missing_assets.push(image.asset.clone());
+            if !missing_assets.is_empty() {
+                let (assets, errors) = self.renderer.preload_assets(&missing_assets);
+                let ms = sweep_started.elapsed().as_secs_f64() * 1000.0;
+                self.last_preload_ms += ms;
+                self.last_preload_assets += assets;
+                self.last_preload_errors += errors;
+                if self.opts.tuning.asset_timing {
+                    log::warn!(
+                        target: "yu-engine",
+                        "[preload] frame={} sweep={} errors={} ms={:.1}",
+                        self.frame.wrapping_add(1),
+                        assets,
+                        errors,
+                        ms
+                    );
                 }
-            }
-        }
-        if !missing_assets.is_empty() {
-            let (assets, errors) = self.renderer.preload_assets(&missing_assets);
-            let ms = sweep_started.elapsed().as_secs_f64() * 1000.0;
-            self.last_preload_ms += ms;
-            self.last_preload_assets += assets;
-            self.last_preload_errors += errors;
-            if self.opts.tuning.asset_timing {
-                log::warn!(
-                    target: "yu-engine",
-                    "[preload] frame={} sweep={} errors={} ms={:.1}",
-                    self.frame.wrapping_add(1),
-                    assets,
-                    errors,
-                    ms
-                );
             }
         }
 
         let render_started = Instant::now();
 
-        let unchanged = self
-            .last_frame
-            .as_ref()
-            .is_some_and(|previous| frame.same_output(previous));
-        let (surface, report, screen, rendered_now) =
-            if (self.opts.render && !unchanged) || self.last_render_out.is_none() {
-                let out = self.renderer.render(&frame)?;
-                self.last_render_out = Some(out.clone());
-                (out.0, out.1, out.2, true)
-            } else {
-                (
-                    self.last_render_out
-                        .as_ref()
-                        .map(|out| out.0.clone())
-                        .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                    self.last_render_out
-                        .as_ref()
-                        .map(|out| Arc::clone(&out.1))
-                        .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                    self.last_render_out.as_ref().and_then(|out| out.2.clone()),
-                    false,
-                )
-            };
+        let (surface, report, screen, rendered_now) = if will_render {
+            let out = self.renderer.render(&frame)?;
+            self.last_render_out = Some(out.clone());
+            (out.0, out.1, out.2, true)
+        } else {
+            (
+                self.last_render_out
+                    .as_ref()
+                    .map(|out| out.0.clone())
+                    .ok_or_else(|| Failure::runtime("no cached render output"))?,
+                self.last_render_out
+                    .as_ref()
+                    .map(|out| Arc::clone(&out.1))
+                    .ok_or_else(|| Failure::runtime("no cached render output"))?,
+                self.last_render_out.as_ref().and_then(|out| out.2.clone()),
+                false,
+            )
+        };
 
         if let Some(state) = &self.state {
             if rendered_now && self.renderer.is_wgpu() {
