@@ -1,7 +1,7 @@
 # Euphoria Switch
 
 A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
-`NotFaceGUI/yuris-kernel` (commit `44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4`).
+[NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel) (commit `44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4`).
 
 The forked engine runs on Rust with wgpu 31 and a first-party deko3d backend for the Switch GPU; the
 public `wgpu::Instance::from_hal` interop registers it, so no vendored wgpu is needed. Shaders are
@@ -71,6 +71,8 @@ commit, regenerate the review, and reload itself; add `--pr <number-or-URL>` to 
 to a GitHub PR through an isolated worktree. See `switch/assets/translate/README.md` for options.
 
 ## License
+
+[！[GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
 
 GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts
 are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`. The bundled
