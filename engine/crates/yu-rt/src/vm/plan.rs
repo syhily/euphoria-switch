@@ -154,6 +154,7 @@ enum Plan {
         cond: ExprRef,
         else_pc: u32,
         end_pc: u32,
+        fused_end_opcode: u8,
     },
     ElseCond {
         cond: ExprRef,
@@ -914,6 +915,16 @@ impl Vm {
                 ops.push(self.compile_op_in(script, script_id, pc as u32, &mut builder));
             }
         }
+        for pc in 0..ops.len().saturating_sub(1) {
+            let can_fuse = matches!(ops[pc + 1].plan, Plan::IfEnd)
+                && matches!(ops[pc].plan, Plan::If { else_pc: 0, end_pc, .. } if end_pc as usize == pc + 1);
+            if can_fuse {
+                let end_opcode = ops[pc + 1].opcode;
+                if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
+                    *fused_end_opcode = end_opcode;
+                }
+            }
+        }
         CompiledScript {
             ops: ops.into_boxed_slice(),
             exprs: builder.exprs.into_boxed_slice(),
@@ -960,6 +971,7 @@ impl Vm {
                     cond,
                     else_pc: windows[1].length,
                     end_pc: windows[2].length,
+                    fused_end_opcode: 0,
                 })
                 .unwrap_or(Plan::Generic),
             HandlerKind::Else => {
@@ -2158,10 +2170,22 @@ impl Vm {
                 }
                 Ok(Some(StepOutcome::Continue))
             }
-            Plan::If { cond, else_pc, end_pc } => {
+            Plan::If {
+                cond,
+                else_pc,
+                end_pc,
+                fused_end_opcode,
+            } => {
                 let Some(truthy) = self.eval_expr_ref(st, script_id, cond).map(|v| v != 0) else {
                     return Ok(None);
                 };
+                if !truthy && fused_end_opcode != 0 {
+                    st.pc = end_pc + 1;
+                    if let Some(hit) = self.command_hits.get_mut(usize::from(fused_end_opcode)) {
+                        *hit = hit.saturating_add(1);
+                    }
+                    return Ok(Some(StepOutcome::Continue));
+                }
                 if st.if_stack.len() >= NEST_LIMIT {
                     return Err(crate::task::nesting_error("IF", st.if_stack.len(), NEST_LIMIT).into());
                 }

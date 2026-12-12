@@ -43,7 +43,7 @@ pub struct Ymv<'a> {
 }
 
 impl<'a> Ymv<'a> {
-    pub fn parse(buf: &'a [u8], origin: &[u8]) -> Result<Self, Diag> {
+    pub fn parse_header(buf: &[u8], origin: &[u8]) -> Result<YmvInfo, Diag> {
         if buf.len() < HEADER_BYTES {
             return Err(truncated(origin, HEADER_BYTES, buf.len(), "YSMV header"));
         }
@@ -55,9 +55,7 @@ impl<'a> Ymv<'a> {
                     String::from_utf8_lossy(&buf[0..4])
                 )));
         }
-        let version = u32_at(buf, 4);
         let frames = u32_at(buf, 8);
-        let alpha_flag = u32_at(buf, 0x0C);
         if frames == 0 {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, 8)
@@ -65,6 +63,19 @@ impl<'a> Ymv<'a> {
                     "frame count is 0 (the official parser still builds an empty structure; no output)".to_string(),
                 ));
         }
+        Ok(YmvInfo {
+            version: u32_at(buf, 4),
+            frames,
+            width: u32_at(buf, 0x10),
+            height: u32_at(buf, 0x14),
+            fps: u32_at(buf, 0x18),
+            has_alpha: u32_at(buf, 0x0C) == 1,
+        })
+    }
+
+    pub fn parse(buf: &'a [u8], origin: &[u8]) -> Result<Self, Diag> {
+        let info = Self::parse_header(buf, origin)?;
+        let frames = info.frames;
         let frames_usize = frames as usize;
         let table_bytes = frames_usize
             .checked_mul(12)
@@ -77,14 +88,7 @@ impl<'a> Ymv<'a> {
         }
         let ymv = Self {
             buf,
-            info: YmvInfo {
-                version,
-                frames,
-                width: u32_at(buf, 0x10),
-                height: u32_at(buf, 0x14),
-                fps: u32_at(buf, 0x18),
-                has_alpha: alpha_flag == 1,
-            },
+            info,
             tables: HEADER_BYTES,
             color_lens: HEADER_BYTES + frames_usize * 4,
             alpha_lens: HEADER_BYTES + frames_usize * 8,
@@ -285,8 +289,10 @@ mod tests {
     #[test]
     fn parses_header_and_planes() {
         let bytes = build(3, true, 40, 30, 30);
+        let header = Ymv::parse_header(&bytes[..HEADER_BYTES], b"pac/test.ymv").expect("header");
         let ymv = Ymv::parse(&bytes, b"pac/test.ymv").expect("parse");
         let info = ymv.info();
+        assert_eq!(header, info);
         assert_eq!(info.version, 1);
         assert_eq!(info.frames, 3);
         assert_eq!((info.width, info.height, info.fps), (40, 30, 30));

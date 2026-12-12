@@ -177,7 +177,15 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-        _ if name.starts_with("_KEY_") || name.starts_with("_MOUSE_") => read_button(vm, name, indices, var.id),
+        "_PAD_NUMBER" => Ok(Value::Int(0)),
+
+        _ if name.starts_with("_KEY_")
+            || name.starts_with("_MOUSE_")
+            || name.starts_with("_PAD_")
+            || name.starts_with("_PADNUM_") =>
+        {
+            read_button(vm, name, indices, var.id)
+        }
 
         _ if name.starts_with("_KEYNUM_") || name.starts_with("_MOUSENUM_") => {
             let count = vm
@@ -268,7 +276,7 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
     }
     let button = name.trim_start_matches('_');
 
-    if let Some(rest) = button.strip_prefix("PAD_") {
+    if let Some(rest) = button.strip_prefix("PADNUM_").or_else(|| button.strip_prefix("PAD_")) {
         let is_num = name.starts_with("_PADNUM_");
         return match (rest, indices) {
             ("UP", [n]) | ("DOWN", [n]) | ("LEFT", [n]) | ("RIGHT", [n]) => {
@@ -284,6 +292,20 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
             ("BUTTON", [n, m]) => {
                 let code = crate::input::pad_button_code(*n, *m);
                 Ok(Value::Int(vm.input().pad_counter(code, is_num)))
+            }
+            (button, [n]) if button.starts_with("BUTTON") => {
+                let number = button["BUTTON".len()..].parse::<i64>().ok();
+                match number {
+                    Some(number) if (1..=32).contains(&number) => {
+                        let code = crate::input::pad_button_code(*n, number - 1);
+                        Ok(Value::Int(vm.input().pad_counter(code, is_num)))
+                    }
+                    _ => Err(diag::fatal(
+                        code::rt::SYSVAR_UNIMPLEMENTED,
+                        Boundary::Script,
+                        format!("{name}: index shape mismatch (gamepad needs [n] or [n,m])"),
+                    )),
+                }
             }
             _ => Err(diag::fatal(
                 code::rt::SYSVAR_UNIMPLEMENTED,

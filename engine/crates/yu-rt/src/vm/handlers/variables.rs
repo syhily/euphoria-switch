@@ -130,7 +130,7 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             }
 
-            if name.starts_with("_PADNUM_") || name.starts_with("_PAD_") {
+            if name != "_PAD_NUMBER" && (name.starts_with("_PADNUM_") || name.starts_with("_PAD_")) {
                 let is_num = name.starts_with("_PADNUM_");
                 let base = name
                     .strip_prefix("_PADNUM_")

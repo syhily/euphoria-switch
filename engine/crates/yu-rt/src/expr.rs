@@ -244,15 +244,15 @@ pub trait VarAccess {
     }
 }
 
-pub struct Evaluator<'a> {
-    access: &'a mut dyn VarAccess,
+pub struct Evaluator<'a, A: VarAccess + ?Sized = dyn VarAccess> {
+    access: &'a mut A,
     codec: yu_format::Codec,
 
     int_flavor: bool,
 }
 
-impl<'a> Evaluator<'a> {
-    pub fn new(access: &'a mut dyn VarAccess) -> Self {
+impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
+    pub fn new(access: &'a mut A) -> Self {
         Self {
             access,
             codec: yu_format::Codec::Cp932,
@@ -260,7 +260,7 @@ impl<'a> Evaluator<'a> {
         }
     }
 
-    pub fn with_codec(access: &'a mut dyn VarAccess, codec: yu_format::Codec) -> Self {
+    pub fn with_codec(access: &'a mut A, codec: yu_format::Codec) -> Self {
         Self {
             access,
             codec,
@@ -666,7 +666,11 @@ fn underflow(ins: &RawInstr) -> yu_log::Diag {
     )
 }
 
-fn pop_val(stack: &mut Vec<Slot>, ins: &RawInstr, access: &mut dyn VarAccess) -> Result<Value, yu_log::Diag> {
+fn pop_val<A: VarAccess + ?Sized>(
+    stack: &mut Vec<Slot>,
+    ins: &RawInstr,
+    access: &mut A,
+) -> Result<Value, yu_log::Diag> {
     match stack.pop() {
         Some(Slot::Val(v)) => Ok(v),
         Some(Slot::Ref(r)) => access.read(r, &[]),

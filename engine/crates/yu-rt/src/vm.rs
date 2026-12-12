@@ -2426,17 +2426,21 @@ impl Vm {
             let mut access = VmAccess { vm: self, st };
             return Evaluator::with_codec(&mut access, codec).eval_simple(&simple);
         }
+        let decoded;
         let instrs = match &w.instrs {
-            Some(instrs) => Rc::clone(instrs),
-            None => self.decoded_window(&w.payload)?,
+            Some(instrs) => instrs.as_ref(),
+            None => {
+                decoded = self.decoded_window(&w.payload)?;
+                decoded.as_ref()
+            }
         };
-        if let Some(var) = crate::expr::single_value_var(&instrs) {
+        if let Some(var) = crate::expr::single_value_var(instrs) {
             let mut access = VmAccess { vm: self, st };
             return access.read(var, &[]);
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(&instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
@@ -2454,14 +2458,19 @@ impl Vm {
             let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
             return Evaluator::with_codec(&mut access, codec)
+                .with_int_flavor()
                 .eval_simple(&simple)?
                 .to_int_param();
         }
+        let decoded;
         let instrs = match &w.instrs {
-            Some(instrs) => Rc::clone(instrs),
-            None => self.decoded_window(&w.payload)?,
+            Some(instrs) => instrs.as_ref(),
+            None => {
+                decoded = self.decoded_window(&w.payload)?;
+                decoded.as_ref()
+            }
         };
-        if let Some(var) = crate::expr::single_value_var(&instrs) {
+        if let Some(var) = crate::expr::single_value_var(instrs) {
             let mut access = VmAccess { vm: self, st };
             return access.read(var, &[])?.to_int_param();
         }
@@ -2469,7 +2478,7 @@ impl Vm {
         let mut access = VmAccess { vm: self, st };
         let r = Evaluator::with_codec(&mut access, self.script_codec)
             .with_int_flavor()
-            .eval_value_instrs(&instrs, &mut stack)
+            .eval_value_instrs(instrs, &mut stack)
             .and_then(|v| v.to_int_param());
         self.eval_scratch = stack;
         r
@@ -2492,11 +2501,15 @@ impl Vm {
             let mut access = VmAccess { vm: self, st };
             return Evaluator::with_codec(&mut access, codec).eval_lvalue_plan(plan);
         }
+        let decoded;
         let instrs = match &w.instrs {
-            Some(instrs) => Rc::clone(instrs),
-            None => self.decoded_window(&w.payload)?,
+            Some(instrs) => instrs.as_ref(),
+            None => {
+                decoded = self.decoded_window(&w.payload)?;
+                decoded.as_ref()
+            }
         };
-        if let Some(var) = crate::expr::single_var(&instrs) {
+        if let Some(var) = crate::expr::single_var(instrs) {
             return Ok(crate::expr::LValue {
                 var,
                 indices: smallvec::SmallVec::new(),
@@ -2504,7 +2517,7 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_lvalue_instrs_with(&instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_lvalue_instrs_with(instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }

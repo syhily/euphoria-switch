@@ -206,14 +206,16 @@ impl Vm {
             )
             .into());
         }
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: st.script_id,
-            pc: cmd.pc,
-            to_pc: to,
-            to_script: st.script_id,
-            kind: JumpKind::IfFalse,
-        });
+        if self.record_events {
+            self.emit_flow(VmEvent::Jump {
+                frame: self.frame(),
+                script: st.script_id,
+                pc: cmd.pc,
+                to_pc: to,
+                to_script: st.script_id,
+                kind: JumpKind::IfFalse,
+            });
+        }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
@@ -243,14 +245,16 @@ impl Vm {
         }
         let next = cmd.windows[1].rec.length;
         let to = if next != 0 { next } else { top.end_pc };
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: st.script_id,
-            pc: cmd.pc,
-            to_pc: to,
-            to_script: st.script_id,
-            kind: JumpKind::Else,
-        });
+        if self.record_events {
+            self.emit_flow(VmEvent::Jump {
+                frame: self.frame(),
+                script: st.script_id,
+                pc: cmd.pc,
+                to_pc: to,
+                to_script: st.script_id,
+                kind: JumpKind::Else,
+            });
+        }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
@@ -260,14 +264,16 @@ impl Vm {
             .if_stack
             .last()
             .ok_or_else(|| diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "IFBLEND without a matching IF"))?;
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: st.script_id,
-            pc: cmd.pc,
-            to_pc: top.end_pc,
-            to_script: st.script_id,
-            kind: JumpKind::Else,
-        });
+        if self.record_events {
+            self.emit_flow(VmEvent::Jump {
+                frame: self.frame(),
+                script: st.script_id,
+                pc: cmd.pc,
+                to_pc: top.end_pc,
+                to_script: st.script_id,
+                kind: JumpKind::Else,
+            });
+        }
         st.pc = top.end_pc;
         Ok(StepOutcome::Continue)
     }
@@ -328,14 +334,16 @@ impl Vm {
         }
 
         st.base_a = st.if_stack.len() as u8;
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: st.script_id,
-            pc: cmd.pc,
-            to_pc: to,
-            to_script: st.script_id,
-            kind: if cont { JumpKind::IfContinue } else { JumpKind::IfBreak },
-        });
+        if self.record_events {
+            self.emit_flow(VmEvent::Jump {
+                frame: self.frame(),
+                script: st.script_id,
+                pc: cmd.pc,
+                to_pc: to,
+                to_script: st.script_id,
+                kind: if cont { JumpKind::IfContinue } else { JumpKind::IfBreak },
+            });
+        }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
@@ -385,14 +393,16 @@ impl Vm {
             }
 
             st.base_a = top.base_a;
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: cmd.pc,
-                to_pc: top.body_pc,
-                to_script: st.script_id,
-                kind: JumpKind::LoopBack,
-            });
+            if self.record_events {
+                self.emit_flow(VmEvent::Jump {
+                    frame: self.frame(),
+                    script: st.script_id,
+                    pc: cmd.pc,
+                    to_pc: top.body_pc,
+                    to_script: st.script_id,
+                    kind: JumpKind::LoopBack,
+                });
+            }
             st.pc = top.body_pc;
         } else {
             st.loops.pop();
@@ -446,18 +456,20 @@ impl Vm {
             st.if_stack.truncate(target.if_depth);
         }
         st.base_a = target.base_a;
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: st.script_id,
-            pc: cmd.pc,
-            to_pc: target.end_pc,
-            to_script: st.script_id,
-            kind: if cont {
-                JumpKind::LoopContinue
-            } else {
-                JumpKind::LoopBreak
-            },
-        });
+        if self.record_events {
+            self.emit_flow(VmEvent::Jump {
+                frame: self.frame(),
+                script: st.script_id,
+                pc: cmd.pc,
+                to_pc: target.end_pc,
+                to_script: st.script_id,
+                kind: if cont {
+                    JumpKind::LoopContinue
+                } else {
+                    JumpKind::LoopBreak
+                },
+            });
+        }
         st.pc = target.end_pc;
         Ok(StepOutcome::Continue)
     }
@@ -689,14 +701,16 @@ impl Vm {
             )
             .into());
         }
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: st.script_id,
-            pc: from_pc,
-            to_pc,
-            to_script,
-            kind,
-        });
+        if self.record_events {
+            self.emit_flow(VmEvent::Jump {
+                frame: self.frame(),
+                script: st.script_id,
+                pc: from_pc,
+                to_pc,
+                to_script,
+                kind,
+            });
+        }
         st.script_id = to_script;
         st.pc = to_pc;
         st.base_a = base_a;
