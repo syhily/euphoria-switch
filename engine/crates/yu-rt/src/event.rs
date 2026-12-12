@@ -296,8 +296,29 @@ pub struct MovieInfo {
     pub has_alpha: bool,
 }
 
+pub struct NumberedCg<'a> {
+    pub prefix: &'a [u8],
+    pub names: &'a [Vec<u8>],
+    pub suffix: &'a [u8],
+    pub slot: u8,
+    pub frame: u64,
+    pub script: u32,
+    pub pc: u32,
+}
+
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
+
+    fn apply_numbered_cg(&mut self, batch: NumberedCg<'_>) {
+        let mut id = batch.prefix.to_vec();
+        for (i, name) in batch.names.iter().enumerate() {
+            id.truncate(batch.prefix.len());
+            id.extend_from_slice(name);
+            id.extend_from_slice(batch.suffix);
+            let arg = ArgValue::new(batch.slot, Value::Int(i as i64 + 1));
+            self.apply_cg(&id, None, &[arg], batch.frame, Some(batch.script), Some(batch.pc));
+        }
+    }
 
     fn apply_cg(
         &mut self,

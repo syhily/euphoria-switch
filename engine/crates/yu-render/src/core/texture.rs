@@ -354,6 +354,13 @@ impl TextureStore {
         )
     }
 
+    #[cfg(feature = "backend-wgpu")]
+    pub(crate) fn prefetch_slots(&self) -> usize {
+        self.prefetch
+            .as_ref()
+            .map_or(0, |worker| PREFETCH_MAX_PENDING.saturating_sub(worker.pending.len()))
+    }
+
     pub fn prefetch_request(&mut self, keys: &[Vec<u8>]) -> u64 {
         if self.prefetch.is_none() {
             return 0;
@@ -453,6 +460,27 @@ impl TextureStore {
                 self.prefetch_dropped += 1;
             }
         }
+    }
+
+    #[cfg(any(feature = "backend-wgpu", test))]
+    pub(crate) fn try_promote_for_upload(&mut self, key: &[u8]) -> bool {
+        if self.cached(key) {
+            return self.resident(key);
+        }
+        let Some(entry) = self.prefetch_pool.get(key) else {
+            return false;
+        };
+        if self.budget_bytes != 0 && entry.tex.rgba.len() > self.budget_bytes.saturating_sub(self.resident_bytes) {
+            return false;
+        }
+        self.promote_prefetch(key)
+    }
+
+    #[cfg(feature = "backend-wgpu")]
+    pub(crate) fn prefetch_pending(&self, key: &[u8]) -> bool {
+        self.prefetch
+            .as_ref()
+            .is_some_and(|worker| worker.pending.contains(key))
     }
 
     fn promote_prefetch(&mut self, key: &[u8]) -> bool {
@@ -2050,6 +2078,25 @@ mod tests {
         assert_eq!(store.prefetch_stats().0, 1);
         let _ = store.resolve(b"img/foo").expect("cached");
         assert_eq!(store.decoded_count(), 1, "the second lookup must hit the main cache");
+    }
+
+    #[test]
+    fn upload_warmup_only_promotes_ready_textures_within_budget() {
+        let mut store = store(&[(b"img/foo.png", png_2x1())], vec![ImageFormat::Png]);
+        store.set_prefetch_enabled(true);
+        assert!(!store.try_promote_for_upload(b"img/foo"));
+        assert!(!store.try_promote_for_upload(b"missing"));
+        assert_eq!(store.cache_len(), 0);
+        assert_eq!(store.prefetch_request(&[b"img/foo".to_vec()]), 1);
+        wait_prefetch_idle(&mut store);
+        store.set_budget_bytes(4);
+        assert!(!store.try_promote_for_upload(b"img/foo"));
+        assert_eq!(store.cache_len(), 0);
+        store.set_budget_bytes(8);
+        assert!(store.try_promote_for_upload(b"img/foo"));
+        assert!(store.try_promote_for_upload(b"img/foo"));
+        assert_eq!(store.decoded_count(), 1);
+        assert_eq!(store.resident_bytes(), 8);
     }
 
     #[test]

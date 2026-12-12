@@ -331,6 +331,7 @@ pub struct FrameReport {
     pub visible: u32,
     pub tick_ms: f64,
     pub render_ms: f64,
+    pub rendered: bool,
     pub ms: f64,
     pub drawable: bool,
 
@@ -367,6 +368,7 @@ impl FrameReport {
             visible: 0,
             tick_ms: 0.0,
             render_ms: 0.0,
+            rendered: false,
             ms: 0.0,
             drawable: false,
             clock_ms: 0,
@@ -1949,6 +1951,7 @@ impl Engine {
             visible: report.visible_layers as u32,
             tick_ms,
             render_ms,
+            rendered: rendered_now,
             ms: tick_ms + render_ms,
             drawable,
             clock_ms: now_ms,
@@ -2837,6 +2840,10 @@ impl Engine {
 
     pub fn top_commands(&self, limit: usize) -> Vec<(String, u64)> {
         self.vm.as_ref().map(|vm| vm.top_commands(limit)).unwrap_or_default()
+    }
+
+    pub fn aot_stats(&self) -> yu_rt::vm::AotStats {
+        self.vm.as_ref().map(Vm::aot_stats).unwrap_or_default()
     }
 
     pub fn set_command_profile_sample(&mut self, sample: u64) {

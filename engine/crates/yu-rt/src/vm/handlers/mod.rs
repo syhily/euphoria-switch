@@ -413,6 +413,18 @@ impl Vm {
             return result;
         }
 
+        self.invoke_handler(kind, st, task, cmd, domain_args)
+    }
+
+    #[inline(always)]
+    pub(in crate::vm) fn invoke_handler(
+        &mut self,
+        kind: HandlerKind,
+        st: &mut ExecState,
+        task: &mut crate::task::TaskNode,
+        cmd: &Cmd,
+        mut domain_args: Option<Vec<ArgValue>>,
+    ) -> Result<StepOutcome, VmError> {
         match kind {
             HandlerKind::Gosub => self.op_gosub(st, cmd),
             HandlerKind::Return => self.op_return(st, cmd),

@@ -409,6 +409,7 @@ pub struct VarSlot {
     pub ty: ElemType,
     pub dims: Vec<usize>,
     pub(crate) storage: SlotData,
+    shift_end: usize,
     search_hits: u16,
     search_index: Option<Box<SearchIndex>>,
 }
@@ -419,6 +420,7 @@ impl Clone for VarSlot {
             ty: self.ty,
             dims: self.dims.clone(),
             storage: self.storage.clone(),
+            shift_end: usize::MAX,
             search_hits: 0,
             search_index: None,
         }
@@ -444,6 +446,7 @@ impl VarSlot {
             ty,
             dims: dims.to_vec(),
             storage,
+            shift_end: usize::MAX,
             search_hits: 0,
             search_index: None,
         }
@@ -532,7 +535,26 @@ impl VarSlot {
         }
     }
 
-    fn shift(&mut self, pos: usize, len: usize, push: bool) {
+    fn shift(&mut self, pos: usize, capacity: usize, push: bool) {
+        if self.shift_end == usize::MAX {
+            let last = match &self.storage {
+                SlotData::Int(v) => v.iter().rposition(|&x| x != 0),
+                SlotData::Float(v) => v.iter().rposition(|x| x.to_bits() != 0),
+                SlotData::Str(v) => v.iter().rposition(|x| !x.is_empty()),
+                SlotData::ScalarInt(_) => return,
+            };
+            self.shift_end = last.map_or(0, |i| i + 1);
+        }
+        if pos >= self.shift_end {
+            return;
+        }
+        let len = if push {
+            self.shift_end = (self.shift_end + 1).min(capacity);
+            self.shift_end
+        } else {
+            self.shift_end -= 1;
+            self.shift_end + 1
+        };
         macro_rules! shift_values {
             ($values:expr, $default:expr) => {
                 if push {
@@ -576,6 +598,11 @@ impl VarSlot {
     }
 
     #[inline]
+    fn note_write(&mut self, end: usize) {
+        self.shift_end = self.shift_end.max(end);
+        self.invalidate_search();
+    }
+
     fn invalidate_search(&mut self) {
         self.search_hits = 0;
         self.search_index = None;
@@ -1028,7 +1055,7 @@ impl VariableStore {
             v
         };
         *cell = next;
-        slot.invalidate_search();
+        slot.note_write(flat + 1);
         self.bump();
         true
     }
@@ -1038,6 +1065,97 @@ impl VariableStore {
             return true;
         }
         self.write_array_int_op(r, indices, op, rhs)
+    }
+
+    #[cfg(any(yu_aot, test))]
+    pub(crate) fn clear_rows(&mut self, ids: [u16; 4], rows: usize, cols: usize) -> bool {
+        if rows == 0 || cols == 0 {
+            return false;
+        }
+        let [row, flags, ints, strs] = ids.map(usize::from);
+        let [numbers, strings] = &mut self.dense;
+        let Ok([Some(row), Some(flags), Some(ints)]) = numbers.get_disjoint_mut([row, flags, ints]) else {
+            return false;
+        };
+        let Some(Some(strs)) = strings.get_mut(strs) else {
+            return false;
+        };
+        let stride = |slot: &VarSlot| {
+            let [height, width] = slot.dims.as_slice() else {
+                return None;
+            };
+            (rows <= *height && cols < *width && height.checked_mul(*width)? == slot.len()).then_some(*width)
+        };
+        let (Some(i_stride), Some(s_stride)) = (stride(ints), stride(strs)) else {
+            return false;
+        };
+        if !row.is_scalar() || !matches!(flags.dims.as_slice(), [len] if *len >= rows && *len == flags.len()) {
+            return false;
+        }
+        let (SlotData::ScalarInt(counter), SlotData::Int(bits), SlotData::Int(nums), SlotData::Str(texts)) = (
+            &mut row.storage,
+            &mut flags.storage,
+            &mut ints.storage,
+            &mut strs.storage,
+        ) else {
+            return false;
+        };
+        *counter = rows as i64;
+        bits[..rows].fill(0);
+        for row in nums.chunks_exact_mut(i_stride).take(rows) {
+            row[1..=cols].fill(0);
+        }
+        for row in texts.chunks_exact_mut(s_stride).take(rows) {
+            for text in &mut row[1..=cols] {
+                text.clear();
+            }
+        }
+        flags.invalidate_search();
+        ints.invalidate_search();
+        strs.invalidate_search();
+        self.generation = self.generation.wrapping_add(4 * rows as u64);
+        true
+    }
+
+    pub(crate) fn transfer_row(
+        &mut self,
+        src: VarRef,
+        src_row: usize,
+        dst: VarRef,
+        dst_row: usize,
+        count: usize,
+    ) -> bool {
+        if src.space != dst.space || count == 0 {
+            return false;
+        }
+        let table = &mut self.dense[dense_index(src.space)];
+        let Ok([src, dst]) = table.get_disjoint_mut([usize::from(src.id), usize::from(dst.id)]) else {
+            return false;
+        };
+        let (Some(src), Some(dst)) = (src.as_ref(), dst.as_mut()) else {
+            return false;
+        };
+        let range = |slot: &VarSlot, row: usize| {
+            let [rows, cols] = slot.dims.as_slice() else {
+                return None;
+            };
+            if row >= *rows || count >= *cols || rows.checked_mul(*cols)? != slot.len() {
+                return None;
+            }
+            let start = row * cols + 1;
+            Some(start..start + count)
+        };
+        let (Some(from), Some(to)) = (range(src, src_row), range(dst, dst_row)) else {
+            return false;
+        };
+        match (&src.storage, &mut dst.storage) {
+            (SlotData::Int(a), SlotData::Int(b)) => b[to].copy_from_slice(&a[from]),
+            (SlotData::Str(a), SlotData::Str(b)) => b[to].clone_from_slice(&a[from]),
+            _ => return false,
+        }
+        dst.invalidate_search();
+        self.generation = self.generation.wrapping_add(count as u64);
+        true
     }
 
     pub(crate) fn copy_int_rows(
@@ -1097,7 +1215,7 @@ impl VariableStore {
             return false;
         }
         slot.fill_int_range(start, end, value);
-        slot.invalidate_search();
+        slot.note_write(end);
         self.bump();
         true
     }
@@ -1116,7 +1234,7 @@ impl VariableStore {
             return false;
         }
         slot.fill_str_range(start, end, bytes);
-        slot.invalidate_search();
+        slot.note_write(end);
         self.bump();
         true
     }
@@ -1403,7 +1521,7 @@ impl VariableStore {
         if let Some(slot) = self.cell_mut(r) {
             if slot.ty == ty && slot.dims.as_slice() == dims {
                 slot.reset(init);
-                slot.invalidate_search();
+                slot.note_write(usize::MAX);
                 self.bump();
                 return;
             }
@@ -1451,6 +1569,7 @@ impl VariableStore {
         }
         slot.resize(new_len);
         slot.dims[0] = new_len;
+        slot.shift_end = slot.shift_end.min(new_len);
         slot.invalidate_search();
         self.bump();
         Ok(())
@@ -1597,7 +1716,7 @@ impl VariableStore {
         }
         let flat = Self::flat_offset(partial, r, &slot.dims, indices)?;
         slot.set_value(flat, value);
-        slot.invalidate_search();
+        slot.note_write(flat + 1);
         self.bump();
         Ok(())
     }
@@ -1625,7 +1744,7 @@ impl VariableStore {
         }
         let flat = Self::flat_offset(partial, r, &slot.dims, indices)?;
         slot.set_value_owned(flat, value);
-        slot.invalidate_search();
+        slot.note_write(flat + 1);
         self.bump();
         Ok(())
     }
@@ -1659,7 +1778,7 @@ impl VariableStore {
             ElemType::Float => SlotData::Float(data.iter().map(coerce_float).collect()),
             ElemType::Str => SlotData::Str(data.into_iter().map(coerce_str_owned).collect()),
         };
-        slot.invalidate_search();
+        slot.note_write(usize::MAX);
         self.bump();
         Ok(())
     }
@@ -1953,6 +2072,125 @@ mod tests {
             .restore_elements(floats, vec![Value::Float(1.25), Value::Float(2.5)])
             .unwrap();
         assert_eq!(store.slot(floats).unwrap().first_value(), Some(Value::Float(1.25)));
+    }
+
+    #[test]
+    fn sparse_shifts_match_full_rotations_after_writes_resize_and_restore() {
+        let mut store = VariableStore::new();
+        for (space, ty, zero, sample) in [
+            (VarSpace::At, ElemType::Int, Value::Int(0), Value::Int(7)),
+            (
+                VarSpace::Dollar,
+                ElemType::Str,
+                Value::Str(vec![]),
+                Value::Str(vec![42]),
+            ),
+            (VarSpace::At, ElemType::Float, Value::Float(0.0), Value::Float(0.25)),
+        ] {
+            let var = VarRef::new(space, 1226);
+            let mut expected = vec![zero.clone(); 401];
+            store.declare(var, ty, &[401], &zero);
+            for i in 0..240 {
+                if i == 100 {
+                    expected.resize(89, zero.clone());
+                    store.resize_1d(var, 89).unwrap();
+                }
+                let n = expected.len();
+                if i == 120 {
+                    expected[n - 1] = sample.clone();
+                    store.restore_elements(var, expected.clone()).unwrap();
+                }
+                if i % 3 == 0 {
+                    let j = i * 23 % n;
+                    expected[j] = sample.clone();
+                    if i % 2 == 0 {
+                        store.write(var, &[j as i64], &sample).unwrap();
+                    } else {
+                        store.write_owned(var, &[j as i64], sample.clone()).unwrap();
+                    }
+                }
+                let pos = (i * 37 % (n + 10)).min(n - 1);
+                let push = i % 4 != 1;
+                if push {
+                    expected[pos..].rotate_right(1);
+                    expected[pos] = zero.clone();
+                } else {
+                    expected[pos..].rotate_left(1);
+                    expected[n - 1] = zero.clone();
+                }
+                let before = store.generation();
+                store.shift_1d(var, pos, push).unwrap();
+                assert_eq!(store.generation(), before + 1);
+                assert_eq!(store.slot(var).unwrap().to_values(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn clear_rows_checks_all_shapes_before_writing_and_preserves_padding() {
+        let mut store = VariableStore::new();
+        let ids = [1, 2, 3, 4];
+        let row = VarRef::new(VarSpace::At, 1);
+        let flags = VarRef::new(VarSpace::At, 2);
+        let ints = VarRef::new(VarSpace::At, 3);
+        let strs = VarRef::new(VarSpace::Dollar, 4);
+        store.declare(row, ElemType::Int, &[], &Value::Int(9));
+        store.declare(flags, ElemType::Int, &[4], &Value::Int(9));
+        store.declare(ints, ElemType::Int, &[4, 5], &Value::Int(9));
+        store.declare(strs, ElemType::Str, &[3, 4], &Value::Str(vec![1]));
+        let before = store.generation();
+        assert!(!store.clear_rows(ids, 4, 2));
+        assert!(!store.clear_rows(ids, 2, 4));
+        assert!(!store.clear_rows([1, 2, 2, 4], 2, 2));
+        assert_eq!(store.generation(), before);
+        assert_eq!(store.scalar_int(row), Some(9));
+        assert!(store.clear_rows(ids, 2, 2));
+        assert_eq!(store.generation(), before + 8);
+        assert_eq!(store.scalar_int(row), Some(2));
+        for i in 0..3 {
+            assert_eq!(store.array_int_1d(flags, i), Some(if i < 2 { 0 } else { 9 }));
+            for j in 0..4 {
+                let reset = i < 2 && (1..=2).contains(&j);
+                assert_eq!(
+                    store.read(ints, &[i, j]).unwrap(),
+                    Value::Int(if reset { 0 } else { 9 })
+                );
+                assert_eq!(
+                    store.read(strs, &[i, j]).unwrap(),
+                    Value::Str(if reset { vec![] } else { vec![1] })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn row_transfer_checks_both_shapes_and_skips_column_zero() {
+        let mut store = VariableStore::new();
+        for (space, ty, value, blank) in [
+            (VarSpace::At, ElemType::Int, Value::Int(42), Value::Int(0)),
+            (
+                VarSpace::Dollar,
+                ElemType::Str,
+                Value::Str(b"ab".to_vec()),
+                Value::Str(vec![]),
+            ),
+        ] {
+            let src = VarRef::new(space, 1300);
+            let dst = VarRef::new(space, 1301);
+            store.declare(src, ty, &[2, 9], &value);
+            store.declare(dst, ty, &[1, 10], &blank);
+            let before = store.generation();
+            assert!(!store.transfer_row(src, 1, dst, 0, 9));
+            assert!(!store.transfer_row(src, 2, dst, 0, 8));
+            assert!(!store.transfer_row(src, 1, dst, 1, 8));
+            assert_eq!(store.generation(), before);
+            assert!(store.transfer_row(src, 1, dst, 0, 8));
+            assert_eq!(store.generation(), before + 8);
+            for i in 0..10 {
+                let expected = if (1..=8).contains(&i) { &value } else { &blank };
+                assert_eq!(&store.read(dst, &[0, i]).unwrap(), expected);
+            }
+        }
     }
 
     #[test]

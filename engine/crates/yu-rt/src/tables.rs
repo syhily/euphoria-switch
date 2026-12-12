@@ -490,6 +490,10 @@ impl ScriptFile {
         self.groups.get(pc)
     }
 
+    pub(crate) fn window_start(&self, pc: usize) -> Option<usize> {
+        self.first_window.get(pc).copied()
+    }
+
     pub fn group_windows(&self, pc: usize) -> &[WindowRec] {
         let Some(&start) = self.first_window.get(pc) else {
             return &[];

@@ -335,6 +335,20 @@ pub struct ScreenSnapshot {
     pub frame: u64,
 }
 
+impl ScreenSnapshot {
+    pub fn replay_layers(&self) -> Vec<Arc<Layer>> {
+        let referenced: rustc_hash::FxHashSet<_> = self.layer_ids.iter().collect();
+        let mut layers = Vec::with_capacity(referenced.len());
+        layers.extend(
+            self.layers
+                .iter()
+                .filter(|layer| referenced.contains(&layer.id))
+                .cloned(),
+        );
+        layers
+    }
+}
+
 impl CompositorFrame {
     pub fn new(frame: u64, viewport: Viewport) -> Self {
         Self {

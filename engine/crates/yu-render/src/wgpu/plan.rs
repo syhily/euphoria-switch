@@ -7,7 +7,7 @@ use crate::core::{
 };
 use yu_gfx::{
     Clear, CompositorFrame, CopyId, CopyOp, CopySource, ImageAction, ImageOp, ImageTargetBase, Layer, LayerId, Op,
-    OpStatus, Pass, PassTarget, ScreenSnapshot, TextureRef,
+    OpStatus, PassTarget, ScreenSnapshot, TextureRef,
 };
 use yu_log::Diag;
 
@@ -403,6 +403,7 @@ pub(crate) fn plan(
     };
     if targets.defer_enabled() {
         let pending = targets.deferred_ids();
+        let mut crops = BTreeMap::new();
         for id in pending {
             let needed = reads.snapshots.contains(&id)
                 || targets
@@ -424,11 +425,30 @@ pub(crate) fn plan(
                 textures: &mut textures_map,
                 keepalive: &mut keepalive,
             };
-            let tex =
-                materialize_snapshot_copy(ctx, pipelines, surfaces, &mut writes, &snapshot).map_err(|detail| {
-                    Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
-                        .with_detail(format!("deferred snapshot {} failed to materialize: {detail}", id.0))
-                })?;
+            let key = snapshot.source.is_identity().then_some((
+                snapshot.source.tex.id,
+                snapshot.clip_x0,
+                snapshot.clip_y0,
+                snapshot.clip_w,
+                snapshot.clip_h,
+                snapshot.out_w,
+                snapshot.out_h,
+            ));
+            let tex = if let Some(hit) = key.and_then(|key| crops.get(&key)) {
+                surfaces.note_alias_hit();
+                surfaces.stats_mut().snapshot_deduped += 1;
+                Rc::clone(hit)
+            } else {
+                let tex =
+                    materialize_snapshot_copy(ctx, pipelines, surfaces, &mut writes, &snapshot).map_err(|detail| {
+                        Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+                            .with_detail(format!("deferred snapshot {} failed to materialize: {detail}", id.0))
+                    })?;
+                if let Some(key) = key {
+                    crops.insert(key, Rc::clone(&tex));
+                }
+                tex
+            };
             let content = snapshot_content(id, tex.clone());
 
             let dest_uses_snapshot = layer_index
@@ -447,6 +467,9 @@ pub(crate) fn plan(
     let mut snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>> = BTreeMap::new();
     let mut merge_patches = MergePatches::for_frame(frame);
 
+    let mut image_ops = 0;
+    let mut copy_ops = 0;
+    let mut copy_time = std::time::Duration::ZERO;
     let mark_ops = started.elapsed();
     for pass in &frame.passes {
         let PassTarget::Texture(pass_target) = &pass.target else {
@@ -490,6 +513,7 @@ pub(crate) fn plan(
                         textures: &mut textures_map,
                         keepalive: &mut keepalive,
                     };
+                    image_ops += 1;
                     let result = apply_image(
                         ctx,
                         frame,
@@ -531,6 +555,8 @@ pub(crate) fn plan(
                         textures: &mut textures_map,
                         keepalive: &mut keepalive,
                     };
+                    copy_ops += 1;
+                    let copy_start = timing.then(std::time::Instant::now);
                     let result = apply_copy(
                         ctx,
                         frame,
@@ -554,6 +580,9 @@ pub(crate) fn plan(
                         &mut snapshot_dedup,
                         tuning,
                     );
+                    if let Some(start) = copy_start {
+                        copy_time += start.elapsed();
+                    }
                     match result {
                         Ok(()) => acc.ops_drawn += 1,
                         Err(reason) => acc.skip(op, reason),
@@ -732,6 +761,9 @@ pub(crate) fn plan(
     let phases = RenderPhases {
         plan_us: total.as_micros() as u64,
         image_us: t_ops.as_micros() as u64,
+        image_ops,
+        copy_ops,
+        apply_copy_us: timing.then_some(copy_time.as_micros() as u64),
         text_us: t_text.as_micros() as u64,
         snap_us: 0,
         copy_text_us: 0,
@@ -2421,8 +2453,34 @@ fn apply_copy(
             }
         }
         CopySource::Group(group) => {
-            let tex = compose_group_content(
-                ctx, frame, textures, gpu, pipelines, targets, surfaces, contents, bases, writes, group,
+            let pass = frame
+                .passes
+                .iter()
+                .find(|pass| matches!(&pass.target, PassTarget::Offscreen(target) if target == group))
+                .ok_or_else(|| "gfx.copy.source.offscreen_missing".to_string())?;
+            let (width, height) = group_surface_size(frame, group);
+            if width == 0 || height == 0 {
+                return Err("group.size.zero".to_string());
+            }
+            let target = targets
+                .ensure_offscreen(ctx, group, width, height, pipelines)
+                .map_err(|diag| diag.code.to_string())?;
+            let tex = Rc::new(TexRef::from_target(target));
+            let group_layers = frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
+            compose_copy_pass(
+                ctx,
+                frame,
+                textures,
+                gpu,
+                pipelines,
+                targets,
+                &group_layers,
+                contents,
+                bases,
+                writes,
+                &tex,
+                &pass.ops,
+                pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0])),
             )?;
             Content::identity(tex, 0)
         }
@@ -2478,7 +2536,8 @@ fn apply_copy(
         && !screen_source
         && !reads.snapshots.contains(&copy.id)
         && !reads.layers.contains(&copy.dest);
-    let tex = if !screen_source && full && source.is_identity() && out_w == sw && out_h == sh {
+    let frozen_screen = screen_source && frame.screen_snapshots.contains_key(&copy.id);
+    let tex = if (!screen_source || frozen_screen) && full && source.is_identity() && out_w == sw && out_h == sh {
         surfaces.note_alias_hit();
         source.tex.clone()
     } else if let Some(hit) = dedup_key.as_ref().and_then(|key| dedup.get(key).cloned()) {
@@ -2630,7 +2689,6 @@ fn backbuffer_content(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
 fn screen_snapshot_content(
     ctx: &GpuContext,
     frame: &CompositorFrame,
@@ -2654,52 +2712,29 @@ fn screen_snapshot_content(
     snap_frame.color_space = frame.color_space;
     snap_frame.filter = frame.filter;
     snap_frame.image_probe_order = frame.image_probe_order.clone();
-    snap_frame.layers = snapshot.layers.clone();
+    snap_frame.layers = snapshot.replay_layers();
+    let snap_layers: HashMap<&LayerId, &Layer> = snap_frame.layers.iter().map(|l| (&l.id, l.as_ref())).collect();
     snap_frame.passes = snapshot.passes.clone();
     snap_frame.text_draws = snapshot.text_draws.clone();
     snap_frame.text_revisions = snapshot.text_revisions.clone();
     snap_frame.text_layout = snapshot.text_layout.clone();
-    let screen_ops = snapshot
+    let screen_pass = snapshot
         .passes
         .iter()
         .find(|pass| matches!(pass.target, PassTarget::Screen))
-        .map(|pass| pass.ops.clone())
         .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
-
-    let mut synth_name = format!("__screen_snapshot_{}", copy_id.0);
-    while snapshot.layer_ids.iter().any(|layer| layer.display() == synth_name)
-        || frame.layers.iter().any(|layer| layer.id.display() == synth_name)
-    {
-        synth_name.push('_');
-    }
-    let synth = LayerId::new(synth_name.into_bytes());
-    snap_frame.passes.push(Pass {
-        target: PassTarget::Offscreen(synth.clone()),
-        ops: screen_ops,
-
-        clear: Some(frame.clear),
-    });
+    let target = surfaces.acquire(ctx, frame.viewport.width, frame.viewport.height, "frozen screen")?;
 
     let mut snap_contents = contents.clone();
 
-    for snap_layer in &snapshot.layers {
-        if let Some(live) = layers.get(&snap_layer.id).copied() {
-            if live.texture != snap_layer.texture {
-                snap_contents.remove(&snap_layer.id);
-            }
-        }
-    }
     let mut snap_bases = bases.clone();
-
-    for id in &snapshot.layer_ids {
-        if snap_contents.contains_key(id) {
+    for snap_layer in &snap_frame.layers {
+        let id = &snap_layer.id;
+        if layers.get(id).is_some_and(|live| live.texture != snap_layer.texture) {
+            snap_contents.remove(id);
             continue;
         }
-
-        let Some(snap_layer) = snapshot.layers.iter().find(|layer| &layer.id == id) else {
-            continue;
-        };
-        if layers.get(id).is_some_and(|live| live.texture != snap_layer.texture) {
+        if snap_contents.contains_key(id) {
             continue;
         }
         if let Some(raw) = surfaces.raw_content(id) {
@@ -2717,11 +2752,6 @@ fn screen_snapshot_content(
         let mut no_gpu: Option<crate::wgpu::text_gpu::TextGpuRenderer> = None;
         let mut jobs = Vec::new();
 
-        let snap_layers: HashMap<&LayerId, &Layer> = snap_frame
-            .layers
-            .iter()
-            .map(|layer| (&layer.id, layer.as_ref()))
-            .collect();
         apply_text(
             ctx,
             &snap_frame,
@@ -2745,66 +2775,55 @@ fn screen_snapshot_content(
             gpu.remove(id, pipelines);
         }
     }
-    let result = compose_group_content(
+    targets.put_snapshot_surfaces(copy_id, snap_surfaces);
+    compose_copy_pass(
         ctx,
         &snap_frame,
         textures,
         gpu,
         pipelines,
         targets,
-        &mut snap_surfaces,
+        &snap_layers,
         &mut snap_contents,
         &mut snap_bases,
         writes,
-        &synth,
-    );
-    targets.put_snapshot_surfaces(copy_id, snap_surfaces);
-    result
+        &target,
+        &screen_pass.ops,
+        frame.clear,
+    )?;
+    Ok(target)
 }
 
-fn compose_group_content(
+#[allow(clippy::too_many_arguments)]
+fn compose_copy_pass(
     ctx: &GpuContext,
     frame: &CompositorFrame,
     textures: &mut TextureStore,
     gpu: &mut TextureCache,
     pipelines: &mut PipelineCache,
     targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
+    layers: &HashMap<&LayerId, &Layer>,
+    contents: &Contents,
     bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
     writes: &mut SurfaceWrites<'_>,
-    group: &LayerId,
-) -> Result<Rc<TexRef>, String> {
-    let pass = frame
-        .passes
-        .iter()
-        .find(|pass| matches!(&pass.target, PassTarget::Offscreen(target) if target == group))
-        .ok_or_else(|| "gfx.copy.source.offscreen_missing".to_string())?;
-    let (width, height) = group_surface_size(frame, group);
-    if width == 0 || height == 0 {
-        return Err("group.size.zero".to_string());
-    }
-    let clear = pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0]));
-    let target = targets
-        .ensure_offscreen(ctx, group, width, height, pipelines)
-        .map_err(|diag| diag.code.to_string())?;
-    let target_id = target.id;
-    writes.views.insert(target_id, target.view.clone());
+    target: &Rc<TexRef>,
+    ops: &[Op],
+    clear: Clear,
+) -> Result<(), String> {
+    let (width, height) = (target.width, target.height);
+    writes.remember(target);
     let mut planned = PlannedPass {
-        target: Some(PlannedTarget::Offscreen(group.clone())),
+        target: Some(PlannedTarget::Surface(target.id)),
         clear: clear_color(clear),
         first_vertex: writes.vertices.len() as u32,
         ..PlannedPass::default()
     };
     {
         let mut local = Accum::new(frame);
-
-        let group_layers: HashMap<&LayerId, &Layer> =
-            frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
         let mut planner = Planner {
             ctx,
             frame,
-            layers: &group_layers,
+            layers,
             textures,
             gpu,
             pipelines,
@@ -2821,17 +2840,14 @@ fn compose_group_content(
             counted: false,
             trace_geometry: false,
         };
-        for op in &pass.ops {
+        for op in ops {
             planner
                 .plan_op(op, &mut planned)
                 .map_err(|diag| diag.code.to_string())?;
         }
     }
     writes.passes.push(planned);
-    let _ = surfaces;
-    Ok(Rc::new(TexRef::from_target(
-        targets.offscreen(group).expect("offscreen just ensured"),
-    )))
+    Ok(())
 }
 
 #[derive(Default)]

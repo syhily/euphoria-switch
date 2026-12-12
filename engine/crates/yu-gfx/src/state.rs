@@ -141,6 +141,30 @@ struct Node {
 }
 
 impl Node {
+    #[inline]
+    fn accepts_fast_cg(&self, is_dir: bool) -> bool {
+        self.layer.is_group() == is_dir
+            && self.layer.param_status == LayerStatus::Executable
+            && self.layer.transition.is_none()
+            && !self.layer.extra.contains_key("MODE")
+            && !matches!(
+                self.layer.blend.confidence(),
+                BlendConfidence::Unverified | BlendConfidence::Unimplemented
+            )
+    }
+
+    #[inline]
+    fn set_number(&mut self, name: &std::rc::Rc<str>, value: i64) -> FastCg {
+        let number = EngineValue::Int(value);
+        if self.layer.extra.get(name) == Some(&number) {
+            return FastCg::NoOp;
+        }
+        Arc::make_mut(&mut self.layer)
+            .extra
+            .insert(std::rc::Rc::clone(name), number);
+        FastCg::Changed
+    }
+
     fn hidden_leaf(&self) -> bool {
         self.layer.alpha <= 0 && self.children.is_empty() && !self.layer.is_group()
     }
@@ -1476,9 +1500,7 @@ impl GfxState {
                 let mut synthetic = (*original).clone();
 
                 let mut name = format!("__copy_screen_snapshot_{}", id.0);
-                while self.nodes.contains_key(&LayerId::new(name.clone().into_bytes()))
-                    || snapshot.layer_ids.iter().any(|layer| layer.display() == name)
-                {
+                while self.nodes.contains_key(name.as_bytes()) || snapshot.layer_ids.contains(name.as_bytes()) {
                     name.push('_');
                 }
                 synthetic.dest = LayerId::new(name.into_bytes());
@@ -3271,6 +3293,59 @@ impl GfxState {
         }
     }
 
+    pub(crate) fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
+        let property = self
+            .cg_names
+            .get(usize::from(batch.slot))
+            .and_then(Option::as_ref)
+            .filter(|name| matches!(name.as_ref(), "LINT" | "LINT2") && !cg_file_trace())
+            .cloned();
+        let simple_prefix = !batch.prefix.is_empty()
+            && !batch.prefix.starts_with(b":")
+            && !batch.prefix.contains(&b'/')
+            && !batch.suffix.contains(&b'/')
+            && batch.suffix.last().is_some_and(u8::is_ascii_digit);
+        let mut path = Vec::with_capacity(64);
+        path.extend_from_slice(b":/W0/");
+        let base = path.len();
+        path.extend_from_slice(batch.prefix);
+        let start = path.len();
+        if !batch.names.is_empty() {
+            self.frame = batch.frame;
+        }
+        let mut changed = false;
+        for (i, name) in batch.names.iter().enumerate() {
+            path.truncate(start);
+            path.extend_from_slice(name);
+            path.extend_from_slice(batch.suffix);
+            let value = (i + 1) as i64;
+            if let Some(property) = &property {
+                if simple_prefix && !name.contains(&b'/') {
+                    if let Some(node) = self.nodes.get_mut(path.as_slice()).filter(|n| n.accepts_fast_cg(false)) {
+                        changed |= matches!(node.set_number(property, value), FastCg::Changed);
+                        continue;
+                    }
+                }
+            }
+            if changed {
+                self.invalidate_frame();
+                changed = false;
+            }
+            let arg = ArgValue::new(batch.slot, Value::Int(value));
+            self.apply_cg_parts(
+                &path[base..],
+                None,
+                &[arg],
+                batch.frame,
+                Some(batch.script),
+                Some(batch.pc),
+            );
+        }
+        if changed {
+            self.invalidate_frame();
+        }
+    }
+
     pub fn apply_cg_parts(
         &mut self,
         id: &[u8],
@@ -3314,16 +3389,17 @@ impl GfxState {
         let Some(node) = self.nodes.get_mut(path_buf.as_slice()) else {
             return FastCg::Miss;
         };
-        if node.layer.is_group() != is_dir
-            || node.layer.param_status != LayerStatus::Executable
-            || node.layer.transition.is_some()
-            || node.layer.extra.contains_key("MODE")
-            || matches!(
-                node.layer.blend.confidence(),
-                BlendConfidence::Unverified | BlendConfidence::Unimplemented
-            )
-        {
+        if !node.accepts_fast_cg(is_dir) {
             return FastCg::Miss;
+        }
+        if let [arg] = args {
+            if let Some(name) = self.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref) {
+                if matches!(&**name, "LINT" | "LINT2") {
+                    if let Value::Int(value) = arg.value {
+                        return node.set_number(name, value);
+                    }
+                }
+            }
         }
         let prev_visible = node.layer.visible;
         let prev_alpha = node.layer.alpha;
@@ -4579,9 +4655,7 @@ impl GfxState {
             });
         }
         self.invalidate_order(dest);
-        if !texture_copy {
-            self.prune_copy_log(|c| c.dest == *dest && c.id != copy_id);
-        }
+        self.prune_replaced_copy(dest, copy_id);
         if status != OpStatus::Executable {
             let why = match status {
                 OpStatus::Unimplemented(why) => why,
@@ -5015,6 +5089,10 @@ impl GfxState {
             }
         }
 
+        self.release_copy_metadata(copy_id);
+    }
+
+    fn release_copy_metadata(&mut self, copy_id: CopyId) {
         self.baked_copies.borrow_mut().remove(&copy_id);
         self.snapshot_sizes.remove(&copy_id);
         self.snapshot_origins.remove(&copy_id);
@@ -6289,6 +6367,46 @@ impl GfxState {
         if removed.iter().any(|id| self.copy_dest_counts.contains_key(id)) {
             self.prune_copy_log(|c| removed.contains(&c.dest));
         }
+    }
+
+    fn prune_replaced_copy(&mut self, dest: &LayerId, current: CopyId) {
+        match self.copy_dest_counts.get(dest).copied() {
+            Some(1) => return,
+            Some(2) if self.copy_log_dropped == 0 => {}
+            _ => return self.prune_copy_log(|c| c.dest == *dest && c.id != current),
+        }
+        let prev = self.copy_log.last().and_then(|op| match &op.dest_texture_before {
+            Some(TextureRef::Snapshot(id)) => self.copy_log.binary_search_by_key(id, |c| c.id).ok(),
+            _ => None,
+        });
+        let is_previous = |op: &CopyOp| op.dest == *dest && op.id != current;
+        let Some(pos) = prev
+            .filter(|&pos| is_previous(&self.copy_log[pos]))
+            .or_else(|| self.copy_log.iter().rposition(is_previous))
+        else {
+            return self.prune_copy_log(is_previous);
+        };
+        let id = self.copy_log[pos].id;
+        if self.screen_snapshots.contains_key(&id)
+            || self
+                .screen_snapshots
+                .values()
+                .any(|snap| snap.snapshot_textures.contains(&id))
+        {
+            return self.prune_copy_log(|c| c.dest == *dest && c.id != current);
+        }
+        let source = Some(TextureRef::Snapshot(id));
+        if self.image_log.iter().any(|op| op.source_texture == source)
+            || self
+                .copy_log
+                .iter()
+                .any(|op| op.id != id && op.source_texture == source)
+        {
+            return;
+        }
+        let old = self.copy_log.remove(pos);
+        self.index_forget_copy(&old);
+        self.release_copy_metadata(id);
     }
 
     fn prune_copy_log(&mut self, remove: impl Fn(&CopyOp) -> bool) {
@@ -8490,6 +8608,43 @@ mod snapshot_index_tests {
     }
 
     #[test]
+    fn replacing_copy_keeps_readers_and_releases_unreferenced_metadata() {
+        let mut state = state();
+        let source = LayerId::new(b"src");
+        let dest = LayerId::new(b"dest");
+        let other = LayerId::new(b"other");
+        state.create_image(&source, TextureRef::SolidBlack1x1, None);
+        let copy = |state: &mut GfxState, from: &LayerId, to: &LayerId| {
+            state.cgact_copy(CopyKind::Copy2, from, to, None, None, None, None);
+            state.copy_log.last().unwrap().id
+        };
+        let first = copy(&mut state, &source, &dest);
+        state.baked_copies.borrow_mut().insert(first);
+        let next = copy(&mut state, &source, &dest);
+        assert_eq!(state.copy_dest_counts[&dest], 1);
+        assert!(!state.snapshot_regions.contains_key(&first));
+        assert!(!state.baked_copies.borrow().contains(&first));
+        assert!(state.snapshot_regions.contains_key(&next));
+        copy(&mut state, &dest, &other);
+        copy(&mut state, &source, &dest);
+        assert_eq!(state.copy_dest_counts[&dest], 2);
+        assert!(state.lookup_copy(next).is_some());
+        assert!(state.snapshot_reads.contains_key(&next));
+        copy(&mut state, &source, &other);
+        assert!(!state.snapshot_reads.contains_key(&next));
+        copy(&mut state, &source, &dest);
+        assert_eq!(state.copy_dest_counts[&dest], 1);
+        assert!(state.lookup_copy(next).is_none());
+        let stale = state.copy_log.last().unwrap().id;
+        state.set_layer_asset(&dest, b"replacement".to_vec(), SizeU32 { width: 4, height: 4 });
+        copy(&mut state, &source, &dest);
+        assert_eq!(state.copy_dest_counts[&dest], 1);
+        assert!(state.lookup_copy(stale).is_none());
+        assert!(!state.snapshot_regions.contains_key(&stale));
+        let _ = state.snapshot_readers();
+    }
+
+    #[test]
     fn cgend_prunes_logs_once_at_frame_end() {
         let mut state = state();
         let path = LayerId::new(b"tmp".to_vec());
@@ -8850,6 +9005,19 @@ mod alpha_zero_leaf_tests {
     }
 
     #[test]
+    fn snapshot_replay_keeps_referenced_layers_in_draw_order() {
+        let mut state = state();
+        let top = add(&mut state, "A", 256, 2);
+        let hidden = add(&mut state, "HIDDEN", 0, 1);
+        let bottom = add(&mut state, "Z", 256, 0);
+        let snapshot = state.capture_screen_snapshot().unwrap();
+        assert!(snapshot.layers.iter().any(|l| l.id == hidden));
+        let replay = snapshot.replay_layers();
+        assert_eq!(replay.iter().map(|l| &l.id).collect::<Vec<_>>(), [&bottom, &top]);
+        assert!(replay.iter().all(|l| Arc::ptr_eq(l, &state.nodes[&l.id].layer)));
+    }
+
+    #[test]
     fn alpha_zero_leaf_is_not_drawn_until_revealed() {
         let mut state = state();
         let shown = add(&mut state, "SHOWN", 256, 0);
@@ -8917,6 +9085,75 @@ mod alpha_zero_leaf_tests {
             vec![a.display(), c.display(), b.display()],
             "after a Z change it reorders by the new order"
         );
+    }
+
+    #[test]
+    fn numbered_cg_matches_individual_writes_including_aliases_and_missing_layers() {
+        let mut batch = state();
+        let mut scalar = state();
+        for s in [&mut batch, &mut scalar] {
+            s.cg_names = vec![Some(std::rc::Rc::from("LINT2"))];
+            add(s, "BTN_A1", 256, 0);
+            add(s, "BTN_B1", 256, 1);
+        }
+        let a = LayerId::new(b":/W0/BTN_A1");
+        let held = Arc::clone(&batch.nodes[&a].layer);
+        let names = [
+            b"A".to_vec(),
+            b"B".to_vec(),
+            b"new".to_vec(),
+            b"A".to_vec(),
+            b"x/../BTN_B".to_vec(),
+        ];
+        let mut host = crate::host::GfxHost::new(std::rc::Rc::new(std::cell::RefCell::new(batch)));
+        for (i, name) in names.iter().enumerate() {
+            let id = [b"BTN_".as_slice(), name, b"1"].concat();
+            scalar.apply_cg_parts(
+                &id,
+                None,
+                &[ArgValue::new(0, Value::Int(i as i64 + 1))],
+                5,
+                Some(1),
+                Some(2),
+            );
+        }
+        yu_rt::event::GraphicsHost::apply_numbered_cg(
+            &mut host,
+            yu_rt::event::NumberedCg {
+                prefix: b"BTN_",
+                names: &names,
+                suffix: b"1",
+                slot: 0,
+                frame: 5,
+                script: 1,
+                pc: 2,
+            },
+        );
+        let shared = host.state();
+        let actual = shared.borrow();
+        assert_eq!(actual.nodes.len(), scalar.nodes.len());
+        for (id, expected) in &scalar.nodes {
+            assert_eq!(actual.nodes[id].layer, expected.layer);
+        }
+        assert_eq!(actual.nodes[&a].layer.extra.get("LINT2"), Some(&EngineValue::Int(4)));
+        assert!(!held.extra.contains_key("LINT2"));
+    }
+
+    #[test]
+    fn button_number_rewrites_preserve_held_layers_and_skip_identical_values() {
+        let mut state = state();
+        state.cg_names = vec![Some(std::rc::Rc::from("LINT2")), Some(std::rc::Rc::from("LINT"))];
+        let id = add(&mut state, "BUTTON", 256, 0);
+        for (slot, name) in [(0, "LINT2"), (1, "LINT")] {
+            let set = |value| ArgValue::new(slot, Value::Int(value));
+            state.apply_cg_parts(b"BUTTON", None, &[set(17)], 1, None, None);
+            let snapshot = Arc::clone(&state.nodes[&id].layer);
+            state.apply_cg_parts(b"BUTTON", None, &[set(17)], 2, None, None);
+            assert!(Arc::ptr_eq(&snapshot, &state.nodes[&id].layer));
+            state.apply_cg_parts(b"BUTTON", None, &[set(18)], 3, None, None);
+            assert_eq!(snapshot.extra.get(name), Some(&EngineValue::Int(17)));
+            assert_eq!(state.nodes[&id].layer.extra.get(name), Some(&EngineValue::Int(18)));
+        }
     }
 
     #[test]

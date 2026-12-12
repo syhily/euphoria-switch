@@ -1,0 +1,1071 @@
+use super::*;
+#[cfg(not(target_os = "horizon"))]
+use std::fmt::Write;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Reg {
+    Imm(i64),
+    Load(u16),
+    Index(u16, usize),
+    Cell(u16, usize, usize),
+    Counter,
+    Param(bool, usize),
+    Binary(u8, usize, usize),
+    Negate(usize),
+    StrArgEq(u8, usize, u16, bool),
+    StrArrEq(u16, usize, u16, bool),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Sink {
+    Declare(u16),
+    Assign(u16, u8),
+    Array(u16, u8, Vec<usize>),
+    Shift(u16, bool, bool),
+    Branch(u32, u32, u8),
+    Else(u32),
+    EndIf,
+    Blend,
+    Loop(u32),
+    ClearRows {
+        ids: [u16; 4],
+        cols: i32,
+        hits: [u8; 3],
+    },
+    Scan {
+        end: u32,
+        array: u16,
+        op: u8,
+        constant: Option<i64>,
+        hits: [u8; 3],
+    },
+    EndLoop,
+    Call(u32),
+    Return(u32, u8),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Statement {
+    opcode: u8,
+    regs: Vec<Reg>,
+    result: usize,
+    sink: Sink,
+}
+
+fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
+    let control = match op.plan {
+        Plan::IfEnd => Some(Sink::EndIf),
+        Plan::IfBlend => Some(Sink::Blend),
+        Plan::LoopEnd => Some(Sink::EndLoop),
+        Plan::Gosub(i) => Some(Sink::Call(i)),
+        Plan::Return { rets_start, rets_len } if rets_len <= 1 => Some(Sink::Return(rets_start, rets_len)),
+        _ => None,
+    };
+    if let Some(sink) = control {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink,
+        });
+    }
+    let mut single = [ExprOp::LoadLc];
+    let (code, mut sink, dims) = match op.plan {
+        Plan::LetArray {
+            var,
+            op,
+            dims,
+            code_start,
+            code_len,
+        } if var.space == VarSpace::At => {
+            let start = code_start as usize;
+            (
+                exprs.get(start..start + code_len as usize)?,
+                Sink::Array(var.id, op, vec![]),
+                dims as usize,
+            )
+        }
+        plan => {
+            let (expr, sink) = match plan {
+                Plan::Shift { var, pos, push } => (
+                    ExprRef::Var(VarRef::new(VarSpace::At, pos)),
+                    Sink::Shift(var.id, var.space == VarSpace::Dollar, push),
+                ),
+                Plan::DeclareInt { var, init } if var.space == VarSpace::At => (init, Sink::Declare(var.id)),
+                Plan::LetScalar { var, op, value } if var.space == VarSpace::At => (value, Sink::Assign(var.id, op)),
+                Plan::If {
+                    cond,
+                    else_pc,
+                    end_pc,
+                    fused_end_opcode,
+                } if end_pc != 0 => (cond, Sink::Branch(else_pc, end_pc, fused_end_opcode)),
+                Plan::ElseCond { cond, next_pc } => (cond, Sink::Else(next_pc)),
+                Plan::Loop { limit, end_pc } => (limit, Sink::Loop(end_pc)),
+                _ => return None,
+            };
+            let code = match expr {
+                ExprRef::Const(n) => {
+                    single[0] = ExprOp::ConstI32(n);
+                    &single[..]
+                }
+                ExprRef::Var(v) => {
+                    single[0] = ExprOp::LoadVar(v);
+                    &single[..]
+                }
+                ExprRef::Code { start, len } => exprs.get(start as usize..start as usize + len as usize)?,
+                ExprRef::Direct(_) => return None,
+            };
+            (code, sink, 0)
+        }
+    };
+    if code.len() > 32 {
+        return None;
+    }
+    let mut regs = Vec::new();
+    let mut stack = Vec::new();
+    for &ins in code {
+        use ExprOp::*;
+        let reg = match ins {
+            ConstI32(n) => Reg::Imm(i64::from(n)),
+            LoadVar(v) if v.space == VarSpace::At => Reg::Load(v.id),
+            LoadArr1(v) if v.space == VarSpace::At => Reg::Index(v.id, stack.pop()?),
+            LoadArr2(v) if v.space == VarSpace::At => {
+                let j = stack.pop()?;
+                Reg::Cell(v.id, stack.pop()?, j)
+            }
+            LoadLc => Reg::Counter,
+            StrSysEqLit { which, span, ne } => Reg::StrArgEq(which, stack.pop()?, span, ne),
+            StrArr1EqVar { arr, var, ne } => Reg::StrArrEq(arr, stack.pop()?, var, ne),
+            LoadPint | LoadRint => {
+                let Reg::Imm(n @ 1..=16) = regs[stack.pop()?] else {
+                    return None;
+                };
+                Reg::Param(matches!(ins, LoadRint), n as usize - 1)
+            }
+            Bin(op) => {
+                let rhs = stack.pop()?;
+                Reg::Binary(op, stack.pop()?, rhs)
+            }
+            Neg => Reg::Negate(stack.pop()?),
+            _ => return None,
+        };
+        let index = regs.iter().position(|r| *r == reg).unwrap_or_else(|| {
+            regs.push(reg);
+            regs.len() - 1
+        });
+        stack.push(index);
+    }
+    let result = stack.pop()?;
+    if stack.len() != dims {
+        return None;
+    }
+    if let Sink::Array(_, _, indices) = &mut sink {
+        *indices = stack;
+    }
+    Some(Statement {
+        opcode: op.opcode,
+        regs,
+        result,
+        sink,
+    })
+}
+
+fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Vec<Statement>> {
+    let Plan::Loop { end_pc, .. } = ops.get(pc)?.plan else {
+        return None;
+    };
+    let end = end_pc as usize;
+    if !(2..=64).contains(&end.checked_sub(pc)?) {
+        return None;
+    }
+    let mut body = Vec::with_capacity(end - pc + 1);
+    let mut closes = Vec::new();
+    for (i, &op) in ops.get(pc..=end)?.iter().enumerate() {
+        let stmt = lower(op, exprs)?;
+        let here = pc + i;
+        match stmt.sink {
+            Sink::Loop(_) if here == pc => {}
+            Sink::EndLoop if here == end && closes.is_empty() => {}
+            _ if here == end => return None,
+            Sink::Branch(0, target, opcode)
+                if opcode != 0
+                    && (target as usize) > here
+                    && (target as usize) < closes.last().copied().unwrap_or(end) =>
+            {
+                closes.push(target as usize)
+            }
+            Sink::EndIf if closes.pop() == Some(here) => {}
+            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) => {}
+            _ => return None,
+        }
+        body.push(stmt);
+    }
+    Some(body)
+}
+
+fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
+    let Plan::Loop { end_pc: end, .. } = ops.get(pc)?.plan else {
+        return None;
+    };
+    let tail = end as usize;
+    if tail < pc + 4 || !matches!(ops.get(tail)?.plan, Plan::LoopEnd) || !matches!(ops[tail - 1].plan, Plan::IfEnd) {
+        return None;
+    }
+    let guard = lower(ops[pc + 1], exprs)?;
+    let Sink::Branch(0, close, fused) = guard.sink else {
+        return None;
+    };
+    if close != end - 1 || fused == 0 || fused != ops[tail - 1].opcode {
+        return None;
+    }
+    let (array, op, constant) = match guard.regs.as_slice() {
+        [Reg::Counter, Reg::Index(v, 0), Reg::Imm(n), Reg::Binary(op, 1, 2)] => (*v, *op, Some(*n)),
+        [Reg::Imm(0), Reg::Index(a, 0), Reg::Counter, Reg::Index(b, 2), Reg::Binary(op, 1, 3)] if a == b => {
+            (*a, *op, None)
+        }
+        _ => return None,
+    };
+    if !matches!(op, 0x21 | 0x3c | 0x3d | 0x3e | 0x53 | 0x5a) || guard.result + 1 != guard.regs.len() {
+        return None;
+    }
+    let mut head = lower(ops[pc], exprs)?;
+    head.sink = Sink::Scan {
+        end,
+        array,
+        op,
+        constant,
+        hits: [guard.opcode, fused, ops[tail].opcode],
+    };
+    Some(head)
+}
+
+fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Statement> {
+    let Plan::Loop { end_pc, .. } = ops.get(pc)?.plan else {
+        return None;
+    };
+    if end_pc as usize != pc + 9 {
+        return None;
+    }
+    let body = ops.get(pc..=end_pc as usize)?;
+    let mut head = lower(body[0], &builder.exprs)?;
+    let row = lower(body[1], &builder.exprs)?;
+    let Sink::Assign(counter, 0) = row.sink else {
+        return None;
+    };
+    let flag = lower(body[2], &builder.exprs)?;
+    let Sink::Array(flags, 0, indices) = flag.sink else {
+        return None;
+    };
+    if row.regs != [Reg::Counter]
+        || flag.result != 3
+        || indices != [2]
+        || flag.regs != [Reg::Load(counter), Reg::Imm(1), Reg::Binary(0x2d, 0, 1), Reg::Imm(0)]
+    {
+        return None;
+    }
+    let hits = [body[1].opcode, body[0].opcode, body[9].opcode];
+    if body[2].opcode != hits[0] || !matches!(body[9].plan, Plan::LoopEnd) {
+        return None;
+    }
+    let fill = |i: usize| {
+        let Plan::LoopFill(index) = body[i].plan else {
+            return None;
+        };
+        let p = builder.loop_fills.get(index as usize)?;
+        let (Some(ExprRef::Code { start, len: 3 }), ExprRef::Const(cols @ 1..)) = (p.row, p.limit) else {
+            return None;
+        };
+        let start = start as usize;
+        if !matches!(builder.exprs.get(start..start+3)?, [ExprOp::LoadVar(v), ExprOp::ConstI32(1), ExprOp::Bin(0x2d)] if *v == VarRef::new(VarSpace::At,counter))
+            || p.lc_offset != 0
+            || [p.let_opcode, body[i].opcode, p.loopend_opcode] != hits
+            || !matches!(body[i + 2].plan, Plan::LoopEnd)
+        {
+            return None;
+        }
+        Some((p, cols))
+    };
+    let (ints, cols) = fill(3)?;
+    let (strings, n) = fill(6)?;
+    let LoopFillValue::Str(span) = strings.value else {
+        return None;
+    };
+    if cols != n
+        || ints.var.space != VarSpace::At
+        || strings.var.space != VarSpace::Dollar
+        || !matches!(ints.value, LoopFillValue::Int(0))
+        || builder.str_spans.get(span as usize)?.1 != 0
+    {
+        return None;
+    }
+    head.sink = Sink::ClearRows {
+        ids: [counter, flags, ints.var.id, strings.var.id],
+        cols,
+        hits,
+    };
+    Some(head)
+}
+
+fn native_block(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Vec<Statement> {
+    if let Some(head) = clear_rows(ops, builder, pc) {
+        return vec![head];
+    }
+    block(ops, &builder.exprs, pc)
+}
+
+fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
+    if let Some(body) = structured_loop(ops, exprs, pc) {
+        return body;
+    }
+    if let Some(head) = guarded_scan(ops, exprs, pc) {
+        return vec![head];
+    }
+    let mut out = Vec::new();
+    for &op in ops.iter().skip(pc).take(12) {
+        let Some(stmt) = lower(op, exprs) else { break };
+        let end = !matches!(
+            stmt.sink,
+            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..) | Sink::EndIf
+        );
+        out.push(stmt);
+        if end {
+            break;
+        }
+    }
+    out
+}
+
+impl Vm {
+    #[cfg(not(target_os = "horizon"))]
+    pub fn generate_aot(
+        mut self,
+        counts: &std::collections::BTreeMap<(u32, usize), u64>,
+    ) -> Result<(String, Vec<u8>), Diag> {
+        let ids: Vec<_> = self.tables.script_paths.keys().copied().collect();
+        let mut data = Vec::new();
+        let mut index = String::new();
+        let abi = archive::abi(&self);
+        let mut selected = Vec::new();
+        let mut total = 0;
+        let mut eligible = 0;
+        let mut missing = 0;
+        for &id in &ids {
+            let path = format!("ysbin/yst{id:05}.ybn");
+            if !self
+                .src
+                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_vfs::Codec::Cp932)?)
+            {
+                missing += 1;
+                continue;
+            }
+            self.tables.load_script(self.src.as_ref(), id)?;
+            let (ops, mut builder) = self.lower_script(id);
+            let script = self.tables.script(id).expect("loaded script");
+            for window in &script.windows {
+                builder.windows.push(script.window_payload(window).unwrap_or_default());
+            }
+            let encoded = archive::encode(&ops, &builder);
+            let restored = archive::decode(&encoded, ops.len()).expect("valid generated IR");
+            assert_eq!(
+                archive::encode(&restored.0, &restored.1),
+                encoded,
+                "script {id} failed IR round trip"
+            );
+            let fingerprint = archive::fingerprint(self.tables.script(id).expect("loaded script"));
+            let start = data.len();
+            data.extend_from_slice(&encoded);
+            let digest = crate::sysvar_abi::sha256_hex(&encoded);
+            writeln!(
+                index,
+                "{id} => Some(({start}..{}, {fingerprint:?}, {digest:?})),",
+                data.len()
+            )
+            .unwrap();
+            total += ops.len();
+            let mut covered_until = 0;
+            for pc in 0..ops.len() {
+                let mut hits = counts.get(&(id, pc)).copied().unwrap_or(0);
+                if let Plan::Loop { end_pc, .. } = ops[pc].plan {
+                    hits = hits.max(counts.get(&(id, end_pc as usize)).copied().unwrap_or(0));
+                }
+                if pc < covered_until && hits < 10000 {
+                    continue;
+                }
+                let body = native_block(&ops, &builder, pc);
+                if body.is_empty() {
+                    continue;
+                }
+                let end = pc + body.len();
+                eligible += end.saturating_sub(covered_until.max(pc));
+                covered_until = covered_until.max(end);
+                if hits >= 2000 {
+                    let shifts = body.iter().filter(|s| matches!(s.sink, Sink::Shift(..))).count();
+                    let score = hits.saturating_mul(shifts.max(1) as u64);
+                    selected.push((score, id, pc, body));
+                }
+            }
+            self.tables.scripts[id as usize] = None;
+        }
+        selected.sort_by_key(|(score, id, pc, _)| (std::cmp::Reverse(*score), *id, *pc));
+        let candidates = selected.len();
+        selected.truncate(960);
+        if selected.is_empty() {
+            return Err(diag::fatal(
+                code::rt::SCRIPT_ERROR,
+                Boundary::Script,
+                "no eligible AOT blocks",
+            ));
+        }
+        selected.sort_by_key(|(_, id, pc, _)| (*id, *pc));
+        eprintln!("yu-aot: scripts={} missing={missing} commands={total} integer_ir={eligible} candidates={candidates} native_blocks={}",ids.len(),selected.len());
+        let loops = selected.iter().filter(|(_, _, _, body)| is_loop(body)).count();
+        eprintln!("yu-aot: native_loops={loops}");
+        let mut code = String::new();
+        code.push_str("static RUNTIME: &[Option<Runtime>] = &[\n");
+        for kind in &self.handler_of {
+            let kind = match kind {
+                HandlerKind::Unknown => {
+                    code.push_str("None,\n");
+                    continue;
+                }
+                HandlerKind::Domain(domain) => format!("Domain(Domain::{domain:?})"),
+                other => format!("{other:?}"),
+            };
+            writeln!(
+                code,
+                "Some(|vm,st,task,cmd| vm.invoke_handler(HandlerKind::{kind},st,task,cmd,None)),"
+            )
+            .unwrap();
+        }
+        code.push_str("];\n");
+        for (_, id, pc, body) in &selected {
+            emit(&mut code, *id, *pc, body);
+        }
+        code.push_str("fn entries(id:u32)-> &'static [Entry] {match id {\n");
+        for id in selected
+            .iter()
+            .map(|row| row.1)
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            writeln!(code, "{id}=>&[").unwrap();
+            for (_, _, pc, body) in selected.iter().filter(|(_, sid, _, _)| *sid == id) {
+                writeln!(code, "({pc}, {:?}, block_{id}_{pc}),", format!("{body:?}")).unwrap();
+            }
+            code.push_str("],\n");
+        }
+        code.push_str("_=>&[]}}\n");
+        writeln!(code, "const ABI: &str = {abi:?};").unwrap();
+        writeln!(code, "fn archive_slot(id:u32) -> Option<(std::ops::Range<usize>, &'static str, &'static str)> {{ match id {{ {index} _ => None }} }}").unwrap();
+        eprintln!(
+            "yu-aot: archived_scripts={} IR_bytes={}",
+            ids.len() - missing,
+            data.len()
+        );
+        Ok((code, data))
+    }
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn is_loop(body: &[Statement]) -> bool {
+    matches!(body.first().map(|s| &s.sink), Some(Sink::Loop(_)))
+        && matches!(body.last().map(|s| &s.sink), Some(Sink::EndLoop))
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
+    writeln!(
+        out,
+        "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{"
+    )
+    .unwrap();
+    let loop_body = is_loop(body);
+    let mut known = std::collections::BTreeMap::<u16, usize>::new();
+    for (i, stmt) in body.iter().enumerate() {
+        let here = pc + i;
+        if loop_body && matches!(stmt.sink, Sink::EndLoop) {
+            out.push_str("}\n");
+        }
+        for (r, reg) in stmt.regs.iter().enumerate() {
+            let rhs = match reg {
+                Reg::Imm(n) => format!("{n}i64"),
+                Reg::Load(v) => match known.get(v) {
+                    Some(previous) => format!("scalar_{previous}"),
+                    None => format!("vm.store.scalar_int(at({v}))?"),
+                },
+                Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
+                Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
+                Reg::StrArgEq(which,i,span,ne)=>format!("i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"),
+                Reg::StrArrEq(arr,i,var,ne)=>format!("i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"),
+                Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
+                Reg::Param(ret, slot) => format!(
+                    "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
+                    if *ret { "ret" } else { "args" }
+                ),
+                Reg::Binary(op, a, b) => format!("int_binary({op},r{a},r{b})"),
+                Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
+            };
+            writeln!(out, "let r{r}:i64={rhs};").unwrap();
+        }
+        let val = stmt.result;
+        match &stmt.sink {
+            Sink::Declare(v) => writeln!(out, "vm.store.reset_scalar_int(at({v}),r{val});"),
+            Sink::Assign(v, op) => writeln!(
+                out,
+                "if !vm.store.write_scalar_int_op(at({v}),{op},r{val}) {{return None;}}"
+            ),
+            Sink::Shift(v, string, push) => {
+                let space = if *string { "Dollar" } else { "At" };
+                writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.varact_calls=vm.varact_calls.saturating_add(1);")
+            }
+            Sink::Array(v, op, indices) => {
+                let args = indices.iter().map(|i| format!("r{i}")).collect::<Vec<_>>().join(",");
+                writeln!(
+                    out,
+                    "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
+                )
+            }
+            Sink::Branch(alt, end, opcode) => writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;"),
+            Sink::Else(next) => writeln!(
+                out,
+                "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}} else if {next}!=0 {{{next}}}else{{end}};",
+                here + 1
+            ),
+            Sink::EndIf => writeln!(out, "st.if_stack.pop()?;st.base_a=st.if_stack.len() as u8;"),
+            Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
+            Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
+            Sink::ClearRows { ids, cols, hits } => writeln!(
+                out,
+                "reset_rows(vm,st,{ids:?},r{val},{cols},{hits:?})?;st.pc={};",
+                here + 10
+            ),
+            Sink::Scan {
+                end,
+                array,
+                op,
+                constant,
+                hits,
+            } => writeln!(
+                out,
+                "start_loop(st,{here},{end},r{val})?;scan_prefix(vm,st,{array},{op},{constant:?},{hits:?});"
+            ),
+            Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
+            Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
+            Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
+        }
+        .unwrap();
+        if matches!(
+            stmt.sink,
+            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..) | Sink::EndIf
+        ) {
+            writeln!(out, "st.pc={};", here + 1).unwrap();
+        }
+        if i > 0 {
+            writeln!(out, "hit(vm,{});", stmt.opcode).unwrap();
+        }
+        match stmt.sink {
+            Sink::Declare(v) | Sink::Assign(v, 0) => {
+                writeln!(out, "let scalar_{i}=r{val};").unwrap();
+                known.insert(v, i);
+            }
+            Sink::Shift(..) => {
+                if let [Reg::Load(pos)] = stmt.regs.as_slice() {
+                    if !known.contains_key(pos) {
+                        writeln!(out, "let scalar_{i}=r{val};").unwrap();
+                        known.insert(*pos, i);
+                    }
+                }
+            }
+            Sink::Assign(v, _) | Sink::Array(v, ..) => {
+                known.remove(&v);
+            }
+            Sink::Loop(end) if loop_body => {
+                known.clear();
+                writeln!(out, "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{").unwrap();
+            }
+            Sink::Branch(..) if loop_body => {
+                writeln!(out, "if st.pc=={} {{", here + 1).unwrap();
+            }
+            Sink::EndIf if loop_body => {
+                known.clear();
+                out.push_str("}\n");
+            }
+            Sink::EndLoop if loop_body => {
+                writeln!(out, "if st.pc != {} {{break;}} }}", pc + 1).unwrap();
+            }
+            _ => {}
+        }
+    }
+    out.push_str("Some(())}\n");
+}
+
+#[cfg(yu_aot)]
+pub(super) type Native = fn(&mut Vm, &mut ExecState) -> Option<()>;
+#[cfg(yu_aot)]
+type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> Result<StepOutcome, VmError>;
+
+#[cfg(yu_aot)]
+impl Vm {
+    pub(in crate::vm) fn bound_runtime(&self, id: u32, opcode: u8) -> Option<Runtime> {
+        if self.fused_commands.is_none() || !self.compiled.get(id as usize)?.as_ref()?.from_archive {
+            return None;
+        }
+        RUNTIME.get(opcode as usize).copied().flatten()
+    }
+}
+
+#[cfg(yu_aot)]
+type Entry = (usize, &'static str, Native);
+
+#[cfg(yu_aot)]
+include!(env!("YU_AOT_PATH"));
+
+#[cfg(yu_aot)]
+fn at(id: u16) -> VarRef {
+    VarRef::new(VarSpace::At, id)
+}
+
+#[cfg(yu_aot)]
+fn hit(vm: &mut Vm, opcode: u8) {
+    if let Some(n) = vm.command_hits.get_mut(usize::from(opcode)) {
+        *n = n.saturating_add(1);
+    }
+    *vm.fused_commands.as_mut().expect("uncapped execution") += 1;
+}
+
+#[cfg(yu_aot)]
+fn branch(vm: &mut Vm, st: &mut ExecState, pc: u32, alt: u32, end: u32, opcode: u8, cond: i64) -> Option<()> {
+    if st.if_stack.len() >= NEST_LIMIT {
+        return None;
+    }
+    if cond == 0 && opcode != 0 && alt == 0 {
+        st.pc = end + 1;
+        if end == pc + 1 {
+            if let Some(n) = vm.command_hits.get_mut(usize::from(opcode)) {
+                *n = n.saturating_add(1);
+            }
+            return Some(());
+        }
+        hit(vm, opcode);
+    } else {
+        st.if_stack.push(IfFrame {
+            entry_pc: pc,
+            end_pc: end,
+            base_a: st.base_a,
+            loop_depth: st.loops.len(),
+        });
+        st.pc = if cond != 0 {
+            pc + 1
+        } else if alt != 0 {
+            alt
+        } else {
+            end
+        };
+    }
+    st.base_a = st.if_stack.len() as u8;
+    Some(())
+}
+
+#[cfg(yu_aot)]
+fn start_loop(st: &mut ExecState, pc: u32, end: u32, limit: i64) -> Option<()> {
+    if st.loops.len() >= NEST_LIMIT {
+        return None;
+    }
+    st.pc = pc + 1;
+    enter_loop(st, pc, end, limit).ok()?;
+    Some(())
+}
+
+#[cfg(yu_aot)]
+fn reset_rows(vm: &mut Vm, st: &ExecState, ids: [u16; 4], limit: i64, cols: usize, hits: [u8; 3]) -> Option<()> {
+    let rows = usize::try_from(limit).ok()?;
+    if st.loops.len() + 2 > NEST_LIMIT || !vm.store.clear_rows(ids, rows, cols) {
+        return None;
+    }
+    let inner = 2 * cols as u64;
+    for (opcode, count) in hits.into_iter().zip([inner + 2, 2, inner + 1]) {
+        if let Some(hit) = vm.command_hits.get_mut(usize::from(opcode)) {
+            *hit = hit.saturating_add(count * rows as u64);
+        }
+    }
+    *vm.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
+    Some(())
+}
+
+#[cfg(yu_aot)]
+#[inline(always)]
+fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Option<i64>, hits: [u8; 3]) {
+    let Some(slot) = vm.store.slot(at(array)) else { return };
+    let ([len], crate::value::SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
+        return;
+    };
+    let Some(values) = values.get(..*len) else { return };
+    let skipped = scan_false_iterations(st, values, op, constant);
+    if skipped != 0 {
+        for opcode in hits {
+            if let Some(n) = vm.command_hits.get_mut(usize::from(opcode)) {
+                *n = n.saturating_add(skipped as u64);
+            }
+        }
+        *vm.fused_commands.as_mut().expect("uncapped execution") += skipped * 3;
+    }
+}
+
+#[cfg(any(yu_aot, test))]
+#[inline(always)]
+fn scan_false_iterations(st: &mut ExecState, values: &[i64], op: u8, constant: Option<i64>) -> usize {
+    let Some(top) = st.loops.last_mut() else { return 0 };
+    let Ok(limit) = usize::try_from(top.limit) else {
+        return 0;
+    };
+    if limit == 0 || limit >= values.len() || st.if_stack.len() >= NEST_LIMIT || top.counter != 1 {
+        return 0;
+    }
+    let skipped = values[1..=limit]
+        .iter()
+        .position(|&value| {
+            let (a, b) = match constant {
+                Some(n) => (value, n),
+                None => (values[0], value),
+            };
+            int_binary(op, a, b) != 0
+        })
+        .unwrap_or(limit);
+    if skipped == limit {
+        st.pc = top.end_pc + 1;
+        st.base_a = st.if_stack.len() as u8;
+        st.loops.pop();
+    } else {
+        top.counter += skipped as i64;
+    }
+    skipped
+}
+
+#[cfg(yu_aot)]
+fn next_loop(st: &mut ExecState, next: u32) -> Option<()> {
+    let top = st.loops.last_mut()?;
+    let counter = top.counter.checked_add(1)?;
+    if top.limit < 0 || counter <= top.limit {
+        top.counter = counter;
+        st.base_a = top.base_a;
+        st.pc = top.body_pc;
+    } else {
+        st.loops.pop();
+        st.pc = next;
+    }
+    Some(())
+}
+
+#[cfg(yu_aot)]
+fn call(vm: &mut Vm, st: &mut ExecState, id: usize, pc: u32, index: usize) -> Option<()> {
+    if sp_trace() || st.frames.len() > GOSUB_MAX_CALLS {
+        return None;
+    }
+    let table = vm.compiled[id].as_ref()?;
+    let plan = table.calls[index];
+    let target = plan.target;
+    vm.compiled
+        .get(target.script_id as usize)?
+        .as_ref()?
+        .ops
+        .get(target.pc as usize)?;
+    let mut frame = st.alloc_frame(st.script_id, pc + 1, st.base_a);
+    let start = plan.args_start as usize;
+    for &arg in &table.call_args[start..start + usize::from(plan.args_len)] {
+        let Some(v) = vm.eval_call_arg_value(st, id as u32, arg) else {
+            st.recycle_frame(frame);
+            return None;
+        };
+        frame.set_arg(arg.idx as usize, v);
+    }
+    frame.if_depth = st.if_stack.len();
+    frame.loop_depth = st.loops.len();
+    st.frames.push(frame);
+    st.script_id = target.script_id;
+    st.pc = target.pc;
+    Some(())
+}
+
+#[cfg(yu_aot)]
+fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len: u8) -> Option<()> {
+    if st.frames.len() <= 1 {
+        return None;
+    }
+    let frame = st.frames.last()?;
+    vm.compiled
+        .get(frame.return_script as usize)?
+        .as_ref()?
+        .ops
+        .get(frame.return_pc as usize)?;
+    let value = if len == 1 {
+        let arg = vm.compiled[id].as_ref()?.call_args[start];
+        Some((arg.idx, vm.eval_call_arg_value(st, id as u32, arg)?))
+    } else {
+        None
+    };
+    let frame = st.frames.pop()?;
+    st.script_id = frame.return_script;
+    st.pc = frame.return_pc;
+    st.base_a = frame.base_a;
+    st.if_stack.truncate(frame.if_depth);
+    st.loops.truncate(frame.loop_depth);
+    st.clear_caller_ret();
+    if let Some((idx, val)) = value {
+        st.frames.last_mut().expect("caller").set_ret(idx as usize, val);
+    }
+    st.recycle_frame(frame);
+    Some(())
+}
+
+#[cfg(yu_aot)]
+pub(super) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
+    if vm.other.is_some() || vm.data_loose || !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
+        return None;
+    }
+    let script = vm.tables.script(id)?;
+    let (range, fingerprint, digest) = archive_slot(id)?;
+    let bytes = include_bytes!(env!("YU_AOT_ARCHIVE")).get(range)?;
+    if archive::fingerprint(script) != fingerprint || crate::sysvar_abi::sha256_hex(bytes) != digest {
+        return None;
+    }
+    let (mut ops, builder) = archive::decode(bytes, script.group_count())?;
+    if builder.windows.len() != script.windows.len() {
+        return None;
+    }
+    if let Some(translations) = &vm.translation {
+        for (i, op) in ops.iter_mut().enumerate() {
+            let pc = i as u32;
+            if translations.has_literals(id, pc)
+                || (matches!(op.plan, Plan::Gosub(_)) && translations.has_call(id, pc))
+                || (matches!(op.plan, Plan::LoopFill(_) | Plan::TransferRow { .. })
+                    && (translations.has_literals(id, pc + 1) || translations.has_literals(id, pc + 2)))
+            {
+                op.plan = Plan::Generic;
+            } else if let Plan::If { fused_end_opcode, .. } = &mut op.plan {
+                *fused_end_opcode = 0;
+            }
+        }
+        fuse_if_end_ops(&mut ops);
+    }
+    Some((ops, builder))
+}
+
+#[cfg(yu_aot)]
+pub(super) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder) -> Box<[(Native, Op)]> {
+    let mut installed = Vec::new();
+    for &(pc, expected, run) in entries(id) {
+        let ir = native_block(ops, builder, pc);
+        if ir.is_empty() || format!("{ir:?}") != expected {
+            continue;
+        }
+        installed.push((run, ops[pc]));
+        ops[pc].plan = Plan::Native((installed.len() - 1) as u32);
+    }
+    installed.into_boxed_slice()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scalar(expr: ExprRef) -> Op {
+        Op {
+            opcode: 7,
+            plan: Plan::LetScalar {
+                var: VarRef::new(VarSpace::At, 1400),
+                op: 0,
+                value: expr,
+            },
+        }
+    }
+
+    #[test]
+    fn shift_block_reuses_position_and_stops_at_generic_commands() {
+        let shift = |id| Op {
+            opcode: 42,
+            plan: Plan::Shift {
+                var: VarRef::new(VarSpace::At, id),
+                pos: 1489,
+                push: true,
+            },
+        };
+        let body = block(&[shift(1206), shift(1207), Op::GENERIC, shift(1208)], &[], 0);
+        assert_eq!(body.len(), 2);
+        assert!(matches!(body[1].sink, Sink::Shift(1207, false, true)));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut code = String::new();
+            emit(&mut code, 0, 0, &body);
+            assert_eq!(code.matches("vm.store.scalar_int(at(1489))?").count(), 1);
+            assert_eq!(code.matches("shift_1d(").count(), 2);
+        }
+    }
+
+    #[test]
+    fn native_blocks_end_before_effects_and_after_branches() {
+        let set = scalar(ExprRef::Const(5));
+        let cond = Op {
+            opcode: 9,
+            plan: Plan::If {
+                cond: ExprRef::Var(VarRef::new(VarSpace::At, 1400)),
+                else_pc: 0,
+                end_pc: 4,
+                fused_end_opcode: 10,
+            },
+        };
+        let script = [
+            set,
+            cond,
+            set,
+            Op::GENERIC,
+            Op {
+                opcode: 10,
+                plan: Plan::IfEnd,
+            },
+        ];
+        assert_eq!(block(&script, &[], 0).len(), 2);
+        assert_eq!(block(&script, &[], 2).len(), 1);
+        assert!(block(&script, &[], 3).is_empty());
+        assert_ne!(
+            block(&script, &[], 0),
+            block(&[scalar(ExprRef::Const(6)), cond], &[], 0)
+        );
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
+    fn guarded_array_scan_requires_a_single_false_edge_to_loop_end() {
+        let op = |plan| Op { opcode: 7, plan };
+        let mut ops = [
+            op(Plan::Loop {
+                limit: ExprRef::Const(5),
+                end_pc: 4,
+            }),
+            op(Plan::If {
+                cond: ExprRef::Code { start: 0, len: 4 },
+                else_pc: 0,
+                end_pc: 3,
+                fused_end_opcode: 7,
+            }),
+            Op::GENERIC,
+            op(Plan::IfEnd),
+            op(Plan::LoopEnd),
+        ];
+        let exprs = [
+            ExprOp::LoadLc,
+            ExprOp::LoadArr1(VarRef::new(VarSpace::At, 12)),
+            ExprOp::ConstI32(0),
+            ExprOp::Bin(0x3d),
+        ];
+        let generated = |ops: &[Op]| {
+            let mut code = String::new();
+            emit(&mut code, 0, 0, &block(ops, &exprs, 0));
+            code
+        };
+        assert!(generated(&ops).contains("scan_prefix"));
+        ops[4] = Op::GENERIC;
+        assert!(!generated(&ops).contains("scan_prefix"));
+        ops[4] = op(Plan::LoopEnd);
+        if let Plan::If { else_pc, .. } = &mut ops[1].plan {
+            *else_pc = 2;
+        }
+        assert!(!generated(&ops).contains("scan_prefix"));
+    }
+
+    #[test]
+    fn scan_stops_before_match_and_preserves_outer_loop() {
+        let mut st = ExecState::new(0, 1);
+        enter_loop(&mut st, 0, 20, 5).unwrap();
+        st.pc = 4;
+        enter_loop(&mut st, 3, 8, 3).unwrap();
+        assert_eq!(scan_false_iterations(&mut st, &[2, 1], 0x3c, None), 0);
+        assert_eq!(scan_false_iterations(&mut st, &[2, 1, 2, 4], 0x3c, None), 2);
+        assert_eq!((st.pc, st.loops[1].counter), (4, 3));
+        st.loops[1].counter = 1;
+        assert_eq!(scan_false_iterations(&mut st, &[1, 1, 1, 1], 0x3d, Some(0)), 3);
+        assert_eq!((st.pc, st.loops.len(), st.loops[0].counter), (9, 1, 1));
+        enter_loop(&mut st, 9, 14, 0).unwrap();
+        assert_eq!(scan_false_iterations(&mut st, &[0], 0x3d, Some(0)), 0);
+        assert_eq!(st.pc, 14);
+    }
+
+    #[test]
+    fn structured_loop_includes_the_back_edge_and_checks_nested_branches() {
+        let op = |plan| Op { opcode: 1, plan };
+        let mut ops = [
+            op(Plan::Loop {
+                limit: ExprRef::Const(5),
+                end_pc: 5,
+            }),
+            scalar(ExprRef::Const(1)),
+            op(Plan::If {
+                cond: ExprRef::Const(1),
+                else_pc: 0,
+                end_pc: 4,
+                fused_end_opcode: 1,
+            }),
+            scalar(ExprRef::Var(VarRef::new(VarSpace::At, 1400))),
+            op(Plan::IfEnd),
+            op(Plan::LoopEnd),
+        ];
+        assert_eq!(block(&ops, &[], 0).len(), 6);
+        ops[3] = op(Plan::Gosub(0));
+        assert_eq!(block(&ops, &[], 0).len(), 1);
+        ops[3] = scalar(ExprRef::Const(2));
+        ops[4] = Op::GENERIC;
+        assert_eq!(block(&ops, &[], 0).len(), 1);
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
+    fn scalar_forwarding_stops_after_a_compound_update() {
+        let var = VarRef::new(VarSpace::At, 1400);
+        let ops = [
+            scalar(ExprRef::Const(3)),
+            scalar(ExprRef::Var(var)),
+            Op {
+                opcode: 7,
+                plan: Plan::LetScalar {
+                    var,
+                    op: 1,
+                    value: ExprRef::Const(4),
+                },
+            },
+            scalar(ExprRef::Var(var)),
+        ];
+        let mut generated = String::new();
+        emit(&mut generated, 0, 0, &block(&ops, &[], 0));
+        assert_eq!(generated.matches("=scalar_0;").count(), 1);
+        assert_eq!(generated.matches("vm.store.scalar_int(at(1400))?").count(), 1);
+    }
+
+    #[cfg(yu_aot)]
+    #[test]
+    fn loop_back_edge_and_zero_limit_restore_outer_loop() {
+        let mut st = ExecState::new(0, 4);
+        st.base_a = 2;
+        start_loop(&mut st, 4, 10, 2).unwrap();
+        start_loop(&mut st, 5, 8, 0).unwrap();
+        assert_eq!(st.pc, 8);
+        next_loop(&mut st, 9).unwrap();
+        assert_eq!((st.pc, st.loops.len()), (9, 1));
+        st.base_a = 0;
+        next_loop(&mut st, 11).unwrap();
+        assert_eq!((st.pc, st.base_a, st.loops[0].counter), (5, 2, 2));
+        next_loop(&mut st, 11).unwrap();
+        assert!(st.loops.is_empty());
+        assert_eq!(st.pc, 11);
+    }
+
+    #[test]
+    fn pure_reads_share_registers_only_within_a_statement() {
+        let load = ExprOp::LoadVar(VarRef::new(VarSpace::At, 1400));
+        let set = scalar(ExprRef::Code { start: 0, len: 3 });
+        let body = block(&[set, set], &[load, load, ExprOp::Bin(0x2b)], 0);
+        assert_eq!(body.len(), 2);
+        for stmt in body {
+            assert_eq!(stmt.regs, [Reg::Load(1400), Reg::Binary(0x2b, 0, 0)]);
+        }
+        assert!(lower(set, &[load, ExprOp::LoadSys(1), ExprOp::Bin(0x2b)]).is_none());
+        assert!(lower(set, &[load, ExprOp::Bin(0x2b), load]).is_none());
+    }
+}

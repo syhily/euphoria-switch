@@ -13,9 +13,20 @@ ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 cargo run --release --quiet --manifest-path "$ROOT/switch/tools/dksh/Cargo.toml" -- \
   "$ROOT/target/dksh" "$ROOT/engine/crates/yu-render/src/wgpu/shaders"
 
+unset YU_AOT_RS
+case "${EUPHORIA_AOT:-auto}" in
+  auto) if [ -f "$ROOT/game/pac/bn.ypf" ]; then AOT=1; else AOT=0; fi ;;
+  0|1) AOT=$EUPHORIA_AOT ;;
+  *) printf 'EUPHORIA_AOT 只接受 auto、0 或 1。\n' >&2; exit 2 ;;
+esac
+if [ "$AOT" = 1 ]; then
+  cargo run --locked --quiet -p yu-rt --example yu-aot -- "$ROOT/game" "$ROOT/target/yu-native.rs"
+  export YU_AOT_RS="$ROOT/target/yu-native.rs"
+fi
 cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
+unset YU_AOT_RS
 mkdir -p "$DIST"
-"$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "1.1.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
+"$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "2.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 if [ ! -r "$KEYSET" ]; then

@@ -13,6 +13,7 @@ Environment variables:
 | --- | --- |
 | `SWITCH_KEYSET` | Path to `prod.keys` (defaults to `$HOME/.switch/prod.keys`). |
 | `EUPHORIA_BUNDLE_GAME` | `1` embeds `game/` in the NSP; `0` builds a program-only NSP; `auto` decides from `game/pac`. |
+| `EUPHORIA_AOT` | `auto` generates native blocks if `game/pac/bn.ypf` is present. `1` requires local scripts; `0` builds the interpreter for comparison. |
 
 Output: `dist/euphoria-switch.nsp`.
 
@@ -45,7 +46,12 @@ docs/                   manuals and design notes
 4. **Shader precompilation** — `switch/tools/dksh` compiles every `.wgsl` file under
    `engine/crates/yu-render/src/wgpu/shaders/` (with the declared override matrices) into
    `target/dksh/*.dksh` plus `manifest.tsv`. Any shader error fails the build.
-5. **Game build** — `cargo build -p yu-host-switch --bin euphoria-switch --release` for the custom
+5. **Script AOT and game build** — `yu-aot` emits `target/yu-native.yuir` (the execution plans for all
+   available scripts) and `target/yu-native.rs` (native blocks and loops selected using the execution
+   counts in `switch/tools/script-aot/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
+   checks the command ABI, script and plan digests before using the embedded plans. Incompatible
+   scripts are lowered locally. Capped execution and profiling bypass native blocks. The target
+   command is `cargo build -p yu-host-switch --bin euphoria-switch --release` for the custom
    `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
 6. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
    the precompiled shaders under `romfs:/shaders/`, the localization assets (`resources/`,

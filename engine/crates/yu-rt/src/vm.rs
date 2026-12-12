@@ -485,6 +485,17 @@ impl HostClock {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AotStats {
+    pub loaded_scripts: u64,
+    pub lowered_scripts: u64,
+    pub native: u64,
+    pub archived: u64,
+    pub runtime: u64,
+    pub generic: u64,
+    pub unbound: u64,
+}
+
 pub struct Vm {
     src: Box<dyn yu_vfs::DataSource>,
 
@@ -557,6 +568,7 @@ pub struct Vm {
     handler_of: Vec<crate::vm::handlers::HandlerKind>,
 
     param_plans: Vec<Vec<(usize, crate::expr::ParamTy)>>,
+    param_names: Vec<Rc<[String]>>,
 
     compiled: Vec<Option<CompiledScript>>,
 
@@ -605,6 +617,9 @@ pub struct Vm {
 
     prof_calls: u64,
     fused_commands: Option<usize>,
+    aot_stats: AotStats,
+    #[cfg(yu_aot)]
+    archive_compatible: std::cell::OnceCell<bool>,
 
     prof_sample: u64,
 
@@ -725,6 +740,13 @@ impl Vm {
         let semantics = crate::semantics::SemanticProfile::from_boot(&tables.boot);
         let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm, &semantics);
         let param_plans = build_param_plans(&tables.boot.yscm);
+        let param_names = tables
+            .boot
+            .yscm
+            .commands
+            .iter()
+            .map(|cmd| cmd.params.iter().map(|p| p.name.clone()).collect::<Rc<[String]>>())
+            .collect();
 
         let entry_name = match yu_format::Codec::Cp932.encode(&cfg.entry_label, b"entry") {
             Ok(bytes) => bytes,
@@ -838,6 +860,7 @@ impl Vm {
             record_events: cfg.record_events,
             handler_of,
             param_plans,
+            param_names,
             compiled: Vec::new(),
             eval_scratch: Vec::new(),
             str_scratch: Vec::new(),
@@ -865,6 +888,9 @@ impl Vm {
             prof_ns: vec![0u64; handler_len],
             prof_calls: 0,
             fused_commands: None,
+            aot_stats: AotStats::default(),
+            #[cfg(yu_aot)]
+            archive_compatible: Default::default(),
             prof_sample: 32,
             prof_hits: vec![0u64; handler_len],
             globals_restore: Vec::new(),
@@ -1049,6 +1075,8 @@ impl Vm {
     }
 
     pub fn tables_mut(&mut self) -> &mut TableSet {
+        #[cfg(yu_aot)]
+        self.archive_compatible.take();
         &mut self.tables
     }
 
@@ -1649,6 +1677,10 @@ impl Vm {
         self.executed
     }
 
+    pub fn aot_stats(&self) -> AotStats {
+        self.aot_stats
+    }
+
     pub fn command_hits(&self) -> &[u64] {
         &self.command_hits
     }
@@ -2101,13 +2133,16 @@ impl Vm {
         };
 
         cmd.param_names = self
-            .tables
-            .boot
-            .yscm
-            .command(group.opcode)
-            .map(|c| c.params.iter().map(|p| p.name.clone()).collect::<Vec<_>>())
-            .unwrap_or_default()
-            .into();
+            .param_names
+            .get(usize::from(group.opcode))
+            .cloned()
+            .unwrap_or_default();
+        let plans = self
+            .compiled
+            .get(script_id as usize)
+            .and_then(Option::as_ref)
+            .filter(|table| table.from_archive)
+            .and_then(|table| Some((&table.windows, script.window_start(pc as usize)?)));
         let name = match self.tables.boot.yscm.command(group.opcode) {
             Some(decl) => decl.name.as_str(),
             None => {
@@ -2141,9 +2176,12 @@ impl Vm {
                     ),
                 )
             })?;
-            let mut instrs = crate::expr::decode(strict)
-                .ok()
-                .map(Rc::<[crate::expr::RawInstr]>::from);
+            let mut instrs = match plans {
+                Some((windows, start)) => windows.materialize(start + window_index, strict),
+                None => crate::expr::decode(strict)
+                    .ok()
+                    .map(Rc::<[crate::expr::RawInstr]>::from),
+            };
             let mut extended: Option<Vec<u8>> = None;
             if record_delimited {
                 let retry = strict.first() == Some(&0x4d)
@@ -2979,12 +3017,26 @@ impl Vm {
     fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         let script_id = st.script_id;
         let pc = st.pc;
-        let Some(entry) = self.op_at_fast(script_id, pc) else {
-            return self.step_one(st, task);
+        let entry = match self.op_at_fast(script_id, pc) {
+            Some(op) => op,
+            None => self.op_at(script_id, pc)?,
         };
+        let before = self.fused_commands.unwrap_or_default();
+        let native_before = self.aot_stats.native;
         st.pc = pc.wrapping_add(1);
         match self.run_op(st, script_id, pc, entry)? {
             Some(outcome) => {
+                if native_before == self.aot_stats.native {
+                    let n = (1 + self.fused_commands.unwrap_or_default() - before) as u64;
+                    if self.compiled[script_id as usize]
+                        .as_ref()
+                        .is_some_and(|s| s.from_archive)
+                    {
+                        self.aot_stats.archived += n;
+                    } else {
+                        self.aot_stats.unbound += n;
+                    }
+                }
                 if let Some(hit) = self.command_hits.get_mut(usize::from(entry.opcode)) {
                     *hit = hit.saturating_add(1);
                 }
@@ -2993,6 +3045,15 @@ impl Vm {
             None => {
                 self.cur_script = script_id;
                 self.cur_pc = pc;
+                #[cfg(yu_aot)]
+                if let Some(run) = self.bound_runtime(script_id, entry.opcode) {
+                    self.aot_stats.runtime += 1;
+                    let cmd = self.command(script_id, pc)?;
+                    self.record_command(st, &cmd, Vec::new());
+                    let result = run(self, st, task, &cmd);
+                    self.restore_cmd(script_id, pc, cmd);
+                    return result;
+                }
                 self.step_generic(st, task, (script_id, pc))
             }
         }
@@ -3051,6 +3112,7 @@ impl Vm {
         task: &mut TaskNode,
         site: (u32, u32),
     ) -> Result<StepOutcome, VmError> {
+        self.aot_stats.generic += 1;
         let owned = self.command(site.0, site.1)?;
         let out = self.dispatch(st, task, &owned);
         self.restore_cmd(site.0, site.1, owned);

@@ -50,8 +50,11 @@ cd .. && ./target/fast/euphoria-perf game            # regular scenarios
 ./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
 ./target/fast/euphoria-perf game --scenario s139-sprites --shots
 ./target/fast/euphoria-perf game --vm-profile        # per-command cost for page entries
+./target/fast/euphoria-perf game --gpu --render-profile --scenario title-config,menu-config
 ./target/fast/euphoria-perf game --baseline target/perf/baseline.json
 ```
+
+With `--gpu`, each step in `report.json` includes `rendered_frames` and `peak_render` and `peak_submit` samples for the slowest render and the longest submission without screen readback, respectively. `mean_render_phases_ms` averages plan, encode, submit or readback, and tail over all ticks, counting reused frames as zero. `--render-profile` enables per-COPY timing. `apply_copy_us` is part of `image_and_copy_us`; asset upload and decode can overlap these measurements. Submit and readback measure host time, including any waits.
 
 ## Switch smoke
 

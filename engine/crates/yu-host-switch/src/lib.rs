@@ -9,6 +9,7 @@ mod audio;
 mod audio_ring;
 #[cfg(any(target_os = "horizon", test))]
 mod cursor;
+mod game_config;
 #[cfg(target_os = "horizon")]
 mod gpu;
 #[cfg(any(target_os = "horizon", test))]
@@ -186,14 +187,68 @@ pub fn create_engine_with_gpu_and_patch(
         math3d_position_scale: Some(1.28),
         movie_backend: yu_rt::event::MovieBackend::Builtin,
         patch,
-        script_key: Some([0x78, 0x1b, 0x73, 0x30]),
+        script_key: Some(game_config::SCRIPT_KEY),
         translate: translation,
         true_names,
         tuning,
         local_time: yu_engine::host_clock::local_now(),
         ..EngineOptions::default()
     };
-    Engine::new(project, options).map_err(|error| error.to_string())
+    let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
+    if let Some(renderer) = engine.wgpu_renderer_mut() {
+        let mut keys: Vec<_> = [
+            "back_system",
+            "btn_tab_system_bt3",
+            "btn_tab_text_bt3",
+            "sound/btn_preset1_bt3",
+            "sound/btn_preset2_bt3",
+            "back_text",
+            "back_sound",
+            "back_voice",
+            "text/preview_mes",
+            "text/preview_log",
+        ]
+        .iter()
+        .map(|name| format!("cgsys/config/{name}").into_bytes())
+        .collect();
+        keys.extend([0, 1, 2, 3, 4, 5, 6, 7, 99].map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()));
+        keys.extend([b"cgsys/wide_left".to_vec(), b"cgsys/wide_right".to_vec()]);
+        keys.extend(
+            ["tab_sound", "tab_voice", "cfginit", "title", "back"]
+                .map(|name| format!("cgsys/config/btn_{name}_bt3").into_bytes()),
+        );
+        keys.extend(
+            [
+                "screenleft",
+                "screenright",
+                "off",
+                "subete",
+                "30",
+                "10",
+                "5",
+                "nashi",
+                "tasktray",
+                "esc1",
+                "esc2",
+                "esc3",
+            ]
+            .map(|name| format!("cgsys/config/system/btn_{name}_bt3").into_bytes()),
+        );
+        keys.extend(
+            [
+                "system/btn_check",
+                "text/btn_check",
+                "sound/btn_mute",
+                "sound/btn_test",
+                "sound/btn_check",
+                "voice/btn_test",
+                "voice/btn_mute",
+            ]
+            .map(|name| format!("cgsys/config/{name}_bt4").into_bytes()),
+        );
+        renderer.queue_warm_uploads(keys);
+    }
+    Ok(engine)
 }
 
 #[cfg(target_os = "horizon")]

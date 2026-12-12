@@ -58,6 +58,7 @@ pub struct TextureCache {
     pub total_upload_bytes: u64,
 
     pub asset_upload_bytes: u64,
+    pub asset_upload_us: u64,
 
     pub total_uploads: u64,
 
@@ -76,6 +77,7 @@ impl TextureCache {
             solid_fills: BTreeMap::new(),
             total_upload_bytes: 0,
             asset_upload_bytes: 0,
+            asset_upload_us: 0,
             total_uploads: 0,
             asset_timing: false,
         }
@@ -136,6 +138,7 @@ impl TextureCache {
                 .get(&id)
                 .is_some_and(|entry| entry.width == width && entry.height == height);
             if overwritten {
+                let started = std::time::Instant::now();
                 let entry = self.textures.get(&id).expect("checked above");
                 let upload = wgpu::TexelCopyTextureInfo {
                     texture: &entry.texture,
@@ -159,6 +162,10 @@ impl TextureCache {
                 );
                 self.total_upload_bytes = self.total_upload_bytes.saturating_add(texture.rgba.len() as u64);
                 self.total_uploads = self.total_uploads.saturating_add(1);
+                self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(texture.rgba.len() as u64);
+                self.asset_upload_us = self
+                    .asset_upload_us
+                    .saturating_add(started.elapsed().as_micros() as u64);
                 self.asset_ids.insert(key.to_vec(), (id, generation));
                 return Ok(id);
             }
@@ -175,6 +182,7 @@ impl TextureCache {
         self.asset_texture_ids.insert(uploaded);
         self.asset_keys.insert(uploaded, key.to_vec());
         self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(bytes as u64);
+        self.asset_upload_us = self.asset_upload_us.saturating_add(upload_us);
         if self.asset_timing {
             log::warn!(
                 target: "yu-render",

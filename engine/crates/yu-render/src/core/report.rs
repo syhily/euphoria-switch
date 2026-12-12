@@ -27,7 +27,12 @@ pub struct RenderPhases {
 
     pub encode_us: u64,
 
+    pub submit_us: u64,
     pub readback_us: u64,
+    pub asset_upload_us: u64,
+    pub image_ops: u64,
+    pub copy_ops: u64,
+    pub apply_copy_us: Option<u64>,
 
     pub tail_us: u64,
 

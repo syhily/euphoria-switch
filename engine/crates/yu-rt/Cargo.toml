@@ -14,3 +14,7 @@ yu-format = { path = "../yu-format" }
 [lib]
 name = "yu_rt"
 path = "src/lib.rs"
+
+[[example]]
+name = "yu-aot"
+path = "../../../switch/tools/script-aot/main.rs"

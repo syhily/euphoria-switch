@@ -48,6 +48,10 @@ impl GraphicsHost for GfxHost {
         self.state.borrow_mut().on_event(ev);
     }
 
+    fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
+        self.state.borrow_mut().apply_numbered_cg(batch);
+    }
+
     fn apply_cg(
         &mut self,
         id: &[u8],

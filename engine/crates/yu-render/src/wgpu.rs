@@ -171,6 +171,8 @@ pub struct WgpuRenderer {
     live_tex_scratch: std::collections::BTreeSet<u64>,
 
     last_surface_released: u64,
+    warm_requests: std::vec::IntoIter<Vec<u8>>,
+    warm_uploads: std::collections::VecDeque<Vec<u8>>,
 
     last_phases: crate::core::RenderPhases,
 
@@ -205,6 +207,41 @@ impl WgpuRenderer {
 
     pub fn prefetch_assets(&mut self, keys: &[Vec<u8>]) -> u64 {
         self.textures.prefetch_request(keys)
+    }
+
+    pub fn queue_warm_uploads(&mut self, keys: Vec<Vec<u8>>) {
+        self.warm_uploads.clear();
+        self.warm_requests = keys.into_iter();
+        self.refill_warm_requests();
+    }
+
+    fn refill_warm_requests(&mut self) {
+        if !self.prefetch_enabled() {
+            self.warm_requests = Default::default();
+            return;
+        }
+        let count = self.warm_requests.len().min(self.textures.prefetch_slots());
+        if count > 0 {
+            self.textures.prefetch_request(&self.warm_requests.as_slice()[..count]);
+            self.warm_uploads.extend(self.warm_requests.by_ref().take(count));
+        }
+    }
+
+    fn warm_one_texture(&mut self) {
+        self.refill_warm_requests();
+        let Some(key) = self.warm_uploads.pop_front() else {
+            return;
+        };
+        if self.gpu_textures.asset_id(&key).is_some() {
+            return;
+        }
+        if self.textures.try_promote_for_upload(&key) {
+            if let Err(error) = self.gpu_textures.ensure_asset(&self.ctx, &mut self.textures, &key) {
+                log::debug!(target:"yu-render", "warm upload skipped: {error}");
+            }
+        } else if self.textures.prefetch_pending(&key) {
+            self.warm_uploads.push_back(key);
+        }
     }
 
     pub fn prefetch_enabled(&self) -> bool {
@@ -317,6 +354,8 @@ impl WgpuRenderer {
             snapshot_registry_rev: std::cell::Cell::new(0),
             live_tex_scratch: std::collections::BTreeSet::new(),
             last_surface_released: 0,
+            warm_requests: Default::default(),
+            warm_uploads: Default::default(),
             last_phases: crate::core::RenderPhases::default(),
             force_bilinear_scale: tuning.bilinear_scale,
             tuning,
@@ -330,6 +369,10 @@ impl WgpuRenderer {
 
     pub fn text_composer(&mut self) -> &mut crate::core::TextComposer {
         &mut self.text
+    }
+
+    pub fn set_render_timing(&mut self, enabled: bool) {
+        self.tuning.render_timing = enabled;
     }
 
     #[must_use]
@@ -621,6 +664,7 @@ impl WgpuRenderer {
         let uploads_before = self.gpu_textures.total_uploads;
         let bytes_before = self.gpu_textures.total_upload_bytes;
         let asset_before = self.gpu_textures.asset_upload_bytes;
+        let asset_us_before = self.gpu_textures.asset_upload_us;
 
         let (plan, report, mut phases) = plan::plan(
             &self.ctx,
@@ -640,6 +684,9 @@ impl WgpuRenderer {
             self.force_bilinear_scale,
             self.tuning,
         )?;
+        if (!self.warm_uploads.is_empty() || self.warm_requests.len() > 0) && started.elapsed().as_millis() < 2 {
+            self.warm_one_texture();
+        }
         let t_plan = started.elapsed();
 
         let vertex_bytes = bytemuck::cast_slice::<Vertex, u8>(&plan.vertices);
@@ -656,7 +703,6 @@ impl WgpuRenderer {
         let draw_calls = encoded_draws + u64::from(scale.is_some());
         self.total_draw_calls += draw_calls;
 
-        self.capture_screen_surface(&mut encoder, frame.viewport.width, frame.viewport.height)?;
         let t_encode = started.elapsed() - t_plan;
 
         let surface_released = self.surfaces.stats().released;
@@ -741,10 +787,17 @@ impl WgpuRenderer {
             let bytes = out.rgba.len() as u64;
             (Arc::new(out), bytes)
         };
+        // Screen COPY commands run before the next screen pass overwrites this target.
+        *self.screen_surface.borrow_mut() = self.targets.screen().map(surfaces::TexRef::from_target);
         let t_readback = started.elapsed() - t_read0;
         phases.plan_us = t_plan.as_micros() as u64;
         phases.encode_us = t_encode.as_micros() as u64;
-        phases.readback_us = t_readback.as_micros() as u64;
+        if needs_cpu_screen {
+            phases.readback_us = t_readback.as_micros() as u64;
+        } else {
+            phases.submit_us = t_readback.as_micros() as u64;
+        }
+        phases.asset_upload_us = self.gpu_textures.asset_upload_us.saturating_sub(asset_us_before);
         phases.draw_calls = draw_calls;
         phases.copy_bytes = self.frame_copy_bytes;
         phases.copy_count = self.frame_copy_count;
@@ -765,10 +818,12 @@ impl WgpuRenderer {
                         .with_detail("missing the display scale target")
                 })?;
 
+                let scale_start = started.elapsed();
                 let mut surface =
                     self.scale_readback
                         .read_now(&self.ctx, &target.texture, output.width, output.height, encoder)?;
                 force_opaque(&mut surface);
+                phases.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
                 readback_bytes = screen_readback_bytes + surface.rgba.len() as u64;
                 Arc::new(surface)
             }
@@ -784,24 +839,24 @@ impl WgpuRenderer {
         } else {
             None
         };
+        self.backbuffer = Some(screen_surface);
+        let total = started.elapsed();
+        phases.tail_us = (total.as_micros() as u64)
+            .saturating_sub(phases.plan_us + phases.encode_us + phases.submit_us + phases.readback_us);
         if timing {
-            let total = started.elapsed();
             log::trace!(
                 target: "yu-render",
-                "[rt] host render_total={:.2}ms plan={:.2} encode={:.2} readback={:.2} tail={:.2} uploads={} bytes={}",
+                "[rt] host render_total={:.2}ms plan={:.2} encode={:.2} submit={:.2} readback={:.2} tail={:.2} uploads={} bytes={}",
                 total.as_secs_f64() * 1e3,
                 t_plan.as_secs_f64() * 1e3,
                 t_encode.as_secs_f64() * 1e3,
-                t_readback.as_secs_f64() * 1e3,
-                (total - t_plan - t_encode - t_readback).as_secs_f64() * 1e3,
-                self.gpu_textures.total_uploads - uploads_before,
-                self.gpu_textures.total_upload_bytes - bytes_before,
+                phases.submit_us as f64 / 1000.0,
+                phases.readback_us as f64 / 1000.0,
+                phases.tail_us as f64 / 1000.0,
+                phases.uploads,
+                phases.upload_bytes,
             );
         }
-
-        self.backbuffer = Some(screen_surface);
-        phases.tail_us = (started.elapsed().as_micros() as u64)
-            .saturating_sub(phases.plan_us + phases.encode_us + phases.readback_us);
         phases.readback_bytes = readback_bytes;
         self.last_phases = phases;
         let stats = GpuStats {
@@ -1145,84 +1200,6 @@ impl WgpuRenderer {
         Ok(draw_calls)
     }
 
-    fn capture_screen_surface(
-        &mut self,
-        encoder: &mut wgpu::CommandEncoder,
-        width: u32,
-        height: u32,
-    ) -> Result<(), Diag> {
-        if width == 0 || height == 0 {
-            return Err(
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail("screen surface size is 0")
-            );
-        }
-        let needs_new = self
-            .screen_surface
-            .borrow()
-            .as_ref()
-            .is_none_or(|s| s.width != width || s.height != height);
-        if needs_new {
-            let texture = self.ctx.device.create_texture(&wgpu::TextureDescriptor {
-                texture_binding_view_dimension: None,
-                label: Some("yu screen surface (last presented)"),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: crate::wgpu::pipelines::TARGET_FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_DST
-                    | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-            });
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            *self.screen_surface.borrow_mut() = Some(surfaces::TexRef {
-                id: 0,
-                width,
-                height,
-                texture,
-                view,
-            });
-        }
-        let screen_texture = {
-            let screen = self.targets.screen().ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
-                    .with_detail("no screen target at frame end")
-            })?;
-            screen.texture.clone()
-        };
-        let dst = self
-            .screen_surface
-            .borrow()
-            .as_ref()
-            .expect("screen surface just ensured")
-            .clone();
-        encoder.copy_texture_to_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &screen_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyTextureInfo {
-                texture: &dst.texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
-        Ok(())
-    }
-
     fn encode_scale(
         &mut self,
         filter: ScaleFilter,
@@ -1341,6 +1318,178 @@ fn force_opaque(surface: &mut Surface) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use yu_gfx::{
+        Clear, CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, LayerId, Op, OpStatus, Pass, PassTarget,
+        ScreenSnapshot, TextureRef,
+    };
+    use yu_vfs::{Codec, MemSource};
+
+    fn test_renderer() -> WgpuRenderer {
+        let textures = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        WgpuRenderer::new(textures).unwrap()
+    }
+
+    fn copy(id: u64) -> Pass {
+        let dest = LayerId::new(format!("copy-{id}"));
+        Pass {
+            target: PassTarget::Texture(dest.clone()),
+            clear: None,
+            ops: vec![Op::Copy(CopyOp {
+                seq: id,
+                id: CopyId(id),
+                kind: CopyKind::Copy2,
+                source: CopySource::Screen(LayerId::new("screen")),
+                source_texture: None,
+                dest_texture_before: None,
+                blank_if_source_missing: false,
+                texts: Vec::new(),
+                dest,
+                region: CopyRegion::Full,
+                timing: CopyTiming::CommandCurrent,
+                status: OpStatus::Executable,
+            })],
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn warm_uploads_refill_after_worker_queue_saturates() {
+        use image::ImageEncoder;
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&[1, 2, 3, 255], 1, 1, image::ExtendedColorType::Rgba8)
+            .unwrap();
+        let mut source = MemSource::new(Codec::Cp932);
+        let keys: Vec<_> = (0..45).map(|i| format!("ui/{i}").into_bytes()).collect();
+        for key in &keys {
+            source.insert(&[key.as_slice(), b".png"].concat(), png.clone()).unwrap();
+        }
+        let mut textures = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+        textures.set_prefetch_enabled(true);
+        let mut renderer = WgpuRenderer::new(textures).unwrap();
+        renderer.queue_warm_uploads(keys.clone());
+        let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !renderer.warm_uploads.is_empty() && std::time::Instant::now() < deadline {
+            frame.frame += 1;
+            renderer.render_frame_streaming(&frame).unwrap();
+            assert!(renderer.render_phases().uploads <= 1);
+        }
+        assert_eq!(
+            keys.iter()
+                .filter(|k| renderer.gpu_textures.asset_id(k).is_some())
+                .count(),
+            keys.len()
+        );
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn deferred_crops_share_only_identical_pixels() {
+        let mut renderer = test_renderer();
+        renderer.set_defer_snapshots(true);
+        let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
+        frame.clear = Clear::explicit([255, 0, 0, 255]);
+        renderer.render_frame_streaming(&frame).unwrap();
+        frame.frame = 1;
+        frame.passes.push(copy(1));
+        for id in 2..=5 {
+            let mut pass = copy(id);
+            let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
+            op.source = CopySource::Layer(LayerId::new(format!("alias-{id}")));
+            op.source_texture = Some(TextureRef::Snapshot(CopyId(1)));
+            op.region = CopyRegion::Partial {
+                x: Some(0),
+                y: Some(0),
+                x2: Some(if id == 5 { 1 } else { 0 }),
+                y2: Some(0),
+            };
+            frame.passes.push(pass);
+        }
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.targets.deferred_ids().len(), 4);
+        frame.frame = 2;
+        for id in 2..=5 {
+            frame.text_revisions.insert(LayerId::new(format!("copy-{id}")), 1);
+        }
+        renderer.render_frame_streaming(&frame).unwrap();
+        for id in 2..=5 {
+            let crop = renderer.read_snapshot(CopyId(id)).unwrap();
+            let mut expected = [255, 0, 0, 255].repeat(if id == 5 { 2 } else { 1 });
+            expected.resize(16, 0);
+            assert_eq!(crop.rgba, expected);
+        }
+        assert_eq!(renderer.render_phases().copy_count, 2);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn screen_copies_freeze_before_redraw_and_resize() {
+        let mut renderer = test_renderer();
+        let mut reader = renderer.snapshot_source();
+        let mut frame = CompositorFrame::new(0, Viewport::new(8, 4));
+        let red = [255, 0, 0, 255];
+        let blue = [0, 0, 255, 255];
+        frame.clear = Clear::explicit(red);
+        let first = renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(reader.read_screen().unwrap().rgba, red.repeat(32));
+        frame.frame = 1;
+        frame.clear = Clear::explicit(blue);
+        frame.passes = vec![copy(1), copy(2)];
+        frame.screen_snapshots.insert(
+            CopyId(2),
+            Arc::new(ScreenSnapshot {
+                layers: Vec::new(),
+                passes: vec![Pass {
+                    target: PassTarget::Screen,
+                    ops: Vec::new(),
+                    clear: Some(frame.clear),
+                }],
+                text_draws: Default::default(),
+                text_revisions: Default::default(),
+                text_layout: None,
+                snapshot_textures: Default::default(),
+                layer_ids: Default::default(),
+                contract_key: 1,
+                frame: 1,
+            }),
+        );
+        let second = renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(first.screen_id, second.screen_id);
+        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, red.repeat(32));
+        assert_eq!(renderer.read_snapshot(CopyId(2)).unwrap().rgba, blue.repeat(32));
+        assert_eq!(reader.read_screen().unwrap().rgba, blue.repeat(32));
+        let copies = renderer.render_phases().copy_count;
+        frame.frame = 2;
+        frame.viewport = Viewport::new(4, 2);
+        frame.clear = Clear::explicit(red);
+        frame.passes.push(copy(3));
+        let mut cropped = copy(4);
+        let Op::Copy(op) = &mut cropped.ops[0] else {
+            unreachable!()
+        };
+        op.region = CopyRegion::Partial {
+            x: Some(1),
+            y: Some(0),
+            x2: Some(2),
+            y2: Some(0),
+        };
+        frame.passes.push(cropped);
+        frame
+            .screen_snapshots
+            .insert(CopyId(4), frame.screen_snapshots[&CopyId(2)].clone());
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.read_snapshot(CopyId(2)).unwrap().rgba, blue.repeat(32));
+        assert_eq!(renderer.read_snapshot(CopyId(3)).unwrap().rgba, blue.repeat(32));
+        let crop = renderer.read_snapshot(CopyId(4)).unwrap();
+        assert_eq!((crop.width, crop.height), (2, 1));
+        assert_eq!(crop.rgba, red.repeat(2));
+        assert_eq!(reader.read_screen().unwrap().rgba, red.repeat(8));
+        renderer.reset();
+        assert!(reader.read_screen().is_none());
+        assert_eq!(copies, 1);
+    }
 
     #[test]
     fn vertex_layout_is_tightly_packed() {

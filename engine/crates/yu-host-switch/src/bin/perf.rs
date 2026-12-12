@@ -6,6 +6,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use yu_engine::engine::{Engine, FrameOpSummary, FrameReport};
 use yu_format::json::Value as Json;
 use yu_host_switch::create_engine_with_gpu;
+use yu_render::core::RenderPhases;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum FailOn {
@@ -22,6 +23,8 @@ struct Options {
     long: bool,
     shots: bool,
     vm_profile: bool,
+    aot_profile: bool,
+    render_profile: bool,
     gpu: bool,
     strict_transitions: bool,
     true_names: bool,
@@ -39,6 +42,8 @@ fn parse_args() -> Options {
         long: false,
         shots: false,
         vm_profile: false,
+        aot_profile: false,
+        render_profile: false,
         gpu: false,
         strict_transitions: false,
         true_names: false,
@@ -54,6 +59,8 @@ fn parse_args() -> Options {
             "--long" => opts.long = true,
             "--shots" => opts.shots = true,
             "--vm-profile" => opts.vm_profile = true,
+            "--aot-profile" => opts.aot_profile = true,
+            "--render-profile" => opts.render_profile = true,
             "--gpu" => opts.gpu = true,
             "--strict" => opts.strict_transitions = true,
             "--true-names" => opts.true_names = true,
@@ -105,7 +112,7 @@ fn parse_args() -> Options {
 
 fn print_help() {
     println!(
-        "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile]\n\
+        "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile] [--aot-profile] [--render-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\
          \x20             [--pump-cap n]\n\
          \x20             [--fail-on never|critical|warn] [--list]"
@@ -959,7 +966,53 @@ fn varact_snap(engine: &Engine) -> VaractSnap {
     }
 }
 
+#[test]
+fn render_phases_exclude_reused_frames_and_keep_peak_sample() {
+    let mut stats = StepStats::new("test", false, false, 0);
+    let phases = RenderPhases {
+        plan_us: 2000,
+        submit_us: 500,
+        ..Default::default()
+    };
+    stats.observe_render(1, true, 2.5, Some(phases));
+    stats.observe_render(2, false, 0.01, Some(phases));
+    stats.observe_render(
+        3,
+        true,
+        1.0,
+        Some(RenderPhases {
+            readback_us: 1000,
+            ..Default::default()
+        }),
+    );
+    assert_eq!(stats.rendered_frames, 2);
+    assert_eq!(stats.phases, [2.0, 0.0, 1.5, 0.0]);
+    let peak = stats.peak_render.unwrap();
+    assert_eq!((peak.frame, peak.phases), (1, phases));
+    stats.observe_render(
+        4,
+        true,
+        1.5,
+        Some(RenderPhases {
+            submit_us: 1200,
+            ..Default::default()
+        }),
+    );
+    assert_eq!(stats.peak_submit.unwrap().frame, 4);
+    assert_eq!(stats.peak_render.unwrap().frame, 1);
+}
+
+#[derive(Clone, Copy)]
+struct RenderSample {
+    frame: u64,
+    render_ms: f64,
+    phases: RenderPhases,
+}
+
 struct StepStats {
+    rendered_frames: u32,
+    peak_render: Option<RenderSample>,
+    peak_submit: Option<RenderSample>,
     name: &'static str,
     warm: bool,
     transition: bool,
@@ -1012,6 +1065,9 @@ impl StepStats {
             max_decode: 0.0,
             sum_build: 0.0,
             sum_render: 0.0,
+            rendered_frames: 0,
+            peak_render: None,
+            peak_submit: None,
             phases: [0.0; 4],
             sum_preload: 0.0,
             underruns: 0,
@@ -1019,6 +1075,38 @@ impl StepStats {
             start_frame,
             end_frame: start_frame,
             movie_frames: 0,
+        }
+    }
+
+    fn observe_render(&mut self, frame: u64, rendered: bool, render_ms: f64, phases: Option<RenderPhases>) {
+        if !rendered {
+            return;
+        }
+        self.rendered_frames += 1;
+        let Some(phases) = phases else { return };
+        let sample = RenderSample {
+            frame,
+            render_ms,
+            phases,
+        };
+        if self.peak_render.is_none_or(|peak| render_ms > peak.render_ms) {
+            self.peak_render = Some(sample);
+        }
+        if phases.submit_us > 0
+            && self
+                .peak_submit
+                .is_none_or(|peak| phases.submit_us > peak.phases.submit_us)
+        {
+            self.peak_submit = Some(sample);
+        }
+        let us = [
+            phases.plan_us,
+            phases.encode_us,
+            phases.submit_us + phases.readback_us,
+            phases.tail_us,
+        ];
+        for (sum, value) in self.phases.iter_mut().zip(us) {
+            *sum += value as f64 / 1000.0;
         }
     }
 
@@ -1105,6 +1193,9 @@ impl StepStats {
             max_render_ms: self.max_render,
             mean_render_ms: self.sum_render / n,
             mean_phase_ms: self.phases.map(|sum| sum / n),
+            rendered_frames: self.rendered_frames,
+            peak_render: self.peak_render,
+            peak_submit: self.peak_submit,
             max_preload_ms: self.max_preload,
             mean_preload_ms: self.sum_preload / n,
             max_sound_decode_ms: self.max_decode,
@@ -1150,6 +1241,9 @@ struct StepResult {
     max_render_ms: f64,
     mean_render_ms: f64,
     mean_phase_ms: [f64; 4],
+    rendered_frames: u32,
+    peak_render: Option<RenderSample>,
+    peak_submit: Option<RenderSample>,
     max_preload_ms: f64,
     mean_preload_ms: f64,
     max_sound_decode_ms: f64,
@@ -1244,6 +1338,7 @@ struct ScenarioResult {
 
     warm_frames: Vec<SlowFrame>,
     profiles: Vec<VmProfile>,
+    aot: yu_rt::vm::AotStats,
     diags: BTreeMap<String, DiagAgg>,
     findings: Vec<Finding>,
     labels_missing: Vec<String>,
@@ -1261,6 +1356,7 @@ impl ScenarioResult {
             slow_frames: Vec::new(),
             warm_frames: Vec::new(),
             profiles: Vec::new(),
+            aot: Default::default(),
             diags: BTreeMap::new(),
             findings: Vec::new(),
             labels_missing: Vec::new(),
@@ -1340,12 +1436,12 @@ fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut Scenario
     let build_ms = engine.frame_build_ms();
     let preload_ms = engine.preload_ms();
     stats.push(&out.report, wall_ms, build_ms, preload_ms);
-    if let Some(phases) = engine.render_phases() {
-        let us = [phases.plan_us, phases.encode_us, phases.readback_us, phases.tail_us];
-        for (sum, value) in stats.phases.iter_mut().zip(us) {
-            *sum += value as f64 / 1000.0;
-        }
-    }
+    stats.observe_render(
+        out.report.frame,
+        out.report.rendered,
+        out.report.render_ms,
+        engine.render_phases(),
+    );
     if engine.movie_active() {
         stats.movie_frames += 1;
     }
@@ -1437,10 +1533,11 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             let glyph0 = glyph_snap(engine);
             let varact0 = varact_snap(engine);
             let mut stats = StepStats::new(step_name(action), def.warm, def.transition, start_frame);
-            let profiling = opts.vm_profile
-                && (matches!(action, Action::Call { .. }) || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
+            let profiling = opts.aot_profile
+                || opts.vm_profile
+                    && (matches!(action, Action::Call { .. }) || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
 
-            let profile_frames = 3u32;
+            let profile_frames = if opts.aot_profile { u32::MAX } else { 3 };
             if profiling {
                 engine.set_command_profile(true);
                 engine.set_command_profile_sample(1);
@@ -1552,7 +1649,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             if profiling {
                 engine.set_command_profile(false);
                 let (rows, total_ns) = engine.take_command_profile(10);
-                let sites = engine.take_profile_sites(12);
+                let sites = engine.take_profile_sites(if opts.aot_profile { usize::MAX } else { 12 });
                 result.profiles.push(VmProfile {
                     step: stats.name,
                     total_ns,
@@ -1564,7 +1661,7 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             if opts.gpu {
                 let p = finished.mean_phase_ms;
                 println!(
-                    "    render phases (mean ms): plan={:.3} encode={:.3} readback={:.3} tail={:.3}",
+                    "    render phases (mean ms): plan={:.3} encode={:.3} submit_or_readback={:.3} tail={:.3}",
                     p[0], p[1], p[2], p[3]
                 );
             }
@@ -2088,11 +2185,16 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     let mut engine =
         create_engine_with_gpu(root, &save_dir, gpu_context, opts.true_names).expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
+    if let Some(renderer) = engine.wgpu_renderer_mut() {
+        renderer.set_render_timing(opts.render_profile);
+    }
     let mut result = ScenarioResult::new(def.name);
     for def in &def.steps {
         run_action(&mut engine, def, &mut result, opts);
     }
     result.wall_s = started.elapsed().as_secs_f64();
+    result.aot = engine.aot_stats();
+    println!("  AOT: {:?}", result.aot);
     for profile in &result.profiles {
         let top: Vec<String> = profile
             .rows
@@ -2171,6 +2273,44 @@ fn json_obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
 }
 
+fn render_sample_json(sample: RenderSample) -> Json {
+    let p = sample.phases;
+    let num = |n: u64| json_num(n as f64);
+    json_obj(vec![
+        ("frame", num(sample.frame)),
+        ("render_ms", json_num(sample.render_ms)),
+        ("plan_us", num(p.plan_us)),
+        ("encode_us", num(p.encode_us)),
+        ("submit_us", num(p.submit_us)),
+        ("readback_us", num(p.readback_us)),
+        ("tail_us", num(p.tail_us)),
+        ("image_and_copy_us", num(p.image_us)),
+        ("apply_copy_us", p.apply_copy_us.map(num).unwrap_or(Json::Null)),
+        ("image_ops", num(p.image_ops)),
+        ("copy_ops", num(p.copy_ops)),
+        ("text_us", num(p.text_us)),
+        ("text_cpu_readback_us", num(p.text_cpu_readback_us)),
+        ("text_cpu_readbacks", num(p.text_cpu_readbacks)),
+        ("decode_us", num(p.decode_us)),
+        ("decode_bytes", num(p.decode_bytes)),
+        ("asset_upload_us", num(p.asset_upload_us)),
+        ("upload_asset_bytes", num(p.upload_asset_bytes)),
+        ("uploads", num(p.uploads)),
+        ("upload_bytes", num(p.upload_bytes)),
+        ("readback_bytes", num(p.readback_bytes)),
+        ("copy_count", num(p.copy_count)),
+        ("copy_bytes", num(p.copy_bytes)),
+        ("draw_calls", num(p.draw_calls)),
+        ("snapshot_alloc", num(p.snapshot_alloc)),
+        ("surface_passes", num(p.surface_passes)),
+        ("blits", num(p.blits)),
+        ("alias_hits", num(p.alias_hits)),
+        ("materialized", num(p.materialized)),
+        ("reused_layers", num(p.reused_layers)),
+        ("cpu_fallbacks", num(p.cpu_fallbacks)),
+    ])
+}
+
 fn step_json(step: &StepResult) -> Json {
     json_obj(vec![
         ("name", json_str(step.name)),
@@ -2197,6 +2337,15 @@ fn step_json(step: &StepResult) -> Json {
         ("mean_build_ms", json_num(step.mean_build_ms)),
         ("max_render_ms", json_num(step.max_render_ms)),
         ("mean_render_ms", json_num(step.mean_render_ms)),
+        ("rendered_frames", json_num(f64::from(step.rendered_frames))),
+        (
+            "peak_render",
+            step.peak_render.map(render_sample_json).unwrap_or(Json::Null),
+        ),
+        (
+            "peak_submit",
+            step.peak_submit.map(render_sample_json).unwrap_or(Json::Null),
+        ),
         (
             "mean_render_phases_ms",
             Json::Array(step.mean_phase_ms.iter().map(|v| json_num(*v)).collect()),
@@ -2343,6 +2492,13 @@ fn scenario_json(result: &ScenarioResult) -> Json {
     json_obj(vec![
         ("name", json_str(result.name)),
         ("wall_s", json_num(result.wall_s)),
+        ("aot_commands", json_num(result.aot.native as f64)),
+        ("archived_commands", json_num(result.aot.archived as f64)),
+        ("runtime_commands", json_num(result.aot.runtime as f64)),
+        ("generic_commands", json_num(result.aot.generic as f64)),
+        ("unbound_commands", json_num(result.aot.unbound as f64)),
+        ("archived_scripts", json_num(result.aot.loaded_scripts as f64)),
+        ("lowered_scripts", json_num(result.aot.lowered_scripts as f64)),
         (
             "overall",
             json_obj(vec![
@@ -2633,6 +2789,24 @@ fn main() {
         results.push(result);
     }
 
+    if opts.aot_profile {
+        let mut hits = BTreeMap::new();
+        for result in &results {
+            for profile in &result.profiles {
+                for (_, id, pc, n) in &profile.sites {
+                    *hits.entry((*id, *pc)).or_insert(0u64) += *n;
+                }
+            }
+        }
+        let mut data = String::new();
+        for ((id, pc), count) in hits {
+            if count < 2000 {
+                continue;
+            }
+            writeln!(data, "{id}\t{pc}\t{count}").unwrap();
+        }
+        std::fs::write(opts.out.join("aot.tsv"), data).expect("write AOT site counts");
+    }
     let report = build_report(&results, &opts);
     let report_path = opts.out.join("report.json");
     std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");

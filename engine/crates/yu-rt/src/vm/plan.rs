@@ -1,3 +1,6 @@
+mod aot;
+mod archive;
+
 use rustc_hash::FxHashMap;
 use smallvec::{smallvec, SmallVec};
 use yu_log::{Boundary, Diag};
@@ -315,6 +318,8 @@ pub(super) struct LoopFillPlan {
 
 #[derive(Clone, Copy)]
 enum Plan {
+    #[cfg(yu_aot)]
+    Native(u32),
     Generic,
     Noop,
     IfEnd,
@@ -339,6 +344,17 @@ enum Plan {
         end_pc: u32,
     },
     LoopFill(u32),
+    NumberedLayers(u32),
+    TransferRow {
+        src: u16,
+        dst: u16,
+        src_row: u16,
+        dst_row: u16,
+        strings: bool,
+        count: i32,
+        assign: u8,
+        end: u8,
+    },
     RowCopy(u32),
     LetScalar {
         var: VarRef,
@@ -401,6 +417,11 @@ enum Plan {
         rets_len: u8,
     },
     VarInfo(u32),
+    Shift {
+        var: VarRef,
+        pos: u16,
+        push: bool,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -417,6 +438,8 @@ impl Op {
 }
 
 pub(super) struct CompiledScript {
+    pub(super) from_archive: bool,
+    pub(super) windows: archive::WindowPlans,
     pub(super) ops: Box<[Op]>,
     pub(super) exprs: Box<[ExprOp]>,
     pub(super) ints: Box<[i64]>,
@@ -429,7 +452,10 @@ pub(super) struct CompiledScript {
     pub(super) varinfos: Box<[VarInfoPlan]>,
     pub(super) loop_fills: Box<[LoopFillPlan]>,
     row_copies: Box<[RowCopy]>,
+    numbered: Box<[NumberedLayers]>,
     direct: Box<[DirectExpr]>,
+    #[cfg(yu_aot)]
+    native: Box<[(aot::Native, Op)]>,
     pub(super) cmds: Box<[Option<Box<Cmd>>]>,
     pub(super) failed: FxHashMap<u32, Diag>,
 }
@@ -462,6 +488,7 @@ struct ScriptBuilder {
     cg_args: Vec<CgArg>,
     varinfos: Vec<VarInfoPlan>,
     loop_fills: Vec<LoopFillPlan>,
+    windows: archive::WindowPlans,
 }
 
 impl ScriptBuilder {
@@ -1081,7 +1108,7 @@ impl Vm {
         Some(ExprOp::LoadSysArr { id, dims })
     }
 
-    pub(super) fn compile_script(&self, script_id: u32) -> CompiledScript {
+    fn lower_script(&self, script_id: u32) -> (Vec<Op>, ScriptBuilder) {
         let count = self.tables.script(script_id).map_or(0, ScriptFile::group_count);
         let mut builder = ScriptBuilder::new();
         let mut ops = Vec::with_capacity(count);
@@ -1091,13 +1118,39 @@ impl Vm {
             }
         }
         fuse_if_end_ops(&mut ops);
+        (ops, builder)
+    }
+
+    pub(super) fn compile_script(&mut self, script_id: u32) -> CompiledScript {
+        #[cfg(yu_aot)]
+        let archived = aot::load(self, script_id);
+        #[cfg(not(yu_aot))]
+        let archived = None;
+        let from_archive = archived.is_some();
+        if from_archive {
+            self.aot_stats.loaded_scripts += 1;
+        } else {
+            self.aot_stats.lowered_scripts += 1;
+        }
+        let (mut ops, builder) = archived.unwrap_or_else(|| self.lower_script(script_id));
+        let count = ops.len();
         let mut row_copies = Vec::new();
+        let mut numbered = Vec::new();
         for pc in 0..ops.len() {
-            if let Some(plan) = row_copy_plan(&ops, &builder.exprs, pc) {
+            if let Some(plan) = numbered_layers(&ops, &builder, pc) {
+                ops[pc].plan = Plan::NumberedLayers(numbered.len() as u32);
+                numbered.push(plan);
+            } else if let Some(plan) = row_copy_plan(&ops, &builder.exprs, pc) {
                 ops[pc].plan = Plan::RowCopy(row_copies.len() as u32);
                 row_copies.push(plan);
             }
         }
+        #[cfg(yu_aot)]
+        let native = if from_archive {
+            aot::install(script_id, &mut ops, &builder)
+        } else {
+            Box::default()
+        };
         let mut direct = Vec::new();
         if self.other.is_none() {
             for op in &mut ops {
@@ -1117,8 +1170,13 @@ impl Vm {
             }
         }
         CompiledScript {
+            from_archive,
+            windows: builder.windows,
+            #[cfg(yu_aot)]
+            native,
             direct: direct.into_boxed_slice(),
             row_copies: row_copies.into_boxed_slice(),
+            numbered: numbered.into_boxed_slice(),
             ops: ops.into_boxed_slice(),
             exprs: builder.exprs.into_boxed_slice(),
             ints: builder.ints.into_boxed_slice(),
@@ -1245,6 +1303,9 @@ impl Vm {
             HandlerKind::Return => self
                 .compile_return(group.opcode, windows, script, builder)
                 .unwrap_or(Plan::Generic),
+            HandlerKind::Varact => self
+                .compile_shift(group.opcode, windows, script)
+                .unwrap_or(Plan::Generic),
             HandlerKind::Varinfo => self
                 .compile_varinfo(group.opcode, windows, script, builder)
                 .unwrap_or(Plan::Generic),
@@ -1366,6 +1427,37 @@ impl Vm {
             builder.rollback(mark);
             return None;
         };
+        if let (ExprRef::Const(count @ 1..), Some(ExprRef::Var(dst_row)), 0, [array, index, comma, column, close]) =
+            (limit, row, lc_offset, rhs_instrs.as_slice())
+        {
+            if matches!(array.op, 0x56 | 0x76)
+                && index.op == 0x48
+                && comma.op == 0x2c
+                && self.is_lc_instr(column)
+                && close.op == 0x29
+            {
+                let src = var_of_instr(array)?;
+                let src_row = var_of_instr(index)?;
+                if src != var
+                    && src.space == var.space
+                    && self.plain_var(src)
+                    && self.plain_var(src_row)
+                    && src_row.space == VarSpace::At
+                    && dst_row.space == VarSpace::At
+                {
+                    return Some(Plan::TransferRow {
+                        src: src.id,
+                        dst: var.id,
+                        src_row: src_row.id,
+                        dst_row: dst_row.id,
+                        strings: var.space == VarSpace::Dollar,
+                        count,
+                        assign: let_group.opcode,
+                        end: end_group.opcode,
+                    });
+                }
+            }
+        }
         let value = match var.space {
             VarSpace::At => {
                 let v = match rhs_instrs.as_slice() {
@@ -1770,6 +1862,25 @@ impl Vm {
             rets_start: rets_start_u32,
             rets_len: rets_len as u8,
         })
+    }
+
+    fn compile_shift(&self, opcode: u8, windows: &[WindowRec], script: &ScriptFile) -> Option<Plan> {
+        let [set, action] = windows else { return None };
+        if set.kind != 0 || action.kind < 2 || set.length == 0 || action.length == 0 {
+            return None;
+        }
+        let params = &self.tables.boot.yscm.command(opcode)?.params;
+        let push = match params.get(usize::from(action.kind))?.name.as_str() {
+            "PUSH" => true,
+            "POP" => false,
+            _ => return None,
+        };
+        let var = crate::expr::single_var(&self.decode_window_strict(script.window_payload(set))?)?;
+        let pos = crate::expr::single_value_var(&self.decode_window_strict(script.window_payload(action))?)?;
+        if !self.plain_var(var) || !self.plain_var(pos) || pos.space != VarSpace::At {
+            return None;
+        }
+        Some(Plan::Shift { var, pos: pos.id, push })
     }
 
     fn compile_varinfo(
@@ -2484,6 +2595,100 @@ impl Vm {
         op: Op,
     ) -> Result<Option<StepOutcome>, VmError> {
         match op.plan {
+            #[cfg(yu_aot)]
+            Plan::Native(index) => {
+                let (run, original) = self.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("compiled script")
+                    .native[index as usize];
+                if let Some(before) = self.fused_commands {
+                    st.pc = pc;
+                    let finished = run(self, st).is_some();
+                    if finished || st.pc != pc {
+                        self.aot_stats.native += (self.fused_commands.unwrap() - before + 1) as u64;
+                        return Ok(Some(StepOutcome::Continue));
+                    }
+                    st.pc = pc + 1;
+                }
+                self.run_op(st, script_id, pc, original)
+            }
+            Plan::NumberedLayers(index) => {
+                let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
+                let plan = &table.numbered[index as usize];
+                let Some(limit) = self.eval_expr_ref(st, script_id, plan.limit) else {
+                    return Ok(None);
+                };
+                if let (Some(extra), Some(host), Some(slot)) = (
+                    &mut self.fused_commands,
+                    &mut self.graphics_host,
+                    self.store.slot(plan.names),
+                ) {
+                    if let ([len], crate::value::SlotData::Str(values), Ok(count)) =
+                        (slot.dims.as_slice(), &slot.storage, usize::try_from(limit))
+                    {
+                        if count > 0 && count < *len && count < values.len() && st.loops.len() < NEST_LIMIT {
+                            host.apply_numbered_cg(crate::event::NumberedCg {
+                                prefix: table.str_bytes(plan.prefix),
+                                names: &values[1..=count],
+                                suffix: &plan.suffix,
+                                slot: plan.slot,
+                                frame: self.frame,
+                                script: script_id,
+                                pc: pc + 1,
+                            });
+                            for op in &table.ops[pc as usize + 1..=pc as usize + 2] {
+                                if let Some(hit) = self.command_hits.get_mut(usize::from(op.opcode)) {
+                                    *hit = hit.saturating_add(count as u64);
+                                }
+                            }
+                            *extra += count * 2;
+                            st.pc = pc + 3;
+                            return Ok(Some(StepOutcome::Continue));
+                        }
+                    }
+                }
+                enter_loop(st, pc, pc + 2, limit)
+            }
+            Plan::TransferRow {
+                src,
+                dst,
+                src_row,
+                dst_row,
+                strings,
+                count,
+                assign,
+                end,
+            } => {
+                if let Some(extra) = &mut self.fused_commands {
+                    let index = |id| {
+                        self.store
+                            .scalar_int(VarRef::new(VarSpace::At, id))
+                            .and_then(|n| usize::try_from(n).ok())
+                    };
+                    if let (Some(from), Some(to)) = (index(src_row), index(dst_row)) {
+                        let space = if strings { VarSpace::Dollar } else { VarSpace::At };
+                        if st.loops.len() < NEST_LIMIT
+                            && self.store.transfer_row(
+                                VarRef::new(space, src),
+                                from,
+                                VarRef::new(space, dst),
+                                to,
+                                count as usize,
+                            )
+                        {
+                            for opcode in [assign, end] {
+                                if let Some(hit) = self.command_hits.get_mut(usize::from(opcode)) {
+                                    *hit = hit.saturating_add(count as u64);
+                                }
+                            }
+                            *extra += count as usize * 2;
+                            st.pc = pc + 3;
+                            return Ok(Some(StepOutcome::Continue));
+                        }
+                    }
+                }
+                enter_loop(st, pc, pc + 2, i64::from(count))
+            }
             Plan::RowCopy(index) => {
                 let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
                 let row = &table.row_copies[index as usize];
@@ -2834,6 +3039,17 @@ impl Vm {
                 self.fast_jump(st, return_script, return_pc, base_a)?;
                 Ok(Some(StepOutcome::Continue))
             }
+            Plan::Shift { var, pos, push } => {
+                if self.fused_commands.is_none() {
+                    return Ok(None);
+                }
+                let Some(index) = self.store.scalar_int(VarRef::new(VarSpace::At, pos)) else {
+                    return Ok(None);
+                };
+                self.varact_calls = self.varact_calls.saturating_add(1);
+                self.store.shift_1d(var, index.max(0) as usize, push)?;
+                Ok(Some(StepOutcome::Continue))
+            }
             Plan::VarInfo(idx) => {
                 let plan = self.compiled[script_id as usize]
                     .as_ref()
@@ -2974,6 +3190,60 @@ fn enter_loop(st: &mut ExecState, pc: u32, end_pc: u32, limit: i64) -> Result<Op
         st.pc = end_pc;
     }
     Ok(Some(StepOutcome::Continue))
+}
+
+struct NumberedLayers {
+    limit: ExprRef,
+    prefix: u16,
+    names: VarRef,
+    suffix: Vec<u8>,
+    slot: u8,
+}
+
+fn numbered_layers(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<NumberedLayers> {
+    let Plan::Loop { limit, end_pc } = ops[pc].plan else {
+        return None;
+    };
+    if end_pc as usize != pc + 2 || !matches!(ops.get(pc + 2)?.plan, Plan::LoopEnd) {
+        return None;
+    }
+    let Plan::Cg {
+        id_start,
+        id_len: 3,
+        idno_len: 0,
+        args_start,
+        args_len: 1,
+        ..
+    } = ops[pc + 1].plan
+    else {
+        return None;
+    };
+    let CgArg {
+        slot,
+        comp: 0,
+        expr: CallArgExpr::Int(value),
+    } = builder.cg_args[args_start as usize]
+    else {
+        return None;
+    };
+    let start = id_start as usize;
+    let [StrPart::Lit(prefix), StrPart::Arr1(names, index), StrPart::Int(ExprRef::Const(tail))] =
+        builder.str_parts[start..start + 3]
+    else {
+        return None;
+    };
+    let counter =
+        |expr| matches!(expr,ExprRef::Code {start,len:1} if matches!(builder.exprs[start as usize],ExprOp::LoadLc));
+    if !counter(index) || !counter(value) || names.space != VarSpace::Dollar {
+        return None;
+    }
+    Some(NumberedLayers {
+        limit,
+        prefix,
+        names,
+        suffix: tail.to_string().into_bytes(),
+        slot,
+    })
 }
 
 struct RowCopy {
@@ -3445,6 +3715,57 @@ mod tests {
         assert_eq!(filter.eval(&store, &st), Some(0));
         code[8] = LoadLc;
         assert!(DirectExpr::lower(&code).is_none());
+    }
+
+    #[test]
+    fn numbered_layers_require_matching_counters_and_only_one_write() {
+        let mut builder = ScriptBuilder::new();
+        let array = VarRef::new(VarSpace::Dollar, 1200);
+        let lc = ExprRef::Code { start: 0, len: 1 };
+        builder.exprs.push(ExprOp::LoadLc);
+        builder.str_parts.extend([
+            StrPart::Lit(0),
+            StrPart::Arr1(array, lc),
+            StrPart::Int(ExprRef::Const(1)),
+        ]);
+        builder.cg_args.push(CgArg {
+            slot: 39,
+            comp: 0,
+            expr: CallArgExpr::Int(lc),
+        });
+        let mut ops = [
+            Op {
+                opcode: 1,
+                plan: Plan::Loop {
+                    limit: ExprRef::Const(2),
+                    end_pc: 2,
+                },
+            },
+            Op {
+                opcode: 2,
+                plan: Plan::Cg {
+                    id_start: 0,
+                    id_len: 3,
+                    idno_start: 0,
+                    idno_len: 0,
+                    args_start: 0,
+                    args_len: 1,
+                },
+            },
+            Op {
+                opcode: 3,
+                plan: Plan::LoopEnd,
+            },
+        ];
+        assert!(numbered_layers(&ops, &builder, 0).is_some());
+        builder.cg_args[0].comp = 1;
+        assert!(numbered_layers(&ops, &builder, 0).is_none());
+        builder.cg_args[0].comp = 0;
+        builder.exprs[0] = ExprOp::LoadMouseX;
+        assert!(numbered_layers(&ops, &builder, 0).is_none());
+        builder.exprs[0] = ExprOp::LoadLc;
+        ops[2] = Op::GENERIC;
+        assert!(numbered_layers(&ops, &builder, 0).is_none());
     }
 
     #[test]
