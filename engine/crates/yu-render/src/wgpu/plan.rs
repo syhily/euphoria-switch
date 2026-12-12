@@ -2470,31 +2470,17 @@ fn apply_copy(
     };
     let (sw, sh) = (source.width, source.height);
     let (x0, y0, x1, y1) = copy.region.resolve(sw, sh);
-    let mut width = (x1 - x0 + 1).max(0) as u32;
-    let mut height = (y1 - y0 + 1).max(0) as u32;
-    if width == 0 || height == 0 {
-        width = sw;
-        height = sh;
-    }
+    let (out_w, out_h) = copy
+        .output_size(sw, sh)
+        .ok_or_else(|| "gfx.copy.region.too_large".to_string())?;
     let full = x0 == 0 && y0 == 0 && x1 == i64::from(sw) - 1 && y1 == i64::from(sh) - 1;
-
-    let clip_x0 = x0.max(0);
-    let clip_y0 = y0.max(0);
-    let clip_x1 = x1.min(i64::from(sw) - 1);
-    let clip_y1 = y1.min(i64::from(sh) - 1);
-    let clip_w = (clip_x1 - clip_x0 + 1).max(0) as u32;
-    let clip_h = (clip_y1 - clip_y0 + 1).max(0) as u32;
-
-    let layer_source = matches!(copy.source, CopySource::Layer(_));
-    let (out_w, out_h) = if layer_source { (sw, sh) } else { (width, height) };
+    let clip_x0 = x0.clamp(0, i64::from(sw));
+    let clip_y0 = y0.clamp(0, i64::from(sh));
+    let clip_w = (x1.clamp(-1, i64::from(sw) - 1) + 1 - clip_x0).max(0) as u32;
+    let clip_h = (y1.clamp(-1, i64::from(sh) - 1) + 1 - clip_y0).max(0) as u32;
     let snapshot = DeferredSnapshot {
         dest: copy.dest.clone(),
         source: source.clone(),
-        full,
-        x0,
-        y0,
-        x1,
-        y1,
         out_w,
         out_h,
         clip_x0,
@@ -2577,22 +2563,18 @@ fn materialize_snapshot_copy(
         pass.clear_targets.push(out.id);
         writes.passes.push(pass);
     }
-    let (sx, sy) = if snapshot.full {
-        (0, 0)
-    } else {
-        (snapshot.clip_x0 as u32, snapshot.clip_y0 as u32)
-    };
-    let width = (snapshot.x1 - snapshot.x0 + 1).max(0) as u32;
-    let height = (snapshot.y1 - snapshot.y0 + 1).max(0) as u32;
+    if snapshot.clip_w == 0 || snapshot.clip_h == 0 {
+        return Ok(out);
+    }
     push_blit(
         writes,
         "copy",
         &materialized.tex,
         &out,
-        (sx, sy),
+        (snapshot.clip_x0 as u32, snapshot.clip_y0 as u32),
         (0, 0),
-        if snapshot.full { width } else { snapshot.clip_w },
-        if snapshot.full { height } else { snapshot.clip_h },
+        snapshot.clip_w,
+        snapshot.clip_h,
     )?;
     surfaces.stats_mut().blits += 1;
     Ok(out)

@@ -169,33 +169,14 @@ impl GfxCapture {
         self.last_screen = screen;
     }
 
-    fn screen_frame_for(&mut self, id: CopyId, state: &GfxState) -> Option<MirrorPixels> {
-        let mut current = id;
-        for _ in 0..8 {
-            let copy = state
-                .copies()
-                .iter()
-                .rev()
-                .find(|copy| copy.id == current && copy.status == yu_gfx::OpStatus::Executable)?;
-            match &copy.source {
-                CopySource::Screen(_) => {
-                    let screen = if let Some(surface) = self.source.as_mut().and_then(|source| source.read_screen()) {
-                        Arc::new(surface)
-                    } else {
-                        Arc::clone(self.last_screen.as_ref()?)
-                    };
-                    return Some(MirrorPixels::Surface(screen));
-                }
-                CopySource::Layer(_) => {
-                    current = match copy.source_texture.as_ref()? {
-                        TextureRef::Snapshot(prev) => *prev,
-                        _ => return None,
-                    };
-                }
-                _ => return None,
-            }
-        }
-        None
+    fn screen_pixels(&mut self) -> Option<MirrorPixels> {
+        let screen = self
+            .source
+            .as_mut()
+            .and_then(|source| source.read_screen())
+            .map(Arc::new)
+            .or_else(|| self.last_screen.clone())?;
+        Some(MirrorPixels::Surface(screen))
     }
 
     fn snapshot_pixels(&mut self, id: CopyId) -> Option<MirrorPixels> {
@@ -223,19 +204,18 @@ impl GfxCapture {
             if !copy.texts.is_empty() {
                 return None;
             }
-            let source = copy.source_texture.as_ref()?;
             chain.push(copy);
-            match source {
+            if copy.source.is_screen() {
+                base = self.screen_pixels();
+                break;
+            }
+            match copy.source_texture.as_ref()? {
                 TextureRef::Snapshot(prev) => {
                     if let Some(pixels) = self.snapshot_pixels(*prev) {
                         base = Some(pixels);
                         break;
                     }
 
-                    if let Some(pixels) = self.screen_frame_for(*prev, state) {
-                        base = Some(pixels);
-                        break;
-                    }
                     current = *prev;
                 }
                 TextureRef::Asset(key) => {
@@ -262,7 +242,7 @@ impl GfxCapture {
         }
         let mut base = base?;
         for copy in chain.into_iter().rev() {
-            base = crop_mirror_region(base, &copy.region)?;
+            base = crop_mirror_region(base, copy)?;
         }
         self.pixels.insert(id, base.clone());
         Some(base)
@@ -306,7 +286,6 @@ impl LayerCapture for GfxCapture {
                 let mirror = self
                     .snapshot_pixels(*copy_id)
                     .or_else(|| self.chain_snapshot(*copy_id, state))
-                    .or_else(|| self.screen_frame_for(*copy_id, state))
                     .or_else(|| self.replay_snapshot(*copy_id, state));
                 if mirror.is_none() {
                     self.wanted.insert(*copy_id);
@@ -456,40 +435,16 @@ impl LayerCapture for SharedCapture {
     }
 }
 
-fn crop_mirror_region(base: MirrorPixels, region: &yu_gfx::CopyRegion) -> Option<MirrorPixels> {
-    let (base_width, base_height) = (base.width(), base.height());
-    let (x0, y0, x1, y1) = region.resolve(base_width, base_height);
-    let cx0 = x0.max(0);
-    let cy0 = y0.max(0);
-    let cx1 = x1.min(i64::from(base_width) - 1);
-    let cy1 = y1.min(i64::from(base_height) - 1);
-    let width = (cx1 - cx0 + 1).max(0) as u32;
-    let height = (cy1 - cy0 + 1).max(0) as u32;
-    if width == 0 || height == 0 || width > base_width || height > base_height {
-        return None;
-    }
-    if cx0 == 0 && cy0 == 0 && width == base_width && height == base_height {
+fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<MirrorPixels> {
+    let (sw, sh) = (base.width(), base.height());
+    let (x0, y0, x1, y1) = copy.region.resolve(sw, sh);
+    let (width, height) = copy.output_size(sw, sh)?;
+    if (width, height) == (sw, sh) && x0 <= 0 && y0 <= 0 && x1 >= i64::from(sw) - 1 && y1 >= i64::from(sh) - 1 {
         return Some(base);
     }
-    Some(MirrorPixels::Texture(Rc::new(crop_rgba(
-        base_width,
-        base.rgba(),
-        cx0 as u32,
-        cy0 as u32,
-        width,
-        height,
-    ))))
-}
-
-fn crop_rgba(src_width: u32, src_rgba: &[u8], x: u32, y: u32, width: u32, height: u32) -> Texture {
-    let stride = src_width as usize * 4;
-    let row = width as usize * 4;
-    let mut rgba = Vec::with_capacity(row * height as usize);
-    for row_index in 0..height {
-        let start = (y + row_index) as usize * stride + x as usize * 4;
-        rgba.extend_from_slice(&src_rgba[start..start + row]);
-    }
-    Texture { width, height, rgba }
+    let mut surface = Surface::new(width, height, [0; 4]);
+    yu_render::core::blit_rgba(sw, sh, base.rgba(), &mut surface, x0, y0, x1, y1);
+    Some(MirrorPixels::Surface(Arc::new(surface)))
 }
 
 fn synthetic_key(png: &[u8]) -> Vec<u8> {
@@ -594,7 +549,10 @@ mod tests {
             version: 495,
             commands: vec![
                 command("CG", &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY"]),
-                command("CGACT", &["ID", "ID2", "COPY", "COPY2", "RECTPAINT3", "SET"]),
+                command(
+                    "CGACT",
+                    &["ID", "ID2", "COPY", "COPY2", "RECTPAINT3", "SET", "X", "Y", "X2", "Y2"],
+                ),
                 command("CGEND", &["ID"]),
             ],
             messages: Vec::new(),
@@ -750,6 +708,141 @@ mod tests {
         }
     }
 
+    fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        if source == b"src" {
+            gfx.set_asset_size(b"patch", SizeU32 { width: 3, height: 2 });
+            gfx.consume_events(&[call(
+                0,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(source.to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
+                ],
+            )]);
+        }
+        let mut args = vec![
+            arg(&table, "CGACT", "ID", Value::Str(source.to_vec())),
+            arg(&table, "CGACT", "ID2", Value::Str(b"THUMB".to_vec())),
+            arg(&table, "CGACT", "COPY2", Value::Int(1)),
+        ];
+        for (field, value) in ["X", "Y", "X2", "Y2"].into_iter().zip(rect) {
+            args.push(arg(&table, "CGACT", field, Value::Int(value)));
+        }
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            call(1, "CGACT", args),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        let id = gfx.copies()[0].id;
+        (gfx, id)
+    }
+
+    fn cropped_screen(rect: [i64; 4]) -> (GfxState, CopyId) {
+        cropped_copy(rect, b":/W0/")
+    }
+
+    fn check_crops(mut check: impl FnMut([i64; 4], &Surface, &[u8])) {
+        let a = [9, 10, 11, 0];
+        let b = [12, 13, 14, 128];
+        let c = [15, 16, 17, 255];
+        let d = [18, 19, 20, 255];
+        let e = [21, 22, 23, 128];
+        let f = [24, 25, 26, 0];
+        let blank = [0; 4];
+        let screen = Arc::new(Surface {
+            width: 3,
+            height: 2,
+            rgba: [a, b, c, d, e, f].concat(),
+        });
+        for (rect, expected) in [
+            ([1, 0, 3, 1], [b, c, blank, e, f, blank]),
+            ([-1, -1, 1, 0], [a, b, blank, blank, blank, blank]),
+            ([1, 1, 3, 2], [e, f, blank, blank, blank, blank]),
+            ([3, 2, 5, 3], [blank; 6]),
+        ] {
+            check(rect, &screen, &expected.concat());
+        }
+    }
+
+    fn patch_store(pixels: &Surface) -> TextureStore {
+        let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        store.insert_rgba(b"patch", pixels.width, pixels.height, pixels.rgba.clone());
+        store
+    }
+
+    #[test]
+    fn save_screen_copy_clips_to_source_and_pads_transparent_edges() {
+        check_crops(|rect, screen, expected| {
+            for source in [b":/W0/".as_slice(), b"src"] {
+                let (gfx, _) = cropped_copy(rect, source);
+                let mut capture = GfxCapture::new(patch_store(screen), SharedMem::new(Codec::Cp932));
+                capture.set_last_screen(Some(Arc::new(screen.clone())));
+                let image = capture.capture(&gfx, b"THUMB").unwrap().unwrap();
+                assert_eq!((image.width, image.height), (3, 2));
+                assert_eq!(image.rgba, expected, "rect={rect:?}, source={source:?}");
+                assert_eq!(capture.snapshot_replays, 0);
+            }
+        });
+    }
+
+    #[test]
+    fn save_applies_screen_and_layer_crops_in_command_order() {
+        let (mut gfx, _) = cropped_screen([1, 0, 2, 1]);
+        let table = screen_copy_table();
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            call(
+                2,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"THUMB".to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(b"SECOND".to_vec())),
+                    arg(&table, "CGACT", "COPY", Value::Int(1)),
+                    arg(&table, "CGACT", "X", Value::Int(1)),
+                    arg(&table, "CGACT", "Y", Value::Int(0)),
+                    arg(&table, "CGACT", "X2", Value::Int(1)),
+                    arg(&table, "CGACT", "Y2", Value::Int(1)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        let mut screen = Surface::new(3, 2, [42, 42, 42, 255]);
+        screen.set_pixel(2, 0, [255, 0, 0, 128]);
+        screen.set_pixel(2, 1, [0, 0, 255, 255]);
+        let mut capture = GfxCapture::new(patch_store(&screen), SharedMem::new(Codec::Cp932));
+        capture.set_last_screen(Some(Arc::new(screen)));
+        let image = capture.capture(&gfx, b"SECOND").unwrap().unwrap();
+        assert_eq!((image.width, image.height), (2, 2));
+        assert_eq!(
+            image.rgba,
+            [[255, 0, 0, 128], [0; 4], [0, 0, 255, 255], [0; 4]].concat()
+        );
+        assert_eq!(capture.snapshot_replays, 0);
+    }
+
+    #[test]
+    fn soft_copy_clips_and_preserves_alpha() {
+        check_crops(|rect, pixels, expected| {
+            let (gfx, id) = cropped_copy(rect, b"src");
+            let mut renderer = SoftRenderer::new(patch_store(pixels));
+            renderer.render_frame(&gfx.frame());
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected, "rect={rect:?}");
+        });
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_copy_clips_and_preserves_alpha() {
+        check_crops(|rect, pixels, expected| {
+            let (gfx, id) = cropped_copy(rect, b"src");
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(pixels)).unwrap();
+            renderer.render_frame_streaming(&gfx.frame()).unwrap();
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected, "rect={rect:?}");
+        });
+    }
+
     fn screen_copy_state() -> GfxState {
         let table = screen_copy_table();
         let mut config = GfxConfig::new(Viewport::new(800, 600));
@@ -810,7 +903,7 @@ mod tests {
         let gfx = screen_copy_state();
         let id = gfx.copies()[0].id;
 
-        let mirror = capture.screen_frame_for(id, &gfx).expect("screen surface");
+        let mirror = capture.chain_snapshot(id, &gfx).expect("screen surface");
         let MirrorPixels::Surface(actual) = mirror else {
             panic!("screen mirror must retain its Surface allocation");
         };
@@ -821,20 +914,13 @@ mod tests {
     fn full_crop_preserves_identity_and_partial_crop_copies_exact_region() {
         let mirror = MirrorPixels::Surface(Arc::new(Surface::new(4, 4, [1, 2, 3, 255])));
         let original = mirror.clone();
-        let full = crop_mirror_region(mirror, &yu_gfx::CopyRegion::Full).expect("full crop");
+        let gfx = screen_copy_state();
+        let full = crop_mirror_region(mirror, &gfx.copies()[0]).expect("full crop");
         assert!(full.ptr_eq(&original));
         assert!(full.ptr_eq(&full.clone()));
 
-        let partial = crop_mirror_region(
-            original,
-            &yu_gfx::CopyRegion::Partial {
-                x: Some(1),
-                y: Some(1),
-                x2: Some(2),
-                y2: Some(2),
-            },
-        )
-        .expect("partial crop");
+        let (cropped, _) = cropped_screen([1, 1, 2, 2]);
+        let partial = crop_mirror_region(original, &cropped.copies()[0]).expect("partial crop");
         assert_eq!((partial.width(), partial.height()), (2, 2));
         assert_eq!(partial.rgba(), Surface::new(2, 2, [1, 2, 3, 255]).rgba);
     }

@@ -157,6 +157,21 @@ pub struct CopyOp {
 }
 
 impl CopyOp {
+    /// Layer copies retain the source canvas. Screen and group copies use the requested extent.
+    pub fn output_size(&self, width: u32, height: u32) -> Option<(u32, u32)> {
+        if matches!(self.source, CopySource::Layer(_)) {
+            return Some((width, height));
+        }
+        let (x0, y0, x1, y1) = self.region.resolve(width, height);
+        if x1 < x0 || y1 < y0 {
+            return Some((width, height));
+        }
+        let extent = |a: i64, b: i64| u32::try_from(b.checked_sub(a)?.checked_add(1)?).ok();
+        let size = (extent(x0, x1)?, extent(y0, y1)?);
+        const MAX_COPY_PIXELS: u64 = 128 * 1024 * 1024 / 4;
+        (u64::from(size.0) * u64::from(size.1) <= MAX_COPY_PIXELS).then_some(size)
+    }
+
     #[must_use]
     pub fn has_frozen_empty_source(&self) -> bool {
         self.blank_if_source_missing && self.source_texture == Some(TextureRef::None)

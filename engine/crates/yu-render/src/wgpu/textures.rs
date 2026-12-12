@@ -426,11 +426,6 @@ pub struct TargetSet {
 pub(crate) struct DeferredSnapshot {
     pub dest: LayerId,
     pub source: Content,
-    pub full: bool,
-    pub x0: i64,
-    pub y0: i64,
-    pub x1: i64,
-    pub y1: i64,
     pub out_w: u32,
     pub out_h: u32,
     pub clip_x0: i64,

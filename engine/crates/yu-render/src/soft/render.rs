@@ -885,18 +885,9 @@ fn apply_copy_op(
 
     let (x0, y0, x1, y1) = copy.region.resolve(source.width, source.height);
 
-    let layer_source = matches!(copy.source, yu_gfx::CopySource::Layer(_));
-    let (width, height) = if layer_source {
-        (source.width, source.height)
-    } else {
-        let region_w = (x1 - x0 + 1).max(0) as u32;
-        let region_h = (y1 - y0 + 1).max(0) as u32;
-        if region_w > 0 && region_h > 0 {
-            (region_w, region_h)
-        } else {
-            (source.width, source.height)
-        }
-    };
+    let (width, height) = copy
+        .output_size(source.width, source.height)
+        .ok_or_else(|| "gfx.copy.region.too_large".to_string())?;
     let mut surface = Surface::new(width, height, [0, 0, 0, 0]);
     blit(&source, &mut surface, x0, y0, x1, y1);
     snapshots.insert(copy.id, Arc::new(surface));
