@@ -72,7 +72,7 @@ to a GitHub PR through an isolated worktree. See `switch/assets/translate/README
 
 ## License
 
-[！[GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
+[![GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
 
 GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts
 are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`. The bundled
