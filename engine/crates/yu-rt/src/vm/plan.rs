@@ -915,16 +915,7 @@ impl Vm {
                 ops.push(self.compile_op_in(script, script_id, pc as u32, &mut builder));
             }
         }
-        for pc in 0..ops.len().saturating_sub(1) {
-            let can_fuse = matches!(ops[pc + 1].plan, Plan::IfEnd)
-                && matches!(ops[pc].plan, Plan::If { else_pc: 0, end_pc, .. } if end_pc as usize == pc + 1);
-            if can_fuse {
-                let end_opcode = ops[pc + 1].opcode;
-                if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
-                    *fused_end_opcode = end_opcode;
-                }
-            }
-        }
+        fuse_if_end_ops(&mut ops);
         CompiledScript {
             ops: ops.into_boxed_slice(),
             exprs: builder.exprs.into_boxed_slice(),
@@ -2179,11 +2170,7 @@ impl Vm {
                 let Some(truthy) = self.eval_expr_ref(st, script_id, cond).map(|v| v != 0) else {
                     return Ok(None);
                 };
-                if !truthy && fused_end_opcode != 0 {
-                    st.pc = end_pc + 1;
-                    if let Some(hit) = self.command_hits.get_mut(usize::from(fused_end_opcode)) {
-                        *hit = hit.saturating_add(1);
-                    }
+                if !truthy && skip_fused_if_end(st, &mut self.command_hits, end_pc, fused_end_opcode) {
                     return Ok(Some(StepOutcome::Continue));
                 }
                 if st.if_stack.len() >= NEST_LIMIT {
@@ -2736,6 +2723,30 @@ impl Vm {
     }
 }
 
+fn fuse_if_end_ops(ops: &mut [Op]) {
+    for pc in 0..ops.len().saturating_sub(1) {
+        let can_fuse = matches!(ops[pc + 1].plan, Plan::IfEnd)
+            && matches!(ops[pc].plan, Plan::If { else_pc: 0, end_pc, .. } if end_pc as usize == pc + 1);
+        if can_fuse {
+            let end_opcode = ops[pc + 1].opcode;
+            if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
+                *fused_end_opcode = end_opcode;
+            }
+        }
+    }
+}
+
+fn skip_fused_if_end(st: &mut ExecState, command_hits: &mut [u64], end_pc: u32, fused_end_opcode: u8) -> bool {
+    if fused_end_opcode == 0 {
+        return false;
+    }
+    st.pc = end_pc + 1;
+    if let Some(hit) = command_hits.get_mut(usize::from(fused_end_opcode)) {
+        *hit = hit.saturating_add(1);
+    }
+    true
+}
+
 #[inline]
 fn push_i64_decimal(buf: &mut Vec<u8>, value: i64) {
     if value == 0 {
@@ -2834,6 +2845,87 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn if_end_fusion_requires_direct_no_else_exit() {
+        let if_op = |else_pc, end_pc| Op {
+            opcode: 10,
+            plan: Plan::If {
+                cond: ExprRef::Const(0),
+                else_pc,
+                end_pc,
+                fused_end_opcode: 0,
+            },
+        };
+        let if_end = Op {
+            opcode: 11,
+            plan: Plan::IfEnd,
+        };
+        let mut eligible = vec![if_op(0, 1), if_end];
+        fuse_if_end_ops(&mut eligible);
+        assert!(matches!(
+            eligible[0].plan,
+            Plan::If {
+                fused_end_opcode: 11,
+                ..
+            }
+        ));
+
+        let mut with_else = vec![if_op(2, 1), if_end];
+        fuse_if_end_ops(&mut with_else);
+        assert!(matches!(
+            with_else[0].plan,
+            Plan::If {
+                fused_end_opcode: 0,
+                ..
+            }
+        ));
+
+        let mut wrong_target = vec![if_op(0, 2), if_end, Op::GENERIC];
+        fuse_if_end_ops(&mut wrong_target);
+        assert!(matches!(
+            wrong_target[0].plan,
+            Plan::If {
+                fused_end_opcode: 0,
+                ..
+            }
+        ));
+
+        let mut wrong_next = vec![if_op(0, 1), Op::GENERIC];
+        fuse_if_end_ops(&mut wrong_next);
+        assert!(matches!(
+            wrong_next[0].plan,
+            Plan::If {
+                fused_end_opcode: 0,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn fused_false_if_skips_stack_work_and_accounts_for_if_end() {
+        let mut st = ExecState::new(0, 0);
+        st.pc = 1;
+        st.base_a = 1;
+        st.if_stack.push(IfFrame {
+            entry_pc: 0,
+            end_pc: 20,
+            base_a: 0,
+            loop_depth: 0,
+        });
+        let mut hits = vec![0u64; 12];
+
+        assert!(skip_fused_if_end(&mut st, &mut hits, 7, 11));
+        assert_eq!(st.pc, 8);
+        assert_eq!(st.base_a, 1);
+        assert_eq!(st.if_stack.len(), 1);
+        assert_eq!(hits[11], 1);
+
+        let before = st.pc;
+        assert!(!skip_fused_if_end(&mut st, &mut hits, 7, 0));
+        assert_eq!(st.pc, before);
+        assert_eq!(hits[11], 1);
     }
 
     #[test]

@@ -257,6 +257,37 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
     }
 }
 
+fn parse_pad_name(name: &str) -> Option<(&str, bool)> {
+    let button = name.trim_start_matches('_');
+    let is_num = name.starts_with("_PADNUM_");
+    button
+        .strip_prefix("PADNUM_")
+        .or_else(|| button.strip_prefix("PAD_"))
+        .map(|rest| (rest, is_num))
+}
+
+fn pad_code(rest: &str, indices: &[i64]) -> Option<i64> {
+    match (rest, indices) {
+        ("UP" | "DOWN" | "LEFT" | "RIGHT", [n]) => {
+            let dir = match rest {
+                "UP" => 0,
+                "DOWN" => 1,
+                "LEFT" => 2,
+                _ => 3,
+            };
+            Some(crate::input::pad_dir_code(dir, *n))
+        }
+        ("BUTTON", [n, m]) => Some(crate::input::pad_button_code(*n, *m)),
+        (button, [n]) if button.starts_with("BUTTON") => {
+            let number = button["BUTTON".len()..].parse::<i64>().ok()?;
+            (1..=32)
+                .contains(&number)
+                .then(|| crate::input::pad_button_code(*n, number - 1))
+        }
+        _ => None,
+    }
+}
+
 fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, yu_log::Diag> {
     if indices.is_empty() {
         if let Some(code) = vm.binding().key_code_of_id(id) {
@@ -276,43 +307,15 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
     }
     let button = name.trim_start_matches('_');
 
-    if let Some(rest) = button.strip_prefix("PADNUM_").or_else(|| button.strip_prefix("PAD_")) {
-        let is_num = name.starts_with("_PADNUM_");
-        return match (rest, indices) {
-            ("UP", [n]) | ("DOWN", [n]) | ("LEFT", [n]) | ("RIGHT", [n]) => {
-                let dir = match rest {
-                    "UP" => 0,
-                    "DOWN" => 1,
-                    "LEFT" => 2,
-                    _ => 3,
-                };
-                let code = crate::input::pad_dir_code(dir, *n);
-                Ok(Value::Int(vm.input().pad_counter(code, is_num)))
-            }
-            ("BUTTON", [n, m]) => {
-                let code = crate::input::pad_button_code(*n, *m);
-                Ok(Value::Int(vm.input().pad_counter(code, is_num)))
-            }
-            (button, [n]) if button.starts_with("BUTTON") => {
-                let number = button["BUTTON".len()..].parse::<i64>().ok();
-                match number {
-                    Some(number) if (1..=32).contains(&number) => {
-                        let code = crate::input::pad_button_code(*n, number - 1);
-                        Ok(Value::Int(vm.input().pad_counter(code, is_num)))
-                    }
-                    _ => Err(diag::fatal(
-                        code::rt::SYSVAR_UNIMPLEMENTED,
-                        Boundary::Script,
-                        format!("{name}: index shape mismatch (gamepad needs [n] or [n,m])"),
-                    )),
-                }
-            }
-            _ => Err(diag::fatal(
+    if let Some((rest, is_num)) = parse_pad_name(name) {
+        let code = pad_code(rest, indices).ok_or_else(|| {
+            diag::fatal(
                 code::rt::SYSVAR_UNIMPLEMENTED,
                 Boundary::Script,
                 format!("{name}: index shape mismatch (gamepad needs [n] or [n,m])"),
-            )),
-        };
+            )
+        })?;
+        return Ok(Value::Int(vm.input().pad_counter(code, is_num)));
     }
     if !indices.is_empty() {
         return Err(diag::fatal(
@@ -424,6 +427,21 @@ fn undoc(name: &str) -> yu_log::Diag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gamepad_names_and_legacy_button_numbers_resolve_to_expected_codes() {
+        assert_eq!(parse_pad_name("_PAD_UP"), Some(("UP", false)));
+        assert_eq!(parse_pad_name("_PADNUM_BUTTON12"), Some(("BUTTON12", true)));
+        assert_eq!(parse_pad_name("_KEY_A"), None);
+        assert_eq!(pad_code("UP", &[2]), Some(crate::input::pad_dir_code(0, 2)));
+        assert_eq!(pad_code("LEFT", &[1]), Some(crate::input::pad_dir_code(2, 1)));
+        assert_eq!(pad_code("BUTTON", &[1, 3]), Some(crate::input::pad_button_code(1, 3)));
+        assert_eq!(pad_code("BUTTON1", &[2]), Some(crate::input::pad_button_code(2, 0)));
+        assert_eq!(pad_code("BUTTON32", &[2]), Some(crate::input::pad_button_code(2, 31)));
+        assert_eq!(pad_code("BUTTON0", &[2]), None);
+        assert_eq!(pad_code("BUTTON33", &[2]), None);
+        assert_eq!(pad_code("BUTTON1", &[]), None);
+    }
 
     #[test]
     fn civil_date_epoch() {

@@ -1,6 +1,10 @@
 use super::helpers::*;
 use super::*;
 
+fn writable_pad_name(name: &str) -> bool {
+    name != "_PAD_NUMBER" && (name.starts_with("_PADNUM_") || name.starts_with("_PAD_"))
+}
+
 impl Vm {
     pub(super) fn op_let(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if (cmd.windows[0].rec.slot >> 8) == 0 {
@@ -130,7 +134,7 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             }
 
-            if name != "_PAD_NUMBER" && (name.starts_with("_PADNUM_") || name.starts_with("_PAD_")) {
+            if writable_pad_name(&name) {
                 let is_num = name.starts_with("_PADNUM_");
                 let base = name
                     .strip_prefix("_PADNUM_")
@@ -1875,5 +1879,18 @@ impl Vm {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::writable_pad_name;
+
+    #[test]
+    fn pad_number_is_read_only_while_pad_counters_remain_writable() {
+        assert!(!writable_pad_name("_PAD_NUMBER"));
+        assert!(writable_pad_name("_PAD_UP"));
+        assert!(writable_pad_name("_PADNUM_BUTTON1"));
+        assert!(!writable_pad_name("_KEY_A"));
     }
 }

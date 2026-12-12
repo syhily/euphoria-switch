@@ -1883,6 +1883,15 @@ mod tests {
             .unwrap();
         assert_eq!(store.read_str(strings, &[]).unwrap(), Some(b"init".as_slice()));
         assert_eq!(store.read_str(strings, &[1, 0]).unwrap(), Some(b"borrowed".as_slice()));
+        let borrowed = store.read_str(strings, &[1, 0]).unwrap().unwrap();
+        let SlotData::Str(stored_strings) = &store.slot(strings).unwrap().storage else {
+            panic!("string slot");
+        };
+        assert_eq!(
+            borrowed.as_ptr(),
+            stored_strings[2].as_ptr(),
+            "read_str must borrow the stored allocation"
+        );
         assert_eq!(store.read_str(ints, &[0]).unwrap(), None);
         store
             .restore_elements(
