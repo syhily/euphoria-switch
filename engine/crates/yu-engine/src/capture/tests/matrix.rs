@@ -1,3 +1,5 @@
+mod campaign;
+
 use super::*;
 use yu_render::core::RenderReport;
 use yu_render::wgpu::WgpuRenderer;
@@ -830,9 +832,17 @@ fn minimize(mut steps: Vec<Step>, mut reproduces: impl FnMut(&[Step]) -> bool) -
 }
 
 fn run_seed(runner: &mut Runner, seed: u64) {
+    let mut stats = campaign::Stats::default();
+    if let Err(detail) = check_seed(runner, seed, &mut stats) {
+        panic!("{detail}");
+    }
+}
+
+fn check_seed(runner: &mut Runner, seed: u64, stats: &mut campaign::Stats) -> Result<(), String> {
     let size = SIZES[(seed % 3) as usize];
     let steps = generate(seed, size);
     if let Err((index, err)) = runner.run(size, seed, &steps) {
+        stats.record(&steps[..=index]);
         let minimal = minimize(steps[..=index].to_vec(), |trial| {
             runner.run(size, seed, trial).is_err_and(|(_, other)| other == err)
         });
@@ -842,17 +852,15 @@ fn run_seed(runner: &mut Runner, seed: u64) {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/render-failures");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(format!("{backend}-{seed}.txt")), &detail).unwrap();
-        panic!("{detail}");
+        return Err(detail);
     }
+    stats.record(&steps);
+    Ok(())
 }
 
 #[test]
 fn stateful_sequences() {
-    let mut runner = Runner::new(false);
-    for seed in 0..10_000 {
-        run_seed(&mut runner, seed);
-    }
-    eprintln!("matrix: 10000 sequences passed, unsupported=0 skipped=0 replay=0");
+    campaign::run("fixed");
 }
 
 #[test]

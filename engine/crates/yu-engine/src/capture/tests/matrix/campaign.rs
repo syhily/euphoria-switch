@@ -1,0 +1,273 @@
+use super::*;
+use std::fs;
+use std::ops::Range;
+use std::path::Path;
+
+const FIXED_END: u64 = 10_000;
+
+fn reserve(root: &Path, count: u64) -> std::io::Result<Range<u64>> {
+    use std::io::{Error, ErrorKind, Write};
+    let lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(root.join("reserve.lock"))?;
+    lock.lock()?;
+    let cursor = root.join("next-seed");
+    let invalid = || Error::new(ErrorKind::InvalidData, "invalid matrix seed ledger");
+    let start = match fs::read_to_string(&cursor) {
+        Ok(text) => text.trim().parse::<u64>().map_err(|_| invalid())?,
+        Err(err) if err.kind() == ErrorKind::NotFound => FIXED_END,
+        Err(err) => return Err(err),
+    };
+    if start < FIXED_END || count == 0 {
+        return Err(invalid());
+    }
+    let end = start.checked_add(count).ok_or_else(invalid)?;
+    let temp = root.join("next-seed.tmp");
+    let mut writer = fs::File::create(&temp)?;
+    writeln!(writer, "{end}")?;
+    writer.sync_all()?;
+    drop(writer);
+    fs::rename(temp, cursor)?;
+    Ok(start..end)
+}
+
+#[test]
+fn campaigns_never_reassign_reserved_seeds() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../../target/matrix-reserve-test-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let first = reserve(&root, 50_000).unwrap();
+    let mut ranges = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| reserve(&root, 1_000_000).unwrap()))
+            .collect();
+        workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    let last = reserve(&root, 10_000_000).unwrap();
+    fs::remove_dir_all(root).unwrap();
+    assert_eq!(first, 10_000..60_000);
+    ranges.sort_by_key(|r| r.start);
+    let mut end = first.end;
+    for range in ranges {
+        assert_eq!(range, end..end + 1_000_000);
+        end = range.end;
+    }
+    assert_eq!(last, 4_060_000..14_060_000);
+}
+
+#[test]
+fn records_ordered_operations_and_frame_boundaries() {
+    let mut stats = Stats::default();
+    stats.record(&[Create(0), Copy(0, 1, true, None), Modify(1, H), Render, End(0)]);
+    stats.record(&[Canvas(0, (3, 3)), Render]);
+    assert_eq!((stats.sequences, stats.commands, stats.frames), (2, 5, 2));
+    assert_eq!(stats.pairs.len(), 5);
+    assert_eq!(stats.triples.len(), 3);
+    assert_eq!(stats.triples[&["CG", "COPY", "HORIZONTAL"]], 1);
+    assert_eq!(stats.triples[&["HORIZONTAL", "FRAME", "CGEND"]], 1);
+}
+
+use std::collections::BTreeMap;
+type OpName = &'static str;
+
+#[derive(Default)]
+pub(super) struct Stats {
+    sequences: u64,
+    commands: u64,
+    frames: u64,
+    pairs: BTreeMap<[OpName; 2], u64>,
+    triples: BTreeMap<[OpName; 3], u64>,
+    states: BTreeMap<(OpName, u8, u8, bool), u64>,
+}
+
+impl Stats {
+    pub(super) fn record(&mut self, steps: &[Step]) {
+        self.sequences += 1;
+        let mut live = [false; 4];
+        let mut visible = [true; 4];
+        let mut rendered = false;
+        let (mut prev, mut prev2) = (None, None);
+        for &step in steps {
+            let op = match step {
+                Create(i) | Canvas(i, _) => {
+                    live[i] = true;
+                    visible[i] = true;
+                    if matches!(step, Create(_)) {
+                        "CG"
+                    } else {
+                        "CANVAS"
+                    }
+                }
+                End(i) => {
+                    live[i] = false;
+                    "CGEND"
+                }
+                Show(i, v) => {
+                    visible[i] = v;
+                    if v {
+                        "SHOW"
+                    } else {
+                        "HIDE"
+                    }
+                }
+                Copy(a, b, attrs, _) => {
+                    if attrs {
+                        visible[b] = visible[a];
+                    } else if !live[b] {
+                        visible[b] = true;
+                    }
+                    live[b] = true;
+                    if attrs {
+                        "COPY"
+                    } else {
+                        "COPY2"
+                    }
+                }
+                Swap(a, b) => {
+                    visible.swap(a, b);
+                    "SWAP2"
+                }
+                Scale(_, _, linear) => {
+                    if linear {
+                        "SIZE2"
+                    } else {
+                        "SIZE"
+                    }
+                }
+                Modify(_, change) => match change {
+                    H => "HORIZONTAL",
+                    V => "VERTICAL",
+                    Invert => "REVERSE",
+                    Paint(mode, ..) => ["RECTPAINT", "RECTPAINT2", "RECTPAINT3"][mode as usize - 1],
+                },
+                Render => {
+                    rendered = true;
+                    self.frames += 1;
+                    "FRAME"
+                }
+            };
+            self.commands += u64::from(!matches!(step, Render));
+            let mut layers = 0u8;
+            let mut shown = 0u8;
+            for i in 0..4 {
+                layers |= u8::from(live[i]) << i;
+                shown |= u8::from(live[i] && visible[i]) << i;
+            }
+            *self.states.entry((op, layers, shown, rendered)).or_default() += 1;
+            if let Some(a) = prev {
+                *self.pairs.entry([a, op]).or_default() += 1;
+                if let Some(b) = prev2 {
+                    *self.triples.entry([b, a, op]).or_default() += 1;
+                }
+            }
+            prev2 = prev;
+            prev = Some(op);
+        }
+    }
+}
+
+fn git(args: &[&str]) -> String {
+    std::process::Command::new("git")
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_else(|| "unknown".into())
+}
+
+pub(super) fn run(tier: &str) {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    let root = std::env::var_os("YU_MATRIX_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/render-campaigns"));
+    fs::create_dir_all(&root).unwrap();
+    let seeds = match tier {
+        "quick" => 0..1_000,
+        "fixed" => 0..FIXED_END,
+        "incremental" => reserve(&root, 50_000).unwrap(),
+        "deep" => reserve(&root, 1_000_000).unwrap(),
+        "release" => reserve(&root, 10_000_000).unwrap(),
+        _ => panic!("unknown matrix tier: {tier}"),
+    };
+    let gpu = tier != "fixed" && std::env::var("YU_MATRIX_GPU").as_deref() == Ok("1");
+    let backend = if gpu { "gpu" } else { "soft" };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = root.join(format!("{tier}-{}-{}-{stamp}.tsv", seeds.start, seeds.end));
+    let mut log = fs::File::create_new(&path).unwrap();
+    let version = Sha256::digest(include_bytes!("../matrix.rs"));
+    let commit = git(&["rev-parse", "HEAD"]);
+    let modified = !git(&["status", "--porcelain", "--", "src/capture.rs", "src/capture/tests"]).is_empty();
+    writeln!(
+        log,
+        "generator_sha256\t{version:x}\ncommit\t{commit}\nmodified\t{modified}"
+    )
+    .unwrap();
+    writeln!(log, "tier\t{tier}\nbackend\t{backend}").unwrap();
+    writeln!(log, "start\t{}\nend_exclusive\t{}", seeds.start, seeds.end).unwrap();
+    eprintln!("matrix: {tier} {seeds:?} {backend} {}", path.display());
+    let mut runner = Runner::new(gpu);
+    let mut stats = Stats::default();
+    let mut failure = None;
+    for seed in seeds {
+        if let Err(detail) = check_seed(&mut runner, seed, &mut stats) {
+            failure = Some(detail);
+            break;
+        }
+        if stats.sequences % 10_000 == 0 {
+            writeln!(log, "checkpoint\t{seed}\t{}\t{}", stats.sequences, stats.commands).unwrap();
+        }
+    }
+    let summary = format!(
+        "sequences\t{}\ncommands\t{}\nframes\t{}\nunique_states\t{}\nunique_pairs\t{}\nunique_triples\t{}",
+        stats.sequences,
+        stats.commands,
+        stats.frames,
+        stats.states.len(),
+        stats.pairs.len(),
+        stats.triples.len()
+    );
+    let mut log = std::io::BufWriter::new(log);
+    writeln!(log, "{summary}").unwrap();
+    for ((op, live, visible, rendered), n) in stats.states {
+        writeln!(log, "state\t{op}\t{live:04b}\t{visible:04b}\t{rendered}\t{n}").unwrap();
+    }
+    for ([a, b], n) in stats.pairs {
+        writeln!(log, "pair\t{a}\t{b}\t{n}").unwrap();
+    }
+    for ([a, b, c], n) in stats.triples {
+        writeln!(log, "triple\t{a}\t{b}\t{c}\t{n}").unwrap();
+    }
+    if let Some(detail) = failure {
+        writeln!(log, "failure\t{detail:?}\nstatus\tfailed").unwrap();
+        log.flush().unwrap();
+        panic!("{detail}");
+    }
+    writeln!(log, "status\tpassed").unwrap();
+    log.flush().unwrap();
+    eprintln!(
+        "matrix: {tier} passed, {} unsupported=0 skipped=0 replay=0",
+        summary.replace(['\t', '\n'], " ")
+    );
+}
+
+#[test]
+#[ignore = "explicitly select quick, incremental, deep or release with YU_MATRIX_TIER"]
+fn explore() {
+    if let Ok(tier) = std::env::var("YU_MATRIX_TIER") {
+        run(&tier);
+    } else {
+        run("quick");
+    }
+}
