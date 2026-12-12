@@ -550,7 +550,9 @@ mod tests {
             commands: vec![
                 command(
                     "CG",
-                    &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA"],
+                    &[
+                        "ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA", "E",
+                    ],
                 ),
                 command(
                     "CGACT",
@@ -568,6 +570,8 @@ mod tests {
                         "HORIZONTAL",
                         "VERTICAL",
                         "REVERSE",
+                        "MEIDO",
+                        "MERGE",
                     ],
                 ),
                 command("CGEND", &["ID"]),
@@ -812,6 +816,136 @@ mod tests {
             VmEvent::FrameEnd { frame: 1 },
         ]);
         gfx.frame()
+    }
+
+    const INK: [u8; 4] = [220, 180, 40, 255];
+    const PAPER: [u8; 4] = [12, 36, 54, 255];
+    const OTHER: [u8; 4] = [70, 40, 120, 255];
+
+    fn glyph_store() -> TextureStore {
+        let mut store = patch_store(&Surface::new(3, 2, PAPER));
+        store.insert_rgba(b"other", 3, 2, OTHER.repeat(6));
+        store.insert_rgba(b"glyph", 2, 2, [INK, [0; 4], INK, INK].concat());
+        store
+    }
+
+    fn check_glyph_copy(mut render: impl FnMut(&CompositorFrame, CopyId) -> (Arc<Surface>, Surface)) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        for key in [b"patch", b"other", b"glyph"] {
+            gfx.set_asset_size(
+                key,
+                SizeU32 {
+                    width: if key == b"glyph" { 2 } else { 3 },
+                    height: 2,
+                },
+            );
+        }
+        let create = |frame, id: &[u8], file: &[u8], visible| {
+            call(
+                frame,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
+                    arg(&table, "CG", "E", Value::Int(visible)),
+                ],
+            )
+        };
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let draw = |frame, x| {
+            call(
+                frame,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"font".to_vec())),
+                    act("ID2", Value::Str(b"src".to_vec())),
+                    act("MERGE", Value::Int(1)),
+                    act("X", Value::Int(x)),
+                ],
+            )
+        };
+        let remove = |frame| {
+            call(
+                frame,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            create(1, b"font", b"glyph", 0),
+            create(1, b"src", b"patch", 1),
+            create(1, b"saved", b"other", 0),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"font".to_vec())),
+                    act("MEIDO", Value::Int(1)),
+                    act("SET", Value::Int(0x808080)),
+                ],
+            ),
+            draw(1, 0),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"src".to_vec())),
+                    act("ID2", Value::Str(b"saved".to_vec())),
+                    act("COPY2", Value::Int(1)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        let copy = &gfx.copies()[0];
+        assert_eq!(copy.texts.len(), 1);
+        assert!(copy.texts[0].image.is_some());
+        let id = copy.id;
+        let original = [INK, PAPER, PAPER, INK, INK, PAPER];
+        for (frame, expected) in [
+            (1, original),
+            (2, [OTHER, INK, OTHER, OTHER, INK, INK]),
+            (3, [OTHER; 6]),
+        ] {
+            if frame > 1 {
+                gfx.consume_events(&[
+                    VmEvent::FrameStart { frame },
+                    remove(frame),
+                    create(frame, b"src", b"other", 1),
+                ]);
+                if frame == 2 {
+                    gfx.consume_events(&[draw(frame, 1)]);
+                }
+                gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
+            }
+            let (screen, saved) = render(&gfx.frame(), id);
+            assert_eq!(screen.rgba, expected.concat(), "text base frame {frame}");
+            assert_eq!(saved.rgba, original.concat(), "frozen text frame {frame}");
+        }
+    }
+
+    #[test]
+    fn soft_glyph_copy_pixels() {
+        let mut renderer = SoftRenderer::new(glyph_store());
+        check_glyph_copy(|frame, id| {
+            (
+                renderer.render_frame(frame).surface,
+                renderer.snapshot_surface(id).unwrap().clone(),
+            )
+        });
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_glyph_copy_pixels() {
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+        check_glyph_copy(|frame, id| {
+            (
+                renderer.render_frame(frame).unwrap().surface,
+                renderer.read_snapshot(id).unwrap(),
+            )
+        });
     }
 
     fn masked_transition_store() -> TextureStore {
