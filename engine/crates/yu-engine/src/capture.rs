@@ -485,6 +485,8 @@ fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
 
 #[cfg(test)]
 mod tests {
+    mod matrix;
+
     use super::*;
     use std::cell::RefCell;
     use std::rc::Rc;

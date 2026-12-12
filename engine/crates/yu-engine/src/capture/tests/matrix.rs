@@ -1,0 +1,671 @@
+use super::*;
+use yu_render::core::RenderReport;
+use yu_render::wgpu::WgpuRenderer;
+
+const SIZES: [(usize, usize); 3] = [(3, 3), (4, 4), (7, 5)];
+const NAMES: [&[u8]; 4] = [b"A", b"B", b"C", b"D"];
+type Rect = [i64; 4];
+
+#[derive(Clone, Copy, Debug)]
+enum Change {
+    H,
+    V,
+    Invert,
+    Paint(u8, u32, Rect),
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Create(usize),
+    End(usize),
+    Show(usize, bool),
+    Copy(usize, usize, bool, Option<Rect>),
+    Modify(usize, Change),
+    Swap(usize, usize),
+    Render,
+}
+
+use Change::*;
+use Step::*;
+
+fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
+    let salt = (seed as u8).wrapping_add(index as u8 * 53);
+    (0..w * h)
+        .flat_map(|i| {
+            let n = i as u8;
+            [
+                n.wrapping_mul(31) ^ salt,
+                n.wrapping_mul(17) ^ 0xb5,
+                n.wrapping_mul(77) ^ 0x38,
+                n.wrapping_mul(13),
+            ]
+        })
+        .collect()
+}
+
+// This model owns flat byte arrays. It never reads engine frame, texture or operation types.
+#[derive(Clone)]
+struct Model {
+    w: usize,
+    h: usize,
+    seed: u64,
+    layers: [Option<Vec<u8>>; 4],
+    visible: [bool; 4],
+}
+
+impl Model {
+    fn new((w, h): (usize, usize), seed: u64) -> Self {
+        Self {
+            w,
+            h,
+            seed,
+            layers: Default::default(),
+            visible: [true; 4],
+        }
+    }
+
+    fn execute(&mut self, step: Step) -> Option<()> {
+        let (w, h) = (self.w, self.h);
+        match step {
+            Create(i) => {
+                self.layers[i] = Some(fixture(w, h, self.seed, i));
+                self.visible[i] = true;
+            }
+            End(i) => {
+                self.layers[i].take()?;
+            }
+            Show(i, v) => {
+                self.layers[i].as_ref()?;
+                self.visible[i] = v;
+            }
+            Copy(src, dst, attrs, rect) => {
+                let input = self.layers[src].as_ref()?;
+                if attrs {
+                    self.visible[dst] = self.visible[src];
+                } else if self.layers[dst].is_none() {
+                    self.visible[dst] = true;
+                }
+                let mut out = vec![0; w * h * 4];
+                let [x0, y0, x1, y1] = rect.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+                for y in 0..h as i64 {
+                    for x in 0..w as i64 {
+                        if x < x0 || y < y0 || x > x1 || y > y1 {
+                            continue;
+                        }
+                        let a = (y as usize * w + x as usize) * 4;
+                        let b = ((y - y0.max(0)) as usize * w + (x - x0.max(0)) as usize) * 4;
+                        out[b..b + 4].copy_from_slice(&input[a..a + 4]);
+                    }
+                }
+                self.layers[dst] = Some(out);
+            }
+            Swap(a, b) => {
+                self.layers[a].as_ref()?;
+                self.layers[b].as_ref()?;
+                self.layers.swap(a, b);
+                self.visible.swap(a, b);
+            }
+            Modify(i, op) => {
+                let bytes = self.layers[i].as_mut()?;
+                let old = bytes.clone();
+                for (n, px) in bytes.chunks_exact_mut(4).enumerate() {
+                    let (x, y) = (n % w, n / w);
+                    match op {
+                        H | V => {
+                            let pos = if matches!(op, H) {
+                                y * w + (w - 1 - x)
+                            } else {
+                                (h - 1 - y) * w + x
+                            };
+                            px.copy_from_slice(&old[4 * pos..4 * pos + 4]);
+                        }
+                        Invert => {
+                            for c in &mut px[..3] {
+                                *c = 255 - *c;
+                            }
+                        }
+                        Paint(mode, v, [l, t, r, b])
+                            if (l..=r).contains(&(x as i64)) && (t..=b).contains(&(y as i64)) =>
+                        {
+                            if mode == 2 {
+                                px[3] = v as u8;
+                            } else {
+                                px.copy_from_slice(&[
+                                    (v >> 16) as u8,
+                                    (v >> 8) as u8,
+                                    v as u8,
+                                    if mode == 1 { 255 } else { (v >> 24) as u8 },
+                                ]);
+                            }
+                        }
+                        Paint(..) => {}
+                    }
+                }
+            }
+            Render => {}
+        }
+        Some(())
+    }
+}
+
+fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
+    let id = |i: usize| Value::Str(NAMES[i].to_vec());
+    let act = |key, value| arg(table, "CGACT", key, value);
+    let mut args = Vec::new();
+    let mut bounds = None;
+    match step {
+        Create(i) => {
+            return call(
+                frame,
+                "CG",
+                vec![arg(table, "CG", "ID", id(i)), arg(table, "CG", "FILE", id(i))],
+            )
+        }
+        End(i) => return call(frame, "CGEND", vec![arg(table, "CGEND", "ID", id(i))]),
+        Show(i, v) => {
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", id(i)),
+                    arg(table, "CG", "E", Value::Int(i64::from(v))),
+                ],
+            )
+        }
+        Copy(a, b, attrs, rect) => {
+            args.extend([
+                act("ID", id(a)),
+                act("ID2", id(b)),
+                act(if attrs { "COPY" } else { "COPY2" }, Value::Int(1)),
+            ]);
+            bounds = rect;
+        }
+        Swap(a, b) => args.extend([act("ID", id(a)), act("ID2", id(b)), act("SWAP2", Value::Int(1))]),
+        Modify(i, op) => {
+            args.push(act("ID", id(i)));
+            let name = match op {
+                H => "HORIZONTAL",
+                V => "VERTICAL",
+                Invert => "REVERSE",
+                Paint(mode, value, rect) => {
+                    args.push(act("SET", Value::Int(i64::from(value))));
+                    bounds = Some(rect);
+                    ["RECTPAINT", "RECTPAINT2", "RECTPAINT3"][mode as usize - 1]
+                }
+            };
+            args.push(act(name, Value::Int(1)));
+        }
+        Render => return VmEvent::FrameEnd { frame },
+    }
+    if let Some(rect) = bounds {
+        for (name, value) in ["X", "Y", "X2", "Y2"].into_iter().zip(rect) {
+            args.push(act(name, Value::Int(value)));
+        }
+    }
+    call(frame, "CGACT", args)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Failure {
+    Unsupported(u32),
+    Skipped(u32),
+    History(usize),
+    Missing(usize),
+    Visibility(usize),
+    Pixel {
+        layer: usize,
+        offset: usize,
+        got: Option<u8>,
+        expected: Option<u8>,
+    },
+    StaticFrame,
+    RenderError,
+}
+
+fn compare(layer: usize, got: &[u8], expected: &[u8]) -> Result<(), Failure> {
+    if got != expected {
+        let offset = got
+            .iter()
+            .zip(expected)
+            .position(|(a, b)| a != b)
+            .unwrap_or(got.len().min(expected.len()));
+        return Err(Failure::Pixel {
+            layer,
+            offset,
+            got: got.get(offset).copied(),
+            expected: expected.get(offset).copied(),
+        });
+    }
+    Ok(())
+}
+
+fn check_state(gfx: &GfxState) -> Result<(), Failure> {
+    let unsupported = gfx
+        .diagnostics()
+        .iter()
+        .filter(|d| !matches!(d.severity, "Info" | "Verbose"))
+        .map(|d| d.count)
+        .sum();
+    if unsupported != 0 {
+        return Err(Failure::Unsupported(unsupported));
+    }
+    check_history(gfx.images().len() + gfx.copies().len())
+}
+
+fn check_history(history: usize) -> Result<(), Failure> {
+    if history != 0 {
+        return Err(Failure::History(history));
+    }
+    Ok(())
+}
+
+fn check_report(report: &RenderReport) -> Result<(), Failure> {
+    let skipped = report.skipped_ops_total + report.skipped_text as u32;
+    if skipped > 0 {
+        return Err(Failure::Skipped(skipped));
+    }
+    if !report.failed_targets.is_empty()
+        || !report.missing_assets.is_empty()
+        || report.text_missing > 0
+        || !report.text_diags.is_empty()
+    {
+        return Err(Failure::RenderError);
+    }
+    Ok(())
+}
+
+fn empty_store() -> TextureStore {
+    TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new())
+}
+
+struct Runner {
+    table: ParamTable,
+    soft: SoftRenderer,
+    gpu: Option<WgpuRenderer>,
+}
+
+impl Runner {
+    fn new(gpu: bool) -> Self {
+        Self {
+            table: screen_copy_table(),
+            soft: SoftRenderer::new(empty_store()),
+            gpu: gpu.then(|| WgpuRenderer::new(empty_store()).unwrap()),
+        }
+    }
+
+    fn render(&mut self, frame: &CompositorFrame, model: &Model, gfx: &GfxState) -> Result<(), Failure> {
+        let mut previous = None;
+        for _ in 0..2 {
+            let out = self.soft.render_frame(frame);
+            check_report(&out.report)?;
+            let gpu_screen = if let Some(gpu) = &mut self.gpu {
+                let out = gpu.render_frame(frame).map_err(|_| Failure::RenderError)?;
+                check_report(&out.report)?;
+                Some(out.surface)
+            } else {
+                None
+            };
+            let screens = (out.surface, gpu_screen);
+            if previous.as_ref().is_some_and(|prev| prev != &screens) {
+                return Err(Failure::StaticFrame);
+            }
+            previous = Some(screens);
+            for (i, expected) in model.layers.iter().enumerate() {
+                let Some(expected) = expected else { continue };
+                let layer = gfx
+                    .layer(&yu_gfx::path::normalize(NAMES[i], None, false).path)
+                    .ok_or(Failure::Missing(i))?;
+                if let TextureRef::Snapshot(id) = layer.texture {
+                    compare(
+                        i,
+                        &self.soft.snapshot_surface(id).ok_or(Failure::Missing(i))?.rgba,
+                        expected,
+                    )?;
+                    if let Some(gpu) = &mut self.gpu {
+                        compare(i, &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba, expected)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn run(&mut self, size: (usize, usize), seed: u64, steps: &[Step]) -> Result<(), (usize, Failure)> {
+        let (w, h) = size;
+        self.soft.reset();
+        if let Some(gpu) = &mut self.gpu {
+            gpu.reset();
+            gpu.set_defer_snapshots(false);
+        }
+        let mut model = Model::new(size, seed);
+        let mut gfx = GfxState::new(self.table.clone(), GfxConfig::new(Viewport::new(w as u32, h as u32)));
+        gfx.set_resident_assets(self.soft.textures().resident_assets());
+        let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+        for (i, key) in NAMES.iter().enumerate() {
+            gfx.set_asset_size(
+                key,
+                SizeU32 {
+                    width: w as u32,
+                    height: h as u32,
+                },
+            );
+            self.soft
+                .textures_mut()
+                .insert_rgba(key, w as u32, h as u32, fixture(w, h, seed, i));
+            if let Some(gpu) = &mut self.gpu {
+                gpu.textures_mut()
+                    .insert_rgba(key, w as u32, h as u32, fixture(w, h, seed, i));
+            }
+        }
+        let mut frame = 1;
+        gfx.consume_events(&[VmEvent::FrameStart { frame }]);
+        for (n, &step) in steps.iter().enumerate() {
+            model.execute(step).expect("illegal test input");
+            gfx.consume_events(&[event(&self.table, frame, step)]);
+            check_state(&gfx).map_err(|err| (n, err))?;
+            if matches!(step, Render) {
+                self.render(&gfx.frame(), &model, &gfx).map_err(|err| (n, err))?;
+            }
+            for (i, expected) in model.layers.iter().enumerate() {
+                let layer = gfx.layer(&yu_gfx::path::normalize(NAMES[i], None, false).path);
+                if layer.map(|l| l.visible) != expected.as_ref().map(|_| model.visible[i]) {
+                    return Err((n, Failure::Visibility(i)));
+                }
+                let image = capture.capture(&gfx, NAMES[i]).map_err(|_| (n, Failure::Missing(i)))?;
+                match (expected, image) {
+                    (None, None) => {}
+                    (Some(expected), Some(got)) if (got.width as usize, got.height as usize) == size => {
+                        compare(i, &got.rgba, expected).map_err(|err| (n, err))?
+                    }
+                    _ => return Err((n, Failure::Missing(i))),
+                }
+            }
+            if capture.snapshot_replays != 0 {
+                return Err((n, Failure::History(capture.snapshot_replays as usize)));
+            }
+            if matches!(step, Render) {
+                frame += 1;
+                gfx.consume_events(&[VmEvent::FrameStart { frame }]);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn parameterized(runner: &mut Runner) {
+    for size in SIZES {
+        let (w, h) = (size.0 as i64, size.1 as i64);
+        for region in [None, Some([1, -1, w, h - 2])] {
+            for visible in [false, true] {
+                for cross_frame in [false, true] {
+                    for shared in [false, true] {
+                        let mut steps = vec![
+                            Create(0),
+                            Show(0, visible),
+                            Copy(0, 1, true, region),
+                            Copy(0, 2, false, region),
+                            End(0),
+                        ];
+                        if shared {
+                            steps.push(Copy(1, 3, false, None));
+                        }
+                        if cross_frame {
+                            steps.push(Render);
+                        }
+                        steps.extend([Create(0), Show(0, false), Show(2, false)]);
+                        for op in [
+                            H,
+                            V,
+                            Invert,
+                            Paint(1, 0x00991230, [-1, 1, 1, h]),
+                            Paint(2, 77, [0, 0, w - 1, h - 1]),
+                            Paint(3, 0x315f6800, [1, 0, w - 1, h - 2]),
+                        ] {
+                            steps.extend([Modify(1, op), Render, Modify(1, op)]);
+                        }
+                        steps.extend([Modify(1, H), Modify(1, V), Render, Show(1, true), Render]);
+                        if shared {
+                            steps.extend([Modify(3, Invert), Render]);
+                        }
+                        if let Err((n, err)) = runner.run(size, 42, &steps) {
+                            panic!("size={size:?}, region={region:?}, visible={visible}, cross_frame={cross_frame}, shared={shared}, step={n} {:?}: {err:?}",steps[n]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn command_oracle() {
+    parameterized(&mut Runner::new(false));
+}
+
+#[test]
+#[ignore = "requires a GPU adapter"]
+fn gpu_command_oracle() {
+    let mut runner = Runner::new(true);
+    parameterized(&mut runner);
+    for seed in 0..32 {
+        run_seed(&mut runner, seed);
+    }
+}
+
+#[test]
+fn reject_skips_unsupported_commands_and_pixel_corruption() {
+    let mut runner = Runner::new(false);
+    let gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let mut report = runner.soft.render_frame(&gfx.frame()).report;
+    report.skipped_ops_total = 1;
+    assert_eq!(check_report(&report), Err(Failure::Skipped(1)));
+    assert!(matches!(
+        compare(0, &[0; 4], &[0, 0, 0, 1]),
+        Err(Failure::Pixel { offset: 3, .. })
+    ));
+    let mut gfx = gfx;
+    gfx.consume_events(&[
+        event(&runner.table, 1, Create(0)),
+        call(
+            1,
+            "CGACT",
+            vec![
+                arg(&runner.table, "CGACT", "ID", Value::Str(b"A".to_vec())),
+                arg(&runner.table, "CGACT", "HORIZONTAL", Value::Int(1)),
+                arg(&runner.table, "CGACT", "X", Value::Int(1)),
+            ],
+        ),
+    ]);
+    assert!(matches!(check_state(&gfx), Err(Failure::Unsupported(_))));
+    assert_eq!(check_history(1), Err(Failure::History(1)));
+}
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u32 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 32) as u32
+    }
+
+    fn take(&mut self, n: usize) -> usize {
+        self.next() as usize % n
+    }
+
+    fn rect(&mut self, (w, h): (usize, usize)) -> Rect {
+        let mut axis = |n| {
+            let a = self.take(n + 4) as i64 - 2;
+            let b = self.take(n + 4) as i64 - 2;
+            (a.min(b), a.max(b))
+        };
+        let (x, x2) = axis(w);
+        let (y, y2) = axis(h);
+        [x, y, x2, y2]
+    }
+}
+
+fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
+    let mut rng = Rng(seed);
+    let mut steps = vec![
+        Create(0),
+        Copy(0, 1, true, None),
+        Copy(0, 2, false, Some(rng.rect(size))),
+        Copy(1, 3, false, None),
+    ];
+    for _ in 0..(8 + rng.take(17)) {
+        let a = 1 + rng.take(3);
+        let b = 1 + rng.take(3);
+        let step = match rng.take(13) {
+            0 => Modify(a, H),
+            1 => Modify(a, V),
+            2 => Modify(a, Invert),
+            3..=5 => Modify(a, Paint(1 + rng.take(3) as u8, rng.next(), rng.rect(size))),
+            6 => Copy(a, b, true, None),
+            7 => Copy(a, b, false, Some(rng.rect(size))),
+            8 if a != b => Swap(a, b),
+            9 => Show(a, rng.take(2) == 0),
+            10 => {
+                steps.extend([End(0), Create(0)]);
+                Copy(0, b, false, None)
+            }
+            11 => {
+                steps.push(End(a));
+                Copy(0, a, true, Some(rng.rect(size)))
+            }
+            _ => Render,
+        };
+        steps.push(step);
+    }
+    steps.push(Render);
+    steps
+}
+
+fn legal(steps: &[Step]) -> bool {
+    let mut live = [false; 4];
+    for &step in steps {
+        match step {
+            Create(i) if !live[i] => live[i] = true,
+            End(i) if live[i] => live[i] = false,
+            Copy(a, b, ..) if live[a] => live[b] = true,
+            Modify(i, _) | Show(i, _) if live[i] => {}
+            Swap(a, b) if live[a] && live[b] => {}
+            Render => {}
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn minimize(mut steps: Vec<Step>, mut reproduces: impl FnMut(&[Step]) -> bool) -> Vec<Step> {
+    let mut span = steps.len() / 2;
+    while span > 0 {
+        let mut i = 0;
+        while i + span <= steps.len() {
+            let mut shorter = steps.clone();
+            shorter.drain(i..i + span);
+            if legal(&shorter) && reproduces(&shorter) {
+                steps = shorter;
+                i = 0;
+            } else {
+                i += 1;
+            }
+        }
+        span /= 2;
+    }
+    steps
+}
+
+fn run_seed(runner: &mut Runner, seed: u64) {
+    let size = SIZES[(seed % 3) as usize];
+    let steps = generate(seed, size);
+    if let Err((index, err)) = runner.run(size, seed, &steps) {
+        let minimal = minimize(steps[..=index].to_vec(), |trial| {
+            runner.run(size, seed, trial).is_err_and(|(_, other)| other == err)
+        });
+        let backend = if runner.gpu.is_some() { "gpu" } else { "soft" };
+        let frame = 1 + steps[..index].iter().filter(|s| matches!(s, Render)).count();
+        let detail = format!("YU_MATRIX_SEED={seed} backend={backend} size={size:?} frame={frame} step={index} failure={err:?}\n{minimal:#?}");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/render-failures");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{backend}-{seed}.txt")), &detail).unwrap();
+        panic!("{detail}");
+    }
+}
+
+#[test]
+fn stateful_sequences() {
+    let mut runner = Runner::new(false);
+    for seed in 0..10_000 {
+        run_seed(&mut runner, seed);
+    }
+    eprintln!("matrix: 10000 sequences passed, unsupported=0 skipped=0 replay=0");
+}
+
+#[test]
+#[ignore = "replay one saved matrix seed; optional GPU"]
+fn replay_seed() {
+    let seed = std::env::var("YU_MATRIX_SEED")
+        .unwrap_or_else(|_| "42".into())
+        .parse()
+        .expect("numeric seed");
+    let gpu = std::env::var("YU_MATRIX_GPU").as_deref() == Ok("1");
+    run_seed(&mut Runner::new(gpu), seed);
+}
+
+#[test]
+fn reversible_operations_restore_the_original() {
+    let table = screen_copy_table();
+    for (w, h) in SIZES {
+        for seed in 0..64 {
+            let mut store = empty_store();
+            let original = fixture(w, h, seed, 0);
+            let rotated = original.chunks_exact(4).rev().flatten().copied().collect::<Vec<_>>();
+            store.insert_rgba(NAMES[0], w as u32, h as u32, original.clone());
+            let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(w as u32, h as u32)));
+            gfx.set_resident_assets(store.resident_assets());
+            gfx.set_asset_size(
+                NAMES[0],
+                SizeU32 {
+                    width: w as u32,
+                    height: h as u32,
+                },
+            );
+            let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+            let mut apply = |steps: &[Step]| {
+                for &step in steps {
+                    gfx.consume_events(&[event(&table, 1, step)]);
+                    check_state(&gfx).unwrap();
+                }
+                capture.capture(&gfx, NAMES[1]).unwrap().unwrap().rgba
+            };
+            assert_eq!(apply(&[Create(0), Copy(0, 1, true, None), End(0)]), original);
+            for op in [H, V, Invert] {
+                assert_eq!(
+                    apply(&[Modify(1, op), Modify(1, op)]),
+                    original,
+                    "seed={seed}, op={op:?}"
+                );
+            }
+            assert_eq!(apply(&[Modify(1, H), Modify(1, V)]), rotated);
+            let recolor = Modify(1, Paint(3, 0x71325476, [1, 0, w as i64, 1]));
+            let painted = apply(&[recolor]);
+            assert_eq!(apply(&[recolor]), painted);
+            let alpha = apply(&[Modify(1, Paint(2, 160, [0, 0, w as i64, h as i64]))]);
+            for (a, b) in alpha.chunks_exact(4).zip(painted.chunks_exact(4)) {
+                assert_eq!(&a[..3], &b[..3]);
+                assert_eq!(a[3], 160);
+            }
+        }
+    }
+}
+
+#[test]
+fn shrink_preserves_legal_inputs() {
+    let minimal = minimize(
+        vec![Create(0), Copy(0, 1, false, None), Show(1, false), Modify(1, H), Render],
+        |trial| trial.iter().any(|s| matches!(s, Modify(1, H))),
+    );
+    assert!(matches!(minimal.as_slice(), [Create(0), Copy(0, 1, ..), Modify(1, H)]));
+}
