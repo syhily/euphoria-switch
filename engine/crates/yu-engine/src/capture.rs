@@ -996,17 +996,18 @@ mod tests {
         (gfx, ids)
     }
 
+    struct NoLookup;
+    impl yu_gfx::TextureSampler for NoLookup {
+        fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+            panic!("live size lookup")
+        }
+        fn sample(&mut self, _: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+            panic!("live pixel lookup")
+        }
+    }
+
     #[test]
     fn resident_copy_before_render_info() {
-        struct NoLookup;
-        impl yu_gfx::TextureSampler for NoLookup {
-            fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
-                panic!("live size lookup")
-            }
-            fn sample(&mut self, _: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
-                panic!("live pixel lookup")
-            }
-        }
         let table = screen_copy_table();
         let (gfx, _) = replace_before_render(&mut glyph_store());
         let query = |name| {

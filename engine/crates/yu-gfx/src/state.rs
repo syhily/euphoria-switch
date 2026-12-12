@@ -2366,8 +2366,13 @@ impl GfxState {
             Some(key) => TextureRef::Asset(key.clone()),
             None => layer.texture.clone(),
         };
+        let fill;
         let frozen = match &texture {
             TextureRef::Snapshot(id) => self.frozen_surface(*id),
+            TextureRef::SolidBlack1x1 if layer.fill.is_some() => {
+                fill = self.layer_surface(&layer.id);
+                fill.as_ref()
+            }
             _ => None,
         };
         let texture_size = frozen
@@ -5666,35 +5671,36 @@ impl GfxState {
         (texts.draws.iter().cloned().collect(), signature)
     }
 
-    fn update_surface(
-        &mut self,
-        source: &LayerId,
-        marks_alpha: bool,
-        update: impl FnOnce(crate::FrozenSurface) -> crate::FrozenSurface,
-    ) -> bool {
+    fn update_surface(&mut self, source: &LayerId, marks_alpha: bool, edit: SurfaceEdit) -> bool {
         let Some(layer) = self.layer(source) else {
             return false;
         };
         let solid = matches!(layer.texture, TextureRef::SolidBlack1x1);
-        let (previous, surface) = if let TextureRef::Snapshot(id) = layer.texture {
-            let Some(surface) = self.frozen_surface(id) else {
-                return false;
-            };
-            if self.image_target_counts.contains_key(source) || self.baked_images.borrow().contains_key(source) {
-                return false;
-            }
-            (Some(id), surface.clone())
-        } else {
-            let Some(surface) = self.layer_surface(source) else {
-                return false;
-            };
-            if self.image_source_counts.contains_key(source)
-                || self.copy_log.iter().any(|copy| copy.source.layer() == Some(source))
-            {
-                return false;
-            }
-            (None, surface)
+        let previous = match layer.texture {
+            TextureRef::Snapshot(id) => Some(id),
+            _ => None,
         };
+        if self.image_target_counts.contains_key(source) || self.baked_images.borrow().contains_key(source) {
+            return false;
+        }
+        let surface = match (previous, solid, &edit) {
+            (Some(id), _, _) => self.frozen_surface(id).cloned(),
+            (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
+                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
+                layer.fill.unwrap_or_default(),
+            )
+            .map(crate::FrozenSurface::Fill),
+            _ => self.layer_surface(source),
+        };
+        let Some(surface) = surface else {
+            return false;
+        };
+        if previous.is_none()
+            && (self.image_source_counts.contains_key(source)
+                || self.copy_log.iter().any(|copy| copy.source.layer() == Some(source)))
+        {
+            return false;
+        }
         let canvas = surface.canvas();
         if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
             || self
@@ -5712,7 +5718,10 @@ impl GfxState {
                 self.frozen_pixels.remove(&previous);
             }
         }
-        let next = update(surface);
+        let next = match edit {
+            SurfaceEdit::Transform(transform) => surface.transform(transform),
+            SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
+        };
         if solid {
             if let crate::FrozenSurface::Fill(fill) = &next {
                 let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
@@ -5726,6 +5735,7 @@ impl GfxState {
         self.frozen_pixels.insert(id, (source.clone(), next));
         let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
         layer.texture = TextureRef::Snapshot(id);
+        layer.fill = None;
         if previous.is_some() && layer.display_rect == previous {
             layer.display_rect = Some(id);
         }
@@ -5843,7 +5853,7 @@ impl GfxState {
                         LayerStatus::Executable,
                     )) => {
                         let snapshot = matches!(texture, TextureRef::Snapshot(_));
-                        if self.update_surface(source, false, |surface| surface.transform(transform)) {
+                        if self.update_surface(source, false, SurfaceEdit::Transform(transform)) {
                             self.next_texture_seq();
                             return;
                         }
@@ -5972,56 +5982,19 @@ impl GfxState {
             || image_action.is_resize();
 
         if executable && target.as_ref() == Some(source) && !region_from_fixed {
-            if matches!(source_texture, Some(TextureRef::Snapshot(_))) {
-                if let Some(paint) = set
-                    .as_ref()
-                    .and_then(EngineValue::as_int)
-                    .and_then(|value| crate::surface::Paint::new(&image_action, value))
-                {
-                    let region = match (x, y, x2, y2) {
-                        (Some(x), Some(y), Some(x2), Some(y2)) => {
-                            Some((x.round() as i64, y.round() as i64, x2.round() as i64, y2.round() as i64))
-                        }
-                        _ => None,
-                    };
-                    if self.update_surface(source, marks_alpha, |surface| surface.repaint(paint, region)) {
-                        return;
+            if let Some(paint) = set
+                .as_ref()
+                .and_then(EngineValue::as_int)
+                .and_then(|value| crate::surface::Paint::new(&image_action, value))
+            {
+                let region = match (x, y, x2, y2) {
+                    (Some(x), Some(y), Some(x2), Some(y2)) => {
+                        Some((x.round() as i64, y.round() as i64, x2.round() as i64, y2.round() as i64))
                     }
-                }
-            }
-        }
-        if executable
-            && target.as_ref() == Some(source)
-            && x.is_none()
-            && y.is_none()
-            && x2.is_none()
-            && y2.is_none()
-            && !region_from_fixed
-        {
-            if let Some(node) = self.nodes.get_mut(source) {
-                if matches!(node.layer.texture, TextureRef::SolidBlack1x1) {
-                    if let Some(px) = rect_paint_fill(
-                        &image_action,
-                        set.as_ref().and_then(EngineValue::as_int),
-                        node.layer.fill,
-                    ) {
-                        let layer = Arc::make_mut(&mut node.layer);
-                        layer.fill = Some(px);
-                        if crate::FrozenFill::new(layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }), px)
-                            .is_some()
-                            && !self.image_target_counts.contains_key(source)
-                            && !self.image_source_counts.contains_key(source)
-                            && !self.baked_images.borrow().contains_key(source)
-                            && !self
-                                .copy_log
-                                .iter()
-                                .any(|copy| matches!(&copy.source,CopySource::Layer(id) if id == source))
-                        {
-                            layer.alpha_aware |= marks_alpha;
-                            self.clear_layer_texts(source);
-                            return;
-                        }
-                    }
+                    _ => None,
+                };
+                if self.update_surface(source, marks_alpha, SurfaceEdit::Repaint(paint, region)) {
+                    return;
                 }
             }
         }
@@ -7887,8 +7860,9 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
     (width > 0 && height > 0).then_some((SizeU32 { width, height }, Some((x0, y0))))
 }
 
-fn rect_paint_fill(action: &ImageAction, set: Option<i64>, current: Option<[u8; 4]>) -> Option<[u8; 4]> {
-    Some(crate::surface::Paint::new(action, set?)?.color(current.unwrap_or([0; 4])))
+enum SurfaceEdit {
+    Transform(crate::surface::PixelTransform),
+    Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }
 
 #[allow(clippy::too_many_arguments)]

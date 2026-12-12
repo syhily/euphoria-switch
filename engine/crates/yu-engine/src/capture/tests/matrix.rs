@@ -11,14 +11,13 @@ enum Change {
     H,
     V,
     Invert,
-    Paint(u8, u32, Rect),
+    Paint(u8, u32, Option<Rect>),
 }
 
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Create(usize),
     Canvas(usize, (usize, usize)),
-    Fill(usize),
     End(usize),
     Show(usize, bool),
     Copy(usize, usize, bool, Option<Rect>),
@@ -78,9 +77,6 @@ impl Model {
                 self.layers[i] = Some([0, 0, 0, 255].repeat(w * h));
                 self.visible[i] = true;
             }
-            Fill(i) => {
-                *self.layers[i].as_mut()? = [0x35, 0x91, 0xec, 0x82].repeat(w * h);
-            }
             End(i) => {
                 self.layers[i].take()?;
             }
@@ -134,9 +130,12 @@ impl Model {
                                 *c = 255 - *c;
                             }
                         }
-                        Paint(mode, v, [l, t, r, b])
-                            if (l..=r).contains(&(x as i64)) && (t..=b).contains(&(y as i64)) =>
-                        {
+                        Paint(mode, v, rect) => {
+                            if let Some([l, t, r, b]) = rect {
+                                if !(l..=r).contains(&(x as i64)) || !(t..=b).contains(&(y as i64)) {
+                                    continue;
+                                }
+                            }
                             if mode == 2 {
                                 px[3] = v as u8;
                             } else {
@@ -148,7 +147,6 @@ impl Model {
                                 ]);
                             }
                         }
-                        Paint(..) => {}
                     }
                 }
             }
@@ -183,11 +181,6 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 ],
             )
         }
-        Fill(i) => args.extend([
-            act("ID", id(i)),
-            act("SET", Value::Int(0x823591ec)),
-            act("RECTPAINT3", Value::Int(1)),
-        ]),
         End(i) => return call(frame, "CGEND", vec![arg(table, "CGEND", "ID", id(i))]),
         Show(i, v) => {
             return call(
@@ -216,7 +209,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 Invert => "REVERSE",
                 Paint(mode, value, rect) => {
                     args.push(act("SET", Value::Int(i64::from(value))));
-                    bounds = Some(rect);
+                    bounds = rect;
                     ["RECTPAINT", "RECTPAINT2", "RECTPAINT3"][mode as usize - 1]
                 }
             };
@@ -419,14 +412,24 @@ impl Runner {
     }
 }
 
-fn direct_transforms(runner: &mut Runner, solid: bool) {
+fn direct_changes(runner: &mut Runner, solid: bool) {
     for size in SIZES {
-        for change in [H, V, Invert] {
+        let (w, h) = (size.0 as i64, size.1 as i64);
+        let paints = [None, Some([-1, 1, w - 2, h]), Some([w, 0, w + 1, h])]
+            .into_iter()
+            .flat_map(|rect| {
+                [
+                    Paint(1, 0x3a0945be, rect),
+                    Paint(2, 0x4f, rect),
+                    Paint(3, 0x517bd207, rect),
+                ]
+            });
+        for change in [H, V, Invert].into_iter().chain(paints) {
             for visible in [false, true] {
                 for cross_frame in [false, true] {
                     for shared in [false, true] {
                         let mut steps = if solid {
-                            vec![Canvas(0, size), Fill(0)]
+                            vec![Canvas(0, size), Modify(0, Paint(3, 0x823591ec, None))]
                         } else {
                             vec![Create(0)]
                         };
@@ -458,8 +461,8 @@ fn direct_transforms(runner: &mut Runner, solid: bool) {
 }
 
 fn parameterized(runner: &mut Runner) {
-    direct_transforms(runner, false);
-    direct_transforms(runner, true);
+    direct_changes(runner, false);
+    direct_changes(runner, true);
     for size in SIZES {
         let (w, h) = (size.0 as i64, size.1 as i64);
         for region in [None, Some([1, -1, w, h - 2])] {
@@ -484,9 +487,9 @@ fn parameterized(runner: &mut Runner) {
                             H,
                             V,
                             Invert,
-                            Paint(1, 0x00991230, [-1, 1, 1, h]),
-                            Paint(2, 77, [0, 0, w - 1, h - 1]),
-                            Paint(3, 0x315f6800, [1, 0, w - 1, h - 2]),
+                            Paint(1, 0x00991230, Some([-1, 1, 1, h])),
+                            Paint(2, 77, Some([0, 0, w - 1, h - 1])),
+                            Paint(3, 0x315f6800, Some([1, 0, w - 1, h - 2])),
                         ] {
                             steps.extend([Modify(1, op), Render, Modify(1, op)]);
                         }
@@ -501,6 +504,41 @@ fn parameterized(runner: &mut Runner) {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn paint_queries_follow_the_current_surface_before_render() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let mut store = empty_store();
+    store.insert_rgba(b"A", 3, 3, fixture(3, 3, 42, 0));
+    gfx.set_resident_assets(store.resident_assets());
+    for (create, file) in [(Create(0), b"A".to_vec()), (Canvas(0, (3, 3)), vec![])] {
+        gfx.consume_events(&[event(&table, 1, create)]);
+        for (change, expected) in [
+            (Paint(3, 0x823591ec, None), 0xec9135),
+            (Paint(1, 0x090807, Some([0, 0, 0, 0])), 0x070809),
+            (Paint(2, 12, Some([0, 0, 1, 1])), 0x070809),
+        ] {
+            gfx.consume_events(&[event(&table, 1, Modify(0, change))]);
+            check_state(&gfx).unwrap();
+            let query = |key| {
+                gfx.query_info_with(
+                    "CGINFO",
+                    &[
+                        arg(&table, "CGINFO", "ID", Value::Str(b"A".to_vec())),
+                        arg(&table, "CGINFO", key, Value::Int(1)),
+                    ],
+                    Some(&mut NoLookup),
+                )
+                .unwrap()
+            };
+            assert_eq!(query("COLOR"), Value::Int(expected));
+            assert_eq!(query("MFILE"), Value::Str(file.clone()));
+            assert_eq!(query("SX"), Value::Int(3));
+        }
+        gfx.consume_events(&[event(&table, 1, End(0))]);
     }
 }
 
@@ -588,7 +626,7 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
             0 => Modify(a, H),
             1 => Modify(a, V),
             2 => Modify(a, Invert),
-            3..=5 => Modify(a, Paint(1 + rng.take(3) as u8, rng.next(), rng.rect(size))),
+            3..=5 => Modify(a, Paint(1 + rng.take(3) as u8, rng.next(), Some(rng.rect(size)))),
             6 => Copy(a, b, true, None),
             7 => Copy(a, b, false, Some(rng.rect(size))),
             8 if a != b => Swap(a, b),
@@ -607,10 +645,13 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     }
     steps.push(Render);
     if rng.take(2) == 0 {
-        steps.extend([End(0), Canvas(0, size), Fill(0)]);
+        steps.extend([End(0), Canvas(0, size), Modify(0, Paint(3, 0x823591ec, None))]);
     }
     for _ in 0..3 {
         let dst = 1 + rng.take(3);
+        let rect = (rng.take(4) != 0).then(|| rng.rect(size));
+        let paint = Paint(1 + rng.take(3) as u8, rng.next(), rect);
+        steps.extend([Modify(0, paint), Copy(0, dst, false, None)]);
         steps.push(Modify(0, [H, V, Invert][rng.take(3)]));
         steps.push(Copy(0, dst, rng.take(2) == 0, Some(rng.rect(size))));
     }
@@ -623,7 +664,6 @@ fn legal(steps: &[Step]) -> bool {
     for &step in steps {
         match step {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
-            Fill(i) if live[i] => {}
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) if live[a] => live[b] = true,
             Modify(i, _) | Show(i, _) if live[i] => {}
@@ -726,10 +766,10 @@ fn reversible_operations_restore_the_original() {
                 );
             }
             assert_eq!(apply(&[Modify(1, H), Modify(1, V)]), rotated);
-            let recolor = Modify(1, Paint(3, 0x71325476, [1, 0, w as i64, 1]));
+            let recolor = Modify(1, Paint(3, 0x71325476, Some([1, 0, w as i64, 1])));
             let painted = apply(&[recolor]);
             assert_eq!(apply(&[recolor]), painted);
-            let alpha = apply(&[Modify(1, Paint(2, 160, [0, 0, w as i64, h as i64]))]);
+            let alpha = apply(&[Modify(1, Paint(2, 160, Some([0, 0, w as i64, h as i64])))]);
             for (a, b) in alpha.chunks_exact(4).zip(painted.chunks_exact(4)) {
                 assert_eq!(&a[..3], &b[..3]);
                 assert_eq!(a[3], 160);
