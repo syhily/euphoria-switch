@@ -3,11 +3,6 @@
 A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
 [NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel) (commit `44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4`).
 
-The forked engine runs on Rust with wgpu 31 and a first-party deko3d backend for the Switch GPU; the
-public `wgpu::Instance::from_hal` interop registers it, so no vendored wgpu is needed. Shaders are
-precompiled to DKSH at build time, and the repository carries no vendored libc or uam sources —
-both are fetched from upstream and patched during the build.
-
 ## Features
 
 - Centered, aspect-preserving output in handheld and docked modes.
@@ -19,8 +14,7 @@ both are fetched from upstream and patched during the build.
 
 - Docker (the build container ships devkitPro and the pinned Rust nightly).
 - `prod.keys` dumped from your own console.
-- A legally obtained Japanese copy of *Euphoria HD* (the repository includes neither game data nor
-  keys).
+- A legally obtained Japanese copy of *Euphoria HD* (the repository includes neither game data nor keys).
 
 ## Build
 
@@ -34,7 +28,7 @@ The result is `dist/euphoria-switch.nsp`. `EUPHORIA_BUNDLE_GAME=0` builds a prog
 reads game data from the SD card (`sdmc:/switch/euphoria/game/`).
 
 Build mechanics — toolchain, the libc/uam bootstraps, the DKSH shader precompiler and packaging —
-are covered in [docs/BUILD.md](docs/BUILD.md).
+are covered in <docs/BUILD.md>.
 
 ## Install
 
@@ -57,18 +51,11 @@ copied to `sdmc:/switch/euphoria/game/`.
 
 ## Localization
 
-Editable JSONL sources live in `switch/assets/translate/`; the build packs them into the NSP.
-Terminology and style guidance are in `docs/translate/`.
+Editable JSONL sources live in <switch/assets/translate/>; the build packs them into the NSP.
+Terminology and style guidance are in <docs/translate/>.
 
-Translation data uses schema `yuris-translate-2`: character rows carry `match` / `name` source strings and `match_translation` / `name_translation`.
-Per-game name, marker and codec conventions (`codec`, `script_codec`, `name_api`, `mark_api`, `arg_mapping`, `marks`, `ruby`, `two_part_separator`) live in `metadata.json` under `meta.text_pipeline` alongside `meta.character_marks`.
-`yu-export --text-profile switch/assets/translate/euphoria-profile.json` emits profile-driven `characters`, `meta.character_marks`, and `meta.text_pipeline` (raw mode without a profile), and `yu-unpack` inspects or extracts merged game archives read-only.
-Run `python3 switch/tools/translate/validate_translate.py` for profile-driven checks (with `--mark` / `--source-mark` / `--ruby-*` / `--two-part-separator` overrides),
-or `python3 switch/tools/translate/qa.py` for the full review report.
-To compare working-tree translations with Git and apply human picks, run
-`python3 switch/tools/translate/git_review.py`. The page can apply picks, create a local checkpoint
-commit, regenerate the review, and reload itself; add `--pr <number-or-URL>` to commit and push back
-to a GitHub PR through an isolated worktree. See `switch/assets/translate/README.md` for options.
+Translation data uses schema `yuris-translate-2`.
+See [NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md) for options.
 
 ## License
 
