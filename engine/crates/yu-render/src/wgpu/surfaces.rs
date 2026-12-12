@@ -155,7 +155,7 @@ pub struct LayerSurfaces {
 
     content_trim: BTreeMap<(u64, u64, i64), Option<(i64, i64, i64, i64)>>,
 
-    owned_textures: rustc_hash::FxHashSet<u64>,
+    owned_textures: rustc_hash::FxHashMap<u64, std::rc::Weak<TexRef>>,
     frame: u64,
     next_revision: u64,
     pooled_bytes: usize,
@@ -177,7 +177,7 @@ impl LayerSurfaces {
             layers: BTreeMap::new(),
             pool: BTreeMap::new(),
             content_trim: BTreeMap::new(),
-            owned_textures: rustc_hash::FxHashSet::default(),
+            owned_textures: rustc_hash::FxHashMap::default(),
             frame: 0,
             next_revision: 1,
             pooled_bytes: 0,
@@ -189,6 +189,8 @@ impl LayerSurfaces {
 
     pub fn begin_frame(&mut self, frame: u64) {
         self.frame = frame;
+        // The last reader can be a snapshot or text cache, outside release().
+        self.owned_textures.retain(|_, tex| tex.strong_count() != 0);
         self.stats = SurfaceStats::default();
         self.stats.live_surfaces = self.live_textures();
     }
@@ -455,7 +457,6 @@ impl LayerSurfaces {
             if let Some(tex) = list.pop() {
                 self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
                 self.stats.reused += 1;
-                self.owned_textures.insert(tex.id);
                 return Ok(tex);
             }
         }
@@ -499,14 +500,15 @@ impl LayerSurfaces {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.stats.created += 1;
         let id = crate::wgpu::textures::allocate_texture_id();
-        self.owned_textures.insert(id);
-        Ok(Rc::new(TexRef {
+        let tex = Rc::new(TexRef {
             id,
             width,
             height,
             texture,
             view,
-        }))
+        });
+        self.owned_textures.insert(id, Rc::downgrade(&tex));
+        Ok(tex)
     }
 
     pub fn end_frame(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) {
@@ -523,14 +525,16 @@ impl LayerSurfaces {
     }
 
     pub fn release(&mut self, tex: Rc<TexRef>) {
-        if !self.owned_textures.contains(&tex.id) {
-            return;
-        }
-        if Rc::strong_count(&tex) > 1 {
+        if !self
+            .owned_textures
+            .get(&tex.id)
+            .is_some_and(|owner| owner.as_ptr() == Rc::as_ptr(&tex))
+            || Rc::strong_count(&tex) > 1
+        {
             return;
         }
         let bytes = tex.bytes();
-        if bytes > POOL_MAX_BYTES || bytes > POOL_MAX_TEXTURE_BYTES {
+        if bytes > POOL_MAX_TEXTURE_BYTES {
             return;
         }
         let entry = self.pool.entry((tex.width, tex.height)).or_default();
@@ -540,6 +544,12 @@ impl LayerSurfaces {
         entry.push(tex);
         self.pooled_bytes += bytes;
         self.stats.released += 1;
+        self.stats.pooled += 1;
+        if self.pooled_bytes > POOL_MAX_BYTES {
+            self.trim_pool();
+            self.stats.pooled = self.pool.values().map(Vec::len).sum();
+        }
+        self.stats.pooled_bytes = self.pooled_bytes;
     }
 
     fn trim_pool(&mut self) {
