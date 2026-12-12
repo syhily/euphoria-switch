@@ -25,7 +25,7 @@ pub struct RenderOutput {
     pub report: RenderReport,
 }
 
-pub(crate) type Snapshots = BTreeMap<CopyId, Surface>;
+pub(crate) type Snapshots = BTreeMap<CopyId, Arc<Surface>>;
 
 pub struct SoftRenderer {
     textures: TextureStore,
@@ -140,7 +140,11 @@ impl SoftRenderer {
     }
 
     pub fn snapshot_surface(&self, id: CopyId) -> Option<&Surface> {
-        self.snapshots.get(&id)
+        self.snapshots.get(&id).map(Arc::as_ref)
+    }
+
+    pub fn snapshot_surface_arc(&self, id: CopyId) -> Option<Arc<Surface>> {
+        self.snapshots.get(&id).cloned()
     }
 
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> RenderOutput {
@@ -854,7 +858,7 @@ fn apply_copy_op(
     };
     let mut surface = Surface::new(width, height, [0, 0, 0, 0]);
     blit(&source, &mut surface, x0, y0, x1, y1);
-    snapshots.insert(copy.id, surface);
+    snapshots.insert(copy.id, Arc::new(surface));
     Ok(())
 }
 
@@ -1082,7 +1086,7 @@ fn layer_surface(
         TextureRef::SolidBlack1x1 => Ok(Surface::from_texture(&solid_fill_texture(layer.map(|l| l.as_ref())))),
         TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
-            .cloned()
+            .map(|surface| (**surface).clone())
             .ok_or_else(|| "gfx.copy.source.snapshot_missing".to_string()),
         TextureRef::Offscreen(group) => compose_group(textures, snapshots, frame, group, st),
         TextureRef::None => Err("gfx.copy.source.texture_none".to_string()),

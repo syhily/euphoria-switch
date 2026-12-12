@@ -8,6 +8,52 @@ use yu_render::soft::{png, scale_region, SoftRenderer, Surface, Texture, Texture
 use yu_rt::event::CapturedImage;
 use yu_vfs::SharedMem;
 
+#[derive(Clone)]
+enum MirrorPixels {
+    Surface(Arc<Surface>),
+    Texture(Rc<Texture>),
+}
+
+impl MirrorPixels {
+    fn width(&self) -> u32 {
+        match self {
+            Self::Surface(surface) => surface.width,
+            Self::Texture(texture) => texture.width,
+        }
+    }
+
+    fn height(&self) -> u32 {
+        match self {
+            Self::Surface(surface) => surface.height,
+            Self::Texture(texture) => texture.height,
+        }
+    }
+
+    fn rgba(&self) -> &[u8] {
+        match self {
+            Self::Surface(surface) => &surface.rgba,
+            Self::Texture(texture) => &texture.rgba,
+        }
+    }
+
+    fn to_surface(&self) -> Surface {
+        Surface {
+            width: self.width(),
+            height: self.height(),
+            rgba: self.rgba().to_vec(),
+        }
+    }
+
+    #[cfg(test)]
+    fn ptr_eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Surface(a), Self::Surface(b)) => Arc::ptr_eq(a, b),
+            (Self::Texture(a), Self::Texture(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
 pub struct GfxCapture {
     soft: SoftRenderer,
 
@@ -17,7 +63,7 @@ pub struct GfxCapture {
 
     seen: BTreeSet<CopyId>,
 
-    pixels: BTreeMap<CopyId, Rc<Texture>>,
+    pixels: BTreeMap<CopyId, MirrorPixels>,
 
     wanted: BTreeSet<CopyId>,
 
@@ -100,7 +146,13 @@ impl GfxCapture {
 
     pub fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
         self.wanted.remove(&id);
-        self.pixels.insert(id, Rc::new(Texture { width, height, rgba }));
+        self.pixels
+            .insert(id, MirrorPixels::Texture(Rc::new(Texture { width, height, rgba })));
+    }
+
+    pub fn insert_mirror_surface(&mut self, id: CopyId, surface: Arc<Surface>) {
+        self.wanted.remove(&id);
+        self.pixels.insert(id, MirrorPixels::Surface(surface));
     }
 }
 
@@ -117,7 +169,7 @@ impl GfxCapture {
         self.last_screen = screen;
     }
 
-    fn screen_frame_for(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
+    fn screen_frame_for(&mut self, id: CopyId, state: &GfxState) -> Option<MirrorPixels> {
         let mut current = id;
         for _ in 0..8 {
             let copy = state
@@ -132,11 +184,7 @@ impl GfxCapture {
                     } else {
                         Arc::clone(self.last_screen.as_ref()?)
                     };
-                    return Some(Rc::new(Texture {
-                        width: screen.width,
-                        height: screen.height,
-                        rgba: screen.rgba.clone(),
-                    }));
+                    return Some(MirrorPixels::Surface(screen));
                 }
                 CopySource::Layer(_) => {
                     current = match copy.source_texture.as_ref()? {
@@ -150,25 +198,21 @@ impl GfxCapture {
         None
     }
 
-    fn snapshot_pixels(&mut self, id: CopyId) -> Option<Rc<Texture>> {
+    fn snapshot_pixels(&mut self, id: CopyId) -> Option<MirrorPixels> {
         if let Some(mirror) = self.pixels.get(&id) {
-            return Some(Rc::clone(mirror));
+            return Some(mirror.clone());
         }
         let surface = self.source.as_mut()?.read(id)?;
-        let mirror = Rc::new(Texture {
-            width: surface.width,
-            height: surface.height,
-            rgba: surface.rgba,
-        });
-        self.pixels.insert(id, Rc::clone(&mirror));
+        let mirror = MirrorPixels::Surface(Arc::new(surface));
+        self.pixels.insert(id, mirror.clone());
         Some(mirror)
     }
 
-    fn chain_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
+    fn chain_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<MirrorPixels> {
         const MAX_DEPTH: usize = 8;
         let mut chain: Vec<&yu_gfx::CopyOp> = Vec::new();
         let mut current = id;
-        let mut base: Option<Rc<Texture>> = None;
+        let mut base: Option<MirrorPixels> = None;
         for _ in 0..MAX_DEPTH {
             let copy = state
                 .copies()
@@ -195,15 +239,19 @@ impl GfxCapture {
                     current = *prev;
                 }
                 TextureRef::Asset(key) => {
-                    base = Some(self.soft.textures_mut().resolve_shared(key).ok()?);
+                    base = Some(MirrorPixels::Texture(
+                        self.soft.textures_mut().resolve_shared(key).ok()?,
+                    ));
                     break;
                 }
                 TextureRef::Movie { asset, frame } => {
-                    base = Some(self.soft.textures_mut().resolve_movie_shared(asset, *frame).ok()?);
+                    base = Some(MirrorPixels::Texture(
+                        self.soft.textures_mut().resolve_movie_shared(asset, *frame).ok()?,
+                    ));
                     break;
                 }
                 TextureRef::SolidBlack1x1 => {
-                    base = Some(Rc::new(Texture::solid_black_1x1()));
+                    base = Some(MirrorPixels::Texture(Rc::new(Texture::solid_black_1x1())));
                     break;
                 }
                 TextureRef::None | TextureRef::Offscreen(_) => return None,
@@ -211,27 +259,38 @@ impl GfxCapture {
         }
         let mut base = base?;
         for copy in chain.into_iter().rev() {
-            let (x0, y0, x1, y1) = copy.region.resolve(base.width, base.height);
+            let (base_width, base_height) = (base.width(), base.height());
+            let (x0, y0, x1, y1) = copy.region.resolve(base_width, base_height);
             let cx0 = x0.max(0);
             let cy0 = y0.max(0);
-            let cx1 = x1.min(i64::from(base.width) - 1);
-            let cy1 = y1.min(i64::from(base.height) - 1);
+            let cx1 = x1.min(i64::from(base_width) - 1);
+            let cy1 = y1.min(i64::from(base_height) - 1);
             let width = (cx1 - cx0 + 1).max(0) as u32;
             let height = (cy1 - cy0 + 1).max(0) as u32;
-            if width == 0 || height == 0 || width > base.width || height > base.height {
+            if width == 0 || height == 0 || width > base_width || height > base_height {
                 return None;
             }
-            base = Rc::new(crop_texture(&base, cx0 as u32, cy0 as u32, width, height));
+            if cx0 == 0 && cy0 == 0 && width == base_width && height == base_height {
+                continue;
+            }
+            base = MirrorPixels::Texture(Rc::new(crop_rgba(
+                base_width,
+                base.rgba(),
+                cx0 as u32,
+                cy0 as u32,
+                width,
+                height,
+            )));
         }
-        self.pixels.insert(id, Rc::clone(&base));
+        self.pixels.insert(id, base.clone());
         Some(base)
     }
 
-    fn replay_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<Rc<Texture>> {
+    fn replay_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<MirrorPixels> {
         let frame = state.frame();
         self.soft.set_last_screen(self.last_screen.clone());
         self.soft.render_frame(&frame);
-        let Some(surface) = self.soft.snapshot_surface(id) else {
+        let Some(surface) = self.soft.snapshot_surface_arc(id) else {
             log::warn!(
                 target: "yu-engine",
                 "[caption] soft replay did not materialize snapshot {}",
@@ -239,12 +298,8 @@ impl GfxCapture {
             );
             return None;
         };
-        let mirror = Rc::new(Texture {
-            width: surface.width,
-            height: surface.height,
-            rgba: surface.rgba.clone(),
-        });
-        self.pixels.insert(id, Rc::clone(&mirror));
+        let mirror = MirrorPixels::Surface(surface);
+        self.pixels.insert(id, mirror.clone());
         self.snapshot_replays += 1;
         Some(mirror)
     }
@@ -280,11 +335,7 @@ impl LayerCapture for GfxCapture {
                         copy_id.0
                     );
                 }
-                mirror.map(|mirror| Surface {
-                    width: mirror.width,
-                    height: mirror.height,
-                    rgba: mirror.rgba.clone(),
-                })
+                mirror.map(|mirror| mirror.to_surface())
             }
             TextureRef::Asset(key) => self.soft.textures_mut().resolve(key).ok().map(|texture| Surface {
                 width: texture.width,
@@ -416,20 +467,13 @@ impl LayerCapture for SharedCapture {
     }
 }
 
-fn crop_texture(src: &Texture, x: u32, y: u32, width: u32, height: u32) -> Texture {
-    if x == 0 && y == 0 && width == src.width && height == src.height {
-        return Texture {
-            width,
-            height,
-            rgba: src.rgba.clone(),
-        };
-    }
-    let stride = src.width as usize * 4;
+fn crop_rgba(src_width: u32, src_rgba: &[u8], x: u32, y: u32, width: u32, height: u32) -> Texture {
+    let stride = src_width as usize * 4;
     let row = width as usize * 4;
     let mut rgba = Vec::with_capacity(row * height as usize);
     for row_index in 0..height {
         let start = (y + row_index) as usize * stride + x as usize * 4;
-        rgba.extend_from_slice(&src.rgba[start..start + row]);
+        rgba.extend_from_slice(&src_rgba[start..start + row]);
     }
     Texture { width, height, rgba }
 }
@@ -618,6 +662,22 @@ mod tests {
     }
 
     #[test]
+    fn screen_copy_shares_last_surface_without_an_intermediate_copy() {
+        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
+        let screen = Arc::new(Surface::new(4, 4, [9, 8, 7, 255]));
+        capture.set_last_screen(Some(Arc::clone(&screen)));
+        let gfx = screen_copy_state();
+        let id = gfx.copies()[0].id;
+
+        let mirror = capture.screen_frame_for(id, &gfx).expect("screen surface");
+        let MirrorPixels::Surface(actual) = mirror else {
+            panic!("screen mirror must retain its Surface allocation");
+        };
+        assert!(Arc::ptr_eq(&screen, &actual));
+    }
+
+    #[test]
     fn snapshot_source_reads_on_demand_and_caches() {
         let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
         let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
@@ -628,12 +688,12 @@ mod tests {
         capture.set_eager(false);
 
         let first = capture.snapshot_pixels(CopyId(7)).expect("source read");
-        assert_eq!((first.width, first.height), (2, 2));
-        assert_eq!(first.rgba, Surface::new(2, 2, [1, 2, 3, 255]).rgba);
+        assert_eq!((first.width(), first.height()), (2, 2));
+        assert_eq!(first.rgba(), Surface::new(2, 2, [1, 2, 3, 255]).rgba);
         assert_eq!(*calls.borrow(), 1, "first read is on demand");
 
         let second = capture.snapshot_pixels(CopyId(7)).expect("cached");
-        assert_eq!(Rc::ptr_eq(&first, &second), true);
+        assert!(first.ptr_eq(&second));
         assert_eq!(*calls.borrow(), 1, "the second read must hit the cache");
 
         assert!(capture.snapshot_pixels(CopyId(8)).is_none());

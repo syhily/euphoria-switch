@@ -1924,13 +1924,8 @@ impl Engine {
                     }
                     Renderer::Soft(soft) => {
                         for id in fresh {
-                            if let Some(surface) = soft.snapshot_surface(id) {
-                                bridge.0.borrow_mut().insert_mirror(
-                                    id,
-                                    surface.width,
-                                    surface.height,
-                                    surface.rgba.clone(),
-                                );
+                            if let Some(surface) = soft.snapshot_surface_arc(id) {
+                                bridge.0.borrow_mut().insert_mirror_surface(id, surface);
                             }
                         }
                     }
