@@ -110,7 +110,7 @@
 
 每种操作单独跟踪，迁移和删除一并验收：
 
-- [x] 已知 1×1 RGBA 表面：COPY/COPY2 在命令期按裁剪结果绑定独立版本。删除 `CopyOp.frozen_pixel` 及其重放分支；`GfxState`、软件与 GPU 合成、渲染前存档捕获共享版本内容。`same_frame_copy_*`、`frozen_copy_chain_*` 检查零 COPY 日志、无 COPY 绘制操作、自拷贝、副本再复制、越界透明、SWAP2 转移所有权和 CGEND 回收。
+- [x] 已知纯色画布：无历史依赖的整面 RECTPAINT、RECTPAINT2、RECTPAINT3 在命令期更新颜色。COPY/COPY2 冻结画布尺寸、有效色块、显示尺寸与 RGBA，连续裁剪保留透明边界。软件合成和渲染前存档共用 `Surface::from_fill`；GPU 在文字等读取前批量提交新画布。`solid_canvas_*`、`same_frame_copy_*`、`frozen_copy_chain_*` 验证零历史操作、自拷贝、连续复制、SWAP2 和 CGEND；`glyph_copy_pixels` 分别验证图片、纯色和同帧冻结基面。
 - [ ] H1：迁移后的 CGACT 在命令期写入版本，进入旧日志和历史执行的次数均为 0；帧复用、隐藏、重试也须成立。
 - [ ] H2：COPY 冻结源版本；源改写、释放、同名重建后仍可独立读取。已冻结的 COPY 查询当前源层次数为 0。
 - [ ] H3：存档捕获只解析目标版本依赖；整帧软件重建次数为 0，缩略图通过 C3 后移除整帧回退。

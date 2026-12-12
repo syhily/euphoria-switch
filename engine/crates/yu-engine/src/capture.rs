@@ -195,8 +195,8 @@ impl GfxCapture {
         let mut current = id;
         let mut base: Option<MirrorPixels> = None;
         for _ in 0..MAX_DEPTH {
-            if let Some(pixel) = state.frozen_pixel(current) {
-                base = Some(MirrorPixels::Surface(Arc::new(Surface::new(1, 1, pixel))));
+            if let Some(fill) = state.frozen_fill(current) {
+                base = Some(MirrorPixels::Surface(Arc::new(Surface::from_fill(fill))));
                 break;
             }
             let copy = state
@@ -281,15 +281,10 @@ impl LayerCapture for GfxCapture {
             return Ok(None);
         }
 
-        if let Some(pixel) = state.solid_pixel(&parsed.path) {
-            return Ok(Some(CapturedImage {
-                width: 1,
-                height: 1,
-                rgba: pixel.to_vec(),
-            }));
-        }
         let size = intended_size(state, layer);
+        let fill = state.layer_fill(&parsed.path);
         let surface = match &texture {
+            _ if fill.is_some() => fill.map(Surface::from_fill),
             TextureRef::Snapshot(copy_id) => {
                 let mirror = self
                     .snapshot_pixels(*copy_id)
@@ -560,6 +555,8 @@ mod tests {
                         "COPY",
                         "COPY2",
                         "RECTPAINT3",
+                        "RECTPAINT",
+                        "RECTPAINT2",
                         "SET",
                         "X",
                         "Y",
@@ -604,6 +601,122 @@ mod tests {
             script: None,
             pc: None,
         }
+    }
+
+    fn painted_canvas() -> (GfxState, [CopyId; 3]) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let paint = |kind, color| {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"canvas".to_vec())),
+                    act(kind, Value::Int(1)),
+                    act("SET", Value::Int(color)),
+                ],
+            )
+        };
+        let copy = |source: &[u8], dest: &[u8], kind, x| {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(source.to_vec())),
+                    act("ID2", Value::Str(dest.to_vec())),
+                    act(kind, Value::Int(1)),
+                    act("X", Value::Int(x)),
+                ],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"canvas".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(&table, "CG", "SX", Value::Int(3)),
+                    arg(&table, "CG", "SY", Value::Int(2)),
+                ],
+            ),
+            paint("RECTPAINT", 0xaa1020),
+            paint("RECTPAINT2", 128),
+            copy(b"canvas", b"all", "COPY", 0),
+            copy(b"all", b"part", "COPY2", 1),
+            copy(b"part", b"last", "COPY2", 1),
+            paint("RECTPAINT3", 0xff0080ff),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        assert!(
+            gfx.images().is_empty() && gfx.copies().is_empty(),
+            "solid canvas replay"
+        );
+        let ids = [b"all".as_slice(), b"part", b"last"].map(|key| {
+            let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+            let TextureRef::Snapshot(id) = layer.texture else {
+                panic!("missing snapshot")
+            };
+            id
+        });
+        (gfx, ids)
+    }
+
+    fn canvas_expected() -> [Vec<u8>; 3] {
+        let px = [170, 16, 32, 128];
+        let zero = [0; 4];
+        [
+            px.repeat(6),
+            [px, px, zero, px, px, zero].concat(),
+            [px, zero, zero, px, zero, zero].concat(),
+        ]
+    }
+
+    #[test]
+    fn solid_canvas_capture_and_soft_pixels() {
+        let (gfx, ids) = painted_canvas();
+        let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
+        let source = capture.capture(&gfx, b"canvas").unwrap().unwrap();
+        assert_eq!(source.rgba, [0, 128, 255, 255].repeat(6));
+        let mut renderer = SoftRenderer::new(TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            vec![],
+        ));
+        renderer.render_frame(&gfx.frame());
+        for ((name, id), expected) in [b"all".as_slice(), b"part", b"last"]
+            .into_iter()
+            .zip(ids)
+            .zip(canvas_expected())
+        {
+            let image = capture.capture(&gfx, name).unwrap().unwrap();
+            assert_eq!((image.width, image.height), (3, 2));
+            assert_eq!(image.rgba, expected);
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+        }
+        assert_eq!(capture.snapshot_replays, 0);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn solid_canvas_gpu_pixels() {
+        let (gfx, ids) = painted_canvas();
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            vec![],
+        ))
+        .unwrap();
+        let frame = gfx.frame();
+        for _ in 0..2 {
+            renderer.render_frame_streaming(&frame).unwrap();
+            for (id, expected) in ids.into_iter().zip(canvas_expected()) {
+                assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+            }
+        }
+        assert_eq!(renderer.surface_stats().created, 0);
     }
 
     fn same_frame_copies(recreate: bool) -> (GfxState, [CopyId; 2]) {
@@ -722,11 +835,14 @@ mod tests {
         let second = gfx.frame();
         assert!(gfx.copies().is_empty());
         assert_eq!(second.frozen_pixels.len(), 2);
-        assert_eq!(gfx.frozen_pixel(red), None);
-        assert_eq!(gfx.frozen_pixel(blue), None);
-        assert_eq!(first.frozen_pixels[&red], [255, 0, 0, 255]);
-        assert_eq!(first.frozen_pixels[&blue], [0, 0, 255, 255]);
-        let pixel = |name| gfx.solid_pixel(&yu_gfx::path::normalize(name, None, false).path);
+        assert_eq!(gfx.frozen_fill(red), None);
+        assert_eq!(gfx.frozen_fill(blue), None);
+        assert_eq!(first.frozen_pixels[&red].rgba, [255, 0, 0, 255]);
+        assert_eq!(first.frozen_pixels[&blue].rgba, [0, 0, 255, 255]);
+        let pixel = |name| {
+            gfx.layer_fill(&yu_gfx::path::normalize(name, None, false).path)
+                .map(|fill| fill.rgba)
+        };
         assert_eq!(pixel(b"child"), Some([255, 0, 0, 255]));
         assert_eq!(pixel(b"blank"), Some([0; 4]));
         gfx.consume_events(&[
@@ -743,7 +859,8 @@ mod tests {
             VmEvent::FrameEnd { frame: 3 },
         ]);
         assert_eq!(
-            gfx.solid_pixel(&yu_gfx::path::normalize(b"blank", None, false).path),
+            gfx.layer_fill(&yu_gfx::path::normalize(b"blank", None, false).path)
+                .map(|fill| fill.rgba),
             Some([255, 0, 0, 255])
         );
         gfx.consume_events(&[
@@ -906,7 +1023,7 @@ mod tests {
         store
     }
 
-    fn check_glyph_copy(mut render: impl FnMut(&CompositorFrame, CopyId) -> (Arc<Surface>, Surface)) {
+    fn check_glyph_copy(base: &str, mut render: impl FnMut(&CompositorFrame, CopyId) -> (Arc<Surface>, Surface)) {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
         for key in [b"patch", b"other", b"glyph"] {
@@ -952,8 +1069,50 @@ mod tests {
         gfx.consume_events(&[
             VmEvent::FrameStart { frame: 1 },
             create(1, b"font", b"glyph", 0),
-            create(1, b"src", b"patch", 1),
             create(1, b"saved", b"other", 0),
+        ]);
+        if base == "asset" {
+            gfx.consume_events(&[create(1, b"src", b"patch", 1)]);
+        } else {
+            let id = if base == "snapshot" { b"bg".as_slice() } else { b"src" };
+            gfx.consume_events(&[
+                call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                        arg(&table, "CG", "SX", Value::Int(3)),
+                        arg(&table, "CG", "SY", Value::Int(2)),
+                        arg(&table, "CG", "E", Value::Int(i64::from(base == "fill"))),
+                    ],
+                ),
+                call(
+                    1,
+                    "CGACT",
+                    vec![
+                        act("ID", Value::Str(id.to_vec())),
+                        act("RECTPAINT3", Value::Int(1)),
+                        act("SET", Value::Int(0xff0c2436)),
+                    ],
+                ),
+            ]);
+            if base == "snapshot" {
+                gfx.consume_events(&[
+                    create(1, b"src", b"other", 1),
+                    call(
+                        1,
+                        "CGACT",
+                        vec![
+                            act("ID", Value::Str(id.to_vec())),
+                            act("ID2", Value::Str(b"src".to_vec())),
+                            act("COPY2", Value::Int(1)),
+                        ],
+                    ),
+                ]);
+            }
+        }
+        gfx.consume_events(&[
             call(
                 1,
                 "CGACT",
@@ -997,32 +1156,36 @@ mod tests {
                 gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
             }
             let (screen, saved) = render(&gfx.frame(), id);
-            assert_eq!(screen.rgba, expected.concat(), "text base frame {frame}");
-            assert_eq!(saved.rgba, original.concat(), "frozen text frame {frame}");
+            assert_eq!(screen.rgba, expected.concat(), "text base {base} frame {frame}");
+            assert_eq!(saved.rgba, original.concat(), "frozen text {base} frame {frame}");
         }
     }
 
     #[test]
     fn soft_glyph_copy_pixels() {
-        let mut renderer = SoftRenderer::new(glyph_store());
-        check_glyph_copy(|frame, id| {
-            (
-                renderer.render_frame(frame).surface,
-                renderer.snapshot_surface(id).unwrap().clone(),
-            )
-        });
+        for base in ["asset", "fill", "snapshot"] {
+            let mut renderer = SoftRenderer::new(glyph_store());
+            check_glyph_copy(base, |frame, id| {
+                (
+                    renderer.render_frame(frame).surface,
+                    renderer.snapshot_surface(id).unwrap().clone(),
+                )
+            });
+        }
     }
 
     #[test]
     #[ignore = "requires a GPU adapter"]
     fn gpu_glyph_copy_pixels() {
-        let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
-        check_glyph_copy(|frame, id| {
-            (
-                renderer.render_frame(frame).unwrap().surface,
-                renderer.read_snapshot(id).unwrap(),
-            )
-        });
+        for base in ["asset", "fill", "snapshot"] {
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+            check_glyph_copy(base, |frame, id| {
+                (
+                    renderer.render_frame(frame).unwrap().surface,
+                    renderer.read_snapshot(id).unwrap(),
+                )
+            });
+        }
     }
 
     fn masked_transition_store() -> TextureStore {

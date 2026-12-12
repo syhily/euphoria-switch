@@ -238,6 +238,79 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
     dead
 }
 
+pub(crate) fn prepare_fills(
+    ctx: &GpuContext,
+    frame: &CompositorFrame,
+    gpu: &mut TextureCache,
+    pipelines: &mut PipelineCache,
+    targets: &mut TargetSet,
+    surfaces: &mut LayerSurfaces,
+    prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
+) -> Result<FramePlan, Diag> {
+    surfaces.begin_frame(frame.frame);
+    let materialized = targets.materialized_ids();
+    let mut live = live_snapshots(frame, &materialized);
+    live.extend(frame.frozen_pixels.keys().copied());
+    targets.prune_snapshots(&live, pipelines);
+    let mut vertices: Vec<Vertex> = Vec::new();
+    let mut passes = Vec::new();
+    for (&id, &fill) in &frame.frozen_pixels {
+        if targets.has_snapshot(id) {
+            continue;
+        }
+        let (width, height) = (fill.canvas.width, fill.canvas.height);
+        if (width, height) == (1, 1) {
+            let tex = gpu.ensure_solid_color(ctx, fill.rgba)?;
+            targets.set_snapshot(id, gpu.shared(tex).expect("solid color texture"));
+            continue;
+        }
+        let out = surfaces
+            .acquire(ctx, width, height, "frozen fill")
+            .map_err(|detail| Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(detail))?;
+        let mut pass = PlannedPass {
+            target: Some(PlannedTarget::Commands),
+            ..PlannedPass::default()
+        };
+        let color = fill.rgba.map(|v| f32::from(v) / 255.0);
+        if fill.covered == fill.canvas {
+            pass.clear_colors.push((out.id, color));
+        } else {
+            pass.clear_targets.push(out.id);
+            pipelines.ensure_paint_pipeline(ctx, false)?;
+            pipelines.ensure_paint_bind_group(ctx, false, color)?;
+            let first_vertex = vertices.len() as u32;
+            push_quad(
+                &mut vertices,
+                width,
+                height,
+                0.0,
+                0.0,
+                fill.covered.width,
+                fill.covered.height,
+                1.0,
+            );
+            pass.paints.push(PaintCmd {
+                target_id: out.id,
+                alpha_only: false,
+                color: color.map(f32::to_bits),
+                first_vertex,
+            });
+        }
+        passes.push(pass);
+        surfaces.stats_mut().surface_passes += 1;
+        prepared.push((id, out));
+    }
+    let mut plan = FramePlan {
+        passes,
+        vertices,
+        ..Default::default()
+    };
+    for (_, tex) in prepared {
+        plan.views.insert(tex.id, tex.view.clone());
+    }
+    Ok(plan)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn plan(
     ctx: &GpuContext,
@@ -259,18 +332,8 @@ pub(crate) fn plan(
     tuning: crate::core::RenderTuning,
 ) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
     let started = std::time::Instant::now();
-    surfaces.begin_frame(frame.frame);
-    let materialized = targets.materialized_ids();
-    let mut live = live_snapshots(frame, &materialized);
-    live.extend(frame.frozen_pixels.keys().copied());
-    targets.prune_snapshots(&live, pipelines);
-    for (&id, &rgba) in &frame.frozen_pixels {
-        if !targets.has_snapshot(id) {
-            let tex = gpu.ensure_solid_color(ctx, rgba)?;
-            targets.set_snapshot(id, gpu.shared(tex).expect("solid color texture"));
-        }
-    }
-
+    let mut vertices: Vec<Vertex> = Vec::new();
+    let mut passes = Vec::new();
     let plan_layers: &[Arc<Layer>] = frame.active_layers.as_deref().unwrap_or(frame.layers.as_slice());
 
     let live_ids: rustc_hash::FxHashSet<&LayerId> = frame.layers.iter().map(|layer| &layer.id).collect();
@@ -301,8 +364,6 @@ pub(crate) fn plan(
     let trace_geometry = tuning.render_trace_geometry;
 
     let mut acc = Accum::new(frame);
-    let mut vertices: Vec<Vertex> = Vec::new();
-    let mut passes: Vec<PlannedPass> = Vec::new();
     let mut aux: Vec<wgpu::BindGroup> = Vec::new();
     let mut views: BTreeMap<u64, wgpu::TextureView> = BTreeMap::new();
     let mut textures_map: BTreeMap<u64, wgpu::Texture> = BTreeMap::new();
@@ -3022,7 +3083,17 @@ fn content_cpu(
                 info.asset_bytes = texture.rgba.len() as u64;
                 texture
             }
-            Some(TextureRef::SolidBlack1x1) => Texture::solid_black_1x1(),
+            Some(TextureRef::SolidBlack1x1) => {
+                let rgba = layer.and_then(|layer| layer.fill).unwrap_or(SOLID_BLACK_PX);
+                return Ok((
+                    Texture {
+                        width: content.width,
+                        height: content.height,
+                        rgba: rgba.repeat(content.width as usize * content.height as usize),
+                    },
+                    info,
+                ));
+            }
             _ => {
                 let t = std::time::Instant::now();
                 let texture = read_back(ctx, content)?;

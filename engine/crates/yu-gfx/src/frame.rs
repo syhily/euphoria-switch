@@ -218,6 +218,45 @@ impl WindowState {
     }
 }
 
+/// A top-left colour rectangle with transparent padding. Layer COPY keeps the
+/// physical canvas, even when the display rectangle is smaller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrozenFill {
+    pub canvas: SizeU32,
+    pub covered: SizeU32,
+    pub display: SizeU32,
+    pub rgba: [u8; 4],
+}
+
+impl FrozenFill {
+    pub(crate) fn new(canvas: SizeU32, rgba: [u8; 4]) -> Option<Self> {
+        let pixels = u64::from(canvas.width) * u64::from(canvas.height);
+        (1..=128 * 1024 * 1024 / 4).contains(&pixels).then_some(Self {
+            canvas,
+            covered: canvas,
+            display: canvas,
+            rgba,
+        })
+    }
+
+    pub(crate) fn crop(mut self, region: crate::CopyRegion, display: SizeU32) -> Self {
+        self.display = display;
+        let (x, y, x2, y2) = region.resolve(self.canvas.width, self.canvas.height);
+        let extent = |start: i64, end: i64, limit: u32| {
+            let left = start.clamp(0, i64::from(limit));
+            let right = end.saturating_add(1).clamp(0, i64::from(limit));
+            (right - left).max(0) as u32
+        };
+        self.covered.width = extent(x, x2, self.covered.width);
+        self.covered.height = extent(y, y2, self.covered.height);
+        if self.covered.width == 0 || self.covered.height == 0 {
+            self.covered = self.canvas;
+            self.rgba = [0; 4];
+        }
+        self
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompositorFrame {
     pub frame: u64,
@@ -250,7 +289,7 @@ pub struct CompositorFrame {
 
     pub diagnostics: Vec<FrameDiag>,
 
-    pub frozen_pixels: BTreeMap<crate::layer::CopyId, [u8; 4]>,
+    pub frozen_pixels: BTreeMap<crate::layer::CopyId, FrozenFill>,
     pub screen_snapshots: BTreeMap<crate::layer::CopyId, std::sync::Arc<ScreenSnapshot>>,
 }
 

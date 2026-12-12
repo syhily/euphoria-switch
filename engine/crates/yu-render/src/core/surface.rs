@@ -17,6 +17,23 @@ impl Surface {
         }
     }
 
+    pub fn from_fill(fill: yu_gfx::FrozenFill) -> Self {
+        let (width, height) = (fill.canvas.width, fill.canvas.height);
+        if fill.canvas == fill.covered {
+            return Self::new(width, height, fill.rgba);
+        }
+        let mut out = Self::new(width, height, [0; 4]);
+        let row = fill.rgba.repeat(fill.covered.width as usize);
+        for dst in out
+            .rgba
+            .chunks_exact_mut(width as usize * 4)
+            .take(fill.covered.height as usize)
+        {
+            dst[..row.len()].copy_from_slice(&row);
+        }
+        out
+    }
+
     pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
         if x >= self.width || y >= self.height {
             return None;

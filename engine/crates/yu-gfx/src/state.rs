@@ -297,7 +297,7 @@ pub struct GfxState {
     text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
 
     glyph_chains: BTreeMap<LayerId, GlyphChain>,
-    frozen_pixels: BTreeMap<CopyId, (LayerId, [u8; 4])>,
+    frozen_pixels: BTreeMap<CopyId, (LayerId, crate::FrozenFill)>,
     copy_log: Vec<CopyOp>,
     image_log: Vec<ImageOp>,
 
@@ -653,8 +653,8 @@ impl GfxState {
         let mut regions: Vec<CopyRegion> = Vec::new();
         for _ in 0..64 {
             let mut base = None;
-            if self.frozen_pixels.contains_key(&current) {
-                base = Some(SizeU32 { width: 1, height: 1 });
+            if let Some(fill) = self.frozen_fill(current) {
+                base = Some(fill.display);
             } else if let Some(size) = self.snapshot_sizes.get(&current) {
                 base = Some(*size);
             } else if let Some(file) = self.snapshot_files.get(&current) {
@@ -778,8 +778,8 @@ impl GfxState {
         self.nodes.get(id).map(|n| n.layer.as_ref())
     }
 
-    pub fn frozen_pixel(&self, id: CopyId) -> Option<[u8; 4]> {
-        self.frozen_pixels.get(&id).map(|(_, pixel)| *pixel)
+    pub fn frozen_fill(&self, id: CopyId) -> Option<crate::FrozenFill> {
+        self.frozen_pixels.get(&id).map(|(_, fill)| *fill)
     }
 
     fn retire_frozen_pixels(&mut self) {
@@ -822,10 +822,9 @@ impl GfxState {
         });
     }
 
-    pub fn solid_pixel(&self, id: &LayerId) -> Option<[u8; 4]> {
+    pub fn layer_fill(&self, id: &LayerId) -> Option<crate::FrozenFill> {
         let layer = self.layer(id)?;
-        if layer.image_size().is_some_and(|s| (s.width, s.height) != (1, 1))
-            || self.image_target_counts.contains_key(id)
+        if self.image_target_counts.contains_key(id)
             || self.baked_images.borrow().contains_key(id)
             || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
             || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
@@ -833,8 +832,11 @@ impl GfxState {
             return None;
         }
         match layer.texture {
-            TextureRef::SolidBlack1x1 => layer.fill,
-            TextureRef::Snapshot(id) => self.frozen_pixel(id),
+            TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
+                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
+                layer.fill?,
+            ),
+            TextureRef::Snapshot(id) => self.frozen_fill(id),
             _ => None,
         }
     }
@@ -4285,7 +4287,7 @@ impl GfxState {
     }
 
     fn copy_target_is_clear(&self, dest: &LayerId) -> bool {
-        if self.solid_pixel(dest) == Some([0; 4]) {
+        if self.layer_fill(dest).is_some_and(|fill| fill.rgba == [0; 4]) {
             return true;
         }
         let Some(node) = self.nodes.get(dest) else {
@@ -4601,14 +4603,10 @@ impl GfxState {
             None
         };
         if !texture_copy && !source_is_group && !source_missing {
-            if let Some(pixel) = self.solid_pixel(source) {
-                let (x, y, x2, y2) = region.resolve(1, 1);
-                let rgba = if x <= 0 && y <= 0 && x2 >= 0 && y2 >= 0 {
-                    pixel
-                } else {
-                    [0; 4]
-                };
-                self.frozen_pixels.insert(copy_id, (dest.clone(), rgba));
+            if let Some(fill) = self.layer_fill(source) {
+                let display = snapshot_region_display(fill.display, region).map_or(fill.display, |(size, _)| size);
+                self.frozen_pixels
+                    .insert(copy_id, (dest.clone(), fill.crop(region, display)));
                 self.bind_copy(kind, source, dest, copy_id, status);
                 if self.copy_dest_counts.contains_key(dest) {
                     self.prune_copy_log(|op| &op.dest == dest);
@@ -5864,8 +5862,8 @@ impl GfxState {
                     ) {
                         let layer = Arc::make_mut(&mut node.layer);
                         layer.fill = Some(px);
-                        if image_action == ImageAction::RectPaint3
-                            && layer.image_size().is_none_or(|s| (s.width, s.height) == (1, 1))
+                        if crate::FrozenFill::new(layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }), px)
+                            .is_some()
                             && !self.image_target_counts.contains_key(source)
                             && !self.image_source_counts.contains_key(source)
                             && !self.baked_images.borrow().contains_key(source)

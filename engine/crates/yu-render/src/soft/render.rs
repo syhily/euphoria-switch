@@ -150,10 +150,10 @@ impl SoftRenderer {
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> RenderOutput {
         self.textures.begin_frame_for(frame);
         prune_snapshots(&mut self.snapshots, frame);
-        for (&id, &rgba) in &frame.frozen_pixels {
+        for (&id, &fill) in &frame.frozen_pixels {
             self.snapshots
                 .entry(id)
-                .or_insert_with(|| Arc::new(Surface::new(1, 1, rgba)));
+                .or_insert_with(|| Arc::new(Surface::from_fill(fill)));
         }
         let mut st = RenderState::new(frame, &mut self.text, &mut self.diffusion_seed);
         let mut screen: Option<Surface> = None;

@@ -716,6 +716,29 @@ impl WgpuRenderer {
         let asset_before = self.gpu_textures.asset_upload_bytes;
         let asset_us_before = self.gpu_textures.asset_upload_us;
 
+        let mut prepared = Vec::new();
+        let fills = plan::prepare_fills(
+            &self.ctx,
+            frame,
+            &mut self.gpu_textures,
+            &mut self.pipelines,
+            &mut self.targets,
+            &mut self.surfaces,
+            &mut prepared,
+        )?;
+        if !prepared.is_empty() {
+            if !fills.vertices.is_empty() {
+                self.upload_vertices(bytemuck::cast_slice(&fills.vertices))?;
+            }
+            let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu frozen fills"),
+            });
+            self.encode_passes(&fills, &mut encoder)?;
+            self.ctx.queue.submit(Some(encoder.finish()));
+            for (id, tex) in prepared {
+                self.targets.set_snapshot(id, tex);
+            }
+        }
         let (plan, report, mut phases) = plan::plan(
             &self.ctx,
             frame,
