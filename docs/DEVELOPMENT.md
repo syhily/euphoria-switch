@@ -26,8 +26,10 @@ YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p y
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
 commits with unformatted Rust.
 
-For the translation review generator and its disk-write API, run
-`python3 -m unittest switch/tools/translate/test_git_review.py -v` from the repository root.
+From the repository root, launch the translation review tool with
+`python3 switch/tools/translate/git_review.py`. Its Python modules, web assets, and tests
+live in `switch/tools/translate/git_review/`. Run the suite with
+`python3 -m unittest discover -s switch/tools/translate/git_review/tests -v`.
 
 ## Layout
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+"""文档索引、译文约束和提交检查。"""
 
 from collections import defaultdict
 import hashlib
@@ -6,7 +6,12 @@ import json
 from pathlib import Path
 import re
 
-import merge_lib as translation_qa
+from .decisions import selected_rows
+
+if __package__ == "git_review":
+    import merge_lib as translation_qa
+else:
+    from .. import merge_lib as translation_qa
 
 DOC_NAMES = (
     "style-guide.md",
@@ -14,10 +19,11 @@ DOC_NAMES = (
     "decisions.md",
     "examples.md",
     "scenes.md",
+    "h-scene-review.md",
     "rubric.md",
     "translation-style.md",
 )
-CHARACTERS = ("惠辅", "合欢", "叶", "都子", "凛音", "梨香", "菜月", "合成声", "使者")
+CHARACTERS = ("惠辅", "合欢", "叶", "都子", "凛音", "梨香", "菜月", "合成声", "石川", "使者")
 REVIEW_MODES = (
     {"id": "compare", "label": "对照校", "description": "日文 → 中文，核准确性、术语、主客、数字和既有决策。"},
     {"id": "cold", "label": "冷读", "description": "隐藏日文，只读中文，标记卡顿、翻译腔和指代问题。"},
@@ -84,12 +90,19 @@ def status_for(before, after):
     return "reference"
 
 
+def _numbers(text):
+    for start, end in re.findall(r"(\d+)(?:[–~-](\d+))?", text):
+        first, last = int(start), int(end or start)
+        if 0 <= last - first <= 1000:
+            yield from range(first, last + 1)
+
+
 class ConstraintIndex:
     def __init__(self, repo_root):
         self.repo_root = Path(repo_root)
         self.docs = {}
         self.sections = []
-        self.section_levels = {}
+        self.term_pattern = None
         self.key_refs = defaultdict(list)
         self.scene_refs = defaultdict(list)
         self.glossary_terms = []
@@ -130,19 +143,53 @@ class ConstraintIndex:
                     "level": level,
                 }
                 self.sections.append(section)
-                self.section_levels[section_id] = level
                 self.docs[section_id] = {k: v for k, v in section.items() if k not in ("content", "level")}
-                for key in set(re.findall(r"(?:word:)?s\d+:pc\d+", content)):
-                    normalized = key if key.startswith("word:") else f"word:{key}"
-                    self.key_refs[normalized].append(section_id)
-                for sid in set(re.findall(r"(?<![\d:])s(\d+)(?::|\b)", content)):
-                    self.scene_refs[f"s{sid}"].append(section_id)
+                stop = headings[position + 1][0] if position + 1 < len(headings) else len(lines)
+                self._index_references(name, title, lines, start, stop)
             if name == "glossary.md":
                 self._parse_glossary(lines)
             elif name == "style-guide.md":
                 self._parse_voices()
             elif name == "examples.md":
                 self._parse_examples()
+
+    def _citation(self, name, title, number, excerpt):
+        identifier = f"{name}:L{number}"
+        self.docs[identifier] = {
+            "title": title, "path": f"docs/translate/{name}", "line": number,
+            "excerpt": excerpt.strip(), "id": identifier,
+        }
+        return identifier
+
+    def _index_references(self, name, title, lines, start, stop):
+        for pos in range(start, stop):
+            line = lines[pos].strip()
+            if not line:
+                continue
+            keys, scenes = set(), set()
+            if name == "scenes.md" and line.startswith("|"):
+                cells = line.strip("|").split("|")
+                column = 1 if "剧情阶段" in title else 0
+                if len(cells) > column:
+                    scenes.update(_numbers(cells[column]))
+            for match in re.finditer(r"(?<![a-zA-Z0-9])s(\d+)(?:[–~-]s?(\d+))?(?::pc(\d+(?:[–~-]\d+)?(?:、(?:pc)?\d+(?:[–~-]\d+)?)*))?", line):
+                sid, end, pcs = match.groups()
+                if pcs and not end:
+                    keys.update(f"word:s{sid}:pc{pc}" for pc in _numbers(pcs))
+                elif name != "glossary.md":
+                    scenes.update(_numbers(f"{sid}–{end}" if end else sid))
+            if not keys and not scenes:
+                continue
+            if name == "examples.md" and line.startswith("- `"):
+                end = pos + 1
+                while end < stop and lines[end].startswith("  "):
+                    end += 1
+                line = "\n".join(lines[pos:end])
+            doc = self._citation(name, title, pos + 1, line)
+            for key in keys:
+                self.key_refs[key].append(doc)
+            for sid in scenes:
+                self.scene_refs[f"s{sid}"].append(doc)
 
     @staticmethod
     def _excerpt(content, limit=720):
@@ -165,26 +212,25 @@ class ConstraintIndex:
             cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
             if len(cells) < 2 or cells[0] in ("日文", "原文", "书面／学术词") or set(cells[0]) <= {"-", ":", " "}:
                 continue
-            section = next((s for s in self.sections if s["path"].endswith("glossary.md") and s["title"] == current), None)
-            if not section:
+            is_h = current == "H 场景口语化用词"
+            if not is_h and current not in ("角色与学校", "称呼", "游戏机制与播报", "剧情、地点与道具"):
                 continue
-            if current == "H 场景口语化用词":
-                for term in cells[0].split("／"):
-                    if len(term) >= 2 and "（" not in term:
-                        self.h_terms.append({"term": term, "expected": cells[1], "doc": section["id"]})
-                continue
-            if current not in ("角色与学校", "称呼", "游戏机制与播报", "剧情、地点与道具"):
-                continue
+            doc = self._citation("glossary.md", current, line_number, line)
             sources = [cells[0]] if cells[0].startswith("≪") else cells[0].split("／")
-            for source in sources:
-                source = source.strip()
-                if 1 < len(source) <= 40 and "＋" not in source and "（" not in source:
-                    self.glossary_terms.append({
-                        "source": source,
-                        "expected": cells[1],
-                        "doc": section["id"],
-                        "section": current,
-                    })
+            targets = re.split(r"[。，；]", cells[1], maxsplit=1)[0].split("／")
+            for i, raw in enumerate(sources):
+                source = raw.strip().strip("`")
+                if not 1 < len(source) <= 40 or "＋" in source or "（" in source or "的" in source:
+                    continue
+                expected = targets[i] if len(targets) == len(sources) else "／".join(targets)
+                if is_h:
+                    self.h_terms.append({"term": source, "expected": expected, "doc": doc})
+                else:
+                    self.glossary_terms.append({"source": source, "expected": expected, "doc": doc})
+        self.terms_by_source = {t["source"]: t for t in self.glossary_terms}
+        if self.terms_by_source:
+            sources = sorted(self.terms_by_source, key=len, reverse=True)
+            self.term_pattern = re.compile("|".join(map(re.escape, sources)))
 
     def _parse_voices(self):
         section = self.section("主要角色")
@@ -242,7 +288,7 @@ def _qa_cards(scene_id, before_rows, after_rows, japanese, index):
     for severity, key, rule, detail in after_issues:
         after_map[(key, rule)].append((severity, detail))
     cards = defaultdict(list)
-    for key, rule in set(before_map) | set(after_map):
+    for key, rule in sorted(set(before_map) | set(after_map)):
         before = before_map.get((key, rule), [])
         after = after_map.get((key, rule), [])
         title, doc = _doc_for_rule(index, rule)
@@ -260,12 +306,11 @@ def _qa_cards(scene_id, before_rows, after_rows, japanese, index):
     return cards, before_dups, after_dups
 
 
-def _term_cards(entry, japanese, before, after, index):
+def _term_cards(entry, japanese, before, after, index, is_h=False):
     cards = []
-    if japanese:
-        matches = [term for term in index.glossary_terms if term["source"] in japanese]
-        matches.sort(key=lambda term: len(term["source"]), reverse=True)
-        for term in matches[:3]:
+    if japanese and index.term_pattern:
+        for source in dict.fromkeys(index.term_pattern.findall(japanese)):
+            term = index.terms_by_source[source]
             expected = term["expected"]
             simple = bool(re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9“”‘’· -]{1,16}", expected))
             before_has = simple and expected in (before or "")
@@ -282,6 +327,8 @@ def _term_cards(entry, japanese, before, after, index):
                 "expected": expected,
                 "doc": term["doc"],
             })
+    if not is_h:
+        return cards
     for term in index.h_terms:
         before_has = term["term"] in (before or "")
         after_has = term["term"] in (after or "")
@@ -290,8 +337,11 @@ def _term_cards(entry, japanese, before, after, index):
                 "id": f"term:{entry['key']}:{term['term']}",
                 "kind": "term",
                 "title": f"H 用词：{term['term']}",
-                "severity": "high",
-                "status": status_for(before_has, after_has),
+                "severity": "reference",
+                "source": term["term"],
+                "status": "review",
+                "before": term["term"] if before_has else None,
+                "after": term["term"] if after_has else None,
                 "expected": term["expected"],
                 "doc": term["doc"],
             })
@@ -309,7 +359,7 @@ def _voice_guides(scene, index):
     speakers = scene.get("speakers", "")
     guides = []
     for character in CHARACTERS:
-        if character not in speakers:
+        if character not in re.split(r"[、／,， ]", speakers):
             continue
         voice = index.voice_summaries.get(character)
         guides.append({
@@ -352,16 +402,11 @@ def enrich_scene(scene, before_rows, after_rows, jp_rows, index):
         if entry["changed"]:
             before = before_by_key.get(key, {}).get("translation")
             after = after_by_key.get(key, {}).get("translation")
-            cards.extend(_term_cards(entry, entry["japanese"], before, after, index))
-            references = index.key_refs.get(key, [])
-            by_document = defaultdict(list)
-            for doc_id in references:
-                by_document[index.docs[doc_id]["path"]].append(doc_id)
-            references = []
-            for document_refs in by_document.values():
-                deepest = max(index.section_levels[doc_id] for doc_id in document_refs)
-                references.extend(doc_id for doc_id in document_refs if index.section_levels[doc_id] == deepest)
-            for doc_id in references[:4]:
+            cards.extend(_term_cards(entry, entry["japanese"], before, after, index, scene.get("hLines")))
+            linked = {card["doc"] for card in cards}
+            for doc_id in index.key_refs.get(key, []):
+                if doc_id in linked:
+                    continue
                 doc = index.docs.get(doc_id)
                 if not doc:
                     continue
@@ -379,13 +424,7 @@ def enrich_scene(scene, before_rows, after_rows, jp_rows, index):
             summary[card["status"]] += 1
     scene["constraintSummary"] = summary
     scene["voiceGuides"] = _voice_guides(scene, index)
-    scene["decisionGuides"] = list(dict.fromkeys(index.scene_refs.get(scene["id"], [])))[:10]
-    if scene.get("hLines"):
-        for title in ("拟声与成人场景", "角色口吻与转折（含 H 场景）"):
-            section = index.section(title)
-            if section:
-                scene["decisionGuides"].append(section["id"])
-    scene["decisionGuides"] = list(dict.fromkeys(scene["decisionGuides"]))
+    scene["decisionGuides"] = list(dict.fromkeys(index.scene_refs.get(scene["id"], [])))
     scene["blocks"] = _blocks(scene["entries"])
     return scene
 
@@ -396,16 +435,36 @@ def jp_path_for_scene(repo_root, scene):
     return Path(repo_root) / path.parent / f"{name}.jp.jsonl"
 
 
-def commit_constraint_issues(manifest, dispositions):
-    import merge_lib as qa
+def check_draft(manifest, payload, index):
+    sid, key, text = payload["scene"], payload["key"], payload["text"]
+    scene = next((s for s in manifest["scenes"] if s["id"] == sid), None)
+    if not scene or key not in scene["order"] or not isinstance(text, str):
+        raise ValueError("审校条目无效")
+    change = next(item for item in scene["changes"] if item["key"] == key)
+    before = change["before"]
+    cards, _, _ = _qa_cards(sid, [before] if before else [], [{"key": key, "translation": text}], scene["jp"], index)
+    result = cards.get(key, []) + _term_cards(change, scene["jp"].get(key), (before or {}).get("translation"), text, index, scene.get("hLines"))
+    if not text.strip():
+        result.append({"kind": "qa", "status": "introduced", "title": "译文不能为空", "id": issue_id(sid, key, "empty"),
+                       "rule": "empty", "severity": "hard", "after": "空译文"})
+    return {"cards": result}
 
+
+def commit_constraint_issues(manifest, dispositions, choices=None):
     issues = []
     for scene in manifest["scenes"]:
-        rows = load_jsonl(Path(manifest["repoRoot"]) / scene["path"])
+        if choices is not None:
+            selected = choices.get(scene["id"], {})
+            if not selected:
+                continue
+            rows = [row for _, row in selected_rows(scene, selected) if row is not None]
+        else:
+            rows = load_jsonl(Path(manifest["repoRoot"]) / scene["path"])
         jp_rows = load_jsonl(jp_path_for_scene(manifest["repoRoot"], scene))
         japanese = {row["key"]: row.get("japanese", "") for row in jp_rows}
-        current, _ = qa.check_entries(rows, japanese)
-        for severity, key, rule, detail in current:
+        current, _ = translation_qa.check_entries(rows, japanese)
+        current.extend(("hard", row["key"], "empty", "空译文") for row in rows if not row.get("translation", "").strip())
+        for severity, key, rule, detail in dict.fromkeys(current):
             identifier = issue_id(scene["id"], key, rule)
             disposition = dispositions.get(identifier)
             if isinstance(disposition, dict):

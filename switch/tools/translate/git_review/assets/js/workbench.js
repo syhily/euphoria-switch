@@ -1,0 +1,313 @@
+const defaults = { size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, columns: 34, lines: 4, gameFont: 'MiSans' };
+let prefs = Object.assign({}, defaults);
+let syncTimer, syncChain = Promise.resolve(), syncReady = false;
+let historyIndex = -1;
+const locations = [];
+let selectedKey = '', inspectTab = '', pinned = false;
+const qaCache = new Map();
+const originalCards = new Map();
+
+function post(route, payload) {
+  return fetch(`/api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ reviewId: review.reviewId }, payload)) })
+    .then(response => response.json().then(data => {
+      if (!response.ok) throw new Error(data.error || '本机服务异常');
+      return data;
+    }));
+}
+
+function saveProject(now = false) {
+  if (offline || !syncReady || busy) return syncChain;
+  clearTimeout(syncTimer);
+  if (!now) {
+    syncTimer = setTimeout(() => saveProject(true), 400);
+    return syncChain;
+  }
+  syncChain = syncChain.then(() => {
+    const copy = Object.assign({}, state);
+    for (const k of bookGroups.concat(['revision', 'reviewId', 'syncRevision', 'bookError'])) delete copy[k];
+    return post('session', { state: copy, preferences: prefs, revision: state.syncRevision });
+  }).then(data => {
+    state.syncRevision = data.revision;
+    $('sync').textContent = '进度已保存';
+    try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (error) { $('sync').textContent = '进度已存本机'; }
+  }).catch(error => { $('sync').textContent = `同步失败：${error.message}`; });
+  return syncChain;
+}
+
+function setting(label, name, values, run) {
+  const wrap = element('div', 'setting');
+  const select = element('select');
+  select.id = `pref-${name}`;
+  const title = element('label', '', label);
+  title.htmlFor = select.id;
+  for (const value of values) select.append(new Option(value, value));
+  select.value = prefs[name];
+  select.onchange = () => {
+    prefs[name] = typeof defaults[name] === 'number' ? Number(select.value) : select.value;
+    run();
+    saveState();
+  };
+  wrap.append(title, select);
+  return wrap;
+}
+
+function applyTypography() {
+  const root = document.documentElement;
+  for (const name of ['size', 'spacing', 'width']) root.style.setProperty(`--${name}`, `${prefs[name]}px`);
+  root.style.setProperty('--leading', prefs.leading);
+  root.style.setProperty('--face', prefs.face === '宋体' ? '"Songti SC", SimSun, serif' : 'inherit');
+  root.dataset.highlight = prefs.highlight;
+}
+
+function setZen(on) {
+  document.body.classList.toggle('zen', on);
+  $('zen').setAttribute('aria-pressed', String(on));
+  if (on) closeInspector();
+}
+
+function bindWorkspace() {
+  prefs = Object.assign({}, defaults, review.preferences, state.preferences);
+  state.preferences = prefs;
+  applyTypography();
+  for (const spec of [['字号', 'size', [16,17,18,19,20,22,24]], ['行高', 'leading', [1.55,1.75,1.9,2.1,2.3]], ['段距', 'spacing', [4,8,10,14,18,24]], ['栏区宽度', 'width', [980,1160,1360,1560,1920]], ['正文', 'face', ['系统黑体', '宋体']], ['差异', 'highlight', ['完整','柔和','关闭']]]) {
+    $('type-controls').append(setting(...spec, applyTypography));
+  }
+  $('auto-next').checked = prefs.auto;
+  $('auto-next').onchange = e => { prefs.auto = e.target.checked; saveState(); };
+  $('preferences').onclick = () => {
+    setZen(false);
+    showPanel('preferences', $('settings').hidden);
+    if (!$('settings').hidden) window.scrollTo(0,0);
+  };
+  $('zen').onclick = () => setZen(!document.body.classList.contains('zen'));
+  $('exit-zen').onclick = () => setZen(false);
+  $('close-inspector').onclick = closeInspector;
+  $('pin').onclick = () => { pinned = !pinned; $('pin').setAttribute('aria-pressed', String(pinned)); };
+  $('back').onclick = () => navigate(-1);
+  $('forward').onclick = () => navigate(1);
+  $('passes').onclick = () => { showPanel('passes', $('pass-panel').hidden); renderPasses(); window.scrollTo(0,0); };
+  $('voices').onclick = () => { showPanel('voices', $('voices-panel').hidden); showVoices(); window.scrollTo(0,0); };
+  window.addEventListener('blur', () => document.body.classList.remove('plain'));
+  document.addEventListener('keyup', e => { if (e.key.toLowerCase() === 'h') document.body.classList.remove('plain'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveProject(true); });
+  let timer;
+  window.addEventListener('scroll', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!syncReady || panel.hidden || desk) return;
+      const row = [...entriesNode.children].find(el => el.getBoundingClientRect().bottom > 125);
+      if (row) {
+        state.anchor = { key: row.dataset.key, top: row.getBoundingClientRect().top };
+        saveProject();
+      }
+    }, 200);
+  }, { passive: true });
+  document.addEventListener('mouseup', event => {
+    if (event.detail > 1 || !event.target.closest('#entries, .source-line, .jp')) return;
+    const selected = String(window.getSelection()).trim();
+    if (!selected || selected.length > 100) return;
+    const token = event.target.closest('[data-key]');
+    inspect(token ? token.dataset.key : selectedKey, 'lookup', selected);
+  });
+}
+
+function position() {
+  const value = { key: selectedKey, y: window.scrollY, tab: inspectTab, desk, q: $('desk-search').value, filter: $('desk-filter').value, offset: $('desk-list').scrollTop };
+  for (const name of ['category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter']) value[name] = state[name];
+  return value;
+}
+
+function remember() {
+  if (historyIndex < 0) historyIndex = 0;
+  locations.splice(historyIndex, locations.length, position());
+  historyIndex++;
+  $('back').disabled = false;
+  $('forward').disabled = true;
+}
+
+function navigate(direction) {
+  const to = locations[historyIndex + direction];
+  if (!to || historyIndex < 0) return;
+  locations[historyIndex] = position();
+  historyIndex += direction;
+  for (const name of ['category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter']) state[name] = to[name];
+  $('search').value = state.query;
+  closeInspector();
+  openDesk('');
+  applyFilters();
+  if (entryNodes.has(to.key)) {
+    selectKey(to.key);
+    if (to.tab) inspect(to.key, to.tab);
+  }
+  if (to.desk) {
+    openDesk(to.desk);
+    $('desk-search').value = to.q;
+    $('desk-filter').value = to.filter;
+    renderDesk();
+    $('desk-list').scrollTop = to.offset;
+  }
+  window.scrollTo(0, to.y);
+  $('back').disabled = historyIndex === 0;
+  $('forward').disabled = historyIndex === locations.length - 1;
+}
+
+function selectKey(key, scroll = false) {
+  const node = entryNodes.get(key);
+  if (!node) return;
+  const previous = entryNodes.get(selectedKey);
+  if (previous) previous.classList.remove('current');
+  selectedKey = state.cursor = key;
+  node.classList.add('current');
+  if (scroll) {
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: 'nearest' });
+  }
+  saveProject();
+}
+
+function pending(step = 1) {
+  const scenes = filteredScenes();
+  const current = sceneById.get(state.activeScene);
+  const start = scenes.indexOf(current);
+  const cursor = current.entries.findIndex(e => e.key === selectedKey);
+  for (let i = 0; i <= scenes.length && scenes.length; i++) {
+    const scene = scenes[(start + step * i + scenes.length) % scenes.length];
+    const entries = step > 0 ? scene.entries : scene.entries.slice().reverse();
+    const entry = entries.find(e => (i || cursor < 0 || (scene.entries.indexOf(e) - cursor) * step > 0) && e.changed && !choicesFor(scene.id)[e.key] && matchesSearch(scene, e));
+    if (!entry) continue;
+    const tab = pinned && inspectTab;
+    if (scene !== current || !entryNodes.has(entry.key)) {
+      state.constraintFilter = 'all';
+      state.activeBlock = null;
+      selectScene(scene.id);
+    }
+    selectKey(entry.key, true);
+    if (tab) inspect(entry.key, tab);
+    else closeInspector();
+    return;
+  }
+  notify('当前范围已审完');
+}
+
+function keys(event) {
+  if (event.isComposing || event.keyCode === 229 || busy) return;
+  const k = event.key.toLowerCase();
+  if (k === 'escape') {
+    if (desk) openDesk('');
+    else if (inspectTab) closeInspector();
+    else setZen(false);
+    return;
+  }
+  if (contains(['INPUT','TEXTAREA','SELECT'],event.target.tagName)) return;
+  if (event.altKey) {
+    if (k === 'arrowleft' || k === 'arrowright') { event.preventDefault(); navigate(k === 'arrowleft' ? -1 : 1); }
+    return;
+  }
+  if (event.ctrlKey || event.metaKey) {
+    if (k === 'z' || k === 'y') { event.preventDefault(); travel(event.shiftKey || k === 'y'); }
+    return;
+  }
+  if (panel.hidden || desk || k.length !== 1 || !'hznjkofpectr'.includes(k)) return;
+  event.preventDefault();
+  if (k === 'h') { document.body.classList.add('plain'); return; }
+  if (k === 'z') { $('zen').click(); return; }
+  if (k === 'n') { pending(event.shiftKey ? -1 : 1); return; }
+  const all = [...entryNodes.keys()];
+  const scene = sceneById.get(state.activeScene);
+  if (k === 'j' || k === 'k') {
+    const at = all.indexOf(selectedKey);
+    const next = all[at === -1 ? 0 : at + (k === 'j' ? 1 : -1)];
+    if (next) {
+      selectKey(next, true);
+      if (pinned && inspectTab) inspect(next, inspectTab);
+      else closeInspector();
+    }
+    return;
+  }
+  const key = all.indexOf(selectedKey) >= 0 ? selectedKey : all.find(id => library.entries.get(id).entry.changed && !choicesFor(scene.id)[id]) || all[0];
+  if (!key) return;
+  selectKey(key);
+  if (k === 'f') change(`${key} · 标记`, [patch('flags',key,state.flags[key] ? null : true)]);
+  else if (k === 'o' || k === 'p') {
+    if (library.entries.get(key).entry.initialChange) setChoices(scene,[key],k === 'o' ? 'old' : 'new');
+    else notify('该句两稿一致，可按 E 补改');
+  }
+  else if (k === 'r' && inspectTab === 'source') closeInspector();
+  else inspect(key, { c:'note', t:'lookup', r:'source', e:'edit' }[k]);
+}
+
+function groupEntries(entries) {
+  const result = [];
+  for (const entry of entries) {
+    const last = result[result.length - 1];
+    if (entry.line != null && last && last[0].line === entry.line) last.push(entry);
+    else result.push([entry]);
+  }
+  return result;
+}
+
+function paragraph(scene, group) {
+  const row = element('article','entry');
+  row.tabIndex = -1;
+  row.dataset.key = group[0].key;
+  const reading = contains(['cold','read'],state.reviewMode);
+  const pair = element('div','pair');
+  const selected = choicesFor(scene.id);
+  const target = () => group.find(e => e.key === selectedKey && e.changed) || group.find(e => e.changed && !selected[e.key]) || group.find(e => e.changed) || group[0];
+  for (const base of reading ? ['final'] : ['old','new']) {
+    const side = element('div',reading ? 'reading' : `side ${base}`);
+    const text = element('p','translation');
+    for (const entry of group) {
+      const part = element('span','part');
+      part.dataset.key = entry.key;
+      const value = base === 'old' ? entry.before : base === 'new' ? entry.after : finalText(scene,entry);
+      if (entry.slot) text.append(element('span','slot', '〔称呼〕'));
+      if (reading) part.textContent = value === null ? '' : value;
+      else if (entry.initialChange && value !== null && !entry.diff) part.append(element(base === 'old' ? 'del':'ins','',value));
+      else appendDiff(part,value,entry.diff,base);
+      if (selected[entry.key] === base) part.classList.add('chosen');
+      let clickTimer;
+      part.ondblclick = event => {
+        clearTimeout(clickTimer);
+        event.preventDefault();
+        window.getSelection().removeAllRanges();
+        inspect(entry.key,'edit',base);
+      };
+      part.onclick = event => {
+        if (event.detail > 1 || !window.getSelection().isCollapsed) return;
+        selectKey(entry.key);
+        const open = () => {
+          if (part.isConnected && selectedKey === entry.key) inspect(entry.key, pinned && inspectTab ? inspectTab : 'source');
+        };
+        if (event.detail && !inspectTab) clickTimer = setTimeout(open,220);
+        else open();
+      };
+      text.append(part);
+      entryNodes.set(entry.key,row);
+    }
+    side.append(text);
+    if (!reading && group.some(e => e.initialChange)) {
+      const pick = button('', () => {
+        const keys = group.filter(e => e.initialChange).map(e => e.key);
+        selectKey(keys[0]);
+        setChoices(scene,keys,base);
+      },'check');
+      pick.className = 'pick-button';
+      pick.setAttribute('aria-label',`本段采用${baseLabel(base)} · ${group[0].key}`);
+      pick.setAttribute('aria-pressed', String(group.every(e => !e.initialChange || selected[e.key] === base)));
+      side.append(pick);
+    }
+    pair.append(side);
+  }
+  const more = button('',() => inspect(target().key, 'source'),'more-icon');
+  more.className = 'line-toggle';
+  more.setAttribute('aria-label',`审校 ${row.dataset.key}`);
+  const flagged = group.find(e => state.flags[e.key] || state.notes[e.key] || isCustomChoice(selected[e.key]) || e.constraints.some(c => activeIssue(e,c) && !isResolvedIssue(c)));
+  if (flagged) {
+    more.classList.add('marked');
+    more.append(element('span','marker',state.flags[flagged.key] ? '旗' : state.notes[flagged.key] ? '注' : isCustomChoice(selected[flagged.key]) ? '改' : '!'));
+  }
+  pair.append(more);
+  row.append(pair);
+  return row;
+}

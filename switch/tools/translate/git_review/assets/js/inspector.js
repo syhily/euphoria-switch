@@ -1,0 +1,301 @@
+const corpusIndex = new Map();
+const strictTerms = [];
+const slots = {
+  s183: [44,54,242,246,260,295,397,404,447,462,471,482,486,503,507,548,594,710,726,781,796,827,909,911,983],
+  s184: [138,142,248,400,567,618,633,771,816,827,838,1338,1384,1583,1587],
+  s426: [159,163], s427: [449], s428: [61,63], s429: [26,48,77,572,917]
+};
+
+function initializeCorpus() {
+  let previous;
+  for (const [key, jp, cn] of review.corpus) {
+    if (cn == null) continue;
+    const sid = key.split(':')[1];
+    const item = { key, sid, jp, cn };
+    if (previous && previous.sid === sid) {
+      item.prev = previous.key;
+      previous.next = key;
+    }
+    corpusIndex.set(key,item);
+    previous = item;
+  }
+  for (const term of review.terms) {
+    if (review.constraints.documents[term.doc].title === '游戏机制与播报') strictTerms.push(term.source);
+  }
+  for (const scene of review.scenes) {
+    for (const group of groupEntries(scene.entries)) {
+      for (const entry of group) {
+        originalCards.set(entry.key, entry.constraints);
+        entry.slot = contains(slots[scene.id] || [], entry.pc);
+        entry.initialChange = entry.changed;
+        const ref = library.entries.get(entry.key);
+        ref.paragraph = group;
+        ref.index = scene.entries.indexOf(entry);
+        if (isCustomChoice(choicesFor(scene.id)[entry.key])) checkChoice(entry.key);
+      }
+    }
+    recount(scene);
+  }
+}
+
+function recount(scene) {
+  if (!scene) return;
+  const choices = choicesFor(scene.id);
+  for (const e of scene.entries) e.changed = e.initialChange || Boolean(choices[e.key]);
+  scene.changeCount = scene.entries.filter(e => e.changed).length;
+}
+
+function currentText(key) {
+  const ref = library.entries.get(key);
+  return ref ? finalText(ref.scene, ref.entry) : (corpusIndex.get(key) || {}).cn;
+}
+
+function speakerOf(key) {
+  const item = corpusIndex.get(key);
+  const ref = library.entries.get(key);
+  const first = ref && ref.paragraph ? ref.paragraph[0].key : key;
+  const name = /^([^：“”，。！？]{1,14})：/.exec(currentText(first) || '');
+  if (name) return name[1].split('／').pop();
+  const jp = /^([^「」。，、]{1,10})「/.exec(item ? item.jp : '');
+  return jp ? jp[1] : '';
+}
+
+function stageOf(key) {
+  return review.stages[key.split(':')[1]] || '';
+}
+
+function contextFor(key) {
+  const box = element('details', 'context');
+  const item = corpusIndex.get(key);
+  box.append(element('summary', '', '当前上下文'));
+  if (item) for (const id of [item.prev, key, item.next]) {
+    if (id) box.append(element('p', id === key ? 'focus-line' : '', currentText(id)));
+  }
+  return box;
+}
+
+function closeInspector() {
+  $('inspector').hidden = true;
+  inspectTab = '';
+  document.body.classList.remove('inspecting');
+}
+
+function inspect(key, tab = 'source', arg = '') {
+  const ref = library.entries.get(key);
+  if (!ref) return;
+  if (document.body.classList.contains('zen')) setZen(false);
+  const { scene, entry, paragraph } = ref;
+  const anchor = entryNodes.get(key);
+  const before = anchor && anchor.getBoundingClientRect().top;
+  selectKey(key);
+  inspectTab = tab;
+  $('inspector').hidden = false;
+  document.body.classList.add('inspecting');
+  $('cursor').textContent = `${scene.id} · ${entry.pc == null ? key : `PC ${entry.pc}`}`;
+  const body = $('inspect-body');
+  body.replaceChildren();
+  if (paragraph.length > 1) {
+    const fragments = element('div','fragments');
+    paragraph.forEach((item, i) => {
+      const b = button(`片段 ${i + 1}`, () => inspect(item.key, tab));
+      b.setAttribute('aria-pressed', String(item.key === key));
+      fragments.append(b);
+    });
+    body.append(fragments);
+  }
+  const nav = element('div','inspect-tabs');
+  const cold = state.reviewMode === 'cold';
+  for (const [id,label] of [['source','审校'],['edit','修改'],['lookup','查词'],['note','批注'],['preview','预览'],['history','版本']]) {
+    const b = button(label, () => inspect(key,id));
+    b.setAttribute('aria-pressed',String(id === tab));
+    nav.append(b);
+  }
+  body.append(nav);
+  if (!cold && tab !== 'history') {
+    const source = element('div','source-line');
+    const jp = element('p','jp',entry.japanese || '无日文参考');
+    jp.lang = 'ja';
+    source.append(jp);
+    body.append(source);
+  }
+  const choice = choicesFor(scene.id)[key];
+  const cn = finalText(scene,entry);
+  body.append(element('small','',`${entry.initialChange ? '' : '原未变更 · '}${choiceLabel(choice)}`),element('p','current-cn',cn === null ? '（删除）' : cn));
+  if (tab === 'source') {
+    const actions = element('div','tool-actions');
+    if (entry.initialChange) for (const base of ['old','new']) actions.append(button(`采用${baseLabel(base)}`,() => setChoices(scene,[key],base)));
+    actions.append(button(state.flags[key] ? '取消标记' : '标记', () => change(`${key} · 标记`,[patch('flags',key,state.flags[key] ? null : true)]),'flag-icon'));
+    if (choice) actions.append(button('清除选择', () => setChoices(scene,[key],null)));
+    body.append(actions,passControl(paragraph,'cold','本段冷读'),passControl(paragraph,'read','本段朗读'));
+    if (state.notes[key]) body.append(element('p','marginalia',state.notes[key].body));
+    const conflict = conflictByText.get(entry.japanese);
+    if (conflict && !cold) body.append(conflictCard(conflict));
+    const area = element('div','qa-current');
+    body.append(area);
+    showCards(area,scene,entry);
+    body.append(makeSourceDetails(scene, scene.entries.indexOf(entry)));
+    if (!cold && entry.japanese) body.append(makeMemory(scene,entry));
+  } else if (tab === 'edit') {
+    const base = contains(['old','new'],arg) ? arg : isCustomChoice(choice) ? choice.base : choice === 'old' ? 'old' : 'new';
+    editor(body,scene,entry,base);
+  } else if (tab === 'note') {
+    const note = makeAnnotation(scene,entry);
+    note.open = true;
+    body.append(note);
+    note.querySelector('textarea').focus({ preventScroll:true });
+  } else if (tab === 'lookup') lookup(body,scene,entry,arg);
+  else if (tab === 'history') versions(body,scene,entry);
+  else gamePreview(body,paragraph);
+  $('inspector').scrollTop = 0;
+  if (anchor && !narrow.matches && before > 0 && before < window.innerHeight) window.scrollBy(0,anchor.getBoundingClientRect().top - before);
+  if (anchor && narrow.matches && before > window.innerHeight * .42) window.scrollBy(0,before - window.innerHeight * .3);
+}
+
+function showCards(area,scene,entry) {
+  area.replaceChildren();
+  if (!entry.constraints.length || state.reviewMode === 'cold') return;
+  const details = makeConstraintDetails(scene,entry);
+  details.open = true;
+  area.append(details);
+}
+
+function checkChoice(key) {
+  const ref = library.entries.get(key);
+  if (!ref) return;
+  const {scene,entry} = ref;
+  const choice = choicesFor(scene.id)[key];
+  entry.constraints = originalCards.get(key);
+  if (!isCustomChoice(choice) || offline) return;
+  const text = choice.text;
+  const id = JSON.stringify([key,text]);
+  const apply = data => {
+    const selected = choicesFor(scene.id)[key];
+    if (!isCustomChoice(selected) || selected.text !== text) return;
+    entry.constraints = data.cards.concat(originalCards.get(key).filter(c => c.kind !== 'qa' && c.kind !== 'term'));
+    if (selectedKey === key && inspectTab === 'source') showCards($('inspect-body').querySelector('.qa-current'),scene,entry);
+    if (!$('write-panel').hidden) preflight();
+  };
+  if (qaCache.has(id)) apply(qaCache.get(id));
+  else post('check',{scene:scene.id,key,text}).then(data => { qaCache.set(id,data); apply(data); }).catch(e => notify(e.message,true));
+}
+
+function editor(body,scene,entry,base) {
+  const key = entry.key;
+  const draft = `${key}:${base}`;
+  const choice = choicesFor(scene.id)[key];
+  const target = element('textarea');
+  target.id = 'current-editor';
+  target.rows = 5;
+  const label = element('label','',`基于${baseLabel(base)}修改`);
+  label.htmlFor = target.id;
+  const original = base === 'old' ? entry.before : entry.after;
+  target.value = state.drafts[draft] !== undefined ? state.drafts[draft] : isCustomChoice(choice) && choice.base === base ? choice.text : original || '';
+  const qa = element('div','draft-issues');
+  qa.setAttribute('role','status');
+  const accept = button('采用修改', () => {
+    if (!target.value.trim()) return;
+    inspectTab = 'source';
+    setChoices(scene,[key],{kind:'custom',base,text:target.value});
+  });
+  accept.className = 'primary';
+  const other = base === 'old' ? 'new' : 'old';
+  body.append(label,target,accept,button(`切至${baseLabel(other)}`,() => inspect(key,'edit',other)),qa);
+  let timer;
+  function validate() {
+    const text = target.value;
+    accept.disabled = !text.trim();
+    if (offline) { qa.textContent = '静态稿 · 使用本机服务运行实时检查'; return; }
+    post('check',{scene:scene.id,key,text}).then(data => {
+      if (text !== target.value || !target.isConnected) return;
+      const issues = data.cards.filter(c => c.kind === 'qa' && c.after != null);
+      qa.replaceChildren(element('strong',issues.length ? 'warning' : '',issues.length ? issues.map(c=>c.title).join('、') : '机械检查通过'));
+      for (const term of data.cards.filter(c => c.kind === 'term')) qa.append(element('p','',`${term.source} → ${term.expected}`));
+    }).catch(e => { qa.textContent = e.message; });
+  }
+  target.oninput = () => {
+    state.drafts[draft] = target.value;
+    saveState();
+    accept.disabled = !target.value.trim();
+    clearTimeout(timer);
+    timer = setTimeout(validate,280);
+  };
+  target.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      accept.click();
+    }
+  };
+  target.focus({preventScroll:true});
+  validate();
+}
+
+function lookup(body,scene,entry,query) {
+  const input = element('input');
+  input.type = 'search';
+  input.placeholder = '查日文、译法、决策或上下文';
+  input.setAttribute('aria-label','查词');
+  input.value = query || '';
+  const results = element('div','lookup-results');
+  function search() {
+    results.replaceChildren();
+    const q = input.value.trim();
+    const terms = review.terms.filter(t => q ? t.source.includes(q) || t.expected.includes(q) : entry.japanese.includes(t.source));
+    for (const term of terms.slice(0,12)) {
+      const doc = review.constraints.documents[term.doc];
+      results.append(element('strong','',`${term.source} → ${term.expected}`),element('p','',doc.excerpt),makeCitation(doc));
+    }
+    if (!q) return;
+    let count = 0;
+    for (const id of Object.keys(review.constraints.documents)) {
+      const doc = review.constraints.documents[id];
+      if (!doc.path.endsWith('decisions.md') || !`${doc.title}${doc.excerpt}`.includes(q) || count++ >= 5) continue;
+      const detail = element('details');
+      detail.append(element('summary','',doc.title), element('p','',doc.excerpt),makeCitation(doc));
+      results.append(detail);
+    }
+    for (const item of corpusIndex.values()) {
+      if (!item.jp.includes(q) && !(currentText(item.key) || '').includes(q)) continue;
+      results.append(sourceLink(item.key),element('p','',currentText(item.key)),contextFor(item.key));
+      if (results.childElementCount > 50) break;
+    }
+    if (!results.childElementCount) results.textContent = '没有匹配结果';
+  }
+  input.oninput = search;
+  body.append(input,results);
+  search();
+  const memory = makeMemory(scene,entry);
+  memory.open = true;
+  body.append(memory);
+}
+
+function versions(body,scene,entry) {
+  const options = [['现有稿','old',entry.before],['变更稿','new',entry.after]];
+  for (const action of state.past) for (const [group,key,,choice] of action.changes || []) {
+    if (group === 'choices' && key === entry.key && isCustomChoice(choice)) options.push([`修改 ${options.length - 1}`,choice,choice.text]);
+  }
+  const view = element('div','versions-list');
+  const selectors = ['比较版本','目标版本'].map((name,i) => {
+    const select = element('select');
+    select.setAttribute('aria-label',name);
+    options.forEach(([label],n) => select.append(new Option(label,n)));
+    select.selectedIndex = i ? options.length-1 : 0;
+    select.onchange = draw;
+    body.append(select);
+    return select;
+  });
+  function draw() {
+    const [a,b] = selectors.map(s => options[s.selectedIndex]);
+    const left = Array.from(a[2] || ''), right = Array.from(b[2] || '');
+    let start = 0, end = 0;
+    while (start < Math.min(left.length,right.length) && left[start] === right[start]) start++;
+    while (end + start < Math.min(left.length,right.length) && left[left.length-end-1] === right[right.length-end-1]) end++;
+    view.replaceChildren();
+    for (const [option,text,tag] of [[a,left,'del'],[b,right,'ins']]) {
+      const line = element('p');
+      line.append(text.slice(0,start).join(''),element(tag,'',text.slice(start,text.length-end).join('')),text.slice(text.length-end).join(''));
+      view.append(line,button(`恢复${option[0]}`,() => setChoices(scene,[entry.key],option[1])));
+    }
+  }
+  draw();
+  body.append(view);
+}

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>{{TITLE}}</title>
+  <style>{{CSS}}</style>
+</head>
+<body>
+  <a class="skip-link" href="#scene-title">跳到译稿</a>
+  <svg class="sr" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="pencil" viewBox="0 0 24 24"><path d="m4 16 12-12q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></symbol>
+    <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10q7 0 7 10"/></symbol>
+    <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4q3-3 7-1t7 0v11q-3 2-7 0t-7 1"/></symbol>
+    <symbol id="compare-icon" viewBox="0 0 24 24"><path d="M3 5h18M12 3v18M3 10h5m8 0h5M3 15h5m8 0h5M3 20h5m8 0h5"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 4v14q5-1 10 2 5-3 10-2V4Q17 3 12 6v14"/></symbol>
+    <symbol id="sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="more-icon" viewBox="0 0 24 24"><path d="M5 12h.1m7 0h.1m7 0h.1" stroke-width="3.5"/></symbol>
+  </svg>
+  <main>
+    <header class="toolbar">
+      <button id="toggle-nav" aria-controls="directory" aria-expanded="true" aria-label="场景目录"><svg><use href="#sidebar"/></svg></button>
+      <h1>{{TITLE}}</h1>
+      <div class="progress-copy"><strong id="progress-text"></strong><span id="progress-percent"></span><progress aria-label="总审校进度" id="review-progress" max="{{CHANGE_COUNT}}" value="0"></progress></div>
+      <div class="history"><button id="back" aria-label="返回阅读位置" disabled>←</button><button id="forward" aria-label="前进" disabled>→</button><button id="preferences" aria-controls="settings" aria-expanded="false">排版</button><button id="zen" aria-pressed="false">专注</button><button id="undo" aria-label="撤销" disabled><svg><use href="#undo-icon"/></svg><span>撤销</span></button><button id="redo" aria-label="重做" disabled><svg class="mirror"><use href="#undo-icon"/></svg><span>重做</span></button></div>
+      <button class="primary" id="next-pending">下一条待审 <kbd>N</kbd></button>
+      <button id="toggle-write" aria-expanded="false" aria-controls="write-panel">回写与提交</button>
+    </header>
+    <section id="settings" hidden aria-label="阅读设置">
+      <div id="type-controls"></div>
+      <label><input type="checkbox" id="auto-next"> 采用后转到下一条待审</label>
+      <p>J / K 下句、上句　N / Shift+N 下一条、上一条待审　O / P 采用　E 编辑　C 批注　F 标记　T 查词　R 原文　Z 专注　按住 H 隐藏高亮　Alt + ← / → 导航　⌘ / Ctrl + Enter 采用修改</p>
+    </section>
+    <section id="write-panel" hidden>
+      <div class="write-actions"><button id="apply-button" disabled>回写工作区</button><label for="commit-message">提交说明</label><input id="commit-message" name="message" type="text" maxlength="200" required aria-describedby="commit-context"><button class="primary" id="commit-review" disabled>提交到 Git</button></div>
+      <p><span id="scope-stats"></span>　<span id="commit-context">只提交已选条目，提交后刷新本轮审校</span></p>
+      <p>基准 {{BASE}} · {{BASE_COMMIT}}　共 {{SCENE_COUNT}} 场，{{CHANGE_COUNT}} 处变更</p>
+      <div id="preflight"></div>
+    </section>
+    <div class="feedback"><span role="alert" id="error"></span><a id="commit-result" hidden></a><a id="pr-link" hidden target="_blank" rel="noopener"></a></div>
+    <section id="voices-panel" hidden></section>
+    <section id="pass-panel" hidden></section>
+    <section id="desk" hidden>
+      <div class="desk-heading"><h2 id="desk-title"></h2><span id="desk-total"></span><button id="desk-close">收起</button></div>
+      <p id="desk-intro"></p>
+      <div class="desk-tools"><label for="desk-search">检索</label><input type="search" id="desk-search" placeholder="输入日文、中文或 key"><label for="desk-filter">范围</label><select id="desk-filter"></select><button id="export-notes">导出 Markdown</button></div>
+      <div id="desk-list"></div><button id="more">再显示 20 项</button>
+    </section>
+    <div class="workspace">
+      <nav class="scene-navigation" id="directory" aria-label="场景导航">
+        <div class="desk-nav" role="group" aria-label="校勘工具">
+          <button id="passes" aria-expanded="false" aria-controls="pass-panel"><svg><use href="#check"/></svg>三审进度</button>
+          <button id="voices" aria-controls="voices-panel" aria-expanded="false"><svg><use href="#flag-icon"/></svg>称谓与声线</button>
+          <button data-desk="memory"><svg><use href="#book"/></svg>翻译记忆库 <span>审定 <b id="memory-count"></b></span></button>
+          <button data-desk="conflicts"><svg><use href="#compare-icon"/></svg>同句异译 <b id="conflict-count"></b></button>
+          <button data-desk="notes"><svg><use href="#pencil"/></svg>逐句批注 <b id="note-count"></b></button>
+        </div>
+        <h2>场景目录 <span id="scene-total"></span></h2>
+        <label class="sr" for="search">搜索场景、日文、译文或 key</label>
+        <input id="search" type="search" placeholder="搜索场景、原文、译文或 key">
+        <details class="filters"><summary>场景筛选与跳转</summary>
+          <div class="categories" role="group" aria-label="内容分类">
+            <button data-category="all">全部场景 <span id="category-count-all"></span></button><button data-category="emotional">关键情感 <span id="category-count-emotional"></span></button>
+            <button data-category="h">H 场景 <span id="category-count-h"></span></button><button data-category="non-h">非 H 场景 <span id="category-count-non-h"></span></button>
+          </div>
+          <div class="selects"><label class="sr" for="stage-filter">剧情阶段</label><select id="stage-filter"><option value="all">全部阶段</option></select>
+          <label class="sr" for="scene-jump">跳到场景</label><select id="scene-jump"></select></div>
+          <p id="filter-summary"></p>
+        </details>
+        <div class="tablist" role="tablist" aria-orientation="vertical" aria-label="变更场景" id="scene-tabs">{{TABS}}</div>
+      </nav>
+      <div id="no-scenes" hidden>没有符合条件的场景。<button id="reset-search">清空筛选</button></div>
+      <section id="review-complete" hidden><h2>本轮审核已完成</h2><p>当前没有待审变更。</p></section>
+      <section id="scene-panel" role="tabpanel" aria-labelledby="{{FIRST_SCENE_ID}}">
+        <div class="scene-heading">
+          <h2 id="scene-title" tabindex="-1"></h2><span id="scene-kicker"></span><span id="scene-progress"></span>
+          <div class="modes" role="group" aria-label="审校视角"><button data-mode="compare">对照</button><button data-mode="cold">冷读</button><button data-mode="voice">声线</button><button data-mode="read">朗读</button></div>
+          <label><input type="checkbox" id="diff-only"> 只看变更</label>
+          <button id="toggle-filters" aria-expanded="false" aria-controls="scene-actions">筛选与批量</button>
+          <button id="toggle-guide" aria-expanded="false" aria-controls="scene-constraints">场景资料</button>
+        </div>
+        <div class="scene-actions" id="scene-actions" hidden>
+          <label for="constraint-filter">条目</label><select id="constraint-filter">
+            <option value="all">全部状态</option><option value="notes">有批注</option><option value="conflicts">同句异译</option><option value="pending">待审</option><option value="flagged">已标记</option><option value="chosen">已选</option><option value="custom">自定义</option><option value="introduced">润色版新增问题</option><option value="fixed">润色版修复问题</option><option value="review">待人工判断</option><option value="unresolved">待修复约束</option><option value="unlinked">没有约束关联</option>
+          </select>
+          <div class="bulk"><span id="scope"></span><button id="scene-old">选现有稿</button><button id="scene-new">选变更稿</button><button id="scene-clear">清除选择</button></div>
+        </div>
+        <button id="clear-block" hidden>退出连续块</button>
+        <section id="scene-constraints" hidden><p id="mode-description"></p><p id="scene-meta"></p><p id="scene-sample"></p><p id="constraint-overview-status"></p><div id="scene-constraint-content"></div></section>
+        <div id="zen-strip"><button id="exit-zen">退出专注</button><span id="zen-progress"></span></div>
+        <div class="column-headings"><div>现有译稿</div><div>变更译稿</div></div>
+        <div id="entries"></div><p id="empty-filter" hidden>当前条件下没有条目。<button id="clear-filter">显示本场全部条目</button></p>
+      </section>
+      <aside id="inspector" hidden aria-label="逐句审校">
+        <div class="inspect-heading"><strong id="cursor"></strong><button id="pin" aria-pressed="false">固定</button><button id="close-inspector">收起</button></div>
+        <div id="inspect-body"></div>
+      </aside>
+    </div>
+    <footer><span id="sync" role="status"></span><span id="save-indicator"></span><span id="book-status"></span><span role="status" id="status"></span><span class="hint">点击句子查看原文与工具　·　O 现有稿　P 变更稿　F 标记　Esc 收起</span></footer>
+  </main>
+  <script id="review-data" type="application/json">{{DATA}}</script>
+  <script type="module">{{JS}}</script>
+</body>
+</html>
