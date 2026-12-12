@@ -937,6 +937,9 @@ impl DataSource for YpfSource {
         if want == 0 {
             return Ok(Vec::new());
         }
+        if want == entry.uncompressed_size as usize {
+            return self.open(path);
+        }
         if entry.compressed {
             let comp_len = entry.compressed_size as usize;
             let chunk_len = comp_len.min(want.saturating_mul(2).max(4096));
