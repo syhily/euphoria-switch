@@ -10,14 +10,10 @@ pub struct Surface {
 impl Surface {
     pub fn new(width: u32, height: u32, rgba: [u8; 4]) -> Self {
         let pixels = (width as usize).saturating_mul(height as usize);
-        let mut bytes = Vec::with_capacity(pixels.saturating_mul(4));
-        for _ in 0..pixels {
-            bytes.extend_from_slice(&rgba);
-        }
         Self {
             width,
             height,
-            rgba: bytes,
+            rgba: alloc_filled_rgba(pixels, rgba),
         }
     }
 
@@ -41,6 +37,26 @@ impl Surface {
             rgba: texture.rgba.clone(),
         }
     }
+}
+
+fn alloc_filled_rgba(pixel_count: usize, rgba: [u8; 4]) -> Vec<u8> {
+    let byte_len = pixel_count.saturating_mul(4);
+    if rgba == [0; 4] {
+        return vec![0; byte_len];
+    }
+    if rgba.iter().all(|&channel| channel == rgba[0]) {
+        return vec![rgba[0]; byte_len];
+    }
+    let tile_len = byte_len.min(16 * 1024);
+    let mut out = Vec::with_capacity(byte_len);
+    for _ in 0..tile_len / 4 {
+        out.extend_from_slice(&rgba);
+    }
+    while out.len() < byte_len {
+        let copy = (byte_len - out.len()).min(out.len());
+        out.extend_from_within(..copy);
+    }
+    out
 }
 
 pub fn blit(src: &Surface, dst: &mut Surface, x0: i64, y0: i64, x1: i64, y1: i64) {
@@ -90,5 +106,20 @@ pub fn blit_rgba(
             break;
         };
         dst_row.copy_from_slice(&src_rgba[src_start..src_start + bytes]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filled_surface_matches_pixel_wise_construction() {
+        for color in [[0, 0, 0, 0], [7, 7, 7, 7], [1, 2, 3, 4]] {
+            for pixels in [0usize, 1, 17, 4096, 4097, 10_000] {
+                let expected: Vec<u8> = (0..pixels).flat_map(|_| color).collect();
+                assert_eq!(alloc_filled_rgba(pixels, color), expected);
+            }
+        }
     }
 }

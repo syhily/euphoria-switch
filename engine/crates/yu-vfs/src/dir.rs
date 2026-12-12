@@ -169,12 +169,16 @@ impl DataSource for DirSource {
     }
 
     fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
-        use std::io::Read;
+        self.open_range(path, 0, max)
+    }
+
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        use std::io::{Read, Seek, SeekFrom};
 
         let Some(real) = self.files.get(path) else {
             return Err(missing(path, self.source_name()));
         };
-        if max == 0 {
+        if len == 0 {
             return Ok(Vec::new());
         }
         let mut file = fs::File::open(real).map_err(|e| {
@@ -184,10 +188,19 @@ impl DataSource for DirSource {
                 io_error(real, e)
             }
         })?;
-        let len = file.metadata().map_err(|e| io_error(real, e))?.len().min(max as u64) as usize;
-        let mut bytes = vec![0u8; len];
+        let size = file.metadata().map_err(|e| io_error(real, e))?.len();
+        if offset >= size {
+            return Ok(Vec::new());
+        }
+        let want = (size - offset).min(len as u64) as usize;
+        file.seek(SeekFrom::Start(offset)).map_err(|e| io_error(real, e))?;
+        let mut bytes = vec![0u8; want];
         file.read_exact(&mut bytes).map_err(|e| io_error(real, e))?;
         Ok(bytes)
+    }
+
+    fn file_len(&self, path: &LookupKey) -> Option<u64> {
+        fs::metadata(self.files.get(path)?).ok().map(|metadata| metadata.len())
     }
 
     fn exists(&self, path: &LookupKey) -> bool {
@@ -241,6 +254,8 @@ mod tests {
         assert_eq!(src.open(&png).unwrap(), b"png");
         assert_eq!(src.open_prefix(&png, 2).unwrap(), b"pn");
         assert_eq!(src.open_prefix(&png, 16).unwrap(), b"png");
+        assert_eq!(src.open_range(&png, 1, 1).unwrap(), b"n");
+        assert_eq!(src.file_len(&png), Some(3));
         let root_list = src.list(&LookupKey::root()).unwrap();
         let names: Vec<&[u8]> = root_list.iter().map(|e| e.name.as_slice()).collect();
         assert_eq!(names, vec![b"cg".as_slice(), b"root.txt"]);

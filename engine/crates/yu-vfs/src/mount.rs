@@ -71,6 +71,26 @@ impl DataSource for Mount {
         Err(missing(path, self.source_name()))
     }
 
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        for source in self.sources.iter().rev() {
+            match source.open_range(path, offset, len) {
+                Ok(bytes) => return Ok(bytes),
+                Err(diag) if diag.is_missing() => continue,
+                Err(diag) => return Err(diag),
+            }
+        }
+        Err(missing(path, self.source_name()))
+    }
+
+    fn file_len(&self, path: &LookupKey) -> Option<u64> {
+        for source in self.sources.iter().rev() {
+            if source.exists(path) {
+                return source.file_len(path);
+            }
+        }
+        None
+    }
+
     fn exists(&self, path: &LookupKey) -> bool {
         self.sources.iter().rev().any(|s| s.exists(path))
     }

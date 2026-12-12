@@ -961,6 +961,51 @@ impl DataSource for YpfSource {
         self.read_stored_part(entry, want)
     }
 
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        let Some(idx) = self.entry_index(path) else {
+            return Err(missing(path, self.source_name()));
+        };
+        let entry = &self.entries[idx];
+        if entry.compressed {
+            let bytes = self.open(path)?;
+            let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+            let end = start.saturating_add(len).min(bytes.len());
+            return Ok(bytes[start..end].to_vec());
+        }
+        if entry.compressed_size != entry.uncompressed_size {
+            return Err(Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
+                .at_data(path.as_bytes().to_vec(), entry.data_offset)
+                .with_detail(format!(
+                    "stored entry has compressedSize {} != uncompressedSize {}",
+                    entry.compressed_size, entry.uncompressed_size
+                )));
+        }
+        let total = u64::from(entry.uncompressed_size);
+        if offset >= total || len == 0 {
+            return Ok(Vec::new());
+        }
+        let want = (total - offset).min(len as u64) as usize;
+        let mut file = self.file.lock().map_err(|_| {
+            Diag::fatal(code::vfs::IO, Boundary::Data)
+                .at_data(entry.name.clone(), entry.data_offset)
+                .with_detail("ypf file mutex poisoned")
+        })?;
+        file.seek(SeekFrom::Start(self.base_offset + entry.data_offset + offset))
+            .map_err(|e| io_error(&self.path, e))?;
+        let mut raw = vec![0u8; want];
+        file.read_exact(&mut raw).map_err(|e| {
+            Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
+                .at_data(entry.name.clone(), entry.data_offset + offset)
+                .with_detail(format!("payload range read failed ({want} bytes at +{offset:#x}): {e}"))
+        })?;
+        Ok(raw)
+    }
+
+    fn file_len(&self, path: &LookupKey) -> Option<u64> {
+        let entry = self.entries.get(self.entry_index(path)?)?;
+        (!entry.compressed).then_some(u64::from(entry.uncompressed_size))
+    }
+
     fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag> {
         let Some(idx) = self.entry_index(path) else {
             return Err(missing(path, self.source_name()));
@@ -2206,6 +2251,8 @@ mod tests {
         let source = YpfSource::open(&path, Codec::Cp932).unwrap();
         let key = LookupKey::new(b"cg/big.png", Codec::Cp932).unwrap();
         assert_eq!(source.open_prefix(&key, 64).unwrap(), raw[..64]);
+        assert_eq!(source.open_range(&key, 10, 32).unwrap(), raw[10..42]);
+        assert_eq!(source.file_len(&key), None);
         assert_eq!(source.open(&key).unwrap(), raw);
         std::fs::remove_dir_all(&dir).ok();
     }

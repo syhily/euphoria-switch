@@ -52,6 +52,22 @@ impl DataSource for MemSource {
             .cloned()
             .ok_or_else(|| missing(path, self.source_name()))
     }
+
+    fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
+        self.open_range(path, 0, max)
+    }
+
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        let bytes = self.files.get(path).ok_or_else(|| missing(path, self.source_name()))?;
+        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+        let end = start.saturating_add(len).min(bytes.len());
+        Ok(bytes[start..end].to_vec())
+    }
+
+    fn file_len(&self, path: &LookupKey) -> Option<u64> {
+        self.files.get(path).map(|bytes| bytes.len() as u64)
+    }
+
     fn exists(&self, path: &LookupKey) -> bool {
         self.files.contains_key(path)
     }
@@ -105,6 +121,27 @@ impl DataSource for SharedMem {
             .open(path)
     }
 
+    fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .open_prefix(path, max)
+    }
+
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .open_range(path, offset, len)
+    }
+
+    fn file_len(&self, path: &LookupKey) -> Option<u64> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .file_len(path)
+    }
+
     fn exists(&self, path: &LookupKey) -> bool {
         self.inner
             .lock()
@@ -135,6 +172,9 @@ mod tests {
         src.insert(br"CG\Ev\A.PNG", vec![1, 2, 3]).unwrap();
         let key = LookupKey::new(b"cg/ev/a.png", Codec::Cp932).unwrap();
         assert_eq!(src.open(&key).unwrap(), vec![1, 2, 3]);
+        assert_eq!(src.open_prefix(&key, 2).unwrap(), vec![1, 2]);
+        assert_eq!(src.open_range(&key, 1, 2).unwrap(), vec![2, 3]);
+        assert_eq!(src.file_len(&key), Some(3));
         assert!(src.exists(&key));
         let root = src.list(&LookupKey::root()).unwrap();
         assert_eq!(root.len(), 1);

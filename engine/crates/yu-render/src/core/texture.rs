@@ -197,6 +197,12 @@ enum MovieSlot {
         container: std::rc::Rc<yu_format::ymv::DecryptedYmv>,
     },
 
+    Indexed {
+        path: Vec<u8>,
+        lookup: LookupKey,
+        index: std::rc::Rc<yu_format::ymv::YmvIndex>,
+    },
+
     Broken {
         path: Vec<u8>,
         code: String,
@@ -806,10 +812,32 @@ impl TextureStore {
             if !self.source.exists(&lookup) {
                 continue;
             }
+            if let Some(file_len) = self.source.file_len(&lookup) {
+                let Ok(header) = self.source.open_prefix(&lookup, yu_format::ymv::HEADER_BYTES) else {
+                    continue;
+                };
+                slot = match yu_format::ymv::Ymv::parse_header(&header, &candidate).and_then(|info| {
+                    let need = yu_format::ymv::YmvIndex::tables_len(info, &candidate)?;
+                    let tables = self.source.open_prefix(&lookup, need)?;
+                    yu_format::ymv::YmvIndex::parse_tables(&tables, file_len, &candidate)
+                }) {
+                    Ok(index) => MovieSlot::Indexed {
+                        path: candidate,
+                        lookup,
+                        index: std::rc::Rc::new(index),
+                    },
+                    Err(diag) => MovieSlot::Broken {
+                        path: candidate,
+                        code: diag.code.to_string(),
+                        detail: diag.detail.clone(),
+                    },
+                };
+                break;
+            }
             let Ok(bytes) = self.source.open(&lookup) else {
                 continue;
             };
-            slot = match yu_format::ymv::DecryptedYmv::parse(&bytes, &candidate) {
+            slot = match yu_format::ymv::DecryptedYmv::from_vec(bytes, &candidate) {
                 Ok(container) => MovieSlot::Ready {
                     path: candidate,
                     container: std::rc::Rc::new(container),
@@ -1114,7 +1142,9 @@ impl TextureStore {
     }
 
     fn load_movie_inner(&mut self, asset: &[u8], frame: u32) -> Cached {
-        let container = match self.movie_container(asset) {
+        let slot = self.movie_container(asset);
+        let owned_planes: Option<(Vec<u8>, usize, usize)>;
+        let (candidate, color_jpeg, alpha_jpeg): (Vec<u8>, &[u8], Option<&[u8]>) = match &slot {
             MovieSlot::Missing => {
                 return Cached {
                     resolved: None,
@@ -1133,31 +1163,69 @@ impl TextureStore {
                         .with_detail(format!("{code}: {detail}"))),
                 };
             }
-            MovieSlot::Ready { path, container } => (path, container),
+            MovieSlot::Ready { path, container } => {
+                let info = container.info();
+                if frame >= info.frames {
+                    return movie_frame_error(path, asset, frame, info.frames);
+                }
+                let Some((color, alpha)) = container.frame_planes(frame) else {
+                    return Cached {
+                        resolved: Some(std::rc::Rc::from(path.as_slice())),
+                        result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                            .at_data(asset.to_vec(), 0)
+                            .with_detail(format!("the segment range of frame {frame} is unreadable"))),
+                    };
+                };
+                (path.clone(), color, alpha)
+            }
+            MovieSlot::Indexed { path, lookup, index } => {
+                let info = index.info();
+                if frame >= info.frames {
+                    return movie_frame_error(path, asset, frame, info.frames);
+                }
+                let Some((start, color_len, alpha_len)) = index.frame_span(frame) else {
+                    return Cached {
+                        resolved: Some(std::rc::Rc::from(path.as_slice())),
+                        result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                            .at_data(asset.to_vec(), 0)
+                            .with_detail(format!("the segment range of frame {frame} is unreadable"))),
+                    };
+                };
+                let total = color_len.saturating_add(alpha_len);
+                let mut raw = match self.source.open_range(lookup, start, total) {
+                    Ok(bytes) if bytes.len() == total => bytes,
+                    Ok(bytes) => {
+                        return Cached {
+                            resolved: Some(std::rc::Rc::from(path.as_slice())),
+                            result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                                .at_data(asset.to_vec(), start)
+                                .with_detail(format!(
+                                    "frame {frame} read was truncated (expected {total} bytes, got {})",
+                                    bytes.len()
+                                ))),
+                        };
+                    }
+                    Err(diag) => {
+                        return Cached {
+                            resolved: Some(std::rc::Rc::from(path.as_slice())),
+                            result: Err(diag),
+                        };
+                    }
+                };
+                yu_format::ymv::decrypt_in_place(&mut raw[..color_len]);
+                if alpha_len > 0 {
+                    yu_format::ymv::decrypt_in_place(&mut raw[color_len..color_len + alpha_len]);
+                }
+                owned_planes = Some((raw, color_len, alpha_len));
+                let (buf, color_len, alpha_len) = owned_planes.as_ref().expect("set above");
+                let color = &buf[..*color_len];
+                let alpha = (*alpha_len > 0).then(|| &buf[*color_len..*color_len + *alpha_len]);
+                (path.clone(), color, alpha)
+            }
         };
-        let (candidate, container) = container;
-        let ymv = &container;
-        let info = ymv.info();
-        if frame >= info.frames {
-            return Cached {
-                resolved: Some(std::rc::Rc::from(candidate.as_slice())),
-                result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
-                    .at_data(asset.to_vec(), 0)
-                    .with_detail(format!(
-                        "frame number {frame} out of range ({} frames; the gfx side should have clamped)",
-                        info.frames
-                    ))),
-            };
-        }
-        let Some((color_jpeg, alpha_jpeg)) = ymv.frame_planes(frame) else {
-            return Cached {
-                resolved: Some(std::rc::Rc::from(candidate.as_slice())),
-                result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
-                    .at_data(asset.to_vec(), 0)
-                    .with_detail(format!("the segment range of frame {frame} is unreadable"))),
-            };
-        };
-        let color = match image::load_from_memory(color_jpeg) {
+        let color = match image::load_from_memory_with_format(color_jpeg, image::ImageFormat::Jpeg)
+            .or_else(|_| image::load_from_memory(color_jpeg))
+        {
             Ok(img) => img.to_rgb8(),
             Err(err) => {
                 return Cached {
@@ -1179,32 +1247,44 @@ impl TextureStore {
         }
 
         let mut alpha_note = None;
-        let alpha = alpha_jpeg.and_then(|jpeg| match image::load_from_memory(jpeg) {
-            Ok(img) => {
-                let luma = img.to_luma8();
-                if luma.width() == width && luma.height() == height {
-                    Some(luma.into_raw())
-                } else {
-                    alpha_note = Some(format!(
-                        "alpha plane {}x{} disagrees with the color plane {}x{}; treated as opaque",
-                        luma.width(),
-                        luma.height(),
-                        width,
-                        height
-                    ));
+        let alpha = alpha_jpeg.and_then(|jpeg| {
+            match image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+                .or_else(|_| image::load_from_memory(jpeg))
+            {
+                Ok(img) => {
+                    let luma = img.to_luma8();
+                    if luma.width() == width && luma.height() == height {
+                        Some(luma.into_raw())
+                    } else {
+                        alpha_note = Some(format!(
+                            "alpha plane {}x{} disagrees with the color plane {}x{}; treated as opaque",
+                            luma.width(),
+                            luma.height(),
+                            width,
+                            height
+                        ));
+                        None
+                    }
+                }
+                Err(err) => {
+                    alpha_note = Some(format!("alpha plane JPEG decode failed: {err}; treated as opaque"));
                     None
                 }
             }
-            Err(err) => {
-                alpha_note = Some(format!("alpha plane JPEG decode failed: {err}; treated as opaque"));
-                None
-            }
         });
-        let mut rgba = Vec::with_capacity(color.as_raw().len() / 3 * 4);
         let rgb = color.as_raw();
-        for (i, px) in rgb.chunks_exact(3).enumerate() {
-            rgba.extend_from_slice(px);
-            rgba.push(alpha.as_ref().map_or(255, |a| a[i]));
+        let pixel_count = rgb.len() / 3;
+        let mut rgba = vec![0u8; pixel_count * 4];
+        if let Some(alpha) = alpha.as_deref() {
+            for ((dst, px), &alpha) in rgba.chunks_exact_mut(4).zip(rgb.chunks_exact(3)).zip(alpha.iter()) {
+                dst[..3].copy_from_slice(px);
+                dst[3] = alpha;
+            }
+        } else {
+            for (dst, px) in rgba.chunks_exact_mut(4).zip(rgb.chunks_exact(3)) {
+                dst[..3].copy_from_slice(px);
+                dst[3] = 255;
+            }
         }
         if let Some(note) = alpha_note {
             log::warn!(
@@ -1476,6 +1556,17 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
         }
     }
     out
+}
+
+fn movie_frame_error(path: &[u8], asset: &[u8], frame: u32, frames: u32) -> Cached {
+    Cached {
+        resolved: Some(std::rc::Rc::from(path)),
+        result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+            .at_data(asset.to_vec(), 0)
+            .with_detail(format!(
+                "frame number {frame} out of range ({frames} frames; the gfx side should have clamped)"
+            ))),
+    }
 }
 
 fn unimplemented(code: &'static str, path: Vec<u8>, detail: impl Into<String>) -> Diag {
@@ -1845,6 +1936,10 @@ mod tests {
             vec![ImageFormat::Png],
         );
 
+        assert!(matches!(
+            store.movie_container(b"pac/sample2"),
+            MovieSlot::Indexed { .. }
+        ));
         let tex = store.resolve_movie(b"pac/sample2", 0).expect("frame 0");
         assert_eq!((tex.width, tex.height), (3, 2));
         let px = tex.pixel(1, 1).expect("pixel");

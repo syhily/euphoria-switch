@@ -50,6 +50,17 @@ pub trait DataSource: Send + Sync {
         Ok(bytes)
     }
 
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        let bytes = self.open(path)?;
+        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+        let end = start.saturating_add(len).min(bytes.len());
+        Ok(bytes[start..end].to_vec())
+    }
+
+    fn file_len(&self, _path: &LookupKey) -> Option<u64> {
+        None
+    }
+
     fn exists(&self, path: &LookupKey) -> bool;
 
     fn list(&self, path: &LookupKey) -> Result<Vec<Entry>, Diag>;
