@@ -1017,6 +1017,115 @@ mod tests {
         }
     }
 
+    fn resident_crop_chain(store: &mut TextureStore) -> (GfxState, [CopyId; 3]) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        gfx.set_resident_assets(store.resident_assets());
+        let layer = |key: &[u8]| yu_gfx::path::normalize(key, None, false).path;
+        store.insert_rgba(b"patch", 3, 2, [PAPER, INK, OTHER, OTHER, PAPER, INK].concat());
+        gfx.set_layer_asset(&layer(b"src"), b"patch".to_vec(), SizeU32 { width: 3, height: 2 });
+        let crop = |src: &[u8], dst: &[u8], kind, rect| {
+            let mut args = vec![
+                arg(&table, "CGACT", "ID", Value::Str(src.to_vec())),
+                arg(&table, "CGACT", "ID2", Value::Str(dst.to_vec())),
+                arg(&table, "CGACT", kind, Value::Int(1)),
+            ];
+            for (field, value) in ["X", "Y", "X2", "Y2"].into_iter().zip(rect) {
+                args.push(arg(&table, "CGACT", field, Value::Int(value)));
+            }
+            call(1, "CGACT", args)
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            crop(b"src", b"left", "COPY", [1, -1, 4, 1]),
+            crop(b"left", b"right", "COPY2", [1, 1, 2, 3]),
+            crop(b"left", b"empty", "COPY2", [2, 0, 3, 1]),
+        ]);
+        store.insert_rgba(b"patch", 3, 2, [255; 4].repeat(6));
+        gfx.consume_events(&[
+            call(
+                1,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        let ids = [b"left".as_slice(), b"right", b"empty"].map(|key| {
+            let TextureRef::Snapshot(id) = gfx.layer(&layer(key)).unwrap().texture else {
+                panic!("snapshot")
+            };
+            id
+        });
+        (gfx, ids)
+    }
+
+    fn resident_crop_expected() -> [Vec<u8>; 3] {
+        let blank = [0; 4];
+        [
+            [INK, OTHER, blank, PAPER, INK, blank].concat(),
+            [INK, blank, blank, blank, blank, blank].concat(),
+            blank.repeat(6),
+        ]
+    }
+
+    #[test]
+    fn resident_crop_chain_soft_and_save() {
+        let mut store = glyph_store();
+        let (gfx, ids) = resident_crop_chain(&mut store);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let mut renderer = SoftRenderer::new(store);
+        renderer.render_frame(&gfx.frame());
+        for ((id, name), expected) in ids
+            .into_iter()
+            .zip([b"left".as_slice(), b"right", b"empty"])
+            .zip(resident_crop_expected())
+        {
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+            assert_eq!(capture.capture(&gfx, name).unwrap().unwrap().rgba, expected);
+        }
+        assert!(gfx.copies().is_empty());
+        assert_eq!(capture.snapshot_replays, 0);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn resident_crop_chain_gpu() {
+        let mut store = glyph_store();
+        let (gfx, ids) = resident_crop_chain(&mut store);
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        renderer.set_defer_snapshots(false);
+        let frame = gfx.frame();
+        renderer.render_frame_streaming(&frame).unwrap();
+        for (id, expected) in ids.into_iter().zip(resident_crop_expected()) {
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+        }
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(renderer.render_phases().copy_count, 0);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn hidden_resident_crop_releases_gpu_storage_and_can_reappear() {
+        let mut store = glyph_store();
+        let (gfx, ids) = resident_crop_chain(&mut store);
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        renderer.set_defer_snapshots(true);
+        let mut frame = gfx.frame();
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert!(renderer.has_snapshot(ids[0]));
+        let passes = std::mem::take(&mut frame.passes);
+        frame.frame += 1;
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert!(!renderer.has_snapshot(ids[0]), "unused crop retained by GPU");
+        frame.frame += 1;
+        frame.passes = passes;
+        renderer.render_frame_streaming(&frame).unwrap();
+        assert_eq!(
+            renderer.read_snapshot(ids[0]).unwrap().rgba,
+            resident_crop_expected()[0]
+        );
+    }
+
     fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));

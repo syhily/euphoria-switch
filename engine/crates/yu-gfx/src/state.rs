@@ -4646,7 +4646,7 @@ impl GfxState {
         if !texture_copy && !source_is_group && !source_missing {
             let frozen = self.layer_surface(source).and_then(|surface| {
                 let (display, _) = snapshot_region_display(surface.size(), region)?;
-                surface.copy_region(region, display)
+                Some(surface.copy_region(region, display))
             });
             if let Some(surface) = frozen {
                 if matches!(surface, crate::FrozenSurface::Asset(_)) {

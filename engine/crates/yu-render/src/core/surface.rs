@@ -20,7 +20,25 @@ impl Surface {
     pub fn from_frozen(surface: &yu_gfx::FrozenSurface) -> Self {
         match surface {
             yu_gfx::FrozenSurface::Fill(fill) => Self::from_fill(*fill),
-            yu_gfx::FrozenSurface::Asset(asset) => Self::from_texture(&asset.pixels),
+            yu_gfx::FrozenSurface::Asset(asset) => {
+                let src = &asset.pixels;
+                if asset.is_full() {
+                    return Self::from_texture(src);
+                }
+                let ((x, y), size) = asset.region();
+                let mut out = Self::new(src.width, src.height, [0; 4]);
+                blit_rgba(
+                    src.width,
+                    src.height,
+                    &src.rgba,
+                    &mut out,
+                    i64::from(x),
+                    i64::from(y),
+                    i64::from(x + size.width) - 1,
+                    i64::from(y + size.height) - 1,
+                );
+                out
+            }
         }
     }
 

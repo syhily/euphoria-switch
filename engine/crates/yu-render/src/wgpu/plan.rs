@@ -30,7 +30,7 @@ const SLOW_OP_WARN_US: u64 = 20_000;
 const SLOW_OP_TRACE_US: u64 = 5_000;
 
 #[derive(Default)]
-struct PlanReads {
+pub(super) struct PlanReads {
     snapshots: BTreeSet<CopyId>,
     layers: BTreeSet<LayerId>,
 }
@@ -102,7 +102,10 @@ struct SnapshotDedupKey {
     full: bool,
 }
 
-fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> PlanReads {
+pub(super) fn plan_reads(frame: &CompositorFrame, targets: &TargetSet) -> PlanReads {
+    if !targets.defer_enabled() {
+        return PlanReads::default();
+    }
     let mut reads = PlanReads {
         snapshots: BTreeSet::new(),
         layers: BTreeSet::new(),
@@ -170,8 +173,13 @@ fn plan_reads(frame: &CompositorFrame, layers: &HashMap<&LayerId, &Layer>) -> Pl
         reads.layers.insert(id.clone());
     }
 
-    for (id, layer) in layers {
-        if reads.layers.contains(*id) {
+    for (id, snapshot) in &frame.screen_snapshots {
+        if !targets.has_snapshot(*id) {
+            reads.snapshots.extend(snapshot.snapshot_textures.iter().copied());
+        }
+    }
+    for layer in &frame.layers {
+        if reads.layers.contains(&layer.id) {
             if let TextureRef::Snapshot(snapshot) = &layer.texture {
                 reads.snapshots.insert(*snapshot);
             }
@@ -239,9 +247,10 @@ fn dead_full_writes(frame: &CompositorFrame) -> BTreeSet<(LayerId, u64)> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn prepare_frozen(
+pub(super) fn prepare_frozen(
     ctx: &GpuContext,
     frame: &CompositorFrame,
+    reads: &PlanReads,
     store: &mut TextureStore,
     gpu: &mut TextureCache,
     pipelines: &mut PipelineCache,
@@ -252,18 +261,67 @@ pub(crate) fn prepare_frozen(
     surfaces.begin_frame(frame.frame);
     let materialized = targets.materialized_ids();
     let mut live = live_snapshots(frame, &materialized);
-    live.extend(frame.frozen_pixels.keys().copied());
-    targets.prune_snapshots(&live, pipelines);
-    let mut vertices: Vec<Vertex> = Vec::new();
-    let mut passes = Vec::new();
     for (&id, surface) in &frame.frozen_pixels {
-        if targets.has_snapshot(id) {
+        if targets.defer_enabled()
+            && !reads.snapshots.contains(&id)
+            && matches!(surface, yu_gfx::FrozenSurface::Asset(asset) if !asset.is_full())
+        {
+            live.remove(&id);
+        } else {
+            live.insert(id);
+        }
+    }
+    targets.prune_snapshots(&live, pipelines);
+    let mut plan = FramePlan::default();
+    let mut sources = HashMap::new();
+    let mut crops = HashMap::new();
+    let mut keepalive = BTreeMap::new();
+    let mut writes = SurfaceWrites {
+        passes: &mut plan.passes,
+        vertices: &mut plan.vertices,
+        aux: &mut plan.aux_bind_groups,
+        transition: &mut plan.transition_bind_groups,
+        transition_buffers: &mut plan.transition_buffers,
+        views: &mut plan.views,
+        textures: &mut plan.textures,
+        keepalive: &mut keepalive,
+    };
+    for (&id, surface) in &frame.frozen_pixels {
+        if !live.contains(&id) || targets.has_snapshot(id) {
             continue;
         }
         let fill = match surface {
             yu_gfx::FrozenSurface::Asset(asset) => {
-                let tex = gpu.frozen_asset(ctx, store, asset)?;
-                targets.set_snapshot(id, tex);
+                let source = match sources.entry(Rc::as_ptr(&asset.pixels)) {
+                    std::collections::hash_map::Entry::Occupied(entry) => Rc::clone(entry.get()),
+                    std::collections::hash_map::Entry::Vacant(entry) => {
+                        Rc::clone(entry.insert(gpu.frozen_asset(ctx, store, asset)?))
+                    }
+                };
+                if asset.is_full() {
+                    targets.set_snapshot(id, source);
+                    continue;
+                }
+                let (origin, size) = asset.region();
+                let key = (source.id, origin, size.width, size.height);
+                let tex = if let Some(tex) = crops.get(&key) {
+                    surfaces.stats_mut().snapshot_deduped += 1;
+                    Rc::clone(tex)
+                } else {
+                    let tex = crop_texture(
+                        ctx,
+                        surfaces,
+                        &mut writes,
+                        &source,
+                        (source.width, source.height),
+                        origin,
+                        (size.width, size.height),
+                    )
+                    .map_err(|detail| Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(detail))?;
+                    crops.insert(key, Rc::clone(&tex));
+                    tex
+                };
+                prepared.push((id, tex));
                 continue;
             }
             yu_gfx::FrozenSurface::Fill(fill) => fill,
@@ -288,9 +346,9 @@ pub(crate) fn prepare_frozen(
             pass.clear_targets.push(out.id);
             pipelines.ensure_paint_pipeline(ctx, false)?;
             pipelines.ensure_paint_bind_group(ctx, false, color)?;
-            let first_vertex = vertices.len() as u32;
+            let first_vertex = writes.vertices.len() as u32;
             push_quad(
-                &mut vertices,
+                writes.vertices,
                 width,
                 height,
                 0.0,
@@ -306,25 +364,19 @@ pub(crate) fn prepare_frozen(
                 first_vertex,
             });
         }
-        passes.push(pass);
+        writes.passes.push(pass);
+        writes.views.insert(out.id, out.view.clone());
         surfaces.stats_mut().surface_passes += 1;
         prepared.push((id, out));
-    }
-    let mut plan = FramePlan {
-        passes,
-        vertices,
-        ..Default::default()
-    };
-    for (_, tex) in prepared {
-        plan.views.insert(tex.id, tex.view.clone());
     }
     Ok(plan)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn plan(
+pub(super) fn plan(
     ctx: &GpuContext,
     frame: &CompositorFrame,
+    reads: &PlanReads,
     textures: &mut TextureStore,
     gpu: &mut TextureCache,
     pipelines: &mut PipelineCache,
@@ -475,11 +527,6 @@ pub(crate) fn plan(
 
     let layer_index: HashMap<&LayerId, &Layer> = plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
 
-    let reads = if targets.defer_enabled() {
-        plan_reads(frame, &layer_index)
-    } else {
-        PlanReads::default()
-    };
     if targets.defer_enabled() {
         let pending = targets.deferred_ids();
         let mut crops = BTreeMap::new();
@@ -655,7 +702,7 @@ pub(crate) fn plan(
                         &mut acc,
                         pass_target,
                         copy,
-                        &reads,
+                        reads,
                         &mut snapshot_dedup,
                         tuning,
                     );
@@ -2618,10 +2665,30 @@ fn materialize_snapshot_copy(
     snapshot: &DeferredSnapshot,
 ) -> Result<Rc<TexRef>, String> {
     let materialized = materialize(ctx, pipelines, surfaces, writes, &snapshot.source, "copy source")?;
-    let out = surfaces.acquire(ctx, snapshot.out_w, snapshot.out_h, "copy snapshot")?;
+    crop_texture(
+        ctx,
+        surfaces,
+        writes,
+        &materialized.tex,
+        (snapshot.out_w, snapshot.out_h),
+        (snapshot.clip_x0 as u32, snapshot.clip_y0 as u32),
+        (snapshot.clip_w, snapshot.clip_h),
+    )
+}
+
+fn crop_texture(
+    ctx: &GpuContext,
+    surfaces: &mut LayerSurfaces,
+    writes: &mut SurfaceWrites<'_>,
+    source: &Rc<TexRef>,
+    (out_w, out_h): (u32, u32),
+    origin: (u32, u32),
+    (width, height): (u32, u32),
+) -> Result<Rc<TexRef>, String> {
+    let out = surfaces.acquire(ctx, out_w, out_h, "copy snapshot")?;
     writes.remember(&out);
 
-    if snapshot.clip_w < snapshot.out_w || snapshot.clip_h < snapshot.out_h {
+    if width < out_w || height < out_h {
         let mut pass = PlannedPass {
             target: Some(PlannedTarget::Commands),
             ..PlannedPass::default()
@@ -2629,19 +2696,10 @@ fn materialize_snapshot_copy(
         pass.clear_targets.push(out.id);
         writes.passes.push(pass);
     }
-    if snapshot.clip_w == 0 || snapshot.clip_h == 0 {
+    if width == 0 || height == 0 {
         return Ok(out);
     }
-    push_blit(
-        writes,
-        "copy",
-        &materialized.tex,
-        &out,
-        (snapshot.clip_x0 as u32, snapshot.clip_y0 as u32),
-        (0, 0),
-        snapshot.clip_w,
-        snapshot.clip_h,
-    )?;
+    push_blit(writes, "copy", source, &out, origin, (0, 0), width, height)?;
     surfaces.stats_mut().blits += 1;
     Ok(out)
 }

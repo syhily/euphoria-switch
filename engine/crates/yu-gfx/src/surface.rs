@@ -34,6 +34,19 @@ impl Texture {
 pub struct FrozenAsset {
     pub key: Rc<[u8]>,
     pub pixels: Rc<Texture>,
+    origin: (u32, u32),
+    covered: SizeU32,
+    display: SizeU32,
+}
+
+impl FrozenAsset {
+    pub fn region(&self) -> ((u32, u32), SizeU32) {
+        (self.origin, self.covered)
+    }
+
+    pub fn is_full(&self) -> bool {
+        self.covered.width == self.pixels.width && self.covered.height == self.pixels.height
+    }
 }
 
 impl std::fmt::Debug for FrozenAsset {
@@ -47,7 +60,11 @@ impl std::fmt::Debug for FrozenAsset {
 
 impl PartialEq for FrozenAsset {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.pixels, &other.pixels) && self.key == other.key
+        Rc::ptr_eq(&self.pixels, &other.pixels)
+            && self.key == other.key
+            && self.origin == other.origin
+            && self.covered == other.covered
+            && self.display == other.display
     }
 }
 
@@ -57,19 +74,37 @@ pub enum FrozenSurface {
     Asset(FrozenAsset),
 }
 
+pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
+    let left = start.clamp(0, i64::from(limit));
+    let right = end.saturating_add(1).clamp(0, i64::from(limit));
+    (left as u32, (right - left).max(0) as u32)
+}
+
 impl FrozenSurface {
-    pub(crate) fn copy_region(self, region: crate::CopyRegion, display: SizeU32) -> Option<Self> {
+    pub(crate) fn copy_region(self, region: crate::CopyRegion, display: SizeU32) -> Self {
         match self {
-            Self::Fill(fill) => Some(Self::Fill(fill.crop(region, display))),
-            Self::Asset(_) if region == crate::CopyRegion::Full => Some(self),
-            _ => None,
+            Self::Fill(fill) => Self::Fill(fill.crop(region, display)),
+            Self::Asset(mut asset) => {
+                let (x, y, x2, y2) = region.resolve(asset.pixels.width, asset.pixels.height);
+                let (dx, width) = clip_axis(x, x2, asset.covered.width);
+                let (dy, height) = clip_axis(y, y2, asset.covered.height);
+                asset.origin.0 += dx;
+                asset.origin.1 += dy;
+                asset.covered = SizeU32 { width, height };
+                asset.display = display;
+                Self::Asset(asset)
+            }
         }
     }
 
     pub fn pixel(&self, x: i64, y: i64) -> Option<[u8; 4]> {
         let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
         match self {
-            Self::Asset(asset) => asset.pixels.pixel(x, y),
+            Self::Asset(asset) if x < asset.covered.width && y < asset.covered.height => {
+                asset.pixels.pixel(asset.origin.0 + x, asset.origin.1 + y)
+            }
+            Self::Asset(asset) if x < asset.pixels.width && y < asset.pixels.height => Some([0; 4]),
+            Self::Asset(_) => None,
             Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => Some(fill.rgba),
             Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => Some([0; 4]),
             Self::Fill(_) => None,
@@ -79,10 +114,7 @@ impl FrozenSurface {
     pub fn size(&self) -> SizeU32 {
         match self {
             Self::Fill(fill) => fill.display,
-            Self::Asset(asset) => SizeU32 {
-                width: asset.pixels.width,
-                height: asset.pixels.height,
-            },
+            Self::Asset(asset) => asset.display,
         }
     }
 }
@@ -107,8 +139,15 @@ impl ResidentAssets {
         if len == 0 || len.checked_mul(4)? != pixels.rgba.len() as u64 {
             return None;
         }
+        let size = SizeU32 {
+            width: pixels.width,
+            height: pixels.height,
+        };
         Some(FrozenAsset {
             key: Rc::clone(key),
+            origin: (0, 0),
+            covered: size,
+            display: size,
             pixels,
         })
     }

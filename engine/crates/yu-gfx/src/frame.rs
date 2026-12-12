@@ -242,13 +242,8 @@ impl FrozenFill {
     pub(crate) fn crop(mut self, region: crate::CopyRegion, display: SizeU32) -> Self {
         self.display = display;
         let (x, y, x2, y2) = region.resolve(self.canvas.width, self.canvas.height);
-        let extent = |start: i64, end: i64, limit: u32| {
-            let left = start.clamp(0, i64::from(limit));
-            let right = end.saturating_add(1).clamp(0, i64::from(limit));
-            (right - left).max(0) as u32
-        };
-        self.covered.width = extent(x, x2, self.covered.width);
-        self.covered.height = extent(y, y2, self.covered.height);
+        self.covered.width = crate::surface::clip_axis(x, x2, self.covered.width).1;
+        self.covered.height = crate::surface::clip_axis(y, y2, self.covered.height).1;
         if self.covered.width == 0 || self.covered.height == 0 {
             self.covered = self.canvas;
             self.rgba = [0; 4];
