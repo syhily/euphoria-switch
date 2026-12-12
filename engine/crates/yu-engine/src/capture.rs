@@ -548,7 +548,7 @@ mod tests {
         let fmt = CommandTable {
             version: 495,
             commands: vec![
-                command("CG", &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY"]),
+                command("CG", &["ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE"]),
                 command(
                     "CGACT",
                     &["ID", "ID2", "COPY", "COPY2", "RECTPAINT3", "SET", "X", "Y", "X2", "Y2"],
@@ -770,6 +770,129 @@ mod tests {
         let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
         store.insert_rgba(b"patch", pixels.width, pixels.height, pixels.rgba.clone());
         store
+    }
+
+    fn patch_frame(width: u32, height: u32, mode: i64, alpha: i64, filter: yu_gfx::FilterMode) -> CompositorFrame {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(width, height));
+        config.clear = yu_gfx::Clear::explicit([60, 120, 180, 255]);
+        config.filter = yu_gfx::TextureFilter::engine_settings(filter, filter, yu_gfx::MipFilter::None);
+        let mut gfx = GfxState::new(table.clone(), config);
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
+                    arg(&table, "CG", "MODE", Value::Int(mode)),
+                    arg(&table, "CG", "A", Value::Int(alpha)),
+                    arg(&table, "CG", "SX", Value::Int(width.into())),
+                    arg(&table, "CG", "SY", Value::Int(height.into())),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        gfx.frame()
+    }
+
+    fn check_blend_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {
+        let pixels = Surface {
+            width: 4,
+            height: 1,
+            rgba: [0, 85, 128, 255].map(|a| [180, 90, 90, a]).concat(),
+        };
+        let bg = [60, 120, 180, 255];
+        for (mode, expected) in [
+            (0, [bg, [100, 110, 150, 255], [120, 105, 135, 255], [180, 90, 90, 255]]),
+            (
+                1,
+                [bg, [120, 150, 210, 255], [150, 165, 225, 255], [240, 210, 255, 255]],
+            ),
+            (2, [bg, [0, 90, 150, 255], [0, 75, 135, 255], [0, 30, 90, 255]]),
+        ] {
+            let frame = patch_frame(4, 1, mode, 256, yu_gfx::FilterMode::Point);
+            let screen = render(&frame, &pixels);
+            for (x, rgba) in expected.into_iter().enumerate() {
+                assert_eq!(screen.pixel(x as u32, 0), Some(rgba), "MODE={mode}, x={x}");
+            }
+        }
+        let opaque = Surface::new(1, 1, [180, 90, 90, 255]);
+        for (mode, alpha, expected) in [
+            (0, 0, bg),
+            (0, 85, [100, 110, 150, 255]),
+            (1, 85, [120, 150, 210, 255]),
+            (2, 85, [40, 110, 170, 255]),
+        ] {
+            let frame = patch_frame(1, 1, mode, alpha, yu_gfx::FilterMode::Point);
+            assert_eq!(
+                render(&frame, &opaque).pixel(0, 0),
+                Some(expected),
+                "MODE={mode}, A={alpha}"
+            );
+        }
+    }
+
+    #[test]
+    fn soft_screen_blend_pixels() {
+        check_blend_pixels(|frame, pixels| SoftRenderer::new(patch_store(pixels)).render_frame(frame).surface);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_screen_blend_pixels() {
+        check_blend_pixels(|frame, pixels| {
+            yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
+                .unwrap()
+                .render_frame(frame)
+                .unwrap()
+                .surface
+        });
+    }
+
+    fn check_scale_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {
+        use yu_gfx::FilterMode::{Linear, Point};
+        let ramp = |side, samples: &[u8]| Surface {
+            width: side,
+            height: side,
+            rgba: samples.iter().flat_map(|&v| [v, 192 - v, 24, 255]).collect(),
+        };
+        let source = ramp(2, &[0, 64, 128, 192]);
+        for (filter, expected) in [
+            (
+                Point,
+                [0, 0, 64, 64, 0, 0, 64, 64, 128, 128, 192, 192, 128, 128, 192, 192],
+            ),
+            (
+                Linear,
+                [0, 16, 48, 64, 32, 48, 80, 96, 96, 112, 144, 160, 128, 144, 176, 192],
+            ),
+        ] {
+            let frame = patch_frame(4, 4, 0, 256, filter);
+            let screen = render(&frame, &source);
+            assert_eq!(*screen, ramp(4, &expected), "2x magnification: {filter:?}");
+        }
+        let source = ramp(4, &[0, 8, 24, 32, 16, 24, 40, 48, 48, 56, 72, 80, 64, 72, 88, 96]);
+        let frame = patch_frame(2, 2, 0, 256, Linear);
+        assert_eq!(*render(&frame, &source), ramp(2, &[12, 36, 60, 84]), "2x minification");
+    }
+
+    #[test]
+    fn soft_screen_scale_pixels() {
+        check_scale_pixels(|frame, pixels| SoftRenderer::new(patch_store(pixels)).render_frame(frame).surface);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_screen_scale_pixels() {
+        check_scale_pixels(|frame, pixels| {
+            yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
+                .unwrap()
+                .render_frame(frame)
+                .unwrap()
+                .surface
+        });
     }
 
     #[test]
