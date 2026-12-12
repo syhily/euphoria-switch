@@ -831,6 +831,10 @@ impl YpfSource {
     }
 
     fn read_stored(&self, entry: &YpfEntryInfo) -> Result<Vec<u8>, Diag> {
+        self.read_stored_part(entry, entry.compressed_size as usize)
+    }
+
+    fn read_stored_part(&self, entry: &YpfEntryInfo, len: usize) -> Result<Vec<u8>, Diag> {
         let mut file = self.file.lock().map_err(|_| {
             Diag::fatal(code::vfs::IO, Boundary::Data)
                 .at_data(entry.name.clone(), entry.data_offset)
@@ -838,13 +842,13 @@ impl YpfSource {
         })?;
         file.seek(SeekFrom::Start(self.base_offset + entry.data_offset))
             .map_err(|e| io_error(&self.path, e))?;
-        let mut raw = vec![0u8; entry.compressed_size as usize];
+        let mut raw = vec![0u8; len];
         file.read_exact(&mut raw).map_err(|e| {
             Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
                 .at_data(entry.name.clone(), entry.data_offset)
                 .with_detail(format!(
-                    "payload read failed ({} bytes at {:#x}): {e}",
-                    entry.compressed_size, entry.data_offset
+                    "payload read failed ({len} bytes at {:#x}): {e}",
+                    entry.data_offset
                 ))
         })?;
         Ok(raw)
@@ -929,7 +933,19 @@ impl DataSource for YpfSource {
             return Err(missing(path, self.source_name()));
         };
         let entry = &self.entries[idx];
-        if entry.compressed || max >= entry.compressed_size as usize {
+        let want = max.min(entry.uncompressed_size as usize);
+        if want == 0 {
+            return Ok(Vec::new());
+        }
+        if entry.compressed {
+            let comp_len = entry.compressed_size as usize;
+            let chunk_len = comp_len.min(want.saturating_mul(2).max(4096));
+            if chunk_len < comp_len {
+                let compressed = self.read_stored_part(entry, chunk_len)?;
+                if let Some(out) = zlib_prefix(&compressed, want) {
+                    return Ok(out);
+                }
+            }
             let mut bytes = self.open(path)?;
             bytes.truncate(max);
             return Ok(bytes);
@@ -942,23 +958,7 @@ impl DataSource for YpfSource {
                     entry.compressed_size, entry.uncompressed_size
                 )));
         }
-        let mut file = self.file.lock().map_err(|_| {
-            Diag::fatal(code::vfs::IO, Boundary::Data)
-                .at_data(entry.name.clone(), entry.data_offset)
-                .with_detail("ypf file mutex poisoned")
-        })?;
-        file.seek(SeekFrom::Start(self.base_offset + entry.data_offset))
-            .map_err(|e| io_error(&self.path, e))?;
-        let mut raw = vec![0u8; max];
-        file.read_exact(&mut raw).map_err(|e| {
-            Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
-                .at_data(entry.name.clone(), entry.data_offset)
-                .with_detail(format!(
-                    "payload prefix read failed ({max} of {} bytes at {:#x}): {e}",
-                    entry.compressed_size, entry.data_offset
-                ))
-        })?;
-        Ok(raw)
+        self.read_stored_part(entry, want)
     }
 
     fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag> {
@@ -1514,6 +1514,39 @@ fn decompress_payload(raw: &[u8], expected: u32, origin: &[u8], offset: u64) -> 
         .with_detail(format!(
             "zlib: {zlib_error}{raw_zlib_note}; snappy: {snappy_error}{wz_note}"
         )))
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn zlib_prefix(raw: &[u8], want: usize) -> Option<Vec<u8>> {
+    let mut decoder = ZlibDecoder::new(raw);
+    let mut out = vec![0u8; want];
+    let mut filled = 0usize;
+    while filled < want {
+        match decoder.read(&mut out[filled..]) {
+            Ok(0) | Err(_) => return None,
+            Ok(n) => filled += n,
+        }
+    }
+    Some(out)
+}
+
+#[cfg(target_os = "horizon")]
+fn zlib_prefix(raw: &[u8], want: usize) -> Option<Vec<u8>> {
+    let mut out = vec![0u8; want];
+    let mut consumed = 0usize;
+    let mut produced = 0usize;
+    let rc = unsafe {
+        yu_zlib_inflate(
+            raw.as_ptr(),
+            raw.len(),
+            out.as_mut_ptr(),
+            out.len(),
+            15,
+            &mut consumed,
+            &mut produced,
+        )
+    };
+    (produced == want && matches!(rc, 0 | 1 | -5)).then_some(out)
 }
 
 fn looks_like_zlib_header(raw: &[u8]) -> bool {
@@ -2125,6 +2158,56 @@ mod tests {
         assert_eq!(source.open(&key).unwrap(), payload);
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn compressed_open_prefix_inflates_small_stored_chunk() {
+        use std::io::Write as _;
+
+        let mut raw = vec![0u8; 128 * 1024];
+        raw[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+        let mut state = 0x1234_5678u32;
+        for byte in &mut raw[8..] {
+            state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+            *byte = (state >> 24) as u8;
+        }
+        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        encoder.write_all(&raw).unwrap();
+        let compressed = encoder.finish().unwrap();
+        assert!(compressed.len() > 32 * 1024);
+        assert_eq!(zlib_prefix(&compressed[..4096], 64).unwrap(), raw[..64]);
+
+        let name = b"cg\\big.png";
+        let entry_len = 5 + name.len() + ENTRY_META_LEN;
+        let data_start = HEADER_LEN + entry_len;
+        let mut pack = Vec::new();
+        pack.extend_from_slice(&YPF_MAGIC);
+        pack.extend_from_slice(&495u32.to_le_bytes());
+        pack.extend_from_slice(&1u32.to_le_bytes());
+        pack.extend_from_slice(&(data_start as u32).to_le_bytes());
+        pack.extend_from_slice(&[0u8; 16]);
+        pack.extend_from_slice(&murmur2(name, 0).to_le_bytes());
+        pack.push(name_len_code(name.len() as u8, 495));
+        pack.extend(name.iter().map(|b| !*b));
+        pack.push(2);
+        pack.push(1);
+        pack.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+        pack.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+        pack.extend_from_slice(&(data_start as u64).to_le_bytes());
+        pack.extend_from_slice(&murmur2(&compressed, 0).to_le_bytes());
+        pack.extend_from_slice(&compressed);
+
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("yu-vfs-prefix-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("prefix.ypf");
+        std::fs::write(&path, pack).unwrap();
+        let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+        let key = LookupKey::new(b"cg/big.png", Codec::Cp932).unwrap();
+        assert_eq!(source.open_prefix(&key, 64).unwrap(), raw[..64]);
+        assert_eq!(source.open(&key).unwrap(), raw);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

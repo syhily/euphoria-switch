@@ -60,6 +60,17 @@ impl DataSource for Mount {
         Err(missing(path, self.source_name()))
     }
 
+    fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
+        for source in self.sources.iter().rev() {
+            match source.open_prefix(path, max) {
+                Ok(bytes) => return Ok(bytes),
+                Err(diag) if diag.is_missing() => continue,
+                Err(diag) => return Err(diag),
+            }
+        }
+        Err(missing(path, self.source_name()))
+    }
+
     fn exists(&self, path: &LookupKey) -> bool {
         self.sources.iter().rev().any(|s| s.exists(path))
     }
@@ -136,6 +147,37 @@ mod tests {
         assert_eq!(names, vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]);
 
         assert_eq!(root[0].size, Some(6));
+    }
+
+    #[test]
+    fn open_prefix_uses_source_prefix_path() {
+        struct PrefixSource;
+        impl DataSource for PrefixSource {
+            fn open(&self, _: &LookupKey) -> Result<Vec<u8>, Diag> {
+                panic!("Mount::open_prefix fell back to full open")
+            }
+
+            fn open_prefix(&self, _: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
+                Ok(b"prefix"[..max].to_vec())
+            }
+
+            fn exists(&self, _: &LookupKey) -> bool {
+                true
+            }
+
+            fn list(&self, path: &LookupKey) -> Result<Vec<Entry>, Diag> {
+                Err(missing(path, "prefix-test"))
+            }
+
+            fn source_name(&self) -> &str {
+                "prefix-test"
+            }
+        }
+
+        let mut mount = Mount::new(Codec::Cp932);
+        mount.push(Box::new(PrefixSource));
+        let key = LookupKey::new(b"asset.bin", Codec::Cp932).unwrap();
+        assert_eq!(mount.open_prefix(&key, 4).unwrap(), b"pref");
     }
 
     #[test]
