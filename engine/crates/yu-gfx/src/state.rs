@@ -3245,6 +3245,9 @@ impl GfxState {
     ) {
         self.invalidate_frame();
         self.frame = frame;
+        if self.try_apply_cg_fast(id, idno, args) {
+            return;
+        }
         self.cur_call = script.zip(pc);
         self.cur_call_cmd.clear();
         self.cur_call_cmd.push_str("CG");
@@ -3258,6 +3261,113 @@ impl GfxState {
         }
         self.apply_cg_resolved(id, idno, &params);
         self.cur_call = None;
+    }
+
+    fn try_apply_cg_fast(&mut self, id: &[u8], idno: Option<i64>, args: &[ArgValue]) -> bool {
+        if cg_file_trace() {
+            return false;
+        }
+        let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
+        let is_dir = path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
+        let Some(node) = self.nodes.get_mut(path_buf.as_slice()) else {
+            return false;
+        };
+        if node.layer.is_group() != is_dir
+            || node.layer.param_status != LayerStatus::Executable
+            || node.layer.transition.is_some()
+            || node.layer.extra.contains_key("MODE")
+            || matches!(
+                node.layer.blend.confidence(),
+                BlendConfidence::Unverified | BlendConfidence::Unimplemented
+            )
+        {
+            return false;
+        }
+        let prev_visible = node.layer.visible;
+        let prev_alpha = node.layer.alpha;
+        let prev_x = node.layer.transform.x;
+        let prev_y = node.layer.transform.y;
+        let prev_z = node.layer.z;
+
+        let mut visible = prev_visible;
+        let mut alpha = prev_alpha;
+        let mut x = prev_x;
+        let mut y = prev_y;
+        let mut z = prev_z;
+
+        for a in args {
+            let Some(name) = self.cg_names.get(usize::from(a.slot)).and_then(Option::as_deref) else {
+                return false;
+            };
+            match name {
+                "ID" | "IDNO" => {}
+                "E" => {
+                    let Some(n) = int_arg(&a.value) else {
+                        return false;
+                    };
+                    visible = n != 0;
+                }
+                "A" => {
+                    let Some(n) = int_arg(&a.value) else {
+                        return false;
+                    };
+                    let next = if a.offset {
+                        i64::from(alpha).saturating_add(n)
+                    } else {
+                        n
+                    };
+                    let Ok(v) = i16::try_from(next) else {
+                        return false;
+                    };
+                    alpha = v;
+                }
+                "X" => {
+                    let v = match &a.value {
+                        Value::Int(i) => *i as f64,
+                        Value::Float(f) => *f,
+                        Value::Str(_) => return false,
+                    };
+                    x = if a.offset { x + v } else { v };
+                }
+                "Y" => {
+                    let v = match &a.value {
+                        Value::Int(i) => *i as f64,
+                        Value::Float(f) => *f,
+                        Value::Str(_) => return false,
+                    };
+                    y = if a.offset { y + v } else { v };
+                }
+                "Z" => {
+                    let n = match &a.value {
+                        Value::Int(i) => *i,
+                        Value::Float(f) if f.is_finite() => f.round() as i64,
+                        _ => return false,
+                    };
+                    z = if a.offset { z + n } else { n };
+                }
+                _ => return false,
+            }
+        }
+
+        if visible == prev_visible
+            && alpha == prev_alpha
+            && x.to_bits() == prev_x.to_bits()
+            && y.to_bits() == prev_y.to_bits()
+            && z == prev_z
+        {
+            return true;
+        }
+        let layer = Arc::make_mut(&mut node.layer);
+        layer.visible = visible;
+        layer.alpha = alpha;
+        layer.transform.x = x;
+        layer.transform.y = y;
+        layer.z = z;
+        if alpha != prev_alpha || z != prev_z {
+            let layer_id = node.layer.id.clone();
+            self.invalidate_order(&layer_id);
+        }
+        true
     }
 
     fn apply_cg_inner(&mut self, args: &[ArgValue]) {
@@ -8532,5 +8642,39 @@ mod alpha_zero_leaf_tests {
             vec![a.display(), c.display(), b.display()],
             "after a Z change it reorders by the new order"
         );
+    }
+
+    #[test]
+    fn cg_fast_path_skips_layer_clone_on_noop_and_applies_mutations() {
+        let mut state = state();
+        state.cg_names = vec![
+            Some(std::rc::Rc::from("ID")),
+            Some(std::rc::Rc::from("A")),
+            Some(std::rc::Rc::from("Z")),
+            Some(std::rc::Rc::from("X")),
+        ];
+        let a = add(&mut state, "A", 0, 0);
+        let b = add(&mut state, "B", 256, 1);
+        let held = Arc::clone(&state.nodes.get(&a).expect("A").layer);
+        state.apply_cg_parts(b"A", None, &[ArgValue::new(1, Value::Int(0))], 1, None, None);
+        assert!(Arc::ptr_eq(&held, &state.nodes.get(&a).expect("A").layer));
+
+        state.apply_cg_parts(
+            b"A",
+            None,
+            &[
+                ArgValue::new(1, Value::Int(256)),
+                ArgValue::new(2, Value::Int(10)),
+                ArgValue::new(3, Value::Int(12)),
+            ],
+            2,
+            None,
+            None,
+        );
+        let updated = &state.nodes.get(&a).expect("A").layer;
+        assert_eq!(updated.alpha, 256);
+        assert_eq!(updated.z, 10);
+        assert_eq!(updated.transform.x, 12.0);
+        assert_eq!(screen_layer_ids(&state.frame()), vec![b.display(), a.display()]);
     }
 }
