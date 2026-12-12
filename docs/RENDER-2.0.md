@@ -89,22 +89,24 @@
 
 | 操作 | 图片资源 | 纯色表面 | COPY 副本 | 裁剪副本 | 文字表面 | 图层组 | 屏幕快照 |
 |---|---|---|---|---|---|---|---|
-| COPY / COPY2 | 矩 | 例 | 矩 | 矩 | 例 | 例 | 例 |
+| COPY / COPY2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | RECTPAINT 系列 | 待 | 例 | 矩 | 矩 | 待 | — | 待 |
-| HORIZONTAL | 例 | 待 | 矩 | 矩 | 待 | — | 待 |
-| VERTICAL | 例 | 待 | 矩 | 矩 | 待 | — | 待 |
-| REVERSE | 例 | 待 | 矩 | 矩 | 待 | — | 待 |
+| HORIZONTAL | 矩 | 矩 | 矩 | 矩 | 待 | — | 待 |
+| VERTICAL | 矩 | 矩 | 矩 | 矩 | 待 | — | 待 |
+| REVERSE | 矩 | 矩 | 矩 | 矩 | 待 | — | 待 |
 | SIZE / SIZE2 | 待 | 待 | 待 | 待 | 待 | — | 待 |
 | MERGE / MERGE2 | 例 | 待 | 待 | 待 | 待 | 待 | 待 |
 | MASK | 待 | 待 | 待 | 待 | 待 | 待 | 待 |
 | TRANSITION | 例 | 待 | 待 | 待 | 待 | 待 | 待 |
-| SAVE | 矩 | 例 | 矩 | 矩 | 待 | 待 | 例 |
+| SAVE | 矩 | 矩 | 矩 | 矩 | 待 | 待 | 例 |
+
+图片列的矩阵使用已驻留 RGBA，纯色变换使用已填充画布。未驻留资源、未填充占位层以及仍有历史依赖的层需单独验证。
 
 五层验收：
 
 1. `yu-engine/src/capture/tests/matrix.rs` 用 3×3、4×4、7×5 的逐像素 RGBA 图生成真实 CG、CGACT、CGEND 事件。参数化组合整图/裁剪、隐藏/显示、同帧/跨帧、额外共享副本、销毁和同名重建。每条命令后检查所有图层的捕获像素、存在性和可见性，渲染时读回副本。延迟实体化和池复用另见 `hidden_resident_crop_*`、`recycled_copy_*`。
 2. 验证双翻转、双反色、水平加垂直、重复填充、仅写 Alpha、写时复制、源销毁和静态帧重复渲染。独立参考执行器只用字节数组，逐像素计算；中间结果也要匹配。
-3. 在 `engine/` 运行 `cargo test --profile fast --locked -p yu-engine --lib capture::tests::matrix -- --include-ignored --nocapture --test-threads=1`。每轮 10,000 个种子跑命令期、存档捕获和软件读回；GPU 另跑 48 条参数化路径与 32 个种子。失败时将种子、首次错误位置和按块删除缩减的合法序列写入 `target/render-failures/`。重放：`YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::replay_seed -- --ignored --nocapture`。加 `YU_MATRIX_GPU=1` 启用 GPU。失败序列用相同错误和合法性约束缩减到无法再单步删除。
+3. 在 `engine/` 运行 `cargo test --profile fast --locked -p yu-engine --lib capture::tests::matrix -- --include-ignored --nocapture --test-threads=1`。每轮 10,000 个种子跑命令期、存档捕获和软件读回；GPU 另跑 192 条参数化路径（48 条副本、72 条驻留图片、72 条纯色画布）与 32 个种子。失败时将种子、首次错误位置和按块删除缩减的合法序列写入 `target/render-failures/`。重放：`YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::replay_seed -- --ignored --nocapture`。加 `YU_MATRIX_GPU=1` 启用 GPU。失败序列用相同错误和合法性约束缩减到无法再单步删除。
 4. Windows 原版差分待接入。微脚本需记录版本、输入、RGBA、CGINFO 和图层属性，特别核实 COPY 属性、颜色编码、混合、遮罩、组顺序。
 5. 固定时钟游戏回放待接入本机人工核准截图和差异报告，覆盖标题、设置各标签页、剧情、存读档及确认、CG 鉴赏、转场、销毁重建。
 
@@ -141,6 +143,7 @@
 - [x] 冻结副本整面改写：没有未迁移图像依赖时，RECTPAINT、RECTPAINT3 直接发布新纯色版本，整面纯色的 RECTPAINT2 保留 RGB 并替换透明度。`repaint_crop_*` 核对跨帧旧版本、同帧连续复制、显示宽度、文件名和渲染前存档像素；图像与 COPY 日志均为零。
 - [x] 冻结副本的整数坐标局部 RECTPAINT、RECTPAINT2、RECTPAINT3 和非纯色整面透明度写入：无旧操作依赖时，按画布裁剪并在命令期写时复制。`partial_repaint_*` 验证原裁剪、透明补边、仅写 Alpha、保留区域外 RGB、同帧中间副本以及渲染前存档读回；图像与 COPY 日志均为零。
 - [x] 无旧操作依赖的冻结副本：HORIZONTAL、VERTICAL、REVERSE 使用与局部重绘相同的写时复制路径。`transform_crop_*` 验证同帧连续变换、各步 COPY2、透明补边反色时保留 Alpha，以及渲染前存档、软件和 GPU 读回；图像与 COPY 日志均为零。
+- [x] 无旧操作依赖的驻留图片、已填充纯色画布：HORIZONTAL、VERTICAL、REVERSE 在命令期变换。图片发布写时复制版本，纯色画布只更新颜色。`direct_transforms` 比较变换前后的 COPY、COPY2 和源重建；`masked_transition_pixels` 同时验证已驻留与延迟解析的隐藏遮罩，已驻留路径无图像重放。
 - [ ] H1：迁移后的 CGACT 在命令期写入版本，进入旧日志和历史执行的次数均为 0；帧复用、隐藏、重试也须成立。
 - [x] 已驻留、无待处理图像和文字的整图 COPY/COPY2：在命令期持有解码版本，替换同名资源时保留旧缓冲区。`resident_copy_before_render_*` 验证首次渲染前同名替换和 CGEND 后的两版像素、文件名和取色，存档捕获无重放。四场景各审计点减少一条 COPY 日志。
 - [x] 已驻留图片的局部 COPY/COPY2：命令期把连续裁剪折算到同一不可变版本上的矩形，保留画布、显示尺寸和透明补边。`resident_crop_chain_*` 检查同帧替换原图、删除源、连续裁剪、存档与重复渲染；`hidden_resident_crop_*` 检查隐藏后释放 GPU 副本、再次显示时从旧版本恢复。设置页退出审计比整图迁移后再少 52 条 COPY 日志。

@@ -17,6 +17,8 @@ enum Change {
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Create(usize),
+    Canvas(usize, (usize, usize)),
+    Fill(usize),
     End(usize),
     Show(usize, bool),
     Copy(usize, usize, bool, Option<Rect>),
@@ -70,6 +72,14 @@ impl Model {
             Create(i) => {
                 self.layers[i] = Some(fixture(w, h, self.seed, i));
                 self.visible[i] = true;
+            }
+            Canvas(i, size) => {
+                assert_eq!(size, (w, h));
+                self.layers[i] = Some([0, 0, 0, 255].repeat(w * h));
+                self.visible[i] = true;
+            }
+            Fill(i) => {
+                *self.layers[i].as_mut()? = [0x35, 0x91, 0xec, 0x82].repeat(w * h);
             }
             End(i) => {
                 self.layers[i].take()?;
@@ -161,6 +171,23 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 vec![arg(table, "CG", "ID", id(i)), arg(table, "CG", "FILE", id(i))],
             )
         }
+        Canvas(i, (w, h)) => {
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", id(i)),
+                    arg(table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(table, "CG", "SX", Value::Int(w as i64)),
+                    arg(table, "CG", "SY", Value::Int(h as i64)),
+                ],
+            )
+        }
+        Fill(i) => args.extend([
+            act("ID", id(i)),
+            act("SET", Value::Int(0x823591ec)),
+            act("RECTPAINT3", Value::Int(1)),
+        ]),
         End(i) => return call(frame, "CGEND", vec![arg(table, "CGEND", "ID", id(i))]),
         Show(i, v) => {
             return call(
@@ -392,7 +419,47 @@ impl Runner {
     }
 }
 
+fn direct_transforms(runner: &mut Runner, solid: bool) {
+    for size in SIZES {
+        for change in [H, V, Invert] {
+            for visible in [false, true] {
+                for cross_frame in [false, true] {
+                    for shared in [false, true] {
+                        let mut steps = if solid {
+                            vec![Canvas(0, size), Fill(0)]
+                        } else {
+                            vec![Create(0)]
+                        };
+                        steps.push(Show(0, visible));
+                        if shared {
+                            steps.push(Copy(0, 1, true, None));
+                        }
+                        if cross_frame {
+                            steps.push(Render);
+                        }
+                        steps.extend([
+                            Modify(0, change),
+                            Copy(0, 2, false, None),
+                            Render,
+                            Modify(0, change),
+                            Render,
+                            End(0),
+                            Create(0),
+                            Render,
+                        ]);
+                        if let Err((n, err)) = runner.run(size, 42, &steps) {
+                            panic!("size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}", steps[n]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn parameterized(runner: &mut Runner) {
+    direct_transforms(runner, false);
+    direct_transforms(runner, true);
     for size in SIZES {
         let (w, h) = (size.0 as i64, size.1 as i64);
         for region in [None, Some([1, -1, w, h - 2])] {
@@ -539,6 +606,15 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         steps.push(step);
     }
     steps.push(Render);
+    if rng.take(2) == 0 {
+        steps.extend([End(0), Canvas(0, size), Fill(0)]);
+    }
+    for _ in 0..3 {
+        let dst = 1 + rng.take(3);
+        steps.push(Modify(0, [H, V, Invert][rng.take(3)]));
+        steps.push(Copy(0, dst, rng.take(2) == 0, Some(rng.rect(size))));
+    }
+    steps.extend([End(0), Render]);
     steps
 }
 
@@ -546,7 +622,8 @@ fn legal(steps: &[Step]) -> bool {
     let mut live = [false; 4];
     for &step in steps {
         match step {
-            Create(i) if !live[i] => live[i] = true,
+            Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
+            Fill(i) if live[i] => {}
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) if live[a] => live[b] = true,
             Modify(i, _) | Show(i, _) if live[i] => {}

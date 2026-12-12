@@ -1730,11 +1730,18 @@ mod tests {
         store
     }
 
-    fn check_masked_transition(mut render: impl FnMut(&CompositorFrame) -> Arc<Surface>) {
+    fn check_masked_transition(
+        assets: Option<yu_gfx::ResidentAssets>,
+        mut render: impl FnMut(&CompositorFrame) -> Arc<Surface>,
+    ) {
         let table = screen_copy_table();
         let mut config = GfxConfig::new(Viewport::new(2, 2));
         config.clear = yu_gfx::Clear::explicit([0, 0, 0, 255]);
         let mut gfx = GfxState::new(table.clone(), config);
+        let resident = assets.is_some();
+        if let Some(assets) = assets {
+            gfx.set_resident_assets(assets);
+        }
         let cg = |key, value| arg(&table, "CG", key, value);
         gfx.consume_events(&[
             call(
@@ -1789,6 +1796,9 @@ mod tests {
                 )]);
             }
             gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
+            if resident {
+                assert!(gfx.images().is_empty(), "resident mask replay at frame {frame}");
+            }
             let screen = render(&gfx.frame());
             assert_eq!(
                 screen.rgba,
@@ -1801,14 +1811,19 @@ mod tests {
     #[test]
     fn soft_masked_transition_pixels() {
         let mut renderer = SoftRenderer::new(masked_transition_store());
-        check_masked_transition(|frame| renderer.render_frame(frame).surface);
+        for assets in [None, Some(renderer.textures().resident_assets())] {
+            check_masked_transition(assets, |frame| renderer.render_frame(frame).surface);
+        }
     }
 
     #[test]
     #[ignore = "requires a GPU adapter"]
     fn gpu_masked_transition_pixels() {
         let mut renderer = yu_render::wgpu::WgpuRenderer::new(masked_transition_store()).unwrap();
-        check_masked_transition(|frame| renderer.render_frame(frame).unwrap().surface);
+        renderer.set_defer_snapshots(true);
+        for assets in [None, Some(renderer.textures_mut().resident_assets())] {
+            check_masked_transition(assets, |frame| renderer.render_frame(frame).unwrap().surface);
+        }
     }
 
     fn check_blend_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {

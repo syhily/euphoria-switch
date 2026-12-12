@@ -5666,22 +5666,37 @@ impl GfxState {
         (texts.draws.iter().cloned().collect(), signature)
     }
 
-    fn update_snapshot(
+    fn update_surface(
         &mut self,
         source: &LayerId,
-        previous: CopyId,
         marks_alpha: bool,
         update: impl FnOnce(crate::FrozenSurface) -> crate::FrozenSurface,
     ) -> bool {
-        let Some(surface) = self.frozen_surface(previous) else {
+        let Some(layer) = self.layer(source) else {
             return false;
         };
+        let solid = matches!(layer.texture, TextureRef::SolidBlack1x1);
+        let (previous, surface) = if let TextureRef::Snapshot(id) = layer.texture {
+            let Some(surface) = self.frozen_surface(id) else {
+                return false;
+            };
+            if self.image_target_counts.contains_key(source) || self.baked_images.borrow().contains_key(source) {
+                return false;
+            }
+            (Some(id), surface.clone())
+        } else {
+            let Some(surface) = self.layer_surface(source) else {
+                return false;
+            };
+            if self.image_source_counts.contains_key(source)
+                || self.copy_log.iter().any(|copy| copy.source.layer() == Some(source))
+            {
+                return false;
+            }
+            (None, surface)
+        };
         let canvas = surface.canvas();
-        if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4 {
-            return false;
-        }
-        if self.image_target_counts.contains_key(source)
-            || self.baked_images.borrow().contains_key(source)
+        if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
             || self
                 .image_log
                 .iter()
@@ -5689,19 +5704,29 @@ impl GfxState {
         {
             return false;
         }
-        let pinned = self.snapshot_reads.contains_key(&previous)
-            || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log).any(|id| id == previous);
-        let pixels = if pinned {
-            surface.clone()
-        } else {
-            self.frozen_pixels.remove(&previous).expect("frozen surface target").1
-        };
-        let next = update(pixels);
+        if let Some(previous) = previous {
+            let pinned = self.snapshot_reads.contains_key(&previous)
+                || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
+                    .any(|id| id == previous);
+            if !pinned {
+                self.frozen_pixels.remove(&previous);
+            }
+        }
+        let next = update(surface);
+        if solid {
+            if let crate::FrozenSurface::Fill(fill) = &next {
+                let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
+                layer.fill = Some(fill.rgba);
+                layer.alpha_aware |= marks_alpha;
+                self.clear_layer_texts(source);
+                return true;
+            }
+        }
         let id = CopyId(self.next_copy());
         self.frozen_pixels.insert(id, (source.clone(), next));
         let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("surface target").layer);
         layer.texture = TextureRef::Snapshot(id);
-        if layer.display_rect == Some(previous) {
+        if previous.is_some() && layer.display_rect == previous {
             layer.display_rect = Some(id);
         }
         layer.alpha_aware |= marks_alpha;
@@ -5813,18 +5838,22 @@ impl GfxState {
                     .get(source)
                     .map(|n| (&n.layer.texture, n.layer.texture_status))
                 {
-                    Some((TextureRef::Snapshot(previous), LayerStatus::Executable)) => {
-                        let previous = *previous;
-                        if self.update_snapshot(source, previous, false, |surface| surface.transform(transform)) {
+                    Some((
+                        texture @ (TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::SolidBlack1x1),
+                        LayerStatus::Executable,
+                    )) => {
+                        let snapshot = matches!(texture, TextureRef::Snapshot(_));
+                        if self.update_surface(source, false, |surface| surface.transform(transform)) {
                             self.next_texture_seq();
                             return;
                         }
-                        OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported")
+                        if snapshot {
+                            OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported")
+                        } else {
+                            OpStatus::Executable
+                        }
                     }
-                    Some((
-                        TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. },
-                        LayerStatus::Executable,
-                    )) => OpStatus::Executable,
+                    Some((TextureRef::Movie { .. }, LayerStatus::Executable)) => OpStatus::Executable,
                     _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
                 }
             }
@@ -5943,7 +5972,7 @@ impl GfxState {
             || image_action.is_resize();
 
         if executable && target.as_ref() == Some(source) && !region_from_fixed {
-            if let Some(TextureRef::Snapshot(previous)) = &source_texture {
+            if matches!(source_texture, Some(TextureRef::Snapshot(_))) {
                 if let Some(paint) = set
                     .as_ref()
                     .and_then(EngineValue::as_int)
@@ -5955,7 +5984,7 @@ impl GfxState {
                         }
                         _ => None,
                     };
-                    if self.update_snapshot(source, *previous, marks_alpha, |surface| surface.repaint(paint, region)) {
+                    if self.update_surface(source, marks_alpha, |surface| surface.repaint(paint, region)) {
                         return;
                     }
                 }
