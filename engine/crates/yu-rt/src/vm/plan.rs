@@ -126,6 +126,23 @@ pub(super) struct VarInfoPlan {
 }
 
 #[derive(Clone, Copy)]
+pub(super) enum LoopFillValue {
+    Int(i64),
+    Str(u16),
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct LoopFillPlan {
+    limit: ExprRef,
+    var: VarRef,
+    row: Option<ExprRef>,
+    lc_offset: i32,
+    value: LoopFillValue,
+    let_opcode: u8,
+    loopend_opcode: u8,
+}
+
+#[derive(Clone, Copy)]
 enum Plan {
     Generic,
     Noop,
@@ -149,6 +166,7 @@ enum Plan {
         limit: ExprRef,
         end_pc: u32,
     },
+    LoopFill(u32),
     LetScalar {
         var: VarRef,
         op: u8,
@@ -236,6 +254,7 @@ pub(super) struct CompiledScript {
     pub(super) call_args: Box<[CallArg]>,
     pub(super) cg_args: Box<[CgArg]>,
     pub(super) varinfos: Box<[VarInfoPlan]>,
+    pub(super) loop_fills: Box<[LoopFillPlan]>,
     pub(super) cmds: Box<[Option<Box<Cmd>>]>,
     pub(super) failed: FxHashMap<u32, Diag>,
 }
@@ -267,6 +286,7 @@ struct ScriptBuilder {
     call_args: Vec<CallArg>,
     cg_args: Vec<CgArg>,
     varinfos: Vec<VarInfoPlan>,
+    loop_fills: Vec<LoopFillPlan>,
 }
 
 impl ScriptBuilder {
@@ -905,6 +925,7 @@ impl Vm {
             call_args: builder.call_args.into_boxed_slice(),
             cg_args: builder.cg_args.into_boxed_slice(),
             varinfos: builder.varinfos.into_boxed_slice(),
+            loop_fills: builder.loop_fills.into_boxed_slice(),
             cmds: std::iter::repeat_with(|| None).take(count).collect(),
             failed: FxHashMap::default(),
         }
@@ -964,13 +985,12 @@ impl Vm {
                     Plan::LoopInf {
                         end_pc: windows[1].length,
                     }
+                } else if let Some(limit) = self.compile_expr_payload(payload(&windows[0]), builder) {
+                    let end_pc = windows[1].length;
+                    self.compile_loop_fill(script, script_id, pc, end_pc, limit, builder)
+                        .unwrap_or(Plan::Loop { limit, end_pc })
                 } else {
-                    self.compile_expr_payload(payload(&windows[0]), builder)
-                        .map(|limit| Plan::Loop {
-                            limit,
-                            end_pc: windows[1].length,
-                        })
-                        .unwrap_or(Plan::Generic)
+                    Plan::Generic
                 }
             }
             HandlerKind::Let if windows.len() == 2 => self
@@ -1026,6 +1046,171 @@ impl Vm {
             _ => Plan::Generic,
         };
         op
+    }
+
+    fn is_lc_instr(&self, ins: &RawInstr) -> bool {
+        ins.op == 0x48
+            && var_of_instr(ins).is_some_and(|v| {
+                v.id < self.sys_count && self.tables.boot.sysvars.get(v.id).is_some_and(|d| d.name == "_LC")
+            })
+    }
+
+    fn parse_lc_index(&self, instrs: &[RawInstr]) -> Option<i32> {
+        match instrs {
+            [a] if self.is_lc_instr(a) => Some(0),
+            [a, b, op] if self.is_lc_instr(a) && op.op == 0x2b => {
+                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))? else {
+                    return None;
+                };
+                i32::try_from(v).ok()
+            }
+            [a, b, op] if self.is_lc_instr(a) && op.op == 0x2d => {
+                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))? else {
+                    return None;
+                };
+                i32::try_from(v.checked_neg()?).ok()
+            }
+            _ => None,
+        }
+    }
+
+    fn compile_loop_fill(
+        &self,
+        script: &ScriptFile,
+        script_id: u32,
+        pc: u32,
+        end_pc: u32,
+        limit: ExprRef,
+        builder: &mut ScriptBuilder,
+    ) -> Option<Plan> {
+        if end_pc != pc.checked_add(2)? {
+            return None;
+        }
+        let body_pc = pc + 1;
+        let let_group = script.group(body_pc as usize)?;
+        let end_group = script.group(end_pc as usize)?;
+        if self.handler_of.get(usize::from(let_group.opcode)).copied() != Some(HandlerKind::Let)
+            || self.handler_of.get(usize::from(end_group.opcode)).copied() != Some(HandlerKind::Loopend)
+        {
+            return None;
+        }
+        if let Some(table) = self.translation.as_ref() {
+            if table.has_literals(script_id, body_pc) || table.has_literals(script_id, end_pc) {
+                return None;
+            }
+        }
+        let let_windows = script.group_windows(body_pc as usize);
+        if let_windows.len() != 2 || (let_windows[0].slot >> 8) != 0 {
+            return None;
+        }
+        let lhs_instrs = self.decode_window_strict(script.window_payload(&let_windows[0]))?;
+        let (first, rest) = lhs_instrs.split_first()?;
+        if !matches!(first.op, 0x56 | 0x76) {
+            return None;
+        }
+        let var = var_of_instr(first)?;
+        if !self.plain_var(var) {
+            return None;
+        }
+        let body = match rest.last() {
+            Some(last) if last.op == 0x29 => &rest[..rest.len() - 1],
+            _ => rest,
+        };
+
+        let mut comma_pos: Option<usize> = None;
+        let mut depth = 0usize;
+        for (i, ins) in body.iter().enumerate() {
+            match ins.op {
+                0x56 | 0x76 => depth += 1,
+                0x29 => depth = depth.saturating_sub(1),
+                0x2c if depth == 0 => {
+                    if comma_pos.is_some() {
+                        return None;
+                    }
+                    comma_pos = Some(i);
+                }
+                _ => {}
+            }
+        }
+
+        let mark = builder.checkpoint();
+        let (row, lc_part) = match comma_pos {
+            None => (None, body),
+            Some(pos) => {
+                let row_instrs = &body[..pos];
+                let mentions_lc_or_var = row_instrs
+                    .iter()
+                    .any(|ins| self.is_lc_instr(ins) || var_of_instr(ins) == Some(var));
+                if mentions_lc_or_var {
+                    return None;
+                }
+                let Some(row_expr) = self.compile_expr_instrs(row_instrs, builder) else {
+                    builder.rollback(mark);
+                    return None;
+                };
+                (Some(row_expr), &body[pos + 1..])
+            }
+        };
+
+        let Some(lc_offset) = self.parse_lc_index(lc_part) else {
+            builder.rollback(mark);
+            return None;
+        };
+
+        let Some(rhs_instrs) = self.decode_window_strict(script.window_payload(&let_windows[1])) else {
+            builder.rollback(mark);
+            return None;
+        };
+        let value = match var.space {
+            VarSpace::At => {
+                let v = match rhs_instrs.as_slice() {
+                    [a] => match crate::expr::const_value_instrs(std::slice::from_ref(a)) {
+                        Some(Value::Int(v)) => Some(v),
+                        _ => None,
+                    },
+                    [a, neg] if neg.op == 0x52 => match crate::expr::const_value_instrs(std::slice::from_ref(a)) {
+                        Some(Value::Int(v)) => Some(v.wrapping_neg()),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let Some(v) = v else {
+                    builder.rollback(mark);
+                    return None;
+                };
+                LoopFillValue::Int(v)
+            }
+            VarSpace::Dollar => {
+                let Some(bytes) = self.decode_str_literal(&rhs_instrs) else {
+                    builder.rollback(mark);
+                    return None;
+                };
+                let Some(span) = builder.add_str(&bytes) else {
+                    builder.rollback(mark);
+                    return None;
+                };
+                LoopFillValue::Str(span)
+            }
+            _ => {
+                builder.rollback(mark);
+                return None;
+            }
+        };
+
+        let Some(idx) = u32::try_from(builder.loop_fills.len()).ok() else {
+            builder.rollback(mark);
+            return None;
+        };
+        builder.loop_fills.push(LoopFillPlan {
+            limit,
+            var,
+            row,
+            lc_offset,
+            value,
+            let_opcode: let_group.opcode,
+            loopend_opcode: end_group.opcode,
+        });
+        Some(Plan::LoopFill(idx))
     }
 
     fn compile_cg(
@@ -2050,6 +2235,70 @@ impl Vm {
                 if limit == 0 {
                     st.pc = end_pc;
                 }
+                Ok(Some(StepOutcome::Continue))
+            }
+            Plan::LoopFill(idx) => {
+                let plan = self.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("script compiled")
+                    .loop_fills[idx as usize];
+                let Some(limit) = self.eval_expr_ref(st, script_id, plan.limit) else {
+                    return Ok(None);
+                };
+                if st.loops.len() >= NEST_LIMIT || limit < 0 {
+                    return Ok(None);
+                }
+                if limit == 0 {
+                    if let Some(hit) = self.command_hits.get_mut(usize::from(plan.loopend_opcode)) {
+                        *hit = hit.saturating_add(1);
+                    }
+                    st.pc = pc + 3;
+                    return Ok(Some(StepOutcome::Continue));
+                }
+                let Some(first) = 1i64.checked_add(i64::from(plan.lc_offset)) else {
+                    return Ok(None);
+                };
+                let (Ok(start), Ok(count)) = (usize::try_from(first), usize::try_from(limit)) else {
+                    return Ok(None);
+                };
+                let ok = match (plan.row, plan.value) {
+                    (None, LoopFillValue::Int(v)) => self.store.fill_1d_int(plan.var, start, count, v),
+                    (None, LoopFillValue::Str(span)) => {
+                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                        self.store.fill_1d_str(plan.var, start, count, table.str_bytes(span))
+                    }
+                    (Some(row_expr), LoopFillValue::Int(v)) => {
+                        let Some(row) = self.eval_expr_ref(st, script_id, row_expr) else {
+                            return Ok(None);
+                        };
+                        let Ok(row) = usize::try_from(row) else {
+                            return Ok(None);
+                        };
+                        self.store.fill_2d_row_int(plan.var, row, start, count, v)
+                    }
+                    (Some(row_expr), LoopFillValue::Str(span)) => {
+                        let Some(row) = self.eval_expr_ref(st, script_id, row_expr) else {
+                            return Ok(None);
+                        };
+                        let Ok(row) = usize::try_from(row) else {
+                            return Ok(None);
+                        };
+                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                        self.store
+                            .fill_2d_row_str(plan.var, row, start, count, table.str_bytes(span))
+                    }
+                };
+                if !ok {
+                    return Ok(None);
+                }
+                let iters = count as u64;
+                if let Some(hit) = self.command_hits.get_mut(usize::from(plan.let_opcode)) {
+                    *hit = hit.saturating_add(iters);
+                }
+                if let Some(hit) = self.command_hits.get_mut(usize::from(plan.loopend_opcode)) {
+                    *hit = hit.saturating_add(iters);
+                }
+                st.pc = pc + 3;
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::LetScalar {

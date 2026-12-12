@@ -886,6 +886,112 @@ impl VariableStore {
         true
     }
 
+    pub fn fill_1d_int(&mut self, r: VarRef, start: usize, count: usize, value: i64) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Int || slot.dims.len() != 1 {
+            return false;
+        }
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        if end > slot.dims[0] || end > slot.data.len() {
+            return false;
+        }
+        for cell in &mut slot.data[start..end] {
+            *cell = Value::Int(value);
+        }
+        slot.invalidate_search();
+        self.bump();
+        true
+    }
+
+    pub fn fill_1d_str(&mut self, r: VarRef, start: usize, count: usize, bytes: &[u8]) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Str || slot.dims.len() != 1 {
+            return false;
+        }
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        if end > slot.dims[0] || end > slot.data.len() {
+            return false;
+        }
+        for cell in &mut slot.data[start..end] {
+            match cell {
+                Value::Str(dst) => {
+                    dst.clear();
+                    dst.extend_from_slice(bytes);
+                }
+                _ => *cell = Value::Str(bytes.to_vec()),
+            }
+        }
+        slot.invalidate_search();
+        self.bump();
+        true
+    }
+
+    pub fn fill_2d_row_int(&mut self, r: VarRef, row: usize, start: usize, count: usize, value: i64) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Int || slot.dims.len() != 2 {
+            return false;
+        }
+        let (d0, d1) = (slot.dims[0], slot.dims[1]);
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        if row >= d0 || end > d1 {
+            return false;
+        }
+        let base = row * d1;
+        if base + end > slot.data.len() {
+            return false;
+        }
+        for cell in &mut slot.data[base + start..base + end] {
+            *cell = Value::Int(value);
+        }
+        slot.invalidate_search();
+        self.bump();
+        true
+    }
+
+    pub fn fill_2d_row_str(&mut self, r: VarRef, row: usize, start: usize, count: usize, bytes: &[u8]) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Str || slot.dims.len() != 2 {
+            return false;
+        }
+        let (d0, d1) = (slot.dims[0], slot.dims[1]);
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        if row >= d0 || end > d1 {
+            return false;
+        }
+        let base = row * d1;
+        if base + end > slot.data.len() {
+            return false;
+        }
+        for cell in &mut slot.data[base + start..base + end] {
+            match cell {
+                Value::Str(dst) => {
+                    dst.clear();
+                    dst.extend_from_slice(bytes);
+                }
+                _ => *cell = Value::Str(bytes.to_vec()),
+            }
+        }
+        slot.invalidate_search();
+        self.bump();
+        true
+    }
+
     #[inline]
     pub fn write_scalar_str(&mut self, r: VarRef, bytes: &[u8]) -> bool {
         let Some(slot) = self.cell_mut(r) else {
@@ -1572,5 +1678,40 @@ mod tests {
         assert_eq!(store.scalar_str(s1), Some(b"world".as_slice()));
         assert!(store.copy_scalar_str(s1, s1));
         assert_eq!(store.scalar_str(s1), Some(b"world".as_slice()));
+    }
+
+    #[test]
+    fn bulk_array_fill_respects_bounds_and_invalidates_search_index() {
+        let mut store = VariableStore::new();
+        let a1 = VarRef::new(VarSpace::At, 1300);
+        let a2 = VarRef::new(VarSpace::At, 1301);
+        let s2 = VarRef::new(VarSpace::Dollar, 1302);
+        store.declare(a1, ElemType::Int, &[20], &Value::Int(7));
+        store.declare(a2, ElemType::Int, &[4, 8], &Value::Int(9));
+        store.declare(s2, ElemType::Str, &[3, 6], &Value::Str(b"keep".to_vec()));
+
+        for _ in 0..5 {
+            assert_eq!(store.search_1d_int(a1, 0, 7), Some(Some(0)));
+        }
+        assert!(store.fill_1d_int(a1, 1, 18, 0));
+        assert_eq!(store.array_int_1d(a1, 0), Some(7));
+        assert_eq!(store.array_int_1d(a1, 1), Some(0));
+        assert_eq!(store.array_int_1d(a1, 18), Some(0));
+        assert_eq!(store.array_int_1d(a1, 19), Some(7));
+        assert_eq!(store.search_1d_int(a1, 1, 7), Some(Some(19)));
+        assert!(!store.fill_1d_int(a1, 15, 6, 0));
+
+        assert!(store.fill_2d_row_int(a2, 2, 1, 6, 0));
+        assert_eq!(store.array_int_2d(a2, 2, 0), Some(9));
+        assert_eq!(store.array_int_2d(a2, 2, 1), Some(0));
+        assert_eq!(store.array_int_2d(a2, 2, 6), Some(0));
+        assert_eq!(store.array_int_2d(a2, 2, 7), Some(9));
+        assert!(!store.fill_2d_row_int(a2, 4, 0, 1, 0));
+
+        assert!(store.fill_2d_row_str(s2, 1, 1, 4, b""));
+        assert_eq!(store.read(s2, &[1, 0]).unwrap(), Value::Str(b"keep".to_vec()));
+        assert_eq!(store.read(s2, &[1, 1]).unwrap(), Value::Str(Vec::new()));
+        assert_eq!(store.read(s2, &[1, 4]).unwrap(), Value::Str(Vec::new()));
+        assert_eq!(store.read(s2, &[1, 5]).unwrap(), Value::Str(b"keep".to_vec()));
     }
 }
