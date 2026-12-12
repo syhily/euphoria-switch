@@ -396,11 +396,19 @@ enum SearchIndex {
     Int(rustc_hash::FxHashMap<i64, usize>),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum SlotData {
+    ScalarInt(i64),
+    Int(Vec<i64>),
+    Float(Vec<f64>),
+    Str(Vec<Vec<u8>>),
+}
+
 #[derive(Debug)]
 pub struct VarSlot {
     pub ty: ElemType,
     pub dims: Vec<usize>,
-    pub data: Vec<Value>,
+    pub(crate) storage: SlotData,
     search_hits: u16,
     search_index: Option<Box<SearchIndex>>,
 }
@@ -410,7 +418,7 @@ impl Clone for VarSlot {
         Self {
             ty: self.ty,
             dims: self.dims.clone(),
-            data: self.data.clone(),
+            storage: self.storage.clone(),
             search_hits: 0,
             search_index: None,
         }
@@ -419,22 +427,23 @@ impl Clone for VarSlot {
 
 impl PartialEq for VarSlot {
     fn eq(&self, other: &Self) -> bool {
-        self.ty == other.ty && self.dims == other.dims && self.data == other.data
+        self.ty == other.ty && self.dims == other.dims && self.storage == other.storage
     }
 }
 
 impl VarSlot {
     pub fn new(ty: ElemType, dims: &[usize], init: &Value) -> Self {
         let n = element_count(dims);
-
-        let mut data = Vec::with_capacity(n);
-        for _ in 0..n {
-            data.push(coerce_to(ty, init));
-        }
+        let storage = match ty {
+            ElemType::Int if dims.is_empty() => SlotData::ScalarInt(coerce_int(init)),
+            ElemType::Int => SlotData::Int(vec![coerce_int(init); n]),
+            ElemType::Float => SlotData::Float(vec![coerce_float(init); n]),
+            ElemType::Str => SlotData::Str(vec![coerce_str(init); n]),
+        };
         Self {
             ty,
             dims: dims.to_vec(),
-            data,
+            storage,
             search_hits: 0,
             search_index: None,
         }
@@ -444,6 +453,128 @@ impl VarSlot {
         self.dims.is_empty()
     }
 
+    pub fn len(&self) -> usize {
+        match &self.storage {
+            SlotData::ScalarInt(_) => 1,
+            SlotData::Int(v) => v.len(),
+            SlotData::Float(v) => v.len(),
+            SlotData::Str(v) => v.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn first_value(&self) -> Option<Value> {
+        (!self.is_empty()).then(|| self.get_value(0))
+    }
+
+    pub fn to_values(&self) -> Vec<Value> {
+        match &self.storage {
+            SlotData::ScalarInt(v) => vec![Value::Int(*v)],
+            SlotData::Int(v) => v.iter().copied().map(Value::Int).collect(),
+            SlotData::Float(v) => v.iter().copied().map(Value::Float).collect(),
+            SlotData::Str(v) => v.iter().cloned().map(Value::Str).collect(),
+        }
+    }
+
+    #[inline]
+    fn get_value(&self, flat: usize) -> Value {
+        match &self.storage {
+            SlotData::ScalarInt(v) => Value::Int(*v),
+            SlotData::Int(v) => Value::Int(v[flat]),
+            SlotData::Float(v) => Value::Float(v[flat]),
+            SlotData::Str(v) => Value::Str(v[flat].clone()),
+        }
+    }
+
+    #[inline]
+    fn set_value(&mut self, flat: usize, value: &Value) {
+        match &mut self.storage {
+            SlotData::ScalarInt(v) => *v = coerce_int(value),
+            SlotData::Int(v) => v[flat] = coerce_int(value),
+            SlotData::Float(v) => v[flat] = coerce_float(value),
+            SlotData::Str(v) => v[flat] = coerce_str(value),
+        }
+    }
+
+    #[inline]
+    fn set_value_owned(&mut self, flat: usize, value: Value) {
+        match &mut self.storage {
+            SlotData::ScalarInt(v) => *v = coerce_int(&value),
+            SlotData::Int(v) => v[flat] = coerce_int(&value),
+            SlotData::Float(v) => v[flat] = coerce_float(&value),
+            SlotData::Str(v) => v[flat] = coerce_str_owned(value),
+        }
+    }
+
+    fn reset(&mut self, init: &Value) {
+        match &mut self.storage {
+            SlotData::ScalarInt(v) => *v = coerce_int(init),
+            SlotData::Int(v) => v.fill(coerce_int(init)),
+            SlotData::Float(v) => v.fill(coerce_float(init)),
+            SlotData::Str(v) => {
+                let value = coerce_str(init);
+                for slot in v {
+                    slot.clone_from(&value);
+                }
+            }
+        }
+    }
+
+    fn resize(&mut self, new_len: usize) {
+        match &mut self.storage {
+            SlotData::ScalarInt(_) => {}
+            SlotData::Int(values) => values.resize(new_len, 0),
+            SlotData::Float(values) => values.resize(new_len, 0.0),
+            SlotData::Str(values) => values.resize_with(new_len, Vec::new),
+        }
+    }
+
+    fn shift(&mut self, pos: usize, len: usize, push: bool) {
+        macro_rules! shift_values {
+            ($values:expr, $default:expr) => {
+                if push {
+                    $values[pos..len].rotate_right(1);
+                    $values[pos] = $default;
+                } else {
+                    $values[pos..len].rotate_left(1);
+                    $values[len - 1] = $default;
+                }
+            };
+        }
+        match &mut self.storage {
+            SlotData::ScalarInt(_) => {}
+            SlotData::Int(values) => shift_values!(values, 0),
+            SlotData::Float(values) => shift_values!(values, 0.0),
+            SlotData::Str(values) => {
+                if push {
+                    values[pos..len].rotate_right(1);
+                    values[pos].clear();
+                } else {
+                    values[pos..len].rotate_left(1);
+                    values[len - 1].clear();
+                }
+            }
+        }
+    }
+
+    fn fill_int_range(&mut self, start: usize, end: usize, value: i64) {
+        if let SlotData::Int(values) = &mut self.storage {
+            values[start..end].fill(value);
+        }
+    }
+
+    fn fill_str_range(&mut self, start: usize, end: usize, bytes: &[u8]) {
+        if let SlotData::Str(values) = &mut self.storage {
+            for value in &mut values[start..end] {
+                value.clear();
+                value.extend_from_slice(bytes);
+            }
+        }
+    }
+
     #[inline]
     fn invalidate_search(&mut self) {
         self.search_hits = 0;
@@ -451,20 +582,21 @@ impl VarSlot {
     }
 
     fn ensure_str_index(&mut self) -> Option<&rustc_hash::FxHashMap<Box<[u8]>, usize>> {
+        let SlotData::Str(values) = &self.storage else {
+            return None;
+        };
         if self.search_index.is_none() {
-            if self.data.len() < 16 {
+            if values.len() < 16 {
                 return None;
             }
             self.search_hits = self.search_hits.saturating_add(1);
             if self.search_hits < 4 {
                 return None;
             }
-            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(self.data.len(), Default::default());
-            for (index, value) in self.data.iter().enumerate() {
-                if let Value::Str(bytes) = value {
-                    if !map.contains_key(bytes.as_slice()) {
-                        map.insert(bytes.as_slice().into(), index);
-                    }
+            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
+            for (index, bytes) in values.iter().enumerate() {
+                if !map.contains_key(bytes.as_slice()) {
+                    map.insert(bytes.as_slice().into(), index);
                 }
             }
             self.search_index = Some(Box::new(SearchIndex::Str(map)));
@@ -476,19 +608,22 @@ impl VarSlot {
     }
 
     fn ensure_int_index(&mut self) -> Option<&rustc_hash::FxHashMap<i64, usize>> {
+        let values = match &self.storage {
+            SlotData::ScalarInt(value) => std::slice::from_ref(value),
+            SlotData::Int(values) => values,
+            _ => return None,
+        };
         if self.search_index.is_none() {
-            if self.data.len() < 16 {
+            if values.len() < 16 {
                 return None;
             }
             self.search_hits = self.search_hits.saturating_add(1);
             if self.search_hits < 4 {
                 return None;
             }
-            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(self.data.len(), Default::default());
-            for (index, value) in self.data.iter().enumerate() {
-                if let Value::Int(v) = value {
-                    map.entry(*v).or_insert(index);
-                }
+            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
+            for (index, value) in values.iter().enumerate() {
+                map.entry(*value).or_insert(index);
             }
             self.search_index = Some(Box::new(SearchIndex::Int(map)));
         }
@@ -496,6 +631,42 @@ impl VarSlot {
             Some(SearchIndex::Int(map)) => Some(map),
             _ => None,
         }
+    }
+}
+
+#[inline]
+fn coerce_int(v: &Value) -> i64 {
+    match v {
+        Value::Int(i) => *i,
+        Value::Float(f) => trunc_f64_to_i64(*f),
+        Value::Str(s) => String::from_utf8_lossy(s).trim().parse::<i64>().unwrap_or(0),
+    }
+}
+
+#[inline]
+fn coerce_float(v: &Value) -> f64 {
+    match v {
+        Value::Int(i) => *i as f64,
+        Value::Float(f) => *f,
+        Value::Str(s) => String::from_utf8_lossy(s).trim().parse::<f64>().unwrap_or(0.0),
+    }
+}
+
+#[inline]
+fn coerce_str(v: &Value) -> Vec<u8> {
+    match v {
+        Value::Str(s) => s.clone(),
+        Value::Int(i) => i.to_string().into_bytes(),
+        Value::Float(f) => format!("{f:.6}").into_bytes(),
+    }
+}
+
+#[inline]
+fn coerce_str_owned(v: Value) -> Vec<u8> {
+    match v {
+        Value::Str(s) => s,
+        Value::Int(i) => i.to_string().into_bytes(),
+        Value::Float(f) => format!("{f:.6}").into_bytes(),
     }
 }
 
@@ -523,28 +694,6 @@ fn coerce_to(ty: ElemType, v: &Value) -> Value {
             Value::Float(t.trim().parse::<f64>().unwrap_or(0.0))
         }
         (ElemType::Str, Value::Str(s)) => Value::Str(s.clone()),
-        (ElemType::Str, Value::Int(i)) => Value::Str(i.to_string().into_bytes()),
-        (ElemType::Str, Value::Float(f)) => Value::Str(format!("{f:.6}").into_bytes()),
-    }
-}
-
-fn coerce_to_owned(ty: ElemType, v: Value) -> Value {
-    match (ty, v) {
-        (ElemType::Int, Value::Int(i)) => Value::Int(i),
-        (ElemType::Int, Value::Float(f)) => Value::Int(trunc_f64_to_i64(f)),
-        (ElemType::Int, Value::Str(s)) => {
-            let t = String::from_utf8_lossy(&s);
-
-            Value::Int(t.trim().parse::<i64>().unwrap_or(0))
-        }
-        (ElemType::Float, Value::Int(i)) => Value::Float(i as f64),
-        (ElemType::Float, Value::Float(f)) => Value::Float(f),
-        (ElemType::Float, Value::Str(s)) => {
-            let t = String::from_utf8_lossy(&s);
-
-            Value::Float(t.trim().parse::<f64>().unwrap_or(0.0))
-        }
-        (ElemType::Str, Value::Str(s)) => Value::Str(s),
         (ElemType::Str, Value::Int(i)) => Value::Str(i.to_string().into_bytes()),
         (ElemType::Str, Value::Float(f)) => Value::Str(format!("{f:.6}").into_bytes()),
     }
@@ -649,7 +798,7 @@ pub fn linear_offset_prefix_for(var: Option<VarRef>, dims: &[usize], indices: &[
 
 #[derive(Clone, Debug, Default)]
 pub struct VariableStore {
-    dense: [Vec<Option<Box<VarSlot>>>; 2],
+    dense: [Vec<Option<VarSlot>>; 2],
 
     overflow: rustc_hash::FxHashMap<(VarSpace, u16), VarSlot>,
 
@@ -707,7 +856,7 @@ impl VariableStore {
         if index >= DENSE_CAP {
             return self.overflow.get(&(r.space, r.id));
         }
-        self.dense[dense_index(r.space)].get(index).and_then(Option::as_deref)
+        self.dense[dense_index(r.space)].get(index).and_then(Option::as_ref)
     }
 
     #[inline]
@@ -716,9 +865,7 @@ impl VariableStore {
         if index >= DENSE_CAP {
             return self.overflow.get_mut(&(r.space, r.id));
         }
-        self.dense[dense_index(r.space)]
-            .get_mut(index)
-            .and_then(Option::as_deref_mut)
+        self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)
     }
 
     pub fn is_declared(&self, r: VarRef) -> bool {
@@ -731,8 +878,8 @@ impl VariableStore {
         if !slot.is_scalar() {
             return None;
         }
-        match slot.data.first() {
-            Some(Value::Int(v)) => Some(*v),
+        match &slot.storage {
+            SlotData::ScalarInt(v) => Some(*v),
             _ => None,
         }
     }
@@ -743,8 +890,8 @@ impl VariableStore {
         if !slot.is_scalar() {
             return None;
         }
-        match slot.data.first() {
-            Some(Value::Str(v)) => Some(v.as_slice()),
+        match &slot.storage {
+            SlotData::Str(v) if v.len() == 1 => Some(v[0].as_slice()),
             _ => None,
         }
     }
@@ -759,8 +906,8 @@ impl VariableStore {
         if i >= slot.dims[0] {
             return None;
         }
-        match slot.data.get(i) {
-            Some(Value::Int(v)) => Some(*v),
+        match &slot.storage {
+            SlotData::Int(v) => v.get(i).copied(),
             _ => None,
         }
     }
@@ -778,8 +925,8 @@ impl VariableStore {
         if u0 >= d0 || u1 >= d1 {
             return None;
         }
-        match slot.data.get(u0 * d1 + u1) {
-            Some(Value::Int(v)) => Some(*v),
+        match &slot.storage {
+            SlotData::Int(v) => v.get(u0 * d1 + u1).copied(),
             _ => None,
         }
     }
@@ -801,8 +948,8 @@ impl VariableStore {
             }
             flat = flat * dim + u;
         }
-        match slot.data.get(flat) {
-            Some(Value::Int(v)) => Some(*v),
+        match &slot.storage {
+            SlotData::Int(v) => v.get(flat).copied(),
             _ => None,
         }
     }
@@ -817,8 +964,8 @@ impl VariableStore {
         if i >= slot.dims[0] {
             return None;
         }
-        match slot.data.get(i) {
-            Some(Value::Str(v)) => Some(v.as_slice()),
+        match &slot.storage {
+            SlotData::Str(v) => v.get(i).map(Vec::as_slice),
             _ => None,
         }
     }
@@ -831,18 +978,18 @@ impl VariableStore {
         if !slot.is_scalar() || slot.ty != ElemType::Int {
             return false;
         }
+        let SlotData::ScalarInt(cur) = &mut slot.storage else {
+            return false;
+        };
         let next = if op == 0 {
             rhs
         } else {
-            let Some(Value::Int(cur)) = slot.data.first() else {
-                return false;
-            };
             let Some(v) = int_compound_op(op, *cur, rhs) else {
                 return false;
             };
             v
         };
-        slot.data[0] = Value::Int(next);
+        *cur = next;
         self.bump();
         true
     }
@@ -866,24 +1013,31 @@ impl VariableStore {
             }
             flat = flat * dim + u;
         }
-        let Some(cell) = slot.data.get_mut(flat) else {
+        let SlotData::Int(values) = &mut slot.storage else {
+            return false;
+        };
+        let Some(cell) = values.get_mut(flat) else {
             return false;
         };
         let next = if op == 0 {
             rhs
         } else {
-            let Value::Int(cur) = *cell else {
-                return false;
-            };
-            let Some(v) = int_compound_op(op, cur, rhs) else {
+            let Some(v) = int_compound_op(op, *cell, rhs) else {
                 return false;
             };
             v
         };
-        *cell = Value::Int(next);
+        *cell = next;
         slot.invalidate_search();
         self.bump();
         true
+    }
+
+    pub fn write_int_op(&mut self, r: VarRef, indices: &[i64], op: u8, rhs: i64) -> bool {
+        if indices.is_empty() && self.write_scalar_int_op(r, op, rhs) {
+            return true;
+        }
+        self.write_array_int_op(r, indices, op, rhs)
     }
 
     pub fn fill_1d_int(&mut self, r: VarRef, start: usize, count: usize, value: i64) -> bool {
@@ -896,12 +1050,10 @@ impl VariableStore {
         let Some(end) = start.checked_add(count) else {
             return false;
         };
-        if end > slot.dims[0] || end > slot.data.len() {
+        if end > slot.dims[0] || end > slot.len() {
             return false;
         }
-        for cell in &mut slot.data[start..end] {
-            *cell = Value::Int(value);
-        }
+        slot.fill_int_range(start, end, value);
         slot.invalidate_search();
         self.bump();
         true
@@ -917,18 +1069,10 @@ impl VariableStore {
         let Some(end) = start.checked_add(count) else {
             return false;
         };
-        if end > slot.dims[0] || end > slot.data.len() {
+        if end > slot.dims[0] || end > slot.len() {
             return false;
         }
-        for cell in &mut slot.data[start..end] {
-            match cell {
-                Value::Str(dst) => {
-                    dst.clear();
-                    dst.extend_from_slice(bytes);
-                }
-                _ => *cell = Value::Str(bytes.to_vec()),
-            }
-        }
+        slot.fill_str_range(start, end, bytes);
         slot.invalidate_search();
         self.bump();
         true
@@ -949,12 +1093,10 @@ impl VariableStore {
             return false;
         }
         let base = row * d1;
-        if base + end > slot.data.len() {
+        if base + end > slot.len() {
             return false;
         }
-        for cell in &mut slot.data[base + start..base + end] {
-            *cell = Value::Int(value);
-        }
+        slot.fill_int_range(base + start, base + end, value);
         slot.invalidate_search();
         self.bump();
         true
@@ -975,18 +1117,10 @@ impl VariableStore {
             return false;
         }
         let base = row * d1;
-        if base + end > slot.data.len() {
+        if base + end > slot.len() {
             return false;
         }
-        for cell in &mut slot.data[base + start..base + end] {
-            match cell {
-                Value::Str(dst) => {
-                    dst.clear();
-                    dst.extend_from_slice(bytes);
-                }
-                _ => *cell = Value::Str(bytes.to_vec()),
-            }
-        }
+        slot.fill_str_range(base + start, base + end, bytes);
         slot.invalidate_search();
         self.bump();
         true
@@ -1000,10 +1134,10 @@ impl VariableStore {
         if !slot.is_scalar() || slot.ty != ElemType::Str {
             return false;
         }
-        match slot.data.first_mut() {
-            Some(Value::Str(dst)) => {
-                dst.clear();
-                dst.extend_from_slice(bytes);
+        match &mut slot.storage {
+            SlotData::Str(values) if values.len() == 1 => {
+                values[0].clear();
+                values[0].extend_from_slice(bytes);
             }
             _ => return false,
         }
@@ -1024,7 +1158,7 @@ impl VariableStore {
             return false;
         }
         if d_idx == s_idx {
-            let Some(slot) = table[d_idx].as_deref() else {
+            let Some(slot) = table[d_idx].as_ref() else {
                 return false;
             };
             if !slot.is_scalar() || slot.ty != ElemType::Str {
@@ -1035,10 +1169,10 @@ impl VariableStore {
         }
         let (dst_slot, src_slot) = if d_idx < s_idx {
             let (left, right) = table.split_at_mut(s_idx);
-            (left[d_idx].as_deref_mut(), right[0].as_deref())
+            (left[d_idx].as_mut(), right[0].as_ref())
         } else {
             let (left, right) = table.split_at_mut(d_idx);
-            (right[0].as_deref_mut(), left[s_idx].as_deref())
+            (right[0].as_mut(), left[s_idx].as_ref())
         };
         let (Some(dst_slot), Some(src_slot)) = (dst_slot, src_slot) else {
             return false;
@@ -1050,16 +1184,20 @@ impl VariableStore {
         {
             return false;
         }
-        let Some(Value::Str(src_bytes)) = src_slot.data.first() else {
+        let SlotData::Str(src_values) = &src_slot.storage else {
             return false;
         };
-        match dst_slot.data.first_mut() {
-            Some(Value::Str(dst_bytes)) => {
-                dst_bytes.clear();
-                dst_bytes.extend_from_slice(src_bytes);
-            }
-            _ => return false,
-        }
+        let Some(src_bytes) = src_values.first() else {
+            return false;
+        };
+        let SlotData::Str(dst_values) = &mut dst_slot.storage else {
+            return false;
+        };
+        let Some(dst_bytes) = dst_values.first_mut() else {
+            return false;
+        };
+        dst_bytes.clear();
+        dst_bytes.extend_from_slice(src_bytes);
         self.bump();
         true
     }
@@ -1068,9 +1206,11 @@ impl VariableStore {
     pub fn reset_scalar_int(&mut self, r: VarRef, value: i64) {
         if let Some(slot) = self.cell_mut(r) {
             if slot.ty == ElemType::Int && slot.dims.is_empty() {
-                slot.data[0] = Value::Int(value);
-                self.bump();
-                return;
+                if let SlotData::ScalarInt(slot) = &mut slot.storage {
+                    *slot = value;
+                    self.bump();
+                    return;
+                }
             }
         }
         self.declare(r, ElemType::Int, &[], &Value::Int(value));
@@ -1080,9 +1220,11 @@ impl VariableStore {
     pub fn reset_scalar_float(&mut self, r: VarRef, value: f64) {
         if let Some(slot) = self.cell_mut(r) {
             if slot.ty == ElemType::Float && slot.dims.is_empty() {
-                slot.data[0] = Value::Float(value);
-                self.bump();
-                return;
+                if let SlotData::Float(values) = &mut slot.storage {
+                    values[0] = value;
+                    self.bump();
+                    return;
+                }
             }
         }
         self.declare(r, ElemType::Float, &[], &Value::Float(value));
@@ -1092,7 +1234,8 @@ impl VariableStore {
     pub fn reset_scalar_str(&mut self, r: VarRef, bytes: &[u8]) {
         if let Some(slot) = self.cell_mut(r) {
             if slot.ty == ElemType::Str && slot.dims.is_empty() {
-                if let Some(Value::Str(dst)) = slot.data.first_mut() {
+                if let SlotData::Str(values) = &mut slot.storage {
+                    let dst = &mut values[0];
                     dst.clear();
                     dst.extend_from_slice(bytes);
                     self.bump();
@@ -1120,26 +1263,27 @@ impl VariableStore {
         if slot.dims.len() != 1 || slot.ty != ElemType::Int {
             return None;
         }
-        if let Some(map) = slot.ensure_int_index() {
-            return match map.get(&needle) {
-                None => Some(None),
-                Some(&first) if first >= start => Some(Some(first)),
-                Some(_) => {
-                    for (index, value) in slot.data.iter().enumerate().skip(start) {
-                        if matches!(value, Value::Int(v) if *v == needle) {
-                            return Some(Some(index));
-                        }
-                    }
-                    Some(None)
-                }
-            };
+        if !matches!(slot.storage, SlotData::Int(_)) {
+            return None;
         }
-        for (index, value) in slot.data.iter().enumerate().skip(start) {
-            if matches!(value, Value::Int(v) if *v == needle) {
-                return Some(Some(index));
+        let indexed = slot.ensure_int_index().map(|map| map.get(&needle).copied());
+        if let Some(first) = indexed {
+            match first {
+                None => return Some(None),
+                Some(first) if first >= start => return Some(Some(first)),
+                Some(_) => {}
             }
         }
-        Some(None)
+        let SlotData::Int(values) = &slot.storage else {
+            unreachable!()
+        };
+        Some(
+            values
+                .iter()
+                .enumerate()
+                .skip(start)
+                .find_map(|(index, value)| (*value == needle).then_some(index)),
+        )
     }
 
     #[inline]
@@ -1148,26 +1292,27 @@ impl VariableStore {
         if slot.dims.len() != 1 || slot.ty != ElemType::Str {
             return None;
         }
-        if let Some(map) = slot.ensure_str_index() {
-            return match map.get(needle) {
-                None => Some(None),
-                Some(&first) if first >= start => Some(Some(first)),
-                Some(_) => {
-                    for (index, value) in slot.data.iter().enumerate().skip(start) {
-                        if matches!(value, Value::Str(b) if b.as_slice() == needle) {
-                            return Some(Some(index));
-                        }
-                    }
-                    Some(None)
-                }
-            };
+        if !matches!(slot.storage, SlotData::Str(_)) {
+            return None;
         }
-        for (index, value) in slot.data.iter().enumerate().skip(start) {
-            if matches!(value, Value::Str(b) if b.as_slice() == needle) {
-                return Some(Some(index));
+        let indexed = slot.ensure_str_index().map(|map| map.get(needle).copied());
+        if let Some(first) = indexed {
+            match first {
+                None => return Some(None),
+                Some(first) if first >= start => return Some(Some(first)),
+                Some(_) => {}
             }
         }
-        Some(None)
+        let SlotData::Str(values) = &slot.storage else {
+            unreachable!()
+        };
+        Some(
+            values
+                .iter()
+                .enumerate()
+                .skip(start)
+                .find_map(|(index, value)| (value.as_slice() == needle).then_some(index)),
+        )
     }
 
     pub fn slot(&self, r: VarRef) -> Option<&VarSlot> {
@@ -1206,7 +1351,7 @@ impl VariableStore {
             if table.len() <= index {
                 table.resize_with(index + 1, || None);
             }
-            table[index] = Some(Box::new(slot));
+            table[index] = Some(slot);
         }
         self.bump();
     }
@@ -1214,9 +1359,7 @@ impl VariableStore {
     pub fn reset_declared(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
         if let Some(slot) = self.cell_mut(r) {
             if slot.ty == ty && slot.dims.as_slice() == dims {
-                for value in &mut slot.data {
-                    *value = coerce_to(ty, init);
-                }
+                slot.reset(init);
                 slot.invalidate_search();
                 self.bump();
                 return;
@@ -1263,8 +1406,7 @@ impl VariableStore {
         if new_len == old {
             return Ok(());
         }
-        let ty = slot.ty;
-        slot.data.resize(new_len, ty.default_value());
+        slot.resize(new_len);
         slot.dims[0] = new_len;
         slot.invalidate_search();
         self.bump();
@@ -1289,13 +1431,7 @@ impl VariableStore {
         let n = slot.dims[0];
         if n > 0 {
             let p = pos.min(n - 1);
-            if push {
-                slot.data[p..n].rotate_right(1);
-                slot.data[p] = slot.ty.default_value();
-            } else {
-                slot.data[p..n].rotate_left(1);
-                slot.data[n - 1] = slot.ty.default_value();
-            }
+            slot.shift(p, n, push);
         }
         slot.invalidate_search();
         self.bump();
@@ -1315,7 +1451,7 @@ impl VariableStore {
             self.overflow.remove(&(r.space, r.id))
         } else {
             let table = &mut self.dense[dense_index(r.space)];
-            table.get_mut(index).and_then(Option::take).map(|b| *b)
+            table.get_mut(index).and_then(Option::take)
         };
         if removed.is_some() {
             self.bump();
@@ -1324,6 +1460,31 @@ impl VariableStore {
     }
 
     fn flat_offset(partial_index: bool, r: VarRef, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
+        match (dims, indices) {
+            ([dim], [idx]) => {
+                if *idx < 0 {
+                    return Err(array_index_bounds_error(Some(r), 0, *idx, *dim, dims, true));
+                }
+                if *idx as usize >= *dim {
+                    return Err(array_index_bounds_error(Some(r), 0, *idx, *dim, dims, false));
+                }
+                return Ok(*idx as usize);
+            }
+            ([d0, d1], [i0, i1]) => {
+                for (k, idx, dim) in [(0usize, *i0, *d0), (1, *i1, *d1)] {
+                    if idx < 0 {
+                        return Err(array_index_bounds_error(Some(r), k, idx, dim, dims, true));
+                    }
+                    if idx as usize >= dim {
+                        return Err(array_index_bounds_error(Some(r), k, idx, dim, dims, false));
+                    }
+                }
+                return Ok(*i0 as usize * *d1 + *i1 as usize);
+            }
+            ([dim], []) if *dim > 0 => return Ok(0),
+            ([d0, d1], []) if *d0 > 0 && *d1 > 0 => return Ok(0),
+            _ => {}
+        }
         if indices.is_empty() {
             let zeros: smallvec::SmallVec<[i64; 4]> = smallvec::smallvec![0i64; dims.len()];
             linear_offset_for(Some(r), dims, &zeros)
@@ -1349,11 +1510,29 @@ impl VariableStore {
             )
         })?;
         if slot.is_scalar() && indices.is_empty() {
-            return Ok(slot.data[0].clone());
+            return Ok(slot.get_value(0));
         }
 
         let flat = Self::flat_offset(self.partial_index, r, &slot.dims, indices)?;
-        Ok(slot.data[flat].clone())
+        Ok(slot.get_value(flat))
+    }
+
+    pub fn read_str(&self, r: VarRef, indices: &[i64]) -> Result<Option<&[u8]>, yu_log::Diag> {
+        let slot = self.cell(r).ok_or_else(|| {
+            diag::fatal(
+                code::rt::VAR_UNDECLARED,
+                Boundary::Script,
+                format!("read from undeclared variable {}", r.display()),
+            )
+        })?;
+        let SlotData::Str(values) = &slot.storage else {
+            return Ok(None);
+        };
+        if slot.is_scalar() && indices.is_empty() {
+            return Ok(values.first().map(Vec::as_slice));
+        }
+        let flat = Self::flat_offset(self.partial_index, r, &slot.dims, indices)?;
+        Ok(values.get(flat).map(Vec::as_slice))
     }
 
     pub fn write(&mut self, r: VarRef, indices: &[i64], value: &Value) -> Result<(), yu_log::Diag> {
@@ -1368,15 +1547,13 @@ impl VariableStore {
                 ),
             )
         })?;
-        let ty = slot.ty;
         if slot.is_scalar() && indices.is_empty() {
-            slot.data[0] = coerce_to(ty, value);
+            slot.set_value(0, value);
             self.bump();
             return Ok(());
         }
-        let stored = coerce_to(ty, value);
         let flat = Self::flat_offset(partial, r, &slot.dims, indices)?;
-        slot.data[flat] = stored;
+        slot.set_value(flat, value);
         slot.invalidate_search();
         self.bump();
         Ok(())
@@ -1398,15 +1575,13 @@ impl VariableStore {
                 ),
             )
         })?;
-        let ty = slot.ty;
         if slot.is_scalar() && indices.is_empty() {
-            slot.data[0] = coerce_to_owned(ty, value);
+            slot.set_value_owned(0, value);
             self.bump();
             return Ok(());
         }
-        let stored = coerce_to_owned(ty, value);
         let flat = Self::flat_offset(partial, r, &slot.dims, indices)?;
-        slot.data[flat] = stored;
+        slot.set_value_owned(flat, value);
         slot.invalidate_search();
         self.bump();
         Ok(())
@@ -1423,19 +1598,24 @@ impl VariableStore {
                 ),
             )
         })?;
-        if slot.data.len() != data.len() {
+        if slot.len() != data.len() {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
                 format!(
                     "restore element count mismatch: {} slots {} entries, block has {}",
                     r.display(),
-                    slot.data.len(),
+                    slot.len(),
                     data.len()
                 ),
             ));
         }
-        slot.data = data;
+        slot.storage = match slot.ty {
+            ElemType::Int if slot.dims.is_empty() => SlotData::ScalarInt(coerce_int(&data[0])),
+            ElemType::Int => SlotData::Int(data.iter().map(coerce_int).collect()),
+            ElemType::Float => SlotData::Float(data.iter().map(coerce_float).collect()),
+            ElemType::Str => SlotData::Str(data.into_iter().map(coerce_str_owned).collect()),
+        };
         slot.invalidate_search();
         self.bump();
         Ok(())
@@ -1448,11 +1628,10 @@ impl VariableStore {
             _ => {}
         }
         let slot = self.cell(r)?;
-        for (index, value) in slot.data.iter().enumerate().skip(start) {
+        for index in start..slot.len() {
+            let value = slot.get_value(index);
             let hit = match ty {
-                ElemType::Str => {
-                    matches!((needle, value), (Value::Str(a), Value::Str(b)) if a == b)
-                }
+                ElemType::Str => matches!((needle, &value), (Value::Str(a), Value::Str(b)) if a == b),
                 _ => needle.as_f64() == value.as_f64(),
             };
             if hit {
@@ -1471,7 +1650,7 @@ impl VariableStore {
                 VarSpace::At
             };
             for (id, cell) in table.iter().enumerate() {
-                if let Some(slot) = cell.as_deref() {
+                if let Some(slot) = cell.as_ref() {
                     rows.push((space, id as u16, slot));
                 }
             }
@@ -1678,6 +1857,50 @@ mod tests {
         assert_eq!(store.scalar_str(s1), Some(b"world".as_slice()));
         assert!(store.copy_scalar_str(s1, s1));
         assert_eq!(store.scalar_str(s1), Some(b"world".as_slice()));
+    }
+
+    #[test]
+    fn compact_storage_round_trips_and_borrowed_strings_match_values() {
+        let mut store = VariableStore::new();
+        let scalar = VarRef::new(VarSpace::At, 1400);
+        let ints = VarRef::new(VarSpace::At, 1401);
+        let floats = VarRef::new(VarSpace::At, 1402);
+        let strings = VarRef::new(VarSpace::Dollar, 1403);
+        store.declare(scalar, ElemType::Int, &[], &Value::Int(4));
+        store.declare(ints, ElemType::Int, &[3], &Value::Int(0));
+        store.declare(floats, ElemType::Float, &[2], &Value::Float(0.0));
+        store.declare(strings, ElemType::Str, &[2, 2], &Value::Str(b"init".to_vec()));
+        assert!(matches!(store.slot(scalar).unwrap().storage, SlotData::ScalarInt(4)));
+
+        let restored = vec![Value::Int(8), Value::Int(13), Value::Int(21)];
+        store.restore_elements(ints, restored.clone()).unwrap();
+        assert_eq!(store.slot(ints).unwrap().to_values(), restored);
+        store.reset_declared(ints, ElemType::Int, &[3], &Value::Int(5));
+        assert_eq!(store.slot(ints).unwrap().to_values(), vec![Value::Int(5); 3]);
+
+        store
+            .write(strings, &[1, 0], &Value::Str(b"borrowed".to_vec()))
+            .unwrap();
+        assert_eq!(store.read_str(strings, &[]).unwrap(), Some(b"init".as_slice()));
+        assert_eq!(store.read_str(strings, &[1, 0]).unwrap(), Some(b"borrowed".as_slice()));
+        assert_eq!(store.read_str(ints, &[0]).unwrap(), None);
+        store
+            .restore_elements(
+                strings,
+                vec![
+                    Value::Str(b"a".to_vec()),
+                    Value::Str(b"b".to_vec()),
+                    Value::Str(b"c".to_vec()),
+                    Value::Str(b"d".to_vec()),
+                ],
+            )
+            .unwrap();
+        assert_eq!(store.read_str(strings, &[1, 1]).unwrap(), Some(b"d".as_slice()));
+
+        store
+            .restore_elements(floats, vec![Value::Float(1.25), Value::Float(2.5)])
+            .unwrap();
+        assert_eq!(store.slot(floats).unwrap().first_value(), Some(Value::Float(1.25)));
     }
 
     #[test]

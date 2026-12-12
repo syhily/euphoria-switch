@@ -861,9 +861,9 @@ mod tests {
         let mut found_match = false;
         let mut found_display = false;
         for (_var, slot) in vm.store().iter() {
-            for value in &slot.data {
+            for value in slot.to_values() {
                 if let yu_rt::Value::Str(bytes) = value {
-                    let text = decode(bytes);
+                    let text = decode(&bytes);
                     found_match |= text.contains("？？？／惠辅");
 
                     found_display |= text.contains("小小的合欢");

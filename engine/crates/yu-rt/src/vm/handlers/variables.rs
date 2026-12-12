@@ -559,86 +559,43 @@ impl Vm {
                 }
             }
             Some("LENGTH") => {
-                let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
-                    smallvec::smallvec![0; shape.1.len()]
-                } else {
-                    set.indices.clone()
-                };
-                let v = self.read_var(st, set_var, &idx)?;
-                match v {
-                    Value::Str(bytes) => {
-                        Value::Int(str_char_count_with(self.script_text_codec(st.script_id), &bytes) as i64)
-                    }
-                    other => {
-                        return Err(diag::fatal(
-                            code::rt::VAR_TYPE,
-                            Boundary::Script,
-                            format!("VARINFO LENGTH needs a string variable; got {}", other.type_name()),
-                        )
-                        .into())
-                    }
-                }
+                let codec = self.script_text_codec(st.script_id);
+                let bytes = self.read_string_var(st, set_var, &set.indices, "LENGTH")?;
+                Value::Int(str_char_count_with(codec, &bytes) as i64)
             }
 
             Some("STRTYPE") => {
-                let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
-                    smallvec::smallvec![0; shape.1.len()]
-                } else {
-                    set.indices.clone()
-                };
-                let v = self.read_var(st, set_var, &idx)?;
-                match v {
-                    Value::Str(bytes) if bytes.is_empty() => return Err(diag::fatal(
+                let bytes = self.read_string_var(st, set_var, &set.indices, "STRTYPE")?;
+                let Some(&first) = bytes.first() else {
+                    return Err(diag::fatal(
                         code::rt::VAR_TYPE,
                         Boundary::Script,
                         "VARINFO STRTYPE: the string is empty (the official handler errors when the first byte is 0 \
                              0x18c4a 并返回 -1;REA 0x45674e)",
                     )
-                    .into()),
-                    Value::Str(bytes) => Value::Int(if self.script_text_codec(st.script_id).is_lead(bytes[0]) {
-                        2
-                    } else {
-                        1
-                    }),
-                    other => {
-                        return Err(diag::fatal(
-                            code::rt::VAR_TYPE,
-                            Boundary::Script,
-                            format!("VARINFO STRTYPE needs a string variable; got {}", other.type_name()),
-                        )
-                        .into())
-                    }
-                }
+                    .into());
+                };
+                Value::Int(if self.script_text_codec(st.script_id).is_lead(first) {
+                    2
+                } else {
+                    1
+                })
             }
 
             Some("UTF8CODE") => {
-                let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
-                    smallvec::smallvec![0; shape.1.len()]
+                let bytes = self.read_string_var(st, set_var, &set.indices, "UTF8CODE")?;
+                if bytes.is_empty() {
+                    Value::Int(0)
                 } else {
-                    set.indices.clone()
-                };
-                let v = self.read_var(st, set_var, &idx)?;
-                match v {
-                    Value::Str(bytes) if bytes.is_empty() => Value::Int(0),
-                    Value::Str(bytes) => {
-                        let width = yu_format::Codec::Utf8
-                            .next_char(&bytes, 0)
-                            .map_or(1, |(_, width)| width)
-                            .min(bytes.len());
-                        let mut code: i64 = 0;
-                        for byte in &bytes[..width] {
-                            code = (code << 8) | i64::from(*byte);
-                        }
-                        Value::Int(code)
+                    let width = yu_format::Codec::Utf8
+                        .next_char(&bytes, 0)
+                        .map_or(1, |(_, width)| width)
+                        .min(bytes.len());
+                    let mut code: i64 = 0;
+                    for byte in &bytes[..width] {
+                        code = (code << 8) | i64::from(*byte);
                     }
-                    other => {
-                        return Err(diag::fatal(
-                            code::rt::VAR_TYPE,
-                            Boundary::Script,
-                            format!("VARINFO UTF8CODE needs a string variable; got {}", other.type_name()),
-                        )
-                        .into())
-                    }
+                    Value::Int(code)
                 }
             }
 
@@ -652,35 +609,22 @@ impl Vm {
                     );
                     return Ok(StepOutcome::Continue);
                 }
-                let idx: smallvec::SmallVec<[i64; 4]> = if set.indices.is_empty() {
-                    smallvec::smallvec![0; shape.1.len()]
+                let codec = self.script_text_codec(st.script_id);
+                let lead_remap = self.sjis_lead_remap;
+                let bytes = self.read_string_var(st, set_var, &set.indices, "SJISCODE")?;
+                if bytes.is_empty() {
+                    Value::Int(0)
                 } else {
-                    set.indices.clone()
-                };
-                let v = self.read_var(st, set_var, &idx)?;
-                match v {
-                    Value::Str(bytes) if bytes.is_empty() => Value::Int(0),
-                    Value::Str(bytes) => {
-                        let first = bytes[0];
-                        let codec = self.script_text_codec(st.script_id);
-                        if codec.is_lead(first) {
-                            if let Some(fake) = self.sjis_lead_remap {
-                                Value::Int(i64::from(fake))
-                            } else {
-                                let trail = bytes.get(1).copied().unwrap_or(0);
-                                Value::Int((i64::from(first) << 8) | i64::from(trail))
-                            }
+                    let first = bytes[0];
+                    if codec.is_lead(first) {
+                        if let Some(fake) = lead_remap {
+                            Value::Int(i64::from(fake))
                         } else {
-                            Value::Int(i64::from(first))
+                            let trail = bytes.get(1).copied().unwrap_or(0);
+                            Value::Int((i64::from(first) << 8) | i64::from(trail))
                         }
-                    }
-                    other => {
-                        return Err(diag::fatal(
-                            code::rt::VAR_TYPE,
-                            Boundary::Script,
-                            format!("VARINFO SJISCODE needs a string variable; got {}", other.type_name()),
-                        )
-                        .into())
+                    } else {
+                        Value::Int(i64::from(first))
                     }
                 }
             }
@@ -776,6 +720,13 @@ impl Vm {
         };
 
         if let (Value::Int(n), Some(t)) = (&result_val, &target) {
+            let tvar = self.canonical_var(t.var);
+            if tvar.id >= self.sys_count
+                && self.var_type(tvar) == Some(ElemType::Int)
+                && self.store.write_int_op(tvar, &t.indices, 0, *n)
+            {
+                return Ok(StepOutcome::Continue);
+            }
             if matches!(self.var_type(t.var), Some(ElemType::Float)) {
                 result_val = Value::Float(*n as f64);
             }
@@ -1000,17 +951,41 @@ impl Vm {
         let target = letv
             .or(set_lvalue)
             .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
-        let src = self.read_var(st, set_var, &set.indices)?;
-        let Value::Str(bytes) = src else {
-            return Err(diag::fatal(
-                code::rt::VAR_TYPE,
-                Boundary::Script,
-                "VARACT string ops need a string source variable",
-            )
-            .into());
+        let codec = self.script_text_codec(st.script_id);
+        let owned_fallback: Vec<u8>;
+        let bytes: &[u8] = {
+            let canon = self.canonical_var(set_var);
+            if canon.id >= self.sys_count {
+                match self.store.read_str(canon, &set.indices)? {
+                    Some(bytes) => bytes,
+                    None => {
+                        return Err(diag::fatal(
+                            code::rt::VAR_TYPE,
+                            Boundary::Script,
+                            "VARACT string ops need a string source variable",
+                        )
+                        .into())
+                    }
+                }
+            } else {
+                owned_fallback = match self.read_var(st, set_var, &set.indices)? {
+                    Value::Str(bytes) => bytes,
+                    other => {
+                        return Err(diag::fatal(
+                            code::rt::VAR_TYPE,
+                            Boundary::Script,
+                            format!(
+                                "VARACT string ops need a string source variable; got {}",
+                                other.type_name()
+                            ),
+                        )
+                        .into())
+                    }
+                };
+                &owned_fallback
+            }
         };
         let out;
-        let codec = self.script_text_codec(st.script_id);
         self.varact_bytes = self.varact_bytes.saturating_add(bytes.len() as u64);
         if flag_slot(plan.copy_slot) || flag_slot(plan.cut_slot) {
             let pos = num(plan.pos_slot).max(1) as usize;
@@ -1064,6 +1039,36 @@ impl Vm {
                      分支未取证,DIV-RT-077)"
                 ),
             ));
+        }
+    }
+
+    fn read_string_var<'a>(
+        &'a mut self,
+        st: &ExecState,
+        var: VarRef,
+        indices: &[i64],
+        query: &str,
+    ) -> Result<std::borrow::Cow<'a, [u8]>, VmError> {
+        let canon = self.canonical_var(var);
+        if canon.id >= self.sys_count {
+            if let Some(bytes) = self.store.read_str(canon, indices)? {
+                return Ok(std::borrow::Cow::Borrowed(bytes));
+            }
+        }
+        let idx: smallvec::SmallVec<[i64; 4]> = if indices.is_empty() {
+            let rank = self.var_shape(var).map_or(0, |(_, dims)| dims.len());
+            smallvec::smallvec![0; rank]
+        } else {
+            indices.iter().copied().collect()
+        };
+        match self.read_var(st, var, &idx)? {
+            Value::Str(bytes) => Ok(std::borrow::Cow::Owned(bytes)),
+            other => Err(diag::fatal(
+                code::rt::VAR_TYPE,
+                Boundary::Script,
+                format!("VARINFO {query} needs a string variable; got {}", other.type_name()),
+            )
+            .into()),
         }
     }
 

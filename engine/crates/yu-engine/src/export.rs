@@ -1631,8 +1631,9 @@ fn export_runtime_characters(
     let mut rows: Vec<[String; 4]> = Vec::new();
     let mut slots = 0u32;
     for (var, slot) in vm.store().iter() {
-        let mut values = Vec::with_capacity(slot.data.len());
-        for value in &slot.data {
+        let slot_values = slot.to_values();
+        let mut values = Vec::with_capacity(slot_values.len());
+        for value in &slot_values {
             let Value::Str(bytes) = value else {
                 values.push(String::new());
                 continue;

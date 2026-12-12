@@ -2174,7 +2174,7 @@ impl Engine {
     pub fn debug_var_value(&self, id: u16) -> Option<yu_rt::value::Value> {
         self.vm.as_ref().and_then(|vm| {
             let r = yu_rt::value::VarRef::new(yu_rt::value::VarSpace::Dollar, id);
-            vm.store().slot(r).and_then(|s| s.data.first().cloned())
+            vm.store().slot(r).and_then(|s| s.first_value())
         })
     }
 

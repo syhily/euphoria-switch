@@ -533,7 +533,7 @@ impl Vm {
         Some(crate::event::VarSnapshot {
             ty: slot.ty,
             dims: slot.dims.iter().map(|&d| d as u32).collect(),
-            data: slot.data.clone(),
+            data: slot.to_values(),
         })
     }
 
