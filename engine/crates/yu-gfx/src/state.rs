@@ -391,14 +391,14 @@ enum FastCg {
 }
 
 #[derive(Default)]
-struct ProbeCache {
-    sorted: rustc_hash::FxHashMap<Option<LayerId>, std::rc::Rc<[LayerId]>>,
+struct ProbeCache<'a> {
+    sorted: rustc_hash::FxHashMap<Option<&'a LayerId>, std::rc::Rc<[&'a LayerId]>>,
 
-    visible: rustc_hash::FxHashMap<LayerId, bool>,
+    visible: rustc_hash::FxHashMap<&'a LayerId, bool>,
 
-    mask_base: rustc_hash::FxHashMap<LayerId, Option<TextureRef>>,
+    mask_base: rustc_hash::FxHashMap<&'a LayerId, Option<TextureRef>>,
 
-    mask_transform: rustc_hash::FxHashMap<LayerId, MaskTransform>,
+    mask_transform: rustc_hash::FxHashMap<&'a LayerId, MaskTransform>,
 }
 
 pub trait TextureSampler {
@@ -1500,13 +1500,12 @@ impl GfxState {
             let main = self
                 .windows
                 .get(&0)
-                .and_then(|w| w.layer_set.clone())
-                .unwrap_or_else(|| self.config.main_layer_set.clone());
-
-            if self.nodes.get(&main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(&main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                .and_then(|w| w.layer_set.as_ref())
+                .unwrap_or(&self.config.main_layer_set);
+            if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
+                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
             } else {
-                self.emit_node_ops(&main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
             }
         }
 
@@ -1529,7 +1528,7 @@ impl GfxState {
             }
             for op in &pass.ops {
                 Self::for_each_op_layer(op, |id| {
-                    active_ids.insert(id);
+                    active_ids.insert(id.clone());
                 });
             }
         }
@@ -1816,12 +1815,12 @@ impl GfxState {
             let main = self
                 .windows
                 .get(&0)
-                .and_then(|w| w.layer_set.clone())
-                .unwrap_or_else(|| self.config.main_layer_set.clone());
-            if self.nodes.get(&main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(&main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                .and_then(|w| w.layer_set.as_ref())
+                .unwrap_or(&self.config.main_layer_set);
+            if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
+                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
             } else {
-                self.emit_node_ops(&main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
             }
         }
         passes.push(Pass {
@@ -1883,7 +1882,7 @@ impl GfxState {
             }
             for op in &pass.ops {
                 Self::for_each_op_layer(op, |id| {
-                    layer_ids.insert(id);
+                    layer_ids.insert(id.clone());
                 });
             }
         }
@@ -6334,37 +6333,41 @@ impl GfxState {
         sorted
     }
 
-    fn sorted_children(&self, parent: Option<&LayerId>, cache: &mut ProbeCache) -> std::rc::Rc<[LayerId]> {
-        let key = parent.cloned();
-        if let Some(hit) = cache.sorted.get(&key) {
+    fn sorted_children<'a>(
+        &'a self,
+        parent: Option<&'a LayerId>,
+        cache: &mut ProbeCache<'a>,
+    ) -> std::rc::Rc<[&'a LayerId]> {
+        if let Some(hit) = cache.sorted.get(&parent) {
             return std::rc::Rc::clone(hit);
         }
-
-        if let Some(parent) = parent {
-            let Some(node) = self.nodes.get(parent) else {
-                let empty: std::rc::Rc<[LayerId]> = std::rc::Rc::from(Vec::new());
-                cache.sorted.insert(key, std::rc::Rc::clone(&empty));
-                return empty;
-            };
-            if let Some(hit) = node.order.borrow().as_ref() {
-                let hit = std::rc::Rc::clone(hit);
-                cache.sorted.insert(key, std::rc::Rc::clone(&hit));
-                return hit;
-            }
-            let sorted = self.build_order(&node.children);
-            *node.order.borrow_mut() = Some(std::rc::Rc::clone(&sorted));
-            cache.sorted.insert(key, std::rc::Rc::clone(&sorted));
-            return sorted;
-        }
-
-        let ids: Vec<LayerId> = self
-            .nodes
-            .values()
-            .filter(|n| n.parent.is_none())
-            .map(|n| n.layer.id.clone())
-            .collect();
-        let sorted = self.build_order(&ids.into_iter().collect());
-        cache.sorted.insert(key, std::rc::Rc::clone(&sorted));
+        let mut keyed: Vec<(i64, u64, &'a LayerId)> = if let Some(parent) = parent {
+            self.nodes
+                .get(parent)
+                .map(|node| {
+                    node.children
+                        .iter()
+                        .filter_map(|id| {
+                            let child = self.nodes.get(id)?;
+                            if !child.layer.is_group() && child.layer.alpha <= 0 && child.children.is_empty() {
+                                return None;
+                            }
+                            Some((child.layer.z, child.layer.seq, id))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            self.nodes
+                .values()
+                .filter(|node| node.parent.is_none())
+                .filter(|node| node.layer.is_group() || node.layer.alpha > 0 || !node.children.is_empty())
+                .map(|node| (node.layer.z, node.layer.seq, &node.layer.id))
+                .collect()
+        };
+        keyed.sort_unstable();
+        let sorted: std::rc::Rc<[&'a LayerId]> = keyed.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>().into();
+        cache.sorted.insert(parent, std::rc::Rc::clone(&sorted));
         sorted
     }
 
@@ -6393,12 +6396,12 @@ impl GfxState {
         }
     }
 
-    fn group_has_visible_content(&self, id: &LayerId, cache: &mut ProbeCache) -> bool {
+    fn group_has_visible_content<'a>(&'a self, id: &'a LayerId, cache: &mut ProbeCache<'a>) -> bool {
         if let Some(hit) = cache.visible.get(id) {
             return *hit;
         }
         let result = self.group_has_visible_content_uncached(id);
-        cache.visible.insert(id.clone(), result);
+        cache.visible.insert(id, result);
         result
     }
 
@@ -6406,46 +6409,46 @@ impl GfxState {
         let Some(node) = self.nodes.get(id) else {
             return false;
         };
-        let mut stack: Vec<LayerId> = node.children.iter().cloned().collect();
-        let mut seen = BTreeSet::new();
+        let mut stack: Vec<&LayerId> = node.children.iter().collect();
+        let mut seen = rustc_hash::FxHashSet::default();
         while let Some(c) = stack.pop() {
-            if !seen.insert(c.clone()) {
+            if !seen.insert(c) {
                 continue;
             }
-            let Some(n) = self.nodes.get(&c) else {
+            let Some(n) = self.nodes.get(c) else {
                 continue;
             };
             if n.layer.is_group() {
                 if n.layer.visible {
-                    stack.extend(n.children.iter().cloned());
+                    stack.extend(n.children.iter());
                 }
             } else {
                 if n.layer.visible && !matches!(n.layer.texture, TextureRef::None) {
                     return true;
                 }
 
-                stack.extend(n.children.iter().cloned());
+                stack.extend(n.children.iter());
             }
         }
         false
     }
 
-    fn build_group_passes(
-        &self,
+    fn build_group_passes<'a>(
+        &'a self,
         out: &mut Vec<Pass>,
-        emitted: &mut rustc_hash::FxHashSet<LayerId>,
-        produced: &rustc_hash::FxHashSet<LayerId>,
-        cache: &mut ProbeCache,
+        emitted: &mut rustc_hash::FxHashSet<&'a LayerId>,
+        produced: &rustc_hash::FxHashSet<&'a LayerId>,
+        cache: &mut ProbeCache<'a>,
     ) {
-        let mut order: Vec<LayerId> = Vec::new();
-        let mut stack: Vec<(LayerId, bool)> = self
+        let mut order: Vec<&'a LayerId> = Vec::new();
+        let mut stack: Vec<(&'a LayerId, bool)> = self
             .sorted_children(None, cache)
             .iter()
             .rev()
-            .map(|id| (id.clone(), false))
+            .map(|&id| (id, false))
             .collect();
         while let Some((id, expanded)) = stack.pop() {
-            let Some(node) = self.nodes.get(&id) else {
+            let Some(node) = self.nodes.get(id) else {
                 continue;
             };
             if expanded {
@@ -6455,48 +6458,46 @@ impl GfxState {
                 continue;
             }
             if node.layer.is_group() {
-                stack.push((id.clone(), true));
+                stack.push((id, true));
             }
-
             if node.children.is_empty() {
                 continue;
             }
-            for child in self.child_order(node).iter().rev() {
-                stack.push((child.clone(), false));
+            for &child in self.sorted_children(Some(id), cache).iter().rev() {
+                stack.push((child, false));
             }
         }
 
         let main = self
             .windows
             .get(&0)
-            .and_then(|w| w.layer_set.clone())
-            .unwrap_or_else(|| self.config.main_layer_set.clone());
+            .and_then(|w| w.layer_set.as_ref())
+            .unwrap_or(&self.config.main_layer_set);
         for id in order {
             if id == main {
                 continue;
             }
             let mut ops = Vec::new();
-            self.emit_children_ops(&id, &mut ops, emitted, produced, cache);
+            self.emit_children_ops(id, &mut ops, emitted, produced, cache);
             if ops.is_empty() {
                 continue;
             }
             out.push(Pass {
                 target: PassTarget::Offscreen(id.clone()),
                 ops,
-
                 clear: Some(Clear::explicit([0, 0, 0, 0])),
             });
             emitted.insert(id);
         }
     }
 
-    fn emit_node_ops(
-        &self,
-        id: &LayerId,
+    fn emit_node_ops<'a>(
+        &'a self,
+        id: &'a LayerId,
         out: &mut Vec<Op>,
-        emitted: &rustc_hash::FxHashSet<LayerId>,
-        produced: &rustc_hash::FxHashSet<LayerId>,
-        cache: &mut ProbeCache,
+        emitted: &rustc_hash::FxHashSet<&'a LayerId>,
+        produced: &rustc_hash::FxHashSet<&'a LayerId>,
+        cache: &mut ProbeCache<'a>,
     ) {
         let Some(node) = self.nodes.get(id) else {
             return;
@@ -6517,7 +6518,12 @@ impl GfxState {
         self.emit_image_subtree(id, out, emitted, produced, cache);
     }
 
-    fn group_transition_op(&self, id: &LayerId, layer: &Arc<Layer>, cache: &mut ProbeCache) -> Option<Op> {
+    fn group_transition_op<'a>(
+        &'a self,
+        id: &'a LayerId,
+        layer: &'a Arc<Layer>,
+        cache: &mut ProbeCache<'a>,
+    ) -> Option<Op> {
         let t = layer.transition.as_ref()?;
         let fade = t.fade_value()?;
         let tid = t.tid.as_ref()?;
@@ -6541,18 +6547,15 @@ impl GfxState {
         }))
     }
 
-    fn emit_children_ops(
-        &self,
-        parent: &LayerId,
+    fn emit_children_ops<'a>(
+        &'a self,
+        parent: &'a LayerId,
         out: &mut Vec<Op>,
-        emitted: &rustc_hash::FxHashSet<LayerId>,
-        produced: &rustc_hash::FxHashSet<LayerId>,
-        cache: &mut ProbeCache,
+        emitted: &rustc_hash::FxHashSet<&'a LayerId>,
+        produced: &rustc_hash::FxHashSet<&'a LayerId>,
+        cache: &mut ProbeCache<'a>,
     ) {
-        let Some(node) = self.nodes.get(parent) else {
-            return;
-        };
-        for child in self.child_order(node).iter() {
+        for &child in self.sorted_children(Some(parent), cache).iter() {
             self.emit_node_ops(child, out, emitted, produced, cache);
         }
     }
@@ -6581,127 +6584,126 @@ impl GfxState {
         out
     }
 
-    fn for_each_op_layer(op: &Op, mut f: impl FnMut(LayerId)) {
+    fn for_each_op_layer<'a>(op: &'a Op, mut f: impl FnMut(&'a LayerId)) {
         match op {
             Op::Layer(layer) => {
-                f(layer.id.clone());
+                f(&layer.id);
                 if let Some(mask) = &layer.mask {
-                    f(mask.clone());
+                    f(mask);
                 }
             }
             Op::Group(group) => {
-                f(group.layer.id.clone());
-                f(group.offscreen.clone());
+                f(&group.layer.id);
+                f(&group.offscreen);
                 if let Some(mask) = &group.layer.mask {
-                    f(mask.clone());
+                    f(mask);
                 }
             }
             Op::Transition(t) => {
-                f(t.layer.id.clone());
+                f(&t.layer.id);
                 if let Some(id) = &t.from_layer {
-                    f(id.clone());
+                    f(id);
                 }
                 if let Some(id) = t.tid.as_ref() {
-                    f(id.clone());
+                    f(id);
                 }
                 if let Some(id) = &t.to_layer {
-                    f(id.clone());
+                    f(id);
                 }
                 if let Some(mask) = &t.layer.mask {
-                    f(mask.clone());
+                    f(mask);
                 }
             }
             Op::Mask(m) => {
-                f(m.layer.id.clone());
-                f(m.mask.clone());
+                f(&m.layer.id);
+                f(&m.mask);
             }
             Op::Copy(c) => {
-                f(c.dest.clone());
+                f(&c.dest);
                 match &c.source {
-                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => f(id.clone()),
+                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => f(id),
                 }
             }
             Op::Image(i) => {
-                f(i.source.clone());
+                f(&i.source);
                 if let Some(id) = &i.source2 {
-                    f(id.clone());
+                    f(id);
                 }
                 if let Some(id) = &i.source3 {
-                    f(id.clone());
+                    f(id);
                 }
                 if let Some(target) = &i.target {
-                    f(target.clone());
+                    f(target);
                 }
             }
         }
     }
 
-    fn surface_producers(&self) -> rustc_hash::FxHashSet<LayerId> {
+    fn surface_producers(&self) -> rustc_hash::FxHashSet<&LayerId> {
         let mut produced = rustc_hash::FxHashSet::default();
         for image in &self.image_log {
             if image.status == OpStatus::Executable {
-                produced.insert(image.target.clone().unwrap_or_else(|| image.source.clone()));
+                produced.insert(image.target.as_ref().unwrap_or(&image.source));
             }
         }
         for copy in &self.copy_log {
             if copy.status == OpStatus::Executable {
-                produced.insert(copy.dest.clone());
+                produced.insert(&copy.dest);
             }
         }
         produced
     }
 
-    fn emit_image_subtree(
-        &self,
-        id: &LayerId,
+    fn emit_image_subtree<'a>(
+        &'a self,
+        id: &'a LayerId,
         out: &mut Vec<Op>,
-        emitted: &rustc_hash::FxHashSet<LayerId>,
-        produced: &rustc_hash::FxHashSet<LayerId>,
-        cache: &mut ProbeCache,
+        emitted: &rustc_hash::FxHashSet<&'a LayerId>,
+        produced: &rustc_hash::FxHashSet<&'a LayerId>,
+        cache: &mut ProbeCache<'a>,
     ) {
-        enum Frame {
-            Enter(LayerId),
-            Group(LayerId),
-            Emit(LayerId),
+        enum Frame<'a> {
+            Enter(&'a LayerId),
+            Group(&'a LayerId),
+            Emit(&'a LayerId),
         }
-        let mut stack = vec![Frame::Enter(id.clone())];
+        let mut stack = vec![Frame::Enter(id)];
         while let Some(frame) = stack.pop() {
             match frame {
                 Frame::Enter(id) => {
-                    let Some(node) = self.nodes.get(&id) else {
+                    let Some(_node) = self.nodes.get(id) else {
                         continue;
                     };
-                    stack.push(Frame::Emit(id.clone()));
-                    for child in self.child_order(node).iter().rev() {
+                    stack.push(Frame::Emit(id));
+                    for &child in self.sorted_children(Some(id), cache).iter().rev() {
                         if self.nodes.get(child).is_some_and(|n| n.layer.is_group()) {
-                            stack.push(Frame::Group(child.clone()));
+                            stack.push(Frame::Group(child));
                         } else {
-                            stack.push(Frame::Enter(child.clone()));
+                            stack.push(Frame::Enter(child));
                         }
                     }
-                    let _ = node;
                 }
                 Frame::Group(id) => {
-                    let Some(node) = self.nodes.get(&id) else {
+                    let Some(node) = self.nodes.get(id) else {
                         continue;
                     };
-                    if node.layer.visible && emitted.contains(&id) && self.group_has_visible_content(&id, cache) {
-                        if let Some(op) = self.group_transition_op(&id, &node.layer, cache) {
+                    if node.layer.visible && emitted.contains(id) && self.group_has_visible_content(id, cache) {
+                        if let Some(op) = self.group_transition_op(id, &node.layer, cache) {
                             out.push(op);
                         } else {
                             out.push(Op::Group(crate::group::GroupDraw {
                                 layer: Arc::clone(&node.layer),
-                                offscreen: id,
+                                offscreen: id.clone(),
                             }));
                         }
                     }
                 }
                 Frame::Emit(id) => {
-                    let Some(node) = self.nodes.get(&id) else {
+                    let Some(node) = self.nodes.get(id) else {
                         continue;
                     };
 
-                    let has_surface = !matches!(node.layer.texture, TextureRef::None) || produced.contains(&id);
+                    let has_surface = !matches!(node.layer.texture, TextureRef::None) || produced.contains(id);
                     if node.layer.visible && has_surface && node.layer.alpha > 0 {
                         out.push(self.op_for_layer(&node.layer, cache));
                     }
@@ -6710,7 +6712,7 @@ impl GfxState {
         }
     }
 
-    fn op_for_layer(&self, layer: &Arc<Layer>, cache: &mut ProbeCache) -> Op {
+    fn op_for_layer<'a>(&'a self, layer: &'a Arc<Layer>, cache: &mut ProbeCache<'a>) -> Op {
         if !layer.parts.is_empty() {
             let mut l = Arc::clone(layer);
             Arc::make_mut(&mut l).set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
@@ -6752,7 +6754,7 @@ impl GfxState {
         Op::Layer(Arc::clone(layer))
     }
 
-    fn transition_pair(&self, tid: &LayerId, cache: &mut ProbeCache) -> Option<TextureRef> {
+    fn transition_pair<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> Option<TextureRef> {
         self.nodes.get(tid).and_then(|n| {
             if n.layer.is_group() {
                 if self.group_has_visible_content(tid, cache) {
@@ -6766,12 +6768,12 @@ impl GfxState {
         })
     }
 
-    fn transition_mask_base(&self, tid: &LayerId, cache: &mut ProbeCache) -> Option<TextureRef> {
+    fn transition_mask_base<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> Option<TextureRef> {
         if let Some(hit) = cache.mask_base.get(tid) {
             return hit.clone();
         }
         let result = self.transition_mask_base_uncached(tid);
-        cache.mask_base.insert(tid.clone(), result.clone());
+        cache.mask_base.insert(tid, result.clone());
         result
     }
 
@@ -6796,7 +6798,7 @@ impl GfxState {
         })
     }
 
-    fn transition_mask_transform(&self, tid: &LayerId, cache: &mut ProbeCache) -> MaskTransform {
+    fn transition_mask_transform<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> MaskTransform {
         if let Some(hit) = cache.mask_transform.get(tid) {
             return *hit;
         }
@@ -6812,7 +6814,7 @@ impl GfxState {
                 _ => {}
             }
         }
-        cache.mask_transform.insert(tid.clone(), transform);
+        cache.mask_transform.insert(tid, transform);
         transform
     }
 
