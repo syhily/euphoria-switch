@@ -1392,7 +1392,6 @@ mod tests {
                 kind: CopyKind::Copy2,
                 source: CopySource::Screen(LayerId::new("screen")),
                 source_texture: None,
-                frozen_pixel: None,
                 dest_texture_before: None,
                 blank_if_source_missing: false,
                 texts: Vec::new(),

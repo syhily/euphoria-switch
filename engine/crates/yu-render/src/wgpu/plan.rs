@@ -261,7 +261,15 @@ pub(crate) fn plan(
     let started = std::time::Instant::now();
     surfaces.begin_frame(frame.frame);
     let materialized = targets.materialized_ids();
-    targets.prune_snapshots(&live_snapshots(frame, &materialized), pipelines);
+    let mut live = live_snapshots(frame, &materialized);
+    live.extend(frame.frozen_pixels.keys().copied());
+    targets.prune_snapshots(&live, pipelines);
+    for (&id, &rgba) in &frame.frozen_pixels {
+        if !targets.has_snapshot(id) {
+            let tex = gpu.ensure_solid_color(ctx, rgba)?;
+            targets.set_snapshot(id, gpu.shared(tex).expect("solid color texture"));
+        }
+    }
 
     let plan_layers: &[Arc<Layer>] = frame.active_layers.as_deref().unwrap_or(frame.layers.as_slice());
 
@@ -2294,7 +2302,7 @@ fn apply_copy(
         return Ok(());
     }
     let layer_source = match &copy.source {
-        CopySource::Layer(id) if !copy.has_frozen_empty_source() && copy.frozen_pixel.is_none() => Some(id),
+        CopySource::Layer(id) if !copy.has_frozen_empty_source() => Some(id),
         _ => None,
     };
     if let Some(id) = layer_source {
@@ -2309,7 +2317,7 @@ fn apply_copy(
 
     let screen_source = copy.source.is_screen();
     let source = match &copy.source {
-        CopySource::Layer(id) if copy.has_frozen_empty_source() || copy.frozen_pixel.is_some() => {
+        CopySource::Layer(id) if copy.has_frozen_empty_source() => {
             let tex = resolve_ref(
                 ctx,
                 textures,
@@ -2317,7 +2325,7 @@ fn apply_copy(
                 targets,
                 id,
                 &TextureRef::SolidBlack1x1,
-                copy.frozen_pixel,
+                None,
                 SOLID_EMPTY,
                 bases,
             )?;

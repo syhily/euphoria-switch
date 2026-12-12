@@ -143,7 +143,6 @@ pub struct CopyOp {
 
     pub source_texture: Option<TextureRef>,
 
-    pub frozen_pixel: Option<[u8; 4]>,
     pub dest_texture_before: Option<TextureRef>,
 
     pub blank_if_source_missing: bool,

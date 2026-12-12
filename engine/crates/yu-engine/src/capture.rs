@@ -195,6 +195,10 @@ impl GfxCapture {
         let mut current = id;
         let mut base: Option<MirrorPixels> = None;
         for _ in 0..MAX_DEPTH {
+            if let Some(pixel) = state.frozen_pixel(current) {
+                base = Some(MirrorPixels::Surface(Arc::new(Surface::new(1, 1, pixel))));
+                break;
+            }
             let copy = state
                 .copies()
                 .iter()
@@ -231,10 +235,7 @@ impl GfxCapture {
                     break;
                 }
                 TextureRef::SolidBlack1x1 => {
-                    base = Some(match copy.frozen_pixel {
-                        Some(pixel) => MirrorPixels::Surface(Arc::new(Surface::new(1, 1, pixel))),
-                        None => MirrorPixels::Texture(Rc::new(Texture::solid_black_1x1())),
-                    });
+                    base = Some(MirrorPixels::Texture(Rc::new(Texture::solid_black_1x1())));
                     break;
                 }
                 TextureRef::None | TextureRef::Offscreen(_) => return None,
@@ -280,6 +281,13 @@ impl LayerCapture for GfxCapture {
             return Ok(None);
         }
 
+        if let Some(pixel) = state.solid_pixel(&parsed.path) {
+            return Ok(Some(CapturedImage {
+                width: 1,
+                height: 1,
+                rgba: pixel.to_vec(),
+            }));
+        }
         let size = intended_size(state, layer);
         let surface = match &texture {
             TextureRef::Snapshot(copy_id) => {
@@ -315,13 +323,6 @@ impl LayerCapture for GfxCapture {
                     })
             }
             TextureRef::SolidBlack1x1 => {
-                if let Some(pixel) = state.solid_pixel(&parsed.path) {
-                    return Ok(Some(CapturedImage {
-                        width: 1,
-                        height: 1,
-                        rgba: pixel.to_vec(),
-                    }));
-                }
                 let traces: Vec<String> = state
                     .copies()
                     .iter()
@@ -473,9 +474,6 @@ fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
         let Some(copy) = state.copies().iter().rev().find(|copy| copy.id == copy_id) else {
             break;
         };
-        if copy.frozen_pixel.is_some() {
-            return Some((1, 1));
-        }
         let CopySource::Layer(source) = &copy.source else {
             break;
         };
@@ -572,6 +570,7 @@ mod tests {
                         "REVERSE",
                         "MEIDO",
                         "MERGE",
+                        "SWAP2",
                     ],
                 ),
                 command("CGEND", &["ID"]),
@@ -677,6 +676,84 @@ mod tests {
         }
         assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.images().is_empty(), "solid fills must not be replayed");
+        assert!(gfx.copies().is_empty(), "frozen surfaces must bypass the COPY log");
+        assert!(gfx
+            .frame()
+            .passes
+            .iter()
+            .flat_map(|pass| &pass.ops)
+            .all(|op| !matches!(op, Op::Copy(_))));
+    }
+
+    #[test]
+    fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() {
+        let (mut gfx, [red, blue]) = same_frame_copies(false);
+        let first = gfx.frame();
+        let table = screen_copy_table();
+        let copy = |src: &[u8], dest: &[u8], x| {
+            call(
+                2,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(src.to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(dest.to_vec())),
+                    arg(&table, "CGACT", "COPY2", Value::Int(1)),
+                    arg(&table, "CGACT", "X", Value::Int(x)),
+                ],
+            )
+        };
+        let end = |frame, name: &[u8]| {
+            call(
+                frame,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(name.to_vec()))],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            copy(b"red", b"red", 0),
+            copy(b"red", b"child", 0),
+            copy(b"blue", b"blank", 1),
+            end(2, b"red"),
+            end(2, b"blue"),
+            end(2, b"source"),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        let second = gfx.frame();
+        assert!(gfx.copies().is_empty());
+        assert_eq!(second.frozen_pixels.len(), 2);
+        assert_eq!(gfx.frozen_pixel(red), None);
+        assert_eq!(gfx.frozen_pixel(blue), None);
+        assert_eq!(first.frozen_pixels[&red], [255, 0, 0, 255]);
+        assert_eq!(first.frozen_pixels[&blue], [0, 0, 255, 255]);
+        let pixel = |name| gfx.solid_pixel(&yu_gfx::path::normalize(name, None, false).path);
+        assert_eq!(pixel(b"child"), Some([255, 0, 0, 255]));
+        assert_eq!(pixel(b"blank"), Some([0; 4]));
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 3 },
+            call(
+                3,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"child".to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(b"blank".to_vec())),
+                    arg(&table, "CGACT", "SWAP2", Value::Int(1)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 3 },
+        ]);
+        assert_eq!(
+            gfx.solid_pixel(&yu_gfx::path::normalize(b"blank", None, false).path),
+            Some([255, 0, 0, 255])
+        );
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 4 },
+            end(4, b"child"),
+            end(4, b"blank"),
+            VmEvent::FrameEnd { frame: 4 },
+        ]);
+        assert!(gfx.frame().frozen_pixels.is_empty());
+        assert_eq!(gfx.snapshot_meta_len(), (0, 0));
     }
 
     #[test]

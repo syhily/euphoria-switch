@@ -250,6 +250,7 @@ pub struct CompositorFrame {
 
     pub diagnostics: Vec<FrameDiag>,
 
+    pub frozen_pixels: BTreeMap<crate::layer::CopyId, [u8; 4]>,
     pub screen_snapshots: BTreeMap<crate::layer::CopyId, std::sync::Arc<ScreenSnapshot>>,
 }
 
@@ -274,6 +275,7 @@ impl CompositorFrame {
             && self.text_layout == other.text_layout
             && (Arc::ptr_eq(&self.text_draws, &other.text_draws) || self.text_draws == other.text_draws)
             && self.text_revisions == other.text_revisions
+            && self.frozen_pixels == other.frozen_pixels
             && snapshots_same(&self.screen_snapshots, &other.screen_snapshots)
     }
 }
@@ -371,6 +373,7 @@ impl CompositorFrame {
             text_draws: std::sync::Arc::from(Vec::new()),
             text_revisions: BTreeMap::new(),
             diagnostics: Vec::new(),
+            frozen_pixels: BTreeMap::new(),
             screen_snapshots: BTreeMap::new(),
         }
     }

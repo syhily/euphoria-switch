@@ -150,6 +150,11 @@ impl SoftRenderer {
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> RenderOutput {
         self.textures.begin_frame_for(frame);
         prune_snapshots(&mut self.snapshots, frame);
+        for (&id, &rgba) in &frame.frozen_pixels {
+            self.snapshots
+                .entry(id)
+                .or_insert_with(|| Arc::new(Surface::new(1, 1, rgba)));
+        }
         let mut st = RenderState::new(frame, &mut self.text, &mut self.diffusion_seed);
         let mut screen: Option<Surface> = None;
 
@@ -267,7 +272,7 @@ fn prune_snapshots(snapshots: &mut Snapshots, frame: &CompositorFrame) {
     if snapshots.is_empty() {
         return;
     }
-    let mut live = std::collections::BTreeSet::new();
+    let mut live: std::collections::BTreeSet<_> = frame.frozen_pixels.keys().copied().collect();
     for layer in &frame.layers {
         if let TextureRef::Snapshot(id) = &layer.texture {
             live.insert(*id);
@@ -846,40 +851,35 @@ fn apply_copy_op(
         return Ok(());
     }
 
-    let source = if let Some(pixel) = copy.frozen_pixel {
-        Surface::new(1, 1, pixel)
-    } else {
-        match &copy.source {
-            CopySource::Screen(_) => {
-                if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
-                    compose_screen_snapshot(textures, snapshots, frame, snapshot, st)?
-                } else {
-                    match last_screen {
-                        Some(surface) => surface.clone(),
-                        None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
-                    }
+    let source = match &copy.source {
+        CopySource::Screen(_) => {
+            if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
+                compose_screen_snapshot(textures, snapshots, frame, snapshot, st)?
+            } else {
+                match last_screen {
+                    Some(surface) => surface.clone(),
+                    None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
                 }
             }
-            CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
-            CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
-            CopySource::Layer(id) => {
-                let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref())
+        }
+        CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
+        CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
+        CopySource::Layer(id) => {
+            let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
+                Err(reason)
+                    if copy.blank_if_source_missing
+                        && copy.texts.is_empty()
+                        && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
+                        && reason == crate::core::texture::code::MISSING =>
                 {
-                    Err(reason)
-                        if copy.blank_if_source_missing
-                            && copy.texts.is_empty()
-                            && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
-                            && reason == crate::core::texture::code::MISSING =>
-                    {
-                        Surface::new(1, 1, SOLID_EMPTY)
-                    }
-                    result => result?,
-                };
-                if !copy.texts.is_empty() {
-                    compose_copy_texts(textures, &mut surface, copy, st);
+                    Surface::new(1, 1, SOLID_EMPTY)
                 }
-                surface
+                result => result?,
+            };
+            if !copy.texts.is_empty() {
+                compose_copy_texts(textures, &mut surface, copy, st);
             }
+            surface
         }
     };
 

@@ -297,6 +297,7 @@ pub struct GfxState {
     text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
 
     glyph_chains: BTreeMap<LayerId, GlyphChain>,
+    frozen_pixels: BTreeMap<CopyId, (LayerId, [u8; 4])>,
     copy_log: Vec<CopyOp>,
     image_log: Vec<ImageOp>,
 
@@ -543,6 +544,7 @@ impl GfxState {
             text_draws_cache: std::cell::RefCell::new(None),
             pending_removed: rustc_hash::FxHashSet::default(),
             glyph_chains: BTreeMap::new(),
+            frozen_pixels: BTreeMap::new(),
             copy_log: Vec::new(),
             image_log: Vec::new(),
             snapshot_reads: rustc_hash::FxHashMap::default(),
@@ -651,7 +653,9 @@ impl GfxState {
         let mut regions: Vec<CopyRegion> = Vec::new();
         for _ in 0..64 {
             let mut base = None;
-            if let Some(size) = self.snapshot_sizes.get(&current) {
+            if self.frozen_pixels.contains_key(&current) {
+                base = Some(SizeU32 { width: 1, height: 1 });
+            } else if let Some(size) = self.snapshot_sizes.get(&current) {
                 base = Some(*size);
             } else if let Some(file) = self.snapshot_files.get(&current) {
                 if let Some(size) = self.asset_sizes.get(file) {
@@ -774,10 +778,53 @@ impl GfxState {
         self.nodes.get(id).map(|n| n.layer.as_ref())
     }
 
+    pub fn frozen_pixel(&self, id: CopyId) -> Option<[u8; 4]> {
+        self.frozen_pixels.get(&id).map(|(_, pixel)| *pixel)
+    }
+
+    fn retire_frozen_pixels(&mut self) {
+        if self.frozen_pixels.is_empty() {
+            return;
+        }
+        let mut pinned = None;
+        self.frozen_pixels.retain(|id, (owner, _)| {
+            if self
+                .nodes
+                .get(owner)
+                .is_some_and(|node| node.layer.texture == TextureRef::Snapshot(*id))
+                || self.snapshot_reads.contains_key(id)
+            {
+                return true;
+            }
+            pinned
+                .get_or_insert_with(|| {
+                    let mut ids = rustc_hash::FxHashSet::default();
+                    for snapshot in self.screen_snapshots.values() {
+                        ids.extend(snapshot.snapshot_textures.iter().copied());
+                    }
+                    for texture in self
+                        .copy_log
+                        .iter()
+                        .filter_map(|op| op.dest_texture_before.as_ref())
+                        .chain(
+                            self.image_log
+                                .iter()
+                                .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
+                        )
+                    {
+                        if let TextureRef::Snapshot(id) = texture {
+                            ids.insert(*id);
+                        }
+                    }
+                    ids
+                })
+                .contains(id)
+        });
+    }
+
     pub fn solid_pixel(&self, id: &LayerId) -> Option<[u8; 4]> {
         let layer = self.layer(id)?;
-        if !matches!(layer.texture, TextureRef::SolidBlack1x1)
-            || layer.image_size().is_some_and(|s| (s.width, s.height) != (1, 1))
+        if layer.image_size().is_some_and(|s| (s.width, s.height) != (1, 1))
             || self.image_target_counts.contains_key(id)
             || self.baked_images.borrow().contains_key(id)
             || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
@@ -785,7 +832,11 @@ impl GfxState {
         {
             return None;
         }
-        layer.fill
+        match layer.texture {
+            TextureRef::SolidBlack1x1 => layer.fill,
+            TextureRef::Snapshot(id) => self.frozen_pixel(id),
+            _ => None,
+        }
     }
 
     #[must_use]
@@ -1010,6 +1061,7 @@ impl GfxState {
             VmEvent::FrameEnd { frame } => {
                 self.frame = *frame;
                 self.flush_pending_removals();
+                self.retire_frozen_pixels();
             }
             VmEvent::Text { frame, id, bytes } => {
                 self.frame = *frame;
@@ -1727,6 +1779,8 @@ impl GfxState {
             f.diagnostics
                 .sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
         }
+        f.frozen_pixels
+            .extend(self.frozen_pixels.iter().map(|(&id, (_, pixel))| (id, *pixel)));
         f.screen_snapshots = self.screen_snapshots.clone();
 
         self.last_screen_key.set(Some(Self::screen_contract_key(
@@ -4183,7 +4237,7 @@ impl GfxState {
     }
 
     fn copy_source_unresolvable(&self, c: &CopyOp) -> bool {
-        if c.frozen_pixel.is_some() || c.has_frozen_empty_source() {
+        if c.has_frozen_empty_source() {
             return false;
         }
         let Some(layer) = (match &c.source {
@@ -4207,7 +4261,7 @@ impl GfxState {
     }
 
     fn snapshot_materializable(&self, id: CopyId, depth: u8) -> bool {
-        if self.baked_copies.borrow().contains(&id) {
+        if self.frozen_pixels.contains_key(&id) || self.baked_copies.borrow().contains(&id) {
             return true;
         }
         if self.screen_snapshots.contains_key(&id) {
@@ -4546,13 +4600,23 @@ impl GfxState {
         } else {
             None
         };
-        let frozen_pixel = if !texture_copy && !source_is_group && !source_missing {
-            self.solid_pixel(source)
-        } else {
-            None
-        };
+        if !texture_copy && !source_is_group && !source_missing {
+            if let Some(pixel) = self.solid_pixel(source) {
+                let (x, y, x2, y2) = region.resolve(1, 1);
+                let rgba = if x <= 0 && y <= 0 && x2 >= 0 && y2 >= 0 {
+                    pixel
+                } else {
+                    [0; 4]
+                };
+                self.frozen_pixels.insert(copy_id, (dest.clone(), rgba));
+                self.bind_copy(kind, source, dest, copy_id, status);
+                if self.copy_dest_counts.contains_key(dest) {
+                    self.prune_copy_log(|op| &op.dest == dest);
+                }
+                return;
+            }
+        }
         self.push_copy_log(CopyOp {
-            frozen_pixel,
             seq,
             id: copy_id,
             kind,
@@ -4596,17 +4660,6 @@ impl GfxState {
             self.screen_snapshots.insert(copy_id, snapshot);
             self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);
         }
-        if kind == CopyKind::Copy {
-            let attrs = Arc::clone(&self.nodes[source].layer);
-            if let Some(node) = self.nodes.get_mut(dest) {
-                copy_attributes(&attrs, Arc::make_mut(&mut node.layer));
-            }
-        }
-
-        if status == OpStatus::Executable && dest != source {
-            self.clear_layer_texts(dest);
-        }
-
         let mut snap_size = None;
         let mut snap_file = None;
         let mut snap_source = None;
@@ -4667,6 +4720,20 @@ impl GfxState {
         if let Some(file) = snap_file {
             self.snapshot_files.insert(copy_id, file);
         }
+        self.bind_copy(kind, source, dest, copy_id, status);
+        self.prune_replaced_copy(dest, copy_id);
+    }
+
+    fn bind_copy(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId, copy_id: CopyId, status: OpStatus) {
+        if kind == CopyKind::Copy && source != dest {
+            let attrs = Arc::clone(&self.nodes[source].layer);
+            if let Some(node) = self.nodes.get_mut(dest) {
+                copy_attributes(&attrs, Arc::make_mut(&mut node.layer));
+            }
+        }
+        if status == OpStatus::Executable && dest != source {
+            self.clear_layer_texts(dest);
+        }
         if let Some(node) = self.nodes.get_mut(dest) {
             let layer = Arc::make_mut(&mut node.layer);
             layer.texture = TextureRef::Snapshot(copy_id);
@@ -4680,7 +4747,6 @@ impl GfxState {
             });
         }
         self.invalidate_order(dest);
-        self.prune_replaced_copy(dest, copy_id);
         if status != OpStatus::Executable {
             let why = match status {
                 OpStatus::Unimplemented(why) => why,
@@ -4960,6 +5026,13 @@ impl GfxState {
             self.invalidate_order(dest);
         }
 
+        for (texture, owner) in [(&src.texture, dest), (&dst.texture, source)] {
+            if let TextureRef::Snapshot(id) = texture {
+                if let Some((current, _)) = self.frozen_pixels.get_mut(id) {
+                    *current = owner.clone();
+                }
+            }
+        }
         let src_texts = self.text_draws.remove(source);
         let dst_texts = self.text_draws.remove(dest);
         let texts_changed = src_texts.is_some() || dst_texts.is_some();
@@ -5796,10 +5869,10 @@ impl GfxState {
                             && !self.image_target_counts.contains_key(source)
                             && !self.image_source_counts.contains_key(source)
                             && !self.baked_images.borrow().contains_key(source)
-                            && !self.copy_log.iter().any(|copy| {
-                                copy.frozen_pixel.is_none()
-                                    && matches!(&copy.source,CopySource::Layer(id) if id == source)
-                            })
+                            && !self
+                                .copy_log
+                                .iter()
+                                .any(|copy| matches!(&copy.source,CopySource::Layer(id) if id == source))
                         {
                             layer.alpha_aware |= marks_alpha;
                             self.clear_layer_texts(source);
@@ -8103,7 +8176,6 @@ fn hash_copy_op(h: &mut impl Hasher, copy: &CopyOp) {
     copy.id.hash(h);
     copy.kind.name().hash(h);
     copy.blank_if_source_missing.hash(h);
-    copy.frozen_pixel.hash(h);
     match &copy.source {
         CopySource::Layer(id) => {
             0u8.hash(h);
