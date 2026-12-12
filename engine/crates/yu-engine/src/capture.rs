@@ -318,6 +318,16 @@ impl LayerCapture for GfxCapture {
                     })
             }
             TextureRef::SolidBlack1x1 => {
+                if let (None, Some((width, height))) = (layer.fill, size) {
+                    if !(1..=128 * 1024 * 1024 / 4).contains(&(u64::from(width) * u64::from(height))) {
+                        return Ok(None);
+                    }
+                    return Ok(Some(CapturedImage {
+                        width,
+                        height,
+                        rgba: Surface::new(width, height, [0, 0, 0, 255]).rgba,
+                    }));
+                }
                 let traces: Vec<String> = state
                     .copies()
                     .iter()
@@ -603,6 +613,28 @@ mod tests {
             args,
             script: None,
             pc: None,
+        }
+    }
+
+    #[test]
+    fn capture_blank_canvas_keeps_opaque_black_through_the_edges() {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(7, 5)));
+        let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
+        for (w, h) in [(3, 3), (7, 5), (1, 4), (4, 1)] {
+            gfx.consume_events(&[call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"blank".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(&table, "CG", "SX", Value::Int(w)),
+                    arg(&table, "CG", "SY", Value::Int(h)),
+                ],
+            )]);
+            let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
+            assert_eq!((image.width, image.height), (w as u32, h as u32));
+            assert_eq!(image.rgba, [0, 0, 0, 255].repeat((w * h) as usize));
         }
     }
 
