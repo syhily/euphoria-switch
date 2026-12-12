@@ -66,7 +66,8 @@ Per-game name, marker and codec conventions (`codec`, `script_codec`, `name_api`
 Run `python3 switch/tools/translate/validate_translate.py` for profile-driven checks (with `--mark` / `--source-mark` / `--ruby-*` / `--two-part-separator` overrides),
 or `python3 switch/tools/translate/qa.py` for the full review report.
 To compare working-tree translations with Git and apply human picks, run
-`python3 switch/tools/translate/git_review.py`; add `--pr <number-or-URL>` to review and commit back
+`python3 switch/tools/translate/git_review.py`. The page can apply picks, create a local checkpoint
+commit, regenerate the review, and reload itself; add `--pr <number-or-URL>` to commit and push back
 to a GitHub PR through an isolated worktree. See `switch/assets/translate/README.md` for options.
 
 ## License

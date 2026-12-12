@@ -188,6 +188,54 @@ class GitReviewTest(unittest.TestCase):
                 {"reviewId": manifest["reviewId"], "choices": {"s1": {"unknown": "old"}}},
             )
 
+    def test_local_commit_preserves_unrelated_staged_changes_and_regenerates(self):
+        _, manifest = self.build()
+        unrelated = self.repo / "unrelated.txt"
+        unrelated.write_text("保留在其他提交中\n", encoding="utf-8")
+        subprocess.run(["git", "add", "unrelated.txt"], cwd=self.repo, check=True)
+        git_review.apply_decisions(
+            manifest,
+            {"reviewId": manifest["reviewId"], "choices": {"s1": {"word:s1:pc1": "old"}}},
+        )
+        result = git_review.commit_local(
+            manifest,
+            {"reviewId": manifest["reviewId"], "message": "chore(translate): checkpoint"},
+        )
+        self.assertEqual(self.translations()["word:s1:pc1"], "原来的甲")
+        committed_paths = subprocess.check_output(
+            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
+            cwd=self.repo,
+            text=True,
+        ).splitlines()
+        self.assertEqual(committed_paths, [self.relative])
+        staged_paths = subprocess.check_output(
+            ["git", "diff", "--cached", "--name-only"], cwd=self.repo, text=True
+        ).splitlines()
+        self.assertEqual(staged_paths, ["unrelated.txt"])
+
+        output = self.repo / "review.html"
+        public, regenerated = git_review.regenerate_review(
+            manifest, ["switch/assets/translate/scenes"], output, result
+        )
+        self.assertEqual(public["scenes"], [])
+        self.assertEqual(public["lastCommit"]["hash"], result["commit"])
+        self.assertEqual(regenerated["headCommit"], result["commit"])
+        self.assertNotEqual(regenerated["reviewId"], manifest["reviewId"])
+        page = output.read_text(encoding="utf-8")
+        self.assertIn(regenerated["reviewId"], page)
+        self.assertIn("本轮审核已完成", page)
+
+    def test_local_commit_rejects_head_changed_after_generation(self):
+        _, manifest = self.build()
+        (self.repo / "unrelated.txt").write_text("其他提交\n", encoding="utf-8")
+        subprocess.run(["git", "add", "unrelated.txt"], cwd=self.repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "other commit"], cwd=self.repo, check=True)
+        with self.assertRaisesRegex(git_review.ReviewError, "已有其他提交"):
+            git_review.commit_local(
+                manifest,
+                {"reviewId": manifest["reviewId"], "message": "should not commit"},
+            )
+
     def test_constraint_index_links_documents_terms_keys_and_examples(self):
         docs = self.repo / "docs/translate"
         (docs / "style-guide.md").write_text(
@@ -306,6 +354,27 @@ class GitReviewTest(unittest.TestCase):
         status = subprocess.check_output(["git", "status", "--porcelain"], cwd=self.repo, text=True)
         self.assertEqual(status, "")
 
+    def test_pr_commit_regenerates_review_with_new_head(self):
+        _, manifest, _ = self.prepare_pr()
+        manifest["base"] = manifest["baseCommit"]
+        git_review.apply_decisions(
+            manifest,
+            {"reviewId": manifest["reviewId"], "choices": {"s1": {"word:s1:pc1": "old"}}},
+        )
+        result = git_review.commit_pr(
+            manifest,
+            {"reviewId": manifest["reviewId"], "message": "chore(translate): apply review"},
+        )
+        output = self.repo / "review.html"
+        public, regenerated = git_review.regenerate_review(
+            manifest, ["switch/assets/translate/scenes"], output, result
+        )
+        self.assertEqual(len(public["scenes"]), 1)
+        self.assertEqual(public["pr"]["headRefOid"], result["commit"])
+        self.assertEqual(regenerated["pr"]["headRefOid"], result["commit"])
+        self.assertEqual(regenerated["base"], manifest["base"])
+        self.assertNotEqual(regenerated["reviewId"], manifest["reviewId"])
+
     def test_pr_commit_rejects_out_of_scope_changes(self):
         _, manifest, remote = self.prepare_pr()
         git_review.apply_decisions(
@@ -352,6 +421,57 @@ class GitReviewTest(unittest.TestCase):
                 result = json.load(response)
             self.assertEqual(result, {"applied": 1, "scenes": 1})
             self.assertEqual(self.translations()["word:s1:pc1"], "原来的甲")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_http_commit_applies_regenerates_and_serves_new_review(self):
+        public, manifest = self.build()
+        output = self.repo / "index.html"
+        git_review.render_html(public, output)
+        regenerate = git_review.make_regenerator(
+            manifest, ["switch/assets/translate/scenes"], output
+        )
+        server = ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            git_review.make_handler(manifest, output.read_bytes(), regenerate),
+        )
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{server.server_address[1]}"
+            payload = json.dumps(
+                {
+                    "reviewId": public["reviewId"],
+                    "message": "chore(translate): checkpoint from page",
+                    "choices": {"s1": {"word:s1:pc1": "old"}},
+                    "dispositions": {},
+                }
+            ).encode("utf-8")
+            request = Request(
+                base_url + "/api/commit",
+                data=payload,
+                headers={"Content-Type": "application/json", "Origin": base_url},
+                method="POST",
+            )
+            with urlopen(request) as response:
+                result = json.load(response)
+            self.assertTrue(result["regenerated"])
+            self.assertNotEqual(result["reviewId"], public["reviewId"])
+            self.assertEqual(self.translations()["word:s1:pc1"], "原来的甲")
+            head = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=self.repo, text=True
+            ).strip()
+            self.assertEqual(head, result["commit"])
+            with urlopen(base_url + "/api/status") as response:
+                status = json.load(response)
+            self.assertEqual(status["reviewId"], result["reviewId"])
+            with urlopen(base_url + "/") as response:
+                page = response.read().decode("utf-8")
+            self.assertIn(result["reviewId"], page)
+            self.assertIn(result["commit"], page)
+            self.assertIn("本轮审核已完成", page)
         finally:
             server.shutdown()
             server.server_close()

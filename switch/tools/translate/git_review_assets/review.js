@@ -8,11 +8,13 @@
   const entriesNode = document.getElementById("entries");
   const jump = document.getElementById("scene-jump");
   const applyButton = document.getElementById("apply-button");
+  const commitButton = document.getElementById("commit-review");
   const dialog = document.getElementById("apply-dialog");
   const commitDialog = document.getElementById("commit-dialog");
   const entryNodes = new Map();
   let toastTimer;
   let storageAvailable = true;
+  let commitInFlight = false;
   let state = { version: 1, reviewId: review.reviewId, choices: {}, activeScene: review.scenes[0]?.id, diffOnly: false, category: "all", stage: "all", reviewMode: "compare", constraintFilter: "all", activeBlock: null, issueStates: {}, blockReviews: {} };
 
   try {
@@ -122,6 +124,7 @@
     progress.textContent = `${percent}%`;
     applyButton.disabled = reviewed === 0 || location.protocol === "file:";
     applyButton.textContent = reviewed ? `应用 ${reviewed} 项选择` : "应用选择";
+    commitButton.disabled = commitInFlight || reviewed === 0 || location.protocol === "file:";
 
     for (const scene of review.scenes) {
       const count = reviewedCount(scene);
@@ -743,66 +746,108 @@
     if (!commit?.hash) return;
     const result = document.getElementById("commit-result");
     result.hidden = false;
-    result.href = commit.url;
-    result.textContent = `已推送 ${commit.hash.slice(0, 12)}`;
+    if (commit.url) result.href = commit.url;
+    else result.removeAttribute("href");
+    result.textContent = `${commit.url ? "已推送" : "已提交"} ${commit.hash.slice(0, 12)}`;
   }
+
+  const messageInput = document.getElementById("commit-message");
+  messageInput.value = review.pr
+    ? `chore(translate): apply review for PR #${review.pr.number}`
+    : "chore(translate): checkpoint translation review";
+  showCommitResult(review.lastCommit || state.lastCommit);
 
   if (review.pr) {
-    const banner = document.getElementById("pr-banner");
-    banner.hidden = false;
+    document.getElementById("commit-eyebrow").textContent = "PULL REQUEST REVIEW";
+    document.getElementById("commit-heading").hidden = true;
     const link = document.getElementById("pr-link");
+    link.hidden = false;
     link.href = review.pr.url;
     link.textContent = `PR #${review.pr.number} · ${review.pr.title}`;
-    document.getElementById("pr-refs").textContent = `${review.pr.baseRefName} ← ${review.pr.repository}:${review.pr.headRefName} · ${review.pr.headRefOid.slice(0, 12)}`;
-    document.getElementById("commit-summary").textContent = `将推送到 ${review.pr.repository} 的 ${review.pr.headRefName} 分支，并更新 PR #${review.pr.number}。`;
-    document.getElementById("commit-message").value = `chore(translate): apply review for PR #${review.pr.number}`;
-    showCommitResult(state.lastCommit);
+    document.getElementById("commit-context").textContent = `${review.pr.baseRefName} ← ${review.pr.repository}:${review.pr.headRefName} · ${review.pr.headRefOid.slice(0, 12)}`;
+    document.getElementById("commit-help").textContent = "应用当前选择，创建并推送 commit，然后重新生成待审页面";
+    document.getElementById("commit-title").textContent = "提交并推送到 PR";
+    document.getElementById("commit-detail").textContent = "将先应用当前选择，只提交本次审校涉及的译文文件，普通推送到 PR 来源分支，然后重新生成审核页面。hard/contract 必须清零，其他 high 必须修复或标记误报／有意保留。";
+    document.getElementById("confirm-commit").textContent = "创建提交、推送并更新页面";
+    commitButton.textContent = "提交并推送 PR";
+  }
 
-    document.getElementById("commit-pr").addEventListener("click", () => {
-      if (!state.lastAppliedAt || state.appliedChoices !== JSON.stringify(state.choices)) {
-        showToast("有尚未应用的选择，请先点击“应用选择”再提交。", true);
+  commitButton.addEventListener("click", () => {
+    const reviewed = totalReviewed();
+    if (!reviewed) {
+      showToast("请先完成至少一项审校选择。", true);
+      return;
+    }
+    const sceneCount = review.scenes.filter(scene => reviewedCount(scene) > 0).length;
+    const target = review.pr
+      ? `随后推送到 ${review.pr.repository} 的 ${review.pr.headRefName} 分支。`
+      : "随后创建本地 commit，其他工作区改动不会包含在本次提交中。";
+    document.getElementById("commit-summary").textContent = `将应用 ${reviewed} 项选择，涉及 ${sceneCount} 个场景。${target}`;
+    commitDialog.showModal();
+  });
+
+  document.getElementById("commit-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!messageInput.reportValidity()) return;
+    commitInFlight = true;
+    updateProgress();
+    commitButton.textContent = review.pr ? "正在提交、推送并更新…" : "正在提交并更新…";
+    commitDialog.close();
+    let shouldReload = false;
+    try {
+      const response = await fetch("/api/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reviewId: review.reviewId,
+          message: messageInput.value,
+          choices: state.choices,
+          dispositions: state.issueStates
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `提交失败（${response.status}）`);
+      if (result.regenerated) {
+        shouldReload = true;
+        window.location.reload();
         return;
       }
-      commitDialog.showModal();
-    });
-
-    document.getElementById("confirm-commit").addEventListener("click", async event => {
-      event.preventDefault();
-      const messageInput = document.getElementById("commit-message");
-      if (!messageInput.reportValidity()) return;
-      const button = document.getElementById("commit-pr");
-      commitDialog.close();
-      button.disabled = true;
-      button.textContent = "正在提交并推送…";
-      try {
-        const response = await fetch("/api/commit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reviewId: review.reviewId, message: messageInput.value, dispositions: state.issueStates })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || `提交失败（${response.status}）`);
-        state.lastCommit = { hash: result.commit, url: result.commitUrl, message: result.message };
-        saveState();
-        showCommitResult(state.lastCommit);
-        showToast(`已创建并推送提交 ${result.commit.slice(0, 12)}。`);
-      } catch (error) {
-        showToast(error.message, true);
-      } finally {
-        button.disabled = false;
-        button.textContent = "提交并推送到 PR";
+      state.lastCommit = { hash: result.commit, url: result.commitUrl, message: result.message };
+      saveState();
+      showCommitResult(state.lastCommit);
+      if (result.regenerationError) {
+        showToast(`提交 ${result.commit.slice(0, 12)} 已创建，但页面重建失败：${result.regenerationError}`, true);
+      } else {
+        showToast(`已创建提交 ${result.commit.slice(0, 12)}。`);
       }
-    });
-  }
+    } catch (error) {
+      showToast(error.message, true);
+    } finally {
+      if (!shouldReload) {
+        commitInFlight = false;
+        updateProgress();
+        commitButton.textContent = review.pr ? "提交并推送 PR" : "提交审核并更新页面";
+      }
+    }
+  });
 
   if (location.protocol === "file:") {
     applyButton.title = "直接打开文件时不能回写；请运行生成器并使用它启动的本机地址";
     document.getElementById("connection-note").textContent = "当前为静态预览；通过生成器启动的本机地址打开即可回写。";
-    if (review.pr) {
-      document.getElementById("commit-pr").disabled = true;
-      document.getElementById("commit-pr").title = "静态预览不能提交；请通过生成器启动的本机地址打开";
-    }
+    commitButton.disabled = true;
+    commitButton.title = "静态预览不能提交；请通过生成器启动的本机地址打开";
   }
   if (!storageAvailable) document.getElementById("save-indicator").textContent = "本地存储不可用，选择仅保留到关闭前";
-  applyFilters(false);
+  if (review.scenes.length) {
+    applyFilters(false);
+  } else {
+    document.getElementById("review-complete").hidden = false;
+    document.querySelector(".review-toolbar").hidden = true;
+    document.querySelector(".scene-navigation").hidden = true;
+    panel.hidden = true;
+    commitButton.disabled = true;
+    if (review.lastCommit) {
+      document.getElementById("review-complete-detail").textContent = `提交 ${review.lastCommit.hash.slice(0, 12)} 已创建，当前没有新的待审变更。继续编辑译文后可重新生成审核。`;
+    }
+  }
 })();

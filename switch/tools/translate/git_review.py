@@ -9,8 +9,9 @@
   python3 switch/tools/translate/git_review.py switch/assets/translate/scenes/s138.jsonl
 
 默认比较指定路径的工作区内容与 HEAD，包含已暂存、未暂存和未跟踪的 JSONL。
+网页可应用当前选择并创建本地 commit，随后重建审校会话并刷新页面。
 --pr 使用 GitHub PR 的基准和头部提交，在 target/review 下建立隔离 worktree；
-网页应用选择后可显式创建 commit 并推送到 PR 来源分支。
+提交后推送到 PR 来源分支，并同样重建审校会话。
 每次生成使用新的 review id，网页选择按该 id 独立保存在 localStorage。
 """
 
@@ -169,6 +170,7 @@ def build_review(repo_root=REPO_ROOT, base="HEAD", paths=None):
     repo_root = Path(repo_root).resolve()
     paths = paths or [DEFAULT_PATH]
     base_commit = run_git(repo_root, "rev-parse", base).stdout.strip()
+    head_commit = run_git(repo_root, "rev-parse", "HEAD").stdout.strip()
     index = scene_index(repo_root)
     constraint_index = review_constraints.ConstraintIndex(repo_root)
     scenes = []
@@ -261,6 +263,7 @@ def build_review(repo_root=REPO_ROOT, base="HEAD", paths=None):
         "reviewId": review_id,
         "base": base,
         "baseCommit": base_commit,
+        "headCommit": head_commit,
         "repoRoot": str(repo_root),
         "scenes": manifest_scenes,
     }
@@ -451,15 +454,67 @@ def apply_decisions(manifest, decisions):
     return {"applied": applied, "scenes": len(prepared)}
 
 
-def commit_pr(manifest, request):
-    pr = manifest.get("pr")
-    if not pr:
-        raise ReviewError("本次审校不是 PR 模式")
+def validate_commit_request(manifest, request):
     if request.get("reviewId") != manifest["reviewId"]:
         raise ReviewError("审校会话不匹配，请使用本次生成器打开的网页")
     message = str(request.get("message", "")).strip()
     if not message or len(message) > 200 or "\x00" in message:
         raise ReviewError("提交说明需为 1–200 个字符")
+    return message
+
+
+def check_commit_constraints(manifest, request):
+    constraint_issues = review_constraints.commit_constraint_issues(
+        manifest, request.get("dispositions", {})
+    )
+    if constraint_issues:
+        preview = "; ".join(
+            f"{issue['key']}:{issue['rule']}" for issue in constraint_issues[:6]
+        )
+        raise ReviewError(
+            f"仍有 {len(constraint_issues)} 条提交阻断约束: {preview}。"
+            "hard/contract 必须修复，其他 high 可标记误报或有意保留"
+        )
+
+
+def commit_local(manifest, request):
+    if manifest.get("pr"):
+        raise ReviewError("PR 审校请使用 PR 提交模式")
+    message = validate_commit_request(manifest, request)
+    repo_root = Path(manifest["repoRoot"])
+    current_head = run_git(repo_root, "rev-parse", "HEAD").stdout.strip()
+    if current_head != manifest["headCommit"]:
+        raise ReviewError("仓库已有其他提交，请重新生成审校页")
+
+    allowed = sorted({scene["path"] for scene in manifest["scenes"]})
+    changed = run_git(
+        repo_root, "diff", "--name-only", "HEAD", "--", *allowed
+    ).stdout.splitlines()
+    changed += run_git(
+        repo_root, "ls-files", "--others", "--exclude-standard", "--", *allowed
+    ).stdout.splitlines()
+    if not changed:
+        raise ReviewError("没有可提交的改动，请先在网页中选择并提交审核")
+    check_commit_constraints(manifest, request)
+    run_git(repo_root, "diff", "--check", "HEAD", "--", *allowed)
+    run_git(repo_root, "add", "--all", "--", *allowed)
+    staged = run_git(
+        repo_root, "diff", "--cached", "--quiet", "HEAD", "--", *allowed, check=False
+    )
+    if staged.returncode == 0:
+        raise ReviewError("没有可提交的审校改动")
+    if staged.returncode != 1:
+        raise ReviewError(staged.stderr.strip() or "无法检查暂存的审校改动")
+    run_git(repo_root, "commit", "-m", message, "--only", "--", *allowed)
+    commit = run_git(repo_root, "rev-parse", "HEAD").stdout.strip()
+    return {"commit": commit, "message": message}
+
+
+def commit_pr(manifest, request):
+    pr = manifest.get("pr")
+    if not pr:
+        raise ReviewError("本次审校不是 PR 模式")
+    message = validate_commit_request(manifest, request)
     worktree = Path(pr["worktree"])
     current_head = run_git(worktree, "rev-parse", "HEAD").stdout.strip()
     if current_head != pr["headRefOid"]:
@@ -475,17 +530,7 @@ def commit_pr(manifest, request):
         raise ReviewError("工作区包含审校范围外的改动: " + ", ".join(unexpected[:5]))
     if not changed:
         raise ReviewError("没有可提交的改动，请先在网页中应用选择")
-    constraint_issues = review_constraints.commit_constraint_issues(
-        manifest, request.get("dispositions", {})
-    )
-    if constraint_issues:
-        preview = "; ".join(
-            f"{issue['key']}:{issue['rule']}" for issue in constraint_issues[:6]
-        )
-        raise ReviewError(
-            f"仍有 {len(constraint_issues)} 条提交阻断约束: {preview}。"
-            "hard/contract 必须修复，其他 high 可标记误报或有意保留"
-        )
+    check_commit_constraints(manifest, request)
     run_git(worktree, "diff", "--check", "HEAD", "--", *allowed)
     run_git(worktree, "add", "--all", "--", *allowed)
     staged = run_git(worktree, "diff", "--cached", "--quiet", check=False)
@@ -508,6 +553,35 @@ def commit_pr(manifest, request):
     return {"commit": commit, "commitUrl": commit_url, "message": message}
 
 
+def regenerate_review(manifest, paths, output, commit):
+    pr = manifest.get("pr")
+    if pr:
+        public, regenerated = build_review(pr["worktree"], manifest["base"], paths)
+        public["pr"] = {
+            key: value
+            for key, value in pr.items()
+            if key not in {"worktree", "pushUrl", "maintainerCanModify"}
+        }
+        regenerated["pr"] = pr
+    else:
+        public, regenerated = build_review(manifest["repoRoot"], manifest["base"], paths)
+    public["lastCommit"] = {
+        "hash": commit["commit"],
+        "url": commit.get("commitUrl"),
+        "message": commit["message"],
+    }
+    render_html(public, output)
+    return public, regenerated
+
+
+def make_regenerator(manifest, paths, output):
+    def regenerate(commit):
+        _, regenerated = regenerate_review(manifest, paths, output, commit)
+        return regenerated, Path(output).read_bytes()
+
+    return regenerate
+
+
 def json_response(handler, status, payload):
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     handler.send_response(status)
@@ -518,8 +592,9 @@ def json_response(handler, status, payload):
     handler.wfile.write(data)
 
 
-def make_handler(manifest, page_bytes):
+def make_handler(manifest, page_bytes, regenerate=None):
     apply_lock = threading.Lock()
+    page = {"bytes": page_bytes}
 
     class ReviewHandler(BaseHTTPRequestHandler):
         server_version = "TranslationReview/1"
@@ -534,10 +609,10 @@ def make_handler(manifest, page_bytes):
             if route in ("/", "/index.html"):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(page_bytes)))
+                self.send_header("Content-Length", str(len(page["bytes"])))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                self.wfile.write(page_bytes)
+                self.wfile.write(page["bytes"])
             elif route == "/api/status":
                 json_response(self, 200, {"reviewId": manifest["reviewId"]})
             else:
@@ -562,7 +637,27 @@ def make_handler(manifest, page_bytes):
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
                 with apply_lock:
-                    result = apply_decisions(manifest, payload) if route == "/api/apply" else commit_pr(manifest, payload)
+                    if route == "/api/apply":
+                        result = apply_decisions(manifest, payload)
+                    else:
+                        if "choices" in payload:
+                            apply_decisions(manifest, payload)
+                        result = (
+                            commit_pr(manifest, payload)
+                            if manifest.get("pr")
+                            else commit_local(manifest, payload)
+                        )
+                        if regenerate:
+                            try:
+                                regenerated, page["bytes"] = regenerate(result)
+                            except (ReviewError, ValueError, UnicodeError, OSError) as error:
+                                result["regenerated"] = False
+                                result["regenerationError"] = str(error)
+                            else:
+                                manifest.clear()
+                                manifest.update(regenerated)
+                                result["regenerated"] = True
+                                result["reviewId"] = manifest["reviewId"]
                 json_response(self, 200, result)
             except (ReviewError, ValueError, UnicodeError, OSError) as error:
                 json_response(self, 409, {"error": str(error)})
@@ -588,13 +683,14 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
+    review_paths = args.paths or [DEFAULT_PATH]
     try:
         if args.pr:
             if args.base != "HEAD":
                 raise ReviewError("--pr 会自动使用 PR 基准，不能同时指定 --base")
-            public, manifest = build_pr_review(REPO_ROOT, args.pr, args.paths or None)
+            public, manifest = build_pr_review(REPO_ROOT, args.pr, review_paths)
         else:
-            public, manifest = build_review(REPO_ROOT, args.base, args.paths or None)
+            public, manifest = build_review(REPO_ROOT, args.base, review_paths)
     except (ReviewError, ValueError, OSError) as error:
         print(f"生成失败: {error}", file=sys.stderr)
         return 1
@@ -613,10 +709,13 @@ def main(argv=None):
     if args.generate_only:
         return 0
 
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(manifest, output.read_bytes()))
+    regenerate = make_regenerator(manifest, review_paths, output)
+    server = ThreadingHTTPServer(
+        (args.host, args.port), make_handler(manifest, output.read_bytes(), regenerate)
+    )
     url = f"http://{args.host}:{server.server_address[1]}/"
     print(f"本机回写服务: {url}")
-    print("在网页中完成选择并点击“应用选择”；按 Ctrl+C 停止服务。")
+    print("在网页中完成选择后可直接提交审核；提交成功会重建并刷新页面。按 Ctrl+C 停止服务。")
     if not args.no_browser:
         webbrowser.open(url)
     try:

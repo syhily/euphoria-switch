@@ -24,18 +24,24 @@
   </header>
 
   <main>
-    <aside class="pr-banner" id="pr-banner" hidden>
+    <aside class="pr-banner" id="commit-banner">
       <div class="pr-info">
-        <p class="pr-eyebrow">PULL REQUEST REVIEW</p>
-        <h2><a id="pr-link" href="" target="_blank" rel="noopener"></a></h2>
-        <p id="pr-refs"></p>
+        <p class="pr-eyebrow" id="commit-eyebrow">REVIEW CHECKPOINT</p>
+        <h2><span id="commit-heading">提交当前审核</span><a id="pr-link" href="" target="_blank" rel="noopener" hidden></a></h2>
+        <p id="commit-context">只提交本次审校涉及的译文文件，其他工作区改动会保留。</p>
       </div>
       <div class="pr-actions">
-        <button class="button primary" id="commit-pr" type="button">提交并推送到 PR</button>
-        <a class="commit-result" id="commit-result" href="" target="_blank" rel="noopener" hidden></a>
-        <p>应用选择后，再创建并推送 commit</p>
+        <button class="button primary" id="commit-review" type="button">提交审核并更新页面</button>
+        <a class="commit-result" id="commit-result" target="_blank" rel="noopener" hidden></a>
+        <p id="commit-help">应用当前选择，创建本地 commit，然后重新生成待审页面</p>
       </div>
     </aside>
+
+    <section class="review-complete" id="review-complete" hidden>
+      <p class="pr-eyebrow">REVIEW COMPLETE</p>
+      <h2>本轮审核已完成</h2>
+      <p id="review-complete-detail">当前没有新的待审变更，可以继续编辑译文后重新生成审核。</p>
+    </section>
 
     <section class="review-toolbar" aria-label="审校进度与操作">
       <div class="progress-copy">
@@ -156,16 +162,16 @@
   </dialog>
 
   <dialog id="commit-dialog" aria-labelledby="commit-title">
-    <form method="dialog">
-      <div class="dialog-icon" aria-hidden="true">↑</div>
-      <h2 id="commit-title">提交并推送到 PR</h2>
+    <form method="dialog" id="commit-form">
+      <div class="dialog-icon" aria-hidden="true">✓</div>
+      <h2 id="commit-title">提交当前审核</h2>
       <p id="commit-summary"></p>
-      <label class="commit-label" for="commit-message">提交说明</label>
-      <input class="commit-message" id="commit-message" type="text" maxlength="200" required autocomplete="off">
-      <p class="dialog-detail">将只提交本次审校涉及的译文文件，随后普通推送到 PR 来源分支。提交前重新检查最终译文：hard/contract 必须清零，其他 high 必须修复或标记误报／有意保留。</p>
+      <label class="commit-label" for="commit-message">提交说明（必填）</label>
+      <input class="commit-message" id="commit-message" name="message" type="text" maxlength="200" required aria-describedby="commit-detail">
+      <p class="dialog-detail" id="commit-detail">将先应用当前选择，只提交本次审校涉及的译文文件，然后重新生成审核页面。提交前会检查最终译文：hard/contract 必须清零，其他 high 必须修复或标记误报／有意保留。</p>
       <div class="dialog-actions">
         <button class="button secondary" value="cancel">返回审校</button>
-        <button class="button primary" id="confirm-commit" value="default">创建提交并推送</button>
+        <button class="button primary" id="confirm-commit" type="submit" value="default">提交审核并更新页面</button>
       </div>
     </form>
   </dialog>
