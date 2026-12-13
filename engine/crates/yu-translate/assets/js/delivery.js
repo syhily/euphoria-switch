@@ -6,8 +6,15 @@ const columnNames = { a:'译文 A', b:'译文 B', human:'真人参考', old:'现
 let preview = null, previewRequest = 0, deliverySide = 'local';
 
 function columns() {
-  if (state.reviewMode === 'compare' && state.right === 'adopted') return ['old','adopted'];
-  return viewColumns[state.reviewMode] || viewColumns.compare;
+  let cols = state.reviewMode === 'compare' && state.right === 'adopted'
+    ? ['old','adopted']
+    : (viewColumns[state.reviewMode] || viewColumns.compare);
+  if (prefs.showHuman && ['proposal','compare','triple','original','voice'].includes(state.reviewMode) && !cols.includes('human')) {
+    const at = cols.indexOf('jp');
+    cols = cols.slice();
+    cols.splice(at >= 0 ? at + 1 : 0, 0, 'human');
+  }
+  return cols;
 }
 
 function diffText(target, before, after, base) {
@@ -97,7 +104,8 @@ function drawHeadings() {
       ? (deliverySide === 'source' ? 'PR HEAD' : `${review.pr.baseRefName} HEAD`)
       : columnNames[name];
     const col = element('div','',label);
-    if (state.reviewMode === 'compare' && name !== 'old') {
+    col.dataset.col = name;
+    if (state.reviewMode === 'compare' && (name === 'new' || name === 'adopted')) {
       col.append(button(name === 'new' ? '看采用稿' : '看工作稿', () => {
         state.right = name === 'new' ? 'adopted' : 'new';
         saveState(); refreshEntries();
@@ -111,6 +119,8 @@ function drawHeadings() {
     }
     heading.append(col);
   }
+  const proposalOption = $('view').querySelector('option[value="proposal"]');
+  if (proposalOption) proposalOption.textContent = prefs.showHuman ? 'PR 五稿对照' : 'PR 四稿对照';
   $('view').value = state.reviewMode;
   $('next-pending').disabled = state.reviewMode === 'delivery';
   document.body.dataset.reviewMode = state.reviewMode;

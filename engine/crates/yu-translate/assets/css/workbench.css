@@ -35,7 +35,8 @@ button.primary:enabled:hover,button.primary:enabled:active { background: #284561
 :root[data-highlight="柔和"] ins { color: #225743; background: #e0eee5; text-decoration-color: #547e67; }
 :root[data-highlight="关闭"] #entries :is(ins,del), body.plain #entries :is(ins,del) { color: inherit; background: transparent; text-decoration: none; }
 #settings,#pass-panel,#voices-panel { padding: 1.2rem 3vw; background: var(--panel); border-bottom: 1px solid var(--line); }
-#type-controls,.inspect-heading,.inspect-tabs,.fragments,.tool-actions,.pass-row,.panel-title,.cast-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; }
+#type-controls,.setting-checks,.inspect-heading,.inspect-tabs,.fragments,.tool-actions,.pass-row,.panel-title,.cast-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; }
+.setting-checks { gap:.45rem 1.25rem; }
 .setting { display:inline-grid; gap:.2rem; margin: 0 .7rem .7rem 0; }
 .width-controls { display:flex; align-items:center; gap:.45rem; }
 .width-controls input[type="range"] { width:clamp(8rem,16vw,14rem); min-height:1.4rem; padding:0; border:0; background:transparent; }
