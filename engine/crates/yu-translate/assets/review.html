@@ -38,6 +38,12 @@
       <p><span id="scope-stats"></span>　<span id="commit-context">只提交已选条目，提交后刷新本轮审校</span></p>
       <p>基准 {{BASE}} · {{BASE_COMMIT}}　共 {{SCENE_COUNT}} 场，{{CHANGE_COUNT}} 处变更</p>
       <div class="write-actions"><button id="preview-commit">预览实际提交稿</button><button id="finish">本场保留现有稿并结案</button><span id="finish-help"></span></div>
+      <details><summary>草稿与恢复</summary>
+        <p>将选稿和未采用的编辑内容备份为 JSON。导入只补入原文一致的空闲草稿位，已保存批注可在备份中查阅。</p>
+        <button id="retry-sync" type="button">重试进度同步</button>
+        <button id="export-drafts" type="button">导出草稿</button>
+        <label for="import-drafts">导入草稿</label><input id="import-drafts" type="file" accept=".json">
+      </details>
       <div id="preflight"></div>
     </section>
     <div class="feedback"><span role="alert" id="error"></span><a id="commit-result" hidden></a><a id="pr-link" hidden target="_blank" rel="noopener"></a></div>

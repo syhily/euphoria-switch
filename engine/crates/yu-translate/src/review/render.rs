@@ -11,6 +11,7 @@ const CSS: &str = bundle!(
     "css/guidance.css"
 );
 const JS: &str = bundle!(
+    "js/recovery.js",
     "js/reading.js",
     "js/fusion.js",
     "js/library.js",

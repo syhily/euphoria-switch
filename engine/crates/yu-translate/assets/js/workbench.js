@@ -18,6 +18,7 @@ function post(route, payload) {
 function saveProject(now = false) {
   if (offline || !syncReady || busy) return syncChain;
   clearTimeout(syncTimer);
+  const pending=++syncPending;
   if (!now) {
     syncTimer = setTimeout(() => saveProject(true), 400);
     return syncChain;
@@ -28,9 +29,11 @@ function saveProject(now = false) {
     return post('session', { state: copy, preferences: prefs, revision: state.syncRevision });
   }).then(data => {
     state.syncRevision = data.revision;
+    syncFailure='';
+    if (pending===syncPending) syncPending=0;
     $('sync').textContent = '进度已保存';
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (error) { $('sync').textContent = '进度已存本机'; }
-  }).catch(error => { $('sync').textContent = `同步失败：${error.message}`; });
+  }).catch(error => { syncFailure=error.message; $('sync').textContent = `同步失败，回写前请重试：${error.message}`; });
   return syncChain;
 }
 

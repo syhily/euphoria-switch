@@ -739,11 +739,11 @@ function send(commit, choices, done) {
   document.querySelector("main").inert = true;
   notify(commit ? "正在提交并更新页面…" : "正在回写…");
   const payload = { reviewId: review.reviewId, choices, previous: state.applied, message: message.value, dispositions: state.issueStates };
-  syncChain.then(() => post(commit ? "commit" : "apply", Object.assign(payload, { revision: state.syncRevision }))).then(result => {
+  syncChain.then(requireSync).then(() => post(commit ? "commit" : "apply", Object.assign(payload, { revision: state.syncRevision }))).then(result => {
     if (result.revision) state.syncRevision = result.revision;
     if (commit) {
       try { localStorage.removeItem(storageKey); } catch (error) { notify(error.message, true); }
-      if (result.regenerated) { location.reload(); return; }
+      if (result.regenerated) { busy=false; location.reload(); return; }
       notify(`已提交 ${result.commit.slice(0, 12)}，请重新生成页面。${result.regenerationError || ""}`, true);
       return;
     }
@@ -777,6 +777,7 @@ if (review.lastCommit) {
 }
 bindDelivery();
 bindWorkspace();
+bindRecovery();
 initializeCorpus();
 bindNotebook();
 if (review.scenes.length) {

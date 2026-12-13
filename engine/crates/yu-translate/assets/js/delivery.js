@@ -135,11 +135,11 @@ function setView(mode) {
 function finishScene() {
   const sid=state.activeScene;
   if (busy || offline) return;
-  clearTimeout(syncTimer);
+  saveProject(true);
   busy=true;
   document.querySelector('main').inert=true;
   const before=state.applied;
-  syncChain.then(()=>post('finish',{revision:state.syncRevision,previous:before,choices:state.choices,scene:sid})).then(result=>{
+  syncChain.then(requireSync).then(()=>post('finish',{revision:state.syncRevision,previous:before,choices:state.choices,scene:sid})).then(result=>{
     state.syncRevision=result.revision;
     state.applied=result.choices;
     const at=new Date().toISOString();
