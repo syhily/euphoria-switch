@@ -331,6 +331,7 @@ pub struct FrameReport {
     pub visible: u32,
     pub tick_ms: f64,
     pub pump_ms: f64,
+    pub graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
     pub tick_preload_ms: f64,
     pub render_ms: f64,
     pub rendered: bool,
@@ -716,6 +717,7 @@ pub struct Engine {
 
     uif: Option<crate::uif::UifProfile>,
     vm: Option<Vm>,
+    graphics_profile: Option<Rc<RefCell<crate::graphics_profile::GraphicsProfile>>>,
     state: Option<Rc<RefCell<GfxState>>>,
 
     text_applied: usize,
@@ -1060,6 +1062,7 @@ impl Engine {
             identity,
             uif,
             vm: Some(vm),
+            graphics_profile: None,
             state: Some(state),
             text_applied: 0,
             text_page_seq: 0,
@@ -1640,10 +1643,14 @@ impl Engine {
             });
             vm.set_text_window(size);
         }
+        if let Some(profile) = &self.graphics_profile {
+            profile.borrow_mut().clear();
+        }
         let before_vm = tick_started.elapsed();
         let chain = vm.tick_at(now_ms, &self.timeline);
         let t_vm = tick_started.elapsed();
         let pump_ms = t_vm.saturating_sub(before_vm).as_secs_f64() * 1000.0;
+        let graphics_host = self.graphics_profile.as_ref().map(|profile| Arc::new(profile.take()));
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.prefetch_scripts_scratch != self.prefetch_scripts {
@@ -1937,6 +1944,7 @@ impl Engine {
             visible: report.visible_layers as u32,
             tick_ms,
             pump_ms,
+            graphics_host,
             tick_preload_ms,
             render_ms,
             rendered: rendered_now,
@@ -2844,6 +2852,12 @@ impl Engine {
         self.vm.as_ref().map(Vm::aot_stats).unwrap_or_default()
     }
 
+    pub fn enable_graphics_profile(&mut self) {
+        if self.graphics_profile.is_none() {
+            self.graphics_profile = self.vm.as_mut().map(crate::graphics_profile::attach);
+        }
+    }
+
     pub fn set_native_profile(&mut self, enabled: bool) {
         if let Some(vm) = &mut self.vm {
             vm.set_native_profile(enabled);
@@ -3019,6 +3033,9 @@ impl Engine {
         } = boot(&self.project, &restart_opts)?;
         self.boot_ms = started.elapsed().as_secs_f64() * 1000.0;
         self.vm = Some(vm);
+        if self.graphics_profile.take().is_some() {
+            self.enable_graphics_profile();
+        }
         self.state = Some(state);
         self.sound = sound;
         self.movie_audio_file = None;

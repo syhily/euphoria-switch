@@ -26,6 +26,7 @@ struct Options {
     aot_profile: bool,
     native_profile: bool,
     render_profile: bool,
+    graphics_profile: bool,
     gpu: bool,
     strict_transitions: bool,
     true_names: bool,
@@ -115,6 +116,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
         aot_profile: false,
         native_profile: false,
         render_profile: false,
+        graphics_profile: false,
         gpu: false,
         strict_transitions: false,
         true_names: false,
@@ -134,6 +136,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
             "--aot-profile" => opts.aot_profile = true,
             "--native-profile" => opts.native_profile = true,
             "--render-profile" => opts.render_profile = true,
+            "--graphics-profile" => opts.graphics_profile = true,
             "--gpu" => opts.gpu = true,
             "--strict" => opts.strict_transitions = true,
             "--true-names" => opts.true_names = true,
@@ -197,7 +200,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
 
 fn print_help() {
     println!(
-        "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile|--aot-profile|--native-profile] [--render-profile]\n\
+        "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile|--aot-profile|--native-profile] [--render-profile] [--graphics-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\
          \x20             [--pump-cap n] [--clock HH:MM:SS] [--unfused]\n\
          \x20             [--fail-on never|critical|warn] [--list]"
@@ -1132,8 +1135,9 @@ struct RenderSample {
     phases: RenderPhases,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct TickSample {
+    graphics_host: Option<std::sync::Arc<yu_engine::graphics_profile::GraphicsProfile>>,
     frame: u64,
     commands: u32,
     tick_ms: f64,
@@ -1148,6 +1152,7 @@ struct TickSample {
 impl TickSample {
     fn new(report: &FrameReport, build_ms: f64, preload_ms: f64) -> Self {
         Self {
+            graphics_host: report.graphics_host.clone(),
             frame: report.frame,
             commands: report.commands,
             tick_ms: report.tick_ms,
@@ -1160,8 +1165,33 @@ impl TickSample {
         }
     }
 
-    fn vm_ms(self) -> f64 {
+    fn vm_ms(&self) -> f64 {
         self.pump_ms + self.outside_pump_ms
+    }
+
+    fn graphics_json(&self) -> Json {
+        let Some(profile) = &self.graphics_host else {
+            return Json::Null;
+        };
+        let mut total = 0.0;
+        let mut costs = Vec::new();
+        for (&name, cost) in profile.iter() {
+            let ms = cost.elapsed.as_secs_f64() * 1000.0;
+            total += ms;
+            costs.push((
+                name,
+                json_obj(vec![
+                    ("calls", json_num(cost.calls as f64)),
+                    ("items", json_num(cost.items as f64)),
+                    ("ms", json_num(ms)),
+                ]),
+            ));
+        }
+        json_obj(vec![
+            ("operations", json_obj(costs)),
+            ("total_ms", json_num(total)),
+            ("remaining_pump_ms", json_num(self.pump_ms - total)),
+        ])
     }
 }
 
@@ -1279,10 +1309,10 @@ impl StepStats {
         self.max_visible = self.max_visible.max(report.visible);
         self.max_tick = self.max_tick.max(report.tick_ms);
         let sample = TickSample::new(report, build_ms, preload_ms);
-        if self.peak_tick.is_none_or(|peak| sample.tick_ms > peak.tick_ms) {
+        let vm_ms = sample.vm_ms();
+        if self.peak_tick.as_ref().is_none_or(|peak| sample.tick_ms > peak.tick_ms) {
             self.peak_tick = Some(sample);
         }
-        let vm_ms = sample.vm_ms();
         self.max_vm = self.max_vm.max(vm_ms);
         self.sum_vm += vm_ms;
         self.max_build = self.max_build.max(build_ms);
@@ -1356,7 +1386,7 @@ impl StepStats {
             mean_render_ms: self.sum_render / n,
             mean_phase_ms: self.phases.map(|sum| sum / n),
             rendered_frames: self.rendered_frames,
-            peak_tick: self.peak_tick,
+            peak_tick: self.peak_tick.clone(),
             peak_render: self.peak_render,
             peak_submit: self.peak_submit,
             max_preload_ms: self.max_preload,
@@ -1987,7 +2017,7 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
     if step.frames == 0 {
         return;
     }
-    if let Some(peak) = step.peak_tick.filter(|sample| sample.tick_ms > 25.0) {
+    if let Some(peak) = step.peak_tick.as_ref().filter(|sample| sample.tick_ms > 25.0) {
         result.find(
             level,
             step.name,
@@ -2403,6 +2433,9 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
         .expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_unfused(opts.unfused);
+    if opts.graphics_profile {
+        engine.enable_graphics_profile();
+    }
     if opts.native_profile {
         engine.set_command_profile(false);
         engine.set_native_profile(true);
@@ -2570,8 +2603,10 @@ fn step_json(step: &StepResult) -> Json {
         (
             "peak_tick",
             step.peak_tick
+                .as_ref()
                 .map(|p| {
                     json_obj(vec![
+                        ("graphics_host", p.graphics_json()),
                         ("frame", json_num(p.frame as f64)),
                         ("commands", json_num(p.commands as f64)),
                         ("tick_ms", json_num(p.tick_ms)),
@@ -2716,6 +2751,7 @@ fn scenario_json(result: &ScenarioResult) -> Json {
                 ("commands", json_num(f64::from(frame.report.commands))),
                 ("ops", json_num(f64::from(frame.report.ops))),
                 ("layers", json_num(f64::from(frame.report.layers))),
+                ("graphics_host", sample.graphics_json()),
                 ("vm_ms", json_num(sample.vm_ms())),
                 ("pump_ms", json_num(sample.pump_ms)),
                 ("outside_pump_ms", json_num(sample.outside_pump_ms)),
@@ -2856,6 +2892,7 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("timestamp_unix", json_num(timestamp as f64)),
         ("unfused", Json::Bool(opts.unfused)),
         ("native_profile", Json::Bool(opts.native_profile)),
+        ("graphics_profile", Json::Bool(opts.graphics_profile)),
         ("gpu", Json::Bool(opts.gpu)),
         (
             "pump_cap",

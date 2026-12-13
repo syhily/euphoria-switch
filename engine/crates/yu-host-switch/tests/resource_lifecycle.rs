@@ -90,10 +90,12 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
         engine.set_pump_cap(cap);
         if enabled {
             engine.set_native_profile(true);
+            engine.enable_graphics_profile();
         }
         let mut frames = Vec::new();
         for _ in 0..32 {
             let before = engine.aot_stats();
+            let prior_frame = engine.last_report().frame;
             engine.tick().unwrap();
             let after = engine.aot_stats();
             frames.push((
@@ -102,6 +104,21 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
                 engine.command_hits().to_vec(),
                 after,
             ));
+            let report = engine.last_report();
+            assert_eq!(report.graphics_host.is_some(), enabled);
+            if let Some(profile) = &report.graphics_host {
+                assert_eq!(profile["frame_start"].calls, report.frame - prior_frame);
+                assert_eq!(profile["frame_end"].calls, report.frame - prior_frame);
+                for (&name, v) in profile.iter() {
+                    assert!(v.calls > 0);
+                    if name != "numbered_cg" {
+                        assert_eq!(v.calls, v.items);
+                    }
+                }
+                assert!(
+                    profile.values().map(|v| v.elapsed.as_secs_f64()).sum::<f64>() * 1000.0 <= report.pump_ms + 1e-6
+                );
+            }
             let sample = engine.take_native_profile();
             assert_eq!(sample.is_some(), enabled);
             if let Some(profile) = sample {
