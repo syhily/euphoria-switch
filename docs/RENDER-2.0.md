@@ -7,7 +7,7 @@
 1. 以 Euphoria 游戏内 0.474 构建为权威；SDK 构建用于交叉证明。逆向 `[S]`、真实指令 Unicorn `[U]` 和语料 `[C]` 优先于上游 0.495 规则、旧实现注释及实现推断。
 2. 不做 Windows 运行时、微脚本、截图或 GDI 差分。正确性来源是静态控制流/整数公式、Unicorn 向量、独立数学参考、真实游戏回放和人工核准关键帧。参考执行器不得调用生产像素内核生成预期。
 3. 已证实的六项结论直接采用：SIZE2 不建立新别名；COPY2 命令期复制并持有独立像素；MERGE 读旧源/目标后原地写；TEXT 与图像共用表面且无独立底图保留；SAVE 在命令位置捕获；物理缓冲分配策略可按本 port 优化，但可观察结果必须一致。
-4. RESIZE、BNO/FONT、两条 SIZE2 路径、SIZE4、SAIDO 和 ROTATION=1 已静态/Unicorn 闭合，公式和向量见 `RE-EUPHORIA.md`。Euphoria 只需 SAIDO SET=32；高增益分支与无动态命中证据的 ROTATION 不列为发布工作，真实回放命中后再重开。原版没有预烘焙位图 Atlas；本 port 字体栈负责普通/位图文字布局与栅格化，作为独立契约验收，不要求 GDI 像素一致。
+4. RESIZE、BNO/FONT、两条 SIZE2 路径、SIZE4、SAIDO 和 ROTATION=1 已静态/Unicorn 闭合，公式和向量见 `RE-EUPHORIA.md`。Euphoria 官方保存链只需 SAIDO SET=32/128；高增益只可能来自手工改存档。ROTATION 的 RZ 可随效果写入与存档保存，不能排除运行时命中，必须保留。原版没有预烘焙位图 Atlas；本 port 字体栈负责普通/位图文字布局与栅格化，作为独立契约验收，不要求 GDI 像素一致。
 
 ## 2. 命令、图层与像素协议
 
@@ -24,7 +24,7 @@
 - CGACT 使用 0.474 固定关键字优先级，一条命令最多执行一个像素操作；SIZE/MEIDO 成功后立即结束，不得顺序执行后续 MEIDO/RECTPAINT。ID 只解析一次。普通 X/Y/X2/Y2 clamp 到 w−1/h−1，只有指定 12 个几何/混合关键字保留原始有符号区域，RECTPAINT/TEXT 不在其中。空区域按具体操作处理：反向 RECTPAINT3 可设置透明标志，反向 MERGE2 不改变标志，不能统一短路。
 - 一般区域端点包含 X2/Y2；RESIZE 例外，X/X2/Y/Y2 分别是左/右/上/下相对扩边或裁边量。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都冻结命令位置，源随后改写、销毁或同名重建不影响副本。
 - MERGE/MERGE2 严格按 `RE-EUPHORIA.md §7.5` 四条整数公式执行，包含 S=256 的 MERGE2 专用分支、除法舍入及所有结果低字节回绕。禁止以 saturating/clamp 替代。
-- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现实际 SET=32 路径。SAIDO 高增益与 ROTATION 的原版公式保留在逆向文档中，只有真实回放命中才进入实现范围。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
+- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现实际 SET=32 路径。SAIDO 高增益只作参考；ROTATION 按原版 96 组内核向量保留完整实现。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
 - 每个图片解码出口把 Alpha=0 的像素归一化为 RGBA `(128,128,128,0)`；空文件透明层同样遵守。RECTPAINT2 只改 Alpha，因此透明 RGB 可通过后续命令观察。
 - TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0、默认 DRAWMODE=0：1-bpp 路径写整个字格，墨迹为前景色、非墨迹为背景色，Alpha 均为 255；可选 DRAWMODE=1 才只写墨迹并保留非墨迹目标像素。字格越界整体拒绝，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
 - SAVE 捕获命令执行时 ID 对应层的完整冻结版本，不等待帧末、不做整帧软件重建。Euphoria 的 112×84 是脚本预先缩小的源，保存的是当时内容。
@@ -138,7 +138,7 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 8. 最近验收
 
-- G047：`apply_cg_resolved` 删除 A-rule，缺失层无 FILE/RID 时所有属性写入直接返回；正常路径不再保留 `missing_cg_reported` 路径集，诊断仅在 CG 跟踪模式输出。`FILE=''` 创建路径保留。独立 Model 将缺失层 Show/Alpha 建模为 no-op，生成器固定加入 End→Alpha→Show，合法性及缩减接受该组合。perf 审计新增 `nodes`，使用 `logical_layer_count` 而非可见层数。
-- 格式、全目标检查通过；engine/gfx/render/rt/save 分别 194/40/39/228/52 项通过，合法组合穷举 6 项、GPU 命令对照和 AOT `save_roundtrip`（21.25s）通过。固定 10,000 组 3,912,844 条命令、增量 `[2060000,2110000)` 50,000 组 19,559,464 条命令通过；不支持、跳过、重放均为 0。报告为 `target/render-campaigns/{fixed-0-10000-1797190880523847000,incremental-2060000-2110000-1797190998500359000}.tsv`。
-- `target/aot2/g047-final.SLs2si` 四场景 critical=0，与 `g047-unfused.lJ4Zds` 的 opcode 和节点审计全等；精灵 PNG 与 G046 及 unfused 逐字节一致。title cycle0/1 为 409/427 节点，menu 三轮均 406，不再出现逆向所述关闭时 9,696 个伪节点；title cycle1 历史图像日志 95→1，menu cycle1/2 均 101→4。
-- 修复预期改变后续脚本存在性路径：title `close-1` 2,726,752→2,683,788 条，menu `back-1/2` 各 1,408,580→1,408,192 条；其他步骤帧号、VARACT 和非设置场景命令不变。G048 进入 MERGE/MERGE2、透明像素与 MODE=2 像素内核。G046 及更早证据见 `git show 360faf0:docs/RENDER-2.0.md`。
+- G048：`yu-gfx/surface/merge.rs` 与两份 WGSL 按 0x4025e4/0x402514/0x402444/0x402340 分派；S=256 的 MERGE2 预缩放目标 Alpha 后走 MERGE core，S≠256 保留各自公式，RGB/Alpha 均保存低字节。GPU 对可能超出 i32 的乘积使用符号幅值移位，结果与 i64 数学参考一致。独立 Model、软渲染随机参考和永久向量同步更新；直接 dual-alpha 的 `(199,99,51,255)` 探针不混入正常 opaque-source 分派。
+- `decode_asset` 成为所有 YCG/YDG/QOI/BMP/libpng/image 解码结果的统一透明灰出口，冷资源参考同步区分真实解码与 `insert_rgba` 热驻留。MODE=2 在 `fixed_state`、wgpu、`blend_pixel_shader` 和独立 blend 参考统一为 ZERO/INVSRCCOLOR/REVSUBTRACT。Unicorn 复跑还确认 half-alpha MERGE 应为 `(149,86,56,192)`，已修正 `RE-EUPHORIA.md` 的单行误录；其余文档向量一致。
+- 格式、全目标检查通过；engine/gfx/render 分别 195/41/129 项通过，GPU 命令对照（28.49s）和 AOT `save_roundtrip`（20.18s）通过。固定 10,000 组 3,912,844 条命令、增量 `[2110000,2160000)` 50,000 组 19,560,452 条命令通过；不支持、跳过、重放均为 0。报告为 `target/render-campaigns/{fixed-0-10000-1797198553077554000,incremental-2110000-2160000-1797198582508456000}.tsv`。
+- `target/aot2/g048-aot.1ZS5Nd` 与 `g048-unfused.hddllM` 四场景均 critical=0，normal 装载 79/83/85/85 个原生脚本且 generic/unbound=0；两者 opcode 和节点审计全等。G047→G048 的 opcode、审计、步骤帧号、VARACT 与逻辑命令也全部一致，四份精灵 PNG 的 SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G049 进入文字清页与 E/A、CGACT 时序；G047 及更早证据见 `git show 93c185c:docs/RENDER-2.0.md`。

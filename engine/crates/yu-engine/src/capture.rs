@@ -2166,9 +2166,14 @@ mod tests {
             capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
             [ink, ink, PAPER, half, ink, ink].concat()
         );
+        let transparent = if cold.is_some() {
+            [64, 128, 255, 0]
+        } else {
+            [0; 4]
+        };
         assert_eq!(
             capture.capture(&gfx, b"font").unwrap().unwrap().rgba,
-            [ink, [0; 4], [110, 180, 79, 128], ink].concat()
+            [ink, transparent, [110, 180, 79, 128], ink].concat()
         );
         gfx.consume_events(&[
             create(b"font", b"glyph"),
@@ -2751,7 +2756,12 @@ mod tests {
             ),
             (
                 2,
-                [bg, [0, 90, 150, 255], [0, 75, 135, 255], [0, 30, 90, 255]],
+                [
+                    [18, 78, 116, 255],
+                    [18, 78, 116, 255],
+                    [18, 78, 116, 255],
+                    [18, 78, 116, 255],
+                ],
             ),
         ] {
             let frame = patch_frame(4, 1, mode, 256, yu_gfx::FilterMode::Point);
@@ -2765,7 +2775,7 @@ mod tests {
             (0, 0, bg),
             (0, 85, [100, 110, 150, 255]),
             (1, 85, [120, 150, 210, 255]),
-            (2, 85, [40, 110, 170, 255]),
+            (2, 85, [46, 106, 159, 255]),
         ] {
             let frame = patch_frame(1, 1, mode, alpha, yu_gfx::FilterMode::Point);
             assert_eq!(

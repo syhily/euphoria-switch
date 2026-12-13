@@ -105,7 +105,7 @@ pub fn blend_pixel_shader(
     let combine = |f: fn(u8, u8, u8) -> u8| std::array::from_fn(|i| f(dst[i], src[i], coverage));
     match mode.engine_effective() {
         BlendMode::Add => combine(|d, s, a| d.saturating_add(mul255(s, a))),
-        BlendMode::Subtract => combine(|d, s, a| d.saturating_sub(mul255(s, a))),
+        BlendMode::Subtract => combine(|d, s, _| mul255(d, 255 - s)),
         BlendMode::Multiply => combine(|d, s, _| mul255(d, s)),
         BlendMode::Screen => combine(|d, s, _| d + mul255(255 - d, s)),
         BlendMode::Lighten => combine(|d, s, _| d.max(s)),

@@ -1,18 +1,18 @@
-# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G048
+# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G049
 
 唯一执行入口。目标是固定游戏的 Switch 2.0.0：正常脚本 100% AOT，图像命令只有一条权威执行路径，资源可长期复用且稳定回收，满足[技术与发布验收](RENDER-2.0.md)。未解释回归为零；除本文明示的发布硬门槛外，优化目标不作为删减正确性工作的理由。
 
 ## 恢复检查点
 
-- G046 (`360faf0`) 已完成 IR lowering 整数常量折叠，四模式差分、存读档、固定随机及全量检查通过，性能基本持平。不得恢复已放弃的复合赋值转发实验。
-- G047 已删除 0.474 的 A-rule：缺失层无 FILE/RID 时所有属性写入均为 no-op，正常路径不再保存缺失路径；参考模型、合法缩减和固定/新增随机已覆盖销毁后 A/E 写入。真实设置审计为 409/427 节点，菜单三轮均 406，旧历史日志 95→1、101→4；AOT/unfused、存读档和截图通过。
-- 下一实现项 G048：按 `RE-EUPHORIA.md §7.5/§8.1` 修正四种 MERGE/MERGE2、透明像素解码归一化和 MODE=2；独立向量直接取逆向结果，同步扩展随机参考，不使用生产实现生成预期。随后处理文字清页和 E/A、CGACT 时序，再回Ⅱ的 AOT 热点。
+- G047 已删除 0.474 的 A-rule：缺失层无 FILE/RID 时所有属性写入均为 no-op；真实设置审计为 409/427 节点，菜单三轮均 406，旧历史日志 95→1、101→4。
+- G048 已按四种真实内核修正 CPU/GPU MERGE/MERGE2，opaque-source MERGE2 使用预缩放目标 Alpha 后的 MERGE core，所有结果保留低字节；独立参考与硬编码 Unicorn 向量同步更新。所有解码出口统一透明灰，MODE=2 的固定管线、wgpu 和软件合成均为 ZERO/INVSRCCOLOR/REVSUBTRACT。真实内核复核把 half-alpha 误录修正为 `(149,86,56,192)`。固定/新增随机、GPU 对照、AOT 存读档和四场景 normal/unfused 全过，opcode/审计与 G047 一致，截图逐字节不变。
+- 下一实现项 G049：处理文字 PageClear、TEXT 选择与图像同面顺序，再分离 pending/live E/A 和组 CGACT 提前提交；按 `RE-EUPHORIA.md §5/§7.1a/§7.9` 同步独立模型、真实回放和存读档。完成后处理 CGACT 单操作优先级与坐标规则，再回Ⅱ的 AOT 热点。
 
 ## 固定范围与证据
 
 1. 目标语义是 **Euphoria HD Remaster 使用的 YU-RIS 0.474 游戏构建**。`RE-EUPHORIA.md` 的 `[S]/[U]` 为已证实行为，`[C]` 决定实际优先级，`[M]` 只解释意图，`[?]` 不得写成已证实结论。
 2. 不做 Windows 运行时、微脚本、截图或 GDI 差分核验，也不把它列为外部发布缺口。已逆向公式用独立数学参考和 Unicorn 向量验证；实际游戏用固定输入、关键帧、CGINFO、存读档及长期回放验收。
-3. RESIZE 填充、BNO/FONT、两条 SIZE2 舍入路径、SIZE4、SAIDO 和 ROTATION=1 已由静态反汇编/Unicorn 闭合，证据见 `RE-EUPHORIA.md §7.7b–§7.9a`。Euphoria 的 SAIDO 实际只执行 SET=32，高增益分支不作为发布工作；ROTATION 只有一个静态站点且语料无动态命中证据，真实回放命中后再启用。原版没有预烘焙位图 Atlas；本 port 的普通/位图字体布局与栅格化是独立契约，验收布局性质和人工核准关键帧，不追求 Windows GDI 像素一致。
+3. RESIZE 填充、BNO/FONT、两条 SIZE2 舍入路径、SIZE4、SAIDO 和 ROTATION=1 已由静态反汇编/Unicorn 闭合，证据见 `RE-EUPHORIA.md §7.7b–§7.9a`。Euphoria 的 SAIDO 官方链只保存/恢复 SET=32/128，高增益只可能来自手工改存档；ROTATION 的 RZ 会被效果写入并随存档保存，不能证明不可达，必须保留。原版没有预烘焙位图 Atlas；本 port 的普通/位图字体布局与栅格化是独立契约，验收布局性质和人工核准关键帧，不追求 Windows GDI 像素一致。
 4. 保留现有通用能力；TRANSITION2、RID、未使用着色器混合及其他语料未命中功能不安排新的 2.0.0 适配。若真实回放命中缺失语义，立即重开对应项。
 5. Switch 正常路径只用构建期 AArch64 AOT，无 JIT、动态可执行内存或运行时重新 lower。2.0.0 尚未发布，不兼容旧版归档、存档或 AOT ABI；同版本存读档必须精确保留可恢复状态。
 
@@ -32,7 +32,7 @@
 按依赖顺序交付，每项同步改独立参考、随机模型和真实回放，不用“游戏未触发”代替已证实差异的修复。
 
 1. **CG 生命周期**：缺失层无 FILE/RID 不创建，返回值、诊断及 `FILE=''` 的 1×1 透明层符合 0.474；消除设置退出 9,696 个伪节点。E=0 在帧规划前跳过，零尺寸保留逻辑状态但不分配纹理/Pass，Alpha=0 只省略不可见绘制。
-2. **像素内核**：按逆向逐整数实现四种 MERGE/MERGE2，包含 opaque-source MERGE2 分支、低字节回绕和精确舍入；所有解码出口统一把 Alpha=0 归一化为 RGB=128。RESIZE 扩展区填 `(128,128,128,0)`；SIZE2 明确选择并测试 direct/threaded 舍入路径，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 另有部分写出规则），SAIDO 实现实际 SET=32 路径。SAIDO 高增益与 ROTATION 的静态公式留作证据，不在无真实命中时扩项。REMALLOC 复用分配但仍执行内核。固定管线 MODE=2 改为 ZERO/INVSRCCOLOR/REVSUBTRACT。独立向量直接来自 `RE-EUPHORIA.md`，不得从生产实现生成预期。
+2. **像素内核**：按逆向逐整数实现四种 MERGE/MERGE2，包含 opaque-source MERGE2 分支、低字节回绕和精确舍入；所有解码出口统一把 Alpha=0 归一化为 RGB=128。RESIZE 扩展区填 `(128,128,128,0)`；SIZE2 明确选择并测试 direct/threaded 舍入路径，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 另有部分写出规则），SAIDO 实现实际 SET=32 路径。SAIDO 高增益只作参考；ROTATION 按 96 组内核向量保留完整实现。REMALLOC 复用分配但仍执行内核。固定管线 MODE=2 改为 ZERO/INVSRCCOLOR/REVSUBTRACT。独立向量直接来自 `RE-EUPHORIA.md`，不得从生产实现生成预期。
 3. **文字与图像同面**：TEXT 只选择层，不清像素；PageClear 清零整个当前文字层表面而非仅清字形列表；普通文字、位图文字和后续图像操作保持命令顺序。补脚本改字、位图字、图像→文字→清页和 COPY/SAVE 读取。
 4. **状态时序与 CGACT**：分离 pending/live E/A；普通 CGACT/FILE/RESIZE/SIZE 保留 pending 到帧边界，组 CGACT 与组 SX/SY 提前提交，相对 A 基于 live，CGINFO 读 live。CGACT 按固定优先级只选择一个像素操作，SIZE/MEIDO 成功后终止本条命令；不得实现 SIZE→MEIDO→RECTPAINT 链。普通坐标 clamp 到 w−1/h−1，只有指定 12 个关键字保留原始有符号区域。COPY 保留目标 pending E，COPY2 纯像素和 SAVE 命令期捕获分别验证。
 5. **收尾**：复杂子层独立求值，静态子树缓存，局部版本向祖先传播；删除受影响旧日志、重放、重复状态和全量屏幕哈希。以 X1/X6、H1–H4、C1–C4、E1–E8 和真实设置/按钮/字体/存档回放退出本阶段。

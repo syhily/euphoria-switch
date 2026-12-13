@@ -136,38 +136,145 @@ pub fn apply_merge_at_layers(
             [dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
         let urow = &urow[x0 * 4..(x1 + 1) * 4];
         for (lp, up) in lrow.chunks_exact_mut(4).zip(urow.chunks_exact(4)) {
-            let la_px = u32::from(lp[3]);
-            let ua_px = u32::from(up[3]);
-            if ua_px == 0 && !merge2 {
+            let la = i64::from(lp[3]);
+            let ua = i64::from(up[3]);
+            if ua == 0 && !merge2 {
                 continue;
             }
-            if merge2 {
-                let a1 = (la_px * dst_la) >> 8;
-                let t = ((ua_px + 1) * a1) >> 8;
-                let w = (((ua_px as i32) - (t as i32)) * (src_la as i32)) >> 8;
-                let a_out = (a1 as i32 + w).clamp(0, 255);
+            let d = if merge2 {
+                (la * i64::from(dst_la)) >> 8
+            } else {
+                la
+            };
+            if src_la == 256 {
+                let t = i64::from(tb.t[((d as u32) << 8 | ua as u32) as usize]);
+                let a_out = (d + ua - t) & 255;
+                let u_w = i64::from(tb.u[((a_out as u32) << 8 | ua as u32) as usize]);
+                for c in 0..3 {
+                    let delta = i64::from(up[c]) - i64::from(lp[c]);
+                    lp[c] = (i64::from(lp[c]) + ((delta * u_w) >> 8)) as u8;
+                }
+                lp[3] = a_out as u8;
+            } else if merge2 {
+                let t = ((ua + 1) * d) >> 8;
+                let w = ((ua - t) * i64::from(src_la)) >> 8;
+                let a_out = (d + w) & 255;
                 let den = a_out + 1;
                 for c in 0..3 {
-                    let delta = (((i32::from(up[c])) - (i32::from(lp[c]))) * (src_la as i32)) >> 8;
-
-                    let v = i32::from(lp[c]) + delta * (ua_px as i32) / den;
-                    lp[c] = v.clamp(0, 255) as u8;
+                    let delta = ((i64::from(up[c]) - i64::from(lp[c])) * i64::from(src_la)) >> 8;
+                    let adjustment = delta * ua / den;
+                    lp[c] = (i64::from(lp[c]) + adjustment) as u8;
                 }
                 lp[3] = a_out as u8;
             } else {
-                let t = u32::from(tb.t[((la_px << 8) | ua_px) as usize]);
-                let w = (((ua_px as i32) - (t as i32)) * (src_la as i32)) >> 8;
-                let a_out = (la_px as i32 + w).clamp(0, 255) as u32;
-                lp[3] = a_out as u8;
-                let u_w = i32::from(tb.u[((a_out << 8) | ua_px) as usize]);
-
-                let prod = u_w * src_la as i32;
+                let t = i64::from(tb.t[((la as u32) << 8 | ua as u32) as usize]);
+                let w = ((ua - t) * i64::from(src_la)) >> 8;
+                let a_out = (la + w) & 255;
+                let u_w = i64::from(tb.u[((a_out as u32) << 8 | ua as u32) as usize]);
+                let prod = u_w * i64::from(src_la);
                 for c in 0..3 {
-                    let delta = i32::from(up[c]) - i32::from(lp[c]);
-                    let v = i32::from(lp[c]) + ((delta * prod) >> 16);
-                    lp[c] = v.clamp(0, 255) as u8;
+                    let delta = i64::from(up[c]) - i64::from(lp[c]);
+                    lp[c] = (i64::from(lp[c]) + ((delta * prod) >> 16)) as u8;
                 }
+                lp[3] = a_out as u8;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reverse_engineered_kernel_vectors() {
+        let cases = [
+            (
+                false,
+                256,
+                256,
+                [50, 60, 70, 0],
+                [200, 100, 50, 1],
+                [200, 100, 50, 1],
+            ),
+            (
+                false,
+                256,
+                256,
+                [50, 60, 70, 128],
+                [200, 100, 50, 128],
+                [149, 86, 56, 192],
+            ),
+            (
+                false,
+                256,
+                256,
+                [50, 60, 70, 255],
+                [200, 100, 50, 255],
+                [200, 100, 50, 255],
+            ),
+            (
+                false,
+                200,
+                256,
+                [50, 60, 70, 0],
+                [200, 100, 50, 2],
+                [28, 122, 38, 1],
+            ),
+            (
+                true,
+                256,
+                256,
+                [50, 60, 70, 0],
+                [200, 100, 50, 1],
+                [200, 100, 50, 1],
+            ),
+            (
+                true,
+                256,
+                256,
+                [50, 60, 70, 255],
+                [200, 100, 50, 255],
+                [200, 100, 50, 255],
+            ),
+            (
+                true,
+                128,
+                128,
+                [50, 60, 70, 128],
+                [200, 100, 50, 128],
+                [134, 82, 59, 112],
+            ),
+            (
+                true,
+                1,
+                256,
+                [50, 60, 70, 0],
+                [200, 100, 50, 100],
+                [50, 60, 226, 0],
+            ),
+            (
+                true,
+                256,
+                128,
+                [50, 60, 70, 200],
+                [200, 100, 50, 0],
+                [50, 60, 70, 100],
+            ),
+        ];
+        for (merge2, src, dst, initial, upper, expected) in cases {
+            let mut lower = Texture {
+                width: 1,
+                height: 1,
+                rgba: initial.to_vec(),
+            };
+            let upper = Texture {
+                width: 1,
+                height: 1,
+                rgba: upper.to_vec(),
+            };
+            apply_merge_at_layers(&mut lower, &upper, merge2, 0, 0, src, dst);
+            assert_eq!(lower.rgba, expected, "merge2={merge2} S={src} D={dst}");
         }
     }
 }

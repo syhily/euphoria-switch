@@ -1755,7 +1755,18 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     }
 }
 
-fn decode_asset(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
+fn decode_asset(bytes: &[u8], tuning: RenderTuning) -> Result<Texture, String> {
+    decode_asset_unnormalized(bytes, tuning).map(|mut texture| {
+        for pixel in texture.rgba.chunks_exact_mut(4) {
+            if pixel[3] == 0 {
+                pixel[..3].copy_from_slice(&[128; 3]);
+            }
+        }
+        texture
+    })
+}
+
+fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
     if yu_format::ycg::is_ycg(bytes) {
         let image = yu_format::ycg::decode(bytes)
             .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
@@ -2699,6 +2710,14 @@ mod ydg_assembly_tests {
         assert_eq!((texture.width, texture.height), (2, 2));
         assert_eq!(&texture.rgba[0..4], &[10, 20, 30, 40]);
         assert_eq!(&texture.rgba[8..12], &[50, 60, 70, 80]);
+    }
+
+    #[test]
+    fn decode_normalizes_only_fully_transparent_rgb() {
+        let encoded = qoi(3, 1, &[[1, 2, 3, 0], [4, 5, 6, 1], [7, 8, 9, 255]]);
+        let texture =
+            decode_asset(&encoded, crate::core::RenderTuning::default()).expect("decode qoi");
+        assert_eq!(texture.rgba, [128, 128, 128, 0, 4, 5, 6, 1, 7, 8, 9, 255]);
     }
 }
 

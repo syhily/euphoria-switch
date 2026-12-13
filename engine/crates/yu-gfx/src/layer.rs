@@ -458,8 +458,8 @@ impl BlendMode {
                     disable,
                 ],
                 texture_factor: TextureFactorRule::AlphaGray,
-                src_blend: B::SrcAlpha,
-                dst_blend: B::One,
+                src_blend: B::Zero,
+                dst_blend: B::InvSrcColor,
                 blend_op: O::RevSubtract,
             },
             Self::Multiply => FixedPipelineState {

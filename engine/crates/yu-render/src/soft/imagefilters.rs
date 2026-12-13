@@ -762,12 +762,11 @@ mod tests {
     }
 
     #[test]
-    fn merge2_opaque_upper_keeps_official_one_lsb_darkening() {
+    fn merge2_opaque_upper_uses_merge_color_tail() {
         let mut lower = solid(1, 1, [10, 20, 30, 255]);
         let upper = solid(1, 1, [200, 100, 50, 255]);
         apply_merge(&mut lower, &upper, true);
-        assert_eq!(&lower.rgba[0..4], &[199, 99, 49, 255]);
-        assert_eq!(lower.rgba[3], 255);
+        assert_eq!(&lower.rgba[0..4], &[200, 100, 50, 255]);
 
         let mut lower = solid(1, 1, [10, 20, 30, 255]);
         apply_merge(&mut lower, &upper, false);
@@ -857,8 +856,8 @@ mod tests {
         src_la: u32,
         dst_la: u32,
     ) -> Texture {
-        let p3 = src_la;
-        let p4 = if merge2 { dst_la } else { 256 };
+        let t1 = |d: i64, s: i64| d * s / 255;
+        let t2 = |a: i64, s: i64| if a == 0 { 0 } else { 256 * s / a };
         let mut out = lower.clone();
         let w = out.width.min(upper.width);
         let h = out.height.min(upper.height);
@@ -866,36 +865,42 @@ mod tests {
             for x in 0..w {
                 let ui = ((y * upper.width + x) * 4) as usize;
                 let li = ((y * out.width + x) * 4) as usize;
-                let la_px = u32::from(out.rgba[li + 3]);
-                let ua_px = u32::from(upper.rgba[ui + 3]);
-                if merge2 {
-                    let a1 = (la_px * p4) >> 8;
-                    let t = ((ua_px + 1) * a1) >> 8;
-                    let w2 = (((ua_px as i32) - (t as i32)) * p3 as i32) >> 8;
-                    let a_out = (a1 as i32 + w2).clamp(0, 255);
-                    let den = a_out + 1;
-                    for c in 0..3 {
-                        let delta = (((i32::from(upper.rgba[ui + c]))
-                            - (i32::from(out.rgba[li + c])))
-                            * p3 as i32)
-                            >> 8;
-                        let v = i32::from(out.rgba[li + c]) + delta * (ua_px as i32) / den;
-                        out.rgba[li + c] = v.clamp(0, 255) as u8;
-                    }
-                    out.rgba[li + 3] = a_out as u8;
+                let la = i64::from(out.rgba[li + 3]);
+                let ua = i64::from(upper.rgba[ui + 3]);
+                let d = if merge2 {
+                    la * i64::from(dst_la) >> 8
                 } else {
-                    let t = la_px * ua_px / 255;
-                    let w2 = (((ua_px as i32) - (t as i32)) * p3 as i32) >> 8;
-                    let a_out = (la_px as i32 + w2).clamp(0, 255) as u32;
-                    out.rgba[li + 3] = a_out as u8;
-                    let u_w = (ua_px * 256).checked_div(a_out).unwrap_or(0);
-                    let prod = u_w as i32 * p3 as i32;
+                    la
+                };
+                let alpha;
+                if src_la == 256 {
+                    alpha = (d + ua - t1(d, ua)) & 255;
+                    let weight = t2(alpha, ua);
                     for c in 0..3 {
-                        let delta = i32::from(upper.rgba[ui + c]) - i32::from(out.rgba[li + c]);
-                        let v = i32::from(out.rgba[li + c]) + (delta.wrapping_mul(prod) >> 16);
-                        out.rgba[li + c] = v.clamp(0, 255) as u8;
+                        let old = i64::from(out.rgba[li + c]);
+                        let delta = i64::from(upper.rgba[ui + c]) - old;
+                        out.rgba[li + c] = (old + (delta * weight >> 8)) as u8;
+                    }
+                } else if merge2 {
+                    let t = (ua + 1) * d >> 8;
+                    let w2 = (ua - t) * i64::from(src_la) >> 8;
+                    alpha = (d + w2) & 255;
+                    for c in 0..3 {
+                        let old = i64::from(out.rgba[li + c]);
+                        let delta = (i64::from(upper.rgba[ui + c]) - old) * i64::from(src_la) >> 8;
+                        out.rgba[li + c] = (old + delta * ua / (alpha + 1)) as u8;
+                    }
+                } else {
+                    let w2 = (ua - t1(la, ua)) * i64::from(src_la) >> 8;
+                    alpha = (la + w2) & 255;
+                    let weight = t2(alpha, ua) * i64::from(src_la);
+                    for c in 0..3 {
+                        let old = i64::from(out.rgba[li + c]);
+                        let delta = i64::from(upper.rgba[ui + c]) - old;
+                        out.rgba[li + c] = (old + (delta * weight >> 16)) as u8;
                     }
                 }
+                out.rgba[li + 3] = alpha as u8;
             }
         }
         out

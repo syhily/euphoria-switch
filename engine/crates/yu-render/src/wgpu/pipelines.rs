@@ -45,8 +45,8 @@ pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
         ),
         BlendMode::Add => both(BlendFactor::SrcAlpha, BlendFactor::One, BlendOperation::Add),
         BlendMode::Subtract => both(
-            BlendFactor::SrcAlpha,
-            BlendFactor::One,
+            BlendFactor::Zero,
+            BlendFactor::OneMinusSrc,
             BlendOperation::ReverseSubtract,
         ),
         BlendMode::Multiply => both(BlendFactor::Zero, BlendFactor::Src, BlendOperation::Add),
@@ -1918,7 +1918,7 @@ mod tests {
     }
 
     #[test]
-    fn add_and_subtract_use_d3d9_same_alpha_factor() {
+    fn add_and_subtract_use_reverse_engineered_d3d9_factors() {
         let add = blend_state(BlendMode::Add).expect("add");
         assert_eq!(add.color.src_factor, wgpu::BlendFactor::SrcAlpha);
         assert_eq!(add.color.dst_factor, wgpu::BlendFactor::One);
@@ -1926,10 +1926,11 @@ mod tests {
         assert_eq!(add.alpha.dst_factor, wgpu::BlendFactor::One);
 
         let sub = blend_state(BlendMode::Subtract).expect("subtract");
-        assert_eq!(sub.color.src_factor, wgpu::BlendFactor::SrcAlpha);
-        assert_eq!(sub.color.dst_factor, wgpu::BlendFactor::One);
+        assert_eq!(sub.color.src_factor, wgpu::BlendFactor::Zero);
+        assert_eq!(sub.color.dst_factor, wgpu::BlendFactor::OneMinusSrc);
         assert_eq!(sub.color.operation, wgpu::BlendOperation::ReverseSubtract);
-        assert_eq!(sub.alpha.src_factor, wgpu::BlendFactor::SrcAlpha);
+        assert_eq!(sub.alpha.src_factor, wgpu::BlendFactor::Zero);
+        assert_eq!(sub.alpha.dst_factor, wgpu::BlendFactor::OneMinusSrc);
         assert_eq!(sub.alpha.operation, wgpu::BlendOperation::ReverseSubtract);
     }
 

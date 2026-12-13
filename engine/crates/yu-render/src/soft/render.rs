@@ -2706,7 +2706,7 @@ mod tests {
                 128,
                 BlendMode::Subtract
             ),
-            [50, 50, 50, 191]
+            [61, 61, 61, 127]
         );
     }
 
@@ -2824,7 +2824,7 @@ mod tests {
                 128,
                 BlendMode::Subtract
             ),
-            [50, 50, 50, 191]
+            [61, 61, 61, 127]
         );
         assert_eq!(
             blend_pixel_shader(
@@ -2833,7 +2833,7 @@ mod tests {
                 128,
                 BlendMode::Subtract
             ),
-            [0, 0, 0, 191]
+            [22, 22, 22, 127]
         );
     }
 

@@ -109,6 +109,16 @@ fn bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
     ]
 }
 
+fn decoded_bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
+    let mut pixels = bitmap_fixture(rgb);
+    for pixel in &mut pixels {
+        if pixel[3] == 0 {
+            pixel[..3].copy_from_slice(&[128; 3]);
+        }
+    }
+    pixels
+}
+
 fn reference_over(dst: &mut [u8], src: &[u8], layer: i64) {
     let a = (f64::from(src[3]) * (layer as f64 / 255.0).clamp(0.0, 1.0)).round();
     let opacity = a / 255.0;
@@ -275,7 +285,7 @@ impl Model {
             }
             ColdFullCopy(i, attrs) => self.execute(ColdCellCopy(i, attrs, [0, 0, 1, 1]))?,
             ColdCellCopy(i, attrs, [left, top, right, bottom]) => {
-                let sheet = bitmap_fixture(self.pending_bitmap.take()?);
+                let sheet = decoded_bitmap_fixture(self.pending_bitmap.take()?);
                 let mut out = [[0; 4]; 4];
                 if !(0..=1).contains(&left) || !(0..=1).contains(&top) {
                     return None;
@@ -304,7 +314,7 @@ impl Model {
                     return None;
                 }
                 if let Some(rgb) = self.pending_bitmap.take() {
-                    self.bitmap = Some(bitmap_fixture(rgb));
+                    self.bitmap = Some(decoded_bitmap_fixture(rgb));
                 }
                 reference_tint(self.bitmap.as_mut()?.as_flattened_mut(), gain);
                 self.tinted = true;

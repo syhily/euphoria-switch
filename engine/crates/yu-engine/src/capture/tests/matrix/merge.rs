@@ -1,28 +1,66 @@
 use super::*;
 
-fn blend(lower: &mut [u8], upper: &[u8], second: bool, src: i64, dst: i64) {
-    let u = i64::from(upper[3]);
-    let d = i64::from(lower[3]);
-    let base = if second { d * dst / 256 } else { d };
-    let overlap = if second {
-        (u + 1) * base / 256
+fn t1(d: i64, s: i64) -> i64 {
+    d * s / 255
+}
+
+fn t2(a: i64, s: i64) -> i64 {
+    if a == 0 {
+        0
     } else {
-        u * base / 255
-    };
-    let alpha = base + (u - overlap) * src / 256;
+        256 * s / a
+    }
+}
+
+fn core(lower: &mut [u8], upper: &[u8], d: i64) {
+    let u = i64::from(upper[3]);
+    let alpha = (d + u - t1(d, u)) & 255;
+    let weight = t2(alpha, u);
     for c in 0..3 {
         let old = i64::from(lower[c]);
-        let delta = (i64::from(upper[c]) - old) * src;
-        let adjustment = if second {
-            delta.div_euclid(256) * u / (alpha + 1)
-        } else if alpha == 0 {
-            0
-        } else {
-            (delta * (u * 256 / alpha)).div_euclid(65536)
-        };
-        lower[c] = (old + adjustment).clamp(0, 255) as u8;
+        let delta = i64::from(upper[c]) - old;
+        lower[c] = (old + ((delta * weight) >> 8)) as u8;
     }
     lower[3] = alpha as u8;
+}
+
+fn dual(lower: &mut [u8], upper: &[u8], src: i64, dst: i64) {
+    let u = i64::from(upper[3]);
+    let a1 = i64::from(lower[3]) * dst >> 8;
+    let t = (u + 1) * a1 >> 8;
+    let w = (u - t) * src >> 8;
+    let alpha = (a1 + w) & 255;
+    for c in 0..3 {
+        let old = i64::from(lower[c]);
+        let delta = ((i64::from(upper[c]) - old) * src) >> 8;
+        lower[c] = (old + delta * u / (alpha + 1)) as u8;
+    }
+    lower[3] = alpha as u8;
+}
+
+fn blend(lower: &mut [u8], upper: &[u8], second: bool, src: i64, dst: i64) {
+    if src == 256 {
+        let d = if second {
+            i64::from(lower[3]) * dst >> 8
+        } else {
+            i64::from(lower[3])
+        };
+        core(lower, upper, d);
+    } else if second {
+        dual(lower, upper, src, dst);
+    } else {
+        let u = i64::from(upper[3]);
+        let d = i64::from(lower[3]);
+        let w = (u - t1(d, u)) * src >> 8;
+        let alpha = (d + w) & 255;
+        let weight = t2(alpha, u) * src;
+        for c in 0..3 {
+            let old = i64::from(lower[c]);
+            let delta = i64::from(upper[c]) - old;
+            lower[c] = (old + ((delta * weight) >> 16)) as u8;
+        }
+        lower[3] = alpha as u8;
+    }
 }
 
 impl Model {
@@ -57,10 +95,88 @@ impl Model {
 }
 
 #[test]
-fn opaque_merge_rounding() {
-    for (second, expected) in [(false, [255, 0, 100, 255]), (true, [254, 1, 99, 255])] {
-        let mut lower = [0, 255, 0, 255];
-        blend(&mut lower, &[255, 0, 100, 255], second, 256, 256);
+fn reverse_engineered_merge_vectors() {
+    let cases = [
+        (
+            false,
+            256,
+            256,
+            [50, 60, 70, 0],
+            [200, 100, 50, 1],
+            [200, 100, 50, 1],
+        ),
+        (
+            false,
+            256,
+            256,
+            [50, 60, 70, 128],
+            [200, 100, 50, 128],
+            [149, 86, 56, 192],
+        ),
+        (
+            false,
+            256,
+            256,
+            [50, 60, 70, 255],
+            [200, 100, 50, 255],
+            [200, 100, 50, 255],
+        ),
+        (
+            false,
+            200,
+            256,
+            [50, 60, 70, 0],
+            [200, 100, 50, 2],
+            [28, 122, 38, 1],
+        ),
+        (
+            true,
+            256,
+            256,
+            [50, 60, 70, 0],
+            [200, 100, 50, 1],
+            [200, 100, 50, 1],
+        ),
+        (
+            true,
+            256,
+            256,
+            [50, 60, 70, 255],
+            [200, 100, 50, 255],
+            [200, 100, 50, 255],
+        ),
+        (
+            true,
+            128,
+            128,
+            [50, 60, 70, 128],
+            [200, 100, 50, 128],
+            [134, 82, 59, 112],
+        ),
+        (
+            true,
+            1,
+            256,
+            [50, 60, 70, 0],
+            [200, 100, 50, 100],
+            [50, 60, 226, 0],
+        ),
+    ];
+    for (second, src, dst, initial, upper, expected) in cases {
+        let mut lower = initial;
+        blend(&mut lower, &upper, second, src, dst);
+        assert_eq!(lower, expected, "second={second} S={src} D={dst}");
+    }
+}
+
+#[test]
+fn direct_dual_alpha_probe_is_not_the_opaque_source_dispatch() {
+    for (initial, upper, expected) in [
+        ([50, 60, 70, 255], [200, 100, 50, 255], [199, 99, 51, 255]),
+        ([50, 60, 70, 0], [200, 100, 50, 2], [150, 86, 57, 2]),
+    ] {
+        let mut lower = initial;
+        dual(&mut lower, &upper, 256, 256);
         assert_eq!(lower, expected);
     }
 }

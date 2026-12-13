@@ -24,7 +24,7 @@ pub(super) fn reference(dst: &mut [u8], src: &[u8], layer: i64, mode: i64) {
         };
         let result = match mode {
             1 => d + a * s,
-            2 => d - a * s,
+            2 => d * (1.0 - s),
             3 => d * s,
             5 => 1.0 - (1.0 - d) * (1.0 - s),
             6 => d.max(s),
