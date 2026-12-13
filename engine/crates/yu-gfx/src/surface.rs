@@ -128,6 +128,7 @@ pub struct FrozenAsset {
     pub key: Rc<[u8]>,
     source_file: Option<Rc<[u8]>>,
     pub pixels: Rc<Texture>,
+    canvas: SizeU32,
     origin: (u32, u32),
     covered: SizeU32,
     display: SizeU32,
@@ -138,8 +139,14 @@ impl FrozenAsset {
         (self.origin, self.covered)
     }
 
+    pub fn canvas(&self) -> SizeU32 {
+        self.canvas
+    }
+
     pub fn is_full(&self) -> bool {
-        self.covered.width == self.pixels.width && self.covered.height == self.pixels.height
+        self.covered == self.canvas
+            && self.covered.width == self.pixels.width
+            && self.covered.height == self.pixels.height
     }
 }
 
@@ -158,6 +165,7 @@ impl PartialEq for FrozenAsset {
             && self.key == other.key
             && self.source_file == other.source_file
             && self.origin == other.origin
+            && self.canvas == other.canvas
             && self.covered == other.covered
             && self.display == other.display
     }
@@ -193,10 +201,7 @@ impl FrozenSurface {
     pub(crate) fn canvas(&self) -> SizeU32 {
         match self {
             Self::Fill(fill) => fill.canvas,
-            Self::Asset(asset) => SizeU32 {
-                width: asset.pixels.width,
-                height: asset.pixels.height,
-            },
+            Self::Asset(asset) => asset.canvas,
         }
     }
 
@@ -209,7 +214,7 @@ impl FrozenSurface {
                 let (x, y) = asset.origin;
                 let len = asset.covered.width as usize * 4;
                 for row in 0..asset.covered.height as usize {
-                    let start = (y as usize + row) * stride + x as usize * 4;
+                    let start = ((y as usize + row) * asset.pixels.width as usize + x as usize) * 4;
                     rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels.rgba[start..start + len]);
                 }
             }
@@ -339,6 +344,7 @@ impl FrozenSurface {
             key,
             source_file,
             pixels: Rc::new(Texture { width, height, rgba }),
+            canvas: size,
             origin: (0, 0),
             covered: size,
             display: size,
@@ -358,7 +364,8 @@ impl FrozenSurface {
                 let mut alphas = row.iter_mut().skip(3).step_by(4);
                 match mask {
                     Self::Asset(asset) if asset.covered.width > 0 && y < asset.covered.height as usize => {
-                        let start = (y + asset.origin.1 as usize) * stride + asset.origin.0 as usize * 4;
+                        let start =
+                            ((y + asset.origin.1 as usize) * asset.pixels.width as usize + asset.origin.0 as usize) * 4;
                         let end = start + asset.covered.width as usize * 4;
                         for (red, alpha) in asset.pixels.rgba[start..end].iter().step_by(4).zip(&mut alphas) {
                             *alpha = *red;
@@ -403,6 +410,7 @@ impl FrozenSurface {
                     Self::Asset(asset) => Rc::clone(&asset.key),
                     Self::Fill(_) => Rc::default(),
                 },
+                canvas,
                 pixels: Rc::new(other.to_texture()),
                 origin: (0, 0),
                 covered: canvas,
@@ -417,7 +425,7 @@ impl FrozenSurface {
         match self {
             Self::Fill(fill) => Self::Fill(fill.crop(region, display)),
             Self::Asset(mut asset) => {
-                let (x, y, x2, y2) = region.resolve(asset.pixels.width, asset.pixels.height);
+                let (x, y, x2, y2) = region.resolve(asset.canvas.width, asset.canvas.height);
                 let (dx, width) = clip_axis(x, x2, asset.covered.width);
                 let (dy, height) = clip_axis(y, y2, asset.covered.height);
                 asset.origin.0 += dx;
@@ -435,7 +443,7 @@ impl FrozenSurface {
             Self::Asset(asset) if x < asset.covered.width && y < asset.covered.height => {
                 asset.pixels.pixel(asset.origin.0 + x, asset.origin.1 + y)
             }
-            Self::Asset(asset) if x < asset.pixels.width && y < asset.pixels.height => Some([0; 4]),
+            Self::Asset(asset) if x < asset.canvas.width && y < asset.canvas.height => Some([0; 4]),
             Self::Asset(_) => None,
             Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => Some(fill.rgba),
             Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => Some([0; 4]),
@@ -483,6 +491,7 @@ impl FrozenAsset {
         Some(FrozenAsset {
             source_file: Some(Rc::clone(&key)),
             key,
+            canvas: size,
             origin: (0, 0),
             covered: size,
             display: size,

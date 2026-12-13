@@ -26,6 +26,7 @@ enum Step {
     Text(usize, u8, i64, i64),
     BitmapAtlas(u32),
     ColdBitmapAtlas(u32),
+    ColdCellCopy(usize, bool, Rect),
     BitmapTint(u32),
     CellTint(usize, u32),
     CellDraw(usize, usize, bool, i64, i64),
@@ -173,6 +174,26 @@ impl Model {
                 self.pending_bitmap = Some(rgb);
                 self.bitmap = None;
                 self.tinted = false;
+            }
+            ColdCellCopy(i, attrs, [left, top, right, bottom]) => {
+                let sheet = bitmap_fixture(self.pending_bitmap.take()?);
+                let mut out = [[0; 4]; 4];
+                if !(0..=1).contains(&left) || !(0..=1).contains(&top) {
+                    return None;
+                }
+                for (index, pixel) in sheet.into_iter().enumerate() {
+                    let (x, y) = ((index % 2) as i64, (index / 2) as i64);
+                    if (left..=right).contains(&x) && (top..=bottom).contains(&y) {
+                        out[((y - top) * 2 + x - left) as usize] = pixel;
+                    }
+                }
+                self.bitmap = Some(sheet);
+                if attrs || self.layers[i].is_none() {
+                    self.alpha[i] = 256;
+                    self.visible[i] = !attrs;
+                }
+                self.layers[i] = Some(out.concat());
+                self.sizes[i] = (2, 2);
             }
             BitmapAtlas(rgb) => {
                 self.pending_bitmap = None;
@@ -465,6 +486,14 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                     arg(table, "CG", "E", Value::Int(0)),
                 ],
             );
+        }
+        ColdCellCopy(i, attrs, rect) => {
+            args.extend([
+                act("ID", font()),
+                act("ID2", id(i)),
+                act(if attrs { "COPY" } else { "COPY2" }, Value::Int(1)),
+            ]);
+            bounds = Some(rect);
         }
         BitmapTint(gain) | CellTint(_, gain) => args.extend([
             act("ID", if let CellTint(i, _) = step { id(i) } else { font() }),
@@ -779,6 +808,14 @@ impl Runner {
         self.run_stream(size, seed, steps.iter().copied(), Self::render)
     }
 
+    fn reset_renderers(&mut self) {
+        self.soft.reset();
+        if let Some(gpu) = &mut self.gpu {
+            gpu.reset();
+            gpu.set_defer_snapshots(false);
+        }
+    }
+
     fn run_stream(
         &mut self,
         size: (usize, usize),
@@ -787,11 +824,7 @@ impl Runner {
         mut render: impl FnMut(&mut Self, &CompositorFrame, &Model, &GfxState) -> Result<(), Failure>,
     ) -> Result<(), (usize, Failure)> {
         let (w, h) = size;
-        self.soft.reset();
-        if let Some(gpu) = &mut self.gpu {
-            gpu.reset();
-            gpu.set_defer_snapshots(false);
-        }
+        self.reset_renderers();
         let mut model = Model::new(size, seed);
         let mut gfx = GfxState::new(self.table.clone(), GfxConfig::new(Viewport::new(w as u32, h as u32)));
         let store = self
@@ -866,8 +899,11 @@ impl Runner {
             if let Some(source) = &cold {
                 let mut bridge = source.0.borrow_mut();
                 let store = bridge.soft.textures_mut();
-                if store.decoded_count() != u64::from(model.tinted) {
+                if store.decoded_count() != u64::from(model.pending_bitmap.is_none()) {
                     return Err((n, Failure::Missing(4)));
+                }
+                if let ColdCellCopy(..) = step {
+                    store.insert_rgba(b"cold", 2, 2, OTHER.repeat(4));
                 }
                 if let BitmapTint(gain) = step {
                     store.insert_rgba(b"cold", 2, 2, bitmap_fixture(!gain).concat());
@@ -1439,6 +1475,7 @@ fn gpu_command_oracle() {
     let mut runner = Runner::new(true);
     parameterized(&mut runner);
     cropped_glyph_cases(&mut runner);
+    cold_sheet_cases(&mut runner);
     for seed in 0..32 {
         run_seed(&mut runner, seed);
     }
@@ -1723,6 +1760,31 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         Create(2),
         consume_source(rng, size, 0, 2),
         Render,
+        End(0),
+        End(2),
+        End(3),
+        ColdBitmapAtlas(rng.next()),
+        ColdCellCopy(
+            1,
+            rng.take(2) == 0,
+            [[1, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 1]][rng.take(3)],
+        ),
+        BitmapEnd,
+        Show(1, false),
+        Copy(1, 3, false, None),
+        CellTint(1, rng.next() & 0xffffff),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        Scale(1, size, rng.take(2) == 0, None),
+        Canvas(0, size),
+        CellDraw(1, 0, rng.take(2) == 0, 0, 0),
+        End(1),
+        Create(2),
+        consume_source(rng, size, 0, 2),
+        Render,
     ]);
     steps
 }
@@ -1801,7 +1863,14 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
 fn legal(steps: &[Step]) -> bool {
     let mut live = [false; 4];
     let mut children = [0; 2];
-    let mut tinted = None;
+    #[derive(Clone, Copy, PartialEq)]
+    enum Font {
+        Cold,
+        Ready,
+        Copied,
+        Tinted,
+    }
+    let mut font = None;
     let mut cells = [None; 4];
     for (index, &step) in steps.iter().enumerate() {
         match step {
@@ -1824,10 +1893,16 @@ fn legal(steps: &[Step]) -> bool {
             _ => {}
         }
         match step {
-            BitmapAtlas(_) | ColdBitmapAtlas(_) => tinted = Some(false),
-            BitmapTint(_) if tinted == Some(false) => tinted = Some(true),
-            BitmapDraw(i, ..) if live[i] && tinted == Some(true) => {}
-            BitmapEnd if tinted.is_some() => tinted = None,
+            BitmapAtlas(_) => font = Some(Font::Ready),
+            ColdBitmapAtlas(_) => font = Some(Font::Cold),
+            ColdCellCopy(i, ..) if font == Some(Font::Cold) => {
+                font = Some(Font::Copied);
+                live[i] = true;
+                cells[i] = Some(false);
+            }
+            BitmapTint(_) if matches!(font, Some(Font::Cold | Font::Ready)) => font = Some(Font::Tinted),
+            BitmapDraw(i, ..) if live[i] && font == Some(Font::Tinted) => {}
+            BitmapEnd if font.is_some() => font = None,
             CellTint(i, _) if live[i] && cells[i] == Some(false) => cells[i] = Some(true),
             CellDraw(src, dst, ..) if live[src] && live[dst] && src != dst && cells[src] == Some(true) => {}
             ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
@@ -1952,6 +2027,118 @@ fn cropped_glyph_cases(runner: &mut Runner) {
             }
         }
     }
+}
+
+fn cold_sheet_cases(runner: &mut Runner) {
+    for attrs in [true, false] {
+        runner.reset_renderers();
+        let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+        let mut sheet = Surface::new(513, 3, OTHER);
+        sheet.rgba[511 * 4..513 * 4].copy_from_slice(&[INK, PAPER].concat());
+        let bridge = cold_sheet_source(b"A.png", sheet);
+        bridge.connect_glyph_loader(&mut gfx);
+        gfx.set_asset_size(b"A", SizeU32 { width: 513, height: 3 });
+        let apply = |gfx: &mut GfxState, step| {
+            gfx.consume_events(&[event(&runner.table, 1, step)]);
+            check_state(gfx).unwrap_or_else(|err| panic!("{step:?}: {err:?}"));
+        };
+        apply(&mut gfx, Create(0));
+        apply(&mut gfx, Show(0, false));
+        apply(&mut gfx, Copy(0, 1, attrs, Some([511, 0, 512, 0])));
+        assert_eq!(bridge.0.borrow().soft.textures().decoded_count(), 1);
+        apply(&mut gfx, Show(1, false));
+        apply(&mut gfx, End(0));
+        bridge
+            .0
+            .borrow_mut()
+            .soft
+            .textures_mut()
+            .insert_rgba(b"A", 513, 3, OTHER.repeat(513 * 3));
+        apply(&mut gfx, CellTint(1, 0x4080ff));
+        let id = yu_gfx::path::normalize(b"B", None, false).path;
+        let Some(yu_gfx::FrozenSurface::Asset(cell)) = gfx.layer_surface(&id) else {
+            panic!("expected frozen cell");
+        };
+        assert_eq!(cell.pixels.rgba.len(), 2 * 4);
+        assert_eq!(cell.canvas(), SizeU32 { width: 513, height: 3 });
+        drop(cell);
+        let mut expected = vec![0; 513 * 3 * 4];
+        expected[..8].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
+        let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+        assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, expected);
+        apply(&mut gfx, Canvas(2, (3, 3)));
+        apply(&mut gfx, CellDraw(1, 2, attrs, 1, 0));
+        apply(&mut gfx, Render);
+        let mut model = Model::new((3, 3), 0);
+        model.layers[1] = Some(expected);
+        let mut output = [0, 0, 0, 255].repeat(9);
+        output[4..12].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
+        model.layers[2] = Some(output);
+        runner.render(&gfx.frame(), &model, &gfx).unwrap();
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            event(&runner.table, 2, End(1)),
+            event(&runner.table, 2, End(2)),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        assert!(gfx.frame().frozen_pixels.is_empty());
+    }
+}
+
+#[test]
+fn cold_sheet_failure_preserves_target_until_rebind() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let mut source = MemSource::new(Codec::Cp932);
+    source.insert(b"A.png", b"invalid png".to_vec()).unwrap();
+    let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+    let bridge = SharedCapture(Rc::new(RefCell::new(GfxCapture::new(
+        store,
+        SharedMem::new(Codec::Cp932),
+    ))));
+    bridge.connect_glyph_loader(&mut gfx);
+    let copy = Copy(0, 1, true, Some([1, 0, 1, 0]));
+    for step in [
+        Create(0),
+        Show(0, false),
+        Canvas(1, (3, 3)),
+        Modify(1, Paint(3, 0xff0c2436, None)),
+        copy,
+    ] {
+        gfx.consume_events(&[event(&table, 1, step)]);
+    }
+    assert!(gfx.copies().is_empty());
+    assert!(gfx
+        .diagnostics()
+        .iter()
+        .any(|d| d.code == yu_gfx::error::code::COPY_SOURCE_GONE));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, PAPER.repeat(9));
+    bridge
+        .0
+        .borrow_mut()
+        .soft
+        .textures_mut()
+        .insert_rgba(b"A", 2, 1, [OTHER, INK].concat());
+    for step in [End(0), Create(0), Show(0, false), copy] {
+        gfx.consume_events(&[event(&table, 1, step)]);
+    }
+    assert_eq!(
+        capture.capture(&gfx, b"B").unwrap().unwrap().rgba,
+        [INK, [0; 4]].concat()
+    );
+    assert!(gfx.copies().is_empty());
+}
+
+#[test]
+#[ignore = "requires a GPU adapter"]
+fn cold_sheet_gpu() {
+    cold_sheet_cases(&mut Runner::new(true));
+}
+
+#[test]
+fn cold_sheet_copy() {
+    cold_sheet_cases(&mut Runner::new(false));
 }
 
 #[test]

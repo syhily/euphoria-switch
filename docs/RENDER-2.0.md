@@ -239,6 +239,13 @@ G009 的普通替换式文字曾把同坐标 A→B→A 的最终预期设为 B�
 - `CellTint`、`CellDraw` 进入随机生成及合法缩减。固定 10,000 组 1,322,890 条命令，增量 `[910000,960000)` 50,000 组 6,614,148 条；字格着色→两种缩放、缩放→两种合成四格均命中，合成结果 `CELL_BITMAP` 十类消费每格至少 958 / 4,875 次。跳过、不支持、重放、像素差异均为 0。报告 `target/render-campaigns/{fixed-0-10000-1797148233432636000,incremental-910000-960000-1797148282350086000}.tsv`。
 - `target/aot2/g016.iUf8WP/report.json` 对照 G015 四场景 39 步，操作码、调度、AOT 计数、审计、帧范围、VARACT、诊断和精灵 PNG 一致，critical=0。菜单及悬停后半段 p50 分别为前半段的 1.63 / 1.84 倍，留 L0 交错复测。AOT 存读档通过。
 
+### 冷图集裁剪（G017）
+
+- 隐藏图片、无待合成操作、非自拷贝、四个非负端点齐全且每边 1–512 的 COPY/COPY2，先从驻留表或已接入的解码缓存取得图集，再绑定冻结副本。513×3 PNG 最右侧 2×1 字格原先在 COPY 报 `History(1)`；现在首次复制解码一次。损坏 PNG 触发 `COPY_SOURCE_GONE` 并保留旧目标，重新发布有效像素并重绑后复制成功。
+- `FrozenAsset` 区分逻辑画布和物理像素。MEIDO 写入只复制有效字格，示例着色像素占 8 字节；捕获、缩放、遮罩及 GPU 裁剪仍按画布处理透明补边。`cold_sheet_cases` 检查图集换代、手写像素、重复渲染与销毁后冻结版本归零。首次连续 GPU 测试读到 255 而非 110，独立运行通过；新建 GfxState 时同步重置渲染器，避免沿用上一实例的快照 ID，完整 GPU 矩阵复测通过。
+- `engine/` 下执行 `cargo test --profile fast --locked -p yu-engine --lib -- cold_sheet cropped_glyph_chain random_sources_reach_real_consumers matrix::gpu_command_oracle --include-ignored --test-threads=1`。独立模型和缩减器跟踪冷图集裁剪、源销毁及冻结版本。固定 10,000 组 1,472,890 条命令，增量 `[960000,1010000)` 50,000 组 7,363,499 条，五项上游消费及 `COLD_CELL_BITMAP` 十项后续消费全部命中，后者每格至少 956 / 4,852 次。跳过、不支持、重放及像素差异均为 0。报告 `target/render-campaigns/{fixed-0-10000-1797149395236117000,incremental-960000-1010000-1797149420980130000}.tsv`。
+- `target/aot2/g017.xP330v/report.json` 对照 G016 四场景 39 步，操作码、调度、AOT 计数、审计、帧范围、VARACT、诊断和精灵 PNG 一致，critical=0。精灵场景后半段 p50 为前半段的 1.72 倍，留 L0 交错复测。AOT 存读档通过。
+
 ## 目标架构：命令决定版本，渲染消费版本
 
 将表面版本和依赖的管理集中到一个模块，软渲染和 wgpu 作为两个适配器。由 `GfxHost` 在命令执行时同步决定读写对象、参数、顺序和结果版本。GPU 可以按顺序批量编码、提交；需要立即拿到像素的查询或存档只等待目标依赖。禁止每条 CGACT 都阻塞 GPU。

@@ -312,7 +312,8 @@ pub(super) fn prepare_frozen(
                     continue;
                 }
                 let (origin, size) = asset.region();
-                let key = (source.id, origin, size.width, size.height);
+                let canvas = asset.canvas();
+                let key = (source.id, origin, size.width, size.height, canvas.width, canvas.height);
                 let tex = if let Some(tex) = crops.get(&key) {
                     surfaces.stats_mut().snapshot_deduped += 1;
                     Rc::clone(tex)
@@ -322,7 +323,7 @@ pub(super) fn prepare_frozen(
                         surfaces,
                         &mut writes,
                         &source,
-                        (source.width, source.height),
+                        (canvas.width, canvas.height),
                         origin,
                         (size.width, size.height),
                     )

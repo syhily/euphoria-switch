@@ -106,6 +106,11 @@ impl Stats {
             ("BITMAP", "BITMAP"),
             ("BITMAP", "RECTPAINT3"),
             ("COLD_BITMAP", "BITMAP"),
+            ("COLD_CELL", "MEIDO"),
+            ("COLD_TINTED_CELL", "SIZE"),
+            ("COLD_TINTED_CELL", "SIZE2"),
+            ("COLD_SCALED_CELL", "CELL_MERGE"),
+            ("COLD_SCALED_CELL", "CELL_MERGE2"),
             ("TINTED_CELL", "SIZE"),
             ("TINTED_CELL", "SIZE2"),
             ("SCALED_CELL", "CELL_MERGE"),
@@ -115,7 +120,15 @@ impl Stats {
                 return Some(format!("missing source consumer: {source} → {op}"));
             }
         }
-        for source in ["GROUP", "TEXT", "SCREEN", "BITMAP", "COLD_BITMAP", "CELL_BITMAP"] {
+        for source in [
+            "GROUP",
+            "TEXT",
+            "SCREEN",
+            "BITMAP",
+            "COLD_BITMAP",
+            "CELL_BITMAP",
+            "COLD_CELL_BITMAP",
+        ] {
             for op in [
                 "COPY",
                 "COPY2",
@@ -175,6 +188,15 @@ impl Stats {
                     }
                 }
                 ColdBitmapAtlas(_) => "COLD_BITMAP_ATLAS",
+                ColdCellCopy(i, attrs, _) => {
+                    visible[i] = !attrs && (!live[i] || visible[i]);
+                    live[i] = true;
+                    if attrs {
+                        "COLD_CELL_COPY"
+                    } else {
+                        "COLD_CELL_COPY2"
+                    }
+                }
                 BitmapAtlas(_) => "BITMAP_ATLAS",
                 BitmapTint(_) | CellTint(..) => "MEIDO",
                 CellDraw(_, _, second, ..) => {
@@ -268,6 +290,7 @@ impl Stats {
                 Text(src, ..)
                 | BitmapDraw(src, ..)
                 | CellDraw(src, ..)
+                | CellTint(src, _)
                 | Copy(src, ..)
                 | Modify(src, _)
                 | Scale(src, ..)
@@ -288,6 +311,12 @@ impl Stats {
                 ColdBitmapAtlas(_) => bitmap = Some("COLD_BITMAP"),
                 BitmapEnd => bitmap = None,
                 BitmapDraw(i, ..) => sources[i] = bitmap,
+                ColdCellCopy(i, ..) => sources[i] = Some("COLD_CELL"),
+                CellTint(i, _) if sources[i] == Some("COLD_CELL") => sources[i] = Some("COLD_TINTED_CELL"),
+                Scale(i, ..) if sources[i] == Some("COLD_TINTED_CELL") => sources[i] = Some("COLD_SCALED_CELL"),
+                CellDraw(src, i, ..) if sources[src] == Some("COLD_SCALED_CELL") => {
+                    sources[i] = Some("COLD_CELL_BITMAP")
+                }
                 CellTint(i, _) => sources[i] = Some("TINTED_CELL"),
                 Scale(i, ..) if matches!(sources[i], Some("TINTED_CELL" | "SCALED_CELL")) => {
                     sources[i] = Some("SCALED_CELL")

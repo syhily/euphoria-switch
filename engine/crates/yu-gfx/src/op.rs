@@ -110,6 +110,11 @@ pub enum CopyRegion {
 }
 
 impl CopyRegion {
+    pub(crate) fn is_glyph_cell(self) -> bool {
+        matches!(self, Self::Partial {x: Some(x), y: Some(y), x2: Some(x2), y2: Some(y2)}
+            if x >= 0 && y >= 0 && (x..=x.saturating_add(511)).contains(&x2) && (y..=y.saturating_add(511)).contains(&y2))
+    }
+
     pub fn resolve(&self, width: u32, height: u32) -> (i64, i64, i64, i64) {
         match *self {
             CopyRegion::Full => (

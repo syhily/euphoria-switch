@@ -1856,12 +1856,18 @@ mod tests {
     }
 
     fn cold_glyph_source(path: &[u8], pixels: Vec<u8>) -> SharedCapture {
+        cold_sheet_source(
+            path,
+            Surface {
+                width: 2,
+                height: 2,
+                rgba: pixels,
+            },
+        )
+    }
+
+    fn cold_sheet_source(path: &[u8], image: Surface) -> SharedCapture {
         let mut source = MemSource::new(Codec::Cp932);
-        let image = Surface {
-            width: 2,
-            height: 2,
-            rgba: pixels,
-        };
         source.insert(path, png::png_bytes(&image).unwrap()).unwrap();
         let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
         SharedCapture(Rc::new(RefCell::new(GfxCapture::new(

@@ -897,13 +897,16 @@ impl GfxState {
         self.layer_surface_with(id, None)
     }
 
-    fn layer_surface_with(&self, id: &LayerId, edit: Option<&SurfaceEdit<'_>>) -> Option<crate::FrozenSurface> {
-        let layer = self.layer(id)?;
-        if self.image_target_counts.contains_key(id)
+    fn surface_has_pending_draws(&self, id: &LayerId) -> bool {
+        self.image_target_counts.contains_key(id)
             || self.baked_images.borrow().contains_key(id)
             || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
             || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
-        {
+    }
+
+    fn layer_surface_with(&self, id: &LayerId, edit: Option<&SurfaceEdit<'_>>) -> Option<crate::FrozenSurface> {
+        let layer = self.layer(id)?;
+        if self.surface_has_pending_draws(id) {
             return None;
         }
         match &layer.texture {
@@ -4733,6 +4736,32 @@ impl GfxState {
         } else {
             CopyRegion::Full
         };
+        let sheet = if !texture_copy
+            && !source_is_group
+            && source != dest
+            && region.is_glyph_cell()
+            && !self.nodes.get(dest).is_some_and(|n| n.layer.is_group())
+        {
+            match self.freeze_glyph_sheet(source) {
+                Ok(surface) => surface,
+                Err(()) => {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::COPY_SOURCE_GONE,
+                            format!(
+                                "could not freeze glyph sheet `{}` for `{}`",
+                                source.display(),
+                                dest.display()
+                            ),
+                        ),
+                    );
+                    return;
+                }
+            }
+        } else {
+            None
+        };
         let group_surface = if source_is_group && !texture_copy {
             self.freeze_filled_group(source, region)
         } else {
@@ -4823,7 +4852,7 @@ impl GfxState {
             let frozen = if source_is_group {
                 group_surface
             } else {
-                self.layer_surface(source).and_then(|surface| {
+                sheet.or_else(|| self.layer_surface(source)).and_then(|surface| {
                     let (display, _) = snapshot_region_display(surface.size(), region)?;
                     Some(surface.copy_region(region, display))
                 })
@@ -5465,6 +5494,23 @@ impl GfxState {
         self.snapshot_sources.remove(&copy_id);
     }
 
+    fn freeze_glyph_sheet(&self, source: &LayerId) -> Result<Option<crate::FrozenSurface>, ()> {
+        let (Some(layer), Some(load)) = (self.layer(source), self.glyph_loader.as_ref()) else {
+            return Ok(None);
+        };
+        let TextureRef::Asset(key) = &layer.texture else {
+            return Ok(None);
+        };
+        if layer.visible || self.surface_has_pending_draws(source) {
+            return Ok(None);
+        }
+        self.resident_assets
+            .freeze(key)
+            .or_else(|| crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), load(key)?))
+            .map(|asset| Some(crate::FrozenSurface::Asset(asset)))
+            .ok_or(())
+    }
+
     fn glyph_cell_candidate(
         &self,
         source: &LayerId,
@@ -5969,7 +6015,7 @@ impl GfxState {
             return false;
         }
         let canvas = surface.canvas();
-        if matches!(edit, SurfaceEdit::Meido(_)) && (canvas.width > 512 || canvas.height > 512) {
+        if matches!(edit, SurfaceEdit::Meido(_)) && !surface.can_tint_glyph() {
             return false;
         }
         if matches!(&edit, SurfaceEdit::Mask(mask) if mask.canvas() != canvas) {
@@ -6008,7 +6054,7 @@ impl GfxState {
         }
         let writing_text = matches!(edit, SurfaceEdit::Text(_));
         let next = match edit {
-            SurfaceEdit::Meido(gain) => surface.edit_pixels(|pixels| crate::surface::glyph::apply_meido(pixels, gain)),
+            SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
             SurfaceEdit::Text(paint) => surface.edit_pixels(paint),
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = surface.scaled(size, linear, region);
