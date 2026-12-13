@@ -2,8 +2,8 @@ const viewColumns = {
   compare: ['old','new'], original: ['jp','adopted'], triple: ['jp','old','adopted'], human: ['jp','human','adopted'],
   blind:['a','b'], focus:['final'], game: ['final'], final: ['final'], cold: ['final'], read: ['final'], voice: ['jp','adopted'], delivery: ['head','commit']
 };
-const columnNames = { a:'译文 A', b:'译文 B', human:'真人参考', old:'现有译稿', new:'工作稿', adopted:'当前采用稿', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
-let preview = null, previewRequest = 0;
+const columnNames = { a:'译文 A', b:'译文 B', human:'真人参考', old:'现有译稿', new:'工作稿', adopted:'当前采用稿', result:'最终改动', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
+let preview = null, previewRequest = 0, deliverySide = 'local';
 
 function columns() {
   if (state.reviewMode === 'compare' && state.right === 'adopted') return ['old','adopted'];
@@ -48,6 +48,20 @@ function columnText(part,scene,e,base) {
   const next = base === 'head' || base === 'commit' ? e.commitText : columns().indexOf('adopted') >= 0 ? chosen : e.after;
   if (base === 'jp') { part.lang='ja'; part.textContent=e.japanese || '—'; return; }
   if (base === 'human') { part.replaceChildren(e.human || '—'); return; }
+  if (base === 'result') {
+    const choice = choicesFor(scene.id)[e.key];
+    if (e.changed && !choice) {
+      part.append(element('span', 'missing-text', '（待审）'));
+      return;
+    }
+    if (isCustomChoice(choice)) part.append(element('span', 'result-tag custom-tag', '手改'));
+    else if (choice === 'new') part.append(element('span', 'result-tag adopt-tag', '采用'));
+    else if (choice === 'old') part.append(element('span', 'result-tag keep-tag', '保留'));
+    if (chosen === null) { part.append(element('span', 'missing-text', '（删除）')); return; }
+    if (chosen !== e.before) diffText(part, e.before, chosen, 'new');
+    else part.append(document.createTextNode(chosen));
+    return;
+  }
   if (base === 'final') { part.textContent=chosen || ''; return; }
   if (base === 'adopted' && !columns().includes('old')) { part.textContent=chosen === null ? '（删除）' : chosen; return; }
   const side = base === 'old' || base === 'head' ? 'old' : 'new';
@@ -79,11 +93,20 @@ function drawHeadings() {
   heading.hidden = names.length === 1;
   heading.replaceChildren();
   for (const name of names) {
-    const col = element('div','',columnNames[name]);
+    const label = state.reviewMode === 'delivery' && preview?.sourceScenes && name === 'head'
+      ? (deliverySide === 'source' ? 'PR HEAD' : `${review.pr.baseRefName} HEAD`)
+      : columnNames[name];
+    const col = element('div','',label);
     if (state.reviewMode === 'compare' && name !== 'old') {
       col.append(button(name === 'new' ? '看采用稿' : '看工作稿', () => {
         state.right = name === 'new' ? 'adopted' : 'new';
         saveState(); refreshEntries();
+      }));
+    }
+    if (state.reviewMode === 'delivery' && preview?.sourceScenes && name === 'commit') {
+      col.append(button(deliverySide === 'source' ? `看 ${review.pr.baseRefName} 提交稿` : '看 PR 提交稿', () => {
+        deliverySide = deliverySide === 'source' ? 'local' : 'source';
+        refreshEntries();
       }));
     }
     heading.append(col);
@@ -102,16 +125,18 @@ function drawHeadings() {
 }
 
 function deliveryEntries(scene) {
-  const rows = preview && preview.scenes[scene.id];
-  if (!rows) return scene.entries.filter(e=>targetHead(e) != null).map(e=>Object.assign({},e,{commitText:targetHead(e)}));
+  const side = preview?.sourceScenes ? deliverySide : prTarget();
+  const map = preview?.sourceScenes ? (side === 'source' ? preview.sourceScenes : preview.scenes) : preview?.scenes;
+  const rows = map && map[scene.id];
+  if (!rows) return scene.entries.filter(e=>targetHead(e, side) != null).map(e=>Object.assign({},e,{head:targetHead(e, side),commitText:targetHead(e, side)}));
   const source = new Map(scene.entries.map(e=>[e.key,e]));
   const out = rows.map(([key,cn,line]) => {
     const entry=Object.assign({key,head:null,constraints:[],japanese:''},source.get(key),{line,commitText:cn});
-    entry.head=targetHead(entry);
+    entry.head=targetHead(entry, side);
     return entry;
   });
   const kept = new Set(rows.map(row=>row[0]));
-  for (const e of scene.entries) if (targetHead(e) != null && !kept.has(e.key)) out.push(Object.assign({},e,{head:targetHead(e),commitText:null}));
+  for (const e of scene.entries) if (targetHead(e, side) != null && !kept.has(e.key)) out.push(Object.assign({},e,{head:targetHead(e, side),commitText:null}));
   return out;
 }
 
@@ -122,6 +147,7 @@ function showDelivery() {
   post('preview',{choices:state.choices,previous:state.applied,target:prTarget()}).then(data => {
     if (serial !== previewRequest) return;
     preview=data;
+    deliverySide = data.sourceScenes ? (Object.keys(data.scenes).length ? 'local' : 'source') : prTarget();
     state.reviewMode='delivery';
     state.diffOnly=false; state.constraintFilter='all'; state.activeBlock=null;
     state.query=$('search').value='';state.category=state.stage='all';
@@ -129,8 +155,15 @@ function showDelivery() {
     if (!selected.includes(state.activeScene) && selected.length) state.activeScene=selected[0];
     closeInspector(); applyFilters();
     $('scene-title').scrollIntoView({block:'start'});
-    notify(`提交预览 · ${data.head.slice(0,9)} · ${selected.length} 场`);
-  }).catch(error=>{ $('view').value=state.reviewMode; notify(error.message,true); });
+    const label = data.sourceScenes
+      ? `同步预览 · ${review.pr.baseRefName} ${data.head.slice(0,9)} / PR ${data.prHead.slice(0,9)}`
+      : `提交预览 · ${data.head.slice(0,9)} · ${selected.length} 场`;
+    notify(label);
+  }).catch(error=>{
+    $('view').value=state.reviewMode;
+    if (error.stale) refreshReview(error.message);
+    else notify(error.message,true);
+  });
 }
 
 function setView(mode) {
@@ -165,7 +198,7 @@ function finishScene() {
 }
 
 function bindDelivery() {
-  if (state.reviewMode === 'delivery') state.reviewMode='compare';
+  if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
   if (review.startFull || !review.scenes.some(s=>s.changeCount)) state.full=true;
   $('workspace-mode').value=state.full ? 'full' : 'changes';
   $('workspace-mode').onchange=e=>{ state.full=e.target.value==='full'; clearFilters(); };

@@ -1,6 +1,6 @@
 use super::*;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub fn bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
@@ -163,7 +163,7 @@ pub(super) fn pr_info(root: &Path, id: &str) -> Result<Value> {
 }
 
 pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
-    let mut info = pr_info(&opt.root, id)?;
+    let info = pr_info(&opt.root, id)?;
     let number = info["number"].as_u64().context("无效 PR 编号")?;
     if id != number.to_string() {
         ensure!(
@@ -171,6 +171,11 @@ pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
             "PR 与当前仓库不匹配"
         );
     }
+    attach_pr(opt, info)
+}
+
+/// Fetch the snapshots a PR needs and select it for review.
+pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
     let field = |k: &str| {
         info[k]
             .as_str()
@@ -259,20 +264,54 @@ pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// The PR as its host reports it now.
+pub(super) fn live_pr(root: &Path, pr: &PullRequest) -> Result<Value> {
+    #[cfg(test)]
+    if Path::new(&pr.url).is_dir() {
+        let remote = text(
+            root,
+            &[
+                "ls-remote",
+                "--",
+                &pr.url,
+                &format!("refs/heads/{}", pr.branch),
+            ],
+        )?;
+        let mut info = pr.info.clone();
+        info["headRefOid"] = json!(remote.split_whitespace().next().context("缺少 PR HEAD")?);
+        return Ok(info);
+    }
+    pr_info(root, pr.info["number"].to_string().as_str())
+}
+
+/// Whether two commits differ in anything an open review reads from Git.
+pub(super) fn touched_review(root: &Path, from: &str, to: &str) -> Result<bool> {
+    Ok(!bytes(
+        root,
+        &[
+            "diff",
+            "--name-only",
+            "-z",
+            from,
+            to,
+            "--",
+            "switch/assets/translate",
+            documents::CONTRACTS,
+        ],
+    )?
+    .is_empty())
+}
+
 // Build the commit from HEAD and selected blobs, never staging the user's working files.
-pub fn commit(
-    root: &Path,
-    expected: &str,
-    msg: &str,
-    files: &BTreeMap<String, Vec<u8>>,
-    detached: bool,
-) -> Result<String> {
-    let tmp = tempfile::tempdir()?;
-    let index = tmp.path().join("index");
-    let staged = |args: &[&str]| -> Result<()> {
+pub struct Staged {
+    tmp: tempfile::TempDir,
+    index: PathBuf,
+}
+impl Staged {
+    fn git(&self, root: &Path, args: &[&str]) -> Result<()> {
         let output = Command::new("git")
             .current_dir(root)
-            .env("GIT_INDEX_FILE", &index)
+            .env("GIT_INDEX_FILE", &self.index)
             .args(args)
             .output()?;
         ensure!(
@@ -282,10 +321,42 @@ pub fn commit(
             String::from_utf8_lossy(&output.stderr).trim()
         );
         Ok(())
+    }
+    pub fn commit(
+        self,
+        root: &Path,
+        expected: &str,
+        msg: &str,
+        files: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<String> {
+        ensure!(head(root)? == expected, "HEAD 已变动");
+        self.git(root, &["commit", "-m", msg])?;
+        let id = head(root)?;
+        let mut args = vec!["restore", "--staged", "--source", &id, "--"];
+        args.extend(files.keys().map(String::as_str));
+        text(root, &args).with_context(|| format!("提交 {id} 已创建，暂存区更新失败"))?;
+        Ok(id)
+    }
+    pub(super) fn write(self, root: &Path, parent: &str, msg: &str) -> Result<String> {
+        let output = Command::new("git")
+            .current_dir(root)
+            .env("GIT_INDEX_FILE", &self.index)
+            .arg("write-tree")
+            .output()?;
+        ensure!(output.status.success(), "无法生成 PR 提交树");
+        let tree = String::from_utf8(output.stdout)?;
+        text(root, &["commit-tree", tree.trim(), "-p", parent, "-m", msg])
+    }
+}
+pub fn stage(root: &Path, expected: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<Staged> {
+    let tmp = tempfile::tempdir()?;
+    let staged = Staged {
+        index: tmp.path().join("index"),
+        tmp,
     };
-    staged(&["read-tree", expected])?;
+    staged.git(root, &["read-tree", expected])?;
     for (i, (path, data)) in files.iter().enumerate() {
-        let blob = tmp.path().join(i.to_string());
+        let blob = staged.tmp.path().join(i.to_string());
         std::fs::write(&blob, data)?;
         let id = text(
             root,
@@ -297,27 +368,26 @@ pub fn commit(
         } else {
             "100644"
         };
-        staged(&["update-index", "--add", "--cacheinfo", mode, &id, path])?;
-    }
-    staged(&["diff", "--cached", "--check", expected])?;
-    if detached {
-        let output = Command::new("git")
-            .current_dir(root)
-            .env("GIT_INDEX_FILE", &index)
-            .arg("write-tree")
-            .output()?;
-        ensure!(output.status.success(), "无法生成 PR 提交树");
-        let tree = String::from_utf8(output.stdout)?;
-        return text(
+        staged.git(
             root,
-            &["commit-tree", tree.trim(), "-p", expected, "-m", msg],
-        );
+            &["update-index", "--add", "--cacheinfo", mode, &id, path],
+        )?;
     }
-    ensure!(head(root)? == expected, "HEAD 已变动");
-    staged(&["commit", "-m", msg])?;
-    let id = head(root)?;
-    let mut args = vec!["restore", "--staged", "--source", &id, "--"];
-    args.extend(files.keys().map(String::as_str));
-    text(root, &args).with_context(|| format!("提交 {id} 已创建，暂存区更新失败"))?;
-    Ok(id)
+    staged.git(root, &["diff", "--cached", "--check", expected])?;
+    Ok(staged)
+}
+#[cfg(test)]
+pub fn commit(
+    root: &Path,
+    expected: &str,
+    msg: &str,
+    files: &BTreeMap<String, Vec<u8>>,
+    detached: bool,
+) -> Result<String> {
+    let staged = stage(root, expected, files)?;
+    if detached {
+        staged.write(root, expected, msg)
+    } else {
+        staged.commit(root, expected, msg, files)
+    }
 }

@@ -388,7 +388,14 @@ impl Review {
             public["pr"]["counts"] = json!(counts);
         }
         if let Some(result) = last {
-            public["lastCommit"] = json!({"hash":result["commit"],"message":result["message"],"url":result["commitUrl"],"target":result["target"]});
+            public["lastCommit"] = json!({
+                "hash": result["commit"],
+                "local": result["localCommit"],
+                "source": result["sourceCommit"],
+                "message": result["message"],
+                "url": result["commitUrl"],
+                "target": result["target"],
+            });
         }
         store.restore(&mut public, &docs, &scenes)?;
         let page = render::html(&public)?;
@@ -419,12 +426,59 @@ struct Update {
 }
 
 impl Review {
-    fn check_head(&self) -> Result<()> {
-        ensure!(
-            git::head(&self.opt.root)? == self.head,
-            "HEAD 已变动，请重新生成审校页"
-        );
-        self.docs.verify_files(&self.opt.root)?;
+    /// What an open page no longer shows: a HEAD that moved the manuscripts or contracts, edited
+    /// contracts, or — only where files are read anyway — reviewed files changed on disk.
+    fn stale_reason(&self, deep: bool) -> Result<Option<String>> {
+        let now = git::head(&self.opt.root)?;
+        if now != self.head && git::touched_review(&self.opt.root, &self.head, &now)? {
+            return Ok(Some("HEAD 已变动且涉及译稿或契约".into()));
+        }
+        if self.docs.files_changed(&self.opt.root)? {
+            return Ok(Some("契约、角色表或绑定已更新".into()));
+        }
+        if deep {
+            for scene in self.scenes.values() {
+                let bytes = optional(&safe_path(&self.opt.root, &scene.path)?)?;
+                if bytes.as_deref().map(hash) != scene.digest {
+                    return Ok(Some(format!("{} 已在生成后发生变化", scene.path)));
+                }
+            }
+        }
+        Ok(None)
+    }
+    fn adopt_head(&mut self) -> Result<()> {
+        let now = git::head(&self.opt.root)?;
+        if now != self.head {
+            let previous = std::mem::replace(&mut self.head, now.clone());
+            if self.opt.pr.is_none() && self.base == previous {
+                self.base = now.clone();
+            }
+            self.store.moved(&now);
+        }
+        Ok(())
+    }
+    /// Follow a HEAD that only moved outside the manuscripts; anything else refreshes the page.
+    fn sync_head(&mut self) -> Result<()> {
+        if let Some(reason) = self.stale_reason(false)? {
+            bail!("{reason}，页面将自动刷新");
+        }
+        self.adopt_head()
+    }
+    /// Serve the page against the repository as it is now.
+    pub fn refresh_if_stale(&mut self) -> Result<bool> {
+        if self.stale_reason(true)?.is_some() {
+            self.rebuild(false)?;
+            return Ok(true);
+        }
+        self.adopt_head()?;
+        Ok(false)
+    }
+    fn rebuild(&mut self, fetch_pr: bool) -> Result<()> {
+        let mut opt = self.opt.clone();
+        if fetch_pr && opt.pr.is_some() {
+            proposals::refresh(&mut opt)?;
+        }
+        *self = Self::build(opt, None)?;
         Ok(())
     }
     fn scene(&self, sid: &str) -> Result<&Scene> {
@@ -503,12 +557,7 @@ impl Review {
             scene.merged(selected, true)
         }
     }
-    fn preview(&self, choices: &Choices, target: Target) -> Result<Value> {
-        self.check_head()?;
-        ensure!(
-            self.opt.pr.is_some() || target == Target::Local,
-            "未知提交目标"
-        );
+    fn preview_target(&self, choices: &Choices, target: Target) -> Result<Value> {
         let mut result = json!({});
         let choices = self.effective(choices.clone(), true, target)?;
         for (id, selected) in &choices {
@@ -521,6 +570,28 @@ impl Review {
                     .collect(),
             );
         }
+        Ok(result)
+    }
+    fn preview(&mut self, choices: &Choices, target: Target) -> Result<Value> {
+        self.sync_head()?;
+        ensure!(
+            self.opt.pr.is_some() || target == Target::Local,
+            "未知提交目标"
+        );
+        if target == Target::Sync {
+            let local = self.preview_target(choices, Target::Local)?;
+            let source = self.preview_target(choices, Target::Source)?;
+            let pr_head = self.opt.pr.as_ref().unwrap().info["headRefOid"]
+                .as_str()
+                .context("缺少 PR HEAD")?;
+            return Ok(json!({
+                "head": self.head,
+                "prHead": pr_head,
+                "scenes": local,
+                "sourceScenes": source,
+            }));
+        }
+        let result = self.preview_target(choices, target)?;
         let head = if target == Target::Source {
             self.opt.pr.as_ref().unwrap().info["headRefOid"]
                 .as_str()
@@ -528,11 +599,11 @@ impl Review {
         } else {
             &self.head
         };
-        Ok(json!({"head":head,"scenes":result}))
+        Ok(json!({"head": head, "scenes": result}))
     }
     fn apply(&mut self, choices: Choices, save: bool) -> Result<Value> {
         if save {
-            self.check_head()?;
+            self.sync_head()?;
             if self.opt.pr.is_some() {
                 self.effective(choices.clone(), false, Target::Local)?;
             }
@@ -608,7 +679,7 @@ impl Review {
         Ok(json!({"applied":count,"scenes":updates.len(),"revision":self.store.revision}))
     }
     fn finish(&mut self, p: &Value, mut choices: Choices) -> Result<Value> {
-        self.check_head()?;
+        self.sync_head()?;
         ensure!(
             self.opt.pr.is_none() && self.head == self.base,
             "本地保留原稿仅适用于 HEAD 基准"
@@ -766,40 +837,14 @@ impl Review {
         }
         Ok(())
     }
-    fn commit(&mut self, p: &Value, choices: Choices) -> Result<Value> {
-        self.check_head()?;
-        let target = Target::from_payload(p, self.opt.target)?;
-        ensure!(target != Target::Feedback, "反馈模式不允许提交译稿");
-        ensure!(
-            self.opt.pr.is_some() || target == Target::Local,
-            "未知提交目标"
-        );
-        if let Some(pr) = &self.opt.pr {
-            if target == Target::Local {
-                let branch = git::text(
-                    &self.opt.root,
-                    &["symbolic-ref", "--quiet", "--short", "HEAD"],
-                )
-                .context("提交到主分支前请切换出 detached HEAD")?;
-                ensure!(
-                    branch
-                        == pr.info["baseRefName"]
-                            .as_str()
-                            .context("缺少 PR 基准分支")?,
-                    "提交到主分支前请切换到 {}，当前为 {branch}",
-                    pr.info["baseRefName"].as_str().unwrap()
-                );
-            }
-        }
-        let msg = p["message"].as_str().unwrap_or_default().trim();
-        ensure!(
-            !msg.is_empty() && msg.chars().count() <= 200 && !msg.contains('\0'),
-            "提交说明需为 1–200 个字符"
-        );
-        let applied = choices.clone();
-        let choices = self.effective(choices, true, target)?;
+    fn prepare_commit(
+        &self,
+        choices: &Choices,
+        target: Target,
+    ) -> Result<(Choices, BTreeMap<String, Vec<u8>>)> {
+        let effective = self.effective(choices.clone(), true, target)?;
         let mut files = BTreeMap::new();
-        for (sid, selected) in &choices {
+        for (sid, selected) in &effective {
             let scene = self.scene(sid)?;
             self.snapshot(scene)?;
             for (key, choice) in selected {
@@ -836,18 +881,61 @@ impl Review {
                 files.insert(scene.path.clone(), storage::serialize(&rows));
             }
         }
+        if !files.is_empty() {
+            self.store.verify_reviewed(&effective)?;
+            self.check_groups(&effective, true, target)?;
+        }
+        Ok((effective, files))
+    }
+    fn commit(&mut self, p: &Value, choices: Choices) -> Result<Value> {
+        self.sync_head()?;
+        let target = Target::from_payload(p, self.opt.target)?;
+        ensure!(target != Target::Feedback, "反馈模式不允许提交译稿");
         ensure!(
-            !files.is_empty(),
+            self.opt.pr.is_some() || target == Target::Local,
+            "未知提交目标"
+        );
+        if let Some(pr) = &self.opt.pr {
+            if matches!(target, Target::Local | Target::Sync) {
+                let branch = git::text(
+                    &self.opt.root,
+                    &["symbolic-ref", "--quiet", "--short", "HEAD"],
+                )
+                .context("提交到主分支前请切换出 detached HEAD")?;
+                ensure!(
+                    branch
+                        == pr.info["baseRefName"]
+                            .as_str()
+                            .context("缺少 PR 基准分支")?,
+                    "提交到主分支前请切换到 {}，当前为 {branch}",
+                    pr.info["baseRefName"].as_str().unwrap()
+                );
+            }
+        }
+        let msg = p["message"].as_str().unwrap_or_default().trim();
+        ensure!(
+            !msg.is_empty() && msg.chars().count() <= 200 && !msg.contains('\0'),
+            "提交说明需为 1–200 个字符"
+        );
+        let applied = choices.clone();
+        let (local_choices, local_files) = if matches!(target, Target::Local | Target::Sync) {
+            self.prepare_commit(&choices, Target::Local)?
+        } else {
+            (Choices::new(), BTreeMap::new())
+        };
+        let (source_choices, source_files) = if matches!(target, Target::Source | Target::Sync) {
+            self.prepare_commit(&choices, Target::Source)?
+        } else {
+            (Choices::new(), BTreeMap::new())
+        };
+        ensure!(
+            !local_files.is_empty() || !source_files.is_empty(),
             "所选条目与当前提交一致，没有可提交的改动"
         );
-        self.store.verify_reviewed(&choices)?;
-        self.check_groups(&choices, true, target)?;
-        let source = target == Target::Source;
-        let previous = self.store.applied.clone();
-        if !source {
+        if !local_files.is_empty() {
             self.check_groups(&applied, false, Target::Local)?;
             if self.opt.pr.is_some() {
-                for path in files.keys() {
+                for path in local_files.keys() {
                     ensure!(
                         git::bytes(
                             &self.opt.root,
@@ -858,35 +946,90 @@ impl Review {
                     );
                 }
             }
-            self.apply(applied, false)?;
         }
-        let parent = if source {
-            self.opt.pr.as_ref().context("需要 PR")?.info["headRefOid"]
+        let pr_staged = if !source_files.is_empty() {
+            let pr_parent = self.opt.pr.as_ref().context("需要 PR")?.info["headRefOid"]
+                .as_str()
+                .context("缺少 PR HEAD")?;
+            Some(git::stage(&self.opt.root, pr_parent, &source_files)?)
+        } else {
+            None
+        };
+        let local_staged = if !local_files.is_empty() {
+            Some(git::stage(&self.opt.root, &self.head, &local_files)?)
+        } else {
+            None
+        };
+        let mut source_commit: Option<String> = None;
+        let mut source_url: Option<String> = None;
+        if let Some(staged) = pr_staged {
+            let pr = self.opt.pr.as_mut().unwrap();
+            let pr_parent = pr.info["headRefOid"]
                 .as_str()
                 .context("缺少 PR HEAD")?
-        } else {
-            &self.head
-        };
-        let commit = match git::commit(&self.opt.root, parent, msg, &files, source) {
-            Ok(id) => id,
-            Err(err) => {
-                if !source && git::head(&self.opt.root)? == self.head {
-                    self.apply(previous, false)?;
+                .to_owned();
+            let id = staged.write(&self.opt.root, &pr_parent, msg)?;
+            let refspec = format!("{id}:refs/heads/{}", pr.branch);
+            git::text(&self.opt.root, &["push", "--", &pr.url, &refspec])
+                .with_context(|| format!("推送失败，提交对象 {id}，请检查远端版本与权限"))?;
+            pr.info["headRefOid"] = json!(id);
+            source_url = Some(format!("{}/commit/{id}", pr.url.trim_end_matches(".git")));
+            source_commit = Some(id);
+        }
+        let mut local_commit: Option<String> = None;
+        if let Some(staged) = local_staged {
+            let previous = self.store.applied.clone();
+            if let Err(err) = self.apply(applied, false) {
+                if let Some(pr_id) = &source_commit {
+                    let _ = self.rebuild(false);
+                    return Err(err.context(format!("PR 分支已推送 {pr_id}，但本地工作区写入失败")));
                 }
                 return Err(err);
             }
-        };
-        let mut result = json!({"commit":commit,"message":msg,"target":target.name()});
-        if source {
-            let pr = self.opt.pr.as_mut().unwrap();
-            let target = format!("{commit}:refs/heads/{}", pr.branch);
-            git::text(&self.opt.root, &["push", "--", &pr.url, &target])
-                .with_context(|| format!("推送失败，提交对象 {commit}，请检查远端版本与权限"))?;
-            pr.info["headRefOid"] = json!(commit);
-            result["commitUrl"] = json!(format!(
-                "{}/commit/{commit}",
-                pr.url.trim_end_matches(".git")
-            ));
+            match staged.commit(&self.opt.root, &self.head, msg, &local_files) {
+                Ok(id) => local_commit = Some(id),
+                Err(err) => {
+                    if git::head(&self.opt.root)? == self.head {
+                        let _ = self.apply(previous, false);
+                    }
+                    if let Some(pr_id) = &source_commit {
+                        let _ = self.rebuild(false);
+                        return Err(
+                            err.context(format!("PR 分支已推送 {pr_id}，但本地主分支提交失败"))
+                        );
+                    }
+                    return Err(err);
+                }
+            }
+        }
+        let mut committed = BTreeSet::new();
+        if local_commit.is_some() {
+            committed.extend(local_choices.values().flat_map(|g| g.keys().cloned()));
+        }
+        if source_commit.is_some() {
+            committed.extend(source_choices.values().flat_map(|g| g.keys().cloned()));
+        }
+        let new_head = local_commit.as_deref().unwrap_or(&self.head);
+        let new_pr_head = self
+            .opt
+            .pr
+            .as_ref()
+            .and_then(|pr| pr.info["headRefOid"].as_str());
+        self.store
+            .consume_committed(&committed, new_head, new_pr_head)?;
+        let primary = local_commit
+            .as_deref()
+            .or(source_commit.as_deref())
+            .unwrap_or_default();
+        let mut result = json!({
+            "commit": primary,
+            "localCommit": local_commit,
+            "sourceCommit": source_commit,
+            "message": msg,
+            "target": target.name(),
+        });
+        if let Some(url) = source_url {
+            result["commitUrl"] = json!(url);
         }
         match Self::build(self.opt.clone(), Some(&result)) {
             Ok(next) => {
@@ -902,6 +1045,18 @@ impl Review {
         Ok(result)
     }
     pub fn dispatch(&mut self, route: &str, p: Value) -> Result<Value> {
+        if route == "refresh" {
+            if p["reviewId"] == self.id
+                && p.get("state").is_some_and(Value::is_object)
+                && p.get("preferences").is_some_and(Value::is_object)
+                && p.get("revision")
+                    .is_none_or(|rev| *rev == self.store.revision)
+            {
+                let _ = self.store.save(&self.head, &self.scenes, Some(&p));
+            }
+            self.rebuild(true)?;
+            return Ok(json!({"regenerated": true, "reviewId": self.id}));
+        }
         ensure!(p["reviewId"] == self.id, "审校会话已更新，请刷新页面");
         if let Some(old) = p.get("previous") {
             ensure!(
@@ -913,7 +1068,7 @@ impl Review {
         {
             ensure!(
                 p["revision"] == self.store.revision,
-                "进度已在另一页面更新，请重新生成"
+                "进度已在另一页面更新，请刷新页面"
             );
         }
         if let Some(pr) = &self.opt.pr {
@@ -933,7 +1088,7 @@ impl Review {
                     );
                     if route == "apply" {
                         ensure!(
-                            self.opt.target == Target::Local,
+                            matches!(self.opt.target, Target::Local | Target::Sync),
                             "当前 PR 目标不允许回写工作区"
                         );
                     } else {
@@ -966,6 +1121,9 @@ impl Review {
             "layout-check" => layout::audit(&self.opt.project, &p),
             "notebook" => self.store.save_book(&p),
             "session" => {
+                if self.stale_reason(false)?.is_none() {
+                    self.adopt_head()?;
+                }
                 self.store.save(&self.head, &self.scenes, Some(&p))?;
                 Ok(json!({"revision":self.store.revision}))
             }

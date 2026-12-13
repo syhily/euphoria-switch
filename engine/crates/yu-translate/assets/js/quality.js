@@ -84,13 +84,18 @@ function preflight() {
       }
     }
   }
+  const activeTarget = prTarget();
+  const checkTargets = review.pr && activeTarget === 'sync' ? ['local', 'source'] : [activeTarget];
   for (const link of review.sceneLinks) {
     if (!link.exact) continue;
     const keys = link.keys.filter(k=>library.entries.has(k));
-    const chosen = k=>willCommit(choicesFor(library.entries.get(k).scene.id)[k]);
-    const first = keys.find(chosen);
-    if (first && new Set(keys.map(k=>chosen(k)?currentText(k):targetHead(library.entries.get(k).entry))).size > 1) {
-      selected.push([first,`逐字回放有差异：${link.title} · ${link.keys.join('、')}`]);
+    for (const t of checkTargets) {
+      const chosen = k=>willCommit(choicesFor(library.entries.get(k).scene.id)[k], t);
+      const first = keys.find(chosen);
+      if (first && new Set(keys.map(k=>chosen(k)?currentText(k):targetHead(library.entries.get(k).entry, t))).size > 1) {
+        selected.push([first,`逐字回放有差异：${link.title} · ${link.keys.join('、')}`]);
+        break;
+      }
     }
   }
   const summary = element('p',selected.length ? 'warning' : '',`已选阻断 ${selected.length}　其余场景问题 ${other.length}　待校验 ${pending}　未处理批注 ${$('note-count').textContent}`);
@@ -114,8 +119,17 @@ function preflight() {
       if (!items.open || items.children.length>1) return;
       for (const key of Object.keys(state.choices[sid])) {
         const ref=library.entries.get(key),cn=currentText(key);
-        const head=targetHead(ref.entry);
-        const desc=[choiceLabel(state.choices[sid][key]),cn===null?'删除':head==null?'新增':cn===head?'与目标 HEAD 相同':'修改',...openRisks(ref.entry),...openNotes(key).map(n=>n.body)];
+        const choice = state.choices[sid][key];
+        const status = review.pr && activeTarget === 'sync'
+          ? [
+              willCommit(choice, 'local') && cn !== ref.entry.head ? `改 ${review.pr.baseRefName}` : null,
+              willCommit(choice, 'source') && cn !== ref.entry.remoteHead ? '改 PR' : null,
+            ].filter(Boolean).join(' + ') || '两端已一致'
+          : (() => {
+              const head = targetHead(ref.entry);
+              return cn===null?'删除':head==null?'新增':cn===head?'与目标 HEAD 相同':'修改';
+            })();
+        const desc=[choiceLabel(choice),status,...openRisks(ref.entry),...openNotes(key).map(n=>n.body)];
         items.append(sourceLink(key),element('span','',desc.join(' · ')),element('p','',cn));
       }
     };

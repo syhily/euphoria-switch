@@ -1,5 +1,8 @@
 function prTarget() {
-  return review.pr && state.prTarget ? state.prTarget : review.pr?.target === 'source' ? 'source' : 'local';
+  if (!review.pr) return 'local';
+  if (review.pr.target === 'feedback') return 'feedback';
+  if (state.prTarget && ['sync', 'local', 'source'].includes(state.prTarget)) return state.prTarget;
+  return ['sync', 'local', 'source'].includes(review.pr.target) ? review.pr.target : 'sync';
 }
 
 function targetHead(entry, target = prTarget()) {
@@ -7,16 +10,33 @@ function targetHead(entry, target = prTarget()) {
 }
 
 function willCommit(choice, target = prTarget()) {
-  return Boolean(choice) && !(target === 'local' && choice === 'old' || target === 'source' && choice === 'new');
+  if (!choice) return false;
+  if (!review.pr) return true;
+  if (target === 'sync') return true;
+  return !(target === 'local' && choice === 'old' || target === 'source' && choice === 'new');
+}
+
+function hasTargetDelta(entry, choice, target = prTarget()) {
+  if (!choice) return false;
+  if (review.pr && target === 'sync') {
+    const text = currentText(entry.key);
+    return (willCommit(choice, 'local') && text !== entry.head)
+      || (willCommit(choice, 'source') && text !== entry.remoteHead);
+  }
+  return willCommit(choice, target) && currentText(entry.key) !== targetHead(entry, target);
 }
 
 function proposalDeltaCount(target) {
   let count = 0;
   for (const scene of review.scenes) for (const entry of scene.entries) {
     const choice = choicesFor(scene.id)[entry.key];
-    if (willCommit(choice, target) && currentText(entry.key) !== targetHead(entry, target)) count++;
+    if (hasTargetDelta(entry, choice, target)) count++;
   }
   return count;
+}
+
+function proposalDeltaCounts() {
+  return { local: proposalDeltaCount('local'), source: proposalDeltaCount('source') };
 }
 
 function updateProposalTarget() {
@@ -24,13 +44,16 @@ function updateProposalTarget() {
   const target = prTarget();
   const base = review.pr.baseRefName;
   const source = target === 'source';
+  const sync = target === 'sync';
+  const counts = proposalDeltaCounts();
   columnNames.head = source ? 'PR HEAD' : `${base} HEAD`;
-  $('commit-review').textContent = source ? '提交 Discard 到 PR' : `提交采用到 ${base}`;
-  $('preview-commit').textContent = source ? '预览 PR Discard 提交' : `预览 ${base} 提交稿`;
-  const count = proposalDeltaCount(target);
-  $('commit-context').textContent = source
-    ? `推送到 ${review.pr.repository}:${review.pr.headRefName} · ${count} 条拟改 · 保留主稿会 Discard 对应 PR 改动`
-    : `提交到本地 ${base} 分支 · ${count} 条拟改 · 采用 PR 和手改稿进入提交`;
+  $('commit-review').textContent = sync ? `同步到 ${base} 与 PR` : source ? '提交更新到 PR' : `提交采用到 ${base}`;
+  $('preview-commit').textContent = sync ? '预览同步提交稿' : source ? '预览 PR 提交稿' : `预览 ${base} 提交稿`;
+  $('commit-context').textContent = sync
+    ? `同时更新本地 ${base}（${counts.local} 条拟改：采纳与手改）并推送 ${review.pr.repository}:${review.pr.headRefName}（${counts.source} 条拟改：手改与丢弃），完成后自动刷新审校页`
+    : source
+      ? `仅推送到 ${review.pr.repository}:${review.pr.headRefName} · ${counts.source} 条拟改 · 保留主稿和手改稿写入 PR，完成后自动刷新审校页`
+      : `仅提交到本地 ${base} 分支 · ${counts.local} 条拟改 · 采用 PR 和手改稿进入提交，完成后自动刷新审校页`;
   for (const radio of document.querySelectorAll('input[name="pr-target"]')) radio.checked = radio.value === target;
 }
 
@@ -55,10 +78,10 @@ function bindProposal() {
   if (!pr) return;
   const source=pr.target==='source';
   const feedback=pr.target==='feedback';
-  Object.assign(columnNames,{old:`${pr.baseRefName} 主稿 / Discard`,new:'PR 建议 / 采用',head:`${pr.baseRefName} HEAD`});
-  viewColumns.proposal=['jp','human','old','new'];
+  Object.assign(columnNames,{old:`${pr.baseRefName} 主稿 / Discard`,new:'PR 建议 / 采用',result:'最终改动',head:`${pr.baseRefName} HEAD`});
+  viewColumns.proposal=['jp','old','new','result'];
   $('view').prepend(new Option('PR 四稿对照','proposal'));
-  review.constraints.modes.push({id:'proposal',description:`日文、真人、本地、PR · O 保留主稿（可 Discard 到 PR），P 采用 PR（可提交到 ${pr.baseRefName}）。双方修改的句子须逐条判断。`});
+  review.constraints.modes.push({id:'proposal',description:`日文、主稿、PR、最终改动 · O 保留主稿（同步时去掉 PR 改动），P 采用 PR，双击译文手改；「最终改动」列实时展示选定与手改结果。`});
   if (!review.resume.reviewMode) state.reviewMode='proposal';
   if (review.resume.continuousReading !== true) state.diffOnly=false;
   state.continuousReading=true;
@@ -70,20 +93,24 @@ function bindProposal() {
   $('scene-old').textContent='剩余丢弃 PR 改动';
   $('scene-new').textContent='剩余采用 PR';
   $('finish').hidden=true;
+  $('finish-help').hidden=true;
   $('apply-button').hidden=source||feedback;
-  if (!state.prTarget || !['local','source'].includes(state.prTarget)) {
-    state.prTarget=review.lastCommit?.target || (source ? 'source' : 'local');
+  if (pr.target==='sync' && !state.prTargetV2) {
+    state.prTarget='sync';
+  } else if (!state.prTarget || !['sync','local','source'].includes(state.prTarget)) {
+    state.prTarget=['sync','local','source'].includes(review.lastCommit?.target) ? review.lastCommit.target : (['sync','local','source'].includes(pr.target) ? pr.target : 'sync');
   }
   if (!feedback) {
     const destinations=element('fieldset','pr-destinations');
-    destinations.append(element('legend','','提交目的地'));
-    for (const [value,label] of [['local',`采用到 ${pr.baseRefName}`],['source','Discard 到 PR']]) {
+    destinations.append(element('legend','','提交方式'));
+    for (const [value,label] of [['sync',`同步 ${pr.baseRefName} 与 PR`],['local',`仅采用到 ${pr.baseRefName}`],['source','仅更新 PR 分支']]) {
       const radio=element('input');
       radio.type='radio';radio.name='pr-target';radio.value=value;
       const text=element('label');
       text.append(radio,document.createTextNode(` ${label}`));
       radio.onchange=()=>{
         state.prTarget=value;
+        state.prTargetV2=true;
         previewRequest++;preview=null;
         if (state.reviewMode==='delivery') state.reviewMode='proposal';
         saveState();updateProposalTarget();refreshEntries();

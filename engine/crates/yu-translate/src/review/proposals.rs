@@ -8,6 +8,7 @@ pub(super) enum Target {
     Local,
     Source,
     Feedback,
+    Sync,
 }
 impl Target {
     pub fn name(self) -> &'static str {
@@ -15,6 +16,7 @@ impl Target {
             Self::Local => "local",
             Self::Source => "source",
             Self::Feedback => "feedback",
+            Self::Sync => "sync",
         }
     }
     pub fn from_payload(p: &Value, default: Self) -> Result<Self> {
@@ -22,8 +24,16 @@ impl Target {
             None => Ok(default),
             Some("local") => Ok(Self::Local),
             Some("source") => Ok(Self::Source),
+            Some("sync") => Ok(Self::Sync),
             Some("feedback") => Ok(Self::Feedback),
             Some(_) => bail!("未知提交目标"),
+        }
+    }
+    // Syncing keeps the selections an adopting review makes, so both share one session.
+    pub(super) fn session(self) -> &'static str {
+        match self {
+            Self::Sync => "local",
+            other => other.name(),
         }
     }
 }
@@ -123,34 +133,42 @@ pub fn japanese(snapshot: &corpus::Snapshot, path: &str) -> Result<BTreeMap<Stri
 }
 
 pub fn current(root: &Path, pr: &git::PullRequest) -> Result<()> {
-    #[cfg(test)]
-    if Path::new(&pr.url).is_dir() {
-        let head = git::text(
-            root,
-            &[
-                "ls-remote",
-                "--",
-                &pr.url,
-                &format!("refs/heads/{}", pr.branch),
-            ],
-        )?;
-        ensure!(
-            head.split_whitespace().next() == pr.info["headRefOid"].as_str(),
-            "PR 已更新"
-        );
-        return Ok(());
-    }
-    let Some(url) = pr.info["url"].as_str() else {
-        bail!("缺少 PR 地址")
-    };
-    let live = git::pr_info(root, url)?;
+    let live = git::live_pr(root, pr)?;
     ensure!(
         ["headRefOid", "baseRefName", "headRefName", "url"]
             .iter()
             .all(|&field| live[field] == pr.info[field]),
-        "PR 已更新，请重开审校页；仅变动条目需要重审"
+        "PR 已更新，请刷新页面；仅变动条目需要重审"
     );
     Ok(())
+}
+
+/// Load the latest head of a PR that moved while its review was open.
+pub fn refresh(opt: &mut Options) -> Result<()> {
+    let pr = opt.pr.clone().context("需要 PR")?;
+    #[cfg(test)]
+    if Path::new(&pr.url).is_dir() {
+        let info = git::live_pr(&opt.root, &pr)?;
+        let oid = info["headRefOid"].as_str().context("缺少 PR HEAD")?;
+        if git::bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]).is_err() {
+            git::text(
+                &opt.root,
+                &[
+                    "fetch",
+                    "--no-tags",
+                    "--no-write-fetch-head",
+                    &pr.url,
+                    &format!("refs/heads/{}", pr.branch),
+                ],
+            )?;
+        }
+        let mut updated = pr;
+        updated.info["headRefOid"] = json!(oid);
+        opt.pr = Some(updated);
+        return Ok(());
+    }
+    let info = git::live_pr(&opt.root, &pr).context("PR 已更新，读取最新版本失败；请重开审校页")?;
+    git::attach_pr(opt, info).context("PR 已更新，载入最新版本失败；请重开审校页")
 }
 
 pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> {

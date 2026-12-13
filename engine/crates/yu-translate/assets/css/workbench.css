@@ -7,6 +7,12 @@
   --selected: #e4edf5;
   --hover: #eaece9;
   --line: #dedfdc;
+  --pending-bg: #fdf0ee;
+  --pending-bg-active: #fae4e1;
+  --pending-bar: #c95c54;
+  --done-bg: #edf7f0;
+  --done-bg-active: #e1f2e7;
+  --done-bar: #3c8c62;
   --rail: clamp(14rem,17vw,17rem);
   --inspect: clamp(21rem,28vw,30rem);
 }

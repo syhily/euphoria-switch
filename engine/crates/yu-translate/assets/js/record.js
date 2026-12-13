@@ -5,7 +5,7 @@ function deliveryRecord(blockers, pending) {
     for (const [key,choice] of Object.entries(choices)) {
       const {entry,paragraph}=library.entries.get(key);
       const adopted=currentText(key);
-      const included=review.pr?.target!=='feedback' && willCommit(choice,target) && adopted!==targetHead(entry,target);
+      const included=review.pr?.target!=='feedback' && hasTargetDelta(entry,choice,target);
       const info=state.provenance[key];
       items.push({sid,key,paragraph:paragraph[0].key,included,source:info?.origin||choiceLabel(choice),at:info?.at,
         japanese:entry.japanese,head:targetHead(entry,target),before:entry.before,after:entry.after,adopted,

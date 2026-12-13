@@ -34,7 +34,7 @@ const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --with-choices   联审选项、分支匹配点和名签注册点
   --base REV       对比基准，默认 HEAD
   --pr NUMBER      按 key 对照当前主稿与 GitHub PR，使用本地契约
-  --target MODE    local（默认，本地采用）、source（推送来源分支）、feedback（GitHub 审校意见）
+  --target MODE    sync（PR 默认，同时更新主分支与 PR）、local（仅本地采用）、source（仅推送来源分支）、feedback（GitHub 审校意见）
   --output PATH    输出 HTML，默认 target/review/git-review/index.html
   --generate-only  仅生成离线 HTML
   --host HOST      本机监听地址，默认 127.0.0.1
@@ -100,10 +100,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
             "--pr" => pr = Some(value()?),
             "--target" => {
                 target = Some(match value()?.as_str() {
+                    "sync" => Target::Sync,
                     "local" => Target::Local,
                     "source" => Target::Source,
                     "feedback" => Target::Feedback,
-                    _ => bail!("--target 仅支持 local / source / feedback"),
+                    _ => bail!("--target 仅支持 sync / local / source / feedback"),
                 })
             }
             "--no-browser" => opt.browser = false,
@@ -134,7 +135,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
     }
     opt.output = opt.project.join(&opt.output);
     ensure!(target.is_none() || pr.is_some(), "--target 需要 --pr");
-    opt.target = target.unwrap_or(Target::Local);
+    opt.target = target.unwrap_or(if pr.is_some() {
+        Target::Sync
+    } else {
+        Target::Local
+    });
     if let Some(number) = pr {
         ensure!(
             opt.paths

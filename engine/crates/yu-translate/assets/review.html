@@ -24,7 +24,7 @@
       <button id="toggle-nav" aria-controls="directory" aria-expanded="true" aria-label="场景目录"><svg><use href="#sidebar"/></svg></button>
       <h1><span id="review-title">{{TITLE}}</span><a id="pr-link" hidden target="_blank" rel="noopener"></a></h1>
       <div class="progress-copy"><strong id="progress-text"></strong><span id="progress-percent"></span><progress aria-label="总审校进度" id="review-progress" max="{{CHANGE_COUNT}}" value="0"></progress></div>
-      <div class="history"><button id="back" aria-label="返回阅读位置" disabled>←</button><button id="forward" aria-label="前进" disabled>→</button><button id="preferences" aria-controls="settings" aria-expanded="false">排版</button><button id="zen" aria-pressed="false">专注</button><button id="undo" aria-label="撤销" disabled><svg><use href="#undo-icon"/></svg><span>撤销</span></button><button id="redo" aria-label="重做" disabled><svg class="mirror"><use href="#undo-icon"/></svg><span>重做</span></button></div>
+      <div class="history"><button id="back" aria-label="返回阅读位置" disabled>←</button><button id="forward" aria-label="前进" disabled>→</button><button id="refresh-review" title="拉取最新仓库或 PR 状态并刷新审校页">刷新</button><button id="preferences" aria-controls="settings" aria-expanded="false">排版</button><button id="zen" aria-pressed="false">专注</button><button id="undo" aria-label="撤销" disabled><svg><use href="#undo-icon"/></svg><span>撤销</span></button><button id="redo" aria-label="重做" disabled><svg class="mirror"><use href="#undo-icon"/></svg><span>重做</span></button></div>
       <button class="primary" id="next-pending">下一条待审 <kbd>N</kbd></button>
       <button id="toggle-write" aria-expanded="false" aria-controls="write-panel">回写与提交</button>
     </header>

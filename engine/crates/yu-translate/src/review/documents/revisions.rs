@@ -13,22 +13,25 @@ impl Index {
         }
         Ok(index)
     }
-    pub(in crate::review) fn verify_files(&self, root: &Path) -> Result<()> {
+    pub(in crate::review) fn files_changed(&self, root: &Path) -> Result<bool> {
         for name in files() {
             let path = source_path(name);
             let source = storage::optional(&root.join(&path))?
                 .map(String::from_utf8)
                 .transpose()?
                 .map(|s| s.replace("\r\n", "\n"));
-            ensure!(
-                self.sources.get(&path) == source.as_ref(),
-                "{path} 已更新，请重新生成审校页"
-            );
+            if self.sources.get(&path) != source.as_ref() {
+                return Ok(true);
+            }
         }
+        Ok(self.contract.bindings
+            != crate::bindings::Bindings::load(&root.join("switch/assets/translate"))?)
+    }
+    #[cfg(test)]
+    pub(in crate::review) fn verify_files(&self, root: &Path) -> Result<()> {
         ensure!(
-            self.contract.bindings
-                == crate::bindings::Bindings::load(&root.join("switch/assets/translate"))?,
-            "名签或选项绑定已更新，请重新生成审校页"
+            !self.files_changed(root)?,
+            "契约、角色表或绑定已更新，请重新生成审校页"
         );
         Ok(())
     }

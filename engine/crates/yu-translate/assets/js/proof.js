@@ -174,7 +174,7 @@ function riskInbox() {
     remember();
     state.full=true;$('workspace-mode').value='full';state.category=state.stage='all';state.activeBlock=null;
     state.query=$('search').value='';state.diffOnly=false;state.constraintFilter='issue:'+name;
-    if(state.reviewMode==='delivery')state.reviewMode='compare';
+    if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
     applyFilters();
     const first=queueEntries()[0];
     if(first){selectScene(library.entries.get(first.key).scene.id);selectKey(first.key,true);inspect(first.key,'source');}

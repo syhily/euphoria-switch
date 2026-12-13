@@ -159,7 +159,7 @@ impl Store {
                     p.info["baseRefName"],
                     p.info["repository"],
                     p.branch,
-                    opt.target.name(),
+                    opt.target.session(),
                     paths
                 ])
             },
@@ -214,6 +214,11 @@ impl Store {
         }
         save(&self.book, &book, true)?;
         Ok(json!({"revision":self.notebook()?["revision"]}))
+    }
+    pub fn moved(&mut self, head: &str) {
+        if let Some(first) = self.scope.get_mut(0) {
+            *first = json!(head);
+        }
     }
     pub fn paths(&self) -> Vec<String> {
         self.saved["files"]
@@ -436,6 +441,65 @@ impl Store {
         public["stale"] = json!(invalid.into_keys().collect::<Vec<_>>());
         public["sessionRevision"] = json!(self.revision);
         public["notebook"] = self.notebook()?;
+        Ok(())
+    }
+    pub fn consume_committed(
+        &mut self,
+        committed: &std::collections::BTreeSet<String>,
+        head: &str,
+        pr_head: Option<&str>,
+    ) -> Result<()> {
+        if committed.is_empty() || !self.path.exists() {
+            return Ok(());
+        }
+        let mut saved = read(&self.path)?;
+        if let Some(state) = saved.get_mut("state").and_then(Value::as_object_mut) {
+            if let Some(groups) = state.get_mut("choices").and_then(Value::as_object_mut) {
+                groups.retain(|_, choices| {
+                    let Some(map) = choices.as_object_mut() else {
+                        return false;
+                    };
+                    map.retain(|k, _| !committed.contains(k));
+                    !map.is_empty()
+                });
+            }
+            for group in ["provenance", "deferred", "ruleReview", "drafts"] {
+                if let Some(map) = state.get_mut(group).and_then(Value::as_object_mut) {
+                    map.retain(|k, _| {
+                        let key = if group == "drafts" {
+                            k.strip_prefix("note:")
+                                .unwrap_or_else(|| k.rsplit_once(':').map_or(k.as_str(), |p| p.0))
+                        } else {
+                            k.as_str()
+                        };
+                        !committed.contains(key)
+                    });
+                }
+            }
+            for stack in ["past", "future"] {
+                if let Some(list) = state.get_mut(stack).and_then(Value::as_array_mut) {
+                    list.retain(|action| {
+                        action["disk"] != true
+                            && !action["changes"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .any(|p| p[1].as_str().is_some_and(|k| committed.contains(k)))
+                    });
+                }
+            }
+            state.insert("applied".into(), json!({}));
+        }
+        if let Some(sigs) = saved.get_mut("signatures").and_then(Value::as_object_mut) {
+            sigs.retain(|k, _| !committed.contains(k));
+        }
+        saved["files"] = json!({});
+        saved["head"] = json!(head);
+        saved["scope"] = json!([head, pr_head]);
+        saved["revision"] = json!(self.revision + 1);
+        save(&self.path, &saved, false)?;
+        self.saved = saved;
+        self.revision += 1;
         Ok(())
     }
     pub fn save(

@@ -42,7 +42,10 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
     if req.method() == &Method::Get {
         match path.as_str() {
             "/" | "/index.html" => {
-                return respond(req, 200, "text/html; charset=utf-8", &review.page)
+                if let Err(err) = review.refresh_if_stale() {
+                    eprintln!("自动刷新审校页失败: {err:#}");
+                }
+                return respond(req, 200, "text/html; charset=utf-8", &review.page);
             }
             "/api/status" => return json_response(req, 200, json!({"reviewId":review.id})),
             "/MiSans.ttf" | "/OPPOSans.ttf" | "/OPPOSerif.ttf" => {
@@ -72,7 +75,19 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
             .and_then(|payload| review.dispatch(&path[5..], payload));
         return match result {
             Ok(value) => json_response(req, 200, value),
-            Err(err) => json_response(req, 409, json!({"error":format!("{err:#}")})),
+            Err(err) => {
+                let text = format!("{err:#}");
+                let stale = [
+                    "请刷新页面",
+                    "请重新生成",
+                    "PR 已更新",
+                    "HEAD 已变动",
+                    "已在生成后发生变化",
+                ]
+                .iter()
+                .any(|marker| text.contains(marker));
+                json_response(req, 409, json!({"error": text, "stale": stale}))
+            }
         };
     }
     json_response(req, 404, json!({"error":"页面不存在"}));

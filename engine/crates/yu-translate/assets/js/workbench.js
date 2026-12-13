@@ -10,7 +10,11 @@ const originalCards = new Map();
 function post(route, payload) {
   return fetch(`/api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ reviewId: review.reviewId }, payload)) })
     .then(response => response.json().then(data => {
-      if (!response.ok) throw new Error(data.error || '本机服务异常');
+      if (!response.ok) {
+        const error = new Error(data.error || '本机服务异常');
+        error.stale = Boolean(data.stale);
+        throw error;
+      }
       return data;
     }));
 }
@@ -184,7 +188,7 @@ function navigate(direction) {
   locations[historyIndex] = position();
   historyIndex += direction;
   for (const name of ['full','right','category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter']) state[name] = to[name];
-  if (state.reviewMode === 'delivery' && !preview) state.reviewMode = 'compare';
+  if (state.reviewMode === 'delivery' && !preview) state.reviewMode = review.pr ? 'proposal' : 'compare';
   $('workspace-mode').value=state.full?'full':'changes';
   $('search').value = state.query;
   closeInspector();
@@ -323,6 +327,12 @@ function paragraph(scene, group) {
   const pair = element('div','pair');
   const selected = choicesFor(scene.id);
   const scoped=group.filter(e=>readingTargets.has(e.key));
+  const hasPending = group.some(e => e.changed && !selected[e.key]);
+  const hasChosen = group.some(e => Boolean(selected[e.key]));
+  if (state.reviewMode !== 'delivery') {
+    if (hasPending) row.dataset.reviewState = 'pending';
+    else if (hasChosen) row.dataset.reviewState = 'done';
+  }
   const target = () => scoped.find(e => e.key === selectedKey) || scoped.find(e => e.changed && !selected[e.key]) || scoped[0] || group[0];
   for (const base of columns()) {
     const side = element('div',reading ? 'reading' : `side ${base===columns()[0]?'old':'new'} col-${base}`);
@@ -331,9 +341,13 @@ function paragraph(scene, group) {
       const part = element('span','part');
       part.dataset.key = entry.key;
       if (!readingTargets.has(entry.key)) part.classList.add('context-only');
+      if (state.reviewMode !== 'delivery' && group.length > 1 && hasPending && hasChosen) {
+        if (entry.changed && !selected[entry.key]) part.dataset.partState = 'pending';
+        else if (selected[entry.key]) part.dataset.partState = 'done';
+      }
       if (entry.slot) text.append(element('span','slot', reading ? (prefs.address || '白夜同学') : '〔称呼〕'));
       columnText(part,scene,entry,base);
-      if (selected[entry.key] === base || base==='adopted' && selected[entry.key]) part.classList.add('chosen');
+      if (selected[entry.key] === base || (base==='adopted' || base==='result') && selected[entry.key]) part.classList.add('chosen');
       if (entry.key === selectedKey) part.classList.add('active-part');
       if (state.reviewMode==='delivery') { text.append(part); entryNodes.set(entry.key,row); continue; }
       let clickTimer;

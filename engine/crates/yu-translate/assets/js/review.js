@@ -63,7 +63,7 @@ function change(label, patches, redraw = true, origin = null) {
   if (changes.some(([group])=>group==='choices')) {
     if (changes.some(([group,,,value])=>group==='choices' && isCustomChoice(value))) state.right='adopted';
     previewRequest++;
-    if (state.reviewMode === 'delivery') state.reviewMode='compare';
+    if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
     preview=null;
   }
   const action = { label, changes, scene: state.activeScene };
@@ -109,7 +109,7 @@ function travel(forward) {
       applyFilters();
     }
     if (!action.disk) {
-      if (state.reviewMode === 'delivery') state.reviewMode='compare';
+      if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
       previewRequest++;
       applyChanges(action, forward);
     }
@@ -221,7 +221,7 @@ function updateProgress() {
   const target = prTarget();
   const hasDelta = Object.keys(state.choices).some(sid => Object.keys(state.choices[sid]).some(key => {
     const ref = library.entries.get(key);
-    return ref && willCommit(state.choices[sid][key], target) && currentText(key) !== targetHead(ref.entry, target);
+    return ref && hasTargetDelta(ref.entry, state.choices[sid][key], target);
   }));
   $("commit-review").disabled = busy || offline || bookWrites > 0 || Boolean(state.bookError) || !hasDelta || !message.value.trim();
   updateProposalTarget();
@@ -733,7 +733,7 @@ $('deferred-list').onclick=()=>{
     if (!Object.keys(state.deferred).length) {notify('按 D 暂缓当前条目');return;}
     remember();state.full=true;$('workspace-mode').value='full';state.query=$('search').value='';
     state.category=state.stage='all'; state.diffOnly=false;state.activeBlock=null;state.constraintFilter='deferred';
-    if(state.reviewMode==='delivery') state.reviewMode='compare';
+    if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
     applyFilters();
   };
 $("next-pending").onclick = () => pending();
@@ -741,21 +741,54 @@ $("undo").onclick = () => travel(false);
 $("redo").onclick = () => travel(true);
 document.addEventListener("keydown", keys);
 
+function refreshReview(reason = "") {
+  if (busy || offline) return;
+  clearTimeout(syncTimer);
+  busy = true;
+  document.querySelector("main").inert = true;
+  notify(reason ? `${reason}，正在自动刷新审校页…` : "正在拉取最新状态并刷新审校页…");
+  const copy = Object.assign({}, state);
+  for (const k of bookGroups.concat(["revision", "reviewId", "syncRevision", "bookError"])) delete copy[k];
+  post("refresh", { state: copy, preferences: prefs, revision: state.syncRevision }).then(() => {
+    try { localStorage.removeItem(storageKey); } catch (error) {}
+    busy = false;
+    location.reload();
+  }).catch(error => {
+    busy = false;
+    document.querySelector("main").inert = false;
+    notify(`刷新失败：${error.message}`, true);
+    updateProgress();
+  });
+}
+
 function send(commit, choices, done) {
   if (busy || offline || (commit && (bookWrites || state.bookError))) return;
   const target=prTarget();
-  if (commit && target==='source' && !confirm(`确认把保留主稿和手改稿作为 Discard 提交推送到 ${review.pr.repository}:${review.pr.headRefName}？`)) return;
+  if (commit && review.pr) {
+    const counts = proposalDeltaCounts();
+    if (target === 'source' && !confirm(`确认把保留主稿和手改稿（${counts.source} 条）推送到 ${review.pr.repository}:${review.pr.headRefName}？`)) return;
+    if (target === 'sync' && counts.source > 0) {
+      const lines = [`确认同步？`];
+      if (counts.local > 0) lines.push(`- 本地 ${review.pr.baseRefName} 将提交 ${counts.local} 条（采纳与手改）`);
+      else lines.push(`- 本地 ${review.pr.baseRefName} 无需新建提交`);
+      lines.push(`- PR 分支 ${review.pr.repository}:${review.pr.headRefName} 将推送 ${counts.source} 条（手改与去掉未采纳改动）`);
+      if (!confirm(lines.join('\n'))) return;
+    }
+  }
   saveProject(true);
   busy = true;
   document.querySelector("main").inert = true;
-  notify(commit ? "正在提交并更新页面…" : "正在回写…");
+  notify(commit ? (target === 'sync' && review.pr ? "正在同步主分支与 PR 并刷新页面…" : "正在提交并更新页面…") : "正在回写…");
   const payload = { reviewId: review.reviewId, choices, previous: state.applied, message: message.value, dispositions: state.issueStates, target };
+  let reloading = false;
   syncChain.then(requireSync).then(() => post(commit ? "commit" : "apply", Object.assign(payload, { revision: state.syncRevision }))).then(result => {
     if (result.revision) state.syncRevision = result.revision;
     if (commit) {
       try { localStorage.removeItem(storageKey); } catch (error) { notify(error.message, true); }
-      if (result.regenerated) { busy=false; location.reload(); return; }
-      notify(`已提交 ${result.commit.slice(0, 12)}，请重新生成页面。${result.regenerationError || ""}`, true);
+      if (result.regenerated) { reloading = true; busy = false; location.reload(); return; }
+      reloading = true;
+      busy = false;
+      refreshReview(`已提交 ${result.commit.slice(0, 12)}`);
       return;
     }
     const before = state.applied;
@@ -767,7 +800,16 @@ function send(commit, choices, done) {
       notify(`已回写 ${result.applied} 条，可撤销`);
     }
     saveState();
-  }).catch(error => notify(error.message, true)).then(() => {
+  }).catch(error => {
+    if (error.stale) {
+      reloading = true;
+      busy = false;
+      refreshReview(error.message);
+      return;
+    }
+    notify(error.message, true);
+  }).then(() => {
+    if (reloading) return;
     busy = false;
     if (!commit) saveProject(true);
     document.querySelector("main").inert = false;
@@ -778,6 +820,8 @@ message.value = state.message;
 message.oninput = () => { state.message = message.value; saveState(); updateProgress(); };
 $("apply-button").onclick = () => send(false, Object.assign({}, state.choices));
 $("commit-review").onclick = () => send(true, state.choices);
+$("refresh-review").disabled = offline;
+$("refresh-review").onclick = () => refreshReview();
 review.constraints.modes.push({id:'blind',description:'按段随机交换两稿，点击片段或按 O / P 选择 A / B，选后揭示来源。'});
 review.constraints.modes.push({id:'focus',description:'连续阅读采用稿，点击一句对照各稿。'});
 bindProposal();
@@ -785,8 +829,21 @@ if (offline) $("commit-context").textContent = "通过本机服务打开即可�
 if (review.lastCommit) {
   const link = $("commit-result");
   link.hidden = false;
-  link.textContent = `已提交 ${review.lastCommit.hash.slice(0, 12)}`;
-  if (review.lastCommit.url) link.href = review.lastCommit.url;
+  const last = review.lastCommit;
+  if (last.target === "sync" && review.pr) {
+    const base = review.pr.baseRefName;
+    if (last.local && last.source) link.textContent = `已同步 · ${base} ${last.local.slice(0, 7)} / PR ${last.source.slice(0, 7)}`;
+    else if (last.local) link.textContent = `已同步 · ${base} ${last.local.slice(0, 7)}（PR 已一致）`;
+    else if (last.source) link.textContent = `已同步 · PR ${last.source.slice(0, 7)}（${base} 已一致）`;
+    else link.textContent = `已同步 ${last.hash.slice(0, 12)}`;
+  } else {
+    link.textContent = `已提交 ${last.hash.slice(0, 12)}`;
+  }
+  if (last.url) {
+    link.href = last.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+  }
 }
 bindDelivery();
 bindWorkspace();
