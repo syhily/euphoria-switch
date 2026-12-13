@@ -61,7 +61,7 @@ impl Index {
         scene: &Scene,
         k: &str,
         text: &str,
-        address: Option<&Value>,
+        address: Option<&Vec<Value>>,
         speakers: &[&str],
     ) -> (BTreeSet<String>, u8) {
         let jp = scene.jp.get(k).map_or("", String::as_str);
@@ -93,7 +93,7 @@ impl Index {
                 }
             }
         }
-        if let Some(doc) = address.and_then(|a| a["doc"].as_str()) {
+        for doc in address.into_iter().flatten().filter_map(|a| a["doc"].as_str()) {
             rules.insert(self.citation(doc));
         }
         for name in speakers {

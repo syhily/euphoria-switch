@@ -68,13 +68,32 @@ function stageOf(key) {
   return review.stages[key.split(':')[1]] || '';
 }
 
+function sourceBody(jp) {
+  return jp.replace(/^[^「『（]{1,22}[「『（]/u,'').replace(/≪([^／≫]+)／[^≫]*≫/gu,'$1').replace(/[」』）]$/u,'').trim();
+}
+function recipient(key) {
+  const entry=library.entries.get(key)?.entry;
+  return (entry?.addresses||[]).map(a=>review.constraints.documents[a.doc]?.recipient).filter(Boolean).join('、');
+}
+function sameRecipient(a,b){return !!recipient(a) && recipient(a)===recipient(b);}
+function contextWeight(a,b) {
+  const sameSpeaker=speakerOf(a)&&speakerOf(a)===speakerOf(b);
+  const nearby=corpusIndex.get(a),other=corpusIndex.get(b);
+  const adjacent=['prev','next'].every(k=>nearby?.[k] && corpusIndex.get(nearby[k])?.jp===corpusIndex.get(other?.[k])?.jp);
+  return (sameSpeaker?5:0)+(sameRecipient(a,b)?4:0)+(stageOf(a)===stageOf(b)?2:0)+(routeOf(a)===routeOf(b)?1:0)+(adjacent?8:0);
+}
 function contextFor(key) {
-  const box = element('details', 'context');
-  const item = corpusIndex.get(key);
-  box.append(element('summary', '', '当前上下文'));
-  if (item) for (const id of [item.prev, key, item.next]) {
-    if (id) box.append(element('p', id === key ? 'focus-line' : '', currentText(id)));
-  }
+  const box=element('details','context');
+  const ref=library.entries.get(key),item=corpusIndex.get(key);
+  box.append(element('summary','','完整上下文'));
+  if (ref) {
+    const first=library.entries.get(ref.paragraph[0].key).index;
+    for (const i of [first-1,first,first+ref.paragraph.length]) {
+      const e=ref.scene.entries[i];if (!e) continue;
+      const group=library.entries.get(e.key).paragraph;
+      box.append(element('p',i===first?'focus-line':'',group.map(x=>(x.slot?prefs.address:'')+(currentText(x.key)??'')).join('')));
+    }
+  } else if (item) for (const id of [item.prev,key,item.next]) if (id) box.append(element('p',id===key?'focus-line':'',currentText(id)));
   return box;
 }
 

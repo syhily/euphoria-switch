@@ -19,6 +19,15 @@ function voicePanel(scene, entry = null) {
     if (notes.length) summary.append(` · ${notes.length} 条判例`);
     voice.append(summary);
     const turns = notes.filter(doc => doc.category === '转折');
+    if (entry) {
+      const anchors=turns.flatMap(d=>d.keys).map(k=>library.entries.get(k)).filter(ref=>ref?.scene===scene).sort((a,b)=>a.index-b.index);
+      const at=library.entries.get(entry.key).index;
+      const prior=anchors.filter(r=>r.index<at).at(-1),next=anchors.find(r=>r.index>at);
+      const line=element('p','',[scene.route,scene.stage,recipient(entry.key)&&'称呼对象：'+recipient(entry.key)].filter(Boolean).join(' · '));
+      if(prior)line.append(' 上一转折 ',sourceLink(prior.entry.key));
+      if(next)line.append(' 下一转折 ',sourceLink(next.entry.key));
+      voice.append(line);
+    }
     const visible = matches.length ? matches : turns.length ? turns : entry ? [] : notes.slice(0,1);
     for (const doc of visible) voice.append(voiceNote(scene,doc));
     voice.append(element('p','guide-habit',guide.summary));

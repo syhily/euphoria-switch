@@ -92,7 +92,7 @@ fn view(
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
             "proposal":offer.map(|o|&o.detail),"before": old, "after": new, "head": heads.get(k), "changed": changed,
             "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str), "human":human.get(k),
-            "address":addresses.get(k),"binding":docs.contract.bindings.expected(k,scene.jp.get(k).map_or("",String::as_str)),
+            "addresses":addresses.get(k),"binding":docs.contract.bindings.expected(k,scene.jp.get(k).map_or("",String::as_str)),
             "characters":characters,"constraints": cards, "constraintStatus": status
         }));
     }

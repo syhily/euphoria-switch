@@ -5,7 +5,7 @@ function withRechecks(patches) {
     const ref = library.entries.get(key);
     if (!ref) continue;
     for (const other of ref.scene.entries) {
-      if (other.address?.prev===key && state.riskChecks[other.key]!==undefined) invalidated.set(`risk:${other.key}`,patch('riskChecks',other.key,null));
+      if (other.addresses?.some(a=>a.prev===key) && state.riskChecks[other.key]!==undefined) invalidated.set(`risk:${other.key}`,patch('riskChecks',other.key,null));
     }
     if (state.riskChecks[key] !== undefined) invalidated.set(`risk:${key}`, patch('riskChecks',key,null));
     for (const part of ref.paragraph) {

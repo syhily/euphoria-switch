@@ -2,13 +2,19 @@ class TranslationLibrary {
   constructor(corpus, scenes) {
     this.entries = new Map();
     this.byText = new Map();
+    this.byBody = new Map();
     this.postings = new Map();
     this.similar = new Map();
     for (const scene of scenes) {
       for (const entry of scene.entries) this.entries.set(entry.key, { scene, entry });
     }
     for (const [key, text, current, history] of corpus) {
-      if (!this.byText.has(text)) this.byText.set(text, []);
+      if (!this.byText.has(text)) {
+        this.byText.set(text, []);
+        const body=sourceBody(text);
+        if (!this.byBody.has(body)) this.byBody.set(body,new Set());
+        if (body.length>=4) this.byBody.get(body).add(text);
+      }
       this.byText.get(text).push({ key, current, history });
     }
     this.repeated = [...this.byText].filter(([, rows]) => rows.length > 1);
@@ -56,7 +62,10 @@ class TranslationLibrary {
     const add = (jp, score, source, cn, origin, rank) => {
       if (cn) matches.push({ jp, score, source, cn, origin, rank });
     };
-    for (const [jp, score] of [[text, 100], ...this.neighbors(text)]) {
+    const candidates=new Map(this.neighbors(text));
+    for (const other of this.byBody.get(sourceBody(text))||[]) candidates.set(other,98);
+    candidates.set(text,100);
+    for (const [jp, score] of candidates) {
       for (const row of this.byText.get(jp) || []) {
         if (row.key===key || !memoryAllowed(row.key)) continue;
         const prior = state.approved[row.key];
@@ -66,17 +75,21 @@ class TranslationLibrary {
         if (ref && row.key !== key && ref.entry.japanese === jp && choicesFor(ref.scene.id)[row.key]) {
           add(jp, score, row.key, finalText(ref.scene, ref.entry), "本轮已选", 2);
         }
+        if (ref?.entry.proposal && !ref.entry.proposal.blocked) add(jp,score,row.key,ref.entry.after,'PR 建议',5);
+        if (row.current) add(jp,score,row.key,row.current,'主稿',3);
         for (const [label, cn] of row.history) {
           if (prefs.memoryOrigin==='排除旧人工稿' && label==='旧人工稿') continue;
-          add(jp, score, row.key, cn, label, label === "定稿正例" ? 1 : label === "旧人工稿" ? 4 : 3);
+          add(jp, score, row.key, cn, label, label === "定稿正例" ? 1 : label === "旧人工稿" ? 5 : 6);
         }
       }
     }
     for (const match of matches) {
       const sameSpeaker = speakerOf(key) && speakerOf(key) === speakerOf(match.source);
       const sameStage = stageOf(key) && stageOf(key) === stageOf(match.source);
-      match.weight = (sameSpeaker ? 4 : 0) + (sameStage ? 1 : 0) + (match.rank === 0 ? 2 : 0);
-      match.context = [routeOf(match.source),speakerOf(match.source), stageOf(match.source), sameSpeaker && '同角色', sameStage && '同阶段'].filter(Boolean).join(' · ');
+      const near=contextWeight(key,match.source);
+      match.kind=match.jp===text?'同句':sourceBody(match.jp)===sourceBody(text)?'去名签或注音匹配':`字面相似 ${match.score}%`;
+      match.weight=near+(6-match.rank)*12+(match.score===98?2:0);
+      match.context = [routeOf(match.source),speakerOf(match.source), stageOf(match.source), sameSpeaker && '同角色', sameStage && '同阶段',sameRecipient(key,match.source)&&'同一称呼对象',sourceBody(text).length<5 && '短句，先看语境'].filter(Boolean).join(' · ');
     }
     matches.sort((a, b) => Number(b.jp === text) - Number(a.jp === text) || b.weight - a.weight || b.score - a.score || a.rank - b.rank || Number(a.source === key) - Number(b.source === key));
     const unique = new Map();

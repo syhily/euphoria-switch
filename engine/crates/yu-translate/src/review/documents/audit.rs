@@ -135,7 +135,7 @@ impl Index {
                     .is_none(),
                 "{id} 重复称呼"
             );
-            self.docs.insert(id.clone(),json!({"id":id,"line":n,"path":source_path("voices.md"),"title":format!("{}称呼{}",c[0],c[2]),"excerpt":c.join(" · "),"forms":forms}));
+            self.docs.insert(id.clone(),json!({"id":id,"line":n,"path":source_path("voices.md"),"title":format!("{}称呼{}",c[0],c[2]),"excerpt":c.join(" · "),"recipient":c[2],"forms":forms}));
         }
         ensure!(
             !required || (!self.signals.triggers.is_empty() && !self.signals.addresses.is_empty()),
@@ -150,9 +150,9 @@ impl Index {
             .filter(move |(_, terms)| terms.iter().any(|w| jp.contains(w)))
             .map(|(doc, _)| doc)
     }
-    pub(crate) fn addresses(&self, rows: &[Value], jp: &BTreeMap<String, String>) -> BTreeMap<String, Value> {
+    pub(crate) fn addresses(&self, rows: &[Value], jp: &BTreeMap<String, String>) -> BTreeMap<String, Vec<Value>> {
         let mut recent = BTreeMap::<&str, (usize, &str)>::new();
-        let mut result = BTreeMap::new();
+        let mut result = BTreeMap::<String, Vec<Value>>::new();
         let mut last = None;
         let mut speaker = None;
         for (i, row) in rows.iter().enumerate() {
@@ -199,7 +199,10 @@ impl Index {
                     .insert(doc, (i, k))
                     .filter(|(p, _)| i - p <= 12)
                     .map(|(_, key)| key);
-                result.insert(k.into(), json!({"doc":doc,"prev":prev,"source":word}));
+                result
+                    .entry(k.into())
+                    .or_default()
+                    .push(json!({"doc":doc,"prev":prev,"source":word}));
             }
         }
         result
@@ -211,6 +214,7 @@ impl Index {
             .collect();
         self.addresses(rows, jp)
             .into_iter()
+            .flat_map(|(k, list)| list.into_iter().map(move |a| (k.clone(), a)))
             .filter_map(|(k, a)| {
                 let prev = a["prev"].as_str()?;
                 let doc = &self.docs[a["doc"].as_str()?];
@@ -236,7 +240,15 @@ impl Index {
                     )
                 })
             })
-            .collect()
+            .fold(BTreeMap::<String, String>::new(), |mut out, (k, w)| {
+                out.entry(k)
+                    .and_modify(|v| {
+                        v.push_str("；");
+                        v.push_str(&w);
+                    })
+                    .or_insert(w);
+                out
+            })
     }
     pub(crate) fn check_landings(&self, rows: &[Value]) -> Result<()> {
         let lines: BTreeMap<_, _> = rows.iter().map(|r| (key(r), r["line"].as_u64())).collect();

@@ -85,7 +85,7 @@ function makeMemory(scene, entry) {
     for (const match of matches) {
       const row = element("article", "memory-row");
       const exact = match.jp === entry.japanese;
-      row.append(element("small", "", `${exact ? "同句" : `字面相似 ${match.score}%`} · ${match.origin}`), sourceLink(match.source));
+      row.append(element("small", "", `${match.kind} · ${match.origin}`), sourceLink(match.source));
       if (!exact) {
         const a=element('p','jp'),b=element('p','jp');
         diffText(a,entry.japanese,match.jp,'old');diffText(b,entry.japanese,match.jp,'new');row.append(a,b);

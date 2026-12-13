@@ -59,7 +59,7 @@ function relatedGroup(list, current, group) {
     const variant = link ? (cn === currentText(current) ? "与本句相同" : "与本句不同") : found.filter((t,i) => !found.slice(0,i).some(v => v.includes(t))).join('、') || '其他译法';
     return {key, ref, jp, cn, cards, variant, selected:false, text:cn};
   }).filter(r => r.jp && r.cn != null);
-  if (!link) rows.sort((a,b) => Number(b.key===current)-Number(a.key===current) || a.variant.localeCompare(b.variant,'zh-CN') || a.key.localeCompare(b.key,'en',{numeric:true}));
+  if (!link) rows.sort((a,b) => Number(b.key===current)-Number(a.key===current) || contextWeight(current,b.key)-contextWeight(current,a.key) || a.variant.localeCompare(b.variant,'zh-CN') || a.key.localeCompare(b.key,'en',{numeric:true}));
   const filter = element('select');
   const label = element('label','','当前译法 ');
   label.append(filter);
@@ -94,7 +94,7 @@ function relatedGroup(list, current, group) {
         const pick=element('label');
         pick.append(check,` ${r.key} · ${r.variant}${r.key===current?' · 本句':''}`);
         const source=element('p','jp',r.jp); source.lang='ja';
-        card.append(pick,source);
+        card.append(pick,source,element('small','',[speakerOf(r.key),recipient(r.key),routeOf(r.key),stageOf(r.key),state.approved[r.key]?.cn===r.cn && '已审定'].filter(Boolean).join(' · ')),contextFor(r.key));
         if (link) card.append(element("small","",[r.ref?.scene.route || review.routes[r.key.split(":")[1]],r.ref?.scene.stage || review.stages[r.key.split(":")[1]]].filter(Boolean).join(" · ")));
         for (const c of r.cards) card.append(element('small','',`${c.title} · ${c.doc}`));
         if (blocked) {

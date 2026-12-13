@@ -43,10 +43,11 @@ function revisionDetails(body,entry,paragraph) {
   if (review.exampleWarnings[key]) body.append(element('p','warning',review.exampleWarnings[key]));
   const landing=review.landings?.[key];
   if (landing) body.append(element('span','','跨条落点 '),sourceLink(landing),element('p','',currentText(landing)));
-  if (entry.address?.prev) {
-    const doc=review.constraints.documents[entry.address.doc];
+  for (const address of entry.addresses||[]) {
+    if (!address.prev) continue;
+    const doc=review.constraints.documents[address.doc];
     const details=element('details','related');
-    details.append(element('summary','',`称呼对读 · ${doc.title}`),sourceLink(entry.address.prev),element('p','',currentText(entry.address.prev)),makeCitation(doc));
+    details.append(element('summary','',`称呼对读 · ${doc.title}`),sourceLink(address.prev),element('p','',currentText(address.prev)),makeCitation(doc));
     body.append(details);
   }
   if (paragraph.some(e=>e.slot)) {

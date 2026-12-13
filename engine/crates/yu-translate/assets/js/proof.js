@@ -102,14 +102,15 @@ const riskCache=new WeakMap();
 function risks(entry,text) {
   if (text==null || !entry.japanese) return [];
   const cached=riskCache.get(entry);
-  const prev=entry.address?.prev && currentText(entry.address.prev);
+  const prev=entry.addresses && JSON.stringify(entry.addresses.map(a=>a.prev&&currentText(a.prev)));
   if (cached && cached.text===text && cached.cards===entry.constraints && cached.prev===prev) return cached.items;
   const jp=entry.japanese, items=[];
-  if (prev) {
-    const doc=review.constraints.documents[entry.address.doc];
+  for (const address of entry.addresses||[]) {
+    if(!address.prev || !currentText(address.prev))continue;
+    const doc=review.constraints.documents[address.doc];
     const form=s=>doc.forms.filter(t=>s.slice(s.indexOf('：')+1).includes(t)).sort((a,b)=>b.length-a.length)[0];
-    const a=form(prev), b=form(text);
-    if (a && b && a!==b) items.push(`${doc.title}：${entry.address.prev} ${a} → ${b}`);
+    const a=form(currentText(address.prev)), b=form(text);
+    if (a && b && a!==b) items.push(`${doc.title}：${address.prev} ${a} → ${b}`);
   }
   if (review.exampleWarnings[entry.key]) items.push(review.exampleWarnings[entry.key]);
   for (const card of entry.constraints) {

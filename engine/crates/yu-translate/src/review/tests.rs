@@ -786,6 +786,12 @@ fn address_drift_preserves_speaker_and_turns() -> Result<()> {
         ("word:s1:pc2".into(), "恵輔「白夜さん」".into()),
         ("word:s1:pc3".into(), "叶「白夜さん」".into()),
     ]);
+    let mut multiple = jp.clone();
+    multiple.insert("word:s1:pc1".into(), "恵輔「白夜さん、真中さん」".into());
+    assert_eq!(
+        docs.addresses(&parse_rows(&rows, "test")?, &multiple)["word:s1:pc1"].len(),
+        2
+    );
     let warnings = docs.address_warnings(&parse_rows(&rows, "test")?, &jp);
     assert_eq!(warnings.len(), 1);
     assert!(warnings["word:s1:pc2"].contains("word:s1:pc1"));
