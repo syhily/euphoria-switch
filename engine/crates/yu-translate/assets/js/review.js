@@ -510,11 +510,12 @@ function refreshEntries() {
   refreshDesk();
   if (panel.hidden || !scene) { updateProgress(); return; }
   const active = document.activeElement.closest('.entry');
+  const priorTop = entryNodes.get(selectedKey)?.getBoundingClientRect().top;
   drawHeadings();
   const visible = visibleEntries(scene);
   entryNodes.clear();
   const fragment = document.createDocumentFragment();
-  const groups = groupEntries(visible);
+  const groups = readingGroups(scene,visible);
   if (state.reviewMode === 'game' && groups.length) {
     const at = Math.max(0, groups.findIndex(group => group.some(e => e.key === selectedKey)));
     fragment.append(gameReader(scene, groups, at));
@@ -527,6 +528,7 @@ function refreshEntries() {
     selected.classList.add('current');
     if (active) selected.focus({ preventScroll: true });
     if (inspectTab) inspect(selectedKey, inspectTab);
+    if (priorTop>0 && priorTop<innerHeight) window.scrollBy(0,selected.getBoundingClientRect().top-priorTop);
   } else closeInspector();
   $('empty-filter').hidden = visible.length > 0;
   const count = visible.filter(entry => entry.changed).length;
@@ -534,8 +536,7 @@ function refreshEntries() {
   $('scope').textContent = `${count} 条变更 · 可批选 ${eligible}`;
   $('scene-old').disabled=$('scene-new').disabled=!eligible || state.reviewMode==='delivery';
   $('scene-clear').disabled=!$('override').checked || !count || state.reviewMode==='delivery';
-  $('scene-old').textContent=$('override').checked ? '覆盖为现有稿':'剩余选现有稿';
-  $('scene-new').textContent=$('override').checked ? '覆盖为变更稿':'剩余选变更稿';
+  for (const base of ['old','new']) $('scene-'+base).textContent=($('override').checked?'覆盖为':'剩余选')+baseLabel(base);
   updateProgress();
 }
 

@@ -137,7 +137,7 @@ function inspect(key, tab = 'source', arg = '') {
     actions.append(button(state.locks[key]?'解除锁定':'锁定片段',()=>change('切换锁定',[patch('locks',key,state.locks[key]?null:true)])));
     if (state.finished[scene.id]) actions.append(button('重开本场',()=>{change('重开本场',[patch('finished',scene.id,null)]);}));
     if (paragraph.length>1) {
-      for (const base of ['old','new']) actions.append(button(`整段剩余采用${baseLabel(base)}`,()=>batch(scene,paragraph,base)));
+      for (const base of ['old','new']) actions.append(button(`本段命中项采用${baseLabel(base)}`,()=>batch(scene,paragraph.filter(e=>readingTargets.has(e.key)),base)));
       body.append(element('p','merged',paragraph.map(e=>currentText(e.key)).join('')));
     }
     body.append(actions,passControl(paragraph,'compare','本段已校'),passControl(paragraph,'cold','本段冷读'),passControl(paragraph,'read','本段朗读'));

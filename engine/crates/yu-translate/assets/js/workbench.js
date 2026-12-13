@@ -306,13 +306,15 @@ function paragraph(scene, group) {
   const reading = columns().length===1;
   const pair = element('div','pair');
   const selected = choicesFor(scene.id);
-  const target = () => group.find(e => e.key === selectedKey && e.changed) || group.find(e => e.changed && !selected[e.key]) || group.find(e => e.changed) || group[0];
+  const scoped=group.filter(e=>readingTargets.has(e.key));
+  const target = () => scoped.find(e => e.key === selectedKey) || scoped.find(e => e.changed && !selected[e.key]) || scoped[0] || group[0];
   for (const base of columns()) {
     const side = element('div',reading ? 'reading' : `side ${base===columns()[0]?'old':'new'} col-${base}`);
     const text = element('p','translation');
     for (const entry of group) {
       const part = element('span','part');
       part.dataset.key = entry.key;
+      if (!readingTargets.has(entry.key)) part.classList.add('context-only');
       if (entry.slot) text.append(element('span','slot', reading ? (prefs.address || '白夜同学') : '〔称呼〕'));
       columnText(part,scene,entry,base);
       if (selected[entry.key] === base || base==='adopted' && selected[entry.key]) part.classList.add('chosen');
@@ -339,7 +341,7 @@ function paragraph(scene, group) {
     }
     if (!reading) side.append(element('span', 'version-label', columnNames[base]));
     side.append(text);
-    if ((state.reviewMode==='compare'||state.reviewMode==='proposal' && ['old','new'].includes(base)) && group.some(e=>e.initialChange)) {
+    if ((state.reviewMode==='compare'||state.reviewMode==='proposal' && ['old','new'].includes(base)) && scoped.some(e=>e.initialChange)) {
       const choice=base==='old'?'old':'new';
       const pick=button('',()=>{
         const entry=target();
@@ -354,7 +356,7 @@ function paragraph(scene, group) {
     }
     pair.append(side);
   }
-  if (state.reviewMode==='delivery') { row.append(pair); return row; }
+  if (state.reviewMode==='delivery' || !scoped.length) { row.append(pair); return row; }
   const more = button('',() => inspect(target().key, 'source'),'more-icon');
   more.className = 'line-toggle';
   more.setAttribute('aria-label',`审校 ${row.dataset.key}`);

@@ -28,7 +28,8 @@ function bindProposal() {
   $('view').prepend(new Option('PR 四稿对照','proposal'));
   review.constraints.modes.push({id:'proposal',description:'日文、真人、本地、PR · O 保留主稿，P 采用 PR。双方修改的句子须逐条判断。'});
   if (!review.resume.reviewMode) state.reviewMode='proposal';
-  if (review.resume.diffOnly===undefined) state.diffOnly=!review.startFull;
+  if (review.resume.continuousReading !== true) state.diffOnly=false;
+  state.continuousReading=true;
   const link=$('pr-link');
   link.hidden=false;link.href=pr.url;
   link.textContent=`PR #${pr.number} · ${pr.title}`;
