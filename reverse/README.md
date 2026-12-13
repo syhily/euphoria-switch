@@ -12,13 +12,17 @@ Game assets remain in the project-level `game/`; there is deliberately no `rever
 
 ## Reproduction
 
-The scripts are preserved with their original `/tmp/yure` working-directory contract. Place the SDK `yu-ris.exe`, unpacked scripts and generated tables there, then install `scripts/requirements.txt` in a virtual environment. The two focused command/state suites are:
+Scripts are maintained in this project. `scripts/common.py` locates all tables and evidence relative to `reverse/`; external SDK binaries and unpacked scripts default to `/tmp/yure` and can be relocated with `YURIS_RE_WORK` and `YURIS_SDK_EXE`. Install `scripts/requirements.txt` in a virtual environment, then run the six suites from `reverse/`:
 
 ```sh
 python scripts/run_cgact_vectors.py
 python scripts/run_text_vectors.py
+python scripts/run_bno_vectors.py
+python scripts/run_let_vectors.py
+python scripts/run_flow_vectors.py
+python scripts/run_load_vectors.py
 ```
 
-Their checked outputs are `evidence/cgact_command_vectors.json` and `evidence/text_state_vectors.json`. Failed superseded harnesses and unfinished probes are excluded. `SHA256SUMS` covers the organized core files.
+Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files.
 
-The completed CGACT, BNO, font-metric/cache and text-state vectors have been reconciled into `../docs/RE-EUPHORIA.md`. LET, remaining control-flow entries and LOAD restoration are the next validation work items.
+The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow and LOAD vectors have been reconciled into `../docs/RE-EUPHORIA.md`. The six focused suites produce 54 checked scenarios; host stubs and controlled-input boundaries are stated in the document and JSON evidence.

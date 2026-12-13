@@ -1,0 +1,71 @@
+{
+  "variable_load": {
+    "return": 0,
+    "restored_int": 1193046,
+    "unchanged_runtime_state": {
+      "pc": 256,
+      "if_depth": 3,
+      "loop_depth": 4,
+      "gosub_depth": 2,
+      "wait_frames": 9,
+      "wait_deadline": 1234,
+      "text_68": 7,
+      "keylast": 65,
+      "mouselast": 1,
+      "menu_code": 99
+    },
+    "string_and_file": "controlled; real header/type/dimension/copy path"
+  },
+  "image_load": {
+    "return": 0,
+    "size": [
+      2,
+      2
+    ],
+    "pixels": [
+      [
+        10,
+        20,
+        30,
+        40
+      ],
+      [
+        10,
+        20,
+        30,
+        40
+      ],
+      [
+        10,
+        20,
+        30,
+        40
+      ],
+      [
+        10,
+        20,
+        30,
+        40
+      ]
+    ],
+    "live_e": 1,
+    "live_a": 256,
+    "pending_e_flag": 0,
+    "pending_a_flag": 0,
+    "unchanged_runtime_state": {
+      "pc": 256,
+      "if_depth": 3,
+      "loop_depth": 4,
+      "gosub_depth": 2,
+      "wait_frames": 9,
+      "wait_deadline": 1234,
+      "text_68": 7,
+      "keylast": 65,
+      "mouselast": 1,
+      "menu_code": 99
+    },
+    "other_layer_unchanged": true,
+    "saved_header_e_a_ignored": true,
+    "constructors": "controlled; real release/rebuild/dimension/pixel path"
+  }
+}

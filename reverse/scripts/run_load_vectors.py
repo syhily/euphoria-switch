@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+import json,struct
+from common import EVIDENCE_ROOT
+from uc_load import Load
+from uc_cgact import CGAct
+out={}
+
+def sentinel(l):
+ l.e.p32(l.CTX+0x8010,0x100);l.u.mem_write(l.CTX+0xa,b'\x03');l.u.mem_write(l.CTX+0x550,b'\x04');l.u.mem_write(l.CTX+0x24d,b'\x02');l.e.p32(l.CTX+0x8008,9);l.e.p32(l.CTX+0x800c,1234);l.e.p32(l.TXT+0x68,7);l.e.p32(0x7e0684,65);l.e.p32(0x7e0688,1);l.e.p32(0x7e0168,99)
+def check_sentinel(l):
+ assert l.r32(l.CTX+0x8010)==0x100 and l.u.mem_read(l.CTX+0xa,1)[0]==3 and l.u.mem_read(l.CTX+0x550,1)[0]==4 and l.u.mem_read(l.CTX+0x24d,1)[0]==2
+ assert l.r32(l.CTX+0x8008)==9 and l.r32(l.CTX+0x800c)==1234 and l.r32(l.TXT+0x68)==7 and l.r32(0x7e0684)==65 and l.r32(0x7e0688)==1 and l.r32(0x7e0168)==99
+ return {'pc':0x100,'if_depth':3,'loop_depth':4,'gosub_depth':2,'wait_frames':9,'wait_deadline':1234,'text_68':7,'keylast':65,'mouselast':1,'menu_code':99}
+
+payload=struct.pack('<IIIq',1,0,8,0x123456);l=Load(payload);sentinel(l);d=l.DATA+0x2d000;l.u.mem_write(d,b'\0'*0x38);l.u.mem_write(d,b'\x01');l.e.p32(l.vars+1001*4,d);l.e.p32(d+0x30,l.DATA+0x2d100)
+args=[(0,b'x.sd\0',3,None),(1,l.i64(0),1,None),(2,l.ref(1001),1,None)];r=l.load(args);assert r==0 and l.q64(l.DATA+0x2d100)==0x123456;state=check_sentinel(l)
+out['variable_load']={'return':0,'restored_int':0x123456,'unchanged_runtime_state':state,'string_and_file':'controlled; real header/type/dimension/copy path'}
+
+pixels=bytes((10,20,30,40))*4;header=bytearray(0x600);struct.pack_into('<II',header,0x70,2,2);struct.pack_into('<H',header,0x78,0);header[0x81]=0;header[0x82]=1;header[0x83]=1;header[0x84]=1;header[0x86]=1;payload=struct.pack('<II',0x600,len(pixels))+header+pixels
+l=Load(payload,True);sentinel(l);l.setup_layer('A',1,1,[(1,2,3,4)]);l.setup_layer('B',1,1,[(5,6,7,8)]);old_b=CGAct.state(l,'B');layer=l.LAYERS['A'];l.e.p32(layer+0x14,0x5bbc00);l.e.p32(layer+0x18,1);l.e.p32(layer+0x1c,0x123);root=l.DATA+0x2e100;l.e.p32(root,layer);l.e.p32(0x7e04a4,root)
+args=[(0,b'x.sd\0',3,None),(1,l.i64(0),1,None),(3,b'A\0',3,None)];r=l.load(args);assert r==0;state=check_sentinel(l);assert CGAct.state(l,'B')==old_b
+img=l.new_img;buf=l.r32(img+0x90);assert l.r32(img+0x70)==2 and l.r32(img+0x74)==2 and l.u.mem_read(buf,16)==pixels
+assert l.u.mem_read(img+0x81,1)[0]==1 and struct.unpack('<H',l.u.mem_read(img+0x78,2))[0]==256 and l.u.mem_read(img+0x82,2)==b'\0\0' and l.u.mem_read(img+0x86,1)[0]==0
+out['image_load']={'return':0,'size':[2,2],'pixels':[list(pixels[i:i+4]) for i in range(0,16,4)],'live_e':1,'live_a':256,'pending_e_flag':0,'pending_a_flag':0,'unchanged_runtime_state':state,'other_layer_unchanged':True,'saved_header_e_a_ignored':True,'constructors':'controlled; real release/rebuild/dimension/pixel path'}
+with (EVIDENCE_ROOT/'load_command_vectors.json').open('w') as f:json.dump(out,f,indent=2)
+print(json.dumps(out,indent=2));print(f'LOAD command vectors: {len(out)}/{len(out)} passed')

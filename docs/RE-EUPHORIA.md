@@ -1026,7 +1026,7 @@ full-size; shrinking (112×84) is done by the script before SAVE. Container: `YS
 0x138, 0x400 slots. In Euphoria the capture is `es_saveload.yst` (yst00017) L430–L449:
 `CG[ID=SLTEMP2 Z A SX SY FILE='']` → `CGACT[COPY2=1 ID=SLTEMP ID2=SLTEMP2]` → … → `SAVE[DNO=.. ID=SLTEMP2]`.
 
-### 9.1 LOAD restores one variable or one layer image, not an engine snapshot [S, C]
+### 9.1 LOAD restores one variable or one layer image, not an engine snapshot [S, U, C]
 
 LOAD is SDK `0x43f52c`, game `0x440208`, with FILE/DNO/LET/ID. It synchronously reads a YSSD slot and
 inflates it before taking one of two exclusive paths:
@@ -1062,12 +1062,43 @@ This distinction yields the complete recovery matrix:
 | KEYLAST/MOUSELAST and hardware input state | No latch reset | Same |
 | GPU texture/frame | No global rebuild | New CPU image is available now; upload/present follows the normal later frame path |
 
+Complete-handler Unicorn vectors used a minimal in-memory YSSD container. File I/O and inflation were
+controlled stubs; the real `0x43f52c` performed header/slot parsing, type/dimension checks and the
+variable/image restore paths (`reverse/evidence/load_command_vectors.json`):
+
+- Variable INT payload `(type=1,dims=0,size=8,data=0x123456)` returned 0 and restored exactly 0x123456.
+- Image payload `(0x600 header, 2×2 BGRA)` returned 0 with byte-identical pixels and dimensions. Saved
+  E=0/A=0/pending flags were ignored; the new image had live E=1/A=256 and no pending flags. An unrelated
+  layer retained its original buffer and pixels.
+- Across both commands, sentinels for pc=0x100, IF/LOOP/GOSUB depths=3/4/2, WAIT frames/deadline=9/1234,
+  text offset 7, KEYLAST=65, MOUSELAST=1 and MENUCODE=99 were all unchanged. This dynamically confirms
+  that LOAD is not a whole-game snapshot and does not pass through LET side effects.
+
 Euphoria contains **235 LOAD commands**: 234 variable loads and exactly one image load,
 `es_saveload.yst pc563/L1018` for `_TMP_OF`. The game-level save system is therefore script code that
 performs many variable loads and then uses ordinary script control flow/CG commands to rebuild a scene.
 TASK/WAIT state, sound positions, PRNG state and similar runtime state are not implicitly recovered by
 this engine command. A port save format must explicitly preserve any such state that its own runtime
 supports; it cannot rely on YU-RIS LOAD to do so.
+
+### 9.2 Port-owned full-game snapshot contract
+
+The Switch port's same-version save must explicitly serialize the state that original LOAD leaves alone:
+
+1. Every task's script/pc, task scheduling state, IF and LOOP stacks with counters/limits/snapshots, GOSUB
+   frames and all typed argument/return slots.
+2. Current text page/layer association, code/character indices, x/y/line metrics in use, click wait and
+   per-character progress; WAIT frame counters, deadlines and task-yield state.
+3. PRNG state, input latches and the port's defined event-queue boundary. Sound/MIDI/movie playback must
+   have an explicit serialized position or an explicit documented restart policy.
+4. Every live layer's immutable pixel/content version, dimensions, live and pending properties, tree/order
+   state and text association; frozen COPY/COPY2 versions and old sources needed after restore.
+5. Restore must rebuild CPU content before any subsequent script-visible CGINFO/SAVE/image operation,
+   while GPU upload and presentation may occur later. Variable restoration must not invoke LET setters.
+
+A full-game round trip must resume at the next command with equivalent task, control-flow, text, random,
+input and layer state. The two original LOAD vectors above are component evidence for that contract, not
+a substitute for the port-level round-trip test.
 
 ## 10. The six semantic questions — final status
 
@@ -1287,6 +1318,7 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | REMALLOC resize | **Corrected; Unicorn-closed** | Reuses the allocation and updates w/h, but still runs the pixel kernel. The earlier “pixels untouched” claim was false (§7.8a). |
 | Game layer/img ctor labels | **Corrected** | `0x45af5b` creates a 0x38 layer node + a 0x600 image; the bare image constructor is `0x45e9c4`. |
 | Unicorn control flow / LET | **Closed with stated host stubs** | Complete LET has 14 dispatch/read-back vectors (§15.4b). Twenty additional entry vectors cover LOOP/GO/GOSUB/RETURN/BREAK/CONTINUE/TASK/WAIT, including typed arguments and cross-script tables (§6). |
+| LOAD and game recovery | **Component-level Unicorn closed** | Real LOAD restores one variable or one 2×2 image while all whole-game sentinels remain unchanged. The port-owned full snapshot contract is explicit in §9.2. |
 
 ### 15.1 Rules inherited from 0.495 (`DIV-GFX-xxx`) vs. 0.474
 
