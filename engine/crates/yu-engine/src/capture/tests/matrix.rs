@@ -1270,6 +1270,24 @@ fn gpu_command_oracle() {
 }
 
 #[test]
+fn plain_text_rewrites_restore_prior_glyph_in_draw_order() {
+    let mut runner = Runner::new(false);
+    for cross_frame in [false, true] {
+        let mut steps = vec![
+            Canvas(0, (3, 3)),
+            Modify(0, Paint(3, 0xff000000, None)),
+            Text(0, b'A', 0, 0),
+            Text(0, b'B', 0, 0),
+        ];
+        if cross_frame {
+            steps.push(Render);
+        }
+        steps.push(Text(0, b'A', 0, 0));
+        runner.run((3, 3), 0, &steps).unwrap();
+    }
+}
+
+#[test]
 fn screen_snapshot_uses_command_pixels_and_survives_source_deletion() {
     let mut runner = Runner::new(false);
     for attrs in [true, false] {
@@ -1388,14 +1406,18 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         End(0),
         Canvas(0, size),
         Modify(0, Paint(3, rng.next(), None)),
-        Text(
-            0,
-            b'A' + rng.take(26) as u8,
-            rng.take(w + 1) as i64 - 1,
-            rng.take(h + 1) as i64 - 1,
-        ),
-        Create(2),
     ];
+    let ch = b'A' + rng.take(26) as u8;
+    let (x, y) = (rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1);
+    steps.extend([
+        Text(0, ch, x, y),
+        Text(0, ch.to_ascii_lowercase(), x, y),
+        Copy(0, 1, rng.take(2) == 0, None),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([Text(0, ch, x, y), End(1), Create(2)]);
     if rng.take(2) == 0 {
         steps.push(Render);
     }
@@ -1539,10 +1561,18 @@ fn legal(steps: &[Step]) -> bool {
             Tint(i, _) if children[i] > 0 => children[i] = 2,
             GroupCopy(i, ..) if children == [2; 2] => live[i] = true,
             DropGroup if children != [0; 2] => children = [0; 2],
-            Text(i, ..)
-                if live[i]
-                    && matches!(&steps[..index], [.., Canvas(a, _), Modify(b, Paint(3, _, None))] if *a == i && *b == i) =>
-                {}
+            Text(i, ..) if live[i] => {
+                let mut prior = steps[..index]
+                    .iter()
+                    .rev()
+                    .filter(|s| !matches!(s, Render) && !matches!(s, Copy(_, dst, ..) if *dst != i));
+                match prior.next() {
+                    Some(Text(layer, ..)) if *layer == i => {}
+                    Some(Modify(layer, Paint(3, _, None)))
+                        if *layer == i && matches!(prior.next(), Some(Canvas(a, _)) if *a == i) => {}
+                    _ => return false,
+                }
+            }
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,

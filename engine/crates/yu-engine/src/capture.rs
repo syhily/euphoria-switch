@@ -2033,12 +2033,23 @@ mod tests {
                 ],
             ),
             text(b'B'),
+        ]);
+        let middle = [PAPER, OTHER, [0; 4], PAPER, INK, OTHER].concat();
+        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, middle);
+        gfx.consume_events(&[
+            call(
+                1,
+                "CGACT",
+                vec![
+                    src(),
+                    act("ID2", Value::Str(b"middle".to_vec())),
+                    act(copy, Value::Int(1)),
+                ],
+            ),
             text(b'A'),
         ]);
-        assert_eq!(
-            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
-            [PAPER, OTHER, [0; 4], PAPER, INK, OTHER].concat()
-        );
+        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.capture(&gfx, b"middle").unwrap().unwrap().rgba, middle);
         assert!(gfx.frame().text_draws.is_empty());
         assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
         gfx.consume_events(&[

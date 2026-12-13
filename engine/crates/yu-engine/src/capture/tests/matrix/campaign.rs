@@ -101,6 +101,9 @@ pub(super) struct Stats {
 
 impl Stats {
     fn missing_consumers(&self) -> Option<String> {
+        if !self.consumers.contains_key(&("TEXT", "TEXT")) {
+            return Some("missing source consumer: TEXT → TEXT".into());
+        }
         for source in ["GROUP", "TEXT", "SCREEN"] {
             for op in [
                 "COPY",
@@ -238,9 +241,13 @@ impl Stats {
                 }
             };
             let input = match step {
-                Copy(src, ..) | Modify(src, _) | Scale(src, ..) | ScaleTo(src, ..) | Merge(src, ..) | Mask(src, _) => {
-                    sources[src]
-                }
+                Text(src, ..)
+                | Copy(src, ..)
+                | Modify(src, _)
+                | Scale(src, ..)
+                | ScaleTo(src, ..)
+                | Merge(src, ..)
+                | Mask(src, _) => sources[src],
                 _ => None,
             };
             if let Some(source) = input {

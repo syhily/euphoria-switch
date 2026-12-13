@@ -175,7 +175,7 @@ struct LayerTexts {
     draws: std::collections::VecDeque<TextDraw>,
 
     seen: rustc_hash::FxHashMap<u64, Vec<TextDrawKey>>,
-    painted: usize,
+    painted: bool,
     dropped: u64,
 
     revision: u64,
@@ -725,7 +725,7 @@ impl GfxState {
     pub fn set_layer_asset(&mut self, id: &LayerId, key: Vec<u8>, size: SizeU32) -> bool {
         self.invalidate_frame();
         self.asset_sizes.insert(key.clone(), size);
-        if self.text_draws.get(id).is_some_and(|texts| texts.painted != 0) {
+        if self.text_draws.get(id).is_some_and(|texts| texts.painted) {
             self.clear_layer_texts(id);
         }
 
@@ -5324,18 +5324,10 @@ impl GfxState {
             return false;
         }
         let texts = self.text_draws.get(target);
-        let fp = draw.fingerprint();
-        if texts
-            .and_then(|t| t.seen.get(&fp))
-            .is_some_and(|keys| keys.iter().any(|k| k.matches_draw(draw)))
-        {
-            return true;
-        }
-        let painted = texts.map_or(0, |t| t.painted);
-        if painted >= MAX_TEXT_DRAWS_PER_LAYER || texts.is_some_and(|t| !t.draws.is_empty()) {
+        if texts.is_some_and(|t| !t.draws.is_empty()) {
             return false;
         }
-        if painted == 0 && self.layer_fill(target).is_none() {
+        if !texts.is_some_and(|t| t.painted) && self.layer_fill(target).is_none() {
             return false;
         }
         let Some(paint) = self.text_rasterizer.as_mut().and_then(|rasterize| rasterize(draw)) else {
@@ -5344,9 +5336,7 @@ impl GfxState {
         if !self.update_surface(target, false, SurfaceEdit::Text(paint)) {
             return false;
         }
-        let texts = self.text_draws.entry(target.clone()).or_default();
-        texts.seen.entry(fp).or_default().push(draw.dedup_key());
-        texts.painted += 1;
+        self.text_draws.entry(target.clone()).or_default().painted = true;
         self.glyph_chains.remove(target);
         self.next_texture_seq();
         true
@@ -6515,7 +6505,7 @@ impl GfxState {
             return;
         };
         if draws == 0 {
-            if self.text_draws.get(id).is_some_and(|texts| texts.painted != 0) {
+            if self.text_draws.get(id).is_some_and(|texts| texts.painted) {
                 self.text_draws.remove(id);
             }
             return;
@@ -6539,7 +6529,7 @@ impl GfxState {
         if let Some(texts) = self.text_draws.get_mut(id) {
             texts.draws.clear();
             texts.seen.clear();
-            texts.painted = 0;
+            texts.painted = false;
             texts.dropped = 0;
             texts.revision = seq;
         }
