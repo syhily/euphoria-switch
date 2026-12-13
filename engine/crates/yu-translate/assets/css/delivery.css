@@ -1,3 +1,8 @@
+#scene-panel[data-cols="4"] :is(.column-headings,.pair) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#scene-panel[data-cols="4"] .side { padding-inline:.75rem; }
+#scene-panel[data-cols="4"] .col-old { border-inline-start:1px solid var(--line); }
+.pr-status { display:block; color:var(--accent); white-space:normal; font-size:.7rem; }
+.pr-feedback textarea { display:block; width:100%; margin-block:.45rem; }
 #scene-panel[data-cols="3"] :is(.column-headings,.pair) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 #scene-panel[data-cols="3"] .side, #scene-panel[data-cols="3"] .column-headings > div { padding-inline: 1rem; }
 #scene-panel[data-cols="3"] .side:last-of-type { padding-right: 2rem; }

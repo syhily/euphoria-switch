@@ -123,6 +123,7 @@ function inspect(key, tab = 'source', arg = '') {
     body.append(source);
   }
   if (!cold && ['source','edit'].includes(tab)) appendLineVoices(body,scene,entry);
+  if (!cold && ['source','edit'].includes(tab)) proposalDetails(body,entry);
   if (!cold && tab==='source') revisionDetails(body,entry,paragraph);
   if (!cold) relatedTranslations(body, entry, tab);
   const choice = choicesFor(scene.id)[key];
@@ -313,7 +314,7 @@ function lookup(body,scene,entry,query) {
 }
 
 function versions(body,scene,entry) {
-  const options = [['现有稿','old',entry.before],['变更稿','new',entry.after]];
+  const options = [[baseLabel('old'),'old',entry.before],[baseLabel('new'),'new',entry.after]];
   for (const action of state.past) for (const [group,key,,choice] of action.changes || []) {
     if (group === 'choices' && key === entry.key && isCustomChoice(choice)) options.push([`修改 ${options.length - 1}`,choice,choice.text]);
   }

@@ -6,6 +6,8 @@ mod git;
 pub(crate) use git::{export_translation, text as git_text};
 mod layout;
 mod model;
+mod proposals;
+use proposals::Target;
 mod quality;
 mod render;
 mod server;
@@ -31,7 +33,8 @@ const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           全稿校阅（包含未变更场景）
   --with-choices   联审选项、分支匹配点和名签注册点
   --base REV       对比基准，默认 HEAD
-  --pr NUMBER      在隔离工作树审核 GitHub PR，提交后推送来源分支
+  --pr NUMBER      按 key 对照当前主稿与 GitHub PR，使用本地契约
+  --target MODE    local（默认，本地采用）、source（推送来源分支）、feedback（GitHub 审校意见）
   --output PATH    输出 HTML，默认 target/review/git-review/index.html
   --generate-only  仅生成离线 HTML
   --host HOST      本机监听地址，默认 127.0.0.1
@@ -52,6 +55,7 @@ struct Options {
     offline: bool,
     browser: bool,
     pr: Option<git::PullRequest>,
+    target: Target,
 }
 impl Options {
     fn new(project: PathBuf) -> Self {
@@ -67,6 +71,7 @@ impl Options {
             offline: false,
             browser: true,
             pr: None,
+            target: Target::Local,
         }
     }
 }
@@ -82,6 +87,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
     let mut opt = Options::new(project);
     let mut pr = None;
     let mut aux = false;
+    let mut target = None;
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("{arg} 需要参数"));
         match arg.as_str() {
@@ -90,6 +96,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
             "--host" => opt.host = value()?,
             "--port" => opt.port = value()?.parse()?,
             "--pr" => pr = Some(value()?),
+            "--target" => {
+                target = Some(match value()?.as_str() {
+                    "local" => Target::Local,
+                    "source" => Target::Source,
+                    "feedback" => Target::Feedback,
+                    _ => bail!("--target 仅支持 local / source / feedback"),
+                })
+            }
             "--no-browser" => opt.browser = false,
             "--generate-only" => opt.offline = true,
             "--full" => opt.full = true,
@@ -117,7 +131,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
         }
     }
     opt.output = opt.project.join(&opt.output);
+    ensure!(target.is_none() || pr.is_some(), "--target 需要 --pr");
+    opt.target = target.unwrap_or(Target::Local);
     if let Some(number) = pr {
+        ensure!(
+            opt.paths.iter().all(|p| p == SCENES || proposals::manuscript(p)),
+            "PR 仅支持正文、选项和匹配点"
+        );
         ensure!(opt.base == "HEAD", "--pr 不能与 --base 同时使用");
         git::open_pr(&mut opt, &number)?;
     }

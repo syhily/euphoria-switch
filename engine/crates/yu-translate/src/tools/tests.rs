@@ -76,6 +76,21 @@ fn sync_names_uses_registered_prefixes_and_checks_before_writing() -> Result<()>
         p.group("literals", ".jp"),
         &[json!({"key":"literal","text":"「"}), json!({"key":site,"text":"花子"})],
     );
+    let export = p.root.join("export.json");
+    save(
+        &export,
+        &json!({"characters":[{"pc":5,"match":"花子","name":"花子"}]}).to_string(),
+    )?;
+    assert_eq!(
+        names::run(&p, vec!["--export".into(), export.to_string_lossy().into_owned()])?,
+        1
+    );
+    let log = p.root.join("probe.txt");
+    save(&log, r#"pc= 5 GOSUB ["es.CHAR.NAME", "花子", "花子"]"#)?;
+    let opts = vec!["--registrations".into(), log.to_string_lossy().into_owned()];
+    assert_eq!(names::run(&p, opts.clone())?, 1);
+    save(&log, r#"pc= 5 GOSUB ["es.CHAR.NAME", "花子", "誤"]"#)?;
+    assert!(names::run(&p, opts).is_err());
     assert_eq!(names::run(&p, args("--check"))?, 1);
     let original = read(&p.scene(2, ""))?;
     let mut bad = original.clone();

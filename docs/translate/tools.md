@@ -10,10 +10,24 @@
 | 查上下文 | 默认场景目录可在变更与全文间切换。指定路径时从仓库根目录写起。“真人三稿对照”按 `key` 展示日文、真人参考和采用稿 |
 | 核对人物声线 | 选择“声线”视图，点转折或细读判例的坐标跳到台词。展开角色卡对照常用口吻、阶段变化和例句。冷读时隐藏提示 |
 | 联审选项与匹配点 | `yu-translate review --full --with-choices` 同时载入正文、选项和匹配片段。选项按同场日文关联分支判断，纯省略号选项单独审校。名签按角色表核对前缀和注册值 |
-| 审核 GitHub PR | `yu-translate review --pr NUMBER` 通过 `gh` 创建隔离工作树。Review 提交后会推送到 PR 来源分支 |
+| 审核 GitHub PR | `yu-translate review --pr 1` 打开[四稿对照](#审校-github-pr)，默认把选中的建议采用到本地 |
 | 手动打开或离线阅读 | `--no-browser` 只打印本机地址；`--generate-only` 生成离线页 |
 
-### 译稿位置与游戏预览
+## 审校 GitHub PR
+
+在项目仓库中登录 `gh`，确认 `origin` 指向目标仓库，运行 `yu-translate review --pr 1`。也可以传当前仓库的 PR 链接。工具读取开放 PR 的 Git 快照，以共同祖先识别贡献者改过的译文，按完整 `key` 与本地工作区比较。日文、真人参考、角色表和契约取自本地。PR 内的规范和代码列在排除清单中。
+
+| 目标 | 命令 | 结果 |
+| --- | --- | --- |
+| 采用到本地（默认） | `yu-translate review --pr 1` | 回写本地主稿，或只把采用的 PR 译文和手改稿提交到本地 Git。选“保留主稿”的句子不进入提交 |
+| 修改来源分支 | `yu-translate review --pr 1 --target source` | 在 PR HEAD 上用本地主稿或手改稿替换选中的译文，确认后推送到作者分支。需要该分支的写权限 |
+| 向 GitHub 反馈 | `yu-translate review --pr 1 --target feedback` | 在提交面板编辑意见，可附上带 `key` 的待处理批注。确认后发表一次整份 PR 的评论、请求修改或批准。批准前还需检查范围外文件 |
+
+1. 展开目录中的 PR 摘要，按“PR 修改”“双方修改”“已一致”筛选。默认只看差异。`--full` 显示全文，`--with-choices` 加载选项和匹配片段。`--generate-only` 可离线对读。
+2. 在“PR 四稿对照”里连读日文、真人参考、本地主稿和 PR 建议。点句子展开共同祖先，判断改动意图。`O` 选主稿，`P` 选 PR；双击译文可基于该稿手改。双方修改的条目逐句判断，日文或结构变化时禁止直接采用 PR。
+3. 在“实际提交稿”里核对写入范围。PR 更新后重新运行同一命令，变化的条目会重新进入待审。各 PR、目标和路径的进度及批注分别保存。
+
+## 译稿位置与游戏预览
 
 [译稿目录](../../switch/assets/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 构建时用 `pack-translation` 把译稿打包进 NSP。
 
@@ -41,7 +55,7 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_rt::T
 | --- | --- |
 | `yu-translate qa --strict` | 改稿后查质量问题、识别流程和已采纳决策分歧。先读 `target/review/qa/summary.md` |
 | `yu-translate validate --strict` | 核对登记条数、名签、识别记号和注音 |
-| `yu-translate sync-names --check` | 改角色表后核对注册点和台词前缀。确认后可用 `--apply` 同步 |
+| `yu-translate sync-names --check` | 核对角色表、注册点和台词前缀。可加 `--export FILE` 或 `--registrations FILE`，用导出 JSON 或注册日志核对原名。确认后用 `--apply` 按本地审定角色表同步 |
 | `yu-translate normalize --check` | 查标点、全角英数和中西文间距。仅查间距加 `--spacing-only` |
 | `yu-translate scan 138 140` | 扫描指定的两个场景。省略场号扫描全稿，局部报告用 `--output DIR` 另存 |
 | `yu-translate pack` | 打包主稿供游戏预览，默认输出 `target/translate/translate.json` |

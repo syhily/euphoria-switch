@@ -73,7 +73,8 @@ function preflight() {
   const selected = [], other = [];
   let pending = 0;
   for (const scene of review.scenes) for (const e of scene.entries) {
-    const choice = choicesFor(scene.id)[e.key];
+    const picked = choicesFor(scene.id)[e.key];
+    const choice = willCommit(picked)?picked:null;
     if (state.ruleReview[e.key]) (choice ? selected : other).push([e.key,'规范已变更，请确认复核']);
     if (isCustomChoice(choice) && !qaCache.has(JSON.stringify([e.key,choice.text]))) pending++;
     for (const c of e.constraints) {
@@ -86,7 +87,7 @@ function preflight() {
   for (const link of review.sceneLinks) {
     if (!link.exact) continue;
     const keys = link.keys.filter(k=>library.entries.has(k));
-    const chosen = k=>choicesFor(library.entries.get(k).scene.id)[k];
+    const chosen = k=>willCommit(choicesFor(library.entries.get(k).scene.id)[k]);
     const first = keys.find(chosen);
     if (first && new Set(keys.map(k=>chosen(k)?currentText(k):library.entries.get(k).entry.head)).size > 1) {
       selected.push([first,`逐字回放有差异：${link.title} · ${link.keys.join('、')}`]);

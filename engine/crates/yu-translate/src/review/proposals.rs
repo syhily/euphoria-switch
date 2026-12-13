@@ -1,0 +1,148 @@
+use super::{model::*, *};
+use std::{collections::BTreeSet, path::Path};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Target {
+    Local,
+    Source,
+    Feedback,
+}
+impl Target {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Source => "source",
+            Self::Feedback => "feedback",
+        }
+    }
+}
+
+pub fn manuscript(path: &str) -> bool {
+    AUX.contains(&path)
+        || path
+            .strip_prefix(SCENES)
+            .and_then(|s| s.strip_prefix('/'))
+            .and_then(|s| s.strip_prefix('s'))
+            .and_then(|s| s.strip_suffix(".jsonl"))
+            .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+}
+
+pub struct Offer {
+    pub row: Value,
+    pub detail: Value,
+    pub blocked: bool,
+}
+
+pub fn compare(
+    scene: &Scene,
+    ancestor: &[Value],
+    remote: &[Value],
+    base_jp: &BTreeMap<String, String>,
+    pr_jp: &BTreeMap<String, String>,
+    skipped: &mut Vec<String>,
+) -> BTreeMap<String, Offer> {
+    let before: BTreeMap<_, _> = ancestor.iter().map(|r| (key(r), r)).collect();
+    let after: BTreeMap<_, _> = remote.iter().map(|r| (key(r), r)).collect();
+    let mut offers = BTreeMap::new();
+    for k in before.keys().chain(after.keys()).copied().collect::<BTreeSet<_>>() {
+        let a = before.get(k).copied();
+        let b = after.get(k).copied();
+        let old = a.and_then(translation);
+        let new = b.and_then(translation);
+        let source_changed = base_jp.get(k) != pr_jp.get(k);
+        if old == new && !source_changed {
+            continue;
+        }
+        let Some(local) = scene.pairs.get(k).and_then(|p| p.1).map(|i| &scene.work[i]) else {
+            skipped.push(format!("{k} · 本地主稿无对应条目"));
+            continue;
+        };
+        let current = translation(local);
+        let status = if a.is_none() || new.is_none() {
+            "结构变化"
+        } else if source_changed || pr_jp.get(k).is_none() || scene.jp.get(k) != pr_jp.get(k) {
+            "原文变化"
+        } else if ["script_id", "pc", "line", "source", "unit"]
+            .iter()
+            .any(|&col| b.unwrap()[col] != local[col] || a.unwrap()[col] != local[col])
+        {
+            "结构变化"
+        } else if new == current {
+            "已一致"
+        } else if current != old {
+            "双方修改"
+        } else {
+            "PR 修改"
+        };
+        let mut row = local.clone();
+        row["translation"] = json!(new);
+        let blocked = matches!(status, "原文变化" | "结构变化");
+        let detail =
+            json!({"status":status,"ancestor":old,"blocked":blocked,"source":if blocked {pr_jp.get(k)}else{None}});
+        offers.insert(k.into(), Offer { row, detail, blocked });
+    }
+    offers
+}
+
+pub fn japanese(snapshot: &corpus::Snapshot, path: &str) -> Result<BTreeMap<String, String>> {
+    let name = path.strip_suffix(".jsonl").context("无效译稿路径")?.to_string() + ".jp.jsonl";
+    Ok(field(
+        parse_rows(snapshot.get(&name).map_or(&[], Vec::as_slice), &name)?,
+        if AUX.contains(&path) { "text" } else { "japanese" },
+    ))
+}
+
+pub fn current(root: &Path, pr: &git::PullRequest) -> Result<()> {
+    #[cfg(test)]
+    if Path::new(&pr.url).is_dir() {
+        let head = git::text(
+            root,
+            &["ls-remote", "--", &pr.url, &format!("refs/heads/{}", pr.branch)],
+        )?;
+        ensure!(
+            head.split_whitespace().next() == pr.info["headRefOid"].as_str(),
+            "PR 已更新"
+        );
+        return Ok(());
+    }
+    let Some(url) = pr.info["url"].as_str() else {
+        bail!("缺少 PR 地址")
+    };
+    let live = git::pr_info(root, url)?;
+    ensure!(
+        ["headRefOid", "baseRefName", "headRefName", "url"]
+            .iter()
+            .all(|&field| live[field] == pr.info[field]),
+        "PR 已更新，请重开审校页；仅变动条目需要重审"
+    );
+    Ok(())
+}
+
+pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> {
+    let body = p["body"].as_str().context("缺少审校意见")?.trim();
+    ensure!(!body.is_empty() && body.chars().count() <= 60000, "审校意见为空或过长");
+    let event = p["event"].as_str().context("缺少审校结论")?;
+    ensure!(
+        matches!(event, "COMMENT" | "APPROVE" | "REQUEST_CHANGES"),
+        "未知审校结论"
+    );
+    current(root, pr)?;
+    let mut cmd = std::process::Command::new("gh");
+    let route = format!("repos/{{owner}}/{{repo}}/pulls/{}/reviews", pr.info["number"]);
+    let payload = json!({"commit_id":pr.info["headRefOid"],"event":event,"body":body});
+    let mut child = cmd
+        .current_dir(root)
+        .args(["api", "--method", "POST", &route, "--input", "-", "--jq", ".html_url"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    serde_json::to_writer(child.stdin.take().context("无法发送意见")?, &payload)?;
+    let result = child.wait_with_output()?;
+    ensure!(
+        result.status.success(),
+        "GitHub Review：{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    Ok(json!({"url":String::from_utf8(result.stdout)?.trim()}))
+}

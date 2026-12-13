@@ -191,7 +191,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     if args.iter().any(|s| s == "--help" || s == "-h") {
         let usage = match cmd {
             "validate" => "[--strict] [--mark M]... [--source-mark M]...\n    [--ruby-open S] [--ruby-mid S] [--ruby-close S] [--two-part-separator S]",
-            "sync-names" => "[--check | --apply]  按 characters.jsonl 同步已有注册点与名签，默认只检查",
+            "sync-names" => "[--check | --apply] [--export FILE | --registrations FILE]  先校验外部名签，再按 characters.jsonl 同步",
             "rules" => "[--check [--strict] [--staged] | --diff REV [--staged] | --related 日文]\n    --staged 读取 Git 暂存区并与 HEAD 比较；--strict 阻断违规和未经确认的规则弱化",
             "qa" => "[--strict] [--output DIR]",
             "split" => "[--check | --apply]  默认只检查，--apply 才写入 scenes/",

@@ -22,6 +22,7 @@ const JS: &str = bundle!(
     "js/guidance.js",
     "js/voices.js",
     "js/revisions.js",
+    "js/proposals.js",
     "js/review.js"
 );
 fn escape(s: &str) -> String {

@@ -55,6 +55,7 @@ pub fn field(rows: Rows, name: &str) -> BTreeMap<String, String> {
 }
 
 pub struct Scene {
+    pub offers: Option<BTreeMap<String, proposals::Offer>>,
     pub id: String,
     pub path: String,
     pub original: Option<Vec<u8>>,
@@ -77,10 +78,23 @@ impl Scene {
     }
     pub fn pair(&self, k: &str) -> Result<(Option<&Value>, Option<&Value>)> {
         let (a, b) = self.pairs.get(k).with_context(|| format!("未知条目 {k}"))?;
+        if let Some(offers) = &self.offers {
+            let local = b.map(|i| &self.work[i]);
+            return Ok((local, offers.get(k).map(|o| &o.row).or(local)));
+        }
         Ok((a.map(|i| &self.base[i]), b.map(|i| &self.work[i])))
     }
     pub fn resolve(&self, k: &str, choice: &Choice) -> Result<Option<Value>> {
         let (a, b) = self.pair(k)?;
+        if let Some(offers) = &self.offers {
+            ensure!(a.is_some(), "{k} 缺少本地主稿");
+            if matches!(choice, Choice::Pick(Base::New)) {
+                ensure!(
+                    offers.get(k).is_some_and(|o| !o.blocked),
+                    "{k} 原文或结构变化，须人工处理"
+                );
+            }
+        }
         let base = match choice {
             Choice::Pick(base) | Choice::Edit { base, .. } => base,
         };
@@ -101,7 +115,12 @@ impl Scene {
         let src = if commit { &self.head } else { &self.work };
         let mut rows: BTreeMap<_, _> = src.iter().map(|r| (key(r), r.clone())).collect();
         for (k, c) in choices {
-            if let Some(row) = self.resolve(k, c)? {
+            if let Some(mut row) = self.resolve(k, c)? {
+                if self.offers.is_some() {
+                    let mut target = rows.get(k.as_str()).context("目标不存在，禁止 PR 添加条目")?.clone();
+                    target["translation"] = row["translation"].take();
+                    row = target;
+                }
                 rows.insert(k, row);
             } else {
                 rows.remove(k.as_str());

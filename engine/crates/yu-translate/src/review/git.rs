@@ -26,12 +26,15 @@ pub fn paths(opt: &Options, base: &str) -> Result<Vec<String>> {
         vec!["diff", "--name-only", "-z", "--no-renames", base, "--"],
         vec!["ls-files", "-z", "--others", "--exclude-standard", "--"],
     ];
-    if opt.full || opt.paths.iter().any(|p| p == SCENES) {
+    if opt.pr.is_some() || opt.full || opt.paths.iter().any(|p| p == SCENES) {
         commands.push(vec!["ls-files", "-z", "--"]);
     }
     for mut args in commands {
         args.extend(opt.paths.iter().map(String::as_str));
         for file in std::str::from_utf8(&bytes(&opt.root, &args)?)?.split('\0') {
+            if opt.pr.is_some() && !proposals::manuscript(file) {
+                continue;
+            }
             if file.ends_with(".jsonl") && !file.ends_with(".human.jsonl") && !file.ends_with(".jp.jsonl") {
                 paths.insert(file.to_owned());
             }
@@ -130,25 +133,58 @@ pub struct PullRequest {
     pub branch: String,
 }
 
-pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
+pub(super) fn pr_info(root: &Path, id: &str) -> Result<Value> {
     ensure!(!id.starts_with('-'), "无效 PR");
-    let fields="number,title,url,state,baseRefName,baseRefOid,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository";
+    let fields="number,title,url,state,baseRefName,baseRefOid,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository,maintainerCanModify";
     let o = Command::new("gh")
-        .current_dir(&opt.root)
+        .current_dir(root)
         .args(["pr", "view", id, "--json", fields])
         .output()
         .context("PR 模式需要 gh")?;
     ensure!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    let mut info: Value = serde_json::from_slice(&o.stdout)?;
+    let info: Value = serde_json::from_slice(&o.stdout)?;
     ensure!(info["state"] == "OPEN", "PR 未开放");
+    Ok(info)
+}
+
+pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
+    let mut info = pr_info(&opt.root, id)?;
+    let number = info["number"].as_u64().context("无效 PR 编号")?;
+    if id != number.to_string() {
+        ensure!(
+            pr_info(&opt.root, &number.to_string())?["url"] == info["url"],
+            "PR 与当前仓库不匹配"
+        );
+    }
     let field = |k: &str| info[k].as_str().with_context(|| format!("缺少 PR 字段 {k}"));
     let n = info["number"].as_u64().context("无效 PR 编号")?;
     let head = field("headRefOid")?.to_owned();
     let branch = field("headRefName")?.to_owned();
     text(&opt.root, &["check-ref-format", &format!("refs/heads/{branch}")])?;
-    text(&opt.root, &["fetch", "origin", field("baseRefName")?])?;
-    text(&opt.root, &["fetch", "origin", &format!("pull/{n}/head")])?;
-    ensure!(text(&opt.root, &["rev-parse", "FETCH_HEAD"])? == head, "PR 已更新");
+    for (oid, reference) in [
+        (field("baseRefOid")?, format!("refs/heads/{}", field("baseRefName")?)),
+        (&head, format!("refs/pull/{n}/head")),
+    ] {
+        ensure!(
+            oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()),
+            "无效 Git 版本"
+        );
+        if bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]).is_err() {
+            text(
+                &opt.root,
+                &[
+                    "-c",
+                    "http.version=HTTP/1.1",
+                    "fetch",
+                    "--no-tags",
+                    "--no-write-fetch-head",
+                    "origin",
+                    &reference,
+                ],
+            )?;
+            bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]).context("PR 已更新，请重试")?;
+        }
+    }
     opt.base = text(&opt.root, &["merge-base", field("baseRefOid")?, &head])?;
     let host = field("url")?
         .strip_prefix("https://")
@@ -165,27 +201,34 @@ pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
     };
     let url = format!("https://{host}/{repo}.git");
     info["repository"] = json!(repo);
-    let worktree = opt
-        .project
-        .join(format!("target/review/git-review-worktrees/pr-{n}-{}", super::token()?));
-    std::fs::create_dir_all(worktree.parent().unwrap())?;
-    text(
+    let files = bytes(
         &opt.root,
-        &[
-            "worktree",
-            "add",
-            "--detach",
-            worktree.to_str().context("无效路径")?,
-            &head,
-        ],
+        &["diff", "--no-renames", "--name-only", "-z", &opt.base, &head, "--"],
     )?;
-    opt.root = worktree;
+    let mut excluded = vec![];
+    let mut manuscripts = vec![];
+    for path in String::from_utf8_lossy(&files).split_terminator('\0') {
+        if proposals::manuscript(path) {
+            manuscripts.push(path.to_owned())
+        } else {
+            excluded.push(path.to_owned())
+        }
+    }
+    info["target"] = json!(opt.target.name());
+    info["excluded"] = json!(excluded);
+    info["manuscripts"] = json!(manuscripts);
     opt.pr = Some(PullRequest { info, url, branch });
     Ok(())
 }
 
 // Build the commit from HEAD and selected blobs, never staging the user's working files.
-pub fn commit(root: &Path, expected: &str, msg: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<String> {
+pub fn commit(
+    root: &Path,
+    expected: &str,
+    msg: &str,
+    files: &BTreeMap<String, Vec<u8>>,
+    detached: bool,
+) -> Result<String> {
     let tmp = tempfile::tempdir()?;
     let index = tmp.path().join("index");
     let staged = |args: &[&str]| -> Result<()> {
@@ -212,6 +255,16 @@ pub fn commit(root: &Path, expected: &str, msg: &str, files: &BTreeMap<String, V
         staged(&["update-index", "--add", "--cacheinfo", mode, &id, path])?;
     }
     staged(&["diff", "--cached", "--check", expected])?;
+    if detached {
+        let output = Command::new("git")
+            .current_dir(root)
+            .env("GIT_INDEX_FILE", &index)
+            .arg("write-tree")
+            .output()?;
+        ensure!(output.status.success(), "无法生成 PR 提交树");
+        let tree = String::from_utf8(output.stdout)?;
+        return text(root, &["commit-tree", tree.trim(), "-p", expected, "-m", msg]);
+    }
     ensure!(head(root)? == expected, "HEAD 已变动");
     staged(&["commit", "-m", msg])?;
     let id = head(root)?;

@@ -137,7 +137,7 @@ function isResolvedIssue(card) {
 function activeIssue(entry, card) {
   const ref = library.entries.get(entry.key);
   const choice = ref && choicesFor(ref.scene.id)[entry.key];
-  return card.kind === "qa" && (choice === "old" ? card.before != null : card.after != null);
+  return card.kind === "qa" && (choice === 'old' || review.pr && !choice ? card.before != null : card.after != null);
 }
 
 function matchesConstraint(entry, index) {
@@ -147,6 +147,7 @@ function matchesConstraint(entry, index) {
     const block = scene.blocks.find(item => item.id === state.activeBlock);
     if (!block || index < block.startIndex || index > block.endIndex) return false;
   }
+  if (state.constraintFilter.startsWith('pr:')) return entry.proposal?.status===state.constraintFilter.slice(3);
   switch (state.constraintFilter) {
     case 'risk': return openRisks(entry).length>0;
     case 'locked': return Boolean(state.locks[entry.key]);
@@ -181,7 +182,7 @@ function matchesSearch(scene, entry) {
 }
 
 function filteredScenes() {
-  return review.scenes.filter(scene => (state.full || scene.changeCount && !state.finished[scene.id]) && matchesCategory(scene) && (state.stage === "all" || scene.stage === state.stage)
+  return review.scenes.filter(scene => (!state.constraintFilter.startsWith('pr:') || scene.entries.some(e=>e.proposal?.status===state.constraintFilter.slice(3))) && (state.full || scene.changeCount && !state.finished[scene.id]) && matchesCategory(scene) && (state.stage === "all" || scene.stage === state.stage)
     && (!state.query || scene.entries.some(entry => matchesSearch(scene, entry))));
 }
 
@@ -209,7 +210,7 @@ function updateProgress() {
   $("apply-button").textContent = synced && reviewed ? "已回写" : "回写工作区";
   const hasDelta = Object.keys(state.choices).some(sid => Object.keys(state.choices[sid]).some(key => {
     const ref = library.entries.get(key);
-    return ref && currentText(key) !== ref.entry.head;
+    return ref && willCommit(state.choices[sid][key]) && currentText(key) !== ref.entry.head;
   }));
   $("commit-review").disabled = busy || offline || bookWrites > 0 || Boolean(state.bookError) || !hasDelta || !message.value.trim();
   $("undo").disabled = busy || !state.past.length;
@@ -286,18 +287,19 @@ function isCustomChoice(choice) {
 }
 
 function baseLabel(base) {
+  if (review.pr) return base==='old'?'本地主稿':'PR 建议';
   return base === "old" ? "现有稿" : "变更稿";
 }
 
 function choiceLabel(choice) {
-  if (choice === "old") return "已选现有稿";
-  if (choice === "new") return "已选变更稿";
+  if (choice==='old'||choice==='new') return '已选'+baseLabel(choice);
   if (isCustomChoice(choice)) return `已选自定义 · 基于${baseLabel(choice.base)}`;
   return "待审";
 }
 
 function setChoices(scene, keys, choice) {
   if (state.finished[scene.id]) { notify('请先重开本场'); return; }
+  if (review.pr && choice==='new' && keys.some(k=>{const e=library.entries.get(k).entry;return !e.proposal||e.proposal.blocked||originalCards.get(k).some(c=>c.severity==='hard'&&c.after!=null);})) {notify('PR 建议缺失或命中阻断项，请逐句核对并手改',true);return;}
   if (isCustomChoice(choice)) state.right='adopted';
   const patches = keys.map(key => ["choices", key, choicesFor(scene.id)[key] || null, choice, scene.id]);
   if (keys.length === 1 && isCustomChoice(choice)) {
@@ -311,7 +313,7 @@ function setChoices(scene, keys, choice) {
 function finalText(scene, entry) {
   const choice = choicesFor(scene.id)[entry.key];
   if (isCustomChoice(choice)) return choice.text;
-  return choice === "old" ? entry.before : entry.after;
+  return choice === 'old' || review.pr && !choice ? entry.before : entry.after;
 }
 
 function makeCitation(doc) {
@@ -710,7 +712,7 @@ for (const kind of ["old", "new", "clear"]) $("scene-" + kind).onclick = () => {
   refreshEntries();
 };
 $("diff-only").onchange = e => { state.diffOnly = e.target.checked; rerender(); };
-$("constraint-filter").onchange = e => { state.constraintFilter = e.target.value; rerender(); };
+$("constraint-filter").onchange = e => { state.constraintFilter = e.target.value; if(review.pr) applyFilters(); else rerender(); };
 $("clear-block").onclick = () => { state.activeBlock = null; rerender(); };
 $("next-pending").onclick = () => pending();
 $("undo").onclick = () => travel(false);
@@ -719,6 +721,7 @@ document.addEventListener("keydown", keys);
 
 function send(commit, choices, done) {
   if (busy || offline || (commit && (bookWrites || state.bookError))) return;
+  if (commit && review.pr?.target==='source' && !confirm(`确认推送已选译文到 ${review.pr.repository}:${review.pr.headRefName}？`)) return;
   saveProject(true);
   busy = true;
   document.querySelector("main").inert = true;
@@ -752,14 +755,7 @@ message.value = state.message;
 message.oninput = () => { state.message = message.value; saveState(); updateProgress(); };
 $("apply-button").onclick = () => send(false, Object.assign({}, state.choices));
 $("commit-review").onclick = () => send(true, state.choices);
-if (review.pr) {
-  const link = $("pr-link");
-  link.hidden = false;
-  link.href = review.pr.url;
-  link.textContent = `PR #${review.pr.number} · ${review.pr.title}`;
-  $("commit-review").textContent = "提交并推送 PR";
-  $("commit-context").textContent = `推送到 ${review.pr.repository}:${review.pr.headRefName}`;
-}
+bindProposal();
 if (offline) $("commit-context").textContent = "通过本机服务打开即可回写和提交";
 if (review.lastCommit) {
   const link = $("commit-result");

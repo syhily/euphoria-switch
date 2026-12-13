@@ -151,7 +151,7 @@ function relatedGroup(list, current, group) {
       const patches=batch.map(r=>{
         qaCache.set(JSON.stringify([r.key,r.text]),checked[r.key]);
         const scene=r.ref.scene.id;
-        const choice=r.text===r.ref.entry.after?'new':{kind:'custom',base:'new',text:r.text};
+        const choice=r.text===r.ref.entry.after && (!review.pr || r.ref.entry.proposal && !r.ref.entry.proposal.blocked)?'new':{kind:'custom',base:'new',text:r.text};
         return ['choices',r.key,choicesFor(scene)[r.key]||null,choice,scene];
       });
       change(`关联译文 · ${group} · ${batch.length} 条`,withRechecks(patches));

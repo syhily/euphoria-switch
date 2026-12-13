@@ -285,6 +285,10 @@ function lineGutter(group) {
   for (const value of new Set(values)) {
     const entries = group.filter((_,index) => values[index] === value);
     const label = element('span','line-number',value);
+    if (review.pr && state.reviewMode!=='cold') {
+      const tags=[...new Set(entries.map(e=>e.proposal?.status).filter(Boolean))];
+      if (tags.length) label.append(element('small','pr-status',tags.join('、')));
+    }
     label.title = entries.map(lineAddress).join('\n');
     label.dataset.keys = entries.map(entry => entry.key).join(' ');
     label.classList.toggle('active-line',entries.some(entry => entry.key === selectedKey));
@@ -335,7 +339,7 @@ function paragraph(scene, group) {
     }
     if (!reading) side.append(element('span', 'version-label', columnNames[base]));
     side.append(text);
-    if (state.reviewMode==='compare' && group.some(e=>e.initialChange)) {
+    if ((state.reviewMode==='compare'||state.reviewMode==='proposal' && ['old','new'].includes(base)) && group.some(e=>e.initialChange)) {
       const choice=base==='old'?'old':'new';
       const pick=button('',()=>{
         const entry=target();

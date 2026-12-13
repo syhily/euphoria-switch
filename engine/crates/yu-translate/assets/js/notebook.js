@@ -42,7 +42,7 @@ function locate(key, annotate = false) {
   state.query = $("search").value = "";
   state.activeBlock = null;
   state.diffOnly = false;
-  if (state.reviewMode !== 'voice') state.reviewMode = 'compare';
+  if (!['voice','proposal'].includes(state.reviewMode)) state.reviewMode = 'compare';
   openDesk("");
   applyFilters();
   showPanel("toggle-guide", false);

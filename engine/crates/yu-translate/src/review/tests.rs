@@ -596,20 +596,26 @@ fn pr_review_rejects_foreign_files_and_pushes_only_selected_changes() -> Result<
     let f = Fixture::new()?;
     let bare = tempfile::tempdir()?;
     git::text(bare.path(), &["init", "--bare", "-q"])?;
-    let mut r = f.review()?;
-    r.opt.pr = Some(git::PullRequest {
-        info: json!({"number":1,"headRefOid":r.head}),
-        url: bare.path().to_str().unwrap().to_owned(),
-        branch: "review".into(),
-    });
-    fs::write(f.root().join(".git/info/exclude"), "/target/\n/.translation-review/\n")?;
+    let mut opt = pr_fixture(&f, bare.path())?;
+    opt.target = Target::Source;
+    let mut r = Review::build(opt, None)?;
+    let prior = f.file();
+    let head = git::head(f.root())?;
     fs::write(f.root().join("unrelated"), "changed")?;
-    let p = json!({"message":"review","choices":{"s1":{"word:s1:pc1":"new"}}});
-    assert!(request(&mut r, "commit", p.clone())
-        .unwrap_err()
-        .to_string()
-        .contains("范围外"));
-    fs::remove_file(f.root().join("unrelated"))?;
+    let p = json!({"message":"review","choices":{"s1":{"word:s1:pc1":"old"}}});
+    assert!(request(&mut r, "apply", p.clone()).is_err());
+    assert!(request(
+        &mut r,
+        "commit",
+        json!({"message":"invalid","choices":{"other":{"a":"new"}}})
+    )
+    .is_err());
+    assert!(request(
+        &mut r,
+        "commit",
+        json!({"message":"invalid","choices":{"s1":{"word:s1:pc1":{"kind":"custom","base":"new","text":"かな"}}}})
+    )
+    .is_err());
     let result = request(&mut r, "commit", p)?;
     assert_eq!(
         git::text(bare.path(), &["rev-parse", "refs/heads/review"])?,
@@ -617,8 +623,10 @@ fn pr_review_rejects_foreign_files_and_pushes_only_selected_changes() -> Result<
     );
     assert_eq!(
         git::bytes(bare.path(), &["show", &format!("review:{FILE}")])?,
-        rows(&[(1, "审定译法"), (2, "原乙"), (3, "未变更")])
+        rows(&[(1, "审定译法"), (2, "远乙"), (3, "未变更")])
     );
+    assert_eq!(head, git::head(f.root())?);
+    assert_eq!(prior, f.file());
     assert_eq!(public(&r)["pr"]["headRefOid"], result["commit"]);
     Ok(())
 }
@@ -663,6 +671,19 @@ fn http_session_checks_origin_and_serves_regenerated_review() -> Result<()> {
         format!("POST /api/commit HTTP/1.1\r\nHost: {addr}\r\nOrigin: http://{host}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len())
     };
     assert!(send(post("other.invalid"))?.starts_with("HTTP/1.1 403"));
+    let api = |route: &str, choices: Value| {
+        let body = json!({"reviewId":id,"message":"test","choices":{"s1":choices}}).to_string();
+        format!("POST /api/{route} HTTP/1.1\r\nHost: {addr}\r\nOrigin: http://{addr}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    };
+    let original = f.file();
+    assert!(send(api("apply", json!({"word:s1:pc1":"old"})))?.starts_with("HTTP/1.1 200"));
+    let applied = f.file();
+    assert_ne!(original, applied);
+    let invalid = json!({"word:s1:pc3":{"kind":"custom","base":"new","text":"「错」"}});
+    assert!(send(api("commit", invalid))?.starts_with("HTTP/1.1 409"));
+    assert_eq!(applied, f.file());
+    assert!(send(api("apply", json!({})))?.starts_with("HTTP/1.1 200"));
+    assert_eq!(original, f.file());
     let response = send(post(&addr.to_string()))?;
     let result = serde_json::from_str::<Value>(response.split_once("\r\n\r\n").unwrap().1)?;
     assert_eq!(result["regenerated"], true);
@@ -831,5 +852,129 @@ fn guides_do_not_participate_in_contracts_or_review_progress() -> Result<()> {
     fs::write(&checks, fs::read_to_string(&checks)?.replace("| compare |", "| cold |"))?;
     assert!(initial.verify_files(temp.path()).is_err());
     assert!(documents::Index::load(temp.path()).is_err());
+    Ok(())
+}
+
+fn pr_fixture(f: &Fixture, remote: &Path) -> Result<Options> {
+    let mut opt = f.opt.clone();
+    opt.base = git::head(f.root())?;
+    let files = BTreeMap::from([
+        (FILE.to_string(), rows(&[(1, "远甲"), (2, "远乙"), (3, "未变更")])),
+        ("unrelated".into(), b"foreign".to_vec()),
+        ("docs/translate/contracts/glossary.md".into(), b"invalid".to_vec()),
+    ]);
+    let oid = git::commit(f.root(), &opt.base, "remote", &files, true)?;
+    git::text(
+        f.root(),
+        &["push", remote.to_str().unwrap(), &format!("{oid}:refs/heads/review")],
+    )?;
+    opt.pr = Some(git::PullRequest {
+        info: json!({"number":1,"url":"https://example.org/owner/repo/pull/1","headRefOid":oid,"baseRefName":"main","headRefName":"review","repository":"fork/repo","target":"local"}),
+        url: remote.to_string_lossy().into_owned(),
+        branch: "review".into(),
+    });
+    Ok(opt)
+}
+
+#[test]
+fn pr_local_preserves_dirty_rows_and_uses_local_contracts() -> Result<()> {
+    let f = Fixture::new()?;
+    let bare = tempfile::tempdir()?;
+    git::text(bare.path(), &["init", "--bare", "-q"])?;
+    let opt = pr_fixture(&f, bare.path())?;
+    let before = rows(&[(1, "审定译法"), (2, "本地保留"), (3, "本地独有")]);
+    fs::write(f.root().join(FILE), &before)?;
+    let mut r = Review::build(opt.clone(), None)?;
+    let page = public(&r);
+    let entry = &page["scenes"][0]["entries"][0];
+    assert_eq!(entry["proposal"]["status"], "双方修改");
+    assert_eq!(entry["proposal"]["ancestor"], "原甲");
+    assert_eq!(entry["before"], "审定译法");
+    assert_eq!(entry["after"], "远甲");
+    assert_eq!(entry["human"], "旧人工");
+    assert_eq!(entry["japanese"], "解錠者");
+    assert_eq!(page["scenes"][0]["entries"][2]["changed"], false);
+    assert!(pick(&mut r, json!({"word:s1:pc3":"new"})).is_err());
+    assert!(pick(
+        &mut r,
+        json!({"word:s1:pc1":{"kind":"custom","base":"new","text":"かな"}})
+    )
+    .is_err());
+    let selected = json!({"word:s1:pc1":"new","word:s1:pc2":"old"});
+    pick(&mut r, selected.clone())?;
+    assert_eq!(f.file(), rows(&[(1, "远甲"), (2, "本地保留"), (3, "本地独有")]));
+    pick(&mut r, json!({}))?;
+    assert_eq!(f.file(), before);
+    let payload = json!({"message":"pick","choices":{"s1":selected}});
+    let preview = request(&mut r, "preview", payload.clone())?;
+    assert_eq!(preview["scenes"]["s1"][1][1], "原乙");
+    request(&mut r, "commit", payload)?;
+    assert_eq!(
+        git::bytes(f.root(), &["show", &format!("HEAD:{FILE}")])?,
+        rows(&[(1, "远甲"), (2, "原乙"), (3, "未变更")])
+    );
+    assert_eq!(f.file(), rows(&[(1, "远甲"), (2, "本地保留"), (3, "本地独有")]));
+    assert!(!f.root().join("unrelated").exists());
+    assert_eq!(
+        git::text(bare.path(), &["rev-parse", "review"])?,
+        opt.pr.unwrap().info["headRefOid"]
+    );
+    Ok(())
+}
+
+#[test]
+fn pr_session_scope_and_head_refresh() -> Result<()> {
+    let f = Fixture::new()?;
+    let bare = tempfile::tempdir()?;
+    git::text(bare.path(), &["init", "--bare", "-q"])?;
+    let mut opt = pr_fixture(&f, bare.path())?;
+    fs::write(f.root().join(FILE), rows(&[(1, "远甲"), (2, "原乙"), (3, "未变更")]))?;
+    let mut r = Review::build(opt.clone(), None)?;
+    assert_eq!(public(&r)["pr"]["counts"]["已一致"], 1);
+    request(
+        &mut r,
+        "session",
+        json!({"state":{"choices":{"s1":{"word:s1:pc1":"old","word:s1:pc2":"new"}}},"preferences":{}}),
+    )?;
+    let mut other = opt.clone();
+    other.pr.as_mut().unwrap().info["number"] = json!(2);
+    assert!(public(&Review::build(other, None)?)["resume"]["choices"].is_null());
+    let pr = opt.pr.as_mut().unwrap();
+    let oid = git::commit(
+        f.root(),
+        pr.info["headRefOid"].as_str().unwrap(),
+        "update",
+        &BTreeMap::from([(FILE.into(), rows(&[(1, "更新"), (2, "远乙"), (3, "未变更")]))]),
+        true,
+    )?;
+    git::text(f.root(), &["push", &pr.url, &format!("{oid}:refs/heads/review")])?;
+    assert!(pick(&mut r, json!({"word:s1:pc2":"new"}))
+        .unwrap_err()
+        .to_string()
+        .contains("已更新"));
+    pr.info["headRefOid"] = json!(oid);
+    let next = public(&Review::build(opt.clone(), None)?);
+    assert_eq!(next["resume"]["choices"]["s1"], json!({"word:s1:pc2":"new"}));
+    opt.target = Target::Feedback;
+    let mut feedback = Review::build(opt, None)?;
+    assert!(pick(&mut feedback, json!({})).is_err());
+    assert!(request(&mut feedback, "feedback", json!({"event":"wrong","body":"test"})).is_err());
+    Ok(())
+}
+
+#[test]
+fn compare_quality_distinguishes_fixed_new_and_persistent() -> Result<()> {
+    let f = Fixture::new()?;
+    let r = f.review()?;
+    for (before, after, status) in [
+        ("「旧」", "修复", "fixed"),
+        ("正常", "「新」", "introduced"),
+        ("「旧」", "「新」", "both"),
+    ] {
+        let cards = r
+            .docs
+            .cards(&r.scenes["s1"], "word:s1:pc1", Some(before), Some(after), false);
+        assert!(cards.iter().any(|c| c["rule"] == "jp_quote" && c["status"] == status));
+    }
     Ok(())
 }

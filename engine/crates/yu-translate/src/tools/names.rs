@@ -1,6 +1,9 @@
 use super::*;
 
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    let export = option(&mut args, "--export")?;
+    let registrations = option(&mut args, "--registrations")?;
+    ensure!(export.is_none() || registrations.is_none(), "只需一种名签来源");
     let apply = flag(&mut args, "--apply");
     let check = flag(&mut args, "--check");
     ensure!(
@@ -30,6 +33,45 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     let names = read(&p.group("characters", ""))?;
     let original = read(&p.group("characters", ".jp"))?;
+    if let Some(path) = export.as_ref().or(registrations.as_ref()) {
+        let data = fs::read_to_string(path)?;
+        let mut table = BTreeMap::new();
+        if export.is_some() || path.ends_with(".json") {
+            let data: Value = serde_json::from_str(&data)?;
+            for row in data["characters"].as_array().context("导出文件缺少 characters")? {
+                let pc = row["pc"].as_u64().context("注册缺少 pc")?;
+                ensure!(
+                    table
+                        .insert(pc, (val(row, "match").to_owned(), val(row, "name").to_owned()))
+                        .is_none(),
+                    "重复 pc{pc}"
+                );
+            }
+        } else {
+            let pattern = Regex::new(r#"^pc=\s*(\d+) GOSUB \["es\.CHAR\.NAME", (.*)\]$"#)?;
+            let quoted = Regex::new(r#""(?:[^"\\]|\\.)*""#)?;
+            for line in data.lines() {
+                if let Some(c) = pattern.captures(line.trim()) {
+                    let pc = c[1].parse::<u64>()?;
+                    let mut args = quoted
+                        .find_iter(&c[2])
+                        .map(|m| serde_json::from_str::<String>(m.as_str()));
+                    let pair = (args.next().context("缺少匹配名")??, args.next().context("缺少显示名")??);
+                    ensure!(table.insert(pc, pair).is_none(), "重复 pc{pc}");
+                }
+            }
+        }
+        ensure!(!table.is_empty(), "外部名签表为空");
+        for row in &original {
+            let pc = row["pc"].as_u64().context("缺少 pc")?;
+            let (matched, display) = table.remove(&pc).with_context(|| format!("外部名签缺少 pc{pc}"))?;
+            ensure!(
+                matched == val(row, "match") && display == val(row, "name"),
+                "pc{pc} 外部名签不一致"
+            );
+        }
+        ensure!(table.is_empty(), "外部名签包含额外注册点");
+    }
     let by_key: HashMap<_, _> = original.iter().map(|r| (key(r), r)).collect();
     ensure!(!names.is_empty() && names.len() == original.len(), "角色注册表不完整");
     let path = p.group("literals", "");

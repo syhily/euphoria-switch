@@ -133,6 +133,7 @@ pub struct Store {
     path: PathBuf,
     book: PathBuf,
     saved: Value,
+    scope: Value,
     baseline: Value,
     pub applied: Choices,
     pub revision: u64,
@@ -142,11 +143,30 @@ impl Store {
     pub fn load(opt: &Options, head: &str) -> Result<Self> {
         let mut paths = opt.paths.clone();
         paths.sort();
-        let name = hash(canonical(&json!([opt.base, paths]), true).as_bytes());
+        let scope = opt.pr.as_ref().map_or_else(
+            || json!([opt.base, paths]),
+            |p| {
+                json!([
+                    p.info["url"],
+                    p.info["number"],
+                    p.info["baseRefName"],
+                    p.info["repository"],
+                    p.branch,
+                    opt.target.name(),
+                    paths
+                ])
+            },
+        );
+        let name = hash(canonical(&scope, true).as_bytes());
         let path = local(&opt.project, &format!("sessions/{}.json", &name[..24]))?;
-        let book = local(&opt.project, "translation-notebook.json")?;
+        let book = if opt.pr.is_some() {
+            local(&opt.project, &format!("notebooks/{}.json", &name[..24]))?
+        } else {
+            local(&opt.project, "translation-notebook.json")?
+        };
+        let revision_scope = json!([head, opt.pr.as_ref().map(|p| &p.info["headRefOid"])]);
         let mut saved = read(&path)?;
-        if saved["head"] != head {
+        if saved["head"] != head || opt.pr.is_some() && saved["scope"] != revision_scope {
             saved["files"] = json!({});
         }
         let revision = saved["revision"].as_u64().unwrap_or(0);
@@ -154,6 +174,7 @@ impl Store {
             path,
             book,
             saved,
+            scope: revision_scope,
             baseline: Value::Null,
             revision,
             applied: Choices::new(),
@@ -208,7 +229,10 @@ impl Store {
     pub fn record(&mut self, s: &Scene) -> Result<()> {
         for key in s.pairs.keys() {
             let (a, b) = s.pair(key)?;
-            let item = json!([{"key":key,"before":a,"after":b},s.jp.get(key)]);
+            let mut item = json!([{"key":key,"before":a,"after":b},s.jp.get(key)]);
+            if let Some(o) = s.offers.as_ref().and_then(|m| m.get(key)) {
+                item.as_array_mut().unwrap().push(o.detail.clone());
+            }
             self.signatures
                 .insert(key.clone(), hash(canonical(&item, true).as_bytes())[..24].to_owned());
         }
@@ -408,6 +432,7 @@ impl Store {
         }
         saved["files"] = files;
         saved["head"] = json!(head);
+        saved["scope"] = self.scope.clone();
         saved["revision"] = json!(self.revision + 1);
         saved["signatures"] = json!(self.signatures);
         save(&self.path, &saved, false)?;
