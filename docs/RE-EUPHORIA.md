@@ -149,7 +149,7 @@ Handlers read `kw_table[kw]` (0 = absent) and values from the int64 table (`0x66
 string-pointer table (`0x660b00[i*4]`). Expressions are evaluated by a type-dispatched evaluator
 (`*(0x7e0630 + type*4)(expr_table + expr_off, data)`), result in `edx:eax` (int64) or `st0` (float).
 
-## 5. Main loop, WAIT and the text engine [S]
+## 5. Main loop, WAIT and the text engine [S, U]
 
 - Each visit of a task: `if ctx->0x8008 (frames) != 0 then --` it; `if ctx->0x800c (deadline) != 0`
   compare with `timeGetTime` and clear when passed; run commands only if both are zero. `WAIT[FRAME=n]`
@@ -174,6 +174,17 @@ string-pointer table (`0x660b00[i*4]`). Expressions are evaluated by a type-disp
   retention anywhere: the text layer is a transparent overlay and the window frame lives in other layers.
 - Page full: the per-char pre-pass (`0x404afc`) returns -1 when `y + 2 + line_height > h`; drawing
   simply stops (position not advanced) until the script emits a page break. No automatic clear.
+
+Command/state Unicorn vectors executed the real `0x4047b0` and `0x404afc` with a synthetic text context
+(`reverse/scripts/run_text_vectors.py`):
+
+| Scenario | Observed state transition |
+|---|---|
+| `P,E` on a 4×4 layer initially `(9,8,7,6)` | all 16 pixels became `(0,0,0,0)`; x=y=0; code index 0→2; dirty helper called |
+| `C,E` | code index stayed 0; `text+0x35=1`; all pixels unchanged |
+| `R,E` with line pitch 6 | x→0, y→6, code index 0→2 |
+| full-page pre-pass, y=8, h=10, next line height 6 | returned −1; character pointer reset to `text+0x60` base; pixels unchanged; no automatic page clear |
+
 - `SYSTEMINFO` (cmd 77, `0x449594`, game only): `SCRIPTNUM` → current script number (`[0x7e44a0]`),
   `TEXTNUM NO=n` → text count of script n (`[0x7e4584][n-1]`), `SCRIPTFILE NO=n` → file name
   (`[0x7e4580][n-1]`), result into `LET`. Used 5× by `es_text.yst` (L3606–L3940) for the read-text
@@ -317,40 +328,47 @@ target live E=0 while that pending E=0 remains flagged, so the later flush makes
 **`img->refcount--`; only at zero**: release GPU texture (`0x40b404`), `free(img->0x90)`, free both
 name strings. Layers that alias through RID keep the buffer; COPY/COPY2 copies own theirs.
 
-### 7.3 `CGACT` — fixed execution order [S]
+### 7.3 `CGACT` — fixed priority and one pixel operation [S, U]
 
-One `CGACT[...]` is processed in a fixed order regardless of script order (`0x426fd4`, 12 KB fall-through chain):
+The real argument decoder `0x41ff31` and complete handler `0x426fd4` were executed under Unicorn.
+Only layer-name lookup, allocation, freeing and dirty notification were host stubs; the handler and
+pixel kernels were real code. The keyword tests have this fixed priority regardless of script order:
 
 ```
-ID/ID2/ID3/ID4 resolve → SET/SET2/SETSTR → X → [RESIZE|MERGE|MERGE2|TRANSITION|TRANSITION2|XOR|AND|SIZE|SIZE2|SIZE3|SIZE4|SIZE5 check]
-→ Y → [check] → X2 → [check] → Y2 → [check] → SX → SY → FX → [check] → FY → [check] → FX2 → [check] → FY2 → [check] → FSX/FSY → [check]
+ID/ID2/ID3/ID4 resolve → SET/SET2/SETSTR → coordinates and scaling parameters
 → ROTATION → SAIDO → MEIDO → SEPIA → AKARUSA → MONO → VERTICAL → HORIZONTAL → MOSAIC → BLUR/2/3/4 → DIFFUSION → RASTER/2/3 → WHIRLPOOL
 → REVERSE → RECTPAINT/2/3 → BNO → TEXT → MERGE → MERGE2 → TRANSITION/2 → XOR → AND → TRIM → RESIZE → COPY → COPY2 → SWAP/SWAP2 → TEXCOPY
 ```
 
-The 12-keyword check after each coordinate only decides whether to **clamp** that coordinate into
-the image bounds: without an op keyword, X/Y/X2/Y2 are clamped to `[0, w]`/`[0, h]`; with an op
-keyword they are used verbatim as the operation region (negative allowed). No geometric op is
-re-executed. Regions (`X,Y,X2,Y2`) are inclusive and default to the whole layer, except RESIZE,
-whose four values are relative border deltas as specified in §7.7b.
+This is a **priority selector, not a sequential pixel-operation chain**. Successful SIZE and MEIDO
+vectors returned immediately through `0x429918`; later RECTPAINT keywords in the same command were not
+executed. Thus a normal command performs at most one pixel-changing operation. BNO is only font-slot
+selection for the following TEXT operation.
 
-### 7.3a Actual CGACT combinations and current-buffer rules [S, C]
+The repeated 12-keyword test after coordinates contains only RESIZE, MERGE, MERGE2, TRANSITION,
+TRANSITION2, XOR, AND and SIZE…SIZE5. Without one of those keywords, X/Y/X2/Y2 clamp to
+**`[0,w−1]` / `[0,h−1]`**. With one, their raw signed values are retained. RECTPAINT and TEXT do not
+suppress clamping. Regions are inclusive and default to the original layer's whole area, except RESIZE's
+relative border deltas. Group-ID setup has its own reset at `0x42708a–0x4270bc`.
 
-ID/ID2/ID3/ID4 are resolved once at entry into layer pointers. The pixel kernels subsequently
-dereference `layer+0x34` and the image's current `+0x90`; if SIZE or another earlier operation replaces
-a buffer, the next operation reads that new buffer. Names are not looked up again.
+ID/ID2/ID3/ID4 are looked up once at entry and their layer pointers retained. COPY2 copies ID→ID2 into
+an independent allocation. Since the pixel operations terminate the command, there is no SIZE→MEIDO or
+MEIDO→RECTPAINT current-buffer handoff to reproduce. Empty-region behaviour remains operation-specific:
+a reversed RECTPAINT3 vector left pixels unchanged but set `img+0x7e=1`; a reversed MERGE2 vector left
+both pixels and that flag unchanged. RESIZE rejects non-positive output dimensions.
 
-The stored operation region is also initialised once, before keyword operations begin: original input
-w/h are saved at `0x4272f8–0x427317`, with default X2=w−1 and Y2=h−1. Explicit X/Y/X2/Y2 replace those
-locals. A preceding SIZE does **not** recompute the default region from the new dimensions; later
-operations receive the same stored inclusive region, while their own dimension checks see the current
-image. Group-ID setup has its own full-canvas reset at `0x42708a–0x4270bc`. Empty or reversed regions
-are passed to the operation, whose own bounds tests determine whether it writes; CGACT does not execute
-the operation a second time. **There is no universal empty-region no-op.** RECTPAINT can skip its pixel
-loop while modes 2/3 still execute their transparency-flag logic; MERGE2 sets its transparency flag
-before the row loop. RESIZE rejects a non-positive output size. COPY2 and the SIZE-family entry have no
-central empty-region guard. A port may skip work only after proving that all flags, errors and pixels
-remain identical.
+The six checked command vectors are in `reverse/evidence/cgact_command_vectors.json`:
+
+| Vector | Observed result |
+|---|---|
+| X=-5, Y=99, X2=-7, Y2=88 on 2×2, no 12-keyword op | final locals `(0,1,0,1)` |
+| same coordinates with MERGE2 | final locals `(-5,99,-7,88)`; pixels and transparency flag unchanged |
+| ID+ID2+COPY2 | lookups exactly `ID,ID2`; source pixels copied to independent ID2 buffer |
+| SIZE+MEIDO+RECTPAINT3 | only SIZE dispatcher called; 2×2→4×4; later operations skipped |
+| MEIDO+RECTPAINT3 | only MEIDO dispatcher called; new neutral-toned buffer; RECTPAINT skipped |
+| reversed RECTPAINT3 | pixels unchanged; transparency flag set |
+
+### 7.3a Actual CGACT combinations [S, C]
 
 The complete corpus has 28 keyword sets. Relationship codes: **self** = modify ID; **copy** = ID→ID2;
 **scale** = ID→ID2 (or self without ID2); **blend** = ID2 source into ID target; **transition** =
@@ -389,8 +407,8 @@ described above.
 | ID+SX+SY+SIZE4 | 1 | es_eris 332/782 | self |
 
 **No Euphoria CGACT contains two pixel-changing operations.** BNO+TEXT is font selection plus one text
-write. Therefore the fixed multi-operation order is statically proven, but no real corpus command
-exercises a chain such as SIZE→MEIDO→MERGE; tests must not claim corpus coverage for such chains.
+write. The complete-handler vectors independently show that apparent multi-operation combinations select
+only the highest-priority operation; a chain such as SIZE→MEIDO→MERGE must not be implemented.
 
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
@@ -573,9 +591,11 @@ execution witness outside this data flow.
 
 ### 7.8a SIZE / SIZE2 allocation and sampling [S, U]
 
-The shared dispatcher is SDK `0x430838`, game `0x430308`. SIZE uses mode 10; SIZE2/3/4/5 use
-`20/30/40/50 + their keyword value`, respectively. Thus ordinary SIZE2=1 is mode 21, while the game's
-SIZE4=4 is mode 44. With no ID2 it always allocates a new output. With ID2, ID is the input and ID2 is
+The shared dispatcher is SDK `0x430838`, game `0x430308`. At the complete CGACT entry, SX/SY are the
+**absolute output pixel dimensions**: SX=SY=4 produced 4×4, while SX=SY=200 produced 200×200; they are
+not percentages. SIZE uses mode 10; SIZE2/3/4/5 use `20/30/40/50 + their keyword value`, respectively.
+Thus ordinary SIZE2=1 is mode 21, while the game's SIZE4=4 is mode 44. With no ID2 it always allocates
+a new output. With ID2, ID is the input and ID2 is
 the output: equal output dimensions reuse ID2's own buffer; different dimensions allocate and replace.
 If output `img+0x99 == 1`, ID2 is present, and **both** dimensions shrink, the dispatcher reuses the
 output allocation and skips free/pointer publication, but still calls the mode-specific kernel and then
@@ -841,7 +861,7 @@ unreachable. For the Euphoria 2.0.0 scope, defer ROTATION implementation until a
 site. The 96-case differential and formulas above remain valid static 0.474 reference evidence if that
 happens.
 
-### 7.9 `CGACT[TEXT]` and `CGINFO` [S]
+### 7.9 `CGACT[TEXT]` and `CGINFO` [S, U]
 
 - **`BNO` (kw 56)** simply sets the current font slot `DAT_005b353c = value` (`0x403660`, called at
   `0x429ac6` before the TEXT loop); it does not select a different blitter. All slots use the GDI/DIB
@@ -849,25 +869,27 @@ happens.
   corpus sites (`es_sprite.yst` L847–L1168) use `BNO=1, TEXT=1` to print sprite numbers onto
   `:W2/TX01–03`; slot 1 is configured by FONT commands in that script. At pc614/L815 those commands set
   `ANTIALIASING=0` and `BOLD=0`; the styles feeding these nine writes use equal fill colours and do not
-  select DRAWMODE. The resulting hard 1-bpp path writes each ink pixel as the current colour with
-  **alpha 255**, leaves non-ink destination pixels unchanged, and performs no source-over blend. Thus
-  background pixels between strokes survive a BNO write, while ink pixels are opaque.
-- **Coordinate clamping block (corrects §7.3's earlier wording):** the repeated 12-keyword check
-  after X/Y/X2/Y2/… is **not** a re-execution of geometric ops. Each coordinate is written once; the
-  check only **skips clamping that coordinate into `[0, w]` / `[0, h]`** (`0x427335–0x4273e9`) when a
-  SIZE/MERGE/RESIZE/etc. keyword is present, because the coordinates are then an operation region
-  (negative values allowed). Each image operation runs **once** per `CGACT`, reading the layer's
-  current buffer at that point in the fixed order.
+  select DRAWMODE. Initialisation `0x45c1cb` sets **DRAWMODE=0**. Complete-command Unicorn vectors with
+  an 8×8 controlled DIB show that this default writes the **whole cell**: zero DIB bits become the fill
+  colour `(3,2,1,255)`, while one bits become the background `(0,0,0,255)`. Optional DRAWMODE=1 writes
+  only zero-bit ink with alpha 255 and leaves non-ink destination pixels unchanged. Neither mode performs
+  source-over blending. The earlier claim that the game's default leaves all non-ink pixels untouched was
+  therefore incorrect.
+- **Coordinates and bounds [U]:** TEXT is outside the 12-keyword raw-region set, so X=-1 clamps to 0.
+  An 8×8 cell at X=1 on an 8×8 destination is rejected as a whole; there is no partial right-edge write.
+  Two one-byte glyphs at requested width 16 produced advances of 8, placing their ink at x=0 and x=8.
+  SET=1 selects nine passes (eight directional outline passes plus fill); the observed order and boundary
+  results are in `reverse/evidence/bno_command_vectors.json`.
 
 - `TEXT` (kw 57): per-character loop at `0x428990` calling `0x405544` → `0x43d4c8` (GDI `TextOutA`
   into a per-font 1-bpp `size×size` DIB section, ink bounding box measured) → `0x405d88`/`0x4078f0`
   write the tinted glyph into `img->0x90 + (y*w + x)*4` (1 pass = fill, 9 passes = 8-direction outline + fill).
-  Text is plain pixels in the layer buffer: image ops after text overwrite it, COPY freezes it.
+  Text is plain pixels in the layer buffer: later image commands overwrite it, COPY freezes it.
 - `CGINFO[COLOR=1 ONMOUSE=x ONMOUSE2=y LET=v]` reads `img->0x90` at (x,y) (bounds-checked, −1 outside),
   returns `B | G<<8 | R<<16`; `CGINFO[TRIM=1 …]` scans every alpha byte for the bounding box. Both
   are **command-time CPU reads = barriers** for any deferred surface work.
 
-### 7.9a FONT slots, glyph cells, styles and invalidation [S, C]
+### 7.9a FONT slots, glyph cells, styles and invalidation [S, U, C]
 
 There are **8 font slots** (initialisation loop `0x403788`). FONT (`0x43c830`, game `0x43d3c8`) selects
 a slot with BNO and an installed GDI face by NO/NAME (`0x403670` / `0x4036fc`). Its other keywords fill
@@ -901,6 +923,23 @@ separate atlas advance table. TextOutA starts at cell `(0,0)` and the engine has
 record. Ordinary line pitch/height comes from the text context's metric arrays and the returned cell
 metrics, not from a pre-baked row height.
 
+The real metric scanner `0x43d4c8` was run with controlled DIB/WinAPI stubs. Requested width/height were
+16/20 unless noted:
+
+| Controlled input | Returned `(advance, cell height)` |
+|---|---|
+| fixed-pitch, one-byte character | `(8,20)` |
+| fixed-pitch, two-byte character | `(16,20)` |
+| proportional, ink pattern with extrema exercised | `(6,8)` |
+| proportional, completely blank space cell | `(4,4)` |
+
+The GDI-object preparer `0x43d819` was also executed with stdcall-correct stubs. The first parameter set
+created DIB/DC/font objects; an identical second call returned 0 with **no WinAPI calls**; changing bold
+rebuilt them and issued DeleteObject/DeleteDC first. Independent of that object-cache hit, every glyph
+metric call cleared the DIB and invoked TextOutA again. Two writes through the same character address
+therefore produced two rasterisations, closing the dynamic-string/cache-invalidation question without
+claiming Windows font pixel equivalence.
+
 Space, missing glyphs and half/full-width substitution have no engine special case in this path: GDI
 performs the mapping/rasterisation, and the same metric branch consumes the result. Consequently Windows
 font availability affects those pixels and proportional advances. The port deliberately uses its own
@@ -908,9 +947,9 @@ font stack and must test its chosen space/missing-glyph policy as a port contrac
 
 Fill/outline colour and alpha are applied only when writing `img+0x90`: `0x405554` chooses one fill pass
 or eight directional outline passes plus fill; `0x405d88` / `0x4078f0` implement solid/gradation colour,
-source cell clipping and destination-layer bounds. Thus FONT colour/gradation/outline changes affect the
-next glyph write, without modifying existing pixels. PageClear and later image operations retain their
-separate semantics.
+source-cell row limits and all-or-nothing destination-cell bounds checks. Thus FONT colour/gradation/outline
+changes affect the next glyph write, without modifying existing pixels until that write. PageClear and
+later image operations retain their separate semantics.
 
 `0x43d819` caches **GDI objects**, keyed per slot by glyph-pointer/face parameters, requested sizes,
 bold flag and enumerated face index. A key change deletes and recreates HFONT, HBITMAP and HDC. A cache
@@ -1224,16 +1263,16 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 |---|---|---|
 | Six rendering questions (§10), MERGE formulas & 22 540 vectors (§7.5), control-flow stacks (§6), SAVE thumbnail (§9) | High confidence | Cross-checked in both builds; key kernels/handlers also executed under Unicorn. |
 | RESIZE fill value | **Corrected twice; Unicorn-closed** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b. |
-| CGACT coordinate check block | **Corrected** | Skips coordinate clamping when an op keyword is present; does not re-run geometric ops. |
+| Complete CGACT handler | **Command-level Unicorn; corrected** | Six vectors cover real argument decoding, one-time ID lookup, COPY2, raw/clamped coordinates and reversed regions. Clamp ends at w−1/h−1; only the listed 12 keywords bypass it. SIZE and MEIDO terminate the command, so pixel operations are selected by priority rather than chained (§7.3). |
 | `LET` system-variable writes | **Corrected again** | The strict root-lvalue walk finds 75 writes across 17 slots: 24 dedicated stores plus 51 generic input-counter writes. Array-subscript references are excluded; the conditional generic store rule is in §15.4a. |
 | MERGE2 opaque vector | **Corrected and cross-checked** | Normal S=256 dispatch selects `0x402444` and produces `(200,100,50,255)`. `(199,99,51,255)` is a direct `0x402340` probe with `den=256` and signed division; it is not an output of `0x402444` (§7.5). |
 | `img+0x99` single writer (`CG[REMALLOC]`) | High confidence | Only one write site in the whole image; verified in asm. |
-| BNO / FONT | Closed | `0x403660` selects one of 8 GDI/DIB slots. Metrics, styles and invalidation are in §7.9a; no original pre-baked bitmap atlas exists. |
+| BNO / FONT / text state | **Command/state Unicorn; corrected** | Six BNO vectors, four metric/cache groups and four text-state groups are in §5/§7.9/§7.9a. Default DRAWMODE=0 writes the full cell; DRAWMODE=1 is ink-only. No original pre-baked bitmap atlas exists. |
 | SIZE nearest / both SIZE2 bilinear paths / SIZE4 / ROTATION / SAIDO | Unicorn-closed | Exact scalar formulas and boundary vectors are in §7.8–§7.8c. Direct and threaded SIZE2 differ; actual SIZE4=4 has two box-filter paths, while unused SIZE4=1 and negative ROTATION leave defined regions unwritten. Corpus gating: SAIDO uses only SET=32; ROTATION has no dynamic witness. |
 | SAIDO data flow / ROTATION expression | **Corrected** | All 86 SD setters pass 32 or 128 and guards remove 128. ROTATION SET is `360*1000000-RZ`, not float 48; its static implementation priority is deferred until a real replay hit. |
 | REMALLOC resize | **Corrected; Unicorn-closed** | Reuses the allocation and updates w/h, but still runs the pixel kernel. The earlier “pixels untouched” claim was false (§7.8a). |
 | Game layer/img ctor labels | **Corrected** | `0x45af5b` creates a 0x38 layer node + a 0x600 image; the bare image constructor is `0x45e9c4`. |
-| Unicorn IF/RETURN/LOOPEND | Partial | IF, IFEND, RETURN and LOOPEND verified; LOOPBREAK/GOSUB/LET require a fuller engine harness [?]. |
+| Unicorn IF/RETURN/LOOPEND/LET | LET closed; control flow partial | IF, IFEND, RETURN and LOOPEND verified; complete LET has 14 dispatch/read-back vectors (§15.4b). Remaining LOOP/GO/GOSUB/BREAK/CONTINUE/TASK/WAIT entries still require execution vectors [?]. |
 
 ### 15.1 Rules inherited from 0.495 (`DIV-GFX-xxx`) vs. 0.474
 
@@ -1333,7 +1372,7 @@ Control-flow limits add two final boundaries:
   and byte-truncate the depth (`0x43e8c0`, `0x43e948`, `0x4404d8`, `0x440590`). This is out-of-bounds
   state corruption, not a deeper unwind or a clean error; no valid AOT result exists for that input.
 
-### 15.4 The 75 actual system-variable root writes [S, C]
+### 15.4 The 75 actual system-variable root writes [S, U, C]
 
 A strict `(tag u8,len u16,data)` walk covers 12,102 LET assignments with zero parse failures. System
 references use tag `0x56`; their data is `(scope byte, slot u16)`. Only the first variable reference is
@@ -1402,7 +1441,7 @@ The backing state and its real producers/consumers are:
 The previously reported `es_sound`/`es_vomode` locations for dedicated stores were decoder artefacts;
 the actual dedicated-store sites are exactly the 24 rows above.
 
-### 15.4a Generic input-counter writes (the other 51 roots) [S, C]
+### 15.4a Generic input-counter writes (the other 51 roots) [S, U, C]
 
 The remaining slots are `_INP`, `_MOUSE_L`, `_MOUSE_R`, `_KEY_H`, `_KEY_F7`, `_KEY_F12`, `_KEY_BS`,
 `_KEY_ENTER` and `_KEY_SPACE`. LET maps ordinary key/button IDs through `0x6658c3` and calls the common
@@ -1442,6 +1481,30 @@ expressions at those sites; its first four RHS expressions are `16−5 = 11`.
 For AOT, these must stay input-counter writes with the helper's state-dependent rule. Folding them into
 `_KEYLAST`/`_MOUSELAST`, clearing all inputs, or treating assignment as event injection would change
 behaviour.
+
+### 15.4b Complete LET dispatch and immediate read-back [U]
+
+`reverse/scripts/run_let_vectors.py` executed the real LET handler `0x43ed98` for 14 cases. Twelve used
+real left/right expression packets and the real evaluators; the two `_INP` cases controlled only the
+left-value result (slot 122 plus requested index), then executed the real `_INP` branch and store. This
+boundary is explicit in `reverse/evidence/let_command_vectors.json`.
+
+| Case | Write path and immediate result |
+|---|---|
+| `_MENUCODE = 0x123` | real expression read-back 0x123; backing int64 updated |
+| `_MENUCODE = 1.9` (float RHS) | numeric conversion/read-back 1 |
+| `_WINDOW_EXEC_MIN/CLOSE/CAPTION = 0` | each non-zero initial byte became 0; expression read-back 0 |
+| `_KEYLAST/_MOUSELAST = 0` | each non-zero initial latch became 0; expression read-back 0 |
+| `_TEXT/_TEXT_FLAG = ""` | real string evaluator read back empty length 0; unrelated `text+0x68` value 7 stayed 7 |
+| `_MOUSE_L = 3`, state 2 | counter read-back 3 |
+| `_MOUSE_L = 3`, state 0 | counter read-back 0 |
+| `_MOUSE_L = 0`, state 2 | counter read-back 0 |
+| `_INP[1] = 2`, state 2 | real LET branch stored counter 1 = 2 |
+| `_INP[0] = 2`, initial counter 7 | index-0 guard ignored the write; counter stayed 7 |
+
+These vectors close the earlier RHS 1/0 decoding problem at the complete-handler level and confirm that
+none of the dedicated setters synthesizes a window/menu/input action. Generic counters retain the
+state-dependent behaviour described above rather than becoming unconditional assignments.
 
 ### 15.5 Remaining uncovered items
 

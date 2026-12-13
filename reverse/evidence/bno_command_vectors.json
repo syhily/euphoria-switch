@@ -1,0 +1,129 @@
+{
+  "default_drawmode0_full_cell": {
+    "ink_pixel": [
+      0,
+      [
+        3,
+        2,
+        1,
+        255
+      ]
+    ],
+    "non_ink_pixel": [
+      1,
+      [
+        0,
+        0,
+        0,
+        255
+      ]
+    ],
+    "changed_count": 64,
+    "raster_calls": 1,
+    "blit_calls": 1,
+    "default_address": "0x45c1cb"
+  },
+  "optional_drawmode1_ink_only": {
+    "changed_pixels": [
+      [
+        0,
+        [
+          3,
+          2,
+          1,
+          255
+        ]
+      ]
+    ],
+    "raster_calls": 1,
+    "blit_calls": 1
+  },
+  "right_edge_rejects_whole_cell": {
+    "unchanged": true,
+    "raster_calls": 1,
+    "blit_calls": 1
+  },
+  "negative_x_clamped_to_zero": {
+    "changed_pixels": [
+      [
+        0,
+        [
+          3,
+          2,
+          1,
+          255
+        ]
+      ]
+    ],
+    "coordinate": 0
+  },
+  "outline": {
+    "raster_calls": 1,
+    "blit_calls": 9,
+    "coordinates": [
+      [
+        1,
+        4294967295
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        0,
+        4294967295
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        4294967295,
+        4294967295
+      ],
+      [
+        4294967295,
+        0
+      ],
+      [
+        4294967295,
+        1
+      ]
+    ],
+    "changed_count": 64,
+    "note": "Only the centred 8x8 cell fits the 8x8 destination; offset cells are rejected whole."
+  },
+  "two_glyph_advance": {
+    "raster_calls": 2,
+    "blit_calls": 2,
+    "changed_pixels": [
+      [
+        0,
+        [
+          3,
+          2,
+          1,
+          255
+        ]
+      ],
+      [
+        8,
+        [
+          3,
+          2,
+          1,
+          255
+        ]
+      ]
+    ],
+    "advance": 8
+  }
+}

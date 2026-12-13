@@ -21,4 +21,4 @@ python scripts/run_text_vectors.py
 
 Their checked outputs are `evidence/cgact_command_vectors.json` and `evidence/text_state_vectors.json`. Failed superseded harnesses and unfinished probes are excluded. `SHA256SUMS` covers the organized core files.
 
-The main document still contains historical sections whose command-level CGACT wording is being reconciled with the newer vectors. The validated JSON is authoritative for those newly tested transitions until that reconciliation is complete.
+The completed CGACT, BNO, font-metric/cache and text-state vectors have been reconciled into `../docs/RE-EUPHORIA.md`. LET, remaining control-flow entries and LOAD restoration are the next validation work items.

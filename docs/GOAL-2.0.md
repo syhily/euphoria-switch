@@ -34,7 +34,7 @@
 1. **CG 生命周期**：缺失层无 FILE/RID 不创建，返回值、诊断及 `FILE=''` 的 1×1 透明层符合 0.474；消除设置退出 9,696 个伪节点。E=0 在帧规划前跳过，零尺寸保留逻辑状态但不分配纹理/Pass，Alpha=0 只省略不可见绘制。
 2. **像素内核**：按逆向逐整数实现四种 MERGE/MERGE2，包含 opaque-source MERGE2 分支、低字节回绕和精确舍入；所有解码出口统一把 Alpha=0 归一化为 RGB=128。RESIZE 扩展区填 `(128,128,128,0)`；SIZE2 明确选择并测试 direct/threaded 舍入路径，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 另有部分写出规则），SAIDO 实现实际 SET=32 路径。SAIDO 高增益与 ROTATION 的静态公式留作证据，不在无真实命中时扩项。REMALLOC 复用分配但仍执行内核。固定管线 MODE=2 改为 ZERO/INVSRCCOLOR/REVSUBTRACT。独立向量直接来自 `RE-EUPHORIA.md`，不得从生产实现生成预期。
 3. **文字与图像同面**：TEXT 只选择层，不清像素；PageClear 清零整个当前文字层表面而非仅清字形列表；普通文字、位图文字和后续图像操作保持命令顺序。补脚本改字、位图字、图像→文字→清页和 COPY/SAVE 读取。
-4. **状态时序与 CGACT**：分离 pending/live E/A；普通 CGACT/FILE/RESIZE/SIZE 保留 pending 到帧边界，组 CGACT 与组 SX/SY 提前提交，相对 A 基于 live，CGINFO 读 live。CGACT 按 0.474 固定关键字顺序执行，坐标后的 12 关键字检查只决定是否 clamp，不重新执行图像操作；后续操作读取当前缓冲且默认区域不因 SIZE 重算。COPY 保留目标 pending E，COPY2 纯像素和 SAVE 命令期捕获分别验证。
+4. **状态时序与 CGACT**：分离 pending/live E/A；普通 CGACT/FILE/RESIZE/SIZE 保留 pending 到帧边界，组 CGACT 与组 SX/SY 提前提交，相对 A 基于 live，CGINFO 读 live。CGACT 按固定优先级只选择一个像素操作，SIZE/MEIDO 成功后终止本条命令；不得实现 SIZE→MEIDO→RECTPAINT 链。普通坐标 clamp 到 w−1/h−1，只有指定 12 个关键字保留原始有符号区域。COPY 保留目标 pending E，COPY2 纯像素和 SAVE 命令期捕获分别验证。
 5. **收尾**：复杂子层独立求值，静态子树缓存，局部版本向祖先传播；删除受影响旧日志、重放、重复状态和全量屏幕哈希。以 X1/X6、H1–H4、C1–C4、E1–E8 和真实设置/按钮/字体/存档回放退出本阶段。
 
 ### Ⅱ · A4/A5/A8 脚本与初始化性能

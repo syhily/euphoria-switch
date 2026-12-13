@@ -3,12 +3,12 @@ import struct,json
 from uc_cgact import CGAct
 from unicorn.x86_const import UC_X86_REG_ESP
 class BNO(CGAct):
- def __init__(self,pattern=b'\x7f'+b'\xff'*7,outline=0):
+ def __init__(self,pattern=b'\x7f'+b'\xff'*7,outline=0,drawmode=0):
   super().__init__();self.pattern=pattern;self.raster=0;self.blit=[];self.e.p32(0x5b353c,1)
-  self.e.p32(0x7e07a4+4,0x1400f000);self.e.p32(0x7e07c4+4,1);self.e.p32(0x78dc40+8*4,8)
+  self.e.p32(0x7e07a4+4,0x1400f000);self.e.p32(0x7e07c4+4,8);self.e.p32(0x78dc40+8*4,8)
   for a in (0x5b35a0,0x5b35c0):self.e.p32(a+4,0x00010203)
   self.e.p32(0x5b3540+4,8);self.e.p32(0x5b3560+4,8);self.e.p32(0x5b3580+4,8)
-  self.u.mem_write(0x5b35e0+1,b'\0');self.u.mem_write(0x5b35e8+1,b'\0');self.u.mem_write(0x5b35f0+1,b'\0');self.u.mem_write(0x5b35f8+1,b'\x01')
+  self.u.mem_write(0x5b35e0+1,b'\0');self.u.mem_write(0x5b35e8+1,b'\0');self.u.mem_write(0x5b35f0+1,b'\0');self.u.mem_write(0x5b35f8+1,bytes([drawmode]))
  def code(self,u,a,size,ud):
   if a==0x43d4c8:
    self.raster+=1;esp=u.reg_read(UC_X86_REG_ESP);wp=self.r32(esp+0x18);hp=self.r32(esp+0x1c)

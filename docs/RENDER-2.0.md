@@ -21,12 +21,12 @@
 
 ### CGACT / 文字 / SAVE
 
-- CGACT 使用 0.474 固定关键字顺序，与脚本参数排列无关；X/Y/X2/Y2/SX/SY/FX/FY/FX2/FY2/FSX/FSY 后的 12 关键字检查只决定是否 clamp，不重新执行图像操作。一条命令内多个动作顺序执行，ID 只解析一次，后续动作读当前缓冲，SIZE 后默认区域不重算。空区域按具体操作处理：RECTPAINT/MERGE2 的透明标志、RESIZE 的非正尺寸错误等仍可观察，不能统一短路。
+- CGACT 使用 0.474 固定关键字优先级，一条命令最多执行一个像素操作；SIZE/MEIDO 成功后立即结束，不得顺序执行后续 MEIDO/RECTPAINT。ID 只解析一次。普通 X/Y/X2/Y2 clamp 到 w−1/h−1，只有指定 12 个几何/混合关键字保留原始有符号区域，RECTPAINT/TEXT 不在其中。空区域按具体操作处理：反向 RECTPAINT3 可设置透明标志，反向 MERGE2 不改变标志，不能统一短路。
 - 一般区域端点包含 X2/Y2；RESIZE 例外，X/X2/Y/Y2 分别是左/右/上/下相对扩边或裁边量。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都冻结命令位置，源随后改写、销毁或同名重建不影响副本。
 - MERGE/MERGE2 严格按 `RE-EUPHORIA.md §7.5` 四条整数公式执行，包含 S=256 的 MERGE2 专用分支、除法舍入及所有结果低字节回绕。禁止以 saturating/clamp 替代。
 - RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现实际 SET=32 路径。SAIDO 高增益与 ROTATION 的原版公式保留在逆向文档中，只有真实回放命中才进入实现范围。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
 - 每个图片解码出口把 Alpha=0 的像素归一化为 RGBA `(128,128,128,0)`；空文件透明层同样遵守。RECTPAINT2 只改 Alpha，因此透明 RGB 可通过后续命令观察。
-- TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0 和相同填色；硬 1-bpp 路径把墨迹写成当前颜色、Alpha=255，非墨迹目标像素原样保留，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
+- TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0、默认 DRAWMODE=0：1-bpp 路径写整个字格，墨迹为前景色、非墨迹为背景色，Alpha 均为 255；可选 DRAWMODE=1 才只写墨迹并保留非墨迹目标像素。字格越界整体拒绝，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
 - SAVE 捕获命令执行时 ID 对应层的完整冻结版本，不等待帧末、不做整帧软件重建。Euphoria 的 112×84 是脚本预先缩小的源，保存的是当时内容。
 - LOAD 不是整机快照：变量 LOAD 只写已声明变量且不触发 LET 系统变量副作用；图像 LOAD 立即重建目标层，只恢复 w/h/像素，其他保存头字段丢弃，新图像为 live E=1/A=256、pending 清零。任务、控制流、文字进度、声音、随机数和输入锁存不由 LOAD 隐式恢复。
 
