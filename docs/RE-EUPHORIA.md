@@ -419,8 +419,10 @@ suppress clamping. Regions are inclusive and default to the original layer's who
 relative border deltas. Group-ID setup has its own reset at `0x42708a–0x4270bc`.
 
 ID/ID2/ID3/ID4 are looked up once at entry and their layer pointers retained. COPY2 copies ID→ID2 into
-an independent allocation. Since the pixel operations terminate the command, there is no SIZE→MEIDO or
-MEIDO→RECTPAINT current-buffer handoff to reproduce. Empty-region behaviour remains operation-specific:
+an independent allocation with compact output dimensions. A complete-handler probe on a 2×2 source gives
+`X=0,Y=0,X2=-1,Y2=1` → clamped locals `(0,0,0,1)` and a 1×2 target; `(-5,99,-7,88)` → `(0,1,0,1)` and
+one pixel copied from source `(0,1)`. Since the pixel operations terminate the command, there is no
+SIZE→MEIDO or MEIDO→RECTPAINT current-buffer handoff to reproduce. Empty-region behaviour remains operation-specific:
 a reversed RECTPAINT3 vector left pixels unchanged but set `img+0x7e=1`; a reversed MERGE2 vector left
 both pixels and that flag unchanged. RESIZE rejects non-positive output dimensions.
 
@@ -1287,9 +1289,11 @@ registered button index n (L829–L833, pc555–575). The per-frame draw routine
 5. `CGACT[ID=<tmp> SIZE=1 X Y X2 Y2 SX SY]` followed by
    `CGACT[ID=<tmp> RESIZE=1 X=1 Y=1 X2=1 Y2=1]` ×2 (kw 37 = RESIZE) — the layer is shrunk to a
    **1×1 canvas** and then shown with `E=1` (pc1987–1998): a visible layer that cannot produce pixels.
-6. When the slice rectangle is empty the copy is `COPY2 X=0 … X2=-1` → width 0; the dispatcher
-   `malloc`s a 0×0 buffer (`0x429f19`: `malloc(w*h*4 + 8 + h*(w*4))` with w = 0) and publishes it.
-   These are the `BT.OFF.TMP → CLICK` 0×0 logs recorded in `RENDER-2.0.md` (G041).
+6. The earlier interpretation that `COPY2 X=0 … X2=-1` directly produces a 0-wide buffer was incorrect:
+   COPY2 is outside the raw-region set, so the complete handler clamps X2 to 0 and emits a compact
+   one-column copy (§7.3). Empty output still requires a region that is reversed after clamping; the
+   dispatcher can publish its 0×0 allocation. Historical `BT.OFF.TMP → CLICK` 0×0 port logs therefore
+   cannot be used as evidence that X2=-1 bypasses clamping.
 
 So "empty renders" are a property of the ERIS button system: state layers at 1×1, slice layers at
 0×0 or 1×1, and dozens of blank scratch layers, all `E=1` with alpha 255.
