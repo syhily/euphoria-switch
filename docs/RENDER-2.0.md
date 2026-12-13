@@ -93,7 +93,7 @@ YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::
 cargo test --profile fast --locked -p yu-engine --lib matrix::exhaustive -- --include-ignored --test-threads=1
 YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
 YU_MATRIX_GPU=1 YU_MATRIX_CYCLES=9500 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
-export YU_AOT_RS="$PWD/../target/aot2/g010/span.rs"
+export YU_AOT_RS="$PWD/../target/aot2/g042/span.rs"
 YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle -- --ignored --nocapture --test-threads=1
 cargo build --profile fast --locked -p yu-host-switch --bin euphoria-perf
@@ -108,3 +108,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - 工作区格式及全目标、三库 360 测、GPU 矩阵/延迟/隐藏裁剪 3 测、渲染 GPU 7 测通过。固定 10,000 组 3,892,844 条命令，增量 `[2010000,2060000)` 50,000 组 19,458,984 条；历史构造、重放、跳过、不支持和独立像素差异均为 0。报告 `target/render-campaigns/{fixed-0-10000-1797178309973088000,incremental-2010000-2060000-1797178625480308000}.tsv`。
 - AOT `save_roundtrip` 通过，核对冻结版、磁盘缩略图、重启读档及续跑。`target/aot2/g040-final.XI3NO6/report.json` 对照 `g039.gLVyif` 四场景 39 步，脚本计数、帧号、VARACT、审计、诊断和精灵 PNG 一致，critical=0；两轮各有 18 条突发帧、5 条命令密集告警。精灵/悬停预热后半段 p50 为前半段 1.69×/1.70×，留 L0 复测。此前证据见 `git show 329b162:docs/RENDER-2.0.md`。
 - G041：固定 `hover-buttons` 反馈回路加 CLICK 生产位置追踪，当前日志全部来自脚本 0 的 pc1975/2026/2081/2167，源 `BT.OFF.TMP`，目标 CLICK，区域 X=0/X2=-1；保留资源键均为 `cgsys/main/button/btn_click_bt3`，尺寸 0×0，每轮 8 条新项，审计另留 1 条。同步解码对有效资源成功，对该键失败；不擅自改成透明或保留像素。临时 `[DEBUG-G041]` 已全部移除，生产源码相对 G040 无差异。该无效资源回退明列后，当前游戏已迁移范围满足阶段退出，转入 A4/A5。
+- G042：`structured_loop` 以 `Barrier` 保留宿主命令和内层循环，`loop_segments` 安装可恢复原生入口；生成函数核对脚本、循环帧和负限制回退，GOSUB/RETURN/ELSE/SHIFT 不再另走一套循环规则。真实生成覆盖 s26 935→946、947→958、1354→1432，含指定三条热回边；`target/aot2/g042-title.qL6fSr` 记录实际命中。生成 960 块、52 个循环、71 个链接，IR 归档 11,039,026 字节不变；生成 Rust 增加 92,313 字节，本机 perf 二进制增加 112,184 字节。
+- 格式、全目标检查、默认/AOT `yu-rt` 223/225 测和 AOT `save_roundtrip` 通过。固定 10,000 组 3,892,844 条命令通过，历史构造、重放、跳过、不支持及独立像素差异均为 0，报告 `target/render-campaigns/fixed-0-10000-1797181868770458000.tsv`。`g042-final.CQBXuT` 四场景 39 步与 G040 的逻辑命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused 及 capped 200,000/capped+unfused 两组 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，截图为 `g042-{unfused.zNBXDv,cap.0wDHxe,cap-unfused.RaoFMN}`。
+- 四场景合计原生动态 87.61%，原生块 58,846,146→52,501,582（-10.78%），间接分派 34,463,691→34,817,128（+1.03%），A4/A5 未退出。设置场景按旧新/新旧/旧新交错三轮，p50 中位数 1.179→1.132 ms、墙钟 8.069→7.710 s、指定开关页最大帧中位数 80.483→78.399 ms；样本在 `target/aot2/g042/bench/`。G043 优先处理恢复点、嵌套和链接，不能把块数下降外推为阶段性能达标。

@@ -50,6 +50,7 @@ enum Sink {
         hits: [u8; 3],
     },
     EndLoop,
+    Barrier,
     Call(u32),
     Return(u32, u8),
 }
@@ -194,17 +195,43 @@ fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Vec<Statem
         return None;
     };
     let end = end_pc as usize;
-    if !(2..=64).contains(&end.checked_sub(pc)?) {
+    if !(2..=96).contains(&end.checked_sub(pc)?) {
         return None;
     }
     let mut body = Vec::with_capacity(end - pc + 1);
     let mut closes = Vec::new();
+    let mut nested_end = None;
     for (i, &op) in ops.get(pc..=end)?.iter().enumerate() {
-        let stmt = lower(op, exprs)?;
+        let mut stmt = lower(op, exprs).unwrap_or(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::Barrier,
+        });
         let here = pc + i;
+        if let Some(end) = nested_end {
+            stmt.sink = Sink::Barrier;
+            body.push(stmt);
+            if here == end {
+                nested_end = None;
+            }
+            continue;
+        }
+        if let Sink::Loop(inner_end) = stmt.sink {
+            if here != pc {
+                if inner_end as usize >= end {
+                    return None;
+                }
+                nested_end = Some(inner_end as usize);
+                stmt.sink = Sink::Barrier;
+                body.push(stmt);
+                continue;
+            }
+        }
         match stmt.sink {
             Sink::Loop(_) if here == pc => {}
-            Sink::EndLoop if here == end && closes.is_empty() => {}
+            Sink::Loop(_) | Sink::EndLoop if here != end => return None,
+            Sink::EndLoop if closes.is_empty() => {}
             _ if here == end => return None,
             Sink::Branch(0, target, opcode)
                 if opcode != 0
@@ -213,13 +240,60 @@ fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Vec<Statem
             {
                 closes.push(target as usize)
             }
+            Sink::Branch(_, target, _)
+                if (target as usize) > here
+                    && (target as usize) < closes.last().copied().unwrap_or(end) =>
+            {
+                closes.push(target as usize);
+            }
             Sink::EndIf if closes.pop() == Some(here) => {}
-            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) => {}
-            _ => return None,
+            Sink::Declare(..)
+            | Sink::Assign(..)
+            | Sink::Array(..)
+            | Sink::Shift(..)
+            | Sink::Else(..)
+            | Sink::Blend
+            | Sink::Call(..)
+            | Sink::Return(..) => {}
+            Sink::EndIf => return None,
+            _ => stmt.sink = Sink::Barrier,
         }
         body.push(stmt);
     }
     Some(body)
+}
+
+fn loop_segments(body: &[Statement]) -> Vec<(usize, usize)> {
+    let mut segments = Vec::new();
+    let mut start = None;
+    for (i, stmt) in body.iter().enumerate().skip(1) {
+        if stmt.sink == Sink::Barrier {
+            if let Some(start) = start.take() {
+                segments.push((start, i));
+            }
+            continue;
+        }
+        if stmt.sink == Sink::EndLoop && start.is_some_and(|start| start != i) {
+            segments.push((start.take().unwrap(), i));
+        }
+        let begin = *start.get_or_insert(i);
+        if matches!(
+            stmt.sink,
+            Sink::Branch(..)
+                | Sink::Else(..)
+                | Sink::Blend
+                | Sink::EndLoop
+                | Sink::Call(..)
+                | Sink::Return(..)
+        ) {
+            segments.push((begin, i + 1));
+            start = None;
+        }
+    }
+    if let Some(start) = start {
+        segments.push((start, body.len()));
+    }
+    segments
 }
 
 fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
@@ -433,11 +507,11 @@ fn native_block(
 }
 
 fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
-    if let Some(body) = structured_loop(ops, exprs, pc) {
-        return body;
-    }
     if let Some(head) = guarded_scan(ops, exprs, pc) {
         return vec![head];
+    }
+    if let Some(body) = structured_loop(ops, exprs, pc) {
+        return body;
     }
     let mut out = Vec::new();
     for &op in ops.iter().skip(pc).take(12) {
@@ -507,12 +581,13 @@ impl Vm {
             .unwrap();
             total += ops.len();
             let mut covered_until = 0;
+            let mut resume_sites = std::collections::BTreeSet::new();
             for pc in 0..ops.len() {
                 let mut hits = counts.get(&(id, pc)).copied().unwrap_or(0);
                 if let Plan::Loop { end_pc, .. } = ops[pc].plan {
                     hits = hits.max(counts.get(&(id, end_pc as usize)).copied().unwrap_or(0));
                 }
-                if pc < covered_until && hits < 10000 {
+                if pc < covered_until && (hits < 10000 || resume_sites.contains(&pc)) {
                     continue;
                 }
                 let body = native_block(&ops, &builder, &[], pc);
@@ -528,6 +603,14 @@ impl Vm {
                         .filter(|s| matches!(s.sink, Sink::Shift(..)))
                         .count();
                     let score = hits.saturating_mul(shifts.max(1) as u64);
+                    if is_fragmented_loop(&body) {
+                        resume_sites.insert(pc);
+                        resume_sites.extend(
+                            loop_segments(&body)
+                                .into_iter()
+                                .map(|(start, _)| pc + start),
+                        );
+                    }
                     selected.push((score, id, pc, body));
                 }
             }
@@ -683,6 +766,22 @@ fn is_loop(body: &[Statement]) -> bool {
 }
 
 #[cfg(not(target_os = "horizon"))]
+fn is_fragmented_loop(body: &[Statement]) -> bool {
+    is_loop(body)
+        && body.iter().any(|stmt| {
+            matches!(
+                stmt.sink,
+                Sink::Barrier
+                    | Sink::Else(..)
+                    | Sink::Blend
+                    | Sink::Call(..)
+                    | Sink::Return(..)
+                    | Sink::Branch(_, _, 0)
+            ) || matches!(stmt.sink, Sink::Branch(alt, _, _) if alt != 0)
+        })
+}
+
+#[cfg(not(target_os = "horizon"))]
 #[derive(Default)]
 struct BlockValues {
     live: std::collections::BTreeMap<Reg, usize>,
@@ -759,6 +858,10 @@ fn row_run(body: &[Statement]) -> usize {
 
 #[cfg(not(target_os = "horizon"))]
 fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
+    if is_fragmented_loop(body) {
+        emit_fragmented_loop(out, id, pc, body);
+        return;
+    }
     writeln!(
         out,
         "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{"
@@ -863,6 +966,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 }
             },
             Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
+            Sink::Barrier => unreachable!(),
             Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
             Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
         }
@@ -898,6 +1002,141 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         }
     }
     out.push_str("Some(())}\n");
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn emit_fragmented_statement(
+    out: &mut String,
+    id: u32,
+    here: usize,
+    stmt: &Statement,
+    values: &mut BlockValues,
+) -> usize {
+    let mut ids = Vec::with_capacity(stmt.regs.len());
+    for local in &stmt.regs {
+        let reg = BlockValues::operand(local, &ids);
+        if let Some(&id) = values.live.get(&reg) {
+            ids.push(id);
+            continue;
+        }
+        let r = values.next;
+        values.next += 1;
+        ids.push(r);
+        let rhs = match &reg {
+            Reg::Imm(n) => format!("{n}i64"),
+            Reg::Load(v) => format!("vm.store.scalar_int(at({v}))?"),
+            Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
+            Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
+            Reg::StrArgEq(which, i, span, ne) => format!("i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"),
+            Reg::StrArrEq(arr, i, var, ne) => format!("i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"),
+            Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
+            Reg::Param(ret, slot) => format!(
+                "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
+                if *ret { "ret" } else { "args" }
+            ),
+            Reg::Binary(op, a, b) => format!("int_binary({op},r{a},r{b})"),
+            Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
+        };
+        writeln!(out, "let r{r}:i64={rhs};").unwrap();
+        values.live.insert(reg, r);
+    }
+    let val = ids.get(stmt.result).copied().unwrap_or_default();
+    match &stmt.sink {
+        Sink::Declare(v) => writeln!(out, "vm.store.reset_scalar_int(at({v}),r{val});"),
+        Sink::Assign(v, op) => writeln!(
+            out,
+            "if !vm.store.write_scalar_int_op(at({v}),{op},r{val}) {{return None;}}"
+        ),
+        Sink::Array(v, op, indices) => {
+            let args = indices
+                .iter()
+                .map(|&i| format!("r{}", ids[i]))
+                .collect::<Vec<_>>()
+                .join(",");
+            writeln!(
+                out,
+                "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
+            )
+        }
+        Sink::Branch(alt, end, opcode) => {
+            writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;")
+        }
+        Sink::EndIf => writeln!(
+            out,
+            "st.if_stack.pop()?;st.base_a=st.if_stack.len() as u8;st.pc={};",
+            here + 1
+        ),
+        Sink::Shift(v, string, push) => {
+            let space = if *string { "Dollar" } else { "At" };
+            writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.varact_calls=vm.varact_calls.saturating_add(1);")
+        }
+        Sink::Else(next) => writeln!(
+            out,
+            "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}} else if {next}!=0 {{{next}}}else{{end}};",
+            here + 1
+        ),
+        Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
+        Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
+        Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
+        Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
+        Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
+        Sink::Barrier => unreachable!(),
+        _ => unreachable!("non-integer statement in fragmented loop"),
+    }
+    .unwrap();
+    if matches!(
+        stmt.sink,
+        Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..)
+    ) {
+        writeln!(out, "st.pc={};", here + 1).unwrap();
+    }
+    values.commit(&stmt.sink, &ids, stmt.result);
+    val
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
+    let Sink::Loop(end) = body[0].sink else {
+        unreachable!()
+    };
+    writeln!(
+        out,
+        "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let mut entry_pc=Some(st.pc);if st.pc!={pc} && st.loops.last().is_some_and(|frame|frame.limit<0) {{return None;}}"
+    )
+    .unwrap();
+    writeln!(out, "if st.pc=={pc} {{").unwrap();
+    let limit = emit_fragmented_statement(out, id, pc, &body[0], &mut BlockValues::default());
+    writeln!(
+        out,
+        "entry_pc=None;if r{limit}<0 {{return Some(());}}}} loop {{if st.script_id!={id} || !st.loops.last().is_some_and(|frame|frame.body_pc=={} && frame.end_pc=={end}) {{return None;}} match st.pc {{",
+        pc + 1
+    )
+    .unwrap();
+    for (start, end) in loop_segments(body) {
+        writeln!(out, "{}=>{{", pc + start).unwrap();
+        let mut values = BlockValues::default();
+        for (i, stmt) in body[start..end].iter().enumerate() {
+            let here = pc + start + i;
+            emit_fragmented_statement(out, id, here, stmt, &mut values);
+            if matches!(stmt.sink, Sink::Call(..) | Sink::Return(..)) {
+                writeln!(
+                    out,
+                    "if entry_pc!=Some({here}) {{hit(vm,{});}}return Some(());",
+                    stmt.opcode
+                )
+                .unwrap();
+            } else {
+                writeln!(
+                    out,
+                    "if entry_pc!=Some({here}) {{hit(vm,{});}}entry_pc=None;",
+                    stmt.opcode
+                )
+                .unwrap();
+            }
+        }
+        out.push_str("}\n");
+    }
+    out.push_str("_=>return Some(())}}}\n");
 }
 
 #[cfg(yu_aot)]
@@ -1413,6 +1652,13 @@ fn install_entries(
         }
         installed.push((Dispatch::Single(run), ops[pc]));
         ops[pc].plan = Plan::Native((installed.len() - 1) as u32);
+        if is_fragmented_loop(&ir) {
+            for (start, _) in loop_segments(&ir) {
+                let at = pc + start;
+                installed.push((Dispatch::Single(run), ops[at]));
+                ops[at].plan = Plan::Native((installed.len() - 1) as u32);
+            }
+        }
     }
     for &(pc, _, _, link) in entries.iter().rev() {
         let Some((run, targets)) = link else { continue };
@@ -1701,10 +1947,89 @@ mod tests {
         ];
         assert_eq!(block(&ops, &[], 0).len(), 6);
         ops[3] = op(Plan::Gosub(0));
+        #[cfg(not(target_os = "horizon"))]
+        assert!(is_fragmented_loop(&block(&ops, &[], 0)));
+        ops[3] = op(Plan::Loop {
+            limit: ExprRef::Const(1),
+            end_pc: 5,
+        });
         assert_eq!(block(&ops, &[], 0).len(), 1);
         ops[3] = scalar(ExprRef::Const(2));
-        ops[4] = Op::GENERIC;
+        ops[5] = Op::GENERIC;
         assert_eq!(block(&ops, &[], 0).len(), 1);
+    }
+
+    #[test]
+    fn host_commands_split_a_loop_without_splitting_its_back_edge() {
+        let ops = [
+            Op {
+                opcode: 41,
+                plan: Plan::Loop {
+                    limit: ExprRef::Const(5),
+                    end_pc: 4,
+                },
+            },
+            scalar(ExprRef::Const(1)),
+            Op::GENERIC,
+            scalar(ExprRef::Const(2)),
+            Op {
+                opcode: 44,
+                plan: Plan::LoopEnd,
+            },
+        ];
+        let body = block(&ops, &[], 0);
+        assert_eq!(body.len(), 5);
+        assert!(body.iter().any(|stmt| stmt.sink == Sink::Barrier));
+        assert_eq!(loop_segments(&body), vec![(1, 2), (3, 4), (4, 5)]);
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 0, &body);
+            assert_eq!(generated.matches("start_loop(").count(), 1);
+            assert_eq!(generated.matches("next_loop(").count(), 1);
+            assert!(generated.contains("match st.pc"));
+            assert!(generated.contains("frame.limit<0"));
+            assert!(generated.contains("frame.body_pc==1 && frame.end_pc==4"));
+        }
+        #[cfg(yu_aot)]
+        {
+            let single: Native = |_, _| Some(());
+            let expected = format!("{body:?}");
+            let entries = [(0, expected.as_str(), single, None)];
+            let mut installed_ops = ops;
+            let installed =
+                install_entries(&entries, &mut installed_ops, &ScriptBuilder::default(), &[]);
+            assert_eq!(installed.len(), 4);
+            for pc in [0, 1, 3, 4] {
+                assert!(matches!(installed_ops[pc].plan, Plan::Native(_)));
+            }
+            assert!(matches!(installed_ops[2].plan, Plan::Generic));
+            assert_eq!(installed_ops[2].opcode, Op::GENERIC.opcode);
+        }
+    }
+
+    #[test]
+    fn nested_loop_remains_a_host_region_inside_the_native_outer_loop() {
+        let op = |plan| Op { opcode: 1, plan };
+        let ops = [
+            op(Plan::Loop {
+                limit: ExprRef::Const(2),
+                end_pc: 6,
+            }),
+            scalar(ExprRef::Const(1)),
+            op(Plan::Loop {
+                limit: ExprRef::Const(3),
+                end_pc: 4,
+            }),
+            Op::GENERIC,
+            op(Plan::LoopEnd),
+            scalar(ExprRef::Const(2)),
+            op(Plan::LoopEnd),
+        ];
+        let body = block(&ops, &[], 0);
+        assert_eq!(body.len(), 7);
+        assert!((2..=4).all(|pc| body[pc].sink == Sink::Barrier));
+        assert_eq!(loop_segments(&body), vec![(1, 2), (5, 6), (6, 7)]);
     }
 
     #[cfg(not(target_os = "horizon"))]
