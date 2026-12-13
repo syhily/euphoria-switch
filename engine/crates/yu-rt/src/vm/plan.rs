@@ -2700,6 +2700,9 @@ impl Vm {
                 let Some(limit) = self.eval_expr_ref(st, script_id, plan.limit) else {
                     return Ok(None);
                 };
+                if self.fused_commands.is_none() {
+                    return enter_loop(st, pc, pc + 2, limit);
+                }
                 if st.loops.len() >= NEST_LIMIT || limit < 0 {
                     return Ok(None);
                 }
@@ -3348,8 +3351,8 @@ fn skip_fused_if_end(
     if fused_end_opcode == 0 {
         return false;
     }
+    let Some(extra) = extra else { return false };
     if st.pc != end_pc {
-        let Some(extra) = extra else { return false };
         if st.if_stack.len() >= NEST_LIMIT {
             return false;
         }
@@ -3605,6 +3608,7 @@ mod tests {
         });
         let mut hits = super::super::CommandHits::new(12);
 
+        assert!(!skip_fused_if_end(&mut st, &mut hits, &mut None, 1, 11));
         assert!(!skip_fused_if_end(&mut st, &mut hits, &mut None, 7, 11));
         assert_eq!((st.pc, hits.by_opcode[11]), (1, 0));
         let mut extra = Some(0);
