@@ -1,3 +1,4 @@
+pub mod composite;
 pub mod glyph;
 pub mod merge;
 

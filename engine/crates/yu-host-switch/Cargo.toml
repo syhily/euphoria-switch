@@ -23,6 +23,7 @@ wgpu = "31"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
+yu-gfx = { path = "../yu-gfx", features = ["capture-probe"] }
 yu-sound = { path = "../yu-sound" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]

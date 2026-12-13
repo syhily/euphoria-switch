@@ -36,6 +36,14 @@ enum Step {
     Child(usize, i64, i64, i64, bool),
     Tint(usize, u32),
     GroupCopy(usize, bool, Option<Rect>),
+    Picture {
+        screen: bool,
+        rgb: u32,
+        x: i64,
+        y: i64,
+        z: i64,
+    },
+    FreezePicture(bool),
     ScreenTile(i64, i64),
     ScreenCopy(bool),
     DropGroup,
@@ -73,6 +81,13 @@ fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
 fn bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
     let [_, r, g, b] = rgb.to_be_bytes();
     [[r, g, b, 255], [b, r, g, 0], [g, b, r, 128], [!r, !g, !b, 255]]
+}
+
+fn reference_over(dst: &mut [u8], src: &[u8]) {
+    let opacity = f64::from(src[3]) / 255.0;
+    for (d, &s) in dst.iter_mut().zip(src) {
+        *d = (f64::from(*d) * (1.0 - opacity) + f64::from(s) * opacity).round() as u8;
+    }
 }
 
 fn reference_tint(pixels: &mut [u8], gain: u32) {
@@ -130,7 +145,7 @@ struct PanelChild {
     y: i64,
     z: i64,
     visible: bool,
-    color: Option<[u8; 4]>,
+    pixels: Option<[[u8; 4]; 4]>,
 }
 
 // This model owns flat byte arrays. It never reads engine frame, texture or operation types.
@@ -258,6 +273,31 @@ impl Model {
                 }
                 self.tinted = false;
             }
+            Picture { screen, rgb, x, y, z } => {
+                let pixels = bitmap_fixture(rgb);
+                if screen {
+                    self.tile = Some((x, y));
+                    self.layers[1] = Some(pixels.concat());
+                    self.sizes[1] = (2, 2);
+                    self.visible[1] = true;
+                    self.alpha[1] = 256;
+                } else {
+                    self.children[1] = Some(PanelChild {
+                        x,
+                        y,
+                        z,
+                        visible: true,
+                        pixels: Some(pixels),
+                    });
+                }
+            }
+            FreezePicture(screen) => {
+                if screen {
+                    self.layers[1].as_ref()?;
+                } else {
+                    self.children[1]?.pixels?;
+                }
+            }
             ScreenTile(x, y) => {
                 self.tile = Some((x, y));
                 self.layers[1] = Some([0, 0, 0, 255].repeat(4));
@@ -276,7 +316,7 @@ impl Model {
                     let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
                     if (0..w as i64).contains(&dx) && (0..h as i64).contains(&dy) {
                         let start = (dy as usize * w + dx as usize) * 4;
-                        pixels[start..start + 4].copy_from_slice(pixel);
+                        reference_over(&mut pixels[start..start + 4], pixel);
                     }
                 }
                 self.layers[3] = Some(pixels);
@@ -309,26 +349,28 @@ impl Model {
                     y,
                     z,
                     visible,
-                    color: None,
+                    pixels: None,
                 });
             }
             Tint(i, rgb) => {
                 let [_, r, g, b] = rgb.to_be_bytes();
-                self.children[i].as_mut()?.color = Some([r, g, b, 255]);
+                self.children[i].as_mut()?.pixels = Some([[r, g, b, 255]; 4]);
             }
             GroupCopy(dst, attrs, region) => {
                 let [left, top, right, bottom] = region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
                 let mut pixels = Vec::new();
                 let [Some(a), Some(b)] = self.children else { return None };
-                a.color?;
-                b.color?;
+                let ordered = if a.z <= b.z { [a, b] } else { [b, a] };
                 for y in top..=bottom {
                     for x in left..=right {
-                        let topmost = [a, b]
-                            .into_iter()
-                            .filter(|c| c.visible && (0..2).contains(&(x - c.x)) && (0..2).contains(&(y - c.y)))
-                            .max_by_key(|c| c.z);
-                        pixels.extend(topmost.and_then(|c| c.color).unwrap_or_default());
+                        let mut pixel = [0; 4];
+                        for child in ordered {
+                            let (dx, dy) = (x - child.x, y - child.y);
+                            if child.visible && (0..2).contains(&dx) && (0..2).contains(&dy) {
+                                reference_over(&mut pixel, &child.pixels?[(dy * 2 + dx) as usize]);
+                            }
+                        }
+                        pixels.extend(pixel);
                     }
                 }
                 if attrs || self.layers[dst].is_none() {
@@ -515,6 +557,24 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             act("Y", Value::Int(y)),
         ]),
         BitmapEnd => return call(frame, "CGEND", vec![arg(table, "CGEND", "ID", font())]),
+        Picture { screen, x, y, z, .. } => {
+            let cg = |key, value| arg(table, "CG", key, value);
+            return call(
+                frame,
+                "CG",
+                vec![
+                    cg("ID", if screen { id(1) } else { child(1) }),
+                    cg("FILE", Value::Str(b"glyph".to_vec())),
+                    cg("X", Value::Int(x)),
+                    cg("Y", Value::Int(y)),
+                    cg("Z", Value::Int(z)),
+                ],
+            );
+        }
+        FreezePicture(screen) => {
+            let name = if screen { id(1) } else { child(1) };
+            args.extend([act("ID", name.clone()), act("ID2", name), act("COPY2", Value::Int(1))]);
+        }
         ScreenTile(x, y) => {
             let cg = |key, value| arg(table, "CG", key, value);
             return call(
@@ -884,6 +944,10 @@ impl Runner {
                     source.connect_glyph_loader(&mut gfx);
                     cold = Some(source);
                 }
+                Picture { rgb, .. } => {
+                    gfx.set_asset_size(b"glyph", SizeU32 { width: 2, height: 2 });
+                    self.publish_bitmap(rgb);
+                }
                 BitmapAtlas(color) => {
                     cold = None;
                     self.publish_bitmap(color);
@@ -903,6 +967,9 @@ impl Runner {
             }
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
+            if matches!(step, FreezePicture(_)) {
+                self.publish_bitmap(0x123456);
+            }
             if let Some(source) = &cold {
                 let mut bridge = source.0.borrow_mut();
                 let store = bridge.soft.textures_mut();
@@ -1484,6 +1551,8 @@ fn gpu_command_oracle() {
     cropped_glyph_cases(&mut runner);
     cold_sheet_cases(&mut runner);
     unchanged_screen_cases(&mut runner);
+    picture_cases(&mut runner, false);
+    picture_cases(&mut runner, true);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -1545,6 +1614,56 @@ fn plain_text_rewrites_restore_prior_glyph_in_draw_order() {
         steps.push(Text(0, b'A', 0, 0));
         runner.run((3, 3), 0, &steps).unwrap();
     }
+}
+
+fn picture_cases(runner: &mut Runner, screen: bool) {
+    for size in SIZES {
+        for frozen in [false, true] {
+            for attrs in [false, true] {
+                for x in [-1, 0, 1] {
+                    let mut steps = if screen {
+                        vec![Canvas(0, size), Modify(0, Paint(1, 0x0c2436, None))]
+                    } else {
+                        vec![Child(0, 0, 0, 0, true), Tint(0, 0x0c2436)]
+                    };
+                    steps.push(Picture {
+                        screen,
+                        rgb: 0xdcad30,
+                        x,
+                        y: 0,
+                        z: if screen { 1 } else { x },
+                    });
+                    if frozen {
+                        steps.extend([FreezePicture(screen), Render]);
+                    }
+                    if screen {
+                        steps.extend([ScreenCopy(attrs), End(1), End(0)]);
+                    } else {
+                        steps.extend([GroupCopy(3, attrs, Some([0, 0, 2, 2])), Tint(1, 0xff0000), DropGroup]);
+                    }
+                    steps.extend([Render, End(3), Render]);
+                    runner
+                        .run_stream(size, 42, steps.iter().copied(), |runner, frame, model, gfx| {
+                            if model.layers.iter().all(Option::is_none) && model.children.iter().all(Option::is_none) {
+                                assert!(frame.frozen_pixels.is_empty());
+                            }
+                            runner.render(frame, model, gfx)
+                        })
+                        .unwrap_or_else(|err| panic!("{steps:?} {err:?}"));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn picture_group_copy() {
+    picture_cases(&mut Runner::new(false), false);
+}
+
+#[test]
+fn picture_screen_copy() {
+    picture_cases(&mut Runner::new(false), true);
 }
 
 #[test]
@@ -1924,7 +2043,37 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         Create(2),
         consume_source(rng, size, 0, 2),
         Render,
+        End(0),
+        End(2),
+        End(3),
     ]);
+    for screen in [false, true] {
+        if screen {
+            steps.extend([Canvas(0, size), Modify(0, Paint(1, rng.next(), None))]);
+        } else {
+            steps.extend([Child(0, 0, 0, 0, true), Tint(0, rng.next())]);
+        }
+        steps.push(Picture {
+            screen,
+            rgb: rng.next(),
+            x: rng.take(w + 1) as i64 - 1,
+            y: rng.take(h + 1) as i64 - 1,
+            z: if screen { 1 } else { rng.take(3) as i64 - 1 },
+        });
+        if rng.take(2) == 0 {
+            steps.push(FreezePicture(screen));
+        }
+        if rng.take(2) == 0 {
+            steps.push(Render);
+        }
+        let attrs = rng.take(2) == 0;
+        if screen {
+            steps.extend([ScreenCopy(attrs), End(1), End(0)]);
+        } else {
+            steps.extend([GroupCopy(3, attrs, None), Tint(1, rng.next()), DropGroup]);
+        }
+        steps.extend([Create(2), consume_source(rng, size, 3, 2), Render, End(2), End(3)]);
+    }
     steps
 }
 
@@ -2044,7 +2193,10 @@ fn legal(steps: &[Step]) -> bool {
             BitmapEnd if font.is_some() => font = None,
             CellTint(i, _) if live[i] && cells[i] == Some(false) => cells[i] = Some(true),
             CellDraw(src, dst, ..) if live[src] && live[dst] && src != dst && cells[src] == Some(true) => {}
-            ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
+            Picture { screen: false, .. } if children[1] == 0 => children[1] = 3,
+            Picture { screen: true, .. } | ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
+            FreezePicture(false) if children[1] == 3 => children[1] = 4,
+            FreezePicture(true) if live[1] && matches!(steps[..index], [.., Picture { screen: true, .. }]) => {}
             ScreenCopy(_)
                 if live == [true, true, false, false]
                     && children == [0; 2]
@@ -2061,14 +2213,28 @@ fn legal(steps: &[Step]) -> bool {
                             ScreenTile(..),
                             Modify(1, Paint(1, _, None)),
                             Render
-                        ]
+                        ] | [.., Modify(0, Paint(1, _, None)), Picture { screen: true, .. }]
+                            | [.., Modify(0, Paint(1, _, None)), Picture { screen: true, .. }, Render]
+                            | [
+                                ..,
+                                Modify(0, Paint(1, _, None)),
+                                Picture { screen: true, .. },
+                                FreezePicture(true)
+                            ]
+                            | [
+                                ..,
+                                Modify(0, Paint(1, _, None)),
+                                Picture { screen: true, .. },
+                                FreezePicture(true),
+                                Render
+                            ]
                     ) =>
             {
                 live[3] = true
             }
             Child(i, ..) if children[i] == 0 => children[i] = 1,
             Tint(i, _) if children[i] > 0 => children[i] = 2,
-            GroupCopy(i, ..) if children == [2; 2] => live[i] = true,
+            GroupCopy(i, ..) if children.iter().all(|&state| state >= 2) => live[i] = true,
             DropGroup if children != [0; 2] => children = [0; 2],
             Text(i, ..) if live[i] => {}
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,

@@ -373,6 +373,8 @@ pub struct GfxState {
 
     snapshot_layers_cache: std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
 
+    #[cfg(feature = "capture-probe")]
+    screen_probe: std::cell::RefCell<Option<(LayerId, Option<crate::FrozenSurface>)>>,
     screen_history_builds: u64,
     last_screen_key: std::cell::Cell<Option<u64>>,
 
@@ -596,6 +598,8 @@ impl GfxState {
             screen_snapshots: BTreeMap::new(),
             snapshot_layers_rev: 0,
             snapshot_layers_cache: std::cell::RefCell::new(None),
+            #[cfg(feature = "capture-probe")]
+            screen_probe: Default::default(),
             screen_history_builds: 0,
             last_screen_key: std::cell::Cell::new(None),
             last_screen_capture: None,
@@ -2003,6 +2007,16 @@ impl GfxState {
 
     fn text_revisions_now(&self) -> BTreeMap<LayerId, u64> {
         self.text_draws.iter().map(|(id, t)| (id.clone(), t.revision)).collect()
+    }
+
+    #[cfg(feature = "capture-probe")]
+    pub fn watch_screen_copy(&self, dest: LayerId) {
+        self.screen_probe.replace(Some((dest, None)));
+    }
+
+    #[cfg(feature = "capture-probe")]
+    pub fn take_screen_copy(&self) -> Option<crate::FrozenSurface> {
+        self.screen_probe.take()?.1
     }
 
     pub fn screen_history_builds(&self) -> u64 {
@@ -4598,7 +4612,7 @@ impl GfxState {
         released
     }
 
-    fn freeze_filled_group(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
+    fn freeze_composite(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
         let group = self.nodes.get(source)?;
         let screen = self.is_main_group(source);
         let size = if screen {
@@ -4625,8 +4639,8 @@ impl GfxState {
             height: (y1 - y0 + 1) as u32,
         };
         let clear = if screen { self.config.clear.rgba } else { [0; 4] };
-        let mut result = crate::FrozenSurface::Fill(crate::FrozenFill::new(output, clear)?);
-        let mut rects = smallvec::SmallVec::<[([u8; 4], (i64, i64, i64, i64)); 8]>::new();
+        let mut composite = crate::surface::composite::Composite::new(output, clear);
+        let mut visible = false;
         for id in self.child_order(group).iter() {
             let node = self.nodes.get(id)?;
             let layer = &node.layer;
@@ -4650,24 +4664,17 @@ impl GfxState {
             {
                 return None;
             }
-            let fill = self.layer_fill(id)?;
-            if fill.covered != fill.canvas || fill.rgba[3] != 255 {
-                return None;
-            }
-            let extent = layer.image_size().unwrap_or(fill.display);
+            let surface = self.layer_surface(id)?;
+            let extent = layer.image_size().unwrap_or_else(|| surface.size());
             let left = (x as i64).checked_sub(x0)?;
             let top = (y as i64).checked_sub(y0)?;
-            let right = left.checked_add(i64::from(extent.width) - 1)?;
-            let bottom = top.checked_add(i64::from(extent.height) - 1)?;
-            rects.push((fill.rgba, (left, top, right, bottom)));
+            composite.push(surface, extent, left, top)?;
+            visible = true;
         }
-        if screen && rects.is_empty() {
+        if screen && !visible {
             return None;
         }
-        for (color, rect) in rects {
-            result = result.repaint(crate::surface::Paint::Color(color), Some(rect));
-        }
-        Some(result)
+        composite.finish()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4756,7 +4763,7 @@ impl GfxState {
         let frozen = if texture_copy || source_missing {
             None
         } else if source_is_group {
-            self.freeze_filled_group(source, region)
+            self.freeze_composite(source, region)
         } else {
             sheet.or_else(|| self.layer_surface(source)).and_then(|surface| {
                 let (display, _) = snapshot_region_display(surface.size(), region)?;
@@ -4782,6 +4789,14 @@ impl GfxState {
         if !texture_copy {
             self.reclaim_glyph_chain(dest);
             if let Some(surface) = frozen {
+                #[cfg(feature = "capture-probe")]
+                if source_is_screen && region == CopyRegion::Full {
+                    if let Some((watched, slot)) = self.screen_probe.get_mut() {
+                        if watched == dest && slot.is_none() {
+                            *slot = Some(surface.clone());
+                        }
+                    }
+                }
                 self.glyph_chains.remove(dest);
                 self.prune_rebound_image_ops(dest, false);
                 self.frozen_pixels.insert(

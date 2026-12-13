@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use yu_gfx::surface::composite::blend_normal_integer;
 use yu_gfx::{
     BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction, ImageOp, ImageTargetBase,
     Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw, TextureRef,
@@ -2248,19 +2249,10 @@ fn draw_direct_normal(
                 continue;
             }
             let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
-            if src_alpha == 255 {
-                dst.rgba[dst_index..dst_index + 4].copy_from_slice(&image.rgba[src_index..src_index + 4]);
-                continue;
-            }
-            let a = u32::from(src_alpha);
-            let inv = 255 - a;
-            for channel in 0..3 {
-                let value =
-                    u32::from(image.rgba[src_index + channel]) * a + u32::from(dst.rgba[dst_index + channel]) * inv;
-                dst.rgba[dst_index + channel] = ((value + 127) / 255) as u8;
-            }
-            let value = a * a + u32::from(dst.rgba[dst_index + 3]) * inv;
-            dst.rgba[dst_index + 3] = ((value + 127) / 255) as u8;
+            let target = &mut dst.rgba[dst_index..dst_index + 4];
+            let src = image.rgba[src_index..src_index + 4].try_into().unwrap();
+            let result = blend_normal_integer((*target).try_into().unwrap(), src, src_alpha);
+            target.copy_from_slice(&result);
         }
     }
 }
@@ -2398,24 +2390,6 @@ fn stage_reduce(src: [u8; 4], layer: f64, a: f64, mode: BlendMode, shader_stage:
         ),
         _ => (tex(0) * layer, tex(1) * layer, tex(2) * layer),
     }
-}
-
-fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4] {
-    if src_alpha == 0 {
-        return dst;
-    }
-    if src_alpha == 255 {
-        return src;
-    }
-    let a = u32::from(src_alpha);
-    let inv = 255 - a;
-    let channel = |s: u8, d: u8| ((u32::from(s) * a + u32::from(d) * inv + 127) / 255) as u8;
-    [
-        channel(src[0], dst[0]),
-        channel(src[1], dst[1]),
-        channel(src[2], dst[2]),
-        ((a * a + u32::from(dst[3]) * inv + 127) / 255) as u8,
-    ]
 }
 
 fn blend_pixel_with_stage(

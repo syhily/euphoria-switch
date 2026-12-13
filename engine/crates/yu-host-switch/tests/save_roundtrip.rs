@@ -112,32 +112,20 @@ fn save_restart_and_continue() {
     let saved = scenario(&e);
     let text = e.debug_text_state().unwrap();
     assert!(!text.0.is_empty());
+    e.gfx_state()
+        .unwrap()
+        .watch_screen_copy(yu_gfx::LayerId::new(b":/W0/SLTEMP_"));
     assert!(e
         .call_task_at_label("es.IDBtnTask", b"ES.GAMEMAIN.BTN.MENU.ON")
         .unwrap());
     tick(&mut e, 1);
-    let scene_id = e
-        .last_frame()
+    let frozen = e
+        .gfx_state()
         .unwrap()
-        .passes
-        .iter()
-        .flat_map(|pass| &pass.ops)
-        .find_map(|op| match op {
-            yu_gfx::Op::Copy(copy)
-                if copy.source.is_screen()
-                    && copy.dest.as_bytes() == b":/W0/SLTEMP_"
-                    && copy.region == yu_gfx::CopyRegion::Full =>
-            {
-                Some(copy.id)
-            }
-            _ => None,
-        })
-        .expect("full resolution save scene before the menu overlay");
-    let scene = e
-        .wgpu_renderer_mut()
-        .unwrap()
-        .read_snapshot(scene_id)
-        .expect("frozen save scene");
+        .take_screen_copy()
+        .expect("command-time save scene before menu overlay");
+    let scene = yu_render::core::Surface::from_frozen(&frozen);
+    drop(frozen);
     tick(&mut e, 89);
     call(&mut e, b"ES.MENU.BTN.SAVE.ON");
     const SLOT: &str = "save00001.sd";

@@ -136,6 +136,10 @@ impl Stats {
         }
         for source in [
             "GROUP",
+            "PICTURE_GROUP",
+            "FROZEN_GROUP",
+            "PICTURE_SCREEN",
+            "FROZEN_SCREEN",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -171,6 +175,8 @@ impl Stats {
         let mut alpha = [256; 4];
         let mut sources = [None; 4];
         let mut bitmap = None;
+        let mut group_picture = None;
+        let mut screen_picture = None;
         let mut rendered = false;
         let (mut prev, mut prev2) = (None, None);
         for &step in steps {
@@ -179,12 +185,22 @@ impl Stats {
                 Create(i) | Canvas(i, _) | End(i) => alpha[i] = 256,
                 Copy(src, dst, true, _) => alpha[dst] = alpha[src],
                 ColdCellCopy(i, true, _) | GroupCopy(i, true, _) => alpha[i] = 256,
-                ScreenTile(..) => alpha[1] = 256,
+                ScreenTile(..) | Picture { screen: true, .. } => alpha[1] = 256,
                 ScreenCopy(_) => alpha[3] = 256,
                 Swap(a, b) => alpha.swap(a, b),
                 _ => {}
             }
             let op = match step {
+                Picture { screen, .. } => {
+                    if screen {
+                        live[1] = true;
+                        visible[1] = true;
+                        "SCREEN_PICTURE"
+                    } else {
+                        "GROUP_PICTURE"
+                    }
+                }
+                FreezePicture(_) => "FREEZE_PICTURE",
                 ScreenTile(..) => {
                     live[1] = true;
                     visible[1] = true;
@@ -341,9 +357,20 @@ impl Stats {
                 *self.consumers.entry((source, op)).or_default() += 1;
             }
             match step {
-                ScreenTile(..) => sources[1] = None,
-                ScreenCopy(_) => sources[3] = Some("SCREEN"),
-                GroupCopy(i, ..) => sources[i] = Some("GROUP"),
+                Picture { screen: true, .. } => {
+                    screen_picture = Some("PICTURE_SCREEN");
+                    sources[1] = None;
+                }
+                Picture { screen: false, .. } => group_picture = Some("PICTURE_GROUP"),
+                FreezePicture(true) => screen_picture = Some("FROZEN_SCREEN"),
+                FreezePicture(false) => group_picture = Some("FROZEN_GROUP"),
+                DropGroup | Tint(1, _) => group_picture = None,
+                ScreenTile(..) => {
+                    screen_picture = None;
+                    sources[1] = None;
+                }
+                ScreenCopy(_) => sources[3] = Some(screen_picture.unwrap_or("SCREEN")),
+                GroupCopy(i, ..) => sources[i] = Some(group_picture.unwrap_or("GROUP")),
                 Text(i, ..) => sources[i] = Some("TEXT"),
                 BitmapAtlas(_) => bitmap = Some("BITMAP"),
                 ColdBitmapAtlas(_) => bitmap = Some("COLD_BITMAP"),
