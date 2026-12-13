@@ -616,6 +616,23 @@ impl TableSet {
         aux: Option<&dyn yu_vfs::DataSource>,
         key: [u8; 4],
     ) -> Result<Self, yu_log::Diag> {
+        Self::load_from_with_leniency(src, aux, key, false)
+    }
+
+    pub fn load_from_lenient(
+        src: &dyn yu_vfs::DataSource,
+        aux: Option<&dyn yu_vfs::DataSource>,
+        key: [u8; 4],
+    ) -> Result<Self, yu_log::Diag> {
+        Self::load_from_with_leniency(src, aux, key, true)
+    }
+
+    fn load_from_with_leniency(
+        src: &dyn yu_vfs::DataSource,
+        aux: Option<&dyn yu_vfs::DataSource>,
+        key: [u8; 4],
+        yscf_lenient: bool,
+    ) -> Result<Self, yu_log::Diag> {
         let yscm = YscmTable::from_format(
             yu_format::yscm::CommandTable::parse(
                 &read(src, b"ysbin/ysc.ybn", "ysc")?,
@@ -648,10 +665,12 @@ impl TableSet {
             )
             .map_err(|d| wrap_table("yst_list.ybn", d))?,
         )?;
-        let config = yu_format::yscf::Yscf::parse(
-            &read(src, b"ysbin/yscfg.ybn", "yscfg")?,
-            b"ysbin/yscfg.ybn",
-        )
+        let yscfg_bytes = read(src, b"ysbin/yscfg.ybn", "yscfg")?;
+        let config = if yscf_lenient {
+            yu_format::yscf::Yscf::parse_lenient(&yscfg_bytes, b"ysbin/yscfg.ybn")
+        } else {
+            yu_format::yscf::Yscf::parse(&yscfg_bytes, b"ysbin/yscfg.ybn")
+        }
         .map_err(|d| wrap_table("yscfg.ybn", d))?;
 
         let ycd_bytes = match read(src, b"system/YSCom/YSCom.ycd", "YSCom.ycd") {

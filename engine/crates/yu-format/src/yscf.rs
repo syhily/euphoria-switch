@@ -100,6 +100,14 @@ pub struct Yscf {
 
 impl Yscf {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
+        Self::parse_impl(buf, origin, false)
+    }
+
+    pub fn parse_lenient(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
+        Self::parse_impl(buf, origin, true)
+    }
+
+    fn parse_impl(buf: &[u8], origin: &[u8], lenient: bool) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSCF")?;
         let mut accepted: Vec<Yscf> = Vec::new();
         let mut first_error: Option<Diag> = None;
@@ -108,13 +116,23 @@ impl Yscf {
                 continue;
             }
 
-            match parse_with_layout(buf, origin, header.version, layout) {
+            match parse_with_layout(buf, origin, header.version, layout, lenient) {
                 Ok(y) => accepted.push(y),
                 Err(error) => {
                     if first_error.is_none() {
                         first_error = Some(error);
                     }
                 }
+            }
+        }
+        if lenient && accepted.len() > 1 {
+            let non_empty: Vec<Yscf> = accepted
+                .iter()
+                .filter(|y| !y.title.is_empty())
+                .cloned()
+                .collect();
+            if non_empty.len() == 1 {
+                return Ok(non_empty.into_iter().next().expect("length 1"));
             }
         }
         match accepted.len() {
@@ -142,6 +160,7 @@ fn parse_with_layout(
     origin: &[u8],
     version: u32,
     layout: YscfLayout,
+    lenient: bool,
 ) -> Result<Yscf, Diag> {
     let title_len_off = layout.title_len_off();
     let title_off = layout.title_off();
@@ -154,7 +173,7 @@ fn parse_with_layout(
         YscfLayout::V255 => 0,
         _ => u32_at(buf, 0x28),
     };
-    let title_len = usize::from(u16_at(buf, title_len_off));
+    let declared_title_len = usize::from(u16_at(buf, title_len_off));
     let check = |bad: bool, at: u64, detail: String| -> Result<(), Diag> {
         if bad {
             Err(Diag::fatal(code::YSCF_FIELD, Boundary::Format)
@@ -184,18 +203,25 @@ fn parse_with_layout(
         0x28,
         format!("switch +0x28 = {flag_28}; only 0/1 allowed"),
     )?;
-    check(
-        title_len > 0x80,
-        title_len_off as u64,
-        format!("title length {title_len} exceeds 0x80"),
-    )?;
+    if !lenient {
+        check(
+            declared_title_len > 0x80,
+            title_len_off as u64,
+            format!("title length {declared_title_len} exceeds 0x80"),
+        )?;
+    }
+    let title_len = if lenient {
+        declared_title_len.min(buf.len().saturating_sub(title_off))
+    } else {
+        declared_title_len
+    };
     let end = title_off
         .checked_add(title_len)
         .ok_or_else(|| limit(origin, title_off as u64, "YSCF title length"))?;
     if end > buf.len() {
         return Err(truncated(origin, end, buf.len(), "YSCF title"));
     }
-    if buf[end..].iter().any(|&b| b != 0) {
+    if !lenient && buf[end..].iter().any(|&b| b != 0) {
         return Err(Diag::fatal(code::YSCF_FIELD, Boundary::Format)
             .at_data(origin, end as u64)
             .with_detail(format!(
@@ -332,6 +358,43 @@ mod tests {
         buf[0x4e..].copy_from_slice(title);
 
         let cfg = Yscf::parse(&buf, b"v495/yscfg.ybn").unwrap();
+        assert_eq!(cfg.layout, YscfLayout::New);
+        assert_eq!(cfg.title, title);
+    }
+
+    #[test]
+    fn lenient_clamps_oversized_title_to_file_tail() {
+        let title = b"\xb9\xe2\xd2\xed\xd5\xbd\xbc\xa7 ExS-TiA finale";
+        let mut buf = base(0x4e + title.len());
+        buf[0x4c..0x4e].copy_from_slice(&0x00ffu16.to_le_bytes());
+        buf[0x4e..].copy_from_slice(title);
+
+        let err = Yscf::parse(&buf, b"repack/yscfg.ybn").unwrap_err();
+        assert!(
+            err.to_string().contains("title length 255 exceeds 0x80"),
+            "strict mode must still reject: {err}"
+        );
+
+        let cfg = Yscf::parse_lenient(&buf, b"repack/yscfg.ybn").unwrap();
+        assert_eq!(cfg.layout, YscfLayout::New);
+        assert_eq!(cfg.title, title);
+        assert_eq!((cfg.width, cfg.height), (1280, 720));
+    }
+
+    #[test]
+    fn lenient_ignores_tail_junk_and_picks_titled_layout() {
+        let title = b"REPACKED";
+        let junk = b"JUNK\x01";
+        let mut buf = base(0x4e + title.len() + junk.len());
+        buf[0x4c..0x4e].copy_from_slice(&(title.len() as u16).to_le_bytes());
+        buf[0x4e..0x4e + title.len()].copy_from_slice(title);
+        buf[0x4e + title.len()..].copy_from_slice(junk);
+
+        assert!(
+            Yscf::parse(&buf, b"repack-tail/yscfg.ybn").is_err(),
+            "strict mode must still require zero trailing bytes"
+        );
+        let cfg = Yscf::parse_lenient(&buf, b"repack-tail/yscfg.ybn").unwrap();
         assert_eq!(cfg.layout, YscfLayout::New);
         assert_eq!(cfg.title, title);
     }

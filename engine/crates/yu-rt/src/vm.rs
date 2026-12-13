@@ -116,6 +116,9 @@ pub struct BootConfig {
     pub math3d_position_scale: f64,
 
     pub sjis_lead_remap: Option<u16>,
+
+    pub yscf_lenient: bool,
+
     pub record_events: bool,
 
     pub codecs: CodecConfig,
@@ -159,6 +162,7 @@ impl Default for BootConfig {
             math3d_position_scale: 1.0,
 
             sjis_lead_remap: None,
+            yscf_lenient: false,
             record_events: true,
             codecs: CodecConfig::default(),
             display: DisplayConfig::default(),
@@ -800,7 +804,11 @@ impl Vm {
         aux: Option<Box<dyn yu_vfs::DataSource>>,
         cfg: BootConfig,
     ) -> Result<Self, Diag> {
-        let mut tables = TableSet::load_from(src.as_ref(), aux.as_deref(), cfg.script_key)?;
+        let mut tables = if cfg.yscf_lenient {
+            TableSet::load_from_lenient(src.as_ref(), aux.as_deref(), cfg.script_key)?
+        } else {
+            TableSet::load_from(src.as_ref(), aux.as_deref(), cfg.script_key)?
+        };
         let semantics = crate::semantics::SemanticProfile::from_boot(&tables.boot);
         let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm, &semantics);
         let param_plans = build_param_plans(&tables.boot.yscm);

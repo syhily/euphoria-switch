@@ -748,6 +748,7 @@ impl YpfSource {
                 .with_detail(format!("cannot read index block: {e}"))
         })?;
 
+        let loose = checksum_policy == ChecksumPolicy::Loose;
         let (dialect, profile, data_start, mut entries, stats, warnings) = select_layout(
             &block,
             &profiles,
@@ -756,6 +757,7 @@ impl YpfSource {
             file_len,
             codec,
             &path,
+            loose,
         )?;
 
         let mut lookup = HashMap::new();
@@ -1181,6 +1183,7 @@ fn select_layout(
     file_len: u64,
     codec: Codec,
     path: &Path,
+    loose: bool,
 ) -> Result<LayoutOutcome, Diag> {
     let mut best: Option<Candidate> = None;
     let mut failures: Vec<String> = Vec::new();
@@ -1213,6 +1216,7 @@ fn select_layout(
             data_start,
             file_len,
             profile,
+            loose,
         );
         if candidate.full() {
             best = Some(candidate);
@@ -1425,6 +1429,7 @@ fn parse_index(
     data_start: u32,
     file_len: u64,
     profile: YpfProfile,
+    loose: bool,
 ) -> Candidate {
     let table = profile.len_map.table();
     let meta = profile.meta_len();
@@ -1440,6 +1445,7 @@ fn parse_index(
     let mut reject: Option<(usize, String)> = None;
     let mut zero_padded = false;
     let mut legacy_tail_ignored = false;
+    let mut loose_tail_ignored = false;
 
     for i in 0..entry_count as usize {
         let Some(head) = pos.checked_add(5) else {
@@ -1556,17 +1562,18 @@ fn parse_index(
 
     if reject.is_none() && pos != block.len() {
         let tail = &block[pos..];
-        let zero_padding = entries.len() == entry_count as usize
-            && !tail.is_empty()
-            && tail.len() <= 7
-            && tail.iter().all(|&b| b == 0);
+        let complete = entries.len() == entry_count as usize;
+        let zero_padding =
+            complete && !tail.is_empty() && tail.len() <= 7 && tail.iter().all(|&b| b == 0);
+        let legacy_repack_tail = complete
+            && profile.meta_len() == LEGACY_ENTRY_META_LEN
+            && tail.len() == entry_count as usize * LEGACY_REPACK_TAIL_PER_ENTRY;
         if zero_padding {
             zero_padded = true;
-        } else if entries.len() == entry_count as usize
-            && profile.meta_len() == LEGACY_ENTRY_META_LEN
-            && tail.len() == entry_count as usize * LEGACY_REPACK_TAIL_PER_ENTRY
-        {
+        } else if legacy_repack_tail {
             legacy_tail_ignored = true;
+        } else if loose && complete {
+            loose_tail_ignored = true;
         } else {
             reject = Some((
                 pos,
@@ -1603,7 +1610,8 @@ fn parse_index(
         index_len: block.len(),
         entries,
         consumed: pos.saturating_sub(skip),
-        closed: (pos == block.len() || zero_padded || legacy_tail_ignored) && reject.is_none(),
+        closed: (pos == block.len() || zero_padded || legacy_tail_ignored || loose_tail_ignored)
+            && reject.is_none(),
         name_hash_matches,
         name_key,
         type_counts: type_counts.into_iter().collect(),
@@ -2078,7 +2086,7 @@ mod tests {
 
         block.extend_from_slice(&murmur2(b"abc", 0).to_le_bytes());
 
-        let candidate = parse_index(&block, 1, 0x20, u32::MAX as u64, MODERN);
+        let candidate = parse_index(&block, 1, 0x20, u32::MAX as u64, MODERN, false);
         assert_eq!(candidate.entries[0].data_offset, 1u64 << 32);
         assert_eq!(candidate.entries[0].unknown0, 1);
         assert!(
@@ -2107,7 +2115,7 @@ mod tests {
 
         block.extend_from_slice(&adler32(payload).to_le_bytes());
 
-        let candidate = parse_index(&block, 1, 0x20, 0x100, LEGACY_CRC);
+        let candidate = parse_index(&block, 1, 0x20, 0x100, LEGACY_CRC, false);
         assert_eq!(candidate.entries.len(), 1);
         assert_eq!(candidate.entries[0].name, name);
         assert_eq!(candidate.entries[0].data_offset, 0x20);
@@ -2210,11 +2218,73 @@ mod tests {
         block.extend_from_slice(&adler32(b"").to_le_bytes());
         block.extend_from_slice(&[1, 2, 3, 4, 5]); // 非 4×count
 
-        let candidate = parse_index(&block, 1, 0x20, 0x1000, LEGACY_CRC);
+        let candidate = parse_index(&block, 1, 0x20, 0x1000, LEGACY_CRC, false);
         assert_eq!(candidate.entries.len(), 1);
         assert!(!candidate.closed);
         assert!(candidate.reject.is_some());
         assert!(!candidate.full());
+
+        let candidate = parse_index(&block, 1, 0x20, 0x1000, LEGACY_CRC, true);
+        assert_eq!(candidate.entries.len(), 1);
+        assert!(candidate.reject.is_none());
+        assert!(candidate.closed);
+        assert!(candidate.full(), "tail bytes must not decide the layout");
+    }
+
+    #[test]
+    fn loose_policy_ignores_arbitrary_index_tail_end_to_end() {
+        use std::fs;
+
+        let base = std::env::var_os("YURIS_TEST_TMP")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
+        let dir = base.join(format!("yu-vfs-loose-tail-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("loose-tail.ypf");
+
+        let name = br"bg\dot_sq_4.png";
+        let payload = b"\x89PNG\r\n\x1a\nloose";
+        let mut index = Vec::new();
+        index.extend_from_slice(&crc32(name).to_le_bytes());
+        index.push(name_len_code(name.len() as u8, 473));
+        index.extend(name.iter().map(|b| !*b));
+        index.push(2);
+        index.push(0);
+        index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        index.extend_from_slice(&0u32.to_le_bytes());
+        index.extend_from_slice(&adler32(payload).to_le_bytes());
+
+        let tail = [1u8, 2, 3, 4, 5, 6, 7, 8, 9];
+        let data_start = (HEADER_LEN + index.len() + tail.len()) as u32;
+        let off_pos = 4 + 1 + name.len() + 10;
+        index[off_pos..off_pos + 4].copy_from_slice(&data_start.to_le_bytes());
+
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"YPF\0");
+        bytes.extend_from_slice(&473u32.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&data_start.to_le_bytes());
+        bytes.extend_from_slice(&[0u8; 16]);
+        bytes.extend_from_slice(&index);
+        bytes.extend_from_slice(&tail);
+        bytes.extend_from_slice(payload);
+        fs::write(&path, &bytes).unwrap();
+
+        assert!(
+            YpfSource::open_with_policy(&path, Codec::Cp932, ChecksumPolicy::Strict).is_err(),
+            "strict policy must reject arbitrary trailing index bytes"
+        );
+        let source =
+            YpfSource::open_with_policy(&path, Codec::Cp932, ChecksumPolicy::Loose).unwrap();
+        assert!(source.stats().closed);
+        assert_eq!(source.entries().len(), 1);
+        let key = LookupKey::new(name, Codec::Cp932).unwrap();
+        assert_eq!(source.open(&key).unwrap(), payload);
+
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -2342,10 +2412,10 @@ mod tests {
 
         let mut v004 = MODERN;
         v004.len_map = LenMap::V004;
-        let candidate = parse_index(&block, 1, 0x20, 0x100, v004);
+        let candidate = parse_index(&block, 1, 0x20, 0x100, v004, false);
         assert_eq!(candidate.entries[0].name, name3);
         assert_eq!(candidate.name_hash_matches, 1);
-        let candidate = parse_index(&block, 1, 0x20, 0x100, MODERN);
+        let candidate = parse_index(&block, 1, 0x20, 0x100, MODERN, false);
         assert_ne!(
             candidate.entries.first().map(|e| e.name.as_slice()),
             Some(name3.as_slice()),
@@ -2370,10 +2440,10 @@ mod tests {
 
         let mut v010 = MODERN;
         v010.len_map = LenMap::V010;
-        let candidate = parse_index(&block, 1, 0x20, 0x100, v010);
+        let candidate = parse_index(&block, 1, 0x20, 0x100, v010, false);
         assert_eq!(candidate.entries[0].name, name12);
         assert_eq!(candidate.name_hash_matches, 1);
-        let candidate = parse_index(&block, 1, 0x20, 0x100, MODERN);
+        let candidate = parse_index(&block, 1, 0x20, 0x100, MODERN, false);
         assert_ne!(
             candidate.entries.first().map(|e| e.name.as_slice()),
             Some(name12.as_slice()),
@@ -2575,7 +2645,7 @@ mod tests {
     #[test]
     fn hostile_entry_count_does_not_allocate() {
         let block = vec![0u8; 16];
-        let candidate = parse_index(&block, 99_999, 0x30, 0x30, MODERN);
+        let candidate = parse_index(&block, 99_999, 0x30, 0x30, MODERN, false);
         assert!(candidate.reject.is_some());
         assert!(
             candidate.entries.len() <= 1,

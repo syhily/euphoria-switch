@@ -3636,6 +3636,13 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     let uif = patch_profile.uif.clone();
 
     let font_fallback = patch_profile.execution != yu_format::Codec::Cp932;
+    let yscf_lenient = project.checksum_policy() == ChecksumPolicy::Loose;
+    if yscf_lenient {
+        log::info!(
+            target: "yu-kernel",
+            "[boot] yscfg lenient parsing: clamping title length to remaining file bytes (compat=loose)"
+        );
+    }
     let boot = BootConfig {
         entry_label: opts.entry.clone(),
         fps: opts.fps,
@@ -3666,6 +3673,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         translation,
         math3d_position_scale: resolve_math3d_scale(opts, project),
         sjis_lead_remap: crate::sjis_remap::detect(project.root()).map(|(value, _)| value),
+        yscf_lenient,
         ..BootConfig::default()
     };
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
