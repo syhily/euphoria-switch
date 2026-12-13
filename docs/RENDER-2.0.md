@@ -93,7 +93,7 @@ YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::
 cargo test --profile fast --locked -p yu-engine --lib matrix::exhaustive -- --include-ignored --test-threads=1
 YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
 YU_MATRIX_GPU=1 YU_MATRIX_CYCLES=9500 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
-export YU_AOT_RS="$PWD/../target/aot2/g042/span.rs"
+export YU_AOT_RS="$PWD/../target/aot2/g043/span.rs"
 YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle -- --ignored --nocapture --test-threads=1
 cargo build --profile fast --locked -p yu-host-switch --bin euphoria-perf
@@ -111,3 +111,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - G042：`structured_loop` 以 `Barrier` 保留宿主命令和内层循环，`loop_segments` 安装可恢复原生入口；生成函数核对脚本、循环帧和负限制回退，GOSUB/RETURN/ELSE/SHIFT 不再另走一套循环规则。真实生成覆盖 s26 935→946、947→958、1354→1432，含指定三条热回边；`target/aot2/g042-title.qL6fSr` 记录实际命中。生成 960 块、52 个循环、71 个链接，IR 归档 11,039,026 字节不变；生成 Rust 增加 92,313 字节，本机 perf 二进制增加 112,184 字节。
 - 格式、全目标检查、默认/AOT `yu-rt` 223/225 测和 AOT `save_roundtrip` 通过。固定 10,000 组 3,892,844 条命令通过，历史构造、重放、跳过、不支持及独立像素差异均为 0，报告 `target/render-campaigns/fixed-0-10000-1797181868770458000.tsv`。`g042-final.CQBXuT` 四场景 39 步与 G040 的逻辑命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused 及 capped 200,000/capped+unfused 两组 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，截图为 `g042-{unfused.zNBXDv,cap.0wDHxe,cap-unfused.RaoFMN}`。
 - 四场景合计原生动态 87.61%，原生块 58,846,146→52,501,582（-10.78%），间接分派 34,463,691→34,817,128（+1.03%），A4/A5 未退出。设置场景按旧新/新旧/旧新交错三轮，p50 中位数 1.179→1.132 ms、墙钟 8.069→7.710 s、指定开关页最大帧中位数 80.483→78.399 ms；样本在 `target/aot2/g042/bench/`。G043 优先处理恢复点、嵌套和链接，不能把块数下降外推为阶段性能达标。
+- G043：`if_control_ends` 从结构化 IF 栈提取 ELSE/IFBLEND 终点，`emit_links` 按块内最后一条指令查表并直连。热点 `199→203→207`、`199→205→207` 现可在一次原生链内完成；生成链接 71→77，Rust 增加 1,341 字节，本机 perf 二进制增加 824 字节，IR 不变。新增静态终点与块尾索引回归，翻译目标失效仍由原安装验证阻断链接。
+- 默认/AOT `yu-rt` 225/227 测、全目标检查、AOT `save_roundtrip` 和固定 10,000 组通过；固定报告 `target/render-campaigns/fixed-0-10000-1797182943371811000.tsv`。`g043-final.YnIEhJ` 四场景与 G042 的逐步命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused、capped/capped+unfused 的 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，目录为 `g043-{unfused.PdevF5,cap.S6FDeS,cap-unfused.d2ZOWi}`。
+- 四场景间接分派 34,817,128→33,197,853（-4.65%），直接调用等量增长，原生块、链和 87.61% 动态占比不变；较 G040 间接分派累计下降 3.67%。设置双场景交错三轮的五页峰值中位数 42.358→43.427 ms，墙钟 18.767→18.560 s，尚未证明端到端改善，样本在 `target/aot2/g043/bench/`。G044 接续 RETURN 调用点和嵌套恢复点，阶段门槛保持不变。

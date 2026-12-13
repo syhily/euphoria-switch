@@ -491,6 +491,26 @@ fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) ->
     Some(head)
 }
 
+fn if_control_ends(ops: &[Op]) -> std::collections::BTreeMap<usize, usize> {
+    let mut ends = std::collections::BTreeMap::new();
+    let mut stack = Vec::new();
+    for (pc, op) in ops.iter().enumerate() {
+        match op.plan {
+            Plan::If { end_pc, .. } => stack.push(end_pc as usize),
+            Plan::IfEnd => {
+                stack.pop();
+            }
+            Plan::ElseCond { .. } | Plan::IfBlend => {
+                if let Some(&end) = stack.last() {
+                    ends.insert(pc, end);
+                }
+            }
+            _ => {}
+        }
+    }
+    ends
+}
+
 fn native_block(
     ops: &[Op],
     builder: &ScriptBuilder,
@@ -542,6 +562,7 @@ impl Vm {
         let mut index = String::new();
         let abi = archive::abi(&self);
         let mut selected = Vec::new();
+        let mut control_ends = std::collections::BTreeMap::new();
         let mut total = 0;
         let mut eligible = 0;
         let mut missing = 0;
@@ -556,6 +577,11 @@ impl Vm {
             }
             self.tables.load_script(self.src.as_ref(), id)?;
             let (ops, mut builder) = self.lower_script(id);
+            control_ends.extend(
+                if_control_ends(&ops)
+                    .into_iter()
+                    .map(|(pc, end)| ((id, pc), end)),
+            );
             let script = self.tables.script(id).expect("loaded script");
             for window in &script.windows {
                 builder
@@ -654,7 +680,7 @@ impl Vm {
         for (_, id, pc, body) in &selected {
             emit(&mut code, *id, *pc, body);
         }
-        let links = emit_links(&mut code, &selected);
+        let links = emit_links(&mut code, &selected, &control_ends);
         eprintln!("yu-aot: linked_entries={}", links.len());
         code.push_str("fn entries(id:u32)-> &'static [Entry<'static>] {match id {\n");
         for id in selected
@@ -693,6 +719,7 @@ impl Vm {
 fn emit_links(
     code: &mut String,
     selected: &[(u64, u32, usize, Vec<Statement>)],
+    control_ends: &std::collections::BTreeMap<(u32, usize), usize>,
 ) -> std::collections::BTreeMap<(u32, usize), Vec<usize>> {
     use std::collections::BTreeMap;
     const MAX_DEPTH: usize = 8;
@@ -714,7 +741,20 @@ fn emit_links(
                 };
                 targets.push(otherwise as usize);
             }
-            Sink::Else(alt) => targets.push(alt as usize),
+            Sink::Else(alt) => targets.push(if alt != 0 {
+                alt as usize
+            } else {
+                control_ends
+                    .get(&(*id, pc + body.len() - 1))
+                    .copied()
+                    .unwrap_or(0)
+            }),
+            Sink::Blend => {
+                targets.clear();
+                if let Some(&end) = control_ends.get(&(*id, pc + body.len() - 1)) {
+                    targets.push(end);
+                }
+            }
             Sink::Declare(..)
             | Sink::Assign(..)
             | Sink::Array(..)
@@ -1777,6 +1817,61 @@ mod tests {
             .iter()
             .all(|(dispatch, _)| matches!(dispatch, Dispatch::Single(_))));
         assert!(matches!(translated[2].plan, Plan::Generic));
+    }
+
+    #[test]
+    fn static_if_control_ends_cover_else_and_blend() {
+        let op = |plan| Op { opcode: 1, plan };
+        let ops = [
+            op(Plan::If {
+                cond: ExprRef::Const(1),
+                else_pc: 2,
+                end_pc: 5,
+                fused_end_opcode: 0,
+            }),
+            Op::GENERIC,
+            op(Plan::ElseCond {
+                cond: ExprRef::Const(0),
+                next_pc: 4,
+            }),
+            Op::GENERIC,
+            op(Plan::IfBlend),
+            op(Plan::IfEnd),
+        ];
+        assert_eq!(if_control_ends(&ops), [(2, 5), (4, 5)].into());
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
+    fn links_use_the_last_statements_static_if_end() {
+        let stmt = |sink| Statement {
+            opcode: 7,
+            regs: Vec::new(),
+            result: 0,
+            sink,
+        };
+        let selected = vec![
+            (200_000, 0, 0, vec![stmt(Sink::Branch(2, 4, 0))]),
+            (
+                200_000,
+                0,
+                2,
+                vec![stmt(Sink::Assign(1400, 0)), stmt(Sink::Blend)],
+            ),
+            (200_000, 0, 4, vec![stmt(Sink::EndIf)]),
+            (200_000, 0, 5, vec![stmt(Sink::Else(0))]),
+            (200_000, 0, 7, vec![stmt(Sink::EndIf)]),
+        ];
+        let mut blend_code = String::new();
+        let blend_links = emit_links(&mut blend_code, &selected[..3], &[((0, 3), 4)].into());
+        assert_eq!(blend_links.get(&(0, 2)), Some(&vec![4]));
+        assert!(blend_code.contains("fn link_0_2"));
+        assert!(blend_code.contains("4=>c.step(vm,st,0,4,7,block_0_4)"));
+        let mut else_code = String::new();
+        let else_links = emit_links(&mut else_code, &selected[3..], &[((0, 5), 7)].into());
+        assert_eq!(else_links.get(&(0, 5)), Some(&vec![7]));
+        assert!(else_code.contains("fn link_0_5"));
+        assert!(else_code.contains("7=>c.step(vm,st,0,7,7,block_0_7)"));
     }
 
     #[test]
