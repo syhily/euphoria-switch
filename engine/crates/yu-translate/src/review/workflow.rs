@@ -118,6 +118,7 @@ fn view(
 impl Review {
     pub fn build(opt: Options, last: Option<&Value>) -> Result<Self> {
         let root = &opt.root;
+        progress::stage("读取 HEAD 与会话");
         let head = git::head(root)?;
         let base = git::text(
             root,
@@ -160,10 +161,22 @@ impl Review {
         if !dirs.is_empty() {
             for rev in [head.as_str(), base.as_str()].into_iter().chain(proposal) {
                 if !snapshots.contains_key(rev) {
+                    progress::stage(format!(
+                        "读取 Git 快照 · {} · {} 个文件",
+                        if rev == head {
+                            "HEAD"
+                        } else if rev == base {
+                            "基准"
+                        } else {
+                            "PR"
+                        },
+                        paths.len()
+                    ));
                     snapshots.insert(rev.to_owned(), git::snapshot(root, rev, &dirs)?);
                 }
             }
         }
+        progress::stage("解析审校契约");
         let mut docs = documents::Index::load(root)?;
         docs.contract
             .load_bindings(&root.join("switch/assets/translate"))?;
@@ -193,13 +206,18 @@ impl Review {
         if aux {
             docs.link_choices();
         }
-        for path in &paths {
+        for (index, path) in paths.iter().enumerate() {
             let file = safe_path(root, path)?;
             let id = file
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .context("无效文件名")?
                 .to_owned();
+            progress::tick(
+                index,
+                paths.len(),
+                format!("分析译稿 {id} · 已累计 {total} 处变更"),
+            );
             let data = optional(&file)?;
             let digest = data.as_deref().map(hash);
             let original = store.original(&id, path, data)?;
@@ -290,12 +308,21 @@ impl Review {
         if views.is_empty() && last.is_none() {
             bail!("指定路径没有可审校的场景，请尝试 --full");
         }
+        progress::tick(
+            paths.len(),
+            paths.len(),
+            format!(
+                "分析译稿完成 · 载入 {} 个场景 · {total} 处变更",
+                scenes.len()
+            ),
+        );
         let id = token()?;
         let corpus = if dirs.is_empty() {
             json!([])
         } else {
             corpus::load(root, &dirs, &head, &base, &snapshots, &docs)?
         };
+        progress::stage("读取脚本称呼插值");
         let slots = layout::slots(
             &opt.project,
             scenes
@@ -397,11 +424,16 @@ impl Review {
                 "target": result["target"],
             });
         }
+        progress::stage("恢复会话进度");
         store.restore(&mut public, &docs, &scenes)?;
+        progress::stage("渲染页面");
         let page = render::html(&public)?;
         storage::write(&opt.output, Some(&page))?;
+        let took = progress::seconds()
+            .map(|secs| format!("（用时 {secs:.1}s）"))
+            .unwrap_or_default();
         println!(
-            "已生成 {} 个场景、{total} 处变更: {}",
+            "已生成 {} 个场景、{total} 处变更{took}: {}",
             scenes.len(),
             opt.output.display()
         );
@@ -474,8 +506,10 @@ impl Review {
         Ok(false)
     }
     fn rebuild(&mut self, fetch_pr: bool) -> Result<()> {
+        progress::begin("刷新");
         let mut opt = self.opt.clone();
         if fetch_pr && opt.pr.is_some() {
+            progress::stage("读取 PR 最新状态");
             proposals::refresh(&mut opt)?;
         }
         *self = Self::build(opt, None)?;
@@ -1031,6 +1065,7 @@ impl Review {
         if let Some(url) = source_url {
             result["commitUrl"] = json!(url);
         }
+        progress::begin("提交后重建");
         match Self::build(self.opt.clone(), Some(&result)) {
             Ok(next) => {
                 result["regenerated"] = json!(true);

@@ -6,6 +6,7 @@ mod git;
 pub(crate) use git::{export_translation, text as git_text};
 pub(crate) mod layout;
 mod model;
+mod progress;
 mod proposals;
 use proposals::Target;
 mod quality;
@@ -77,6 +78,17 @@ impl Options {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
+    progress::begin("启动");
+    match start(args) {
+        Err(error) => {
+            progress::newline();
+            Err(error)
+        }
+        run => run,
+    }
+}
+
+fn start(args: impl Iterator<Item = String>) -> Result<()> {
     let mut args = args.peekable();
     if args.peek().is_some_and(|s| s == "--help" || s == "-h") {
         println!("{HELP}");

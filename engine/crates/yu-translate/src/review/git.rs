@@ -163,6 +163,7 @@ pub(super) fn pr_info(root: &Path, id: &str) -> Result<Value> {
 }
 
 pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
+    progress::stage(format!("读取 PR {id} 信息"));
     let info = pr_info(&opt.root, id)?;
     let number = info["number"].as_u64().context("无效 PR 编号")?;
     if id != number.to_string() {
@@ -200,6 +201,7 @@ pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
             "无效 Git 版本"
         );
         if bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]).is_err() {
+            progress::stage(format!("拉取 {reference}"));
             text(
                 &opt.root,
                 &[
