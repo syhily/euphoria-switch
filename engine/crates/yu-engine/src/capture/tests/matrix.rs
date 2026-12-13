@@ -74,6 +74,7 @@ enum Step {
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
     Scale(usize, (usize, usize), bool, Option<Rect>),
+    Scale4(usize, (usize, usize), Option<Rect>),
     ScaleTo(usize, usize, (usize, usize), bool, Option<Rect>),
     Swap(usize, usize),
     Render,
@@ -123,6 +124,41 @@ fn reference_tint(pixels: &mut [u8], gain: u32) {
             pixel[c] = ((u32::from(pixel[c]) * factor) >> 7).min(255) as u8;
         }
     }
+}
+
+fn reference_display_scale(
+    input: &[u8],
+    (w, h): (usize, usize),
+    (dw, dh): (usize, usize),
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(dw * dh * 4);
+    for dy in 0..dh {
+        for dx in 0..dw {
+            let u = (dx as f64 + 0.5) * w as f64 / dw as f64 - 0.5;
+            let v = (dy as f64 + 0.5) * h as f64 / dh as f64 - 0.5;
+            let (x, y) = (u.floor(), v.floor());
+            let (tx, ty) = (u - x, v - y);
+            let texel = |x: i64, y: i64| {
+                if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 {
+                    return [0.0; 4];
+                }
+                let start = (y as usize * w + x as usize) * 4;
+                std::array::from_fn(|c| f64::from(input[start + c]))
+            };
+            let (a, b, c, d) = (
+                texel(x as i64, y as i64),
+                texel(x as i64 + 1, y as i64),
+                texel(x as i64, y as i64 + 1),
+                texel(x as i64 + 1, y as i64 + 1),
+            );
+            for channel in 0..4 {
+                let top = a[channel] * (1.0 - tx) + b[channel] * tx;
+                let bottom = c[channel] * (1.0 - tx) + d[channel] * tx;
+                out.push((top * (1.0 - ty) + bottom * ty).round().clamp(0.0, 255.0) as u8);
+            }
+        }
+    }
+    out
 }
 
 fn reference_scale(
@@ -183,6 +219,7 @@ struct Model {
     asset_seeds: [u64; 4],
     layers: [Option<Vec<u8>>; 4],
     sizes: [(usize, usize); 4],
+    scale_bases: [Option<(Vec<u8>, (usize, usize))>; 4],
     visible: [bool; 4],
     alpha: [i64; 4],
     children: [Option<PanelChild>; 2],
@@ -208,6 +245,7 @@ impl Model {
             asset_seeds: [seed; 4],
             layers: Default::default(),
             sizes: [(w, h); 4],
+            scale_bases: Default::default(),
             visible: [true; 4],
             alpha: [256; 4],
             children: [None; 2],
@@ -685,26 +723,41 @@ impl Model {
                 self.scale = (1, 1);
             }
             Create(i) => {
+                self.scale_bases[i] = None;
                 self.sizes[i] = (w, h);
                 self.layers[i] = Some(fixture(w, h, self.asset_seeds[i], i));
                 self.visible[i] = true;
                 self.alpha[i] = 256;
+            }
+            Scale4(src, size, Some(region)) => {
+                self.execute(Scale(src, size, true, Some(region)))?
+            }
+            Scale4(src, size, None) => {
+                if self.scale_bases[src].is_none() {
+                    self.scale_bases[src] = Some((self.layers[src].clone()?, self.sizes[src]));
+                }
+                let (old, old_size) = self.scale_bases[src].clone().unwrap();
+                self.layers[src] = Some(reference_display_scale(&old, old_size, size));
+                self.sizes[src] = size;
             }
             Scale(src, size, linear, region) | ScaleTo(src, _, size, linear, region) => {
                 let dst = match step {
                     ScaleTo(_, dst, ..) => dst,
                     _ => src,
                 };
-                let old = self.layers[src].as_ref()?;
+                let (old, old_size) = self.scale_bases[src]
+                    .take()
+                    .unwrap_or((self.layers[src].clone()?, self.sizes[src]));
                 if self.layers[dst].is_none() {
                     self.visible[dst] = true;
                     self.alpha[dst] = 256;
                 }
-                self.layers[dst] =
-                    Some(reference_scale(old, self.sizes[src], size, linear, region));
+                self.layers[dst] = Some(reference_scale(&old, old_size, size, linear, region));
                 self.sizes[dst] = size;
+                self.scale_bases[dst] = None;
             }
             Canvas(i, size) => {
+                self.scale_bases[i] = None;
                 assert_eq!(size, (w, h));
                 self.sizes[i] = size;
                 self.layers[i] = Some([0, 0, 0, 255].repeat(w * h));
@@ -712,6 +765,7 @@ impl Model {
                 self.alpha[i] = 256;
             }
             End(i) => {
+                self.scale_bases[i] = None;
                 if i == 1 {
                     self.mode = 0;
                 }
@@ -770,6 +824,7 @@ impl Model {
                     }
                 }
                 self.layers[dst] = Some(out);
+                self.scale_bases[dst] = self.scale_bases[src].clone();
             }
             Swap(a, b) => {
                 self.layers[a].as_ref()?;
@@ -780,6 +835,7 @@ impl Model {
                 self.alpha.swap(a, b);
             }
             Modify(i, op) => {
+                self.scale_bases[i] = None;
                 let (w, h) = self.sizes[i];
                 let bytes = self.layers[i].as_mut()?;
                 let old = bytes.clone();
@@ -1215,6 +1271,15 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             act("ID2", id(b)),
             act("SWAP2", Value::Int(1)),
         ]),
+        Scale4(i, (w, h), rect) => {
+            bounds = rect;
+            args.extend([
+                act("ID", id(i)),
+                act("SIZE4", Value::Int(1)),
+                act("SX", Value::Int(w as i64)),
+                act("SY", Value::Int(h as i64)),
+            ]);
+        }
         Scale(i, (w, h), linear, rect) | ScaleTo(i, _, (w, h), linear, rect) => {
             if let ScaleTo(_, dst, ..) = step {
                 args.push(act("ID2", id(dst)));
@@ -1391,6 +1456,9 @@ impl Runner {
             }
             previous = Some(screens);
             for (i, expected) in model.layers.iter().enumerate() {
+                if model.scale_bases[i].is_some() {
+                    continue;
+                }
                 let Some(expected) = expected else { continue };
                 let layer = gfx
                     .layer(&yu_gfx::path::normalize(NAMES[i], None, false).path)
@@ -1644,6 +1712,39 @@ impl Runner {
         }
         Ok(())
     }
+}
+
+fn size4_direct_cases(runner: &mut Runner) {
+    for size in SIZES {
+        for region in [None, Some([0, 0, size.0 as i64 - 1, size.1 as i64 - 1])] {
+            for cross_frame in [false, true] {
+                for chain in [false, true] {
+                    let mut steps = vec![Create(0), Scale4(0, (5, 4), region)];
+                    if chain {
+                        steps.push(Scale(0, (3, 3), true, None));
+                    }
+                    if cross_frame {
+                        steps.push(Render);
+                    }
+                    if chain || region.is_some() {
+                        steps.extend([Copy(0, 1, false, None), Modify(0, H)]);
+                    }
+                    steps.extend([Render, End(0)]);
+                    if chain || region.is_some() {
+                        steps.push(End(1));
+                    }
+                    runner
+                        .run(size, 42, &steps)
+                        .unwrap_or_else(|err| panic!("{steps:?}: {err:?}"));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn size4_scales_freeze_without_history() {
+    size4_direct_cases(&mut Runner::new(false));
 }
 
 fn direct_changes(runner: &mut Runner, solid: bool) {
@@ -2183,6 +2284,7 @@ fn gpu_command_oracle() {
     text::cases(&mut runner);
     transition::cases(&mut runner);
     region::cases(&mut runner);
+    size4_direct_cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -2808,12 +2910,10 @@ fn consume_source(rng: &mut Rng, size: (usize, usize), src: usize, dst: usize) -
             rng.take(5) as i64 - 2,
         ),
         7 => Mask(src, 2),
-        _ => Scale(
-            src,
-            (1 + rng.take(7), 1 + rng.take(6)),
-            rng.take(2) == 0,
-            None,
-        ),
+        _ => {
+            let size = (1 + rng.take(7), 1 + rng.take(6));
+            Scale(src, size, rng.take(2) == 0, None)
+        }
     }
 }
 
@@ -3473,7 +3573,7 @@ fn legal(steps: &[Step]) -> bool {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
-            Modify(i, _) | Scale(i, ..) | Show(i, _) | Alpha(i, _) if live[i] => {}
+            Modify(i, _) | Scale(i, ..) | Scale4(i, ..) | Show(i, _) | Alpha(i, _) if live[i] => {}
             Swap(a, b) | Merge(a, b, ..) | Mask(a, b) if live[a] && live[b] => {}
             Render => {}
             _ => return false,

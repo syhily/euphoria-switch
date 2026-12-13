@@ -6609,6 +6609,7 @@ impl GfxState {
                 }
                 result
             }
+            SurfaceEdit::Display(size) => surface.with_display(size),
             SurfaceEdit::Mask(mask) => surface.masked(mask),
             SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
@@ -6975,18 +6976,21 @@ impl GfxState {
                     }
                     _ => None,
                 };
+                let edit = if image_action == ImageAction::Other("size4") && region.is_none() {
+                    SurfaceEdit::Display(size)
+                } else {
+                    SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region)
+                };
                 if matches!(
                     image_action,
-                    ImageAction::SizeNearest | ImageAction::SizeBilinear
+                    ImageAction::SizeNearest
+                        | ImageAction::SizeBilinear
+                        | ImageAction::Other("size4")
                 ) && (region.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
-                    && self.update_surface(
-                        dest,
-                        false,
-                        SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region),
-                    )
+                    && self.update_surface(dest, false, edit)
                 {
                     self.set_scaled_size(dest, size);
                     return;
@@ -8994,6 +8998,7 @@ enum SurfaceEdit<'a> {
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
+    Display(SizeU32),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }

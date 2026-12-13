@@ -184,7 +184,11 @@ impl Composite {
             FrozenSurface::Fill(fill) if extent == fill.covered || extent == fill.canvas => {
                 ((0, 0), fill.covered)
             }
-            FrozenSurface::Asset(asset) if extent == asset.region().1 => asset.region(),
+            FrozenSurface::Asset(asset)
+                if mode == BlendMode::Normal || extent == asset.canvas() =>
+            {
+                asset.region()
+            }
             _ => return None,
         };
         let (scale_x, scale_y) = layer.affine_scale();
@@ -192,8 +196,8 @@ impl Composite {
             u32::try_from(u64::from(value).checked_mul(factor.abs() as u64)?).ok()
         };
         let extent = SizeU32 {
-            width: scaled(covered.width, scale_x)?,
-            height: scaled(covered.height, scale_y)?,
+            width: scaled(extent.width, scale_x)?,
+            height: scaled(extent.height, scale_y)?,
         };
         let filter = if extent.width > covered.width || extent.height > covered.height {
             filters.mag

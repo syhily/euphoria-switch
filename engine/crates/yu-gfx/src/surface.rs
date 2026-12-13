@@ -329,6 +329,14 @@ impl FrozenSurface {
         self.edit_pixels(|texture| paint.apply(texture, region))
     }
 
+    pub(crate) fn with_display(mut self, size: SizeU32) -> Self {
+        match &mut self {
+            Self::Fill(fill) => fill.display = size,
+            Self::Asset(asset) => asset.display = size,
+        }
+        self
+    }
+
     pub(crate) fn scaled(mut self, size: SizeU32, linear: bool, region: Option<[i32; 4]>) -> Self {
         let src = self.canvas();
         if let Self::Fill(fill) = &mut self {

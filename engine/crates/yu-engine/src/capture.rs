@@ -646,6 +646,7 @@ mod tests {
                         "SWAP2",
                         "SIZE",
                         "SIZE2",
+                        "SIZE4",
                         "SX",
                         "SY",
                         "TEXT",

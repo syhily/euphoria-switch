@@ -378,6 +378,7 @@ impl Stats {
                         "SIZE_TO"
                     }
                 }
+                Scale4(..) => "SIZE4",
                 Scale(_, _, linear, _) => {
                     if linear {
                         "SIZE2"
@@ -405,6 +406,7 @@ impl Stats {
                 | Copy(src, ..)
                 | Modify(src, _)
                 | Scale(src, ..)
+                | Scale4(src, ..)
                 | ScaleTo(src, ..)
                 | Merge(src, ..)
                 | Mask(src, _) => sources[src],
@@ -511,6 +513,7 @@ impl Stats {
                 | Copy(_, i, ..)
                 | ScaleTo(_, i, ..)
                 | Scale(i, ..)
+                | Scale4(i, ..)
                 | Modify(i, _)
                 | Merge(_, i, ..)
                 | Mask(_, i) => sources[i] = None,
