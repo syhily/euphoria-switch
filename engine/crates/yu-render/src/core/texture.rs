@@ -1397,7 +1397,7 @@ impl TextureStore {
             .min(jobs.len());
         let job_list = jobs.as_slice();
         let next = std::sync::atomic::AtomicUsize::new(0);
-        let decoded: Vec<(usize, Result<(usize, Result<Texture, String>), Diag>)> = std::thread::scope(|scope| {
+        let mut decoded: Vec<(usize, Result<(usize, Result<Texture, String>), Diag>)> = std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for _ in 0..workers {
                 let source = std::sync::Arc::clone(&source);
@@ -1440,6 +1440,7 @@ impl TextureStore {
         let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.decode_us = self.decode_us.saturating_add(elapsed_us);
         let mut read_bytes = 0usize;
+        decoded.sort_unstable_by_key(|(index, _)| *index);
         for (index, outcome) in decoded {
             match outcome {
                 Ok((bytes, result)) => {
