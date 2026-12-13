@@ -958,6 +958,21 @@ impl VariableStore {
         }
     }
 
+    #[cfg(any(yu_aot, test))]
+    #[inline]
+    pub(crate) fn int_row_window<const N: usize>(&self, r: VarRef, row: i64, start: usize) -> Option<[i64; N]> {
+        let slot = self.cell(r)?;
+        let ([rows, cols], SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
+            return None;
+        };
+        let row = usize::try_from(row).ok()?;
+        if row >= *rows || start.checked_add(N)? > *cols {
+            return None;
+        }
+        let offset = row.checked_mul(*cols)?.checked_add(start)?;
+        values.get(offset..)?.first_chunk::<N>().copied()
+    }
+
     #[inline]
     pub fn array_int_nd(&self, r: VarRef, indices: &[i64]) -> Option<i64> {
         let slot = self.cell(r)?;
@@ -2308,6 +2323,29 @@ mod tests {
                 assert_eq!(&store.read(dst, &[0, i]).unwrap(), expected);
             }
         }
+    }
+
+    #[test]
+    fn row_window_stops_at_row_end_and_rechecks_storage_after_restore() {
+        let mut store = VariableStore::new();
+        let r = VarRef::new(VarSpace::At, 1300);
+        store.declare(r, ElemType::Int, &[2, 3], &Value::Int(0));
+        store.restore_elements(r, (1..=6).map(Value::Int).collect()).unwrap();
+        let generation = store.generation();
+        assert_eq!(store.int_row_window::<3>(r, 0, 1), None);
+        assert_eq!(store.int_row_window::<2>(r, 0, 1), Some([2, 3]));
+        assert_eq!(store.int_row_window::<3>(r, 1, 0), Some([4, 5, 6]));
+        assert_eq!(store.int_row_window::<3>(r, -1, 0), None);
+        assert_eq!(store.int_row_window::<3>(r, 2, 0), None);
+        assert_eq!(store.int_row_window::<3>(r, 0, usize::MAX), None);
+        assert_eq!(store.generation(), generation);
+        store.restore_elements(r, vec![Value::Int(7); 6]).unwrap();
+        assert_eq!(store.int_row_window::<2>(r, 1, 2), None);
+        assert_eq!(store.int_row_window::<2>(r, 1, 1), Some([7, 7]));
+        store.declare(r, ElemType::Int, &[6], &Value::Int(9));
+        assert_eq!(store.int_row_window::<2>(r, 0, 0), None);
+        store.reset_scalar_int(r, 1);
+        assert_eq!(store.int_row_window::<2>(r, 0, 0), None);
     }
 
     #[test]

@@ -671,6 +671,31 @@ impl BlockValues {
 }
 
 #[cfg(not(target_os = "horizon"))]
+fn row_run(body: &[Statement]) -> usize {
+    let [Reg::Load(row), Reg::Imm(first), Reg::Cell(array, 0, 1), ..] = body[0].regs.as_slice() else {
+        return 0;
+    };
+    if !(0..=i64::from(i32::MAX)).contains(first) {
+        return 0;
+    }
+    let mut len = 0;
+    for stmt in body.iter().take(8) {
+        let [Reg::Load(r), Reg::Imm(col), Reg::Cell(v, 0, 1), ..] = stmt.regs.as_slice() else {
+            break;
+        };
+        if r != row || v != array || *col != first + len as i64 {
+            break;
+        }
+        len += 1;
+        match &stmt.sink {
+            Sink::Declare(dst) | Sink::Assign(dst, _) if dst != array && dst != row => {}
+            _ => break,
+        }
+    }
+    len
+}
+
+#[cfg(not(target_os = "horizon"))]
 fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     writeln!(
         out,
@@ -679,6 +704,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     .unwrap();
     let loop_body = is_loop(body);
     let mut values = BlockValues::default();
+    let mut window = 0..0;
     for (i, stmt) in body.iter().enumerate() {
         let here = pc + i;
         if loop_body && matches!(stmt.sink, Sink::EndLoop) {
@@ -698,7 +724,20 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 Reg::Imm(n) => format!("{n}i64"),
                 Reg::Load(v) => format!("vm.store.scalar_int(at({v}))?"),
                 Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
-                Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
+                Reg::Cell(v, a, b) => {
+                    if ids.len() == 3 && !window.contains(&i) {
+                        let len = row_run(&body[i..]);
+                        if len > 1 {
+                            window = i..i + len;
+                            writeln!(out, "let row{i}=vm.store.int_row_window::<{len}>(at({v}),r{a},r{b} as usize);").unwrap();
+                        }
+                    }
+                    if ids.len() == 3 && window.contains(&i) {
+                        format!("match row{} {{ Some(ref cells)=>cells[{}], None=>vm.store.array_int_2d(at({v}),r{a},r{b})? }}", window.start, i - window.start)
+                    } else {
+                        format!("vm.store.array_int_2d(at({v}),r{a},r{b})?")
+                    }
+                }
                 Reg::StrArgEq(which,i,span,ne)=>format!("i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"),
                 Reg::StrArrEq(arr,i,var,ne)=>format!("i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"),
                 Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
@@ -1267,6 +1306,28 @@ mod tests {
                 op: 0,
                 value: expr,
             },
+        }
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
+    fn adjacent_row_reads_keep_column_guards_after_prior_writes() {
+        let read = |column, dst| Statement {
+            opcode: 7,
+            regs: vec![Reg::Load(1400), Reg::Imm(column), Reg::Cell(1300, 0, 1)],
+            result: 2,
+            sink: Sink::Declare(dst),
+        };
+        let mut code = String::new();
+        emit(&mut code, 0, 40, &[read(1, 1410), read(2, 1411), read(3, 1412)]);
+        assert_eq!(code.matches("int_row_window::<3>").count(), 1);
+        assert_eq!(code.matches("None=>vm.store.array_int_2d").count(), 3);
+        assert!(code.find("st.pc=41;").unwrap() < code.find("cells[1]").unwrap());
+        assert!(code.find("st.pc=42;").unwrap() < code.find("cells[2]").unwrap());
+        for dst in [1300, 1400] {
+            code.clear();
+            emit(&mut code, 0, 40, &[read(1, dst), read(2, 1411)]);
+            assert!(!code.contains("int_row_window"));
         }
     }
 
