@@ -4995,7 +4995,6 @@ impl GfxState {
             if self.windows.get(&0).is_some_and(|w| !w.visible)
                 || self.movie_overlay.is_some()
                 || self.subtitle_overlay.is_some()
-                || !matches!(region, CopyRegion::Full)
             {
                 return None;
             }

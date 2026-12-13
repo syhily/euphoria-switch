@@ -174,6 +174,7 @@ impl Stats {
             "TRANSITION_SCREEN",
             "GROUP_TRANSITION_GROUP",
             "GROUP_TRANSITION_SCREEN",
+            "REGION_SCREEN",
             "SCREEN",
             "BITMAP",
             "COLD_BITMAP",
@@ -219,7 +220,7 @@ impl Stats {
                 Copy(src, dst, true, _) => alpha[dst] = alpha[src],
                 ColdCellCopy(i, true, _) | GroupCopy(i, true, _) => alpha[i] = 256,
                 ScreenTile(..) | Picture { screen: true, .. } => alpha[1] = 256,
-                ScreenCopy(_) => alpha[3] = 256,
+                ScreenCopy(_) | ScreenCopyRegion(..) => alpha[3] = 256,
                 Swap(a, b) => alpha.swap(a, b),
                 _ => {}
             }
@@ -252,6 +253,15 @@ impl Stats {
                     live[1] = true;
                     visible[1] = true;
                     "SCREEN_TILE"
+                }
+                ScreenCopyRegion(attrs, _) => {
+                    live[3] = true;
+                    visible[3] = true;
+                    if attrs {
+                        "SCREEN_COPY"
+                    } else {
+                        "SCREEN_COPY2"
+                    }
                 }
                 ScreenCopy(attrs) => {
                     live[3] = true;
@@ -454,6 +464,7 @@ impl Stats {
                 ScreenCopy(_) if sources[1] == Some("CROP") && screen_picture.is_none() => {
                     sources[3] = Some("CROP_FILL_SCREEN")
                 }
+                ScreenCopyRegion(..) => sources[3] = Some("REGION_SCREEN"),
                 ScreenCopy(_) => sources[3] = Some(screen_picture.unwrap_or("SCREEN")),
                 GroupCopy(i, ..) => sources[i] = Some(group_picture.unwrap_or("GROUP")),
                 Text(1, ..) => {
@@ -570,6 +581,7 @@ pub(super) fn run(tier: &str) {
         .chain_update(include_bytes!("blend.rs"))
         .chain_update(include_bytes!("transition.rs"))
         .chain_update(include_bytes!("text.rs"))
+        .chain_update(include_bytes!("region.rs"))
         .chain_update(include_bytes!("merge.rs"))
         .chain_update(include_bytes!("campaign.rs"))
         .finalize();

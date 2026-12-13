@@ -3,6 +3,7 @@ mod blend;
 mod campaign;
 mod exhaustive;
 mod merge;
+mod region;
 mod soak;
 mod text;
 mod transition;
@@ -63,6 +64,7 @@ enum Step {
     TintPicture(bool, u32),
     ScreenTile(i64, i64),
     ScreenCopy(bool),
+    ScreenCopyRegion(bool, Rect),
     DropGroup,
     End(usize),
     Show(usize, bool),
@@ -478,7 +480,7 @@ impl Model {
                 self.visible[1] = true;
                 self.alpha[1] = 256;
             }
-            ScreenCopy(_) => {
+            ScreenCopy(_) | ScreenCopyRegion(..) => {
                 let (x, y) = self.tile?;
                 let mut pixels = self.layers[0].as_ref()?.clone();
                 let tile = self.layers[1].as_ref()?;
@@ -514,8 +516,20 @@ impl Model {
                         blend::reference(dst, &source, self.alpha[1], self.mode);
                     }
                 }
+                if let ScreenCopyRegion(_, [left, top, right, bottom]) = step {
+                    let width = (right - left + 1) as usize;
+                    let height = (bottom - top + 1) as usize;
+                    let mut cropped = Vec::with_capacity(width * height * 4);
+                    for y in top..=bottom {
+                        let start = ((y as usize * w) + left as usize) * 4;
+                        cropped.extend_from_slice(&pixels[start..start + width * 4]);
+                    }
+                    pixels = cropped;
+                    self.sizes[3] = (width, height);
+                } else {
+                    self.sizes[3] = (w, h);
+                }
                 self.layers[3] = Some(pixels);
-                self.sizes[3] = (w, h);
                 self.visible[3] = true;
                 self.alpha[3] = 256;
             }
@@ -971,6 +985,14 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                     cg("Z", Value::Int(1)),
                 ],
             );
+        }
+        ScreenCopyRegion(attrs, rect) => {
+            args.extend([
+                act("ID", Value::Str(b":/W0/".to_vec())),
+                act("ID2", id(3)),
+                act(if attrs { "COPY" } else { "COPY2" }, Value::Int(1)),
+            ]);
+            bounds = Some(rect);
         }
         ScreenCopy(attrs) => args.extend([
             act("ID", Value::Str(b":/W0/".to_vec())),
@@ -2160,6 +2182,7 @@ fn gpu_command_oracle() {
     affine::cases(&mut runner);
     text::cases(&mut runner);
     transition::cases(&mut runner);
+    region::cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -2795,16 +2818,18 @@ fn consume_source(rng: &mut Rng, size: (usize, usize), src: usize, dst: usize) -
 }
 
 fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
+    let mut steps = Vec::new();
+    region::generate(rng, size, &mut steps);
     let (w, h) = size;
     let background = rng.next();
-    let mut steps = vec![
+    steps.extend([
         Canvas(0, size),
         Modify(0, Paint(1, background, None)),
         Render,
         Modify(0, Paint(1, !background, None)),
         ScreenTile(rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1),
         Modify(1, Paint(1, rng.next(), None)),
-    ];
+    ]);
     if background & 2 != 0 {
         steps.push(Copy(1, 1, false, Some([1, 0, 1, 1])));
     }
@@ -3327,7 +3352,7 @@ fn legal(steps: &[Step]) -> bool {
             | BitmapDraw(i, ..)
             | GroupCopy(i, ..) => cells[i] = None,
             ScreenTile(..) => cells[1] = None,
-            ScreenCopy(_) => cells[3] = None,
+            ScreenCopy(_) | ScreenCopyRegion(..) => cells[3] = None,
             _ => {}
         }
         match step {
@@ -3394,7 +3419,9 @@ fn legal(steps: &[Step]) -> bool {
             }
             ShowPicture(s, true) if matches!(steps[..index], [.., TintPicture(p, _)] if p == s) => {
             }
-            ScreenCopy(_) if live == [true, true, false, false] && children == [0; 2] => {
+            ScreenCopy(_) | ScreenCopyRegion(..)
+                if live == [true, true, false, false] && children == [0; 2] =>
+            {
                 let prefix = &steps[..index];
                 let prefix = match prefix {
                     [rest @ .., Render] => rest,
