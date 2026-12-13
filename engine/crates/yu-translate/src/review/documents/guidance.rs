@@ -64,7 +64,7 @@ impl Index {
         let coords = coordinates(&body, owner);
         self.docs.insert(
             id.clone(),
-            json!({"id":id,"title":title,"line":n,"path":format!("docs/translate/{file}"),
+            json!({"id":id,"title":title,"line":n,"path":source_path(file),
             "excerpt":body,"kind":kind,"scope":scope,"span":ids.len(),"section":section}),
         );
         for sid in ids {

@@ -50,6 +50,7 @@ impl Index {
                     "核对方式|事件|对应 key|取舍依据" => format!("关联 {}", c[1]),
                     "场景|类型|事件|审校要点" => format!("场景要点 {} {}", c[0], c[1]),
                     "场景|H 行|主要说话人|样例 key" => format!("场景 {}", c[0]),
+                    "绑定 ID|核对要求" | "审次 ID|标题|审校要点" => continue,
                     "在 Review 里|看什么" | "分段|场号|定位" => continue,
                     _ => format!("{} {}", header.split('|').next().unwrap(), c[0]),
                 };
@@ -131,7 +132,7 @@ mod tests {
         let inventory = |rows: &str| {
             let mut index = Index::default();
             index.sources.insert(
-                "docs/translate/glossary.md".into(),
+                "docs/translate/contracts/glossary.md".into(),
                 format!("| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n{rows}"),
             );
             index.inventory()

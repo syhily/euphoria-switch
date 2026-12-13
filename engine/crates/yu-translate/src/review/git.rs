@@ -63,11 +63,20 @@ pub(crate) fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) ->
         None => vec!["ls-files", "--stage", "-z"],
         Some(id) => vec!["ls-tree", "-rz", id],
     };
-    args.extend(["--", "docs/translate", "switch/assets/translate"]);
+    args.extend(["--", documents::CONTRACTS, "switch/assets/translate"]);
+    let legacy: Vec<_> = documents::legacy_files().collect();
+    if let Some(id) = rev {
+        if bytes(root, &["ls-tree", id, "--", documents::CONTRACTS])?.is_empty() {
+            args.extend(legacy.iter().map(String::as_str));
+        }
+    }
     let mut names = vec![];
     let mut hashes = vec![];
     for record in std::str::from_utf8(&bytes(root, &args)?)?.split_terminator('\0') {
         let (info, path) = record.split_once('\t').context("无效 Git 条目")?;
+        if path.starts_with("switch/assets/translate/") && path.ends_with(".md") {
+            continue;
+        }
         let fields: Vec<_> = info.split_whitespace().collect();
         ensure!(
             matches!(fields.first(), Some(&"100644" | &"100755"))

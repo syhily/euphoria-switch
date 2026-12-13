@@ -51,11 +51,7 @@ copied to `sdmc:/switch/euphoria/game/`.
 
 ## Localization
 
-Editable JSONL sources live in [switch/assets/translate/](switch/assets/translate/); the build packs them into the NSP.
-Terminology and style guidance are in [docs/translate/](docs/translate/).
-
-Translation data uses schema `yuris-translate-2`.
-See [NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md) for options.
+See the [translation guide](docs/translate/README.md) for editable JSONL sources, review commands, terminology and style.
 
 ## License
 

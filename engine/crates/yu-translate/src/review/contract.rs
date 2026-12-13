@@ -37,7 +37,7 @@ impl Contract {
             if !active || !line.starts_with('|') || line.trim_matches(['|', '-', ':', ' ']).is_empty() {
                 continue;
             }
-            let doc = format!("style-guide.md:L{}", i + 1);
+            let doc = format!("checks.md:L{}", i + 1);
             ensure!(line.ends_with('|'), "{doc} 机械检查表缺少结束符");
             let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
             if !header {
@@ -74,7 +74,7 @@ impl Contract {
             );
         }
         for id in known {
-            ensure!(self.rules.contains_key(id), "style-guide.md 缺少检测器契约 {id}");
+            ensure!(self.rules.contains_key(id), "checks.md 缺少检测器契约 {id}");
         }
         Ok(())
     }

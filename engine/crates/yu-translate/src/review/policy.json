@@ -59,8 +59,8 @@
     "reference": "参考"
   },
   "files": [
-    "README.md",
-    "style-guide.md",
+    "checks.md",
+    "voices.md",
     "glossary.md",
     "decisions.md",
     "terminology.md",
@@ -68,7 +68,6 @@
     "voice-decisions.md",
     "examples.md",
     "scenes.md",
-    "h-scene-review.md",
-    "translation-style.md"
+    "h-scene-review.md"
   ]
 }

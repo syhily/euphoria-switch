@@ -25,17 +25,11 @@ fn word_scene(key: &str) -> Option<u32> {
 
 impl Index {
     pub(in crate::review) fn link_choices(&mut self) {
-        let path = "docs/translate/style-guide.md";
-        let raw = self.sources.get(path).map(String::as_str).unwrap_or("");
-        let (i, line) = raw
-            .lines()
-            .enumerate()
-            .find(|(_, s)| s.starts_with("- **名签**"))
-            .unwrap_or_default();
+        let binding = self.docs.get("binding:choices").cloned().unwrap_or_default();
         for keys in &self.contract.bindings.choices {
             let doc = format!("choice:{}", keys[0]);
             let title = format!("选项 {}", keys[0]);
-            self.docs.insert(doc.clone(),json!({"id":doc,"kind":"link","title":format!("逐字 · {title}"),"path":path,"line":i+1,"excerpt":line,"keys":keys}));
+            self.docs.insert(doc.clone(),json!({"id":doc,"kind":"link","title":format!("逐字 · {title}"),"path":binding["path"],"line":binding["line"],"excerpt":binding["excerpt"],"keys":keys}));
             for k in keys {
                 self.refs.entry(k.clone()).or_default().push(doc.clone());
             }
@@ -44,7 +38,7 @@ impl Index {
                 keys: keys.clone(),
                 exact: true,
                 doc,
-                note: "同场同日文的选项和分支判断共用译文。".into(),
+                note: binding["excerpt"].as_str().unwrap_or_default().into(),
             });
         }
     }
@@ -152,7 +146,7 @@ impl Index {
                         ensure!(word_scene(key).is_some(), "scenes.md:{n} 无效关联坐标 {key}");
                         self.refs.entry(key.clone()).or_default().push(doc.clone());
                     }
-                    self.docs.insert(doc.clone(),json!({"id":doc,"title":format!("{mode} · {title}"),"path":"docs/translate/scenes.md","line":n,"kind":"link","excerpt":note}));
+                    self.docs.insert(doc.clone(),json!({"id":doc,"title":format!("{mode} · {title}"),"path":source_path("scenes.md"),"line":n,"kind":"link","excerpt":note}));
                     self.links.push(SceneLink {
                         title: title.to_string(),
                         keys,

@@ -43,13 +43,45 @@ fn rows<'a>(raw: &'a str, section: &str, header: &[&str]) -> Result<Vec<(usize, 
     Ok(out)
 }
 impl Index {
+    pub(super) fn review_prompts(&mut self) -> Result<()> {
+        let path = source_path("checks.md");
+        let raw = &self.sources[&path];
+        for (section, prefix, header, required) in [
+            (
+                "名签与选项",
+                "binding",
+                &["绑定 ID", "核对要求"][..],
+                &["names", "choices"][..],
+            ),
+            (
+                "审校提示",
+                "pass",
+                &["审次 ID", "标题", "审校要点"][..],
+                &["compare", "cold", "read", "h"][..],
+            ),
+        ] {
+            let mut missing: BTreeSet<_> = required.iter().copied().collect();
+            for (line, c) in rows(raw, section, header)? {
+                ensure!(missing.remove(c[0]), "checks.md:{line} 未知或重复 ID {}", c[0]);
+                let id = format!("{prefix}:{}", c[0]);
+                let title = if prefix == "pass" {
+                    self.passes.push(id.clone());
+                    c[1]
+                } else {
+                    section
+                };
+                self.docs.insert(
+                    id.clone(),
+                    json!({"id":id,"path":path,"line":line,"title":title,"excerpt":c.last()}),
+                );
+            }
+            ensure!(missing.is_empty(), "checks.md 缺少 {section} ID：{missing:?}");
+        }
+        Ok(())
+    }
     pub(super) fn signals(&mut self, required: bool) -> Result<()> {
         let mut words = BTreeSet::new();
-        let source = |file: &str| {
-            self.sources
-                .get(&format!("docs/translate/{file}"))
-                .map_or("", String::as_str)
-        };
+        let source = |file: &str| self.sources.get(&source_path(file)).map_or("", String::as_str);
         for (n, c) in rows(
             source("decisions.md"),
             "日文判例索引",
@@ -82,11 +114,11 @@ impl Index {
             self.docs.insert(id, target);
         }
         for (n, c) in rows(
-            source("style-guide.md"),
+            source("voices.md"),
             "称呼对读",
             &["说话人", "日文称呼", "对象", "对读译法"],
         )? {
-            let id = format!("style-guide.md:L{n}");
+            let id = format!("voices.md:L{n}");
             let forms: Vec<_> = c[3].split('／').collect();
             ensure!(
                 self.voices.has_profile(c[0])
@@ -103,7 +135,7 @@ impl Index {
                     .is_none(),
                 "{id} 重复称呼"
             );
-            self.docs.insert(id.clone(),json!({"id":id,"line":n,"path":"docs/translate/style-guide.md","title":format!("{}称呼{}",c[0],c[2]),"excerpt":c.join(" · "),"forms":forms}));
+            self.docs.insert(id.clone(),json!({"id":id,"line":n,"path":source_path("voices.md"),"title":format!("{}称呼{}",c[0],c[2]),"excerpt":c.join(" · "),"forms":forms}));
         }
         ensure!(
             !required || (!self.signals.triggers.is_empty() && !self.signals.addresses.is_empty()),

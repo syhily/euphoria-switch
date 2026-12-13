@@ -17,7 +17,7 @@ impl Fixture {
         ] {
             git::text(root, &args)?;
         }
-        let docs = root.join("docs/translate");
+        let docs = root.join("docs/translate/contracts");
         fs::create_dir_all(&docs)?;
         fs::write(
             docs.join("scenes.md"),
@@ -134,11 +134,11 @@ fn references_are_precise() -> Result<()> {
 #[test]
 fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     let f = Fixture::new()?;
-    let dir = f.root().join("docs/translate");
+    let dir = f.root().join("docs/translate/contracts");
     fs::write(dir.join("scenes.md"),"## 剧情阶段\n| 阶段 | 场号范围 | 剧情 | 对读重点 |\n| 大场 | 1–5、7 | 过场 | 回顾 |\n| 支线 | 1–2 | 改称 | 先称姓 |\n## 关键场景\n| 场景 | 类型 | 事件 | 审校要点 |\n| s1 | H | 甲 · 问答 | pc1、3 放慢，接 s2:pc4 |\n| s2–3 | 情感 | 争执 | 接 s1 |\n")?;
     fs::write(dir.join("h-scene-review.md"), "## 甲与乙\n| s1 → s3 | 先急后缓 |\n")?;
     fs::write(
-        dir.join("style-guide.md"),
+        dir.join("voices.md"),
         "## 主要角色\n| 角色 | 身份 | 常用口吻 | 情绪与阶段变化 | 关联名签 |\n| 甲 | 学生 | 轻声 | 逐渐平静 | 甲同学 |\n",
     )?;
     fs::write(
@@ -181,9 +181,9 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
 #[test]
 fn voice_profiles_follow_speakers_fragments_and_explicit_cases() -> Result<()> {
     let f = Fixture::new()?;
-    let docs = f.root().join("docs/translate");
+    let docs = f.root().join("docs/translate/contracts");
     let profiles="## 主要角色\n| 角色 | 身份 | 常用口吻 | 情绪与阶段变化 | 关联名签 |\n| 叶 | 同学 | 轻声 | 急切 | 小叶 |\n| 梨香 | 后辈 | 试探 | 迟疑 | 莉佳、リカ |\n";
-    fs::write(docs.join("style-guide.md"), profiles)?;
+    fs::write(docs.join("voices.md"), profiles)?;
     let table = "## 叶\n| 场景 | 类型 | 审校要点 |\n| s1 | 细读 | pc1–3 问候。 |\n";
     fs::write(docs.join("voice-decisions.md"), table)?;
     let mut rows = parse_rows(&f.file(), FILE)?;
@@ -225,7 +225,7 @@ fn voice_profiles_follow_speakers_fragments_and_explicit_cases() -> Result<()> {
 #[test]
 fn links_sources_and_preserves_scope_and_ambiguous_terms() -> Result<()> {
     let f = Fixture::new()?;
-    let dir = f.root().join("docs/translate");
+    let dir = f.root().join("docs/translate/contracts");
     fs::write(dir.join("scenes.md"), "## 路线\n| 路线 | 场号范围 |\n| 支线 | 1–3 |\n")?;
     fs::write(
         dir.join("h-scene-review.md"),
@@ -247,7 +247,7 @@ fn links_sources_and_preserves_scope_and_ambiguous_terms() -> Result<()> {
     assert_eq!(r.docs.references("s4"), r.docs.references("s5"));
     assert_eq!(r.docs.references("word:s3:pc4"), &["h-scene-review.md:L2"]);
     let p = public(&r);
-    assert!(p["constraints"]["sources"]["docs/translate/decisions.md"]
+    assert!(p["constraints"]["sources"]["docs/translate/contracts/decisions.md"]
         .as_str()
         .unwrap()
         .contains("未标坐标"));
@@ -271,7 +271,7 @@ fn links_sources_and_preserves_scope_and_ambiguous_terms() -> Result<()> {
 fn grouped_quotes_require_matching_text_and_explicit_endpoints() -> Result<()> {
     let f = Fixture::new()?;
     fs::write(
-        f.root().join("docs/translate/examples.md"),
+        f.root().join("docs/translate/contracts/examples.md"),
         "## 惠辅\n### 正例\n- `word:s1:pc1`–`pc3`、`word:s2:pc4`\n  > 甲\n  > 乙\n  —— 说明\n",
     )?;
     let docs = documents::Index::load(f.root())?;
@@ -286,7 +286,7 @@ fn grouped_quotes_require_matching_text_and_explicit_endpoints() -> Result<()> {
 #[test]
 fn scene_samples_and_replays_use_exact_keys() -> Result<()> {
     let f = Fixture::new()?;
-    let path = f.root().join("docs/translate/scenes.md");
+    let path = f.root().join("docs/translate/contracts/scenes.md");
     let md = fs::read_to_string(&path)?.replace("word:s1:pc1", "word:s1:pc3");
     fs::write(&path,format!("{md}\n## 逐句关联\n| 核对方式 | 事件 | 对应 key | 取舍依据 |\n| --- | --- | --- | --- |\n| 逐字 | 回放 | `word:s1:pc1`、`word:s1:pc3` | 同句 |\n| 对读 | 称呼 | `word:s1:pc3`、`word:s1:pc4` | 允许变体 |\n"))?;
     let r = f.review()?;
@@ -455,9 +455,9 @@ fn preview_matches_selected_commit() -> Result<()> {
 #[test]
 fn related_decisions_share_checks_and_commit_guard() -> Result<()> {
     let f = Fixture::new()?;
-    fs::write(f.root().join("docs/translate/glossary.md"),"## 机制\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n| 解錠者 | 解锁者 | 固定 | — |\n| 個室 | 单间／房间 | 固定 | — |\n")?;
+    fs::write(f.root().join("docs/translate/contracts/glossary.md"),"## 机制\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n| 解錠者 | 解锁者 | 固定 | — |\n| 個室 | 单间／房间 | 固定 | — |\n")?;
     fs::write(
-        f.root().join("docs/translate/terminology.md"),
+        f.root().join("docs/translate/contracts/terminology.md"),
         "## 关联\n| 词组 | 日文词形 |\n| --- | --- |\n| 游戏 | 解錠者、個室 |\n",
     )?;
     let mut r = f.review()?;
@@ -674,7 +674,7 @@ fn http_session_checks_origin_and_serves_regenerated_review() -> Result<()> {
 #[test]
 fn contract_changes_reopen_only_affected_rows() -> Result<()> {
     let f = Fixture::new()?;
-    let path = f.root().join("docs/translate/glossary.md");
+    let path = f.root().join("docs/translate/contracts/glossary.md");
     let raw = "## 机制\n| 日文 | 译法 | 级别 | 说明 |\n| 解錠者 | 手改 | 固定 | 人物 |\n";
     fs::write(&path, raw)?;
     let mut r = f.review()?;
@@ -775,7 +775,7 @@ fn address_drift_preserves_speaker_and_turns() -> Result<()> {
 #[test]
 fn staged_snapshot_uses_the_index_even_with_partial_edits() -> Result<()> {
     let f = Fixture::new()?;
-    let path = "docs/translate/glossary.md";
+    let path = "docs/translate/contracts/glossary.md";
     let original = fs::read(f.root().join(path))?;
     let staged = b"| damaged table";
     fs::write(f.root().join(path), staged)?;
@@ -789,5 +789,47 @@ fn staged_snapshot_uses_the_index_even_with_partial_edits() -> Result<()> {
     assert_eq!(fs::read(head.path().join(path))?, original);
     assert_eq!(fs::read(f.root().join(path))?, original);
     assert_ne!(fs::read(index.path().join(FILE))?, f.file());
+    Ok(())
+}
+
+#[test]
+fn guides_do_not_participate_in_contracts_or_review_progress() -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path().join(documents::CONTRACTS);
+    fs::create_dir_all(&dir)?;
+    for entry in fs::read_dir(root.join(documents::CONTRACTS))? {
+        let entry = entry?;
+        if entry.path().extension().is_some_and(|ext| ext == "md") {
+            fs::copy(entry.path(), dir.join(entry.file_name()))?;
+        }
+    }
+    let initial = documents::Index::load(temp.path())?;
+    let data = initial.metadata();
+    assert_eq!(data["passes"].as_array().unwrap().len(), 4);
+    for id in [
+        "pass:compare",
+        "pass:cold",
+        "pass:read",
+        "pass:h",
+        "binding:choices",
+        "binding:names",
+    ] {
+        assert_eq!(data["documents"][id]["path"], "docs/translate/contracts/checks.md");
+    }
+    for name in ["README.md", "translation-style.md", "style-guide.md", "notes.md"] {
+        fs::write(
+            temp.path().join("docs/translate").join(name),
+            "<!-- yu:table bad -->\n| stub |\ns99999:pc99",
+        )?;
+    }
+    initial.verify_files(temp.path())?;
+    let edited = documents::Index::load(temp.path())?;
+    assert_eq!(initial.baseline(), edited.baseline());
+    assert_eq!(data, edited.metadata());
+    let checks = dir.join("checks.md");
+    fs::write(&checks, fs::read_to_string(&checks)?.replace("| compare |", "| cold |"))?;
+    assert!(initial.verify_files(temp.path()).is_err());
+    assert!(documents::Index::load(temp.path()).is_err());
     Ok(())
 }

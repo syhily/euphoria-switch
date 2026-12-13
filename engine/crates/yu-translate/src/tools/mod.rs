@@ -43,12 +43,6 @@ impl Project {
         Ok(self.documents()?.catalog)
     }
     fn documents(&self) -> Result<crate::review::documents::Index> {
-        for name in ["glossary.md", "terminology.md"] {
-            ensure!(
-                self.root.join("docs/translate").join(name).is_file(),
-                "缺少 docs/translate/{name}"
-            );
-        }
         let mut docs = crate::review::documents::Index::load(&self.root)?;
         docs.contract.load_bindings(&self.input)?;
         Ok(docs)

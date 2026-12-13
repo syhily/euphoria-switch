@@ -31,23 +31,11 @@ YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" \
 ```
 
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
-commits with unformatted Rust and checks staged [translation contracts](translate/README.md#提交前校验) when the translation documents, assets, CLI or hook change.
+commits with unformatted Rust and checks staged [translation contracts](translate/maintenance.md#提交前校验) when `docs/translate/contracts/`, translation data, the CLI or the hook change. The editable guides live directly in `docs/translate/`.
 
 ## Translation tools
 
-See the [yu-translate CLI guide](../switch/assets/translate/README.md) for build and review commands,
-and the [translation index](translate/README.md) for the source documents Review reads.
-Run `cargo test --locked -p yu-translate` from `engine/` to test the tool.
-The Switch build uses the compatible `pack-translation` binary.
-
-Local review sessions and notes live under `.translation-review/`; the tool imports legacy files from
-`target/review/` on first use. Each record keeps up to 20 prior snapshots under its sibling
-`backups/` directory. To restore one, stop the tool and copy the chosen snapshot over its
-corresponding JSON file before restarting.
-
-The `yu-translate` binary embeds the web assets and uses `yu_rt::TextState` directly for
-glyph positions. It reads `game/pac/bn.ypf` for dynamic address slots when available.
-Preview dimensions and font settings are adjustable. Static HTML uses the browser estimate.
+See the [translation guide](translate/README.md) for building and testing `yu-translate`, reviewing translations, restoring sessions and maintaining contracts.
 
 ## Layout
 

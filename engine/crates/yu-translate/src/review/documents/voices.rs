@@ -21,7 +21,7 @@ impl Voices {
 }
 impl Index {
     pub(super) fn parse_voices(&mut self, file: &str, raw: &str) -> Result<()> {
-        let profiles = file == "style-guide.md";
+        let profiles = file == "voices.md";
         let mut section = "";
         let mut header = false;
         for (i, line) in raw.lines().map(str::trim).enumerate() {
@@ -53,7 +53,7 @@ impl Index {
                 continue;
             }
             ensure!(cells.iter().all(|s| !s.is_empty()), "{id} 声线表存在空字段");
-            let path = format!("docs/translate/{file}");
+            let path = source_path(file);
             if profiles {
                 let [name, role, habit, arc, labels] = cells.as_slice() else {
                     bail!("{id} 角色表需要五列")

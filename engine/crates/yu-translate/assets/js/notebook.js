@@ -127,7 +127,7 @@ function exportNotes() {
   const lines = ["# 译文审校批注"];
   let section = '';
   for (const [key,note] of allNotes().sort((a,b)=>a[1].kind.localeCompare(b[1].kind))) {
-    const target = { '术语建议': 'glossary.md', '规范建议': 'style-guide.md' }[note.kind] || 'decisions.md';
+    const target = 'docs/translate/contracts/' + ({ '术语建议': 'glossary.md', '规范建议': 'checks.md' }[note.kind] || 'decisions.md');
     if (section !== target) { section = target; lines.push(`\n# ${target} · 待整理`); }
     lines.push(`\n## ${note.kind} · ${key} · ${notePending(key,note) ? "待处理" : "已处理"}`, `\n原文：${note.jp}`, `\n译文：${note.cn || ""}`, `\n片段：${note.quote || "全文"} · ${note.updated || ""}\n\n${note.body}\n\n处理：${note.reason || ""}`);
   }

@@ -15,11 +15,11 @@ fn fixture() -> (TempDir, Project) {
         reports: tmp.path().join("reports"),
     };
     save(
-        &p.root.join("docs/translate/glossary.md"),
+        &p.root.join("docs/translate/contracts/glossary.md"),
         "## 词表\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n| 解錠者 | 解锁者 | 固定 | — |\n",
     )
     .unwrap();
-    save(&p.root.join("docs/translate/terminology.md"), "# 例外").unwrap();
+    save(&p.root.join("docs/translate/contracts/terminology.md"), "# 例外").unwrap();
     let meta = json!({"schema":crate::SCHEMA_V2,"meta":{"counts":{"scenes":2,"text":2},"text_pipeline":{
         "marks":["："],"source_marks":["「"],"mark_sites":{"literal":"「"},"mark_map":{"「":"："},
         "ruby":{"open":"≪","mid":"|","close":"≫"},"ruby_policy":"drop","two_part_separator":"／"}}});

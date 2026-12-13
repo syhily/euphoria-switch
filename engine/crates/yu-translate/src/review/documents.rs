@@ -10,6 +10,24 @@ use regex::Regex;
 pub(super) use scenes::SceneInfo;
 use std::{collections::BTreeSet, path::Path, sync::LazyLock};
 
+pub(crate) const CONTRACTS: &str = "docs/translate/contracts";
+pub(crate) fn legacy_files() -> impl Iterator<Item = String> {
+    files()
+        .filter(|n| !matches!(*n, "voices.md" | "checks.md"))
+        .chain(["style-guide.md"])
+        .map(|n| format!("docs/translate/{n}"))
+}
+fn source_path(name: &str) -> String {
+    format!("{CONTRACTS}/{name}")
+}
+fn files() -> impl Iterator<Item = &'static str> {
+    policy()["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s.as_str().unwrap())
+}
+
 pub fn policy() -> &'static Value {
     static DATA: LazyLock<Value> =
         LazyLock::new(|| serde_json::from_str(include_str!("policy.json")).expect("review policy"));
@@ -19,6 +37,7 @@ pub fn policy() -> &'static Value {
 pub struct Index {
     docs: BTreeMap<String, Value>,
     signals: audit::Signals,
+    passes: Vec<String>,
     revisions: BTreeMap<String, String>,
     refs: BTreeMap<String, Vec<String>>,
     guides: BTreeMap<u32, Vec<String>>,
@@ -57,42 +76,73 @@ fn heading(line: &str) -> Option<(usize, &str)> {
 }
 impl Index {
     pub fn load(root: &Path) -> Result<Self> {
-        Self::read_documents(root, !cfg!(test) || root.join("docs/translate/README.md").exists())
-    }
-    pub(crate) fn load_baseline(root: &Path) -> Result<Self> {
-        Self::read_documents(root, false)
-    }
-    fn read_documents(root: &Path, required: bool) -> Result<Self> {
+        let dir = root.join(CONTRACTS);
+        let required = !cfg!(test) || dir.join("checks.md").exists();
         let mut sources = BTreeMap::new();
-        for file in policy()["files"].as_array().unwrap() {
-            let name = file.as_str().unwrap();
-            let path = root.join("docs/translate").join(name);
-            ensure!(!required || path.is_file(), "缺少必需文档 docs/translate/{name}");
-            if path.exists() {
-                let raw = std::fs::read_to_string(path)?.replace("\r\n", "\n");
-                sources.insert(format!("docs/translate/{name}"), raw);
+        for name in files() {
+            let path = dir.join(name);
+            if !required && !path.exists() {
+                continue;
             }
+            let raw =
+                std::fs::read_to_string(&path).with_context(|| format!("缺少或无法读取契约 {}", source_path(name)))?;
+            sources.insert(source_path(name), raw.replace("\r\n", "\n"));
         }
         if required {
-            let guide =
-                std::fs::read_to_string(root.join("switch/assets/translate/README.md")).context("缺少翻译工具指南")?;
-            schema::validate(&sources, &guide)?;
+            for item in std::fs::read_dir(&dir)? {
+                let name = item?.file_name();
+                let name = name.to_string_lossy();
+                ensure!(
+                    !name.ends_with(".md") || files().any(|f| f == name),
+                    "未登记的契约 {CONTRACTS}/{name}；自由文档请放在 docs/translate/ 顶层"
+                );
+            }
+            schema::validate(&sources)?;
         }
         Self::from_sources(sources)
     }
-    fn from_sources(sources: BTreeMap<String, String>) -> Result<Self> {
+    pub(crate) fn load_baseline(root: &Path) -> Result<Self> {
+        if root.join(CONTRACTS).is_dir() {
+            return Self::load(root);
+        }
+        let mut sources = BTreeMap::new();
+        for path in legacy_files() {
+            sources.insert(
+                path.clone(),
+                std::fs::read_to_string(root.join(&path))?.replace("\r\n", "\n"),
+            );
+        }
+        Self::from_sources(sources)
+    }
+    fn from_sources(mut sources: BTreeMap<String, String>) -> Result<Self> {
         let mut index = Self::default();
-        let required = sources.contains_key("docs/translate/README.md");
-        for file in policy()["files"].as_array().unwrap() {
-            let name = file.as_str().unwrap();
-            if let Some(raw) = sources.get(&format!("docs/translate/{name}")).map(String::as_str) {
+        let legacy = sources.contains_key("docs/translate/style-guide.md");
+        if legacy {
+            for name in files() {
+                if let Some(raw) = sources.remove(&format!("docs/translate/{name}")) {
+                    sources.insert(source_path(name), raw);
+                }
+            }
+            let style = sources.remove("docs/translate/style-guide.md").unwrap();
+            let (voices, checks) = style
+                .split_once("## 机械检查契约")
+                .context("历史版本缺少机械检查契约")?;
+            sources.insert(source_path("voices.md"), voices.replace("style-guide.", "voices."));
+            sources.insert(
+                source_path("checks.md"),
+                format!("## 机械检查契约{checks}").replace("style-guide.checks", "checks.mechanical"),
+            );
+        }
+        let required = sources.contains_key(&source_path("checks.md"));
+        for name in files() {
+            if let Some(raw) = sources.get(&source_path(name)).map(String::as_str) {
                 if matches!(name, "glossary.md" | "terminology.md") {
                     index.catalog.parse(name, raw)?;
                 }
                 if name == "scenes.md" {
                     index.parse_scenes(raw)?;
                 }
-                if matches!(name, "style-guide.md" | "voice-decisions.md") {
+                if matches!(name, "voices.md" | "voice-decisions.md") {
                     index.parse_voices(name, raw)?;
                 }
                 index.parse(name, raw);
@@ -101,24 +151,25 @@ impl Index {
         if required {
             ensure!(!index.scenes.is_empty(), "scenes.md 缺少分段索引");
         }
-        let contract = index.sources.get("docs/translate/style-guide.md").map(String::as_str);
-        if required
-            || contract.is_some_and(|s| s.contains("## 机械检查契约") || s.contains("yu:table style-guide.checks"))
-        {
-            index.contract.parse(contract.context("缺少风格契约")?)?;
+        let contract = index.sources.get(&source_path("checks.md")).map(String::as_str);
+        if let Some(raw) = contract {
+            index.contract.parse(raw)?;
         } else {
             #[cfg(not(test))]
-            bail!("style-guide.md 缺少机械检查契约");
+            bail!("checks.md 缺少机械检查契约");
             #[cfg(test)]
             index
                 .contract
-                .parse(include_str!("../../../../../docs/translate/style-guide.md"))?;
+                .parse(include_str!("../../../../../docs/translate/contracts/checks.md"))?;
         }
         for (id, spec) in index.contract.specs() {
             if let Some(raw) = contract {
                 let n = spec.doc.split_once(":L").unwrap().1.parse::<usize>()?;
                 if let Some(line) = raw.lines().nth(n - 1) {
-                    index.docs.insert(spec.doc.clone(),json!({"id":spec.doc,"path":"docs/translate/style-guide.md","line":n,"title":id,"excerpt":line}));
+                    index.docs.insert(
+                        spec.doc.clone(),
+                        json!({"id":spec.doc,"path":source_path("checks.md"),"line":n,"title":id,"excerpt":line}),
+                    );
                 }
             }
         }
@@ -138,6 +189,9 @@ impl Index {
             .collect();
         index.catalog.compile(scenes)?;
         index.signals(required)?;
+        if required && !legacy {
+            index.review_prompts()?;
+        }
         Ok(index)
     }
     pub fn metadata(&self) -> Value {
@@ -152,6 +206,7 @@ impl Index {
             .specs()
             .filter_map(|(id, s)| s.block.then_some(id))
             .collect::<Vec<_>>());
+        data["passes"] = json!(self.passes);
         data["documents"] = json!(self.docs);
         data["revisions"] = json!(self.revisions);
         data
@@ -160,7 +215,7 @@ impl Index {
         static EXAMPLE: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"word:s([0-9]+):pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?)").unwrap());
         let mut owner = None;
-        let path = format!("docs/translate/{file}");
+        let path = source_path(file);
         self.revisions.insert(path.clone(), hash(raw.as_bytes()));
         self.sources.insert(path.clone(), raw.to_owned());
         let lines: Vec<_> = raw.lines().collect();
@@ -203,8 +258,8 @@ impl Index {
             }
             if (title.is_empty() && !matches!(file, "glossary.md" | "terminology.md"))
                 || line.is_empty()
-                || matches!(file, "README.md" | "scenes.md" | "voice-decisions.md")
-                || (file == "style-guide.md" && section == "主要角色")
+                || matches!(file, "checks.md" | "scenes.md" | "voice-decisions.md")
+                || (file == "voices.md" && section == "主要角色")
             {
                 continue;
             }

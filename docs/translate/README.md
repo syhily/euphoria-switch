@@ -1,46 +1,27 @@
 # 汉化精校
 
-从[一场戏的精校流程](translation-style.md)开始。在 [Review](../../switch/assets/translate/README.md) 里读现稿，遇到疑点再按下表查证。**能指出错在哪里，或能说清改后哪一句更自然，再动笔。**
+## 打开全稿
 
-## 按问题查
+从仓库根目录运行：
 
-| 问题 | 查哪里 |
+```bash
+(cd engine && cargo build --locked -p yu-translate)
+export PATH="$PWD/target/debug:$PATH"
+yu-translate review --full
+```
+
+打开 Review 后选一场，按[汉化文本精校流程](translation-style.md)连读原文、现稿和前后回应。能指出错在哪里，或能说清改后哪一句更自然，再动笔。
+
+## 按任务查找
+
+| 想做什么 | 从这里开始 |
 | --- | --- |
-| 谁在说话？这时已经知道了什么？ | [剧情地图](scenes.md)定位路线和阶段，[逐句关联](scenes.md#逐句关联)对照回放，[逐场判例](scene-decisions.md)查上下文 |
-| 这句听起来不像本人？ | [角色总览](style-guide.md#主要角色)查平时的说话习惯，[逐场声线](voice-decisions.md)看本场转折，再与[角色例句](examples.md)对读 |
-| H 场景里的改口是否太早？ | [前后场连读](h-scene-review.md)查称呼、停顿和转折 |
-| 同一个日文词为什么有几种译法？ | [中文词表](glossary.md)查原词，[术语审校](terminology.md)查适用范围和豁免，[翻译决策](decisions.md)查理由 |
-| 名签、引号、动态称呼怎么接？ | [风格与格式](style-guide.md)查显示规则，[分段索引](scenes.md#分段索引)查样例和说话人 |
+| 判断一句话怎么改 | [精校流程与中文风格](translation-style.md) · [中文词表](contracts/glossary.md) · [角色档案](contracts/voices.md) |
+| 联审选项、查上下文、审核 PR | [Review 操作](tools.md#在-review-里审校) · [术语和关联译文](tools.md#术语和关联译文) |
+| 检查译稿、排查问题 | [日常审校命令](tools.md#日常审校) · [看报告](tools.md#看报告) · [恢复会话](tools.md#恢复会话) |
+| 修改词表、声线或判例 | [维护翻译契约](maintenance.md) · [提交前校验](maintenance.md#提交前校验) · [处理规范变更](tools.md#处理规范变更) |
 
-## 修改规范时
+## 文档分两类
 
-| 想改变什么 | 在哪里维护 | 如何验证 |
-| --- | --- | --- |
-| 原词的译法、禁用词、专名豁免 | [中文词表](glossary.md)和[术语审校](terminology.md)。先查日文原词，再缩小例外范围 | `yu-translate rules --related クリア` 查看同组用法 |
-| 日文触发的翻译判断 | [日文判例索引](decisions.md#日文判例索引)填触发词和小节名 | `yu-translate scan` 的 `hints` 和 Review 的「既有判例」 |
-| 人物改口、称谓漂移 | [称呼对读](style-guide.md#称呼对读)登记说话人、对象和候选形式；明确的改口写入[逐场声线](voice-decisions.md) | 在 Review 从本句跳到上次称呼，听两句连在一起是否自然 |
-| 格式检查的等级、处理方法 | [机械检查契约](style-guide.md#机械检查契约)按稳定 ID 维护。新增检查算法时，同步在 Rust 登记检测器和测试 | `yu-translate rules --check` 核对文档和检测器；`yu-translate qa --strict` 核对现稿 |
-
-维护好 Markdown 后，按[工具说明](../../switch/assets/translate/README.md#术语和关联译文)重新打开同一范围的 Review，处理「规范变更」。文档行号用于定位，术语按来源、原词和范围识别。既有规则改译法时直接改原行，判例与机械检查沿用原 ID。
-
-## 提交前校验
-
-每次克隆后执行一次 `git config core.hooksPath engine/hooks`。提交翻译文档、译稿、`yu-translate` 或钩子时，Git 自动检查暂存区。可以在仓库根目录手动运行同一检查。
-
-| 想检查什么 | 命令 |
-| --- | --- |
-| 工作区规范与全稿 | `yu-translate rules --check --strict` |
-| 暂存区与 HEAD 的规则差异 | `yu-translate rules --diff HEAD --staged` |
-| 本次提交会不会被拦截 | `yu-translate rules --check --strict --staged` |
-
-维护供工具读取的表格时，保留上下两条 `<!-- yu:table 表名 -->` 和 `<!-- yu:end -->` 声明，各与表格隔一空行。表头、列数和顺序固定。每条数据独占一行，首尾写 `|`，单元格内如需竖线写 `｜`。判例坐标和例句缩进见[关联约定](#review-如何关联原文)。
-
-钩子检查全部文档结构和引用，译文按 HEAD 对比新增的阻断项。根据报错修正文档或对应的译文，再重新暂存。删除规则、降低等级或调整豁免时，先看清列出的新旧内容；确实要这样改时，把提示给出的 `YU_TRANSLATE_CONFIRM=确认码` 放在本次 `git commit` 命令前。确认码仅适用于列出的规则变更，结构错误及新增违规仍须修复。
-
-## Review 如何关联原文
-
-- 三稿按完整 `key` 对齐。记录判例用 `s584:pc247`；范围用 `s584:pc281–305`，并列用 `s584:pc372、374、376`。脚本 `line` 和全稿行号的区别见[分段索引](scenes.md#分段索引)。
-- 单场标题下可简写 `pc247`。多场标题下每条先写主场。句中引用其他场只在该句生效；换场时重写场号。只写 `s584` 则关联整场。
-- [逐句关联](scenes.md#逐句关联)每组一行，完整 `word:` 坐标用 `、` 分隔。“逐字”要求译文一致，“对读”允许分别选译。连读表正文开头的 `pc` 属于首场。角色口吻表的转折列按 `s场号` 分段。
-- [角色总览](style-guide.md#主要角色)每人一行，别名用 `、` 分隔。[逐场声线](voice-decisions.md)按角色分表，第一列写本场，第二列选“转折”或“细读”。第三列裸 `pc` 始终指本场，跨场对读写完整的 `s场号:pc编号`。
-- 角色“正例”按顺序列出完整 `word:` 坐标，后接缩进的 `>` 引文和 `——` 理由。Review 核对整组现稿后标记“定稿正例”。改动引用句时同步核对整组。
+- **顶层指南**：可自由增删文件、调整标题和表格。只改这些文档时，Git 跳过翻译检查。
+- **[contracts/](contracts/)**：`yu-translate` 编译的规则与 Review 引用的审校资料。按[维护说明](maintenance.md#修改规范时)编辑，提交时校验暂存内容。

@@ -153,13 +153,11 @@ function appendSceneGuides(container,scene) {
 }
 
 function passGuidance(box) {
-  const docs = Object.values(review.constraints.documents);
   const group = element('div','pass-guides');
-  for (const title of ['第一遍：对照校','第二遍：冷读','第三遍：朗读','H 场景另加一遍']) {
-    const doc = docs.find(d => d.path.endsWith('/translation-style.md') && d.title === title);
-    if (!doc) continue;
+  for (const id of review.constraints.passes) {
+    const doc = review.constraints.documents[id];
     const detail = element('details');
-    detail.append(element('summary','',title),element('p','doc-excerpt',guideText(doc)),makeCitation(doc));
+    detail.append(element('summary','',doc.title),element('p','doc-excerpt',guideText(doc)),makeCitation(doc));
     group.append(detail);
   }
   if (group.childElementCount) box.append(group);

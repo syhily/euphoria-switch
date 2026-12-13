@@ -14,8 +14,8 @@ impl Index {
         Ok(index)
     }
     pub(in crate::review) fn verify_files(&self, root: &Path) -> Result<()> {
-        for name in policy()["files"].as_array().unwrap() {
-            let path = format!("docs/translate/{}", name.as_str().unwrap());
+        for name in files() {
+            let path = source_path(name);
             let source = storage::optional(&root.join(&path))?
                 .map(String::from_utf8)
                 .transpose()?

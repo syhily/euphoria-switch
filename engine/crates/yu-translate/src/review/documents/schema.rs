@@ -13,13 +13,14 @@ const TABLES: &[(&str, &str, &str)] = &[
     ("terminology", "restricted", "限定译名|日文词形|允许范围|说明"),
     ("terminology", "exemptions", "禁用词|保留词"),
     ("terminology", "groups", "词组|日文词形"),
-    ("style-guide", "profiles", "角色|身份|常用口吻|情绪与阶段变化|关联名签"),
-    ("style-guide", "addresses", "说话人|日文称呼|对象|对读译法"),
-    ("style-guide", "checks", "规则 ID|判定|等级|处理"),
+    ("voices", "profiles", "角色|身份|常用口吻|情绪与阶段变化|关联名签"),
+    ("voices", "addresses", "说话人|日文称呼|对象|对读译法"),
+    ("checks", "bindings", "绑定 ID|核对要求"),
+    ("checks", "passes", "审次 ID|标题|审校要点"),
+    ("checks", "mechanical", "规则 ID|判定|等级|处理"),
     ("decisions", "triggers", "判例 ID|日文触发词|对应小节"),
     ("h-scene-review", "nemu kanae rinne rika natsuki", "阶段|连读时的判断"),
     ("h-scene-review", "school", "场景|说话人与转折"),
-    ("scenes", "navigation", "在 Review 里|看什么"),
     ("scenes", "routes", "路线|场号范围"),
     ("scenes", "stages", "阶段|场号范围|剧情|对读重点"),
     ("scenes", "links", "核对方式|事件|对应 key|取舍依据"),
@@ -54,9 +55,11 @@ fn declarations(name: &str, speakers: &[&str]) -> BTreeMap<String, &'static str>
 pub(in crate::review) fn section(line: &str) -> Option<&str> {
     let id = line.strip_prefix("<!-- yu:table ")?.strip_suffix(" -->")?;
     match id {
-        "style-guide.profiles" => Some("主要角色"),
-        "style-guide.checks" => Some("机械检查契约"),
-        "style-guide.addresses" => Some("称呼对读"),
+        "voices.profiles" => Some("主要角色"),
+        "checks.bindings" => Some("名签与选项"),
+        "checks.passes" => Some("审校提示"),
+        "checks.mechanical" => Some("机械检查契约"),
+        "voices.addresses" => Some("称呼对读"),
         "decisions.triggers" => Some("日文判例索引"),
         _ => id
             .strip_prefix("voice.cases speaker=")
@@ -238,16 +241,16 @@ fn slug(s: &str) -> String {
         .replace(' ', "-")
 }
 
-pub(super) fn validate(sources: &BTreeMap<String, String>, guide: &str) -> Result<()> {
+pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
     let mut errors = vec![];
-    let speakers: Vec<_> = sources["docs/translate/style-guide.md"]
+    let speakers: Vec<_> = sources[&source_path("voices.md")]
         .lines()
         .filter_map(cells)
         .filter(|c| c.len() == 5 && c[0] != "角色" && !c[0].starts_with('-'))
         .map(|c| c[0])
         .collect();
     for (file, raw) in sources {
-        let name = file.trim_start_matches("docs/translate/");
+        let name = file.rsplit('/').next().unwrap();
         let mut expected = declarations(name, &speakers);
         let marked = !expected.is_empty();
         let lines: Vec<_> = raw.lines().collect();
@@ -272,8 +275,7 @@ pub(super) fn validate(sources: &BTreeMap<String, String>, guide: &str) -> Resul
                     let (target, anchor) = dest_url.split_once('#').unwrap_or((&dest_url, ""));
                     let source = match target {
                         "" => Some(raw.as_str()),
-                        "../../switch/assets/translate/README.md" => Some(guide),
-                        p => sources.get(&format!("docs/translate/{p}")).map(String::as_str),
+                        p => sources.get(&source_path(p)).map(String::as_str),
                     };
                     if !source.is_some_and(|s| {
                         anchor.is_empty()
@@ -347,7 +349,6 @@ mod tests {
     fn strict_documents_reject_silent_row_loss_and_invalid_references() -> Result<()> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let mut sources = Index::load(&root)?.sources;
-        let guide = std::fs::read_to_string(root.join("switch/assets/translate/README.md"))?;
         for (file, needle, bad, code) in [
             ("glossary.md", "| 高遠恵輔 |", " 高遠恵輔 |", "TR102"),
             ("glossary.md", "| 高遠恵輔 |", "| 高遠恵輔 | 多余 |", "TR103"),
@@ -355,13 +356,14 @@ mod tests {
             ("glossary.md", "glossary.people", "glossary.address", "TR111"),
             ("glossary.md", "| 固定 |", "| 强制 |", "TR107"),
             ("examples.md", "  > ", "> ", "TR120"),
-            ("README.md", "scenes.md#逐句关联", "scenes.md#不存在", "TR130"),
-            ("style-guide.md", "<!-- yu:end -->", "", "TR110"),
+            ("scenes.md", "#逐句关联", "#不存在", "TR130"),
+            ("checks.md", "<!-- yu:end -->", "", "TR110"),
+            ("voices.md", "voices.profiles", "voices.missing", "TR111"),
         ] {
-            let path = format!("docs/translate/{file}");
+            let path = source_path(file);
             let original = sources[&path].clone();
             sources.insert(path.clone(), original.replacen(needle, bad, 1));
-            let error = validate(&sources, &guide).unwrap_err().to_string();
+            let error = validate(&sources).unwrap_err().to_string();
             assert!(error.contains(code) && error.contains(file), "{error}");
             sources.insert(path, original);
         }
