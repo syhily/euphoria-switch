@@ -175,6 +175,7 @@ struct LayerTexts {
     draws: std::collections::VecDeque<TextDraw>,
 
     seen: rustc_hash::FxHashMap<u64, Vec<TextDrawKey>>,
+    painted: usize,
     dropped: u64,
 
     revision: u64,
@@ -257,7 +258,11 @@ struct MenuEntry {
     code: Option<i64>,
 }
 
+pub type TextPaint = Box<dyn FnOnce(&mut crate::surface::Texture)>;
+type TextRasterizer = Box<dyn FnMut(&TextDraw) -> Option<TextPaint>>;
+
 pub struct GfxState {
+    text_rasterizer: Option<TextRasterizer>,
     params: ParamTable,
     config: GfxConfig,
 
@@ -521,6 +526,7 @@ impl GfxState {
         });
         let text_codec = config.display.default;
         let mut s = Self {
+            text_rasterizer: None,
             params,
             config,
             text_codec,
@@ -719,6 +725,9 @@ impl GfxState {
     pub fn set_layer_asset(&mut self, id: &LayerId, key: Vec<u8>, size: SizeU32) -> bool {
         self.invalidate_frame();
         self.asset_sizes.insert(key.clone(), size);
+        if self.text_draws.get(id).is_some_and(|texts| texts.painted != 0) {
+            self.clear_layer_texts(id);
+        }
 
         let mut created = false;
         if !self.nodes.contains_key(id) {
@@ -778,6 +787,10 @@ impl GfxState {
 
     pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
         self.nodes.get(id).map(|n| n.layer.as_ref())
+    }
+
+    pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static) {
+        self.text_rasterizer = Some(Box::new(rasterize));
     }
 
     pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
@@ -5220,7 +5233,50 @@ impl GfxState {
             bno,
             image: None,
         };
+        if self.paint_plain_text(target, &draw) {
+            return;
+        }
         self.push_text_draw(target, draw);
+    }
+
+    fn paint_plain_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
+        if self.text_rasterizer.is_none()
+            || draw.set != 0
+            || draw.style.draw_mode != 0
+            || draw.style.rotation != 0
+            || draw.style.stroke.is_some()
+            || draw.style.color2.is_some_and(|color| color != draw.style.color)
+            || self.text_surface.layer.as_ref() == Some(target)
+        {
+            return false;
+        }
+        let texts = self.text_draws.get(target);
+        let fp = draw.fingerprint();
+        if texts
+            .and_then(|t| t.seen.get(&fp))
+            .is_some_and(|keys| keys.iter().any(|k| k.matches_draw(draw)))
+        {
+            return true;
+        }
+        let painted = texts.map_or(0, |t| t.painted);
+        if painted >= MAX_TEXT_DRAWS_PER_LAYER || texts.is_some_and(|t| !t.draws.is_empty()) {
+            return false;
+        }
+        if painted == 0 && self.layer_fill(target).is_none() {
+            return false;
+        }
+        let Some(paint) = self.text_rasterizer.as_mut().and_then(|rasterize| rasterize(draw)) else {
+            return false;
+        };
+        if !self.update_surface(target, false, SurfaceEdit::Text(paint)) {
+            return false;
+        }
+        let texts = self.text_draws.entry(target.clone()).or_default();
+        texts.seen.entry(fp).or_default().push(draw.dedup_key());
+        texts.painted += 1;
+        self.glyph_chains.remove(target);
+        self.next_texture_seq();
+        true
     }
 
     fn push_text_draw(&mut self, target: &LayerId, draw: TextDraw) {
@@ -5764,7 +5820,7 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_) | SurfaceEdit::Glyph(..)) => {
+            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_) | SurfaceEdit::Glyph(..) | SurfaceEdit::Text(_)) => {
                 self.layer_surface(target)
             }
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
@@ -5812,7 +5868,9 @@ impl GfxState {
                 self.frozen_pixels.remove(&previous);
             }
         }
+        let writing_text = matches!(edit, SurfaceEdit::Text(_));
         let next = match edit {
+            SurfaceEdit::Text(paint) => surface.edit_pixels(paint),
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = surface.scaled(size, linear, region);
                 if let Some(file) = cross_file {
@@ -5847,7 +5905,9 @@ impl GfxState {
             layer.display_rect = Some(id);
         }
         layer.alpha_aware |= marks_alpha;
-        self.clear_layer_texts(target);
+        if !writing_text {
+            self.clear_layer_texts(target);
+        }
         true
     }
 
@@ -6382,6 +6442,9 @@ impl GfxState {
             return;
         };
         if draws == 0 {
+            if self.text_draws.get(id).is_some_and(|texts| texts.painted != 0) {
+                self.text_draws.remove(id);
+            }
             return;
         }
         if images > 0 {
@@ -6403,6 +6466,7 @@ impl GfxState {
         if let Some(texts) = self.text_draws.get_mut(id) {
             texts.draws.clear();
             texts.seen.clear();
+            texts.painted = 0;
             texts.dropped = 0;
             texts.revision = seq;
         }
@@ -8007,6 +8071,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit<'a> {
+    Text(TextPaint),
     Glyph(crate::surface::glyph::ImageGlyph<'a>, i64, i64),
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),

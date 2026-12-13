@@ -501,7 +501,36 @@ enum Renderer {
     },
 }
 
+pub(crate) fn text_paint(glyphs: Vec<yu_render::core::GlyphPlacement>) -> yu_gfx::state::TextPaint {
+    Box::new(move |texture| {
+        for glyph in glyphs {
+            glyph.image.draw_onto(
+                &mut texture.rgba,
+                texture.width,
+                texture.height,
+                glyph.x,
+                glyph.y,
+                glyph.blend,
+            );
+        }
+    })
+}
+
+pub(crate) fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render::core::TextComposer>>) {
+    state.set_text_rasterizer(move |draw| {
+        let glyphs = composer.borrow_mut().collect_glyphs(draw).ok()?;
+        Some(text_paint(glyphs))
+    });
+}
+
 impl Renderer {
+    fn text_composer(&mut self) -> &mut yu_render::core::TextComposer {
+        match self {
+            Renderer::Soft(renderer) => renderer.text_composer(),
+            Renderer::Wgpu { renderer, .. } => renderer.text_composer(),
+        }
+    }
+
     fn backend_name(&self) -> &'static str {
         match self {
             Renderer::Soft(_) => "soft",
@@ -720,6 +749,7 @@ pub struct Engine {
     vm: Option<Vm>,
     graphics_profile: Option<crate::graphics_profile::HostCounters>,
     state: Option<Rc<RefCell<GfxState>>>,
+    command_text: Rc<RefCell<yu_render::core::TextComposer>>,
 
     text_applied: usize,
     text_page_seq: u64,
@@ -1057,11 +1087,14 @@ impl Engine {
             boot_started.elapsed().as_secs_f64() * 1000.0
         );
 
+        let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
+        connect_command_text(&mut state.borrow_mut(), command_text.clone());
         Ok(Self {
             project,
             opts,
             identity,
             uif,
+            command_text,
             vm: Some(vm),
             graphics_profile: None,
             state: Some(state),
@@ -1650,9 +1683,12 @@ impl Engine {
                 sound.borrow_mut().clear();
             }
         }
+        let composer = self.renderer.text_composer();
+        std::mem::swap(composer, &mut self.command_text.borrow_mut());
         let before_vm = tick_started.elapsed();
         let chain = vm.tick_at(now_ms, &self.timeline);
         let t_vm = tick_started.elapsed();
+        std::mem::swap(composer, &mut self.command_text.borrow_mut());
         let pump_ms = t_vm.saturating_sub(before_vm).as_secs_f64() * 1000.0;
         let graphics_host = self
             .graphics_profile
@@ -3052,6 +3088,7 @@ impl Engine {
         if self.graphics_profile.take().is_some() {
             self.enable_graphics_profile();
         }
+        connect_command_text(&mut state.borrow_mut(), self.command_text.clone());
         self.state = Some(state);
         self.sound = sound;
         self.movie_audio_file = None;

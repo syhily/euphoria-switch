@@ -392,7 +392,7 @@ impl FrozenSurface {
         }
     }
 
-    fn edit_pixels(self, edit: impl FnOnce(&mut Texture)) -> Self {
+    pub(crate) fn edit_pixels(self, edit: impl FnOnce(&mut Texture)) -> Self {
         let canvas = self.canvas();
         let display = self.size();
         let mut asset = match self {

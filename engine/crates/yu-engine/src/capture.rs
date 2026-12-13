@@ -585,6 +585,8 @@ mod tests {
                         "SIZE2",
                         "SX",
                         "SY",
+                        "TEXT",
+                        "SETSTR",
                     ],
                 ),
                 command("CGEND", &["ID"]),
@@ -1810,6 +1812,241 @@ mod tests {
             panic!("expected glyph snapshot")
         };
         (gfx.frame(), copy_id, expected)
+    }
+
+    fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        gfx.set_text_rasterizer(|draw| {
+            assert!(draw.image.is_none());
+            let pixel = match draw.bytes.as_slice() {
+                b"A" => [230, 50, 90, 128],
+                b"B" => OTHER,
+                _ => return None,
+            };
+            let placement = yu_render::core::GlyphPlacement {
+                x: draw.x as i32,
+                y: draw.y as i32,
+                blend: false,
+                image: Arc::new(yu_font::GlyphImage {
+                    width: 2,
+                    height: 2,
+                    left: 0,
+                    top: 0,
+                    advance: 512,
+                    rgba: [pixel, [0; 4], INK, pixel].concat(),
+                }),
+            };
+            Some(crate::engine::text_paint(vec![placement]))
+        });
+        let cg = |name, value| arg(&table, "CG", name, value);
+        let act = |name, value| arg(&table, "CGACT", name, value);
+        let src = || act("ID", Value::Str(b"src".to_vec()));
+        let base = || {
+            call(
+                1,
+                "CG",
+                vec![
+                    cg("ID", Value::Str(b"src".to_vec())),
+                    cg("E", Value::Int(0)),
+                    cg("FILE", Value::Str(vec![])),
+                    cg("SX", Value::Int(3)),
+                    cg("SY", Value::Int(2)),
+                ],
+            )
+        };
+        let fill = || {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    src(),
+                    act("RECTPAINT3", Value::Int(1)),
+                    act("SET", Value::Int(0xff0c2436)),
+                ],
+            )
+        };
+        let text = |byte| {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    src(),
+                    act("TEXT", Value::Int(1)),
+                    act("SETSTR", Value::Str(vec![byte])),
+                    act("X", Value::Int(1)),
+                ],
+            )
+        };
+        gfx.consume_events(&[VmEvent::FrameStart { frame: 1 }, base(), fill(), text(b'A')]);
+        let half = [230, 50, 90, 128];
+        let expected = [PAPER, half, [0; 4], PAPER, INK, half].concat();
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        gfx.consume_events(&[
+            call(
+                1,
+                "CGACT",
+                vec![
+                    src(),
+                    act("ID2", Value::Str(b"saved".to_vec())),
+                    act(copy, Value::Int(1)),
+                ],
+            ),
+            text(b'B'),
+            text(b'A'),
+        ]);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            [PAPER, OTHER, [0; 4], PAPER, INK, OTHER].concat()
+        );
+        assert!(gfx.frame().text_draws.is_empty());
+        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        gfx.consume_events(&[
+            call(
+                1,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
+            ),
+            base(),
+            fill(),
+            text(b'B'),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.snapshot_replays, 0);
+        assert!(gfx.copies().is_empty() && gfx.images().is_empty());
+        let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
+        let TextureRef::Snapshot(id) = saved.texture else {
+            panic!("missing frozen text")
+        };
+        (gfx.frame(), id, expected)
+    }
+
+    #[test]
+    fn plain_text_embedded_font_freezes_clipped_pixels_before_render() {
+        let font = yu_font::FontSource::from_bytes(
+            include_bytes!("../../../../switch/assets/fonts/MiSans.ttf").to_vec(),
+            yu_font::FaceOrigin::Embedded,
+        )
+        .unwrap();
+        let family = font.catalog()[0].name.clone();
+        let mut composer = yu_render::core::TextComposer::with_source(font);
+        composer.set_default_font(Some(family));
+        let composer = Rc::new(RefCell::new(composer));
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(24, 24)));
+        crate::engine::connect_command_text(&mut gfx, composer.clone());
+        let cg = |key, value| arg(&table, "CG", key, value);
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let src = || act("ID", Value::Str(b"src".to_vec()));
+        let fill = || {
+            call(
+                1,
+                "CGACT",
+                vec![
+                    src(),
+                    act("RECTPAINT3", Value::Int(1)),
+                    act("SET", Value::Int(0xff0c2436)),
+                ],
+            )
+        };
+        let text = |frame| {
+            call(
+                frame,
+                "CGACT",
+                vec![
+                    src(),
+                    act("TEXT", Value::Int(1)),
+                    act("SETSTR", Value::Str(b"AB".to_vec())),
+                    act("X", Value::Int(-3)),
+                ],
+            )
+        };
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CG",
+                vec![
+                    cg("ID", Value::Str(b"src".to_vec())),
+                    cg("FILE", Value::Str(Vec::new())),
+                    cg("SX", Value::Int(24)),
+                    cg("SY", Value::Int(24)),
+                ],
+            ),
+            fill(),
+            text(1),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    src(),
+                    act("ID2", Value::Str(b"saved".to_vec())),
+                    act("COPY2", Value::Int(1)),
+                ],
+            ),
+        ]);
+        let draw = yu_gfx::TextDraw {
+            target: yu_gfx::path::normalize(b"src", None, false).path,
+            bytes: b"AB".to_vec(),
+            codec: yu_format::Codec::Cp932,
+            x: -3,
+            y: 0,
+            set: 0,
+            bno: None,
+            style: Default::default(),
+            image: None,
+        };
+        let base = Texture {
+            width: 24,
+            height: 24,
+            rgba: PAPER.repeat(24 * 24),
+        };
+        let (expected, stats) = composer.borrow_mut().compose_layer(&base, &[draw], None);
+        assert_eq!((stats.glyphs, stats.missing), (2, 0));
+        let expected = expected.unwrap().rgba;
+        assert_ne!(expected, base.rgba);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        assert!(gfx.copies().is_empty() && gfx.frame().text_draws.is_empty());
+        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        gfx.consume_events(&[fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }]);
+        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, base.rgba);
+        gfx.consume_events(&[text(2)]);
+        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        let replacement = CapturedImage {
+            width: 24,
+            height: 24,
+            rgba: base.rgba,
+        };
+        assert!(capture.restore(&mut gfx, b"src", &replacement).unwrap());
+        gfx.consume_events(&[text(2)]);
+        let frame = gfx.frame();
+        assert_eq!(frame.text_draws.len(), 1, "restored asset needs a fresh text draw");
+        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.snapshot_replays, 0);
+    }
+
+    #[test]
+    fn plain_text_copy_soft_and_save() {
+        for copy in ["COPY", "COPY2"] {
+            let (frame, id, expected) = frozen_plain_text(copy);
+            let mut renderer = SoftRenderer::new(glyph_store());
+            renderer.render_frame(&frame);
+            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn plain_text_copy_gpu() {
+        for copy in ["COPY", "COPY2"] {
+            let (frame, id, expected) = frozen_plain_text(copy);
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+            renderer.set_defer_snapshots(false);
+            renderer.render_frame_streaming(&frame).unwrap();
+            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+        }
     }
 
     #[test]
