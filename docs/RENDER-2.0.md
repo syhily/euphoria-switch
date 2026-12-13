@@ -161,6 +161,12 @@ G004 三组四场景命令均追加 `--graphics-profile`，本机 `target/aot2/g
 
 L0 仍需关闭分析开关与 1.1.0 配对复测。GPU 测试需显式启用 `cargo test --profile fast --locked -p yu-render --features backend-soft,backend-wgpu --lib -- --ignored --test-threads=1`。
 
+### 调度与热边（G007）
+
+沿用 G006 的 on 模式，`target/aot2/g007.b08wH1/report.json` 四场景 39 步与 G006 同模式的逐操作码、原生分步统计、调度、审计、帧范围、VARACT 和精灵 PNG 一致。第 823 帧共 5 次等待检查、0 阻塞，检查用时 0.000375 ms，声音宿主 0.022594 ms。`wait_check_ms` 只计算检查耗时；`burst_inclusive_ms` 包含指令内宿主调用，不能与之相加。`unattributed_ms` 为扣除图形、声音和等待检查的剩余时间，仍含其他宿主与调度开销。
+
+A1 输入：合计 G006 `on/report.json` 各步 `native_profiles[].edges`，50,785,729 次链内转移中 48,632,075 次同脚本。`s0:199 → 203 → 207` 两条边各 1,060,531 次，`s26:1355 → 1360` 752,600 次。按静态可证性选边，检查目标安装状态，区分直接连接和间接分派；同脚本次数仅为候选上界。
+
 ## 目标架构：命令决定版本，渲染消费版本
 
 将表面版本和依赖的管理集中到一个模块，软渲染和 wgpu 作为两个适配器。由 `GfxHost` 在命令执行时同步决定读写对象、参数、顺序和结果版本。GPU 可以按顺序批量编码、提交；需要立即拿到像素的查询或存档只等待目标依赖。禁止每条 CGACT 都阻塞 GPU。

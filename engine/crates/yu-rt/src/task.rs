@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use yu_log::Boundary;
 
@@ -148,8 +149,18 @@ impl TaskNode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PumpProfile {
+    pub wait_checks: u64,
+    pub blocked: u64,
+    pub wait_check: Duration,
+    pub bursts: u64,
+    pub execution: Duration,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChainReport {
+    pub profile: Option<PumpProfile>,
     pub logical_frames: u32,
     pub tasks_stepped: u64,
     pub commands_pumped: u64,
@@ -207,6 +218,7 @@ pub struct Scheduler {
     extra_frame: bool,
 
     pump_cap: Option<usize>,
+    pump_profile: bool,
 }
 
 impl Default for Scheduler {
@@ -223,7 +235,12 @@ impl Scheduler {
             next_seq: 0,
             extra_frame: false,
             pump_cap: None,
+            pump_profile: false,
         }
+    }
+
+    pub fn set_pump_profile(&mut self, enabled: bool) {
+        self.pump_profile = enabled;
     }
 
     #[must_use]
@@ -308,7 +325,10 @@ impl Scheduler {
     }
 
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
-        let mut report = ChainReport::default();
+        let mut report = ChainReport {
+            profile: self.pump_profile.then(PumpProfile::default),
+            ..Default::default()
+        };
 
         loop {
             self.extra_frame = false;
@@ -363,31 +383,14 @@ impl Scheduler {
                 continue;
             }
 
-            if nodes[i].text_rest {
-                if exec.text_auto_mode() && !exec.text_reveal_complete() {
-                    continue;
-                }
-                nodes[i].text_rest = false;
-
-                exec.consume_text_clear_request();
+            let start = report.profile.as_ref().map(|_| Instant::now());
+            let blocked = waiting(&mut nodes[i], exec, now_ms);
+            if let (Some(p), Some(start)) = (&mut report.profile, start) {
+                p.wait_check += start.elapsed();
+                p.wait_checks += 1;
+                p.blocked += u64::from(blocked);
             }
-
-            if exec.dialog_pending(&nodes[i].id) {
-                continue;
-            }
-
-            if nodes[i].wait_frames > 0 {
-                nodes[i].wait_frames -= 1;
-            }
-            let time_resting = match nodes[i].deadline_ms {
-                Some(d) if now_ms < d => true,
-                Some(_) => {
-                    nodes[i].deadline_ms = None;
-                    false
-                }
-                None => false,
-            };
-            if nodes[i].wait_frames > 0 || time_resting {
+            if blocked {
                 continue;
             }
             let seq = nodes[i].seq;
@@ -455,6 +458,27 @@ struct PumpCtx {
     view_dirty: bool,
 }
 
+fn waiting(node: &mut TaskNode, exec: &mut dyn TaskExecutor, now_ms: u32) -> bool {
+    if node.text_rest {
+        if exec.text_auto_mode() && !exec.text_reveal_complete() {
+            return true;
+        }
+        node.text_rest = false;
+        exec.consume_text_clear_request();
+    }
+    if exec.dialog_pending(&node.id) {
+        return true;
+    }
+    node.wait_frames = node.wait_frames.saturating_sub(1);
+    if let Some(deadline) = node.deadline_ms {
+        if now_ms < deadline {
+            return true;
+        }
+        node.deadline_ms = None;
+    }
+    node.wait_frames > 0
+}
+
 fn pump_node(
     exec: &mut dyn TaskExecutor,
     nodes: &mut Vec<TaskNode>,
@@ -490,7 +514,12 @@ fn pump_node(
             }
         };
         let budget = cap.map_or(usize::MAX, |c| c.saturating_sub(pumped));
+        let start = report.profile.as_ref().map(|_| Instant::now());
         let (ran, out) = exec.step_burst(&mut nodes[cur], budget);
+        if let (Some(p), Some(start)) = (&mut report.profile, start) {
+            p.execution += start.elapsed();
+            p.bursts += 1;
+        }
         let mut chain_changed = false;
         for effect in exec.drain_effects() {
             match effect {
@@ -735,6 +764,27 @@ mod tests {
 
     fn seed_z(id: &str, priority: i64) -> TaskSeed {
         TaskSeed { priority, ..seed(id) }
+    }
+
+    #[test]
+    fn profile_counts_waits_across_extra_frames_and_resets_at_tick_boundary() {
+        let mut s = Scheduler::new();
+        s.spawn(seed("a"));
+        s.spawn(seed("b"));
+        s.node_mut("b").unwrap().deadline_ms = Some(100);
+        let mut exec = MockExec::new()
+            .script("a", vec![StepOutcome::Yield, StepOutcome::Yield, StepOutcome::Yield])
+            .script("b", vec![StepOutcome::Yield])
+            .effects("a", vec![Effect::RequestExtraFrame]);
+        s.set_pump_profile(true);
+        let r = s.tick_frame(&mut exec, 99);
+        assert_eq!((r.logical_frames, r.tasks_stepped), (2, 2));
+        let profile = r.profile.unwrap();
+        assert_eq!((profile.wait_checks, profile.blocked, profile.bursts), (4, 2, 2));
+        let next = s.tick_frame(&mut exec, 100).profile.unwrap();
+        assert_eq!((next.wait_checks, next.blocked, next.bursts), (2, 0, 2));
+        s.set_pump_profile(false);
+        assert!(s.tick_frame(&mut exec, 101).profile.is_none());
     }
 
     #[test]

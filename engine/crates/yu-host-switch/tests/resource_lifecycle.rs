@@ -106,6 +106,19 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
             ));
             let report = engine.last_report();
             assert_eq!(report.graphics_host.is_some(), enabled);
+            assert_eq!(report.pump_profile.is_some(), enabled);
+            if let Some(pump) = &report.pump_profile {
+                assert_eq!(pump.scheduler.wait_checks, pump.tasks_stepped + pump.scheduler.blocked);
+                assert_eq!(u64::from(pump.logical_frames), report.frame - prior_frame);
+                assert!(pump.scheduler.bursts >= pump.tasks_stepped);
+                assert!(
+                    (pump.scheduler.wait_check + pump.scheduler.execution).as_secs_f64() * 1000.0
+                        <= report.pump_ms + 1e-6
+                );
+                if let Some(sound) = &pump.sound {
+                    assert_eq!(sound["advance"].calls, 1);
+                }
+            }
             if let Some(profile) = &report.graphics_host {
                 assert_eq!(profile["frame_start"].calls, report.frame - prior_frame);
                 assert_eq!(profile["frame_end"].calls, report.frame - prior_frame);

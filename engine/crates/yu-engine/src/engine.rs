@@ -332,6 +332,7 @@ pub struct FrameReport {
     pub tick_ms: f64,
     pub pump_ms: f64,
     pub graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
+    pub pump_profile: Option<Arc<crate::graphics_profile::PumpSample>>,
     pub tick_preload_ms: f64,
     pub render_ms: f64,
     pub rendered: bool,
@@ -717,7 +718,7 @@ pub struct Engine {
 
     uif: Option<crate::uif::UifProfile>,
     vm: Option<Vm>,
-    graphics_profile: Option<Rc<RefCell<crate::graphics_profile::GraphicsProfile>>>,
+    graphics_profile: Option<crate::graphics_profile::HostCounters>,
     state: Option<Rc<RefCell<GfxState>>>,
 
     text_applied: usize,
@@ -1644,13 +1645,27 @@ impl Engine {
             vm.set_text_window(size);
         }
         if let Some(profile) = &self.graphics_profile {
-            profile.borrow_mut().clear();
+            profile.graphics.borrow_mut().clear();
+            if let Some(sound) = &profile.sound {
+                sound.borrow_mut().clear();
+            }
         }
         let before_vm = tick_started.elapsed();
         let chain = vm.tick_at(now_ms, &self.timeline);
         let t_vm = tick_started.elapsed();
         let pump_ms = t_vm.saturating_sub(before_vm).as_secs_f64() * 1000.0;
-        let graphics_host = self.graphics_profile.as_ref().map(|profile| Arc::new(profile.take()));
+        let graphics_host = self
+            .graphics_profile
+            .as_ref()
+            .map(|profile| Arc::new(profile.graphics.take()));
+        let pump_profile = self.graphics_profile.as_ref().map(|profile| {
+            Arc::new(crate::graphics_profile::PumpSample {
+                scheduler: chain.profile.expect("profiled scheduler"),
+                tasks_stepped: chain.tasks_stepped,
+                logical_frames: chain.logical_frames,
+                sound: profile.sound.as_ref().map(|costs| costs.take()),
+            })
+        });
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.prefetch_scripts_scratch != self.prefetch_scripts {
@@ -1945,6 +1960,7 @@ impl Engine {
             tick_ms,
             pump_ms,
             graphics_host,
+            pump_profile,
             tick_preload_ms,
             render_ms,
             rendered: rendered_now,

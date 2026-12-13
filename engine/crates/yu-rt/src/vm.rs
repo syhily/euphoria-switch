@@ -1906,6 +1906,10 @@ impl Vm {
         report
     }
 
+    pub fn set_pump_profile(&mut self, enabled: bool) {
+        self.scheduler.set_pump_profile(enabled);
+    }
+
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.scheduler.set_pump_cap(cap);
     }

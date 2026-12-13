@@ -17,23 +17,47 @@ pub struct HostCost {
 
 pub type GraphicsProfile = BTreeMap<&'static str, HostCost>;
 
-struct TimedHost {
-    host: Box<dyn GraphicsHost>,
-    costs: Rc<RefCell<GraphicsProfile>>,
+#[derive(Debug, PartialEq)]
+pub struct PumpSample {
+    pub scheduler: yu_rt::task::PumpProfile,
+    pub tasks_stepped: u64,
+    pub logical_frames: u32,
+    pub sound: Option<GraphicsProfile>,
 }
 
-pub(crate) fn attach(vm: &mut Vm) -> Rc<RefCell<GraphicsProfile>> {
+type Counters = Rc<RefCell<GraphicsProfile>>;
+
+pub(crate) struct HostCounters {
+    pub graphics: Counters,
+    pub sound: Option<Counters>,
+}
+
+struct TimedHost<H: ?Sized> {
+    host: Box<H>,
+    costs: Counters,
+}
+
+pub(crate) fn attach(vm: &mut Vm) -> HostCounters {
     let host = vm.take_graphics_host().expect("engine graphics host");
-    let costs = Rc::new(RefCell::new(GraphicsProfile::new()));
+    let graphics = Counters::default();
     vm.set_graphics_host(Box::new(TimedHost {
         host,
-        costs: costs.clone(),
+        costs: graphics.clone(),
     }));
-    costs
+    let sound = vm.take_sound_host().map(|host| {
+        let costs = Counters::default();
+        vm.set_sound_host(Box::new(TimedHost {
+            host,
+            costs: costs.clone(),
+        }));
+        costs
+    });
+    vm.set_pump_profile(true);
+    HostCounters { graphics, sound }
 }
 
-impl TimedHost {
-    fn measure<T>(&mut self, key: &'static str, items: usize, run: impl FnOnce(&mut dyn GraphicsHost) -> T) -> T {
+impl<H: ?Sized> TimedHost<H> {
+    fn measure<T>(&mut self, key: &'static str, items: usize, run: impl FnOnce(&mut H) -> T) -> T {
         let start = Instant::now();
         let result = run(self.host.as_mut());
         let elapsed = start.elapsed();
@@ -55,7 +79,26 @@ fn command(name: &str) -> &'static str {
     }
 }
 
-impl GraphicsHost for TimedHost {
+impl yu_rt::event::SoundHost for TimedHost<dyn yu_rt::event::SoundHost> {
+    fn advance(&mut self, now_ms: u32) {
+        self.measure("advance", 1, |host| host.advance(now_ms));
+    }
+
+    fn apply_event(&mut self, event: &VmEvent) {
+        let key = match event {
+            VmEvent::FrameStart { .. } => "frame_start",
+            VmEvent::FrameEnd { .. } => "frame_end",
+            _ => "command",
+        };
+        self.measure(key, 1, |host| host.apply_event(event));
+    }
+
+    fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
+        self.measure("query", 1, |host| host.query(command, args))
+    }
+}
+
+impl GraphicsHost for TimedHost<dyn GraphicsHost> {
     fn apply_event(&mut self, ev: &VmEvent) {
         let key = match ev {
             VmEvent::FrameStart { .. } => "frame_start",

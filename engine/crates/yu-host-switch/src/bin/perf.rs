@@ -1138,6 +1138,7 @@ struct RenderSample {
 #[derive(Clone)]
 struct TickSample {
     graphics_host: Option<std::sync::Arc<yu_engine::graphics_profile::GraphicsProfile>>,
+    pump_profile: Option<std::sync::Arc<yu_engine::graphics_profile::PumpSample>>,
     frame: u64,
     commands: u32,
     tick_ms: f64,
@@ -1153,6 +1154,7 @@ impl TickSample {
     fn new(report: &FrameReport, build_ms: f64, preload_ms: f64) -> Self {
         Self {
             graphics_host: report.graphics_host.clone(),
+            pump_profile: report.pump_profile.clone(),
             frame: report.frame,
             commands: report.commands,
             tick_ms: report.tick_ms,
@@ -1187,11 +1189,46 @@ impl TickSample {
                 ]),
             ));
         }
-        json_obj(vec![
+        let mut fields = vec![
             ("operations", json_obj(costs)),
             ("total_ms", json_num(total)),
             ("remaining_pump_ms", json_num(self.pump_ms - total)),
-        ])
+        ];
+        if let Some(pump) = &self.pump_profile {
+            let scheduler = &pump.scheduler;
+            let wait = scheduler.wait_check.as_secs_f64() * 1000.0;
+            let mut sound_ms = 0.0;
+            let sound = pump.sound.as_ref().map(|ops| {
+                json_obj(
+                    ops.iter()
+                        .map(|(&name, cost)| {
+                            let ms = cost.elapsed.as_secs_f64() * 1000.0;
+                            sound_ms += ms;
+                            (
+                                name,
+                                json_obj(vec![("calls", json_num(cost.calls as f64)), ("ms", json_num(ms))]),
+                            )
+                        })
+                        .collect(),
+                )
+            });
+            fields.extend([
+                ("logical_frames", json_num(pump.logical_frames as f64)),
+                ("tasks_stepped", json_num(pump.tasks_stepped as f64)),
+                ("wait_checks", json_num(scheduler.wait_checks as f64)),
+                ("blocked", json_num(scheduler.blocked as f64)),
+                ("wait_check_ms", json_num(wait)),
+                ("bursts", json_num(scheduler.bursts as f64)),
+                (
+                    "burst_inclusive_ms",
+                    json_num(scheduler.execution.as_secs_f64() * 1000.0),
+                ),
+                ("sound_host", sound.unwrap_or(Json::Null)),
+                ("sound_ms", json_num(sound_ms)),
+                ("unattributed_ms", json_num(self.pump_ms - total - sound_ms - wait)),
+            ]);
+        }
+        json_obj(fields)
     }
 }
 
