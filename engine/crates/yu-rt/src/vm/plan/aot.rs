@@ -164,9 +164,19 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             }
             Bin(op) => {
                 let rhs = stack.pop()?;
-                Reg::Binary(op, stack.pop()?, rhs)
+                let lhs = stack.pop()?;
+                match (&regs[lhs], &regs[rhs]) {
+                    (Reg::Imm(a), Reg::Imm(b)) => Reg::Imm(int_binary(op, *a, *b)),
+                    _ => Reg::Binary(op, lhs, rhs),
+                }
             }
-            Neg => Reg::Negate(stack.pop()?),
+            Neg => {
+                let value = stack.pop()?;
+                match &regs[value] {
+                    Reg::Imm(n) => Reg::Imm(n.wrapping_neg()),
+                    _ => Reg::Negate(value),
+                }
+            }
             _ => return None,
         };
         let index = regs.iter().position(|r| *r == reg).unwrap_or_else(|| {
@@ -1807,6 +1817,25 @@ mod tests {
             code.clear();
             emit(&mut code, 0, 40, &[read(1, dst), read(2, 1411)]);
             assert!(!code.contains("int_row_window"));
+        }
+    }
+
+    #[test]
+    fn constant_integer_expressions_fold_during_lowering() {
+        let exprs = [
+            ExprOp::ConstI32(7),
+            ExprOp::ConstI32(5),
+            ExprOp::Bin(0x2b),
+            ExprOp::Neg,
+        ];
+        let stmt = lower(scalar(ExprRef::Code { start: 0, len: 4 }), &exprs).unwrap();
+        assert_eq!(stmt.regs[stmt.result], Reg::Imm(-12));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 0, &[stmt]);
+            assert!(!generated.contains("int_binary("));
+            assert!(!generated.contains("wrapping_neg"));
         }
     }
 
