@@ -101,12 +101,17 @@ pub(super) struct Stats {
 
 impl Stats {
     fn missing_consumers(&self) -> Option<String> {
-        for (source, op) in [("TEXT", "TEXT"), ("BITMAP", "BITMAP"), ("BITMAP", "RECTPAINT3")] {
+        for (source, op) in [
+            ("TEXT", "TEXT"),
+            ("BITMAP", "BITMAP"),
+            ("BITMAP", "RECTPAINT3"),
+            ("COLD_BITMAP", "BITMAP"),
+        ] {
             if !self.consumers.contains_key(&(source, op)) {
                 return Some(format!("missing source consumer: {source} → {op}"));
             }
         }
-        for source in ["GROUP", "TEXT", "SCREEN", "BITMAP"] {
+        for source in ["GROUP", "TEXT", "SCREEN", "BITMAP", "COLD_BITMAP"] {
             for op in [
                 "COPY",
                 "COPY2",
@@ -132,6 +137,7 @@ impl Stats {
         let mut live = [false; 4];
         let mut visible = [true; 4];
         let mut sources = [None; 4];
+        let mut bitmap = None;
         let mut rendered = false;
         let (mut prev, mut prev2) = (None, None);
         for &step in steps {
@@ -164,6 +170,7 @@ impl Stats {
                         "GROUP_COPY2"
                     }
                 }
+                ColdBitmapAtlas(_) => "COLD_BITMAP_ATLAS",
                 BitmapAtlas(_) => "BITMAP_ATLAS",
                 BitmapTint(_) => "MEIDO",
                 BitmapDraw(..) => "BITMAP",
@@ -265,7 +272,10 @@ impl Stats {
                 ScreenCopy(_) => sources[3] = Some("SCREEN"),
                 GroupCopy(i, ..) => sources[i] = Some("GROUP"),
                 Text(i, ..) => sources[i] = Some("TEXT"),
-                BitmapDraw(i, ..) => sources[i] = Some("BITMAP"),
+                BitmapAtlas(_) => bitmap = Some("BITMAP"),
+                ColdBitmapAtlas(_) => bitmap = Some("COLD_BITMAP"),
+                BitmapEnd => bitmap = None,
+                BitmapDraw(i, ..) => sources[i] = bitmap,
                 Swap(a, b) => sources.swap(a, b),
                 Create(i)
                 | Canvas(i, _)

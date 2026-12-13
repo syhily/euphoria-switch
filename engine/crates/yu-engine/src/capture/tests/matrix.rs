@@ -25,6 +25,7 @@ enum Step {
     Canvas(usize, (usize, usize)),
     Text(usize, u8, i64, i64),
     BitmapAtlas(u32),
+    ColdBitmapAtlas(u32),
     BitmapTint(u32),
     BitmapDraw(usize, i64, i64, bool),
     BitmapEnd,
@@ -132,6 +133,7 @@ struct Model {
     children: [Option<PanelChild>; 2],
     tile: Option<(i64, i64)>,
     bitmap: Option<[[u8; 4]; 4]>,
+    pending_bitmap: Option<u32>,
     tinted: bool,
 }
 
@@ -148,6 +150,7 @@ impl Model {
             children: [None; 2],
             tile: None,
             bitmap: None,
+            pending_bitmap: None,
             tinted: false,
         }
     }
@@ -155,13 +158,22 @@ impl Model {
     fn execute(&mut self, step: Step) -> Option<()> {
         let (w, h) = (self.w, self.h);
         match step {
+            ColdBitmapAtlas(rgb) => {
+                self.pending_bitmap = Some(rgb);
+                self.bitmap = None;
+                self.tinted = false;
+            }
             BitmapAtlas(rgb) => {
+                self.pending_bitmap = None;
                 self.bitmap = Some(bitmap_fixture(rgb));
                 self.tinted = false;
             }
             BitmapTint(gain) => {
                 if self.tinted {
                     return None;
+                }
+                if let Some(rgb) = self.pending_bitmap.take() {
+                    self.bitmap = Some(bitmap_fixture(rgb));
                 }
                 for pixel in self.bitmap.as_mut()? {
                     for c in 0..3 {
@@ -192,7 +204,9 @@ impl Model {
                 }
             }
             BitmapEnd => {
-                self.bitmap.take()?;
+                if self.pending_bitmap.take().is_none() {
+                    self.bitmap.take()?;
+                }
                 self.tinted = false;
             }
             ScreenTile(x, y) => {
@@ -415,16 +429,21 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
     let child = |i: usize| Value::Str([b"panel/a", b"panel/b"][i].to_vec());
     let font = || Value::Str(b"font".to_vec());
     match step {
-        BitmapAtlas(_) => {
+        BitmapAtlas(_) | ColdBitmapAtlas(_) => {
+            let key = if matches!(step, ColdBitmapAtlas(_)) {
+                b"cold".as_slice()
+            } else {
+                b"glyph"
+            };
             return call(
                 frame,
                 "CG",
                 vec![
                     arg(table, "CG", "ID", font()),
-                    arg(table, "CG", "FILE", Value::Str(b"glyph".to_vec())),
+                    arg(table, "CG", "FILE", Value::Str(key.to_vec())),
                     arg(table, "CG", "E", Value::Int(0)),
                 ],
-            )
+            );
         }
         BitmapTint(gain) => args.extend([
             act("ID", font()),
@@ -795,14 +814,34 @@ impl Runner {
         }
         let mut frame = 1;
         gfx.consume_events(&[VmEvent::FrameStart { frame }]);
+        let mut cold = None;
         for (n, step) in steps.into_iter().enumerate() {
             model.execute(step).expect("illegal test input");
-            if let BitmapAtlas(color) = step {
-                self.publish_bitmap(color);
+            match step {
+                ColdBitmapAtlas(color) => {
+                    let source = cold_glyph_source(b"cold.png", bitmap_fixture(color).concat());
+                    source.connect_glyph_loader(&mut gfx);
+                    cold = Some(source);
+                }
+                BitmapAtlas(color) => {
+                    cold = None;
+                    self.publish_bitmap(color);
+                }
+                BitmapEnd => cold = None,
+                _ => {}
             }
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
-            if let BitmapTint(gain) = step {
+            if let Some(source) = &cold {
+                let mut bridge = source.0.borrow_mut();
+                let store = bridge.soft.textures_mut();
+                if store.decoded_count() != u64::from(model.tinted) {
+                    return Err((n, Failure::Missing(4)));
+                }
+                if let BitmapTint(gain) = step {
+                    store.insert_rgba(b"cold", 2, 2, bitmap_fixture(!gain).concat());
+                }
+            } else if let BitmapTint(gain) = step {
                 self.publish_bitmap(!gain);
             }
             if model.tinted {
@@ -1597,6 +1636,28 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         Create(2),
         consume_source(rng, size, 0, 2),
         Render,
+        End(0),
+        End(2),
+        Canvas(0, size),
+        Create(2),
+        ColdBitmapAtlas(rng.next()),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        BitmapTint(rng.next() & 0xffffff),
+        BitmapDraw(0, x, y, rng.take(2) == 0),
+        Copy(0, 1, rng.take(2) == 0, None),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        BitmapDraw(0, y, x, rng.take(2) == 0),
+        BitmapEnd,
+        consume_source(rng, size, 0, 2),
+        Render,
     ]);
     steps
 }
@@ -1678,7 +1739,7 @@ fn legal(steps: &[Step]) -> bool {
     let mut tinted = None;
     for (index, &step) in steps.iter().enumerate() {
         match step {
-            BitmapAtlas(_) => tinted = Some(false),
+            BitmapAtlas(_) | ColdBitmapAtlas(_) => tinted = Some(false),
             BitmapTint(_) if tinted == Some(false) => tinted = Some(true),
             BitmapDraw(i, ..) if live[i] && tinted == Some(true) => {}
             BitmapEnd if tinted.is_some() => tinted = None,
@@ -1772,6 +1833,23 @@ fn check_seed(runner: &mut Runner, seed: u64, stats: &mut campaign::Stats) -> Re
     }
     stats.record(&steps);
     Ok(())
+}
+
+#[test]
+fn glyph_on_unpainted_canvas() {
+    for atlas in [BitmapAtlas(0xaabbcc), ColdBitmapAtlas(0xaabbcc)] {
+        for second in [false, true] {
+            for paint in [true, false] {
+                let mut steps = vec![Canvas(0, (3, 3))];
+                if paint {
+                    steps.push(Modify(0, Paint(3, 0xff000000, None)));
+                }
+                steps.extend([atlas, BitmapTint(0x808080), BitmapDraw(0, 1, 1, second), Render]);
+                let result = Runner::new(false).run((3, 3), 0, &steps);
+                assert!(result.is_ok(), "{steps:?}: {result:?}");
+            }
+        }
+    }
 }
 
 #[test]

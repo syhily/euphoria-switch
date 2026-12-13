@@ -3089,6 +3089,9 @@ impl Engine {
             self.enable_graphics_profile();
         }
         connect_command_text(&mut state.borrow_mut(), self.command_text.clone());
+        state
+            .borrow_mut()
+            .set_resident_assets(self.renderer.textures_mut().resident_assets());
         self.state = Some(state);
         self.sound = sound;
         self.movie_audio_file = None;
@@ -3580,8 +3583,10 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
             TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning),
             project.overlay().clone(),
         )));
-        gfx_host.set_layer_capture(Box::new(crate::capture::SharedCapture(capture.clone())));
-        Some(crate::capture::SharedCapture(capture))
+        let bridge = crate::capture::SharedCapture(capture);
+        bridge.connect_glyph_loader(&mut state.borrow_mut());
+        gfx_host.set_layer_capture(Box::new(bridge.clone()));
+        Some(bridge)
     } else {
         None
     };

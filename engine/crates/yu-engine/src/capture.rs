@@ -418,6 +418,18 @@ impl LayerCapture for GfxCapture {
 pub struct SharedCapture(pub Rc<std::cell::RefCell<GfxCapture>>);
 
 impl SharedCapture {
+    pub(crate) fn connect_glyph_loader(&self, state: &mut GfxState) {
+        let capture = self.clone();
+        state.set_glyph_loader(move |key| {
+            let mut capture = capture.0.try_borrow_mut().ok()?;
+            let store = capture.soft.textures_mut();
+            if !store.cached(key) {
+                store.begin_frame();
+            }
+            store.resolve_shared(key).ok()
+        });
+    }
+
     pub fn set_source(&mut self, source: Box<dyn yu_render::core::SnapshotSource>) {
         self.0.borrow_mut().set_source(source);
     }
@@ -1843,10 +1855,34 @@ mod tests {
         }
     }
 
+    fn cold_glyph_source(path: &[u8], pixels: Vec<u8>) -> SharedCapture {
+        let mut source = MemSource::new(Codec::Cp932);
+        let image = Surface {
+            width: 2,
+            height: 2,
+            rgba: pixels,
+        };
+        source.insert(path, png::png_bytes(&image).unwrap()).unwrap();
+        let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+        SharedCapture(Rc::new(RefCell::new(GfxCapture::new(
+            store,
+            SharedMem::new(Codec::Cp932),
+        ))))
+    }
+
     fn frozen_image_glyph(store: &mut TextureStore, base: &str, copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-        store.insert_rgba(b"glyph", 2, 2, [INK, [0; 4], [220, 180, 40, 128], INK].concat());
+        let pixels = [INK, [0; 4], [220, 180, 40, 128], INK].concat();
+        let cold = if store.resident(b"glyph") {
+            store.insert_rgba(b"glyph", 2, 2, pixels);
+            None
+        } else {
+            let source = cold_glyph_source(b"glyph.png", pixels);
+            assert_eq!(source.0.borrow().soft.textures().decoded_count(), 0);
+            source.connect_glyph_loader(&mut gfx);
+            Some(source)
+        };
         gfx.set_resident_assets(store.resident_assets());
         let create = |id: &[u8], file: &[u8]| {
             call(
@@ -1905,6 +1941,9 @@ mod tests {
                 act("SET", Value::Int(0x4080ff)),
             ],
         )]);
+        if let Some(source) = &cold {
+            assert_eq!(source.0.borrow().soft.textures().decoded_count(), 1);
+        }
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
         store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
         gfx.consume_events(&[
@@ -2242,6 +2281,32 @@ mod tests {
             renderer.set_defer_snapshots(false);
             renderer.render_frame_streaming(&frame).unwrap();
             assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+        }
+    }
+
+    #[test]
+    fn cold_glyph_copy_soft_and_save() {
+        for base in ["asset", "fill", "snapshot"] {
+            for copy in ["COPY", "COPY2"] {
+                let mut renderer = SoftRenderer::new(patch_store(&Surface::new(3, 2, PAPER)));
+                let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
+                renderer.render_frame(&frame);
+                assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn cold_glyph_copy_gpu() {
+        for base in ["asset", "fill", "snapshot"] {
+            for copy in ["COPY", "COPY2"] {
+                let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(&Surface::new(3, 2, PAPER))).unwrap();
+                renderer.set_defer_snapshots(false);
+                let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
+                renderer.render_frame_streaming(&frame).unwrap();
+                assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+            }
         }
     }
 

@@ -267,9 +267,11 @@ struct MenuEntry {
 
 pub type TextPaint = Box<dyn FnOnce(&mut crate::surface::Texture)>;
 type TextRasterizer = Box<dyn FnMut(&TextDraw) -> Option<TextPaint>>;
+type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
 
 pub struct GfxState {
     text_rasterizer: Option<TextRasterizer>,
+    glyph_loader: Option<GlyphLoader>,
     params: ParamTable,
     config: GfxConfig,
 
@@ -534,6 +536,7 @@ impl GfxState {
         let text_codec = config.display.default;
         let mut s = Self {
             text_rasterizer: None,
+            glyph_loader: None,
             params,
             config,
             text_codec,
@@ -800,6 +803,10 @@ impl GfxState {
         self.text_rasterizer = Some(Box::new(rasterize));
     }
 
+    pub fn set_glyph_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
+        self.glyph_loader = Some(Box::new(load));
+    }
+
     pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
         self.resident_assets = assets;
     }
@@ -887,6 +894,10 @@ impl GfxState {
     }
 
     pub fn layer_surface(&self, id: &LayerId) -> Option<crate::FrozenSurface> {
+        self.layer_surface_with(id, None)
+    }
+
+    fn layer_surface_with(&self, id: &LayerId, edit: Option<&SurfaceEdit<'_>>) -> Option<crate::FrozenSurface> {
         let layer = self.layer(id)?;
         if self.image_target_counts.contains_key(id)
             || self.baked_images.borrow().contains_key(id)
@@ -898,10 +909,28 @@ impl GfxState {
         match &layer.texture {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
-                layer.fill?,
+                match edit {
+                    Some(SurfaceEdit::Glyph(..)) if layer.image_size().is_some() => {
+                        layer.fill.unwrap_or([0, 0, 0, 255])
+                    }
+                    _ => layer.fill?,
+                },
             )
             .map(crate::FrozenSurface::Fill),
-            TextureRef::Asset(key) => self.resident_assets.freeze(key).map(crate::FrozenSurface::Asset),
+            TextureRef::Asset(key) => self
+                .resident_assets
+                .freeze(key)
+                .or_else(|| {
+                    if !matches!(edit, Some(SurfaceEdit::Meido(_))) {
+                        return None;
+                    }
+                    let load = self.glyph_loader.as_ref()?;
+                    if self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {
+                        return None;
+                    }
+                    crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), load(key)?)
+                })
+                .map(crate::FrozenSurface::Asset),
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
             _ => None,
         }
@@ -5920,9 +5949,8 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_) | SurfaceEdit::Glyph(..) | SurfaceEdit::Text(_)) => {
-                self.layer_surface(target)
-            }
+            (_, _, SurfaceEdit::Meido(_) | SurfaceEdit::Glyph(..)) => self.layer_surface_with(target, Some(&edit)),
+            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_) | SurfaceEdit::Text(_)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),

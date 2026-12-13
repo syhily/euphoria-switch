@@ -466,7 +466,12 @@ impl ResidentAssets {
     pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {
         let entries = self.0.borrow();
         let (key, weak) = entries.get_key_value(key)?;
-        let pixels = weak.upgrade()?;
+        FrozenAsset::from_pixels(Rc::clone(key), weak.upgrade()?)
+    }
+}
+
+impl FrozenAsset {
+    pub(crate) fn from_pixels(key: Rc<[u8]>, pixels: Rc<Texture>) -> Option<Self> {
         let len = u64::from(pixels.width) * u64::from(pixels.height);
         if len == 0 || len.checked_mul(4)? != pixels.rgba.len() as u64 {
             return None;
@@ -476,8 +481,8 @@ impl ResidentAssets {
             height: pixels.height,
         };
         Some(FrozenAsset {
-            key: Rc::clone(key),
-            source_file: Some(Rc::clone(key)),
+            source_file: Some(Rc::clone(&key)),
+            key,
             origin: (0, 0),
             covered: size,
             display: size,
