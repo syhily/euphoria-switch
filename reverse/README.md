@@ -12,7 +12,7 @@ Game assets remain in the project-level `game/`; there is deliberately no `rever
 
 ## Reproduction
 
-Scripts are maintained in this project. `scripts/common.py` locates all tables and evidence relative to `reverse/`; external SDK binaries and unpacked scripts default to `/tmp/yure` and can be relocated with `YURIS_RE_WORK` and `YURIS_SDK_EXE`. Install `scripts/requirements.txt` in a virtual environment, then run the six suites from `reverse/`:
+Scripts are maintained in this project. `scripts/common.py` locates all tables and evidence relative to `reverse/`; external SDK binaries and unpacked scripts default to `/tmp/yure` and can be relocated with `YURIS_RE_WORK` and `YURIS_SDK_EXE`. Install `scripts/requirements.txt` in a virtual environment, then run the focused suites from `reverse/`:
 
 ```sh
 python scripts/run_cgact_vectors.py
@@ -21,8 +21,14 @@ python scripts/run_bno_vectors.py
 python scripts/run_let_vectors.py
 python scripts/run_flow_vectors.py
 python scripts/run_load_vectors.py
+python scripts/run_ea_vectors.py
+python scripts/run_merge_copy_vectors.py
+python scripts/merge_overflow.py
+python scripts/run_scheduler_vectors.py
+python scripts/run_default_paths.py
+python scripts/run_reachability_vectors.py
 ```
 
-Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files.
+Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).
 
-The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow and LOAD vectors have been reconciled into `../docs/RE-EUPHORIA.md`. The six focused suites produce 54 checked scenarios; host stubs and controlled-input boundaries are stated in the document and JSON evidence.
+The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path and reachability vectors have been reconciled into `../docs/RE-EUPHORIA.md`. The command/state suites produce 63 checked scenarios plus four additional boundary suites; host stubs and controlled-input boundaries are stated in the document and JSON evidence.

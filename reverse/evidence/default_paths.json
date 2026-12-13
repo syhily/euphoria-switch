@@ -1,0 +1,16 @@
+{
+  "size2_cpu_feature_0": [
+    "0x41004c"
+  ],
+  "size2_cpu_feature_1": [
+    "0x410c34"
+  ],
+  "size4_divide_pointer": [
+    "0x40171c",
+    "0x40171c"
+  ],
+  "size4_pavgb_pointer": [
+    "0x4016d8",
+    "0x4016d8"
+  ]
+}

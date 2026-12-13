@@ -247,6 +247,29 @@ Complete-entry vectors in `reverse/evidence/flow_command_vectors.json` add **20 
 | WAIT | FRAME=3 returns −1 and stores 3; FRAME=0 returns 0; TIME=5 with clock 1000 returns −1 and stores deadline 1005 |
 | TASK | real node/task construction returns 0, creates pc=0x4000/script=2 and reloads script tables; only script-resource lookup was stubbed |
 
+### 6.1 Task scheduler transitions [S, U]
+
+The top-level scheduler enters `0x404208` with the task-manager pointer in EAX. Task nodes are a
+doubly-linked list: next `+0xc`, previous `+0x8`, task context `+0x34`, manager `+0x10`; the manager
+count is `+0x20`. `0x404578(root,index)` is 1-based and walks `+0xc`, so scheduling runs the list from
+**tail to head**. A task whose context timestamp (`ctx+0/+4`) equals the frame timestamp
+(`[0x7e0158]/[0x7e015c]`) is considered already run and skipped. The current task globals are
+`[0x7e04c4]` (context) and `[0x7e04c8]` (node).
+
+A command handler returning nonzero sets `[0x7e0274]`, immediately ending that task's slice; the next
+task is selected. The main loop decrements `ctx+0x8008` at `0x4042ba` and skips dispatch while
+`ctx+0x8008 + ctx+0x800c != 0` (`0x4042fb`), so WAIT storing `FRAME=2` makes the task skip one pass and
+run when the counter reaches 0. A text click-wait sets `ctx+9`; the scheduler skips that
+task until the text engine clears it. TASKEND (`0x449c90`) calls the shared unlink helper
+`0x449f14`, which handles head/middle/tail nodes and decrements the manager count. New tasks are
+inserted at the list head ([S]); because traversal is tail-to-head a newly created task runs **last in
+the current scheduler pass**, after older tasks.
+
+Six real-scheduler vectors are in `reverse/evidence/scheduler_vectors.json`:
+base order C→B→A; frame-timestamp equality skips B (`0x404288`–`0x404296`); WAIT 2/1/0 gives
+skip/run transitions; click wait removes B; the unlink helper removes the middle node; a task
+hand-inserted at the head executes as C→B→A→D.
+
 Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 2 059, GOSUB 61 857.
 
 ## 7. Graphics commands
@@ -523,6 +546,16 @@ The common Euphoria case (opaque source layer, 21 MERGE2 sites in `es_font.yst`)
 The first-round claim "alpha 255+255 → 254" is **not** reproduced: `T1[255][255] = 255`, MERGE gives
 alpha 255; the real no-clamp effect is the colour byte wrap above.
 
+### 7.5a Extreme 32-bit intermediates [S, U]
+
+`0x402514` computes `w = T2[Aout][As] * S` with a 32-bit `imull`, then a colour `delta * w` with another
+32-bit `imull` before `sar $16`. With S=65535, Ad=2, As=1 the vector reaches `T2=256`, `w=16,776,960`,
+and `delta*w` exceeds signed 32 bits. The real kernel output matches both the 64-bit mathematical model
+and the model that first wraps to signed 32 bits: after `>>16`, the two differ only by a multiple of
+65536, so the low BGRA byte is identical. The same invariant holds for all three extreme vectors in
+`reverse/evidence/merge_overflow_vectors.json`. Implementations may use a wider intermediate; wrapping
+the product before the final `>>16` produces the same observable byte.
+
 Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the wrapper layer:
 
 - Command direction is **ID source → ID2 target** for both MERGE2 and COPY2; the earlier "ID2 source"
@@ -634,9 +667,12 @@ The CGACT front end accepts SET 0…256 (unsigned check at `0x427ea7`). Corpus d
 the actual range: all 86 compiled calls to `es.CM.SD.SET` pass either 32 or 128 (43 each), the global
 default is 128, and there are no writes through `es.SP.SD.SET` or `es.EF.COM.SD`. Each of the seven
 SAIDO sites is guarded by `SD != 128`. Consequently normal compiled Euphoria reaches SAIDO only with
-**SET=32**. The `SET>=128` formula and vectors above remain verified 0.474 reference semantics, but
-that branch is not a Euphoria 2.0.0 release requirement; reopen it only for another game or a real
-execution witness outside this data flow.
+**SET=32**. Source review adds one important qualification: both `@L.SD` and `@es.EF.SAIDO` are written
+by `SAVE[DNO=+71]` and restored by `LOAD[DNO=+71]`. However the only active compiled writer is `es.CM.SD.SET`, whose 86 call sites pass 32/128. A
+command-level experiment also confirmed those and SET=200 reach the real decoder. Because LOAD restores
+the saved integer without applying a range check, there is no code-level proof that every official save
+contains only 32/128; a runtime save trace would be required. Therefore the high branch must remain in
+the full-compatibility implementation even though 32 is the only demonstrated gameplay value.
 
 ### 7.8a SIZE / SIZE2 allocation and sampling [S, U]
 
@@ -748,7 +784,13 @@ workers it returns without processing.
 Startup routine `0x403254` computes a CPU level from `0x5b34ec/0x5b34f0` and configuration bytes
 `0x59604c/0x596050`. Level ≤1 installs the divide kernel `0x40171c` at `0x5b34cc`; level ≥2 installs
 the MMX2 `pavgb` kernel `0x4016d8`. A modern Windows environment selects level 3 and therefore `pavgb`.
-This is the same advanced profile selected by the port strategy in §7.8a.
+
+Dynamic path checks (`reverse/evidence/default_paths.json`) execute the real SIZE2 dispatcher and the
+real SIZE4 worker into a probe at the kernel entry: CPU feature 0 selects `0x41004c`, feature 1 selects
+`0x410c34`; a `0x5b34cc` value of `0x40171c` reaches the divide kernel and `0x4016d8` reaches pavgb.
+The Switch port therefore has a concrete deterministic contract: default to the threaded SIZE2 and
+pavgb SIZE4 paths, matching normal modern-Windows execution, with legacy paths only under an explicit
+profile.
 
 The worker derives one integer ratio from width only and applies it to both axes:
 
@@ -914,12 +956,34 @@ The sole corpus site is `es_sprite.yst` pc5335/L7677. Strict packet decoding giv
 kernel takes the C remainder modulo 360; there is **no additional divide by one million** and no embedded
 constant `0x42400004`/48°. The earlier float-48 description was a decoder artefact.
 
-The site is guarded by `_DXMODE == 0 && RZ != 0`; RZ is a floating-point sprite rotation parameter.
-The compiled corpus contains no GOSUB setter for RZ and its declared default is zero, so static corpus
-analysis supplies no dynamic execution witness. This is not a proof that every possible playthrough is
-unreachable. For the Euphoria 2.0.0 scope, defer ROTATION implementation until a real replay hits this
-site. The 96-case differential and formulas above remain valid static 0.474 reference evidence if that
-happens.
+The site is guarded by `_DXMODE == 0 && RZ != 0`. Source review shows that RZ is not a constant:
+`es.EF.COM.RZ` writes `@L.RZ` from effect parameters, and `SAVE[DNO=+48]`/`LOAD[DNO=+48]` preserve it.
+The default is zero and no direct compiled `GOSUB es.SP.RZ.SET` call was found, but effect-driven writes
+and saved values mean static corpus analysis **cannot prove the site unreachable**. ROTATION therefore
+remains in scope, with the 96-case differential and formulas above as the implementation contract.
+The exact RZ value range requires a real effect/script trace; do not substitute an assumed constant.
+
+### 7.8d Reachability boundary [U, C]
+
+`reverse/evidence/reachability_vectors.json` executes the real kernels at the disputed input
+boundaries. The harness compares every SAIDO output against the independent scalar formula above
+rather than only recording it, and asserts the rotation identities:
+
+- SAIDO on the 4-pixel input `(10,100,250,7),(200,50,0,200),(0,128,255,255),(255,255,255,1)`:
+  SET=32 → `(92,115,152,7),(112,74,62,200),(95,127,159,255),(255,255,255,1)`;
+  SET=128 is the identity; SET=200 → `(6,99,254,7)` for the first pixel. All 12 channel outputs match
+  the scalar reference, and the three SET values produce three distinct outputs.
+- ROTATION through `0x434a64`: SET=0 and 360 are the identity, 180 is the exact row/column reversal,
+  and 45/90/270 produce three distinct outputs (45° leaves the tested 2×2 region fully transparent,
+  matching the documented "defined regions only" behaviour).
+
+This is code evidence that the kernels accept and correctly process those inputs. It is **not** a
+runtime trace proving an official scenario supplies them.
+
+Combined with the compiled setter scan and persisted SD/RZ slots, the defensible conclusion is:
+32/128 and RZ=0 are the only demonstrated gameplay values, while high SAIDO and nonzero ROTATION
+remain reachable-by-state and must not be deleted from the compatibility profile. Absolute
+non-reachability cannot be claimed without a full official trace.
 
 ### 7.9 `CGACT[TEXT]` and `CGINFO` [S, U]
 
@@ -1359,8 +1423,8 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | MERGE2 opaque vector | **Corrected and cross-checked** | Normal S=256 dispatch selects `0x402444` and produces `(200,100,50,255)`. `(199,99,51,255)` is a direct `0x402340` probe with `den=256` and signed division; it is not an output of `0x402444` (§7.5). |
 | `img+0x99` single writer (`CG[REMALLOC]`) | High confidence | Only one write site in the whole image; verified in asm. |
 | BNO / FONT / text state | **Command/state Unicorn; corrected** | Six BNO vectors, four metric/cache groups and four text-state groups are in §5/§7.9/§7.9a. Default DRAWMODE=0 writes the full cell; DRAWMODE=1 is ink-only. No original pre-baked bitmap atlas exists. |
-| SIZE nearest / both SIZE2 bilinear paths / SIZE4 / ROTATION / SAIDO | Unicorn-closed | Exact scalar formulas and boundary vectors are in §7.8–§7.8c. Direct and threaded SIZE2 differ; actual SIZE4=4 has two box-filter paths, while unused SIZE4=1 and negative ROTATION leave defined regions unwritten. Corpus gating: SAIDO uses only SET=32; ROTATION has no dynamic witness. |
-| SAIDO data flow / ROTATION expression | **Corrected** | All 86 SD setters pass 32 or 128 and guards remove 128. ROTATION SET is `360*1000000-RZ`, not float 48; its static implementation priority is deferred until a real replay hit. |
+| SIZE nearest / both SIZE2 bilinear paths / SIZE4 / ROTATION / SAIDO | Unicorn-closed | Exact scalar formulas and boundary vectors are in §7.8–§7.8c. Direct and threaded SIZE2 differ; actual SIZE4=4 has two box-filter paths, while unused SIZE4=1 and negative ROTATION leave defined regions unwritten. Corpus gating: compiled code shows only SAIDO SET=32 and RZ=0, with no official runtime trace; SD/RZ are unclamped on save/load, so both remain reachable-by-state (§7.8d). |
+| SAIDO data flow / ROTATION expression | **Corrected** | All 86 SD setters pass 32 or 128 and guards remove 128. ROTATION SET is `360*1000000-RZ`, not float 48. Neither SD nor RZ is clamped on SAVE/LOAD, so high SAIDO and nonzero ROTATION stay reachable-by-state and remain in the compatibility profile (§7.8d); only a full official trace could prove them unreachable. |
 | REMALLOC resize | **Corrected; Unicorn-closed** | Reuses the allocation and updates w/h, but still runs the pixel kernel. The earlier “pixels untouched” claim was false (§7.8a). |
 | Game layer/img ctor labels | **Corrected** | `0x45af5b` creates a 0x38 layer node + a 0x600 image; the bare image constructor is `0x45e9c4`. |
 | Unicorn control flow / LET | **Closed with stated host stubs** | Complete LET has 14 dispatch/read-back vectors (§15.4b). Twenty additional entry vectors cover LOOP/GO/GOSUB/RETURN/BREAK/CONTINUE/TASK/WAIT, including typed arguments and cross-script tables (§6). |
@@ -1601,9 +1665,11 @@ state-dependent behaviour described above rather than becoming unconditional ass
 ### 15.5 Remaining uncovered items
 
 SIZE2 (both rounding paths), SIZE4, SAIDO, RESIZE, BNO/FONT and ROTATION=1 are closed as static kernel
-references in §7.7b–§7.9a. Actual Euphoria needs only SAIDO SET=32; ROTATION has one static site but no
-compiled-corpus dynamic witness, so neither SAIDO's high branch nor ROTATION is a release work item
-without a real execution hit. There is no original pre-baked bitmap atlas to reverse. If the port
+references in §7.7b–§7.9a. Compiled Euphoria is only observed to reach SAIDO SET=32 and RZ=0, but neither
+SD nor RZ is clamped on the SAVE/LOAD path, and the kernels accept the full input range (§7.8d). High
+SAIDO and nonzero ROTATION are therefore reachable-by-state: the port keeps both implemented, and no
+absolute non-reachability claim is made without a full official execution trace. There is no original
+pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
 explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
 Windows GDI glyph output. REVERSE's line-by-line body also remains [?], although its four corpus sites
