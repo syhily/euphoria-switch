@@ -211,6 +211,13 @@ impl LayerTexts {
 }
 
 #[derive(Clone, Debug)]
+struct FrozenVersion {
+    owner: LayerId,
+    surface: crate::FrozenSurface,
+    tinted_glyph: bool,
+}
+
+#[derive(Clone, Debug)]
 struct GlyphChain {
     asset: Vec<u8>,
 
@@ -303,7 +310,7 @@ pub struct GfxState {
 
     glyph_chains: BTreeMap<LayerId, GlyphChain>,
     resident_assets: crate::ResidentAssets,
-    frozen_pixels: BTreeMap<CopyId, (LayerId, crate::FrozenSurface)>,
+    frozen_pixels: BTreeMap<CopyId, FrozenVersion>,
     copy_log: Vec<CopyOp>,
     image_log: Vec<ImageOp>,
 
@@ -798,7 +805,7 @@ impl GfxState {
     }
 
     pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
-        self.frozen_pixels.get(&id).map(|(_, surface)| surface)
+        self.frozen_pixels.get(&id).map(|version| &version.surface)
     }
 
     fn indirect_readers<'a>(
@@ -854,10 +861,10 @@ impl GfxState {
             return;
         }
         let mut pinned = None;
-        self.frozen_pixels.retain(|id, (owner, _)| {
+        self.frozen_pixels.retain(|id, version| {
             if self
                 .nodes
-                .get(owner)
+                .get(&version.owner)
                 .is_some_and(|node| node.layer.texture == TextureRef::Snapshot(*id))
                 || self.snapshot_reads.contains_key(id)
             {
@@ -1844,7 +1851,7 @@ impl GfxState {
         f.frozen_pixels.extend(
             self.frozen_pixels
                 .iter()
-                .map(|(&id, (_, surface))| (id, surface.clone())),
+                .map(|(&id, version)| (id, version.surface.clone())),
         );
         f.screen_snapshots = self.screen_snapshots.clone();
 
@@ -4796,7 +4803,14 @@ impl GfxState {
                 if matches!(surface, crate::FrozenSurface::Asset(_)) {
                     self.glyph_chains.remove(dest);
                 }
-                self.frozen_pixels.insert(copy_id, (dest.clone(), surface));
+                self.frozen_pixels.insert(
+                    copy_id,
+                    FrozenVersion {
+                        owner: dest.clone(),
+                        surface,
+                        tinted_glyph: false,
+                    },
+                );
                 self.bind_copy(kind, source, dest, copy_id, status);
                 if self.copy_dest_counts.contains_key(dest) {
                     self.prune_copy_log(|op| &op.dest == dest);
@@ -5218,8 +5232,8 @@ impl GfxState {
 
         for (texture, owner) in [(&src.texture, dest), (&dst.texture, source)] {
             if let TextureRef::Snapshot(id) = texture {
-                if let Some((current, _)) = self.frozen_pixels.get_mut(id) {
-                    *current = owner.clone();
+                if let Some(version) = self.frozen_pixels.get_mut(id) {
+                    version.owner = owner.clone();
                 }
             }
         }
@@ -5729,6 +5743,29 @@ impl GfxState {
                 return false;
             }
 
+            // MEIDO already sampled the atlas. The glyph blend belongs to that version,
+            // even if FILE now resolves to a different texture.
+            if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture) {
+                if self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph) {
+                    if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
+                        return false;
+                    }
+                    let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
+                        return false;
+                    };
+                    let glyph = crate::surface::glyph::ImageGlyph::from_tinted(&asset.pixels);
+                    let (x, y) = (
+                        x.unwrap_or_default().round() as i64,
+                        y.unwrap_or_default().round() as i64,
+                    );
+                    if !self.update_surface(t, false, SurfaceEdit::Glyph(glyph, x, y)) {
+                        return false;
+                    }
+                    self.glyph_chains.remove(t);
+                    self.next_texture_seq();
+                    return true;
+                }
+            }
             if !self.glyph_chains.contains_key(source) {
                 if let Some(chain) = self.derive_chain_from_layer_asset(source) {
                     self.glyph_chains.insert(source.clone(), chain);
@@ -5904,6 +5941,9 @@ impl GfxState {
             return false;
         }
         let canvas = surface.canvas();
+        if matches!(edit, SurfaceEdit::Meido(_)) && (canvas.width > 512 || canvas.height > 512) {
+            return false;
+        }
         if matches!(&edit, SurfaceEdit::Mask(mask) if mask.canvas() != canvas) {
             return false;
         }
@@ -5932,7 +5972,9 @@ impl GfxState {
             }
         }
         let writing_text = matches!(edit, SurfaceEdit::Text(_));
+        let tinted_glyph = matches!(edit, SurfaceEdit::Meido(_));
         let next = match edit {
+            SurfaceEdit::Meido(gain) => surface.edit_pixels(|pixels| crate::surface::glyph::apply_meido(pixels, gain)),
             SurfaceEdit::Text(paint) => surface.edit_pixels(paint),
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = surface.scaled(size, linear, region);
@@ -5960,7 +6002,14 @@ impl GfxState {
             }
         }
         let id = CopyId(self.next_copy());
-        self.frozen_pixels.insert(id, (target.clone(), next));
+        self.frozen_pixels.insert(
+            id,
+            FrozenVersion {
+                owner: target.clone(),
+                surface: next,
+                tinted_glyph,
+            },
+        );
         let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
@@ -6035,6 +6084,24 @@ impl GfxState {
                     ),
                 );
                 return;
+            }
+        }
+
+        if action.is_meido()
+            && !explicit_target
+            && [sx, sy, x, y, x2, y2].iter().all(Option::is_none)
+            && set2.is_none()
+            && set_str.is_none()
+            && !self.glyph_chains.contains_key(source)
+            && self
+                .layer(source)
+                .is_some_and(|l| !l.visible && matches!(l.texture, TextureRef::Asset(_)))
+        {
+            if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
+                if self.update_surface(source, false, SurfaceEdit::Meido(gain)) {
+                    self.next_texture_seq();
+                    return;
+                }
             }
         }
 
@@ -8134,6 +8201,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit<'a> {
+    Meido(i64),
     Text(TextPaint),
     Glyph(crate::surface::glyph::ImageGlyph<'a>, i64, i64),
     Mask(&'a crate::FrozenSurface),

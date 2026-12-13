@@ -101,10 +101,12 @@ pub(super) struct Stats {
 
 impl Stats {
     fn missing_consumers(&self) -> Option<String> {
-        if !self.consumers.contains_key(&("TEXT", "TEXT")) {
-            return Some("missing source consumer: TEXT → TEXT".into());
+        for (source, op) in [("TEXT", "TEXT"), ("BITMAP", "BITMAP"), ("BITMAP", "RECTPAINT3")] {
+            if !self.consumers.contains_key(&(source, op)) {
+                return Some(format!("missing source consumer: {source} → {op}"));
+            }
         }
-        for source in ["GROUP", "TEXT", "SCREEN"] {
+        for source in ["GROUP", "TEXT", "SCREEN", "BITMAP"] {
             for op in [
                 "COPY",
                 "COPY2",
@@ -162,6 +164,10 @@ impl Stats {
                         "GROUP_COPY2"
                     }
                 }
+                BitmapAtlas(_) => "BITMAP_ATLAS",
+                BitmapTint(_) => "MEIDO",
+                BitmapDraw(..) => "BITMAP",
+                BitmapEnd => "BITMAP_END",
                 Text(..) => "TEXT",
                 Create(i) | Canvas(i, _) => {
                     live[i] = true;
@@ -242,6 +248,7 @@ impl Stats {
             };
             let input = match step {
                 Text(src, ..)
+                | BitmapDraw(src, ..)
                 | Copy(src, ..)
                 | Modify(src, _)
                 | Scale(src, ..)
@@ -258,6 +265,7 @@ impl Stats {
                 ScreenCopy(_) => sources[3] = Some("SCREEN"),
                 GroupCopy(i, ..) => sources[i] = Some("GROUP"),
                 Text(i, ..) => sources[i] = Some("TEXT"),
+                BitmapDraw(i, ..) => sources[i] = Some("BITMAP"),
                 Swap(a, b) => sources.swap(a, b),
                 Create(i)
                 | Canvas(i, _)

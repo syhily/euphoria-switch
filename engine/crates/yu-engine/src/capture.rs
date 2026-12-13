@@ -1896,16 +1896,18 @@ mod tests {
             "asset" => {}
             _ => unreachable!(),
         }
+        gfx.consume_events(&[call(
+            1,
+            "CGACT",
+            vec![
+                id(b"font"),
+                act("MEIDO", Value::Int(1)),
+                act("SET", Value::Int(0x4080ff)),
+            ],
+        )]);
+        assert!(gfx.copies().is_empty() && gfx.images().is_empty());
+        store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
         gfx.consume_events(&[
-            call(
-                1,
-                "CGACT",
-                vec![
-                    id(b"font"),
-                    act("MEIDO", Value::Int(1)),
-                    act("SET", Value::Int(0x4080ff)),
-                ],
-            ),
             call(
                 1,
                 "CGACT",
@@ -1932,7 +1934,49 @@ mod tests {
             capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
             [ink, ink, PAPER, half, ink, ink].concat()
         );
-        assert!(gfx.copies().is_empty());
+        assert_eq!(
+            capture.capture(&gfx, b"font").unwrap().unwrap().rgba,
+            [ink, [0; 4], [110, 180, 79, 128], ink].concat()
+        );
+        gfx.consume_events(&[
+            create(b"font", b"glyph"),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    id(b"font"),
+                    act("MEIDO", Value::Int(1)),
+                    act("SET", Value::Int(0x808080)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    id(b"font"),
+                    dest(b"src"),
+                    act("MERGE2", Value::Int(1)),
+                    act("X", Value::Int(1)),
+                ],
+            ),
+        ]);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            [ink, OTHER, OTHER, half, OTHER, OTHER].concat()
+        );
+        gfx.consume_events(&[
+            call(
+                1,
+                "CGACT",
+                vec![id(b"src"), act("RECTPAINT3", Value::Int(1)), act("SET", Value::Int(0))],
+            ),
+            call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))]),
+        ]);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            [OTHER, OTHER, [0; 4], OTHER, OTHER, [0; 4]].concat()
+        );
+        assert!(gfx.copies().is_empty() && gfx.images().is_empty());
         for name in [b"src".as_slice(), b"font"] {
             gfx.consume_events(&[call(
                 1,
@@ -1950,7 +1994,9 @@ mod tests {
         let TextureRef::Snapshot(copy_id) = saved.texture else {
             panic!("expected glyph snapshot")
         };
-        (gfx.frame(), copy_id, expected)
+        let frame = gfx.frame();
+        assert_eq!(frame.frozen_pixels.len(), 1, "only the saved glyph copy should survive");
+        (frame, copy_id, expected)
     }
 
     fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {

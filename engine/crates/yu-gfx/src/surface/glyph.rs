@@ -8,7 +8,28 @@ pub struct ImageGlyph<'a> {
     tint: Option<[u32; 3]>,
 }
 
+pub fn apply_meido(texture: &mut Texture, set: i64) {
+    let [_, r, g, b] = (set as u32).to_be_bytes();
+    for pixel in texture.rgba.chunks_exact_mut(4) {
+        for (channel, gain) in pixel.iter_mut().zip([r, g, b]) {
+            *channel = (u16::from(*channel) * u16::from(gain) / 128).min(255) as u8;
+        }
+    }
+}
+
 impl<'a> ImageGlyph<'a> {
+    pub(crate) fn from_tinted(src: &'a Texture) -> Self {
+        Self {
+            src,
+            cell: (0, 0, src.width, src.height),
+            size: SizeU32 {
+                width: src.width,
+                height: src.height,
+            },
+            tint: None,
+        }
+    }
+
     pub fn new(image: &TextImage, src: &'a Texture) -> Option<Self> {
         let (x, y, w, h) = image.cell.unwrap_or((0, 0, src.width, src.height));
         let w = w.min(src.width.saturating_sub(x));

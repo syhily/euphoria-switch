@@ -193,20 +193,7 @@ pub fn apply_trim(texture: &mut Texture, mask: i64) {
     texture.rgba = out;
 }
 
-pub fn apply_meido(texture: &mut Texture, set: i64) {
-    let set = set as u32;
-    let gain = [
-        ((set >> 16) & 0xFF) as u32,
-        ((set >> 8) & 0xFF) as u32,
-        (set & 0xFF) as u32,
-    ];
-    for px in texture.rgba.chunks_exact_mut(4) {
-        for c in 0..3 {
-            let v = (u32::from(px[c]) * gain[c]) / 0x80;
-            px[c] = v.min(255) as u8;
-        }
-    }
-}
+pub use yu_gfx::surface::glyph::apply_meido;
 
 fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
     let mut first = usize::MAX;

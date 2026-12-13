@@ -24,6 +24,10 @@ enum Step {
     Create(usize),
     Canvas(usize, (usize, usize)),
     Text(usize, u8, i64, i64),
+    BitmapAtlas(u32),
+    BitmapTint(u32),
+    BitmapDraw(usize, i64, i64, bool),
+    BitmapEnd,
     Child(usize, i64, i64, i64, bool),
     Tint(usize, u32),
     GroupCopy(usize, bool, Option<Rect>),
@@ -59,6 +63,11 @@ fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
             ]
         })
         .collect()
+}
+
+fn bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    [[r, g, b, 255], [b, r, g, 0], [g, b, r, 128], [!r, !g, !b, 255]]
 }
 
 fn reference_scale(
@@ -122,6 +131,8 @@ struct Model {
     alpha: [i64; 4],
     children: [Option<PanelChild>; 2],
     tile: Option<(i64, i64)>,
+    bitmap: Option<[[u8; 4]; 4]>,
+    tinted: bool,
 }
 
 impl Model {
@@ -136,12 +147,54 @@ impl Model {
             alpha: [256; 4],
             children: [None; 2],
             tile: None,
+            bitmap: None,
+            tinted: false,
         }
     }
 
     fn execute(&mut self, step: Step) -> Option<()> {
         let (w, h) = (self.w, self.h);
         match step {
+            BitmapAtlas(rgb) => {
+                self.bitmap = Some(bitmap_fixture(rgb));
+                self.tinted = false;
+            }
+            BitmapTint(gain) => {
+                if self.tinted {
+                    return None;
+                }
+                for pixel in self.bitmap.as_mut()? {
+                    for c in 0..3 {
+                        let factor = (gain >> (16 - 8 * c)) & 255;
+                        pixel[c] = ((u32::from(pixel[c]) * factor) >> 7).min(255) as u8;
+                    }
+                }
+                self.tinted = true;
+            }
+            BitmapDraw(i, x, y, _) => {
+                if !self.tinted || self.alpha[i] != 256 {
+                    return None;
+                }
+                let dst = self.layers[i].as_mut()?;
+                let (width, height) = self.sizes[i];
+                for (n, pixel) in self.bitmap?.into_iter().enumerate() {
+                    let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
+                    if !(0..width as i64).contains(&dx) || !(0..height as i64).contains(&dy) {
+                        continue;
+                    }
+                    let offset = (dy as usize * width + dx as usize) * 4;
+                    let alpha = f64::from(pixel[3]) / 255.0;
+                    for c in 0..3 {
+                        let old = f64::from(dst[offset + c]);
+                        dst[offset + c] = (old + (f64::from(pixel[c]) - old) * alpha).round() as u8;
+                    }
+                    dst[offset + 3] = pixel[3] + (u16::from(dst[offset + 3]) * u16::from(255 - pixel[3]) / 255) as u8;
+                }
+            }
+            BitmapEnd => {
+                self.bitmap.take()?;
+                self.tinted = false;
+            }
             ScreenTile(x, y) => {
                 self.tile = Some((x, y));
                 self.layers[1] = Some([0, 0, 0, 255].repeat(4));
@@ -360,7 +413,32 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
     let mut args = Vec::new();
     let mut bounds = None;
     let child = |i: usize| Value::Str([b"panel/a", b"panel/b"][i].to_vec());
+    let font = || Value::Str(b"font".to_vec());
     match step {
+        BitmapAtlas(_) => {
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", font()),
+                    arg(table, "CG", "FILE", Value::Str(b"glyph".to_vec())),
+                    arg(table, "CG", "E", Value::Int(0)),
+                ],
+            )
+        }
+        BitmapTint(gain) => args.extend([
+            act("ID", font()),
+            act("MEIDO", Value::Int(1)),
+            act("SET", Value::Int(i64::from(gain))),
+        ]),
+        BitmapDraw(i, x, y, second) => args.extend([
+            act("ID", font()),
+            act("ID2", id(i)),
+            act(if second { "MERGE2" } else { "MERGE" }, Value::Int(1)),
+            act("X", Value::Int(x)),
+            act("Y", Value::Int(y)),
+        ]),
+        BitmapEnd => return call(frame, "CGEND", vec![arg(table, "CGEND", "ID", font())]),
         ScreenTile(x, y) => {
             let cg = |key, value| arg(table, "CG", key, value);
             return call(
@@ -612,6 +690,14 @@ impl Runner {
         }
     }
 
+    fn publish_bitmap(&mut self, color: u32) {
+        let pixels = bitmap_fixture(color);
+        self.soft.textures_mut().insert_rgba(b"glyph", 2, 2, pixels.concat());
+        if let Some(gpu) = &mut self.gpu {
+            gpu.textures_mut().insert_rgba(b"glyph", 2, 2, pixels.concat());
+        }
+    }
+
     fn render(&mut self, frame: &CompositorFrame, model: &Model, gfx: &GfxState) -> Result<(), Failure> {
         let mut previous = None;
         for _ in 0..2 {
@@ -711,8 +797,26 @@ impl Runner {
         gfx.consume_events(&[VmEvent::FrameStart { frame }]);
         for (n, step) in steps.into_iter().enumerate() {
             model.execute(step).expect("illegal test input");
+            if let BitmapAtlas(color) = step {
+                self.publish_bitmap(color);
+            }
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
+            if let BitmapTint(gain) = step {
+                self.publish_bitmap(!gain);
+            }
+            if model.tinted {
+                let image = capture
+                    .capture(&gfx, b"font")
+                    .ok()
+                    .flatten()
+                    .ok_or((n, Failure::Missing(4)))?;
+                compare(4, &image.rgba, model.bitmap.as_ref().unwrap().as_flattened()).map_err(|err| (n, err))?;
+            } else if matches!(step, BitmapEnd)
+                && gfx.layer(&yu_gfx::path::normalize(b"font", None, false).path).is_some()
+            {
+                return Err((n, Failure::Visibility(4)));
+            }
             if let Mask(_, dst) = step {
                 let target = gfx
                     .layer(&yu_gfx::path::normalize(NAMES[dst], None, false).path)
@@ -1461,6 +1565,38 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         End(a),
         Modify(2, [H, V, Invert][rng.take(3)]),
         Render,
+        End(b),
+        End(2),
+        End(3),
+    ]);
+    let (x, y) = (rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1);
+    let color = rng.next();
+    let gain = rng.next() & 0xffffff;
+    steps.extend([
+        Canvas(0, size),
+        Modify(0, Paint(3, rng.next(), None)),
+        BitmapAtlas(color),
+        BitmapTint(gain),
+        BitmapDraw(0, x, y, rng.take(2) == 0),
+        Copy(0, 1, rng.take(2) == 0, None),
+        BitmapAtlas(!color),
+        BitmapTint(rng.next() & 0xffffff),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        BitmapDraw(0, x, y, rng.take(2) == 0),
+        Copy(0, 3, rng.take(2) == 0, None),
+        BitmapEnd,
+        Modify(0, Paint(3, 0, None)),
+        BitmapAtlas(color),
+        BitmapTint(gain),
+        BitmapDraw(0, x, y, rng.take(2) == 0),
+        BitmapEnd,
+        Create(2),
+        consume_source(rng, size, 0, 2),
+        Render,
     ]);
     steps
 }
@@ -1539,8 +1675,13 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
 fn legal(steps: &[Step]) -> bool {
     let mut live = [false; 4];
     let mut children = [0; 2];
+    let mut tinted = None;
     for (index, &step) in steps.iter().enumerate() {
         match step {
+            BitmapAtlas(_) => tinted = Some(false),
+            BitmapTint(_) if tinted == Some(false) => tinted = Some(true),
+            BitmapDraw(i, ..) if live[i] && tinted == Some(true) => {}
+            BitmapEnd if tinted.is_some() => tinted = None,
             ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
             ScreenCopy(_)
                 if live == [true, true, false, false]
