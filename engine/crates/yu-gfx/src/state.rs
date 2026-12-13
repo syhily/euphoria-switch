@@ -5991,6 +5991,13 @@ impl GfxState {
             }),
             _ => None,
         };
+        let tinted_glyph = match edit {
+            SurfaceEdit::Meido(_) => true,
+            SurfaceEdit::Scale(input, ..) if input == target => previous
+                .and_then(|id| self.frozen_pixels.get(&id))
+                .is_some_and(|version| version.tinted_glyph),
+            _ => false,
+        };
         if let Some(previous) = previous {
             let pinned = self.snapshot_reads.contains_key(&previous)
                 || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
@@ -6000,7 +6007,6 @@ impl GfxState {
             }
         }
         let writing_text = matches!(edit, SurfaceEdit::Text(_));
-        let tinted_glyph = matches!(edit, SurfaceEdit::Meido(_));
         let next = match edit {
             SurfaceEdit::Meido(gain) => surface.edit_pixels(|pixels| crate::surface::glyph::apply_meido(pixels, gain)),
             SurfaceEdit::Text(paint) => surface.edit_pixels(paint),
@@ -6121,9 +6127,16 @@ impl GfxState {
             && set2.is_none()
             && set_str.is_none()
             && !self.glyph_chains.contains_key(source)
-            && self
-                .layer(source)
-                .is_some_and(|l| !l.visible && matches!(l.texture, TextureRef::Asset(_)))
+            && self.layer(source).is_some_and(|layer| {
+                !layer.visible
+                    && match &layer.texture {
+                        TextureRef::Asset(_) => true,
+                        TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| {
+                            matches!(surface, crate::FrozenSurface::Asset(_)) && surface.source_file().is_some()
+                        }),
+                        _ => false,
+                    }
+            })
         {
             if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
                 if self.update_surface(source, false, SurfaceEdit::Meido(gain)) {

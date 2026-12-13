@@ -106,12 +106,16 @@ impl Stats {
             ("BITMAP", "BITMAP"),
             ("BITMAP", "RECTPAINT3"),
             ("COLD_BITMAP", "BITMAP"),
+            ("TINTED_CELL", "SIZE"),
+            ("TINTED_CELL", "SIZE2"),
+            ("SCALED_CELL", "CELL_MERGE"),
+            ("SCALED_CELL", "CELL_MERGE2"),
         ] {
             if !self.consumers.contains_key(&(source, op)) {
                 return Some(format!("missing source consumer: {source} → {op}"));
             }
         }
-        for source in ["GROUP", "TEXT", "SCREEN", "BITMAP", "COLD_BITMAP"] {
+        for source in ["GROUP", "TEXT", "SCREEN", "BITMAP", "COLD_BITMAP", "CELL_BITMAP"] {
             for op in [
                 "COPY",
                 "COPY2",
@@ -172,7 +176,14 @@ impl Stats {
                 }
                 ColdBitmapAtlas(_) => "COLD_BITMAP_ATLAS",
                 BitmapAtlas(_) => "BITMAP_ATLAS",
-                BitmapTint(_) => "MEIDO",
+                BitmapTint(_) | CellTint(..) => "MEIDO",
+                CellDraw(_, _, second, ..) => {
+                    if second {
+                        "CELL_MERGE2"
+                    } else {
+                        "CELL_MERGE"
+                    }
+                }
                 BitmapDraw(..) => "BITMAP",
                 BitmapEnd => "BITMAP_END",
                 Text(..) => "TEXT",
@@ -256,6 +267,7 @@ impl Stats {
             let input = match step {
                 Text(src, ..)
                 | BitmapDraw(src, ..)
+                | CellDraw(src, ..)
                 | Copy(src, ..)
                 | Modify(src, _)
                 | Scale(src, ..)
@@ -276,6 +288,11 @@ impl Stats {
                 ColdBitmapAtlas(_) => bitmap = Some("COLD_BITMAP"),
                 BitmapEnd => bitmap = None,
                 BitmapDraw(i, ..) => sources[i] = bitmap,
+                CellTint(i, _) => sources[i] = Some("TINTED_CELL"),
+                Scale(i, ..) if matches!(sources[i], Some("TINTED_CELL" | "SCALED_CELL")) => {
+                    sources[i] = Some("SCALED_CELL")
+                }
+                CellDraw(_, i, ..) => sources[i] = Some("CELL_BITMAP"),
                 Swap(a, b) => sources.swap(a, b),
                 Create(i)
                 | Canvas(i, _)

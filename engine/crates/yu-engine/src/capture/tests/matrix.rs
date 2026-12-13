@@ -27,6 +27,8 @@ enum Step {
     BitmapAtlas(u32),
     ColdBitmapAtlas(u32),
     BitmapTint(u32),
+    CellTint(usize, u32),
+    CellDraw(usize, usize, bool, i64, i64),
     BitmapDraw(usize, i64, i64, bool),
     BitmapEnd,
     Child(usize, i64, i64, i64, bool),
@@ -69,6 +71,15 @@ fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
 fn bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
     let [_, r, g, b] = rgb.to_be_bytes();
     [[r, g, b, 255], [b, r, g, 0], [g, b, r, 128], [!r, !g, !b, 255]]
+}
+
+fn reference_tint(pixels: &mut [u8], gain: u32) {
+    for pixel in pixels.chunks_exact_mut(4) {
+        for c in 0..3 {
+            let factor = (gain >> (16 - 8 * c)) & 255;
+            pixel[c] = ((u32::from(pixel[c]) * factor) >> 7).min(255) as u8;
+        }
+    }
 }
 
 fn reference_scale(
@@ -175,22 +186,32 @@ impl Model {
                 if let Some(rgb) = self.pending_bitmap.take() {
                     self.bitmap = Some(bitmap_fixture(rgb));
                 }
-                for pixel in self.bitmap.as_mut()? {
-                    for c in 0..3 {
-                        let factor = (gain >> (16 - 8 * c)) & 255;
-                        pixel[c] = ((u32::from(pixel[c]) * factor) >> 7).min(255) as u8;
-                    }
-                }
+                reference_tint(self.bitmap.as_mut()?.as_flattened_mut(), gain);
                 self.tinted = true;
             }
-            BitmapDraw(i, x, y, _) => {
-                if !self.tinted || self.alpha[i] != 256 {
+            CellTint(i, gain) => {
+                if self.visible[i] {
                     return None;
                 }
-                let dst = self.layers[i].as_mut()?;
+                reference_tint(self.layers[i].as_mut()?, gain);
+            }
+            BitmapDraw(i, x, y, _) | CellDraw(_, i, _, x, y) => {
+                if self.alpha[i] != 256 {
+                    return None;
+                }
+                let (pixels, stride, dst) = match step {
+                    CellDraw(src, ..) if src != i && self.alpha[src] == 256 => {
+                        let [input, output] = self.layers.get_disjoint_mut([src, i]).ok()?;
+                        (input.as_deref()?, self.sizes[src].0, output.as_mut()?)
+                    }
+                    BitmapDraw(..) if self.tinted => {
+                        (self.bitmap.as_ref()?.as_flattened(), 2, self.layers[i].as_mut()?)
+                    }
+                    _ => return None,
+                };
                 let (width, height) = self.sizes[i];
-                for (n, pixel) in self.bitmap?.into_iter().enumerate() {
-                    let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
+                for (n, pixel) in pixels.chunks_exact(4).enumerate() {
+                    let (dx, dy) = (x + (n % stride) as i64, y + (n / stride) as i64);
                     if !(0..width as i64).contains(&dx) || !(0..height as i64).contains(&dy) {
                         continue;
                     }
@@ -445,8 +466,8 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 ],
             );
         }
-        BitmapTint(gain) => args.extend([
-            act("ID", font()),
+        BitmapTint(gain) | CellTint(_, gain) => args.extend([
+            act("ID", if let CellTint(i, _) = step { id(i) } else { font() }),
             act("MEIDO", Value::Int(1)),
             act("SET", Value::Int(i64::from(gain))),
         ]),
@@ -567,7 +588,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 vec![arg(table, "CG", "ID", id(dst)), arg(table, "CG", "MID", id(src))],
             )
         }
-        Merge(src, dst, second, x, y) => args.extend([
+        Merge(src, dst, second, x, y) | CellDraw(src, dst, second, x, y) => args.extend([
             act("ID", id(src)),
             act("ID2", id(dst)),
             act(if second { "MERGE2" } else { "MERGE" }, Value::Int(1)),
@@ -828,6 +849,16 @@ impl Runner {
                     self.publish_bitmap(color);
                 }
                 BitmapEnd => cold = None,
+                CellTint(_, gain) if model.layers[0].is_none() => {
+                    let replacement = fixture(w, h, !u64::from(gain), 0);
+                    self.soft
+                        .textures_mut()
+                        .insert_rgba(NAMES[0], w as u32, h as u32, replacement.clone());
+                    if let Some(gpu) = &mut self.gpu {
+                        gpu.textures_mut()
+                            .insert_rgba(NAMES[0], w as u32, h as u32, replacement);
+                    }
+                }
                 _ => {}
             }
             gfx.consume_events(&[event(&self.table, frame, step)]);
@@ -1407,6 +1438,7 @@ fn command_oracle() {
 fn gpu_command_oracle() {
     let mut runner = Runner::new(true);
     parameterized(&mut runner);
+    cropped_glyph_cases(&mut runner);
     for seed in 0..32 {
         run_seed(&mut runner, seed);
     }
@@ -1658,6 +1690,39 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         BitmapEnd,
         consume_source(rng, size, 0, 2),
         Render,
+        End(0),
+        End(1),
+        End(2),
+        End(3),
+    ]);
+    let left = 1 + rng.take(w - 1);
+    let top = rng.take(h);
+    let cell = [
+        left as i64,
+        top as i64,
+        (left + rng.take(w - left)) as i64,
+        (top + rng.take(h - top)) as i64,
+    ];
+    steps.extend([
+        Create(0),
+        Copy(0, 1, rng.take(2) == 0, Some(cell)),
+        Show(1, false),
+        Copy(1, 3, false, None),
+        End(0),
+        CellTint(1, rng.next() & 0xffffff),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        Scale(1, (1 + rng.take(w + 2), 1 + rng.take(h + 2)), rng.take(2) == 0, None),
+        Canvas(0, size),
+        Modify(0, Paint(3, rng.next(), None)),
+        CellDraw(1, 0, rng.take(2) == 0, x, y),
+        End(1),
+        Create(2),
+        consume_source(rng, size, 0, 2),
+        Render,
     ]);
     steps
 }
@@ -1737,12 +1802,34 @@ fn legal(steps: &[Step]) -> bool {
     let mut live = [false; 4];
     let mut children = [0; 2];
     let mut tinted = None;
+    let mut cells = [None; 4];
     for (index, &step) in steps.iter().enumerate() {
+        match step {
+            Copy(_, i, _, Some(_)) => cells[i] = Some(false),
+            Swap(a, b) => cells.swap(a, b),
+            End(i)
+            | Create(i)
+            | Canvas(i, _)
+            | Modify(i, _)
+            | Copy(_, i, ..)
+            | ScaleTo(_, i, ..)
+            | Merge(_, i, ..)
+            | Mask(_, i)
+            | CellDraw(_, i, ..)
+            | Text(i, ..)
+            | BitmapDraw(i, ..)
+            | GroupCopy(i, ..) => cells[i] = None,
+            ScreenTile(..) => cells[1] = None,
+            ScreenCopy(_) => cells[3] = None,
+            _ => {}
+        }
         match step {
             BitmapAtlas(_) | ColdBitmapAtlas(_) => tinted = Some(false),
             BitmapTint(_) if tinted == Some(false) => tinted = Some(true),
             BitmapDraw(i, ..) if live[i] && tinted == Some(true) => {}
             BitmapEnd if tinted.is_some() => tinted = None,
+            CellTint(i, _) if live[i] && cells[i] == Some(false) => cells[i] = Some(true),
+            CellDraw(src, dst, ..) if live[src] && live[dst] && src != dst && cells[src] == Some(true) => {}
             ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
             ScreenCopy(_)
                 if live == [true, true, false, false]
@@ -1833,6 +1920,43 @@ fn check_seed(runner: &mut Runner, seed: u64, stats: &mut campaign::Stats) -> Re
     }
     stats.record(&steps);
     Ok(())
+}
+
+fn cropped_glyph_cases(runner: &mut Runner) {
+    for size in SIZES {
+        for attrs in [true, false] {
+            for linear in [false, true] {
+                for second in [false, true] {
+                    let steps = [
+                        Create(0),
+                        Copy(0, 1, attrs, Some([1, 1, 2, 2])),
+                        Show(1, false),
+                        Copy(1, 3, false, None),
+                        End(0),
+                        Render,
+                        CellTint(1, 0xff407f),
+                        Canvas(0, size),
+                        Modify(0, Paint(3, 0x892248a1, None)),
+                        CellDraw(1, 0, second, 1, 0),
+                        Copy(0, 2, true, None),
+                        Scale(1, (5, 4), linear, None),
+                        Render,
+                        CellDraw(1, 0, second, -1, 1),
+                        End(1),
+                        Render,
+                    ];
+                    runner
+                        .run(size, 7, &steps)
+                        .unwrap_or_else(|e| panic!("{size:?} {steps:?}: {e:?}"));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn cropped_glyph_chain() {
+    cropped_glyph_cases(&mut Runner::new(false));
 }
 
 #[test]
