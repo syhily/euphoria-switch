@@ -317,6 +317,7 @@ impl Review {
             ),
         );
         let id = token()?;
+        progress::stage("建立译例库");
         let corpus = if dirs.is_empty() {
             json!([])
         } else {
