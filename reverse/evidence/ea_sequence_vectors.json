@@ -115,6 +115,58 @@
     "info_B": [
       1,
       200
+    ],
+    "A_pixels": [
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "B_pixels": [
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ]
     ]
   },
   "file_rebind_keeps_pending": {
@@ -194,5 +246,90 @@
       "pending_a_flag": 1
     },
     "live_a": 200
+  },
+  "cg_alpha_operator_matrix": {
+    "live_a": 200,
+    "rhs": 30,
+    "operators": [
+      {
+        "operator": 0,
+        "pending_a": 30,
+        "flag": 1
+      },
+      {
+        "operator": 1,
+        "pending_a": 230,
+        "flag": 1
+      },
+      {
+        "operator": 2,
+        "pending_a": 170,
+        "flag": 1
+      },
+      {
+        "operator": 3,
+        "pending_a": 256,
+        "flag": 1
+      },
+      {
+        "operator": 4,
+        "pending_a": 6,
+        "flag": 1
+      }
+    ],
+    "note": "operator is record byte 3; op3 clamps to 256"
+  },
+  "cgend_id_release_path": {
+    "return": 0,
+    "lookups": [
+      "A"
+    ],
+    "releases": [
+      [
+        "0x13000000",
+        "0x13001000"
+      ]
+    ],
+    "refcount_after": 0,
+    "note": "real ID decode and release entry; the free path inside 0x4374f8 is stubbed"
+  },
+  "cg_missing_layer_no_creation": {
+    "cases": [
+      {
+        "args": [
+          0,
+          2
+        ],
+        "return": 0,
+        "lookups": [
+          "X"
+        ],
+        "loads": 0
+      },
+      {
+        "args": [
+          0,
+          2,
+          5
+        ],
+        "return": 0,
+        "lookups": [
+          "X"
+        ],
+        "loads": 0
+      },
+      {
+        "args": [
+          0,
+          5
+        ],
+        "return": 0,
+        "lookups": [
+          "X"
+        ],
+        "loads": 0
+      }
+    ],
+    "note": "A and Z do not create a node without FILE/RID; no loader call"
   }
 }

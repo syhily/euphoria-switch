@@ -138,10 +138,13 @@
   },
   "cgend_release_path": {
     "released": [
-      "0x13001000"
+      [
+        "0x13001000",
+        "0x13001000"
+      ]
     ],
     "refcount": 1,
     "buffer_kept": true,
-    "scope": "release function; full CGEND ID decode not claimed"
+    "scope": "release function direct call; full CGEND ID decode is in ea_sequence_vectors.json"
   }
 }

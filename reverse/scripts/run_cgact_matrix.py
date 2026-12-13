@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 from common import EVIDENCE_ROOT
+from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_EAX,UC_X86_REG_EDX,UC_X86_REG_ECX
 from uc_cg import CG
 from uc_bno import BNO
@@ -97,7 +98,7 @@ for kw,name in ((20,'size'),(23,'size4')):
  c=Full();c.setup_layer('A',2,2,[(1,1,1,255)]*4);c.setup_layer('B',2,2,Q4[:4])
  r=c.command([(0,b'A'),(1,b'B'),(12,4),(13,4),(kw,4),(54,1)])
  b=state(c,'B');assert b['w']==4 and b['h']==4 and b['pixels'][0]==(204,204,204,204)
- out[name+'_worker_gated']={'return':r,'B':b,'operations':ops(c),'note':'setup returns before the kernel when 0x5966f4==0; allocation/dimensions still change'}
+ out[name+'_worker_gated']={'return':r,'B':b,'operations':ops(c),'gate_5966f4':c.r32(0x5966f4),'note':'setup returns before the kernel when 0x5966f4==0; allocation/dimensions still change'}
 
 c=Full();c.setup_layer('A',4,4,[(200,100,50,255)]*16);c.setup_layer('B',4,4,Q4)
 r=c.command([(0,b'A'),(1,b'B'),(8,1),(9,1),(31,1)])
@@ -126,6 +127,11 @@ r=c.command([(0,b'A'),(5,0x00020304),(8,1),(9,1),(10,2),(11,2),(52,1)])
 s=state(c,'A');assert r==0 and s['pixels'][5]==(4,3,2,255) and s['pixels'][0]==Q4[0] and s['flag']==0
 out['rectpaint_fill_rgb255']={'return':r,'state':s,'operations':ops(c)}
 
+c=Full();c.setup_layer('A',4,4,Q4)
+r=c.command([(0,b'A'),(5,0x00020304),(8,2),(9,2),(10,1),(11,1),(52,1)])
+s=state(c,'A');assert s['pixels']==Q4 and s['flag']==0
+out['rectpaint_reversed_region']={'return':r,'state':s,'operations':ops(c)}
+
 c=Full();c.setup_layer('A',4,4,[(10,20,30,40)]*16)
 r=c.command([(0,b'A'),(5,0x00000080),(8,1),(9,1),(10,2),(11,2),(53,1)])
 s=state(c,'A');assert s['pixels'][5]==(10,20,30,128) and s['flag']==1
@@ -142,10 +148,26 @@ for kw,name in ((53,'rectpaint2'),(54,'rectpaint3')):
  s=state(c,'A');assert s['pixels']==[(10,20,30,40)]*16 and s['flag']==1
  out[name+'_reversed_region']={'return':r,'state':s,'operations':ops(c)}
 
+factors={}
+for setv in (63,127,200):
+ c=Full();c.setup_layer('A',2,2,[(0,0,0,255)]*4);c.setup_layer('B',2,2,[(255,255,255,255)]*4);c.setup_layer('C',2,2,[(9,9,9,255)]*4)
+ c.command([(0,b'A'),(1,b'B'),(2,b'C'),(5,setv),(32,1)])
+ factors[setv]=state(c,'C')['pixels'][0][0]
+assert factors=={63:63,127:128,200:200},factors
+out['transition_factor_branches']={'set_to_output':factors,'note':'63 uses pmulhw, 127 selects f=128 pavgb, 200 uses the 256-f weight'}
+
 c=Full();c.setup_layer('A',2,2,[(0,0,255,255)]*4);c.setup_layer('B',2,2,[(255,0,0,255)]*4);c.setup_layer('C',2,2,[(9,9,9,255)]*4)
 r=c.command([(0,b'A'),(1,b'B'),(2,b'C'),(5,127),(32,1)])
 assert r==0 and state(c,'C')['pixels'][0]==(128,0,128,255) and state(c,'A')['pixels'][0]==(0,0,255,255) and state(c,'B')['pixels'][0]==(255,0,0,255)
 out['transition_id_id2_target']={'return':r,'A':state(c,'A'),'B':state(c,'B'),'target':state(c,'C'),'lookups':c.lookup_names,'operations':ops(c),'note':'SET=127 gives f=128, pavgb path -> 128/0/128'}
+
+c=Full();c.setup_layer('A',2,2,[(0,0,255,255)]*4);c.setup_layer('B',2,2,[(255,0,0,255)]*4)
+try:
+ c.command([(0,b'A'),(1,b'B'),(2,b'C'),(5,127),(32,1)]);fault=None
+except UcError as e:
+ fault=str(e)
+assert fault is not None and state(c,'A')['pixels']==[(0,0,255,255)]*4 and state(c,'B')['pixels']==[(255,0,0,255)]*4
+out['transition_missing_target_faults']={'fault':fault,'lookups':c.lookup_names,'note':'ID3 target must already exist; the handler dereferences the null layer'}
 
 P9=[(1,11,21,31),(2,12,22,32),(3,13,23,33),(4,14,24,34),(5,15,25,35),(6,16,26,36),(7,17,27,37),(8,18,28,38),(9,19,29,39)]
 c=Full();c.setup_layer('A',3,3,P9)

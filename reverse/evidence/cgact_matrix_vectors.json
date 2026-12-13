@@ -1553,6 +1553,7 @@
         "src_buf": "0x13002000"
       }
     ],
+    "gate_5966f4": 0,
     "note": "setup returns before the kernel when 0x5966f4==0; allocation/dimensions still change"
   },
   "size4_worker_gated": {
@@ -1670,6 +1671,7 @@
         "src_buf": "0x13002000"
       }
     ],
+    "gate_5966f4": 0,
     "note": "setup returns before the kernel when 0x5966f4==0; allocation/dimensions still change"
   },
   "merge2_region_to_edges": {
@@ -2065,6 +2067,129 @@
           4,
           3,
           2,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ]
+      ]
+    },
+    "operations": [
+      {
+        "kernel": "0x429f19",
+        "eax": "0x16",
+        "edx": "0x13000000",
+        "ecx": "0x0",
+        "src_buf": "0x13002000"
+      },
+      {
+        "kernel": "0x42ba64",
+        "eax": "0x0",
+        "edx": "0x13002000",
+        "ecx": "0x13001000",
+        "src_buf": "0x13002000"
+      }
+    ]
+  },
+  "rectpaint_reversed_region": {
+    "return": 0,
+    "state": {
+      "w": 4,
+      "h": 4,
+      "ptr": "0x13002000",
+      "flag": 0,
+      "pixels": [
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
+          255
+        ],
+        [
+          50,
+          60,
+          70,
           255
         ],
         [
@@ -2608,6 +2733,14 @@
       }
     ]
   },
+  "transition_factor_branches": {
+    "set_to_output": {
+      "63": 63,
+      "127": 128,
+      "200": 200
+    },
+    "note": "63 uses pmulhw, 127 selects f=128 pavgb, 200 uses the 256-f weight"
+  },
   "transition_id_id2_target": {
     "return": 0,
     "A": {
@@ -2728,6 +2861,15 @@
       }
     ],
     "note": "SET=127 gives f=128, pavgb path -> 128/0/128"
+  },
+  "transition_missing_target_faults": {
+    "fault": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "lookups": [
+      "A",
+      "B",
+      "C"
+    ],
+    "note": "ID3 target must already exist; the handler dereferences the null layer"
   },
   "rotation_90": {
     "return": 0,

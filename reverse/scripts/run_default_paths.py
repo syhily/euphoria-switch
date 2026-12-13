@@ -18,7 +18,15 @@ def size4(kernel):
  c=PathProbe();c.path=[];c.e.p32(0x5b34cc,kernel)
  for addr,val in ((0x791468,0),(0x79146c,2),(0x791478,1),(0x79147c,1),(0x791488,4),(0x791490,2),(0x791494,4),(0x791498,0x10000000),(0x79149c,0x10100000)):c.e.p32(addr,val)
  c.e.custom(0x41cffc,0,0,0,[]);return c.path
-out={'size2_cpu_feature_0':size2(0),'size2_cpu_feature_1':size2(1),'size4_divide_pointer':size4(0x40171c),'size4_pavgb_pointer':size4(0x4016d8)}
+def level(cfg):
+ c=PathProbe()
+ for addr,val in cfg:c.e.p32(addr,val)
+ c.e.cdecl(0x403254,[]);return hex(c.r32(0x5b34cc))
+levels={'level1':level(((0x59604c,0),(0x596050,0))),
+        'level2':level(((0x59604c,1),(0x596050,0))),
+        'level3':level(((0x59604c,1),(0x596050,1)))}
+assert levels=={'level1':'0x40171c','level2':'0x4016d8','level3':'0x4016d8'},levels
+out={'startup_cpu_levels':levels,'size2_cpu_feature_0':size2(0),'size2_cpu_feature_1':size2(1),'size4_divide_pointer':size4(0x40171c),'size4_pavgb_pointer':size4(0x4016d8)}
 assert out['size2_cpu_feature_0']==['0x41004c']
 assert out['size2_cpu_feature_1']==['0x410c34']
 assert set(out['size4_divide_pointer'])=={'0x40171c'}

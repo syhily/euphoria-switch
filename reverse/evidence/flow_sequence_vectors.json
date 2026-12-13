@@ -200,6 +200,26 @@
       "receiver": 1110
     }
   },
+  "ifend_pops_one_level": {
+    "steps": [
+      {
+        "if_depth": 2,
+        "pc": "0x100"
+      },
+      {
+        "if_depth": 1,
+        "pc": "0x100"
+      },
+      {
+        "if_depth": 0,
+        "pc": "0x100"
+      }
+    ]
+  },
+  "ifend_unmatched_faults": {
+    "fault": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "note": "IFEND at depth 0 is not guarded and dereferences the empty stack"
+  },
   "task_z_insertion": {
     "created": [
       {

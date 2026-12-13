@@ -199,7 +199,7 @@ overflow); a level argument `< 1` on IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE i
 | Command | Behaviour |
 |---|---|
 | `IF` (`0x43e7c0`) | push `{pc, loop_depth snapshot, endif_pc}`; evaluate condition; **false → pc = else_pc if non-zero else endif_pc**; true → fall through. |
-| `IFEND` | pop IF level (`if_pc[d] = 0`). Error if depth 0. |
+| `IFEND` | pop IF level (`if_pc[d] = 0`). No depth-0 guard: the real handler dereferences the empty slot and faults. |
 | `ELSE`/`IFBLEND` (cmd 31, shared code with IFBREAK) | jump to ENDIF of the current IF, pop it. |
 | `IFBREAK[n]` (`0x43e8c0`) | `d = depth - n + 1`; set depth = d; pc = endif_pc[d-1]; restore loop depth from snapshot. **Pops n IF levels at once.** |
 | `IFCONTINUE[n]` | same, but pc = if_pc[d-1] (re-evaluate the IF) and depth = d-1. |
@@ -263,7 +263,7 @@ run when the counter reaches 0. A text click-wait sets `ctx+9`; the scheduler sk
 task until the text engine clears it. TASKEND (`0x449c90`) calls the shared unlink helper
 `0x449f14`, which handles head/middle/tail nodes and decrements the manager count. Task creation does
 not simply push at the head: `0x457c44` inserts a node into the doubly-linked list by its signed
-64-bit priority key (`node+0x28/+0x2c`); the startup task node created at `0x45909e` uses key 100. A
+64-bit Z key (`node+0x28/+0x2c`); the startup task node created at `0x45909e` has key 100 (static). A
 default-priority task therefore lands before the startup node and runs later in the tail-to-head pass,
 but a higher key can place it after existing tasks. [S]
 
@@ -292,12 +292,14 @@ limit `+0x990+d*8`, body pc `+0x590+d*4`, loop end `+0x690+d*4`.
 | `LOOP -2` | entry counter 1; the first `LOOPEND` sees `1 - (-2) >= 0` and pops, i.e. exactly one iteration |
 | `LOOP 5` + `LOOPBREAK 1` | pc becomes the loop-end label, counter/limit are zeroed in place |
 | `LOOP 5` + `LOOPCONTINUE 1` | pc becomes the loop-end label, counter/limit unchanged |
+| three `IFEND` from depth 3 | pops one level each time (3→2→1→0) and leaves pc unchanged |
+| `IFEND` at depth 0 | **not guarded**; the handler dereferences the empty IF stack and faults |
 | `GOSUB` → `RETURN` | GOSUB sets pc 0x4000, gosub depth 1, return pc 0x101, preserving IF/LOOP depths 3/4; RETURN restores pc 0x101, depth 0 and writes receiver 0x456 |
 | `GOSUB` → cross-script `GO` → `RETURN` | GO switches to script 3 and raises IF/LOOP depths to 7/9 while keeping gosub depth 1; RETURN restores script 2, pc 0x101, gosub depth 0 and the same receiver |
 
 Task-list insertion was corrected during this work: `0x457c44` sorts nodes by their signed 64-bit
 **Z** key at `node+0x28/+0x2c`, not by a separate priority field. The startup node created at
-`0x45909e` has Z=100; TASK without `Z` creates Z=1. The vector creates T/U (default Z=1), V Z=50,
+`0x45909e` has Z=100 (static, not executed here); the vector shows TASK without `Z` creating Z=1. The vector creates T/U (default Z=1), V Z=50,
 W Z=200 and X Z=−5; the resulting head-to-tail order is `X,T,U,V,W`, so the tail-to-head scheduler pass
 runs `W,V,U,T,X`. The vector stubs the path lookup `0x457bac` to the test root but uses the real TASK
 handler for node/context creation and the real insertion routine.
@@ -312,16 +314,22 @@ Handler `0x42041c` / `0x420900`. The authoritative keyword indices from YSCD v47
 `0:ID, 1:E, 2:A, 3:X, 4:Y, 5:Z, 6:SX, 7:SY, 8:TSX, 9:TSY, 10:MIPMAP, 11:TEX, 12:DXBUF,
 13:DXDRAW, 14:FX…23:FID, 27:F, 28:REMALLOC, 29:FILE, 30:RID, 31:MID, 32:MFILE, 33:T, 34:TID,
 35:TA, 36:MODE, 37:CASH, 38:LINT`. Earlier prose using CGACT keyword numbers for CG was incorrect.
-The A operand record must carry expression-type high byte 0x0100 for `A=value`; its operator selects
-absolute/relative/clamping behaviour inside `0x4217e0`.
+The argument record's third byte is the value type and its fourth byte is the operator consumed by
+`0x4217e0`. Executing the real handler with live A=200 and RHS 30 gives pending A=30 (op 0, assign),
+230 (op 1, add), 170 (op 2, subtract), 256 (op 3, multiply, clamped) and 6 (op 4, divide). Thus a
+decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`. Earlier prose that called
+`0x0100` the absolute-assignment marker had the operator and value-type bytes swapped.
 
 - Layer lookup is by path (`0x422b61`, hash + `strcmp`); numeric IDs (`IDNO`) use the same slot with a flag.
 - **Creation requires `FILE` or `RID` *and* `Z`** (`Z` missing → error 0x18790). With neither FILE nor
   RID on a missing layer the handler returns 0 **without creating anything, regardless of `A`**
+  (dynamically checked at wrapper level: `CG[ID=missing]` with A=0, A=0+Z=1 and Z=1 all return 0,
+  perform one ID lookup and make no loader call; `ea_sequence_vectors.json`)
   (`0x4215c6`–`0x421601`; strict-config flag `0x665a41` turns this into an error). The "A creates a
   1×1 blank layer" rule is **not** present in 0.474 — it is a later-engine behaviour. The 0.474 idiom
   for an empty layer is **`CG[ID=x E=1 Z=1 FILE='']`** (empty file name → 1×1 fully transparent
-  pixel, `0x42306c`), used by Euphoria's gaiji chain (`es_font.yst` L493).
+  pixel, `0x42306c`; static loader analysis, the creation path was not dynamically driven), used by
+  Euphoria's gaiji chain (`es_font.yst` L493).
 - `FILE=name` on an existing layer reloads synchronously: engine-native decoders (BMP `0x425bc0`,
   PNG `0x4252a4`, JPG `0x4241d8`, …), buffer obtained through `0x426a28` (malloc or **realloc** of the
   old buffer, dimensions ≤ 8192), then `0x426af0` **normalises every alpha-0 pixel to `0x00808080`
@@ -432,11 +440,15 @@ value the handler read from the layer. Results:
   (pending E=0 with flag still set while live E becomes the source's value).
 - `FILE` reload and `RESIZE` keep pending A=128 and leave live A at 200 until a flush.
 
-### 7.2 `CGEND` [S]
+### 7.2 `CGEND` [S, U]
 
 `0x437400` → `0x4374f8`: clears text-layer flags (`img[1]`, `ctx_text = 0`), unlinks the node, then
 **`img->refcount--`; only at zero**: release GPU texture (`0x40b404`), `free(img->0x90)`, free both
 name strings. Layers that alias through RID keep the buffer; COPY/COPY2 copies own theirs.
+
+The real `CGEND` handler was executed with a 2×2 layer: it performs one ID lookup, reaches
+`0x4374f8` with the layer, resolves the image at `layer+0x34`, and decrements refcount 1→0. The free
+path inside `0x4374f8` is host-stubbed in this vector (`ea_sequence_vectors.json`).
 
 ### 7.3 `CGACT` — fixed priority and one pixel operation [S, U]
 
@@ -537,8 +549,7 @@ Wrapper-layer findings that the kernel vectors cannot show:
   unchanged. A reversed region is not guarded: B's width/height become 0×0 or 0xffffffff×0xffffffff.
 - `RESIZE` maps X=left, X2=right, Y=top, Y2=bottom; positive expands with `(128,128,128,0)` fill,
   negative crops and shifts the retained pixels (e.g. X=−1,X2=+1 rotates the content left and fills
-  the right column grey). All four keyword values must be present; omitting them changes the decoded
-  stack layout.
+  the right column grey).
 - `SIZE2` with ID2 uses A as input and B as output; equal output dimensions reuse B's buffer and still
   overwrite its pixels. With `img+0x99=1` and a shrink, the dispatcher reuses B's allocation and still
   runs the kernel (4×4 → 2×2 samples A[0],A[3],A[12],A[15]).
@@ -667,7 +678,8 @@ Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the
   a missing target is dereferenced without a guard); region from X/Y/X2/Y2; `f = min(SET,255) + 1`.
   `f < 128` uses `pmulhw` on `(B−A)` and adds to A; `f == 128` has a dedicated `pavgb` path,
   `out = (A+B+1) >> 1`, which differs by one from `A + ((B−A)*128 >> 8)` at midpoints; `f > 128`
-  uses the `256−f` weight against B. Written in place, target transparency flag set. Used once in
+  uses the `256−f` weight against B. Command-level checks with A=0, B=255 give SET 63/127/200 →
+  output 63/128/200 (`cgact_matrix_vectors.json`). Written in place, target transparency flag set. Used once in
   Euphoria (`es_sprite.yst` L7612).
 - `TRANSITION2` (`0x4363f4`): four layers (A, B, target, mask) and a reversed factor `f = 256 − r`:
   `f == 256` → copy A, `f < 2` → copy B, otherwise per pixel `factor = T[mask_byte]` with
@@ -879,7 +891,9 @@ workers it returns without processing.
 
 Startup routine `0x403254` computes a CPU level from `0x5b34ec/0x5b34f0` and configuration bytes
 `0x59604c/0x596050`. Level ≤1 installs the divide kernel `0x40171c` at `0x5b34cc`; level ≥2 installs
-the MMX2 `pavgb` kernel `0x4016d8`. A modern Windows environment selects level 3 and therefore `pavgb`.
+the MMX2 `pavgb` kernel `0x4016d8`. Executing `0x403254` with configuration bytes (0,0), (1,0) and
+(1,1) installs `0x40171c`, `0x4016d8` and `0x4016d8` respectively (`default_paths.json`); with host
+CPU detection and both configuration bytes set, the routine reaches level 3.
 
 Dynamic path checks (`reverse/evidence/default_paths.json`) execute the real SIZE2 dispatcher and the
 real SIZE4 worker into a probe at the kernel entry: CPU feature 0 selects `0x41004c`, feature 1 selects
@@ -1053,7 +1067,8 @@ kernel takes the C remainder modulo 360; there is **no additional divide by one 
 constant `0x42400004`/48°. The earlier float-48 description was a decoder artefact.
 
 The site is guarded by `_DXMODE == 0 && RZ != 0`. Source review shows that RZ is not a constant:
-`es.EF.COM.RZ` writes `@L.RZ` from effect parameters, and `SAVE[DNO=+48]`/`LOAD[DNO=+48]` preserve it.
+`es.EF.COM.RZ` writes `@L.RZ` from effect parameters, and `SAVE[DNO=+48]`/`LOAD[DNO=+48]` preserve it
+(static source review; no dynamic RZ/SAVE vector exists).
 The default is zero and no direct compiled `GOSUB es.SP.RZ.SET` call was found, but effect-driven writes
 and saved values mean static corpus analysis **cannot prove the site unreachable**. ROTATION therefore
 remains in scope, with the 96-case differential and formulas above as the implementation contract.
@@ -1520,7 +1535,7 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 |---|---|---|
 | Six rendering questions (§10), MERGE formulas & 22 540 vectors (§7.5), control-flow stacks (§6), SAVE thumbnail (§9) | High confidence | Cross-checked in both builds; key kernels/handlers also executed under Unicorn. |
 | RESIZE fill value | **Corrected twice; Unicorn-closed** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b. |
-| Complete CGACT handler | **Command-level Unicorn; corrected** | Six vectors cover real argument decoding, one-time ID lookup, COPY2, raw/clamped coordinates and reversed regions. Clamp ends at w−1/h−1; only the listed 12 keywords bypass it. SIZE and MEIDO terminate the command, so pixel operations are selected by priority rather than chained (§7.3). |
+| Complete CGACT handler | **Command-level Unicorn; expanded** | The 41-vector matrix in §7.3b covers real argument decoding, one-time ID lookup, COPY2 resizing, MERGE edge regions, RESIZE borders, SIZE/SIZE4 gating, RECTPAINT variants, TRANSITION, tone ops, priority and TEXT/BNO. Clamp ends at w−1/h−1; only the listed 12 keywords bypass it. SIZE and MEIDO terminate the command (§7.3). |
 | `LET` system-variable writes | **Corrected again** | The strict root-lvalue walk finds 75 writes across 17 slots: 24 dedicated stores plus 51 generic input-counter writes. Array-subscript references are excluded; the conditional generic store rule is in §15.4a. |
 | MERGE2 opaque vector | **Corrected and cross-checked** | Normal S=256 dispatch selects `0x402444` and produces `(200,100,50,255)`. `(199,99,51,255)` is a direct `0x402340` probe with `den=256` and signed division; it is not an output of `0x402444` (§7.5). |
 | `img+0x99` single writer (`CG[REMALLOC]`) | High confidence | Only one write site in the whole image; verified in asm. |
@@ -1529,7 +1544,7 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | SAIDO data flow / ROTATION expression | **Corrected** | All 86 SD setters pass 32 or 128 and guards remove 128. ROTATION SET is `360*1000000-RZ`, not float 48. Neither SD nor RZ is clamped on SAVE/LOAD, so high SAIDO and nonzero ROTATION stay reachable-by-state and remain in the compatibility profile (§7.8d); only a full official trace could prove them unreachable. |
 | REMALLOC resize | **Corrected; Unicorn-closed** | Reuses the allocation and updates w/h, but still runs the pixel kernel. The earlier “pixels untouched” claim was false (§7.8a). |
 | Game layer/img ctor labels | **Corrected** | `0x45af5b` creates a 0x38 layer node + a 0x600 image; the bare image constructor is `0x45e9c4`. |
-| Unicorn control flow / LET | **Closed with stated host stubs** | Complete LET has 14 dispatch/read-back vectors (§15.4b). Twenty additional entry vectors cover LOOP/GO/GOSUB/RETURN/BREAK/CONTINUE/TASK/WAIT, including typed arguments and cross-script tables (§6). |
+| Unicorn control flow / LET | **Closed with stated host stubs** | Complete LET has 14 dispatch/read-back vectors (§15.4b). Twenty entry vectors plus the sequence suite in §6.2 cover LOOP/GO/GOSUB/RETURN/BREAK/CONTINUE/IFEND/TASK/WAIT, including typed arguments, cross-script tables and multi-instruction state. |
 | LOAD and game recovery | **Component-level Unicorn closed** | Real LOAD restores one variable or one 2×2 image while all whole-game sentinels remain unchanged. The port-owned full snapshot contract is explicit in §9.2. |
 
 ### 15.1 Rules inherited from 0.495 (`DIV-GFX-xxx`) vs. 0.474
@@ -1787,4 +1802,6 @@ pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
 explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
 Windows GDI glyph output. REVERSE's line-by-line body also remains [?], although its four corpus sites
-only require the already identified channel-inversion behaviour.
+only require the already identified channel-inversion behaviour. `CGINFO[COLOR]` and `SAVE` remain
+statically decoded: COLOR dereferences the real window surface and SAVE needs a full save context, so
+neither has a standalone function-level vector yet.

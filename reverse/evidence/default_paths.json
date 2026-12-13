@@ -1,4 +1,9 @@
 {
+  "startup_cpu_levels": {
+    "level1": "0x40171c",
+    "level2": "0x4016d8",
+    "level3": "0x4016d8"
+  },
   "size2_cpu_feature_0": [
     "0x41004c"
   ],

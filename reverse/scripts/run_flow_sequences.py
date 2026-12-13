@@ -3,6 +3,7 @@ import json,struct
 from common import EVIDENCE_ROOT
 from uc_flow import Flow
 from unicorn.x86_const import UC_X86_REG_EBX,UC_X86_REG_EAX
+from unicorn import UcError
 from uc_scheduler import Scheduler
 class SeqFlow(Flow):
  def __init__(self):
@@ -83,6 +84,19 @@ after_ret={'pc':f.r32(f.CTX+0x8010),'script':f.rd16(f.CTX+0x8028),'gosub_depth':
 assert rgo==0 and after_go['script']==3 and after_go['gosub_depth']==1
 assert rret==0 and after_ret['pc']==0x101 and after_ret['script']==2 and after_ret['gosub_depth']==0 and after_ret['receiver']==0x456
 out['gosub_go_cross_script_return']={'go_return':rgo,'return_return':rret,'after_go':after_go,'after_return':after_ret}
+
+f=SeqFlow();f.u.mem_write(f.CTX+0xa,b'\x03');f.e.p32(f.CTX+0x8010,0x100);steps=[]
+for _ in range(3):f.execute(0x43e9cc,34,[]);steps.append({'if_depth':f.rd(f.CTX+0xa),'pc':hex(f.r32(f.CTX+0x8010))})
+assert [x['if_depth'] for x in steps]==[2,1,0] and all(x['pc']=='0x100' for x in steps)
+out['ifend_pops_one_level']={'steps':steps}
+
+f=SeqFlow();f.u.mem_write(f.CTX+0xa,b'\x00')
+try:
+ f.execute(0x43e9cc,34,[]);fault=None
+except UcError as e:
+ fault=str(e)
+assert fault is not None
+out['ifend_unmatched_faults']={'fault':fault,'note':'IFEND at depth 0 is not guarded and dereferences the empty stack'}
 
 class TaskFlow(SeqFlow):
  def code(self,u,a,s,d):

@@ -111,6 +111,6 @@ with open(f'{OUT}/font_commands.tsv','w') as f:
 with open(f'{OUT}/sd_calls.tsv','w') as f:
     f.write('script\tpc\tline\targuments\n')
     for row in sd_calls:f.write('\t'.join(map(str,row))+'\n')
-summary={'commands':sum(totals.values()),'target_counts':counts,'target_values':{k:dict(v) for k,v in values.items()},'cginfo_EA':cginfo,'parse_errors':errors,'system_let_count':len(lets),'system_let_slots':dict(collections.Counter(x[5] for x in lets))}
-json.dump(summary,open(f'{OUT}/summary.json','w'),indent=2,ensure_ascii=False,default=dict)
-print(json.dumps({k:v for k,v in summary.items() if k!='parse_errors'},indent=2,ensure_ascii=False,default=dict))
+summary={'commands':sum(totals.values()),'target_counts':counts,'target_values':{k:dict(v) for k,v in values.items()},'cginfo_EA':cginfo,'system_let_count':len(lets),'system_let_slots':dict(collections.Counter(x[5] for x in lets)),'parse_error_count':len(errors),'parse_error_note':'The generic all-argument walker treats raw TEXT payloads as packets. Focused CGACT and LET decoders are authoritative; see RE-EUPHORIA.md.'}
+json.dump(summary,open(f'{OUT}/strict-review-summary.json','w'),indent=2,ensure_ascii=False,default=dict)
+print(json.dumps(summary,indent=2,ensure_ascii=False,default=dict))

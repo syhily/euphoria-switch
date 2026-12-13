@@ -12,8 +12,10 @@ class CG(CGAct):
    self.file_rebinds.append(u.reg_read(UC_X86_REG_EAX));img=u.reg_read(UC_X86_REG_EAX)
    buf=0x14400000+len(self.file_rebinds)*0x100;u.mem_write(buf,b'\x21'*16);self.e.p32(img+0x70,2);self.e.p32(img+0x74,2);self.e.p32(img+0x90,buf);self.ret(0);return True
   if a==0x4374f8:
-   img=u.reg_read(UC_X86_REG_EAX);self.releases.append(img)
-   rc=struct.unpack('<Q',u.mem_read(img+0x50,8))[0]-1;u.mem_write(img+0x50,struct.pack('<Q',rc));self.ret(0);return True
+   obj=u.reg_read(UC_X86_REG_EAX)
+   img=self.r32(obj+0x34) if obj in self.LAYERS.values() else obj
+   self.releases.append((obj,img))
+   rc=struct.unpack('<Q',u.mem_read(img+0x50,8))[0]-1;u.mem_write(img+0x50,struct.pack('<Q',rc&0xffffffffffffffff));self.ret(0);return True
   return False
  # Replace the base hook with one that first handles lifecycle boundaries.
  def code(self,u,a,s,d):

@@ -35,7 +35,7 @@ assert r==0 and c.file_rebinds and new['pixels']==[(0x21,)*4]*4 and e['pending_e
 out['file_rebind_keeps_pending']={'old_pixels':old,'new_pixels':new['pixels'],'pending_e':e['pending_e'],'pending_a':e['pending_a']}
 
 c=CG();c.setup_layer('A',2,2,[(1,2,3,4)]*4);img=c.r32(c.LAYERS['A']+0x34);c.e.p32(img+0x50,2);c.e.custom(0x4374f8,img,0,0,[])
-assert c.releases==[img] and struct.unpack('<Q',c.u.mem_read(img+0x50,8))[0]==1 and c.r32(img+0x90)
-out['cgend_release_path']={'released':[hex(x) for x in c.releases],'refcount':1,'buffer_kept':True,'scope':'release function; full CGEND ID decode not claimed'}
+assert c.releases==[(img,img)] and struct.unpack('<Q',c.u.mem_read(img+0x50,8))[0]==1 and c.r32(img+0x90)
+out['cgend_release_path']={'released':[[hex(a),hex(b)] for a,b in c.releases],'refcount':1,'buffer_kept':True,'scope':'release function direct call; full CGEND ID decode is in ea_sequence_vectors.json'}
 with (EVIDENCE_ROOT/'ea_lifecycle_vectors.json').open('w') as f:json.dump(out,f,indent=2)
 print(json.dumps(out,indent=2));print(f'EA lifecycle vectors: {len(out)}/{len(out)} passed')
