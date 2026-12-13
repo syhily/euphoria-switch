@@ -1,7 +1,7 @@
 # Euphoria Switch
 
 A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
-[NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel) (commit `44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4`).
+[NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel) (commit `df9d702a7485641bbe364f65849913ae549b52c8`).
 
 ## Features
 
