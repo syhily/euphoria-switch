@@ -1,5 +1,7 @@
 #![cfg(feature = "desktop-smoke")]
 
+mod common;
+
 use std::path::{Path, PathBuf};
 use yu_engine::engine::Engine;
 use yu_render::wgpu::{DeviceOptions, GpuContext};
@@ -16,6 +18,7 @@ fn boot(case: &str) -> (Saves, Engine) {
         .join("../../..")
         .canonicalize()
         .unwrap();
+    let game = common::game_root(&root);
     let path = root.join(format!("target/lifecycle-{case}-{}", std::process::id()));
     std::fs::create_dir(&path).unwrap();
     let saves = Saves(path);
@@ -25,7 +28,7 @@ fn boot(case: &str) -> (Saves, Engine) {
     })
     .unwrap();
     let engine = yu_host_switch::create_engine_at(
-        &root.join("game"),
+        &game,
         &saves.0,
         None,
         Some(ctx),

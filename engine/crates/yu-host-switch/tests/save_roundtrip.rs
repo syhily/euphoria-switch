@@ -1,5 +1,7 @@
 #![cfg(feature = "desktop-smoke")]
 
+mod common;
+
 use std::path::{Path, PathBuf};
 use yu_engine::engine::Engine;
 use yu_render::wgpu::{DeviceOptions, GpuContext};
@@ -87,6 +89,7 @@ fn save_restart_and_continue() {
         .join("../../..")
         .canonicalize()
         .unwrap();
+    let game = common::game_root(&root);
     let path = root.join(format!("target/save-smoke-{}", std::process::id()));
     std::fs::create_dir(&path).unwrap();
     let saves = Saves(path);
@@ -96,8 +99,7 @@ fn save_restart_and_continue() {
     })
     .unwrap();
     let boot = || {
-        let mut e =
-            yu_host_switch::create_engine_with_gpu(&root.join("game"), &saves.0, Some(ctx.clone()), false).unwrap();
+        let mut e = yu_host_switch::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false).unwrap();
         tick(&mut e, 540);
         advance(&mut e, 52);
         let stats = e.aot_stats();

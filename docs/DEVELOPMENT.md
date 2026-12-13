@@ -23,6 +23,13 @@ cargo run --locked -p yu-rt --example yu-aot -- ../game ../target/save-smoke.rs
 YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored
 ```
 
+After building a bundled NSP, use the staged RomFS to test the translation and resources selected for that package. `YU_SMOKE_GAME` accepts an absolute path or a path relative to the repository root. It defaults to `game/`; an explicit directory must contain `pac/bn.ypf`. Saves still go to temporary directories under `target/`.
+
+```bash
+YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" \
+  cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1
+```
+
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
 commits with unformatted Rust.
 
