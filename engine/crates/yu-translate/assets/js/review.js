@@ -772,6 +772,7 @@ message.value = state.message;
 message.oninput = () => { state.message = message.value; saveState(); updateProgress(); };
 $("apply-button").onclick = () => send(false, Object.assign({}, state.choices));
 $("commit-review").onclick = () => send(true, state.choices);
+review.constraints.modes.push({id:'focus',description:'连续阅读采用稿，点击一句对照各稿。'});
 bindProposal();
 if (offline) $("commit-context").textContent = "通过本机服务打开即可回写和提交";
 if (review.lastCommit) {

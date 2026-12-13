@@ -134,6 +134,19 @@ function inspect(key, tab = 'source', arg = '') {
     nav.append(b);
   }
   body.append(nav);
+  if (state.reviewMode==='focus' && tab==='source') {
+    const lines=element('div','line-brief');
+    for (const base of ['old','new']) {
+      const line=element('p');
+      line.append(element('strong','',baseLabel(base)+' '));
+      for (const part of paragraph) {
+        if(part.slot) line.append(prefs.address);
+        const span=element('span');columnText(span,scene,part,base);line.append(span);
+      }
+      lines.append(line);
+    }
+    body.append(lines);
+  }
   if (!cold && tab !== 'history') {
     const source = element('div','source-line');
     const jp = element('p','jp',entry.japanese || '无日文参考');

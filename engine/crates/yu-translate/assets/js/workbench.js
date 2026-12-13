@@ -221,7 +221,8 @@ function keys(event) {
     const next = all[at === -1 ? 0 : at + (k === 'j' ? 1 : -1)];
     if (next) {
       selectKey(next, true);
-      if (pinned && inspectTab) inspect(next, inspectTab);
+      if (state.reviewMode==='focus') inspect(next,'source');
+      else if (pinned && inspectTab) inspect(next, inspectTab);
       else closeInspector();
     }
     return;

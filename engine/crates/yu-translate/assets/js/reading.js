@@ -41,7 +41,8 @@ function pending(step=1) {
     refreshEntries();
   }
   selectKey(next.key,true);
-  if (tab) inspect(next.key,tab);
+  if (state.reviewMode==='focus') inspect(next.key,'source');
+  else if (tab) inspect(next.key,tab);
   else closeInspector();
   notify(`队列 ${queue.length} 条 · 暂缓 ${Object.keys(state.deferred).length} 条`);
 }
