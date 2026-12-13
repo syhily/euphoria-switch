@@ -546,7 +546,8 @@ Wrapper-layer findings that the kernel vectors cannot show:
 - `COPY2` with `X/Y/X2/Y2` **resizes the target to the region** and copies that region (A 4×4,
   region (1,1)–(2,2) → B becomes 2×2 with A[5],A[6],A[9],A[10]). Without a region it copies the whole
   image into a new independent buffer; rewriting the source buffer or rebinding `FILE` leaves the copy
-  unchanged. A reversed region is not guarded: B's width/height become 0×0 or 0xffffffff×0xffffffff.
+  unchanged. Coordinates are clamped before dispatch as described in §7.3; the complete-handler vectors
+  produce compact 1×2 and 1×1 outputs for the two out-of-range probes, not raw reversed-region dimensions.
 - `RESIZE` maps X=left, X2=right, Y=top, Y2=bottom; positive expands with `(128,128,128,0)` fill,
   negative crops and shifts the retained pixels (e.g. X=−1,X2=+1 rotates the content left and fills
   the right column grey).
@@ -1194,10 +1195,32 @@ cache. Script FONT changes take effect on the next glyph; no additional atlas-ge
 
 ## 8. Rendering: dirty rectangles and presentation [S]
 
-`FUN_00408320` merges the image rectangle into the owner's dirty rect and walks the parent chain;
-`FUN_00426b68` marks a whole subtree dirty (load, rebuild). The D3D9 side only uploads/presents
-(`FUN_0040d040` sampler states + `DrawIndexedPrimitive`, `Present` in `0x411ff4/0x41adb8`). Every
-pixel decision happens at command time on CPU buffers; the frame is mostly composition.
+`FUN_00408320` walks up the parent chain and unions each ancestor's **own image rectangle** into that
+ancestor's dirty rect; it does not propagate the child's dirty sub-rectangle. `FUN_00426b68` marks the
+node and its **ancestors** dirty (it also walks `+0x10` upward), not its descendants. The D3D9 side only
+uploads/presents (`FUN_0040d040` sampler states + `DrawPrimitiveUP`, `Present` in `0x411ff4/0x41adb8`).
+Every pixel decision happens at command time on CPU buffers; the frame is mostly composition.
+
+### 8.1a Dirty-rect propagation vectors [U]
+
+`reverse/evidence/render_dirty_vectors.json` executes the real `0x408320` / `0x426b68` with synthetic
+layer trees. Image dirty state is `+0x04` counter, `+0x28/+0x30/+0x38/+0x40` (x0,y0,x1,y1 as i64),
+`+0x48` valid and `+0x4a` subtree flag.
+
+| Case | Observed |
+|---|---|
+| child (2,3) 4×4 inside an 8×8 parent | parent rect (2,3)–(5,6), valid=1, subtree=1, counter=1 |
+| child (6,6) 4×4 overhangs the 8×8 parent | parent rect (6,6)–(9,9): the rect is **not clipped** to the parent size |
+| child starts at x=8 (outside) | no update at all; valid/subtree stay 0 |
+| child starts at x=−2 | negative origin is kept: (−2,1)–(1,4) |
+| two children | each level unions the rectangles |
+| grandparent chain, parent at (2,3) 16×16 | parent gets the child rect (1,1)–(4,4); grandparent gets the **parent's own bounds** (2,3)–(17,18), not the child rect |
+| parent entirely outside the grandparent | grandparent is skipped, parent still updated |
+| `0x426b68` on the parent | parent `+0x4a=1` and dirty valid=1; child remains clean |
+
+For the wgpu port this means: ancestor dirty areas are full layer bounds, not the changed sub-rectangle;
+clamp the accumulated rectangle at upload/draw time; and treat `0x426b68` as “touch self and ancestors”,
+not as a subtree invalidation.
 
 ### 8.1 Blend modes (`MODE`) in the presenter `FUN_0040d040` [S]
 
@@ -1228,6 +1251,25 @@ creates the pixel shader).
 L281–282, `es_sprite.yst` L529/L4458/L5374…), and the remaining sites pass a variable whose value in
 the button/widget tables is likewise 1. No site uses 2, 4, 8 or 10–18, so the shader modes and the
 MODE-2 divergence do not affect Euphoria.
+
+### 8.2 Remaining RE for wgpu render parity [S, ?]
+
+The pixel semantics are closed; the following **presentation-layer** facts are still static/partial and
+need a fake-D3D-device harness before the wgpu renderer can be called behaviourally identical. They are
+listed here so they are not mistaken for verified rules.
+
+| Item | Address | What is still unknown |
+|---|---|---|
+| Layer texture build/upload | `0x40b438` | tile thresholds `0x2000…0x10`, tile grid `img+0xa2/+0xa3`, tile offsets `img+0xac`, mip level from `img+0xa1` / `0x7e0bb0`, D3DFORMAT passed to `CreateTexture`, CPU mip downsamplers `0x5b361c/0x5b3620`, and whether `LockRect` uploads only the dirty sub-rect |
+| Per-tile draw geometry | `0x40d040` | 5 vertices per tile with FVF stride `0x54`; mapping of `img+0x1b0/+0x1b8/+0x1c0/+0x1c8` (hundredths) to screen vertices, `img+0x78` alpha to vertex colour, tile UVs, and `DrawPrimitiveUP` primitive type |
+| Group/window transform | not located | SX/SY/TSX/TSY composition, rotation, clipping and the coordinate space in which child X/Y are expressed |
+| Draw order / Z | not located | traversal order of the layer tree and how Z is sorted across siblings and groups |
+| Sampler/filter states | `0x40d040` | point vs linear min/mag/mip filters and addressing mode per layer |
+| Present scaling | `0x41127c` | fullscreen modes `0x7e046c` 0–3, window/game sizes `0x7e0444/448/454/458`, centering and the final shader quad |
+
+The dirty-rect side (§8.1a) is dynamically closed. The remaining items require stubbing the D3D9 device
+vtable (texture/surface creation, `LockRect`, state and draw entry points) and recording the arguments;
+until then their statements stay static and must not be used as wgpu conformance rules.
 
 ## 9. SAVE and thumbnails [S]
 

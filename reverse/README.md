@@ -31,6 +31,7 @@ python scripts/run_cgact_matrix.py
 python scripts/run_ea_sequences.py
 python scripts/run_flow_sequences.py
 python scripts/run_input_loop.py
+python scripts/run_render_dirty.py
 ```
 
 Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).
