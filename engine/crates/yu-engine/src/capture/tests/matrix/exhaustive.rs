@@ -24,6 +24,7 @@ const CLASSES: &[Name] = &[
     "ALPHA",
     "MERGE",
     "MERGE2",
+    "MID",
     "FRAME",
 ];
 
@@ -96,6 +97,7 @@ impl State {
             }
             "SHOW" | "HIDE" => Show(a, op == "SHOW"),
             "ALPHA" => Alpha(a, 127),
+            "MID" if slot == Ready => Mask(a, a),
             "MERGE" | "MERGE2" if slot == Ready && self.slots[b] == Ready => {
                 self.focus = b;
                 return Some((self, Merge(a, b, op == "MERGE2", -1, 1)));

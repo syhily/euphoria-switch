@@ -317,6 +317,39 @@ impl FrozenSurface {
         })
     }
 
+    pub(crate) fn masked(self, mask: &Self) -> Self {
+        debug_assert_eq!(self.canvas(), mask.canvas());
+        if let Self::Fill(fill) = mask {
+            if fill.covered == fill.canvas {
+                return self.repaint(Paint::Alpha(fill.rgba[0]), None);
+            }
+        }
+        self.edit_pixels(|target| {
+            let stride = target.width as usize * 4;
+            for (y, row) in target.rgba.chunks_exact_mut(stride).enumerate() {
+                let mut alphas = row.iter_mut().skip(3).step_by(4);
+                match mask {
+                    Self::Asset(asset) if asset.covered.width > 0 && y < asset.covered.height as usize => {
+                        let start = (y + asset.origin.1 as usize) * stride + asset.origin.0 as usize * 4;
+                        let end = start + asset.covered.width as usize * 4;
+                        for (red, alpha) in asset.pixels.rgba[start..end].iter().step_by(4).zip(&mut alphas) {
+                            *alpha = *red;
+                        }
+                    }
+                    Self::Fill(fill) if y < fill.covered.height as usize => {
+                        for alpha in alphas.by_ref().take(fill.covered.width as usize) {
+                            *alpha = fill.rgba[0];
+                        }
+                    }
+                    _ => {}
+                }
+                for alpha in alphas {
+                    *alpha = 0;
+                }
+            }
+        })
+    }
+
     pub(crate) fn transform(self, transform: PixelTransform) -> Self {
         match self {
             Self::Fill(mut fill) if fill.covered == fill.canvas => {

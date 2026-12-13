@@ -130,6 +130,7 @@ impl Stats {
                     }
                 }
                 Alpha(..) => "ALPHA",
+                Mask(..) => "MID",
                 Merge(_, _, second, ..) => {
                     if second {
                         "MERGE2"

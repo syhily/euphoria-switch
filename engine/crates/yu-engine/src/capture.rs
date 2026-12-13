@@ -556,7 +556,7 @@ mod tests {
                 command(
                     "CG",
                     &[
-                        "ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA", "E",
+                        "ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA", "E", "MID",
                     ],
                 ),
                 command(

@@ -27,6 +27,7 @@ enum Step {
     Show(usize, bool),
     Alpha(usize, i64),
     Merge(usize, usize, bool, i64, i64),
+    Mask(usize, usize),
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
     Scale(usize, (usize, usize), bool, Option<Rect>),
@@ -149,6 +150,15 @@ impl Model {
             }
             End(i) => {
                 self.layers[i].take()?;
+            }
+            Mask(src, dst) => {
+                if self.sizes[src] != self.sizes[dst] {
+                    return None;
+                }
+                let reds: Vec<_> = self.layers[src].as_ref()?.iter().step_by(4).copied().collect();
+                for (alpha, red) in self.layers[dst].as_mut()?.iter_mut().skip(3).step_by(4).zip(reds) {
+                    *alpha = red;
+                }
             }
             Merge(src, dst, second, dx, dy) => self.merge(src, dst, second, dx, dy)?,
             Alpha(i, a) => {
@@ -281,6 +291,13 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 vec![arg(table, "CG", "ID", id(i)), arg(table, "CG", "A", Value::Int(alpha))],
             )
         }
+        Mask(src, dst) => {
+            return call(
+                frame,
+                "CG",
+                vec![arg(table, "CG", "ID", id(dst)), arg(table, "CG", "MID", id(src))],
+            )
+        }
         Merge(src, dst, second, x, y) => args.extend([
             act("ID", id(src)),
             act("ID2", id(dst)),
@@ -341,6 +358,7 @@ enum Failure {
     Missing(usize),
     Dimensions(usize, (usize, usize), (usize, usize)),
     Visibility(usize),
+    MaskBinding(usize),
     Pixel {
         layer: usize,
         offset: usize,
@@ -506,6 +524,14 @@ impl Runner {
             model.execute(step).expect("illegal test input");
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
+            if let Mask(_, dst) = step {
+                let target = gfx
+                    .layer(&yu_gfx::path::normalize(NAMES[dst], None, false).path)
+                    .ok_or((n, Failure::Missing(dst)))?;
+                if target.mask.is_some() || !target.alpha_aware {
+                    return Err((n, Failure::MaskBinding(dst)));
+                }
+            }
             if let Scale(i, (w, h), ..) | ScaleTo(_, i, (w, h), ..) = step {
                 for (key, value) in [("SX", w), ("SY", h)] {
                     let result = gfx.query_info(
@@ -720,7 +746,81 @@ fn cross_scale_cases(runner: &mut Runner) {
     }
 }
 
+#[test]
+fn mismatched_mask_rejects_write_and_keeps_known_pixels() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let mut store = empty_store();
+    let original = fixture(3, 3, 42, 0);
+    store.insert_rgba(b"A", 3, 3, original.clone());
+    gfx.set_resident_assets(store.resident_assets());
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    for step in [
+        Create(0),
+        Copy(0, 1, true, None),
+        Scale(1, (1, 3), false, None),
+        Mask(1, 0),
+    ] {
+        gfx.consume_events(&[event(&table, 1, step)]);
+    }
+    assert!(gfx
+        .diagnostics()
+        .iter()
+        .any(|d| d.code == "gfx.mask.unsupported" && d.detail.contains("gfx.mask.size.mismatch")));
+    assert!(gfx.images().is_empty());
+    assert_eq!(capture.capture(&gfx, b"A").unwrap().unwrap().rgba, original);
+}
+
+fn mask_cases(runner: &mut Runner) {
+    for size in SIZES {
+        for (src, setup) in [
+            (0, vec![Create(0)]),
+            (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x001afa47, None))]),
+            (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
+            (1, vec![Create(0), Copy(0, 1, false, Some([1, 0, 2, 2])), End(0)]),
+        ] {
+            for target in [
+                vec![Create(2)],
+                vec![Canvas(2, size), Modify(2, Paint(3, 0x81112233, None))],
+                vec![Copy(src, 2, true, None)],
+                vec![Copy(src, 2, false, Some([0, 1, 2, 2]))],
+            ] {
+                for visible in [true, false] {
+                    for cross in [false, true] {
+                        let mut steps = setup.clone();
+                        steps.extend_from_slice(&target);
+                        steps.extend([
+                            Show(src, visible),
+                            Show(2, !visible),
+                            Alpha(src, 0),
+                            Alpha(2, 129),
+                            Copy(2, 3, false, None),
+                        ]);
+                        if cross {
+                            steps.push(Render);
+                        }
+                        steps.extend([
+                            Mask(src, 2),
+                            Mask(src, 2),
+                            Modify(src, Invert),
+                            End(src),
+                            Create(src),
+                            Render,
+                            Mask(2, 2),
+                            Render,
+                        ]);
+                        if let Err((index, err)) = runner.run(size, 42, &steps) {
+                            panic!("size={size:?} step={index} {err:?} trace={steps:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn parameterized(runner: &mut Runner) {
+    mask_cases(runner);
     merge::cases(runner);
     cross_scale_cases(runner);
     scale_cases(runner);
@@ -1077,6 +1177,9 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         Alpha(dst, rng.take(257) as i64),
         Merge(0, dst, rng.take(2) == 0, rng.take(7) as i64 - 3, rng.take(7) as i64 - 3),
         Merge(dst, dst, rng.take(2) == 0, 1, -1),
+        Copy(dst, 0, false, Some(rng.rect(size))),
+        Modify(0, Invert),
+        Mask(0, dst),
         End(0),
         Render,
     ]);
@@ -1091,7 +1194,7 @@ fn legal(steps: &[Step]) -> bool {
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
             Modify(i, _) | Scale(i, ..) | Show(i, _) | Alpha(i, _) if live[i] => {}
-            Swap(a, b) | Merge(a, b, ..) if live[a] && live[b] => {}
+            Swap(a, b) | Merge(a, b, ..) | Mask(a, b) if live[a] && live[b] => {}
             Render => {}
             _ => return false,
         }
@@ -1131,7 +1234,9 @@ fn check_seed(runner: &mut Runner, seed: u64, stats: &mut campaign::Stats) -> Re
     if let Err((index, err)) = runner.run(size, seed, &steps) {
         stats.record(&steps[..=index]);
         let minimal = minimize(steps[..=index].to_vec(), |trial| {
-            runner.run(size, seed, trial).is_err_and(|(_, other)| other == err)
+            let mut model = Model::new(size, seed);
+            trial.iter().all(|&step| model.execute(step).is_some())
+                && runner.run(size, seed, trial).is_err_and(|(_, other)| other == err)
         });
         let backend = if runner.gpu.is_some() { "gpu" } else { "soft" };
         let frame = 1 + steps[..index].iter().filter(|s| matches!(s, Render)).count();

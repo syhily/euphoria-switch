@@ -3972,17 +3972,38 @@ impl GfxState {
                 TextureRef::Asset(_) | TextureRef::Snapshot(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
             )
         });
-        let status = match (mask_texture.clone(), target_size) {
-            (Some(_), _) => {
-                let mask_size = self.nodes.get(&mask_path).and_then(|n| n.layer.image_size());
-                match (target_size, mask_size) {
-                    (Some(t), Some(m)) if t != m => OpStatus::Unimplemented("gfx.mask.size.mismatch"),
-                    _ => OpStatus::Executable,
-                }
-            }
-            (None, _) => OpStatus::Unimplemented("gfx.mask.source.unsupported"),
-        };
         let seq = self.next_texture_seq();
+        let mask_size = self.layer(&mask_path).and_then(Layer::image_size);
+        let mask = self.layer_surface(&mask_path);
+        let mismatch = target_size.zip(mask_size).is_some_and(|(t, m)| t != m)
+            || mask
+                .as_ref()
+                .is_some_and(|m| self.layer_surface(target).is_some_and(|t| t.canvas() != m.canvas()));
+        if mismatch
+            || mask
+                .as_ref()
+                .is_some_and(|m| self.update_surface(target, true, SurfaceEdit::Mask(m)))
+        {
+            let node = self.nodes.get_mut(target).expect("mask target");
+            Arc::make_mut(&mut node.layer).mask = None;
+            if mismatch {
+                self.push_diag(
+                    "CG",
+                    error::recoverable(
+                        error::code::MASK_UNSUPPORTED,
+                        "MID not composited (gfx.mask.size.mismatch); the base image keeps drawing",
+                    ),
+                );
+            } else {
+                self.glyph_chains.remove(target);
+            }
+            return;
+        }
+        let status = if mask_texture.is_some() {
+            OpStatus::Executable
+        } else {
+            OpStatus::Unimplemented("gfx.mask.source.unsupported")
+        };
         let source_alpha = self.nodes.get(&mask_path).map(|n| n.layer.alpha).unwrap_or(256);
 
         let target_base = self.image_target_base(&target);
@@ -5729,7 +5750,7 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Merge(..)) => self.layer_surface(target),
+            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
@@ -5748,6 +5769,9 @@ impl GfxState {
             return false;
         }
         let canvas = surface.canvas();
+        if matches!(&edit, SurfaceEdit::Mask(mask) if mask.canvas() != canvas) {
+            return false;
+        }
         if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
             || self
                 .image_log
@@ -5781,6 +5805,7 @@ impl GfxState {
                 }
                 result
             }
+            SurfaceEdit::Mask(mask) => surface.masked(mask),
             SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
@@ -7965,6 +7990,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit<'a> {
+    Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
     Transform(crate::surface::PixelTransform),
