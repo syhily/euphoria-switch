@@ -373,6 +373,7 @@ pub struct GfxState {
 
     snapshot_layers_cache: std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
 
+    screen_history_builds: u64,
     last_screen_key: std::cell::Cell<Option<u64>>,
 
     last_screen_capture: Option<(u64, std::sync::Arc<crate::frame::ScreenSnapshot>)>,
@@ -595,6 +596,7 @@ impl GfxState {
             screen_snapshots: BTreeMap::new(),
             snapshot_layers_rev: 0,
             snapshot_layers_cache: std::cell::RefCell::new(None),
+            screen_history_builds: 0,
             last_screen_key: std::cell::Cell::new(None),
             last_screen_capture: None,
             windows_rev: 0,
@@ -2003,7 +2005,12 @@ impl GfxState {
         self.text_draws.iter().map(|(id, t)| (id.clone(), t.revision)).collect()
     }
 
-    fn capture_screen_snapshot(&self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
+    pub fn screen_history_builds(&self) -> u64 {
+        self.screen_history_builds
+    }
+
+    fn capture_screen_snapshot(&mut self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
+        self.screen_history_builds += 1;
         let mut passes = Vec::new();
         let mut emitted_groups = rustc_hash::FxHashSet::default();
         let produced = self.surface_producers();
@@ -4746,10 +4753,15 @@ impl GfxState {
         } else {
             None
         };
-        let group_surface = if source_is_group && !texture_copy {
+        let frozen = if texture_copy || source_missing {
+            None
+        } else if source_is_group {
             self.freeze_filled_group(source, region)
         } else {
-            None
+            sheet.or_else(|| self.layer_surface(source)).and_then(|surface| {
+                let (display, _) = snapshot_region_display(surface.size(), region)?;
+                Some(surface.copy_region(region, display))
+            })
         };
         if !self.nodes.contains_key(dest) {
             self.create_image(dest, TextureRef::None, None);
@@ -4765,23 +4777,32 @@ impl GfxState {
             return;
         }
 
-        if matches!(kind, CopyKind::Copy | CopyKind::Copy2) {
-            self.reclaim_glyph_chain(dest);
-
-            match self.glyph_cell_candidate(source, dest, x, y, x2, y2) {
-                Some(chain) => {
-                    self.glyph_chains.insert(dest.clone(), chain);
-                }
-                None if self.glyph_chains.contains_key(dest) => {
-                    self.glyph_chains.remove(dest);
-                }
-                None => {}
-            }
-        }
         let copy_id = CopyId(self.next_copy());
-        if matches!(kind, CopyKind::Copy | CopyKind::Copy2) {
-            if let Some(chain) = self.glyph_chains.get_mut(dest) {
+        let seq = self.next_texture_seq();
+        if !texture_copy {
+            self.reclaim_glyph_chain(dest);
+            if let Some(surface) = frozen {
+                self.glyph_chains.remove(dest);
+                self.prune_rebound_image_ops(dest, false);
+                self.frozen_pixels.insert(
+                    copy_id,
+                    FrozenVersion {
+                        owner: dest.clone(),
+                        surface,
+                        tinted_glyph: false,
+                    },
+                );
+                self.bind_copy(kind, source, dest, copy_id, OpStatus::Executable);
+                if self.copy_dest_counts.contains_key(dest) {
+                    self.prune_copy_log(|op| &op.dest == dest);
+                }
+                return;
+            }
+            if let Some(mut chain) = self.glyph_cell_candidate(source, dest, x, y, x2, y2) {
                 chain.copy_id = Some(copy_id);
+                self.glyph_chains.insert(dest.clone(), chain);
+            } else {
+                self.glyph_chains.remove(dest);
             }
         }
 
@@ -4790,8 +4811,6 @@ impl GfxState {
         } else {
             None
         };
-        let seq = self.next_texture_seq();
-
         let source_texture = if source_is_group {
             None
         } else if source_missing {
@@ -4832,34 +4851,6 @@ impl GfxState {
         } else {
             None
         };
-        if !texture_copy && !source_missing && (!source_is_screen || screen_snapshot.is_some()) {
-            let frozen = if source_is_group {
-                group_surface
-            } else {
-                sheet.or_else(|| self.layer_surface(source)).and_then(|surface| {
-                    let (display, _) = snapshot_region_display(surface.size(), region)?;
-                    Some(surface.copy_region(region, display))
-                })
-            };
-            if let Some(surface) = frozen {
-                if matches!(surface, crate::FrozenSurface::Asset(_)) {
-                    self.glyph_chains.remove(dest);
-                }
-                self.frozen_pixels.insert(
-                    copy_id,
-                    FrozenVersion {
-                        owner: dest.clone(),
-                        surface,
-                        tinted_glyph: false,
-                    },
-                );
-                self.bind_copy(kind, source, dest, copy_id, status);
-                if self.copy_dest_counts.contains_key(dest) {
-                    self.prune_copy_log(|op| &op.dest == dest);
-                }
-                return;
-            }
-        }
         self.push_copy_log(CopyOp {
             seq,
             id: copy_id,

@@ -722,7 +722,7 @@ fn check_state(gfx: &GfxState) -> Result<(), Failure> {
     if unsupported != 0 {
         return Err(Failure::Unsupported(unsupported));
     }
-    check_history(gfx.images().len() + gfx.copies().len())
+    check_history(gfx.images().len() + gfx.copies().len() + gfx.screen_history_builds() as usize)
 }
 
 fn check_history(history: usize) -> Result<(), Failure> {
@@ -1483,6 +1483,7 @@ fn gpu_command_oracle() {
     parameterized(&mut runner);
     cropped_glyph_cases(&mut runner);
     cold_sheet_cases(&mut runner);
+    unchanged_screen_cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -1543,6 +1544,38 @@ fn plain_text_rewrites_restore_prior_glyph_in_draw_order() {
         }
         steps.push(Text(0, b'A', 0, 0));
         runner.run((3, 3), 0, &steps).unwrap();
+    }
+}
+
+#[test]
+fn screen_copy_after_unchanged_frame_freezes_without_backbuffer() {
+    unchanged_screen_cases(&mut Runner::new(false));
+}
+
+fn unchanged_screen_cases(runner: &mut Runner) {
+    for attrs in [true, false] {
+        let steps = [
+            Canvas(0, (3, 3)),
+            Modify(0, Paint(1, 0x123456, None)),
+            ScreenTile(1, 1),
+            Modify(1, Paint(1, 0x654321, None)),
+            Render,
+            ScreenCopy(attrs),
+            Modify(1, Invert),
+            End(0),
+            End(1),
+            Render,
+            End(3),
+            Render,
+        ];
+        assert!(legal(&steps));
+        runner
+            .run_stream((3, 3), 0, steps, |runner, frame, model, gfx| {
+                assert!(frame.screen_snapshots.is_empty());
+                assert_eq!(frame.frozen_pixels.len(), usize::from(model.layers[3].is_some()));
+                runner.render(frame, model, gfx)
+            })
+            .unwrap();
     }
 }
 
@@ -1659,13 +1692,18 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         Modify(0, Paint(1, !background, None)),
         ScreenTile(rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1),
         Modify(1, Paint(1, rng.next(), None)),
+    ];
+    if background & 1 == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
         ScreenCopy(rng.take(2) == 0),
         Modify(0, Paint(1, background, None)),
         End(1),
         End(0),
         Canvas(0, size),
         Modify(0, Paint(3, rng.next(), None)),
-    ];
+    ]);
     let ch = b'A' + rng.take(26) as u8;
     let (x, y) = (rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1);
     steps.extend([
@@ -2017,6 +2055,12 @@ fn legal(steps: &[Step]) -> bool {
                             Modify(0, Paint(1, _, None)),
                             ScreenTile(..),
                             Modify(1, Paint(1, _, None))
+                        ] | [
+                            ..,
+                            Modify(0, Paint(1, _, None)),
+                            ScreenTile(..),
+                            Modify(1, Paint(1, _, None)),
+                            Render
                         ]
                     ) =>
             {

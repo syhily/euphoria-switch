@@ -101,6 +101,13 @@ pub(super) struct Stats {
 
 impl Stats {
     fn missing_consumers(&self) -> Option<String> {
+        for preceding in ["FRAME", "RECTPAINT"] {
+            for copy in ["SCREEN_COPY", "SCREEN_COPY2"] {
+                if !self.pairs.contains_key(&[preceding, copy]) {
+                    return Some(format!("missing screen capture: {preceding} → {copy}"));
+                }
+            }
+        }
         for (source, op) in [
             ("TEXT", "TEXT"),
             ("ASSET", "TEXT"),

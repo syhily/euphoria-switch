@@ -79,6 +79,9 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 最近验收
 
+- G023：`cgact_copy` 在修改目标前取得冻结输入，直接发布可用版本；只有回退路径构造历史屏幕快照、复制文字队列与跟踪旧字形链。`screen_history_builds` 在构造入口计数，包含缓存命中前的遍历。原测试画面变化时多一次构造，静态帧多一次构造和一条 COPY 日志。`screen_copy_after_unchanged_frame_freezes_without_backbuffer` 与 `screen_snapshot_uses_command_pixels_and_survives_source_deletion` 复测通过，末读者销毁后冻结版本归零。`screen_copy_prefers_backend_screen_surface` 验证回退仍可读。
+- 固定 10,000 组及增量 `[1110000,1160000)` 50,000 组：FRAME/RECTPAINT → SCREEN_COPY/SCREEN_COPY2 四格各至少 2,478 / 12,360 次，历史构造、重放、跳过、不支持和独立像素差异均为 0。报告 `target/render-campaigns/{fixed-0-10000-1797154059623510000,incremental-1110000-1160000-1797154117729747000}.tsv`。三库 343 测、GPU 矩阵、渲染 GPU 7 测、工作区格式与全目标、AOT 存读档通过。`target/aot2/g023.aM1Sug/report.json` 对照 G020 四场景 39 步执行、审计、帧、VARACT、诊断和精灵 PNG 一致，critical=0；菜单后半段 p50 为前半段 1.67 倍，留 L0 复测。
+
 - G022：`vm_variable_text` / `vm_variable_text_gpu` 扩至九帧，两个 LET 变量分别控制图层 ID 与文字。共享 EF 后分别改写为 XF、EY；同帧 CGEND→COPY2 重建并写成 EYZ。逐帧检查两个变量、两层、历次副本、渲染前捕获和两次软/GPU 读回，重放为 0。默认与配套 AOT 构建均通过；合成脚本沿用 G021 注入方式。三库 342 测、工作区格式和全目标通过，固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797153430434229000.tsv`。
 
 - G021：`engine/` 运行 `cargo test --profile fast --locked -p yu-engine --lib vm_variable_text -- --ignored --test-threads=1`，默认及配套 `YU_AOT_RS` 构建均通过。用本机 RomFS 表启动 VM，注入合成 YSTB，LET 改写字符串变量，经 GfxHost 执行 CGACT。六帧逐步验证 ABC→DBC→空串保留→RECTPAINT3 清空→E→EF。固定单像素字形，手写预期对照渲染前捕获和两遍软/GPU 副本读回，历史重放为 0。合成脚本在运行时注入，不计入预生成原生覆盖。三库 342 测、工作区格式及全目标、真实 AOT 存读档通过，固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797152916733489000.tsv`。
