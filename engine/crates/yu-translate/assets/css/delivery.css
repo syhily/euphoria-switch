@@ -1,6 +1,9 @@
 #scene-panel[data-cols="4"] :is(.column-headings,.pair) { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #scene-panel[data-cols="4"] .side { padding-inline:.75rem; }
 #scene-panel[data-cols="4"] .col-old { border-inline-start:1px solid var(--line); }
+#risk-groups { display:grid; gap:.35rem; max-height:32vh; overflow:auto; }
+#risk-groups button { white-space:normal; text-align:start; }
+.risk-details label { display:block; }
 .fusion label { display:block; padding-block:.35rem; cursor:pointer; }
 .fusion del { color:var(--muted); }
 .fusion ins { color:var(--accent); }

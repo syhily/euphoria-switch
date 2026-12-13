@@ -89,6 +89,7 @@ function applyChanges(action, forward) {
     recount(sceneById.get(sid));
   }
   persistBook(action);
+  if ($('risk-inbox').open) riskInbox();
   for (const [group,key] of action.changes) if (group === 'choices') checkChoice(key);
 }
 
@@ -149,6 +150,7 @@ function matchesConstraint(entry, index, scene) {
     const block = scene.blocks.find(item => item.id === state.activeBlock);
     if (!block || index < block.startIndex || index > block.endIndex) return false;
   }
+  if (state.constraintFilter.startsWith('issue:')) return openRisks(entry).some(m=>riskGroup(m)===state.constraintFilter.slice(6));
   if (state.constraintFilter.startsWith('pr:')) return entry.proposal?.status===state.constraintFilter.slice(3);
   switch (state.constraintFilter) {
     case 'deferred': return !!state.deferred[entry.key];
@@ -552,7 +554,9 @@ function renderScene(scene) {
   document.body.dataset.reviewMode = state.reviewMode;
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.reviewMode));
   $("mode-description").textContent = review.constraints.modes.find(mode => mode.id === state.reviewMode).description;
-  $("constraint-filter").value = state.constraintFilter;
+  const filter=$('constraint-filter');
+  if (state.constraintFilter.startsWith('issue:') && !Array.from(filter.options).some(o=>o.value===state.constraintFilter)) filter.append(new Option(state.constraintFilter.slice(6),state.constraintFilter));
+  filter.value = state.constraintFilter;
   $("toggle-filters").textContent = state.constraintFilter === "all" ? "筛选与批量" : $("constraint-filter").selectedOptions[0].textContent;
   $("clear-block").hidden = !state.activeBlock;
   $("diff-only").checked = state.diffOnly;
@@ -778,6 +782,7 @@ if (review.lastCommit) {
 bindDelivery();
 bindWorkspace();
 bindRecovery();
+$('risk-inbox').addEventListener('toggle',riskInbox);
 initializeCorpus();
 bindNotebook();
 if (review.scenes.length) {

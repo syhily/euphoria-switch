@@ -128,21 +128,56 @@ function risks(entry,text) {
   riskCache.set(entry,{text,prev,cards:entry.constraints,items});
   return items;
 }
+function riskGroup(message) {
+  return message.split(/[：·]/)[0].trim() + (message.startsWith('复核：') ? ' · '+message.slice(3).split(' →')[0] : '');
+}
+function checkedRisk(entry,message) {
+  const item=state.riskChecks[entry.key]?.[message];
+  return item?.text===currentText(entry.key) && item?.jp===entry.japanese ? item : null;
+}
 function openRisks(entry) {
-  const text=currentText(entry.key);
-  return state.riskChecks[entry.key]===text?[]:risks(entry,text);
+  return risks(entry,currentText(entry.key)).filter(message=>!checkedRisk(entry,message));
 }
 function riskDetails(entry) {
   const area=element('div','risk-details');
   const text=currentText(entry.key);
-  const items=risks(entry,text);
-  if (items.length) {
-    const pending=openRisks(entry).length>0;
-    area.append(element('strong',pending?'warning':'',pending?'建议人工核对':'已人工核对'));
-    for (const message of items) area.append(element('p','',message));
-    area.append(button(pending?'本句已核对':'重新核对',()=>change('核对风险',[patch('riskChecks',entry.key,pending?text:null)])));
+  for (const message of new Set(risks(entry,text))) {
+    const saved=checkedRisk(entry,message);
+    const row=element('div');
+    const label=element('label','',saved?'已核对 · '+message:message);
+    const reason=element('input');
+    reason.id=`risk-${entry.key}-${area.childElementCount}`;label.htmlFor=reason.id;
+    reason.placeholder='核对理由（可选）';reason.value=saved?.reason||'';reason.readOnly=!!saved;
+    const toggle=button(saved?'重新核对':'确认此项',()=>{
+      const prior=state.riskChecks[entry.key];
+      const record=typeof prior==='object'?{...prior}:{};
+      if (saved) delete record[message];
+      else record[message]={jp:entry.japanese,text,reason:reason.value.trim(),at:new Date().toISOString()};
+      change('逐项核对',[patch('riskChecks',entry.key,record)]);
+    });
+    row.append(label,reason,toggle);
+    if (!saved) row.classList.add('warning');
+    area.append(row);
   }
   return area;
+}
+function riskInbox() {
+  const list=$('risk-groups');list.replaceChildren();
+  if (!$('risk-inbox').open) return;
+  const groups=new Map();
+  for(const {entry} of library.entries.values()) for(const name of new Set(openRisks(entry).map(riskGroup))) {
+    groups.set(name,(groups.get(name)||0)+1);
+  }
+  if (!groups.size) list.append('当前审校范围已核完');
+  for (const [name,count] of [...groups].sort((a,b)=>b[1]-a[1])) list.append(button(`${name} · ${count}`,()=>{
+    remember();
+    state.full=true;$('workspace-mode').value='full';state.category=state.stage='all';state.activeBlock=null;
+    state.query=$('search').value='';state.diffOnly=false;state.constraintFilter='issue:'+name;
+    if(state.reviewMode==='delivery')state.reviewMode='compare';
+    applyFilters();
+    const first=queueEntries()[0];
+    if(first){selectScene(library.entries.get(first.key).scene.id);selectKey(first.key,true);inspect(first.key,'source');}
+  }));
 }
 
 function sceneStatus(scene) {
