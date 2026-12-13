@@ -9,9 +9,13 @@ function columns() {
   let cols = state.reviewMode === 'compare' && state.right === 'adopted'
     ? ['old','adopted']
     : (viewColumns[state.reviewMode] || viewColumns.compare);
+  cols = cols.slice();
+  if (prefs.showJp === false && cols.length > 1) {
+    const jpIndex = cols.indexOf('jp');
+    if (jpIndex >= 0) cols.splice(jpIndex, 1);
+  }
   if (prefs.showHuman && ['proposal','compare','triple','original','voice'].includes(state.reviewMode) && !cols.includes('human')) {
     const at = cols.indexOf('jp');
-    cols = cols.slice();
     cols.splice(at >= 0 ? at + 1 : 0, 0, 'human');
   }
   return cols;
@@ -105,6 +109,24 @@ function drawHeadings() {
       : columnNames[name];
     const col = element('div','',label);
     col.dataset.col = name;
+    if (name === 'jp' && names.length > 1) {
+      col.append(button('收起', () => {
+        prefs.showJp = false;
+        $('show-jp').checked = false;
+        saveState();
+        refreshEntries();
+        notify('已折叠日文原文栏，可在「排版」中重新开启');
+      }));
+    }
+    if (name === 'human' && state.reviewMode !== 'human' && names.length > 1) {
+      col.append(button('收起', () => {
+        prefs.showHuman = false;
+        $('show-human').checked = false;
+        saveState();
+        refreshEntries();
+        notify('已折叠真人参考栏，可在「排版」中重新开启');
+      }));
+    }
     if (state.reviewMode === 'compare' && (name === 'new' || name === 'adopted')) {
       col.append(button(name === 'new' ? '看采用稿' : '看工作稿', () => {
         state.right = name === 'new' ? 'adopted' : 'new';
@@ -120,7 +142,10 @@ function drawHeadings() {
     heading.append(col);
   }
   const proposalOption = $('view').querySelector('option[value="proposal"]');
-  if (proposalOption) proposalOption.textContent = prefs.showHuman ? 'PR 五稿对照' : 'PR 四稿对照';
+  if (proposalOption) {
+    const count = 3 + Number(prefs.showJp !== false) + Number(Boolean(prefs.showHuman));
+    proposalOption.textContent = `PR ${'零一二三四五'[count]}稿对照`;
+  }
   $('view').value = state.reviewMode;
   $('next-pending').disabled = state.reviewMode === 'delivery';
   document.body.dataset.reviewMode = state.reviewMode;

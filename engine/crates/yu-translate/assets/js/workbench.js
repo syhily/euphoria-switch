@@ -1,4 +1,4 @@
-const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '白夜同学', revealName: '遮蔽' };
+const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, showJp: true, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '白夜同学', revealName: '遮蔽' };
 let prefs = Object.assign({}, defaults);
 let syncTimer, syncChain = Promise.resolve(), syncReady = false;
 let historyIndex = -1;
@@ -127,6 +127,8 @@ function bindWorkspace() {
   $('type-controls').append(setting('动态称呼','address',['白夜同学','凛音'],refreshEntries));
   $('auto-next').checked = prefs.auto;
   $('auto-next').onchange = e => { prefs.auto = e.target.checked; saveState(); };
+  $('show-jp').checked = prefs.showJp !== false;
+  $('show-jp').onchange = e => { prefs.showJp = e.target.checked; saveState(); refreshEntries(); };
   $('show-human').checked = Boolean(prefs.showHuman);
   $('show-human').onchange = e => { prefs.showHuman = e.target.checked; saveState(); refreshEntries(); };
   $('preferences').onclick = () => {

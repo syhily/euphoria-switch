@@ -1,11 +1,13 @@
+#scene-panel[data-cols="3"] :is(.column-headings,.pair) { grid-template-columns:repeat(3,minmax(0,1fr)); }
 #scene-panel[data-cols="4"] :is(.column-headings,.pair) { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #scene-panel[data-cols="5"] :is(.column-headings,.pair) { grid-template-columns:repeat(5,minmax(0,1fr)); }
-#scene-panel:is([data-cols="4"],[data-cols="5"]) .side, #scene-panel:is([data-cols="4"],[data-cols="5"]) .column-headings > div { padding-inline:.75rem; }
+#scene-panel[data-cols="3"] .side, #scene-panel[data-cols="3"] .column-headings > div { padding-inline:1rem; }
+#scene-panel[data-cols="4"] .side, #scene-panel[data-cols="4"] .column-headings > div { padding-inline:.75rem; }
 #scene-panel[data-cols="5"] .side, #scene-panel[data-cols="5"] .column-headings > div { padding-inline:.6rem; }
 #scene-panel:is([data-cols="3"],[data-cols="4"],[data-cols="5"]) .side:is(.col-old,.col-new) { padding-inline-end:2.2rem; }
 #scene-panel:is([data-cols="3"],[data-cols="4"],[data-cols="5"]) .side:is(.col-old,.col-new) .pick-button { left:auto; right:.25rem; }
-#scene-panel:is([data-cols="4"],[data-cols="5"]) .side:last-of-type { padding-inline-end:2rem; }
-#scene-panel:is([data-cols="4"],[data-cols="5"]) .col-old { border-inline-start:1px solid var(--line); }
+#scene-panel:is([data-cols="3"],[data-cols="4"],[data-cols="5"]) .side:last-of-type { padding-inline-end:2rem; }
+#scene-panel:is([data-cols="4"],[data-cols="5"]) .col-old:not(:first-child) { border-inline-start:1px solid var(--line); }
 .column-headings > div[data-col="jp"]::before { background:#6f8198; }
 .column-headings > div[data-col="human"]::before { background:#9a7b56; }
 .column-headings > div[data-col="old"]::before { background:#cb776f; }
@@ -51,15 +53,11 @@ body[data-review-mode="blind"] .side { background:transparent; color:inherit; }
 .pr-destinations legend { padding-inline:.25rem; font-size:.8rem; color:var(--muted); }
 .pr-destinations label { display:inline-flex; align-items:center; gap:.3rem; min-height:2.1rem; }
 @media (pointer:coarse) { .pr-destinations label { min-height:3rem; } }
-#scene-panel[data-cols="3"] :is(.column-headings,.pair) { grid-template-columns: repeat(3,minmax(0,1fr)); }
-#scene-panel[data-cols="3"] .side, #scene-panel[data-cols="3"] .column-headings > div { padding-inline: 1rem; }
-#scene-panel[data-cols="3"] .side:last-of-type { padding-right: 2rem; }
 #scene-panel[data-cols="1"] #entries { max-width: 48rem; margin-inline:auto; }
 #scene-panel[data-cols="1"] .reading { padding-inline: .5rem 2.1rem; }
 .column-headings div { display:flex; align-items:center; gap:.42rem; }
 .column-headings button { font-size:.77rem; min-height:1.55rem; padding:.08rem .44rem; color:var(--accent); border-color:var(--line); }
 .column-headings div::before { margin:0; }
-body:is([data-review-mode="voice"],[data-review-mode="original"],[data-review-mode="triple"]) .column-headings div:first-child::before { background: #6f8198; }
 body[data-review-mode="delivery"] .pair { cursor:text; }
 .entry.current .active-part, .part:hover { background-color:#e3ecf566; }
 .part.chosen { box-shadow:none; }
