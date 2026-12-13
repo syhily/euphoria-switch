@@ -6,6 +6,7 @@
 | --- | --- |
 | `./switch/docker-build.sh` | Builds inside the `euphoria-switch-devkit` Docker image and packages an NSP. |
 | `./switch/build.sh` | Runs inside the container (or a devkitPro environment); the actual build and packaging steps. |
+| `./switch/review.sh` | Builds `yu-translate` on first run and opens Review; forwards all arguments to `yu-translate review`. |
 
 Environment variables:
 
@@ -24,7 +25,7 @@ points, build container definition and assets.
 
 ```text
 engine/                 cargo workspace: crates/, third_party/, env.sh, rust-toolchain.toml, targets/
-switch/                 build.sh, docker-build.sh, Dockerfile, assets/ (fonts, translate, licenses, resources)
+switch/                 build.sh, review.sh, docker-build.sh, Dockerfile, assets/ (fonts, translate, licenses, resources)
 switch/tools/dksh/      build-time shader compiler (naga -> GLSL -> uam -> DKSH)
 switch/tools/decrypt/   analysis tools for the original localization patch
 engine/crates/yu-translate/ localization QA and review tools

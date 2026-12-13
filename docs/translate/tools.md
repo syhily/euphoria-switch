@@ -1,16 +1,16 @@
 # 用 yu-translate 审校译稿
 
-先按[打开全稿](README.md#打开全稿)构建工具。以下命令从仓库根目录运行。想判断一句话是否需要改，见[汉化文本精校流程](translation-style.md)。
+以下命令从仓库根目录运行。Review 统一使用 `./switch/review.sh`，脚本会在首次运行时自动构建工具；其他子命令所需的手动构建见 [Build](README.md#build)。想判断一句话是否需要改，见[汉化文本精校流程](translation-style.md)。
 
 ## 在 Review 里审校
 
 | 想做什么 | 命令或操作 |
 | --- | --- |
-| 看本次修改 | `yu-translate review` 默认对比 HEAD 与工作区。用 `--base REV` 切换基准，用“基准稿对照”查改动 |
+| 看本次修改 | `./switch/review.sh` 默认对比 HEAD 与工作区。用 `--base REV` 切换基准，用“基准稿对照”查改动 |
 | 查上下文 | 默认场景目录可在变更与全文间切换。指定路径时从仓库根目录写起。“真人三稿对照”按 `key` 展示日文、真人参考和采用稿 |
 | 核对人物声线 | 选择“声线”视图，点转折或细读判例的坐标跳到台词。展开角色卡对照常用口吻、阶段变化和例句。冷读时隐藏提示 |
-| 联审选项与匹配点 | `yu-translate review --full --with-choices` 同时载入正文、选项和匹配片段。选项按同场日文关联分支判断，纯省略号选项单独审校。名签按角色表核对前缀和注册值 |
-| 审核 GitHub PR | `yu-translate review --pr 1` 打开[四稿对照](#审校-github-pr)，采用的改动可提交到本地主分支，丢弃的改动可提交回 PR |
+| 联审选项与匹配点 | `./switch/review.sh --full --with-choices` 同时载入正文、选项和匹配片段。选项按同场日文关联分支判断，纯省略号选项单独审校。名签按角色表核对前缀和注册值 |
+| 审核 GitHub PR | `./switch/review.sh --pr 1` 打开[四稿对照](#审校-github-pr)，采用的改动可提交到本地主分支，丢弃的改动可提交回 PR |
 | 手动打开或离线阅读 | `--no-browser` 只打印本机地址；`--generate-only` 生成离线页 |
 
 ### 连续走读与逐句取舍
@@ -27,13 +27,13 @@
 
 ## 审校 GitHub PR
 
-在项目仓库中登录 `gh`，确认 `origin` 指向目标仓库，运行 `yu-translate review --pr 1`。也可以传当前仓库的 PR 链接。工具读取开放 PR 最新 HEAD 的 Git 快照，以共同祖先识别整份 PR 改过的译文，按完整 `key` 与本地工作区比较。PR 审校不提供逐 Commit 筛选，提交细节直接查看 Git 或 GitHub Diff。日文、真人参考、角色表和契约取自本地。PR 内的规范和代码列在排除清单中。
+在项目仓库中登录 `gh`，确认 `origin` 指向目标仓库，运行 `./switch/review.sh --pr 1`。也可以传当前仓库的 PR 链接。工具读取开放 PR 最新 HEAD 的 Git 快照，以共同祖先识别整份 PR 改过的译文，按完整 `key` 与本地工作区比较。PR 审校不提供逐 Commit 筛选，提交细节直接查看 Git 或 GitHub Diff。日文、真人参考、角色表和契约取自本地。PR 内的规范和代码列在排除清单中。
 
 | 目标 | 命令 | 结果 |
 | --- | --- | --- |
-| 采用到主分支（默认） | `yu-translate review --pr 1` | 回写本地主稿，或把采用的 PR 译文和手改稿提交到 PR 对应的本地基准分支（通常是 `main`）。需先切换到该分支；选“主稿 / Discard”的句子不进入此次提交 |
+| 采用到主分支（默认） | `./switch/review.sh --pr 1` | 回写本地主稿，或把采用的 PR 译文和手改稿提交到 PR 对应的本地基准分支（通常是 `main`）。需先切换到该分支；选“主稿 / Discard”的句子不进入此次提交 |
 | Discard 到来源分支 | 在同一审阅页将“提交目的地”切换为“Discard 到 PR” | 在 PR HEAD 上用主稿或手改稿替换选中的译文，确认后创建提交并推送到作者分支。选“PR 建议 / 采用”的句子不进入此次提交；也可用 `--target source` 默认打开此目的地 |
-| 向 GitHub 反馈 | `yu-translate review --pr 1 --target feedback` | 在提交面板编辑意见，可附上带 `key` 的待处理批注。确认后发表一次整份 PR 的评论、请求修改或批准。批准前还需检查范围外文件 |
+| 向 GitHub 反馈 | `./switch/review.sh --pr 1 --target feedback` | 在提交面板编辑意见，可附上带 `key` 的待处理批注。确认后发表一次整份 PR 的评论、请求修改或批准。批准前还需检查范围外文件 |
 
 1. 展开目录中的 PR 摘要，按“PR 修改”“双方修改”“已一致”筛选。默认连续显示有改动场景的全文。筛选时保留完整同屏句和前后各一段，批选仅作用于命中项。`--full` 也列出无改动场景，`--with-choices` 加载选项和匹配片段。`--generate-only` 可离线对读。
 2. 在“PR 四稿对照”里连读日文、真人参考、本地主稿和 PR 建议。点句子展开“PR 修改前（整体基准）”，判断改动意图。`O` 选“主稿 / Discard”，`P` 选“PR 建议 / 采用”；双击译文可基于该稿手改。双方修改的条目逐句判断，日文或结构变化时禁止直接采用 PR。
@@ -103,6 +103,6 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_rt::T
 - **专项复核**：`yu-translate merge proof negation 138 140` 检查第 138 至 140 场，含两端。将 `negation` 换成 `direction` 检查使役与被动。`yu-translate merge scan 138` 查人名、数字、符号和术语。
 - **应用审定稿**：`yu-translate merge decide 138 < s138.tsv` 替换该场决策。输入为无表头的 UTF-8 文本，每行用制表符分隔 `key` 和完整译文。先用 `yu-translate merge apply 138 --check` 预览，再用 `yu-translate merge apply 138` 写回。两步均核对固定译法和禁用词。
 - **检查分场**：`yu-translate split --check` 在没有合并源时核对现有三稿。`yu-translate split --apply` 会从合并源重建并覆盖三稿，仅供重新拆分时使用。
-- **测试工具**：从 `engine/` 运行 `cargo test --locked -p yu-translate`。Review 页面资源内嵌在二进制中，修改后按[打开全稿](README.md#打开全稿)重新构建。
+- **测试工具**：从 `engine/` 运行 `cargo test --locked -p yu-translate`。Review 页面资源内嵌在二进制中，修改后按 [Build](README.md#build) 重新构建。
 
-具体参数见 `yu-translate <命令> --help`。检查命令成功返回 `0`，发现需修正的问题或待写差异时返回 `1`，参数、解析或写入错误返回 `2`。
+Review 参数见 `./switch/review.sh --help`，其他子命令见 `yu-translate <命令> --help`。检查命令成功返回 `0`，发现需修正的问题或待写差异时返回 `1`，参数、解析或写入错误返回 `2`。
