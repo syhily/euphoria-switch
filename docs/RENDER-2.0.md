@@ -93,7 +93,7 @@ YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::
 cargo test --profile fast --locked -p yu-engine --lib matrix::exhaustive -- --include-ignored --test-threads=1
 YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
 YU_MATRIX_GPU=1 YU_MATRIX_CYCLES=9500 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
-export YU_AOT_RS="$PWD/../target/aot2/g044/span.rs"
+export YU_AOT_RS="$PWD/../target/aot2/g045/span.rs"
 YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle -- --ignored --nocapture --test-threads=1
 cargo build --profile fast --locked -p yu-host-switch --bin euphoria-perf
@@ -117,3 +117,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - G044：`local_return_sites` 收集同脚本静态 GOSUB 返回点，`emit_links` 在 RETURN 成功后按实际 PC 续执行已生成原生入口；可接续已有链接，未生成、动态或跨脚本目标保持原分派。热点 `207→250/454` 已接通并验证返回值读取。链接 77→88，生成 Rust 增加 14,446 字节，本机 perf 二进制增加 81,664 字节，IR 不变；新增调用图过滤、多返回点及缺失目标回归。
 - 默认/AOT `yu-rt` 227/229 测、全目标检查、AOT `save_roundtrip` 和固定 10,000 组通过；固定报告 `target/render-campaigns/fixed-0-10000-1797183974200838000.tsv`。`g044-final.5tW3XN` 四场景与 G043 的逐步命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused、capped/capped+unfused 的 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，目录为 `g044-{unfused.BZloXk,cap.3XjLKY,cap-unfused.KPbAJK}`。
 - 四场景间接分派 33,197,853→32,205,828（-2.99%），直接调用等量增长，原生块、链和 87.61% 动态占比不变；较 G040 累计下降 6.56%。设置双场景交错三轮的五页峰值中位数 46.182→42.004 ms（约 -9.0%），墙钟 19.038→19.002 s，样本在 `target/aot2/g044/bench/`；长帧收益不能外推为整体同幅度加速。G045 进入嵌套 LoopFrame 状态机，阶段门槛保持不变。
+- G045：`structured_loop` 保留嵌套 LOOP/LOOPEND 并记录每层 IF 深度，`loop_frames` 为每个原生片段声明最内层 LoopFrame；入口校验 `body_pc/end_pc`，内层回边与退出均留在同一状态机。零次和负限制仍回退原运行时。s26 `1398→1410` 已实际命中，`LC` 使用对应内层计数器。链接 88→90，生成 Rust 增加 12,260 字节，本机 perf 二进制增加 13,064 字节，IR 不变。
+- 默认/AOT `yu-rt` 227/229 测、全目标检查、AOT `save_roundtrip` 和固定 10,000 组通过；固定报告 `target/render-campaigns/fixed-0-10000-1797184955415162000.tsv`。`g045-final.FQRR0A` 四场景与 G044 的逐步命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused、capped/capped+unfused 的 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，目录为 `g045-{unfused.ku2yzq,cap.NWes91,cap-unfused.MM7oJK}`。
+- 四场景原生块 +0.93%、间接分派 +0.045%，原生动态 87.612%；较 G040 原生块累计 -9.95%、间接分派 -6.51%。设置双场景交错三轮的五页峰值中位数 46.035→44.294 ms（约 -3.8%），墙钟 18.996→18.757 s（约 -1.3%），样本在 `target/aot2/g045/bench/`。G046 转向跨片段变量转发与归纳变量，保持阶段门槛并继续以端到端数据筛选。
