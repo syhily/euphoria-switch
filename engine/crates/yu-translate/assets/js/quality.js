@@ -120,7 +120,7 @@ function preflight() {
     };
     records.append(items);
   }
-  box.replaceChildren(summary,list,records);
+  box.replaceChildren(summary,recordPanel(selected,pending),list,records);
 }
 
 function addVariants(card, group) {
@@ -148,7 +148,7 @@ function addVariants(card, group) {
           patches.push(['choices',key,choicesFor(ref.scene.id)[key] || null,{kind:'custom',base:'new',text:text.value},ref.scene.id]);
         }
       }
-      if (patches.length) change(`统一 ${patches.length} 处异译`,withRechecks(patches));
+      if (patches.length) change(`统一 ${patches.length} 处异译`,withRechecks(patches),true,'异译统一');
       else notify('请勾选需要修改的位置，并填写新的译法');
     });
     const advanced=element('label');

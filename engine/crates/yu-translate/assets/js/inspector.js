@@ -268,7 +268,7 @@ function editor(body,scene,entry,base) {
   const accept = button('采用修改', () => {
     if (!target.value.trim() || state.locks[key] || state.finished[scene.id]) { notify('请先解除锁定或重开本场'); return; }
     inspectTab = 'source';
-    setChoices(scene,[key],{kind:'custom',base,text:target.value});
+    setChoices(scene,[key],{kind:'custom',base,text:target.value},target.dataset.fused?'逐处融合':null);
   });
   accept.className = 'primary';
   const other = base === 'old' ? 'new' : 'old';

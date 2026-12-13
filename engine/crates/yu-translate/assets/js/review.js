@@ -12,7 +12,7 @@ const sceneById = new Map(review.scenes.map(scene => [scene.id, scene]));
 const stages = [...new Set(review.scenes.map(scene => scene.stage))];
 
 const state = {
-  deferred:{}, ruleReview:{}, full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
+  provenance:{}, deferred:{}, ruleReview:{}, full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
   applied: {}, past: [], future: [], category: "all", stage: "all", reviewMode: "compare",
   constraintFilter: "all", activeBlock: null, diffOnly: false, query: "",
   message: review.pr ? `chore(translate): review PR #${review.pr.number}` : "chore(translate): review translations"
@@ -48,8 +48,11 @@ function patch(group, key, value) {
   return [group, key, old === undefined ? null : old, value];
 }
 
-function change(label, patches, redraw = true) {
-  for (const [group,key,,value] of patches.slice()) {
+function change(label, patches, redraw = true, origin = null) {
+  for (const [group,key,prior,value] of patches.slice()) {
+    if(group==='choices' && JSON.stringify(prior)!==JSON.stringify(value)) {
+      patches.push(patch('provenance',key,value?{origin:origin||choiceLabel(value),at:new Date().toISOString()}:null));
+    }
     if (group==='choices' && value && state.deferred[key]) patches.push(patch('deferred',key,null));
   }
   const changes = patches.filter(([, , a, b]) => JSON.stringify(a) !== JSON.stringify(b));
@@ -304,7 +307,7 @@ function choiceLabel(choice) {
   return "待审";
 }
 
-function setChoices(scene, keys, choice) {
+function setChoices(scene, keys, choice, origin = null) {
   if (state.finished[scene.id]) { notify('请先重开本场'); return; }
   if (review.pr && choice==='new' && keys.some(k=>{const e=library.entries.get(k).entry;return !e.proposal||e.proposal.blocked||originalCards.get(k).some(c=>c.severity==='hard'&&c.after!=null);})) {notify('PR 建议缺失或命中阻断项，请逐句核对并手改',true);return;}
   if (isCustomChoice(choice)) state.right='adopted';
@@ -313,7 +316,7 @@ function setChoices(scene, keys, choice) {
     const draft = `${keys[0]}:${choice.base}`;
     if (state.drafts[draft] !== undefined) patches.push(patch('drafts',draft,null));
   }
-  change(`${scene.id} · ${choice ? choiceLabel(choice) : '清除选择'} ${keys.length} 条`, withRechecks(patches));
+  change(`${scene.id} · ${choice ? choiceLabel(choice) : '清除选择'} ${keys.length} 条`, withRechecks(patches),true,origin);
   if (keys.length === 1 && choice && prefs.auto && !desk) pending();
 }
 

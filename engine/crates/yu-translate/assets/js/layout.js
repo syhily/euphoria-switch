@@ -36,6 +36,7 @@ function bindLayout() {
         report.checked+=result.checked;report.issues.push(...result.issues);
       }
       report.complete=true;
+      if (!$('write-panel').hidden) preflight();
       status.textContent=`${settings.font} · ${report.checked} 种显示 · ${report.issues.length} 条提示 · 阻断 ${report.issues.filter(i=>i.hard).length}`;
       let offset=0;
       function more(){

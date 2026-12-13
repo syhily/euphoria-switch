@@ -93,7 +93,7 @@ function makeMemory(scene, entry) {
       if (match.origin==='审定译法') row.append(element('p','',state.approved[match.source].reason || ''));
       row.append(element("blockquote", "", match.cn), element('small','', match.context), contextFor(match.source));
       if (current !== match.cn) row.append(button("采用此译法", () => {
-        setChoices(scene, [key], { kind: "custom", base: "new", text: match.cn });
+        setChoices(scene, [key], { kind: "custom", base: "new", text: match.cn },'译例 · '+match.origin);
       }));
       content.append(row);
     }

@@ -154,7 +154,7 @@ function relatedGroup(list, current, group) {
         const choice=r.text===r.ref.entry.after && (!review.pr || r.ref.entry.proposal && !r.ref.entry.proposal.blocked)?'new':{kind:'custom',base:'new',text:r.text};
         return ['choices',r.key,choicesFor(scene)[r.key]||null,choice,scene];
       });
-      change(`关联译文 · ${group} · ${batch.length} 条`,withRechecks(patches));
+      change(`关联译文 · ${group} · ${batch.length} 条`,withRechecks(patches),true,'关联统一');
     } catch(e) {status.textContent=e.message;} finally {update();}
   }
   filter.onchange=render;

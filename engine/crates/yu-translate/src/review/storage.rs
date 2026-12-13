@@ -294,6 +294,7 @@ impl Store {
         for group in [
             "flags",
             "deferred",
+            "provenance",
             "checks",
             "locks",
             "riskChecks",

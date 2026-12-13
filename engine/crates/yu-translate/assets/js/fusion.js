@@ -20,13 +20,13 @@ function fusionEditor(body,entry,base,target) {
   }
   render();
   const prior=[];
-  const undo=button('撤销填入',()=>{target.value=prior.pop();undo.disabled=!prior.length;target.dispatchEvent(new Event('input'));});
+  const undo=button('撤销填入',()=>{delete target.dataset.fused;target.value=prior.pop();undo.disabled=!prior.length;target.dispatchEvent(new Event('input'));});
   undo.disabled=true;
   const fill=button('填入编辑框',()=>{
     const text=render();
     if (text===target.value) return;
     prior.push(target.value);undo.disabled=false;
-    target.value=text;target.dispatchEvent(new Event('input'));target.focus();
+    target.dataset.fused='true';target.value=text;target.dispatchEvent(new Event('input'));target.focus();
   });
   box.append(element('small','',`勾选取${baseLabel('new')}，取消取${baseLabel('old')}。∅ 表示空。`),preview,fill,undo);
   body.append(box);
