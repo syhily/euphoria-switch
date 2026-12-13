@@ -2,7 +2,10 @@ use super::*;
 use Level::*;
 fn range(s: &str) -> Result<(u32, u32)> {
     let (a, b) = s.split_once(['-', '–']).unwrap_or((s, s));
-    let (a, b) = (a.parse()?, b.trim_start_matches("pc").trim_start_matches('s').parse()?);
+    let (a, b) = (
+        a.parse()?,
+        b.trim_start_matches("pc").trim_start_matches('s').parse()?,
+    );
     ensure!(a <= b, "范围逆序 {s}");
     Ok((a, b))
 }
@@ -90,17 +93,34 @@ impl Catalog {
             if header.is_empty()
                 && matches!(
                     cells.first(),
-                    Some(&("日文" | "译文用词" | "范围" | "禁用词" | "词组" | "限定译名" | "原文" | "书面／学术词"))
+                    Some(
+                        &("日文"
+                            | "译文用词"
+                            | "范围"
+                            | "禁用词"
+                            | "词组"
+                            | "限定译名"
+                            | "原文"
+                            | "书面／学术词")
+                    )
                 )
             {
                 header = cells.join("|");
                 continue;
             }
-            self.row(file, section, &header, &cells, &doc).with_context(|| doc)?;
+            self.row(file, section, &header, &cells, &doc)
+                .with_context(|| doc)?;
         }
         Ok(())
     }
-    fn row(&mut self, file: &str, section: &str, header: &str, c: &[&str], doc: &str) -> Result<()> {
+    fn row(
+        &mut self,
+        file: &str,
+        section: &str,
+        header: &str,
+        c: &[&str],
+        doc: &str,
+    ) -> Result<()> {
         ensure!(
             c.iter().all(|v| !v.is_empty() && !v.contains('\u{200b}')),
             "空单元格或零宽字符"
@@ -111,8 +131,12 @@ impl Catalog {
                 ensure!(l != Hard, "禁词须放入译文用词表");
                 (*s, *t, l, Scope::All, *n)
             }
-            ("译文用词|译法|级别|说明", [s, t, "禁用", n]) => (*s, *t, Hard, Scope::All, *n),
-            ("范围|译文用词|译法|说明", [sc, s, t, n]) => (*s, *t, Hard, Scope::parse(sc)?, *n),
+            ("译文用词|译法|级别|说明", [s, t, "禁用", n]) => {
+                (*s, *t, Hard, Scope::All, *n)
+            }
+            ("范围|译文用词|译法|说明", [sc, s, t, n]) => {
+                (*s, *t, Hard, Scope::parse(sc)?, *n)
+            }
             ("范围|日文|译法|理由", [sc, s, t, n]) => {
                 ensure!(*sc != "全部" && *n != "—", "例外需有范围及理由");
                 (
@@ -128,7 +152,10 @@ impl Catalog {
                 )
             }
             ("限定译名|日文词形|允许范围|说明", [name, words, scopes, note]) => {
-                let scopes = scopes.split('、').map(Scope::parse).collect::<Result<Vec<_>>>()?;
+                let scopes = scopes
+                    .split('、')
+                    .map(Scope::parse)
+                    .collect::<Result<Vec<_>>>()?;
                 let words = words.split('、').map(str::to_owned).collect();
                 self.restricted.push((
                     Rule {
@@ -147,7 +174,10 @@ impl Catalog {
             ("禁用词|保留词", [s, allowed]) => {
                 for a in allowed.split('／') {
                     ensure!(a != *s && a.contains(s), "保留词未包含禁词 {s}");
-                    self.exceptions.entry(s.to_string()).or_default().push(a.into());
+                    self.exceptions
+                        .entry(s.to_string())
+                        .or_default()
+                        .push(a.into());
                 }
                 return Ok(());
             }
@@ -164,7 +194,11 @@ impl Catalog {
                 let sources: Vec<_> = s.split('／').collect();
                 let targets: Vec<_> = t.split('。').next().unwrap().split('／').collect();
                 for (i, source) in sources.iter().enumerate() {
-                    let target = if sources.len() == targets.len() { targets[i] } else { t };
+                    let target = if sources.len() == targets.len() {
+                        targets[i]
+                    } else {
+                        t
+                    };
                     let src = source.split('（').next().unwrap();
                     let mode = if section.starts_with("H ") && c.get(2) == Some(&"译文") {
                         "禁用"
@@ -225,28 +259,37 @@ impl Catalog {
                 let Scope::Pc(s, a, b) = r.scope else {
                     bail!("{} 跨条译出需指定一个 pc", r.doc)
                 };
-                let (to, target) = raw.split_once(':').context("跨条译法格式应为 →pc编号:译法")?;
+                let (to, target) = raw
+                    .split_once(':')
+                    .context("跨条译法格式应为 →pc编号:译法")?;
                 let pc = to.strip_prefix("pc").context("缺少 pc")?.parse::<u32>()?;
                 ensure!(
                     a == b && a != pc && !target.trim().is_empty() && target != "-",
                     "{} 无效跨条落点",
                     r.doc
                 );
-                self.landings.entry(format!("word:s{s}:pc{pc}")).or_default().push((
-                    format!("word:s{s}:pc{a}"),
-                    Rule {
-                        source: r.source.clone(),
-                        expected: target.into(),
-                        scope: Scope::Pc(s, pc, pc),
-                        level: Required,
-                        doc: r.doc.clone(),
-                        reason: r.reason.clone(),
-                    },
-                ));
+                self.landings
+                    .entry(format!("word:s{s}:pc{pc}"))
+                    .or_default()
+                    .push((
+                        format!("word:s{s}:pc{a}"),
+                        Rule {
+                            source: r.source.clone(),
+                            expected: target.into(),
+                            scope: Scope::Pc(s, pc, pc),
+                            level: Required,
+                            doc: r.doc.clone(),
+                            reason: r.reason.clone(),
+                        },
+                    ));
             }
         }
         for (k, rs) in &self.overrides {
-            ensure!(self.rules.contains_key(k), "{} 未定义日文词条 {k}", rs[0].doc);
+            ensure!(
+                self.rules.contains_key(k),
+                "{} 未定义日文词条 {k}",
+                rs[0].doc
+            );
         }
         for k in self.exceptions.keys() {
             ensure!(self.bans.contains_key(k), "豁免的禁用词未登记 {k}");
@@ -254,7 +297,9 @@ impl Catalog {
         for (r, words, scopes) in &self.restricted {
             ensure!(
                 words.iter().all(|w| self.rules.contains_key(w))
-                    && scopes.iter().all(|s| matches!(s, Scope::Pc(..) | Scope::Scene(..))),
+                    && scopes
+                        .iter()
+                        .all(|s| matches!(s, Scope::Pc(..) | Scope::Scene(..))),
                 "{} 无效限定译名范围或词形",
                 r.doc
             );

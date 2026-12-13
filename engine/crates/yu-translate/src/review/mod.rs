@@ -83,7 +83,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
         return Ok(());
     }
     let cwd = std::env::current_dir()?;
-    let project = PathBuf::from(git::text(&cwd, &["rev-parse", "--show-toplevel"]).context("请在项目仓库内运行")?);
+    let project = PathBuf::from(
+        git::text(&cwd, &["rev-parse", "--show-toplevel"]).context("请在项目仓库内运行")?,
+    );
     let mut opt = Options::new(project);
     let mut pr = None;
     let mut aux = false;
@@ -135,7 +137,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
     opt.target = target.unwrap_or(Target::Local);
     if let Some(number) = pr {
         ensure!(
-            opt.paths.iter().all(|p| p == SCENES || proposals::manuscript(p)),
+            opt.paths
+                .iter()
+                .all(|p| p == SCENES || proposals::manuscript(p)),
             "PR 仅支持正文、选项和匹配点"
         );
         ensure!(opt.base == "HEAD", "--pr 不能与 --base 同时使用");

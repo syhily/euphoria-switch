@@ -53,7 +53,11 @@ pub fn normalize_into(
     normalize_bytes_into(&bytes, trailing_slash, out)
 }
 
-pub fn normalize_bytes_into(bytes: &[u8], trailing_slash: bool, out: &mut smallvec::SmallVec<[u8; 64]>) -> bool {
+pub fn normalize_bytes_into(
+    bytes: &[u8],
+    trailing_slash: bool,
+    out: &mut smallvec::SmallVec<[u8; 64]>,
+) -> bool {
     out.clear();
     let mut is_dir = trailing_slash;
     let mut rest = bytes;
@@ -171,7 +175,10 @@ mod tests {
         assert_eq!(n("es.BT.NO", Some(-7)), ":/W0/es.BT.NO.-7");
         assert_eq!(n("es.BT.NO", Some(0)), ":/W0/es.BT.NO.0");
         assert_eq!(n("es.BT.NO", None), ":/W0/es.BT.NO");
-        assert_eq!(normalize(b":/a/../b//c/", None, false).path.display(), ":/b/c");
+        assert_eq!(
+            normalize(b":/a/../b//c/", None, false).path.display(),
+            ":/b/c"
+        );
         assert_eq!(normalize(b"layer", None, true).is_dir, true);
         assert_eq!(normalize(b"", None, false).path.display(), ":/W0");
     }

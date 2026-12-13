@@ -111,9 +111,11 @@ pub const MAX_MEM_SLOT_BYTES: u32 = 64 * 1024 * 1024;
 
 fn has_absolute_root(path: &Path) -> bool {
     path.is_absolute()
-        || ["save:/", "sdmc:/", "romfs:/"]
-            .iter()
-            .any(|prefix| path.as_os_str().as_encoded_bytes().starts_with(prefix.as_bytes()))
+        || ["save:/", "sdmc:/", "romfs:/"].iter().any(|prefix| {
+            path.as_os_str()
+                .as_encoded_bytes()
+                .starts_with(prefix.as_bytes())
+        })
 }
 
 fn script_visible_root(root: &Path) -> PathBuf {
@@ -251,7 +253,10 @@ impl SaveState {
                     }
 
                     if self.block_codec.is_none() {
-                        self.block_codec = save.entries.iter().find_map(yu_format::yssd::BlockCodec::detect);
+                        self.block_codec = save
+                            .entries
+                            .iter()
+                            .find_map(yu_format::yssd::BlockCodec::detect);
                     }
                     let mut dnos = BTreeMap::new();
                     let mut saw_btype0 = false;
@@ -314,7 +319,9 @@ impl SaveState {
     }
 
     fn refresh_flushed_slot(&mut self, path: &Path, bytes: &[u8]) {
-        if self.learned_version.is_none() || self.learned_layout.is_none() || path.parent() != Some(self.root.as_path())
+        if self.learned_version.is_none()
+            || self.learned_layout.is_none()
+            || path.parent() != Some(self.root.as_path())
         {
             self.refresh_slots();
             return;
@@ -333,7 +340,10 @@ impl SaveState {
         match yu_format::yssd::YssdSave::parse(bytes, name.as_bytes()) {
             Ok(save) => {
                 if self.block_codec.is_none() {
-                    self.block_codec = save.entries.iter().find_map(yu_format::yssd::BlockCodec::detect);
+                    self.block_codec = save
+                        .entries
+                        .iter()
+                        .find_map(yu_format::yssd::BlockCodec::detect);
                 }
                 let mut dnos = BTreeMap::new();
                 let mut saw_btype0 = false;
@@ -398,7 +408,11 @@ impl SaveState {
         };
         let args: Vec<(String, &Value)> = ev
             .domain_args(yscm)
-            .map(|list| list.into_iter().map(|a| (a.name.into_owned(), a.value)).collect())
+            .map(|list| {
+                list.into_iter()
+                    .map(|a| (a.name.into_owned(), a.value))
+                    .collect()
+            })
             .unwrap_or_default();
         let command = name.as_str();
         match command {
@@ -466,7 +480,11 @@ impl SaveState {
         Ok(())
     }
 
-    pub fn reserve_image(&mut self, dno: u32, image: &yu_rt::event::CapturedImage) -> Result<(), Diag> {
+    pub fn reserve_image(
+        &mut self,
+        dno: u32,
+        image: &yu_rt::event::CapturedImage,
+    ) -> Result<(), Diag> {
         self.save_calls += 1;
         self.check_reservable_dno(dno)?;
         let expected = image.len_bytes();
@@ -620,7 +638,10 @@ impl SaveState {
         self.fs.write(&path, &bytes).map_err(|e| {
             error::recoverable(
                 code::FILE_WRITE,
-                format!("SAVE[FILE={file}] write failed: {e} (target {})", path.display()),
+                format!(
+                    "SAVE[FILE={file}] write failed: {e} (target {})",
+                    path.display()
+                ),
             )
         })?;
         if had_pack {
@@ -680,7 +701,10 @@ impl SaveState {
             let raw_len = u32::try_from(raw.len()).map_err(|_| {
                 error::fatal(
                     code::INTERNAL,
-                    format!("SAVE[MEM=99999]: slot {slot} length {} exceeds u32", raw.len()),
+                    format!(
+                        "SAVE[MEM=99999]: slot {slot} length {} exceeds u32",
+                        raw.len()
+                    ),
                 )
             })?;
 
@@ -768,7 +792,9 @@ impl SaveState {
             let Some(head) = payload.get(off..off + 8) else {
                 return Err(error::recoverable(
                     code::CONTAINER,
-                    format!("LOAD[FILE={file} DNO=1024] slot {slot} header out of bounds (off={off})"),
+                    format!(
+                        "LOAD[FILE={file} DNO=1024] slot {slot} header out of bounds (off={off})"
+                    ),
                 ));
             };
             let raw_len = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
@@ -797,7 +823,9 @@ impl SaveState {
             let comp_len = usize::try_from(comp_len).map_err(|_| {
                 error::recoverable(
                     code::CONTAINER,
-                    format!("LOAD[FILE={file} DNO=1024] slot {slot} compressed length exceeds usize"),
+                    format!(
+                        "LOAD[FILE={file} DNO=1024] slot {slot} compressed length exceeds usize"
+                    ),
                 )
             })?;
             let Some(comp) = payload.get(off..off + comp_len) else {
@@ -809,9 +837,13 @@ impl SaveState {
                 ));
             };
             off += comp_len;
-            let raw = yu_format::yssd::zlib_decompress(comp, raw_len, file.as_bytes(), 1024).map_err(|d| {
-                error::recoverable(code::CONTAINER, format!("LOAD[FILE={file} DNO=1024] slot {slot}: {d}"))
-            })?;
+            let raw = yu_format::yssd::zlib_decompress(comp, raw_len, file.as_bytes(), 1024)
+                .map_err(|d| {
+                    error::recoverable(
+                        code::CONTAINER,
+                        format!("LOAD[FILE={file} DNO=1024] slot {slot}: {d}"),
+                    )
+                })?;
             slots.insert(slot, raw);
         }
         if off != payload.len() || packed_total != payload.len() as u64 {
@@ -841,10 +873,18 @@ impl SaveState {
     fn existing_blocks(
         &self,
         path: &Path,
-    ) -> Result<(Option<yu_format::yssd::YssdLayout>, BTreeMap<u32, PreservedBlock>), Diag> {
+    ) -> Result<
+        (
+            Option<yu_format::yssd::YssdLayout>,
+            BTreeMap<u32, PreservedBlock>,
+        ),
+        Diag,
+    > {
         let bytes = match self.fs.read(path) {
             Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((None, BTreeMap::new())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Ok((None, BTreeMap::new()))
+            }
             Err(e) => {
                 return Err(error::recoverable(
                     code::FILE_READ,
@@ -881,7 +921,9 @@ impl SaveState {
                         body.push(entry.strict);
                         body.extend_from_slice(&entry.var_id.to_le_bytes());
                         body.extend_from_slice(
-                            &u32::try_from(entry.compressed.len()).unwrap_or(u32::MAX).to_le_bytes(),
+                            &u32::try_from(entry.compressed.len())
+                                .unwrap_or(u32::MAX)
+                                .to_le_bytes(),
                         );
                         body.extend_from_slice(&entry.ulen.to_le_bytes());
                         body.extend_from_slice(&entry.compressed);
@@ -909,7 +951,11 @@ impl SaveState {
         mem_pack_block: Option<Vec<u8>>,
     ) -> Result<Vec<u8>, Diag> {
         let codec = self.block_codec.unwrap_or_default();
-        let version = match self.container_version.or(self.learned_version).or(target_version) {
+        let version = match self
+            .container_version
+            .or(self.learned_version)
+            .or(target_version)
+        {
             Some(version) => version,
             None => {
                 let version = codec.default_container_version();
@@ -964,7 +1010,13 @@ impl SaveState {
                     };
                     writer.set_block(
                         fact.dno,
-                        yu_format::yssd::encode_block_body_with(codec, 0, 1, var_id, &payload.to_bytes()),
+                        yu_format::yssd::encode_block_body_with(
+                            codec,
+                            0,
+                            1,
+                            var_id,
+                            &payload.to_bytes(),
+                        ),
                     );
                 }
                 2 => {
@@ -975,9 +1027,15 @@ impl SaveState {
                     }
                     let subs: Vec<yu_format::yssd::YssdSubBlockRaw<'_>> = raws
                         .iter()
-                        .map(|(var_id, raw)| yu_format::yssd::YssdSubBlockRaw { var_id: *var_id, raw })
+                        .map(|(var_id, raw)| yu_format::yssd::YssdSubBlockRaw {
+                            var_id: *var_id,
+                            raw,
+                        })
                         .collect();
-                    writer.set_block(fact.dno, yu_format::yssd::encode_multi_body_with(codec, &subs));
+                    writer.set_block(
+                        fact.dno,
+                        yu_format::yssd::encode_multi_body_with(codec, &subs),
+                    );
                 }
                 1 => {
                     let Some(image) = &fact.image else { continue };
@@ -1133,7 +1191,13 @@ impl SaveState {
         }
     }
 
-    fn decode_block(&self, bytes: &[u8], origin: &[u8], source: &str, dno: u32) -> Result<LoadedBlock, Diag> {
+    fn decode_block(
+        &self,
+        bytes: &[u8],
+        origin: &[u8],
+        source: &str,
+        dno: u32,
+    ) -> Result<LoadedBlock, Diag> {
         let save = yu_format::yssd::YssdSave::parse(bytes, origin)
             .map_err(|d| error::recoverable(code::CONTAINER, format!("{source}] {d}")))?;
         let Some(entry) = save.entry(dno) else {
@@ -1187,14 +1251,22 @@ impl SaveState {
         }
     }
 
-    pub fn load_image(&mut self, file: &str, dno: u32) -> Result<yu_rt::event::CapturedImage, Diag> {
+    pub fn load_image(
+        &mut self,
+        file: &str,
+        dno: u32,
+    ) -> Result<yu_rt::event::CapturedImage, Diag> {
         self.load_calls += 1;
         let path = self.confined_path(file)?;
         let bytes = self.read_save_file(file, &path)?;
         self.decode_image(&bytes, file.as_bytes(), &format!("LOAD[FILE={file}"), dno)
     }
 
-    pub fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<yu_rt::event::CapturedImage, Diag> {
+    pub fn load_image_mem(
+        &mut self,
+        slot: u32,
+        dno: u32,
+    ) -> Result<yu_rt::event::CapturedImage, Diag> {
         self.load_calls += 1;
         let bytes = self.mem_slots.get(&slot).ok_or_else(|| {
             error::recoverable(
@@ -1224,7 +1296,10 @@ impl SaveState {
         if entry.btype != 1 {
             return Err(error::recoverable(
                 code::CONTAINER,
-                format!("{source} DNO={dno}] is not an image block (btype={})", entry.btype),
+                format!(
+                    "{source} DNO={dno}] is not an image block (btype={})",
+                    entry.btype
+                ),
             ));
         }
         let raw = entry
@@ -1358,7 +1433,10 @@ impl SaveState {
             }
             Err(e) => {
                 self.push_diag(error::at_command(
-                    error::recoverable(code::FILE_WRITE, format!("FILEACT[COPY] failed: {from} -> {to}: {e}")),
+                    error::recoverable(
+                        code::FILE_WRITE,
+                        format!("FILEACT[COPY] failed: {from} -> {to}: {e}"),
+                    ),
                     frame,
                     "FILEACT",
                 ));
@@ -1397,7 +1475,10 @@ impl SaveState {
             Ok(()) => {
                 self.refresh_slots();
                 self.push_diag(error::at_command(
-                    error::info(code::FILE_DELETED, format!("FILEACT[DELETE] deleted {file}")),
+                    error::info(
+                        code::FILE_DELETED,
+                        format!("FILEACT[DELETE] deleted {file}"),
+                    ),
                     frame,
                     "FILEACT",
                 ));
@@ -1414,7 +1495,10 @@ impl SaveState {
             }
             Err(e) => {
                 self.push_diag(error::at_command(
-                    error::recoverable(code::FILE_WRITE, format!("FILEACT[DELETE] failed: {file}: {e}")),
+                    error::recoverable(
+                        code::FILE_WRITE,
+                        format!("FILEACT[DELETE] failed: {file}: {e}"),
+                    ),
                     frame,
                     "FILEACT",
                 ));
@@ -1467,7 +1551,9 @@ impl SaveState {
                 self.push_diag(error::at_command(
                     error::recoverable(
                         code::FILE_WRITE,
-                        format!("FILEACT[DELETE] folder failed (empty folders only): {folder}: {e}"),
+                        format!(
+                            "FILEACT[DELETE] folder failed (empty folders only): {folder}: {e}"
+                        ),
                     ),
                     frame,
                     "FILEACT",
@@ -1493,17 +1579,21 @@ impl SaveState {
             }
 
             let visible_root = script_visible_root(&self.root);
-            let (target, lexical_ok) = if raw == visible_root.as_path() || raw.starts_with(&visible_root) {
-                let rel = raw.strip_prefix(&visible_root).unwrap_or(Path::new(""));
-                let target = self.root.join(rel);
-                let ok = target == self.root || target.starts_with(&self.root);
-                (target, ok)
-            } else {
-                let ok = raw == self.root.as_path() || raw.starts_with(&self.root);
-                (raw.to_path_buf(), ok)
-            };
+            let (target, lexical_ok) =
+                if raw == visible_root.as_path() || raw.starts_with(&visible_root) {
+                    let rel = raw.strip_prefix(&visible_root).unwrap_or(Path::new(""));
+                    let target = self.root.join(rel);
+                    let ok = target == self.root || target.starts_with(&self.root);
+                    (target, ok)
+                } else {
+                    let ok = raw == self.root.as_path() || raw.starts_with(&self.root);
+                    (raw.to_path_buf(), ok)
+                };
 
-            let (Some(root), Some(resolved)) = (self.fs.canonicalize(&self.root), self.fs.canonicalize(&target)) else {
+            let (Some(root), Some(resolved)) = (
+                self.fs.canonicalize(&self.root),
+                self.fs.canonicalize(&target),
+            ) else {
                 return if lexical_ok {
                     Ok(target)
                 } else {
@@ -1642,7 +1732,11 @@ fn container_version_of(head: &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes([head[4], head[5], head[6], head[7]]))
 }
 
-fn payload_to_snapshot(value: &yu_format::yssd::YssdValue, origin: &[u8], dno: u32) -> Result<VarSnapshot, Diag> {
+fn payload_to_snapshot(
+    value: &yu_format::yssd::YssdValue,
+    origin: &[u8],
+    dno: u32,
+) -> Result<VarSnapshot, Diag> {
     let ty = match value.ty {
         yu_format::yssd::YssdValueType::Int => ElemType::Int,
         yu_format::yssd::YssdValueType::Flt => ElemType::Float,
@@ -1654,9 +1748,13 @@ fn payload_to_snapshot(value: &yu_format::yssd::YssdValue, origin: &[u8], dno: u
         ElemType::Int | ElemType::Float => {
             for chunk in value.data.chunks_exact(8) {
                 if ty == ElemType::Int {
-                    data.push(Value::Int(i64::from_le_bytes(chunk.try_into().expect("8B"))));
+                    data.push(Value::Int(i64::from_le_bytes(
+                        chunk.try_into().expect("8B"),
+                    )));
                 } else {
-                    data.push(Value::Float(f64::from_le_bytes(chunk.try_into().expect("8B"))));
+                    data.push(Value::Float(f64::from_le_bytes(
+                        chunk.try_into().expect("8B"),
+                    )));
                 }
             }
         }
@@ -1720,7 +1818,11 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].code.as_ref(), code::EXEC_REFUSED);
         assert_eq!(diags[0].severity.as_str(), "Info");
-        assert!(diags[0].detail.contains("host security policy"), "{}", diags[0].detail);
+        assert!(
+            diags[0].detail.contains("host security policy"),
+            "{}",
+            diags[0].detail
+        );
     }
 
     fn int_snapshot(vals: &[i64], dims: &[u32]) -> VarSnapshot {
@@ -1735,7 +1837,11 @@ mod tests {
     fn reserve_snapshots_value_and_saveend_clears() {
         let mut state = SaveState::new("target/tmp/sv-unit-1", false);
         state
-            .reserve(12, VarRef::new(VarSpace::At, 0x0a43), &int_snapshot(&[7, 9], &[2]))
+            .reserve(
+                12,
+                VarRef::new(VarSpace::At, 0x0a43),
+                &int_snapshot(&[7, 9], &[2]),
+            )
             .expect("reserve");
         assert_eq!(state.reservations_len(), 1);
         let snap = state.snapshot();
@@ -1779,10 +1885,14 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let mut state = SaveState::new(&root, true);
 
-        state.set_container_version(0x1E0);
+        state.set_container_version(0x1e0);
 
         state
-            .reserve(1, VarRef::new(VarSpace::At, 2264), &int_snapshot(&[0, 6, 0], &[3]))
+            .reserve(
+                1,
+                VarRef::new(VarSpace::At, 2264),
+                &int_snapshot(&[0, 6, 0], &[3]),
+            )
             .expect("reserve int");
         let str_snap = VarSnapshot {
             ty: ElemType::Str,
@@ -1833,7 +1943,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("root");
         let mut state = SaveState::new(&root, true);
-        state.set_container_version(0x1E0);
+        state.set_container_version(0x1e0);
         state
             .reserve(
                 5,
@@ -1849,13 +1959,21 @@ mod tests {
         );
 
         state
-            .reserve(1, VarRef::new(VarSpace::At, 6686), &int_snapshot(&[1, 1, 1, 1], &[4]))
+            .reserve(
+                1,
+                VarRef::new(VarSpace::At, 6686),
+                &int_snapshot(&[1, 1, 1, 1], &[4]),
+            )
             .expect("reserve kidoku block");
         state.flush("kidoku-test.sd").expect("flush kidoku");
 
         let bytes = std::fs::read(root.join("kidoku-test.sd")).expect("read kidoku");
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"kidoku-test.sd").expect("parse");
-        assert_eq!(save.entries.len(), 1, "kidoku must not take blocks from the main save");
+        assert_eq!(
+            save.entries.len(),
+            1,
+            "kidoku must not take blocks from the main save"
+        );
         assert_eq!(save.entry(1).expect("dno1").var_id, 6686);
 
         let bytes = std::fs::read(root.join("main-test.sd")).expect("read main");
@@ -1893,14 +2011,21 @@ mod tests {
 
         let mut state = SaveState::new(&root, true);
         state.refresh_slots();
-        assert_eq!(state.container_layout(), yu_format::yssd::YssdLayout::Legacy);
+        assert_eq!(
+            state.container_layout(),
+            yu_format::yssd::YssdLayout::Legacy
+        );
         assert_eq!(state.dno_limit(), u32::MAX);
 
         state.flush("gsd.sd").expect("rewrite gsd");
         assert_eq!(std::fs::read(root.join("gsd.sd")).unwrap(), initial);
 
         state
-            .reserve(2010, VarRef::new(VarSpace::Dollar, 1112), &int_snapshot(&[7, 8], &[2]))
+            .reserve(
+                2010,
+                VarRef::new(VarSpace::Dollar, 1112),
+                &int_snapshot(&[7, 8], &[2]),
+            )
             .expect("reserve dno 2010");
         let image = yu_rt::event::CapturedImage {
             width: 4,
@@ -1914,11 +2039,18 @@ mod tests {
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"save002.sd").unwrap();
         assert_eq!(save.layout, yu_format::yssd::YssdLayout::Legacy);
         assert!(save.entry(2010).is_some(), "high DNO not written");
-        assert_eq!(save.entry(2).expect("thumb").btype, 1, "thumbnail block type");
+        assert_eq!(
+            save.entry(2).expect("thumb").btype,
+            1,
+            "thumbnail block type"
+        );
         let block = state.load_block("save002.sd", 2010).expect("load 2010");
         assert_eq!(block.vars[0].snap.dims, vec![2]);
         assert_eq!(block.vars[0].snap.data, vec![Value::Int(7), Value::Int(8)]);
-        assert_eq!(state.load_image("save002.sd", 2).expect("load thumb"), image);
+        assert_eq!(
+            state.load_image("save002.sd", 2).expect("load thumb"),
+            image
+        );
     }
 
     #[test]
@@ -1936,8 +2068,11 @@ mod tests {
             dims: Vec::new(),
             data: 5i64.to_le_bytes().to_vec(),
         };
-        let mut writer = yu_format::yssd::YssdWriter::new(0x00C0);
-        writer.set_block(1, yu_format::yssd::encode_block_body(0, 1, 0, &value.to_bytes()));
+        let mut writer = yu_format::yssd::YssdWriter::new(0x00c0);
+        writer.set_block(
+            1,
+            yu_format::yssd::encode_block_body(0, 1, 0, &value.to_bytes()),
+        );
         writer.set_block(
             3,
             yu_format::yssd::encode_block_body(
@@ -1963,7 +2098,11 @@ mod tests {
         );
 
         state
-            .reserve(1, VarRef::new(VarSpace::Dollar, 1112), &int_snapshot(&[1], &[]))
+            .reserve(
+                1,
+                VarRef::new(VarSpace::Dollar, 1112),
+                &int_snapshot(&[1], &[]),
+            )
             .unwrap();
         state.reserve_image(3, &image).unwrap();
         state.flush("save00002.sd").unwrap();
@@ -1973,7 +2112,7 @@ mod tests {
         let raw = save.entry(3).expect("dno3").decompress(b"x").unwrap();
         assert_eq!(
             u32::from_le_bytes(raw[0..4].try_into().unwrap()),
-            0x2B0,
+            0x2b0,
             "the image A segment must match the official sample"
         );
     }
@@ -1985,8 +2124,11 @@ mod tests {
             dims: Vec::new(),
             data: 5i64.to_le_bytes().to_vec(),
         };
-        let mut writer = yu_format::yssd::YssdWriter::new(0x1E0);
-        writer.set_block(1, yu_format::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()));
+        let mut writer = yu_format::yssd::YssdWriter::new(0x1e0);
+        writer.set_block(
+            1,
+            yu_format::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()),
+        );
         let bytes = writer.build();
         let root = temp_root("sv-unit-4");
         std::fs::create_dir_all(&root).unwrap();
@@ -2008,13 +2150,18 @@ mod tests {
             data: 400i64.to_le_bytes().to_vec(),
         };
         let mut writer = yu_format::yssd::YssdWriter::new(version);
-        writer.set_block(1, yu_format::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()));
+        writer.set_block(
+            1,
+            yu_format::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()),
+        );
         std::fs::write(path, writer.build()).unwrap();
     }
 
     fn sd_version(path: &Path) -> u32 {
         let bytes = std::fs::read(path).unwrap();
-        yu_format::yssd::YssdSave::parse(&bytes, b"t.sd").unwrap().version
+        yu_format::yssd::YssdSave::parse(&bytes, b"t.sd")
+            .unwrap()
+            .version
     }
 
     #[test]
@@ -2040,7 +2187,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         write_minimal_sd(&root.join("gsd.sd"), 0x138);
-        write_minimal_sd(&root.join("save00002.sd"), 0x1DA);
+        write_minimal_sd(&root.join("save00002.sd"), 0x1da);
 
         let mut state = SaveState::new(&root, true);
         state.refresh_slots();
@@ -2055,8 +2202,12 @@ mod tests {
     #[test]
     fn empty_dir_falls_back_to_codec_default_version() {
         for (tag, codec, want) in [
-            ("sv-default-zlib", yu_format::yssd::BlockCodec::Zlib, 0x1E0),
-            ("sv-default-snappy", yu_format::yssd::BlockCodec::Snappy, 0x1E1),
+            ("sv-default-zlib", yu_format::yssd::BlockCodec::Zlib, 0x1e0),
+            (
+                "sv-default-snappy",
+                yu_format::yssd::BlockCodec::Snappy,
+                0x1e1,
+            ),
         ] {
             let root = temp_root(tag);
             let _ = std::fs::remove_dir_all(&root);
@@ -2069,7 +2220,10 @@ mod tests {
             state.flush("save00001.sd").expect("flush");
             assert_eq!(sd_version(&root.join("save00001.sd")), want);
             assert!(
-                state.take_diags().iter().any(|d| d.detail.contains("falls back")),
+                state
+                    .take_diags()
+                    .iter()
+                    .any(|d| d.detail.contains("falls back")),
                 "the fallback version must leave a diagnostic"
             );
         }
@@ -2080,7 +2234,7 @@ mod tests {
         let root = temp_root("sv-injected-version");
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        write_minimal_sd(&root.join("gsd.sd"), 0x1DA);
+        write_minimal_sd(&root.join("gsd.sd"), 0x1da);
 
         let mut state = SaveState::new(&root, true);
         state.set_container_version(0x138);
@@ -2109,7 +2263,10 @@ mod tests {
             code::PATH_ESCAPE
         );
         #[cfg(windows)]
-        assert_eq!(state.confined_path("C:\\abs.sd").unwrap_err().code, code::PATH_ESCAPE);
+        assert_eq!(
+            state.confined_path("C:\\abs.sd").unwrap_err().code,
+            code::PATH_ESCAPE
+        );
         assert_eq!(state.confined_path("").unwrap_err().code, code::ARG_MISSING);
     }
 
@@ -2118,7 +2275,10 @@ mod tests {
         let root = temp_root("sv-unit-rel");
         std::fs::create_dir_all(&root).unwrap();
         let state = SaveState::new(&root, false);
-        assert_eq!(state.confined_path("save/save001.sd").unwrap(), root.join("save001.sd"));
+        assert_eq!(
+            state.confined_path("save/save001.sd").unwrap(),
+            root.join("save001.sd")
+        );
         assert_eq!(
             state.confined_path("save\\save001.sd").unwrap(),
             root.join("save001.sd")
@@ -2131,7 +2291,10 @@ mod tests {
 
         assert_eq!(state.confined_path("gsd.sd").unwrap(), root.join("gsd.sd"));
 
-        assert_eq!(state.confined_path("save/../x.sd").unwrap_err().code, code::PATH_ESCAPE);
+        assert_eq!(
+            state.confined_path("save/../x.sd").unwrap_err().code,
+            code::PATH_ESCAPE
+        );
 
         #[cfg(windows)]
         assert_eq!(
@@ -2153,7 +2316,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut state = SaveState::new(&root, true);
-        state.set_container_version(0x1E0);
+        state.set_container_version(0x1e0);
         let image = yu_rt::event::CapturedImage {
             width: 4,
             height: 3,
@@ -2196,7 +2359,11 @@ mod tests {
         };
         state.reserve_image(3, &image).expect("reserve");
         state
-            .reserve(1, VarRef::new(VarSpace::At, 2264), &int_snapshot(&[7], &[1]))
+            .reserve(
+                1,
+                VarRef::new(VarSpace::At, 2264),
+                &int_snapshot(&[7], &[1]),
+            )
             .expect("reserve int");
         state.flush("thumb0479.sd").expect("flush");
         let bytes = std::fs::read(root.join("thumb0479.sd")).unwrap();
@@ -2233,18 +2400,28 @@ mod tests {
         };
         state.reserve_image(3, &image).expect("reserve");
         state
-            .reserve(1, VarRef::new(VarSpace::At, 2264), &int_snapshot(&[7], &[1]))
+            .reserve(
+                1,
+                VarRef::new(VarSpace::At, 2264),
+                &int_snapshot(&[7], &[1]),
+            )
             .expect("reserve int");
         state.flush("thumb-unknown.sd").expect("flush");
         let bytes = std::fs::read(root.join("thumb-unknown.sd")).unwrap();
         let save = yu_format::yssd::YssdSave::parse(&bytes, b"thumb-unknown.sd").unwrap();
-        assert!(save.entry(1).is_some(), "variable blocks must still be written");
+        assert!(
+            save.entry(1).is_some(),
+            "variable blocks must still be written"
+        );
         assert!(
             save.entry(3).is_none(),
             "image blocks with unknown layouts must be skipped"
         );
         assert!(
-            state.take_diags().iter().any(|d| d.code == code::IMAGE_LAYOUT),
+            state
+                .take_diags()
+                .iter()
+                .any(|d| d.code == code::IMAGE_LAYOUT),
             "skipping an image block must log sv.image.layout"
         );
         let _ = std::fs::remove_dir_all(&root);
@@ -2253,12 +2430,18 @@ mod tests {
     #[test]
     fn official_0479_thumbnail_honours_descriptor_wh_offset() {
         let Some(dir) = std::env::var_os("YURIS_SAMPLE_SAVE0479") else {
-            println!("SKIP[yssd] YURIS_SAMPLE_SAVE0479 not set (official 0.479 save sample directory)");
+            println!(
+                "SKIP[yssd] YURIS_SAMPLE_SAVE0479 not set (official 0.479 save sample directory)"
+            );
             return;
         };
         let path = PathBuf::from(dir).join("save00001.sd");
-        let bytes = std::fs::read(&path)
-            .unwrap_or_else(|e| panic!("official 0.479 save00001.sd unreadable ({e}): {}", path.display()));
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| {
+            panic!(
+                "official 0.479 save00001.sd unreadable ({e}): {}",
+                path.display()
+            )
+        });
         let root = temp_root("sv-official-thumb-0479");
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
@@ -2287,9 +2470,15 @@ fn confined_path_accepts_cp932_projected_root() {
     let got = state
         .confined_path(&child.to_string_lossy())
         .expect("script-visible projected prefixes must pass");
-    assert_eq!(got, abs.join("save30001.sd"), "must map back to the real root for I/O");
+    assert_eq!(
+        got,
+        abs.join("save30001.sd"),
+        "must map back to the real root for I/O"
+    );
 
-    let parent = visible.parent().expect("the projected root has a parent directory");
+    let parent = visible
+        .parent()
+        .expect("the projected root has a parent directory");
     assert!(
         state.confined_path(&parent.to_string_lossy()).is_err(),
         "the parent of the projected root must be rejected"
@@ -2303,7 +2492,10 @@ fn confined_path_rejects_save_root_ancestor() {
         .join("target/tmp/sv-confine-a/b/save");
     let state = SaveState::new(abs.clone(), false);
     let root = state.root.clone();
-    assert!(root.is_absolute(), "test precondition: the save root must be absolute");
+    assert!(
+        root.is_absolute(),
+        "test precondition: the save root must be absolute"
+    );
     let parent = root
         .parent()
         .expect("the save root has a parent directory")
@@ -2321,7 +2513,11 @@ fn confined_path_rejects_save_root_ancestor() {
     let err = state
         .confined_path(&parent.to_string_lossy())
         .expect_err("ancestors of the save root must be rejected");
-    assert_eq!(err.code, code::PATH_ESCAPE, "ancestors must report PATH_ESCAPE");
+    assert_eq!(
+        err.code,
+        code::PATH_ESCAPE,
+        "ancestors must report PATH_ESCAPE"
+    );
 }
 
 #[test]
@@ -2329,7 +2525,7 @@ fn mem_99999_pack_matches_official_layout() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-pack-unit");
     let _ = std::fs::remove_dir_all(&root);
     let mut state = SaveState::new(&root, false);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
     let snap = |vals: &[i64], dims: &[u32]| VarSnapshot {
         ty: ElemType::Int,
@@ -2368,19 +2564,27 @@ fn mem_99999_pack_matches_official_layout() {
         sum_unpacked += 8 + u64::from(raw_len);
         sum_packed += 8 + u64::from(comp_len);
         if raw_len == 0 {
-            assert_eq!(comp_len, 0, "empty slot {slot} must have compressed length 0");
+            assert_eq!(
+                comp_len, 0,
+                "empty slot {slot} must have compressed length 0"
+            );
             continue;
         }
         let comp = &packed[cursor..cursor + usize::try_from(comp_len).unwrap()];
         cursor += comp.len();
-        let raw = yu_format::yssd::zlib_decompress(comp, raw_len, b"mem-pack", slot).expect("zlib payload");
+        let raw = yu_format::yssd::zlib_decompress(comp, raw_len, b"mem-pack", slot)
+            .expect("zlib payload");
         assert_eq!(
             &raw,
             state.mem_slot(slot).expect("saved slot"),
             "slot {slot} must unpack to the SAVE[MEM] container"
         );
     }
-    assert_eq!(cursor, packed.len(), "the entry region must be exactly consumed");
+    assert_eq!(
+        cursor,
+        packed.len(),
+        "the entry region must be exactly consumed"
+    );
     assert_eq!(u64::from(packed_total), sum_packed);
     assert_eq!(u64::from(unpacked_total), sum_unpacked);
     assert!(
@@ -2436,7 +2640,7 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
     std::fs::create_dir_all(root.join("save")).expect("create save dir");
     let old_dno4 = yu_format::yssd::encode_block_body(0, 1, 0x0a44, b"old-line");
     let old_dno1001 = yu_format::yssd::encode_block_body(0, 1, 0x0a45, b"old-info");
-    let mut writer = yu_format::yssd::YssdWriter::new(0x1E0);
+    let mut writer = yu_format::yssd::YssdWriter::new(0x1e0);
     writer.set_block(4, old_dno4.clone());
     writer.set_block(1001, old_dno1001);
     std::fs::write(root.join("save/kidoku.sd"), writer.build()).expect("seed");
@@ -2447,9 +2651,11 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
         data: vec![Value::Int(7)],
     };
     let mut state = SaveState::new(root.join("save"), true);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
-    state.reserve(1001, VarRef::new(VarSpace::At, 0x0a45), &snap).unwrap();
+    state
+        .reserve(1001, VarRef::new(VarSpace::At, 0x0a45), &snap)
+        .unwrap();
     state.flush("kidoku.sd").expect("flush");
 
     let bytes = std::fs::read(root.join("save/kidoku.sd")).expect("read");
@@ -2478,9 +2684,11 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
         data: vec![Value::Int(7)],
     };
     let mut state = SaveState::new(&root, true);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
-    state.reserve(1, VarRef::new(VarSpace::At, 0x0a43), &snap).unwrap();
+    state
+        .reserve(1, VarRef::new(VarSpace::At, 0x0a43), &snap)
+        .unwrap();
     state.save_mem(0).expect("save mem");
     state.pack_mem().expect("pack");
     let packed = state.packed_mem().expect("packed").to_vec();
@@ -2509,7 +2717,10 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
     state.flush("config.sd").expect("system flush");
     let bytes = std::fs::read(root.join("config.sd")).expect("read");
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"config.sd").expect("parse");
-    assert!(save.entry(1024).is_none(), "system saves must not carry a memory pack");
+    assert!(
+        save.entry(1024).is_none(),
+        "system saves must not carry a memory pack"
+    );
 
     assert_eq!(
         save.entries.len(),
@@ -2546,7 +2757,7 @@ fn mem_pack_after_ordinary_1024_overwrites_pack_block() {
         data: vec![Value::Int(7)],
     };
     let mut state = SaveState::new(&root, true);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
     state.set_duplicate_dno_error(true);
     state
@@ -2579,10 +2790,12 @@ fn mem_save_consumes_staged_pack() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("create root");
     let mut state = SaveState::new(&root, true);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
     state.pack_mem().expect("pack");
-    state.save_mem(5).expect("SAVE[MEM=5] consumes the staged buffer");
+    state
+        .save_mem(5)
+        .expect("SAVE[MEM=5] consumes the staged buffer");
     let mem_bytes = state.mem_slot(5).expect("memory slot");
     let mem_save = yu_format::yssd::YssdSave::parse(mem_bytes, b"mem5").expect("parse mem slot");
     assert!(
@@ -2604,7 +2817,7 @@ fn save_end_discards_unflushed_pack() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("create root");
     let mut state = SaveState::new(&root, true);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
     state.pack_mem().expect("pack");
     state.save_end();
@@ -2623,11 +2836,13 @@ fn empty_mem_pack_is_4000_zero_bytes() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("create root");
     let mut state = SaveState::new(&root, true);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
     state.pack_mem().expect("pack");
     assert!(
-        state.packed_mem().expect("packed")[12..].iter().all(|&b| b == 0),
+        state.packed_mem().expect("packed")[12..]
+            .iter()
+            .all(|&b| b == 0),
         "the empty pack entry region must be 500*8 zero bytes"
     );
     state.flush("save50001.sd").expect("flush");
@@ -2674,7 +2889,7 @@ fn load_mem_pack_reads_official_500_slot_layout() {
     packed.extend_from_slice(&unpacked_total.to_le_bytes());
     packed.extend_from_slice(&body);
 
-    let mut writer = yu_format::yssd::YssdWriter::new(0x1E0);
+    let mut writer = yu_format::yssd::YssdWriter::new(0x1e0);
     writer.set_block(1024, packed);
     std::fs::write(root.join("save70000.sd"), writer.build()).expect("write pack");
 
@@ -2700,7 +2915,10 @@ fn official_player_save_pack_loads() {
         return;
     };
     let path = std::path::PathBuf::from(path);
-    let root = path.parent().expect("official save parent directory").to_path_buf();
+    let root = path
+        .parent()
+        .expect("official save parent directory")
+        .to_path_buf();
     let file = path
         .file_name()
         .expect("official save file name")
@@ -2711,14 +2929,23 @@ fn official_player_save_pack_loads() {
     let official = save.entry(1024).expect("DNO=1024").compressed.clone();
     let mut state = SaveState::new(root, false);
     state.load_mem_pack(&file).expect("official 500-slot pack");
-    let used: Vec<u32> = state.mem_slots.keys().copied().filter(|slot| *slot < 500).collect();
+    let used: Vec<u32> = state
+        .mem_slots
+        .keys()
+        .copied()
+        .filter(|slot| *slot < 500)
+        .collect();
     assert!(
         !used.is_empty(),
         "an official player save should have a non-empty memory slot"
     );
     for slot in used {
         let raw = state.mem_slot(slot).expect("slot");
-        assert_eq!(&raw[..4], b"YSSD", "slot {slot} should be a complete YSSD container");
+        assert_eq!(
+            &raw[..4],
+            b"YSSD",
+            "slot {slot} should be a complete YSSD container"
+        );
     }
 
     state.pack_mem().expect("repack");
@@ -2758,7 +2985,8 @@ fn official_save_flush_preserves_all_blocks() {
     let mut state = SaveState::new(&tmp, true);
     state.flush(&file).expect("flush");
     let rewritten = std::fs::read(tmp.join(&file)).expect("read rewritten");
-    let rewritten = yu_format::yssd::YssdSave::parse(&rewritten, b"rewritten").expect("parse rewritten");
+    let rewritten =
+        yu_format::yssd::YssdSave::parse(&rewritten, b"rewritten").expect("parse rewritten");
     assert_eq!(
         rewritten.entries.len(),
         save.entries.len(),
@@ -2774,7 +3002,11 @@ fn official_save_flush_preserves_all_blocks() {
             "the DNO={} block header must be preserved",
             entry.dno
         );
-        assert_eq!(got.compressed, entry.compressed, "DNO={} 载荷必须逐字节保留", entry.dno);
+        assert_eq!(
+            got.compressed, entry.compressed,
+            "DNO={} 载荷必须逐字节保留",
+            entry.dno
+        );
     }
     let _ = std::fs::remove_dir_all(&tmp);
 }
@@ -2798,7 +3030,8 @@ fn official_v555_thumbnail_recompresses_byte_exact() {
         eprintln!("skip: DNO=3 描述符 A={a_len},不是 v555 布局");
         return;
     }
-    let body = yu_format::yssd::encode_block_body_zlib9(entry.btype, entry.strict, entry.var_id, &raw);
+    let body =
+        yu_format::yssd::encode_block_body_zlib9(entry.btype, entry.strict, entry.var_id, &raw);
     assert_eq!(
         &body[12..],
         entry.compressed.as_slice(),
@@ -2811,7 +3044,7 @@ fn mem_save_roundtrips_container_without_disk() {
     let root = std::path::PathBuf::from("target/tmp/sv-mem-unit");
     let _ = std::fs::remove_dir_all(&root);
     let mut state = SaveState::new(&root, false);
-    state.set_container_version(0x1E0);
+    state.set_container_version(0x1e0);
     state
         .reserve(
             7,
@@ -2830,13 +3063,16 @@ fn mem_save_roundtrips_container_without_disk() {
 
     let bytes = state.mem_slot(90_001).expect("slot").to_vec();
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"mem[90001]").expect("parse");
-    assert_eq!(save.version, 0x1E0);
+    assert_eq!(save.version, 0x1e0);
     assert_eq!(save.entries.len(), 1);
     assert_eq!(save.entry(7).expect("dno7").var_id, 0x0a43);
 
     let block = state.load_block_mem(90_001, 7).expect("load mem");
     assert_eq!(block.vars.len(), 1);
-    assert_eq!(block.vars[0].snap.data, vec![Value::Int(11), Value::Int(22)]);
+    assert_eq!(
+        block.vars[0].snap.data,
+        vec![Value::Int(11), Value::Int(22)]
+    );
 
     let err = state.load_block_mem(90_002, 7).expect_err("missing");
     assert_eq!(err.code, code::MEM_MISSING);
@@ -2877,7 +3113,10 @@ fn refresh_flushed_slot_updates_incrementally_and_falls_back_on_uppercase() {
         }
 
         fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-            self.files.lock().unwrap().insert(Self::name(path), bytes.to_vec());
+            self.files
+                .lock()
+                .unwrap()
+                .insert(Self::name(path), bytes.to_vec());
             Ok(())
         }
 
@@ -2936,17 +3175,23 @@ fn refresh_flushed_slot_updates_incrementally_and_falls_back_on_uppercase() {
         list_calls: Arc::clone(&list_calls),
     };
     let mut state = SaveState::with_fs(Path::new("/save"), true, SaveFsHandle::new(fs));
-    state.set_container_version(0x1E0);
-    state.reserve(1, VarRef::new(VarSpace::At, 1), &snap(10)).unwrap();
+    state.set_container_version(0x1e0);
+    state
+        .reserve(1, VarRef::new(VarSpace::At, 1), &snap(10))
+        .unwrap();
     state.flush("gsd.sd").unwrap();
     let initial_lists = list_calls.load(Ordering::Relaxed);
 
-    state.reserve(2, VarRef::new(VarSpace::At, 2), &snap(20)).unwrap();
+    state
+        .reserve(2, VarRef::new(VarSpace::At, 2), &snap(20))
+        .unwrap();
     state.flush("save0001.sd").unwrap();
     assert_eq!(list_calls.load(Ordering::Relaxed), initial_lists);
     assert_eq!(state.slots().count(), 2);
 
-    state.reserve(2, VarRef::new(VarSpace::At, 2), &snap(99)).unwrap();
+    state
+        .reserve(2, VarRef::new(VarSpace::At, 2), &snap(99))
+        .unwrap();
     state.flush("SAVE0001.SD").unwrap();
     assert_eq!(list_calls.load(Ordering::Relaxed), initial_lists + 1);
     assert_eq!(state.slots().count(), 2);

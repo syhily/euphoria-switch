@@ -10,7 +10,12 @@ use crate::state::{GfxState, TextureSampler};
 pub trait LayerCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag>;
 
-    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag>;
+    fn restore(
+        &mut self,
+        state: &mut GfxState,
+        id: &[u8],
+        image: &CapturedImage,
+    ) -> Result<bool, Diag>;
 }
 
 pub struct GfxHost {
@@ -75,12 +80,16 @@ impl GraphicsHost for GfxHost {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        self.state.borrow_mut().on_domain(domain, name, args, frame, script, pc);
+        self.state
+            .borrow_mut()
+            .on_domain(domain, name, args, frame, script, pc);
     }
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
         let GfxHost { state, sampler, .. } = self;
-        let sampler = sampler.as_mut().map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
+        let sampler = sampler
+            .as_mut()
+            .map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
         state.borrow().query_info_with(command, args, sampler)
     }
 

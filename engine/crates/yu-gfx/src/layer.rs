@@ -577,7 +577,9 @@ impl BlendMode {
             Self::Normal => BlendConfidence::Likely,
             Self::Add | Self::Subtract => BlendConfidence::Confirmed,
 
-            Self::Multiply | Self::Screen | Self::Lighten | Self::Darken | Self::Exclusion => BlendConfidence::Likely,
+            Self::Multiply | Self::Screen | Self::Lighten | Self::Darken | Self::Exclusion => {
+                BlendConfidence::Likely
+            }
 
             Self::Divide
             | Self::Difference
@@ -956,7 +958,10 @@ impl Layer {
     }
 
     pub fn affine_scale(&self) -> (f64, f64) {
-        (self.transform.affine.bx / 10000.0, self.transform.affine.by / 10000.0)
+        (
+            self.transform.affine.bx / 10000.0,
+            self.transform.affine.by / 10000.0,
+        )
     }
 
     pub(crate) fn refresh_status(&mut self) {

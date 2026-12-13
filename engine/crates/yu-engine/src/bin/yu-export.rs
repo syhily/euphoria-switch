@@ -20,21 +20,27 @@ fn parse_script_key(value: &str) -> Result<Option<[u8; 4]>, String> {
         .or_else(|| trimmed.strip_prefix("0X"))
         .unwrap_or(trimmed);
     if hex.len() != 8 {
-        return Err(format!("--script-key requires 8 hex digits or `auto`, got `{value}`"));
+        return Err(format!(
+            "--script-key requires 8 hex digits or `auto`, got `{value}`"
+        ));
     }
     let mut key = [0u8; 4];
     for (slot, chunk) in key.iter_mut().zip(hex.as_bytes().chunks_exact(2)) {
-        let part = std::str::from_utf8(chunk).map_err(|_| format!("invalid hex in --script-key `{value}`"))?;
-        *slot = u8::from_str_radix(part, 16).map_err(|_| format!("invalid hex in --script-key `{value}`"))?;
+        let part = std::str::from_utf8(chunk)
+            .map_err(|_| format!("invalid hex in --script-key `{value}`"))?;
+        *slot = u8::from_str_radix(part, 16)
+            .map_err(|_| format!("invalid hex in --script-key `{value}`"))?;
     }
     Ok(Some(key))
 }
 
 fn load_profile(path: &str) -> Result<TextProfile, String> {
-    let bytes = std::fs::read(path).map_err(|error| format!("failed to read text profile {path}: {error}"))?;
-    let text = std::str::from_utf8(&bytes).map_err(|error| format!("text profile {path} is not UTF-8: {error}"))?;
-    let value =
-        yu_engine::json::parse(text).map_err(|error| format!("text profile {path} JSON parse failed: {error}"))?;
+    let bytes = std::fs::read(path)
+        .map_err(|error| format!("failed to read text profile {path}: {error}"))?;
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|error| format!("text profile {path} is not UTF-8: {error}"))?;
+    let value = yu_engine::json::parse(text)
+        .map_err(|error| format!("text profile {path} JSON parse failed: {error}"))?;
     TextProfile::from_json(&value).map_err(|error| error.message)
 }
 
@@ -93,7 +99,9 @@ fn run() -> Result<(), String> {
                 println!("{usage}");
                 return Ok(());
             }
-            other if other.starts_with('-') => return Err(format!("unknown argument `{other}`\n{usage}")),
+            other if other.starts_with('-') => {
+                return Err(format!("unknown argument `{other}`\n{usage}"))
+            }
             _ => positionals.push(PathBuf::from(arg)),
         }
     }

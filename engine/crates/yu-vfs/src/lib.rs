@@ -52,7 +52,9 @@ pub trait DataSource: Send + Sync {
 
     fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
         let bytes = self.open(path)?;
-        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+        let start = usize::try_from(offset)
+            .unwrap_or(bytes.len())
+            .min(bytes.len());
         let end = start.saturating_add(len).min(bytes.len());
         Ok(bytes[start..end].to_vec())
     }
@@ -160,7 +162,11 @@ impl DirTree {
         Ok(())
     }
 
-    fn note_child_order(order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>, parent: LookupKey, name: Vec<u8>) {
+    fn note_child_order(
+        order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>,
+        parent: LookupKey,
+        name: Vec<u8>,
+    ) {
         let names = order.entry(parent).or_default();
         if !names.contains(&name) {
             names.push(name);
@@ -180,7 +186,10 @@ impl DirTree {
         let Some(order) = self.child_order.get(path) else {
             return Ok(children.values().cloned().collect());
         };
-        Ok(order.iter().filter_map(|name| children.get(name).cloned()).collect())
+        Ok(order
+            .iter()
+            .filter_map(|name| children.get(name).cloned())
+            .collect())
     }
 }
 
@@ -220,7 +229,10 @@ mod tests {
         tree.insert_file(&a, 1).unwrap();
         assert_eq!(tree.list(&a, "test").unwrap_err().code, code::vfs::NOT_DIR);
         let missing_key = LookupKey::new(b"nope", Codec::Cp932).unwrap();
-        assert_eq!(tree.list(&missing_key, "test").unwrap_err().code, code::vfs::MISSING);
+        assert_eq!(
+            tree.list(&missing_key, "test").unwrap_err().code,
+            code::vfs::MISSING
+        );
     }
 
     #[test]
@@ -229,6 +241,9 @@ mod tests {
         let a = LookupKey::new(b"a", Codec::Cp932).unwrap();
         let ab = LookupKey::new(b"a/b", Codec::Cp932).unwrap();
         tree.insert_file(&a, 1).unwrap();
-        assert_eq!(tree.insert_file(&ab, 2).unwrap_err().code, code::vfs::PATH_COLLISION);
+        assert_eq!(
+            tree.insert_file(&ab, 2).unwrap_err().code,
+            code::vfs::PATH_COLLISION
+        );
     }
 }

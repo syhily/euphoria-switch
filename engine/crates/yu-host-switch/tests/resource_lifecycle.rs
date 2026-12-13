@@ -108,7 +108,10 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
             assert_eq!(report.graphics_host.is_some(), enabled);
             assert_eq!(report.pump_profile.is_some(), enabled);
             if let Some(pump) = &report.pump_profile {
-                assert_eq!(pump.scheduler.wait_checks, pump.tasks_stepped + pump.scheduler.blocked);
+                assert_eq!(
+                    pump.scheduler.wait_checks,
+                    pump.tasks_stepped + pump.scheduler.blocked
+                );
                 assert_eq!(u64::from(pump.logical_frames), report.frame - prior_frame);
                 assert!(pump.scheduler.bursts >= pump.tasks_stepped);
                 assert!(
@@ -129,7 +132,12 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
                     }
                 }
                 assert!(
-                    profile.values().map(|v| v.elapsed.as_secs_f64()).sum::<f64>() * 1000.0 <= report.pump_ms + 1e-6
+                    profile
+                        .values()
+                        .map(|v| v.elapsed.as_secs_f64())
+                        .sum::<f64>()
+                        * 1000.0
+                        <= report.pump_ms + 1e-6
                 );
             }
             let sample = engine.take_native_profile();
@@ -142,7 +150,11 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
                 assert_eq!(profile.exits.values().sum::<u64>(), chains);
                 assert_eq!(profile.lengths.values().sum::<u64>(), chains);
                 assert_eq!(
-                    profile.lengths.iter().map(|(n, hits)| *n as u64 * hits).sum::<u64>(),
+                    profile
+                        .lengths
+                        .iter()
+                        .map(|(n, hits)| *n as u64 * hits)
+                        .sum::<u64>(),
                     blocks
                 );
                 if cap.is_some() && engine.last_report().commands > 0 {
@@ -165,7 +177,10 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
         let reference = trace("native-off", false, cap);
         let actual = trace("native-on", true, cap);
         for (i, (a, b)) in actual.iter().zip(reference).enumerate() {
-            assert!(a == &b, "native profile changed execution at frame {i}, cap={cap:?}");
+            assert!(
+                a == &b,
+                "native profile changed execution at frame {i}, cap={cap:?}"
+            );
         }
     }
 }
@@ -249,13 +264,20 @@ fn sample(e: &Engine, cycle: usize, opened: bool) -> Sample {
 
 fn resources(e: &Engine, cycle: usize, phase: &str) -> Sample {
     let r = e.wgpu_renderer().unwrap();
-    r.context().device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    r.context()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     let out = std::process::Command::new("ps")
         .args(["-o", "rss=", "-p", &std::process::id().to_string()])
         .output()
         .unwrap();
     assert!(out.status.success());
-    let rss_kib = std::str::from_utf8(&out.stdout).unwrap().trim().parse().unwrap();
+    let rss_kib = std::str::from_utf8(&out.stdout)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
     let gfx = e.gfx_state().unwrap();
     let s = r.surface_stats();
     let t = r.texture_inventory();
@@ -299,7 +321,10 @@ fn check_window(exits: &[Sample]) {
         };
         let early = median(&exits[5..10]);
         let late = median(&exits[exits.len() - 5..]);
-        eprintln!("median {name} {early} -> {late} (through cycle {})", exits.len());
+        eprintln!(
+            "median {name} {early} -> {late} (through cycle {})",
+            exits.len()
+        );
         if late * 100 > early * percent {
             growth.push(name);
         }
@@ -327,11 +352,19 @@ fn memory_summary(cycle: usize) {
         .expect("YU_PROFILE_RSS requires macOS vmmap");
     assert!(output.status.success(), "vmmap failed: {}", output.status);
     let summary = std::str::from_utf8(&output.stdout).unwrap();
-    assert!(summary.contains("MALLOC ZONE"), "missing allocator statistics");
+    assert!(
+        summary.contains("MALLOC ZONE"),
+        "missing allocator statistics"
+    );
     for line in summary.lines().filter(|line| {
-        ["Physical footprint:", "IOAccelerator", "MALLOC ZONE", "TOTAL "]
-            .iter()
-            .any(|key| line.starts_with(key))
+        [
+            "Physical footprint:",
+            "IOAccelerator",
+            "MALLOC ZONE",
+            "TOTAL ",
+        ]
+        .iter()
+        .any(|key| line.starts_with(key))
     }) {
         eprintln!("cycle={cycle} {line}");
     }
@@ -369,10 +402,14 @@ fn settings_cycles() {
     let mut exits = Vec::with_capacity(cycles);
     for cycle in 1..=cycles {
         let mut peak = Peak::default();
-        assert!(e.call_task_at_label("es.IDBtnTask", b"ES.MENU.BTN.CONFIG.ON").unwrap());
+        assert!(e
+            .call_task_at_label("es.IDBtnTask", b"ES.MENU.BTN.CONFIG.ON")
+            .unwrap());
         peak.tick(&mut e, 120);
         sample(&e, cycle, true);
-        assert!(e.call_task_at_label("es.IDBtnTask", b"ES.CONFIG.BTN.BACK.ON").unwrap());
+        assert!(e
+            .call_task_at_label("es.IDBtnTask", b"ES.CONFIG.BTN.BACK.ON")
+            .unwrap());
         peak.tick(&mut e, 90);
         exits.push(sample(&e, cycle, false));
         if profile && matches!(cycle, 6 | 20 | 40 | 60) {
@@ -417,7 +454,9 @@ fn scenario(e: &Engine) -> (u32, u32) {
 }
 
 fn expect_page(e: &Engine, expected: &str) {
-    let pages = ["GAMEMAIN", "MENU", "SAVE", "SAVECONF", "LOAD", "LOADCONF", "CGMODE"];
+    let pages = [
+        "GAMEMAIN", "MENU", "SAVE", "SAVECONF", "LOAD", "LOADCONF", "CGMODE",
+    ];
     let active: Vec<_> = pages
         .into_iter()
         .filter(|key| visible(e, &format!("ES.{key}.")) > 0)

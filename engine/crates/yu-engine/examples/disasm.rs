@@ -11,7 +11,9 @@ fn cp932(bytes: &[u8]) -> String {
 
 fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
     let key = LookupKey::new(path.as_bytes(), Codec::Cp932).expect("key");
-    source.open(&key).unwrap_or_else(|e| panic!("open {path}: {e:?}"))
+    source
+        .open(&key)
+        .unwrap_or_else(|e| panic!("open {path}: {e:?}"))
 }
 
 fn tokens(payload: &[u8]) -> String {
@@ -96,7 +98,9 @@ fn hex(payload: &[u8]) -> String {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root = args.next().expect("usage: disasm <game-root> <script-id> [from] [to]");
+    let root = args
+        .next()
+        .expect("usage: disasm <game-root> <script-id> [from] [to]");
     let script_id: u32 = args.next().expect("script id").parse().expect("id");
     let from_pc: Option<u32> = args.next().map(|s| s.parse().expect("from"));
     let to_pc: Option<u32> = args.next().map(|s| s.parse().expect("to"));
@@ -106,18 +110,24 @@ fn main() {
     let key = project.resolve_script_key(None).expect("key");
     eprintln!("key={}", key.hex());
 
-    let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
+    let ysc =
+        yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
     let ysl = yslb::YslLabels::parse(&read(source.as_ref(), "ysbin/ysl.ybn"), b"ysl").expect("ysl");
 
     let path = format!("ysbin/yst{script_id:05}.ybn");
     let bytes = read(source.as_ref(), &path);
-    let segs = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes()).expect("decrypt");
-    let script = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()).expect("decode");
+    let segs = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes())
+        .expect("decrypt");
+    let script =
+        ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()).expect("decode");
 
     let mut labels: BTreeMap<u32, Vec<String>> = BTreeMap::new();
     for entry in &ysl.entries {
         if u32::from(entry.script_no) == script_id {
-            labels.entry(entry.field_b).or_default().push(cp932(&entry.name));
+            labels
+                .entry(entry.field_b)
+                .or_default()
+                .push(cp932(&entry.name));
         }
     }
 
@@ -138,7 +148,8 @@ fn main() {
             let len = u32::from_le_bytes([rec[4], rec[5], rec[6], rec[7]]) as usize;
             let off = u32::from_le_bytes([rec[8], rec[9], rec[10], rec[11]]) as usize;
             let payload = segs.args_data.get(off..off + len).unwrap_or(&[]);
-            let text = expr_text(payload).unwrap_or_else(|| format!("[{}] {}", hex(payload), tokens(payload)));
+            let text = expr_text(payload)
+                .unwrap_or_else(|| format!("[{}] {}", hex(payload), tokens(payload)));
             parts.push(format!("#{id}/t{ty} {text}"));
         }
         println!("{pc:5} {:<16} {}", group.command, parts.join(" | "));

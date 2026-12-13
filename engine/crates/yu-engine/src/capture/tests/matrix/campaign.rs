@@ -36,8 +36,10 @@ fn reserve(root: &Path, count: u64) -> std::io::Result<Range<u64>> {
 
 #[test]
 fn campaigns_never_reassign_reserved_seeds() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../../../target/matrix-reserve-test-{}", std::process::id()));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "../../../target/matrix-reserve-test-{}",
+        std::process::id()
+    ));
     fs::create_dir(&root).unwrap();
     let first = reserve(&root, 50_000).unwrap();
     let mut ranges = std::thread::scope(|scope| {
@@ -64,7 +66,13 @@ fn campaigns_never_reassign_reserved_seeds() {
 #[test]
 fn records_ordered_operations_and_frame_boundaries() {
     let mut stats = Stats::default();
-    stats.record(&[Create(0), Copy(0, 1, true, None), Modify(1, H), Render, End(0)]);
+    stats.record(&[
+        Create(0),
+        Copy(0, 1, true, None),
+        Modify(1, H),
+        Render,
+        End(0),
+    ]);
     stats.record(&[Canvas(0, (3, 3)), Render]);
     assert_eq!((stats.sequences, stats.commands, stats.frames), (2, 5, 2));
     assert_eq!(stats.pairs.len(), 5);
@@ -394,7 +402,9 @@ impl Stats {
                     screen_picture = None;
                     sources[1] = None;
                 }
-                ScreenCopy(_) if sources[1] == Some("CROP") => sources[3] = Some("CROP_FILL_SCREEN"),
+                ScreenCopy(_) if sources[1] == Some("CROP") => {
+                    sources[3] = Some("CROP_FILL_SCREEN")
+                }
                 ScreenCopy(_) => sources[3] = Some(screen_picture.unwrap_or("SCREEN")),
                 GroupCopy(i, ..) => sources[i] = Some(group_picture.unwrap_or("GROUP")),
                 Text(i, ..) => sources[i] = Some("TEXT"),
@@ -403,10 +413,15 @@ impl Stats {
                 BitmapEnd => bitmap = None,
                 BitmapDraw(i, ..) => sources[i] = bitmap,
                 ColdCellCopy(i, ..) => sources[i] = Some("COLD_CELL"),
-                CellTint(i, _) if sources[i] == Some("COLD_CELL") => sources[i] = Some("COLD_TINTED_CELL"),
-                Scale(i, ..) if sources[i] == Some("COLD_TINTED_CELL") => sources[i] = Some("COLD_SCALED_CELL"),
+                CellTint(i, _) if sources[i] == Some("COLD_CELL") => {
+                    sources[i] = Some("COLD_TINTED_CELL")
+                }
+                Scale(i, ..) if sources[i] == Some("COLD_TINTED_CELL") => {
+                    sources[i] = Some("COLD_SCALED_CELL")
+                }
                 CellDraw(_, i, ..)
-                    if sources[i] == Some("TEXT") && matches!(op, "ALPHA_CELL_MERGE" | "ALPHA_CELL_MERGE2") =>
+                    if sources[i] == Some("TEXT")
+                        && matches!(op, "ALPHA_CELL_MERGE" | "ALPHA_CELL_MERGE2") =>
                 {
                     sources[i] = Some("ALPHA_CELL_TEXT")
                 }
@@ -438,7 +453,10 @@ impl Stats {
                 layers |= u8::from(live[i]) << i;
                 shown |= u8::from(live[i] && visible[i]) << i;
             }
-            *self.states.entry((op, layers, shown, rendered)).or_default() += 1;
+            *self
+                .states
+                .entry((op, layers, shown, rendered))
+                .or_default() += 1;
             if let Some(a) = prev {
                 *self.pairs.entry([a, op]).or_default() += 1;
                 if let Some(b) = prev2 {
@@ -467,7 +485,9 @@ pub(super) fn run(tier: &str) {
     use std::io::Write;
     let root = std::env::var_os("YU_MATRIX_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/render-campaigns"));
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/render-campaigns")
+        });
     fs::create_dir_all(&root).unwrap();
     let seeds = match tier {
         "quick" => 0..1_000,
@@ -491,7 +511,14 @@ pub(super) fn run(tier: &str) {
         .chain_update(include_bytes!("campaign.rs"))
         .finalize();
     let commit = git(&["rev-parse", "HEAD"]);
-    let modified = !git(&["status", "--porcelain", "--", "src/capture.rs", "src/capture/tests"]).is_empty();
+    let modified = !git(&[
+        "status",
+        "--porcelain",
+        "--",
+        "src/capture.rs",
+        "src/capture/tests",
+    ])
+    .is_empty();
     writeln!(
         log,
         "generator_sha256\t{version:x}\ncommit\t{commit}\nmodified\t{modified}"
@@ -509,7 +536,12 @@ pub(super) fn run(tier: &str) {
             break;
         }
         if stats.sequences % 10_000 == 0 {
-            writeln!(log, "checkpoint\t{seed}\t{}\t{}", stats.sequences, stats.commands).unwrap();
+            writeln!(
+                log,
+                "checkpoint\t{seed}\t{}\t{}",
+                stats.sequences, stats.commands
+            )
+            .unwrap();
         }
     }
     let summary = format!(
@@ -528,7 +560,11 @@ pub(super) fn run(tier: &str) {
         writeln!(log, "consumer\t{source}\t{op}\t{n}").unwrap();
     }
     for ((op, live, visible, rendered), n) in stats.states {
-        writeln!(log, "state\t{op}\t{live:04b}\t{visible:04b}\t{rendered}\t{n}").unwrap();
+        writeln!(
+            log,
+            "state\t{op}\t{live:04b}\t{visible:04b}\t{rendered}\t{n}"
+        )
+        .unwrap();
     }
     for ([a, b], n) in stats.pairs {
         writeln!(log, "pair\t{a}\t{b}\t{n}").unwrap();

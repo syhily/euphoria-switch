@@ -16,7 +16,10 @@ mod horizon {
     getrandom::register_custom_getrandom!(random_fill);
 
     #[no_mangle]
-    unsafe extern "Rust" fn __getrandom_v03_custom(dest: *mut u8, len: usize) -> Result<(), getrandom03::Error> {
+    unsafe extern "Rust" fn __getrandom_v03_custom(
+        dest: *mut u8,
+        len: usize,
+    ) -> Result<(), getrandom03::Error> {
         unsafe { randomGet(dest.cast(), len) };
         Ok(())
     }

@@ -25,15 +25,16 @@ fn dims(bytes: &[u8]) -> Option<(u32, u32)> {
         let h = u16::from_le_bytes(bytes[8..10].try_into().ok()?) as u32;
         return Some((w, h));
     }
-    if bytes.starts_with(&[0xFF, 0xD8]) {
+    if bytes.starts_with(&[0xff, 0xd8]) {
         let mut i = 2;
         while i + 9 < bytes.len() {
-            if bytes[i] != 0xFF {
+            if bytes[i] != 0xff {
                 i += 1;
                 continue;
             }
             let marker = bytes[i + 1];
-            if (0xC0..=0xCF).contains(&marker) && marker != 0xC4 && marker != 0xC8 && marker != 0xCC {
+            if (0xc0..=0xcf).contains(&marker) && marker != 0xc4 && marker != 0xc8 && marker != 0xcc
+            {
                 let h = u16::from_be_bytes(bytes[i + 5..i + 7].try_into().ok()?) as u32;
                 let w = u16::from_be_bytes(bytes[i + 7..i + 9].try_into().ok()?) as u32;
                 return Some((w, h));
@@ -86,7 +87,11 @@ fn walk(
                         println!("1280x768: {path}");
                     }
                     let root = dir.split('/').next().unwrap_or(dir).to_string();
-                    *stats.entry(root.clone()).or_default().entry((w, h)).or_default() += 1;
+                    *stats
+                        .entry(root.clone())
+                        .or_default()
+                        .entry((w, h))
+                        .or_default() += 1;
                     let list = samples.entry(root).or_default();
                     if list.len() < 8 {
                         list.push(format!("{path} ({w}x{h})"));

@@ -26,7 +26,8 @@ impl Index {
             );
         }
         ensure!(
-            self.contract.bindings == crate::bindings::Bindings::load(&root.join("switch/assets/translate"))?,
+            self.contract.bindings
+                == crate::bindings::Bindings::load(&root.join("switch/assets/translate"))?,
             "名签或选项绑定已更新，请重新生成审校页"
         );
         Ok(())
@@ -80,7 +81,12 @@ impl Index {
             rules.insert(format!("名签：{prefix}"));
         }
         for f in self.catalog.evaluate(k, jp, text) {
-            rules.insert(format!("{} · {} · {}", f.message(), f.reason, self.citation(f.doc)));
+            rules.insert(format!(
+                "{} · {} · {}",
+                f.message(),
+                f.reason,
+                self.citation(f.doc)
+            ));
             if f.violation {
                 rank = rank.max(if f.level.blocking() { 2 } else { 1 });
             }
@@ -93,7 +99,11 @@ impl Index {
                 }
             }
         }
-        for doc in address.into_iter().flatten().filter_map(|a| a["doc"].as_str()) {
+        for doc in address
+            .into_iter()
+            .flatten()
+            .filter_map(|a| a["doc"].as_str())
+        {
             rules.insert(self.citation(doc));
         }
         for name in speakers {
@@ -103,7 +113,12 @@ impl Index {
         }
         (rules, rank)
     }
-    pub(in crate::review) fn changes(&self, old: &Index, scene: &Scene, state: &Value) -> BTreeMap<String, Value> {
+    pub(in crate::review) fn changes(
+        &self,
+        old: &Index,
+        scene: &Scene,
+        state: &Value,
+    ) -> BTreeMap<String, Value> {
         let mut result = BTreeMap::new();
         let prior = old.context(scene);
         let current = self.context(scene);
@@ -123,7 +138,12 @@ impl Index {
             let choice = &state["choices"][&scene.id][k];
             let work = translation(r).unwrap_or("");
             let text = if choice == "old" {
-                scene.pair(k).ok().and_then(|p| p.0).and_then(translation).unwrap_or("")
+                scene
+                    .pair(k)
+                    .ok()
+                    .and_then(|p| p.0)
+                    .and_then(translation)
+                    .unwrap_or("")
             } else {
                 choice["text"].as_str().unwrap_or(work)
             };
@@ -132,7 +152,12 @@ impl Index {
             for base in ["old", "new"] {
                 if let Some(draft) = state["drafts"][format!("{k}:{base}")].as_str() {
                     for (index, set) in [(old, &mut before), (self, &mut after)] {
-                        for f in index.catalog.evaluate(k, jp, draft).into_iter().filter(|f| f.violation) {
+                        for f in index
+                            .catalog
+                            .evaluate(k, jp, draft)
+                            .into_iter()
+                            .filter(|f| f.violation)
+                        {
                             set.insert(format!("草稿：{} · {}", f.message(), f.reason));
                         }
                         for (id, spec) in index.contract.check(k, draft, jp) {
@@ -152,7 +177,10 @@ impl Index {
             let added = after.difference(&before).collect::<Vec<_>>();
             let status = if rank == 2 {
                 "明确违反"
-            } else if rank == 1 || added.is_empty() || added.iter().any(|s| !s.starts_with("固定：")) {
+            } else if rank == 1
+                || added.is_empty()
+                || added.iter().any(|s| !s.starts_with("固定："))
+            {
                 "需重审"
             } else {
                 "现稿符合"

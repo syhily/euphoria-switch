@@ -14,17 +14,21 @@ pub mod texture {
 }
 
 pub use crate::core::{
-    blit, scale_region, ImageCacheKey, ImageOpSig, ImageSource, RenderReport, SizeKey, SizeSource, SkippedOp, Surface,
+    blit, scale_region, ImageCacheKey, ImageOpSig, ImageSource, RenderReport, SizeKey, SizeSource,
+    SkippedOp, Surface,
 };
 #[allow(unused_imports)]
 pub use imagefilters::{
-    apply_akarusa, apply_bitwise, apply_blur, apply_diffusion, apply_merge, apply_mono, apply_mosaic, apply_raster,
-    apply_rotation, apply_saido, apply_sepia, apply_whirlpool,
+    apply_akarusa, apply_bitwise, apply_blur, apply_diffusion, apply_merge, apply_mono,
+    apply_mosaic, apply_raster, apply_rotation, apply_saido, apply_sepia, apply_whirlpool,
 };
 pub use imageop::{
-    apply_horizontal, apply_meido, apply_rect_paint, apply_resize, apply_reverse, apply_trim, apply_vertical,
-    blend_transition,
+    apply_horizontal, apply_meido, apply_rect_paint, apply_resize, apply_reverse, apply_trim,
+    apply_vertical, blend_transition,
 };
 pub use render::{frame_has_drawable_output, RenderOutput, SoftRenderer};
-pub use text::{content_hash_rgba, text_base_key, texture_content_hash, ComposedLayer, TextComposer, TextPaintStats};
+pub use text::{
+    content_hash_rgba, text_base_key, texture_content_hash, ComposedLayer, TextComposer,
+    TextPaintStats,
+};
 pub use texture::{AssetIssue, Texture, TextureStore};

@@ -31,8 +31,8 @@ impl Buffer {
         let size = desc.size.max(1);
         let (memory, gpu, cpu) = match Pool::class(size) {
             Some(class) => {
-                let chunk =
-                    unsafe { shared.buffers.lock().take(shared.device, class) }.ok_or(hal::DeviceError::OutOfMemory)?;
+                let chunk = unsafe { shared.buffers.lock().take(shared.device, class) }
+                    .ok_or(hal::DeviceError::OutOfMemory)?;
                 (Memory::Pooled { class, chunk }, chunk.gpu, chunk.cpu)
             }
             None => {
@@ -40,7 +40,12 @@ impl Buffer {
                 let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
                 let block = unsafe { super::mem_block(shared.device, size, BUFFER_MEMORY) }
                     .ok_or(hal::DeviceError::OutOfMemory)?;
-                let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast()) };
+                let (gpu, cpu) = unsafe {
+                    (
+                        dkMemBlockGetGpuAddr(block),
+                        dkMemBlockGetCpuAddr(block).cast(),
+                    )
+                };
                 (Memory::Own(block), gpu, cpu)
             }
         };
@@ -110,7 +115,12 @@ impl Pool {
         if self.free[class].is_empty() {
             let block = unsafe { super::mem_block(device, POOL_BLOCK, BUFFER_MEMORY) }?;
             self.blocks.push(block);
-            let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
+            let (gpu, cpu) = unsafe {
+                (
+                    dkMemBlockGetGpuAddr(block),
+                    dkMemBlockGetCpuAddr(block).cast::<u8>(),
+                )
+            };
             let size = 1u32 << (class as u32 + SMALLEST);
             for offset in (0..POOL_BLOCK).step_by(size as usize).rev() {
                 // SAFETY: inside the block just made.

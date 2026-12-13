@@ -8,7 +8,7 @@ const fn build_table() -> [u32; 256] {
         let mut bit = 0;
         while bit < 8 {
             crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xEDB8_8320
+                (crc >> 1) ^ 0xedb8_8320
             } else {
                 crc >> 1
             };
@@ -33,7 +33,7 @@ pub fn crc32(data: &[u8]) -> u32 {
 mod tests {
     #[test]
     fn standard_check_value() {
-        assert_eq!(super::crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(super::crc32(b"123456789"), 0xcbf4_3926);
         assert_eq!(super::crc32(b""), 0);
     }
 
@@ -45,7 +45,7 @@ mod tests {
                 crc ^= u32::from(b);
                 for _ in 0..8 {
                     let mask = (crc & 1).wrapping_neg();
-                    crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+                    crc = (crc >> 1) ^ (0xedb8_8320 & mask);
                 }
             }
             !crc

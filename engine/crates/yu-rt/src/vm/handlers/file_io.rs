@@ -11,7 +11,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
 
             match name {
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
@@ -120,7 +123,11 @@ impl Vm {
         Ok(())
     }
 
-    pub(super) fn op_csvinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_csvinfo(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
 
         let has_line = names.iter().any(|p| p == "LINE");
@@ -133,7 +140,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
 
             match name {
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
@@ -216,7 +226,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_fileinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_fileinfo(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut folder: Option<Vec<u8>> = None;
@@ -231,7 +245,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
 
             match name {
                 "LET" => {
@@ -324,7 +341,10 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             }
             if relation {
-                let ty = self.var_shape(target.var).map(|(t, _)| t).unwrap_or(ElemType::Int);
+                let ty = self
+                    .var_shape(target.var)
+                    .map(|(t, _)| t)
+                    .unwrap_or(ElemType::Int);
 
                 let v = match ty {
                     ElemType::Int => Value::Int(0),
@@ -338,7 +358,10 @@ impl Vm {
 
         if relation {
             let Some(bytes) = file.clone() else {
-                self.report_unimplemented("FILEINFO", "RELATION=1 missing FILE (file/fileinfo.html example 4)");
+                self.report_unimplemented(
+                    "FILEINFO",
+                    "RELATION=1 missing FILE (file/fileinfo.html example 4)",
+                );
                 return Ok(StepOutcome::Continue);
             };
             if let Some(target) = target.clone() {
@@ -353,7 +376,10 @@ impl Vm {
 
         if size {
             let Some(bytes) = file.clone() else {
-                self.report_unimplemented("FILEINFO", "SIZE=1 missing FILE (file/fileinfo.html example 3)");
+                self.report_unimplemented(
+                    "FILEINFO",
+                    "SIZE=1 missing FILE (file/fileinfo.html example 3)",
+                );
                 return Ok(StepOutcome::Continue);
             };
             let len = self
@@ -375,7 +401,9 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         };
         let mut present = match yu_vfs::LookupKey::new(&bytes, yu_vfs::Codec::Cp932) {
-            Ok(key) => self.src.exists(&key) || self.aux.as_ref().is_some_and(|aux| aux.exists(&key)),
+            Ok(key) => {
+                self.src.exists(&key) || self.aux.as_ref().is_some_and(|aux| aux.exists(&key))
+            }
             Err(diag) => {
                 self.report(diag);
                 false
@@ -396,7 +424,9 @@ impl Vm {
         let exists = |key: &[u8]| {
             yu_vfs::LookupKey::new(key, yu_vfs::Codec::Cp932)
                 .ok()
-                .is_some_and(|k| self.src.exists(&k) || self.aux.as_ref().is_some_and(|aux| aux.exists(&k)))
+                .is_some_and(|k| {
+                    self.src.exists(&k) || self.aux.as_ref().is_some_and(|aux| aux.exists(&k))
+                })
         };
         if exists(bytes) {
             return true;
@@ -414,7 +444,11 @@ impl Vm {
             .copied()
             .take_while(|c| *c != 0)
             .collect();
-        let order = if order.is_empty() { vec![1, 2, 3, 4] } else { order };
+        let order = if order.is_empty() {
+            vec![1, 2, 3, 4]
+        } else {
+            order
+        };
         let v500 = self.tables().boot.yscm.version == 500;
         let mut exts: Vec<&'static str> = Vec::new();
         for code in order {
@@ -450,7 +484,10 @@ impl Vm {
         let rel: &[u8] = match self.paths.save_path.as_deref() {
             Some(prefix) if path.starts_with(prefix) => &path[prefix.len()..],
             _ => {
-                if let Some(rest) = path.strip_prefix(b"save/").or_else(|| path.strip_prefix(b"save\\")) {
+                if let Some(rest) = path
+                    .strip_prefix(b"save/")
+                    .or_else(|| path.strip_prefix(b"save\\"))
+                {
                     rest
                 } else if !path.is_empty() && !path.contains(&b'/') && !path.contains(&b'\\') {
                     path
@@ -557,7 +594,11 @@ impl Vm {
         })
     }
 
-    pub(super) fn globals_of_group(&self, ty: ElemType, group: u8) -> Vec<(u16, crate::event::VarSnapshot)> {
+    pub(super) fn globals_of_group(
+        &self,
+        ty: ElemType,
+        group: u8,
+    ) -> Vec<(u16, crate::event::VarSnapshot)> {
         self.globals_restore
             .iter()
             .filter(|g| g.group == group && g.ty == ty)
@@ -568,7 +609,11 @@ impl Vm {
             .collect()
     }
 
-    pub(super) fn op_save(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_save(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
 
         let idno_name = if names.iter().any(|n| n == "IDNO") {
@@ -592,7 +637,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
             match name {
                 "SET" => {
                     let lv = self.eval_lvalue_window(st, w)?;
@@ -607,7 +655,9 @@ impl Vm {
                             file = Some(
                                 yu_format::Codec::Cp932
                                     .decode(bytes, b"save-file")
-                                    .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned()),
+                                    .unwrap_or_else(|_| {
+                                        String::from_utf8_lossy(bytes).into_owned()
+                                    }),
                             );
                         }
                         args.push(ArgValue::new(w.rec.kind, v));
@@ -640,8 +690,8 @@ impl Vm {
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
-                "G_INT" | "G_INT2" | "G_INT3" | "G_INT4" | "G_FLT" | "G_FLT2" | "G_FLT3" | "G_FLT4" | "G_STR"
-                | "G_STR2" | "G_STR3" | "G_STR4" => {
+                "G_INT" | "G_INT2" | "G_INT3" | "G_INT4" | "G_FLT" | "G_FLT2" | "G_FLT3"
+                | "G_FLT4" | "G_STR" | "G_STR2" | "G_STR3" | "G_STR4" => {
                     if group_slot.is_none() {
                         if let Ok(v) = self.eval_window(st, w) {
                             group_slot = Some(Self::group_of_name(name));
@@ -800,7 +850,9 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("SAVE[FILE] name with .sd exceeds 32 bytes (manual file/save.html): {file}"),
+                    format!(
+                        "SAVE[FILE] name with .sd exceeds 32 bytes (manual file/save.html): {file}"
+                    ),
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -815,7 +867,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_load(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_load(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
 
         let idno_name = if names.iter().any(|n| n == "IDNO") {
@@ -836,7 +892,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
             match name {
                 "LET" => {
                     let lv = self.eval_lvalue_window(st, w)?;
@@ -852,7 +911,9 @@ impl Vm {
                             file = Some(
                                 yu_format::Codec::Cp932
                                     .decode(bytes, b"load-file")
-                                    .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned()),
+                                    .unwrap_or_else(|_| {
+                                        String::from_utf8_lossy(bytes).into_owned()
+                                    }),
                             );
                         }
                         args.push(ArgValue::new(w.rec.kind, v));
@@ -1148,7 +1209,8 @@ impl Vm {
             }
             return self.store.write(var, indices, &snap.data[0]);
         }
-        let dims_match = dims.len() == snap.dims.len() && dims.iter().zip(&snap.dims).all(|(&a, &b)| a as u32 == b);
+        let dims_match = dims.len() == snap.dims.len()
+            && dims.iter().zip(&snap.dims).all(|(&a, &b)| a as u32 == b);
         if ty != snap.ty || !dims_match {
             return Err(diag::recoverable(
                 code::rt::VAR_SHAPE,
@@ -1166,7 +1228,11 @@ impl Vm {
         self.store.restore_elements(var, snap.data.clone())
     }
 
-    pub(super) fn op_saveend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_saveend(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let args = self.eval_arg_windows(st, cmd);
         self.emit_domain(Domain::Save, "SAVEEND", args);
         if let Some(host) = self.save_host.as_mut() {

@@ -19,7 +19,8 @@ impl AudioMeta {
         if self.sample_rate == 0 {
             return Some(0);
         }
-        let ms = (u128::from(frames) * 1000 + u128::from(self.sample_rate) / 2) / u128::from(self.sample_rate);
+        let ms = (u128::from(frames) * 1000 + u128::from(self.sample_rate) / 2)
+            / u128::from(self.sample_rate);
         Some(ms as i64)
     }
 
@@ -85,7 +86,9 @@ fn probe_opus(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         bits: 16,
 
         sample_rate: 48_000,
-        total_frames: page.total_frames.map(|granule| granule.saturating_sub(pre_skip)),
+        total_frames: page
+            .total_frames
+            .map(|granule| granule.saturating_sub(pre_skip)),
     })
 }
 
@@ -102,7 +105,9 @@ fn probe_ogg(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         .ok_or_else(|| fail("missing first page payload".to_string()))?;
 
     if payload.len() < 16 || payload[0] != 0x01 || &payload[1..7] != b"vorbis" {
-        return Err(fail("first packet is not the Vorbis ident header".to_string()));
+        return Err(fail(
+            "first packet is not the Vorbis ident header".to_string(),
+        ));
     }
     let channels = u16::from(payload[11]);
     let sample_rate = u32::from_le_bytes([payload[12], payload[13], payload[14], payload[15]]);
@@ -135,8 +140,8 @@ fn ogg_scan(bytes: &[u8]) -> Option<OggScan<'_>> {
     let first = first_page(bytes)?;
     let first_payload = Some(first.payload);
 
-    if let Some(total) =
-        last_granule(bytes, first.serial, 8 * 1024).or_else(|| last_granule(bytes, first.serial, 160 * 1024))
+    if let Some(total) = last_granule(bytes, first.serial, 8 * 1024)
+        .or_else(|| last_granule(bytes, first.serial, 160 * 1024))
     {
         return Some(OggScan {
             first_payload,
@@ -190,7 +195,12 @@ fn parse_page(bytes: &[u8], off: usize) -> Option<Page> {
         bytes[off + 12],
         bytes[off + 13],
     ]);
-    let serial = u32::from_le_bytes([bytes[off + 14], bytes[off + 15], bytes[off + 16], bytes[off + 17]]);
+    let serial = u32::from_le_bytes([
+        bytes[off + 14],
+        bytes[off + 15],
+        bytes[off + 16],
+        bytes[off + 17],
+    ]);
     let segments = usize::from(bytes[off + 26]);
     if segments == 0 || off + 27 + segments > bytes.len() {
         return None;
@@ -263,7 +273,11 @@ fn scan_forward<'a>(bytes: &'a [u8], first_payload: Option<&'a [u8]>) -> Option<
     }
     Some(OggScan {
         first_payload,
-        total_frames: if other_audio_stream { None } else { last_granule },
+        total_frames: if other_audio_stream {
+            None
+        } else {
+            last_granule
+        },
     })
 }
 
@@ -271,13 +285,19 @@ fn probe_wav(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let (fmt_off, fmt_len) = wav_chunk(bytes, b"fmt ").ok_or_else(|| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!("WAVE header parse failed ({}): missing fmt chunk", display(name)),
+            format!(
+                "WAVE header parse failed ({}): missing fmt chunk",
+                display(name)
+            ),
         )
     })?;
     if fmt_len < 16 {
         return Err(error::recoverable(
             code::DECODE_FAILED,
-            format!("WAVE fmt chunk too short ({}): {fmt_len} bytes", display(name)),
+            format!(
+                "WAVE fmt chunk too short ({}): {fmt_len} bytes",
+                display(name)
+            ),
         ));
     }
     let tag = u16::from_le_bytes([bytes[fmt_off], bytes[fmt_off + 1]]);
@@ -328,7 +348,12 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     let mut off = 12usize;
     while off + 8 <= bytes.len() {
         let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
+        let size = u32::from_le_bytes([
+            bytes[off + 4],
+            bytes[off + 5],
+            bytes[off + 6],
+            bytes[off + 7],
+        ]) as usize;
         let data = off + 8;
         if id == want && data + size <= bytes.len() {
             return Some((data, size));
@@ -392,11 +417,20 @@ mod tests {
 
     #[test]
     fn wav_total_matches_pcm_conversion_exactly() {
-        for (frames, rate) in [(1u32, 44100u32), (1000, 44100), (132300, 44100), (48001, 48000)] {
+        for (frames, rate) in [
+            (1u32, 44100u32),
+            (1000, 44100),
+            (132300, 44100),
+            (48001, 48000),
+        ] {
             let bytes = wav(frames, rate, 1);
             let meta = probe(b"a", &bytes).expect("probe");
             let pcm = crate::decode::decode(b"a", &bytes).expect("decode");
-            assert_eq!(meta.total_ms(), Some(pcm.total_ms()), "frames={frames} rate={rate}");
+            assert_eq!(
+                meta.total_ms(),
+                Some(pcm.total_ms()),
+                "frames={frames} rate={rate}"
+            );
         }
     }
 
@@ -441,10 +475,13 @@ mod tests {
         ident.extend_from_slice(&0u32.to_le_bytes());
         ident.extend_from_slice(&0u32.to_le_bytes());
         ident.extend_from_slice(&0u32.to_le_bytes());
-        ident.push(0xB8);
+        ident.push(0xb8);
         let mut bytes = page(7, 0, &ident);
         bytes.extend_from_slice(&page(7, 12345, &[0u8; 4]));
-        assert!(!ogg_is_opus(&bytes), "Vorbis must not be misdetected as Opus");
+        assert!(
+            !ogg_is_opus(&bytes),
+            "Vorbis must not be misdetected as Opus"
+        );
         let meta = probe(b"a.ogg", &bytes).expect("probe");
         assert_eq!(meta.codec, Codec::Ogg);
         assert_eq!(meta.channels, 2);

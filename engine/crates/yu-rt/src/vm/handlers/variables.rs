@@ -10,8 +10,10 @@ impl Vm {
         if (cmd.windows[0].rec.slot >> 8) == 0 {
             if let Some(plan) = &cmd.windows[0].lvalue_plan {
                 let space = plan.var.space;
-                if matches!(space, crate::value::VarSpace::At | crate::value::VarSpace::Dollar)
-                    && plan.var.id >= self.sys_count
+                if matches!(
+                    space,
+                    crate::value::VarSpace::At | crate::value::VarSpace::Dollar
+                ) && plan.var.id >= self.sys_count
                 {
                     if let Some(value) = &cmd.windows[1].const_value {
                         if let Some(indices) = self.lvalue_indices_fast(plan) {
@@ -55,7 +57,11 @@ impl Vm {
             }
 
             let button_family = {
-                let name = self.sysvars().get(lval.var.id).map(|d| d.name.as_str()).unwrap_or("");
+                let name = self
+                    .sysvars()
+                    .get(lval.var.id)
+                    .map(|d| d.name.as_str())
+                    .unwrap_or("");
                 button_family_rest(name).is_some()
             };
             if button_family {
@@ -200,7 +206,10 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
-                            format!("_INT target slot {slot} exceeds the variable id width 0..={}", u16::MAX),
+                            format!(
+                                "_INT target slot {slot} exceeds the variable id width 0..={}",
+                                u16::MAX
+                            ),
                         ));
                         return Ok(StepOutcome::Continue);
                     }
@@ -208,7 +217,9 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_UNDECLARED,
                             Boundary::Script,
-                            format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
+                            format!(
+                                "_INT target variable @{slot} is not declared (official 0x1a6c6)"
+                            ),
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -216,7 +227,9 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_UNDECLARED,
                             Boundary::Script,
-                            format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
+                            format!(
+                                "_INT target variable @{slot} is not declared (official 0x1a6c6)"
+                            ),
                         ));
                         return Ok(StepOutcome::Continue);
                     };
@@ -248,7 +261,11 @@ impl Vm {
                     let rhs = Value::Int(rhs.to_int_lossy());
                     let op = (cmd.windows[0].rec.slot >> 8) as u8;
                     let cur = self.store().read(var, write_index).unwrap_or(Value::Int(0));
-                    let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
+                    let value = if op == 0 {
+                        rhs
+                    } else {
+                        compound(op, &cur, &rhs)?
+                    };
                     self.store.write(var, write_index, &value)?;
                     return Ok(StepOutcome::Continue);
                 }
@@ -301,9 +318,15 @@ impl Vm {
                     self.note_lossy_int_rhs("_PINT", &rhs);
                     let rhs = Value::Int(rhs.to_int_lossy());
                     let op = (cmd.windows[0].rec.slot >> 8) as u8;
-                    let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
+                    let value = if op == 0 {
+                        rhs
+                    } else {
+                        compound(op, &cur, &rhs)?
+                    };
                     if let Some(state) = self.other.as_mut() {
-                        if let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut()) {
+                        if let Some(frame) =
+                            state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut())
+                        {
                             frame.args_int[idx] = Some(value);
                         }
                     }
@@ -339,7 +362,10 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    fn lvalue_indices_fast(&self, plan: &crate::expr::LValuePlan) -> Option<smallvec::SmallVec<[i64; 4]>> {
+    fn lvalue_indices_fast(
+        &self,
+        plan: &crate::expr::LValuePlan,
+    ) -> Option<smallvec::SmallVec<[i64; 4]>> {
         let mut indices: smallvec::SmallVec<[i64; 4]> = smallvec::SmallVec::new();
         for expr in &plan.indices {
             let value = match *expr {
@@ -371,9 +397,15 @@ impl Vm {
         Some(indices)
     }
 
-    pub(super) fn op_declare(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_declare(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
-            return Err(windows_error(cmd, "the declare command is missing its variable window").into());
+            return Err(
+                windows_error(cmd, "the declare command is missing its variable window").into(),
+            );
         }
         let ty = match cmd.name.as_str() {
             "INT" | "S_INT" => ElemType::Int,
@@ -396,7 +428,8 @@ impl Vm {
             }
         }
         let target = self.decl_target(st, &cmd.windows[0])?;
-        let dims: smallvec::SmallVec<[usize; 8]> = target.iter().map(|&d| d.max(0) as usize).collect();
+        let dims: smallvec::SmallVec<[usize; 8]> =
+            target.iter().map(|&d| d.max(0) as usize).collect();
         let init = match cmd.windows.get(1) {
             Some(w) if !w.payload.is_empty() => {
                 let string_array_ref = ty == ElemType::Int
@@ -442,7 +475,11 @@ impl Vm {
         Ok(lv.indices)
     }
 
-    pub(super) fn op_varinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_varinfo(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let varinfo_names: &[String] = &cmd.param_names;
         let mut target: Option<crate::expr::LValue> = None;
         let mut set: Option<crate::expr::LValue> = None;
@@ -472,8 +509,12 @@ impl Vm {
                             || (sjis_inert && name == Some("SJISCODE"));
                         if n != 0 {
                             match name {
-                                Some("SJISCODE") if sjis_inert => inert_stub = Some("VARINFO.SJISCODE"),
-                                Some("UTF8CODE") if !utf8_active => inert_stub = Some("VARINFO.UTF8CODE"),
+                                Some("SJISCODE") if sjis_inert => {
+                                    inert_stub = Some("VARINFO.SJISCODE")
+                                }
+                                Some("UTF8CODE") if !utf8_active => {
+                                    inert_stub = Some("VARINFO.UTF8CODE")
+                                }
 
                                 Some("NO2") => inert_stub = Some("VARINFO.NO2"),
                                 _ => {}
@@ -523,7 +564,10 @@ impl Vm {
                 return Err(diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
-                    format!("VARINFO queries the undeclared variable {}", set_var.display()),
+                    format!(
+                        "VARINFO queries the undeclared variable {}",
+                        set_var.display()
+                    ),
                 )
                 .into())
             }
@@ -785,7 +829,11 @@ impl Vm {
         Ok(())
     }
 
-    pub(super) fn op_varact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_varact(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         self.varact_calls = self.varact_calls.saturating_add(1);
         if self.prof_commands {
             *self
@@ -852,10 +900,13 @@ impl Vm {
         if flag_slot(plan.type_slot) {
             self.varact_type_calls = self.varact_type_calls.saturating_add(1);
 
-            let target = letv
-                .as_ref()
-                .or(set_lvalue.as_ref())
-                .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
+            let target = letv.as_ref().or(set_lvalue.as_ref()).ok_or_else(|| {
+                diag::fatal(
+                    code::rt::CMD_SLOT,
+                    Boundary::Script,
+                    "VARACT missing SET/LET",
+                )
+            })?;
             let ty = self.var_shape(target.var).map(|s| s.0).ok_or_else(|| {
                 diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
@@ -929,7 +980,12 @@ impl Vm {
                 3 => old * operand,
                 4 => {
                     if operand == 0 {
-                        return Err(diag::fatal(code::rt::EXPR_DIV_ZERO, Boundary::Script, "DIMSIZE /= 0").into());
+                        return Err(diag::fatal(
+                            code::rt::EXPR_DIV_ZERO,
+                            Boundary::Script,
+                            "DIMSIZE /= 0",
+                        )
+                        .into());
                     }
                     old / operand
                 }
@@ -952,9 +1008,13 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         }
 
-        let target = letv
-            .or(set_lvalue)
-            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
+        let target = letv.or(set_lvalue).ok_or_else(|| {
+            diag::fatal(
+                code::rt::CMD_SLOT,
+                Boundary::Script,
+                "VARACT missing SET/LET",
+            )
+        })?;
         let codec = self.script_text_codec(st.script_id);
         let owned_fallback: Vec<u8>;
         let bytes: &[u8] = {
@@ -1070,7 +1130,10 @@ impl Vm {
             other => Err(diag::fatal(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                format!("VARINFO {query} needs a string variable; got {}", other.type_name()),
+                format!(
+                    "VARINFO {query} needs a string variable; got {}",
+                    other.type_name()
+                ),
             )
             .into()),
         }
@@ -1080,10 +1143,15 @@ impl Vm {
         self.store.read(lval.var, &lval.indices)
     }
 
-    pub(super) fn restore_globals(&mut self, st: &ExecState, masks: &[u8; 3]) -> Result<(), VmError> {
+    pub(super) fn restore_globals(
+        &mut self,
+        st: &ExecState,
+        masks: &[u8; 3],
+    ) -> Result<(), VmError> {
         let _ = st;
 
-        let key = usize::from(masks[0]) | (usize::from(masks[1]) << 4) | (usize::from(masks[2]) << 8);
+        let key =
+            usize::from(masks[0]) | (usize::from(masks[1]) << 4) | (usize::from(masks[2]) << 8);
         let generation = self.store.generation();
         if self
             .last_global_restore
@@ -1115,7 +1183,12 @@ impl Vm {
         Ok(())
     }
 
-    pub(super) fn resize_1d(&mut self, var: VarRef, _ty: ElemType, new_len: usize) -> Result<(), VmError> {
+    pub(super) fn resize_1d(
+        &mut self,
+        var: VarRef,
+        _ty: ElemType,
+        new_len: usize,
+    ) -> Result<(), VmError> {
         if new_len == 0 {
             self.store.resize_1d(var, 0)?;
             return Ok(());
@@ -1129,7 +1202,11 @@ impl Vm {
         Ok(())
     }
 
-    pub(super) fn op_math(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_math(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let mut target: Option<LValue> = None;
         let mut set_raw: Option<Value> = None;
         let mut set: f64 = 0.0;
@@ -1161,11 +1238,15 @@ impl Vm {
                 }
             }
         }
-        let target = target.ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "MATH missing LET"))?;
+        let target = target
+            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "MATH missing LET"))?;
 
-        const MATH_CHAIN: [u8; 18] = [4, 7, 10, 5, 8, 6, 9, 13, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21];
+        const MATH_CHAIN: [u8; 18] = [
+            4, 7, 10, 5, 8, 6, 9, 13, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21,
+        ];
         let Some(slot) = MATH_CHAIN.into_iter().find(|s| flags.contains(s)) else {
-            self.store.write(target.var, &target.indices, &Value::Float(set))?;
+            self.store
+                .write(target.var, &target.indices, &Value::Float(set))?;
             return Ok(StepOutcome::Continue);
         };
 
@@ -1203,7 +1284,9 @@ impl Vm {
                 };
                 Value::Int((lo as i128 + r) as i64)
             }
-            "HASH" => Value::Int(i64::from(crate::hash::crc32(setstr.as_deref().unwrap_or_default()))),
+            "HASH" => Value::Int(i64::from(crate::hash::crc32(
+                setstr.as_deref().unwrap_or_default(),
+            ))),
             other => {
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,
@@ -1404,7 +1487,11 @@ impl Vm {
                         Self::apply_scriptpos(st, sp, sid);
                     } else if let Some(target_st) = self.exec.get_mut(&target_id) {
                         Self::apply_scriptpos(target_st, sp, sid);
-                    } else if self.task_view().iter().any(|n| n.id == target_id && !n.finished) {
+                    } else if self
+                        .task_view()
+                        .iter()
+                        .any(|n| n.id == target_id && !n.finished)
+                    {
                         let mut fresh = ExecState::new(sid, sp.pc);
                         Self::apply_scriptpos(&mut fresh, sp, sid);
                         self.exec.insert(target_id.clone(), Box::new(fresh));
@@ -1563,7 +1650,11 @@ impl Vm {
         let is_self = id == task.id;
 
         let facts = {
-            let exec: Option<&ExecState> = if is_self { Some(&*st) } else { self.exec_of(&id) };
+            let exec: Option<&ExecState> = if is_self {
+                Some(&*st)
+            } else {
+                self.exec_of(&id)
+            };
             match exec {
                 Some(exec) => TaskinfoFacts {
                     sid: exec.script_id,
@@ -1606,7 +1697,11 @@ impl Vm {
             "LOOPNEST" => Value::Int(facts.loop_nest),
 
             "SCRIPTPOS" => {
-                let exec = if is_self { Some(&*st) } else { self.exec_of(&id) };
+                let exec = if is_self {
+                    Some(&*st)
+                } else {
+                    self.exec_of(&id)
+                };
                 self.scriptpos_value(exec, facts.sid, facts.pc)?
             }
             _ => unreachable!("ORDER covers every branch"),
@@ -1621,7 +1716,11 @@ impl Vm {
                 .is_some_and(|slot| present.contains(&slot));
             if query == "FILENO0" && scriptpos_present {
                 let blob = {
-                    let exec = if is_self { Some(&*st) } else { self.exec_of(&id) };
+                    let exec = if is_self {
+                        Some(&*st)
+                    } else {
+                        self.exec_of(&id)
+                    };
                     self.scriptpos_value(exec, facts.sid, facts.pc)?
                 };
                 self.write_taskinfo_value(st, t, "SCRIPTPOS", &blob)?;
@@ -1630,11 +1729,21 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn scriptpos_value(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Value, VmError> {
+    pub(super) fn scriptpos_value(
+        &self,
+        exec: Option<&ExecState>,
+        sid: u32,
+        pc: u32,
+    ) -> Result<Value, VmError> {
         Ok(Value::Str(self.encode_scriptpos(exec, sid, pc)?))
     }
 
-    pub(super) fn encode_scriptpos(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Vec<u8>, VmError> {
+    pub(super) fn encode_scriptpos(
+        &self,
+        exec: Option<&ExecState>,
+        sid: u32,
+        pc: u32,
+    ) -> Result<Vec<u8>, VmError> {
         let fallback;
         let exec = match exec {
             Some(e) => e,
@@ -1702,16 +1811,23 @@ impl Vm {
         };
 
         sp.encode_with_wire(self.scriptpos_wire())
-            .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
+            .map_err(|e| -> VmError {
+                diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into()
+            })
     }
 
     pub(super) fn decode_scriptpos(&self, blob: &[u8]) -> Result<scriptpos::ScriptPos, VmError> {
         scriptpos::ScriptPos::decode_for_wire(blob, self.scriptpos_wire())
             .map(|(sp, _)| sp)
-            .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
+            .map_err(|e| -> VmError {
+                diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into()
+            })
     }
 
-    pub(super) fn decode_scriptpos_compat(&self, bytes: &[u8]) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
+    pub(super) fn decode_scriptpos_compat(
+        &self,
+        bytes: &[u8],
+    ) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
         if bytes.len() == 8 && bytes != scriptpos::MAGIC.as_slice() {
             let sid = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
             let pc = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
@@ -1815,9 +1931,14 @@ impl Vm {
             })
             .collect();
         exec.frames.clear();
-        exec.frames.push(Box::new(GosubFrame::new(sid, sp.pc, base_a)));
+        exec.frames
+            .push(Box::new(GosubFrame::new(sid, sp.pc, base_a)));
         for e in &sp.gosub_entries {
-            let mut f = Box::new(GosubFrame::new(e.return_script as u32, e.return_pc, e.if_depth));
+            let mut f = Box::new(GosubFrame::new(
+                e.return_script as u32,
+                e.return_pc,
+                e.if_depth,
+            ));
             f.if_depth = e.if_depth as usize;
             f.loop_depth = e.loop_depth as usize;
             exec.frames.push(f);

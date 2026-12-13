@@ -7,16 +7,16 @@ use std::time::Instant;
 use yu_format::text::{CodecConfig, DisplayConfig};
 use yu_log::{Boundary, Diag, LogSink, MemorySink};
 
-use crate::code;
-use crate::diag;
 use crate::event::VmEvent;
 use crate::expr::{Evaluator, LValue, VarAccess};
 use crate::input::{InputBinding, InputState, InputTimeline};
 use crate::tables::{TableSet, VarRecord, WindowRec};
 use crate::task::{
-    ChainReport, Effect, Scheduler, StepOutcome, TaskExecutor, TaskNode, TaskSeed, TaskView, MAIN_TASK_ID,
+    ChainReport, Effect, Scheduler, StepOutcome, TaskExecutor, TaskNode, TaskSeed, TaskView,
+    MAIN_TASK_ID,
 };
 use crate::value::{ElemType, Value, VarRef, VarSpace, VariableStore};
+use crate::{code, diag};
 
 use plan::{CompiledScript, IntExpr, Op};
 
@@ -43,7 +43,15 @@ pub struct HostLocalTime {
 
 impl HostLocalTime {
     #[must_use]
-    pub fn new(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64, millisecond: i64) -> Option<Self> {
+    pub fn new(
+        year: i64,
+        month: i64,
+        day: i64,
+        hour: i64,
+        minute: i64,
+        second: i64,
+        millisecond: i64,
+    ) -> Option<Self> {
         if !(1..=12).contains(&month)
             || !(1..=31).contains(&day)
             || !(0..=23).contains(&hour)
@@ -363,7 +371,12 @@ impl ExecState {
     }
 
     #[inline]
-    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> Box<GosubFrame> {
+    pub(crate) fn alloc_frame(
+        &mut self,
+        return_script: u32,
+        return_pc: u32,
+        base_a: u8,
+    ) -> Box<GosubFrame> {
         if let Some(mut frame) = self.free_frames.pop() {
             frame.return_script = return_script;
             frame.return_pc = return_pc;
@@ -481,7 +494,8 @@ impl HostClock {
         let elapsed = std::time::Instant::now()
             .saturating_duration_since(self.anchor)
             .as_millis();
-        self.base_ms.saturating_add(u32::try_from(elapsed).unwrap_or(u32::MAX))
+        self.base_ms
+            .saturating_add(u32::try_from(elapsed).unwrap_or(u32::MAX))
     }
 }
 
@@ -795,7 +809,12 @@ impl Vm {
             .yscm
             .commands
             .iter()
-            .map(|cmd| cmd.params.iter().map(|p| p.name.clone()).collect::<Rc<[String]>>())
+            .map(|cmd| {
+                cmd.params
+                    .iter()
+                    .map(|p| p.name.clone())
+                    .collect::<Rc<[String]>>()
+            })
             .collect();
 
         let entry_name = match yu_format::Codec::Cp932.encode(&cfg.entry_label, b"entry") {
@@ -987,8 +1006,10 @@ impl Vm {
         vm.globals_restore = restore;
         vm.apply_script_locals(script_id);
 
-        vm.exec
-            .insert(MAIN_TASK_ID.to_string(), Box::new(ExecState::new(script_id, pc)));
+        vm.exec.insert(
+            MAIN_TASK_ID.to_string(),
+            Box::new(ExecState::new(script_id, pc)),
+        );
         vm.scheduler.spawn(TaskSeed::main(script_id, pc));
         vm.events.push(VmEvent::TaskSpawn {
             frame: 0,
@@ -1038,7 +1059,8 @@ impl Vm {
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let st = ExecState::new(script_id, 0);
         let mut access = VmAccess { vm: self, st: &st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(&instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec)
+            .eval_value_instrs(&instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
@@ -1061,8 +1083,12 @@ impl Vm {
             }
             let dims: Vec<usize> = r.dims.iter().map(|&d| d as usize).collect();
             let init = self.ysv_init_value(&r, ty, 0);
-            self.store
-                .declare(VarRef::new(VarSpace::for_elem(ty), r.var_id), ty, &dims, &init);
+            self.store.declare(
+                VarRef::new(VarSpace::for_elem(ty), r.var_id),
+                ty,
+                &dims,
+                &init,
+            );
         }
     }
 
@@ -1099,14 +1125,24 @@ impl Vm {
     }
 
     fn apply_script_locals(&mut self, script_id: u32) {
-        let records: Vec<_> = self.tables.boot.vars.locals_of(script_id as u16).cloned().collect();
+        let records: Vec<_> = self
+            .tables
+            .boot
+            .vars
+            .locals_of(script_id as u16)
+            .cloned()
+            .collect();
         for r in records {
             let Some(ty) = r.elem_type() else { continue };
             let dims: Vec<usize> = r.dims.iter().map(|&d| d as usize).collect();
             let init = self.ysv_init_value(&r, ty, script_id);
 
-            self.store
-                .declare_if_absent(VarRef::new(VarSpace::for_elem(ty), r.var_id), ty, &dims, &init);
+            self.store.declare_if_absent(
+                VarRef::new(VarSpace::for_elem(ty), r.var_id),
+                ty,
+                &dims,
+                &init,
+            );
         }
     }
 
@@ -1471,7 +1507,9 @@ impl Vm {
             ),
             format!(
                 "yscfg: v{} ({}x{})",
-                self.tables.boot.config.version, self.tables.boot.config.width, self.tables.boot.config.height
+                self.tables.boot.config.version,
+                self.tables.boot.config.width,
+                self.tables.boot.config.height
             ),
             format!(
                 "sysvars: {} 项 <- {}",
@@ -1480,7 +1518,11 @@ impl Vm {
             ),
         ];
         if let Some(ycd) = &self.tables.boot.ycd {
-            out.push(format!("ycd: v{} ({} 命令)", ycd.version, ycd.commands.len()));
+            out.push(format!(
+                "ycd: v{} ({} 命令)",
+                ycd.version,
+                ycd.commands.len()
+            ));
         } else {
             out.push("ycd: 不存在(商业发行版;系统变量改用引擎 ABI 表 + ysv 校验)".to_string());
         }
@@ -1546,7 +1588,10 @@ impl Vm {
         &self.text.layer_id
     }
 
-    pub fn set_text_layer_probe(&mut self, probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>) {
+    pub fn set_text_layer_probe(
+        &mut self,
+        probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>,
+    ) {
         self.text_layer_probe = probe;
     }
 
@@ -1565,9 +1610,13 @@ impl Vm {
 
     #[must_use]
     pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
-        self.translation
-            .as_ref()
-            .map(|table| (table.word_count(), table.scenario_count(), table.call_count()))
+        self.translation.as_ref().map(|table| {
+            (
+                table.word_count(),
+                table.scenario_count(),
+                table.call_count(),
+            )
+        })
     }
 
     pub fn set_text_window(&mut self, size: Option<(i64, i64)>) {
@@ -1578,7 +1627,11 @@ impl Vm {
         self.text.click = click;
     }
 
-    pub(crate) fn append_text_for_script(&mut self, script_id: u32, bytes: &[u8]) -> yu_format::Codec {
+    pub(crate) fn append_text_for_script(
+        &mut self,
+        script_id: u32,
+        bytes: &[u8],
+    ) -> yu_format::Codec {
         let _ = script_id;
         let codec = self.display.codec();
         self.text.append_text_with_codec(codec, bytes);
@@ -1669,7 +1722,12 @@ impl Vm {
         &self.command_enable
     }
 
-    pub fn answer_dialog(&mut self, id: u64, button: u8, text: Option<&[u8]>) -> Result<(), yu_log::Diag> {
+    pub fn answer_dialog(
+        &mut self,
+        id: u64,
+        button: u8,
+        text: Option<&[u8]>,
+    ) -> Result<(), yu_log::Diag> {
         let Some(pos) = self.dialogs.iter().position(|d| d.id == id) else {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,
@@ -1832,7 +1890,11 @@ impl Vm {
     }
 
     pub fn take_varact_sites(&mut self, limit: usize) -> Vec<((u32, u32), u64)> {
-        let mut out: Vec<((u32, u32), u64)> = self.prof_varact_sites.iter().map(|(k, v)| (*k, *v)).collect();
+        let mut out: Vec<((u32, u32), u64)> = self
+            .prof_varact_sites
+            .iter()
+            .map(|(k, v)| (*k, *v))
+            .collect();
         out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         out.truncate(limit);
         self.prof_varact_sites.clear();
@@ -1970,7 +2032,10 @@ impl Vm {
         args: Vec<crate::event::ArgValue>,
     ) {
         if !self.record_events
-            && matches!(domain, crate::event::Domain::Graphics | crate::event::Domain::Window)
+            && matches!(
+                domain,
+                crate::event::Domain::Graphics | crate::event::Domain::Window
+            )
             && self.graphics_host.is_some()
         {
             let frame = self.frame;
@@ -2011,7 +2076,9 @@ impl Vm {
                 | VmEvent::FrameEnd { .. }
                 | VmEvent::Text { .. }
                 | VmEvent::DomainCall {
-                    domain: crate::event::Domain::Graphics | crate::event::Domain::Window | crate::event::Domain::Movie,
+                    domain: crate::event::Domain::Graphics
+                        | crate::event::Domain::Window
+                        | crate::event::Domain::Movie,
                     ..
                 }
         );
@@ -2116,7 +2183,12 @@ impl Vm {
         }
     }
 
-    pub(crate) fn report_unimplemented_variant(&mut self, command: &str, variant: &str, detail: &str) {
+    pub(crate) fn report_unimplemented_variant(
+        &mut self,
+        command: &str,
+        variant: &str,
+        detail: &str,
+    ) {
         match self.unimplemented_cmds.get_mut(command) {
             Some(hit) => *hit += 1,
             None => {
@@ -2167,7 +2239,11 @@ impl Vm {
     }
 
     fn ensure_compiled(&mut self, script_id: u32) {
-        if self.compiled.get(script_id as usize).is_some_and(Option::is_some) {
+        if self
+            .compiled
+            .get(script_id as usize)
+            .is_some_and(Option::is_some)
+        {
             return;
         }
         let compiled = self.compile_script(script_id);
@@ -2229,8 +2305,9 @@ impl Vm {
             }
         };
         cmd.windows.clear();
-        let record_delimited =
-            self.semantics.window_payload == crate::semantics::WindowPayloadMode::RecordDelimited || self.data_loose;
+        let record_delimited = self.semantics.window_payload
+            == crate::semantics::WindowPayloadMode::RecordDelimited
+            || self.data_loose;
         let window_codec = self.script_codec;
 
         let mut stale_windows: Vec<(u8, u32, u32)> = Vec::new();
@@ -2260,7 +2337,8 @@ impl Vm {
                     };
                 if retry {
                     if let Some((window, tail)) = script.window_payload_with_tail(rec) {
-                        if let Some((records, new_len)) = crate::expr::decode_self_delimited(window, tail, window_codec)
+                        if let Some((records, new_len)) =
+                            crate::expr::decode_self_delimited(window, tail, window_codec)
                         {
                             if new_len > window.len() {
                                 let start = rec.offset as usize;
@@ -2321,7 +2399,9 @@ impl Vm {
                 .as_deref()
                 .is_some_and(|list| list.iter().all(|i| !matches!(i.op, 0x48 | 0x56 | 0x76)));
             let label = match (&const_value, label_const) {
-                (Some(crate::value::Value::Str(name)), true) if !name.is_empty() => self.find_label_target(name),
+                (Some(crate::value::Value::Str(name)), true) if !name.is_empty() => {
+                    self.find_label_target(name)
+                }
                 _ => None,
             };
             cmd.windows.push(CmdWindow {
@@ -2342,7 +2422,8 @@ impl Vm {
         cmd.name.push_str(name);
         cmd.pc = pc;
 
-        cmd.varact_plan = (name == "VARACT").then(|| handlers::build_varact_plan(&cmd.param_names, &cmd.windows));
+        cmd.varact_plan =
+            (name == "VARACT").then(|| handlers::build_varact_plan(&cmd.param_names, &cmd.windows));
         cmd.call_translated = self
             .translation
             .as_ref()
@@ -2353,7 +2434,11 @@ impl Vm {
             }
         }
         for error in literal_errors {
-            self.report(diag::verbose(code::rt::SCRIPT_ERROR, Boundary::Script, error));
+            self.report(diag::verbose(
+                code::rt::SCRIPT_ERROR,
+                Boundary::Script,
+                error,
+            ));
         }
         for (kind, declared, actual) in stale_windows {
             let key = (script_id, pc, u16::from(kind));
@@ -2373,7 +2458,12 @@ impl Vm {
         Ok(())
     }
 
-    pub(crate) fn read_var(&self, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, Diag> {
+    pub(crate) fn read_var(
+        &self,
+        st: &ExecState,
+        var: VarRef,
+        indices: &[i64],
+    ) -> Result<Value, Diag> {
         if var.id < self.sys_count {
             return crate::sysvar::read(self, st, var, indices);
         }
@@ -2386,9 +2476,17 @@ impl Vm {
             return var;
         }
 
-        let ty = if self.store.shape(VarRef::new(VarSpace::At, var.id)).is_some() {
+        let ty = if self
+            .store
+            .shape(VarRef::new(VarSpace::At, var.id))
+            .is_some()
+        {
             crate::value::ElemType::Int
-        } else if self.store.shape(VarRef::new(VarSpace::Dollar, var.id)).is_some() {
+        } else if self
+            .store
+            .shape(VarRef::new(VarSpace::Dollar, var.id))
+            .is_some()
+        {
             crate::value::ElemType::Str
         } else if var.id < self.sys_count {
             match self.sysvars().get(var.id).map(|d| d.value_type) {
@@ -2474,10 +2572,13 @@ impl Vm {
             self.decode_cache.clear();
             self.decode_cache_entries = 0;
         }
-        self.decode_cache.entry(key).or_default().push(DecodedWindow {
-            payload: payload.to_vec(),
-            instrs: Rc::clone(&decoded),
-        });
+        self.decode_cache
+            .entry(key)
+            .or_default()
+            .push(DecodedWindow {
+                payload: payload.to_vec(),
+                instrs: Rc::clone(&decoded),
+            });
         self.decode_cache_entries += 1;
         Ok(decoded)
     }
@@ -2510,7 +2611,8 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec)
+            .eval_value_instrs(instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
@@ -2565,7 +2667,11 @@ impl Vm {
         Ok(std::borrow::Cow::Owned(self.eval_window(st, w)?))
     }
 
-    pub(crate) fn eval_lvalue_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<LValue, Diag> {
+    pub(crate) fn eval_lvalue_window(
+        &mut self,
+        st: &ExecState,
+        w: &CmdWindow,
+    ) -> Result<LValue, Diag> {
         if let Some(plan) = &w.lvalue_plan {
             let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
@@ -2587,7 +2693,8 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_lvalue_instrs_with(instrs, &mut stack);
+        let r = Evaluator::with_codec(&mut access, self.script_codec)
+            .eval_lvalue_instrs_with(instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
@@ -2601,21 +2708,35 @@ impl Vm {
     }
 
     pub(crate) fn param_name(&self, opcode: u8, slot: u8) -> Option<String> {
-        self.tables.boot.yscm.param(opcode, slot).map(|p| p.name.clone())
+        self.tables
+            .boot
+            .yscm
+            .param(opcode, slot)
+            .map(|p| p.name.clone())
     }
 
     pub fn script_name(&self, script_id: u32) -> String {
         self.tables.script_path(script_id)
     }
 
-    pub fn debug_jump_task(&mut self, task: &str, script_id: u32, pc: u32) -> Result<bool, VmError> {
+    pub fn debug_jump_task(
+        &mut self,
+        task: &str,
+        script_id: u32,
+        pc: u32,
+    ) -> Result<bool, VmError> {
         self.ensure_script(script_id)?;
-        let count = self.tables.script(script_id).map_or(0, |script| script.group_count());
+        let count = self
+            .tables
+            .script(script_id)
+            .map_or(0, |script| script.group_count());
         if pc as usize >= count {
             return Err(diag::fatal(
                 code::rt::LABEL,
                 Boundary::Script,
-                format!("debug jump target s{script_id} pc={pc} exceeds the script's {count} groups"),
+                format!(
+                    "debug jump target s{script_id} pc={pc} exceeds the script's {count} groups"
+                ),
             )
             .into());
         }
@@ -2762,7 +2883,11 @@ impl Vm {
         }
     }
 
-    fn static_label(&self, script: &crate::tables::ScriptFile, pc: usize) -> Option<crate::tables::Label> {
+    fn static_label(
+        &self,
+        script: &crate::tables::ScriptFile,
+        pc: usize,
+    ) -> Option<crate::tables::Label> {
         let rec = script.group_windows(pc).first()?;
         let payload = script.window_payload(rec)?;
         let value = crate::expr::decode(payload)
@@ -2775,7 +2900,11 @@ impl Vm {
     }
 
     pub fn current_position(&self) -> (String, u32, String) {
-        (self.script_name(self.cur_script), self.cur_pc, self.cur_task.clone())
+        (
+            self.script_name(self.cur_script),
+            self.cur_pc,
+            self.cur_task.clone(),
+        )
     }
 
     pub fn take_profile_sites(&mut self, limit: usize) -> Vec<(String, u32, u32, u64)> {
@@ -2817,7 +2946,12 @@ impl Vm {
         })
     }
 
-    pub(crate) fn record_command(&mut self, st: &ExecState, cmd: &Cmd, args: Vec<crate::event::ArgValue>) {
+    pub(crate) fn record_command(
+        &mut self,
+        st: &ExecState,
+        cmd: &Cmd,
+        args: Vec<crate::event::ArgValue>,
+    ) {
         self.command_hits.add(cmd.opcode, 1);
         if !self.record_events {
             return;
@@ -2928,7 +3062,11 @@ impl TaskExecutor for Vm {
         self.step_burst(task, 1).1
     }
 
-    fn step_burst(&mut self, task: &mut TaskNode, limit: usize) -> (usize, Result<StepOutcome, String>) {
+    fn step_burst(
+        &mut self,
+        task: &mut TaskNode,
+        limit: usize,
+    ) -> (usize, Result<StepOutcome, String>) {
         let cached = self.exec_slot.is_some() && self.exec_slot_seq == task.seq;
         if !cached {
             self.flush_exec_slot();
@@ -2946,7 +3084,8 @@ impl TaskExecutor for Vm {
         }
 
         let (id, mut st) = self.exec_slot.take().expect("just filled");
-        let fast_mode = !self.unfused && !self.record_events && !self.prof_commands && self.other.is_none();
+        let fast_mode =
+            !self.unfused && !self.record_events && !self.prof_commands && self.other.is_none();
         self.fused_commands = (fast_mode && limit == usize::MAX).then_some(0);
         if let Some(profile) = self.native_profile.as_deref_mut() {
             profile.capped_bursts += u64::from(limit != usize::MAX);
@@ -2993,7 +3132,10 @@ impl TaskExecutor for Vm {
                         yu_log::Severity::Unimplemented | yu_log::Severity::Recoverable
                     );
                     if matches!(d.severity, yu_log::Severity::Unimplemented) {
-                        let name = self.current_cmd().map(|cmd| cmd.name.clone()).unwrap_or_default();
+                        let name = self
+                            .current_cmd()
+                            .map(|cmd| cmd.name.clone())
+                            .unwrap_or_default();
                         self.note_unimplemented(&name);
                     }
                     let positioned = self.locate(d.clone());
@@ -3024,7 +3166,8 @@ impl TaskExecutor for Vm {
 
         match res {
             Ok(out) => {
-                let finishing = matches!(out, StepOutcome::Finish | StepOutcome::ExitProgram { .. });
+                let finishing =
+                    matches!(out, StepOutcome::Finish | StepOutcome::ExitProgram { .. });
                 if !finishing {
                     self.exec_slot = Some((id, st));
                 } else {
@@ -3094,7 +3237,11 @@ impl TaskExecutor for Vm {
 
 impl Vm {
     #[inline(always)]
-    fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
+    fn step_one_fast(
+        &mut self,
+        st: &mut ExecState,
+        task: &mut TaskNode,
+    ) -> Result<StepOutcome, VmError> {
         let script_id = st.script_id;
         let pc = st.pc;
         let entry = match self.op_at_fast(script_id, pc) {
@@ -3139,7 +3286,11 @@ impl Vm {
         }
     }
 
-    fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
+    fn step_one(
+        &mut self,
+        st: &mut ExecState,
+        task: &mut TaskNode,
+    ) -> Result<StepOutcome, VmError> {
         let site = (st.script_id, st.pc);
         let entry = self.op_at(site.0, site.1)?;
 
@@ -3157,7 +3308,10 @@ impl Vm {
                 *slot = slot.saturating_add(1);
             }
             if sample {
-                *self.prof_sites.entry((entry.opcode, site.0, site.1)).or_insert(0) += 1;
+                *self
+                    .prof_sites
+                    .entry((entry.opcode, site.0, site.1))
+                    .or_insert(0) += 1;
             }
         }
         let profile_started = sample.then(Instant::now);
@@ -3209,7 +3363,9 @@ impl Vm {
         if self.compiled.get(index).is_none_or(Option::is_none) {
             self.ensure_script(script_id)?;
         }
-        let table = self.compiled[index].as_ref().expect("script compiled above");
+        let table = self.compiled[index]
+            .as_ref()
+            .expect("script compiled above");
         match table.ops.get(pc as usize) {
             Some(op) => Ok(*op),
             None => Err(diag::fatal(
@@ -3228,7 +3384,9 @@ impl Vm {
         if self.compiled.get(index).is_none_or(Option::is_none) {
             self.ensure_script(script_id)?;
         }
-        let table = self.compiled[index].as_mut().expect("script compiled above");
+        let table = self.compiled[index]
+            .as_mut()
+            .expect("script compiled above");
         if let Some(cmd) = table.cmds.get_mut(pc as usize).and_then(Option::take) {
             return Ok(cmd);
         }

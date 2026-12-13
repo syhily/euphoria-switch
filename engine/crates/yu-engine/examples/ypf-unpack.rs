@@ -9,8 +9,13 @@ fn decode(name: &[u8]) -> String {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let pack = args.next().expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]");
-    let out = PathBuf::from(args.next().expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]"));
+    let pack = args
+        .next()
+        .expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]");
+    let out = PathBuf::from(
+        args.next()
+            .expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]"),
+    );
     let list_only = args.next().as_deref() == Some("--list");
 
     let source = YpfSource::open(Path::new(&pack), Codec::Cp932).expect("open pack");

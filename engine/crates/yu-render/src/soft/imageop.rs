@@ -29,7 +29,12 @@ mod tests {
         Texture {
             width: w,
             height: h,
-            rgba: px.iter().copied().cycle().take((w * h * 4) as usize).collect(),
+            rgba: px
+                .iter()
+                .copied()
+                .cycle()
+                .take((w * h * 4) as usize)
+                .collect(),
         }
     }
 
@@ -38,7 +43,7 @@ mod tests {
         let mut t = tex(1, 1, [10, 20, 30, 0]);
         apply_rect_paint(&mut t, ImageAction::RectPaint, 0x00112233, None).unwrap();
 
-        assert_eq!(t.pixel(0, 0), Some([0x11, 0x22, 0x33, 0xFF]));
+        assert_eq!(t.pixel(0, 0), Some([0x11, 0x22, 0x33, 0xff]));
     }
 
     #[test]
@@ -51,21 +56,33 @@ mod tests {
     #[test]
     fn rectpaint3_writes_argb() {
         let mut t = tex(1, 1, [0, 0, 0, 0]);
-        apply_rect_paint(&mut t, ImageAction::RectPaint3, 0x8040C020, None).unwrap();
-        assert_eq!(t.pixel(0, 0), Some([0x40, 0xC0, 0x20, 0x80]));
+        apply_rect_paint(&mut t, ImageAction::RectPaint3, 0x8040c020, None).unwrap();
+        assert_eq!(t.pixel(0, 0), Some([0x40, 0xc0, 0x20, 0x80]));
     }
 
     #[test]
     fn rectpaint_region_is_inclusive_and_clipped() {
         let mut t = tex(4, 4, [0, 0, 0, 255]);
-        apply_rect_paint(&mut t, ImageAction::RectPaint3, 0xFF00FF00, Some((1, 1, 2, 2))).unwrap();
+        apply_rect_paint(
+            &mut t,
+            ImageAction::RectPaint3,
+            0xff00ff00,
+            Some((1, 1, 2, 2)),
+        )
+        .unwrap();
         assert_eq!(t.pixel(0, 0), Some([0, 0, 0, 255]));
         assert_eq!(t.pixel(1, 1), Some([0, 255, 0, 255]));
         assert_eq!(t.pixel(2, 2), Some([0, 255, 0, 255]));
         assert_eq!(t.pixel(3, 3), Some([0, 0, 0, 255]));
 
         let mut t = tex(2, 2, [0, 0, 0, 255]);
-        apply_rect_paint(&mut t, ImageAction::RectPaint3, 0xFFFF0000, Some((-5, -5, 99, 99))).unwrap();
+        apply_rect_paint(
+            &mut t,
+            ImageAction::RectPaint3,
+            0xffff0000,
+            Some((-5, -5, 99, 99)),
+        )
+        .unwrap();
         assert_eq!(t.pixel(0, 0), Some([255, 0, 0, 255]));
         assert_eq!(t.pixel(1, 1), Some([255, 0, 0, 255]));
     }
@@ -105,7 +122,13 @@ mod scale_tests {
     }
 }
 
-pub fn apply_resize(texture: &mut Texture, x: i64, y: i64, x2: i64, y2: i64) -> Result<(), &'static str> {
+pub fn apply_resize(
+    texture: &mut Texture,
+    x: i64,
+    y: i64,
+    x2: i64,
+    y2: i64,
+) -> Result<(), &'static str> {
     let new_w = i64::from(texture.width) + x + x2;
     let new_h = i64::from(texture.height) + y + y2;
 
@@ -149,7 +172,8 @@ pub fn apply_trim(texture: &mut Texture, mask: i64) {
         (0..tex.width as usize).all(|x| tex.rgba[row + x * 4 + 3] == 0)
     };
     let col_clear = |tex: &Texture, x: u32| -> bool {
-        (0..tex.height as usize).all(|y| tex.rgba[(y * (tex.width as usize) + x as usize) * 4 + 3] == 0)
+        (0..tex.height as usize)
+            .all(|y| tex.rgba[(y * (tex.width as usize) + x as usize) * 4 + 3] == 0)
     };
     let mut top = 0u32;
     let mut bottom = 0u32;
@@ -295,7 +319,14 @@ pub fn blend_transition(from: &Texture, to: &Texture, blend: i64) -> Texture {
     }
 }
 
-pub fn transition_into(base: Texture, from: &Texture, to: &Texture, dx: i64, dy: i64, blend: i64) -> Texture {
+pub fn transition_into(
+    base: Texture,
+    from: &Texture,
+    to: &Texture,
+    dx: i64,
+    dy: i64,
+    blend: i64,
+) -> Texture {
     let dx = dx.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let dy = dy.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let mut out = base;
@@ -402,14 +433,30 @@ pub fn transition2_into(
     out
 }
 
-fn transition_rect(base: &Texture, from: &Texture, dx: i64, dy: i64) -> (i64, i64, i64, i64, usize, usize) {
+fn transition_rect(
+    base: &Texture,
+    from: &Texture,
+    dx: i64,
+    dy: i64,
+) -> (i64, i64, i64, i64, usize, usize) {
     let x_start = dx.max(0);
     let y_start = dy.max(0);
-    let x_end = dx.saturating_add(i64::from(from.width)).min(i64::from(base.width));
-    let y_end = dy.saturating_add(i64::from(from.height)).min(i64::from(base.height));
+    let x_end = dx
+        .saturating_add(i64::from(from.width))
+        .min(i64::from(base.width));
+    let y_end = dy
+        .saturating_add(i64::from(from.height))
+        .min(i64::from(base.height));
     let ux0 = (x_start - dx) as usize;
     let uy0 = (y_start - dy) as usize;
-    (x_start, y_start, x_end.max(x_start), y_end.max(y_start), ux0, uy0)
+    (
+        x_start,
+        y_start,
+        x_end.max(x_start),
+        y_end.max(y_start),
+        ux0,
+        uy0,
+    )
 }
 
 fn transition2_weight_table(k: i32, set2: i64) -> [i32; 256] {
@@ -454,7 +501,12 @@ mod blend_tests {
         Texture {
             width: w,
             height: h,
-            rgba: px.iter().copied().cycle().take((w * h * 4) as usize).collect(),
+            rgba: px
+                .iter()
+                .copied()
+                .cycle()
+                .take((w * h * 4) as usize)
+                .collect(),
         }
     }
 
@@ -627,8 +679,16 @@ mod blend_tests {
             let i = (y * 4 + x) * 4;
             &out.rgba[i..i + 4]
         };
-        assert_eq!(px(0, 0), &[200, 100, 50, 255], "source (1,1) lands at target (0,0)");
-        assert_eq!(px(3, 0), &[10, 20, 30, 255], "outside the rect is unchanged");
+        assert_eq!(
+            px(0, 0),
+            &[200, 100, 50, 255],
+            "source (1,1) lands at target (0,0)"
+        );
+        assert_eq!(
+            px(3, 0),
+            &[10, 20, 30, 255],
+            "outside the rect is unchanged"
+        );
     }
 
     #[test]
@@ -695,7 +755,11 @@ mod blend_tests {
             &[0, 0, 0, 0],
             "out-of-bounds B reads zero; the second row must not be read"
         );
-        assert_eq!(&out.rgba[4..8], &[0, 0, 0, 0], "source x=2 is likewise out of bounds");
+        assert_eq!(
+            &out.rgba[4..8],
+            &[0, 0, 0, 0],
+            "source x=2 is likewise out of bounds"
+        );
     }
 }
 
@@ -711,7 +775,9 @@ mod flip_tests {
         Texture {
             width: 2,
             height: 2,
-            rgba: vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128],
+            rgba: vec![
+                255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128,
+            ],
         }
     }
 
@@ -719,17 +785,37 @@ mod flip_tests {
     fn vertical_swaps_rows_only() {
         let mut t = tex2x2();
         apply_vertical(&mut t);
-        assert_eq!(&t.rgba[0..4], &[0, 0, 255, 255], "new row 0 = old row 1, left");
-        assert_eq!(&t.rgba[4..8], &[255, 255, 255, 128], "new row 0 = old row 1, right");
-        assert_eq!(&t.rgba[8..12], &[255, 0, 0, 255], "new row 1 = old row 0, left");
-        assert_eq!(&t.rgba[12..16], &[0, 255, 0, 255], "new row 1 = old row 0, right");
+        assert_eq!(
+            &t.rgba[0..4],
+            &[0, 0, 255, 255],
+            "new row 0 = old row 1, left"
+        );
+        assert_eq!(
+            &t.rgba[4..8],
+            &[255, 255, 255, 128],
+            "new row 0 = old row 1, right"
+        );
+        assert_eq!(
+            &t.rgba[8..12],
+            &[255, 0, 0, 255],
+            "new row 1 = old row 0, left"
+        );
+        assert_eq!(
+            &t.rgba[12..16],
+            &[0, 255, 0, 255],
+            "new row 1 = old row 0, right"
+        );
     }
 
     #[test]
     fn horizontal_swaps_columns_only_and_roundtrips() {
         let mut t = tex2x2();
         apply_horizontal(&mut t);
-        assert_eq!(&t.rgba[0..4], &[0, 255, 0, 255], "new row 0 left = old row 0 right");
+        assert_eq!(
+            &t.rgba[0..4],
+            &[0, 255, 0, 255],
+            "new row 0 left = old row 0 right"
+        );
         assert_eq!(
             &t.rgba[8..12],
             &[255, 255, 255, 128],
@@ -778,8 +864,16 @@ mod extent_tests {
         apply_resize(&mut t, 5, 2, -3, -1).unwrap();
         assert_eq!((t.width, t.height), (12, 11), "newW=srcW+X+X2");
 
-        assert_eq!(px(&t, 0, 0), [0, 0, 0, 0], "the expanded area is transparent");
-        assert_eq!(px(&t, 5, 2), [0, 0, 7, 255], "original (0,0) lands at (X,Y)");
+        assert_eq!(
+            px(&t, 0, 0),
+            [0, 0, 0, 0],
+            "the expanded area is transparent"
+        );
+        assert_eq!(
+            px(&t, 5, 2),
+            [0, 0, 7, 255],
+            "original (0,0) lands at (X,Y)"
+        );
         assert_eq!(px(&t, 6, 3), [10, 10, 7, 255], "original (1,1)");
     }
 
@@ -796,7 +890,10 @@ mod extent_tests {
     #[test]
     fn resize_rejects_non_positive_and_too_large() {
         let mut t = tex(10, 10);
-        assert!(apply_resize(&mut t, -20, 0, 0, 0).is_err(), "newW<1 should error");
+        assert!(
+            apply_resize(&mut t, -20, 0, 0, 0).is_err(),
+            "newW<1 should error"
+        );
         assert!(
             apply_resize(&mut t, 9000, 0, 0, 0).is_err(),
             "above 0x2000 should error"

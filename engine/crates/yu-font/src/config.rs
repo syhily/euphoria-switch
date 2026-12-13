@@ -69,7 +69,11 @@ impl FontSlot {
             };
             self.no = no;
             if let Ok(info) = source.face_info(face) {
-                self.name = info.families.first().cloned().unwrap_or(info.post_script_name);
+                self.name = info
+                    .families
+                    .first()
+                    .cloned()
+                    .unwrap_or(info.post_script_name);
             }
         }
         if let Some(name) = &cmd.name {
@@ -78,7 +82,11 @@ impl FontSlot {
                     .with_detail(format!("FONT[NAME=\"{name}\"] is not installed")));
             };
             if let Ok(info) = source.face_info(face) {
-                self.name = info.families.first().cloned().unwrap_or(info.post_script_name);
+                self.name = info
+                    .families
+                    .first()
+                    .cloned()
+                    .unwrap_or(info.post_script_name);
             }
         }
         if let Some(v) = cmd.bno {
@@ -130,7 +138,9 @@ impl FontSlot {
         s.gradation = if self.gradation == 0 {
             Gradation::None
         } else {
-            Gradation::Direction { octant: self.gradation }
+            Gradation::Direction {
+                octant: self.gradation,
+            }
         };
         s.rotation = Rotation::from_script(i64::from(self.rotation)).unwrap_or(Rotation::None);
         s.draw_mode = if self.drawmode {

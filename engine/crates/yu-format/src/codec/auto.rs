@@ -156,17 +156,30 @@ fn score_one(codec: Codec, bytes: &[u8], out: &mut Score) {
 fn classify(ch: char, out: &mut Score) {
     let u = u32::from(ch);
     match u {
-        0x3041..=0x30FF => out.kana += 1,
-        0xFF61..=0xFF9F => out.half_kana += 1,
-        0x3400..=0x9FFF => out.han += 1,
-        0x20..=0x7E => {}
-        0x09 | 0x0A | 0x0D => {}
-        0x00..=0x1F => out.controls += 1,
+        0x3041..=0x30ff => out.kana += 1,
+        0xff61..=0xff9f => out.half_kana += 1,
+        0x3400..=0x9fff => out.han += 1,
+        0x20..=0x7e => {}
+        0x09 | 0x0a | 0x0d => {}
+        0x00..=0x1f => out.controls += 1,
         _ => {}
     }
     if matches!(
         ch,
-        '、' | '「' | '」' | '。' | '『' | '』' | '【' | '】' | '・' | 'ー' | '〜' | '…' | '！' | '？' | '　'
+        '、' | '「'
+            | '」'
+            | '。'
+            | '『'
+            | '』'
+            | '【'
+            | '】'
+            | '・'
+            | 'ー'
+            | '〜'
+            | '…'
+            | '！'
+            | '？'
+            | '　'
     ) {
         out.jp_punct += 1;
     }

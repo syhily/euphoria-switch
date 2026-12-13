@@ -62,7 +62,9 @@ impl ScriptKey {
             .or_else(|| cleaned.strip_prefix("0X"))
             .unwrap_or(&cleaned);
         if hex.len() != 8 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(format!("script_key needs 8 hex digits (4 bytes), got `{value}`"));
+            return Err(format!(
+                "script_key needs 8 hex digits (4 bytes), got `{value}`"
+            ));
         }
         let mut key = [0u8; 4];
         for (index, slot) in key.iter_mut().enumerate() {
@@ -125,13 +127,17 @@ impl Project {
             return resolve_v2_key(&samples, table);
         }
 
-        if let Some(bytes) = rx_yuris_key(&samples).filter(|key| validate_key(*key, &samples, command_count)) {
+        if let Some(bytes) =
+            rx_yuris_key(&samples).filter(|key| validate_key(*key, &samples, command_count))
+        {
             return Ok(ScriptKey {
                 bytes,
                 source: KeySource::RxYurisHeader,
             });
         }
-        if let Some(bytes) = editor_vote_key(&samples).filter(|key| validate_key(*key, &samples, command_count)) {
+        if let Some(bytes) =
+            editor_vote_key(&samples).filter(|key| validate_key(*key, &samples, command_count))
+        {
             return Ok(ScriptKey {
                 bytes,
                 source: KeySource::EditorVote,
@@ -152,7 +158,16 @@ impl Project {
         ))
     }
 
-    fn load_key_samples(&self) -> Result<(Vec<Sample>, Option<usize>, Option<yu_format::yscm::CommandTable>), Failure> {
+    fn load_key_samples(
+        &self,
+    ) -> Result<
+        (
+            Vec<Sample>,
+            Option<usize>,
+            Option<yu_format::yscm::CommandTable>,
+        ),
+        Failure,
+    > {
         let source = self.open_source()?;
         let dir = LookupKey::new(b"ysbin", CODEC)
             .map_err(|d| Failure::runtime(format!("failed to build the ysbin key: {d}")))?;
@@ -224,17 +239,24 @@ impl Project {
     }
 }
 
-fn resolve_v2_key(samples: &[Sample], table: &yu_format::yscm::CommandTable) -> Result<ScriptKey, Failure> {
+fn resolve_v2_key(
+    samples: &[Sample],
+    table: &yu_format::yscm::CommandTable,
+) -> Result<ScriptKey, Failure> {
     let mut candidates: Vec<([u8; 4], KeySource)> = Vec::new();
     let push = |bytes: [u8; 4], source: KeySource, out: &mut Vec<([u8; 4], KeySource)>| {
         if !out.iter().any(|(key, _)| *key == bytes) {
             out.push((bytes, source));
         }
     };
-    push([0u8; 4], KeySource::V2Probe { label: "zero" }, &mut candidates);
+    push(
+        [0u8; 4],
+        KeySource::V2Probe { label: "zero" },
+        &mut candidates,
+    );
     push(DEFAULT_KEY_BYTES, KeySource::Default, &mut candidates);
     push(
-        [0x07, 0xB4, 0x02, 0x4A],
+        [0x07, 0xb4, 0x02, 0x4a],
         KeySource::V2Probe {
             label: "legacy-07b4024a",
         },
@@ -244,8 +266,10 @@ fn resolve_v2_key(samples: &[Sample], table: &yu_format::yscm::CommandTable) -> 
         let data = &sample.data;
         if data.len() >= 0x30 {
             push(
-                [data[0x2C], data[0x2D], data[0x2E], data[0x2F]],
-                KeySource::V2Probe { label: "header-0x2c" },
+                [data[0x2c], data[0x2d], data[0x2e], data[0x2f]],
+                KeySource::V2Probe {
+                    label: "header-0x2c",
+                },
                 &mut candidates,
             );
         }
@@ -255,7 +279,9 @@ fn resolve_v2_key(samples: &[Sample], table: &yu_format::yscm::CommandTable) -> 
             for line in 1..=3u32 {
                 push(
                     (line_cipher ^ line).to_le_bytes(),
-                    KeySource::V2Probe { label: "first-line" },
+                    KeySource::V2Probe {
+                        label: "first-line",
+                    },
                     &mut candidates,
                 );
             }
@@ -265,7 +291,8 @@ fn resolve_v2_key(samples: &[Sample], table: &yu_format::yscm::CommandTable) -> 
     let mut passed: Vec<([u8; 4], KeySource)> = Vec::new();
     for (key, source) in &candidates {
         let all_ok = samples.iter().all(|sample| {
-            yu_format::ystb::Segments::decrypt_with_table(&sample.data, key, table, b"key-probe").is_ok()
+            yu_format::ystb::Segments::decrypt_with_table(&sample.data, key, table, b"key-probe")
+                .is_ok()
         });
         if all_ok {
             passed.push((*key, source.clone()));
@@ -298,7 +325,11 @@ fn resolve_v2_key(samples: &[Sample], table: &yu_format::yscm::CommandTable) -> 
 }
 
 fn hex4(bytes: &[u8; 4]) -> String {
-    bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
+    bytes
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn rx_yuris_key(samples: &[Sample]) -> Option<[u8; 4]> {
@@ -326,21 +357,33 @@ fn editor_vote_key(samples: &[Sample]) -> Option<[u8; 4]> {
             continue;
         };
         let args_start = 0x20 + header.inst_index;
-        if header.args_index == 0 || header.args_index % 12 != 0 || args_start + header.args_index > data.len() {
+        if header.args_index == 0
+            || header.args_index % 12 != 0
+            || args_start + header.args_index > data.len()
+        {
             continue;
         }
         let mut at = args_start;
         while at + 12 <= args_start + header.args_index {
             let key = [data[at], data[at + 1], data[at + 2], data[at + 3]];
-            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) ^ u32::from_le_bytes(key);
-            let offset = u32::from_le_bytes(data[at + 8..at + 12].try_into().unwrap()) ^ u32::from_le_bytes(key);
-            if size > 0 && size <= MAX_WINDOW_SIZE && offset <= header.args_data && size <= header.args_data - offset {
+            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap())
+                ^ u32::from_le_bytes(key);
+            let offset = u32::from_le_bytes(data[at + 8..at + 12].try_into().unwrap())
+                ^ u32::from_le_bytes(key);
+            if size > 0
+                && size <= MAX_WINDOW_SIZE
+                && offset <= header.args_data
+                && size <= header.args_data - offset
+            {
                 *votes.entry(key).or_insert(0) += 1;
             }
             at += 12;
         }
     }
-    votes.into_iter().max_by_key(|(_, count)| *count).map(|(key, _)| key)
+    votes
+        .into_iter()
+        .max_by_key(|(_, count)| *count)
+        .map(|(key, _)| key)
 }
 
 struct Header {
@@ -354,7 +397,7 @@ fn header(data: &[u8]) -> Option<Header> {
         return None;
     }
     Some(Header {
-        inst_index: u32::from_le_bytes(data[0x0C..0x10].try_into().unwrap()) as usize,
+        inst_index: u32::from_le_bytes(data[0x0c..0x10].try_into().unwrap()) as usize,
         args_index: u32::from_le_bytes(data[0x10..0x14].try_into().unwrap()) as usize,
         args_data: u32::from_le_bytes(data[0x14..0x18].try_into().unwrap()),
     })
@@ -393,7 +436,11 @@ fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usize>) 
     true
 }
 
-fn scan_one_exe(path: &std::path::Path, samples: &[Sample], command_count: Option<usize>) -> Option<ScriptKey> {
+fn scan_one_exe(
+    path: &std::path::Path,
+    samples: &[Sample],
+    command_count: Option<usize>,
+) -> Option<ScriptKey> {
     const MAX_EXE_BYTES: usize = 64 * 1024 * 1024;
     const MAX_TEXT: usize = 48;
     const MAX_RUNS: usize = 500_000;
@@ -427,7 +474,7 @@ fn ascii_runs<'a>(data: &'a [u8], max_text: usize, max_runs: usize) -> Vec<&'a [
     let mut runs = Vec::new();
     let mut start = 0usize;
     for i in 0..data.len() {
-        if (0x20..=0x7E).contains(&data[i]) {
+        if (0x20..=0x7e).contains(&data[i]) {
             continue;
         }
         if i > start {
@@ -445,11 +492,15 @@ fn ascii_runs<'a>(data: &'a [u8], max_text: usize, max_runs: usize) -> Vec<&'a [
 }
 
 fn is_script_name(name: &[u8]) -> bool {
-    name.len() == 12 && name.starts_with(b"yst") && name.ends_with(b".ybn") && name[3..8].iter().all(u8::is_ascii_digit)
+    name.len() == 12
+        && name.starts_with(b"yst")
+        && name.ends_with(b".ybn")
+        && name[3..8].iter().all(u8::is_ascii_digit)
 }
 
 fn has_extension(path: &std::path::Path, ext: &str) -> bool {
-    path.extension().is_some_and(|value| value.eq_ignore_ascii_case(ext))
+    path.extension()
+        .is_some_and(|value| value.eq_ignore_ascii_case(ext))
 }
 
 #[cfg(test)]
@@ -458,7 +509,7 @@ mod tests {
 
     #[test]
     fn script_key_parse_hex_accepts_all_documented_forms() {
-        let expected = [0xD3, 0x6F, 0xAC, 0x96];
+        let expected = [0xd3, 0x6f, 0xac, 0x96];
         for value in [
             "D36FAC96",
             "d36fac96",
@@ -482,7 +533,11 @@ mod tests {
 
     fn synthetic_script(key: [u8; 4]) -> Vec<u8> {
         fn xor(bytes: &[u8], key: [u8; 4]) -> Vec<u8> {
-            bytes.iter().enumerate().map(|(i, b)| b ^ key[i & 3]).collect()
+            bytes
+                .iter()
+                .enumerate()
+                .map(|(i, b)| b ^ key[i & 3])
+                .collect()
         }
         let mut out = Vec::new();
         out.extend_from_slice(b"YSTB");
@@ -576,7 +631,7 @@ mod tests {
 
     #[test]
     fn v2_probe_recovers_legacy_key() {
-        let key = [0x07, 0xB4, 0x02, 0x4A];
+        let key = [0x07, 0xb4, 0x02, 0x4a];
         let table = v2_table(292);
         let samples = vec![Sample {
             data: synthetic_v2(key, 292),
@@ -594,7 +649,8 @@ mod tests {
             data: synthetic_v2(DEFAULT_KEY_BYTES, 292),
             version: 292,
         }];
-        let found = resolve_v2_key(&samples, &table).expect("V2 bootstrap should hit the default key");
+        let found =
+            resolve_v2_key(&samples, &table).expect("V2 bootstrap should hit the default key");
         assert_eq!(found.bytes, DEFAULT_KEY_BYTES);
     }
 
@@ -606,12 +662,16 @@ mod tests {
             version: 292,
         }];
         let error = resolve_v2_key(&samples, &table).unwrap_err();
-        assert!(error.to_string().contains("V2 key bootstrap failed"), "{}", error);
+        assert!(
+            error.to_string().contains("V2 key bootstrap failed"),
+            "{}",
+            error
+        );
     }
 
     #[test]
     fn rx_yuris_reads_first_window_offset() {
-        let key = [0x43, 0x2F, 0x06, 0xB0];
+        let key = [0x43, 0x2f, 0x06, 0xb0];
         let samples = vec![sample(key)];
         assert_eq!(rx_yuris_key(&samples), Some(key));
         assert!(validate_key(key, &samples, Some(119)));
@@ -626,7 +686,7 @@ mod tests {
 
     #[test]
     fn wrong_key_fails_self_check() {
-        let samples = vec![sample([0x43, 0x2F, 0x06, 0xB0])];
+        let samples = vec![sample([0x43, 0x2f, 0x06, 0xb0])];
         assert!(!validate_key(DEFAULT_KEY_BYTES, &samples, Some(119)));
     }
 
@@ -638,7 +698,9 @@ mod tests {
 
         let dir = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join(format!(
             "fake-key-{}-{}.exe",

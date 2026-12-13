@@ -10,16 +10,28 @@ const TABLES: &[(&str, &str, &str)] = &[
     ("terminology", "bans", "译文用词|译法|级别|说明"),
     ("terminology", "conditional", "范围|译文用词|译法|说明"),
     ("terminology", "overrides", "范围|日文|译法|理由"),
-    ("terminology", "restricted", "限定译名|日文词形|允许范围|说明"),
+    (
+        "terminology",
+        "restricted",
+        "限定译名|日文词形|允许范围|说明",
+    ),
     ("terminology", "exemptions", "禁用词|保留词"),
     ("terminology", "groups", "词组|日文词形"),
-    ("voices", "profiles", "角色|身份|常用口吻|情绪与阶段变化|关联名签"),
+    (
+        "voices",
+        "profiles",
+        "角色|身份|常用口吻|情绪与阶段变化|关联名签",
+    ),
     ("voices", "addresses", "说话人|日文称呼|对象|对读译法"),
     ("checks", "bindings", "绑定 ID|核对要求"),
     ("checks", "passes", "审次 ID|标题|审校要点"),
     ("checks", "mechanical", "规则 ID|判定|等级|处理"),
     ("decisions", "triggers", "判例 ID|日文触发词|对应小节"),
-    ("h-scene-review", "nemu kanae rinne rika natsuki", "阶段|连读时的判断"),
+    (
+        "h-scene-review",
+        "nemu kanae rinne rika natsuki",
+        "阶段|连读时的判断",
+    ),
     ("h-scene-review", "school", "场景|说话人与转折"),
     ("scenes", "routes", "路线|场号范围"),
     ("scenes", "stages", "阶段|场号范围|剧情|对读重点"),
@@ -43,7 +55,10 @@ fn declarations(name: &str, speakers: &[&str]) -> BTreeMap<String, &'static str>
     }
     if name == "scenes.md" {
         for i in 1..=17 {
-            result.insert(format!("scenes.index.seg{i:02}"), "场景|H 行|主要说话人|样例 key");
+            result.insert(
+                format!("scenes.index.seg{i:02}"),
+                "场景|H 行|主要说话人|样例 key",
+            );
             if i != 1 {
                 result.insert(format!("scenes.focus.seg{i:02}"), "场景|类型|事件|审校要点");
             }
@@ -92,7 +107,9 @@ fn table(
         errors.push(format!("{file}:{first} 空表"));
         return;
     };
-    let last = (begin..end).rfind(|&i| !lines[i].trim().is_empty()).unwrap();
+    let last = (begin..end)
+        .rfind(|&i| !lines[i].trim().is_empty())
+        .unwrap();
     if !starts.contains(&begin) || last < begin + 2 {
         errors.push(format!(
             "{file}:{} [TR101] 需要 GitHub 可识别的表头、分隔行和数据行",
@@ -102,7 +119,9 @@ fn table(
     for i in begin..=last {
         let at = format!("{file}:{}", i + 1);
         let Some(values) = cells(lines[i]) else {
-            errors.push(format!("{at} [TR102] 表格行须以 | 开头和结尾，表内不可断行"));
+            errors.push(format!(
+                "{at} [TR102] 表格行须以 | 开头和结尾，表内不可断行"
+            ));
             continue;
         };
         if values.len() != columns.len()
@@ -128,12 +147,18 @@ fn table(
                 errors.push(format!("{at} [TR105] 无效分隔行"));
             }
         } else {
-            if lines[i].trim_matches(['|', '-', ':', ' ']).is_empty() || starts.contains(&i) || values == columns {
+            if lines[i].trim_matches(['|', '-', ':', ' ']).is_empty()
+                || starts.contains(&i)
+                || values == columns
+            {
                 errors.push(format!("{at} [TR106] 表格内出现多余表头或分隔行"));
             }
             for (col, value) in columns.iter().zip(&values) {
-                if *col == "级别" && !matches!(*value, "固定" | "参考" | "复核" | "禁用") {
-                    errors.push(format!("{at} [TR107] 未知级别 {value}，应为固定、参考、复核或禁用"));
+                if *col == "级别" && !matches!(*value, "固定" | "参考" | "复核" | "禁用")
+                {
+                    errors.push(format!(
+                        "{at} [TR107] 未知级别 {value}，应为固定、参考、复核或禁用"
+                    ));
                 }
                 if matches!(
                     *col,
@@ -153,10 +178,14 @@ fn table(
                     }
                 }
                 if matches!(*col, "场号范围" | "场号" | "场景" | "阶段")
-                    && (file.ends_with("scenes.md") && *col != "阶段" || file.ends_with("h-scene-review.md"))
+                    && (file.ends_with("scenes.md") && *col != "阶段"
+                        || file.ends_with("h-scene-review.md"))
                 {
                     static SCOPE: LazyLock<Regex> = LazyLock::new(|| {
-                        Regex::new(r"^s?[0-9]+(?:[–-]s?[0-9]+)?(?:(?:、| → )s?[0-9]+(?:[–-]s?[0-9]+)?)*$").unwrap()
+                        Regex::new(
+                            r"^s?[0-9]+(?:[–-]s?[0-9]+)?(?:(?:、| → )s?[0-9]+(?:[–-]s?[0-9]+)?)*$",
+                        )
+                        .unwrap()
                     });
                     if !SCOPE.is_match(value)
                         || value
@@ -172,8 +201,10 @@ fn table(
 }
 
 fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
-    let anchor =
-        Regex::new(r"^- `word:s[0-9]+:pc[0-9]+`(?:(?:、| 与 |＋)`word:s[0-9]+:pc[0-9]+`|–`pc[0-9]+`)*$").unwrap();
+    let anchor = Regex::new(
+        r"^- `word:s[0-9]+:pc[0-9]+`(?:(?:、| 与 |＋)`word:s[0-9]+:pc[0-9]+`|–`pc[0-9]+`)*$",
+    )
+    .unwrap();
     let mut owner = None;
     let mut positive = None;
     let mut quotes = 0;
@@ -205,7 +236,11 @@ fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
                 quotes += 1;
                 total += 1;
             }
-            _ if positive == Some(true) && (line.starts_with("  >") || line.starts_with("  ——")) => (),
+            _ if positive == Some(true)
+                && (line.starts_with("  >") || line.starts_with("  ——")) =>
+            {
+                ()
+            }
             _ if positive == Some(false) && line.starts_with("> ") => quotes += 1,
             _ if positive == Some(false) && line.starts_with("问题：") => (),
             _ => errors.push(bad("例句坐标、标题或引用缩进有误")),
@@ -213,7 +248,11 @@ fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
     }
     let blocks = raw.split("\n- `word:").skip(1);
     for block in blocks {
-        let mut body = block.lines().skip(1).take_while(|s| s.starts_with("  ")).peekable();
+        let mut body = block
+            .lines()
+            .skip(1)
+            .take_while(|s| s.starts_with("  "))
+            .peekable();
         if !body.peek().is_some_and(|s| s.starts_with("  > "))
             || !body
                 .by_ref()
@@ -254,7 +293,10 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
         let mut expected = declarations(name, &speakers);
         let marked = !expected.is_empty();
         let lines: Vec<_> = raw.lines().collect();
-        if !raw.starts_with("# ") || lines.iter().filter(|l| l.starts_with("# ")).count() != 1 || lines.len() < 3 {
+        if !raw.starts_with("# ")
+            || lines.iter().filter(|l| l.starts_with("# ")).count() != 1
+            || lines.len() < 3
+        {
             errors.push(format!("{file}:1 [TR100] 要求唯一一级标题和正文"));
         }
         let offsets: Vec<_> = std::iter::once(0)
@@ -279,8 +321,10 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                     };
                     if !source.is_some_and(|s| {
                         anchor.is_empty()
-                            || s.lines()
-                                .any(|l| l.starts_with('#') && slug(l.trim_start_matches('#').trim()) == anchor)
+                            || s.lines().any(|l| {
+                                l.starts_with('#')
+                                    && slug(l.trim_start_matches('#').trim()) == anchor
+                            })
                     }) {
                         errors.push(format!("{file}:{} [TR130] 失效链接 {dest_url}", i + 1));
                     }
@@ -298,7 +342,10 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
             {
                 errors.push(format!("{at} 零宽字符或合并冲突标记"));
             }
-            if let Some(id) = line.strip_prefix("<!-- yu:table ").and_then(|s| s.strip_suffix(" -->")) {
+            if let Some(id) = line
+                .strip_prefix("<!-- yu:table ")
+                .and_then(|s| s.strip_suffix(" -->"))
+            {
                 if active.is_some() || !comments.contains(&i) {
                     errors.push(format!("{at} [TR110] 声明嵌套或被 Markdown 隐藏"));
                 }
@@ -317,7 +364,9 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                     errors.push(format!("{at} [TR113] 结束标记前需空行"));
                 }
             } else if line.trim_start().starts_with("<!-- yu:")
-                || (active.is_none() && marked && (line.trim().starts_with('|') || starts.contains(&i)))
+                || (active.is_none()
+                    && marked
+                    && (line.trim().starts_with('|') || starts.contains(&i)))
             {
                 errors.push(format!("{at} [TR114] 未声明的表格或无效标记"));
             }
@@ -351,9 +400,19 @@ mod tests {
         let mut sources = Index::load(&root)?.sources;
         for (file, needle, bad, code) in [
             ("glossary.md", "| 高遠恵輔 |", " 高遠恵輔 |", "TR102"),
-            ("glossary.md", "| 高遠恵輔 |", "| 高遠恵輔 | 多余 |", "TR103"),
+            (
+                "glossary.md",
+                "| 高遠恵輔 |",
+                "| 高遠恵輔 | 多余 |",
+                "TR103",
+            ),
             ("glossary.md", "| 日文 | 译法 |", "| 原词 | 译法 |", "TR104"),
-            ("glossary.md", "glossary.people", "glossary.address", "TR111"),
+            (
+                "glossary.md",
+                "glossary.people",
+                "glossary.address",
+                "TR111",
+            ),
             ("glossary.md", "| 固定 |", "| 强制 |", "TR107"),
             ("examples.md", "  > ", "> ", "TR120"),
             ("scenes.md", "#逐句关联", "#不存在", "TR130"),

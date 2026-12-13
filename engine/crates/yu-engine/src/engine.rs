@@ -6,16 +6,15 @@ use std::time::Instant;
 
 use crate::host_paths::{HostPathOverrides, PlatformHome as HostPlatformHome};
 use yu_gfx::{
-    json, probe_order_from_codes, probe_order_from_codes_v500, CompositorFrame, GfxConfig, GfxHost, GfxState, Op,
-    PassTarget, SizeU32, TextureRef, TextureSampler, Viewport,
+    json, probe_order_from_codes, probe_order_from_codes_v500, CompositorFrame, GfxConfig, GfxHost,
+    GfxState, Op, PassTarget, SizeU32, TextureRef, TextureSampler, Viewport,
 };
 use yu_render::core::{png, RenderPhases, RenderReport, Surface, TextureStore};
 use yu_render::soft::{frame_has_drawable_output, SoftRenderer};
 use yu_render::wgpu::{DeviceOptions, GpuBackend, WgpuRenderer};
 use yu_rt::input::{InputFrame, InputTimeline};
 use yu_rt::{BootConfig, HostClock, Vm};
-use yu_save::NativeSaveFs;
-use yu_save::{SaveHost, SaveState};
+use yu_save::{NativeSaveFs, SaveHost, SaveState};
 use yu_sound::{SoundHost, SoundLoader, SoundState};
 
 use crate::project::{Project, CODEC};
@@ -470,7 +469,8 @@ struct MovieAudioDelta {
 }
 
 pub fn frame_total_to_diag(frame_diag: &yu_gfx::FrameDiag) -> yu_log::Diag {
-    let severity = yu_log::Severity::parse_str(frame_diag.severity).unwrap_or(yu_log::Severity::Recoverable);
+    let severity =
+        yu_log::Severity::parse_str(frame_diag.severity).unwrap_or(yu_log::Severity::Recoverable);
     let where_ = match frame_diag.at.first() {
         Some(at) => yu_log::Loc::script(at.script.clone(), None, at.pc, at.cmd.clone()),
         None => yu_log::Loc::None,
@@ -511,7 +511,10 @@ pub(crate) fn text_paint(glyphs: Vec<yu_render::core::GlyphPlacement>) -> yu_gfx
     })
 }
 
-pub(crate) fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render::core::TextComposer>>) {
+pub(crate) fn connect_command_text(
+    state: &mut GfxState,
+    composer: Rc<RefCell<yu_render::core::TextComposer>>,
+) {
     state.set_text_rasterizer(move |draw| {
         let glyphs = composer.borrow_mut().collect_glyphs(draw).ok()?;
         Some(text_paint(glyphs))
@@ -543,7 +546,9 @@ impl Renderer {
     fn reset(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.reset(),
-            Renderer::Wgpu { renderer, check, .. } => {
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
                 renderer.reset();
                 if let Some(soft) = check.as_mut() {
                     soft.reset();
@@ -583,7 +588,9 @@ impl Renderer {
     fn add_font_bytes(&mut self, bytes: &[Vec<u8>]) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().add_font_bytes(bytes),
-            Renderer::Wgpu { renderer, check, .. } => {
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
                 renderer.text_composer().add_font_bytes(bytes);
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().add_font_bytes(bytes);
@@ -595,7 +602,9 @@ impl Renderer {
     pub fn warm_text(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.warm_text(),
-            Renderer::Wgpu { renderer, check, .. } => {
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
                 renderer.warm_text();
                 if let Some(soft) = check.as_mut() {
                     soft.warm_text();
@@ -616,7 +625,9 @@ impl Renderer {
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         match self {
             Renderer::Soft(renderer) => renderer.glyph_cache_stats(),
-            Renderer::Wgpu { renderer, check, .. } => renderer
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => renderer
                 .glyph_cache_stats()
                 .or_else(|| check.as_ref().and_then(|soft| soft.glyph_cache_stats())),
         }
@@ -639,7 +650,9 @@ impl Renderer {
     fn set_default_font(&mut self, family: Option<String>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_default_font(family),
-            Renderer::Wgpu { renderer, check, .. } => {
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
                 renderer.text_composer().set_default_font(family.clone());
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().set_default_font(family);
@@ -658,14 +671,18 @@ impl Renderer {
     fn engine_default_names_cp932(&mut self) -> Vec<Vec<u8>> {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().engine_default_names_cp932(),
-            Renderer::Wgpu { renderer, .. } => renderer.text_composer().engine_default_names_cp932(),
+            Renderer::Wgpu { renderer, .. } => {
+                renderer.text_composer().engine_default_names_cp932()
+            }
         }
     }
 
     fn set_text_tunnel(&mut self, tunnel: Option<yu_format::text::TunnelTable>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_tunnel(tunnel),
-            Renderer::Wgpu { renderer, check, .. } => {
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
                 renderer.text_composer().set_tunnel(tunnel.clone());
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().set_tunnel(tunnel);
@@ -677,8 +694,12 @@ impl Renderer {
     fn set_text_transform(&mut self, transform: std::sync::Arc<yu_format::text::TextTransform>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_transform(Some(transform)),
-            Renderer::Wgpu { renderer, check, .. } => {
-                renderer.text_composer().set_transform(Some(transform.clone()));
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
+                renderer
+                    .text_composer()
+                    .set_transform(Some(transform.clone()));
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().set_transform(Some(transform));
                 }
@@ -709,12 +730,18 @@ impl Renderer {
                 let out = renderer.render_frame(frame);
                 Ok((out.surface, Arc::new(out.report), None))
             }
-            Renderer::Wgpu { renderer, check, .. } => {
+            Renderer::Wgpu {
+                renderer, check, ..
+            } => {
                 if check.is_none() {
                     let streaming = renderer
                         .render_frame_streaming(frame)
                         .map_err(|d| Failure::runtime(format!("wgpu render failed: {d}")))?;
-                    let screen = Some((streaming.screen_id, streaming.screen_width, streaming.screen_height));
+                    let screen = Some((
+                        streaming.screen_id,
+                        streaming.screen_width,
+                        streaming.screen_height,
+                    ));
                     return Ok((streaming.surface, Arc::new(streaming.report), screen));
                 }
 
@@ -932,8 +959,15 @@ impl Engine {
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
 
         let renderer_started = Instant::now();
-        let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
-        state.borrow_mut().set_resident_assets(store.resident_assets());
+        let store = TextureStore::new_with_tuning(
+            Box::new(project.mount()?),
+            CODEC,
+            probe_order.clone(),
+            opts.tuning,
+        );
+        state
+            .borrow_mut()
+            .set_resident_assets(store.resident_assets());
         let mut renderer = match opts.backend {
             Backend::Soft => Renderer::Soft(SoftRenderer::new_with_tuning(store, opts.tuning)),
             Backend::Wgpu => {
@@ -951,8 +985,12 @@ impl Engine {
                 })?;
                 let configured = opts.reconcile;
                 let check = if opts.reconcile {
-                    let store =
-                        TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
+                    let store = TextureStore::new_with_tuning(
+                        Box::new(project.mount()?),
+                        CODEC,
+                        probe_order,
+                        opts.tuning,
+                    );
                     Some(SoftRenderer::new_with_tuning(store, opts.tuning))
                 } else {
                     None
@@ -1019,11 +1057,14 @@ impl Engine {
                         opts.font_bytes.len()
                     ))
                 })?;
-                let family = yu_font::families_from_bytes(bytes).into_iter().next().ok_or_else(|| {
-                    Failure::runtime(format!(
+                let family = yu_font::families_from_bytes(bytes)
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| {
+                        Failure::runtime(format!(
                         "font_bytes[{index}] has no usable family (fontdb did not recognize it)"
                     ))
-                })?;
+                    })?;
                 if opts.font_lock {
                     renderer.set_force_font(Some(family.clone()));
                     log::info!(
@@ -1425,12 +1466,19 @@ impl Engine {
                     }
                     Op::Copy(copy) => {
                         summary.copy_ops += 1;
-                        copy_chain.push(format!("{:?}→{} {:?}", copy.source, copy.dest.display(), copy.kind));
+                        copy_chain.push(format!(
+                            "{:?}→{} {:?}",
+                            copy.source,
+                            copy.dest.display(),
+                            copy.kind
+                        ));
                         copy.dest.display()
                     }
                     Op::Image(image) => {
                         summary.image_ops += 1;
-                        *image_actions.entry(image.action.name().to_string()).or_insert(0) += 1;
+                        *image_actions
+                            .entry(image.action.name().to_string())
+                            .or_insert(0) += 1;
                         image_chain.push(format!(
                             "{}→{}{}{}{}{}",
                             image.source.display(),
@@ -1531,7 +1579,9 @@ impl Engine {
 
     pub fn wgpu_reconciled(&self) -> Option<bool> {
         match &self.renderer {
-            Renderer::Wgpu { check, configured, .. } => {
+            Renderer::Wgpu {
+                check, configured, ..
+            } => {
                 if !*configured {
                     return None;
                 }
@@ -1593,7 +1643,9 @@ impl Engine {
     pub fn tick_realtime_at(&mut self, now: Instant) -> CliResult<RenderedFrame> {
         let (now_ms, delta_ms, dropped_ms) = self.clock.advance(now);
         self.last_clock_drop_ms = dropped_ms;
-        if dropped_ms > 0 && (self.clock.dropped_frames <= 3 || self.clock.dropped_frames % 600 == 0) {
+        if dropped_ms > 0
+            && (self.clock.dropped_frames <= 3 || self.clock.dropped_frames % 600 == 0)
+        {
             log::warn!(
                 target: "yu-cli::engine",
                 "[clock] explicit max_step cap dropped {dropped_ms}ms this frame; {}ms / {} frames total —— \
@@ -1638,13 +1690,19 @@ impl Engine {
     }
 
     fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
-        let vm = self.vm.as_mut().ok_or_else(|| Failure::runtime("engine not started"))?;
+        let vm = self
+            .vm
+            .as_mut()
+            .ok_or_else(|| Failure::runtime("engine not started"))?;
         let tick_started = Instant::now();
 
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.frame % 60 == 0 || self.prefetch_scripts_scratch != self.prefetch_scripts {
-                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
+                std::mem::swap(
+                    &mut self.prefetch_scripts,
+                    &mut self.prefetch_scripts_scratch,
+                );
                 let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
                 if !keys.is_empty() {
                     let queued = self.renderer.prefetch_assets(&keys);
@@ -1700,7 +1758,10 @@ impl Engine {
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.prefetch_scripts_scratch != self.prefetch_scripts {
-                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
+                std::mem::swap(
+                    &mut self.prefetch_scripts,
+                    &mut self.prefetch_scripts_scratch,
+                );
                 let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
                 if !keys.is_empty() {
                     let queued = self.renderer.prefetch_assets(&keys);
@@ -1725,7 +1786,9 @@ impl Engine {
         }
         let mut sound_stats = yu_sound::DecodeStats::default();
         if let Some(sound) = &self.sound {
-            let mut guard = sound.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut guard = sound
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             sound_stats = guard.take_decode_stats();
             let mut fresh = guard.take_diags();
             self.sound_diags.append(&mut fresh);
@@ -1741,8 +1804,8 @@ impl Engine {
         self.events_drained += events.len() as u64;
 
         let text_frame = if vm.text_output_mode() == 1 {
-            let same =
-                vm.text_layer_id() == self.text_layer_seq.as_slice() && vm.text_page_clear_seq() == self.text_page_seq;
+            let same = vm.text_layer_id() == self.text_layer_seq.as_slice()
+                && vm.text_page_clear_seq() == self.text_page_seq;
             let since = if same { self.text_applied } else { 0 };
             let frame = vm.text_frame(since);
             self.text_applied = frame.total_steps;
@@ -1890,7 +1953,9 @@ impl Engine {
                 }
                 for draw in frame.text_draws.iter() {
                     let Some(image) = &draw.image else { continue };
-                    if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
+                    if !self.renderer.asset_cached(&image.asset)
+                        && seen.insert(image.asset.as_slice())
+                    {
                         missing_assets.push(image.asset.clone());
                     }
                 }
@@ -1960,10 +2025,12 @@ impl Engine {
                     Renderer::Wgpu { renderer, .. } => {
                         for id in fresh {
                             if let Some(surface) = renderer.read_snapshot(id) {
-                                bridge
-                                    .0
-                                    .borrow_mut()
-                                    .insert_mirror(id, surface.width, surface.height, surface.rgba);
+                                bridge.0.borrow_mut().insert_mirror(
+                                    id,
+                                    surface.width,
+                                    surface.height,
+                                    surface.rgba,
+                                );
                             }
                         }
                     }
@@ -2015,7 +2082,10 @@ impl Engine {
         self.last_render = Some(report);
         push_history(&mut self.tick_history, tick_ms);
         push_history(&mut self.render_history, render_ms);
-        Ok(RenderedFrame { surface, report: out })
+        Ok(RenderedFrame {
+            surface,
+            report: out,
+        })
     }
 
     pub fn set_timeline(&mut self, timeline: InputTimeline) {
@@ -2101,7 +2171,11 @@ impl Engine {
         self.vm.as_ref().map(|vm| (vm.tick_now_ms(), vm.start_ms()))
     }
 
-    pub fn read_sysvar(&self, id: u16, indices: &[i64]) -> Option<Result<yu_rt::value::Value, yu_log::Diag>> {
+    pub fn read_sysvar(
+        &self,
+        id: u16,
+        indices: &[i64],
+    ) -> Option<Result<yu_rt::value::Value, yu_log::Diag>> {
         self.vm.as_ref().map(|vm| vm.debug_sysvar(id, indices))
     }
 
@@ -2159,7 +2233,10 @@ impl Engine {
     }
 
     pub fn take_diags(&mut self) -> Vec<yu_log::Diag> {
-        self.vm.as_mut().map(|vm| vm.take_diags()).unwrap_or_default()
+        self.vm
+            .as_mut()
+            .map(|vm| vm.take_diags())
+            .unwrap_or_default()
     }
 
     pub fn set_registry_host(&mut self, host: Box<dyn yu_rt::event::RegistryHost>) {
@@ -2187,7 +2264,12 @@ impl Engine {
         }
     }
 
-    pub fn answer_dialog(&mut self, id: u64, button: u8, text: Option<&[u8]>) -> Result<(), yu_log::Diag> {
+    pub fn answer_dialog(
+        &mut self,
+        id: u64,
+        button: u8,
+        text: Option<&[u8]>,
+    ) -> Result<(), yu_log::Diag> {
         match self.vm.as_mut() {
             Some(vm) => vm.answer_dialog(id, button, text),
             None => Err(yu_rt::diag::recoverable(
@@ -2204,7 +2286,9 @@ impl Engine {
 
     #[doc(hidden)]
     pub fn debug_text_state(&self) -> Option<(Vec<u8>, Vec<u8>)> {
-        self.vm.as_ref().map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
+        self.vm
+            .as_ref()
+            .map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
     }
 
     #[doc(hidden)]
@@ -2309,7 +2393,10 @@ impl Engine {
             let sound = self.sound.as_ref()?;
             let state = sound.lock().ok()?;
             let pts = state.movie_audio_audible_pts().map(|pts| pts * 1000.0);
-            let device_ms = self.audio.as_ref().map_or(0, |audio| u64::from(audio.latency_ms()));
+            let device_ms = self
+                .audio
+                .as_ref()
+                .map_or(0, |audio| u64::from(audio.latency_ms()));
             (pts, device_ms)
         };
 
@@ -2373,14 +2460,25 @@ impl Engine {
 
         let mut spare_frame = None;
         if let Some((width, height, rgba)) = pixels {
-            spare_frame = self.renderer.textures_mut().insert_rgba(MOVIE_KEY, width, height, rgba);
+            spare_frame = self
+                .renderer
+                .textures_mut()
+                .insert_rgba(MOVIE_KEY, width, height, rgba);
         }
         let geometry = vm.movie_state().geometry;
         let (win_w, win_h) = (self.viewport.width as f64, self.viewport.height as f64);
         let (movie_w, movie_h) = media.map_or((win_w, win_h), |(w, h)| (w as f64, h as f64));
 
-        let sx = if geometry.sx > 0.0 { geometry.sx } else { movie_w };
-        let sy = if geometry.sy > 0.0 { geometry.sy } else { movie_h };
+        let sx = if geometry.sx > 0.0 {
+            geometry.sx
+        } else {
+            movie_w
+        };
+        let sy = if geometry.sy > 0.0 {
+            geometry.sy
+        } else {
+            movie_h
+        };
         let width = (sx * win_w / movie_w.max(1.0)).round() as i64;
         let height = (sy * win_h / movie_h.max(1.0)).round() as i64;
         let rect = yu_gfx::RectI {
@@ -2389,10 +2487,12 @@ impl Engine {
             width: width.max(1),
             height: height.max(1),
         };
-        state.borrow_mut().set_movie_overlay(Some(yu_gfx::MovieOverlay {
-            asset: MOVIE_KEY.to_vec(),
-            rect,
-        }));
+        state
+            .borrow_mut()
+            .set_movie_overlay(Some(yu_gfx::MovieOverlay {
+                asset: MOVIE_KEY.to_vec(),
+                rect,
+            }));
         if let Some(spare) = spare_frame {
             if let Some(host) = vm.movie_host_mut() {
                 host.recycle_frame_buffer(spare);
@@ -2403,8 +2503,10 @@ impl Engine {
     fn sync_subtitles(&mut self, _now_ms: u64) {
         if !self.subtitles_checked {
             self.subtitles_checked = true;
-            self.subtitles =
-                crate::subtitles::SubtitleStore::discover_with_fallback(self.project.root(), self.project.patch_root());
+            self.subtitles = crate::subtitles::SubtitleStore::discover_with_fallback(
+                self.project.root(),
+                self.project.patch_root(),
+            );
         }
         if self.subtitles.is_none() {
             return;
@@ -2452,7 +2554,8 @@ impl Engine {
         let movie = self.vm.as_ref().map(|vm| vm.movie_state());
         if let Some(state) = movie {
             if state.playing {
-                if let (Some(file), Some(clock)) = (state.file.as_deref(), self.last_movie_av_clock) {
+                if let (Some(file), Some(clock)) = (state.file.as_deref(), self.last_movie_av_clock)
+                {
                     if store.track_for_key(file).is_some() {
                         return Some((file.to_vec(), clock));
                     }
@@ -2488,12 +2591,17 @@ impl Engine {
             .expect("already initialized above")
             .render(text);
 
-        let _ = self
-            .renderer
-            .textures_mut()
-            .insert_rgba(SUBTITLE_KEY, bitmap.width, bitmap.height, bitmap.rgba);
+        let _ = self.renderer.textures_mut().insert_rgba(
+            SUBTITLE_KEY,
+            bitmap.width,
+            bitmap.height,
+            bitmap.rgba,
+        );
 
-        let (win_w, win_h) = (i64::from(self.viewport.width), i64::from(self.viewport.height));
+        let (win_w, win_h) = (
+            i64::from(self.viewport.width),
+            i64::from(self.viewport.height),
+        );
         let margin = ((60 * win_h) / 806).max(8);
         let rect = yu_gfx::RectI {
             x: ((win_w - i64::from(bitmap.width)) / 2).max(0),
@@ -2502,10 +2610,12 @@ impl Engine {
             height: i64::from(bitmap.height),
         };
         if let Some(state) = &self.state {
-            state.borrow_mut().set_subtitle_overlay(Some(yu_gfx::SubtitleOverlay {
-                asset: SUBTITLE_KEY.to_vec(),
-                rect,
-            }));
+            state
+                .borrow_mut()
+                .set_subtitle_overlay(Some(yu_gfx::SubtitleOverlay {
+                    asset: SUBTITLE_KEY.to_vec(),
+                    rect,
+                }));
         }
         Ok(())
     }
@@ -2525,7 +2635,12 @@ impl Engine {
         let audio_free = self
             .sound
             .as_ref()
-            .and_then(|sound| sound.lock().ok().map(|state| state.movie_audio_free_frames()))
+            .and_then(|sound| {
+                sound
+                    .lock()
+                    .ok()
+                    .map(|state| state.movie_audio_free_frames())
+            })
             .unwrap_or(usize::MAX);
         let probe = {
             let Some(vm) = self.vm.as_mut() else {
@@ -2541,14 +2656,17 @@ impl Engine {
                         state.playing,
                         state.volume,
                         state.file.clone(),
-                        vm.movie_host_mut().map_or("none", |host| host.backend_label()),
+                        vm.movie_host_mut()
+                            .map_or("none", |host| host.backend_label()),
                     )
                 };
 
                 let info = vm
                     .movie_host_mut()
                     .and_then(|host| host.take_audio_limited(&mut buf, audio_free));
-                let written = vm.movie_host_mut().and_then(|host| host.audio_written_pts());
+                let written = vm
+                    .movie_host_mut()
+                    .and_then(|host| host.audio_written_pts());
                 Some(Probe {
                     playing,
                     volume,
@@ -2616,7 +2734,11 @@ impl Engine {
                                 let (src, out) = state.movie_audio_rates();
                                 if out > 0 {
                                     self.movie_audio_born = true;
-                                    let resample = if src == out { "passthrough" } else { "resampled" };
+                                    let resample = if src == out {
+                                        "passthrough"
+                                    } else {
+                                        "resampled"
+                                    };
                                     log::warn!(
                                         target: "yu-kernel",
                                         "[movie] audio ready {}Hz {}ch → device {}Hz ({resample}, first chunk {} i16)",
@@ -2826,9 +2948,12 @@ impl Engine {
 
     #[must_use]
     pub fn take_audio_capture(&self) -> Option<Vec<f32>> {
-        self.sound
-            .as_ref()
-            .and_then(|sound| sound.lock().ok().and_then(|state| state.take_debug_capture()))
+        self.sound.as_ref().and_then(|sound| {
+            sound
+                .lock()
+                .ok()
+                .and_then(|state| state.take_debug_capture())
+        })
     }
 
     #[must_use]
@@ -2865,7 +2990,12 @@ impl Engine {
     pub fn sound_snapshot(&self) -> Vec<yu_sound::state::SoundSnapshot> {
         self.sound
             .as_ref()
-            .map(|state| state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).snapshot())
+            .map(|state| {
+                state
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .snapshot()
+            })
             .unwrap_or_default()
     }
 
@@ -2882,7 +3012,10 @@ impl Engine {
     }
 
     pub fn top_commands(&self, limit: usize) -> Vec<(String, u64)> {
-        self.vm.as_ref().map(|vm| vm.top_commands(limit)).unwrap_or_default()
+        self.vm
+            .as_ref()
+            .map(|vm| vm.top_commands(limit))
+            .unwrap_or_default()
     }
 
     pub fn set_unfused(&mut self, enabled: bool) {
@@ -2959,7 +3092,10 @@ impl Engine {
     }
 
     pub fn varact_stats(&self) -> [u64; 6] {
-        self.vm.as_ref().map(|vm| vm.varact_stats()).unwrap_or([0; 6])
+        self.vm
+            .as_ref()
+            .map(|vm| vm.varact_stats())
+            .unwrap_or([0; 6])
     }
 
     pub fn translation_stats(&self) -> Option<yu_rt::translation::TranslationStats> {
@@ -3004,7 +3140,12 @@ impl Engine {
             .unwrap_or(Ok(false))
     }
 
-    pub fn debug_jump_task(&mut self, task: &str, script_id: u32, pc: u32) -> Result<bool, yu_rt::VmError> {
+    pub fn debug_jump_task(
+        &mut self,
+        task: &str,
+        script_id: u32,
+        pc: u32,
+    ) -> Result<bool, yu_rt::VmError> {
         self.vm
             .as_mut()
             .map(|vm| vm.debug_jump_task(task, script_id, pc))
@@ -3012,7 +3153,9 @@ impl Engine {
     }
 
     pub fn script_position(&self, script: u32, pc: u32) -> Option<u32> {
-        self.vm.as_ref().and_then(|vm| vm.script_position(script, pc))
+        self.vm
+            .as_ref()
+            .and_then(|vm| vm.script_position(script, pc))
     }
 
     pub fn take_profile_sites(&mut self, limit: usize) -> Vec<(String, u32, u32, u64)> {
@@ -3023,11 +3166,17 @@ impl Engine {
     }
 
     pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
-        self.vm.as_ref().map(|vm| vm.task_positions()).unwrap_or_default()
+        self.vm
+            .as_ref()
+            .map(|vm| vm.task_positions())
+            .unwrap_or_default()
     }
 
     pub fn varact_op_stats(&self) -> ([u64; 8], u64) {
-        self.vm.as_ref().map(|vm| vm.varact_op_stats()).unwrap_or(([0; 8], 0))
+        self.vm
+            .as_ref()
+            .map(|vm| vm.varact_op_stats())
+            .unwrap_or(([0; 8], 0))
     }
 
     pub fn restart(&mut self) -> CliResult<()> {
@@ -3125,10 +3274,12 @@ impl Engine {
             .as_deref()
             .ok_or_else(|| Failure::runtime("no frame to write"))?;
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", parent.display())))?;
+            std::fs::create_dir_all(parent).map_err(|e| {
+                Failure::runtime(format!("failed to create {}: {e}", parent.display()))
+            })?;
         }
-        let bytes = png::png_bytes(surface).map_err(|e| Failure::runtime(format!("PNG encode failed: {e}")))?;
+        let bytes = png::png_bytes(surface)
+            .map_err(|e| Failure::runtime(format!("PNG encode failed: {e}")))?;
         std::fs::write(path, &bytes)
             .map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))?;
         Ok(bytes.len())
@@ -3136,12 +3287,15 @@ impl Engine {
 
     pub fn dump_layers(&mut self, dir: &std::path::Path, filter: &str) -> CliResult<usize> {
         let out_dir = dir.join("layers");
-        std::fs::create_dir_all(&out_dir)
-            .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", out_dir.display())))?;
+        std::fs::create_dir_all(&out_dir).map_err(|e| {
+            Failure::runtime(format!("failed to create {}: {e}", out_dir.display()))
+        })?;
         let mut failures: Vec<String> = Vec::new();
         let count = {
             let Renderer::Wgpu { renderer, .. } = &mut self.renderer else {
-                return Err(Failure::runtime("layer export supports the wgpu backend only"));
+                return Err(Failure::runtime(
+                    "layer export supports the wgpu backend only",
+                ));
             };
             renderer
                 .dump_layers(filter, |name, surface| {
@@ -3187,7 +3341,8 @@ impl Engine {
     }
 
     pub fn snapshot_count(&self) -> Option<usize> {
-        self.gpu_resource_counts().map(|(_, _, snapshots)| snapshots)
+        self.gpu_resource_counts()
+            .map(|(_, _, snapshots)| snapshots)
     }
 
     pub fn screen_handle(&self) -> Option<(u64, u32, u32)> {
@@ -3235,7 +3390,10 @@ struct VfsSoundLoader {
 impl SoundLoader for VfsSoundLoader {
     fn load(&self, name: &[u8]) -> Result<Option<Vec<u8>>, yu_log::Diag> {
         let key = yu_vfs::LookupKey::new(name, CODEC).map_err(|d| {
-            yu_sound::error::recoverable(yu_sound::error::code::FILE_READ, format!("invalid sound path: {d}"))
+            yu_sound::error::recoverable(
+                yu_sound::error::code::FILE_READ,
+                format!("invalid sound path: {d}"),
+            )
         })?;
         if !self.source.exists(&key) {
             return Ok(None);
@@ -3251,12 +3409,15 @@ impl SoundLoader for VfsSoundLoader {
 
 fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) -> CliResult<()> {
     let bytes = font.load()?;
-    let family = yu_font::families_from_bytes(&bytes).into_iter().next().ok_or_else(|| {
-        Failure::runtime(format!(
-            "patch font {} has no usable family (fontdb did not recognize it)",
-            font.path.display()
-        ))
-    })?;
+    let family = yu_font::families_from_bytes(&bytes)
+        .into_iter()
+        .next()
+        .ok_or_else(|| {
+            Failure::runtime(format!(
+                "patch font {} has no usable family (fontdb did not recognize it)",
+                font.path.display()
+            ))
+        })?;
     if !font.force {
         if !font_bytes_has_family(opts, &family) {
             opts.font_bytes.push(bytes);
@@ -3419,8 +3580,12 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         Some(dir) => dir.clone(),
         None => project.root().join("save"),
     };
-    yu_save::ensure_save_root_with(&save_root, &NativeSaveFs::default())
-        .map_err(|e| Failure::runtime(format!("failed to create the save root {}: {e}", save_root.display())))?;
+    yu_save::ensure_save_root_with(&save_root, &NativeSaveFs::default()).map_err(|e| {
+        Failure::runtime(format!(
+            "failed to create the save root {}: {e}",
+            save_root.display()
+        ))
+    })?;
     let source = project.open_source()?;
     let aux = project.open_aux()?;
     crate::host_ui::report_boot_progress("mount", "mounting game data…");
@@ -3488,7 +3653,10 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         paths: host_paths(&save_root, &opts.path_overrides),
 
         save_root: Some(save_root.clone()),
-        system_root: Some(crate::host_paths::resolve_system_root(&save_root, &opts.path_overrides)),
+        system_root: Some(crate::host_paths::resolve_system_root(
+            &save_root,
+            &opts.path_overrides,
+        )),
 
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
 
@@ -3501,8 +3669,8 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         ..BootConfig::default()
     };
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
-    let mut vm =
-        Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
+    let mut vm = Vm::boot_with_aux(source, Some(aux), boot)
+        .map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
 
     if vm.semantics().is_v555_family() {
@@ -3521,7 +3689,10 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         "startup: vm boot (tables/entry/script)={:.1}ms",
         boot_started.elapsed().as_secs_f64() * 1000.0
     );
-    let viewport = Viewport::new(vm.tables().boot.config.width, vm.tables().boot.config.height);
+    let viewport = Viewport::new(
+        vm.tables().boot.config.width,
+        vm.tables().boot.config.height,
+    );
     if viewport.width == 0 || viewport.height == 0 {
         return Err(Failure::runtime(format!(
             "invalid project yscfg viewport: {}x{}",
@@ -3610,7 +3781,9 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         let save_state = Arc::new(Mutex::new(SaveState::new(save_root.clone(), true)));
 
         if let Ok(mut state) = save_state.lock() {
-            let codec = opts.save_codec.unwrap_or_else(|| detect_block_codec(project.root()));
+            let codec = opts
+                .save_codec
+                .unwrap_or_else(|| detect_block_codec(project.root()));
             state.set_block_codec(codec);
 
             if vm.semantics().save_image == yu_rt::semantics::SaveImageMode::V555 {
@@ -3662,7 +3835,11 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
 fn compare_reports(soft: &RenderReport, wgpu: &RenderReport) -> Result<(), Failure> {
     let fields = [
         ("layers", soft.layers as i64, wgpu.layers as i64),
-        ("visible_layers", soft.visible_layers as i64, wgpu.visible_layers as i64),
+        (
+            "visible_layers",
+            soft.visible_layers as i64,
+            wgpu.visible_layers as i64,
+        ),
         ("passes", soft.passes as i64, wgpu.passes as i64),
         (
             "offscreen_passes",
@@ -3741,7 +3918,7 @@ fn detect_block_codec(root: &std::path::Path) -> yu_format::yssd::BlockCodec {
 }
 
 fn detect_save_container_version(root: &std::path::Path) -> Option<u32> {
-    const MAGIC_CMP: [u8; 6] = [0x81, 0xFA, b'Y', b'S', b'S', b'D'];
+    const MAGIC_CMP: [u8; 6] = [0x81, 0xfa, b'Y', b'S', b'S', b'D'];
     const WINDOW: usize = 96;
     const MAX_EXE_BYTES: u64 = 64 * 1024 * 1024;
     let mut exes: Vec<(u64, std::path::PathBuf)> = std::fs::read_dir(root)
@@ -3792,19 +3969,23 @@ fn detect_save_container_version(root: &std::path::Path) -> Option<u32> {
 }
 
 fn first_version_cmp(window: &[u8]) -> Option<u32> {
-    let read = |at: usize| u32::from_le_bytes([window[at], window[at + 1], window[at + 2], window[at + 3]]);
+    let read = |at: usize| {
+        u32::from_le_bytes([window[at], window[at + 1], window[at + 2], window[at + 3]])
+    };
     let mut at = 0usize;
     while at < window.len() {
         let imm = match window[at] {
-            0x81 if at + 6 <= window.len() && matches!(window[at + 1], 0xFA | 0xF9 | 0xFE | 0xFF | 0xFB | 0xFD) => {
+            0x81 if at + 6 <= window.len()
+                && matches!(window[at + 1], 0xfa | 0xf9 | 0xfe | 0xff | 0xfb | 0xfd) =>
+            {
                 Some(read(at + 2))
             }
 
-            0x3D if at + 5 <= window.len() => Some(read(at + 1)),
+            0x3d if at + 5 <= window.len() => Some(read(at + 1)),
             _ => None,
         };
 
-        if let Some(version) = imm.filter(|version| (0x10..=0xFFFF).contains(version)) {
+        if let Some(version) = imm.filter(|version| (0x10..=0xffff).contains(version)) {
             return Some(version);
         }
         at += 1;
@@ -3813,7 +3994,9 @@ fn first_version_cmp(window: &[u8]) -> Option<u32> {
 }
 
 fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|window| window == needle)
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
 }
 
 fn write_input_timeline(
@@ -3852,7 +4035,10 @@ mod input_pulse_tests {
         let mut pulses = BTreeSet::from(["MOUSE_U".to_string()]);
         let held = BTreeSet::new();
         write_input_timeline(&mut timeline, 1, &held, &pulses, (512, 384));
-        assert!(timeline.effective_shared(1).expect("pulse frame").is_pressed("MOUSE_U"));
+        assert!(timeline
+            .effective_shared(1)
+            .expect("pulse frame")
+            .is_pressed("MOUSE_U"));
 
         timeline.prune_before(1);
         expire_input_pulses(&mut pulses, &mut timeline, 1, &held, (512, 384));
@@ -3864,7 +4050,10 @@ mod input_pulse_tests {
             .expect("release frame")
             .is_pressed("MOUSE_U"));
         assert_eq!(timeline.at(2).expect("release frame").cursor, (512, 384));
-        assert!(!timeline.effective_shared(3).expect("idle frame").is_pressed("MOUSE_U"));
+        assert!(!timeline
+            .effective_shared(3)
+            .expect("idle frame")
+            .is_pressed("MOUSE_U"));
     }
 
     #[test]
@@ -3885,13 +4074,28 @@ mod save_version_probe_tests {
 
     #[test]
     fn version_cmp_reads_register_immediate() {
-        assert_eq!(first_version_cmp(&[0x81, 0xFA, 0xE0, 0x01, 0x00, 0x00]), Some(0x1E0));
-        assert_eq!(first_version_cmp(&[0x81, 0xF9, 0x38, 0x01, 0x00, 0x00]), Some(0x138));
+        assert_eq!(
+            first_version_cmp(&[0x81, 0xfa, 0xe0, 0x01, 0x00, 0x00]),
+            Some(0x1e0)
+        );
+        assert_eq!(
+            first_version_cmp(&[0x81, 0xf9, 0x38, 0x01, 0x00, 0x00]),
+            Some(0x138)
+        );
 
-        assert_eq!(first_version_cmp(&[0x3D, 0xC0, 0x00, 0x00, 0x00]), Some(0x0C0));
+        assert_eq!(
+            first_version_cmp(&[0x3d, 0xc0, 0x00, 0x00, 0x00]),
+            Some(0x0c0)
+        );
 
-        assert_eq!(first_version_cmp(&[0x81, 0xFA, 0x00, 0x00, 0x00, 0x00]), None);
-        assert_eq!(first_version_cmp(&[0x81, 0xFA, 0x59, 0x53, 0x53, 0x44]), None);
+        assert_eq!(
+            first_version_cmp(&[0x81, 0xfa, 0x00, 0x00, 0x00, 0x00]),
+            None
+        );
+        assert_eq!(
+            first_version_cmp(&[0x81, 0xfa, 0x59, 0x53, 0x53, 0x44]),
+            None
+        );
     }
 
     #[test]
@@ -3906,9 +4110,9 @@ mod save_version_probe_tests {
 
     fn synthetic_exe(version: u32, len: usize) -> Vec<u8> {
         let mut bytes = vec![0x90u8; len.max(64)];
-        bytes[8..14].copy_from_slice(&[0x81, 0xFA, b'Y', b'S', b'S', b'D']);
+        bytes[8..14].copy_from_slice(&[0x81, 0xfa, b'Y', b'S', b'S', b'D']);
         bytes[14] = 0x81;
-        bytes[15] = 0xFA;
+        bytes[15] = 0xfa;
         bytes[16..20].copy_from_slice(&version.to_le_bytes());
         bytes
     }
@@ -3918,7 +4122,7 @@ mod save_version_probe_tests {
         let root = super::tests_support_temp_root("sv-probe-installer");
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("inst.exe"), synthetic_exe(0x0C0, 4096)).unwrap();
+        std::fs::write(root.join("inst.exe"), synthetic_exe(0x0c0, 4096)).unwrap();
         std::fs::write(root.join("game.exe"), synthetic_exe(0x138, 2048)).unwrap();
         assert_eq!(detect_save_container_version(&root), Some(0x138));
         let _ = std::fs::remove_dir_all(&root);
@@ -3927,7 +4131,9 @@ mod save_version_probe_tests {
     #[test]
     fn detect_reads_official_0495_constant() {
         let Some(sdk) = std::env::var_os("YURIS_SAMPLE_SDK0495") else {
-            eprintln!("skip: YURIS_SAMPLE_SDK0495 not set (no official SDK sample; skipping explicitly)");
+            eprintln!(
+                "skip: YURIS_SAMPLE_SDK0495 not set (no official SDK sample; skipping explicitly)"
+            );
             return;
         };
         let sdk = std::path::PathBuf::from(&sdk);
@@ -3935,7 +4141,7 @@ mod save_version_probe_tests {
             .into_iter()
             .find(|dir| dir.join("yu-ris.exe").is_file())
             .unwrap_or_else(|| panic!("the official yu-ris.exe is unreadable: {}", sdk.display()));
-        assert_eq!(detect_save_container_version(&dir), Some(0x1E0));
+        assert_eq!(detect_save_container_version(&dir), Some(0x1e0));
     }
 }
 
@@ -3980,7 +4186,10 @@ mod realtime_clock_tests {
         clock.cap_ms = None;
         let (now_ms, delta_ms, dropped_ms) = clock.advance(t0 + Duration::from_millis(1400));
         assert_eq!((now_ms, delta_ms, dropped_ms), (1200, 700, 0));
-        assert_eq!(clock.dropped_total_ms, 200, "no new drops once the cap is cleared");
+        assert_eq!(
+            clock.dropped_total_ms, 200,
+            "no new drops once the cap is cleared"
+        );
     }
 
     #[test]
@@ -3991,7 +4200,8 @@ mod realtime_clock_tests {
         assert_eq!(before, 100);
 
         clock.reset(t0 + Duration::from_secs(5));
-        let (after, delta_ms, _) = clock.advance(t0 + Duration::from_secs(5) + Duration::from_millis(16));
+        let (after, delta_ms, _) =
+            clock.advance(t0 + Duration::from_secs(5) + Duration::from_millis(16));
         assert_eq!(after, 116);
         assert_eq!(delta_ms, 16);
     }
@@ -4020,7 +4230,9 @@ mod patch_font_engine_tests {
     #[test]
     fn real_patch_font_is_detected_and_forced() {
         let Some(root) = std::env::var_os("YURIS_SAMPLE_FONT_PATCH") else {
-            eprintln!("skip: YURIS_SAMPLE_FONT_PATCH not set (no font patch sample; skipping explicitly)");
+            eprintln!(
+                "skip: YURIS_SAMPLE_FONT_PATCH not set (no font patch sample; skipping explicitly)"
+            );
             return;
         };
         let font = crate::patch::detect_patch_font_in(std::path::Path::new(&root))
@@ -4060,7 +4272,10 @@ mod patch_font_engine_tests {
             ..EngineOptions::default()
         };
         apply_patch_font(&mut opts, &font).unwrap();
-        assert!(opts.font_lock, "an unlocked host font cannot decode the carrier glyphs");
+        assert!(
+            opts.font_lock,
+            "an unlocked host font cannot decode the carrier glyphs"
+        );
         assert_eq!(opts.font_bytes.len(), 1);
 
         let mut opts = EngineOptions {
@@ -4070,7 +4285,10 @@ mod patch_font_engine_tests {
         };
         apply_patch_font(&mut opts, &font).unwrap();
         assert!(opts.font_lock);
-        assert!(opts.font_bytes.is_empty(), "an explicitly locked host font wins");
+        assert!(
+            opts.font_bytes.is_empty(),
+            "an explicitly locked host font wins"
+        );
     }
 
     #[test]

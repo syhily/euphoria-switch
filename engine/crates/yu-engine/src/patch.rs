@@ -4,9 +4,8 @@ use yu_format::text::{CodecConfig, DisplayConfig, TunnelTable};
 use yu_format::Codec;
 use yu_vfs::LookupKey;
 
-use crate::json;
 use crate::project::{Project, CODEC};
-use crate::Failure;
+use crate::{json, Failure};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PatchKind {
@@ -135,8 +134,12 @@ impl PatchFont {
     pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
     pub fn load(&self) -> Result<Vec<u8>, Failure> {
-        let meta = std::fs::metadata(&self.path)
-            .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display())))?;
+        let meta = std::fs::metadata(&self.path).map_err(|e| {
+            Failure::runtime(format!(
+                "failed to read patch font {}: {e}",
+                self.path.display()
+            ))
+        })?;
         if meta.len() == 0 {
             return Err(Failure::runtime(format!(
                 "patch font {} is an empty file",
@@ -150,8 +153,12 @@ impl PatchFont {
                 Self::MAX_BYTES / (1024 * 1024)
             )));
         }
-        std::fs::read(&self.path)
-            .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display())))
+        std::fs::read(&self.path).map_err(|e| {
+            Failure::runtime(format!(
+                "failed to read patch font {}: {e}",
+                self.path.display()
+            ))
+        })
     }
 }
 
@@ -225,7 +232,9 @@ impl PatchSelection {
             },
             PatchKind::Tunnel => {
                 let tunnel = read_tunnel(project, None)?.ok_or_else(|| {
-                    Failure::runtime("patch type tunnel needs the game root's sjis_ext.bin (not found)")
+                    Failure::runtime(
+                        "patch type tunnel needs the game root's sjis_ext.bin (not found)",
+                    )
                 })?;
                 PatchProfile {
                     kind: PatchKind::Tunnel,
@@ -612,7 +621,10 @@ fn static_codec_for_v555(project: &Project) -> Option<(Codec, String)> {
         [] => None,
         [(codec, name)] => Some((
             *codec,
-            format!("heuristic: v555 static lead table in {name} = {}", codec.as_str()),
+            format!(
+                "heuristic: v555 static lead table in {name} = {}",
+                codec.as_str()
+            ),
         )),
         _ => {
             let candidates: Vec<Codec> = evidence.iter().map(|(codec, _)| *codec).collect();
@@ -727,7 +739,9 @@ fn probe_codec_by_script_literals(project: &Project, candidates: &[Codec]) -> Op
     order.sort_by_key(|&index| scores[index].score);
     let best = scores[order[0]];
     let second = scores[order[1]];
-    if best.closed + best.unterminated < MIN_LITERALS || best.non_ascii < MIN_NON_ASCII || best.score + 8 > second.score
+    if best.closed + best.unterminated < MIN_LITERALS
+        || best.non_ascii < MIN_NON_ASCII
+        || best.score + 8 > second.score
     {
         return None;
     }
@@ -795,7 +809,7 @@ fn script_id_of_name(name: &[u8]) -> Option<u32> {
 }
 
 fn static_codec_in_bytes(bytes: &[u8]) -> Option<Codec> {
-    const SIGNATURE_AT: usize = 0xA0;
+    const SIGNATURE_AT: usize = 0xa0;
     const SIGNATURE_LEN: usize = 0x60;
     if bytes.len() < 256 {
         return None;
@@ -831,10 +845,10 @@ fn lead_table(codec: Codec) -> [u8; 256] {
         let byte = byte as u8;
         *slot = u8::from(match codec {
             Codec::Cp932 => matches!(byte, 0x81..=0x9F | 0xE0..=0xFC),
-            Codec::Gbk => matches!(byte, 0x81..=0xFE),
+            Codec::Gbk => matches!(byte, 0x81..=0xfe),
             Codec::Big5 => matches!(byte, 0x81..=0x9F | 0xA1..=0xFE),
 
-            Codec::Cp949 => matches!(byte, 0x81..=0xFE),
+            Codec::Cp949 => matches!(byte, 0x81..=0xfe),
 
             Codec::Cp1252 => false,
 
@@ -873,8 +887,12 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
     let Some(hook) = find_hook_ini(root) else {
         return Ok(None);
     };
-    let meta = std::fs::metadata(&hook)
-        .map_err(|e| Failure::runtime(format!("failed to read patch config {}: {e}", hook.display())))?;
+    let meta = std::fs::metadata(&hook).map_err(|e| {
+        Failure::runtime(format!(
+            "failed to read patch config {}: {e}",
+            hook.display()
+        ))
+    })?;
     if meta.len() > HOOK_INI_MAX_BYTES {
         return Err(Failure::runtime(format!(
             "patch config {} exceeds {}KiB",
@@ -882,10 +900,19 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
             HOOK_INI_MAX_BYTES / 1024
         )));
     }
-    let bytes = std::fs::read(&hook)
-        .map_err(|e| Failure::runtime(format!("failed to read patch config {}: {e}", hook.display())))?;
+    let bytes = std::fs::read(&hook).map_err(|e| {
+        Failure::runtime(format!(
+            "failed to read patch config {}: {e}",
+            hook.display()
+        ))
+    })?;
     let parsed = parse_hook_font(&bytes);
-    let Some(file) = parsed.file.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
+    let Some(file) = parsed
+        .file
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    else {
         return Ok(None);
     };
 
@@ -913,7 +940,9 @@ pub(crate) fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Fai
         )));
     };
     let size = std::fs::metadata(&path)
-        .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", path.display())))?
+        .map_err(|e| {
+            Failure::runtime(format!("failed to read patch font {}: {e}", path.display()))
+        })?
         .len();
     if size == 0 {
         return Err(Failure::runtime(format!(
@@ -993,7 +1022,10 @@ fn parse_hook_font(bytes: &[u8]) -> HookFont {
             continue;
         };
         let key = key.trim().to_ascii_lowercase();
-        let value = value.trim().trim_matches(|ch| ch == '"' || ch == '\'').trim();
+        let value = value
+            .trim()
+            .trim_matches(|ch| ch == '"' || ch == '\'')
+            .trim();
         if value.is_empty() {
             continue;
         }
@@ -1010,8 +1042,10 @@ fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
     let Some(bytes) = read_any(project, b"codecs.json", "codecs.json")? else {
         return Ok(None);
     };
-    let text = std::str::from_utf8(&bytes).map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
-    let value = json::parse(text).map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
+    let value = json::parse(text)
+        .map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
     let object = value
         .as_object()
         .ok_or_else(|| Failure::runtime("the codecs.json top level must be an object"))?;
@@ -1132,8 +1166,8 @@ fn read_tunnel(project: &Project, path: Option<&str>) -> Result<Option<TunnelTab
     if bytes.len() > 1024 * 1024 {
         return Err(Failure::runtime(format!("{path} exceeds 1MiB")));
     }
-    let table =
-        TunnelTable::from_bytes(&bytes).map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
+    let table = TunnelTable::from_bytes(&bytes)
+        .map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
     Ok((!table.is_empty()).then_some(table))
 }
 
@@ -1153,9 +1187,9 @@ fn read_any(project: &Project, key: &[u8], root_name: &str) -> Result<Option<Vec
     if let Some(patch_root) = project.patch_root() {
         let fallback = patch_root.join(root_name);
         if fallback.is_file() {
-            return std::fs::read(&fallback)
-                .map(Some)
-                .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", fallback.display())));
+            return std::fs::read(&fallback).map(Some).map_err(|e| {
+                Failure::runtime(format!("failed to read {}: {e}", fallback.display()))
+            });
         }
     }
     Ok(None)
@@ -1163,7 +1197,11 @@ fn read_any(project: &Project, key: &[u8], root_name: &str) -> Result<Option<Vec
 
 pub fn describe(project: &Project) -> Result<String, Failure> {
     let profile = detect(project)?;
-    Ok(format!("{} evidence={:?}", profile.summary(), profile.evidence))
+    Ok(format!(
+        "{} evidence={:?}",
+        profile.summary(),
+        profile.evidence
+    ))
 }
 
 #[cfg(test)]
@@ -1173,12 +1211,17 @@ mod patch_font_tests {
     fn temp_root(tag: &str) -> PathBuf {
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = base.join(format!("yu-patch-font-{tag}-{}-{unique}", std::process::id()));
+        let dir = base.join(format!(
+            "yu-patch-font-{tag}-{}-{unique}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -1295,9 +1338,9 @@ mod patch_font_tests {
     #[test]
     fn static_lead_table_detects_each_codec() {
         for codec in [Codec::Cp932, Codec::Gbk, Codec::Big5] {
-            let mut bytes = vec![0xFFu8; 37];
+            let mut bytes = vec![0xffu8; 37];
             bytes.extend_from_slice(&lead_table(codec));
-            bytes.extend_from_slice(&[0xAAu8; 19]);
+            bytes.extend_from_slice(&[0xaau8; 19]);
             assert_eq!(
                 static_codec_in_bytes(&bytes),
                 Some(codec),
@@ -1313,7 +1356,11 @@ mod patch_font_tests {
         let mut both = Vec::new();
         both.extend_from_slice(&lead_table(Codec::Cp932));
         both.extend_from_slice(&lead_table(Codec::Gbk));
-        assert_eq!(static_codec_in_bytes(&both), None, "both tables hit; no guessing");
+        assert_eq!(
+            static_codec_in_bytes(&both),
+            None,
+            "both tables hit; no guessing"
+        );
     }
 }
 
@@ -1324,12 +1371,17 @@ mod static_codec_scan_tests {
     fn temp_root(tag: &str) -> PathBuf {
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = base.join(format!("yu-patch-static-{tag}-{}-{unique}", std::process::id()));
+        let dir = base.join(format!(
+            "yu-patch-static-{tag}-{}-{unique}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -1366,7 +1418,12 @@ mod static_codec_scan_tests {
                 "{name} should be classified as a helper"
             );
         }
-        for name in ["MainGame.exe", "Sample5.exe", "ゲーム本体.exe", "sample.exe"] {
+        for name in [
+            "MainGame.exe",
+            "Sample5.exe",
+            "ゲーム本体.exe",
+            "sample.exe",
+        ] {
             assert!(!is_helper_exe(Path::new(name)), "{name} is not a helper");
         }
     }
@@ -1375,7 +1432,10 @@ mod static_codec_scan_tests {
     fn helper_exe_encoding_does_not_poison_or_override_main_exe() {
         let (project, root) = synthetic_555(
             "helper",
-            &[("MainGame.exe", Codec::Cp932, 1024), ("游戏设置.exe", Codec::Gbk, 0)],
+            &[
+                ("MainGame.exe", Codec::Cp932, 1024),
+                ("游戏设置.exe", Codec::Gbk, 0),
+            ],
         );
         let (codec, evidence) = static_codec_for_v555(&project).expect("the main-exe static table");
         assert_eq!(codec, Codec::Cp932);
@@ -1388,7 +1448,10 @@ mod static_codec_scan_tests {
     fn main_exe_conflict_is_none() {
         let (project, root) = synthetic_555(
             "conflict",
-            &[("main_a.exe", Codec::Cp932, 1024), ("main_b.exe", Codec::Gbk, 512)],
+            &[
+                ("main_a.exe", Codec::Cp932, 1024),
+                ("main_b.exe", Codec::Gbk, 512),
+            ],
         );
         assert_eq!(
             static_codec_for_v555(&project),

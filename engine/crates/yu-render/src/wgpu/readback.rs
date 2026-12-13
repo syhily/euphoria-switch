@@ -92,7 +92,8 @@ impl ReadbackCache {
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(u32::try_from(padded_row).map_err(|_| {
-                        Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback row stride exceeds u32")
+                        Diag::fatal(code::READBACK, Boundary::Platform)
+                            .with_detail("readback row stride exceeds u32")
                     })?),
                     rows_per_image: Some(height),
                 },
@@ -128,9 +129,11 @@ impl ReadbackCache {
                 mapped_at_creation: false,
             })
         })?;
-        let mut encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("yu-backend-wgpu region readback"),
-        });
+        let mut encoder = ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu region readback"),
+            });
         Self::record_copy_region(
             &mut encoder,
             texture,
@@ -148,14 +151,17 @@ impl ReadbackCache {
             slice.map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
-            ctx.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|err| {
-                Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("waiting for region readback failed: {err}"))
-            })?;
+            ctx.device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .map_err(|err| {
+                    Diag::fatal(code::READBACK, Boundary::Platform)
+                        .with_detail(format!("waiting for region readback failed: {err}"))
+                })?;
             receiver
                 .recv()
                 .map_err(|_| {
-                    Diag::fatal(code::READBACK, Boundary::Platform).with_detail("region readback map callback lost")
+                    Diag::fatal(code::READBACK, Boundary::Platform)
+                        .with_detail("region readback map callback lost")
                 })?
                 .map_err(|err| {
                     Diag::fatal(code::READBACK, Boundary::Platform)
@@ -178,7 +184,11 @@ impl ReadbackCache {
             drop(mapped);
         }
         buffer.unmap();
-        Ok(Surface { width, height, rgba })
+        Ok(Surface {
+            width,
+            height,
+            rgba,
+        })
     }
 
     pub fn read(
@@ -241,7 +251,8 @@ impl ReadbackCache {
         self.layout = Some((width, height, padded_row));
         ctx.queue.submit(Some(encoder.finish()));
         self.collect_blocking(ctx)?.ok_or_else(|| {
-            Diag::fatal(code::READBACK, Boundary::Platform).with_detail("exact readback missing the buffer layout")
+            Diag::fatal(code::READBACK, Boundary::Platform)
+                .with_detail("exact readback missing the buffer layout")
         })
     }
 
@@ -268,7 +279,8 @@ impl ReadbackCache {
             Err(mpsc::TryRecvError::Empty) => return Ok(()),
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.receiver = None;
-                return Err(Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback map callback lost"));
+                return Err(Diag::fatal(code::READBACK, Boundary::Platform)
+                    .with_detail("readback map callback lost"));
             }
         }
         self.receiver = None;
@@ -279,7 +291,8 @@ impl ReadbackCache {
     }
 
     fn take_mapped(&mut self) -> Result<Option<Surface>, Diag> {
-        let (Some(buffer), Some((width, height, padded_row))) = (self.buffer.as_ref(), self.layout) else {
+        let (Some(buffer), Some((width, height, padded_row))) = (self.buffer.as_ref(), self.layout)
+        else {
             return Ok(None);
         };
         let surface = {
@@ -296,7 +309,11 @@ impl ReadbackCache {
                 rgba.extend_from_slice(&mapped[start..end]);
             }
             drop(mapped);
-            Surface { width, height, rgba }
+            Surface {
+                width,
+                height,
+                rgba,
+            }
         };
         buffer.unmap();
         Ok(Some(surface))
@@ -321,7 +338,10 @@ impl ReadbackCache {
         if let Some(receiver) = self.receiver.as_ref() {
             receiver
                 .recv()
-                .map_err(|_| Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback map callback lost"))?
+                .map_err(|_| {
+                    Diag::fatal(code::READBACK, Boundary::Platform)
+                        .with_detail("readback map callback lost")
+                })?
                 .map_err(|err| {
                     Diag::fatal(code::READBACK, Boundary::Platform)
                         .with_detail(format!("readback buffer map failed: {err}"))
@@ -353,11 +373,18 @@ pub fn read_region_now_cached(
     cache.read_region_now(ctx, texture, origin, width, height)
 }
 
-pub fn read_texture(ctx: &GpuContext, texture: &wgpu::Texture, width: u32, height: u32) -> Result<Surface, Diag> {
+pub fn read_texture(
+    ctx: &GpuContext,
+    texture: &wgpu::Texture,
+    width: u32,
+    height: u32,
+) -> Result<Surface, Diag> {
     let mut cache = ReadbackCache::new();
-    let encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("yu-backend-wgpu read texture"),
-    });
+    let encoder = ctx
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu read texture"),
+        });
     cache.read_now(ctx, texture, width, height, encoder)
 }
 
@@ -377,14 +404,19 @@ const TRIM_BAND: u32 = 64;
 
 const TRIM_BAND_MAX: u32 = 512;
 
-fn trim_bounds_with<F>(width: u32, height: u32, mask: i64, mut read: F) -> Result<Option<(u32, u32, u32, u32)>, Diag>
+fn trim_bounds_with<F>(
+    width: u32,
+    height: u32,
+    mask: i64,
+    mut read: F,
+) -> Result<Option<(u32, u32, u32, u32)>, Diag>
 where
     F: FnMut(u32, u32, u32, u32) -> Result<Surface, Diag>,
 {
     if width == 0 || height == 0 {
         return Ok(None);
     }
-    if mask & 0xF == 0 {
+    if mask & 0xf == 0 {
         return Ok(Some((0, 0, width - 1, height - 1)));
     }
     let row_empty = |surface: &Surface, row: u32| -> bool {
@@ -393,7 +425,8 @@ where
     };
     let col_empty = |surface: &Surface, col: u32| -> bool {
         let stride = surface.width as usize;
-        (0..surface.height).all(|y| surface.rgba[((y as usize) * stride + col as usize) * 4 + 3] == 0)
+        (0..surface.height)
+            .all(|y| surface.rgba[((y as usize) * stride + col as usize) * 4 + 3] == 0)
     };
 
     let mut top = 0u32;
@@ -491,11 +524,18 @@ where
     Ok(Some((left, top, right, bottom)))
 }
 
-pub fn dump_texture(ctx: &GpuContext, texture: &wgpu::Texture, width: u32, height: u32) -> Result<Vec<u8>, Diag> {
+pub fn dump_texture(
+    ctx: &GpuContext,
+    texture: &wgpu::Texture,
+    width: u32,
+    height: u32,
+) -> Result<Vec<u8>, Diag> {
     let mut cache = ReadbackCache::new();
-    let encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("yu-backend-wgpu dump texture"),
-    });
+    let encoder = ctx
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu dump texture"),
+        });
     let surface = cache.read_now(ctx, texture, width, height, encoder)?;
     Ok(surface.rgba)
 }

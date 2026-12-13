@@ -43,21 +43,28 @@ impl CommandTable {
         for _index in 0..count {
             let name_end = find_nul(buf, at, origin, "YSCM command name")?;
             let name = &buf[at..name_end];
-            let argc = *buf
-                .get(name_end + 1)
-                .ok_or_else(|| truncated(origin, name_end + 2, buf.len(), "YSCM command argument count"))?;
+            let argc = *buf.get(name_end + 1).ok_or_else(|| {
+                truncated(
+                    origin,
+                    name_end + 2,
+                    buf.len(),
+                    "YSCM command argument count",
+                )
+            })?;
             let mut at_arg = name_end + 2;
             let mut args = Vec::with_capacity(usize::from(argc));
             for _ in 0..argc {
                 let end = find_nul(buf, at_arg, origin, "YSCM argument name")?;
-                let flag = *buf
-                    .get(end + 1)
-                    .ok_or_else(|| truncated(origin, end + 2, buf.len(), "YSCM argument metadata"))?;
-                let kind = *buf
-                    .get(end + 2)
-                    .ok_or_else(|| truncated(origin, end + 3, buf.len(), "YSCM argument metadata"))?;
+                let flag = *buf.get(end + 1).ok_or_else(|| {
+                    truncated(origin, end + 2, buf.len(), "YSCM argument metadata")
+                })?;
+                let kind = *buf.get(end + 2).ok_or_else(|| {
+                    truncated(origin, end + 3, buf.len(), "YSCM argument metadata")
+                })?;
                 args.push(Arg {
-                    name: String::from_utf8_lossy(&buf[at_arg..end]).into_owned().into(),
+                    name: String::from_utf8_lossy(&buf[at_arg..end])
+                        .into_owned()
+                        .into(),
                     flag,
                     kind,
                 });
@@ -86,7 +93,7 @@ impl CommandTable {
         }
         let mut key_table = Box::new([0u8; KEY_TABLE_BYTES]);
         key_table.copy_from_slice(&buf[at..at + KEY_TABLE_BYTES]);
-        let _ = u32_at(buf, 0x0C);
+        let _ = u32_at(buf, 0x0c);
 
         Ok(Self {
             version: header.version,
@@ -98,7 +105,9 @@ impl CommandTable {
 
     #[must_use]
     pub fn name_of(&self, index: u16) -> Option<&str> {
-        self.commands.get(usize::from(index)).map(|c| c.name.as_ref())
+        self.commands
+            .get(usize::from(index))
+            .map(|c| c.name.as_ref())
     }
 
     #[must_use]

@@ -121,7 +121,10 @@ pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
     for dialog in dialogs {
         let mut map = BTreeMap::new();
         map.insert("id".to_string(), Value::Number(dialog.id as f64));
-        map.insert("source".to_string(), Value::String(dialog.source.as_str().to_string()));
+        map.insert(
+            "source".to_string(),
+            Value::String(dialog.source.as_str().to_string()),
+        );
         map.insert("task".to_string(), Value::String(dialog.task.clone()));
         map.insert("caption".to_string(), Value::String(dialog.caption.clone()));
         map.insert("text".to_string(), Value::String(dialog.text.clone()));
@@ -133,10 +136,19 @@ pub fn dialogs_json(dialogs: &[HostDialog]) -> String {
             "default_button".to_string(),
             Value::Number(f64::from(dialog.default_button)),
         );
-        map.insert("icon".to_string(), Value::String(dialog.icon.as_str().to_string()));
+        map.insert(
+            "icon".to_string(),
+            Value::String(dialog.icon.as_str().to_string()),
+        );
         map.insert("input".to_string(), Value::Bool(dialog.input));
-        map.insert("input_limit".to_string(), Value::Number(f64::from(dialog.input_limit)));
-        map.insert("default_input".to_string(), Value::String(dialog.default_input.clone()));
+        map.insert(
+            "input_limit".to_string(),
+            Value::Number(f64::from(dialog.input_limit)),
+        );
+        map.insert(
+            "default_input".to_string(),
+            Value::String(dialog.default_input.clone()),
+        );
         entries.push(Value::Object(map));
     }
     let mut root = BTreeMap::new();
@@ -311,7 +323,13 @@ impl HostAlertQueue {
         } else {
             diag.detail.clone()
         };
-        let mut alert = HostAlert::new(severity, "YU-RIS Debug Info", text, diag.code.to_string(), "engine");
+        let mut alert = HostAlert::new(
+            severity,
+            "YU-RIS Debug Info",
+            text,
+            diag.code.to_string(),
+            "engine",
+        );
         alert.location = location;
         alert.detail = diag_detail(diag);
         self.push(alert)
@@ -436,7 +454,12 @@ impl HostAlertQueue {
 
 fn format_loc(loc: &yu_log::Loc) -> String {
     match loc {
-        yu_log::Loc::Script { file, label, pc, cmd } => {
+        yu_log::Loc::Script {
+            file,
+            label,
+            pc,
+            cmd,
+        } => {
             let mut out = match label {
                 Some(label) => format!("{file}:{label}@{pc}"),
                 None => format!("{file}@{pc}"),
@@ -471,7 +494,12 @@ fn diag_detail(diag: &yu_log::Diag) -> String {
         out.push_str(&location);
     }
     for (index, cause) in diag.causes.iter().enumerate() {
-        out.push_str(&format!("\ncause[{}]: {} — {}", index + 1, cause.code, cause.detail));
+        out.push_str(&format!(
+            "\ncause[{}]: {} — {}",
+            index + 1,
+            cause.code,
+            cause.detail
+        ));
     }
     out
 }
@@ -588,7 +616,11 @@ mod tests {
         assert!(dialog.input);
         assert_eq!(dialog.buttons, DialogButtons::Ok);
         assert_eq!(dialog.button_role(1), "ok");
-        assert_eq!(dialog.button_role(2), "", "an OK-style dialog has no second button");
+        assert_eq!(
+            dialog.button_role(2),
+            "",
+            "an OK-style dialog has no second button"
+        );
     }
 
     #[test]
@@ -633,7 +665,11 @@ mod tests {
             .and_then(Value::as_array)
             .expect("the buttons array");
         let roles: Vec<&str> = buttons.iter().filter_map(Value::as_str).collect();
-        assert_eq!(roles, vec!["yes", "no"], "button roles follow 1-based order");
+        assert_eq!(
+            roles,
+            vec!["yes", "no"],
+            "button roles follow 1-based order"
+        );
         assert_eq!(yes_no.get("input").and_then(Value::as_bool), Some(false));
     }
 
@@ -676,7 +712,11 @@ mod tests {
         let id = queue.ingest_diag(&diag);
         assert!(id > 0);
         assert_eq!(queue.len(), 1);
-        assert_eq!(queue.ingest_diag(&diag), 0, "the same diagnostic must not pop twice");
+        assert_eq!(
+            queue.ingest_diag(&diag),
+            0,
+            "the same diagnostic must not pop twice"
+        );
         assert_eq!(queue.alerts()[0].severity, AlertSeverity::Fatal);
         assert_eq!(queue.alerts()[0].source, "engine");
         assert_eq!(queue.alerts()[0].location, "es_Scenario:SHOW@321 (LET)");
@@ -685,14 +725,17 @@ mod tests {
 
         assert!(queue.dismiss(id));
         assert!(queue.is_empty());
-        assert!(!queue.dismiss(id), "a repeated dismiss must fail explicitly");
+        assert!(
+            !queue.dismiss(id),
+            "a repeated dismiss must fail explicitly"
+        );
     }
 
     #[test]
     fn unimplemented_diag_stays_out_of_alert_queue() {
         let mut queue = HostAlertQueue::new();
-        let diag =
-            yu_log::Diag::unimplemented("rt.cmd.unimplemented", yu_log::Boundary::Script).with_detail("CMD 9999");
+        let diag = yu_log::Diag::unimplemented("rt.cmd.unimplemented", yu_log::Boundary::Script)
+            .with_detail("CMD 9999");
         assert_eq!(queue.ingest_diag(&diag), 0);
         assert!(queue.is_empty());
     }
@@ -702,7 +745,10 @@ mod tests {
         let mut queue = HostAlertQueue::new();
         let first = queue.push_panic("boom", "src/lib.rs:1:1", "backtrace");
         let second = queue.push_panic("boom", "src/lib.rs:1:1", "backtrace");
-        assert_ne!(first, second, "two panics must each be individually acknowledged");
+        assert_ne!(
+            first, second,
+            "two panics must each be individually acknowledged"
+        );
         assert_eq!(queue.alerts().len(), 2);
         let boot = queue.push_boot_error("data.ypf does not exist");
         assert_eq!(queue.alerts()[2].severity, AlertSeverity::Error);
@@ -747,15 +793,24 @@ mod tests {
             .expect("the dialogs array");
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].get("source").and_then(Value::as_str), Some("host"));
-        assert_eq!(list[0].get("id").and_then(Value::as_u64), Some(HOST_DIALOG_ID_BASE));
+        assert_eq!(
+            list[0].get("id").and_then(Value::as_u64),
+            Some(HOST_DIALOG_ID_BASE)
+        );
         assert_eq!(
             list[0].get("text").and_then(Value::as_str),
             Some(dialog.text.as_str()),
             "escaping must round-trip"
         );
-        assert_eq!(list[0].get("caption").and_then(Value::as_str), Some("内核 Panic"));
+        assert_eq!(
+            list[0].get("caption").and_then(Value::as_str),
+            Some("内核 Panic")
+        );
 
-        assert!(!queue.dismiss_dialog(7), "VM IDs cannot be consumed by host messages");
+        assert!(
+            !queue.dismiss_dialog(7),
+            "VM IDs cannot be consumed by host messages"
+        );
         assert!(queue.dismiss_dialog(HOST_DIALOG_ID_BASE));
         assert!(queue.dialogs().is_empty());
     }
@@ -766,7 +821,11 @@ mod tests {
         for index in 0..(MAX_ALERTS + 4) {
             let diag = yu_log::Diag::recoverable("gfx.texture.missing", yu_log::Boundary::Domain)
                 .with_detail(format!("layer {index}"));
-            assert_eq!(queue.ingest_diag(&diag), 0, "warnings must not enter the modal queue");
+            assert_eq!(
+                queue.ingest_diag(&diag),
+                0,
+                "warnings must not enter the modal queue"
+            );
         }
         assert!(queue.is_empty(), "warnings produce no user-visible prompt");
         assert!(
@@ -805,7 +864,10 @@ mod tests {
         let value = json::parse(&boot_progress_json()).expect("valid JSON");
         assert_eq!(value.get("active").and_then(Value::as_bool), Some(true));
         assert_eq!(value.get("stage").and_then(Value::as_str), Some("mount"));
-        assert_eq!(value.get("detail").and_then(Value::as_str), Some("mounting game data…"));
+        assert_eq!(
+            value.get("detail").and_then(Value::as_str),
+            Some("mounting game data…")
+        );
 
         finish_boot_progress();
         let value = json::parse(&boot_progress_json()).expect("valid JSON");

@@ -1,14 +1,17 @@
-use crate::code;
-use crate::diag;
 use crate::event::VmEvent;
 use crate::expr::LValue;
 use crate::task::StepOutcome;
 use crate::value::{ElemType, Value};
 use crate::vm::{Cmd, ExecState, Vm, VmError};
+use crate::{code, diag};
 use yu_log::Boundary;
 
 impl Vm {
-    pub(crate) fn other_op_text_file(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_text_file(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut target: Option<LValue> = None;
@@ -17,7 +20,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
             match name {
                 "FILE" => match self.eval_window(st, w)? {
                     Value::Str(bytes) => file = Some(bytes),
@@ -132,7 +138,10 @@ impl Vm {
             if index >= limit {
                 break;
             }
-            if let Err(d) = self.store_mut().write(var, &[index as i64], &Value::Str(line)) {
+            if let Err(d) = self
+                .store_mut()
+                .write(var, &[index as i64], &Value::Str(line))
+            {
                 self.report(d);
                 break;
             }
@@ -145,7 +154,12 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    fn rewrite_scenario_lines(&mut self, st: &ExecState, path: &[u8], lines: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    fn rewrite_scenario_lines(
+        &mut self,
+        st: &ExecState,
+        path: &[u8],
+        lines: Vec<Vec<u8>>,
+    ) -> Vec<Vec<u8>> {
         if self.translation.is_none() {
             return lines;
         }
@@ -227,7 +241,7 @@ fn text_file_lines(data: &[u8]) -> Vec<Vec<u8>> {
         match buf[i] {
             b'\r' => {
                 let mut line = buf[start..i].to_vec();
-                line.push(0x0D);
+                line.push(0x0d);
                 lines.push(line);
                 i += 1;
                 if i < buf.len() && buf[i] == b'\n' {
@@ -237,7 +251,7 @@ fn text_file_lines(data: &[u8]) -> Vec<Vec<u8>> {
             }
             b'\n' => {
                 let mut line = buf[start..i].to_vec();
-                line.push(0x0D);
+                line.push(0x0d);
                 lines.push(line);
                 i += 1;
                 start = i;
@@ -272,27 +286,27 @@ mod text_file_tests {
 
     #[test]
     fn big5_trail_is_not_lowercased() {
-        let mut path = vec![0xA1, 0x41, b'/', b'A'];
+        let mut path = vec![0xa1, 0x41, b'/', b'A'];
         normalize_text_file_path(&mut path, Codec::Big5);
         assert_eq!(
             path,
-            vec![0xA1, 0x41, b'\\', b'a'],
+            vec![0xa1, 0x41, b'\\', b'a'],
             "尾字节 0x41 不得改写;ASCII 斜杠与 A 正常处理"
         );
     }
 
     #[test]
     fn lead_stepping_is_independent_of_trail_validity() {
-        let mut path = vec![0xA1, 0x2F, b'/'];
+        let mut path = vec![0xa1, 0x2f, b'/'];
         normalize_text_file_path(&mut path, Codec::Big5);
-        assert_eq!(path, vec![0xA1, 0x2F, b'\\']);
+        assert_eq!(path, vec![0xa1, 0x2f, b'\\']);
     }
 
     #[test]
     fn cp932_trail_bytes_are_opaque() {
-        let mut path = vec![0x83, 0x5C, b'/', b'X'];
+        let mut path = vec![0x83, 0x5c, b'/', b'X'];
         normalize_text_file_path(&mut path, Codec::Cp932);
-        assert_eq!(path, vec![0x83, 0x5C, b'\\', b'x']);
+        assert_eq!(path, vec![0x83, 0x5c, b'\\', b'x']);
     }
 
     #[test]
@@ -342,6 +356,9 @@ mod text_file_tests {
 
     #[test]
     fn empty_file_keeps_terminator_rows() {
-        assert_eq!(text_file_lines(b""), vec![b"\r".to_vec(), Vec::new(), Vec::new()]);
+        assert_eq!(
+            text_file_lines(b""),
+            vec![b"\r".to_vec(), Vec::new(), Vec::new()]
+        );
     }
 }

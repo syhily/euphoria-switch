@@ -3,8 +3,7 @@ use std::time::{Duration, Instant};
 
 use yu_log::Boundary;
 
-use crate::code;
-use crate::diag;
+use crate::{code, diag};
 
 pub type TaskId = String;
 
@@ -178,7 +177,11 @@ pub trait TaskExecutor {
 
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String>;
 
-    fn step_burst(&mut self, task: &mut TaskNode, limit: usize) -> (usize, Result<StepOutcome, String>) {
+    fn step_burst(
+        &mut self,
+        task: &mut TaskNode,
+        limit: usize,
+    ) -> (usize, Result<StepOutcome, String>) {
         let _ = limit;
         (1, self.step_command(task))
     }
@@ -639,7 +642,9 @@ fn pump_node(
                     nodes[cur].pc,
                     nodes[cur].main,
                 );
-                report.errors.push(format!("task {id} s{script_id} pc{pc}: {e}"));
+                report
+                    .errors
+                    .push(format!("task {id} s{script_id} pc{pc}: {e}"));
                 if main {
                     report.main_finished = true;
                 }
@@ -659,7 +664,10 @@ fn pump_node(
 }
 
 pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
-    nodes.iter().map(|n| (n.id.as_str(), (n.script_id, n.pc))).collect()
+    nodes
+        .iter()
+        .map(|n| (n.id.as_str(), (n.script_id, n.pc)))
+        .collect()
 }
 
 pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_log::Diag {
@@ -720,7 +728,12 @@ mod tests {
     impl TaskExecutor for MockExec {
         fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String> {
             self.calls.push(task.id.clone());
-            let unfinished = self.view.iter().filter(|v| !v.finished).map(|v| v.id.clone()).collect();
+            let unfinished = self
+                .view
+                .iter()
+                .filter(|v| !v.finished)
+                .map(|v| v.id.clone())
+                .collect();
             self.unfinished_at_call.push((task.id.clone(), unfinished));
             task.pc += 1;
             if let Some(msg) = self.fail_once.remove(&task.id) {
@@ -763,7 +776,10 @@ mod tests {
     }
 
     fn seed_z(id: &str, priority: i64) -> TaskSeed {
-        TaskSeed { priority, ..seed(id) }
+        TaskSeed {
+            priority,
+            ..seed(id)
+        }
     }
 
     #[test]
@@ -773,14 +789,20 @@ mod tests {
         s.spawn(seed("b"));
         s.node_mut("b").unwrap().deadline_ms = Some(100);
         let mut exec = MockExec::new()
-            .script("a", vec![StepOutcome::Yield, StepOutcome::Yield, StepOutcome::Yield])
+            .script(
+                "a",
+                vec![StepOutcome::Yield, StepOutcome::Yield, StepOutcome::Yield],
+            )
             .script("b", vec![StepOutcome::Yield])
             .effects("a", vec![Effect::RequestExtraFrame]);
         s.set_pump_profile(true);
         let r = s.tick_frame(&mut exec, 99);
         assert_eq!((r.logical_frames, r.tasks_stepped), (2, 2));
         let profile = r.profile.unwrap();
-        assert_eq!((profile.wait_checks, profile.blocked, profile.bursts), (4, 2, 2));
+        assert_eq!(
+            (profile.wait_checks, profile.blocked, profile.bursts),
+            (4, 2, 2)
+        );
         let next = s.tick_frame(&mut exec, 100).profile.unwrap();
         assert_eq!((next.wait_checks, next.blocked, next.bursts), (2, 0, 2));
         s.set_pump_profile(false);
@@ -817,7 +839,10 @@ mod tests {
         s.spawn(seed("a"));
         let mut exec = MockExec::new()
             .script("a", vec![StepOutcome::Yield])
-            .effects("a", vec![Effect::RequestExtraFrame, Effect::SpawnTask(seed("b"))]);
+            .effects(
+                "a",
+                vec![Effect::RequestExtraFrame, Effect::SpawnTask(seed("b"))],
+            );
         let r = s.tick_frame(&mut exec, 0);
         assert_eq!(r.logical_frames, 2);
         assert_eq!(exec.count("b"), 1);
@@ -890,7 +915,11 @@ mod tests {
         let mut again = seed("a");
         again.pc = 7;
         s.spawn(again);
-        assert_eq!(s.find_by_id("a").unwrap().pc, 7, "a rebuild does not reuse the old pc");
+        assert_eq!(
+            s.find_by_id("a").unwrap().pc,
+            7,
+            "a rebuild does not reuse the old pc"
+        );
     }
 
     #[test]

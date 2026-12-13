@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::core::{AssetIssue, RenderReport, SkippedOp, TextPaintStats, TextureStore, SOLID_BLACK_PX};
+use crate::core::{
+    AssetIssue, RenderReport, SkippedOp, TextPaintStats, TextureStore, SOLID_BLACK_PX,
+};
 use yu_gfx::{
-    fixed_pipeline_alpha, shader_alpha, BlendMode, Clear, CompositorFrame, CopyId, Layer, LayerId, Op, OpStatus,
-    TextureRef,
+    fixed_pipeline_alpha, shader_alpha, BlendMode, Clear, CompositorFrame, CopyId, Layer, LayerId,
+    Op, OpStatus, TextureRef,
 };
 use yu_log::Diag;
 
@@ -403,9 +405,13 @@ impl Planner<'_> {
         );
         let from_texture = from.4.clone();
         let mask_texture = mask.4.clone();
-        let group =
-            self.pipelines
-                .create_transition_bind_group(self.ctx, &from_texture, &mask_texture, filter, &uniform)?;
+        let group = self.pipelines.create_transition_bind_group(
+            self.ctx,
+            &from_texture,
+            &mask_texture,
+            filter,
+            &uniform,
+        )?;
         let bind_index = self.transition_bind_groups.len() as u32;
         self.transition_bind_groups.push(group);
         self.transition_buffers.push(uniform);
@@ -536,7 +542,8 @@ impl Planner<'_> {
                         let view = texture.view.clone();
                         let width = explicit_size.map_or(natural_width, |size| size.width);
                         let height = explicit_size.map_or(natural_height, |size| size.height);
-                        let filter = pick_filter(self.frame, natural_width, natural_height, width, height);
+                        let filter =
+                            pick_filter(self.frame, natural_width, natural_height, width, height);
                         self.draw(
                             out,
                             blend,
@@ -569,7 +576,8 @@ impl Planner<'_> {
 
                         let width = explicit_size.map_or(natural_width, |size| size.width);
                         let height = explicit_size.map_or(natural_height, |size| size.height);
-                        let filter = pick_filter(self.frame, natural_width, natural_height, width, height);
+                        let filter =
+                            pick_filter(self.frame, natural_width, natural_height, width, height);
                         self.draw(
                             out,
                             blend,
@@ -690,7 +698,9 @@ impl Planner<'_> {
     }
 
     fn view_of(&self, id: u64) -> Option<&wgpu::TextureView> {
-        self.views.get(&id).or_else(|| view_by_id(self.gpu, self.targets, id))
+        self.views
+            .get(&id)
+            .or_else(|| view_by_id(self.gpu, self.targets, id))
     }
 
     fn transition_source(
@@ -735,7 +745,11 @@ impl Planner<'_> {
         Ok((target.id, target.width, target.height))
     }
 
-    fn layer_image(&mut self, id: &LayerId, fallback: Option<&TextureRef>) -> Result<(u64, u32, u32), String> {
+    fn layer_image(
+        &mut self,
+        id: &LayerId,
+        fallback: Option<&TextureRef>,
+    ) -> Result<(u64, u32, u32), String> {
         let identity_ok = fallback.is_none_or(|base| self.contents.base_matches(id, Some(base)));
         if identity_ok {
             if let Some(content) = self.contents.get(id) {
@@ -857,11 +871,15 @@ impl Planner<'_> {
         uv: [f32; 4],
     ) -> Result<(), Diag> {
         let opaque_tex = matches!(kind, DrawKind::GroupQuad);
-        if !self.pipelines.ensure_pipeline(self.ctx, blend, opaque_tex)? {
+        if !self
+            .pipelines
+            .ensure_pipeline(self.ctx, blend, opaque_tex)?
+        {
             return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
                 .with_detail(format!("no pipeline built for blend {}", blend.name())));
         }
-        self.pipelines.ensure_bind_group(self.ctx, texture_id, view, filter)?;
+        self.pipelines
+            .ensure_bind_group(self.ctx, texture_id, view, filter)?;
         if width != 0.0 && height != 0.0 {
             push_quad_uv(
                 self.vertices,
@@ -1004,7 +1022,10 @@ impl Accum {
             viewport_width: frame.viewport.width,
             viewport_height: frame.viewport.height,
             layers: frame.layers.len(),
-            active_layers: frame.active_layers.as_ref().map_or(frame.layers.len(), Vec::len),
+            active_layers: frame
+                .active_layers
+                .as_ref()
+                .map_or(frame.layers.len(), Vec::len),
             visible_layers: frame.layers.iter().filter(|l| l.visible).count(),
             passes: 0,
             offscreen_passes: 0,
@@ -1111,7 +1132,12 @@ impl SurfaceWrites<'_> {
         self.keepalive.insert(tex.id, tex.clone());
     }
 
-    pub(crate) fn fullscreen(&mut self, target: &std::rc::Rc<TexRef>, bind: wgpu::BindGroup, pipeline: AuxPipeline) {
+    pub(crate) fn fullscreen(
+        &mut self,
+        target: &std::rc::Rc<TexRef>,
+        bind: wgpu::BindGroup,
+        pipeline: AuxPipeline,
+    ) {
         self.remember(target);
         let index = self.aux.len() as u32;
         self.aux.push(bind);
@@ -1190,7 +1216,11 @@ pub(crate) fn push_quad_uv(
     vertices.extend_from_slice(&[tl, tr, bl, tr, br, bl]);
 }
 
-pub(crate) fn view_by_id<'a>(gpu: &'a TextureCache, targets: &'a TargetSet, id: u64) -> Option<&'a wgpu::TextureView> {
+pub(crate) fn view_by_id<'a>(
+    gpu: &'a TextureCache,
+    targets: &'a TargetSet,
+    id: u64,
+) -> Option<&'a wgpu::TextureView> {
     if let Some(texture) = gpu.get(id) {
         return Some(&texture.view);
     }
@@ -1248,7 +1278,10 @@ pub(crate) fn clear_color(clear: Clear) -> wgpu::Color {
     }
 }
 
-pub(crate) fn live_snapshots(frame: &CompositorFrame, materialized: &BTreeSet<CopyId>) -> BTreeSet<CopyId> {
+pub(crate) fn live_snapshots(
+    frame: &CompositorFrame,
+    materialized: &BTreeSet<CopyId>,
+) -> BTreeSet<CopyId> {
     let mut live = BTreeSet::new();
     for layer in &frame.layers {
         if let TextureRef::Snapshot(id) = &layer.texture {
@@ -1256,7 +1289,8 @@ pub(crate) fn live_snapshots(frame: &CompositorFrame, materialized: &BTreeSet<Co
         }
     }
 
-    let mut copy_sources: rustc_hash::FxHashMap<CopyId, Vec<CopyId>> = rustc_hash::FxHashMap::default();
+    let mut copy_sources: rustc_hash::FxHashMap<CopyId, Vec<CopyId>> =
+        rustc_hash::FxHashMap::default();
     for pass in &frame.passes {
         for op in &pass.ops {
             let Op::Copy(copy) = op else { continue };

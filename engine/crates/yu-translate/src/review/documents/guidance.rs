@@ -15,7 +15,11 @@ pub(super) fn coordinates(line: &str, mut owner: Option<u32>) -> BTreeMap<u32, B
         for cap in COORD.captures_iter(sentence) {
             let start = cap.get(0).unwrap().start();
             let prefix = &sentence[..start];
-            if prefix.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric) {
+            if prefix
+                .as_bytes()
+                .last()
+                .is_some_and(u8::is_ascii_alphanumeric)
+            {
                 continue;
             }
             if let Some(scope) = cap.get(1) {
@@ -32,7 +36,9 @@ pub(super) fn coordinates(line: &str, mut owner: Option<u32>) -> BTreeMap<u32, B
                     refs.entry(id).or_default();
                 }
             } else if let Some(id) = current {
-                refs.entry(id).or_default().extend(numbers(&cap[2].replace("pc", "")));
+                refs.entry(id)
+                    .or_default()
+                    .extend(numbers(&cap[2].replace("pc", "")));
             }
         }
     }
@@ -47,12 +53,21 @@ impl Index {
             .map(|s| s.trim().trim_matches('`'))
             .collect();
         let (kind, scope, title, body) = match (file, cells.as_slice()) {
-            ("scenes.md", [scope, "H", event, note]) => ("key", *scope, event.to_string(), note.to_string()),
-            ("scenes.md", [scope, "情感", event, note]) => ("emotion", *scope, event.to_string(), note.to_string()),
-            ("scenes.md", [stage, scope, event, note]) => {
-                ("stage", *scope, stage.to_string(), format!("{event}。{note}"))
+            ("scenes.md", [scope, "H", event, note]) => {
+                ("key", *scope, event.to_string(), note.to_string())
             }
-            ("h-scene-review.md", [scope, note]) => ("sequence", *scope, section.to_string(), note.to_string()),
+            ("scenes.md", [scope, "情感", event, note]) => {
+                ("emotion", *scope, event.to_string(), note.to_string())
+            }
+            ("scenes.md", [stage, scope, event, note]) => (
+                "stage",
+                *scope,
+                stage.to_string(),
+                format!("{event}。{note}"),
+            ),
+            ("h-scene-review.md", [scope, note]) => {
+                ("sequence", *scope, section.to_string(), note.to_string())
+            }
             _ => return,
         };
         let ids = numbers(&scope.replace('s', ""));
@@ -60,7 +75,10 @@ impl Index {
             return;
         }
         let id = format!("{file}:L{n}");
-        let owner = ids.first().copied().filter(|_| ids.len() == 1 || kind == "sequence");
+        let owner = ids
+            .first()
+            .copied()
+            .filter(|_| ids.len() == 1 || kind == "sequence");
         let coords = coordinates(&body, owner);
         self.docs.insert(
             id.clone(),

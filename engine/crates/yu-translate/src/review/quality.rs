@@ -7,7 +7,8 @@ static KANJI: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn wrong_length(text: &str, c: char) -> bool {
-    text.split(|x| x != c).any(|s| !s.is_empty() && s.chars().count() != 2)
+    text.split(|x| x != c)
+        .any(|s| !s.is_empty() && s.chars().count() != 2)
 }
 
 pub fn issues(text: &str, jp: &str) -> std::collections::BTreeSet<&'static str> {
@@ -23,17 +24,27 @@ pub fn checks(text: &str, jp: &str) -> Vec<(&'static str, bool)> {
     let dialogue_end = text
         .split_once("：“")
         .and_then(|(_, t)| t.strip_suffix('”'))
-        .is_some_and(|body| !body.trim_end_matches('’').ends_with(['。', '？', '！', '…', '—', '☆']));
+        .is_some_and(|body| {
+            !body
+                .trim_end_matches('’')
+                .ends_with(['。', '？', '！', '…', '—', '☆'])
+        });
     vec![
         ("dialogue_end", dialogue_end),
-        ("empty", text.trim().is_empty() && !(jp == "　" && text == jp)),
+        (
+            "empty",
+            text.trim().is_empty() && !(jp == "　" && text == jp),
+        ),
         (
             "kana",
             text.contains(|c| matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ'|'ー'|'ㇰ'..='ㇿ')),
         ),
         ("jp_kanji", KANJI.is_match(text)),
         ("spacing", crate::tools::spacing(text) != text),
-        ("jp_quote", text.contains(['「', '」', '『', '』', '〟', '〝'])),
+        (
+            "jp_quote",
+            text.contains(['「', '」', '『', '』', '〟', '〝']),
+        ),
         ("tilde", text.contains(['~', '～', '〜'])),
         ("interpunct", text.contains(['・', '･'])),
         ("note", text.contains('♪')),
@@ -51,7 +62,8 @@ pub fn checks(text: &str, jp: &str) -> Vec<(&'static str, bool)> {
             "fullwidth_alnum",
             !symbols
                 && text.contains(|c| {
-                    matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９') || "％＆＠＃＊＋－＝＼＄".contains(c)
+                    matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９')
+                        || "％＆＠＃＊＋－＝＼＄".contains(c)
                 }),
         ),
         ("gbk", GBK.encode(text).2 || text.contains('€')),

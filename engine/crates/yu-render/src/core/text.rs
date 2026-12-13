@@ -7,8 +7,10 @@ use std::time::Instant;
 use rustc_hash::FxHashMap;
 
 use yu_font::cache::CacheLimits;
-use yu_font::{cp932, AaMode, DrawMode, FontRenderer, FontSource, Gradation, Rgb, Rotation, ENGINE_DEFAULT_FAMILIES};
-use yu_font::{StylePolicy, TextStyle as FontStyle};
+use yu_font::{
+    cp932, AaMode, DrawMode, FontRenderer, FontSource, Gradation, Rgb, Rotation, StylePolicy,
+    TextStyle as FontStyle, ENGINE_DEFAULT_FAMILIES,
+};
 use yu_format::text::{TextCodec, TextTransform, TunnelTable};
 use yu_format::Codec;
 use yu_gfx::{LayerId, TextDraw, TextDrawKey, TextLayoutFrame, TextureRef};
@@ -249,7 +251,7 @@ fn decode_fingerprint(bytes: &[u8]) -> u64 {
 
 #[must_use]
 pub fn content_hash_rgba(width: u32, height: u32, rgba: &[u8]) -> u64 {
-    const PRIME: u64 = 0x9E37_79B9_7F4A_7C15;
+    const PRIME: u64 = 0x9e37_79b9_7f4a_7c15;
     let mut h = 0xcbf2_9ce4_8422_2325_u64 ^ (u64::from(width) << 32) ^ u64::from(height);
     let mut chunks = rgba.chunks_exact(8);
     for chunk in &mut chunks {
@@ -500,7 +502,9 @@ impl TextComposer {
 
     #[must_use]
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        self.renderer.as_ref().map(|renderer| renderer.cache_stats())
+        self.renderer
+            .as_ref()
+            .map(|renderer| renderer.cache_stats())
     }
 
     pub fn set_force_font(&mut self, family: Option<String>) {
@@ -713,7 +717,8 @@ impl TextComposer {
             }
         }
         for entry in renderer.source().catalog() {
-            let renamed = host_bytes.is_some() && renderer.source().is_engine_default_family(&entry.name);
+            let renamed =
+                host_bytes.is_some() && renderer.source().is_engine_default_family(&entry.name);
             let bytes = if renamed {
                 host_bytes.clone().expect("checked above")
             } else {
@@ -853,7 +858,11 @@ impl TextComposer {
         }
     }
 
-    fn default_face_for(&self, source: &FontSource, host_default: Option<&str>) -> Option<yu_font::FaceId> {
+    fn default_face_for(
+        &self,
+        source: &FontSource,
+        host_default: Option<&str>,
+    ) -> Option<yu_font::FaceId> {
         if let Some(name) = host_default {
             if let Some(face) = source.find_family_prefer(name, yu_font::FaceOrigin::Embedded) {
                 return Some(face);
@@ -976,10 +985,11 @@ impl TextComposer {
         } else {
             AaMode::None
         };
-        s.color = Rgb::from_rgb_u32(style.color & 0x00FF_FFFF);
+        s.color = Rgb::from_rgb_u32(style.color & 0x00ff_ffff);
 
-        s.color2 = Rgb::from_rgb_u32(style.color2.unwrap_or(style.color) & 0x00FF_FFFF);
-        s.gradation = Gradation::from_script(style.gradation).unwrap_or(Gradation::Direction { octant: 1 });
+        s.color2 = Rgb::from_rgb_u32(style.color2.unwrap_or(style.color) & 0x00ff_ffff);
+        s.gradation =
+            Gradation::from_script(style.gradation).unwrap_or(Gradation::Direction { octant: 1 });
         s.rotation = Rotation::from_script(style.rotation).unwrap_or(Rotation::None);
         s.draw_mode = if style.draw_mode != 0 {
             DrawMode::Blend
@@ -989,7 +999,14 @@ impl TextComposer {
         Some((s, sy, fallback))
     }
 
-    fn paint_one(&mut self, dst: &mut [u8], w: u32, h: u32, draw: &TextDraw, stats: &mut TextPaintStats) {
+    fn paint_one(
+        &mut self,
+        dst: &mut [u8],
+        w: u32,
+        h: u32,
+        draw: &TextDraw,
+        stats: &mut TextPaintStats,
+    ) {
         if text_trace() {
             log::warn!(
                 target: "yu-render",
@@ -1025,9 +1042,10 @@ impl TextComposer {
         };
         match &fallback {
             FaceFallback::None => {}
-            FaceFallback::Name(bytes) => {
-                stats.note(&format!("text.font.name_fallback: {}", String::from_utf8_lossy(bytes)))
-            }
+            FaceFallback::Name(bytes) => stats.note(&format!(
+                "text.font.name_fallback: {}",
+                String::from_utf8_lossy(bytes)
+            )),
         }
         let Some(ascent) = self.ascent_px(font_style.face, sy) else {
             stats.draws += 1;
@@ -1103,20 +1121,26 @@ impl TextComposer {
     }
 
     pub fn collect_glyphs(&mut self, draw: &TextDraw) -> Result<Vec<GlyphPlacement>, String> {
-        self.collect_glyphs_skipping_missing(draw).and_then(|(items, missing)| {
-            if missing > 0 {
-                Err(format!("text.glyph_missing: {missing}"))
-            } else {
-                Ok(items)
-            }
-        })
+        self.collect_glyphs_skipping_missing(draw)
+            .and_then(|(items, missing)| {
+                if missing > 0 {
+                    Err(format!("text.glyph_missing: {missing}"))
+                } else {
+                    Ok(items)
+                }
+            })
     }
 
     fn is_skippable_glyph_error(reason: &str) -> bool {
-        reason.contains("has no glyph in face") || reason.ends_with("font.glyph_missing") || reason.contains("no glyph")
+        reason.contains("has no glyph in face")
+            || reason.ends_with("font.glyph_missing")
+            || reason.contains("no glyph")
     }
 
-    pub fn collect_glyphs_skipping_missing(&mut self, draw: &TextDraw) -> Result<(Vec<GlyphPlacement>, usize), String> {
+    pub fn collect_glyphs_skipping_missing(
+        &mut self,
+        draw: &TextDraw,
+    ) -> Result<(Vec<GlyphPlacement>, usize), String> {
         if draw.image.is_some() {
             return Err("text.image_glyph_not_gpu".to_string());
         }
@@ -1169,7 +1193,13 @@ impl TextComposer {
         Ok((out, missing))
     }
 
-    pub fn paint_draws(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[TextDraw]) -> TextPaintStats {
+    pub fn paint_draws(
+        &mut self,
+        dst: &mut [u8],
+        w: u32,
+        h: u32,
+        draws: &[TextDraw],
+    ) -> TextPaintStats {
         let refs: Vec<&TextDraw> = draws.iter().collect();
         self.paint_draw_refs(dst, w, h, &refs)
     }
@@ -1186,7 +1216,13 @@ impl TextComposer {
         self.paint_draw_refs_assets(dst, w, h, &refs, images)
     }
 
-    pub fn paint_draw_refs(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[&TextDraw]) -> TextPaintStats {
+    pub fn paint_draw_refs(
+        &mut self,
+        dst: &mut [u8],
+        w: u32,
+        h: u32,
+        draws: &[&TextDraw],
+    ) -> TextPaintStats {
         self.paint_draw_refs_assets(dst, w, h, draws, &BTreeMap::new())
     }
 
@@ -1240,7 +1276,10 @@ impl TextComposer {
             stats.note("text.image_size_unknown");
             return;
         };
-        let yu_gfx::SizeU32 { width: tw, height: th } = glyph.size();
+        let yu_gfx::SizeU32 {
+            width: tw,
+            height: th,
+        } = glyph.size();
         touch_rect(
             &mut stats.dirty,
             draw.x as i32,
@@ -1257,7 +1296,13 @@ impl TextComposer {
         }
     }
 
-    pub fn paint_layout(&mut self, dst: &mut [u8], w: u32, h: u32, layout: &TextLayoutFrame) -> TextPaintStats {
+    pub fn paint_layout(
+        &mut self,
+        dst: &mut [u8],
+        w: u32,
+        h: u32,
+        layout: &TextLayoutFrame,
+    ) -> TextPaintStats {
         self.paint_layout_with(dst, w, h, layout, None)
     }
 
@@ -1310,7 +1355,9 @@ impl TextComposer {
                 glyph.style.antialias,
                 glyph.style.bold,
             );
-            if let Some((_, font_style, ascent)) = style_cache.iter().find(|(cached, _, _)| *cached == key) {
+            if let Some((_, font_style, ascent)) =
+                style_cache.iter().find(|(cached, _, _)| *cached == key)
+            {
                 prepared.push((font_style.clone(), *ascent));
                 continue;
             }
@@ -1320,8 +1367,8 @@ impl TextComposer {
             style.antialias = key.2;
             style.bold = key.3;
             style.gradation = i64::from(glyph.style.gradation);
-            style.color = glyph.style.fg & 0x00FF_FFFF;
-            style.color2 = Some(glyph.style.bg & 0x00FF_FFFF);
+            style.color = glyph.style.fg & 0x00ff_ffff;
+            style.color2 = Some(glyph.style.bg & 0x00ff_ffff);
             style.draw_mode = i64::from(glyph.draw_mode);
             let Some((font_style, sy, fallback)) = self.font_style(&style) else {
                 stats.note("text.font_missing");
@@ -1330,9 +1377,10 @@ impl TextComposer {
             if !fallback_noted {
                 match &fallback {
                     FaceFallback::None => {}
-                    FaceFallback::Name(bytes) => {
-                        stats.note(&format!("text.font.name_fallback: {}", String::from_utf8_lossy(bytes)))
-                    }
+                    FaceFallback::Name(bytes) => stats.note(&format!(
+                        "text.font.name_fallback: {}",
+                        String::from_utf8_lossy(bytes)
+                    )),
                 }
                 fallback_noted = true;
             }
@@ -1352,8 +1400,13 @@ impl TextComposer {
             .map(|glyph| self.decode_display_char(glyph.codec, &glyph.bytes))
             .collect();
         let renderer = self.renderer.as_mut().expect("ensured above");
-        for ((glyph, ch), (mut font_style, ascent)) in
-            layout.glyphs.iter().take(to).skip(from).zip(decoded).zip(prepared)
+        for ((glyph, ch), (mut font_style, ascent)) in layout
+            .glyphs
+            .iter()
+            .take(to)
+            .skip(from)
+            .zip(decoded)
+            .zip(prepared)
         {
             let Some(ch) = ch else {
                 stats.missing += 1;
@@ -1361,17 +1414,25 @@ impl TextComposer {
                 continue;
             };
 
-            font_style.color = Rgb::from_rgb_u32(glyph.style.fg & 0x00FF_FFFF);
-            font_style.color2 = Rgb::from_rgb_u32(glyph.style.bg & 0x00FF_FFFF);
-            font_style.gradation =
-                Gradation::from_script(i64::from(glyph.style.gradation)).unwrap_or(Gradation::Direction { octant: 1 });
+            font_style.color = Rgb::from_rgb_u32(glyph.style.fg & 0x00ff_ffff);
+            font_style.color2 = Rgb::from_rgb_u32(glyph.style.bg & 0x00ff_ffff);
+            font_style.gradation = Gradation::from_script(i64::from(glyph.style.gradation))
+                .unwrap_or(Gradation::Direction { octant: 1 });
             let blended = blend_override.unwrap_or(font_style.draw_mode == DrawMode::Blend);
             match renderer.render_glyph(ch, &font_style, StylePolicy::Reference) {
                 Ok(image) => {
                     let gx = glyph.x as i32 + image.left;
                     let gy = glyph.y as i32 + ascent + image.top;
                     image.draw_onto(dst, w, h, gx, gy, blended);
-                    touch_rect(&mut stats.dirty, gx, gy, image.width as i32, image.height as i32, w, h);
+                    touch_rect(
+                        &mut stats.dirty,
+                        gx,
+                        gy,
+                        image.width as i32,
+                        image.height as i32,
+                        w,
+                        h,
+                    );
                     stats.glyphs += 1;
                 }
                 Err(diag) => {
@@ -1385,7 +1446,13 @@ impl TextComposer {
         if text_trace() {
             eprintln!(
                 "[layouttrace] from={} to={} chars={} drawn={} missing={} origin=({},{})",
-                from, to, layout.chars, stats.glyphs, stats.missing, layout.origin.0, layout.origin.1
+                from,
+                to,
+                layout.chars,
+                stats.glyphs,
+                stats.missing,
+                layout.origin.0,
+                layout.origin.1
             );
             for (i, g) in layout.glyphs.iter().enumerate().take(to).skip(from) {
                 eprintln!(
@@ -1407,7 +1474,11 @@ impl TextComposer {
         Ok(stats)
     }
 
-    pub fn compose_layer_layout_owned(&mut self, base: Texture, layout: &TextLayoutFrame) -> (Texture, TextPaintStats) {
+    pub fn compose_layer_layout_owned(
+        &mut self,
+        base: Texture,
+        layout: &TextLayoutFrame,
+    ) -> (Texture, TextPaintStats) {
         let mut out = base;
         let stats = self.paint_layout(&mut out.rgba, out.width, out.height, layout);
         (out, stats)
@@ -1453,7 +1524,8 @@ impl TextComposer {
             return (None, TextPaintStats::default());
         }
         let mut out = base.clone();
-        let mut stats = self.paint_draw_refs_assets(&mut out.rgba, out.width, out.height, draws, images);
+        let mut stats =
+            self.paint_draw_refs_assets(&mut out.rgba, out.width, out.height, draws, images);
         if let Some(layout) = layout {
             stats.merge(self.paint_layout(&mut out.rgba, out.width, out.height, layout));
         }
@@ -1511,8 +1583,9 @@ impl TextComposer {
             let header = layout_header(layout);
 
             if let Some(hit) = self.compose_cache.remove(layer) {
-                let dims_ok =
-                    hit.base_key == base_key && hit.texture.width == base_dims.0 && hit.texture.height == base_dims.1;
+                let dims_ok = hit.base_key == base_key
+                    && hit.texture.width == base_dims.0
+                    && hit.texture.height == base_dims.1;
                 let baked_visible = match (&hit.kind, dims_ok) {
                     (
                         CachedKind::Layout {
@@ -1553,7 +1626,8 @@ impl TextComposer {
                     Some(baked) if visible > baked => {
                         self.frame_stats.incremental += 1;
                         let CachedKind::Layout {
-                            stats: cached_stats, ..
+                            stats: cached_stats,
+                            ..
                         } = &hit.kind
                         else {
                             unreachable!("baked_visible must come from Layout entries only");
@@ -1586,7 +1660,12 @@ impl TextComposer {
                                 let paint_t = t0.elapsed();
                                 let h0 = Instant::now();
 
-                                let hash = incremental_identity(hit.hash, revision, visible as u64, base_key);
+                                let hash = incremental_identity(
+                                    hit.hash,
+                                    revision,
+                                    visible as u64,
+                                    base_key,
+                                );
                                 let hash_t = h0.elapsed();
                                 self.frame_stats.paint_ms += paint_t.as_secs_f64() * 1e3;
                                 self.frame_stats.hash_ms += hash_t.as_secs_f64() * 1e3;
@@ -1860,7 +1939,9 @@ impl TextComposer {
     }
 
     fn evict_compose_cache(&mut self) {
-        while self.compose_cache.len() > COMPOSE_CACHE_MAX_ENTRIES || self.cache_bytes > COMPOSE_CACHE_BUDGET_BYTES {
+        while self.compose_cache.len() > COMPOSE_CACHE_MAX_ENTRIES
+            || self.cache_bytes > COMPOSE_CACHE_BUDGET_BYTES
+        {
             let mut victims: Vec<(u64, LayerId)> = self
                 .compose_cache
                 .iter()
@@ -1924,7 +2005,8 @@ impl TextComposer {
         if bytes > BASE_CACHE_BUDGET_BYTES {
             return;
         }
-        while self.base_cache_bytes + bytes > BASE_CACHE_BUDGET_BYTES || self.base_cache.len() >= BASE_CACHE_MAX_ENTRIES
+        while self.base_cache_bytes + bytes > BASE_CACHE_BUDGET_BYTES
+            || self.base_cache.len() >= BASE_CACHE_MAX_ENTRIES
         {
             let victim = self
                 .base_cache
@@ -1983,7 +2065,10 @@ mod tests {
         text.set_transform(Some(std::sync::Arc::new(yu_format::text::TextTransform {
             rules: vec![
                 yu_format::text::TextRule::ReplaceChars(map),
-                yu_format::text::TextRule::ReplaceFull(vec![("甲乙丙".to_string(), "映射成功".to_string())]),
+                yu_format::text::TextRule::ReplaceFull(vec![(
+                    "甲乙丙".to_string(),
+                    "映射成功".to_string(),
+                )]),
             ],
         })));
         let bytes = yu_format::Codec::Cp932.encode("abc", b"t").unwrap();
@@ -2053,9 +2138,16 @@ mod tests {
         let dims = (base.width, base.height);
         let full = layout_of(&[(b"\x82\xa0", 0), (b"\x82\xa2", 20)], 2);
         let compose = |text: &mut TextComposer, layout: &TextLayoutFrame| {
-            text.compose_layer_cached_assets(&layer, 1, 42, dims, &[], Some(layout), &BTreeMap::new(), || {
-                Ok(Rc::clone(&base_rc))
-            })
+            text.compose_layer_cached_assets(
+                &layer,
+                1,
+                42,
+                dims,
+                &[],
+                Some(layout),
+                &BTreeMap::new(),
+                || Ok(Rc::clone(&base_rc)),
+            )
             .expect("compose")
         };
 
@@ -2088,7 +2180,9 @@ mod tests {
         let (out, _) = compose(&mut text, &full);
         let inc = out.expect("incremental again");
         let rel = &inc.texture.rgba;
-        let dirty = inc.dirty.expect("the incremental path must report a dirty rect");
+        let dirty = inc
+            .dirty
+            .expect("the incremental path must report a dirty rect");
         let mut bx0 = u32::MAX;
         let mut by0 = u32::MAX;
         let mut bx1 = 0u32;
@@ -2104,7 +2198,10 @@ mod tests {
                 }
             }
         }
-        assert!(bx1 > bx0 && by1 > by0, "the two layouts must have differing pixels");
+        assert!(
+            bx1 > bx0 && by1 > by0,
+            "the two layouts must have differing pixels"
+        );
         assert!(
             dirty.x0 <= bx0 && dirty.y0 <= by0 && dirty.x1 >= bx1 && dirty.y1 >= by1,
             "dirty rect {dirty:?} does not cover the actual difference ({bx0},{by0})..({bx1},{by1})"
@@ -2159,15 +2256,25 @@ mod tests {
         let d0 = draw(0);
         let d1 = draw(20);
         let compose = |text: &mut TextComposer, revision: u64, draws: &[&TextDraw]| {
-            text.compose_layer_cached_assets(&layer, revision, 7, dims, draws, None, &BTreeMap::new(), || {
-                Ok(Rc::clone(&base_rc))
-            })
+            text.compose_layer_cached_assets(
+                &layer,
+                revision,
+                7,
+                dims,
+                draws,
+                None,
+                &BTreeMap::new(),
+                || Ok(Rc::clone(&base_rc)),
+            )
             .expect("compose")
         };
 
         let (out, _) = compose(&mut text, 1, &[&d0]);
         let first = out.expect("baked");
-        assert!(first.dirty.is_none(), "a full rebake does not report a dirty rect");
+        assert!(
+            first.dirty.is_none(),
+            "a full rebake does not report a dirty rect"
+        );
 
         let (out, _) = compose(&mut text, 2, &[&d0, &d1]);
         let inc = out.expect("incremental");
@@ -2176,7 +2283,9 @@ mod tests {
             Some(first.hash),
             "the incremental path must carry the previous state identity"
         );
-        let dirty = inc.dirty.expect("the incremental path must report a dirty rect");
+        let dirty = inc
+            .dirty
+            .expect("the incremental path must report a dirty rect");
         let mut bx0 = u32::MAX;
         let mut by0 = u32::MAX;
         let mut bx1 = 0u32;
@@ -2260,7 +2369,9 @@ mod tests {
         );
 
         assert_eq!(
-            text.resolve_face(&FaceKey::Name(Vec::new())).expect("empty name").0,
+            text.resolve_face(&FaceKey::Name(Vec::new()))
+                .expect("empty name")
+                .0,
             host_face
         );
         assert_eq!(
@@ -2270,7 +2381,9 @@ mod tests {
             host_face
         );
         assert_eq!(
-            text.resolve_face(&FaceKey::No(0)).expect("host-default NO").0,
+            text.resolve_face(&FaceKey::No(0))
+                .expect("host-default NO")
+                .0,
             host_face
         );
 
@@ -2282,14 +2395,20 @@ mod tests {
             1,
             "the host default name may appear only once"
         );
-        assert_eq!(text.catalog_cp932(), catalog, "the listing must be cached and stable");
+        assert_eq!(
+            text.catalog_cp932(),
+            catalog,
+            "the listing must be cached and stable"
+        );
         let names = text.catalog_cp932();
         let faces = text.catalog_faces.clone().expect("catalog faces");
         assert_eq!(names.len(), faces.len());
         assert_eq!(faces[0], host_face);
         for (index, face) in faces.iter().enumerate() {
             assert_eq!(
-                text.resolve_face(&FaceKey::No(index as i64)).expect("catalog NO").0,
+                text.resolve_face(&FaceKey::No(index as i64))
+                    .expect("catalog NO")
+                    .0,
                 *face,
                 "listing entry {index} misaligns with FONT[NO]"
             );
@@ -2324,7 +2443,10 @@ mod tests {
             .resolve_face(&FaceKey::Name(cp932("OPPO Serif SC")))
             .expect("OPPO Serif face")
             .0;
-        assert_ne!(sans, serif, "MiSans and OPPOSerif must not collapse to one face");
+        assert_ne!(
+            sans, serif,
+            "MiSans and OPPOSerif must not collapse to one face"
+        );
     }
 
     #[test]
@@ -2335,7 +2457,10 @@ mod tests {
         assert_eq!(text.default_font(), Some(name));
         assert!(text.host_default_cp932().is_none());
         assert!(
-            !text.catalog_cp932().iter().any(|entry| entry == &cp932(name)),
+            !text
+                .catalog_cp932()
+                .iter()
+                .any(|entry| entry == &cp932(name)),
             "an uninstalled host default name must not appear in the listing"
         );
     }
@@ -2350,7 +2475,12 @@ mod image_glyph_tests {
         image_draw_with(x, y, tint, None)
     }
 
-    fn image_draw_with(x: i64, y: i64, tint: Option<u32>, cell: Option<(u32, u32, u32, u32)>) -> TextDraw {
+    fn image_draw_with(
+        x: i64,
+        y: i64,
+        tint: Option<u32>,
+        cell: Option<(u32, u32, u32, u32)>,
+    ) -> TextDraw {
         TextDraw {
             target: LayerId::new(b"T".to_vec()),
             bytes: Vec::new(),
@@ -2400,12 +2530,20 @@ mod image_glyph_tests {
         for y in 0..2 {
             for x in 0..2 {
                 let i = (y * 8 + x) * 4;
-                assert_eq!(&out.rgba[i..i + 4], &[255, 255, 255, 255], "cell unit pixels");
+                assert_eq!(
+                    &out.rgba[i..i + 4],
+                    &[255, 255, 255, 255],
+                    "cell unit pixels"
+                );
             }
         }
 
         let i = (2 * 8) * 4;
-        assert_eq!(&out.rgba[i..i + 4], &[0, 0, 0, 0], "outside the cell stays transparent");
+        assert_eq!(
+            &out.rgba[i..i + 4],
+            &[0, 0, 0, 0],
+            "outside the cell stays transparent"
+        );
         assert_eq!(stats.glyphs, 1);
     }
 
@@ -2424,11 +2562,24 @@ mod image_glyph_tests {
         };
         let mut assets = BTreeMap::new();
         assets.insert(b"g".to_vec(), Rc::new(glyph));
-        let (out, stats) = composer.compose_layer_assets(&base, &[image_draw(2, 2, Some(0x40_4040))], None, &assets);
+        let (out, stats) = composer.compose_layer_assets(
+            &base,
+            &[image_draw(2, 2, Some(0x40_4040))],
+            None,
+            &assets,
+        );
         let out = out.expect("composed");
         let px = &out.rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
-        assert_eq!(px, [127, 127, 127, 255], "MEIDO 0x40 = 50% (integer division)");
-        assert_eq!(&out.rgba[0..4], [0, 0, 0, 0], "outside the image stays transparent");
+        assert_eq!(
+            px,
+            [127, 127, 127, 255],
+            "MEIDO 0x40 = 50% (integer division)"
+        );
+        assert_eq!(
+            &out.rgba[0..4],
+            [0, 0, 0, 0],
+            "outside the image stays transparent"
+        );
         assert_eq!(stats.glyphs, 1);
         assert!(!stats.diags.iter().any(|d| d.contains("missing")));
     }
@@ -2464,17 +2615,32 @@ mod image_glyph_tests {
         let tail = image_draw(2, 0, Some(0x4080ff));
         let first = [&head][..].to_vec();
         let both = [&head, &tail];
-        let (reference, _) = composer.compose_layer_refs_assets(&base, &both, Some(&layout), &images);
+        let (reference, _) =
+            composer.compose_layer_refs_assets(&base, &both, Some(&layout), &images);
         let reference = reference.expect("uncached mixed surface");
         assert_eq!(reference.rgba[3], 128, "prefix fixture must have ink");
-        for (rev, draws) in [(1, first.as_slice()), (2, both.as_slice()), (2, both.as_slice())] {
+        for (rev, draws) in [
+            (1, first.as_slice()),
+            (2, both.as_slice()),
+            (2, both.as_slice()),
+        ] {
             let (actual, _) = composer
-                .compose_layer_cached_assets(&layer, rev, 1, (8, 4), draws, Some(&layout), &images, || {
-                    Ok(Rc::clone(&base))
-                })
+                .compose_layer_cached_assets(
+                    &layer,
+                    rev,
+                    1,
+                    (8, 4),
+                    draws,
+                    Some(&layout),
+                    &images,
+                    || Ok(Rc::clone(&base)),
+                )
                 .expect("mixed surface");
             let actual = actual.expect("baked");
-            assert_eq!(actual.texture.rgba[3], 128, "prefix dropped or double-painted");
+            assert_eq!(
+                actual.texture.rgba[3], 128,
+                "prefix dropped or double-painted"
+            );
             if rev == 2 {
                 assert_eq!(actual.texture.rgba, reference.rgba);
             }
@@ -2494,9 +2660,16 @@ mod image_glyph_tests {
         let draws = [&draw];
 
         let (out, stats) = composer
-            .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &BTreeMap::new(), || {
-                Ok(Rc::clone(&base))
-            })
+            .compose_layer_cached_assets(
+                &layer,
+                1,
+                42,
+                (8, 8),
+                &draws,
+                None,
+                &BTreeMap::new(),
+                || Ok(Rc::clone(&base)),
+            )
             .expect("compose");
         assert!(out.is_some());
         assert_eq!(stats.missing, 1);
@@ -2515,7 +2688,9 @@ mod image_glyph_tests {
             }),
         );
         let (out, stats) = composer
-            .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &assets, || Ok(Rc::clone(&base)))
+            .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &assets, || {
+                Ok(Rc::clone(&base))
+            })
             .expect("compose");
         assert_eq!(stats.glyphs, 1);
         let out = out.expect("composed");

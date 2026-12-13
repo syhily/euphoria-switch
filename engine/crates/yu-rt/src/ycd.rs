@@ -1,7 +1,6 @@
 use yu_log::Boundary;
 
-use crate::code;
-use crate::diag;
+use crate::{code, diag};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SysVarDecl {
@@ -53,13 +52,19 @@ pub struct YcdTable {
 impl YcdTable {
     pub fn parse(data: &[u8]) -> Result<Self, yu_log::Diag> {
         if data.len() < 0x10 {
-            return Err(diag::fatal(code::table::INCOMPLETE, Boundary::Table, "YSCom.ycd 过短").at_table("YSCom.ycd"));
+            return Err(
+                diag::fatal(code::table::INCOMPLETE, Boundary::Table, "YSCom.ycd 过短")
+                    .at_table("YSCom.ycd"),
+            );
         }
         if &data[0..4] != b"YSCD" {
             return Err(diag::fatal(
                 code::table::BAD_MAGIC,
                 Boundary::Table,
-                format!("YSCom.ycd 魔数 {:?} != YSCD", String::from_utf8_lossy(&data[0..4])),
+                format!(
+                    "YSCom.ycd 魔数 {:?} != YSCD",
+                    String::from_utf8_lossy(&data[0..4])
+                ),
             )
             .at_table("YSCom.ycd"));
         }
@@ -153,14 +158,21 @@ impl YcdTable {
                 off += 4;
             }
             by_name.insert(name.clone(), i as u16);
-            system_variables.push(SysVarDecl { name, value_type, dims });
+            system_variables.push(SysVarDecl {
+                name,
+                value_type,
+                dims,
+            });
         }
         if off != data.len() {
             if !(off + 8 <= data.len() && le_u32(data, off + 4) == 0) {
                 return Err(diag::fatal(
                     code::table::INCOMPLETE,
                     Boundary::Table,
-                    format!("YSCom.ycd 系统变量段尾不在段边界:走到 {off},文件 {} 字节", data.len()),
+                    format!(
+                        "YSCom.ycd 系统变量段尾不在段边界:走到 {off},文件 {} 字节",
+                        data.len()
+                    ),
                 )
                 .at_table("YSCom.ycd"));
             }
@@ -206,7 +218,9 @@ fn locate_system_section(data: &[u8], from: usize) -> Result<(usize, usize), yu_
         let count = le_u32(data, off) as usize;
         if (1..=4096).contains(&count) && le_u32(data, off + 4) == 0 {
             if let Some(end) = walk_sys_vars(data, off + 8, count) {
-                let first_is_sysvar = cstr(data, off + 8).map(|(n, _)| n.starts_with('_')).unwrap_or(false);
+                let first_is_sysvar = cstr(data, off + 8)
+                    .map(|(n, _)| n.starts_with('_'))
+                    .unwrap_or(false);
 
                 let followed_by_section = end == data.len()
                     || (end + 8 <= data.len()

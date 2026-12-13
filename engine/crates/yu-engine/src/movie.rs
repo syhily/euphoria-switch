@@ -47,7 +47,11 @@ pub struct MovieHostSelector {
 }
 
 impl MovieHostSelector {
-    fn new(mode: MovieBackend, builtin: Box<dyn MovieHost>, external: Option<Box<dyn MovieHost>>) -> Self {
+    fn new(
+        mode: MovieBackend,
+        builtin: Box<dyn MovieHost>,
+        external: Option<Box<dyn MovieHost>>,
+    ) -> Self {
         Self {
             mode,
             builtin,
@@ -119,8 +123,9 @@ impl MovieHost for MovieHostSelector {
 
         if self.mode == MovieBackend::Auto
             && self.external.is_some()
-            && yu_format::movie::probe_codec(&bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)])
-                == yu_format::movie::MovieCodec::Mpeg1
+            && yu_format::movie::probe_codec(
+                &bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)],
+            ) == yu_format::movie::MovieCodec::Mpeg1
         {
             match self.open_builtin(file, bytes) {
                 Ok(()) => return Ok(()),
@@ -220,14 +225,21 @@ impl MovieHost for MovieHostSelector {
         self.active_host_mut()?.take_audio(out)
     }
 
-    fn take_audio_limited(&mut self, out: &mut Vec<i16>, max_frames: usize) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(
+        &mut self,
+        out: &mut Vec<i16>,
+        max_frames: usize,
+    ) -> Option<MovieAudioInfo> {
         self.active_host_mut()?.take_audio_limited(out, max_frames)
     }
 
     fn audio_written_pts(&self) -> Option<f64> {
         match self.active {
             Some(Active::Builtin) => self.builtin.audio_written_pts(),
-            Some(Active::External) => self.external.as_deref().and_then(|host| host.audio_written_pts()),
+            Some(Active::External) => self
+                .external
+                .as_deref()
+                .and_then(|host| host.audio_written_pts()),
             None => None,
         }
     }
@@ -241,7 +253,10 @@ impl MovieHost for MovieHostSelector {
     fn backend_label(&self) -> &'static str {
         match self.active {
             Some(Active::Builtin) => self.builtin.backend_label(),
-            Some(Active::External) => self.external.as_deref().map_or("external", |host| host.backend_label()),
+            Some(Active::External) => self
+                .external
+                .as_deref()
+                .map_or("external", |host| host.backend_label()),
             None => "none",
         }
     }
@@ -354,7 +369,11 @@ mod tests {
         }
     }
 
-    fn selector_with(mode: MovieBackend, builtin: FakeHost, external: Option<FakeHost>) -> MovieHostSelector {
+    fn selector_with(
+        mode: MovieBackend,
+        builtin: FakeHost,
+        external: Option<FakeHost>,
+    ) -> MovieHostSelector {
         MovieHostSelector::new(
             mode,
             Box::new(builtin),
@@ -366,8 +385,13 @@ mod tests {
     fn auto_falls_back_to_builtin_when_external_fails() {
         let external = FakeHost::new("external", false);
         let events = external.events();
-        let mut host = selector_with(MovieBackend::Auto, FakeHost::new("builtin", true), Some(external));
-        host.open(b"a.mp4", b"data").expect("builtin should handle it");
+        let mut host = selector_with(
+            MovieBackend::Auto,
+            FakeHost::new("builtin", true),
+            Some(external),
+        );
+        host.open(b"a.mp4", b"data")
+            .expect("builtin should handle it");
         assert_eq!(host.backend_label(), "builtin");
         assert!(
             events.borrow().iter().any(|event| event == "close"),
@@ -379,8 +403,12 @@ mod tests {
     fn auto_mpeg1_program_stream_skips_external() {
         let external = FakeHost::new("external", true);
         let events = external.events();
-        let mut host = selector_with(MovieBackend::Auto, FakeHost::new("builtin", true), Some(external));
-        let bytes = [0x00, 0x00, 0x01, 0xBA, 0x21, 0x00];
+        let mut host = selector_with(
+            MovieBackend::Auto,
+            FakeHost::new("builtin", true),
+            Some(external),
+        );
+        let bytes = [0x00, 0x00, 0x01, 0xba, 0x21, 0x00];
         host.open(b"a.mpg", &bytes).expect("builtin");
         assert_eq!(host.backend_label(), "builtin");
         assert_eq!(
@@ -405,7 +433,11 @@ mod tests {
     fn reopen_closes_previous_backend() {
         let external = FakeHost::new("external", true);
         let events = external.events();
-        let mut host = selector_with(MovieBackend::Auto, FakeHost::new("builtin", true), Some(external));
+        let mut host = selector_with(
+            MovieBackend::Auto,
+            FakeHost::new("builtin", true),
+            Some(external),
+        );
         host.open(b"a.mp4", b"data").expect("external");
         assert_eq!(host.backend_label(), "external");
         host.open(b"b.mp4", b"data").expect("external");
@@ -423,7 +455,9 @@ mod tests {
             FakeHost::new("builtin", true),
             Some(FakeHost::new("external", false)),
         );
-        let error = host.open(b"a.mp4", b"data").expect_err("must fail explicitly");
+        let error = host
+            .open(b"a.mp4", b"data")
+            .expect_err("must fail explicitly");
         assert_eq!(error.code, "movie.decode");
         assert_eq!(host.backend_label(), "none");
     }
@@ -431,7 +465,9 @@ mod tests {
     #[test]
     fn external_without_factory_reports_capability_gap() {
         let mut host = selector_with(MovieBackend::External, FakeHost::new("builtin", true), None);
-        let error = host.open(b"a.mp4", b"data").expect_err("no external backend must fail");
+        let error = host
+            .open(b"a.mp4", b"data")
+            .expect_err("no external backend must fail");
         assert_eq!(error.code, "movie.decode");
         assert!(error.detail.contains("external video decode backend"));
     }
@@ -440,7 +476,11 @@ mod tests {
     fn pending_geometry_and_volume_are_replayed_after_open() {
         let external = FakeHost::new("external", true);
         let events = external.events();
-        let mut host = selector_with(MovieBackend::Auto, FakeHost::new("builtin", true), Some(external));
+        let mut host = selector_with(
+            MovieBackend::Auto,
+            FakeHost::new("builtin", true),
+            Some(external),
+        );
         let geometry = MovieGeometry {
             x: 3.0,
             y: 4.0,
@@ -484,6 +524,9 @@ mod tests {
         assert_eq!(error.code, "movie.decode");
         assert_eq!(error.boundary, Boundary::Platform);
         assert!(error.detail.contains("auto/builtin"));
-        assert!(!host.is_playing(), "cannot report “playing” without a decoder");
+        assert!(
+            !host.is_playing(),
+            "cannot report “playing” without a decoder"
+        );
     }
 }

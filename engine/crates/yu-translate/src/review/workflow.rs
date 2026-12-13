@@ -1,12 +1,8 @@
-use super::{
-    model::*,
-    storage::{self, optional, Store},
-    *,
-};
-use std::{
-    collections::BTreeSet,
-    path::{Component, Path},
-};
+use super::model::*;
+use super::storage::{self, optional, Store};
+use super::*;
+use std::collections::BTreeSet;
+use std::path::{Component, Path};
 
 pub struct Review {
     pub opt: Options,
@@ -38,7 +34,17 @@ fn view(
 ) -> Result<Value> {
     let sid = &scene.id;
     let num = sid.trim_start_matches('s').parse().unwrap_or(0);
-    let heads: BTreeMap<_, _> = scene.head.iter().map(|row| (key(row), translation(row))).collect();
+    let heads: BTreeMap<_, _> = scene
+        .head
+        .iter()
+        .map(|row| (key(row), translation(row)))
+        .collect();
+    let remote_heads: BTreeMap<_, _> = scene
+        .remote
+        .iter()
+        .flatten()
+        .map(|row| (key(row), translation(row)))
+        .collect();
     let sample = scene
         .work
         .iter()
@@ -55,11 +61,12 @@ fn view(
     let mut entries = vec![];
     let mut count = 0;
     let mut summary = json!({"introduced":0,"fixed":0,"both":0,"review":0,"reference":0});
-    for row in scene
-        .work
-        .iter()
-        .chain(scene.base.iter().filter(|row| scene.pairs[key(row)].1.is_none()))
-    {
+    for row in scene.work.iter().chain(
+        scene
+            .base
+            .iter()
+            .filter(|row| scene.pairs[key(row)].1.is_none()),
+    ) {
         let k = key(row);
         let (a, b) = scene.pair(k)?;
         let old = a.and_then(translation);
@@ -87,10 +94,12 @@ fn view(
             .into_iter()
             .find(|&s| cards.iter().any(|c| c["status"] == s));
         // The scene index counts JSONL records. Several records can share a script line.
-        let global_line = first.zip(scene.pairs[k].1).map(|(start, index)| start + index);
+        let global_line = first
+            .zip(scene.pairs[k].1)
+            .map(|(start, index)| start + index);
         entries.push(json!({
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
-            "proposal":offer.map(|o|&o.detail),"before": old, "after": new, "head": heads.get(k), "changed": changed,
+            "proposal":offer.map(|o|&o.detail),"before": old, "after": new, "head": heads.get(k), "remoteHead": remote_heads.get(k), "changed": changed,
             "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str), "human":human.get(k),
             "addresses":addresses.get(k),"binding":docs.contract.bindings.expected(k,scene.jp.get(k).map_or("",String::as_str)),
             "characters":characters,"constraints": cards, "constraintStatus": status
@@ -128,7 +137,11 @@ impl Review {
         let mut skipped = vec![];
         let mut paths = git::paths(&opt, &base)?;
         paths.extend(store.paths());
-        let aux = opt.paths.iter().chain(&paths).any(|s| AUX.contains(&s.as_str()));
+        let aux = opt
+            .paths
+            .iter()
+            .chain(&paths)
+            .any(|s| AUX.contains(&s.as_str()));
         if aux {
             paths.extend(AUX.map(str::to_owned));
         }
@@ -152,7 +165,8 @@ impl Review {
             }
         }
         let mut docs = documents::Index::load(root)?;
-        docs.contract.load_bindings(&root.join("switch/assets/translate"))?;
+        docs.contract
+            .load_bindings(&root.join("switch/assets/translate"))?;
         let mut starts = BTreeMap::new();
         let mut first = 1;
         if root.join(SCENES).is_dir() {
@@ -189,7 +203,8 @@ impl Review {
             let data = optional(&file)?;
             let digest = data.as_deref().map(hash);
             let original = store.original(&id, path, data)?;
-            let rows = |rev: &str| parse_rows(snapshots[rev].get(path).map_or(&[], Vec::as_slice), path);
+            let rows =
+                |rev: &str| parse_rows(snapshots[rev].get(path).map_or(&[], Vec::as_slice), path);
             let base_rows = rows(&base)?;
             let work = parse_rows(original.as_deref().unwrap_or_default(), path)?;
             if work.is_empty() && base_rows.is_empty() {
@@ -197,7 +212,10 @@ impl Review {
             }
             let reference = |suffix: &str, field_name: &str| -> Result<_> {
                 let source = file.with_extension(suffix);
-                let rows = parse_rows(&optional(&source)?.unwrap_or_default(), &source.display().to_string())?;
+                let rows = parse_rows(
+                    &optional(&source)?.unwrap_or_default(),
+                    &source.display().to_string(),
+                )?;
                 Ok(field(
                     rows,
                     if matches!(id.as_str(), "choices" | "literals") {
@@ -224,9 +242,14 @@ impl Review {
                 path: path.clone(),
                 original,
                 digest,
-                base: if proposal.is_some() { vec![] } else { base_rows.clone() },
+                base: if proposal.is_some() {
+                    vec![]
+                } else {
+                    base_rows.clone()
+                },
                 work,
                 head: rows(&head)?,
+                remote: None,
                 jp,
                 h: meta.h,
                 pairs: BTreeMap::new(),
@@ -244,9 +267,7 @@ impl Review {
                     &remote_jp,
                     &mut skipped,
                 ));
-                if opt.target == Target::Source {
-                    scene.head = remote;
-                }
+                scene.remote = Some(remote);
             }
             let data = view(&scene, &docs, meta, first, &human)?;
             let changes = data["changeCount"].as_u64().unwrap();
@@ -260,7 +281,10 @@ impl Review {
             }
             total += changes;
             store.record(&scene)?;
-            ensure!(scenes.insert(id.clone(), scene).is_none(), "场景 ID 重复 {id}");
+            ensure!(
+                scenes.insert(id.clone(), scene).is_none(),
+                "场景 ID 重复 {id}"
+            );
             views.push(data);
         }
         if views.is_empty() && last.is_none() {
@@ -274,7 +298,9 @@ impl Review {
         };
         let slots = layout::slots(
             &opt.project,
-            scenes.keys().filter_map(|id| id.strip_prefix('s')?.parse().ok()),
+            scenes
+                .keys()
+                .filter_map(|id| id.strip_prefix('s')?.parse().ok()),
         )
         .unwrap_or_else(|e| {
             eprintln!("脚本插值读取失败: {e}");
@@ -291,9 +317,17 @@ impl Review {
             .collect::<BTreeMap<_, _>>());
         public["constraints"] = docs.metadata();
         let mut related = BTreeMap::<&str, BTreeSet<&str>>::new();
-        for row in corpus.as_array().unwrap().iter().filter(|r| !r[2].is_null()) {
+        for row in corpus
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| !r[2].is_null())
+        {
             for group in docs.catalog.groups(row[1].as_str().unwrap()) {
-                related.entry(group).or_default().insert(row[0].as_str().unwrap());
+                related
+                    .entry(group)
+                    .or_default()
+                    .insert(row[0].as_str().unwrap());
             }
         }
         for scene in scenes.values() {
@@ -308,7 +342,9 @@ impl Review {
             for (k, jp) in &scene.jp {
                 if k.starts_with("word:") {
                     if let Some(name) = docs.contract.bindings.expected(k, jp) {
-                        sites.entry(name).or_insert_with(|| docs.contract.bindings.sites(jp));
+                        sites
+                            .entry(name)
+                            .or_insert_with(|| docs.contract.bindings.sites(jp));
                     }
                 }
             }
@@ -340,14 +376,19 @@ impl Review {
                 .filter_map(|s| s.offers.as_ref())
                 .flat_map(|offers| offers.values())
             {
-                *counts.entry(offer.detail["status"].as_str().unwrap()).or_default() += 1;
+                *counts
+                    .entry(offer.detail["status"].as_str().unwrap())
+                    .or_default() += 1;
             }
-            println!("PR #{} · {} · {counts:?}", pr.info["number"], opt.target.name());
+            println!(
+                "PR #{} · {} · {counts:?}",
+                pr.info["number"],
+                opt.target.name()
+            );
             public["pr"]["counts"] = json!(counts);
         }
         if let Some(result) = last {
-            public["lastCommit"] =
-                json!({"hash":result["commit"],"message":result["message"],"url":result["commitUrl"]});
+            public["lastCommit"] = json!({"hash":result["commit"],"message":result["message"],"url":result["commitUrl"],"target":result["target"]});
         }
         store.restore(&mut public, &docs, &scenes)?;
         let page = render::html(&public)?;
@@ -379,12 +420,17 @@ struct Update {
 
 impl Review {
     fn check_head(&self) -> Result<()> {
-        ensure!(git::head(&self.opt.root)? == self.head, "HEAD 已变动，请重新生成审校页");
+        ensure!(
+            git::head(&self.opt.root)? == self.head,
+            "HEAD 已变动，请重新生成审校页"
+        );
         self.docs.verify_files(&self.opt.root)?;
         Ok(())
     }
     fn scene(&self, sid: &str) -> Result<&Scene> {
-        self.scenes.get(sid).with_context(|| format!("未知场景 {sid}"))
+        self.scenes
+            .get(sid)
+            .with_context(|| format!("未知场景 {sid}"))
     }
     fn check(&self, p: &Value) -> Result<Value> {
         let scene = self.scene(p["scene"].as_str().context("缺少场景")?)?;
@@ -403,18 +449,26 @@ impl Review {
         );
         Ok((path, bytes))
     }
-    fn effective(&self, mut choices: Choices, commit: bool) -> Result<Choices> {
+    fn effective(&self, mut choices: Choices, commit: bool, target: Target) -> Result<Choices> {
         if self.opt.pr.is_none() {
             return Ok(choices);
         }
+        ensure!(target != Target::Feedback, "反馈模式不允许写入译稿");
         for (sid, group) in &mut choices {
             let scene = self.scene(sid)?;
             for (k, c) in group.iter() {
                 let row = scene.resolve(k, c)?.context("PR 不允许删除条目")?;
-                if self.opt.target == Target::Source {
+                if target == Target::Source {
                     ensure!(
-                        scene.head.iter().any(|r| key(r) == k)
-                            && !scene.offers.as_ref().and_then(|m| m.get(k)).is_some_and(|o| o.blocked),
+                        scene
+                            .remote
+                            .as_ref()
+                            .is_some_and(|rows| rows.iter().any(|r| key(r) == k))
+                            && !scene
+                                .offers
+                                .as_ref()
+                                .and_then(|m| m.get(k))
+                                .is_some_and(|o| o.blocked),
                         "{k} 来源结构或原文不同，无法推送"
                     );
                 }
@@ -428,8 +482,9 @@ impl Review {
             if commit {
                 group.retain(|_, c| {
                     !matches!(
-                        (self.opt.target, c),
-                        (Target::Local, Choice::Pick(Base::Old)) | (Target::Source, Choice::Pick(Base::New))
+                        (target, c),
+                        (Target::Local, Choice::Pick(Base::Old))
+                            | (Target::Source, Choice::Pick(Base::New))
                     )
                 });
             }
@@ -437,29 +492,51 @@ impl Review {
         choices.retain(|_, g| !g.is_empty());
         Ok(choices)
     }
-    fn preview(&self, choices: &Choices) -> Result<Value> {
+    fn merged_target(
+        scene: &Scene,
+        selected: &BTreeMap<String, Choice>,
+        target: Target,
+    ) -> Result<Rows> {
+        if target == Target::Source {
+            scene.merged_remote(selected)
+        } else {
+            scene.merged(selected, true)
+        }
+    }
+    fn preview(&self, choices: &Choices, target: Target) -> Result<Value> {
         self.check_head()?;
+        ensure!(
+            self.opt.pr.is_some() || target == Target::Local,
+            "未知提交目标"
+        );
         let mut result = json!({});
-        let choices = self.effective(choices.clone(), true)?;
+        let choices = self.effective(choices.clone(), true, target)?;
         for (id, selected) in &choices {
             let scene = self.scene(id)?;
             self.snapshot(scene)?;
-            let rows = scene.merged(selected, true)?;
+            let rows = Self::merged_target(scene, selected, target)?;
             result[id] = Value::Array(
                 rows.iter()
                     .map(|row| json!([key(row), row["translation"], row["line"]]))
                     .collect(),
             );
         }
-        Ok(json!({"head":self.head,"scenes":result}))
+        let head = if target == Target::Source {
+            self.opt.pr.as_ref().unwrap().info["headRefOid"]
+                .as_str()
+                .context("缺少 PR HEAD")?
+        } else {
+            &self.head
+        };
+        Ok(json!({"head":head,"scenes":result}))
     }
     fn apply(&mut self, choices: Choices, save: bool) -> Result<Value> {
         if save {
             self.check_head()?;
             if self.opt.pr.is_some() {
-                self.effective(choices.clone(), false)?;
+                self.effective(choices.clone(), false, Target::Local)?;
             }
-            self.check_groups(&choices, false)?;
+            self.check_groups(&choices, false, Target::Local)?;
             for (sid, group) in &choices {
                 let scene = self.scene(sid)?;
                 for (k, choice) in group {
@@ -478,7 +555,11 @@ impl Review {
                 }
             }
         }
-        let ids: BTreeSet<_> = choices.keys().chain(self.store.applied.keys()).cloned().collect();
+        let ids: BTreeSet<_> = choices
+            .keys()
+            .chain(self.store.applied.keys())
+            .cloned()
+            .collect();
         let mut updates = vec![];
         for id in ids {
             let scene = self.scene(&id)?;
@@ -536,7 +617,10 @@ impl Review {
         let scene = self.scene(sid)?;
         let selected = choices.remove(sid).context("缺少选择")?;
         ensure!(
-            !selected.is_empty() && selected.values().all(|c| matches!(c, Choice::Pick(Base::Old))),
+            !selected.is_empty()
+                && selected
+                    .values()
+                    .all(|c| matches!(c, Choice::Pick(Base::Old))),
             "请先全部选择现有稿"
         );
         for key in scene.pairs.keys() {
@@ -546,9 +630,16 @@ impl Review {
                 "本场仍有待审条目"
             );
         }
-        ensure!(scene.merged(&selected, true)? == scene.head, "选择与 HEAD 不同");
         ensure!(
-            git::bytes(&self.opt.root, &["diff", "--cached", "--name-only", "--", &scene.path])?.is_empty(),
+            scene.merged(&selected, true)? == scene.head,
+            "选择与 HEAD 不同"
+        );
+        ensure!(
+            git::bytes(
+                &self.opt.root,
+                &["diff", "--cached", "--name-only", "--", &scene.path]
+            )?
+            .is_empty(),
             "该场景有暂存改动"
         );
         let mut merged = self.store.applied.clone();
@@ -557,10 +648,11 @@ impl Review {
         result["choices"] = json!(self.store.applied);
         Ok(result)
     }
+    #[cfg(test)]
     pub(super) fn check_replays(&self, choices: &Choices) -> Result<()> {
-        self.check_groups(choices, true)
+        self.check_groups(choices, true, self.opt.target)
     }
-    fn check_groups(&self, choices: &Choices, committing: bool) -> Result<()> {
+    fn check_groups(&self, choices: &Choices, committing: bool, target: Target) -> Result<()> {
         fn owner(k: &str) -> Option<&str> {
             match k.split(':').next()? {
                 "choice" => Some("choices"),
@@ -568,29 +660,35 @@ impl Review {
                 _ => k.split(':').nth(1),
             }
         }
-        for (target, origins) in &self.docs.catalog.landings {
-            let sid = owner(target).context("缺少跨条场号")?;
-            let Some(group) = choices.get(sid) else { continue };
-            if !group.contains_key(target) && !origins.iter().any(|(k, _)| group.contains_key(k)) {
+        for (landing, origins) in &self.docs.catalog.landings {
+            let sid = owner(landing).context("缺少跨条场号")?;
+            let Some(group) = choices.get(sid) else {
+                continue;
+            };
+            if !group.contains_key(landing) && !origins.iter().any(|(k, _)| group.contains_key(k)) {
                 continue;
             }
             let scene = self.scene(sid)?;
-            let rows = scene.merged(group, committing)?;
+            let rows = if committing {
+                Self::merged_target(scene, group, target)?
+            } else {
+                scene.merged(group, false)?
+            };
             let get = |k: &str| {
                 rows.iter()
                     .find(|r| key(r) == k)
                     .with_context(|| format!("跨条译出缺少 {k}"))
             };
-            let row = get(target)?;
+            let row = get(landing)?;
             for (k, _) in origins {
                 ensure!(
                     row["line"].is_u64() && row["line"] == get(k)?["line"],
-                    "{k} → {target} 跨条行号不一致"
+                    "{k} → {landing} 跨条行号不一致"
                 );
             }
             self.docs.catalog.enforce(
-                target,
-                scene.jp.get(target).map_or("", String::as_str),
+                landing,
+                scene.jp.get(landing).map_or("", String::as_str),
                 translation(row).unwrap_or_default(),
             )?;
         }
@@ -625,7 +723,14 @@ impl Review {
                     if aux || self.opt.pr.is_some() {
                         self.snapshot(scene)?;
                     }
-                    (if committing { &scene.head } else { &scene.work })
+                    let source = if committing && target == Target::Source {
+                        scene.remote.as_ref().context("需要 PR 来源快照")?
+                    } else if committing {
+                        &scene.head
+                    } else {
+                        &scene.work
+                    };
+                    source
                         .iter()
                         .find(|r| key(r) == k)
                         .and_then(translation)
@@ -636,8 +741,10 @@ impl Review {
                         let bytes = if !committing {
                             std::fs::read(safe_path(&self.opt.root, &path)?)?
                         } else {
-                            let rev = if self.opt.target == Target::Source {
-                                self.opt.pr.as_ref().unwrap().info["headRefOid"].as_str().unwrap()
+                            let rev = if target == Target::Source {
+                                self.opt.pr.as_ref().unwrap().info["headRefOid"]
+                                    .as_str()
+                                    .unwrap()
                             } else {
                                 &self.head
                             };
@@ -661,13 +768,36 @@ impl Review {
     }
     fn commit(&mut self, p: &Value, choices: Choices) -> Result<Value> {
         self.check_head()?;
+        let target = Target::from_payload(p, self.opt.target)?;
+        ensure!(target != Target::Feedback, "反馈模式不允许提交译稿");
+        ensure!(
+            self.opt.pr.is_some() || target == Target::Local,
+            "未知提交目标"
+        );
+        if let Some(pr) = &self.opt.pr {
+            if target == Target::Local {
+                let branch = git::text(
+                    &self.opt.root,
+                    &["symbolic-ref", "--quiet", "--short", "HEAD"],
+                )
+                .context("提交到主分支前请切换出 detached HEAD")?;
+                ensure!(
+                    branch
+                        == pr.info["baseRefName"]
+                            .as_str()
+                            .context("缺少 PR 基准分支")?,
+                    "提交到主分支前请切换到 {}，当前为 {branch}",
+                    pr.info["baseRefName"].as_str().unwrap()
+                );
+            }
+        }
         let msg = p["message"].as_str().unwrap_or_default().trim();
         ensure!(
             !msg.is_empty() && msg.chars().count() <= 200 && !msg.contains('\0'),
             "提交说明需为 1–200 个字符"
         );
         let applied = choices.clone();
-        let choices = self.effective(choices, true)?;
+        let choices = self.effective(choices, true, target)?;
         let mut files = BTreeMap::new();
         for (sid, selected) in &choices {
             let scene = self.scene(sid)?;
@@ -675,12 +805,16 @@ impl Review {
             for (key, choice) in selected {
                 if let Some(row) = scene.resolve(key, choice)? {
                     let text = translation(&row).unwrap_or("");
-                    self.docs
-                        .contract
-                        .enforce(key, scene.jp.get(key).map_or("", String::as_str), text)?;
-                    self.docs
-                        .catalog
-                        .enforce(key, scene.jp.get(key).map_or("", String::as_str), text)?;
+                    self.docs.contract.enforce(
+                        key,
+                        scene.jp.get(key).map_or("", String::as_str),
+                        text,
+                    )?;
+                    self.docs.catalog.enforce(
+                        key,
+                        scene.jp.get(key).map_or("", String::as_str),
+                        text,
+                    )?;
                 } else {
                     ensure!(
                         self.docs
@@ -692,22 +826,34 @@ impl Review {
                     );
                 }
             }
-            let rows = scene.merged(selected, true)?;
-            if rows != scene.head {
+            let rows = Self::merged_target(scene, selected, target)?;
+            let head = if target == Target::Source {
+                scene.remote.as_ref().context("需要 PR 来源快照")?
+            } else {
+                &scene.head
+            };
+            if rows != *head {
                 files.insert(scene.path.clone(), storage::serialize(&rows));
             }
         }
-        ensure!(!files.is_empty(), "所选条目与当前提交一致，没有可提交的改动");
+        ensure!(
+            !files.is_empty(),
+            "所选条目与当前提交一致，没有可提交的改动"
+        );
         self.store.verify_reviewed(&choices)?;
-        self.check_replays(&choices)?;
-        let source = self.opt.target == Target::Source;
+        self.check_groups(&choices, true, target)?;
+        let source = target == Target::Source;
         let previous = self.store.applied.clone();
         if !source {
-            self.check_groups(&applied, false)?;
+            self.check_groups(&applied, false, Target::Local)?;
             if self.opt.pr.is_some() {
                 for path in files.keys() {
                     ensure!(
-                        git::bytes(&self.opt.root, &["diff", "--cached", "--name-only", "--", path])?.is_empty(),
+                        git::bytes(
+                            &self.opt.root,
+                            &["diff", "--cached", "--name-only", "--", path]
+                        )?
+                        .is_empty(),
                         "{path} 已有暂存内容，请先处理"
                     );
                 }
@@ -730,14 +876,17 @@ impl Review {
                 return Err(err);
             }
         };
-        let mut result = json!({"commit":commit,"message":msg});
+        let mut result = json!({"commit":commit,"message":msg,"target":target.name()});
         if source {
             let pr = self.opt.pr.as_mut().unwrap();
             let target = format!("{commit}:refs/heads/{}", pr.branch);
             git::text(&self.opt.root, &["push", "--", &pr.url, &target])
                 .with_context(|| format!("推送失败，提交对象 {commit}，请检查远端版本与权限"))?;
             pr.info["headRefOid"] = json!(commit);
-            result["commitUrl"] = json!(format!("{}/commit/{commit}", pr.url.trim_end_matches(".git")));
+            result["commitUrl"] = json!(format!(
+                "{}/commit/{commit}",
+                pr.url.trim_end_matches(".git")
+            ));
         }
         match Self::build(self.opt.clone(), Some(&result)) {
             Ok(next) => {
@@ -755,29 +904,51 @@ impl Review {
     pub fn dispatch(&mut self, route: &str, p: Value) -> Result<Value> {
         ensure!(p["reviewId"] == self.id, "审校会话已更新，请刷新页面");
         if let Some(old) = p.get("previous") {
-            ensure!(*old == json!(self.store.applied), "回写记录已变化，请刷新页面");
+            ensure!(
+                *old == json!(self.store.applied),
+                "回写记录已变化，请刷新页面"
+            );
         }
-        if matches!(route, "apply" | "commit" | "session" | "finish") && p.get("revision").is_some() {
-            ensure!(p["revision"] == self.store.revision, "进度已在另一页面更新，请重新生成");
+        if matches!(route, "apply" | "commit" | "session" | "finish") && p.get("revision").is_some()
+        {
+            ensure!(
+                p["revision"] == self.store.revision,
+                "进度已在另一页面更新，请重新生成"
+            );
         }
         if let Some(pr) = &self.opt.pr {
             match route {
                 "feedback" => {
-                    ensure!(self.opt.target == Target::Feedback, "须使用 --target feedback");
+                    ensure!(
+                        self.opt.target == Target::Feedback,
+                        "须使用 --target feedback"
+                    );
                     return proposals::feedback(&self.opt.root, pr, &p);
                 }
                 "finish" => bail!("PR 模式请逐条审校"),
                 "apply" | "commit" => {
                     ensure!(
-                        self.opt.target == Target::Local || self.opt.target == Target::Source && route == "commit",
-                        "当前 PR 目标不允许此操作"
+                        self.opt.target != Target::Feedback,
+                        "反馈模式不允许写入译稿"
                     );
+                    if route == "apply" {
+                        ensure!(
+                            self.opt.target == Target::Local,
+                            "当前 PR 目标不允许回写工作区"
+                        );
+                    } else {
+                        ensure!(
+                            Target::from_payload(&p, self.opt.target)? != Target::Feedback,
+                            "反馈模式不允许提交译稿"
+                        );
+                    }
                     proposals::current(&self.opt.root, pr)?;
                 }
                 _ => (),
             }
         }
-        let choices = || serde_json::from_value::<Choices>(p["choices"].clone()).context("无效的审校选择");
+        let choices =
+            || serde_json::from_value::<Choices>(p["choices"].clone()).context("无效的审校选择");
         match route {
             "check" => self.check(&p),
             "check-related" => {
@@ -798,7 +969,7 @@ impl Review {
                 self.store.save(&self.head, &self.scenes, Some(&p))?;
                 Ok(json!({"revision":self.store.revision}))
             }
-            "preview" => self.preview(&choices()?),
+            "preview" => self.preview(&choices()?, Target::from_payload(&p, self.opt.target)?),
             "finish" => self.finish(&p, choices()?),
             "apply" => self.apply(choices()?, true),
             "commit" => self.commit(&p, choices()?),

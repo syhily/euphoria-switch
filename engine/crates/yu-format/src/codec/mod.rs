@@ -99,7 +99,8 @@ impl<const W: usize> TableRef<W> {
         if at + 1 < bytes.len() && (self.lead_lo..=self.lead_hi).contains(&lead) {
             let trail = bytes[at + 1];
             if (self.trail_lo..=self.trail_hi).contains(&trail) {
-                let unit = self.rows[usize::from(lead - self.lead_lo)][usize::from(trail - self.trail_lo)];
+                let unit =
+                    self.rows[usize::from(lead - self.lead_lo)][usize::from(trail - self.trail_lo)];
                 if unit != 0 {
                     return Some((unit, 2));
                 }
@@ -179,24 +180,24 @@ impl Codec {
         match self {
             Codec::Cp932 => matches!(byte, 0x81..=0x9F | 0xE0..=0xFC),
 
-            Codec::Gbk | Codec::Big5 | Codec::Cp949 => matches!(byte, 0x81..=0xFE),
+            Codec::Gbk | Codec::Big5 | Codec::Cp949 => matches!(byte, 0x81..=0xfe),
 
             Codec::Cp1252 => false,
 
-            Codec::Utf8 => matches!(byte, 0xC2..=0xF4),
+            Codec::Utf8 => matches!(byte, 0xc2..=0xf4),
         }
     }
 
     #[must_use]
     pub const fn is_trail(self, byte: u8) -> bool {
         match self {
-            Codec::Cp932 => matches!(byte, 0x40..=0xFC) && byte != 0x7F,
+            Codec::Cp932 => matches!(byte, 0x40..=0xfc) && byte != 0x7f,
             Codec::Gbk => matches!(byte, 0x40..=0x7E | 0x80..=0xFE),
             Codec::Big5 => matches!(byte, 0x40..=0x7E | 0xA1..=0xFE),
             Codec::Cp949 => matches!(byte, 0x41..=0x5A | 0x61..=0x7A | 0x81..=0xFE),
 
             Codec::Cp1252 => false,
-            Codec::Utf8 => matches!(byte, 0x80..=0xBF),
+            Codec::Utf8 => matches!(byte, 0x80..=0xbf),
         }
     }
 
@@ -300,10 +301,16 @@ impl Codec {
             "cp949" | "uhc" | "euc-kr" | "euckr" | "ks_c_5601-1987" | "kr" => Ok(Codec::Cp949),
             "cp1252" | "windows-1252" | "win1252" => Ok(Codec::Cp1252),
             "utf8" | "utf-8" => Ok(Codec::Utf8),
-            other => Err(Diag::fatal(code::CODEC_NAME, Boundary::Format).with_detail(format!(
-                "unknown codec `{other}`; available: {}",
-                Codec::ALL.iter().map(|c| c.as_str()).collect::<Vec<_>>().join(", ")
-            ))),
+            other => Err(
+                Diag::fatal(code::CODEC_NAME, Boundary::Format).with_detail(format!(
+                    "unknown codec `{other}`; available: {}",
+                    Codec::ALL
+                        .iter()
+                        .map(|c| c.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+            ),
         }
     }
 
@@ -343,10 +350,9 @@ impl Codec {
             };
             match step {
                 Some((unit, width)) => {
-                    out.push(
-                        char::from_u32(u32::from(unit))
-                            .ok_or_else(|| invalid(origin, i, &format!("invalid code point U+{unit:04X}")))?,
-                    );
+                    out.push(char::from_u32(u32::from(unit)).ok_or_else(|| {
+                        invalid(origin, i, &format!("invalid code point U+{unit:04X}"))
+                    })?);
                     i += width;
                 }
                 None => {
@@ -378,7 +384,7 @@ impl Codec {
                     if code_point < 0x100 {
                         out.push(code_point as u8);
                     } else {
-                        out.push((code_point & 0xFF) as u8);
+                        out.push((code_point & 0xff) as u8);
                         out.push((code_point >> 8) as u8);
                     }
                 }
@@ -414,7 +420,7 @@ impl Codec {
                     match map.get(&ch) {
                         Some(&code_point) if code_point < 0x100 => out.push(code_point as u8),
                         Some(&code_point) => {
-                            out.push((code_point & 0xFF) as u8);
+                            out.push((code_point & 0xff) as u8);
                             out.push((code_point >> 8) as u8);
                         }
                         None => out.push(b'?'),
@@ -441,9 +447,9 @@ impl Codec {
 
 const fn utf8_width(byte: u8) -> Option<usize> {
     match byte {
-        0xC2..=0xDF => Some(2),
-        0xE0..=0xEF => Some(3),
-        0xF0..=0xF4 => Some(4),
+        0xc2..=0xdf => Some(2),
+        0xe0..=0xef => Some(3),
+        0xf0..=0xf4 => Some(4),
         _ => None,
     }
 }
@@ -476,7 +482,12 @@ fn encode_map(codec: Codec) -> &'static HashMap<char, u16> {
 mod tests {
     use super::*;
 
-    fn roundtrip_table<const W: usize>(codec: Codec, table: &TableRef<W>, expect_entries: usize, aliases: usize) {
+    fn roundtrip_table<const W: usize>(
+        codec: Codec,
+        table: &TableRef<W>,
+        expect_entries: usize,
+        aliases: usize,
+    ) {
         let mut checked = 0usize;
         for (r, row) in table.rows.iter().enumerate() {
             let lead = table.lead_lo + r as u8;
@@ -487,9 +498,17 @@ mod tests {
                 checked += 1;
                 let bytes = [lead, table.trail_lo + c as u8];
                 let ch = char::from_u32(u32::from(unit)).unwrap();
-                assert_eq!(codec.decode(&bytes, b"t").unwrap(), ch.to_string(), "{bytes:?}");
+                assert_eq!(
+                    codec.decode(&bytes, b"t").unwrap(),
+                    ch.to_string(),
+                    "{bytes:?}"
+                );
                 let re = codec.encode(ch.to_string().as_str(), b"t").unwrap();
-                assert_eq!(codec.decode(&re, b"t").unwrap(), ch.to_string(), "round trip {bytes:?}");
+                assert_eq!(
+                    codec.decode(&re, b"t").unwrap(),
+                    ch.to_string(),
+                    "round trip {bytes:?}"
+                );
                 if aliases == 0 || re == bytes {
                     assert_eq!(re, bytes, "byte round trip {bytes:?}");
                 }
@@ -537,7 +556,10 @@ mod tests {
             let byte = 0x80 + i as u8;
             let ch = char::from_u32(u32::from(unit)).unwrap();
             assert_eq!(Codec::Cp1252.decode(&[byte], b"t").unwrap(), ch.to_string());
-            assert_eq!(Codec::Cp1252.encode(ch.to_string().as_str(), b"t").unwrap(), [byte]);
+            assert_eq!(
+                Codec::Cp1252.encode(ch.to_string().as_str(), b"t").unwrap(),
+                [byte]
+            );
         }
         assert_eq!(checked, entries);
     }
@@ -548,9 +570,9 @@ mod tests {
         let text = "¿Dónde está el niño? ¡Sí! € — “cita”";
         let bytes = codec.encode(text, b"t").unwrap();
         assert_eq!(codec.decode(&bytes, b"t").unwrap(), text);
-        assert_eq!(bytes[0], 0xBF, "¿ = 0xBF");
+        assert_eq!(bytes[0], 0xbf, "¿ = 0xBF");
         assert_eq!(codec.char_len_at(&bytes, 0), 1);
-        assert!(!codec.is_lead(0xE9));
+        assert!(!codec.is_lead(0xe9));
         assert!(codec.encode("中文", b"t").is_err());
     }
 
@@ -561,18 +583,18 @@ mod tests {
         let bytes = codec.encode(text, b"t").unwrap();
         assert_eq!(codec.decode(&bytes, b"t").unwrap(), text);
         assert!(codec.is_lead(0x81));
-        assert!(codec.is_lead(0xFE));
+        assert!(codec.is_lead(0xfe));
         assert!(!codec.is_lead(0x80));
         assert!(!codec.is_trail(0x40));
         assert!(codec.is_trail(0x41));
-        assert!(codec.is_trail(0x5A));
-        assert!(!codec.is_trail(0x5B));
+        assert!(codec.is_trail(0x5a));
+        assert!(!codec.is_trail(0x5b));
         assert!(!codec.is_trail(0x60));
         assert!(codec.is_trail(0x61));
-        assert!(codec.is_trail(0x7A));
-        assert!(!codec.is_trail(0x7B));
+        assert!(codec.is_trail(0x7a));
+        assert!(!codec.is_trail(0x7b));
         assert!(codec.is_trail(0x81));
-        assert!(codec.is_trail(0xFE));
+        assert!(codec.is_trail(0xfe));
     }
 
     #[test]
@@ -597,9 +619,9 @@ mod tests {
         assert_eq!(codec.char_len_at("😀".as_bytes(), 0), 4);
         assert_eq!(codec.char_len_at(b"a", 0), 1);
 
-        assert!(codec.decode(&[0xE3, 0x81], b"t").is_err());
+        assert!(codec.decode(&[0xe3, 0x81], b"t").is_err());
         assert!(codec.decode(&[0x80], b"t").is_err());
-        assert!(codec.next_char(&[0xE3, 0x81], 0).is_none());
+        assert!(codec.next_char(&[0xe3, 0x81], 0).is_none());
 
         assert_eq!(codec.encode_char('A'), Some(0x41));
         assert_eq!(codec.encode_char('終'), None);
@@ -623,7 +645,9 @@ mod tests {
             Codec::Big5 => BIG5_TABLE.single_high,
             Codec::Cp949 => CP949_TABLE.single_high,
             Codec::Cp1252 => CP1252_TABLE.single_high,
-            Codec::Utf8 => panic!("UTF-8 has no single-byte table; this case covers single/double-byte tables only"),
+            Codec::Utf8 => panic!(
+                "UTF-8 has no single-byte table; this case covers single/double-byte tables only"
+            ),
         };
         for b in 0x00u16..0x100 {
             let bytes = [b as u8];

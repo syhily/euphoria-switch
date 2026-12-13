@@ -11,7 +11,10 @@ mod imp {
 
     impl ErrBuf {
         fn new() -> Self {
-            Self { text: [0; 256], len: 0 }
+            Self {
+                text: [0; 256],
+                len: 0,
+            }
         }
     }
 
@@ -71,24 +74,38 @@ mod imp {
             }
             let info_ptr = ffi::png_create_info_struct(&*png_ptr);
             if info_ptr.is_null() {
-                ffi::png_destroy_read_struct(&mut (png_ptr as *mut _), std::ptr::null_mut(), std::ptr::null_mut());
+                ffi::png_destroy_read_struct(
+                    &mut (png_ptr as *mut _),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                );
                 return Err("png_create_info_struct failed".to_string());
             }
 
-            ffi::png_set_read_fn(&mut *png_ptr, (&mut reader as *mut Reader<'_>).cast(), Some(read_data));
+            ffi::png_set_read_fn(
+                &mut *png_ptr,
+                (&mut reader as *mut Reader<'_>).cast(),
+                Some(read_data),
+            );
 
             let transforms = (ffi::PNG_TRANSFORM_EXPAND
                 | ffi::PNG_TRANSFORM_STRIP_16
                 | ffi::PNG_TRANSFORM_GRAY_TO_RGB
                 | ffi::PNG_TRANSFORM_PACKING) as c_int;
-            ffi::png_read_png(&mut *png_ptr, &mut *info_ptr, transforms, std::ptr::null_mut());
+            ffi::png_read_png(
+                &mut *png_ptr,
+                &mut *info_ptr,
+                transforms,
+                std::ptr::null_mut(),
+            );
 
             let width = ffi::png_get_image_width(&*png_ptr, &*info_ptr);
             let height = ffi::png_get_image_height(&*png_ptr, &*info_ptr);
             let channels = ffi::png_get_channels(&*png_ptr, &*info_ptr);
             let rowbytes = ffi::png_get_rowbytes(&*png_ptr, &*info_ptr);
 
-            let mut result: Result<(u32, u32, Vec<u8>), String> = Err("not initialized".to_string());
+            let mut result: Result<(u32, u32, Vec<u8>), String> =
+                Err("not initialized".to_string());
             if width == 0 || height == 0 {
                 result = Err("size is 0".to_string());
             } else if rowbytes == 0 || rowbytes < width as usize * channels as usize {
@@ -202,5 +219,9 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
 pub fn decode_texture(bytes: &[u8]) -> Result<Texture, String> {
     let (width, height, rgba) = decode(bytes)?;
-    Ok(Texture { width, height, rgba })
+    Ok(Texture {
+        width,
+        height,
+        rgba,
+    })
 }

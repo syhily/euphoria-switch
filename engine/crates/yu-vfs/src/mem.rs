@@ -24,7 +24,11 @@ impl MemSource {
     pub fn insert(&mut self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
         let key = LookupKey::new(raw_path, self.codec)?;
         if key.is_root() {
-            return Err(crate::collision(&key, "mem", "cannot insert a file at the mount root"));
+            return Err(crate::collision(
+                &key,
+                "mem",
+                "cannot insert a file at the mount root",
+            ));
         }
         self.tree.insert_file(&key, bytes.len() as u64)?;
         self.files.insert(key, bytes);
@@ -58,8 +62,13 @@ impl DataSource for MemSource {
     }
 
     fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
-        let bytes = self.files.get(path).ok_or_else(|| missing(path, self.source_name()))?;
-        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+        let bytes = self
+            .files
+            .get(path)
+            .ok_or_else(|| missing(path, self.source_name()))?;
+        let start = usize::try_from(offset)
+            .unwrap_or(bytes.len())
+            .min(bytes.len());
         let end = start.saturating_add(len).min(bytes.len());
         Ok(bytes[start..end].to_vec())
     }
@@ -88,7 +97,9 @@ pub struct SharedMem {
 
 impl std::fmt::Debug for SharedMem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SharedMem").field("len", &self.len()).finish()
+        f.debug_struct("SharedMem")
+            .field("len", &self.len())
+            .finish()
     }
 }
 
@@ -100,12 +111,18 @@ impl SharedMem {
     }
 
     pub fn insert(&self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
-        let mut inner = self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.insert(raw_path, bytes)
     }
 
     pub fn len(&self) -> usize {
-        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).len()
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .len()
     }
 
     pub fn is_empty(&self) -> bool {

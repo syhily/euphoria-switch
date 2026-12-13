@@ -52,7 +52,12 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     let mut off = 12usize;
     while off + 8 <= bytes.len() {
         let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
+        let size = u32::from_le_bytes([
+            bytes[off + 4],
+            bytes[off + 5],
+            bytes[off + 6],
+            bytes[off + 7],
+        ]) as usize;
         let data = off + 8;
         if id == want && data + size <= bytes.len() {
             return Some((data, size));
@@ -207,7 +212,11 @@ fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
                         ),
                     )
                 })?;
-                crate::acm::decode_acm_wave(name, &bytes[off..off + len], &bytes[data_off..data_off + data_len])
+                crate::acm::decode_acm_wave(
+                    name,
+                    &bytes[off..off + len],
+                    &bytes[data_off..data_off + data_len],
+                )
             }
         }
 

@@ -1,7 +1,6 @@
 use yu_log::Boundary;
 
-use crate::code;
-use crate::diag;
+use crate::{code, diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VarSpace {
@@ -328,13 +327,14 @@ impl Value {
                 if t.is_empty() {
                     return Ok(Value::Int(0));
                 }
-                let parsed = if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
-                    i64::from_str_radix(hex, 16).ok()
-                } else if t.contains('.') {
-                    t.parse::<f64>().ok().map(|v| v as i64)
-                } else {
-                    t.parse::<i64>().ok()
-                };
+                let parsed =
+                    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                        i64::from_str_radix(hex, 16).ok()
+                    } else if t.contains('.') {
+                        t.parse::<f64>().ok().map(|v| v as i64)
+                    } else {
+                        t.parse::<i64>().ok()
+                    };
                 match parsed {
                     Some(v) => Ok(Value::Int(v)),
                     None => Err(diag::unimplemented(
@@ -373,7 +373,13 @@ fn type_mix(op: &str, a: &Value, b: &Value) -> yu_log::Diag {
                 let head = &bytes[..bytes.len().min(32)];
                 let text: String = head
                     .iter()
-                    .map(|&b| if (0x20..0x7F).contains(&b) { b as char } else { '.' })
+                    .map(|&b| {
+                        if (0x20..0x7f).contains(&b) {
+                            b as char
+                        } else {
+                            '.'
+                        }
+                    })
                     .collect();
                 format!("STR(len={} \"{}\")", bytes.len(), text)
             }
@@ -620,7 +626,8 @@ impl VarSlot {
             if self.search_hits < 4 {
                 return None;
             }
-            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
+            let mut map =
+                rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
             for (index, bytes) in values.iter().enumerate() {
                 if !map.contains_key(bytes.as_slice()) {
                     map.insert(bytes.as_slice().into(), index);
@@ -648,7 +655,8 @@ impl VarSlot {
             if self.search_hits < 4 {
                 return None;
             }
-            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
+            let mut map =
+                rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
             for (index, value) in values.iter().enumerate() {
                 map.entry(*value).or_insert(index);
             }
@@ -666,7 +674,10 @@ fn coerce_int(v: &Value) -> i64 {
     match v {
         Value::Int(i) => *i,
         Value::Float(f) => trunc_f64_to_i64(*f),
-        Value::Str(s) => String::from_utf8_lossy(s).trim().parse::<i64>().unwrap_or(0),
+        Value::Str(s) => String::from_utf8_lossy(s)
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(0),
     }
 }
 
@@ -675,7 +686,10 @@ fn coerce_float(v: &Value) -> f64 {
     match v {
         Value::Int(i) => *i as f64,
         Value::Float(f) => *f,
-        Value::Str(s) => String::from_utf8_lossy(s).trim().parse::<f64>().unwrap_or(0.0),
+        Value::Str(s) => String::from_utf8_lossy(s)
+            .trim()
+            .parse::<f64>()
+            .unwrap_or(0.0),
     }
 }
 
@@ -770,7 +784,11 @@ fn array_index_bounds_error(
     diag::recoverable(code::rt::VAR_SHAPE, Boundary::Script, detail)
 }
 
-pub fn linear_offset_for(var: Option<VarRef>, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
+pub fn linear_offset_for(
+    var: Option<VarRef>,
+    dims: &[usize],
+    indices: &[i64],
+) -> Result<usize, yu_log::Diag> {
     if indices.len() != dims.len() {
         return Err(diag::fatal(
             code::rt::VAR_SHAPE,
@@ -789,14 +807,20 @@ pub fn linear_offset_for(var: Option<VarRef>, dims: &[usize], indices: &[i64]) -
         }
         let idx = idx as usize;
         if idx >= dim {
-            return Err(array_index_bounds_error(var, k, idx as i64, dim, dims, false));
+            return Err(array_index_bounds_error(
+                var, k, idx as i64, dim, dims, false,
+            ));
         }
         flat = flat * dim + idx;
     }
     Ok(flat)
 }
 
-pub fn linear_offset_prefix_for(var: Option<VarRef>, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
+pub fn linear_offset_prefix_for(
+    var: Option<VarRef>,
+    dims: &[usize],
+    indices: &[i64],
+) -> Result<usize, yu_log::Diag> {
     if indices.len() > dims.len() {
         return Err(diag::fatal(
             code::rt::VAR_SHAPE,
@@ -816,7 +840,9 @@ pub fn linear_offset_prefix_for(var: Option<VarRef>, dims: &[usize], indices: &[
         }
         let idx = idx as usize;
         if idx >= dim {
-            return Err(array_index_bounds_error(var, k, idx as i64, dim, dims, false));
+            return Err(array_index_bounds_error(
+                var, k, idx as i64, dim, dims, false,
+            ));
         }
         flat = flat * dim + idx;
     }
@@ -883,7 +909,9 @@ impl VariableStore {
         if index >= DENSE_CAP {
             return self.overflow.get(&(r.space, r.id));
         }
-        self.dense[dense_index(r.space)].get(index).and_then(Option::as_ref)
+        self.dense[dense_index(r.space)]
+            .get(index)
+            .and_then(Option::as_ref)
     }
 
     #[inline]
@@ -892,7 +920,9 @@ impl VariableStore {
         if index >= DENSE_CAP {
             return self.overflow.get_mut(&(r.space, r.id));
         }
-        self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)
+        self.dense[dense_index(r.space)]
+            .get_mut(index)
+            .and_then(Option::as_mut)
     }
 
     pub fn is_declared(&self, r: VarRef) -> bool {
@@ -960,7 +990,12 @@ impl VariableStore {
 
     #[cfg(any(yu_aot, test))]
     #[inline]
-    pub(crate) fn int_row_window<const N: usize>(&self, r: VarRef, row: i64, start: usize) -> Option<[i64; N]> {
+    pub(crate) fn int_row_window<const N: usize>(
+        &self,
+        r: VarRef,
+        row: i64,
+        start: usize,
+    ) -> Option<[i64; N]> {
         let slot = self.cell(r)?;
         let ([rows, cols], SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
             return None;
@@ -1098,7 +1133,8 @@ impl VariableStore {
         }
         let [row, flags, ints, strs] = ids.map(usize::from);
         let [numbers, strings] = &mut self.dense;
-        let Ok([Some(row), Some(flags), Some(ints)]) = numbers.get_disjoint_mut([row, flags, ints]) else {
+        let Ok([Some(row), Some(flags), Some(ints)]) = numbers.get_disjoint_mut([row, flags, ints])
+        else {
             return false;
         };
         let Some(Some(strs)) = strings.get_mut(strs) else {
@@ -1108,20 +1144,29 @@ impl VariableStore {
             let [height, width] = slot.dims.as_slice() else {
                 return None;
             };
-            (rows <= *height && cols < *width && height.checked_mul(*width)? == slot.len()).then_some(*width)
+            (rows <= *height && cols < *width && height.checked_mul(*width)? == slot.len())
+                .then_some(*width)
         };
         let (Some(i_stride), Some(s_stride)) = (stride(ints), stride(strs)) else {
             return false;
         };
-        if !row.is_scalar() || !matches!(flags.dims.as_slice(), [len] if *len >= rows && *len == flags.len()) {
+        if !row.is_scalar()
+            || !matches!(flags.dims.as_slice(), [len] if *len >= rows && *len == flags.len())
+        {
             return false;
         }
-        let (SlotData::ScalarInt(counter), SlotData::Int(bits), SlotData::Int(nums), SlotData::Str(texts)) = (
+        let (
+            SlotData::ScalarInt(counter),
+            SlotData::Int(bits),
+            SlotData::Int(nums),
+            SlotData::Str(texts),
+        ) = (
             &mut row.storage,
             &mut flags.storage,
             &mut ints.storage,
             &mut strs.storage,
-        ) else {
+        )
+        else {
             return false;
         };
         *counter = rows as i64;
@@ -1153,7 +1198,8 @@ impl VariableStore {
             return false;
         }
         let table = &mut self.dense[dense_index(src.space)];
-        let Ok([src, dst]) = table.get_disjoint_mut([usize::from(src.id), usize::from(dst.id)]) else {
+        let Ok([src, dst]) = table.get_disjoint_mut([usize::from(src.id), usize::from(dst.id)])
+        else {
             return false;
         };
         let (Some(src), Some(dst)) = (src.as_ref(), dst.as_mut()) else {
@@ -1192,18 +1238,26 @@ impl VariableStore {
         start: usize,
         count: usize,
     ) -> bool {
-        let Some(dst) = last.checked_add(1) else { return false };
+        let Some(dst) = last.checked_add(1) else {
+            return false;
+        };
         let Some(first) = dst.checked_sub(rows) else {
             return false;
         };
         let Some(end) = start.checked_add(count) else {
             return false;
         };
-        if rows == 0 || count == 0 || arrays.is_empty() || indices.iter().any(|&id| self.scalar_int(id).is_none()) {
+        if rows == 0
+            || count == 0
+            || arrays.is_empty()
+            || indices.iter().any(|&id| self.scalar_int(id).is_none())
+        {
             return false;
         }
         for &id in arrays {
-            let Some(slot) = self.cell(id) else { return false };
+            let Some(slot) = self.cell(id) else {
+                return false;
+            };
             let [height, width] = slot.dims.as_slice() else {
                 return false;
             };
@@ -1255,7 +1309,9 @@ impl VariableStore {
             return false;
         };
         for &var in arrays {
-            let Some(slot) = self.cell(var) else { return false };
+            let Some(slot) = self.cell(var) else {
+                return false;
+            };
             let [rows, cols] = slot.dims.as_slice() else {
                 return false;
             };
@@ -1320,7 +1376,14 @@ impl VariableStore {
         true
     }
 
-    pub fn fill_2d_row_int(&mut self, r: VarRef, row: usize, start: usize, count: usize, value: i64) -> bool {
+    pub fn fill_2d_row_int(
+        &mut self,
+        r: VarRef,
+        row: usize,
+        start: usize,
+        count: usize,
+        value: i64,
+    ) -> bool {
         let Some(slot) = self.cell_mut(r) else {
             return false;
         };
@@ -1344,7 +1407,14 @@ impl VariableStore {
         true
     }
 
-    pub fn fill_2d_row_str(&mut self, r: VarRef, row: usize, start: usize, count: usize, bytes: &[u8]) -> bool {
+    pub fn fill_2d_row_str(
+        &mut self,
+        r: VarRef,
+        row: usize,
+        start: usize,
+        count: usize,
+        bytes: &[u8],
+    ) -> bool {
         let Some(slot) = self.cell_mut(r) else {
             return false;
         };
@@ -1529,7 +1599,12 @@ impl VariableStore {
     }
 
     #[inline]
-    pub fn search_1d_str(&mut self, r: VarRef, start: usize, needle: &[u8]) -> Option<Option<usize>> {
+    pub fn search_1d_str(
+        &mut self,
+        r: VarRef,
+        start: usize,
+        needle: &[u8],
+    ) -> Option<Option<usize>> {
         let slot = self.cell_mut(r)?;
         if slot.dims.len() != 1 || slot.ty != ElemType::Str {
             return None;
@@ -1568,14 +1643,26 @@ impl VariableStore {
         let order = if prefer_str { [1usize, 0] } else { [0usize, 1] };
         if index < DENSE_CAP {
             for table in order {
-                if self.dense[table].get(index).and_then(Option::as_ref).is_some() {
-                    let space = if table == 1 { VarSpace::Dollar } else { VarSpace::At };
+                if self.dense[table]
+                    .get(index)
+                    .and_then(Option::as_ref)
+                    .is_some()
+                {
+                    let space = if table == 1 {
+                        VarSpace::Dollar
+                    } else {
+                        VarSpace::At
+                    };
                     return Some(VarRef { space, id });
                 }
             }
         }
         for table in order {
-            let space = if table == 1 { VarSpace::Dollar } else { VarSpace::At };
+            let space = if table == 1 {
+                VarSpace::Dollar
+            } else {
+                VarSpace::At
+            };
             if self.overflow.contains_key(&(space, id)) {
                 return Some(VarRef { space, id });
             }
@@ -1702,14 +1789,26 @@ impl VariableStore {
         removed
     }
 
-    fn flat_offset(partial_index: bool, r: VarRef, dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
+    fn flat_offset(
+        partial_index: bool,
+        r: VarRef,
+        dims: &[usize],
+        indices: &[i64],
+    ) -> Result<usize, yu_log::Diag> {
         match (dims, indices) {
             ([dim], [idx]) => {
                 if *idx < 0 {
                     return Err(array_index_bounds_error(Some(r), 0, *idx, *dim, dims, true));
                 }
                 if *idx as usize >= *dim {
-                    return Err(array_index_bounds_error(Some(r), 0, *idx, *dim, dims, false));
+                    return Err(array_index_bounds_error(
+                        Some(r),
+                        0,
+                        *idx,
+                        *dim,
+                        dims,
+                        false,
+                    ));
                 }
                 return Ok(*idx as usize);
             }
@@ -1806,7 +1905,12 @@ impl VariableStore {
         self.cell(r).map(|s| (s.ty, s.dims.as_slice()))
     }
 
-    pub fn write_owned(&mut self, r: VarRef, indices: &[i64], value: Value) -> Result<(), yu_log::Diag> {
+    pub fn write_owned(
+        &mut self,
+        r: VarRef,
+        indices: &[i64],
+        value: Value,
+    ) -> Result<(), yu_log::Diag> {
         let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
@@ -1864,9 +1968,17 @@ impl VariableStore {
         Ok(())
     }
 
-    pub fn search_1d(&mut self, r: VarRef, start: usize, needle: &Value, ty: ElemType) -> Option<usize> {
+    pub fn search_1d(
+        &mut self,
+        r: VarRef,
+        start: usize,
+        needle: &Value,
+        ty: ElemType,
+    ) -> Option<usize> {
         match (ty, needle) {
-            (ElemType::Str, Value::Str(bytes)) => return self.search_1d_str(r, start, bytes).flatten(),
+            (ElemType::Str, Value::Str(bytes)) => {
+                return self.search_1d_str(r, start, bytes).flatten()
+            }
             (ElemType::Int, Value::Int(v)) => return self.search_1d_int(r, start, *v).flatten(),
             _ => {}
         }
@@ -1874,7 +1986,9 @@ impl VariableStore {
         for index in start..slot.len() {
             let value = slot.get_value(index);
             let hit = match ty {
-                ElemType::Str => matches!((needle, &value), (Value::Str(a), Value::Str(b)) if a == b),
+                ElemType::Str => {
+                    matches!((needle, &value), (Value::Str(a), Value::Str(b)) if a == b)
+                }
                 _ => needle.as_f64() == value.as_f64(),
             };
             if hit {
@@ -1902,7 +2016,8 @@ impl VariableStore {
             rows.push((space, id, slot));
         }
         rows.sort_unstable_by_key(|(space, id, _)| (*space, *id));
-        rows.into_iter().map(|(space, id, slot)| (VarRef { space, id }, slot))
+        rows.into_iter()
+            .map(|(space, id, slot)| (VarRef { space, id }, slot))
     }
 
     pub fn len(&self) -> usize {
@@ -1926,7 +2041,10 @@ mod tests {
     #[test]
     fn cast_empty_string_to_int_is_zero() {
         assert_eq!(Value::Str(Vec::new()).cast_to_int().unwrap(), Value::Int(0));
-        assert_eq!(Value::Str(b"  ".to_vec()).cast_to_int().unwrap(), Value::Int(0));
+        assert_eq!(
+            Value::Str(b"  ".to_vec()).cast_to_int().unwrap(),
+            Value::Int(0)
+        );
     }
 
     #[test]
@@ -1958,8 +2076,14 @@ mod tests {
     fn prefix_index_uses_provided_rank() {
         let dims = [256, 256];
         assert_eq!(linear_offset_prefix_for(None, &dims, &[129]).unwrap(), 129);
-        assert_eq!(linear_offset_prefix_for(None, &dims, &[129, 0]).unwrap(), 129 * 256);
-        assert_eq!(linear_offset_prefix_for(None, &dims, &[1, 2]).unwrap(), 256 + 2);
+        assert_eq!(
+            linear_offset_prefix_for(None, &dims, &[129, 0]).unwrap(),
+            129 * 256
+        );
+        assert_eq!(
+            linear_offset_prefix_for(None, &dims, &[1, 2]).unwrap(),
+            256 + 2
+        );
         assert!(linear_offset_prefix_for(None, &dims, &[256]).is_err());
     }
 
@@ -2013,9 +2137,18 @@ mod tests {
 
     #[test]
     fn float_div_zero_keeps_dividend() {
-        assert_eq!(Value::Float(5.0).div(&Value::Float(0.0)).unwrap(), Value::Float(5.0));
-        assert_eq!(Value::Float(-5.0).div(&Value::Float(0.0)).unwrap(), Value::Float(-5.0));
-        assert_eq!(Value::Float(0.0).div(&Value::Float(0.0)).unwrap(), Value::Float(0.0));
+        assert_eq!(
+            Value::Float(5.0).div(&Value::Float(0.0)).unwrap(),
+            Value::Float(5.0)
+        );
+        assert_eq!(
+            Value::Float(-5.0).div(&Value::Float(0.0)).unwrap(),
+            Value::Float(-5.0)
+        );
+        assert_eq!(
+            Value::Float(0.0).div(&Value::Float(0.0)).unwrap(),
+            Value::Float(0.0)
+        );
     }
 
     #[test]
@@ -2034,7 +2167,10 @@ mod tests {
             Value::Float(1.5).cast_to_str().unwrap(),
             Value::Str(b"1.500000".to_vec())
         );
-        assert_eq!(Value::Int(123).cast_to_str().unwrap(), Value::Str(b"123".to_vec()));
+        assert_eq!(
+            Value::Int(123).cast_to_str().unwrap(),
+            Value::Str(b"123".to_vec())
+        );
     }
 
     #[test]
@@ -2047,8 +2183,14 @@ mod tests {
         assert_eq!(Value::Str(b"x".to_vec()).to_int_lossy(), 0);
         assert_eq!(Value::Int(-7).to_int_lossy(), -7);
 
-        assert_eq!(Value::Float(9_223_372_036_854_775_808.0).to_int_lossy(), i64::MIN);
-        assert_eq!(Value::Float(-9_223_372_036_854_775_808.0).to_int_lossy(), i64::MIN);
+        assert_eq!(
+            Value::Float(9_223_372_036_854_775_808.0).to_int_lossy(),
+            i64::MIN
+        );
+        assert_eq!(
+            Value::Float(-9_223_372_036_854_775_808.0).to_int_lossy(),
+            i64::MIN
+        );
         assert_eq!(Value::Float(f64::INFINITY).to_int_lossy(), i64::MIN);
         assert_eq!(Value::Float(f64::NAN).to_int_lossy(), i64::MIN);
     }
@@ -2070,7 +2212,9 @@ mod tests {
             assert_eq!(store.search_1d_str(s, 24, b"k3"), Some(None));
             assert_eq!(store.search_1d_str(s, 0, b"missing"), Some(None));
         }
-        store.write_owned(s, &[3], Value::Str(b"replaced".to_vec())).unwrap();
+        store
+            .write_owned(s, &[3], Value::Str(b"replaced".to_vec()))
+            .unwrap();
         assert_eq!(store.search_1d_str(s, 0, b"k3"), Some(Some(13)));
         assert_eq!(store.search_1d_str(s, 0, b"replaced"), Some(Some(3)));
         store.shift_1d(s, 0, true).unwrap();
@@ -2112,20 +2256,37 @@ mod tests {
         store.declare(scalar, ElemType::Int, &[], &Value::Int(4));
         store.declare(ints, ElemType::Int, &[3], &Value::Int(0));
         store.declare(floats, ElemType::Float, &[2], &Value::Float(0.0));
-        store.declare(strings, ElemType::Str, &[2, 2], &Value::Str(b"init".to_vec()));
-        assert!(matches!(store.slot(scalar).unwrap().storage, SlotData::ScalarInt(4)));
+        store.declare(
+            strings,
+            ElemType::Str,
+            &[2, 2],
+            &Value::Str(b"init".to_vec()),
+        );
+        assert!(matches!(
+            store.slot(scalar).unwrap().storage,
+            SlotData::ScalarInt(4)
+        ));
 
         let restored = vec![Value::Int(8), Value::Int(13), Value::Int(21)];
         store.restore_elements(ints, restored.clone()).unwrap();
         assert_eq!(store.slot(ints).unwrap().to_values(), restored);
         store.reset_declared(ints, ElemType::Int, &[3], &Value::Int(5));
-        assert_eq!(store.slot(ints).unwrap().to_values(), vec![Value::Int(5); 3]);
+        assert_eq!(
+            store.slot(ints).unwrap().to_values(),
+            vec![Value::Int(5); 3]
+        );
 
         store
             .write(strings, &[1, 0], &Value::Str(b"borrowed".to_vec()))
             .unwrap();
-        assert_eq!(store.read_str(strings, &[]).unwrap(), Some(b"init".as_slice()));
-        assert_eq!(store.read_str(strings, &[1, 0]).unwrap(), Some(b"borrowed".as_slice()));
+        assert_eq!(
+            store.read_str(strings, &[]).unwrap(),
+            Some(b"init".as_slice())
+        );
+        assert_eq!(
+            store.read_str(strings, &[1, 0]).unwrap(),
+            Some(b"borrowed".as_slice())
+        );
         let borrowed = store.read_str(strings, &[1, 0]).unwrap().unwrap();
         let SlotData::Str(stored_strings) = &store.slot(strings).unwrap().storage else {
             panic!("string slot");
@@ -2147,12 +2308,18 @@ mod tests {
                 ],
             )
             .unwrap();
-        assert_eq!(store.read_str(strings, &[1, 1]).unwrap(), Some(b"d".as_slice()));
+        assert_eq!(
+            store.read_str(strings, &[1, 1]).unwrap(),
+            Some(b"d".as_slice())
+        );
 
         store
             .restore_elements(floats, vec![Value::Float(1.25), Value::Float(2.5)])
             .unwrap();
-        assert_eq!(store.slot(floats).unwrap().first_value(), Some(Value::Float(1.25)));
+        assert_eq!(
+            store.slot(floats).unwrap().first_value(),
+            Some(Value::Float(1.25))
+        );
     }
 
     #[test]
@@ -2166,7 +2333,12 @@ mod tests {
                 Value::Str(vec![]),
                 Value::Str(vec![42]),
             ),
-            (VarSpace::At, ElemType::Float, Value::Float(0.0), Value::Float(0.25)),
+            (
+                VarSpace::At,
+                ElemType::Float,
+                Value::Float(0.0),
+                Value::Float(0.25),
+            ),
         ] {
             let var = VarRef::new(space, 1226);
             let mut expected = vec![zero.clone(); 401];
@@ -2247,7 +2419,10 @@ mod tests {
         assert_eq!(store.generation(), before + 8);
         assert_eq!(store.scalar_int(row), Some(2));
         for i in 0..3 {
-            assert_eq!(store.array_int_1d(flags, i), Some(if i < 2 { 0 } else { 9 }));
+            assert_eq!(
+                store.array_int_1d(flags, i),
+                Some(if i < 2 { 0 } else { 9 })
+            );
             for j in 0..4 {
                 let reset = i < 2 && (1..=2).contains(&j);
                 assert_eq!(
@@ -2265,7 +2440,8 @@ mod tests {
     #[test]
     fn descending_rows_match_nested_copy_and_preserve_unselected_columns() {
         let mut store = VariableStore::new();
-        let [src, dst, col, a, b] = [1300, 1301, 1302, 1303, 1304].map(|i| VarRef::new(VarSpace::At, i));
+        let [src, dst, col, a, b] =
+            [1300, 1301, 1302, 1303, 1304].map(|i| VarRef::new(VarSpace::At, i));
         for id in [src, dst, col] {
             store.declare(id, ElemType::Int, &[], &Value::Int(-1));
         }
@@ -2283,11 +2459,17 @@ mod tests {
         assert_eq!(store.generation(), before);
         assert!(store.move_rows_down(&[a, b], vars, 4, 3, 0, 3));
         assert_eq!(store.generation() - before, 3 * (2 + 3 * 3));
-        assert_eq!(vars.map(|v| store.scalar_int(v)), [Some(2), Some(3), Some(2)]);
+        assert_eq!(
+            vars.map(|v| store.scalar_int(v)),
+            [Some(2), Some(3), Some(2)]
+        );
         for i in 0..6 {
             for j in 0..3 {
                 for var in [a, b] {
-                    assert_eq!(store.array_int_2d(var, i, j), Some(if i >= 3 { i - 1 } else { i }));
+                    assert_eq!(
+                        store.array_int_2d(var, i, j),
+                        Some(if i >= 3 { i - 1 } else { i })
+                    );
                 }
             }
             assert_eq!(store.array_int_2d(b, i, 3), Some(i));
@@ -2330,7 +2512,9 @@ mod tests {
         let mut store = VariableStore::new();
         let r = VarRef::new(VarSpace::At, 1300);
         store.declare(r, ElemType::Int, &[2, 3], &Value::Int(0));
-        store.restore_elements(r, (1..=6).map(Value::Int).collect()).unwrap();
+        store
+            .restore_elements(r, (1..=6).map(Value::Int).collect())
+            .unwrap();
         let generation = store.generation();
         assert_eq!(store.int_row_window::<3>(r, 0, 1), None);
         assert_eq!(store.int_row_window::<2>(r, 0, 1), Some([2, 3]));
@@ -2377,9 +2561,15 @@ mod tests {
         assert!(!store.fill_2d_row_int(a2, 4, 0, 1, 0));
 
         assert!(store.fill_2d_row_str(s2, 1, 1, 4, b""));
-        assert_eq!(store.read(s2, &[1, 0]).unwrap(), Value::Str(b"keep".to_vec()));
+        assert_eq!(
+            store.read(s2, &[1, 0]).unwrap(),
+            Value::Str(b"keep".to_vec())
+        );
         assert_eq!(store.read(s2, &[1, 1]).unwrap(), Value::Str(Vec::new()));
         assert_eq!(store.read(s2, &[1, 4]).unwrap(), Value::Str(Vec::new()));
-        assert_eq!(store.read(s2, &[1, 5]).unwrap(), Value::Str(b"keep".to_vec()));
+        assert_eq!(
+            store.read(s2, &[1, 5]).unwrap(),
+            Value::Str(b"keep".to_vec())
+        );
     }
 }

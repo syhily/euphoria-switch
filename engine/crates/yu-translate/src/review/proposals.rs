@@ -1,5 +1,7 @@
-use super::{model::*, *};
-use std::{collections::BTreeSet, path::Path};
+use super::model::*;
+use super::*;
+use std::collections::BTreeSet;
+use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Target {
@@ -13,6 +15,15 @@ impl Target {
             Self::Local => "local",
             Self::Source => "source",
             Self::Feedback => "feedback",
+        }
+    }
+    pub fn from_payload(p: &Value, default: Self) -> Result<Self> {
+        match p["target"].as_str() {
+            None => Ok(default),
+            Some("local") => Ok(Self::Local),
+            Some("source") => Ok(Self::Source),
+            Some("feedback") => Ok(Self::Feedback),
+            Some(_) => bail!("未知提交目标"),
         }
     }
 }
@@ -44,7 +55,12 @@ pub fn compare(
     let before: BTreeMap<_, _> = ancestor.iter().map(|r| (key(r), r)).collect();
     let after: BTreeMap<_, _> = remote.iter().map(|r| (key(r), r)).collect();
     let mut offers = BTreeMap::new();
-    for k in before.keys().chain(after.keys()).copied().collect::<BTreeSet<_>>() {
+    for k in before
+        .keys()
+        .chain(after.keys())
+        .copied()
+        .collect::<BTreeSet<_>>()
+    {
         let a = before.get(k).copied();
         let b = after.get(k).copied();
         let old = a.and_then(translation);
@@ -77,18 +93,32 @@ pub fn compare(
         let mut row = local.clone();
         row["translation"] = json!(new);
         let blocked = matches!(status, "原文变化" | "结构变化");
-        let detail =
-            json!({"status":status,"ancestor":old,"blocked":blocked,"source":if blocked {pr_jp.get(k)}else{None}});
-        offers.insert(k.into(), Offer { row, detail, blocked });
+        let detail = json!({"status":status,"ancestor":old,"blocked":blocked,"source":if blocked {pr_jp.get(k)}else{None}});
+        offers.insert(
+            k.into(),
+            Offer {
+                row,
+                detail,
+                blocked,
+            },
+        );
     }
     offers
 }
 
 pub fn japanese(snapshot: &corpus::Snapshot, path: &str) -> Result<BTreeMap<String, String>> {
-    let name = path.strip_suffix(".jsonl").context("无效译稿路径")?.to_string() + ".jp.jsonl";
+    let name = path
+        .strip_suffix(".jsonl")
+        .context("无效译稿路径")?
+        .to_string()
+        + ".jp.jsonl";
     Ok(field(
         parse_rows(snapshot.get(&name).map_or(&[], Vec::as_slice), &name)?,
-        if AUX.contains(&path) { "text" } else { "japanese" },
+        if AUX.contains(&path) {
+            "text"
+        } else {
+            "japanese"
+        },
     ))
 }
 
@@ -97,7 +127,12 @@ pub fn current(root: &Path, pr: &git::PullRequest) -> Result<()> {
     if Path::new(&pr.url).is_dir() {
         let head = git::text(
             root,
-            &["ls-remote", "--", &pr.url, &format!("refs/heads/{}", pr.branch)],
+            &[
+                "ls-remote",
+                "--",
+                &pr.url,
+                &format!("refs/heads/{}", pr.branch),
+            ],
         )?;
         ensure!(
             head.split_whitespace().next() == pr.info["headRefOid"].as_str(),
@@ -120,7 +155,10 @@ pub fn current(root: &Path, pr: &git::PullRequest) -> Result<()> {
 
 pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> {
     let body = p["body"].as_str().context("缺少审校意见")?.trim();
-    ensure!(!body.is_empty() && body.chars().count() <= 60000, "审校意见为空或过长");
+    ensure!(
+        !body.is_empty() && body.chars().count() <= 60000,
+        "审校意见为空或过长"
+    );
     let event = p["event"].as_str().context("缺少审校结论")?;
     ensure!(
         matches!(event, "COMMENT" | "APPROVE" | "REQUEST_CHANGES"),
@@ -128,11 +166,23 @@ pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> 
     );
     current(root, pr)?;
     let mut cmd = std::process::Command::new("gh");
-    let route = format!("repos/{{owner}}/{{repo}}/pulls/{}/reviews", pr.info["number"]);
+    let route = format!(
+        "repos/{{owner}}/{{repo}}/pulls/{}/reviews",
+        pr.info["number"]
+    );
     let payload = json!({"commit_id":pr.info["headRefOid"],"event":event,"body":body});
     let mut child = cmd
         .current_dir(root)
-        .args(["api", "--method", "POST", &route, "--input", "-", "--jq", ".html_url"])
+        .args([
+            "api",
+            "--method",
+            "POST",
+            &route,
+            "--input",
+            "-",
+            "--jq",
+            ".html_url",
+        ])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

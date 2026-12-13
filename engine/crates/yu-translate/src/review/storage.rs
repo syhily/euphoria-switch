@@ -1,9 +1,11 @@
-use super::{
-    model::{Choices, Scene},
-    *,
-};
-use base64::{engine::general_purpose::STANDARD, Engine};
-use std::{collections::HashSet, fs, io::Write, path::Path};
+use super::model::{Choices, Scene};
+use super::*;
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use std::collections::HashSet;
+use std::fs;
+use std::io::Write;
+use std::path::Path;
 
 // Legacy signatures use sorted JSON with Python's default separators and ASCII escaping.
 pub fn canonical(value: &Value, ascii: bool) -> String {
@@ -92,7 +94,12 @@ fn save(path: &Path, data: &Value, always: bool) -> Result<()> {
         let mut files: Vec<_> = fs::read_dir(&folder)?
             .filter_map(|f| f.ok())
             .map(|f| f.path())
-            .filter(|f| f.file_name().unwrap().to_string_lossy().starts_with(&prefix))
+            .filter(|f| {
+                f.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(&prefix)
+            })
             .collect();
         files.sort();
         if always
@@ -217,12 +224,20 @@ impl Store {
             .cloned()
             .collect()
     }
-    pub fn original(&mut self, id: &str, path: &str, bytes: Option<Vec<u8>>) -> Result<Option<Vec<u8>>> {
+    pub fn original(
+        &mut self,
+        id: &str,
+        path: &str,
+        bytes: Option<Vec<u8>>,
+    ) -> Result<Option<Vec<u8>>> {
         let f = &self.saved["files"][path];
         if f.is_object() && f["digest"] == json!(bytes.as_deref().map(hash)) {
             self.applied
                 .insert(id.into(), serde_json::from_value(f["choices"].clone())?);
-            return Ok(f["bytes"].as_str().map(|s| STANDARD.decode(s)).transpose()?);
+            return Ok(f["bytes"]
+                .as_str()
+                .map(|s| STANDARD.decode(s))
+                .transpose()?);
         }
         Ok(bytes)
     }
@@ -233,8 +248,10 @@ impl Store {
             if let Some(o) = s.offers.as_ref().and_then(|m| m.get(key)) {
                 item.as_array_mut().unwrap().push(o.detail.clone());
             }
-            self.signatures
-                .insert(key.clone(), hash(canonical(&item, true).as_bytes())[..24].to_owned());
+            self.signatures.insert(
+                key.clone(),
+                hash(canonical(&item, true).as_bytes())[..24].to_owned(),
+            );
         }
         Ok(())
     }
@@ -351,7 +368,10 @@ impl Store {
         }
         self.baseline = docs.baseline();
         if self.saved["baseline"].is_object() && self.saved["baseline"] != self.baseline {
-            let old = documents::Index::previous(&self.saved["baseline"], scenes.contains_key("choices"))?;
+            let old = documents::Index::previous(
+                &self.saved["baseline"],
+                scenes.contains_key("choices"),
+            )?;
             let mut affected = HashSet::new();
             let mut keys = HashSet::new();
             for scene in scenes.values() {
@@ -390,7 +410,9 @@ impl Store {
                             !action["changes"].as_array().into_iter().flatten().any(|p| {
                                 let k = p[1].as_str().unwrap_or("");
                                 match p[0].as_str() {
-                                    Some("checks" | "riskChecks" | "ruleReview") => keys.contains(k),
+                                    Some("checks" | "riskChecks" | "ruleReview") => {
+                                        keys.contains(k)
+                                    }
                                     Some("issueStates") => invalid_issue(k),
                                     Some("finished" | "blockReviews") => {
                                         affected.contains(k.split(':').next().unwrap_or(""))
@@ -406,20 +428,32 @@ impl Store {
         state["applied"] = applied;
         self.saved["state"] = state.clone();
         public["resume"] = state;
-        public["preferences"] = self.saved.get("preferences").cloned().unwrap_or_else(|| json!({}));
+        public["preferences"] = self
+            .saved
+            .get("preferences")
+            .cloned()
+            .unwrap_or_else(|| json!({}));
         public["stale"] = json!(invalid.into_keys().collect::<Vec<_>>());
         public["sessionRevision"] = json!(self.revision);
         public["notebook"] = self.notebook()?;
         Ok(())
     }
-    pub fn save(&mut self, head: &str, scenes: &BTreeMap<String, Scene>, state: Option<&Value>) -> Result<()> {
+    pub fn save(
+        &mut self,
+        head: &str,
+        scenes: &BTreeMap<String, Scene>,
+        state: Option<&Value>,
+    ) -> Result<()> {
         let mut saved = read(&self.path)?;
         ensure!(
             saved["revision"].as_u64().unwrap_or(0) == self.revision,
             "另一会话已更新工作进度，请重新生成页面"
         );
         if let Some(p) = state {
-            ensure!(p["state"].is_object() && p["preferences"].is_object(), "进度格式无效");
+            ensure!(
+                p["state"].is_object() && p["preferences"].is_object(),
+                "进度格式无效"
+            );
             saved["state"] = p["state"].clone();
             saved["preferences"] = p["preferences"].clone();
         } else {
@@ -429,8 +463,7 @@ impl Store {
         let mut files = json!({});
         for (id, c) in &self.applied {
             let scene = scenes.get(id).context("未知场景")?;
-            files[&scene.path] =
-                json!({"choices":c,"digest":scene.digest,"bytes":scene.original.as_ref().map(|v|STANDARD.encode(v))});
+            files[&scene.path] = json!({"choices":c,"digest":scene.digest,"bytes":scene.original.as_ref().map(|v|STANDARD.encode(v))});
         }
         saved["files"] = files;
         saved["head"] = json!(head);

@@ -7,7 +7,12 @@ pub(super) struct Issue {
     pub detail: String,
 }
 impl Issue {
-    pub fn new(severity: &'static str, k: &str, rule: &'static str, detail: impl Into<String>) -> Self {
+    pub fn new(
+        severity: &'static str,
+        k: &str,
+        rule: &'static str,
+        detail: impl Into<String>,
+    ) -> Self {
         Self {
             severity,
             key: k.into(),
@@ -16,7 +21,10 @@ impl Issue {
         }
     }
     pub fn line(&self) -> String {
-        format!("{}\t{}\t{}\t{}\n", self.severity, self.key, self.rule, self.detail)
+        format!(
+            "{}\t{}\t{}\t{}\n",
+            self.severity, self.key, self.rule, self.detail
+        )
     }
 }
 pub(super) struct Report {
@@ -35,7 +43,11 @@ fn strings(v: &Value) -> Vec<String> {
         .collect()
 }
 fn first<'a>(v: &'a Value, fields: &[&str]) -> &'a str {
-    fields.iter().map(|k| val(v, k)).find(|s| !s.is_empty()).unwrap_or("")
+    fields
+        .iter()
+        .map(|k| val(v, k))
+        .find(|s| !s.is_empty())
+        .unwrap_or("")
 }
 pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
     let mut profile = if meta["meta"]["text_pipeline"].is_object() {
@@ -84,7 +96,8 @@ pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
     if sep.is_empty() {
         sep = val(&profile["two_part"], "separator");
     }
-    profile["two_part_separator"] = json!(option(args, "--two-part-separator")?.unwrap_or_else(|| sep.to_owned()));
+    profile["two_part_separator"] =
+        json!(option(args, "--two-part-separator")?.unwrap_or_else(|| sep.to_owned()));
     ensure!(args.is_empty(), "未知参数 {args:?}");
     Ok(profile)
 }
@@ -102,7 +115,10 @@ fn spans<'a>(mut text: &'a str, open: &str, close: &str) -> Vec<&'a str> {
 pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<Report> {
     let meta: Value = serde_json::from_slice(&fs::read(p.input.join("metadata.json"))?)?;
     ensure!(
-        matches!(meta["schema"].as_str(), Some(crate::SCHEMA_V1 | crate::SCHEMA_V2)),
+        matches!(
+            meta["schema"].as_str(),
+            Some(crate::SCHEMA_V1 | crate::SCHEMA_V2)
+        ),
         "不支持的 schema {}",
         meta["schema"]
     );
@@ -138,7 +154,10 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                 ('(', ')'),
                 ('“', '”'),
             ] {
-                if src.starts_with(l) && src.ends_with(h) && !(target.starts_with(l) && target.ends_with(h)) {
+                if src.starts_with(l)
+                    && src.ends_with(h)
+                    && !(target.starts_with(l) && target.ends_with(h))
+                {
                     issues.push(Issue::new(
                         "hard",
                         k,
@@ -150,7 +169,10 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
             if !sep.is_empty() && src.contains(sep) {
                 match target.rsplit_once(sep) {
                     Some((l, right)) if !l.trim().is_empty() && !right.trim().is_empty() => {
-                        if !name.is_empty() && val(r, "name") == src.rsplit_once(sep).unwrap().0 && name != l {
+                        if !name.is_empty()
+                            && val(r, "name") == src.rsplit_once(sep).unwrap().0
+                            && name != l
+                        {
                             issues.push(Issue::new(
                                 "hard",
                                 k,
@@ -193,7 +215,10 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
     }
     matches.sort_by_key(|(src, _, _)| std::cmp::Reverse(src.chars().count()));
     let literals = read(&p.group("literals", ""))?;
-    let literal: HashMap<_, _> = literals.iter().map(|r| (key(r), val(r, "translation"))).collect();
+    let literal: HashMap<_, _> = literals
+        .iter()
+        .map(|r| (key(r), val(r, "translation")))
+        .collect();
     for (k, src) in profile["mark_sites"].as_object().into_iter().flatten() {
         let src = src.as_str().context("无效 mark_sites")?;
         let expected = profile["mark_map"][src].as_str().unwrap_or(src);
@@ -224,7 +249,9 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
         let jp = get(&corpus.jp, k);
         let cn = val(r, "translation");
         if !marks.is_empty() {
-            if let Some(&(src, target, ref prefix)) = matches.iter().find(|(_, _, prefix)| jp.starts_with(prefix)) {
+            if let Some(&(src, target, ref prefix)) =
+                matches.iter().find(|(_, _, prefix)| jp.starts_with(prefix))
+            {
                 checked += 1;
                 let marked = |name: &str, ms: &[String]| {
                     cn.strip_prefix(name)
@@ -232,7 +259,10 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                 };
                 if !marked(target, &marks) {
                     let (severity, rule) = if cn.trim().is_empty() {
-                        (if src == target { "medium" } else { "hard" }, "speaker_prefix")
+                        (
+                            if src == target { "medium" } else { "hard" },
+                            "speaker_prefix",
+                        )
                     } else if marked(src, &source_marks) {
                         ("hard", "speaker_prefix")
                     } else if marked(target, &source_marks) {
@@ -325,7 +355,11 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let strict = flag(&mut args, "--strict");
     let corpus = p.all()?;
     let report = validate(p, &corpus, args)?;
-    let hard = report.issues.iter().filter(|i| i.severity == "hard").count();
+    let hard = report
+        .issues
+        .iter()
+        .filter(|i| i.severity == "hard")
+        .count();
     let medium = report.issues.len() - hard;
     println!(
         "profile schema='{}' marks={} ruby_policy='{}'",
@@ -333,7 +367,10 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         report.profile["marks"],
         val(&report.profile, "ruby_policy")
     );
-    println!("speaker lines checked={} hard={hard} medium={medium}", report.checked);
+    println!(
+        "speaker lines checked={} hard={hard} medium={medium}",
+        report.checked
+    );
     for issue in report.issues.iter().take(30) {
         print!("{}", issue.line());
     }

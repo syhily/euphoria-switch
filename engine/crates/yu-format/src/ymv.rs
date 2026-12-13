@@ -69,7 +69,7 @@ impl<'a> Ymv<'a> {
             width: u32_at(buf, 0x10),
             height: u32_at(buf, 0x14),
             fps: u32_at(buf, 0x18),
-            has_alpha: u32_at(buf, 0x0C) == 1,
+            has_alpha: u32_at(buf, 0x0c) == 1,
         })
     }
 
@@ -84,7 +84,12 @@ impl<'a> Ymv<'a> {
             .checked_add(table_bytes)
             .ok_or_else(|| limit_diag(origin, 8, "table region end overflow"))?;
         if buf.len() < tables_end {
-            return Err(truncated(origin, tables_end, buf.len(), "YSMV three tables"));
+            return Err(truncated(
+                origin,
+                tables_end,
+                buf.len(),
+                "YSMV three tables",
+            ));
         }
         let ymv = Self {
             buf,
@@ -156,7 +161,9 @@ impl<'a> Ymv<'a> {
         } else {
             0
         };
-        let end = start.checked_add(color_len as usize)?.checked_add(alpha_len as usize)?;
+        let end = start
+            .checked_add(color_len as usize)?
+            .checked_add(alpha_len as usize)?;
         if end > self.buf.len() || start < self.alpha_lens + self.info.frames as usize * 4 {
             return None;
         }
@@ -204,7 +211,12 @@ impl YmvIndex {
         let info = Ymv::parse_header(buf, origin)?;
         let tables_end = Self::tables_len(info, origin)?;
         if buf.len() < tables_end {
-            return Err(truncated(origin, tables_end, buf.len(), "YSMV three tables"));
+            return Err(truncated(
+                origin,
+                tables_end,
+                buf.len(),
+                "YSMV three tables",
+            ));
         }
         let frames = info.frames as usize;
         let color_lens = HEADER_BYTES + frames * 4;
@@ -222,7 +234,13 @@ impl YmvIndex {
             let end = start
                 .checked_add(color_len as u64)
                 .and_then(|value| value.checked_add(alpha_len as u64))
-                .ok_or_else(|| limit_diag(origin, tables_end_u64, format!("segment range of frame {i} overflows")))?;
+                .ok_or_else(|| {
+                    limit_diag(
+                        origin,
+                        tables_end_u64,
+                        format!("segment range of frame {i} overflows"),
+                    )
+                })?;
             if end > file_len || start < tables_end_u64 {
                 return Err(Diag::fatal(code::LIMIT, Boundary::Format)
                     .at_data(origin, tables_end_u64)
@@ -256,11 +274,13 @@ impl DecryptedYmv {
             let borrowed = Ymv::parse(&buf, origin)?;
             let mut spans = Vec::with_capacity(borrowed.frames() as usize);
             for i in 0..borrowed.frames() {
-                spans.push(
-                    borrowed
-                        .frame_spans(i)
-                        .ok_or_else(|| limit_diag(origin, 0, format!("segment range of frame {i} is unreadable")))?,
-                );
+                spans.push(borrowed.frame_spans(i).ok_or_else(|| {
+                    limit_diag(
+                        origin,
+                        0,
+                        format!("segment range of frame {i} is unreadable"),
+                    )
+                })?);
             }
             (borrowed.info(), spans)
         };
@@ -284,7 +304,10 @@ impl DecryptedYmv {
         let (start, color_len, alpha_len) = *self.spans.get(index as usize)?;
         let color = self.buf.get(start..start + color_len)?;
         let alpha = if alpha_len > 0 {
-            Some(self.buf.get(start + color_len..start + color_len + alpha_len)?)
+            Some(
+                self.buf
+                    .get(start + color_len..start + color_len + alpha_len)?,
+            )
         } else {
             None
         };
@@ -315,13 +338,13 @@ mod tests {
             let mut c: Vec<u8> = (0..17)
                 .map(|k| (i as u8).wrapping_mul(7).wrapping_add(k as u8))
                 .collect();
-            c[0] = 0xFF;
-            c[1] = 0xD8;
+            c[0] = 0xff;
+            c[1] = 0xd8;
             decrypt_in_place(&mut c);
             color_planes.push(c);
             let mut a: Vec<u8> = (0..9).map(|k| (k as u8).wrapping_add(0x30)).collect();
-            a[0] = 0xFF;
-            a[1] = 0xD8;
+            a[0] = 0xff;
+            a[1] = 0xd8;
             decrypt_in_place(&mut a);
             alpha_planes.push(a);
         }
@@ -367,10 +390,10 @@ mod tests {
 
         for i in 0..3u32 {
             let (color, alpha) = ymv.frame_jpegs(i).expect("frame");
-            assert_eq!(&color[0..2], &[0xFF, 0xD8]);
+            assert_eq!(&color[0..2], &[0xff, 0xd8]);
             assert_eq!(color.len(), 17);
             let alpha = alpha.expect("alpha");
-            assert_eq!(&alpha[0..2], &[0xFF, 0xD8]);
+            assert_eq!(&alpha[0..2], &[0xff, 0xd8]);
             assert_eq!(alpha.len(), 9);
         }
         assert!(ymv.frame_planes(3).is_none());
@@ -411,10 +434,16 @@ mod tests {
     fn rejects_bad_magic_and_truncation() {
         let mut bytes = build(1, true, 1, 1, 24);
         bytes[0] = b'X';
-        assert_eq!(Ymv::parse(&bytes, b"x").expect_err("magic").code, code::MAGIC);
+        assert_eq!(
+            Ymv::parse(&bytes, b"x").expect_err("magic").code,
+            code::MAGIC
+        );
 
         let bytes = build(1, true, 1, 1, 24);
-        assert_eq!(Ymv::parse(&bytes[..10], b"x").expect_err("short").code, code::TRUNCATED);
+        assert_eq!(
+            Ymv::parse(&bytes[..10], b"x").expect_err("short").code,
+            code::TRUNCATED
+        );
         assert_eq!(
             Ymv::parse(&bytes[..HEADER_BYTES + 4], b"x")
                 .expect_err("tables cut")
@@ -428,8 +457,11 @@ mod tests {
         let mut bytes = build(2, true, 1, 1, 24);
 
         let at = HEADER_BYTES + 2 * 4;
-        bytes[at..at + 4].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
-        assert_eq!(Ymv::parse(&bytes, b"x").expect_err("span").code, code::LIMIT);
+        bytes[at..at + 4].copy_from_slice(&0xffff_ffffu32.to_le_bytes());
+        assert_eq!(
+            Ymv::parse(&bytes, b"x").expect_err("span").code,
+            code::LIMIT
+        );
     }
 
     #[test]
@@ -469,9 +501,17 @@ mod tests {
                 let last = ymv
                     .frame_jpegs(frames - 1)
                     .unwrap_or_else(|| panic!("{name} last frame decodes"));
-                assert_eq!(&last.0[0..4], &[0xFF, 0xD8, 0xFF, 0xE0], "{name} color segment JPEG");
+                assert_eq!(
+                    &last.0[0..4],
+                    &[0xff, 0xd8, 0xff, 0xe0],
+                    "{name} color segment JPEG"
+                );
                 let alpha = last.1.expect("alpha");
-                assert_eq!(&alpha[0..4], &[0xFF, 0xD8, 0xFF, 0xE0], "{name} alpha segment JPEG");
+                assert_eq!(
+                    &alpha[0..4],
+                    &[0xff, 0xd8, 0xff, 0xe0],
+                    "{name} alpha segment JPEG"
+                );
                 checked += 1;
             }
         }

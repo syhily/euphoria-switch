@@ -66,8 +66,13 @@ impl PixelTransform {
                 }
             }
             Self::Vertical => {
-                let (top, bottom) = texture.rgba.split_at_mut(texture.height as usize / 2 * stride);
-                for (a, b) in top.chunks_exact_mut(stride).zip(bottom.rchunks_exact_mut(stride)) {
+                let (top, bottom) = texture
+                    .rgba
+                    .split_at_mut(texture.height as usize / 2 * stride);
+                for (a, b) in top
+                    .chunks_exact_mut(stride)
+                    .zip(bottom.rchunks_exact_mut(stride))
+                {
                     a.swap_with_slice(b);
                 }
             }
@@ -114,10 +119,17 @@ impl Paint {
             return;
         }
         let stride = texture.width as usize * 4;
-        for row in texture.rgba.chunks_exact_mut(stride).skip(y as usize).take(h as usize) {
+        for row in texture
+            .rgba
+            .chunks_exact_mut(stride)
+            .skip(y as usize)
+            .take(h as usize)
+        {
             let span = &mut row[x as usize * 4..(x + w) as usize * 4];
             match self {
-                Self::Color(px) => span.chunks_exact_mut(4).for_each(|dst| dst.copy_from_slice(&px)),
+                Self::Color(px) => span
+                    .chunks_exact_mut(4)
+                    .for_each(|dst| dst.copy_from_slice(&px)),
                 Self::Alpha(a) => span.chunks_exact_mut(4).for_each(|dst| dst[3] = a),
             }
         }
@@ -143,7 +155,9 @@ impl PixelStorage {
         if let Self::Composite(op) = self {
             *self = Self::Ready(op.pixels().clone());
         }
-        let Self::Ready(pixels) = self else { unreachable!() };
+        let Self::Ready(pixels) = self else {
+            unreachable!()
+        };
         Rc::make_mut(pixels)
     }
 }
@@ -171,7 +185,9 @@ impl FrozenAsset {
     pub fn is_full(&self) -> bool {
         self.covered == self.canvas
             && match &self.storage {
-                PixelStorage::Ready(pixels) => (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height),
+                PixelStorage::Ready(pixels) => {
+                    (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height)
+                }
                 PixelStorage::Composite(_) => true,
             }
     }
@@ -259,18 +275,27 @@ impl FrozenSurface {
                 let (x, y) = asset.origin;
                 let len = asset.covered.width as usize * 4;
                 for row in 0..asset.covered.height as usize {
-                    let start = ((y as usize + row) * asset.pixels().width as usize + x as usize) * 4;
-                    rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels().rgba[start..start + len]);
+                    let start =
+                        ((y as usize + row) * asset.pixels().width as usize + x as usize) * 4;
+                    rgba[row * stride..row * stride + len]
+                        .copy_from_slice(&asset.pixels().rgba[start..start + len]);
                 }
             }
             Self::Fill(fill) => {
                 let row = fill.rgba.repeat(fill.covered.width as usize);
-                for dst in rgba.chunks_exact_mut(stride).take(fill.covered.height as usize) {
+                for dst in rgba
+                    .chunks_exact_mut(stride)
+                    .take(fill.covered.height as usize)
+                {
                     dst[..row.len()].copy_from_slice(&row);
                 }
             }
         }
-        Texture { width, height, rgba }
+        Texture {
+            width,
+            height,
+            rgba,
+        }
     }
 
     pub(crate) fn repaint(self, paint: Paint, region: Option<(i64, i64, i64, i64)>) -> Self {
@@ -286,7 +311,9 @@ impl FrozenSurface {
             let source_file = self.source_file().cloned();
             let color = match (&self, paint) {
                 (_, Paint::Color(rgba)) => Some(rgba),
-                (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => Some(paint.color(fill.rgba)),
+                (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => {
+                    Some(paint.color(fill.rgba))
+                }
                 _ => None,
             };
             if let Some(rgba) = color {
@@ -349,7 +376,9 @@ impl FrozenSurface {
         let columns: Vec<_> = if contiguous.is_some() {
             Vec::new()
         } else {
-            (0..width).map(|x| axis(x, src.width, width, left, right)).collect()
+            (0..width)
+                .map(|x| axis(x, src.width, width, left, right))
+                .collect()
         };
         let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
         let wx = 2 * u64::from(width);
@@ -388,7 +417,11 @@ impl FrozenSurface {
         Self::Asset(FrozenAsset {
             key,
             source_file,
-            storage: PixelStorage::Ready(Rc::new(Texture { width, height, rgba })),
+            storage: PixelStorage::Ready(Rc::new(Texture {
+                width,
+                height,
+                rgba,
+            })),
             canvas: size,
             origin: (0, 0),
             covered: size,
@@ -408,12 +441,18 @@ impl FrozenSurface {
             for (y, row) in target.rgba.chunks_exact_mut(stride).enumerate() {
                 let mut alphas = row.iter_mut().skip(3).step_by(4);
                 match mask {
-                    Self::Asset(asset) if asset.covered.width > 0 && y < asset.covered.height as usize => {
+                    Self::Asset(asset)
+                        if asset.covered.width > 0 && y < asset.covered.height as usize =>
+                    {
                         let start = ((y + asset.origin.1 as usize) * asset.pixels().width as usize
                             + asset.origin.0 as usize)
                             * 4;
                         let end = start + asset.covered.width as usize * 4;
-                        for (red, alpha) in asset.pixels().rgba[start..end].iter().step_by(4).zip(&mut alphas) {
+                        for (red, alpha) in asset.pixels().rgba[start..end]
+                            .iter()
+                            .step_by(4)
+                            .zip(&mut alphas)
+                        {
                             *alpha = *red;
                         }
                     }
@@ -491,7 +530,9 @@ impl FrozenSurface {
             }
             Self::Asset(asset) if x < asset.canvas.width && y < asset.canvas.height => Some([0; 4]),
             Self::Asset(_) => None,
-            Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => Some(fill.rgba),
+            Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => {
+                Some(fill.rgba)
+            }
             Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => Some([0; 4]),
             Self::Fill(_) => None,
         }

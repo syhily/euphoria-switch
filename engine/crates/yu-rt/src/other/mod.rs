@@ -61,7 +61,12 @@ impl Vm {
         handlers::dispatch(self, st, cmd)
     }
 
-    pub(crate) fn other_sysvar_get(&self, st: &ExecState, var: VarRef, indices: &[i64]) -> Option<Result<Value, Diag>> {
+    pub(crate) fn other_sysvar_get(
+        &self,
+        st: &ExecState,
+        var: VarRef,
+        indices: &[i64],
+    ) -> Option<Result<Value, Diag>> {
         let state = self.other.as_ref()?;
         sysvar::read(self, state, st, var, indices)
     }

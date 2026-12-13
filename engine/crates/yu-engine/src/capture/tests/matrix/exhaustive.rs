@@ -115,7 +115,10 @@ impl State {
             "COPY" | "COPY2" if a != b => {
                 self.slots[b] = Ready;
                 self.focus = b;
-                return Some((self, Copy(a, b, op == "COPY", (op == "COPY2").then_some([1, 0, 2, 2]))));
+                return Some((
+                    self,
+                    Copy(a, b, op == "COPY", (op == "COPY2").then_some([1, 0, 2, 2])),
+                ));
             }
             "SWAP2" if a != b && self.slots[b] == Ready => Swap(a, b),
             "SIZE" | "SIZE2" => Scale(a, (4, 2), op == "SIZE2", None),
@@ -236,7 +239,10 @@ fn alpha_boundaries(gpu: bool) {
             call(
                 frame,
                 "CG",
-                vec![cg("ID", Value::Str(b"A".to_vec())), cg("A", Value::Int(alpha))],
+                vec![
+                    cg("ID", Value::Str(b"A".to_vec())),
+                    cg("A", Value::Int(alpha)),
+                ],
             ),
             VmEvent::FrameEnd { frame },
         ]);

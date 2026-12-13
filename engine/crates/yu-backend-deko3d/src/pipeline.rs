@@ -57,11 +57,25 @@ impl PipelineLayout {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Kind {
-    Uniform { gpu: DkGpuAddr, size: u32, dynamic: bool },
-    Storage { gpu: DkGpuAddr, size: u32, dynamic: bool },
-    SampledTexture { descriptor: u32 },
-    StorageImage { descriptor: u32 },
-    BoundSampler { descriptor: u32 },
+    Uniform {
+        gpu: DkGpuAddr,
+        size: u32,
+        dynamic: bool,
+    },
+    Storage {
+        gpu: DkGpuAddr,
+        size: u32,
+        dynamic: bool,
+    },
+    SampledTexture {
+        descriptor: u32,
+    },
+    StorageImage {
+        descriptor: u32,
+    },
+    BoundSampler {
+        descriptor: u32,
+    },
 }
 
 /// One resource of a bind group. Its slot comes from the pipeline layout it is bound with: the binding's slot plus
@@ -159,12 +173,15 @@ fn split_shared_images(
             continue;
         };
         for &sampler in samplers.iter().skip(1) {
-            let mine: Vec<_> = uses.iter().filter(|u| u.2 == texture && u.3 == sampler).collect();
-            // An image expression shared with a sample of another sampler cannot be pointed elsewhere.
-            if mine
+            let mine: Vec<_> = uses
                 .iter()
-                .any(|m| uses.iter().any(|u| u.0 == m.0 && u.1 == m.1 && u.3 != sampler))
-            {
+                .filter(|u| u.2 == texture && u.3 == sampler)
+                .collect();
+            // An image expression shared with a sample of another sampler cannot be pointed elsewhere.
+            if mine.iter().any(|m| {
+                uses.iter()
+                    .any(|u| u.0 == m.0 && u.1 == m.1 && u.3 != sampler)
+            }) {
                 continue;
             }
             let Some(unit) = spare_units.next() else {
@@ -183,7 +200,10 @@ fn split_shared_images(
                 let f = if m.0 < functions {
                     module.functions.iter_mut().nth(m.0).map(|(_, f)| f)
                 } else {
-                    module.entry_points.get_mut(m.0 - functions).map(|ep| &mut ep.function)
+                    module
+                        .entry_points
+                        .get_mut(m.0 - functions)
+                        .map(|ep| &mut ep.function)
                 };
                 if let Some(f) = f {
                     f.expressions[m.1] = Expression::GlobalVariable(copy);
@@ -233,13 +253,19 @@ unsafe impl Send for ComputePipeline {}
 unsafe impl Sync for ComputePipeline {}
 
 impl super::Device {
-    pub(crate) fn new_bind_group_layout(&self, desc: &hal::BindGroupLayoutDescriptor) -> BindGroupLayout {
+    pub(crate) fn new_bind_group_layout(
+        &self,
+        desc: &hal::BindGroupLayoutDescriptor,
+    ) -> BindGroupLayout {
         BindGroupLayout {
             entries: Arc::from(desc.entries),
         }
     }
 
-    pub(crate) fn new_pipeline_layout(&self, desc: &hal::PipelineLayoutDescriptor<BindGroupLayout>) -> PipelineLayout {
+    pub(crate) fn new_pipeline_layout(
+        &self,
+        desc: &hal::PipelineLayoutDescriptor<BindGroupLayout>,
+    ) -> PipelineLayout {
         let mut counts = [0u8; 5];
         let mut binding_map = glsl::BindingMap::default();
         let mut groups = Vec::with_capacity(desc.bind_group_layouts.len());
@@ -251,7 +277,12 @@ impl super::Device {
                 });
                 continue;
             };
-            let max_binding = bgl.entries.iter().map(|e| e.binding as usize + 1).max().unwrap_or(0);
+            let max_binding = bgl
+                .entries
+                .iter()
+                .map(|e| e.binding as usize + 1)
+                .max()
+                .unwrap_or(0);
             let mut slots = vec![!0u8; max_binding].into_boxed_slice();
             for e in bgl.entries.iter() {
                 let kind = match e.ty {
@@ -288,18 +319,31 @@ impl super::Device {
 
     pub(crate) fn new_bind_group(
         &self,
-        desc: &hal::BindGroupDescriptor<BindGroupLayout, super::Buffer, Sampler, super::TextureView, super::Resource>,
+        desc: &hal::BindGroupDescriptor<
+            BindGroupLayout,
+            super::Buffer,
+            Sampler,
+            super::TextureView,
+            super::Resource,
+        >,
     ) -> BindGroup {
         let mut resources = Vec::new();
         for entry in desc.entries {
-            let Some(layout) = desc.layout.entries.iter().find(|e| e.binding == entry.binding) else {
+            let Some(layout) = desc
+                .layout
+                .entries
+                .iter()
+                .find(|e| e.binding == entry.binding)
+            else {
                 continue;
             };
             for k in 0..entry.count.max(1) {
                 let i = (entry.resource_index + k) as usize;
                 let kind = match layout.ty {
                     wgt::BindingType::Buffer {
-                        ty, has_dynamic_offset, ..
+                        ty,
+                        has_dynamic_offset,
+                        ..
                     } => {
                         let b = &desc.buffers[i];
                         let size = b.size.get() as u32;
@@ -341,7 +385,10 @@ impl super::Device {
         }
     }
 
-    pub(crate) fn new_sampler(&self, desc: &hal::SamplerDescriptor) -> Result<Sampler, hal::DeviceError> {
+    pub(crate) fn new_sampler(
+        &self,
+        desc: &hal::SamplerDescriptor,
+    ) -> Result<Sampler, hal::DeviceError> {
         // Not zeroed: DkFilter and DkCompareOp have no 0. deko3d's defaults fill every field.
         let mut s = unsafe {
             let mut m = core::mem::MaybeUninit::<DkSampler>::uninit();
@@ -399,20 +446,23 @@ impl super::Device {
         sampling: &mut Sampling,
     ) -> Result<String, hal::PipelineError> {
         let wgt_stage_flags = wgt_stage(naga_stage);
-        let (module, info) = if needs_override_processing(&stage.module.naga.module, stage.constants) {
-            naga::back::pipeline_constants::process_overrides(
-                &stage.module.naga.module,
-                &stage.module.naga.info,
-                Some((naga_stage, stage.entry_point)),
-                stage.constants,
-            )
-            .map_err(|e| hal::PipelineError::PipelineConstants(wgt_stage_flags, format!("{e}")))?
-        } else {
-            (
-                std::borrow::Cow::Borrowed(stage.module.naga.module.as_ref()),
-                std::borrow::Cow::Borrowed(&stage.module.naga.info),
-            )
-        };
+        let (module, info) =
+            if needs_override_processing(&stage.module.naga.module, stage.constants) {
+                naga::back::pipeline_constants::process_overrides(
+                    &stage.module.naga.module,
+                    &stage.module.naga.info,
+                    Some((naga_stage, stage.entry_point)),
+                    stage.constants,
+                )
+                .map_err(|e| {
+                    hal::PipelineError::PipelineConstants(wgt_stage_flags, format!("{e}"))
+                })?
+            } else {
+                (
+                    std::borrow::Cow::Borrowed(stage.module.naga.module.as_ref()),
+                    std::borrow::Cow::Borrowed(&stage.module.naga.info),
+                )
+            };
         let mut binding_map = layout.binding_map.clone();
         // Spare units below those this pipeline's stages already took.
         let taken = sampling
@@ -426,9 +476,12 @@ impl super::Device {
         let info = if splits.is_empty() {
             info.into_owned()
         } else {
-            naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-                .validate(&module)
-                .map_err(|e| hal::PipelineError::Linkage(wgt_stage_flags, format!("{e:?}")))?
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .map_err(|e| hal::PipelineError::Linkage(wgt_stage_flags, format!("{e:?}")))?
         };
         let (output, reflection, _, _) = yu_uam_glsl::write_glsl(
             &module,
@@ -470,7 +523,11 @@ impl super::Device {
         Ok(output)
     }
 
-    fn compile(&self, glsl: &str, naga_stage: naga::ShaderStage) -> Result<CompiledStage, hal::PipelineError> {
+    fn compile(
+        &self,
+        glsl: &str,
+        naga_stage: naga::ShaderStage,
+    ) -> Result<CompiledStage, hal::PipelineError> {
         use sha2::{Digest, Sha256};
         let key = format!("{:x}", Sha256::digest(glsl.as_bytes()));
         let dksh = load_precompiled(&key).ok_or_else(|| {
@@ -478,12 +535,9 @@ impl super::Device {
             log::error!("{message}");
             hal::PipelineError::Linkage(wgt_stage(naga_stage), message)
         })?;
-        let shader = self
-            .shared
-            .code
-            .lock()
-            .load(&dksh)
-            .ok_or_else(|| hal::PipelineError::Linkage(wgt_stage(naga_stage), "code memory full".into()))?;
+        let shader = self.shared.code.lock().load(&dksh).ok_or_else(|| {
+            hal::PipelineError::Linkage(wgt_stage(naga_stage), "code memory full".into())
+        })?;
         // deko3d's dksh.h: the code size at 12, the first program header at the offset at 16, its registers at +8 and
         // scratch at +20.
         let word = |at: usize| {
@@ -509,7 +563,12 @@ impl super::Device {
             return Err(hal::PipelineError::EntryPoint(naga::ShaderStage::Task));
         };
         let mut sampling = Sampling::default();
-        let glsl_vs = self.glsl(vertex_stage, naga::ShaderStage::Vertex, desc.layout, &mut sampling)?;
+        let glsl_vs = self.glsl(
+            vertex_stage,
+            naga::ShaderStage::Vertex,
+            desc.layout,
+            &mut sampling,
+        )?;
         let first_instance = glsl_vs.contains(glsl::FIRST_INSTANCE_BINDING);
         let mut push_constants = glsl_vs.contains("_push_constant_binding_");
         let vs = self.compile(&glsl_vs, naga::ShaderStage::Vertex)?;
@@ -585,7 +644,11 @@ impl super::Device {
             if let Some(b) = t.as_ref().and_then(|t| t.blend) {
                 unsafe {
                     dkColorStateSetBlendEnable(&mut color, i as u32, true);
-                    dkBlendStateSetOps(&mut m, blend_op(b.color.operation), blend_op(b.alpha.operation));
+                    dkBlendStateSetOps(
+                        &mut m,
+                        blend_op(b.color.operation),
+                        blend_op(b.alpha.operation),
+                    );
                     dkBlendStateSetFactors(
                         &mut m,
                         blend_factor(b.color.src_factor),
@@ -605,7 +668,9 @@ impl super::Device {
             Some(ds) => {
                 let compare = ds.depth_compare.unwrap_or(wgt::CompareFunction::Always);
                 let writes = ds.depth_write_enabled.unwrap_or(false);
-                depth.set_depthTestEnable((compare != wgt::CompareFunction::Always || writes) as u32);
+                depth.set_depthTestEnable(
+                    (compare != wgt::CompareFunction::Always || writes) as u32,
+                );
                 depth.set_depthWriteEnable(writes as u32);
                 depth.set_depthCompareOp(compare_op(compare));
                 if ds.stencil.is_enabled() {
@@ -636,7 +701,10 @@ impl super::Device {
         let mut buffer_states = Vec::new();
         for (i, vb) in vertex_buffers.iter().enumerate() {
             let Some(vb) = vb else {
-                buffer_states.push(DkVtxBufferState { stride: 0, divisor: 0 });
+                buffer_states.push(DkVtxBufferState {
+                    stride: 0,
+                    divisor: 0,
+                });
                 continue;
             };
             buffer_states.push(DkVtxBufferState {
@@ -672,7 +740,8 @@ impl super::Device {
             first_instance,
             push_constants,
             primitive,
-            strip: p.strip_index_format.is_some() || matches!(p.topology, T::LineStrip | T::TriangleStrip),
+            strip: p.strip_index_format.is_some()
+                || matches!(p.topology, T::LineStrip | T::TriangleStrip),
             rasterizer,
             multisample,
             // WebGPU's mask is 64 bits of ones by default; Maxwell's method takes 16 (a GPU method error otherwise).
@@ -694,7 +763,12 @@ impl super::Device {
         desc: &hal::ComputePipelineDescriptor<PipelineLayout, ShaderModule, super::Resource>,
     ) -> Result<ComputePipeline, hal::PipelineError> {
         let mut sampling = Sampling::default();
-        let g = self.glsl(&desc.stage, naga::ShaderStage::Compute, desc.layout, &mut sampling)?;
+        let g = self.glsl(
+            &desc.stage,
+            naga::ShaderStage::Compute,
+            desc.layout,
+            &mut sampling,
+        )?;
         Ok(ComputePipeline {
             push_constants: g.contains("_push_constant_binding_"),
             cs: self.compile(&g, naga::ShaderStage::Compute)?,
@@ -704,7 +778,10 @@ impl super::Device {
     }
 }
 
-fn needs_override_processing(module: &naga::Module, constants: &naga::back::PipelineConstants) -> bool {
+fn needs_override_processing(
+    module: &naga::Module,
+    constants: &naga::back::PipelineConstants,
+) -> bool {
     if !constants.is_empty() || module.entry_points.len() > 1 {
         return true;
     }
@@ -717,11 +794,13 @@ fn needs_override_processing(module: &naga::Module, constants: &naga::back::Pipe
             .any(|(_, expr)| matches!(expr, naga::Expression::Override(_)))
     };
     has_override(&module.global_expressions)
-        || module.functions.iter().any(|(_, f)| has_override(&f.expressions))
         || module
-            .entry_points
+            .functions
             .iter()
-            .any(|ep| has_override(&ep.function.expressions) || ep.workgroup_size_overrides.is_some())
+            .any(|(_, f)| has_override(&f.expressions))
+        || module.entry_points.iter().any(|ep| {
+            has_override(&ep.function.expressions) || ep.workgroup_size_overrides.is_some()
+        })
 }
 
 fn wgt_stage(e: naga::ShaderStage) -> wgt::ShaderStages {

@@ -73,7 +73,12 @@ impl Segments {
         Self::decrypt_v5(data, key, origin)
     }
 
-    pub fn decrypt_with_table(data: &[u8], key: &[u8; 4], table: &CommandTable, origin: &[u8]) -> Result<Self, Diag> {
+    pub fn decrypt_with_table(
+        data: &[u8],
+        key: &[u8; 4],
+        table: &CommandTable,
+        origin: &[u8],
+    ) -> Result<Self, Diag> {
         let version = ystb_version(data, origin)?;
         if is_v2(version) {
             Self::decrypt_v2(data, key, table, origin)
@@ -85,7 +90,7 @@ impl Segments {
     fn decrypt_v5(data: &[u8], key: &[u8; 4], origin: &[u8]) -> Result<Self, Diag> {
         let version = ystb_version(data, origin)?;
         let count = u32_at(data, 8);
-        let s1 = u32_at(data, 0x0C) as usize;
+        let s1 = u32_at(data, 0x0c) as usize;
         let s2 = u32_at(data, 0x10) as usize;
         let s3 = u32_at(data, 0x14) as usize;
         let s4 = u32_at(data, 0x18) as usize;
@@ -112,7 +117,7 @@ impl Segments {
             args_index,
             args_data,
             line_numbers,
-            tail_word: u32_at(data, 0x1C),
+            tail_word: u32_at(data, 0x1c),
             trailing: data[end..].to_vec(),
             code_offsets: Vec::new(),
         };
@@ -120,13 +125,23 @@ impl Segments {
         Ok(segs)
     }
 
-    fn decrypt_v2(data: &[u8], key: &[u8; 4], table: &CommandTable, origin: &[u8]) -> Result<Self, Diag> {
+    fn decrypt_v2(
+        data: &[u8],
+        key: &[u8; 4],
+        table: &CommandTable,
+        origin: &[u8],
+    ) -> Result<Self, Diag> {
         let version = ystb_version(data, origin)?;
         let (code_size, expr_size, expr_offset, padding) = v2_header(data, origin)?;
         let code_end = checked_at(0x20, code_size, origin)?;
         let expr_end = checked_at(expr_offset, expr_size, origin)?;
         if expr_end > data.len() {
-            return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr region"));
+            return Err(truncated(
+                origin,
+                expr_end,
+                data.len(),
+                "YSTB V2 expr region",
+            ));
         }
         let mut code = data[0x20..code_end].to_vec();
         let mut expr = data[expr_offset..expr_end].to_vec();
@@ -134,7 +149,8 @@ impl Segments {
         xor_segment(&mut expr, key);
         let walk = walk_v2(&code, version, table, expr_size, origin)?;
         let mut inst = Vec::with_capacity(walk.len() * 4);
-        let mut args_index = Vec::with_capacity(walk.iter().map(|i| usize::from(i.argc)).sum::<usize>() * 12);
+        let mut args_index =
+            Vec::with_capacity(walk.iter().map(|i| usize::from(i.argc)).sum::<usize>() * 12);
         let mut line_numbers = Vec::with_capacity(walk.len() * 4);
         let control = control_ops(table);
         let rc_op = returncode_op(table, origin)?;
@@ -164,14 +180,16 @@ impl Segments {
                 if control.contains(&item.op) && slot > 0 {
                     let target = u32::from_le_bytes([w[4], w[5], w[6], w[7]]);
                     if target != 0 {
-                        let target_pc = walk.binary_search_by_key(&target, |i| i.head).map_err(|_| {
-                            Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
-                                .at_data(origin, at as u64)
-                                .with_detail(format!(
+                        let target_pc =
+                            walk.binary_search_by_key(&target, |i| i.head)
+                                .map_err(|_| {
+                                    Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
+                                        .at_data(origin, at as u64)
+                                        .with_detail(format!(
                                     "V2 control-flow target {target:#x} is not an instruction start\
                                          (指令 {pc} 的窗口 {slot})"
                                 ))
-                        })?;
+                                })?;
 
                         w[2..4].copy_from_slice(&[0, 0]);
                         w[4..8].copy_from_slice(&(target_pc as u32).to_le_bytes());
@@ -203,7 +221,9 @@ impl Segments {
 
     fn self_check(&self, origin: &[u8]) -> Result<(), Diag> {
         let count = usize::try_from(self.count).map_err(|_| limit(origin, 8, "count"))?;
-        let inst_bytes = count.checked_mul(4).ok_or_else(|| limit(origin, 8, "count × 4"))?;
+        let inst_bytes = count
+            .checked_mul(4)
+            .ok_or_else(|| limit(origin, 8, "count × 4"))?;
         if inst_bytes > self.inst.len() {
             return Err(Diag::fatal(code::COUNT, Boundary::Format)
                 .at_data(origin, 8)
@@ -234,10 +254,14 @@ impl Segments {
         for slot in 0..windows {
             let at = slot * 12;
             let ty = u16::from(self.args_index[at + 2]) | u16::from(self.args_index[at + 3]) << 8;
-            let size = u32::from_le_bytes(self.args_index[at + 4..at + 8].try_into().unwrap()) as usize;
-            let offset = u32::from_le_bytes(self.args_index[at + 8..at + 12].try_into().unwrap()) as usize;
+            let size =
+                u32::from_le_bytes(self.args_index[at + 4..at + 8].try_into().unwrap()) as usize;
+            let offset =
+                u32::from_le_bytes(self.args_index[at + 8..at + 12].try_into().unwrap()) as usize;
             if ty != 0 && size > 0 {
-                let fits = offset.checked_add(size).is_some_and(|v| v <= self.args_data.len());
+                let fits = offset
+                    .checked_add(size)
+                    .is_some_and(|v| v <= self.args_data.len());
                 if !fits {
                     return Err(key_suspect(
                         origin,
@@ -276,7 +300,12 @@ impl Segments {
         out.extend_from_slice(&(self.args_data.len() as u32).to_le_bytes());
         out.extend_from_slice(&(self.line_numbers.len() as u32).to_le_bytes());
         out.extend_from_slice(&self.tail_word.to_le_bytes());
-        for seg in [&self.inst, &self.args_index, &self.args_data, &self.line_numbers] {
+        for seg in [
+            &self.inst,
+            &self.args_index,
+            &self.args_data,
+            &self.line_numbers,
+        ] {
             let mut copy = seg.clone();
             xor_segment(&mut copy, key);
             out.extend_from_slice(&copy);
@@ -324,7 +353,7 @@ pub fn is_v2(version: u32) -> bool {
 
 fn v2_header(data: &[u8], origin: &[u8]) -> Result<(usize, usize, usize, [u32; 3]), Diag> {
     let code_size = u32_at(data, 8) as usize;
-    let expr_size = u32_at(data, 0x0C) as usize;
+    let expr_size = u32_at(data, 0x0c) as usize;
     let expr_offset = u32_at(data, 0x10) as usize;
     let expected = checked_at(0x20, code_size, origin)?;
     if expected != expr_offset {
@@ -338,7 +367,7 @@ fn v2_header(data: &[u8], origin: &[u8]) -> Result<(usize, usize, usize, [u32; 3
         code_size,
         expr_size,
         expr_offset,
-        [u32_at(data, 0x14), u32_at(data, 0x18), u32_at(data, 0x1C)],
+        [u32_at(data, 0x14), u32_at(data, 0x18), u32_at(data, 0x1c)],
     ))
 }
 
@@ -422,8 +451,10 @@ fn walk_v2(
         for slot in 0..usize::from(argc) {
             let w = at + slot * 12;
             let typ = code[w + 2];
-            let size = u32::from_le_bytes([code[w + 4], code[w + 5], code[w + 6], code[w + 7]]) as usize;
-            let offset = u32::from_le_bytes([code[w + 8], code[w + 9], code[w + 10], code[w + 11]]) as usize;
+            let size =
+                u32::from_le_bytes([code[w + 4], code[w + 5], code[w + 6], code[w + 7]]) as usize;
+            let offset =
+                u32::from_le_bytes([code[w + 8], code[w + 9], code[w + 10], code[w + 11]]) as usize;
             if typ != 0 && size > 0 {
                 let fits = offset.checked_add(size).is_some_and(|v| v <= expr_size);
                 if !fits {
@@ -465,11 +496,18 @@ fn returncode_op(table: &CommandTable, origin: &[u8]) -> Result<u8, Diag> {
         .ok_or_else(|| {
             Diag::fatal(code::YBN_OPCODE, Boundary::Format)
                 .at_data(origin, 0)
-                .with_detail("V2 decoding requires `RETURNCODE` in the ysc table (by name; no hardcoding)")
+                .with_detail(
+                    "V2 decoding requires `RETURNCODE` in the ysc table (by name; no hardcoding)",
+                )
         })
 }
 
-pub fn v2_code_offsets(data: &[u8], key: &[u8; 4], table: &CommandTable, origin: &[u8]) -> Result<Vec<u32>, Diag> {
+pub fn v2_code_offsets(
+    data: &[u8],
+    key: &[u8; 4],
+    table: &CommandTable,
+    origin: &[u8],
+) -> Result<Vec<u32>, Diag> {
     let version = ystb_version(data, origin)?;
     if !is_v2(version) {
         return Err(Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
@@ -482,7 +520,12 @@ pub fn v2_code_offsets(data: &[u8], key: &[u8; 4], table: &CommandTable, origin:
     let code_end = checked_at(0x20, code_size, origin)?;
     let expr_end = checked_at(expr_offset, expr_size, origin)?;
     if expr_end > data.len() {
-        return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr region"));
+        return Err(truncated(
+            origin,
+            expr_end,
+            data.len(),
+            "YSTB V2 expr region",
+        ));
     }
     let mut code = data[0x20..code_end].to_vec();
     xor_segment(&mut code, key);
@@ -500,7 +543,9 @@ pub fn decode(
     origin: &[u8],
 ) -> Result<DecodedScript, Diag> {
     let count = usize::try_from(segs.count).map_err(|_| limit(origin, 8, "count"))?;
-    let inst_bytes = count.checked_mul(4).ok_or_else(|| limit(origin, 8, "count × 4"))?;
+    let inst_bytes = count
+        .checked_mul(4)
+        .ok_or_else(|| limit(origin, 8, "count × 4"))?;
     if inst_bytes > segs.inst.len() {
         return Err(Diag::fatal(code::COUNT, Boundary::Format)
             .at_data(origin, 8)
@@ -616,12 +661,17 @@ fn collect_label_refs(
         if size < 5 || end > args_data.len() || args_data[offset] != b'M' {
             continue;
         }
-        let len = usize::from(u16::from(args_data[offset + 1]) | u16::from(args_data[offset + 2]) << 8);
+        let len =
+            usize::from(u16::from(args_data[offset + 1]) | u16::from(args_data[offset + 2]) << 8);
         let start = offset + 3;
         let Some(end) = start.checked_add(len) else {
             continue;
         };
-        if end > args_data.len() || len < 2 || args_data[start] != b'"' || args_data[end - 1] != b'"' {
+        if end > args_data.len()
+            || len < 2
+            || args_data[start] != b'"'
+            || args_data[end - 1] != b'"'
+        {
             continue;
         }
         let inner = &args_data[start + 1..end - 1];

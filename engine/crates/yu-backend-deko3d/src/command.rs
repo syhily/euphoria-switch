@@ -1,11 +1,12 @@
-use core::{ffi::c_void, ops::Range};
+use core::ffi::c_void;
+use core::ops::Range;
 use std::boxed::Box;
 use std::vec::Vec;
 
 use super::ffi::*;
 use super::pipeline::{
-    BindGroup, ComputePipeline, Kind, PipelineLayout, RenderPipeline, Sampling, FIRST_INSTANCE_SLOT,
-    PUSH_CONSTANT_OFFSET, PUSH_CONSTANT_SIZE, PUSH_CONSTANT_SLOT,
+    BindGroup, ComputePipeline, Kind, PipelineLayout, RenderPipeline, Sampling,
+    FIRST_INSTANCE_SLOT, PUSH_CONSTANT_OFFSET, PUSH_CONSTANT_SIZE, PUSH_CONSTANT_SLOT,
 };
 use super::{Api, Buffer, DeviceResult, Resource, Texture, TextureView};
 use wgpu_hal as hal;
@@ -57,8 +58,8 @@ struct CommandMemory {
 
 unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: usize) {
     let memory = unsafe { &mut *user.cast::<CommandMemory>() };
-    let size =
-        super::align_up(min_size as u64, DK_MEMBLOCK_ALIGNMENT as u64).max(super::COMMAND_MEMORY_SIZE as u64) as u32;
+    let size = super::align_up(min_size as u64, DK_MEMBLOCK_ALIGNMENT as u64)
+        .max(super::COMMAND_MEMORY_SIZE as u64) as u32;
     // A failure reaches the debug callback; deko3d then drops the commands that did not fit.
     let Some(b) = (unsafe {
         super::mem_block(
@@ -118,7 +119,10 @@ const LIST_ENTRIES: u32 = 4;
 const LIST_COMMANDS: u32 = 256;
 
 impl CommandEncoder {
-    pub(crate) unsafe fn new(shared: std::sync::Arc<super::Shared>, addrs: DeviceAddrs) -> DeviceResult<Self> {
+    pub(crate) unsafe fn new(
+        shared: std::sync::Arc<super::Shared>,
+        addrs: DeviceAddrs,
+    ) -> DeviceResult<Self> {
         let device = shared.device;
         let mut memory = Box::new(CommandMemory {
             device,
@@ -225,7 +229,9 @@ impl CommandEncoder {
                 }
             }
             for &i in &e.sampling.images {
-                let h = unsafe { dkMakeImageHandle(e.images.get(i as usize).copied().flatten().unwrap_or(0)) };
+                let h = unsafe {
+                    dkMakeImageHandle(e.images.get(i as usize).copied().flatten().unwrap_or(0))
+                };
                 let Some(bound) = e.bound_images[s].get_mut(i as usize) else {
                     continue;
                 };
@@ -252,7 +258,9 @@ impl CommandEncoder {
         let c = self.cmd();
         let gpu = self.addrs.ubo.0 + PUSH_CONSTANT_OFFSET;
         for &stage in self.stages() {
-            unsafe { dkCmdBufBindUniformBuffer(c, stage, PUSH_CONSTANT_SLOT, gpu, PUSH_CONSTANT_SIZE) };
+            unsafe {
+                dkCmdBufBindUniformBuffer(c, stage, PUSH_CONSTANT_SLOT, gpu, PUSH_CONSTANT_SIZE)
+            };
         }
     }
 
@@ -381,8 +389,13 @@ fn buffer_side(buffer: &Buffer, tex: &Texture, copy: &hal::BufferTextureCopy) ->
 }
 
 /// Copies between `buffer` and `tex`, one deko3d copy per array layer (3D textures in one).
-unsafe fn copy_buffer_texture<T>(cmd: DkCmdBuf, buffer: &Buffer, tex: &Texture, regions: T, to_texture: bool)
-where
+unsafe fn copy_buffer_texture<T>(
+    cmd: DkCmdBuf,
+    buffer: &Buffer,
+    tex: &Texture,
+    regions: T,
+    to_texture: bool,
+) where
     T: Iterator<Item = hal::BufferTextureCopy>,
 {
     let is_3d = tex.is_3d();
@@ -481,7 +494,10 @@ impl hal::CommandEncoder for CommandEncoder {
     where
         T: Iterator<Item = hal::TextureBarrier<'a, Texture>>,
     {
-        if barriers.into_iter().any(|b| texture_needs_barrier(&b.usage)) {
+        if barriers
+            .into_iter()
+            .any(|b| texture_needs_barrier(&b.usage))
+        {
             self.barrier();
         }
     }
@@ -503,7 +519,14 @@ impl hal::CommandEncoder for CommandEncoder {
     {
         let c = self.cmd();
         for r in regions {
-            unsafe { dkCmdBufCopyBuffer(c, src.gpu + r.src_offset, dst.gpu + r.dst_offset, r.size.get() as u32) };
+            unsafe {
+                dkCmdBufCopyBuffer(
+                    c,
+                    src.gpu + r.src_offset,
+                    dst.gpu + r.dst_offset,
+                    r.size.get() as u32,
+                )
+            };
         }
     }
 
@@ -540,7 +563,10 @@ impl hal::CommandEncoder for CommandEncoder {
                 let (mut a, mut b) = (r.src_base.clone(), r.dst_base.clone());
                 a.array_layer += layer;
                 b.array_layer += layer;
-                let (va, vb) = (subresource_view(src, &a, is_3d), subresource_view(dst, &b, dst.is_3d()));
+                let (va, vb) = (
+                    subresource_view(src, &a, is_3d),
+                    subresource_view(dst, &b, dst.is_3d()),
+                );
                 let rect = |o: wgt::Origin3d| DkImageRect {
                     x: o.x / bw,
                     y: o.y / bh,
@@ -563,8 +589,13 @@ impl hal::CommandEncoder for CommandEncoder {
         unsafe { copy_buffer_texture(c, src, dst, regions, true) };
     }
 
-    unsafe fn copy_texture_to_buffer<T>(&mut self, src: &Texture, src_usage: wgt::TextureUses, dst: &Buffer, regions: T)
-    where
+    unsafe fn copy_texture_to_buffer<T>(
+        &mut self,
+        src: &Texture,
+        src_usage: wgt::TextureUses,
+        dst: &Buffer,
+        regions: T,
+    ) where
         T: Iterator<Item = hal::BufferTextureCopy>,
     {
         let c = self.cmd();
@@ -574,7 +605,12 @@ impl hal::CommandEncoder for CommandEncoder {
     unsafe fn begin_query(&mut self, set: &Resource, index: u32) {}
     unsafe fn end_query(&mut self, set: &Resource, index: u32) {}
     unsafe fn write_timestamp(&mut self, set: &Resource, index: u32) {}
-    unsafe fn read_acceleration_structure_compact_size(&mut self, acceleration_structure: &Resource, buf: &Buffer) {}
+    unsafe fn read_acceleration_structure_compact_size(
+        &mut self,
+        acceleration_structure: &Resource,
+        buf: &Buffer,
+    ) {
+    }
     unsafe fn reset_queries(&mut self, set: &Resource, range: Range<u32>) {}
     unsafe fn copy_query_results(
         &mut self,
@@ -633,7 +669,9 @@ impl hal::CommandEncoder for CommandEncoder {
                 c,
                 colors.as_ptr(),
                 colors.len() as u32,
-                depth.as_ref().map_or(core::ptr::null(), core::ptr::from_ref),
+                depth
+                    .as_ref()
+                    .map_or(core::ptr::null(), core::ptr::from_ref),
             );
             let (w, h) = (desc.extent.width, desc.extent.height);
             dkCmdBufSetViewports(
@@ -674,23 +712,41 @@ impl hal::CommandEncoder for CommandEncoder {
             let i = i as u32;
             unsafe {
                 match a.target.view.format.sample_type(None, None) {
-                    Some(wgt::TextureSampleType::Uint) => {
-                        dkCmdBufClearColorUint(c, i, DkColorMask_RGBA, k.r as u32, k.g as u32, k.b as u32, k.a as u32)
-                    }
-                    Some(wgt::TextureSampleType::Sint) => {
-                        dkCmdBufClearColorSint(c, i, DkColorMask_RGBA, k.r as i32, k.g as i32, k.b as i32, k.a as i32)
-                    }
-                    _ => {
-                        dkCmdBufClearColorFloat(c, i, DkColorMask_RGBA, k.r as f32, k.g as f32, k.b as f32, k.a as f32)
-                    }
+                    Some(wgt::TextureSampleType::Uint) => dkCmdBufClearColorUint(
+                        c,
+                        i,
+                        DkColorMask_RGBA,
+                        k.r as u32,
+                        k.g as u32,
+                        k.b as u32,
+                        k.a as u32,
+                    ),
+                    Some(wgt::TextureSampleType::Sint) => dkCmdBufClearColorSint(
+                        c,
+                        i,
+                        DkColorMask_RGBA,
+                        k.r as i32,
+                        k.g as i32,
+                        k.b as i32,
+                        k.a as i32,
+                    ),
+                    _ => dkCmdBufClearColorFloat(
+                        c,
+                        i,
+                        DkColorMask_RGBA,
+                        k.r as f32,
+                        k.g as f32,
+                        k.b as f32,
+                        k.a as f32,
+                    ),
                 }
             }
         }
         if let Some(d) = &desc.depth_stencil_attachment {
-            let clear_depth =
-                d.depth_ops.contains(hal::AttachmentOps::LOAD_CLEAR) && d.target.view.format.has_depth_aspect();
-            let clear_stencil =
-                d.stencil_ops.contains(hal::AttachmentOps::LOAD_CLEAR) && d.target.view.format.has_stencil_aspect();
+            let clear_depth = d.depth_ops.contains(hal::AttachmentOps::LOAD_CLEAR)
+                && d.target.view.format.has_depth_aspect();
+            let clear_stencil = d.stencil_ops.contains(hal::AttachmentOps::LOAD_CLEAR)
+                && d.target.view.format.has_stencil_aspect();
             if clear_depth || clear_stencil {
                 unsafe {
                     let mut ds = core::mem::zeroed::<DkDepthStencilState>();
@@ -698,7 +754,13 @@ impl hal::CommandEncoder for CommandEncoder {
                     ds.set_depthWriteEnable(clear_depth as u32);
                     dkCmdBufBindDepthStencilState(c, &ds);
                     let (z, s) = d.clear_value;
-                    dkCmdBufClearDepthStencil(c, clear_depth, z, if clear_stencil { 0xff } else { 0 }, s as u8);
+                    dkCmdBufClearDepthStencil(
+                        c,
+                        clear_depth,
+                        z,
+                        if clear_stencil { 0xff } else { 0 },
+                        s as u8,
+                    );
                 }
             }
         }
@@ -780,7 +842,16 @@ impl hal::CommandEncoder for CommandEncoder {
         let gpu = self.addrs.ubo.0 + PUSH_CONSTANT_OFFSET;
         let size = (data.len() * 4) as u32;
         if offset_bytes + size <= PUSH_CONSTANT_SIZE {
-            unsafe { dkCmdBufPushConstants(c, gpu, PUSH_CONSTANT_SIZE, offset_bytes, size, data.as_ptr().cast()) };
+            unsafe {
+                dkCmdBufPushConstants(
+                    c,
+                    gpu,
+                    PUSH_CONSTANT_SIZE,
+                    offset_bytes,
+                    size,
+                    data.as_ptr().cast(),
+                )
+            };
         }
     }
 
@@ -797,7 +868,12 @@ impl hal::CommandEncoder for CommandEncoder {
             shaders.push(&*fs.shader);
         }
         unsafe {
-            dkCmdBufBindShaders(c, DkStageFlag_GraphicsMask, shaders.as_ptr(), shaders.len() as u32);
+            dkCmdBufBindShaders(
+                c,
+                DkStageFlag_GraphicsMask,
+                shaders.as_ptr(),
+                shaders.len() as u32,
+            );
             dkCmdBufBindRasterizerState(c, &p.rasterizer);
             dkCmdBufBindMultisampleState(c, &p.multisample);
             dkCmdBufSetSampleMask(c, p.sample_mask);
@@ -818,7 +894,13 @@ impl hal::CommandEncoder for CommandEncoder {
             dkCmdBufBindVtxAttribState(c, p.attribs.as_ptr(), p.attribs.len() as u32);
             dkCmdBufBindVtxBufferState(c, p.vertex_buffers.as_ptr(), p.vertex_buffers.len() as u32);
             if p.first_instance {
-                dkCmdBufBindUniformBuffer(c, DkStage::DkStage_Vertex, FIRST_INSTANCE_SLOT, self.addrs.ubo.0, 256);
+                dkCmdBufBindUniformBuffer(
+                    c,
+                    DkStage::DkStage_Vertex,
+                    FIRST_INSTANCE_SLOT,
+                    self.addrs.ubo.0,
+                    256,
+                );
             }
         }
         if p.push_constants {
@@ -858,7 +940,9 @@ impl hal::CommandEncoder for CommandEncoder {
         } else {
             binding.size
         };
-        unsafe { dkCmdBufBindVtxBuffer(c, index, binding.buffer().gpu + binding.offset, size as u32) };
+        unsafe {
+            dkCmdBufBindVtxBuffer(c, index, binding.buffer().gpu + binding.offset, size as u32)
+        };
     }
     unsafe fn set_viewport(&mut self, rect: &hal::Rect<f32>, depth_range: Range<f32>) {
         let c = self.cmd();
@@ -886,21 +970,44 @@ impl hal::CommandEncoder for CommandEncoder {
         let c = self.cmd();
         self.state.stencil_ref = value as u8;
         let (readback, color_write) = self.state.stencil;
-        unsafe { dkCmdBufSetStencil(c, DkFace::DkFace_FrontAndBack, color_write, value as u8, readback) };
+        unsafe {
+            dkCmdBufSetStencil(
+                c,
+                DkFace::DkFace_FrontAndBack,
+                color_write,
+                value as u8,
+                readback,
+            )
+        };
     }
     unsafe fn set_blend_constants(&mut self, color: &[f32; 4]) {
         let c = self.cmd();
         unsafe { dkCmdBufSetBlendConst(c, color[0], color[1], color[2], color[3]) };
     }
 
-    unsafe fn draw(&mut self, first_vertex: u32, vertex_count: u32, first_instance: u32, instance_count: u32) {
+    unsafe fn draw(
+        &mut self,
+        first_vertex: u32,
+        vertex_count: u32,
+        first_instance: u32,
+        instance_count: u32,
+    ) {
         let Some(prim) = self.state.primitive else {
             return;
         };
         self.bind_textures();
         self.write_first_instance(first_instance);
         let c = self.cmd();
-        unsafe { dkCmdBufDraw(c, prim, vertex_count, instance_count, first_vertex, first_instance) };
+        unsafe {
+            dkCmdBufDraw(
+                c,
+                prim,
+                vertex_count,
+                instance_count,
+                first_vertex,
+                first_instance,
+            )
+        };
     }
     unsafe fn draw_indexed(
         &mut self,
@@ -934,8 +1041,19 @@ impl hal::CommandEncoder for CommandEncoder {
             );
         }
     }
-    unsafe fn draw_mesh_tasks(&mut self, group_count_x: u32, group_count_y: u32, group_count_z: u32) {}
-    unsafe fn draw_indirect(&mut self, buffer: &Buffer, offset: wgt::BufferAddress, draw_count: u32) {
+    unsafe fn draw_mesh_tasks(
+        &mut self,
+        group_count_x: u32,
+        group_count_y: u32,
+        group_count_z: u32,
+    ) {
+    }
+    unsafe fn draw_indirect(
+        &mut self,
+        buffer: &Buffer,
+        offset: wgt::BufferAddress,
+        draw_count: u32,
+    ) {
         let Some(prim) = self.state.primitive else {
             return;
         };
@@ -947,7 +1065,12 @@ impl hal::CommandEncoder for CommandEncoder {
             unsafe { dkCmdBufDrawIndirect(c, prim, buffer.gpu + offset + i * 16) };
         }
     }
-    unsafe fn draw_indexed_indirect(&mut self, buffer: &Buffer, offset: wgt::BufferAddress, draw_count: u32) {
+    unsafe fn draw_indexed_indirect(
+        &mut self,
+        buffer: &Buffer,
+        offset: wgt::BufferAddress,
+        draw_count: u32,
+    ) {
         let Some(prim) = self.state.primitive else {
             return;
         };
@@ -966,7 +1089,13 @@ impl hal::CommandEncoder for CommandEncoder {
             unsafe { dkCmdBufDrawIndexedIndirect(c, prim, buffer.gpu + offset + i * 20) };
         }
     }
-    unsafe fn draw_mesh_tasks_indirect(&mut self, buffer: &Buffer, offset: wgt::BufferAddress, draw_count: u32) {}
+    unsafe fn draw_mesh_tasks_indirect(
+        &mut self,
+        buffer: &Buffer,
+        offset: wgt::BufferAddress,
+        draw_count: u32,
+    ) {
+    }
     unsafe fn draw_indirect_count(
         &mut self,
         buffer: &Buffer,
@@ -1059,14 +1188,21 @@ impl hal::CommandEncoder for CommandEncoder {
     ) {
     }
 
-    unsafe fn build_acceleration_structures<'a, T>(&mut self, _descriptor_count: u32, descriptors: T)
-    where
+    unsafe fn build_acceleration_structures<'a, T>(
+        &mut self,
+        _descriptor_count: u32,
+        descriptors: T,
+    ) where
         Api: 'a,
         T: IntoIterator<Item = hal::BuildAccelerationStructureDescriptor<'a, Buffer, Resource>>,
     {
     }
 
-    unsafe fn place_acceleration_structure_barrier(&mut self, _barriers: hal::AccelerationStructureBarrier) {}
+    unsafe fn place_acceleration_structure_barrier(
+        &mut self,
+        _barriers: hal::AccelerationStructureBarrier,
+    ) {
+    }
 
     unsafe fn copy_acceleration_structure_to_acceleration_structure(
         &mut self,

@@ -1,6 +1,6 @@
 #[inline]
 pub fn is_lead(byte: u8) -> bool {
-    (0x81..=0x9F).contains(&byte) || (0xE0..=0xFC).contains(&byte)
+    (0x81..=0x9f).contains(&byte) || (0xe0..=0xfc).contains(&byte)
 }
 
 #[inline]

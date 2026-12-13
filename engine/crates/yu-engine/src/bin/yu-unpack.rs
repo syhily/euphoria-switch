@@ -55,7 +55,9 @@ fn run() -> Result<(), String> {
                 println!("{usage}");
                 return Ok(());
             }
-            other if other.starts_with('-') => return Err(format!("unknown argument `{other}`\n{usage}")),
+            other if other.starts_with('-') => {
+                return Err(format!("unknown argument `{other}`\n{usage}"))
+            }
             _ => positionals.push(PathBuf::from(arg)),
         }
     }
@@ -65,7 +67,11 @@ fn run() -> Result<(), String> {
     }
     let root = &positionals[0];
     let list_only = list_flag || positionals.len() < 2;
-    let out_dir = if list_only { None } else { positionals.get(1).cloned() };
+    let out_dir = if list_only {
+        None
+    } else {
+        positionals.get(1).cloned()
+    };
     let name_codec = parse_name_codec(name_codec_raw.as_deref()).map_err(|error| error.message)?;
 
     let project = match Project::discover(root, data_override.as_deref()) {
@@ -98,7 +104,10 @@ fn run() -> Result<(), String> {
         println!("manifest: {}", out.join("unpack-manifest.jsonl").display());
         println!("summary: {}", out.join("unpack-summary.json").display());
     } else {
-        println!("unpack --list: files={} dirs={}", report.listed, report.dirs);
+        println!(
+            "unpack --list: files={} dirs={}",
+            report.listed, report.dirs
+        );
     }
     for error in report.errors.iter().take(20) {
         println!("[error] {error}");
@@ -107,7 +116,10 @@ fn run() -> Result<(), String> {
         println!("[error] ... {} more", report.errors.len() - 20);
     }
     if report.failed > 0 {
-        return Err(format!("unpack had {} failures; see manifest", report.failed));
+        return Err(format!(
+            "unpack had {} failures; see manifest",
+            report.failed
+        ));
     }
     Ok(())
 }

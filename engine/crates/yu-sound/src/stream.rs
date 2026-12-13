@@ -123,7 +123,12 @@ impl std::fmt::Debug for Stream {
 }
 
 impl Stream {
-    pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta, counters: Arc<StreamCounters>) -> Result<Self, Diag> {
+    pub fn ogg(
+        name: Vec<u8>,
+        bytes: Vec<u8>,
+        meta: &AudioMeta,
+        counters: Arc<StreamCounters>,
+    ) -> Result<Self, Diag> {
         let bytes: Arc<[u8]> = Arc::from(bytes.into_boxed_slice());
         let kind = if crate::meta::ogg_is_opus(&bytes) {
             let reader = OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
@@ -155,12 +160,13 @@ impl Stream {
                 block: vec![0i16; opus_pure::MAX_PACKET_SAMPLES * channels],
             }
         } else {
-            let reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
-                error::recoverable(
-                    code::DECODE_FAILED,
-                    format!("OGG header parse failed ({}): {e}", display(&name)),
-                )
-            })?;
+            let reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes)))
+                .map_err(|e| {
+                    error::recoverable(
+                        code::DECODE_FAILED,
+                        format!("OGG header parse failed ({}): {e}", display(&name)),
+                    )
+                })?;
             Kind::Ogg { bytes, reader }
         };
         Ok(Self {
@@ -345,7 +351,9 @@ impl Stream {
         match &self.kind {
             Kind::Pcm(_) => frame < self.total_frames,
 
-            Kind::Ogg { .. } | Kind::Opus { .. } => frame >= self.window_start && frame < self.window_end(),
+            Kind::Ogg { .. } | Kind::Opus { .. } => {
+                frame >= self.window_start && frame < self.window_end()
+            }
         }
     }
 
@@ -401,7 +409,9 @@ impl Stream {
                     self.note_underrun(frame);
                     return None;
                 }
-                let idx = (frame - self.window_start) as usize * usize::from(self.channels) + ch + self.window_read;
+                let idx = (frame - self.window_start) as usize * usize::from(self.channels)
+                    + ch
+                    + self.window_read;
                 self.window.get(idx).copied()
             }
         }
@@ -415,8 +425,10 @@ impl Stream {
             if self.eof {
                 if self.window_end() < self.total_frames {
                     let need = (frame + 1).min(self.total_frames) - self.window_end();
-                    self.window
-                        .resize(self.window.len() + need as usize * usize::from(self.channels), 0);
+                    self.window.resize(
+                        self.window.len() + need as usize * usize::from(self.channels),
+                        0,
+                    );
                     continue;
                 }
                 return false;
@@ -480,27 +492,33 @@ impl Stream {
                         self.eof = true;
                         false
                     }
-                    Ok(true) => match decoder.decode_s16(&packet.data, opus_pure::MAX_PACKET_SAMPLES, block) {
-                        Ok(n) => {
-                            let audio = &block[trim.keep_range(packet, n * channels)];
-                            let room = total_frames.saturating_sub(window_end) as usize;
-                            let frames = (audio.len() / channels.max(1)).min(room);
-                            let mut window = std::mem::take(&mut self.window);
-                            window.extend_from_slice(&audio[..frames * channels]);
-                            self.window = window;
-                            self.counters.add_frames(frames as u64);
-                            true
+                    Ok(true) => {
+                        match decoder.decode_s16(&packet.data, opus_pure::MAX_PACKET_SAMPLES, block)
+                        {
+                            Ok(n) => {
+                                let audio = &block[trim.keep_range(packet, n * channels)];
+                                let room = total_frames.saturating_sub(window_end) as usize;
+                                let frames = (audio.len() / channels.max(1)).min(room);
+                                let mut window = std::mem::take(&mut self.window);
+                                window.extend_from_slice(&audio[..frames * channels]);
+                                self.window = window;
+                                self.counters.add_frames(frames as u64);
+                                true
+                            }
+                            Err(e) => {
+                                self.error = Some(error::recoverable(
+                                    code::DECODE_FAILED,
+                                    format!(
+                                        "Ogg Opus decode failed ({}): {e}",
+                                        display(&self.name)
+                                    ),
+                                ));
+                                self.counters.add_error();
+                                self.eof = true;
+                                false
+                            }
                         }
-                        Err(e) => {
-                            self.error = Some(error::recoverable(
-                                code::DECODE_FAILED,
-                                format!("Ogg Opus decode failed ({}): {e}", display(&self.name)),
-                            ));
-                            self.counters.add_error();
-                            self.eof = true;
-                            false
-                        }
-                    },
+                    }
                     Err(e) => {
                         self.error = Some(error::recoverable(
                             code::DECODE_FAILED,
@@ -524,7 +542,9 @@ impl Stream {
                 self.window_start = target;
             }
             Kind::Ogg { bytes, reader } => {
-                let Ok(fresh) = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(bytes))) else {
+                let Ok(fresh) =
+                    lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(bytes)))
+                else {
                     self.error = Some(error::recoverable(
                         code::DECODE_FAILED,
                         format!("OGG reopen failed ({})", display(&self.name)),
@@ -568,7 +588,10 @@ impl Stream {
                 if let Err(e) = decoder.reset_state() {
                     self.error = Some(error::recoverable(
                         code::DECODE_FAILED,
-                        format!("Ogg Opus decoder reset failed ({}): {e}", display(&self.name)),
+                        format!(
+                            "Ogg Opus decoder reset failed ({}): {e}",
+                            display(&self.name)
+                        ),
                     ));
                     self.counters.add_error();
                     return;
@@ -578,7 +601,10 @@ impl Stream {
                     Err(e) => {
                         self.error = Some(error::recoverable(
                             code::DECODE_FAILED,
-                            format!("Ogg Opus pre-skip rebuild failed ({}): {e}", display(&self.name)),
+                            format!(
+                                "Ogg Opus pre-skip rebuild failed ({}): {e}",
+                                display(&self.name)
+                            ),
                         ));
                         self.counters.add_error();
                         return;

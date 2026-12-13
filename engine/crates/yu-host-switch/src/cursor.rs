@@ -22,9 +22,12 @@ pub(crate) fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64
 
 fn is_button_layer(id: &LayerId) -> bool {
     const MARKER: &[u8] = b".BTN.";
-    id.as_bytes()
-        .windows(MARKER.len())
-        .any(|window| window.iter().zip(MARKER).all(|(a, b)| a.eq_ignore_ascii_case(b)))
+    id.as_bytes().windows(MARKER.len()).any(|window| {
+        window
+            .iter()
+            .zip(MARKER)
+            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+    })
 }
 
 fn rect_contains(
@@ -78,9 +81,19 @@ mod tests {
 
     #[test]
     fn rect_hit_test_uses_scaled_size_and_clip() {
-        let size = Some(SizeU32 { width: 100, height: 40 });
+        let size = Some(SizeU32 {
+            width: 100,
+            height: 40,
+        });
         assert!(rect_contains(size, 10.0, 20.0, (1.0, 1.0), None, (50, 30)));
-        assert!(!rect_contains(size, 10.0, 20.0, (1.0, 1.0), None, (110, 30)));
+        assert!(!rect_contains(
+            size,
+            10.0,
+            20.0,
+            (1.0, 1.0),
+            None,
+            (110, 30)
+        ));
         assert!(rect_contains(size, 10.0, 20.0, (2.0, 1.0), None, (180, 30)));
         assert!(!rect_contains(
             size,

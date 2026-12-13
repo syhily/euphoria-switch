@@ -106,7 +106,7 @@ impl VarDecls {
         }
         Err(first_error.unwrap_or_else(|| {
             Diag::fatal(code::YSV_FIELD, Boundary::Format)
-                .at_data(origin, 0x0A)
+                .at_data(origin, 0x0a)
                 .with_detail("no structurally consistent record layout for ysv.ybn")
         }))
     }
@@ -116,14 +116,21 @@ impl VarDecls {
     }
 
     pub fn loaded_for_script(&self, file_id: u16) -> impl Iterator<Item = &VarDecl> {
-        self.decls.iter().filter(move |d| d.kind == 2 && d.file_id == file_id)
+        self.decls
+            .iter()
+            .filter(move |d| d.kind == 2 && d.file_id == file_id)
     }
 }
 
-fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> Result<(Vec<VarDecl>, usize), Diag> {
+fn parse_records(
+    buf: &[u8],
+    count: usize,
+    origin: &[u8],
+    layout: YsvLayout,
+) -> Result<(Vec<VarDecl>, usize), Diag> {
     let head_len = layout.header_len();
     let (fid_off, slot_off, ty_off) = layout.field_offsets();
-    let mut at = 0x0Ausize;
+    let mut at = 0x0ausize;
     let mut decls = Vec::with_capacity(count.min(8192));
     for _ in 0..count {
         let head_end = at
@@ -133,7 +140,11 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
             return Err(truncated(origin, head_end, buf.len(), "YSVR record header"));
         }
         let kind = buf[at];
-        let flag = if layout == YsvLayout::WithFlag { buf[at + 1] } else { 0 };
+        let flag = if layout == YsvLayout::WithFlag {
+            buf[at + 1]
+        } else {
+            0
+        };
         let file_id = u16_at(buf, at + fid_off);
         let slot = u16_at(buf, at + slot_off);
         let ty = buf[at + ty_off];
@@ -149,7 +160,10 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
         if !(0..=3).contains(&ty) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
                 .at_data(origin, (at + ty_off) as u64)
-                .with_detail(format!("invalid variable type byte: {ty} ({} layout)", layout.as_str())));
+                .with_detail(format!(
+                    "invalid variable type byte: {ty} ({} layout)",
+                    layout.as_str()
+                )));
         }
         at = head_end;
         let mut dim_sizes = Vec::with_capacity(dims);
@@ -158,7 +172,12 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
                 .checked_add(4)
                 .ok_or_else(|| limit(origin, at as u64, "YSVR dimension table"))?;
             if dim_end > buf.len() {
-                return Err(truncated(origin, dim_end, buf.len(), "YSVR dimension table"));
+                return Err(truncated(
+                    origin,
+                    dim_end,
+                    buf.len(),
+                    "YSVR dimension table",
+                ));
             }
             dim_sizes.push(crate::container::u32_at(buf, at));
             at = dim_end;
@@ -170,7 +189,12 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
                     .checked_add(8)
                     .ok_or_else(|| limit(origin, at as u64, "YSVR numeric initial value"))?;
                 if value_end > buf.len() {
-                    return Err(truncated(origin, value_end, buf.len(), "YSVR numeric initial value"));
+                    return Err(truncated(
+                        origin,
+                        value_end,
+                        buf.len(),
+                        "YSVR numeric initial value",
+                    ));
                 }
                 let raw = &buf[at..value_end];
                 at = value_end;
@@ -185,14 +209,24 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
                     .checked_add(2)
                     .ok_or_else(|| limit(origin, at as u64, "YSVR string initial value length"))?;
                 if body > buf.len() {
-                    return Err(truncated(origin, body, buf.len(), "YSVR string initial value length"));
+                    return Err(truncated(
+                        origin,
+                        body,
+                        buf.len(),
+                        "YSVR string initial value length",
+                    ));
                 }
                 let len = usize::from(u16_at(buf, at));
                 let end = body
                     .checked_add(len)
                     .ok_or_else(|| limit(origin, body as u64, "YSVR string initial value"))?;
                 if end > buf.len() {
-                    return Err(truncated(origin, end, buf.len(), "YSVR string initial value"));
+                    return Err(truncated(
+                        origin,
+                        end,
+                        buf.len(),
+                        "YSVR string initial value",
+                    ));
                 }
                 let content = buf[body..end].to_vec();
                 at = end;
@@ -247,7 +281,10 @@ mod tests {
         assert_eq!(decls.version, 474);
         assert_eq!(decls.layout, YsvLayout::NoFlag);
         assert_eq!(decls.decls.len(), 2);
-        assert_eq!(decls.decls[0].flag, 0, "the no-flag layout always has flag 0");
+        assert_eq!(
+            decls.decls[0].flag, 0,
+            "the no-flag layout always has flag 0"
+        );
         assert_eq!(decls.decls[0].slot, 10);
         assert_eq!(decls.decls[0].init, Init::Int(400));
         assert_eq!(decls.decls[1].file_id, 7);

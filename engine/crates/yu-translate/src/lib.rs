@@ -34,7 +34,10 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
         ));
     }
     let Value::Object(mut root) = metadata else {
-        return Err(format!("root of {} must be an object", metadata_path.display()));
+        return Err(format!(
+            "root of {} must be an object",
+            metadata_path.display()
+        ));
     };
 
     let mut counts = Counts::default();
@@ -62,14 +65,17 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     let mut packed = json::to_compact(&Value::Object(root));
     packed.push('\n');
     if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent).map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
     }
-    fs::write(output, packed).map_err(|error| format!("failed to write {}: {error}", output.display()))?;
+    fs::write(output, packed)
+        .map_err(|error| format!("failed to write {}: {error}", output.display()))?;
     Ok(counts)
 }
 
 fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
-    let read = fs::read_dir(scenes_dir).map_err(|error| format!("failed to read {}: {error}", scenes_dir.display()))?;
+    let read = fs::read_dir(scenes_dir)
+        .map_err(|error| format!("failed to read {}: {error}", scenes_dir.display()))?;
     let mut files: Vec<(u32, PathBuf)> = Vec::new();
     for entry in read {
         let path = entry
@@ -100,7 +106,8 @@ fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
 }
 
 fn read_json(path: &Path) -> Result<Value, String> {
-    let text = fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     json::parse(&text).map_err(|error| format!("{} is not valid JSON: {error}", path.display()))
 }
 
@@ -110,15 +117,21 @@ fn load_entries(path: &Path) -> Result<Vec<Value>, String> {
     Ok(entries)
 }
 
-fn load_entries_into(path: &Path, keys: &mut BTreeSet<String>, entries: &mut Vec<Value>) -> Result<(), String> {
-    let text = fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+fn load_entries_into(
+    path: &Path,
+    keys: &mut BTreeSet<String>,
+    entries: &mut Vec<Value>,
+) -> Result<(), String> {
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     for (index, line) in text.lines().enumerate() {
         let line_number = index + 1;
         if line.trim().is_empty() {
             continue;
         }
-        let value =
-            json::parse(line).map_err(|error| format!("{}:{line_number}: not valid JSON: {error}", path.display()))?;
+        let value = json::parse(line).map_err(|error| {
+            format!("{}:{line_number}: not valid JSON: {error}", path.display())
+        })?;
         let Value::Object(entry) = &value else {
             return Err(format!(
                 "{}:{line_number}: each line must be a JSON object",
@@ -132,7 +145,10 @@ fn load_entries_into(path: &Path, keys: &mut BTreeSet<String>, entries: &mut Vec
             ));
         };
         if !keys.insert(key.to_owned()) {
-            return Err(format!("{}:{line_number}: duplicate key `{key}`", path.display()));
+            return Err(format!(
+                "{}:{line_number}: duplicate key `{key}`",
+                path.display()
+            ));
         }
         entries.push(value);
     }
@@ -253,7 +269,11 @@ mod tests {
         );
         let packed = fs::read_to_string(&output).unwrap();
         assert!(packed.ends_with('\n'));
-        assert_eq!(packed.lines().count(), 1, "the output must be single-line JSON");
+        assert_eq!(
+            packed.lines().count(),
+            1,
+            "the output must be single-line JSON"
+        );
         let value = json::parse(&packed).unwrap();
         assert_eq!(value.get("schema").unwrap().as_str(), Some(SCHEMA_V2));
         let text = value.get("text").unwrap().as_array().unwrap();

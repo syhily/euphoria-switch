@@ -17,12 +17,18 @@ impl Matcher {
         if let Some(rest) = pattern.strip_prefix("(?<!") {
             let (exclude, word) = rest.split_once(')').context("无效前置条件")?;
             ensure!(exclude.chars().count() == 1, "预期单字符前置条件");
-            return Ok(Self::Regex(Regex::new(&format!("(?:^|[^{exclude}]){word}"))?));
+            return Ok(Self::Regex(Regex::new(&format!(
+                "(?:^|[^{exclude}]){word}"
+            ))?));
         }
         for (op, want) in [("(?=", true), ("(?!", false)] {
             if let Some((word, end)) = pattern.split_once(op) {
                 let suffix = end.strip_suffix(')').context("无效后置条件")?;
-                return Ok(Self::Suffix(word.into(), Regex::new(&format!("^(?:{suffix})"))?, want));
+                return Ok(Self::Suffix(
+                    word.into(),
+                    Regex::new(&format!("^(?:{suffix})"))?,
+                    want,
+                ));
             }
         }
         Ok(Self::Regex(Regex::new(pattern)?))
@@ -40,7 +46,8 @@ impl Rule {
     }
 }
 fn rules() -> Result<Vec<Rule>> {
-    let rows: Vec<(String, String, String, Option<String>)> = serde_json::from_str(include_str!("scan_rules.json"))?;
+    let rows: Vec<(String, String, String, Option<String>)> =
+        serde_json::from_str(include_str!("scan_rules.json"))?;
     let mut rules = vec![];
     for (cat, kind, pattern, hint) in rows {
         let mut hint = hint.unwrap_or_default();
@@ -87,8 +94,9 @@ fn similarity(j: &str, m: &str, h: &str) -> Option<f64> {
     if h.is_empty()
         || h == j
         || j.chars().count() < 30
-            && j.chars()
-                .all(|c| matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ') || "ー「」『』…！？・。、　".contains(c))
+            && j.chars().all(|c| {
+                matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ') || "ー「」『』…！？・。、　".contains(c)
+            })
     {
         return None;
     }
@@ -120,7 +128,14 @@ struct Report {
     patterns: Counter,
 }
 impl Report {
-    fn collect(&mut self, docs: &crate::review::documents::Index, rules: &[Rule], origin: &str, sid: u32, v: Versions) {
+    fn collect(
+        &mut self,
+        docs: &crate::review::documents::Index,
+        rules: &[Rule],
+        origin: &str,
+        sid: u32,
+        v: Versions,
+    ) {
         let addresses = docs.address_warnings(&v.text, &v.jp);
         for (r, j, m, h) in v.entries() {
             let hits: Vec<_> = docs
@@ -175,10 +190,13 @@ impl Report {
                 if !rule.hint.is_empty() && !hints.contains(&rule.hint) {
                     hints.push(rule.hint.clone());
                 }
-                self.patterns.add(&format!("{}\t{}", rule.cat, rule.pattern));
+                self.patterns
+                    .add(&format!("{}\t{}", rule.cat, rule.pattern));
             }
             let d = similarity(j, m, h);
-            let signal = if mechanical.values().any(|s| s.block) || hits.iter().any(|f| f.level.blocking()) {
+            let signal = if mechanical.values().any(|s| s.block)
+                || hits.iter().any(|f| f.level.blocking())
+            {
                 0
             } else if d.is_some_and(|n| n < 0.10) {
                 1
@@ -201,7 +219,10 @@ impl Report {
             }
             self.signals[signal] += 1;
             *self.scenes.entry((origin.into(), sid)).or_default() += 1;
-            let distance = d.map_or_else(|| json!(""), |n| json!(format!("{n:.3}").parse::<f64>().unwrap()));
+            let distance = d.map_or_else(
+                || json!(""),
+                |n| json!(format!("{n:.3}").parse::<f64>().unwrap()),
+            );
             self.rows.push(json!({
                 "key": key(r), "origin": origin, "signal": SIGNALS[signal], "cats": cats.join("+"),
                 "d": distance, "hints": hints, "jp": j, "mt": m, "hu": h
@@ -221,14 +242,27 @@ impl Report {
         }
         out.push_str("\n## 按标记(前 30)\n\n```\n");
         for (pat, (n, _)) in self.patterns.ranked().into_iter().take(30) {
-            writeln!(out, "  {pat}\t{n}{}", if *n > 200 { " <- 建议规则级处理" } else { "" }).unwrap();
+            writeln!(
+                out,
+                "  {pat}\t{n}{}",
+                if *n > 200 {
+                    " <- 建议规则级处理"
+                } else {
+                    ""
+                }
+            )
+            .unwrap();
         }
         out.push_str("```\n");
         out
     }
     fn output(mut self, dir: &Path, preview: bool) -> Result<()> {
         fn order(r: &Value) -> (Option<usize>, &str, &str) {
-            (SIGNALS.iter().position(|s| r["signal"] == *s), val(r, "cats"), key(r))
+            (
+                SIGNALS.iter().position(|s| r["signal"] == *s),
+                val(r, "cats"),
+                key(r),
+            )
         }
         self.rows.sort_by(|a, b| order(a).cmp(&order(b)));
         let mut table = String::from("signal\tcats\tkey\tdice\thint\tjp\tmt\thu\n");
@@ -278,7 +312,12 @@ impl Report {
         ])?;
         println!(
             "{}\n-> {}/summary.md",
-            summary.lines().skip(2).take(2).collect::<Vec<_>>().join("\n"),
+            summary
+                .lines()
+                .skip(2)
+                .take(2)
+                .collect::<Vec<_>>()
+                .join("\n"),
             dir.display()
         );
         Ok(())
@@ -295,14 +334,28 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let ids = if all {
         p.ids()?
     } else {
-        args.iter().map(|s| s.parse::<u32>()).collect::<Result<Vec<_>, _>>()?
+        args.iter()
+            .map(|s| s.parse::<u32>())
+            .collect::<Result<Vec<_>, _>>()?
     };
     for sid in ids {
-        report.collect(&catalog, &rules, "scene", sid, Versions::load(|s| p.scene(sid, s))?);
+        report.collect(
+            &catalog,
+            &rules,
+            "scene",
+            sid,
+            Versions::load(|s| p.scene(sid, s))?,
+        );
     }
     if all {
         for group in ["choices", "literals"] {
-            report.collect(&catalog, &rules, group, 0, Versions::load(|s| p.group(group, s))?);
+            report.collect(
+                &catalog,
+                &rules,
+                group,
+                0,
+                Versions::load(|s| p.group(group, s))?,
+            );
         }
     }
     report.output(&out, !all)?;

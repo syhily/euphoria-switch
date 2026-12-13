@@ -93,15 +93,20 @@ impl ScriptList {
         }
         Err(first_error.unwrap_or_else(|| {
             Diag::fatal(code::YSTL_FIELD, Boundary::Format)
-                .at_data(origin, 0x0C)
+                .at_data(origin, 0x0c)
                 .with_detail("no structurally consistent record-tail layout for yst_list.ybn")
         }))
     }
 }
 
-fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YstlLayout) -> Result<(Vec<Entry>, usize), Diag> {
+fn parse_records(
+    buf: &[u8],
+    count: usize,
+    origin: &[u8],
+    layout: YstlLayout,
+) -> Result<(Vec<Entry>, usize), Diag> {
     let tail_len = layout.tail_len();
-    let mut at = 0x0Cusize;
+    let mut at = 0x0cusize;
     let mut entries = Vec::with_capacity(count.min(4096));
     for _ in 0..count {
         let rec_end = at
@@ -111,7 +116,8 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YstlLayout) ->
             return Err(truncated(origin, rec_end, buf.len(), "YSTL record header"));
         }
         let index = u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]);
-        let name_len = u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
+        let name_len =
+            u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
         let name_at = at
             .checked_add(8)
             .ok_or_else(|| limit(origin, at as u64, "YSTL name start"))?;
@@ -132,7 +138,11 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YstlLayout) ->
             file_time: ((word(0) as u64) << 32) | word(4) as u64,
             var_count: word(8),
             label_count: word(12),
-            text_count: if layout == YstlLayout::New20 { word(16) } else { 0 },
+            text_count: if layout == YstlLayout::New20 {
+                word(16)
+            } else {
+                0
+            },
         });
         at = end;
     }
@@ -161,8 +171,18 @@ mod tests {
     fn old16_layout_parses_v474_shape() {
         let mut buf = header(2);
         for (idx, name, var, label) in [
-            (0u32, &b"data\\script\\advlib\\adv.yst"[..], 0x7bu32, 0x63u32),
-            (1, &b"data\\script\\advlib\\global.txt"[..], u32::MAX, u32::MAX),
+            (
+                0u32,
+                &b"data\\script\\advlib\\adv.yst"[..],
+                0x7bu32,
+                0x63u32,
+            ),
+            (
+                1,
+                &b"data\\script\\advlib\\global.txt"[..],
+                u32::MAX,
+                u32::MAX,
+            ),
         ] {
             buf.extend_from_slice(&idx.to_le_bytes());
             buf.extend_from_slice(&(name.len() as u32).to_le_bytes());
@@ -181,7 +201,10 @@ mod tests {
         assert_eq!(list.entries[0].name, b"data\\script\\advlib\\adv.yst");
         assert_eq!(list.entries[0].var_count, 0x7b);
         assert_eq!(list.entries[0].label_count, 0x63);
-        assert_eq!(list.entries[0].text_count, 0, "Old16 has no text_count field");
+        assert_eq!(
+            list.entries[0].text_count, 0,
+            "Old16 has no text_count field"
+        );
         assert!(!list.entries[1].has_script());
     }
 

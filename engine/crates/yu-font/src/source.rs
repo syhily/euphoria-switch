@@ -161,7 +161,12 @@ impl FontSource {
                 u32::MAX - idx as u32,
             );
 
-            let catalog_score = ((f.origin == FaceOrigin::Embedded) as u8, score.0, score.1, score.2);
+            let catalog_score = (
+                (f.origin == FaceOrigin::Embedded) as u8,
+                score.0,
+                score.1,
+                score.2,
+            );
             let primary = f
                 .families
                 .first()
@@ -213,9 +218,11 @@ impl FontSource {
             .iter()
             .copied()
             .find(|name| family_index.contains_key(&normalize_name(name)));
-        self.default_face_id = self
-            .default_hit
-            .and_then(|name| family_index.get(&normalize_name(name)).map(|(face, _)| *face));
+        self.default_face_id = self.default_hit.and_then(|name| {
+            family_index
+                .get(&normalize_name(name))
+                .map(|(face, _)| *face)
+        });
         self.family_index = family_index;
         self.embedded_family_index = embedded_family_index;
         self
@@ -226,9 +233,8 @@ impl FontSource {
         let before = db.len();
         db.load_font_data(bytes);
         if db.len() == before {
-            return Err(
-                Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("font bytes contain no sfnt/TTC face")
-            );
+            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                .with_detail("font bytes contain no sfnt/TTC face"));
         }
         let ids: Vec<fontdb::ID> = db.faces().map(|f| f.id).collect();
         let mut faces = Vec::new();
@@ -236,7 +242,10 @@ impl FontSource {
         for id in ids {
             let Some(info) = db.face(id) else { continue };
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
+            let family_key = families
+                .first()
+                .map(|n| normalize_name(n))
+                .unwrap_or_default();
             let record = FaceRecord {
                 db_id: id,
                 families,
@@ -256,7 +265,8 @@ impl FontSource {
             faces.push(record);
         }
         if faces.is_empty() {
-            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face"));
+            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                .with_detail("fontdb exposed no usable face"));
         }
         Ok(Self {
             db,
@@ -306,7 +316,10 @@ impl FontSource {
         let mut by_db = HashMap::new();
         for info in db.faces() {
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
+            let family_key = families
+                .first()
+                .map(|n| normalize_name(n))
+                .unwrap_or_default();
             by_db.insert(info.id, FaceId(faces.len() as u32));
             faces.push(FaceRecord {
                 db_id: info.id,
@@ -333,7 +346,8 @@ impl FontSource {
             });
         }
         if faces.is_empty() {
-            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face"));
+            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                .with_detail("fontdb exposed no usable face"));
         }
         Ok(Self {
             db,
@@ -359,7 +373,8 @@ impl FontSource {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn empty_source_error() -> Diag {
-        Diag::fatal(code::font::MISSING, Boundary::Platform).with_detail("system font enumeration returned zero faces")
+        Diag::fatal(code::font::MISSING, Boundary::Platform)
+            .with_detail("system font enumeration returned zero faces")
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -380,7 +395,10 @@ impl FontSource {
         let mut by_db = HashMap::new();
         for info in db.faces() {
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
+            let family_key = families
+                .first()
+                .map(|n| normalize_name(n))
+                .unwrap_or_default();
             by_db.insert(info.id, FaceId(faces.len() as u32));
             faces.push(FaceRecord {
                 db_id: info.id,
@@ -416,8 +434,10 @@ impl FontSource {
 
     #[cfg(target_arch = "wasm32")]
     pub fn load_system_fonts() -> Result<Self, Diag> {
-        Err(Diag::fatal(code::font::SYSTEM_UNAVAILABLE, Boundary::Platform)
-            .with_detail("system font enumeration is unavailable on wasm32; supply font bytes"))
+        Err(
+            Diag::fatal(code::font::SYSTEM_UNAVAILABLE, Boundary::Platform)
+                .with_detail("system font enumeration is unavailable on wasm32; supply font bytes"),
+        )
     }
 
     #[must_use]
@@ -584,7 +604,12 @@ impl FontSource {
         })
     }
 
-    pub fn resolve_style(&self, face: FaceId, bold: bool, italic: Italic) -> Result<ResolvedFace, Diag> {
+    pub fn resolve_style(
+        &self,
+        face: FaceId,
+        bold: bool,
+        italic: Italic,
+    ) -> Result<ResolvedFace, Diag> {
         let base = self.record(face)?;
         let want_italic = matches!(italic, Italic::Face);
         let want_style = if want_italic {
@@ -623,10 +648,14 @@ impl FontSource {
             Italic::Synthetic { .. } => true,
             Italic::Face => rec.style == FaceStyle::Normal,
         };
-        let index = self.faces.iter().position(|f| f.db_id == rec.db_id).ok_or_else(|| {
-            Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                .with_detail("resolved face is missing from the source table")
-        })?;
+        let index = self
+            .faces
+            .iter()
+            .position(|f| f.db_id == rec.db_id)
+            .ok_or_else(|| {
+                Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                    .with_detail("resolved face is missing from the source table")
+            })?;
         Ok(ResolvedFace {
             face: FaceId(index as u32),
             synthetic_bold,
@@ -634,7 +663,11 @@ impl FontSource {
         })
     }
 
-    pub fn with_face_data<T>(&self, face: FaceId, f: impl FnOnce(&[u8], u32) -> T) -> Result<T, Diag> {
+    pub fn with_face_data<T>(
+        &self,
+        face: FaceId,
+        f: impl FnOnce(&[u8], u32) -> T,
+    ) -> Result<T, Diag> {
         let (bytes, index) = self.shared_face_data(face)?;
         Ok(f(bytes.as_ref().as_ref(), index))
     }
@@ -666,9 +699,8 @@ impl FontSource {
         }
         match self.db.face_source(r.db_id) {
             Some((fontdb::Source::Binary(bytes), index)) => Ok((bytes, index)),
-            _ => {
-                Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb could not expose face bytes"))
-            }
+            _ => Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                .with_detail("fontdb could not expose face bytes")),
         }
     }
 
@@ -713,7 +745,9 @@ impl FontSource {
                 return 0.0;
             }
             font.glyph_hor_advance(ttf_parser::GlyphId(gid))
-                .map_or(0.0, |advance| f32::from(advance) * f32::from(sx) / units_per_em)
+                .map_or(0.0, |advance| {
+                    f32::from(advance) * f32::from(sx) / units_per_em
+                })
         })
     }
 
@@ -764,7 +798,11 @@ impl FontSource {
 }
 
 fn parse_kern_format0(table: &[u8], left: u16, right: u16) -> Option<i16> {
-    let u16_at = |at: usize| -> Option<u16> { table.get(at..at + 2).map(|b| u16::from_be_bytes([b[0], b[1]])) };
+    let u16_at = |at: usize| -> Option<u16> {
+        table
+            .get(at..at + 2)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]))
+    };
     let n_tables = u16_at(2)?;
     let mut at = 4usize;
     for _ in 0..n_tables {
@@ -816,7 +854,10 @@ mod tests {
 
     #[test]
     fn engine_font_name_folds_fullwidth_ascii() {
-        assert_eq!(normalize_name("ＭＳ ゴシック"), normalize_name("ＭＳ　ゴシック"));
+        assert_eq!(
+            normalize_name("ＭＳ ゴシック"),
+            normalize_name("ＭＳ　ゴシック")
+        );
         assert_eq!(normalize_name("ＭＳ Ｐゴシック"), "mspゴシック");
         assert_ne!(normalize_name("ＭＳ 明朝"), normalize_name("ＭＳ ゴシック"));
     }

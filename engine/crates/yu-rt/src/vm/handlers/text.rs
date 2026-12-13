@@ -19,7 +19,11 @@ impl Vm {
         }
     }
 
-    pub(super) fn op_text(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_text(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         use crate::text::flag as tflag;
 
         let names: &[String] = &cmd.param_names;
@@ -69,16 +73,27 @@ impl Vm {
             self.text.set_output_mode(v.as_int().unwrap_or(0));
         }
 
-        const CLICK_BUTTONS: [&str; 4] = ["CLICKBUTTON", "CLICKBUTTON2", "CLICKBUTTON3", "CLICKBUTTON4"];
+        const CLICK_BUTTONS: [&str; 4] = [
+            "CLICKBUTTON",
+            "CLICKBUTTON2",
+            "CLICKBUTTON3",
+            "CLICKBUTTON4",
+        ];
         const SKIP_BUTTONS: [&str; 4] = ["SKIPBUTTON", "SKIPBUTTON2", "SKIPBUTTON3", "SKIPBUTTON4"];
         for (i, name) in CLICK_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                crate::text::TextState::set_button(&mut self.text.click_buttons[i], v.as_int().unwrap_or(0));
+                crate::text::TextState::set_button(
+                    &mut self.text.click_buttons[i],
+                    v.as_int().unwrap_or(0),
+                );
             }
         }
         for (i, name) in SKIP_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                crate::text::TextState::set_button(&mut self.text.skip_buttons[i], v.as_int().unwrap_or(0));
+                crate::text::TextState::set_button(
+                    &mut self.text.skip_buttons[i],
+                    v.as_int().unwrap_or(0),
+                );
             }
         }
 
@@ -131,7 +146,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_textinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_textinfo(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut target: Option<crate::expr::LValue> = None;
 
@@ -155,7 +174,15 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-        for name in ["OUTPUTMODE", "CX", "CY", "CLICK", "AUTORETURN", "AUTOPAGE", "AUTOCLICK"] {
+        for name in [
+            "OUTPUTMODE",
+            "CX",
+            "CY",
+            "CLICK",
+            "AUTORETURN",
+            "AUTOPAGE",
+            "AUTOCLICK",
+        ] {
             let slot = names
                 .iter()
                 .position(|n| n == name)
@@ -178,7 +205,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_text_out(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_text_out(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
@@ -186,7 +217,7 @@ impl Vm {
 
             let bytes = into_str_bytes(self.eval_window(st, w)?)?;
 
-            if self.text.bytes.len() + bytes.len() >= 0x1FFE {
+            if self.text.bytes.len() + bytes.len() >= 0x1ffe {
                 self.report(diag::recoverable(
                     code::rt::TEXT_OUT_LIMIT,
                     Boundary::Script,
@@ -201,7 +232,10 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::TEXT_OUT_LIMIT,
                     Boundary::Script,
-                    format!("`_` 源串 {} 字节 > 0x400(官方 0x18e8e,返回 -1 让出)", bytes.len()),
+                    format!(
+                        "`_` 源串 {} 字节 > 0x400(官方 0x18e8e,返回 -1 让出)",
+                        bytes.len()
+                    ),
                 ));
                 return Ok(StepOutcome::Yield);
             }
@@ -217,9 +251,15 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_word(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_word(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let Some(w) = cmd.windows.first() else {
-            return Err(diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD 缺文本窗口").into());
+            return Err(
+                diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD 缺文本窗口").into(),
+            );
         };
 
         let translated = self
@@ -227,7 +267,7 @@ impl Vm {
             .as_mut()
             .and_then(|table| table.lookup_word(st.script_id, cmd.pc));
         let payload = translated.unwrap_or_else(|| w.payload.clone());
-        if self.text.bytes.len() + payload.len() > 0x1FFE {
+        if self.text.bytes.len() + payload.len() > 0x1ffe {
             self.report(diag::recoverable(
                 code::rt::TEXT_OUT_LIMIT,
                 Boundary::Script,
@@ -247,7 +287,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_returncode(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_returncode(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         use crate::text::flag as tflag;
 
         let (line_id, packed_line, next_voice) = match cmd.windows.first() {

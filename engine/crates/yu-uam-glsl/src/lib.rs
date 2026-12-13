@@ -115,7 +115,10 @@ fn fold_dead_shadows(glsl: &mut String) {
                 let Some(open) = rest[..at].rfind("((_e") else {
                     break;
                 };
-                let Some(close) = rest[at..].find(") != 0u)").map(|c| at + c + ") != 0u)".len()) else {
+                let Some(close) = rest[at..]
+                    .find(") != 0u)")
+                    .map(|c| at + c + ") != 0u)".len())
+                else {
                     break;
                 };
                 rest.replace_range(open..close, "false");
@@ -134,7 +137,11 @@ fn drop_shadow_lod(glsl: &mut String) {
     }
     *glsl = glsl.replace(EXT, "");
     let mut shadows = Vec::new();
-    for kind in ["sampler2DArrayShadow ", "samplerCubeArrayShadow ", "samplerCubeShadow "] {
+    for kind in [
+        "sampler2DArrayShadow ",
+        "samplerCubeArrayShadow ",
+        "samplerCubeShadow ",
+    ] {
         let mut from = 0;
         while let Some(i) = glsl[from..].find(kind).map(|i| i + from) {
             let name: String = glsl[i + kind.len()..]
@@ -184,7 +191,11 @@ fn drop_shadow_lod(glsl: &mut String) {
                 continue;
             }
             let start = commas[n - 1 - level_from_end];
-            let stop = if level_from_end == 0 { end } else { commas[n - 1] };
+            let stop = if level_from_end == 0 {
+                end
+            } else {
+                commas[n - 1]
+            };
             glsl.replace_range(start..stop, "");
             glsl.replace_range(i..args, plain);
             from = i + plain.len();
@@ -257,7 +268,9 @@ fn unshadow_uncompared(glsl: &mut String) {
                             _ => {}
                         }
                     }
-                    let arg = end.map(|e| glsl[last..e].trim().to_string()).unwrap_or_default();
+                    let arg = end
+                        .map(|e| glsl[last..e].trim().to_string())
+                        .unwrap_or_default();
                     if arg.is_empty() || !arg.chars().all(|c| c.is_ascii_digit()) {
                         all_plain = false;
                         break;

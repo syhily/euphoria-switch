@@ -2,13 +2,11 @@ use crate::review::{field, key, parse_rows, serialize, write, Rows};
 use anyhow::{bail, ensure, Context, Result};
 use regex::Regex;
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
-    fmt::Write as _,
-    fs,
-    path::{Path, PathBuf},
-    sync::LazyLock,
-};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 mod gate;
 mod layout;
@@ -70,7 +68,11 @@ impl Project {
         for &sid in &ids {
             let entries = read(&self.scene(sid, ""))?;
             for row in &entries {
-                ensure!(seen.insert(key(row).to_owned()), "s{sid} 跨场景重复 key {}", key(row));
+                ensure!(
+                    seen.insert(key(row).to_owned()),
+                    "s{sid} 跨场景重复 key {}",
+                    key(row)
+                );
             }
             text.extend(entries);
             for (k, j) in field(read(&self.scene(sid, ".jp"))?, "japanese") {
@@ -93,7 +95,9 @@ struct Versions {
 }
 impl Versions {
     fn load(path: impl Fn(&str) -> PathBuf) -> Result<Self> {
-        let aux = path("").file_stem().is_some_and(|s| s == "choices" || s == "literals");
+        let aux = path("")
+            .file_stem()
+            .is_some_and(|s| s == "choices" || s == "literals");
         Ok(Self {
             text: read(&path(""))?,
             jp: field(read(&path(".jp"))?, if aux { "text" } else { "japanese" }),
@@ -164,7 +168,10 @@ fn option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
     let Some(i) = args.iter().position(|a| a == name) else {
         return Ok(None);
     };
-    ensure!(args.get(i + 1).is_some_and(|v| !v.starts_with("--")), "{name} 需要参数");
+    ensure!(
+        args.get(i + 1).is_some_and(|v| !v.starts_with("--")),
+        "{name} 需要参数"
+    );
     args.remove(i);
     Ok(Some(args.remove(i)))
 }
@@ -172,7 +179,11 @@ fn changes(files: Vec<(PathBuf, Vec<u8>)>) -> Result<()> {
     let mut pending = Vec::new();
     for (path, bytes) in files {
         ensure!(!path.is_symlink(), "拒绝写入符号链接 {}", path.display());
-        let old = if path.exists() { Some(fs::read(&path)?) } else { None };
+        let old = if path.exists() {
+            Some(fs::read(&path)?)
+        } else {
+            None
+        };
         if old.as_ref() != Some(&bytes) {
             pending.push((path, old, bytes));
         }

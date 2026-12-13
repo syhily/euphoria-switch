@@ -52,7 +52,13 @@ pub fn level_from_env(value: Option<&str>) -> FacadeLevel {
         .map_or(FacadeLevel::Warn, |level| level.facade_level())
 }
 
-pub(crate) fn json_line(level: &str, target: &str, file: Option<&str>, line: Option<u32>, message: &str) -> String {
+pub(crate) fn json_line(
+    level: &str,
+    target: &str,
+    file: Option<&str>,
+    line: Option<u32>,
+    message: &str,
+) -> String {
     let mut out = String::with_capacity(128);
     out.push_str("{\"sub\":\"log\",\"level\":\"");
     out.push_str(level);
@@ -83,7 +89,11 @@ pub struct FacadeLogger {
 impl FacadeLogger {
     #[must_use]
     pub fn new(level: FacadeLevel, jsonl: Option<JsonlFile>, console: ConsoleFn) -> Self {
-        Self { level, jsonl, console }
+        Self {
+            level,
+            jsonl,
+            console,
+        }
     }
 
     pub fn record_json_line(&self, record: &log::Record<'_>) -> String {
@@ -121,7 +131,13 @@ impl log::Log for FacadeLogger {
         }
         let (level, target, message) = self.console_parts(record);
         (self.console)(level, &target, &message);
-        let line = json_line(level.as_str(), &target, record.file(), record.line(), &message);
+        let line = json_line(
+            level.as_str(),
+            &target,
+            record.file(),
+            record.line(),
+            &message,
+        );
         if let Some(file) = &self.jsonl {
             file.write_raw(&line);
         }
@@ -246,7 +262,8 @@ mod tests {
     #[test]
     fn console_parts_carry_level_target_message() {
         let logger = FacadeLogger::new(FacadeLevel::Warn, None, Arc::new(grab_console));
-        let (level, target, message) = logger.console_parts(&test_record!(log::Level::Error, "naga", "bad shader"));
+        let (level, target, message) =
+            logger.console_parts(&test_record!(log::Level::Error, "naga", "bad shader"));
         assert_eq!(
             (level.as_str(), target.as_str(), message.as_str()),
             ("error", "naga", "bad shader")

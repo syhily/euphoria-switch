@@ -9,11 +9,18 @@ pub(super) struct Voices {
 }
 
 impl Voices {
-    pub(super) fn for_speaker<'a>(&'a self, sid: &str, name: &str) -> impl Iterator<Item = &'a String> {
-        self.profiles
-            .get(name)
-            .into_iter()
-            .chain(self.by_scene.get(sid).and_then(|m| m.get(name)).into_iter().flatten())
+    pub(super) fn for_speaker<'a>(
+        &'a self,
+        sid: &str,
+        name: &str,
+    ) -> impl Iterator<Item = &'a String> {
+        self.profiles.get(name).into_iter().chain(
+            self.by_scene
+                .get(sid)
+                .and_then(|m| m.get(name))
+                .into_iter()
+                .flatten(),
+        )
     }
     pub(super) fn has_profile(&self, name: &str) -> bool {
         self.profiles.contains_key(name)
@@ -59,12 +66,22 @@ impl Index {
                     bail!("{id} 角色表需要五列")
                 };
                 ensure!(
-                    self.voices.profiles.insert(name.to_string(), id.clone()).is_none(),
+                    self.voices
+                        .profiles
+                        .insert(name.to_string(), id.clone())
+                        .is_none(),
                     "{id} 重复角色 {name}"
                 );
-                for alias in std::iter::once(*name).chain(labels.split('、').map(str::trim).filter(|s| *s != "—")) {
+                for alias in std::iter::once(*name)
+                    .chain(labels.split('、').map(str::trim).filter(|s| *s != "—"))
+                {
                     ensure!(
-                        !alias.is_empty() && self.voices.aliases.insert(alias.into(), name.to_string()).is_none(),
+                        !alias.is_empty()
+                            && self
+                                .voices
+                                .aliases
+                                .insert(alias.into(), name.to_string())
+                                .is_none(),
                         "{id} 名签冲突 {alias}"
                     );
                 }
@@ -76,9 +93,13 @@ impl Index {
                 let [sid, kind @ ("转折" | "细读"), note] = cells.as_slice() else {
                     bail!("{id} 逐场声线需要场景、转折或细读、审校要点")
                 };
-                ensure!(self.voices.profiles.contains_key(section), "{id} 未登记角色 {section}");
                 ensure!(
-                    sid.strip_prefix('s').is_some_and(|v| v.parse::<u32>().is_ok()),
+                    self.voices.profiles.contains_key(section),
+                    "{id} 未登记角色 {section}"
+                );
+                ensure!(
+                    sid.strip_prefix('s')
+                        .is_some_and(|v| v.parse::<u32>().is_ok()),
                     "{id} 场号无效 {sid}"
                 );
                 let keys = self.voice_refs(sid, note, &id)?;
@@ -160,7 +181,9 @@ impl Index {
         {
             let raw = label.rsplit('／').next().unwrap().trim();
             let name = self.voices.aliases.get(raw).map_or(raw, String::as_str);
-            if (self.voices.profiles.contains_key(name) || self.examples.contains_key(name)) && !names.contains(&name) {
+            if (self.voices.profiles.contains_key(name) || self.examples.contains_key(name))
+                && !names.contains(&name)
+            {
                 names.push(name);
             }
         }

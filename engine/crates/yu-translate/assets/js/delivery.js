@@ -103,11 +103,15 @@ function drawHeadings() {
 
 function deliveryEntries(scene) {
   const rows = preview && preview.scenes[scene.id];
-  if (!rows) return scene.entries.filter(e=>e.head != null).map(e=>Object.assign({},e,{commitText:e.head}));
+  if (!rows) return scene.entries.filter(e=>targetHead(e) != null).map(e=>Object.assign({},e,{commitText:targetHead(e)}));
   const source = new Map(scene.entries.map(e=>[e.key,e]));
-  const out = rows.map(([key,cn,line]) => Object.assign({key,head:null,constraints:[],japanese:''},source.get(key),{line,commitText:cn}));
+  const out = rows.map(([key,cn,line]) => {
+    const entry=Object.assign({key,head:null,constraints:[],japanese:''},source.get(key),{line,commitText:cn});
+    entry.head=targetHead(entry);
+    return entry;
+  });
   const kept = new Set(rows.map(row=>row[0]));
-  for (const e of scene.entries) if (e.head != null && !kept.has(e.key)) out.push(Object.assign({},e,{commitText:null}));
+  for (const e of scene.entries) if (targetHead(e) != null && !kept.has(e.key)) out.push(Object.assign({},e,{head:targetHead(e),commitText:null}));
   return out;
 }
 
@@ -115,7 +119,7 @@ function showDelivery() {
   if (offline) return;
   const serial = ++previewRequest;
   notify('正在按 HEAD 计算提交稿…');
-  post('preview',{choices:state.choices,previous:state.applied}).then(data => {
+  post('preview',{choices:state.choices,previous:state.applied,target:prTarget()}).then(data => {
     if (serial !== previewRequest) return;
     preview=data;
     state.reviewMode='delivery';

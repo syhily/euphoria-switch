@@ -24,8 +24,14 @@ pub enum RewriteError {
 impl std::fmt::Display for RewriteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Malformed => write!(f, "string literal record header/quote segment is incomplete"),
-            Self::TooLong => write!(f, "string literal exceeds the u16 length limit after replacement"),
+            Self::Malformed => write!(
+                f,
+                "string literal record header/quote segment is incomplete"
+            ),
+            Self::TooLong => write!(
+                f,
+                "string literal exceeds the u16 length limit after replacement"
+            ),
         }
     }
 }
@@ -103,7 +109,7 @@ pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
         if end > payload.len() {
             break;
         }
-        if op == 0x4D {
+        if op == 0x4d {
             if let Ok(spans) = quoted_spans(codec, &payload[pos + 3..end]) {
                 for (start, quote_end) in spans {
                     out.push((segment, &payload[pos + 3 + start..pos + 3 + quote_end]));
@@ -136,7 +142,7 @@ pub fn rewrite_payload(
         if end > payload.len() {
             return Err(RewriteError::Malformed);
         }
-        if op != 0x4D {
+        if op != 0x4d {
             out.extend_from_slice(&payload[pos..end]);
             pos = end;
             continue;
@@ -166,7 +172,7 @@ pub fn rewrite_payload(
         if rewritten.len() > usize::from(u16::MAX) {
             return Err(RewriteError::TooLong);
         }
-        out.push(0x4D);
+        out.push(0x4d);
         out.extend_from_slice(&(rewritten.len() as u16).to_le_bytes());
         out.extend_from_slice(&rewritten);
         pos = end;
@@ -188,7 +194,7 @@ mod tests {
     use super::*;
 
     fn m_record(content: &[u8]) -> Vec<u8> {
-        let mut out = vec![0x4D];
+        let mut out = vec![0x4d];
         out.extend_from_slice(&(content.len() as u16).to_le_bytes());
         out.extend_from_slice(content);
         out

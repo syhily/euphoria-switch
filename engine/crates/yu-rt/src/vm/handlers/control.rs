@@ -3,14 +3,20 @@ use super::*;
 use crate::vm::LabelTarget;
 
 impl Vm {
-    pub(super) fn op_gosub(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_gosub(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Err(windows_error(cmd, "at least one # label window is required").into());
         }
         let label = self.label_from_window(st, cmd, 0)?;
 
         if st.frames.len() > GOSUB_MAX_CALLS {
-            return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
+            return Err(
+                crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into(),
+            );
         }
         let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
         let mut arg_ord = 0u32;
@@ -48,7 +54,10 @@ impl Vm {
             static SP_TRACE_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let n = SP_TRACE_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if n < 60 {
-                eprintln!("[sp] s{} pc{} -> {} args={:?}", st.script_id, cmd.pc, name, frame.args);
+                eprintln!(
+                    "[sp] s{} pc{} -> {} args={:?}",
+                    st.script_id, cmd.pc, name, frame.args
+                );
             }
         }
 
@@ -58,11 +67,22 @@ impl Vm {
         let from_pc = cmd.pc;
 
         let base_a = st.base_a;
-        self.jump_to(st, label.script_id as u32, label.pc, base_a, JumpKind::Gosub, from_pc)?;
+        self.jump_to(
+            st,
+            label.script_id as u32,
+            label.pc,
+            base_a,
+            JumpKind::Gosub,
+            from_pc,
+        )?;
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_return(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_return(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         if st.frames.len() <= 1 {
             return Ok(StepOutcome::Finish);
         }
@@ -93,7 +113,14 @@ impl Vm {
         }
         st.recycle_frame(frame);
         let from_pc = cmd.pc;
-        self.jump_to(st, return_script, return_pc, base_a, JumpKind::Return, from_pc)?;
+        self.jump_to(
+            st,
+            return_script,
+            return_pc,
+            base_a,
+            JumpKind::Return,
+            from_pc,
+        )?;
         Ok(StepOutcome::Continue)
     }
 
@@ -105,8 +132,17 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    fn go_to_target(&mut self, st: &mut ExecState, label: LabelTarget, from_pc: u32) -> Result<(), VmError> {
-        let (frame_if_depth, frame_loop_depth) = st.frames.last().map(|f| (f.if_depth, f.loop_depth)).unwrap_or((0, 0));
+    fn go_to_target(
+        &mut self,
+        st: &mut ExecState,
+        label: LabelTarget,
+        from_pc: u32,
+    ) -> Result<(), VmError> {
+        let (frame_if_depth, frame_loop_depth) = st
+            .frames
+            .last()
+            .map(|f| (f.if_depth, f.loop_depth))
+            .unwrap_or((0, 0));
         let if_depth = usize::from(label.base_a) + frame_if_depth;
         let loop_depth = usize::from(label.base_b) + frame_loop_depth;
         if if_depth >= NEST_LIMIT {
@@ -122,7 +158,14 @@ impl Vm {
         if loop_depth < st.loops.len() {
             st.loops.truncate(loop_depth);
         }
-        self.jump_to(st, label.script_id, label.pc, if_depth as u8, JumpKind::Go, from_pc)?;
+        self.jump_to(
+            st,
+            label.script_id,
+            label.pc,
+            if_depth as u8,
+            JumpKind::Go,
+            from_pc,
+        )?;
         Ok(())
     }
 
@@ -132,7 +175,10 @@ impl Vm {
             return Err(diag::fatal(
                 code::rt::LABEL,
                 Boundary::Script,
-                format!("the host-called label does not exist: {}", cp932_lossy(name)),
+                format!(
+                    "the host-called label does not exist: {}",
+                    cp932_lossy(name)
+                ),
             )
             .into());
         };
@@ -143,20 +189,36 @@ impl Vm {
         let base_a = st.base_a;
         let result = (|| {
             if st.frames.len() > GOSUB_MAX_CALLS {
-                return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
+                return Err(crate::task::nesting_error(
+                    "GOSUB",
+                    st.frames.len() - 1,
+                    GOSUB_MAX_CALLS,
+                )
+                .into());
             }
             let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
             frame.if_depth = st.if_stack.len();
             frame.loop_depth = st.loops.len();
             st.frames.push(frame);
-            self.jump_to(&mut st, target.script_id, target.pc, base_a, JumpKind::Gosub, from_pc)
+            self.jump_to(
+                &mut st,
+                target.script_id,
+                target.pc,
+                base_a,
+                JumpKind::Gosub,
+                from_pc,
+            )
         })();
         self.exec.insert(task_id.to_string(), st);
         result?;
         Ok(true)
     }
 
-    pub(super) fn eval_condition(&mut self, st: &mut ExecState, w: &CmdWindow) -> Result<bool, VmError> {
+    pub(super) fn eval_condition(
+        &mut self,
+        st: &mut ExecState,
+        w: &CmdWindow,
+    ) -> Result<bool, VmError> {
         match self.eval_window(st, w) {
             Ok(v) => Ok(v.truthy()?),
             Err(d) => {
@@ -175,7 +237,9 @@ impl Vm {
 
     pub(super) fn op_if(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 3 {
-            return Err(windows_error(cmd, "IF needs 3 windows (condition / ELSE target / exit)").into());
+            return Err(
+                windows_error(cmd, "IF needs 3 windows (condition / ELSE target / exit)").into(),
+            );
         }
         if st.if_stack.len() >= NEST_LIMIT {
             return Err(crate::task::nesting_error("IF", st.if_stack.len(), NEST_LIMIT).into());
@@ -220,7 +284,11 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_else(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_else(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Ok(StepOutcome::Continue);
         }
@@ -259,11 +327,18 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_ifblend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        let top = *st
-            .if_stack
-            .last()
-            .ok_or_else(|| diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "IFBLEND without a matching IF"))?;
+    pub(super) fn op_ifblend(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
+        let top = *st.if_stack.last().ok_or_else(|| {
+            diag::fatal(
+                code::rt::CMD_WINDOWS,
+                Boundary::Script,
+                "IFBLEND without a matching IF",
+            )
+        })?;
         if self.record_events {
             self.emit_flow(VmEvent::Jump {
                 frame: self.frame(),
@@ -278,12 +353,19 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_ifend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_ifend(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         if st.if_stack.pop().is_none() {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!("IFEND without a matching IF (s{} pc={})", st.script_id, cmd.pc),
+                format!(
+                    "IFEND without a matching IF (s{} pc={})",
+                    st.script_id, cmd.pc
+                ),
             )
             .into());
         }
@@ -292,12 +374,20 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_ifbreak(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_ifbreak(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let lv = self.level_param(st, cmd)?;
         self.if_break_to(st, cmd, lv, false)
     }
 
-    pub(super) fn op_ifcontinue(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_ifcontinue(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let lv = self.level_param(st, cmd)?;
         self.if_break_to(st, cmd, lv, true)
     }
@@ -341,14 +431,22 @@ impl Vm {
                 pc: cmd.pc,
                 to_pc: to,
                 to_script: st.script_id,
-                kind: if cont { JumpKind::IfContinue } else { JumpKind::IfBreak },
+                kind: if cont {
+                    JumpKind::IfContinue
+                } else {
+                    JumpKind::IfBreak
+                },
             });
         }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_loop(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_loop(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {
             return Err(windows_error(cmd, "LOOP needs 2 windows (SET / LOOPEND target)").into());
         }
@@ -376,17 +474,28 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_loopend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_loopend(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let Some(top) = st.loops.last().copied() else {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!("LOOPEND without a matching LOOP (s{} pc={})", st.script_id, cmd.pc),
+                format!(
+                    "LOOPEND without a matching LOOP (s{} pc={})",
+                    st.script_id, cmd.pc
+                ),
             )
             .into());
         };
         let counter = top.counter + 1;
-        let continue_loop = if top.limit < 0 { true } else { counter <= top.limit };
+        let continue_loop = if top.limit < 0 {
+            true
+        } else {
+            counter <= top.limit
+        };
         if continue_loop {
             if let Some(f) = st.loops.last_mut() {
                 f.counter = counter;
@@ -410,12 +519,20 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(super) fn op_loopbreak(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_loopbreak(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let lv = self.level_param(st, cmd)?;
         self.loop_jump(st, cmd, lv, false)
     }
 
-    pub(super) fn op_loopcontinue(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(super) fn op_loopcontinue(
+        &mut self,
+        st: &mut ExecState,
+        cmd: &Cmd,
+    ) -> Result<StepOutcome, VmError> {
         let lv = self.level_param(st, cmd)?;
         self.loop_jump(st, cmd, lv, true)
     }

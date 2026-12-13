@@ -94,7 +94,10 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
     if channels == 0 || rate == 0 {
         return Err(error::fatal(
             code::DECODE_FAILED,
-            format!("ACM 建议格式非法({}): channels={channels} rate={rate}", display(name)),
+            format!(
+                "ACM 建议格式非法({}): channels={channels} rate={rate}",
+                display(name)
+            ),
         ));
     }
     let bytes_per_sample = (bits / 8) as usize;
@@ -195,10 +198,27 @@ mod imp {
             dw_instance: usize,
             fdw_open: u32,
         ) -> Mmresult;
-        fn acmStreamSize(has: Hacmstream, cb_input: u32, pdw_output_byte_size: *mut u32, fdw_size: u32) -> Mmresult;
-        fn acmStreamPrepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_prepare: u32) -> Mmresult;
-        fn acmStreamConvert(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_convert: u32) -> Mmresult;
-        fn acmStreamUnprepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_unprepare: u32) -> Mmresult;
+        fn acmStreamSize(
+            has: Hacmstream,
+            cb_input: u32,
+            pdw_output_byte_size: *mut u32,
+            fdw_size: u32,
+        ) -> Mmresult;
+        fn acmStreamPrepareHeader(
+            has: Hacmstream,
+            pash: *mut AcmStreamHeader,
+            fdw_prepare: u32,
+        ) -> Mmresult;
+        fn acmStreamConvert(
+            has: Hacmstream,
+            pash: *mut AcmStreamHeader,
+            fdw_convert: u32,
+        ) -> Mmresult;
+        fn acmStreamUnprepareHeader(
+            has: Hacmstream,
+            pash: *mut AcmStreamHeader,
+            fdw_unprepare: u32,
+        ) -> Mmresult;
         fn acmStreamClose(has: Hacmstream, fdw_close: u32) -> Mmresult;
     }
 
@@ -228,7 +248,10 @@ mod imp {
         if rc != 0 {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("acmFormatSuggest 失败 rc={rc}(官方 -0x27d8 同型): {}", display(name)),
+                format!(
+                    "acmFormatSuggest 失败 rc={rc}(官方 -0x27d8 同型): {}",
+                    display(name)
+                ),
             ));
         }
         Ok(dst)
@@ -302,7 +325,10 @@ mod imp {
             } else {
                 Err(error::recoverable(
                     code::DECODE_FAILED,
-                    format!("acmStreamConvert 输出长度异常 used={used} buf={}", out.len()),
+                    format!(
+                        "acmStreamConvert 输出长度异常 used={used} buf={}",
+                        out.len()
+                    ),
                 ))
             }
         } else {

@@ -17,7 +17,12 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
         let Some(group) = script.group(pc) else {
             continue;
         };
-        let name = vm.tables().boot.yscm.command(group.opcode).map(|c| c.name.as_str());
+        let name = vm
+            .tables()
+            .boot
+            .yscm
+            .command(group.opcode)
+            .map(|c| c.name.as_str());
         let ty = match name {
             Some("S_INT" | "INT") => ElemType::Int,
             Some("S_FLT" | "FLT") => ElemType::Float,
@@ -93,7 +98,10 @@ fn declaration_failure(script_id: u32, pc: u32, d: Diag) -> Diag {
         diag::recoverable(
             code::rt::EXPR_MALFORMED,
             Boundary::Script,
-            format!("装载期声明 s{script_id} pc{pc} 求值失败(原 {}): {}", d.code, d.detail),
+            format!(
+                "装载期声明 s{script_id} pc{pc} 求值失败(原 {}): {}",
+                d.code, d.detail
+            ),
         )
     } else {
         d

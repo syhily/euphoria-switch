@@ -65,7 +65,12 @@ impl FontRenderer {
         self.cache.clear();
     }
 
-    pub fn render_glyph(&mut self, ch: char, style: &TextStyle, policy: StylePolicy) -> Result<Arc<GlyphImage>, Diag> {
+    pub fn render_glyph(
+        &mut self,
+        ch: char,
+        style: &TextStyle,
+        policy: StylePolicy,
+    ) -> Result<Arc<GlyphImage>, Diag> {
         style.validate(policy)?;
         if style.gradation_scope == GradationScope::WholeRun {
             let base = self.rasterize_base(ch, style)?;
@@ -88,7 +93,10 @@ impl FontRenderer {
             italic: style.italic,
             aa: style.aa,
         };
-        match self.rasterizer.rasterize(&self.source, style.face, ch, params) {
+        match self
+            .rasterizer
+            .rasterize(&self.source, style.face, ch, params)
+        {
             Ok(base) => Ok(base),
 
             Err(diag) if self.fallback && diag.code == code::font::GLYPH_MISSING => {
@@ -131,7 +139,12 @@ impl FontRenderer {
 
     fn pick_fallback_face(&self, primary: FaceId, ch: char) -> Option<FaceId> {
         for origin in [FaceOrigin::Embedded, FaceOrigin::System] {
-            for entry in self.source.catalog().iter().filter(|entry| entry.origin == origin) {
+            for entry in self
+                .source
+                .catalog()
+                .iter()
+                .filter(|entry| entry.origin == origin)
+            {
                 if entry.face == primary {
                     continue;
                 }
@@ -143,11 +156,18 @@ impl FontRenderer {
         None
     }
 
-    pub fn render_run(&mut self, text: &str, style: &TextStyle, policy: StylePolicy) -> Result<GlyphRun, Diag> {
+    pub fn render_run(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        policy: StylePolicy,
+    ) -> Result<GlyphRun, Diag> {
         style.validate(policy)?;
         if text.contains('\n') || text.contains('\r') {
-            return Err(Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                .with_detail("line breaking is outside yu-font; render each line separately"));
+            return Err(
+                Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
+                    .with_detail("line breaking is outside yu-font; render each line separately"),
+            );
         }
         if text.is_empty() {
             return Ok(GlyphRun {
@@ -172,7 +192,13 @@ impl FontRenderer {
 
             bases
                 .into_iter()
-                .map(|base| Arc::new(compose_glyph(base, style, Some((min_top as f32, max_bottom as f32)))))
+                .map(|base| {
+                    Arc::new(compose_glyph(
+                        base,
+                        style,
+                        Some((min_top as f32, max_bottom as f32)),
+                    ))
+                })
                 .collect()
         } else {
             let mut out = Vec::with_capacity(text.chars().count());
@@ -187,7 +213,9 @@ impl FontRenderer {
         let mut prev_gid: Option<u16> = None;
         for (i, (ch, img)) in text.chars().zip(images.iter()).enumerate() {
             if i > 0 && style.kerning == crate::style::Kerning::Font {
-                if let (Some(left), Ok(Some(right))) = (prev_gid, self.source.glyph_index(style.face, ch)) {
+                if let (Some(left), Ok(Some(right))) =
+                    (prev_gid, self.source.glyph_index(style.face, ch))
+                {
                     let k = self.source.kerning_units(style.face, left, right)?;
                     if k != 0 {
                         let upem = self.source.units_per_em(style.face)?;
@@ -234,7 +262,11 @@ impl FontRenderer {
 }
 
 #[must_use]
-pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Option<(f32, f32)>) -> GlyphImage {
+pub fn compose_glyph(
+    base: GlyphBitmap,
+    style: &TextStyle,
+    gradient_range: Option<(f32, f32)>,
+) -> GlyphImage {
     if base.is_empty() {
         return GlyphImage::empty(base.advance);
     }
@@ -254,13 +286,15 @@ pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Optio
     } else {
         None
     };
-    let silhouette_rect = style.shadow.map_or((base_left, base_top, base_w, base_h), |s| {
-        if s.include_outline {
-            outline_rect.unwrap_or((base_left, base_top, base_w, base_h))
-        } else {
-            (base_left, base_top, base_w, base_h)
-        }
-    });
+    let silhouette_rect = style
+        .shadow
+        .map_or((base_left, base_top, base_w, base_h), |s| {
+            if s.include_outline {
+                outline_rect.unwrap_or((base_left, base_top, base_w, base_h))
+            } else {
+                (base_left, base_top, base_w, base_h)
+            }
+        });
     let shadow_rect = style.shadow.map(|s| {
         (
             silhouette_rect.0 + i32::from(s.dx),
@@ -345,7 +379,10 @@ pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Optio
                 sw: base_w,
                 sh: base_h,
             }
-            .at(i32::from(s.dx) + (base_left - x0), i32::from(s.dy) + (base_top - y0)),
+            .at(
+                i32::from(s.dx) + (base_left - x0),
+                i32::from(s.dy) + (base_top - y0),
+            ),
         }
         Some(cov)
     });
@@ -490,9 +527,15 @@ fn paint_gradient(
             let (u, v) = match range {
                 Some((top, bottom)) if bottom > top => {
                     let gy = origin_y as f32 + y as f32;
-                    ((x as f32) / (w.max(2) - 1) as f32, (gy - top) / (bottom - top))
+                    (
+                        (x as f32) / (w.max(2) - 1) as f32,
+                        (gy - top) / (bottom - top),
+                    )
                 }
-                _ => (x as f32 / (w.max(2) - 1) as f32, y as f32 / (h.max(2) - 1) as f32),
+                _ => (
+                    x as f32 / (w.max(2) - 1) as f32,
+                    y as f32 / (h.max(2) - 1) as f32,
+                ),
             };
             let t = gradation_t(style.gradation, u, v);
             let color = style.color.lerp(style.color2, t);
@@ -618,7 +661,12 @@ fn sample_bilinear(img: &GlyphImage, x: f32, y: f32) -> Option<(Rgba, f32)> {
     let a = acc[3] / wsum;
     let un = |v: f32| (v / wsum / a).round().clamp(0.0, 255.0) as u8;
     Some((
-        Rgba::new(un(acc[0]), un(acc[1]), un(acc[2]), (a * 255.0).round() as u8),
+        Rgba::new(
+            un(acc[0]),
+            un(acc[1]),
+            un(acc[2]),
+            (a * 255.0).round() as u8,
+        ),
         wsum,
     ))
 }

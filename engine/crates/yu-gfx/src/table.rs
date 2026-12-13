@@ -63,7 +63,11 @@ impl ParamTable {
             .filter(|n| !n.is_empty())
     }
 
-    pub fn resolve<'a>(&'a self, command: &str, args: &'a [ArgValue]) -> impl Iterator<Item = ResolvedArg<'a>> + 'a {
+    pub fn resolve<'a>(
+        &'a self,
+        command: &str,
+        args: &'a [ArgValue],
+    ) -> impl Iterator<Item = ResolvedArg<'a>> + 'a {
         let names = self.names_for(command);
         args.iter().map(move |a| ResolvedArg {
             name: names.and_then(|n| n.get(usize::from(a.slot)).and_then(|x| x.as_deref())),

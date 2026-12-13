@@ -44,11 +44,19 @@ fn record(p: &Project, sid: u32, verdict: &str, note: &str) -> Result<()> {
     ensure!(ids.contains(&sid), "未知场景 s{sid}");
     let mut rows = progress(p)?;
     let path = p.decisions(sid);
-    let n = if path.try_exists()? { read(&path)?.len() } else { 0 };
+    let n = if path.try_exists()? {
+        read(&path)?.len()
+    } else {
+        0
+    };
     rows.insert(sid, format!("{sid}\t{verdict}\t{n}\t{note}"));
     let data = rows.values().map(|s| format!("{s}\n")).collect::<String>();
     save(&p.reports.join("merge/progress.tsv"), &data)?;
-    println!("s{sid}: {verdict} decisions={n} | done {}/{}", rows.len(), ids.len());
+    println!(
+        "s{sid}: {verdict} decisions={n} | done {}/{}",
+        rows.len(),
+        ids.len()
+    );
     Ok(())
 }
 fn export(sid: u32, v: &Versions) -> String {
@@ -58,7 +66,12 @@ fn export(sid: u32, v: &Versions) -> String {
         if h == m {
             writeln!(out, "MT=HU: {m}").unwrap();
         } else {
-            writeln!(out, "MT: {m}\nHU: {}", if h == j { "(未译,同日文)" } else { h }).unwrap();
+            writeln!(
+                out,
+                "MT: {m}\nHU: {}",
+                if h == j { "(未译,同日文)" } else { h }
+            )
+            .unwrap();
         }
     }
     out
@@ -82,7 +95,12 @@ fn dump(sid: u32, v: &Versions) {
                 mark = " <<<";
             }
         }
-        println!("[{}|pc{}|{d}] {}\n  JP: {j}\n  MT: {m}", r["line"], r["pc"], key(r));
+        println!(
+            "[{}|pc{}|{d}] {}\n  JP: {j}\n  MT: {m}",
+            r["line"],
+            r["pc"],
+            key(r)
+        );
         if !h.is_empty() {
             println!("  HU: {h}{mark}");
         }
@@ -101,9 +119,14 @@ pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
             continue;
         }
         let n = idx + 1;
-        let (k, text) = line.split_once('\t').with_context(|| format!("L{n}: 缺少制表符"))?;
+        let (k, text) = line
+            .split_once('\t')
+            .with_context(|| format!("L{n}: 缺少制表符"))?;
         let k = k.trim();
-        ensure!(keys.contains(k) && jp.contains_key(k), "L{n}: s{sid} 缺少 {k}");
+        ensure!(
+            keys.contains(k) && jp.contains_key(k),
+            "L{n}: s{sid} 缺少 {k}"
+        );
         ensure!(seen.insert(k), "L{n}: {k} 重复");
         let fixed = normalize::decision(text).with_context(|| format!("L{n}: {k}"))?;
         docs.contract.enforce(k, &jp[k], &fixed)?;
@@ -122,7 +145,11 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
     let mut pending = vec![];
     let mut decisions = vec![];
     let mut changed = 0;
-    let mut indexes: HashMap<_, _> = corpus.text.iter_mut().map(|r| (key(r).to_owned(), r)).collect();
+    let mut indexes: HashMap<_, _> = corpus
+        .text
+        .iter_mut()
+        .map(|r| (key(r).to_owned(), r))
+        .collect();
     let mut seen = HashSet::new();
     for &sid in sids {
         let path = p.scene(sid, "");
@@ -132,7 +159,9 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
         for mut d in read(&p.decisions(sid))? {
             let k = key(&d);
             ensure!(seen.insert(k.to_owned()), "重复决策 {k}");
-            let row = by_key.get_mut(k).with_context(|| format!("s{sid} 不存在 {k}"))?;
+            let row = by_key
+                .get_mut(k)
+                .with_context(|| format!("s{sid} 不存在 {k}"))?;
             ensure!(corpus.jp.contains_key(k), "{k} 缺少日文原文");
             let fixed = normalize::decision(val(&d, "text")).with_context(|| k.to_owned())?;
             docs.contract.enforce(k, &corpus.jp[k], &fixed)?;
@@ -185,19 +214,26 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             io::stdin().read_to_string(&mut data)?;
             decide(p, sid, &data)?;
         }
-        "progress" if args.len() >= 2 => record(p, args[0].parse()?, &args[1], &args[2..].join(" "))?,
+        "progress" if args.len() >= 2 => {
+            record(p, args[0].parse()?, &args[1], &args[2..].join(" "))?
+        }
         "apply" => {
             let check = flag(&mut args, "--check");
             return apply(p, &select(decision_ids(p)?, &args, true)?, check);
         }
         "proof" => {
-            let (kind, range) = args.split_first().context("proof negation|direction [SID [END]]")?;
+            let (kind, range) = args
+                .split_first()
+                .context("proof negation|direction [SID [END]]")?;
             proof::run(p, kind, select(p.ids()?, range, true)?)?;
         }
         "dump" | "export" | "scan" => {
             let ids = if mode == "export" && args == ["--todo"] {
                 let done = progress(p)?;
-                p.ids()?.into_iter().filter(|id| !done.contains_key(id)).collect()
+                p.ids()?
+                    .into_iter()
+                    .filter(|id| !done.contains_key(id))
+                    .collect()
             } else {
                 select(p.ids()?, &args, false)?
             };

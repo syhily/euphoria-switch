@@ -28,7 +28,15 @@ impl FrozenSurface {
                     &materialized
                 }
             };
-            apply_merge_at_layers(lower, texture, blend.second, dx, dy, blend.src_alpha, blend.dst_alpha);
+            apply_merge_at_layers(
+                lower,
+                texture,
+                blend.second,
+                dx,
+                dy,
+                blend.src_alpha,
+                blend.dst_alpha,
+            );
         })
     }
 }
@@ -82,7 +90,11 @@ pub fn apply_merge_at_layers(
     dst_layer_alpha: u32,
 ) {
     let src_la = src_layer_alpha.min(256);
-    let dst_la = if merge2 { dst_layer_alpha.min(256) } else { 256 };
+    let dst_la = if merge2 {
+        dst_layer_alpha.min(256)
+    } else {
+        256
+    };
     let (uw, uh) = (upper.width as i64, upper.height as i64);
     if uw == 0 || uh == 0 || lower.width == 0 || lower.height == 0 {
         return;
@@ -120,7 +132,8 @@ pub fn apply_merge_at_layers(
         };
         let dy_row = (y_start as usize) + y;
         let dx_col = (x_start as usize) + x0;
-        let lrow = &mut lower.rgba[dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
+        let lrow = &mut lower.rgba
+            [dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
         let urow = &urow[x0 * 4..(x1 + 1) * 4];
         for (lp, up) in lrow.chunks_exact_mut(4).zip(urow.chunks_exact(4)) {
             let la_px = u32::from(lp[3]);

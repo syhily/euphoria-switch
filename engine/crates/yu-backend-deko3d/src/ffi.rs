@@ -36,7 +36,9 @@ where
     pub unsafe fn raw_get_bit(this: *const Self, index: usize) -> bool {
         debug_assert!(index / 8 < core::mem::size_of::<Storage>());
         let byte_index = index / 8;
-        let byte = unsafe { *(core::ptr::addr_of!((*this).storage) as *const u8).offset(byte_index as isize) };
+        let byte = unsafe {
+            *(core::ptr::addr_of!((*this).storage) as *const u8).offset(byte_index as isize)
+        };
         Self::extract_bit(byte, index)
     }
     #[inline]
@@ -64,7 +66,9 @@ where
     pub unsafe fn raw_set_bit(this: *mut Self, index: usize, val: bool) {
         debug_assert!(index / 8 < core::mem::size_of::<Storage>());
         let byte_index = index / 8;
-        let byte = unsafe { (core::ptr::addr_of_mut!((*this).storage) as *mut u8).offset(byte_index as isize) };
+        let byte = unsafe {
+            (core::ptr::addr_of_mut!((*this).storage) as *mut u8).offset(byte_index as isize)
+        };
         unsafe { *byte = Self::change_bit(*byte, index, val) };
     }
     #[inline]
@@ -102,7 +106,9 @@ where
     pub unsafe fn raw_get(this: *const Self, bit_offset: usize, bit_width: u8) -> u64 {
         debug_assert!(bit_width <= 64);
         debug_assert!(bit_offset / 8 < core::mem::size_of::<Storage>());
-        debug_assert!((bit_offset + (bit_width as usize) + 7) / 8 <= core::mem::size_of::<Storage>());
+        debug_assert!(
+            (bit_offset + (bit_width as usize) + 7) / 8 <= core::mem::size_of::<Storage>()
+        );
         if bit_width == 0 {
             return 0;
         }
@@ -164,7 +170,8 @@ where
                 let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
                 storage[start_byte + i] = new_byte.reverse_bits();
             } else {
-                storage[start_byte + i] = (storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
+                storage[start_byte + i] =
+                    (storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
             }
         }
     }
@@ -172,7 +179,9 @@ where
     pub unsafe fn raw_set(this: *mut Self, bit_offset: usize, bit_width: u8, val: u64) {
         debug_assert!(bit_width <= 64);
         debug_assert!(bit_offset / 8 < core::mem::size_of::<Storage>());
-        debug_assert!((bit_offset + (bit_width as usize) + 7) / 8 <= core::mem::size_of::<Storage>());
+        debug_assert!(
+            (bit_offset + (bit_width as usize) + 7) / 8 <= core::mem::size_of::<Storage>()
+        );
         if bit_width == 0 {
             return;
         }
@@ -307,7 +316,8 @@ impl<const N: usize> __BindgenBitfieldUnit<[u8; N]> {
                     let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
                     self.storage[start_byte + i] = new_byte.reverse_bits();
                 } else {
-                    self.storage[start_byte + i] = (self.storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
+                    self.storage[start_byte + i] =
+                        (self.storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
                 }
                 i += 1;
             }
@@ -334,7 +344,8 @@ impl<const N: usize> __BindgenBitfieldUnit<[u8; N]> {
                     let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
                     self.storage[start_byte + i] = new_byte.reverse_bits();
                 } else {
-                    self.storage[start_byte + i] = (self.storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
+                    self.storage[start_byte + i] =
+                        (self.storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
                 }
                 i += 1;
             }
@@ -343,7 +354,9 @@ impl<const N: usize> __BindgenBitfieldUnit<[u8; N]> {
     #[doc = " Raw pointer get using const generics for compile-time optimization."]
     #[doc = " Uses native word size operations when the field fits in usize."]
     #[inline]
-    pub const unsafe fn raw_get_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(this: *const Self) -> u64 {
+    pub const unsafe fn raw_get_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(
+        this: *const Self,
+    ) -> u64 {
         debug_assert!(BIT_WIDTH <= 64);
         debug_assert!(BIT_OFFSET / 8 < N);
         debug_assert!((BIT_OFFSET + (BIT_WIDTH as usize) + 7) / 8 <= N);
@@ -409,7 +422,10 @@ impl<const N: usize> __BindgenBitfieldUnit<[u8; N]> {
     #[doc = " Raw pointer set using const generics for compile-time optimization."]
     #[doc = " Uses native word size operations when the field fits in usize."]
     #[inline]
-    pub unsafe fn raw_set_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(this: *mut Self, val: u64) {
+    pub unsafe fn raw_set_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(
+        this: *mut Self,
+        val: u64,
+    ) {
         debug_assert!(BIT_WIDTH <= 64);
         debug_assert!(BIT_OFFSET / 8 < N);
         debug_assert!((BIT_OFFSET + (BIT_WIDTH as usize) + 7) / 8 <= N);
@@ -606,8 +622,9 @@ pub type DkAllocFunc = ::core::option::Option<
         out: *mut *mut ::core::ffi::c_void,
     ) -> DkResult,
 >;
-pub type DkFreeFunc =
-    ::core::option::Option<unsafe extern "C" fn(userData: *mut ::core::ffi::c_void, mem: *mut ::core::ffi::c_void)>;
+pub type DkFreeFunc = ::core::option::Option<
+    unsafe extern "C" fn(userData: *mut ::core::ffi::c_void, mem: *mut ::core::ffi::c_void),
+>;
 pub type DkCmdBufAddMemFunc = ::core::option::Option<
     unsafe extern "C" fn(userData: *mut ::core::ffi::c_void, cmdbuf: DkCmdBuf, minReqSize: usize),
 >;
@@ -1226,9 +1243,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn rasterizerEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<0usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<0usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1259,9 +1278,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn depthClampEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<1usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<1usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1292,9 +1313,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn fillRectangleEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<2usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<2usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1325,9 +1348,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn polygonModeFront_raw(this: *const Self) -> DkPolygonMode {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<3usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<3usize, 2u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1358,9 +1383,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn polygonModeBack_raw(this: *const Self) -> DkPolygonMode {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<5usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<5usize, 2u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1391,9 +1418,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn cullMode_raw(this: *const Self) -> DkFace {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<7usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<7usize, 2u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1424,9 +1453,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn frontFace_raw(this: *const Self) -> DkFrontFace {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<9usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<9usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1457,9 +1488,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn provokingVertex_raw(this: *const Self) -> DkProvokingVertex {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<10usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<
+                10usize,
+                1u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -1490,9 +1523,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn polygonSmoothEnableMask_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<11usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<
+                11usize,
+                3u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -1523,9 +1558,11 @@ impl DkRasterizerState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn depthBiasEnableMask_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<14usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<
+                14usize,
+                3u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -1587,7 +1624,8 @@ impl DkRasterizerState {
             provokingVertex as u64
         });
         __bindgen_bitfield_unit.set_const::<11usize, 3u8>({
-            let polygonSmoothEnableMask: u32 = unsafe { ::core::mem::transmute(polygonSmoothEnableMask) };
+            let polygonSmoothEnableMask: u32 =
+                unsafe { ::core::mem::transmute(polygonSmoothEnableMask) };
             polygonSmoothEnableMask as u64
         });
         __bindgen_bitfield_unit.set_const::<14usize, 3u8>({
@@ -1634,9 +1672,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn mode_raw(this: *const Self) -> DkMsMode {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 3u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1667,9 +1707,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn rasterizerMode_raw(this: *const Self) -> DkMsMode {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<3usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<3usize, 3u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1700,9 +1742,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn alphaToCoverageEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<6usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<6usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1733,9 +1777,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn alphaToCoverageDither_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<7usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<7usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1766,9 +1812,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn coverageToColorEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<8usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<8usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1799,9 +1847,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn coverageToColorOutput_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<9usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<9usize, 3u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1832,9 +1882,11 @@ impl DkMultisampleState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn coverageModulation_raw(this: *const Self) -> DkCoverageModulation {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<12usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                12usize,
+                2u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -1869,19 +1921,23 @@ impl DkMultisampleState {
             rasterizerMode as u64
         });
         __bindgen_bitfield_unit.set_const::<6usize, 1u8>({
-            let alphaToCoverageEnable: u32 = unsafe { ::core::mem::transmute(alphaToCoverageEnable) };
+            let alphaToCoverageEnable: u32 =
+                unsafe { ::core::mem::transmute(alphaToCoverageEnable) };
             alphaToCoverageEnable as u64
         });
         __bindgen_bitfield_unit.set_const::<7usize, 1u8>({
-            let alphaToCoverageDither: u32 = unsafe { ::core::mem::transmute(alphaToCoverageDither) };
+            let alphaToCoverageDither: u32 =
+                unsafe { ::core::mem::transmute(alphaToCoverageDither) };
             alphaToCoverageDither as u64
         });
         __bindgen_bitfield_unit.set_const::<8usize, 1u8>({
-            let coverageToColorEnable: u32 = unsafe { ::core::mem::transmute(coverageToColorEnable) };
+            let coverageToColorEnable: u32 =
+                unsafe { ::core::mem::transmute(coverageToColorEnable) };
             coverageToColorEnable as u64
         });
         __bindgen_bitfield_unit.set_const::<9usize, 3u8>({
-            let coverageToColorOutput: u32 = unsafe { ::core::mem::transmute(coverageToColorOutput) };
+            let coverageToColorOutput: u32 =
+                unsafe { ::core::mem::transmute(coverageToColorOutput) };
             coverageToColorOutput as u64
         });
         __bindgen_bitfield_unit.set_const::<12usize, 2u8>({
@@ -1946,9 +2002,11 @@ impl DkColorState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn blendEnableMask_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 8u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 8u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -1979,9 +2037,11 @@ impl DkColorState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn logicOp_raw(this: *const Self) -> DkLogicOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<8usize, 8u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<8usize, 8u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2012,9 +2072,11 @@ impl DkColorState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn alphaCompareOp_raw(this: *const Self) -> DkCompareOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<16usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                16usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2137,9 +2199,11 @@ impl DkBlendState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn colorBlendOp_raw(this: *const Self) -> DkBlendOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 3u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2170,9 +2234,11 @@ impl DkBlendState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn srcColorBlendFactor_raw(this: *const Self) -> DkBlendFactor {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<3usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<3usize, 6u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2203,9 +2269,11 @@ impl DkBlendState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn dstColorBlendFactor_raw(this: *const Self) -> DkBlendFactor {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<9usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<9usize, 6u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2236,9 +2304,11 @@ impl DkBlendState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn alphaBlendOp_raw(this: *const Self) -> DkBlendOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<15usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                15usize,
+                3u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2269,9 +2339,11 @@ impl DkBlendState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn srcAlphaBlendFactor_raw(this: *const Self) -> DkBlendFactor {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<18usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                18usize,
+                6u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2302,9 +2374,11 @@ impl DkBlendState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn dstAlphaBlendFactor_raw(this: *const Self) -> DkBlendFactor {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<24usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                24usize,
+                6u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2362,7 +2436,11 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     #[link_name = "dkBlendStateSetOps__extern"]
-    pub fn dkBlendStateSetOps(state: *mut DkBlendState, colorBlendOp: DkBlendOp, alphaBlendOp: DkBlendOp);
+    pub fn dkBlendStateSetOps(
+        state: *mut DkBlendState,
+        colorBlendOp: DkBlendOp,
+        alphaBlendOp: DkBlendOp,
+    );
 }
 unsafe extern "C" {
     #[link_name = "dkBlendStateSetFactors__extern"]
@@ -2411,9 +2489,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn depthTestEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<0usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<0usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2444,9 +2524,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn depthWriteEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<1usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<1usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2477,9 +2559,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilTestEnable_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<2usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<2usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2510,9 +2594,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn depthCompareOp_raw(this: *const Self) -> DkCompareOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<4usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<4usize, 4u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2543,9 +2629,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilFrontFailOp_raw(this: *const Self) -> DkStencilOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<32usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                32usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2576,9 +2664,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilFrontPassOp_raw(this: *const Self) -> DkStencilOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<36usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                36usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2609,9 +2699,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilFrontDepthFailOp_raw(this: *const Self) -> DkStencilOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<40usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                40usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2642,9 +2734,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilFrontCompareOp_raw(this: *const Self) -> DkCompareOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<44usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                44usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2675,9 +2769,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilBackFailOp_raw(this: *const Self) -> DkStencilOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<48usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                48usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2708,9 +2804,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilBackPassOp_raw(this: *const Self) -> DkStencilOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<52usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                52usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2741,9 +2839,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilBackDepthFailOp_raw(this: *const Self) -> DkStencilOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<56usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                56usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2774,9 +2874,11 @@ impl DkDepthStencilState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn stencilBackCompareOp_raw(this: *const Self) -> DkCompareOp {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<60usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<
+                60usize,
+                4u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -2832,11 +2934,13 @@ impl DkDepthStencilState {
             stencilFrontPassOp as u64
         });
         __bindgen_bitfield_unit.set_const::<40usize, 4u8>({
-            let stencilFrontDepthFailOp: u32 = unsafe { ::core::mem::transmute(stencilFrontDepthFailOp) };
+            let stencilFrontDepthFailOp: u32 =
+                unsafe { ::core::mem::transmute(stencilFrontDepthFailOp) };
             stencilFrontDepthFailOp as u64
         });
         __bindgen_bitfield_unit.set_const::<44usize, 4u8>({
-            let stencilFrontCompareOp: u32 = unsafe { ::core::mem::transmute(stencilFrontCompareOp) };
+            let stencilFrontCompareOp: u32 =
+                unsafe { ::core::mem::transmute(stencilFrontCompareOp) };
             stencilFrontCompareOp as u64
         });
         __bindgen_bitfield_unit.set_const::<48usize, 4u8>({
@@ -2848,7 +2952,8 @@ impl DkDepthStencilState {
             stencilBackPassOp as u64
         });
         __bindgen_bitfield_unit.set_const::<56usize, 4u8>({
-            let stencilBackDepthFailOp: u32 = unsafe { ::core::mem::transmute(stencilBackDepthFailOp) };
+            let stencilBackDepthFailOp: u32 =
+                unsafe { ::core::mem::transmute(stencilBackDepthFailOp) };
             stencilBackDepthFailOp as u64
         });
         __bindgen_bitfield_unit.set_const::<60usize, 4u8>({
@@ -2929,9 +3034,11 @@ impl DkVtxAttribState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn bufferId_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 5u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 5u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2962,9 +3069,11 @@ impl DkVtxAttribState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn isFixed_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<6usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(
+                <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<6usize, 1u8>(
+                    ::core::ptr::addr_of!((*this)._bitfield_1),
+                ) as u32,
+            )
         }
     }
     #[inline]
@@ -2995,9 +3104,11 @@ impl DkVtxAttribState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn offset_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<7usize, 14u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                7usize,
+                14u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -3028,9 +3139,11 @@ impl DkVtxAttribState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn size_raw(this: *const Self) -> DkVtxAttribSize {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<21usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                21usize,
+                6u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -3061,9 +3174,11 @@ impl DkVtxAttribState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn type__raw(this: *const Self) -> DkVtxAttribType {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<27usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                27usize,
+                3u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -3094,9 +3209,11 @@ impl DkVtxAttribState {
     #[allow(unnecessary_transmutes)]
     pub unsafe fn isBgra_raw(this: *const Self) -> u32 {
         unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<31usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
+            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<
+                31usize,
+                1u8,
+            >(::core::ptr::addr_of!((*this)._bitfield_1))
+                as u32)
         }
     }
     #[inline]
@@ -3339,16 +3456,32 @@ unsafe extern "C" {
     pub fn dkCmdBufSignalFence(obj: DkCmdBuf, fence: *mut DkFence, flush: bool);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufWaitVariable(obj: DkCmdBuf, var: *const DkVariable, op: DkVarCompareOp, value: u32);
+    pub fn dkCmdBufWaitVariable(
+        obj: DkCmdBuf,
+        var: *const DkVariable,
+        op: DkVarCompareOp,
+        value: u32,
+    );
 }
 unsafe extern "C" {
-    pub fn dkCmdBufSignalVariable(obj: DkCmdBuf, var: *const DkVariable, op: DkVarOp, value: u32, pos: DkPipelinePos);
+    pub fn dkCmdBufSignalVariable(
+        obj: DkCmdBuf,
+        var: *const DkVariable,
+        op: DkVarOp,
+        value: u32,
+        pos: DkPipelinePos,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufBarrier(obj: DkCmdBuf, mode: DkBarrier, invalidateFlags: u32);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufBindShaders(obj: DkCmdBuf, stageMask: u32, shaders: *const *const DkShader, numShaders: u32);
+    pub fn dkCmdBufBindShaders(
+        obj: DkCmdBuf,
+        stageMask: u32,
+        shaders: *const *const DkShader,
+        numShaders: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufBindUniformBuffers(
@@ -3413,25 +3546,48 @@ unsafe extern "C" {
     pub fn dkCmdBufBindColorWriteState(obj: DkCmdBuf, state: *const DkColorWriteState);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufBindBlendStates(obj: DkCmdBuf, firstId: u32, states: *const DkBlendState, numStates: u32);
+    pub fn dkCmdBufBindBlendStates(
+        obj: DkCmdBuf,
+        firstId: u32,
+        states: *const DkBlendState,
+        numStates: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufBindDepthStencilState(obj: DkCmdBuf, state: *const DkDepthStencilState);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufBindVtxAttribState(obj: DkCmdBuf, attribs: *const DkVtxAttribState, numAttribs: u32);
+    pub fn dkCmdBufBindVtxAttribState(
+        obj: DkCmdBuf,
+        attribs: *const DkVtxAttribState,
+        numAttribs: u32,
+    );
 }
 unsafe extern "C" {
-    pub fn dkCmdBufBindVtxBufferState(obj: DkCmdBuf, buffers: *const DkVtxBufferState, numBuffers: u32);
+    pub fn dkCmdBufBindVtxBufferState(
+        obj: DkCmdBuf,
+        buffers: *const DkVtxBufferState,
+        numBuffers: u32,
+    );
 }
 unsafe extern "C" {
-    pub fn dkCmdBufBindVtxBuffers(obj: DkCmdBuf, firstId: u32, buffers: *const DkBufExtents, numBuffers: u32);
+    pub fn dkCmdBufBindVtxBuffers(
+        obj: DkCmdBuf,
+        firstId: u32,
+        buffers: *const DkBufExtents,
+        numBuffers: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufBindIdxBuffer(obj: DkCmdBuf, format: DkIdxFormat, address: DkGpuAddr);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufSetViewports(obj: DkCmdBuf, firstId: u32, viewports: *const DkViewport, numViewports: u32);
+    pub fn dkCmdBufSetViewports(
+        obj: DkCmdBuf,
+        firstId: u32,
+        viewports: *const DkViewport,
+        numViewports: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufSetViewportSwizzles(
@@ -3445,7 +3601,12 @@ unsafe extern "C" {
     pub fn dkCmdBufSetSubpixelPrecisionBias(obj: DkCmdBuf, xbits: u32, ybits: u32);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufSetScissors(obj: DkCmdBuf, firstId: u32, scissors: *const DkScissor, numScissors: u32);
+    pub fn dkCmdBufSetScissors(
+        obj: DkCmdBuf,
+        firstId: u32,
+        scissors: *const DkScissor,
+        numScissors: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufSetDepthBias(obj: DkCmdBuf, constantFactor: f32, clamp: f32, slopeFactor: f32);
@@ -3493,7 +3654,13 @@ unsafe extern "C" {
     pub fn dkCmdBufSetPatchSize(obj: DkCmdBuf, size: u32);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufSetTessOuterLevels(obj: DkCmdBuf, level0: f32, level1: f32, level2: f32, level3: f32);
+    pub fn dkCmdBufSetTessOuterLevels(
+        obj: DkCmdBuf,
+        level0: f32,
+        level1: f32,
+        level2: f32,
+        level3: f32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufSetTessInnerLevels(obj: DkCmdBuf, level0: f32, level1: f32);
@@ -3505,7 +3672,12 @@ unsafe extern "C" {
     pub fn dkCmdBufTiledCacheOp(obj: DkCmdBuf, op: DkTiledCacheOp);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufClearColor(obj: DkCmdBuf, targetId: u32, clearMask: u32, clearData: *const ::core::ffi::c_void);
+    pub fn dkCmdBufClearColor(
+        obj: DkCmdBuf,
+        targetId: u32,
+        clearMask: u32,
+        clearData: *const ::core::ffi::c_void,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufClearDepthStencil(
@@ -3553,7 +3725,12 @@ unsafe extern "C" {
     pub fn dkCmdBufDrawIndexedIndirect(obj: DkCmdBuf, prim: DkPrimitive, indirect: DkGpuAddr);
 }
 unsafe extern "C" {
-    pub fn dkCmdBufDispatchCompute(obj: DkCmdBuf, numGroupsX: u32, numGroupsY: u32, numGroupsZ: u32);
+    pub fn dkCmdBufDispatchCompute(
+        obj: DkCmdBuf,
+        numGroupsX: u32,
+        numGroupsY: u32,
+        numGroupsZ: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufDispatchComputeIndirect(obj: DkCmdBuf, indirect: DkGpuAddr);
@@ -3569,7 +3746,12 @@ unsafe extern "C" {
     );
 }
 unsafe extern "C" {
-    pub fn dkCmdBufPushData(obj: DkCmdBuf, addr: DkGpuAddr, data: *const ::core::ffi::c_void, size: u32);
+    pub fn dkCmdBufPushData(
+        obj: DkCmdBuf,
+        addr: DkGpuAddr,
+        data: *const ::core::ffi::c_void,
+        size: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufCopyBuffer(obj: DkCmdBuf, srcAddr: DkGpuAddr, dstAddr: DkGpuAddr, size: u32);
@@ -3596,7 +3778,11 @@ unsafe extern "C" {
     );
 }
 unsafe extern "C" {
-    pub fn dkCmdBufResolveImage(obj: DkCmdBuf, srcView: *const DkImageView, dstView: *const DkImageView);
+    pub fn dkCmdBufResolveImage(
+        obj: DkCmdBuf,
+        srcView: *const DkImageView,
+        dstView: *const DkImageView,
+    );
 }
 unsafe extern "C" {
     pub fn dkCmdBufCopyBufferToImage(
@@ -3674,7 +3860,12 @@ unsafe extern "C" {
     pub fn dkImageLayoutGetAlignment(obj: *const DkImageLayout) -> u32;
 }
 unsafe extern "C" {
-    pub fn dkImageInitialize(obj: *mut DkImage, layout: *const DkImageLayout, memBlock: DkMemBlock, offset: u32);
+    pub fn dkImageInitialize(
+        obj: *mut DkImage,
+        layout: *const DkImageLayout,
+        memBlock: DkMemBlock,
+        offset: u32,
+    );
 }
 unsafe extern "C" {
     pub fn dkImageGetGpuAddr(obj: *const DkImage) -> DkGpuAddr;
@@ -3704,7 +3895,11 @@ unsafe extern "C" {
     pub fn dkSwapchainDestroy(obj: DkSwapchain);
 }
 unsafe extern "C" {
-    pub fn dkSwapchainAcquireImage(obj: DkSwapchain, imageSlot: *mut ::core::ffi::c_int, fence: *mut DkFence);
+    pub fn dkSwapchainAcquireImage(
+        obj: DkSwapchain,
+        imageSlot: *mut ::core::ffi::c_int,
+        fence: *mut DkFence,
+    );
 }
 unsafe extern "C" {
     pub fn dkSwapchainSetCrop(obj: DkSwapchain, left: i32, top: i32, right: i32, bottom: i32);
@@ -3714,11 +3909,23 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     #[link_name = "dkCmdBufBindUniformBuffer__extern"]
-    pub fn dkCmdBufBindUniformBuffer(obj: DkCmdBuf, stage: DkStage, id: u32, bufAddr: DkGpuAddr, bufSize: u32);
+    pub fn dkCmdBufBindUniformBuffer(
+        obj: DkCmdBuf,
+        stage: DkStage,
+        id: u32,
+        bufAddr: DkGpuAddr,
+        bufSize: u32,
+    );
 }
 unsafe extern "C" {
     #[link_name = "dkCmdBufBindStorageBuffer__extern"]
-    pub fn dkCmdBufBindStorageBuffer(obj: DkCmdBuf, stage: DkStage, id: u32, bufAddr: DkGpuAddr, bufSize: u32);
+    pub fn dkCmdBufBindStorageBuffer(
+        obj: DkCmdBuf,
+        stage: DkStage,
+        id: u32,
+        bufAddr: DkGpuAddr,
+        bufSize: u32,
+    );
 }
 unsafe extern "C" {
     #[link_name = "dkCmdBufBindTexture__extern"]
@@ -3730,7 +3937,11 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     #[link_name = "dkCmdBufBindRenderTarget__extern"]
-    pub fn dkCmdBufBindRenderTarget(obj: DkCmdBuf, colorTarget: *const DkImageView, depthTarget: *const DkImageView);
+    pub fn dkCmdBufBindRenderTarget(
+        obj: DkCmdBuf,
+        colorTarget: *const DkImageView,
+        depthTarget: *const DkImageView,
+    );
 }
 unsafe extern "C" {
     #[link_name = "dkCmdBufBindBlendState__extern"]

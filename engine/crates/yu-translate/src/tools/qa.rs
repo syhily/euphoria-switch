@@ -16,7 +16,13 @@ fn check(
                 continue;
             }
             let msg = format!("{} · {} · {}", f.message(), f.reason, f.doc);
-            writeln!(report, "{}\t{k}\t{msg}\t{}\t{text}", f.level.name(), get(jp, k)).unwrap();
+            writeln!(
+                report,
+                "{}\t{k}\t{msg}\t{}\t{text}",
+                f.level.name(),
+                get(jp, k)
+            )
+            .unwrap();
             if f.level.blocking() {
                 issues.push(Issue::new(
                     "hard",
@@ -181,7 +187,11 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     let mut rules: BTreeMap<String, String> = BTreeMap::new();
     let mut counts = HashMap::new();
-    for (prefix, list) in [("", &issues), ("pipeline_", &pipeline.issues), ("group_", &other)] {
+    for (prefix, list) in [
+        ("", &issues),
+        ("pipeline_", &pipeline.issues),
+        ("group_", &other),
+    ] {
         for i in list {
             *counts.entry(i.severity).or_insert(0usize) += 1;
             writeln!(
@@ -193,7 +203,8 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             )?;
         }
     }
-    let [hard, high, medium] = ["hard", "high", "medium"].map(|s| counts.get(s).copied().unwrap_or_default());
+    let [hard, high, medium] =
+        ["hard", "high", "medium"].map(|s| counts.get(s).copied().unwrap_or_default());
     let mut summary = format!(
         "# QA summary\n\n\
          - issues: {} (hard={hard}, high={high}, medium={medium})\n\
@@ -229,7 +240,10 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         ("terms.tsv", terms),
         ("examples.tsv", examples),
         ("address.tsv", addresses),
-        ("pipeline.tsv", pipeline.issues.iter().map(Issue::line).collect()),
+        (
+            "pipeline.tsv",
+            pipeline.issues.iter().map(Issue::line).collect(),
+        ),
         ("duplicate.tsv", duplicates),
         ("decision_dup.tsv", warnings.concat()),
         ("summary.md", summary.clone()),
@@ -238,7 +252,9 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     changes(files)?;
     println!("{summary}-> {}/summary.md", out.display());
-    Ok(i32::from(strict && (!counts.is_empty() || !warnings.is_empty())))
+    Ok(i32::from(
+        strict && (!counts.is_empty() || !warnings.is_empty()),
+    ))
 }
 
 fn reports(docs: &crate::review::documents::Index, c: &Corpus) -> (String, String) {
@@ -248,7 +264,11 @@ fn reports(docs: &crate::review::documents::Index, c: &Corpus) -> (String, Strin
         .enumerate()
         .map(|(i, r)| (key(r), (i, val(r, "translation"))))
         .collect();
-    let render = |m: BTreeMap<String, String>| m.into_iter().map(|(k, v)| format!("{k}\t{v}\n")).collect::<String>();
+    let render = |m: BTreeMap<String, String>| {
+        m.into_iter()
+            .map(|(k, v)| format!("{k}\t{v}\n"))
+            .collect::<String>()
+    };
     (
         render(docs.examples_check(&current).1),
         render(docs.address_warnings(&c.text, &c.jp)),
@@ -281,11 +301,15 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let jp = get(&c.jp, &k);
         println!("{k}\n日文：{jp}\n译文：{text}");
         for f in catalog.evaluate(&k, jp, text) {
-            for t in terms
-                .iter()
-                .filter(|t| t["source"] == f.source && t["doc"] != f.doc && f.level != crate::terms::Level::Hard)
-            {
-                println!("默认：{} → {} · {}", f.source, val(t, "expected"), val(t, "doc"));
+            for t in terms.iter().filter(|t| {
+                t["source"] == f.source && t["doc"] != f.doc && f.level != crate::terms::Level::Hard
+            }) {
+                println!(
+                    "默认：{} → {} · {}",
+                    f.source,
+                    val(t, "expected"),
+                    val(t, "doc")
+                );
             }
             println!("{} · {} · {} · {}", f.verdict, f.message(), f.reason, f.doc);
         }
@@ -335,7 +359,11 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
             let hints = catalog
                 .evaluate(k, jp, cn)
                 .into_iter()
-                .filter(|f| f.violation || q.contains(f.source) || !catalog.groups(f.source).is_disjoint(&groups))
+                .filter(|f| {
+                    f.violation
+                        || q.contains(f.source)
+                        || !catalog.groups(f.source).is_disjoint(&groups)
+                })
                 .map(|f| format!("{} {}", f.message(), f.doc))
                 .collect::<Vec<_>>();
             println!("{k}\t{jp}\t{cn}\t{}", hints.join("；"));
@@ -349,7 +377,10 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let mut choices = read(&p.group("choices", ""))?;
         let literals = read(&p.group("literals", ""))?;
         let mismatches = docs.contract.bindings.mismatches(&choices, &literals);
-        ensure!(mismatches.is_empty(), "选项与匹配点译文不一致：{mismatches:?}");
+        ensure!(
+            mismatches.is_empty(),
+            "选项与匹配点译文不一致：{mismatches:?}"
+        );
         choices.extend(literals);
         choices.extend(read(&p.group("characters", ""))?);
         docs.audit(&corpus.text, &corpus.jp, &choices)?;

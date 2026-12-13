@@ -67,7 +67,8 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
         .replace('>', "\\u003e")
         .replace('\u{2028}', "\\u2028")
         .replace('\u{2029}', "\\u2029");
-    let mut page = String::with_capacity(raw.len() + CSS.len() + JS.len() + tabs.len() + TEMPLATE.len());
+    let mut page =
+        String::with_capacity(raw.len() + CSS.len() + JS.len() + tabs.len() + TEMPLATE.len());
     let mut rest = TEMPLATE;
     while let Some((prefix, tail)) = rest.split_once("{{") {
         page.push_str(prefix);

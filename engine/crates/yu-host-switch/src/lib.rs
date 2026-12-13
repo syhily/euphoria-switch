@@ -67,7 +67,9 @@ impl SystemSave {
         if result == 0 {
             Ok(Self)
         } else {
-            Err(format!("failed to mount the system save data: 0x{result:08x}"))
+            Err(format!(
+                "failed to mount the system save data: 0x{result:08x}"
+            ))
         }
     }
 
@@ -88,7 +90,9 @@ impl SystemSave {
         let mut copied = false;
         for entry in entries.flatten() {
             let path = entry.path();
-            if !entry.file_type().is_ok_and(|kind| kind.is_file()) || path.extension().is_none_or(|ext| ext != "sd") {
+            if !entry.file_type().is_ok_and(|kind| kind.is_file())
+                || path.extension().is_none_or(|ext| ext != "sd")
+            {
                 continue;
             }
             let destination = Path::new(SWITCH_SAVE_ROOT).join(entry.file_name());
@@ -151,8 +155,12 @@ pub fn create_engine_at(
     true_names: bool,
     local_time: Option<yu_rt::HostLocalTime>,
 ) -> Result<Engine, String> {
-    std::fs::create_dir_all(save_root)
-        .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
+    std::fs::create_dir_all(save_root).map_err(|error| {
+        format!(
+            "failed to create the save directory {}: {error}",
+            save_root.display()
+        )
+    })?;
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     if let Some(patch_root) = patch_root {
         project.set_patch_root(Some(patch_root.to_path_buf()));
@@ -191,7 +199,11 @@ pub fn create_engine_at(
         },
         gpu_backend: yu_render::wgpu::GpuBackend::Gl,
         gpu_context,
-        font_bytes: vec![FONT_MISANS.to_vec(), FONT_OPPOSANS.to_vec(), FONT_OPPOSERIF.to_vec()],
+        font_bytes: vec![
+            FONT_MISANS.to_vec(),
+            FONT_OPPOSANS.to_vec(),
+            FONT_OPPOSERIF.to_vec(),
+        ],
         font: FontChoice::HostFont(0),
         font_lock: false,
         warm_text: true,
@@ -229,7 +241,10 @@ pub fn create_engine_at(
         .iter()
         .map(|name| format!("cgsys/config/{name}").into_bytes())
         .collect();
-        keys.extend([0, 1, 2, 3, 4, 5, 6, 7, 99].map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()));
+        keys.extend(
+            [0, 1, 2, 3, 4, 5, 6, 7, 99]
+                .map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()),
+        );
         keys.extend([b"cgsys/wide_left".to_vec(), b"cgsys/wide_right".to_vec()]);
         keys.extend(
             ["tab_sound", "tab_voice", "cfginit", "title", "back"]
@@ -275,17 +290,26 @@ pub fn run() -> Result<(), String> {
     system_save.migrate_legacy();
     let _system_save = system_save;
     let romfs = RomFs::mount();
-    let (data_root, patch_root) = if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
-        (SWITCH_ROMFS_DATA_ROOT, None)
-    } else {
-        (SWITCH_DATA_ROOT, romfs.0.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)))
-    };
+    let (data_root, patch_root) =
+        if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
+            (SWITCH_ROMFS_DATA_ROOT, None)
+        } else {
+            (
+                SWITCH_DATA_ROOT,
+                romfs.0.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)),
+            )
+        };
     let mut display = sdl::Display::new(1024, 768)?;
     let context = gpu::context()?;
     let mut presenter = gpu::GpuPresenter::new(&context)?;
 
     let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
-        .map(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
+        .map(|text| {
+            matches!(
+                text.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "on" | "yes"
+            )
+        })
         .unwrap_or(false);
     let engine_result = create_engine_with_gpu_and_patch(
         Path::new(data_root),

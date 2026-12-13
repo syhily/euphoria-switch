@@ -283,7 +283,11 @@ impl MovieHost for PlmMovieHost {
         self.take_audio_limited(out, usize::MAX)
     }
 
-    fn take_audio_limited(&mut self, out: &mut Vec<i16>, max_frames: usize) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(
+        &mut self,
+        out: &mut Vec<i16>,
+        max_frames: usize,
+    ) -> Option<MovieAudioInfo> {
         if !self.has_audio || self.audio_rate == 0 {
             return None;
         }
@@ -359,11 +363,21 @@ mod tests {
         let frame = host.frame(500).expect("frame at 0.5s");
         assert_eq!((frame.width, frame.height), (800, 600));
         assert_eq!(frame.rgba.len(), 800 * 600 * 4);
-        assert!(frame.rgba.chunks_exact(4).all(|p| p[3] == 255), "alpha is always 255");
+        assert!(
+            frame.rgba.chunks_exact(4).all(|p| p[3] == 255),
+            "alpha is always 255"
+        );
 
-        let distinct: std::collections::BTreeSet<[u8; 4]> =
-            frame.rgba.chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]).collect();
-        assert!(distinct.len() > 64, "too few distinct colors: {}", distinct.len());
+        let distinct: std::collections::BTreeSet<[u8; 4]> = frame
+            .rgba
+            .chunks_exact(4)
+            .map(|p| [p[0], p[1], p[2], p[3]])
+            .collect();
+        assert!(
+            distinct.len() > 64,
+            "too few distinct colors: {}",
+            distinct.len()
+        );
 
         host.set_playing(false).expect("pause");
         let paused = host.frame(10_000).expect("paused frame");
@@ -416,7 +430,10 @@ mod tests {
                 nonzero |= pcm.iter().any(|s| *s != 0);
             }
         }
-        assert!(host.audio_packets() > 0, "should decode at least one MP2 packet");
+        assert!(
+            host.audio_packets() > 0,
+            "should decode at least one MP2 packet"
+        );
         assert!(
             frames > 40_000,
             "a 1.5s movie should deliver >0.8s of audio, got {frames} frames"

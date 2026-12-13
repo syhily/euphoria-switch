@@ -46,7 +46,9 @@ impl Index {
                     "词组|日文词形" => format!("词组 {}", c[0]),
                     "规则 ID|判定|等级|处理" => format!("检测器 {}", c[0]),
                     "场景|类型|审校要点" => format!("声线 {section} {} {}", c[0], c[1]),
-                    "说话人|日文称呼|对象|对读译法" => format!("称呼 {} {}", c[0], c[1]),
+                    "说话人|日文称呼|对象|对读译法" => {
+                        format!("称呼 {} {}", c[0], c[1])
+                    }
                     "核对方式|事件|对应 key|取舍依据" => format!("关联 {}", c[1]),
                     "场景|类型|事件|审校要点" => format!("场景要点 {} {}", c[0], c[1]),
                     "场景|H 行|主要说话人|样例 key" => format!("场景 {}", c[0]),
@@ -95,13 +97,18 @@ impl Inventory {
             };
             let weakened = old.len() > new.len()
                 || match key.split_whitespace().next().unwrap() {
-                    "检测器" | "词条" => old.iter().map(level).max() > new.iter().map(level).max(),
+                    "检测器" | "词条" => {
+                        old.iter().map(level).max() > new.iter().map(level).max()
+                    }
                     "语境" | "豁免" | "限定" => old
                         .iter()
                         .map(|s| s.split(" | ").take(3).collect::<Vec<_>>())
-                        .ne(new.iter().map(|s| s.split(" | ").take(3).collect::<Vec<_>>())),
+                        .ne(new
+                            .iter()
+                            .map(|s| s.split(" | ").take(3).collect::<Vec<_>>())),
                     "关联" => {
-                        old.iter().any(|s| s.starts_with("逐字 |")) && new.iter().all(|s| !s.starts_with("逐字 |"))
+                        old.iter().any(|s| s.starts_with("逐字 |"))
+                            && new.iter().all(|s| !s.starts_with("逐字 |"))
                     }
                     _ => false,
                 };
@@ -140,7 +147,9 @@ mod tests {
         let a = "| クリア | 通关 | 固定 | — |";
         let b = "| 後輩 | 后辈 | 复核 | — |";
         let original = inventory(&format!("{a}\n{b}"));
-        assert!(inventory(&format!("{b}\n{a}")).compare(&original).is_empty());
+        assert!(inventory(&format!("{b}\n{a}"))
+            .compare(&original)
+            .is_empty());
         assert_eq!(inventory(b).compare(&original).len(), 1);
         assert_eq!(
             inventory(&format!("{a}\n{b}").replace("固定", "参考"))

@@ -86,8 +86,8 @@ impl Default for TextFontState {
         Self {
             sx: 0x14,
             sy: 0x14,
-            color: 0x00FF_FFFF,
-            color2: 0x00FF_FFFF,
+            color: 0x00ff_ffff,
+            color2: 0x00ff_ffff,
             antialias: 1,
             gradation: 0,
             bold: 0,
@@ -288,7 +288,7 @@ impl TextState {
             if width > 1 {
                 out.extend_from_slice(&bytes[i..end]);
             } else {
-                out.push(if (0x20..=0x7E).contains(&b) { b } else { 0x20 });
+                out.push(if (0x20..=0x7e).contains(&b) { b } else { 0x20 });
             }
             i = end;
         }
@@ -528,7 +528,9 @@ impl TextState {
         let idx = self.reveal_flags;
 
         let len = if self.codec == yu_format::Codec::Utf8 {
-            self.codec.unit_len_at(&self.bytes, self.reveal_bytes).max(1)
+            self.codec
+                .unit_len_at(&self.bytes, self.reveal_bytes)
+                .max(1)
         } else {
             1 + usize::from(self.flags[idx] == flag::FULL)
         };
@@ -576,7 +578,9 @@ impl TextState {
             return false;
         }
 
-        if self.flags[idx] == flag::FULL && KINSOKU_LINE_START.contains(&self.bytes_at(self.reveal_bytes)) {
+        if self.flags[idx] == flag::FULL
+            && KINSOKU_LINE_START.contains(&self.bytes_at(self.reveal_bytes))
+        {
             let _ = self.draw_span(2, idx);
             return true;
         }
@@ -625,8 +629,8 @@ impl TextState {
         match name {
             "SX" => self.font.sx = value.clamp(0, 0x100) as i32,
             "SY" => self.font.sy = value.clamp(0, 0x100) as i32,
-            "COLOR" => self.font.color = (value as u32) & 0x00FF_FFFF,
-            "COLOR2" => self.font.color2 = (value as u32) & 0x00FF_FFFF,
+            "COLOR" => self.font.color = (value as u32) & 0x00ff_ffff,
+            "COLOR2" => self.font.color2 = (value as u32) & 0x00ff_ffff,
             "ANTIALIASING" => self.font.antialias = value as u8,
             "GRADATION" => self.font.gradation = value.clamp(0, 8) as u8,
             "BOLD" => self.font.bold = value as u8,
@@ -748,14 +752,25 @@ mod tests {
         assert_eq!(t.cells[1].delay, 15, "full-width WAIT");
         assert_eq!(t.cells[2].fg, 0x11_2233);
         assert_eq!(t.cells[2].bg, 0x44_5566);
-        assert_eq!((t.cells[2].antialias, t.cells[2].gradation, t.cells[2].bold), (1, 3, 1));
+        assert_eq!(
+            (t.cells[2].antialias, t.cells[2].gradation, t.cells[2].bold),
+            (1, 3, 1)
+        );
     }
 
     #[test]
     fn legacy_fold_preserves_undecodable_pairs_and_dangling_leads() {
-        for codec in [yu_format::Codec::Cp932, yu_format::Codec::Gbk, yu_format::Codec::Big5] {
+        for codec in [
+            yu_format::Codec::Cp932,
+            yu_format::Codec::Gbk,
+            yu_format::Codec::Big5,
+        ] {
             let bytes = b"A\x82\x01\x82\x7f\x82";
-            assert_eq!(TextState::fold_text_out_bytes(codec, bytes), bytes, "{codec:?}");
+            assert_eq!(
+                TextState::fold_text_out_bytes(codec, bytes),
+                bytes,
+                "{codec:?}"
+            );
         }
     }
 
@@ -765,7 +780,10 @@ mod tests {
         t.wait_ms = 15;
         t.append_text(b"\x82\x01A\x82");
         assert_eq!(t.flags, b"212");
-        assert_eq!(t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(), [15, 7, 15]);
+        assert_eq!(
+            t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(),
+            [15, 7, 15]
+        );
         t.advance_reveal(100, false, true);
         let glyphs: Vec<_> = t
             .steps
@@ -775,7 +793,10 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(glyphs, [(b"\x82\x01".as_slice(), true), (b"A".as_slice(), false)]);
+        assert_eq!(
+            glyphs,
+            [(b"\x82\x01".as_slice(), true), (b"A".as_slice(), false)]
+        );
         assert_eq!(
             (t.reveal_bytes, t.reveal_flags),
             (3, 2),
@@ -908,9 +929,18 @@ mod tests {
         t.steps.push(TextStep::PageClear);
         t.clear();
         assert!(t.flags.is_empty() && t.bytes.is_empty());
-        assert_eq!(t.cursor_x, 7, "engine CLEAR does not reset the cursor at +0x14");
-        assert_eq!(t.cursor_y, 9, "engine CLEAR does not reset the cursor at +0x18");
-        assert!(t.click, "engine CLEAR does not reset the click state at +0x35");
+        assert_eq!(
+            t.cursor_x, 7,
+            "engine CLEAR does not reset the cursor at +0x14"
+        );
+        assert_eq!(
+            t.cursor_y, 9,
+            "engine CLEAR does not reset the cursor at +0x18"
+        );
+        assert!(
+            t.click,
+            "engine CLEAR does not reset the click state at +0x35"
+        );
         assert_eq!(t.steps.len(), 1, "CLEAR does not clear committed glyphs");
     }
 
@@ -1108,7 +1138,10 @@ mod tests {
         t.append_text(b"A");
         t.push_flag(flag::END);
         t.advance_reveal(1000, false, false);
-        assert_eq!(t.reveal_flags, 0, "state+0x00==0: official returns immediately");
+        assert_eq!(
+            t.reveal_flags, 0,
+            "state+0x00==0: official returns immediately"
+        );
         assert!(t.steps.is_empty());
     }
 
@@ -1132,16 +1165,16 @@ mod tests {
     #[test]
     fn text_out_fold_keeps_lead_pairs_and_spaces_controls() {
         use yu_format::Codec;
-        let bytes = [0x41u8, 0x01, 0x7F, 0x82, 0xB1, 0x20, 0x7E];
+        let bytes = [0x41u8, 0x01, 0x7f, 0x82, 0xb1, 0x20, 0x7e];
         assert_eq!(
             TextState::fold_text_out_bytes(Codec::Cp932, &bytes),
-            vec![0x41, 0x20, 0x20, 0x82, 0xB1, 0x20, 0x7E],
+            vec![0x41, 0x20, 0x20, 0x82, 0xb1, 0x20, 0x7e],
             "0x01/0x7F fold to space; CP932 0x82B1 passes through; 0x20/0x7E kept"
         );
 
         assert_eq!(
-            TextState::fold_text_out_bytes(Codec::Big5, &[0xA1, 0x41]),
-            vec![0xA1, 0x41]
+            TextState::fold_text_out_bytes(Codec::Big5, &[0xa1, 0x41]),
+            vec![0xa1, 0x41]
         );
     }
 }

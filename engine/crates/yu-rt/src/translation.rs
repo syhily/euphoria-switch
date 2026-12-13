@@ -85,7 +85,10 @@ pub struct TranslationTable {
 impl TranslationTable {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.words.is_empty() && self.scenarios.is_empty() && self.calls.is_empty() && self.literals.is_empty()
+        self.words.is_empty()
+            && self.scenarios.is_empty()
+            && self.calls.is_empty()
+            && self.literals.is_empty()
     }
 
     #[must_use]
@@ -135,7 +138,14 @@ impl TranslationTable {
         }
     }
 
-    pub fn insert_literal(&mut self, script_id: u32, pc: u32, window: u16, segment: u32, bytes: Vec<u8>) {
+    pub fn insert_literal(
+        &mut self,
+        script_id: u32,
+        pc: u32,
+        window: u16,
+        segment: u32,
+        bytes: Vec<u8>,
+    ) {
         if bytes.is_empty() {
             return;
         }
@@ -161,7 +171,12 @@ impl TranslationTable {
             .collect()
     }
 
-    pub fn lookup_literals(&mut self, script_id: u32, pc: u32, window: u16) -> Option<Vec<LiteralSegment>> {
+    pub fn lookup_literals(
+        &mut self,
+        script_id: u32,
+        pc: u32,
+        window: u16,
+    ) -> Option<Vec<LiteralSegment>> {
         self.literals.get(&(script_id, pc, window)).cloned()
     }
 
@@ -251,9 +266,18 @@ mod tests {
 
     #[test]
     fn normalizes_scenario_paths() {
-        assert_eq!(normalize_scenario_path("scenario\\Foo.TXT"), "scenario/foo.txt");
-        assert_eq!(normalize_scenario_path("./scenario/foo.txt"), "scenario/foo.txt");
-        assert_eq!(normalize_scenario_path("/scenario/foo.txt"), "scenario/foo.txt");
+        assert_eq!(
+            normalize_scenario_path("scenario\\Foo.TXT"),
+            "scenario/foo.txt"
+        );
+        assert_eq!(
+            normalize_scenario_path("./scenario/foo.txt"),
+            "scenario/foo.txt"
+        );
+        assert_eq!(
+            normalize_scenario_path("/scenario/foo.txt"),
+            "scenario/foo.txt"
+        );
     }
 
     #[test]
@@ -293,7 +317,10 @@ mod tests {
             table.translate_call_arg(5, 12, 0, Value::Str(b"old".to_vec())),
             Value::Str(b"name".to_vec())
         );
-        assert_eq!(table.translate_call_arg(5, 12, 0, Value::Int(1)), Value::Int(1));
+        assert_eq!(
+            table.translate_call_arg(5, 12, 0, Value::Int(1)),
+            Value::Int(1)
+        );
         assert_eq!(
             table.translate_call_arg(5, 12, 7, Value::Str(b"x".to_vec())),
             Value::Str(b"x".to_vec())

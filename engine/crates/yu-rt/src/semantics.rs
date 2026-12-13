@@ -95,7 +95,11 @@ impl SemanticProfile {
             } else {
                 TextMode::Attributes
             },
-            textinfo: if v555 { TextInfoMode::Inert } else { TextInfoMode::Query },
+            textinfo: if v555 {
+                TextInfoMode::Inert
+            } else {
+                TextInfoMode::Query
+            },
             returncode: if v555 {
                 ReturnCodeMode::EndOnly
             } else {
@@ -200,13 +204,20 @@ mod tests {
         assert!(p.partial_index);
         assert_eq!(p.save_image, SaveImageMode::ContainerProfile);
         assert!(p.save_mem_pack);
-        assert!(!p.is_v555(), "the exact-555 predicate must not swallow 0.500");
+        assert!(
+            !p.is_v555(),
+            "the exact-555 predicate must not swallow 0.500"
+        );
         assert!(p.is_v555_family());
 
         for version in [501, 530, 554] {
             let p = SemanticProfile::from_yscm_version(version);
             assert_eq!(p.ysc_version, version);
-            assert_eq!(p.window_payload, WindowPayloadMode::RecordDelimited, "{version}");
+            assert_eq!(
+                p.window_payload,
+                WindowPayloadMode::RecordDelimited,
+                "{version}"
+            );
             assert_eq!(p.text, TextMode::FileArray, "{version}");
             assert_eq!(p.textinfo, TextInfoMode::Inert, "{version}");
             assert_eq!(p.returncode, ReturnCodeMode::EndOnly, "{version}");
@@ -216,7 +227,10 @@ mod tests {
             assert!(p.partial_index, "{version}");
             assert_eq!(p.save_image, SaveImageMode::ContainerProfile, "{version}");
             assert!(p.save_mem_pack, "{version}");
-            assert!(!p.is_v555(), "{version}: the exact-555 predicate must not swallow 554");
+            assert!(
+                !p.is_v555(),
+                "{version}: the exact-555 predicate must not swallow 554"
+            );
             assert!(p.is_v555_family(), "{version}");
         }
 

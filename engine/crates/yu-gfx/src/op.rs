@@ -246,7 +246,10 @@ impl ImageAction {
 
     #[must_use]
     pub fn is_color_filter(&self) -> bool {
-        matches!(self, Self::Other("meido" | "saido" | "akarusa" | "mono" | "sepia"))
+        matches!(
+            self,
+            Self::Other("meido" | "saido" | "akarusa" | "mono" | "sepia")
+        )
     }
 
     pub fn is_in_place_filter(&self) -> bool {
@@ -296,7 +299,10 @@ impl ImageAction {
     }
 
     pub fn is_bilinear_scale(&self) -> bool {
-        matches!(self, Self::SizeBilinear | Self::Other("size3" | "size4" | "size5"))
+        matches!(
+            self,
+            Self::SizeBilinear | Self::Other("size3" | "size4" | "size5")
+        )
     }
 }
 

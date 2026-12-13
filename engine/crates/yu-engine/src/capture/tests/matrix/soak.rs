@@ -43,14 +43,21 @@ fn rss_kib() -> usize {
         .output()
         .unwrap();
     assert!(out.status.success());
-    std::str::from_utf8(&out.stdout).unwrap().trim().parse().unwrap()
+    std::str::from_utf8(&out.stdout)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap()
 }
 
 impl Monitor {
     fn sample(&mut self, gpu: Option<&mut WgpuRenderer>, frame: &CompositorFrame) {
         let mut sample = [0; 6];
         if let Some(gpu) = gpu {
-            gpu.context().device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            gpu.context()
+                .device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .unwrap();
             let out = gpu.render_frame_streaming(frame).unwrap();
             check_report(&out.report).unwrap();
             let t = gpu.texture_inventory();
@@ -76,7 +83,9 @@ impl Monitor {
     }
 
     fn verify(&self) {
-        let names = ["surfaces", "textures", "bytes", "owners", "frozen", "rss_kib"];
+        let names = [
+            "surfaces", "textures", "bytes", "owners", "frozen", "rss_kib",
+        ];
         let n = self.samples.len();
         assert!(n >= 20);
         for (index, name) in names.iter().enumerate() {
@@ -88,8 +97,16 @@ impl Monitor {
             let early = median(&self.samples[5..10]);
             let late = median(&self.samples[n - 5..]);
             eprintln!("soak: median {name} {early} -> {late}");
-            let allowance = if index == 5 { (early / 20).max(4096) } else { 0 };
-            assert!(late <= early + allowance, "{name} growth: {:?}", self.samples);
+            let allowance = if index == 5 {
+                (early / 20).max(4096)
+            } else {
+                0
+            };
+            assert!(
+                late <= early + allowance,
+                "{name} growth: {:?}",
+                self.samples
+            );
         }
     }
 
@@ -112,12 +129,17 @@ impl Monitor {
         assert_eq!(frame.frozen_pixels.len(), alive, "frame={n}");
         check_report(&runner.soft.render_frame(frame).report)?;
         if let Some(gpu) = &mut runner.gpu {
-            let out = gpu.render_frame_streaming(frame).map_err(|_| Failure::RenderError)?;
+            let out = gpu
+                .render_frame_streaming(frame)
+                .map_err(|_| Failure::RenderError)?;
             check_report(&out.report)?;
             gpu.refresh_snapshot_registry();
             let s = gpu.surface_stats();
             let t = gpu.texture_inventory();
-            assert!(s.last_recycled <= s.retirement_completed && s.retirement_completed <= s.retirement_submitted);
+            assert!(
+                s.last_recycled <= s.retirement_completed
+                    && s.retirement_completed <= s.retirement_submitted
+            );
             assert!(s.pooled_bytes + s.pending_bytes <= 64 * 1024 * 1024);
             assert_eq!(t.frozen_versions, alive, "frame={n}");
             assert_eq!(t.registered_versions, alive, "frame={n}");
@@ -128,7 +150,9 @@ impl Monitor {
         }
         for (i, bytes) in model.layers.iter().enumerate() {
             let Some(expected) = bytes else { continue };
-            let layer = gfx.layer(&yu_gfx::path::normalize(NAMES[i], None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(NAMES[i], None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("missing snapshot {i} at frame {n}")
             };
@@ -137,12 +161,20 @@ impl Monitor {
             }
             compare(
                 i,
-                &runner.soft.snapshot_surface(id).ok_or(Failure::Missing(i))?.rgba,
+                &runner
+                    .soft
+                    .snapshot_surface(id)
+                    .ok_or(Failure::Missing(i))?
+                    .rgba,
                 expected,
             )?;
             if n % 17 == 1 || n == cycles * 4 + 1 {
                 if let Some(gpu) = &mut runner.gpu {
-                    compare(i, &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba, expected)?;
+                    compare(
+                        i,
+                        &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba,
+                        expected,
+                    )?;
                 }
             }
         }
@@ -173,7 +205,9 @@ fn stress(cycles: usize, gpu: bool) {
         })
         .unwrap();
     assert_eq!(monitor.frames, cycles * 4 + 2);
-    for store in std::iter::once(runner.soft.textures()).chain(runner.gpu.as_ref().map(WgpuRenderer::textures)) {
+    for store in std::iter::once(runner.soft.textures())
+        .chain(runner.gpu.as_ref().map(WgpuRenderer::textures))
+    {
         assert_eq!((store.decoded_count(), store.evicted_count()), (0, 0));
         assert_eq!((store.cache_len(), store.resident_bytes()), (4, 560));
     }
@@ -202,7 +236,8 @@ fn persistent_reader_across_rebuilds() {
 #[test]
 #[ignore = "continuous stream, optionally with a GPU adapter"]
 fn continuous() {
-    let cycles = std::env::var("YU_MATRIX_CYCLES").map_or(2500, |s| s.parse().expect("numeric cycle count"));
+    let cycles =
+        std::env::var("YU_MATRIX_CYCLES").map_or(2500, |s| s.parse().expect("numeric cycle count"));
     assert!((1000..=10_000_000).contains(&cycles));
     stress(cycles, std::env::var("YU_MATRIX_GPU").as_deref() == Ok("1"));
 }

@@ -9,7 +9,11 @@ pub(crate) struct YuEvent {
     pub(crate) y: f32,
 }
 
-pub(crate) fn apply_axis_event(pointer_stick: &mut (f32, f32), scroll_y: &mut f32, event: &YuEvent) {
+pub(crate) fn apply_axis_event(
+    pointer_stick: &mut (f32, f32),
+    scroll_y: &mut f32,
+    event: &YuEvent,
+) {
     match event.kind {
         5 => pointer_stick.0 = event.x,
         6 => pointer_stick.1 = event.x,
@@ -144,8 +148,8 @@ pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::{
-        advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, pointer_velocity,
-        HostAction, PointerMotion, YuEvent,
+        advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code,
+        pointer_velocity, HostAction, PointerMotion, YuEvent,
     };
 
     #[test]
@@ -253,7 +257,10 @@ mod tests {
         assert_eq!(HostAction::SaveMenu.label(), b"ES.GAMEMAIN.BTN.SAVE.ON");
         assert_eq!(HostAction::LoadMenu.label(), b"ES.GAMEMAIN.BTN.LOAD.ON");
         assert_eq!(HostAction::Config.label(), b"ES.GAMEMAIN.BTN.MENU.ON");
-        assert_eq!(HostAction::QuickSave.label(), b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd");
+        assert_eq!(
+            HostAction::QuickSave.label(),
+            b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd"
+        );
     }
 
     #[test]

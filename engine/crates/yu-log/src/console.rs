@@ -146,17 +146,24 @@ fn color_state() -> &'static (bool, Option<&'static str>) {
         if std::io::stderr().is_terminal() {
             (true, None)
         } else {
-            (false, Some("stderr is not a terminal (force with --color on)"))
+            (
+                false,
+                Some("stderr is not a terminal (force with --color on)"),
+            )
         }
     })
 }
 
 fn no_color_set() -> bool {
-    std::env::var_os("NO_COLOR").map(|v| !v.is_empty()).unwrap_or(false)
+    std::env::var_os("NO_COLOR")
+        .map(|v| !v.is_empty())
+        .unwrap_or(false)
 }
 
 fn clicolor_force() -> bool {
-    std::env::var("CLICOLOR_FORCE").map(|v| v == "1").unwrap_or(false)
+    std::env::var("CLICOLOR_FORCE")
+        .map(|v| v == "1")
+        .unwrap_or(false)
 }
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
@@ -166,7 +173,10 @@ pub fn init_process_start() {
 }
 
 fn elapsed_secs() -> f64 {
-    STARTED.get().map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)
+    STARTED
+        .get()
+        .map(|t| t.elapsed().as_secs_f64())
+        .unwrap_or(0.0)
 }
 
 pub const TIME_COLOR: &str = "90";
@@ -199,7 +209,14 @@ pub fn channel_color(channel: &str) -> &'static str {
     }
 }
 
-pub fn format_line(secs: f64, word: &str, color_code: &str, channel: &str, body: &str, color: bool) -> String {
+pub fn format_line(
+    secs: f64,
+    word: &str,
+    color_code: &str,
+    channel: &str,
+    body: &str,
+    color: bool,
+) -> String {
     let mut out = String::with_capacity(body.len() + 72);
     if color {
         out.push_str("\x1b[90m");
@@ -208,7 +225,10 @@ pub fn format_line(secs: f64, word: &str, color_code: &str, channel: &str, body:
 
         out.push_str(&format!("\x1b[1;{color_code}m{word:<5}\x1b[0m "));
 
-        out.push_str(&format!("\x1b[{}m[{channel}]\x1b[0m ", channel_color(channel)));
+        out.push_str(&format!(
+            "\x1b[{}m[{channel}]\x1b[0m ",
+            channel_color(channel)
+        ));
     } else {
         out.push_str(&format!("[{secs:>+9.3}s] {word:<5} [{channel}] "));
     }
@@ -237,7 +257,9 @@ pub fn format_line(secs: f64, word: &str, color_code: &str, channel: &str, body:
 pub fn loc_display(loc: &Loc) -> Option<String> {
     match loc {
         Loc::Script { file, pc, .. } => Some(format!("{file} pc{pc}")),
-        Loc::Data { path, offset } => Some(format!("{}+0x{offset:x}", String::from_utf8_lossy(path))),
+        Loc::Data { path, offset } => {
+            Some(format!("{}+0x{offset:x}", String::from_utf8_lossy(path)))
+        }
         Loc::Table { name } => Some(format!("table {name}")),
         Loc::None => None,
     }
@@ -479,7 +501,10 @@ impl Console {
         Self {
             opts,
 
-            out: Box::new(std::io::BufWriter::with_capacity(64 * 1024, std::io::stderr())),
+            out: Box::new(std::io::BufWriter::with_capacity(
+                64 * 1024,
+                std::io::stderr(),
+            )),
             seen: HashMap::new(),
             recent: VecDeque::with_capacity(recent_cap.min(1024)),
         }
@@ -522,7 +547,11 @@ impl Console {
             let _ = self.out.flush();
         }
         if self.opts.recent_cap > 0 {
-            let plain = if self.opts.color { strip_ansi(&line) } else { line };
+            let plain = if self.opts.color {
+                strip_ansi(&line)
+            } else {
+                line
+            };
             if self.recent.len() == self.opts.recent_cap {
                 self.recent.pop_front();
             }
@@ -585,7 +614,9 @@ impl Console {
                 line,
                 matches!(
                     diag.severity,
-                    crate::Severity::Fatal | crate::Severity::Recoverable | crate::Severity::Unimplemented
+                    crate::Severity::Fatal
+                        | crate::Severity::Recoverable
+                        | crate::Severity::Unimplemented
                 ),
             );
         }
@@ -599,7 +630,13 @@ impl Console {
         self.emit_facade_inner(level, target, message, false);
     }
 
-    fn emit_facade_inner(&mut self, level: FacadeLevel, target: &str, message: &str, write_file: bool) {
+    fn emit_facade_inner(
+        &mut self,
+        level: FacadeLevel,
+        target: &str,
+        message: &str,
+        write_file: bool,
+    ) {
         if write_file {
             if let Some(file) = &self.opts.file {
                 file.write_log_line(level.as_str(), target, message);
@@ -614,7 +651,10 @@ impl Console {
             &body,
             self.opts.color,
         );
-        self.write_line(line, matches!(level, FacadeLevel::Error | FacadeLevel::Warn));
+        self.write_line(
+            line,
+            matches!(level, FacadeLevel::Error | FacadeLevel::Warn),
+        );
     }
 
     pub fn emit_host(&mut self, level: HostLevel, channel: &str, message: &str) {
@@ -654,7 +694,10 @@ impl Console {
             .map(|entry| {
                 if entry.cached_line.is_empty() {
                     let body = if entry.count > 1 {
-                        format!("{} @ {} x{}: {}", entry.code, entry.loc, entry.count, entry.detail)
+                        format!(
+                            "{} @ {} x{}: {}",
+                            entry.code, entry.loc, entry.count, entry.detail
+                        )
                     } else if entry.loc.is_empty() {
                         format!("{}: {}", entry.code, entry.detail)
                     } else {
@@ -712,7 +755,10 @@ impl ConsoleHandle {
     }
 
     fn with_lock<R>(&self, f: impl FnOnce(&mut Console) -> R) -> Option<R> {
-        let mut console = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut console = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         Some(f(&mut console))
     }
 
@@ -737,7 +783,8 @@ impl ConsoleHandle {
     }
 
     pub fn recent_snapshot(&self) -> Vec<String> {
-        self.with_lock(|console| console.recent_snapshot()).unwrap_or_default()
+        self.with_lock(|console| console.recent_snapshot())
+            .unwrap_or_default()
     }
 
     pub fn clear_recent(&self) {
@@ -745,7 +792,8 @@ impl ConsoleHandle {
     }
 
     pub fn summary_lines(&self) -> Vec<String> {
-        self.with_lock(|console| console.summary_lines()).unwrap_or_default()
+        self.with_lock(|console| console.summary_lines())
+            .unwrap_or_default()
     }
 
     pub fn flush(&self) {
@@ -777,8 +825,7 @@ pub fn facade_line_to_stderr(level: FacadeLevel, target: &str, message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::code;
-    use crate::Boundary;
+    use crate::{code, Boundary};
 
     fn gfx_diag() -> Diag {
         Diag::unimplemented("gfx.imageop.unsupported", Boundary::Domain)
@@ -804,7 +851,9 @@ mod tests {
         );
         let warn = format_line(12.345, "WARN", "33", "gfx", "c", true);
         assert!(
-            warn.starts_with("\x1b[90m[  +12.345s]\x1b[0m \x1b[1;33mWARN \x1b[0m \x1b[35m[gfx]\x1b[0m \x1b[33mc"),
+            warn.starts_with(
+                "\x1b[90m[  +12.345s]\x1b[0m \x1b[1;33mWARN \x1b[0m \x1b[35m[gfx]\x1b[0m \x1b[33mc"
+            ),
             "{warn}"
         );
     }
@@ -861,12 +910,16 @@ mod tests {
         console.emit_diag(&gfx_diag(), 1);
         console.emit_diag(&gfx_diag(), 1);
         console.emit_diag(&gfx_diag(), 1);
-        let other = Diag::recoverable(code::vfs::MISSING, Boundary::Data).with_detail("entry not found");
+        let other =
+            Diag::recoverable(code::vfs::MISSING, Boundary::Data).with_detail("entry not found");
         console.emit_diag(&other, 1);
         assert_eq!(console.agg_len(), 2);
         let lines = console.summary_lines();
         assert_eq!(lines.len(), 2);
-        assert!(lines[0].contains("x3"), "descending by frequency: {lines:?}");
+        assert!(
+            lines[0].contains("x3"),
+            "descending by frequency: {lines:?}"
+        );
         assert!(lines[0].contains("[gfx]"));
         assert!(lines[1].contains("vfs.missing"));
     }
@@ -917,10 +970,20 @@ mod tests {
             file: None,
         });
         console.emit_diag(&gfx_diag(), 2);
-        console.emit_diag(&Diag::info("table.fallback", Boundary::Table).with_detail("abi"), 1);
+        console.emit_diag(
+            &Diag::info("table.fallback", Boundary::Table).with_detail("abi"),
+            1,
+        );
         let summary = console.summary_lines();
-        assert_eq!(summary.len(), 2, "the default (info) summary keeps level info");
-        assert!(summary[0].contains("x2"), "descending by frequency: {summary:?}");
+        assert_eq!(
+            summary.len(),
+            2,
+            "the default (info) summary keeps level info"
+        );
+        assert!(
+            summary[0].contains("x2"),
+            "descending by frequency: {summary:?}"
+        );
     }
 
     #[test]
@@ -985,7 +1048,11 @@ mod tests {
             "{diag_line}"
         );
         let back = Diag::from_json_line(diag_line).unwrap();
-        assert_eq!(back, gfx_diag(), "sub prefix does not affect Diag round-trips");
+        assert_eq!(
+            back,
+            gfx_diag(),
+            "sub prefix does not affect Diag round-trips"
+        );
         let log_line = lines.next().unwrap();
         assert_eq!(
             log_line,
@@ -1008,11 +1075,16 @@ mod tests {
             recent_cap: 0,
             file: Some(file.clone()),
         });
-        let verbose = Diag::new("rt.product.trace", Severity::Verbose, Boundary::Script).with_detail("PRODUCT[COM=3]");
+        let verbose = Diag::new("rt.product.trace", Severity::Verbose, Boundary::Script)
+            .with_detail("PRODUCT[COM=3]");
         console.emit_diag(&verbose, 1);
         console.emit_host(HostLevel::Verbose, "host", "frame 60 sample");
 
-        console.emit_facade_console_only(crate::facade::FacadeLevel::Warn, "fontdb", "already written by facade");
+        console.emit_facade_console_only(
+            crate::facade::FacadeLevel::Warn,
+            "fontdb",
+            "already written by facade",
+        );
         console.flush();
         file.flush();
         assert!(
@@ -1024,7 +1096,8 @@ mod tests {
             1,
             "aggregation still counts; the verbose level shows the details"
         );
-        let recoverable = Diag::recoverable("sv.path.escape", Boundary::Data).with_detail("outside root");
+        let recoverable =
+            Diag::recoverable("sv.path.escape", Boundary::Data).with_detail("outside root");
         console.emit_diag(&recoverable, 1);
         console.flush();
         file.flush();

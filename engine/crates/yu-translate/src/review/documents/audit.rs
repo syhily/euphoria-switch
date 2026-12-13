@@ -30,7 +30,9 @@ fn rows<'a>(raw: &'a str, section: &str, header: &[&str]) -> Result<Vec<(usize, 
         let n = i + 1;
         let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
         ensure!(
-            line.ends_with('|') && cells.len() == header.len() && cells.iter().all(|s| !s.is_empty()),
+            line.ends_with('|')
+                && cells.len() == header.len()
+                && cells.iter().all(|s| !s.is_empty()),
             "{section}:L{n} 列数或内容无效"
         );
         if !found {
@@ -62,7 +64,11 @@ impl Index {
         ] {
             let mut missing: BTreeSet<_> = required.iter().copied().collect();
             for (line, c) in rows(raw, section, header)? {
-                ensure!(missing.remove(c[0]), "checks.md:{line} 未知或重复 ID {}", c[0]);
+                ensure!(
+                    missing.remove(c[0]),
+                    "checks.md:{line} 未知或重复 ID {}",
+                    c[0]
+                );
                 let id = format!("{prefix}:{}", c[0]);
                 let title = if prefix == "pass" {
                     self.passes.push(id.clone());
@@ -75,13 +81,20 @@ impl Index {
                     json!({"id":id,"path":path,"line":line,"title":title,"excerpt":c.last()}),
                 );
             }
-            ensure!(missing.is_empty(), "checks.md 缺少 {section} ID：{missing:?}");
+            ensure!(
+                missing.is_empty(),
+                "checks.md 缺少 {section} ID：{missing:?}"
+            );
         }
         Ok(())
     }
     pub(super) fn signals(&mut self, required: bool) -> Result<()> {
         let mut words = BTreeSet::new();
-        let source = |file: &str| self.sources.get(&source_path(file)).map_or("", String::as_str);
+        let source = |file: &str| {
+            self.sources
+                .get(&source_path(file))
+                .map_or("", String::as_str)
+        };
         for (n, c) in rows(
             source("decisions.md"),
             "日文判例索引",
@@ -94,10 +107,9 @@ impl Index {
                     && !self.docs.contains_key(&id),
                 "decisions.md:L{n} 无效或重复判例 ID {id}"
             );
-            let mut targets = self
-                .docs
-                .iter()
-                .filter(|(k, d)| k.starts_with("decisions.md:") && !k.contains(":L") && d["title"] == c[2]);
+            let mut targets = self.docs.iter().filter(|(k, d)| {
+                k.starts_with("decisions.md:") && !k.contains(":L") && d["title"] == c[2]
+            });
             let mut target = targets
                 .next()
                 .with_context(|| format!("decisions.md:L{n} 未找到小节 {}", c[2]))?
@@ -107,7 +119,9 @@ impl Index {
             target["id"] = json!(id);
             let triggers: Vec<_> = c[1].split('、').map(str::trim).map(str::to_owned).collect();
             ensure!(
-                triggers.iter().all(|s| !s.is_empty() && words.insert(s.clone())),
+                triggers
+                    .iter()
+                    .all(|s| !s.is_empty() && words.insert(s.clone())),
                 "decisions.md:L{n} 空或重复触发词"
             );
             self.signals.triggers.insert(id.clone(), triggers);
@@ -150,7 +164,11 @@ impl Index {
             .filter(move |(_, terms)| terms.iter().any(|w| jp.contains(w)))
             .map(|(doc, _)| doc)
     }
-    pub(crate) fn addresses(&self, rows: &[Value], jp: &BTreeMap<String, String>) -> BTreeMap<String, Vec<Value>> {
+    pub(crate) fn addresses(
+        &self,
+        rows: &[Value],
+        jp: &BTreeMap<String, String>,
+    ) -> BTreeMap<String, Vec<Value>> {
         let mut recent = BTreeMap::<&str, (usize, &str)>::new();
         let mut result = BTreeMap::<String, Vec<Value>>::new();
         let mut last = None;
@@ -187,10 +205,9 @@ impl Index {
                 let Some(doc) = self.signals.addresses.get(&(who.into(), word.into())) else {
                     continue;
                 };
-                let turn = self
-                    .references(k)
-                    .iter()
-                    .any(|d| self.docs[d]["category"] == "转折" && self.docs[d]["character"] == who);
+                let turn = self.references(k).iter().any(|d| {
+                    self.docs[d]["category"] == "转折" && self.docs[d]["character"] == who
+                });
                 if turn || self.catalog.scoped(word, k, j) {
                     recent.remove(doc.as_str());
                     continue;
@@ -207,7 +224,11 @@ impl Index {
         }
         result
     }
-    pub(crate) fn address_warnings(&self, rows: &[Value], jp: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    pub(crate) fn address_warnings(
+        &self,
+        rows: &[Value],
+        jp: &BTreeMap<String, String>,
+    ) -> BTreeMap<String, String> {
         let by_key: BTreeMap<_, _> = rows
             .iter()
             .map(|r| (key(r), r["translation"].as_str().unwrap_or("")))
@@ -263,7 +284,12 @@ impl Index {
         }
         Ok(())
     }
-    pub(crate) fn audit(&self, rows: &[Value], jp: &BTreeMap<String, String>, extra: &[Value]) -> Result<()> {
+    pub(crate) fn audit(
+        &self,
+        rows: &[Value],
+        jp: &BTreeMap<String, String>,
+        extra: &[Value],
+    ) -> Result<()> {
         self.audit_references(rows, jp, extra)?;
         let lines: BTreeMap<_, _> = rows.iter().map(|r| (key(r), r)).collect();
         for (k, origins) in &self.catalog.landings {
@@ -272,7 +298,9 @@ impl Index {
                     .enforce(
                         k,
                         jp.get(k).map_or("", String::as_str),
-                        lines[k.as_str()]["translation"].as_str().unwrap_or_default(),
+                        lines[k.as_str()]["translation"]
+                            .as_str()
+                            .unwrap_or_default(),
                     )
                     .with_context(|| format!("{src} 跨条译出失效"))?;
             }
@@ -294,7 +322,10 @@ impl Index {
         }
         for (id, triggers) in &self.signals.triggers {
             for word in triggers {
-                ensure!(jp.values().any(|j| j.contains(word)), "{id} 未命中日文触发词 {word}");
+                ensure!(
+                    jp.values().any(|j| j.contains(word)),
+                    "{id} 未命中日文触发词 {word}"
+                );
             }
         }
         let sites: BTreeSet<_> = rows
@@ -308,7 +339,8 @@ impl Index {
                 for cap in coords.captures_iter(l) {
                     let site = (cap[1].parse()?, cap[2].parse()?);
                     ensure!(
-                        sites.contains(&site) || lines.contains(format!("word:s{}:pc{}", site.0, site.1).as_str()),
+                        sites.contains(&site)
+                            || lines.contains(format!("word:s{}:pc{}", site.0, site.1).as_str()),
                         "{path}:L{} 坐标失效 {}",
                         i + 1,
                         &cap[0]

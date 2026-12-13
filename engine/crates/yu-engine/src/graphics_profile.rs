@@ -110,7 +110,9 @@ impl GraphicsHost for TimedHost<dyn GraphicsHost> {
     }
 
     fn apply_numbered_cg(&mut self, batch: NumberedCg<'_>) {
-        self.measure("numbered_cg", batch.names.len(), |host| host.apply_numbered_cg(batch));
+        self.measure("numbered_cg", batch.names.len(), |host| {
+            host.apply_numbered_cg(batch)
+        });
     }
 
     fn apply_cg(
@@ -122,7 +124,9 @@ impl GraphicsHost for TimedHost<dyn GraphicsHost> {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        self.measure("cg", 1, |host| host.apply_cg(id, idno, args, frame, script, pc));
+        self.measure("cg", 1, |host| {
+            host.apply_cg(id, idno, args, frame, script, pc)
+        });
     }
 
     fn apply_domain(
@@ -144,7 +148,9 @@ impl GraphicsHost for TimedHost<dyn GraphicsHost> {
     }
 
     fn note_asset_size(&mut self, key: &[u8], width: u32, height: u32) {
-        self.measure("asset_size", 1, |host| host.note_asset_size(key, width, height));
+        self.measure("asset_size", 1, |host| {
+            host.note_asset_size(key, width, height)
+        });
     }
 
     fn note_movie(&mut self, key: &[u8], info: MovieInfo) {

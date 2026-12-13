@@ -24,7 +24,7 @@ fn esc_bytes(out: &mut String, b: &[u8]) {
             b'"' => out.push_str("\\\""),
             b'\\' => out.push_str("\\\\"),
             b'\n' => out.push_str("\\n"),
-            0x20..=0x7E => out.push(x as char),
+            0x20..=0x7e => out.push(x as char),
             _ => out.push_str(&format!("\\u{:04x}", x)),
         }
     }
@@ -95,7 +95,11 @@ pub fn event_line(ev: &VmEvent) -> String {
     match ev {
         VmEvent::FrameStart { .. } | VmEvent::FrameEnd { .. } => {}
         VmEvent::Command {
-            script, pc, name, args, ..
+            script,
+            pc,
+            name,
+            args,
+            ..
         } => {
             o.push_str(",\"script\":");
             o.push_str(&script.to_string());
@@ -149,7 +153,10 @@ pub fn event_line(ev: &VmEvent) -> String {
             esc_str(&mut o, id);
         }
         VmEvent::Wait {
-            task, frames, time_ms, ..
+            task,
+            frames,
+            time_ms,
+            ..
         } => {
             o.push_str(",\"task\":");
             esc_str(&mut o, task);

@@ -218,11 +218,13 @@ function updateProgress() {
   const synced = JSON.stringify(state.choices) === JSON.stringify(state.applied);
   $("apply-button").disabled = busy || offline || synced;
   $("apply-button").textContent = synced && reviewed ? "已回写" : "回写工作区";
+  const target = prTarget();
   const hasDelta = Object.keys(state.choices).some(sid => Object.keys(state.choices[sid]).some(key => {
     const ref = library.entries.get(key);
-    return ref && willCommit(state.choices[sid][key]) && currentText(key) !== ref.entry.head;
+    return ref && willCommit(state.choices[sid][key], target) && currentText(key) !== targetHead(ref.entry, target);
   }));
   $("commit-review").disabled = busy || offline || bookWrites > 0 || Boolean(state.bookError) || !hasDelta || !message.value.trim();
+  updateProposalTarget();
   $("undo").disabled = busy || !state.past.length;
   $("redo").disabled = busy || !state.future.length;
   const visible = filteredScenes();
@@ -297,7 +299,7 @@ function isCustomChoice(choice) {
 }
 
 function baseLabel(base) {
-  if (review.pr) return base==='old'?'本地主稿':'PR 建议';
+  if (review.pr) return base==='old'?`${review.pr.baseRefName} 主稿 / Discard PR`:'PR 建议 / 采用';
   return base === "old" ? "现有稿" : "变更稿";
 }
 
@@ -741,12 +743,13 @@ document.addEventListener("keydown", keys);
 
 function send(commit, choices, done) {
   if (busy || offline || (commit && (bookWrites || state.bookError))) return;
-  if (commit && review.pr?.target==='source' && !confirm(`确认推送已选译文到 ${review.pr.repository}:${review.pr.headRefName}？`)) return;
+  const target=prTarget();
+  if (commit && target==='source' && !confirm(`确认把保留主稿和手改稿作为 Discard 提交推送到 ${review.pr.repository}:${review.pr.headRefName}？`)) return;
   saveProject(true);
   busy = true;
   document.querySelector("main").inert = true;
   notify(commit ? "正在提交并更新页面…" : "正在回写…");
-  const payload = { reviewId: review.reviewId, choices, previous: state.applied, message: message.value, dispositions: state.issueStates };
+  const payload = { reviewId: review.reviewId, choices, previous: state.applied, message: message.value, dispositions: state.issueStates, target };
   syncChain.then(requireSync).then(() => post(commit ? "commit" : "apply", Object.assign(payload, { revision: state.syncRevision }))).then(result => {
     if (result.revision) state.syncRevision = result.revision;
     if (commit) {

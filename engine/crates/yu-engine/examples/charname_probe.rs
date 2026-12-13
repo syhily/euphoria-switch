@@ -9,8 +9,8 @@ fn cp932(bytes: &[u8]) -> String {
 }
 
 fn read_optional(source: &dyn yu_vfs::DataSource, path: &str) -> Result<Option<Vec<u8>>, String> {
-    let key =
-        LookupKey::new(path.as_bytes(), VfsCodec::Cp932).map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
+    let key = LookupKey::new(path.as_bytes(), VfsCodec::Cp932)
+        .map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),

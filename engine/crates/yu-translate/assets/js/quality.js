@@ -89,7 +89,7 @@ function preflight() {
     const keys = link.keys.filter(k=>library.entries.has(k));
     const chosen = k=>willCommit(choicesFor(library.entries.get(k).scene.id)[k]);
     const first = keys.find(chosen);
-    if (first && new Set(keys.map(k=>chosen(k)?currentText(k):library.entries.get(k).entry.head)).size > 1) {
+    if (first && new Set(keys.map(k=>chosen(k)?currentText(k):targetHead(library.entries.get(k).entry))).size > 1) {
       selected.push([first,`逐字回放有差异：${link.title} · ${link.keys.join('、')}`]);
     }
   }
@@ -114,7 +114,8 @@ function preflight() {
       if (!items.open || items.children.length>1) return;
       for (const key of Object.keys(state.choices[sid])) {
         const ref=library.entries.get(key),cn=currentText(key);
-        const desc=[choiceLabel(state.choices[sid][key]),cn===null?'删除':ref.entry.head==null?'新增':cn===ref.entry.head?'与 HEAD 相同':'修改',...openRisks(ref.entry),...openNotes(key).map(n=>n.body)];
+        const head=targetHead(ref.entry);
+        const desc=[choiceLabel(state.choices[sid][key]),cn===null?'删除':head==null?'新增':cn===head?'与目标 HEAD 相同':'修改',...openRisks(ref.entry),...openNotes(key).map(n=>n.body)];
         items.append(sourceLink(key),element('span','',desc.join(' · ')),element('p','',cn));
       }
     };

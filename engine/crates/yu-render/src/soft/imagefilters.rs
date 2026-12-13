@@ -135,7 +135,14 @@ enum BlurChannels {
     AlphaMask,
 }
 
-fn box_blur_pass(src: &[u8], w: i64, h: i64, r: i64, horizontal: bool, ch: BlurChannels) -> Vec<u8> {
+fn box_blur_pass(
+    src: &[u8],
+    w: i64,
+    h: i64,
+    r: i64,
+    horizontal: bool,
+    ch: BlurChannels,
+) -> Vec<u8> {
     let mut out = vec![0u8; src.len()];
     for y in 0..h {
         for x in 0..w {
@@ -408,8 +415,16 @@ pub fn apply_raster(texture: &mut Texture, amplitude: i64, phase: i64, axis: Ras
     let (x0, y0) = (0i64, 0i64);
     let (x1, y1) = (width - 1, height - 1);
     let amp = amplitude as f64;
-    let amp_x = if axis == RasterAxis::Vertical { 0.0 } else { amp };
-    let amp_y = if axis == RasterAxis::Horizontal { 0.0 } else { amp };
+    let amp_x = if axis == RasterAxis::Vertical {
+        0.0
+    } else {
+        amp
+    };
+    let amp_y = if axis == RasterAxis::Horizontal {
+        0.0
+    } else {
+        amp
+    };
     let sx_max = (x1 - 1).max(0);
     let src = texture.rgba.clone();
     let stride = width as usize;
@@ -520,7 +535,12 @@ mod tests {
         Texture {
             width: w,
             height: h,
-            rgba: px.iter().copied().cycle().take((w * h * 4) as usize).collect(),
+            rgba: px
+                .iter()
+                .copied()
+                .cycle()
+                .take((w * h * 4) as usize)
+                .collect(),
         }
     }
 
@@ -643,7 +663,11 @@ mod tests {
         assert_eq!(px(1, 0)[1], 45, "top: (0+90)/2");
         assert_eq!(px(1, 1)[1], 30, "center: 90/3");
         assert_eq!(px(1, 2)[1], 45, "bottom: (90+0)/2");
-        assert_eq!(px(1, 1)[3], 200, "flag=0: alpha is copied from the source image");
+        assert_eq!(
+            px(1, 1)[3],
+            200,
+            "flag=0: alpha is copied from the source image"
+        );
     }
 
     #[test]
@@ -676,7 +700,10 @@ mod tests {
         t.rgba[(1 * 3 + 1) * 4 + 3] = 255;
         apply_blur_alpha_mask(&mut t, 1);
         let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
-        assert!(t.rgba.chunks_exact(4).all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0));
+        assert!(t
+            .rgba
+            .chunks_exact(4)
+            .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0));
 
         assert_eq!(px(1, 1)[3], 28, "center: 85/3");
         assert_eq!(px(0, 1)[3], 42, "left: 127/3");
@@ -759,7 +786,11 @@ mod tests {
             &[200, 100, 50],
             "the landing top-left = the upper-layer pixel"
         );
-        assert_eq!(&px(7, 5)[0..3], &[200, 100, 50], "the landing bottom-right corner");
+        assert_eq!(
+            &px(7, 5)[0..3],
+            &[200, 100, 50],
+            "the landing bottom-right corner"
+        );
         assert_eq!(
             &px(4, 4)[0..3],
             &[10, 20, 30],
@@ -805,12 +836,12 @@ mod tests {
 
     #[test]
     fn bitwise_applies_to_rgb_only() {
-        let mut lower = solid(1, 1, [0b1100_0000, 0b1010_1010, 0xFF, 200]);
-        let upper = solid(1, 1, [0b1111_0000, 0b0101_0101, 0x0F, 0]);
+        let mut lower = solid(1, 1, [0b1100_0000, 0b1010_1010, 0xff, 200]);
+        let upper = solid(1, 1, [0b1111_0000, 0b0101_0101, 0x0f, 0]);
         apply_bitwise(&mut lower, &upper, false);
-        assert_eq!(&lower.rgba[0..4], &[0b1100_0000, 0b0000_0000, 0x0F, 200]);
-        let mut lower = solid(1, 1, [0b1100_0000, 0, 0xFF, 200]);
-        let upper = solid(1, 1, [0b1111_0000, 0, 0x0F, 0]);
+        assert_eq!(&lower.rgba[0..4], &[0b1100_0000, 0b0000_0000, 0x0f, 200]);
+        let mut lower = solid(1, 1, [0b1100_0000, 0, 0xff, 200]);
+        let upper = solid(1, 1, [0b1111_0000, 0, 0x0f, 0]);
         apply_bitwise(&mut lower, &upper, true);
         assert_eq!(lower.rgba[0], 0b0011_0000);
     }
@@ -819,7 +850,13 @@ mod tests {
         merge_reference_layers(lower, upper, merge2, 256, 256)
     }
 
-    fn merge_reference_layers(lower: &Texture, upper: &Texture, merge2: bool, src_la: u32, dst_la: u32) -> Texture {
+    fn merge_reference_layers(
+        lower: &Texture,
+        upper: &Texture,
+        merge2: bool,
+        src_la: u32,
+        dst_la: u32,
+    ) -> Texture {
         let p3 = src_la;
         let p4 = if merge2 { dst_la } else { 256 };
         let mut out = lower.clone();
@@ -838,8 +875,10 @@ mod tests {
                     let a_out = (a1 as i32 + w2).clamp(0, 255);
                     let den = a_out + 1;
                     for c in 0..3 {
-                        let delta =
-                            (((i32::from(upper.rgba[ui + c])) - (i32::from(out.rgba[li + c]))) * p3 as i32) >> 8;
+                        let delta = (((i32::from(upper.rgba[ui + c]))
+                            - (i32::from(out.rgba[li + c])))
+                            * p3 as i32)
+                            >> 8;
                         let v = i32::from(out.rgba[li + c]) + delta * (ua_px as i32) / den;
                         out.rgba[li + c] = v.clamp(0, 255) as u8;
                     }
@@ -898,7 +937,10 @@ mod tests {
             &[255, 0, 0],
             "lower alpha=0 ⇒ its RGB must carry no weight"
         );
-        assert_eq!(lower.rgba[3], 128, "the result alpha is exactly the upper alpha");
+        assert_eq!(
+            lower.rgba[3], 128,
+            "the result alpha is exactly the upper alpha"
+        );
     }
 
     #[test]
@@ -915,7 +957,11 @@ mod tests {
         };
         apply_merge(&mut lower, &upper, false);
         assert_eq!(lower.rgba[3], 255, "opaque lower layer ⇒ opaque result");
-        assert_eq!(&lower.rgba[..3], &[130, 75, 110], "(220·128 + 40·127)/255 = 130, etc.");
+        assert_eq!(
+            &lower.rgba[..3],
+            &[130, 75, 110],
+            "(220·128 + 40·127)/255 = 130, etc."
+        );
     }
 
     #[test]
@@ -963,7 +1009,11 @@ mod tests {
         let half = run(128);
         let none = run(0);
 
-        assert_eq!(full[..3], [130, 75, 110], "srcA=256 should be the standard over");
+        assert_eq!(
+            full[..3],
+            [130, 75, 110],
+            "srcA=256 should be the standard over"
+        );
 
         assert_eq!(none, [40, 120, 200, 255], "srcA=0 ⇒ lower layer unchanged");
 
@@ -1169,7 +1219,11 @@ mod tests {
         let mut t = grid(5, 5);
         apply_whirlpool(&mut t, 900);
         let base = grid(5, 5);
-        assert_eq!(px_at(&t, 2, 2), [20, 20, 7, 200], "the center stays in place");
+        assert_eq!(
+            px_at(&t, 2, 2),
+            [20, 20, 7, 200],
+            "the center stays in place"
+        );
         assert_eq!(px_at(&t, 3, 2), px_at(&base, 2, 2), "(3,2) ← (2,2)");
         assert_eq!(px_at(&t, 4, 2), px_at(&base, 3, 3), "(4,2) ← (3,3)");
         assert_eq!(px_at(&t, 2, 3), px_at(&base, 1, 2), "(2,3) ← (1,2)");

@@ -73,7 +73,10 @@ fn report_identifies_budget_and_backend_for_semantic_comparisons() {
 
 #[test]
 fn native_profile_reports_mode_and_rejects_command_tracing() {
-    let report = build_report(&[], &parse_args(["--native-profile".to_string()].into_iter()));
+    let report = build_report(
+        &[],
+        &parse_args(["--native-profile".to_string()].into_iter()),
+    );
     assert_eq!(report.get("native_profile"), Some(&Json::Bool(true)));
     for flag in ["--vm-profile", "--aot-profile"] {
         let args = [flag, "--native-profile"].into_iter().map(String::from);
@@ -95,7 +98,10 @@ fn native_report_ranks_sites_and_checks_chain_totals() {
     result.check_native_profiles();
     assert!(result.findings.is_empty());
     let json = scenario_json(&result);
-    let step = &json.get("native_profiles").and_then(Json::as_array).unwrap()[0];
+    let step = &json
+        .get("native_profiles")
+        .and_then(Json::as_array)
+        .unwrap()[0];
     assert_eq!(step.get("step").and_then(Json::as_str), Some("warm-boot"));
     let blocks = step.get("blocks").and_then(Json::as_array).unwrap();
     assert_eq!(blocks[0].get("script").and_then(Json::as_u64), Some(9));
@@ -158,13 +164,23 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
             }
             "--scenario" => {
                 let value = args.next().expect("--scenario requires a name");
-                opts.only
-                    .extend(value.split(',').filter(|s| !s.is_empty()).map(str::to_string));
+                opts.only.extend(
+                    value
+                        .split(',')
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string),
+                );
             }
             "--out" => opts.out = PathBuf::from(args.next().expect("--out requires a directory")),
-            "--baseline" => opts.baseline = Some(PathBuf::from(args.next().expect("--baseline requires a file"))),
+            "--baseline" => {
+                opts.baseline = Some(PathBuf::from(
+                    args.next().expect("--baseline requires a file"),
+                ))
+            }
             "--save-baseline" => {
-                opts.save_baseline = Some(PathBuf::from(args.next().expect("--save-baseline requires a file")))
+                opts.save_baseline = Some(PathBuf::from(
+                    args.next().expect("--save-baseline requires a file"),
+                ))
             }
             "--fail-on" => {
                 opts.fail_on = match args.next().expect("--fail-on requires a level").as_str() {
@@ -1159,7 +1175,8 @@ impl TickSample {
             commands: report.commands,
             tick_ms: report.tick_ms,
             pump_ms: report.pump_ms,
-            outside_pump_ms: (report.tick_ms - report.pump_ms - build_ms - report.tick_preload_ms).max(0.0),
+            outside_pump_ms: (report.tick_ms - report.pump_ms - build_ms - report.tick_preload_ms)
+                .max(0.0),
             build_ms,
             tick_preload_ms: report.tick_preload_ms,
             sweep_ms: (preload_ms - report.tick_preload_ms).max(0.0),
@@ -1206,7 +1223,10 @@ impl TickSample {
                             sound_ms += ms;
                             (
                                 name,
-                                json_obj(vec![("calls", json_num(cost.calls as f64)), ("ms", json_num(ms))]),
+                                json_obj(vec![
+                                    ("calls", json_num(cost.calls as f64)),
+                                    ("ms", json_num(ms)),
+                                ]),
                             )
                         })
                         .collect(),
@@ -1225,7 +1245,10 @@ impl TickSample {
                 ),
                 ("sound_host", sound.unwrap_or(Json::Null)),
                 ("sound_ms", json_num(sound_ms)),
-                ("unattributed_ms", json_num(self.pump_ms - total - sound_ms - wait)),
+                (
+                    "unattributed_ms",
+                    json_num(self.pump_ms - total - sound_ms - wait),
+                ),
             ]);
         }
         json_obj(fields)
@@ -1303,7 +1326,13 @@ impl StepStats {
         }
     }
 
-    fn observe_render(&mut self, frame: u64, rendered: bool, render_ms: f64, phases: Option<RenderPhases>) {
+    fn observe_render(
+        &mut self,
+        frame: u64,
+        rendered: bool,
+        render_ms: f64,
+        phases: Option<RenderPhases>,
+    ) {
         if !rendered {
             return;
         }
@@ -1314,7 +1343,10 @@ impl StepStats {
             render_ms,
             phases,
         };
-        if self.peak_render.is_none_or(|peak| render_ms > peak.render_ms) {
+        if self
+            .peak_render
+            .is_none_or(|peak| render_ms > peak.render_ms)
+        {
             self.peak_render = Some(sample);
         }
         if phases.submit_us > 0
@@ -1347,7 +1379,11 @@ impl StepStats {
         self.max_tick = self.max_tick.max(report.tick_ms);
         let sample = TickSample::new(report, build_ms, preload_ms);
         let vm_ms = sample.vm_ms();
-        if self.peak_tick.as_ref().is_none_or(|peak| sample.tick_ms > peak.tick_ms) {
+        if self
+            .peak_tick
+            .as_ref()
+            .is_none_or(|peak| sample.tick_ms > peak.tick_ms)
+        {
             self.peak_tick = Some(sample);
         }
         self.max_vm = self.max_vm.max(vm_ms);
@@ -1359,8 +1395,12 @@ impl StepStats {
         self.sum_build += build_ms;
         self.sum_render += report.render_ms;
         self.sum_preload += preload_ms;
-        self.underruns = self.underruns.saturating_add(u64::from(report.sound_underruns));
-        self.slow_seeks = self.slow_seeks.saturating_add(u64::from(report.sound_slow_seeks));
+        self.underruns = self
+            .underruns
+            .saturating_add(u64::from(report.sound_underruns));
+        self.slow_seeks = self
+            .slow_seeks
+            .saturating_add(u64::from(report.sound_slow_seeks));
         self.end_frame = report.frame;
     }
 
@@ -1372,7 +1412,13 @@ impl StepStats {
         }
     }
 
-    fn finish(&self, glyph0: GlyphSnap, glyph1: GlyphSnap, varact0: VaractSnap, varact1: VaractSnap) -> StepResult {
+    fn finish(
+        &self,
+        glyph0: GlyphSnap,
+        glyph1: GlyphSnap,
+        varact0: VaractSnap,
+        varact1: VaractSnap,
+    ) -> StepResult {
         let mut sorted = self.times.clone();
         sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let n = sorted.len().max(1) as f64;
@@ -1607,7 +1653,11 @@ impl ScenarioResult {
             let exits = p.exits.values().sum::<u64>();
             let edges = p.edges.values().sum::<u64>();
             let lengths = p.lengths.values().sum::<u64>();
-            let weighted = p.lengths.iter().map(|(len, count)| *len as u64 * count).sum::<u64>();
+            let weighted = p
+                .lengths
+                .iter()
+                .map(|(len, count)| *len as u64 * count)
+                .sum::<u64>();
             if hits != edges + exits || exits != lengths || hits != weighted {
                 self.find(
                     Level::Critical,
@@ -1627,7 +1677,10 @@ impl ScenarioResult {
                 Level::Critical,
                 "scenario",
                 "native-accounting",
-                format!("profile: {blocks} blocks, {chains} chains; VM: {:?}", self.aot),
+                format!(
+                    "profile: {blocks} blocks, {chains} chains; VM: {:?}",
+                    self.aot
+                ),
             );
         }
     }
@@ -1686,13 +1739,20 @@ fn display_label(label: &[u8]) -> String {
 
 fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
     let title = engine.script_running("scenario_start.txt");
-    let task = if title { "es.IDSubTask" } else { "es.IDBtnTask" };
+    let task = if title {
+        "es.IDSubTask"
+    } else {
+        "es.IDBtnTask"
+    };
     match engine.call_task_at_label(task, label) {
         Ok(true) => {}
-        Ok(false) => result
+        Ok(false) => result.labels_missing.push(format!(
+            "{} (task `{task}` does not exist)",
+            display_label(label)
+        )),
+        Err(error) => result
             .labels_missing
-            .push(format!("{} (task `{task}` does not exist)", display_label(label))),
-        Err(error) => result.labels_missing.push(format!("{}: {error}", display_label(label))),
+            .push(format!("{}: {error}", display_label(label))),
     }
 }
 
@@ -1799,10 +1859,12 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             let start_frame = engine.last_report().frame;
             let glyph0 = glyph_snap(engine);
             let varact0 = varact_snap(engine);
-            let mut stats = StepStats::new(step_name(action), def.warm, def.transition, start_frame);
+            let mut stats =
+                StepStats::new(step_name(action), def.warm, def.transition, start_frame);
             let profiling = opts.aot_profile
                 || opts.vm_profile
-                    && (matches!(action, Action::Call { .. }) || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
+                    && (matches!(action, Action::Call { .. })
+                        || std::env::var_os("EUPHORIA_PROFILE_ALL").is_some());
 
             let profile_frames = if opts.aot_profile { u32::MAX } else { 3 };
             if profiling {
@@ -1816,7 +1878,11 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::Click {
-                    frames, every, x, y, ..
+                    frames,
+                    every,
+                    x,
+                    y,
+                    ..
                 } => {
                     let every = (*every).max(2);
                     for i in 0..*frames {
@@ -1833,7 +1899,9 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::ClickPoints {
-                    points, frames_each, ..
+                    points,
+                    frames_each,
+                    ..
                 } => {
                     let frames_each = (*frames_each).max(2);
                     for point in points.iter() {
@@ -1847,7 +1915,9 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::Hover {
-                    points, frames_each, ..
+                    points,
+                    frames_each,
+                    ..
                 } => {
                     for point in points.iter() {
                         engine.set_cursor(point.0, point.1);
@@ -1857,7 +1927,10 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                     }
                 }
                 Action::Wheel {
-                    frames, every, down, ..
+                    frames,
+                    every,
+                    down,
+                    ..
                 } => {
                     let every = (*every).max(1);
                     let button = if *down { "MOUSE_D" } else { "MOUSE_U" };
@@ -1916,7 +1989,8 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
             if profiling {
                 engine.set_command_profile(false);
                 let (rows, total_ns) = engine.take_command_profile(10);
-                let sites = engine.take_profile_sites(if opts.aot_profile { usize::MAX } else { 12 });
+                let sites =
+                    engine.take_profile_sites(if opts.aot_profile { usize::MAX } else { 12 });
                 result.profiles.push(VmProfile {
                     step: stats.name,
                     total_ns,
@@ -1997,7 +2071,9 @@ fn take_audit(
     let report = engine.last_report().clone();
     let (resident_bytes, evicted) = engine.texture_cache_bytes();
     let summary = engine.frame_op_summary(0);
-    let (image_log, copy_log) = summary.as_ref().map_or((0, 0), |s| (s.image_log_len, s.copy_log_len));
+    let (image_log, copy_log) = summary
+        .as_ref()
+        .map_or((0, 0), |s| (s.image_log_len, s.copy_log_len));
     for (diag, count) in engine.take_frame_diag_totals() {
         let key = format!("{}:{}", diag.command, diag.code);
         let entry = diags.entry(key).or_insert_with(|| DiagAgg {
@@ -2054,7 +2130,11 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
     if step.frames == 0 {
         return;
     }
-    if let Some(peak) = step.peak_tick.as_ref().filter(|sample| sample.tick_ms > 25.0) {
+    if let Some(peak) = step
+        .peak_tick
+        .as_ref()
+        .filter(|sample| sample.tick_ms > 25.0)
+    {
         result.find(
             level,
             step.name,
@@ -2382,7 +2462,11 @@ fn compare_audits(result: &mut ScenarioResult, first_index: usize, last_index: u
     let ops = growth(u64::from(first.ops), u64::from(last.ops));
     let tasks = growth(first.tasks as u64, last.tasks as u64);
     if layers > 1.25 && last.layers.saturating_sub(first.layers) > 32 {
-        let level = if layers > 2.0 { Level::Critical } else { Level::Warn };
+        let level = if layers > 2.0 {
+            Level::Critical
+        } else {
+            Level::Warn
+        };
         result.find(
             level,
             last.name,
@@ -2466,8 +2550,15 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     } else {
         None
     };
-    let mut engine = create_engine_at(root, &save_dir, None, gpu_context, opts.true_names, Some(opts.clock))
-        .expect("failed to create the engine");
+    let mut engine = create_engine_at(
+        root,
+        &save_dir,
+        None,
+        gpu_context,
+        opts.true_names,
+        Some(opts.clock),
+    )
+    .expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_unfused(opts.unfused);
     if opts.graphics_profile {
@@ -2576,7 +2667,12 @@ fn json_str(value: impl Into<String>) -> Json {
 }
 
 fn json_obj(pairs: Vec<(&str, Json)>) -> Json {
-    Json::Object(pairs.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
+    Json::Object(
+        pairs
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value))
+            .collect(),
+    )
 }
 
 fn render_sample_json(sample: RenderSample) -> Json {
@@ -2591,7 +2687,10 @@ fn render_sample_json(sample: RenderSample) -> Json {
         ("readback_us", num(p.readback_us)),
         ("tail_us", num(p.tail_us)),
         ("image_and_copy_us", num(p.image_us)),
-        ("apply_copy_us", p.apply_copy_us.map(num).unwrap_or(Json::Null)),
+        (
+            "apply_copy_us",
+            p.apply_copy_us.map(num).unwrap_or(Json::Null),
+        ),
         ("image_ops", num(p.image_ops)),
         ("copy_ops", num(p.copy_ops)),
         ("text_us", num(p.text_us)),
@@ -2666,11 +2765,15 @@ fn step_json(step: &StepResult) -> Json {
         ("rendered_frames", json_num(f64::from(step.rendered_frames))),
         (
             "peak_render",
-            step.peak_render.map(render_sample_json).unwrap_or(Json::Null),
+            step.peak_render
+                .map(render_sample_json)
+                .unwrap_or(Json::Null),
         ),
         (
             "peak_submit",
-            step.peak_submit.map(render_sample_json).unwrap_or(Json::Null),
+            step.peak_submit
+                .map(render_sample_json)
+                .unwrap_or(Json::Null),
         ),
         (
             "mean_render_phases_ms",
@@ -2709,7 +2812,10 @@ fn audit_json(audit: &Audit) -> Json {
         ("textures", json_num(audit.textures as f64)),
         ("image_log", json_num(audit.image_log as f64)),
         ("copy_log", json_num(audit.copy_log as f64)),
-        ("position", audit.position.clone().map(json_str).unwrap_or(Json::Null)),
+        (
+            "position",
+            audit.position.clone().map(json_str).unwrap_or(Json::Null),
+        ),
     ])
 }
 
@@ -2740,7 +2846,12 @@ fn native_profile_json((step, p): &(&str, yu_rt::vm::NativeProfile)) -> Json {
                 .collect(),
         )
     }
-    let site = |(script, pc)| vec![("script", json_num(script as f64)), ("pc", json_num(pc as f64))];
+    let site = |(script, pc)| {
+        vec![
+            ("script", json_num(script as f64)),
+            ("pc", json_num(pc as f64)),
+        ]
+    };
     let edge = |(from, (script, pc))| {
         let mut row = site(from);
         row.push(("to_script", json_num(script as f64)));
@@ -2753,7 +2864,9 @@ fn native_profile_json((step, p): &(&str, yu_rt::vm::NativeProfile)) -> Json {
         ("edges", ranked(p.edges.iter(), edge)),
         (
             "lengths",
-            ranked(p.lengths.iter(), |len| vec![("length", json_num(len as f64))]),
+            ranked(p.lengths.iter(), |len| {
+                vec![("length", json_num(len as f64))]
+            }),
         ),
         (
             "exits",
@@ -2796,7 +2909,10 @@ fn scenario_json(result: &ScenarioResult) -> Json {
                 ("sweep_ms", json_num(sample.sweep_ms)),
                 ("build_ms", json_num(frame.build_ms)),
                 ("preload_ms", json_num(frame.preload_ms)),
-                ("position", frame.position.clone().map(json_str).unwrap_or(Json::Null)),
+                (
+                    "position",
+                    frame.position.clone().map(json_str).unwrap_or(Json::Null),
+                ),
                 (
                     "image_log",
                     frame
@@ -2868,14 +2984,23 @@ fn scenario_json(result: &ScenarioResult) -> Json {
     json_obj(vec![
         ("name", json_str(result.name)),
         ("wall_s", json_num(result.wall_s)),
-        ("logical_commands", json_num(result.aot.logical_commands() as f64)),
+        (
+            "logical_commands",
+            json_num(result.aot.logical_commands() as f64),
+        ),
         (
             "scheduled_commands",
             json_num(result.steps.iter().map(|s| s.commands).sum::<u64>() as f64),
         ),
         (
             "opcode_hits",
-            Json::Array(result.opcode_hits.iter().map(|&n| json_num(n as f64)).collect()),
+            Json::Array(
+                result
+                    .opcode_hits
+                    .iter()
+                    .map(|&n| json_num(n as f64))
+                    .collect(),
+            ),
         ),
         ("aot_commands", json_num(result.aot.native as f64)),
         ("aot_blocks", json_num(result.aot.native_blocks as f64)),
@@ -2887,8 +3012,14 @@ fn scenario_json(result: &ScenarioResult) -> Json {
         ("runtime_commands", json_num(result.aot.runtime as f64)),
         ("generic_commands", json_num(result.aot.generic as f64)),
         ("unbound_commands", json_num(result.aot.unbound as f64)),
-        ("archived_scripts", json_num(result.aot.loaded_scripts as f64)),
-        ("lowered_scripts", json_num(result.aot.lowered_scripts as f64)),
+        (
+            "archived_scripts",
+            json_num(result.aot.loaded_scripts as f64),
+        ),
+        (
+            "lowered_scripts",
+            json_num(result.aot.lowered_scripts as f64),
+        ),
         (
             "overall",
             json_obj(vec![
@@ -2899,13 +3030,25 @@ fn scenario_json(result: &ScenarioResult) -> Json {
                 ("max_ms", json_num(overall.max)),
             ]),
         ),
-        ("steps", Json::Array(result.steps.iter().map(step_json).collect())),
-        ("audits", Json::Array(result.audits.iter().map(audit_json).collect())),
+        (
+            "steps",
+            Json::Array(result.steps.iter().map(step_json).collect()),
+        ),
+        (
+            "audits",
+            Json::Array(result.audits.iter().map(audit_json).collect()),
+        ),
         ("slow_frames", Json::Array(slow)),
         ("vm_profiles", Json::Array(profiles)),
         (
             "native_profiles",
-            Json::Array(result.native_profiles.iter().map(native_profile_json).collect()),
+            Json::Array(
+                result
+                    .native_profiles
+                    .iter()
+                    .map(native_profile_json)
+                    .collect(),
+            ),
         ),
         ("diags", Json::Array(diags)),
         (
@@ -2936,7 +3079,9 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("gpu", Json::Bool(opts.gpu)),
         (
             "pump_cap",
-            opts.pump_cap.map(|cap| json_num(cap as f64)).unwrap_or(Json::Null),
+            opts.pump_cap
+                .map(|cap| json_num(cap as f64))
+                .unwrap_or(Json::Null),
         ),
         (
             "script_clock",
@@ -2958,7 +3103,10 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
                 ("critical", json_num(counts[2] as f64)),
             ]),
         ),
-        ("scenarios", Json::Array(results.iter().map(scenario_json).collect())),
+        (
+            "scenarios",
+            Json::Array(results.iter().map(scenario_json).collect()),
+        ),
     ])
 }
 
@@ -3099,7 +3247,8 @@ fn print_summary(results: &[ScenarioResult]) {
 fn load_baseline(path: &Path) -> Json {
     let text = std::fs::read_to_string(path)
         .unwrap_or_else(|error| panic!("failed to read baseline {}: {error}", path.display()));
-    yu_format::json::parse(&text).unwrap_or_else(|error| panic!("failed to parse the baseline: {error}"))
+    yu_format::json::parse(&text)
+        .unwrap_or_else(|error| panic!("failed to parse the baseline: {error}"))
 }
 
 fn baseline_step<'a>(baseline: &'a Json, scenario: &str, step: &str) -> Option<&'a Json> {
@@ -3121,7 +3270,14 @@ fn compare_baseline(results: &mut [ScenarioResult], baseline: &Json) -> usize {
         for index in 0..result.steps.len() {
             let (scenario, name, warm, p50, p99, max) = {
                 let step = &result.steps[index];
-                (result.name, step.name, step.warm, step.p50_ms, step.p99_ms, step.max_ms)
+                (
+                    result.name,
+                    step.name,
+                    step.warm,
+                    step.p50_ms,
+                    step.p99_ms,
+                    step.max_ms,
+                )
             };
             let Some(base) = baseline_step(baseline, scenario, name) else {
                 continue;
@@ -3223,14 +3379,16 @@ fn main() {
     }
     let report = build_report(&results, &opts);
     let report_path = opts.out.join("report.json");
-    std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");
+    std::fs::write(&report_path, yu_format::json::to_pretty(&report))
+        .expect("failed to write report.json");
     println!("\nreport: {}", report_path.display());
 
     if let Some(path) = &opts.save_baseline {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        std::fs::write(path, yu_format::json::to_pretty(&report)).expect("failed to write the baseline");
+        std::fs::write(path, yu_format::json::to_pretty(&report))
+            .expect("failed to write the baseline");
         println!("baseline written to {}", path.display());
     }
     if let Some(path) = &opts.baseline {
@@ -3239,7 +3397,8 @@ fn main() {
         println!("baseline comparison: {regressions} regressions >25%");
 
         let report = build_report(&results, &opts);
-        std::fs::write(&report_path, yu_format::json::to_pretty(&report)).expect("failed to write report.json");
+        std::fs::write(&report_path, yu_format::json::to_pretty(&report))
+            .expect("failed to write report.json");
     }
 
     print_hotspots(&results);

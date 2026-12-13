@@ -44,7 +44,9 @@ impl<'a> ImageGlyph<'a> {
                 width: if image.width == 0 { w } else { image.width },
                 height: if image.height == 0 { h } else { image.height },
             },
-            tint: image.tint.map(|c| [(c >> 16) & 255, (c >> 8) & 255, c & 255]),
+            tint: image
+                .tint
+                .map(|c| [(c >> 16) & 255, (c >> 8) & 255, c & 255]),
         })
     }
 
@@ -86,12 +88,16 @@ impl<'a> ImageGlyph<'a> {
 
 impl FrozenSurface {
     pub(crate) fn can_tint_glyph(&self) -> bool {
-        let Self::Asset(asset) = self else { return false };
+        let Self::Asset(asset) = self else {
+            return false;
+        };
         (1..=512).contains(&asset.covered.width) && (1..=512).contains(&asset.covered.height)
     }
 
     pub(crate) fn tint_glyph(self, gain: i64) -> Self {
-        let Self::Asset(mut asset) = self else { unreachable!() };
+        let Self::Asset(mut asset) = self else {
+            unreachable!()
+        };
         let SizeU32 { width, height } = asset.covered;
         if (width, height) != (asset.pixels().width, asset.pixels().height) {
             let (x, y) = asset.origin;
@@ -101,7 +107,11 @@ impl FrozenSurface {
                 let start = row as usize * stride + x as usize * 4;
                 rgba.extend_from_slice(&asset.pixels().rgba[start..start + width as usize * 4]);
             }
-            asset.storage = super::PixelStorage::Ready(std::rc::Rc::new(Texture { width, height, rgba }));
+            asset.storage = super::PixelStorage::Ready(std::rc::Rc::new(Texture {
+                width,
+                height,
+                rgba,
+            }));
             asset.origin = (0, 0);
         }
         apply_meido(asset.storage.make_mut(), gain);

@@ -19,7 +19,11 @@ fn fixture() -> (TempDir, Project) {
         "## 词表\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n| 解錠者 | 解锁者 | 固定 | — |\n",
     )
     .unwrap();
-    save(&p.root.join("docs/translate/contracts/terminology.md"), "# 例外").unwrap();
+    save(
+        &p.root.join("docs/translate/contracts/terminology.md"),
+        "# 例外",
+    )
+    .unwrap();
     let meta = json!({"schema":crate::SCHEMA_V2,"meta":{"counts":{"scenes":2,"text":2},"text_pipeline":{
         "marks":["："],"source_marks":["「"],"mark_sites":{"literal":"「"},"mark_map":{"「":"："},
         "ruby":{"open":"≪","mid":"|","close":"≫"},"ruby_policy":"drop","two_part_separator":"／"}}});
@@ -33,15 +37,26 @@ fn fixture() -> (TempDir, Project) {
         p.group("characters", ""),
         &[json!({"key":"speaker","match":"花子","match_translation":"小花"})],
     );
-    put(p.group("literals", ""), &[json!({"key":"literal","translation":"："})]);
+    put(
+        p.group("literals", ""),
+        &[json!({"key":"literal","translation":"："})],
+    );
     for sid in [1, 2] {
         let k = format!("k{sid}");
         put(
             p.scene(sid, ""),
-            &[json!({"key":k,"script_id":sid,"pc":42,"line":3,"source":"word","translation":"小花：你好。”"})],
+            &[
+                json!({"key":k,"script_id":sid,"pc":42,"line":3,"source":"word","translation":"小花：你好。”"}),
+            ],
         );
-        put(p.scene(sid, ".jp"), &[json!({"key":k,"japanese":"花子「こんにちは」"})]);
-        put(p.scene(sid, ".human"), &[json!({"key":k,"human":"小花「您好。」"})]);
+        put(
+            p.scene(sid, ".jp"),
+            &[json!({"key":k,"japanese":"花子「こんにちは」"})],
+        );
+        put(
+            p.scene(sid, ".human"),
+            &[json!({"key":k,"human":"小花「您好。」"})],
+        );
     }
     (tmp, p)
 }
@@ -49,7 +64,10 @@ fn fixture() -> (TempDir, Project) {
 fn qa_rejects_empty_rows_and_checks_auxiliary_source_text() -> Result<()> {
     let (_tmp, p) = fixture();
     put(p.scene(1, ""), &[json!({"key":"k1","translation":""})]);
-    put(p.group("choices", ""), &[json!({"key":"c","translation":"选择"})]);
+    put(
+        p.group("choices", ""),
+        &[json!({"key":"c","translation":"选择"})],
+    );
     put(p.group("choices", ".jp"), &[json!({"key":"c","text":"■"})]);
     assert_eq!(qa::run(&p, args("--strict"))?, 1);
     let dir = p.reports.join("qa");
@@ -74,7 +92,10 @@ fn sync_names_uses_registered_prefixes_and_checks_before_writing() -> Result<()>
     );
     put(
         p.group("literals", ".jp"),
-        &[json!({"key":"literal","text":"「"}), json!({"key":site,"text":"花子"})],
+        &[
+            json!({"key":"literal","text":"「"}),
+            json!({"key":site,"text":"花子"}),
+        ],
     );
     let export = p.root.join("export.json");
     save(
@@ -82,7 +103,10 @@ fn sync_names_uses_registered_prefixes_and_checks_before_writing() -> Result<()>
         &json!({"characters":[{"pc":5,"match":"花子","name":"花子"}]}).to_string(),
     )?;
     assert_eq!(
-        names::run(&p, vec!["--export".into(), export.to_string_lossy().into_owned()])?,
+        names::run(
+            &p,
+            vec!["--export".into(), export.to_string_lossy().into_owned()]
+        )?,
         1
     );
     let log = p.root.join("probe.txt");
@@ -165,15 +189,27 @@ fn split_requires_matching_sources_and_explicit_apply() {
 fn validation_reports_profile_and_count_failures() {
     let (_tmp, p) = fixture();
     assert_eq!(validate::run(&p, args("--strict")).unwrap(), 0);
-    put(p.group("literals", ""), &[json!({"key":"literal","translation":"！"})]);
+    put(
+        p.group("literals", ""),
+        &[json!({"key":"literal","translation":"！"})],
+    );
     let mut c = p.all().unwrap();
     c.text.pop();
     c.text[0]["translation"] = json!("小花「≪字|音≫」");
     let report = validate::validate(&p, &c, vec![]).unwrap();
-    let rules = report.issues.iter().map(|i| i.rule).collect::<BTreeSet<_>>();
+    let rules = report
+        .issues
+        .iter()
+        .map(|i| i.rule)
+        .collect::<BTreeSet<_>>();
     assert_eq!(
         rules,
-        BTreeSet::from(["recognition_mark", "mark_registration", "metadata_count", "ruby_policy"])
+        BTreeSet::from([
+            "recognition_mark",
+            "mark_registration",
+            "metadata_count",
+            "ruby_policy"
+        ])
     );
 }
 #[test]
@@ -200,12 +236,18 @@ fn decisions_are_validated_as_a_batch_before_writing() {
     assert_eq!(merge::run(&p, args("apply 1 --check")).unwrap(), 1);
     assert_eq!(fs::read(p.scene(1, "")).unwrap(), old);
     merge::run(&p, args("apply 1")).unwrap();
-    assert_eq!(read(&p.scene(1, "")).unwrap()[0]["translation"], "小花：早安……");
+    assert_eq!(
+        read(&p.scene(1, "")).unwrap()[0]["translation"],
+        "小花：早安……"
+    );
     assert_eq!(merge::run(&p, args("apply 1 --check")).unwrap(), 0);
     assert_eq!(qa::run(&p, args("--strict")).unwrap(), 1);
     let dir = p.reports.join("qa");
     assert_eq!(
-        fs::read_to_string(dir.join("duplicate.tsv")).unwrap().lines().count(),
+        fs::read_to_string(dir.join("duplicate.tsv"))
+            .unwrap()
+            .lines()
+            .count(),
         2
     );
     assert!(fs::read_to_string(dir.join("decision_dup.tsv"))
@@ -225,9 +267,9 @@ fn progress_replaces_previous_verdict_and_drives_export() {
     merge::run(&p, args("export --todo")).unwrap();
     let dir = p.reports.join("merge/review");
     assert!(!dir.join("s1.txt").exists());
-    assert!(fs::read_to_string(dir.join("s2.txt"))
-        .unwrap()
-        .contains("--- k2 line=3 ---\nJP: 花子「こんにちは」\nMT: 小花：你好。”\nHU: 小花「您好。」"));
+    assert!(fs::read_to_string(dir.join("s2.txt")).unwrap().contains(
+        "--- k2 line=3 ---\nJP: 花子「こんにちは」\nMT: 小花：你好。”\nHU: 小花「您好。」"
+    ));
 }
 #[test]
 fn special_scan_filters_exceptions_and_sorts_signals() {
@@ -252,6 +294,10 @@ fn failed_second_write_restores_first_file() {
     let (_tmp, p) = fixture();
     let path = p.scene(1, "");
     let original = fs::read(&path).unwrap();
-    assert!(changes(vec![(path.clone(), vec![]), (path.join("impossible"), vec![])]).is_err());
+    assert!(changes(vec![
+        (path.clone(), vec![]),
+        (path.join("impossible"), vec![])
+    ])
+    .is_err());
     assert_eq!(fs::read(&path).unwrap(), original);
 }

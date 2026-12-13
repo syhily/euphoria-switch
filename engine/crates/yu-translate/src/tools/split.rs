@@ -1,6 +1,10 @@
 use super::*;
 
-const VARIANTS: [(&str, &str); 3] = [("", "translation"), (".jp", "japanese"), (".human", "human")];
+const VARIANTS: [(&str, &str); 3] = [
+    ("", "translation"),
+    (".jp", "japanese"),
+    (".human", "human"),
+];
 fn sources(p: &Project) -> Result<BTreeMap<PathBuf, Rows>> {
     let mut expected = BTreeMap::new();
     let mut result: BTreeMap<PathBuf, Rows> = BTreeMap::new();
@@ -96,7 +100,10 @@ pub(super) fn check(p: &Project) -> Result<(usize, usize)> {
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let apply = flag(&mut args, "--apply");
     let check_only = flag(&mut args, "--check");
-    ensure!(args.is_empty() && !(apply && check_only), "split [--check | --apply]");
+    ensure!(
+        args.is_empty() && !(apply && check_only),
+        "split [--check | --apply]"
+    );
     if !VARIANTS
         .iter()
         .any(|(s, _)| p.input.join(format!("text{s}.jsonl")).exists())
@@ -118,11 +125,19 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             pending.push((path, serialize(&rows)));
         }
     }
-    println!("场景差异: {} 个文件，过期 {} 个", pending.len(), stale.len());
+    println!(
+        "场景差异: {} 个文件，过期 {} 个",
+        pending.len(),
+        stale.len()
+    );
     if !apply {
         return Ok(i32::from(!pending.is_empty() || !stale.is_empty()));
     }
-    ensure!(stale.is_empty(), "发现过期场景，请先移走：{}", stale[0].display());
+    ensure!(
+        stale.is_empty(),
+        "发现过期场景，请先移走：{}",
+        stale[0].display()
+    );
     changes(pending)?;
     Ok(0)
 }

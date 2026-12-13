@@ -68,7 +68,10 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
         Plan::IfBlend => Some(Sink::Blend),
         Plan::LoopEnd => Some(Sink::EndLoop),
         Plan::Gosub(i) => Some(Sink::Call(i)),
-        Plan::Return { rets_start, rets_len } if rets_len <= 1 => Some(Sink::Return(rets_start, rets_len)),
+        Plan::Return {
+            rets_start,
+            rets_len,
+        } if rets_len <= 1 => Some(Sink::Return(rets_start, rets_len)),
         _ => None,
     };
     if let Some(sink) = control {
@@ -101,8 +104,12 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                     ExprRef::Var(VarRef::new(VarSpace::At, pos)),
                     Sink::Shift(var.id, var.space == VarSpace::Dollar, push),
                 ),
-                Plan::DeclareInt { var, init } if var.space == VarSpace::At => (init, Sink::Declare(var.id)),
-                Plan::LetScalar { var, op, value } if var.space == VarSpace::At => (value, Sink::Assign(var.id, op)),
+                Plan::DeclareInt { var, init } if var.space == VarSpace::At => {
+                    (init, Sink::Declare(var.id))
+                }
+                Plan::LetScalar { var, op, value } if var.space == VarSpace::At => {
+                    (value, Sink::Assign(var.id, op))
+                }
                 Plan::If {
                     cond,
                     else_pc,
@@ -122,7 +129,9 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                     single[0] = ExprOp::LoadVar(v);
                     &single[..]
                 }
-                ExprRef::Code { start, len } => exprs.get(start as usize..start as usize + len as usize)?,
+                ExprRef::Code { start, len } => {
+                    exprs.get(start as usize..start as usize + len as usize)?
+                }
                 ExprRef::Direct(_) => return None,
             };
             (code, sink, 0)
@@ -218,7 +227,10 @@ fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
         return None;
     };
     let tail = end as usize;
-    if tail < pc + 4 || !matches!(ops.get(tail)?.plan, Plan::LoopEnd) || !matches!(ops[tail - 1].plan, Plan::IfEnd) {
+    if tail < pc + 4
+        || !matches!(ops.get(tail)?.plan, Plan::LoopEnd)
+        || !matches!(ops[tail - 1].plan, Plan::IfEnd)
+    {
         return None;
     }
     let first = lower(ops[pc + 1], exprs)?;
@@ -241,12 +253,16 @@ fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement> {
         {
             (*v, *op, Some(*n))
         }
-        [Reg::Imm(0), Reg::Index(a, 0), Reg::Counter, Reg::Index(b, 2), Reg::Binary(op, 1, 3)] if a == b => {
+        [Reg::Imm(0), Reg::Index(a, 0), Reg::Counter, Reg::Index(b, 2), Reg::Binary(op, 1, 3)]
+            if a == b =>
+        {
             (*a, *op, None)
         }
         _ => return None,
     };
-    if !matches!(op, 0x21 | 0x3c | 0x3d | 0x3e | 0x53 | 0x5a) || guard.result + 1 != guard.regs.len() {
+    if !matches!(op, 0x21 | 0x3c | 0x3d | 0x3e | 0x53 | 0x5a)
+        || guard.result + 1 != guard.regs.len()
+    {
         return None;
     }
     let mut head = lower(ops[pc], exprs)?;
@@ -281,7 +297,13 @@ fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Statemen
     if row.regs != [Reg::Counter]
         || flag.result != 3
         || indices != [2]
-        || flag.regs != [Reg::Load(counter), Reg::Imm(1), Reg::Binary(0x2d, 0, 1), Reg::Imm(0)]
+        || flag.regs
+            != [
+                Reg::Load(counter),
+                Reg::Imm(1),
+                Reg::Binary(0x2d, 0, 1),
+                Reg::Imm(0),
+            ]
     {
         return None;
     }
@@ -294,7 +316,8 @@ fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Statemen
             return None;
         };
         let p = builder.loop_fills.get(index as usize)?;
-        let (Some(ExprRef::Code { start, len: 3 }), ExprRef::Const(cols @ 1..)) = (p.row, p.limit) else {
+        let (Some(ExprRef::Code { start, len: 3 }), ExprRef::Const(cols @ 1..)) = (p.row, p.limit)
+        else {
             return None;
         };
         let start = start as usize;
@@ -359,7 +382,9 @@ fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) ->
         || dst.regs[5] != Reg::Binary(0x2b, 4, 3)
         || src.sink != Sink::Assign(inner.src.id, 0)
         || dst.sink != Sink::Assign(inner.dst.id, 0)
-        || indices.iter().any(|v| v.space != VarSpace::At || v.id == *base)
+        || indices
+            .iter()
+            .any(|v| v.space != VarSpace::At || v.id == *base)
         || inner.src == inner.dst
         || inner
             .arrays
@@ -373,7 +398,9 @@ fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) ->
     if body[3].opcode != hits[1]
         || body[body.len() - 2].opcode != hits[2]
         || body[2].opcode != hits[0]
-        || body[4..body.len() - 2].iter().any(|op| op.opcode != hits[0])
+        || body[4..body.len() - 2]
+            .iter()
+            .any(|op| op.opcode != hits[0])
     {
         return None;
     }
@@ -390,7 +417,12 @@ fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) ->
     Some(head)
 }
 
-fn native_block(ops: &[Op], builder: &ScriptBuilder, rows: &[RowCopy], pc: usize) -> Vec<Statement> {
+fn native_block(
+    ops: &[Op],
+    builder: &ScriptBuilder,
+    rows: &[RowCopy],
+    pc: usize,
+) -> Vec<Statement> {
     if let Some(head) = descending_rows(ops, &builder.exprs, rows, pc) {
         return vec![head];
     }
@@ -441,10 +473,10 @@ impl Vm {
         let mut missing = 0;
         for &id in &ids {
             let path = format!("ysbin/yst{id:05}.ybn");
-            if !self
-                .src
-                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_vfs::Codec::Cp932)?)
-            {
+            if !self.src.exists(&yu_vfs::LookupKey::new(
+                path.as_bytes(),
+                yu_vfs::Codec::Cp932,
+            )?) {
                 missing += 1;
                 continue;
             }
@@ -452,7 +484,9 @@ impl Vm {
             let (ops, mut builder) = self.lower_script(id);
             let script = self.tables.script(id).expect("loaded script");
             for window in &script.windows {
-                builder.windows.push(script.window_payload(window).unwrap_or_default());
+                builder
+                    .windows
+                    .push(script.window_payload(window).unwrap_or_default());
             }
             let encoded = archive::encode(&ops, &builder);
             let restored = archive::decode(&encoded, ops.len()).expect("valid generated IR");
@@ -489,7 +523,10 @@ impl Vm {
                 eligible += end.saturating_sub(covered_until.max(pc));
                 covered_until = covered_until.max(end);
                 if hits >= 2000 {
-                    let shifts = body.iter().filter(|s| matches!(s.sink, Sink::Shift(..))).count();
+                    let shifts = body
+                        .iter()
+                        .filter(|s| matches!(s.sink, Sink::Shift(..)))
+                        .count();
                     let score = hits.saturating_mul(shifts.max(1) as u64);
                     selected.push((score, id, pc, body));
                 }
@@ -508,7 +545,10 @@ impl Vm {
         }
         selected.sort_by_key(|(_, id, pc, _)| (*id, *pc));
         eprintln!("yu-aot: scripts={} missing={missing} commands={total} integer_ir={eligible} candidates={candidates} native_blocks={}",ids.len(),selected.len());
-        let loops = selected.iter().filter(|(_, _, _, body)| is_loop(body)).count();
+        let loops = selected
+            .iter()
+            .filter(|(_, _, _, body)| is_loop(body))
+            .count();
         eprintln!("yu-aot: native_loops={loops}");
         let mut code = String::new();
         code.push_str("static RUNTIME: &[Option<Runtime>] = &[\n");
@@ -545,7 +585,12 @@ impl Vm {
                     Some(targets) => format!("Some((link_{id}_{pc}, &{targets:?}))"),
                     None => "None".to_owned(),
                 };
-                writeln!(code, "({pc}, {:?}, block_{id}_{pc}, {link}),", format!("{body:?}")).unwrap();
+                writeln!(
+                    code,
+                    "({pc}, {:?}, block_{id}_{pc}, {link}),",
+                    format!("{body:?}")
+                )
+                .unwrap();
             }
             code.push_str("],\n");
         }
@@ -587,12 +632,25 @@ fn emit_links(
                 targets.push(otherwise as usize);
             }
             Sink::Else(alt) => targets.push(alt as usize),
-            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..) | Sink::EndIf => {}
+            Sink::Declare(..)
+            | Sink::Assign(..)
+            | Sink::Array(..)
+            | Sink::Shift(..)
+            | Sink::EndIf => {}
             _ => targets.clear(),
         }
         targets.dedup();
-        targets.retain(|&to| depths.get(&(*id, to)).is_some_and(|&(depth, _)| depth < MAX_DEPTH));
-        let depth = targets.iter().map(|&to| depths[&(*id, to)].0).max().unwrap_or(0) + 1;
+        targets.retain(|&to| {
+            depths
+                .get(&(*id, to))
+                .is_some_and(|&(depth, _)| depth < MAX_DEPTH)
+        });
+        let depth = targets
+            .iter()
+            .map(|&to| depths[&(*id, to)].0)
+            .max()
+            .unwrap_or(0)
+            + 1;
         let opcode = body[0].opcode;
         depths.insert((*id, *pc), (depth, opcode));
         if targets.is_empty() {
@@ -647,7 +705,10 @@ impl BlockValues {
 
     fn commit(&mut self, sink: &Sink, ids: &[usize], result: usize) {
         match *sink {
-            Sink::Declare(v) | Sink::Assign(v, _) | Sink::Array(v, ..) | Sink::Shift(v, false, _) => {
+            Sink::Declare(v)
+            | Sink::Assign(v, _)
+            | Sink::Array(v, ..)
+            | Sink::Shift(v, false, _) => {
                 self.live
                     .retain(|key, _| !matches!(key, Reg::Load(id) | Reg::Index(id, _) | Reg::Cell(id, ..) if *id == v));
                 let stored = match sink {
@@ -672,7 +733,8 @@ impl BlockValues {
 
 #[cfg(not(target_os = "horizon"))]
 fn row_run(body: &[Statement]) -> usize {
-    let [Reg::Load(row), Reg::Imm(first), Reg::Cell(array, 0, 1), ..] = body[0].regs.as_slice() else {
+    let [Reg::Load(row), Reg::Imm(first), Reg::Cell(array, 0, 1), ..] = body[0].regs.as_slice()
+    else {
         return 0;
     };
     if !(0..=i64::from(i32::MAX)).contains(first) {
@@ -817,7 +879,11 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         values.commit(&stmt.sink, &ids, stmt.result);
         match stmt.sink {
             Sink::Loop(end) if loop_body => {
-                writeln!(out, "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{").unwrap();
+                writeln!(
+                    out,
+                    "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{"
+                )
+                .unwrap();
             }
             Sink::Branch(..) if loop_body => {
                 writeln!(out, "if st.pc=={} {{", here + 1).unwrap();
@@ -837,7 +903,8 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
 #[cfg(yu_aot)]
 pub(super) type Native = fn(&mut Vm, &mut ExecState) -> Option<()>;
 #[cfg(yu_aot)]
-type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> Result<StepOutcome, VmError>;
+type Runtime =
+    fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> Result<StepOutcome, VmError>;
 
 #[cfg(yu_aot)]
 type Link = fn(&mut Vm, &mut ExecState, &mut Chain) -> Flow;
@@ -868,7 +935,15 @@ pub(super) struct Chain<'a> {
 #[cfg(yu_aot)]
 impl Chain<'_> {
     #[inline(always)]
-    fn step(&mut self, vm: &mut Vm, st: &mut ExecState, script: u32, pc: u32, opcode: u8, run: Native) -> Flow {
+    fn step(
+        &mut self,
+        vm: &mut Vm,
+        st: &mut ExecState,
+        script: u32,
+        pc: u32,
+        opcode: u8,
+        run: Native,
+    ) -> Flow {
         let finished = run(vm, st).is_some();
         if !finished && (st.script_id, st.pc) == (script, pc) {
             if let Some(p) = self.profile.as_deref_mut() {
@@ -919,7 +994,11 @@ impl Vm {
     }
 
     #[inline(always)]
-    fn native_chain(&mut self, st: &mut ExecState, mut profile: Option<&mut crate::vm::NativeProfile>) -> usize {
+    fn native_chain(
+        &mut self,
+        st: &mut ExecState,
+        mut profile: Option<&mut crate::vm::NativeProfile>,
+    ) -> usize {
         debug_assert!(self.fused_commands.is_some());
         let before = self.command_hits.total;
         let mut chain = Chain {
@@ -973,7 +1052,8 @@ impl Vm {
     }
 
     pub(in crate::vm) fn bound_runtime(&self, id: u32, opcode: u8) -> Option<Runtime> {
-        if self.fused_commands.is_none() || !self.compiled.get(id as usize)?.as_ref()?.from_archive {
+        if self.fused_commands.is_none() || !self.compiled.get(id as usize)?.as_ref()?.from_archive
+        {
             return None;
         }
         RUNTIME.get(opcode as usize).copied().flatten()
@@ -998,7 +1078,15 @@ fn hit(vm: &mut Vm, opcode: u8) {
 }
 
 #[cfg(yu_aot)]
-fn branch(vm: &mut Vm, st: &mut ExecState, pc: u32, alt: u32, end: u32, opcode: u8, cond: i64) -> Option<()> {
+fn branch(
+    vm: &mut Vm,
+    st: &mut ExecState,
+    pc: u32,
+    alt: u32,
+    end: u32,
+    opcode: u8,
+    cond: i64,
+) -> Option<()> {
     if st.if_stack.len() >= NEST_LIMIT {
         return None;
     }
@@ -1069,7 +1157,14 @@ fn move_rows(
 }
 
 #[cfg(yu_aot)]
-fn reset_rows(vm: &mut Vm, st: &ExecState, ids: [u16; 4], limit: i64, cols: usize, hits: [u8; 3]) -> Option<()> {
+fn reset_rows(
+    vm: &mut Vm,
+    st: &ExecState,
+    ids: [u16; 4],
+    limit: i64,
+    cols: usize,
+    hits: [u8; 3],
+) -> Option<()> {
     let rows = usize::try_from(limit).ok()?;
     if st.loops.len() + 2 > NEST_LIMIT || !vm.store.clear_rows(ids, rows, cols) {
         return None;
@@ -1105,12 +1200,23 @@ fn scan_counted_prefix(
 
 #[cfg(yu_aot)]
 #[inline(always)]
-fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Option<i64>, hits: [u8; 3]) -> usize {
-    let Some(slot) = vm.store.slot(at(array)) else { return 0 };
+fn scan_prefix(
+    vm: &mut Vm,
+    st: &mut ExecState,
+    array: u16,
+    op: u8,
+    constant: Option<i64>,
+    hits: [u8; 3],
+) -> usize {
+    let Some(slot) = vm.store.slot(at(array)) else {
+        return 0;
+    };
     let ([len], crate::value::SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
         return 0;
     };
-    let Some(values) = values.get(..*len) else { return 0 };
+    let Some(values) = values.get(..*len) else {
+        return 0;
+    };
     let skipped = scan_false_iterations(st, values, op, constant);
     if skipped != 0 {
         for opcode in hits {
@@ -1123,8 +1229,15 @@ fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Op
 
 #[cfg(any(yu_aot, test))]
 #[inline(always)]
-fn scan_false_iterations(st: &mut ExecState, values: &[i64], op: u8, constant: Option<i64>) -> usize {
-    let Some(top) = st.loops.last_mut() else { return 0 };
+fn scan_false_iterations(
+    st: &mut ExecState,
+    values: &[i64],
+    op: u8,
+    constant: Option<i64>,
+) -> usize {
+    let Some(top) = st.loops.last_mut() else {
+        return 0;
+    };
     let Ok(limit) = usize::try_from(top.limit) else {
         return 0;
     };
@@ -1221,7 +1334,10 @@ fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len: u8) -> Opt
     st.loops.truncate(frame.loop_depth);
     st.clear_caller_ret();
     if let Some((idx, val)) = value {
-        st.frames.last_mut().expect("caller").set_ret(idx as usize, val);
+        st.frames
+            .last_mut()
+            .expect("caller")
+            .set_ret(idx as usize, val);
     }
     st.recycle_frame(frame);
     Some(())
@@ -1229,13 +1345,19 @@ fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len: u8) -> Opt
 
 #[cfg(yu_aot)]
 pub(super) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
-    if vm.other.is_some() || vm.data_loose || !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
+    if vm.other.is_some()
+        || vm.data_loose
+        || !*vm
+            .archive_compatible
+            .get_or_init(|| archive::abi(vm) == ABI)
+    {
         return None;
     }
     let script = vm.tables.script(id)?;
     let (range, fingerprint, digest) = archive_slot(id)?;
     let bytes = include_bytes!(env!("YU_AOT_ARCHIVE")).get(range)?;
-    if archive::fingerprint(script) != fingerprint || crate::sysvar_abi::sha256_hex(bytes) != digest {
+    if archive::fingerprint(script) != fingerprint || crate::sysvar_abi::sha256_hex(bytes) != digest
+    {
         return None;
     }
     let (mut ops, builder) = archive::decode(bytes, script.group_count())?;
@@ -1248,10 +1370,14 @@ pub(super) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
             if translations.has_literals(id, pc)
                 || (matches!(op.plan, Plan::Gosub(_)) && translations.has_call(id, pc))
                 || (matches!(op.plan, Plan::LoopFill(_) | Plan::TransferRow { .. })
-                    && (translations.has_literals(id, pc + 1) || translations.has_literals(id, pc + 2)))
+                    && (translations.has_literals(id, pc + 1)
+                        || translations.has_literals(id, pc + 2)))
             {
                 op.plan = Plan::Generic;
-            } else if let Plan::If { fused_end_opcode, .. } = &mut op.plan {
+            } else if let Plan::If {
+                fused_end_opcode, ..
+            } = &mut op.plan
+            {
                 *fused_end_opcode = 0;
             }
         }
@@ -1261,7 +1387,12 @@ pub(super) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
 }
 
 #[cfg(yu_aot)]
-pub(super) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder, rows: &[RowCopy]) -> Box<[(Dispatch, Op)]> {
+pub(super) fn install(
+    id: u32,
+    ops: &mut [Op],
+    builder: &ScriptBuilder,
+    rows: &[RowCopy],
+) -> Box<[(Dispatch, Op)]> {
     install_entries(entries(id), ops, builder, rows)
 }
 
@@ -1319,7 +1450,12 @@ mod tests {
             sink: Sink::Declare(dst),
         };
         let mut code = String::new();
-        emit(&mut code, 0, 40, &[read(1, 1410), read(2, 1411), read(3, 1412)]);
+        emit(
+            &mut code,
+            0,
+            40,
+            &[read(1, 1410), read(2, 1411), read(3, 1412)],
+        );
         assert_eq!(code.matches("int_row_window::<3>").count(), 1);
         assert_eq!(code.matches("None=>vm.store.array_int_2d").count(), 3);
         assert!(code.find("st.pc=41;").unwrap() < code.find("cells[1]").unwrap());
@@ -1341,7 +1477,11 @@ mod tests {
                 push: true,
             },
         };
-        let body = block(&[shift(1206), shift(1207), Op::GENERIC, shift(1208)], &[], 0);
+        let body = block(
+            &[shift(1206), shift(1207), Op::GENERIC, shift(1208)],
+            &[],
+            0,
+        );
         assert_eq!(body.len(), 2);
         assert!(matches!(body[1].sink, Sink::Shift(1207, false, true)));
         #[cfg(not(target_os = "horizon"))]
@@ -1365,7 +1505,13 @@ mod tests {
                 fused_end_opcode: 0,
             },
         };
-        let ops = [cond, cond, scalar(ExprRef::Const(7)), Op::GENERIC, Op::GENERIC];
+        let ops = [
+            cond,
+            cond,
+            scalar(ExprRef::Const(7)),
+            Op::GENERIC,
+            Op::GENERIC,
+        ];
         let builder = ScriptBuilder::default();
         let single: Native = |_, _| Some(());
         let linked: Link = |_, _, _| Flow::Next;
@@ -1503,7 +1649,10 @@ mod tests {
         assert_eq!(scan_false_iterations(&mut st, &[2, 1, 2, 4], 0x3c, None), 2);
         assert_eq!((st.pc, st.loops[1].counter), (4, 3));
         st.loops[1].counter = 1;
-        assert_eq!(scan_false_iterations(&mut st, &[1, 1, 1, 1], 0x3d, Some(0)), 3);
+        assert_eq!(
+            scan_false_iterations(&mut st, &[1, 1, 1, 1], 0x3d, Some(0)),
+            3
+        );
         assert_eq!((st.pc, st.loops.len(), st.loops[0].counter), (9, 1, 1));
         enter_loop(&mut st, 9, 14, 0).unwrap();
         assert_eq!(scan_false_iterations(&mut st, &[0], 0x3d, Some(0)), 0);
@@ -1621,8 +1770,16 @@ mod tests {
         ];
         let mut generated = String::new();
         emit(&mut generated, 0, 0, &block(&ops, &[], 0));
-        assert_eq!(generated.matches("write_scalar_int_op(at(1400),0,r0)").count(), 2);
-        assert_eq!(generated.matches("vm.store.scalar_int(at(1400))?").count(), 1);
+        assert_eq!(
+            generated
+                .matches("write_scalar_int_op(at(1400),0,r0)")
+                .count(),
+            2
+        );
+        assert_eq!(
+            generated.matches("vm.store.scalar_int(at(1400))?").count(),
+            1
+        );
     }
 
     #[cfg(yu_aot)]

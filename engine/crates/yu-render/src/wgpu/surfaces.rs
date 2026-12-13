@@ -66,7 +66,9 @@ impl Content {
     }
 
     pub fn is_identity(&self) -> bool {
-        self.uv == [0.0, 0.0, 1.0, 1.0] && self.width == self.tex.width && self.height == self.tex.height
+        self.uv == [0.0, 0.0, 1.0, 1.0]
+            && self.width == self.tex.width
+            && self.height == self.tex.height
     }
 }
 
@@ -206,7 +208,11 @@ impl LayerSurfaces {
         self.frame = frame;
         self.stats = SurfaceStats::default();
         let completed = self.completed.load(Ordering::Acquire);
-        while self.pending.front().is_some_and(|(serial, _)| *serial <= completed) {
+        while self
+            .pending
+            .front()
+            .is_some_and(|(serial, _)| *serial <= completed)
+        {
             let (serial, tex) = self.pending.pop_front().unwrap();
             self.pending_bytes -= tex.bytes();
             self.recycle(serial, tex);
@@ -348,7 +354,12 @@ impl LayerSurfaces {
         self.layers.get(id)?.applied.last().map(|(seq, _)| *seq)
     }
 
-    pub fn applied_content_before(&self, id: &LayerId, base: u64, consumer_seq: u64) -> Option<&Content> {
+    pub fn applied_content_before(
+        &self,
+        id: &LayerId,
+        base: u64,
+        consumer_seq: u64,
+    ) -> Option<&Content> {
         let state = self.layers.get(id)?;
         if state.base != base || state.raw.is_some() {
             return None;
@@ -461,11 +472,18 @@ impl LayerSurfaces {
         self.layers.get(id).and_then(|state| state.raw.clone())
     }
 
-    pub fn content_trim_bounds(&self, key: (u64, u64, i64)) -> Option<Option<(i64, i64, i64, i64)>> {
+    pub fn content_trim_bounds(
+        &self,
+        key: (u64, u64, i64),
+    ) -> Option<Option<(i64, i64, i64, i64)>> {
         self.content_trim.get(&key).copied()
     }
 
-    pub fn set_content_trim_bounds(&mut self, key: (u64, u64, i64), bounds: Option<(i64, i64, i64, i64)>) {
+    pub fn set_content_trim_bounds(
+        &mut self,
+        key: (u64, u64, i64),
+        bounds: Option<(i64, i64, i64, i64)>,
+    ) {
         if self.content_trim.len() >= 256 && !self.content_trim.contains_key(&key) {
             self.content_trim.clear();
         }
@@ -570,7 +588,9 @@ impl LayerSurfaces {
             }
             let tex = self.checked_out.swap_remove(index);
             let bytes = tex.bytes();
-            if bytes > POOL_MAX_TEXTURE_BYTES || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES {
+            if bytes > POOL_MAX_TEXTURE_BYTES
+                || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES
+            {
                 continue;
             }
             self.pending_bytes += bytes;
@@ -600,13 +620,20 @@ impl LayerSurfaces {
     }
 
     fn drop_pool(&mut self) {
-        self.dropped_pooled += self.pool.values().map(|list| list.len() as u64).sum::<u64>();
+        self.dropped_pooled += self
+            .pool
+            .values()
+            .map(|list| list.len() as u64)
+            .sum::<u64>();
         self.pool.clear();
         self.pooled_bytes = 0;
     }
 
     fn live_textures(&self) -> usize {
-        self.layers.values().filter(|state| state.content.is_some()).count()
+        self.layers
+            .values()
+            .filter(|state| state.content.is_some())
+            .count()
     }
 
     pub fn live_bytes(&self) -> usize {

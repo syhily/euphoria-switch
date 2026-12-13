@@ -1,5 +1,6 @@
 use super::*;
-use std::{collections::BTreeSet, path::Path};
+use std::collections::BTreeSet;
+use std::path::Path;
 
 #[derive(Default)]
 pub(crate) struct Contract {
@@ -34,14 +35,20 @@ impl Contract {
                 active = line == "## 机械检查契约";
                 continue;
             }
-            if !active || !line.starts_with('|') || line.trim_matches(['|', '-', ':', ' ']).is_empty() {
+            if !active
+                || !line.starts_with('|')
+                || line.trim_matches(['|', '-', ':', ' ']).is_empty()
+            {
                 continue;
             }
             let doc = format!("checks.md:L{}", i + 1);
             ensure!(line.ends_with('|'), "{doc} 机械检查表缺少结束符");
             let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
             if !header {
-                ensure!(cells == ["规则 ID", "判定", "等级", "处理"], "{doc} 机械检查表头错误");
+                ensure!(
+                    cells == ["规则 ID", "判定", "等级", "处理"],
+                    "{doc} 机械检查表头错误"
+                );
                 header = true;
                 continue;
             }
@@ -55,7 +62,11 @@ impl Contract {
             );
             let block = *level == "阻断";
             ensure!(
-                block || !matches!(*id, "gbk" | "empty" | "newline_tab" | "speaker_prefix" | "registration"),
+                block
+                    || !matches!(
+                        *id,
+                        "gbk" | "empty" | "newline_tab" | "speaker_prefix" | "registration"
+                    ),
                 "{doc} 数据完整性约束必须阻断"
             );
             ensure!(

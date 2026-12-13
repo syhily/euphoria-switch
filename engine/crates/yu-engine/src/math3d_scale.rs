@@ -71,7 +71,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
     }
-    haystack.windows(needle.len()).position(|window| window == needle)
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
 }
 
 struct Section {
@@ -118,8 +120,11 @@ fn file_offset_to_va(image_base: u32, sections: &[Section], off: usize) -> Optio
     let off = u32::try_from(off).ok()?;
     sections.iter().find_map(|section| {
         let end = section.raw_ptr.checked_add(section.raw_size)?;
-        (section.raw_ptr <= off && off < end)
-            .then(|| image_base.wrapping_add(section.va).wrapping_add(off - section.raw_ptr))
+        (section.raw_ptr <= off && off < end).then(|| {
+            image_base
+                .wrapping_add(section.va)
+                .wrapping_add(off - section.raw_ptr)
+        })
     })
 }
 

@@ -35,7 +35,10 @@ pub fn paths(opt: &Options, base: &str) -> Result<Vec<String>> {
             if opt.pr.is_some() && !proposals::manuscript(file) {
                 continue;
             }
-            if file.ends_with(".jsonl") && !file.ends_with(".human.jsonl") && !file.ends_with(".jp.jsonl") {
+            if file.ends_with(".jsonl")
+                && !file.ends_with(".human.jsonl")
+                && !file.ends_with(".jp.jsonl")
+            {
                 paths.insert(file.to_owned());
             }
         }
@@ -56,7 +59,11 @@ pub fn snapshot(root: &Path, revision: &str, dirs: &[&str]) -> Result<BTreeMap<S
             continue;
         }
         names.push(file.to_owned());
-        writeln!(&mut hashes, "{}", info.split_whitespace().last().context("缺少 blob")?)?;
+        writeln!(
+            &mut hashes,
+            "{}",
+            info.split_whitespace().last().context("缺少 blob")?
+        )?;
     }
     blobs(root, revision, names, hashes)
 }
@@ -99,7 +106,12 @@ pub(crate) fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) ->
     Ok(())
 }
 
-fn blobs(root: &Path, revision: &str, names: Vec<String>, hashes: Vec<u8>) -> Result<BTreeMap<String, Vec<u8>>> {
+fn blobs(
+    root: &Path,
+    revision: &str,
+    names: Vec<String>,
+    hashes: Vec<u8>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut input = tempfile::tempfile()?;
     input.write_all(&hashes)?;
     std::io::Seek::rewind(&mut input)?;
@@ -112,7 +124,10 @@ fn blobs(root: &Path, revision: &str, names: Vec<String>, hashes: Vec<u8>) -> Re
     let mut data = result.stdout.as_slice();
     let mut files = BTreeMap::new();
     for file in names {
-        let end = data.iter().position(|&c| c == b'\n').context("无效的 Git 快照")?;
+        let end = data
+            .iter()
+            .position(|&c| c == b'\n')
+            .context("无效的 Git 快照")?;
         let size = std::str::from_utf8(&data[..end])?
             .split_whitespace()
             .last()
@@ -156,13 +171,23 @@ pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
             "PR 与当前仓库不匹配"
         );
     }
-    let field = |k: &str| info[k].as_str().with_context(|| format!("缺少 PR 字段 {k}"));
+    let field = |k: &str| {
+        info[k]
+            .as_str()
+            .with_context(|| format!("缺少 PR 字段 {k}"))
+    };
     let n = info["number"].as_u64().context("无效 PR 编号")?;
     let head = field("headRefOid")?.to_owned();
     let branch = field("headRefName")?.to_owned();
-    text(&opt.root, &["check-ref-format", &format!("refs/heads/{branch}")])?;
+    text(
+        &opt.root,
+        &["check-ref-format", &format!("refs/heads/{branch}")],
+    )?;
     for (oid, reference) in [
-        (field("baseRefOid")?, format!("refs/heads/{}", field("baseRefName")?)),
+        (
+            field("baseRefOid")?,
+            format!("refs/heads/{}", field("baseRefName")?),
+        ),
         (&head, format!("refs/pull/{n}/head")),
     ] {
         ensure!(
@@ -182,7 +207,8 @@ pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
                     &reference,
                 ],
             )?;
-            bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]).context("PR 已更新，请重试")?;
+            bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")])
+                .context("PR 已更新，请重试")?;
         }
     }
     opt.base = text(&opt.root, &["merge-base", field("baseRefOid")?, &head])?;
@@ -195,15 +221,27 @@ pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
     } else {
         format!(
             "{}/{}",
-            info["headRepositoryOwner"]["login"].as_str().context("缺少来源账户")?,
-            info["headRepository"]["name"].as_str().context("缺少来源库")?
+            info["headRepositoryOwner"]["login"]
+                .as_str()
+                .context("缺少来源账户")?,
+            info["headRepository"]["name"]
+                .as_str()
+                .context("缺少来源库")?
         )
     };
     let url = format!("https://{host}/{repo}.git");
     info["repository"] = json!(repo);
     let files = bytes(
         &opt.root,
-        &["diff", "--no-renames", "--name-only", "-z", &opt.base, &head, "--"],
+        &[
+            "diff",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            &opt.base,
+            &head,
+            "--",
+        ],
     )?;
     let mut excluded = vec![];
     let mut manuscripts = vec![];
@@ -249,9 +287,16 @@ pub fn commit(
     for (i, (path, data)) in files.iter().enumerate() {
         let blob = tmp.path().join(i.to_string());
         std::fs::write(&blob, data)?;
-        let id = text(root, &["hash-object", "-w", blob.to_str().context("无效路径")?])?;
+        let id = text(
+            root,
+            &["hash-object", "-w", blob.to_str().context("无效路径")?],
+        )?;
         let old = text(root, &["ls-tree", expected, "--", path])?;
-        let mode = if old.starts_with("100755") { "100755" } else { "100644" };
+        let mode = if old.starts_with("100755") {
+            "100755"
+        } else {
+            "100644"
+        };
         staged(&["update-index", "--add", "--cacheinfo", mode, &id, path])?;
     }
     staged(&["diff", "--cached", "--check", expected])?;
@@ -263,7 +308,10 @@ pub fn commit(
             .output()?;
         ensure!(output.status.success(), "无法生成 PR 提交树");
         let tree = String::from_utf8(output.stdout)?;
-        return text(root, &["commit-tree", tree.trim(), "-p", expected, "-m", msg]);
+        return text(
+            root,
+            &["commit-tree", tree.trim(), "-p", expected, "-m", msg],
+        );
     }
     ensure!(head(root)? == expected, "HEAD 已变动");
     staged(&["commit", "-m", msg])?;

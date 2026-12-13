@@ -115,7 +115,12 @@ impl Loc {
         Loc::Table { name: name.into() }
     }
 
-    pub fn script(file: impl Into<String>, label: Option<String>, pc: u32, cmd: Option<String>) -> Self {
+    pub fn script(
+        file: impl Into<String>,
+        label: Option<String>,
+        pc: u32,
+        cmd: Option<String>,
+    ) -> Self {
         Loc::Script {
             file: file.into(),
             label,
@@ -241,7 +246,12 @@ impl Diag {
         json::write_string(out, self.boundary.as_str());
         out.push_str(",\"where\":");
         match &self.where_ {
-            Loc::Script { file, label, pc, cmd } => {
+            Loc::Script {
+                file,
+                label,
+                pc,
+                cmd,
+            } => {
                 out.push_str("{\"kind\":\"script\",\"file\":");
                 json::write_string(out, file);
                 out.push_str(",\"label\":");
@@ -293,9 +303,11 @@ impl Diag {
         let obj = json::as_obj(value)?;
         let code = json::as_str(required(obj, "code")?)?.to_string();
         let severity_text = json::as_str(required(obj, "severity")?)?;
-        let severity = Severity::parse(severity_text).ok_or_else(|| format!("unknown severity `{severity_text}`"))?;
+        let severity = Severity::parse(severity_text)
+            .ok_or_else(|| format!("unknown severity `{severity_text}`"))?;
         let boundary_text = json::as_str(required(obj, "boundary")?)?;
-        let boundary = Boundary::parse(boundary_text).ok_or_else(|| format!("unknown boundary `{boundary_text}`"))?;
+        let boundary = Boundary::parse(boundary_text)
+            .ok_or_else(|| format!("unknown boundary `{boundary_text}`"))?;
         let where_ = parse_loc(required(obj, "where")?)?;
         let detail = json::as_str(required(obj, "detail")?)?.to_string();
         let causes = json::as_arr(required(obj, "causes")?)?
@@ -338,10 +350,13 @@ fn parse_loc(value: &json::Json) -> Result<Loc, String> {
         "data" => {
             let path = json::bytes_from_string(json::as_str(required(obj, "path")?)?)?;
             let offset = json::as_i64(required(obj, "offset")?)?;
-            let offset = u64::try_from(offset).map_err(|_| format!("offset out of range: {offset}"))?;
+            let offset =
+                u64::try_from(offset).map_err(|_| format!("offset out of range: {offset}"))?;
             Ok(Loc::data(path, offset))
         }
-        "table" => Ok(Loc::table(json::as_str(required(obj, "name")?)?.to_string())),
+        "table" => Ok(Loc::table(
+            json::as_str(required(obj, "name")?)?.to_string(),
+        )),
         "none" => Ok(Loc::None),
         other => Err(format!("unknown location kind `{other}`")),
     }
@@ -351,7 +366,12 @@ impl fmt::Display for Diag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}[{}] ", self.severity.as_str(), self.code.as_ref())?;
         match &self.where_ {
-            Loc::Script { file, label, pc, cmd } => {
+            Loc::Script {
+                file,
+                label,
+                pc,
+                cmd,
+            } => {
                 write!(f, "Script({file}")?;
                 if let Some(label) = label {
                     write!(f, "#{label}")?;

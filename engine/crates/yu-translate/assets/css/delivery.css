@@ -15,6 +15,10 @@ body[data-review-mode="blind"] .side { background:transparent; color:inherit; }
 .part.context-only.active-part { color:inherit; }
 .pr-status { display:block; color:var(--accent); white-space:normal; font-size:.7rem; }
 .pr-feedback textarea { display:block; width:100%; margin-block:.45rem; }
+.pr-destinations { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .9rem; margin:0; padding:.25rem .65rem; border:1px solid var(--line); border-radius:.4rem; }
+.pr-destinations legend { padding-inline:.25rem; font-size:.8rem; color:var(--muted); }
+.pr-destinations label { display:inline-flex; align-items:center; gap:.3rem; min-height:2.1rem; }
+@media (pointer:coarse) { .pr-destinations label { min-height:3rem; } }
 #scene-panel[data-cols="3"] :is(.column-headings,.pair) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 #scene-panel[data-cols="3"] .side, #scene-panel[data-cols="3"] .column-headings > div { padding-inline: 1rem; }
 #scene-panel[data-cols="3"] .side:last-of-type { padding-right: 2rem; }

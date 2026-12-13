@@ -14,7 +14,10 @@ pub(super) fn layer_base(
             .resolve_movie(asset, *frame)
             .cloned()
             .map_err(|d| d.code.to_string()),
-        yu_gfx::TextureRef::Asset(key) => textures.resolve(key).cloned().map_err(|d| d.code.to_string()),
+        yu_gfx::TextureRef::Asset(key) => textures
+            .resolve(key)
+            .cloned()
+            .map_err(|d| d.code.to_string()),
 
         yu_gfx::TextureRef::SolidBlack1x1 => {
             let px = layer.fill.unwrap_or(SOLID_EMPTY);

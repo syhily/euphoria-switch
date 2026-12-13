@@ -1,8 +1,7 @@
 use yu_log::Boundary;
 
-use crate::code;
-use crate::diag;
 use crate::value::{Value, VarRef, VarSpace};
+use crate::{code, diag};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawInstr {
@@ -30,7 +29,10 @@ pub enum ParamTy {
 impl ParamTy {
     pub fn coerce(self, v: Value) -> Value {
         match self {
-            ParamTy::Int => Value::Int(v.as_int().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64)),
+            ParamTy::Int => Value::Int(
+                v.as_int()
+                    .unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64),
+            ),
 
             ParamTy::Float => Value::Float(v.as_f64().unwrap_or(0.0)),
             ParamTy::Str => match v {
@@ -93,8 +95,12 @@ pub fn simple_expr(instrs: &[RawInstr]) -> Option<SimpleExpr> {
 
 fn fold_simple(op: u8, lhs: SimpleExpr, rhs: SimpleExpr) -> Option<SimpleExpr> {
     match (lhs, rhs) {
-        (SimpleExpr::Const(a), SimpleExpr::Const(b)) => Some(SimpleExpr::Const(fold_int_pair(op, a, b)?)),
-        (SimpleExpr::Var(var), SimpleExpr::Const(value)) => Some(SimpleExpr::VarOpConst { var, op, value }),
+        (SimpleExpr::Const(a), SimpleExpr::Const(b)) => {
+            Some(SimpleExpr::Const(fold_int_pair(op, a, b)?))
+        }
+        (SimpleExpr::Var(var), SimpleExpr::Const(value)) => {
+            Some(SimpleExpr::VarOpConst { var, op, value })
+        }
         (SimpleExpr::Const(value), SimpleExpr::Var(var)) => {
             if is_commutative(op) {
                 Some(SimpleExpr::VarOpConst { var, op, value })
@@ -110,12 +116,29 @@ fn fold_simple(op: u8, lhs: SimpleExpr, rhs: SimpleExpr) -> Option<SimpleExpr> {
 fn is_simple_binop(op: u8) -> bool {
     matches!(
         op,
-        0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e | 0x7c
+        0x21 | 0x25
+            | 0x26
+            | 0x2a
+            | 0x2b
+            | 0x2d
+            | 0x2f
+            | 0x3c
+            | 0x3d
+            | 0x3e
+            | 0x41
+            | 0x4f
+            | 0x53
+            | 0x5a
+            | 0x5e
+            | 0x7c
     )
 }
 
 fn is_commutative(op: u8) -> bool {
-    matches!(op, 0x2b | 0x2a | 0x26 | 0x41 | 0x4f | 0x5e | 0x21 | 0x3d | 0x7c)
+    matches!(
+        op,
+        0x2b | 0x2a | 0x26 | 0x41 | 0x4f | 0x5e | 0x21 | 0x3d | 0x7c
+    )
 }
 
 fn fold_int_pair(op: u8, a: i64, b: i64) -> Option<i64> {
@@ -142,7 +165,10 @@ fn fold_int_pair(op: u8, a: i64, b: i64) -> Option<i64> {
 fn int_const(ins: &RawInstr) -> Option<i64> {
     match ins.op {
         0x42 if ins.payload.len() == 1 => Some(i64::from(ins.payload[0] as i8)),
-        0x57 if ins.payload.len() == 2 => Some(i64::from(i16::from_le_bytes([ins.payload[0], ins.payload[1]]))),
+        0x57 if ins.payload.len() == 2 => Some(i64::from(i16::from_le_bytes([
+            ins.payload[0],
+            ins.payload[1],
+        ]))),
         0x49 if ins.payload.len() == 4 => Some(i64::from(i32::from_le_bytes([
             ins.payload[0],
             ins.payload[1],
@@ -198,8 +224,8 @@ pub fn lvalue_plan(instrs: &[RawInstr]) -> Option<LValuePlan> {
             }
             0x48 => stack.push(IndexExpr::Var(var_of(ins)?)),
 
-            0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e
-            | 0x7c => {
+            0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f
+            | 0x53 | 0x5a | 0x5e | 0x7c => {
                 let rhs = stack.pop()?;
                 let lhs = stack.pop()?;
                 stack.push(fold_index_binop(ins.op, lhs, rhs)?);
@@ -208,7 +234,10 @@ pub fn lvalue_plan(instrs: &[RawInstr]) -> Option<LValuePlan> {
             _ => return None,
         }
     }
-    Some(LValuePlan { var, indices: stack })
+    Some(LValuePlan {
+        var,
+        indices: stack,
+    })
 }
 
 fn fold_index_binop(op: u8, lhs: IndexExpr, rhs: IndexExpr) -> Option<IndexExpr> {
@@ -226,10 +255,16 @@ fn fold_index_binop(op: u8, lhs: IndexExpr, rhs: IndexExpr) -> Option<IndexExpr>
             Some(IndexExpr::Const(value))
         }
         (IndexExpr::Var(var), IndexExpr::Const(value)) => {
-            matches!(op, 0x2b | 0x2d | 0x2a | 0x41 | 0x4f | 0x5e).then_some(IndexExpr::VarOpConst { var, op, value })
+            matches!(op, 0x2b | 0x2d | 0x2a | 0x41 | 0x4f | 0x5e).then_some(IndexExpr::VarOpConst {
+                var,
+                op,
+                value,
+            })
         }
 
-        (IndexExpr::Const(value), IndexExpr::Var(var)) if matches!(op, 0x2b | 0x2a | 0x41 | 0x4f | 0x5e) => {
+        (IndexExpr::Const(value), IndexExpr::Var(var))
+            if matches!(op, 0x2b | 0x2a | 0x41 | 0x4f | 0x5e) =>
+        {
             Some(IndexExpr::VarOpConst { var, op, value })
         }
         _ => None,
@@ -283,7 +318,11 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         self.eval_instrs(instrs, stack)
     }
 
-    pub fn eval_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<(), yu_log::Diag> {
+    pub fn eval_instrs(
+        &mut self,
+        instrs: &[RawInstr],
+        stack: &mut Vec<Slot>,
+    ) -> Result<(), yu_log::Diag> {
         stack.clear();
         for (n, ins) in instrs.iter().enumerate() {
             self.step(ins, stack, n + 1 == instrs.len())?;
@@ -310,7 +349,11 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         self.eval_value_instrs(instrs, stack)
     }
 
-    pub fn eval_value_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<Value, yu_log::Diag> {
+    pub fn eval_value_instrs(
+        &mut self,
+        instrs: &[RawInstr],
+        stack: &mut Vec<Slot>,
+    ) -> Result<Value, yu_log::Diag> {
         self.eval_instrs(instrs, stack)?;
         match stack.pop() {
             Some(Slot::Val(v)) => Ok(v),
@@ -401,13 +444,16 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
             }
             self.step(ins, stack, false)?;
         }
-        let at = stack.iter().position(|s| matches!(s, Slot::Ref(_))).ok_or_else(|| {
-            diag::fatal(
-                code::rt::EXPR_MALFORMED,
-                Boundary::Script,
-                "the lvalue window has no variable reference",
-            )
-        })?;
+        let at = stack
+            .iter()
+            .position(|s| matches!(s, Slot::Ref(_)))
+            .ok_or_else(|| {
+                diag::fatal(
+                    code::rt::EXPR_MALFORMED,
+                    Boundary::Script,
+                    "the lvalue window has no variable reference",
+                )
+            })?;
         let mut indices = smallvec::SmallVec::<[i64; 4]>::new();
         for slot in stack.iter().skip(at + 1) {
             match slot {
@@ -423,7 +469,10 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                     return Err(diag::fatal(
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
-                        format!("the index list mixes in a variable reference {}", r.display()),
+                        format!(
+                            "the index list mixes in a variable reference {}",
+                            r.display()
+                        ),
                     ))
                 }
             }
@@ -501,10 +550,18 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 }
             }
         }
-        Ok(LValue { var: plan.var, indices })
+        Ok(LValue {
+            var: plan.var,
+            indices,
+        })
     }
 
-    fn step(&mut self, ins: &RawInstr, stack: &mut Vec<Slot>, is_last: bool) -> Result<(), yu_log::Diag> {
+    fn step(
+        &mut self,
+        ins: &RawInstr,
+        stack: &mut Vec<Slot>,
+        is_last: bool,
+    ) -> Result<(), yu_log::Diag> {
         match ins.op {
             0x42 if ins.payload.len() == 1 => stack.push(Slot::Val(Value::Int(ins.payload[0] as i8 as i64))),
             0x57 if ins.payload.len() == 2 => stack
@@ -662,7 +719,10 @@ fn underflow(ins: &RawInstr) -> yu_log::Diag {
     diag::fatal(
         code::rt::EXPR_MALFORMED,
         Boundary::Script,
-        format!("not enough operands: op={:#04x} offset {}", ins.op, ins.offset),
+        format!(
+            "not enough operands: op={:#04x} offset {}",
+            ins.op, ins.offset
+        ),
     )
 }
 
@@ -827,7 +887,11 @@ pub fn window_literal_unclosed(window: &[u8], codec: yu_format::Codec) -> bool {
     false
 }
 
-pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec) -> Option<(Vec<RawInstr>, usize)> {
+pub fn decode_self_delimited(
+    window: &[u8],
+    tail: &[u8],
+    codec: yu_format::Codec,
+) -> Option<(Vec<RawInstr>, usize)> {
     let limit = window.len() + tail.len();
     let mut out = Vec::new();
     let mut pos = 0usize;
@@ -929,7 +993,10 @@ fn scan_literal_term(
                 tail.get(index + 1 - window.len()).copied()
             };
             if next.is_some_and(|trail| codec.is_trail(trail)) {
-                let width = codec.next_char(window, index).map_or(2, |(_, width)| width).max(2);
+                let width = codec
+                    .next_char(window, index)
+                    .map_or(2, |(_, width)| width)
+                    .max(2);
                 index += width;
                 continue;
             }
@@ -948,13 +1015,19 @@ fn malformed(ins: &RawInstr, what: &str) -> yu_log::Diag {
 }
 
 fn read_i64(payload: &[u8]) -> Result<i64, yu_log::Diag> {
-    let b: [u8; 8] = payload.get(..8).and_then(|s| s.try_into().ok()).ok_or_else(|| {
-        diag::fatal(
-            code::rt::EXPR_MALFORMED,
-            Boundary::Script,
-            format!("8-byte immediate payload length mismatch: {}", payload.len()),
-        )
-    })?;
+    let b: [u8; 8] = payload
+        .get(..8)
+        .and_then(|s| s.try_into().ok())
+        .ok_or_else(|| {
+            diag::fatal(
+                code::rt::EXPR_MALFORMED,
+                Boundary::Script,
+                format!(
+                    "8-byte immediate payload length mismatch: {}",
+                    payload.len()
+                ),
+            )
+        })?;
     Ok(i64::from_le_bytes(b))
 }
 
@@ -1023,7 +1096,9 @@ pub(crate) fn const_value_instrs(instrs: &[RawInstr]) -> Option<Value> {
     let bytes = &ins.payload;
     match ins.op {
         0x42 if bytes.len() == 1 => Some(Value::Int(i64::from(bytes[0] as i8))),
-        0x57 if bytes.len() == 2 => Some(Value::Int(i64::from(i16::from_le_bytes([bytes[0], bytes[1]])))),
+        0x57 if bytes.len() == 2 => Some(Value::Int(i64::from(i16::from_le_bytes([
+            bytes[0], bytes[1],
+        ])))),
         0x49 if bytes.len() == 4 => Some(Value::Int(i64::from(i32::from_le_bytes([
             bytes[0], bytes[1], bytes[2], bytes[3],
         ])))),
@@ -1042,7 +1117,10 @@ pub fn decode_string_literal(payload: &[u8]) -> Result<Vec<u8>, yu_log::Diag> {
     decode_string_literal_with(payload, yu_format::Codec::Cp932)
 }
 
-pub fn decode_string_literal_with(payload: &[u8], codec: yu_format::Codec) -> Result<Vec<u8>, yu_log::Diag> {
+pub fn decode_string_literal_with(
+    payload: &[u8],
+    codec: yu_format::Codec,
+) -> Result<Vec<u8>, yu_log::Diag> {
     let (Some(&term), true) = (payload.first(), payload.len() >= 2) else {
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,
@@ -1082,7 +1160,7 @@ pub fn decode_string_literal_with(payload: &[u8], codec: yu_format::Codec) -> Re
                     i += 2;
                 }
                 Some(b'n') => {
-                    out.push(0x0A);
+                    out.push(0x0a);
                     i += 2;
                 }
                 Some(b't') => {
@@ -1131,7 +1209,11 @@ mod tests {
                 let _ = var;
                 Ok(self.scalar.clone())
             } else {
-                Ok(self.array.get(idx[0] as usize).cloned().unwrap_or(Value::Int(0)))
+                Ok(self
+                    .array
+                    .get(idx[0] as usize)
+                    .cloned()
+                    .unwrap_or(Value::Int(0)))
             }
         }
     }
@@ -1211,8 +1293,8 @@ mod tests {
     #[test]
     fn lvalue_plan_matches_hot_array_assignment() {
         let raw = [
-            0x56, 3, 0, 0x40, 0x0f, 0x05, 0x48, 3, 0, 0x40, 0x85, 0x05, 0x42, 1, 0, 1, 0x2d, 0, 0, 0x2c, 0, 0, 0x48, 3,
-            0, 0x40, 0x30, 0, 0x29, 1, 0, 0,
+            0x56, 3, 0, 0x40, 0x0f, 0x05, 0x48, 3, 0, 0x40, 0x85, 0x05, 0x42, 1, 0, 1, 0x2d, 0, 0,
+            0x2c, 0, 0, 0x48, 3, 0, 0x40, 0x30, 0, 0x29, 1, 0, 0,
         ];
         let instrs = decode(&raw).expect("decode");
         let plan = lvalue_plan(&instrs).expect("plan");
@@ -1265,7 +1347,10 @@ mod tests {
         assert_eq!(instrs.len(), 1);
         assert_eq!(instrs[0].op, 0x4d);
         assert_eq!(instrs[0].payload, b"\"a\"");
-        assert_eq!(decode_string_literal(&instrs[0].payload).unwrap(), b"a".to_vec());
+        assert_eq!(
+            decode_string_literal(&instrs[0].payload).unwrap(),
+            b"a".to_vec()
+        );
     }
 
     #[test]
@@ -1284,7 +1369,8 @@ mod tests {
     #[test]
     fn lead_followed_by_term_is_single_byte_not_a_pair() {
         let raw = [0x22, 0xde, 0x22];
-        let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("the delimiter must close");
+        let out = decode_string_literal_with(&raw, yu_format::Codec::Big5)
+            .expect("the delimiter must close");
         assert_eq!(out, vec![0xde]);
 
         let raw = [0x22, 0xc5, 0x40, 0x22];
@@ -1310,7 +1396,8 @@ mod tests {
     #[test]
     fn terminator_wins_over_escape_backslash() {
         let raw = [0x22u8, 0x5c, 0x22];
-        let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("backslash literal");
+        let out =
+            decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("backslash literal");
         assert_eq!(out, vec![0x5c]);
         let out = decode_string_literal_with(&raw, yu_format::Codec::Cp932).expect("cp932 too");
         assert_eq!(out, vec![0x5c]);
@@ -1319,7 +1406,8 @@ mod tests {
         let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("escaped quote");
         assert_eq!(out, vec![0x22]);
         let raw = [0x22u8, 0x5c, 0x22, 0x5c, 0x22, 0x22];
-        let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("two escaped quotes");
+        let out =
+            decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("two escaped quotes");
         assert_eq!(out, vec![0x22, 0x22]);
 
         let raw = b"\"a\\nb\"";
@@ -1338,7 +1426,9 @@ mod tests {
         };
         let mut eval = Evaluator::new(&mut fixed);
         let simplified = eval.eval_simple(&plan).expect("simple");
-        let generic = eval.eval_value_instrs(&instrs, &mut Vec::new()).expect("generic");
+        let generic = eval
+            .eval_value_instrs(&instrs, &mut Vec::new())
+            .expect("generic");
         assert_eq!(simplified, generic);
         assert_eq!(simplified, Value::Int(1));
     }
@@ -1353,7 +1443,8 @@ mod self_delimited_tests {
         let window = b"\x4d\x12\x00\x22\xc8\xb7\xb6\xa8\xbd\xe1\xca\xf8\xd3\xce\xcf\xb7\xc2\xf0";
         let tail = b"\x22";
         assert!(window_literal_unclosed(window, yu_format::Codec::Gbk));
-        let (records, consumed) = decode_self_delimited(window, tail, yu_format::Codec::Gbk).expect("self-delimited");
+        let (records, consumed) =
+            decode_self_delimited(window, tail, yu_format::Codec::Gbk).expect("self-delimited");
         assert_eq!(records.len(), 1);
         assert_eq!(consumed, 19);
         assert_eq!(
@@ -1367,11 +1458,14 @@ mod self_delimited_tests {
         let window = b"\x4d\x0c\x00\x22\xd0\xa1\xca\xb1\xba\xf2\xb5";
         let tail = b"\xc9\xd4\xad\x22";
         assert!(window_literal_unclosed(window, yu_format::Codec::Gbk));
-        let (records, consumed) =
-            decode_self_delimited(window, tail, yu_format::Codec::Gbk).expect("self-delimited decode");
+        let (records, consumed) = decode_self_delimited(window, tail, yu_format::Codec::Gbk)
+            .expect("self-delimited decode");
         assert_eq!(records.len(), 1);
         assert_eq!(consumed, 15);
-        assert_eq!(records[0].payload, b"\x22\xd0\xa1\xca\xb1\xba\xf2\xb5\xc9\xd4\xad\x22");
+        assert_eq!(
+            records[0].payload,
+            b"\x22\xd0\xa1\xca\xb1\xba\xf2\xb5\xc9\xd4\xad\x22"
+        );
     }
 
     #[test]
@@ -1379,8 +1473,8 @@ mod self_delimited_tests {
         let window = b"\x4d\x04\x00\x22\x99\xe1\x91";
         let tail = b"\x97\x22";
         assert!(window_literal_unclosed(window, yu_format::Codec::Gbk));
-        let (records, consumed) =
-            decode_self_delimited(window, tail, yu_format::Codec::Gbk).expect("self-delimited decode");
+        let (records, consumed) = decode_self_delimited(window, tail, yu_format::Codec::Gbk)
+            .expect("self-delimited decode");
         assert_eq!(records.len(), 1);
         assert_eq!(consumed, 9);
         assert_eq!(records[0].payload, b"\x22\x99\xe1\x91\x97\x22");
@@ -1390,8 +1484,8 @@ mod self_delimited_tests {
     fn well_formed_window_matches_strict_decode() {
         let window = b"\x42\x01\x00\x01\x4d\x04\x00\x22\xd1\xe0\x22";
         assert!(!window_literal_unclosed(window, yu_format::Codec::Gbk));
-        let (records, consumed) =
-            decode_self_delimited(window, b"", yu_format::Codec::Gbk).expect("self-delimited decode");
+        let (records, consumed) = decode_self_delimited(window, b"", yu_format::Codec::Gbk)
+            .expect("self-delimited decode");
         assert_eq!(consumed, window.len());
         let strict = decode(window).expect("strict decode");
         assert_eq!(records.len(), strict.len());
@@ -1410,24 +1504,39 @@ mod self_delimited_tests {
         raw.extend_from_slice(&(payload.len() as u16).to_le_bytes());
         raw.extend_from_slice(&payload);
         for split in 4..=raw.len() {
-            let (records, consumed) = decode_self_delimited(&raw[..split], &raw[split..], yu_format::Codec::Utf8)
-                .unwrap_or_else(|| panic!("split={split}"));
+            let (records, consumed) =
+                decode_self_delimited(&raw[..split], &raw[split..], yu_format::Codec::Utf8)
+                    .unwrap_or_else(|| panic!("split={split}"));
             assert_eq!(consumed, raw.len(), "split={split}");
             assert_eq!(records.len(), 1, "split={split}");
             assert_eq!(records[0].payload, payload, "split={split}");
-            let decoded = decode_string_literal_with(&records[0].payload, yu_format::Codec::Utf8).unwrap();
+            let decoded =
+                decode_string_literal_with(&records[0].payload, yu_format::Codec::Utf8).unwrap();
             assert_eq!(decoded, format!("{text}\"x\"!").as_bytes(), "split={split}");
         }
     }
 
     #[test]
     fn malformed_utf8_literal_keeps_bytes_and_ascii_terminator() {
-        for bytes in [b"\xe3".as_slice(), b"\xe3\x81", b"\xf0\x9f\x98", b"\xe3A", b"\xff"] {
+        for bytes in [
+            b"\xe3".as_slice(),
+            b"\xe3\x81",
+            b"\xf0\x9f\x98",
+            b"\xe3A",
+            b"\xff",
+        ] {
             let mut payload = vec![b'"'];
             payload.extend_from_slice(bytes);
             payload.push(b'"');
             assert_eq!(
-                scan_literal_term(&payload, &[], 1, b'"', payload.len(), yu_format::Codec::Utf8),
+                scan_literal_term(
+                    &payload,
+                    &[],
+                    1,
+                    b'"',
+                    payload.len(),
+                    yu_format::Codec::Utf8
+                ),
                 Some(payload.len() - 1),
             );
 

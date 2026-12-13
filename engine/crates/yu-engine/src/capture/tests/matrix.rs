@@ -85,7 +85,12 @@ fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
 
 fn bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
     let [_, r, g, b] = rgb.to_be_bytes();
-    [[r, g, b, 255], [b, r, g, 0], [g, b, r, 128], [!r, !g, !b, 255]]
+    [
+        [r, g, b, 255],
+        [b, r, g, 0],
+        [g, b, r, 128],
+        [!r, !g, !b, 255],
+    ]
 }
 
 fn reference_over(dst: &mut [u8], src: &[u8]) {
@@ -256,9 +261,11 @@ impl Model {
                         let [input, output] = self.layers.get_disjoint_mut([src, i]).ok()?;
                         (input.as_deref()?, self.sizes[src].0, output.as_mut()?)
                     }
-                    BitmapDraw(..) if self.tinted => {
-                        (self.bitmap.as_ref()?.as_flattened(), 2, self.layers[i].as_mut()?)
-                    }
+                    BitmapDraw(..) if self.tinted => (
+                        self.bitmap.as_ref()?.as_flattened(),
+                        2,
+                        self.layers[i].as_mut()?,
+                    ),
                     _ => return None,
                 };
                 let (width, height) = self.sizes[i];
@@ -273,7 +280,8 @@ impl Model {
                         let old = f64::from(dst[offset + c]);
                         dst[offset + c] = (old + (f64::from(pixel[c]) - old) * alpha).round() as u8;
                     }
-                    dst[offset + 3] = pixel[3] + (u16::from(dst[offset + 3]) * u16::from(255 - pixel[3]) / 255) as u8;
+                    dst[offset + 3] = pixel[3]
+                        + (u16::from(dst[offset + 3]) * u16::from(255 - pixel[3]) / 255) as u8;
                 }
             }
             BitmapEnd => {
@@ -282,7 +290,13 @@ impl Model {
                 }
                 self.tinted = false;
             }
-            Picture { screen, rgb, x, y, z } => {
+            Picture {
+                screen,
+                rgb,
+                x,
+                y,
+                z,
+            } => {
                 let pixels = bitmap_fixture(rgb);
                 if screen {
                     self.tile = Some((x, y));
@@ -445,9 +459,12 @@ impl Model {
                 self.children[i].as_mut()?.pixels = Some([[r, g, b, 255]; 4]);
             }
             GroupCopy(dst, attrs, region) => {
-                let [left, top, right, bottom] = region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+                let [left, top, right, bottom] =
+                    region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
                 let mut pixels = Vec::new();
-                let [Some(a), Some(b)] = self.children else { return None };
+                let [Some(a), Some(b)] = self.children else {
+                    return None;
+                };
                 let ordered = if a.z <= b.z { [a, b] } else { [b, a] };
                 for y in top..=bottom {
                     for x in left..=right {
@@ -491,7 +508,8 @@ impl Model {
                     self.visible[dst] = true;
                     self.alpha[dst] = 256;
                 }
-                self.layers[dst] = Some(reference_scale(old, self.sizes[src], size, linear, region));
+                self.layers[dst] =
+                    Some(reference_scale(old, self.sizes[src], size, linear, region));
                 self.sizes[dst] = size;
             }
             Canvas(i, size) => {
@@ -508,8 +526,19 @@ impl Model {
                 if self.sizes[src] != self.sizes[dst] {
                     return None;
                 }
-                let reds: Vec<_> = self.layers[src].as_ref()?.iter().step_by(4).copied().collect();
-                for (alpha, red) in self.layers[dst].as_mut()?.iter_mut().skip(3).step_by(4).zip(reds) {
+                let reds: Vec<_> = self.layers[src]
+                    .as_ref()?
+                    .iter()
+                    .step_by(4)
+                    .copied()
+                    .collect();
+                for (alpha, red) in self.layers[dst]
+                    .as_mut()?
+                    .iter_mut()
+                    .skip(3)
+                    .step_by(4)
+                    .zip(reds)
+                {
                     *alpha = red;
                 }
             }
@@ -577,7 +606,8 @@ impl Model {
                         }
                         Paint(mode, v, rect) => {
                             if let Some([l, t, r, b]) = rect {
-                                if !(l..=r).contains(&(x as i64)) || !(t..=b).contains(&(y as i64)) {
+                                if !(l..=r).contains(&(x as i64)) || !(t..=b).contains(&(y as i64))
+                                {
                                     continue;
                                 }
                             }
@@ -634,7 +664,14 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             bounds = Some(rect);
         }
         BitmapTint(gain) | CellTint(_, gain) => args.extend([
-            act("ID", if let CellTint(i, _) = step { id(i) } else { font() }),
+            act(
+                "ID",
+                if let CellTint(i, _) = step {
+                    id(i)
+                } else {
+                    font()
+                },
+            ),
             act("MEIDO", Value::Int(1)),
             act("SET", Value::Int(i64::from(gain))),
         ]),
@@ -665,7 +702,11 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             );
         }
         PlaceGroup(screen, x, y, z, show) => {
-            let name = if screen { b"sub/".as_slice() } else { b"panel/sub/" };
+            let name = if screen {
+                b"sub/".as_slice()
+            } else {
+                b"panel/sub/"
+            };
             let cg = |key, value| arg(table, "CG", key, value);
             return call(
                 frame,
@@ -688,7 +729,9 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 vec![arg(table, "CGEND", "ID", Value::Str(b"sub/".to_vec()))],
             )
         }
-        Picture { screen, x, y, z, .. } => {
+        Picture {
+            screen, x, y, z, ..
+        } => {
             let cg = |key, value| arg(table, "CG", key, value);
             return call(
                 frame,
@@ -704,7 +747,11 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
         }
         FreezePicture(screen, rect) => {
             let name = if screen { id(1) } else { child(1) };
-            args.extend([act("ID", name.clone()), act("ID2", name), act("COPY2", Value::Int(1))]);
+            args.extend([
+                act("ID", name.clone()),
+                act("ID2", name),
+                act("COPY2", Value::Int(1)),
+            ]);
             bounds = rect;
         }
         ShowPicture(screen, show) => {
@@ -792,7 +839,10 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             return call(
                 frame,
                 "CG",
-                vec![arg(table, "CG", "ID", id(i)), arg(table, "CG", "FILE", id(i))],
+                vec![
+                    arg(table, "CG", "ID", id(i)),
+                    arg(table, "CG", "FILE", id(i)),
+                ],
             )
         }
         Canvas(i, (w, h)) => {
@@ -822,14 +872,20 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             return call(
                 frame,
                 "CG",
-                vec![arg(table, "CG", "ID", id(i)), arg(table, "CG", "A", Value::Int(alpha))],
+                vec![
+                    arg(table, "CG", "ID", id(i)),
+                    arg(table, "CG", "A", Value::Int(alpha)),
+                ],
             )
         }
         Mask(src, dst) => {
             return call(
                 frame,
                 "CG",
-                vec![arg(table, "CG", "ID", id(dst)), arg(table, "CG", "MID", id(src))],
+                vec![
+                    arg(table, "CG", "ID", id(dst)),
+                    arg(table, "CG", "MID", id(src)),
+                ],
             )
         }
         Merge(src, dst, second, x, y) | CellDraw(src, dst, second, x, y) => args.extend([
@@ -847,7 +903,11 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             ]);
             bounds = rect;
         }
-        Swap(a, b) => args.extend([act("ID", id(a)), act("ID2", id(b)), act("SWAP2", Value::Int(1))]),
+        Swap(a, b) => args.extend([
+            act("ID", id(a)),
+            act("ID2", id(b)),
+            act("SWAP2", Value::Int(1)),
+        ]),
         Scale(i, (w, h), linear, rect) | ScaleTo(i, _, (w, h), linear, rect) => {
             if let ScaleTo(_, dst, ..) = step {
                 args.push(act("ID2", id(dst)));
@@ -956,7 +1016,11 @@ fn check_report(report: &RenderReport) -> Result<(), Failure> {
 }
 
 fn empty_store() -> TextureStore {
-    TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new())
+    TextureStore::new(
+        Box::new(MemSource::new(Codec::Cp932)),
+        Codec::Cp932,
+        Vec::new(),
+    )
 }
 
 struct Runner {
@@ -976,13 +1040,21 @@ impl Runner {
 
     fn publish_bitmap(&mut self, color: u32) {
         let pixels = bitmap_fixture(color);
-        self.soft.textures_mut().insert_rgba(b"glyph", 2, 2, pixels.concat());
+        self.soft
+            .textures_mut()
+            .insert_rgba(b"glyph", 2, 2, pixels.concat());
         if let Some(gpu) = &mut self.gpu {
-            gpu.textures_mut().insert_rgba(b"glyph", 2, 2, pixels.concat());
+            gpu.textures_mut()
+                .insert_rgba(b"glyph", 2, 2, pixels.concat());
         }
     }
 
-    fn render(&mut self, frame: &CompositorFrame, model: &Model, gfx: &GfxState) -> Result<(), Failure> {
+    fn render(
+        &mut self,
+        frame: &CompositorFrame,
+        model: &Model,
+        gfx: &GfxState,
+    ) -> Result<(), Failure> {
         let mut previous = None;
         for _ in 0..2 {
             let out = self.soft.render_frame(frame);
@@ -1007,11 +1079,19 @@ impl Runner {
                 if let TextureRef::Snapshot(id) = layer.texture {
                     compare(
                         i,
-                        &self.soft.snapshot_surface(id).ok_or(Failure::Missing(i))?.rgba,
+                        &self
+                            .soft
+                            .snapshot_surface(id)
+                            .ok_or(Failure::Missing(i))?
+                            .rgba,
                         expected,
                     )?;
                     if let Some(gpu) = &mut self.gpu {
-                        compare(i, &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba, expected)?;
+                        compare(
+                            i,
+                            &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba,
+                            expected,
+                        )?;
                     }
                 }
             }
@@ -1019,7 +1099,12 @@ impl Runner {
         Ok(())
     }
 
-    fn run(&mut self, size: (usize, usize), seed: u64, steps: &[Step]) -> Result<(), (usize, Failure)> {
+    fn run(
+        &mut self,
+        size: (usize, usize),
+        seed: u64,
+        steps: &[Step],
+    ) -> Result<(), (usize, Failure)> {
         self.run_stream(size, seed, steps.iter().copied(), Self::render)
     }
 
@@ -1041,7 +1126,10 @@ impl Runner {
         let (w, h) = size;
         self.reset_renderers();
         let mut model = Model::new(size, seed);
-        let mut gfx = GfxState::new(self.table.clone(), GfxConfig::new(Viewport::new(w as u32, h as u32)));
+        let mut gfx = GfxState::new(
+            self.table.clone(),
+            GfxConfig::new(Viewport::new(w as u32, h as u32)),
+        );
         let store = self
             .gpu
             .as_ref()
@@ -1050,19 +1138,21 @@ impl Runner {
         gfx.set_text_rasterizer(|draw| {
             let glyph = *draw.bytes.first()?;
             let ink = [glyph, 85, 170, 128];
-            Some(crate::engine::text_paint(vec![yu_render::core::GlyphPlacement {
-                x: draw.x as i32,
-                y: draw.y as i32,
-                blend: false,
-                image: Arc::new(yu_font::GlyphImage {
-                    width: 2,
-                    height: 2,
-                    left: 0,
-                    top: 0,
-                    advance: 512,
-                    rgba: [ink, [0; 4], [32, 64, 96, 255], ink].concat(),
-                }),
-            }]))
+            Some(crate::engine::text_paint(vec![
+                yu_render::core::GlyphPlacement {
+                    x: draw.x as i32,
+                    y: draw.y as i32,
+                    blend: false,
+                    image: Arc::new(yu_font::GlyphImage {
+                        width: 2,
+                        height: 2,
+                        left: 0,
+                        top: 0,
+                        advance: 512,
+                        rgba: [ink, [0; 4], [32, 64, 96, 255], ink].concat(),
+                    }),
+                },
+            ]))
         });
         let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
         for (i, key) in NAMES.iter().enumerate() {
@@ -1093,7 +1183,13 @@ impl Runner {
                     cold = Some(source);
                 }
                 Picture { rgb, .. } | NestedImage(_, rgb, ..) => {
-                    gfx.set_asset_size(b"glyph", SizeU32 { width: 2, height: 2 });
+                    gfx.set_asset_size(
+                        b"glyph",
+                        SizeU32 {
+                            width: 2,
+                            height: 2,
+                        },
+                    );
                     self.publish_bitmap(rgb);
                 }
                 BitmapAtlas(color) => {
@@ -1103,9 +1199,12 @@ impl Runner {
                 BitmapEnd => cold = None,
                 CellTint(_, gain) if model.layers[0].is_none() => {
                     let replacement = fixture(w, h, !u64::from(gain), 0);
-                    self.soft
-                        .textures_mut()
-                        .insert_rgba(NAMES[0], w as u32, h as u32, replacement.clone());
+                    self.soft.textures_mut().insert_rgba(
+                        NAMES[0],
+                        w as u32,
+                        h as u32,
+                        replacement.clone(),
+                    );
                     if let Some(gpu) = &mut self.gpu {
                         gpu.textures_mut()
                             .insert_rgba(NAMES[0], w as u32, h as u32, replacement);
@@ -1139,9 +1238,16 @@ impl Runner {
                     .ok()
                     .flatten()
                     .ok_or((n, Failure::Missing(4)))?;
-                compare(4, &image.rgba, model.bitmap.as_ref().unwrap().as_flattened()).map_err(|err| (n, err))?;
+                compare(
+                    4,
+                    &image.rgba,
+                    model.bitmap.as_ref().unwrap().as_flattened(),
+                )
+                .map_err(|err| (n, err))?;
             } else if matches!(step, BitmapEnd)
-                && gfx.layer(&yu_gfx::path::normalize(b"font", None, false).path).is_some()
+                && gfx
+                    .layer(&yu_gfx::path::normalize(b"font", None, false).path)
+                    .is_some()
             {
                 return Err((n, Failure::Visibility(4)));
             }
@@ -1173,11 +1279,15 @@ impl Runner {
             for (i, expected) in model.layers.iter().enumerate() {
                 let layer = gfx.layer(&yu_gfx::path::normalize(NAMES[i], None, false).path);
                 if layer.map(|l| (l.visible, i64::from(l.alpha)))
-                    != expected.as_ref().map(|_| (model.visible[i], model.alpha[i]))
+                    != expected
+                        .as_ref()
+                        .map(|_| (model.visible[i], model.alpha[i]))
                 {
                     return Err((n, Failure::Visibility(i)));
                 }
-                let image = capture.capture(&gfx, NAMES[i]).map_err(|_| (n, Failure::Missing(i)))?;
+                let image = capture
+                    .capture(&gfx, NAMES[i])
+                    .map_err(|_| (n, Failure::Missing(i)))?;
                 match (expected, image) {
                     (None, None) => {}
                     (Some(expected), Some(got)) => {
@@ -1241,7 +1351,10 @@ fn direct_changes(runner: &mut Runner, solid: bool) {
                             Render,
                         ]);
                         if let Err((n, err)) = runner.run(size, 42, &steps) {
-                            panic!("size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}", steps[n]);
+                            panic!(
+                                "size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}",
+                                steps[n]
+                            );
                         }
                     }
                 }
@@ -1270,7 +1383,10 @@ fn scale_cases(runner: &mut Runner) {
             ] {
                 for (i, setup) in [
                     (0, vec![Create(0)]),
-                    (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x82549be6, None))]),
+                    (
+                        0,
+                        vec![Canvas(0, size), Modify(0, Paint(3, 0x82549be6, None))],
+                    ),
                     (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
                     (
                         1,
@@ -1298,7 +1414,10 @@ fn scale_cases(runner: &mut Runner) {
                                 Render,
                             ]);
                             if let Err((n, err)) = runner.run(size, 42, &steps) {
-                                panic!("size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}", steps[n]);
+                                panic!(
+                                    "size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}",
+                                    steps[n]
+                                );
                             }
                         }
                     }
@@ -1315,7 +1434,10 @@ fn cross_scale_cases(runner: &mut Runner) {
             for rect in [None, Some([-1, 1, w as i64 - 1, h as i64])] {
                 for (src, setup) in [
                     (0, vec![Create(0)]),
-                    (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x6c47a3d9, None))]),
+                    (
+                        0,
+                        vec![Canvas(0, size), Modify(0, Paint(3, 0x6c47a3d9, None))],
+                    ),
                     (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
                     (
                         1,
@@ -1356,7 +1478,10 @@ fn cross_scale_cases(runner: &mut Runner) {
                                     Render,
                                 ]);
                                 if let Err((n, err)) = runner.run(size, 42, &steps) {
-                                    panic!("size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}", steps[n]);
+                                    panic!(
+                                        "size={size:?}, step={n} {:?}: {err:?}, trace={steps:?}",
+                                        steps[n]
+                                    );
                                 }
                             }
                         }
@@ -1396,9 +1521,15 @@ fn mask_cases(runner: &mut Runner) {
     for size in SIZES {
         for (src, setup) in [
             (0, vec![Create(0)]),
-            (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x001afa47, None))]),
+            (
+                0,
+                vec![Canvas(0, size), Modify(0, Paint(3, 0x001afa47, None))],
+            ),
             (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
-            (1, vec![Create(0), Copy(0, 1, false, Some([1, 0, 2, 2])), End(0)]),
+            (
+                1,
+                vec![Create(0), Copy(0, 1, false, Some([1, 0, 2, 2])), End(0)],
+            ),
         ] {
             for target in [
                 vec![Create(2)],
@@ -1525,7 +1656,11 @@ fn last_reader_releases_copies_from_an_earlier_frame() {
         event(&table, 2, End(2)),
         event(&table, 2, Render),
     ]);
-    assert!(gfx.copies().is_empty(), "orphaned copies: {}", gfx.copies().len());
+    assert!(
+        gfx.copies().is_empty(),
+        "orphaned copies: {}",
+        gfx.copies().len()
+    );
 }
 
 #[test]
@@ -1549,7 +1684,9 @@ fn hidden_scaled_surface_uploads_only_when_read() {
     ] {
         gfx.consume_events(&[event(&table, 1, step)]);
     }
-    let layer = gfx.layer(&yu_gfx::path::normalize(b"B", None, false).path).unwrap();
+    let layer = gfx
+        .layer(&yu_gfx::path::normalize(b"B", None, false).path)
+        .unwrap();
     let TextureRef::Snapshot(id) = layer.texture else {
         panic!("expected a frozen scale")
     };
@@ -1666,7 +1803,11 @@ fn region_scale_samples_neighbors_and_clamps_at_canvas_edges() {
     for linear in [false, true] {
         let span = Some([i32::MIN as i64, 0, i32::MAX as i64, 2]);
         runner
-            .run((3, 3), 42, &[Create(0), Scale(0, (3, 3), linear, span), Render])
+            .run(
+                (3, 3),
+                42,
+                &[Create(0), Scale(0, (3, 3), linear, span), Render],
+            )
             .unwrap();
     }
 }
@@ -1721,7 +1862,11 @@ fn interleaved_draws(runner: &mut Runner) {
                 steps.extend([BitmapAtlas(0x4080ff), BitmapTint(0x80ff40)]);
                 let text = Text(0, b'A', 0, 0);
                 let glyph = BitmapDraw(0, 1, 0, false);
-                let [first, second] = if bitmap_first { [glyph, text] } else { [text, glyph] };
+                let [first, second] = if bitmap_first {
+                    [glyph, text]
+                } else {
+                    [text, glyph]
+                };
                 steps.extend([
                     first,
                     Copy(0, 2, true, None),
@@ -1774,9 +1919,16 @@ fn deferred_composite_cases(runner: &mut Runner) {
             }
             let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
             gfx.set_resident_assets(runner.soft.textures().resident_assets());
-            gfx.set_asset_size(b"glyph", SizeU32 { width: 2, height: 2 });
+            gfx.set_asset_size(
+                b"glyph",
+                SizeU32 {
+                    width: 2,
+                    height: 2,
+                },
+            );
             runner.publish_bitmap(0xdcad30);
-            let source = Rc::downgrade(&runner.soft.textures_mut().resolve_shared(b"glyph").unwrap());
+            let source =
+                Rc::downgrade(&runner.soft.textures_mut().resolve_shared(b"glyph").unwrap());
             let mut model = Model::new((3, 3), 0);
             let mut steps = if screen {
                 vec![Canvas(0, (3, 3)), Modify(0, Paint(1, 0x0c2436, None))]
@@ -1802,12 +1954,21 @@ fn deferred_composite_cases(runner: &mut Runner) {
                 check_state(&gfx).unwrap();
             }
             runner.publish_bitmap(0x123456);
-            assert!(source.upgrade().is_some(), "unread COPY must pin its original input");
+            assert!(
+                source.upgrade().is_some(),
+                "unread COPY must pin its original input"
+            );
             let frame = gfx.frame();
             let id = *frame.frozen_pixels.keys().next().unwrap();
             assert_eq!(frame.frozen_pixels.len(), 1);
             let frozen = &frame.frozen_pixels[&id];
-            assert_eq!(frozen.size(), SizeU32 { width: 3, height: 3 });
+            assert_eq!(
+                frozen.size(),
+                SizeU32 {
+                    width: 3,
+                    height: 3
+                }
+            );
             assert_eq!(*frozen, frozen.clone());
             assert_eq!(frozen.pending_depth(), 1);
             check_report(&runner.soft.render_frame(&frame).report).unwrap();
@@ -1815,13 +1976,22 @@ fn deferred_composite_cases(runner: &mut Runner) {
                 gpu.render_frame_streaming(&frame).unwrap();
                 assert!(!gpu.has_snapshot(id));
             }
-            assert!(source.upgrade().is_some(), "hidden frame forced composition");
+            assert!(
+                source.upgrade().is_some(),
+                "hidden frame forced composition"
+            );
             if read {
                 let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
                 let expected = model.layers[2].as_ref().unwrap();
-                assert_eq!(&capture.capture(&gfx, b"C").unwrap().unwrap().rgba, expected);
+                assert_eq!(
+                    &capture.capture(&gfx, b"C").unwrap().unwrap().rgba,
+                    expected
+                );
                 assert_eq!(frozen.pending_depth(), 0);
-                assert!(source.upgrade().is_none(), "completed composition retained its input");
+                assert!(
+                    source.upgrade().is_none(),
+                    "completed composition retained its input"
+                );
                 assert_eq!(&runner.soft.snapshot_surface(id).unwrap().rgba, expected);
                 assert_eq!(capture.snapshot_replays, 0);
                 gfx.consume_events(&[
@@ -1840,7 +2010,10 @@ fn deferred_composite_cases(runner: &mut Runner) {
             let last = gfx.frame();
             assert!(last.frozen_pixels.is_empty());
             runner.soft.render_frame(&last);
-            assert!(source.upgrade().is_none(), "disposed version retained its input");
+            assert!(
+                source.upgrade().is_none(),
+                "disposed version retained its input"
+            );
         }
     }
 }
@@ -1962,7 +2135,13 @@ fn nested_group_shares_static_versions_until_input_replacement() {
     let mut runner = Runner::new(false);
     let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
     gfx.set_resident_assets(runner.soft.textures().resident_assets());
-    gfx.set_asset_size(b"glyph", SizeU32 { width: 2, height: 2 });
+    gfx.set_asset_size(
+        b"glyph",
+        SizeU32 {
+            width: 2,
+            height: 2,
+        },
+    );
     runner.publish_bitmap(0x835ad2);
     let original = Rc::downgrade(&runner.soft.textures_mut().resolve_shared(b"glyph").unwrap());
     let apply = |gfx: &mut GfxState, step| {
@@ -2032,17 +2211,28 @@ fn picture_cases(runner: &mut Runner, screen: bool) {
                     if screen {
                         steps.extend([ScreenCopy(attrs), End(1), End(0)]);
                     } else {
-                        steps.extend([GroupCopy(3, attrs, Some([0, 0, 2, 2])), Tint(1, 0xff0000), DropGroup]);
+                        steps.extend([
+                            GroupCopy(3, attrs, Some([0, 0, 2, 2])),
+                            Tint(1, 0xff0000),
+                            DropGroup,
+                        ]);
                     }
                     steps.extend([Render, End(3), Render]);
                     assert!(legal(&steps), "{steps:?}");
                     runner
-                        .run_stream(size, 42, steps.iter().copied(), |runner, frame, model, gfx| {
-                            if model.layers.iter().all(Option::is_none) && model.children.iter().all(Option::is_none) {
-                                assert!(frame.frozen_pixels.is_empty());
-                            }
-                            runner.render(frame, model, gfx)
-                        })
+                        .run_stream(
+                            size,
+                            42,
+                            steps.iter().copied(),
+                            |runner, frame, model, gfx| {
+                                if model.layers.iter().all(Option::is_none)
+                                    && model.children.iter().all(Option::is_none)
+                                {
+                                    assert!(frame.frozen_pixels.is_empty());
+                                }
+                                runner.render(frame, model, gfx)
+                            },
+                        )
                         .unwrap_or_else(|err| panic!("{steps:?} {err:?}"));
                 }
             }
@@ -2085,7 +2275,10 @@ fn unchanged_screen_cases(runner: &mut Runner) {
         runner
             .run_stream((3, 3), 0, steps, |runner, frame, model, gfx| {
                 assert!(frame.screen_snapshots.is_empty());
-                assert_eq!(frame.frozen_pixels.len(), usize::from(model.layers[3].is_some()));
+                assert_eq!(
+                    frame.frozen_pixels.len(),
+                    usize::from(model.layers[3].is_some())
+                );
                 runner.render(frame, model, gfx)
             })
             .unwrap();
@@ -2191,7 +2384,12 @@ fn consume_source(rng: &mut Rng, size: (usize, usize), src: usize, dst: usize) -
             rng.take(5) as i64 - 2,
         ),
         7 => Mask(src, 2),
-        _ => Scale(src, (1 + rng.take(7), 1 + rng.take(6)), rng.take(2) == 0, None),
+        _ => Scale(
+            src,
+            (1 + rng.take(7), 1 + rng.take(6)),
+            rng.take(2) == 0,
+            None,
+        ),
     }
 }
 
@@ -2242,13 +2440,24 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     steps.extend([
         Child(0, x, y, z, true),
         Tint(0, rng.next()),
-        Child(1, x - rng.take(2) as i64, y - rng.take(2) as i64, 0, rng.take(3) != 0),
+        Child(
+            1,
+            x - rng.take(2) as i64,
+            y - rng.take(2) as i64,
+            0,
+            rng.take(3) != 0,
+        ),
         Tint(1, rng.next()),
     ]);
     if rng.take(2) == 0 {
         steps.push(Render);
     }
-    let crop = [rng.take(w) as i64, rng.take(h) as i64, w as i64 - 1, h as i64 - 1];
+    let crop = [
+        rng.take(w) as i64,
+        rng.take(h) as i64,
+        w as i64 - 1,
+        h as i64 - 1,
+    ];
     steps.extend([
         GroupCopy(3, rng.take(2) == 0, Some(crop)),
         Tint(0, rng.next()),
@@ -2353,7 +2562,12 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         steps.push(Render);
     }
     steps.extend([
-        Scale(1, (1 + rng.take(w + 2), 1 + rng.take(h + 2)), rng.take(2) == 0, None),
+        Scale(
+            1,
+            (1 + rng.take(w + 2), 1 + rng.take(h + 2)),
+            rng.take(2) == 0,
+            None,
+        ),
         Canvas(0, size),
         Modify(0, Paint(3, rng.next(), None)),
         CellDraw(1, 0, rng.take(2) == 0, x, y),
@@ -2422,7 +2636,11 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     if rng.take(2) == 0 {
         steps.push(Create(0));
     } else {
-        steps.extend([Create(1), Copy(1, 0, rng.take(2) == 0, Some(rng.rect(size))), End(1)]);
+        steps.extend([
+            Create(1),
+            Copy(1, 0, rng.take(2) == 0, Some(rng.rect(size))),
+            End(1),
+        ]);
     }
     steps.extend([
         Text(0, ch, tx, ty),
@@ -2474,7 +2692,13 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         } else {
             steps.extend([GroupCopy(3, attrs, None), Tint(1, rng.next()), DropGroup]);
         }
-        steps.extend([Create(2), consume_source(rng, size, 3, 2), Render, End(2), End(3)]);
+        steps.extend([
+            Create(2),
+            consume_source(rng, size, 3, 2),
+            Render,
+            End(2),
+            End(3),
+        ]);
     }
     for screen in [false, true] {
         if screen {
@@ -2499,7 +2723,13 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         } else {
             steps.extend([GroupCopy(3, attrs, None), DropGroup]);
         }
-        steps.extend([Create(2), consume_source(rng, size, 3, 2), Render, End(2), End(3)]);
+        steps.extend([
+            Create(2),
+            consume_source(rng, size, 3, 2),
+            Render,
+            End(2),
+            End(3),
+        ]);
     }
     steps
 }
@@ -2516,12 +2746,25 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         let a = 1 + rng.take(3);
         let b = 1 + rng.take(3);
         let step = match rng.take(15) {
-            13 => Scale(a, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, None),
-            14 => Scale(0, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, None),
+            13 => Scale(
+                a,
+                (1 + rng.take(8), 1 + rng.take(7)),
+                rng.take(2) == 0,
+                None,
+            ),
+            14 => Scale(
+                0,
+                (1 + rng.take(8), 1 + rng.take(7)),
+                rng.take(2) == 0,
+                None,
+            ),
             0 => Modify(a, H),
             1 => Modify(a, V),
             2 => Modify(a, Invert),
-            3..=5 => Modify(a, Paint(1 + rng.take(3) as u8, rng.next(), Some(rng.rect(size)))),
+            3..=5 => Modify(
+                a,
+                Paint(1 + rng.take(3) as u8, rng.next(), Some(rng.rect(size))),
+            ),
             6 => Copy(a, b, true, None),
             7 => Copy(a, b, false, Some(rng.rect(size))),
             8 if a != b => Swap(a, b),
@@ -2540,7 +2783,11 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     }
     steps.push(Render);
     if rng.take(2) == 0 {
-        steps.extend([End(0), Canvas(0, size), Modify(0, Paint(3, 0x823591ec, None))]);
+        steps.extend([
+            End(0),
+            Canvas(0, size),
+            Modify(0, Paint(3, 0x823591ec, None)),
+        ]);
     }
     for _ in 0..3 {
         let dst = 1 + rng.take(3);
@@ -2552,15 +2799,32 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     }
     let target = rng.take(4);
     let scaled = (1 + rng.take(8), 1 + rng.take(7));
-    steps.push(Scale(target, scaled, rng.take(2) == 0, Some(rng.rect(size))));
+    steps.push(Scale(
+        target,
+        scaled,
+        rng.take(2) == 0,
+        Some(rng.rect(size)),
+    ));
     steps.push(Copy(target, 1 + rng.take(3), false, None));
     let dst = 1 + rng.take(3);
     let rect = (rng.take(2) == 0).then(|| rng.rect(size));
     steps.extend([
-        ScaleTo(0, dst, (1 + rng.take(8), 1 + rng.take(7)), rng.take(2) == 0, rect),
+        ScaleTo(
+            0,
+            dst,
+            (1 + rng.take(8), 1 + rng.take(7)),
+            rng.take(2) == 0,
+            rect,
+        ),
         Alpha(0, rng.take(257) as i64),
         Alpha(dst, rng.take(257) as i64),
-        Merge(0, dst, rng.take(2) == 0, rng.take(7) as i64 - 3, rng.take(7) as i64 - 3),
+        Merge(
+            0,
+            dst,
+            rng.take(2) == 0,
+            rng.take(7) as i64 - 3,
+            rng.take(7) as i64 - 3,
+        ),
         Merge(dst, dst, rng.take(2) == 0, 1, -1),
         Copy(dst, 0, false, Some(rng.rect(size))),
         Modify(0, Invert),
@@ -2616,14 +2880,19 @@ fn legal(steps: &[Step]) -> bool {
                 live[i] = true;
                 cells[i] = Some(false);
             }
-            BitmapTint(_) if matches!(font, Some(Font::Cold | Font::Ready)) => font = Some(Font::Tinted),
+            BitmapTint(_) if matches!(font, Some(Font::Cold | Font::Ready)) => {
+                font = Some(Font::Tinted)
+            }
             BitmapDraw(i, ..) if live[i] && font == Some(Font::Tinted) => {}
             BitmapEnd if font.is_some() => font = None,
             CellTint(i, _) if live[i] && cells[i] == Some(false) => cells[i] = Some(true),
-            CellDraw(src, dst, ..) if live[src] && live[dst] && src != dst && cells[src] == Some(true) => {}
+            CellDraw(src, dst, ..)
+                if live[src] && live[dst] && src != dst && cells[src] == Some(true) => {}
             NestedImage(false, ..) if matches!(children[1], 0 | 6) => children[1] = 5,
             PlaceGroup(false, ..) if children[1] == 5 => children[1] = 6,
-            NestedImage(true, ..) if live == [true, false, false, false] && children == [0; 2] && !nested_screen => {
+            NestedImage(true, ..)
+                if live == [true, false, false, false] && children == [0; 2] && !nested_screen =>
+            {
                 nested_screen = true
             }
             PlaceGroup(true, ..) if matches!(steps[..index], [.., NestedImage(true, ..)]) => {}
@@ -2639,12 +2908,20 @@ fn legal(steps: &[Step]) -> bool {
             }
             DropNested if nested_screen => nested_screen = false,
             Picture { screen: false, .. } if children[1] == 0 => children[1] = 3,
-            Picture { screen: true, .. } | ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
+            Picture { screen: true, .. } | ScreenTile(..)
+                if live == [true, false, false, false] =>
+            {
+                live[1] = true
+            }
             FreezePicture(false, _) if children[1] == 3 => children[1] = 4,
-            FreezePicture(true, _) if live[1] && matches!(steps[..index], [.., Picture { screen: true, .. }]) => {}
-            ShowPicture(s, false) if matches!(steps[..index], [.., FreezePicture(p, Some(_))] if p == s) => {}
-            TintPicture(s, _) if matches!(steps[..index], [.., ShowPicture(p, false)] if p == s) => {}
-            ShowPicture(s, true) if matches!(steps[..index], [.., TintPicture(p, _)] if p == s) => {}
+            FreezePicture(true, _)
+                if live[1] && matches!(steps[..index], [.., Picture { screen: true, .. }]) => {}
+            ShowPicture(s, false) if matches!(steps[..index], [.., FreezePicture(p, Some(_))] if p == s) =>
+                {}
+            TintPicture(s, _) if matches!(steps[..index], [.., ShowPicture(p, false)] if p == s) => {
+            }
+            ShowPicture(s, true) if matches!(steps[..index], [.., TintPicture(p, _)] if p == s) => {
+            }
             ScreenCopy(_) if live == [true, true, false, false] && children == [0; 2] => {
                 let prefix = &steps[..index];
                 let prefix = match prefix {
@@ -2652,7 +2929,9 @@ fn legal(steps: &[Step]) -> bool {
                     _ => prefix,
                 };
                 let prefix = match prefix {
-                    [rest @ .., ShowPicture(true, false), TintPicture(true, _), ShowPicture(true, true)] => rest,
+                    [rest @ .., ShowPicture(true, false), TintPicture(true, _), ShowPicture(true, true)] => {
+                        rest
+                    }
                     _ => prefix,
                 };
                 let prefix = match prefix {
@@ -2666,7 +2945,11 @@ fn legal(steps: &[Step]) -> bool {
                         Modify(0, Paint(1, _, None)),
                         ScreenTile(..),
                         Modify(1, Paint(1, _, None))
-                    ] | [.., Modify(0, Paint(1, _, None)), Picture { screen: true, .. }]
+                    ] | [
+                        ..,
+                        Modify(0, Paint(1, _, None)),
+                        Picture { screen: true, .. }
+                    ]
                 ) {
                     return false;
                 }
@@ -2674,7 +2957,9 @@ fn legal(steps: &[Step]) -> bool {
             }
             Child(i, ..) if children[i] == 0 => children[i] = 1,
             Tint(i, _) if children[i] > 0 => children[i] = 2,
-            GroupCopy(i, ..) if children.iter().all(|&state| state >= 2 && state != 5) => live[i] = true,
+            GroupCopy(i, ..) if children.iter().all(|&state| state >= 2 && state != 5) => {
+                live[i] = true
+            }
             DropGroup if children != [0; 2] => children = [0; 2],
             Text(i, ..) if live[i] => {}
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
@@ -2723,12 +3008,18 @@ fn check_seed(runner: &mut Runner, seed: u64, stats: &mut campaign::Stats) -> Re
         let minimal = minimize(steps[..=index].to_vec(), |trial| {
             let mut model = Model::new(size, seed);
             trial.iter().all(|&step| model.execute(step).is_some())
-                && runner.run(size, seed, trial).is_err_and(|(_, other)| other == err)
+                && runner
+                    .run(size, seed, trial)
+                    .is_err_and(|(_, other)| other == err)
         });
         let backend = if runner.gpu.is_some() { "gpu" } else { "soft" };
-        let frame = 1 + steps[..index].iter().filter(|s| matches!(s, Render)).count();
+        let frame = 1 + steps[..index]
+            .iter()
+            .filter(|s| matches!(s, Render))
+            .count();
         let detail = format!("YU_MATRIX_SEED={seed} backend={backend} size={size:?} frame={frame} step={index} failure={err:?}\n{minimal:#?}");
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/render-failures");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/render-failures");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(format!("{backend}-{seed}.txt")), &detail).unwrap();
         return Err(detail);
@@ -2777,7 +3068,13 @@ fn cold_sheet_cases(runner: &mut Runner) {
         sheet.rgba[511 * 4..513 * 4].copy_from_slice(&[INK, PAPER].concat());
         let bridge = cold_sheet_source(b"A.png", sheet);
         bridge.connect_glyph_loader(&mut gfx);
-        gfx.set_asset_size(b"A", SizeU32 { width: 513, height: 3 });
+        gfx.set_asset_size(
+            b"A",
+            SizeU32 {
+                width: 513,
+                height: 3,
+            },
+        );
         let apply = |gfx: &mut GfxState, step| {
             gfx.consume_events(&[event(&runner.table, 1, step)]);
             check_state(gfx).unwrap_or_else(|err| panic!("{step:?}: {err:?}"));
@@ -2800,7 +3097,13 @@ fn cold_sheet_cases(runner: &mut Runner) {
             panic!("expected frozen cell");
         };
         assert_eq!(cell.pixels().rgba.len(), 2 * 4);
-        assert_eq!(cell.canvas(), SizeU32 { width: 513, height: 3 });
+        assert_eq!(
+            cell.canvas(),
+            SizeU32 {
+                width: 513,
+                height: 3
+            }
+        );
         drop(cell);
         let mut expected = vec![0; 513 * 3 * 4];
         expected[..8].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
@@ -2828,7 +3131,11 @@ fn cold_sheet_cases(runner: &mut Runner) {
 fn invalid_sheet(gfx: &mut GfxState) -> SharedCapture {
     let mut source = MemSource::new(Codec::Cp932);
     source.insert(b"A.png", b"invalid png".to_vec()).unwrap();
-    let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+    let store = TextureStore::new(
+        Box::new(source),
+        Codec::Cp932,
+        vec![yu_gfx::ImageFormat::Png],
+    );
     let bridge = SharedCapture(Rc::new(RefCell::new(GfxCapture::new(
         store,
         SharedMem::new(Codec::Cp932),
@@ -2883,8 +3190,14 @@ fn failed_meido_does_not_replay_on_rebound_pixels() {
         ],
     );
     let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
-    assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, PAPER.repeat(9));
-    assert_eq!(capture.capture(&gfx, b"C").unwrap().unwrap().rgba, [110, 180, 79, 255]);
+    assert_eq!(
+        capture.capture(&gfx, b"B").unwrap().unwrap().rgba,
+        PAPER.repeat(9)
+    );
+    assert_eq!(
+        capture.capture(&gfx, b"C").unwrap().unwrap().rgba,
+        [110, 180, 79, 255]
+    );
     assert_eq!(capture.snapshot_replays, 0);
     assert!(gfx.images().is_empty() && gfx.copies().is_empty());
 }
@@ -2910,7 +3223,10 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
         .iter()
         .any(|d| d.code == yu_gfx::error::code::COPY_SOURCE_GONE));
     let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
-    assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, PAPER.repeat(9));
+    assert_eq!(
+        capture.capture(&gfx, b"B").unwrap().unwrap().rgba,
+        PAPER.repeat(9)
+    );
     bridge
         .0
         .borrow_mut()
@@ -2952,7 +3268,12 @@ fn glyph_on_unpainted_canvas() {
                 if paint {
                     steps.push(Modify(0, Paint(3, 0xff000000, None)));
                 }
-                steps.extend([atlas, BitmapTint(0x808080), BitmapDraw(0, 1, 1, second), Render]);
+                steps.extend([
+                    atlas,
+                    BitmapTint(0x808080),
+                    BitmapDraw(0, 1, 1, second),
+                    Render,
+                ]);
                 let result = Runner::new(false).run((3, 3), 0, &steps);
                 assert!(result.is_ok(), "{steps:?}: {result:?}");
             }
@@ -2983,9 +3304,17 @@ fn reversible_operations_restore_the_original() {
         for seed in 0..64 {
             let mut store = empty_store();
             let original = fixture(w, h, seed, 0);
-            let rotated = original.chunks_exact(4).rev().flatten().copied().collect::<Vec<_>>();
+            let rotated = original
+                .chunks_exact(4)
+                .rev()
+                .flatten()
+                .copied()
+                .collect::<Vec<_>>();
             store.insert_rgba(NAMES[0], w as u32, h as u32, original.clone());
-            let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(w as u32, h as u32)));
+            let mut gfx = GfxState::new(
+                table.clone(),
+                GfxConfig::new(Viewport::new(w as u32, h as u32)),
+            );
             gfx.set_resident_assets(store.resident_assets());
             gfx.set_asset_size(
                 NAMES[0],
@@ -3002,7 +3331,10 @@ fn reversible_operations_restore_the_original() {
                 }
                 capture.capture(&gfx, NAMES[1]).unwrap().unwrap().rgba
             };
-            assert_eq!(apply(&[Create(0), Copy(0, 1, true, None), End(0)]), original);
+            assert_eq!(
+                apply(&[Create(0), Copy(0, 1, true, None), End(0)]),
+                original
+            );
             for op in [H, V, Invert] {
                 assert_eq!(
                     apply(&[Modify(1, op), Modify(1, op)]),
@@ -3026,8 +3358,17 @@ fn reversible_operations_restore_the_original() {
 #[test]
 fn shrink_preserves_legal_inputs() {
     let minimal = minimize(
-        vec![Create(0), Copy(0, 1, false, None), Show(1, false), Modify(1, H), Render],
+        vec![
+            Create(0),
+            Copy(0, 1, false, None),
+            Show(1, false),
+            Modify(1, H),
+            Render,
+        ],
         |trial| trial.iter().any(|s| matches!(s, Modify(1, H))),
     );
-    assert!(matches!(minimal.as_slice(), [Create(0), Copy(0, 1, ..), Modify(1, H)]));
+    assert!(matches!(
+        minimal.as_slice(),
+        [Create(0), Copy(0, 1, ..), Modify(1, H)]
+    ));
 }

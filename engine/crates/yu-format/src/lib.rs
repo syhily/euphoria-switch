@@ -28,7 +28,10 @@ pub mod ysvr;
 use std::borrow::Cow;
 
 pub use codec::{auto, Codec};
-pub use text::{CharMap, CodecConfig, DisplayConfig, StringDomain, TextCodec, TextRule, TextTransform, TunnelTable};
+pub use text::{
+    CharMap, CodecConfig, DisplayConfig, StringDomain, TextCodec, TextRule, TextTransform,
+    TunnelTable,
+};
 pub use yscm::CommandTable;
 pub use yslb::{LabelRecord, YslLabels};
 pub use ystb::Segments;

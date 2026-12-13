@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use yu_engine::engine::Engine;
 
 use crate::input::{
-    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, HostAction, PointerMotion,
-    YuEvent,
+    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, HostAction,
+    PointerMotion, YuEvent,
 };
 
 unsafe extern "C" {
@@ -135,7 +135,11 @@ impl Display {
 
     fn activate(&mut self, action: HostAction, engine: &mut Engine) {
         let title = engine.script_running("scenario_start.txt");
-        let task = if title { "es.IDSubTask" } else { "es.IDBtnTask" };
+        let task = if title {
+            "es.IDSubTask"
+        } else {
+            "es.IDBtnTask"
+        };
         let label = if action == HostAction::Config && title {
             action.title_label()
         } else {
@@ -151,8 +155,18 @@ impl Display {
         let elapsed = now.duration_since(self.pointer_updated).as_secs_f32();
         self.pointer_updated = now;
         let (dx, dy) = self.motion.step(self.pointer_stick, elapsed);
-        let (x, carry_x) = advance_pointer_axis(self.cursor.0, self.pointer_subpixel.0, dx, self.width as i64 - 1);
-        let (y, carry_y) = advance_pointer_axis(self.cursor.1, self.pointer_subpixel.1, dy, self.height as i64 - 1);
+        let (x, carry_x) = advance_pointer_axis(
+            self.cursor.0,
+            self.pointer_subpixel.0,
+            dx,
+            self.width as i64 - 1,
+        );
+        let (y, carry_y) = advance_pointer_axis(
+            self.cursor.1,
+            self.pointer_subpixel.1,
+            dy,
+            self.height as i64 - 1,
+        );
         self.cursor = (x, y);
         self.pointer_subpixel = (carry_x, carry_y);
         self.sync_cursor(engine);
@@ -197,7 +211,11 @@ impl CursorSink for Engine {
     }
 }
 
-fn sync_cursor_state(cursor: (i64, i64), sent: &mut Option<(i64, i64)>, sink: &mut impl CursorSink) {
+fn sync_cursor_state(
+    cursor: (i64, i64),
+    sent: &mut Option<(i64, i64)>,
+    sink: &mut impl CursorSink,
+) {
     if *sent != Some(cursor) {
         sink.set_cursor(cursor.0, cursor.1);
         *sent = Some(cursor);
@@ -224,7 +242,9 @@ impl Drop for Display {
 }
 
 fn last_error() -> String {
-    unsafe { CStr::from_ptr(yu_sdl_error()) }.to_string_lossy().into_owned()
+    unsafe { CStr::from_ptr(yu_sdl_error()) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[cfg(test)]

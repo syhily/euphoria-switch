@@ -78,7 +78,12 @@ pub fn verbose(code: &'static str, detail: impl Into<String>) -> Diag {
 }
 
 pub fn at_command(mut diag: Diag, frame: u64, command: &str) -> Diag {
-    diag.where_ = yu_log::Loc::script(format!("snd@frame{frame}"), None, 0, Some(command.to_string()));
+    diag.where_ = yu_log::Loc::script(
+        format!("snd@frame{frame}"),
+        None,
+        0,
+        Some(command.to_string()),
+    );
     diag
 }
 

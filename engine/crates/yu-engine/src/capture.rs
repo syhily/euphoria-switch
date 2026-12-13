@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_gfx::{CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef};
+use yu_gfx::{
+    CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
+};
 use yu_log::Diag;
 use yu_render::soft::{png, scale_region, SoftRenderer, Surface, Texture, TextureStore};
 use yu_rt::event::CapturedImage;
@@ -134,10 +136,15 @@ impl GfxCapture {
                 Op::Copy(copy) => Some(copy.id),
                 _ => None,
             })
-            .chain(frame.layers.iter().filter_map(|layer| match &layer.texture {
-                TextureRef::Snapshot(id) => Some(*id),
-                _ => None,
-            }))
+            .chain(
+                frame
+                    .layers
+                    .iter()
+                    .filter_map(|layer| match &layer.texture {
+                        TextureRef::Snapshot(id) => Some(*id),
+                        _ => None,
+                    }),
+            )
             .collect();
         self.seen.retain(|id| live.contains(id));
         self.pixels.retain(|id, _| live.contains(id));
@@ -146,8 +153,14 @@ impl GfxCapture {
 
     pub fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
         self.wanted.remove(&id);
-        self.pixels
-            .insert(id, MirrorPixels::Texture(Rc::new(Texture { width, height, rgba })));
+        self.pixels.insert(
+            id,
+            MirrorPixels::Texture(Rc::new(Texture {
+                width,
+                height,
+                rgba,
+            })),
+        );
     }
 
     pub fn insert_mirror_surface(&mut self, id: CopyId, surface: Arc<Surface>) {
@@ -196,14 +209,15 @@ impl GfxCapture {
         let mut base: Option<MirrorPixels> = None;
         for _ in 0..MAX_DEPTH {
             if let Some(frozen) = state.frozen_surface(current) {
-                base = Some(MirrorPixels::Surface(Arc::new(Surface::from_frozen(frozen))));
+                base = Some(MirrorPixels::Surface(Arc::new(Surface::from_frozen(
+                    frozen,
+                ))));
                 break;
             }
-            let copy = state
-                .copies()
-                .iter()
-                .rev()
-                .find(|copy| copy.id == current && copy.status == yu_gfx::OpStatus::Executable)?;
+            let copy =
+                state.copies().iter().rev().find(|copy| {
+                    copy.id == current && copy.status == yu_gfx::OpStatus::Executable
+                })?;
 
             if !copy.texts.is_empty() {
                 return None;
@@ -230,7 +244,10 @@ impl GfxCapture {
                 }
                 TextureRef::Movie { asset, frame } => {
                     base = Some(MirrorPixels::Texture(
-                        self.soft.textures_mut().resolve_movie_shared(asset, *frame).ok()?,
+                        self.soft
+                            .textures_mut()
+                            .resolve_movie_shared(asset, *frame)
+                            .ok()?,
                     ));
                     break;
                 }
@@ -301,15 +318,10 @@ impl LayerCapture for GfxCapture {
                 }
                 mirror.map(|mirror| mirror.to_surface())
             }
-            TextureRef::Asset(key) => self.soft.textures_mut().resolve(key).ok().map(|texture| Surface {
-                width: texture.width,
-                height: texture.height,
-                rgba: texture.rgba.clone(),
-            }),
-            TextureRef::Movie { asset, frame } => {
+            TextureRef::Asset(key) => {
                 self.soft
                     .textures_mut()
-                    .resolve_movie(asset, *frame)
+                    .resolve(key)
                     .ok()
                     .map(|texture| Surface {
                         width: texture.width,
@@ -317,9 +329,21 @@ impl LayerCapture for GfxCapture {
                         rgba: texture.rgba.clone(),
                     })
             }
+            TextureRef::Movie { asset, frame } => self
+                .soft
+                .textures_mut()
+                .resolve_movie(asset, *frame)
+                .ok()
+                .map(|texture| Surface {
+                    width: texture.width,
+                    height: texture.height,
+                    rgba: texture.rgba.clone(),
+                }),
             TextureRef::SolidBlack1x1 => {
                 if let (None, Some((width, height))) = (layer.fill, size) {
-                    if !(1..=128 * 1024 * 1024 / 4).contains(&(u64::from(width) * u64::from(height))) {
+                    if !(1..=128 * 1024 * 1024 / 4)
+                        .contains(&(u64::from(width) * u64::from(height)))
+                    {
                         return Ok(None);
                     }
                     return Ok(Some(CapturedImage {
@@ -332,12 +356,21 @@ impl LayerCapture for GfxCapture {
                     .copies()
                     .iter()
                     .filter(|copy| {
-                        copy.dest == parsed.path || copy.source.layer().is_some_and(|source| *source == parsed.path)
+                        copy.dest == parsed.path
+                            || copy
+                                .source
+                                .layer()
+                                .is_some_and(|source| *source == parsed.path)
                     })
                     .map(|copy| {
                         format!(
                             "id={} kind={:?} status={:?} source={:?} src_tex={:?} region={:?}",
-                            copy.id.0, copy.kind, copy.status, copy.source, copy.source_texture, copy.region
+                            copy.id.0,
+                            copy.kind,
+                            copy.status,
+                            copy.source,
+                            copy.source_texture,
+                            copy.region
                         )
                     })
                     .collect();
@@ -356,7 +389,9 @@ impl LayerCapture for GfxCapture {
         };
         let surface = surface.map(|surface| match size {
             Some((width, height))
-                if width > 1 && height > 1 && (width != surface.width || height != surface.height) =>
+                if width > 1
+                    && height > 1
+                    && (width != surface.width || height != surface.height) =>
             {
                 let src = Texture {
                     width: surface.width,
@@ -380,7 +415,12 @@ impl LayerCapture for GfxCapture {
         }))
     }
 
-    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag> {
+    fn restore(
+        &mut self,
+        state: &mut GfxState,
+        id: &[u8],
+        image: &CapturedImage,
+    ) -> Result<bool, Diag> {
         if image.rgba.len() != image.len_bytes() || image.len_bytes() == 0 {
             return Ok(false);
         }
@@ -448,7 +488,12 @@ impl LayerCapture for SharedCapture {
         self.0.borrow_mut().capture(state, id)
     }
 
-    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag> {
+    fn restore(
+        &mut self,
+        state: &mut GfxState,
+        id: &[u8],
+        image: &CapturedImage,
+    ) -> Result<bool, Diag> {
         self.0.borrow_mut().restore(state, id, image)
     }
 }
@@ -457,7 +502,12 @@ fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<Mirro
     let (sw, sh) = (base.width(), base.height());
     let (x0, y0, x1, y1) = copy.region.resolve(sw, sh);
     let (width, height) = copy.output_size(sw, sh)?;
-    if (width, height) == (sw, sh) && x0 <= 0 && y0 <= 0 && x1 >= i64::from(sw) - 1 && y1 >= i64::from(sh) - 1 {
+    if (width, height) == (sw, sh)
+        && x0 <= 0
+        && y0 <= 0
+        && x1 >= i64::from(sw) - 1
+        && y1 >= i64::from(sh) - 1
+    {
         return Some(base);
     }
     let mut surface = Surface::new(width, height, [0; 4]);
@@ -568,7 +618,8 @@ mod tests {
                 command(
                     "CG",
                     &[
-                        "ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA", "E", "MID", "X", "Y",
+                        "ID", "IDNO", "FILE", "Z", "A", "SX", "SY", "MODE", "TID", "T", "TA", "E",
+                        "MID", "X", "Y",
                     ],
                 ),
                 command(
@@ -639,7 +690,10 @@ mod tests {
     fn capture_blank_canvas_keeps_opaque_black_through_the_edges() {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(7, 5)));
-        let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
+        let mut capture = GfxCapture::new(
+            patch_store(&Surface::new(1, 1, [0; 4])),
+            SharedMem::new(Codec::Cp932),
+        );
         for (w, h) in [(3, 3), (7, 5), (1, 4), (4, 1)] {
             gfx.consume_events(&[call(
                 1,
@@ -657,7 +711,10 @@ mod tests {
         }
     }
 
-    fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFrame, [(CopyId, Vec<u8>); 3]) {
+    fn frozen_group_versions(
+        kind: &str,
+        visible: bool,
+    ) -> (CompositorFrame, [(CopyId, Vec<u8>); 3]) {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(5, 4)));
         let cg = |key, value| arg(&table, "CG", key, value);
@@ -700,7 +757,13 @@ mod tests {
                 ],
             )
         };
-        let remove = |id: &[u8]| call(1, "CGEND", vec![arg(&table, "CGEND", "ID", Value::Str(id.to_vec()))]);
+        let remove = |id: &[u8]| {
+            call(
+                1,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(id.to_vec()))],
+            )
+        };
         let red = [255, 0, 0, 255];
         let blue = [0, 0, 255, 255];
         let green = [0, 255, 0, 255];
@@ -738,7 +801,9 @@ mod tests {
         ]);
         let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
         let mut check = |name: &[u8], expected: Vec<u8>| {
-            let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(name, None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("missing group snapshot")
             };
@@ -747,7 +812,10 @@ mod tests {
                 .capture(&gfx, name)
                 .unwrap()
                 .expect("group pixels before render");
-            assert_eq!((image.width, image.height), (if name == b"crop" { 2 } else { 3 }, 2));
+            assert_eq!(
+                (image.width, image.height),
+                (if name == b"crop" { 2 } else { 3 }, 2)
+            );
             assert_eq!(image.rgba, expected);
             (id, expected)
         };
@@ -848,7 +916,9 @@ mod tests {
             "solid canvas replay"
         );
         let ids = [b"all".as_slice(), b"part", b"last"].map(|key| {
-            let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(key, None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("missing snapshot")
             };
@@ -870,7 +940,10 @@ mod tests {
     #[test]
     fn solid_canvas_capture_and_soft_pixels() {
         let (gfx, ids) = painted_canvas();
-        let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
+        let mut capture = GfxCapture::new(
+            patch_store(&Surface::new(1, 1, [0; 4])),
+            SharedMem::new(Codec::Cp932),
+        );
         let source = capture.capture(&gfx, b"canvas").unwrap().unwrap();
         assert_eq!(source.rgba, [0, 128, 255, 255].repeat(6));
         let mut renderer = SoftRenderer::new(TextureStore::new(
@@ -920,7 +993,10 @@ mod tests {
             call(
                 1,
                 "CG",
-                vec![source("CG"), arg(&table, "CG", "FILE", Value::Str(Vec::new()))],
+                vec![
+                    source("CG"),
+                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                ],
             )
         };
         let paint = |color| {
@@ -954,11 +1030,17 @@ mod tests {
             copy("COPY2", b"blue"),
         ]);
         if recreate {
-            gfx.consume_events(&[call(1, "CGEND", vec![source("CGEND")]), create(), paint(0xff00ff00)]);
+            gfx.consume_events(&[
+                call(1, "CGEND", vec![source("CGEND")]),
+                create(),
+                paint(0xff00ff00),
+            ]);
         }
         gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
         let ids = [b"red".as_slice(), b"blue"].map(|id| {
-            let layer = gfx.layer(&yu_gfx::path::normalize(id, None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(id, None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("expected COPY snapshot")
             };
@@ -970,7 +1052,11 @@ mod tests {
     #[test]
     fn same_frame_copy_freezes_each_paint_for_save_before_render() {
         let (gfx, _) = same_frame_copies(true);
-        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
         let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
         for (id, expected) in [
             (b"red".as_slice(), [255, 0, 0, 255]),
@@ -982,7 +1068,10 @@ mod tests {
         }
         assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.images().is_empty(), "solid fills must not be replayed");
-        assert!(gfx.copies().is_empty(), "frozen surfaces must bypass the COPY log");
+        assert!(
+            gfx.copies().is_empty(),
+            "frozen surfaces must bypass the COPY log"
+        );
         assert!(gfx
             .frame()
             .passes
@@ -1030,8 +1119,14 @@ mod tests {
         assert_eq!(second.frozen_pixels.len(), 2);
         assert_eq!(gfx.frozen_surface(red), None);
         assert_eq!(gfx.frozen_surface(blue), None);
-        assert_eq!(Surface::from_frozen(&first.frozen_pixels[&red]).rgba, [255, 0, 0, 255]);
-        assert_eq!(Surface::from_frozen(&first.frozen_pixels[&blue]).rgba, [0, 0, 255, 255]);
+        assert_eq!(
+            Surface::from_frozen(&first.frozen_pixels[&red]).rgba,
+            [255, 0, 0, 255]
+        );
+        assert_eq!(
+            Surface::from_frozen(&first.frozen_pixels[&blue]).rgba,
+            [0, 0, 255, 255]
+        );
         let pixel = |name| {
             gfx.layer_fill(&yu_gfx::path::normalize(name, None, false).path)
                 .map(|fill| fill.rgba)
@@ -1121,7 +1216,14 @@ mod tests {
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 1)));
         let layer = |key: &[u8]| yu_gfx::path::normalize(key, None, false).path;
         gfx.set_resident_assets(store.resident_assets());
-        gfx.set_layer_asset(&layer(b"src"), b"patch".to_vec(), SizeU32 { width: 2, height: 1 });
+        gfx.set_layer_asset(
+            &layer(b"src"),
+            b"patch".to_vec(),
+            SizeU32 {
+                width: 2,
+                height: 1,
+            },
+        );
         let copy = |dest: &[u8], kind| {
             call(
                 1,
@@ -1192,7 +1294,10 @@ mod tests {
         renderer.render_frame(&gfx.frame());
         for ((id, key), color) in ids.into_iter().zip([b"old", b"new"]).zip([INK, PAPER]) {
             assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, color.repeat(2));
-            assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, color.repeat(2));
+            assert_eq!(
+                capture.capture(&gfx, key).unwrap().unwrap().rgba,
+                color.repeat(2)
+            );
         }
         assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty());
@@ -1215,8 +1320,20 @@ mod tests {
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
         gfx.set_resident_assets(store.resident_assets());
         let layer = |key: &[u8]| yu_gfx::path::normalize(key, None, false).path;
-        store.insert_rgba(b"patch", 3, 2, [PAPER, INK, OTHER, OTHER, PAPER, INK].concat());
-        gfx.set_layer_asset(&layer(b"src"), b"patch".to_vec(), SizeU32 { width: 3, height: 2 });
+        store.insert_rgba(
+            b"patch",
+            3,
+            2,
+            [PAPER, INK, OTHER, OTHER, PAPER, INK].concat(),
+        );
+        gfx.set_layer_asset(
+            &layer(b"src"),
+            b"patch".to_vec(),
+            SizeU32 {
+                width: 3,
+                height: 2,
+            },
+        );
         let crop = |src: &[u8], dst: &[u8], kind, rect| {
             let mut args = vec![
                 arg(&table, "CGACT", "ID", Value::Str(src.to_vec())),
@@ -1269,7 +1386,10 @@ mod tests {
             call(
                 2,
                 "CGACT",
-                vec![act("ID", Value::Str(b"left".to_vec())), act(kind, Value::Int(1))],
+                vec![
+                    act("ID", Value::Str(b"left".to_vec())),
+                    act(kind, Value::Int(1)),
+                ],
             )
         };
         let copy = |key: &[u8]| {
@@ -1294,7 +1414,9 @@ mod tests {
             VmEvent::FrameEnd { frame: 2 },
         ]);
         let ids = [b"before".as_slice(), b"across", b"both", b"left"].map(|key| {
-            let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(key, None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("snapshot")
             };
@@ -1330,7 +1452,11 @@ mod tests {
             .into_iter()
             .zip(transform_expected())
         {
-            assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, expected, "{key:?}");
+            assert_eq!(
+                capture.capture(&gfx, key).unwrap().unwrap().rgba,
+                expected,
+                "{key:?}"
+            );
         }
         assert!(gfx.images().is_empty() && gfx.copies().is_empty());
         assert_eq!(capture.snapshot_replays, 0);
@@ -1391,7 +1517,9 @@ mod tests {
             VmEvent::FrameEnd { frame: 2 },
         ]);
         let ids = [b"original".as_slice(), b"opaque", b"faded"].map(|name| {
-            let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(name, None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("snapshot")
             };
@@ -1451,7 +1579,9 @@ mod tests {
             VmEvent::FrameEnd { frame: 2 },
         ]);
         let ids = [b"before".as_slice(), b"alpha", b"left"].map(|key| {
-            let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+            let layer = gfx
+                .layer(&yu_gfx::path::normalize(key, None, false).path)
+                .unwrap();
             let TextureRef::Snapshot(id) = layer.texture else {
                 panic!("snapshot")
             };
@@ -1607,7 +1737,10 @@ mod tests {
         let passes = std::mem::take(&mut frame.passes);
         frame.frame += 1;
         renderer.render_frame_streaming(&frame).unwrap();
-        assert!(!renderer.has_snapshot(ids[0]), "unused crop retained by GPU");
+        assert!(
+            !renderer.has_snapshot(ids[0]),
+            "unused crop retained by GPU"
+        );
         frame.frame += 1;
         frame.passes = passes;
         renderer.render_frame_streaming(&frame).unwrap();
@@ -1621,7 +1754,13 @@ mod tests {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
         if source == b"src" {
-            gfx.set_asset_size(b"patch", SizeU32 { width: 3, height: 2 });
+            gfx.set_asset_size(
+                b"patch",
+                SizeU32 {
+                    width: 3,
+                    height: 2,
+                },
+            );
             gfx.consume_events(&[call(
                 0,
                 "CG",
@@ -1676,16 +1815,27 @@ mod tests {
     }
 
     fn patch_store(pixels: &Surface) -> TextureStore {
-        let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
         store.insert_rgba(b"patch", pixels.width, pixels.height, pixels.rgba.clone());
         store
     }
 
-    fn patch_frame(width: u32, height: u32, mode: i64, alpha: i64, filter: yu_gfx::FilterMode) -> CompositorFrame {
+    fn patch_frame(
+        width: u32,
+        height: u32,
+        mode: i64,
+        alpha: i64,
+        filter: yu_gfx::FilterMode,
+    ) -> CompositorFrame {
         let table = screen_copy_table();
         let mut config = GfxConfig::new(Viewport::new(width, height));
         config.clear = yu_gfx::Clear::explicit([60, 120, 180, 255]);
-        config.filter = yu_gfx::TextureFilter::engine_settings(filter, filter, yu_gfx::MipFilter::None);
+        config.filter =
+            yu_gfx::TextureFilter::engine_settings(filter, filter, yu_gfx::MipFilter::None);
         let mut gfx = GfxState::new(table.clone(), config);
         gfx.consume_events(&[
             VmEvent::FrameStart { frame: 1 },
@@ -1717,7 +1867,10 @@ mod tests {
         store
     }
 
-    fn check_glyph_copy(base: &str, mut render: impl FnMut(&CompositorFrame, CopyId) -> (Arc<Surface>, Surface)) {
+    fn check_glyph_copy(
+        base: &str,
+        mut render: impl FnMut(&CompositorFrame, CopyId) -> (Arc<Surface>, Surface),
+    ) {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
         for key in [b"patch", b"other", b"glyph"] {
@@ -1768,7 +1921,11 @@ mod tests {
         if base == "asset" {
             gfx.consume_events(&[create(1, b"src", b"patch", 1)]);
         } else {
-            let id = if base == "snapshot" { b"bg".as_slice() } else { b"src" };
+            let id = if base == "snapshot" {
+                b"bg".as_slice()
+            } else {
+                b"src"
+            };
             gfx.consume_events(&[
                 call(
                     1,
@@ -1850,8 +2007,16 @@ mod tests {
                 gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
             }
             let (screen, saved) = render(&gfx.frame(), id);
-            assert_eq!(screen.rgba, expected.concat(), "text base {base} frame {frame}");
-            assert_eq!(saved.rgba, original.concat(), "frozen text {base} frame {frame}");
+            assert_eq!(
+                screen.rgba,
+                expected.concat(),
+                "text base {base} frame {frame}"
+            );
+            assert_eq!(
+                saved.rgba,
+                original.concat(),
+                "frozen text {base} frame {frame}"
+            );
         }
     }
 
@@ -1868,15 +2033,25 @@ mod tests {
 
     fn cold_sheet_source(path: &[u8], image: Surface) -> SharedCapture {
         let mut source = MemSource::new(Codec::Cp932);
-        source.insert(path, png::png_bytes(&image).unwrap()).unwrap();
-        let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+        source
+            .insert(path, png::png_bytes(&image).unwrap())
+            .unwrap();
+        let store = TextureStore::new(
+            Box::new(source),
+            Codec::Cp932,
+            vec![yu_gfx::ImageFormat::Png],
+        );
         SharedCapture(Rc::new(RefCell::new(GfxCapture::new(
             store,
             SharedMem::new(Codec::Cp932),
         ))))
     }
 
-    fn frozen_image_glyph(store: &mut TextureStore, base: &str, copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
+    fn frozen_image_glyph(
+        store: &mut TextureStore,
+        base: &str,
+        copy: &str,
+    ) -> (CompositorFrame, CopyId, Vec<u8>) {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
         let pixels = [INK, [0; 4], [220, 180, 40, 128], INK].concat();
@@ -1933,7 +2108,11 @@ mod tests {
             ]),
             "snapshot" => gfx.consume_events(&[
                 create(b"bg", b"patch"),
-                call(1, "CGACT", vec![id(b"bg"), dest(b"src"), act("COPY2", Value::Int(1))]),
+                call(
+                    1,
+                    "CGACT",
+                    vec![id(b"bg"), dest(b"src"), act("COPY2", Value::Int(1))],
+                ),
             ]),
             "asset" => {}
             _ => unreachable!(),
@@ -1963,13 +2142,20 @@ mod tests {
                     act("X", Value::Int(1)),
                 ],
             ),
-            call(1, "CGACT", vec![id(b"src"), dest(b"saved"), act(copy, Value::Int(1))]),
+            call(
+                1,
+                "CGACT",
+                vec![id(b"src"), dest(b"saved"), act(copy, Value::Int(1))],
+            ),
         ]);
         let ink = [110, 180, 79, 255];
         let half = [61, 108, 67, 255];
         let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
         let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
-        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            expected
+        );
         gfx.consume_events(&[call(
             1,
             "CGACT",
@@ -2013,9 +2199,17 @@ mod tests {
             call(
                 1,
                 "CGACT",
-                vec![id(b"src"), act("RECTPAINT3", Value::Int(1)), act("SET", Value::Int(0))],
+                vec![
+                    id(b"src"),
+                    act("RECTPAINT3", Value::Int(1)),
+                    act("SET", Value::Int(0)),
+                ],
             ),
-            call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))]),
+            call(
+                1,
+                "CGACT",
+                vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))],
+            ),
         ]);
         assert_eq!(
             capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
@@ -2032,15 +2226,24 @@ mod tests {
         store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
         store.insert_rgba(b"patch", 3, 2, OTHER.repeat(6));
         gfx.consume_events(&[create(b"src", b"other"), VmEvent::FrameEnd { frame: 1 }]);
-        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
+            expected
+        );
         assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
-        let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
+        let saved = gfx
+            .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
+            .unwrap();
         let TextureRef::Snapshot(copy_id) = saved.texture else {
             panic!("expected glyph snapshot")
         };
         let frame = gfx.frame();
-        assert_eq!(frame.frozen_pixels.len(), 1, "only the saved glyph copy should survive");
+        assert_eq!(
+            frame.frozen_pixels.len(),
+            1,
+            "only the saved glyph copy should survive"
+        );
         (frame, copy_id, expected)
     }
 
@@ -2112,7 +2315,10 @@ mod tests {
         let half = [230, 50, 90, 128];
         let expected = [PAPER, half, [0; 4], PAPER, INK, half].concat();
         let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
-        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            expected
+        );
         gfx.consume_events(&[
             call(
                 1,
@@ -2139,10 +2345,19 @@ mod tests {
             ),
             text(b'A'),
         ]);
-        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
-        assert_eq!(capture.capture(&gfx, b"middle").unwrap().unwrap().rgba, middle);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            expected
+        );
+        assert_eq!(
+            capture.capture(&gfx, b"middle").unwrap().unwrap().rgba,
+            middle
+        );
         assert!(gfx.frame().text_draws.is_empty());
-        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
+            expected
+        );
         gfx.consume_events(&[
             call(
                 1,
@@ -2154,10 +2369,15 @@ mod tests {
             text(b'B'),
             VmEvent::FrameEnd { frame: 1 },
         ]);
-        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
+            expected
+        );
         assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
-        let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
+        let saved = gfx
+            .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
+            .unwrap();
         let TextureRef::Snapshot(id) = saved.texture else {
             panic!("missing frozen text")
         };
@@ -2250,11 +2470,24 @@ mod tests {
         assert_ne!(expected, base.rgba);
         let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
         assert!(gfx.copies().is_empty() && gfx.frame().text_draws.is_empty());
-        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
-        gfx.consume_events(&[fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }]);
-        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, base.rgba);
+        assert_eq!(
+            capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
+            expected
+        );
+        gfx.consume_events(&[
+            fill(),
+            VmEvent::FrameEnd { frame: 1 },
+            VmEvent::FrameStart { frame: 2 },
+        ]);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            base.rgba
+        );
         gfx.consume_events(&[text(2)]);
-        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            expected
+        );
         let replacement = CapturedImage {
             width: 24,
             height: 24,
@@ -2263,8 +2496,15 @@ mod tests {
         assert!(capture.restore(&mut gfx, b"src", &replacement).unwrap());
         gfx.consume_events(&[text(2)]);
         let frame = gfx.frame();
-        assert_eq!(frame.text_draws.len(), 1, "restored asset needs a fresh text draw");
-        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(
+            frame.text_draws.len(),
+            1,
+            "restored asset needs a fresh text draw"
+        );
+        assert_eq!(
+            capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
+            expected
+        );
         assert_eq!(capture.snapshot_replays, 0);
     }
 
@@ -2307,7 +2547,9 @@ mod tests {
     fn cold_glyph_copy_gpu() {
         for base in ["asset", "fill", "snapshot"] {
             for copy in ["COPY", "COPY2"] {
-                let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(&Surface::new(3, 2, PAPER))).unwrap();
+                let mut renderer =
+                    yu_render::wgpu::WgpuRenderer::new(patch_store(&Surface::new(3, 2, PAPER)))
+                        .unwrap();
                 renderer.set_defer_snapshots(false);
                 let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
                 renderer.render_frame_streaming(&frame).unwrap();
@@ -2428,7 +2670,10 @@ mod tests {
                 call(
                     frame,
                     "CG",
-                    vec![cg("ID", Value::Str(b"src".to_vec())), cg("T", Value::Int(t))],
+                    vec![
+                        cg("ID", Value::Str(b"src".to_vec())),
+                        cg("T", Value::Int(t)),
+                    ],
                 ),
             ]);
             if let Some(action) = action {
@@ -2443,7 +2688,10 @@ mod tests {
             }
             gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
             if resident {
-                assert!(gfx.images().is_empty(), "resident mask replay at frame {frame}");
+                assert!(
+                    gfx.images().is_empty(),
+                    "resident mask replay at frame {frame}"
+                );
             }
             let screen = render(&gfx.frame());
             assert_eq!(
@@ -2468,7 +2716,9 @@ mod tests {
         let mut renderer = yu_render::wgpu::WgpuRenderer::new(masked_transition_store()).unwrap();
         renderer.set_defer_snapshots(true);
         for assets in [None, Some(renderer.textures_mut().resident_assets())] {
-            check_masked_transition(assets, |frame| renderer.render_frame(frame).unwrap().surface);
+            check_masked_transition(assets, |frame| {
+                renderer.render_frame(frame).unwrap().surface
+            });
         }
     }
 
@@ -2480,12 +2730,28 @@ mod tests {
         };
         let bg = [60, 120, 180, 255];
         for (mode, expected) in [
-            (0, [bg, [100, 110, 150, 255], [120, 105, 135, 255], [180, 90, 90, 255]]),
+            (
+                0,
+                [
+                    bg,
+                    [100, 110, 150, 255],
+                    [120, 105, 135, 255],
+                    [180, 90, 90, 255],
+                ],
+            ),
             (
                 1,
-                [bg, [120, 150, 210, 255], [150, 165, 225, 255], [240, 210, 255, 255]],
+                [
+                    bg,
+                    [120, 150, 210, 255],
+                    [150, 165, 225, 255],
+                    [240, 210, 255, 255],
+                ],
             ),
-            (2, [bg, [0, 90, 150, 255], [0, 75, 135, 255], [0, 30, 90, 255]]),
+            (
+                2,
+                [bg, [0, 90, 150, 255], [0, 75, 135, 255], [0, 30, 90, 255]],
+            ),
         ] {
             let frame = patch_frame(4, 1, mode, 256, yu_gfx::FilterMode::Point);
             let screen = render(&frame, &pixels);
@@ -2511,7 +2777,11 @@ mod tests {
 
     #[test]
     fn soft_screen_blend_pixels() {
-        check_blend_pixels(|frame, pixels| SoftRenderer::new(patch_store(pixels)).render_frame(frame).surface);
+        check_blend_pixels(|frame, pixels| {
+            SoftRenderer::new(patch_store(pixels))
+                .render_frame(frame)
+                .surface
+        });
     }
 
     #[test]
@@ -2531,31 +2801,49 @@ mod tests {
         let ramp = |side, samples: &[u8]| Surface {
             width: side,
             height: side,
-            rgba: samples.iter().flat_map(|&v| [v, 192 - v, 24, 255]).collect(),
+            rgba: samples
+                .iter()
+                .flat_map(|&v| [v, 192 - v, 24, 255])
+                .collect(),
         };
         let source = ramp(2, &[0, 64, 128, 192]);
         for (filter, expected) in [
             (
                 Point,
-                [0, 0, 64, 64, 0, 0, 64, 64, 128, 128, 192, 192, 128, 128, 192, 192],
+                [
+                    0, 0, 64, 64, 0, 0, 64, 64, 128, 128, 192, 192, 128, 128, 192, 192,
+                ],
             ),
             (
                 Linear,
-                [0, 16, 48, 64, 32, 48, 80, 96, 96, 112, 144, 160, 128, 144, 176, 192],
+                [
+                    0, 16, 48, 64, 32, 48, 80, 96, 96, 112, 144, 160, 128, 144, 176, 192,
+                ],
             ),
         ] {
             let frame = patch_frame(4, 4, 0, 256, filter);
             let screen = render(&frame, &source);
             assert_eq!(*screen, ramp(4, &expected), "2x magnification: {filter:?}");
         }
-        let source = ramp(4, &[0, 8, 24, 32, 16, 24, 40, 48, 48, 56, 72, 80, 64, 72, 88, 96]);
+        let source = ramp(
+            4,
+            &[0, 8, 24, 32, 16, 24, 40, 48, 48, 56, 72, 80, 64, 72, 88, 96],
+        );
         let frame = patch_frame(2, 2, 0, 256, Linear);
-        assert_eq!(*render(&frame, &source), ramp(2, &[12, 36, 60, 84]), "2x minification");
+        assert_eq!(
+            *render(&frame, &source),
+            ramp(2, &[12, 36, 60, 84]),
+            "2x minification"
+        );
     }
 
     #[test]
     fn soft_screen_scale_pixels() {
-        check_scale_pixels(|frame, pixels| SoftRenderer::new(patch_store(pixels)).render_frame(frame).surface);
+        check_scale_pixels(|frame, pixels| {
+            SoftRenderer::new(patch_store(pixels))
+                .render_frame(frame)
+                .surface
+        });
     }
 
     #[test]
@@ -2575,7 +2863,8 @@ mod tests {
         check_crops(|rect, screen, expected| {
             for source in [b":/W0/".as_slice(), b"src"] {
                 let (gfx, _) = cropped_copy(rect, source);
-                let mut capture = GfxCapture::new(patch_store(screen), SharedMem::new(Codec::Cp932));
+                let mut capture =
+                    GfxCapture::new(patch_store(screen), SharedMem::new(Codec::Cp932));
                 capture.set_last_screen(Some(Arc::new(screen.clone())));
                 let image = capture.capture(&gfx, b"THUMB").unwrap().unwrap();
                 assert_eq!((image.width, image.height), (3, 2));
@@ -2626,7 +2915,11 @@ mod tests {
             let (gfx, id) = cropped_copy(rect, b"src");
             let mut renderer = SoftRenderer::new(patch_store(pixels));
             renderer.render_frame(&gfx.frame());
-            assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected, "rect={rect:?}");
+            assert_eq!(
+                renderer.snapshot_surface(id).unwrap().rgba,
+                expected,
+                "rect={rect:?}"
+            );
         });
     }
 
@@ -2637,7 +2930,11 @@ mod tests {
             let (gfx, id) = cropped_copy(rect, b"src");
             let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(pixels)).unwrap();
             renderer.render_frame_streaming(&gfx.frame()).unwrap();
-            assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected, "rect={rect:?}");
+            assert_eq!(
+                renderer.read_snapshot(id).unwrap().rgba,
+                expected,
+                "rect={rect:?}"
+            );
         });
     }
 
@@ -2672,7 +2969,11 @@ mod tests {
 
     #[test]
     fn screen_copy_prefers_backend_screen_surface() {
-        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
         let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
         capture.set_last_screen(Some(Arc::new(Surface::new(4, 4, [9, 8, 7, 255]))));
         let calls = Rc::new(RefCell::new(0));
@@ -2695,7 +2996,11 @@ mod tests {
 
     #[test]
     fn screen_copy_shares_last_surface_without_an_intermediate_copy() {
-        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
         let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
         let screen = Arc::new(Surface::new(4, 4, [9, 8, 7, 255]));
         capture.set_last_screen(Some(Arc::clone(&screen)));
@@ -2726,7 +3031,11 @@ mod tests {
 
     #[test]
     fn snapshot_source_reads_on_demand_and_caches() {
-        let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+        let store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
         let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
         let calls = Rc::new(RefCell::new(0));
         capture.set_source(Box::new(FakeSource {
@@ -2744,6 +3053,10 @@ mod tests {
         assert_eq!(*calls.borrow(), 1, "the second read must hit the cache");
 
         assert!(capture.snapshot_pixels(CopyId(8)).is_none());
-        assert_eq!(*calls.borrow(), 2, "an unknown snapshot queries the port only once");
+        assert_eq!(
+            *calls.borrow(),
+            2,
+            "an unknown snapshot queries the port only once"
+        );
     }
 }

@@ -49,7 +49,7 @@ pub(crate) fn bytes_from_string(s: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(s.len());
     for ch in s.chars() {
         let code = ch as u32;
-        if code > 0xFF {
+        if code > 0xff {
             return Err(format!("byte-string contains char U+{code:04X}"));
         }
         out.push(code as u8);
@@ -241,23 +241,24 @@ impl Parser<'_> {
             b't' => out.push('\t'),
             b'u' => {
                 let hi = self.hex4()?;
-                let code = if (0xD800..=0xDBFF).contains(&hi) {
+                let code = if (0xd800..=0xdbff).contains(&hi) {
                     if self.peek() != Some(b'\\') {
                         return Err("high surrogate without low surrogate".to_string());
                     }
                     self.pos += 1;
                     self.expect(b'u')?;
                     let lo = self.hex4()?;
-                    if !(0xDC00..=0xDFFF).contains(&lo) {
+                    if !(0xdc00..=0xdfff).contains(&lo) {
                         return Err(format!("invalid low surrogate {lo:#06x}"));
                     }
-                    0x10000 + (((hi as u32 - 0xD800) << 10) | (lo as u32 - 0xDC00))
-                } else if (0xDC00..=0xDFFF).contains(&hi) {
+                    0x10000 + (((hi as u32 - 0xd800) << 10) | (lo as u32 - 0xdc00))
+                } else if (0xdc00..=0xdfff).contains(&hi) {
                     return Err(format!("lone low surrogate {hi:#06x}"));
                 } else {
                     hi as u32
                 };
-                let ch = char::from_u32(code).ok_or_else(|| format!("invalid unicode scalar {code:#08x}"))?;
+                let ch = char::from_u32(code)
+                    .ok_or_else(|| format!("invalid unicode scalar {code:#08x}"))?;
                 out.push(ch);
             }
             other => return Err(format!("unknown escape \\{}", other as char)),
@@ -270,7 +271,8 @@ impl Parser<'_> {
             return Err("truncated \\u escape".to_string());
         }
         let text = &self.src[self.pos..self.pos + 4];
-        let value = u16::from_str_radix(text, 16).map_err(|_| format!("invalid hex in \\u escape: {text}"))?;
+        let value = u16::from_str_radix(text, 16)
+            .map_err(|_| format!("invalid hex in \\u escape: {text}"))?;
         self.pos += 4;
         Ok(value)
     }

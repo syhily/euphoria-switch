@@ -80,7 +80,13 @@ impl MovieAudio {
         self.push_with_pts(sample_rate, channels, samples, None);
     }
 
-    pub fn push_with_pts(&mut self, sample_rate: u32, channels: u16, samples: &[i16], end_pts: Option<f64>) {
+    pub fn push_with_pts(
+        &mut self,
+        sample_rate: u32,
+        channels: u16,
+        samples: &[i16],
+        end_pts: Option<f64>,
+    ) {
         if sample_rate == 0 || channels == 0 || samples.is_empty() {
             return;
         }
@@ -147,11 +153,17 @@ impl MovieAudio {
                 break;
             }
             let a = self.read & RING_MASK;
-            let (l0, r0) = (self.ring[a] as f32 * I16_SCALE, self.ring[a + 1] as f32 * I16_SCALE);
+            let (l0, r0) = (
+                self.ring[a] as f32 * I16_SCALE,
+                self.ring[a + 1] as f32 * I16_SCALE,
+            );
 
             let (l1, r1) = if self.len >= 2 {
                 let b = (self.read + 2) & RING_MASK;
-                (self.ring[b] as f32 * I16_SCALE, self.ring[b + 1] as f32 * I16_SCALE)
+                (
+                    self.ring[b] as f32 * I16_SCALE,
+                    self.ring[b + 1] as f32 * I16_SCALE,
+                )
             } else {
                 (l0, r0)
             };

@@ -140,7 +140,12 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
         };
     }
 
-    let scores = [scan_utf8(bytes), scan_cp932(bytes), scan_gbk(bytes), scan_big5(bytes)];
+    let scores = [
+        scan_utf8(bytes),
+        scan_cp932(bytes),
+        scan_gbk(bytes),
+        scan_big5(bytes),
+    ];
 
     let viable: Vec<usize> = scores
         .iter()
@@ -272,7 +277,10 @@ fn scan_cp932(bytes: &[u8]) -> Score {
         } else if (0xa1..=0xdf).contains(&b) {
             score.halfwidth_kana += 1;
             i += 1;
-        } else if Codec::Cp932.is_lead(b) && i + 1 < bytes.len() && Codec::Cp932.is_trail(bytes[i + 1]) {
+        } else if Codec::Cp932.is_lead(b)
+            && i + 1 < bytes.len()
+            && Codec::Cp932.is_trail(bytes[i + 1])
+        {
             score.double_bytes += 1;
             if b == 0x82 || b == 0x83 {
                 score.fullwidth_kana += 1;
@@ -303,7 +311,8 @@ fn scan_gbk(bytes: &[u8]) -> Score {
                 score.controls += 1;
             }
             i += 1;
-        } else if Codec::Gbk.is_lead(b) && i + 1 < bytes.len() && Codec::Gbk.is_trail(bytes[i + 1]) {
+        } else if Codec::Gbk.is_lead(b) && i + 1 < bytes.len() && Codec::Gbk.is_trail(bytes[i + 1])
+        {
             if (0xb0..=0xf7).contains(&b) && (0xa1..=0xfe).contains(&bytes[i + 1]) {
                 score.cjk += 1;
             }
@@ -314,8 +323,9 @@ fn scan_gbk(bytes: &[u8]) -> Score {
             i += 1;
         }
     }
-    score.points =
-        base_points(bytes, score.invalid, score.controls) + 35 * score.double_bytes as i64 + 300 * score.cjk as i64;
+    score.points = base_points(bytes, score.invalid, score.controls)
+        + 35 * score.double_bytes as i64
+        + 300 * score.cjk as i64;
     score
 }
 
@@ -343,8 +353,9 @@ fn scan_big5(bytes: &[u8]) -> Score {
             i += 1;
         }
     }
-    score.points =
-        base_points(bytes, score.invalid, score.controls) + 35 * score.double_bytes as i64 + 280 * score.cjk as i64;
+    score.points = base_points(bytes, score.invalid, score.controls)
+        + 35 * score.double_bytes as i64
+        + 280 * score.cjk as i64;
     score
 }
 
@@ -421,7 +432,10 @@ mod tests {
     #[test]
     fn evidence_line_is_stable() {
         let decision = detect(b"abc", None);
-        assert_eq!(decision.evidence_line(), detect(b"abc", None).evidence_line());
+        assert_eq!(
+            decision.evidence_line(),
+            detect(b"abc", None).evidence_line()
+        );
         assert!(decision.evidence_line().starts_with("encoding=cp932"));
     }
 }

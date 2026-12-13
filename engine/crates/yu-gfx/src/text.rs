@@ -50,8 +50,8 @@ pub struct TextGlyphStyle {
 impl Default for TextGlyphStyle {
     fn default() -> Self {
         Self {
-            fg: 0x00FF_FFFF,
-            bg: 0x00FF_FFFF,
+            fg: 0x00ff_ffff,
+            bg: 0x00ff_ffff,
             antialias: true,
             gradation: 0,
             bold: false,
@@ -66,8 +66,8 @@ impl Default for TextStyle {
         Self {
             name: None,
             font_no: None,
-            color: 0x00FF_FFFF,
-            color2: Some(0x00FF_FFFF),
+            color: 0x00ff_ffff,
+            color2: Some(0x00ff_ffff),
             size_x: DEFAULT_FONT_SIZE,
             size_y: DEFAULT_FONT_SIZE,
             bold: false,
@@ -83,9 +83,9 @@ impl Default for TextStyle {
 
 impl TextStyle {
     pub fn clamp(&mut self) {
-        self.color &= 0x00FF_FFFF;
+        self.color &= 0x00ff_ffff;
         if let Some(c) = &mut self.color2 {
-            *c &= 0x00FF_FFFF;
+            *c &= 0x00ff_ffff;
         }
         self.size_x = self.size_x.clamp(0, 0x100);
         self.size_y = self.size_y.clamp(0, 0x100);

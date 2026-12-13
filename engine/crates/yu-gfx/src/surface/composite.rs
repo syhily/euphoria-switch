@@ -74,18 +74,32 @@ impl Composite {
         }
     }
 
-    pub(crate) fn push(&mut self, surface: FrozenSurface, extent: SizeU32, x: i64, y: i64) -> Option<()> {
+    pub(crate) fn push(
+        &mut self,
+        surface: FrozenSurface,
+        extent: SizeU32,
+        x: i64,
+        y: i64,
+    ) -> Option<()> {
         let ((sx, sy), covered) = match &surface {
             FrozenSurface::Fill(fill) if fill.rgba[3] == 0 => return Some(()),
-            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && fill.covered == fill.canvas => ((0, 0), extent),
-            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && extent == fill.canvas => ((0, 0), fill.covered),
+            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && fill.covered == fill.canvas => {
+                ((0, 0), extent)
+            }
+            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && extent == fill.canvas => {
+                ((0, 0), fill.covered)
+            }
             FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
             _ => return None,
         };
         let left = x.max(0);
         let top = y.max(0);
-        let right = x.saturating_add(covered.width.into()).min(self.size.width.into());
-        let bottom = y.saturating_add(covered.height.into()).min(self.size.height.into());
+        let right = x
+            .saturating_add(covered.width.into())
+            .min(self.size.width.into());
+        let bottom = y
+            .saturating_add(covered.height.into())
+            .min(self.size.height.into());
         if left >= right || top >= bottom {
             return Some(());
         }
@@ -154,7 +168,9 @@ impl Composite {
         let mut dst = Texture {
             width: self.size.width,
             height: self.size.height,
-            rgba: self.clear.repeat(self.size.width as usize * self.size.height as usize),
+            rgba: self
+                .clear
+                .repeat(self.size.width as usize * self.size.height as usize),
         };
         for Input {
             surface,
@@ -178,7 +194,11 @@ impl Composite {
                         let start = ((sy + row) as usize * pixels.width as usize + sx as usize) * 4;
                         let src = &pixels.rgba[start..start + count];
                         for (d, s) in line.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
-                            let result = blend_normal_integer((*d).try_into().unwrap(), s.try_into().unwrap(), s[3]);
+                            let result = blend_normal_integer(
+                                (*d).try_into().unwrap(),
+                                s.try_into().unwrap(),
+                                s[3],
+                            );
                             d.copy_from_slice(&result);
                         }
                     }

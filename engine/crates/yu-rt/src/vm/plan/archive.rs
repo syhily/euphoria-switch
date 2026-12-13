@@ -40,12 +40,18 @@ impl<T: Wire> Wire for Option<T> {
         }
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
-        Some(if bool::get(input)? { Some(T::get(input)?) } else { None })
+        Some(if bool::get(input)? {
+            Some(T::get(input)?)
+        } else {
+            None
+        })
     }
 }
 impl<T: Wire> Wire for Vec<T> {
     fn put(&self, out: &mut Vec<u8>) {
-        u32::try_from(self.len()).expect("AOT vector too long").put(out);
+        u32::try_from(self.len())
+            .expect("AOT vector too long")
+            .put(out);
         for v in self {
             v.put(out);
         }
@@ -73,7 +79,10 @@ impl Wire for VarRef {
         self.id.put(out);
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
-        Some(Self::new(VarSpace::from_prefix(u8::get(input)?), u16::get(input)?))
+        Some(Self::new(
+            VarSpace::from_prefix(u8::get(input)?),
+            u16::get(input)?,
+        ))
     }
 }
 
@@ -136,13 +145,19 @@ impl WindowPlans {
         self.spans.push((start, ops.len() as u32));
     }
 
-    pub(in crate::vm) fn materialize(&self, index: usize, bytes: &[u8]) -> Option<std::rc::Rc<[RawInstr]>> {
+    pub(in crate::vm) fn materialize(
+        &self,
+        index: usize,
+        bytes: &[u8],
+    ) -> Option<std::rc::Rc<[RawInstr]>> {
         let &(start, count) = self.spans.get(index)?;
         if count == u32::MAX {
             return None;
         }
         let start = start as usize;
-        let records = self.records.get(start..start.checked_add(count as usize)?)?;
+        let records = self
+            .records
+            .get(start..start.checked_add(count as usize)?)?;
         let mut offset = 0usize;
         let mut ops = Vec::with_capacity(records.len());
         for &rec in records {
@@ -243,7 +258,9 @@ pub(super) fn abi(vm: &Vm) -> String {
 }
 
 pub(super) fn fingerprint(script: &ScriptFile) -> String {
-    let mut data = Vec::with_capacity(script.pool().len() + script.groups.len() * 4 + script.windows.len() * 12 + 16);
+    let mut data = Vec::with_capacity(
+        script.pool().len() + script.groups.len() * 4 + script.windows.len() * 12 + 16,
+    );
     script.script_id.put(&mut data);
     script.version.put(&mut data);
     (script.groups.len() as u32).put(&mut data);

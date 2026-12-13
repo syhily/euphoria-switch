@@ -1,7 +1,8 @@
 use super::*;
 use yu_format::ystb::{Layout, Segments};
 use yu_gfx::GfxHost;
-use yu_rt::{tables::ScriptFile, BootConfig, ElemType, InputTimeline, VarRef, VarSpace, Vm};
+use yu_rt::tables::ScriptFile;
+use yu_rt::{BootConfig, ElemType, InputTimeline, VarRef, VarSpace, Vm};
 
 fn literal(text: &str) -> Vec<u8> {
     let mut data = vec![b'M'];
@@ -35,7 +36,8 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
     let mut emit = |name: &str, args: &[(&str, Vec<u8>)]| {
         let opcode = u8::try_from(table.index_of(name).unwrap()).unwrap();
         let params = &table.command(opcode).unwrap().params;
-        code.inst.extend_from_slice(&[opcode, args.len() as u8, 0, 0]);
+        code.inst
+            .extend_from_slice(&[opcode, args.len() as u8, 0, 0]);
         for (i, (key, payload)) in args.iter().enumerate() {
             let slot = if name == "LET" {
                 i
@@ -46,13 +48,15 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
                     .unwrap_or_else(|| panic!("missing {name}.{key}"))
             };
             code.args_index.extend_from_slice(&[slot as u8, 0, 0, 0]);
-            code.args_index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+            code.args_index
+                .extend_from_slice(&(payload.len() as u32).to_le_bytes());
             code.args_index
                 .extend_from_slice(&(code.args_data.len() as u32).to_le_bytes());
             code.args_data.extend_from_slice(payload);
         }
         code.count += 1;
-        code.line_numbers.extend_from_slice(&code.count.to_le_bytes());
+        code.line_numbers
+            .extend_from_slice(&code.count.to_le_bytes());
     };
     let text_var = |op| variable(var, op);
     emit(
@@ -76,7 +80,11 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
         if clear {
             emit(
                 "CGACT",
-                &[("ID", literal("page")), ("RECTPAINT3", int(1)), ("SET", int(0))],
+                &[
+                    ("ID", literal("page")),
+                    ("RECTPAINT3", int(1)),
+                    ("SET", int(0)),
+                ],
             );
         }
         emit(
@@ -90,13 +98,21 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
         );
         emit(
             "CGACT",
-            &[("ID", literal("page")), ("ID2", literal(saved)), (copy, int(1))],
+            &[
+                ("ID", literal("page")),
+                ("ID2", literal(saved)),
+                (copy, int(1)),
+            ],
         );
         emit("WAIT", &[]);
     }
     emit(
         "CGACT",
-        &[("ID", literal("page")), ("ID2", literal("peer")), ("COPY", int(1))],
+        &[
+            ("ID", literal("page")),
+            ("ID2", literal("peer")),
+            ("COPY", int(1)),
+        ],
     );
     let layer_var = |op| variable(target, op);
     for (layer, text, x, saved, copy, rebuild) in [
@@ -110,7 +126,11 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
             emit("CGEND", &[("ID", layer_var(b'H'))]);
             emit(
                 "CGACT",
-                &[("ID", literal("page")), ("ID2", layer_var(b'H')), ("COPY2", int(1))],
+                &[
+                    ("ID", literal("page")),
+                    ("ID2", layer_var(b'H')),
+                    ("COPY2", int(1)),
+                ],
             );
         }
         emit(
@@ -124,7 +144,11 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
         );
         emit(
             "CGACT",
-            &[("ID", layer_var(b'H')), ("ID2", literal(saved)), (copy, int(1))],
+            &[
+                ("ID", layer_var(b'H')),
+                ("ID2", literal(saved)),
+                (copy, int(1)),
+            ],
         );
         emit("WAIT", &[]);
     }
@@ -133,7 +157,8 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
 }
 
 fn run(unfused: bool, gpu: bool) {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/nsp/romfs/game");
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/nsp/romfs/game");
     let project = crate::project::Project::discover(&root, None).unwrap();
     let mut vm = Vm::boot_with_aux(
         project.open_source().unwrap(),
@@ -150,11 +175,15 @@ fn run(unfused: bool, gpu: bool) {
     let target = VarRef::new(VarSpace::Dollar, 60001);
     for slot in [var, target] {
         assert!(vm.store().slot(slot).is_none());
-        vm.store_mut().declare(slot, ElemType::Str, &[], &Value::Str(vec![]));
+        vm.store_mut()
+            .declare(slot, ElemType::Str, &[], &Value::Str(vec![]));
     }
     let id = vm.tables().boot.scripts.len() as u32;
     let table = &vm.tables().boot.yscm;
-    let mut gfx = GfxState::new(ParamTable::new(table.clone()), GfxConfig::new(Viewport::new(4, 1)));
+    let mut gfx = GfxState::new(
+        ParamTable::new(table.clone()),
+        GfxConfig::new(Viewport::new(4, 1)),
+    );
     gfx.set_text_rasterizer(|draw| {
         let glyphs = draw
             .bytes
@@ -182,7 +211,9 @@ fn run(unfused: bool, gpu: bool) {
     scripts.resize_with(id as usize + 1, || None);
     scripts[id as usize] = Some(Box::new(file));
     vm.set_graphics_host(Box::new(GfxHost::new(gfx.clone())));
-    assert!(vm.debug_jump_task(yu_rt::task::MAIN_TASK_ID, id, 0).unwrap());
+    assert!(vm
+        .debug_jump_task(yu_rt::task::MAIN_TASK_ID, id, 0)
+        .unwrap());
     let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
     let mut runner = Runner::new(gpu);
     runner.reset_renderers();
@@ -206,13 +237,19 @@ fn run(unfused: bool, gpu: bool) {
     for (n, (text, _, current)) in pages.iter().enumerate() {
         let report = vm.tick_at(n as u32 * 16, &InputTimeline::new());
         assert!(report.errors.is_empty(), "{:?}", report.errors);
-        assert_eq!(vm.store().read(var, &[]).unwrap(), Value::Str(text.as_bytes().to_vec()));
+        assert_eq!(
+            vm.store().read(var, &[]).unwrap(),
+            Value::Str(text.as_bytes().to_vec())
+        );
         let state = gfx.borrow();
         check_state(&state).unwrap();
         let frame = state.frame();
         assert!(frame.text_draws.is_empty());
         let mut snapshots = Vec::new();
-        let mut layers: Vec<_> = pages[..=n].iter().map(|(_, name, letters)| (*name, *letters)).collect();
+        let mut layers: Vec<_> = pages[..=n]
+            .iter()
+            .map(|(_, name, letters)| (*name, *letters))
+            .collect();
         if n < single_frames {
             layers.push(("page", *current));
         } else {

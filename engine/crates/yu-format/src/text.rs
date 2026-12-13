@@ -218,7 +218,11 @@ impl TextTransform {
         if self.rules.is_empty() {
             return chars;
         }
-        if self.rules.iter().all(|rule| matches!(rule, TextRule::ReplaceChars(_))) {
+        if self
+            .rules
+            .iter()
+            .all(|rule| matches!(rule, TextRule::ReplaceChars(_)))
+        {
             return chars.into_iter().map(|ch| self.map_char(ch)).collect();
         }
         let text: String = chars.into_iter().collect();
@@ -237,10 +241,12 @@ pub struct TunnelTable {
 impl TunnelTable {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Diag> {
         if !bytes.len().is_multiple_of(2) {
-            return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
-                "sjis_ext.bin length {} is not a multiple of 2 (UTF-16LE)",
-                bytes.len()
-            )));
+            return Err(
+                Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
+                    "sjis_ext.bin length {} is not a multiple of 2 (UTF-16LE)",
+                    bytes.len()
+                )),
+            );
         }
         let units: Vec<u16> = bytes
             .chunks_exact(2)
@@ -250,26 +256,33 @@ impl TunnelTable {
         let mut i = 0usize;
         while i < units.len() {
             let unit = units[i];
-            let ch = if (0xD800..=0xDBFF).contains(&unit) {
+            let ch = if (0xd800..=0xdbff).contains(&unit) {
                 let Some(low) = units.get(i + 1).copied() else {
-                    return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                        .with_detail(format!("sjis_ext.bin has a lone high surrogate at index {i}")));
+                    return Err(
+                        Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
+                            "sjis_ext.bin has a lone high surrogate at index {i}"
+                        )),
+                    );
                 };
-                if !(0xDC00..=0xDFFF).contains(&low) {
+                if !(0xdc00..=0xdfff).contains(&low) {
                     return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
                         "sjis_ext.bin index {i}: not a low surrogate after the high surrogate: 0x{low:04X}"
                     )));
                 }
-                let scalar = 0x1_0000 + ((u32::from(unit) - 0xD800) << 10) + (u32::from(low) - 0xDC00);
+                let scalar =
+                    0x1_0000 + ((u32::from(unit) - 0xd800) << 10) + (u32::from(low) - 0xdc00);
                 i += 2;
                 char::from_u32(scalar).ok_or_else(|| {
                     Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
                         "sjis_ext.bin surrogate pair yields invalid code point U+{scalar:04X}"
                     ))
                 })?
-            } else if (0xDC00..=0xDFFF).contains(&unit) {
-                return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                    .with_detail(format!("sjis_ext.bin has a lone low surrogate at index {i}")));
+            } else if (0xdc00..=0xdfff).contains(&unit) {
+                return Err(
+                    Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
+                        "sjis_ext.bin has a lone low surrogate at index {i}"
+                    )),
+                );
             } else {
                 i += 1;
                 char::from_u32(u32::from(unit)).ok_or_else(|| {
@@ -320,14 +333,20 @@ impl TunnelTable {
         let mut reverse = BTreeMap::new();
         for (pair, ch) in pairs {
             if !valid_tunnel_pair(pair) {
-                return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
-                    "tunnel code pair {:02X}{:02X} is outside the usable tunnel space",
-                    pair[0], pair[1]
-                )));
+                return Err(
+                    Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
+                        "tunnel code pair {:02X}{:02X} is outside the usable tunnel space",
+                        pair[0], pair[1]
+                    )),
+                );
             }
             if map.insert(pair, ch).is_some() {
-                return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                    .with_detail(format!("tunnel code pair {:02X}{:02X} is duplicated", pair[0], pair[1])));
+                return Err(
+                    Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
+                        "tunnel code pair {:02X}{:02X} is duplicated",
+                        pair[0], pair[1]
+                    )),
+                );
             }
             reverse.entry(ch).or_insert(pair);
             chars.push(ch);
@@ -365,7 +384,10 @@ pub struct TextCodec<'a> {
 impl<'a> TextCodec<'a> {
     #[must_use]
     pub const fn new(codec: Codec) -> Self {
-        Self { codec, tunnel: None }
+        Self {
+            codec,
+            tunnel: None,
+        }
     }
 
     #[must_use]
@@ -446,7 +468,8 @@ impl<'a> TextCodec<'a> {
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard_trail = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);
-    let tunnel_trail = (0x01..=0x3F).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0A | 0x0D | 0x20 | 0x2C);
+    let tunnel_trail =
+        (0x01..=0x3f).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0a | 0x0d | 0x20 | 0x2c);
     lead && (standard_trail || tunnel_trail)
 }
 
@@ -462,14 +485,14 @@ fn digest_pairs(map: &BTreeMap<[u8; 2], char>) -> u64 {
 
 #[must_use]
 pub fn idx_to_code_point(idx: usize) -> [u8; 2] {
-    const AVOID: [u8; 5] = [0x09, 0x0A, 0x0D, 0x20, 0x2C];
+    const AVOID: [u8; 5] = [0x09, 0x0a, 0x0d, 0x20, 0x2c];
     const PER_BLOCK: usize = 0x40 - AVOID.len() - 1;
     let hi = idx / PER_BLOCK;
     let lo = idx % PER_BLOCK;
-    let lead = if hi < 0x1F {
+    let lead = if hi < 0x1f {
         (0x81 + hi) as u8
     } else {
-        (0xE0 + (hi - 0x1F)) as u8
+        (0xe0 + (hi - 0x1f)) as u8
     };
     let mut trail = (1 + lo) as u8;
     for &avoid in &AVOID {
@@ -506,7 +529,7 @@ mod tests {
 
     #[test]
     fn gbk_and_cp932_step_differ_on_halfwidth_range() {
-        let bytes = [0xA1, 0x41];
+        let bytes = [0xa1, 0x41];
         assert_eq!(Codec::Gbk.char_len_at(&bytes, 0), 2);
         assert_eq!(Codec::Cp932.char_len_at(&bytes, 0), 1);
     }
@@ -534,20 +557,20 @@ mod tests {
 
     #[test]
     fn tunnel_from_pairs_roundtrips_encode() {
-        let pairs = [([0xF0, 0x40], '中'), ([0xF0, 0x41], '文')];
+        let pairs = [([0xf0, 0x40], '中'), ([0xf0, 0x41], '文')];
         let table = TunnelTable::from_pairs(pairs).unwrap();
-        assert_eq!(table.encode_char('中'), Some([0xF0, 0x40]));
-        assert_eq!(table.encode_char('文'), Some([0xF0, 0x41]));
-        assert_eq!(table.char_for([0xF0, 0x41]), Some('文'));
+        assert_eq!(table.encode_char('中'), Some([0xf0, 0x40]));
+        assert_eq!(table.encode_char('文'), Some([0xf0, 0x41]));
+        assert_eq!(table.char_for([0xf0, 0x41]), Some('文'));
         assert_eq!(table.pairs().count(), 2);
         let codec = TextCodec::with_tunnel(Codec::Cp932, &table);
-        assert_eq!(codec.decode_lossy(&[0xF0, 0x40]), (vec!['中'], 0));
+        assert_eq!(codec.decode_lossy(&[0xf0, 0x40]), (vec!['中'], 0));
     }
 
     #[test]
     fn tunnel_from_pairs_rejects_bad_and_duplicate_pairs() {
         assert!(TunnelTable::from_pairs([([0x20, 0x40], '中')]).is_err());
-        assert!(TunnelTable::from_pairs([([0xF0, 0x40], '中'), ([0xF0, 0x40], '文')]).is_err());
+        assert!(TunnelTable::from_pairs([([0xf0, 0x40], '中'), ([0xf0, 0x40], '文')]).is_err());
     }
 
     #[test]

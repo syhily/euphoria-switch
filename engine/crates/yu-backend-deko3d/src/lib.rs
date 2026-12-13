@@ -27,7 +27,10 @@ macro_rules! impl_dyn_resource {
         )*
     };
 }
-use core::{ffi::c_void, ops::Range, ptr, time::Duration};
+use core::ffi::c_void;
+use core::ops::Range;
+use core::ptr;
+use core::time::Duration;
 use std::boxed::Box;
 use std::string::String;
 use std::sync::Arc;
@@ -56,7 +59,8 @@ pub use buffer::Buffer;
 pub use command::{CommandBuffer, CommandEncoder};
 use ffi::*;
 pub use pipeline::{
-    BindGroup, BindGroupLayout, ComputePipeline, PipelineLayout, RenderPipeline, Sampler, ShaderModule,
+    BindGroup, BindGroupLayout, ComputePipeline, PipelineLayout, RenderPipeline, Sampler,
+    ShaderModule,
 };
 
 #[link(name = "nx")]
@@ -89,7 +93,8 @@ pub(crate) mod live {
 /// What a stretch of frames cost, logged every `stats::FRAMES` presents: whether the CPU or the GPU holds the frame
 /// rate back (time blocked acquiring an image is time the GPU was behind), and what the backend did meanwhile.
 pub(crate) mod stats {
-    use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    use core::sync::atomic::AtomicU64;
+    use core::sync::atomic::Ordering::Relaxed;
     pub static BLOCKS: AtomicU64 = AtomicU64::new(0);
     pub static RING_WAITS: AtomicU64 = AtomicU64::new(0);
     pub static SUBMITS: AtomicU64 = AtomicU64::new(0);
@@ -138,11 +143,17 @@ pub(crate) mod stats {
             let span = now - HUD_STARTED.swap(now, Relaxed);
             if n > HUD_FRAMES {
                 let gpu = if timing_on {
-                    shared.timing.lock().take_hud_ticks() as f32 * 625.0 / 384.0 / 1e6 / HUD_FRAMES as f32
+                    shared.timing.lock().take_hud_ticks() as f32 * 625.0
+                        / 384.0
+                        / 1e6
+                        / HUD_FRAMES as f32
                 } else {
                     0.0
                 };
-                HUD_FPS.store(((HUD_FRAMES as f64 * 1000.0 / ms(span)) as f32).to_bits(), Relaxed);
+                HUD_FPS.store(
+                    ((HUD_FRAMES as f64 * 1000.0 / ms(span)) as f32).to_bits(),
+                    Relaxed,
+                );
                 HUD_GPU.store(gpu.to_bits(), Relaxed);
             }
         }
@@ -237,7 +248,9 @@ unsafe extern "C" fn debug_callback(
         if p.is_null() {
             String::new()
         } else {
-            unsafe { core::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned()
+            unsafe { core::ffi::CStr::from_ptr(p) }
+                .to_string_lossy()
+                .into_owned()
         }
     };
     log::error!("deko3d {}: {:?} {}", text(context), result, text(message));
@@ -267,9 +280,14 @@ struct CodeMemory {
 impl CodeMemory {
     /// Loads a one-program DKSH file: the control section stays on the CPU, the code goes to code memory.
     fn load(&mut self, dksh: &[u8]) -> Option<Box<DkShader>> {
-        let word = |i: usize| -> Option<u32> { Some(u32::from_le_bytes(dksh.get(i * 4..i * 4 + 4)?.try_into().ok()?)) };
-        let [magic, _, control, code, _, programs] = [word(0)?, word(1)?, word(2)?, word(3)?, word(4)?, word(5)?];
-        if magic != 0x4853_4B44 || programs != 1 || control as usize + code as usize > dksh.len() {
+        let word = |i: usize| -> Option<u32> {
+            Some(u32::from_le_bytes(
+                dksh.get(i * 4..i * 4 + 4)?.try_into().ok()?,
+            ))
+        };
+        let [magic, _, control, code, _, programs] =
+            [word(0)?, word(1)?, word(2)?, word(3)?, word(4)?, word(5)?];
+        if magic != 0x4853_4b44 || programs != 1 || control as usize + code as usize > dksh.len() {
             log::error!("deko3d: not a one-program DKSH ({} bytes)", dksh.len());
             return None;
         }
@@ -279,7 +297,9 @@ impl CodeMemory {
             return None;
         }
         unsafe {
-            let dst = dkMemBlockGetCpuAddr(self.mem_block).cast::<u8>().add(offset as usize);
+            let dst = dkMemBlockGetCpuAddr(self.mem_block)
+                .cast::<u8>()
+                .add(offset as usize);
             ptr::copy_nonoverlapping(dksh.as_ptr().add(control as usize), dst, code as usize);
         }
         self.used = offset + code;
@@ -486,9 +506,11 @@ pub fn hold_screen() -> parking_lot::MutexGuard<'static, ()> {
 
 pub(crate) const PIPELINE_MARK: &str = "@";
 
-pub(crate) static PASS_TIMING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+pub(crate) static PASS_TIMING: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
 
-pub(crate) static PIPELINE_TIMING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+pub(crate) static PIPELINE_TIMING: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
 
 fn env_flag(name: &core::ffi::CStr) -> bool {
     unsafe extern "C" {
@@ -566,7 +588,9 @@ impl Timing {
             }
             let (_, passes) = self.pending.swap_remove(i);
             for p in passes {
-                let ticks = self.timestamp(p.end).saturating_sub(self.timestamp(p.start));
+                let ticks = self
+                    .timestamp(p.end)
+                    .saturating_sub(self.timestamp(p.start));
                 if !p.label.starts_with(PIPELINE_MARK) {
                     self.hud_ticks += ticks;
                 }
@@ -591,7 +615,9 @@ impl Timing {
         let ms = |ticks: u64| ticks as f64 * 625.0 / 384.0 / 1e6 / frames;
         let mut totals = core::mem::take(&mut self.totals);
         totals.sort_by(|a, b| b.1.cmp(&a.1));
-        let (pipelines, passes): (Vec<_>, Vec<_>) = totals.iter().partition(|(l, _)| l.starts_with(PIPELINE_MARK));
+        let (pipelines, passes): (Vec<_>, Vec<_>) = totals
+            .iter()
+            .partition(|(l, _)| l.starts_with(PIPELINE_MARK));
         let sum: u64 = passes.iter().map(|(_, t)| t).sum();
         let mut out = format!("GPU {:.2} ms a frame in passes:", ms(sum));
         for (label, ticks) in passes.iter().take(10) {
@@ -626,7 +652,8 @@ impl QueueState {
 
     /// A fence signalled after everything added so far.
     fn fenced(&mut self, fence: Box<DkFence>) {
-        self.fenced.push_back((fence, core::mem::take(&mut self.unfenced)));
+        self.fenced
+            .push_back((fence, core::mem::take(&mut self.unfenced)));
     }
 
     /// Gives back the entries of every fence the GPU has passed.
@@ -783,7 +810,10 @@ impl hal::Instance for Instance {
             swapchain: Mutex::new(None),
         })
     }
-    unsafe fn enumerate_adapters(&self, _surface_hint: Option<&Surface>) -> Vec<hal::ExposedAdapter<Api>> {
+    unsafe fn enumerate_adapters(
+        &self,
+        _surface_hint: Option<&Surface>,
+    ) -> Vec<hal::ExposedAdapter<Api>> {
         vec![hal::ExposedAdapter {
             adapter: Adapter,
             info: adapter_info(),
@@ -844,7 +874,9 @@ fn capabilities() -> hal::Capabilities {
         ..wgt::Limits::default()
     };
     let mut downlevel = wgt::DownlevelCapabilities::default();
-    downlevel.flags.remove(wgt::DownlevelFlags::INDIRECT_EXECUTION);
+    downlevel
+        .flags
+        .remove(wgt::DownlevelFlags::INDIRECT_EXECUTION);
     hal::Capabilities {
         limits,
         alignments: hal::Alignments {
@@ -864,7 +896,10 @@ fn capabilities() -> hal::Capabilities {
 }
 
 /// Formats the swapchain can present.
-const SURFACE_FORMATS: [wgt::TextureFormat; 2] = [wgt::TextureFormat::Rgba8UnormSrgb, wgt::TextureFormat::Rgba8Unorm];
+const SURFACE_FORMATS: [wgt::TextureFormat; 2] = [
+    wgt::TextureFormat::Rgba8UnormSrgb,
+    wgt::TextureFormat::Rgba8Unorm,
+];
 
 impl Surface {
     unsafe fn release(&self) {
@@ -948,14 +983,19 @@ unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d)
 impl hal::Surface for Surface {
     type A = Api;
 
-    unsafe fn configure(&self, device: &Device, config: &hal::SurfaceConfiguration) -> Result<(), hal::SurfaceError> {
+    unsafe fn configure(
+        &self,
+        device: &Device,
+        config: &hal::SurfaceConfiguration,
+    ) -> Result<(), hal::SurfaceError> {
         unsafe { self.release() };
         let dk = device.shared.device;
         let format = conv::dk_format(config.format).ok_or(hal::SurfaceError::Other("format"))?;
 
         let mut maker = unsafe { core::mem::zeroed::<DkImageLayoutMaker>() };
         unsafe { dkImageLayoutMakerDefaults(&mut maker, dk) };
-        maker.flags = DkImageFlags_UsageRender | DkImageFlags_UsagePresent | DkImageFlags_HwCompression;
+        maker.flags =
+            DkImageFlags_UsageRender | DkImageFlags_UsagePresent | DkImageFlags_HwCompression;
         maker.format = format;
         maker.dimensions = [config.extent.width, config.extent.height, 1];
         let mut layout = unsafe { core::mem::zeroed::<DkImageLayout>() };
@@ -966,8 +1006,9 @@ impl hal::Surface for Surface {
         let count = (config.maximum_frame_latency + 1).clamp(2, 3);
         let total = align_up(size * count as u64, DK_MEMBLOCK_ALIGNMENT as u64);
         let total = u32::try_from(total).map_err(|_| hal::SurfaceError::Outdated)?;
-        let memory = unsafe { mem_block(dk, total, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
-            .ok_or(hal::SurfaceError::Device(hal::DeviceError::OutOfMemory))?;
+        let memory =
+            unsafe { mem_block(dk, total, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
+                .ok_or(hal::SurfaceError::Device(hal::DeviceError::OutOfMemory))?;
 
         let mut images = vec![unsafe { core::mem::zeroed::<DkImage>() }; count as usize];
         for (i, image) in images.iter_mut().enumerate() {
@@ -1023,7 +1064,10 @@ impl hal::Surface for Surface {
             q.add(FLUSH_ENTRIES);
             let started = stats::ticks();
             let slot = unsafe { dkQueueAcquireImage(c.queue, c.dk) };
-            stats::ACQUIRE_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
+            stats::ACQUIRE_TICKS.fetch_add(
+                stats::ticks() - started,
+                core::sync::atomic::Ordering::Relaxed,
+            );
             slot
         };
         if slot < 0 {
@@ -1067,7 +1111,10 @@ impl hal::Adapter for Adapter {
         _memory_hints: &wgt::MemoryHints,
     ) -> DeviceResult<hal::OpenDevice<Api>> {
         PASS_TIMING.store(pass_timing_asked(), core::sync::atomic::Ordering::Relaxed);
-        PIPELINE_TIMING.store(pipeline_timing_asked(), core::sync::atomic::Ordering::Relaxed);
+        PIPELINE_TIMING.store(
+            pipeline_timing_asked(),
+            core::sync::atomic::Ordering::Relaxed,
+        );
         let mut dm = unsafe { core::mem::zeroed::<DkDeviceMaker>() };
         // Depth [0, 1] and an upper-left origin: WebGPU's conventions.
         unsafe { dkDeviceMakerDefaults(&mut dm) };
@@ -1084,12 +1131,15 @@ impl hal::Adapter for Adapter {
             mem_block(
                 device,
                 ZEROS_SIZE,
-                DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached | DkMemBlockFlags_ZeroFillInit,
+                DkMemBlockFlags_CpuUncached
+                    | DkMemBlockFlags_GpuCached
+                    | DkMemBlockFlags_ZeroFillInit,
             )
         };
         let plain = DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached;
         let code = unsafe { mem_block(device, CODE_MEMORY_SIZE, plain | DkMemBlockFlags_Code) };
-        let size_of_set = |n: u32, t: usize| align_up(n as u64 * t as u64, DK_MEMBLOCK_ALIGNMENT as u64) as u32;
+        let size_of_set =
+            |n: u32, t: usize| align_up(n as u64 * t as u64, DK_MEMBLOCK_ALIGNMENT as u64) as u32;
         let images = unsafe {
             mem_block(
                 device,
@@ -1133,12 +1183,17 @@ impl hal::Adapter for Adapter {
             _counted: Counted::new(&live::DEVICES),
         });
         Ok(hal::OpenDevice {
-            device: Device { shared: shared.clone() },
+            device: Device {
+                shared: shared.clone(),
+            },
             queue: Queue { shared },
         })
     }
 
-    unsafe fn texture_format_capabilities(&self, format: wgt::TextureFormat) -> hal::TextureFormatCapabilities {
+    unsafe fn texture_format_capabilities(
+        &self,
+        format: wgt::TextureFormat,
+    ) -> hal::TextureFormatCapabilities {
         use hal::TextureFormatCapabilities as C;
         if conv::dk_format(format).is_none() {
             return C::empty();
@@ -1185,7 +1240,9 @@ impl hal::Adapter for Adapter {
                 .collect(),
             maximum_frame_latency: 1..=2,
             current_extent: None,
-            usage: wgt::TextureUses::COLOR_TARGET | wgt::TextureUses::COPY_SRC | wgt::TextureUses::COPY_DST,
+            usage: wgt::TextureUses::COLOR_TARGET
+                | wgt::TextureUses::COPY_SRC
+                | wgt::TextureUses::COPY_DST,
             present_modes: vec![wgt::PresentMode::Fifo, wgt::PresentMode::Immediate],
             composite_alpha_modes: vec![wgt::CompositeAlphaMode::Opaque],
         })
@@ -1251,7 +1308,8 @@ impl hal::Queue for Queue {
         }
         #[cfg(deko3d_debug)]
         {
-            static SUBMISSIONS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+            static SUBMISSIONS: core::sync::atomic::AtomicU64 =
+                core::sync::atomic::AtomicU64::new(0);
             let n = SUBMISSIONS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             unsafe { dkQueueWaitIdle(queue) };
             q.idle();
@@ -1272,7 +1330,10 @@ impl hal::Queue for Queue {
         }
         fence.state.lock().in_flight.push((fence_value, dk));
         stats::SUBMITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-        stats::SUBMIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
+        stats::SUBMIT_TICKS.fetch_add(
+            stats::ticks() - started,
+            core::sync::atomic::Ordering::Relaxed,
+        );
         Ok(())
     }
     unsafe fn wait_for_idle(&self) -> DeviceResult<()> {
@@ -1290,7 +1351,9 @@ impl hal::Queue for Queue {
     ) -> Result<(), hal::SurfaceError> {
         let mut guard = surface.swapchain.lock();
         let c = guard.as_mut().ok_or(hal::SurfaceError::Outdated)?;
-        let slot = texture.slot.ok_or(hal::SurfaceError::Other("not a surface texture"))?;
+        let slot = texture
+            .slot
+            .ok_or(hal::SurfaceError::Other("not a surface texture"))?;
         let screen = SCREEN.lock();
         let mut q = c._shared.lock_queue();
         q.add(FLUSH_ENTRIES);
@@ -1304,7 +1367,10 @@ impl hal::Queue for Queue {
         if let Some(mut before) = before {
             let started = stats::ticks();
             unsafe { dkFenceWait(&mut *before, -1) };
-            stats::FRAME_WAIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
+            stats::FRAME_WAIT_TICKS.fetch_add(
+                stats::ticks() - started,
+                core::sync::atomic::Ordering::Relaxed,
+            );
         }
         if PASS_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
             c._shared.timing.lock().collect();
@@ -1322,7 +1388,10 @@ impl hal::Queue for Queue {
 impl hal::Device for Device {
     type A = Api;
 
-    unsafe fn create_buffer(&self, desc: &hal::BufferDescriptor) -> DeviceResult<(Buffer, wgt::BufferAddress)> {
+    unsafe fn create_buffer(
+        &self,
+        desc: &hal::BufferDescriptor,
+    ) -> DeviceResult<(Buffer, wgt::BufferAddress)> {
         let buffer = unsafe { Buffer::new(&self.shared, desc) }?;
         Ok((buffer, desc.size))
     }
@@ -1332,7 +1401,11 @@ impl hal::Device for Device {
     }
     unsafe fn add_raw_buffer(&self, _buffer: &Buffer) {}
 
-    unsafe fn map_buffer(&self, buffer: &Buffer, range: hal::MemoryRange) -> DeviceResult<hal::BufferMapping> {
+    unsafe fn map_buffer(
+        &self,
+        buffer: &Buffer,
+        range: hal::MemoryRange,
+    ) -> DeviceResult<hal::BufferMapping> {
         Ok(hal::BufferMapping {
             ptr: ptr::NonNull::new(buffer.ptr(&range)).unwrap(),
             is_coherent: true,
@@ -1360,8 +1433,9 @@ impl hal::Device for Device {
             },
             desc.size.depth_or_array_layers,
         ];
-        let render_usage =
-            wgt::TextureUses::COLOR_TARGET | wgt::TextureUses::DEPTH_READ | wgt::TextureUses::DEPTH_WRITE;
+        let render_usage = wgt::TextureUses::COLOR_TARGET
+            | wgt::TextureUses::DEPTH_READ
+            | wgt::TextureUses::DEPTH_WRITE;
         // Render usage only where the texture is drawn to: deko3d refuses it on a format it cannot render.
         if desc.usage.intersects(render_usage) {
             maker.flags |= DkImageFlags_UsageRender;
@@ -1386,7 +1460,9 @@ impl hal::Device for Device {
         // so an image 6 to 8 rows tall gets tiles two GOBs (16 rows) tall; the copy engine that fills it and the
         // texture unit that reads it did not agree on such a tile, and every other GOB column read empty: the status
         // bars (UI-StatusBar.blp, 64x8) drew green, dark, green, dark across their four GOBs.
-        if !desc.usage.intersects(render_usage) && desc.dimension == wgt::TextureDimension::D2 && desc.sample_count == 1
+        if !desc.usage.intersects(render_usage)
+            && desc.dimension == wgt::TextureDimension::D2
+            && desc.sample_count == 1
         {
             let (_, block_height) = desc.format.block_dimensions();
             let gobs = desc.size.height.div_ceil(block_height).div_ceil(8);
@@ -1408,11 +1484,13 @@ impl hal::Device for Device {
 
         let mut layout = unsafe { core::mem::zeroed::<DkImageLayout>() };
         unsafe { dkImageLayoutInitialize(&mut layout, &maker) };
-        let alignment = (unsafe { dkImageLayoutGetAlignment(&layout) } as u64).max(DK_MEMBLOCK_ALIGNMENT as u64);
+        let alignment = (unsafe { dkImageLayoutGetAlignment(&layout) } as u64)
+            .max(DK_MEMBLOCK_ALIGNMENT as u64);
         let size = align_up(unsafe { dkImageLayoutGetSize(&layout) }, alignment);
         let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
-        let memory = unsafe { mem_block(dk, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
-            .ok_or(hal::DeviceError::OutOfMemory)?;
+        let memory =
+            unsafe { mem_block(dk, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
+                .ok_or(hal::DeviceError::OutOfMemory)?;
         let mut image = Box::new(unsafe { core::mem::zeroed::<DkImage>() });
         unsafe { dkImageInitialize(&mut *image, &layout, memory, 0) };
         Ok(Texture {
@@ -1491,7 +1569,11 @@ impl hal::Device for Device {
         self.new_sampler(desc)
     }
     unsafe fn destroy_sampler(&self, sampler: Sampler) {
-        self.shared.descriptors.lock().free_samplers.push(sampler.descriptor);
+        self.shared
+            .descriptors
+            .lock()
+            .free_samplers
+            .push(sampler.descriptor);
     }
 
     unsafe fn create_command_encoder(
@@ -1513,7 +1595,10 @@ impl hal::Device for Device {
         }
     }
 
-    unsafe fn create_bind_group_layout(&self, desc: &hal::BindGroupLayoutDescriptor) -> DeviceResult<BindGroupLayout> {
+    unsafe fn create_bind_group_layout(
+        &self,
+        desc: &hal::BindGroupLayoutDescriptor,
+    ) -> DeviceResult<BindGroupLayout> {
         Ok(self.new_bind_group_layout(desc))
     }
     unsafe fn destroy_bind_group_layout(&self, bg_layout: BindGroupLayout) {}
@@ -1573,7 +1658,10 @@ impl hal::Device for Device {
     }
     unsafe fn destroy_pipeline_cache(&self, cache: Resource) {}
 
-    unsafe fn create_query_set(&self, desc: &wgt::QuerySetDescriptor<hal::Label>) -> DeviceResult<Resource> {
+    unsafe fn create_query_set(
+        &self,
+        desc: &wgt::QuerySetDescriptor<hal::Label>,
+    ) -> DeviceResult<Resource> {
         Ok(Resource)
     }
     unsafe fn destroy_query_set(&self, set: Resource) {}
@@ -1586,7 +1674,12 @@ impl hal::Device for Device {
     unsafe fn get_fence_value(&self, fence: &Fence) -> DeviceResult<hal::FenceValue> {
         Ok(fence.poll())
     }
-    unsafe fn wait(&self, fence: &Fence, value: hal::FenceValue, timeout: Option<Duration>) -> DeviceResult<bool> {
+    unsafe fn wait(
+        &self,
+        fence: &Fence,
+        value: hal::FenceValue,
+        timeout: Option<Duration>,
+    ) -> DeviceResult<bool> {
         if fence.poll() >= value {
             return Ok(true);
         }

@@ -5,10 +5,13 @@ mod revisions;
 mod scenes;
 pub(super) mod schema;
 mod voices;
-use super::{model::Scene, *};
+use super::model::Scene;
+use super::*;
 use regex::Regex;
 pub(super) use scenes::SceneInfo;
-use std::{collections::BTreeSet, path::Path, sync::LazyLock};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::LazyLock;
 
 pub(crate) const CONTRACTS: &str = "docs/translate/contracts";
 pub(crate) fn legacy_files() -> impl Iterator<Item = String> {
@@ -58,11 +61,15 @@ struct Quotation {
     text: String,
 }
 fn numbers(s: &str) -> Vec<u32> {
-    static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([0-9]+)(?:[–~-]([0-9]+))?").unwrap());
+    static NUM: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"([0-9]+)(?:[–~-]([0-9]+))?").unwrap());
     let mut out = vec![];
     for cap in NUM.captures_iter(s) {
         if let Ok(first) = cap[1].parse::<u32>() {
-            let last = cap.get(2).and_then(|m| m.as_str().parse().ok()).unwrap_or(first);
+            let last = cap
+                .get(2)
+                .and_then(|m| m.as_str().parse().ok())
+                .unwrap_or(first);
             if last.saturating_sub(first) <= 1000 {
                 out.extend(first..=last);
             }
@@ -84,8 +91,8 @@ impl Index {
             if !required && !path.exists() {
                 continue;
             }
-            let raw =
-                std::fs::read_to_string(&path).with_context(|| format!("缺少或无法读取契约 {}", source_path(name)))?;
+            let raw = std::fs::read_to_string(&path)
+                .with_context(|| format!("缺少或无法读取契约 {}", source_path(name)))?;
             sources.insert(source_path(name), raw.replace("\r\n", "\n"));
         }
         if required {
@@ -127,10 +134,14 @@ impl Index {
             let (voices, checks) = style
                 .split_once("## 机械检查契约")
                 .context("历史版本缺少机械检查契约")?;
-            sources.insert(source_path("voices.md"), voices.replace("style-guide.", "voices."));
+            sources.insert(
+                source_path("voices.md"),
+                voices.replace("style-guide.", "voices."),
+            );
             sources.insert(
                 source_path("checks.md"),
-                format!("## 机械检查契约{checks}").replace("style-guide.checks", "checks.mechanical"),
+                format!("## 机械检查契约{checks}")
+                    .replace("style-guide.checks", "checks.mechanical"),
             );
         }
         let required = sources.contains_key(&source_path("checks.md"));
@@ -151,16 +162,19 @@ impl Index {
         if required {
             ensure!(!index.scenes.is_empty(), "scenes.md 缺少分段索引");
         }
-        let contract = index.sources.get(&source_path("checks.md")).map(String::as_str);
+        let contract = index
+            .sources
+            .get(&source_path("checks.md"))
+            .map(String::as_str);
         if let Some(raw) = contract {
             index.contract.parse(raw)?;
         } else {
             #[cfg(not(test))]
             bail!("checks.md 缺少机械检查契约");
             #[cfg(test)]
-            index
-                .contract
-                .parse(include_str!("../../../../../docs/translate/contracts/checks.md"))?;
+            index.contract.parse(include_str!(
+                "../../../../../docs/translate/contracts/checks.md"
+            ))?;
         }
         for (id, spec) in index.contract.specs() {
             if let Some(raw) = contract {
@@ -212,8 +226,9 @@ impl Index {
         data
     }
     fn parse(&mut self, file: &str, raw: &str) {
-        static EXAMPLE: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"word:s([0-9]+):pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?)").unwrap());
+        static EXAMPLE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"word:s([0-9]+):pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?)").unwrap()
+        });
         let mut owner = None;
         let path = source_path(file);
         self.revisions.insert(path.clone(), hash(raw.as_bytes()));
@@ -239,7 +254,9 @@ impl Index {
                     .map(|l| l.trim())
                     .filter(|l| !l.starts_with("<!-- yu:"))
                     .filter(|l| {
-                        !l.is_empty() && !(l.starts_with('|') && l.trim_matches(['|', '-', ':', ' ']).is_empty())
+                        !l.is_empty()
+                            && !(l.starts_with('|')
+                                && l.trim_matches(['|', '-', ':', ' ']).is_empty())
                     })
                     .take(9)
                     .collect::<Vec<_>>()
@@ -274,7 +291,9 @@ impl Index {
                 continue;
             }
             if file == "examples.md" && title == "反例（构造）" && line.starts_with("> ") {
-                self.signals.negative.push((id.clone(), line[2..].trim().into()));
+                self.signals
+                    .negative
+                    .push((id.clone(), line[2..].trim().into()));
                 self.docs.insert(
                     id.clone(),
                     json!({"id":id,"title":title,"line":n,"path":path,"excerpt":line}),
@@ -324,7 +343,11 @@ impl Index {
                         .filter_map(|l| l.strip_prefix('>').map(str::trim))
                         .collect::<Vec<_>>();
                     if let Some(key) = keys.first().filter(|_| !text.is_empty()) {
-                        let reason = body.iter().find_map(|l| l.strip_prefix("——")).unwrap_or("").trim();
+                        let reason = body
+                            .iter()
+                            .find_map(|l| l.strip_prefix("——"))
+                            .unwrap_or("")
+                            .trim();
                         self.examples.entry(section.into()).or_default().push(json!({
                             "key":key, "keys":keys, "text":text.join("\n"), "reason":reason, "doc":id
                         }));
@@ -366,7 +389,10 @@ impl Index {
             if !endpoints.iter().all(|k| current.contains_key(k.as_str())) {
                 continue;
             }
-            let rows: Vec<_> = keys.iter().filter_map(|k| current.get(k.as_str())).collect();
+            let rows: Vec<_> = keys
+                .iter()
+                .filter_map(|k| current.get(k.as_str()))
+                .collect();
             let mut pending = String::new();
             for (_, text) in &rows {
                 pending.push_str(text);
@@ -401,8 +427,12 @@ impl Index {
         include_refs: bool,
     ) -> Vec<Value> {
         let jp = scene.jp.get(key).map_or("", String::as_str);
-        let a = before.map(|t| self.contract.check(key, t, jp)).unwrap_or_default();
-        let b = after.map(|t| self.contract.check(key, t, jp)).unwrap_or_default();
+        let a = before
+            .map(|t| self.contract.check(key, t, jp))
+            .unwrap_or_default();
+        let b = after
+            .map(|t| self.contract.check(key, t, jp))
+            .unwrap_or_default();
         let mut cards = vec![];
         for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {
             let spec = b.get(rule).or(a.get(rule)).unwrap();
@@ -411,7 +441,8 @@ impl Index {
                 (true, false) => "fixed",
                 _ => "introduced",
             };
-            let detail = |value: Option<&str>| value.map(|s| s.chars().take(50).collect::<String>());
+            let detail =
+                |value: Option<&str>| value.map(|s| s.chars().take(50).collect::<String>());
             cards.push(json!({"id":quality::id(&scene.id,key,rule),"kind":"qa","rule":rule,"title":spec.title,"action":spec.action,"severity":if spec.block{"hard"}else{"review"},"status":status,"before":detail(before.filter(|_|a.contains_key(rule))),"after":detail(after.filter(|_|b.contains_key(rule))),"doc":spec.doc}));
         }
         let findings = |text: Option<&str>| {
@@ -448,7 +479,9 @@ impl Index {
         }
         if include_refs {
             let mut refs = self.references(key).iter().collect::<BTreeSet<_>>();
-            if let ["choice" | "literal", sid, pc, ..] = key.split(':').collect::<Vec<_>>().as_slice() {
+            if let ["choice" | "literal", sid, pc, ..] =
+                key.split(':').collect::<Vec<_>>().as_slice()
+            {
                 refs.extend(self.references(&format!("word:{sid}:{pc}")));
                 refs.extend(self.references(sid));
             }

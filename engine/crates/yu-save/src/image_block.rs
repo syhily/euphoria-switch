@@ -18,7 +18,7 @@ pub const LAYOUT_0479: Layout = Layout {
 };
 
 pub const LAYOUT_0292: Layout = Layout {
-    descriptor_len: 0x2B0,
+    descriptor_len: 0x2b0,
     wh_offset: 0x258,
 };
 
@@ -55,7 +55,7 @@ const DESCRIPTOR_CONST: [u8; 16] = [
 
 const DESCRIPTOR_CONST_V555: [u8; 8] = [0x80, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x00];
 
-const WH_MIRROR_V555: usize = 0xF0;
+const WH_MIRROR_V555: usize = 0xf0;
 
 fn swap_rb(pixels: &[u8]) -> Vec<u8> {
     let mut out = pixels.to_vec();
@@ -78,7 +78,8 @@ pub fn encode(image: &CapturedImage, layout: Layout) -> Vec<u8> {
     descriptor[wh + 4..wh + 8].copy_from_slice(&image.height.to_le_bytes());
     if layout.is_v555() {
         descriptor[WH_MIRROR_V555..WH_MIRROR_V555 + 4].copy_from_slice(&image.width.to_le_bytes());
-        descriptor[WH_MIRROR_V555 + 4..WH_MIRROR_V555 + 8].copy_from_slice(&image.height.to_le_bytes());
+        descriptor[WH_MIRROR_V555 + 4..WH_MIRROR_V555 + 8]
+            .copy_from_slice(&image.height.to_le_bytes());
     }
     let mut out = Vec::with_capacity(8 + descriptor.len() + image.rgba.len());
     out.extend_from_slice(&(descriptor.len() as u32).to_le_bytes());
@@ -90,7 +91,7 @@ pub fn encode(image: &CapturedImage, layout: Layout) -> Vec<u8> {
 
 fn wh_offsets(a_len: usize) -> &'static [usize] {
     match a_len {
-        0x2B0 | 0x7E0 => &[LAYOUT_0292.wh_offset],
+        0x2b0 | 0x7e0 => &[LAYOUT_0292.wh_offset],
         1520 => &[LAYOUT_0466.wh_offset],
         1536 => &[LAYOUT_0479.wh_offset, LAYOUT_0495.wh_offset],
         1600 => &[LAYOUT_0495.wh_offset],
@@ -133,7 +134,11 @@ pub fn detect_layout(raw: &[u8]) -> Option<Layout> {
         if w == 0 || h == 0 {
             continue;
         }
-        if (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4)) == Some(b_len) {
+        if (w as usize)
+            .checked_mul(h as usize)
+            .and_then(|n| n.checked_mul(4))
+            == Some(b_len)
+        {
             return Some(Layout {
                 descriptor_len: a_len,
                 wh_offset: off,
@@ -176,7 +181,9 @@ pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
         if w == 0 || h == 0 {
             continue;
         }
-        let expected = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4));
+        let expected = (w as usize)
+            .checked_mul(h as usize)
+            .and_then(|n| n.checked_mul(4));
         if expected == Some(b_len) {
             return Ok(CapturedImage {
                 width: w,
@@ -246,11 +253,11 @@ mod tests {
     fn roundtrip_0292_uses_legacy_descriptor() {
         let img = sample(160, 90);
         let raw = encode(&img, LAYOUT_0292);
-        assert_eq!(raw.len(), 8 + 0x2B0 + 160 * 90 * 4);
-        assert_eq!(&raw[0..4], &0x2B0u32.to_le_bytes());
-        let a = &raw[8..8 + 0x2B0];
-        assert_eq!(u32::from_le_bytes(a[0x258..0x25C].try_into().unwrap()), 160);
-        assert_eq!(u32::from_le_bytes(a[0x25C..0x260].try_into().unwrap()), 90);
+        assert_eq!(raw.len(), 8 + 0x2b0 + 160 * 90 * 4);
+        assert_eq!(&raw[0..4], &0x2b0u32.to_le_bytes());
+        let a = &raw[8..8 + 0x2b0];
+        assert_eq!(u32::from_le_bytes(a[0x258..0x25c].try_into().unwrap()), 160);
+        assert_eq!(u32::from_le_bytes(a[0x25c..0x260].try_into().unwrap()), 90);
 
         assert!(a[0x80..0x90].iter().all(|&b| b == 0));
         assert_eq!(decode(&raw).unwrap(), img);
@@ -263,8 +270,8 @@ mod tests {
         raw.extend_from_slice(&1536u32.to_le_bytes());
         raw.extend_from_slice(&(img.rgba.len() as u32).to_le_bytes());
         let mut descriptor = vec![0u8; 1536];
-        descriptor[0x78..0x7C].copy_from_slice(&112u32.to_le_bytes());
-        descriptor[0x7C..0x80].copy_from_slice(&84u32.to_le_bytes());
+        descriptor[0x78..0x7c].copy_from_slice(&112u32.to_le_bytes());
+        descriptor[0x7c..0x80].copy_from_slice(&84u32.to_le_bytes());
         raw.extend_from_slice(&descriptor);
         raw.extend_from_slice(&swap_rb(&img.rgba));
 
@@ -302,7 +309,11 @@ mod tests {
         assert_eq!(decode(&raw).unwrap(), img);
 
         let body = yu_format::yssd::encode_block_body_zlib9(1, 1, 0, &raw);
-        assert_eq!(&body[12..14], &[0x78, 0xda], "v555 image block zlib level 9");
+        assert_eq!(
+            &body[12..14],
+            &[0x78, 0xda],
+            "v555 image block zlib level 9"
+        );
         let clen = u32::from_le_bytes(body[8..12].try_into().unwrap());
         let restored = yu_format::yssd::zlib_decompress(&body[12..], clen, b"image", 3).unwrap();
         assert_eq!(restored, raw);
@@ -314,13 +325,13 @@ mod tests {
         assert!(decode(&encode(&img, LAYOUT_0466)).is_ok());
         assert!(decode(&encode(&img, LAYOUT_0479)).is_ok());
         assert!(decode(&encode(&img, LAYOUT_0495)).is_ok());
-        assert_eq!(layout_for_container_version(0x00C0), Some(LAYOUT_0466));
+        assert_eq!(layout_for_container_version(0x00c0), Some(LAYOUT_0466));
         assert_eq!(layout_for_container_version(0x0138), Some(LAYOUT_0479));
-        assert_eq!(layout_for_container_version(0x01DA), Some(LAYOUT_0495));
-        assert_eq!(layout_for_container_version(0x01E0), Some(LAYOUT_0495));
-        assert_eq!(layout_for_container_version(0x01E1), Some(LAYOUT_0495));
-        assert_eq!(layout_for_container_version(0x01E6), Some(LAYOUT_0495));
-        assert_eq!(layout_for_container_version(0x01EF), Some(LAYOUT_0495));
+        assert_eq!(layout_for_container_version(0x01da), Some(LAYOUT_0495));
+        assert_eq!(layout_for_container_version(0x01e0), Some(LAYOUT_0495));
+        assert_eq!(layout_for_container_version(0x01e1), Some(LAYOUT_0495));
+        assert_eq!(layout_for_container_version(0x01e6), Some(LAYOUT_0495));
+        assert_eq!(layout_for_container_version(0x01ef), Some(LAYOUT_0495));
         assert_eq!(layout_for_container_version(0x0555), None);
     }
 
@@ -330,11 +341,14 @@ mod tests {
             let img = CapturedImage {
                 width: 2,
                 height: 1,
-                rgba: vec![0x10, 0x20, 0x30, 0xFF, 0x40, 0x50, 0x60, 0x80],
+                rgba: vec![0x10, 0x20, 0x30, 0xff, 0x40, 0x50, 0x60, 0x80],
             };
             let raw = encode(&img, layout);
             let b_at = 8 + layout.descriptor_len;
-            assert_eq!(&raw[b_at..b_at + 8], &[0x30, 0x20, 0x10, 0xFF, 0x60, 0x50, 0x40, 0x80]);
+            assert_eq!(
+                &raw[b_at..b_at + 8],
+                &[0x30, 0x20, 0x10, 0xff, 0x60, 0x50, 0x40, 0x80]
+            );
             assert_eq!(decode(&raw).unwrap(), img);
         }
     }

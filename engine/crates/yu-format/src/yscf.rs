@@ -40,9 +40,9 @@ impl YscfLayout {
 
     fn title_len_off(self) -> usize {
         match self {
-            YscfLayout::New => 0x4C,
+            YscfLayout::New => 0x4c,
             YscfLayout::Old | YscfLayout::V292 => 0x40,
-            YscfLayout::V263 => 0x3C,
+            YscfLayout::V263 => 0x3c,
             YscfLayout::V255 => 0x30,
             YscfLayout::V500 => 0x58,
         }
@@ -104,7 +104,7 @@ impl Yscf {
         let mut accepted: Vec<Yscf> = Vec::new();
         let mut first_error: Option<Diag> = None;
         for layout in YscfLayout::ALL {
-            if layout == YscfLayout::V500 && header.version < 0x1F4 {
+            if layout == YscfLayout::V500 && header.version < 0x1f4 {
                 continue;
             }
 
@@ -137,7 +137,12 @@ impl Yscf {
     }
 }
 
-fn parse_with_layout(buf: &[u8], origin: &[u8], version: u32, layout: YscfLayout) -> Result<Yscf, Diag> {
+fn parse_with_layout(
+    buf: &[u8],
+    origin: &[u8],
+    version: u32,
+    layout: YscfLayout,
+) -> Result<Yscf, Diag> {
     let title_len_off = layout.title_len_off();
     let title_off = layout.title_off();
     if buf.len() < title_off {
@@ -161,8 +166,8 @@ fn parse_with_layout(buf: &[u8], origin: &[u8], version: u32, layout: YscfLayout
     };
 
     if width != 0 || height != 0 {
-        let bad_width = width.wrapping_sub(0x80) > 0x1F80;
-        let bad_height = height.wrapping_sub(0x10) > 0x1FF0;
+        let bad_width = width.wrapping_sub(0x80) > 0x1f80;
+        let bad_height = height.wrapping_sub(0x10) > 0x1ff0;
         check(
             bad_width,
             layout.width_off() as u64,
@@ -174,7 +179,11 @@ fn parse_with_layout(buf: &[u8], origin: &[u8], version: u32, layout: YscfLayout
             format!("screen height {height:#x} outside 0x10..=0x2000 (unsigned engine check)"),
         )?;
     }
-    check(flag_28 > 1, 0x28, format!("switch +0x28 = {flag_28}; only 0/1 allowed"))?;
+    check(
+        flag_28 > 1,
+        0x28,
+        format!("switch +0x28 = {flag_28}; only 0/1 allowed"),
+    )?;
     check(
         title_len > 0x80,
         title_len_off as u64,
@@ -199,27 +208,27 @@ fn parse_with_layout(buf: &[u8], origin: &[u8], version: u32, layout: YscfLayout
     let (file_priority_raw, switches, unknown_34, unknown_48, flag_18) = match layout {
         YscfLayout::New | YscfLayout::V500 => (
             [
-                u32_at(buf, 0x2C),
+                u32_at(buf, 0x2c),
                 u32_at(buf, 0x30),
                 u32_at(buf, 0x34),
                 u32_at(buf, 0x38),
-                u32_at(buf, 0x3C),
+                u32_at(buf, 0x3c),
                 u32_at(buf, 0x40),
                 u32_at(buf, 0x44),
             ],
-            buf[0x2C..0x34].try_into().unwrap(),
+            buf[0x2c..0x34].try_into().unwrap(),
             buf[0x34..0x48].try_into().unwrap(),
             u32_at(buf, 0x48),
             u32_at(buf, 0x18),
         ),
         YscfLayout::Old => {
             let mut unknown = [0u8; 0x14];
-            unknown[..0x0C].copy_from_slice(&buf[0x34..0x40]);
+            unknown[..0x0c].copy_from_slice(&buf[0x34..0x40]);
             ([0u32; 7], [0u8; 8], unknown, 0, u32_at(buf, 0x18))
         }
         YscfLayout::V292 | YscfLayout::V263 => (
             [
-                u32_at(buf, 0x2C),
+                u32_at(buf, 0x2c),
                 u32_at(buf, 0x30),
                 u32_at(buf, 0x34),
                 u32_at(buf, 0x38),
@@ -236,7 +245,10 @@ fn parse_with_layout(buf: &[u8], origin: &[u8], version: u32, layout: YscfLayout
     };
 
     let (image_ext_order, sound_ext_order) = if layout.has_image_ext_order() {
-        (buf[0x1C..0x24].try_into().unwrap(), buf[0x24..0x28].try_into().unwrap())
+        (
+            buf[0x1c..0x24].try_into().unwrap(),
+            buf[0x24..0x28].try_into().unwrap(),
+        )
     } else {
         ([0u8; 8], [0u8; 4])
     };
@@ -274,14 +286,14 @@ mod tests {
         buf[4..8].copy_from_slice(&474u32.to_le_bytes());
         buf[0x10..0x14].copy_from_slice(&1280u32.to_le_bytes());
         buf[0x14..0x18].copy_from_slice(&720u32.to_le_bytes());
-        buf[0x18..0x1C].copy_from_slice(&1u32.to_le_bytes());
-        buf[0x28..0x2C].copy_from_slice(&0u32.to_le_bytes());
+        buf[0x18..0x1c].copy_from_slice(&1u32.to_le_bytes());
+        buf[0x28..0x2c].copy_from_slice(&0u32.to_le_bytes());
 
         buf[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
 
         buf[0x34..0x38].copy_from_slice(&1u32.to_le_bytes());
 
-        buf[0x38..0x3C].copy_from_slice(&1u32.to_le_bytes());
+        buf[0x38..0x3c].copy_from_slice(&1u32.to_le_bytes());
 
         buf
     }
@@ -302,9 +314,9 @@ mod tests {
 
     #[test]
     fn old_title_zero_padding_does_not_make_v500_close() {
-        let mut buf = base(0x5A);
+        let mut buf = base(0x5a);
         buf[0x40..0x42].copy_from_slice(&24u16.to_le_bytes());
-        buf[0x42..0x4F].copy_from_slice(b"\xb1\xb3\xb5\xc2Sensation");
+        buf[0x42..0x4f].copy_from_slice(b"\xb1\xb3\xb5\xc2Sensation");
 
         let cfg = Yscf::parse(&buf, b"v474/yscfg.ybn").unwrap();
         assert_eq!(cfg.layout, YscfLayout::Old);
@@ -315,9 +327,9 @@ mod tests {
     #[test]
     fn new_layout_uses_0x4c_caption() {
         let title = b"new-title";
-        let mut buf = base(0x4E + title.len());
-        buf[0x4C..0x4E].copy_from_slice(&(title.len() as u16).to_le_bytes());
-        buf[0x4E..].copy_from_slice(title);
+        let mut buf = base(0x4e + title.len());
+        buf[0x4c..0x4e].copy_from_slice(&(title.len() as u16).to_le_bytes());
+        buf[0x4e..].copy_from_slice(title);
 
         let cfg = Yscf::parse(&buf, b"v495/yscfg.ybn").unwrap();
         assert_eq!(cfg.layout, YscfLayout::New);
@@ -327,11 +339,11 @@ mod tests {
     #[test]
     fn v500_layout_uses_0x58_caption() {
         let title = b"SampleTitle";
-        let mut buf = base(0x5A + title.len());
+        let mut buf = base(0x5a + title.len());
         buf[4..8].copy_from_slice(&500u32.to_le_bytes());
 
-        buf[0x58..0x5A].copy_from_slice(&(title.len() as u16).to_le_bytes());
-        buf[0x5A..].copy_from_slice(title);
+        buf[0x58..0x5a].copy_from_slice(&(title.len() as u16).to_le_bytes());
+        buf[0x5a..].copy_from_slice(title);
 
         let cfg = Yscf::parse(&buf, b"v500/yscfg.ybn").unwrap();
         assert_eq!(cfg.layout, YscfLayout::V500);
@@ -346,7 +358,7 @@ mod tests {
         buf[..4].copy_from_slice(b"YSCF");
         buf[4..8].copy_from_slice(&255u32.to_le_bytes());
         buf[0x14..0x18].copy_from_slice(&800u32.to_le_bytes());
-        buf[0x18..0x1C].copy_from_slice(&600u32.to_le_bytes());
+        buf[0x18..0x1c].copy_from_slice(&600u32.to_le_bytes());
         buf[0x24..0x28].copy_from_slice(&1u32.to_le_bytes());
         buf[0x30..0x32].copy_from_slice(&(title.len() as u16).to_le_bytes());
         buf[0x32..].copy_from_slice(title);
@@ -365,10 +377,10 @@ mod tests {
         buf[..4].copy_from_slice(b"YSCF");
         buf[4..8].copy_from_slice(&292u32.to_le_bytes());
         buf[0x14..0x18].copy_from_slice(&800u32.to_le_bytes());
-        buf[0x18..0x1C].copy_from_slice(&600u32.to_le_bytes());
-        buf[0x1C..0x24].copy_from_slice(&[1, 2, 3, 4, 5, 0, 0, 0]);
+        buf[0x18..0x1c].copy_from_slice(&600u32.to_le_bytes());
+        buf[0x1c..0x24].copy_from_slice(&[1, 2, 3, 4, 5, 0, 0, 0]);
         buf[0x24..0x28].copy_from_slice(&[1, 2, 0, 0]);
-        buf[0x2C..0x30].copy_from_slice(&1u32.to_le_bytes());
+        buf[0x2c..0x30].copy_from_slice(&1u32.to_le_bytes());
         buf[0x40..0x42].copy_from_slice(&(title.len() as u16).to_le_bytes());
         buf[0x42..].copy_from_slice(title);
 
@@ -384,16 +396,16 @@ mod tests {
     #[test]
     fn v263_layout_uses_0x3c_caption() {
         let title = b"TestGame";
-        let mut buf = vec![0u8; 0x3E + title.len()];
+        let mut buf = vec![0u8; 0x3e + title.len()];
         buf[..4].copy_from_slice(b"YSCF");
         buf[4..8].copy_from_slice(&263u32.to_le_bytes());
         buf[0x14..0x18].copy_from_slice(&800u32.to_le_bytes());
-        buf[0x18..0x1C].copy_from_slice(&600u32.to_le_bytes());
-        buf[0x1C..0x24].copy_from_slice(&[1, 2, 3, 4, 5, 0, 0, 0]);
+        buf[0x18..0x1c].copy_from_slice(&600u32.to_le_bytes());
+        buf[0x1c..0x24].copy_from_slice(&[1, 2, 3, 4, 5, 0, 0, 0]);
         buf[0x24..0x28].copy_from_slice(&[1, 2, 0, 0]);
         buf[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
-        buf[0x3C..0x3E].copy_from_slice(&(title.len() as u16).to_le_bytes());
-        buf[0x3E..].copy_from_slice(title);
+        buf[0x3c..0x3e].copy_from_slice(&(title.len() as u16).to_le_bytes());
+        buf[0x3e..].copy_from_slice(title);
 
         let cfg = Yscf::parse(&buf, b"v263/yscfg.ybn").unwrap();
         assert_eq!(cfg.layout, YscfLayout::V263);
@@ -408,10 +420,14 @@ mod tests {
         let mut buf = vec![0u8; 0x42];
         buf[..4].copy_from_slice(b"YSCF");
         buf[0x14..0x18].copy_from_slice(&800u32.to_le_bytes());
-        buf[0x18..0x1C].copy_from_slice(&600u32.to_le_bytes());
+        buf[0x18..0x1c].copy_from_slice(&600u32.to_le_bytes());
 
         let error = Yscf::parse(&buf, b"ambiguous").unwrap_err();
         assert_eq!(error.code, code::YSCF_FIELD);
-        assert!(error.detail.contains("multiple layouts"), "{}", error.detail);
+        assert!(
+            error.detail.contains("multiple layouts"),
+            "{}",
+            error.detail
+        );
     }
 }

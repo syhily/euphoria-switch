@@ -116,9 +116,9 @@ impl TextureCache {
     }
 
     fn can_overwrite(&self, id: u64, width: u32, height: u32) -> bool {
-        self.textures
-            .get(&id)
-            .is_some_and(|entry| Rc::strong_count(entry) == 1 && entry.width == width && entry.height == height)
+        self.textures.get(&id).is_some_and(|entry| {
+            Rc::strong_count(entry) == 1 && entry.width == width && entry.height == height
+        })
     }
 
     pub fn asset_id(&self, key: &[u8]) -> Option<u64> {
@@ -140,12 +140,25 @@ impl TextureCache {
             return Ok(self.shared(id).expect("resident texture"));
         }
         let pixels = asset.pixels();
-        let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
-        self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.rgba.len() as u64);
+        let id = self.upload(
+            ctx,
+            pixels.width,
+            pixels.height,
+            &pixels.rgba,
+            "frozen asset",
+        )?;
+        self.asset_upload_bytes = self
+            .asset_upload_bytes
+            .saturating_add(pixels.rgba.len() as u64);
         Ok(self.textures.remove(&id).expect("uploaded frozen texture"))
     }
 
-    pub fn ensure_asset(&mut self, ctx: &GpuContext, store: &mut TextureStore, key: &[u8]) -> Result<u64, Diag> {
+    pub fn ensure_asset(
+        &mut self,
+        ctx: &GpuContext,
+        store: &mut TextureStore,
+        key: &[u8],
+    ) -> Result<u64, Diag> {
         let texture = store.resolve_shared(key)?;
         let generation = store.generation(key).unwrap_or(0);
         let (width, height) = (texture.width, texture.height);
@@ -177,9 +190,13 @@ impl TextureCache {
                         depth_or_array_layers: 1,
                     },
                 );
-                self.total_upload_bytes = self.total_upload_bytes.saturating_add(texture.rgba.len() as u64);
+                self.total_upload_bytes = self
+                    .total_upload_bytes
+                    .saturating_add(texture.rgba.len() as u64);
                 self.total_uploads = self.total_uploads.saturating_add(1);
-                self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(texture.rgba.len() as u64);
+                self.asset_upload_bytes = self
+                    .asset_upload_bytes
+                    .saturating_add(texture.rgba.len() as u64);
                 self.asset_upload_us = self
                     .asset_upload_us
                     .saturating_add(started.elapsed().as_micros() as u64);
@@ -234,7 +251,9 @@ impl TextureCache {
             .movie_slots
             .get(asset)
             .and_then(|s| s.get(index))
-            .filter(|s| s.width == width && s.height == height && self.can_overwrite(s.id, width, height))
+            .filter(|s| {
+                s.width == width && s.height == height && self.can_overwrite(s.id, width, height)
+            })
             .map(|s| s.id);
         let id = match reusable {
             Some(id) => {
@@ -263,7 +282,8 @@ impl TextureCache {
             }
             None => {
                 let new_id = self.upload(ctx, width, height, bytes, "movie frame")?;
-                self.total_upload_bytes = self.total_upload_bytes.saturating_add(bytes.len() as u64);
+                self.total_upload_bytes =
+                    self.total_upload_bytes.saturating_add(bytes.len() as u64);
                 if let Some(old) = self
                     .movie_slots
                     .get(asset)
@@ -344,13 +364,19 @@ impl TextureCache {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: TARGET_FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         };
         let texture = ctx.checked_oom(&format!("{label} {width}x{height}"), || {
             use wgpu::util::DeviceExt as _;
-            ctx.device
-                .create_texture_with_data(&ctx.queue, &descriptor, wgpu::util::TextureDataOrder::LayerMajor, rgba)
+            ctx.device.create_texture_with_data(
+                &ctx.queue,
+                &descriptor,
+                wgpu::util::TextureDataOrder::LayerMajor,
+                rgba,
+            )
         })?;
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -540,12 +566,17 @@ impl TargetSet {
 
     pub(crate) fn holds_snapshot_texture(&self, id: u64) -> bool {
         self.snapshots.values().any(|tex| tex.id == id)
-            || self.snapshot_contents.values().any(|content| content.tex.id == id)
+            || self
+                .snapshot_contents
+                .values()
+                .any(|content| content.tex.id == id)
             || self.deferred.values().any(|snap| snap.source.tex.id == id)
     }
 
     pub fn has_snapshot(&self, id: CopyId) -> bool {
-        self.snapshots.contains_key(&id) || self.snapshot_contents.contains_key(&id) || self.deferred.contains_key(&id)
+        self.snapshots.contains_key(&id)
+            || self.snapshot_contents.contains_key(&id)
+            || self.deferred.contains_key(&id)
     }
 
     pub(crate) fn materialized_ids(&self) -> BTreeSet<CopyId> {
@@ -648,7 +679,10 @@ impl TargetSet {
         self.snapshot_surfaces.retain(|id, _| live.contains(id));
     }
 
-    pub fn clear_snapshots(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
+    pub fn clear_snapshots(
+        &mut self,
+        pipelines: &mut crate::wgpu::pipelines::PipelineCache,
+    ) -> usize {
         self.snapshot_rev = self.snapshot_rev.wrapping_add(1);
         let removed = self.snapshots.len() + self.snapshot_contents.len() + self.deferred.len();
         for (_, target) in std::mem::take(&mut self.snapshots) {
@@ -678,7 +712,10 @@ impl TargetSet {
         }
     }
 
-    pub fn clear_offscreen(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
+    pub fn clear_offscreen(
+        &mut self,
+        pipelines: &mut crate::wgpu::pipelines::PipelineCache,
+    ) -> usize {
         let mut removed = self.offscreen.len();
         for (_, target) in std::mem::take(&mut self.offscreen) {
             pipelines.forget_texture(target.id);
@@ -783,11 +820,18 @@ impl TargetSet {
             let target = create_target(ctx, width, height, "layer composite")?;
             self.composites.insert(key.clone(), target);
         }
-        Ok(self.composites.get(&key).expect("composite target set above"))
+        Ok(self
+            .composites
+            .get(&key)
+            .expect("composite target set above"))
     }
 
     pub fn resource_counts(&self) -> (usize, usize, usize) {
-        (self.composites.len(), self.offscreen.len(), self.snapshots.len())
+        (
+            self.composites.len(),
+            self.offscreen.len(),
+            self.snapshots.len(),
+        )
     }
 
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
@@ -804,7 +848,10 @@ impl TargetSet {
             .chain(self.composites.values())
             .chain(self.scale.iter())
         {
-            visit(target.id, target.width as usize * target.height as usize * 4);
+            visit(
+                target.id,
+                target.width as usize * target.height as usize * 4,
+            );
         }
         for tex in self
             .snapshots
@@ -875,7 +922,12 @@ impl Default for TargetSet {
     }
 }
 
-fn create_target(ctx: &GpuContext, width: u32, height: u32, what: &'static str) -> Result<RenderTarget, Diag> {
+fn create_target(
+    ctx: &GpuContext,
+    width: u32,
+    height: u32,
+    what: &'static str,
+) -> Result<RenderTarget, Diag> {
     ctx.check_dimensions(width, height, what)?;
     let descriptor = wgpu::TextureDescriptor {
         texture_binding_view_dimension: None,

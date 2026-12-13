@@ -102,8 +102,11 @@ impl Rasterizer {
         params: RasterParams,
     ) -> Result<GlyphBitmap, Diag> {
         if params.aa == AaMode::ClearType {
-            return Err(Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                .with_detail("ClearType is not used by the 0.495 engine and is not implemented"));
+            return Err(
+                Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain).with_detail(
+                    "ClearType is not used by the 0.495 engine and is not implemented",
+                ),
+            );
         }
         if params.sx == 0 || params.sy == 0 {
             return Ok(GlyphBitmap::empty(0));
@@ -130,11 +133,13 @@ impl Rasterizer {
                 0
             } else {
                 face.get_char_index(ch as usize).ok_or_else(|| {
-                    Diag::recoverable(code::font::GLYPH_MISSING, Boundary::Data).with_detail(format!(
-                        "U+{:04X} has no glyph in face {}",
-                        ch as u32,
-                        resolved.face.index()
-                    ))
+                    Diag::recoverable(code::font::GLYPH_MISSING, Boundary::Data).with_detail(
+                        format!(
+                            "U+{:04X} has no glyph in face {}",
+                            ch as u32,
+                            resolved.face.index()
+                        ),
+                    )
                 })?
             };
             let t1 = t0.elapsed();
@@ -159,7 +164,8 @@ impl Rasterizer {
             let t2 = t0.elapsed();
 
             let linear_advance = face.glyph().linear_hori_advance();
-            let advance = ((linear_advance + 128) >> 8) as i32 + if resolved.synthetic_bold { 256 } else { 0 };
+            let advance = ((linear_advance + 128) >> 8) as i32
+                + if resolved.synthetic_bold { 256 } else { 0 };
             if ch == '\0' {
                 return Ok(GlyphBitmap::empty(advance));
             }
@@ -225,7 +231,8 @@ impl Rasterizer {
 }
 
 fn ft_error(operation: &str, error: freetype::Error) -> Diag {
-    Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail(format!("FreeType failed to {operation}: {error:?}"))
+    Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+        .with_detail(format!("FreeType failed to {operation}: {error:?}"))
 }
 
 fn copy_gray_bitmap(bitmap: freetype::Bitmap) -> Result<(u32, u32, Vec<u8>), Diag> {
@@ -245,13 +252,17 @@ fn copy_gray_bitmap(bitmap: freetype::Bitmap) -> Result<(u32, u32, Vec<u8>), Dia
     }
     let raw = bitmap.raw();
     if raw.buffer.is_null() {
-        return Err(
-            Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("FreeType returned a null coverage buffer")
-        );
+        return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+            .with_detail("FreeType returned a null coverage buffer"));
     }
     let mut coverage = vec![0; width as usize * height as usize];
     for y in 0..height as usize {
-        let src = unsafe { std::slice::from_raw_parts(raw.buffer.offset(y as isize * pitch as isize), width as usize) };
+        let src = unsafe {
+            std::slice::from_raw_parts(
+                raw.buffer.offset(y as isize * pitch as isize),
+                width as usize,
+            )
+        };
         coverage[y * width as usize..(y + 1) * width as usize].copy_from_slice(src);
     }
     Ok((width as u32, height as u32, coverage))
@@ -282,11 +293,19 @@ mod tests {
             .unwrap();
         let mut bold_params = RasterParams::new(20, 20);
         bold_params.bold = true;
-        let bold = rasterizer.rasterize(&source, face, '就', bold_params).unwrap();
+        let bold = rasterizer
+            .rasterize(&source, face, '就', bold_params)
+            .unwrap();
 
-        assert_eq!(regular.coverage.len(), (regular.width * regular.height) as usize);
+        assert_eq!(
+            regular.coverage.len(),
+            (regular.width * regular.height) as usize
+        );
         assert!(regular.coverage.iter().any(|&value| value > 0));
-        assert!(regular.coverage.iter().any(|&value| value > 0 && value < 255));
+        assert!(regular
+            .coverage
+            .iter()
+            .any(|&value| value > 0 && value < 255));
         assert!(bold.mass() > regular.mass());
         assert_eq!(bold.advance, regular.advance + 256);
 
@@ -323,11 +342,16 @@ mod tests {
                 .unwrap();
             assert!(!regular.is_empty(), "{family}: empty glyph");
             assert!(regular.mass() > 0, "{family}: no ink");
-            assert_eq!(regular.coverage.len(), (regular.width * regular.height) as usize);
+            assert_eq!(
+                regular.coverage.len(),
+                (regular.width * regular.height) as usize
+            );
 
             let mut bold_params = RasterParams::new(20, 20);
             bold_params.bold = true;
-            let bold = rasterizer.rasterize(&source, face, '就', bold_params).unwrap();
+            let bold = rasterizer
+                .rasterize(&source, face, '就', bold_params)
+                .unwrap();
             assert!(bold.mass() > regular.mass(), "{family}: bold not heavier");
         }
     }

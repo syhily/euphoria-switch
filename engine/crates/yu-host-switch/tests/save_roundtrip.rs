@@ -55,7 +55,10 @@ fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
     assert_eq!((scene.width, scene.height), (1024, 768));
     let pixels = &raw[1608..];
     assert_eq!(pixels.len(), 112 * 84 * 4);
-    assert!(pixels.chunks_exact(4).any(|px| px != &pixels[..4]), "blank thumbnail");
+    assert!(
+        pixels.chunks_exact(4).any(|px| px != &pixels[..4]),
+        "blank thumbnail"
+    );
     for (i, bgra) in pixels.chunks_exact(4).enumerate() {
         // 1024:112 and 768:84 both reduce to 64:7. Pixel centres lie on a 1/14 grid.
         let axis = |n: usize| {
@@ -64,13 +67,19 @@ fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
         };
         let (x, tx) = axis(i % 112);
         let (y, ty) = axis(i / 112);
-        let sample = |dx: usize, dy: usize, c: usize| scene.rgba[((y + dy) * 1024 + x + dx) * 4 + c] as usize;
+        let sample = |dx: usize, dy: usize, c: usize| {
+            scene.rgba[((y + dy) * 1024 + x + dx) * 4 + c] as usize
+        };
         for (c, &byte) in [bgra[2], bgra[1], bgra[0], bgra[3]].iter().enumerate() {
             let weighted = sample(0, 0, c) * (14 - tx) * (14 - ty)
                 + sample(1, 0, c) * tx * (14 - ty)
                 + sample(0, 1, c) * (14 - tx) * ty
                 + sample(1, 1, c) * tx * ty;
-            let expected = if c == 3 { 255 } else { ((weighted + 98) / 196) as u8 };
+            let expected = if c == 3 {
+                255
+            } else {
+                ((weighted + 98) / 196) as u8
+            };
             let half_step = c != 3 && weighted % 196 == 98 && byte == expected - 1;
             assert!(
                 byte == expected || half_step,
@@ -99,13 +108,18 @@ fn save_restart_and_continue() {
     })
     .unwrap();
     let boot = || {
-        let mut e = yu_host_switch::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false).unwrap();
+        let mut e =
+            yu_host_switch::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false)
+                .unwrap();
         tick(&mut e, 540);
         advance(&mut e, 52);
         let stats = e.aot_stats();
         assert!(stats.native > 0 && stats.native_chains > 0);
         assert!(stats.native_blocks > stats.native_chains);
-        assert_eq!(stats.logical_commands(), e.command_hits().iter().sum::<u64>());
+        assert_eq!(
+            stats.logical_commands(),
+            e.command_hits().iter().sum::<u64>()
+        );
         e
     };
     let mut e = boot();

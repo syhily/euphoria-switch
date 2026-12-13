@@ -37,16 +37,16 @@ pub const MAX_INDEX_BYTES: usize = 256 * 1024 * 1024;
 const NAME_LEN_SWAPS_00: [(u8, u8); 12] = [
     (3, 0x48),
     (6, 0x35),
-    (9, 0x0B),
-    (0x0C, 0x10),
-    (0x0D, 0x13),
+    (9, 0x0b),
+    (0x0c, 0x10),
+    (0x0d, 0x13),
     (0x11, 0x19),
-    (0x15, 0x1B),
-    (0x1C, 0x1E),
+    (0x15, 0x1b),
+    (0x1c, 0x1e),
     (0x20, 0x23),
     (0x26, 0x29),
-    (0x2C, 0x2F),
-    (0x2E, 0x32),
+    (0x2c, 0x2f),
+    (0x2e, 0x32),
 ];
 
 const fn build_table<const N: usize>(swaps: &[(u8, u8); N]) -> [u8; 256] {
@@ -70,44 +70,44 @@ const fn build_table<const N: usize>(swaps: &[(u8, u8); N]) -> [u8; 256] {
 const NAME_LEN_TABLE_00: [u8; 256] = build_table(&NAME_LEN_SWAPS_00);
 
 const NAME_LEN_SWAPS_04: [(u8, u8); 10] = [
-    (0x0C, 0x10),
+    (0x0c, 0x10),
     (0x11, 0x19),
-    (0x1C, 0x1E),
-    (0x09, 0x0B),
-    (0x0D, 0x13),
-    (0x15, 0x1B),
+    (0x1c, 0x1e),
+    (0x09, 0x0b),
+    (0x0d, 0x13),
+    (0x15, 0x1b),
     (0x20, 0x23),
     (0x26, 0x29),
-    (0x2C, 0x2F),
-    (0x2E, 0x32),
+    (0x2c, 0x2f),
+    (0x2e, 0x32),
 ];
 
 const NAME_LEN_SWAPS_10: [(u8, u8); 7] = [
-    (0x09, 0x0B),
-    (0x0D, 0x13),
-    (0x15, 0x1B),
+    (0x09, 0x0b),
+    (0x0d, 0x13),
+    (0x15, 0x1b),
     (0x20, 0x23),
     (0x26, 0x29),
-    (0x2C, 0x2F),
-    (0x2E, 0x32),
+    (0x2c, 0x2f),
+    (0x2e, 0x32),
 ];
 
 const NAME_LEN_TABLE_04: [u8; 256] = build_table(&NAME_LEN_SWAPS_04);
 const NAME_LEN_TABLE_10: [u8; 256] = build_table(&NAME_LEN_SWAPS_10);
 
 const NAME_LEN_SWAPS_V500: [(u8, u8); 12] = [
-    (3, 0x0A),
+    (3, 0x0a),
     (6, 0x35),
-    (9, 0x0B),
-    (0x0C, 0x10),
-    (0x0D, 0x13),
+    (9, 0x0b),
+    (0x0c, 0x10),
+    (0x0d, 0x13),
     (0x11, 0x18),
-    (0x15, 0x1B),
-    (0x1C, 0x1E),
+    (0x15, 0x1b),
+    (0x1c, 0x1e),
     (0x20, 0x23),
     (0x26, 0x29),
-    (0x2C, 0x2F),
-    (0x2E, 0x14),
+    (0x2c, 0x2f),
+    (0x2e, 0x14),
 ];
 
 const NAME_LEN_TABLE_V500: [u8; 256] = build_table(&NAME_LEN_SWAPS_V500);
@@ -120,7 +120,7 @@ const fn build_crc32_table() -> [u32; 256] {
         let mut bit = 0;
         while bit < 8 {
             crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xEDB8_8320
+                (crc >> 1) ^ 0xedb8_8320
             } else {
                 crc >> 1
             };
@@ -143,11 +143,11 @@ pub fn meta_len(_version: u32) -> usize {
 }
 
 pub fn name_len_from_code(len_enc: u8, version: u32) -> u8 {
-    name_len_table(version)[((0xFFu16 - len_enc as u16) & 0xFF) as usize]
+    name_len_table(version)[((0xffu16 - len_enc as u16) & 0xff) as usize]
 }
 
 pub fn name_len_code(name_len: u8, version: u32) -> u8 {
-    0xFFu8.wrapping_sub(name_len_table(version)[name_len as usize])
+    0xffu8.wrapping_sub(name_len_table(version)[name_len as usize])
 }
 
 pub fn murmur2(data: &[u8], seed: u32) -> u32 {
@@ -161,7 +161,12 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     let mut h: u32 = seed ^ (data.len() as u32);
     let mut chunks = data.chunks_exact(4);
     for chunk in &mut chunks {
-        let mut k = u32::from_le_bytes([chunk[0] ^ key, chunk[1] ^ key, chunk[2] ^ key, chunk[3] ^ key]);
+        let mut k = u32::from_le_bytes([
+            chunk[0] ^ key,
+            chunk[1] ^ key,
+            chunk[2] ^ key,
+            chunk[3] ^ key,
+        ]);
         k = k.wrapping_mul(M);
         k ^= k >> R;
         k = k.wrapping_mul(M);
@@ -194,17 +199,17 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
 }
 
 pub fn crc32(data: &[u8]) -> u32 {
-    let mut crc = 0xFFFF_FFFFu32;
+    let mut crc = 0xffff_ffffu32;
     for &byte in data {
-        crc = CRC32_TABLE[((crc ^ u32::from(byte)) & 0xFF) as usize] ^ (crc >> 8);
+        crc = CRC32_TABLE[((crc ^ u32::from(byte)) & 0xff) as usize] ^ (crc >> 8);
     }
     !crc
 }
 
 fn crc32_xor(data: &[u8], key: u8) -> u32 {
-    let mut crc = 0xFFFF_FFFFu32;
+    let mut crc = 0xffff_ffffu32;
     for &byte in data {
-        crc = CRC32_TABLE[((crc ^ u32::from(byte ^ key)) & 0xFF) as usize] ^ (crc >> 8);
+        crc = CRC32_TABLE[((crc ^ u32::from(byte ^ key)) & 0xff) as usize] ^ (crc >> 8);
     }
     !crc
 }
@@ -245,11 +250,11 @@ pub fn xxh32(data: &[u8], seed: u32) -> u32 {
 }
 
 fn xxh32_xor(data: &[u8], key: u8, seed: u32) -> u32 {
-    const P1: u32 = 0x9E37_79B1;
-    const P2: u32 = 0x85EB_CA77;
-    const P3: u32 = 0xC2B2_AE3D;
-    const P4: u32 = 0x27D4_EB2F;
-    const P5: u32 = 0x1656_67B1;
+    const P1: u32 = 0x9e37_79b1;
+    const P2: u32 = 0x85eb_ca77;
+    const P3: u32 = 0xc2b2_ae3d;
+    const P4: u32 = 0x27d4_eb2f;
+    const P5: u32 = 0x1656_67b1;
 
     let read = |at: usize| -> u32 {
         u32::from_le_bytes([
@@ -430,7 +435,10 @@ impl YpfProfile {
 }
 
 fn candidate_profiles() -> Vec<YpfProfile> {
-    let index_modes = [IndexSizeMode::AbsoluteDataStart, IndexSizeMode::RelativeSize];
+    let index_modes = [
+        IndexSizeMode::AbsoluteDataStart,
+        IndexSizeMode::RelativeSize,
+    ];
     let families = [
         (EntryWidth::Meta22, HashAlg::Murmur2, HashAlg::Murmur2),
         (EntryWidth::Meta18, HashAlg::Crc32, HashAlg::Adler32),
@@ -447,7 +455,7 @@ fn candidate_profiles() -> Vec<YpfProfile> {
                     entry_width,
                     name_hash,
                     data_hash,
-                    name_key: 0xFF,
+                    name_key: 0xff,
                     len_map,
                 });
             }
@@ -499,13 +507,13 @@ impl YpfDialect {
             self,
             YpfDialect::HashedLen {
                 index_start: INDEX_START,
-                name_key: 0xFF,
+                name_key: 0xff,
             } | YpfDialect::Crc32U32 {
                 index_start: INDEX_START,
-                name_key: 0xFF,
+                name_key: 0xff,
             } | YpfDialect::Other {
                 index_start: INDEX_START,
-                name_key: 0xFF,
+                name_key: 0xff,
             }
         )
     }
@@ -639,7 +647,9 @@ impl YpfSource {
         } else {
             return Err(Diag::fatal(code::vfs::YPF_BAD_MAGIC, Boundary::Data)
                 .at_data(path_bytes(&path), 0)
-                .with_detail(format!("expected YPF\\0 or MZ/YSER-embedded pack, found {magic:02x?}")));
+                .with_detail(format!(
+                    "expected YPF\\0 or MZ/YSER-embedded pack, found {magic:02x?}"
+                )));
         };
         let file_len = total_len - base_offset;
 
@@ -687,7 +697,7 @@ impl YpfSource {
                     consumed_bytes: 0,
                     closed: true,
                     name_hash_matches: 0,
-                    name_key: 0xFF,
+                    name_key: 0xff,
                     profile,
                     meta_len: profile.meta_len(),
                     type_counts: Vec::new(),
@@ -709,7 +719,9 @@ impl YpfSource {
         if entry_count as usize > MAX_ENTRY_COUNT {
             return Err(Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
                 .at_data(path_bytes(&path), 8)
-                .with_detail(format!("entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}")));
+                .with_detail(format!(
+                    "entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}"
+                )));
         }
 
         let profiles = candidate_profiles();
@@ -736,8 +748,15 @@ impl YpfSource {
                 .with_detail(format!("cannot read index block: {e}"))
         })?;
 
-        let (dialect, profile, data_start, mut entries, stats, warnings) =
-            select_layout(&block, &profiles, entry_count, dir_or_index, file_len, codec, &path)?;
+        let (dialect, profile, data_start, mut entries, stats, warnings) = select_layout(
+            &block,
+            &profiles,
+            entry_count,
+            dir_or_index,
+            file_len,
+            codec,
+            &path,
+        )?;
 
         let mut lookup = HashMap::new();
         let mut tree = DirTree::new();
@@ -880,7 +899,9 @@ impl YpfSource {
             if entry.data_hash_alg.hash(&unscrambled) == entry.payload_hash {
                 return Ok(());
             }
-            if entry.data_hash_alg != HashAlg::Xxh32 && HashAlg::Xxh32.hash(&unscrambled) == entry.payload_hash {
+            if entry.data_hash_alg != HashAlg::Xxh32
+                && HashAlg::Xxh32.hash(&unscrambled) == entry.payload_hash
+            {
                 return Ok(());
             }
         }
@@ -915,7 +936,9 @@ impl YpfSource {
         }
         Err(Diag::unimplemented(code::vfs::YPF_CHECKSUM, Boundary::Data)
             .at_data(entry.name.clone(), entry.data_offset)
-            .with_detail(format!("{hashes}; engine multi-segment fallback is unimplemented")))
+            .with_detail(format!(
+                "{hashes}; engine multi-segment fallback is unimplemented"
+            )))
     }
 
     pub fn checksum_policy(&self) -> ChecksumPolicy {
@@ -982,7 +1005,9 @@ impl DataSource for YpfSource {
         let entry = &self.entries[idx];
         if entry.compressed {
             let bytes = self.open(path)?;
-            let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+            let start = usize::try_from(offset)
+                .unwrap_or(bytes.len())
+                .min(bytes.len());
             let end = start.saturating_add(len).min(bytes.len());
             return Ok(bytes[start..end].to_vec());
         }
@@ -1004,13 +1029,17 @@ impl DataSource for YpfSource {
                 .at_data(entry.name.clone(), entry.data_offset)
                 .with_detail("ypf file mutex poisoned")
         })?;
-        file.seek(SeekFrom::Start(self.base_offset + entry.data_offset + offset))
-            .map_err(|e| io_error(&self.path, e))?;
+        file.seek(SeekFrom::Start(
+            self.base_offset + entry.data_offset + offset,
+        ))
+        .map_err(|e| io_error(&self.path, e))?;
         let mut raw = vec![0u8; want];
         file.read_exact(&mut raw).map_err(|e| {
             Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
                 .at_data(entry.name.clone(), entry.data_offset + offset)
-                .with_detail(format!("payload range read failed ({want} bytes at +{offset:#x}): {e}"))
+                .with_detail(format!(
+                    "payload range read failed ({want} bytes at +{offset:#x}): {e}"
+                ))
         })?;
         #[cfg(test)]
         self.payload_bytes_read.fetch_add(want, Ordering::Relaxed);
@@ -1031,7 +1060,12 @@ impl DataSource for YpfSource {
         self.verify_payload_hash(entry, &raw)?;
 
         if entry.compressed {
-            decompress_payload(&raw, entry.uncompressed_size, path.as_bytes(), entry.data_offset)
+            decompress_payload(
+                &raw,
+                entry.uncompressed_size,
+                path.as_bytes(),
+                entry.data_offset,
+            )
         } else {
             if entry.compressed_size != entry.uncompressed_size {
                 return Err(Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
@@ -1118,14 +1152,26 @@ fn summarize_failures(failures: &[String]) -> String {
     if failures.is_empty() {
         return "no candidate index length fit".to_string();
     }
-    let mut out = failures.iter().take(4).cloned().collect::<Vec<_>>().join(" | ");
+    let mut out = failures
+        .iter()
+        .take(4)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" | ");
     if failures.len() > 4 {
         out.push_str(&format!(" | … {} more", failures.len() - 4));
     }
     out
 }
 
-type LayoutOutcome = (YpfDialect, YpfProfile, u32, Vec<YpfEntryInfo>, YpfParseStats, Vec<Diag>);
+type LayoutOutcome = (
+    YpfDialect,
+    YpfProfile,
+    u32,
+    Vec<YpfEntryInfo>,
+    YpfParseStats,
+    Vec<Diag>,
+);
 
 fn select_layout(
     block: &[u8],
@@ -1161,12 +1207,22 @@ fn select_layout(
             continue;
         }
         let data_start = (HEADER_LEN + index_len) as u32;
-        let candidate = parse_index(&block[..index_len], entry_count, data_start, file_len, profile);
+        let candidate = parse_index(
+            &block[..index_len],
+            entry_count,
+            data_start,
+            file_len,
+            profile,
+        );
         if candidate.full() {
             best = Some(candidate);
             break;
         }
-        failures.push(format!("{}: {}", profile.describe(), candidate.reject_detail()));
+        failures.push(format!(
+            "{}: {}",
+            profile.describe(),
+            candidate.reject_detail()
+        ));
         let better = match &best {
             None => true,
             Some(current) => {
@@ -1182,12 +1238,14 @@ fn select_layout(
     }
 
     let Some(candidate) = best else {
-        return Err(Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
-            .at_data(path_bytes(path), INDEX_START as u64)
-            .with_detail(format!(
-                "no YPF profile validated; tried: {}",
-                summarize_failures(&failures)
-            )));
+        return Err(
+            Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
+                .at_data(path_bytes(path), INDEX_START as u64)
+                .with_detail(format!(
+                    "no YPF profile validated; tried: {}",
+                    summarize_failures(&failures)
+                )),
+        );
     };
 
     if !candidate.full() {
@@ -1261,7 +1319,7 @@ fn select_layout(
                 )),
         );
     }
-    if name_key != 0xFF {
+    if name_key != 0xff {
         warnings.push(
             Diag::unimplemented(code::vfs::YPF_UNSUPPORTED, Boundary::Data)
                 .at_data(path_bytes(path), INDEX_START as u64)
@@ -1316,7 +1374,7 @@ fn dialect_for(profile: YpfProfile, name_key: u8) -> YpfDialect {
 
 fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: bool) -> u8 {
     let mut candidates: Vec<u8> = Vec::with_capacity(260);
-    for key in [hint, 0xFF, 0xC9, 0xBF] {
+    for key in [hint, 0xff, 0xc9, 0xbf] {
         if !candidates.contains(&key) {
             candidates.push(key);
         }
@@ -1346,7 +1404,8 @@ fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: boo
         let better = match best_score {
             None => true,
             Some(current) => {
-                score > current || (score == current && best_key != hint && (key == hint || key < best_key))
+                score > current
+                    || (score == current && best_key != hint && (key == hint || key < best_key))
             }
         };
         if better {
@@ -1360,7 +1419,13 @@ fn detect_name_key(entries: &[RawEntry], alg: HashAlg, hint: u8, exhaustive: boo
     best_key
 }
 
-fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, profile: YpfProfile) -> Candidate {
+fn parse_index(
+    block: &[u8],
+    entry_count: u32,
+    data_start: u32,
+    file_len: u64,
+    profile: YpfProfile,
+) -> Candidate {
     let table = profile.len_map.table();
     let meta = profile.meta_len();
     let step_extra = meta + 5;
@@ -1387,7 +1452,7 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
         }
         let name_hash = u32::from_le_bytes(block[pos..pos + 4].try_into().unwrap());
         let len_enc = block[pos + 4];
-        let name_len = table[((0xFFu16 - len_enc as u16) & 0xFF) as usize] as usize;
+        let name_len = table[((0xffu16 - len_enc as u16) & 0xff) as usize] as usize;
         let name_start = head;
         let Some(name_end) = name_start.checked_add(name_len) else {
             reject = Some((name_start, format!("entry {i} name length overflow")));
@@ -1410,16 +1475,20 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
         let name_enc = block[name_start..name_end].to_vec();
         let file_type = block[name_end];
         let compression = block[name_end + 1];
-        let uncompressed_size = u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
-        let compressed_size = u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
+        let uncompressed_size =
+            u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
+        let compressed_size =
+            u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
         let (data_offset, unknown0, payload_hash) = if profile.offset_u64() {
             let low = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
             let high = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
-            let checksum = u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
+            let checksum =
+                u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
             ((u64::from(high) << 32) | u64::from(low), high, checksum)
         } else {
             let off = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
-            let checksum = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
+            let checksum =
+                u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
             (u64::from(off), 0, checksum)
         };
         pos = meta_end;
@@ -1477,7 +1546,10 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
             }
         }
         if compressed_size == 0 && data_offset != 0 && data_offset < u64::from(data_start) {
-            reject = Some((name_end, format!("entry {i}: empty payload offset {data_offset:#x}")));
+            reject = Some((
+                name_end,
+                format!("entry {i}: empty payload offset {data_offset:#x}"),
+            ));
             break;
         }
     }
@@ -1513,7 +1585,8 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
     if !entries.is_empty() {
         name_key = detect_name_key(&entries, profile.name_hash, profile.name_key, exhaustive);
         for entry in &mut entries {
-            entry.name_hash_ok = profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
+            entry.name_hash_ok =
+                profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
             if entry.name_hash_ok {
                 name_hash_matches += 1;
             }
@@ -1540,7 +1613,12 @@ fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, p
     }
 }
 
-fn decompress_payload(raw: &[u8], expected: u32, origin: &[u8], offset: u64) -> Result<Vec<u8>, Diag> {
+fn decompress_payload(
+    raw: &[u8],
+    expected: u32,
+    origin: &[u8],
+    offset: u64,
+) -> Result<Vec<u8>, Diag> {
     let zlib_error = match zlib_payload(raw, expected) {
         Ok(out) => return Ok(out),
         Err(error) => error,
@@ -1671,7 +1749,9 @@ fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String>
         ));
     }
     if produced != want {
-        return Err(format!("decompressed {produced} bytes, index declares {expected}"));
+        return Err(format!(
+            "decompressed {produced} bytes, index declares {expected}"
+        ));
     }
     Ok(out)
 }
@@ -1716,7 +1796,11 @@ fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String>
         ));
     }
     if out.len() != expected as usize {
-        return Err(format!("decompressed {} bytes, index declares {}", out.len(), expected));
+        return Err(format!(
+            "decompressed {} bytes, index declares {}",
+            out.len(),
+            expected
+        ));
     }
     Ok(out)
 }
@@ -1745,7 +1829,9 @@ fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
         return Err(format!("zlib inflate failed: rc={rc}"));
     }
     if produced != want {
-        return Err(format!("decompressed {produced} bytes, index declares {expected}"));
+        return Err(format!(
+            "decompressed {produced} bytes, index declares {expected}"
+        ));
     }
     Ok(out)
 }
@@ -1757,7 +1843,11 @@ fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     let mut decoder = ZlibDecoder::new(raw).take(u64::from(expected) + 1);
     match decoder.read_to_end(&mut out) {
         Ok(_) if out.len() as u64 == u64::from(expected) => Ok(out),
-        Ok(_) => Err(format!("decompressed {} bytes, index declares {}", out.len(), expected)),
+        Ok(_) => Err(format!(
+            "decompressed {} bytes, index declares {}",
+            out.len(),
+            expected
+        )),
         Err(e) => Err(format!("zlib inflate failed: {e}")),
     }
 }
@@ -1765,7 +1855,11 @@ fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
 fn snappy_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String> {
     match yu_format::snappy::decompress(raw, expected) {
         Ok(out) if out.len() as u64 == u64::from(expected) => Ok(out),
-        Ok(out) => Err(format!("decompressed {} bytes, index declares {}", out.len(), expected)),
+        Ok(out) => Err(format!(
+            "decompressed {} bytes, index declares {}",
+            out.len(),
+            expected
+        )),
         Err(error) => Err(error),
     }
 }
@@ -1775,11 +1869,11 @@ fn wz_unscramble(raw: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let d0 = u32::from_le_bytes(raw[0..4].try_into().ok()?);
-    if d0 & 0xFF != 0x5A {
+    if d0 & 0xff != 0x5a {
         return None;
     }
     let mut out = raw.to_vec();
-    out[0..4].copy_from_slice(&(d0 ^ 0x0040_FB22).to_le_bytes());
+    out[0..4].copy_from_slice(&(d0 ^ 0x0040_fb22).to_le_bytes());
     let d1 = u32::from_le_bytes(raw[4..8].try_into().ok()?) ^ raw.len() as u32;
     out[4..8].copy_from_slice(&d1.to_le_bytes());
     Some(out)
@@ -1791,8 +1885,10 @@ fn find_embedded_ypf(file: &mut File, file_len: u64, path: &Path) -> Result<Opti
     let mut pos = 0u64;
     while pos < file_len {
         let want = ((file_len - pos) as usize).min(CHUNK + 8);
-        file.seek(SeekFrom::Start(pos)).map_err(|e| io_error(path, e))?;
-        file.read_exact(&mut buf[..want]).map_err(|e| io_error(path, e))?;
+        file.seek(SeekFrom::Start(pos))
+            .map_err(|e| io_error(path, e))?;
+        file.read_exact(&mut buf[..want])
+            .map_err(|e| io_error(path, e))?;
 
         let mut start = 0usize;
         while start + 4 <= want {
@@ -1805,7 +1901,8 @@ fn find_embedded_ypf(file: &mut File, file_len: u64, path: &Path) -> Result<Opti
                 if hs > 0 && hs < 0x0100_0000 {
                     let candidate = pos + at as u64 + u64::from(hs);
                     if candidate.checked_add(4).is_some_and(|end| end <= file_len) {
-                        file.seek(SeekFrom::Start(candidate)).map_err(|e| io_error(path, e))?;
+                        file.seek(SeekFrom::Start(candidate))
+                            .map_err(|e| io_error(path, e))?;
                         let mut magic = [0u8; 4];
                         file.read_exact(&mut magic).map_err(|e| io_error(path, e))?;
                         if magic == YPF_MAGIC {
@@ -1843,7 +1940,7 @@ mod tests {
         entry_width: EntryWidth::Meta22,
         name_hash: HashAlg::Murmur2,
         data_hash: HashAlg::Murmur2,
-        name_key: 0xFF,
+        name_key: 0xff,
         len_map: LenMap::V000,
     };
     const LEGACY_CRC: YpfProfile = YpfProfile {
@@ -1851,7 +1948,7 @@ mod tests {
         entry_width: EntryWidth::Meta18,
         name_hash: HashAlg::Crc32,
         data_hash: HashAlg::Adler32,
-        name_key: 0xFF,
+        name_key: 0xff,
         len_map: LenMap::V000,
     };
 
@@ -1885,7 +1982,9 @@ mod tests {
         for map in [LenMap::V000, LenMap::V004, LenMap::V010, LenMap::V500] {
             assert!(profiles.iter().any(|p| p.len_map == map), "{map:?}");
         }
-        assert!(profiles.iter().any(|p| p.index_size == IndexSizeMode::RelativeSize));
+        assert!(profiles
+            .iter()
+            .any(|p| p.index_size == IndexSizeMode::RelativeSize));
     }
 
     #[test]
@@ -1898,7 +1997,7 @@ mod tests {
     #[test]
     fn adler32_matches_reference_values() {
         assert_eq!(adler32(b""), 1);
-        assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
+        assert_eq!(adler32(b"Wikipedia"), 0x11e6_0398);
     }
 
     #[test]
@@ -1943,17 +2042,17 @@ mod tests {
     fn verified_dialect_requires_engine_layout() {
         assert!(YpfDialect::HashedLen {
             index_start: 0x20,
-            name_key: 0xFF
+            name_key: 0xff
         }
         .is_verified());
         assert!(!YpfDialect::HashedLen {
             index_start: 0x24,
-            name_key: 0xFF
+            name_key: 0xff
         }
         .is_verified());
         assert!(!YpfDialect::HashedLen {
             index_start: 0x20,
-            name_key: 0xC9
+            name_key: 0xc9
         }
         .is_verified());
     }
@@ -2014,9 +2113,12 @@ mod tests {
         assert_eq!(candidate.entries[0].data_offset, 0x20);
         assert_eq!(candidate.entries[0].unknown0, 0);
         assert_eq!(candidate.entries[0].payload_hash, adler32(payload));
-        assert_eq!(candidate.name_key, 0xFF);
+        assert_eq!(candidate.name_key, 0xff);
         assert!(candidate.name_hash_matches == 1);
-        assert!(candidate.full(), "18-byte profile must close and hash-match");
+        assert!(
+            candidate.full(),
+            "18-byte profile must close and hash-match"
+        );
     }
 
     #[test]
@@ -2025,13 +2127,18 @@ mod tests {
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let dir = base.join(format!("yu-vfs-legacy-tail-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("legacy-tail.ypf");
 
         let entries = [
-            (br"bg\dot_sq_4.png".as_slice(), b"\x89PNG\r\n\x1a\nlegacy".as_slice()),
+            (
+                br"bg\dot_sq_4.png".as_slice(),
+                b"\x89PNG\r\n\x1a\nlegacy".as_slice(),
+            ),
             (br"bg\dot_sq_5.png".as_slice(), b"second".as_slice()),
         ];
         let mut index = Vec::new();
@@ -2046,7 +2153,7 @@ mod tests {
             index.extend_from_slice(&0u32.to_le_bytes()); // offset 占位
             index.extend_from_slice(&adler32(payload).to_le_bytes());
         }
-        let tail: Vec<u8> = (0..8u8).map(|i| 0xA0 | i).collect();
+        let tail: Vec<u8> = (0..8u8).map(|i| 0xa0 | i).collect();
         let data_start = (HEADER_LEN + index.len() + tail.len()) as u32;
         let mut off = data_start;
         let mut cursor = 0usize;
@@ -2074,7 +2181,10 @@ mod tests {
         assert_eq!(source.profile().entry_width, EntryWidth::Meta18);
         assert_eq!(source.stats().parsed_entries, 2);
         assert_eq!(source.entries().len(), 2);
-        assert!(source.stats().closed, "4×entryCount legacy tail must count as closed");
+        assert!(
+            source.stats().closed,
+            "4×entryCount legacy tail must count as closed"
+        );
         assert_eq!(source.stats().consumed_bytes, index.len());
         assert_eq!(source.stats().index_bytes, index.len() + tail.len());
         for (name, payload) in entries {
@@ -2113,7 +2223,9 @@ mod tests {
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let dir = base.join(format!("yu-vfs-legacy-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("legacy.ypf");
@@ -2152,7 +2264,10 @@ mod tests {
         assert_eq!(source.profile().entry_width, EntryWidth::Meta18);
         assert_eq!(source.profile().name_hash, HashAlg::Crc32);
         assert_eq!(source.profile().data_hash, HashAlg::Adler32);
-        assert_eq!(source.profile().index_size, IndexSizeMode::AbsoluteDataStart);
+        assert_eq!(
+            source.profile().index_size,
+            IndexSizeMode::AbsoluteDataStart
+        );
         assert_eq!(source.dialect().as_str(), "crc32-u32");
         assert_eq!(source.stats().name_hash_matches, 1);
         let key = LookupKey::new(name, Codec::Cp932).unwrap();
@@ -2172,7 +2287,9 @@ mod tests {
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let dir = base.join(format!("yu-vfs-empty-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.ypf");
@@ -2197,7 +2314,10 @@ mod tests {
         assert_eq!(source.stats().parsed_entries, 0);
         assert!(source.stats().closed);
         let key = LookupKey::new(br"ysbin\yst00001.ybn", Codec::Cp932).unwrap();
-        assert!(source.open(&key).is_err(), "an empty pack must not match any entry");
+        assert!(
+            source.open(&key).is_err(),
+            "an empty pack must not match any entry"
+        );
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -2205,7 +2325,7 @@ mod tests {
     #[test]
     fn v004_and_v010_length_tables_are_selectable() {
         let name3 = b"abc";
-        let code_v004 = 0xFFu8.wrapping_sub(NAME_LEN_TABLE_04[3]);
+        let code_v004 = 0xffu8.wrapping_sub(NAME_LEN_TABLE_04[3]);
         let mut block = Vec::new();
         block.extend_from_slice(&murmur2(name3, 0).to_le_bytes());
         block.push(code_v004);
@@ -2233,7 +2353,7 @@ mod tests {
         );
 
         let name12 = b"abcdefghijkl";
-        let code_v010 = 0xFFu8.wrapping_sub(NAME_LEN_TABLE_10[12]);
+        let code_v010 = 0xffu8.wrapping_sub(NAME_LEN_TABLE_10[12]);
         let mut block = Vec::new();
         block.extend_from_slice(&murmur2(name12, 0).to_le_bytes());
         block.push(code_v010);
@@ -2302,7 +2422,9 @@ mod tests {
 
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let dir = base.join(format!("yu-vfs-embedded-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("inst.exe");
@@ -2374,7 +2496,7 @@ mod tests {
 
         let mut corrupt = pack;
         let hash_at = data_start - 4;
-        corrupt[hash_at..hash_at + 4].copy_from_slice(&0xDEAD_BEEFu32.to_le_bytes());
+        corrupt[hash_at..hash_at + 4].copy_from_slice(&0xdead_beefu32.to_le_bytes());
         let corrupt_path = dir.join("corrupt.ypf");
         std::fs::write(&corrupt_path, corrupt).unwrap();
         let corrupt_source = YpfSource::open(&corrupt_path, Codec::Cp932).unwrap();
@@ -2393,11 +2515,11 @@ mod tests {
         let packed = enc.finish().unwrap();
         assert!(packed.len() >= 8);
         let mut wz = packed.clone();
-        let d0 = u32::from_le_bytes(packed[0..4].try_into().unwrap()) ^ 0x0040_FB22;
+        let d0 = u32::from_le_bytes(packed[0..4].try_into().unwrap()) ^ 0x0040_fb22;
         let d1 = u32::from_le_bytes(packed[4..8].try_into().unwrap()) ^ wz.len() as u32;
         wz[0..4].copy_from_slice(&d0.to_le_bytes());
         wz[4..8].copy_from_slice(&d1.to_le_bytes());
-        assert_eq!(wz[0], 0x5A, "WZ marker");
+        assert_eq!(wz[0], 0x5a, "WZ marker");
 
         let out = decompress_payload(&wz, raw.len() as u32, b"t", 0).expect("wz+zlib");
         assert_eq!(out, raw);
@@ -2439,15 +2561,15 @@ mod tests {
         enc.write_all(raw).unwrap();
         let mut packed = enc.finish().unwrap();
         let last = packed.len() - 1;
-        packed[last] ^= 0xFF;
+        packed[last] ^= 0xff;
         assert!(decompress_payload(&packed, raw.len() as u32, b"t", 0).is_err());
     }
 
     #[test]
     fn xxh32_matches_reference_vectors() {
-        assert_eq!(xxh32(b"", 0), 0x02CC_5D05);
-        assert_eq!(xxh32(b"a", 0), 0x550D_7456);
-        assert_eq!(xxh32(b"abc", 0), 0x32D1_53FF);
+        assert_eq!(xxh32(b"", 0), 0x02cc_5d05);
+        assert_eq!(xxh32(b"a", 0), 0x550d_7456);
+        assert_eq!(xxh32(b"abc", 0), 0x32d1_53ff);
     }
 
     #[test]
@@ -2455,6 +2577,9 @@ mod tests {
         let block = vec![0u8; 16];
         let candidate = parse_index(&block, 99_999, 0x30, 0x30, MODERN);
         assert!(candidate.reject.is_some());
-        assert!(candidate.entries.len() <= 1, "must not preallocate by entryCount");
+        assert!(
+            candidate.entries.len() <= 1,
+            "must not preallocate by entryCount"
+        );
     }
 }

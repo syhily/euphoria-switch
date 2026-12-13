@@ -33,7 +33,8 @@ fn punctuation(s: &str) -> String {
     result
         .chars()
         .map(|c| {
-            if matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９') || "％＆＠＃＊＋－＝＼＄".contains(c) {
+            if matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９') || "％＆＠＃＊＋－＝＼＄".contains(c)
+            {
                 char::from_u32(c as u32 - 0xfee0).unwrap()
             } else {
                 c
@@ -54,7 +55,11 @@ pub(super) fn format(s: &str, space: bool, punct: bool) -> String {
     let pure = s
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "·・－—–-.　 ".contains(c));
-    let t = if punct && !pure { punctuation(s) } else { s.to_owned() };
+    let t = if punct && !pure {
+        punctuation(s)
+    } else {
+        s.to_owned()
+    };
     if space {
         spacing(&t)
     } else {

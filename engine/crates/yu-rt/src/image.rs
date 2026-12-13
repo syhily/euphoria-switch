@@ -3,7 +3,11 @@ pub(crate) fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
         let w = le32(&bytes[4..8]);
         let h = le32(&bytes[8..12]);
 
-        if w > 0 && h > 0 && w <= yu_format::ycg::MAX_DIMENSION && h <= yu_format::ycg::MAX_DIMENSION {
+        if w > 0
+            && h > 0
+            && w <= yu_format::ycg::MAX_DIMENSION
+            && h <= yu_format::ycg::MAX_DIMENSION
+        {
             return Some((w, h));
         }
     }
@@ -30,7 +34,7 @@ pub(crate) fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 10 && bytes.starts_with(b"GIF8") {
         return Some((le16(&bytes[6..8]), le16(&bytes[8..10])));
     }
-    if bytes.len() >= 4 && bytes.starts_with(&[0xFF, 0xD8]) {
+    if bytes.len() >= 4 && bytes.starts_with(&[0xff, 0xd8]) {
         return jpeg_size(bytes);
     }
     None
@@ -62,7 +66,7 @@ fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
         return None;
     };
 
-    const MAX_WEBP_DIMENSION: u32 = 0x3FFF;
+    const MAX_WEBP_DIMENSION: u32 = 0x3fff;
     if w > 0 && h > 0 && w <= MAX_WEBP_DIMENSION && h <= MAX_WEBP_DIMENSION {
         Some((w, h))
     } else {
@@ -73,29 +77,29 @@ fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
 fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
     let mut i = 2usize;
     while i + 3 < bytes.len() {
-        if bytes[i] != 0xFF {
+        if bytes[i] != 0xff {
             i += 1;
             continue;
         }
         let marker = bytes[i + 1];
 
-        if marker == 0xFF {
+        if marker == 0xff {
             i += 1;
             continue;
         }
-        if marker == 0xD8 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+        if marker == 0xd8 || marker == 0x01 || (0xd0..=0xd7).contains(&marker) {
             i += 2;
             continue;
         }
 
-        if marker == 0xDA {
+        if marker == 0xda {
             return None;
         }
         if i + 4 > bytes.len() {
             return None;
         }
         let seg_len = u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]) as usize;
-        let is_sof = (0xC0..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC);
+        let is_sof = (0xc0..=0xcf).contains(&marker) && !matches!(marker, 0xc4 | 0xc8 | 0xcc);
         if is_sof {
             if i + 9 > bytes.len() {
                 return None;
@@ -218,8 +222,8 @@ mod tests {
 
     #[test]
     fn jpeg_sof0() {
-        let mut b = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00];
-        b.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x11, 0x08]);
+        let mut b = vec![0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00];
+        b.extend_from_slice(&[0xff, 0xc0, 0x00, 0x11, 0x08]);
         b.extend_from_slice(&600u16.to_be_bytes());
         b.extend_from_slice(&800u16.to_be_bytes());
         b.extend_from_slice(&[3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);

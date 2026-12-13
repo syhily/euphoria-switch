@@ -19,7 +19,8 @@ mod tests {
 
     fn file_with(value: u32) -> Vec<u8> {
         let mut bytes = vec![0u8; LEN];
-        bytes[SAVE_PATH_TYPE_OFFSET..SAVE_PATH_TYPE_OFFSET + 4].copy_from_slice(&value.to_le_bytes());
+        bytes[SAVE_PATH_TYPE_OFFSET..SAVE_PATH_TYPE_OFFSET + 4]
+            .copy_from_slice(&value.to_le_bytes());
         bytes
     }
 
@@ -30,7 +31,7 @@ mod tests {
         }
 
         assert_eq!(save_path_type(&file_with(4)), 0);
-        assert_eq!(save_path_type(&file_with(0xFFFF_FFFF)), 0);
+        assert_eq!(save_path_type(&file_with(0xffff_ffff)), 0);
     }
 
     #[test]

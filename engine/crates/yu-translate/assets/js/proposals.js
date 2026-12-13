@@ -1,13 +1,45 @@
-function willCommit(choice) {
-  return Boolean(choice) && !(review.pr?.target==='local' && choice==='old' || review.pr?.target==='source' && choice==='new');
+function prTarget() {
+  return review.pr && state.prTarget ? state.prTarget : review.pr?.target === 'source' ? 'source' : 'local';
+}
+
+function targetHead(entry, target = prTarget()) {
+  return target === 'source' ? entry.remoteHead : entry.head;
+}
+
+function willCommit(choice, target = prTarget()) {
+  return Boolean(choice) && !(target === 'local' && choice === 'old' || target === 'source' && choice === 'new');
+}
+
+function proposalDeltaCount(target) {
+  let count = 0;
+  for (const scene of review.scenes) for (const entry of scene.entries) {
+    const choice = choicesFor(scene.id)[entry.key];
+    if (willCommit(choice, target) && currentText(entry.key) !== targetHead(entry, target)) count++;
+  }
+  return count;
+}
+
+function updateProposalTarget() {
+  if (!review.pr || review.pr.target === 'feedback') return;
+  const target = prTarget();
+  const base = review.pr.baseRefName;
+  const source = target === 'source';
+  columnNames.head = source ? 'PR HEAD' : `${base} HEAD`;
+  $('commit-review').textContent = source ? '提交 Discard 到 PR' : `提交采用到 ${base}`;
+  $('preview-commit').textContent = source ? '预览 PR Discard 提交' : `预览 ${base} 提交稿`;
+  const count = proposalDeltaCount(target);
+  $('commit-context').textContent = source
+    ? `推送到 ${review.pr.repository}:${review.pr.headRefName} · ${count} 条拟改 · 保留主稿会 Discard 对应 PR 改动`
+    : `提交到本地 ${base} 分支 · ${count} 条拟改 · 采用 PR 和手改稿进入提交`;
+  for (const radio of document.querySelectorAll('input[name="pr-target"]')) radio.checked = radio.value === target;
 }
 
 function proposalDetails(body, entry) {
   const change=entry.proposal;
   if (!change) return;
   const details=element('details','related');
-  details.append(element('summary',change.blocked?'warning':'',`${change.status} · 查看共同祖先与两稿`));
-  for (const [title,text] of [['共同祖先',change.ancestor],['当前主稿',entry.before],['PR 建议',entry.after]]) {
+  details.append(element('summary',change.blocked?'warning':'',`${change.status} · 查看整份 PR 修改前与两稿`));
+  for (const [title,text] of [['PR 修改前（整体基准）',change.ancestor],['当前主稿',entry.before],['PR 建议',entry.after]]) {
     details.append(element('small','',title),element('p','',text??'缺失'));
   }
   if (change.blocked) {
@@ -23,22 +55,44 @@ function bindProposal() {
   if (!pr) return;
   const source=pr.target==='source';
   const feedback=pr.target==='feedback';
-  Object.assign(columnNames,{old:'本地主稿',new:'PR 建议',head:source?'PR HEAD':'本地 HEAD'});
+  Object.assign(columnNames,{old:`${pr.baseRefName} 主稿 / Discard`,new:'PR 建议 / 采用',head:`${pr.baseRefName} HEAD`});
   viewColumns.proposal=['jp','human','old','new'];
   $('view').prepend(new Option('PR 四稿对照','proposal'));
-  review.constraints.modes.push({id:'proposal',description:'日文、真人、本地、PR · O 保留主稿，P 采用 PR。双方修改的句子须逐条判断。'});
+  review.constraints.modes.push({id:'proposal',description:`日文、真人、本地、PR · O 保留主稿（可 Discard 到 PR），P 采用 PR（可提交到 ${pr.baseRefName}）。双方修改的句子须逐条判断。`});
   if (!review.resume.reviewMode) state.reviewMode='proposal';
   if (review.resume.continuousReading !== true) state.diffOnly=false;
   state.continuousReading=true;
   const link=$('pr-link');
   link.hidden=false;link.href=pr.url;
   link.textContent=`PR #${pr.number} · ${pr.title}`;
-  $('scene-old').textContent='剩余保留主稿';
+  $('scene-old').textContent='剩余丢弃 PR 改动';
   $('scene-new').textContent='剩余采用 PR';
   $('finish').hidden=true;
   $('apply-button').hidden=source||feedback;
-  $('commit-review').textContent=source?'提交并推送 PR':'提交到本地 Git';
-  $('commit-context').textContent=feedback?'仅发表 GitHub Review':source?`推送到 ${pr.repository}:${pr.headRefName}`:'仅写入本地 · 保留主稿的条目不进入提交';
+  if (!state.prTarget || !['local','source'].includes(state.prTarget)) {
+    state.prTarget=review.lastCommit?.target || (source ? 'source' : 'local');
+  }
+  if (!feedback) {
+    const destinations=element('fieldset','pr-destinations');
+    destinations.append(element('legend','','提交目的地'));
+    for (const [value,label] of [['local',`采用到 ${pr.baseRefName}`],['source','Discard 到 PR']]) {
+      const radio=element('input');
+      radio.type='radio';radio.name='pr-target';radio.value=value;
+      const text=element('label');
+      text.append(radio,document.createTextNode(` ${label}`));
+      radio.onchange=()=>{
+        state.prTarget=value;
+        previewRequest++;preview=null;
+        if (state.reviewMode==='delivery') state.reviewMode='proposal';
+        saveState();updateProposalTarget();refreshEntries();
+      };
+      destinations.append(text);
+    }
+    $('commit-review').before(destinations);
+    updateProposalTarget();
+  } else {
+    $('commit-context').textContent='仅发表 GitHub Review';
+  }
   const summary=element('details','filters');
   summary.append(element('summary','',`PR #${pr.number} · ${pr.manuscripts.length} 个译稿文件`));
   for (const [status,count] of Object.entries(pr.counts)) {
@@ -54,7 +108,7 @@ function bindProposal() {
   const skipped=[...pr.excluded,...pr.skipped];
   excluded.append(element('summary','',`排除的文件及条目 · ${skipped.length}`));
   for (const path of skipped) excluded.append(element('p','',path));
-  summary.append(element('p','',`采用本地契约 · ${pr.headRefOid.slice(0,9)}`),excluded);
+  summary.append(element('p','','采用本地契约 · 按整份 PR 的最新快照审校'),excluded);
   $('rule-review').before(summary);
   if (!feedback) return;
   $('commit-review').parentElement.hidden=true;

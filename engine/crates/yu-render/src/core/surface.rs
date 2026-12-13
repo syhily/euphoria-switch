@@ -22,10 +22,20 @@ impl Surface {
             yu_gfx::FrozenSurface::Fill(fill) if fill.canvas == fill.covered => {
                 Self::new(fill.canvas.width, fill.canvas.height, fill.rgba)
             }
-            yu_gfx::FrozenSurface::Asset(asset) if asset.is_full() => Self::from_texture(asset.pixels()),
+            yu_gfx::FrozenSurface::Asset(asset) if asset.is_full() => {
+                Self::from_texture(asset.pixels())
+            }
             _ => {
-                let Texture { width, height, rgba } = surface.to_texture();
-                Self { width, height, rgba }
+                let Texture {
+                    width,
+                    height,
+                    rgba,
+                } = surface.to_texture();
+                Self {
+                    width,
+                    height,
+                    rgba,
+                }
             }
         }
     }
@@ -35,7 +45,12 @@ impl Surface {
             return None;
         }
         let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
-        Some([self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]])
+        Some([
+            self.rgba[i],
+            self.rgba[i + 1],
+            self.rgba[i + 2],
+            self.rgba[i + 3],
+        ])
     }
 
     pub fn set_pixel(&mut self, x: u32, y: u32, px: [u8; 4]) {

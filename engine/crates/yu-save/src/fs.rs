@@ -133,8 +133,9 @@ impl SaveFs for NativeSaveFs {
 
 #[cfg(target_os = "horizon")]
 fn commit_save_device() -> io::Result<()> {
-    yu_platform::horizon::commit_save_device()
-        .map_err(|result| io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}")))
+    yu_platform::horizon::commit_save_device().map_err(|result| {
+        io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}"))
+    })
 }
 
 #[cfg(not(target_os = "horizon"))]
@@ -149,7 +150,9 @@ mod tests {
     fn temp_root(tag: &str) -> PathBuf {
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         base.join(tag)
     }
 
@@ -176,7 +179,10 @@ mod tests {
     fn native_missing_is_not_found() {
         let fs = NativeSaveFs;
         let missing = temp_root("fs-port-missing").join("x.sd");
-        assert_eq!(fs.read(&missing).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert_eq!(
+            fs.read(&missing).unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
         assert!(!fs.exists(&missing));
         assert!(fs.canonicalize(&missing).is_none());
     }

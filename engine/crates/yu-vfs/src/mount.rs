@@ -167,7 +167,10 @@ mod tests {
 
         let root = mount.list_path(b"").unwrap();
         let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
-        assert_eq!(names, vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]);
+        assert_eq!(
+            names,
+            vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]
+        );
 
         assert_eq!(root[0].size, Some(6));
     }

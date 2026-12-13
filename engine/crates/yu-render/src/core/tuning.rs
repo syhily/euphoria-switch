@@ -10,7 +10,9 @@ impl PngBackend {
         match value.trim().to_ascii_lowercase().as_str() {
             "" | "image" | "stb" => Ok(Self::Image),
             "libpng" => Ok(Self::Libpng),
-            other => Err(format!("png_backend accepts only image|libpng, got `{other}`")),
+            other => Err(format!(
+                "png_backend accepts only image|libpng, got `{other}`"
+            )),
         }
     }
 

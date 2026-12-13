@@ -3,7 +3,10 @@ use super::*;
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let export = option(&mut args, "--export")?;
     let registrations = option(&mut args, "--registrations")?;
-    ensure!(export.is_none() || registrations.is_none(), "只需一种名签来源");
+    ensure!(
+        export.is_none() || registrations.is_none(),
+        "只需一种名签来源"
+    );
     let apply = flag(&mut args, "--apply");
     let check = flag(&mut args, "--check");
     ensure!(
@@ -14,15 +17,20 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     ensure!(meta["schema"] == crate::SCHEMA_V2, "名签同步需要 v2 数据");
     let profile = validate::profile(&meta, &mut args)?;
     let marks = profile["mark_map"].as_object().context("缺少 mark_map")?;
-    let sites = profile["mark_sites"].as_object().context("缺少 mark_sites")?;
-    let sources = profile["source_marks"].as_array().context("缺少 source_marks")?;
+    let sites = profile["mark_sites"]
+        .as_object()
+        .context("缺少 mark_sites")?;
+    let sources = profile["source_marks"]
+        .as_array()
+        .context("缺少 source_marks")?;
     let targets = profile["marks"].as_array().context("缺少 marks")?;
     ensure!(!sources.is_empty() && !sites.is_empty(), "识别记号为空");
     let mut expected = BTreeMap::new();
     for source in sources {
         let mark = source.as_str().context("无效记号")?;
         ensure!(
-            sites.values().any(|s| s == source) && marks.get(mark).is_some_and(|m| targets.contains(m)),
+            sites.values().any(|s| s == source)
+                && marks.get(mark).is_some_and(|m| targets.contains(m)),
             "缺少记号注册或映射 {mark}"
         );
     }
@@ -38,11 +46,17 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let mut table = BTreeMap::new();
         if export.is_some() || path.ends_with(".json") {
             let data: Value = serde_json::from_str(&data)?;
-            for row in data["characters"].as_array().context("导出文件缺少 characters")? {
+            for row in data["characters"]
+                .as_array()
+                .context("导出文件缺少 characters")?
+            {
                 let pc = row["pc"].as_u64().context("注册缺少 pc")?;
                 ensure!(
                     table
-                        .insert(pc, (val(row, "match").to_owned(), val(row, "name").to_owned()))
+                        .insert(
+                            pc,
+                            (val(row, "match").to_owned(), val(row, "name").to_owned())
+                        )
                         .is_none(),
                     "重复 pc{pc}"
                 );
@@ -56,7 +70,10 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                     let mut args = quoted
                         .find_iter(&c[2])
                         .map(|m| serde_json::from_str::<String>(m.as_str()));
-                    let pair = (args.next().context("缺少匹配名")??, args.next().context("缺少显示名")??);
+                    let pair = (
+                        args.next().context("缺少匹配名")??,
+                        args.next().context("缺少显示名")??,
+                    );
                     ensure!(table.insert(pc, pair).is_none(), "重复 pc{pc}");
                 }
             }
@@ -64,7 +81,9 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         ensure!(!table.is_empty(), "外部名签表为空");
         for row in &original {
             let pc = row["pc"].as_u64().context("缺少 pc")?;
-            let (matched, display) = table.remove(&pc).with_context(|| format!("外部名签缺少 pc{pc}"))?;
+            let (matched, display) = table
+                .remove(&pc)
+                .with_context(|| format!("外部名签缺少 pc{pc}"))?;
             ensure!(
                 matched == val(row, "match") && display == val(row, "name"),
                 "pc{pc} 外部名签不一致"
@@ -73,11 +92,17 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         ensure!(table.is_empty(), "外部名签包含额外注册点");
     }
     let by_key: HashMap<_, _> = original.iter().map(|r| (key(r), r)).collect();
-    ensure!(!names.is_empty() && names.len() == original.len(), "角色注册表不完整");
+    ensure!(
+        !names.is_empty() && names.len() == original.len(),
+        "角色注册表不完整"
+    );
     let path = p.group("literals", "");
     let mut literals = read(&path)?;
     let jp_literals = field(read(&p.group("literals", ".jp"))?, "text");
-    let old: HashMap<_, _> = literals.iter().map(|row| (key(row), val(row, "translation"))).collect();
+    let old: HashMap<_, _> = literals
+        .iter()
+        .map(|row| (key(row), val(row, "translation")))
+        .collect();
     let mut prefixes = HashMap::new();
     let sep = val(&profile, "two_part_separator");
     for row in &names {
@@ -99,7 +124,9 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             "{k} 名签为空"
         );
         if !sep.is_empty() && src.contains(sep) {
-            let (left, right) = target.rsplit_once(sep).with_context(|| format!("{k} 缺少两段名签"))?;
+            let (left, right) = target
+                .rsplit_once(sep)
+                .with_context(|| format!("{k} 缺少两段名签"))?;
             ensure!(
                 !left.trim().is_empty()
                     && !right.trim().is_empty()
@@ -110,17 +137,26 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         for (window, source, cn) in [(1, src, target), (2, val(row, "name"), name)] {
             let site = format!("literal:s{sid}:pc{pc}:w{window}:s0");
             if jp_literals.contains_key(&site) || old.contains_key(site.as_str()) {
-                ensure!(expected.insert(site.clone(), (source, cn)).is_none(), "重复注册 {site}");
+                ensure!(
+                    expected.insert(site.clone(), (source, cn)).is_none(),
+                    "重复注册 {site}"
+                );
             }
             if window == 1 {
                 for m in sources {
                     let mark = m.as_str().unwrap();
                     let out = val(&profile["mark_map"], mark);
                     let prior = old.get(site.as_str()).copied().unwrap_or(target);
-                    ensure!(!prior.trim().is_empty() && !out.is_empty(), "{site} 旧名签或记号为空");
+                    ensure!(
+                        !prior.trim().is_empty() && !out.is_empty(),
+                        "{site} 旧名签或记号为空"
+                    );
                     ensure!(
                         prefixes
-                            .insert(format!("{src}{mark}"), (format!("{prior}{out}"), format!("{cn}{out}")))
+                            .insert(
+                                format!("{src}{mark}"),
+                                (format!("{prior}{out}"), format!("{cn}{out}"))
+                            )
                             .is_none(),
                         "{k} 名签重复"
                     );

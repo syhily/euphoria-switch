@@ -57,9 +57,13 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                             return Err("Snappy 4-byte copy offset truncated".to_string());
                         }
                         let len = usize::from(tag >> 2) + 1;
-                        let offset =
-                            usize::try_from(u32::from_le_bytes([src[at], src[at + 1], src[at + 2], src[at + 3]]))
-                                .map_err(|_| "Snappy copy offset exceeds 32 bits".to_string())?;
+                        let offset = usize::try_from(u32::from_le_bytes([
+                            src[at],
+                            src[at + 1],
+                            src[at + 2],
+                            src[at + 3],
+                        ]))
+                        .map_err(|_| "Snappy copy offset exceeds 32 bits".to_string())?;
                         at += 4;
                         (len, offset)
                     }
@@ -98,10 +102,10 @@ fn read_varint(src: &[u8], at: &mut usize) -> Result<u32, String> {
         };
         *at += 1;
 
-        if shift == 4 && b > 0x0F {
+        if shift == 4 && b > 0x0f {
             return Err("Snappy varint exceeds 32 bits".to_string());
         }
-        value |= u32::from(b & 0x7F) << (7 * shift);
+        value |= u32::from(b & 0x7f) << (7 * shift);
         if b & 0x80 == 0 {
             return Ok(value);
         }
@@ -156,7 +160,7 @@ fn hash4(seq: &[u8], bits: u32) -> usize {
 
 fn write_varint(out: &mut Vec<u8>, mut v: u32) {
     loop {
-        let byte = (v & 0x7F) as u8;
+        let byte = (v & 0x7f) as u8;
         v >>= 7;
         if v == 0 {
             out.push(byte);
@@ -181,7 +185,7 @@ fn emit_copy(out: &mut Vec<u8>, offset: usize, len: usize) {
     let l = (len - 1) as u8;
     if offset < 2048 && len <= 11 {
         out.push(((offset >> 8) as u8) << 5 | ((len - 4) as u8) << 2 | 0x01);
-        out.push((offset & 0xFF) as u8);
+        out.push((offset & 0xff) as u8);
     } else if offset <= u16::MAX as usize {
         out.push(l << 2 | 0x02);
         out.extend_from_slice(&(offset as u16).to_le_bytes());
@@ -199,7 +203,7 @@ mod tests {
         let mut out = Vec::new();
         let mut n = raw.len() as u32;
         loop {
-            let byte = (n & 0x7F) as u8;
+            let byte = (n & 0x7f) as u8;
             n >>= 7;
             if n == 0 {
                 out.push(byte);

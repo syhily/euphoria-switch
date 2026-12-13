@@ -17,7 +17,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names
+                .get(usize::from(w.rec.kind))
+                .map(String::as_str)
+                .unwrap_or("");
 
             let value = self.eval_window(st, w)?;
             out.push((w.rec.kind, name, value));
@@ -131,7 +134,11 @@ pub(super) fn array_needle(
         Some(ElemType::Int) => "INT",
         None => return Ok(None),
     };
-    let Some(slot) = varinfo_names.iter().position(|n| n == want).map(|i| i as u8) else {
+    let Some(slot) = varinfo_names
+        .iter()
+        .position(|n| n == want)
+        .map(|i| i as u8)
+    else {
         return Ok(None);
     };
     for w in &cmd.windows {
@@ -149,7 +156,10 @@ pub(super) fn varinfo_no_slot(varinfo_names: &[String]) -> Option<u8> {
 }
 
 pub(super) fn varinfo_slot(varinfo_names: &[String], name: &str) -> Option<u8> {
-    varinfo_names.iter().position(|n| n == name).map(|i| i as u8)
+    varinfo_names
+        .iter()
+        .position(|n| n == name)
+        .map(|i| i as u8)
 }
 
 pub(super) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
@@ -163,7 +173,11 @@ pub(crate) fn windows_error(cmd: &Cmd, detail: &str) -> yu_log::Diag {
     diag::fatal(
         code::rt::CMD_WINDOWS,
         Boundary::Script,
-        format!("{}: {detail} (actually got {} windows)", cmd.name, cmd.windows.len()),
+        format!(
+            "{}: {detail} (actually got {} windows)",
+            cmd.name,
+            cmd.windows.len()
+        ),
     )
 }
 
@@ -258,7 +272,10 @@ pub(super) fn coerce_param(name: &str, v: Value) -> Value {
             other => Value::Str(other.to_event_repr().into_bytes()),
         }
     } else if name.starts_with("PINT") || name.starts_with("RINT") {
-        Value::Int(v.as_int().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64))
+        Value::Int(
+            v.as_int()
+                .unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64),
+        )
     } else {
         v
     }
@@ -342,7 +359,12 @@ pub(super) fn cut_chars(bytes: &[u8], pos: usize, len: usize, codec: yu_format::
     out
 }
 
-pub(super) fn slice_chars_with(codec: yu_format::Codec, bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
+pub(super) fn slice_chars_with(
+    codec: yu_format::Codec,
+    bytes: &[u8],
+    start: usize,
+    end: usize,
+) -> Vec<u8> {
     if start >= end {
         return Vec::new();
     }
@@ -387,7 +409,7 @@ pub(super) fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec)
     while i < bytes.len() {
         if codec == yu_format::Codec::Cp932 && i + 1 < bytes.len() && bytes[i] == 0x82 {
             let t = bytes[i + 1];
-            let mapped = if upper && (0x81..=0x9A).contains(&t) {
+            let mapped = if upper && (0x81..=0x9a).contains(&t) {
                 Some(0x82u8)
             } else if !upper && (0x60..=0x79).contains(&t) {
                 Some(0x81u8)
@@ -434,13 +456,19 @@ pub(super) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_log::Diag> {
 }
 
 pub(super) fn button_family_rest(name: &str) -> Option<&str> {
-    let rest = name.strip_prefix("_KEY_").or_else(|| name.strip_prefix("_MOUSE_"))?;
+    let rest = name
+        .strip_prefix("_KEY_")
+        .or_else(|| name.strip_prefix("_MOUSE_"))?;
     let excluded = matches!(rest, "LAST" | "X" | "Y")
         || rest
             .strip_suffix(['0', '1', '2', '3'])
             .map(|base| matches!(base, "X" | "Y"))
             .unwrap_or(false)
-        || rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true);
+        || rest
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(true);
     (!excluded).then_some(rest)
 }
 
@@ -448,7 +476,7 @@ pub(super) fn cp932_lossy(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     let mut s = String::with_capacity(bytes.len());
     for &b in bytes {
-        if (0x20..0x7F).contains(&b) {
+        if (0x20..0x7f).contains(&b) {
             s.push(b as char);
         } else {
             let _ = write!(s, "\\x{b:02x}");
@@ -545,7 +573,11 @@ pub(super) fn parse_csv_cells_lined(bytes: &[u8], codec: yu_format::Codec) -> Ve
     cells
 }
 
-pub(super) fn count_csv_cells_0466(bytes: &[u8], codec: yu_format::Codec, line: Option<i64>) -> usize {
+pub(super) fn count_csv_cells_0466(
+    bytes: &[u8],
+    codec: yu_format::Codec,
+    line: Option<i64>,
+) -> usize {
     let target = line.filter(|n| *n > 0);
     let mut count = 0usize;
     let mut pos = 0usize;
@@ -609,7 +641,11 @@ pub(super) fn csv_line_count_0466(bytes: &[u8]) -> usize {
     while pos < bytes.len() {
         match bytes[pos] {
             b'\r' => {
-                pos += if bytes.get(pos + 1) == Some(&b'\n') { 2 } else { 1 };
+                pos += if bytes.get(pos + 1) == Some(&b'\n') {
+                    2
+                } else {
+                    1
+                };
                 lines += 1;
             }
             b'\n' => {
@@ -674,9 +710,15 @@ pub(super) fn count_csv_cells(bytes: &[u8], codec: yu_format::Codec) -> usize {
 pub(super) fn domain_of(name: &str) -> Domain {
     if name.starts_with("CG") {
         Domain::Graphics
-    } else if name.starts_with("SOUND") || name == "CDDA" || name == "MIDI" || name == "MIDIEND" || name == "MIDIINFO" {
+    } else if name.starts_with("SOUND")
+        || name == "CDDA"
+        || name == "MIDI"
+        || name == "MIDIEND"
+        || name == "MIDIINFO"
+    {
         Domain::Sound
-    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND" {
+    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND"
+    {
         Domain::Save
     } else if name.starts_with("FILE") {
         Domain::File
@@ -805,7 +847,10 @@ mod image_extension_tests {
 
 #[cfg(test)]
 mod csv_parse_tests {
-    use super::{count_csv_cells, count_csv_cells_0466, csv_line_count_0466, parse_csv_cells, parse_csv_cells_lined};
+    use super::{
+        count_csv_cells, count_csv_cells_0466, csv_line_count_0466, parse_csv_cells,
+        parse_csv_cells_lined,
+    };
     use yu_format::Codec;
 
     #[test]
@@ -858,9 +903,18 @@ mod csv_parse_tests {
     #[test]
     fn csvinfo_0466_counts_eof_cell_and_filters_line() {
         assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, None), 4);
-        assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)), 2);
-        assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)), 2);
-        assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)), 0);
+        assert_eq!(
+            count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)),
+            2
+        );
+        assert_eq!(
+            count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)),
+            2
+        );
+        assert_eq!(
+            count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)),
+            0
+        );
 
         assert_eq!(count_csv_cells_0466(b"a\r\n\r\n", Codec::Cp932, None), 1);
     }

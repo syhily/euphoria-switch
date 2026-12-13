@@ -34,7 +34,12 @@ fn config_visible(engine: &yu_engine::engine::Engine) -> bool {
     })
 }
 
-fn run(engine: &mut yu_engine::engine::Engine, frames: usize, label: &str, click_every: usize) -> Vec<f64> {
+fn run(
+    engine: &mut yu_engine::engine::Engine,
+    frames: usize,
+    label: &str,
+    click_every: usize,
+) -> Vec<f64> {
     let mut times = Vec::with_capacity(frames);
     for i in 0..frames {
         if click_every > 0 && i % click_every == 0 {
@@ -71,7 +76,10 @@ fn run(engine: &mut yu_engine::engine::Engine, frames: usize, label: &str, click
 fn call(engine: &mut yu_engine::engine::Engine, label: &[u8]) {
     match engine.call_task_at_label("es.IDBtnTask", label) {
         Ok(true) => {}
-        Ok(false) => println!("label {}: task missing (skipped)", String::from_utf8_lossy(label)),
+        Ok(false) => println!(
+            "label {}: task missing (skipped)",
+            String::from_utf8_lossy(label)
+        ),
         Err(error) => println!("label {}: {error}", String::from_utf8_lossy(label)),
     }
 }
@@ -138,7 +146,11 @@ fn main() {
     let _ = engine.write_png(Path::new("target/menu_probe_main.png"));
 
     let frame = engine.last_frame().expect("frame");
-    let spl = frame.layers.iter().filter(|l| l.id.display().contains("/SPL")).count();
+    let spl = frame
+        .layers
+        .iter()
+        .filter(|l| l.id.display().contains("/SPL"))
+        .count();
     println!(
         "layers={} spl={} active={} build_ms={:.2} tick_avg={:.2} render_avg={:.2}",
         frame.layers.len(),

@@ -100,7 +100,12 @@ pub fn verbose(code: &'static str, detail: impl Into<String>) -> Diag {
 }
 
 pub fn at_command(mut diag: Diag, frame: u64, command: &str) -> Diag {
-    diag.where_ = Loc::script(format!("gfx@frame{frame}"), None, 0, Some(command.to_string()));
+    diag.where_ = Loc::script(
+        format!("gfx@frame{frame}"),
+        None,
+        0,
+        Some(command.to_string()),
+    );
     diag
 }
 
@@ -134,7 +139,12 @@ pub struct FrameDiag {
 pub const MAX_FRAME_AT: usize = 8;
 
 impl FrameDiag {
-    pub fn new(code: impl Into<String>, severity: Severity, command: &str, detail: impl Into<String>) -> Self {
+    pub fn new(
+        code: impl Into<String>,
+        severity: Severity,
+        command: &str,
+        detail: impl Into<String>,
+    ) -> Self {
         Self {
             code: code.into(),
             severity: severity.as_str(),

@@ -1,5 +1,8 @@
-use super::{model::*, storage::optional, *};
-use std::{collections::BTreeSet, path::Path};
+use super::model::*;
+use super::storage::optional;
+use super::*;
+use std::collections::BTreeSet;
+use std::path::Path;
 
 pub type Snapshot = BTreeMap<String, Vec<u8>>;
 type MemoryRow = (String, String, Option<String>, Vec<[String; 2]>);
@@ -23,7 +26,10 @@ pub fn load(
         for file in std::fs::read_dir(folder)? {
             let path = file?.path();
             let name = path.file_name().unwrap().to_string_lossy();
-            if let Some(num) = name.strip_prefix('s').and_then(|s| s.strip_suffix(".jp.jsonl")) {
+            if let Some(num) = name
+                .strip_prefix('s')
+                .and_then(|s| s.strip_suffix(".jp.jsonl"))
+            {
                 if num.parse::<u32>().is_ok() {
                     sources.insert(path);
                 }
@@ -41,7 +47,8 @@ pub fn load(
         );
         let legacy = field(
             parse_rows(
-                &optional(&path.with_file_name(name.replace(".jp.", ".human.")))?.unwrap_or_default(),
+                &optional(&path.with_file_name(name.replace(".jp.", ".human.")))?
+                    .unwrap_or_default(),
                 &name,
             )?,
             "human",
@@ -99,10 +106,12 @@ pub fn load(
                 if text.is_empty() || source.is_empty() {
                     continue;
                 }
-                let i = *positions.entry((k.to_owned(), source.clone())).or_insert_with(|| {
-                    entries.push((k.into(), source.clone(), None, vec![]));
-                    entries.len() - 1
-                });
+                let i = *positions
+                    .entry((k.to_owned(), source.clone()))
+                    .or_insert_with(|| {
+                        entries.push((k.into(), source.clone(), None, vec![]));
+                        entries.len() - 1
+                    });
                 let history = &mut entries[i].3;
                 if !history
                     .iter()

@@ -124,7 +124,12 @@ impl GlyphImage {
                 }
                 let si = ((sy as u32 * self.width + sx as u32) * 4) as usize;
                 let di = ((dy as u32 * dst_w + dx as u32) * 4) as usize;
-                let s = Rgba::new(self.rgba[si], self.rgba[si + 1], self.rgba[si + 2], self.rgba[si + 3]);
+                let s = Rgba::new(
+                    self.rgba[si],
+                    self.rgba[si + 1],
+                    self.rgba[si + 2],
+                    self.rgba[si + 3],
+                );
                 let d = Rgba::new(dst[di], dst[di + 1], dst[di + 2], dst[di + 3]);
                 let o = if blend { s.over(d) } else { s.replace_with(d) };
                 dst[di..di + 4].copy_from_slice(&o.to_array());

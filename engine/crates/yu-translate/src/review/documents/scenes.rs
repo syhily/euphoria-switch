@@ -25,7 +25,11 @@ fn word_scene(key: &str) -> Option<u32> {
 
 impl Index {
     pub(in crate::review) fn link_choices(&mut self) {
-        let binding = self.docs.get("binding:choices").cloned().unwrap_or_default();
+        let binding = self
+            .docs
+            .get("binding:choices")
+            .cloned()
+            .unwrap_or_default();
         for keys in &self.contract.bindings.choices {
             let doc = format!("choice:{}", keys[0]);
             let title = format!("选项 {}", keys[0]);
@@ -57,7 +61,10 @@ impl Index {
                 continue;
             }
             let n = i + 1;
-            ensure!(line.ends_with('|') && line.len() > 1, "scenes.md:{n} 表格行缺少结束符");
+            ensure!(
+                line.ends_with('|') && line.len() > 1,
+                "scenes.md:{n} 表格行缺少结束符"
+            );
             let cells: Vec<_> = line[1..line.len() - 1]
                 .split('|')
                 .map(|s| s.trim().trim_matches('`'))
@@ -82,7 +89,10 @@ impl Index {
                 );
                 continue;
             }
-            ensure!(cells.iter().all(|c| !c.is_empty()), "scenes.md:{n} 空单元格请填 —");
+            ensure!(
+                cells.iter().all(|c| !c.is_empty()),
+                "scenes.md:{n} 空单元格请填 —"
+            );
             match (table.as_str(), cells.as_slice()) {
                 ("在 Review 里|看什么", [_, _]) | ("分段|场号|定位", [_, _, _]) => (),
                 ("路线|场号范围", [route, scope]) => {
@@ -102,7 +112,9 @@ impl Index {
                 }
                 ("场景|H 行|主要说话人|样例 key", [scene, h, speakers, key]) => {
                     ensure!(
-                        section.strip_prefix("seg").is_some_and(|s| s.parse::<u32>().is_ok()),
+                        section
+                            .strip_prefix("seg")
+                            .is_some_and(|s| s.parse::<u32>().is_ok()),
                         "scenes.md:{n} 缺少分段标题"
                     );
                     let sid = scene
@@ -115,7 +127,8 @@ impl Index {
                     );
                     let info = SceneInfo {
                         segment: section.into(),
-                        h: h.parse().with_context(|| format!("scenes.md:{n} 无效 H 行数"))?,
+                        h: h.parse()
+                            .with_context(|| format!("scenes.md:{n} 无效 H 行数"))?,
                         speakers: if *speakers == "—" {
                             String::new()
                         } else {
@@ -128,7 +141,10 @@ impl Index {
                         "scenes.md:{n} 重复场号 {scene}"
                     );
                 }
-                ("核对方式|事件|对应 key|取舍依据", [mode @ ("逐字" | "对读"), title, coords, note]) => {
+                (
+                    "核对方式|事件|对应 key|取舍依据",
+                    [mode @ ("逐字" | "对读"), title, coords, note],
+                ) => {
                     let keys: Vec<_> = coords
                         .split('、')
                         .map(|s| s.trim().trim_matches('`').to_owned())
@@ -143,7 +159,10 @@ impl Index {
                     );
                     let doc = format!("scenes.md:L{n}");
                     for key in &keys {
-                        ensure!(word_scene(key).is_some(), "scenes.md:{n} 无效关联坐标 {key}");
+                        ensure!(
+                            word_scene(key).is_some(),
+                            "scenes.md:{n} 无效关联坐标 {key}"
+                        );
                         self.refs.entry(key.clone()).or_default().push(doc.clone());
                     }
                     self.docs.insert(doc.clone(),json!({"id":doc,"title":format!("{mode} · {title}"),"path":source_path("scenes.md"),"line":n,"kind":"link","excerpt":note}));
@@ -182,7 +201,11 @@ impl Index {
         self.check_landings(rows)?;
         for link in &self.links {
             for k in &link.keys {
-                ensure!(keys.contains(k.as_str()), "{} 关联 key 在主稿中不存在：{k}", link.doc);
+                ensure!(
+                    keys.contains(k.as_str()),
+                    "{} 关联 key 在主稿中不存在：{k}",
+                    link.doc
+                );
             }
         }
         Ok(())
@@ -194,12 +217,18 @@ impl Index {
             "场景样例 {}，逐字回放 {exact} 组，对读 {} 组，声线判例 {} 条",
             self.scenes.len(),
             self.links.len() - exact,
-            self.docs.values().filter(|doc| doc["kind"] == "voice").count()
+            self.docs
+                .values()
+                .filter(|doc| doc["kind"] == "voice")
+                .count()
         )
     }
 
     pub(crate) fn mismatches(&self, rows: &[Value]) -> Vec<&SceneLink> {
-        let by_key: BTreeMap<_, _> = rows.iter().map(|r| (key(r), r["translation"].as_str())).collect();
+        let by_key: BTreeMap<_, _> = rows
+            .iter()
+            .map(|r| (key(r), r["translation"].as_str()))
+            .collect();
         self.links
             .iter()
             .filter(|g| {

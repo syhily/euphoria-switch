@@ -1,4 +1,4 @@
-pub const DEFAULT_KEY_U32: u32 = 0x96AC_6FD3;
+pub const DEFAULT_KEY_U32: u32 = 0x96ac_6fd3;
 
 pub const DEFAULT_KEY_BYTES: [u8; 4] = DEFAULT_KEY_U32.to_le_bytes();
 
@@ -9,7 +9,7 @@ pub fn crc32(data: &[u8]) -> u32 {
         crc ^= u32::from(b);
         for _ in 0..8 {
             let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+            crc = (crc >> 1) ^ (0xedb8_8320 & mask);
         }
     }
     !crc
@@ -27,10 +27,10 @@ mod tests {
 
     #[test]
     fn default_key_is_crc32_of_yu_ris() {
-        assert_eq!(crc32(b"Yu-ris"), 0xD36F_AC96);
+        assert_eq!(crc32(b"Yu-ris"), 0xd36f_ac96);
 
-        assert_eq!(DEFAULT_KEY_U32.to_le_bytes(), [0xD3, 0x6F, 0xAC, 0x96]);
-        assert_eq!(DEFAULT_KEY_BYTES, [0xD3, 0x6F, 0xAC, 0x96]);
+        assert_eq!(DEFAULT_KEY_U32.to_le_bytes(), [0xd3, 0x6f, 0xac, 0x96]);
+        assert_eq!(DEFAULT_KEY_BYTES, [0xd3, 0x6f, 0xac, 0x96]);
 
         assert_eq!(DEFAULT_KEY_U32.swap_bytes(), crc32(b"Yu-ris"));
     }
@@ -45,8 +45,8 @@ mod tests {
         xor_segment(&mut a, &key);
         assert_eq!(a, orig);
 
-        let mut one = [0xFF];
+        let mut one = [0xff];
         xor_segment(&mut one, &key);
-        assert_eq!(one[0], 0xFF ^ key[0]);
+        assert_eq!(one[0], 0xff ^ key[0]);
     }
 }

@@ -166,7 +166,8 @@ pub fn cursor_visible(settings: &InputSettings, clock: CursorClock) -> bool {
         2 => true,
         _ => {
             if clock.last_keyboard_ms > clock.last_mouse_ms {
-                clock.now_ms.saturating_sub(clock.last_keyboard_ms) < settings.mouse_time_ms.max(0) as u64
+                clock.now_ms.saturating_sub(clock.last_keyboard_ms)
+                    < settings.mouse_time_ms.max(0) as u64
             } else {
                 true
             }
@@ -198,9 +199,18 @@ mod tests {
 
     #[test]
     fn pointer_and_wheel_map_to_engine_buttons() {
-        assert_eq!(PointerButton::from_index(0).unwrap().name(), Some("MOUSE_L"));
-        assert_eq!(PointerButton::from_index(1).unwrap().name(), Some("MOUSE_M"));
-        assert_eq!(PointerButton::from_index(2).unwrap().name(), Some("MOUSE_R"));
+        assert_eq!(
+            PointerButton::from_index(0).unwrap().name(),
+            Some("MOUSE_L")
+        );
+        assert_eq!(
+            PointerButton::from_index(1).unwrap().name(),
+            Some("MOUSE_M")
+        );
+        assert_eq!(
+            PointerButton::from_index(2).unwrap().name(),
+            Some("MOUSE_R")
+        );
         assert_eq!(PointerButton::from_index(3).unwrap().name(), None);
         assert_eq!(wheel_button(120.0), Some("MOUSE_U"));
         assert_eq!(wheel_button(-120.0), Some("MOUSE_D"));
@@ -213,9 +223,15 @@ mod tests {
             mouse_mode: 0,
             ..Default::default()
         };
-        assert!(!cursor_visible(&s, CursorClock::default()), "MODE 0 stays hidden");
+        assert!(
+            !cursor_visible(&s, CursorClock::default()),
+            "MODE 0 stays hidden"
+        );
         s.mouse_mode = 2;
-        assert!(cursor_visible(&s, CursorClock::default()), "MODE 2 stays visible");
+        assert!(
+            cursor_visible(&s, CursorClock::default()),
+            "MODE 2 stays visible"
+        );
         s.mouse_mode = 1;
         s.mouse_time_ms = 2500;
         let clock = CursorClock {
@@ -232,12 +248,18 @@ mod tests {
             last_keyboard_ms: 9_000,
             last_mouse_ms: 5_000,
         };
-        assert!(!cursor_visible(&s, clock), "hidden after TIME without input");
+        assert!(
+            !cursor_visible(&s, clock),
+            "hidden after TIME without input"
+        );
         let clock = CursorClock {
             now_ms: 12_000,
             last_keyboard_ms: 9_000,
             last_mouse_ms: 11_000,
         };
-        assert!(cursor_visible(&s, clock), "mouse input makes it visible again");
+        assert!(
+            cursor_visible(&s, clock),
+            "mouse input makes it visible again"
+        );
     }
 }

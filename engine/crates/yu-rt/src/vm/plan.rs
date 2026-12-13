@@ -5,14 +5,13 @@ use rustc_hash::FxHashMap;
 use smallvec::{smallvec, SmallVec};
 use yu_log::{Boundary, Diag};
 
-use crate::code;
-use crate::diag;
 use crate::event::{ArgValue, Domain};
 use crate::expr::{ParamTy, RawInstr, SimpleExpr};
 use crate::semantics::{RefIntParamMode, SjisCodeMode, WindowPayloadMode};
 use crate::tables::{ScriptFile, WindowRec};
 use crate::task::StepOutcome;
 use crate::value::{ElemType, Value, VarRef, VarSpace};
+use crate::{code, diag};
 
 use super::handlers::helpers::{sp_trace, str_char_count_with};
 use super::handlers::{HandlerKind, GOSUB_MAX_CALLS, NEST_LIMIT};
@@ -102,8 +101,12 @@ impl DirectExpr {
                 slot: (n - 1) as u8,
                 ret: matches!(op, LoadRint),
             }),
-            [LoadVar(i), LoadArr1(arr), ConstI32(n), Bin(op)] => Some(Self::IndexedBinary(arr, i, op, n)),
-            [LoadVar(a), ConstI32(x), Bin(0x3d), LoadVar(b), ConstI32(y), Bin(0x3d), Bin(0x7c)] if x == y => {
+            [LoadVar(i), LoadArr1(arr), ConstI32(n), Bin(op)] => {
+                Some(Self::IndexedBinary(arr, i, op, n))
+            }
+            [LoadVar(a), ConstI32(x), Bin(0x3d), LoadVar(b), ConstI32(y), Bin(0x3d), Bin(0x7c)]
+                if x == y =>
+            {
                 Some(Self::Either(a, b, x))
             }
             [LoadVar(row), ConstI32(col), LoadArr2(array), LoadVar(selector), ConstI32(expected), Bin(0x3d), Bin(0x2a)] => {
@@ -115,7 +118,9 @@ impl DirectExpr {
                     expected,
                 })
             }
-            [LoadVar(base), LoadLc, ConstI32(n), Bin(0x2d), Bin(0x2b)] => Some(Self::LoopOffset(base, n)),
+            [LoadVar(base), LoadLc, ConstI32(n), Bin(0x2d), Bin(0x2b)] => {
+                Some(Self::LoopOffset(base, n))
+            }
             [i, LoadArr1(tags), ConstI32(tag), Bin(0x3d), j, LoadArr1(values), LoadVar(a), Bin(0x3d), k, LoadArr1(other), LoadVar(b), Bin(0x3d), Bin(0x7c), Bin(0x26)]
                 if values == other =>
             {
@@ -136,7 +141,9 @@ impl DirectExpr {
             [LoadVar(i), LoadArr1(arr)] => Some(Self::Index(arr, i)),
             [LoadVar(a), LoadVar(b), Bin(op)] => Some(Self::Binary(a, op, b)),
             [LoadVar(a), ConstI32(b), Bin(op)] => Some(Self::Immediate(a, op, b)),
-            [LoadVar(a), ConstI32(b), Neg, Bin(op)] => Some(Self::Immediate(a, op, b.checked_neg()?)),
+            [LoadVar(a), ConstI32(b), Neg, Bin(op)] => {
+                Some(Self::Immediate(a, op, b.checked_neg()?))
+            }
             [LoadVar(index), LoadArr1(low), LoadVar(value), Bin(0x53), LoadVar(j), LoadArr1(high), LoadVar(v), Bin(0x5a), Bin(0x26)]
                 if index == j && value == v =>
             {
@@ -208,10 +215,14 @@ impl DirectExpr {
                 let value = store.array_int_1d(values, i)?;
                 let lhs = store.scalar_int(a)?;
                 let rhs = store.scalar_int(b)?;
-                Some(i64::from(actual == i64::from(tag) && (value == lhs || value == rhs)))
+                Some(i64::from(
+                    actual == i64::from(tag) && (value == lhs || value == rhs),
+                ))
             }
             Self::Index(arr, i) => store.array_int_1d(arr, store.scalar_int(i)?),
-            Self::Binary(a, op, b) => Some(int_binary(op, store.scalar_int(a)?, store.scalar_int(b)?)),
+            Self::Binary(a, op, b) => {
+                Some(int_binary(op, store.scalar_int(a)?, store.scalar_int(b)?))
+            }
             Self::Immediate(a, op, b) => Some(int_binary(op, store.scalar_int(a)?, i64::from(b))),
             Self::Range {
                 index,
@@ -569,9 +580,15 @@ impl Vm {
         Some(match simple {
             SimpleExpr::Const(value) => IntExpr::Const(value),
             SimpleExpr::Var(var) if plain(var) => IntExpr::Var(var),
-            SimpleExpr::VarOpConst { var, op, value } if plain(var) => IntExpr::VarOpConst { var, op, value },
-            SimpleExpr::ConstOpVar { value, op, var } if plain(var) => IntExpr::ConstOpVar { value, op, var },
-            SimpleExpr::VarOpVar { lhs, op, rhs } if plain(lhs) && plain(rhs) => IntExpr::VarOpVar { lhs, op, rhs },
+            SimpleExpr::VarOpConst { var, op, value } if plain(var) => {
+                IntExpr::VarOpConst { var, op, value }
+            }
+            SimpleExpr::ConstOpVar { value, op, var } if plain(var) => {
+                IntExpr::ConstOpVar { value, op, var }
+            }
+            SimpleExpr::VarOpVar { lhs, op, rhs } if plain(lhs) && plain(rhs) => {
+                IntExpr::VarOpVar { lhs, op, rhs }
+            }
             _ => return None,
         })
     }
@@ -608,7 +625,11 @@ impl Vm {
         }
     }
 
-    fn compile_str_expr_checked(&self, instrs: &[RawInstr], builder: &mut ScriptBuilder) -> Option<(u32, u8)> {
+    fn compile_str_expr_checked(
+        &self,
+        instrs: &[RawInstr],
+        builder: &mut ScriptBuilder,
+    ) -> Option<(u32, u8)> {
         let mark = builder.checkpoint();
         let out = self.compile_str_expr(instrs, builder);
         if out.is_none() {
@@ -631,7 +652,11 @@ impl Vm {
         let len = u16::try_from(builder.exprs.len() - start as usize).ok()?;
         Some((start, len))
     }
-    fn compile_str_expr(&self, instrs: &[RawInstr], builder: &mut ScriptBuilder) -> Option<(u32, u8)> {
+    fn compile_str_expr(
+        &self,
+        instrs: &[RawInstr],
+        builder: &mut ScriptBuilder,
+    ) -> Option<(u32, u8)> {
         if instrs.is_empty() {
             return None;
         }
@@ -641,7 +666,9 @@ impl Vm {
         for (i, ins) in instrs.iter().enumerate() {
             match ins.op {
                 0x4d => {
-                    let Some(decoded) = crate::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
+                    let Some(decoded) =
+                        crate::expr::decode_string_literal_with(&ins.payload, self.script_codec)
+                            .ok()
                     else {
                         builder.rollback(mark);
                         return None;
@@ -675,7 +702,8 @@ impl Vm {
                 }
                 0x2c => {}
                 0x29 => {
-                    let Some(at) = stack.iter().rposition(|t| matches!(t, StrTerm::Ref(_, _))) else {
+                    let Some(at) = stack.iter().rposition(|t| matches!(t, StrTerm::Ref(_, _)))
+                    else {
                         builder.rollback(mark);
                         return None;
                     };
@@ -683,7 +711,10 @@ impl Vm {
                         builder.rollback(mark);
                         return None;
                     };
-                    if !stack[at + 1..].iter().all(|t| matches!(t, StrTerm::IntSpan(_, _))) {
+                    if !stack[at + 1..]
+                        .iter()
+                        .all(|t| matches!(t, StrTerm::IntSpan(_, _)))
+                    {
                         builder.rollback(mark);
                         return None;
                     }
@@ -697,7 +728,9 @@ impl Vm {
                             builder.rollback(mark);
                             return None;
                         }
-                        let Some(idx_expr) = self.compile_expr_instrs(&instrs[ref_i + 1..i], builder) else {
+                        let Some(idx_expr) =
+                            self.compile_expr_instrs(&instrs[ref_i + 1..i], builder)
+                        else {
                             builder.rollback(mark);
                             return None;
                         };
@@ -757,8 +790,8 @@ impl Vm {
                 0x42 | 0x57 | 0x49 | 0x4c => {
                     stack.push(StrTerm::IntSpan(i, i + 1));
                 }
-                0x21 | 0x25 | 0x26 | 0x2a | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e
-                | 0x7c => {
+                0x21 | 0x25 | 0x26 | 0x2a | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f
+                | 0x53 | 0x5a | 0x5e | 0x7c => {
                     let Some(StrTerm::IntSpan(_, _)) = stack.pop() else {
                         builder.rollback(mark);
                         return None;
@@ -803,7 +836,12 @@ impl Vm {
         Some((start, len))
     }
 
-    fn compile_rpn_into(&self, instrs: &[RawInstr], builder: &mut ScriptBuilder, allow_multi: bool) -> Option<usize> {
+    fn compile_rpn_into(
+        &self,
+        instrs: &[RawInstr],
+        builder: &mut ScriptBuilder,
+        allow_multi: bool,
+    ) -> Option<usize> {
         if instrs.is_empty() {
             return None;
         }
@@ -820,7 +858,10 @@ impl Vm {
                     rt_depth += 1;
                 }
                 0x57 if ins.payload.len() == 2 => {
-                    let op = builder.add_int(i64::from(i16::from_le_bytes([ins.payload[0], ins.payload[1]])))?;
+                    let op = builder.add_int(i64::from(i16::from_le_bytes([
+                        ins.payload[0],
+                        ins.payload[1],
+                    ])))?;
                     builder.exprs.push(op);
                     sym.push(SymVal::Int);
                     rt_depth += 1;
@@ -852,7 +893,9 @@ impl Vm {
                     rt_depth += 1;
                 }
                 0x4d => {
-                    let decoded = crate::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()?;
+                    let decoded =
+                        crate::expr::decode_string_literal_with(&ins.payload, self.script_codec)
+                            .ok()?;
                     let span = builder.add_str(&decoded)?;
                     sym.push(SymVal::StrLit(span));
                 }
@@ -919,7 +962,10 @@ impl Vm {
                         let op = match dims {
                             1 => ExprOp::LoadArr1(var),
                             2 => ExprOp::LoadArr2(var),
-                            _ => ExprOp::LoadArrN { var, dims: dims as u8 },
+                            _ => ExprOp::LoadArrN {
+                                var,
+                                dims: dims as u8,
+                            },
                         };
                         builder.exprs.push(op);
                         rt_depth = rt_depth - dims + 1;
@@ -942,7 +988,8 @@ impl Vm {
                             builder.exprs.push(ExprOp::Bin(ins.op));
                             rt_depth -= 1;
                         }
-                        (SymVal::StrVar(var), SymVal::StrLit(span)) | (SymVal::StrLit(span), SymVal::StrVar(var)) => {
+                        (SymVal::StrVar(var), SymVal::StrLit(span))
+                        | (SymVal::StrLit(span), SymVal::StrVar(var)) => {
                             builder.exprs.push(ExprOp::StrVarEqLit { var, span, ne });
                             rt_depth += 1;
                         }
@@ -950,13 +997,15 @@ impl Vm {
                             builder.exprs.push(ExprOp::StrVarEqVar { lhs, rhs, ne });
                             rt_depth += 1;
                         }
-                        (SymVal::StrArr1(var), SymVal::StrLit(span)) | (SymVal::StrLit(span), SymVal::StrArr1(var)) => {
+                        (SymVal::StrArr1(var), SymVal::StrLit(span))
+                        | (SymVal::StrLit(span), SymVal::StrArr1(var)) => {
                             if rt_depth < 1 {
                                 return None;
                             }
                             builder.exprs.push(ExprOp::StrArr1EqLit { var, span, ne });
                         }
-                        (SymVal::StrArr1(arr), SymVal::StrVar(var)) | (SymVal::StrVar(var), SymVal::StrArr1(arr)) => {
+                        (SymVal::StrArr1(arr), SymVal::StrVar(var))
+                        | (SymVal::StrVar(var), SymVal::StrArr1(arr)) => {
                             if rt_depth < 1 {
                                 return None;
                             }
@@ -976,7 +1025,8 @@ impl Vm {
                             }
                             builder.exprs.push(ExprOp::StrSysEqLit { which, span, ne });
                         }
-                        (SymVal::StrSys(which), SymVal::StrVar(var)) | (SymVal::StrVar(var), SymVal::StrSys(which)) => {
+                        (SymVal::StrSys(which), SymVal::StrVar(var))
+                        | (SymVal::StrVar(var), SymVal::StrSys(which)) => {
                             if rt_depth < 1 {
                                 return None;
                             }
@@ -986,7 +1036,8 @@ impl Vm {
                     }
                     sym.push(SymVal::Int);
                 }
-                0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e | 0x7c => {
+                0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3e | 0x41 | 0x4f | 0x53
+                | 0x5a | 0x5e | 0x7c => {
                     let rhs = sym.pop()?;
                     let lhs = sym.pop()?;
                     if !matches!((lhs, rhs), (SymVal::Int, SymVal::Int)) || rt_depth < 2 {
@@ -1037,7 +1088,11 @@ impl Vm {
         }
     }
 
-    fn compile_expr_instrs(&self, instrs: &[RawInstr], builder: &mut ScriptBuilder) -> Option<ExprRef> {
+    fn compile_expr_instrs(
+        &self,
+        instrs: &[RawInstr],
+        builder: &mut ScriptBuilder,
+    ) -> Option<ExprRef> {
         let mark = builder.checkpoint();
         let start = builder.exprs.len();
         if self.compile_rpn_into(instrs, builder, false).is_none() {
@@ -1069,7 +1124,11 @@ impl Vm {
         }
     }
 
-    fn compile_expr_payload(&self, payload: Option<&[u8]>, builder: &mut ScriptBuilder) -> Option<ExprRef> {
+    fn compile_expr_payload(
+        &self,
+        payload: Option<&[u8]>,
+        builder: &mut ScriptBuilder,
+    ) -> Option<ExprRef> {
         let instrs = self.decode_window_strict(payload)?;
         self.compile_expr_instrs(&instrs, builder)
     }
@@ -1109,7 +1168,10 @@ impl Vm {
     }
 
     fn lower_script(&self, script_id: u32) -> (Vec<Op>, ScriptBuilder) {
-        let count = self.tables.script(script_id).map_or(0, ScriptFile::group_count);
+        let count = self
+            .tables
+            .script(script_id)
+            .map_or(0, ScriptFile::group_count);
         let mut builder = ScriptBuilder::new();
         let mut ops = Vec::with_capacity(count);
         if let Some(script) = self.tables.script(script_id) {
@@ -1162,7 +1224,9 @@ impl Vm {
                 };
                 if let ExprRef::Code { start, len } = *expr {
                     let start = start as usize;
-                    if let Some(simple) = DirectExpr::lower(&builder.exprs[start..start + len as usize]) {
+                    if let Some(simple) =
+                        DirectExpr::lower(&builder.exprs[start..start + len as usize])
+                    {
                         *expr = ExprRef::Direct(direct.len() as u32);
                         direct.push(simple);
                     }
@@ -1193,7 +1257,13 @@ impl Vm {
         }
     }
 
-    fn compile_op_in(&self, script: &ScriptFile, script_id: u32, pc: u32, builder: &mut ScriptBuilder) -> Op {
+    fn compile_op_in(
+        &self,
+        script: &ScriptFile,
+        script_id: u32,
+        pc: u32,
+        builder: &mut ScriptBuilder,
+    ) -> Op {
         let mut op = Op::GENERIC;
         let Some(group) = script.group(pc as usize) else {
             return op;
@@ -1248,7 +1318,8 @@ impl Vm {
                     Plan::LoopInf {
                         end_pc: windows[1].length,
                     }
-                } else if let Some(limit) = self.compile_expr_payload(payload(&windows[0]), builder) {
+                } else if let Some(limit) = self.compile_expr_payload(payload(&windows[0]), builder)
+                {
                     let end_pc = windows[1].length;
                     self.compile_loop_fill(script, script_id, pc, end_pc, limit, builder)
                         .unwrap_or(Plan::Loop { limit, end_pc })
@@ -1317,7 +1388,13 @@ impl Vm {
     fn is_lc_instr(&self, ins: &RawInstr) -> bool {
         ins.op == 0x48
             && var_of_instr(ins).is_some_and(|v| {
-                v.id < self.sys_count && self.tables.boot.sysvars.get(v.id).is_some_and(|d| d.name == "_LC")
+                v.id < self.sys_count
+                    && self
+                        .tables
+                        .boot
+                        .sysvars
+                        .get(v.id)
+                        .is_some_and(|d| d.name == "_LC")
             })
     }
 
@@ -1325,13 +1402,15 @@ impl Vm {
         match instrs {
             [a] if self.is_lc_instr(a) => Some(0),
             [a, b, op] if self.is_lc_instr(a) && op.op == 0x2b => {
-                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))? else {
+                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))?
+                else {
                     return None;
                 };
                 i32::try_from(v).ok()
             }
             [a, b, op] if self.is_lc_instr(a) && op.op == 0x2d => {
-                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))? else {
+                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))?
+                else {
                     return None;
                 };
                 i32::try_from(v.checked_neg()?).ok()
@@ -1356,7 +1435,8 @@ impl Vm {
         let let_group = script.group(body_pc as usize)?;
         let end_group = script.group(end_pc as usize)?;
         if self.handler_of.get(usize::from(let_group.opcode)).copied() != Some(HandlerKind::Let)
-            || self.handler_of.get(usize::from(end_group.opcode)).copied() != Some(HandlerKind::Loopend)
+            || self.handler_of.get(usize::from(end_group.opcode)).copied()
+                != Some(HandlerKind::Loopend)
         {
             return None;
         }
@@ -1423,12 +1503,17 @@ impl Vm {
             return None;
         };
 
-        let Some(rhs_instrs) = self.decode_window_strict(script.window_payload(&let_windows[1])) else {
+        let Some(rhs_instrs) = self.decode_window_strict(script.window_payload(&let_windows[1]))
+        else {
             builder.rollback(mark);
             return None;
         };
-        if let (ExprRef::Const(count @ 1..), Some(ExprRef::Var(dst_row)), 0, [array, index, comma, column, close]) =
-            (limit, row, lc_offset, rhs_instrs.as_slice())
+        if let (
+            ExprRef::Const(count @ 1..),
+            Some(ExprRef::Var(dst_row)),
+            0,
+            [array, index, comma, column, close],
+        ) = (limit, row, lc_offset, rhs_instrs.as_slice())
         {
             if matches!(array.op, 0x56 | 0x76)
                 && index.op == 0x48
@@ -1465,10 +1550,12 @@ impl Vm {
                         Some(Value::Int(v)) => Some(v),
                         _ => None,
                     },
-                    [a, neg] if neg.op == 0x52 => match crate::expr::const_value_instrs(std::slice::from_ref(a)) {
-                        Some(Value::Int(v)) => Some(v.wrapping_neg()),
-                        _ => None,
-                    },
+                    [a, neg] if neg.op == 0x52 => {
+                        match crate::expr::const_value_instrs(std::slice::from_ref(a)) {
+                            Some(Value::Int(v)) => Some(v.wrapping_neg()),
+                            _ => None,
+                        }
+                    }
                     _ => None,
                 };
                 let Some(v) = v else {
@@ -1542,7 +1629,10 @@ impl Vm {
                     let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
                     id = Some((start, u16::from(len)));
                 }
-                "IDNO" => idno = self.materialize_expr(self.compile_expr_instrs(&instrs, builder)?, builder)?,
+                "IDNO" => {
+                    idno =
+                        self.materialize_expr(self.compile_expr_instrs(&instrs, builder)?, builder)?
+                }
                 _ => {
                     let int_mark = builder.checkpoint();
                     let expr = match self.compile_expr_instrs(&instrs, builder) {
@@ -1559,7 +1649,8 @@ impl Vm {
                                     return None;
                                 }
                             } else {
-                                let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
+                                let (start, len) =
+                                    self.compile_str_expr_checked(&instrs, builder)?;
                                 CallArgExpr::StrParts { start, len }
                             }
                         }
@@ -1684,7 +1775,13 @@ impl Vm {
         script: &ScriptFile,
         builder: &mut ScriptBuilder,
     ) -> Option<Plan> {
-        let ty = match self.tables.boot.yscm.command(opcode).map(|decl| decl.name.as_str()) {
+        let ty = match self
+            .tables
+            .boot
+            .yscm
+            .command(opcode)
+            .map(|decl| decl.name.as_str())
+        {
             Some("INT" | "S_INT") => ElemType::Int,
             Some("FLT" | "S_FLT") => ElemType::Float,
             Some("STR" | "S_STR") => ElemType::Str,
@@ -1765,7 +1862,9 @@ impl Vm {
         let idx = (n - 1) as u8;
         let instrs = self.decode_window_strict(script.window_payload(w))?;
         let expr = match ty {
-            ParamTy::Int | ParamTy::Raw => CallArgExpr::Int(self.compile_expr_instrs(&instrs, builder)?),
+            ParamTy::Int | ParamTy::Raw => {
+                CallArgExpr::Int(self.compile_expr_instrs(&instrs, builder)?)
+            }
             ParamTy::Str => {
                 if let Some(bytes) = self.decode_str_literal(&instrs) {
                     CallArgExpr::StrLit(builder.add_str(&bytes)?)
@@ -1864,7 +1963,12 @@ impl Vm {
         })
     }
 
-    fn compile_shift(&self, opcode: u8, windows: &[WindowRec], script: &ScriptFile) -> Option<Plan> {
+    fn compile_shift(
+        &self,
+        opcode: u8,
+        windows: &[WindowRec],
+        script: &ScriptFile,
+    ) -> Option<Plan> {
         let [set, action] = windows else { return None };
         if set.kind != 0 || action.kind < 2 || set.length == 0 || action.length == 0 {
             return None;
@@ -1876,11 +1980,17 @@ impl Vm {
             _ => return None,
         };
         let var = crate::expr::single_var(&self.decode_window_strict(script.window_payload(set))?)?;
-        let pos = crate::expr::single_value_var(&self.decode_window_strict(script.window_payload(action))?)?;
+        let pos = crate::expr::single_value_var(
+            &self.decode_window_strict(script.window_payload(action))?,
+        )?;
         if !self.plain_var(var) || !self.plain_var(pos) || pos.space != VarSpace::At {
             return None;
         }
-        Some(Plan::Shift { var, pos: pos.id, push })
+        Some(Plan::Shift {
+            var,
+            pos: pos.id,
+            push,
+        })
     }
 
     fn compile_varinfo(
@@ -1923,14 +2033,18 @@ impl Vm {
                     target = Some(var);
                 }
                 slot => {
-                    let name = decl.params.get(usize::from(slot)).map(|p| p.name.as_str())?;
+                    let name = decl
+                        .params
+                        .get(usize::from(slot))
+                        .map(|p| p.name.as_str())?;
                     match name {
                         "INT" => int_win = Some(w),
                         "STR" => str_win = Some(w),
                         "NO" => no_win = Some(w),
                         "FLT" | "NO2" => return None,
                         _ => {
-                            let is_helper = (name == "UTF8CODE" && !utf8_active) || (sjis_inert && name == "SJISCODE");
+                            let is_helper = (name == "UTF8CODE" && !utf8_active)
+                                || (sjis_inert && name == "SJISCODE");
                             let instrs = self.decode_window_strict(script.window_payload(w))?;
                             let Value::Int(n) = crate::expr::const_value_instrs(&instrs)? else {
                                 return None;
@@ -1977,7 +2091,8 @@ impl Vm {
                 };
                 if set.space == VarSpace::At {
                     let w = int_win?;
-                    let needle = match self.compile_expr_payload(script.window_payload(w), builder) {
+                    let needle = match self.compile_expr_payload(script.window_payload(w), builder)
+                    {
                         Some(expr) => expr,
                         None => {
                             builder.rollback(mark);
@@ -2000,7 +2115,9 @@ impl Vm {
                             return None;
                         };
                         VarInfoKind::SearchStrLit { span, start }
-                    } else if let Some((parts_start, parts_len)) = self.compile_str_expr_checked(&instrs, builder) {
+                    } else if let Some((parts_start, parts_len)) =
+                        self.compile_str_expr_checked(&instrs, builder)
+                    {
                         VarInfoKind::SearchStrParts {
                             parts_start,
                             parts_len,
@@ -2071,9 +2188,20 @@ impl Vm {
         }
     }
 
-    fn eval_str_parts_into(&self, st: &ExecState, script_id: u32, start: u32, len: u8, buf: &mut Vec<u8>) -> bool {
+    fn eval_str_parts_into(
+        &self,
+        st: &ExecState,
+        script_id: u32,
+        start: u32,
+        len: u8,
+        buf: &mut Vec<u8>,
+    ) -> bool {
         buf.clear();
-        let Some(table) = self.compiled.get(script_id as usize).and_then(Option::as_ref) else {
+        let Some(table) = self
+            .compiled
+            .get(script_id as usize)
+            .and_then(Option::as_ref)
+        else {
             return false;
         };
         let start = start as usize;
@@ -2135,7 +2263,13 @@ impl Vm {
     }
 
     #[inline]
-    fn eval_expr_stack_at(&self, st: &ExecState, script_id: u32, start: u32, len: u16) -> Option<i64> {
+    fn eval_expr_stack_at(
+        &self,
+        st: &ExecState,
+        script_id: u32,
+        start: u32,
+        len: u16,
+    ) -> Option<i64> {
         let mut stack = [0i64; EVAL_STACK_CAP];
         let sp = self.eval_expr_stack(st, script_id, start, len, &mut stack)?;
         (sp == 1).then_some(stack[0])
@@ -2264,7 +2398,10 @@ impl Vm {
                     if !(1..=16).contains(&n) {
                         return None;
                     }
-                    stack[sp - 1] = st.frames.last().map_or(0, |f| i64::from(f.arg_flags[(n - 1) as usize]));
+                    stack[sp - 1] = st
+                        .frames
+                        .last()
+                        .map_or(0, |f| i64::from(f.arg_flags[(n - 1) as usize]));
                 }
                 ExprOp::LoadRflg => {
                     if self.other.is_some() {
@@ -2274,7 +2411,10 @@ impl Vm {
                     if !(1..=16).contains(&n) {
                         return None;
                     }
-                    stack[sp - 1] = st.frames.last().map_or(0, |f| i64::from(f.ret_flags[(n - 1) as usize]));
+                    stack[sp - 1] = st
+                        .frames
+                        .last()
+                        .map_or(0, |f| i64::from(f.ret_flags[(n - 1) as usize]));
                 }
                 ExprOp::LoadTint => {
                     let n = stack[sp - 1];
@@ -2303,9 +2443,14 @@ impl Vm {
                     }
                     let d = usize::from(dims);
                     let base = sp - d;
-                    let v = crate::sysvar::read(self, st, VarRef::new(VarSpace::At, id), &stack[base..sp])
-                        .ok()?
-                        .as_int()?;
+                    let v = crate::sysvar::read(
+                        self,
+                        st,
+                        VarRef::new(VarSpace::At, id),
+                        &stack[base..sp],
+                    )
+                    .ok()?
+                    .as_int()?;
                     stack[base] = v;
                     sp = base + 1;
                 }
@@ -2332,13 +2477,17 @@ impl Vm {
                 }
                 ExprOp::StrArr1EqLit { var, span, ne } => {
                     let idx = stack[sp - 1];
-                    let a = self.store.array_str_1d(VarRef::new(VarSpace::Dollar, var), idx)?;
+                    let a = self
+                        .store
+                        .array_str_1d(VarRef::new(VarSpace::Dollar, var), idx)?;
                     let eq = a == table.str_bytes(span);
                     stack[sp - 1] = i64::from(eq ^ ne);
                 }
                 ExprOp::StrArr1EqVar { arr, var, ne } => {
                     let idx = stack[sp - 1];
-                    let a = self.store.array_str_1d(VarRef::new(VarSpace::Dollar, arr), idx)?;
+                    let a = self
+                        .store
+                        .array_str_1d(VarRef::new(VarSpace::Dollar, arr), idx)?;
                     let b = self.store.scalar_str(VarRef::new(VarSpace::Dollar, var))?;
                     stack[sp - 1] = i64::from((a == b) ^ ne);
                 }
@@ -2346,8 +2495,12 @@ impl Vm {
                     let ridx = stack[sp - 1];
                     let lidx = stack[sp - 2];
                     sp -= 1;
-                    let a = self.store.array_str_1d(VarRef::new(VarSpace::Dollar, lhs), lidx)?;
-                    let b = self.store.array_str_1d(VarRef::new(VarSpace::Dollar, rhs), ridx)?;
+                    let a = self
+                        .store
+                        .array_str_1d(VarRef::new(VarSpace::Dollar, lhs), lidx)?;
+                    let b = self
+                        .store
+                        .array_str_1d(VarRef::new(VarSpace::Dollar, rhs), ridx)?;
                     stack[sp - 1] = i64::from((a == b) ^ ne);
                 }
                 ExprOp::StrSysEqLit { which, span, ne } => {
@@ -2367,7 +2520,12 @@ impl Vm {
         Some(sp)
     }
 
-    fn eval_call_arg_value(&self, st: &mut ExecState, script_id: u32, arg: CallArg) -> Option<Value> {
+    fn eval_call_arg_value(
+        &self,
+        st: &mut ExecState,
+        script_id: u32,
+        arg: CallArg,
+    ) -> Option<Value> {
         let table = self.compiled.get(script_id as usize)?.as_ref()?;
         let _ = arg.ty;
         Some(match arg.expr {
@@ -2397,13 +2555,23 @@ impl Vm {
     }
 
     #[inline]
-    fn fast_jump(&mut self, st: &mut ExecState, to_script: u32, to_pc: u32, base_a: u8) -> Result<(), VmError> {
+    fn fast_jump(
+        &mut self,
+        st: &mut ExecState,
+        to_script: u32,
+        to_pc: u32,
+        base_a: u8,
+    ) -> Result<(), VmError> {
         let index = to_script as usize;
         let count = match self.compiled.get(index).and_then(Option::as_ref) {
             Some(table) => table.ops.len(),
             None => {
                 self.ensure_script(to_script)?;
-                self.compiled[index].as_ref().expect("script compiled above").ops.len()
+                self.compiled[index]
+                    .as_ref()
+                    .expect("script compiled above")
+                    .ops
+                    .len()
             }
         };
         if to_pc as usize >= count {
@@ -2445,7 +2613,11 @@ impl Vm {
             }
             Plan::IfBlend => {
                 let top = *st.if_stack.last().ok_or_else(|| {
-                    diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "IFBLEND without a matching IF")
+                    diag::fatal(
+                        code::rt::CMD_WINDOWS,
+                        Boundary::Script,
+                        "IFBLEND without a matching IF",
+                    )
                 })?;
                 st.pc = top.end_pc;
                 Ok(Some(StepOutcome::Continue))
@@ -2503,7 +2675,9 @@ impl Vm {
                     return Ok(Some(StepOutcome::Continue));
                 }
                 if st.if_stack.len() >= NEST_LIMIT {
-                    return Err(crate::task::nesting_error("IF", st.if_stack.len(), NEST_LIMIT).into());
+                    return Err(
+                        crate::task::nesting_error("IF", st.if_stack.len(), NEST_LIMIT).into(),
+                    );
                 }
                 st.if_stack.push(IfFrame {
                     entry_pc: pc,
@@ -2545,7 +2719,9 @@ impl Vm {
             }
             Plan::LoopInf { end_pc } => {
                 if st.loops.len() >= NEST_LIMIT {
-                    return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
+                    return Err(
+                        crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into(),
+                    );
                 }
                 st.loops.push(LoopFrame {
                     body_pc: pc + 1,
@@ -2604,7 +2780,9 @@ impl Vm {
                 self.run_op(st, script_id, pc, original)
             }
             Plan::NumberedLayers(index) => {
-                let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
+                let table = self.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("compiled loop");
                 let plan = &table.numbered[index as usize];
                 let Some(limit) = self.eval_expr_ref(st, script_id, plan.limit) else {
                     return Ok(None);
@@ -2617,7 +2795,11 @@ impl Vm {
                     if let ([len], crate::value::SlotData::Str(values), Ok(count)) =
                         (slot.dims.as_slice(), &slot.storage, usize::try_from(limit))
                     {
-                        if count > 0 && count < *len && count < values.len() && st.loops.len() < NEST_LIMIT {
+                        if count > 0
+                            && count < *len
+                            && count < values.len()
+                            && st.loops.len() < NEST_LIMIT
+                        {
                             host.apply_numbered_cg(crate::event::NumberedCg {
                                 prefix: table.str_bytes(plan.prefix),
                                 names: &values[1..=count],
@@ -2655,7 +2837,11 @@ impl Vm {
                             .and_then(|n| usize::try_from(n).ok())
                     };
                     if let (Some(from), Some(to)) = (index(src_row), index(dst_row)) {
-                        let space = if strings { VarSpace::Dollar } else { VarSpace::At };
+                        let space = if strings {
+                            VarSpace::Dollar
+                        } else {
+                            VarSpace::At
+                        };
                         if st.loops.len() < NEST_LIMIT
                             && self.store.transfer_row(
                                 VarRef::new(space, src),
@@ -2677,7 +2863,9 @@ impl Vm {
                 enter_loop(st, pc, pc + 2, i64::from(count))
             }
             Plan::RowCopy(index) => {
-                let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
+                let table = self.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("compiled loop");
                 let row = &table.row_copies[index as usize];
                 if let Some(extra) = &mut self.fused_commands {
                     if st.loops.len() < NEST_LIMIT && row.apply(&mut self.store) {
@@ -2714,14 +2902,20 @@ impl Vm {
                 let Some(first) = 1i64.checked_add(i64::from(plan.lc_offset)) else {
                     return Ok(None);
                 };
-                let (Ok(start), Ok(count)) = (usize::try_from(first), usize::try_from(limit)) else {
+                let (Ok(start), Ok(count)) = (usize::try_from(first), usize::try_from(limit))
+                else {
                     return Ok(None);
                 };
                 let ok = match (plan.row, plan.value) {
-                    (None, LoopFillValue::Int(v)) => self.store.fill_1d_int(plan.var, start, count, v),
+                    (None, LoopFillValue::Int(v)) => {
+                        self.store.fill_1d_int(plan.var, start, count, v)
+                    }
                     (None, LoopFillValue::Str(span)) => {
-                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
-                        self.store.fill_1d_str(plan.var, start, count, table.str_bytes(span))
+                        let table = self.compiled[script_id as usize]
+                            .as_ref()
+                            .expect("script compiled");
+                        self.store
+                            .fill_1d_str(plan.var, start, count, table.str_bytes(span))
                     }
                     (Some(row_expr), LoopFillValue::Int(v)) => {
                         let Some(row) = self.eval_expr_ref(st, script_id, row_expr) else {
@@ -2739,9 +2933,16 @@ impl Vm {
                         let Ok(row) = usize::try_from(row) else {
                             return Ok(None);
                         };
-                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
-                        self.store
-                            .fill_2d_row_str(plan.var, row, start, count, table.str_bytes(span))
+                        let table = self.compiled[script_id as usize]
+                            .as_ref()
+                            .expect("script compiled");
+                        self.store.fill_2d_row_str(
+                            plan.var,
+                            row,
+                            start,
+                            count,
+                            table.str_bytes(span),
+                        )
                     }
                 };
                 if !ok {
@@ -2760,20 +2961,29 @@ impl Vm {
                 code_start,
             } => {
                 let mut stack = [0i64; EVAL_STACK_CAP];
-                let Some(sp) = self.eval_expr_stack(st, script_id, code_start, code_len, &mut stack) else {
+                let Some(sp) =
+                    self.eval_expr_stack(st, script_id, code_start, code_len, &mut stack)
+                else {
                     return Ok(None);
                 };
                 let d = usize::from(dims);
                 if sp != d + 1 {
                     return Ok(None);
                 }
-                if !self.store.write_array_int_op(var, &stack[..d], compound_op, stack[d]) {
+                if !self
+                    .store
+                    .write_array_int_op(var, &stack[..d], compound_op, stack[d])
+                {
                     return Ok(None);
                 }
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::LetStrLit { var, span } => {
-                let Some(table) = self.compiled.get(script_id as usize).and_then(Option::as_ref) else {
+                let Some(table) = self
+                    .compiled
+                    .get(script_id as usize)
+                    .and_then(Option::as_ref)
+                else {
                     return Ok(None);
                 };
                 let bytes = table.str_bytes(span);
@@ -2807,7 +3017,11 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::DeclareStrLit { var, span } => {
-                let Some(table) = self.compiled.get(script_id as usize).and_then(Option::as_ref) else {
+                let Some(table) = self
+                    .compiled
+                    .get(script_id as usize)
+                    .and_then(Option::as_ref)
+                else {
                     return Ok(None);
                 };
                 let bytes = table.str_bytes(span);
@@ -2843,13 +3057,17 @@ impl Vm {
                 if self.other.is_some() || self.graphics_host.is_none() {
                     return Ok(None);
                 }
-                let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                let table = self.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("script compiled");
                 let mut id_buf = std::mem::take(&mut self.str_scratch);
-                let built = self.eval_str_parts_into(st, script_id, id_start, id_len as u8, &mut id_buf);
+                let built =
+                    self.eval_str_parts_into(st, script_id, id_start, id_len as u8, &mut id_buf);
                 let idno_value = if idno_len == 0 {
                     Some(None)
                 } else {
-                    self.eval_expr_stack_at(st, script_id, idno_start, idno_len).map(Some)
+                    self.eval_expr_stack_at(st, script_id, idno_start, idno_len)
+                        .map(Some)
                 };
                 let mut args = std::mem::take(&mut self.domain_args_scratch);
                 args.clear();
@@ -2859,9 +3077,15 @@ impl Vm {
                     && (|| -> Option<()> {
                         for arg in &table.cg_args[start..start + usize::from(args_len)] {
                             let value = match arg.expr {
-                                CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
-                                CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
-                                CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
+                                CallArgExpr::Int(expr) => {
+                                    Value::Int(self.eval_expr_ref(st, script_id, expr)?)
+                                }
+                                CallArgExpr::StrLit(span) => {
+                                    Value::Str(table.str_bytes(span).to_vec())
+                                }
+                                CallArgExpr::StrVar(var) => {
+                                    Value::Str(self.store.scalar_str(var)?.to_vec())
+                                }
                                 CallArgExpr::StrParts { start: ps, len: pl } => {
                                     let mut buf = Vec::new();
                                     self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
@@ -2894,7 +3118,14 @@ impl Vm {
                 }
                 let frame = self.frame;
                 if let Some(host) = self.graphics_host.as_mut() {
-                    host.apply_cg(&id_buf, idno_value.flatten(), &args, frame, Some(script_id), Some(pc));
+                    host.apply_cg(
+                        &id_buf,
+                        idno_value.flatten(),
+                        &args,
+                        frame,
+                        Some(script_id),
+                        Some(pc),
+                    );
                 }
                 id_buf.clear();
                 self.str_scratch = id_buf;
@@ -2903,8 +3134,11 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Go(label) => {
-                let (frame_if_depth, frame_loop_depth) =
-                    st.frames.last().map(|f| (f.if_depth, f.loop_depth)).unwrap_or((0, 0));
+                let (frame_if_depth, frame_loop_depth) = st
+                    .frames
+                    .last()
+                    .map(|f| (f.if_depth, f.loop_depth))
+                    .unwrap_or((0, 0));
                 let if_depth = usize::from(label.base_a) + frame_if_depth;
                 let loop_depth = usize::from(label.base_b) + frame_loop_depth;
                 if if_depth >= NEST_LIMIT {
@@ -2948,7 +3182,12 @@ impl Vm {
                 }
                 if st.frames.len() > GOSUB_MAX_CALLS {
                     st.recycle_frame(frame);
-                    return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
+                    return Err(crate::task::nesting_error(
+                        "GOSUB",
+                        st.frames.len() - 1,
+                        GOSUB_MAX_CALLS,
+                    )
+                    .into());
                 }
                 frame.if_depth = st.if_stack.len();
                 frame.loop_depth = st.loops.len();
@@ -2957,7 +3196,10 @@ impl Vm {
                 self.fast_jump(st, plan.target.script_id, plan.target.pc, base_a)?;
                 Ok(Some(StepOutcome::Continue))
             }
-            Plan::Return { rets_start, rets_len } => {
+            Plan::Return {
+                rets_start,
+                rets_len,
+            } => {
                 if self.other.is_some() {
                     return Ok(None);
                 }
@@ -3109,8 +3351,13 @@ impl Vm {
                                 n.max(0) as usize
                             }
                         };
-                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
-                        let Some(found) = self.store.search_1d_str(plan.set, start, table.str_bytes(span)) else {
+                        let table = self.compiled[script_id as usize]
+                            .as_ref()
+                            .expect("script compiled");
+                        let Some(found) =
+                            self.store
+                                .search_1d_str(plan.set, start, table.str_bytes(span))
+                        else {
                             return Ok(None);
                         };
                         found.map_or(-1, |i| i as i64)
@@ -3130,7 +3377,13 @@ impl Vm {
                             }
                         };
                         let mut scratch = std::mem::take(&mut self.str_scratch);
-                        let built = self.eval_str_parts_into(st, script_id, parts_start, parts_len, &mut scratch);
+                        let built = self.eval_str_parts_into(
+                            st,
+                            script_id,
+                            parts_start,
+                            parts_len,
+                            &mut scratch,
+                        );
                         let found = if built {
                             self.store.search_1d_str(plan.set, start, &scratch)
                         } else {
@@ -3155,7 +3408,12 @@ impl Vm {
     }
 }
 
-fn enter_loop(st: &mut ExecState, pc: u32, end_pc: u32, limit: i64) -> Result<Option<StepOutcome>, VmError> {
+fn enter_loop(
+    st: &mut ExecState,
+    pc: u32,
+    end_pc: u32,
+    limit: i64,
+) -> Result<Option<StepOutcome>, VmError> {
     if st.loops.len() >= NEST_LIMIT {
         return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
     }
@@ -3213,8 +3471,7 @@ fn numbered_layers(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Num
     else {
         return None;
     };
-    let counter =
-        |expr| matches!(expr,ExprRef::Code {start,len:1} if matches!(builder.exprs[start as usize],ExprOp::LoadLc));
+    let counter = |expr| matches!(expr,ExprRef::Code {start,len:1} if matches!(builder.exprs[start as usize],ExprOp::LoadLc));
     if !counter(index) || !counter(value) || names.space != VarSpace::Dollar {
         return None;
     }
@@ -3240,13 +3497,21 @@ struct RowCopy {
 
 impl RowCopy {
     fn apply(&self, store: &mut crate::value::VariableStore) -> bool {
-        let (Some(src), Some(dst)) = (store.scalar_int(self.src), store.scalar_int(self.dst)) else {
+        let (Some(src), Some(dst)) = (store.scalar_int(self.src), store.scalar_int(self.dst))
+        else {
             return false;
         };
         let (Ok(src), Ok(dst)) = (usize::try_from(src), usize::try_from(dst)) else {
             return false;
         };
-        store.copy_int_rows(&self.arrays, src, dst, self.column, self.start, self.count as usize)
+        store.copy_int_rows(
+            &self.arrays,
+            src,
+            dst,
+            self.column,
+            self.start,
+            self.count as usize,
+        )
     }
 }
 
@@ -3293,7 +3558,9 @@ fn row_copy_plan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<RowCopy> {
             return None;
         };
         let i = code_start as usize;
-        let [LoadVar(dst), LoadVar(a), LoadVar(src), LoadVar(b), LoadArr2(array)] = &exprs[i..i + 5] else {
+        let [LoadVar(dst), LoadVar(a), LoadVar(src), LoadVar(b), LoadArr2(array)] =
+            &exprs[i..i + 5]
+        else {
             return None;
         };
         if *a != column
@@ -3322,7 +3589,10 @@ fn row_copy_plan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<RowCopy> {
 
 fn fuse_if_end_ops(ops: &mut [Op]) {
     for pc in 0..ops.len() {
-        let Plan::If { else_pc: 0, end_pc, .. } = ops[pc].plan else {
+        let Plan::If {
+            else_pc: 0, end_pc, ..
+        } = ops[pc].plan
+        else {
             continue;
         };
         if end_pc as usize <= pc {
@@ -3333,7 +3603,10 @@ fn fuse_if_end_ops(ops: &mut [Op]) {
             opcode,
         }) = ops.get(end_pc as usize)
         {
-            if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
+            if let Plan::If {
+                fused_end_opcode, ..
+            } = &mut ops[pc].plan
+            {
                 *fused_end_opcode = opcode;
             }
         }
@@ -3448,16 +3721,18 @@ mod tests {
     #[test]
     fn int_binary_matches_expr_binary() {
         let ops = [
-            0x21u8, 0x25, 0x26, 0x2a, 0x2b, 0x2d, 0x2f, 0x3c, 0x3d, 0x3e, 0x41, 0x4f, 0x53, 0x5a, 0x5e, 0x7c,
+            0x21u8, 0x25, 0x26, 0x2a, 0x2b, 0x2d, 0x2f, 0x3c, 0x3d, 0x3e, 0x41, 0x4f, 0x53, 0x5a,
+            0x5e, 0x7c,
         ];
         let vals = [-7i64, -1, 0, 1, 2, 13];
         for &op in &ops {
             for &a in &vals {
                 for &b in &vals {
-                    let expected = match crate::expr::binary(op, &Value::Int(a), &Value::Int(b)).unwrap() {
-                        Value::Int(v) => v,
-                        other => panic!("expected int, got {other:?}"),
-                    };
+                    let expected =
+                        match crate::expr::binary(op, &Value::Int(a), &Value::Int(b)).unwrap() {
+                            Value::Int(v) => v,
+                            other => panic!("expected int, got {other:?}"),
+                        };
                     assert_eq!(int_binary(op, a, b), expected, "op={op:#x} a={a} b={b}");
                 }
             }
@@ -3467,7 +3742,8 @@ mod tests {
     #[test]
     fn row_copy_requires_matching_columns_and_validates_all_arrays_before_writing() {
         use ExprOp::*;
-        let [index, dst, src, a, b] = [1300, 1301, 1302, 1303, 1304].map(|id| VarRef::new(VarSpace::At, id));
+        let [index, dst, src, a, b] =
+            [1300, 1301, 1302, 1303, 1304].map(|id| VarRef::new(VarSpace::At, id));
         let mut exprs = vec![LoadLc, ConstI32(1), Bin(0x2d)];
         let mut ops = vec![
             Op {
@@ -3624,7 +3900,9 @@ mod tests {
         assert!(!skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 0));
         assert_eq!(st.pc, before);
         assert_eq!(hits.by_opcode[11], 1);
-        assert!(skip_fused_if_end(&mut st, &mut hits, &mut extra, before, 11));
+        assert!(skip_fused_if_end(
+            &mut st, &mut hits, &mut extra, before, 11
+        ));
         assert_eq!((hits.total, hits.by_opcode[11], extra), (2, 2, Some(1)));
     }
 
@@ -3668,7 +3946,8 @@ mod tests {
     #[test]
     fn direct_filters_check_both_operands_and_match_indices() {
         use ExprOp::*;
-        let [i, tags, values, a, b] = [1400, 1401, 1402, 1403, 1404].map(|id| VarRef::new(VarSpace::At, id));
+        let [i, tags, values, a, b] =
+            [1400, 1401, 1402, 1403, 1404].map(|id| VarRef::new(VarSpace::At, id));
         let mut store = crate::value::VariableStore::new();
         let st = ExecState::new(0, 0);
         let mut code = [

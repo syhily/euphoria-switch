@@ -2,7 +2,8 @@ use super::*;
 use serde::Deserialize;
 use std::path::Path;
 use yu_format::{yscm, ystb, Codec};
-use yu_rt::{text::TextStep, TextState};
+use yu_rt::text::TextStep;
+use yu_rt::TextState;
 use yu_vfs::{Codec as VfsCodec, DataSource, LookupKey, YpfSource};
 
 #[path = "../../../yu-host-switch/src/game_config.rs"]
@@ -25,10 +26,15 @@ pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
     for sid in scenes {
         let path = format!("ysbin/yst{sid:05}.ybn");
         let Some(data) = read(&path) else { continue };
-        let segs = ystb::Segments::decrypt_with_table(&data, &game_config::SCRIPT_KEY, &table, path.as_bytes())
+        let segs = ystb::Segments::decrypt_with_table(
+            &data,
+            &game_config::SCRIPT_KEY,
+            &table,
+            path.as_bytes(),
+        )
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+        let script = ystb::decode(&segs, sid, &table, Codec::Cp932, path.as_bytes())
             .map_err(|e| anyhow::anyhow!("{e}"))?;
-        let script =
-            ystb::decode(&segs, sid, &table, Codec::Cp932, path.as_bytes()).map_err(|e| anyhow::anyhow!("{e}"))?;
         for (pc, g) in script.groups.iter().enumerate() {
             if g.command != "_" {
                 continue;
@@ -88,20 +94,26 @@ pub fn preview(payload: &Value) -> Result<Value> {
             if g.y / capacity >= pages.len() as i64 {
                 pages.push(Vec::new());
             }
-            pages
-                .last_mut()
-                .unwrap()
-                .push(json!([std::str::from_utf8(&g.bytes)?, g.x, g.y % capacity]));
+            pages.last_mut().unwrap().push(json!([
+                std::str::from_utf8(&g.bytes)?,
+                g.x,
+                g.y % capacity
+            ]));
             count += 1;
         }
     }
-    ensure!(count == text.chars().count(), "引擎未能排完全文，请检查字符与尺寸");
+    ensure!(
+        count == text.chars().count(),
+        "引擎未能排完全文，请检查字符与尺寸"
+    );
     Ok(json!({"pages":pages,"width":width,"height":height,"size":size}))
 }
 
 fn split_label(full: &str) -> (&str, &str) {
     if let Some((speaker, body)) = full.split_once('：') {
-        if !speaker.is_empty() && speaker.chars().count() <= 16 && !speaker.contains(['“', '”', '，', '。', '！'])
+        if !speaker.is_empty()
+            && speaker.chars().count() <= 16
+            && !speaker.contains(['“', '”', '，', '。', '！'])
         {
             return (speaker, body);
         }
@@ -139,7 +151,9 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
         }
     }
     if line_length == 1
-        && last.is_some_and(|(ch, (page, y))| (page > 0 || y > 0) && "，。！？、；：）】》”’…—".contains(ch))
+        && last.is_some_and(|(ch, (page, y))| {
+            (page > 0 || y > 0) && "，。！？、；：）】》”’…—".contains(ch)
+        })
     {
         warnings.insert("末行孤立标点");
     }
@@ -148,8 +162,12 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
 
 pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
     let font = request["font"].as_str().context("缺少字体")?;
-    ensure!(matches!(font, "MiSans" | "OPPOSans" | "OPPOSerif"), "未知字体");
-    let bytes = std::fs::read(root.join(format!("switch/assets/fonts/{font}.ttf"))).context("找不到游戏字体")?;
+    ensure!(
+        matches!(font, "MiSans" | "OPPOSans" | "OPPOSerif"),
+        "未知字体"
+    );
+    let bytes = std::fs::read(root.join(format!("switch/assets/fonts/{font}.ttf")))
+        .context("找不到游戏字体")?;
     let face = ttf_parser::Face::parse(&bytes, 0).map_err(|_| anyhow::anyhow!("字体解析失败"))?;
     let mut coverage = BTreeMap::new();
     let items = request["items"].as_array().context("缺少排版段落")?;
@@ -177,14 +195,23 @@ pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
         }
         let missing: std::collections::BTreeSet<_> = full
             .chars()
-            .filter(|c| !c.is_whitespace() && !*coverage.entry(*c).or_insert_with(|| face.glyph_index(*c).is_some()))
+            .filter(|c| {
+                !c.is_whitespace()
+                    && !*coverage
+                        .entry(*c)
+                        .or_insert_with(|| face.glyph_index(*c).is_some())
+            })
             .collect();
         let mut hard = !missing.is_empty();
         for name in label.split('／').filter(|s| !s.is_empty()) {
             settings["text"] = json!(name);
             let glyphs = preview(&settings)?;
             if glyphs["pages"].as_array().unwrap().len() > 1
-                || glyphs["pages"][0].as_array().unwrap().iter().any(|g| g[2] != 0)
+                || glyphs["pages"][0]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|g| g[2] != 0)
             {
                 warnings.insert("名签超出窗口宽度");
                 hard = true;
@@ -193,7 +220,10 @@ pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
         if !warnings.is_empty() || hard {
             let mut messages: Vec<_> = warnings.into_iter().map(str::to_owned).collect();
             if !missing.is_empty() {
-                messages.push(format!("{font} 缺字：{}", missing.into_iter().collect::<String>()));
+                messages.push(format!(
+                    "{font} 缺字：{}",
+                    missing.into_iter().collect::<String>()
+                ));
             }
             issues.push(
                 json!({"key":k,"name":row["name"],"messages":messages,"hard":hard,"pages":pages.len(),"text":full}),
@@ -217,7 +247,8 @@ mod tests {
         )?;
         assert_eq!(result["checked"], 4);
         let warnings = result["issues"].to_string();
-        for phrase in ["改稿增加分页", "动态称呼改变页数", "破折号断行", "缺字"] {
+        for phrase in ["改稿增加分页", "动态称呼改变页数", "破折号断行", "缺字"]
+        {
             assert!(warnings.contains(phrase), "{warnings}");
         }
         assert_eq!(split_label("？？？／叶：你好"), ("？？？／叶", "你好"));

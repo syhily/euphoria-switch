@@ -208,7 +208,10 @@ impl Domain {
 }
 
 impl VmEvent {
-    pub fn domain_args<'a>(&'a self, yscm: &'a crate::tables::YscmTable) -> Option<Vec<DomainArg<'a>>> {
+    pub fn domain_args<'a>(
+        &'a self,
+        yscm: &'a crate::tables::YscmTable,
+    ) -> Option<Vec<DomainArg<'a>>> {
         let VmEvent::DomainCall { name, args, .. } = self else {
             return None;
         };
@@ -316,7 +319,14 @@ pub trait GraphicsHost {
             id.extend_from_slice(name);
             id.extend_from_slice(batch.suffix);
             let arg = ArgValue::new(batch.slot, Value::Int(i as i64 + 1));
-            self.apply_cg(&id, None, &[arg], batch.frame, Some(batch.script), Some(batch.pc));
+            self.apply_cg(
+                &id,
+                None,
+                &[arg],
+                batch.frame,
+                Some(batch.script),
+                Some(batch.pc),
+            );
         }
     }
 
@@ -488,7 +498,11 @@ pub trait MovieHost {
         None
     }
 
-    fn take_audio_limited(&mut self, out: &mut Vec<i16>, _max_frames: usize) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(
+        &mut self,
+        out: &mut Vec<i16>,
+        _max_frames: usize,
+    ) -> Option<MovieAudioInfo> {
         self.take_audio(out)
     }
 
@@ -528,7 +542,12 @@ pub struct LoadedBlock {
 }
 
 pub trait RegistryHost {
-    fn read_value(&mut self, hive: &str, subkey: &[u8], name: Option<&[u8]>) -> Option<RegistryValue>;
+    fn read_value(
+        &mut self,
+        hive: &str,
+        subkey: &[u8],
+        name: Option<&[u8]>,
+    ) -> Option<RegistryValue>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -543,7 +562,13 @@ pub trait SaveHost {
 
     fn reserve(&mut self, dno: u32, var: VarRef, snap: &VarSnapshot) -> Result<(), Diag>;
 
-    fn reserve_group(&mut self, dno: u32, ty: ElemType, group: u8, vars: &[(u16, VarSnapshot)]) -> Result<(), Diag>;
+    fn reserve_group(
+        &mut self,
+        dno: u32,
+        ty: ElemType,
+        group: u8,
+        vars: &[(u16, VarSnapshot)],
+    ) -> Result<(), Diag>;
 
     fn flush(&mut self, file: &str) -> Result<(), Diag>;
 

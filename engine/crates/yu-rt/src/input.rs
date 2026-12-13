@@ -78,7 +78,10 @@ impl InputBinding {
     }
 
     pub fn button_of_id(&self, id: u16) -> Option<&str> {
-        self.key_ids.iter().find(|(_, &v)| v == id).map(|(k, _)| k.as_str())
+        self.key_ids
+            .iter()
+            .find(|(_, &v)| v == id)
+            .map(|(k, _)| k.as_str())
     }
 
     pub fn count_id(&self, button: &str) -> Option<u16> {
@@ -114,7 +117,10 @@ impl InputBinding {
     }
 
     pub fn count_code_of_id(&self, id: u16) -> Option<u16> {
-        self.count_code_by_id.get(usize::from(id)).copied().flatten()
+        self.count_code_by_id
+            .get(usize::from(id))
+            .copied()
+            .flatten()
     }
 
     pub fn buttons(&self) -> impl Iterator<Item = &str> {
@@ -125,8 +131,10 @@ impl InputBinding {
 fn is_mouse_button(rest: &str) -> bool {
     let base = rest.trim_start_matches("NUM_");
     let mut chars = base.chars();
-    matches!(chars.next(), Some('L') | Some('R') | Some('M') | Some('U') | Some('D'))
-        && chars.all(|c| c.is_ascii_digit())
+    matches!(
+        chars.next(),
+        Some('L') | Some('R') | Some('M') | Some('U') | Some('D')
+    ) && chars.all(|c| c.is_ascii_digit())
 }
 
 static BUTTON_CODE_ABI: std::sync::LazyLock<Vec<(String, u16)>> =
@@ -179,13 +187,16 @@ pub fn pad_button_code(pad: i64, button: i64) -> i64 {
 
 pub fn button_of_code(code: i64) -> Option<String> {
     let code = u16::try_from(code).ok()?;
-    BUTTON_CODE_ABI.iter().find(|(_, c)| *c == code).map(|(n, _)| {
-        if n.starts_with("MOUSE") {
-            n.clone()
-        } else {
-            format!("KEY_{n}")
-        }
-    })
+    BUTTON_CODE_ABI
+        .iter()
+        .find(|(_, c)| *c == code)
+        .map(|(n, _)| {
+            if n.starts_with("MOUSE") {
+                n.clone()
+            } else {
+                format!("KEY_{n}")
+            }
+        })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -247,7 +258,10 @@ impl InputTimeline {
     }
 
     pub fn effective_shared(&self, frame: u64) -> Option<Rc<InputFrame>> {
-        self.frames.range(..=frame).next_back().map(|(_, f)| Rc::clone(f))
+        self.frames
+            .range(..=frame)
+            .next_back()
+            .map(|(_, f)| Rc::clone(f))
     }
 
     pub fn prune_before(&mut self, frame: u64) {
@@ -504,10 +518,9 @@ impl InputState {
             }
         }
 
-        let any_down = self
-            .counters
-            .iter()
-            .any(|(code, _)| source_of_code(*code) == InputSource::Keyboard && *code != 0 && down.contains(*code));
+        let any_down = self.counters.iter().any(|(code, _)| {
+            source_of_code(*code) == InputSource::Keyboard && *code != 0 && down.contains(*code)
+        });
 
         let keyboard = self.settings.keyboard;
         let mouse = self.settings.mouse;
@@ -522,7 +535,11 @@ impl InputState {
             if !allowed {
                 continue;
             }
-            let pressed = if *code == 0 { any_down } else { down.contains(*code) };
+            let pressed = if *code == 0 {
+                any_down
+            } else {
+                down.contains(*code)
+            };
             let rising = pressed && !counter.down;
             counter.step(pressed);
             if rising {
@@ -530,7 +547,9 @@ impl InputState {
                 match source {
                     InputSource::Keyboard => self.keylast = i64::from(*code),
 
-                    InputSource::Mouse if matches!(*code, 1 | 2 | 4) => self.mouselast = i64::from(*code),
+                    InputSource::Mouse if matches!(*code, 1 | 2 | 4) => {
+                        self.mouselast = i64::from(*code)
+                    }
                     _ => {}
                 }
             }
@@ -590,7 +609,11 @@ impl InputState {
         self.code_overrides.insert(id, value);
     }
 
-    pub fn text_advance_requested(&self, click_buttons: &[i64; 4], skip_buttons: &[i64; 4]) -> bool {
+    pub fn text_advance_requested(
+        &self,
+        click_buttons: &[i64; 4],
+        skip_buttons: &[i64; 4],
+    ) -> bool {
         self.text_click_requested(click_buttons) || self.text_skip_requested(skip_buttons)
     }
 
@@ -722,7 +745,10 @@ fn code_of_button_name(name: &str) -> Option<u16> {
 
 fn pad_code_of_name(rest: &str) -> Option<u16> {
     let (kind, rest) = rest.split_once(|c: char| c.is_ascii_digit())?;
-    let number = rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>();
+    let number = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>();
     let pad: i64 = number.parse().ok()?;
     let code = match kind {
         "UP" => pad_dir_code(0, pad),
@@ -770,7 +796,11 @@ mod tests {
         }
         assert_eq!(st.counter("KEY_Z"), -10, "10 frames after release = -10");
         st.advance(11, &tl);
-        assert_eq!(st.counter("KEY_Z"), 1, "a fresh press restarts counting from 1");
+        assert_eq!(
+            st.counter("KEY_Z"),
+            1,
+            "a fresh press restarts counting from 1"
+        );
         st.advance(12, &tl);
         assert_eq!(st.counter("KEY_Z"), 2, "still held = 2");
     }
@@ -827,7 +857,11 @@ mod tests {
         let before = st.counter("KEY_Z");
         st.apply_input(Some(false), None, None);
         st.advance(1, &tl);
-        assert_eq!(st.counter("KEY_Z"), before, "counters freeze while KEY is disabled");
+        assert_eq!(
+            st.counter("KEY_Z"),
+            before,
+            "counters freeze while KEY is disabled"
+        );
         st.apply_input(Some(true), None, None);
         st.advance(2, &tl);
         assert_eq!(
@@ -841,12 +875,20 @@ mod tests {
     fn script_write_is_clamped_by_physical_state() {
         let mut st = InputState::new();
         st.set_counter("MOUSE_L", 5);
-        assert_eq!(st.counter("MOUSE_L"), 0, "positive values clear to 0 when not held");
+        assert_eq!(
+            st.counter("MOUSE_L"),
+            0,
+            "positive values clear to 0 when not held"
+        );
         let mut tl = InputTimeline::new();
         tl.set(0, InputFrame::new(["MOUSE_L"]));
         st.advance(0, &tl);
         st.set_counter("MOUSE_L", 5);
-        assert_eq!(st.counter("MOUSE_L"), 5, "positive values persist while held");
+        assert_eq!(
+            st.counter("MOUSE_L"),
+            5,
+            "positive values persist while held"
+        );
         st.set_counter("MOUSE_L", 0);
         assert_eq!(st.counter("MOUSE_L"), 0, "writing 0 while held clears");
     }
@@ -854,7 +896,10 @@ mod tests {
     #[test]
     fn wheel_pulse_is_one_frame() {
         let mut tl = InputTimeline::new();
-        tl.set(0, InputFrame::new(std::iter::empty::<&str>()).with_pulse("MOUSE_U"));
+        tl.set(
+            0,
+            InputFrame::new(std::iter::empty::<&str>()).with_pulse("MOUSE_U"),
+        );
         tl.set(1, InputFrame::new(std::iter::empty::<&str>()));
         let mut st = InputState::new();
         st.advance(0, &tl);
@@ -891,7 +936,11 @@ mod tests {
         tl.set(0, InputFrame::new(["KEY_Z"]));
         st.advance(0, &tl);
         st.set_counter_code(0x5a, 7);
-        assert_eq!(st.inp(0x5a).unwrap(), 7, "positive values persist while held");
+        assert_eq!(
+            st.inp(0x5a).unwrap(),
+            7,
+            "positive values persist while held"
+        );
     }
 
     #[test]

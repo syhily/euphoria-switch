@@ -6,7 +6,9 @@ fn main() {
     let frames = args
         .get(2)
         .map_or(900, |value| value.parse::<u32>().expect("frame count"));
-    let shot = args.get(3).map_or("target/euphoria-smoke.png", String::as_str);
+    let shot = args
+        .get(3)
+        .map_or("target/euphoria-smoke.png", String::as_str);
     let click_interval = args
         .get(4)
         .map_or(0, |value| value.parse::<u32>().expect("click interval"));
@@ -21,7 +23,9 @@ fn main() {
         }
         engine.tick().expect("running game frames");
     }
-    let bytes = engine.write_png(Path::new(shot)).expect("writing screenshots");
+    let bytes = engine
+        .write_png(Path::new(shot))
+        .expect("writing screenshots");
     let report = engine.last_report();
     let viewport = engine.viewport();
     println!(

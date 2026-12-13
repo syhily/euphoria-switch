@@ -64,7 +64,7 @@ impl YssdSave {
 
         if capacity > usize::from(u16::MAX) + 1 {
             return Err(Diag::fatal(code::LIMIT, Boundary::Format)
-                .at_data(origin, 0x0C)
+                .at_data(origin, 0x0c)
                 .with_detail(format!(
                     "YSSD offset table capacity {capacity:#x} exceeds the 16-bit block slot cap"
                 )));
@@ -74,13 +74,18 @@ impl YssdSave {
             .and_then(|bytes| 0x10usize.checked_add(bytes))
             .ok_or_else(|| {
                 Diag::fatal(code::LIMIT, Boundary::Format)
-                    .at_data(origin, 0x0C)
+                    .at_data(origin, 0x0c)
                     .with_detail(format!(
                         "YSSD offset table capacity {capacity:#x} overflows the table length"
                     ))
             })?;
         if buf.len() < table_end {
-            return Err(truncated(origin, table_end, buf.len(), "YSSD header + offset table"));
+            return Err(truncated(
+                origin,
+                table_end,
+                buf.len(),
+                "YSSD header + offset table",
+            ));
         }
         let mut entries = Vec::new();
         let mut index: std::collections::BTreeMap<u32, u16> = Default::default();
@@ -102,7 +107,9 @@ impl YssdSave {
                 .ok_or_else(|| {
                     Diag::fatal(code::COUNT, Boundary::Format)
                         .at_data(origin, at as u64)
-                        .with_detail(format!("YSSD block {i} has DNO={dno} outside 1..={capacity}"))
+                        .with_detail(format!(
+                            "YSSD block {i} has DNO={dno} outside 1..={capacity}"
+                        ))
                 })?;
             if index.contains_key(&dno) {
                 return Err(Diag::fatal(code::COUNT, Boundary::Format)
@@ -155,7 +162,11 @@ impl YssdSave {
         })
     }
 
-    fn parse_legacy(header: &crate::container::Header, buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
+    fn parse_legacy(
+        header: &crate::container::Header,
+        buf: &[u8],
+        origin: &[u8],
+    ) -> Result<Self, Diag> {
         let count = header.word08 as usize;
         let mut entries = Vec::with_capacity(count);
         let mut index: std::collections::BTreeMap<u32, u16> = Default::default();
@@ -166,7 +177,12 @@ impl YssdSave {
                 .checked_add(8)
                 .ok_or_else(|| limit(origin, at as u64, "YSSD legacy record header"))?;
             if head_end > buf.len() {
-                return Err(truncated(origin, head_end, buf.len(), "YSSD legacy record header"));
+                return Err(truncated(
+                    origin,
+                    head_end,
+                    buf.len(),
+                    "YSSD legacy record header",
+                ));
             }
             let dno = u32_at(buf, at);
 
@@ -239,35 +255,59 @@ impl YssdSave {
 
 fn legacy_value_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<usize, Diag> {
     if at + 8 > buf.len() {
-        return Err(truncated(origin, at + 8, buf.len(), "YSSD legacy value header"));
+        return Err(truncated(
+            origin,
+            at + 8,
+            buf.len(),
+            "YSSD legacy value header",
+        ));
     }
     let ty = u32_at(buf, at);
     if !matches!(ty, 1..=3) {
         return Err(Diag::fatal(code::COUNT, Boundary::Format)
             .at_data(origin, at as u64)
-            .with_detail(format!("YSSD legacy record DNO={dno}: value type {ty} outside 1..=3")));
+            .with_detail(format!(
+                "YSSD legacy record DNO={dno}: value type {ty} outside 1..=3"
+            )));
     }
     let dim = u32_at(buf, at + 4) as usize;
     if dim > 8 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, (at + 4) as u64)
-            .with_detail(format!("YSSD legacy record DNO={dno}: dimensions {dim} > 8")));
+            .with_detail(format!(
+                "YSSD legacy record DNO={dno}: dimensions {dim} > 8"
+            )));
     }
     let head = at + 8 + dim * 4 + 4;
     if head > buf.len() {
-        return Err(truncated(origin, head, buf.len(), "YSSD legacy value boundary"));
+        return Err(truncated(
+            origin,
+            head,
+            buf.len(),
+            "YSSD legacy value boundary",
+        ));
     }
     let dlen = u32_at(buf, at + 8 + dim * 4) as usize;
     let end = head
         .checked_add(dlen)
         .ok_or_else(|| limit(origin, head as u64, "YSSD legacy value payload"))?;
     if end > buf.len() {
-        return Err(truncated(origin, end, buf.len(), "YSSD legacy value payload"));
+        return Err(truncated(
+            origin,
+            end,
+            buf.len(),
+            "YSSD legacy value payload",
+        ));
     }
     Ok(end)
 }
 
-pub fn zlib_decompress(src: &[u8], expected_len: u32, origin: &[u8], dno: u32) -> Result<Vec<u8>, Diag> {
+pub fn zlib_decompress(
+    src: &[u8],
+    expected_len: u32,
+    origin: &[u8],
+    dno: u32,
+) -> Result<Vec<u8>, Diag> {
     let mut out = Vec::with_capacity(expected_len as usize);
     let mut decoder = flate2::read::ZlibDecoder::new(src);
     decoder
@@ -298,11 +338,15 @@ pub fn zlib_compress_level9(raw: &[u8]) -> Vec<u8> {
 }
 
 fn zlib_compress(raw: &[u8], level: u32) -> Vec<u8> {
-    let mut encoder =
-        flate2::write::ZlibEncoder::new(Vec::with_capacity(raw.len() / 2 + 64), flate2::Compression::new(level));
+    let mut encoder = flate2::write::ZlibEncoder::new(
+        Vec::with_capacity(raw.len() / 2 + 64),
+        flate2::Compression::new(level),
+    );
 
     let _ = encoder.write_all(raw);
-    encoder.finish().expect("ZlibEncoder finish over Vec never fails")
+    encoder
+        .finish()
+        .expect("ZlibEncoder finish over Vec never fails")
 }
 
 fn codec_diag(origin: &[u8], dno: u32, detail: String) -> Diag {
@@ -385,13 +429,26 @@ impl YssdValue {
         let dims_at = 8;
         let dlen_at = dims_at + dim * 4;
         if raw.len() < dlen_at + 4 {
-            return Err(truncated(origin, dlen_at + 4, raw.len(), "YSSD value payload boundary"));
+            return Err(truncated(
+                origin,
+                dlen_at + 4,
+                raw.len(),
+                "YSSD value payload boundary",
+            ));
         }
-        let dims: Vec<u32> = raw[dims_at..dlen_at].chunks_exact(4).map(u32_at_nocopy).collect();
+        let dims: Vec<u32> = raw[dims_at..dlen_at]
+            .chunks_exact(4)
+            .map(u32_at_nocopy)
+            .collect();
         let dlen = u32_at(raw, dlen_at) as usize;
         let data_at = dlen_at + 4;
         if dlen > raw.len().saturating_sub(data_at) {
-            return Err(truncated(origin, data_at + dlen, raw.len(), "YSSD value payload data"));
+            return Err(truncated(
+                origin,
+                data_at + dlen,
+                raw.len(),
+                "YSSD value payload data",
+            ));
         }
         let data = raw[data_at..data_at + dlen].to_vec();
 
@@ -478,7 +535,9 @@ impl BlockCodec {
         match value.trim().to_ascii_lowercase().as_str() {
             "zlib" => Ok(Self::Zlib),
             "snappy" => Ok(Self::Snappy),
-            other => Err(format!("save_codec accepts only zlib|snappy, got `{other}`")),
+            other => Err(format!(
+                "save_codec accepts only zlib|snappy, got `{other}`"
+            )),
         }
     }
 
@@ -491,8 +550,8 @@ impl BlockCodec {
 
     pub const fn default_container_version(self) -> u32 {
         match self {
-            Self::Zlib => 0x1E0,
-            Self::Snappy => 0x1E1,
+            Self::Zlib => 0x1e0,
+            Self::Snappy => 0x1e1,
         }
     }
 
@@ -520,7 +579,7 @@ pub const MEM_PACK_DNO: u32 = 1024;
 
 fn looks_like_zlib(src: &[u8]) -> bool {
     match src {
-        [cmf, flg, ..] => cmf & 0x0F == 8 && (u32::from(*cmf) * 256 + u32::from(*flg)) % 31 == 0,
+        [cmf, flg, ..] => cmf & 0x0f == 8 && (u32::from(*cmf) * 256 + u32::from(*flg)) % 31 == 0,
         _ => false,
     }
 }
@@ -531,7 +590,13 @@ pub fn encode_block_body(btype: u8, strict: u8, var_id: u16, raw_payload: &[u8])
 }
 
 #[must_use]
-pub fn encode_block_body_with(codec: BlockCodec, btype: u8, strict: u8, var_id: u16, raw_payload: &[u8]) -> Vec<u8> {
+pub fn encode_block_body_with(
+    codec: BlockCodec,
+    btype: u8,
+    strict: u8,
+    var_id: u16,
+    raw_payload: &[u8],
+) -> Vec<u8> {
     let compressed = codec.compress(raw_payload);
     assemble_block_body(btype, strict, var_id, raw_payload.len(), &compressed)
 }
@@ -542,7 +607,13 @@ pub fn encode_block_body_zlib9(btype: u8, strict: u8, var_id: u16, raw_payload: 
     assemble_block_body(btype, strict, var_id, raw_payload.len(), &compressed)
 }
 
-fn assemble_block_body(btype: u8, strict: u8, var_id: u16, raw_len: usize, compressed: &[u8]) -> Vec<u8> {
+fn assemble_block_body(
+    btype: u8,
+    strict: u8,
+    var_id: u16,
+    raw_len: usize,
+    compressed: &[u8],
+) -> Vec<u8> {
     let mut out = Vec::with_capacity(12 + compressed.len());
     out.push(btype);
     out.push(strict);
@@ -649,7 +720,12 @@ impl YssdLegacyWriter {
 
 fn legacy_image_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<usize, Diag> {
     if at + 8 > buf.len() {
-        return Err(truncated(origin, at + 8, buf.len(), "YSSD legacy image header"));
+        return Err(truncated(
+            origin,
+            at + 8,
+            buf.len(),
+            "YSSD legacy image header",
+        ));
     }
     let a_len = u32_at(buf, at) as usize;
     let b_len = u32_at(buf, at + 4) as usize;
@@ -663,7 +739,9 @@ fn legacy_image_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<us
     if b_len == 0 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, (at + 4) as u64)
-            .with_detail(format!("YSSD legacy record DNO={dno}: image B segment length is 0")));
+            .with_detail(format!(
+                "YSSD legacy record DNO={dno}: image B segment length is 0"
+            )));
     }
     let end = at
         .checked_add(8)
@@ -671,7 +749,12 @@ fn legacy_image_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<us
         .and_then(|n| n.checked_add(b_len))
         .ok_or_else(|| limit(origin, at as u64, "YSSD legacy image payload"))?;
     if end > buf.len() {
-        return Err(truncated(origin, end, buf.len(), "YSSD legacy image payload"));
+        return Err(truncated(
+            origin,
+            end,
+            buf.len(),
+            "YSSD legacy image payload",
+        ));
     }
     Ok(end)
 }
@@ -732,7 +815,12 @@ impl YssdSubBlock {
     }
 }
 
-fn decompress_payload(src: &[u8], expected_len: u32, origin: &[u8], dno: u32) -> Result<Vec<u8>, Diag> {
+fn decompress_payload(
+    src: &[u8],
+    expected_len: u32,
+    origin: &[u8],
+    dno: u32,
+) -> Result<Vec<u8>, Diag> {
     match zlib_decompress(src, expected_len, origin, dno) {
         Ok(raw) => Ok(raw),
         Err(zlib_err) => match crate::snappy::decompress(src, expected_len) {
@@ -848,7 +936,10 @@ mod tests {
 
         assert_eq!(
             compressed,
-            [0x78, 0x01, 0x63, 0x64, 0x80, 0x00, 0x0e, 0x20, 0xc5, 0x0a, 0x65, 0x03, 0x00, 0x00, 0xb0, 0x00, 0x0f,]
+            [
+                0x78, 0x01, 0x63, 0x64, 0x80, 0x00, 0x0e, 0x20, 0xc5, 0x0a, 0x65, 0x03, 0x00, 0x00,
+                0xb0, 0x00, 0x0f,
+            ]
         );
         let back = YssdValue::parse(
             &zlib_decompress(&compressed, payload.to_bytes().len() as u32, b"t", 1).expect("zlib"),
@@ -904,7 +995,10 @@ mod tests {
         bad.extend_from_slice(&9u32.to_le_bytes());
         bad.extend_from_slice(&0u32.to_le_bytes());
         bad.extend_from_slice(&0u32.to_le_bytes());
-        assert_eq!(YssdValue::parse(&bad, b"t", 7).expect_err("type").code, code::COUNT);
+        assert_eq!(
+            YssdValue::parse(&bad, b"t", 7).expect_err("type").code,
+            code::COUNT
+        );
     }
 
     #[test]
@@ -913,9 +1007,12 @@ mod tests {
         bad_magic.extend_from_slice(&0x1234u32.to_le_bytes());
         bad_magic.extend_from_slice(&[0u8; 8]);
         bad_magic.resize(DEFAULT_TABLE_END, 0);
-        assert_eq!(YssdSave::parse(&bad_magic, b"t").expect_err("magic").code, code::MAGIC);
+        assert_eq!(
+            YssdSave::parse(&bad_magic, b"t").expect_err("magic").code,
+            code::MAGIC
+        );
 
-        for version in [0x138u32, 0x1E0, 0x1E1, 0x1EF] {
+        for version in [0x138u32, 0x1e0, 0x1e1, 0x1ef] {
             let mut bytes = Vec::new();
             bytes.extend_from_slice(b"YSSD");
             bytes.extend_from_slice(&version.to_le_bytes());
@@ -951,7 +1048,7 @@ mod tests {
     fn parse_uses_header_capacity_not_a_constant() {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"YSSD");
-        bytes.extend_from_slice(&0x1E1u32.to_le_bytes());
+        bytes.extend_from_slice(&0x1e1u32.to_le_bytes());
         bytes.extend_from_slice(&1u32.to_le_bytes());
 
         bytes.extend_from_slice(&4u32.to_le_bytes());
@@ -992,7 +1089,8 @@ mod tests {
         let block_at = bytes.len() as u32;
         bytes[table_at..table_at + 4].copy_from_slice(&block_at.to_le_bytes());
         for slot in 1..4 {
-            bytes[table_at + slot * 4..table_at + slot * 4 + 4].copy_from_slice(&0xDEAD_BEEFu32.to_le_bytes());
+            bytes[table_at + slot * 4..table_at + slot * 4 + 4]
+                .copy_from_slice(&0xdead_beefu32.to_le_bytes());
         }
         bytes.extend_from_slice(&1u32.to_le_bytes());
 
@@ -1014,11 +1112,11 @@ mod tests {
 
     #[test]
     fn writer_preserves_requested_version() {
-        let mut writer = YssdWriter::new(0x1E1);
+        let mut writer = YssdWriter::new(0x1e1);
         writer.set_block(1, encode_block_body(0, 1, 0x0a44, &[0u8; 8]));
         let bytes = writer.build();
         let save = YssdSave::parse(&bytes, b"t").expect("parse");
-        assert_eq!(save.version, 0x1E1);
+        assert_eq!(save.version, 0x1e1);
     }
 
     #[test]
@@ -1046,7 +1144,7 @@ mod tests {
         assert_eq!(&bytes[..4], b"YSSD");
         assert_eq!(u32_at(&bytes, 4), 0x107);
         assert_eq!(u32_at(&bytes, 8), 2);
-        assert_eq!(u32_at(&bytes, 0x0C), 0);
+        assert_eq!(u32_at(&bytes, 0x0c), 0);
         let save = YssdSave::parse(&bytes, b"t").expect("parse legacy");
         assert_eq!(save.layout, YssdLayout::Legacy);
         assert_eq!(
@@ -1055,7 +1153,10 @@ mod tests {
             "records are ascending by id"
         );
         assert_eq!(
-            save.entry(2010).expect("dno 2010").decompress(b"t").unwrap(),
+            save.entry(2010)
+                .expect("dno 2010")
+                .decompress(b"t")
+                .unwrap(),
             second.to_bytes()
         );
 
@@ -1094,8 +1195,8 @@ mod tests {
 
     #[test]
     fn legacy_image_record_is_length_closed() {
-        let a = vec![0xAAu8; 0x2B0];
-        let b = vec![0xBBu8; 4 * 3 * 4];
+        let a = vec![0xaau8; 0x2b0];
+        let b = vec![0xbbu8; 4 * 3 * 4];
         let mut raw = Vec::new();
         raw.extend_from_slice(&(a.len() as u32).to_le_bytes());
         raw.extend_from_slice(&(b.len() as u32).to_le_bytes());

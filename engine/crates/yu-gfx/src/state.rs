@@ -11,26 +11,27 @@ use yu_rt::event::{ArgValue, Domain, VmEvent};
 use yu_rt::tables::TableSet;
 use yu_rt::value::Value;
 
-use crate::error;
 use crate::frame::{
-    probe_order_from_codes, probe_order_from_codes_v500, Clear, ColorSpace, CompositorFrame, TextureFilter, Viewport,
-    WindowState,
+    probe_order_from_codes, probe_order_from_codes_v500, Clear, ColorSpace, CompositorFrame,
+    TextureFilter, Viewport, WindowState,
 };
 use crate::layer::{
-    BlendConfidence, BlendMode, CopyId, EngineValue, ImageFormat, Layer, LayerId, LayerKind, LayerStatus, MovieInfo,
-    MovieOverlay, MovieState, SizeU32, SubtitleOverlay, TextureRef, Transition,
+    BlendConfidence, BlendMode, CopyId, EngineValue, ImageFormat, Layer, LayerId, LayerKind,
+    LayerStatus, MovieInfo, MovieOverlay, MovieState, SizeU32, SubtitleOverlay, TextureRef,
+    Transition,
 };
 use crate::op::{
-    CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase, Op, OpStatus,
+    CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase,
+    Op, OpStatus,
 };
 use crate::pass::{Pass, PassTarget};
-use crate::path;
 use crate::table::ParamTable;
 use crate::text::{
-    TextDraw, TextDrawKey, TextFlagsSource, TextGlyph, TextGlyphStyle, TextLayoutFrame, TextRun, TextStyle,
-    MAX_TEXT_DRAWS_PER_LAYER,
+    TextDraw, TextDrawKey, TextFlagsSource, TextGlyph, TextGlyphStyle, TextLayoutFrame, TextRun,
+    TextStyle, MAX_TEXT_DRAWS_PER_LAYER,
 };
 use crate::transition::{MaskTransform, TransitionDraw};
+use crate::{error, path};
 
 struct OwnedArg {
     name: Option<std::rc::Rc<str>>,
@@ -111,7 +112,13 @@ fn gfx_cmd_trace() -> bool {
     *ON.get_or_init(|| std::env::var_os("YU_GFX_CMD_TRACE").is_some())
 }
 
-fn trace_domain_call(domain: Domain, name: &str, args: &[ArgValue], frame: u64, call: Option<(u32, u32)>) {
+fn trace_domain_call(
+    domain: Domain,
+    name: &str,
+    args: &[ArgValue],
+    frame: u64,
+    call: Option<(u32, u32)>,
+) {
     if !gfx_cmd_trace() || !matches!(domain, Domain::Graphics | Domain::Window | Domain::Movie) {
         return;
     }
@@ -372,7 +379,8 @@ pub struct GfxState {
 
     snapshot_layers_rev: u64,
 
-    snapshot_layers_cache: std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
+    snapshot_layers_cache:
+        std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
 
     #[cfg(feature = "capture-probe")]
     screen_probe: std::cell::RefCell<Option<(LayerId, Option<crate::FrozenSurface>)>>,
@@ -483,7 +491,12 @@ fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<
 
 fn compact_image_log_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| matches!(std::env::var("YU_GFX_COMPACT_IMAGE_LOG").as_deref(), Ok("1" | "true")))
+    *ENABLED.get_or_init(|| {
+        matches!(
+            std::env::var("YU_GFX_COMPACT_IMAGE_LOG").as_deref(),
+            Ok("1" | "true")
+        )
+    })
 }
 
 impl GfxState {
@@ -535,7 +548,8 @@ impl GfxState {
             None => Vec::new(),
         };
         let idno_alias = params.names_for("CGINFO").is_some_and(|names| {
-            names.iter().flatten().any(|n| &**n == "NO") && !names.iter().flatten().any(|n| &**n == "IDNO")
+            names.iter().flatten().any(|n| &**n == "NO")
+                && !names.iter().flatten().any(|n| &**n == "IDNO")
         });
         let text_codec = config.display.default;
         let mut s = Self {
@@ -661,7 +675,15 @@ impl GfxState {
             .snapshot_files
             .iter()
             .filter(|(id, file)| file.as_slice() == key && !self.snapshot_sizes.contains_key(id))
-            .map(|(id, _)| (*id, self.snapshot_regions.get(id).copied().unwrap_or(CopyRegion::Full)))
+            .map(|(id, _)| {
+                (
+                    *id,
+                    self.snapshot_regions
+                        .get(id)
+                        .copied()
+                        .unwrap_or(CopyRegion::Full),
+                )
+            })
             .collect();
         for (id, region) in pending {
             if let Some((display, origin)) = snapshot_region_display(size, region) {
@@ -684,7 +706,11 @@ impl GfxState {
                 base = Some(*size);
             } else if let Some(file) = self.snapshot_files.get(&current) {
                 if let Some(size) = self.asset_sizes.get(file) {
-                    let region = self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full);
+                    let region = self
+                        .snapshot_regions
+                        .get(&current)
+                        .copied()
+                        .unwrap_or(CopyRegion::Full);
                     base = snapshot_region_display(*size, region).map(|(display, _)| display);
                 }
             }
@@ -695,7 +721,12 @@ impl GfxState {
                 return Some(size);
             }
             let source = self.snapshot_sources.get(&current)?;
-            regions.push(self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full));
+            regions.push(
+                self.snapshot_regions
+                    .get(&current)
+                    .copied()
+                    .unwrap_or(CopyRegion::Full),
+            );
             current = *source;
         }
         None
@@ -782,7 +813,11 @@ impl GfxState {
         self.font_families = families;
     }
 
-    pub fn set_font_selection_meta(&mut self, default_name: Option<Vec<u8>>, engine_families: Vec<Vec<u8>>) {
+    pub fn set_font_selection_meta(
+        &mut self,
+        default_name: Option<Vec<u8>>,
+        engine_families: Vec<Vec<u8>>,
+    ) {
         self.font_default_name = default_name;
         self.font_engine_families = engine_families;
     }
@@ -803,11 +838,17 @@ impl GfxState {
         self.nodes.get(id).map(|n| n.layer.as_ref())
     }
 
-    pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static) {
+    pub fn set_text_rasterizer(
+        &mut self,
+        rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static,
+    ) {
         self.text_rasterizer = Some(Box::new(rasterize));
     }
 
-    pub fn set_glyph_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
+    pub fn set_glyph_loader(
+        &mut self,
+        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
         self.glyph_loader = Some(Box::new(load));
     }
 
@@ -824,11 +865,14 @@ impl GfxState {
         copies: &'a [CopyOp],
         images: &'a [ImageOp],
     ) -> impl Iterator<Item = CopyId> + 'a {
-        let bases = copies.iter().filter_map(|op| op.dest_texture_before.as_ref()).chain(
-            images
-                .iter()
-                .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
-        );
+        let bases = copies
+            .iter()
+            .filter_map(|op| op.dest_texture_before.as_ref())
+            .chain(
+                images
+                    .iter()
+                    .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
+            );
         screens
             .values()
             .flat_map(|snap| snap.snapshot_textures.iter().copied())
@@ -842,7 +886,9 @@ impl GfxState {
         let mut orphaned: rustc_hash::FxHashSet<_> = self
             .copy_log
             .iter()
-            .filter(|op| !self.nodes.contains_key(&op.dest) && !self.snapshot_reads.contains_key(&op.id))
+            .filter(|op| {
+                !self.nodes.contains_key(&op.dest) && !self.snapshot_reads.contains_key(&op.id)
+            })
             .map(|op| op.id)
             .collect();
         if orphaned.is_empty() {
@@ -908,23 +954,35 @@ impl GfxState {
             || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
     }
 
-    fn layer_surface_with(&self, id: &LayerId, edit: Option<&SurfaceEdit<'_>>) -> Option<crate::FrozenSurface> {
+    fn layer_surface_with(
+        &self,
+        id: &LayerId,
+        edit: Option<&SurfaceEdit<'_>>,
+    ) -> Option<crate::FrozenSurface> {
         let layer = self.layer(id)?;
         if self.surface_has_pending_draws(id) {
             return None;
         }
         match &layer.texture {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
-                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
+                layer.image_size().unwrap_or(SizeU32 {
+                    width: 1,
+                    height: 1,
+                }),
                 match edit {
-                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) if layer.image_size().is_some() => {
+                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..))
+                        if layer.image_size().is_some() =>
+                    {
                         layer.fill.unwrap_or([0, 0, 0, 255])
                     }
                     _ => layer.fill?,
                 },
             )
             .map(crate::FrozenSurface::Fill),
-            TextureRef::Asset(key) => self.resident_assets.freeze(key).map(crate::FrozenSurface::Asset),
+            TextureRef::Asset(key) => self
+                .resident_assets
+                .freeze(key)
+                .map(crate::FrozenSurface::Asset),
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
             _ => None,
         }
@@ -937,7 +995,10 @@ impl GfxState {
 
     #[must_use]
     pub fn hidden_leaf_count(&self) -> usize {
-        self.nodes.values().filter(|node| node.hidden_leaf()).count()
+        self.nodes
+            .values()
+            .filter(|node| node.hidden_leaf())
+            .count()
     }
 
     #[must_use]
@@ -1001,11 +1062,13 @@ impl GfxState {
 
     pub fn apply_text_frame(&mut self, frame: &yu_rt::text::TextFrame) {
         let id = text_layer_path(&frame.layer_id);
-        let changed =
-            self.text_surface.layer.as_ref() != Some(&id) || self.text_surface.page_seq != frame.page_clear_seq;
+        let changed = self.text_surface.layer.as_ref() != Some(&id)
+            || self.text_surface.page_seq != frame.page_clear_seq;
         let pending_style = self.style.clone();
         let pending_changed = self.text_pending.as_ref().is_none_or(|p| {
-            p.bytes != frame.bytes || p.flags.as_deref() != Some(frame.flags.as_slice()) || p.style != pending_style
+            p.bytes != frame.bytes
+                || p.flags.as_deref() != Some(frame.flags.as_slice())
+                || p.style != pending_style
         });
         if !changed && !pending_changed && frame.steps.is_empty() && self.current_text == id {
             return;
@@ -1233,7 +1296,8 @@ impl GfxState {
         f.clear = Clear::default_black();
         f.dx_mode = self.config.dx_mode;
         f.filter = self.config.filter;
-        f.image_probe_order.clone_from(&self.config.image_probe_order);
+        f.image_probe_order
+            .clone_from(&self.config.image_probe_order);
         f.color_space = ColorSpace::GammaEncodedSrgb8;
         let layer = Arc::new(Layer {
             id: LayerId::new(b":/MOVIE".to_vec()),
@@ -1290,17 +1354,20 @@ impl GfxState {
         f.clear = self.config.clear;
         f.filter = self.config.filter;
 
-        f.image_probe_order.clone_from(&self.config.image_probe_order);
+        f.image_probe_order
+            .clone_from(&self.config.image_probe_order);
         f.color_space = ColorSpace::GammaEncodedSrgb8;
-        f.image_prefixes.extend(
-            self.baked_images
-                .borrow()
-                .iter()
-                .filter_map(|(id, (texture, alpha, seq))| {
-                    let layer = &self.nodes.get(id)?.layer;
-                    (&layer.texture == texture && layer.alpha == *alpha).then(|| (id.clone(), *seq))
-                }),
-        );
+        f.image_prefixes
+            .extend(
+                self.baked_images
+                    .borrow()
+                    .iter()
+                    .filter_map(|(id, (texture, alpha, seq))| {
+                        let layer = &self.nodes.get(id)?.layer;
+                        (&layer.texture == texture && layer.alpha == *alpha)
+                            .then(|| (id.clone(), *seq))
+                    }),
+            );
 
         let mut passes = Vec::new();
 
@@ -1337,13 +1404,15 @@ impl GfxState {
 
             let node = self.nodes.get(target)?;
 
-            let baked = self
-                .baked_images
-                .borrow()
-                .get(target)
-                .is_some_and(|(texture, alpha, seq)| {
-                    *texture == node.layer.texture && *alpha == node.layer.alpha && i.seq <= *seq
-                });
+            let baked =
+                self.baked_images
+                    .borrow()
+                    .get(target)
+                    .is_some_and(|(texture, alpha, seq)| {
+                        *texture == node.layer.texture
+                            && *alpha == node.layer.alpha
+                            && i.seq <= *seq
+                    });
             if baked {
                 return None;
             }
@@ -1388,9 +1457,12 @@ impl GfxState {
         };
 
         let mut skipped_copies: rustc_hash::FxHashSet<CopyId> = rustc_hash::FxHashSet::default();
-        let mut copy_overrides: rustc_hash::FxHashMap<LayerId, (CopyId, TextureRef)> = rustc_hash::FxHashMap::default();
+        let mut copy_overrides: rustc_hash::FxHashMap<LayerId, (CopyId, TextureRef)> =
+            rustc_hash::FxHashMap::default();
         for c in &self.copy_log {
-            if c.status != OpStatus::Executable || !matches!(c.kind, CopyKind::Copy | CopyKind::Copy2) {
+            if c.status != OpStatus::Executable
+                || !matches!(c.kind, CopyKind::Copy | CopyKind::Copy2)
+            {
                 continue;
             }
             let dest_holds = self
@@ -1422,7 +1494,9 @@ impl GfxState {
             }
             if skipped_copies.contains(&c.id) {
                 let source = match &c.source {
-                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => id.display().to_string(),
+                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => {
+                        id.display().to_string()
+                    }
                 };
                 f.diagnostics.push(crate::error::FrameDiag::new(
                     error::code::COPY_SNAPSHOT_MISSING,
@@ -1462,7 +1536,9 @@ impl GfxState {
                 continue;
             }
             if c.status == OpStatus::Executable {
-                self.pending_copies.borrow_mut().insert(c.id, c.dest.clone());
+                self.pending_copies
+                    .borrow_mut()
+                    .insert(c.id, c.dest.clone());
             }
 
             match &c.source {
@@ -1577,7 +1653,9 @@ impl GfxState {
 
                     match self.nodes.get(target) {
                         Some(node) => baked.get(target).is_some_and(|(texture, alpha, seq)| {
-                            *texture == node.layer.texture && *alpha == node.layer.alpha && i.seq <= *seq
+                            *texture == node.layer.texture
+                                && *alpha == node.layer.alpha
+                                && i.seq <= *seq
                         }),
                         None => {
                             !snapshot_layers.contains(target)
@@ -1594,15 +1672,20 @@ impl GfxState {
                 continue;
             }
             let target = i.target.as_ref().unwrap_or(&i.source);
-            if old_copy_base(i).is_some_and(|id| !needed_snapshots.contains(&id)) && !snapshot_layers.contains(target) {
+            if old_copy_base(i).is_some_and(|id| !needed_snapshots.contains(&id))
+                && !snapshot_layers.contains(target)
+            {
                 continue;
             }
 
-            let target_live =
-                snapshot_layers.contains(target) || readers.contains(target) || needed_sources.contains(target);
+            let target_live = snapshot_layers.contains(target)
+                || readers.contains(target)
+                || needed_sources.contains(target);
             let replayable = self.nodes.contains_key(&i.source) || i.source_texture.is_some();
 
-            let base_ok = target_live || i.target_base.is_some() || (target == &i.source && i.source_texture.is_some());
+            let base_ok = target_live
+                || i.target_base.is_some()
+                || (target == &i.source && i.source_texture.is_some());
             if replayable && base_ok && (target_live || needed_sources.contains(target)) {
                 emit_flags[idx] = true;
                 needed_sources.insert(i.source.clone());
@@ -1625,7 +1708,10 @@ impl GfxState {
                         None => &op.source,
                     };
                     if let Some(node) = self.nodes.get(target) {
-                        let (fx, fy) = (node.layer.transform.x.fract(), node.layer.transform.y.fract());
+                        let (fx, fy) = (
+                            node.layer.transform.x.fract(),
+                            node.layer.transform.y.fract(),
+                        );
                         op.x = op.x.map(|v| v + fx);
                         op.x2 = op.x2.map(|v| v + fx);
                         op.y = op.y.map(|v| v + fy);
@@ -1633,9 +1719,10 @@ impl GfxState {
                     }
                 }
                 if let Some(node) = self.nodes.get(target) {
-                    self.pending_baked
-                        .borrow_mut()
-                        .insert(target.clone(), (node.layer.texture.clone(), node.layer.alpha, op.seq));
+                    self.pending_baked.borrow_mut().insert(
+                        target.clone(),
+                        (node.layer.texture.clone(), node.layer.alpha, op.seq),
+                    );
                 }
                 texture_ops.push((op.seq, Op::Image(op)));
             }
@@ -1662,7 +1749,9 @@ impl GfxState {
                 let mut synthetic = (*original).clone();
 
                 let mut name = format!("__copy_screen_snapshot_{}", id.0);
-                while self.nodes.contains_key(name.as_bytes()) || snapshot.layer_ids.contains(name.as_bytes()) {
+                while self.nodes.contains_key(name.as_bytes())
+                    || snapshot.layer_ids.contains(name.as_bytes())
+                {
                     name.push('_');
                 }
                 synthetic.dest = LayerId::new(name.into_bytes());
@@ -1698,9 +1787,21 @@ impl GfxState {
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
             if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                self.emit_children_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
             } else {
-                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                self.emit_node_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
             }
         }
 
@@ -1747,7 +1848,10 @@ impl GfxState {
 
         {
             let mut cache = self.windows_cache.borrow_mut();
-            if cache.as_ref().is_none_or(|(rev, _)| *rev != self.windows_rev) {
+            if cache
+                .as_ref()
+                .is_none_or(|(rev, _)| *rev != self.windows_rev)
+            {
                 let view: Vec<WindowState> = self.windows.values().cloned().collect();
                 *cache = Some((self.windows_rev, view));
             }
@@ -1783,11 +1887,12 @@ impl GfxState {
         let baked = self.baked_images.borrow();
         let copies = self.baked_copies.borrow();
         let mut extra = rustc_hash::FxHashSet::default();
-        for id in active_ids
-            .iter()
-            .chain(baked.keys())
-            .chain(self.copy_log.iter().filter(|c| copies.contains(&c.id)).map(|c| &c.dest))
-        {
+        for id in active_ids.iter().chain(baked.keys()).chain(
+            self.copy_log
+                .iter()
+                .filter(|c| copies.contains(&c.id))
+                .map(|c| &c.dest),
+        ) {
             if let Some(node) = self.nodes.get(id) {
                 if node.hidden_leaf() && extra.insert(id) {
                     f.layers.push(project(node));
@@ -1835,7 +1940,9 @@ impl GfxState {
             if cache.as_ref().is_none_or(|(rev, _)| *rev != self.diags_rev) {
                 let view: Vec<error::FrameDiag> = {
                     let mut view: Vec<error::FrameDiag> = self.diags.values().cloned().collect();
-                    view.sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
+                    view.sort_by(|a, b| {
+                        (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail))
+                    });
                     view
                 };
                 *cache = Some((self.diags_rev, view));
@@ -1843,14 +1950,20 @@ impl GfxState {
             f.diagnostics.clone_from(
                 &cache
                     .as_ref()
-                    .expect("the diagnostic projection cache was already filled per generation above")
+                    .expect(
+                        "the diagnostic projection cache was already filled per generation above",
+                    )
                     .1,
             );
         }
 
         let mut extra_diags = false;
         for (id, texts) in &self.text_draws {
-            let images = texts.draws.iter().filter(|draw| draw.image.is_some()).count();
+            let images = texts
+                .draws
+                .iter()
+                .filter(|draw| draw.image.is_some())
+                .count();
             if images > 0 {
                 extra_diags = true;
                 f.diagnostics.push(crate::error::FrameDiag::new(
@@ -1868,8 +1981,9 @@ impl GfxState {
         }
 
         if extra_diags {
-            f.diagnostics
-                .sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
+            f.diagnostics.sort_by(|a, b| {
+                (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail))
+            });
         }
         f.frozen_pixels.extend(
             self.frozen_pixels
@@ -1998,7 +2112,8 @@ impl GfxState {
             .flat_map(|t| t.draws.iter().cloned())
             .collect::<Vec<_>>()
             .into();
-        *self.text_draws_cache.borrow_mut() = Some((self.text_draws_rev, std::sync::Arc::clone(&draws)));
+        *self.text_draws_cache.borrow_mut() =
+            Some((self.text_draws_rev, std::sync::Arc::clone(&draws)));
         draws
     }
 
@@ -2007,7 +2122,10 @@ impl GfxState {
     }
 
     fn text_revisions_now(&self) -> BTreeMap<LayerId, u64> {
-        self.text_draws.iter().map(|(id, t)| (id.clone(), t.revision)).collect()
+        self.text_draws
+            .iter()
+            .map(|(id, t)| (id.clone(), t.revision))
+            .collect()
     }
 
     #[cfg(feature = "capture-probe")]
@@ -2039,9 +2157,21 @@ impl GfxState {
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
             if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                self.emit_children_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
             } else {
-                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+                self.emit_node_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
             }
         }
         passes.push(Pass {
@@ -2247,7 +2377,10 @@ impl GfxState {
             ));
         };
         let Some(id) = id else {
-            return Err(error::recoverable(error::code::ARG_MISSING, "YMVINFO missing ID"));
+            return Err(error::recoverable(
+                error::code::ARG_MISSING,
+                "YMVINFO missing ID",
+            ));
         };
 
         let value = self
@@ -2263,7 +2396,11 @@ impl GfxState {
         Ok(Value::Int(value))
     }
 
-    fn query_cginfo(&self, args: &[ArgValue], sampler: Option<&mut dyn TextureSampler>) -> Result<Value, Diag> {
+    fn query_cginfo(
+        &self,
+        args: &[ArgValue],
+        sampler: Option<&mut dyn TextureSampler>,
+    ) -> Result<Value, Diag> {
         let resolved = self.params.resolve("CGINFO", args);
 
         let mut id: Option<&[u8]> = None;
@@ -2290,10 +2427,16 @@ impl GfxState {
                 },
                 Some("LET") => {}
                 Some("SET") => {
-                    set = Some(int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET", "integer"))?);
+                    set = Some(
+                        int_arg(r.value)
+                            .ok_or_else(|| arg_type_diag("CGINFO", "SET", "integer"))?,
+                    );
                 }
                 Some("SET2") => {
-                    set2 = Some(int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET2", "integer"))?);
+                    set2 = Some(
+                        int_arg(r.value)
+                            .ok_or_else(|| arg_type_diag("CGINFO", "SET2", "integer"))?,
+                    );
                 }
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
@@ -2326,12 +2469,17 @@ impl GfxState {
             ));
         };
         let Some(id) = id else {
-            return Err(error::recoverable(error::code::ARG_MISSING, "CGINFO missing ID"));
+            return Err(error::recoverable(
+                error::code::ARG_MISSING,
+                "CGINFO missing ID",
+            ));
         };
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
         path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
         if flag == "EXIST" {
-            return Ok(Value::Int(i64::from(self.nodes.contains_key(path_buf.as_slice()))));
+            return Ok(Value::Int(i64::from(
+                self.nodes.contains_key(path_buf.as_slice()),
+            )));
         }
         let Some(node) = self.nodes.get(path_buf.as_slice()) else {
             match flag {
@@ -2372,9 +2520,13 @@ impl GfxState {
             "Z" => Value::Int(layer.z),
             "MODE" => Value::Int(i64::from(layer.blend.code())),
 
-            "LINT" | "LINT2" if self.config.button_number_info => {
-                Value::Int(layer.extra.get(flag).and_then(EngineValue::as_int).unwrap_or(0))
-            }
+            "LINT" | "LINT2" if self.config.button_number_info => Value::Int(
+                layer
+                    .extra
+                    .get(flag)
+                    .and_then(EngineValue::as_int)
+                    .unwrap_or(0),
+            ),
             "T" => Value::Int(i64::from(layer.transition.as_ref().map_or(256, |t| t.t))),
             "TA" => Value::Int(i64::from(layer.transition.as_ref().map_or(0, |t| t.ta))),
             "TID" => Value::Str(
@@ -2387,7 +2539,9 @@ impl GfxState {
             "MFILE" => Value::Str(match &layer.texture {
                 TextureRef::Asset(key) => key.clone(),
                 TextureRef::Snapshot(id) => match self.frozen_surface(*id) {
-                    Some(surface) => surface.source_file().map_or_else(Vec::new, |file| file.to_vec()),
+                    Some(surface) => surface
+                        .source_file()
+                        .map_or_else(Vec::new, |file| file.to_vec()),
                     None => self.snapshot_files.get(id).cloned().unwrap_or_default(),
                 },
                 _ => Vec::new(),
@@ -2403,7 +2557,9 @@ impl GfxState {
                 let sampler = sampler.ok_or_else(|| {
                     error::unimplemented(
                         error::code::INFO_UNSUPPORTED,
-                        format!("CGINFO[{flag}] needs a texture sampler (not injected by the host)"),
+                        format!(
+                            "CGINFO[{flag}] needs a texture sampler (not injected by the host)"
+                        ),
                     )
                 })?;
 
@@ -2557,7 +2713,13 @@ impl GfxState {
         Ok(Value::Int(result))
     }
 
-    fn sample_beneath(&self, top: &Layer, mx: i64, my: i64, sampler: &mut dyn TextureSampler) -> Option<[u8; 4]> {
+    fn sample_beneath(
+        &self,
+        top: &Layer,
+        mx: i64,
+        my: i64,
+        sampler: &mut dyn TextureSampler,
+    ) -> Option<[u8; 4]> {
         let mut beneath: Vec<&Layer> = self
             .nodes
             .values()
@@ -2616,7 +2778,8 @@ impl GfxState {
             }
             let lx = mx - x0;
             let ly = my - y0;
-            if lx < 0 || ly < 0 || lx >= i64::from(display.width) || ly >= i64::from(display.height) {
+            if lx < 0 || ly < 0 || lx >= i64::from(display.width) || ly >= i64::from(display.height)
+            {
                 continue;
             }
             let (tx, ty) = match (&l.texture, asset_snapshot) {
@@ -2772,10 +2935,14 @@ impl GfxState {
                 if let Some(n) = no {
                     let idx = if n >= 1 { (n - 1) as usize } else { usize::MAX };
 
-                    return Ok(Value::Str(self.font_families.get(idx).cloned().unwrap_or_default()));
+                    return Ok(Value::Str(
+                        self.font_families.get(idx).cloned().unwrap_or_default(),
+                    ));
                 }
                 match &self.style.name {
-                    Some(n) if !n.is_empty() && !self.font_engine_families.iter().any(|f| f == n) => {
+                    Some(n)
+                        if !n.is_empty() && !self.font_engine_families.iter().any(|f| f == n) =>
+                    {
                         Value::Str(n.clone())
                     }
 
@@ -2829,7 +2996,10 @@ impl GfxState {
                 None => {
                     return Err(error::unimplemented(
                         error::code::ARG_MISSING,
-                        format!("WINDOWINFO slot {} is not in the ysc argument table", r.slot),
+                        format!(
+                            "WINDOWINFO slot {} is not in the ysc argument table",
+                            r.slot
+                        ),
                     ));
                 }
             }
@@ -2863,20 +3033,26 @@ impl GfxState {
             "E" => Value::Int(i64::from(window.visible)),
             "X" => Value::Int(window.x),
             "Y" => Value::Int(window.y),
-            "SX" => Value::Int(i64::from(window.size.map_or(self.config.viewport.width, |s| s.width))),
-            "SY" => Value::Int(i64::from(window.size.map_or(self.config.viewport.height, |s| s.height))),
-
-            "WSX" => Value::Int(i64::from(
-                window
-                    .outer_size
-                    .map_or(window.size.map_or(self.config.viewport.width, |s| s.width), |s| s.width),
+            "SX" => Value::Int(i64::from(
+                window.size.map_or(self.config.viewport.width, |s| s.width),
             )),
-            "WSY" => Value::Int(i64::from(
+            "SY" => Value::Int(i64::from(
                 window
-                    .outer_size
-                    .map_or(window.size.map_or(self.config.viewport.height, |s| s.height), |s| {
-                        s.height
-                    }),
+                    .size
+                    .map_or(self.config.viewport.height, |s| s.height),
+            )),
+
+            "WSX" => Value::Int(i64::from(window.outer_size.map_or(
+                window.size.map_or(self.config.viewport.width, |s| s.width),
+                |s| s.width,
+            ))),
+            "WSY" => Value::Int(i64::from(
+                window.outer_size.map_or(
+                    window
+                        .size
+                        .map_or(self.config.viewport.height, |s| s.height),
+                    |s| s.height,
+                ),
             )),
 
             "DISPLAYNO" => Value::Int(window.display_no),
@@ -2897,7 +3073,9 @@ impl GfxState {
             other => {
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
-                    format!("WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"),
+                    format!(
+                        "WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"
+                    ),
                 ));
             }
         })
@@ -3025,14 +3203,19 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!("window domain command `{other}` is not in the project's ysc table"),
+                            format!(
+                                "window domain command `{other}` is not in the project's ysc table"
+                            ),
                         ),
                     );
                     return;
                 }
                 self.push_diag(
                     other,
-                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "window domain command not wired"),
+                    error::unimplemented(
+                        error::code::COMMAND_UNIMPLEMENTED,
+                        "window domain command not wired",
+                    ),
                 );
             }
         }
@@ -3051,20 +3234,29 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!("movie domain command `{other}` is not in the project's ysc table"),
+                            format!(
+                                "movie domain command `{other}` is not in the project's ysc table"
+                            ),
                         ),
                     );
                     return;
                 }
                 self.push_diag(
                     other,
-                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "movie domain command not wired"),
+                    error::unimplemented(
+                        error::code::COMMAND_UNIMPLEMENTED,
+                        "movie domain command not wired",
+                    ),
                 );
             }
         }
     }
 
-    fn movie_layer(&mut self, command: &str, args: &[ArgValue]) -> Option<(LayerId, Vec<(String, Value)>)> {
+    fn movie_layer(
+        &mut self,
+        command: &str,
+        args: &[ArgValue],
+    ) -> Option<(LayerId, Vec<(String, Value)>)> {
         let mut id: Option<Vec<u8>> = None;
         let mut idno: Option<i64> = None;
         let mut rest: Vec<(String, Value)> = Vec::new();
@@ -3095,7 +3287,13 @@ impl GfxState {
         Some((path::normalize(&id, idno, false).path, rest))
     }
 
-    fn movie_value(&mut self, command: &str, rest: &[(String, Value)], name: &str, want_str: bool) -> Option<Value> {
+    fn movie_value(
+        &mut self,
+        command: &str,
+        rest: &[(String, Value)],
+        name: &str,
+        want_str: bool,
+    ) -> Option<Value> {
         let Some((_, value)) = rest.iter().find(|(n, _)| n == name) else {
             return None;
         };
@@ -3330,7 +3528,10 @@ impl GfxState {
         }
         if !unknown.is_empty() {
             let detail = format!("unclassified window argument: {}", unknown.join(","));
-            self.push_diag("WINDOW", error::unimplemented(error::code::WINDOW_UNSUPPORTED, detail));
+            self.push_diag(
+                "WINDOW",
+                error::unimplemented(error::code::WINDOW_UNSUPPORTED, detail),
+            );
         }
         let mut pending: Option<Diag> = None;
         let alpha = match a {
@@ -3348,7 +3549,10 @@ impl GfxState {
         };
         let size = match (sx, sy) {
             (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
-                (Ok(w), Ok(h)) => Some(SizeU32 { width: w, height: h }),
+                (Ok(w), Ok(h)) => Some(SizeU32 {
+                    width: w,
+                    height: h,
+                }),
                 _ => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
@@ -3369,7 +3573,10 @@ impl GfxState {
 
         let outer = match (wsx, wsy) {
             (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
-                (Ok(w), Ok(h)) => Some(SizeU32 { width: w, height: h }),
+                (Ok(w), Ok(h)) => Some(SizeU32 {
+                    width: w,
+                    height: h,
+                }),
                 _ => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
@@ -3529,7 +3736,11 @@ impl GfxState {
             let value = (i + 1) as i64;
             if let Some(property) = &property {
                 if simple_prefix && !name.contains(&b'/') {
-                    if let Some(node) = self.nodes.get_mut(path.as_slice()).filter(|n| n.accepts_fast_cg(false)) {
+                    if let Some(node) = self
+                        .nodes
+                        .get_mut(path.as_slice())
+                        .filter(|n| n.accepts_fast_cg(false))
+                    {
                         changed |= matches!(node.set_number(property, value), FastCg::Changed);
                         continue;
                     }
@@ -3576,7 +3787,8 @@ impl GfxState {
         self.cur_call = script.zip(pc);
         self.cur_call_cmd.clear();
         self.cur_call_cmd.push_str("CG");
-        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
+            smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
@@ -3601,7 +3813,11 @@ impl GfxState {
             return FastCg::Miss;
         }
         if let [arg] = args {
-            if let Some(name) = self.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref) {
+            if let Some(name) = self
+                .cg_names
+                .get(usize::from(arg.slot))
+                .and_then(Option::as_ref)
+            {
                 if matches!(&**name, "LINT" | "LINT2") {
                     if let Value::Int(value) = arg.value {
                         return node.set_number(name, value);
@@ -3622,7 +3838,11 @@ impl GfxState {
         let mut z = prev_z;
 
         for a in args {
-            let Some(name) = self.cg_names.get(usize::from(a.slot)).and_then(Option::as_deref) else {
+            let Some(name) = self
+                .cg_names
+                .get(usize::from(a.slot))
+                .and_then(Option::as_deref)
+            else {
                 return FastCg::Miss;
             };
             match name {
@@ -3700,7 +3920,8 @@ impl GfxState {
         let mut id: Option<&[u8]> = None;
         let mut idno: Option<i64> = None;
 
-        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
+            smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
@@ -3721,14 +3942,22 @@ impl GfxState {
         let Some(id) = id else {
             self.push_diag(
                 "CG",
-                error::recoverable(error::code::ARG_MISSING, "CG missing ID (cannot locate the layer)"),
+                error::recoverable(
+                    error::code::ARG_MISSING,
+                    "CG missing ID (cannot locate the layer)",
+                ),
             );
             return;
         };
         self.apply_cg_resolved(id, idno, &params);
     }
 
-    fn apply_cg_resolved(&mut self, id: &[u8], idno: Option<i64>, params: &[(std::rc::Rc<str>, EngineValue, bool)]) {
+    fn apply_cg_resolved(
+        &mut self,
+        id: &[u8],
+        idno: Option<i64>,
+        params: &[(std::rc::Rc<str>, EngineValue, bool)],
+    ) {
         let mut file_diags = Vec::new();
         let mut file = take_file(params, &mut file_diags);
 
@@ -3747,7 +3976,10 @@ impl GfxState {
                 "CG",
                 error::info(
                     error::code::TEXTURE_MISSING,
-                    format!("[cg-file] at={at} ID=`{}` key=`{key}`", String::from_utf8_lossy(&id)),
+                    format!(
+                        "[cg-file] at={at} ID=`{}` key=`{key}`",
+                        String::from_utf8_lossy(&id)
+                    ),
                 ),
             );
         }
@@ -3820,7 +4052,10 @@ impl GfxState {
                 );
             }
             let (diags, order_changed) = {
-                let node = self.nodes.get_mut(&parsed.path).expect("group just ensured");
+                let node = self
+                    .nodes
+                    .get_mut(&parsed.path)
+                    .expect("group just ensured");
                 let prev = (node.layer.alpha > 0, node.layer.z);
                 let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, true, None);
                 (diags, (node.layer.alpha > 0, node.layer.z) != prev)
@@ -3892,7 +4127,10 @@ impl GfxState {
             }
         } else if let Some(texture) = file {
             let replacement_size = match &texture {
-                _ if empty_file => Some(SizeU32 { width: 1, height: 1 }),
+                _ if empty_file => Some(SizeU32 {
+                    width: 1,
+                    height: 1,
+                }),
                 TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
                 _ => None,
             };
@@ -3905,7 +4143,9 @@ impl GfxState {
 
                 layer.display_rect = None;
                 if resets_size {
-                    layer.kind = LayerKind::Image { size: replacement_size };
+                    layer.kind = LayerKind::Image {
+                        size: replacement_size,
+                    };
                 }
 
                 layer.fill = dir_shaped_file.then_some([0, 0, 0, 0]);
@@ -3946,17 +4186,26 @@ impl GfxState {
             }
         }
 
-        let copy_rect = if params.iter().any(|(name, _, _)| &**name == "SX" || &**name == "SY") {
-            self.nodes
-                .get(&parsed.path)
-                .and_then(|n| n.layer.display_rect.map(|id| self.snapshot_display_size(id)))
+        let copy_rect = if params
+            .iter()
+            .any(|(name, _, _)| &**name == "SX" || &**name == "SY")
+        {
+            self.nodes.get(&parsed.path).and_then(|n| {
+                n.layer
+                    .display_rect
+                    .map(|id| self.snapshot_display_size(id))
+            })
         } else {
             None
         };
         let (diags, order_changed) = {
-            let node = self.nodes.get_mut(&parsed.path).expect("layer just ensured");
+            let node = self
+                .nodes
+                .get_mut(&parsed.path)
+                .expect("layer just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
-            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, false, copy_rect);
+            let diags =
+                apply_layer_params(Arc::make_mut(&mut node.layer), params, false, copy_rect);
             (diags, (node.layer.alpha > 0, node.layer.z) != prev)
         };
         if order_changed {
@@ -4000,7 +4249,11 @@ impl GfxState {
         }
     }
 
-    fn record_mask_op(&mut self, target: &LayerId, params: &[(std::rc::Rc<str>, EngineValue, bool)]) {
+    fn record_mask_op(
+        &mut self,
+        target: &LayerId,
+        params: &[(std::rc::Rc<str>, EngineValue, bool)],
+    ) {
         let Some(mask_raw) = find_str(params, "MID") else {
             return;
         };
@@ -4024,19 +4277,27 @@ impl GfxState {
             );
             return;
         }
-        let mask_texture = self.nodes.get(&mask_path).map(|n| n.layer.texture.clone()).filter(|t| {
-            matches!(
-                t,
-                TextureRef::Asset(_) | TextureRef::Snapshot(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
-            )
-        });
+        let mask_texture = self
+            .nodes
+            .get(&mask_path)
+            .map(|n| n.layer.texture.clone())
+            .filter(|t| {
+                matches!(
+                    t,
+                    TextureRef::Asset(_)
+                        | TextureRef::Snapshot(_)
+                        | TextureRef::SolidBlack1x1
+                        | TextureRef::Movie { .. }
+                )
+            });
         let seq = self.next_texture_seq();
         let mask_size = self.layer(&mask_path).and_then(Layer::image_size);
         let mask = self.layer_surface(&mask_path);
         let mismatch = target_size.zip(mask_size).is_some_and(|(t, m)| t != m)
-            || mask
-                .as_ref()
-                .is_some_and(|m| self.layer_surface(target).is_some_and(|t| t.canvas() != m.canvas()));
+            || mask.as_ref().is_some_and(|m| {
+                self.layer_surface(target)
+                    .is_some_and(|t| t.canvas() != m.canvas())
+            });
         if mismatch
             || mask
                 .as_ref()
@@ -4062,7 +4323,11 @@ impl GfxState {
         } else {
             OpStatus::Unimplemented("gfx.mask.source.unsupported")
         };
-        let source_alpha = self.nodes.get(&mask_path).map(|n| n.layer.alpha).unwrap_or(256);
+        let source_alpha = self
+            .nodes
+            .get(&mask_path)
+            .map(|n| n.layer.alpha)
+            .unwrap_or(256);
 
         let target_base = self.image_target_base(&target);
         let snapshot_texts = self.source_text_snapshot(&mask_path);
@@ -4080,7 +4345,11 @@ impl GfxState {
             } else {
                 snapshot_texts.0
             },
-            texts_signature: if mask_path == *target { 0 } else { snapshot_texts.1 },
+            texts_signature: if mask_path == *target {
+                0
+            } else {
+                snapshot_texts.1
+            },
             action: ImageAction::Other("mask_alpha"),
             set: None,
             set2: None,
@@ -4149,7 +4418,11 @@ impl GfxState {
             );
             return;
         }
-        let Some(existing_id) = self.nodes.get(path_buf.as_slice()).map(|n| n.layer.id.clone()) else {
+        let Some(existing_id) = self
+            .nodes
+            .get(path_buf.as_slice())
+            .map(|n| n.layer.id.clone())
+        else {
             self.push_diag(
                 "CGEND",
                 error::verbose(
@@ -4188,7 +4461,8 @@ impl GfxState {
     fn apply_cgact(&mut self, args: &[ArgValue]) {
         let mut ids: [Option<&[u8]>; 4] = [None, None, None, None];
         let mut idnos: [Option<i64>; 4] = [None, None, None, None];
-        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
+            smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cgact_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CGACT", a.slot);
@@ -4444,14 +4718,21 @@ impl GfxState {
     }
 
     fn copy_target_is_clear(&self, dest: &LayerId) -> bool {
-        if self.layer_fill(dest).is_some_and(|fill| fill.rgba == [0; 4]) {
+        if self
+            .layer_fill(dest)
+            .is_some_and(|fill| fill.rgba == [0; 4])
+        {
             return true;
         }
         let Some(node) = self.nodes.get(dest) else {
             return false;
         };
-        if self.text_draws.get(dest).is_some_and(|texts| !texts.draws.is_empty())
-            || (self.text_surface.layer.as_ref() == Some(dest) && !self.text_surface.glyphs.is_empty())
+        if self
+            .text_draws
+            .get(dest)
+            .is_some_and(|texts| !texts.draws.is_empty())
+            || (self.text_surface.layer.as_ref() == Some(dest)
+                && !self.text_surface.glyphs.is_empty())
         {
             return false;
         }
@@ -4542,7 +4823,11 @@ impl GfxState {
         reads
     }
 
-    fn prune_rebound_image_ops(&mut self, dest: &LayerId, file_reset: bool) -> rustc_hash::FxHashSet<CopyId> {
+    fn prune_rebound_image_ops(
+        &mut self,
+        dest: &LayerId,
+        file_reset: bool,
+    ) -> rustc_hash::FxHashSet<CopyId> {
         let mut released = rustc_hash::FxHashSet::default();
 
         if !file_reset && !self.image_target_counts.contains_key(dest) {
@@ -4613,7 +4898,11 @@ impl GfxState {
         released
     }
 
-    fn freeze_composite(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
+    fn freeze_composite(
+        &self,
+        source: &LayerId,
+        region: CopyRegion,
+    ) -> Option<crate::FrozenSurface> {
         let group = self.nodes.get(source)?;
         let screen = self.is_main_group(source);
         let size = if screen {
@@ -4632,14 +4921,24 @@ impl GfxState {
                 .unwrap_or_else(|| viewport_to_size(self.config.viewport))
         };
         let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
-        if x0 < 0 || y0 < 0 || x1 < x0 || y1 < y0 || x1 >= i64::from(size.width) || y1 >= i64::from(size.height) {
+        if x0 < 0
+            || y0 < 0
+            || x1 < x0
+            || y1 < y0
+            || x1 >= i64::from(size.width)
+            || y1 >= i64::from(size.height)
+        {
             return None;
         }
         let output = SizeU32 {
             width: (x1 - x0 + 1) as u32,
             height: (y1 - y0 + 1) as u32,
         };
-        let clear = if screen { self.config.clear.rgba } else { [0; 4] };
+        let clear = if screen {
+            self.config.clear.rgba
+        } else {
+            [0; 4]
+        };
         use crate::surface::composite::Composite;
         struct Scope<'a> {
             cache: &'a crate::surface::composite::PendingCache,
@@ -4810,10 +5109,12 @@ impl GfxState {
         } else if source_is_group {
             self.freeze_composite(source, region)
         } else {
-            sheet.or_else(|| self.layer_surface(source)).and_then(|surface| {
-                let (display, _) = snapshot_region_display(surface.size(), region)?;
-                Some(surface.copy_region(region, display))
-            })
+            sheet
+                .or_else(|| self.layer_surface(source))
+                .and_then(|surface| {
+                    let (display, _) = snapshot_region_display(surface.size(), region)?;
+                    Some(surface.copy_region(region, display))
+                })
         };
         if !self.nodes.contains_key(dest) {
             self.create_image(dest, TextureRef::None, None);
@@ -4951,7 +5252,8 @@ impl GfxState {
             return;
         }
         if let Some(snapshot) = screen_snapshot {
-            self.last_screen_capture = Some((snapshot.contract_key, std::sync::Arc::clone(&snapshot)));
+            self.last_screen_capture =
+                Some((snapshot.contract_key, std::sync::Arc::clone(&snapshot)));
             self.screen_snapshots.insert(copy_id, snapshot);
             self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);
         }
@@ -4979,10 +5281,16 @@ impl GfxState {
                     width: m.width,
                     height: m.height,
                 }),
-                TextureRef::None | TextureRef::SolidBlack1x1 => src_node.layer.image_size().or_else(|| {
-                    matches!(src_node.layer.texture, TextureRef::SolidBlack1x1)
-                        .then_some(SizeU32 { width: 1, height: 1 })
-                }),
+                TextureRef::None | TextureRef::SolidBlack1x1 => {
+                    src_node.layer.image_size().or_else(|| {
+                        matches!(src_node.layer.texture, TextureRef::SolidBlack1x1).then_some(
+                            SizeU32 {
+                                width: 1,
+                                height: 1,
+                            },
+                        )
+                    })
+                }
             };
         }
 
@@ -5019,7 +5327,14 @@ impl GfxState {
         self.prune_replaced_copy(dest, copy_id);
     }
 
-    fn bind_copy(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId, copy_id: CopyId, status: OpStatus) {
+    fn bind_copy(
+        &mut self,
+        kind: CopyKind,
+        source: &LayerId,
+        dest: &LayerId,
+        copy_id: CopyId,
+        status: OpStatus,
+    ) {
         if kind == CopyKind::Copy && source != dest {
             let attrs = Arc::clone(&self.nodes[source].layer);
             if let Some(node) = self.nodes.get_mut(dest) {
@@ -5163,13 +5478,17 @@ impl GfxState {
             if !ok {
                 let why = "gfx.imageop.copy_source.unsupported";
                 if let Some(node) = self.nodes.get_mut(*id) {
-                    Arc::make_mut(&mut node.layer).set_texture_status(LayerStatus::Unimplemented(why));
+                    Arc::make_mut(&mut node.layer)
+                        .set_texture_status(LayerStatus::Unimplemented(why));
                 }
                 self.push_diag(
                     "CGACT",
                     error::unimplemented(
                         error::code::IMAGEOP_UNSUPPORTED,
-                        format!("{label} source `{}` pixels cannot be resolved: {why}", id.display()),
+                        format!(
+                            "{label} source `{}` pixels cannot be resolved: {why}",
+                            id.display()
+                        ),
                     ),
                 );
                 return;
@@ -5247,7 +5566,10 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("the SWAP source vanished during the swap: `{}`", source.display()),
+                        format!(
+                            "the SWAP source vanished during the swap: `{}`",
+                            source.display()
+                        ),
                     ),
                 );
                 return;
@@ -5267,7 +5589,10 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!("the SWAP target vanished during the swap: `{}`", dest.display()),
+                        format!(
+                            "the SWAP target vanished during the swap: `{}`",
+                            dest.display()
+                        ),
                     ),
                 );
                 return;
@@ -5368,7 +5693,10 @@ impl GfxState {
                 "CGACT",
                 error::recoverable(
                     error::code::LAYER_MISSING,
-                    format!("CGACT[TEXT] target layer `{}` does not exist", target.display()),
+                    format!(
+                        "CGACT[TEXT] target layer `{}` does not exist",
+                        target.display()
+                    ),
                 ),
             );
             return;
@@ -5425,12 +5753,19 @@ impl GfxState {
             || draw.style.draw_mode != 0
             || draw.style.rotation != 0
             || draw.style.stroke.is_some()
-            || draw.style.color2.is_some_and(|color| color != draw.style.color)
+            || draw
+                .style
+                .color2
+                .is_some_and(|color| color != draw.style.color)
             || self.text_surface.layer.as_ref() == Some(target)
         {
             return false;
         }
-        let Some(paint) = self.text_rasterizer.as_mut().and_then(|rasterize| rasterize(draw)) else {
+        let Some(paint) = self
+            .text_rasterizer
+            .as_mut()
+            .and_then(|rasterize| rasterize(draw))
+        else {
             return false;
         };
         self.draw_pixels(target, paint.as_ref())
@@ -5525,7 +5860,11 @@ impl GfxState {
         self.snapshot_sources.remove(&copy_id);
     }
 
-    fn freeze_glyph_input(&self, source: &LayerId, region: CopyRegion) -> Result<Option<crate::FrozenSurface>, ()> {
+    fn freeze_glyph_input(
+        &self,
+        source: &LayerId,
+        region: CopyRegion,
+    ) -> Result<Option<crate::FrozenSurface>, ()> {
         let Some(layer) = self.layer(source) else {
             return Ok(None);
         };
@@ -5541,11 +5880,16 @@ impl GfxState {
         let Some(load) = self.glyph_loader.as_ref() else {
             return Ok(None);
         };
-        if region == CopyRegion::Full && self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {
+        if region == CopyRegion::Full
+            && self
+                .asset_size(key)
+                .is_some_and(|s| s.width > 512 || s.height > 512)
+        {
             return Ok(None);
         }
         let pixels = load(key).ok_or(())?;
-        let asset = crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
+        let asset =
+            crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
         Ok(Some(crate::FrozenSurface::Asset(asset)))
     }
 
@@ -5562,7 +5906,11 @@ impl GfxState {
             return None;
         }
 
-        if self.text_draws.get(source).is_some_and(|texts| !texts.draws.is_empty()) {
+        if self
+            .text_draws
+            .get(source)
+            .is_some_and(|texts| !texts.draws.is_empty())
+        {
             return None;
         }
         let region = match (x, y, x2, y2) {
@@ -5578,26 +5926,35 @@ impl GfxState {
             _ => return None,
         };
 
-        let (asset, snapshot_cell, snapshot_size) = match self.nodes.get(source).map(|n| &n.layer.texture) {
-            Some(TextureRef::Asset(key)) => (key.clone(), None, None),
-            Some(TextureRef::Snapshot(parent)) if region.is_none() => {
-                let key = self.snapshot_files.get(parent)?.clone();
-                let size = self.snapshot_display_size(*parent)?;
-                let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
-                if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
-                    return None;
+        let (asset, snapshot_cell, snapshot_size) =
+            match self.nodes.get(source).map(|n| &n.layer.texture) {
+                Some(TextureRef::Asset(key)) => (key.clone(), None, None),
+                Some(TextureRef::Snapshot(parent)) if region.is_none() => {
+                    let key = self.snapshot_files.get(parent)?.clone();
+                    let size = self.snapshot_display_size(*parent)?;
+                    let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
+                    if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
+                        return None;
+                    }
+                    (
+                        key,
+                        Some((ox as u32, oy as u32, size.width, size.height)),
+                        Some(size),
+                    )
                 }
-                (key, Some((ox as u32, oy as u32, size.width, size.height)), Some(size))
-            }
-            _ => return None,
-        };
+                _ => return None,
+            };
         let dest_node = self.nodes.get(dest)?;
         if dest_node.layer.is_group() {
             return None;
         }
 
         let known = self.glyph_chains.contains_key(dest);
-        let empty = known || matches!(dest_node.layer.texture, TextureRef::SolidBlack1x1 | TextureRef::None);
+        let empty = known
+            || matches!(
+                dest_node.layer.texture,
+                TextureRef::SolidBlack1x1 | TextureRef::None
+            );
         if !empty {
             return None;
         }
@@ -5746,7 +6103,9 @@ impl GfxState {
                     .get(parent)
                     .ok_or("snapshot source not a single asset")?
                     .clone();
-                let size = self.snapshot_display_size(*parent).ok_or("snapshot size unknown")?;
+                let size = self
+                    .snapshot_display_size(*parent)
+                    .ok_or("snapshot size unknown")?;
                 let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
                 if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
                     return Err("snapshot region invalid");
@@ -5819,10 +6178,12 @@ impl GfxState {
             let TextureRef::Asset(asset) = &src.layer.texture else {
                 return false;
             };
-            let empty = self
-                .nodes
-                .get(t)
-                .is_some_and(|n| matches!(n.layer.texture, TextureRef::SolidBlack1x1 | TextureRef::None));
+            let empty = self.nodes.get(t).is_some_and(|n| {
+                matches!(
+                    n.layer.texture,
+                    TextureRef::SolidBlack1x1 | TextureRef::None
+                )
+            });
             if !empty {
                 return false;
             }
@@ -5845,7 +6206,9 @@ impl GfxState {
         if action.is_meido() {
             let t = target.unwrap_or(source);
             if let Some(chain) = self.glyph_chains.get_mut(t) {
-                chain.tint = set.and_then(EngineValue::as_int).map(|v| (v as u32) & 0x00FF_FFFF);
+                chain.tint = set
+                    .and_then(EngineValue::as_int)
+                    .map(|v| (v as u32) & 0x00ff_ffff);
             }
             return false;
         }
@@ -5860,10 +6223,13 @@ impl GfxState {
             // even if FILE now resolves to a different texture.
             if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture) {
                 if self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph) {
-                    if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
+                    if self.layer(source).is_none_or(|l| l.alpha < 256)
+                        || self.layer(t).is_none_or(|l| l.alpha < 256)
+                    {
                         return false;
                     }
-                    let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
+                    let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source)
+                    else {
                         return false;
                     };
                     let glyph = crate::surface::glyph::ImageGlyph::from_tinted(asset.pixels());
@@ -5892,7 +6258,10 @@ impl GfxState {
                                     "CGACT",
                                     error::recoverable(
                                         error::code::PERF,
-                                        format!("glyph chain derivation missed `{}`: {reason}", source.display()),
+                                        format!(
+                                            "glyph chain derivation missed `{}`: {reason}",
+                                            source.display()
+                                        ),
                                     ),
                                 );
                             }
@@ -5952,7 +6321,8 @@ impl GfxState {
                 let Some(asset) = self.resident_assets.freeze(&image.asset) else {
                     return false;
                 };
-                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels()) else {
+                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels())
+                else {
                     return false;
                 };
                 let paint = glyph.at(draw.x, draw.y);
@@ -6008,7 +6378,12 @@ impl GfxState {
         }
     }
 
-    fn update_surface(&mut self, target: &LayerId, marks_alpha: bool, edit: SurfaceEdit<'_>) -> bool {
+    fn update_surface(
+        &mut self,
+        target: &LayerId,
+        marks_alpha: bool,
+        edit: SurfaceEdit<'_>,
+    ) -> bool {
         let Some(layer) = self.layer(target) else {
             return false;
         };
@@ -6021,29 +6396,38 @@ impl GfxState {
         let solid = matches!(layer.texture, TextureRef::SolidBlack1x1);
         let previous = match layer.texture {
             TextureRef::Snapshot(id) if self.frozen_surface(id).is_some() => Some(id),
-            TextureRef::Snapshot(_) | TextureRef::Movie { .. } | TextureRef::Offscreen(_) => return false,
+            TextureRef::Snapshot(_) | TextureRef::Movie { .. } | TextureRef::Offscreen(_) => {
+                return false
+            }
             _ => None,
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
-                Ok(surface) => surface,
-                Err(()) => {
-                    self.push_diag(
-                        "CGACT",
-                        error::recoverable(
-                            error::code::TEXTURE_MISSING,
-                            format!("MEIDO could not freeze `{}`", target.display()),
-                        ),
-                    );
-                    return true;
+            (_, _, SurfaceEdit::Meido(_)) => {
+                match self.freeze_glyph_input(target, CopyRegion::Full) {
+                    Ok(surface) => surface,
+                    Err(()) => {
+                        self.push_diag(
+                            "CGACT",
+                            error::recoverable(
+                                error::code::TEXTURE_MISSING,
+                                format!("MEIDO could not freeze `{}`", target.display()),
+                            ),
+                        );
+                        return true;
+                    }
                 }
-            },
-            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(&edit)),
+            }
+            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => {
+                self.layer_surface_with(target, Some(&edit))
+            }
             (_, _, SurfaceEdit::Mask(_)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
-                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
+                layer.image_size().unwrap_or(SizeU32 {
+                    width: 1,
+                    height: 1,
+                }),
                 layer.fill.unwrap_or_default(),
             )
             .map(crate::FrozenSurface::Fill),
@@ -6054,7 +6438,10 @@ impl GfxState {
         };
         if previous.is_none()
             && (self.image_source_counts.contains_key(target)
-                || self.copy_log.iter().any(|copy| copy.source.layer() == Some(target)))
+                || self
+                    .copy_log
+                    .iter()
+                    .any(|copy| copy.source.layer() == Some(target)))
         {
             return false;
         }
@@ -6066,17 +6453,18 @@ impl GfxState {
             return false;
         }
         if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
-            || self
-                .image_log
-                .iter()
-                .any(|op| op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target))
+            || self.image_log.iter().any(|op| {
+                op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target)
+            })
         {
             return false;
         }
         let cross_file = match edit {
             SurfaceEdit::Scale(input, ..) if input != target => Some(match &layer.texture {
                 TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(key.as_slice())),
-                TextureRef::Snapshot(id) => self.frozen_surface(*id).and_then(|s| s.source_file().cloned()),
+                TextureRef::Snapshot(id) => self
+                    .frozen_surface(*id)
+                    .and_then(|s| s.source_file().cloned()),
                 _ => None,
             }),
             _ => None,
@@ -6098,7 +6486,9 @@ impl GfxState {
         }
         let next = match edit {
             SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
-            SurfaceEdit::Draw(paint) => surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height)),
+            SurfaceEdit::Draw(paint) => {
+                surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height))
+            }
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = surface.scaled(size, linear, region);
                 if let Some(file) = cross_file {
@@ -6115,7 +6505,9 @@ impl GfxState {
         if solid {
             if let crate::FrozenSurface::Fill(fill) = &next {
                 if fill.canvas == fill.covered && fill.source_file.is_none() {
-                    let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+                    let layer = Arc::make_mut(
+                        &mut self.nodes.get_mut(target).expect("surface target").layer,
+                    );
                     layer.fill = Some(fill.rgba);
                     layer.alpha_aware |= marks_alpha;
                     self.clear_layer_texts(target);
@@ -6217,9 +6609,12 @@ impl GfxState {
                 !layer.visible
                     && match &layer.texture {
                         TextureRef::Asset(_) => true,
-                        TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| {
-                            matches!(surface, crate::FrozenSurface::Asset(_)) && surface.source_file().is_some()
-                        }),
+                        TextureRef::Snapshot(id) => {
+                            self.frozen_surface(*id).is_some_and(|surface| {
+                                matches!(surface, crate::FrozenSurface::Asset(_))
+                                    && surface.source_file().is_some()
+                            })
+                        }
                         _ => false,
                     }
             })
@@ -6248,7 +6643,9 @@ impl GfxState {
 
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
-        let target_base = target.as_ref().and_then(|target| self.image_target_base(target));
+        let target_base = target
+            .as_ref()
+            .and_then(|target| self.image_target_base(target));
         let status = if matches!(
             action,
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
@@ -6256,7 +6653,18 @@ impl GfxState {
             if explicit_target && target.as_ref() != Some(source) {
                 OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
             } else {
-                match rect_paint_precheck(self.nodes.get(source), &set, &set2, &set_str, sx, sy, x, y, x2, y2) {
+                match rect_paint_precheck(
+                    self.nodes.get(source),
+                    &set,
+                    &set2,
+                    &set_str,
+                    sx,
+                    sy,
+                    x,
+                    y,
+                    x2,
+                    y2,
+                ) {
                     Ok(()) => OpStatus::Executable,
                     Err(reason) => OpStatus::Unimplemented(reason),
                 }
@@ -6273,7 +6681,9 @@ impl GfxState {
                     .map(|n| (&n.layer.texture, n.layer.texture_status))
                 {
                     Some((
-                        texture @ (TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::SolidBlack1x1),
+                        texture @ (TextureRef::Snapshot(_)
+                        | TextureRef::Asset(_)
+                        | TextureRef::SolidBlack1x1),
                         LayerStatus::Executable,
                     )) => {
                         let snapshot = matches!(texture, TextureRef::Snapshot(_));
@@ -6287,7 +6697,9 @@ impl GfxState {
                             OpStatus::Executable
                         }
                     }
-                    Some((TextureRef::Movie { .. }, LayerStatus::Executable)) => OpStatus::Executable,
+                    Some((TextureRef::Movie { .. }, LayerStatus::Executable)) => {
+                        OpStatus::Executable
+                    }
                     _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
                 }
             }
@@ -6346,7 +6758,9 @@ impl GfxState {
                 OpStatus::Unimplemented("gfx.imageop.set.type")
             } else if action.is_trim() && trim_mask.is_some_and(|v| !(0..=15).contains(&v)) {
                 OpStatus::Unimplemented("gfx.imageop.set.range")
-            } else if (x.is_some() || y.is_some() || x2.is_some() || y2.is_some()) && !action.is_resize() {
+            } else if (x.is_some() || y.is_some() || x2.is_some() || y2.is_some())
+                && !action.is_resize()
+            {
                 OpStatus::Unimplemented("gfx.imageop.region.unsupported")
             } else {
                 match self.nodes.get(source) {
@@ -6402,7 +6816,10 @@ impl GfxState {
         let marks_alpha = (matches!(
             image_action,
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
-        ) && set.as_ref().and_then(EngineValue::as_int).is_some_and(|v| v >= 2))
+        ) && set
+            .as_ref()
+            .and_then(EngineValue::as_int)
+            .is_some_and(|v| v >= 2))
             || image_action.is_resize();
 
         let scaled_size = sx
@@ -6446,8 +6863,10 @@ impl GfxState {
                     }
                     _ => None,
                 };
-                if matches!(image_action, ImageAction::SizeNearest | ImageAction::SizeBilinear)
-                    && (region.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
+                if matches!(
+                    image_action,
+                    ImageAction::SizeNearest | ImageAction::SizeBilinear
+                ) && (region.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
@@ -6468,9 +6887,12 @@ impl GfxState {
                 .and_then(|value| crate::surface::Paint::new(&image_action, value))
             {
                 let region = match (x, y, x2, y2) {
-                    (Some(x), Some(y), Some(x2), Some(y2)) => {
-                        Some((x.round() as i64, y.round() as i64, x2.round() as i64, y2.round() as i64))
-                    }
+                    (Some(x), Some(y), Some(x2), Some(y2)) => Some((
+                        x.round() as i64,
+                        y.round() as i64,
+                        x2.round() as i64,
+                        y2.round() as i64,
+                    )),
                     _ => None,
                 };
                 if self.update_surface(source, marks_alpha, SurfaceEdit::Repaint(paint, region)) {
@@ -6491,8 +6913,12 @@ impl GfxState {
         };
         if executable && image_action.is_resize() {
             if let Some((base_w, base_h)) = resize_base {
-                let new_w = i64::from(base_w) + x.unwrap_or(0.0).round() as i64 + x2.unwrap_or(0.0).round() as i64;
-                let new_h = i64::from(base_h) + y.unwrap_or(0.0).round() as i64 + y2.unwrap_or(0.0).round() as i64;
+                let new_w = i64::from(base_w)
+                    + x.unwrap_or(0.0).round() as i64
+                    + x2.unwrap_or(0.0).round() as i64;
+                let new_h = i64::from(base_h)
+                    + y.unwrap_or(0.0).round() as i64
+                    + y2.unwrap_or(0.0).round() as i64;
 
                 if new_w >= 1 && new_h >= 1 && new_w <= 0x2000 {
                     if let Some(node) = self.nodes.get_mut(target.as_ref().unwrap_or(&source)) {
@@ -6510,12 +6936,15 @@ impl GfxState {
                 }
             }
         }
-        let (texts, texts_signature) =
-            if executable && explicit_target && target.as_ref() != Some(source) && image_action.reads_source_pixels() {
-                self.source_text_snapshot(source)
-            } else {
-                (Vec::new(), 0)
-            };
+        let (texts, texts_signature) = if executable
+            && explicit_target
+            && target.as_ref() != Some(source)
+            && image_action.reads_source_pixels()
+        {
+            self.source_text_snapshot(source)
+        } else {
+            (Vec::new(), 0)
+        };
         self.push_image_log(ImageOp {
             seq,
             source: source.clone(),
@@ -6693,7 +7122,11 @@ impl GfxState {
         let Some((draws, images)) = self.text_draws.get(id).map(|texts| {
             (
                 texts.draws.len(),
-                texts.draws.iter().filter(|draw| draw.image.is_some()).count(),
+                texts
+                    .draws
+                    .iter()
+                    .filter(|draw| draw.image.is_some())
+                    .count(),
             )
         }) else {
             return;
@@ -6753,7 +7186,9 @@ impl GfxState {
     }
 
     pub fn take_preloads(&mut self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.preload_pending).into_iter().collect()
+        std::mem::take(&mut self.preload_pending)
+            .into_iter()
+            .collect()
     }
 
     fn next_seq(&mut self) -> u64 {
@@ -6865,7 +7300,9 @@ impl GfxState {
         self.baked_images.borrow_mut().remove(path);
 
         let frame_start = self.frame_start_seq;
-        if self.image_target_counts.contains_key(path) || self.image_source_counts.contains_key(path) {
+        if self.image_target_counts.contains_key(path)
+            || self.image_source_counts.contains_key(path)
+        {
             let previous_len = self.image_log.len();
             self.image_log.retain(|i| {
                 let target = i.target.as_ref().unwrap_or(&i.source);
@@ -6875,7 +7312,11 @@ impl GfxState {
                 if i.source == *path {
                     let immutable_source = matches!(
                         i.source_texture,
-                        Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
+                        Some(
+                            TextureRef::Snapshot(_)
+                                | TextureRef::Asset(_)
+                                | TextureRef::Movie { .. }
+                        )
                     );
                     return i.seq >= frame_start || immutable_source;
                 }
@@ -6993,14 +7434,19 @@ impl GfxState {
     }
 
     fn drop_ops_for(&mut self, removed: &rustc_hash::FxHashSet<LayerId>) {
-        if removed.iter().any(|id| self.copy_dest_counts.contains_key(id)) {
+        if removed
+            .iter()
+            .any(|id| self.copy_dest_counts.contains_key(id))
+        {
             self.prune_copy_log(|c| removed.contains(&c.dest));
         }
         if removed.is_empty() {
             return;
         }
 
-        let no_image_ops = !removed.iter().any(|id| self.image_target_counts.contains_key(id));
+        let no_image_ops = !removed
+            .iter()
+            .any(|id| self.image_target_counts.contains_key(id));
         let mut needed: rustc_hash::FxHashSet<LayerId> = rustc_hash::FxHashSet::default();
 
         if !no_image_ops {
@@ -7020,7 +7466,10 @@ impl GfxState {
                 } else {
                     let rev = self.snapshot_layers_rev;
                     let mut cache = self.snapshot_layers_cache.borrow_mut();
-                    if cache.as_ref().is_none_or(|(cached_rev, _)| *cached_rev != rev) {
+                    if cache
+                        .as_ref()
+                        .is_none_or(|(cached_rev, _)| *cached_rev != rev)
+                    {
                         let set: std::collections::HashSet<LayerId> = self
                             .screen_snapshots
                             .values()
@@ -7035,7 +7484,9 @@ impl GfxState {
 
                 let target = op.target.as_ref().unwrap_or(&op.source);
                 if removed.contains(target) && !needed.contains(target) {
-                    let in_snapshot = snapshot_layers.as_ref().is_some_and(|set| set.contains(target));
+                    let in_snapshot = snapshot_layers
+                        .as_ref()
+                        .is_some_and(|set| set.contains(target));
                     if in_snapshot {
                         needed.insert(target.clone());
                     } else {
@@ -7064,7 +7515,10 @@ impl GfxState {
             }
         }
 
-        if removed.iter().any(|id| self.copy_dest_counts.contains_key(id)) {
+        if removed
+            .iter()
+            .any(|id| self.copy_dest_counts.contains_key(id))
+        {
             self.prune_copy_log(|c| removed.contains(&c.dest));
         }
     }
@@ -7075,10 +7529,15 @@ impl GfxState {
             Some(2) if self.copy_log_dropped == 0 => {}
             _ => return self.prune_copy_log(|c| c.dest == *dest && c.id != current),
         }
-        let prev = self.copy_log.last().and_then(|op| match &op.dest_texture_before {
-            Some(TextureRef::Snapshot(id)) => self.copy_log.binary_search_by_key(id, |c| c.id).ok(),
-            _ => None,
-        });
+        let prev = self
+            .copy_log
+            .last()
+            .and_then(|op| match &op.dest_texture_before {
+                Some(TextureRef::Snapshot(id)) => {
+                    self.copy_log.binary_search_by_key(id, |c| c.id).ok()
+                }
+                _ => None,
+            });
         let is_previous = |op: &CopyOp| op.dest == *dest && op.id != current;
         let Some(pos) = prev
             .filter(|&pos| is_previous(&self.copy_log[pos]))
@@ -7120,10 +7579,9 @@ impl GfxState {
             .map(|i| {
                 let copy = &self.copy_log[i];
 
-                let dest_holds = self
-                    .nodes
-                    .get(&copy.dest)
-                    .is_some_and(|n| matches!(n.layer.texture, TextureRef::Snapshot(id) if id == copy.id));
+                let dest_holds = self.nodes.get(&copy.dest).is_some_and(
+                    |n| matches!(n.layer.texture, TextureRef::Snapshot(id) if id == copy.id),
+                );
                 !remove(copy)
                     || dest_holds
                     || self
@@ -7188,7 +7646,9 @@ impl GfxState {
         self.rebuild_log_indices();
 
         let live: rustc_hash::FxHashSet<CopyId> = self.copy_log.iter().map(|c| c.id).collect();
-        self.baked_copies.borrow_mut().retain(|id| live.contains(id));
+        self.baked_copies
+            .borrow_mut()
+            .retain(|id| live.contains(id));
         self.screen_snapshots
             .retain(|id, snapshot| live.contains(id) || snapshot.frame == self.frame);
         self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);
@@ -7255,7 +7715,11 @@ impl GfxState {
             .collect();
 
         keyed.sort_unstable();
-        keyed.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>().into()
+        keyed
+            .into_iter()
+            .map(|(_, _, id)| id)
+            .collect::<Vec<_>>()
+            .into()
     }
 
     fn invalidate_order(&self, id: &LayerId) {
@@ -7268,7 +7732,11 @@ impl GfxState {
         }
     }
 
-    fn group_has_visible_content<'a>(&'a self, id: &'a LayerId, cache: &mut ProbeCache<'a>) -> bool {
+    fn group_has_visible_content<'a>(
+        &'a self,
+        id: &'a LayerId,
+        cache: &mut ProbeCache<'a>,
+    ) -> bool {
         if let Some(hit) = cache.visible.get(id) {
             return *hit;
         }
@@ -7375,7 +7843,10 @@ impl GfxState {
             return;
         };
         if node.layer.is_group() {
-            if node.layer.visible && emitted.contains(id) && self.group_has_visible_content(id, cache) {
+            if node.layer.visible
+                && emitted.contains(id)
+                && self.group_has_visible_content(id, cache)
+            {
                 if let Some(op) = self.group_transition_op(id, &node.layer, cache) {
                     out.push(op);
                 } else {
@@ -7432,7 +7903,11 @@ impl GfxState {
         }
     }
 
-    fn collect_composited(&self, roots: &[LayerId], _cache: &mut ProbeCache) -> rustc_hash::FxHashSet<LayerId> {
+    fn collect_composited(
+        &self,
+        roots: &[LayerId],
+        _cache: &mut ProbeCache,
+    ) -> rustc_hash::FxHashSet<LayerId> {
         let mut out = rustc_hash::FxHashSet::default();
         let mut stack: Vec<(LayerId, bool)> = roots.iter().cloned().map(|id| (id, true)).collect();
         while let Some((id, is_root)) = stack.pop() {
@@ -7559,7 +8034,10 @@ impl GfxState {
                     let Some(node) = self.nodes.get(id) else {
                         continue;
                     };
-                    if node.layer.visible && emitted.contains(id) && self.group_has_visible_content(id, cache) {
+                    if node.layer.visible
+                        && emitted.contains(id)
+                        && self.group_has_visible_content(id, cache)
+                    {
                         if let Some(op) = self.group_transition_op(id, &node.layer, cache) {
                             out.push(op);
                         } else {
@@ -7575,7 +8053,8 @@ impl GfxState {
                         continue;
                     };
 
-                    let has_surface = !matches!(node.layer.texture, TextureRef::None) || produced.contains(id);
+                    let has_surface =
+                        !matches!(node.layer.texture, TextureRef::None) || produced.contains(id);
                     if node.layer.visible && has_surface && node.layer.alpha > 0 {
                         out.push(self.op_for_layer(&node.layer, cache));
                     }
@@ -7587,7 +8066,8 @@ impl GfxState {
     fn op_for_layer<'a>(&'a self, layer: &'a Arc<Layer>, cache: &mut ProbeCache<'a>) -> Op {
         if !layer.parts.is_empty() {
             let mut l = Arc::clone(layer);
-            Arc::make_mut(&mut l).set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
+            Arc::make_mut(&mut l)
+                .set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
             return Op::Layer(l);
         }
 
@@ -7626,7 +8106,11 @@ impl GfxState {
         Op::Layer(Arc::clone(layer))
     }
 
-    fn transition_pair<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> Option<TextureRef> {
+    fn transition_pair<'a>(
+        &'a self,
+        tid: &'a LayerId,
+        cache: &mut ProbeCache<'a>,
+    ) -> Option<TextureRef> {
         self.nodes.get(tid).and_then(|n| {
             if n.layer.is_group() {
                 if self.group_has_visible_content(tid, cache) {
@@ -7640,7 +8124,11 @@ impl GfxState {
         })
     }
 
-    fn transition_mask_base<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> Option<TextureRef> {
+    fn transition_mask_base<'a>(
+        &'a self,
+        tid: &'a LayerId,
+        cache: &mut ProbeCache<'a>,
+    ) -> Option<TextureRef> {
         if let Some(hit) = cache.mask_base.get(tid) {
             return hit.clone();
         }
@@ -7651,18 +8139,26 @@ impl GfxState {
 
     fn transition_mask_base_uncached(&self, tid: &LayerId) -> Option<TextureRef> {
         let node = self.nodes.get(tid)?;
-        if !matches!(node.layer.texture, TextureRef::None | TextureRef::SolidBlack1x1) {
+        if !matches!(
+            node.layer.texture,
+            TextureRef::None | TextureRef::SolidBlack1x1
+        ) {
             return Some(node.layer.texture.clone());
         }
         self.image_log.iter().rev().find_map(|op| {
             if op.target.as_ref() != Some(tid) || op.status != OpStatus::Executable {
                 return None;
             }
-            if !matches!(op.action, ImageAction::SizeNearest | ImageAction::SizeBilinear) {
+            if !matches!(
+                op.action,
+                ImageAction::SizeNearest | ImageAction::SizeBilinear
+            ) {
                 return None;
             }
             match &op.source_texture {
-                Some(texture) if !matches!(texture, TextureRef::None | TextureRef::SolidBlack1x1) => {
+                Some(texture)
+                    if !matches!(texture, TextureRef::None | TextureRef::SolidBlack1x1) =>
+                {
                     Some(texture.clone())
                 }
                 _ => None,
@@ -7670,7 +8166,11 @@ impl GfxState {
         })
     }
 
-    fn transition_mask_transform<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> MaskTransform {
+    fn transition_mask_transform<'a>(
+        &'a self,
+        tid: &'a LayerId,
+        cache: &mut ProbeCache<'a>,
+    ) -> MaskTransform {
         if let Some(hit) = cache.mask_transform.get(tid) {
             return *hit;
         }
@@ -7731,7 +8231,12 @@ impl GfxState {
                 }
             }
             None => {
-                let mut frame_diag = error::FrameDiag::new(d.code.to_string(), d.severity, command, d.detail.clone());
+                let mut frame_diag = error::FrameDiag::new(
+                    d.code.to_string(),
+                    d.severity,
+                    command,
+                    d.detail.clone(),
+                );
                 if let Some(at) = at {
                     frame_diag.push_at(&at);
                 }
@@ -7746,7 +8251,8 @@ impl GfxState {
             return std::rc::Rc::clone(hit);
         }
         let label: std::rc::Rc<str> = std::rc::Rc::from(format!("s{script}").as_str());
-        self.script_labels.insert(script, std::rc::Rc::clone(&label));
+        self.script_labels
+            .insert(script, std::rc::Rc::clone(&label));
         label
     }
 
@@ -7801,7 +8307,10 @@ impl GfxState {
             self.note_snapshot_read(op.source_texture.as_ref(), op.seq);
         }
         let target = op.target.as_ref().unwrap_or(&op.source);
-        *self.image_source_counts.entry(op.source.clone()).or_insert(0) += 1;
+        *self
+            .image_source_counts
+            .entry(op.source.clone())
+            .or_insert(0) += 1;
         *self.image_target_counts.entry(target.clone()).or_insert(0) += 1;
         let tail = self.layer_tail.entry(target.clone()).or_default();
         if op.status != OpStatus::Executable || !op.action.is_meido() || target != &op.source {
@@ -7812,7 +8321,7 @@ impl GfxState {
                 op.set
                     .as_ref()
                     .and_then(EngineValue::as_int)
-                    .map(|v| (v as u32) & 0x00FF_FFFF),
+                    .map(|v| (v as u32) & 0x00ff_ffff),
             ));
         }
     }
@@ -7920,19 +8429,26 @@ impl GfxState {
                 .get(group)
                 .and_then(|node| node.layer.group_size())
                 .or_else(|| Some(viewport_to_size(self.config.viewport))),
-            TextureRef::SolidBlack1x1 => layer.image_size().or(Some(SizeU32 { width: 1, height: 1 })),
+            TextureRef::SolidBlack1x1 => layer.image_size().or(Some(SizeU32 {
+                width: 1,
+                height: 1,
+            })),
             TextureRef::None => None,
         }
     }
 
     fn transition_covers_target(&self, op: &ImageOp) -> bool {
         let is_t2 = op.action == ImageAction::Other("transition2");
-        let anchored_t1 = op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
+        let anchored_t1 =
+            op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
         if !is_t2 && !anchored_t1 {
             return false;
         }
         let target = op.target.as_ref().unwrap_or(&op.source);
-        if target == &op.source || op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target) {
+        if target == &op.source
+            || op.source2.as_ref() == Some(target)
+            || op.source3.as_ref() == Some(target)
+        {
             return false;
         }
         let Some(target_size) = self.layer_surface_size(target) else {
@@ -7962,18 +8478,23 @@ impl GfxState {
         let y_start = dy.max(0);
         let x_end = dx.saturating_add(i64::from(from_size.width));
         let y_end = dy.saturating_add(i64::from(from_size.height));
-        x_start == 0 && y_start == 0 && x_end >= i64::from(target_size.width) && y_end >= i64::from(target_size.height)
+        x_start == 0
+            && y_start == 0
+            && x_end >= i64::from(target_size.width)
+            && y_end >= i64::from(target_size.height)
     }
 
     fn supersede_image_op(&mut self, op: &ImageOp) {
-        let anchored_transition = op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
+        let anchored_transition =
+            op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
         let full_cover = self.transition_covers_target(op);
         let pure_write = op.action.is_scale()
             || matches!(
                 op.action,
                 ImageAction::Horizontal | ImageAction::Vertical | ImageAction::Other("mask_alpha")
             )
-            || (op.action == ImageAction::Other("transition") && (!anchored_transition || full_cover))
+            || (op.action == ImageAction::Other("transition")
+                && (!anchored_transition || full_cover))
             || (op.action == ImageAction::Other("transition2") && full_cover);
         if !pure_write {
             return;
@@ -7981,7 +8502,8 @@ impl GfxState {
 
         let target = op.target.as_ref().unwrap_or(&op.source);
 
-        let is_transition_family = matches!(op.action, ImageAction::Other("transition" | "transition2"));
+        let is_transition_family =
+            matches!(op.action, ImageAction::Other("transition" | "transition2"));
         if target == &op.source && !is_transition_family {
             return;
         }
@@ -8012,10 +8534,9 @@ impl GfxState {
                 return false;
             }
             true
-        }) || self
-            .copy_log
-            .iter()
-            .any(|copy| copy.seq > later_seq && matches!(&copy.source, CopySource::Layer(id) if id == target));
+        }) || self.copy_log.iter().any(|copy| {
+            copy.seq > later_seq && matches!(&copy.source, CopySource::Layer(id) if id == target)
+        });
         if read_later {
             return;
         }
@@ -8058,7 +8579,9 @@ impl GfxState {
                 .chain(
                     self.copy_log
                         .iter()
-                        .filter(|copy| matches!(&copy.source, CopySource::Layer(id) if id == target))
+                        .filter(
+                            |copy| matches!(&copy.source, CopySource::Layer(id) if id == target),
+                        )
                         .map(|copy| copy.seq),
                 )
                 .collect();
@@ -8149,7 +8672,10 @@ impl GfxState {
             command,
             error::recoverable(
                 error::code::ARG_TYPE,
-                format!("argument `{name}` expects {expected}, got {}", value.type_name()),
+                format!(
+                    "argument `{name}` expects {expected}, got {}",
+                    value.type_name()
+                ),
             ),
         );
     }
@@ -8163,7 +8689,7 @@ fn viewport_to_size(v: Viewport) -> SizeU32 {
 }
 
 fn clamp_color(n: i64) -> u32 {
-    n.clamp(0, 0x00FF_FFFF) as u32
+    n.clamp(0, 0x00ff_ffff) as u32
 }
 
 fn int_arg(v: &Value) -> Option<i64> {
@@ -8190,11 +8716,15 @@ fn note_at(existing: &mut error::FrameDiag, script: &str, pc: u32, cmd: &str) {
 }
 
 const CGINFO_FLAG_ORDER: &[&str] = &[
-    "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX", "FBY", "FEX", "FEY",
-    "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "TRIM", "LINT", "LINT2", "MFILE",
+    "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX",
+    "FBY", "FEX", "FEY", "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "TRIM", "LINT",
+    "LINT2", "MFILE",
 ];
 
-fn single_flag<'a>(flags: &BTreeMap<&'a str, i64>, command: &str) -> Result<Option<(&'a str, i64)>, Diag> {
+fn single_flag<'a>(
+    flags: &BTreeMap<&'a str, i64>,
+    command: &str,
+) -> Result<Option<(&'a str, i64)>, Diag> {
     if flags.len() > 1 {
         return Err(error::unimplemented(
             error::code::INFO_MULTI,
@@ -8208,7 +8738,10 @@ fn single_flag<'a>(flags: &BTreeMap<&'a str, i64>, command: &str) -> Result<Opti
 }
 
 fn arg_type_diag(command: &str, name: &str, expected: &str) -> Diag {
-    error::recoverable(error::code::ARG_TYPE, format!("{command}[{name}] expects {expected}"))
+    error::recoverable(
+        error::code::ARG_TYPE,
+        format!("{command}[{name}] expects {expected}"),
+    )
 }
 
 fn flag_value(v: &Value) -> bool {
@@ -8220,7 +8753,10 @@ fn flag_value(v: &Value) -> bool {
 }
 
 fn find_value(params: &[(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<EngineValue> {
-    params.iter().find(|(n, _, _)| &**n == name).map(|(_, v, _)| v.clone())
+    params
+        .iter()
+        .find(|(n, _, _)| &**n == name)
+        .map(|(_, v, _)| v.clone())
 }
 
 fn find_int(params: &[(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<i64> {
@@ -8243,7 +8779,10 @@ fn display_key(key: &[u8]) -> String {
     LayerId::new(key.to_vec()).display()
 }
 
-fn find_str<'a>(params: &'a [(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<&'a [u8]> {
+fn find_str<'a>(
+    params: &'a [(std::rc::Rc<str>, EngineValue, bool)],
+    name: &str,
+) -> Option<&'a [u8]> {
     params
         .iter()
         .find(|(n, _, _)| &**n == name)
@@ -8261,7 +8800,10 @@ fn flag(params: &[(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> bool {
     })
 }
 
-fn take_file(params: &[(std::rc::Rc<str>, EngineValue, bool)], diags: &mut Vec<Diag>) -> Option<TextureRef> {
+fn take_file(
+    params: &[(std::rc::Rc<str>, EngineValue, bool)],
+    diags: &mut Vec<Diag>,
+) -> Option<TextureRef> {
     for (name, value, _offset) in params {
         if &**name != "FILE" {
             continue;
@@ -8306,12 +8848,21 @@ fn copy_attributes(src: &Layer, dst: &mut Layer) {
     dst.refresh_status();
 }
 
-fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32, Option<(i64, i64)>)> {
+fn snapshot_region_display(
+    size: SizeU32,
+    region: CopyRegion,
+) -> Option<(SizeU32, Option<(i64, i64)>)> {
     if matches!(region, CopyRegion::Full) {
         return Some((size, None));
     }
     if size.width == 0 || size.height == 0 {
-        return Some((SizeU32 { width: 0, height: 0 }, None));
+        return Some((
+            SizeU32 {
+                width: 0,
+                height: 0,
+            },
+            None,
+        ));
     }
     let max_x = i64::from(size.width - 1);
     let max_y = i64::from(size.height - 1);
@@ -8374,7 +8925,10 @@ fn rect_paint_precheck(
     }
     let node = node.ok_or("gfx.imageop.target.unsupported")?;
     match &node.layer.texture {
-        TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Snapshot(_) | TextureRef::Movie { .. } => {}
+        TextureRef::Asset(_)
+        | TextureRef::SolidBlack1x1
+        | TextureRef::Snapshot(_)
+        | TextureRef::Movie { .. } => {}
         TextureRef::Offscreen(_) => return Err("gfx.imageop.target.group"),
         TextureRef::None => return Err("gfx.imageop.texture.none"),
     }
@@ -8451,7 +9005,9 @@ fn count_image_actions(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> usiz
         .count()
 }
 
-fn first_image_action(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> Option<(&'static str, ImageAction)> {
+fn first_image_action(
+    params: &[(std::rc::Rc<str>, EngineValue, bool)],
+) -> Option<(&'static str, ImageAction)> {
     let active = active_params(params);
 
     for (name, _, _) in params {
@@ -8924,7 +9480,9 @@ fn apply_layer_params(
 
             "TEX" => match value.as_int() {
                 Some(n) => {
-                    layer.extra.insert(std::rc::Rc::from("TEX"), EngineValue::Int(n));
+                    layer
+                        .extra
+                        .insert(std::rc::Rc::from("TEX"), EngineValue::Int(n));
                     layer.tex = n;
                 }
                 None => diags.push(error::recoverable(
@@ -8932,46 +9490,46 @@ fn apply_layer_params(
                     "argument `TEX` expects an integer",
                 )),
             },
-            "MODE" => {
-                match value.as_int() {
-                    Some(n) => match BlendMode::from_code(n) {
-                        Some(m) => {
-                            layer.blend = m;
-                            match m.confidence() {
-                                BlendConfidence::Confirmed | BlendConfidence::Likely => {}
+            "MODE" => match value.as_int() {
+                Some(n) => match BlendMode::from_code(n) {
+                    Some(m) => {
+                        layer.blend = m;
+                        match m.confidence() {
+                            BlendConfidence::Confirmed | BlendConfidence::Likely => {}
 
-                                BlendConfidence::Unsupported => {}
-                                BlendConfidence::Unverified => {
-                                    mark_param_unimplemented(layer, "gfx.blend.unverified");
-                                    diags.push(error::unimplemented(
+                            BlendConfidence::Unsupported => {}
+                            BlendConfidence::Unverified => {
+                                mark_param_unimplemented(layer, "gfx.blend.unverified");
+                                diags.push(error::unimplemented(
                                     error::code::BLEND_UNVERIFIED,
                                     format!("MODE={n} ({}) fixed-pipeline state is evidenced; semantics not cross-checked", m.name()),
                                 ));
-                                }
-                                BlendConfidence::Unimplemented => {
-                                    mark_param_unimplemented(layer, "gfx.blend.unsupported");
-                                    diags.push(error::unimplemented(
-                                        error::code::BLEND_UNSUPPORTED,
-                                        format!("MODE={n} ({}) shader path is not evidenced", m.name()),
-                                    ));
-                                }
+                            }
+                            BlendConfidence::Unimplemented => {
+                                mark_param_unimplemented(layer, "gfx.blend.unsupported");
+                                diags.push(error::unimplemented(
+                                    error::code::BLEND_UNSUPPORTED,
+                                    format!("MODE={n} ({}) shader path is not evidenced", m.name()),
+                                ));
                             }
                         }
-                        None => {
-                            layer.extra.insert(std::rc::Rc::from("MODE"), EngineValue::Int(n));
-                            mark_param_unimplemented(layer, "gfx.blend.unsupported");
-                            diags.push(error::unimplemented(
-                                error::code::BLEND_UNSUPPORTED,
-                                format!("MODE={n} outside the manual's 0..18"),
-                            ));
-                        }
-                    },
-                    None => diags.push(error::recoverable(
-                        error::code::ARG_TYPE,
-                        "argument `MODE` expects an integer",
-                    )),
-                }
-            }
+                    }
+                    None => {
+                        layer
+                            .extra
+                            .insert(std::rc::Rc::from("MODE"), EngineValue::Int(n));
+                        mark_param_unimplemented(layer, "gfx.blend.unsupported");
+                        diags.push(error::unimplemented(
+                            error::code::BLEND_UNSUPPORTED,
+                            format!("MODE={n} outside the manual's 0..18"),
+                        ));
+                    }
+                },
+                None => diags.push(error::recoverable(
+                    error::code::ARG_TYPE,
+                    "argument `MODE` expects an integer",
+                )),
+            },
             "T" | "TA" => {
                 let Some(n) = value.as_int() else {
                     diags.push(error::recoverable(
@@ -9155,12 +9713,17 @@ fn apply_layer_params(
     } else {
         match layer.blend.confidence() {
             BlendConfidence::Unverified => mark_param_unimplemented(layer, "gfx.blend.unverified"),
-            BlendConfidence::Unimplemented => mark_param_unimplemented(layer, "gfx.blend.unsupported"),
+            BlendConfidence::Unimplemented => {
+                mark_param_unimplemented(layer, "gfx.blend.unsupported")
+            }
             _ => {}
         }
     }
 
-    if affine_touched && !effect_fields_before && layer.transform.affine.has_unimplemented_effect_fields() {
+    if affine_touched
+        && !effect_fields_before
+        && layer.transform.affine.has_unimplemented_effect_fields()
+    {
         diags.push(error::recoverable(
             error::code::AFFINE_EFFECT_UNVERIFIED,
             "affine geometry is implemented; this layer carries main-window/filter fields (rz/ex/ey/sd/md/F), so ordinary draws are no-ops",
@@ -9176,7 +9739,10 @@ fn apply_layer_params(
             match (u32::try_from(sx), u32::try_from(sy)) {
                 (Ok(w), Ok(h)) => {
                     layer.kind = LayerKind::Group {
-                        size: Some(SizeU32 { width: w, height: h }),
+                        size: Some(SizeU32 {
+                            width: w,
+                            height: h,
+                        }),
                     };
                 }
                 _ => diags.push(error::recoverable(
@@ -9187,10 +9753,14 @@ fn apply_layer_params(
         }
     } else {
         if let Some(v) = sx {
-            layer.extra.insert(std::rc::Rc::from("SX"), EngineValue::Int(v));
+            layer
+                .extra
+                .insert(std::rc::Rc::from("SX"), EngineValue::Int(v));
         }
         if let Some(v) = sy {
-            layer.extra.insert(std::rc::Rc::from("SY"), EngineValue::Int(v));
+            layer
+                .extra
+                .insert(std::rc::Rc::from("SY"), EngineValue::Int(v));
         }
 
         let current = if sx.is_some() || sy.is_some() {
@@ -9204,7 +9774,10 @@ fn apply_layer_params(
             (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
                 (Ok(w), Ok(h)) => {
                     layer.kind = LayerKind::Image {
-                        size: Some(SizeU32 { width: w, height: h }),
+                        size: Some(SizeU32 {
+                            width: w,
+                            height: h,
+                        }),
                     };
 
                     layer.display_rect = None;
@@ -9220,7 +9793,10 @@ fn apply_layer_params(
                 match (u32::try_from(w), u32::try_from(h)) {
                     (Ok(w), Ok(h)) => {
                         layer.kind = LayerKind::Image {
-                            size: Some(SizeU32 { width: w, height: h }),
+                            size: Some(SizeU32 {
+                                width: w,
+                                height: h,
+                            }),
                         };
 
                         layer.display_rect = None;
@@ -9324,7 +9900,14 @@ mod snapshot_index_tests {
         assert_eq!(state.copy_dest_counts[&dest], 1);
         assert!(state.lookup_copy(next).is_none());
         let stale = state.copy_log.last().unwrap().id;
-        state.set_layer_asset(&dest, b"replacement".to_vec(), SizeU32 { width: 4, height: 4 });
+        state.set_layer_asset(
+            &dest,
+            b"replacement".to_vec(),
+            SizeU32 {
+                width: 4,
+                height: 4,
+            },
+        );
         copy(&mut state, &source, &dest);
         assert_eq!(state.copy_dest_counts[&dest], 1);
         assert!(state.lookup_copy(stale).is_none());
@@ -9442,7 +10025,10 @@ mod snapshot_index_tests {
         state.create_image(
             &source,
             TextureRef::SolidBlack1x1,
-            Some(SizeU32 { width: 64, height: 24 }),
+            Some(SizeU32 {
+                width: 64,
+                height: 24,
+            }),
         );
         Arc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer).visible = false;
         let draw = TextDraw {
@@ -9510,11 +10096,15 @@ mod snapshot_index_tests {
 
         for _ in 0..2 {
             let frame = state.frame();
-            assert!(frame
-                .diagnostics
-                .windows(2)
-                .all(|pair| (&pair[0].code, &pair[0].command, &pair[0].detail)
-                    <= (&pair[1].code, &pair[1].command, &pair[1].detail)));
+            assert!(frame.diagnostics.windows(2).all(|pair| (
+                &pair[0].code,
+                &pair[0].command,
+                &pair[0].detail
+            ) <= (
+                &pair[1].code,
+                &pair[1].command,
+                &pair[1].detail
+            )));
             assert_eq!(
                 frame
                     .diagnostics
@@ -9624,7 +10214,11 @@ mod subtitle_overlay_tests {
         assert!(frame.layers.iter().any(|l| l.id.display() == ":/MOVIE"));
         let last = frame.layers.last().unwrap();
         assert_eq!(last.id.display(), ":/SUBTITLE");
-        assert_eq!(frame.passes.len(), 1, "movie mode is still a single screen pass");
+        assert_eq!(
+            frame.passes.len(),
+            1,
+            "movie mode is still a single screen pass"
+        );
         assert_eq!(frame.passes[0].ops.len(), 2, "movie layer + subtitle layer");
     }
 
@@ -9643,7 +10237,10 @@ mod subtitle_overlay_tests {
         state.set_subtitle_overlay(Some(subtitle()));
         if let Some(snapshot) = state.capture_screen_snapshot() {
             assert!(
-                snapshot.layer_ids.iter().all(|id| id.display() != ":/SUBTITLE"),
+                snapshot
+                    .layer_ids
+                    .iter()
+                    .all(|id| id.display() != ":/SUBTITLE"),
                 "screen snapshots must not include the subtitle layer"
             );
         }
@@ -9668,7 +10265,14 @@ mod alpha_zero_leaf_tests {
 
     fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> LayerId {
         let id = LayerId::new(format!(":/W0/{name}").into_bytes());
-        state.create_image(&id, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
+        state.create_image(
+            &id,
+            TextureRef::SolidBlack1x1,
+            Some(SizeU32 {
+                width: 8,
+                height: 8,
+            }),
+        );
         let layer = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
         layer.alpha = alpha;
         layer.z = z;
@@ -9723,8 +10327,13 @@ mod alpha_zero_leaf_tests {
         let snapshot = state.capture_screen_snapshot().unwrap();
         assert!(snapshot.layers.iter().any(|l| l.id == hidden));
         let replay = snapshot.replay_layers();
-        assert_eq!(replay.iter().map(|l| &l.id).collect::<Vec<_>>(), [&bottom, &top]);
-        assert!(replay.iter().all(|l| Arc::ptr_eq(l, &state.nodes[&l.id].layer)));
+        assert_eq!(
+            replay.iter().map(|l| &l.id).collect::<Vec<_>>(),
+            [&bottom, &top]
+        );
+        assert!(replay
+            .iter()
+            .all(|l| Arc::ptr_eq(l, &state.nodes[&l.id].layer)));
     }
 
     #[test]
@@ -9771,8 +10380,18 @@ mod alpha_zero_leaf_tests {
         let mut probe = ProbeCache::default();
         let children = state.sorted_children(Some(&parent), &mut probe);
         assert_eq!(children.as_ref(), &[&shown]);
-        assert!(std::rc::Rc::ptr_eq(&order, &state.child_order(&state.nodes[&parent])));
-        state.set_layer_asset(&hidden, b"test".to_vec(), SizeU32 { width: 8, height: 8 });
+        assert!(std::rc::Rc::ptr_eq(
+            &order,
+            &state.child_order(&state.nodes[&parent])
+        ));
+        state.set_layer_asset(
+            &hidden,
+            b"test".to_vec(),
+            SizeU32 {
+                width: 8,
+                height: 8,
+            },
+        );
         assert!(state.child_order(&state.nodes[&parent]).contains(&hidden));
         assert!(state.frame().layers.iter().any(|l| l.id == hidden));
     }
@@ -9845,14 +10464,20 @@ mod alpha_zero_leaf_tests {
         for (id, expected) in &scalar.nodes {
             assert_eq!(actual.nodes[id].layer, expected.layer);
         }
-        assert_eq!(actual.nodes[&a].layer.extra.get("LINT2"), Some(&EngineValue::Int(4)));
+        assert_eq!(
+            actual.nodes[&a].layer.extra.get("LINT2"),
+            Some(&EngineValue::Int(4))
+        );
         assert!(!held.extra.contains_key("LINT2"));
     }
 
     #[test]
     fn button_number_rewrites_preserve_held_layers_and_skip_identical_values() {
         let mut state = state();
-        state.cg_names = vec![Some(std::rc::Rc::from("LINT2")), Some(std::rc::Rc::from("LINT"))];
+        state.cg_names = vec![
+            Some(std::rc::Rc::from("LINT2")),
+            Some(std::rc::Rc::from("LINT")),
+        ];
         let id = add(&mut state, "BUTTON", 256, 0);
         for (slot, name) in [(0, "LINT2"), (1, "LINT")] {
             let set = |value| ArgValue::new(slot, Value::Int(value));
@@ -9862,7 +10487,10 @@ mod alpha_zero_leaf_tests {
             assert!(Arc::ptr_eq(&snapshot, &state.nodes[&id].layer));
             state.apply_cg_parts(b"BUTTON", None, &[set(18)], 3, None, None);
             assert_eq!(snapshot.extra.get(name), Some(&EngineValue::Int(17)));
-            assert_eq!(state.nodes[&id].layer.extra.get(name), Some(&EngineValue::Int(18)));
+            assert_eq!(
+                state.nodes[&id].layer.extra.get(name),
+                Some(&EngineValue::Int(18))
+            );
         }
     }
 
@@ -9878,7 +10506,14 @@ mod alpha_zero_leaf_tests {
         let a = add(&mut state, "A", 0, 0);
         let b = add(&mut state, "B", 256, 1);
         let held = Arc::clone(&state.nodes.get(&a).expect("A").layer);
-        state.apply_cg_parts(b"A", None, &[ArgValue::new(1, Value::Int(0))], 1, None, None);
+        state.apply_cg_parts(
+            b"A",
+            None,
+            &[ArgValue::new(1, Value::Int(0))],
+            1,
+            None,
+            None,
+        );
         assert!(Arc::ptr_eq(&held, &state.nodes.get(&a).expect("A").layer));
 
         state.apply_cg_parts(
@@ -9897,6 +10532,9 @@ mod alpha_zero_leaf_tests {
         assert_eq!(updated.alpha, 256);
         assert_eq!(updated.z, 10);
         assert_eq!(updated.transform.x, 12.0);
-        assert_eq!(screen_layer_ids(&state.frame()), vec![b.display(), a.display()]);
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            vec![b.display(), a.display()]
+        );
     }
 }

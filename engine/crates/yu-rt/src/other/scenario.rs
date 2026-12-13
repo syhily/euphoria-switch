@@ -78,11 +78,17 @@ pub fn tokenize_stateful(line: &[u8], codec: yu_format::Codec, state: &mut LexSt
                 };
 
                 if b == b'#' && line.get(i + 1) == Some(&b'=') {
-                    out.push(Token { code, text: vec![b'#'] });
+                    out.push(Token {
+                        code,
+                        text: vec![b'#'],
+                    });
                     i += 2;
                     continue;
                 }
-                out.push(Token { code, text: vec![b] });
+                out.push(Token {
+                    code,
+                    text: vec![b],
+                });
                 i += 1;
             }
             b'"' => {
@@ -194,7 +200,11 @@ mod tests {
     fn legacy_word_and_quote_scans_keep_opaque_lead_pairs() {
         for codec in [Codec::Cp932, Codec::Gbk, Codec::Big5] {
             let word = tokenize(b"#a\x82,b\r", codec);
-            assert_eq!(texts(&word), [b"#".as_slice(), b"a\x82,b", b"\r"], "{codec:?}");
+            assert_eq!(
+                texts(&word),
+                [b"#".as_slice(), b"a\x82,b", b"\r"],
+                "{codec:?}"
+            );
             let quote = tokenize(b"\"a\x82\"b\"\r", codec);
             assert_eq!(texts(&quote), [b"a\x82\"b".as_slice(), b"\r"], "{codec:?}");
             assert_eq!(quote[0].code, 0x1f);
@@ -253,7 +263,11 @@ mod tests {
         let t = cp932(b"#=saku02_01_14h_num007_rp0\r");
         assert_eq!(
             texts(&t),
-            vec![b"#".as_slice(), b"saku02_01_14h_num007_rp0", b"\r".as_slice()]
+            vec![
+                b"#".as_slice(),
+                b"saku02_01_14h_num007_rp0",
+                b"\r".as_slice()
+            ]
         );
         assert_eq!(t[0].code, 0x39, "`#=` still maps to `#`'s dedicated code");
         assert_eq!(t[1].code, 0x20, "label names are words (token 0x20)");
@@ -264,7 +278,16 @@ mod tests {
         let t = cp932(b"\\BGM(bgm05, 1000)\r");
         assert_eq!(
             texts(&t),
-            vec![b"\\".as_slice(), b"BGM", b"(", b"bgm05", b",", b"1000", b")", b"\r"]
+            vec![
+                b"\\".as_slice(),
+                b"BGM",
+                b"(",
+                b"bgm05",
+                b",",
+                b"1000",
+                b")",
+                b"\r"
+            ]
         );
         assert_eq!(t[0].code, 0x33);
         assert_eq!(t[2].code, 0x34);
@@ -287,7 +310,10 @@ mod tests {
             cp932(b"").is_empty(),
             "empty line = 0 tokens (official writes count 0 only)"
         );
-        assert!(cp932(b" \t").is_empty(), "pure whitespace without CR = 0 tokens");
+        assert!(
+            cp932(b" \t").is_empty(),
+            "pure whitespace without CR = 0 tokens"
+        );
         let t = cp932(b" \t\r\n");
         assert_eq!(texts(&t), vec![b"\r".as_slice()]);
         assert_eq!(t[0].code, EOL_CODE);
@@ -337,7 +363,10 @@ mod tests {
         let mut state = LexState::default();
         let first = tokenize_stateful(b"a /* start\r", Codec::Cp932, &mut state);
         assert_eq!(texts(&first), vec![b"a".as_slice(), b"\r".as_slice()]);
-        assert!(state.block_comment, "unclosed on this line; the state carries over");
+        assert!(
+            state.block_comment,
+            "unclosed on this line; the state carries over"
+        );
 
         let second = tokenize_stateful(b"still comment */ b\r", Codec::Cp932, &mut state);
         assert_eq!(texts(&second), vec![b"b".as_slice(), b"\r".as_slice()]);

@@ -1,5 +1,7 @@
-use super::{workflow::Review, *};
-use std::{io::Read, process::Command};
+use super::workflow::Review;
+use super::*;
+use std::io::Read;
+use std::process::Command;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const MAX: usize = 10 * 1024 * 1024;
@@ -24,8 +26,14 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
             .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(key))
             .map(|h| h.value.as_str())
     };
-    let json_response =
-        |req, code, v: Value| respond(req, code, "application/json; charset=utf-8", v.to_string().as_bytes());
+    let json_response = |req, code, v: Value| {
+        respond(
+            req,
+            code,
+            "application/json; charset=utf-8",
+            v.to_string().as_bytes(),
+        )
+    };
     if let Some(origin) = header("origin") {
         if origin != format!("http://{}", header("host").unwrap_or_default()) {
             return json_response(req, 403, json!({"error":"请求来源不匹配"}));
@@ -33,10 +41,14 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
     }
     if req.method() == &Method::Get {
         match path.as_str() {
-            "/" | "/index.html" => return respond(req, 200, "text/html; charset=utf-8", &review.page),
+            "/" | "/index.html" => {
+                return respond(req, 200, "text/html; charset=utf-8", &review.page)
+            }
             "/api/status" => return json_response(req, 200, json!({"reviewId":review.id})),
             "/MiSans.ttf" | "/OPPOSans.ttf" | "/OPPOSerif.ttf" => {
-                if let Ok(bytes) = std::fs::read(review.opt.root.join("switch/assets/fonts").join(&path[1..])) {
+                if let Ok(bytes) =
+                    std::fs::read(review.opt.root.join("switch/assets/fonts").join(&path[1..]))
+                {
                     return respond(req, 200, "font/ttf", &bytes);
                 }
             }
@@ -45,7 +57,11 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
     } else if req.method() == &Method::Post && path.starts_with("/api/") {
         let mut data = vec![];
         if req.body_length().is_some_and(|n| n > MAX)
-            || req.as_reader().take((MAX + 1) as u64).read_to_end(&mut data).is_err()
+            || req
+                .as_reader()
+                .take((MAX + 1) as u64)
+                .read_to_end(&mut data)
+                .is_err()
             || data.is_empty()
             || data.len() > MAX
         {
@@ -63,7 +79,8 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
 }
 
 pub fn serve(mut review: Review) -> Result<()> {
-    let server = Server::http((review.opt.host.as_str(), review.opt.port)).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let server = Server::http((review.opt.host.as_str(), review.opt.port))
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
     let url = format!("http://{}/", server.server_addr());
     println!("本机回写服务: {url}");
     if review.opt.browser {

@@ -110,7 +110,8 @@ impl Rule {
                         &self.scope,
                         &self.source,
                         self.level == Level::Hard,
-                        (self.level == Level::Reference && self.scope == Scope::All).then_some(&self.expected)
+                        (self.level == Level::Reference && self.scope == Scope::All)
+                            .then_some(&self.expected)
                     ))
                     .unwrap()
                 )[..24]
@@ -133,13 +134,21 @@ impl Catalog {
     fn applies(&self, scope: &Scope, key: &str, jp: &str) -> bool {
         let mut parts = key.split(':');
         let kind = parts.next();
-        let sid = parts.next().and_then(|s| s.strip_prefix('s')?.parse::<u32>().ok());
-        let pc = parts.next().and_then(|s| s.strip_prefix("pc")?.parse::<u32>().ok());
+        let sid = parts
+            .next()
+            .and_then(|s| s.strip_prefix('s')?.parse::<u32>().ok());
+        let pc = parts
+            .next()
+            .and_then(|s| s.strip_prefix("pc")?.parse::<u32>().ok());
         let scene = sid.and_then(|s| self.scenes.get(&s));
         match scope {
             Scope::All => true,
             Scope::Scene(a, b) => sid.is_some_and(|s| (*a..=*b).contains(&s)),
-            Scope::Pc(s, a, b) => kind == Some("word") && sid == Some(*s) && pc.is_some_and(|p| (*a..=*b).contains(&p)),
+            Scope::Pc(s, a, b) => {
+                kind == Some("word")
+                    && sid == Some(*s)
+                    && pc.is_some_and(|p| (*a..=*b).contains(&p))
+            }
             Scope::Speaker(who) => jp
                 .split_once(['「', '『', '（'])
                 .is_some_and(|(name, _)| name.rsplit('／').next() == Some(who)),
@@ -156,7 +165,9 @@ impl Catalog {
         self.rules.contains_key(word)
     }
     pub fn matches<'a>(&'a self, jp: &'a str) -> impl Iterator<Item = &'a str> {
-        self.jp.iter().flat_map(move |re| re.find_iter(jp).map(|m| m.as_str()))
+        self.jp
+            .iter()
+            .flat_map(move |re| re.find_iter(jp).map(|m| m.as_str()))
     }
     fn resolve<'a>(&'a self, word: &str, key: &str, jp: &str) -> Option<&'a Rule> {
         self.overrides
@@ -183,18 +194,22 @@ impl Catalog {
                     continue;
                 }
                 for rule in &self.bans[word] {
-                    if self.applies(&rule.scope, key, jp) && !out.iter().any(|f: &Finding| f.doc == rule.doc) {
+                    if self.applies(&rule.scope, key, jp)
+                        && !out.iter().any(|f: &Finding| f.doc == rule.doc)
+                    {
                         out.push(rule.finding("禁用"));
                     }
                 }
             }
         }
         for (_, rule) in self.landings.get(key).into_iter().flatten() {
-            out.push(rule.finding(if rule.expected.split('／').any(|t| cn.contains(t)) {
-                "符合"
-            } else {
-                "违反"
-            }));
+            out.push(
+                rule.finding(if rule.expected.split('／').any(|t| cn.contains(t)) {
+                    "符合"
+                } else {
+                    "违反"
+                }),
+            );
         }
         let Some(re) = &self.jp else { return out };
         let mut seen = BTreeSet::new();

@@ -15,7 +15,12 @@ impl YstdHeader {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSTD")?;
         if buf.len() < 16 {
-            return Err(crate::container::truncated(origin, 16, buf.len(), "YSTD header"));
+            return Err(crate::container::truncated(
+                origin,
+                16,
+                buf.len(),
+                "YSTD header",
+            ));
         }
         let var_count = u32_at(buf, 8);
         if var_count == u32::MAX {
@@ -26,7 +31,7 @@ impl YstdHeader {
         Ok(Self {
             version: header.version,
             var_count,
-            unknown: u32_at(buf, 0x0C),
+            unknown: u32_at(buf, 0x0c),
         })
     }
 

@@ -14,7 +14,10 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
         let mut key = SOUND_ROOT.to_vec();
         key.push(b'/');
         key.extend_from_slice(id);
-        return Some(NormalizedId { key, trailing_slash });
+        return Some(NormalizedId {
+            key,
+            trailing_slash,
+        });
     }
 
     let mut tmp: Vec<u8> = Vec::new();
@@ -69,7 +72,10 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
         }
         key.extend_from_slice(seg);
     }
-    Some(NormalizedId { key, trailing_slash })
+    Some(NormalizedId {
+        key,
+        trailing_slash,
+    })
 }
 
 #[cfg(test)]

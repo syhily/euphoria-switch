@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use yu_format::scenario::UnitKind;
 use yu_format::text::{DisplayConfig, TunnelTable};
-use yu_format::{scenario::UnitKind, Codec};
+use yu_format::Codec;
 use yu_rt::tables::VarInit;
 use yu_rt::translation::{ScenarioUnit, TranslationTable};
 use yu_rt::TableSet;
@@ -107,10 +108,18 @@ pub fn load(
     script_key: [u8; 4],
     true_names: bool,
 ) -> Result<LoadedTranslation, Failure> {
-    let bytes = std::fs::read(path)
-        .map_err(|e| Failure::runtime(format!("failed to read the translation file {}: {e}", path.display())))?;
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|e| Failure::runtime(format!("the translation file {} is not UTF-8: {e}", path.display())))?;
+    let bytes = std::fs::read(path).map_err(|e| {
+        Failure::runtime(format!(
+            "failed to read the translation file {}: {e}",
+            path.display()
+        ))
+    })?;
+    let text = std::str::from_utf8(&bytes).map_err(|e| {
+        Failure::runtime(format!(
+            "the translation file {} is not UTF-8: {e}",
+            path.display()
+        ))
+    })?;
     let document = json::parse(text).map_err(|e| {
         Failure::runtime(format!(
             "the translation file {} failed JSON parsing: {e}",
@@ -192,8 +201,9 @@ pub fn load(
             all_pairs.extend(base.pairs());
         }
         all_pairs.extend(pairs.iter().copied());
-        let table = TunnelTable::from_pairs(all_pairs)
-            .map_err(|d| Failure::runtime(format!("failed to build the extended tunnel table: {d}")))?;
+        let table = TunnelTable::from_pairs(all_pairs).map_err(|d| {
+            Failure::runtime(format!("failed to build the extended tunnel table: {d}"))
+        })?;
         report.tunnel_chars = pairs.len();
         tunnel = Some(table);
 
@@ -214,7 +224,13 @@ pub fn load(
     let mut table = TranslationTable::default();
     let mut scenario_map: BTreeMap<(String, u32), Vec<ScenarioUnit>> = BTreeMap::new();
     for entry in pending {
-        let encoded = encode_text(&entry.text, codec, tunnel.as_ref(), &entry.origin, &mut report)?;
+        let encoded = encode_text(
+            &entry.text,
+            codec,
+            tunnel.as_ref(),
+            &entry.origin,
+            &mut report,
+        )?;
         report.encoded_bytes += encoded.len();
         match entry.target {
             PendingTarget::Word { script_id, pc } => {
@@ -240,12 +256,15 @@ pub fn load(
                 kind,
                 macro_name,
             } => {
-                scenario_map.entry((file, line)).or_default().push(ScenarioUnit {
-                    seq,
-                    kind,
-                    name: macro_name,
-                    bytes: encoded,
-                });
+                scenario_map
+                    .entry((file, line))
+                    .or_default()
+                    .push(ScenarioUnit {
+                        seq,
+                        kind,
+                        name: macro_name,
+                        bytes: encoded,
+                    });
             }
         }
     }
@@ -292,11 +311,14 @@ fn read_characters(
         "display_translation"
     };
     for item in items {
-        let key = item.get("key").and_then(Value::as_str).unwrap_or("<character>");
+        let key = item
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or("<character>");
         let Some(script_id) = item.get("script_id").and_then(Value::as_u64) else {
-            report
-                .warnings
-                .push(format!("character {key}: 缺 script_id(旧版导出),角色名替换已跳过"));
+            report.warnings.push(format!(
+                "character {key}: 缺 script_id(旧版导出),角色名替换已跳过"
+            ));
             continue;
         };
         let Some(pc) = item.get("pc").and_then(Value::as_u64) else {
@@ -306,7 +328,10 @@ fn read_characters(
             continue;
         };
         let display_raw = item.get(match_field).and_then(Value::as_str).unwrap_or("");
-        let name_raw = item.get("name_translation").and_then(Value::as_str).unwrap_or("");
+        let name_raw = item
+            .get("name_translation")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let display_empty = display_raw.trim().is_empty();
         let name_empty = name_raw.trim().is_empty();
         if display_empty && name_empty {
@@ -321,13 +346,18 @@ fn read_characters(
         } else {
             left.trim().to_string()
         };
-        let script_id =
-            u32::try_from(script_id).map_err(|_| Failure::runtime(format!("character {key}: script_id 超出 u32")))?;
-        let pc = u32::try_from(pc).map_err(|_| Failure::runtime(format!("character {key}: pc 超出 u32")))?;
+        let script_id = u32::try_from(script_id)
+            .map_err(|_| Failure::runtime(format!("character {key}: script_id 超出 u32")))?;
+        let pc = u32::try_from(pc)
+            .map_err(|_| Failure::runtime(format!("character {key}: pc 超出 u32")))?;
         if !display_empty {
             pending.push(Pending {
                 origin: format!("character {key} match"),
-                target: PendingTarget::Call { script_id, pc, arg: 0 },
+                target: PendingTarget::Call {
+                    script_id,
+                    pc,
+                    arg: 0,
+                },
                 text: display_raw.to_string(),
                 codec: entry_codec(item),
             });
@@ -335,7 +365,11 @@ fn read_characters(
         if !shown.is_empty() {
             pending.push(Pending {
                 origin: format!("character {key} name"),
-                target: PendingTarget::Call { script_id, pc, arg: 1 },
+                target: PendingTarget::Call {
+                    script_id,
+                    pc,
+                    arg: 1,
+                },
                 text: shown,
                 codec: entry_codec(item),
             });
@@ -345,13 +379,20 @@ fn read_characters(
     Ok(())
 }
 
-fn read_choices(document: &Value, pending: &mut Vec<Pending>, report: &mut TranslationReport) -> Result<(), Failure> {
+fn read_choices(
+    document: &Value,
+    pending: &mut Vec<Pending>,
+    report: &mut TranslationReport,
+) -> Result<(), Failure> {
     let Some(items) = document.get("choices").and_then(Value::as_array) else {
         return Ok(());
     };
     let mut filled = 0usize;
     for item in items {
-        let key = item.get("key").and_then(Value::as_str).unwrap_or("<choice>");
+        let key = item
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or("<choice>");
         let translation = item
             .get("translation")
             .and_then(Value::as_str)
@@ -378,8 +419,10 @@ fn read_choices(document: &Value, pending: &mut Vec<Pending>, report: &mut Trans
             target: PendingTarget::Call {
                 script_id: u32::try_from(script_id)
                     .map_err(|_| Failure::runtime(format!("choice {key}: script_id 超出 u32")))?,
-                pc: u32::try_from(pc).map_err(|_| Failure::runtime(format!("choice {key}: pc 超出 u32")))?,
-                arg: u32::try_from(arg).map_err(|_| Failure::runtime(format!("choice {key}: arg 超出 u32")))?,
+                pc: u32::try_from(pc)
+                    .map_err(|_| Failure::runtime(format!("choice {key}: pc 超出 u32")))?,
+                arg: u32::try_from(arg)
+                    .map_err(|_| Failure::runtime(format!("choice {key}: arg 超出 u32")))?,
             },
             text: translation,
             codec: entry_codec(item),
@@ -395,7 +438,10 @@ fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Result<(), Fai
         return Ok(());
     };
     for item in items {
-        let key = item.get("key").and_then(Value::as_str).unwrap_or("<literal>");
+        let key = item
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or("<literal>");
         let translation = item
             .get("translation")
             .and_then(Value::as_str)
@@ -411,7 +457,8 @@ fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Result<(), Fai
         };
         let script_id = u32::try_from(number("script_id")?)
             .map_err(|_| Failure::runtime(format!("literal {key}: script_id 超出 u32")))?;
-        let pc = u32::try_from(number("pc")?).map_err(|_| Failure::runtime(format!("literal {key}: pc 超出 u32")))?;
+        let pc = u32::try_from(number("pc")?)
+            .map_err(|_| Failure::runtime(format!("literal {key}: pc 超出 u32")))?;
         let window = u16::try_from(number("window")?)
             .map_err(|_| Failure::runtime(format!("literal {key}: window 超出 u16")))?;
         let segment = u32::try_from(number("segment")?)
@@ -431,7 +478,11 @@ fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Result<(), Fai
     Ok(())
 }
 
-fn read_text(document: &Value, pending: &mut Vec<Pending>, report: &mut TranslationReport) -> Result<(), Failure> {
+fn read_text(
+    document: &Value,
+    pending: &mut Vec<Pending>,
+    report: &mut TranslationReport,
+) -> Result<(), Failure> {
     let Some(items) = document.get("text").and_then(Value::as_array) else {
         return Ok(());
     };
@@ -458,9 +509,11 @@ fn read_text(document: &Value, pending: &mut Vec<Pending>, report: &mut Translat
                 pending.push(Pending {
                     origin: key.to_string(),
                     target: PendingTarget::Word {
-                        script_id: u32::try_from(script_id)
-                            .map_err(|_| Failure::runtime(format!("word {key}: script_id 超出 u32")))?,
-                        pc: u32::try_from(pc).map_err(|_| Failure::runtime(format!("word {key}: pc 超出 u32")))?,
+                        script_id: u32::try_from(script_id).map_err(|_| {
+                            Failure::runtime(format!("word {key}: script_id 超出 u32"))
+                        })?,
+                        pc: u32::try_from(pc)
+                            .map_err(|_| Failure::runtime(format!("word {key}: pc 超出 u32")))?,
                     },
                     text: translation,
                     codec: entry_codec(item),
@@ -501,10 +554,12 @@ fn read_text(document: &Value, pending: &mut Vec<Pending>, report: &mut Translat
                     origin: key.to_string(),
                     target: PendingTarget::Scenario {
                         file,
-                        line: u32::try_from(line)
-                            .map_err(|_| Failure::runtime(format!("scenario {key}: line 超出 u32")))?,
-                        seq: u32::try_from(seq)
-                            .map_err(|_| Failure::runtime(format!("scenario {key}: seq 超出 u32")))?,
+                        line: u32::try_from(line).map_err(|_| {
+                            Failure::runtime(format!("scenario {key}: line 超出 u32"))
+                        })?,
+                        seq: u32::try_from(seq).map_err(|_| {
+                            Failure::runtime(format!("scenario {key}: seq 超出 u32"))
+                        })?,
                         kind,
                         macro_name,
                     },
@@ -536,7 +591,7 @@ fn encode_text(
             if unit < 0x100 {
                 out.push(unit as u8);
             } else {
-                out.push((unit & 0xFF) as u8);
+                out.push((unit & 0xff) as u8);
                 out.push((unit >> 8) as u8);
             }
             continue;
@@ -563,7 +618,8 @@ fn valid_cp932_pair(pair: [u8; 2]) -> bool {
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);
-    let low = (0x01..=0x3F).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0A | 0x0D | 0x20 | 0x2C);
+    let low =
+        (0x01..=0x3f).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0a | 0x0d | 0x20 | 0x2c);
     lead && (standard || low)
 }
 
@@ -573,8 +629,11 @@ fn collect_source_pairs(
     script_key: [u8; 4],
 ) -> Result<BTreeSet<[u8; 2]>, Failure> {
     let mut used = BTreeSet::new();
-    let mut tables = TableSet::load_from(source, aux, script_key)
-        .map_err(|d| Failure::runtime(format!("translation tunnel scan: failed to load the tables {d}")))?;
+    let mut tables = TableSet::load_from(source, aux, script_key).map_err(|d| {
+        Failure::runtime(format!(
+            "translation tunnel scan: failed to load the tables {d}"
+        ))
+    })?;
     let ids: Vec<u32> = tables
         .boot
         .scripts
@@ -605,15 +664,19 @@ fn collect_source_pairs(
     Ok(used)
 }
 
-fn collect_scenario_pairs(source: &dyn DataSource, used: &mut BTreeSet<[u8; 2]>) -> Result<(), Failure> {
+fn collect_scenario_pairs(
+    source: &dyn DataSource,
+    used: &mut BTreeSet<[u8; 2]>,
+) -> Result<(), Failure> {
     let mut dirs = Vec::new();
     crate::export::find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
     for (dir_name, dir_bytes) in dirs {
         let mut files = Vec::new();
         crate::export::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (_rel, name_bytes) in files {
-            let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC)
-                .map_err(|e| Failure::runtime(format!("translation tunnel scan: invalid script key {e}")))?;
+            let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC).map_err(|e| {
+                Failure::runtime(format!("translation tunnel scan: invalid script key {e}"))
+            })?;
             match source.open(&key) {
                 Ok(bytes) => collect_pairs(&bytes, used),
                 Err(diag) => {
@@ -685,7 +748,8 @@ mod tests {
 
     #[test]
     fn characters_v2_separate_match_and_name_strings() {
-        let path = std::env::temp_dir().join(format!("yu-translate-char-v2-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("yu-translate-char-v2-{}.json", std::process::id()));
         std::fs::write(
             &path,
             r#"{"schema":"yuris-translate-2","characters":[
@@ -726,7 +790,8 @@ mod tests {
 
     #[test]
     fn legacy_v1_character_translation_maps_display_to_match() {
-        let path = std::env::temp_dir().join(format!("yu-translate-char-v1-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("yu-translate-char-v1-{}.json", std::process::id()));
         std::fs::write(
             &path,
             r#"{"schema":"yuris-translate-1","characters":[
@@ -754,7 +819,8 @@ mod tests {
 
     #[test]
     fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
-        let path = std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
         std::fs::write(
             &path,
             r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
@@ -787,7 +853,15 @@ mod tests {
             .unwrap();
         let source = project.open_source().unwrap();
         let aux = project.open_aux().unwrap();
-        let mut loaded = load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, false).unwrap();
+        let mut loaded = load(
+            &packed,
+            &profile,
+            source.as_ref(),
+            Some(aux.as_ref()),
+            key.bytes,
+            false,
+        )
+        .unwrap();
 
         let codec = loaded.display.default;
         let tunnel = loaded.display.tunnel.clone();
@@ -837,7 +911,15 @@ mod tests {
             "translations must not leave ruby notation behind"
         );
 
-        let mut true_loaded = load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, true).unwrap();
+        let mut true_loaded = load(
+            &packed,
+            &profile,
+            source.as_ref(),
+            Some(aux.as_ref()),
+            key.bytes,
+            true,
+        )
+        .unwrap();
         assert_eq!(call(&mut true_loaded, 5, 0), "？？？／惠辅");
         assert_eq!(call(&mut true_loaded, 5, 1), "惠辅");
         assert_eq!(call(&mut true_loaded, 142, 1), "凛音");
@@ -878,8 +960,8 @@ mod tests {
     fn pair_scan_marks_valid_cp932_pairs() {
         let mut used = BTreeSet::new();
         collect_pairs(b"ab\x82\xa0\x81\x5ccd", &mut used);
-        assert!(used.contains(&[0x82, 0xA0]));
-        assert!(used.contains(&[0x81, 0x5C]));
+        assert!(used.contains(&[0x82, 0xa0]));
+        assert!(used.contains(&[0x81, 0x5c]));
         assert!(!used.contains(&[0x61, 0x62]));
     }
 
@@ -887,7 +969,8 @@ mod tests {
     fn tunnel_allocation_skips_source_and_forbidden_pairs() {
         let mut source = BTreeSet::new();
         source.insert(yu_format::text::idx_to_code_point(0));
-        let (allocated, mapping) = allocate_tunnel(['这', '们'].into_iter(), None, &source).unwrap();
+        let (allocated, mapping) =
+            allocate_tunnel(['这', '们'].into_iter(), None, &source).unwrap();
         assert_eq!(allocated.len(), 2);
         assert!(!allocated
             .iter()
@@ -897,9 +980,10 @@ mod tests {
 
     #[test]
     fn tunnel_reuses_existing_mapping() {
-        let base = TunnelTable::from_pairs([([0xF0, 0x40], '这')]).unwrap();
-        let (allocated, mapping) = allocate_tunnel(['这', '们'].into_iter(), Some(&base), &BTreeSet::new()).unwrap();
-        assert_eq!(mapping[&'这'], [0xF0, 0x40]);
+        let base = TunnelTable::from_pairs([([0xf0, 0x40], '这')]).unwrap();
+        let (allocated, mapping) =
+            allocate_tunnel(['这', '们'].into_iter(), Some(&base), &BTreeSet::new()).unwrap();
+        assert_eq!(mapping[&'这'], [0xf0, 0x40]);
         assert_eq!(allocated.len(), 1);
     }
 
@@ -927,7 +1011,7 @@ mod tests {
         let mut report = TranslationReport::default();
         let direct = encode_text("Aあ", Codec::Cp932, None, "t", &mut report).unwrap();
         assert_eq!(direct, b"A\x82\xa0");
-        let tunnel = TunnelTable::from_pairs([([0xF0, 0x40], '这')]).unwrap();
+        let tunnel = TunnelTable::from_pairs([([0xf0, 0x40], '这')]).unwrap();
         let mixed = encode_text("A这", Codec::Cp932, Some(&tunnel), "t", &mut report).unwrap();
         assert_eq!(mixed, b"A\xF0\x40");
     }

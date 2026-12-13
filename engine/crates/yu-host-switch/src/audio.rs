@@ -50,7 +50,12 @@ impl Drop for AudioInner {
             unsafe { yu_sdl_audio_close(self.device) };
         }
         self.running.store(false, Ordering::Release);
-        if let Some(mixer) = self.mixer.lock().unwrap_or_else(|error| error.into_inner()).take() {
+        if let Some(mixer) = self
+            .mixer
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take()
+        {
             let _ = mixer.join();
         }
     }
@@ -74,13 +79,26 @@ impl Audio {
             mixer: Mutex::new(None),
         });
         let mut device = 0;
-        let result = unsafe { yu_sdl_audio_open(&mut device, Arc::as_ptr(&inner) as *mut c_void, output_callback) };
+        let result = unsafe {
+            yu_sdl_audio_open(
+                &mut device,
+                Arc::as_ptr(&inner) as *mut c_void,
+                output_callback,
+            )
+        };
         if result != 0 {
             return Err(last_error());
         }
         Arc::get_mut(&mut inner).expect("audio owner").device = device;
-        let mixer = spawn_mixer(Shared { slot, ring, running })?;
-        *inner.mixer.lock().unwrap_or_else(|error| error.into_inner()) = Some(mixer);
+        let mixer = spawn_mixer(Shared {
+            slot,
+            ring,
+            running,
+        })?;
+        *inner
+            .mixer
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = Some(mixer);
         Ok(Self { inner })
     }
 }
@@ -92,11 +110,19 @@ impl AudioOut for Audio {
             guard.set_external_clock(true);
             guard.set_async_decode(true);
         }
-        *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = Some(state);
+        *self
+            .inner
+            .slot
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = Some(state);
     }
 
     fn detach(&mut self) {
-        *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = None;
+        *self
+            .inner
+            .slot
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = None;
     }
 
     fn latency_ms(&self) -> u32 {
@@ -140,7 +166,11 @@ fn spawn_mixer(shared: Shared) -> Result<std::thread::JoinHandle<()>, String> {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 }
-                let state = shared.slot.lock().unwrap_or_else(|error| error.into_inner()).clone();
+                let state = shared
+                    .slot
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .clone();
                 let Some(state) = state else {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
@@ -163,7 +193,9 @@ fn spawn_mixer(shared: Shared) -> Result<std::thread::JoinHandle<()>, String> {
 }
 
 fn last_error() -> String {
-    unsafe { CStr::from_ptr(yu_sdl_error()) }.to_string_lossy().into_owned()
+    unsafe { CStr::from_ptr(yu_sdl_error()) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[cfg(test)]
@@ -195,6 +227,9 @@ mod tests {
 
         drop(inner);
 
-        assert!(finished_rx.try_recv().is_ok(), "Drop must wait for the mixer to exit");
+        assert!(
+            finished_rx.try_recv().is_ok(),
+            "Drop must wait for the mixer to exit"
+        );
     }
 }

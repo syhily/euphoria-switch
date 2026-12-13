@@ -5,9 +5,8 @@ use std::path::{Path, PathBuf};
 use yu_format::Codec as TextCodec;
 use yu_vfs::{Codec as PathCodec, DataSource, EntryKind, LookupKey};
 
-use crate::output;
 use crate::project::{json_escape, Project};
-use crate::{CliResult, Failure};
+use crate::{output, CliResult, Failure};
 
 #[derive(Clone, Debug)]
 pub struct UnpackOptions {
@@ -66,7 +65,14 @@ struct Manifest {
 }
 
 impl Manifest {
-    fn record(&mut self, virtual_path: &str, kind: &str, size: Option<u64>, target: Option<&Path>, status: &str) {
+    fn record(
+        &mut self,
+        virtual_path: &str,
+        kind: &str,
+        size: Option<u64>,
+        target: Option<&Path>,
+        status: &str,
+    ) {
         let Some(writer) = self.writer.as_mut() else {
             return;
         };
@@ -190,7 +196,9 @@ fn write_file(
         Err(error) => {
             report.failed += 1;
             if report.errors.len() < 100 {
-                report.errors.push(format!("{virtual_path}: read failed: {error}"));
+                report
+                    .errors
+                    .push(format!("{virtual_path}: read failed: {error}"));
             }
             manifest.record(virtual_path, "file", None, Some(target), "read-error");
             return;
@@ -198,14 +206,22 @@ fn write_file(
     };
     if target.exists() && !force {
         report.skipped += 1;
-        manifest.record(virtual_path, "file", Some(data.len() as u64), Some(target), "exists");
+        manifest.record(
+            virtual_path,
+            "file",
+            Some(data.len() as u64),
+            Some(target),
+            "exists",
+        );
         return;
     }
     if let Some(parent) = target.parent() {
         if let Err(error) = fs::create_dir_all(parent) {
             report.failed += 1;
             if report.errors.len() < 100 {
-                report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
+                report
+                    .errors
+                    .push(format!("{virtual_path}: mkdir failed: {error}"));
             }
             manifest.record(
                 virtual_path,
@@ -229,12 +245,20 @@ fn write_file(
             Ok(()) => {
                 report.files += 1;
                 report.bytes += data.len() as u64;
-                manifest.record(virtual_path, "file", Some(data.len() as u64), Some(target), "ok");
+                manifest.record(
+                    virtual_path,
+                    "file",
+                    Some(data.len() as u64),
+                    Some(target),
+                    "ok",
+                );
             }
             Err(error) => {
                 report.failed += 1;
                 if report.errors.len() < 100 {
-                    report.errors.push(format!("{virtual_path}: write failed: {error}"));
+                    report
+                        .errors
+                        .push(format!("{virtual_path}: write failed: {error}"));
                 }
                 manifest.record(
                     virtual_path,
@@ -248,7 +272,9 @@ fn write_file(
         Err(error) => {
             report.failed += 1;
             if report.errors.len() < 100 {
-                report.errors.push(format!("{virtual_path}: create failed: {error}"));
+                report
+                    .errors
+                    .push(format!("{virtual_path}: create failed: {error}"));
             }
             manifest.record(
                 virtual_path,
@@ -272,9 +298,12 @@ fn walk(
     report: &mut UnpackReport,
     manifest: &mut Manifest,
 ) -> CliResult<()> {
-    let entries = source
-        .list(key)
-        .map_err(|error| Failure::runtime(format!("failed to list {}: {error}", display_key(key, codec))))?;
+    let entries = source.list(key).map_err(|error| {
+        Failure::runtime(format!(
+            "failed to list {}: {error}",
+            display_key(key, codec)
+        ))
+    })?;
     for entry in entries {
         let name = match list_target_name(&entry.name, codec) {
             Ok(name) => name,
@@ -299,13 +328,17 @@ fn walk(
                         report.failed += 1;
                         status = "mkdir-error";
                         if report.errors.len() < 100 {
-                            report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
+                            report
+                                .errors
+                                .push(format!("{virtual_path}: mkdir failed: {error}"));
                         }
                     }
                 }
                 manifest.record(&virtual_path, "dir", None, target.as_deref(), status);
                 if status == "ok" || out_dir.is_none() {
-                    if let Err(error) = walk(source, &child, &child_rel, out_dir, codec, force, report, manifest) {
+                    if let Err(error) = walk(
+                        source, &child, &child_rel, out_dir, codec, force, report, manifest,
+                    ) {
                         report.failed += 1;
                         if report.errors.len() < 100 {
                             report.errors.push(error.message);
@@ -319,12 +352,22 @@ fn walk(
                 }
                 let target = out_dir.map(|root| root.join(&child_rel));
                 if let Some(target) = target.as_deref() {
-                    write_file(source, &child, &virtual_path, target, force, report, manifest);
+                    write_file(
+                        source,
+                        &child,
+                        &virtual_path,
+                        target,
+                        force,
+                        report,
+                        manifest,
+                    );
                 } else {
                     manifest.record(&virtual_path, "file", entry.size, None, "listed");
                     output::line(format!(
                         "file\t{}\t{}",
-                        entry.size.map_or_else(|| "-".to_string(), |size| size.to_string()),
+                        entry
+                            .size
+                            .map_or_else(|| "-".to_string(), |size| size.to_string()),
                         virtual_path
                     ));
                 }
@@ -337,8 +380,9 @@ fn walk(
 pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<UnpackReport> {
     let source = project.open_source()?;
     let encoded = encode_virtual_path(&options.path, options.name_codec);
-    let key = LookupKey::new(&encoded, PathCodec::Cp932)
-        .map_err(|error| Failure::runtime(format!("invalid virtual path `{}`: {error}", options.path)))?;
+    let key = LookupKey::new(&encoded, PathCodec::Cp932).map_err(|error| {
+        Failure::runtime(format!("invalid virtual path `{}`: {error}", options.path))
+    })?;
 
     if let Some(out) = options.out_dir.as_deref() {
         if out.exists() {
@@ -349,7 +393,9 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 )));
             }
             let non_empty = fs::read_dir(out)
-                .map_err(|error| Failure::runtime(format!("failed to read out-dir {}: {error}", out.display())))?
+                .map_err(|error| {
+                    Failure::runtime(format!("failed to read out-dir {}: {error}", out.display()))
+                })?
                 .next()
                 .is_some();
             if non_empty && !options.force {
@@ -359,15 +405,25 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 )));
             }
         } else {
-            fs::create_dir_all(out)
-                .map_err(|error| Failure::runtime(format!("failed to create out-dir {}: {error}", out.display())))?;
+            fs::create_dir_all(out).map_err(|error| {
+                Failure::runtime(format!(
+                    "failed to create out-dir {}: {error}",
+                    out.display()
+                ))
+            })?;
         }
     }
 
-    let manifest_path = options.out_dir.as_ref().map(|out| out.join("unpack-manifest.jsonl"));
+    let manifest_path = options
+        .out_dir
+        .as_ref()
+        .map(|out| out.join("unpack-manifest.jsonl"));
     let writer = match manifest_path.as_deref() {
         Some(path) => Some(BufWriter::new(File::create(path).map_err(|error| {
-            Failure::runtime(format!("failed to create manifest {}: {error}", path.display()))
+            Failure::runtime(format!(
+                "failed to create manifest {}: {error}",
+                path.display()
+            ))
         })?)),
         None => None,
     };
@@ -458,8 +514,12 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 .join(",")
         );
         let summary_path = out.join("unpack-summary.json");
-        fs::write(&summary_path, format!("{summary}\n"))
-            .map_err(|error| Failure::runtime(format!("failed to write {}: {error}", summary_path.display())))?;
+        fs::write(&summary_path, format!("{summary}\n")).map_err(|error| {
+            Failure::runtime(format!(
+                "failed to write {}: {error}",
+                summary_path.display()
+            ))
+        })?;
     }
 
     Ok(report)
@@ -478,7 +538,10 @@ mod tests {
 
     #[test]
     fn safe_component_keeps_japanese_names() {
-        assert_eq!(safe_component("キャラ名定義.txt").as_deref(), Some("キャラ名定義.txt"));
+        assert_eq!(
+            safe_component("キャラ名定義.txt").as_deref(),
+            Some("キャラ名定義.txt")
+        );
     }
 
     #[test]

@@ -232,13 +232,15 @@ pub struct FrozenFill {
 impl FrozenFill {
     pub(crate) fn new(canvas: SizeU32, rgba: [u8; 4]) -> Option<Self> {
         let pixels = u64::from(canvas.width) * u64::from(canvas.height);
-        (1..=128 * 1024 * 1024 / 4).contains(&pixels).then_some(Self {
-            canvas,
-            covered: canvas,
-            source_file: None,
-            display: canvas,
-            rgba,
-        })
+        (1..=128 * 1024 * 1024 / 4)
+            .contains(&pixels)
+            .then_some(Self {
+                canvas,
+                covered: canvas,
+                source_file: None,
+                display: canvas,
+                rgba,
+            })
     }
 
     pub(crate) fn crop(mut self, region: crate::CopyRegion, display: SizeU32) -> Self {
@@ -309,7 +311,8 @@ impl CompositorFrame {
             && self.image_prefixes == other.image_prefixes
             && self.text == other.text
             && self.text_layout == other.text_layout
-            && (Arc::ptr_eq(&self.text_draws, &other.text_draws) || self.text_draws == other.text_draws)
+            && (Arc::ptr_eq(&self.text_draws, &other.text_draws)
+                || self.text_draws == other.text_draws)
             && self.text_revisions == other.text_revisions
             && self.frozen_pixels == other.frozen_pixels
             && snapshots_same(&self.screen_snapshots, &other.screen_snapshots)
@@ -455,7 +458,10 @@ mod tests {
         assert_eq!(order[3], ImageFormat::Webp);
         assert_eq!(order[7], ImageFormat::Jpg);
         let legacy = probe_order_from_codes(&[1, 2, 5, 0, 0, 0, 0, 0]);
-        assert_eq!(legacy, vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]);
+        assert_eq!(
+            legacy,
+            vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]
+        );
     }
 
     #[test]

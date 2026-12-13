@@ -153,7 +153,9 @@ impl Gradation {
     pub fn from_script(value: i64) -> Option<Self> {
         match value {
             0 => Some(Self::None),
-            1..=8 => Some(Self::Direction { octant: value as u8 }),
+            1..=8 => Some(Self::Direction {
+                octant: value as u8,
+            }),
             _ => None,
         }
     }
@@ -320,7 +322,10 @@ impl TextStyle {
     }
 
     pub fn validate(&self, policy: StylePolicy) -> Result<(), Diag> {
-        self.validate_all(policy).into_iter().next().map_or(Ok(()), Err)
+        self.validate_all(policy)
+            .into_iter()
+            .next()
+            .map_or(Ok(()), Err)
     }
 
     #[must_use]
@@ -357,8 +362,9 @@ impl TextStyle {
         if let Some(s) = self.shadow {
             if s.blur != 0 {
                 out.push(
-                    Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                        .with_detail("shadow blur has no engine evidence; only blur=0 is implemented"),
+                    Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain).with_detail(
+                        "shadow blur has no engine evidence; only blur=0 is implemented",
+                    ),
                 );
             }
         }
@@ -367,13 +373,22 @@ impl TextStyle {
         }
 
         if self.italic != Italic::None {
-            out.push(unverified("italic", "FONT has no italic parameter in 0.495"));
+            out.push(unverified(
+                "italic",
+                "FONT has no italic parameter in 0.495",
+            ));
         }
         if self.outline.is_some() {
-            out.push(unverified("outline", "FONT has no outline parameter in 0.495"));
+            out.push(unverified(
+                "outline",
+                "FONT has no outline parameter in 0.495",
+            ));
         }
         if self.shadow.is_some() {
-            out.push(unverified("shadow", "FONT has no shadow parameter in 0.495"));
+            out.push(unverified(
+                "shadow",
+                "FONT has no shadow parameter in 0.495",
+            ));
         }
         if self.rotation != Rotation::None {
             out.push(unverified(
@@ -405,8 +420,9 @@ impl TextStyle {
 }
 
 fn unverified(feature: &str, why: &str) -> Diag {
-    Diag::unimplemented(code::font::UNVERIFIED, Boundary::Domain)
-        .with_detail(format!("{feature}: {why}; use StylePolicy::Reference to render it"))
+    Diag::unimplemented(code::font::UNVERIFIED, Boundary::Domain).with_detail(format!(
+        "{feature}: {why}; use StylePolicy::Reference to render it"
+    ))
 }
 
 #[cfg(test)]

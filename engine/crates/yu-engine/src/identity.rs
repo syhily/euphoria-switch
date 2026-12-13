@@ -36,14 +36,23 @@ pub struct Identity {
 
 impl Identity {
     #[must_use]
-    pub fn from_boot(project: &Project, title_bytes: &[u8], engine_version: u32, with_icon: bool) -> Self {
+    pub fn from_boot(
+        project: &Project,
+        title_bytes: &[u8],
+        engine_version: u32,
+        with_icon: bool,
+    ) -> Self {
         let project_name = project
             .root()
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let game_title = decode_title(title_bytes);
-        let icon = if with_icon { load_icon(project.root()) } else { None };
+        let icon = if with_icon {
+            load_icon(project.root())
+        } else {
+            None
+        };
         Self {
             project_name,
             game_title,
@@ -63,7 +72,11 @@ impl Identity {
 
     #[must_use]
     pub fn engine_version_text(&self) -> String {
-        format!("{}.{:03}", self.engine_version / 1000, self.engine_version % 1000)
+        format!(
+            "{}.{:03}",
+            self.engine_version / 1000,
+            self.engine_version % 1000
+        )
     }
 
     #[must_use]
@@ -130,7 +143,9 @@ fn decode_title(bytes: &[u8]) -> Option<String> {
         return None;
     }
     let text = TextCodec::Cp932.decode(bytes, b"ysbin/yscfg.ybn").ok()?;
-    let trimmed = text.trim_matches(|c: char| c == '\0' || c.is_whitespace()).to_string();
+    let trimmed = text
+        .trim_matches(|c: char| c == '\0' || c.is_whitespace())
+        .to_string();
     if trimmed.is_empty() {
         None
     } else {
@@ -186,7 +201,7 @@ impl<'a> Pe<'a> {
         if data.len() < 0x40 || &data[..2] != b"MZ" {
             return None;
         }
-        let pe = read_u32(data, 0x3C)? as usize;
+        let pe = read_u32(data, 0x3c)? as usize;
         if pe + 24 > data.len() || &data[pe..pe + 4] != b"PE\0\0" {
             return None;
         }
@@ -198,8 +213,8 @@ impl<'a> Pe<'a> {
         }
         let magic = read_u16(data, optional)?;
         let data_dirs = match magic {
-            0x10B => optional + 96,
-            0x20B => optional + 112,
+            0x10b => optional + 96,
+            0x20b => optional + 112,
             _ => return None,
         };
         if data_dirs + 24 > data.len() {
@@ -217,7 +232,12 @@ impl<'a> Pe<'a> {
             let virtual_address = read_u32(data, at + 12)?;
             let raw_size = read_u32(data, at + 16)?;
             let raw_pointer = read_u32(data, at + 20)?;
-            sections_out.push((virtual_address, virtual_size.max(raw_size), raw_pointer, raw_size));
+            sections_out.push((
+                virtual_address,
+                virtual_size.max(raw_size),
+                raw_pointer,
+                raw_size,
+            ));
         }
         Some(Self {
             data,
@@ -261,7 +281,7 @@ fn dir_entries(data: &[u8], base: usize, offset: usize) -> Option<Vec<(u32, u32)
 
 fn sub_dir(offset: u32) -> Option<usize> {
     if offset & 0x8000_0000 != 0 {
-        Some((offset & 0x7FFF_FFFF) as usize)
+        Some((offset & 0x7fff_ffff) as usize)
     } else {
         None
     }
@@ -323,7 +343,11 @@ fn parse_icon_group(bytes: &[u8]) -> Vec<(u32, u16, u16)> {
         if at + 14 > bytes.len() {
             break;
         }
-        let width = if bytes[at] == 0 { 256 } else { u32::from(bytes[at]) };
+        let width = if bytes[at] == 0 {
+            256
+        } else {
+            u32::from(bytes[at])
+        };
         let Some(bpp) = read_u16(bytes, at + 6) else {
             break;
         };
@@ -358,7 +382,10 @@ fn icon_from_pe(data: &[u8]) -> Option<IconImage> {
     if icons.is_empty() {
         return None;
     }
-    let mut candidates: Vec<(u32, u16, u16)> = groups.iter().flat_map(|(_, bytes)| parse_icon_group(bytes)).collect();
+    let mut candidates: Vec<(u32, u16, u16)> = groups
+        .iter()
+        .flat_map(|(_, bytes)| parse_icon_group(bytes))
+        .collect();
     candidates.sort_by(|a, b| icon_rank(*a).cmp(&icon_rank(*b)));
     for (_, _, id) in candidates {
         let Some((_, bytes)) = icons.iter().find(|(icon_id, _)| *icon_id == u32::from(id)) else {
@@ -506,10 +533,16 @@ mod tests {
     #[test]
     fn supported_range_matches_readme() {
         for version in [0, 255, 276, 292, 450, 466, 481, 486, 495, 500, 555] {
-            assert!(supported_engine_version(version), "{version} should be accepted");
+            assert!(
+                supported_engine_version(version),
+                "{version} should be accepted"
+            );
         }
         for version in [1, 100, 200, 254] {
-            assert!(!supported_engine_version(version), "{version} should be rejected");
+            assert!(
+                !supported_engine_version(version),
+                "{version} should be rejected"
+            );
         }
     }
 }

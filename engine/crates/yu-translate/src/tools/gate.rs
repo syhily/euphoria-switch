@@ -1,5 +1,6 @@
 use super::*;
-use crate::review::{documents::Index, export_translation, git_text, hash};
+use crate::review::documents::Index;
+use crate::review::{export_translation, git_text, hash};
 
 struct Snapshot {
     _dir: tempfile::TempDir,
@@ -60,10 +61,15 @@ impl Draft {
         }
         corpus.text.extend(extra);
         ensure!(
-            corpus.text.len() == corpus.jp.len() && corpus.text.iter().all(|r| corpus.jp.contains_key(key(r))),
+            corpus.text.len() == corpus.jp.len()
+                && corpus.text.iter().all(|r| corpus.jp.contains_key(key(r))),
             "日文和主稿 key 不一致"
         );
-        Ok(Self { docs, corpus, issues })
+        Ok(Self {
+            docs,
+            corpus,
+            issues,
+        })
     }
     fn verdict(&self, r: &Value) -> (BTreeSet<String>, BTreeSet<String>) {
         let k = key(r);
@@ -103,13 +109,16 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
     for r in &current.corpus.text {
         let k = key(r);
         let prev = previous.get(k);
-        let same =
-            prev.is_some_and(|v| *v == r) && base.is_some_and(|b| b.corpus.jp.get(k) == current.corpus.jp.get(k));
+        let same = prev.is_some_and(|v| *v == r)
+            && base.is_some_and(|b| b.corpus.jp.get(k) == current.corpus.jp.get(k));
         if !changed && same {
             continue;
         }
         let (errors, rules) = current.verdict(r);
-        let (prior, old_rules) = base.zip(prev).map(|(b, row)| b.verdict(row)).unwrap_or_default();
+        let (prior, old_rules) = base
+            .zip(prev)
+            .map(|(b, row)| b.verdict(row))
+            .unwrap_or_default();
         if rules != old_rules {
             affected.push(k);
         }
@@ -126,18 +135,32 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
             "术语及机械判定影响 {} 场 {} 条：{}",
             scenes.len(),
             affected.len(),
-            affected.iter().take(12).copied().collect::<Vec<_>>().join("、")
+            affected
+                .iter()
+                .take(12)
+                .copied()
+                .collect::<Vec<_>>()
+                .join("、")
         );
     }
     for risk in &risks {
         eprintln!("[TR401] {risk}");
     }
     if !failures.is_empty() {
-        let label = if base.is_some() { "新增违规" } else { "违规" };
+        let label = if base.is_some() {
+            "新增违规"
+        } else {
+            "违规"
+        };
         let message = format!(
             "{label} {} 项：\n{}",
             failures.len(),
-            failures.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+            failures
+                .iter()
+                .take(20)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n")
         );
         if strict {
             bail!("{message}");
@@ -160,7 +183,9 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let staged = flag(&mut args, "--staged");
     let diff = option(&mut args, "--diff")?;
     ensure!(
-        args.is_empty() && (check || diff.is_some()) && !(staged && p.input != p.root.join("switch/assets/translate")),
+        args.is_empty()
+            && (check || diff.is_some())
+            && !(staged && p.input != p.root.join("switch/assets/translate")),
         "rules --check [--strict] [--staged] 或 rules --diff REV [--staged]"
     );
     let index = staged.then(|| Snapshot::read(&p.root, None)).transpose()?;

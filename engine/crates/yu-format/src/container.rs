@@ -26,7 +26,7 @@ pub fn read_header(buf: &[u8], origin: &[u8], magic: &[u8; 4]) -> Result<Header,
     Ok(Header {
         version: u32_at(buf, 4),
         word08: u32_at(buf, 8),
-        word0c: u32_at(buf, 0x0C),
+        word0c: u32_at(buf, 0x0c),
     })
 }
 

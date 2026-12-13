@@ -14,7 +14,11 @@ pub enum Base {
 #[serde(untagged)]
 pub enum Choice {
     Pick(Base),
-    Edit { kind: Custom, base: Base, text: String },
+    Edit {
+        kind: Custom,
+        base: Base,
+        text: String,
+    },
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -33,7 +37,8 @@ pub fn parse_rows(bytes: &[u8], path: &str) -> Result<Rows> {
         if line.trim().is_empty() {
             continue;
         }
-        let row: Value = serde_json::from_str(line).with_context(|| format!("{path}:{} 无效 JSON", i + 1))?;
+        let row: Value =
+            serde_json::from_str(line).with_context(|| format!("{path}:{} 无效 JSON", i + 1))?;
         let k = row["key"]
             .as_str()
             .with_context(|| format!("{path}:{} 缺少 key", i + 1))?;
@@ -63,6 +68,7 @@ pub struct Scene {
     pub base: Rows,
     pub work: Rows,
     pub head: Rows,
+    pub remote: Option<Rows>,
     pub jp: BTreeMap<String, String>,
     pub h: usize,
     pub pairs: BTreeMap<String, (Option<usize>, Option<usize>)>,
@@ -112,12 +118,21 @@ impl Scene {
         }
     }
     pub fn merged(&self, choices: &BTreeMap<String, Choice>, commit: bool) -> Result<Rows> {
-        let src = if commit { &self.head } else { &self.work };
+        self.merged_from(if commit { &self.head } else { &self.work }, choices)
+    }
+    pub fn merged_remote(&self, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
+        let remote = self.remote.as_ref().context("需要 PR 来源快照")?;
+        self.merged_from(remote, choices)
+    }
+    fn merged_from(&self, src: &Rows, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
         let mut rows: BTreeMap<_, _> = src.iter().map(|r| (key(r), r.clone())).collect();
         for (k, c) in choices {
             if let Some(mut row) = self.resolve(k, c)? {
                 if self.offers.is_some() {
-                    let mut target = rows.get(k.as_str()).context("目标不存在，禁止 PR 添加条目")?.clone();
+                    let mut target = rows
+                        .get(k.as_str())
+                        .context("目标不存在，禁止 PR 添加条目")?
+                        .clone();
                     target["translation"] = row["translation"].take();
                     row = target;
                 }
@@ -144,7 +159,9 @@ impl Scene {
 
 // Same earliest longest contiguous matches as SequenceMatcher(autojunk=False).
 pub fn diff(a: Option<&str>, b: Option<&str>) -> Value {
-    let (Some(a), Some(b)) = (a, b) else { return Value::Null };
+    let (Some(a), Some(b)) = (a, b) else {
+        return Value::Null;
+    };
     if a == b {
         return Value::Null;
     }

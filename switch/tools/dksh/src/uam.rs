@@ -1,7 +1,6 @@
 //! uam itself: a thread of its own, and the SD card cache.
 
-use std::sync::mpsc;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{mpsc, Mutex, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(i32)]
@@ -23,7 +22,11 @@ extern "C" {
     fn benilla_uam_free(p: *mut core::ffi::c_void);
 }
 
-type Job = (Stage, std::ffi::CString, mpsc::Sender<Result<Vec<u8>, String>>);
+type Job = (
+    Stage,
+    std::ffi::CString,
+    mpsc::Sender<Result<Vec<u8>, String>>,
+);
 
 fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
     static WORKER: OnceLock<Mutex<mpsc::Sender<Job>>> = OnceLock::new();
@@ -44,11 +47,15 @@ fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
 
 unsafe fn compile_here(stage: Stage, glsl: &std::ffi::CStr) -> Result<Vec<u8>, String> {
     let (mut dksh, mut size, mut log) = (core::ptr::null_mut(), 0usize, core::ptr::null_mut());
-    let ok = unsafe { benilla_uam_compile(stage as i32, glsl.as_ptr(), &mut dksh, &mut size, &mut log) } != 0;
+    let ok =
+        unsafe { benilla_uam_compile(stage as i32, glsl.as_ptr(), &mut dksh, &mut size, &mut log) }
+            != 0;
     let text = if log.is_null() {
         String::new()
     } else {
-        let t = unsafe { std::ffi::CStr::from_ptr(log) }.to_string_lossy().into_owned();
+        let t = unsafe { std::ffi::CStr::from_ptr(log) }
+            .to_string_lossy()
+            .into_owned();
         unsafe { benilla_uam_free(log.cast()) };
         t
     };

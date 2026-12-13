@@ -32,7 +32,7 @@ impl YslLabels {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSLB")?;
         let count = header.word08 as usize;
-        let block_at = 0x0Cusize;
+        let block_at = 0x0cusize;
         let records_at = block_at + HASH_BLOCK_BYTES;
         if records_at > buf.len() {
             return Err(truncated(origin, records_at, buf.len(), "YSLB index block"));
@@ -42,10 +42,9 @@ impl YslLabels {
         let mut at = records_at;
         let mut entries = Vec::with_capacity(count.min(8192));
         for _ in 0..count {
-            let name_len = *buf
-                .get(at)
-                .ok_or_else(|| truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length"))?
-                as usize;
+            let name_len = *buf.get(at).ok_or_else(|| {
+                truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length")
+            })? as usize;
             let name_at = at
                 .checked_add(1)
                 .ok_or_else(|| limit(origin, at as u64, "YSLB name start"))?;
@@ -58,7 +57,9 @@ impl YslLabels {
             if end > buf.len() {
                 return Err(truncated(origin, end, buf.len(), "YSLB record tail"));
             }
-            let word = |i: usize| u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap());
+            let word = |i: usize| {
+                u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap())
+            };
             entries.push(LabelRecord {
                 name: buf[name_at..tail_at].to_vec(),
                 field_a: word(0),

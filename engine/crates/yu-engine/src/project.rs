@@ -161,7 +161,10 @@ impl Project {
             }
             return Err(Failure::new(
                 EXIT_MISSING,
-                format!("the path --data points to does not exist: {}", data.display()),
+                format!(
+                    "the path --data points to does not exist: {}",
+                    data.display()
+                ),
             ));
         }
 
@@ -180,7 +183,11 @@ impl Project {
         }
 
         let dev = root.join("data");
-        let data_root = if dev.is_dir() { dev } else { root.to_path_buf() };
+        let data_root = if dev.is_dir() {
+            dev
+        } else {
+            root.to_path_buf()
+        };
         Self::assemble(root, &data_root, true, None, overlay)
     }
 
@@ -412,9 +419,9 @@ impl Project {
     }
 
     pub fn open_aux(&self) -> Result<Box<dyn DataSource>, Failure> {
-        Ok(Box::new(DirSource::open(&self.aux_root, CODEC).map_err(|d| {
-            Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display()))
-        })?))
+        Ok(Box::new(DirSource::open(&self.aux_root, CODEC).map_err(
+            |d| Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display())),
+        )?))
     }
 
     pub fn mount(&self) -> Result<Mount, Failure> {
@@ -424,7 +431,11 @@ impl Project {
     }
 
     pub fn describe(&self) -> DatasetInfo {
-        let kind = if self.packs.is_empty() { "loose" } else { "packed" };
+        let kind = if self.packs.is_empty() {
+            "loose"
+        } else {
+            "packed"
+        };
         let path = self
             .packs
             .base
@@ -452,7 +463,9 @@ impl Project {
 }
 
 fn parent_dir(path: &Path) -> PathBuf {
-    path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
+    path.parent()
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf()
 }
 
 fn scan_dirs(roots: &[&Path]) -> Vec<PathBuf> {
@@ -468,7 +481,8 @@ fn scan_dirs(roots: &[&Path]) -> Vec<PathBuf> {
 }
 
 fn is_ypf_name(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
 }
 
 fn update_number(path: &Path) -> Option<u32> {
@@ -490,7 +504,10 @@ fn has_ypf_magic(path: &Path) -> bool {
 }
 
 fn looks_like_data_root(dir: &Path) -> bool {
-    dir.is_dir() && CONTENT_MARKERS.iter().any(|marker| dir.join(marker).is_dir())
+    dir.is_dir()
+        && CONTENT_MARKERS
+            .iter()
+            .any(|marker| dir.join(marker).is_dir())
 }
 
 fn open_ypf(path: &Path, checksum_policy: ChecksumPolicy) -> Result<YpfSource, Failure> {
@@ -518,21 +535,22 @@ pub fn json_escape(value: &str) -> String {
 mod tests {
     use super::*;
     use yu_log::code::vfs;
-    use yu_vfs::{
-        ypf::{murmur2, name_len_code},
-        LookupKey,
-    };
+    use yu_vfs::ypf::{murmur2, name_len_code};
+    use yu_vfs::LookupKey;
 
     fn temp_root(tag: &str) -> PathBuf {
         let base = std::env::var_os("YURIS_TEST_TMP")
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
+            });
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let dir = base.join(format!("yu-cli-{tag}-{}-{unique}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
+        std::fs::create_dir_all(&dir)
+            .unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
         dir
     }
 
@@ -637,7 +655,9 @@ mod tests {
 
         assert_eq!(lookup(source.as_ref(), b"shared.txt"), b"u2");
         assert_eq!(lookup(source.as_ref(), b"only1.txt"), b"one");
-        let diag = source.open(&LookupKey::new(b"nope.txt", CODEC).unwrap()).unwrap_err();
+        let diag = source
+            .open(&LookupKey::new(b"nope.txt", CODEC).unwrap())
+            .unwrap_err();
         assert_eq!(diag.code, vfs::MISSING);
         std::fs::remove_dir_all(&root).ok();
     }
@@ -647,7 +667,10 @@ mod tests {
         let root = temp_root("loose-first");
         write_pack(
             &root.join("data.ypf"),
-            &[(b"shared.txt".as_slice(), b"pack"), (b"pack-only.txt", b"pack")],
+            &[
+                (b"shared.txt".as_slice(), b"pack"),
+                (b"pack-only.txt", b"pack"),
+            ],
         );
         std::fs::create_dir_all(root.join("data/ysbin")).unwrap();
         std::fs::write(root.join("data/shared.txt"), b"loose").unwrap();
@@ -692,7 +715,10 @@ mod tests {
     #[test]
     fn resources_overlay_sits_above_loose() {
         let root = temp_root("resources-vs-loose");
-        write_pack(&root.join("data.ypf"), &[(b"cgsys/x.png".as_slice(), b"pack")]);
+        write_pack(
+            &root.join("data.ypf"),
+            &[(b"cgsys/x.png".as_slice(), b"pack")],
+        );
         std::fs::create_dir_all(root.join("data/cgsys")).unwrap();
         std::fs::create_dir_all(root.join("data/ysbin")).unwrap();
         std::fs::write(root.join("data/cgsys/x.png"), b"loose").unwrap();
@@ -736,13 +762,19 @@ mod tests {
     #[test]
     fn project_checksum_policy_flows_into_open_source() {
         let root = temp_root("checksum-policy");
-        write_pack_ex(&root.join("data.ypf"), &[(b"a.txt".as_slice(), b"patched")], true);
+        write_pack_ex(
+            &root.join("data.ypf"),
+            &[(b"a.txt".as_slice(), b"patched")],
+            true,
+        );
 
         let mut project = Project::discover(&root, None).unwrap();
 
         assert_eq!(project.checksum_policy(), ChecksumPolicy::Strict);
         let source = project.open_source().unwrap();
-        let diag = source.open(&LookupKey::new(b"a.txt", CODEC).unwrap()).unwrap_err();
+        let diag = source
+            .open(&LookupKey::new(b"a.txt", CODEC).unwrap())
+            .unwrap_err();
         assert_eq!(diag.code, vfs::YPF_CHECKSUM);
 
         project.set_checksum_policy(ChecksumPolicy::Loose);
@@ -756,7 +788,10 @@ mod tests {
         let root = temp_root("pack-first");
         write_pack(
             &root.join("data.ypf"),
-            &[(b"shared.txt".as_slice(), b"pack"), (b"pack-only.txt", b"pack")],
+            &[
+                (b"shared.txt".as_slice(), b"pack"),
+                (b"pack-only.txt", b"pack"),
+            ],
         );
         std::fs::create_dir_all(root.join("data/ysbin")).unwrap();
         std::fs::write(root.join("data/shared.txt"), b"loose").unwrap();
@@ -803,7 +838,7 @@ mod tests {
         write_pack(&root.join("pac/cg.ypf"), &[(b"cg/b.png", b"png")]);
         write_pack(&root.join("pac/update1.ypf"), &[(b"cg/b.png", b"png-u1")]);
 
-        std::fs::write(root.join("pac/ed01.ypf"), [0x00, 0x00, 0x01, 0xBA, 0x21]).unwrap();
+        std::fs::write(root.join("pac/ed01.ypf"), [0x00, 0x00, 0x01, 0xba, 0x21]).unwrap();
 
         let project = Project::discover(&root, None).unwrap();
         let packs = project.packs();
@@ -818,7 +853,11 @@ mod tests {
             "base packs sort deterministically by file name"
         );
         assert_eq!(packs.updates.len(), 1);
-        assert_eq!(packs.skipped.len(), 1, "ed01.ypf is not a YPF; skipped and counted");
+        assert_eq!(
+            packs.skipped.len(),
+            1,
+            "ed01.ypf is not a YPF; skipped and counted"
+        );
 
         let source = project.open_source().unwrap();
         assert_eq!(lookup(source.as_ref(), b"ysbin/a.ybn"), b"script");
@@ -868,7 +907,12 @@ mod tests {
 
         let project = Project::discover(&root, Some(&root.join("zzz.ypf"))).unwrap();
         assert_eq!(
-            project.describe().path.file_name().unwrap().to_string_lossy(),
+            project
+                .describe()
+                .path
+                .file_name()
+                .unwrap()
+                .to_string_lossy(),
             "zzz.ypf"
         );
         assert_eq!(

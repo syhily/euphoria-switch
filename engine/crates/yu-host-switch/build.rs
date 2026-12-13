@@ -1,7 +1,6 @@
-use std::env;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::{env, fs};
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
@@ -15,10 +14,13 @@ fn main() {
         return;
     }
     let library = out.join("libyu_sdl_shim.a");
-    let cc = env::var("CC").unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc".into());
-    let ar = env::var("AR").unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar".into());
-    let pkg_config = env::var("PKG_CONFIG")
-        .unwrap_or_else(|_| "/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config".into());
+    let cc = env::var("CC")
+        .unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc".into());
+    let ar = env::var("AR")
+        .unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar".into());
+    let pkg_config = env::var("PKG_CONFIG").unwrap_or_else(|_| {
+        "/opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-pkg-config".into()
+    });
     let cflags = Command::new(&pkg_config)
         .args(["--cflags", "sdl2"])
         .output()
@@ -67,7 +69,13 @@ fn bake_pointers(manifest: &Path, out: &Path) {
     fs::write(out.join("pointer_meta.rs"), meta).expect("write pointer metadata");
 }
 
-fn bake_cursor(manifest: &Path, out: &Path, source_name: &str, prefix: &str, hotspot: (f32, f32)) -> String {
+fn bake_cursor(
+    manifest: &Path,
+    out: &Path,
+    source_name: &str,
+    prefix: &str,
+    hotspot: (f32, f32),
+) -> String {
     let source = manifest.join("assets").join(source_name);
     println!("cargo:rerun-if-changed={}", source.display());
     let image = image::open(&source)
@@ -81,10 +89,14 @@ fn bake_cursor(manifest: &Path, out: &Path, source_name: &str, prefix: &str, hot
     let rgba = image.as_raw();
     for row in 0..height {
         let start = row * row_bytes;
-        padded[row * padded_row..row * padded_row + row_bytes].copy_from_slice(&rgba[start..start + row_bytes]);
+        padded[row * padded_row..row * padded_row + row_bytes]
+            .copy_from_slice(&rgba[start..start + row_bytes]);
     }
-    fs::write(out.join(format!("{}.rgba", prefix.to_ascii_lowercase())), padded)
-        .unwrap_or_else(|error| panic!("write {prefix} RGBA: {error}"));
+    fs::write(
+        out.join(format!("{}.rgba", prefix.to_ascii_lowercase())),
+        padded,
+    )
+    .unwrap_or_else(|error| panic!("write {prefix} RGBA: {error}"));
     format!(
         "const {prefix}_SRC_W: u32 = {};\n\
          const {prefix}_SRC_H: u32 = {};\n\

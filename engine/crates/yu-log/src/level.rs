@@ -48,7 +48,9 @@ impl LogLevel {
 
     #[must_use]
     pub fn from_value_or_default(value: Option<&str>) -> Self {
-        value.and_then(|raw| Self::parse(raw).ok()).unwrap_or(Self::Info)
+        value
+            .and_then(|raw| Self::parse(raw).ok())
+            .unwrap_or(Self::Info)
     }
 
     #[must_use]
@@ -95,7 +97,11 @@ mod tests {
             assert_eq!(LogLevel::parse(level.as_str()), Ok(level));
         }
         assert_eq!(LogLevel::parse("  VERBOSE "), Ok(LogLevel::Verbose));
-        assert_eq!(LogLevel::parse(""), Ok(LogLevel::Info), "empty string = default");
+        assert_eq!(
+            LogLevel::parse(""),
+            Ok(LogLevel::Info),
+            "empty string = default"
+        );
     }
 
     #[test]
@@ -105,7 +111,10 @@ mod tests {
             error.contains("verbose"),
             "the error text must list all accepted values: {error}"
         );
-        assert_eq!(LogLevel::from_value_or_default(Some("loud")), LogLevel::Info);
+        assert_eq!(
+            LogLevel::from_value_or_default(Some("loud")),
+            LogLevel::Info
+        );
     }
 
     #[test]
