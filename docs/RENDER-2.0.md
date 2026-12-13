@@ -77,6 +77,8 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 最近验收
 
+- G021：`engine/` 运行 `cargo test --profile fast --locked -p yu-engine --lib vm_variable_text -- --ignored --test-threads=1`，默认及配套 `YU_AOT_RS` 构建均通过。用本机 RomFS 表启动 VM，注入合成 YSTB，LET 改写字符串变量，经 GfxHost 执行 CGACT。六帧逐步验证 ABC→DBC→空串保留→RECTPAINT3 清空→E→EF。固定单像素字形，手写预期对照渲染前捕获和两遍软/GPU 副本读回，历史重放为 0。合成脚本在运行时注入，不计入预生成原生覆盖。三库 342 测、工作区格式及全目标、真实 AOT 存读档通过，固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797152916733489000.tsv`。
+
 - G020：`freeze_glyph_input` 统一整图 MEIDO 和字格 COPY/COPY2 的冻结输入。`failed_meido_does_not_replay_on_rebound_pixels` 复现损坏 PNG 留下历史操作；现报告 `TEXTURE_MISSING`，重绑有效像素后新旧副本各自正确，重放为 0。三库 342 测、GPU 矩阵与冷图集、渲染 GPU 7 测、工作区格式及全目标、AOT 存读档通过。固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797152058267973000.tsv`。`target/aot2/g020.TREKzr/report.json` 对照 G019 四场景 39 步执行、审计、帧范围和精灵 PNG 一致，critical=0；菜单后半段 p50 为前半段 1.85 倍，留 L0 复测。
 
 - G019：`shared_glyph_surface` 最初在位图后写普通文字读到旧像素 42，预期 65。统一 `draw_pixels`，删除 `LayerTexts.painted`、按来源限制写入和独立 Text/Glyph 写入分支。三尺寸 × 驻留图片/空画布/裁剪副本 × 两种绘制顺序，验证中间副本、跨帧续写、负坐标及销毁。未解码基面、复杂文字样式及待布局队列另验。

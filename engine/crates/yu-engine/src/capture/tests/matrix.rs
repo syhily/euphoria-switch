@@ -2,6 +2,7 @@ mod campaign;
 mod exhaustive;
 mod merge;
 mod soak;
+mod vm_text;
 
 use super::*;
 use yu_render::core::RenderReport;
