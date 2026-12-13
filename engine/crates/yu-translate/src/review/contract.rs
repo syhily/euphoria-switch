@@ -22,6 +22,14 @@ impl Contract {
         let mut active = false;
         let mut header = false;
         for (i, line) in raw.lines().map(str::trim).enumerate() {
+            if let Some(name) = documents::schema::section(line) {
+                active = name == "机械检查契约";
+                continue;
+            }
+            if line == "<!-- yu:end -->" {
+                active = false;
+                continue;
+            }
             if line.starts_with("## ") {
                 active = line == "## 机械检查契约";
                 continue;

@@ -1,0 +1,186 @@
+use super::*;
+use crate::review::{documents::Index, export_translation, git_text, hash};
+
+struct Snapshot {
+    _dir: tempfile::TempDir,
+    project: Project,
+}
+impl Snapshot {
+    fn read(root: &Path, rev: Option<&str>) -> Result<Self> {
+        let dir = tempfile::tempdir()?;
+        export_translation(root, rev, dir.path())?;
+        let project = Project {
+            root: dir.path().into(),
+            input: dir.path().join("switch/assets/translate"),
+            reports: dir.path().join("reports"),
+        };
+        Ok(Self { _dir: dir, project })
+    }
+}
+struct Draft {
+    docs: Index,
+    corpus: Corpus,
+    issues: BTreeSet<String>,
+}
+impl Draft {
+    fn load(p: &Project, baseline: bool) -> Result<Self> {
+        let mut docs = if baseline {
+            Index::load_baseline(&p.root)?
+        } else {
+            Index::load(&p.root)?
+        };
+        docs.contract.load_bindings(&p.input)?;
+        let mut corpus = p.all()?;
+        let mut issues = BTreeSet::new();
+        if !baseline {
+            docs.check_samples(&corpus.text)?;
+            docs.catalog.audit(&corpus.jp)?;
+        }
+        let mut extra = vec![];
+        for name in crate::GROUPS {
+            let rows = read(&p.group(name, ""))?;
+            if name != "characters" {
+                let jp = field(read(&p.group(name, ".jp"))?, "text");
+                corpus.jp.extend(jp);
+                extra.extend(rows);
+            }
+        }
+        if !baseline {
+            let mut sites = read(&p.group("characters", ""))?;
+            sites.extend(extra.iter().cloned());
+            docs.audit_references(&corpus.text, &corpus.jp, &sites)?;
+        }
+        for issue in validate::validate(p, &corpus, vec![])?.issues {
+            if issue.severity == "hard" {
+                issues.insert(issue.line().trim().into());
+            }
+        }
+        for link in docs.mismatches(&corpus.text) {
+            issues.insert(format!("逐字回放 {} {}", link.title, link.keys.join("、")));
+        }
+        corpus.text.extend(extra);
+        ensure!(
+            corpus.text.len() == corpus.jp.len() && corpus.text.iter().all(|r| corpus.jp.contains_key(key(r))),
+            "日文和主稿 key 不一致"
+        );
+        Ok(Self { docs, corpus, issues })
+    }
+    fn verdict(&self, r: &Value) -> (BTreeSet<String>, BTreeSet<String>) {
+        let k = key(r);
+        let jp = get(&self.corpus.jp, k);
+        let t = val(r, "translation");
+        let mut errors = BTreeSet::new();
+        let mut rules = BTreeSet::new();
+        for f in self.docs.catalog.evaluate(k, jp, t) {
+            if f.violation && f.level.blocking() {
+                errors.insert(f.message());
+            }
+            rules.insert(format!("{} {} {}", f.id(), f.message(), f.reason));
+        }
+        for (id, spec) in self.docs.contract.check(k, t, jp) {
+            if spec.block {
+                errors.insert(format!("{id} {}", spec.title));
+            }
+            rules.insert(format!("{id} {} {}", spec.block, spec.action));
+        }
+        (errors, rules)
+    }
+}
+fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
+    let mut failures = current.issues.clone();
+    let mut affected = vec![];
+    let mut risks = vec![];
+    let mut changed = true;
+    let mut previous = HashMap::new();
+    if let Some(old) = base {
+        previous.extend(old.corpus.text.iter().map(|r| (key(r), r)));
+        let before = old.docs.inventory();
+        let after = current.docs.inventory();
+        changed = before != after || current.docs.contract.bindings != old.docs.contract.bindings;
+        risks = after.compare(&before);
+        failures.retain(|s| !old.issues.contains(s));
+    }
+    for r in &current.corpus.text {
+        let k = key(r);
+        let prev = previous.get(k);
+        let same =
+            prev.is_some_and(|v| *v == r) && base.is_some_and(|b| b.corpus.jp.get(k) == current.corpus.jp.get(k));
+        if !changed && same {
+            continue;
+        }
+        let (errors, rules) = current.verdict(r);
+        let (prior, old_rules) = base.zip(prev).map(|(b, row)| b.verdict(row)).unwrap_or_default();
+        if rules != old_rules {
+            affected.push(k);
+        }
+        for error in errors.difference(&prior) {
+            failures.insert(format!("{k} · {error}"));
+        }
+    }
+    if base.is_some() {
+        let scenes = affected
+            .iter()
+            .filter_map(|k| k.split(':').nth(1))
+            .collect::<BTreeSet<_>>();
+        println!(
+            "术语及机械判定影响 {} 场 {} 条：{}",
+            scenes.len(),
+            affected.len(),
+            affected.iter().take(12).copied().collect::<Vec<_>>().join("、")
+        );
+    }
+    for risk in &risks {
+        eprintln!("[TR401] {risk}");
+    }
+    if !failures.is_empty() {
+        let label = if base.is_some() { "新增违规" } else { "违规" };
+        let message = format!(
+            "{label} {} 项：\n{}",
+            failures.len(),
+            failures.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+        );
+        if strict {
+            bail!("{message}");
+        }
+        println!("{message}");
+    }
+    if strict && !risks.is_empty() {
+        let token = &hash(serde_json::to_string(&risks)?.as_bytes())[..16];
+        ensure!(
+            std::env::var("YU_TRANSLATE_CONFIRM").as_deref() == Ok(token),
+            "已删除或放宽约束。核对后仅为本次提交设置 YU_TRANSLATE_CONFIRM={token} git commit …"
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    let check = flag(&mut args, "--check");
+    let strict = flag(&mut args, "--strict");
+    let staged = flag(&mut args, "--staged");
+    let diff = option(&mut args, "--diff")?;
+    ensure!(
+        args.is_empty() && (check || diff.is_some()) && !(staged && p.input != p.root.join("switch/assets/translate")),
+        "rules --check [--strict] [--staged] 或 rules --diff REV [--staged]"
+    );
+    let index = staged.then(|| Snapshot::read(&p.root, None)).transpose()?;
+    let draft = Draft::load(index.as_ref().map_or(p, |s| &s.project), false)?;
+    let revision = diff.as_deref().or(staged.then_some("HEAD"));
+    let baseline = if let Some(rev) = revision {
+        let id = git_text(
+            &p.root,
+            &[
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                &format!("{rev}^{{commit}}"),
+            ],
+        )?;
+        let old = Snapshot::read(&p.root, Some(&id))?;
+        Some(Draft::load(&old.project, true).context("无法编译对比基准")?)
+    } else {
+        None
+    };
+    compare(&draft, baseline.as_ref(), strict || staged && check)?;
+    Ok(0)
+}

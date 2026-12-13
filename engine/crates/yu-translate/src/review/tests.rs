@@ -771,3 +771,23 @@ fn address_drift_preserves_speaker_and_turns() -> Result<()> {
     assert!(docs.recommended("クリア").any(|id| id == "case:clear"));
     Ok(())
 }
+
+#[test]
+fn staged_snapshot_uses_the_index_even_with_partial_edits() -> Result<()> {
+    let f = Fixture::new()?;
+    let path = "docs/translate/glossary.md";
+    let original = fs::read(f.root().join(path))?;
+    let staged = b"| damaged table";
+    fs::write(f.root().join(path), staged)?;
+    git::text(f.root(), &["add", "--", path])?;
+    fs::write(f.root().join(path), &original)?;
+    let index = tempfile::tempdir()?;
+    let head = tempfile::tempdir()?;
+    git::export_translation(f.root(), None, index.path())?;
+    git::export_translation(f.root(), Some("HEAD"), head.path())?;
+    assert_eq!(fs::read(index.path().join(path))?, staged);
+    assert_eq!(fs::read(head.path().join(path))?, original);
+    assert_eq!(fs::read(f.root().join(path))?, original);
+    assert_ne!(fs::read(index.path().join(FILE))?, f.file());
+    Ok(())
+}

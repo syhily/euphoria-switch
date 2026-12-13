@@ -1,7 +1,9 @@
 mod audit;
 mod guidance;
+mod inventory;
 mod revisions;
 mod scenes;
+pub(super) mod schema;
 mod voices;
 use super::{model::Scene, *};
 use regex::Regex;
@@ -55,28 +57,26 @@ fn heading(line: &str) -> Option<(usize, &str)> {
 }
 impl Index {
     pub fn load(root: &Path) -> Result<Self> {
+        Self::read_documents(root, !cfg!(test) || root.join("docs/translate/README.md").exists())
+    }
+    pub(crate) fn load_baseline(root: &Path) -> Result<Self> {
+        Self::read_documents(root, false)
+    }
+    fn read_documents(root: &Path, required: bool) -> Result<Self> {
         let mut sources = BTreeMap::new();
-        let dir = root.join("docs/translate");
-        if dir.join("README.md").exists() {
-            for name in [
-                "decisions.md",
-                "examples.md",
-                "glossary.md",
-                "terminology.md",
-                "scenes.md",
-                "style-guide.md",
-                "voice-decisions.md",
-            ] {
-                ensure!(dir.join(name).is_file(), "缺少 docs/translate/{name}");
-            }
-        }
         for file in policy()["files"].as_array().unwrap() {
             let name = file.as_str().unwrap();
             let path = root.join("docs/translate").join(name);
+            ensure!(!required || path.is_file(), "缺少必需文档 docs/translate/{name}");
             if path.exists() {
                 let raw = std::fs::read_to_string(path)?.replace("\r\n", "\n");
                 sources.insert(format!("docs/translate/{name}"), raw);
             }
+        }
+        if required {
+            let guide =
+                std::fs::read_to_string(root.join("switch/assets/translate/README.md")).context("缺少翻译工具指南")?;
+            schema::validate(&sources, &guide)?;
         }
         Self::from_sources(sources)
     }
@@ -102,7 +102,9 @@ impl Index {
             ensure!(!index.scenes.is_empty(), "scenes.md 缺少分段索引");
         }
         let contract = index.sources.get("docs/translate/style-guide.md").map(String::as_str);
-        if required || contract.is_some_and(|s| s.contains("## 机械检查契约")) {
+        if required
+            || contract.is_some_and(|s| s.contains("## 机械检查契约") || s.contains("yu:table style-guide.checks"))
+        {
             index.contract.parse(contract.context("缺少风格契约")?)?;
         } else {
             #[cfg(not(test))]
@@ -180,6 +182,7 @@ impl Index {
                     .iter()
                     .take_while(|l| !heading(l).is_some_and(|(h, _)| h <= level))
                     .map(|l| l.trim())
+                    .filter(|l| !l.starts_with("<!-- yu:"))
                     .filter(|l| {
                         !l.is_empty() && !(l.starts_with('|') && l.trim_matches(['|', '-', ':', ' ']).is_empty())
                     })
@@ -194,6 +197,9 @@ impl Index {
                     section_id.clone(),
                     json!({"id":section_id,"title":t,"line":n,"path":path,"excerpt":excerpt}),
                 );
+            }
+            if line.starts_with("<!-- yu:") {
+                continue;
             }
             if (title.is_empty() && !matches!(file, "glossary.md" | "terminology.md"))
                 || line.is_empty()

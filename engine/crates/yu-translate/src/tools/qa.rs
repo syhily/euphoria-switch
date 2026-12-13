@@ -255,6 +255,12 @@ fn reports(docs: &crate::review::documents::Index, c: &Corpus) -> (String, Strin
     )
 }
 pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    if args
+        .iter()
+        .any(|s| matches!(s.as_str(), "--strict" | "--staged" | "--diff"))
+    {
+        return gate::run(p, args);
+    }
     let docs = p.documents()?;
     let catalog = &docs.catalog;
     let query = option(&mut args, "--related")?;

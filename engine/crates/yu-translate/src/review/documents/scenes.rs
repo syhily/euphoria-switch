@@ -52,6 +52,9 @@ impl Index {
         let mut section = "";
         let mut table = String::new();
         for (i, line) in raw.lines().map(str::trim).enumerate() {
+            if let Some(title) = schema::section(line) {
+                section = title;
+            }
             if let Some((_, title)) = heading(line) {
                 section = title;
             }

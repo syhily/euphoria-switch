@@ -3,6 +3,7 @@ mod contract;
 mod corpus;
 pub(crate) mod documents;
 mod git;
+pub(crate) use git::{export_translation, text as git_text};
 mod layout;
 mod model;
 mod quality;

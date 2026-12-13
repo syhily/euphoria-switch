@@ -31,7 +31,7 @@ YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" \
 ```
 
 Enable the pre-commit hook once per clone: `git config core.hooksPath engine/hooks`. It blocks
-commits with unformatted Rust.
+commits with unformatted Rust and checks staged [translation contracts](translate/README.md#提交前校验) when the translation documents, assets, CLI or hook change.
 
 ## Translation tools
 

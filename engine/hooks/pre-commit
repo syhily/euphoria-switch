@@ -1,12 +1,34 @@
 #!/bin/sh
-staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs')
-[ -z "$staged" ] && exit 0
-if ! command -v cargo >/dev/null 2>&1; then
-    echo "pre-commit: cargo not found, skipping rustfmt check" >&2
-    exit 0
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+changed() {
+    git diff --cached --quiet --no-renames -- "$@" && return 1
+    status=$?
+    [ "$status" = 1 ] || exit "$status"
+    return 0
+}
+
+if changed docs/translate engine/crates/yu-translate switch/assets/translate engine/hooks/pre-commit; then
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo 'pre-commit: checking translation contracts requires cargo' >&2
+        exit 1
+    fi
+    echo 'pre-commit: 检查暂存的 Markdown 规范和关联译文' >&2
+    if ! (cd engine && cargo run --quiet --locked -p yu-translate --bin yu-translate -- rules --check --strict --staged); then
+        echo 'pre-commit: 翻译规范检查失败，请核对暂存内容。' >&2
+        exit 1
+    fi
 fi
-root=$(git rev-parse --show-toplevel) || exit 1
-if ! (cd "$root/engine" && cargo fmt --all --check); then
-    echo "pre-commit: rustfmt check failed: cd engine && cargo fmt --all, then re-stage" >&2
-    exit 1
+
+if changed '*.rs'; then
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo 'pre-commit: cargo not found, skipping rustfmt check' >&2
+        exit 0
+    fi
+    if ! (cd engine && cargo fmt --all --check); then
+        echo 'pre-commit: rustfmt check failed: cd engine && cargo fmt --all, then re-stage' >&2
+        exit 1
+    fi
 fi

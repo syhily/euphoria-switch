@@ -10,6 +10,7 @@ use std::{
     sync::LazyLock,
 };
 
+mod gate;
 mod merge;
 mod names;
 mod normalize;
@@ -197,7 +198,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         let usage = match cmd {
             "validate" => "[--strict] [--mark M]... [--source-mark M]...\n    [--ruby-open S] [--ruby-mid S] [--ruby-close S] [--two-part-separator S]",
             "sync-names" => "[--check | --apply]  按 characters.jsonl 同步已有注册点与名签，默认只检查",
-            "rules" => "[--check | --related 日文]  核验 Markdown 或按日文查询关联译法",
+            "rules" => "[--check [--strict] [--staged] | --diff REV [--staged] | --related 日文]\n    --staged 读取 Git 暂存区并与 HEAD 比较；--strict 阻断违规和未经确认的规则弱化",
             "qa" => "[--strict] [--output DIR]",
             "split" => "[--check | --apply]  默认只检查，--apply 才写入 scenes/",
             "normalize" => "[--check | --apply] [--spacing-only | --punctuation-only]  默认只检查",

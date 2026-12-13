@@ -55,6 +55,39 @@ pub fn snapshot(root: &Path, revision: &str, dirs: &[&str]) -> Result<BTreeMap<S
         names.push(file.to_owned());
         writeln!(&mut hashes, "{}", info.split_whitespace().last().context("缺少 blob")?)?;
     }
+    blobs(root, revision, names, hashes)
+}
+
+pub(crate) fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result<()> {
+    let mut args = match rev {
+        None => vec!["ls-files", "--stage", "-z"],
+        Some(id) => vec!["ls-tree", "-rz", id],
+    };
+    args.extend(["--", "docs/translate", "switch/assets/translate"]);
+    let mut names = vec![];
+    let mut hashes = vec![];
+    for record in std::str::from_utf8(&bytes(root, &args)?)?.split_terminator('\0') {
+        let (info, path) = record.split_once('\t').context("无效 Git 条目")?;
+        let fields: Vec<_> = info.split_whitespace().collect();
+        ensure!(
+            matches!(fields.first(), Some(&"100644" | &"100755"))
+                && fields.len() == 3
+                && path.split('/').all(|p| !matches!(p, "" | ".." | ".")),
+            "仅支持普通文件：{path}"
+        );
+        ensure!(rev.is_some() || fields[2] == "0", "尚未合并：{path}");
+        names.push(path.to_owned());
+        writeln!(hashes, "{}", fields[if rev.is_some() { 2 } else { 1 }])?;
+    }
+    for (path, data) in blobs(root, rev.unwrap_or("暂存区"), names, hashes)? {
+        let file = dest.join(path);
+        std::fs::create_dir_all(file.parent().unwrap())?;
+        std::fs::write(file, data)?;
+    }
+    Ok(())
+}
+
+fn blobs(root: &Path, revision: &str, names: Vec<String>, hashes: Vec<u8>) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut input = tempfile::tempfile()?;
     input.write_all(&hashes)?;
     std::io::Seek::rewind(&mut input)?;

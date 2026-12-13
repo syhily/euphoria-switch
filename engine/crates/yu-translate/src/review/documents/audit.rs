@@ -12,6 +12,14 @@ fn rows<'a>(raw: &'a str, section: &str, header: &[&str]) -> Result<Vec<(usize, 
     let mut found = false;
     let mut out = vec![];
     for (i, line) in raw.lines().map(str::trim).enumerate() {
+        if let Some(t) = schema::section(line) {
+            active = t == section;
+            continue;
+        }
+        if line == "<!-- yu:end -->" {
+            active = false;
+            continue;
+        }
         if let Some((_, t)) = heading(line) {
             active = t == section;
             continue;
@@ -212,7 +220,7 @@ impl Index {
         Ok(())
     }
     pub(crate) fn audit(&self, rows: &[Value], jp: &BTreeMap<String, String>, extra: &[Value]) -> Result<()> {
-        self.check_landings(rows)?;
+        self.audit_references(rows, jp, extra)?;
         let lines: BTreeMap<_, _> = rows.iter().map(|r| (key(r), r)).collect();
         for (k, origins) in &self.catalog.landings {
             for (src, _) in origins {
@@ -225,9 +233,19 @@ impl Index {
                     .with_context(|| format!("{src} 跨条译出失效"))?;
             }
         }
+        Ok(())
+    }
+    pub(crate) fn audit_references(
+        &self,
+        rows: &[Value],
+        jp: &BTreeMap<String, String>,
+        extra: &[Value],
+    ) -> Result<()> {
+        self.check_landings(rows)?;
+        let lines: BTreeSet<_> = rows.iter().map(key).collect();
         for q in &self.quotations {
             for k in &q.endpoints {
-                ensure!(lines.contains_key(k.as_str()), "{} 正例坐标失效 {k}", q.doc);
+                ensure!(lines.contains(k.as_str()), "{} 正例坐标失效 {k}", q.doc);
             }
         }
         for (id, triggers) in &self.signals.triggers {
@@ -246,7 +264,7 @@ impl Index {
                 for cap in coords.captures_iter(l) {
                     let site = (cap[1].parse()?, cap[2].parse()?);
                     ensure!(
-                        sites.contains(&site) || lines.contains_key(format!("word:s{}:pc{}", site.0, site.1).as_str()),
+                        sites.contains(&site) || lines.contains(format!("word:s{}:pc{}", site.0, site.1).as_str()),
                         "{path}:L{} 坐标失效 {}",
                         i + 1,
                         &cap[0]

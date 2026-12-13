@@ -25,7 +25,7 @@ impl Index {
         let mut section = "";
         let mut header = false;
         for (i, line) in raw.lines().map(str::trim).enumerate() {
-            if let Some(name) = line.strip_prefix("## ") {
+            if let Some(name) = schema::section(line).or_else(|| line.strip_prefix("## ")) {
                 section = name.trim();
                 header = false;
                 continue;
