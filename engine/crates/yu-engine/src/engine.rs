@@ -318,7 +318,7 @@ impl EngineOptions {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameReport {
     pub frame: u64,
     pub ops: u32,
@@ -330,6 +330,8 @@ pub struct FrameReport {
     pub active_layers: u32,
     pub visible: u32,
     pub tick_ms: f64,
+    pub pump_ms: f64,
+    pub tick_preload_ms: f64,
     pub render_ms: f64,
     pub rendered: bool,
     pub ms: f64,
@@ -359,28 +361,7 @@ impl FrameReport {
     fn empty(frame: u64) -> Self {
         Self {
             frame,
-            ops: 0,
-            skipped: 0,
-            executed: 0,
-            passes: 0,
-            layers: 0,
-            active_layers: 0,
-            visible: 0,
-            tick_ms: 0.0,
-            render_ms: 0.0,
-            rendered: false,
-            ms: 0.0,
-            drawable: false,
-            clock_ms: 0,
-            lag_ms: 0,
-            commands: 0,
-            sound_decode_ms: 0.0,
-            sound_stream_ms: 0.0,
-            sound_decodes: 0,
-            sound_stream_frames: 0,
-            sound_underruns: 0,
-            sound_seeks: 0,
-            sound_slow_seeks: 0,
+            ..Default::default()
         }
     }
 }
@@ -1659,9 +1640,10 @@ impl Engine {
             });
             vm.set_text_window(size);
         }
+        let before_vm = tick_started.elapsed();
         let chain = vm.tick_at(now_ms, &self.timeline);
-
         let t_vm = tick_started.elapsed();
+        let pump_ms = t_vm.saturating_sub(before_vm).as_secs_f64() * 1000.0;
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.prefetch_scripts_scratch != self.prefetch_scripts {
@@ -1784,6 +1766,7 @@ impl Engine {
                 );
             }
         }
+        let tick_preload_ms = self.last_preload_ms;
         let t_after_preload = tick_started.elapsed();
         self.sync_movie_overlay(u64::from(now_ms));
         self.sync_movie_audio();
@@ -1819,11 +1802,13 @@ impl Engine {
         if self.opts.tuning.tick_split && tick_ms >= 8.0 {
             log::warn!(
                 target: "yu-kernel",
-                "[ticksplit] frame={} total={:.1}ms vm={:.1} preload={:.1} movie={:.1} text={:.1} build={:.1} cmds={}",
+                "[ticksplit] frame={} total={:.1}ms setup={:.1} pump={:.1} post={:.1} preload={:.1} movie={:.1} text={:.1} build={:.1} cmds={}",
                 self.frame,
                 tick_ms,
-                t_vm.as_secs_f64() * 1e3,
-                (t_after_preload - t_vm).as_secs_f64() * 1e3,
+                before_vm.as_secs_f64() * 1e3,
+                pump_ms,
+                ((t_after_preload - t_vm).as_secs_f64() * 1e3 - tick_preload_ms).max(0.0),
+                tick_preload_ms,
                 (t_after_movie - t_after_preload).as_secs_f64() * 1e3,
                 (t_after_text - t_after_movie).as_secs_f64() * 1e3,
                 self.last_frame_build_ms,
@@ -1951,6 +1936,8 @@ impl Engine {
             active_layers: report.active_layers as u32,
             visible: report.visible_layers as u32,
             tick_ms,
+            pump_ms,
+            tick_preload_ms,
             render_ms,
             rendered: rendered_now,
             ms: tick_ms + render_ms,

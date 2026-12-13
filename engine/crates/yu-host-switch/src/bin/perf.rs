@@ -1052,6 +1052,44 @@ fn varact_snap(engine: &Engine) -> VaractSnap {
 }
 
 #[test]
+fn tick_peak_uses_one_frame_and_excludes_post_tick_asset_sweep() {
+    let mut stats = StepStats::new("close-0", false, false, 0);
+    for (frame, tick_ms, pump_ms, tick_preload_ms, build_ms, preload_ms) in [
+        (1, 10.0, 3.0, 2.0, 4.0, 2.0),
+        (2, 20.0, 15.0, 1.0, 2.0, 9.0),
+        (3, 19.0, 16.0, 0.0, 1.0, 0.0),
+    ] {
+        let report = FrameReport {
+            frame,
+            ms: tick_ms,
+            tick_ms,
+            pump_ms,
+            tick_preload_ms,
+            ..Default::default()
+        };
+        stats.push(&report, tick_ms, build_ms, preload_ms);
+    }
+    let step = step_json(&stats.finish(
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    ));
+    let peak = step.get("peak_tick").unwrap();
+    for (key, value) in [
+        ("frame", 2),
+        ("pump_ms", 15),
+        ("outside_pump_ms", 2),
+        ("build_ms", 2),
+        ("tick_preload_ms", 1),
+        ("sweep_ms", 8),
+    ] {
+        assert_eq!(peak.get(key).and_then(Json::as_u64), Some(value), "{key}");
+    }
+    assert_eq!(step.get("mean_vm_ms"), Some(&json_num(13.0)));
+}
+
+#[test]
 fn render_phases_exclude_reused_frames_and_keep_peak_sample() {
     let mut stats = StepStats::new("test", false, false, 0);
     let phases = RenderPhases {
@@ -1094,7 +1132,41 @@ struct RenderSample {
     phases: RenderPhases,
 }
 
+#[derive(Clone, Copy)]
+struct TickSample {
+    frame: u64,
+    commands: u32,
+    tick_ms: f64,
+    pump_ms: f64,
+    outside_pump_ms: f64,
+    build_ms: f64,
+    tick_preload_ms: f64,
+    sweep_ms: f64,
+    render_ms: f64,
+}
+
+impl TickSample {
+    fn new(report: &FrameReport, build_ms: f64, preload_ms: f64) -> Self {
+        Self {
+            frame: report.frame,
+            commands: report.commands,
+            tick_ms: report.tick_ms,
+            pump_ms: report.pump_ms,
+            outside_pump_ms: (report.tick_ms - report.pump_ms - build_ms - report.tick_preload_ms).max(0.0),
+            build_ms,
+            tick_preload_ms: report.tick_preload_ms,
+            sweep_ms: (preload_ms - report.tick_preload_ms).max(0.0),
+            render_ms: report.render_ms,
+        }
+    }
+
+    fn vm_ms(self) -> f64 {
+        self.pump_ms + self.outside_pump_ms
+    }
+}
+
 struct StepStats {
+    peak_tick: Option<TickSample>,
     rendered_frames: u32,
     peak_render: Option<RenderSample>,
     peak_submit: Option<RenderSample>,
@@ -1151,6 +1223,7 @@ impl StepStats {
             sum_build: 0.0,
             sum_render: 0.0,
             rendered_frames: 0,
+            peak_tick: None,
             peak_render: None,
             peak_submit: None,
             phases: [0.0; 4],
@@ -1205,7 +1278,11 @@ impl StepStats {
         self.max_active = self.max_active.max(report.active_layers);
         self.max_visible = self.max_visible.max(report.visible);
         self.max_tick = self.max_tick.max(report.tick_ms);
-        let vm_ms = (report.tick_ms - build_ms - preload_ms).max(0.0);
+        let sample = TickSample::new(report, build_ms, preload_ms);
+        if self.peak_tick.is_none_or(|peak| sample.tick_ms > peak.tick_ms) {
+            self.peak_tick = Some(sample);
+        }
+        let vm_ms = sample.vm_ms();
         self.max_vm = self.max_vm.max(vm_ms);
         self.sum_vm += vm_ms;
         self.max_build = self.max_build.max(build_ms);
@@ -1279,6 +1356,7 @@ impl StepStats {
             mean_render_ms: self.sum_render / n,
             mean_phase_ms: self.phases.map(|sum| sum / n),
             rendered_frames: self.rendered_frames,
+            peak_tick: self.peak_tick,
             peak_render: self.peak_render,
             peak_submit: self.peak_submit,
             max_preload_ms: self.max_preload,
@@ -1301,6 +1379,7 @@ impl StepStats {
 }
 
 struct StepResult {
+    peak_tick: Option<TickSample>,
     name: &'static str,
     warm: bool,
     transition: bool,
@@ -1908,14 +1987,20 @@ fn evaluate_step(result: &mut ScenarioResult, step: &StepResult, strict_transiti
     if step.frames == 0 {
         return;
     }
-    if step.max_tick_ms > 25.0 {
+    if let Some(peak) = step.peak_tick.filter(|sample| sample.tick_ms > 25.0) {
         result.find(
             level,
             step.name,
             "tick-heavy",
             format!(
-                "frame tick {:.1}ms (commands={}, vm≈{:.1}ms, build={:.1}ms, preload={:.1}ms)",
-                step.max_tick_ms, step.max_commands, step.max_vm_ms, step.max_build_ms, step.max_preload_ms
+                "frame {} tick {:.1}ms (commands={}, pump={:.1}ms, other={:.1}ms, build={:.1}ms, preload={:.1}ms)",
+                peak.frame,
+                peak.tick_ms,
+                peak.commands,
+                peak.pump_ms,
+                peak.outside_pump_ms,
+                peak.build_ms,
+                peak.tick_preload_ms
             ),
         );
     }
@@ -2482,6 +2567,24 @@ fn step_json(step: &StepResult) -> Json {
         ("max_active", json_num(f64::from(step.max_active))),
         ("max_visible", json_num(f64::from(step.max_visible))),
         ("max_tick_ms", json_num(step.max_tick_ms)),
+        (
+            "peak_tick",
+            step.peak_tick
+                .map(|p| {
+                    json_obj(vec![
+                        ("frame", json_num(p.frame as f64)),
+                        ("commands", json_num(p.commands as f64)),
+                        ("tick_ms", json_num(p.tick_ms)),
+                        ("pump_ms", json_num(p.pump_ms)),
+                        ("outside_pump_ms", json_num(p.outside_pump_ms)),
+                        ("tick_preload_ms", json_num(p.tick_preload_ms)),
+                        ("build_ms", json_num(p.build_ms)),
+                        ("sweep_ms", json_num(p.sweep_ms)),
+                        ("render_ms", json_num(p.render_ms)),
+                    ])
+                })
+                .unwrap_or(Json::Null),
+        ),
         ("max_vm_ms", json_num(step.max_vm_ms)),
         ("mean_vm_ms", json_num(step.mean_vm_ms)),
         ("max_build_ms", json_num(step.max_build_ms)),
@@ -2601,6 +2704,7 @@ fn scenario_json(result: &ScenarioResult) -> Json {
         .iter()
         .chain(result.warm_frames.iter())
         .map(|frame| {
+            let sample = TickSample::new(&frame.report, frame.build_ms, frame.preload_ms);
             json_obj(vec![
                 ("frame", json_num(frame.report.frame as f64)),
                 ("step", json_str(frame.step)),
@@ -2612,10 +2716,11 @@ fn scenario_json(result: &ScenarioResult) -> Json {
                 ("commands", json_num(f64::from(frame.report.commands))),
                 ("ops", json_num(f64::from(frame.report.ops))),
                 ("layers", json_num(f64::from(frame.report.layers))),
-                (
-                    "vm_ms",
-                    json_num((frame.report.tick_ms - frame.build_ms - frame.preload_ms).max(0.0)),
-                ),
+                ("vm_ms", json_num(sample.vm_ms())),
+                ("pump_ms", json_num(sample.pump_ms)),
+                ("outside_pump_ms", json_num(sample.outside_pump_ms)),
+                ("tick_preload_ms", json_num(sample.tick_preload_ms)),
+                ("sweep_ms", json_num(sample.sweep_ms)),
                 ("build_ms", json_num(frame.build_ms)),
                 ("preload_ms", json_num(frame.preload_ms)),
                 ("position", frame.position.clone().map(json_str).unwrap_or(Json::Null)),
