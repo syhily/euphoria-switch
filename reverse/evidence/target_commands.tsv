@@ -1,0 +1,186 @@
+script	pc	line	arguments
+data\script\eris\es_sprite.yst	390	485	ID='"GR01X"' SIZE=1 SX=ref(tag=48,scope=64,slot=1033) SY=3
+data\script\eris\es_sprite.yst	391	486	ID='"GR02X"' SIZE=1 SX=ref(tag=48,scope=64,slot=1033) SY=3
+data\script\eris\es_sprite.yst	392	487	ID='"GR03X"' SIZE=1 SX=ref(tag=48,scope=64,slot=1033) SY=3
+data\script\eris\es_sprite.yst	393	488	ID='"GR01Y"' SIZE=1 SX=3 SY=ref(tag=48,scope=64,slot=1034)
+data\script\eris\es_sprite.yst	394	489	ID='"GR02Y"' SIZE=1 SX=3 SY=ref(tag=48,scope=64,slot=1034)
+data\script\eris\es_sprite.yst	395	490	ID='"GR03Y"' SIZE=1 SX=3 SY=ref(tag=48,scope=64,slot=1034)
+data\script\eris\es_sprite.yst	639	847	ID='":W2/TX01"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	750	982	ID='":W2/TX01"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	779	1025	ID='":W2/TX01"' TEXT=1 BNO=1 X=249 Y=2 SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	786	1029	ID='":W2/TX01"' TEXT=1 BNO=1 X=287 Y=2 SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	888	1115	ID='":W2/TX02"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	893	1123	ID='":W2/TX02"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR='"(なし)"'
+data\script\eris\es_sprite.yst	901	1140	ID='":W2/TX03"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	910	1153	ID='":W2/TX03"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	920	1168	ID='":W2/TX03"' TEXT=1 BNO=1 X=2 Y=ref(tag=48,scope=64,slot=2973) SETSTR=ref(tag=48,scope=36,slot=3022)
+data\script\eris\es_sprite.yst	3017	4404	ID=ref(tag=48,scope=36,slot=3217) SAIDO=1 SET=expr(56:40020b,48:40900c,29:00)
+data\script\eris\es_sprite.yst	3055	4460	ID=expr(48:24840b,42:01,48:403000,2b:,48:40900c,42:64,2a:,2b:,73:,2b:) SAIDO=1 SET=expr(56:40020b,48:40900c,29:00)
+data\script\eris\es_sprite.yst	3096	4549	ID='"CPBUF0"' ID2=expr(4d:223a57322f435022,48:40900c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40900c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3098	4553	ID='"CPBUF3"' ID2=expr(4d:22435022,48:40900c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3102	4559	ID='"CPBUF1"' ID2=expr(4d:223a57322f435022,48:40900c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40900c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3104	4563	ID='"CPBUF3"' ID2=expr(4d:22435022,48:40900c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3108	4569	ID='"CPBUF2"' ID2=expr(4d:223a57322f435022,48:40900c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40900c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3110	4573	ID='"CPBUF4"' ID2=expr(4d:22435022,48:40900c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3144	4680	COPY2=1 ID=expr(48:24850b,42:01,48:40a80c,42:64,2a:,2b:,73:,2b:) ID2=expr(48:24840b,42:01,48:40a80c,42:64,2a:,2b:,73:,2b:)
+data\script\eris\es_sprite.yst	3420	5154	RESIZE=1 ID=ref(tag=48,scope=36,slot=3254) X=0 Y=ref(tag=48,scope=64,slot=3277) X2=0 Y2=0
+data\script\eris\es_sprite.yst	3424	5162	RESIZE=1 ID=ref(tag=48,scope=36,slot=3253) X=0 Y=ref(tag=48,scope=64,slot=3273) X2=0 Y2=0
+data\script\eris\es_sprite.yst	3428	5170	RESIZE=1 ID=ref(tag=48,scope=36,slot=3253) X=0 Y=0 X2=0 Y2=ref(tag=48,scope=64,slot=3274)
+data\script\eris\es_sprite.yst	3432	5177	RESIZE=1 ID=ref(tag=48,scope=36,slot=3254) X=0 Y=0 X2=0 Y2=ref(tag=48,scope=64,slot=3278)
+data\script\eris\es_sprite.yst	3436	5186	RESIZE=1 ID=ref(tag=48,scope=36,slot=3254) X=ref(tag=48,scope=64,slot=3275) Y=0 X2=0 Y2=0
+data\script\eris\es_sprite.yst	3440	5194	RESIZE=1 ID=ref(tag=48,scope=36,slot=3253) X=ref(tag=48,scope=64,slot=3271) Y=0 X2=0 Y2=0
+data\script\eris\es_sprite.yst	3444	5202	RESIZE=1 ID=ref(tag=48,scope=36,slot=3253) X=0 Y=0 X2=ref(tag=48,scope=64,slot=3272) Y2=0
+data\script\eris\es_sprite.yst	3448	5209	RESIZE=1 ID=ref(tag=48,scope=36,slot=3254) X=0 Y=0 X2=ref(tag=48,scope=64,slot=3276) Y2=0
+data\script\eris\es_sprite.yst	3556	5366	ID=expr(48:24840b,42:01,48:408f0b,42:64,2a:,2b:,73:,2b:) ID2=ref(tag=48,scope=36,slot=3289) COPY2=1
+data\script\eris\es_sprite.yst	3559	5369	ID=expr(48:24840b,42:01,48:408f0b,42:64,2a:,2b:,73:,2b:) ID2=ref(tag=48,scope=36,slot=3289) COPY2=1
+data\script\eris\es_sprite.yst	3587	5418	ID=ref(tag=48,scope=36,slot=3289) SAIDO=1 SET=ref(tag=48,scope=64,slot=3293)
+data\script\eris\es_sprite.yst	3617	5455	ID=expr(48:24840b,42:01,48:403000,2b:,48:40cf0c,42:64,2a:,2b:,73:,2b:) SAIDO=1 SET=ref(tag=48,scope=64,slot=3293)
+data\script\eris\es_sprite.yst	3654	5505	ID='"CPBUF0"' ID2=expr(4d:223a57322f435022,48:40cf0c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40cf0c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3656	5509	ID='"CPBUF3"' ID2=expr(4d:22435022,48:40cf0c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3660	5515	ID='"CPBUF1"' ID2=expr(4d:223a57322f435022,48:40cf0c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40cf0c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3662	5519	ID='"CPBUF3"' ID2=expr(4d:22435022,48:40cf0c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3666	5525	ID='"CPBUF2"' ID2=expr(4d:223a57322f435022,48:40cf0c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40cf0c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3668	5529	ID='"CPBUF4"' ID2=expr(4d:22435022,48:40cf0c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3740	5638	ID=ref(tag=48,scope=36,slot=3303) SIZE=1 SX=ref(tag=48,scope=64,slot=3301) SY=ref(tag=48,scope=64,slot=3302)
+data\script\eris\es_sprite.yst	3748	5648	ID=ref(tag=48,scope=36,slot=3303) SAIDO=1 SET=ref(tag=48,scope=64,slot=1084)
+data\script\eris\es_sprite.yst	3768	5684	ID='"CPBUF1"' ID2=expr(4d:223a57322f435022,48:40e30c,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40e30c,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	3770	5688	ID='"CPBUF3"' ID2=expr(4d:22435022,48:40e30c,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	3866	5861	ID=expr(48:24850b,42:01,48:40f60c,42:64,2a:,2b:,73:,2b:) SAIDO=1 SET=ref(tag=48,scope=64,slot=1084)
+data\script\eris\es_sprite.yst	3923	5976	RESIZE=1 ID=expr(48:24840b,42:01,48:403000,2b:,48:40f60c,42:64,2a:,2b:,73:,2b:) X=0 Y=ref(tag=48,scope=64,slot=3332) X2=0 Y2=0
+data\script\eris\es_sprite.yst	3926	5977	RESIZE=1 ID=expr(48:24840b,42:01,48:403000,2b:,48:40f60c,42:64,2a:,2b:,73:,2b:) X=0 Y=0 X2=0 Y2=ref(tag=48,scope=64,slot=3333)
+data\script\eris\es_sprite.yst	3929	5978	RESIZE=1 ID=expr(48:24840b,42:01,48:403000,2b:,48:40f60c,42:64,2a:,2b:,73:,2b:) X=ref(tag=48,scope=64,slot=3334) Y=0 X2=0 Y2=0
+data\script\eris\es_sprite.yst	3932	5979	RESIZE=1 ID=expr(48:24840b,42:01,48:403000,2b:,48:40f60c,42:64,2a:,2b:,73:,2b:) X=0 Y=0 X2=ref(tag=48,scope=64,slot=3335) Y2=0
+data\script\eris\es_sprite.yst	5335	7677	ID=ref(tag=48,scope=36,slot=3453) ROTATION=1 SET=expr(57:6801,49:40420f00,2a:,48:406b0d,2d:)
+data\script\eris\es_sprite.yst	5353	7720	ID=ref(tag=48,scope=36,slot=3458) ID2=ref(tag=48,scope=36,slot=3457) SIZE=1 SX=ref(tag=48,scope=64,slot=3466) SY=ref(tag=48,scope=64,slot=3467)
+data\script\eris\es_sprite.yst	5435	7849	ID='"CPBUF0"' ID2=expr(4d:223a57322f435022,48:40640d,73:,2b:) SIZE=1 SX=ref(tag=48,scope=64,slot=3471) SY=11
+data\script\eris\es_sprite.yst	5438	7853	ID='"CPBUF1"' ID2=expr(4d:223a57322f435022,48:40640d,73:,2b:) SIZE=1 SX=ref(tag=48,scope=64,slot=3471) SY=11
+data\script\eris\es_sprite.yst	5441	7857	ID='"CPBUF2"' ID2=expr(4d:223a57322f435022,48:40640d,73:,2b:) SIZE=1 SX=ref(tag=48,scope=64,slot=3471) SY=11
+data\script\eris\es_sprite.yst	5707	8150	ID=ref(tag=48,scope=36,slot=3495) ID2=ref(tag=48,scope=36,slot=3496) SIZE=1 X=ref(tag=48,scope=64,slot=3518) Y=ref(tag=48,scope=64,slot=3520) X2=ref(tag=48,scope=64,slot=3519) Y2=ref(tag=48,scope=64,slot=3521) SX=ref(tag=48,scope=64,slot=3516) SY=ref(tag=48,scope=64,slot=3517)
+data\script\eris\es_sprite.yst	5711	8156	ID=ref(tag=48,scope=36,slot=3495) ID2=ref(tag=48,scope=36,slot=3496) SIZE=1 X=ref(tag=48,scope=64,slot=3518) Y=ref(tag=48,scope=64,slot=3520) X2=ref(tag=48,scope=64,slot=3519) Y2=ref(tag=48,scope=64,slot=3521) SX=ref(tag=48,scope=64,slot=3516) SY=ref(tag=48,scope=64,slot=3517)
+data\script\eris\es_sprite.yst	5714	8160	ID=ref(tag=48,scope=36,slot=3495) ID2=ref(tag=48,scope=36,slot=3496) SIZE2=1 FX=expr(48:40be0d,42:64,2a:,48:40c30d,2b:) FY=expr(48:40c00d,42:64,2a:,48:40c40d,2b:) FX2=expr(48:40bf0d,42:64,2a:,48:40c30d,2b:) FY2=expr(48:40c10d,42:64,2a:,48:40c40d,2b:) FSX=expr(48:40bc0d,42:64,2a:) FSY=expr(48:40bd0d,42:64,2a:)
+data\script\eris\es_sprite.yst	5722	8173	ID=ref(tag=48,scope=36,slot=3495) ID2=ref(tag=48,scope=36,slot=3496) SIZE=1 X=ref(tag=48,scope=64,slot=3510) Y=ref(tag=48,scope=64,slot=3511) X2=ref(tag=48,scope=64,slot=3512) Y2=ref(tag=48,scope=64,slot=3513) SX=ref(tag=48,scope=64,slot=3508) SY=ref(tag=48,scope=64,slot=3509)
+data\script\eris\es_sprite.yst	5726	8179	ID=ref(tag=48,scope=36,slot=3495) ID2=ref(tag=48,scope=36,slot=3496) SIZE=1 X=ref(tag=48,scope=64,slot=3510) Y=ref(tag=48,scope=64,slot=3511) X2=ref(tag=48,scope=64,slot=3512) Y2=ref(tag=48,scope=64,slot=3513) SX=ref(tag=48,scope=64,slot=3508) SY=ref(tag=48,scope=64,slot=3509)
+data\script\eris\es_sprite.yst	5729	8183	ID=ref(tag=48,scope=36,slot=3495) ID2=ref(tag=48,scope=36,slot=3496) SIZE2=1 FX=expr(48:40b60d,42:64,2a:,48:40c30d,2b:) FY=expr(48:40b70d,42:64,2a:,48:40c40d,2b:) FX2=expr(48:40b80d,42:64,2a:,48:40c30d,2b:) FY2=expr(48:40b90d,42:64,2a:,48:40c40d,2b:) FSX=expr(48:40b40d,42:64,2a:) FSY=expr(48:40b50d,42:64,2a:)
+data\script\eris\es_sprite.yst	5798	8351	ID=expr(48:24840b,42:01,48:40cd0d,42:64,2a:,2b:,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40cd0d,29:00) SY=expr(56:40cb0a,48:40cd0d,29:00)
+data\script\eris\es_sprite.yst	5808	8368	ID=expr(48:24840b,42:01,48:40cd0d,42:64,2a:,2b:,73:,2b:) SAIDO=1 SET=ref(tag=48,scope=64,slot=1084)
+data\script\eris\es_sprite.yst	5819	8383	ID='"CPBUF2"' ID2=expr(4d:223a57322f435022,48:40cd0d,73:,2b:) SIZE=1 SX=expr(56:40ca0a,48:40cd0d,29:00,42:0a,2f:,42:01,2b:) SY=11
+data\script\eris\es_sprite.yst	5821	8387	ID='"CPBUF4"' ID2=expr(4d:22435022,48:40cd0d,73:,2b:) COPY2=1
+data\script\eris\es_sprite.yst	6281	9230	COPY2=1 ID='":/W0/"' ID2=expr(4d:2243475322,48:402704,73:,2b:)
+data\script\eris\es_sprite.yst	6283	9233	COPY2=1 ID='":/W0/"' ID2=expr(4d:2243475322,48:402704,42:01,2d:,73:,2b:)
+data\script\eris\scene\backlog\es_log.yst	131	227	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e564f312e22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	136	234	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e564f322e22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	141	241	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e564f332e22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	146	248	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e564f342e22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	151	316	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e4d45532e4f4622,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	155	321	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e4d45532e4f5622,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	159	326	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e4d45532e4f4e22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	163	331	ID=ref(tag=48,scope=36,slot=3977) ID2=expr(4d:224c4f472e4d45532e4f4e4f5622,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	420	910	ID=expr(56:243800,42:01,29:00) ID2=expr(4d:224c4f472e564f312e22,56:405e0f,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	422	911	ID=expr(56:243800,42:01,29:00) ID2=expr(4d:224c4f472e564f322e22,56:405e0f,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	424	912	ID=expr(56:243800,42:01,29:00) ID2=expr(4d:224c4f472e564f332e22,56:405e0f,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\backlog\es_log.yst	426	913	ID=expr(56:243800,42:01,29:00) ID2=expr(4d:224c4f472e564f342e22,56:405e0f,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\config\es_config.yst	183	322	ID='"es.esccg1_"' ID2='"es.esccg1"' SIZE2=1 X=0 Y=0 X2=expr(57:0004,42:01,2d:) Y2=expr(57:0003,42:01,2d:) SX=1024 SY=768
+data\script\eris\scene\config\es_config.yst	184	323	ID='"es.esccg2_"' ID2='"es.esccg2"' SIZE2=1 X=0 Y=0 X2=expr(57:0004,42:01,2d:) Y2=expr(57:0003,42:01,2d:) SX=1024 SY=768
+data\script\eris\scene\config\es_config.yst	185	324	ID='"es.esccg3_"' ID2='"es.esccg3"' SIZE2=1 X=0 Y=0 X2=expr(57:0004,42:01,2d:) Y2=expr(57:0003,42:01,2d:) SX=1024 SY=768
+data\script\eris\es_system.yst	100	269	ID='"DXBUF"' SIZE=1 SX=ref(tag=48,scope=64,slot=1031) SY=ref(tag=48,scope=64,slot=1032)
+data\script\eris\es_system.yst	184	434	ID=ref(tag=48,scope=36,slot=3614) ID2=ref(tag=48,scope=36,slot=3615) SIZE4=4 SX=ref(tag=48,scope=64,slot=3618) SY=ref(tag=48,scope=64,slot=3619)
+data\script\eris\es_system.yst	187	436	ID=ref(tag=48,scope=36,slot=3614) ID2=ref(tag=48,scope=36,slot=3615) SIZE2=1 SX=ref(tag=48,scope=64,slot=3618) SY=ref(tag=48,scope=64,slot=3619)
+data\script\eris\es_spexec.yst	216	370	ID='"sp.tmpA"' ID2=ref(tag=48,scope=36,slot=2718) COPY2=1
+data\script\eris\es_scenario.yst	400	1196	COPY2=1 ID='":/W0/"' ID2='"SLTEMP_"'
+data\script\eris\es_scenario.yst	402	1198	ID='"SLTEMP_"' ID2='"SLTEMP"' COPY2=1 X=expr(56:40ed03,56:407404,42:7a,2c:,42:01,29:00,29:00,42:00,2b:) Y=0 X2=expr(56:40ed03,56:407404,42:7a,2c:,42:01,29:00,29:00,57:0004,2b:) Y2=768
+data\script\eris\es_select2.yst	48	185	COPY2=1 ID='":/W0/"' ID2='"_TMP"'
+data\script\eris\es_select2.yst	147	548	COPY2=1 ID='":/W0/"' ID2='"_TMP"'
+data\script\eris\scene\extra\cgmode\es_cgmode.yst	85	172	ID=expr(4d:225f4347544d5022,57:e703,73:,2b:) ID2=expr(4d:225f4347544d5022,42:01,73:,2b:) COPY2=1
+data\script\eris\scene\extra\cgmode\es_cgmode.yst	202	409	ID='"_TMP_OF"' ID2='"_TMP_OV"' COPY2=1
+data\script\eris\scene\extra\cgmode\es_cgmode.yst	400	688	ID=expr(4d:225f4347544d5022,57:e703,73:,2b:) ID2=expr(4d:225f4347544d5022,42:01,73:,2b:) COPY2=1
+data\script\eris\scene\extra\mvmode\es_moviemode.yst	136	337	ID='"_TMP_OF"' ID2='"_TMP_OV"' COPY2=1
+data\script\eris\scene\extra\rpmode\es_replaymode.yst	757	367	ID='"_TMP_OF"' ID2='"_TMP_OV"' COPY2=1
+data\script\eris\scene\extra\rpmode\es_replaymode.yst	796	460	COPY2=1 ID='":/W0/"' ID2='"SSSSS"'
+data\script\eris\scene\gamemain\es_gamemain.yst	651	1302	ID='"ERASE.TX"' SIZE=1 SX=70 SY=22
+data\script\eris\scene\gamemain\es_gamemain.yst	652	1303	ID='"ERASE.TXBASE"' SIZE=1 SX=50 SY=22
+data\script\eris\scene\extra\staffmode\es_staffmode.yst	38	151	COPY2=1 ID='":/W0/"' ID2='"SSSSS"'
+data\script\eris\scene\extra\vomode\es_vomode.yst	174	380	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e564f3122,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	179	387	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e564f3222,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	184	394	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e564f3322,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	189	401	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e564f3422,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	194	410	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e424d3122,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	199	417	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e424d3222,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	204	424	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e424d3322,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	209	431	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e424d3422,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	214	439	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e4d45532e4f4622,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	218	444	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e4d45532e4f5622,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	222	449	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e4d45532e4f4e22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	226	454	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e4d45532e4f4e4f5622,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	230	459	ID=ref(tag=48,scope=36,slot=4486) ID2=expr(4d:224c4f472e4d45532e4d41534b22,48:403000,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	638	1394	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e564f3122,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	641	1397	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e564f3222,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	644	1400	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e564f3322,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	647	1403	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e564f3422,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	672	1444	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e424d3122,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	675	1447	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e424d3222,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	678	1450	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e424d3322,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\scene\extra\vomode\es_vomode.yst	681	1453	ID=ref(tag=48,scope=36,slot=4509) ID2=expr(4d:224c4f472e424d3422,56:405d11,48:403000,29:00,73:,2b:) COPY2=1
+data\script\eris\stdlib\ystdlib.yst	460	1104	ID=expr(56:243400,42:01,29:00) SIZE=1 X=ref(tag=48,scope=64,slot=4892) Y=ref(tag=48,scope=64,slot=4893) X2=expr(48:401c13,56:403200,42:03,29:00,2b:,42:01,2d:) Y2=expr(48:401d13,56:403200,42:04,29:00,2b:,42:01,2d:) SX=expr(56:403200,42:03,29:00) SY=expr(56:403200,42:04,29:00)
+data\script\eris\stdlib\ystdlib.yst	463	1106	ID=expr(56:243400,42:01,29:00) ID2=expr(56:243400,42:02,29:00) SIZE=1 X=ref(tag=48,scope=64,slot=4892) Y=ref(tag=48,scope=64,slot=4893) X2=expr(48:401c13,56:403200,42:03,29:00,2b:,42:01,2d:) Y2=expr(48:401d13,56:403200,42:04,29:00,2b:,42:01,2d:) SX=expr(56:403200,42:03,29:00) SY=expr(56:403200,42:04,29:00)
+data\script\eris\es_eris.yst	308	732	ID=ref(tag=48,scope=36,slot=1803) ID2=expr(4d:223a2f57332f22,48:240b07,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_eris.yst	317	755	ID=ref(tag=48,scope=36,slot=1806) ID2=expr(4d:223a2f57332f22,48:240e07,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_eris.yst	332	782	ID=ref(tag=48,scope=36,slot=1811) SIZE4=4 SX=expr(48:401507,42:02,2f:) SY=expr(48:401607,42:02,2f:)
+data\script\eris\es_eris.yst	336	788	ID=ref(tag=48,scope=36,slot=1811) ID2=expr(4d:223a2f57332f22,48:241307,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_eris.yst	351	828	COPY2=1 ID=ref(tag=48,scope=36,slot=1815) ID2=ref(tag=48,scope=36,slot=1817)
+data\script\eris\es_eris.yst	356	836	ID=ref(tag=48,scope=36,slot=1817) ID2=expr(4d:223a2f57332f22,48:241907,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_eris.yst	371	862	COPY2=1 ID=ref(tag=48,scope=36,slot=1821) ID2=ref(tag=48,scope=36,slot=1824)
+data\script\eris\es_eris.yst	375	868	ID=ref(tag=48,scope=36,slot=1824) ID2=expr(4d:223a2f57332f22,48:242007,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_eris.yst	387	891	COPY2=1 ID=ref(tag=48,scope=36,slot=1826) ID2=ref(tag=48,scope=36,slot=1828)
+data\script\eris\es_eris.yst	393	900	ID=ref(tag=48,scope=36,slot=1828) ID2=expr(4d:223a2f57332f22,48:242407,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_eris.yst	405	919	COPY2=1 ID=ref(tag=48,scope=36,slot=1830) ID2=ref(tag=48,scope=36,slot=1832)
+data\script\eris\es_number.yst	56	117	COPY2=1 ID=expr(56:24e607,48:40f707,29:00,48:40f707,57:1027,2a:,48:40f807,48:40f907,2f:,42:0a,25:,2b:,73:,2b:) ID2=expr(4d:2265732e4e4d22,48:40f707,57:1027,2a:,48:403000,2b:,73:,2b:)
+data\script\eris\es_font.yst	297	494	ID='"TX.GAIJI.BUF"' ID2='"TX.GAIJI1"' SIZE2=1 SX=ref(tag=48,scope=64,slot=1904) SY=ref(tag=48,scope=64,slot=1904)
+data\script\eris\es_font.yst	301	500	ID='"TX.GAIJI.BUF"' ID2='"TX.GAIJI2"' SIZE2=1 SX=ref(tag=48,scope=64,slot=1904) SY=ref(tag=48,scope=64,slot=1904)
+data\script\eris\es_font.yst	312	515	ID='"TX.GAIJI.BUF"' ID2='"TX.GAIJI3"' SIZE2=1 SX=ref(tag=48,scope=64,slot=1904) SY=ref(tag=48,scope=64,slot=1904)
+data\script\eris\es_debug.yst	188	358	ID=ref(tag=48,scope=36,slot=1785) ID2=expr(4d:223a2f57332f22,48:24f906,2b:) SIZE=1 SX=80 SY=60
+data\script\eris\es_debug.yst	217	450	COPY2=1 ID='":/W0/"' ID2='"DBGSAVESS"'
+data\script\eris\es_button.yst	1954	2718	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1466) COPY2=1 X=0 X2=expr(48:40b305,42:01,2d:)
+data\script\eris\es_button.yst	1961	2727	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1466) COPY2=1 X=0 X2=expr(48:40b305,42:01,2d:)
+data\script\eris\es_button.yst	1968	2736	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1466) COPY2=1 X=0 X2=expr(48:40b305,42:01,2d:)
+data\script\eris\es_button.yst	1975	2745	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1466) COPY2=1 X=0 X2=expr(48:40b305,42:01,2d:)
+data\script\eris\es_button.yst	1980	2755	COPY2=1 ID=expr(56:243800,42:01,29:00) ID2=ref(tag=48,scope=36,slot=1466)
+data\script\eris\es_button.yst	1987	2768	ID=ref(tag=48,scope=36,slot=1466) SIZE=1 X=expr(56:40cb04,48:40b505,29:00) Y=expr(56:40cc04,48:40b505,29:00) X2=expr(56:40cb04,48:40b505,29:00,56:40cd04,48:40b505,29:00,2b:) Y2=expr(56:40cc04,48:40b505,29:00,56:40ce04,48:40b505,29:00,2b:) SX=expr(56:40cd04,48:40b505,29:00) SY=expr(56:40ce04,48:40b505,29:00)
+data\script\eris\es_button.yst	1988	2769	ID=ref(tag=48,scope=36,slot=1466) RESIZE=1 X=0 Y=0 X2=1 Y2=0
+data\script\eris\es_button.yst	1989	2770	ID=ref(tag=48,scope=36,slot=1466) RESIZE=1 X=0 Y=0 X2=expr(42:01,52:) Y2=0
+data\script\eris\es_button.yst	2008	2800	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1467) COPY2=1 X=ref(tag=48,scope=64,slot=1459) X2=expr(48:40b305,42:02,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2014	2807	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1467) COPY2=1 X=ref(tag=48,scope=64,slot=1459) X2=expr(48:40b305,42:02,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2020	2814	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1467) COPY2=1 X=ref(tag=48,scope=64,slot=1459) X2=expr(48:40b305,42:02,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2026	2821	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1467) COPY2=1 X=ref(tag=48,scope=64,slot=1459) X2=expr(48:40b305,42:02,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2031	2831	COPY2=1 ID=expr(56:243800,42:01,29:00) ID2=ref(tag=48,scope=36,slot=1467)
+data\script\eris\es_button.yst	2038	2844	ID=ref(tag=48,scope=36,slot=1467) SIZE=1 X=expr(56:40cb04,48:40b505,29:00) Y=expr(56:40cc04,48:40b505,29:00) X2=expr(56:40cb04,48:40b505,29:00,56:40cd04,48:40b505,29:00,2b:) Y2=expr(56:40cc04,48:40b505,29:00,56:40ce04,48:40b505,29:00,2b:) SX=expr(56:40cd04,48:40b505,29:00) SY=expr(56:40ce04,48:40b505,29:00)
+data\script\eris\es_button.yst	2039	2845	ID=ref(tag=48,scope=36,slot=1467) RESIZE=1 X=0 Y=0 X2=1 Y2=0
+data\script\eris\es_button.yst	2040	2846	ID=ref(tag=48,scope=36,slot=1467) RESIZE=1 X=0 Y=0 X2=expr(42:01,52:) Y2=0
+data\script\eris\es_button.yst	2045	2853	ID=ref(tag=48,scope=36,slot=1467) ID2=ref(tag=48,scope=36,slot=1466) COPY2=1
+data\script\eris\es_button.yst	2063	2881	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1468) COPY2=1 X=expr(48:40b305,42:02,2a:) X2=expr(48:40b305,42:03,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2069	2888	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1468) COPY2=1 X=expr(48:40b305,42:02,2a:) X2=expr(48:40b305,42:03,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2075	2895	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1468) COPY2=1 X=expr(48:40b305,42:02,2a:) X2=expr(48:40b305,42:03,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2081	2902	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1468) COPY2=1 X=expr(48:40b305,42:02,2a:) X2=expr(48:40b305,42:03,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2086	2912	COPY2=1 ID=expr(56:243800,42:01,29:00) ID2=ref(tag=48,scope=36,slot=1468)
+data\script\eris\es_button.yst	2093	2925	ID=ref(tag=48,scope=36,slot=1468) SIZE=1 X=expr(56:40cb04,48:40b505,29:00) Y=expr(56:40cc04,48:40b505,29:00) X2=expr(56:40cb04,48:40b505,29:00,56:40cd04,48:40b505,29:00,2b:) Y2=expr(56:40cc04,48:40b505,29:00,56:40ce04,48:40b505,29:00,2b:) SX=expr(56:40cd04,48:40b505,29:00) SY=expr(56:40ce04,48:40b505,29:00)
+data\script\eris\es_button.yst	2094	2926	ID=ref(tag=48,scope=36,slot=1468) RESIZE=1 X=0 Y=0 X2=1 Y2=0
+data\script\eris\es_button.yst	2095	2927	ID=ref(tag=48,scope=36,slot=1468) RESIZE=1 X=0 Y=0 X2=expr(42:01,52:) Y2=0
+data\script\eris\es_button.yst	2112	2954	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1469) COPY2=1 X=expr(48:40b305,42:03,2a:) X2=expr(48:40b305,42:04,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2118	2961	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1469) COPY2=1 X=expr(48:40b305,42:03,2a:) X2=expr(48:40b305,42:04,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2123	2971	COPY2=1 ID=expr(56:243800,42:01,29:00) ID2=ref(tag=48,scope=36,slot=1469)
+data\script\eris\es_button.yst	2130	2984	ID=ref(tag=48,scope=36,slot=1469) SIZE=1 X=expr(56:40cb04,48:40b505,29:00) Y=expr(56:40cc04,48:40b505,29:00) X2=expr(56:40cb04,48:40b505,29:00,56:40cd04,48:40b505,29:00,2b:) Y2=expr(56:40cc04,48:40b505,29:00,56:40ce04,48:40b505,29:00,2b:) SX=expr(56:40cd04,48:40b505,29:00) SY=expr(56:40ce04,48:40b505,29:00)
+data\script\eris\es_button.yst	2131	2985	ID=ref(tag=48,scope=36,slot=1469) RESIZE=1 X=0 Y=0 X2=1 Y2=0
+data\script\eris\es_button.yst	2132	2986	ID=ref(tag=48,scope=36,slot=1469) RESIZE=1 X=0 Y=0 X2=expr(42:01,52:) Y2=0
+data\script\eris\es_button.yst	2149	3013	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1470) COPY2=1 X=expr(48:40b305,42:04,2a:) X2=expr(48:40b305,42:05,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2155	3020	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1470) COPY2=1 X=0 X2=expr(48:40b305,42:01,2d:)
+data\script\eris\es_button.yst	2161	3027	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1470) COPY2=1 X=expr(48:40b305,42:03,2a:) X2=expr(48:40b305,42:04,2a:,42:01,2d:)
+data\script\eris\es_button.yst	2167	3034	ID='"BT.OFF.TMP"' ID2=ref(tag=48,scope=36,slot=1470) COPY2=1 X=0 X2=expr(48:40b305,42:01,2d:)
+data\script\eris\es_button.yst	2172	3044	COPY2=1 ID=expr(56:243800,42:01,29:00) ID2=ref(tag=48,scope=36,slot=1470)
+data\script\eris\es_button.yst	2179	3057	ID=ref(tag=48,scope=36,slot=1470) SIZE=1 X=expr(56:40cb04,48:40b505,29:00) Y=expr(56:40cc04,48:40b505,29:00) X2=expr(56:40cb04,48:40b505,29:00,56:40cd04,48:40b505,29:00,2b:) Y2=expr(56:40cc04,48:40b505,29:00,56:40ce04,48:40b505,29:00,2b:) SX=expr(56:40cd04,48:40b505,29:00) SY=expr(56:40ce04,48:40b505,29:00)
+data\script\eris\es_button.yst	2180	3058	ID=ref(tag=48,scope=36,slot=1470) RESIZE=1 X=0 Y=0 X2=1 Y2=0
+data\script\eris\es_button.yst	2181	3059	ID=ref(tag=48,scope=36,slot=1470) RESIZE=1 X=0 Y=0 X2=expr(42:01,52:) Y2=0
+data\script\eris\es_button.yst	2196	3087	COPY2=1 ID=expr(56:243800,42:01,29:00) ID2=ref(tag=48,scope=36,slot=1471)
+data\script\eris\es_button.yst	2202	3098	ID=ref(tag=48,scope=36,slot=1471) SIZE=1 X=expr(56:40cb04,48:40b505,29:00) Y=expr(56:40cc04,48:40b505,29:00) X2=expr(56:40cb04,48:40b505,29:00,56:40cd04,48:40b505,29:00,2b:) Y2=expr(56:40cc04,48:40b505,29:00,56:40ce04,48:40b505,29:00,2b:) SX=expr(56:40cd04,48:40b505,29:00) SY=expr(56:40ce04,48:40b505,29:00)
+data\script\eris\es_button.yst	2203	3099	ID=ref(tag=48,scope=36,slot=1471) RESIZE=1 X=0 Y=0 X2=1 Y2=0
+data\script\eris\es_button.yst	2204	3100	ID=ref(tag=48,scope=36,slot=1471) RESIZE=1 X=0 Y=0 X2=expr(42:01,52:) Y2=0
+data\script\eris\es_text.yst	2057	3623	ID='"KDK.CURSOR2"' SIZE=1 SX=30 SY=30
+data\script\eris\es_saveload.yst	333	431	COPY2=1 ID='"SLTEMP"' ID2='"SLTEMP2"'

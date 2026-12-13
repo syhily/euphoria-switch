@@ -1,0 +1,62 @@
+{
+  "commands": 182233,
+  "target_counts": {
+    "SIZE": 43,
+    "BNO": 9,
+    "SAIDO": 7,
+    "COPY2": 90,
+    "RESIZE": 24,
+    "ROTATION": 1,
+    "SIZE2": 9,
+    "SIZE4": 2
+  },
+  "target_values": {
+    "SIZE": {
+      "1": 43
+    },
+    "BNO": {
+      "1": 9
+    },
+    "SAIDO": {
+      "1": 7
+    },
+    "COPY2": {
+      "1": 90
+    },
+    "RESIZE": {
+      "1": 24
+    },
+    "ROTATION": {
+      "1": 1
+    },
+    "SIZE2": {
+      "1": 9
+    },
+    "SIZE4": {
+      "4": 2
+    }
+  },
+  "cginfo_EA": {},
+  "system_let_count": 75,
+  "system_let_slots": {
+    "122": 5,
+    "125": 21,
+    "97": 4,
+    "96": 1,
+    "110": 4,
+    "222": 11,
+    "98": 1,
+    "192": 2,
+    "152": 4,
+    "129": 2,
+    "223": 2,
+    "220": 2,
+    "123": 5,
+    "124": 5,
+    "100": 2,
+    "101": 2,
+    "187": 2
+  },
+  "parse_error_count": 56462,
+  "parse_error_note": "The generic all-argument walker treats raw TEXT payloads as packets. Focused CGACT and LET decoders are authoritative; see RE-EUPHORIA.md."
+}

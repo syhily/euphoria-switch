@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+import json
+from common import EVIDENCE_ROOT
+from uc_bno import BNO
+BG=(10,20,30,40);INK=(3,2,1,255)
+out={}
+
+b=BNO();r,s,n,calls=b.run();changed=[(i,p) for i,p in enumerate(s['pixels']) if p!=BG]
+assert r==0 and n==1 and len(calls)==1 and changed==[(0,INK)]
+out['ink_and_alpha']={'changed_pixels':changed,'raster_calls':n,'blit_calls':len(calls),'mode':'ANTIALIASING=0, DRAWMODE=1'}
+
+b=BNO();r,s,n,calls=b.run(x=1);assert r==0 and n==1 and len(calls)==1 and s['pixels']==[BG]*64
+out['right_edge_rejects_whole_cell']={'unchanged':True,'raster_calls':n,'blit_calls':len(calls)}
+
+b=BNO();r,s,n,calls=b.run(x=-1);changed=[(i,p) for i,p in enumerate(s['pixels']) if p!=BG]
+assert changed==[(0,INK)]
+out['negative_x_clamped_to_zero']={'changed_pixels':changed,'coordinate':0}
+
+b=BNO();r,s,n,calls=b.run(set_value=1);changed=[(i,p) for i,p in enumerate(s['pixels']) if p!=BG]
+assert r==0 and n==1 and len(calls)==9 and changed==[(0,INK)]
+coords=[(x[1][2],x[1][3]) for x in calls]
+assert coords==[(1,0xffffffff),(1,0),(1,1),(0,0xffffffff),(0,0),(0,1),(0xffffffff,0xffffffff),(0xffffffff,0),(0xffffffff,1)]
+out['outline']={'raster_calls':n,'blit_calls':len(calls),'coordinates':coords,'changed_pixels':changed,'note':'Only the centred 8x8 cell fits the 8x8 destination; offset cells are rejected whole.'}
+
+b=BNO();r,s,n,calls=b.run(string=b'AB',w=16);changed=[(i,p) for i,p in enumerate(s['pixels']) if p!=BG]
+assert r==0 and n==2 and len(calls)==2 and changed==[(0,INK),(8,INK)]
+out['two_glyph_advance']={'raster_calls':n,'blit_calls':len(calls),'changed_pixels':changed,'advance':8}
+
+with (EVIDENCE_ROOT/'bno_command_vectors.json').open('w') as f:json.dump(out,f,indent=2)
+print(json.dumps(out,indent=2));print(f'BNO command vectors: {len(out)}/{len(out)} passed')

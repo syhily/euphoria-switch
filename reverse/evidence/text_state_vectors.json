@@ -1,0 +1,282 @@
+{
+  "metrics": {
+    "fixed_half": [
+      8,
+      20,
+      8,
+      20,
+      1
+    ],
+    "fixed_full": [
+      16,
+      20,
+      16,
+      20,
+      2
+    ],
+    "proportional_ink": [
+      6,
+      8,
+      6,
+      8,
+      3
+    ],
+    "proportional_blank": [
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "textout_after_same_address_rewrite": 6
+  },
+  "gdi_object_cache": {
+    "first": [
+      1,
+      [
+        "GetDC",
+        "CreateDIBSection",
+        "CreateCompatibleDC",
+        "ReleaseDC",
+        "CreateFontIndirectA",
+        "SetBkMode",
+        "SetTextColor"
+      ]
+    ],
+    "hit": [
+      0,
+      []
+    ],
+    "bold_change": [
+      1,
+      [
+        "DeleteObject",
+        "DeleteObject",
+        "DeleteDC",
+        "GetDC",
+        "CreateDIBSection",
+        "CreateCompatibleDC",
+        "ReleaseDC",
+        "CreateFontIndirectA",
+        "SetBkMode",
+        "SetTextColor"
+      ]
+    ]
+  },
+  "page_clear": {
+    "pixels": [
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "index": 2,
+    "x": 0,
+    "y": 0,
+    "dirty_calls": 2
+  },
+  "click_wait": {
+    "index": 0,
+    "wait_flag": 1,
+    "pixels": [
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        7,
+        6
+      ]
+    ]
+  },
+  "newline": {
+    "index": 2,
+    "x": 0,
+    "y": 6
+  },
+  "page_full_prepass": {
+    "return": "0xffffffff",
+    "character_pointer": "0x12040100",
+    "pixels_unchanged": true
+  }
+}

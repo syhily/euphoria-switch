@@ -1,0 +1,65 @@
+script	pc	line	command	arguments
+data\script\eris\es_sprite.yst	614	815	FONT	BNO=1 SX=ref(tag=48,scope=64,slot=2974) SY=ref(tag=48,scope=64,slot=2975) BOLD=0 COLOR=15658751 COLOR2=15658751 ANTIALIASING=0
+data\script\eris\es_sprite.yst	617	820	FONT	BNO=1 COLOR=16720418 COLOR2=16720384
+data\script\eris\es_sprite.yst	732	974	FONT	BNO=1 COLOR=expr(56:407104,42:25,2c:,42:3d,29:00) COLOR2=expr(56:407104,42:25,2c:,42:3d,29:00)
+data\script\eris\es_sprite.yst	735	975	FONT	BNO=1 COLOR=expr(56:407104,42:25,2c:,42:3e,29:00) COLOR2=expr(56:407104,42:25,2c:,42:3e,29:00)
+data\script\eris\es_sprite.yst	738	976	FONT	BNO=1 COLOR=expr(56:407104,42:25,2c:,42:40,29:00) COLOR2=expr(56:407104,42:25,2c:,42:40,29:00)
+data\script\eris\es_sprite.yst	741	977	FONT	BNO=1 COLOR=expr(56:407104,42:25,2c:,42:3f,29:00) COLOR2=expr(56:407104,42:25,2c:,42:3f,29:00)
+data\script\eris\es_sprite.yst	744	978	FONT	BNO=1 COLOR=7864183 COLOR2=7864183
+data\script\eris\es_sprite.yst	747	979	FONT	BNO=1 COLOR=7864183 COLOR2=7864183
+data\script\eris\es_sprite.yst	773	1020	FONT	BNO=1 COLOR=15658751 COLOR2=15658751
+data\script\eris\es_sprite.yst	799	1055	FONT	BNO=1 COLOR=10092441 COLOR2=10092441
+data\script\eris\es_sprite.yst	802	1056	FONT	BNO=1 COLOR=12303359 COLOR2=12303359
+data\script\eris\es_sprite.yst	805	1057	FONT	BNO=1 COLOR=12320767 COLOR2=12320767
+data\script\eris\es_sprite.yst	899	1137	FONT	BNO=1 COLOR=12320767 COLOR2=12320767
+data\script\eris\es_sprite.yst	903	1143	FONT	BNO=1 COLOR=10092441 COLOR2=10092441
+data\script\eris\es_sprite.yst	913	1158	FONT	BNO=1 COLOR=12303359 COLOR2=12303359
+data\script\eris\es_sprite.yst	1203	1561	FONT	SX=36 SY=38 DRAWMODE=1 COLOR=16776960 COLOR2=16776960
+data\script\eris\scene\backlog\es_log.yst	633	1289	FONT	GRADATION=2
+data\script\eris\scene\config\es_config.yst	227	381	FONT	GRADATION=2
+data\script\eris\scene\config\es_config.yst	237	392	FONT	GRADATION=2
+data\script\eris\es_select.yst	326	576	FONT	NAME=expr(56:247304,42:71,29:00)
+data\script\eris\es_select.yst	416	716	FONT	GRADATION=2
+data\script\eris\scene\gamemain\es_gamemain.yst	653	1305	FONT	COLOR=1048575 COLOR2=1048575 SX=16 SY=18 NAME='"ＭＳ ゴシック"'
+data\script\eris\stdlib\ystdlib.yst	340	769	FONTINFO	SX=1 LET=ref(tag=48,scope=64,slot=4872)
+data\script\eris\stdlib\ystdlib.yst	342	770	FONTINFO	SY=1 LET=ref(tag=48,scope=64,slot=4873)
+data\script\eris\stdlib\ystdlib.yst	348	774	FONT	SX=ref(tag=48,scope=64,slot=4874) SY=ref(tag=48,scope=64,slot=4875)
+data\script\eris\stdlib\ystdlib.yst	352	796	FONTINFO	COLOR=1 LET=ref(tag=48,scope=64,slot=4876)
+data\script\eris\stdlib\ystdlib.yst	353	797	FONTINFO	COLOR2=1 LET=ref(tag=48,scope=64,slot=4877)
+data\script\eris\stdlib\ystdlib.yst	355	798	FONT	COLOR=expr(56:403200,42:01,29:00)
+data\script\eris\stdlib\ystdlib.yst	358	799	FONT	COLOR2=expr(56:403200,42:02,29:00)
+data\script\eris\stdlib\ystdlib.yst	362	819	FONTINFO	NAME=1 LET=ref(tag=48,scope=36,slot=4878)
+data\script\eris\stdlib\ystdlib.yst	363	820	FONT	NAME=expr(56:243400,42:01,29:00)
+data\script\eris\es_font.yst	73	108	FONT	COLOR=16777215
+data\script\eris\es_font.yst	74	109	FONT	ANTIALIASING=1
+data\script\eris\es_font.yst	95	141	FONTINFO	LET=ref(tag=48,scope=64,slot=1961) NUM=1
+data\script\eris\es_font.yst	97	149	FONTINFO	LET=ref(tag=48,scope=64,slot=1963) LANG=1 NO=ref(tag=48,scope=64,slot=48)
+data\script\eris\es_font.yst	101	152	FONTINFO	LET=ref(tag=48,scope=36,slot=1962) NAME=1 NO=ref(tag=48,scope=64,slot=48)
+data\script\eris\es_font.yst	147	223	FONT	NAME=expr(56:247204,42:24,2c:,42:0b,29:00)
+data\script\eris\es_font.yst	176	280	FONT	NAME=expr(56:246507,48:40b907,48:403000,2b:,42:01,2d:,29:00)
+data\script\eris\es_font.yst	180	285	FONT	NAME=ref(tag=48,scope=36,slot=1960)
+data\script\eris\es_font.yst	183	286	FONT	NAME='"ＭＳ ゴシック"'
+data\script\eris\es_font.yst	196	304	FONT	GRADATION=2
+data\script\eris\es_font.yst	233	343	FONT	GRADATION=2
+data\script\eris\es_font.yst	254	400	FONT	NAME=expr(56:246507,48:40c207,29:00)
+data\script\eris\es_font.yst	328	537	FONT	DRAWMODE=1
+data\script\eris\es_font.yst	333	545	FONT	BOLD=ref(tag=48,scope=64,slot=1906)
+data\script\eris\es_font.yst	334	546	FONT	ROTATION=ref(tag=48,scope=64,slot=1911)
+data\script\eris\es_font.yst	360	592	FONT	DRAWMODE=0
+data\script\eris\es_debug.yst	218	451	FONT	DRAWMODE=1 BOLD=1 SX=14 SY=15
+data\script\eris\es_debug.yst	219	452	FONT	COLOR=0 COLOR2=0
+data\script\eris\es_debug.yst	221	453	FONT	COLOR=16777215 COLOR2=16777215
+data\script\eris\es_text.yst	114	225	FONT	NAME=expr(56:247304,42:71,29:00)
+data\script\eris\es_text.yst	404	687	FONT	NAME=expr(56:247304,42:71,29:00)
+data\script\eris\es_text.yst	661	1147	FONT	GRADATION=2
+data\script\eris\es_text.yst	792	1353	FONT	GRADATION=4
+data\script\eris\es_text.yst	1956	3439	FONT	GRADATION=2
+data\script\eris\es_text.yst	1972	3458	FONT	GRADATION=4
+data\script\eris\es_text.yst	2045	3604	FONT	SX=12 SY=12 COLOR=10066329 COLOR2=10066329 BOLD=0 ANTIALIASING=0 ROTATION=0
+data\script\eris\es_text.yst	2081	3660	FONT	SX=12 SY=12 COLOR=16776960 COLOR2=16776960
+data\script\eris\es_text.yst	2084	3661	FONT	SX=12 SY=12 COLOR=16729156 COLOR2=16729156
+data\script\eris\es_text.yst	2087	3662	FONT	SX=12 SY=12 COLOR=10066329 COLOR2=10066329
+data\script\eris\es_text.yst	2134	3734	FONT	COLOR=16777215 COLOR2=16776960
+data\script\eris\es_text.yst	2137	3735	FONT	COLOR=16711680 COLOR2=16711680
+data\script\eris\es_text.yst	2140	3736	FONT	COLOR=8947848 COLOR2=8947848
+data\script\eris\es_text.yst	2223	3825	FONT	BOLD=1 ANTIALIASING=1

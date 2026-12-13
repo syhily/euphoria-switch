@@ -1,0 +1,35 @@
+keyword	count	top_sources
+ID	357	es_sprite.yst×104; es_button.yst×57; es_vomode.yst×52; es_log.yst×35
+ID2	149	es_sprite.yst×32; es_button.yst×25; es_vomode.yst×21; es_font.yst×16
+SET	144	es_sprite.yst×36; es_vomode.yst×31; es_log.yst×23; es_button.yst×14
+Y	117	es_sprite.yst×29; es_button.yst×18; es_font.yst×17; es_vomode.yst×16
+X	111	es_button.yst×36; es_sprite.yst×29; es_font.yst×17; es_text.yst×8
+COPY2	90	es_button.yst×25; es_vomode.yst×21; es_sprite.yst×13; es_log.yst×12
+Y2	70	es_button.yst×18; es_sprite.yst×16; es_vomode.yst×16; es_log.yst×8
+RECTPAINT3	65	es_sprite.yst×20; es_button.yst×14; es_vomode.yst×7; es_text.yst×4
+X2	64	es_button.yst×36; es_sprite.yst×16; es_spexec.yst×3; es_text.yst×3
+SX	52	es_sprite.yst×24; es_eris.yst×7; es_button.yst×6; es_font.yst×3
+SY	52	es_sprite.yst×24; es_eris.yst×7; es_button.yst×6; es_font.yst×3
+RECTPAINT2	47	es_vomode.yst×24; es_log.yst×20; es_eris.yst×2; es_scenario.yst×1
+SIZE	43	es_sprite.yst×24; es_button.yst×6; es_eris.yst×6; es_gamemain.yst×2
+RESIZE	24	es_button.yst×12; es_sprite.yst×12
+TEXT	23	es_sprite.yst×13; es_font.yst×4; es_text.yst×4; es_debug.yst×2
+SETSTR	23	es_sprite.yst×13; es_font.yst×4; es_text.yst×4; es_debug.yst×2
+MERGE2	21	es_font.yst×13; es_cgmode.yst×2; es_moviemode.yst×2; es_replaymode.yst×2
+MEIDO	10	es_sprite.yst×7; es_font.yst×3
+SIZE2	9	es_font.yst×3; es_config.yst×3; es_sprite.yst×2; es_system.yst×1
+BNO	9	es_sprite.yst×9
+AKARUSA	7	es_cgmode.yst×2; es_moviemode.yst×2; es_replaymode.yst×2; es_saveload.yst×1
+SAIDO	7	es_sprite.yst×7
+REVERSE	4	es_sprite.yst×4
+MERGE	3	es_spexec.yst×3
+SIZE4	2	es_eris.yst×1; es_system.yst×1
+FX	2	es_sprite.yst×2
+FY	2	es_sprite.yst×2
+FX2	2	es_sprite.yst×2
+FY2	2	es_sprite.yst×2
+FSX	2	es_sprite.yst×2
+FSY	2	es_sprite.yst×2
+TRANSITION	1	es_sprite.yst×1
+ID3	1	es_sprite.yst×1
+ROTATION	1	es_sprite.yst×1

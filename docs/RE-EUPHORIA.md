@@ -40,7 +40,7 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 |---|---|---|---|
 | Task context pointer | `[0x7e04c4]` | `[0x7e4474]` | `struct ctx`, §2 |
 | Script table | `[0x7e04d4]`, current pc `[0x7e04d8]` | `[0x7e4484]`-ish | |
-| Main VM loop | `0x404208` (dispatch `0x40436c/0x4043e4`) | `0x404394`-ish (reads `ctx+0x8014` at `0x404416`) | |
+| Main VM loop | `0x404208` (dispatch `0x40436c/0x4043e4`) | `0x4042b8` (reads `ctx+0x8014` at `0x404416`) | |
 | Command table B (runtime built) | `0x788ba0`, init `0x454628` | `0x78a940`, init `0x456006` | 1-based cmd ids, §3 |
 | Command table A (76 × 2 ptrs, +0x18 pairs) | `0x787560`, init `0x453657` | not located | region 0x4147xx; purpose undetermined [?] |
 | Arg decoder | `0x41ff2c/0x41ff31` | `0x420415` | §4 |
@@ -48,7 +48,8 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Arg value (int64) / string tables | `0x660280[i*8]` / `0x660b00[i*4]` | `0x662020[i*8]` / `0x6628a0[i*4]` | |
 | Dirty rect propagate | `0x408320` | `0x408670` | §8 |
 | Subtree dirty | `0x426b68` | — | |
-| Image object ctor (0x600 B) | `0x45c7d4` (alloc via `0x403230`) | ≈`0x45af6e` (alloc `0x4032d4`) | |
+| Image object ctor (0x600 B) | `0x45c7d4` (alloc via `0x403230`) | `0x45e9c4` (zeroed alloc `0x4032d4`) | |
+| CG layer creation helper (allocs 0x38 node + 0x600 image) | `0x433699` | `0x45af5b` | |
 | Layer lookup by path | `0x422b61` | `0x421d1c` | |
 | Image load (`FILE=`) | `0x42306c` | `0x423145` | decoders inside |
 | CG / CGACT / CGEND / CGINFO | `0x42041c` / `0x426fd4` / `0x437400` / `0x437600` | `0x420900` / `0x426a20` / `0x436f14` / `0x437114` | |
@@ -118,8 +119,7 @@ The buffer is `malloc`/`HeapAlloc` memory; nothing in the engine reads pixels fr
 - Command ids are **1-based positions in the project's `ysc.ybn`** (alphabetical). The engine holds
   no names: the compiler emits the id, the engine dispatches through a table built at start-up by a
   static sequence of `movl $handler, table+4*id` (`0x454628` SDK / `0x456006` game).
-- Two tables exist: SDK 103 commands (archived in `rev474/re-euphoria/tableB_sdk_yu-ris.tsv`), Euphoria 104 commands
-  (`tableB_euphoriaHD.tsv`, source names in `ysc_euphoria_104.txt`, archived alongside). Euphoria inserts `SYSTEMINFO` at
+- Two tables exist: SDK 103 commands and Euphoria 104 commands (full 104-command table in §3.1). Euphoria inserts `SYSTEMINFO` at
   id 77, so every command after `SYSTEM` is **+1** versus the SDK (`TASK`=78, `TEXT`=81, `WAIT`=87,
   `WORD`=91, `RETURNCODE`=64 unchanged). All graphics/save/text/flow handlers listed in §1 were
   re-derived from the game build; the CG/CGACT/CGEND/CGINFO/SAVE ids coincide in both tables.
@@ -255,6 +255,62 @@ SX/SY), FILE, T, TA, MODE, DXBUF, FX…FSY, REMALLOC, DXDRAW, LINT.
 - Property writes (E, A, X, Y, MODE, DXBUF/DXDRAW, F*) go straight into the image object; moving a
   layer calls the dirty-rect routine on the old rectangle.
 
+### 7.1a E/A pending-to-live state machine [S]
+
+The image fields are:
+
+| State | SDK | Game |
+|---|---|---|
+| live E | `+0x81` | `+0x89` |
+| pending E value / dirty flag | `+0x82 / +0x83` | `+0x8a / +0x8b` |
+| live A (0…256) | `+0x78` | `+0x80` |
+| pending A value / dirty flag | `+0x84 / +0x86` | `+0x8c / +0x8e` |
+
+The zero-initialised image constructor (`0x45c7d4`, game `0x45e9c4`) sets **live E=1 and live A=256**;
+both pending dirty flags and pending values start at zero. CG[E] writes only pending E and sets its flag.
+CG[A] calls `0x4217e0` and writes only pending A/flag. Relative alpha uses **live A** as its left operand
+(`movswl 0x78(%ebp)` at `0x420704`), clamps to 0…256, and does not read pending A. Thus with live A=200,
+two consecutive `CG[A+=30]` commands both produce pending A=230, not 260; the last pending assignment
+wins. CGINFO[E/A] reads live fields, never pending ones.
+
+The flush routine (`0x426c74` / `0x426734`) clears each pending flag even when the value equals live.
+For each node it applies E first, then A; if either live value changed it marks the tree dirty and calls
+the dirty-rectangle helper. It then recurses into children and finally advances to the next sibling:
+**pre-order depth-first traversal**, from the root pointer supplied by the caller.
+
+There are exactly five direct SDK call sites, in three categories:
+
+| Trigger | What is flushed | What is not flushed |
+|---|---|---|
+| Frame loop `0x404028` / game `0x4040d8` | Entire root tree | — |
+| CGACT on an ID ending `/`, `0x4270c7` / `0x426b13` | Entire root tree, before ID2/ID3 resolution and before any image operation | Normal-image CGACT does not call it |
+| Layer-set CG SX and SY resize, `0x420952` and `0x420a5d` / game `0x420e3c`, `0x420f47` | Entire root tree after that group-canvas operation | Ordinary FILE, ordinary CG updates, RESIZE and SIZE-family calls have no post-flush |
+
+The ID classifier `0x40ccbc` returns 1 exactly for a trailing `/`; this explains the CGACT branch. There
+is no separate “flush source and target” rule for normal CGACT. A group CGACT flushes every layer in the
+root tree, which includes all later source/target IDs, but the flush is a property of the group command.
+
+For a normal layer starting at live `(E,A)=(1,256)` with no pending flags:
+
+| Statement | live E/A | pending E/A and flags | CGINFO result |
+|---|---|---|---|
+| `CG[E=0 A=128]` | `1,256` | `0,128`, both flags 1 | — |
+| immediate `CGINFO[E/A]` | `1,256` | unchanged | `1,256` |
+| normal-image `CGACT[RECTPAINT2…]`, FILE reload, RESIZE or SIZE | `1,256` | still pending | — |
+| second `CGINFO[E/A]` | `1,256` | still pending | `1,256` |
+| frame flush | `0,128` | values retained, flags cleared | — |
+| later `CGINFO[E/A]` | `0,128` | no pending change | `0,128` |
+
+Replacing the normal CGACT with a group-ID CGACT moves the flush into that command, so the following
+CGINFO already returns `0,128`. Group SX/SY has the same early-commit effect. The corpus has no
+CGINFO[E/A] call, but this is still part of the general 0.474 contract.
+
+COPY adds one subtlety: it copies source **live** E/A and pending A into the target, but does not copy
+source pending E and does not overwrite the target's pending E value/flag. For example, target live E=1
+with pending E=0 flagged, followed by COPY from a source with live E=1, produces target live E=1 with the
+same pending E=0 still flagged; the next flush hides it. If the source live E=0, COPY immediately makes
+target live E=0 while that pending E=0 remains flagged, so the later flush makes no further E change.
+
 ### 7.2 `CGEND` [S]
 
 `0x437400` → `0x4374f8`: clears text-layer flags (`img[1]`, `ctx_text = 0`), unlinks the node, then
@@ -272,9 +328,69 @@ ID/ID2/ID3/ID4 resolve → SET/SET2/SETSTR → X → [RESIZE|MERGE|MERGE2|TRANSI
 → REVERSE → RECTPAINT/2/3 → BNO → TEXT → MERGE → MERGE2 → TRANSITION/2 → XOR → AND → TRIM → RESIZE → COPY → COPY2 → SWAP/SWAP2 → TEXCOPY
 ```
 
-The geometric block is re-checked after every coordinate property, i.e. SIZE/MERGE/… are re-applied
-after each of X, Y, X2, Y2, SX, SY, FX, FY, FX2, FY2, FSX, FSY when present. Regions (`X,Y,X2,Y2`)
-are inclusive and default to the whole layer.
+The 12-keyword check after each coordinate only decides whether to **clamp** that coordinate into
+the image bounds: without an op keyword, X/Y/X2/Y2 are clamped to `[0, w]`/`[0, h]`; with an op
+keyword they are used verbatim as the operation region (negative allowed). No geometric op is
+re-executed. Regions (`X,Y,X2,Y2`) are inclusive and default to the whole layer, except RESIZE,
+whose four values are relative border deltas as specified in §7.7b.
+
+### 7.3a Actual CGACT combinations and current-buffer rules [S, C]
+
+ID/ID2/ID3/ID4 are resolved once at entry into layer pointers. The pixel kernels subsequently
+dereference `layer+0x34` and the image's current `+0x90`; if SIZE or another earlier operation replaces
+a buffer, the next operation reads that new buffer. Names are not looked up again.
+
+The stored operation region is also initialised once, before keyword operations begin: original input
+w/h are saved at `0x4272f8–0x427317`, with default X2=w−1 and Y2=h−1. Explicit X/Y/X2/Y2 replace those
+locals. A preceding SIZE does **not** recompute the default region from the new dimensions; later
+operations receive the same stored inclusive region, while their own dimension checks see the current
+image. Group-ID setup has its own full-canvas reset at `0x42708a–0x4270bc`. Empty or reversed regions
+are passed to the operation, whose own bounds tests determine whether it writes; CGACT does not execute
+the operation a second time. **There is no universal empty-region no-op.** RECTPAINT can skip its pixel
+loop while modes 2/3 still execute their transparency-flag logic; MERGE2 sets its transparency flag
+before the row loop. RESIZE rejects a non-positive output size. COPY2 and the SIZE-family entry have no
+central empty-region guard. A port may skip work only after proving that all flags, errors and pixels
+remain identical.
+
+The complete corpus has 28 keyword sets. Relationship codes: **self** = modify ID; **copy** = ID→ID2;
+**scale** = ID→ID2 (or self without ID2); **blend** = ID2 source into ID target; **transition** =
+ID/ID2 inputs into ID3 target. Apart from RESIZE's border deltas, every row uses the stored region
+described above.
+
+| Keyword set | Count | Representative script, pc/line | I/O |
+|---|---:|---|---|
+| ID+ID2+COPY2 | 71 | es_button 1980/2755 | copy |
+| ID+SET+RECTPAINT3 | 59 | es_button 1880/2603 | self |
+| ID+SET+Y+Y2+RECTPAINT2 | 24 | backlog/es_log 428/917 | self |
+| ID+X+Y+X2+Y2+RESIZE | 24 | es_button 1988/2769 | self |
+| ID+SET+RECTPAINT2 | 23 | es_eris 389/895 | self |
+| ID+ID2+X+Y+MERGE2 | 21 | es_font 303/503 | blend |
+| ID+ID2+SX+SY+SIZE | 19 | es_debug 188/358 | scale |
+| ID+ID2+X+X2+COPY2 | 18 | es_button 1954/2718 | copy |
+| ID+SX+SY+SIZE | 12 | es_sprite 390/485 | self |
+| ID+SET+MEIDO | 10 | es_font 298/495 | self |
+| ID+SETSTR+X+Y+BNO+TEXT | 9 | es_sprite 639/847 | self text, font slot 1 |
+| ID+SETSTR+X+Y+TEXT | 8 | es_sprite 1212/1569 | self text |
+| ID+SET+AKARUSA | 7 | es_saveload 564/1027 | self |
+| ID+SET+SAIDO | 7 | es_sprite 3017/4404 | self |
+| ID+X+Y+X2+Y2+SX+SY+SIZE | 7 | es_button 1987/2768 | self |
+| ID+SET+SETSTR+X+Y+TEXT | 6 | es_debug 220/452 | self text |
+| ID+SET+X+Y+X2+Y2+RECTPAINT3 | 6 | es_spexec 117/215 | self |
+| ID+ID2+X+Y+X2+Y2+SX+SY+SIZE | 5 | es_sprite 5707/8150 | scale |
+| ID+ID2+SX+SY+SIZE2 | 4 | es_font 297/494 | scale |
+| ID+REVERSE | 4 | es_sprite 3085/4526 | self |
+| ID+ID2+X+Y+MERGE | 3 | es_spexec 121/219 | blend |
+| ID+ID2+X+Y+X2+Y2+SX+SY+SIZE2 | 3 | config/es_config 183/322 | scale |
+| ID+ID2+FX+FY+FX2+FY2+FSX+FSY+SIZE2 | 2 | es_sprite 5714/8160 | scale |
+| ID+ID2+ID3+SET+TRANSITION | 1 | es_sprite 5301/7612 | transition |
+| ID+ID2+SX+SY+SIZE4 | 1 | es_system 184/434 | scale |
+| ID+ID2+X+Y+X2+Y2+COPY2 | 1 | es_scenario 402/1198 | copy |
+| ID+SET+ROTATION | 1 | es_sprite 5335/7677 | self |
+| ID+SX+SY+SIZE4 | 1 | es_eris 332/782 | self |
+
+**No Euphoria CGACT contains two pixel-changing operations.** BNO+TEXT is font selection plus one text
+write. Therefore the fixed multi-operation order is statically proven, but no real corpus command
+exercises a chain such as SIZE→MEIDO→MERGE; tests must not claim corpus coverage for such chains.
 
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
@@ -303,8 +419,8 @@ call = read-before-write). Kernel choice by layer alpha (`img+0x78`, 0x100 = opa
 | MERGE2 | 256 | `0x402444` | (dst, src, **D**, w) — destination alpha pre-scaled |
 | MERGE2 | S ≠ 256 | `0x402340` | (dst, src, D, S, w) — exact `idiv`, truncating |
 
-Integer formulas (verified: reference model `merge_reference.py` (archived with the corpus tables, §11) reproduces the real
-kernels on 22 540 input combinations with zero mismatches):
+Integer formulas (a scalar reference implementation of these exact formulas reproduced the real
+kernels on 22 540 input combinations with zero mismatches; vectors in §7.5):
 
 ```
 T1[d][s] = floor(d*s/255)          T2[a][s] = floor(256*s/a)  (a = 0 → 0)
@@ -326,10 +442,17 @@ Derived vectors (real kernel output, Unicorn) — edge alpha, wrap, transparent 
 | 0x4025e4 | (50,60,70,255) | (200,100,50,255) | 256 | 256 | (200,100,50,255) |
 | 0x402514 | (50,60,70,0) | (200,100,50,2) | 256 | 200 | **(28,122,38,1)** — 50+234 wraps to 28 (no clamp) |
 | 0x402444 | (50,60,70,0) | (200,100,50,1) | 256 | 256 | (200,100,50,1) |
-| 0x402444 | (50,60,70,255) | (200,100,50,255) | 256 | 256 | (199,99,51,255) |
+| 0x402444 | (50,60,70,255) | (200,100,50,255) | 256 | 256 | (200,100,50,255) |
+| 0x402340 | (50,60,70,255) | (200,100,50,255) | 256 | 256 | (199,99,51,255) — direct dual-kernel probe; normal dispatch selects 0x402444 when S=256 |
 | 0x402340 | (50,60,70,0) | (200,100,50,2) | 256 | 256 | (150,86,57,2) |
 | 0x402340 | (50,60,70,128) | (200,100,50,128) | 128 | 128 | (134,82,59,112) |
 | 0x402340 | (50,60,70,0) | (200,100,50,100) | 256 | 1 | **(50,60,226,0)** — 70−100 wraps to 226 |
+
+The disputed opaque case is consistent with both formulas. Normal `0x402444` dispatch computes `d'=255`,
+`Aout=255`, `T2[255][255]=256`, hence `Cout=Cs=(200,100,50)`. A direct five-argument call to `0x402340`
+instead computes `den=256`; for blue, `50 + trunc(150*255/256) = 199`, with the same truncation giving
+99 and 51 for green/red. The 199/99/51 vector therefore tests the dual-alpha kernel directly and must
+never be attached to the normal opaque-source MERGE2 path.
 
 Comparison with `engine/crates/yu-gfx/src/surface/merge.rs` (Python port of the Rust code against the
 kernel outputs; 22 540 cases):
@@ -363,24 +486,378 @@ mode 1 (`RECTPAINT`): `px = (colour & 0xFFFFFF) | 0xFF000000`; mode 2 (`RECTPAIN
 (alpha only); mode 3 (`RECTPAINT3`): `px = colour`. Modes 2/3 clear the transparency flag
 (`img+0x7e/+0x87 = 0`) when the whole layer becomes opaque, set it otherwise.
 
-### 7.8 Per-pixel tone ops (dispatcher, new buffer) [S]
+### 7.7b RESIZE and the `0x99` virtual-resize flag [S, C, M]
+
+- `RESIZE` (kw 37, `FUN_00437019`, handler call at `0x428ea4`/`0x428ed7`) treats X/X2/Y/Y2 as
+  **relative left/right/top/bottom border deltas**, not an absolute rectangle. It allocates a canvas of
+  `(old_w+X+X2) × (old_h+Y+Y2)`: positive values expand that side, negative values crop it. It fills the
+  canvas with transparent grey, copies the retained old rectangle, frees the old buffer, updates w/h and
+  dirties the layer. The SDK manual's example X=10,Y=20,X2=−30,Y2=−40 means left +10, top +20, right
+  −30, bottom −40, matching the machine code. All 24 corpus sites (`es_button.yst` ×12,
+  `es_sprite.yst` ×12) use `RESIZE=1`.
+- **The fill operand is a memory load, not an immediate colour.** The relevant SDK instructions are:
+
+  ```asm
+  4370cb  movl %esi,%edx             ; edx = new_h
+  4370cd  imull 0x48(%esp),%edx      ; edx = new_h * new_w
+  4370d2  addl %edx,%edx
+  4370d4  addl %edx,%edx             ; byte_count = new_w * new_h * 4
+  4370d6  pushl 0x596738             ; value = DWORD DAT_00596738
+  4370dc  pushl %edx                 ; byte_count
+  4370dd  movl 0x38(%esp),%edi
+  4370e1  pushl %edi                 ; dst = new buffer
+  4370e6  calll *0x5b3488            ; fill32, normally 0x4019a0
+  ```
+
+  `DAT_00596738` contains **`0x00808080`** in the SDK file; game `DAT_00597738` contains the same value.
+  `fill32(dst, byte_count, value)` at `0x4019a0` reads those three stack arguments at entry offsets
+  `+4/+8/+0xc`, writes `byte_count/8` pairs of dwords with `movq`, then one final dword when
+  `(byte_count/4) & 1`. Thus every added pixel is BGRA `(128,128,128,0)`.
+- Internally `0x437019` receives `(X,X2,Y,Y2)` after three register shadow slots and directly computes
+  `new_w=old_w+X+X2`, `new_h=old_h+Y+Y2`; there is no absolute-region conversion. Copy helper
+  `0x437280` starts the source at `max(-X,0),max(-Y,0)` and the destination at `max(X,0),max(Y,0)`,
+  clipping the old right/bottom edges by X2/Y2. Thus expanding left/top shifts the old image right/down;
+  cropping left/top removes old leading pixels. If any delta is positive the transparency flag is set;
+  an all-nonpositive crop inherits the source flag.
+- Unicorn executed the real `0x437019`, `0x437280`, `0x4019a0` and `0x401780` with only allocation,
+  freeing and dirty-rectangle hooks. Expanding 2×2 to 4×3 with `X=0,X2=2,Y=0,Y2=1` produced exactly:
+
+  ```text
+  input BGRA:  (10,20,30,40)       (50,60,70,80)
+               (90,100,110,120)    (130,140,150,160)
+  output BGRA: (10,20,30,40)       (50,60,70,80)       (128,128,128,0) (128,128,128,0)
+               (90,100,110,120)    (130,140,150,160)   (128,128,128,0) (128,128,128,0)
+               (128,128,128,0)     (128,128,128,0)     (128,128,128,0) (128,128,128,0)
+  ```
+- **`img+0x99` has exactly one writer in the whole binary**: the `CG` handler's `REMALLOC` keyword
+  (`kw 28`, `0x4211c5–0x42122d`, value via `0x4217e0`). `RESIZE` never touches it. In the SIZE-family
+  dispatcher, `0x99 == 1` with ID2 and both dimensions shrinking selects buffer reuse: no allocation,
+  free or pointer publication occurs, and w/h are updated after the operation. The mode-specific kernel
+  **still writes into the reused buffer**; see the Unicorn counterexample in §7.8a.
+
+### 7.8 Per-pixel tone ops (dispatcher, new buffer) [S, U]
 
 All take `SET` (MEIDO/SAIDO/AKARUSA: 128 = neutral, byte per channel for MEIDO), alpha copied unchanged:
 
 - `MEIDO` (`0x42ef58`): three 256-entry LUTs, `lut[c] = ((c*hi + hi*255) >> 7) − (lo >> 7)` with
   `hi = max(v−128,0)`, `lo = max(128−v,0)` per channel v of SET.
-- `SAIDO` (`0x42fce8`): `gray = (R+G+B)/3`; `SET < 128`: `out = c + ((gray − c) * (128−SET) >> 7)`; `SET ≥ 128`: branch not decoded [?].
-- `AKARUSA` (`0x42bdd8`): `SET < 128`: `out = max(c − 128 + SET, 0)`; `SET ≥ 128`: `out = T[SET + c]` (512-entry clamp table at `0x665be0`).
+- `AKARUSA` (`0x42bdd8`): `SET < 128`: `out = max(c − 128 + SET, 0)`; `SET ≥ 128`: `out = T[SET + c]`
+  (512-entry clamp table at `0x665be0`).
 - `REVERSE` (`0x42fc00`): channel inversion, alpha preserved (body not decoded line-by-line [?]).
-- `SIZE`/`SIZE2` sampling (`0x40fc74` nearest / `0x41004c`, `0x410c34` bilinear): fixed-point 16.16
-  source coordinate per destination pixel `pos += (src_w << 16) / dst_w`, i.e. **pixel-centre-free
-  top-left mapping with integer truncation**; bilinear uses 8-bit fractional weights.
-  `SIZE2` = mode 21 of the shared `0x430838`: new buffer unless same size (in-place rewrite of the
-  destination's own buffer), `img->0x99 == 1 && shrinking && ID2` → size changed, pixels untouched.
-- `ROTATION` (kw 25, `0x427e89`), `BNO` (kw 56), `RESIZE` (kw 37), `MODE 0..18` (render-time D3D
-  blend, stored in the image object): not decoded in this pass [?].
+
+**SAIDO is fully decoded.** SDK `0x42fce8`, game `0x42f7b8` (306 normalized instructions identical).
+For each BGRA pixel, `gray = floor((B+G+R)/3)`, `d[c] = c−gray`, and all shifts are arithmetic:
+
+```text
+SET < 128:  out[c] = c + ((gray−c) * (128−SET) >> 7)
+SET ≥ 128:  a = SET−128; gain = a
+            trial[c] = c + (a*d[c] >> 7)
+            if trial[c] > 255: gain = min(gain, trunc((255−c)*128 / d[c]))
+            if trial[c] < 0:   gain = min(gain, trunc(−c*128 / d[c]))
+            out[c] = c + (d[c]*gain >> 7)
+out alpha = source alpha
+```
+
+The single `gain` for all three colour channels is intentional: it clips at the first channel boundary
+instead of independently clamping each channel. The division cases are only reached with a nonzero
+matching `d[c]`; division truncates toward zero. A 1,000-case random scalar differential had zero
+mismatches. For input BGRA `(10,100,250,7)`, real-kernel outputs are: SET 0 → `(120,120,120,7)`,
+127 → `(10,100,248,7)`, 128 → `(10,100,250,7)`, 129 → `(9,99,251,7)`, and 200/255 → `(6,99,254,7)`.
+The CGACT front end accepts SET 0…256 (unsigned check at `0x427ea7`). Corpus data-flow review closes
+the actual range: all 86 compiled calls to `es.CM.SD.SET` pass either 32 or 128 (43 each), the global
+default is 128, and there are no writes through `es.SP.SD.SET` or `es.EF.COM.SD`. Each of the seven
+SAIDO sites is guarded by `SD != 128`. Consequently normal compiled Euphoria reaches SAIDO only with
+**SET=32**. The `SET>=128` formula and vectors above remain verified 0.474 reference semantics, but
+that branch is not a Euphoria 2.0.0 release requirement; reopen it only for another game or a real
+execution witness outside this data flow.
+
+### 7.8a SIZE / SIZE2 allocation and sampling [S, U]
+
+The shared dispatcher is SDK `0x430838`, game `0x430308`. SIZE uses mode 10; SIZE2/3/4/5 use
+`20/30/40/50 + their keyword value`, respectively. Thus ordinary SIZE2=1 is mode 21, while the game's
+SIZE4=4 is mode 44. With no ID2 it always allocates a new output. With ID2, ID is the input and ID2 is
+the output: equal output dimensions reuse ID2's own buffer; different dimensions allocate and replace.
+If output `img+0x99 == 1`, ID2 is present, and **both** dimensions shrink, the dispatcher reuses the
+output allocation and skips free/pointer publication, but still calls the mode-specific kernel and then
+updates w/h. Unicorn proved the write: a 2×2 input `(10,20,30,40),(50,60,70,80)/(90,100,110,120),
+(130,140,150,160)` scaled through SIZE2 into a REMALLOC output whose 4×4 allocation initially contained
+bytes 0…63 changed its first 16 bytes to those four input pixels, retained bytes 16…63, kept the same
+buffer pointer, and set logical size to 2×2. Thus “REMALLOC means pixels untouched” is false.
+
+`SIZE` nearest (`0x40fc74` / game `0x40ffcc`) uses 16.16 steps
+`step_x = trunc(((x1−x0+1)<<16)/dst_w)`, `map[i] = (i*step_x)>>16`. Worker `0x41d5ec` zero-fills
+leading/trailing out-of-range columns and all out-of-range rows; there is no edge clamp. Repeating the
+last column for 1024→1025 is only a consequence of the truncated step mapping index 1024 to 1023.
+
+`SIZE2` coordinates and output sizes are in hundredths. Let `rx=x2−x`, `dw=100*out_w`,
+`den=(dw−100)` with zero replaced by 100, and `f=trunc((x % 100)*256/100)` using C signed remainder
+and division. If `dw < rx`, use `a=f,b=0`; otherwise `a=0,b=f`. Then:
+
+```text
+map_x[i] = trunc(rx * (i*256+a) / den) + b       (same independently for y)
+ix = x/100 + (map_x[i] >> 8); fx = map_x[i] & 255
+```
+
+The direct/default kernel (`0x41004c`, game `0x4103a4`) and threaded setup/worker
+(`0x410c34` + `0x41d2f8`, game `0x410f8c` + worker) have **different rounding**. For source pixels
+`p00,p01,p10,p11` and each BGRA channel independently:
+
+```text
+Direct/default:
+  h0 = floor((p00*(256−fx) + p01*fx) / 256)
+  h1 = floor((p10*(256−fx) + p11*fx) / 256)
+  out = floor((h0*(256−fy) + h1*fy) / 256)
+
+Threaded worker:
+  out = floor((p00*(256−fx) + p01*fx)*(256−fy) / 65536)
+      + floor((p10*(256−fx) + p11*fx)*fy / 65536)
+```
+
+The first form comes from `psrlw $8` after each horizontal `paddusw`, followed by the vertical multiply
+and final shift (`0x410b4f–0x410b75`). The second uses two `pmulhuw` operations and `paddusb`.
+RGB and alpha use exactly the same arithmetic. The direct formula matched all 36 boundary-weight
+vectors and 500 additional random four-pixel/weight cases. The threaded formula matched every pixel
+of the 3×3→5×4 differential below. The dispatcher selects direct when either CPU/feature flag is zero;
+otherwise it uses the threaded path, so the two must not be conflated.
+
+For these one-pixel direct vectors, `p00=(10,20,30,40)`, `p01=(50,60,70,80)`,
+`p10=(90,100,110,120)`, `p11=(130,140,150,160)`:
+
+| fx | output at fy=128 | fy | output at fx=0 |
+|---|---|---|---|
+| 0 | `(50,60,70,80)` | 0 | `(10,20,30,40)` |
+| 1 | `(50,60,70,80)` | 1 | `(10,20,30,40)` |
+| 127 | `(69,79,89,99)` | 127 | `(49,59,69,79)` |
+| 128 | `(70,80,90,100)` | 128 | `(50,60,70,80)` |
+| 254 | `(89,99,109,119)` | 254 | `(89,99,109,119)` |
+| 255 | `(89,99,109,119)` | 255 | `(89,99,109,119)` |
+
+For a two-dimensional vector, generate source pixel `i` in row-major order as
+`(B,G,R,A)=((37i+11)&255,(73i+7)&255,(29i+101)&255,(53i+23)&255)`. Direct 3×3→5×4 output is:
+
+```text
+(11,7,101,23)    (29,43,115,49)    (48,80,130,76)   (66,116,144,102)  (85,153,159,129)
+(84,152,158,128) (102,103,172,154) (121,55,187,181) (139,91,201,122)  (158,128,216,64)
+(158,213,131,149)(134,121,145,175)(110,30,160,202)  (128,66,174,143)  (147,103,189,84)
+(233,189,19,85)  (123,97,33,111)   (14,6,48,138)    (32,42,62,164)    (51,79,77,191)
+```
+
+Direct 5×4→3×3 output (20 generated source pixels) is:
+
+```text
+(11,7,101,23)   (85,153,159,129) (159,43,217,235)
+(160,170,190,36)(106,60,120,142) (52,78,178,248)
+(54,78,24,50)   (128,224,82,156) (202,114,140,6)
+```
+
+For the 3×3→5×4 case, threaded output differs at flattened indices 5, 7, 10, 11, 12, 13 and 14,
+respectively: `(84,152,157,127)`, `(121,54,187,181)`, `(158,212,131,149)`,
+`(134,121,146,176)`, `(110,29,159,201)`, `(128,67,174,143)`, `(146,103,189,84)`.
+Both paths produce these out-of-range vectors with the four-pixel source above:
+
+| Region / output | BGRA rows |
+|---|---|
+| X=−100,X2=100, 2×2→3×1 | `(0,0,0,0), p00, p01` |
+| X=0,X2=200, 2×2→3×1 | `p00, p01, (0,0,0,0)` |
+| Y=−100,Y2=100, 2×2→1×3 | `(0,0,0,0) / p00 / p10` |
+| Y=0,Y2=200, 2×2→1×3 | `p00 / p10 / (0,0,0,0)` |
+
+### 7.8b SIZE4=4: the integer box filter actually used by Euphoria [S, U, C]
+
+Strict packet decoding shows that **both corpus sites pass SIZE4=4**, not 1: `es_eris.yst` pc332/L782
+and `es_system.yst` pc184/L434. The dispatcher adds 40 to that value, so the actual path is mode 44:
+setup SDK `0x40ca40`, game `0x40cd90`; worker SDK `0x41cffc`, game `0x41d4e0` (232 normalized
+instructions identical). Setup splits output rows across workers when `DAT_005966f4 > 0`; with no
+workers it returns without processing.
+
+The worker derives one integer ratio from width only and applies it to both axes:
+
+```text
+r = trunc(src_w / dst_w)
+source block for output (x,y) = (X + x*r, Y + y*r) through (r−1,r−1)
+out channel = sum(block channels) / (r*r)       ; signed division truncates toward zero
+```
+
+X2/Y2 and source height do not determine the ratio. There is no clipping, boundary clamp or zero fill:
+leftover odd rows/columns are ignored when the output is smaller, while excessive output dimensions
+read beyond the source allocation. `r=0` (including 3×3→5×4) reaches division by zero; it is not an
+upscaler. Same-size and any case where truncating width division gives `r=1` copy a top-left-aligned
+1×1-block grid. Generic `r!=2` accumulation is signed 16-bit wrapping before division and low-byte
+storage. Alpha uses the same average as RGB.
+
+The actual half-size case `r=2` calls a dedicated four-pixel row kernel through `0x5b34cc`. Its two CPU
+variants have different rounding:
+
+```text
+0x40171c: out = floor((p00+p01+p10+p11)/4)              ; unpack, paddusw, psrlw $2
+0x4016d8: out = avg_up(avg_up(p00,p10), avg_up(p01,p11)) ; two pavgb stages
+          avg_up(a,b) = floor((a+b+1)/2)
+```
+
+For one channel with source values `(0,0,0,3)` in row-major 2×2 order, the first returns 0 and the
+second 1. All four channels are processed identically. In 1,000 random 2×2 BGRA inputs, 999 produced at
+least one channel difference between the paths. Thus a port must select the intended original CPU path;
+a single “average 2×2” description is insufficient.
+
+Using source `p(i)=(i,10+i,20+i,30+i)`, the `0x40171c` path gives these worker-level vectors:
+
+```text
+3×3→5×4: x86 divide-by-zero fault (r=0), no pixel result
+5×4→3×3: p0  p1  p2 / p5  p6  p7 / p10 p11 p12       (r=1)
+4×4→2×2: (2,12,22,32)  (4,14,24,34)
+         (10,20,30,40) (12,22,32,42)                  (r=2)
+5×5→2×2: (3,13,23,33)  (5,15,25,35)
+         (13,23,33,43) (15,25,35,45)                  (r=2; source column/row 4 unread)
+3×3→2×2: p0 p1 / p3 p4                                  (r=1)
+```
+
+All allocation/same-size/REMALLOC decisions remain those of the shared dispatcher in §7.8a. The corpus
+uses exact half-size requests, so `r=2` is the required game path; the generic overflow and out-of-bounds
+cases are documented to prevent presenting this filter as a general safe resampler.
+
+### 7.8b1 SIZE4=1 (mode 41): partial 2×2 supersampler, unused by Euphoria [S, U]
+
+This subsection applies only to SIZE4=1. The mode-41 kernel is SDK `0x4325f4`, game `0x4320cc`
+(726 normalized instructions identical).
+It only executes when `out_w <= region_w && out_h <= region_h`; an upscale returns without writing the
+destination. For `k=0…2*out_n−1`, its subpixel maps are:
+
+```text
+map_n[k] = ((trunc(k*65536/(2*out_n)) * region_n) >> 8)
+```
+
+For every written output `(x,y)`, take the four source samples at map pairs `(2x,2y)`, `(2x+1,2y)`,
+`(2x,2y+1)`, `(2x+1,2y+1)`. For each sample and channel:
+
+```text
+h0 = p00 + ((p01−p00)*fx >> 8)
+h1 = p10 + ((p11−p10)*fx >> 8)
+sample = (h0 + ((h1−h0)*fy >> 8)) & 255
+out = (sample00 + sample01 + sample10 + sample11) >> 2
+```
+
+Alpha is not special. The scalar reference matched all written pixels for 5×4→3×3, 6×5→4×4,
+3×3→3×3 and 8×8→5×5. Out-of-range leading/trailing rows and columns are zero-filled, but the main
+loops only write `x < out_w−1` and `y < out_h−2`. **The last column and last two rows are left
+unwritten**, and an upscale leaves the whole destination unwritten. These bytes retain the allocation's
+previous contents; they have no fixed official BGRA value. `U` below means untouched, not a colour.
+
+Using linear source `p(i)=(i,10+i,20+i,30+i)`, Unicorn with destination prefill `0xCC` produced:
+
+```text
+3×3→5×4: every one of the 20 pixels = U
+5×4→3×3: (1,11,21,31) (3,13,23,33) U
+         U             U             U
+         U             U             U
+```
+
+This behaviour must be represented explicitly in tests; initializing a new buffer and claiming those
+bytes are an official transparent-black result would invent semantics.
+
+### 7.8c ROTATION=1 (one static Euphoria site) [S, U, C]
+
+`ROTATION=1` selects wrapper mode 11 (`0x429b28–0x429b48`), then SDK nearest kernel `0x434a64`,
+game `0x434544` (1,190 normalized instructions identical). `0x433c20` is mode 12 and is not the game
+site's kernel. The wrapper `0x4337f4` / `0x4332cc` preserves the source w/h, allocates or reuses a same-
+size destination, copies all four BGRA channels, and sets transparency when `angle % 180 != 0`.
+
+SET is an **integer degree**; fractional script values are truncated toward zero by the evaluator before
+this handler. The kernel computes `angle = C_remainder(angle,360)`, `theta=angle*3.1415926535/180`,
+`s=trunc(65536*sin(theta))`, `c=trunc(65536*cos(theta))` with x87 `fsincos/fistp`. Before every
+`fistp` the kernel sets the x87 control word's `0xC00` bits, so these and all corner conversions below
+truncate toward zero; Ghidra's generic `ROUND` label must not be read as round-to-nearest. With `cx=w/2`,
+`cy=h/2` (integer division), fixed-point sampling is:
+
+```text
+base_x = cx*65536 + s*cy − c*cx
+base_y = cy*65536 − cx*s − c*cy
+sx = (base_x + c*x) >> 16
+sy = (base_y + s*x) >> 16       ; base_x−=s and base_y+=c after each row
+copy source[sy*w+sx] only when 0<=sx<w and 0<=sy<h; otherwise leave the destination pixel untouched
+```
+
+Positive non-cardinal angles do **not** evaluate that formula over the full canvas. The original uses
+quadrant-specific scanline spans and zero-fills both sides. To reproduce them, define floating-corner
+points with the same x87 extended-precision operations and truncating conversion:
+
+```text
+P0=(trunc(cx−cos*cx+sin*cy),             trunc(cy−sin*cx−cos*cy))
+P1=(trunc((w−cx−1)*cos+cx+sin*cy),      trunc((w−cx−1)*sin+cy−cos*cy))
+P2=(trunc((w−cx−1)*cos+cx−sin*(h−cy−1)),trunc((w−cx−1)*sin+cy+cos*(h−cy−1)))
+P3=(trunc(cx−cos*cx−sin*(h−cy−1)),      trunc(cy−sin*cx+cos*(h−cy−1)))
+A(Q)=Q.x+1+trunc((h−Q.y)*(−s)/c)  B(Q)=Q.x+1+trunc((−Q.y*c+h*c)/s)
+C(Q)=Q.x+2+trunc((h−Q.y)*(−s)/c)  D(Q)=Q.x+2+trunc((−Q.y*c+h*c)/s)
+```
+
+For each row, use the current y components of the named pair, clamp start to at least zero and end to
+at most `w−1`, copy only for `start <= x < end`, and increment the pair's y components after the row:
+
+| Angle | Start | End (exclusive) | Pair advanced |
+|---|---|---|---|
+| 0…90 | `max(C(P0),D(P2))` | `min(B(P0),A(P2))` | P0,P2 |
+| 90…180 | `max(C(P1),D(P3))` | `min(B(P1),A(P3))` | P1,P3 |
+| 180…270 | `max(D(P0),C(P2))` | `min(A(P0),B(P2))` | P0,P2 |
+| 270…360 | `max(D(P1),C(P3))` | `min(A(P1),B(P3))` | P1,P3 |
+
+At exactly 90° or 270°, start=`max(w/2−h/2,0)`, end=`min(w/2+h/2,w−1)`, again with `x<end`.
+At 0° the kernel row-copies the source; at 180° it fully reverses both axes. A negative C remainder
+enters no writing branch, leaving the new destination allocation untouched.
+
+The exact write order is linear-memory `memset(row,0,start*4)`, then the `start <= x < end` sampling
+loop (including its no-write out-of-bounds cases), then `memset(current_output_ptr,0,(w−end)*4)`.
+The second pointer is `row+end*4` only when the loop ran; otherwise it remains `row+start*4`. This
+matters for even-sized 90°/270° images and for spans extending past a row: untouched bytes and later
+overwrite order are observable. A scalar model implementing this order matched the real kernel for
+**96 cases** spanning 3×3, 4×4, 5×5, 7×7, 4×6 and 6×4, angles 1, 30, 45, 89, 90, 91, 179, 180, 181,
+269, 270, 271, 359, 360, 450 and −45. For bit-exact new code, host double-precision libm is insufficient
+at some symmetric boundaries; the original x87 extended intermediate values are part of the rule.
+
+Unicorn vectors use source `p(i)=(i+1,i+11,i+21,i+31)` and `0xCC` prefill (`U`=untouched):
+
+```text
+3×3, 0°:    1 2 3 / 4 5 6 / 7 8 9                    (each digit denotes its full BGRA tuple)
+3×3, 90°:   3 6 0 / 2 5 0 / 1 4 0                    (last column really is zero)
+3×3, 180°:  9 8 7 / 6 5 4 / 3 2 1
+3×3, 45°:   all nine pixels = (0,0,0,0)
+3×3, −45°:  all nine pixels = U
+5×5, 45°:   only (x,y)=(3,2),(2,3),(3,3),(3,4) are copied from source indices 12,11,17,21;
+            every other output is (0,0,0,0)
+```
+
+In top-left CPU-buffer coordinates the 90° vector is counter-clockwise (source top-right becomes target
+top-left). The SDK manual calls its ROTATION=1/SET=30 example clockwise; the executable mapping above,
+including its omitted edge pixels, is the authority for this port.
+
+The sole corpus site is `es_sprite.yst` pc5335/L7677. Strict packet decoding gives
+`SET = int16(360) * int32(1,000,000) − @RZ`, corresponding to the SDK ERIS source
+`CGACT[ID=$L1 ROTATION=1 SET=360*1000000-@RZ]`. The handler evaluates this expression directly and the
+kernel takes the C remainder modulo 360; there is **no additional divide by one million** and no embedded
+constant `0x42400004`/48°. The earlier float-48 description was a decoder artefact.
+
+The site is guarded by `_DXMODE == 0 && RZ != 0`; RZ is a floating-point sprite rotation parameter.
+The compiled corpus contains no GOSUB setter for RZ and its declared default is zero, so static corpus
+analysis supplies no dynamic execution witness. This is not a proof that every possible playthrough is
+unreachable. For the Euphoria 2.0.0 scope, defer ROTATION implementation until a real replay hits this
+site. The 96-case differential and formulas above remain valid static 0.474 reference evidence if that
+happens.
 
 ### 7.9 `CGACT[TEXT]` and `CGINFO` [S]
+
+- **`BNO` (kw 56)** simply sets the current font slot `DAT_005b353c = value` (`0x403660`, called at
+  `0x429ac6` before the TEXT loop); it does not select a different blitter. All slots use the GDI/DIB
+  path in §7.9a. There is no pre-baked `fnt_s*` atlas source in these binaries or the game VFS. All 9
+  corpus sites (`es_sprite.yst` L847–L1168) use `BNO=1, TEXT=1` to print sprite numbers onto
+  `:W2/TX01–03`; slot 1 is configured by FONT commands in that script. At pc614/L815 those commands set
+  `ANTIALIASING=0` and `BOLD=0`; the styles feeding these nine writes use equal fill colours and do not
+  select DRAWMODE. The resulting hard 1-bpp path writes each ink pixel as the current colour with
+  **alpha 255**, leaves non-ink destination pixels unchanged, and performs no source-over blend. Thus
+  background pixels between strokes survive a BNO write, while ink pixels are opaque.
+- **Coordinate clamping block (corrects §7.3's earlier wording):** the repeated 12-keyword check
+  after X/Y/X2/Y2/… is **not** a re-execution of geometric ops. Each coordinate is written once; the
+  check only **skips clamping that coordinate into `[0, w]` / `[0, h]`** (`0x427335–0x4273e9`) when a
+  SIZE/MERGE/RESIZE/etc. keyword is present, because the coordinates are then an operation region
+  (negative values allowed). Each image operation runs **once** per `CGACT`, reading the layer's
+  current buffer at that point in the fixed order.
 
 - `TEXT` (kw 57): per-character loop at `0x428990` calling `0x405544` → `0x43d4c8` (GDI `TextOutA`
   into a per-font 1-bpp `size×size` DIB section, ink bounding box measured) → `0x405d88`/`0x4078f0`
@@ -389,6 +866,57 @@ All take `SET` (MEIDO/SAIDO/AKARUSA: 128 = neutral, byte per channel for MEIDO),
 - `CGINFO[COLOR=1 ONMOUSE=x ONMOUSE2=y LET=v]` reads `img->0x90` at (x,y) (bounds-checked, −1 outside),
   returns `B | G<<8 | R<<16`; `CGINFO[TRIM=1 …]` scans every alpha byte for the bounding box. Both
   are **command-time CPU reads = barriers** for any deferred surface work.
+
+### 7.9a FONT slots, glyph cells, styles and invalidation [S, C]
+
+There are **8 font slots** (initialisation loop `0x403788`). FONT (`0x43c830`, game `0x43d3c8`) selects
+a slot with BNO and an installed GDI face by NO/NAME (`0x403670` / `0x4036fc`). Its other keywords fill
+LOGFONT/style fields. The handler has no file-loading call or atlas parameter. Character mapping is the
+OS CP932 font mapping, not an engine row/column index. This closes the original “bitmap atlas” question:
+such an asset format is absent; any pre-baked atlas used by the Switch port is a port-owned format and
+must document its metrics separately rather than attributing them to YU-RIS.
+
+Each slot owns a LOGFONT, HFONT, compatible HDC and a **single `size×size` 1-bpp DIB section**, created
+in `0x43d819`. For each character, `0x43d4c8`:
+
+1. Ensures the slot's GDI objects match the requested face/height/cell/bold parameters.
+2. Clears the DIB to `0xFF`, selects font/bitmap, sets black text on the white DIB, and calls
+   `TextOutA(0,0)` with length `char_width_table[first_byte]+1` (one or two CP932 bytes).
+3. Scans zero bits as ink when the selected face is proportional, stores cell width/height in
+   `0x7e0848[slot]` / `0x7e0868[slot]`, and returns those metrics to the text loop.
+
+The proportional flag comes from `LOGFONTA.lfPitchAndFamily & 3` in the enum callback `0x403621–0x403640`:
+FIXED_PITCH gives 0; DEFAULT/VARIABLE_PITCH give 1. For a fixed-pitch face the metric rule is explicit:
+
+```text
+advance = requested_width / (3 − encoded_character_length)
+        = requested_width/2 for one byte, requested_width for two bytes
+cell_height = requested_height
+```
+
+For a proportional face the engine scans the DIB ink bounds and uses
+`min(requested_width, ink_metric_x/4+4)` and `min(requested_height, ink_metric_y/4+4)` in the metric
+block `0x43d63c–0x43d6a5` (positive integer division). This is the original advance/cell rule; there is no
+separate atlas advance table. TextOutA starts at cell `(0,0)` and the engine has no independent baseline
+record. Ordinary line pitch/height comes from the text context's metric arrays and the returned cell
+metrics, not from a pre-baked row height.
+
+Space, missing glyphs and half/full-width substitution have no engine special case in this path: GDI
+performs the mapping/rasterisation, and the same metric branch consumes the result. Consequently Windows
+font availability affects those pixels and proportional advances. The port deliberately uses its own
+font stack and must test its chosen space/missing-glyph policy as a port contract.
+
+Fill/outline colour and alpha are applied only when writing `img+0x90`: `0x405554` chooses one fill pass
+or eight directional outline passes plus fill; `0x405d88` / `0x4078f0` implement solid/gradation colour,
+source cell clipping and destination-layer bounds. Thus FONT colour/gradation/outline changes affect the
+next glyph write, without modifying existing pixels. PageClear and later image operations retain their
+separate semantics.
+
+`0x43d819` caches **GDI objects**, keyed per slot by glyph-pointer/face parameters, requested sizes,
+bold flag and enumerated face index. A key change deletes and recreates HFONT, HBITMAP and HDC. A cache
+hit does not skip glyph rasterisation: the DIB is still cleared and TextOutA still runs for every
+character. Therefore editing string contents at the same address cannot expose a stale glyph-bitmap
+cache. Script FONT changes take effect on the next glyph; no additional atlas-generation barrier exists.
 
 ## 8. Rendering: dirty rectangles and presentation [S]
 
@@ -445,16 +973,59 @@ full-size; shrinking (112×84) is done by the script before SAVE. Container: `YS
 0x138, 0x400 slots. In Euphoria the capture is `es_saveload.yst` (yst00017) L430–L449:
 `CG[ID=SLTEMP2 Z A SX SY FILE='']` → `CGACT[COPY2=1 ID=SLTEMP ID2=SLTEMP2]` → … → `SAVE[DNO=.. ID=SLTEMP2]`.
 
+### 9.1 LOAD restores one variable or one layer image, not an engine snapshot [S, C]
+
+LOAD is SDK `0x43f52c`, game `0x440208`, with FILE/DNO/LET/ID. It synchronously reads a YSSD slot and
+inflates it before taking one of two exclusive paths:
+
+- **Without ID (variable load):** LET must identify a declared variable. The loader checks saved type,
+  dimensions and total size against that declaration. Integer/float data are copied into the existing
+  value storage; each string is length-checked, copied and NUL-terminated through `0x440288`. It does
+  not create declarations or run the LET system-variable side-effect dispatcher. The restored values are
+  visible to the next instruction.
+- **With ID (image load):** the saved payload must contain a 0x600-byte image header followed by pixels.
+  The existing target layer is dirtied and released (`0x43fa20–0x43fa2c`), then a new 0x38 layer node and
+  default 0x600 image are constructed. The serialized header is copied only to a temporary stack object:
+  the loader reads **w/h**, allocates the new CPU buffer and copies the pixels (`0x43fb45–0x43fbce`).
+  Saved E/A, pending flags, x/y, mode, filenames, texture pointers and other header fields are not
+  restored. The replacement layer node uses fresh path/default tree insertion state rather than a saved
+  Z/order record. The new image therefore starts with constructor defaults live E=1, live A=256, pending
+  flags clear, plus the loaded w/h/pixels. CPU data are complete when LOAD returns; normal
+  dirty/upload/frame composition happens later.
+
+This distinction yields the complete recovery matrix:
+
+| State | Variable LOAD | Image LOAD |
+|---|---|---|
+| Current TASK, script and pc | Unchanged; current task advances to the next instruction | Same |
+| Other tasks and WAIT/click scheduling | Unchanged | Unchanged |
+| IF/LOOP/GOSUB stacks and return slots | Unchanged | Unchanged |
+| Text page, character offset, click wait | Unchanged | Unchanged except releasing a target that is the current text layer clears that layer association |
+| Pending/live E/A of ordinary layers | Unchanged | Target is recreated with live 1/256 and no pending changes; all other layers unchanged |
+| Target layer pixels and dimensions | Unchanged | Replaced immediately from the file |
+| Other layers and old COPY/COPY2 surfaces | Unchanged | Unchanged; old copies own independent pixels |
+| Sound/MIDI/movie playback | No stop, seek or restore | Same |
+| Engine PRNG state | No read, write or reseed | Same |
+| KEYLAST/MOUSELAST and hardware input state | No latch reset | Same |
+| GPU texture/frame | No global rebuild | New CPU image is available now; upload/present follows the normal later frame path |
+
+Euphoria contains **235 LOAD commands**: 234 variable loads and exactly one image load,
+`es_saveload.yst pc563/L1018` for `_TMP_OF`. The game-level save system is therefore script code that
+performs many variable loads and then uses ordinary script control flow/CG commands to rebuild a scene.
+TASK/WAIT state, sound positions, PRNG state and similar runtime state are not implicitly recovered by
+this engine command. A port save format must explicitly preserve any such state that its own runtime
+supports; it cannot rely on YU-RIS LOAD to do so.
+
 ## 10. The six semantic questions — final status
 
 | Question | Answer (0.474, both builds) | Grade |
 |---|---|---|
-| SIZE2 alias | Frozen at creation (new buffer); same-size → in-place rewrite of the destination's own buffer; `0x99` virtual-resize exception. No aliasing through RID unless the layers share an image object. | S |
+| SIZE2 alias | Frozen at creation (new buffer); same-size → in-place rewrite of the destination's own buffer; `0x99` reuses the allocation on two-axis shrink but the kernel still rewrites pixels. No aliasing through RID unless the layers share an image object. | S, U |
 | COPY2 ordering | Command-time `malloc` + row `memcpy`; never shares; survives CGEND of the source. | S |
 | MERGE read order | In place, both rows addressed before each blend (read-before-write); formulas and wrap in §7.5. | S, U |
 | Text base retention | None: page break wipes the whole text layer to transparent; TEXT does not clear; text shares the pixel buffer with image ops. | S |
 | Thumbnail timing | `memcpy` of the layer's CPU buffer at the SAVE command (plus 0x600-byte object header), zlib. | S |
-| CGACT allocation | New buffer for dispatcher ops and SIZE (different size); in place for MERGE/MERGE2, RECTPAINT, TEXT, same-size SIZE; size-only for the `0x99` case. | S |
+| CGACT allocation | New buffer for dispatcher ops and SIZE (different size); in place for MERGE/MERGE2, RECTPAINT, TEXT and same-size SIZE; `0x99` reuses the allocation but still runs the kernel and updates w/h. | S, U |
 
 Seven micro-tests → Euphoria corpus locations (static sites; runtime hits are loop-multiplied):
 
@@ -471,9 +1042,7 @@ Seven micro-tests → Euphoria corpus locations (static sites; runtime hits are 
 ## 11. Euphoria corpus statistics [C]
 
 588 scripts (`yst00000`–`yst00587`; `yst_list[i]` gives the source path), 182 233 commands, 454 106
-arguments. Full data tables (archived outside the repo at `/Users/Yufan/WorkBuddy/2026-12-13-23-21-57/rev474/re-euphoria/`, together with the generator scripts `corpus_scan.py` / `corpus_patterns.py`): `cmd_freq.tsv`, `cgact_kw_freq.tsv`, `cgact_kw_cooc.tsv`,
-`cgact_kw_sets.tsv`, `cgact_kw_by_source.tsv`, `cg_kw_sets.tsv`, `cgact_per_script.tsv`,
-`arg_values.tsv`, `pattern_*.tsv` (script + source + line + pc for each pattern).
+arguments. The key tables are inlined below and in §10–§11.
 
 - Top commands: GOSUB 61 857, WORD 37 774 (dialogue lines), RETURNCODE 34 034, LET 12 102, IF/IFEND
   6 883 each, `_` 3 775 (lines with `_[@v]`), GO 2 705, ELSE 2 678, RETURN 2 059, INT 1 758, S_INT 1 175,
@@ -608,19 +1177,63 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   the same fields at the same command boundaries. `LOOP` with count 0 skips the body without
   executing it; `LOOPBREAK` relies on clearing counter/limit so the following `LOOPEND` pops.
 
-## 14. Tools and reproduction
+## 14. Method and reproduction [S]
 
-- Ghidra 11.4.2 headless projects: `/tmp/yure/ghidra-proj` (SDK), `/tmp/yure/ghidra-euph` (game);
-  scripts `Q.java` (decomp/callers/calls/vtable/xrefs/func), `MakeFuncs.java`, `FuncList.java`,
-  `DumpDecomp.java`; wrapper `/tmp/yure/q.sh`, `/tmp/yure/qe.sh`.
-- Unicorn harnesses (archived in `/Users/Yufan/WorkBuddy/2026-12-13-23-21-57/rev474/second-pass/`): `uc_blend.py` / `uc_golden.py` (kernels + table init), `uc_ctrl.py` (LOOPEND), `uc_if_ret.py` (evaluator probe, IF, IFEND, RETURN).
-- Corpus scanner `/tmp/yure/corpus_scan.py`, pattern miner `corpus_patterns.py` (YSTB v474 parser with
-  the `78 1B 73 30` key). Corpus tables and `merge_reference.py` are archived in `/Users/Yufan/WorkBuddy/2026-12-13-23-21-57/rev474/re-euphoria/`.
+- Tooling: Ghidra 11.4.2 headless (Intel macOS; Java 21) for decompilation, Apple `objdump` for linear
+  disassembly, `pefile` for PE/IAT layout, Unicorn for function-level execution of the real machine code.
+- The SDK binary ships with `YSCom.ycd` (command/keyword definitions in declaration order) and the
+  game's VFS ships `ysbin/ysc.ybn` (the runtime command table) and `ysbin/yst_list.ybn` (source-path
+  list). Scripts are YSTB v474 with four regions XORed independently by `78 1B 73 30` (`docs/DECRYPT.md` §8).
+- All formulas, addresses, tables and micro-test sites needed for the port are contained in this file;
+  no external artifacts are required to implement or verify them.
+
+### 3.1 Euphoria 104-command table (`ysc.ybn` v474, cmd_id = 1-based index) [S]
+
+```
+ 1 CG          2 CGACT         3 CGEND        4 CGINFO       5 CLIPACT      6 CLIPINFO     7 CSV          8 CSVINFO
+ 9 DEBUGLIST  10 DIALOG       11 ELSE        12 END         13 ERROR       14 ERRORINFO   15 FILEACT     16 FILEINFO
+17 FLASH      18 FLASHEND     19 FLASHINFO   20 FLT         21 FONT        22 FONTINFO    23 FPS         24 G_FLT*
+25 G_INT*     26 G_STR*       27 G_VAR*      28 GO          29 GOSUB       30 IF          31 IFBLEND     32 IFBREAK
+33 IFCONTINUE 34 IFEND        35 INPUT       36 INT         37 LABEL       38 LABELINFO   39 LET         40 LOAD
+41 LOOP       42 LOOPBREAK    43 LOOPCONTINUE 44 LOOPEND     45 MACRO*      46 MATH        47 MATH3D      48 MENU
+49 MENUACT    50 MENUEND      51 MENUINFO    52 MIDI        53 MIDIEND     54 MIDIINFO    55 MOUSE       56 MOVIE
+57 MOVIEEND   58 MOVIEINFO    59 PLUG        60 PREP        61 REGINFO     62 RETURN      63 RETURNBREAK 64 RETURNCODE
+65 S_FLT*     66 S_INT*       67 S_STR       68 S_VAR*      69 SAVE        70 SAVEEND     71 SAVEINFO    72 SOUND
+73 SOUNDEND   74 SOUNDINFO    75 STR         76 SYSTEM      77 SYSTEMINFO  78 TASK        79 TASKEND     80 TASKINFO
+81 TEXT       82 TEXTINFO     83 TRAY        84 VAR         85 VARACT      86 VARINFO     87 WAIT        88 WINDOW
+89 WINDOWEND  90 WINDOWINFO   91 WORD        92 YMV         93 YMVEND      94 YMVINFO     95 _          96 _IFDEF*
+97 _IFNDEF*   98 _IFEND*     99 PRODUCT     100 SYSTEMMODE* 101 COMPILEMODE* 102 RELEASEMODE* 103 PROJECTFOLDER* 104 (error strings)
+```
+`*` = no runtime handler (NULL slot; compile-time only). Full CGACT keyword indices are in §7.3 order;
+YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 10 X2, 11 Y2, 12 SX,
+13 SY, 14 FX, 15 FY, 16 FX2, 17 FY2, 18 FSX, 19 FSY, 20 SIZE, 21 SIZE2, 22 SIZE3, 23 SIZE4, 24 SIZE5,
+25 ROTATION, 26 ROTATION2, 27 SAIDO, 28 MEIDO, 29 SEPIA, 30 MERGE, 31 MERGE2, 32 TRANSITION,
+33 TRANSITION2, 34 XOR, 35 AND, 36 TRIM, 37 RESIZE, 38 AKARUSA, 39 MONO, 40 VERTICAL, 41 HORIZONTAL,
+42 MOSAIC, 43 BLUR, 44 BLUR2, 45 BLUR3, 46 BLUR4, 47 DIFFUSION, 48 RASTER, 49 RASTER2, 50 RASTER3,
+51 REVERSE, 52 RECTPAINT, 53 RECTPAINT2, 54 RECTPAINT3, 55 WHIRLPOOL, 56 BNO, 57 TEXT, 58 COPY,
+59 COPY2, 60 SWAP, 61 SWAP2, 62 TEXCOPY.
 
 ## 15. Systematic audit of 0.495-derived rules and remaining port semantics [S, C]
 
 Windows differential trace and official per-frame command counts are intentionally out of scope.
 Everything below was verified statically on **both** 0.474 builds (SDK 2012 and game 2014).
+
+**Evidence audit & corrections made in this pass:**
+
+| Claim | Status | Note |
+|---|---|---|
+| Six rendering questions (§10), MERGE formulas & 22 540 vectors (§7.5), control-flow stacks (§6), SAVE thumbnail (§9) | High confidence | Cross-checked in both builds; key kernels/handlers also executed under Unicorn. |
+| RESIZE fill value | **Corrected twice; Unicorn-closed** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b. |
+| CGACT coordinate check block | **Corrected** | Skips coordinate clamping when an op keyword is present; does not re-run geometric ops. |
+| `LET` system-variable writes | **Corrected again** | The strict root-lvalue walk finds 75 writes across 17 slots: 24 dedicated stores plus 51 generic input-counter writes. Array-subscript references are excluded; the conditional generic store rule is in §15.4a. |
+| MERGE2 opaque vector | **Corrected and cross-checked** | Normal S=256 dispatch selects `0x402444` and produces `(200,100,50,255)`. `(199,99,51,255)` is a direct `0x402340` probe with `den=256` and signed division; it is not an output of `0x402444` (§7.5). |
+| `img+0x99` single writer (`CG[REMALLOC]`) | High confidence | Only one write site in the whole image; verified in asm. |
+| BNO / FONT | Closed | `0x403660` selects one of 8 GDI/DIB slots. Metrics, styles and invalidation are in §7.9a; no original pre-baked bitmap atlas exists. |
+| SIZE nearest / both SIZE2 bilinear paths / SIZE4 / ROTATION / SAIDO | Unicorn-closed | Exact scalar formulas and boundary vectors are in §7.8–§7.8c. Direct and threaded SIZE2 differ; actual SIZE4=4 has two box-filter paths, while unused SIZE4=1 and negative ROTATION leave defined regions unwritten. Corpus gating: SAIDO uses only SET=32; ROTATION has no dynamic witness. |
+| SAIDO data flow / ROTATION expression | **Corrected** | All 86 SD setters pass 32 or 128 and guards remove 128. ROTATION SET is `360*1000000-RZ`, not float 48; its static implementation priority is deferred until a real replay hit. |
+| REMALLOC resize | **Corrected; Unicorn-closed** | Reuses the allocation and updates w/h, but still runs the pixel kernel. The earlier “pixels untouched” claim was false (§7.8a). |
+| Game layer/img ctor labels | **Corrected** | `0x45af5b` creates a 0x38 layer node + a 0x600 image; the bare image constructor is `0x45e9c4`. |
+| Unicorn IF/RETURN/LOOPEND | Partial | IF, IFEND, RETURN and LOOPEND verified; LOOPBREAK/GOSUB/LET require a fuller engine harness [?]. |
 
 ### 15.1 Rules inherited from 0.495 (`DIV-GFX-xxx`) vs. 0.474
 
@@ -640,7 +1253,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | Item | Game address | Verified behaviour |
 |---|---|---|
 | MERGE kernels | `0x402668` / `0x402598` / `0x4024c8` / `0x4023c4` (table init `0x403412–0x403430`) | Instruction-for-instruction identical to SDK `0x4025e4` / `0x402514` / `0x402444` / `0x402340`; lookup tables at T1 `0x61081e`, T2 `0x769200` |
-| SIZE family | `0x430308` | Same three paths (new malloc + `free(old)`; same-size in-place rewrite of dst buffer; `img+0x99==1` & shrink & ID2 → size only), bilinear mode 21 → `0x4103a4` |
+| SIZE family | dispatcher `0x430308`; SIZE2 direct/setup `0x4103a4`/`0x410f8c`; SIZE4 `0x4320cc` | Same three allocation paths (new malloc + `free(old)`; same-size in-place rewrite of dst buffer; REMALLOC reuse), but REMALLOC still executes the kernel. Exact formulas and vectors are in §7.8a/b. |
 | COPY / COPY2 | dispatcher `0x4299a1`, copy kernel `0x42b528` | flag28=0 path mallocs `4w + 8 + h*(4w+4)`, row-memcpys the source buffer, frees old, publishes buffer (`+0x90`) and w/h (`+0x78/+0x7c`); COPY metadata list in §15.2 item 7 |
 | CGEND release | `0x43700c` (called from CGEND `0x436f14`) | 64-bit refcount `--`; at zero releases GPU texture (`0x40b754`), frees buffer `+0x90` and strings `+0x4c/+0x1f8` |
 | CGINFO[COLOR] | inside `0x437114` (`0x437798–0x4377b4`, `0x437907–0x437923`) | Bounds-checked read of `img+0x90`, packs `B \| G<<8 \| R<<16`, −1 outside |
@@ -650,7 +1263,7 @@ All graphics conclusions now have a verified game-build counterpart:
 
 | # | Item | Official 0.474 behaviour (SDK / game) | Our engine today | Verdict |
 |---|---|---|---|---|
-| 1 | **E/A deferral** | `CG[E/A]` only writes pending fields (`+0x83/+0x82`, `+0x86/+0x84` SDK; `+0x8b/+0x8a`, `+0x8e/+0x8c` game). Flushed by `0x426c74` / `0x426734` at the frame boundary, **and at CGACT entry** (`0x4270c7` / `0x426b13`) and after CG load/resize. `CGINFO[E/A]` reads the **live** fields (`+0x81/+0x78` SDK at `0x4376b5/0x4376cf`; `+0x89/+0x80` game at `0x4371c9/0x4371e3`). | Applied immediately (`state.rs:2558-2559` reads `layer.visible/alpha`) | **Divergence, narrow window**: only `CG[E/A]` → immediate `CGINFO[E/A]` before any CGACT/CG returns the old value officially. For `CG → CGACT` and the presenter the official values are already flushed; **the corpus never calls `CGINFO[E/A]` at all** (only `EXIST`, 18 sites in sprite/cgmode/scenario scripts; zero in `es_button.yst`/`es_config.yst`), so hover/disable is unaffected. |
+| 1 | **E/A deferral** | Full state machine in §7.1a. Normal-image CGACT, FILE, RESIZE and SIZE do **not** flush; frame boundary, group-ID CGACT and group SX/SY do. Relative A uses live A. COPY preserves target pending E. CGINFO reads live fields. | Applied immediately (`state.rs:2558-2559` reads `layer.visible/alpha`) | **Divergence**: pending survives ordinary image operations until the frame boundary. The corpus never calls CGINFO[E/A], so the immediate query divergence has no Euphoria corpus witness, but the state machine remains required. |
 | 2 | `CG[SX/SY]` | Valid **only for layer sets** (`ID` ending in `/`); resizes the canvas (`0xFF000000` fill + top-left copy). Never scales a normal image layer. | Group/display_rect path only | Consistent. |
 | 3 | Transparent-pixel normalisation | After every decode, `alpha == 0` pixels become **`0x00808080`** (B=G=R=128, A=0): SDK `0x426af0` (`DAT_00596738`), game `0x4265b0` (`DAT_00597738`) | No normalisation on decode | **Divergence**: `RECTPAINT2` on a loaded transparent pixel yields grey officially, black here. |
 | 4 | Text page clear / full stop | Page break `memset`s the **entire** text-layer buffer to 0 (`0x404828` / `0x4048d8`), wiping any image ops on that layer; TEXT does not clear; page full stops output without auto-clearing. | `PageClear` calls `clear_layer_texts` (glyph list only) | **Divergence** for scripts that draw images onto the text layer; fine for normal transparent-overlay usage. |
@@ -669,6 +1282,174 @@ All graphics conclusions now have a verified game-build counterpart:
   (negative or ≥ dim, on reads and writes) is **fatal error 0x1a202**. Variable slot cap = 1000 user
   variables; undeclared slot → fatal 0x1a5ea. Strings use lazily allocated 4 KB temporary slots
   (`0x7971c0[]`), copied once into the destination at the end of evaluation (`0x41d780` tail).
-- Still uncovered [?]: ROTATION (kw 25), BNO (kw 56), RESIZE (kw 37) kernels; TRANSITION2 parameter
-  roles; shader-based blend modes 4, 8, 10–18; per-index system-variable write side effects in LET;
-  pixel-exact GDI glyph metrics and bilinear rounding.
+
+### 15.3a AOT numeric and nesting boundary vectors [S, U]
+
+The real tag evaluator was executed with INT64 tag `0x4c`, double tag `0x46`, unary-minus tag `0x52`
+and the arithmetic operator tags. All integer results are the low 64 bits; signed division/remainder
+truncate toward zero, with remainder taking the dividend's sign.
+
+| Expression | Official result |
+|---|---:|
+| `INT64_MAX + 1` | `INT64_MIN` |
+| `INT64_MIN − 1` | `INT64_MAX` |
+| `INT64_MAX * 2` | `−2` |
+| `INT64_MIN * −1` | `INT64_MIN` |
+| unary `−INT64_MIN` | `INT64_MIN` |
+| `INT64_MIN / −1` | `INT64_MIN` (CRT unsigned-magnitude algorithm; no #DE) |
+| `INT64_MIN % −1` | `0` |
+| `1 / 0`, `1 % 0` | `0`, `0` |
+| `−7 / 2`, `−7 % 2` | `−3`, `−1` |
+
+Float→int uses x87 `fistpll` after ORing the control word with `0xC00`. Real evaluator vectors:
+
+| Input double | Official int64 |
+|---|---:|
+| `1.9`, `−1.9` | `1`, `−1` |
+| `2^63` (not representable as int64) | `INT64_MIN` |
+| below `INT64_MIN` | `INT64_MIN` |
+| `+Inf`, `−Inf`, NaN | `INT64_MIN` |
+
+`INT64_MIN` here is the x87 **integer indefinite** result for invalid conversion, not saturation. AArch64
+conversion instructions do not share all of these default results, so AOT must implement the rule
+explicitly.
+
+The 4 KiB string temporary is an allocation size, **not a truncation limit**. `0x41ecf8` concatenates
+with unbounded strlen/memcpy and writes a terminator at the combined length; `0x41d780` likewise copies
+the resulting length without a 0x1000 check. Thus 4095 non-NUL bytes plus NUL fit exactly; 4096 bytes
+write NUL one byte past the allocation, and longer strings overwrite progressively more heap memory.
+(CP932 character count is not the relevant unit.)
+There is no official truncated string or clean error result to reproduce. Valid port inputs should stay
+within the allocation; oversized input requires an explicit port safety policy rather than a claim of
+original truncation semantics.
+
+Control-flow limits add two final boundaries:
+
+- LOOP limit −1 alone means infinite. Limit 0 skips the body. Limit −2 (and other negative values except
+  −1) pushes the loop and enters the body once; at LOOPEND, signed `counter >= limit` is already true and
+  the frame pops. Unicorn with counter=1/limit=−2 confirmed depth 1→0 and unchanged exit pc.
+- IF/LOOP BREAK and CONTINUE accept n<1 as a no-op. `n=depth+1` takes fatal error `0x18bb4`. For
+  `n>depth+1`, the handlers only test `depth−n+1 != 0`, then use the negative result as an array index
+  and byte-truncate the depth (`0x43e8c0`, `0x43e948`, `0x4404d8`, `0x440590`). This is out-of-bounds
+  state corruption, not a deeper unwind or a clean error; no valid AOT result exists for that input.
+
+### 15.4 The 75 actual system-variable root writes [S, C]
+
+A strict `(tag u8,len u16,data)` walk covers 12,102 LET assignments with zero parse failures. System
+references use tag `0x56`; their data is `(scope byte, slot u16)`. Only the first variable reference is
+the assignment root: references inside array subscripts are reads, not additional writes. This yields
+**75 root writes across 17 slots**, comprising the 24 dedicated stores below and 51 generic input-counter
+writes in §15.4a. The earlier “24 total” count incorrectly omitted the generic family.
+
+The old high-level decoder also treated payload bytes as opcodes and misread integer RHS `42 01 00 00`
+as 1. It is tag `0x42`, length 1, data 0. Consequently **all 20 numeric dedicated stores below assign
+0**, and all four string stores assign `""`. They clear state; none is a request to execute a
+window/menu/input action.
+
+Effect codes used in the site table:
+
+- **T**: immediate C-string copy to the current text context; read-back is `""`. No text-layer clear,
+  cursor change, glyph invalidation or frame flush occurs in LET. The next text-output operation sees
+  the empty string.
+- **W**: clear one window-event byte; read-back is 0. No WinAPI call or flush occurs. A later OS window
+  event can set it again.
+- **M**: clear the 64-bit menu-code latch; read-back is 0. No menu is invoked. A later menu event replaces it.
+- **I**: clear one 32-bit last-input latch; read-back is 0. Key-state arrays, mouse coordinates and button
+  hardware state are not cleared. A later input event replaces it.
+
+LET is SDK `0x43ed98`, game `0x43fa74`; the table gives the specific SDK/game store block.
+
+| Script (`.yst`) | pc / line | Variable = value | Store SDK / game | Effect |
+|---|---|---|---|---|
+| es_scenario | 204 / 472 | `_WINDOW_EXEC_CLOSE = 0` | `0x43f42a` / `0x440106` | W |
+| es_scenario | 217 / 536 | `_WINDOW_EXEC_MIN = 0` | `0x43f443` / `0x44011f` | W |
+| es_scenario | 239 / 565 | `_MENUCODE = 0` | `0x43f48e` / `0x44016a` | M |
+| es_scenario | 248 / 582 | `_MENUCODE = 0` | `0x43f48e` / `0x44016a` | M |
+| es_scenario | 252 / 588 | `_MENUCODE = 0` | `0x43f48e` / `0x44016a` | M |
+| es_scenario | 265 / 659 | `_MENUCODE = 0` | `0x43f48e` / `0x44016a` | M |
+| es_scenario | 266 / 660 | `_WINDOW_EXEC_CAPTION = 0` | `0x43f411` / `0x4400ed` | W |
+| es_scenario | 494 / 1387 | `_WINDOW_EXEC_CLOSE = 0` | `0x43f42a` / `0x440106` | W |
+| es_screenchange | 96 / 201 | `_WINDOW_EXEC_CLOSE = 0` | `0x43f42a` / `0x440106` | W |
+| es_select | 488 / 841 | `_KEYLAST = 0` | `0x43f3f8` / `0x4400d4` | I |
+| es_select | 489 / 842 | `_MOUSELAST = 0` | `0x43f3df` / `0x4400bb` | I |
+| es_select2 | 132 / 427 | `_KEYLAST = 0` | `0x43f3f8` / `0x4400d4` | I |
+| es_select2 | 133 / 428 | `_MOUSELAST = 0` | `0x43f3df` / `0x4400bb` | I |
+| es_txexec | 0 / 9 | `_KEYLAST = 0` | `0x43f3f8` / `0x4400d4` | I |
+| es_txexec | 1 / 10 | `_MOUSELAST = 0` | `0x43f3df` / `0x4400bb` | I |
+| es_txexec | 78 / 119 | `_KEYLAST = 0` | `0x43f3f8` / `0x4400d4` | I |
+| es_txexec | 79 / 120 | `_MOUSELAST = 0` | `0x43f3df` / `0x4400bb` | I |
+| es_text | 101 / 173 | `_TEXT = ""` | `0x43f0a8` / `0x43fd84` | T |
+| es_text | 102 / 174 | `_TEXT_FLAG = ""` | `0x43f056` / `0x43fd32` | T |
+| es_text | 174 / 313 | `_TEXT = ""` | `0x43f0a8` / `0x43fd84` | T |
+| es_text | 175 / 314 | `_TEXT_FLAG = ""` | `0x43f056` / `0x43fd32` | T |
+| es_text | 1089 / 1739 | `_KEYLAST = 0` | `0x43f3f8` / `0x4400d4` | I |
+| es_text | 1094 / 1740 | `_MOUSELAST = 0` | `0x43f3df` / `0x4400bb` | I |
+| es_text | 2211 / 3803 | `_WINDOW_EXEC_CLOSE = 0` | `0x43f42a` / `0x440106` | W |
+
+The backing state and its real producers/consumers are:
+
+| Variable | Backing state and read-back | Event producer / later consumer |
+|---|---|---|
+| `_TEXT` | `text_ctx+0x38` char pointer; evaluator string case 100 at `0x41de04` | Text output adds numeric cursor `text_ctx+0x68` to this base (`0x404afc`); LET does not advance/reset that cursor. |
+| `_TEXT_FLAG` | `text_ctx+0x3c` parallel flags pointer; case 101 at `0x41de04` | Text output reads the flag at the same character offset, including `'2'` branches in `0x404afc`; no immediate rendering on write. |
+| `_WINDOW_EXEC_MIN` | byte `0x7e0698`; read `0x4422d7` | OS handler writes at `0x4524a1`; script polling/clearing is the only observed cycle. |
+| `_WINDOW_EXEC_CLOSE` | byte `0x7e069c`; read `0x4422ca` | OS handler sets 1 at `0x45242b`; LET zero does not close a window. |
+| `_WINDOW_EXEC_CAPTION` | byte `0x7e06a0`; read `0x4422bd` | OS handler writes at `0x451d4f`; LET zero does not change the caption. |
+| `_MENUCODE` | int64 `0x7e0168/0x7e016c`; read `0x442286` | WM_COMMAND path stores `wParam & 0xffff` at `0x45177f`; LET zero issues no command. |
+| `_KEYLAST` | int32 `0x7e0684`; read `0x44219f` | Window-message path writes the last key code (for example `0x451f04`); LET zero is only a latch reset. |
+| `_MOUSELAST` | int32 `0x7e0688`; read `0x442194` | Button messages write 1/2/4 at `0x451d82`, `0x452045`, `0x45202f`; LET zero does not synthesize a click. |
+
+The previously reported `es_sound`/`es_vomode` locations for dedicated stores were decoder artefacts;
+the actual dedicated-store sites are exactly the 24 rows above.
+
+### 15.4a Generic input-counter writes (the other 51 roots) [S, C]
+
+The remaining slots are `_INP`, `_MOUSE_L`, `_MOUSE_R`, `_KEY_H`, `_KEY_F7`, `_KEY_F12`, `_KEY_BS`,
+`_KEY_ENTER` and `_KEY_SPACE`. LET maps ordinary key/button IDs through `0x6658c3` and calls the common
+store helper SDK `0x43f4b4`, game `0x440190`. `_INP` has its own entry SDK `0x43f3a3`, game `0x44007f`:
+index 0 or a negative index is ignored; a valid index uses the same helper.
+
+The backing values are signed 64-bit counters at SDK `0x661740[index]`, game `0x6634e0[index]`; the
+per-counter state byte is SDK `0x661340[index]`, game `0x6630e0[index]`. The helper has two deliberately
+different cases:
+
+```text
+state == 0:  negative RHS -> store RHS; non-negative RHS -> store 0
+state != 0:  positive RHS -> store RHS; zero or negative RHS -> store 0
+```
+
+Thus the corpus's positive assignments are conditional writes, not unconditional read-back values.
+Generic evaluator reads return those same counters (`0x44217a` for mapped buttons, `0x4421aa` for
+`_INP`). Input processing decrements/increments them at `0x4517c4`/`0x4517dc` and changes state/value at
+`0x4517f4`/`0x451814`. LET does not synthesize a key or click, flush a queue, or modify hardware state;
+it changes the shared script-visible counter until a later event updates it.
+
+Every generic site is listed below as `script pc/line = RHS`. `_INP` indices come from the key-binding
+expressions at those sites; its first four RHS expressions are `16−5 = 11`.
+
+| Variable | Count | Sites and RHS |
+|---|---:|---|
+| `_INP` | 5 | es_sprite 1017/1373, 1020/1374, 1023/1375, 1026/1376 = 11; es_button 2751/3931 = 2 |
+| `_MOUSE_L` | 21 | es_sprite 1128/1477 = 2; es_log 235/527, 257/632 = 3; es_scenario 104/225, 507/1413 = 2; es_vomode 381/730, 413/797, 445/903, 467/1016 = 3; es_eris 61/129, 76/157, 91/185, 106/213, 127/255, 148/287, 171/323, 207/372 = 5; es_txexec 66/77 = 3; es_button 2787/4006, 2859/4108 = 2; es_button 2929/4273 = 0 |
+| `_MOUSE_R` | 2 | es_scenario 508/1414, es_text 2224/3829 = 3 |
+| `_KEY_H` | 4 | es_scenario 463/1338, 512/1418; es_text 2040/3596, 2228/3833 = 3 |
+| `_KEY_F7` | 2 | es_text 2039/3595, 2227/3832 = 3 |
+| `_KEY_F12` | 2 | es_scenario 462/1337, 511/1417 = 3 |
+| `_KEY_BS` | 2 | es_scenario 513/1419, es_text 2229/3834 = 3 |
+| `_KEY_ENTER` | 11 | es_scenario 261/644, 509/1415 = 3; es_eris 62/130, 77/158, 92/186, 107/214, 128/256, 149/288, 172/324, 208/373 = 5; es_text 2225/3830 = 3 |
+| `_KEY_SPACE` | 2 | es_scenario 510/1416, es_text 2226/3831 = 3 |
+
+For AOT, these must stay input-counter writes with the helper's state-dependent rule. Folding them into
+`_KEYLAST`/`_MOUSELAST`, clearing all inputs, or treating assignment as event injection would change
+behaviour.
+
+### 15.5 Remaining uncovered items
+
+SIZE2 (both rounding paths), SIZE4, SAIDO, RESIZE, BNO/FONT and ROTATION=1 are closed as static kernel
+references in §7.7b–§7.9a. Actual Euphoria needs only SAIDO SET=32; ROTATION has one static site but no
+compiled-corpus dynamic witness, so neither SAIDO's high branch nor ROTATION is a release work item
+without a real execution hit. There is no original pre-baked bitmap atlas to reverse. If the port
+introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
+explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
+Windows GDI glyph output. REVERSE's line-by-line body also remains [?], although its four corpus sites
+only require the already identified channel-inversion behaviour.

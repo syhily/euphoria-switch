@@ -1,13 +1,13 @@
 # Switch 2.0.0 · 定型设计与技术验收
 
-[GOAL-2.0.md](GOAL-2.0.md) 管理队列与状态。本文只保留现行设计、硬门槛、复现入口和最近证据。完整语义依据为 [RE-EUPHORIA.md](RE-EUPHORIA.md)；历史测量用 `git show <SHA>:docs/RENDER-2.0.md` 追溯。路径相对 `engine/crates/`。
+[GOAL-2.0.md](GOAL-2.0.md) 管理队列与状态。本文只保留现行设计、硬门槛、复现入口和最近证据。完整语义依据为 [RE-EUPHORIA.md](../RE-EUPHORIA.md)；历史测量用 `git show <SHA>:docs/RENDER-2.0.md` 追溯。路径相对 `engine/crates/`。
 
 ## 1. 语义权威与 2.0.0 范围
 
 1. 以 Euphoria 游戏内 0.474 构建为权威；SDK 构建用于交叉证明。逆向 `[S]`、真实指令 Unicorn `[U]` 和语料 `[C]` 优先于上游 0.495 规则、旧实现注释及实现推断。
 2. 不做 Windows 运行时、微脚本、截图或 GDI 差分。正确性来源是静态控制流/整数公式、Unicorn 向量、独立数学参考、真实游戏回放和人工核准关键帧。参考执行器不得调用生产像素内核生成预期。
 3. 已证实的六项结论直接采用：SIZE2 不建立新别名；COPY2 命令期复制并持有独立像素；MERGE 读旧源/目标后原地写；TEXT 与图像共用表面且无独立底图保留；SAVE 在命令位置捕获；物理缓冲分配策略可按本 port 优化，但可观察结果必须一致。
-4. 本 port 字体栈负责普通/位图文字布局与栅格化，不要求 GDI 像素一致。语料使用但仍标 `[?]` 的 RESIZE、BNO、双线性舍入继续静态/Unicorn 定向补齐；未使用功能不扩项，真实命中缺失语义时重开。
+4. RESIZE、BNO/FONT、两条 SIZE2 路径、SIZE4、SAIDO 和 ROTATION=1 已静态/Unicorn 闭合，公式和向量见 `RE-EUPHORIA.md`。Euphoria 只需 SAIDO SET=32；高增益分支与无动态命中证据的 ROTATION 不列为发布工作，真实回放命中后再重开。原版没有预烘焙位图 Atlas；本 port 字体栈负责普通/位图文字布局与栅格化，作为独立契约验收，不要求 GDI 像素一致。
 
 ## 2. 命令、图层与像素协议
 
@@ -15,18 +15,20 @@
 
 - 缺失图片层没有 FILE/RID 时，CG 不创建节点，A、E 及其他属性均不例外；`FILE=''` 才创建 1×1 全透明像素。创建还要求 0.474 规定的 Z，错误模式按 ERROR 配置处理。删除旧 A-rule 及其参考模型分支。
 - FILE 在已存在层上同步换成一个新逻辑内容代，执行尺寸、文字及相关状态重置；可以共享不可变解码缓存，不能复用上一个可写图层版本。RID 是唯一原版对象别名，Euphoria 未使用，2.0.0 不新增其资源树实现。
-- E/A 分 pending 与 live。CG 普通属性写入只改 pending；帧边界、CGACT 入口及加载/尺寸变化后的规定位置提交 live。CGINFO[E/A] 读 live，帧合成也读 live。X/Y/Z/MODE 等仍按各自逆向语义更新。
+- E/A 分 pending 与 live。CG 普通属性写入只改 pending；普通 CGACT/FILE/RESIZE/SIZE 不提交，帧边界、组 ID 的 CGACT 和组 SX/SY 才冲刷整棵树。相对 A 基于 live，连续相对写不累加 pending；CGINFO[E/A] 与帧合成读 live。COPY 保留目标 pending E，完整状态表见 `RE-EUPHORIA.md §7.1a`。
 - E=0 的层在进入帧 Pass 规划前排除；隐藏不跳过 CGACT 写入。零尺寸层保留 ID、属性、存在性和空内容版本，但不创建纹理或 Pass；Alpha=0 可省略最终不可见绘制，不能省略后续可读取的表面写入。
 - CGEND 解除路径所有权。 frozen copy、组、文字、保存读回和在途 GPU 工作各自持引用；最后读者释放且 GPU 完成后才入池。同名重建和 FILE 重绑使用新代际。
 
 ### CGACT / 文字 / SAVE
 
-- CGACT 使用 0.474 固定关键字顺序，与脚本参数排列无关；几何操作在 X/Y/X2/Y2/SX/SY/FX/FY/FX2/FY2/FSX/FSY 等每次变化后按规定重检。一条命令内多个动作顺序执行，不再只取第一个。
-- 区域端点包含 X2/Y2。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都冻结命令位置，源随后改写、销毁或同名重建不影响副本。
+- CGACT 使用 0.474 固定关键字顺序，与脚本参数排列无关；X/Y/X2/Y2/SX/SY/FX/FY/FX2/FY2/FSX/FSY 后的 12 关键字检查只决定是否 clamp，不重新执行图像操作。一条命令内多个动作顺序执行，ID 只解析一次，后续动作读当前缓冲，SIZE 后默认区域不重算。空区域按具体操作处理：RECTPAINT/MERGE2 的透明标志、RESIZE 的非正尺寸错误等仍可观察，不能统一短路。
+- 一般区域端点包含 X2/Y2；RESIZE 例外，X/X2/Y/Y2 分别是左/右/上/下相对扩边或裁边量。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都冻结命令位置，源随后改写、销毁或同名重建不影响副本。
 - MERGE/MERGE2 严格按 `RE-EUPHORIA.md §7.5` 四条整数公式执行，包含 S=256 的 MERGE2 专用分支、除法舍入及所有结果低字节回绕。禁止以 saturating/clamp 替代。
+- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现实际 SET=32 路径。SAIDO 高增益与 ROTATION 的原版公式保留在逆向文档中，只有真实回放命中才进入实现范围。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
 - 每个图片解码出口把 Alpha=0 的像素归一化为 RGBA `(128,128,128,0)`；空文件透明层同样遵守。RECTPAINT2 只改 Alpha，因此透明 RGB 可通过后续命令观察。
-- TEXT 选择文字层但不清空。普通字体和位图字体各自完成布局/字形生成，随后向同一可写表面顺序绘制。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
+- TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0 和相同填色；硬 1-bpp 路径把墨迹写成当前颜色、Alpha=255，非墨迹目标像素原样保留，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
 - SAVE 捕获命令执行时 ID 对应层的完整冻结版本，不等待帧末、不做整帧软件重建。Euphoria 的 112×84 是脚本预先缩小的源，保存的是当时内容。
+- LOAD 不是整机快照：变量 LOAD 只写已声明变量且不触发 LET 系统变量副作用；图像 LOAD 立即重建目标层，只恢复 w/h/像素，其他保存头字段丢弃，新图像为 live E=1/A=256、pending 清零。任务、控制流、文字进度、声音、随机数和输入锁存不由 LOAD 隐式恢复。
 
 ### 合成与混合
 
@@ -62,7 +64,8 @@ CG / CGACT / WORD / SAVE
 - 构建期完成指令/参数预绑定、结构化控制流、IR 校验和 AArch64 代码生成。正常脚本原生、预编译归档 IR 与绑定运行时覆盖 100%；generic/unbound/运行时 lower 为 0。缺包、损坏和 ABI 不匹配有诊断及安全回退。
 - 原生控制流精确保留 `(script, pc, task, if_depth, loop_depth, gosub_depth, counters/limits, return slots)`。IF/LOOP/GOSUB 上限、LOOP 0、BREAK/CONTINUE、GO 标签深度和 RETURN 不恢复 IF/LOOP 等均按逆向执行。
 - 优先融合整数转字符串、拼接和路径规范化，稳定 intern 字符串/路径并预绑定 CG 参数；再完成嵌套回边、静态调用/返回、归纳变量、跨片段 forwarding/CSE/DCE。屏障、合流、别名、异常、让出和保存点按规则物化。
-- 常量折叠与运行时 `int_binary` 共用语义：除/模零返回 0，有符号整数环绕，浮点转整数向零截断，数组越界和未声明变量按 0.474 错误路径处理。
+- 常量折叠与运行时 `int_binary` 共用语义：除/模零返回 0，有符号整数环绕，`INT64_MIN/-1` 回绕，NaN/Inf/超范围浮点转整数返回 `INT64_MIN`，数组越界和未声明变量按 0.474 错误路径处理。字符串 4 KiB 与超深 break/continue 属于原版内存破坏，不伪造成截断/正常跳转；完整向量见 `RE-EUPHORIA.md §15.3a`。
+- 75 个系统变量根写入分为 24 个专用存储与 51 个通用输入计数器写入。专用存储清零/空串并清窗口事件、菜单码、键鼠 LAST 锁存或文字上下文，不执行窗口/菜单动作，不清层或重建字形；通用写入保留 `_INP` 索引限制和状态相关的正数写回，后续输入事件继续更新同一计数器，不注入输入。逐站点表见 `RE-EUPHORIA.md §15.4/§15.4a`。
 - 每个融合/链接前缀只执行一次。`--unfused`、`--pump-cap 200000` 及组合对照 PC、变量、栈、返回值、事件、等待、调度和首差；`--native-profile` 关闭时无额外分配。
 
 ### 资产与长帧
@@ -84,6 +87,7 @@ CG / CGACT / WORD / SAVE
 | RECTPAINT 系列 | 矩 | 矩 | 矩 | 矩 | 例 | — | 待 |
 | HORIZONTAL / VERTICAL / REVERSE | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | SIZE / SIZE2 | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
+| SIZE4=4 / SAIDO(SET=32) | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | MERGE / MERGE2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | MASK（同尺寸 MID） | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | TRANSITION | 例 | 待 | 待 | 待 | 待 | 待 | 待 |
