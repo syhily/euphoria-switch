@@ -163,6 +163,8 @@ impl Stats {
             "BLEND_SCREEN",
             "AFFINE_GROUP",
             "AFFINE_SCREEN",
+            "SCALE_GROUP",
+            "SCALE_SCREEN",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -401,6 +403,12 @@ impl Stats {
                 Mode(true, _) => screen_picture = Some("BLEND_SCREEN"),
                 Mode(false, 0) => group_picture = Some("ALPHA_GROUP"),
                 Mode(false, _) => group_picture = Some("BLEND_GROUP"),
+                AffinePicture(false, x, y) if x.abs() > 1 || y.abs() > 1 => {
+                    group_picture = Some("SCALE_GROUP")
+                }
+                AffinePicture(true, x, y) if x.abs() > 1 || y.abs() > 1 => {
+                    screen_picture = Some("SCALE_SCREEN")
+                }
                 AffinePicture(false, ..) => group_picture = Some("AFFINE_GROUP"),
                 AffinePicture(true, ..) => screen_picture = Some("AFFINE_SCREEN"),
                 GroupAlpha(false, _) => group_picture = Some("ALPHA_GROUP"),

@@ -4965,7 +4965,9 @@ impl GfxState {
                 if current.visible {
                     let surface = current.composite.finish(current.cache)?;
                     let extent = surface.canvas();
-                    parent.composite.push(surface, extent, left, top, layer)?;
+                    parent
+                        .composite
+                        .push(surface, extent, left, top, layer, self.config.filter)?;
                     parent.visible = true;
                 }
                 current = parent;
@@ -4989,8 +4991,10 @@ impl GfxState {
                     || layer.transform.affine.rx != 0.0
                     || layer.transform.affine.ry != 0.0
                     || layer.transform.affine.has_unimplemented_effect_fields()
-                    || !matches!(layer.transform.affine.bx, 10000.0 | -10000.0)
-                    || !matches!(layer.transform.affine.by, 10000.0 | -10000.0))
+                    || !layer.transform.affine.bx.is_finite()
+                    || !layer.transform.affine.by.is_finite()
+                    || (layer.transform.affine.bx / 10000.0).fract() != 0.0
+                    || (layer.transform.affine.by / 10000.0).fract() != 0.0)
                 || x.fract() != 0.0
                 || y.fract() != 0.0
                 || layer.mask.is_some()
@@ -5022,8 +5026,16 @@ impl GfxState {
                 continue;
             }
             let surface = self.layer_surface(id)?;
-            let extent = layer.image_size().unwrap_or_else(|| surface.canvas());
-            current.composite.push(surface, extent, left, top, layer)?;
+            let extent = if layer.blend == BlendMode::Normal
+                && !matches!(layer.texture, TextureRef::SolidBlack1x1)
+            {
+                surface.size()
+            } else {
+                surface.canvas()
+            };
+            current
+                .composite
+                .push(surface, extent, left, top, layer, self.config.filter)?;
             current.visible = true;
         }
         if screen && !current.visible {

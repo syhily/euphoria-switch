@@ -180,6 +180,7 @@ struct Model {
     tile: Option<(i64, i64)>,
     nested: Option<(bool, [[u8; 4]; 4])>,
     scale: (i64, i64),
+    linear: bool,
     group_alpha: i64,
     mode: i64,
     screen_group: Option<PanelChild>,
@@ -202,6 +203,7 @@ impl Model {
             tile: None,
             nested: None,
             scale: (1, 1),
+            linear: false,
             group_alpha: 256,
             mode: 0,
             screen_group: None,
@@ -457,26 +459,21 @@ impl Model {
                 if self.sizes[0] != (w, h) || self.sizes[1] != (2, 2) {
                     return None;
                 }
-                let (sx, sy) = self.scale;
+                let grid = std::array::from_fn(|i| tile[i * 4..i * 4 + 4].try_into().unwrap());
                 for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
-                    let dx = n % w;
-                    let dy = n / w;
-                    let ix = if sx < 0 {
-                        x - dx as i64 - 1
-                    } else {
-                        dx as i64 - x
-                    };
-                    let iy = if sy < 0 {
-                        y - dy as i64 - 1
-                    } else {
-                        dy as i64 - y
-                    };
-                    if !(0..2 * sx.abs()).contains(&ix) || !(0..2 * sy.abs()).contains(&iy) {
+                    if !affine::contains(x, y, (n % w) as i64, (n / w) as i64, self.scale) {
                         continue;
                     }
-                    let index = (2 * iy / (2 * sy.abs())) * 2 + (2 * ix / (2 * sx.abs()));
-                    let pixel = &tile[(index as usize) * 4..][..4];
-                    blend::reference(dst, pixel, self.alpha[1], self.mode);
+                    let source = affine::sample(
+                        &grid,
+                        x,
+                        y,
+                        (n % w) as i64,
+                        (n / w) as i64,
+                        self.scale,
+                        self.linear,
+                    );
+                    blend::reference(dst, &source, self.alpha[1], self.mode);
                 }
                 self.layers[3] = Some(pixels);
                 self.sizes[3] = (w, h);
@@ -551,25 +548,18 @@ impl Model {
                             } else {
                                 (1, 1)
                             };
-                            let width = 2 * extent.0.abs();
-                            let height = 2 * extent.1.abs();
-                            let dx = if flip && scale.0 < 0 {
-                                child.x - x - 1
-                            } else {
-                                x - child.x
-                            };
-                            let dy = if flip && scale.1 < 0 {
-                                child.y - y - 1
-                            } else {
-                                y - child.y
-                            };
-                            let source = if (0..width).contains(&dx) && (0..height).contains(&dy) {
-                                let sx = dx * 2 / width;
-                                let sy = dy * 2 / height;
-                                child.pixels?.get((sy * 2 + sx) as usize).copied().unwrap_or_else(||panic!("bad ref child={child:?} scale={scale:?} xy={x},{y} dxy={dx},{dy} sxy={sx},{sy} wh={width},{height}"))
-                            } else {
-                                [0; 4]
-                            };
+                            if !affine::contains(child.x, child.y, x, y, extent) {
+                                continue;
+                            }
+                            let source = affine::sample(
+                                child.pixels.as_ref()?,
+                                child.x,
+                                child.y,
+                                x,
+                                y,
+                                if flip { scale } else { (1, 1) },
+                                self.linear,
+                            );
                             blend::reference(&mut pixel, &source, alpha, mode);
                         }
                         pixels.extend(pixel);
@@ -1172,6 +1162,7 @@ fn empty_store() -> TextureStore {
 }
 
 struct Runner {
+    linear: bool,
     table: ParamTable,
     soft: SoftRenderer,
     gpu: Option<WgpuRenderer>,
@@ -1180,6 +1171,7 @@ struct Runner {
 impl Runner {
     fn new(gpu: bool) -> Self {
         Self {
+            linear: false,
             table: screen_copy_table(),
             soft: SoftRenderer::new(empty_store()),
             gpu: gpu.then(|| WgpuRenderer::new(empty_store()).unwrap()),
@@ -1274,10 +1266,13 @@ impl Runner {
         let (w, h) = size;
         self.reset_renderers();
         let mut model = Model::new(size, seed);
-        let mut gfx = GfxState::new(
-            self.table.clone(),
-            GfxConfig::new(Viewport::new(w as u32, h as u32)),
-        );
+        model.linear = self.linear;
+        let mut config = GfxConfig::new(Viewport::new(w as u32, h as u32));
+        if self.linear {
+            config.filter.mag = yu_gfx::FilterMode::Linear;
+            config.filter.min = yu_gfx::FilterMode::Linear;
+        }
+        let mut gfx = GfxState::new(self.table.clone(), config);
         let store = self
             .gpu
             .as_ref()

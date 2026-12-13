@@ -2,7 +2,7 @@ use std::cell::{OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
 use super::{FrozenAsset, FrozenFill, FrozenSurface, PixelStorage, SizeU32, Texture};
-use crate::{BlendMode, Layer};
+use crate::{BlendMode, FilterMode, Layer, TextureFilter};
 
 const MAX_PENDING_DEPTH: u8 = 16;
 
@@ -124,7 +124,11 @@ struct Input {
     mode: BlendMode,
     alpha: u8,
     flip: (bool, bool),
+    filter: FilterMode,
     src: (u32, u32),
+    covered: SizeU32,
+    origin: (i64, i64),
+    extent: SizeU32,
     dst: (u32, u32),
     size: SizeU32,
 }
@@ -152,6 +156,7 @@ impl Composite {
         x: i64,
         y: i64,
         layer: &Layer,
+        filters: TextureFilter,
     ) -> Option<()> {
         let alpha = layer_alpha(layer.alpha);
         let mode = layer.blend.engine_effective();
@@ -163,20 +168,35 @@ impl Composite {
                 return Some(())
             }
             FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
-            FrozenSurface::Fill(fill) if extent == fill.canvas => ((0, 0), fill.covered),
-            FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
+            FrozenSurface::Fill(fill) if extent == fill.covered || extent == fill.canvas => {
+                ((0, 0), fill.covered)
+            }
+            FrozenSurface::Asset(asset) if extent == asset.region().1 => asset.region(),
             _ => return None,
         };
-        let flip = (layer.affine_scale().0 < 0.0, layer.affine_scale().1 < 0.0);
-        let x = if flip.0 { x - covered.width as i64 } else { x };
-        let y = if flip.1 { y - covered.height as i64 } else { y };
+        let (scale_x, scale_y) = layer.affine_scale();
+        let scaled = |value: u32, factor: f64| -> Option<u32> {
+            u32::try_from(u64::from(value).checked_mul(factor.abs() as u64)?).ok()
+        };
+        let extent = SizeU32 {
+            width: scaled(covered.width, scale_x)?,
+            height: scaled(covered.height, scale_y)?,
+        };
+        let filter = if extent.width > covered.width || extent.height > covered.height {
+            filters.mag
+        } else {
+            filters.min
+        };
+        let flip = (scale_x < 0.0, scale_y < 0.0);
+        let x = if flip.0 { x - extent.width as i64 } else { x };
+        let y = if flip.1 { y - extent.height as i64 } else { y };
         let left = x.max(0);
         let top = y.max(0);
         let right = x
-            .saturating_add(covered.width.into())
+            .saturating_add(extent.width.into())
             .min(self.size.width.into());
         let bottom = y
-            .saturating_add(covered.height.into())
+            .saturating_add(extent.height.into())
             .min(self.size.height.into());
         if left >= right || top >= bottom {
             return Some(());
@@ -202,18 +222,11 @@ impl Composite {
             mode,
             alpha,
             flip,
-            src: (
-                if flip.0 {
-                    sx + covered.width - (right - x) as u32
-                } else {
-                    sx + (left - x) as u32
-                },
-                if flip.1 {
-                    sy + covered.height - (bottom - y) as u32
-                } else {
-                    sy + (top - y) as u32
-                },
-            ),
+            filter,
+            src: (sx, sy),
+            covered,
+            origin: (x, y),
+            extent,
             dst: (left as u32, top as u32),
             size,
         });
@@ -277,24 +290,77 @@ impl Composite {
             alpha,
             mode,
             flip,
+            filter,
+            covered,
+            origin,
+            extent,
         } in self.inputs
         {
             let count = size.width as usize * 4;
             let sample = |column: u32, row: u32| {
-                let x = if flip.0 {
-                    size.width - 1 - column
-                } else {
-                    column
+                if covered.width == 0
+                    || covered.height == 0
+                    || extent.width == 0
+                    || extent.height == 0
+                {
+                    return [0; 4];
+                }
+                let mut px = i64::from(x + column) - origin.0;
+                let mut py = i64::from(y + row) - origin.1;
+                if flip.0 {
+                    px = i64::from(extent.width) - 1 - px;
+                }
+                if flip.1 {
+                    py = i64::from(extent.height) - 1 - py;
+                }
+                let pixel = |x: u32, y: u32| {
+                    surface
+                        .pixel(i64::from(sx + x), i64::from(sy + y))
+                        .unwrap_or([0; 4])
                 };
-                let y = if flip.1 { size.height - 1 - row } else { row };
-                surface
-                    .pixel(i64::from(sx + x), i64::from(sy + y))
-                    .unwrap_or([0; 4])
+                if filter == FilterMode::Point {
+                    let x = ((2 * px + 1) * i64::from(covered.width)
+                        / (2 * i64::from(extent.width))) as u32;
+                    let y = ((2 * py + 1) * i64::from(covered.height)
+                        / (2 * i64::from(extent.height))) as u32;
+                    return pixel(x, y);
+                }
+                let axis = |d: i64, src: u32, dst: u32| {
+                    let t = ((2 * d + 1) * i64::from(src) * 32768 / i64::from(dst) - 32768).max(0);
+                    let index = (t >> 16) as u32;
+                    if index >= src {
+                        (src - 1, 0)
+                    } else {
+                        (index, (t & 0xffff) as u32)
+                    }
+                };
+                let (x0, fx) = axis(px, covered.width, extent.width);
+                let (y0, fy) = axis(py, covered.height, extent.height);
+                let x1 = (x0 + 1).min(covered.width - 1);
+                let y1 = (y0 + 1).min(covered.height - 1);
+                let taps = [pixel(x0, y0), pixel(x1, y0), pixel(x0, y1), pixel(x1, y1)];
+                let fx = u64::from(fx);
+                let fy = u64::from(fy);
+                let weights = [
+                    (65536 - fx) * (65536 - fy),
+                    fx * (65536 - fy),
+                    (65536 - fx) * fy,
+                    fx * fy,
+                ];
+                std::array::from_fn(|c| {
+                    let sum = taps
+                        .iter()
+                        .zip(weights)
+                        .map(|(px, w)| u64::from(px[c]) * w)
+                        .sum::<u64>()
+                        + (1 << 31);
+                    (sum >> 32).min(255) as u8
+                })
             };
             for row in 0..size.height {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
-                if flip != (false, false) || mode != BlendMode::Normal {
+                if flip != (false, false) || mode != BlendMode::Normal || extent != covered {
                     for (column, px) in line.chunks_exact_mut(4).enumerate() {
                         let src = sample(column as u32, row);
                         let result = blend_pixel(
@@ -322,7 +388,10 @@ impl Composite {
                     }
                     FrozenSurface::Asset(asset) => {
                         let pixels = asset.pixels();
-                        let start = ((sy + row) as usize * pixels.width as usize + sx as usize) * 4;
+                        let source_x = sx + (i64::from(x) - origin.0) as u32;
+                        let source_y = sy + (i64::from(y + row) - origin.1) as u32;
+                        let start =
+                            (source_y as usize * pixels.width as usize + source_x as usize) * 4;
                         let src = &pixels.rgba[start..start + count];
                         for (d, s) in line.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
                             let result = blend_normal_integer(
