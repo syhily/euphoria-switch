@@ -120,26 +120,44 @@ struct Report {
     patterns: Counter,
 }
 impl Report {
-    fn collect(&mut self, rules: &[Rule], origin: &str, sid: u32, v: Versions) {
+    fn collect(&mut self, catalog: &crate::terms::Catalog, rules: &[Rule], origin: &str, sid: u32, v: Versions) {
         for (r, j, m, h) in v.entries() {
-            if j.is_empty() || m.is_empty() || j == m {
+            let hits: Vec<_> = catalog
+                .evaluate(key(r), j, m)
+                .into_iter()
+                .filter(|f| f.violation)
+                .collect();
+            if hits.is_empty() && (j.is_empty() || m.is_empty() || j == m) {
                 continue;
             }
             self.jp += 1;
             self.hu += usize::from(!h.is_empty());
             let mut cats = vec![];
-            let mut hints = vec![];
+            let mut hints = Vec::<String>::new();
+            for f in &hits {
+                let cat = if f.level.blocking() {
+                    "term_required"
+                } else {
+                    "term_review"
+                };
+                if !cats.contains(&cat) {
+                    cats.push(cat);
+                }
+                hints.push(format!("{} · {}", f.message(), f.doc));
+            }
             for rule in rules.iter().filter(|rule| rule.matches(j)) {
                 if !cats.contains(&rule.cat.as_str()) {
                     cats.push(rule.cat.as_str());
                 }
-                if !rule.hint.is_empty() && !hints.contains(&&rule.hint) {
-                    hints.push(&rule.hint);
+                if !rule.hint.is_empty() && !hints.contains(&rule.hint) {
+                    hints.push(rule.hint.clone());
                 }
                 self.patterns.add(&format!("{}\t{}", rule.cat, rule.pattern));
             }
             let d = similarity(j, m, h);
-            let signal = if d.is_some_and(|n| n < 0.10) {
+            let signal = if hits.iter().any(|f| f.level.blocking()) {
+                0
+            } else if d.is_some_and(|n| n < 0.10) {
                 1
             } else if cats.is_empty() {
                 continue;
@@ -170,8 +188,8 @@ impl Report {
     fn summary(&self) -> String {
         let [hot, diverge, marker, rule, same] = self.signals;
         let mut out = format!(
-            "# special_scan summary\n\n- 扫描 {} 行(有日文+现译), 其中 {} 行有真人参考\n\
-             - 候选 {} 行: hot={hot}(标记+真人分歧0.10~0.30), diverge={diverge}(真人分歧<0.10), \
+            "# special_scan summary\n\n- 扫描 {} 行(有效候选来源), 其中 {} 行有真人参考\n\
+             - 候选 {} 行: hot={hot}(固定规则冲突或标记+真人分歧0.10~0.30), diverge={diverge}(真人分歧<0.10), \
              marker={marker}(仅标记), rule={rule}(decisions.md 已定标准, 过目), same={same}(现译≈真人)\n\n## 按类别\n\n",
             self.jp, self.hu, self.rows.len()
         );
@@ -248,6 +266,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         .map(PathBuf::from)
         .unwrap_or_else(|| p.reports.join("special"));
     let rules = rules()?;
+    let catalog = p.catalog()?;
     let mut report = Report::default();
     let all = args.is_empty();
     let ids = if all {
@@ -256,11 +275,11 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         args.iter().map(|s| s.parse::<u32>()).collect::<Result<Vec<_>, _>>()?
     };
     for sid in ids {
-        report.collect(&rules, "scene", sid, Versions::load(|s| p.scene(sid, s))?);
+        report.collect(&catalog, &rules, "scene", sid, Versions::load(|s| p.scene(sid, s))?);
     }
     if all {
-        for group in crate::GROUPS {
-            report.collect(&rules, group, 0, Versions::load(|s| p.group(group, s))?);
+        for group in ["choices", "literals"] {
+            report.collect(&catalog, &rules, group, 0, Versions::load(|s| p.group(group, s))?);
         }
     }
     report.output(&out, !all)?;

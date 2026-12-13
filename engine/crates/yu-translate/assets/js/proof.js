@@ -161,23 +161,8 @@ function sceneStatus(scene) {
   if (!read) issues.push('待朗读');
   if (flags) issues.push(`疑问、批注或异译 ${flags} 条`);
   if (qa) issues.push(`机械检查 ${qa} 条`);
-  const samples=scene.blocks.map(b=>state.blockReviews[blockReviewKey(scene,b)]).filter(Boolean);
-  const limits={accuracy:2.8,naturalness:2.5,rhythm:2.5,voice:2.5,scene:2.5};
-  const averages=[];
-  for (const [d,label] of [['accuracy','准确性'],['naturalness','自然度'],['rhythm','节奏'],['voice','声线'],['scene','场景']]) {
-    const scores=samples.map(s=>s.scores[d]).filter(v=>v!=='' && v!=null).map(Number);
-    if (!scores.length) {issues.push(`${label}待评分`);continue;}
-    const avg=scores.reduce((a,b)=>a+b,0)/scores.length;
-    averages.push(`${label} ${avg.toFixed(2)}`);
-    if (avg<limits[d] || scores.some(v=>v<2)) issues.push(`${label}未达标`);
-  }
-  const complete=samples.filter(s=>review.constraints.dimensions.every(d=>s.scores[d]!=='' && s.scores[d]!=null));
-  if (samples.some(s=>!s.note.trim())) issues.push('补充评分理由');
-  if (samples.some(s=>Object.keys(s.scores).some(d=>s.scores[d]!=='' && Number(s.scores[d])<2) && !/s\d+:pc\d+/.test(s.note))) issues.push('低分项须注明待修 key');
-  const required=scene.emotional || scene.hReview ? scene.blocks.length : Math.min(scene.blocks.length,Math.max(2,Math.ceil(scene.blocks.length/10)));
-  if (complete.length<required) issues.push(`完整评分 ${complete.length}/${required} 块`);
   if (entries.some(e=>isCustomChoice(chosen[e.key]) && !qaCache.has(JSON.stringify([e.key,chosen[e.key].text])))) issues.push('手改稿待校验');
-  return {issues,averages,label:pending?`待选 ${pending}`:flags||qa?'待复核':!compared?'已选稿':!cold?'已校对':!read?'已通读':issues.length?'待复核':'本场可交付'};
+  return {issues,label:pending?`待选 ${pending}`:flags||qa?'待复核':!compared?'已选稿':!cold?'已校对':!read?'已通读':issues.length?'待复核':'本场可交付'};
 }
 
 function routeOf(key) {

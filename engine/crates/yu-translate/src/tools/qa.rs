@@ -1,11 +1,35 @@
 use super::*;
 use validate::Issue;
 
-fn check(rows: &[Value], jp: &BTreeMap<String, String>) -> Vec<Issue> {
+fn check(
+    catalog: &crate::terms::Catalog,
+    report: &mut String,
+    rows: &[Value],
+    jp: &BTreeMap<String, String>,
+) -> Vec<Issue> {
     let mut issues = Vec::new();
     for row in rows {
         let k = key(row);
         let text = val(row, "translation");
+        for f in catalog.evaluate(k, get(jp, k), text) {
+            if !f.violation {
+                continue;
+            }
+            let msg = format!("{} · {} · {}", f.message(), f.reason, f.doc);
+            writeln!(report, "{}\t{k}\t{msg}\t{}\t{text}", f.level.name(), get(jp, k)).unwrap();
+            if f.level.blocking() {
+                issues.push(Issue::new(
+                    "hard",
+                    k,
+                    if f.level == crate::terms::Level::Hard {
+                        "jp_term"
+                    } else {
+                        "term_required"
+                    },
+                    msg,
+                ));
+            }
+        }
         for (rule, severity) in crate::review::issues(text, get(jp, k)) {
             issues.push(Issue::new(severity, k, rule, cut(text, 50)));
         }
@@ -94,7 +118,19 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     ensure!(args.is_empty(), "qa [--strict] [--output DIR]");
     let c = p.all()?;
     let pipeline = validate::validate(p, &c, vec![])?;
-    let issues = check(&c.text, &c.jp);
+    let docs = p.documents()?;
+    docs.check_samples(&c.text)?;
+    let catalog = &docs.catalog;
+    let mut terms = String::from("级别\tkey\t依据\t日文\t译文\n");
+    let mut issues = check(catalog, &mut terms, &c.text, &c.jp);
+    for link in docs.mismatches(&c.text) {
+        issues.push(Issue::new(
+            "hard",
+            &link.keys[0],
+            "replay",
+            format!("{} · {} · {}", link.title, link.keys.join("、"), link.doc),
+        ));
+    }
     let (dup, duplicates) = duplicates(&c);
     let mut decisions = vec![];
     for sid in merge::decision_ids(p)? {
@@ -109,7 +145,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let mut found = if name == "characters" {
             Vec::new()
         } else {
-            check(&rows, &jp)
+            check(catalog, &mut terms, &rows, &jp)
         };
         if name == "characters" {
             for row in &rows {
@@ -159,9 +195,15 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         writeln!(summary, "  - {name}: {}", data.lines().count())?;
         files.push((out.join(format!("{name}.tsv")), data.into_bytes()));
     }
+    writeln!(
+        summary,
+        "- 术语人工复核: {} 条提示（terms.tsv）",
+        terms.lines().filter(|s| s.starts_with("review\t")).count()
+    )?;
     summary.push_str(&small);
     for (name, data) in [
         ("all_issues.tsv", issues.iter().map(Issue::line).collect()),
+        ("terms.tsv", terms),
         ("pipeline.tsv", pipeline.issues.iter().map(Issue::line).collect()),
         ("duplicate.tsv", duplicates),
         ("decision_dup.tsv", warnings.concat()),
@@ -172,4 +214,48 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     changes(files)?;
     println!("{summary}-> {}/summary.md", out.display());
     Ok(i32::from(strict && (!counts.is_empty() || !warnings.is_empty())))
+}
+
+pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    let docs = p.documents()?;
+    let catalog = &docs.catalog;
+    let query = option(&mut args, "--related")?;
+    let check = flag(&mut args, "--check");
+    ensure!(
+        args.is_empty() && !(check && query.is_some()),
+        "rules [--check | --related 日文]"
+    );
+    let corpus = p.all()?;
+    if let Some(q) = query {
+        ensure!(!q.trim().is_empty(), "日文不能为空");
+        let groups = catalog.query_groups(&q);
+        let mut count = 0;
+        for row in &corpus.text {
+            let k = key(row);
+            let jp = get(&corpus.jp, k);
+            let cn = val(row, "translation");
+            let related = if groups.is_empty() {
+                jp.contains(&q)
+            } else {
+                !catalog.groups(jp).is_disjoint(&groups)
+            };
+            if !related {
+                continue;
+            }
+            let hints = catalog
+                .evaluate(k, jp, cn)
+                .into_iter()
+                .filter(|f| f.violation || q.contains(f.source) || !catalog.groups(f.source).is_disjoint(&groups))
+                .map(|f| format!("{} {}", f.message(), f.doc))
+                .collect::<Vec<_>>();
+            println!("{k}\t{jp}\t{cn}\t{}", hints.join("；"));
+            count += 1;
+        }
+        println!("关联译文 {count} 条");
+    } else {
+        docs.check_samples(&corpus.text)?;
+        println!("{}", docs.scene_summary());
+        catalog.audit(&corpus.jp)?;
+    }
+    Ok(0)
 }

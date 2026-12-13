@@ -15,6 +15,7 @@ const JS: &str = bundle!(
     "js/notebook.js",
     "js/workbench.js",
     "js/inspector.js",
+    "js/related.js",
     "js/quality.js",
     "js/delivery.js",
     "js/proof.js",

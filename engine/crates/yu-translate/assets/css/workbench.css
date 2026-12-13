@@ -41,6 +41,11 @@ button.primary:enabled:hover,button.primary:enabled:active { background: #284561
 .inspect-tabs button { flex:1; border:0; background:transparent; }
 .inspect-tabs button[aria-pressed="true"] { background:var(--selected); color:var(--accent); font-weight:600; }
 #inspect-body { container-type:inline-size; }
+.related summary { color:var(--accent); cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+.related label { display:block; margin-block:.5rem; }
+.related select, .related textarea { max-width:100%; font:inherit; }
+.related textarea { width:100%; box-sizing:border-box; resize:vertical; }
+.related small { display:block; overflow-wrap:anywhere; }
 #inspect-body > :not(small) { margin-block:.75rem; }
 #inspect-body .jp,.current-cn,.versions-list p { white-space:pre-wrap; font-size:1rem; line-height:1.8; }
 #inspect-body .jp { color:#494e54; }

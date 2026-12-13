@@ -51,13 +51,6 @@
       "description": "按连续块检查换气、停顿、重复和段落节奏。"
     }
   ],
-  "dimensions": [
-    "accuracy",
-    "naturalness",
-    "voice",
-    "rhythm",
-    "scene"
-  ],
   "statusLabels": {
     "introduced": "润色版新增",
     "fixed": "润色版修复",
@@ -71,6 +64,7 @@
     "block_count",
     "ellipsis_period",
     "fullwidth_alnum",
+    "spacing",
     "jp_dash",
     "odd_dash",
     "odd_ellipsis",
@@ -85,8 +79,8 @@
       "日文新字体残留",
       "GBK 与排版"
     ],
-    "jp_term": [
-      "日文解剖词或机制词残留",
+    "spacing": [
+      "中文与半角英数字间缺少空格",
       "GBK 与排版"
     ],
     "jp_quote": [
@@ -159,10 +153,12 @@
     "style-guide.md",
     "glossary.md",
     "decisions.md",
+    "terminology.md",
+    "scene-decisions.md",
+    "voice-decisions.md",
     "examples.md",
     "scenes.md",
     "h-scene-review.md",
-    "rubric.md",
     "translation-style.md"
   ]
 }

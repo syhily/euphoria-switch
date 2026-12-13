@@ -111,7 +111,7 @@ function appendSceneGuides(container,scene) {
   const refs = new Map();
   for (const entry of scene.entries) {
     for (const card of entry.constraints) {
-      if (!['decision','example'].includes(card.kind)) continue;
+      if (!['decision','example','link'].includes(card.kind)) continue;
       if (!refs.has(card.doc)) refs.set(card.doc,[]);
       refs.get(card.doc).push(entry);
     }
@@ -123,7 +123,11 @@ function appendSceneGuides(container,scene) {
     const doc = review.constraints.documents[id];
     const row = element('div','guide-links');
     row.append(element('span','',doc.title));
-    for (const entry of entries) row.append(lineLink(entry));
+    if (doc.kind === 'link') {
+      const link = sceneLinks.get(doc.title);
+      row.append(element('small','',doc.excerpt));
+      for (const key of link.keys) row.append(sourceLink(key));
+    } else for (const entry of entries) row.append(lineLink(entry));
     index.append(row);
   }
   container.append(index);
@@ -132,17 +136,12 @@ function appendSceneGuides(container,scene) {
 function passGuidance(box) {
   const docs = Object.values(review.constraints.documents);
   const group = element('div','pass-guides');
-  for (const [label, workflow, standard] of [
-    ['对照校','第一遍：对照校','对照校'], ['冷读','第二遍：冷读','冷读'],
-    ['朗读','第三遍：朗读','朗读'], ['声线','H 场景另加一遍','声线／H 场景']
-  ]) {
+  for (const title of ['第一遍：对照校','第二遍：冷读','第三遍：朗读','H 场景另加一遍']) {
+    const doc = docs.find(d => d.path.endsWith('/translation-style.md') && d.title === title);
+    if (!doc) continue;
     const detail = element('details');
-    detail.append(element('summary','',`${label}要点与通过标准`));
-    for (const [file,title] of [['translation-style.md',workflow],['rubric.md',standard]]) {
-      const doc = docs.find(d => d.path.endsWith(`/${file}`) && d.title === title);
-      if (doc) detail.append(element('p','doc-excerpt',guideText(doc)),makeCitation(doc));
-    }
-    if (detail.childElementCount > 1) group.append(detail);
+    detail.append(element('summary','',title),element('p','doc-excerpt',guideText(doc)),makeCitation(doc));
+    group.append(detail);
   }
   if (group.childElementCount) box.append(group);
 }

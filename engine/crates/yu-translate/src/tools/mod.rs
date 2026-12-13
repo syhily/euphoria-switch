@@ -13,6 +13,7 @@ use std::{
 mod merge;
 mod names;
 mod normalize;
+pub(crate) use normalize::spacing;
 mod proof;
 mod qa;
 mod scan;
@@ -22,6 +23,7 @@ mod tests;
 mod validate;
 
 pub const HELP: &str = "yu-translate validate    数据完整性、名签、标点注册和 ruby
+yu-translate rules       术语规则与关联译文
 yu-translate sync-names  同步 v2 角色名签与识别记号
 yu-translate qa          质量报告、同句异译、决策一致性
 yu-translate split       拆分 text*.jsonl 或检查场景
@@ -31,10 +33,23 @@ yu-translate scan        特殊表达及多版本分歧
 使用 yu-translate <命令> --help 查看参数";
 
 struct Project {
+    root: PathBuf,
     input: PathBuf,
     reports: PathBuf,
 }
 impl Project {
+    fn catalog(&self) -> Result<crate::terms::Catalog> {
+        Ok(self.documents()?.catalog)
+    }
+    fn documents(&self) -> Result<crate::review::documents::Index> {
+        for name in ["glossary.md", "terminology.md"] {
+            ensure!(
+                self.root.join("docs/translate").join(name).is_file(),
+                "缺少 docs/translate/{name}"
+            );
+        }
+        crate::review::documents::Index::load(&self.root)
+    }
     fn scene(&self, sid: u32, suffix: &str) -> PathBuf {
         self.input.join(format!("scenes/s{sid}{suffix}.jsonl"))
     }
@@ -79,10 +94,11 @@ struct Versions {
 }
 impl Versions {
     fn load(path: impl Fn(&str) -> PathBuf) -> Result<Self> {
+        let aux = path("").file_stem().is_some_and(|s| s == "choices" || s == "literals");
         Ok(Self {
             text: read(&path(""))?,
-            jp: field(read(&path(".jp"))?, "japanese"),
-            human: field(read(&path(".human"))?, "human"),
+            jp: field(read(&path(".jp"))?, if aux { "text" } else { "japanese" }),
+            human: field(read(&path(".human"))?, if aux { "text" } else { "human" }),
         })
     }
     fn entries(&self) -> impl Iterator<Item = (&Value, &str, &str, &str)> {
@@ -179,6 +195,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         let usage = match cmd {
             "validate" => "[--strict] [--mark M]... [--source-mark M]...\n    [--ruby-open S] [--ruby-mid S] [--ruby-close S] [--two-part-separator S]",
             "sync-names" => "[--check | --apply]  按 characters.jsonl 同步已有注册点与名签，默认只检查",
+            "rules" => "[--check | --related 日文]  核验 Markdown 或按日文查询关联译法",
             "qa" => "[--strict] [--output DIR]",
             "split" => "[--check | --apply]  默认只检查，--apply 才写入 scenes/",
             "normalize" => "[--check | --apply] [--spacing-only | --punctuation-only]  默认只检查",
@@ -195,6 +212,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         .find(|p| p.join("switch/assets/translate").is_dir())
         .unwrap_or(&here);
     let project = Project {
+        root: root.into(),
         input: option(&mut args, "--input")?
             .map(PathBuf::from)
             .unwrap_or_else(|| root.join("switch/assets/translate")),
@@ -205,6 +223,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     match cmd {
         "validate" => validate::run(&project, args),
         "sync-names" => names::run(&project, args),
+        "rules" => qa::rules(&project, args),
         "qa" => qa::run(&project, args),
         "split" => split::run(&project, args),
         "normalize" => normalize::run(&project, args),

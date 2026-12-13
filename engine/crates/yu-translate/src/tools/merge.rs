@@ -89,6 +89,7 @@ fn dump(sid: u32, v: &Versions) {
     }
 }
 pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
+    let catalog = p.catalog()?;
     let jp = field(read(&p.scene(sid, ".jp"))?, "japanese");
     let rows = read(&p.scene(sid, ""))?;
     let keys: HashSet<_> = rows.iter().map(key).collect();
@@ -104,6 +105,7 @@ pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
         ensure!(keys.contains(k) && jp.contains_key(k), "L{n}: s{sid} 缺少 {k}");
         ensure!(seen.insert(k), "L{n}: {k} 重复");
         let fixed = normalize::decision(text).with_context(|| format!("L{n}: {k}"))?;
+        catalog.enforce(k, &jp[k], &fixed)?;
         decisions.push(json!({"key":k,"text":fixed}));
     }
     ensure!(!decisions.is_empty(), "输入为空，保留已有决策");
@@ -112,6 +114,8 @@ pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
     Ok(())
 }
 fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
+    let docs = p.documents()?;
+    let catalog = &docs.catalog;
     let mut corpus = p.all()?;
     let mut pending = vec![];
     let mut decisions = vec![];
@@ -129,6 +133,7 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
             let row = by_key.get_mut(k).with_context(|| format!("s{sid} 不存在 {k}"))?;
             ensure!(corpus.jp.contains_key(k), "{k} 缺少日文原文");
             let fixed = normalize::decision(val(&d, "text")).with_context(|| k.to_owned())?;
+            catalog.enforce(k, &corpus.jp[k], &fixed)?;
             if row["translation"] != fixed {
                 row["translation"] = json!(fixed);
                 indexes.get_mut(k).context("场景已变化")?["translation"] = json!(fixed);
@@ -140,6 +145,15 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
         if start != changed {
             pending.push((path, serialize(&rows)));
         }
+    }
+    for link in docs.mismatches(&corpus.text) {
+        ensure!(
+            !link.keys.iter().any(|k| seen.contains(k)),
+            "{} · {} 需逐字一致：{}",
+            link.doc,
+            link.title,
+            link.keys.join("、")
+        );
     }
     let warnings = qa::warnings(&corpus, &decisions);
     if !check {
@@ -184,12 +198,13 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             } else {
                 select(p.ids()?, &args, false)?
             };
+            let catalog = (mode == "scan").then(|| p.catalog()).transpose()?;
             let dir = p.reports.join("merge/review");
             for &sid in &ids {
                 let v = Versions::load(|s| p.scene(sid, s))?;
                 match mode.as_str() {
                     "dump" => dump(sid, &v),
-                    "scan" => proof::scan(sid, &v),
+                    "scan" => proof::scan(sid, &v, catalog.as_ref().unwrap()),
                     _ => save(&dir.join(format!("s{sid}.txt")), &export(sid, &v))?,
                 }
             }

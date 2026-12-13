@@ -29,14 +29,25 @@ fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     Ok(p)
 }
 
-fn view(scene: &Scene, docs: &documents::Index, meta: &[&str], human: &BTreeMap<String, String>) -> Result<Value> {
+fn view(
+    scene: &Scene,
+    docs: &documents::Index,
+    meta: &documents::SceneInfo,
+    first: Option<usize>,
+    human: &BTreeMap<String, String>,
+) -> Result<Value> {
     let sid = &scene.id;
     let num = sid.trim_start_matches('s').parse().unwrap_or(0);
     let heads: BTreeMap<_, _> = scene.head.iter().map(|row| (key(row), translation(row))).collect();
-    let col = |i: usize| meta.get(i).copied().unwrap_or("");
-    let first = col(2).parse::<usize>().ok().filter(|&n| {
-        n > 0 && n.checked_add(scene.work.len()) == col(3).parse::<usize>().ok().and_then(|last| last.checked_add(1))
-    });
+    let sample = scene
+        .work
+        .iter()
+        .find(|r| key(r) == meta.sample_key)
+        .and_then(translation)
+        .unwrap_or("")
+        .chars()
+        .take(52)
+        .collect::<String>();
     let mut entries = vec![];
     let mut count = 0;
     let mut summary = json!({"introduced":0,"fixed":0,"both":0,"review":0,"reference":0});
@@ -72,11 +83,11 @@ fn view(scene: &Scene, docs: &documents::Index, meta: &[&str], human: &BTreeMap<
     }
     let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
     Ok(json!({
-        "id":sid,"path":scene.path,"segment":col(1),"stage":docs.stage(num),"route":docs.route(num),
+        "id":sid,"path":scene.path,"segment":meta.segment,"stage":docs.stage(num),"route":docs.route(num),
         "hLines":scene.h,"hReview":scene.h>0 || docs.has_guide(num,"key"),
         "emotional":docs.emotional(num) && scene.h==0 && !docs.has_guide(num,"key"),
-        "speakers":col(6),"sample":col(7),"changeCount":count,"entries":entries,"constraintSummary":summary,
-        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(col(6), sid),"blocks":blocks
+        "speakers":&meta.speakers,"sample":sample,"sampleKey":meta.sample_key,"changeCount":count,"entries":entries,"constraintSummary":summary,
+        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(&meta.speakers, sid),"blocks":blocks
     }))
 }
 
@@ -112,29 +123,25 @@ impl Review {
                 }
             }
         }
-        let mut docs = documents::Index::load(root)?;
-        let tsv = String::from_utf8(optional(&root.join("docs/translate/scene-index.tsv"))?.unwrap_or_default())?;
-        if !tsv.is_empty() {
-            docs.record_index(&tsv);
+        let docs = documents::Index::load(root)?;
+        let mut starts = BTreeMap::new();
+        let mut first = 1;
+        if root.join(SCENES).is_dir() {
+            for file in crate::scene_files(&root.join(SCENES)).map_err(anyhow::Error::msg)? {
+                let id = file.file_stem().unwrap().to_str().unwrap();
+                let path = safe_path(root, &format!("{SCENES}/{id}.jsonl"))?;
+                let count = std::fs::read_to_string(path)?
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .count();
+                starts.insert(id.to_owned(), (first, count));
+                first += count;
+            }
         }
-        let mut metadata = BTreeMap::new();
-        for (i, line) in tsv.lines().enumerate().skip(1) {
-            let cols: Vec<_> = line.splitn(8, '\t').collect();
-            ensure!(
-                cols.len() == 8 && cols[0].parse::<u32>().is_ok(),
-                "scene-index.tsv:{} 无效场景记录",
-                i + 1
-            );
-            let id = format!("s{}", cols[0]);
-            ensure!(
-                metadata.insert(id.clone(), cols).is_none(),
-                "scene-index.tsv:{} 重复场景 {id}",
-                i + 1
-            );
-        }
-        let stages: BTreeMap<_, _> = metadata
+        let stages: BTreeMap<_, _> = docs
+            .scenes
             .keys()
-            .map(|id| (id, docs.stage(id[1..].parse().unwrap_or(0))))
+            .map(|&id| (format!("s{id}"), docs.stage(id)))
             .collect();
         let mut scenes = BTreeMap::new();
         let mut views = vec![];
@@ -170,7 +177,15 @@ impl Review {
             };
             let jp = reference("jp.jsonl", "japanese")?;
             let human = reference("human.jsonl", "human")?;
-            let meta = metadata.get(&id).map_or(&[][..], Vec::as_slice);
+            let empty = documents::SceneInfo::default();
+            let meta = id
+                .strip_prefix('s')
+                .and_then(|s| docs.scenes.get(&s.parse().ok()?))
+                .unwrap_or(&empty);
+            let first = starts
+                .get(&id)
+                .filter(|(_, n)| *n == work.len())
+                .map(|(first, _)| *first);
             let mut scene = Scene {
                 id: id.clone(),
                 path: path.clone(),
@@ -180,11 +195,11 @@ impl Review {
                 work,
                 head: rows(&head)?,
                 jp,
-                h: meta.get(5).and_then(|s| s.parse().ok()).unwrap_or(0),
+                h: meta.h,
                 pairs: BTreeMap::new(),
             };
             scene.index();
-            let data = view(&scene, &docs, meta, &human)?;
+            let data = view(&scene, &docs, meta, first, &human)?;
             let changes = data["changeCount"].as_u64().unwrap();
             if changes == 0
                 && !(full
@@ -218,12 +233,28 @@ impl Review {
         if slots.is_null() {
             eprintln!("未加载脚本称呼插值，预览仅显示稿件正文");
         }
-        let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.terms,"slots":slots,"engineLayout":true});
-        public["routes"] = json!(metadata
+        let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.catalog.terms(),"slots":slots,"engineLayout":true});
+        public["routes"] = json!(docs
+            .scenes
             .keys()
-            .map(|id| (id, docs.route(id[1..].parse().unwrap_or(0))))
+            .map(|&id| (format!("s{id}"), docs.route(id)))
             .collect::<BTreeMap<_, _>>());
         public["constraints"] = docs.metadata();
+        let mut related = BTreeMap::<&str, BTreeSet<&str>>::new();
+        for row in corpus.as_array().unwrap().iter().filter(|r| !r[2].is_null()) {
+            for group in docs.catalog.groups(row[1].as_str().unwrap()) {
+                related.entry(group).or_default().insert(row[0].as_str().unwrap());
+            }
+        }
+        for scene in scenes.values() {
+            for (key, jp) in &scene.jp {
+                for group in docs.catalog.groups(jp) {
+                    related.entry(group).or_default().insert(key);
+                }
+            }
+        }
+        public["sceneLinks"] = json!(docs.links);
+        public["related"] = json!(related);
         public["corpus"] = corpus;
         public["scenes"] = Value::Array(views);
         if let Some(pr) = &opt.pr {
@@ -381,6 +412,49 @@ impl Review {
         result["choices"] = json!(self.store.applied);
         Ok(result)
     }
+    pub(super) fn check_replays(&self, choices: &Choices) -> Result<()> {
+        let mut cache = BTreeMap::new();
+        for link in self.docs.links.iter().filter(|g| g.exact) {
+            let selected = |k: &str| choices.get(k.split(':').nth(1)?).and_then(|c| c.get(k));
+            if !link.keys.iter().any(|k| selected(k).is_some()) {
+                continue;
+            }
+            let mut texts = BTreeSet::new();
+            for k in &link.keys {
+                let sid = k.split(':').nth(1).context("缺少场号")?;
+                let text = if let Some(choice) = selected(k) {
+                    self.scene(sid)?
+                        .resolve(k, choice)?
+                        .as_ref()
+                        .and_then(translation)
+                        .map(str::to_owned)
+                } else if let Some(scene) = self.scenes.get(sid) {
+                    scene
+                        .head
+                        .iter()
+                        .find(|r| key(r) == k)
+                        .and_then(translation)
+                        .map(str::to_owned)
+                } else {
+                    if !cache.contains_key(sid) {
+                        let path = format!("{SCENES}/{sid}.jsonl");
+                        let bytes = git::bytes(&self.opt.root, &["show", &format!("{}:{path}", self.head)])?;
+                        cache.insert(sid, field(parse_rows(&bytes, &path)?, "translation"));
+                    }
+                    cache[sid].get(k).cloned()
+                };
+                texts.insert(text.with_context(|| format!("{} 缺少关联正文 {k}", link.doc))?);
+            }
+            ensure!(
+                texts.len() == 1,
+                "{} · {} 需逐字一致：{}",
+                link.doc,
+                link.title,
+                link.keys.join("、")
+            );
+        }
+        Ok(())
+    }
     fn commit(&mut self, p: &Value, choices: Choices) -> Result<Value> {
         self.check_head()?;
         let msg = p["message"].as_str().unwrap_or_default().trim();
@@ -394,7 +468,11 @@ impl Review {
             self.snapshot(scene)?;
             for (key, choice) in selected {
                 if let Some(row) = scene.resolve(key, choice)? {
-                    quality::validate(scene, key, translation(&row).unwrap_or(""), &p["dispositions"])?;
+                    let text = translation(&row).unwrap_or("");
+                    quality::validate(scene, key, text, &p["dispositions"])?;
+                    self.docs
+                        .catalog
+                        .enforce(key, scene.jp.get(key).map_or("", String::as_str), text)?;
                 }
             }
             let rows = scene.merged(selected, true)?;
@@ -403,6 +481,7 @@ impl Review {
             }
         }
         ensure!(!files.is_empty(), "所选条目与当前提交一致，没有可提交的改动");
+        self.check_replays(&choices)?;
         if self.opt.pr.is_some() {
             for args in [
                 vec!["diff", "--name-only", "HEAD", "--"],
@@ -459,6 +538,17 @@ impl Review {
         let choices = || serde_json::from_value::<Choices>(p["choices"].clone()).context("无效的审校选择");
         match route {
             "check" => self.check(&p),
+            "check-related" => {
+                let rows = p["rows"].as_array().context("缺少关联译文")?;
+                ensure!(!rows.is_empty(), "未选择条目");
+                let mut checked = BTreeMap::new();
+                for row in rows {
+                    let result = self.check(row)?;
+                    let k = row["key"].as_str().context("缺少 key")?;
+                    ensure!(checked.insert(k, result).is_none(), "重复条目 {k}");
+                }
+                Ok(json!(checked))
+            }
             "layout" => layout::preview(&p),
             "notebook" => self.store.save_book(&p),
             "session" => {

@@ -1,6 +1,7 @@
 const corpusIndex = new Map();
 const strictTerms = [];
 function initializeCorpus() {
+  indexRelated();
   const slots = review.slots || {};
   let previous;
   for (const [key, jp, cn] of review.corpus) {
@@ -38,6 +39,13 @@ function recount(scene) {
   const choices = choicesFor(scene.id);
   for (const e of scene.entries) e.changed = e.initialChange || Boolean(choices[e.key]);
   scene.changeCount = scene.entries.filter(e => e.changed).length;
+  if (scene.sampleKey) {
+    scene.sample = Array.from(currentText(scene.sampleKey) || '').slice(0,52).join('');
+    const {lead} = sceneGuides(scene);
+    if (!lead || !['key','emotion'].includes(lead.kind)) {
+      $(`tab-${scene.id}`).querySelector('.sample').replaceChildren(scene.sample || scene.stage);
+    }
+  }
 }
 
 function currentText(key) {
@@ -114,6 +122,7 @@ function inspect(key, tab = 'source', arg = '') {
     if (entry.human) source.append(element('small','','真人参考'),element('p','',entry.human));
     body.append(source);
   }
+  if (!cold) relatedTranslations(body, entry, tab);
   const choice = choicesFor(scene.id)[key];
   const cn = finalText(scene,entry);
   body.append(element('small','',`${entry.initialChange ? '' : '原未变更 · '}${choiceLabel(choice)}`),element('p','current-cn',cn === null ? '（删除）' : cn));

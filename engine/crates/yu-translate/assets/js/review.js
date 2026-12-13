@@ -237,15 +237,14 @@ function updateProgress() {
   if (!scene || panel.hidden) return;
   const count = reviewedCount(scene);
   $('scene-progress').textContent=sceneStatus(scene).label;
-  const scored = scene.blocks.filter(block => {
-    const saved = state.blockReviews[blockReviewKey(scene, block)];
-    return saved && review.constraints.dimensions.every(d => saved.scores[d]);
-  }).length;
+  const sample = $('scene-sample');
+  sample.replaceChildren(`${scene.segment} · ${scene.route} · ${scene.entries.length} 句，${scene.changeCount} 处变更`);
+  if (scene.sampleKey && state.reviewMode !== 'cold') sample.append('　', sourceLink(scene.sampleKey), ` ${scene.sample}`);
   $("zen-progress").textContent = `${scene.id} · ${count} / ${scene.changeCount}`;
   if (!$("pass-panel").hidden) renderPasses();
   if (!$("write-panel").hidden) preflight();
   const stats = scene.constraintSummary;
-  $("constraint-overview-status").textContent = `新增问题 ${stats.introduced}　修复 ${stats.fixed}　待判断 ${stats.review}　评分 ${scored}/${scene.blocks.length}`;
+  $("constraint-overview-status").textContent = `新增问题 ${stats.introduced}　修复 ${stats.fixed}　待判断 ${stats.review}`;
 }
 
 function appendDiff(node, text, opcodes, side) {
@@ -354,13 +353,13 @@ function makeConstraintDetails(scene, entry) {
     const node = element("article", `constraint-card ${card.status}`);
     const head = element("div", "constraint-card-head");
     head.append(element("strong", "", card.title));
-    const label = {focus:'本场要点',sequence:'前后场连读',voice:'角色转折',decision:'既有判例',example:'声线例句'}[card.kind];
+    const label = {link:'逐句关联',focus:'本场要点',sequence:'前后场连读',voice:'角色转折',decision:'既有判例',example:'声线例句'}[card.kind];
     if (label) node.dataset.guide = card.kind;
     head.append(element("span", "constraint-status", label || constraintLabel(card.status)));
     if (card.kind === "qa") head.append(element("span", "severity-label", card.severity));
     node.append(head);
     if (card.source || card.expected) {
-      node.append(element("p", "", [card.source && `${card.before != null || card.after != null ? "译文用词" : "原文命中"}：${card.source}`, card.expected && `建议译法：${card.expected}`].filter(Boolean).join("\n")));
+      node.append(element("p", "", [card.source && `${card.level === 'hard' ? "译文用词" : "原文命中"}：${card.source}`, card.expected && `建议译法：${card.expected}`].filter(Boolean).join("\n")));
     }
     if (card.trend) {
       node.append(element("p", "", card.trend === "fixed" ? "变更稿开始采用表内译法，仍需确认当前语境。" : "变更稿不再出现表内译法，需确认是否为有意变通。"));
@@ -413,42 +412,16 @@ function blockReviewKey(scene, block) {
 
 function makeBlockReview(scene, block) {
   const key = blockReviewKey(scene, block);
-  const saved = state.blockReviews[key] || { scores: {}, note: "" };
+  const saved = state.blockReviews[key] || { note: "" };
   const details = element("details", "block-review");
-  const scoreCount = Object.keys(saved.scores).filter(k => saved.scores[k]).length;
-  details.classList.toggle("scored", scoreCount === 5);
-  details.append(element("summary", "", `块 ${block.number} · ${block.startKey} → ${block.endKey} · 变更 ${block.changedCount} · 评分 ${scoreCount}/5`));
+  details.append(element("summary", "", `块 ${block.number} · ${block.startKey} → ${block.endKey} · 变更 ${block.changedCount}`));
   const content = element("div", "block-review-content");
-  const scores = element("div", "score-grid");
-  const labels = { accuracy: "准确性", naturalness: "自然度", voice: "角色声线", rhythm: "节奏", scene: "场景贴合" };
-  for (const dimension of review.constraints.dimensions) {
-    const label = element("label", "", labels[dimension]);
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", `块 ${block.number} ${labels[dimension]}评分`);
-    for (const [value, text] of [["", "未评分"], ["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]]) {
-      const option = element("option", "", text);
-      option.value = value;
-      select.append(option);
-    }
-    select.value = saved.scores[dimension] || "";
-    select.addEventListener("change", () => {
-      const current = state.blockReviews[key] || saved;
-      const next = Object.assign({}, current.scores, { [dimension]: select.value });
-      change(`${scene.id} · ${labels[dimension]}评分`, [patch("blockReviews", key, { scores: next, note: current.note })], false);
-      const count = Object.keys(next).filter(k => next[k]).length;
-      details.querySelector("summary").textContent = `块 ${block.number} · ${block.startKey} → ${block.endKey} · 变更 ${block.changedCount} · 评分 ${count}/5`;
-    });
-    label.append(select);
-    scores.append(label);
-  }
-  content.append(scores);
-  const noteLabel = element("label", "block-note-label", "评分理由／待修 key");
+  const noteLabel = element("label", "block-note-label", "批注／待修 key");
   const note = element("textarea", "block-note");
   note.rows = 2;
   note.value = saved.note || "";
   note.addEventListener("change", () => {
-    const current = state.blockReviews[key] || saved;
-    change(`${scene.id} · 评分理由`, [patch("blockReviews", key, { scores: current.scores, note: note.value })], false);
+    change(`${scene.id} · 分块批注`, [patch("blockReviews", key, note.value ? { note: note.value } : null)], false);
   });
   noteLabel.append(note);
   content.append(noteLabel);
@@ -516,7 +489,7 @@ function renderSceneConstraints(scene) {
     container.append(section);
   }
   const blocks = element("section", "constraint-section");
-  blocks.append(element("h3", "", "连续块评分（每块最多 25 个 key）"));
+  blocks.append(element("h3", "", "分块批注（每块最多 25 个 key）"));
   const list = element("div", "block-list");
   for (const block of scene.blocks) list.append(makeBlockReview(scene, block));
   blocks.append(list);
@@ -585,7 +558,6 @@ function renderScene(scene) {
   $("scene-title").textContent = scene.id;
   $("scene-kicker").textContent = scene.stage;
   $("scene-meta").textContent = [scene.path, scene.speakers].filter(Boolean).join("　");
-  $("scene-sample").textContent = `${scene.sample}　共 ${scene.entries.length} 句，${scene.changeCount} 处变更`;
   document.body.dataset.reviewMode = state.reviewMode;
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.reviewMode));
   $("mode-description").textContent = review.constraints.modes.find(mode => mode.id === state.reviewMode).description;

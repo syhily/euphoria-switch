@@ -47,19 +47,11 @@ impl Index {
             .map(|s| s.trim().trim_matches('`'))
             .collect();
         let (kind, scope, title, body) = match (file, cells.as_slice()) {
-            ("scenes.md", [route, scope]) if section == "路线" => {
-                for sid in numbers(scope) {
-                    self.routes.insert(sid, route.to_string());
-                }
-                return;
-            }
+            ("scenes.md", [scope, "H", event, note]) => ("key", *scope, event.to_string(), note.to_string()),
+            ("scenes.md", [scope, "情感", event, note]) => ("emotion", *scope, event.to_string(), note.to_string()),
             ("scenes.md", [stage, scope, event, note]) => {
                 ("stage", *scope, stage.to_string(), format!("{event}。{note}"))
             }
-            ("scenes.md", [scope, cast, event, _, _, note]) => {
-                ("key", *scope, format!("{cast} · {event}"), note.to_string())
-            }
-            ("scenes.md", [scope, event, note]) => ("emotion", *scope, event.to_string(), note.to_string()),
             ("h-scene-review.md", [scope, note]) => ("sequence", *scope, section.to_string(), note.to_string()),
             ("style-guide.md", [name, habit, turns]) if section.starts_with("角色口吻与转折") => {
                 self.voice_turns(n, name, habit, turns);

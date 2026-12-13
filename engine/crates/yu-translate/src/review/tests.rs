@@ -20,8 +20,8 @@ impl Fixture {
         let docs = root.join("docs/translate");
         fs::create_dir_all(&docs)?;
         fs::write(
-            docs.join("scene-index.tsv"),
-            "id\tsegment\tfirst\tlast\ttotal\th\tcast\tsample\n1\tseg01\t1\t3\t3\t0\t惠辅\t样例\n",
+            docs.join("scenes.md"),
+            "## 分段索引\n### seg01\n| 场景 | H 行 | 主要说话人 | 样例 key |\n| --- | ---: | --- | --- |\n| s1 | 0 | 惠辅 | `word:s1:pc1` |\n",
         )?;
         fs::write(
             docs.join("glossary.md"),
@@ -135,7 +135,7 @@ fn references_are_precise() -> Result<()> {
 fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     let f = Fixture::new()?;
     let dir = f.root().join("docs/translate");
-    fs::write(dir.join("scenes.md"),"## 剧情阶段\n| 大场 | 1–5、7 | 过场 | 回顾 |\n| 支线 | 1–2 | 改称 | 先称姓 |\n## 关键 H 场景\n| 1 | 甲 | 问答 | 88–95 | 0 | pc1、3 放慢，接 s2:pc4 |\n## 情感场景\n| 2–3 | 争执 | 接 s1 |\n")?;
+    fs::write(dir.join("scenes.md"),"## 剧情阶段\n| 阶段 | 场号范围 | 剧情 | 对读重点 |\n| 大场 | 1–5、7 | 过场 | 回顾 |\n| 支线 | 1–2 | 改称 | 先称姓 |\n## 关键场景\n| 场景 | 类型 | 事件 | 审校要点 |\n| s1 | H | 甲 · 问答 | pc1、3 放慢，接 s2:pc4 |\n| s2–3 | 情感 | 争执 | 接 s1 |\n")?;
     fs::write(dir.join("h-scene-review.md"), "## 甲与乙\n| s1 → s3 | 先急后缓 |\n")?;
     fs::write(
         dir.join("style-guide.md"),
@@ -152,7 +152,7 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     let scene = &page["scenes"][0];
     assert_eq!(scene["hReview"], true);
     assert_eq!(scene["hLines"], 0);
-    assert_eq!(scene["guides"][0], "scenes.md:L5");
+    assert_eq!(scene["guides"][0], "scenes.md:L7");
     let cards = |i: usize| scene["entries"][i]["constraints"].as_array().unwrap();
     for i in [0, 1] {
         assert!(cards(i).iter().any(|c| c["kind"] == "focus"));
@@ -169,7 +169,7 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
 fn links_sources_and_preserves_scope_and_ambiguous_terms() -> Result<()> {
     let f = Fixture::new()?;
     let dir = f.root().join("docs/translate");
-    fs::write(dir.join("scenes.md"), "## 路线\n| 支线 | 1–3 |\n")?;
+    fs::write(dir.join("scenes.md"), "## 路线\n| 路线 | 场号范围 |\n| 支线 | 1–3 |\n")?;
     fs::write(
         dir.join("h-scene-review.md"),
         "## 连读\n| s1 → s3 | pc1 开头。s3:pc4 回应。 |\n",
@@ -227,29 +227,56 @@ fn grouped_quotes_require_matching_text_and_explicit_endpoints() -> Result<()> {
     Ok(())
 }
 #[test]
+fn scene_samples_and_replays_use_exact_keys() -> Result<()> {
+    let f = Fixture::new()?;
+    let path = f.root().join("docs/translate/scenes.md");
+    let md = fs::read_to_string(&path)?.replace("word:s1:pc1", "word:s1:pc3");
+    fs::write(&path,format!("{md}\n## 逐句关联\n| 核对方式 | 事件 | 对应 key | 取舍依据 |\n| --- | --- | --- | --- |\n| 逐字 | 回放 | `word:s1:pc1`、`word:s1:pc3` | 同句 |\n| 对读 | 称呼 | `word:s1:pc3`、`word:s1:pc4` | 允许变体 |\n"))?;
+    let r = f.review()?;
+    let p = public(&r);
+    assert_eq!(p["scenes"][0]["sampleKey"], "word:s1:pc3");
+    assert_eq!(p["scenes"][0]["sample"], "未变更");
+    assert_eq!(p["sceneLinks"].as_array().unwrap().len(), 2);
+    assert_eq!(r.docs.mismatches(&r.scenes["s1"].work).len(), 1);
+    assert!(r
+        .check_replays(&serde_json::from_value(json!({"s1":{"word:s1:pc1":"new"}}))?)
+        .is_err());
+    r.check_replays(&serde_json::from_value(
+        json!({"s1":{"word:s1:pc1":"new","word:s1:pc3":{"kind":"custom","base":"new","text":"审定译法"}}}),
+    )?)?;
+    fs::write(&path, md.replace("word:s1:pc3", "word:s2:pc3"))?;
+    assert!(documents::Index::load(f.root()).is_err());
+    Ok(())
+}
+#[test]
 fn manuscript_numbers_follow_record_order_across_fragments() -> Result<()> {
     let f = Fixture::new()?;
-    let index = f.root().join("docs/translate/scene-index.tsv");
-    let set_range = |end| {
-        fs::write(
-            &index,
-            format!("id\tsegment\tfirst\tlast\ttotal\th\tcast\tsample\n1\tseg01\t101\t{end}\t3\t0\t惠辅\t样例\n"),
-        )
-    };
-    set_range(103)?;
+    let earlier = f.root().join(SCENES).join("s0.jsonl");
+    fs::write(
+        &earlier,
+        serialize(
+            &(0..100)
+                .map(|n| json!({"key":format!("word:s0:pc{n}"),"translation":"前文"}))
+                .collect::<Vec<_>>(),
+        ),
+    )?;
     let mut rows = parse_rows(&f.file(), FILE)?;
     for (row, line) in rows.iter_mut().zip([1, 1, 2]) {
         row["line"] = json!(line);
     }
     fs::write(f.root().join(FILE), serialize(&rows))?;
     let page = public(&f.review()?);
-    let entries = &page["scenes"][0]["entries"];
+    let scene = page["scenes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "s1")
+        .unwrap();
+    let entries = &scene["entries"];
     assert_eq!(entries[0]["globalLine"], 101);
     assert_eq!(entries[1]["globalLine"], 102);
     assert_eq!(entries[2]["globalLine"], 103);
     assert!(entries[3]["globalLine"].is_null());
-    set_range(104)?;
-    assert!(public(&f.review()?)["scenes"][0]["entries"][0]["globalLine"].is_null());
     Ok(())
 }
 #[test]
@@ -366,6 +393,32 @@ fn preview_matches_selected_commit() -> Result<()> {
         rows(&[(1, "审定译法"), (2, "原乙"), (3, "补改")])
     );
     assert_eq!(f.file(), rows(&[(1, "审定译法"), (3, "补改"), (4, "新增")]));
+    Ok(())
+}
+#[test]
+fn related_decisions_share_checks_and_commit_guard() -> Result<()> {
+    let f = Fixture::new()?;
+    fs::write(f.root().join("docs/translate/glossary.md"),"## 机制\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n| 解錠者 | 解锁者 | 固定 | — |\n| 個室 | 单间／房间 | 固定 | — |\n")?;
+    fs::write(
+        f.root().join("docs/translate/terminology.md"),
+        "## 关联\n| 词组 | 日文词形 |\n| --- | --- |\n| 游戏 | 解錠者、個室 |\n",
+    )?;
+    let mut r = f.review()?;
+    assert_eq!(public(&r)["related"]["游戏"], json!(["word:s1:pc1", "word:s1:pc2"]));
+    let checked = request(
+        &mut r,
+        "check-related",
+        json!({"rows":[{"scene":"s1","key":"word:s1:pc1","text":"开锁者"},{"scene":"s1","key":"word:s1:pc2","text":"房间"}]}),
+    )?;
+    assert_eq!(checked["word:s1:pc1"]["cards"][0]["severity"], "hard");
+    assert!(checked["word:s1:pc2"]["cards"][0]["after"].is_null());
+    let err = request(
+        &mut r,
+        "commit",
+        json!({"message":"invalid","choices":{"s1":{"word:s1:pc1":"new"}}}),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("解锁者"));
     Ok(())
 }
 #[test]

@@ -1,0 +1,258 @@
+use anyhow::{bail, ensure, Context, Result};
+use regex::Regex;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+
+mod markdown;
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Level {
+    Hard,
+    Required,
+    Review,
+    Reference,
+}
+impl Level {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Hard => "hard",
+            Self::Required => "required",
+            Self::Review => "review",
+            Self::Reference => "reference",
+        }
+    }
+    pub fn blocking(self) -> bool {
+        matches!(self, Self::Hard | Self::Required)
+    }
+}
+#[derive(Debug)]
+struct Rule {
+    source: String,
+    expected: String,
+    level: Level,
+    doc: String,
+    scope: Scope,
+    reason: String,
+}
+#[derive(Debug, Default, PartialEq, Eq)]
+enum Scope {
+    #[default]
+    All,
+    Pc(u32, u32, u32),
+    Scene(u32, u32),
+    Speaker(String),
+    Route(String),
+    Stage(String),
+    Adult(bool),
+    Source(String),
+}
+#[derive(Default)]
+pub(crate) struct Catalog {
+    rules: BTreeMap<String, Vec<Rule>>,
+    bans: BTreeMap<String, Vec<Rule>>,
+    exceptions: BTreeMap<String, Vec<String>>,
+    overrides: BTreeMap<String, Vec<Rule>>,
+    groups: BTreeMap<String, String>,
+    restricted: Vec<(Rule, Vec<String>, Vec<Scope>)>,
+    jp: Option<Regex>,
+    cn: Option<Regex>,
+    scenes: BTreeMap<u32, (String, String, bool)>,
+}
+#[derive(Debug)]
+pub(crate) struct Finding<'a> {
+    pub level: Level,
+    pub source: &'a str,
+    pub expected: &'a str,
+    pub doc: &'a str,
+    pub reason: &'a str,
+    pub violation: bool,
+}
+impl Finding<'_> {
+    pub fn id(&self) -> String {
+        format!("term:{}:{}", self.source, self.doc)
+    }
+    pub fn message(&self) -> String {
+        let kind = match self.level {
+            Level::Hard => "禁用",
+            Level::Required => "固定",
+            Level::Review => "复核",
+            Level::Reference => "参考",
+        };
+        format!("{kind}：{} → {}", self.source, self.expected)
+    }
+}
+impl Rule {
+    fn finding(&self, violation: bool) -> Finding<'_> {
+        Finding {
+            level: self.level,
+            source: &self.source,
+            expected: &self.expected,
+            doc: &self.doc,
+            reason: &self.reason,
+            violation,
+        }
+    }
+}
+impl Catalog {
+    fn applies(&self, scope: &Scope, key: &str, jp: &str) -> bool {
+        let mut parts = key.split(':');
+        let kind = parts.next();
+        let sid = parts.next().and_then(|s| s.strip_prefix('s')?.parse::<u32>().ok());
+        let pc = parts.next().and_then(|s| s.strip_prefix("pc")?.parse::<u32>().ok());
+        let scene = sid.and_then(|s| self.scenes.get(&s));
+        match scope {
+            Scope::All => true,
+            Scope::Scene(a, b) => sid.is_some_and(|s| (*a..=*b).contains(&s)),
+            Scope::Pc(s, a, b) => kind == Some("word") && sid == Some(*s) && pc.is_some_and(|p| (*a..=*b).contains(&p)),
+            Scope::Speaker(who) => jp
+                .split_once(['「', '『', '（'])
+                .is_some_and(|(name, _)| name.rsplit('／').next() == Some(who)),
+            Scope::Route(route) => scene.is_some_and(|s| &s.0 == route),
+            Scope::Stage(stage) => scene.is_some_and(|s| &s.1 == stage),
+            Scope::Adult(h) => scene.is_some_and(|s| s.2 == *h),
+            Scope::Source(term) => jp.contains(term),
+        }
+    }
+    fn resolve<'a>(&'a self, word: &str, key: &str, jp: &str) -> Option<&'a Rule> {
+        self.overrides
+            .get(word)?
+            .iter()
+            .filter(|r| self.applies(&r.scope, key, jp))
+            .min_by_key(|r| match r.scope {
+                Scope::Pc(..) => 0,
+                Scope::Scene(..) => 1,
+                Scope::Source(_) => 2,
+                Scope::Speaker(_) => 3,
+                _ => 4,
+            })
+    }
+    pub fn evaluate(&self, key: &str, jp: &str, cn: &str) -> Vec<Finding<'_>> {
+        let mut out = vec![];
+        if let Some(re) = &self.cn {
+            for m in re.find_iter(cn) {
+                let word = m.as_str();
+                if self.exceptions.get(word).is_some_and(|xs| {
+                    xs.iter().any(|x| {
+                        x.match_indices(word).any(|(offset, _)| {
+                            m.start()
+                                .checked_sub(offset)
+                                .and_then(|i| cn.get(i..))
+                                .is_some_and(|s| s.starts_with(x))
+                        })
+                    })
+                }) {
+                    continue;
+                }
+                for rule in &self.bans[word] {
+                    if self.applies(&rule.scope, key, jp) && !out.iter().any(|f: &Finding| f.doc == rule.doc) {
+                        out.push(rule.finding(true));
+                    }
+                }
+            }
+        }
+        let Some(re) = &self.jp else { return out };
+        let mut seen = BTreeSet::new();
+        for m in re.find_iter(jp) {
+            let word = m.as_str();
+            if !seen.insert(word) {
+                continue;
+            }
+            let scoped = self.resolve(word, key, jp);
+            let rules = scoped
+                .map(std::slice::from_ref)
+                .unwrap_or_else(|| self.rules[word].as_slice());
+            for rule in rules {
+                let violation = rule.level != Level::Reference && !rule.expected.split('／').any(|t| cn.contains(t));
+                out.push(rule.finding(violation));
+            }
+        }
+        if key.starts_with("word:") {
+            for (rule, words, scopes) in &self.restricted {
+                if cn.contains(&rule.source)
+                    && !(words.iter().any(|w| seen.contains(w.as_str()))
+                        && scopes.iter().any(|s| self.applies(s, key, jp)))
+                {
+                    out.push(rule.finding(true));
+                }
+            }
+        }
+        out
+    }
+    pub fn enforce(&self, key: &str, jp: &str, cn: &str) -> Result<()> {
+        for f in self.evaluate(key, jp, cn) {
+            ensure!(
+                !f.violation || !f.level.blocking(),
+                "{key} · {} · {}",
+                f.message(),
+                f.doc
+            );
+        }
+        Ok(())
+    }
+    pub fn terms(&self) -> Vec<Value> {
+        self.rules.values().flatten().map(|r|json!({"source":r.source,"expected":r.expected,"doc":r.doc,"level":r.level.name(),"group":self.group(&r.source)})).collect()
+    }
+    fn group<'a>(&'a self, word: &'a str) -> &'a str {
+        self.groups.get(word).map_or(word, String::as_str)
+    }
+    pub fn query_groups<'a>(&'a self, jp: &str) -> BTreeSet<&'a str> {
+        let mut groups = self.groups(jp);
+        for group in self.groups.values().filter(|g| g.as_str() == jp) {
+            groups.insert(group);
+        }
+        groups
+    }
+    pub fn groups<'a>(&'a self, jp: &str) -> BTreeSet<&'a str> {
+        self.jp
+            .iter()
+            .flat_map(|re| re.find_iter(jp))
+            .map(|m| self.group(&self.rules[m.as_str()][0].source))
+            .collect()
+    }
+    pub fn audit(&self, rows: &BTreeMap<String, String>) -> Result<()> {
+        let mut used = BTreeSet::new();
+        let mut hits = 0;
+        for (key, jp) in rows {
+            if let Some(re) = &self.jp {
+                for m in re.find_iter(jp) {
+                    hits += 1;
+                    if let Some(rule) = self.resolve(m.as_str(), key, jp) {
+                        used.insert(&rule.doc);
+                    }
+                }
+            }
+        }
+        for (r, words, scopes) in &self.restricted {
+            for scope in scopes {
+                ensure!(
+                    rows.iter().any(|(k, j)| self.applies(scope, k, j)
+                        && self
+                            .jp
+                            .iter()
+                            .flat_map(|re| re.find_iter(j))
+                            .any(|m| words.iter().any(|w| w == m.as_str()))),
+                    "{} 限定范围失效: {scope:?}",
+                    r.doc
+                );
+            }
+        }
+        let stale: Vec<_> = self
+            .overrides
+            .values()
+            .flatten()
+            .filter(|r| !used.contains(&r.doc))
+            .map(|r| format!("{} {}", r.doc, r.source))
+            .collect();
+        ensure!(stale.is_empty(), "范围失效或被覆盖：{}", stale.join("、"));
+        println!(
+            "日文词条 {}，译文限制 {}，语境规则 {}，关联词形 {}，原文命中 {hits} 次",
+            self.rules.len(),
+            self.bans.values().map(Vec::len).sum::<usize>() + self.restricted.len(),
+            used.len(),
+            self.groups.len()
+        );
+        Ok(())
+    }
+}

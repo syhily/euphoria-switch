@@ -1,11 +1,9 @@
 mod guidance;
+mod scenes;
 use super::{model::Scene, *};
 use regex::Regex;
-use std::{
-    collections::{BTreeSet, HashSet},
-    path::Path,
-    sync::LazyLock,
-};
+pub(super) use scenes::SceneInfo;
+use std::{collections::BTreeSet, path::Path, sync::LazyLock};
 
 pub fn policy() -> &'static Value {
     static DATA: LazyLock<Value> =
@@ -22,12 +20,11 @@ pub struct Index {
     voices: BTreeMap<String, (String, String)>,
     examples: BTreeMap<String, Vec<Value>>,
     routes: BTreeMap<u32, String>,
+    pub(super) scenes: BTreeMap<u32, SceneInfo>,
+    pub(crate) links: Vec<scenes::SceneLink>,
     quotations: Vec<Quotation>,
-    pub terms: Vec<Value>,
-    h_terms: Vec<Value>,
-    matcher: Option<Regex>,
+    pub catalog: crate::terms::Catalog,
     sources: BTreeMap<String, String>,
-    lookup: BTreeMap<String, Vec<usize>>,
 }
 struct Quotation {
     keys: Vec<String>,
@@ -54,21 +51,44 @@ fn heading(line: &str) -> Option<(usize, &str)> {
 impl Index {
     pub fn load(root: &Path) -> Result<Self> {
         let mut index = Self::default();
+        let dir = root.join("docs/translate");
+        if dir.join("README.md").exists() {
+            for name in ["glossary.md", "terminology.md", "scenes.md"] {
+                ensure!(dir.join(name).is_file(), "缺少 docs/translate/{name}");
+            }
+        }
         for file in policy()["files"].as_array().unwrap() {
             let name = file.as_str().unwrap();
             let path = root.join("docs/translate").join(name);
             if path.exists() {
                 let raw = std::fs::read_to_string(path)?.replace("\r\n", "\n");
+                if matches!(name, "glossary.md" | "terminology.md") {
+                    index.catalog.parse(name, &raw)?;
+                }
+                if name == "scenes.md" {
+                    index.parse_scenes(&raw)?;
+                }
                 index.parse(name, &raw);
             }
         }
-        let mut sources: Vec<_> = index.lookup.keys().collect();
-        sources.sort_by_key(|s| std::cmp::Reverse(s.chars().count()));
-        if !sources.is_empty() {
-            index.matcher = Some(Regex::new(
-                &sources.iter().map(|x| regex::escape(x)).collect::<Vec<_>>().join("|"),
-            )?);
+        if dir.join("README.md").exists() {
+            ensure!(!index.scenes.is_empty(), "scenes.md 缺少分段索引");
         }
+        let scenes = index
+            .scenes
+            .iter()
+            .map(|(&id, info)| {
+                (
+                    id,
+                    (
+                        index.route(id).to_owned(),
+                        index.stage(id).to_owned(),
+                        info.h > 0 || index.has_guide(id, "key"),
+                    ),
+                )
+            })
+            .collect();
+        index.catalog.compile(scenes)?;
         Ok(index)
     }
     pub fn metadata(&self) -> Value {
@@ -124,7 +144,10 @@ impl Index {
                     json!({"id":section_id,"title":t,"line":n,"path":path,"excerpt":excerpt}),
                 );
             }
-            if title.is_empty() || line.is_empty() || file == "README.md" {
+            if (title.is_empty() && !matches!(file, "glossary.md" | "terminology.md"))
+                || line.is_empty()
+                || matches!(file, "README.md" | "scenes.md")
+            {
                 continue;
             }
             let id = format!("{file}:L{n}");
@@ -133,11 +156,11 @@ impl Index {
                     self.voices.insert(name.into(), (body.into(), section_id.clone()));
                 }
             }
-            if matches!(file, "scenes.md" | "h-scene-review.md")
+            if file == "h-scene-review.md"
                 || (file == "style-guide.md" && section.starts_with("角色口吻与转折") && line.starts_with('|'))
             {
                 if line.starts_with('|') {
-                    self.guide_row(file, if file == "scenes.md" { title } else { section }, n, line);
+                    self.guide_row(file, section, n, line);
                 }
                 continue;
             }
@@ -145,14 +168,17 @@ impl Index {
                 continue;
             }
             let mut refs = BTreeSet::new();
-            for (sid, pcs) in guidance::coordinates(line, owner) {
+            for (sid, pcs) in guidance::coordinates(line, owner)
+                .into_iter()
+                .filter(|_| file != "terminology.md")
+            {
                 if pcs.is_empty() {
                     refs.insert(format!("s{sid}"));
                 } else {
                     refs.extend(pcs.into_iter().map(|pc| format!("word:s{sid}:pc{pc}")));
                 }
             }
-            let term = file == "glossary.md" && self.glossary(section, line, &id);
+            let term = matches!(file, "glossary.md" | "terminology.md") && line.starts_with('|');
             if refs.is_empty() && !term {
                 continue;
             }
@@ -205,57 +231,6 @@ impl Index {
                 self.refs.entry(k).or_default().push(id.clone());
             }
         }
-    }
-    fn glossary(&mut self, section: &str, line: &str, doc: &str) -> bool {
-        if !line.starts_with('|')
-            || !matches!(
-                section,
-                "角色与学校" | "称呼" | "游戏机制与播报" | "剧情、地点与道具" | "H 场景口语化用词"
-            )
-        {
-            return false;
-        }
-        let mut cells = line.trim_matches('|').split('|').map(|s| s.trim().trim_matches('`'));
-        let (Some(src), Some(dest)) = (cells.next(), cells.next()) else {
-            return false;
-        };
-        if matches!(src, "日文" | "原文" | "书面／学术词") || src.trim_matches(['-', ':', ' ']).is_empty() {
-            return false;
-        }
-        let sources = if src.starts_with('≪') {
-            vec![src]
-        } else {
-            src.split('／').collect()
-        };
-        if src.contains('＋') {
-            return true;
-        }
-        let translated = section.starts_with("H ") && cells.next() == Some("译文");
-        let dest = dest.split(['。', '；']).next().unwrap_or_default();
-        let targets: Vec<_> = dest.split('／').collect();
-        for (i, s) in sources.iter().enumerate() {
-            let source = s.split('（').next().unwrap().trim().trim_matches('`');
-            if source.is_empty() {
-                continue;
-            }
-            let expected = if sources.len() == targets.len() {
-                targets[i]
-            } else {
-                dest
-            };
-            let value = json!({"source":source,"expected":expected,"doc":doc});
-            if translated {
-                self.h_terms.push(value);
-            } else {
-                self.lookup.entry(source.to_owned()).or_default().push(self.terms.len());
-                self.terms.push(value);
-            }
-        }
-        true
-    }
-    pub fn record_index(&mut self, tsv: &str) {
-        self.revisions
-            .insert("docs/translate/scene-index.tsv".into(), hash(tsv.as_bytes()));
     }
     pub fn approved_rows(&self, current: &BTreeMap<&str, (usize, &str)>) -> BTreeSet<usize> {
         let mut result = BTreeSet::new();
@@ -316,7 +291,6 @@ impl Index {
         after: Option<&str>,
         include_refs: bool,
     ) -> Vec<Value> {
-        static SIMPLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[一-鿿A-Za-z0-9“”‘’· -]{1,16}$").unwrap());
         let jp = scene.jp.get(key).map_or("", String::as_str);
         let a = before.map(|t| quality::issues(t, jp)).unwrap_or_default();
         let b = after.map(|t| quality::issues(t, jp)).unwrap_or_default();
@@ -332,48 +306,37 @@ impl Index {
             let detail = |value: Option<&str>| value.map(|s| s.chars().take(50).collect::<String>());
             cards.push(json!({"id":quality::id(&scene.id,key,rule),"kind":"qa","rule":rule,"title":meta[0].as_str().unwrap_or("译文不能为空"),"severity":b.get(rule).or(a.get(rule)),"status":status,"before":detail(before.filter(|_|a.contains_key(rule))),"after":detail(after.filter(|_|b.contains_key(rule))),"doc":doc}));
         }
-        let mut seen = HashSet::new();
-        if let Some(re) = &self.matcher {
-            for m in re.find_iter(jp) {
-                let src = m.as_str();
-                if !seen.insert(src) {
-                    continue;
+        let findings = |text: Option<&str>| {
+            text.into_iter()
+                .flat_map(|cn| self.catalog.evaluate(key, jp, cn))
+                .map(|f| (f.id(), f))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let prior = findings(before);
+        let next = findings(after);
+        for id in prior.keys().chain(next.keys()).collect::<BTreeSet<_>>() {
+            let f = next.get(id).or_else(|| prior.get(id)).unwrap();
+            let old = prior.get(id).is_some_and(|v| v.violation);
+            let new = next.get(id).is_some_and(|v| v.violation);
+            let blocking = f.level.blocking() && (old || new);
+            let status = if blocking {
+                match (old, new) {
+                    (true, true) => "both",
+                    (true, false) => "fixed",
+                    _ => "introduced",
                 }
-                for &index in &self.lookup[src] {
-                    let t = &self.terms[index];
-                    let expected = t["expected"].as_str().unwrap();
-                    let trend = if SIMPLE.is_match(expected) {
-                        match (
-                            before.unwrap_or("").contains(expected),
-                            after.unwrap_or("").contains(expected),
-                        ) {
-                            (true, false) => Some("introduced"),
-                            (false, true) => Some("fixed"),
-                            _ => None,
-                        }
-                    } else {
-                        None
-                    };
-                    let doc = t["doc"].as_str().unwrap();
-                    cards.push(json!({"id":format!("term:{key}:{src}:{doc}"),"kind":"term","title":format!("术语：{src}"),"severity":"reference","status":"review","trend":trend,"source":src,"expected":expected,"doc":doc}));
-                }
-            }
-        }
-        if scene.h > 0
-            || scene
-                .id
-                .strip_prefix('s')
-                .and_then(|s| s.parse().ok())
-                .is_some_and(|n| self.has_guide(n, "key"))
-        {
-            for term in &self.h_terms {
-                let src = term["source"].as_str().unwrap();
-                let old = before.filter(|s| s.contains(src)).map(|_| src);
-                let new = after.filter(|s| s.contains(src)).map(|_| src);
-                if old.is_some() || new.is_some() {
-                    cards.push(json!({"id":format!("term:{key}:{src}"),"kind":"term","title":format!("H 用词：{src}"),"severity":"reference","status":"review","source":src,"before":old,"after":new,"expected":term["expected"],"doc":term["doc"]}));
-                }
-            }
+            } else if new {
+                "review"
+            } else {
+                "reference"
+            };
+            let short = |v: Option<&str>| v.map(|s| s.chars().take(60).collect::<String>());
+            let rule = if f.level == crate::terms::Level::Hard {
+                "jp_term"
+            } else {
+                "term_required"
+            };
+            cards.push(json!({"id":quality::id(&scene.id,key,id),"rule":rule,"kind":if blocking{"qa"}else{"term"},"title":f.message(),"level":f.level.name(),"severity":if blocking{"hard"}else{"reference"},"status":status,"before":short(before.filter(|_|blocking&&old)),"after":short(after.filter(|_|blocking&&new)),"source":f.source,"expected":f.expected,"doc":f.doc}));
         }
         if include_refs {
             let mut refs = self.references(key).iter().collect::<BTreeSet<_>>();
@@ -389,6 +352,7 @@ impl Index {
                     Some("key" | "emotion") => "focus",
                     Some("voice") => "voice",
                     Some("sequence") => "sequence",
+                    Some("link") => "link",
                     _ if doc.starts_with("examples.md:") => "example",
                     _ => "decision",
                 };

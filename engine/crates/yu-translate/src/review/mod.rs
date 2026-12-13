@@ -1,6 +1,6 @@
 //! Local translation review from repository snapshots.
 mod corpus;
-mod documents;
+pub(crate) mod documents;
 mod git;
 mod layout;
 mod model;

@@ -11,12 +11,6 @@ function withRechecks(patches) {
     for (const card of ref.entry.constraints) {
       if (state.issueStates[card.id]) invalidated.set(card.id,patch('issueStates',card.id,null));
     }
-    const block = ref.scene.blocks.find(b => b.startIndex <= ref.index && ref.index <= b.endIndex);
-    if (block) {
-      const id = blockReviewKey(ref.scene,block);
-      const review = state.blockReviews[id];
-      if (review) invalidated.set(id,patch('blockReviews',id,{scores:{},note:review.note}));
-    }
   }
   return patches.concat([...invalidated.values()]);
 }
@@ -42,7 +36,7 @@ function renderPasses() {
   title.append(element('h2','',`${scene.id} · 三审进度`),button('收起',() => showPanel('passes',false)));
   box.replaceChildren(title);
   const status=sceneStatus(scene);
-  box.append(element('p','', [status.label,...status.issues].join(' · ')),element('small','',(status.averages || []).join('　')));
+  box.append(element('p','', [status.label,...status.issues].join(' · ')));
   passGuidance(box);
   const changed = state.full ? scene.entries : scene.entries.filter(e => e.changed);
   for (const [id,name,sets] of [['compare','对照校',changed.map(e=>[e])],['cold','冷读',groups],['read','朗读',groups]]) {
@@ -67,18 +61,7 @@ function renderPasses() {
     }),passControl(entries,'compare','对照校'),passControl(entries,'cold','冷读'),passControl(entries,'read','朗读'));
     list.append(row);
   });
-  const coverage = new Map();
-  for (const s of review.scenes) {
-    for (const guide of s.voiceGuides) {
-      if (!coverage.has(guide.character)) coverage.set(guide.character,new Set());
-      if (s.blocks.some(b=>{const result=state.blockReviews[blockReviewKey(s,b)];return result && Number(result.scores.voice)>=2;})) {
-        const num=Number(s.id.slice(1));
-        coverage.get(guide.character).add(num<240?'早期':num<400?'中期':'后期');
-      }
-    }
-  }
-  const missing=[...coverage].filter(([,phases])=>phases.size<3).map(([name,phases])=>`${name} ${phases.size}/3`);
-  box.append(list,element('p','',missing.length?`全稿声线抽样待补（早 / 中 / 后）：${missing.join('、')}`:'各角色早中后期均已抽样'));
+  box.append(list);
   list.scrollTop = scroll;
 }
 
@@ -94,6 +77,15 @@ function preflight() {
       if (c.severity === 'hard' || contains(review.constraints.contractRules,c.rule) || (c.severity === 'high' && !isResolvedIssue(c))) {
         (choice ? selected : other).push([e.key,c.title]);
       }
+    }
+  }
+  for (const link of review.sceneLinks) {
+    if (!link.exact) continue;
+    const keys = link.keys.filter(k=>library.entries.has(k));
+    const chosen = k=>choicesFor(library.entries.get(k).scene.id)[k];
+    const first = keys.find(chosen);
+    if (first && new Set(keys.map(k=>chosen(k)?currentText(k):library.entries.get(k).entry.head)).size > 1) {
+      selected.push([first,`逐字回放有差异：${link.title} · ${link.keys.join('、')}`]);
     }
   }
   const summary = element('p',selected.length ? 'warning' : '',`已选阻断 ${selected.length}　其余场景问题 ${other.length}　待校验 ${pending}　未处理批注 ${$('note-count').textContent}`);

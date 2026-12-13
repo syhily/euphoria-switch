@@ -43,11 +43,20 @@ fn numbers(s: &str) -> HashSet<String> {
         })
         .collect()
 }
-pub(super) fn scan(sid: u32, v: &Versions) {
+pub(super) fn scan(sid: u32, v: &Versions, catalog: &crate::terms::Catalog) {
     static JP: LazyLock<Regex> = LazyLock::new(|| Regex::new("[ぁ-ゖァ-ヺー「」『』〜・]").unwrap());
     let mut flags = vec![];
     let mut untranslated = 0;
     for (r, j, m, h) in v.entries() {
+        for f in catalog.evaluate(key(r), j, m).into_iter().filter(|f| f.violation) {
+            flags.push(format!(
+                "  [{}] {} · {} · {}",
+                f.level.name(),
+                key(r),
+                f.message(),
+                f.doc
+            ));
+        }
         if j == h && !h.trim().is_empty() {
             untranslated += 1;
         }

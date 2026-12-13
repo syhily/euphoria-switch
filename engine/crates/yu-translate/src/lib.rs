@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use yu_format::json::{self as json, Value};
 
 pub mod review;
+mod terms;
 pub mod tools;
 
 pub const SCHEMA_V1: &str = "yuris-translate-1";

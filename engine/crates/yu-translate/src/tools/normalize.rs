@@ -6,7 +6,7 @@ static QUESTION: LazyLock<Regex> = LazyLock::new(|| Regex::new("(！+)(？+)").u
 fn cjk(c: char) -> bool {
     matches!(c,'\u{3400}'..='\u{4dbf}'|'一'..='鿿'|'\u{f900}'..='\u{faff}')
 }
-fn spacing(s: &str) -> String {
+pub(crate) fn spacing(s: &str) -> String {
     let mut prev = ' ';
     let mut out = String::new();
     for c in s.chars() {
