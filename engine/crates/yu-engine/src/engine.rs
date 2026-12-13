@@ -388,6 +388,7 @@ pub struct FrameOpSummary {
 
     pub image_log_len: usize,
     pub copy_log_len: usize,
+    pub layer_nodes: usize,
 
     pub top_targets: Vec<(String, usize)>,
 
@@ -1534,6 +1535,7 @@ impl Engine {
             let state = state.borrow();
             summary.image_log_len = state.images().len();
             summary.copy_log_len = state.copies().len();
+            summary.layer_nodes = state.logical_layer_count();
         }
         summary.image_log_all = self
             .state

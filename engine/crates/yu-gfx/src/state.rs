@@ -422,8 +422,6 @@ pub struct GfxState {
     preload_pending: BTreeSet<Vec<u8>>,
 
     preloaded: BTreeSet<Vec<u8>>,
-
-    missing_cg_reported: BTreeSet<LayerId>,
 }
 
 pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
@@ -641,7 +639,6 @@ impl GfxState {
             snapshot_regions: BTreeMap::new(),
             preload_pending: BTreeSet::new(),
             preloaded: BTreeSet::new(),
-            missing_cg_reported: BTreeSet::new(),
             pointer: (0, 0),
         };
         s.ensure_w0();
@@ -4158,21 +4155,16 @@ impl GfxState {
                     return;
                 }
 
-                let has_alpha = params.iter().any(|(name, _, _)| &**name == "A");
-                if !has_alpha {
-                    if !self.missing_cg_reported.contains(&parsed.path) {
-                        self.missing_cg_reported.insert(parsed.path.clone());
-                        self.push_diag(
-                            "CG",
-                            error::verbose(
-                                error::code::LAYER_MISSING,
-                                "CG with neither FILE nor RID and no target layer: official returns -1 and creates no node",
-                            ),
-                        );
-                    }
-                    return;
+                if cg_file_trace() {
+                    self.push_diag(
+                        "CG",
+                        error::verbose(
+                            error::code::LAYER_MISSING,
+                            "CG with neither FILE nor RID and no target layer: YU-RIS 0.474 ignores every property write and creates no node",
+                        ),
+                    );
                 }
-                self.create_image(&parsed.path, TextureRef::SolidBlack1x1, None);
+                return;
             } else {
                 let texture = file.clone().expect("file checked above");
                 self.create_image(&parsed.path, texture, None);
@@ -7398,7 +7390,6 @@ impl GfxState {
         if self.nodes.contains_key(path) {
             return;
         }
-        self.missing_cg_reported.remove(path);
         self.baked_images.borrow_mut().remove(path);
         self.ensure_parents(path);
         let layer = Layer {
@@ -7432,7 +7423,6 @@ impl GfxState {
         if self.nodes.contains_key(path) {
             return;
         }
-        self.missing_cg_reported.remove(path);
 
         self.glyph_chains.remove(path);
         self.layer_tail.remove(path);
@@ -10419,6 +10409,44 @@ mod alpha_zero_leaf_tests {
         layer.z = z;
         state.invalidate_order(&id);
         id
+    }
+
+    #[test]
+    fn missing_cg_property_writes_do_not_create_layers() {
+        let mut state = state();
+        let before = state.nodes.len();
+        for (index, name) in ["E", "A", "X", "Y", "Z", "MODE"].into_iter().enumerate() {
+            let raw = format!("MISSING{index}");
+            state.apply_cg_resolved(
+                raw.as_bytes(),
+                None,
+                &[(std::rc::Rc::from(name), EngineValue::Int(0), false)],
+            );
+            let path = path::normalize(raw.as_bytes(), None, false).path;
+            assert!(!state.nodes.contains_key(&path), "{name} created {raw}");
+        }
+        assert_eq!(state.nodes.len(), before);
+    }
+
+    #[test]
+    fn empty_file_still_creates_a_layer() {
+        let mut state = state();
+        state.apply_cg_resolved(
+            b"EMPTY",
+            None,
+            &[
+                (
+                    std::rc::Rc::from("FILE"),
+                    EngineValue::Str(Vec::new()),
+                    false,
+                ),
+                (std::rc::Rc::from("E"), EngineValue::Int(1), false),
+                (std::rc::Rc::from("Z"), EngineValue::Int(1), false),
+            ],
+        );
+        let path = path::normalize(b"EMPTY", None, false).path;
+        let layer = state.layer(&path).expect("FILE='' creates the layer");
+        assert!(matches!(layer.texture, TextureRef::SolidBlack1x1));
     }
 
     fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {

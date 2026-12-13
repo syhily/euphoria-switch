@@ -795,12 +795,14 @@ impl Model {
             }
             Merge(src, dst, second, dx, dy) => self.merge(src, dst, second, dx, dy)?,
             Alpha(i, a) => {
-                self.layers[i].as_ref()?;
-                self.alpha[i] = a;
+                if self.layers[i].is_some() {
+                    self.alpha[i] = a;
+                }
             }
             Show(i, v) => {
-                self.layers[i].as_ref()?;
-                self.visible[i] = v;
+                if self.layers[i].is_some() {
+                    self.visible[i] = v;
+                }
             }
             Copy(src, dst, attrs, rect) => {
                 let input = self.layers[src].as_ref()?;
@@ -3441,6 +3443,8 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         Modify(0, Invert),
         Mask(0, dst),
         End(0),
+        Alpha(0, 0),
+        Show(0, false),
         Render,
         End(1),
         End(2),
@@ -3601,7 +3605,8 @@ fn legal(steps: &[Step]) -> bool {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
-            Modify(i, _) | Scale(i, ..) | Scale4(i, ..) | Show(i, _) | Alpha(i, _) if live[i] => {}
+            Modify(i, _) | Scale(i, ..) | Scale4(i, ..) if live[i] => {}
+            Show(_, _) | Alpha(_, _) => {}
             Swap(a, b) | Merge(a, b, ..) | Mask(a, b) if live[a] && live[b] => {}
             Render => {}
             _ => return false,

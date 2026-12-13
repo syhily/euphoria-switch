@@ -1543,6 +1543,7 @@ struct Audit {
     anchor: Option<&'static str>,
     frame: u64,
     layers: u32,
+    nodes: usize,
     ops: u32,
     active: u32,
     visible: u32,
@@ -1842,9 +1843,10 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
         Action::Audit { name, anchor } => {
             let audit = take_audit(engine, name, *anchor, &mut result.diags);
             println!(
-                "  audit {name}: frame={} layers={} ops={} active={} tasks={} resident={:.1}MB evicted={} img={} copy={}",
+                "  audit {name}: frame={} layers={} nodes={} ops={} active={} tasks={} resident={:.1}MB evicted={} img={} copy={}",
                 audit.frame,
                 audit.layers,
+                audit.nodes,
                 audit.ops,
                 audit.active,
                 audit.tasks,
@@ -2071,9 +2073,9 @@ fn take_audit(
     let report = engine.last_report().clone();
     let (resident_bytes, evicted) = engine.texture_cache_bytes();
     let summary = engine.frame_op_summary(0);
-    let (image_log, copy_log) = summary
-        .as_ref()
-        .map_or((0, 0), |s| (s.image_log_len, s.copy_log_len));
+    let (image_log, copy_log, layer_nodes) = summary.as_ref().map_or((0, 0, 0), |s| {
+        (s.image_log_len, s.copy_log_len, s.layer_nodes)
+    });
     for (diag, count) in engine.take_frame_diag_totals() {
         let key = format!("{}:{}", diag.command, diag.code);
         let entry = diags.entry(key).or_insert_with(|| DiagAgg {
@@ -2100,6 +2102,7 @@ fn take_audit(
         anchor,
         frame: report.frame,
         layers: report.layers,
+        nodes: layer_nodes,
         ops: report.ops,
         active: report.active_layers,
         visible: report.visible,
@@ -2803,6 +2806,7 @@ fn audit_json(audit: &Audit) -> Json {
         ("anchor", audit.anchor.map(json_str).unwrap_or(Json::Null)),
         ("frame", json_num(audit.frame as f64)),
         ("layers", json_num(f64::from(audit.layers))),
+        ("nodes", json_num(audit.nodes as f64)),
         ("ops", json_num(f64::from(audit.ops))),
         ("active", json_num(f64::from(audit.active))),
         ("visible", json_num(f64::from(audit.visible))),

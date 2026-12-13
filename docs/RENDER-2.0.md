@@ -134,9 +134,7 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 8. 最近验收
 
-- G045 (`fabad0b`)：`structured_loop` 保留嵌套 LOOP/LOOPEND，`loop_frames` 校验最内层 LoopFrame，s26 `1398→1410` 已实际命中。链接 88→90，生成 Rust +12,260 字节，本机 perf 二进制 +13,064 字节，IR 不变。
-- G045 默认/AOT `yu-rt` 227/229 测、全目标、AOT `save_roundtrip` 和固定 10,000 组通过；四场景及 unfused/capped 四组合差分一致，critical=0。四场景原生动态 87.612%，较 G040 原生块 -9.95%、间接分派 -6.51%；设置五页峰值中位数约 -3.8%、墙钟约 -1.3%。完整证据见 `git show fabad0b:docs/RENDER-2.0.md`。
-- G046：IR lowering 对两个 `Reg::Imm` 的二元运算直接调用同一 `int_binary` 折叠，对立即数取负直接 `wrapping_neg`；新增生成代码回归。真实生成 960 块、51 循环、90 链接，IR 11,039,026 字节不变，静态 `int_binary` 763→757、`wrapping_neg` 5→0；生成 Rust 771,882→771,668 字节，本机 perf 二进制 113,150,784→113,147,696 字节。
-- G046 格式、全目标、默认/AOT `yu-rt` 228/230 测、AOT `save_roundtrip`（18.68s）和固定 10,000 组通过；固定序列 3,892,844 条命令，不支持、跳过、重放均为 0，报告 `target/render-campaigns/fixed-0-10000-1797190378357395000.tsv`。
-- `target/aot2/g046-final.gGye7N` 与 G045 的四场景 39 步命令、帧号、VARACT、opcode、审计及全部 AOT 计数一致；普通/unfused 的 opcode 全等，capped/capped+unfused 的 opcode、逻辑命令、调度及 39 步全等。四目录精灵 PNG 互相一致，critical 均为 0；目录为 `g046-{unfused.1iD5ta,cap.daWlRc,cap-unfused.0uVbdk}`。
-- G046 最终交错样本五页峰值中位数 40.646→40.893 ms（约 +0.6%），双场景墙钟 17.785→17.729 s（约 -0.3%），性能基本持平；样本在 `target/aot2/g046/bench/final-*`。G047 按 0.474 纠正缺失层创建，A4/A5 尚未退出。
+- G047：`apply_cg_resolved` 删除 A-rule，缺失层无 FILE/RID 时所有属性写入直接返回；正常路径不再保留 `missing_cg_reported` 路径集，诊断仅在 CG 跟踪模式输出。`FILE=''` 创建路径保留。独立 Model 将缺失层 Show/Alpha 建模为 no-op，生成器固定加入 End→Alpha→Show，合法性及缩减接受该组合。perf 审计新增 `nodes`，使用 `logical_layer_count` 而非可见层数。
+- 格式、全目标检查通过；engine/gfx/render/rt/save 分别 194/40/39/228/52 项通过，合法组合穷举 6 项、GPU 命令对照和 AOT `save_roundtrip`（21.25s）通过。固定 10,000 组 3,912,844 条命令、增量 `[2060000,2110000)` 50,000 组 19,559,464 条命令通过；不支持、跳过、重放均为 0。报告为 `target/render-campaigns/{fixed-0-10000-1797190880523847000,incremental-2060000-2110000-1797190998500359000}.tsv`。
+- `target/aot2/g047-final.SLs2si` 四场景 critical=0，与 `g047-unfused.lJ4Zds` 的 opcode 和节点审计全等；精灵 PNG 与 G046 及 unfused 逐字节一致。title cycle0/1 为 409/427 节点，menu 三轮均 406，不再出现逆向所述关闭时 9,696 个伪节点；title cycle1 历史图像日志 95→1，menu cycle1/2 均 101→4。
+- 修复预期改变后续脚本存在性路径：title `close-1` 2,726,752→2,683,788 条，menu `back-1/2` 各 1,408,580→1,408,192 条；其他步骤帧号、VARACT 和非设置场景命令不变。G048 进入 MERGE/MERGE2、透明像素与 MODE=2 像素内核。G046 及更早证据见 `git show 360faf0:docs/RENDER-2.0.md`。
