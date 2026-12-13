@@ -111,7 +111,15 @@ G002 的 `Engine::set_native_profile` 独立采集，默认关闭，`take_native
 YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle native_profile_preserves -- --ignored --test-threads=1
 ```
 
-GPU 启动不限额和上限 200,000 各开关两次对照（共 4 次启动，各 32 帧）：逐帧任务 PC、调度量、逐操作码、AOT 计数相同，区间块/边/链长/退出守恒；不限额有原生命中，限额下为 0。性能工具四场景报告、截图与开销待测。
+GPU 启动不限额和上限 200,000 各开关两次对照（共 4 次启动，各 32 帧）：逐帧任务 PC、调度量、逐操作码、AOT 计数相同，区间块/边/链长/退出守恒；不限额有原生命中，限额下为 0。性能工具验收见 G003。
+
+### 分步原生报告（G003）
+
+按 [Goal 性能复现](GOAL-2.0.md#性能基线与复现) 使用 `--gpu --scenario title-config,menu-config,s139-sprites,hover-buttons --shots`，按关、开、限额开、限额关顺序各跑一次。开为 `--native-profile`，限额为 `--pump-cap 200000`。`--vm-profile` 与 `--aot-profile` 属于命令跟踪，与新开关互斥。`report.json` 中 `scenarios[].native_profiles[]` 按步骤排列，包含预热；命中数降序、同数按键升序。每步核对块数 = 边数 + 退出数 = 链长加权和，退出数 = 链数，整场景对照 VM 块/链累计；缺采样或计数不符报 Critical。
+
+- 本机 `target/aot2/a81.NgRK2p/{off,on,capon,capoff}/report.json`，RomFS 译文同 `e7d31e8`，归档 SHA-256 `f3ce417edbba337b8555482f84099730a6bbc60ed279fdb4fc9e71e0c55d3192`。两组开关各 39 步，逐操作码、调度量、帧范围、VARACT、诊断、审计和每轮 1 张精灵 PNG 一致，Critical 均为 0。与 `e7d31e8` 同预算的 `ref` / `capref` 未融合报告对照，操作码、审计、逻辑量、PNG 一致。
+- 不限额 171,707,703 逻辑指令，其中原生 150,116,297；58,846,146 块、50,785,729 条链内边、8,060,417 条链，624 次守卫失败、53 次部分推进。限额下 169,343,048 逻辑指令，29,476 次受限 burst，原生块为 0。
+- 四场景 `wall_s` 总和（不含 JSON 导出）：不限额关 41.303 s、开 42.155 s（+2.06%）；限额关 46.953 s、开 46.511 s（−0.94%）。单对样本，仅记录观测开销。`close-0` 命中 747,386 块，最高频边 `s26:961 → 973` 15,200 次；用 A8.2 采样确认耗时。
 
 ## 目标架构：命令决定版本，渲染消费版本
 

@@ -24,6 +24,7 @@ struct Options {
     shots: bool,
     vm_profile: bool,
     aot_profile: bool,
+    native_profile: bool,
     render_profile: bool,
     gpu: bool,
     strict_transitions: bool,
@@ -69,6 +70,40 @@ fn report_identifies_budget_and_backend_for_semantic_comparisons() {
     assert_eq!(report.get("unfused"), Some(&Json::Bool(true)));
 }
 
+#[test]
+fn native_profile_reports_mode_and_rejects_command_tracing() {
+    let report = build_report(&[], &parse_args(["--native-profile".to_string()].into_iter()));
+    assert_eq!(report.get("native_profile"), Some(&Json::Bool(true)));
+    for flag in ["--vm-profile", "--aot-profile"] {
+        let args = [flag, "--native-profile"].into_iter().map(String::from);
+        assert!(std::panic::catch_unwind(|| parse_args(args)).is_err());
+    }
+}
+
+#[test]
+fn native_report_ranks_sites_and_checks_chain_totals() {
+    let mut sample = yu_rt::vm::NativeProfile::default();
+    sample.blocks.extend([((7, 8), 1), ((9, 4), 2)]);
+    sample.edges.insert(((9, 4), (7, 8)), 1);
+    sample.exits.insert(((7, 9), "planned"), 2);
+    sample.lengths.extend([(1, 1), (2, 1)]);
+    let mut result = ScenarioResult::new("example");
+    result.aot.native_blocks = 3;
+    result.aot.native_chains = 2;
+    result.native_profiles.push(("warm-boot", sample));
+    result.check_native_profiles();
+    assert!(result.findings.is_empty());
+    let json = scenario_json(&result);
+    let step = &json.get("native_profiles").and_then(Json::as_array).unwrap()[0];
+    assert_eq!(step.get("step").and_then(Json::as_str), Some("warm-boot"));
+    let blocks = step.get("blocks").and_then(Json::as_array).unwrap();
+    assert_eq!(blocks[0].get("script").and_then(Json::as_u64), Some(9));
+    assert_eq!(blocks[0].get("hits").and_then(Json::as_u64), Some(2));
+    result.native_profiles[0].1.edges.clear();
+    result.check_native_profiles();
+    assert!(result.findings.iter().any(|f| f.level == Level::Critical));
+}
+
 fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
     let mut opts = Options {
         root: PathBuf::from("game"),
@@ -78,6 +113,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
         shots: false,
         vm_profile: false,
         aot_profile: false,
+        native_profile: false,
         render_profile: false,
         gpu: false,
         strict_transitions: false,
@@ -96,6 +132,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
             "--shots" => opts.shots = true,
             "--vm-profile" => opts.vm_profile = true,
             "--aot-profile" => opts.aot_profile = true,
+            "--native-profile" => opts.native_profile = true,
             "--render-profile" => opts.render_profile = true,
             "--gpu" => opts.gpu = true,
             "--strict" => opts.strict_transitions = true,
@@ -151,12 +188,16 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
             other => panic!("unknown argument {other} (--help for usage)"),
         }
     }
+    assert!(
+        !opts.native_profile || !(opts.vm_profile || opts.aot_profile),
+        "--native-profile conflicts with --vm-profile and --aot-profile (command tracing disables native dispatch)"
+    );
     opts
 }
 
 fn print_help() {
     println!(
-        "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile] [--aot-profile] [--render-profile]\n\
+        "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile|--aot-profile|--native-profile] [--render-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\
          \x20             [--pump-cap n] [--clock HH:MM:SS] [--unfused]\n\
          \x20             [--fail-on never|critical|warn] [--list]"
@@ -1382,6 +1423,7 @@ struct ScenarioResult {
 
     warm_frames: Vec<SlowFrame>,
     profiles: Vec<VmProfile>,
+    native_profiles: Vec<(&'static str, yu_rt::vm::NativeProfile)>,
     aot: yu_rt::vm::AotStats,
     opcode_hits: Vec<u64>,
     diags: BTreeMap<String, DiagAgg>,
@@ -1401,6 +1443,7 @@ impl ScenarioResult {
             slow_frames: Vec::new(),
             warm_frames: Vec::new(),
             profiles: Vec::new(),
+            native_profiles: Vec::new(),
             aot: Default::default(),
             opcode_hits: Vec::new(),
             diags: BTreeMap::new(),
@@ -1408,6 +1451,38 @@ impl ScenarioResult {
             labels_missing: Vec::new(),
             times: Vec::new(),
             wall_s: 0.0,
+        }
+    }
+
+    fn check_native_profiles(&mut self) {
+        let (mut blocks, mut chains) = (0, 0);
+        for (step, p) in &self.native_profiles {
+            let hits = p.blocks.values().sum::<u64>();
+            let exits = p.exits.values().sum::<u64>();
+            let edges = p.edges.values().sum::<u64>();
+            let lengths = p.lengths.values().sum::<u64>();
+            let weighted = p.lengths.iter().map(|(len, count)| *len as u64 * count).sum::<u64>();
+            if hits != edges + exits || exits != lengths || hits != weighted {
+                self.find(
+                    Level::Critical,
+                    step,
+                    "native-accounting",
+                    format!(
+                        "{hits} blocks, {edges} edges, {exits} exits, {lengths} lengths covering {weighted} blocks"
+                    ),
+                );
+                return;
+            }
+            blocks += hits;
+            chains += exits;
+        }
+        if (blocks, chains) != (self.aot.native_blocks, self.aot.native_chains) {
+            self.find(
+                Level::Critical,
+                "scenario",
+                "native-accounting",
+                format!("profile: {blocks} blocks, {chains} chains; VM: {:?}", self.aot),
+            );
         }
     }
 
@@ -1735,6 +1810,17 @@ fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, o
                 finished.glyph_entries,
                 finished.varact_ops
             );
+            if opts.native_profile {
+                match engine.take_native_profile() {
+                    Some(sample) => result.native_profiles.push((finished.name, sample)),
+                    None => result.find(
+                        Level::Critical,
+                        finished.name,
+                        "native-accounting",
+                        "native counters unavailable".into(),
+                    ),
+                }
+            }
             result.steps.push(finished);
         }
     }
@@ -2232,6 +2318,10 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
         .expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_unfused(opts.unfused);
+    if opts.native_profile {
+        engine.set_command_profile(false);
+        engine.set_native_profile(true);
+    }
     if let Some(renderer) = engine.wgpu_renderer_mut() {
         renderer.set_render_timing(opts.render_profile);
     }
@@ -2241,6 +2331,9 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     }
     result.wall_s = started.elapsed().as_secs_f64();
     result.aot = engine.aot_stats();
+    if opts.native_profile {
+        result.check_native_profiles();
+    }
     result.opcode_hits = engine.command_hits().to_vec();
     let logical = result.opcode_hits.iter().sum::<u64>();
     let classified = result.aot.logical_commands();
@@ -2455,6 +2548,53 @@ fn finding_json(finding: &Finding) -> Json {
     ])
 }
 
+fn native_profile_json((step, p): &(&str, yu_rt::vm::NativeProfile)) -> Json {
+    fn ranked<'a, K: Copy + Ord + 'a>(
+        counts: impl Iterator<Item = (&'a K, &'a u64)>,
+        fields: impl Fn(K) -> Vec<(&'static str, Json)>,
+    ) -> Json {
+        let mut rows: Vec<_> = counts.collect();
+        rows.sort_unstable_by_key(|&(&key, &hits)| (std::cmp::Reverse(hits), key));
+        Json::Array(
+            rows.into_iter()
+                .map(|(&key, &hits)| {
+                    let mut row = fields(key);
+                    row.push(("hits", json_num(hits as f64)));
+                    json_obj(row)
+                })
+                .collect(),
+        )
+    }
+    let site = |(script, pc)| vec![("script", json_num(script as f64)), ("pc", json_num(pc as f64))];
+    let edge = |(from, (script, pc))| {
+        let mut row = site(from);
+        row.push(("to_script", json_num(script as f64)));
+        row.push(("to_pc", json_num(pc as f64)));
+        row
+    };
+    json_obj(vec![
+        ("step", json_str(*step)),
+        ("blocks", ranked(p.blocks.iter(), site)),
+        ("edges", ranked(p.edges.iter(), edge)),
+        (
+            "lengths",
+            ranked(p.lengths.iter(), |len| vec![("length", json_num(len as f64))]),
+        ),
+        (
+            "exits",
+            ranked(p.exits.iter(), |(at, reason)| {
+                let mut row = site(at);
+                row.push(("reason", json_str(reason)));
+                row
+            }),
+        ),
+        ("guards", ranked(p.guards.iter(), site)),
+        ("partial", ranked(p.partial.iter(), edge)),
+        ("capped_bursts", json_num(p.capped_bursts as f64)),
+        ("slow_bursts", json_num(p.slow_bursts as f64)),
+    ])
+}
+
 fn scenario_json(result: &ScenarioResult) -> Json {
     let slow: Vec<Json> = result
         .slow_frames
@@ -2582,6 +2722,10 @@ fn scenario_json(result: &ScenarioResult) -> Json {
         ("audits", Json::Array(result.audits.iter().map(audit_json).collect())),
         ("slow_frames", Json::Array(slow)),
         ("vm_profiles", Json::Array(profiles)),
+        (
+            "native_profiles",
+            Json::Array(result.native_profiles.iter().map(native_profile_json).collect()),
+        ),
         ("diags", Json::Array(diags)),
         (
             "findings",
@@ -2606,6 +2750,7 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("tool", json_str("euphoria-perf")),
         ("timestamp_unix", json_num(timestamp as f64)),
         ("unfused", Json::Bool(opts.unfused)),
+        ("native_profile", Json::Bool(opts.native_profile)),
         ("gpu", Json::Bool(opts.gpu)),
         (
             "pump_cap",
