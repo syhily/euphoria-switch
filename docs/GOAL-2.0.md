@@ -1,12 +1,12 @@
-# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050
+# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050b
 
 唯一执行入口。目标是固定游戏的 Switch 2.0.0：正常脚本 100% AOT，图像命令只有一条权威执行路径，资源可长期复用且稳定回收，满足[技术与发布验收](RENDER-2.0.md)。未解释回归为零；除本文明示的发布硬门槛外，优化目标不作为删减正确性工作的理由。
 
 ## 恢复检查点
 
-- G049a 已把 PageClear 迁移为全零逻辑版本，并修复清页→TEXT→COPY；矩阵、GPU、存读档及真实回放通过。
-- G049b 已为 Layer 增加 pending E/A value+dirty，fast/普通 CG 均只写 pending，相对 A 始终基于 live 并 clamp 0…256。FrameEnd、组 CGACT、组 SX/SY 冲刷全树，flags 清除而 values 保留；普通 CGACT/FILE/RESIZE/SIZE 不冲刷，CGINFO/合成读 live。COPY 复制 live E/A 与 pending A、保留目标 pending E，LOAD 重建清 pending。移除 glyph 像素操作对 live visible 的错误执行门槛，保留正常命令不冲刷语义。矩阵 Model、campaign 和生成器区分同帧未冲刷与显式 FrameEnd，专项覆盖 fast no-op、组提前提交和 COPY。全量、GPU、固定/新增随机、存读档及四场景 normal/unfused 通过，真实游戏状态、诊断与截图无差异。
-- 下一实现项 G050：按 `RE-EUPHORIA.md §7.3` 落实 CGACT 固定优先级且一条命令最多一个像素操作，SIZE/MEIDO 成功后终止；普通坐标 clamp 到 w−1/h−1，只有指定 12 个关键字保留原始有符号区域，RECTPAINT/TEXT 不例外。同步真实命令向量、独立模型、合法缩减和回放，再回Ⅱ的 AOT 热点。
+- G049b 已完成 pending/live E/A、组冲刷与 COPY 属性时序，全量、随机、存读档及真实回放通过。
+- G050a 已用 `CGACT_PRIORITY` 取代脚本参数顺序和 COPY/TEXT 特判，一条命令只分派最高优先级操作，多操作不再报不支持；SIZE/MEIDO/REVERSE 覆盖后续 RECTPAINT，BNO 仅为 TEXT 选槽。RECTPAINT/TEXT 等非 COPY 普通操作在分派前 clamp 到冻结 canvas 的 w−1/h−1，12 个指定关键字保留 raw。专项直接复现 Unicorn 坐标与优先级；矩阵 Model、生成器、campaign、合法缩减加入 Priority 和 clamp，全量、GPU、固定/新增随机、存读档及真实回放通过。
+- 下一实现项 G050b：完整 CGACT Unicorn 已确认 COPY2 也 clamp 且输出紧凑尺寸：2×2 源 `X=0,Y=0,X2=-1,Y2=1` → 1×2，旧“直接 0 宽”结论已修正。当前 port 暂保留旧 COPY 区域和物理 canvas，属于明确未收口差异；需同步迁移 FrozenAsset/FrozenFill、snapshot metadata、后续操作逻辑 w/h、屏幕/组裁剪独立模型与真实回放。完成后落实 TRANSITION f=128 的 pavgb 分支、SAIDO 高增益、ROTATION 和默认 SIZE2/SIZE4 路径，再回Ⅱ的 AOT 热点。
 
 ## 固定范围与证据
 

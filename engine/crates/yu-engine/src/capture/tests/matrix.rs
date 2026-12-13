@@ -75,6 +75,7 @@ enum Step {
     Mask(usize, usize),
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
+    Priority(usize, u8),
     Scale(usize, (usize, usize), bool, Option<Rect>),
     Scale4(usize, (usize, usize), Option<Rect>),
     ScaleTo(usize, usize, (usize, usize), bool, Option<Rect>),
@@ -118,6 +119,17 @@ fn decoded_bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
         }
     }
     pixels
+}
+
+fn clamp_region([x, y, x2, y2]: Rect, w: usize, h: usize) -> Rect {
+    let max_x = w as i64 - 1;
+    let max_y = h as i64 - 1;
+    [
+        x.clamp(0, max_x),
+        y.clamp(0, max_y),
+        x2.clamp(0, max_x),
+        y2.clamp(0, max_y),
+    ]
 }
 
 fn reference_over(dst: &mut [u8], src: &[u8], layer: i64) {
@@ -607,6 +619,8 @@ impl Model {
             Text(i, glyph, x, y) => {
                 let pixels = self.layers[i].as_mut()?;
                 let (width, height) = self.sizes[i];
+                let x = x.clamp(0, width as i64 - 1);
+                let y = y.clamp(0, height as i64 - 1);
                 for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
                     let dx = (n % width) as i64 - x;
                     let dy = (n / width) as i64 - y;
@@ -891,6 +905,9 @@ impl Model {
                 self.visible.swap(a, b);
                 self.alpha.swap(a, b);
             }
+            Priority(i, 0) => self.execute(Scale(i, (4, 4), false, None))?,
+            Priority(i, 1) => self.execute(Modify(i, Invert))?,
+            Priority(..) => return None,
             Modify(i, op) => {
                 self.scale_bases[i] = None;
                 let (w, h) = self.sizes[i];
@@ -913,7 +930,7 @@ impl Model {
                             }
                         }
                         Paint(mode, v, rect) => {
-                            if let Some([l, t, r, b]) = rect {
+                            if let Some([l, t, r, b]) = rect.map(|rect| clamp_region(rect, w, h)) {
                                 if !(l..=r).contains(&(x as i64)) || !(t..=b).contains(&(y as i64))
                                 {
                                     continue;
@@ -1360,6 +1377,23 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 act("SX", Value::Int(w as i64)),
                 act("SY", Value::Int(h as i64)),
             ]);
+        }
+        Priority(i, kind) => {
+            args.extend([
+                act("ID", id(i)),
+                act("RECTPAINT3", Value::Int(1)),
+                act("SET", Value::Int(0)),
+            ]);
+            if kind == 0 {
+                args.extend([
+                    act("MEIDO", Value::Int(1)),
+                    act("SIZE", Value::Int(1)),
+                    act("SX", Value::Int(4)),
+                    act("SY", Value::Int(4)),
+                ]);
+            } else {
+                args.push(act("REVERSE", Value::Int(1)));
+            }
         }
         Modify(i, op) => {
             args.push(act("ID", id(i)));
@@ -3301,6 +3335,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         Text(0, ch.to_ascii_lowercase(), tx, ty),
         Create(2),
         consume_source(rng, size, 0, 2),
+        Priority(0, (background & 1) as u8),
         Render,
         End(0),
         End(2),
@@ -3571,6 +3606,7 @@ fn legal(steps: &[Step]) -> bool {
             | Text(i, ..)
             | PageClear(i)
             | BitmapDraw(i, ..)
+            | Priority(i, ..)
             | GroupCopy(i, ..) => cells[i] = None,
             ScreenTile(..) => cells[1] = None,
             ScreenCopy(_) | ScreenCopyRegion(..) => cells[3] = None,
@@ -3694,7 +3730,7 @@ fn legal(steps: &[Step]) -> bool {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
-            Modify(i, _) | Scale(i, ..) | Scale4(i, ..) if live[i] => {}
+            Modify(i, _) | Priority(i, ..) | Scale(i, ..) | Scale4(i, ..) if live[i] => {}
             Show(_, _) | Alpha(_, _) => {}
             Swap(a, b) | Merge(a, b, ..) | Mask(a, b) if live[a] && live[b] => {}
             Render => {}

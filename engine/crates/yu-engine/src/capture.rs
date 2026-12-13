@@ -1025,6 +1025,111 @@ mod tests {
         );
     }
 
+    #[test]
+    fn cgact_size_wins_regardless_of_parameter_order() {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
+        gfx.consume_events(&[
+            ea_canvas(&table, b"page"),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(0xff0c2436)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "MEIDO", Value::Int(1)),
+                    arg(&table, "CGACT", "SIZE", Value::Int(1)),
+                    arg(&table, "CGACT", "SX", Value::Int(4)),
+                    arg(&table, "CGACT", "SY", Value::Int(4)),
+                    arg(&table, "CGACT", "SET", Value::Int(0xff000000)),
+                ],
+            ),
+        ]);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let image = capture.capture(&gfx, b"page").unwrap().unwrap();
+        assert_eq!((image.width, image.height), (4, 4));
+        assert_eq!(image.rgba, PAPER.repeat(16));
+        assert!(!gfx
+            .diagnostics()
+            .iter()
+            .any(|diag| diag.severity == "Unimplemented"));
+    }
+
+    #[test]
+    fn cgact_meido_wins_over_rectpaint() {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        gfx.consume_events(&[
+            ea_canvas(&table, b"page"),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "MEIDO", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(0x00808080)),
+                ],
+            ),
+        ]);
+        assert_eq!(gfx.images().len(), 1);
+        assert_eq!(gfx.images()[0].action, yu_gfx::ImageAction::Other("meido"));
+    }
+
+    #[test]
+    fn rectpaint_coordinates_clamp_to_last_source_pixel() {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(&table, "CG", "SX", Value::Int(2)),
+                    arg(&table, "CG", "SY", Value::Int(2)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(0xff0c2436)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "X", Value::Int(-5)),
+                    arg(&table, "CGACT", "Y", Value::Int(99)),
+                    arg(&table, "CGACT", "X2", Value::Int(-7)),
+                    arg(&table, "CGACT", "Y2", Value::Int(88)),
+                    arg(&table, "CGACT", "SET", Value::Int(0xff462878)),
+                ],
+            ),
+        ]);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        assert_eq!(
+            capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
+            [PAPER, PAPER, OTHER, PAPER].concat()
+        );
+    }
+
     fn frozen_group_versions(
         kind: &str,
         visible: bool,
@@ -2704,7 +2809,7 @@ mod tests {
     }
 
     #[test]
-    fn plain_text_embedded_font_freezes_clipped_pixels_before_render() {
+    fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
         let font = yu_font::FontSource::from_bytes(
             include_bytes!("../../../../switch/assets/fonts/MiSans.ttf").to_vec(),
             yu_font::FaceOrigin::Embedded,
@@ -2771,7 +2876,7 @@ mod tests {
             target: yu_gfx::path::normalize(b"src", None, false).path,
             bytes: b"AB".to_vec(),
             codec: yu_format::Codec::Cp932,
-            x: -3,
+            x: 0,
             y: 0,
             set: 0,
             bno: None,

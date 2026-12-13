@@ -4605,25 +4605,12 @@ impl GfxState {
                 ),
             );
         }
-        let action_count = count_image_actions(&params);
-        if action_count > 1 {
-            self.push_diag(
-                "CGACT",
-                error::unimplemented(
-                    error::code::IMAGEOP_UNSUPPORTED,
-                    format!("CGACT gives {action_count} image actions at once; only the first is recorded"),
-                ),
-            );
-        }
+        let selected = selected_cgact_action(&params);
 
         let set = find_value(&params, "SET");
         let set2 = find_value(&params, "SET2");
         let set_str = find_str(&params, "SETSTR");
         let bno = find_int(&params, "BNO");
-
-        if let Some(n) = bno {
-            self.select_style_slot(n);
-        }
 
         let fixed_px = |name: &str| find_f64(&params, name).map(|v| v / 100.0);
 
@@ -4635,111 +4622,133 @@ impl GfxState {
         };
 
         let edge_px = |name: &str| -> Option<f64> {
-            if first_image_action(&params).is_some_and(|(_, action)| action.is_resize()) {
+            if selected == Some("RESIZE") {
                 find_f64(&params, name)
             } else {
                 None
             }
         };
-        let x = px("X", "FX").or_else(|| edge_px("LEFT"));
-        let y = px("Y", "FY").or_else(|| edge_px("TOP"));
-        let x2 = px("X2", "FX2").or_else(|| edge_px("RIGHT"));
-        let y2 = px("Y2", "FY2").or_else(|| edge_px("BOTTOM"));
+        let mut x = px("X", "FX").or_else(|| edge_px("LEFT"));
+        let mut y = px("Y", "FY").or_else(|| edge_px("TOP"));
+        let mut x2 = px("X2", "FX2").or_else(|| edge_px("RIGHT"));
+        let mut y2 = px("Y2", "FY2").or_else(|| edge_px("BOTTOM"));
+
+        let active = active_params(&params);
+        let raw_region = [
+            "RESIZE",
+            "MERGE",
+            "MERGE2",
+            "TRANSITION",
+            "TRANSITION2",
+            "XOR",
+            "AND",
+            "SIZE",
+            "SIZE2",
+            "SIZE3",
+            "SIZE4",
+            "SIZE5",
+        ]
+        .iter()
+        .any(|name| active.contains(name));
+        if !raw_region && !matches!(selected, Some("COPY" | "COPY2" | "TEXCOPY" | "TEXSSCOPY")) {
+            if let Some(size) = self
+                .layer_surface(&source)
+                .map(|surface| surface.canvas())
+                .or_else(|| self.layer_surface_size(&source))
+            {
+                let max_x = f64::from(size.width.saturating_sub(1));
+                let max_y = f64::from(size.height.saturating_sub(1));
+                x = x.map(|v| v.round().clamp(0.0, max_x));
+                y = y.map(|v| v.round().clamp(0.0, max_y));
+                x2 = x2.map(|v| v.round().clamp(0.0, max_x));
+                y2 = y2.map(|v| v.round().clamp(0.0, max_y));
+            }
+        }
 
         let sx = find_f64(&params, "SX").or_else(|| find_f64(&params, "FSX").map(|v| v / 100.0));
         let sy = find_f64(&params, "SY").or_else(|| find_f64(&params, "FSY").map(|v| v / 100.0));
 
-        let copy_action = ["COPY", "COPY2", "TEXCOPY", "TEXSSCOPY"]
-            .iter()
-            .any(|n| flag(&params, n));
-        let swap_action = flag(&params, "SWAP") || flag(&params, "SWAP2");
-        if (copy_action || swap_action) && action_count > 0 {
-            self.push_diag(
-                "CGACT",
-                error::unimplemented(
-                    error::code::IMAGEOP_UNSUPPORTED,
-                    "COPY/SWAP alongside image actions: engine execution order is not evidenced",
-                ),
-            );
-        }
-
-        for (name, kind) in [
-            ("COPY", CopyKind::Copy),
-            ("COPY2", CopyKind::Copy2),
-            ("TEXCOPY", CopyKind::TexCopy),
-            ("TEXSSCOPY", CopyKind::TexSsCopy),
-        ] {
-            if flag(&params, name) {
+        match selected {
+            Some("COPY" | "COPY2" | "TEXCOPY" | "TEXSSCOPY") => {
+                let kind = match selected.unwrap() {
+                    "COPY" => CopyKind::Copy,
+                    "COPY2" => CopyKind::Copy2,
+                    "TEXCOPY" => CopyKind::TexCopy,
+                    _ => CopyKind::TexSsCopy,
+                };
                 self.cgact_copy(kind, &source, &dest, x, y, x2, y2);
                 return;
             }
+            Some("TRANSITION") => {
+                let blend = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
+                self.cgact_transition(
+                    &source,
+                    paths[1].clone(),
+                    paths[2].clone(),
+                    None,
+                    blend,
+                    None,
+                    x,
+                    y,
+                    false,
+                );
+                return;
+            }
+            Some("TRANSITION2") => {
+                let blend = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
+                let blend2 = set2.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
+                self.cgact_transition(
+                    &source,
+                    paths[1].clone(),
+                    paths[3].clone(),
+                    paths[2].clone(),
+                    blend,
+                    Some(blend2),
+                    x,
+                    y,
+                    true,
+                );
+                return;
+            }
+            Some("SWAP" | "SWAP2") => {
+                self.cgact_swap(&source, &dest, selected == Some("SWAP"));
+                return;
+            }
+            Some("TEXT") => {
+                if let Some(n) = bno {
+                    self.select_style_slot(n);
+                }
+                self.cgact_text(&source, set, set_str.map(|b| b.to_vec()), x, y, bno);
+                return;
+            }
+            Some(name) => {
+                if let Some(action) = image_action(name) {
+                    self.cgact_image(
+                        name,
+                        action,
+                        &source,
+                        paths[1].clone(),
+                        set,
+                        set2,
+                        set_str.map(|b| b.to_vec()),
+                        sx,
+                        sy,
+                        x,
+                        y,
+                        x2,
+                        y2,
+                        uses_fixed_region,
+                    );
+                    return;
+                }
+            }
+            None => {}
         }
-
-        if flag(&params, "TRANSITION") {
-            let blend = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
-            self.cgact_transition(
-                &source,
-                paths[1].clone(),
-                paths[2].clone(),
-                None,
-                blend,
-                None,
-                x,
-                y,
-                false,
-            );
-            return;
-        }
-
-        if flag(&params, "TRANSITION2") {
-            let blend = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
-            let blend2 = set2.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
-            self.cgact_transition(
-                &source,
-                paths[1].clone(),
-                paths[3].clone(),
-                paths[2].clone(),
-                blend,
-                Some(blend2),
-                x,
-                y,
-                true,
-            );
-            return;
-        }
-
-        if flag(&params, "SWAP") {
-            self.cgact_swap(&source, &dest, true);
-            return;
-        }
-        if flag(&params, "SWAP2") {
-            self.cgact_swap(&source, &dest, false);
-            return;
-        }
-
-        if flag(&params, "TEXT") {
-            self.cgact_text(&source, set, set_str.map(|b| b.to_vec()), x, y, bno);
-            return;
-        }
-
-        if let Some((name, action)) = first_image_action(&params) {
-            self.cgact_image(
-                name,
-                action,
-                &source,
-                paths[1].clone(),
-                set,
-                set2,
-                set_str.map(|b| b.to_vec()),
-                sx,
-                sy,
-                x,
-                y,
-                x2,
-                y2,
-                uses_fixed_region,
-            );
-            return;
+        if selected.is_none() {
+            if let Some(n) = bno {
+                self.select_style_slot(n);
+                return;
+            }
         }
 
         if !params.is_empty() {
@@ -9180,30 +9189,67 @@ fn active_params(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> BTreeSet<&
         .collect()
 }
 
-fn count_image_actions(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> usize {
+static CGACT_PRIORITY: &[&str] = &[
+    "SIZE",
+    "SIZE2",
+    "SIZE3",
+    "SIZE4",
+    "SIZE5",
+    "ROTATION",
+    "ROTATION2",
+    "SAIDO",
+    "MEIDO",
+    "SEPIA",
+    "AKARUSA",
+    "MONO",
+    "VERTICAL",
+    "HORIZONTAL",
+    "MOSAIC",
+    "BLUR",
+    "BLUR2",
+    "BLUR3",
+    "BLUR4",
+    "BLUR5",
+    "BLUR6",
+    "DIFFUSION",
+    "RASTER",
+    "RASTER2",
+    "RASTER3",
+    "WHIRLPOOL",
+    "REVERSE",
+    "RECTPAINT",
+    "RECTPAINT2",
+    "RECTPAINT3",
+    "TEXT",
+    "MERGE",
+    "MERGE2",
+    "TRANSITION",
+    "TRANSITION2",
+    "XOR",
+    "AND",
+    "TRIM",
+    "RESIZE",
+    "COPY",
+    "COPY2",
+    "SWAP",
+    "SWAP2",
+    "TEXCOPY",
+    "TEXSSCOPY",
+];
+
+fn selected_cgact_action(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> Option<&'static str> {
     let active = active_params(params);
-    IMAGE_ACTIONS
+    CGACT_PRIORITY
         .iter()
-        .filter(|(candidate, _)| active.contains(candidate))
-        .count()
+        .find(|name| active.contains(**name))
+        .copied()
 }
 
-fn first_image_action(
-    params: &[(std::rc::Rc<str>, EngineValue, bool)],
-) -> Option<(&'static str, ImageAction)> {
-    let active = active_params(params);
-
-    for (name, _, _) in params {
-        if !active.contains(&**name) {
-            continue;
-        }
-        for (candidate, action) in IMAGE_ACTIONS {
-            if name.as_ref() == *candidate {
-                return Some((candidate, action.clone()));
-            }
-        }
-    }
-    None
+fn image_action(name: &str) -> Option<ImageAction> {
+    IMAGE_ACTIONS
+        .iter()
+        .find(|(candidate, _)| *candidate == name)
+        .map(|(_, action)| action.clone())
 }
 
 fn affine_slot<'a>(a: &'a mut crate::layer::Affine, name: &str) -> Option<&'a mut f64> {

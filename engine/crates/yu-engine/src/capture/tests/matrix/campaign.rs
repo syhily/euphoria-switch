@@ -425,6 +425,9 @@ impl Stats {
                         "SIZE"
                     }
                 }
+                Priority(_, 0) => "SIZE",
+                Priority(_, 1) => "REVERSE",
+                Priority(..) => "UNKNOWN",
                 Modify(_, change) => match change {
                     H => "HORIZONTAL",
                     V => "VERTICAL",
@@ -444,6 +447,7 @@ impl Stats {
                 | CellTint(src, _)
                 | Copy(src, ..)
                 | Modify(src, _)
+                | Priority(src, ..)
                 | Scale(src, ..)
                 | Scale4(src, ..)
                 | ScaleTo(src, ..)
@@ -555,6 +559,7 @@ impl Stats {
                 | Scale(i, ..)
                 | Scale4(i, ..)
                 | Modify(i, _)
+                | Priority(i, ..)
                 | Merge(_, i, ..)
                 | Mask(_, i) => sources[i] = None,
                 _ => {}
