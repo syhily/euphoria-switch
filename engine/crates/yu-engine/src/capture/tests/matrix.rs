@@ -1,3 +1,4 @@
+mod blend;
 mod campaign;
 mod exhaustive;
 mod merge;
@@ -46,6 +47,7 @@ enum Step {
     NestedImage(bool, u32, i64, i64),
     PlaceGroup(bool, i64, i64, i64, bool),
     GroupAlpha(bool, i64),
+    Mode(bool, i64),
     DropNested,
     FreezePicture(bool, Option<Rect>),
     ShowPicture(bool, bool),
@@ -175,6 +177,7 @@ struct Model {
     tile: Option<(i64, i64)>,
     nested: Option<(bool, [[u8; 4]; 4])>,
     group_alpha: i64,
+    mode: i64,
     screen_group: Option<PanelChild>,
     bitmap: Option<[[u8; 4]; 4]>,
     pending_bitmap: Option<u32>,
@@ -195,6 +198,7 @@ impl Model {
             tile: None,
             nested: None,
             group_alpha: 256,
+            mode: 0,
             screen_group: None,
             bitmap: None,
             pending_bitmap: None,
@@ -364,6 +368,14 @@ impl Model {
                 }
                 self.nested = Some((screen, pixels));
             }
+            Mode(screen, mode) => {
+                if screen {
+                    self.layers[1].as_ref()?;
+                } else if self.nested?.0 {
+                    return None;
+                }
+                self.mode = mode;
+            }
             GroupAlpha(screen, alpha) => {
                 if self.nested?.0 != screen {
                     return None;
@@ -434,7 +446,12 @@ impl Model {
                     let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
                     if (0..w as i64).contains(&dx) && (0..h as i64).contains(&dy) {
                         let start = (dy as usize * w + dx as usize) * 4;
-                        reference_over(&mut pixels[start..start + 4], pixel, self.alpha[1]);
+                        blend::reference(
+                            &mut pixels[start..start + 4],
+                            pixel,
+                            self.alpha[1],
+                            self.mode,
+                        );
                     }
                 }
                 self.layers[3] = Some(pixels);
@@ -481,7 +498,7 @@ impl Model {
                 let [Some(a), Some(b)] = self.children else {
                     return None;
                 };
-                let first = (a, 256);
+                let first = (a, 256, 0);
                 let second = (
                     b,
                     if self.nested.is_some() {
@@ -489,6 +506,7 @@ impl Model {
                     } else {
                         256
                     },
+                    self.mode,
                 );
                 let ordered = if a.z <= b.z {
                     [first, second]
@@ -498,13 +516,14 @@ impl Model {
                 for y in top..=bottom {
                     for x in left..=right {
                         let mut pixel = [0; 4];
-                        for (child, alpha) in ordered {
+                        for (child, alpha, mode) in ordered {
                             let (dx, dy) = (x - child.x, y - child.y);
                             if child.visible && (0..2).contains(&dx) && (0..2).contains(&dy) {
-                                reference_over(
+                                blend::reference(
                                     &mut pixel,
                                     &child.pixels?[(dy * 2 + dx) as usize],
                                     alpha,
+                                    mode,
                                 );
                             }
                         }
@@ -519,6 +538,7 @@ impl Model {
                 self.layers[dst] = Some(pixels);
             }
             DropGroup => {
+                self.mode = 0;
                 if self.children.iter().all(Option::is_none) {
                     return None;
                 }
@@ -553,6 +573,9 @@ impl Model {
                 self.alpha[i] = 256;
             }
             End(i) => {
+                if i == 1 {
+                    self.mode = 0;
+                }
                 self.layers[i].take()?;
             }
             Mask(src, dst) => {
@@ -900,6 +923,21 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                     arg(table, "CG", "E", Value::Int(i64::from(v))),
                 ],
             )
+        }
+        Mode(screen, mode) => {
+            let name = if screen {
+                id(1)
+            } else {
+                Value::Str(b"panel/sub/".to_vec())
+            };
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", name),
+                    arg(table, "CG", "MODE", Value::Int(mode)),
+                ],
+            );
         }
         GroupAlpha(screen, alpha) => {
             let name = if screen {
@@ -1892,6 +1930,7 @@ fn gpu_command_oracle() {
     picture_cases(&mut runner, true);
     nested_cases(&mut runner);
     composite_alpha_cases(&mut runner);
+    blend::cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -2897,6 +2936,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
             End(3),
         ]);
     }
+    blend::generate(rng, size, &mut steps);
     steps
 }
 
@@ -3062,7 +3102,8 @@ fn legal(steps: &[Step]) -> bool {
                 nested_screen = true
             }
             PlaceGroup(true, ..) if matches!(steps[..index], [.., NestedImage(true, ..)]) => {}
-            GroupAlpha(false, _) if children[1] == 6 => {}
+            GroupAlpha(false, _) | Mode(false, _) if children[1] == 6 => {}
+            Mode(true, _) if live[1] && matches!(steps[..index], [.., Alpha(1, _)]) => {}
             GroupAlpha(true, _)
                 if nested_screen && matches!(steps[..index], [.., PlaceGroup(true, ..)]) => {}
             ScreenCopy(_)
@@ -3099,7 +3140,7 @@ fn legal(steps: &[Step]) -> bool {
                     _ => prefix,
                 };
                 let prefix = match prefix {
-                    [rest @ .., Alpha(1, _)] => rest,
+                    [rest @ .., Alpha(1, _), Mode(true, _)] | [rest @ .., Alpha(1, _)] => rest,
                     [rest @ .., ShowPicture(true, false), TintPicture(true, _), ShowPicture(true, true)] => {
                         rest
                     }

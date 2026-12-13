@@ -2,6 +2,7 @@ use std::cell::{OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
 use super::{FrozenAsset, FrozenFill, FrozenSurface, PixelStorage, SizeU32, Texture};
+use crate::{BlendMode, Layer};
 
 const MAX_PENDING_DEPTH: u8 = 16;
 
@@ -60,9 +61,67 @@ pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4
     ]
 }
 
+#[inline]
+pub fn blend_pixel(
+    dst: [u8; 4],
+    mut src: [u8; 4],
+    alpha: u8,
+    coverage: u8,
+    mode: BlendMode,
+) -> [u8; 4] {
+    let mode = mode.engine_effective();
+    match mode {
+        BlendMode::Normal => return blend_normal_integer(dst, src, coverage),
+        BlendMode::Add => {}
+        BlendMode::Multiply | BlendMode::Darken | BlendMode::Screen => {
+            let base = if mode == BlendMode::Screen {
+                0
+            } else {
+                255 - coverage
+            };
+            const SCALE: u32 = 255 * 255;
+            let factor = u32::from(alpha) * u32::from(coverage);
+            for c in &mut src[..3] {
+                *c = base + ((u32::from(*c) * factor + SCALE / 2) / SCALE) as u8;
+            }
+        }
+        _ => {
+            for c in &mut src[..3] {
+                *c = mul255(*c, alpha);
+            }
+        }
+    }
+    blend_pixel_shader(dst, src, coverage, mode)
+}
+
+#[inline]
+pub fn blend_pixel_shader(
+    dst: [u8; 4],
+    mut src: [u8; 4],
+    coverage: u8,
+    mode: BlendMode,
+) -> [u8; 4] {
+    src[3] = coverage;
+    let combine = |f: fn(u8, u8, u8) -> u8| std::array::from_fn(|i| f(dst[i], src[i], coverage));
+    match mode.engine_effective() {
+        BlendMode::Add => combine(|d, s, a| d.saturating_add(mul255(s, a))),
+        BlendMode::Subtract => combine(|d, s, a| d.saturating_sub(mul255(s, a))),
+        BlendMode::Multiply => combine(|d, s, _| mul255(d, s)),
+        BlendMode::Screen => combine(|d, s, _| d + mul255(255 - d, s)),
+        BlendMode::Lighten => combine(|d, s, _| d.max(s)),
+        BlendMode::Darken => combine(|d, s, _| d.min(s)),
+        BlendMode::Exclusion => combine(|d, s, _| {
+            let num = u32::from(255 - d) * u32::from(s) + u32::from(255 - s) * u32::from(d);
+            ((num + 127) / 255) as u8
+        }),
+        _ => blend_normal_integer(dst, src, coverage),
+    }
+}
+
 #[derive(PartialEq)]
 struct Input {
     surface: FrozenSurface,
+    mode: BlendMode,
     alpha: u8,
     src: (u32, u32),
     dst: (u32, u32),
@@ -91,11 +150,17 @@ impl Composite {
         extent: SizeU32,
         x: i64,
         y: i64,
-        opacity: i16,
+        layer: &Layer,
     ) -> Option<()> {
-        let alpha = layer_alpha(opacity);
+        let alpha = layer_alpha(layer.alpha);
+        let mode = layer.blend.engine_effective();
         let ((sx, sy), covered) = match &surface {
-            FrozenSurface::Fill(fill) if mul255(fill.rgba[3], alpha) == 0 => return Some(()),
+            _ if mode != BlendMode::Normal && extent == surface.canvas() => ((0, 0), extent),
+            FrozenSurface::Fill(fill)
+                if mode == BlendMode::Normal && mul255(fill.rgba[3], alpha) == 0 =>
+            {
+                return Some(())
+            }
             FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
             FrozenSurface::Fill(fill) if extent == fill.canvas => ((0, 0), fill.covered),
             FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
@@ -119,15 +184,18 @@ impl Composite {
         if size == self.size {
             if let FrozenSurface::Fill(fill) = &surface {
                 let coverage = mul255(fill.rgba[3], alpha);
-                if coverage == 255 || self.inputs.is_empty() {
+                if mode == BlendMode::Normal && coverage == 255
+                    || self.inputs.is_empty() && fill.covered == fill.canvas
+                {
                     self.inputs.clear();
-                    self.clear = blend_normal_integer(self.clear, fill.rgba, coverage);
+                    self.clear = blend_pixel(self.clear, fill.rgba, alpha, coverage, mode);
                     return Some(());
                 }
             }
         }
         self.inputs.push(Input {
             surface,
+            mode,
             alpha,
             src: (sx + (left - x) as u32, sy + (top - y) as u32),
             dst: (left as u32, top as u32),
@@ -191,12 +259,32 @@ impl Composite {
             dst: (x, y),
             size,
             alpha,
+            mode,
         } in self.inputs
         {
             let count = size.width as usize * 4;
             for row in 0..size.height {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
+                if mode != BlendMode::Normal {
+                    for (column, px) in line.chunks_exact_mut(4).enumerate() {
+                        let src = match &surface {
+                            FrozenSurface::Fill(fill) if fill.covered == fill.canvas => fill.rgba,
+                            _ => surface
+                                .pixel(i64::from(sx) + column as i64, i64::from(sy + row))
+                                .expect("clipped input"),
+                        };
+                        let result = blend_pixel(
+                            (*px).try_into().unwrap(),
+                            src,
+                            alpha,
+                            mul255(src[3], alpha),
+                            mode,
+                        );
+                        px.copy_from_slice(&result);
+                    }
+                    continue;
+                }
                 match &surface {
                     FrozenSurface::Fill(fill) => {
                         let coverage = mul255(fill.rgba[3], alpha);

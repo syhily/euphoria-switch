@@ -159,6 +159,8 @@ impl Stats {
             "ALPHA_SCREEN",
             "ALPHA_FILL",
             "ALPHA_PICTURE",
+            "BLEND_GROUP",
+            "BLEND_SCREEN",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -222,6 +224,7 @@ impl Stats {
                 NestedImage(..) => "NESTED_IMAGE",
                 PlaceGroup(..) => "PLACE_GROUP",
                 GroupAlpha(..) => "GROUP_ALPHA",
+                Mode(..) => "MODE",
                 DropNested => "NESTED_END",
                 FreezePicture(_, None) => "FREEZE_PICTURE",
                 FreezePicture(_, Some(_)) => "CROP_PICTURE",
@@ -392,6 +395,9 @@ impl Stats {
                     screen_picture = Some("PICTURE_SCREEN");
                     sources[1] = None;
                 }
+                Mode(true, _) => screen_picture = Some("BLEND_SCREEN"),
+                Mode(false, 0) => group_picture = Some("ALPHA_GROUP"),
+                Mode(false, _) => group_picture = Some("BLEND_GROUP"),
                 GroupAlpha(false, _) => group_picture = Some("ALPHA_GROUP"),
                 GroupAlpha(true, _) => screen_picture = Some("ALPHA_SCREEN"),
                 PlaceGroup(false, ..) => group_picture = Some("NESTED_GROUP"),
@@ -415,7 +421,7 @@ impl Stats {
                 ScreenCopy(_) if alpha[1] < 255 && screen_picture.is_none() => {
                     sources[3] = Some("ALPHA_FILL")
                 }
-                ScreenCopy(_) if sources[1] == Some("CROP") => {
+                ScreenCopy(_) if sources[1] == Some("CROP") && screen_picture.is_none() => {
                     sources[3] = Some("CROP_FILL_SCREEN")
                 }
                 ScreenCopy(_) => sources[3] = Some(screen_picture.unwrap_or("SCREEN")),
@@ -520,6 +526,7 @@ pub(super) fn run(tier: &str) {
     let mut log = fs::File::create_new(&path).unwrap();
     let version = Sha256::new()
         .chain_update(include_bytes!("../matrix.rs"))
+        .chain_update(include_bytes!("blend.rs"))
         .chain_update(include_bytes!("merge.rs"))
         .chain_update(include_bytes!("campaign.rs"))
         .finalize();

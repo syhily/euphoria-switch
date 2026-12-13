@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_gfx::surface::composite::{blend_normal_integer, layer_alpha, mul255};
+use yu_gfx::surface::composite::{
+    blend_normal_integer, blend_pixel, blend_pixel_shader, layer_alpha, mul255,
+};
 use yu_gfx::{
     BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction,
     ImageOp, ImageTargetBase, Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw,
@@ -2415,7 +2417,7 @@ fn draw_image(
                 .pixel(dst_x, dst_y)
                 .expect("clipped destination is inside surface");
             let out = if shader_stage {
-                blend_pixel_shader(dst_px, src, layer_a, src_alpha, blend)
+                blend_pixel_shader(dst_px, src, src_alpha, blend)
             } else {
                 blend_pixel(dst_px, src, layer_a, src_alpha, blend)
             };
@@ -2584,37 +2586,9 @@ fn axis_sample(d: u32, dest_len: u32, source_len: u32) -> (u32, u32) {
     }
 }
 
-fn blend_pixel(
-    dst: [u8; 4],
-    src: [u8; 4],
-    layer_alpha: u8,
-    src_alpha: u8,
-    mode: BlendMode,
-) -> [u8; 4] {
-    blend_pixel_with_stage(dst, src, layer_alpha, src_alpha, mode, false)
-}
-
-fn blend_pixel_shader(
-    dst: [u8; 4],
-    src: [u8; 4],
-    layer_alpha: u8,
-    src_alpha: u8,
-    mode: BlendMode,
-) -> [u8; 4] {
-    blend_pixel_with_stage(dst, src, layer_alpha, src_alpha, mode, true)
-}
-
-fn stage_reduce(
-    src: [u8; 4],
-    layer: f64,
-    a: f64,
-    mode: BlendMode,
-    shader_stage: bool,
-) -> (f64, f64, f64) {
+#[cfg(test)]
+fn stage_reduce(src: [u8; 4], layer: f64, a: f64, mode: BlendMode) -> (f64, f64, f64) {
     let tex = |i: usize| f64::from(src[i]) / 255.0;
-    if shader_stage {
-        return (tex(0), tex(1), tex(2));
-    }
 
     match mode.engine_effective() {
         BlendMode::Normal | BlendMode::Add => (tex(0), tex(1), tex(2)),
@@ -2626,87 +2600,6 @@ fn stage_reduce(
             tex(2) * layer * a + (1.0 - a),
         ),
         _ => (tex(0) * layer, tex(1) * layer, tex(2) * layer),
-    }
-}
-
-fn blend_pixel_with_stage(
-    dst: [u8; 4],
-    src: [u8; 4],
-    layer_alpha: u8,
-    src_alpha: u8,
-    mode: BlendMode,
-    shader_stage: bool,
-) -> [u8; 4] {
-    if mode.engine_effective() == BlendMode::Normal {
-        return blend_normal_integer(dst, src, src_alpha);
-    }
-
-    let q = |v: f64| v.round().clamp(0.0, 255.0) as u8;
-
-    let mode = mode.engine_effective();
-
-    let a = f64::from(src_alpha) / 255.0;
-    let inv = 1.0 - a;
-    let layer = f64::from(layer_alpha) / 255.0;
-
-    let (s0, s1, s2) = stage_reduce(src, layer, a, mode, shader_stage);
-
-    let s = [
-        f64::from(q(s0 * 255.0)),
-        f64::from(q(s1 * 255.0)),
-        f64::from(q(s2 * 255.0)),
-    ];
-    let d = |i: usize| f64::from(dst[i]);
-    match mode {
-        BlendMode::Normal => [
-            q(s[0] * a + d(0) * inv),
-            q(s[1] * a + d(1) * inv),
-            q(s[2] * a + d(2) * inv),
-            q(a * a * 255.0 + d(3) * inv),
-        ],
-        BlendMode::Add => [
-            q(s[0] * a + d(0)),
-            q(s[1] * a + d(1)),
-            q(s[2] * a + d(2)),
-            q(a * a * 255.0 + d(3)),
-        ],
-        BlendMode::Subtract => [
-            q(d(0) - s[0] * a),
-            q(d(1) - s[1] * a),
-            q(d(2) - s[2] * a),
-            q(d(3) - a * a * 255.0),
-        ],
-        BlendMode::Multiply => [
-            q(d(0) * s[0] / 255.0),
-            q(d(1) * s[1] / 255.0),
-            q(d(2) * s[2] / 255.0),
-            q(d(3) * a),
-        ],
-        BlendMode::Screen => [
-            q(s[0] + d(0) - s[0] * d(0) / 255.0),
-            q(s[1] + d(1) - s[1] * d(1) / 255.0),
-            q(s[2] + d(2) - s[2] * d(2) / 255.0),
-            q(a * (1.0 - d(3) / 255.0) * 255.0 + d(3)),
-        ],
-        BlendMode::Lighten => [
-            q(s[0].max(d(0))),
-            q(s[1].max(d(1))),
-            q(s[2].max(d(2))),
-            q((a * 255.0).max(d(3))),
-        ],
-        BlendMode::Darken => [
-            q(s[0].min(d(0))),
-            q(s[1].min(d(1))),
-            q(s[2].min(d(2))),
-            q((a * 255.0).min(d(3))),
-        ],
-        BlendMode::Exclusion => [
-            q(s[0] + d(0) - 2.0 * s[0] * d(0) / 255.0),
-            q(s[1] + d(1) - 2.0 * s[1] * d(1) / 255.0),
-            q(s[2] + d(2) - 2.0 * s[2] * d(2) / 255.0),
-            q(a * 255.0 * (1.0 - d(3) / 255.0) + d(3) * (1.0 - a)),
-        ],
-        _ => dst,
     }
 }
 
@@ -2938,7 +2831,6 @@ mod tests {
                 [100, 100, 100, 255],
                 [200, 200, 200, 255],
                 128,
-                128,
                 BlendMode::Subtract
             ),
             [0, 0, 0, 191]
@@ -3021,7 +2913,7 @@ mod tests {
                 let a = f64::from(src_alpha) / 255.0;
                 let layer = f64::from(layer_alpha) / 255.0;
                 let q = |v: f64| v.round().clamp(0.0, 255.0) as u8;
-                let (s0, s1, s2) = stage_reduce(src, layer, a, mode, false);
+                let (s0, s1, s2) = stage_reduce(src, layer, a, mode);
                 let reduced = [q(s0 * 255.0), q(s1 * 255.0), q(s2 * 255.0)];
                 let expected = d3d9_equation_from_state(dst, reduced, src_alpha, &state);
                 assert_eq!(
