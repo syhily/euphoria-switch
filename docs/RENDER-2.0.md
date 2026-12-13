@@ -24,6 +24,7 @@
 - CGACT 使用 0.474 固定关键字优先级，一条命令最多执行一个像素操作；SIZE/MEIDO 成功后立即结束，不得顺序执行后续 MEIDO/RECTPAINT。ID 只解析一次。普通 X/Y/X2/Y2 clamp 到 w−1/h−1，只有指定 12 个几何/混合关键字保留原始有符号区域，RECTPAINT/TEXT 不在其中。空区域按具体操作处理：反向 RECTPAINT3 可设置透明标志，反向 MERGE2 不改变标志，不能统一短路。
 - 一般区域端点包含 X2/Y2；RESIZE 例外，X/X2/Y/Y2 分别是左/右/上/下相对扩边或裁边量。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都先 clamp 普通区域并输出紧凑 w/h，冻结命令位置，源随后改写、销毁或同名重建不影响副本。后续操作、SAVE 和读回只消费副本逻辑尺寸，不恢复源 canvas 或补透明 padding。
 - MERGE/MERGE2 严格按 `RE-EUPHORIA.md §7.5` 四条整数公式执行，包含 S=256 的 MERGE2 专用分支、除法舍入及所有结果低字节回绕。禁止以 saturating/clamp 替代。
+- TRANSITION 按 `f=min(SET,255)+1` 分三段，四通道共用同一整数规则：`f<128` 为 `A+((B−A)·f>>8)`，`f=128` 为 `(A+B+1)>>1`，`f>128` 为 `B+((A−B)·(256−f)>>8)`；负数使用算术右移，不能用旧的 Alpha 加权插值或普通中点公式替代。
 - RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现完整 SET 域（含语料中的 32/128 与高增益递减），ROTATION 按原版 96 组内核向量保留完整实现。SAIDO 的 SET 前端只有 0…256 无符号检查，不会夹到 32/128；RZ 没有范围检查。两者都属 reachable-by-state，不得因语料少而删减分支。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
 - 每个图片解码出口把 Alpha=0 的像素归一化为 RGBA `(128,128,128,0)`；空文件透明层同样遵守。RECTPAINT2 只改 Alpha，因此透明 RGB 可通过后续命令观察。
 - TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0、默认 DRAWMODE=0：1-bpp 路径写整个字格，墨迹为前景色、非墨迹为背景色，Alpha 均为 255；可选 DRAWMODE=1 才只写墨迹并保留非墨迹目标像素。字格越界整体拒绝，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
@@ -90,7 +91,7 @@ CG / CGACT / WORD / SAVE
 | SIZE4=4 / SAIDO(SET=32) | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | MERGE / MERGE2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | MASK（同尺寸 MID） | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
-| TRANSITION | 例 | 待 | 待 | 待 | 待 | 待 | 待 |
+| TRANSITION | 例 | 例 | 例 | 例 | 待 | 待 | 待 |
 | SAVE | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 
 - **C1/E3**：真实 CG/CGACT/CGEND 交错 COPY/COPY2、自拷贝、共享改写、同名重建；逐步检查像素、存在、live/pending 属性及 CGINFO。E3a 覆盖合法双/三事件；E3b 穷举来源 × 同/跨帧 × 显隐 × 独占/共享 × 实体/延迟 × 源存在/销毁/重建 × 渲染前后读 × 池复用，列出合法性和跳过原因。
@@ -138,7 +139,7 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 8. 最近验收
 
-- G050b：COPY/COPY2 与普通操作共用分派前 clamp；普通层、组和屏幕副本都输出紧凑尺寸，主屏幕组没有纹理时也使用 viewport 作为逻辑尺寸。FrozenAsset/FrozenFill 同步更新 canvas/display，CopyOp、SAVE、软件/GPU 重放及独立模型不再保留源 canvas 的透明 padding。2×2 官方探针 `(0,0,-1,1)` 和 `(-5,99,-7,88)` 分别对应 1×2 与 1×1；专项覆盖 1×N/N×1、链式副本、后续 MERGE/SCALE、同名重建和 SAVE。
-- `FrozenAsset::is_full` 现在同时要求原点为零、覆盖完整 canvas，延迟 Composite 的逻辑输出尺寸也等于 canvas。区域副本后续写入会先物化紧凑表面，避免直接修改原始未裁剪 Composite；GPU 延迟裁剪复用测试同步使用独立紧凑预期。
-- 格式、全目标检查通过；engine/gfx/render 分别 204/41/129 项通过，GPU 命令矩阵（27.09s）、renderer ignored 7 项、AOT `save_roundtrip`（19.70s）通过。固定 10,000 组 3,932,844 条命令、增量 `[2310000,2360000)` 50,000 组 19,660,228 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797204488369006000,incremental-2310000-2360000-1797204616108359000}.tsv`。
-- `target/aot2/g050b-aot.rM44K2` 与 `g050b-unfused.5r8rNJ` 四场景 critical=0，normal generic/unbound=0；G050a→G050b 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050a 证据见 `git show f93e55b:docs/RENDER-2.0.md`。
+- G050c：TRANSITION 的 CPU、`lerp.wgsl` 和落点 `transition.wgsl` 统一为 0.474 三段整数公式，RGBA 使用相同规则；`SET=127` 使用独立 `pavgb` 向上平均，删除旧 Alpha 加权插值。独立向量 `SET=63/127/200` 分别验证 `(63,0,191)`、`(128,0,128)`、`(200,0,54)`，并覆盖奇数中点、透明 RGB 和负向算术舍入。
+- 真实 CGACT 专项覆盖驻留图片、COPY、紧凑裁剪副本和纯色四类来源，以及无落点/带落点两种执行路径；软件与 GPU 分别对独立像素预期，全部通过。矩阵表的四类来源已由待补改为专项覆盖，文字与组合来源继续保留待补。
+- 格式、全目标检查通过；engine/gfx/render 分别 205/41/130 项通过，GPU 命令矩阵（27.73s）、renderer ignored 7 项、AOT `save_roundtrip`（29.64s）通过。固定 10,000 组 3,932,844 条命令、增量 `[2360000,2410000)` 50,000 组 19,659,861 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797205880749560000,incremental-2360000-2410000-1797205943017179000}.tsv`。
+- `target/aot2/g050c-aot.PffVLF` 与 `g050c-unfused.mJ1cRQ` 四场景 critical=0，normal generic/unbound=0；G050b→G050c 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050b 证据见 `git show 0fe9826:docs/RENDER-2.0.md`。

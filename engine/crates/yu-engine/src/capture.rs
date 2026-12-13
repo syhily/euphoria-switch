@@ -630,6 +630,7 @@ mod tests {
                     &[
                         "ID",
                         "ID2",
+                        "ID3",
                         "COPY",
                         "COPY2",
                         "RECTPAINT3",
@@ -644,6 +645,7 @@ mod tests {
                         "VERTICAL",
                         "REVERSE",
                         "MEIDO",
+                        "TRANSITION",
                         "MERGE",
                         "MERGE2",
                         "SWAP2",
@@ -3030,6 +3032,263 @@ mod tests {
                     renderer.read_snapshot(id).unwrap(),
                 )
             });
+        }
+    }
+
+    fn cgact_transition_store() -> TextureStore {
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        store.insert_rgba(b"transition-a", 1, 1, [0, 0, 255, 255].to_vec());
+        store.insert_rgba(b"transition-b", 1, 1, [255, 0, 0, 255].to_vec());
+        store.insert_rgba(
+            b"transition-a2",
+            2,
+            1,
+            [0, 0, 255, 255, 91, 92, 93, 94].to_vec(),
+        );
+        store.insert_rgba(
+            b"transition-b2",
+            2,
+            1,
+            [255, 0, 0, 255, 81, 82, 83, 84].to_vec(),
+        );
+        store.insert_rgba(b"transition-target", 1, 1, [17, 23, 31, 255].to_vec());
+        store
+    }
+
+    fn cgact_transition_state(set: i64, anchored: bool) -> GfxState {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(1, 1));
+        config.clear = yu_gfx::Clear::explicit([9, 11, 13, 255]);
+        let mut gfx = GfxState::new(table.clone(), config);
+        for ((id, file), e) in [
+            ((b"A".as_slice(), b"transition-a".as_slice()), 0),
+            ((b"B".as_slice(), b"transition-b".as_slice()), 0),
+            ((b"OUT".as_slice(), b"transition-target".as_slice()), 1),
+        ] {
+            gfx.set_asset_size(
+                file,
+                SizeU32 {
+                    width: 1,
+                    height: 1,
+                },
+            );
+            gfx.consume_events(&[call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
+                    arg(&table, "CG", "E", Value::Int(e)),
+                ],
+            )]);
+        }
+        let mut args = vec![
+            arg(&table, "CGACT", "ID", Value::Str(b"A".to_vec())),
+            arg(&table, "CGACT", "ID2", Value::Str(b"B".to_vec())),
+            arg(&table, "CGACT", "ID3", Value::Str(b"OUT".to_vec())),
+            arg(&table, "CGACT", "TRANSITION", Value::Int(1)),
+            arg(&table, "CGACT", "SET", Value::Int(set)),
+        ];
+        if anchored {
+            args.push(arg(&table, "CGACT", "X", Value::Int(0)));
+            args.push(arg(&table, "CGACT", "Y", Value::Int(0)));
+        }
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            call(1, "CGACT", args),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        gfx
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum TransitionSource {
+        Asset,
+        Copy,
+        Crop,
+        Fill,
+    }
+
+    const TRANSITION_SOURCES: [TransitionSource; 4] = [
+        TransitionSource::Asset,
+        TransitionSource::Copy,
+        TransitionSource::Crop,
+        TransitionSource::Fill,
+    ];
+
+    fn cgact_transition_variant_state(
+        set: i64,
+        anchored: bool,
+        source: TransitionSource,
+    ) -> GfxState {
+        if matches!(source, TransitionSource::Asset) {
+            return cgact_transition_state(set, anchored);
+        }
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(1, 1));
+        config.clear = yu_gfx::Clear::explicit([9, 11, 13, 255]);
+        let mut gfx = GfxState::new(table.clone(), config);
+        let target = |id: &[u8]| arg(&table, "CGACT", "ID", Value::Str(id.to_vec()));
+        if matches!(source, TransitionSource::Fill) {
+            for (id, color) in [(b"A".as_slice(), 0xff0000ffi64), (b"B", 0xffff0000)] {
+                gfx.consume_events(&[call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                        arg(&table, "CG", "E", Value::Int(0)),
+                    ],
+                )]);
+                gfx.consume_events(&[call(
+                    1,
+                    "CGACT",
+                    vec![
+                        target(id),
+                        arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                        arg(&table, "CGACT", "SET", Value::Int(color)),
+                    ],
+                )]);
+            }
+        } else {
+            for (id, file) in [
+                (b"A2".as_slice(), b"transition-a2".as_slice()),
+                (b"B2", b"transition-b2"),
+            ] {
+                gfx.set_asset_size(
+                    file,
+                    SizeU32 {
+                        width: 2,
+                        height: 1,
+                    },
+                );
+                gfx.consume_events(&[call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
+                    ],
+                )]);
+            }
+            for (original, dest) in [(b"A2".as_slice(), b"A".as_slice()), (b"B2", b"B")] {
+                let mut args = vec![
+                    arg(&table, "CGACT", "ID", Value::Str(original.to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(dest.to_vec())),
+                    arg(
+                        &table,
+                        "CGACT",
+                        if matches!(source, TransitionSource::Crop) {
+                            "COPY2"
+                        } else {
+                            "COPY"
+                        },
+                        Value::Int(1),
+                    ),
+                ];
+                if matches!(source, TransitionSource::Crop) {
+                    for key in ["X", "Y", "X2", "Y2"] {
+                        args.push(arg(&table, "CGACT", key, Value::Int(0)));
+                    }
+                }
+                gfx.consume_events(&[call(1, "CGACT", args)]);
+            }
+            for id in [b"A2".as_slice(), b"B2", b"A", b"B"] {
+                gfx.consume_events(&[call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "E", Value::Int(0)),
+                    ],
+                )]);
+            }
+        }
+        gfx.set_asset_size(
+            b"transition-target",
+            SizeU32 {
+                width: 1,
+                height: 1,
+            },
+        );
+        gfx.consume_events(&[call(
+            1,
+            "CG",
+            vec![
+                arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                arg(
+                    &table,
+                    "CG",
+                    "FILE",
+                    Value::Str(b"transition-target".to_vec()),
+                ),
+                arg(&table, "CG", "E", Value::Int(1)),
+            ],
+        )]);
+        let mut args = vec![
+            target(b"A"),
+            arg(&table, "CGACT", "ID2", Value::Str(b"B".to_vec())),
+            arg(&table, "CGACT", "ID3", Value::Str(b"OUT".to_vec())),
+            arg(&table, "CGACT", "TRANSITION", Value::Int(1)),
+            arg(&table, "CGACT", "SET", Value::Int(set)),
+        ];
+        if anchored {
+            args.push(arg(&table, "CGACT", "X", Value::Int(0)));
+            args.push(arg(&table, "CGACT", "Y", Value::Int(0)));
+        }
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            call(2, "CGACT", args),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        gfx
+    }
+
+    fn expected_transition_rgba(set: i64) -> Vec<u8> {
+        match set {
+            63 => vec![63, 0, 191, 255],
+            127 => vec![128, 0, 128, 255],
+            200 => vec![200, 0, 54, 255],
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn soft_cgact_transition_matches_0474_vectors() {
+        let mut renderer = SoftRenderer::new(cgact_transition_store());
+        for set in [63, 127, 200] {
+            for source in TRANSITION_SOURCES {
+                for anchored in [false, true] {
+                    let gfx = cgact_transition_variant_state(set, anchored, source);
+                    assert_eq!(
+                        renderer.render_frame(&gfx.frame()).surface.rgba,
+                        expected_transition_rgba(set),
+                        "set={set} source={source:?} anchored={anchored}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_cgact_transition_matches_0474_vectors() {
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_transition_store()).unwrap();
+        for set in [63, 127, 200] {
+            for source in TRANSITION_SOURCES {
+                for anchored in [false, true] {
+                    let gfx = cgact_transition_variant_state(set, anchored, source);
+                    assert_eq!(
+                        renderer.render_frame(&gfx.frame()).unwrap().surface.rgba,
+                        expected_transition_rgba(set),
+                        "set={set} source={source:?} anchored={anchored}"
+                    );
+                }
+            }
         }
     }
 

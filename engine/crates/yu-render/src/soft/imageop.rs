@@ -236,20 +236,20 @@ fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
 pub use yu_gfx::surface::merge::alpha_span;
 
 #[inline]
-fn lerp_weighted(from: [u8; 4], to: [u8; 4], weight: u32) -> [u8; 4] {
-    let wf = u32::from(from[3]) * (256 - weight);
-    let wt = u32::from(to[3]) * weight;
-    let den = wf + wt;
-    if den == 0 {
-        return [0, 0, 0, 0];
-    }
+fn transition_pixel(from: [u8; 4], to: [u8; 4], weight: u32) -> [u8; 4] {
     let mut out = [0u8; 4];
-    for c in 0..3 {
-        let num = u32::from(from[c]) * wf + u32::from(to[c]) * wt;
-
-        out[c] = ((num + den / 2) / den).min(255) as u8;
+    for (c, out) in out.iter_mut().enumerate() {
+        let a = i32::from(from[c]);
+        let b = i32::from(to[c]);
+        let value = if weight == 128 {
+            (a + b + 1) >> 1
+        } else if weight < 128 {
+            a + (((b - a) * weight as i32) >> 8)
+        } else {
+            b + (((a - b) * (256 - weight) as i32) >> 8)
+        };
+        *out = value as u8;
     }
-    out[3] = ((den + 128) >> 8).min(255) as u8;
     out
 }
 
@@ -309,7 +309,7 @@ pub fn blend_transition(from: &Texture, to: &Texture, blend: i64) -> Texture {
                     _ => 0,
                 };
             }
-            dst.copy_from_slice(&lerp_weighted(px_from, px_to, f));
+            dst.copy_from_slice(&transition_pixel(px_from, px_to, f));
         }
     }
     Texture {
@@ -353,7 +353,7 @@ pub fn transition_into(
             let fi = i * 4;
             let mut px_from = [0u8; 4];
             px_from.copy_from_slice(&from_row[fi..fi + 4]);
-            let px = lerp_weighted(px_from, px_to, k);
+            let px = transition_pixel(px_from, px_to, k);
             let di = (ty as usize) * out_stride + ((x_start as usize) + i) * 4;
             out.rgba[di..di + 4].copy_from_slice(&px);
         }
@@ -521,8 +521,8 @@ mod blend_tests {
 
         assert_eq!(
             blend_transition(&from, &to, 0).rgba,
-            vec![1, 0, 0, 255],
-            "k=1 is almost all old image but not zero (official `iVar6+1` semantics)"
+            vec![0, 0, 0, 255],
+            "SET=0 uses the from-anchored integer branch"
         );
         assert_eq!(
             blend_transition(&from, &to, 255).rgba,
@@ -536,10 +536,28 @@ mod blend_tests {
         );
 
         assert_eq!(
-            blend_transition(&from, &to, 128).rgba,
-            vec![101, 50, 25, 255],
-            "midpoints round, not truncate"
+            blend_transition(&from, &to, 127).rgba,
+            vec![100, 50, 25, 255],
+            "SET=127 uses the independent pavgb midpoint"
         );
+        assert_eq!(
+            blend_transition(&from, &to, 128).rgba,
+            vec![100, 50, 25, 255],
+            "SET=128 uses the to-anchored integer branch"
+        );
+    }
+
+    #[test]
+    fn blend_transition_matches_0474_command_vectors() {
+        let from = tex(1, 1, [0, 0, 255, 255]);
+        let to = tex(1, 1, [255, 0, 0, 255]);
+        assert_eq!(blend_transition(&from, &to, 63).rgba, [63, 0, 191, 255]);
+        assert_eq!(blend_transition(&from, &to, 127).rgba, [128, 0, 128, 255]);
+        assert_eq!(blend_transition(&from, &to, 200).rgba, [200, 0, 54, 255]);
+
+        let from = tex(1, 1, [1, 3, 5, 10]);
+        let to = tex(1, 1, [200, 100, 50, 20]);
+        assert_eq!(blend_transition(&from, &to, 127).rgba, [101, 52, 28, 15]);
     }
 
     #[test]
@@ -550,29 +568,19 @@ mod blend_tests {
         assert_eq!((out.width, out.height), (2, 1));
         assert_eq!(out.rgba.len(), 8);
 
-        assert_eq!(&out.rgba[0..4], &[255, 255, 255, 254]);
+        assert_eq!(&out.rgba[0..4], &[254, 254, 254, 254]);
         assert_eq!(&out.rgba[4..8], &[0, 0, 0, 0]);
     }
 
     #[test]
-    fn blend_transition_ignores_white_transparent_pixels() {
+    fn blend_transition_applies_channel_math_to_transparent_pixels() {
         let from = tex(1, 1, [255, 255, 255, 0]);
         let to = tex(1, 1, [34, 2, 16, 26]);
         let out = blend_transition(&from, &to, 204);
-
-        assert_eq!(
-            out.rgba,
-            vec![34, 2, 16, 21],
-            "an all-transparent source's RGB must not join the blend (got {:?})",
-            out.rgba
-        );
+        assert_eq!(out.rgba, vec![78, 52, 63, 20]);
 
         let rev = blend_transition(&to, &from, 204);
-        assert_eq!(
-            rev.rgba,
-            vec![34, 2, 16, 5],
-            "an all-transparent target only lowers alpha"
-        );
+        assert_eq!(rev.rgba, vec![210, 204, 207, 5]);
     }
 
     fn blend_reference(from: &Texture, to: &Texture, blend: i64) -> Texture {
@@ -598,7 +606,7 @@ mod blend_tests {
                         from.rgba.get(fi + c).copied().unwrap_or(0)
                     };
                 }
-                out[d..d + 4].copy_from_slice(&lerp_weighted(px_from, px_to, f));
+                out[d..d + 4].copy_from_slice(&transition_pixel(px_from, px_to, f));
             }
         }
         Texture {
