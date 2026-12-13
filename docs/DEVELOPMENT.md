@@ -35,27 +35,12 @@ commits with unformatted Rust.
 
 ## Translation tools
 
-See the [translation CLI guide](../switch/assets/translate/README.md) for `validate`, `qa`,
-`split`, `merge`, `normalize`, `scan` and the mapping from the Python scripts. The Python
-entry points and their resources remain available for existing workflows.
+See the [yu-translate CLI guide](../switch/assets/translate/README.md) for build and review commands,
+and the [translation index](translate/README.md) for the source documents Review reads.
+Run `cargo test --locked -p yu-translate` from `engine/` to test the tool.
+The Switch build uses the compatible `pack-translation` binary.
 
-From `engine/`, use the built-in `yu-translate` commands:
-
-```bash
-cargo run --locked -p yu-translate -- review
-cargo run --locked -p yu-translate -- review --full --generate-only
-cargo run --locked -p yu-translate -- pack
-cargo test --locked -p yu-translate
-```
-
-The first command opens the local review page. `review --no-browser` prints its URL.
-Paths passed to `review` are relative to the Git root. `--base REV` changes the comparison
-base; `--pr NUMBER` uses `gh` and an isolated worktree and pushes reviewed commits to the
-PR source branch. The Switch build uses the compatible `pack-translation` binary.
-
-Use `--full` to open all scene files, including unchanged text. The default scene directory
-supports switching between changes and the entire manuscript in the sidebar. Local review
-sessions and notes live under `.translation-review/`; the tool imports legacy files from
+Local review sessions and notes live under `.translation-review/`; the tool imports legacy files from
 `target/review/` on first use. Each record keeps up to 20 prior snapshots under its sibling
 `backups/` directory. To restore one, stop the tool and copy the chosen snapshot over its
 corresponding JSON file before restarting.

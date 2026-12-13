@@ -27,7 +27,7 @@ engine/                 cargo workspace: crates/, third_party/, env.sh, rust-too
 switch/                 build.sh, docker-build.sh, Dockerfile, assets/ (fonts, translate, licenses, resources)
 switch/tools/dksh/      build-time shader compiler (naga -> GLSL -> uam -> DKSH)
 switch/tools/decrypt/   analysis tools for the original localization patch
-switch/tools/translate/ localization QA and review tools
+engine/crates/yu-translate/ localization QA and review tools
 docs/                   manuals and design notes
 ```
 

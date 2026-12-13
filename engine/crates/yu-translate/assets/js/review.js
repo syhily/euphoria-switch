@@ -176,7 +176,7 @@ function matchesSearch(scene, entry) {
   const q = state.query;
   if (!q || scene.id.includes(q) || scene.speakers.includes(q) || sceneGuides(scene).search.includes(q)) return true;
   const choice = choicesFor(scene.id)[entry.key];
-  return [entry.key, entry.japanese, entry.before, entry.after, choice && choice.text]
+  return [entry.key, entry.japanese, state.reviewMode !== 'cold' && entry.human, entry.before, entry.after, choice && choice.text]
     .some(text => text && text.toLowerCase().includes(q));
 }
 
@@ -333,6 +333,7 @@ function makeSourceDetails(scene, index) {
       const jp = element("span", "", item.japanese || "（无日文参考）");
       jp.lang = "ja";
       context.append(jp);
+      if (item.human) context.append(element('span', '', `真人参考：${item.human}`));
     }
     context.append(element("span", "", finalText(scene, item) || "—"));
     details.append(context);
@@ -353,7 +354,7 @@ function makeConstraintDetails(scene, entry) {
     const node = element("article", `constraint-card ${card.status}`);
     const head = element("div", "constraint-card-head");
     head.append(element("strong", "", card.title));
-    const label = {focus:'本场要点',voice:'角色转折',decision:'既有判例',example:'声线例句'}[card.kind];
+    const label = {focus:'本场要点',sequence:'前后场连读',voice:'角色转折',decision:'既有判例',example:'声线例句'}[card.kind];
     if (label) node.dataset.guide = card.kind;
     head.append(element("span", "constraint-status", label || constraintLabel(card.status)));
     if (card.kind === "qa") head.append(element("span", "severity-label", card.severity));
@@ -501,7 +502,8 @@ function renderSceneConstraints(scene) {
         for (const example of guide.examples) {
           const item = element("li");
           item.append(element("blockquote", "", example.text));
-          item.append(element("span", "", `${example.reason}（${example.key}）`));
+          item.append(element('span', '', example.reason));
+          for (const key of example.keys) if (corpusIndex.has(key)) item.append(sourceLink(key));
           examples.append(item);
         }
         card.append(examples);

@@ -101,6 +101,8 @@ fn builds_full_and_changed_scenes() -> Result<()> {
     assert_eq!(s["changeCount"], 3);
     assert_eq!(s["entries"][1]["changed"], false);
     assert_eq!(s["entries"][0]["japanese"], "解錠者");
+    assert_eq!(s["entries"][0]["human"], "旧人工");
+    assert!(s["entries"][1]["human"].is_null());
     assert_ne!(a.id, f.review()?.id);
     assert_eq!(s["blocks"][0]["endIndex"], 3);
     fs::write(
@@ -164,6 +166,67 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     Ok(())
 }
 #[test]
+fn links_sources_and_preserves_scope_and_ambiguous_terms() -> Result<()> {
+    let f = Fixture::new()?;
+    let dir = f.root().join("docs/translate");
+    fs::write(dir.join("scenes.md"), "## 路线\n| 支线 | 1–3 |\n")?;
+    fs::write(
+        dir.join("h-scene-review.md"),
+        "## 连读\n| s1 → s3 | pc1 开头。s3:pc4 回应。 |\n",
+    )?;
+    fs::write(
+        dir.join("decisions.md"),
+        "### 场（s1）\n- pc1 接 s2:pc9。pc3 对照 s4、5。\n未标坐标的句子\n",
+    )?;
+    fs::write(
+        dir.join("glossary.md"),
+        "## 称呼\n| 解錠者（甲） | 甲 |\n| 解錠者（乙） | 乙 |\n## H 场景口语化用词\n| 個室 | 单间 | 日文 |\n",
+    )?;
+    let r = f.review()?;
+    assert_eq!(r.docs.references("word:s1:pc3"), &["decisions.md:L2"]);
+    assert!(r.docs.references("word:s2:pc3").is_empty());
+    assert_eq!(r.docs.references("word:s2:pc9"), &["decisions.md:L2"]);
+    assert_eq!(r.docs.references("s4"), &["decisions.md:L2"]);
+    assert_eq!(r.docs.references("s4"), r.docs.references("s5"));
+    assert_eq!(r.docs.references("word:s3:pc4"), &["h-scene-review.md:L2"]);
+    let p = public(&r);
+    assert!(p["constraints"]["sources"]["docs/translate/decisions.md"]
+        .as_str()
+        .unwrap()
+        .contains("未标坐标"));
+    let scene = &p["scenes"][0];
+    assert_eq!(scene["route"], "支线");
+    assert_eq!(scene["hReview"], false);
+    let cards = scene["entries"][0]["constraints"].as_array().unwrap();
+    assert!(cards.iter().any(|c| c["kind"] == "sequence"));
+    let terms: Vec<_> = cards.iter().filter(|c| c["kind"] == "term").collect();
+    assert_eq!(terms.len(), 2);
+    assert_ne!(terms[0]["id"], terms[1]["id"]);
+    assert!(scene["entries"].as_array().unwrap().iter().any(|e| e["pc"] == 2
+        && e["constraints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["expected"] == "单间")));
+    Ok(())
+}
+#[test]
+fn grouped_quotes_require_matching_text_and_explicit_endpoints() -> Result<()> {
+    let f = Fixture::new()?;
+    fs::write(
+        f.root().join("docs/translate/examples.md"),
+        "## 惠辅\n### 正例\n- `word:s1:pc1`–`pc3`、`word:s2:pc4`\n  > 甲\n  > 乙\n  —— 说明\n",
+    )?;
+    let docs = documents::Index::load(f.root())?;
+    let mut current = BTreeMap::from([("word:s1:pc1", (0, "甲")), ("word:s1:pc3", (1, "乙"))]);
+    assert!(docs.approved_rows(&current).is_empty());
+    current.insert("word:s2:pc4", (2, "甲乙"));
+    assert_eq!(docs.approved_rows(&current).len(), 3);
+    current.insert("word:s1:pc3", (1, "丙"));
+    assert!(docs.approved_rows(&current).is_empty());
+    Ok(())
+}
+#[test]
 fn manuscript_numbers_follow_record_order_across_fragments() -> Result<()> {
     let f = Fixture::new()?;
     let index = f.root().join("docs/translate/scene-index.tsv");
@@ -205,6 +268,9 @@ fn qa_and_encoding() {
         assert!(quality::issues(sample, "").contains_key(issue), "{issue}");
     }
     assert!(quality::issues("正常……", "").is_empty());
+    assert!(quality::issues("　", "　").is_empty());
+    assert!(quality::issues("　", "日文").contains_key("empty"));
+    assert!(quality::issues("", "　").contains_key("empty"));
     assert!(quality::issues("内容", "■").contains_key("block_count"));
 }
 #[test]

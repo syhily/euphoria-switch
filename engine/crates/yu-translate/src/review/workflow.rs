@@ -5,7 +5,6 @@ use super::{
 };
 use std::{
     collections::BTreeSet,
-    fs,
     path::{Component, Path},
 };
 
@@ -30,7 +29,7 @@ fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     Ok(p)
 }
 
-fn view(scene: &Scene, docs: &documents::Index, meta: &[&str]) -> Result<Value> {
+fn view(scene: &Scene, docs: &documents::Index, meta: &[&str], human: &BTreeMap<String, String>) -> Result<Value> {
     let sid = &scene.id;
     let num = sid.trim_start_matches('s').parse().unwrap_or(0);
     let heads: BTreeMap<_, _> = scene.head.iter().map(|row| (key(row), translation(row))).collect();
@@ -67,17 +66,17 @@ fn view(scene: &Scene, docs: &documents::Index, meta: &[&str]) -> Result<Value> 
         entries.push(json!({
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
             "before": old, "after": new, "head": heads.get(k), "changed": changed,
-            "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str),
+            "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str), "human":human.get(k),
             "constraints": cards, "constraintStatus": status
         }));
     }
     let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
     Ok(json!({
-        "id":sid,"path":scene.path,"segment":col(1),"stage":docs.stage(num),"route":route(num),
+        "id":sid,"path":scene.path,"segment":col(1),"stage":docs.stage(num),"route":docs.route(num),
         "hLines":scene.h,"hReview":scene.h>0 || docs.has_guide(num,"key"),
         "emotional":docs.emotional(num) && scene.h==0 && !docs.has_guide(num,"key"),
         "speakers":col(6),"sample":col(7),"changeCount":count,"entries":entries,"constraintSummary":summary,
-        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(col(6)),"blocks":blocks
+        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(col(6), sid),"blocks":blocks
     }))
 }
 
@@ -113,15 +112,26 @@ impl Review {
                 }
             }
         }
-        let docs = documents::Index::load(root)?;
-        let tsv = fs::read_to_string(root.join("docs/translate/scene-index.tsv")).unwrap_or_default();
-        let metadata: BTreeMap<_, _> = tsv
-            .lines()
-            .skip(1)
-            .map(|s| s.split('\t').collect::<Vec<_>>())
-            .filter(|cols| cols.len() >= 8)
-            .map(|cols| (format!("s{}", cols[0]), cols))
-            .collect();
+        let mut docs = documents::Index::load(root)?;
+        let tsv = String::from_utf8(optional(&root.join("docs/translate/scene-index.tsv"))?.unwrap_or_default())?;
+        if !tsv.is_empty() {
+            docs.record_index(&tsv);
+        }
+        let mut metadata = BTreeMap::new();
+        for (i, line) in tsv.lines().enumerate().skip(1) {
+            let cols: Vec<_> = line.splitn(8, '\t').collect();
+            ensure!(
+                cols.len() == 8 && cols[0].parse::<u32>().is_ok(),
+                "scene-index.tsv:{} 无效场景记录",
+                i + 1
+            );
+            let id = format!("s{}", cols[0]);
+            ensure!(
+                metadata.insert(id.clone(), cols).is_none(),
+                "scene-index.tsv:{} 重复场景 {id}",
+                i + 1
+            );
+        }
         let stages: BTreeMap<_, _> = metadata
             .keys()
             .map(|id| (id, docs.stage(id[1..].parse().unwrap_or(0))))
@@ -146,10 +156,20 @@ impl Review {
             if work.is_empty() && base_rows.is_empty() {
                 continue;
             }
-            let jp = field(
-                parse_rows(&optional(&file.with_extension("jp.jsonl"))?.unwrap_or_default(), path)?,
-                "japanese",
-            );
+            let reference = |suffix: &str, field_name: &str| -> Result<_> {
+                let source = file.with_extension(suffix);
+                let rows = parse_rows(&optional(&source)?.unwrap_or_default(), &source.display().to_string())?;
+                Ok(field(
+                    rows,
+                    if matches!(id.as_str(), "choices" | "literals") {
+                        "text"
+                    } else {
+                        field_name
+                    },
+                ))
+            };
+            let jp = reference("jp.jsonl", "japanese")?;
+            let human = reference("human.jsonl", "human")?;
             let meta = metadata.get(&id).map_or(&[][..], Vec::as_slice);
             let mut scene = Scene {
                 id: id.clone(),
@@ -164,9 +184,13 @@ impl Review {
                 pairs: BTreeMap::new(),
             };
             scene.index();
-            let data = view(&scene, &docs, meta)?;
+            let data = view(&scene, &docs, meta, &human)?;
             let changes = data["changeCount"].as_u64().unwrap();
-            if changes == 0 && !(full && id.starts_with('s') && id[1..].parse::<u32>().is_ok()) {
+            if changes == 0
+                && !(full
+                    && (matches!(id.as_str(), "choices" | "literals")
+                        || id.starts_with('s') && id[1..].parse::<u32>().is_ok()))
+            {
                 continue;
             }
             total += changes;
@@ -183,11 +207,22 @@ impl Review {
         } else {
             corpus::load(root, &dirs, &head, &base, &snapshots, &docs)?
         };
-        let slots = layout::slots(&opt.project).unwrap_or_else(|e| {
+        let slots = layout::slots(
+            &opt.project,
+            scenes.keys().filter_map(|id| id.strip_prefix('s')?.parse().ok()),
+        )
+        .unwrap_or_else(|e| {
             eprintln!("脚本插值读取失败: {e}");
             Value::Null
         });
+        if slots.is_null() {
+            eprintln!("未加载脚本称呼插值，预览仅显示稿件正文");
+        }
         let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.terms,"slots":slots,"engineLayout":true});
+        public["routes"] = json!(metadata
+            .keys()
+            .map(|id| (id, docs.route(id[1..].parse().unwrap_or(0))))
+            .collect::<BTreeMap<_, _>>());
         public["constraints"] = docs.metadata();
         public["corpus"] = corpus;
         public["scenes"] = Value::Array(views);

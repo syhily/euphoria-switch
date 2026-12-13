@@ -11,6 +11,7 @@ use std::{
 };
 
 mod merge;
+mod names;
 mod normalize;
 mod proof;
 mod qa;
@@ -21,6 +22,7 @@ mod tests;
 mod validate;
 
 pub const HELP: &str = "yu-translate validate    数据完整性、名签、标点注册和 ruby
+yu-translate sync-names  同步 v2 角色名签与识别记号
 yu-translate qa          质量报告、同句异译、决策一致性
 yu-translate split       拆分 text*.jsonl 或检查场景
 yu-translate merge       导出、对照、决策、应用与进度
@@ -176,6 +178,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     if args.iter().any(|s| s == "--help" || s == "-h") {
         let usage = match cmd {
             "validate" => "[--strict] [--mark M]... [--source-mark M]...\n    [--ruby-open S] [--ruby-mid S] [--ruby-close S] [--two-part-separator S]",
+            "sync-names" => "[--check | --apply]  按 characters.jsonl 同步已有注册点与名签，默认只检查",
             "qa" => "[--strict] [--output DIR]",
             "split" => "[--check | --apply]  默认只检查，--apply 才写入 scenes/",
             "normalize" => "[--check | --apply] [--spacing-only | --punctuation-only]  默认只检查",
@@ -201,6 +204,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     };
     match cmd {
         "validate" => validate::run(&project, args),
+        "sync-names" => names::run(&project, args),
         "qa" => qa::run(&project, args),
         "split" => split::run(&project, args),
         "normalize" => normalize::run(&project, args),

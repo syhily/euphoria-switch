@@ -1,13 +1,7 @@
 const corpusIndex = new Map();
 const strictTerms = [];
-const fallbackSlots = {
-  s183: [44,54,242,246,260,295,397,404,447,462,471,482,486,503,507,548,594,710,726,781,796,827,909,911,983],
-  s184: [138,142,248,400,567,618,633,771,816,827,838,1338,1384,1583,1587],
-  s426: [159,163], s427: [449], s428: [61,63], s429: [26,48,77,572,917]
-};
-
 function initializeCorpus() {
-  const slots = review.slots || fallbackSlots;
+  const slots = review.slots || {};
   let previous;
   for (const [key, jp, cn] of review.corpus) {
     if (cn == null) continue;
@@ -117,6 +111,7 @@ function inspect(key, tab = 'source', arg = '') {
     const jp = element('p','jp',entry.japanese || '无日文参考');
     jp.lang = 'ja';
     source.append(jp);
+    if (entry.human) source.append(element('small','','真人参考'),element('p','',entry.human));
     body.append(source);
   }
   const choice = choicesFor(scene.id)[key];
@@ -265,13 +260,21 @@ function lookup(body,scene,entry,query) {
       results.append(element('strong','',`${term.source} → ${term.expected}`),element('p','',doc.excerpt),makeCitation(doc));
     }
     if (!q) return;
-    let count = 0;
-    for (const id of Object.keys(review.constraints.documents)) {
-      const doc = review.constraints.documents[id];
-      if (!doc.path.endsWith('decisions.md') || !`${doc.title}${doc.excerpt}`.includes(q) || count++ >= 5) continue;
-      const detail = element('details');
-      detail.append(element('summary','',doc.title), element('p','',doc.excerpt),makeCitation(doc));
-      results.append(detail);
+    for (const [path, source] of Object.entries(review.constraints.sources)) {
+      const lines = source.split('\n');
+      const matches = [];
+      lines.forEach((line, i) => { if (line.includes(q)) matches.push(i); });
+      if (!matches.length) continue;
+      const group = element('details');
+      group.append(element('summary','',`${path.split('/').pop()} · ${matches.length} 行`));
+      group.ontoggle = () => {
+        if (!group.open || group.childElementCount > 1) return;
+        for (const i of matches) {
+          group.append(element('p','',`${i + 1} · ${lines[i]}`));
+          for (const key of lines[i].match(/word:s\d+:pc\d+/g) || []) group.append(sourceLink(key));
+        }
+      };
+      results.append(group);
     }
     for (const item of corpusIndex.values()) {
       if (!item.jp.includes(q) && !(currentText(item.key) || '').includes(q)) continue;

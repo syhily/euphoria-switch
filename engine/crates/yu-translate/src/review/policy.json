@@ -12,8 +12,13 @@
     },
     {
       "id": "triple",
-      "label": "三稿对照",
+      "label": "基准稿对照",
       "description": "对照原文、基准稿与采用稿。"
+    },
+    {
+      "id": "human",
+      "label": "真人三稿对照",
+      "description": "按 key 对照日文、真人参考和当前采用稿。真人稿仅作参考。"
     },
     {
       "id": "final",
@@ -149,19 +154,8 @@
       "输出契约"
     ]
   },
-  "characters": [
-    "惠辅",
-    "合欢",
-    "叶",
-    "都子",
-    "凛音",
-    "梨香",
-    "菜月",
-    "合成声",
-    "石川",
-    "使者"
-  ],
   "files": [
+    "README.md",
     "style-guide.md",
     "glossary.md",
     "decisions.md",

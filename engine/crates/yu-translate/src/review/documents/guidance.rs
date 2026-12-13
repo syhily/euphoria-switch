@@ -2,28 +2,38 @@ use super::*;
 
 static COORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"s([0-9]+)(?:[–~-]s?([0-9]+))?|pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?(?:、(?:pc)?[0-9]+(?:[–~-](?:pc)?[0-9]+)?)*)",
+        r"s([0-9]+(?:[–~-]s?[0-9]+)?(?:、[0-9]+(?:[–~-][0-9]+)?)*)|pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?(?:、(?:pc)?[0-9]+(?:[–~-](?:pc)?[0-9]+)?)*)",
     )
     .unwrap()
 });
 
-// A bare pc belongs to the last explicit scene, or a single-scene row. Never fan it out across a range.
-pub(super) fn coordinates(line: &str, owner: Option<u32>) -> BTreeMap<u32, BTreeSet<u32>> {
+pub(super) fn coordinates(line: &str, mut owner: Option<u32>) -> BTreeMap<u32, BTreeSet<u32>> {
     let mut refs = BTreeMap::<u32, BTreeSet<u32>>::new();
-    let mut current = owner;
-    for cap in COORD.captures_iter(line) {
-        let start = cap.get(0).unwrap().start();
-        if start > 0 && line.as_bytes()[start - 1].is_ascii_alphanumeric() {
-            continue;
-        }
-        if cap.get(1).is_some() {
-            let ids = numbers(&cap[0].replace('s', ""));
-            current = ids.first().copied().filter(|_| ids.len() == 1);
-            for id in ids {
-                refs.entry(id).or_default();
+    let plain = line.replace('`', "");
+    for sentence in plain.split(['。', '；']) {
+        let mut current = owner;
+        for cap in COORD.captures_iter(sentence) {
+            let start = cap.get(0).unwrap().start();
+            let prefix = &sentence[..start];
+            if prefix.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric) {
+                continue;
             }
-        } else if let Some(id) = current {
-            refs.entry(id).or_default().extend(numbers(&cap[3].replace("pc", "")));
+            if let Some(scope) = cap.get(1) {
+                let ids = numbers(&scope.as_str().replace('s', ""));
+                current = ids
+                    .last()
+                    .copied()
+                    .filter(|_| ids.len() == 1 || scope.as_str().contains('、'));
+                // A cross-reference inside a sentence does not change the paragraph's subject.
+                if owner.is_none() || prefix.trim_matches([' ', '-', '*']).is_empty() {
+                    owner = current;
+                }
+                for id in ids {
+                    refs.entry(id).or_default();
+                }
+            } else if let Some(id) = current {
+                refs.entry(id).or_default().extend(numbers(&cap[2].replace("pc", "")));
+            }
         }
     }
     refs
@@ -37,6 +47,12 @@ impl Index {
             .map(|s| s.trim().trim_matches('`'))
             .collect();
         let (kind, scope, title, body) = match (file, cells.as_slice()) {
+            ("scenes.md", [route, scope]) if section == "路线" => {
+                for sid in numbers(scope) {
+                    self.routes.insert(sid, route.to_string());
+                }
+                return;
+            }
             ("scenes.md", [stage, scope, event, note]) => {
                 ("stage", *scope, stage.to_string(), format!("{event}。{note}"))
             }
@@ -51,12 +67,12 @@ impl Index {
             }
             _ => return,
         };
-        let ids = numbers(scope);
+        let ids = numbers(&scope.replace('s', ""));
         if ids.is_empty() {
             return;
         }
         let id = format!("{file}:L{n}");
-        let owner = ids.first().copied().filter(|_| ids.len() == 1);
+        let owner = ids.first().copied().filter(|_| ids.len() == 1 || kind == "sequence");
         let coords = coordinates(&body, owner);
         self.docs.insert(
             id.clone(),
@@ -65,24 +81,25 @@ impl Index {
         );
         for sid in ids {
             self.guides.entry(sid).or_default().push(id.clone());
-            if matches!(kind, "key" | "emotion") {
-                for pc in coords.get(&sid).into_iter().flatten() {
-                    self.refs
-                        .entry(format!("word:s{sid}:pc{pc}"))
-                        .or_default()
-                        .push(id.clone());
-                }
+            for pc in coords.get(&sid).into_iter().flatten() {
+                self.refs
+                    .entry(format!("word:s{sid}:pc{pc}"))
+                    .or_default()
+                    .push(id.clone());
             }
         }
     }
     fn voice_turns(&mut self, n: usize, name: &str, habit: &str, turns: &str) {
-        static SCENE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"s[0-9]+").unwrap());
-        let mut starts: Vec<_> = SCENE.find_iter(turns).map(|m| m.start()).collect();
+        let mut starts: Vec<_> = COORD
+            .captures_iter(turns)
+            .filter(|c| c.get(1).is_some())
+            .map(|c| c.get(0).unwrap().start())
+            .collect();
         starts.push(turns.len());
         for pair in starts.windows(2) {
             let excerpt = turns[pair[0]..pair[1]].trim_end_matches(['，', '；', '、', ' ']);
             for (sid, pcs) in coordinates(excerpt, None) {
-                let id = format!("style-guide.md:L{n}:{}", pair[0]);
+                let id = format!("style-guide.md:L{n}:{}:s{sid}", pair[0]);
                 self.docs.insert(
                     id.clone(),
                     json!({"id":id,"title":name,"line":n,"path":"docs/translate/style-guide.md",
@@ -118,7 +135,10 @@ impl Index {
             .map(|id| &self.docs[id])
             .find(|doc| doc["kind"] == "stage")
             .and_then(|doc| doc["title"].as_str())
-            .unwrap_or_else(|| model::stage(sid))
+            .unwrap_or("其他剧情")
+    }
+    pub fn route(&self, sid: u32) -> &str {
+        self.routes.get(&sid).map_or("其他", String::as_str)
     }
     pub fn has_guide(&self, sid: u32, kind: &str) -> bool {
         self.guides
@@ -128,10 +148,6 @@ impl Index {
             .any(|id| self.docs[id]["kind"] == kind)
     }
     pub fn emotional(&self, sid: u32) -> bool {
-        if self.revisions.contains_key("docs/translate/scenes.md") {
-            self.has_guide(sid, "emotion")
-        } else {
-            model::emotional(sid)
-        }
+        self.has_guide(sid, "emotion")
     }
 }

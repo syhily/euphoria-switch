@@ -20,7 +20,7 @@ pub fn issues(text: &str, jp: &str) -> BTreeMap<&'static str, &'static str> {
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "·・－—–-.　 ".contains(c));
     for (rule, severity, found) in [
-        ("empty", "hard", text.trim().is_empty()),
+        ("empty", "hard", text.trim().is_empty() && !(jp == "　" && text == jp)),
         (
             "kana",
             "hard",

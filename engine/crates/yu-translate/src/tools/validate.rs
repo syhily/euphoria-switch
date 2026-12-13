@@ -37,7 +37,7 @@ fn strings(v: &Value) -> Vec<String> {
 fn first<'a>(v: &'a Value, fields: &[&str]) -> &'a str {
     fields.iter().map(|k| val(v, k)).find(|s| !s.is_empty()).unwrap_or("")
 }
-fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
+pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
     let mut profile = if meta["meta"]["text_pipeline"].is_object() {
         meta["meta"]["text_pipeline"].clone()
     } else {

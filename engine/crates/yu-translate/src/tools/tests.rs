@@ -39,6 +39,53 @@ fn fixture() -> (TempDir, Project) {
     (tmp, p)
 }
 #[test]
+fn qa_rejects_empty_rows_and_checks_auxiliary_source_text() -> Result<()> {
+    let (_tmp, p) = fixture();
+    put(p.scene(1, ""), &[json!({"key":"k1","translation":""})]);
+    put(p.group("choices", ""), &[json!({"key":"c","translation":"选择"})]);
+    put(p.group("choices", ".jp"), &[json!({"key":"c","text":"■"})]);
+    assert_eq!(qa::run(&p, args("--strict"))?, 1);
+    let dir = p.reports.join("qa");
+    assert!(fs::read_to_string(dir.join("empty.tsv"))?.contains("k1"));
+    assert!(fs::read_to_string(dir.join("group_block_count.tsv"))?.contains("\tc\t"));
+    Ok(())
+}
+#[test]
+fn sync_names_uses_registered_prefixes_and_checks_before_writing() -> Result<()> {
+    let (_tmp, p) = fixture();
+    let speaker = json!({"key":"speaker","script_id":121,"pc":5,"match":"花子","name":"花子","match_translation":"花同学","name_translation":"小花"});
+    put(p.group("characters", ""), std::slice::from_ref(&speaker));
+    put(p.group("characters", ".jp"), &[speaker]);
+    let path = p.group("literals", "");
+    let site = "literal:s121:pc5:w1:s0";
+    put(
+        path.clone(),
+        &[
+            json!({"key":"literal","translation":"「"}),
+            json!({"key":site,"translation":"小花"}),
+        ],
+    );
+    put(
+        p.group("literals", ".jp"),
+        &[json!({"key":"literal","text":"「"}), json!({"key":site,"text":"花子"})],
+    );
+    assert_eq!(names::run(&p, args("--check"))?, 1);
+    let original = read(&p.scene(2, ""))?;
+    let mut bad = original.clone();
+    bad[0]["translation"] = json!("缺少名签");
+    put(p.scene(2, ""), &bad);
+    assert!(names::run(&p, args("--apply")).is_err());
+    assert_eq!(read(&path)?[1]["translation"], "小花");
+    put(p.scene(2, ""), &original);
+    assert_eq!(names::run(&p, args("--apply"))?, 0);
+    assert_eq!(names::run(&p, vec![])?, 0);
+    assert_eq!(read(&path)?[0]["translation"], "：");
+    assert_eq!(read(&path)?[1]["translation"], "花同学");
+    assert_eq!(read(&p.scene(1, ""))?[0]["translation"], "花同学：你好。”");
+    assert_eq!(read(&p.scene(1, ".human"))?[0]["human"], "小花「您好。」");
+    Ok(())
+}
+#[test]
 fn check_only_then_normalize_preserves_references_and_coordinates() {
     let (_tmp, p) = fixture();
     let path = p.scene(1, "");

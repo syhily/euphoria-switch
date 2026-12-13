@@ -8,7 +8,7 @@ fn main() -> anyhow::Result<()> {
             args.next();
             review::run(args)
         }
-        Some("validate" | "qa" | "split" | "merge" | "normalize" | "scan") => {
+        Some("validate" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan") => {
             let command = args.next().unwrap();
             match yu_translate::tools::run(&command, args) {
                 Ok(0) => Ok(()),

@@ -182,7 +182,7 @@ function sceneStatus(scene) {
 
 function routeOf(key) {
   const ref=library.entries.get(key);
-  return ref ? ref.scene.route : '';
+  return ref ? ref.scene.route : review.routes[key.split(':')[1]] || '';
 }
 function memoryAllowed(key) {
   const kind=speakerOf(key)?'对白':'旁白';
@@ -190,7 +190,7 @@ function memoryAllowed(key) {
     (!prefs.memoryRoute || prefs.memoryRoute==='全部路线' || prefs.memoryRoute===routeOf(key));
 }
 function memoryFilters(container,refresh) {
-  const routes=[...new Set(review.scenes.map(s=>s.route).filter(Boolean))];
+  const routes=[...new Set(Object.values(review.routes).concat(review.scenes.map(s=>s.route)).filter(Boolean))];
   const controls=element('div','memory-options');
   for (const [field,options] of [['memoryOrigin',['全部来源','仅审定','排除旧人工稿']],['memoryType',['全部类型','对白','旁白']],['memoryRoute',['全部路线',...routes]]]) {
     const select=element('select');

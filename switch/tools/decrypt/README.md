@@ -463,8 +463,8 @@ CRC-16 table. `emulate_stub.py` needs the `unicorn` package.
 `OUT` is the output directory:
 
 ```sh
-python3 switch/tools/translate/stelpack_extract.py /path/to/乐园.exe OUT
-python3 switch/tools/translate/ystb_text.py OUT/ysbin/ysbin OUT/text
+python3 switch/tools/decrypt/stelpack_extract.py /path/to/乐园.exe OUT
+python3 switch/tools/decrypt/ystb_text.py OUT/ysbin/ysbin OUT/text
 ```
 
 Verification performed on the output:

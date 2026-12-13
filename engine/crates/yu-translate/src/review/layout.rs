@@ -8,7 +8,7 @@ use yu_vfs::{Codec as VfsCodec, DataSource, LookupKey, YpfSource};
 #[path = "../../../yu-host-switch/src/game_config.rs"]
 mod game_config;
 
-pub fn slots(root: &Path) -> Result<Value> {
+pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
     let archive = root.join("game/pac/bn.ypf");
     if !archive.is_file() {
         return Ok(Value::Null);
@@ -22,7 +22,7 @@ pub fn slots(root: &Path) -> Result<Value> {
     let table = yscm::CommandTable::parse(&read("ysbin/ysc.ybn").context("缺少命令表")?, b"ysc")
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut slots = BTreeMap::<String, Vec<usize>>::new();
-    for sid in 138..=591 {
+    for sid in scenes {
         let path = format!("ysbin/yst{sid:05}.ybn");
         let Some(data) = read(&path) else { continue };
         let segs = ystb::Segments::decrypt_with_table(&data, &game_config::SCRIPT_KEY, &table, path.as_bytes())

@@ -49,10 +49,9 @@ function guideLinks(scene, doc) {
         links.append(button(`连读 ${sid}`, () => locate(target.entries[0].key)));
       }
     }
-  } else {
-    const matches = scene.entries.filter(entry => entry.constraints.some(card => card.doc === doc.id));
-    for (const entry of matches) links.append(lineLink(entry));
   }
+  const matches = scene.entries.filter(entry => entry.constraints.some(card => card.doc === doc.id));
+  for (const entry of matches) links.append(lineLink(entry));
   return links;
 }
 

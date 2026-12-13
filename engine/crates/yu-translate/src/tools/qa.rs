@@ -7,9 +7,7 @@ fn check(rows: &[Value], jp: &BTreeMap<String, String>) -> Vec<Issue> {
         let k = key(row);
         let text = val(row, "translation");
         for (rule, severity) in crate::review::issues(text, get(jp, k)) {
-            if rule != "empty" {
-                issues.push(Issue::new(severity, k, rule, cut(text, 50)));
-            }
+            issues.push(Issue::new(severity, k, rule, cut(text, 50)));
         }
     }
     issues.sort_by(|a, b| (a.severity, &a.key).cmp(&(b.severity, &b.key)));
@@ -107,8 +105,12 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let mut other = vec![];
     for name in crate::GROUPS {
         let rows = read(&p.group(name, ""))?;
-        let jp = field(read(&p.group(name, ".jp"))?, "japanese");
-        let mut found = check(&rows, &jp);
+        let jp = field(read(&p.group(name, ".jp"))?, "text");
+        let mut found = if name == "characters" {
+            Vec::new()
+        } else {
+            check(&rows, &jp)
+        };
         if name == "characters" {
             for row in &rows {
                 for col in ["match_translation", "name_translation"] {

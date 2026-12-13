@@ -48,19 +48,25 @@ pub fn load(
         );
         for row in parse_rows(&std::fs::read(&path)?, &name)? {
             let k = key(&row);
-            let Some(jp) = row["japanese"].as_str().filter(|s| !s.trim().is_empty()) else {
+            let Some(jp) = row["japanese"].as_str() else {
                 continue;
             };
             let mut history = vec![];
-            if let Some(text) = cn.get(k).filter(|t| index.approved.contains(&(k.into(), (*t).clone()))) {
-                history.push(["定稿正例".into(), text.clone()]);
-            }
             if let Some(text) = legacy.get(k).filter(|t| !t.is_empty()) {
                 history.push(["旧人工稿".into(), text.clone()]);
             }
             positions.insert((k.to_owned(), jp.to_owned()), entries.len());
             entries.push((k.into(), jp.into(), cn.get(k).cloned(), history));
         }
+    }
+    let current: BTreeMap<_, _> = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (key, _, cn, _))| cn.as_deref().map(|text| (key.as_str(), (i, text))))
+        .collect();
+    for i in index.approved_rows(&current) {
+        let (_, _, cn, history) = &mut entries[i];
+        history.insert(0, ["定稿正例".into(), cn.clone().unwrap()]);
     }
     let mut args = vec!["log", "-3", "--format=%H", base, "--"];
     args.extend(dirs);

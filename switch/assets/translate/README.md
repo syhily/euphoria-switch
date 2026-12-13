@@ -1,6 +1,6 @@
 # 文本翻译结构
 
-风格契约、术语、决策、流程与场景索引文档位于 `docs/translate/`（见 `docs/translate/README.md`）。
+风格契约、术语、决策、流程与场景索引见[翻译文档索引](../../../docs/translate/README.md)。
 
 ```text
 switch/assets/translate/
@@ -32,30 +32,20 @@ yu-translate review
 
 也可以直接在 `engine/` 下运行 `cargo run --locked -p yu-translate -- review`。各命令都有 `--help`。
 
-| 命令 | 用途 | 对应的旧入口 |
-| --- | --- | --- |
-| `pack` | 生成游戏使用的 JSON | `pack-translation`，Switch 构建仍可调用 |
-| `review` | 网页审校、批注、审阅 Git 变更 | `git_review.py` |
-| `validate` | 检查数据结构、条数与文本识别规则 | `validate_translate.py` |
-| `qa` | 检查译文质量与一致性 | `qa.py` |
-| `split` | 从合并文件拆出场景或校验三稿 | `split_scenes.py` |
-| `merge` | 对照、导出、辅助审校、采纳和记录进度 | `merge_*.py` |
-| `normalize` | 统一标点及中西文间距 | `pangu.py`、`merge_lib.py` 的标点处理 |
-| `scan` | 筛选特殊表达和参考译文分歧 | `special_scan.py` |
-
-以上命令原生运行于 Rust。`switch/tools/translate/` 中的 Python 脚本和资源保留给原有工作流，包括单独的角色名转换脚本 `true_name_apply.py`。两套工具共用默认译文目录、报告和合并决策。并行工作时请分别使用独立的译稿副本和报告目录，例如：
+并行审校时，用独立的译稿副本和报告目录：
 
 ```bash
 yu-translate qa --input ./draft --reports ./draft-reports
 yu-translate scan 138 140 --input ./draft --reports ./draft-reports
 ```
 
-`validate`、`qa`、`split`、`merge`、`normalize`、`scan` 默认从当前目录向上找 `switch/assets/translate/`，报告根目录为仓库的 `target/review/`。显式传入的相对路径按当前工作目录解析。`qa` 和 `scan` 可用 `--output DIR` 直接指定报告子目录；`qa` 仍从 `--reports` 下的 `merge/decisions/` 读取决策。
+`validate`、`sync-names`、`qa`、`split`、`merge`、`normalize`、`scan` 默认从当前目录向上找 `switch/assets/translate/`，报告根目录为仓库的 `target/review/`。显式传入的相对路径按当前工作目录解析。`qa` 和 `scan` 可用 `--output DIR` 直接指定报告子目录；`qa` 仍从 `--reports` 下的 `merge/decisions/` 读取决策。
 
 ### 日常审校
 
-- `yu-translate review` 从 `HEAD` 对比工作区。`--base REV` 切换基准，`--full` 打开全稿，`--no-browser` 只打印地址，`--generate-only` 生成离线 HTML。`--pr NUMBER` 通过 `gh` 在隔离工作树审校，提交后推送到 PR 来源分支。会话和备份见[开发文档](../../../docs/DEVELOPMENT.md#translation-tools)。
+- `yu-translate review` 从 `HEAD` 对比工作区。默认载入场景目录，可在变更和全文间切换。路径参数相对 Git 仓库根目录。选择“真人三稿对照”并排看日文、真人参考、采用稿；选择“基准稿对照”查看 Git 基准。文档关联和更新见[翻译文档索引](../../../docs/translate/README.md#review-如何关联原文)。`--base REV` 切换基准，`--full` 打开全稿，`--no-browser` 只打印地址，`--generate-only` 生成离线 HTML。`--pr NUMBER` 通过 `gh` 在隔离工作树审校，提交后推送到 PR 来源分支。会话和备份见[开发文档](../../../docs/DEVELOPMENT.md#translation-tools)。
 - `yu-translate validate --strict` 核对 schema、`metadata.json` 已登记的计数、场景三版本 key、名签、识别记号及 ruby（注音）。按 `meta.text_pipeline` 校验；可重复传入 `--mark`、`--source-mark`，也可用 `--two-part-separator`、`--ruby-open`、`--ruby-mid`、`--ruby-close` 临时覆盖规则。
+- `yu-translate sync-names --check` 按 v2 `characters.jsonl` 的审定译名和 `metadata.json` 的记号映射核对注册点、台词前缀。先改角色表，再用 `--apply` 同步已有的 `literals` 和场景名签。无法确认原有前缀时整批停止，按报出的 key 人工核对。
 - `yu-translate qa --strict` 生成 `qa/summary.md`。`all_issues.tsv` 列出场景中的假名、GBK、标点、遮蔽符等问题，`pipeline.tsv` 列出文本识别及计数问题。以本次摘要列出的分规则 TSV 为准。`duplicate.tsv` 按同一句日文汇集不同译文，交给译者判断语境；`decision_dup.tsv` 只列已应用决策与同原文其他句子的分歧。
 - `yu-translate scan` 输出 `special/summary.md`、`by_scene.tsv`、`candidates.tsv` 和含完整原文、现译及参考译文的 `candidates.jsonl`。`scan 138 140` 只扫这两个场景并打印前 40 条。局部扫描会覆盖同目录的全量报告，可用 `--output` 分开保存。优先看 `hot`（命中标记且两译相似度低）与 `diverge`（相似度低于 0.10）；`marker` 为普通标记，`rule` 提示按既有规范核对，`same` 表示与参考接近。
 - `yu-translate pack` 将主稿打包到 `target/translate/translate.json`，可指定 `--input DIR --output FILE`。无子命令时默认打包，`.jp` 和 `.human` 仅供参考。
@@ -93,8 +83,8 @@ yu-translate split --apply
 
 ### 自动化退出码
 
-六个新命令成功返回 `0`；参数错误、输入无法解析或写入失败返回 `2`。以下情况返回 `1`：
+`validate`、`sync-names`、`qa`、`normalize`、`split`、`scan`、`merge` 成功返回 `0`；参数错误、输入无法解析或写入失败返回 `2`。以下情况返回 `1`：
 
 - `validate` 发现硬错误或场景完整性检查失败，`--strict` 还包括中等问题。
 - `qa --strict` 发现质量、流程问题或已应用决策分歧。普通同句异译及 `scan` 候选仅作提示。
-- `normalize`、`split` 和 `merge apply --check` 检出待写差异。前两者默认等同 `--check`，只有 `--apply` 才写入；`merge apply` 本身就是写入命令。
+- `normalize`、`split`、`sync-names` 和 `merge apply --check` 检出待写差异。前三者默认等同 `--check`，只有 `--apply` 才写入；`merge apply` 本身就是写入命令。

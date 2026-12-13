@@ -21,11 +21,18 @@ pub struct Index {
     guides: BTreeMap<u32, Vec<String>>,
     voices: BTreeMap<String, (String, String)>,
     examples: BTreeMap<String, Vec<Value>>,
-    pub approved: HashSet<(String, String)>,
+    routes: BTreeMap<u32, String>,
+    quotations: Vec<Quotation>,
     pub terms: Vec<Value>,
     h_terms: Vec<Value>,
     matcher: Option<Regex>,
-    lookup: BTreeMap<String, usize>,
+    sources: BTreeMap<String, String>,
+    lookup: BTreeMap<String, Vec<usize>>,
+}
+struct Quotation {
+    keys: Vec<String>,
+    endpoints: Vec<String>,
+    text: String,
 }
 fn numbers(s: &str) -> Vec<u32> {
     static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([0-9]+)(?:[–~-]([0-9]+))?").unwrap());
@@ -67,7 +74,8 @@ impl Index {
     pub fn metadata(&self) -> Value {
         let mut data = policy().clone();
         let map = data.as_object_mut().unwrap();
-        for k in ["rules", "characters", "files"] {
+        map.insert("sources".into(), json!(self.sources));
+        for k in ["rules", "files"] {
             map.remove(k);
         }
         data["documents"] = json!(self.docs);
@@ -75,14 +83,12 @@ impl Index {
         data
     }
     fn parse(&mut self, file: &str, raw: &str) {
-        static REF: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(
-                r"s([0-9]+)(?:[–~-]s?([0-9]+))?(?::pc([0-9]+(?:[–~-][0-9]+)?(?:、(?:pc)?[0-9]+(?:[–~-][0-9]+)?)*))?",
-            )
-            .unwrap()
-        });
+        static EXAMPLE: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"word:s([0-9]+):pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?)").unwrap());
+        let mut owner = None;
         let path = format!("docs/translate/{file}");
         self.revisions.insert(path.clone(), hash(raw.as_bytes()));
+        self.sources.insert(path.clone(), raw.to_owned());
         let lines: Vec<_> = raw.lines().collect();
         let mut section = "";
         let mut title = "";
@@ -95,6 +101,8 @@ impl Index {
                     section = t;
                 }
                 title = t;
+                let scope = guidance::coordinates(t, None);
+                owner = (scope.len() == 1).then(|| *scope.keys().next().unwrap());
                 section_id = format!("{file}:{n}");
                 self.sections.entry(t.into()).or_insert_with(|| section_id.clone());
                 let content = lines[n..]
@@ -116,7 +124,7 @@ impl Index {
                     json!({"id":section_id,"title":t,"line":n,"path":path,"excerpt":excerpt}),
                 );
             }
-            if title.is_empty() || line.is_empty() {
+            if title.is_empty() || line.is_empty() || file == "README.md" {
                 continue;
             }
             let id = format!("{file}:L{n}");
@@ -129,7 +137,7 @@ impl Index {
                 || (file == "style-guide.md" && section.starts_with("角色口吻与转折") && line.starts_with('|'))
             {
                 if line.starts_with('|') {
-                    self.guide_row(file, section, n, line);
+                    self.guide_row(file, if file == "scenes.md" { title } else { section }, n, line);
                 }
                 continue;
             }
@@ -137,25 +145,11 @@ impl Index {
                 continue;
             }
             let mut refs = BTreeSet::new();
-            if file == "decisions.md" {
-                let scoped = guidance::coordinates(line, None);
-                if scoped.len() == 1 {
-                    for (sid, pcs) in scoped {
-                        refs.extend(pcs.into_iter().map(|pc| format!("word:s{sid}:pc{pc}")));
-                    }
-                }
-            }
-            for cap in REF.captures_iter(line) {
-                let start = cap.get(0).unwrap().start();
-                if start > 0 && line.as_bytes()[start - 1].is_ascii_alphanumeric() {
-                    continue;
-                }
-                let sid = &cap[1];
-                if let Some(pc) = cap.get(3).filter(|_| cap.get(2).is_none()) {
-                    refs.extend(numbers(pc.as_str()).into_iter().map(|p| format!("word:s{sid}:pc{p}")));
-                } else if file != "glossary.md" {
-                    let end = cap.get(2).map_or(sid, |s| s.as_str());
-                    refs.extend(numbers(&format!("{sid}-{end}")).into_iter().map(|i| format!("s{i}")));
+            for (sid, pcs) in guidance::coordinates(line, owner) {
+                if pcs.is_empty() {
+                    refs.insert(format!("s{sid}"));
+                } else {
+                    refs.extend(pcs.into_iter().map(|pc| format!("word:s{sid}:pc{pc}")));
                 }
             }
             let term = file == "glossary.md" && self.glossary(section, line, &id);
@@ -174,15 +168,32 @@ impl Index {
                     excerpt.push_str(item);
                 }
                 if title == "正例" {
-                    if let (Some(c), Some(text)) = (REF.captures(line), body.iter().find_map(|l| l.strip_prefix('>'))) {
-                        let key = format!("word:{}", &c[0]);
-                        let text = text.trim();
+                    let mut keys = vec![];
+                    let mut endpoints = vec![];
+                    for c in EXAMPLE.captures_iter(&line.replace('`', "")) {
+                        let pcs = numbers(&c[2].replace("pc", ""));
+                        for (i, pc) in pcs.iter().enumerate() {
+                            let key = format!("word:s{}:pc{pc}", &c[1]);
+                            if i == 0 || i + 1 == pcs.len() {
+                                endpoints.push(key.clone());
+                            }
+                            keys.push(key);
+                        }
+                    }
+                    let text = body
+                        .iter()
+                        .filter_map(|l| l.strip_prefix('>').map(str::trim))
+                        .collect::<Vec<_>>();
+                    if let Some(key) = keys.first().filter(|_| !text.is_empty()) {
                         let reason = body.iter().find_map(|l| l.strip_prefix("——")).unwrap_or("").trim();
-                        self.approved.insert((key.clone(), text.to_owned()));
-                        self.examples
-                            .entry(section.into())
-                            .or_default()
-                            .push(json!({"key":key,"text":text,"reason":reason,"doc":section_id}));
+                        self.examples.entry(section.into()).or_default().push(json!({
+                            "key":key, "keys":keys, "text":text.join("\n"), "reason":reason, "doc":id
+                        }));
+                        self.quotations.push(Quotation {
+                            keys,
+                            endpoints,
+                            text: text.concat(),
+                        });
                     }
                 }
             }
@@ -216,11 +227,15 @@ impl Index {
         } else {
             src.split('／').collect()
         };
-        let dest = dest.split(['。', '，', '；']).next().unwrap_or_default();
+        if src.contains('＋') {
+            return true;
+        }
+        let translated = section.starts_with("H ") && cells.next() == Some("译文");
+        let dest = dest.split(['。', '；']).next().unwrap_or_default();
         let targets: Vec<_> = dest.split('／').collect();
         for (i, s) in sources.iter().enumerate() {
-            let source = s.trim().trim_matches('`');
-            if !(2..=40).contains(&source.chars().count()) || source.contains(['＋', '（', '的']) {
+            let source = s.split('（').next().unwrap().trim().trim_matches('`');
+            if source.is_empty() {
                 continue;
             }
             let expected = if sources.len() == targets.len() {
@@ -229,31 +244,63 @@ impl Index {
                 dest
             };
             let value = json!({"source":source,"expected":expected,"doc":doc});
-            if section.starts_with("H ") {
+            if translated {
                 self.h_terms.push(value);
             } else {
-                self.lookup.insert(source.to_owned(), self.terms.len());
+                self.lookup.entry(source.to_owned()).or_default().push(self.terms.len());
                 self.terms.push(value);
             }
         }
         true
     }
-    pub fn voices(&self, speakers: &str) -> Vec<Value> {
+    pub fn record_index(&mut self, tsv: &str) {
+        self.revisions
+            .insert("docs/translate/scene-index.tsv".into(), hash(tsv.as_bytes()));
+    }
+    pub fn approved_rows(&self, current: &BTreeMap<&str, (usize, &str)>) -> BTreeSet<usize> {
+        let mut result = BTreeSet::new();
+        for Quotation {
+            keys,
+            endpoints,
+            text: quote,
+        } in &self.quotations
+        {
+            // Script commands between two quoted PCs need not have a text row.
+            if !endpoints.iter().all(|k| current.contains_key(k.as_str())) {
+                continue;
+            }
+            let rows: Vec<_> = keys.iter().filter_map(|k| current.get(k.as_str())).collect();
+            let mut pending = String::new();
+            for (_, text) in &rows {
+                pending.push_str(text);
+                if pending == *quote {
+                    pending.clear();
+                }
+            }
+            if pending.is_empty() && !quote.is_empty() {
+                result.extend(rows.into_iter().map(|(i, _)| *i));
+            }
+        }
+        result
+    }
+    pub fn voices(&self, speakers: &str, sid: &str) -> Vec<Value> {
         let names: Vec<_> = speakers.split(['、', '／', ',', '，', ' ']).collect();
         let mut result = vec![];
-        for c in policy()["characters"].as_array().unwrap() {
-            let name = c.as_str().unwrap();
-            if !names.contains(&name) {
+        let prefix = format!("word:{sid}:");
+        for name in self.voices.keys().chain(self.examples.keys()).collect::<BTreeSet<_>>() {
+            if !names.contains(&name.as_str()) {
                 continue;
             }
             let voice = self.voices.get(name);
-            let examples = self
-                .examples
-                .get(name)
-                .into_iter()
-                .flatten()
-                .take(3)
-                .collect::<Vec<_>>();
+            let mut examples: Vec<_> = self.examples.get(name).into_iter().flatten().collect();
+            examples.sort_by_key(|e| {
+                !e["keys"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|k| k.as_str().unwrap().starts_with(&prefix))
+            });
+            examples.truncate(3);
             result.push(json!({"character":name,"summary":voice.map_or("请回到角色声线章节审校。",|v|v.0.as_str()),"doc":voice.map(|v|&v.1),"examples":examples}));
         }
         result
@@ -271,13 +318,8 @@ impl Index {
     ) -> Vec<Value> {
         static SIMPLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[一-鿿A-Za-z0-9“”‘’· -]{1,16}$").unwrap());
         let jp = scene.jp.get(key).map_or("", String::as_str);
-        let mut a = before.map(|t| quality::issues(t, jp)).unwrap_or_default();
-        let mut b = after.map(|t| quality::issues(t, jp)).unwrap_or_default();
-        // A full-width spacer in the original script is intentional (s404:pc317).
-        if before == Some("　") && after == before && include_refs {
-            a.remove("empty");
-            b.remove("empty");
-        }
+        let a = before.map(|t| quality::issues(t, jp)).unwrap_or_default();
+        let b = after.map(|t| quality::issues(t, jp)).unwrap_or_default();
         let mut cards = vec![];
         for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {
             let meta = &policy()["rules"][rule];
@@ -297,21 +339,24 @@ impl Index {
                 if !seen.insert(src) {
                     continue;
                 }
-                let t = &self.terms[self.lookup[src]];
-                let expected = t["expected"].as_str().unwrap();
-                let trend = if SIMPLE.is_match(expected) {
-                    match (
-                        before.unwrap_or("").contains(expected),
-                        after.unwrap_or("").contains(expected),
-                    ) {
-                        (true, false) => Some("introduced"),
-                        (false, true) => Some("fixed"),
-                        _ => None,
-                    }
-                } else {
-                    None
-                };
-                cards.push(json!({"id":format!("term:{key}:{src}"),"kind":"term","title":format!("术语：{src}"),"severity":"reference","status":"review","trend":trend,"source":src,"expected":expected,"doc":t["doc"]}));
+                for &index in &self.lookup[src] {
+                    let t = &self.terms[index];
+                    let expected = t["expected"].as_str().unwrap();
+                    let trend = if SIMPLE.is_match(expected) {
+                        match (
+                            before.unwrap_or("").contains(expected),
+                            after.unwrap_or("").contains(expected),
+                        ) {
+                            (true, false) => Some("introduced"),
+                            (false, true) => Some("fixed"),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
+                    let doc = t["doc"].as_str().unwrap();
+                    cards.push(json!({"id":format!("term:{key}:{src}:{doc}"),"kind":"term","title":format!("术语：{src}"),"severity":"reference","status":"review","trend":trend,"source":src,"expected":expected,"doc":doc}));
+                }
             }
         }
         if scene.h > 0
@@ -331,13 +376,19 @@ impl Index {
             }
         }
         if include_refs {
-            for doc in self.references(key) {
+            let mut refs = self.references(key).iter().collect::<BTreeSet<_>>();
+            if let ["choice" | "literal", sid, pc, ..] = key.split(':').collect::<Vec<_>>().as_slice() {
+                refs.extend(self.references(&format!("word:{sid}:{pc}")));
+                refs.extend(self.references(sid));
+            }
+            for doc in refs {
                 if cards.iter().any(|c| c["doc"] == doc.as_str()) {
                     continue;
                 }
                 let kind = match self.docs[doc]["kind"].as_str() {
                     Some("key" | "emotion") => "focus",
                     Some("voice") => "voice",
+                    Some("sequence") => "sequence",
                     _ if doc.starts_with("examples.md:") => "example",
                     _ => "decision",
                 };

@@ -1,8 +1,8 @@
 const viewColumns = {
-  compare: ['old','new'], original: ['jp','adopted'], triple: ['jp','old','adopted'],
+  compare: ['old','new'], original: ['jp','adopted'], triple: ['jp','old','adopted'], human: ['jp','human','adopted'],
   game: ['final'], final: ['final'], cold: ['final'], read: ['final'], voice: ['jp','adopted'], delivery: ['head','commit']
 };
-const columnNames = { old:'现有译稿', new:'工作稿', adopted:'当前采用稿', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
+const columnNames = { human:'真人参考', old:'现有译稿', new:'工作稿', adopted:'当前采用稿', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
 let preview = null, previewRequest = 0;
 
 function columns() {
@@ -41,8 +41,9 @@ function columnText(part,scene,e,base) {
   const old = base === 'head' || base === 'commit' ? e.head : e.before;
   const next = base === 'head' || base === 'commit' ? e.commitText : columns().indexOf('adopted') >= 0 ? chosen : e.after;
   if (base === 'jp') { part.lang='ja'; part.textContent=e.japanese || '—'; return; }
+  if (base === 'human') { part.replaceChildren(e.human || '—'); return; }
   if (base === 'final') { part.textContent=chosen || ''; return; }
-  if (base === 'adopted' && columns().length === 2 && columns()[0] === 'jp') { part.textContent=chosen === null ? '（删除）' : chosen; return; }
+  if (base === 'adopted' && !columns().includes('old')) { part.textContent=chosen === null ? '（删除）' : chosen; return; }
   const side = base === 'old' || base === 'head' ? 'old' : 'new';
   const value = side === 'old' ? old : next;
   if (value == null) { part.append(element('span','missing-text',side === 'old' ? '（新增）' : '（删除）')); return; }
