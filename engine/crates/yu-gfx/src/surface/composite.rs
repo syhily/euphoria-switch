@@ -123,6 +123,7 @@ struct Input {
     surface: FrozenSurface,
     mode: BlendMode,
     alpha: u8,
+    flip: (bool, bool),
     src: (u32, u32),
     dst: (u32, u32),
     size: SizeU32,
@@ -166,6 +167,9 @@ impl Composite {
             FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
             _ => return None,
         };
+        let flip = (layer.affine_scale().0 < 0.0, layer.affine_scale().1 < 0.0);
+        let x = if flip.0 { x - covered.width as i64 } else { x };
+        let y = if flip.1 { y - covered.height as i64 } else { y };
         let left = x.max(0);
         let top = y.max(0);
         let right = x
@@ -197,7 +201,19 @@ impl Composite {
             surface,
             mode,
             alpha,
-            src: (sx + (left - x) as u32, sy + (top - y) as u32),
+            flip,
+            src: (
+                if flip.0 {
+                    sx + covered.width - (right - x) as u32
+                } else {
+                    sx + (left - x) as u32
+                },
+                if flip.1 {
+                    sy + covered.height - (bottom - y) as u32
+                } else {
+                    sy + (top - y) as u32
+                },
+            ),
             dst: (left as u32, top as u32),
             size,
         });
@@ -260,20 +276,27 @@ impl Composite {
             size,
             alpha,
             mode,
+            flip,
         } in self.inputs
         {
             let count = size.width as usize * 4;
+            let sample = |column: u32, row: u32| {
+                let x = if flip.0 {
+                    size.width - 1 - column
+                } else {
+                    column
+                };
+                let y = if flip.1 { size.height - 1 - row } else { row };
+                surface
+                    .pixel(i64::from(sx + x), i64::from(sy + y))
+                    .unwrap_or([0; 4])
+            };
             for row in 0..size.height {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
-                if mode != BlendMode::Normal {
+                if flip != (false, false) || mode != BlendMode::Normal {
                     for (column, px) in line.chunks_exact_mut(4).enumerate() {
-                        let src = match &surface {
-                            FrozenSurface::Fill(fill) if fill.covered == fill.canvas => fill.rgba,
-                            _ => surface
-                                .pixel(i64::from(sx) + column as i64, i64::from(sy + row))
-                                .expect("clipped input"),
-                        };
+                        let src = sample(column as u32, row);
                         let result = blend_pixel(
                             (*px).try_into().unwrap(),
                             src,

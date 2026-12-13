@@ -1,3 +1,4 @@
+mod affine;
 mod blend;
 mod campaign;
 mod exhaustive;
@@ -46,6 +47,7 @@ enum Step {
     },
     NestedImage(bool, u32, i64, i64),
     PlaceGroup(bool, i64, i64, i64, bool),
+    AffinePicture(bool, i64, i64),
     GroupAlpha(bool, i64),
     Mode(bool, i64),
     DropNested,
@@ -154,11 +156,12 @@ fn reference_scale(
     out
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct PanelChild {
     x: i64,
     y: i64,
     z: i64,
+    nested: bool,
     visible: bool,
     pixels: Option<[[u8; 4]; 4]>,
 }
@@ -176,6 +179,7 @@ struct Model {
     children: [Option<PanelChild>; 2],
     tile: Option<(i64, i64)>,
     nested: Option<(bool, [[u8; 4]; 4])>,
+    scale: (i64, i64),
     group_alpha: i64,
     mode: i64,
     screen_group: Option<PanelChild>,
@@ -197,6 +201,7 @@ impl Model {
             children: [None; 2],
             tile: None,
             nested: None,
+            scale: (1, 1),
             group_alpha: 256,
             mode: 0,
             screen_group: None,
@@ -318,6 +323,7 @@ impl Model {
                         x,
                         y,
                         z,
+                        nested: false,
                         visible: true,
                         pixels: Some(pixels),
                     });
@@ -376,6 +382,14 @@ impl Model {
                 }
                 self.mode = mode;
             }
+            AffinePicture(screen, x, y) => {
+                self.scale = (x, y);
+                if screen {
+                    self.layers[1].as_ref()?;
+                } else if self.nested?.0 {
+                    return None;
+                }
+            }
             GroupAlpha(screen, alpha) => {
                 if self.nested?.0 != screen {
                     return None;
@@ -392,6 +406,7 @@ impl Model {
                     x,
                     y,
                     z,
+                    nested: true,
                     visible,
                     pixels: Some(pixels),
                 });
@@ -442,17 +457,26 @@ impl Model {
                 if self.sizes[0] != (w, h) || self.sizes[1] != (2, 2) {
                     return None;
                 }
-                for (n, pixel) in tile.chunks_exact(4).enumerate() {
-                    let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
-                    if (0..w as i64).contains(&dx) && (0..h as i64).contains(&dy) {
-                        let start = (dy as usize * w + dx as usize) * 4;
-                        blend::reference(
-                            &mut pixels[start..start + 4],
-                            pixel,
-                            self.alpha[1],
-                            self.mode,
-                        );
+                let (sx, sy) = self.scale;
+                for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
+                    let dx = n % w;
+                    let dy = n / w;
+                    let ix = if sx < 0 {
+                        x - dx as i64 - 1
+                    } else {
+                        dx as i64 - x
+                    };
+                    let iy = if sy < 0 {
+                        y - dy as i64 - 1
+                    } else {
+                        dy as i64 - y
+                    };
+                    if !(0..2 * sx.abs()).contains(&ix) || !(0..2 * sy.abs()).contains(&iy) {
+                        continue;
                     }
+                    let index = (2 * iy / (2 * sy.abs())) * 2 + (2 * ix / (2 * sx.abs()));
+                    let pixel = &tile[(index as usize) * 4..][..4];
+                    blend::reference(dst, pixel, self.alpha[1], self.mode);
                 }
                 self.layers[3] = Some(pixels);
                 self.sizes[3] = (w, h);
@@ -483,6 +507,7 @@ impl Model {
                     x,
                     y,
                     z,
+                    nested: false,
                     visible,
                     pixels: None,
                 });
@@ -498,34 +523,54 @@ impl Model {
                 let [Some(a), Some(b)] = self.children else {
                     return None;
                 };
-                let first = (a, 256, 0);
+                let first = (a, 256, 0, (1, 1), false);
                 let second = (
                     b,
-                    if self.nested.is_some() {
-                        self.group_alpha
-                    } else {
-                        256
-                    },
+                    if b.nested { self.group_alpha } else { 256 },
                     self.mode,
+                    if b.nested { self.scale } else { (1, 1) },
+                    true,
                 );
-                let ordered = if a.z <= b.z {
+                let mut ordered = if a.z <= b.z {
                     [first, second]
                 } else {
                     [second, first]
                 };
+                if a.nested {
+                    ordered.swap(0, 1);
+                }
                 for y in top..=bottom {
                     for x in left..=right {
                         let mut pixel = [0; 4];
-                        for (child, alpha, mode) in ordered {
-                            let (dx, dy) = (x - child.x, y - child.y);
-                            if child.visible && (0..2).contains(&dx) && (0..2).contains(&dy) {
-                                blend::reference(
-                                    &mut pixel,
-                                    &child.pixels?[(dy * 2 + dx) as usize],
-                                    alpha,
-                                    mode,
-                                );
+                        for (child, alpha, mode, scale, flip) in ordered {
+                            if !child.visible {
+                                continue;
                             }
+                            let extent = if child.nested || mode != 0 {
+                                scale
+                            } else {
+                                (1, 1)
+                            };
+                            let width = 2 * extent.0.abs();
+                            let height = 2 * extent.1.abs();
+                            let dx = if flip && scale.0 < 0 {
+                                child.x - x - 1
+                            } else {
+                                x - child.x
+                            };
+                            let dy = if flip && scale.1 < 0 {
+                                child.y - y - 1
+                            } else {
+                                y - child.y
+                            };
+                            let source = if (0..width).contains(&dx) && (0..height).contains(&dy) {
+                                let sx = dx * 2 / width;
+                                let sy = dy * 2 / height;
+                                child.pixels?.get((sy * 2 + sx) as usize).copied().unwrap_or_else(||panic!("bad ref child={child:?} scale={scale:?} xy={x},{y} dxy={dx},{dy} sxy={sx},{sy} wh={width},{height}"))
+                            } else {
+                                [0; 4]
+                            };
+                            blend::reference(&mut pixel, &source, alpha, mode);
                         }
                         pixels.extend(pixel);
                     }
@@ -544,6 +589,7 @@ impl Model {
                 }
                 self.children = [None; 2];
                 self.nested = None;
+                self.scale = (1, 1);
             }
             Create(i) => {
                 self.sizes[i] = (w, h);
@@ -939,6 +985,22 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 ],
             );
         }
+        AffinePicture(screen, x, y) => {
+            let name = if screen {
+                id(1)
+            } else {
+                Value::Str(b"panel/sub/".to_vec())
+            };
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", name),
+                    arg(table, "CG", "FBX", Value::Int(x * 10000)),
+                    arg(table, "CG", "FBY", Value::Int(y * 10000)),
+                ],
+            );
+        }
         GroupAlpha(screen, alpha) => {
             let name = if screen {
                 b"sub/".as_slice()
@@ -1261,7 +1323,9 @@ impl Runner {
         gfx.consume_events(&[VmEvent::FrameStart { frame }]);
         let mut cold = None;
         for (n, step) in steps.into_iter().enumerate() {
-            model.execute(step).expect("illegal test input");
+            model
+                .execute(step)
+                .unwrap_or_else(|| panic!("illegal test input at {n}: {step:?}"));
             match step {
                 ColdBitmapAtlas(color) => {
                     let source = cold_glyph_source(b"cold.png", bitmap_fixture(color).concat());
@@ -1931,6 +1995,7 @@ fn gpu_command_oracle() {
     nested_cases(&mut runner);
     composite_alpha_cases(&mut runner);
     blend::cases(&mut runner);
+    affine::cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -2937,6 +3002,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         ]);
     }
     blend::generate(rng, size, &mut steps);
+    affine::generate(rng, size, &mut steps);
     steps
 }
 
@@ -3102,7 +3168,14 @@ fn legal(steps: &[Step]) -> bool {
                 nested_screen = true
             }
             PlaceGroup(true, ..) if matches!(steps[..index], [.., NestedImage(true, ..)]) => {}
-            GroupAlpha(false, _) | Mode(false, _) if children[1] == 6 => {}
+            GroupAlpha(false, _) | Mode(false, _) | AffinePicture(false, ..)
+                if children[1] == 6 => {}
+            AffinePicture(true, ..)
+                if live[1]
+                    && matches!(
+                        steps[..index],
+                        [.., Picture { screen: true, .. }] | [.., FreezePicture(true, _)]
+                    ) => {}
             Mode(true, _) if live[1] && matches!(steps[..index], [.., Alpha(1, _)]) => {}
             GroupAlpha(true, _)
                 if nested_screen && matches!(steps[..index], [.., PlaceGroup(true, ..)]) => {}
@@ -3140,6 +3213,7 @@ fn legal(steps: &[Step]) -> bool {
                     _ => prefix,
                 };
                 let prefix = match prefix {
+                    [rest @ .., AffinePicture(true, ..)] => rest,
                     [rest @ .., Alpha(1, _), Mode(true, _)] | [rest @ .., Alpha(1, _)] => rest,
                     [rest @ .., ShowPicture(true, false), TintPicture(true, _), ShowPicture(true, true)] => {
                         rest

@@ -161,6 +161,8 @@ impl Stats {
             "ALPHA_PICTURE",
             "BLEND_GROUP",
             "BLEND_SCREEN",
+            "AFFINE_GROUP",
+            "AFFINE_SCREEN",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -223,6 +225,7 @@ impl Stats {
                 }
                 NestedImage(..) => "NESTED_IMAGE",
                 PlaceGroup(..) => "PLACE_GROUP",
+                AffinePicture(..) => "AFFINE",
                 GroupAlpha(..) => "GROUP_ALPHA",
                 Mode(..) => "MODE",
                 DropNested => "NESTED_END",
@@ -398,6 +401,8 @@ impl Stats {
                 Mode(true, _) => screen_picture = Some("BLEND_SCREEN"),
                 Mode(false, 0) => group_picture = Some("ALPHA_GROUP"),
                 Mode(false, _) => group_picture = Some("BLEND_GROUP"),
+                AffinePicture(false, ..) => group_picture = Some("AFFINE_GROUP"),
+                AffinePicture(true, ..) => screen_picture = Some("AFFINE_SCREEN"),
                 GroupAlpha(false, _) => group_picture = Some("ALPHA_GROUP"),
                 GroupAlpha(true, _) => screen_picture = Some("ALPHA_SCREEN"),
                 PlaceGroup(false, ..) => group_picture = Some("NESTED_GROUP"),
@@ -526,6 +531,7 @@ pub(super) fn run(tier: &str) {
     let mut log = fs::File::create_new(&path).unwrap();
     let version = Sha256::new()
         .chain_update(include_bytes!("../matrix.rs"))
+        .chain_update(include_bytes!("affine.rs"))
         .chain_update(include_bytes!("blend.rs"))
         .chain_update(include_bytes!("merge.rs"))
         .chain_update(include_bytes!("campaign.rs"))

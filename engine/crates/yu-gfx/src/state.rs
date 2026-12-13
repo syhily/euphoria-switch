@@ -4984,7 +4984,13 @@ impl GfxState {
             if layer.status != LayerStatus::Executable
                 || layer.blend.needs_shader()
                 || layer.blend.engine_effective() != layer.blend
-                || !layer.transform.affine.is_default()
+                || (layer.transform.affine.cx != 0.0
+                    || layer.transform.affine.cy != 0.0
+                    || layer.transform.affine.rx != 0.0
+                    || layer.transform.affine.ry != 0.0
+                    || layer.transform.affine.has_unimplemented_effect_fields()
+                    || !matches!(layer.transform.affine.bx, 10000.0 | -10000.0)
+                    || !matches!(layer.transform.affine.by, 10000.0 | -10000.0))
                 || x.fract() != 0.0
                 || y.fract() != 0.0
                 || layer.mask.is_some()
