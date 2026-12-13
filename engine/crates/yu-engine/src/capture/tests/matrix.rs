@@ -820,6 +820,21 @@ fn mask_cases(runner: &mut Runner) {
 }
 
 fn parameterized(runner: &mut Runner) {
+    for (w, h) in SIZES {
+        for left in [0, 1, w - 1] {
+            let rect = Some([left as i64, 0, (left + w) as i64, h as i64]);
+            let steps = [
+                Create(0),
+                Copy(0, 1, true, None),
+                ScaleTo(0, 2, (w + 1, h + 1), false, rect),
+                Modify(0, Invert),
+                ScaleTo(1, 3, (w + 1, h + 1), false, rect),
+                End(1),
+                Render,
+            ];
+            runner.run((w, h), 42, &steps).unwrap();
+        }
+    }
     mask_cases(runner);
     merge::cases(runner);
     cross_scale_cases(runner);

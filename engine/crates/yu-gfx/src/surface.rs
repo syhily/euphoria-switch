@@ -281,13 +281,40 @@ impl FrozenSurface {
             (left, (left + 1).min(last), (offset % unit) as u64)
         };
         let SizeU32 { width, height } = size;
-        let columns: Vec<_> = (0..width).map(|x| axis(x, src.width, width, left, right)).collect();
+        let contiguous = match &self {
+            Self::Asset(asset)
+                if !linear
+                    && asset.is_full()
+                    && asset.origin == (0, 0)
+                    && (0..i64::from(src.width)).contains(&left)
+                    && right - left + 1 == i64::from(width) =>
+            {
+                let stride = src.width as usize * 4;
+                let start = left as usize * 4;
+                let count = (stride - start).min(width as usize * 4);
+                Some((&asset.pixels.rgba, stride, start, count))
+            }
+            _ => None,
+        };
+        let columns: Vec<_> = if contiguous.is_some() {
+            Vec::new()
+        } else {
+            (0..width).map(|x| axis(x, src.width, width, left, right)).collect()
+        };
         let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
         let wx = 2 * u64::from(width);
         let wy = 2 * u64::from(height);
         let pixel = |x, y| self.pixel(x, y).unwrap_or_default();
         for y in 0..height {
             let (y0, y1, fy) = axis(y, src.height, height, top, bottom);
+            if let Some((pixels, stride, start, count)) = contiguous {
+                let offset = y0 as usize * stride + start;
+                rgba.extend_from_slice(&pixels[offset..offset + count]);
+                for _ in count / 4..width as usize {
+                    rgba.extend_from_slice(&pixels[offset + count - 4..offset + count]);
+                }
+                continue;
+            }
             for &(x0, x1, fx) in &columns {
                 let a = pixel(x0, y0);
                 if !linear {
