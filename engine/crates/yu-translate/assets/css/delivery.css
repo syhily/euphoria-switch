@@ -1,6 +1,9 @@
 #scene-panel[data-cols="4"] :is(.column-headings,.pair) { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #scene-panel[data-cols="4"] .side { padding-inline:.75rem; }
 #scene-panel[data-cols="4"] .col-old { border-inline-start:1px solid var(--line); }
+.fusion label { display:block; padding-block:.35rem; cursor:pointer; }
+.fusion del { color:var(--muted); }
+.fusion ins { color:var(--accent); }
 .part.context-only { color:var(--muted); }
 .part.context-only.active-part { color:inherit; }
 .pr-status { display:block; color:var(--accent); white-space:normal; font-size:.7rem; }

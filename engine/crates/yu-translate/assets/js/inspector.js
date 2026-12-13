@@ -237,6 +237,7 @@ function editor(body,scene,entry,base) {
   accept.className = 'primary';
   const other = base === 'old' ? 'new' : 'old';
   body.append(label,target,accept,button(`切至${baseLabel(other)}`,() => inspect(key,'edit',other)),qa);
+  fusionEditor(body,entry,base,target);
   let timer;
   function validate() {
     const text = target.value;

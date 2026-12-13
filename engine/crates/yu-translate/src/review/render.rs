@@ -12,6 +12,7 @@ const CSS: &str = bundle!(
 );
 const JS: &str = bundle!(
     "js/reading.js",
+    "js/fusion.js",
     "js/library.js",
     "js/notebook.js",
     "js/workbench.js",
