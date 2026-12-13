@@ -5,6 +5,7 @@ mod exhaustive;
 mod merge;
 mod soak;
 mod text;
+mod transition;
 mod vm_text;
 
 use super::*;
@@ -30,6 +31,8 @@ enum Step {
     Text(usize, u8, i64, i64),
     GroupText(u8),
     GroupBitmap,
+    TransitionMask(u32),
+    Transition(bool, i64, i64),
     BitmapAtlas(u32),
     ColdBitmapAtlas(u32),
     ColdCellCopy(usize, bool, Rect),
@@ -186,6 +189,8 @@ struct Model {
     linear: bool,
     group_alpha: i64,
     mode: i64,
+    transition: Option<(i64, i64)>,
+    mask: Option<[[u8; 4]; 4]>,
     screen_group: Option<PanelChild>,
     bitmap: Option<[[u8; 4]; 4]>,
     pending_bitmap: Option<u32>,
@@ -209,6 +214,8 @@ impl Model {
             linear: false,
             group_alpha: 256,
             mode: 0,
+            transition: None,
+            mask: None,
             screen_group: None,
             bitmap: None,
             pending_bitmap: None,
@@ -448,6 +455,14 @@ impl Model {
                 self.visible[3] = true;
                 self.alpha[3] = 256;
             }
+            TransitionMask(rgb) => {
+                self.layers[2] = Some(bitmap_fixture(rgb).concat());
+                self.sizes[2] = (2, 2);
+                self.visible[2] = false;
+                self.alpha[2] = 256;
+                self.mask = Some(bitmap_fixture(rgb));
+            }
+            Transition(_, t, ta) => self.transition = Some((t, ta)),
             ScreenTile(x, y) => {
                 self.tile = Some((x, y));
                 self.layers[1] = Some([0, 0, 0, 255].repeat(4));
@@ -476,7 +491,20 @@ impl Model {
                         self.scale,
                         self.linear,
                     );
-                    blend::reference(dst, &source, self.alpha[1], self.mode);
+                    if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
+                        let mask = affine::sample(
+                            &mask,
+                            x,
+                            y,
+                            (n % w) as i64,
+                            (n / w) as i64,
+                            self.scale,
+                            self.linear,
+                        );
+                        transition::reference(dst, &source, &mask, t, ta);
+                    } else {
+                        blend::reference(dst, &source, self.alpha[1], self.mode);
+                    }
                 }
                 self.layers[3] = Some(pixels);
                 self.sizes[3] = (w, h);
@@ -598,7 +626,22 @@ impl Model {
                                 if flip { scale } else { (1, 1) },
                                 self.linear,
                             );
-                            blend::reference(&mut pixel, &source, alpha, mode);
+                            if let (Some((t, ta)), Some(mask), true) =
+                                (self.transition, self.mask, flip)
+                            {
+                                let mask = affine::sample(
+                                    &mask,
+                                    child.x,
+                                    child.y,
+                                    x,
+                                    y,
+                                    if flip { scale } else { (1, 1) },
+                                    self.linear,
+                                );
+                                transition::reference(&mut pixel, &source, &mask, t, ta);
+                            } else {
+                                blend::reference(&mut pixel, &source, alpha, mode);
+                            }
                         }
                         pixels.extend(pixel);
                     }
@@ -928,6 +971,31 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             act("X", Value::Int(x)),
             act("Y", Value::Int(y)),
         ]),
+        TransitionMask(_) => {
+            let cg = |key, value| arg(table, "CG", key, value);
+            return call(
+                frame,
+                "CG",
+                vec![
+                    cg("ID", id(2)),
+                    cg("FILE", Value::Str(b"mask".to_vec())),
+                    cg("E", Value::Int(0)),
+                ],
+            );
+        }
+        Transition(screen, t, ta) => {
+            let cg = |key, value| arg(table, "CG", key, value);
+            return call(
+                frame,
+                "CG",
+                vec![
+                    cg("ID", if screen { id(1) } else { child(1) }),
+                    cg("TID", id(2)),
+                    cg("T", Value::Int(t)),
+                    cg("TA", Value::Int(ta)),
+                ],
+            );
+        }
         GroupText(glyph) => args.extend([
             act("ID", child(1)),
             act("TEXT", Value::Int(1)),
@@ -1237,6 +1305,16 @@ impl Runner {
         }
     }
 
+    fn publish_mask(&mut self, color: u32) {
+        let pixels = bitmap_fixture(color).concat();
+        self.soft
+            .textures_mut()
+            .insert_rgba(b"mask", 2, 2, pixels.clone());
+        if let Some(gpu) = &mut self.gpu {
+            gpu.textures_mut().insert_rgba(b"mask", 2, 2, pixels);
+        }
+    }
+
     fn render(
         &mut self,
         frame: &CompositorFrame,
@@ -1384,6 +1462,16 @@ impl Runner {
                         },
                     );
                     self.publish_bitmap(rgb);
+                }
+                TransitionMask(color) => {
+                    gfx.set_asset_size(
+                        b"mask",
+                        SizeU32 {
+                            width: 2,
+                            height: 2,
+                        },
+                    );
+                    self.publish_mask(color);
                 }
                 BitmapAtlas(color) => {
                     cold = None;
@@ -2040,6 +2128,7 @@ fn gpu_command_oracle() {
     blend::cases(&mut runner);
     affine::cases(&mut runner);
     text::cases(&mut runner);
+    transition::cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -3048,6 +3137,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     blend::generate(rng, size, &mut steps);
     affine::generate(rng, size, &mut steps);
     text::generate(rng, size, &mut steps);
+    transition::generate(rng, size, &mut steps);
     steps
 }
 
@@ -3288,6 +3378,9 @@ fn legal(steps: &[Step]) -> bool {
             }
             GroupText(_) if children[1] == 2 => {}
             GroupBitmap if children[1] == 2 && font == Some(Font::Tinted) => {}
+            TransitionMask(_) if !live[2] && (live[1] || children[1] == 2) => live[2] = true,
+            Transition(true, ..) if live[1] && live[2] => {}
+            Transition(false, ..) if children[1] == 2 && live[2] => {}
             Child(i, ..) if children[i] == 0 => children[i] = 1,
             Tint(i, _) if children[i] > 0 => children[i] = 2,
             GroupCopy(i, ..) if children.iter().all(|&state| state >= 2 && state != 5) => {

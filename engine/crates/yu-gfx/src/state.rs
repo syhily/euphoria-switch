@@ -4965,9 +4965,15 @@ impl GfxState {
                 if current.visible {
                     let surface = current.composite.finish(current.cache)?;
                     let extent = surface.canvas();
-                    parent
-                        .composite
-                        .push(surface, extent, left, top, layer, self.config.filter)?;
+                    parent.composite.push(
+                        surface,
+                        extent,
+                        left,
+                        top,
+                        layer,
+                        self.config.filter,
+                        None,
+                    )?;
                     parent.visible = true;
                 }
                 current = parent;
@@ -4998,7 +5004,6 @@ impl GfxState {
                 || x.fract() != 0.0
                 || y.fract() != 0.0
                 || layer.mask.is_some()
-                || layer.transition.is_some()
                 || layer.clip.is_some()
                 || !layer.parts.is_empty()
             {
@@ -5007,6 +5012,13 @@ impl GfxState {
             let left = (x as i64).checked_sub(current.origin.0)?;
             let top = (y as i64).checked_sub(current.origin.1)?;
             if layer.is_group() {
+                if layer
+                    .transition
+                    .as_ref()
+                    .is_some_and(|t| t.fade_value().is_some() && t.tid.is_some())
+                {
+                    return None;
+                }
                 if self.is_main_group(id) || self.surface_has_pending_draws(id) {
                     return None;
                 }
@@ -5033,9 +5045,44 @@ impl GfxState {
             } else {
                 surface.canvas()
             };
-            current
-                .composite
-                .push(surface, extent, left, top, layer, self.config.filter)?;
+            let transition = if let Some(t) = &layer.transition {
+                if let (Some(fade), Some(tid)) = (t.fade_value(), t.tid.as_ref()) {
+                    if !layer.transform.affine.is_default()
+                        || self
+                            .image_log
+                            .iter()
+                            .any(|op| op.target.as_ref() == Some(tid))
+                    {
+                        return None;
+                    }
+                    let mask = self.layer_surface(tid)?;
+                    let full = |surface: &crate::FrozenSurface| match surface {
+                        crate::FrozenSurface::Fill(fill) => fill.covered == fill.canvas,
+                        crate::FrozenSurface::Asset(asset) => asset.is_full(),
+                    };
+                    if mask.canvas() != surface.canvas() || !full(&surface) || !full(&mask) {
+                        return None;
+                    }
+                    Some(crate::surface::composite::TransitionInput {
+                        mask,
+                        fade,
+                        ta: t.ta,
+                    })
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            current.composite.push(
+                surface,
+                extent,
+                left,
+                top,
+                layer,
+                self.config.filter,
+                transition,
+            )?;
             current.visible = true;
         }
         if screen && !current.visible {

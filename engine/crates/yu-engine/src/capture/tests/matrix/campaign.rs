@@ -170,6 +170,8 @@ impl Stats {
             "TEXT_SCREEN",
             "BITMAP_TEXT_GROUP",
             "BITMAP_TEXT_SCREEN",
+            "TRANSITION_GROUP",
+            "TRANSITION_SCREEN",
             "SCREEN",
             "BITMAP",
             "COLD_BITMAP",
@@ -303,6 +305,8 @@ impl Stats {
                 Text(..) => "TEXT",
                 GroupText(..) => "GROUP_TEXT",
                 GroupBitmap => "GROUP_BITMAP",
+                TransitionMask(..) => "TRANSITION_MASK",
+                Transition(..) => "TRANSITION",
                 Create(i) | Canvas(i, _) => {
                     live[i] = true;
                     visible[i] = true;
@@ -406,6 +410,8 @@ impl Stats {
                     screen_picture = Some("PICTURE_SCREEN");
                     sources[1] = None;
                 }
+                Transition(true, ..) => screen_picture = Some("TRANSITION_SCREEN"),
+                Transition(false, ..) => group_picture = Some("TRANSITION_GROUP"),
                 Mode(true, _) => screen_picture = Some("BLEND_SCREEN"),
                 Mode(false, 0) => group_picture = Some("ALPHA_GROUP"),
                 Mode(false, _) => group_picture = Some("BLEND_GROUP"),
@@ -557,6 +563,7 @@ pub(super) fn run(tier: &str) {
         .chain_update(include_bytes!("../matrix.rs"))
         .chain_update(include_bytes!("affine.rs"))
         .chain_update(include_bytes!("blend.rs"))
+        .chain_update(include_bytes!("transition.rs"))
         .chain_update(include_bytes!("text.rs"))
         .chain_update(include_bytes!("merge.rs"))
         .chain_update(include_bytes!("campaign.rs"))

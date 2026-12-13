@@ -119,6 +119,13 @@ pub fn blend_pixel_shader(
 }
 
 #[derive(PartialEq)]
+pub(crate) struct TransitionInput {
+    pub(crate) mask: FrozenSurface,
+    pub(crate) fade: f64,
+    pub(crate) ta: i16,
+}
+
+#[derive(PartialEq)]
 struct Input {
     surface: FrozenSurface,
     mode: BlendMode,
@@ -129,6 +136,7 @@ struct Input {
     covered: SizeU32,
     origin: (i64, i64),
     extent: SizeU32,
+    transition: Option<TransitionInput>,
     dst: (u32, u32),
     size: SizeU32,
 }
@@ -157,8 +165,13 @@ impl Composite {
         y: i64,
         layer: &Layer,
         filters: TextureFilter,
+        transition: Option<TransitionInput>,
     ) -> Option<()> {
-        let alpha = layer_alpha(layer.alpha);
+        let alpha = if transition.is_some() {
+            ((f64::from(layer.alpha.clamp(0, 256)) * 255.0) / 256.0).round() as u8
+        } else {
+            layer_alpha(layer.alpha)
+        };
         let mode = layer.blend.engine_effective();
         let ((sx, sy), covered) = match &surface {
             _ if mode != BlendMode::Normal && extent == surface.canvas() => ((0, 0), extent),
@@ -205,7 +218,7 @@ impl Composite {
             width: (right - left) as u32,
             height: (bottom - top) as u32,
         };
-        if size == self.size {
+        if transition.is_none() && size == self.size {
             if let FrozenSurface::Fill(fill) = &surface {
                 let coverage = mul255(fill.rgba[3], alpha);
                 if mode == BlendMode::Normal && coverage == 255
@@ -227,6 +240,7 @@ impl Composite {
             covered,
             origin: (x, y),
             extent,
+            transition,
             dst: (left as u32, top as u32),
             size,
         });
@@ -242,7 +256,14 @@ impl Composite {
         let depth = self
             .inputs
             .iter()
-            .map(|input| input.surface.pending_depth())
+            .map(|input| {
+                input.surface.pending_depth().max(
+                    input
+                        .transition
+                        .as_ref()
+                        .map_or(0, |t| t.mask.pending_depth()),
+                )
+            })
             .max()
             .unwrap_or(0);
         let storage = if depth >= MAX_PENDING_DEPTH {
@@ -294,6 +315,7 @@ impl Composite {
             covered,
             origin,
             extent,
+            transition,
         } in self.inputs
         {
             let count = size.width as usize * 4;
@@ -360,9 +382,28 @@ impl Composite {
             for row in 0..size.height {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
-                if flip != (false, false) || mode != BlendMode::Normal || extent != covered {
+                if transition.is_some()
+                    || flip != (false, false)
+                    || mode != BlendMode::Normal
+                    || extent != covered
+                {
                     for (column, px) in line.chunks_exact_mut(4).enumerate() {
                         let src = sample(column as u32, row);
+                        if let Some(transition) = &transition {
+                            let mx = i64::from(x + column as u32) - origin.0;
+                            let my = i64::from(y + row) - origin.1;
+                            let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
+                            let mask_value = (f64::from(mask[0]) + 1.0) / 256.0;
+                            let coverage = ((transition.fade - 0.5 * mask_value)
+                                * f64::from(transition.ta))
+                            .clamp(0.0, 1.0);
+                            let coverage = (coverage * 255.0).round() as u8;
+                            let coverage = mul255(src[3], mul255(alpha, coverage));
+                            let result =
+                                blend_pixel_shader((*px).try_into().unwrap(), src, coverage, mode);
+                            px.copy_from_slice(&result);
+                            continue;
+                        }
                         let result = blend_pixel(
                             (*px).try_into().unwrap(),
                             src,
