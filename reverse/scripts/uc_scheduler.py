@@ -15,7 +15,7 @@ class Scheduler(Engine):
   self.trace.append(hex(a))
   if a in (0x56d3dc,0x404598):self.ret(0);return
   if a==0x56d3a0:
-   p=u.reg_read(UC_X86_REG_ESP)+4;dst=self.r32(p);u.mem_write(dst,b'\0\0');self.ret(0);return
+   p=u.reg_read(UC_X86_REG_ESP)+4;dst=self.r32(p);u.mem_write(dst,b'\0'*8);self.ret(0);return
   if a in self.markers:
    cur=self.r32(0x7e04c4);self.order.append(self.markers[a].get(cur,hex(cur)));self.ret(0xffffffff);return
  def manager(self,names):

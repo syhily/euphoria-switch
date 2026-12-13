@@ -3,6 +3,10 @@ import json
 from common import EVIDENCE_ROOT
 from uc_kernels import Engine,saido,rotation
 
+def trunc_div(n,d):
+    q=abs(n)//abs(d)
+    return -q if (n<0)!=(d<0) else q
+
 def saido_ref(c,v):
     gray=(c[0]+c[1]+c[2])//3
     if v<128:
@@ -12,8 +16,8 @@ def saido_ref(c,v):
         trials=[ch+(a*(ch-gray)>>7) for ch in c[:3]]
         for ch,trial in zip(c[:3],trials):
             d=ch-gray
-            if d and trial>255: gain=min(gain,((255-ch)*128)//d)
-            if d and trial<0:   gain=min(gain,abs((0-ch)*128//d))
+            if d and trial>255: gain=min(gain,trunc_div((255-ch)*128,d))
+            if d and trial<0:   gain=min(gain,trunc_div(-ch*128,d))
         out=[(ch+((ch-gray)*gain>>7))&255 for ch in c[:3]]
     return tuple(out)+(c[3],)
 

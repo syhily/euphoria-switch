@@ -261,14 +261,21 @@ task is selected. The main loop decrements `ctx+0x8008` at `0x4042ba` and skips 
 `ctx+0x8008 + ctx+0x800c != 0` (`0x4042fb`), so WAIT storing `FRAME=2` makes the task skip one pass and
 run when the counter reaches 0. A text click-wait sets `ctx+9`; the scheduler skips that
 task until the text engine clears it. TASKEND (`0x449c90`) calls the shared unlink helper
-`0x449f14`, which handles head/middle/tail nodes and decrements the manager count. New tasks are
-inserted at the list head ([S]); because traversal is tail-to-head a newly created task runs **last in
-the current scheduler pass**, after older tasks.
+`0x449f14`, which handles head/middle/tail nodes and decrements the manager count. Task creation does
+not simply push at the head: `0x457c44` inserts a node into the doubly-linked list by its signed
+64-bit priority key (`node+0x28/+0x2c`); the startup task node created at `0x45909e` uses key 100. A
+default-priority task therefore lands before the startup node and runs later in the tail-to-head pass,
+but a higher key can place it after existing tasks. [S]
 
 Six real-scheduler vectors are in `reverse/evidence/scheduler_vectors.json`:
 base order C→B→A; frame-timestamp equality skips B (`0x404288`–`0x404296`); WAIT 2/1/0 gives
 skip/run transitions; click wait removes B; the unlink helper removes the middle node; a task
-hand-inserted at the head executes as C→B→A→D.
+hand-inserted at the head executes as C→B→A→D (this exercises traversal, not the TASK insertion rule).
+
+The harness runs the real loop, including the timestamp compare, counter decrement, click-wait flag and
+unlink code. It stubs three host calls per iteration: the time source `0x56d3dc`, the cursor poll
+`0x56d3a0` (returns 0,0), and the text step `0x404598` (returns 0). These stubs can influence the
+polling-derived state but not task-list traversal.
 
 Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 2 059, GOSUB 61 857.
 
@@ -667,12 +674,13 @@ The CGACT front end accepts SET 0…256 (unsigned check at `0x427ea7`). Corpus d
 the actual range: all 86 compiled calls to `es.CM.SD.SET` pass either 32 or 128 (43 each), the global
 default is 128, and there are no writes through `es.SP.SD.SET` or `es.EF.COM.SD`. Each of the seven
 SAIDO sites is guarded by `SD != 128`. Consequently normal compiled Euphoria reaches SAIDO only with
-**SET=32**. Source review adds one important qualification: both `@L.SD` and `@es.EF.SAIDO` are written
-by `SAVE[DNO=+71]` and restored by `LOAD[DNO=+71]`. However the only active compiled writer is `es.CM.SD.SET`, whose 86 call sites pass 32/128. A
-command-level experiment also confirmed those and SET=200 reach the real decoder. Because LOAD restores
-the saved integer without applying a range check, there is no code-level proof that every official save
-contains only 32/128; a runtime save trace would be required. Therefore the high branch must remain in
-the full-compatibility implementation even though 32 is the only demonstrated gameplay value.
+**SET=32**. Source review adds one important qualification: both `@L.SD` and `@es.EF.SAIDO` are covered
+by the `SAVE[DNO=+71]` slot and restored by `LOAD[DNO=+71]`. The only active compiled writer is
+`es.CM.SD.SET`, whose 86 call sites pass 32/128. A command-level experiment also confirmed those and
+SET=200 reach the real decoder. Because LOAD restores the saved integer without applying a range
+check, there is no code-level proof that every official save contains only 32/128; a runtime save trace
+would be required. Therefore the high branch must remain in the full-compatibility implementation even
+though 32 is the only demonstrated gameplay value.
 
 ### 7.8a SIZE / SIZE2 allocation and sampling [S, U]
 
