@@ -1,0 +1,141 @@
+{
+  "loop_3": {
+    "pc": 256,
+    "if_depth": 4,
+    "loop_depth": 1,
+    "counter": 1,
+    "limit": 3,
+    "body": 257,
+    "exit": 12288,
+    "if_snapshot": 4,
+    "return_code": 0
+  },
+  "loop_0": {
+    "pc": 12288,
+    "if_depth": 4,
+    "loop_depth": 1,
+    "counter": 0,
+    "limit": 0,
+    "body": 257,
+    "exit": 12288,
+    "if_snapshot": 4,
+    "return_code": 0
+  },
+  "loop_-2": {
+    "pc": 256,
+    "if_depth": 4,
+    "loop_depth": 1,
+    "counter": 1,
+    "limit": -2,
+    "body": 257,
+    "exit": 12288,
+    "if_snapshot": 4,
+    "return_code": 0
+  },
+  "ifbreak_n2": {
+    "pc": 8738,
+    "if_depth": 2,
+    "loop_depth": 5
+  },
+  "ifbreak_n0": {
+    "pc": 256,
+    "if_depth": 3,
+    "loop_depth": 0
+  },
+  "ifcontinue_n2": {
+    "pc": 4369,
+    "if_depth": 1,
+    "loop_depth": 5
+  },
+  "ifcontinue_n0": {
+    "pc": 256,
+    "if_depth": 3,
+    "loop_depth": 0
+  },
+  "loopbreak": {
+    "pc": 12288,
+    "if_depth": 5,
+    "loop_depth": 2,
+    "counter": 0,
+    "limit": 0
+  },
+  "loopbreak_n0": {
+    "pc": 256,
+    "if_depth": 0,
+    "loop_depth": 2
+  },
+  "loopcontinue": {
+    "pc": 12288,
+    "if_depth": 5,
+    "loop_depth": 2,
+    "counter": 4,
+    "limit": 9
+  },
+  "loopcontinue_n0": {
+    "pc": 256,
+    "if_depth": 0,
+    "loop_depth": 2
+  },
+  "wait_frame": {
+    "return": "0xffffffff",
+    "frames": 3
+  },
+  "wait_zero": {
+    "return": 0,
+    "frames": 0
+  },
+  "wait_time": {
+    "return": "0xffffffff",
+    "now": 1000,
+    "deadline": 1005
+  },
+  "go_same_script_in_gosub": {
+    "pc": 16384,
+    "if_depth": 6,
+    "loop_depth": 8
+  },
+  "go_cross_script": {
+    "pc": 16384,
+    "if_depth": 4,
+    "loop_depth": 5,
+    "script": 3,
+    "script_tables_reloaded": true
+  },
+  "gosub_no_params": {
+    "pc": 16384,
+    "if_depth": 3,
+    "loop_depth": 4,
+    "gosub_depth": 1,
+    "return_pc": 257,
+    "return_script": 2,
+    "line": 123,
+    "if_snapshot": 3,
+    "loop_snapshot": 4
+  },
+  "gosub_typed_params": {
+    "pint1": 291,
+    "pflt2": 1.25,
+    "pstr3": "hello",
+    "type_flags_1_to_3": [
+      1,
+      1,
+      1
+    ],
+    "frame": 1
+  },
+  "return_rint1": {
+    "receiver_rint1": 1110,
+    "type_flag1": 1,
+    "gosub_depth": 0,
+    "pc": 8738,
+    "if_depth": 7,
+    "loop_depth": 8
+  },
+  "task_create": {
+    "return": 0,
+    "pc": 16384,
+    "script": 2,
+    "script_tables_reloaded": true,
+    "resource_lookup": "stub; real node/task construction"
+  }
+}

@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-import json
+import json,struct
 from common import EVIDENCE_ROOT
 from uc_flow import Flow
+from unicorn.x86_const import UC_X86_REG_EBX
+class TaskFlow(Flow):
+ def code(self,u,a,s,d):
+  if a==0x457bac:self.ret(self.DATA+0x2a000);return
+  if a==0x4486ad:self.task=u.reg_read(UC_X86_REG_EBX)
+  super().code(u,a,s,d)
 out={}
 for limit in (3,0,-2):
  f=Flow();f.u.mem_write(f.CTX+0xa,b'\x04');r=f.execute(0x440384,41,[(0,f.i64(limit),1,None),(0,b'',0,0x3000)],raw_mode=True)
  s=f.state();s.update(counter=f.q64(f.CTX+0x798),limit=f.q64(f.CTX+0x998),body=f.r32(f.CTX+0x594),exit=f.r32(f.CTX+0x694),if_snapshot=f.u.mem_read(f.CTX+0x551,1)[0],return_code=r)
- assert s['loop_depth']==1 and s['counter']==1 and s['limit']==limit and s['body']==0x101 and s['exit']==0x3000 and s['if_snapshot']==4
+ assert s['loop_depth']==1 and s['counter']==(0 if limit==0 else 1) and s['limit']==limit and s['body']==0x101 and s['exit']==0x3000 and s['if_snapshot']==4
  assert s['pc']==(0x3000 if limit==0 else 0x100)
  out[f'loop_{limit}']=s
 
@@ -36,5 +42,34 @@ f=Flow();r=f.execute(0x44e460,86,[(0,f.i64(0),1,None)]);assert r==0 and f.r32(f.
 out['wait_zero']={'return':r,'frames':0}
 f=Flow();r=f.execute(0x44e460,86,[(1,f.i64(5),1,None)]);assert r==0xffffffff and f.r32(f.CTX+0x800c)==1005
 out['wait_time']={'return':hex(r),'now':1000,'deadline':f.r32(f.CTX+0x800c)}
+
+f=Flow();f.label(script=2);f.u.mem_write(f.CTX+0x8028,b'\x02\x00');f.u.mem_write(f.CTX+0x24d,b'\x01');f.u.mem_write(f.CTX+0x24e,b'\x02');f.u.mem_write(f.CTX+0x28e,b'\x03')
+r=f.execute(0x43dc28,28,[(0,b'',0,0x10000000)]);s=f.state();assert s=={'pc':0x4000,'if_depth':6,'loop_depth':8},s
+out['go_same_script_in_gosub']=s
+f=Flow();f.label(script=3);f.u.mem_write(f.CTX+0x8028,b'\x02\x00');scripts=f.DATA+0x26200;desc=f.DATA+0x26300;f.e.p32(0x7e04d4,scripts);f.e.p32(scripts+3*4,desc)
+for off,val in ((4,f.DATA+0x27000),(8,f.DATA+0x27100),(0xc,f.DATA+0x27200),(0x10,f.DATA+0x27300),(0x14,f.DATA+0x27400)):f.e.p32(desc+off,val)
+r=f.execute(0x43dc28,28,[(0,b'',0,0x10000000)]);s=f.state();assert s=={'pc':0x4000,'if_depth':4,'loop_depth':5}
+assert f.u.mem_read(f.CTX+0x8028,2)==b'\x03\x00' and f.r32(f.CTX+0x8014)==f.DATA+0x27000 and f.r32(f.CTX+0x8024)==f.DATA+0x27400
+out['go_cross_script']=dict(s,script=3,script_tables_reloaded=True)
+
+f=Flow();f.label(script=2);f.u.mem_write(f.CTX+0x8028,b'\x02\x00');f.u.mem_write(f.CTX+0xa,b'\x03');f.u.mem_write(f.CTX+0x550,b'\x04');f.e.p32(f.CTX+0x8024,f.DATA+0x28000);f.e.p32(f.DATA+0x28000+0x100*4,123)
+r=f.execute(0x43ddc8,29,[(0,b'L\0',0,None)],string_label=True);s=f.state();assert r==0 and s=={'pc':0x4000,'if_depth':3,'loop_depth':4}
+assert f.u.mem_read(f.CTX+0x24d,1)[0]==1 and f.r32(f.CTX+0x2d0)==0x101 and f.u.mem_read(f.CTX+0x3d0,2)==b'\x02\x00' and f.r32(f.CTX+0x450)==123
+out['gosub_no_params']=dict(s,gosub_depth=1,return_pc=0x101,return_script=2,line=123,if_snapshot=3,loop_snapshot=4)
+f=Flow();f.label(script=2);f.u.mem_write(f.CTX+0x8028,b'\x02\x00');f.e.p32(f.CTX+0x8024,f.DATA+0x28000)
+args=[(0,b'L\0',0,None),(1,f.i64(0x123),1,None),(12,b'\x46\x08\x00'+struct.pack('<d',1.25),2,None),(23,b'hello\0',3,None)]
+r=f.execute(0x43ddc8,29,args,string_label=True,type_overrides={12:2,23:1});sp=f.r32(f.CTX+0x37d8)
+assert f.q64(f.CTX+0xc00)==0x123 and struct.unpack('<d',f.u.mem_read(f.CTX+0x2208,8))[0]==1.25 and f.cstr(sp)==b'hello'
+assert f.u.mem_read(f.CTX+0x7a88,3)==b'\x01\x01\x01'
+out['gosub_typed_params']={'pint1':0x123,'pflt2':1.25,'pstr3':'hello','type_flags_1_to_3':[1,1,1],'frame':1}
+f=Flow();f.u.mem_write(f.CTX+0x24d,b'\x01');f.e.p32(f.CTX+0x2d0,0x2222);f.u.mem_write(f.CTX+0x3d0,b'\x02\x00');f.u.mem_write(f.CTX+0x8028,b'\x02\x00');f.u.mem_write(f.CTX+0xa,b'\x07');f.u.mem_write(f.CTX+0x550,b'\x08')
+r=f.execute(0x444948,62,[(0,f.i64(0x456),1,None)]);assert f.q64(f.CTX+0x42a8)==0x456 and f.u.mem_read(f.CTX+0x7d3d,1)[0]==1
+assert f.state()=={'pc':0x2222,'if_depth':7,'loop_depth':8} and f.u.mem_read(f.CTX+0x24d,1)[0]==0
+out['return_rint1']={'receiver_rint1':0x456,'type_flag1':1,'gosub_depth':0,'pc':0x2222,'if_depth':7,'loop_depth':8}
+f=TaskFlow();f.task=0;f.label(script=2);f.e.p32(0x7e04c8,0);f.e.p32(0x7e04bc,f.DATA+0x29000);scripts=f.DATA+0x26200;desc=f.DATA+0x26300;f.e.p32(0x7e04d4,scripts);f.e.p32(scripts+2*4,desc)
+for off,val in ((4,f.DATA+0x27000),(8,f.DATA+0x27100),(0xc,f.DATA+0x27200),(0x10,f.DATA+0x27300),(0x14,f.DATA+0x27400)):f.e.p32(desc+off,val)
+r=f.execute(0x4484f0,77,[(0,b'\x4d\x01\x00T',3,None),(34,b'\x4d\x01\x00L',3,None)],string_label=True,type_overrides={34:1});assert r==0 and f.task
+assert f.r32(f.task+0x8010)==0x4000 and f.u.mem_read(f.task+0x8028,2)==b'\x02\x00' and f.r32(f.task+0x8014)==f.DATA+0x27000 and f.r32(f.task+0x8024)==f.DATA+0x27400
+out['task_create']={'return':0,'pc':0x4000,'script':2,'script_tables_reloaded':True,'resource_lookup':'stub; real node/task construction'}
 with (EVIDENCE_ROOT/'flow_command_vectors.json').open('w') as f:json.dump(out,f,indent=2)
 print(json.dumps(out,indent=2));print(f'flow entry vectors: {len(out)}/{len(out)} passed')

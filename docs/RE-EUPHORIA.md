@@ -88,8 +88,8 @@ by `0x453650` and the loop at `0x458cd5–0x458d4e` [S, U].
 | `+0x551[k]` | u8 | IF-depth snapshot when LOOP #k was entered |
 | `+0x594+4k`, `+0x694+4k` | u32 | body pc (LOOP pc+1) and exit pc (LOOPEND) of loop #k |
 | `+0x798+8k`, `+0x998+8k` | i64 | iteration counter (starts at 1) and limit (-1 = infinite) of loop #k |
-| `+0xba0+88d`, `+0x21a0+88d`, `+0x37a0+…`, `+0x7a7c+11d` | i64×10 / f64×10 / char*×10 / u8×10 | GOSUB frame d: PINT/PFLT/PSTR arguments and per-slot type flags |
-| `+0x42a0+88d`, `+0x58a0+88d`, `+0x6ea0+…`, `+0x7d3c+11d` | same | GOSUB frame d: RINT/RFLT/RSTR return values (written by RETURN) |
+| `+0xba0+88d+8s`, `+0x21a0+88d+8s`, `+0x37a0+44d+4s`, `+0x7a7c+11d+s` | i64 / f64 / char* / u8 | GOSUB frame d (1-based), argument slot s (1…10): PINT/PFLT/PSTR and per-slot type flag |
+| `+0x42a0+88(d−1)+8s`, `+0x58a0+88(d−1)+8s`, `+0x6ea0+44(d−1)+4s`, `+0x7d3c+11(d−1)+s` | same | RETURN at depth d writes caller receive slot s: RINT/RFLT/RSTR and type flag |
 | `+0x7ffc`, `+0x8000` | u32 | current text line serial (from RETURNCODE arg) and its data pointer |
 | `+0x8008`, `+0x800c` | u32 | WAIT frame counter, WAIT deadline (`timeGetTime + TIME`) |
 | `+0x8010` | u32 | pc |
@@ -232,6 +232,20 @@ initialises):
 | `IF` (`0x43e7c0`) | cond 0, 1, −5; else 0x2000, endif 0x3000; loop_depth=2 | cond 0 → pc=0x2000; cond 1/−5 → pc=0x10; `if_depth=1`, `if_pc[0]=0x10`, `endif_pc[0]=0x3000`, loop snapshot=2 |
 | `IFEND` (`0x43e9cc`) | after the above | `if_depth=0` |
 | `RETURN` (`0x444948`) | GOSUB depth=1, ret pc=0x2222, same script 5, argc=0 | depth→0, pc→0x2222, script stays 5 |
+
+Complete-entry vectors in `reverse/evidence/flow_command_vectors.json` add **20 passing scenarios**
+(`reverse/scripts/run_flow_vectors.py`):
+
+| Entry | Executed scenarios and observed state |
+|---|---|
+| LOOP | limit 3 and −2: depth 1, counter 1, body pc+1, supplied exit pc, IF snapshot retained; limit 0: pc=exit and **counter=0** before LOOPEND |
+| IFBREAK / IFCONTINUE | depth 3, n=2: pc=ENDIF/IF respectively, loop snapshot 5 restored, resulting IF depths 2/1; n=0 is a full no-op |
+| LOOPBREAK / LOOPCONTINUE | depth 2, n=1: pc=LOOPEND and IF snapshot restored; BREAK clears counter/limit, CONTINUE preserves 4/9; n=0 is a no-op |
+| GO | same-script jump in GOSUB adds frame bases (label 4/5 + base 2/3 → 6/8); cross-script jump uses label depths and reloads all five script-table pointers |
+| GOSUB | no-arg frame stores return pc/script/line and IF/LOOP snapshots without resetting current depths; typed PINT1/PFLT2/PSTR3 values and flags verified in frame 1 |
+| RETURN | RINT1=0x456 reaches caller receive slot/type flag; depth 1→0, pc restored, IF/LOOP depths 7/8 deliberately unchanged |
+| WAIT | FRAME=3 returns −1 and stores 3; FRAME=0 returns 0; TIME=5 with clock 1000 returns −1 and stores deadline 1005 |
+| TASK | real node/task construction returns 0, creates pc=0x4000/script=2 and reloads script tables; only script-resource lookup was stubbed |
 
 Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 2 059, GOSUB 61 857.
 
@@ -1272,7 +1286,7 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | SAIDO data flow / ROTATION expression | **Corrected** | All 86 SD setters pass 32 or 128 and guards remove 128. ROTATION SET is `360*1000000-RZ`, not float 48; its static implementation priority is deferred until a real replay hit. |
 | REMALLOC resize | **Corrected; Unicorn-closed** | Reuses the allocation and updates w/h, but still runs the pixel kernel. The earlier “pixels untouched” claim was false (§7.8a). |
 | Game layer/img ctor labels | **Corrected** | `0x45af5b` creates a 0x38 layer node + a 0x600 image; the bare image constructor is `0x45e9c4`. |
-| Unicorn IF/RETURN/LOOPEND/LET | LET closed; control flow partial | IF, IFEND, RETURN and LOOPEND verified; complete LET has 14 dispatch/read-back vectors (§15.4b). Remaining LOOP/GO/GOSUB/BREAK/CONTINUE/TASK/WAIT entries still require execution vectors [?]. |
+| Unicorn control flow / LET | **Closed with stated host stubs** | Complete LET has 14 dispatch/read-back vectors (§15.4b). Twenty additional entry vectors cover LOOP/GO/GOSUB/RETURN/BREAK/CONTINUE/TASK/WAIT, including typed arguments and cross-script tables (§6). |
 
 ### 15.1 Rules inherited from 0.495 (`DIV-GFX-xxx`) vs. 0.474
 

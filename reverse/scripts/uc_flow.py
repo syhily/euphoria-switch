@@ -5,13 +5,19 @@ from uc_let import Let
 class Flow(Let):
  def code(self,u,a,s,d):
   if a==0xf000600:self.ret(1000);return
+  if a in (0x4495bd,0x4499c4):self.ret(0);return
   super().code(u,a,s,d)
- def execute(self,addr,cmd,args,raw_mode=False,pc=0x100):
+ def label(self,pc=0x4000,script=2,if_depth=4,loop_depth=5):
+  table=self.DATA+0x26000;rec=self.DATA+0x26100;self.e.p32(0x7e073c,table);self.e.p32(table,rec);self.e.p32(rec+8,pc);self.u.mem_write(rec+0xc,struct.pack('<H',script));self.u.mem_write(rec+0xe,bytes([if_depth,loop_depth]));return rec
+ def execute(self,addr,cmd,args,raw_mode=False,pc=0x100,string_label=False,type_overrides=None):
   recs=bytearray();expr=bytearray()
   for kw,raw,typ,data in args:
    off=len(expr);expr+=raw;recs+=struct.pack('<BBHII',kw,0,typ,len(raw) if data is None else data,off)
   self.u.mem_write(self.DATA+0x100,b'\0'*0x100);self.u.mem_write(self.DATA+0x200,b'\0'*0x100)
   if raw_mode:self.u.mem_write(self.DATA+0x100,b'\x02'*0x100)
+  if string_label:self.u.mem_write(self.DATA+0x100,b'\x01');self.e.p32(0x7e0678,0xf000100)
+  for kw,typ in (type_overrides or {}).items():self.u.mem_write(self.DATA+0x100+kw,bytes([typ]))
+  self.e.p32(0x7e064c,0x41d940)
   self.e.p32(0x7e04e8,self.DATA+0x500);self.e.p32(0x7e04ec,self.DATA+0x600);self.e.p32(self.DATA+0x500+cmd*4,self.DATA+0x100);self.e.p32(self.DATA+0x600+cmd*4,self.DATA+0x200)
   self.u.mem_write(self.DATA+0x1000,bytes(expr));self.u.mem_write(self.DATA+0x2000,bytes(recs));self.e.p32(self.CTX+0x8018,self.DATA+0x3000);self.e.p32(self.CTX+0x801c,self.DATA+0x4000);self.e.p32(self.CTX+0x8020,self.DATA+0x1000)
   self.u.mem_write(self.DATA+0x3000+pc,bytes([len(args)]));self.e.p32(self.DATA+0x4000+pc*4,self.DATA+0x2000);self.e.p32(self.CTX+0x8010,pc);self.e.p32(0x7e04d8,pc);self.e.p32(0x56d3dc,0xf000600)
