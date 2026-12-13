@@ -43,7 +43,9 @@ enum Step {
         y: i64,
         z: i64,
     },
-    FreezePicture(bool),
+    FreezePicture(bool, Option<Rect>),
+    ShowPicture(bool, bool),
+    TintPicture(bool, u32),
     ScreenTile(i64, i64),
     ScreenCopy(bool),
     DropGroup,
@@ -291,11 +293,39 @@ impl Model {
                     });
                 }
             }
-            FreezePicture(screen) => {
+            FreezePicture(screen, rect) => {
                 if screen {
-                    self.layers[1].as_ref()?;
+                    self.execute(Copy(1, 1, false, rect))?;
                 } else {
-                    self.children[1]?.pixels?;
+                    let child = self.children[1].as_mut()?;
+                    let input = child.pixels?;
+                    let [left, top, right, bottom] = rect.unwrap_or([0, 0, 1, 1]);
+                    let mut pixels = [[0; 4]; 4];
+                    for y in top.max(0)..=bottom.min(1) {
+                        for x in left.max(0)..=right.min(1) {
+                            let i = (y - top.max(0)) * 2 + x - left.max(0);
+                            pixels[i as usize] = input[(y * 2 + x) as usize];
+                        }
+                    }
+                    child.pixels = Some(pixels);
+                }
+            }
+            ShowPicture(screen, show) => {
+                if screen {
+                    self.execute(Show(1, show))?;
+                } else {
+                    self.children[1].as_mut()?.visible = show;
+                }
+            }
+            TintPicture(screen, gain) => {
+                if screen {
+                    self.execute(CellTint(1, gain))?;
+                } else {
+                    let child = self.children[1].as_mut()?;
+                    if child.visible {
+                        return None;
+                    }
+                    reference_tint(child.pixels.as_mut()?.as_flattened_mut(), gain);
                 }
             }
             ScreenTile(x, y) => {
@@ -571,10 +601,27 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 ],
             );
         }
-        FreezePicture(screen) => {
+        FreezePicture(screen, rect) => {
             let name = if screen { id(1) } else { child(1) };
             args.extend([act("ID", name.clone()), act("ID2", name), act("COPY2", Value::Int(1))]);
+            bounds = rect;
         }
+        ShowPicture(screen, show) => {
+            let name = if screen { id(1) } else { child(1) };
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", name),
+                    arg(table, "CG", "E", Value::Int(i64::from(show))),
+                ],
+            );
+        }
+        TintPicture(screen, gain) => args.extend([
+            act("ID", if screen { id(1) } else { child(1) }),
+            act("MEIDO", Value::Int(1)),
+            act("SET", Value::Int(i64::from(gain))),
+        ]),
         ScreenTile(x, y) => {
             let cg = |key, value| arg(table, "CG", key, value);
             return call(
@@ -967,7 +1014,7 @@ impl Runner {
             }
             gfx.consume_events(&[event(&self.table, frame, step)]);
             check_state(&gfx).map_err(|err| (n, err))?;
-            if matches!(step, FreezePicture(_)) {
+            if matches!(step, FreezePicture(..)) {
                 self.publish_bitmap(0x123456);
             }
             if let Some(source) = &cold {
@@ -1740,9 +1787,41 @@ fn deferred_composite_gpu() {
     deferred_composite_cases(&mut Runner::new(true));
 }
 
+#[derive(Clone, Copy)]
+enum PictureView {
+    Resident,
+    Frozen,
+    Crop(Rect),
+    Cell(Rect, u32),
+}
+
+impl PictureView {
+    fn append(self, steps: &mut Vec<Step>, screen: bool) {
+        let region = match self {
+            Self::Resident => return,
+            Self::Frozen => None,
+            Self::Crop(rect) | Self::Cell(rect, _) => Some(rect),
+        };
+        steps.push(FreezePicture(screen, region));
+        if let Self::Cell(_, gain) = self {
+            steps.extend([
+                ShowPicture(screen, false),
+                TintPicture(screen, gain),
+                ShowPicture(screen, true),
+            ]);
+        }
+    }
+}
+
 fn picture_cases(runner: &mut Runner, screen: bool) {
     for size in SIZES {
-        for frozen in [false, true] {
+        for view in [
+            PictureView::Resident,
+            PictureView::Frozen,
+            PictureView::Crop([1, 0, 1, 1]),
+            PictureView::Cell([0, 1, 1, 1], 0x4080e0),
+            PictureView::Cell([0, 0, 0, 1], 0xc06090),
+        ] {
             for attrs in [false, true] {
                 for x in [-1, 0, 1] {
                     let mut steps = if screen {
@@ -1757,8 +1836,9 @@ fn picture_cases(runner: &mut Runner, screen: bool) {
                         y: 0,
                         z: if screen { 1 } else { x },
                     });
-                    if frozen {
-                        steps.extend([FreezePicture(screen), Render]);
+                    view.append(&mut steps, screen);
+                    if !matches!(view, PictureView::Resident) {
+                        steps.push(Render);
                     }
                     if screen {
                         steps.extend([ScreenCopy(attrs), End(1), End(0)]);
@@ -1766,6 +1846,7 @@ fn picture_cases(runner: &mut Runner, screen: bool) {
                         steps.extend([GroupCopy(3, attrs, Some([0, 0, 2, 2])), Tint(1, 0xff0000), DropGroup]);
                     }
                     steps.extend([Render, End(3), Render]);
+                    assert!(legal(&steps), "{steps:?}");
                     runner
                         .run_stream(size, 42, steps.iter().copied(), |runner, frame, model, gfx| {
                             if model.layers.iter().all(Option::is_none) && model.children.iter().all(Option::is_none) {
@@ -1936,6 +2017,9 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         ScreenTile(rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1),
         Modify(1, Paint(1, rng.next(), None)),
     ];
+    if background & 2 != 0 {
+        steps.push(Copy(1, 1, false, Some([1, 0, 1, 1])));
+    }
     if background & 1 == 0 {
         steps.push(Render);
     }
@@ -2184,9 +2268,14 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
             y: rng.take(h + 1) as i64 - 1,
             z: if screen { 1 } else { rng.take(3) as i64 - 1 },
         });
-        if rng.take(2) == 0 {
-            steps.push(FreezePicture(screen));
-        }
+        let rect = [[0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 1, 1], [0, 0, 0, 1]][rng.take(4)];
+        let view = match rng.take(4) {
+            0 => PictureView::Resident,
+            1 => PictureView::Frozen,
+            2 => PictureView::Crop(rect),
+            _ => PictureView::Cell(rect, rng.next() & 0xffffff),
+        };
+        view.append(&mut steps, screen);
         if rng.take(2) == 0 {
             steps.push(Render);
         }
@@ -2319,41 +2408,36 @@ fn legal(steps: &[Step]) -> bool {
             CellDraw(src, dst, ..) if live[src] && live[dst] && src != dst && cells[src] == Some(true) => {}
             Picture { screen: false, .. } if children[1] == 0 => children[1] = 3,
             Picture { screen: true, .. } | ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
-            FreezePicture(false) if children[1] == 3 => children[1] = 4,
-            FreezePicture(true) if live[1] && matches!(steps[..index], [.., Picture { screen: true, .. }]) => {}
-            ScreenCopy(_)
-                if live == [true, true, false, false]
-                    && children == [0; 2]
-                    && matches!(
-                        &steps[..index],
-                        [
-                            ..,
-                            Modify(0, Paint(1, _, None)),
-                            ScreenTile(..),
-                            Modify(1, Paint(1, _, None))
-                        ] | [
-                            ..,
-                            Modify(0, Paint(1, _, None)),
-                            ScreenTile(..),
-                            Modify(1, Paint(1, _, None)),
-                            Render
-                        ] | [.., Modify(0, Paint(1, _, None)), Picture { screen: true, .. }]
-                            | [.., Modify(0, Paint(1, _, None)), Picture { screen: true, .. }, Render]
-                            | [
-                                ..,
-                                Modify(0, Paint(1, _, None)),
-                                Picture { screen: true, .. },
-                                FreezePicture(true)
-                            ]
-                            | [
-                                ..,
-                                Modify(0, Paint(1, _, None)),
-                                Picture { screen: true, .. },
-                                FreezePicture(true),
-                                Render
-                            ]
-                    ) =>
-            {
+            FreezePicture(false, _) if children[1] == 3 => children[1] = 4,
+            FreezePicture(true, _) if live[1] && matches!(steps[..index], [.., Picture { screen: true, .. }]) => {}
+            ShowPicture(s, false) if matches!(steps[..index], [.., FreezePicture(p, Some(_))] if p == s) => {}
+            TintPicture(s, _) if matches!(steps[..index], [.., ShowPicture(p, false)] if p == s) => {}
+            ShowPicture(s, true) if matches!(steps[..index], [.., TintPicture(p, _)] if p == s) => {}
+            ScreenCopy(_) if live == [true, true, false, false] && children == [0; 2] => {
+                let prefix = &steps[..index];
+                let prefix = match prefix {
+                    [rest @ .., Render] => rest,
+                    _ => prefix,
+                };
+                let prefix = match prefix {
+                    [rest @ .., ShowPicture(true, false), TintPicture(true, _), ShowPicture(true, true)] => rest,
+                    _ => prefix,
+                };
+                let prefix = match prefix {
+                    [rest @ .., FreezePicture(true, _) | Copy(1, 1, false, Some(_))] => rest,
+                    _ => prefix,
+                };
+                if !matches!(
+                    prefix,
+                    [
+                        ..,
+                        Modify(0, Paint(1, _, None)),
+                        ScreenTile(..),
+                        Modify(1, Paint(1, _, None))
+                    ] | [.., Modify(0, Paint(1, _, None)), Picture { screen: true, .. }]
+                ) {
+                    return false;
+                }
                 live[3] = true
             }
             Child(i, ..) if children[i] == 0 => children[i] = 1,

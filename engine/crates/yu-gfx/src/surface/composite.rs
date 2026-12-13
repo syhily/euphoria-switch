@@ -47,10 +47,17 @@ pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4
     ]
 }
 
+struct Input {
+    surface: FrozenSurface,
+    src: (u32, u32),
+    dst: (u32, u32),
+    size: SizeU32,
+}
+
 pub(crate) struct Composite {
     size: SizeU32,
     clear: [u8; 4],
-    inputs: smallvec::SmallVec<[(FrozenSurface, i64, i64); 4]>,
+    inputs: smallvec::SmallVec<[Input; 4]>,
 }
 
 impl Composite {
@@ -63,25 +70,36 @@ impl Composite {
     }
 
     pub(crate) fn push(&mut self, surface: FrozenSurface, extent: SizeU32, x: i64, y: i64) -> Option<()> {
-        match surface {
-            FrozenSurface::Fill(mut fill) if fill.covered == fill.canvas && fill.rgba[3] == 255 => {
-                if x <= 0
-                    && y <= 0
-                    && x.saturating_add(extent.width.into()) >= self.size.width.into()
-                    && y.saturating_add(extent.height.into()) >= self.size.height.into()
-                {
-                    self.inputs.clear();
-                    self.clear = fill.rgba;
-                    return Some(());
-                }
-                fill.display = extent;
-                self.inputs.push((FrozenSurface::Fill(fill), x, y));
-            }
-            FrozenSurface::Asset(asset) if asset.is_full() && extent == asset.canvas() && extent == asset.display => {
-                self.inputs.push((FrozenSurface::Asset(asset), x, y));
-            }
+        let ((sx, sy), covered) = match &surface {
+            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && fill.covered == fill.canvas => ((0, 0), extent),
+            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && extent == fill.canvas => ((0, 0), fill.covered),
+            FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
             _ => return None,
+        };
+        let left = x.max(0);
+        let top = y.max(0);
+        let right = x.saturating_add(covered.width.into()).min(self.size.width.into());
+        let bottom = y.saturating_add(covered.height.into()).min(self.size.height.into());
+        if left >= right || top >= bottom {
+            return Some(());
         }
+        let size = SizeU32 {
+            width: (right - left) as u32,
+            height: (bottom - top) as u32,
+        };
+        if size == self.size {
+            if let FrozenSurface::Fill(fill) = &surface {
+                self.inputs.clear();
+                self.clear = fill.rgba;
+                return Some(());
+            }
+        }
+        self.inputs.push(Input {
+            surface,
+            src: (sx + (left - x) as u32, sy + (top - y) as u32),
+            dst: (left as u32, top as u32),
+            size,
+        });
         Some(())
     }
 
@@ -91,7 +109,12 @@ impl Composite {
             return Some(base);
         }
         let size = self.size;
-        let depth = self.inputs.iter().map(|(s, _, _)| s.pending_depth()).max().unwrap_or(0);
+        let depth = self
+            .inputs
+            .iter()
+            .map(|input| input.surface.pending_depth())
+            .max()
+            .unwrap_or(0);
         let storage = if depth >= MAX_PENDING_DEPTH {
             PixelStorage::Ready(Rc::new(self.execute()))
         } else {
@@ -118,18 +141,16 @@ impl Composite {
             height: self.size.height,
             rgba: self.clear.repeat(self.size.width as usize * self.size.height as usize),
         };
-        for (surface, x, y) in self.inputs {
-            let size = surface.size();
-            let left = x.max(0);
-            let top = y.max(0);
-            let right = x.saturating_add(size.width.into()).min(dst.width.into());
-            let bottom = y.saturating_add(size.height.into()).min(dst.height.into());
-            if left >= right || top >= bottom {
-                continue;
-            }
-            let count = (right - left) as usize * 4;
-            for row in top..bottom {
-                let offset = (row as usize * dst.width as usize + left as usize) * 4;
+        for Input {
+            surface,
+            src: (sx, sy),
+            dst: (x, y),
+            size,
+        } in self.inputs
+        {
+            let count = size.width as usize * 4;
+            for row in 0..size.height {
+                let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
                 match &surface {
                     FrozenSurface::Fill(fill) => {
@@ -138,8 +159,9 @@ impl Composite {
                         }
                     }
                     FrozenSurface::Asset(asset) => {
-                        let start = ((row - y) as usize * size.width as usize + (left - x) as usize) * 4;
-                        let src = &asset.pixels().rgba[start..start + count];
+                        let pixels = asset.pixels();
+                        let start = ((sy + row) as usize * pixels.width as usize + sx as usize) * 4;
+                        let src = &pixels.rgba[start..start + count];
                         for (d, s) in line.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
                             let result = blend_normal_integer((*d).try_into().unwrap(), s.try_into().unwrap(), s[3]);
                             d.copy_from_slice(&result);

@@ -4665,7 +4665,7 @@ impl GfxState {
                 return None;
             }
             let surface = self.layer_surface(id)?;
-            let extent = layer.image_size().unwrap_or_else(|| surface.size());
+            let extent = layer.image_size().unwrap_or_else(|| surface.canvas());
             let left = (x as i64).checked_sub(x0)?;
             let top = (y as i64).checked_sub(y0)?;
             composite.push(surface, extent, left, top)?;

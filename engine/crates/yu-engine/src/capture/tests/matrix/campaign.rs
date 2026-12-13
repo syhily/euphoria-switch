@@ -140,6 +140,11 @@ impl Stats {
             "FROZEN_GROUP",
             "PICTURE_SCREEN",
             "FROZEN_SCREEN",
+            "CROP_GROUP",
+            "CROP_SCREEN",
+            "CELL_GROUP",
+            "CELL_SCREEN",
+            "CROP_FILL_SCREEN",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -200,7 +205,15 @@ impl Stats {
                         "GROUP_PICTURE"
                     }
                 }
-                FreezePicture(_) => "FREEZE_PICTURE",
+                FreezePicture(_, None) => "FREEZE_PICTURE",
+                FreezePicture(_, Some(_)) => "CROP_PICTURE",
+                ShowPicture(screen, show) => {
+                    if screen {
+                        visible[1] = show;
+                    }
+                    "SHOW_PICTURE"
+                }
+                TintPicture(..) => "TINT_PICTURE",
                 ScreenTile(..) => {
                     live[1] = true;
                     visible[1] = true;
@@ -362,13 +375,18 @@ impl Stats {
                     sources[1] = None;
                 }
                 Picture { screen: false, .. } => group_picture = Some("PICTURE_GROUP"),
-                FreezePicture(true) => screen_picture = Some("FROZEN_SCREEN"),
-                FreezePicture(false) => group_picture = Some("FROZEN_GROUP"),
+                FreezePicture(true, None) => screen_picture = Some("FROZEN_SCREEN"),
+                FreezePicture(false, None) => group_picture = Some("FROZEN_GROUP"),
+                FreezePicture(true, Some(_)) => screen_picture = Some("CROP_SCREEN"),
+                FreezePicture(false, Some(_)) => group_picture = Some("CROP_GROUP"),
+                TintPicture(true, _) => screen_picture = Some("CELL_SCREEN"),
+                TintPicture(false, _) => group_picture = Some("CELL_GROUP"),
                 DropGroup | Tint(1, _) => group_picture = None,
                 ScreenTile(..) => {
                     screen_picture = None;
                     sources[1] = None;
                 }
+                ScreenCopy(_) if sources[1] == Some("CROP") => sources[3] = Some("CROP_FILL_SCREEN"),
                 ScreenCopy(_) => sources[3] = Some(screen_picture.unwrap_or("SCREEN")),
                 GroupCopy(i, ..) => sources[i] = Some(group_picture.unwrap_or("GROUP")),
                 Text(i, ..) => sources[i] = Some("TEXT"),
