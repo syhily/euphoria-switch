@@ -30,6 +30,7 @@ enum Step {
     Create(usize),
     Canvas(usize, (usize, usize)),
     Text(usize, u8, i64, i64),
+    PageClear(usize),
     GroupText(u8),
     GroupBitmap,
     TransitionMask(u32),
@@ -599,6 +600,10 @@ impl Model {
                 }
                 debug_assert_eq!(pixels.len(), width * height * 4);
             }
+            PageClear(i) => {
+                self.scale_bases[i] = None;
+                self.layers[i].as_mut()?.fill(0);
+            }
             GroupText(glyph) => {
                 let pixels = self.children[1]
                     .as_mut()?
@@ -1081,6 +1086,13 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             act("X", Value::Int(x)),
             act("Y", Value::Int(y)),
         ]),
+        PageClear(i) => {
+            return VmEvent::Text {
+                frame,
+                id: NAMES[i].to_vec(),
+                bytes: Vec::new(),
+            }
+        }
         TransitionMask(_) => {
             let cg = |key, value| arg(table, "CG", key, value);
             return call(
@@ -1583,6 +1595,7 @@ impl Runner {
         let mut frame = 1;
         gfx.consume_events(&[VmEvent::FrameStart { frame }]);
         let mut cold = None;
+        let mut text_page_seq = 0u64;
         for (n, step) in steps.into_iter().enumerate() {
             model
                 .execute(step)
@@ -1617,6 +1630,23 @@ impl Runner {
                     cold = None;
                     self.publish_bitmap(color);
                 }
+                PageClear(i) => {
+                    text_page_seq = text_page_seq.wrapping_add(1);
+                    gfx.apply_text_frame(&yu_rt::text::TextFrame {
+                        layer_id: NAMES[i].to_vec(),
+                        output_mode: 1,
+                        page_clear_seq: text_page_seq,
+                        cursor_x: 0,
+                        cursor_y: 0,
+                        click: false,
+                        bytes: Vec::new(),
+                        flags: Vec::new(),
+                        font: Default::default(),
+                        first_step: 0,
+                        total_steps: 1,
+                        steps: vec![yu_rt::text::TextStep::PageClear],
+                    });
+                }
                 BitmapEnd => cold = None,
                 CellTint(_, gain) if model.layers[0].is_none() => {
                     let replacement = fixture(w, h, !u64::from(gain), 0);
@@ -1633,7 +1663,9 @@ impl Runner {
                 }
                 _ => {}
             }
-            gfx.consume_events(&[event(&self.table, frame, step)]);
+            if !matches!(step, PageClear(_)) {
+                gfx.consume_events(&[event(&self.table, frame, step)]);
+            }
             check_state(&gfx).map_err(|err| (n, err))?;
             if matches!(step, FreezePicture(..)) {
                 self.publish_bitmap(0x123456);
@@ -2989,6 +3021,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     steps.extend([
         Text(0, ch, x, y),
         Text(0, ch.to_ascii_lowercase(), x, y),
+        PageClear(0),
         Copy(0, 1, rng.take(2) == 0, None),
     ]);
     if rng.take(2) == 0 {
@@ -3491,6 +3524,7 @@ fn legal(steps: &[Step]) -> bool {
             | Mask(_, i)
             | CellDraw(_, i, ..)
             | Text(i, ..)
+            | PageClear(i)
             | BitmapDraw(i, ..)
             | GroupCopy(i, ..) => cells[i] = None,
             ScreenTile(..) => cells[1] = None,
@@ -3611,7 +3645,7 @@ fn legal(steps: &[Step]) -> bool {
                 live[i] = true
             }
             DropGroup if children != [0; 2] => children = [0; 2],
-            Text(i, ..) if live[i] => {}
+            Text(i, ..) | PageClear(i) if live[i] => {}
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
@@ -3930,6 +3964,27 @@ fn glyph_on_unpainted_canvas() {
             }
         }
     }
+}
+
+#[test]
+fn page_clear_text_copy_cycle() {
+    let steps = [
+        Canvas(0, (3, 3)),
+        Modify(0, Paint(3, 0xff0c2436, None)),
+        Text(0, b'A', 0, 0),
+        PageClear(0),
+        Text(0, b'B', 1, 1),
+        Copy(0, 1, false, None),
+        PageClear(0),
+        Render,
+        End(0),
+        Render,
+        End(1),
+        Render,
+    ];
+    Runner::new(false)
+        .run((3, 3), 0, &steps)
+        .unwrap_or_else(|err| panic!("{steps:?}: {err:?}"));
 }
 
 #[test]

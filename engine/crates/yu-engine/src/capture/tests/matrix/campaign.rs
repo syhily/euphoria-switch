@@ -325,6 +325,7 @@ impl Stats {
                 BitmapDraw(..) => "BITMAP",
                 BitmapEnd => "BITMAP_END",
                 Text(..) => "TEXT",
+                PageClear(..) => "PAGE_CLEAR",
                 GroupText(..) => "GROUP_TEXT",
                 GroupBitmap => "GROUP_BITMAP",
                 TransitionMask(..) => "TRANSITION_MASK",
@@ -520,6 +521,7 @@ impl Stats {
                 Copy(_, i, _, Some(_)) => sources[i] = Some("CROP"),
                 Canvas(i, _)
                 | End(i)
+                | PageClear(i)
                 | Copy(_, i, ..)
                 | ScaleTo(_, i, ..)
                 | Scale(i, ..)

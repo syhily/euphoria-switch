@@ -1112,7 +1112,18 @@ impl GfxState {
                     self.text_surface.glyphs.clear();
                     let layer = self.text_surface.layer.clone();
                     if let Some(layer) = layer {
-                        self.clear_layer_texts(&layer);
+                        if !self.update_surface(&layer, false, SurfaceEdit::PageClear) {
+                            self.push_diag(
+                                "TEXT",
+                                error::recoverable(
+                                    error::code::TEXTURE_MISSING,
+                                    format!(
+                                        "PageClear could not publish a zero surface for `{}`",
+                                        layer.display()
+                                    ),
+                                ),
+                            );
+                        }
                     }
                 }
             }
@@ -5875,7 +5886,8 @@ impl GfxState {
                 .style
                 .color2
                 .is_some_and(|color| color != draw.style.color)
-            || self.text_surface.layer.as_ref() == Some(target)
+            || (self.text_surface.layer.as_ref() == Some(target)
+                && !self.text_surface.glyphs.is_empty())
         {
             return false;
         }
@@ -6539,6 +6551,10 @@ impl GfxState {
             _ => None,
         };
         let surface = match (previous, solid, &edit) {
+            (_, _, SurfaceEdit::PageClear) => self
+                .layer_surface_size(target)
+                .and_then(|size| crate::FrozenFill::new(size, [0; 4]))
+                .map(crate::FrozenSurface::Fill),
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
             (_, _, SurfaceEdit::Meido(_)) => {
                 match self.freeze_glyph_input(target, CopyRegion::Full) {
@@ -6613,6 +6629,7 @@ impl GfxState {
             }
         }
         let next = match edit {
+            SurfaceEdit::PageClear => surface,
             SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
             SurfaceEdit::Draw(paint) => {
                 surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height))
@@ -9007,6 +9024,7 @@ fn snapshot_region_display(
 }
 
 enum SurfaceEdit<'a> {
+    PageClear,
     Meido(i64),
     Draw(&'a PixelPaint<'a>),
     Mask(&'a crate::FrozenSurface),

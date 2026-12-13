@@ -712,6 +712,128 @@ mod tests {
         }
     }
 
+    fn page_text_frame(
+        page_clear_seq: u64,
+        steps: Vec<yu_rt::text::TextStep>,
+    ) -> yu_rt::text::TextFrame {
+        yu_rt::text::TextFrame {
+            layer_id: b"page".to_vec(),
+            output_mode: 1,
+            page_clear_seq,
+            cursor_x: 0,
+            cursor_y: 0,
+            click: false,
+            bytes: Vec::new(),
+            flags: Vec::new(),
+            font: Default::default(),
+            first_step: 0,
+            total_steps: steps.len(),
+            steps,
+        }
+    }
+
+    fn page_clear_scenario() -> (GfxState, CopyId) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        let cg = |key, value| arg(&table, "CG", key, value);
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    cg("ID", Value::Str(b"page".to_vec())),
+                    cg("FILE", Value::Str(Vec::new())),
+                    cg("SX", Value::Int(3)),
+                    cg("SY", Value::Int(2)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    act("ID", Value::Str(b"page".to_vec())),
+                    act("RECTPAINT3", Value::Int(1)),
+                    act("SET", Value::Int(0xff0c2436)),
+                ],
+            ),
+        ]);
+
+        gfx.apply_text_frame(&page_text_frame(0, Vec::new()));
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        assert_eq!(
+            capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
+            PAPER.repeat(6),
+            "selecting TEXT must not clear the existing image"
+        );
+
+        gfx.consume_events(&[call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"page".to_vec())),
+                act("TEXT", Value::Int(1)),
+                act("SETSTR", Value::Str(b"A".to_vec())),
+            ],
+        )]);
+        let mut text = yu_rt::text::TextState::default();
+        text.set_window(Some((100, 100)));
+        text.append_text(b"B");
+        text.advance_reveal(0, false, false);
+        assert!(matches!(text.steps(), [yu_rt::text::TextStep::Glyph(_)]));
+        gfx.apply_text_frame(&page_text_frame(0, text.steps().to_vec()));
+        let before = gfx.frame();
+        assert_eq!(before.text_draws.len(), 1);
+        assert!(before.text_layout.is_some());
+
+        gfx.apply_text_frame(&page_text_frame(1, vec![yu_rt::text::TextStep::PageClear]));
+        gfx.consume_events(&[call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"page".to_vec())),
+                act("ID2", Value::Str(b"saved".to_vec())),
+                act("COPY2", Value::Int(1)),
+            ],
+        )]);
+        let saved = yu_gfx::path::normalize(b"saved", None, false).path;
+        let TextureRef::Snapshot(id) = gfx.layer(&saved).unwrap().texture else {
+            panic!("PageClear COPY2 must freeze the zero surface")
+        };
+        (gfx, id)
+    }
+
+    #[test]
+    fn page_clear_zeroes_image_text_and_same_tick_save() {
+        let (gfx, id) = page_clear_scenario();
+        let expected = [0; 4].repeat(6);
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        assert_eq!(
+            capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
+            expected
+        );
+        assert_eq!(
+            capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
+            expected
+        );
+        let frame = gfx.frame();
+        assert!(frame.text_draws.is_empty() && frame.text_layout.is_none());
+        assert!(gfx.images().is_empty() && gfx.copies().is_empty());
+        let mut renderer = SoftRenderer::new(glyph_store());
+        renderer.render_frame(&frame);
+        assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+        assert_eq!(capture.snapshot_replays, 0);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn page_clear_zeroes_image_text_and_same_tick_save_gpu() {
+        let (gfx, id) = page_clear_scenario();
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+        renderer.render_frame_streaming(&gfx.frame()).unwrap();
+        assert_eq!(renderer.read_snapshot(id).unwrap().rgba, [0; 4].repeat(6));
+    }
+
     fn frozen_group_versions(
         kind: &str,
         visible: bool,

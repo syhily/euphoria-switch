@@ -1,12 +1,12 @@
-# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G049
+# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G049b
 
 唯一执行入口。目标是固定游戏的 Switch 2.0.0：正常脚本 100% AOT，图像命令只有一条权威执行路径，资源可长期复用且稳定回收，满足[技术与发布验收](RENDER-2.0.md)。未解释回归为零；除本文明示的发布硬门槛外，优化目标不作为删减正确性工作的理由。
 
 ## 恢复检查点
 
-- G047 已删除 0.474 的 A-rule：缺失层无 FILE/RID 时所有属性写入均为 no-op；真实设置审计为 409/427 节点，菜单三轮均 406，旧历史日志 95→1、101→4。
-- G048 已按四种真实内核修正 CPU/GPU MERGE/MERGE2，opaque-source MERGE2 使用预缩放目标 Alpha 后的 MERGE core，所有结果保留低字节；独立参考与硬编码 Unicorn 向量同步更新。所有解码出口统一透明灰，MODE=2 的固定管线、wgpu 和软件合成均为 ZERO/INVSRCCOLOR/REVSUBTRACT。真实内核复核把 half-alpha 误录修正为 `(149,86,56,192)`。固定/新增随机、GPU 对照、AOT 存读档和四场景 normal/unfused 全过，opcode/审计与 G047 一致，截图逐字节不变。
-- 下一实现项 G049：处理文字 PageClear、TEXT 选择与图像同面顺序，再分离 pending/live E/A 和组 CGACT 提前提交；按 `RE-EUPHORIA.md §5/§7.1a/§7.9` 同步独立模型、真实回放和存读档。完成后处理 CGACT 单操作优先级与坐标规则，再回Ⅱ的 AOT 热点。
+- G048 已按四种真实内核修正 CPU/GPU MERGE/MERGE2，统一解码透明灰及 MODE=2；独立向量、固定/新增随机、存读档和真实回放均通过。
+- G049a 已把 PageClear 迁移为 `SurfaceEdit::PageClear`：按当前尺寸直接发布全零 Fill，经公共 `update_surface` 管理代际、引用和文字派生状态，同 tick COPY/SAVE/GPU 均读该版本。TEXT 选择保留原图；清页后无普通字形时 CGACT TEXT 直接写面，修复清页→文字→COPY 丢失。矩阵 Model、生成器、覆盖与合法缩减已加入 PAGE_CLEAR，永久案例覆盖两次清页间冻结副本。全量、GPU、固定/新增随机、存读档及四场景 normal/unfused 通过，真实游戏状态与截图无差异。
+- 下一实现项 G049b：按 `RE-EUPHORIA.md §7.1a` 分离 pending/live E/A，普通 CGACT/FILE/RESIZE/SIZE 保留 pending，帧边界、组 CGACT 与组 SX/SY 提前提交；相对 A 基于 live，CGINFO 读 live，COPY 保留目标 pending E。同步独立状态模型、存读档和真实回放；之后处理 CGACT 单操作优先级与坐标规则，再回Ⅱ的 AOT 热点。
 
 ## 固定范围与证据
 
