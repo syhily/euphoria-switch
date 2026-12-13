@@ -4,6 +4,7 @@ mod campaign;
 mod exhaustive;
 mod merge;
 mod soak;
+mod text;
 mod vm_text;
 
 use super::*;
@@ -27,6 +28,8 @@ enum Step {
     Create(usize),
     Canvas(usize, (usize, usize)),
     Text(usize, u8, i64, i64),
+    GroupText(u8),
+    GroupBitmap,
     BitmapAtlas(u32),
     ColdBitmapAtlas(u32),
     ColdCellCopy(usize, bool, Rect),
@@ -496,6 +499,41 @@ impl Model {
                 }
                 debug_assert_eq!(pixels.len(), width * height * 4);
             }
+            GroupText(glyph) => {
+                let pixels = self.children[1]
+                    .as_mut()?
+                    .pixels
+                    .as_mut()?
+                    .as_flattened_mut();
+                for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
+                    let color = match n {
+                        0 | 3 => [glyph, 85, 170, 128],
+                        1 => [0; 4],
+                        2 => [32, 64, 96, 255],
+                        _ => unreachable!(),
+                    };
+                    dst.copy_from_slice(&color);
+                }
+            }
+            GroupBitmap => {
+                if !self.tinted {
+                    return None;
+                }
+                let source = self.bitmap.as_ref()?.as_flattened();
+                let target = self.children[1]
+                    .as_mut()?
+                    .pixels
+                    .as_mut()?
+                    .as_flattened_mut();
+                for (dst, pixel) in target.chunks_exact_mut(4).zip(source.chunks_exact(4)) {
+                    let alpha = f64::from(pixel[3]) / 255.0;
+                    for c in 0..3 {
+                        let old = f64::from(dst[c]);
+                        dst[c] = (old + (f64::from(pixel[c]) - old) * alpha).round() as u8;
+                    }
+                    dst[3] = pixel[3] + (u16::from(dst[3]) * u16::from(255 - pixel[3]) / 255) as u8;
+                }
+            }
             Child(i, x, y, z, visible) => {
                 if self.children[i].is_some() {
                     return None;
@@ -889,6 +927,16 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             act("SETSTR", Value::Str(vec![glyph])),
             act("X", Value::Int(x)),
             act("Y", Value::Int(y)),
+        ]),
+        GroupText(glyph) => args.extend([
+            act("ID", child(1)),
+            act("TEXT", Value::Int(1)),
+            act("SETSTR", Value::Str(vec![glyph])),
+        ]),
+        GroupBitmap => args.extend([
+            act("ID", font()),
+            act("ID2", child(1)),
+            act("MERGE", Value::Int(1)),
         ]),
         Child(i, x, y, z, show) => {
             let cg = |key, value| arg(table, "CG", key, value);
@@ -1991,6 +2039,7 @@ fn gpu_command_oracle() {
     composite_alpha_cases(&mut runner);
     blend::cases(&mut runner);
     affine::cases(&mut runner);
+    text::cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -2998,6 +3047,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     }
     blend::generate(rng, size, &mut steps);
     affine::generate(rng, size, &mut steps);
+    text::generate(rng, size, &mut steps);
     steps
 }
 
@@ -3236,6 +3286,8 @@ fn legal(steps: &[Step]) -> bool {
                 }
                 live[3] = true
             }
+            GroupText(_) if children[1] == 2 => {}
+            GroupBitmap if children[1] == 2 && font == Some(Font::Tinted) => {}
             Child(i, ..) if children[i] == 0 => children[i] = 1,
             Tint(i, _) if children[i] > 0 => children[i] = 2,
             GroupCopy(i, ..) if children.iter().all(|&state| state >= 2 && state != 5) => {

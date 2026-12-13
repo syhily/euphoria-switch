@@ -166,6 +166,10 @@ impl Stats {
             "SCALE_GROUP",
             "SCALE_SCREEN",
             "TEXT",
+            "TEXT_GROUP",
+            "TEXT_SCREEN",
+            "BITMAP_TEXT_GROUP",
+            "BITMAP_TEXT_SCREEN",
             "SCREEN",
             "BITMAP",
             "COLD_BITMAP",
@@ -297,6 +301,8 @@ impl Stats {
                 BitmapDraw(..) => "BITMAP",
                 BitmapEnd => "BITMAP_END",
                 Text(..) => "TEXT",
+                GroupText(..) => "GROUP_TEXT",
+                GroupBitmap => "GROUP_BITMAP",
                 Create(i) | Canvas(i, _) => {
                     live[i] = true;
                     visible[i] = true;
@@ -439,6 +445,16 @@ impl Stats {
                 }
                 ScreenCopy(_) => sources[3] = Some(screen_picture.unwrap_or("SCREEN")),
                 GroupCopy(i, ..) => sources[i] = Some(group_picture.unwrap_or("GROUP")),
+                Text(1, ..) => {
+                    screen_picture = Some("TEXT_SCREEN");
+                    sources[1] = Some("TEXT");
+                }
+                GroupText(..) => group_picture = Some("TEXT_GROUP"),
+                GroupBitmap => group_picture = Some("BITMAP_TEXT_GROUP"),
+                BitmapDraw(1, ..) => {
+                    screen_picture = Some("BITMAP_TEXT_SCREEN");
+                    sources[1] = bitmap;
+                }
                 Text(i, ..) => sources[i] = Some("TEXT"),
                 BitmapAtlas(_) => bitmap = Some("BITMAP"),
                 ColdBitmapAtlas(_) => bitmap = Some("COLD_BITMAP"),
@@ -541,6 +557,7 @@ pub(super) fn run(tier: &str) {
         .chain_update(include_bytes!("../matrix.rs"))
         .chain_update(include_bytes!("affine.rs"))
         .chain_update(include_bytes!("blend.rs"))
+        .chain_update(include_bytes!("text.rs"))
         .chain_update(include_bytes!("merge.rs"))
         .chain_update(include_bytes!("campaign.rs"))
         .finalize();
