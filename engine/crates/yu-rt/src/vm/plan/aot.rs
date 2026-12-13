@@ -531,7 +531,9 @@ impl Vm {
         for (_, id, pc, body) in &selected {
             emit(&mut code, *id, *pc, body);
         }
-        code.push_str("fn entries(id:u32)-> &'static [Entry] {match id {\n");
+        let links = emit_links(&mut code, &selected);
+        eprintln!("yu-aot: linked_entries={}", links.len());
+        code.push_str("fn entries(id:u32)-> &'static [Entry<'static>] {match id {\n");
         for id in selected
             .iter()
             .map(|row| row.1)
@@ -539,7 +541,11 @@ impl Vm {
         {
             writeln!(code, "{id}=>&[").unwrap();
             for (_, _, pc, body) in selected.iter().filter(|(_, sid, _, _)| *sid == id) {
-                writeln!(code, "({pc}, {:?}, block_{id}_{pc}),", format!("{body:?}")).unwrap();
+                let link = match links.get(&(id, *pc)) {
+                    Some(targets) => format!("Some((link_{id}_{pc}, &{targets:?}))"),
+                    None => "None".to_owned(),
+                };
+                writeln!(code, "({pc}, {:?}, block_{id}_{pc}, {link}),", format!("{body:?}")).unwrap();
             }
             code.push_str("],\n");
         }
@@ -553,6 +559,63 @@ impl Vm {
         );
         Ok((code, data))
     }
+}
+
+#[cfg(not(target_os = "horizon"))]
+fn emit_links(
+    code: &mut String,
+    selected: &[(u64, u32, usize, Vec<Statement>)],
+) -> std::collections::BTreeMap<(u32, usize), Vec<usize>> {
+    use std::collections::BTreeMap;
+    const MAX_DEPTH: usize = 8;
+    const MIN_LINK_SCORE: u64 = 150_000;
+    let mut depths = BTreeMap::new();
+    let mut links = BTreeMap::new();
+    for (score, id, pc, body) in selected.iter().rev() {
+        if *score < MIN_LINK_SCORE {
+            continue;
+        }
+        let next = pc + body.len();
+        let mut targets = vec![next];
+        match body.last().unwrap().sink {
+            Sink::Branch(alt, end, fused) => {
+                let otherwise = if alt != 0 {
+                    alt
+                } else {
+                    end.saturating_add(u32::from(fused != 0))
+                };
+                targets.push(otherwise as usize);
+            }
+            Sink::Else(alt) => targets.push(alt as usize),
+            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..) | Sink::EndIf => {}
+            _ => targets.clear(),
+        }
+        targets.dedup();
+        targets.retain(|&to| depths.get(&(*id, to)).is_some_and(|&(depth, _)| depth < MAX_DEPTH));
+        let depth = targets.iter().map(|&to| depths[&(*id, to)].0).max().unwrap_or(0) + 1;
+        let opcode = body[0].opcode;
+        depths.insert((*id, *pc), (depth, opcode));
+        if targets.is_empty() {
+            continue;
+        }
+        writeln!(
+            code,
+            "fn link_{id}_{pc}(vm:&mut Vm,st:&mut ExecState,c:&mut Chain)->Flow {{"
+        )
+        .unwrap();
+        writeln!(code, "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{").unwrap();
+        for &to in &targets {
+            let (depth, op) = depths[&(*id, to)];
+            if depth > 1 {
+                writeln!(code, "{to}=>link_{id}_{to}(vm,st,c),").unwrap();
+            } else {
+                writeln!(code, "{to}=>c.step(vm,st,{id},{to},{op},block_{id}_{to}),").unwrap();
+            }
+        }
+        code.push_str("_=>Flow::Next}}\n");
+        links.insert((*id, *pc), targets);
+    }
+    links
 }
 
 #[cfg(not(target_os = "horizon"))]
@@ -738,6 +801,72 @@ pub(super) type Native = fn(&mut Vm, &mut ExecState) -> Option<()>;
 type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> Result<StepOutcome, VmError>;
 
 #[cfg(yu_aot)]
+type Link = fn(&mut Vm, &mut ExecState, &mut Chain) -> Flow;
+
+#[cfg(yu_aot)]
+#[derive(Clone, Copy)]
+pub(super) enum Dispatch {
+    Single(Native),
+    Linked(Link),
+}
+
+#[cfg(yu_aot)]
+pub(super) enum Flow {
+    Next,
+    Resume,
+    Guard,
+    Effect,
+}
+
+#[cfg(yu_aot)]
+#[derive(Default)]
+pub(super) struct Chain<'a> {
+    profile: Option<&'a mut crate::vm::NativeProfile>,
+    previous: Option<crate::vm::NativeSite>,
+    blocks: usize,
+}
+
+#[cfg(yu_aot)]
+impl Chain<'_> {
+    #[inline(always)]
+    fn step(&mut self, vm: &mut Vm, st: &mut ExecState, script: u32, pc: u32, opcode: u8, run: Native) -> Flow {
+        let finished = run(vm, st).is_some();
+        if !finished && (st.script_id, st.pc) == (script, pc) {
+            if let Some(p) = self.profile.as_deref_mut() {
+                *p.guards.entry((script, pc)).or_default() += 1;
+            }
+            return Flow::Guard;
+        }
+        if self.profile.is_some() {
+            self.record((script, pc), (!finished).then_some((st.script_id, st.pc)));
+        }
+        vm.command_hits.add(opcode, 1);
+        self.blocks += 1;
+        if !vm.pending_effects.is_empty() {
+            vm.cur_script = script;
+            vm.cur_pc = pc;
+            Flow::Effect
+        } else if finished {
+            Flow::Next
+        } else {
+            Flow::Resume
+        }
+    }
+
+    #[inline(never)]
+    fn record(&mut self, site: crate::vm::NativeSite, partial: Option<crate::vm::NativeSite>) {
+        let p = self.profile.as_deref_mut().unwrap();
+        *p.blocks.entry(site).or_default() += 1;
+        if let Some(from) = self.previous.replace(site) {
+            *p.edges.entry((from, site)).or_default() += 1;
+        }
+        if let Some(to) = partial {
+            *p.partial.entry((site, to)).or_default() += 1;
+        }
+    }
+}
+
+#[cfg(yu_aot)]
 impl Vm {
     #[inline]
     pub(in crate::vm) fn run_native_chain(&mut self, st: &mut ExecState) -> usize {
@@ -754,8 +883,11 @@ impl Vm {
     fn native_chain(&mut self, st: &mut ExecState, mut profile: Option<&mut crate::vm::NativeProfile>) -> usize {
         debug_assert!(self.fused_commands.is_some());
         let before = self.command_hits.total;
-        let mut blocks = 0;
-        let mut previous = None;
+        let mut chain = Chain {
+            profile: profile.as_deref_mut(),
+            ..Chain::default()
+        };
+        let mut indirect = 0u64;
         let exit = loop {
             let (script, pc) = (st.script_id, st.pc);
             let Some(Some(table)) = self.compiled.get(script as usize) else {
@@ -771,32 +903,24 @@ impl Vm {
                 };
             };
             let opcode = op.opcode;
-            let run = table.native[index as usize].0;
-            let finished = run(self, st).is_some();
-            if !finished && (st.script_id, st.pc) == (script, pc) {
-                if let Some(p) = profile.as_deref_mut() {
-                    *p.guards.entry((script, pc)).or_default() += 1;
-                }
-                break "guard";
-            }
-            if let Some(p) = profile.as_deref_mut() {
-                let site = (script, pc);
-                *p.blocks.entry(site).or_default() += 1;
-                if let Some(from) = previous.replace(site) {
-                    *p.edges.entry((from, site)).or_default() += 1;
-                }
-                if !finished {
-                    *p.partial.entry((site, (st.script_id, st.pc))).or_default() += 1;
-                }
-            }
-            self.command_hits.add(opcode, 1);
-            blocks += 1;
-            if !self.pending_effects.is_empty() {
-                self.cur_script = script;
-                self.cur_pc = pc;
-                break "effect";
+            indirect += 1;
+            let flow = match table.native[index as usize].0 {
+                Dispatch::Single(run) => chain.step(self, st, script, pc, opcode, run),
+                Dispatch::Linked(run) => run(self, st, &mut chain),
+            };
+            match flow {
+                Flow::Guard => break "guard",
+                Flow::Effect => break "effect",
+                Flow::Next | Flow::Resume => {}
             }
         };
+        let blocks = chain.blocks;
+        if indirect != 0 {
+            let guards = u64::from(exit == "guard");
+            self.aot_stats.native_indirect += indirect;
+            self.aot_stats.native_direct += blocks as u64 + guards - indirect;
+            self.aot_stats.native_guards += guards;
+        }
         if blocks != 0 {
             if let Some(p) = profile {
                 *p.lengths.entry(blocks).or_default() += 1;
@@ -818,7 +942,7 @@ impl Vm {
 }
 
 #[cfg(yu_aot)]
-type Entry = (usize, &'static str, Native);
+type Entry<'a> = (usize, &'a str, Native, Option<(Link, &'a [usize])>);
 
 #[cfg(yu_aot)]
 include!(env!("YU_AOT_PATH"));
@@ -1098,15 +1222,35 @@ pub(super) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
 }
 
 #[cfg(yu_aot)]
-pub(super) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder, rows: &[RowCopy]) -> Box<[(Native, Op)]> {
+pub(super) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder, rows: &[RowCopy]) -> Box<[(Dispatch, Op)]> {
+    install_entries(entries(id), ops, builder, rows)
+}
+
+#[cfg(yu_aot)]
+fn install_entries(
+    entries: &[Entry<'_>],
+    ops: &mut [Op],
+    builder: &ScriptBuilder,
+    rows: &[RowCopy],
+) -> Box<[(Dispatch, Op)]> {
     let mut installed = Vec::new();
-    for &(pc, expected, run) in entries(id) {
+    let mut invalid = std::collections::BTreeSet::new();
+    for &(pc, expected, run, _) in entries {
         let ir = native_block(ops, builder, rows, pc);
         if ir.is_empty() || format!("{ir:?}") != expected {
+            invalid.insert(pc);
             continue;
         }
-        installed.push((run, ops[pc]));
+        installed.push((Dispatch::Single(run), ops[pc]));
         ops[pc].plan = Plan::Native((installed.len() - 1) as u32);
+    }
+    for &(pc, _, _, link) in entries.iter().rev() {
+        let Some((run, targets)) = link else { continue };
+        if targets.iter().any(|to| invalid.contains(to)) {
+            invalid.insert(pc);
+        } else if let Plan::Native(index) = ops[pc].plan {
+            installed[index as usize].0 = Dispatch::Linked(run);
+        }
     }
     installed.into_boxed_slice()
 }
@@ -1146,6 +1290,40 @@ mod tests {
             assert_eq!(code.matches("vm.store.scalar_int(at(1489))?").count(), 1);
             assert_eq!(code.matches("shift_1d(").count(), 2);
         }
+    }
+
+    #[cfg(yu_aot)]
+    #[test]
+    fn translated_target_disables_transitive_links_but_keeps_valid_blocks() {
+        let cond = Op {
+            opcode: 9,
+            plan: Plan::If {
+                cond: ExprRef::Const(1),
+                else_pc: 0,
+                end_pc: 4,
+                fused_end_opcode: 0,
+            },
+        };
+        let ops = [cond, cond, scalar(ExprRef::Const(7)), Op::GENERIC, Op::GENERIC];
+        let builder = ScriptBuilder::default();
+        let single: Native = |_, _| Some(());
+        let linked: Link = |_, _, _| Flow::Next;
+        let ir = [0, 1, 2].map(|pc| format!("{:?}", native_block(&ops, &builder, &[], pc)));
+        let entries: [Entry; 3] = [
+            (0, &ir[0], single, Some((linked, &[1]))),
+            (1, &ir[1], single, Some((linked, &[2]))),
+            (2, &ir[2], single, None),
+        ];
+        let original = install_entries(&entries, &mut ops.clone(), &builder, &[]);
+        assert!(matches!(original[0].0, Dispatch::Linked(_)));
+        let mut translated = ops;
+        translated[2].plan = Plan::Generic;
+        let installed = install_entries(&entries, &mut translated, &builder, &[]);
+        assert_eq!(installed.len(), 2);
+        assert!(installed
+            .iter()
+            .all(|(dispatch, _)| matches!(dispatch, Dispatch::Single(_))));
+        assert!(matches!(translated[2].plan, Plan::Generic));
     }
 
     #[test]

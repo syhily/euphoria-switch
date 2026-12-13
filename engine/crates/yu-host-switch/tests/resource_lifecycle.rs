@@ -151,7 +151,14 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
             }
         }
         assert!(engine.script_errors().is_empty());
-        assert_eq!(engine.aot_stats().native_blocks > 0, cap.is_none());
+        let stats = engine.aot_stats();
+        assert_eq!(stats.native_blocks > 0, cap.is_none());
+        assert_eq!(stats.native_direct > 0, cap.is_none());
+        assert_eq!(stats.native_indirect > 0, cap.is_none());
+        assert_eq!(
+            stats.native_indirect + stats.native_direct,
+            stats.native_blocks + stats.native_guards
+        );
         frames
     };
     for cap in [None, Some(200_000)] {

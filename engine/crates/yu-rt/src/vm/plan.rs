@@ -455,7 +455,7 @@ pub(super) struct CompiledScript {
     numbered: Box<[NumberedLayers]>,
     direct: Box<[DirectExpr]>,
     #[cfg(yu_aot)]
-    native: Box<[(aot::Native, Op)]>,
+    native: Box<[(aot::Dispatch, Op)]>,
     pub(super) cmds: Box<[Option<Box<Cmd>>]>,
     pub(super) failed: FxHashMap<u32, Diag>,
 }

@@ -50,7 +50,9 @@ docs/                   manuals and design notes
    available scripts) and `target/yu-native.rs` (native blocks and loops selected using the execution
    counts in `switch/tools/script-aot/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
    checks the command ABI, script and plan digests before using the embedded plans. Incompatible
-   scripts are lowered locally. Capped execution and profiling bypass native blocks. The target
+   scripts are lowered locally. Hot forward links are installed only when every reachable target
+   validates. Regenerate the Rust/IR pair after changing the generator. Capped execution and command
+   tracing bypass native blocks; `--native-profile` preserves direct and indirect dispatch. The target
    command is `cargo build -p yu-host-switch --bin euphoria-switch --release` for the custom
    `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
 6. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
