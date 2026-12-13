@@ -161,11 +161,7 @@ pub struct CopyOp {
 }
 
 impl CopyOp {
-    /// Layer copies retain the source canvas. Screen and group copies use the requested extent.
     pub fn output_size(&self, width: u32, height: u32) -> Option<(u32, u32)> {
-        if matches!(self.source, CopySource::Layer(_)) {
-            return Some((width, height));
-        }
         let (x0, y0, x1, y1) = self.region.resolve(width, height);
         if x1 < x0 || y1 < y0 {
             return Some((width, height));

@@ -232,6 +232,7 @@ struct PanelChild {
     z: i64,
     nested: bool,
     visible: bool,
+    size: (usize, usize),
     pixels: Option<[[u8; 4]; 4]>,
 }
 
@@ -321,16 +322,18 @@ impl Model {
                 self.tinted = false;
             }
             ColdFullCopy(i, attrs) => self.execute(ColdCellCopy(i, attrs, [0, 0, 1, 1]))?,
-            ColdCellCopy(i, attrs, [left, top, right, bottom]) => {
+            ColdCellCopy(i, attrs, rect) => {
                 let sheet = decoded_bitmap_fixture(self.pending_bitmap.take()?);
-                let mut out = [[0; 4]; 4];
-                if !(0..=1).contains(&left) || !(0..=1).contains(&top) {
-                    return None;
-                }
+                let [left, top, right, bottom] = clamp_region(rect, 2, 2);
+                let size = (
+                    (right - left + 1).max(0) as usize,
+                    (bottom - top + 1).max(0) as usize,
+                );
+                let mut out = vec![[0; 4]; size.0 * size.1];
                 for (index, pixel) in sheet.into_iter().enumerate() {
                     let (x, y) = ((index % 2) as i64, (index / 2) as i64);
                     if (left..=right).contains(&x) && (top..=bottom).contains(&y) {
-                        out[((y - top) * 2 + x - left) as usize] = pixel;
+                        out[(y - top) as usize * size.0 + (x - left) as usize] = pixel;
                     }
                 }
                 self.bitmap = Some(sheet);
@@ -339,7 +342,7 @@ impl Model {
                     self.visible[i] = true;
                 }
                 self.layers[i] = Some(out.concat());
-                self.sizes[i] = (2, 2);
+                self.sizes[i] = size;
             }
             BitmapAtlas(rgb) => {
                 self.pending_bitmap = None;
@@ -424,6 +427,7 @@ impl Model {
                         z,
                         nested: false,
                         visible: true,
+                        size: (2, 2),
                         pixels: Some(pixels),
                     });
                 }
@@ -434,14 +438,25 @@ impl Model {
                 } else {
                     let child = self.children[1].as_mut()?;
                     let input = child.pixels?;
-                    let [left, top, right, bottom] = rect.unwrap_or([0, 0, 1, 1]);
+                    let old_size = child.size;
+                    let [left, top, right, bottom] = clamp_region(
+                        rect.unwrap_or([0, 0, old_size.0 as i64 - 1, old_size.1 as i64 - 1]),
+                        old_size.0,
+                        old_size.1,
+                    );
+                    let size = (
+                        (right - left + 1).max(0) as usize,
+                        (bottom - top + 1).max(0) as usize,
+                    );
                     let mut pixels = [[0; 4]; 4];
-                    for y in top.max(0)..=bottom.min(1) {
-                        for x in left.max(0)..=right.min(1) {
-                            let i = (y - top.max(0)) * 2 + x - left.max(0);
-                            pixels[i as usize] = input[(y * 2 + x) as usize];
+                    for y in top..=bottom {
+                        for x in left..=right {
+                            let source = (y as usize * old_size.0 + x as usize) as usize;
+                            let dest = (y - top) as usize * size.0 + (x - left) as usize;
+                            pixels[dest] = input[source];
                         }
                     }
+                    child.size = size;
                     child.pixels = Some(pixels);
                 }
             }
@@ -504,6 +519,7 @@ impl Model {
                     z,
                     nested: true,
                     visible,
+                    size: (2, 2),
                     pixels: Some(pixels),
                 });
                 if screen {
@@ -567,16 +583,28 @@ impl Model {
                 let (x, y) = self.tile?;
                 let mut pixels = self.layers[0].as_ref()?.clone();
                 let tile = self.layers[1].as_ref()?;
-                if self.sizes[0] != (w, h) || self.sizes[1] != (2, 2) {
+                let tile_size = self.sizes[1];
+                if self.sizes[0] != (w, h) {
                     return None;
                 }
-                let grid = std::array::from_fn(|i| tile[i * 4..i * 4 + 4].try_into().unwrap());
+                let mut grid = [[0; 4]; 4];
+                for (dst, src) in grid.iter_mut().zip(tile.chunks_exact(4)) {
+                    *dst = src.try_into().unwrap();
+                }
                 for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
-                    if !affine::contains(x, y, (n % w) as i64, (n / w) as i64, self.scale) {
+                    if !affine::contains_sized(
+                        x,
+                        y,
+                        (n % w) as i64,
+                        (n / w) as i64,
+                        tile_size,
+                        self.scale,
+                    ) {
                         continue;
                     }
-                    let source = affine::sample(
+                    let source = affine::sample_sized(
                         &grid,
+                        tile_size,
                         x,
                         y,
                         (n % w) as i64,
@@ -599,7 +627,8 @@ impl Model {
                         blend::reference(dst, &source, self.alpha[1], self.mode);
                     }
                 }
-                if let ScreenCopyRegion(_, [left, top, right, bottom]) = step {
+                if let ScreenCopyRegion(_, rect) = step {
+                    let [left, top, right, bottom] = clamp_region(rect, w, h);
                     let width = (right - left + 1) as usize;
                     let height = (bottom - top + 1) as usize;
                     let mut cropped = Vec::with_capacity(width * height * 4);
@@ -683,6 +712,7 @@ impl Model {
                     z,
                     nested: false,
                     visible,
+                    size: (2, 2),
                     pixels: None,
                 });
             }
@@ -691,8 +721,9 @@ impl Model {
                 self.children[i].as_mut()?.pixels = Some([[r, g, b, 255]; 4]);
             }
             GroupCopy(dst, attrs, region) => {
-                let [left, top, right, bottom] =
-                    region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+                let [left, top, right, bottom] = region
+                    .map(|region| clamp_region(region, w, h))
+                    .unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
                 let mut pixels = Vec::new();
                 let [Some(a), Some(b)] = self.children else {
                     return None;
@@ -725,11 +756,12 @@ impl Model {
                             } else {
                                 (1, 1)
                             };
-                            if !affine::contains(child.x, child.y, x, y, extent) {
+                            if !affine::contains_sized(child.x, child.y, x, y, child.size, extent) {
                                 continue;
                             }
-                            let source = affine::sample(
+                            let source = affine::sample_sized(
                                 child.pixels.as_ref()?,
+                                child.size,
                                 child.x,
                                 child.y,
                                 x,
@@ -809,9 +841,8 @@ impl Model {
             }
             Canvas(i, size) => {
                 self.scale_bases[i] = None;
-                assert_eq!(size, (w, h));
                 self.sizes[i] = size;
-                self.layers[i] = Some([0, 0, 0, 255].repeat(w * h));
+                self.layers[i] = Some([0, 0, 0, 255].repeat(size.0 * size.1));
                 self.visible[i] = true;
                 self.alpha[i] = 256;
             }
@@ -864,7 +895,6 @@ impl Model {
             Copy(src, dst, attrs, rect) => {
                 let input = self.layers[src].as_ref()?;
                 let (w, h) = self.sizes[src];
-                self.sizes[dst] = (w, h);
                 if attrs {
                     self.visible[dst] = self.visible[src];
                     self.alpha[dst] = self.alpha[src];
@@ -882,15 +912,20 @@ impl Model {
                     self.pending_alpha[dst] = 0;
                     self.pending_alpha_dirty[dst] = false;
                 }
-                let mut out = vec![0; w * h * 4];
-                let [x0, y0, x1, y1] = rect.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
-                for y in 0..h as i64 {
-                    for x in 0..w as i64 {
-                        if x < x0 || y < y0 || x > x1 || y > y1 {
-                            continue;
-                        }
+                let [x0, y0, x1, y1] = rect.map(|rect| clamp_region(rect, w, h)).unwrap_or([
+                    0,
+                    0,
+                    w as i64 - 1,
+                    h as i64 - 1,
+                ]);
+                let out_w = (x1 - x0 + 1).max(0) as usize;
+                let out_h = (y1 - y0 + 1).max(0) as usize;
+                self.sizes[dst] = (out_w, out_h);
+                let mut out = vec![0; out_w * out_h * 4];
+                for y in y0..=y1 {
+                    for x in x0..=x1 {
                         let a = (y as usize * w + x as usize) * 4;
-                        let b = ((y - y0.max(0)) as usize * w + (x - x0.max(0)) as usize) * 4;
+                        let b = ((y - y0) as usize * out_w + (x - x0) as usize) * 4;
                         out[b..b + 4].copy_from_slice(&input[a..a + 4]);
                     }
                 }
@@ -2109,12 +2144,26 @@ fn mask_cases(runner: &mut Runner) {
                 vec![Create(0), Copy(0, 1, false, Some([1, 0, 2, 2])), End(0)],
             ),
         ] {
-            for target in [
-                vec![Create(2)],
-                vec![Canvas(2, size), Modify(2, Paint(3, 0x81112233, None))],
+            let source_size = if setup
+                .iter()
+                .any(|step| matches!(step, Copy(_, _, _, Some(_))))
+            {
+                (2, 3)
+            } else {
+                size
+            };
+            let mut targets = vec![
+                vec![
+                    Canvas(2, source_size),
+                    Modify(2, Paint(3, 0x81112233, None)),
+                ],
                 vec![Copy(src, 2, true, None)],
-                vec![Copy(src, 2, false, Some([0, 1, 2, 2]))],
-            ] {
+                vec![Copy(src, 2, false, None)],
+            ];
+            if source_size == size {
+                targets.insert(0, vec![Create(2)]);
+            }
+            for target in targets {
                 for visible in [true, false] {
                     for cross in [false, true] {
                         let mut steps = setup.clone();
@@ -3059,7 +3108,7 @@ fn consume_source(rng: &mut Rng, size: (usize, usize), src: usize, dst: usize) -
             rng.take(5) as i64 - 2,
             rng.take(5) as i64 - 2,
         ),
-        7 => Mask(src, 2),
+        7 => Mask(src, src),
         _ => {
             let size = (1 + rng.take(7), 1 + rng.take(6));
             Scale(src, size, rng.take(2) == 0, None)
@@ -3564,7 +3613,7 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         Merge(dst, dst, rng.take(2) == 0, 1, -1),
         Copy(dst, 0, false, Some(rng.rect(size))),
         Modify(0, Invert),
-        Mask(0, dst),
+        Mask(0, 0),
         End(0),
         Alpha(0, 0),
         Show(0, false),
@@ -3866,13 +3915,12 @@ fn cold_sheet_cases(runner: &mut Runner) {
         assert_eq!(
             cell.canvas(),
             SizeU32 {
-                width: 513,
-                height: 3
+                width: 2,
+                height: 1
             }
         );
         drop(cell);
-        let mut expected = vec![0; 513 * 3 * 4];
-        expected[..8].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
+        let expected = [110, 180, 79, 255, 6, 36, 107, 255].to_vec();
         let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
         assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, expected);
         apply(&mut gfx, Canvas(2, (3, 3)));
@@ -3880,6 +3928,7 @@ fn cold_sheet_cases(runner: &mut Runner) {
         apply(&mut gfx, Render);
         let mut model = Model::new((3, 3), 0);
         model.layers[1] = Some(expected);
+        model.sizes[1] = (2, 1);
         let mut output = [0, 0, 0, 255].repeat(9);
         output[4..12].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
         model.layers[2] = Some(output);
@@ -4002,10 +4051,7 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
     for step in [End(0), Create(0), Show(0, false), copy] {
         gfx.consume_events(&[event(&table, 1, step)]);
     }
-    assert_eq!(
-        capture.capture(&gfx, b"B").unwrap().unwrap().rgba,
-        [INK, [0; 4]].concat()
-    );
+    assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, INK);
     assert!(gfx.copies().is_empty());
 }
 

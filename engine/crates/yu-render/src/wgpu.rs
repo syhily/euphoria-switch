@@ -1673,9 +1673,10 @@ mod tests {
         frame.frame += 1;
         frame.text_revisions.insert(LayerId::new("copy-1"), 1);
         renderer.render_frame_streaming(&frame).unwrap();
-        let mut expected = red.repeat(2);
-        expected.resize(32, 0);
-        assert_eq!(renderer.read_snapshot(CopyId(1)).unwrap().rgba, expected);
+        assert_eq!(
+            renderer.read_snapshot(CopyId(1)).unwrap().rgba,
+            red.repeat(2)
+        );
     }
 
     #[test]
@@ -1851,8 +1852,7 @@ mod tests {
         renderer.render_frame_streaming(&frame).unwrap();
         for id in 2..=5 {
             let crop = renderer.read_snapshot(CopyId(id)).unwrap();
-            let mut expected = [255, 0, 0, 255].repeat(if id == 5 { 2 } else { 1 });
-            expected.resize(16, 0);
+            let expected = [255, 0, 0, 255].repeat(if id == 5 { 2 } else { 1 });
             assert_eq!(crop.rgba, expected);
         }
         assert_eq!(renderer.render_phases().copy_count, 2);

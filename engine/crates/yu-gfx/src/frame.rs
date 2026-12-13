@@ -218,8 +218,7 @@ impl WindowState {
     }
 }
 
-/// A top-left colour rectangle with transparent padding. Layer COPY keeps the
-/// physical canvas, even when the display rectangle is smaller.
+/// A top-left colour rectangle with optional transparent padding.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrozenFill {
     pub(crate) source_file: Option<std::rc::Rc<[u8]>>,
@@ -244,8 +243,9 @@ impl FrozenFill {
     }
 
     pub(crate) fn crop(mut self, region: crate::CopyRegion, display: SizeU32) -> Self {
-        self.display = display;
         let (x, y, x2, y2) = region.resolve(self.canvas.width, self.canvas.height);
+        self.canvas = display;
+        self.display = display;
         self.covered.width = crate::surface::clip_axis(x, x2, self.covered.width).1;
         self.covered.height = crate::surface::clip_axis(y, y2, self.covered.height).1;
         if self.covered.width == 0 || self.covered.height == 0 {

@@ -30,6 +30,20 @@ impl Deferred {
             Rc::new(op.execute())
         })
     }
+
+    pub(super) fn size(&self) -> SizeU32 {
+        if let Some(pixels) = self.result.get() {
+            return SizeU32 {
+                width: pixels.width,
+                height: pixels.height,
+            };
+        }
+        self.operation
+            .borrow()
+            .as_ref()
+            .map(|op| op.size)
+            .expect("acyclic composite")
+    }
 }
 
 #[inline]

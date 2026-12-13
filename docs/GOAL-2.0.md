@@ -1,4 +1,4 @@
-# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050b
+# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050c
 
 唯一执行入口。目标是固定游戏的 Switch 2.0.0：正常脚本 100% AOT，图像命令只有一条权威执行路径，资源可长期复用且稳定回收，满足[技术与发布验收](RENDER-2.0.md)。未解释回归为零；除本文明示的发布硬门槛外，优化目标不作为删减正确性工作的理由。
 
@@ -6,7 +6,8 @@
 
 - G049b 已完成 pending/live E/A、组冲刷与 COPY 属性时序，全量、随机、存读档及真实回放通过。
 - G050a 已用 `CGACT_PRIORITY` 取代脚本参数顺序和 COPY/TEXT 特判，一条命令只分派最高优先级操作，多操作不再报不支持；SIZE/MEIDO/REVERSE 覆盖后续 RECTPAINT，BNO 仅为 TEXT 选槽。RECTPAINT/TEXT 等非 COPY 普通操作在分派前 clamp 到冻结 canvas 的 w−1/h−1，12 个指定关键字保留 raw。专项直接复现 Unicorn 坐标与优先级；矩阵 Model、生成器、campaign、合法缩减加入 Priority 和 clamp，全量、GPU、固定/新增随机、存读档及真实回放通过。
-- 下一实现项 G050b：完整 CGACT Unicorn 已确认 COPY2 也 clamp 且输出紧凑尺寸：2×2 源 `X=0,Y=0,X2=-1,Y2=1` → 1×2，旧“直接 0 宽”结论已修正。当前 port 暂保留旧 COPY 区域和物理 canvas，属于明确未收口差异；需同步迁移 FrozenAsset/FrozenFill、snapshot metadata、后续操作逻辑 w/h、屏幕/组裁剪独立模型与真实回放。完成后落实 TRANSITION f=128 的 pavgb 分支、SAIDO 高增益、ROTATION 和默认 SIZE2/SIZE4 路径，再回Ⅱ的 AOT 热点。
+- G050b 已完成 COPY/COPY2 clamp 与紧凑副本：普通层、组和屏幕共用逻辑尺寸与紧凑 output；FrozenAsset/FrozenFill 的 canvas/display 同步缩小，SAVE、软件/GPU 重放、后续 MERGE/SCALE 和独立模型均按副本 w/h 消费。Composite 的全表面判断补齐原点及延迟输出尺寸，避免后续写操作落到未裁剪底图。全量、GPU、固定/新增随机、存读档及真实回放通过。
+- 下一实现项 G050c：落实 TRANSITION `f=128` 的独立 `pavgb` 分支，以 `SET=127`、A/B 中点和全表面来源矩阵验证，不能用普通 `pmulhw` 公式近似。之后依次处理 SAIDO 高增益、非零 ROTATION、默认 threaded SIZE2 与 pavgb SIZE4，再回Ⅱ的 AOT 热点。
 
 ## 固定范围与证据
 

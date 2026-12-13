@@ -47,7 +47,7 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Keyword presence table | `0x660ca0[kw]` | `0x662a40[kw]` | |
 | Arg value (int64) / string tables | `0x660280[i*8]` / `0x660b00[i*4]` | `0x662020[i*8]` / `0x6628a0[i*4]` | |
 | Dirty rect propagate | `0x408320` | `0x408670` | §8 |
-| Subtree dirty | `0x426b68` | — | |
+| Mark node + ancestors dirty | `0x426b68` | — | |
 | Image object ctor (0x600 B) | `0x45c7d4` (alloc via `0x403230`) | `0x45e9c4` (zeroed alloc `0x4032d4`) | |
 | CG layer creation helper (allocs 0x38 node + 0x600 image) | `0x433699` | `0x45af5b` | |
 | Layer lookup by path | `0x422b61` | `0x421d1c` | |

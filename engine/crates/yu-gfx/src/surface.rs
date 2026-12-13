@@ -183,12 +183,13 @@ impl FrozenAsset {
     }
 
     pub fn is_full(&self) -> bool {
-        self.covered == self.canvas
+        self.origin == (0, 0)
+            && self.covered == self.canvas
             && match &self.storage {
                 PixelStorage::Ready(pixels) => {
                     (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height)
                 }
-                PixelStorage::Composite(_) => true,
+                PixelStorage::Composite(op) => op.size() == self.canvas,
             }
     }
 
@@ -523,6 +524,7 @@ impl FrozenSurface {
                 let (dy, height) = clip_axis(y, y2, asset.covered.height);
                 asset.origin.0 += dx;
                 asset.origin.1 += dy;
+                asset.canvas = display;
                 asset.covered = SizeU32 { width, height };
                 asset.display = display;
                 Self::Asset(asset)

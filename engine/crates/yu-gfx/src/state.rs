@@ -4650,12 +4650,8 @@ impl GfxState {
         ]
         .iter()
         .any(|name| active.contains(name));
-        if !raw_region && !matches!(selected, Some("COPY" | "COPY2" | "TEXCOPY" | "TEXSSCOPY")) {
-            if let Some(size) = self
-                .layer_surface(&source)
-                .map(|surface| surface.canvas())
-                .or_else(|| self.layer_surface_size(&source))
-            {
+        if !raw_region {
+            if let Some(size) = self.layer_surface_size(&source) {
                 let max_x = f64::from(size.width.saturating_sub(1));
                 let max_y = f64::from(size.height.saturating_sub(1));
                 x = x.map(|v| v.round().clamp(0.0, max_x));
@@ -8605,6 +8601,11 @@ impl GfxState {
 
     fn layer_surface_size(&self, id: &LayerId) -> Option<SizeU32> {
         let layer = &self.nodes.get(id)?.layer;
+        if layer.is_group() {
+            return layer
+                .group_size()
+                .or_else(|| Some(viewport_to_size(self.config.viewport)));
+        }
         match &layer.texture {
             TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
             TextureRef::Snapshot(copy_id) => self.snapshot_display_size(*copy_id),

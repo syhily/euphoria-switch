@@ -541,6 +541,9 @@ fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
         let Some(copy) = state.copies().iter().rev().find(|copy| copy.id == copy_id) else {
             break;
         };
+        if copy.region != yu_gfx::CopyRegion::Full {
+            return None;
+        }
         let CopySource::Layer(source) = &copy.source else {
             break;
         };
@@ -1348,12 +1351,7 @@ mod tests {
 
     fn canvas_expected() -> [Vec<u8>; 3] {
         let px = [170, 16, 32, 128];
-        let zero = [0; 4];
-        [
-            px.repeat(6),
-            [px, px, zero, px, px, zero].concat(),
-            [px, zero, zero, px, zero, zero].concat(),
-        ]
+        [px.repeat(6), px.repeat(4), px.repeat(2)]
     }
 
     #[test]
@@ -1371,13 +1369,14 @@ mod tests {
             vec![],
         ));
         renderer.render_frame(&gfx.frame());
-        for ((name, id), expected) in [b"all".as_slice(), b"part", b"last"]
+        for (((name, id), size), expected) in [b"all".as_slice(), b"part", b"last"]
             .into_iter()
             .zip(ids)
+            .zip([(3, 2), (2, 2), (1, 2)])
             .zip(canvas_expected())
         {
             let image = capture.capture(&gfx, name).unwrap().unwrap();
-            assert_eq!((image.width, image.height), (3, 2));
+            assert_eq!((image.width, image.height), size);
             assert_eq!(image.rgba, expected);
             assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
         }
@@ -1551,7 +1550,7 @@ mod tests {
                 .map(|fill| fill.rgba)
         };
         assert_eq!(pixel(b"child"), Some([255, 0, 0, 255]));
-        assert_eq!(pixel(b"blank"), Some([0; 4]));
+        assert_eq!(pixel(b"blank"), Some([0, 0, 255, 255]));
         gfx.consume_events(&[
             VmEvent::FrameStart { frame: 3 },
             call(
@@ -1789,11 +1788,10 @@ mod tests {
     }
 
     fn resident_crop_expected() -> [Vec<u8>; 3] {
-        let blank = [0; 4];
         [
-            [INK, OTHER, blank, PAPER, INK, blank].concat(),
-            [INK, blank, blank, blank, blank, blank].concat(),
-            blank.repeat(6),
+            [INK, OTHER, PAPER, INK].concat(),
+            INK.to_vec(),
+            [OTHER, INK].concat(),
         ]
     }
 
@@ -1845,16 +1843,13 @@ mod tests {
     }
 
     fn transform_expected() -> [Vec<u8>; 4] {
-        let blank = [0; 4];
         [
             resident_crop_expected()[0].clone(),
-            [blank, OTHER, INK, blank, INK, PAPER].concat(),
-            [blank, INK, PAPER, blank, OTHER, INK].concat(),
+            [OTHER, INK, INK, PAPER].concat(),
+            [INK, PAPER, OTHER, INK].concat(),
             [
-                [255, 255, 255, 0],
                 [35, 75, 215, 255],
                 [243, 219, 201, 255],
-                [255, 255, 255, 0],
                 [185, 215, 135, 255],
                 [35, 75, 215, 255],
             ]
@@ -1954,8 +1949,8 @@ mod tests {
     fn repaint_expected() -> [Vec<u8>; 3] {
         [
             resident_crop_expected()[0].clone(),
-            [16, 32, 48, 255].repeat(6),
-            [16, 32, 48, 64].repeat(6),
+            [16, 32, 48, 255].repeat(4),
+            [16, 32, 48, 64].repeat(4),
         ]
     }
 
@@ -2015,18 +2010,14 @@ mod tests {
             [
                 [220, 180, 40, 96],
                 [70, 40, 120, 96],
-                [0, 0, 0, 96],
                 [12, 36, 54, 96],
                 [220, 180, 40, 96],
-                [0, 0, 0, 96],
             ]
             .concat(),
             [
                 [17, 34, 51, 255],
                 [70, 40, 120, 0],
-                [0, 0, 0, 96],
                 [12, 36, 54, 96],
-                [64, 32, 16, 128],
                 [64, 32, 16, 128],
             ]
             .concat(),
@@ -2071,7 +2062,7 @@ mod tests {
         let (before, gfx, ids) = repaint_crop(&mut store);
         let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
         let image = capture.capture(&gfx, b"left").unwrap().unwrap();
-        assert_eq!(image.rgba, [64, 32, 16, 128].repeat(6));
+        assert_eq!(image.rgba, [64, 32, 16, 128].repeat(4));
         let mut renderer = SoftRenderer::new(store);
         renderer.render_frame(&before);
         renderer.render_frame(&gfx.frame());
@@ -2217,20 +2208,27 @@ mod tests {
         let d = [18, 19, 20, 255];
         let e = [21, 22, 23, 128];
         let f = [24, 25, 26, 0];
-        let blank = [0; 4];
         let screen = Arc::new(Surface {
             width: 3,
             height: 2,
             rgba: [a, b, c, d, e, f].concat(),
         });
         for (rect, expected) in [
-            ([1, 0, 3, 1], [b, c, blank, e, f, blank]),
-            ([-1, -1, 1, 0], [a, b, blank, blank, blank, blank]),
-            ([1, 1, 3, 2], [e, f, blank, blank, blank, blank]),
-            ([3, 2, 5, 3], [blank; 6]),
+            ([1, 0, 3, 1], vec![b, c, e, f]),
+            ([-1, -1, 1, 0], vec![a, b]),
+            ([1, 1, 3, 2], vec![e, f]),
+            ([3, 2, 5, 3], vec![f]),
         ] {
             check(rect, &screen, &expected.concat());
         }
+    }
+
+    fn clamped_copy_dimensions([x, y, x2, y2]: [i64; 4]) -> (u32, u32) {
+        let x = x.clamp(0, 2);
+        let y = y.clamp(0, 1);
+        let x2 = x2.clamp(0, 2);
+        let y2 = y2.clamp(0, 1);
+        ((x2 - x + 1).max(0) as u32, (y2 - y + 1).max(0) as u32)
     }
 
     fn patch_store(pixels: &Surface) -> TextureStore {
@@ -3288,15 +3286,23 @@ mod tests {
     }
 
     #[test]
-    fn save_screen_copy_clips_to_source_and_pads_transparent_edges() {
+    fn save_screen_copy_clamps_and_copies_compact_regions() {
         check_crops(|rect, screen, expected| {
             for source in [b":/W0/".as_slice(), b"src"] {
                 let (gfx, _) = cropped_copy(rect, source);
                 let mut capture =
                     GfxCapture::new(patch_store(screen), SharedMem::new(Codec::Cp932));
                 capture.set_last_screen(Some(Arc::new(screen.clone())));
+                let frozen_size = gfx
+                    .layer_surface(&yu_gfx::path::normalize(b"THUMB", None, false).path)
+                    .map(|surface| surface.size());
                 let image = capture.capture(&gfx, b"THUMB").unwrap().unwrap();
-                assert_eq!((image.width, image.height), (3, 2));
+                assert_eq!(
+                    (image.width, image.height),
+                    clamped_copy_dimensions(rect),
+                    "rect={rect:?}, source={source:?}, frozen={frozen_size:?}, copies={:?}",
+                    gfx.copies()
+                );
                 assert_eq!(image.rgba, expected, "rect={rect:?}, source={source:?}");
                 assert_eq!(capture.snapshot_replays, 0);
             }
@@ -3330,11 +3336,8 @@ mod tests {
         let mut capture = GfxCapture::new(patch_store(&screen), SharedMem::new(Codec::Cp932));
         capture.set_last_screen(Some(Arc::new(screen)));
         let image = capture.capture(&gfx, b"SECOND").unwrap().unwrap();
-        assert_eq!((image.width, image.height), (2, 2));
-        assert_eq!(
-            image.rgba,
-            [[255, 0, 0, 128], [0; 4], [0, 0, 255, 255], [0; 4]].concat()
-        );
+        assert_eq!((image.width, image.height), (1, 2));
+        assert_eq!(image.rgba, [[255, 0, 0, 128], [0, 0, 255, 255]].concat());
         assert_eq!(capture.snapshot_replays, 0);
     }
 
@@ -3445,7 +3448,7 @@ mod tests {
 
     #[test]
     fn full_crop_preserves_identity_and_partial_crop_copies_exact_region() {
-        let mirror = MirrorPixels::Surface(Arc::new(Surface::new(4, 4, [1, 2, 3, 255])));
+        let mirror = MirrorPixels::Surface(Arc::new(Surface::new(3, 2, [1, 2, 3, 255])));
         let original = mirror.clone();
         let gfx = screen_copy_state();
         let full = crop_mirror_region(mirror, &gfx.copies()[0]).expect("full crop");
@@ -3454,8 +3457,8 @@ mod tests {
 
         let (cropped, _) = cropped_screen([1, 1, 2, 2]);
         let partial = crop_mirror_region(original, &cropped.copies()[0]).expect("partial crop");
-        assert_eq!((partial.width(), partial.height()), (2, 2));
-        assert_eq!(partial.rgba(), Surface::new(2, 2, [1, 2, 3, 255]).rgba);
+        assert_eq!((partial.width(), partial.height()), (2, 1));
+        assert_eq!(partial.rgba(), Surface::new(2, 1, [1, 2, 3, 255]).rgba);
     }
 
     #[test]
