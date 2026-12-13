@@ -218,7 +218,9 @@ impl Stats {
                 Alpha(i, a) => alpha[i] = a,
                 Create(i) | Canvas(i, _) | End(i) => alpha[i] = 256,
                 Copy(src, dst, true, _) => alpha[dst] = alpha[src],
-                ColdCellCopy(i, true, _) | GroupCopy(i, true, _) => alpha[i] = 256,
+                ColdCellCopy(i, true, _) | ColdFullCopy(i, true) | GroupCopy(i, true, _) => {
+                    alpha[i] = 256
+                }
                 ScreenTile(..) | Picture { screen: true, .. } => alpha[1] = 256,
                 ScreenCopy(_) | ScreenCopyRegion(..) => alpha[3] = 256,
                 Swap(a, b) => alpha.swap(a, b),
@@ -287,6 +289,14 @@ impl Stats {
                     }
                 }
                 ColdBitmapAtlas(_) => "COLD_BITMAP_ATLAS",
+                ColdFullCopy(i, attrs) => {
+                    live[i] = true;
+                    if attrs {
+                        "COLD_COPY"
+                    } else {
+                        "COLD_COPY2"
+                    }
+                }
                 ColdCellCopy(i, attrs, _) => {
                     visible[i] = !attrs && (!live[i] || visible[i]);
                     live[i] = true;
@@ -484,7 +494,7 @@ impl Stats {
                 ColdBitmapAtlas(_) => bitmap = Some("COLD_BITMAP"),
                 BitmapEnd => bitmap = None,
                 BitmapDraw(i, ..) => sources[i] = bitmap,
-                ColdCellCopy(i, ..) => sources[i] = Some("COLD_CELL"),
+                ColdCellCopy(i, ..) | ColdFullCopy(i, ..) => sources[i] = Some("COLD_CELL"),
                 CellTint(i, _) if sources[i] == Some("COLD_CELL") => {
                     sources[i] = Some("COLD_TINTED_CELL")
                 }

@@ -38,6 +38,7 @@ enum Step {
     BitmapAtlas(u32),
     ColdBitmapAtlas(u32),
     ColdCellCopy(usize, bool, Rect),
+    ColdFullCopy(usize, bool),
     BitmapTint(u32),
     CellTint(usize, u32),
     CellDraw(usize, usize, bool, i64, i64),
@@ -272,6 +273,7 @@ impl Model {
                 self.bitmap = None;
                 self.tinted = false;
             }
+            ColdFullCopy(i, attrs) => self.execute(ColdCellCopy(i, attrs, [0, 0, 1, 1]))?,
             ColdCellCopy(i, attrs, [left, top, right, bottom]) => {
                 let sheet = bitmap_fixture(self.pending_bitmap.take()?);
                 let mut out = [[0; 4]; 4];
@@ -911,6 +913,11 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 ],
             );
         }
+        ColdFullCopy(i, attrs) => args.extend([
+            act("ID", font()),
+            act("ID2", id(i)),
+            act(if attrs { "COPY" } else { "COPY2" }, Value::Int(1)),
+        ]),
         ColdCellCopy(i, attrs, rect) => {
             args.extend([
                 act("ID", font()),
@@ -1625,7 +1632,7 @@ impl Runner {
                 if store.decoded_count() != u64::from(model.pending_bitmap.is_none()) {
                     return Err((n, Failure::Missing(4)));
                 }
-                if let ColdCellCopy(..) = step {
+                if matches!(step, ColdCellCopy(..) | ColdFullCopy(..)) {
                     store.insert_rgba(b"cold", 2, 2, OTHER.repeat(4));
                 }
                 if let BitmapTint(gain) = step {
@@ -1712,6 +1719,26 @@ impl Runner {
         }
         Ok(())
     }
+}
+
+fn cold_full_copy_cases(runner: &mut Runner) {
+    for attrs in [false, true] {
+        for cross_frame in [false, true] {
+            let mut steps = vec![ColdBitmapAtlas(0x81dc328a), ColdFullCopy(1, attrs)];
+            if cross_frame {
+                steps.push(Render);
+            }
+            steps.extend([BitmapEnd, Render, End(1)]);
+            runner
+                .run((3, 3), 42, &steps)
+                .unwrap_or_else(|err| panic!("{steps:?}: {err:?}"));
+        }
+    }
+}
+
+#[test]
+fn cold_full_copy_freezes_pixels_without_history() {
+    cold_full_copy_cases(&mut Runner::new(false));
 }
 
 fn size4_direct_cases(runner: &mut Runner) {
@@ -2285,6 +2312,7 @@ fn gpu_command_oracle() {
     transition::cases(&mut runner);
     region::cases(&mut runner);
     size4_direct_cases(&mut runner);
+    cold_full_copy_cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -3458,7 +3486,7 @@ fn legal(steps: &[Step]) -> bool {
         match step {
             BitmapAtlas(_) => font = Some(Font::Ready),
             ColdBitmapAtlas(_) => font = Some(Font::Cold),
-            ColdCellCopy(i, ..) if font == Some(Font::Cold) => {
+            ColdCellCopy(i, ..) | ColdFullCopy(i, ..) if font == Some(Font::Cold) => {
                 font = Some(Font::Copied);
                 live[i] = true;
                 cells[i] = Some(false);

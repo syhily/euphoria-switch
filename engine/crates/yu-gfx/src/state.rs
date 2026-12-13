@@ -5225,13 +5225,27 @@ impl GfxState {
         } else {
             None
         };
-        let frozen = if texture_copy || source_missing {
+        let blank_size = if source_missing && blank_if_source_missing {
+            self.nodes.get(dest).and_then(|node| {
+                let width = u32::try_from(self.query_layer_size(&node.layer, true).ok()?).ok()?;
+                let height = u32::try_from(self.query_layer_size(&node.layer, false).ok()?).ok()?;
+                (width > 0 && height > 0).then_some(SizeU32 { width, height })
+            })
+        } else {
             None
+        };
+        let frozen = if texture_copy {
+            None
+        } else if source_missing {
+            blank_size.and_then(|size| {
+                crate::FrozenFill::new(size, [0; 4]).map(crate::FrozenSurface::Fill)
+            })
         } else if source_is_group {
             self.freeze_composite(source, region)
         } else {
             sheet
                 .or_else(|| self.layer_surface(source))
+                .or_else(|| self.freeze_cold_copy_input(source))
                 .and_then(|surface| {
                     let (display, _) = snapshot_region_display(surface.size(), region)?;
                     Some(surface.copy_region(region, display))
@@ -5324,15 +5338,6 @@ impl GfxState {
 
         let dest_texture_before = self.nodes.get(dest).map(|n| n.layer.texture.clone());
 
-        let blank_size = if source_missing && blank_if_source_missing {
-            self.nodes.get(dest).and_then(|node| {
-                let width = u32::try_from(self.query_layer_size(&node.layer, true).ok()?).ok()?;
-                let height = u32::try_from(self.query_layer_size(&node.layer, false).ok()?).ok()?;
-                (width > 0 && height > 0).then_some(SizeU32 { width, height })
-            })
-        } else {
-            None
-        };
         self.push_copy_log(CopyOp {
             seq,
             id: copy_id,
@@ -6012,6 +6017,25 @@ impl GfxState {
         let asset =
             crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
         Ok(Some(crate::FrozenSurface::Asset(asset)))
+    }
+
+    fn freeze_cold_copy_input(&self, source: &LayerId) -> Option<crate::FrozenSurface> {
+        let layer = self.layer(source)?;
+        let TextureRef::Asset(key) = &layer.texture else {
+            return None;
+        };
+        if self
+            .asset_size(key)
+            .or_else(|| layer.image_size())
+            .is_some_and(|size| {
+                u64::from(size.width) * u64::from(size.height) > 128 * 1024 * 1024 / 4
+            })
+        {
+            return None;
+        }
+        let pixels = self.glyph_loader.as_ref()?(key)?;
+        crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels)
+            .map(crate::FrozenSurface::Asset)
     }
 
     fn glyph_cell_candidate(
