@@ -14,7 +14,12 @@ fn int(n: u8) -> Vec<u8> {
     vec![b'B', 1, 0, n]
 }
 
-fn script(table: &YscmTable, id: u32, var: VarRef) -> ScriptFile {
+fn variable(var: VarRef, op: u8) -> Vec<u8> {
+    let [lo, hi] = var.id.to_le_bytes();
+    vec![op, 3, 0, var.space.prefix(), lo, hi]
+}
+
+fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile {
     let mut code = Segments {
         version: table.version,
         layout: Layout::V5,
@@ -49,8 +54,7 @@ fn script(table: &YscmTable, id: u32, var: VarRef) -> ScriptFile {
         code.count += 1;
         code.line_numbers.extend_from_slice(&code.count.to_le_bytes());
     };
-    let [lo, hi] = var.id.to_le_bytes();
-    let variable = |op| vec![op, 3, 0, var.space.prefix(), lo, hi];
+    let text_var = |op| variable(var, op);
     emit(
         "CG",
         &[
@@ -68,7 +72,7 @@ fn script(table: &YscmTable, id: u32, var: VarRef) -> ScriptFile {
         ("E", 0, false, "first", "COPY"),
         ("F", 1, false, "final", "COPY2"),
     ] {
-        emit("LET", &[("", variable(b'V')), ("", literal(text))]);
+        emit("LET", &[("", text_var(b'V')), ("", literal(text))]);
         if clear {
             emit(
                 "CGACT",
@@ -80,13 +84,47 @@ fn script(table: &YscmTable, id: u32, var: VarRef) -> ScriptFile {
             &[
                 ("ID", literal("page")),
                 ("TEXT", int(1)),
-                ("SETSTR", variable(b'H')),
+                ("SETSTR", text_var(b'H')),
                 ("X", int(x)),
             ],
         );
         emit(
             "CGACT",
             &[("ID", literal("page")), ("ID2", literal(saved)), (copy, int(1))],
+        );
+        emit("WAIT", &[]);
+    }
+    emit(
+        "CGACT",
+        &[("ID", literal("page")), ("ID2", literal("peer")), ("COPY", int(1))],
+    );
+    let layer_var = |op| variable(target, op);
+    for (layer, text, x, saved, copy, rebuild) in [
+        ("peer", "X", 0, "left", "COPY2", false),
+        ("page", "Y", 1, "right", "COPY", false),
+        ("peer", "Z", 2, "rebuilt", "COPY2", true),
+    ] {
+        emit("LET", &[("", layer_var(b'V')), ("", literal(layer))]);
+        emit("LET", &[("", text_var(b'V')), ("", literal(text))]);
+        if rebuild {
+            emit("CGEND", &[("ID", layer_var(b'H'))]);
+            emit(
+                "CGACT",
+                &[("ID", literal("page")), ("ID2", layer_var(b'H')), ("COPY2", int(1))],
+            );
+        }
+        emit(
+            "CGACT",
+            &[
+                ("ID", layer_var(b'H')),
+                ("TEXT", int(1)),
+                ("SETSTR", text_var(b'H')),
+                ("X", int(x)),
+            ],
+        );
+        emit(
+            "CGACT",
+            &[("ID", layer_var(b'H')), ("ID2", literal(saved)), (copy, int(1))],
         );
         emit("WAIT", &[]);
     }
@@ -109,8 +147,11 @@ fn run(unfused: bool, gpu: bool) {
     .unwrap();
     vm.set_unfused(unfused);
     let var = VarRef::new(VarSpace::Dollar, 60000);
-    assert!(vm.store().slot(var).is_none());
-    vm.store_mut().declare(var, ElemType::Str, &[], &Value::Str(vec![]));
+    let target = VarRef::new(VarSpace::Dollar, 60001);
+    for slot in [var, target] {
+        assert!(vm.store().slot(slot).is_none());
+        vm.store_mut().declare(slot, ElemType::Str, &[], &Value::Str(vec![]));
+    }
     let id = vm.tables().boot.scripts.len() as u32;
     let table = &vm.tables().boot.yscm;
     let mut gfx = GfxState::new(ParamTable::new(table.clone()), GfxConfig::new(Viewport::new(4, 1)));
@@ -136,7 +177,7 @@ fn run(unfused: bool, gpu: bool) {
         Some(crate::engine::text_paint(glyphs))
     });
     let gfx = Rc::new(RefCell::new(gfx));
-    let file = script(table, id, var);
+    let file = script(table, id, var, target);
     let scripts = &mut vm.tables_mut().scripts;
     scripts.resize_with(id as usize + 1, || None);
     scripts[id as usize] = Some(Box::new(file));
@@ -152,8 +193,17 @@ fn run(unfused: bool, gpu: bool) {
         ("", "blank", b"\0\0\0\0"),
         ("E", "first", b"E\0\0\0"),
         ("F", "final", b"EF\0\0"),
+        ("X", "left", b"XF\0\0"),
+        ("Y", "right", b"EY\0\0"),
+        ("Z", "rebuilt", b"EYZ\0"),
     ];
-    for (n, (text, _, _)) in pages.iter().enumerate() {
+    let cross_layer = [
+        ("peer", b"EF\0\0", b"XF\0\0"),
+        ("page", b"EY\0\0", b"XF\0\0"),
+        ("peer", b"EY\0\0", b"EYZ\0"),
+    ];
+    let single_frames = pages.len() - cross_layer.len();
+    for (n, (text, _, current)) in pages.iter().enumerate() {
         let report = vm.tick_at(n as u32 * 16, &InputTimeline::new());
         assert!(report.errors.is_empty(), "{:?}", report.errors);
         assert_eq!(vm.store().read(var, &[]).unwrap(), Value::Str(text.as_bytes().to_vec()));
@@ -162,18 +212,27 @@ fn run(unfused: bool, gpu: bool) {
         let frame = state.frame();
         assert!(frame.text_draws.is_empty());
         let mut snapshots = Vec::new();
-        for (i, (_, name, letters)) in pages[..=n].iter().enumerate() {
+        let mut layers: Vec<_> = pages[..=n].iter().map(|(_, name, letters)| (*name, *letters)).collect();
+        if n < single_frames {
+            layers.push(("page", *current));
+        } else {
+            let (layer, page, peer) = cross_layer[n - single_frames];
+            assert_eq!(
+                vm.store().read(target, &[]).unwrap(),
+                Value::Str(layer.as_bytes().to_vec())
+            );
+            layers.extend([("page", page), ("peer", peer)]);
+        }
+        for (name, letters) in layers {
             let expected = letters
                 .map(|c| if c == 0 { [0; 4] } else { [c, 85, 170, 255] })
                 .concat();
             let image = capture.capture(&state, name.as_bytes()).unwrap().unwrap();
             assert_eq!(image.rgba, expected, "{name} frame {n}");
-            if i == n {
-                assert_eq!(capture.capture(&state, b"page").unwrap().unwrap().rgba, expected);
-            }
             let key = yu_gfx::path::normalize(name.as_bytes(), None, false).path;
             let TextureRef::Snapshot(id) = state.layer(&key).unwrap().texture else {
-                panic!("missing snapshot: {name}")
+                assert_eq!(name, "page", "missing snapshot: {name}");
+                continue;
             };
             snapshots.push((id, expected));
         }

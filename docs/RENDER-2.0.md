@@ -4,6 +4,8 @@
 
 ## 表面协议（X1、X6）
 
+G022 起按 [Goal 执行队列](GOAL-2.0.md#执行队列) 推进。每次迁移同步交付受影响来源的独立像素、属性、随机消费、版本释放和旧路径清理证据。架构收口后统一执行 E8 全矩阵、长期压力与平台验收。
+
 ```text
 字体栅格化 / 位图字格 → 像素绘制接口 ┐
 图像操作 → 读取输入版本与参数 ────────┴→ 可写表面 → 发布版本 → 帧末合成 / 指定读回
@@ -76,6 +78,8 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 ```
 
 ## 最近验收
+
+- G022：`vm_variable_text` / `vm_variable_text_gpu` 扩至九帧，两个 LET 变量分别控制图层 ID 与文字。共享 EF 后分别改写为 XF、EY；同帧 CGEND→COPY2 重建并写成 EYZ。逐帧检查两个变量、两层、历次副本、渲染前捕获和两次软/GPU 读回，重放为 0。默认与配套 AOT 构建均通过；合成脚本沿用 G021 注入方式。三库 342 测、工作区格式和全目标通过，固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797153430434229000.tsv`。
 
 - G021：`engine/` 运行 `cargo test --profile fast --locked -p yu-engine --lib vm_variable_text -- --ignored --test-threads=1`，默认及配套 `YU_AOT_RS` 构建均通过。用本机 RomFS 表启动 VM，注入合成 YSTB，LET 改写字符串变量，经 GfxHost 执行 CGACT。六帧逐步验证 ABC→DBC→空串保留→RECTPAINT3 清空→E→EF。固定单像素字形，手写预期对照渲染前捕获和两遍软/GPU 副本读回，历史重放为 0。合成脚本在运行时注入，不计入预生成原生覆盖。三库 342 测、工作区格式及全目标、真实 AOT 存读档通过，固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797152916733489000.tsv`。
 
