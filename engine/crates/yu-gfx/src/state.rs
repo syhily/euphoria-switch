@@ -386,6 +386,10 @@ pub struct GfxState {
     screen_probe: std::cell::RefCell<Option<(LayerId, Option<crate::FrozenSurface>)>>,
     screen_history_builds: u64,
     last_screen_key: std::cell::Cell<Option<u64>>,
+    screen_contract_epoch: std::cell::Cell<u64>,
+    screen_contract_cache: std::cell::RefCell<Option<(u64, u64)>>,
+    screen_contract_key_builds: std::cell::Cell<u64>,
+    screen_contract_key_cache_hits: std::cell::Cell<u64>,
 
     last_screen_capture: Option<(u64, std::sync::Arc<crate::frame::ScreenSnapshot>)>,
 
@@ -617,6 +621,10 @@ impl GfxState {
             screen_probe: Default::default(),
             screen_history_builds: 0,
             last_screen_key: std::cell::Cell::new(None),
+            screen_contract_epoch: std::cell::Cell::new(0),
+            screen_contract_cache: std::cell::RefCell::new(None),
+            screen_contract_key_builds: std::cell::Cell::new(0),
+            screen_contract_key_cache_hits: std::cell::Cell::new(0),
             last_screen_capture: None,
             windows_rev: 0,
             windows_cache: std::cell::RefCell::new(None),
@@ -1165,6 +1173,8 @@ impl GfxState {
     }
 
     fn invalidate_frame(&self) {
+        self.screen_contract_epoch
+            .set(self.screen_contract_epoch.get().wrapping_add(1));
         self.pending_baked.borrow_mut().clear();
         self.pending_copies.borrow_mut().clear();
     }
@@ -1992,14 +2002,15 @@ impl GfxState {
         );
         f.screen_snapshots = self.screen_snapshots.clone();
 
-        self.last_screen_key.set(Some(Self::screen_contract_key(
-            &f.passes,
-            &self.copy_log,
-            &self.image_log,
-            &f.text_draws,
-            &f.text_revisions,
-            f.text_layout.as_ref(),
-        )));
+        self.last_screen_key
+            .set(Some(self.cached_screen_contract_key(
+                &f.passes,
+                &self.copy_log,
+                &self.image_log,
+                &f.text_draws,
+                &f.text_revisions,
+                f.text_layout.as_ref(),
+            )));
         f
     }
 
@@ -2142,6 +2153,16 @@ impl GfxState {
         self.screen_history_builds
     }
 
+    #[must_use]
+    pub fn screen_contract_key_builds(&self) -> u64 {
+        self.screen_contract_key_builds.get()
+    }
+
+    #[must_use]
+    pub fn screen_contract_key_cache_hits(&self) -> u64 {
+        self.screen_contract_key_cache_hits.get()
+    }
+
     fn capture_screen_snapshot(&mut self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
         self.screen_history_builds += 1;
         let mut passes = Vec::new();
@@ -2183,7 +2204,7 @@ impl GfxState {
         let text_draws = self.text_draws_now();
         let text_revisions = self.text_revisions_now();
         let text_layout = self.text_layout_now();
-        let contract_key = Self::screen_contract_key(
+        let contract_key = self.cached_screen_contract_key(
             &passes,
             &self.copy_log,
             &self.image_log,
@@ -2252,6 +2273,37 @@ impl GfxState {
             contract_key,
             frame: self.frame,
         }))
+    }
+
+    fn cached_screen_contract_key(
+        &self,
+        passes: &[Pass],
+        copies: &[CopyOp],
+        images: &[ImageOp],
+        text_draws: &[crate::text::TextDraw],
+        text_revisions: &BTreeMap<LayerId, u64>,
+        text_layout: Option<&crate::text::TextLayoutFrame>,
+    ) -> u64 {
+        let epoch = self.screen_contract_epoch.get();
+        if let Some((cached_epoch, key)) = *self.screen_contract_cache.borrow() {
+            if cached_epoch == epoch {
+                self.screen_contract_key_cache_hits
+                    .set(self.screen_contract_key_cache_hits.get() + 1);
+                return key;
+            }
+        }
+        self.screen_contract_key_builds
+            .set(self.screen_contract_key_builds.get() + 1);
+        let key = Self::screen_contract_key(
+            passes,
+            copies,
+            images,
+            text_draws,
+            text_revisions,
+            text_layout,
+        );
+        self.screen_contract_cache.replace(Some((epoch, key)));
+        key
     }
 
     fn screen_contract_key(

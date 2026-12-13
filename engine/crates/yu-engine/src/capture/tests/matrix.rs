@@ -2336,6 +2336,26 @@ fn deferred_composite_cases(runner: &mut Runner) {
 }
 
 #[test]
+fn screen_contract_hashes_once_per_input_revision() {
+    let runner = Runner::new(false);
+    let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    gfx.consume_events(&[event(&runner.table, 1, Canvas(0, (3, 3)))]);
+    let builds = gfx.screen_contract_key_builds();
+    let first = gfx.frame();
+    let second = gfx.frame();
+    assert_eq!(first.passes, second.passes);
+    assert_eq!(gfx.screen_contract_key_builds(), builds + 1);
+    assert!(gfx.screen_contract_key_cache_hits() >= 1);
+    for _ in 0..8 {
+        gfx.frame();
+    }
+    assert_eq!(gfx.screen_contract_key_builds(), builds + 1);
+    gfx.consume_events(&[VmEvent::FrameStart { frame: 2 }]);
+    gfx.frame();
+    assert_eq!(gfx.screen_contract_key_builds(), builds + 2);
+}
+
+#[test]
 fn deferred_composite_bounds_unread_screen_feedback() {
     let mut runner = Runner::new(false);
     let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
