@@ -58,7 +58,7 @@ function speakerOf(key) {
   const item = corpusIndex.get(key);
   const ref = library.entries.get(key);
   const first = ref && ref.paragraph ? ref.paragraph[0].key : key;
-  const name = /^([^：“”，。！？]{1,14})：/.exec(currentText(first) || '');
+  const name = /^([^：“”，。！]{1,16})：/.exec(currentText(first) || '');
   if (name) return name[1].split('／').pop();
   const jp = /^([^「」。，、]{1,10})「/.exec(item ? item.jp : '');
   return jp ? jp[1] : '';

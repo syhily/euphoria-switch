@@ -1,0 +1,61 @@
+use super::*;
+use crate::review::layout::{audit, slots};
+
+pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
+    let check = flag(&mut args, "--check");
+    let out = option(&mut args, "--output")?
+        .map(PathBuf::from)
+        .unwrap_or_else(|| p.reports.join("layout"));
+    let font = option(&mut args, "--font")?.unwrap_or_else(|| "MiSans".into());
+    let mut settings = json!({"font":font,"size":20,"leading":24,"width":704,"height":100});
+    for field in ["size", "leading", "width", "height"] {
+        if let Some(value) = option(&mut args, &format!("--{field}"))? {
+            settings[field] = json!(value.parse::<i32>()?);
+        }
+    }
+    ensure!(
+        args.is_empty(),
+        "layout --check [--output DIR] [--font NAME] [--width PX --height PX --size PX --leading PX]"
+    );
+    let corpus = p.all()?;
+    let positions = slots(&p.root, corpus.ids.iter().copied())?;
+    if positions.is_null() {
+        eprintln!("未加载 game/pac/bn.ypf，无法检查动态称呼");
+    }
+    let mut items = vec![];
+    for group in corpus
+        .text
+        .chunk_by(|a, b| a["line"].is_u64() && a["line"] == b["line"] && a["script_id"] == b["script_id"])
+    {
+        let sid = format!("s{}", group[0]["script_id"]);
+        let dynamic = |r: &Value| positions[&sid].as_array().is_some_and(|v| v.contains(&r["pc"]));
+        let names = &["白夜同学", "凛音"];
+        for name in if group.iter().any(dynamic) {
+            &names[..]
+        } else {
+            &[""][..]
+        } {
+            let mut text = String::new();
+            for row in group {
+                if dynamic(row) {
+                    text.push_str(name);
+                }
+                text.push_str(val(row, "translation"));
+            }
+            items.push(json!({"key":key(&group[0]),"name":name,"text":text}));
+        }
+    }
+    settings["items"] = Value::Array(items);
+    let report = audit(&p.root, &settings)?;
+    let rows = report["issues"].as_array().unwrap();
+    let hard = rows.iter().filter(|r| r["hard"] == true).count();
+    let path = out.join("layout.jsonl");
+    write(&path, Some(&serialize(rows)))?;
+    println!(
+        "排版 {} 种显示，{} 条提示，其中阻断 {hard} · {}",
+        report["checked"],
+        rows.len(),
+        path.display()
+    );
+    Ok(i32::from(check && hard > 0))
+}

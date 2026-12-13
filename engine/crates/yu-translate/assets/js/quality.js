@@ -175,12 +175,13 @@ function gamePreview(body, group) {
   const boxes=element('div');
   const engine=review.engineLayout && !offline;
   const run=()=>{
+    if (layoutReport && JSON.stringify(layoutSettings())!==JSON.stringify(layoutReport.settings)) resetLayout();
     boxes.replaceChildren();
     const dynamic=group.some(e=>e.slot);
     const names=dynamic ? ['白夜同学','凛音'] : [''];
     for (const name of names) {
       const full=group.map(e=>(e.slot?name:'')+(currentText(e.key)||'')).join('');
-      const match=/^([^：“”，。！？]{1,16})：/.exec(full);
+      const match=/^([^：“”，。！]{1,16})：/.exec(full);
       const text=match ? full.slice(match[0].length) : full;
       const speaker=match ? match[1].split('／')[prefs.revealName==='遮蔽'?0:match[1].split('／').length-1] : '';
       const area=element('div');

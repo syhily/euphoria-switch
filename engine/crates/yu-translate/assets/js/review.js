@@ -88,6 +88,7 @@ function applyChanges(action, forward) {
     else delete state.choices[sid];
     recount(sceneById.get(sid));
   }
+  if (updated.size) resetLayout();
   persistBook(action);
   if ($('risk-inbox').open) riskInbox();
   for (const [group,key] of action.changes) if (group === 'choices') checkChoice(key);
@@ -782,6 +783,7 @@ if (review.lastCommit) {
 bindDelivery();
 bindWorkspace();
 bindRecovery();
+bindLayout();
 $('risk-inbox').addEventListener('toggle',riskInbox);
 initializeCorpus();
 bindNotebook();

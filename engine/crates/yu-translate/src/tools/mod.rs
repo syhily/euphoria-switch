@@ -11,6 +11,7 @@ use std::{
 };
 
 mod gate;
+mod layout;
 mod merge;
 mod names;
 mod normalize;
@@ -26,6 +27,7 @@ mod validate;
 pub const HELP: &str = "yu-translate validate    数据完整性、名签、标点注册和 ruby
 yu-translate rules       术语规则与关联译文
 yu-translate sync-names  同步 v2 角色名签与识别记号
+yu-translate layout      完整段落排版与字体检查
 yu-translate qa          质量报告、同句异译、决策一致性
 yu-translate split       拆分 text*.jsonl 或检查场景
 yu-translate merge       导出、对照、决策、应用与进度
@@ -193,6 +195,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
             "validate" => "[--strict] [--mark M]... [--source-mark M]...\n    [--ruby-open S] [--ruby-mid S] [--ruby-close S] [--two-part-separator S]",
             "sync-names" => "[--check | --apply] [--export FILE | --registrations FILE]  先校验外部名签，再按 characters.jsonl 同步",
             "rules" => "[--check [--strict] [--staged] | --diff REV [--staged] | --related 日文 | --explain KEY]\n    --staged 读取 Git 暂存区并与 HEAD 比较；--strict 阻断违规和未经确认的规则弱化",
+            "layout"=>"--check [--output DIR] [--font NAME] [--size PX --width PX --height PX --leading PX]",
             "qa" => "[--strict] [--output DIR]",
             "split" => "[--check | --apply]  默认只检查，--apply 才写入 scenes/",
             "normalize" => "[--check | --apply] [--spacing-only | --punctuation-only]  默认只检查",
@@ -221,6 +224,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         "validate" => validate::run(&project, args),
         "sync-names" => names::run(&project, args),
         "rules" => qa::rules(&project, args),
+        "layout" => layout::run(&project, args),
         "qa" => qa::run(&project, args),
         "split" => split::run(&project, args),
         "normalize" => normalize::run(&project, args),

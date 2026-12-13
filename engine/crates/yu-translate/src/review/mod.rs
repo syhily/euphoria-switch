@@ -4,7 +4,7 @@ mod corpus;
 pub(crate) mod documents;
 mod git;
 pub(crate) use git::{export_translation, text as git_text};
-mod layout;
+pub(crate) mod layout;
 mod model;
 mod proposals;
 use proposals::Target;

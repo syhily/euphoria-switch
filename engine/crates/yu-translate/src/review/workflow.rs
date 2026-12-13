@@ -792,6 +792,7 @@ impl Review {
                 Ok(json!(checked))
             }
             "layout" => layout::preview(&p),
+            "layout-check" => layout::audit(&self.opt.project, &p),
             "notebook" => self.store.save_book(&p),
             "session" => {
                 self.store.save(&self.head, &self.scenes, Some(&p))?;

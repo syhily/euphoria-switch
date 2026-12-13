@@ -67,6 +67,10 @@
         </div>
         <h2><select id="workspace-mode" aria-label="工作空间"><option value="changes">变更审校</option><option value="full">全稿校阅</option></select><span id="scene-total"></span></h2>
         <button id="finished-list" hidden>查看结案记录</button>
+        <details class="filters" id="layout-inbox"><summary>排版检查</summary>
+          <button type="button" id="scan-layout">检查当前采用稿</button>
+          <p role="status" id="layout-status"></p><div id="layout-items"></div>
+        </details>
         <details class="filters" id="risk-inbox"><summary>按问题复核</summary><div id="risk-groups"></div></details>
         <details id="rule-review" class="filters" hidden>
           <summary>规范变更</summary>

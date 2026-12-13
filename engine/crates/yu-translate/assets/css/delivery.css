@@ -1,8 +1,8 @@
 #scene-panel[data-cols="4"] :is(.column-headings,.pair) { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #scene-panel[data-cols="4"] .side { padding-inline:.75rem; }
 #scene-panel[data-cols="4"] .col-old { border-inline-start:1px solid var(--line); }
-#risk-groups { display:grid; gap:.35rem; max-height:32vh; overflow:auto; }
-#risk-groups button { white-space:normal; text-align:start; }
+#layout-items, #risk-groups { display:grid; gap:.35rem; max-height:32vh; overflow:auto; }
+#layout-items button, #risk-groups button { white-space:normal; text-align:start; }
 .risk-details label { display:block; }
 .term-hit { font:inherit; padding:0 .1em; color:var(--accent); text-decoration:underline dotted; }
 .term-guide > div { margin-block:.5rem; }

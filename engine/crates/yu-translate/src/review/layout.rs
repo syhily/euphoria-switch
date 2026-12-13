@@ -98,3 +98,129 @@ pub fn preview(payload: &Value) -> Result<Value> {
     ensure!(count == text.chars().count(), "引擎未能排完全文，请检查字符与尺寸");
     Ok(json!({"pages":pages,"width":width,"height":height,"size":size}))
 }
+
+fn split_label(full: &str) -> (&str, &str) {
+    if let Some((speaker, body)) = full.split_once('：') {
+        if !speaker.is_empty() && speaker.chars().count() <= 16 && !speaker.contains(['“', '”', '，', '。', '！'])
+        {
+            return (speaker, body);
+        }
+    }
+    ("", full)
+}
+
+fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
+    let mut warnings = std::collections::BTreeSet::new();
+    if pages.len() > 1 {
+        warnings.insert("超出单页");
+    }
+    let mut last = None;
+    let mut line_length = 0;
+    for (n, page) in pages.iter().enumerate() {
+        for glyph in page.as_array().unwrap() {
+            let ch = glyph[0].as_str().unwrap();
+            let pos = (n, glyph[2].as_i64().unwrap());
+            if let Some((prev, row)) = last {
+                if pos != row {
+                    if "，。！？、；：）】》”’".contains(ch) {
+                        warnings.insert("行首闭标点");
+                    }
+                    if "（【《“‘".contains(prev) {
+                        warnings.insert("行尾开标点");
+                    }
+                    if ch == prev && matches!(ch, "…" | "—") {
+                        warnings.insert("省略号或破折号断行");
+                    }
+                    line_length = 0;
+                }
+            }
+            last = Some((ch, pos));
+            line_length += 1;
+        }
+    }
+    if line_length == 1
+        && last.is_some_and(|(ch, (page, y))| (page > 0 || y > 0) && "，。！？、；：）】》”’…—".contains(ch))
+    {
+        warnings.insert("末行孤立标点");
+    }
+    warnings
+}
+
+pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
+    let font = request["font"].as_str().context("缺少字体")?;
+    ensure!(matches!(font, "MiSans" | "OPPOSans" | "OPPOSerif"), "未知字体");
+    let bytes = std::fs::read(root.join(format!("switch/assets/fonts/{font}.ttf"))).context("找不到游戏字体")?;
+    let face = ttf_parser::Face::parse(&bytes, 0).map_err(|_| anyhow::anyhow!("字体解析失败"))?;
+    let mut coverage = BTreeMap::new();
+    let items = request["items"].as_array().context("缺少排版段落")?;
+    let mut issues = vec![];
+    let mut settings = json!({"size":request["size"],"width":request["width"],"height":request["height"],"leading":request["leading"]});
+    let mut counts = BTreeMap::new();
+    for row in items {
+        let k = row["key"].as_str().context("缺少排版坐标")?;
+        let full = row["text"].as_str().context("缺少排版文本")?;
+        let (label, text) = split_label(full);
+        settings["text"] = json!(text);
+        let layout = preview(&settings).with_context(|| format!("{k} 排版失败"))?;
+        let pages = layout["pages"].as_array().unwrap();
+        let mut warnings = inspect_breaks(pages);
+        if let Some(prior) = counts.insert(k, pages.len()) {
+            if prior != pages.len() {
+                warnings.insert("动态称呼改变页数");
+            }
+        }
+        if let Some(before) = row["before"].as_str().filter(|b| *b != full) {
+            settings["text"] = json!(split_label(before).1);
+            if preview(&settings)?["pages"].as_array().unwrap().len() < pages.len() {
+                warnings.insert("改稿增加分页");
+            }
+        }
+        let missing: std::collections::BTreeSet<_> = full
+            .chars()
+            .filter(|c| !c.is_whitespace() && !*coverage.entry(*c).or_insert_with(|| face.glyph_index(*c).is_some()))
+            .collect();
+        let mut hard = !missing.is_empty();
+        for name in label.split('／').filter(|s| !s.is_empty()) {
+            settings["text"] = json!(name);
+            let glyphs = preview(&settings)?;
+            if glyphs["pages"].as_array().unwrap().len() > 1
+                || glyphs["pages"][0].as_array().unwrap().iter().any(|g| g[2] != 0)
+            {
+                warnings.insert("名签超出窗口宽度");
+                hard = true;
+            }
+        }
+        if !warnings.is_empty() || hard {
+            let mut messages: Vec<_> = warnings.into_iter().map(str::to_owned).collect();
+            if !missing.is_empty() {
+                messages.push(format!("{font} 缺字：{}", missing.into_iter().collect::<String>()));
+            }
+            issues.push(
+                json!({"key":k,"name":row["name"],"messages":messages,"hard":hard,"pages":pages.len(),"text":full}),
+            );
+        }
+    }
+    Ok(json!({"checked":items.len(),"issues":issues}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn audit_keeps_both_address_forms_and_reports_new_pages() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let result = audit(
+            &root,
+            &json!({"size":20,"leading":24,"width":60,"height":27,"font":"MiSans","items":[
+            {"key":"k","text":"凛音"},{"key":"k","text":"白夜同学","before":"白夜"},
+            {"key":"other","text":"甲乙——"},{"key":"missing","text":"\u{10ffff}"}]}),
+        )?;
+        assert_eq!(result["checked"], 4);
+        let warnings = result["issues"].to_string();
+        for phrase in ["改稿增加分页", "动态称呼改变页数", "破折号断行", "缺字"] {
+            assert!(warnings.contains(phrase), "{warnings}");
+        }
+        assert_eq!(split_label("？？？／叶：你好"), ("？？？／叶", "你好"));
+        Ok(())
+    }
+}
