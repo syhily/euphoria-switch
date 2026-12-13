@@ -246,6 +246,13 @@ G009 的普通替换式文字曾把同坐标 A→B→A 的最终预期设为 B�
 - `engine/` 下执行 `cargo test --profile fast --locked -p yu-engine --lib -- cold_sheet cropped_glyph_chain random_sources_reach_real_consumers matrix::gpu_command_oracle --include-ignored --test-threads=1`。独立模型和缩减器跟踪冷图集裁剪、源销毁及冻结版本。固定 10,000 组 1,472,890 条命令，增量 `[960000,1010000)` 50,000 组 7,363,499 条，五项上游消费及 `COLD_CELL_BITMAP` 十项后续消费全部命中，后者每格至少 956 / 4,852 次。跳过、不支持、重放及像素差异均为 0。报告 `target/render-campaigns/{fixed-0-10000-1797149395236117000,incremental-960000-1010000-1797149420980130000}.tsv`。
 - `target/aot2/g017.xP330v/report.json` 对照 G016 四场景 39 步，操作码、调度、AOT 计数、审计、帧范围、VARACT、诊断和精灵 PNG 一致，critical=0。精灵场景后半段 p50 为前半段的 1.72 倍，留 L0 交错复测。AOT 存读档通过。
 
+### 字格合成与续写（G018）
+
+- `matrix::merge::glyph_layer_alpha` 先复现空画布 MERGE 的 `History(1)`，再复现文字 A→位图→B 读回 65 而非 66。通用合成读取有尺寸的默认不透明黑底，合成后可在已绘文字基面上续写。普通替换文字与字格合成的来源判定下一步统一到可写表面。
+- 源和目标各 11 个 Alpha 边界值 × MERGE/MERGE2 × 空画布/普通替换文字，共 484 组。软/GPU 核对独立像素、保存前读取、前后副本及销毁后版本清零。层 Alpha 低于 256 时沿用通用合成的整数计算，两层均为 256 时沿用字形混合；原版差分待验。
+- 固定 10,000 组 1,652,890 条命令，增量 `[1010000,1060000)` 50,000 组 8,264,603 条，`ALPHA_CELL_TEXT` 11 项消费每格至少 470 / 2,419 次；跳过、不支持、重放及独立像素差异均为 0。报告 `target/render-campaigns/{fixed-0-10000-1797150257328708000,incremental-1010000-1060000-1797150312897094000}.tsv`。
+- AOT 存读档通过。`target/aot2/g018.ooVzKa/report.json` 对照 G017 四场景 39 步，执行、审计、帧范围、VARACT、诊断及精灵 PNG 一致，critical=0。菜单后半段 p50 为前半段的 1.80 倍，留 L0 复测。
+
 ## 目标架构：命令决定版本，渲染消费版本
 
 将表面版本和依赖的管理集中到一个模块，软渲染和 wgpu 作为两个适配器。由 `GfxHost` 在命令执行时同步决定读写对象、参数、顺序和结果版本。GPU 可以按顺序批量编码、提交；需要立即拿到像素的查询或存档只等待目标依赖。禁止每条 CGACT 都阻塞 GPU。

@@ -103,6 +103,9 @@ impl Stats {
     fn missing_consumers(&self) -> Option<String> {
         for (source, op) in [
             ("TEXT", "TEXT"),
+            ("TEXT", "ALPHA_CELL_MERGE"),
+            ("TEXT", "ALPHA_CELL_MERGE2"),
+            ("ALPHA_CELL_TEXT", "TEXT"),
             ("BITMAP", "BITMAP"),
             ("BITMAP", "RECTPAINT3"),
             ("COLD_BITMAP", "BITMAP"),
@@ -128,6 +131,7 @@ impl Stats {
             "COLD_BITMAP",
             "CELL_BITMAP",
             "COLD_CELL_BITMAP",
+            "ALPHA_CELL_TEXT",
         ] {
             for op in [
                 "COPY",
@@ -153,11 +157,22 @@ impl Stats {
         self.sequences += 1;
         let mut live = [false; 4];
         let mut visible = [true; 4];
+        let mut alpha = [256; 4];
         let mut sources = [None; 4];
         let mut bitmap = None;
         let mut rendered = false;
         let (mut prev, mut prev2) = (None, None);
         for &step in steps {
+            match step {
+                Alpha(i, a) => alpha[i] = a,
+                Create(i) | Canvas(i, _) | End(i) => alpha[i] = 256,
+                Copy(src, dst, true, _) => alpha[dst] = alpha[src],
+                ColdCellCopy(i, true, _) | GroupCopy(i, true, _) => alpha[i] = 256,
+                ScreenTile(..) => alpha[1] = 256,
+                ScreenCopy(_) => alpha[3] = 256,
+                Swap(a, b) => alpha.swap(a, b),
+                _ => {}
+            }
             let op = match step {
                 ScreenTile(..) => {
                     live[1] = true;
@@ -199,6 +214,13 @@ impl Stats {
                 }
                 BitmapAtlas(_) => "BITMAP_ATLAS",
                 BitmapTint(_) | CellTint(..) => "MEIDO",
+                CellDraw(src, dst, second, ..) if alpha[src] < 256 || alpha[dst] < 256 => {
+                    if second {
+                        "ALPHA_CELL_MERGE2"
+                    } else {
+                        "ALPHA_CELL_MERGE"
+                    }
+                }
                 CellDraw(_, _, second, ..) => {
                     if second {
                         "CELL_MERGE2"
@@ -299,6 +321,11 @@ impl Stats {
                 | Mask(src, _) => sources[src],
                 _ => None,
             };
+            if let CellDraw(_, dst, ..) = step {
+                if let Some(base) = sources[dst] {
+                    *self.consumers.entry((base, op)).or_default() += 1;
+                }
+            }
             if let Some(source) = input {
                 *self.consumers.entry((source, op)).or_default() += 1;
             }
@@ -314,6 +341,11 @@ impl Stats {
                 ColdCellCopy(i, ..) => sources[i] = Some("COLD_CELL"),
                 CellTint(i, _) if sources[i] == Some("COLD_CELL") => sources[i] = Some("COLD_TINTED_CELL"),
                 Scale(i, ..) if sources[i] == Some("COLD_TINTED_CELL") => sources[i] = Some("COLD_SCALED_CELL"),
+                CellDraw(_, i, ..)
+                    if sources[i] == Some("TEXT") && matches!(op, "ALPHA_CELL_MERGE" | "ALPHA_CELL_MERGE2") =>
+                {
+                    sources[i] = Some("ALPHA_CELL_TEXT")
+                }
                 CellDraw(src, i, ..) if sources[src] == Some("COLD_SCALED_CELL") => {
                     sources[i] = Some("COLD_CELL_BITMAP")
                 }

@@ -913,7 +913,7 @@ impl GfxState {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                 match edit {
-                    Some(SurfaceEdit::Glyph(..)) if layer.image_size().is_some() => {
+                    Some(SurfaceEdit::Glyph(..) | SurfaceEdit::Merge(..)) if layer.image_size().is_some() => {
                         layer.fill.unwrap_or([0, 0, 0, 255])
                     }
                     _ => layer.fill?,
@@ -5995,8 +5995,10 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Meido(_) | SurfaceEdit::Glyph(..)) => self.layer_surface_with(target, Some(&edit)),
-            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_) | SurfaceEdit::Text(_)) => self.layer_surface(target),
+            (_, _, SurfaceEdit::Meido(_) | SurfaceEdit::Glyph(..) | SurfaceEdit::Merge(..)) => {
+                self.layer_surface_with(target, Some(&edit))
+            }
+            (_, _, SurfaceEdit::Mask(_) | SurfaceEdit::Text(_)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
@@ -6052,7 +6054,9 @@ impl GfxState {
                 self.frozen_pixels.remove(&previous);
             }
         }
-        let writing_text = matches!(edit, SurfaceEdit::Text(_));
+        let keep_text_base = matches!(edit, SurfaceEdit::Text(_))
+            || (matches!(edit, SurfaceEdit::Glyph(..) | SurfaceEdit::Merge(..))
+                && self.text_draws.get(target).is_some_and(|texts| texts.painted));
         let next = match edit {
             SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
             SurfaceEdit::Text(paint) => surface.edit_pixels(paint),
@@ -6097,7 +6101,7 @@ impl GfxState {
             layer.display_rect = Some(id);
         }
         layer.alpha_aware |= marks_alpha;
-        if !writing_text {
+        if !keep_text_base {
             self.clear_layer_texts(target);
         }
         true

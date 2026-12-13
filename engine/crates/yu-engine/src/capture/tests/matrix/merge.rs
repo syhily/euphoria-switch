@@ -48,6 +48,63 @@ fn opaque_merge_rounding() {
     }
 }
 
+pub(super) const GLYPH_ALPHA: [i64; 11] = [0, 1, 2, 63, 64, 127, 128, 129, 254, 255, 256];
+
+pub(super) fn glyph_cases(runner: &mut Runner) {
+    let size = (3, 3);
+    for src in GLYPH_ALPHA {
+        for dst in GLYPH_ALPHA {
+            for second in [false, true] {
+                for text in [false, true] {
+                    let mut steps = vec![
+                        Create(0),
+                        Copy(0, 1, false, Some([1, 0, 2, 1])),
+                        Show(1, false),
+                        End(0),
+                        CellTint(1, 0xff8040),
+                        Alpha(1, src),
+                        Canvas(0, size),
+                    ];
+                    if text {
+                        steps.extend([
+                            Modify(0, Paint(3, 0x823591ec, None)),
+                            Text(0, b'A', 0, 0),
+                            Copy(0, 3, true, None),
+                        ]);
+                    }
+                    steps.extend([
+                        Alpha(0, dst),
+                        CellDraw(1, 0, second, 0, 0),
+                        Copy(0, 2, false, None),
+                        End(1),
+                    ]);
+                    if text {
+                        steps.push(Text(0, b'B', 1, 1));
+                    }
+                    steps.extend([Render, End(0), End(2)]);
+                    if text {
+                        steps.push(End(3));
+                    }
+                    steps.push(Render);
+                    runner
+                        .run_stream(size, 42, steps.iter().copied(), |runner, frame, model, gfx| {
+                            if model.layers.iter().all(Option::is_none) {
+                                assert!(frame.frozen_pixels.is_empty(), "retained glyph versions: {steps:?}");
+                            }
+                            runner.render(frame, model, gfx)
+                        })
+                        .unwrap_or_else(|e| panic!("{steps:?}: {e:?}"));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn glyph_layer_alpha() {
+    glyph_cases(&mut Runner::new(false));
+}
+
 pub(super) fn cases(runner: &mut Runner) {
     for size in SIZES {
         for second in [false, true] {
