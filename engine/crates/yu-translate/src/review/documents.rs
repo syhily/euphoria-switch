@@ -430,9 +430,13 @@ impl Index {
         let a = before
             .map(|t| self.contract.check(key, t, jp))
             .unwrap_or_default();
-        let b = after
-            .map(|t| self.contract.check(key, t, jp))
-            .unwrap_or_default();
+        let b = if before == after {
+            a.clone()
+        } else {
+            after
+                .map(|t| self.contract.check(key, t, jp))
+                .unwrap_or_default()
+        };
         let mut cards = vec![];
         for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {
             let spec = b.get(rule).or(a.get(rule)).unwrap();
@@ -452,7 +456,11 @@ impl Index {
                 .collect::<BTreeMap<_, _>>()
         };
         let prior = findings(before);
-        let next = findings(after);
+        let next = if before == after {
+            prior.clone()
+        } else {
+            findings(after)
+        };
         for id in prior.keys().chain(next.keys()).collect::<BTreeSet<_>>() {
             let f = next.get(id).or_else(|| prior.get(id)).unwrap();
             let old = prior.get(id).is_some_and(|v| v.violation);

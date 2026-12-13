@@ -13,7 +13,7 @@ mod layout;
 mod merge;
 mod names;
 mod normalize;
-pub(crate) use normalize::spacing;
+pub(crate) use normalize::spacing_needed;
 mod proof;
 mod qa;
 mod scan;

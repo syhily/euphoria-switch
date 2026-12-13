@@ -1,6 +1,26 @@
-use encoding_rs::GBK;
 use regex::Regex;
 use std::sync::LazyLock;
+
+// Every BMP scalar value the GBK output encoding can represent, asked of the encoder once.
+static GBK: LazyLock<Box<[u64]>> = LazyLock::new(|| {
+    let mut table = vec![0u64; 1024].into_boxed_slice();
+    for cp in 0..=0xffffu32 {
+        if let Some(ch) = char::from_u32(cp) {
+            let (_, _, errors) = encoding_rs::GBK.encode(&ch.to_string());
+            if !errors {
+                table[(cp >> 6) as usize] |= 1 << (cp & 63);
+            }
+        }
+    }
+    table
+});
+
+fn outside_gbk(text: &str) -> bool {
+    text.chars().any(|c| {
+        let cp = c as u32;
+        cp > 0xffff || GBK[(cp >> 6) as usize] & (1 << (cp & 63)) == 0
+    })
+}
 
 static KANJI: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("[陰亀濃絶輪涙恥頬髪挿蕩潤絞艶痙攣壺糸顎辺転広宮腸髄圧売剤単実対強後撫軽遠選開閉飲騎続縛縮緩練総編縦結緒発検験変関悪悩痺砕競収処毎揺華覚遅鎖餌抜拠張険隠顔縄臨慣涼渇濁無為犠猶蕭頓拝]").unwrap()
@@ -40,7 +60,7 @@ pub fn checks(text: &str, jp: &str) -> Vec<(&'static str, bool)> {
             text.contains(|c| matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ'|'ー'|'ㇰ'..='ㇿ')),
         ),
         ("jp_kanji", KANJI.is_match(text)),
-        ("spacing", crate::tools::spacing(text) != text),
+        ("spacing", crate::tools::spacing_needed(text)),
         (
             "jp_quote",
             text.contains(['「', '」', '『', '』', '〟', '〝']),
@@ -66,7 +86,7 @@ pub fn checks(text: &str, jp: &str) -> Vec<(&'static str, bool)> {
                         || "％＆＠＃＊＋－＝＼＄".contains(c)
                 }),
         ),
-        ("gbk", GBK.encode(text).2 || text.contains('€')),
+        ("gbk", outside_gbk(text) || text.contains('€')),
         ("newline_tab", text.contains(['\n', '\r', '\t'])),
         (
             "edge_space",

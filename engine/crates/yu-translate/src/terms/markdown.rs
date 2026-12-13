@@ -158,14 +158,14 @@ impl Catalog {
                     .collect::<Result<Vec<_>>>()?;
                 let words = words.split('、').map(str::to_owned).collect();
                 self.restricted.push((
-                    Rule {
-                        source: name.to_string(),
-                        expected: "请核对原文名签和允许范围".into(),
-                        level: Hard,
-                        doc: doc.into(),
-                        scope: Scope::All,
-                        reason: note.to_string(),
-                    },
+                    Rule::new(
+                        name,
+                        "请核对原文名签和允许范围",
+                        Hard,
+                        doc,
+                        Scope::All,
+                        note,
+                    ),
                     words,
                     scopes,
                 ));
@@ -241,14 +241,7 @@ impl Catalog {
                 prior.doc
             );
         }
-        rules.push(Rule {
-            source: source.into(),
-            expected: expected.into(),
-            level,
-            doc: doc.into(),
-            scope,
-            reason: reason.into(),
-        });
+        rules.push(Rule::new(source, expected, level, doc, scope, reason));
         Ok(())
     }
     pub fn compile(&mut self, scenes: BTreeMap<u32, (String, String, bool)>) -> Result<()> {
@@ -273,14 +266,14 @@ impl Catalog {
                     .or_default()
                     .push((
                         format!("word:s{s}:pc{a}"),
-                        Rule {
-                            source: r.source.clone(),
-                            expected: target.into(),
-                            scope: Scope::Pc(s, pc, pc),
-                            level: Required,
-                            doc: r.doc.clone(),
-                            reason: r.reason.clone(),
-                        },
+                        Rule::new(
+                            &r.source,
+                            target,
+                            Required,
+                            &r.doc,
+                            Scope::Pc(s, pc, pc),
+                            &r.reason,
+                        ),
                     ));
             }
         }

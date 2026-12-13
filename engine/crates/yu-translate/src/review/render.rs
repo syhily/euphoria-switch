@@ -61,14 +61,7 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
             if i == 0 { 0 } else { -1 }
         )?;
     }
-    let raw = serde_json::to_string(data)?
-        .replace('&', "\\u0026")
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029");
-    let mut page =
-        String::with_capacity(raw.len() + CSS.len() + JS.len() + tabs.len() + TEMPLATE.len());
+    let mut page = String::with_capacity(CSS.len() + JS.len() + tabs.len() + TEMPLATE.len());
     let mut rest = TEMPLATE;
     while let Some((prefix, tail)) = rest.split_once("{{") {
         page.push_str(prefix);
@@ -77,7 +70,11 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
         match name {
             "CSS" => page.push_str(CSS),
             "JS" => page.push_str(JS),
-            "DATA" => page.push_str(&raw),
+            "DATA" => {
+                let mut bytes = ScriptSafe(page.into_bytes());
+                serde_json::to_writer(&mut bytes, data)?;
+                page = String::from_utf8(bytes.0)?;
+            }
             "TABS" => page.push_str(&tabs),
             "TITLE" => page.push_str(&escape(data["title"].as_str().unwrap())),
             "BASE" => page.push_str(&escape(data["base"].as_str().unwrap())),
@@ -94,4 +91,37 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
     }
     page.push_str(rest);
     Ok(page.into_bytes())
+}
+
+/// JSON as it goes into a `<script>`: `&`, `<`, `>` and the two line separators are written as
+/// `\u` escapes on the way out, so the document is never rewritten once per character.
+struct ScriptSafe(Vec<u8>);
+
+impl std::io::Write for ScriptSafe {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let mut plain = 0;
+        let mut i = 0;
+        while i < buf.len() {
+            let (escape, len): (&[u8], usize) = match buf[i] {
+                b'&' => (b"\\u0026", 1),
+                b'<' => (b"\\u003c", 1),
+                b'>' => (b"\\u003e", 1),
+                0xe2 if buf[i..].starts_with(&[0xe2, 0x80, 0xa8]) => (b"\\u2028", 3),
+                0xe2 if buf[i..].starts_with(&[0xe2, 0x80, 0xa9]) => (b"\\u2029", 3),
+                _ => {
+                    i += 1;
+                    continue;
+                }
+            };
+            self.0.extend_from_slice(&buf[plain..i]);
+            self.0.extend_from_slice(escape);
+            i += len;
+            plain = i;
+        }
+        self.0.extend_from_slice(&buf[plain..]);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }

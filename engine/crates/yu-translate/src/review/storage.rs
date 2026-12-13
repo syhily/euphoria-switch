@@ -54,6 +54,103 @@ pub fn canonical(value: &Value, ascii: bool) -> String {
     append(value, &mut out, ascii);
     out
 }
+/// The signature of a reviewed entry: byte for byte what `canonical` gives for
+/// `[{"key","before","after"}, japanese, proposal?]`, written without cloning the rows.
+pub(super) fn signature(
+    key: &str,
+    before: Option<&Value>,
+    after: Option<&Value>,
+    japanese: Option<&str>,
+    offer: Option<&Value>,
+) -> String {
+    let null = Value::Null;
+    let mut out = String::with_capacity(1024);
+    out.push_str("[{\"after\": ");
+    write_ascii(after.unwrap_or(&null), &mut out);
+    out.push_str(", \"before\": ");
+    write_ascii(before.unwrap_or(&null), &mut out);
+    out.push_str(", \"key\": ");
+    text(key, &mut out);
+    out.push_str("}, ");
+    match japanese {
+        Some(jp) => text(jp, &mut out),
+        None => out.push_str("null"),
+    }
+    if let Some(detail) = offer {
+        out.push_str(", ");
+        write_ascii(detail, &mut out);
+    }
+    out.push(']');
+    out
+}
+
+fn write_ascii(value: &Value, out: &mut String) {
+    use std::fmt::Write;
+    match value {
+        Value::Object(map) => {
+            out.push('{');
+            for (i, (k, v)) in map.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                text(k, out);
+                out.push_str(": ");
+                write_ascii(v, out);
+            }
+            out.push('}');
+        }
+        Value::Array(items) => {
+            out.push('[');
+            for (i, v) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                write_ascii(v, out);
+            }
+            out.push(']');
+        }
+        Value::String(text) => self::text(text, out),
+        other => {
+            let _ = write!(out, "{other}");
+        }
+    }
+}
+
+/// A JSON string literal as the legacy signatures spell it: serde's escapes for `"`, `\` and
+/// control characters, and every scalar value from U+007F up as UTF-16 `\uXXXX`.
+fn text(text: &str, out: &mut String) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut units = [0u16; 2];
+    out.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{09}' => out.push_str("\\t"),
+            '\u{0A}' => out.push_str("\\n"),
+            '\u{0C}' => out.push_str("\\f"),
+            '\u{0D}' => out.push_str("\\r"),
+            c if (c as u32) < 0x20 => {
+                out.push_str("\\u00");
+                let c = c as u8;
+                out.push(HEX[(c >> 4) as usize] as char);
+                out.push(HEX[(c & 15) as usize] as char);
+            }
+            c if (c as u32) < 0x7f => out.push(c),
+            c => {
+                for unit in c.encode_utf16(&mut units) {
+                    out.push_str("\\u");
+                    for shift in [12, 8, 4, 0] {
+                        out.push(HEX[((*unit >> shift) & 15) as usize] as char);
+                    }
+                }
+            }
+        }
+    }
+    out.push('"');
+}
+
 pub fn serialize(rows: &[Value]) -> Vec<u8> {
     let mut s = String::new();
     for row in rows {
@@ -249,14 +346,16 @@ impl Store {
     pub fn record(&mut self, s: &Scene) -> Result<()> {
         for key in s.pairs.keys() {
             let (a, b) = s.pair(key)?;
-            let mut item = json!([{"key":key,"before":a,"after":b},s.jp.get(key)]);
-            if let Some(o) = s.offers.as_ref().and_then(|m| m.get(key)) {
-                item.as_array_mut().unwrap().push(o.detail.clone());
-            }
-            self.signatures.insert(
-                key.clone(),
-                hash(canonical(&item, true).as_bytes())[..24].to_owned(),
+            let offer = s.offers.as_ref().and_then(|m| m.get(key));
+            let item = signature(
+                key,
+                a,
+                b,
+                s.jp.get(key).map(String::as_str),
+                offer.map(|o| &o.detail),
             );
+            self.signatures
+                .insert(key.clone(), hash(item.as_bytes())[..24].to_owned());
         }
         Ok(())
     }

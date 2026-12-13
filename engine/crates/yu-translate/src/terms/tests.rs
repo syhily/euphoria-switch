@@ -91,7 +91,7 @@ fn explicit_landing_checks_other_fragment_and_keeps_id() -> Result<()> {
         c.parse("terminology.md",&format!("{prefix}| 范围 | 日文 | 译法 | 理由 |\n| s554:pc454 | 後輩 | →pc456:后辈 | 倒装 |\n| s554:pc458 | 後輩 | - | 不再译出 |"))?;
         c.compile(BTreeMap::new())?;
         let source = c.evaluate("word:s554:pc454", "後輩", "这么说");
-        ids.insert(source[0].id());
+        ids.insert(source[0].id().to_owned());
         assert_eq!(source[0].verdict, "跨条译出");
         assert_eq!(
             c.evaluate("word:s554:pc458", "後輩", "她")[0].verdict,

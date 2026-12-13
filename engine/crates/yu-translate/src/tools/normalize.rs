@@ -18,6 +18,17 @@ pub(crate) fn spacing(s: &str) -> String {
     }
     out
 }
+/// Whether `spacing` would change `s`, without building the result.
+pub(crate) fn spacing_needed(s: &str) -> bool {
+    let mut prev = ' ';
+    s.chars().any(|c| {
+        let hit =
+            (cjk(c) && prev.is_ascii_alphanumeric()) || (cjk(prev) && c.is_ascii_alphanumeric());
+        prev = c;
+        hit
+    })
+}
+
 fn punctuation(s: &str) -> String {
     let folded = DASH.replace_all(s, "——");
     let t = ELL.replace_all(&folded, "……");

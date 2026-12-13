@@ -35,6 +35,7 @@ pub(crate) struct Rule {
     doc: String,
     scope: Scope,
     reason: String,
+    identity: String,
 }
 #[derive(Debug, Default, PartialEq, Eq, serde::Serialize)]
 enum Scope {
@@ -61,7 +62,7 @@ pub(crate) struct Catalog {
     cn: Option<Regex>,
     scenes: BTreeMap<u32, (String, String, bool)>,
 }
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Finding<'a> {
     pub level: Level,
     pub source: &'a str,
@@ -70,11 +71,11 @@ pub(crate) struct Finding<'a> {
     pub reason: &'a str,
     pub violation: bool,
     pub verdict: &'static str,
-    identity: String,
+    identity: &'a str,
 }
-impl Finding<'_> {
-    pub fn id(&self) -> String {
-        self.identity.clone()
+impl<'a> Finding<'a> {
+    pub fn id(&self) -> &'a str {
+        self.identity
     }
     pub fn message(&self) -> String {
         let kind = match self.level {
@@ -102,20 +103,38 @@ impl Rule {
             reason: &self.reason,
             violation: matches!(verdict, "禁用" | "违反" | "待复核"),
             verdict,
-            identity: format!(
-                "term-{}",
-                &crate::review::hash(
-                    &serde_json::to_vec(&(
-                        self.doc.split(':').next(),
-                        &self.scope,
-                        &self.source,
-                        self.level == Level::Hard,
-                        (self.level == Level::Reference && self.scope == Scope::All)
-                            .then_some(&self.expected)
-                    ))
-                    .unwrap()
-                )[..24]
-            ),
+            identity: &self.identity,
+        }
+    }
+    fn new(
+        source: &str,
+        expected: &str,
+        level: Level,
+        doc: &str,
+        scope: Scope,
+        reason: &str,
+    ) -> Self {
+        let identity = format!(
+            "term-{}",
+            &crate::review::hash(
+                &serde_json::to_vec(&(
+                    doc.split(':').next(),
+                    &scope,
+                    source,
+                    level == Level::Hard,
+                    (level == Level::Reference && scope == Scope::All).then_some(expected)
+                ))
+                .unwrap()
+            )[..24]
+        );
+        Self {
+            source: source.to_owned(),
+            expected: expected.to_owned(),
+            level,
+            doc: doc.to_owned(),
+            scope,
+            reason: reason.to_owned(),
+            identity,
         }
     }
 }

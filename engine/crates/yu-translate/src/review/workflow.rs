@@ -97,22 +97,28 @@ fn view(
         let global_line = first
             .zip(scene.pairs[k].1)
             .map(|(start, index)| start + index);
-        entries.push(json!({
+        // Cards and the diff move in: assembling them inside `json!` would copy every tree.
+        let mut entry = json!({
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
             "proposal":offer.map(|o|&o.detail),"before": old, "after": new, "head": heads.get(k), "remoteHead": remote_heads.get(k), "changed": changed,
-            "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str), "human":human.get(k),
+            "japanese": scene.jp.get(k).map_or("",String::as_str), "human":human.get(k),
             "addresses":addresses.get(k),"binding":docs.contract.bindings.expected(k,scene.jp.get(k).map_or("",String::as_str)),
-            "characters":characters,"constraints": cards, "constraintStatus": status
-        }));
+            "characters":characters, "constraintStatus": status
+        });
+        entry["diff"] = diff(old, new);
+        entry["constraints"] = Value::Array(cards);
+        entries.push(entry);
     }
     let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
-    Ok(json!({
+    let mut view = json!({
         "id":sid,"path":scene.path,"segment":meta.segment,"stage":docs.stage(num),"route":docs.route(num),
         "hLines":scene.h,"hReview":scene.h>0 || docs.has_guide(num,"key"),
         "emotional":docs.emotional(num) && scene.h==0 && !docs.has_guide(num,"key"),
-        "speakers":&meta.speakers,"sample":sample,"sampleKey":meta.sample_key,"changeCount":count,"entries":entries,"constraintSummary":summary,
+        "speakers":&meta.speakers,"sample":sample,"sampleKey":meta.sample_key,"changeCount":count,"constraintSummary":summary,
         "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(&meta.speakers, sid, &spoken),"blocks":blocks
-    }))
+    });
+    view["entries"] = Value::Array(entries);
+    Ok(view)
 }
 
 impl Review {
@@ -243,7 +249,17 @@ impl Review {
                     },
                 ))
             };
-            let jp = reference("jp.jsonl", "japanese")?;
+            let jp_name = proposals::reference_name(path, ".jp.jsonl");
+            let jp_field = if matches!(id.as_str(), "choices" | "literals") {
+                "text"
+            } else {
+                "japanese"
+            };
+            let jp_bytes = optional(&file.with_extension("jp.jsonl"))?;
+            let jp = field(
+                parse_rows(jp_bytes.as_deref().unwrap_or_default(), &jp_name)?,
+                jp_field,
+            );
             let human = reference("human.jsonl", "human")?;
             let empty = documents::SceneInfo::default();
             let meta = id
@@ -275,8 +291,20 @@ impl Review {
             scene.index();
             if let Some(oid) = proposal {
                 let remote = rows(oid)?;
-                let old_jp = proposals::japanese(&snapshots[&base], path)?;
-                let remote_jp = proposals::japanese(&snapshots[oid], path)?;
+                let old_jp = proposals::japanese(
+                    &snapshots[&base],
+                    &jp_name,
+                    jp_field,
+                    jp_bytes.as_deref(),
+                    &scene.jp,
+                )?;
+                let remote_jp = proposals::japanese(
+                    &snapshots[oid],
+                    &jp_name,
+                    jp_field,
+                    jp_bytes.as_deref(),
+                    &scene.jp,
+                )?;
                 scene.offers = Some(proposals::compare(
                     &scene,
                     &base_rows,

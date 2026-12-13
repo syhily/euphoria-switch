@@ -79,18 +79,23 @@ pub fn load(
     args.extend(dirs);
     let log = git::text(root, &args)?;
     let mut seen = BTreeSet::new();
+    // A file that repeats the last revision read adds no history for its rows.
+    let mut last: Option<std::borrow::Cow<corpus::Snapshot>> = None;
     for rev in [head, base].into_iter().chain(log.lines()) {
         if !seen.insert(rev) {
             continue;
         }
-        let extra;
-        let snapshot = if let Some(files) = snapshots.get(rev) {
-            files
-        } else {
-            extra = git::snapshot(root, rev, dirs)?;
-            &extra
+        let snapshot = match snapshots.get(rev) {
+            Some(files) => std::borrow::Cow::Borrowed(files),
+            None => std::borrow::Cow::Owned(git::snapshot(root, rev, dirs)?),
         };
-        for (path, bytes) in snapshot {
+        for (path, bytes) in snapshot.iter() {
+            if last
+                .as_ref()
+                .is_some_and(|previous| previous.get(path) == Some(bytes))
+            {
+                continue;
+            }
             let Some(stem) = path.strip_suffix(".jsonl") else {
                 continue;
             };
@@ -121,6 +126,7 @@ pub fn load(
                 }
             }
         }
+        last = Some(snapshot);
     }
     Ok(json!(entries))
 }

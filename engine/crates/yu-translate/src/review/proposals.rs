@@ -116,20 +116,24 @@ pub fn compare(
     offers
 }
 
-pub fn japanese(snapshot: &corpus::Snapshot, path: &str) -> Result<BTreeMap<String, String>> {
-    let name = path
-        .strip_suffix(".jsonl")
-        .context("无效译稿路径")?
-        .to_string()
-        + ".jp.jsonl";
-    Ok(field(
-        parse_rows(snapshot.get(&name).map_or(&[], Vec::as_slice), &name)?,
-        if AUX.contains(&path) {
-            "text"
-        } else {
-            "japanese"
-        },
-    ))
+/// The reference file that sits next to a manuscript, as Git snapshots name it.
+pub fn reference_name(path: &str, suffix: &str) -> String {
+    format!("{}{suffix}", path.strip_suffix(".jsonl").unwrap_or(path))
+}
+
+/// Japanese text of one revision, reusing the working-tree parse when the bytes are the same.
+pub fn japanese(
+    snapshot: &corpus::Snapshot,
+    name: &str,
+    field_name: &str,
+    work: Option<&[u8]>,
+    parsed: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, String>> {
+    let bytes: &[u8] = snapshot.get(name).map_or(&[], Vec::as_slice);
+    if bytes == work.unwrap_or_default() {
+        return Ok(parsed.clone());
+    }
+    Ok(field(parse_rows(bytes, name)?, field_name))
 }
 
 pub fn current(root: &Path, pr: &git::PullRequest) -> Result<()> {
