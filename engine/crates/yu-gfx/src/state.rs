@@ -6557,15 +6557,6 @@ impl GfxState {
         let Some(surface) = surface else {
             return false;
         };
-        if previous.is_none()
-            && (self.image_source_counts.contains_key(target)
-                || self
-                    .copy_log
-                    .iter()
-                    .any(|copy| copy.source.layer() == Some(target)))
-        {
-            return false;
-        }
         let canvas = surface.canvas();
         if matches!(edit, SurfaceEdit::Meido(_)) && !surface.can_tint_glyph() {
             return false;

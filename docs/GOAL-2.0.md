@@ -1,11 +1,11 @@
-# Switch 2.0.0 开发 Goal · G037
+# Switch 2.0.0 开发 Goal · G038
 
 唯一执行入口。沿用持续 Goal：AOT、渲染、资源、验证、工程质量和平台六项均有可复核的通过证据，满足[技术验收表](RENDER-2.0.md)，未解释回归为零。未经用户确认不得改硬门槛、扩大发布范围或删除未完成任务。
 
 ## 恢复检查点
 
-- 第一阶段 · G037：沿用 G025 `9ce0f51` 锁定的[原作者讨论](https://github.com/NotFaceGUI/yuris-kernel/issues/14#issuecomment-7669764335)与架构约束。统一有界版本管线已覆盖组/屏幕输入、文字、普通/组转场及屏幕内区域 COPY；契约键按输入修订缓存。[最近验收](RENDER-2.0.md#最近验收)。
-- 下一项 G038：R6 核销 `copy_log`、`image_log`、`capture_screen_snapshot` 和 `GfxCapture::replay_snapshot` 的最后读者。删除已迁移范围的历史构造、索引和重复元数据，未迁移功能保留明列回退并给出命中证据。字段级局部修订、祖先传播、跨读静态复用与 GPU 原生批量执行继续单列。
+- 第一阶段 · G038：沿用 G025 `9ce0f51` 锁定的[原作者讨论](https://github.com/NotFaceGUI/yuris-kernel/issues/14#issuecomment-7669764335)与架构约束。统一有界版本管线已覆盖组/屏幕输入、文字、转场及区域 COPY；删除历史引用对写时复制的保守阻断。[最近验收](RENDER-2.0.md#最近验收)。
+- 下一项 G039：真实回放仍有 9 条 `BT.OPP.TMP → 按钮` COPY2 及 SIZE/RECTPAINT 历史链。为临时层当前结果建立可恢复冻结版本，区分已应用与未应用图像操作，迁移这些按钮 COPY 后删除对应日志和重放。字段级局部修订、跨读静态复用、GPU 原生批量执行及剩余 R6 继续单列。
 
 ## 固定架构
 
