@@ -4570,10 +4570,22 @@ impl GfxState {
 
     fn freeze_filled_group(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
         let group = self.nodes.get(source)?;
-        let size = group
-            .layer
-            .group_size()
-            .unwrap_or_else(|| viewport_to_size(self.config.viewport));
+        let screen = self.is_main_group(source);
+        let size = if screen {
+            if self.windows.get(&0).is_some_and(|w| !w.visible)
+                || self.movie_overlay.is_some()
+                || self.subtitle_overlay.is_some()
+                || !matches!(region, CopyRegion::Full)
+            {
+                return None;
+            }
+            viewport_to_size(self.config.viewport)
+        } else {
+            group
+                .layer
+                .group_size()
+                .unwrap_or_else(|| viewport_to_size(self.config.viewport))
+        };
         let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
         if x0 < 0 || y0 < 0 || x1 < x0 || y1 < y0 || x1 >= i64::from(size.width) || y1 >= i64::from(size.height) {
             return None;
@@ -4582,7 +4594,8 @@ impl GfxState {
             width: (x1 - x0 + 1) as u32,
             height: (y1 - y0 + 1) as u32,
         };
-        let mut result = crate::FrozenSurface::Fill(crate::FrozenFill::new(output, [0; 4])?);
+        let clear = if screen { self.config.clear.rgba } else { [0; 4] };
+        let mut result = crate::FrozenSurface::Fill(crate::FrozenFill::new(output, clear)?);
         let mut rects = smallvec::SmallVec::<[([u8; 4], (i64, i64, i64, i64)); 8]>::new();
         for id in self.child_order(group).iter() {
             let node = self.nodes.get(id)?;
@@ -4617,6 +4630,9 @@ impl GfxState {
             let right = left.checked_add(i64::from(extent.width) - 1)?;
             let bottom = top.checked_add(i64::from(extent.height) - 1)?;
             rects.push((fill.rgba, (left, top, right, bottom)));
+        }
+        if screen && rects.is_empty() {
+            return None;
         }
         for (color, rect) in rects {
             result = result.repaint(crate::surface::Paint::Color(color), Some(rect));
@@ -4681,7 +4697,7 @@ impl GfxState {
         } else {
             CopyRegion::Full
         };
-        let group_surface = if source_is_group && !source_is_screen && !texture_copy {
+        let group_surface = if source_is_group && !texture_copy {
             self.freeze_filled_group(source, region)
         } else {
             None
@@ -4767,7 +4783,7 @@ impl GfxState {
         } else {
             None
         };
-        if !texture_copy && !source_is_screen && !source_missing {
+        if !texture_copy && !source_missing && (!source_is_screen || screen_snapshot.is_some()) {
             let frozen = if source_is_group {
                 group_surface
             } else {

@@ -101,7 +101,7 @@ pub(super) struct Stats {
 
 impl Stats {
     fn missing_consumers(&self) -> Option<String> {
-        for source in ["GROUP", "TEXT"] {
+        for source in ["GROUP", "TEXT", "SCREEN"] {
             for op in [
                 "COPY",
                 "COPY2",
@@ -131,6 +131,20 @@ impl Stats {
         let (mut prev, mut prev2) = (None, None);
         for &step in steps {
             let op = match step {
+                ScreenTile(..) => {
+                    live[1] = true;
+                    visible[1] = true;
+                    "SCREEN_TILE"
+                }
+                ScreenCopy(attrs) => {
+                    live[3] = true;
+                    visible[3] = true;
+                    if attrs {
+                        "SCREEN_COPY"
+                    } else {
+                        "SCREEN_COPY2"
+                    }
+                }
                 Child(..) => "GROUP_CHILD",
                 Tint(..) => "GROUP_PAINT",
                 DropGroup => "GROUP_END",
@@ -233,6 +247,8 @@ impl Stats {
                 *self.consumers.entry((source, op)).or_default() += 1;
             }
             match step {
+                ScreenTile(..) => sources[1] = None,
+                ScreenCopy(_) => sources[3] = Some("SCREEN"),
                 GroupCopy(i, ..) => sources[i] = Some("GROUP"),
                 Text(i, ..) => sources[i] = Some("TEXT"),
                 Swap(a, b) => sources.swap(a, b),

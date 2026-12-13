@@ -27,6 +27,8 @@ enum Step {
     Child(usize, i64, i64, i64, bool),
     Tint(usize, u32),
     GroupCopy(usize, bool, Option<Rect>),
+    ScreenTile(i64, i64),
+    ScreenCopy(bool),
     DropGroup,
     End(usize),
     Show(usize, bool),
@@ -119,6 +121,7 @@ struct Model {
     visible: [bool; 4],
     alpha: [i64; 4],
     children: [Option<PanelChild>; 2],
+    tile: Option<(i64, i64)>,
 }
 
 impl Model {
@@ -132,12 +135,39 @@ impl Model {
             visible: [true; 4],
             alpha: [256; 4],
             children: [None; 2],
+            tile: None,
         }
     }
 
     fn execute(&mut self, step: Step) -> Option<()> {
         let (w, h) = (self.w, self.h);
         match step {
+            ScreenTile(x, y) => {
+                self.tile = Some((x, y));
+                self.layers[1] = Some([0, 0, 0, 255].repeat(4));
+                self.sizes[1] = (2, 2);
+                self.visible[1] = true;
+                self.alpha[1] = 256;
+            }
+            ScreenCopy(_) => {
+                let (x, y) = self.tile?;
+                let mut pixels = self.layers[0].as_ref()?.clone();
+                let tile = self.layers[1].as_ref()?;
+                if self.sizes[0] != (w, h) || self.sizes[1] != (2, 2) {
+                    return None;
+                }
+                for (n, pixel) in tile.chunks_exact(4).enumerate() {
+                    let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
+                    if (0..w as i64).contains(&dx) && (0..h as i64).contains(&dy) {
+                        let start = (dy as usize * w + dx as usize) * 4;
+                        pixels[start..start + 4].copy_from_slice(pixel);
+                    }
+                }
+                self.layers[3] = Some(pixels);
+                self.sizes[3] = (w, h);
+                self.visible[3] = true;
+                self.alpha[3] = 256;
+            }
             Text(i, glyph, x, y) => {
                 let pixels = self.layers[i].as_mut()?;
                 let (width, height) = self.sizes[i];
@@ -331,6 +361,27 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
     let mut bounds = None;
     let child = |i: usize| Value::Str([b"panel/a", b"panel/b"][i].to_vec());
     match step {
+        ScreenTile(x, y) => {
+            let cg = |key, value| arg(table, "CG", key, value);
+            return call(
+                frame,
+                "CG",
+                vec![
+                    cg("ID", id(1)),
+                    cg("FILE", Value::Str(Vec::new())),
+                    cg("SX", Value::Int(2)),
+                    cg("SY", Value::Int(2)),
+                    cg("X", Value::Int(x)),
+                    cg("Y", Value::Int(y)),
+                    cg("Z", Value::Int(1)),
+                ],
+            );
+        }
+        ScreenCopy(attrs) => args.extend([
+            act("ID", Value::Str(b":/W0/".to_vec())),
+            act("ID2", id(3)),
+            act(if attrs { "COPY" } else { "COPY2" }, Value::Int(1)),
+        ]),
         Text(i, glyph, x, y) => args.extend([
             act("ID", id(i)),
             act("TEXT", Value::Int(1)),
@@ -1219,6 +1270,37 @@ fn gpu_command_oracle() {
 }
 
 #[test]
+fn screen_snapshot_uses_command_pixels_and_survives_source_deletion() {
+    let mut runner = Runner::new(false);
+    for attrs in [true, false] {
+        let steps = [
+            Canvas(0, (3, 3)),
+            Modify(0, Paint(1, 0xff0000, None)),
+            Render,
+            Modify(0, Paint(1, 0x00ff00, None)),
+            ScreenTile(1, -1),
+            Modify(1, Paint(1, 0x0000ff, None)),
+            ScreenCopy(attrs),
+            End(0),
+            End(1),
+            Render,
+        ];
+        assert!(legal(&steps));
+        let mut model = Model::new((3, 3), 0);
+        for step in steps {
+            model.execute(step).unwrap();
+        }
+        let green = [0, 255, 0, 255];
+        let blue = [0, 0, 255, 255];
+        assert_eq!(
+            model.layers[3],
+            Some([green, blue, blue, green, green, green, green, green, green].concat())
+        );
+        runner.run((3, 3), 0, &steps).unwrap();
+    }
+}
+
+#[test]
 fn reject_skips_unsupported_commands_and_pixel_corruption() {
     let mut runner = Runner::new(false);
     let gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
@@ -1272,9 +1354,38 @@ impl Rng {
     }
 }
 
+fn consume_source(rng: &mut Rng, size: (usize, usize), src: usize, dst: usize) -> Step {
+    match rng.take(10) {
+        0 => Modify(src, H),
+        1 => Modify(src, V),
+        2 => Modify(src, Invert),
+        3 | 4 => Copy(src, dst, rng.take(2) == 0, Some(rng.rect(size))),
+        5 | 6 => Merge(
+            src,
+            dst,
+            rng.take(2) == 0,
+            rng.take(5) as i64 - 2,
+            rng.take(5) as i64 - 2,
+        ),
+        7 => Mask(src, 2),
+        _ => Scale(src, (1 + rng.take(7), 1 + rng.take(6)), rng.take(2) == 0, None),
+    }
+}
+
 fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     let (w, h) = size;
+    let background = rng.next();
     let mut steps = vec![
+        Canvas(0, size),
+        Modify(0, Paint(1, background, None)),
+        Render,
+        Modify(0, Paint(1, !background, None)),
+        ScreenTile(rng.take(w + 1) as i64 - 1, rng.take(h + 1) as i64 - 1),
+        Modify(1, Paint(1, rng.next(), None)),
+        ScreenCopy(rng.take(2) == 0),
+        Modify(0, Paint(1, background, None)),
+        End(1),
+        End(0),
         Canvas(0, size),
         Modify(0, Paint(3, rng.next(), None)),
         Text(
@@ -1285,6 +1396,11 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         ),
         Create(2),
     ];
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.push(consume_source(rng, size, 3, 2));
+    steps.push(Merge(3, 2, rng.take(2) == 0, 0, 0));
     let x = rng.take(w) as i64;
     let y = rng.take(h) as i64;
     let z = rng.take(3) as i64 - 1;
@@ -1309,23 +1425,8 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     }
     let order = if rng.take(2) == 0 { [0, 1] } else { [1, 0] };
     for src in order {
-        let dst = if matches!(steps.last(), Some(Render)) { 2 } else { 3 };
-        let op = match rng.take(10) {
-            0 => Modify(src, H),
-            1 => Modify(src, V),
-            2 => Modify(src, Invert),
-            3 | 4 => Copy(src, dst, rng.take(2) == 0, Some(rng.rect(size))),
-            5 | 6 => Merge(
-                src,
-                dst,
-                rng.take(2) == 0,
-                rng.take(5) as i64 - 2,
-                rng.take(5) as i64 - 2,
-            ),
-            7 => Mask(src, 2),
-            _ => Scale(src, (1 + rng.take(7), 1 + rng.take(6)), rng.take(2) == 0, None),
-        };
-        steps.push(op);
+        let dst = 2 + rng.take(2);
+        steps.push(consume_source(rng, size, src, dst));
     }
     let (a, b) = (order[0], order[1]);
     if rng.take(2) == 0 {
@@ -1418,6 +1519,22 @@ fn legal(steps: &[Step]) -> bool {
     let mut children = [0; 2];
     for (index, &step) in steps.iter().enumerate() {
         match step {
+            ScreenTile(..) if live == [true, false, false, false] => live[1] = true,
+            ScreenCopy(_)
+                if live == [true, true, false, false]
+                    && children == [0; 2]
+                    && matches!(
+                        &steps[..index],
+                        [
+                            ..,
+                            Modify(0, Paint(1, _, None)),
+                            ScreenTile(..),
+                            Modify(1, Paint(1, _, None))
+                        ]
+                    ) =>
+            {
+                live[3] = true
+            }
             Child(i, ..) if children[i] == 0 => children[i] = 1,
             Tint(i, _) if children[i] > 0 => children[i] = 2,
             GroupCopy(i, ..) if children == [2; 2] => live[i] = true,
