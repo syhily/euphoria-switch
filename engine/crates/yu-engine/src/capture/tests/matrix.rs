@@ -23,6 +23,11 @@ enum Change {
 enum Step {
     Create(usize),
     Canvas(usize, (usize, usize)),
+    Text(usize, u8, i64, i64),
+    Child(usize, i64, i64, i64, bool),
+    Tint(usize, u32),
+    GroupCopy(usize, bool, Option<Rect>),
+    DropGroup,
     End(usize),
     Show(usize, bool),
     Alpha(usize, i64),
@@ -94,6 +99,15 @@ fn reference_scale(
     out
 }
 
+#[derive(Clone, Copy)]
+struct PanelChild {
+    x: i64,
+    y: i64,
+    z: i64,
+    visible: bool,
+    color: Option<[u8; 4]>,
+}
+
 // This model owns flat byte arrays. It never reads engine frame, texture or operation types.
 #[derive(Clone)]
 struct Model {
@@ -104,6 +118,7 @@ struct Model {
     sizes: [(usize, usize); 4],
     visible: [bool; 4],
     alpha: [i64; 4],
+    children: [Option<PanelChild>; 2],
 }
 
 impl Model {
@@ -116,12 +131,73 @@ impl Model {
             sizes: [(w, h); 4],
             visible: [true; 4],
             alpha: [256; 4],
+            children: [None; 2],
         }
     }
 
     fn execute(&mut self, step: Step) -> Option<()> {
         let (w, h) = (self.w, self.h);
         match step {
+            Text(i, glyph, x, y) => {
+                let pixels = self.layers[i].as_mut()?;
+                let (width, height) = self.sizes[i];
+                for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
+                    let dx = (n % width) as i64 - x;
+                    let dy = (n / width) as i64 - y;
+                    let color = match (dx, dy) {
+                        (0, 0) | (1, 1) => [glyph, 85, 170, 128],
+                        (1, 0) => [0; 4],
+                        (0, 1) => [32, 64, 96, 255],
+                        _ => continue,
+                    };
+                    dst.copy_from_slice(&color);
+                }
+                debug_assert_eq!(pixels.len(), width * height * 4);
+            }
+            Child(i, x, y, z, visible) => {
+                if self.children[i].is_some() {
+                    return None;
+                }
+                self.children[i] = Some(PanelChild {
+                    x,
+                    y,
+                    z,
+                    visible,
+                    color: None,
+                });
+            }
+            Tint(i, rgb) => {
+                let [_, r, g, b] = rgb.to_be_bytes();
+                self.children[i].as_mut()?.color = Some([r, g, b, 255]);
+            }
+            GroupCopy(dst, attrs, region) => {
+                let [left, top, right, bottom] = region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+                let mut pixels = Vec::new();
+                let [Some(a), Some(b)] = self.children else { return None };
+                a.color?;
+                b.color?;
+                for y in top..=bottom {
+                    for x in left..=right {
+                        let topmost = [a, b]
+                            .into_iter()
+                            .filter(|c| c.visible && (0..2).contains(&(x - c.x)) && (0..2).contains(&(y - c.y)))
+                            .max_by_key(|c| c.z);
+                        pixels.extend(topmost.and_then(|c| c.color).unwrap_or_default());
+                    }
+                }
+                if attrs || self.layers[dst].is_none() {
+                    self.visible[dst] = true;
+                    self.alpha[dst] = 256;
+                }
+                self.sizes[dst] = ((right - left + 1) as usize, (bottom - top + 1) as usize);
+                self.layers[dst] = Some(pixels);
+            }
+            DropGroup => {
+                if self.children.iter().all(Option::is_none) {
+                    return None;
+                }
+                self.children = [None; 2];
+            }
             Create(i) => {
                 self.sizes[i] = (w, h);
                 self.layers[i] = Some(fixture(w, h, self.seed, i));
@@ -253,7 +329,52 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
     let act = |key, value| arg(table, "CGACT", key, value);
     let mut args = Vec::new();
     let mut bounds = None;
+    let child = |i: usize| Value::Str([b"panel/a", b"panel/b"][i].to_vec());
     match step {
+        Text(i, glyph, x, y) => args.extend([
+            act("ID", id(i)),
+            act("TEXT", Value::Int(1)),
+            act("SETSTR", Value::Str(vec![glyph])),
+            act("X", Value::Int(x)),
+            act("Y", Value::Int(y)),
+        ]),
+        Child(i, x, y, z, show) => {
+            let cg = |key, value| arg(table, "CG", key, value);
+            return call(
+                frame,
+                "CG",
+                vec![
+                    cg("ID", child(i)),
+                    cg("FILE", Value::Str(Vec::new())),
+                    cg("SX", Value::Int(2)),
+                    cg("SY", Value::Int(2)),
+                    cg("X", Value::Int(x)),
+                    cg("Y", Value::Int(y)),
+                    cg("Z", Value::Int(z)),
+                    cg("E", Value::Int(i64::from(show))),
+                ],
+            );
+        }
+        Tint(i, color) => args.extend([
+            act("ID", child(i)),
+            act("RECTPAINT", Value::Int(1)),
+            act("SET", Value::Int(i64::from(color))),
+        ]),
+        GroupCopy(dst, attrs, rect) => {
+            args.extend([
+                act("ID", Value::Str(b"panel/".to_vec())),
+                act("ID2", id(dst)),
+                act(if attrs { "COPY" } else { "COPY2" }, Value::Int(1)),
+            ]);
+            bounds = rect;
+        }
+        DropGroup => {
+            return call(
+                frame,
+                "CGEND",
+                vec![arg(table, "CGEND", "ID", Value::Str(b"panel/".to_vec()))],
+            )
+        }
         Create(i) => {
             return call(
                 frame,
@@ -501,6 +622,23 @@ impl Runner {
             .as_ref()
             .map_or_else(|| self.soft.textures(), WgpuRenderer::textures);
         gfx.set_resident_assets(store.resident_assets());
+        gfx.set_text_rasterizer(|draw| {
+            let glyph = *draw.bytes.first()?;
+            let ink = [glyph, 85, 170, 128];
+            Some(crate::engine::text_paint(vec![yu_render::core::GlyphPlacement {
+                x: draw.x as i32,
+                y: draw.y as i32,
+                blend: false,
+                image: Arc::new(yu_font::GlyphImage {
+                    width: 2,
+                    height: 2,
+                    left: 0,
+                    top: 0,
+                    advance: 512,
+                    rgba: [ink, [0; 4], [32, 64, 96, 255], ink].concat(),
+                }),
+            }]))
+        });
         let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
         for (i, key) in NAMES.iter().enumerate() {
             gfx.set_asset_size(
@@ -1134,6 +1272,76 @@ impl Rng {
     }
 }
 
+fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
+    let (w, h) = size;
+    let mut steps = vec![
+        Canvas(0, size),
+        Modify(0, Paint(3, rng.next(), None)),
+        Text(
+            0,
+            b'A' + rng.take(26) as u8,
+            rng.take(w + 1) as i64 - 1,
+            rng.take(h + 1) as i64 - 1,
+        ),
+        Create(2),
+    ];
+    let x = rng.take(w) as i64;
+    let y = rng.take(h) as i64;
+    let z = rng.take(3) as i64 - 1;
+    steps.extend([
+        Child(0, x, y, z, true),
+        Tint(0, rng.next()),
+        Child(1, x - rng.take(2) as i64, y - rng.take(2) as i64, 0, rng.take(3) != 0),
+        Tint(1, rng.next()),
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    let crop = [rng.take(w) as i64, rng.take(h) as i64, w as i64 - 1, h as i64 - 1];
+    steps.extend([
+        GroupCopy(3, rng.take(2) == 0, Some(crop)),
+        Tint(0, rng.next()),
+        GroupCopy(1, rng.take(2) == 0, None),
+        DropGroup,
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    let order = if rng.take(2) == 0 { [0, 1] } else { [1, 0] };
+    for src in order {
+        let dst = if matches!(steps.last(), Some(Render)) { 2 } else { 3 };
+        let op = match rng.take(10) {
+            0 => Modify(src, H),
+            1 => Modify(src, V),
+            2 => Modify(src, Invert),
+            3 | 4 => Copy(src, dst, rng.take(2) == 0, Some(rng.rect(size))),
+            5 | 6 => Merge(
+                src,
+                dst,
+                rng.take(2) == 0,
+                rng.take(5) as i64 - 2,
+                rng.take(5) as i64 - 2,
+            ),
+            7 => Mask(src, 2),
+            _ => Scale(src, (1 + rng.take(7), 1 + rng.take(6)), rng.take(2) == 0, None),
+        };
+        steps.push(op);
+    }
+    let (a, b) = (order[0], order[1]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        Merge(a, b, rng.take(2) == 0, rng.take(3) as i64 - 1, 0),
+        Swap(0, 1),
+        Copy(a, 2, false, None),
+        End(a),
+        Modify(2, [H, V, Invert][rng.take(3)]),
+        Render,
+    ]);
+    steps
+}
+
 fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     let mut rng = Rng(seed);
     let mut steps = vec![
@@ -1197,14 +1405,27 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         Mask(0, dst),
         End(0),
         Render,
+        End(1),
+        End(2),
+        End(3),
     ]);
+    steps.extend(source_mix(&mut rng, size));
     steps
 }
 
 fn legal(steps: &[Step]) -> bool {
     let mut live = [false; 4];
-    for &step in steps {
+    let mut children = [0; 2];
+    for (index, &step) in steps.iter().enumerate() {
         match step {
+            Child(i, ..) if children[i] == 0 => children[i] = 1,
+            Tint(i, _) if children[i] > 0 => children[i] = 2,
+            GroupCopy(i, ..) if children == [2; 2] => live[i] = true,
+            DropGroup if children != [0; 2] => children = [0; 2],
+            Text(i, ..)
+                if live[i]
+                    && matches!(&steps[..index], [.., Canvas(a, _), Modify(b, Paint(3, _, None))] if *a == i && *b == i) =>
+                {}
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,

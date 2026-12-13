@@ -73,6 +73,18 @@ fn records_ordered_operations_and_frame_boundaries() {
     assert_eq!(stats.triples[&["HORIZONTAL", "FRAME", "CGEND"]], 1);
 }
 
+#[test]
+fn random_sources_reach_real_consumers() {
+    let mut stats = Stats::default();
+    let mut runner = Runner::new(false);
+    for seed in 0..256 {
+        check_seed(&mut runner, seed, &mut stats).unwrap();
+    }
+    assert_eq!(stats.missing_consumers(), None);
+    stats.consumers.remove(&("GROUP", "COPY2"));
+    assert!(stats.missing_consumers().is_some());
+}
+
 use std::collections::BTreeMap;
 type OpName = &'static str;
 
@@ -84,17 +96,56 @@ pub(super) struct Stats {
     pub(super) pairs: BTreeMap<[OpName; 2], u64>,
     pub(super) triples: BTreeMap<[OpName; 3], u64>,
     states: BTreeMap<(OpName, u8, u8, bool), u64>,
+    consumers: BTreeMap<(OpName, OpName), u64>,
 }
 
 impl Stats {
+    fn missing_consumers(&self) -> Option<String> {
+        for source in ["GROUP", "TEXT"] {
+            for op in [
+                "COPY",
+                "COPY2",
+                "MERGE",
+                "MERGE2",
+                "HORIZONTAL",
+                "VERTICAL",
+                "REVERSE",
+                "MID",
+                "SIZE",
+                "SIZE2",
+            ] {
+                if !self.consumers.contains_key(&(source, op)) {
+                    return Some(format!("missing source consumer: {source} → {op}"));
+                }
+            }
+        }
+        None
+    }
+
     pub(super) fn record(&mut self, steps: &[Step]) {
         self.sequences += 1;
         let mut live = [false; 4];
         let mut visible = [true; 4];
+        let mut sources = [None; 4];
         let mut rendered = false;
         let (mut prev, mut prev2) = (None, None);
         for &step in steps {
             let op = match step {
+                Child(..) => "GROUP_CHILD",
+                Tint(..) => "GROUP_PAINT",
+                DropGroup => "GROUP_END",
+                GroupCopy(i, attrs, _) => {
+                    if attrs || !live[i] {
+                        visible[i] = true;
+                    }
+                    live[i] = true;
+                    if attrs {
+                        "GROUP_COPY"
+                    } else {
+                        "GROUP_COPY2"
+                    }
+                }
+                Text(..) => "TEXT",
                 Create(i) | Canvas(i, _) => {
                     live[i] = true;
                     visible[i] = true;
@@ -172,6 +223,30 @@ impl Stats {
                     "FRAME"
                 }
             };
+            let input = match step {
+                Copy(src, ..) | Modify(src, _) | Scale(src, ..) | ScaleTo(src, ..) | Merge(src, ..) | Mask(src, _) => {
+                    sources[src]
+                }
+                _ => None,
+            };
+            if let Some(source) = input {
+                *self.consumers.entry((source, op)).or_default() += 1;
+            }
+            match step {
+                GroupCopy(i, ..) => sources[i] = Some("GROUP"),
+                Text(i, ..) => sources[i] = Some("TEXT"),
+                Swap(a, b) => sources.swap(a, b),
+                Create(i)
+                | Canvas(i, _)
+                | End(i)
+                | Copy(_, i, ..)
+                | ScaleTo(_, i, ..)
+                | Scale(i, ..)
+                | Modify(i, _)
+                | Merge(_, i, ..)
+                | Mask(_, i) => sources[i] = None,
+                _ => {}
+            }
             self.commands += u64::from(!matches!(step, Render));
             let mut layers = 0u8;
             let mut shown = 0u8;
@@ -226,7 +301,11 @@ pub(super) fn run(tier: &str) {
         .as_nanos();
     let path = root.join(format!("{tier}-{}-{}-{stamp}.tsv", seeds.start, seeds.end));
     let mut log = fs::File::create_new(&path).unwrap();
-    let version = Sha256::digest(include_bytes!("../matrix.rs"));
+    let version = Sha256::new()
+        .chain_update(include_bytes!("../matrix.rs"))
+        .chain_update(include_bytes!("merge.rs"))
+        .chain_update(include_bytes!("campaign.rs"))
+        .finalize();
     let commit = git(&["rev-parse", "HEAD"]);
     let modified = !git(&["status", "--porcelain", "--", "src/capture.rs", "src/capture/tests"]).is_empty();
     writeln!(
@@ -260,6 +339,10 @@ pub(super) fn run(tier: &str) {
     );
     let mut log = std::io::BufWriter::new(log);
     writeln!(log, "{summary}").unwrap();
+    let failure = failure.or_else(|| stats.missing_consumers());
+    for ((source, op), n) in stats.consumers {
+        writeln!(log, "consumer\t{source}\t{op}\t{n}").unwrap();
+    }
     for ((op, live, visible, rendered), n) in stats.states {
         writeln!(log, "state\t{op}\t{live:04b}\t{visible:04b}\t{rendered}\t{n}").unwrap();
     }

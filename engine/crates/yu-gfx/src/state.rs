@@ -4568,6 +4568,62 @@ impl GfxState {
         released
     }
 
+    fn freeze_filled_group(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
+        let group = self.nodes.get(source)?;
+        let size = group
+            .layer
+            .group_size()
+            .unwrap_or_else(|| viewport_to_size(self.config.viewport));
+        let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
+        if x0 < 0 || y0 < 0 || x1 < x0 || y1 < y0 || x1 >= i64::from(size.width) || y1 >= i64::from(size.height) {
+            return None;
+        }
+        let output = SizeU32 {
+            width: (x1 - x0 + 1) as u32,
+            height: (y1 - y0 + 1) as u32,
+        };
+        let mut result = crate::FrozenSurface::Fill(crate::FrozenFill::new(output, [0; 4])?);
+        let mut rects = smallvec::SmallVec::<[([u8; 4], (i64, i64, i64, i64)); 8]>::new();
+        for id in self.child_order(group).iter() {
+            let node = self.nodes.get(id)?;
+            let layer = &node.layer;
+            if !node.children.is_empty() || layer.is_group() {
+                return None;
+            }
+            if !layer.visible || layer.alpha <= 0 {
+                continue;
+            }
+            let (x, y) = (layer.transform.x, layer.transform.y);
+            if layer.status != LayerStatus::Executable
+                || layer.alpha != 256
+                || layer.blend != BlendMode::Normal
+                || !layer.transform.affine.is_default()
+                || x.fract() != 0.0
+                || y.fract() != 0.0
+                || layer.mask.is_some()
+                || layer.transition.is_some()
+                || layer.clip.is_some()
+                || !layer.parts.is_empty()
+            {
+                return None;
+            }
+            let fill = self.layer_fill(id)?;
+            if fill.covered != fill.canvas || fill.rgba[3] != 255 {
+                return None;
+            }
+            let extent = layer.image_size().unwrap_or(fill.display);
+            let left = (x as i64).checked_sub(x0)?;
+            let top = (y as i64).checked_sub(y0)?;
+            let right = left.checked_add(i64::from(extent.width) - 1)?;
+            let bottom = top.checked_add(i64::from(extent.height) - 1)?;
+            rects.push((fill.rgba, (left, top, right, bottom)));
+        }
+        for (color, rect) in rects {
+            result = result.repaint(crate::surface::Paint::Color(color), Some(rect));
+        }
+        Some(result)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn cgact_copy(
         &mut self,
@@ -4614,6 +4670,22 @@ impl GfxState {
         }
 
         let source_is_screen = source_is_group && self.is_main_group(source);
+        let texture_copy = matches!(kind, CopyKind::TexCopy | CopyKind::TexSsCopy);
+        let region = if x.is_some() || y.is_some() || x2.is_some() || y2.is_some() {
+            CopyRegion::Partial {
+                x: x.map(|v| v.round() as i64),
+                y: y.map(|v| v.round() as i64),
+                x2: x2.map(|v| v.round() as i64),
+                y2: y2.map(|v| v.round() as i64),
+            }
+        } else {
+            CopyRegion::Full
+        };
+        let group_surface = if source_is_group && !source_is_screen && !texture_copy {
+            self.freeze_filled_group(source, region)
+        } else {
+            None
+        };
         if !self.nodes.contains_key(dest) {
             self.create_image(dest, TextureRef::None, None);
         }
@@ -4648,31 +4720,12 @@ impl GfxState {
             }
         }
 
-        let texture_copy = matches!(kind, CopyKind::TexCopy | CopyKind::TexSsCopy);
-
-        let screen_snapshot = if !texture_copy && source_is_group && self.is_main_group(source) {
+        let screen_snapshot = if !texture_copy && source_is_screen {
             self.capture_screen_snapshot()
         } else {
             None
         };
         let seq = self.next_texture_seq();
-
-        let (ci_x, ci_y, ci_x2, ci_y2) = (
-            x.map(|v| v.round() as i64),
-            y.map(|v| v.round() as i64),
-            x2.map(|v| v.round() as i64),
-            y2.map(|v| v.round() as i64),
-        );
-        let region = if ci_x.is_some() || ci_y.is_some() || ci_x2.is_some() || ci_y2.is_some() {
-            CopyRegion::Partial {
-                x: ci_x,
-                y: ci_y,
-                x2: ci_x2,
-                y2: ci_y2,
-            }
-        } else {
-            CopyRegion::Full
-        };
 
         let source_texture = if source_is_group {
             None
@@ -4714,11 +4767,15 @@ impl GfxState {
         } else {
             None
         };
-        if !texture_copy && !source_is_group && !source_missing {
-            let frozen = self.layer_surface(source).and_then(|surface| {
-                let (display, _) = snapshot_region_display(surface.size(), region)?;
-                Some(surface.copy_region(region, display))
-            });
+        if !texture_copy && !source_is_screen && !source_missing {
+            let frozen = if source_is_group {
+                group_surface
+            } else {
+                self.layer_surface(source).and_then(|surface| {
+                    let (display, _) = snapshot_region_display(surface.size(), region)?;
+                    Some(surface.copy_region(region, display))
+                })
+            };
             if let Some(surface) = frozen {
                 if matches!(surface, crate::FrozenSurface::Asset(_)) {
                     self.glyph_chains.remove(dest);
