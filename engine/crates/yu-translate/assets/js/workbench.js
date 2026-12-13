@@ -233,7 +233,8 @@ function keys(event) {
   if (k==='d') {deferEntry(key);return;}
   if (k === 'f') change(`${key} · 标记`, [patch('flags',key,state.flags[key] ? null : true)]);
   else if (k === 'o' || k === 'p') {
-    if (library.entries.get(key).entry.initialChange) setChoices(scene,[key],k === 'o' ? 'old' : 'new');
+    const entry=library.entries.get(key).entry;
+    if (entry.initialChange) setChoices(scene,[key],state.reviewMode==='blind'?blindBase(entry,k==='o'?'a':'b'):k === 'o' ? 'old' : 'new');
     else notify('该句两稿一致，可按 E 补改');
   }
   else if (k === 'r' && inspectTab === 'source') closeInspector();
@@ -262,7 +263,7 @@ function lineGutter(group) {
   for (const value of new Set(values)) {
     const entries = group.filter((_,index) => values[index] === value);
     const label = element('span','line-number',value);
-    if (review.pr && state.reviewMode!=='cold') {
+    if (review.pr && !['cold','blind'].includes(state.reviewMode)) {
       const tags=[...new Set(entries.map(e=>e.proposal?.status).filter(Boolean))];
       if (tags.length) label.append(element('small','pr-status',tags.join('、')));
     }

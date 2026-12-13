@@ -126,6 +126,9 @@ function inspect(key, tab = 'source', arg = '') {
     });
     body.append(fragments);
   }
+  if (state.reviewMode==='blind') {
+    blindInspector(body,scene,entry,paragraph);$('inspector').scrollTop=0;return;
+  }
   const nav = element('div','inspect-tabs');
   const cold = state.reviewMode === 'cold';
   for (const [id,label] of [['source','审校'],['edit','修改'],['lookup','查词'],['note','批注'],['preview','预览'],['history','版本']]) {

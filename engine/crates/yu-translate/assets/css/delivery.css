@@ -4,6 +4,8 @@
 #layout-items, #risk-groups { display:grid; gap:.35rem; max-height:32vh; overflow:auto; }
 #layout-items button, #risk-groups button { white-space:normal; text-align:start; }
 .risk-details label { display:block; }
+body[data-review-mode="blind"] :is(.bulk, .hint, .pr-status) { display:none; }
+body[data-review-mode="blind"] .side { background:transparent; color:inherit; }
 .term-hit { font:inherit; padding:0 .1em; color:var(--accent); text-decoration:underline dotted; }
 .term-guide > div { margin-block:.5rem; }
 .fusion label { display:block; padding-block:.35rem; cursor:pointer; }

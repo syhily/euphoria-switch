@@ -542,7 +542,7 @@ function refreshEntries() {
   const eligible=visible.filter(e=>e.initialChange && canBatch(scene,e,$('override').checked)).length;
   $('scope').textContent = `${count} 条变更 · 可批选 ${eligible}`;
   $('scene-old').disabled=$('scene-new').disabled=!eligible || state.reviewMode==='delivery';
-  $('scene-clear').disabled=!$('override').checked || !count || state.reviewMode==='delivery';
+  $('scene-clear').disabled=state.reviewMode==='blind'||!$('override').checked || !count || state.reviewMode==='delivery';
   for (const base of ['old','new']) $('scene-'+base).textContent=($('override').checked?'覆盖为':'剩余选')+baseLabel(base);
   updateProgress();
 }
@@ -772,6 +772,7 @@ message.value = state.message;
 message.oninput = () => { state.message = message.value; saveState(); updateProgress(); };
 $("apply-button").onclick = () => send(false, Object.assign({}, state.choices));
 $("commit-review").onclick = () => send(true, state.choices);
+review.constraints.modes.push({id:'blind',description:'按段随机交换两稿，点击片段或按 O / P 选择 A / B，选后揭示来源。'});
 review.constraints.modes.push({id:'focus',description:'连续阅读采用稿，点击一句对照各稿。'});
 bindProposal();
 if (offline) $("commit-context").textContent = "通过本机服务打开即可回写和提交";

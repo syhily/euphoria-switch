@@ -1,8 +1,8 @@
 const viewColumns = {
   compare: ['old','new'], original: ['jp','adopted'], triple: ['jp','old','adopted'], human: ['jp','human','adopted'],
-  focus:['final'], game: ['final'], final: ['final'], cold: ['final'], read: ['final'], voice: ['jp','adopted'], delivery: ['head','commit']
+  blind:['a','b'], focus:['final'], game: ['final'], final: ['final'], cold: ['final'], read: ['final'], voice: ['jp','adopted'], delivery: ['head','commit']
 };
-const columnNames = { human:'真人参考', old:'现有译稿', new:'工作稿', adopted:'当前采用稿', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
+const columnNames = { a:'译文 A', b:'译文 B', human:'真人参考', old:'现有译稿', new:'工作稿', adopted:'当前采用稿', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
 let preview = null, previewRequest = 0;
 
 function columns() {
@@ -37,6 +37,12 @@ function diffText(target, before, after, base) {
 }
 
 function columnText(part,scene,e,base) {
+  if (base==='a'||base==='b') {
+    const version=blindBase(e,base);
+    part.textContent=(version==='old'?e.before:e.after)??'（缺失）';
+    if (choicesFor(scene.id)[e.key]===version) part.classList.add('chosen');
+    return;
+  }
   const chosen = finalText(scene,e);
   const old = base === 'head' || base === 'commit' ? e.head : e.before;
   const next = base === 'head' || base === 'commit' ? e.commitText : columns().indexOf('adopted') >= 0 ? chosen : e.after;
@@ -52,6 +58,7 @@ function columnText(part,scene,e,base) {
 }
 
 function canBatch(scene, e, force = false) {
+  if (state.reviewMode==='blind') return false;
   if (state.deferred[e.key] || state.locks[e.key] || state.finished[scene.id]) return false;
   if (review.pr && (e.proposal?.status!=='PR 修改'||e.constraints.some(c=>c.severity==='hard'&&c.after!=null))) return false;
   if (force) return true;
