@@ -917,20 +917,7 @@ impl GfxState {
                 },
             )
             .map(crate::FrozenSurface::Fill),
-            TextureRef::Asset(key) => self
-                .resident_assets
-                .freeze(key)
-                .or_else(|| {
-                    if !matches!(edit, Some(SurfaceEdit::Meido(_))) {
-                        return None;
-                    }
-                    let load = self.glyph_loader.as_ref()?;
-                    if self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {
-                        return None;
-                    }
-                    crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), load(key)?)
-                })
-                .map(crate::FrozenSurface::Asset),
+            TextureRef::Asset(key) => self.resident_assets.freeze(key).map(crate::FrozenSurface::Asset),
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
             _ => None,
         }
@@ -4739,7 +4726,7 @@ impl GfxState {
             && region.is_glyph_cell()
             && !self.nodes.get(dest).is_some_and(|n| n.layer.is_group())
         {
-            match self.freeze_glyph_sheet(source) {
+            match self.freeze_glyph_input(source, region) {
                 Ok(surface) => surface,
                 Err(()) => {
                     self.push_diag(
@@ -5487,21 +5474,28 @@ impl GfxState {
         self.snapshot_sources.remove(&copy_id);
     }
 
-    fn freeze_glyph_sheet(&self, source: &LayerId) -> Result<Option<crate::FrozenSurface>, ()> {
-        let (Some(layer), Some(load)) = (self.layer(source), self.glyph_loader.as_ref()) else {
-            return Ok(None);
-        };
-        let TextureRef::Asset(key) = &layer.texture else {
+    fn freeze_glyph_input(&self, source: &LayerId, region: CopyRegion) -> Result<Option<crate::FrozenSurface>, ()> {
+        let Some(layer) = self.layer(source) else {
             return Ok(None);
         };
         if layer.visible || self.surface_has_pending_draws(source) {
             return Ok(None);
         }
-        self.resident_assets
-            .freeze(key)
-            .or_else(|| crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), load(key)?))
-            .map(|asset| Some(crate::FrozenSurface::Asset(asset)))
-            .ok_or(())
+        let TextureRef::Asset(key) = &layer.texture else {
+            return Ok(self.layer_surface(source));
+        };
+        if let Some(asset) = self.resident_assets.freeze(key) {
+            return Ok(Some(crate::FrozenSurface::Asset(asset)));
+        }
+        let Some(load) = self.glyph_loader.as_ref() else {
+            return Ok(None);
+        };
+        if region == CopyRegion::Full && self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {
+            return Ok(None);
+        }
+        let pixels = load(key).ok_or(())?;
+        let asset = crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
+        Ok(Some(crate::FrozenSurface::Asset(asset)))
     }
 
     fn glyph_cell_candidate(
@@ -5981,9 +5975,20 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Meido(_) | SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => {
-                self.layer_surface_with(target, Some(&edit))
-            }
+            (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
+                Ok(surface) => surface,
+                Err(()) => {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::TEXTURE_MISSING,
+                            format!("MEIDO could not freeze `{}`", target.display()),
+                        ),
+                    );
+                    return true;
+                }
+            },
+            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(&edit)),
             (_, _, SurfaceEdit::Mask(_)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(

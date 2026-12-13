@@ -2174,10 +2174,7 @@ fn cold_sheet_cases(runner: &mut Runner) {
     }
 }
 
-#[test]
-fn cold_sheet_failure_preserves_target_until_rebind() {
-    let table = screen_copy_table();
-    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+fn invalid_sheet(gfx: &mut GfxState) -> SharedCapture {
     let mut source = MemSource::new(Codec::Cp932);
     source.insert(b"A.png", b"invalid png".to_vec()).unwrap();
     let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
@@ -2185,7 +2182,67 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
         store,
         SharedMem::new(Codec::Cp932),
     ))));
-    bridge.connect_glyph_loader(&mut gfx);
+    bridge.connect_glyph_loader(gfx);
+    bridge
+}
+
+#[test]
+fn failed_meido_does_not_replay_on_rebound_pixels() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let bridge = invalid_sheet(&mut gfx);
+    let send = |gfx: &mut GfxState, steps: &[Step]| {
+        for &step in steps {
+            gfx.consume_events(&[event(&table, 1, step)]);
+        }
+    };
+    send(
+        &mut gfx,
+        &[
+            Canvas(0, (3, 3)),
+            Modify(0, Paint(3, 0xff0c2436, None)),
+            Copy(0, 1, false, None),
+            End(0),
+            Create(0),
+            Show(0, false),
+            CellTint(0, 0x000000),
+        ],
+    );
+    assert!(gfx.images().is_empty() && gfx.copies().is_empty());
+    assert!(gfx
+        .diagnostics()
+        .iter()
+        .any(|d| d.code == yu_gfx::error::code::TEXTURE_MISSING));
+    bridge
+        .0
+        .borrow_mut()
+        .soft
+        .textures_mut()
+        .insert_rgba(b"A", 1, 1, INK.to_vec());
+    send(
+        &mut gfx,
+        &[
+            End(0),
+            Create(0),
+            Show(0, false),
+            CellTint(0, 0x4080ff),
+            Copy(0, 2, false, None),
+            End(0),
+            Render,
+        ],
+    );
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, PAPER.repeat(9));
+    assert_eq!(capture.capture(&gfx, b"C").unwrap().unwrap().rgba, [110, 180, 79, 255]);
+    assert_eq!(capture.snapshot_replays, 0);
+    assert!(gfx.images().is_empty() && gfx.copies().is_empty());
+}
+
+#[test]
+fn cold_sheet_failure_preserves_target_until_rebind() {
+    let table = screen_copy_table();
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let bridge = invalid_sheet(&mut gfx);
     let copy = Copy(0, 1, true, Some([1, 0, 1, 0]));
     for step in [
         Create(0),

@@ -77,6 +77,8 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 最近验收
 
+- G020：`freeze_glyph_input` 统一整图 MEIDO 和字格 COPY/COPY2 的冻结输入。`failed_meido_does_not_replay_on_rebound_pixels` 复现损坏 PNG 留下历史操作；现报告 `TEXTURE_MISSING`，重绑有效像素后新旧副本各自正确，重放为 0。三库 342 测、GPU 矩阵与冷图集、渲染 GPU 7 测、工作区格式及全目标、AOT 存读档通过。固定 10,000 组见 `target/render-campaigns/fixed-0-10000-1797152058267973000.tsv`。`target/aot2/g020.TREKzr/report.json` 对照 G019 四场景 39 步执行、审计、帧范围和精灵 PNG 一致，critical=0；菜单后半段 p50 为前半段 1.85 倍，留 L0 复测。
+
 - G019：`shared_glyph_surface` 最初在位图后写普通文字读到旧像素 42，预期 65。统一 `draw_pixels`，删除 `LayerTexts.painted`、按来源限制写入和独立 Text/Glyph 写入分支。三尺寸 × 驻留图片/空画布/裁剪副本 × 两种绘制顺序，验证中间副本、跨帧续写、负坐标及销毁。未解码基面、复杂文字样式及待布局队列另验。
 - 参考模型修复种子 0 暴露的同名图片重建代际。固定 10,000 组 1,792,922 条，增量 `[1060000,1110000)` 50,000 组 8,963,548 条。图片/裁剪→文字分别 4,984/5,016 和 25,147/24,853 次，文字与位图双向各 10,000/50,000 次。跳过、不支持、重放、像素差异均 0。报告 `target/render-campaigns/{fixed-0-10000-1797151064962578000,incremental-1060000-1110000-1797151130239767000}.tsv`。
 - 三库 341 测、GPU 矩阵和位图 4 测、渲染 GPU 7 测、工作区格式和全目标、AOT 存读档通过。`target/aot2/g019.gohGVc/report.json` 对照 G018 四场景 39 步，逻辑命令、调度、审计、帧、VARACT、诊断和精灵 PNG 一致，critical=0。精灵/菜单/悬停后半段 p50 为前半段 1.60/1.76/1.83 倍，归 L0 复测。
