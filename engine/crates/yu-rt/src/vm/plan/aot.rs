@@ -741,37 +741,67 @@ type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> 
 impl Vm {
     #[inline]
     pub(in crate::vm) fn run_native_chain(&mut self, st: &mut ExecState) -> usize {
-        if self.fused_commands.is_none() {
-            return 0;
+        if let Some(mut profile) = self.native_profile.take() {
+            let blocks = self.native_chain(st, Some(&mut profile));
+            self.native_profile = Some(profile);
+            blocks
+        } else {
+            self.native_chain(st, None)
         }
+    }
+
+    #[inline(always)]
+    fn native_chain(&mut self, st: &mut ExecState, mut profile: Option<&mut crate::vm::NativeProfile>) -> usize {
+        debug_assert!(self.fused_commands.is_some());
         let before = self.command_hits.total;
         let mut blocks = 0;
-        loop {
+        let mut previous = None;
+        let exit = loop {
             let (script, pc) = (st.script_id, st.pc);
             let Some(Some(table)) = self.compiled.get(script as usize) else {
-                break;
+                break "missing_script";
             };
-            let Some(&Op {
-                plan: Plan::Native(index),
-                opcode,
-            }) = table.ops.get(pc as usize)
-            else {
-                break;
+            let Some(op) = table.ops.get(pc as usize) else {
+                break "outside_script";
             };
+            let Plan::Native(index) = op.plan else {
+                break match op.plan {
+                    Plan::Generic => "handler",
+                    _ => "planned",
+                };
+            };
+            let opcode = op.opcode;
             let run = table.native[index as usize].0;
             let finished = run(self, st).is_some();
             if !finished && (st.script_id, st.pc) == (script, pc) {
-                break;
+                if let Some(p) = profile.as_deref_mut() {
+                    *p.guards.entry((script, pc)).or_default() += 1;
+                }
+                break "guard";
+            }
+            if let Some(p) = profile.as_deref_mut() {
+                let site = (script, pc);
+                *p.blocks.entry(site).or_default() += 1;
+                if let Some(from) = previous.replace(site) {
+                    *p.edges.entry((from, site)).or_default() += 1;
+                }
+                if !finished {
+                    *p.partial.entry((site, (st.script_id, st.pc))).or_default() += 1;
+                }
             }
             self.command_hits.add(opcode, 1);
             blocks += 1;
             if !self.pending_effects.is_empty() {
                 self.cur_script = script;
                 self.cur_pc = pc;
-                break;
+                break "effect";
             }
-        }
+        };
         if blocks != 0 {
+            if let Some(p) = profile {
+                *p.lengths.entry(blocks).or_default() += 1;
+                *p.exits.entry(((st.script_id, st.pc), exit)).or_default() += 1;
+            }
             self.aot_stats.native += self.command_hits.total - before;
             self.aot_stats.native_blocks += blocks as u64;
             self.aot_stats.native_chains += 1;

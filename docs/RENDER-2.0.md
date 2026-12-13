@@ -99,6 +99,20 @@
 - ARM64 ELF、NSO 三段解压哈希、NPDM 标题 ID、NACP 2.0.0 已核验。588 个归档脚本、182,233 条命令、960 个原生块及 20 个原生循环；NSO 只读段含与回放逐字节相同的 11,039,026 字节归档。41 个着色器阶段对应 26 个唯一 DKSH 文件。
 - 本次本地 NSP 共 3,427,953,368 字节，PFS0 内 3 个 NCA 的内容 ID 均匹配 SHA-256 前缀。NSP SHA-256：`d4b09f82e04c170f27d3b6a544c3f9021503b8a2e54189690934a6008811bf65`。真机画面验收另见 [SHADER-SMOKE.md](SHADER-SMOKE.md)。
 
+### 原生链统计（G002）
+
+`1a32248` 基线的桌面 GPU `s139-sprites`（打包 RomFS、默认固定时钟）逻辑指令 30,808,523，正常运行 10,486,674 个原生块、1,569,786 条链；两次 `--aot-profile` 均为 0 块，调度量从 28,976,959 变为 30,808,523。三次均加载归档 83 个脚本，重新 lower 0，逐操作码相同。`perf.rs` 的命令跟踪启用 `prof_commands`，使 `step_burst` 关闭快路径。
+
+G002 的 `Engine::set_native_profile` 独立采集，默认关闭，`take_native_profile` 取出并清空一个区间。块按 `(script, pc)` 计，边只计同一链的相邻成功推进，链长加权和等于块数，退出按到达的位置和原因统计。未推进的守卫失败单列（链首失败也记），部分推进记录起点和恢复点。预算限制与慢路径分别计 burst，可重叠。
+
+在 `engine/` 执行：
+
+```sh
+YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle native_profile_preserves -- --ignored --test-threads=1
+```
+
+GPU 启动不限额和上限 200,000 各开关两次对照（共 4 次启动，各 32 帧）：逐帧任务 PC、调度量、逐操作码、AOT 计数相同，区间块/边/链长/退出守恒；不限额有原生命中，限额下为 0。性能工具四场景报告、截图与开销待测。
+
 ## 目标架构：命令决定版本，渲染消费版本
 
 将表面版本和依赖的管理集中到一个模块，软渲染和 wgpu 作为两个适配器。由 `GfxHost` 在命令执行时同步决定读写对象、参数、顺序和结果版本。GPU 可以按顺序批量编码、提交；需要立即拿到像素的查询或存档只等待目标依赖。禁止每条 CGACT 都阻塞 GPU。

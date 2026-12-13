@@ -2857,6 +2857,16 @@ impl Engine {
         self.vm.as_ref().map(Vm::aot_stats).unwrap_or_default()
     }
 
+    pub fn set_native_profile(&mut self, enabled: bool) {
+        if let Some(vm) = &mut self.vm {
+            vm.set_native_profile(enabled);
+        }
+    }
+
+    pub fn take_native_profile(&mut self) -> Option<yu_rt::vm::NativeProfile> {
+        self.vm.as_mut()?.take_native_profile()
+    }
+
     pub fn set_command_profile_sample(&mut self, sample: u64) {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_command_profile_sample(sample);

@@ -485,7 +485,21 @@ impl HostClock {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+pub type NativeSite = (u32, u32);
+
+#[derive(Debug, Default)]
+pub struct NativeProfile {
+    pub blocks: FxHashMap<NativeSite, u64>,
+    pub edges: FxHashMap<(NativeSite, NativeSite), u64>,
+    pub lengths: FxHashMap<usize, u64>,
+    pub exits: FxHashMap<(NativeSite, &'static str), u64>,
+    pub guards: FxHashMap<NativeSite, u64>,
+    pub partial: FxHashMap<(NativeSite, NativeSite), u64>,
+    pub capped_bursts: u64,
+    pub slow_bursts: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AotStats {
     pub loaded_scripts: u64,
     pub lowered_scripts: u64,
@@ -650,6 +664,7 @@ pub struct Vm {
     prof_calls: u64,
     fused_commands: Option<usize>,
     aot_stats: AotStats,
+    native_profile: Option<Box<NativeProfile>>,
     #[cfg(yu_aot)]
     archive_compatible: std::cell::OnceCell<bool>,
 
@@ -922,6 +937,7 @@ impl Vm {
             prof_calls: 0,
             fused_commands: None,
             aot_stats: AotStats::default(),
+            native_profile: None,
             #[cfg(yu_aot)]
             archive_compatible: Default::default(),
             prof_sample: 32,
@@ -1712,6 +1728,14 @@ impl Vm {
 
     pub fn aot_stats(&self) -> AotStats {
         self.aot_stats
+    }
+
+    pub fn set_native_profile(&mut self, enabled: bool) {
+        self.native_profile = enabled.then(Box::default);
+    }
+
+    pub fn take_native_profile(&mut self) -> Option<NativeProfile> {
+        self.native_profile.as_deref_mut().map(std::mem::take)
     }
 
     pub fn command_hits(&self) -> &[u64] {
@@ -2917,6 +2941,10 @@ impl TaskExecutor for Vm {
         let (id, mut st) = self.exec_slot.take().expect("just filled");
         let fast_mode = !self.unfused && !self.record_events && !self.prof_commands && self.other.is_none();
         self.fused_commands = (fast_mode && limit == usize::MAX).then_some(0);
+        if let Some(profile) = self.native_profile.as_deref_mut() {
+            profile.capped_bursts += u64::from(limit != usize::MAX);
+            profile.slow_bursts += u64::from(!fast_mode);
+        }
         let mut ran = 0usize;
         let mut last_site;
 

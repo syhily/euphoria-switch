@@ -82,6 +82,57 @@ fn capped_boot_matches_interpreter_at_every_yield() {
     }
 }
 
+#[test]
+#[ignore = "requires local game data, native AOT and a GPU adapter"]
+fn native_profile_preserves_boot_and_accounts_for_each_interval() {
+    let trace = |case, enabled, cap| {
+        let (_saves, mut engine) = boot(case);
+        engine.set_pump_cap(cap);
+        if enabled {
+            engine.set_native_profile(true);
+        }
+        let mut frames = Vec::new();
+        for _ in 0..32 {
+            let before = engine.aot_stats();
+            engine.tick().unwrap();
+            let after = engine.aot_stats();
+            frames.push((
+                engine.last_report().commands,
+                engine.task_positions(),
+                engine.command_hits().to_vec(),
+                after,
+            ));
+            let sample = engine.take_native_profile();
+            assert_eq!(sample.is_some(), enabled);
+            if let Some(profile) = sample {
+                let blocks = after.native_blocks - before.native_blocks;
+                let chains = after.native_chains - before.native_chains;
+                assert_eq!(profile.blocks.values().sum::<u64>(), blocks);
+                assert_eq!(profile.edges.values().sum::<u64>(), blocks - chains);
+                assert_eq!(profile.exits.values().sum::<u64>(), chains);
+                assert_eq!(profile.lengths.values().sum::<u64>(), chains);
+                assert_eq!(
+                    profile.lengths.iter().map(|(n, hits)| *n as u64 * hits).sum::<u64>(),
+                    blocks
+                );
+                if cap.is_some() && engine.last_report().commands > 0 {
+                    assert!(profile.capped_bursts > 0);
+                }
+            }
+        }
+        assert!(engine.script_errors().is_empty());
+        assert_eq!(engine.aot_stats().native_blocks > 0, cap.is_none());
+        frames
+    };
+    for cap in [None, Some(200_000)] {
+        let reference = trace("native-off", false, cap);
+        let actual = trace("native-on", true, cap);
+        for (i, (a, b)) in actual.iter().zip(reference).enumerate() {
+            assert!(a == &b, "native profile changed execution at frame {i}, cap={cap:?}");
+        }
+    }
+}
+
 #[derive(Default, Debug)]
 struct Peak {
     nodes: usize,
