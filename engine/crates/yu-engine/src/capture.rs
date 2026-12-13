@@ -1702,6 +1702,142 @@ mod tests {
         }
     }
 
+    fn frozen_image_glyph(store: &mut TextureStore, base: &str, copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+        store.insert_rgba(b"glyph", 2, 2, [INK, [0; 4], [220, 180, 40, 128], INK].concat());
+        gfx.set_resident_assets(store.resident_assets());
+        let create = |id: &[u8], file: &[u8]| {
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
+                    arg(&table, "CG", "E", Value::Int(0)),
+                ],
+            )
+        };
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let id = |name: &[u8]| act("ID", Value::Str(name.to_vec()));
+        let dest = |name: &[u8]| act("ID2", Value::Str(name.to_vec()));
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 1 },
+            create(b"font", b"glyph"),
+            create(b"src", b"patch"),
+        ]);
+        match base {
+            "fill" => gfx.consume_events(&[
+                call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
+                        arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                        arg(&table, "CG", "SX", Value::Int(3)),
+                        arg(&table, "CG", "SY", Value::Int(2)),
+                    ],
+                ),
+                call(
+                    1,
+                    "CGACT",
+                    vec![
+                        id(b"src"),
+                        act("RECTPAINT3", Value::Int(1)),
+                        act("SET", Value::Int(0xff0c2436)),
+                    ],
+                ),
+            ]),
+            "snapshot" => gfx.consume_events(&[
+                create(b"bg", b"patch"),
+                call(1, "CGACT", vec![id(b"bg"), dest(b"src"), act("COPY2", Value::Int(1))]),
+            ]),
+            "asset" => {}
+            _ => unreachable!(),
+        }
+        gfx.consume_events(&[
+            call(
+                1,
+                "CGACT",
+                vec![
+                    id(b"font"),
+                    act("MEIDO", Value::Int(1)),
+                    act("SET", Value::Int(0x4080ff)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    id(b"font"),
+                    dest(b"src"),
+                    act("MERGE", Value::Int(1)),
+                    act("X", Value::Int(1)),
+                ],
+            ),
+            call(1, "CGACT", vec![id(b"src"), dest(b"saved"), act(copy, Value::Int(1))]),
+        ]);
+        let ink = [110, 180, 79, 255];
+        let half = [61, 108, 67, 255];
+        let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+        gfx.consume_events(&[call(
+            1,
+            "CGACT",
+            vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))],
+        )]);
+        assert_eq!(
+            capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+            [ink, ink, PAPER, half, ink, ink].concat()
+        );
+        assert!(gfx.copies().is_empty());
+        for name in [b"src".as_slice(), b"font"] {
+            gfx.consume_events(&[call(
+                1,
+                "CGEND",
+                vec![arg(&table, "CGEND", "ID", Value::Str(name.to_vec()))],
+            )]);
+        }
+        store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
+        store.insert_rgba(b"patch", 3, 2, OTHER.repeat(6));
+        gfx.consume_events(&[create(b"src", b"other"), VmEvent::FrameEnd { frame: 1 }]);
+        assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.snapshot_replays, 0);
+        assert!(gfx.copies().is_empty() && gfx.images().is_empty());
+        let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
+        let TextureRef::Snapshot(copy_id) = saved.texture else {
+            panic!("expected glyph snapshot")
+        };
+        (gfx.frame(), copy_id, expected)
+    }
+
+    #[test]
+    fn resident_glyph_copy_soft_and_save() {
+        for base in ["asset", "fill", "snapshot"] {
+            for copy in ["COPY", "COPY2"] {
+                let mut renderer = SoftRenderer::new(glyph_store());
+                let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
+                renderer.render_frame(&frame);
+                assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn resident_glyph_copy_gpu() {
+        for base in ["asset", "fill", "snapshot"] {
+            for copy in ["COPY", "COPY2"] {
+                let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+                renderer.set_defer_snapshots(false);
+                let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
+                renderer.render_frame_streaming(&frame).unwrap();
+                assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
+            }
+        }
+    }
+
     #[test]
     fn soft_glyph_copy_pixels() {
         for base in ["asset", "fill", "snapshot"] {

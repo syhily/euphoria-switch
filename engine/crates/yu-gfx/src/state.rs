@@ -5684,7 +5684,21 @@ impl GfxState {
                     );
                 }
             }
-            self.push_text_draw(t, draw);
+            let painted = draw.image.as_ref().is_some_and(|image| {
+                let Some(asset) = self.resident_assets.freeze(&image.asset) else {
+                    return false;
+                };
+                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, &asset.pixels) else {
+                    return false;
+                };
+                self.update_surface(t, false, SurfaceEdit::Glyph(glyph, draw.x, draw.y))
+            });
+            if painted {
+                self.glyph_chains.remove(t);
+                self.next_texture_seq();
+            } else {
+                self.push_text_draw(t, draw);
+            }
 
             if let Some(chain) = self.glyph_chains.get_mut(source) {
                 chain.merged = true;
@@ -5750,7 +5764,9 @@ impl GfxState {
         };
         let surface = match (previous, solid, &edit) {
             (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_)) => self.layer_surface(target),
+            (_, _, SurfaceEdit::Merge(..) | SurfaceEdit::Mask(_) | SurfaceEdit::Glyph(..)) => {
+                self.layer_surface(target)
+            }
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
@@ -5805,6 +5821,7 @@ impl GfxState {
                 }
                 result
             }
+            SurfaceEdit::Glyph(glyph, x, y) => surface.draw_glyph(glyph, x, y),
             SurfaceEdit::Mask(mask) => surface.masked(mask),
             SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
@@ -7990,6 +8007,7 @@ fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32
 }
 
 enum SurfaceEdit<'a> {
+    Glyph(crate::surface::glyph::ImageGlyph<'a>, i64, i64),
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),

@@ -1,3 +1,4 @@
+pub mod glyph;
 pub mod merge;
 
 use std::cell::RefCell;

@@ -1235,37 +1235,12 @@ impl TextComposer {
             return;
         };
 
-        let (cell_x, cell_y, cell_w, cell_h) = match image.cell {
-            Some((cx, cy, cw, ch)) => {
-                let cw = cw.min(src.width.saturating_sub(cx));
-                let ch = ch.min(src.height.saturating_sub(cy));
-                (cx, cy, cw, ch)
-            }
-            None => (0, 0, src.width, src.height),
-        };
-        let tw = if image.width == 0 { cell_w } else { image.width };
-        let th = if image.height == 0 { cell_h } else { image.height };
-        if tw == 0 || th == 0 || cell_w == 0 || cell_h == 0 {
+        let Some(glyph) = yu_gfx::surface::glyph::ImageGlyph::new(image, src) else {
             stats.missing += 1;
             stats.note("text.image_size_unknown");
             return;
-        }
-        log::debug!(
-            target: "yu-render",
-            "[text-image] paint asset={} src={}x{} cell=({},{})+{}x{} dst={}x{} at ({},{}) tint={:?}",
-            String::from_utf8_lossy(&image.asset),
-            src.width,
-            src.height,
-            cell_x,
-            cell_y,
-            cell_w,
-            cell_h,
-            tw,
-            th,
-            draw.x,
-            draw.y,
-            image.tint
-        );
+        };
+        let yu_gfx::SizeU32 { width: tw, height: th } = glyph.size();
         touch_rect(
             &mut stats.dirty,
             draw.x as i32,
@@ -1275,41 +1250,7 @@ impl TextComposer {
             w,
             h,
         );
-        let tint = image.tint.map(|c| ((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff));
-        let mut painted = false;
-        for dy in 0..th as i64 {
-            let y = draw.y + dy;
-            if y < 0 || y >= h as i64 {
-                continue;
-            }
-            let sy = cell_y + (dy as u64 * cell_h as u64 / th as u64) as u32;
-            for dx in 0..tw as i64 {
-                let x = draw.x + dx;
-                if x < 0 || x >= w as i64 {
-                    continue;
-                }
-                let sx = cell_x + (dx as u64 * cell_w as u64 / tw as u64) as u32;
-                let si = ((sy as usize) * (src.width as usize) + sx as usize) * 4;
-                let a = src.rgba[si + 3] as u32;
-                if a == 0 {
-                    continue;
-                }
-                let (mut r, mut g, mut b) = (src.rgba[si] as u32, src.rgba[si + 1] as u32, src.rgba[si + 2] as u32);
-                if let Some((tr, tg, tb)) = tint {
-                    r = (r * tr / 128).min(255);
-                    g = (g * tg / 128).min(255);
-                    b = (b * tb / 128).min(255);
-                }
-                let di = ((y as usize) * (w as usize) + x as usize) * 4;
-                let inv = 255 - a;
-                dst[di] = ((r * a + dst[di] as u32 * inv + 127) / 255) as u8;
-                dst[di + 1] = ((g * a + dst[di + 1] as u32 * inv + 127) / 255) as u8;
-                dst[di + 2] = ((b * a + dst[di + 2] as u32 * inv + 127) / 255) as u8;
-                dst[di + 3] = (a + dst[di + 3] as u32 * inv / 255).min(255) as u8;
-                painted = true;
-            }
-        }
-        if painted {
+        if glyph.paint(dst, w, h, draw.x, draw.y) {
             stats.glyphs += 1;
         } else {
             stats.note("text.image_blank");

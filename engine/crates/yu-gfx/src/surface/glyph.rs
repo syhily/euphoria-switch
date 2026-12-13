@@ -1,0 +1,72 @@
+use super::{FrozenSurface, Texture};
+use crate::{SizeU32, TextImage};
+
+pub struct ImageGlyph<'a> {
+    src: &'a Texture,
+    cell: (u32, u32, u32, u32),
+    size: SizeU32,
+    tint: Option<[u32; 3]>,
+}
+
+impl<'a> ImageGlyph<'a> {
+    pub fn new(image: &TextImage, src: &'a Texture) -> Option<Self> {
+        let (x, y, w, h) = image.cell.unwrap_or((0, 0, src.width, src.height));
+        let w = w.min(src.width.saturating_sub(x));
+        let h = h.min(src.height.saturating_sub(y));
+        if w == 0 || h == 0 {
+            return None;
+        }
+        Some(Self {
+            src,
+            cell: (x, y, w, h),
+            size: SizeU32 {
+                width: if image.width == 0 { w } else { image.width },
+                height: if image.height == 0 { h } else { image.height },
+            },
+            tint: image.tint.map(|c| [(c >> 16) & 255, (c >> 8) & 255, c & 255]),
+        })
+    }
+
+    pub fn size(&self) -> SizeU32 {
+        self.size
+    }
+
+    pub fn paint(&self, dst: &mut [u8], w: u32, h: u32, x: i64, y: i64) -> bool {
+        let (cx, cy, cw, ch) = self.cell;
+        let SizeU32 { width, height } = self.size;
+        let end_x = x.saturating_add(i64::from(width)).min(i64::from(w));
+        let end_y = y.saturating_add(i64::from(height)).min(i64::from(h));
+        let mut painted = false;
+        for row in y.max(0)..end_y {
+            let sy = cy + ((row - y) as u64 * u64::from(ch) / u64::from(height)) as u32;
+            for col in x.max(0)..end_x {
+                let sx = cx + ((col - x) as u64 * u64::from(cw) / u64::from(width)) as u32;
+                let si = (sy as usize * self.src.width as usize + sx as usize) * 4;
+                let a = u32::from(self.src.rgba[si + 3]);
+                if a == 0 {
+                    continue;
+                }
+                let di = (row as usize * w as usize + col as usize) * 4;
+                let inv = 255 - a;
+                for c in 0..3 {
+                    let mut channel = u32::from(self.src.rgba[si + c]);
+                    if let Some(tint) = self.tint {
+                        channel = (channel * tint[c] / 128).min(255);
+                    }
+                    dst[di + c] = ((channel * a + u32::from(dst[di + c]) * inv + 127) / 255) as u8;
+                }
+                dst[di + 3] = (a + u32::from(dst[di + 3]) * inv / 255) as u8;
+                painted = true;
+            }
+        }
+        painted
+    }
+}
+
+impl FrozenSurface {
+    pub(crate) fn draw_glyph(self, glyph: ImageGlyph<'_>, x: i64, y: i64) -> Self {
+        self.edit_pixels(|dst| {
+            glyph.paint(&mut dst.rgba, dst.width, dst.height, x, y);
+        })
+    }
+}
