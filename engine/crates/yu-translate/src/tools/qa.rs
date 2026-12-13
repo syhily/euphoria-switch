@@ -263,6 +263,52 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     let docs = p.documents()?;
     let catalog = &docs.catalog;
+    if let Some(k) = option(&mut args, "--explain")? {
+        ensure!(args.is_empty(), "rules --explain KEY");
+        let mut c = p.all()?;
+        for group in ["choices", "literals"] {
+            c.text.extend(read(&p.group(group, ""))?);
+            c.jp.extend(field(read(&p.group(group, ".jp"))?, "text"));
+        }
+        let terms = catalog.terms();
+        let row = |key_id: &str| {
+            c.text
+                .iter()
+                .find(|r| key(r) == key_id)
+                .with_context(|| format!("找不到条目 {key_id}"))
+        };
+        let text = val(row(&k)?, "translation");
+        let jp = get(&c.jp, &k);
+        println!("{k}\n日文：{jp}\n译文：{text}");
+        for f in catalog.evaluate(&k, jp, text) {
+            for t in terms
+                .iter()
+                .filter(|t| t["source"] == f.source && t["doc"] != f.doc && f.level != crate::terms::Level::Hard)
+            {
+                println!("默认：{} → {} · {}", f.source, val(t, "expected"), val(t, "doc"));
+            }
+            println!("{} · {} · {} · {}", f.verdict, f.message(), f.reason, f.doc);
+        }
+        for (target, origins) in &catalog.landings {
+            if origins.iter().any(|(src, _)| src == &k) {
+                let landing = row(target)?;
+                ensure!(
+                    landing["line"].is_u64() && landing["line"] == row(&k)?["line"],
+                    "跨条落点不在同一行"
+                );
+                let t = val(landing, "translation");
+                println!("同屏落点：{target} · {t}");
+                catalog.enforce(target, get(&c.jp, target), t)?;
+            }
+        }
+        for (id, spec) in docs.contract.check(&k, text, jp) {
+            println!("{id} · {} · {} · {}", spec.title, spec.action, spec.doc);
+        }
+        for id in docs.recommended(jp) {
+            println!("判例：{id}");
+        }
+        return Ok(0);
+    }
     let query = option(&mut args, "--related")?;
     let check = flag(&mut args, "--check");
     ensure!(

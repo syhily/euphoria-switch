@@ -121,6 +121,7 @@ function inspect(key, tab = 'source', arg = '') {
     jp.lang = 'ja';
     source.append(jp);
     if (entry.human) source.append(element('small','','真人参考'),element('p','',entry.human));
+    if (tab==='source') termGuide(source,entry);
     body.append(source);
   }
   if (!cold && ['source','edit'].includes(tab)) appendLineVoices(body,scene,entry);
@@ -237,6 +238,7 @@ function editor(body,scene,entry,base) {
   accept.className = 'primary';
   const other = base === 'old' ? 'new' : 'old';
   body.append(label,target,accept,button(`切至${baseLabel(other)}`,() => inspect(key,'edit',other)),qa);
+  termGuide(body,entry,target);
   fusionEditor(body,entry,base,target);
   let timer;
   function validate() {

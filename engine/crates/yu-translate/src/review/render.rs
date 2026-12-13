@@ -14,6 +14,7 @@ const JS: &str = bundle!(
     "js/recovery.js",
     "js/reading.js",
     "js/fusion.js",
+    "js/terms.js",
     "js/library.js",
     "js/notebook.js",
     "js/workbench.js",
