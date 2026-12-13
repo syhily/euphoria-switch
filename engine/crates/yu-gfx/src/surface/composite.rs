@@ -1,13 +1,16 @@
-use std::cell::{Cell, OnceCell};
-use std::rc::Rc;
+use std::cell::{OnceCell, RefCell};
+use std::rc::{Rc, Weak};
 
 use super::{FrozenAsset, FrozenFill, FrozenSurface, PixelStorage, SizeU32, Texture};
 
 const MAX_PENDING_DEPTH: u8 = 16;
 
+#[derive(Default)]
+pub(crate) struct PendingCache(RefCell<Weak<Deferred>>);
+
 pub(super) struct Deferred {
     depth: u8,
-    operation: Cell<Option<Box<Composite>>>,
+    operation: RefCell<Option<Box<Composite>>>,
     result: OnceCell<Rc<Texture>>,
 }
 
@@ -47,6 +50,7 @@ pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4
     ]
 }
 
+#[derive(PartialEq)]
 struct Input {
     surface: FrozenSurface,
     src: (u32, u32),
@@ -54,6 +58,7 @@ struct Input {
     size: SizeU32,
 }
 
+#[derive(PartialEq)]
 pub(crate) struct Composite {
     size: SizeU32,
     clear: [u8; 4],
@@ -71,6 +76,7 @@ impl Composite {
 
     pub(crate) fn push(&mut self, surface: FrozenSurface, extent: SizeU32, x: i64, y: i64) -> Option<()> {
         let ((sx, sy), covered) = match &surface {
+            FrozenSurface::Fill(fill) if fill.rgba[3] == 0 => return Some(()),
             FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && fill.covered == fill.canvas => ((0, 0), extent),
             FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && extent == fill.canvas => ((0, 0), fill.covered),
             FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
@@ -103,7 +109,7 @@ impl Composite {
         Some(())
     }
 
-    pub(crate) fn finish(self) -> Option<FrozenSurface> {
+    pub(crate) fn finish(self, cache: &PendingCache) -> Option<FrozenSurface> {
         let base = FrozenSurface::Fill(FrozenFill::new(self.size, self.clear)?);
         if self.inputs.is_empty() {
             return Some(base);
@@ -118,10 +124,19 @@ impl Composite {
         let storage = if depth >= MAX_PENDING_DEPTH {
             PixelStorage::Ready(Rc::new(self.execute()))
         } else {
-            PixelStorage::Composite(Rc::new(Deferred {
-                depth: depth + 1,
-                operation: Cell::new(Some(Box::new(self))),
-                result: OnceCell::new(),
+            let hit = cache
+                .0
+                .borrow()
+                .upgrade()
+                .filter(|op| op.operation.borrow().as_deref() == Some(&self));
+            PixelStorage::Composite(hit.unwrap_or_else(|| {
+                let op = Rc::new(Deferred {
+                    depth: depth + 1,
+                    operation: RefCell::new(Some(Box::new(self))),
+                    result: OnceCell::new(),
+                });
+                cache.0.replace(Rc::downgrade(&op));
+                op
             }))
         };
         Some(FrozenSurface::Asset(FrozenAsset {

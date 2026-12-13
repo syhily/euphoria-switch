@@ -145,6 +145,8 @@ impl Stats {
             "CELL_GROUP",
             "CELL_SCREEN",
             "CROP_FILL_SCREEN",
+            "NESTED_GROUP",
+            "NESTED_SCREEN",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -205,6 +207,9 @@ impl Stats {
                         "GROUP_PICTURE"
                     }
                 }
+                NestedImage(..) => "NESTED_IMAGE",
+                PlaceGroup(..) => "PLACE_GROUP",
+                DropNested => "NESTED_END",
                 FreezePicture(_, None) => "FREEZE_PICTURE",
                 FreezePicture(_, Some(_)) => "CROP_PICTURE",
                 ShowPicture(screen, show) => {
@@ -374,6 +379,9 @@ impl Stats {
                     screen_picture = Some("PICTURE_SCREEN");
                     sources[1] = None;
                 }
+                PlaceGroup(false, ..) => group_picture = Some("NESTED_GROUP"),
+                PlaceGroup(true, ..) => screen_picture = Some("NESTED_SCREEN"),
+                DropNested => screen_picture = None,
                 Picture { screen: false, .. } => group_picture = Some("PICTURE_GROUP"),
                 FreezePicture(true, None) => screen_picture = Some("FROZEN_SCREEN"),
                 FreezePicture(false, None) => group_picture = Some("FROZEN_GROUP"),

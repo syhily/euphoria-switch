@@ -138,6 +138,7 @@ struct Node {
     children: rustc_hash::FxHashSet<LayerId>,
 
     order: std::cell::RefCell<Option<std::rc::Rc<[LayerId]>>>,
+    composite: crate::surface::composite::PendingCache,
 }
 
 impl Node {
@@ -4639,12 +4640,38 @@ impl GfxState {
             height: (y1 - y0 + 1) as u32,
         };
         let clear = if screen { self.config.clear.rgba } else { [0; 4] };
-        let mut composite = crate::surface::composite::Composite::new(output, clear);
+        use crate::surface::composite::Composite;
+        struct Scope<'a> {
+            cache: &'a crate::surface::composite::PendingCache,
+            children: std::rc::Rc<[LayerId]>,
+            next: usize,
+            origin: (i64, i64),
+            composite: Composite,
+        }
+        let mut current = Scope {
+            cache: &group.composite,
+            children: self.child_order(group),
+            next: 0,
+            origin: (x0, y0),
+            composite: Composite::new(output, clear),
+        };
+        let mut parents: Vec<(Scope, i64, i64)> = Vec::new();
         let mut visible = false;
-        for id in self.child_order(group).iter() {
+        loop {
+            let Some(id) = current.children.get(current.next) else {
+                let Some((mut parent, left, top)) = parents.pop() else {
+                    break;
+                };
+                let surface = current.composite.finish(current.cache)?;
+                let extent = surface.canvas();
+                parent.composite.push(surface, extent, left, top)?;
+                current = parent;
+                continue;
+            };
+            current.next += 1;
             let node = self.nodes.get(id)?;
             let layer = &node.layer;
-            if !node.children.is_empty() || layer.is_group() {
+            if !node.children.is_empty() && !layer.is_group() {
                 return None;
             }
             if !layer.visible || layer.alpha <= 0 {
@@ -4664,17 +4691,35 @@ impl GfxState {
             {
                 return None;
             }
+            let left = (x as i64).checked_sub(current.origin.0)?;
+            let top = (y as i64).checked_sub(current.origin.1)?;
+            if layer.is_group() {
+                if self.is_main_group(id) || self.surface_has_pending_draws(id) {
+                    return None;
+                }
+                let size = layer
+                    .group_size()
+                    .unwrap_or_else(|| viewport_to_size(self.config.viewport));
+                let child = Scope {
+                    cache: &node.composite,
+                    children: self.child_order(node),
+                    next: 0,
+                    origin: (0, 0),
+                    composite: Composite::new(size, [0; 4]),
+                };
+                parents.push((current, left, top));
+                current = child;
+                continue;
+            }
             let surface = self.layer_surface(id)?;
             let extent = layer.image_size().unwrap_or_else(|| surface.canvas());
-            let left = (x as i64).checked_sub(x0)?;
-            let top = (y as i64).checked_sub(y0)?;
-            composite.push(surface, extent, left, top)?;
+            current.composite.push(surface, extent, left, top)?;
             visible = true;
         }
         if screen && !visible {
             return None;
         }
-        composite.finish()
+        current.composite.finish(current.cache)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -6769,6 +6814,7 @@ impl GfxState {
                 parent: None,
                 children: rustc_hash::FxHashSet::default(),
                 order: std::cell::RefCell::new(None),
+                composite: Default::default(),
             },
         );
     }
@@ -6893,6 +6939,7 @@ impl GfxState {
                 parent: parent.clone(),
                 children: rustc_hash::FxHashSet::default(),
                 order: std::cell::RefCell::new(None),
+                composite: Default::default(),
             },
         );
         if let Some(parent) = parent {
