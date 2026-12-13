@@ -12,6 +12,8 @@ class CGAct:
   self.u.mem_map(0x12000000,0x200000); self.u.mem_map(0x13000000,0x100000); self.u.mem_map(0x14000000,0x100000)
   self.CTX=0x12000000; self.DATA=0x12100000; self.LAYERS={'A':0x13000000,'B':0x13010000,'C':0x13020000}
   self.e.p32(0x5b3480,0x403184); self.e.p32(0x5b3484,0x401a88); self.e.p32(0x5b3488,0x4019a0); self.e.p32(0x5b348c,0x401780)
+  for dst,fn in ((0x5b34d0,0x4025e4),(0x5b34d4,0x402514),(0x5b34d8,0x402444),(0x5b34dc,0x402340)):self.e.p32(dst,fn)
+  self.e.cdecl(0x453650,[]);esp=self.e.STACK+0x1e000;self.e.p32(esp,self.e.RET);self.e.run(0x458cd5,esp)
   self.u.mem_write(0x5966f4,b'\0')
   for i in range(10): self.e.p32(0x7e0630+i*4,0x41d890)
   for i in range(5): self.e.p32(0x7e066c+i*4,0xf000100)

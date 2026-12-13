@@ -253,8 +253,12 @@ Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 
 
 ### 7.1 `CG` (create / update) [S]
 
-Handler `0x42041c` / `0x420900`, keyword order: ID, SX, SY, Z, FILE, MID, TID, E, A, X, Y, (layer-set
-SX/SY), FILE, T, TA, MODE, DXBUF, FX…FSY, REMALLOC, DXDRAW, LINT.
+Handler `0x42041c` / `0x420900`. The authoritative keyword indices from YSCD v474 are:
+`0:ID, 1:E, 2:A, 3:X, 4:Y, 5:Z, 6:SX, 7:SY, 8:TSX, 9:TSY, 10:MIPMAP, 11:TEX, 12:DXBUF,
+13:DXDRAW, 14:FX…23:FID, 27:F, 28:REMALLOC, 29:FILE, 30:RID, 31:MID, 32:MFILE, 33:T, 34:TID,
+35:TA, 36:MODE, 37:CASH, 38:LINT`. Earlier prose using CGACT keyword numbers for CG was incorrect.
+The A operand record must carry expression-type high byte 0x0100 for `A=value`; its operator selects
+absolute/relative/clamping behaviour inside `0x4217e0`.
 
 - Layer lookup is by path (`0x422b61`, hash + `strcmp`); numeric IDs (`IDNO`) use the same slot with a flag.
 - **Creation requires `FILE` or `RID` *and* `Z`** (`Z` missing → error 0x18790). With neither FILE nor
@@ -336,6 +340,25 @@ with pending E=0 flagged, followed by COPY from a source with live E=1, produces
 same pending E=0 still flagged; the next flush hides it. If the source live E=0, COPY immediately makes
 target live E=0 while that pending E=0 remains flagged, so the later flush makes no further E change.
 
+### 7.1b E/A lifecycle combination vectors [S, U]
+
+`reverse/scripts/run_ea_vectors.py` adds six state-transition vectors. Layer trees use child pointer
+`layer+0x0` guarded by flag `+0x30`, sibling `+0xc`; the real flush is entered at `0x426c70`.
+
+| Vector | Observed result |
+|---|---|
+| two `CG[ID,E=0]` commands in one tick | live E stays 1; pending E=0 with flag set |
+| normal-image `CGACT[RECTPAINT3]` | pending E/A and flags still set after the image command |
+| frame flush on parent→child→sibling | E/A applied E-first then A; flags cleared; observed layer order A,B,C |
+| group-ID `CGACT[ID=“A/”]` | same flush occurs inside CGACT before the command returns |
+| `CG[FILE=…]` rebind | pixels/dimensions replaced immediately; existing pending E/A and flags preserved |
+| CGEND release path `0x4374f8` | refcount 2→1 and buffer retained |
+
+Combined with the earlier image-LOAD vector, FILE and LOAD rebinds do **not** inherit saved header E/A,
+whereas an ordinary FILE update preserves pending fields until a frame/group flush. Hex identified the
+true CG keyword indices above and the A-operation type byte; the evidence does not claim a fully
+validated complete CGEND ID-decode vector.
+
 ### 7.2 `CGEND` [S]
 
 `0x437400` → `0x4374f8`: clears text-layer flags (`img[1]`, `ctx_text = 0`), unlinks the node, then
@@ -385,7 +408,7 @@ The six checked command vectors are in `reverse/evidence/cgact_command_vectors.j
 ### 7.3a Actual CGACT combinations [S, C]
 
 The complete corpus has 28 keyword sets. Relationship codes: **self** = modify ID; **copy** = ID→ID2;
-**scale** = ID→ID2 (or self without ID2); **blend** = ID2 source into ID target; **transition** =
+**scale** = ID→ID2 (or self without ID2); **blend** = ID source into ID2 target; **transition** =
 ID/ID2 inputs into ID3 target. Apart from RESIZE's border deltas, every row uses the stored region
 described above.
 
@@ -470,7 +493,7 @@ Derived vectors (real kernel output, Unicorn) — edge alpha, wrap, transparent 
 | kernel | dst | src | D | S | official |
 |---|---|---|---|---|---|
 | 0x4025e4 | (50,60,70,0) | (200,100,50,1) | 256 | 256 | (200,100,50,1) — source copied when destination is transparent |
-| 0x4025e4 | (50,60,70,128) | (200,100,50,128) | 256 | 256 | (125,80,60,192) |
+| 0x4025e4 | (50,60,70,128) | (200,100,50,128) | 256 | 256 | (149,86,56,192) — T2[192][128]=170; rechecked against the real kernel |
 | 0x4025e4 | (50,60,70,255) | (200,100,50,255) | 256 | 256 | (200,100,50,255) |
 | 0x402514 | (50,60,70,0) | (200,100,50,2) | 256 | 200 | **(28,122,38,1)** — 50+234 wraps to 28 (no clamp) |
 | 0x402444 | (50,60,70,0) | (200,100,50,1) | 256 | 256 | (200,100,50,1) |
@@ -499,6 +522,18 @@ kernel outputs; 22 540 cases):
 The common Euphoria case (opaque source layer, 21 MERGE2 sites in `es_font.yst`) is the S=256 path.
 The first-round claim "alpha 255+255 → 254" is **not** reproduced: `T1[255][255] = 255`, MERGE gives
 alpha 255; the real no-clamp effect is the colour byte wrap above.
+
+Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the wrapper layer:
+
+- Command direction is **ID source → ID2 target** for both MERGE2 and COPY2; the earlier "ID2 source"
+  description was wrong.
+- Opaque MERGE2 selects `0x402444`. On a 4×4 target with X=1,Y=1,X2=2,Y2=2, source `(200,100,50,255)`
+  overwrote target pixels 5–15 with that colour while indices 0–4 stayed `(50,60,70,255)`. The observed
+  right/bottom extent reaches the layer edge; do not generalize it to an inclusive x2/y2 region.
+- Source alpha 128 selects one `0x402340` call per row. With target `(50,60,70,255)` and source
+  `(200,100,50,128)`, the first output `(87,70,65,254)` matches the dual-alpha integer formula.
+- COPY2 produced an independent ID2 buffer from ID. Overwriting the source buffer, setting source
+  refcount to zero and rebinding the same name to a new buffer all left the copy byte-identical.
 
 ### 7.6 TRANSITION / TRANSITION2 [S]
 
@@ -632,7 +667,7 @@ map_x[i] = trunc(rx * (i*256+a) / den) + b       (same independently for y)
 ix = x/100 + (map_x[i] >> 8); fx = map_x[i] & 255
 ```
 
-The direct/default kernel (`0x41004c`, game `0x4103a4`) and threaded setup/worker
+The direct kernel (`0x41004c`, game `0x4103a4`) and threaded setup/worker
 (`0x410c34` + `0x41d2f8`, game `0x410f8c` + worker) have **different rounding**. For source pixels
 `p00,p01,p10,p11` and each BGRA channel independently:
 
@@ -651,8 +686,14 @@ The first form comes from `psrlw $8` after each horizontal `paddusw`, followed b
 and final shift (`0x410b4f–0x410b75`). The second uses two `pmulhuw` operations and `paddusb`.
 RGB and alpha use exactly the same arithmetic. The direct formula matched all 36 boundary-weight
 vectors and 500 additional random four-pixel/weight cases. The threaded formula matched every pixel
-of the 3×3→5×4 differential below. The dispatcher selects direct when either CPU/feature flag is zero;
-otherwise it uses the threaded path, so the two must not be conflated.
+of the 3×3→5×4 differential below. The dispatcher at `0x430bc5–0x430c61` selects threaded when
+`[0x5b34ec] != 0 && [0x59604c] != 0`; otherwise it uses direct. Both bytes are 1 in the normal modern
+configuration, so the Windows visual reference is the threaded path.
+
+**Port strategy:** Switch has no x86 CPUID, so make the choice deterministic. The default compatibility
+profile uses the threaded SIZE2 formula and the pavgb SIZE4 `r=2` formula to match ordinary modern
+Windows execution. The direct/divide variants remain available only under an explicit legacy profile;
+they must not be selected from host CPU features, because their 1-pixel differences are observable.
 
 For these one-pixel direct vectors, `p00=(10,20,30,40)`, `p01=(50,60,70,80)`,
 `p10=(90,100,110,120)`, `p11=(130,140,150,160)`:
@@ -703,6 +744,11 @@ and `es_system.yst` pc184/L434. The dispatcher adds 40 to that value, so the act
 setup SDK `0x40ca40`, game `0x40cd90`; worker SDK `0x41cffc`, game `0x41d4e0` (232 normalized
 instructions identical). Setup splits output rows across workers when `DAT_005966f4 > 0`; with no
 workers it returns without processing.
+
+Startup routine `0x403254` computes a CPU level from `0x5b34ec/0x5b34f0` and configuration bytes
+`0x59604c/0x596050`. Level ≤1 installs the divide kernel `0x40171c` at `0x5b34cc`; level ≥2 installs
+the MMX2 `pavgb` kernel `0x4016d8`. A modern Windows environment selects level 3 and therefore `pavgb`.
+This is the same advanced profile selected by the port strategy in §7.8a.
 
 The worker derives one integer ratio from width only and applies it to both axes:
 
