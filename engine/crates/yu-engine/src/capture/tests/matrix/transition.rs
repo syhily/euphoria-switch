@@ -55,6 +55,39 @@ fn sequence(
     steps
 }
 
+fn group_sequence(
+    size: (usize, usize),
+    screen: bool,
+    t: i64,
+    attrs: bool,
+    rgb: u32,
+    change: Option<Change>,
+) -> Vec<Step> {
+    let mut steps = if screen {
+        vec![Canvas(0, size), Modify(0, Paint(1, !rgb, None))]
+    } else {
+        vec![Child(0, 0, 0, 0, true), Tint(0, !rgb)]
+    };
+    steps.extend([
+        NestedImage(screen, rgb, 0, 0),
+        PlaceGroup(screen, 0, 0, 1, true),
+        TransitionMask(0x80c832),
+    ]);
+    if let Some(change) = change {
+        steps.push(Modify(2, change));
+    }
+    steps.push(GroupTransition(screen, t, 2));
+    if attrs {
+        steps.push(Render);
+    }
+    if screen {
+        steps.extend([ScreenCopy(attrs), DropNested, End(2), End(0)]);
+    } else {
+        steps.extend([GroupCopy(3, attrs, None), DropGroup, End(2)]);
+    }
+    steps
+}
+
 pub(super) fn cases(runner: &mut Runner) {
     for screen in [false, true] {
         for ta in [2, 64] {
@@ -69,19 +102,39 @@ pub(super) fn cases(runner: &mut Runner) {
             }
         }
     }
+    for screen in [false, true] {
+        for t in [0, 128, 256] {
+            for change in [None, Some(H), Some(V), Some(Invert)] {
+                for attrs in [false, true] {
+                    let mut steps = group_sequence((4, 4), screen, t, attrs, 0x81dc328a, change);
+                    steps.push(Render);
+                    runner
+                        .run((4, 4), 0, &steps)
+                        .unwrap_or_else(|err| panic!("{steps:?}: {err:?}"));
+                }
+            }
+        }
+    }
 }
 
 pub(super) fn generate(rng: &mut Rng, size: (usize, usize), steps: &mut Vec<Step>) {
     for screen in [false, true] {
         let t = [0, 128, 256][rng.take(3)];
-        steps.extend(sequence(
-            size,
-            screen,
-            t,
-            if rng.take(2) == 0 { 2 } else { 64 },
-            rng.take(2) == 0,
-            rng.next(),
-        ));
+        let attrs = rng.take(2) == 0;
+        let rgb = rng.next();
+        if rng.take(2) == 0 {
+            steps.extend(sequence(
+                size,
+                screen,
+                t,
+                if rng.take(2) == 0 { 2 } else { 64 },
+                attrs,
+                rgb,
+            ));
+        } else {
+            let change = [None, Some(H), Some(V), Some(Invert)][rng.take(4)];
+            steps.extend(group_sequence(size, screen, t, attrs, rgb, change));
+        }
         steps.extend([
             Create(2),
             consume_source(rng, size, 3, 2),

@@ -172,6 +172,8 @@ impl Stats {
             "BITMAP_TEXT_SCREEN",
             "TRANSITION_GROUP",
             "TRANSITION_SCREEN",
+            "GROUP_TRANSITION_GROUP",
+            "GROUP_TRANSITION_SCREEN",
             "SCREEN",
             "BITMAP",
             "COLD_BITMAP",
@@ -307,6 +309,7 @@ impl Stats {
                 GroupBitmap => "GROUP_BITMAP",
                 TransitionMask(..) => "TRANSITION_MASK",
                 Transition(..) => "TRANSITION",
+                GroupTransition(..) => "GROUP_TRANSITION",
                 Create(i) | Canvas(i, _) => {
                     live[i] = true;
                     visible[i] = true;
@@ -410,6 +413,8 @@ impl Stats {
                     screen_picture = Some("PICTURE_SCREEN");
                     sources[1] = None;
                 }
+                GroupTransition(true, ..) => screen_picture = Some("GROUP_TRANSITION_SCREEN"),
+                GroupTransition(false, ..) => group_picture = Some("GROUP_TRANSITION_GROUP"),
                 Transition(true, ..) => screen_picture = Some("TRANSITION_SCREEN"),
                 Transition(false, ..) => group_picture = Some("TRANSITION_GROUP"),
                 Mode(true, _) => screen_picture = Some("BLEND_SCREEN"),

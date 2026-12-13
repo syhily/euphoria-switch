@@ -33,6 +33,7 @@ enum Step {
     GroupBitmap,
     TransitionMask(u32),
     Transition(bool, i64, i64),
+    GroupTransition(bool, i64, i64),
     BitmapAtlas(u32),
     ColdBitmapAtlas(u32),
     ColdCellCopy(usize, bool, Rect),
@@ -442,11 +443,18 @@ impl Model {
                     for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
                         let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
                         if (0..2).contains(&x) && (0..2).contains(&y) {
-                            reference_over(
-                                dst,
-                                &group.pixels?[(y * 2 + x) as usize],
-                                self.group_alpha,
-                            );
+                            let source = &group.pixels?[(y * 2 + x) as usize];
+                            if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
+                                transition::reference(
+                                    dst,
+                                    source,
+                                    &mask[(y * 2 + x) as usize],
+                                    t,
+                                    ta,
+                                );
+                            } else {
+                                reference_over(dst, source, self.group_alpha);
+                            }
                         }
                     }
                 }
@@ -462,7 +470,7 @@ impl Model {
                 self.alpha[2] = 256;
                 self.mask = Some(bitmap_fixture(rgb));
             }
-            Transition(_, t, ta) => self.transition = Some((t, ta)),
+            Transition(_, t, ta) | GroupTransition(_, t, ta) => self.transition = Some((t, ta)),
             ScreenTile(x, y) => {
                 self.tile = Some((x, y));
                 self.layers[1] = Some([0, 0, 0, 255].repeat(4));
@@ -797,6 +805,11 @@ impl Model {
                         }
                     }
                 }
+                if i == 2 && self.mask.is_some() {
+                    self.mask = Some(std::array::from_fn(|n| {
+                        bytes[n * 4..n * 4 + 4].try_into().unwrap()
+                    }));
+                }
             }
             Render => {}
         }
@@ -990,6 +1003,24 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 "CG",
                 vec![
                     cg("ID", if screen { id(1) } else { child(1) }),
+                    cg("TID", id(2)),
+                    cg("T", Value::Int(t)),
+                    cg("TA", Value::Int(ta)),
+                ],
+            );
+        }
+        GroupTransition(screen, t, ta) => {
+            let cg = |key, value| arg(table, "CG", key, value);
+            let name = if screen {
+                b"sub/".as_slice()
+            } else {
+                b"panel/sub/"
+            };
+            return call(
+                frame,
+                "CG",
+                vec![
+                    cg("ID", Value::Str(name.to_vec())),
                     cg("TID", id(2)),
                     cg("T", Value::Int(t)),
                     cg("TA", Value::Int(ta)),
@@ -3319,8 +3350,10 @@ fn legal(steps: &[Step]) -> bool {
                     && live == [true, false, false, false]
                     && matches!(
                         steps[..index],
-                        [.., PlaceGroup(true, ..) | GroupAlpha(true, _)]
-                            | [.., PlaceGroup(true, ..) | GroupAlpha(true, _), Render]
+                        [
+                            ..,
+                            PlaceGroup(true, ..) | GroupAlpha(true, _) | GroupTransition(true, ..)
+                        ] | [.., PlaceGroup(true, ..) | GroupAlpha(true, _), Render]
                     ) =>
             {
                 live[3] = true
@@ -3381,6 +3414,8 @@ fn legal(steps: &[Step]) -> bool {
             TransitionMask(_) if !live[2] && (live[1] || children[1] == 2) => live[2] = true,
             Transition(true, ..) if live[1] && live[2] => {}
             Transition(false, ..) if children[1] == 2 && live[2] => {}
+            GroupTransition(true, ..) if nested_screen && live[2] => {}
+            GroupTransition(false, ..) if children[1] == 6 && live[2] => {}
             Child(i, ..) if children[i] == 0 => children[i] = 1,
             Tint(i, _) if children[i] > 0 => children[i] = 2,
             GroupCopy(i, ..) if children.iter().all(|&state| state >= 2 && state != 5) => {
