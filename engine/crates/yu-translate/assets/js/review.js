@@ -12,7 +12,7 @@ const sceneById = new Map(review.scenes.map(scene => [scene.id, scene]));
 const stages = [...new Set(review.scenes.map(scene => scene.stage))];
 
 const state = {
-  ruleReview:{}, full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
+  deferred:{}, ruleReview:{}, full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
   applied: {}, past: [], future: [], category: "all", stage: "all", reviewMode: "compare",
   constraintFilter: "all", activeBlock: null, diffOnly: false, query: "",
   message: review.pr ? `chore(translate): review PR #${review.pr.number}` : "chore(translate): review translations"
@@ -49,6 +49,9 @@ function patch(group, key, value) {
 }
 
 function change(label, patches, redraw = true) {
+  for (const [group,key,,value] of patches.slice()) {
+    if (group==='choices' && value && state.deferred[key]) patches.push(patch('deferred',key,null));
+  }
   const changes = patches.filter(([, , a, b]) => JSON.stringify(a) !== JSON.stringify(b));
   if (busy || !changes.length) return;
   if (changes.some(([group,key]) => group === 'choices' && (state.locks[key] || state.finished[library.entries.get(key).scene.id]))) {
@@ -140,8 +143,7 @@ function activeIssue(entry, card) {
   return card.kind === "qa" && (choice === 'old' || review.pr && !choice ? card.before != null : card.after != null);
 }
 
-function matchesConstraint(entry, index) {
-  const scene = sceneById.get(state.activeScene);
+function matchesConstraint(entry, index, scene) {
   const choice = choicesFor(scene.id)[entry.key];
   if (state.activeBlock) {
     const block = scene.blocks.find(item => item.id === state.activeBlock);
@@ -149,6 +151,7 @@ function matchesConstraint(entry, index) {
   }
   if (state.constraintFilter.startsWith('pr:')) return entry.proposal?.status===state.constraintFilter.slice(3);
   switch (state.constraintFilter) {
+    case 'deferred': return !!state.deferred[entry.key];
     case 'risk': return openRisks(entry).length>0;
     case 'locked': return Boolean(state.locks[entry.key]);
     case "notes": return Boolean(state.notes[entry.key]);
@@ -182,7 +185,7 @@ function matchesSearch(scene, entry) {
 }
 
 function filteredScenes() {
-  return review.scenes.filter(scene => (!state.constraintFilter.startsWith('pr:') || scene.entries.some(e=>e.proposal?.status===state.constraintFilter.slice(3))) && (state.full || scene.changeCount && !state.finished[scene.id]) && matchesCategory(scene) && (state.stage === "all" || scene.stage === state.stage)
+  return review.scenes.filter(scene => (state.constraintFilter!=='deferred' || scene.entries.some(e=>state.deferred[e.key])) && (!state.constraintFilter.startsWith('pr:') || scene.entries.some(e=>e.proposal?.status===state.constraintFilter.slice(3))) && (state.full || scene.changeCount && !state.finished[scene.id]) && matchesCategory(scene) && (state.stage === "all" || scene.stage === state.stage)
     && (!state.query || scene.entries.some(entry => matchesSearch(scene, entry))));
 }
 
@@ -196,6 +199,7 @@ function reviewedCount(scene) {
 
 function updateProgress() {
   revisionList();
+  $('deferred-list').textContent='暂缓 · '+Object.keys(state.deferred).length;
   const reviewed = review.scenes.reduce((sum, scene) => sum + reviewedCount(scene), 0);
   const total = review.scenes.reduce((sum, item) => sum + item.changeCount, 0);
   $("review-progress").max = total || 1;
@@ -502,7 +506,7 @@ function iconNode(id) {
 
 function visibleEntries(scene) {
   if (state.reviewMode==='delivery' && preview) return deliveryEntries(scene).filter(e=>!state.diffOnly || e.head!==e.commitText);
-  return scene.entries.filter((entry, index) => (!state.diffOnly || entry.changed) && matchesSearch(scene, entry) && matchesConstraint(entry, index));
+  return scene.entries.filter((entry, index) => (!state.diffOnly || entry.changed) && matchesSearch(scene, entry) && matchesConstraint(entry, index, scene));
 }
 
 function refreshEntries() {
@@ -713,8 +717,15 @@ for (const kind of ["old", "new", "clear"]) $("scene-" + kind).onclick = () => {
   refreshEntries();
 };
 $("diff-only").onchange = e => { state.diffOnly = e.target.checked; rerender(); };
-$("constraint-filter").onchange = e => { state.constraintFilter = e.target.value; if(review.pr) applyFilters(); else rerender(); };
+$("constraint-filter").onchange = e => { state.constraintFilter = e.target.value; applyFilters(); };
 $("clear-block").onclick = () => { state.activeBlock = null; rerender(); };
+$('deferred-list').onclick=()=>{
+    if (!Object.keys(state.deferred).length) {notify('按 D 暂缓当前条目');return;}
+    remember();state.full=true;$('workspace-mode').value='full';state.query=$('search').value='';
+    state.category=state.stage='all'; state.diffOnly=false;state.activeBlock=null;state.constraintFilter='deferred';
+    if(state.reviewMode==='delivery') state.reviewMode='compare';
+    applyFilters();
+  };
 $("next-pending").onclick = () => pending();
 $("undo").onclick = () => travel(false);
 $("redo").onclick = () => travel(true);

@@ -3,7 +3,7 @@ const strictTerms = [];
 function initializeCorpus() {
   indexRelated();
   const slots = review.slots || {};
-  let previous;
+  let previous, order=0;
   for (const [key, jp, cn] of review.corpus) {
     if (cn == null) continue;
     const sid = key.split(':')[1];
@@ -25,6 +25,7 @@ function initializeCorpus() {
         entry.slot = contains(slots[scene.id] || [], entry.pc);
         entry.initialChange = entry.changed;
         const ref = library.entries.get(entry.key);
+        ref.order=order++;
         ref.paragraph = group;
         ref.index = scene.entries.indexOf(entry);
         if (isCustomChoice(choicesFor(scene.id)[entry.key])) checkChoice(entry.key);
@@ -133,6 +134,7 @@ function inspect(key, tab = 'source', arg = '') {
     const actions = element('div','tool-actions');
     if (entry.initialChange) for (const base of ['old','new']) actions.append(button(`采用${baseLabel(base)}`,() => setChoices(scene,[key],base)));
     actions.append(button(state.flags[key] ? '取消标记' : '标记', () => change(`${key} · 标记`,[patch('flags',key,state.flags[key] ? null : true)]),'flag-icon'));
+    actions.append(button(state.deferred[key]?'取消暂缓':'暂缓 D',()=>deferEntry(key)));
     if (choice) actions.append(button('清除选择', () => setChoices(scene,[key],null)));
     actions.append(button(state.locks[key]?'解除锁定':'锁定片段',()=>change('切换锁定',[patch('locks',key,state.locks[key]?null:true)])));
     if (state.finished[scene.id]) actions.append(button('重开本场',()=>{change('重开本场',[patch('finished',scene.id,null)]);}));

@@ -52,7 +52,7 @@ function columnText(part,scene,e,base) {
 }
 
 function canBatch(scene, e, force = false) {
-  if (state.locks[e.key] || state.finished[scene.id]) return false;
+  if (state.deferred[e.key] || state.locks[e.key] || state.finished[scene.id]) return false;
   if (review.pr && (e.proposal?.status!=='PR 修改'||e.constraints.some(c=>c.severity==='hard'&&c.after!=null))) return false;
   if (force) return true;
   return !choicesFor(scene.id)[e.key] && !state.flags[e.key] && !openNotes(e.key).length &&

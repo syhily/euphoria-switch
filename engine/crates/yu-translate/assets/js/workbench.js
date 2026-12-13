@@ -183,34 +183,6 @@ function selectKey(key, scroll = false) {
   saveProject();
 }
 
-function pending(step = 1) {
-  const scenes = filteredScenes();
-  const current = sceneById.get(state.activeScene);
-  const start = scenes.indexOf(current);
-  const cursor = current.entries.findIndex(e => e.key === selectedKey);
-  for (let i = 0; i <= scenes.length && scenes.length; i++) {
-    const scene = scenes[(start + step * i + scenes.length) % scenes.length];
-    const entries = step > 0 ? scene.entries : scene.entries.slice().reverse();
-    const entry = entries.find(e => (i || cursor < 0 || (scene.entries.indexOf(e) - cursor) * step > 0) && e.changed && !choicesFor(scene.id)[e.key] && matchesSearch(scene, e));
-    if (!entry) continue;
-    const tab = pinned && inspectTab;
-    if (scene !== current || !entryNodes.has(entry.key)) {
-      state.constraintFilter = 'all';
-      state.activeBlock = null;
-      selectScene(scene.id);
-    }
-    if (state.reviewMode === 'game') {
-      selectedKey = entry.key;
-      refreshEntries();
-    }
-    selectKey(entry.key, true);
-    if (tab) inspect(entry.key, tab);
-    else closeInspector();
-    return;
-  }
-  notify('当前范围没有待选译文，复核进度见「三审进度」');
-}
-
 function keys(event) {
   if (event.isComposing || event.keyCode === 229 || busy) return;
   const k = event.key.toLowerCase();
@@ -229,7 +201,7 @@ function keys(event) {
     if (k === 'z' || k === 'y') { event.preventDefault(); travel(event.shiftKey || k === 'y'); }
     return;
   }
-  if (panel.hidden || desk || state.reviewMode==='delivery' || k.length !== 1 || !'hznjkofpectr'.includes(k)) return;
+  if (panel.hidden || desk || state.reviewMode==='delivery' || k.length !== 1 || !'hznjkofpectrd'.includes(k)) return;
   event.preventDefault();
   if (k === 'h') { document.body.classList.add('plain'); return; }
   if (k === 'z') { $('zen').click(); return; }
@@ -239,7 +211,7 @@ function keys(event) {
     return;
   }
   if (k === 'n') { pending(event.shiftKey ? -1 : 1); return; }
-  const all = [...entryNodes.keys()];
+  const all = [...entryNodes.keys()].filter(k=>readingTargets.has(k));
   const scene = sceneById.get(state.activeScene);
   if (k === 'j' || k === 'k') {
     const at = all.indexOf(selectedKey);
@@ -254,6 +226,7 @@ function keys(event) {
   const key = all.indexOf(selectedKey) >= 0 ? selectedKey : all.find(id => library.entries.get(id).entry.changed && !choicesFor(scene.id)[id]) || all[0];
   if (!key) return;
   selectKey(key);
+  if (k==='d') {deferEntry(key);return;}
   if (k === 'f') change(`${key} · 标记`, [patch('flags',key,state.flags[key] ? null : true)]);
   else if (k === 'o' || k === 'p') {
     if (library.entries.get(key).entry.initialChange) setChoices(scene,[key],k === 'o' ? 'old' : 'new');

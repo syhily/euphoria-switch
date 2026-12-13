@@ -293,6 +293,7 @@ impl Store {
         }
         for group in [
             "flags",
+            "deferred",
             "checks",
             "locks",
             "riskChecks",

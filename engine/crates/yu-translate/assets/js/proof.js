@@ -158,6 +158,8 @@ function sceneStatus(scene) {
   const qa=entries.filter(e=>e.constraints.some(c=>activeIssue(e,c) && !isResolvedIssue(c) && (c.severity==='hard' || c.severity==='high' || contains(review.constraints.contractRules,c.rule)))).length;
   const revisions=entries.filter(e=>state.ruleReview[e.key]).length;
   if (revisions) issues.push(`规范变更 ${revisions} 条`);
+  const deferred=entries.filter(e=>state.deferred[e.key]).length;
+  if (deferred) issues.push('暂缓 '+deferred+' 条');
   if (pending) issues.push(`待选 ${pending}`);
   if (!compared) issues.push('待对照校');
   if (!cold) issues.push('待冷读');

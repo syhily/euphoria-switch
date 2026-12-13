@@ -31,7 +31,7 @@
     <section id="settings" hidden aria-label="阅读设置">
       <div id="type-controls"></div>
       <label><input type="checkbox" id="auto-next"> 采用后转到下一条待审</label>
-      <p>J / K 下句、上句　N / Shift+N 下一条、上一条待审　O / P 采用　E 编辑　C 批注　F 标记　T 查词　R 原文　Z 专注　按住 H 隐藏高亮　Alt + ← / → 导航　⌘ / Ctrl + Enter 采用修改</p>
+      <p>J / K 下句、上句　N / Shift+N 下一条、上一条待审　O / P 采用　E 编辑　C 批注　D 暂缓　F 标记　T 查词　R 原文　Z 专注　按住 H 隐藏高亮　Alt + ← / → 导航　⌘ / Ctrl + Enter 采用修改</p>
     </section>
     <section id="write-panel" hidden>
       <div class="write-actions"><button id="apply-button" disabled>回写工作区</button><label for="commit-message">提交说明</label><input id="commit-message" name="message" type="text" maxlength="200" required aria-describedby="commit-context"><button class="primary" id="commit-review" disabled>提交到 Git</button></div>
@@ -52,6 +52,7 @@
     <div class="workspace">
       <nav class="scene-navigation" id="directory" aria-label="场景导航">
         <div class="desk-nav" role="group" aria-label="校勘工具">
+          <button id="deferred-list">暂缓</button>
           <button id="passes" aria-expanded="false" aria-controls="pass-panel"><svg><use href="#check"/></svg>三审进度</button>
           <button id="voices" aria-controls="voices-panel" aria-expanded="false"><svg><use href="#flag-icon"/></svg>称谓与声线</button>
           <button data-desk="memory"><svg><use href="#book"/></svg>翻译记忆库 <span>审定 <b id="memory-count"></b></span></button>
@@ -90,7 +91,7 @@
         </div>
         <div class="scene-actions" id="scene-actions" hidden>
           <label for="constraint-filter">条目</label><select id="constraint-filter">
-            <option value="all">全部状态</option><option value="risk">语义与术语待核</option><option value="locked">已锁定</option><option value="notes">有批注</option><option value="conflicts">同句异译</option><option value="pending">待审</option><option value="flagged">已标记</option><option value="chosen">已选</option><option value="custom">自定义</option><option value="introduced">润色版新增问题</option><option value="fixed">润色版修复问题</option><option value="review">待人工判断</option><option value="unresolved">待修复约束</option><option value="unlinked">没有约束关联</option>
+            <option value="all">全部状态</option><option value="risk">语义与术语待核</option><option value="locked">已锁定</option><option value="notes">有批注</option><option value="conflicts">同句异译</option><option value="deferred">暂缓</option><option value="pending">待审</option><option value="flagged">已标记</option><option value="chosen">已选</option><option value="custom">自定义</option><option value="introduced">润色版新增问题</option><option value="fixed">润色版修复问题</option><option value="review">待人工判断</option><option value="unresolved">待修复约束</option><option value="unlinked">没有约束关联</option>
           </select>
           <div class="bulk"><span id="scope"></span><button id="scene-old">剩余选现有稿</button><button id="scene-new">剩余选变更稿</button><button id="scene-clear">清除未锁定选择</button></div>
           <details><summary>高级批量</summary><label><input id="override" type="checkbox"> 覆盖本次筛选内已选、手改、复核和待讨论条目（锁定除外）</label></details>
