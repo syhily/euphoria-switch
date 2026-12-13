@@ -8,15 +8,15 @@
 ./switch/review.sh --full
 ```
 
-脚本使用 `target/debug/yu-translate`，首次运行时自动构建。打开 Review 后选一场，按[汉化文本精校流程](translation-style.md)连读原文、现稿和前后回应。能指出错在哪里，或能说清改后哪一句更自然，再动笔。
+脚本使用优化构建的 `target/fast/yu-translate`，只在二进制缺失或工具源码更新时自动重新构建，日常启动不编译。打开 Review 后选一场，按[汉化文本精校流程](translation-style.md)连读原文、现稿和前后回应。能指出错在哪里，或能说清改后哪一句更自然，再动笔。
 
 ## Build
 
 需要自行构建，或使用 `qa`、`validate` 等其他子命令时，从仓库根目录运行：
 
 ```bash
-(cd engine && cargo build --locked -p yu-translate)
-export PATH="$PWD/target/debug:$PATH"
+(cd engine && cargo build --locked --profile fast -p yu-translate)
+export PATH="$PWD/target/fast:$PATH"
 yu-translate review --full
 ```
 

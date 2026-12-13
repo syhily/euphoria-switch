@@ -1,6 +1,6 @@
 # 用 yu-translate 审校译稿
 
-以下命令从仓库根目录运行。Review 统一使用 `./switch/review.sh`，脚本会在首次运行时自动构建工具；其他子命令所需的手动构建见 [Build](README.md#build)。想判断一句话是否需要改，见[汉化文本精校流程](translation-style.md)。
+以下命令从仓库根目录运行。Review 统一使用 `./switch/review.sh`，脚本在二进制缺失或工具源码更新时以优化配置（`--profile fast`，产物在 `target/fast/yu-translate`）自动构建，其余启动直接运行；其他子命令所需的手动构建见 [Build](README.md#build)。想判断一句话是否需要改，见[汉化文本精校流程](translation-style.md)。
 
 ## 在 Review 里审校
 
