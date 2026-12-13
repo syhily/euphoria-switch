@@ -491,6 +491,23 @@ fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) ->
     Some(head)
 }
 
+fn local_return_sites(
+    id: u32,
+    ops: &[Op],
+    builder: &ScriptBuilder,
+) -> std::collections::BTreeSet<usize> {
+    ops.iter()
+        .enumerate()
+        .filter_map(|(pc, op)| {
+            let Plan::Gosub(index) = op.plan else {
+                return None;
+            };
+            let call = builder.calls.get(index as usize)?;
+            (call.target.script_id == id).then_some(pc + 1)
+        })
+        .collect()
+}
+
 fn if_control_ends(ops: &[Op]) -> std::collections::BTreeMap<usize, usize> {
     let mut ends = std::collections::BTreeMap::new();
     let mut stack = Vec::new();
@@ -563,6 +580,7 @@ impl Vm {
         let abi = archive::abi(&self);
         let mut selected = Vec::new();
         let mut control_ends = std::collections::BTreeMap::new();
+        let mut return_sites = std::collections::BTreeMap::new();
         let mut total = 0;
         let mut eligible = 0;
         let mut missing = 0;
@@ -577,6 +595,10 @@ impl Vm {
             }
             self.tables.load_script(self.src.as_ref(), id)?;
             let (ops, mut builder) = self.lower_script(id);
+            let sites = local_return_sites(id, &ops, &builder);
+            if !sites.is_empty() {
+                return_sites.insert(id, sites);
+            }
             control_ends.extend(
                 if_control_ends(&ops)
                     .into_iter()
@@ -680,7 +702,7 @@ impl Vm {
         for (_, id, pc, body) in &selected {
             emit(&mut code, *id, *pc, body);
         }
-        let links = emit_links(&mut code, &selected, &control_ends);
+        let links = emit_links(&mut code, &selected, &control_ends, &return_sites);
         eprintln!("yu-aot: linked_entries={}", links.len());
         code.push_str("fn entries(id:u32)-> &'static [Entry<'static>] {match id {\n");
         for id in selected
@@ -720,10 +742,15 @@ fn emit_links(
     code: &mut String,
     selected: &[(u64, u32, usize, Vec<Statement>)],
     control_ends: &std::collections::BTreeMap<(u32, usize), usize>,
+    return_sites: &std::collections::BTreeMap<u32, std::collections::BTreeSet<usize>>,
 ) -> std::collections::BTreeMap<(u32, usize), Vec<usize>> {
     use std::collections::BTreeMap;
     const MAX_DEPTH: usize = 8;
     const MIN_LINK_SCORE: u64 = 150_000;
+    let entry_ops: BTreeMap<_, _> = selected
+        .iter()
+        .map(|(_, id, pc, body)| ((*id, *pc), body[0].opcode))
+        .collect();
     let mut depths = BTreeMap::new();
     let mut links = BTreeMap::new();
     for (score, id, pc, body) in selected.iter().rev() {
@@ -731,6 +758,7 @@ fn emit_links(
             continue;
         }
         let next = pc + body.len();
+        let is_return = matches!(body.last().unwrap().sink, Sink::Return(..));
         let mut targets = vec![next];
         match body.last().unwrap().sink {
             Sink::Branch(alt, end, fused) => {
@@ -755,6 +783,12 @@ fn emit_links(
                     targets.push(end);
                 }
             }
+            Sink::Return(..) => {
+                targets.clear();
+                if let Some(sites) = return_sites.get(id) {
+                    targets.extend(sites.iter().copied());
+                }
+            }
             Sink::Declare(..)
             | Sink::Assign(..)
             | Sink::Array(..)
@@ -764,13 +798,17 @@ fn emit_links(
         }
         targets.dedup();
         targets.retain(|&to| {
-            depths
-                .get(&(*id, to))
-                .is_some_and(|&(depth, _)| depth < MAX_DEPTH)
+            if is_return {
+                entry_ops.contains_key(&(*id, to))
+            } else {
+                depths
+                    .get(&(*id, to))
+                    .is_some_and(|&(depth, _)| depth < MAX_DEPTH)
+            }
         });
         let depth = targets
             .iter()
-            .map(|&to| depths[&(*id, to)].0)
+            .map(|&to| depths.get(&(*id, to)).map_or(0, |entry| entry.0))
             .max()
             .unwrap_or(0)
             + 1;
@@ -786,7 +824,14 @@ fn emit_links(
         .unwrap();
         writeln!(code, "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{").unwrap();
         for &to in &targets {
-            let (depth, op) = depths[&(*id, to)];
+            let (depth, op) = if is_return {
+                (
+                    depths.get(&(*id, to)).map_or(0, |entry| entry.0),
+                    entry_ops[&(*id, to)],
+                )
+            } else {
+                depths[&(*id, to)]
+            };
             if depth > 1 {
                 writeln!(code, "{to}=>link_{id}_{to}(vm,st,c),").unwrap();
             } else {
@@ -1820,6 +1865,37 @@ mod tests {
     }
 
     #[test]
+    fn local_return_sites_follow_only_static_same_script_calls() {
+        let target = |script_id| LabelTarget {
+            script_id,
+            pc: 20,
+            base_a: 0,
+            base_b: 0,
+        };
+        let call = |script_id| CallPlan {
+            target: target(script_id),
+            args_start: 0,
+            args_len: 0,
+        };
+        let ops = [
+            Op {
+                opcode: 29,
+                plan: Plan::Gosub(0),
+            },
+            Op {
+                opcode: 29,
+                plan: Plan::Gosub(1),
+            },
+            Op::GENERIC,
+        ];
+        let builder = ScriptBuilder {
+            calls: vec![call(0), call(1)],
+            ..ScriptBuilder::default()
+        };
+        assert_eq!(local_return_sites(0, &ops, &builder), [1].into());
+    }
+
+    #[test]
     fn static_if_control_ends_cover_else_and_blend() {
         let op = |plan| Op { opcode: 1, plan };
         let ops = [
@@ -1863,15 +1939,54 @@ mod tests {
             (200_000, 0, 7, vec![stmt(Sink::EndIf)]),
         ];
         let mut blend_code = String::new();
-        let blend_links = emit_links(&mut blend_code, &selected[..3], &[((0, 3), 4)].into());
+        let blend_links = emit_links(
+            &mut blend_code,
+            &selected[..3],
+            &[((0, 3), 4)].into(),
+            &std::collections::BTreeMap::new(),
+        );
         assert_eq!(blend_links.get(&(0, 2)), Some(&vec![4]));
         assert!(blend_code.contains("fn link_0_2"));
         assert!(blend_code.contains("4=>c.step(vm,st,0,4,7,block_0_4)"));
         let mut else_code = String::new();
-        let else_links = emit_links(&mut else_code, &selected[3..], &[((0, 5), 7)].into());
+        let else_links = emit_links(
+            &mut else_code,
+            &selected[3..],
+            &[((0, 5), 7)].into(),
+            &std::collections::BTreeMap::new(),
+        );
         assert_eq!(else_links.get(&(0, 5)), Some(&vec![7]));
         assert!(else_code.contains("fn link_0_5"));
         assert!(else_code.contains("7=>c.step(vm,st,0,7,7,block_0_7)"));
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
+    fn return_links_resume_every_selected_local_call_site() {
+        let stmt = |sink| Statement {
+            opcode: 7,
+            regs: Vec::new(),
+            result: 0,
+            sink,
+        };
+        let selected = vec![
+            (200_000, 0, 5, vec![stmt(Sink::Assign(1400, 0))]),
+            (200_000, 0, 10, vec![stmt(Sink::Return(0, 1))]),
+            (200_000, 0, 15, vec![stmt(Sink::EndIf)]),
+        ];
+        let return_sites = [(0, [5, 15, 20].into())].into();
+        let mut generated = String::new();
+        let links = emit_links(
+            &mut generated,
+            &selected,
+            &std::collections::BTreeMap::new(),
+            &return_sites,
+        );
+        assert_eq!(links.get(&(0, 10)), Some(&vec![5, 15]));
+        assert!(generated.contains("fn link_0_10"));
+        assert!(generated.contains("5=>c.step(vm,st,0,5,7,block_0_5)"));
+        assert!(generated.contains("15=>c.step(vm,st,0,15,7,block_0_15)"));
+        assert!(!generated.contains("block_0_20"));
     }
 
     #[test]

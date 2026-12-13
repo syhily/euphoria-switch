@@ -93,7 +93,7 @@ YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::
 cargo test --profile fast --locked -p yu-engine --lib matrix::exhaustive -- --include-ignored --test-threads=1
 YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
 YU_MATRIX_GPU=1 YU_MATRIX_CYCLES=9500 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
-export YU_AOT_RS="$PWD/../target/aot2/g043/span.rs"
+export YU_AOT_RS="$PWD/../target/aot2/g044/span.rs"
 YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle -- --ignored --nocapture --test-threads=1
 cargo build --profile fast --locked -p yu-host-switch --bin euphoria-perf
@@ -114,3 +114,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - G043：`if_control_ends` 从结构化 IF 栈提取 ELSE/IFBLEND 终点，`emit_links` 按块内最后一条指令查表并直连。热点 `199→203→207`、`199→205→207` 现可在一次原生链内完成；生成链接 71→77，Rust 增加 1,341 字节，本机 perf 二进制增加 824 字节，IR 不变。新增静态终点与块尾索引回归，翻译目标失效仍由原安装验证阻断链接。
 - 默认/AOT `yu-rt` 225/227 测、全目标检查、AOT `save_roundtrip` 和固定 10,000 组通过；固定报告 `target/render-campaigns/fixed-0-10000-1797182943371811000.tsv`。`g043-final.YnIEhJ` 四场景与 G042 的逐步命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused、capped/capped+unfused 的 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，目录为 `g043-{unfused.PdevF5,cap.S6FDeS,cap-unfused.d2ZOWi}`。
 - 四场景间接分派 34,817,128→33,197,853（-4.65%），直接调用等量增长，原生块、链和 87.61% 动态占比不变；较 G040 间接分派累计下降 3.67%。设置双场景交错三轮的五页峰值中位数 42.358→43.427 ms，墙钟 18.767→18.560 s，尚未证明端到端改善，样本在 `target/aot2/g043/bench/`。G044 接续 RETURN 调用点和嵌套恢复点，阶段门槛保持不变。
+- G044：`local_return_sites` 收集同脚本静态 GOSUB 返回点，`emit_links` 在 RETURN 成功后按实际 PC 续执行已生成原生入口；可接续已有链接，未生成、动态或跨脚本目标保持原分派。热点 `207→250/454` 已接通并验证返回值读取。链接 77→88，生成 Rust 增加 14,446 字节，本机 perf 二进制增加 81,664 字节，IR 不变；新增调用图过滤、多返回点及缺失目标回归。
+- 默认/AOT `yu-rt` 227/229 测、全目标检查、AOT `save_roundtrip` 和固定 10,000 组通过；固定报告 `target/render-campaigns/fixed-0-10000-1797183974200838000.tsv`。`g044-final.5tW3XN` 四场景与 G043 的逐步命令、帧号、审计、诊断和精灵截图一致，critical=0；普通/unfused、capped/capped+unfused 的 `opcode_hits` 全等， capped 组内逻辑命令和调度数全等，目录为 `g044-{unfused.BZloXk,cap.3XjLKY,cap-unfused.KPbAJK}`。
+- 四场景间接分派 33,197,853→32,205,828（-2.99%），直接调用等量增长，原生块、链和 87.61% 动态占比不变；较 G040 累计下降 6.56%。设置双场景交错三轮的五页峰值中位数 46.182→42.004 ms（约 -9.0%），墙钟 19.038→19.002 s，样本在 `target/aot2/g044/bench/`；长帧收益不能外推为整体同幅度加速。G045 进入嵌套 LoopFrame 状态机，阶段门槛保持不变。
