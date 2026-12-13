@@ -22,7 +22,7 @@ impl FrozenSurface {
         self.edit_pixels(|lower| {
             let materialized;
             let texture = match upper {
-                Self::Asset(asset) if asset.is_full() => asset.pixels.as_ref(),
+                Self::Asset(asset) if asset.is_full() => asset.pixels().as_ref(),
                 _ => {
                     materialized = upper.to_texture();
                     &materialized

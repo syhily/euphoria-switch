@@ -1616,6 +1616,130 @@ fn plain_text_rewrites_restore_prior_glyph_in_draw_order() {
     }
 }
 
+fn deferred_composite_cases(runner: &mut Runner) {
+    for screen in [false, true] {
+        for read in [false, true] {
+            runner.reset_renderers();
+            if let Some(gpu) = &mut runner.gpu {
+                gpu.set_defer_snapshots(true);
+            }
+            let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+            gfx.set_resident_assets(runner.soft.textures().resident_assets());
+            gfx.set_asset_size(b"glyph", SizeU32 { width: 2, height: 2 });
+            runner.publish_bitmap(0xdcad30);
+            let source = Rc::downgrade(&runner.soft.textures_mut().resolve_shared(b"glyph").unwrap());
+            let mut model = Model::new((3, 3), 0);
+            let mut steps = if screen {
+                vec![Canvas(0, (3, 3)), Modify(0, Paint(1, 0x0c2436, None))]
+            } else {
+                vec![Child(0, 0, 0, 0, true), Tint(0, 0x0c2436)]
+            };
+            steps.push(Picture {
+                screen,
+                rgb: 0xdcad30,
+                x: 1,
+                y: 1,
+                z: 1,
+            });
+            if screen {
+                steps.extend([ScreenCopy(false), End(0), End(1)]);
+            } else {
+                steps.extend([GroupCopy(3, false, None), DropGroup]);
+            }
+            steps.extend([Show(3, false), Copy(3, 2, true, None), End(3), Render]);
+            for step in steps {
+                model.execute(step).unwrap();
+                gfx.consume_events(&[event(&runner.table, 1, step)]);
+                check_state(&gfx).unwrap();
+            }
+            runner.publish_bitmap(0x123456);
+            assert!(source.upgrade().is_some(), "unread COPY must pin its original input");
+            let frame = gfx.frame();
+            let id = *frame.frozen_pixels.keys().next().unwrap();
+            assert_eq!(frame.frozen_pixels.len(), 1);
+            let frozen = &frame.frozen_pixels[&id];
+            assert_eq!(frozen.size(), SizeU32 { width: 3, height: 3 });
+            assert_eq!(*frozen, frozen.clone());
+            assert_eq!(frozen.pending_depth(), 1);
+            check_report(&runner.soft.render_frame(&frame).report).unwrap();
+            if let Some(gpu) = &mut runner.gpu {
+                gpu.render_frame_streaming(&frame).unwrap();
+                assert!(!gpu.has_snapshot(id));
+            }
+            assert!(source.upgrade().is_some(), "hidden frame forced composition");
+            if read {
+                let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+                let expected = model.layers[2].as_ref().unwrap();
+                assert_eq!(&capture.capture(&gfx, b"C").unwrap().unwrap().rgba, expected);
+                assert_eq!(frozen.pending_depth(), 0);
+                assert!(source.upgrade().is_none(), "completed composition retained its input");
+                assert_eq!(&runner.soft.snapshot_surface(id).unwrap().rgba, expected);
+                assert_eq!(capture.snapshot_replays, 0);
+                gfx.consume_events(&[
+                    VmEvent::FrameStart { frame: 2 },
+                    event(&runner.table, 2, Show(2, true)),
+                    VmEvent::FrameEnd { frame: 2 },
+                ]);
+                runner.render(&gfx.frame(), &model, &gfx).unwrap();
+            }
+            drop(frame);
+            gfx.consume_events(&[
+                VmEvent::FrameStart { frame: 3 },
+                event(&runner.table, 3, End(2)),
+                VmEvent::FrameEnd { frame: 3 },
+            ]);
+            let last = gfx.frame();
+            assert!(last.frozen_pixels.is_empty());
+            runner.soft.render_frame(&last);
+            assert!(source.upgrade().is_none(), "disposed version retained its input");
+        }
+    }
+}
+
+#[test]
+fn deferred_composite_bounds_unread_screen_feedback() {
+    let mut runner = Runner::new(false);
+    let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+    let mut model = Model::new((3, 3), 0);
+    for step in [
+        Canvas(0, (3, 3)),
+        Modify(0, Paint(1, 0x0c2436, None)),
+        ScreenTile(1, 1),
+        Modify(1, Paint(1, 0xdcad30, None)),
+        ScreenCopy(false),
+        End(1),
+        End(0),
+    ] {
+        model.execute(step).unwrap();
+        gfx.consume_events(&[event(&runner.table, 1, step)]);
+    }
+    let path = yu_gfx::path::normalize(b"D", None, false).path;
+    let mut checkpoints = 0;
+    for _ in 0..40 {
+        gfx.consume_events(&[event(&runner.table, 1, ScreenCopy(false))]);
+        check_state(&gfx).unwrap();
+        let depth = gfx.layer_surface(&path).unwrap().pending_depth();
+        assert!(depth <= 16);
+        checkpoints += usize::from(depth == 0);
+    }
+    assert_eq!(checkpoints, 2);
+    gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    let frame = gfx.frame();
+    assert_eq!(frame.frozen_pixels.len(), 1);
+    runner.render(&frame, &model, &gfx).unwrap();
+}
+
+#[test]
+fn deferred_composite_owns_inputs_until_read_or_release() {
+    deferred_composite_cases(&mut Runner::new(false));
+}
+
+#[test]
+#[ignore = "requires a GPU adapter"]
+fn deferred_composite_gpu() {
+    deferred_composite_cases(&mut Runner::new(true));
+}
+
 fn picture_cases(runner: &mut Runner, screen: bool) {
     for size in SIZES {
         for frozen in [false, true] {
@@ -2359,7 +2483,7 @@ fn cold_sheet_cases(runner: &mut Runner) {
         let Some(yu_gfx::FrozenSurface::Asset(cell)) = gfx.layer_surface(&id) else {
             panic!("expected frozen cell");
         };
-        assert_eq!(cell.pixels.rgba.len(), 2 * 4);
+        assert_eq!(cell.pixels().rgba.len(), 2 * 4);
         assert_eq!(cell.canvas(), SizeU32 { width: 513, height: 3 });
         drop(cell);
         let mut expected = vec![0; 513 * 3 * 4];

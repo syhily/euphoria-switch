@@ -5821,7 +5821,7 @@ impl GfxState {
                     let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
                         return false;
                     };
-                    let glyph = crate::surface::glyph::ImageGlyph::from_tinted(&asset.pixels);
+                    let glyph = crate::surface::glyph::ImageGlyph::from_tinted(asset.pixels());
                     let (x, y) = (
                         x.unwrap_or_default().round() as i64,
                         y.unwrap_or_default().round() as i64,
@@ -5907,7 +5907,7 @@ impl GfxState {
                 let Some(asset) = self.resident_assets.freeze(&image.asset) else {
                     return false;
                 };
-                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, &asset.pixels) else {
+                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels()) else {
                     return false;
                 };
                 let paint = glyph.at(draw.x, draw.y);

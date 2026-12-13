@@ -22,7 +22,7 @@ impl Surface {
             yu_gfx::FrozenSurface::Fill(fill) if fill.canvas == fill.covered => {
                 Self::new(fill.canvas.width, fill.canvas.height, fill.rgba)
             }
-            yu_gfx::FrozenSurface::Asset(asset) if asset.is_full() => Self::from_texture(&asset.pixels),
+            yu_gfx::FrozenSurface::Asset(asset) if asset.is_full() => Self::from_texture(asset.pixels()),
             _ => {
                 let Texture { width, height, rgba } = surface.to_texture();
                 Self { width, height, rgba }

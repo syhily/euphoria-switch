@@ -93,18 +93,18 @@ impl FrozenSurface {
     pub(crate) fn tint_glyph(self, gain: i64) -> Self {
         let Self::Asset(mut asset) = self else { unreachable!() };
         let SizeU32 { width, height } = asset.covered;
-        if (width, height) != (asset.pixels.width, asset.pixels.height) {
+        if (width, height) != (asset.pixels().width, asset.pixels().height) {
             let (x, y) = asset.origin;
-            let stride = asset.pixels.width as usize * 4;
+            let stride = asset.pixels().width as usize * 4;
             let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
             for row in y..y + height {
                 let start = row as usize * stride + x as usize * 4;
-                rgba.extend_from_slice(&asset.pixels.rgba[start..start + width as usize * 4]);
+                rgba.extend_from_slice(&asset.pixels().rgba[start..start + width as usize * 4]);
             }
-            asset.pixels = std::rc::Rc::new(Texture { width, height, rgba });
+            asset.storage = super::PixelStorage::Ready(std::rc::Rc::new(Texture { width, height, rgba }));
             asset.origin = (0, 0);
         }
-        apply_meido(std::rc::Rc::make_mut(&mut asset.pixels), gain);
+        apply_meido(asset.storage.make_mut(), gain);
         Self::Asset(asset)
     }
 }

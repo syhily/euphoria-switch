@@ -508,7 +508,7 @@ impl TextureStore {
         self.cache
             .get(&asset.key)
             .and_then(|entry| entry.cached.result.as_ref().ok())
-            .is_some_and(|pixels| std::rc::Rc::ptr_eq(pixels, &asset.pixels))
+            .is_some_and(|pixels| std::rc::Rc::ptr_eq(pixels, asset.pixels()))
     }
 
     fn insert_cached(&mut self, key: CacheKey, cached: Cached) {

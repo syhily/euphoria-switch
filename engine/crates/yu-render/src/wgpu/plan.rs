@@ -301,7 +301,7 @@ pub(super) fn prepare_frozen(
         }
         let fill = match surface {
             yu_gfx::FrozenSurface::Asset(asset) => {
-                let source = match sources.entry(Rc::as_ptr(&asset.pixels)) {
+                let source = match sources.entry(Rc::as_ptr(asset.pixels())) {
                     std::collections::hash_map::Entry::Occupied(entry) => Rc::clone(entry.get()),
                     std::collections::hash_map::Entry::Vacant(entry) => {
                         Rc::clone(entry.insert(gpu.frozen_asset(ctx, store, asset)?))

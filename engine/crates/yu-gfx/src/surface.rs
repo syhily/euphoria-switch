@@ -125,10 +125,34 @@ impl Paint {
 }
 
 #[derive(Clone)]
+enum PixelStorage {
+    Ready(Rc<Texture>),
+    Composite(Rc<composite::Deferred>),
+}
+
+impl PixelStorage {
+    fn same_version(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Ready(a), Self::Ready(b)) => Rc::ptr_eq(a, b),
+            (Self::Composite(a), Self::Composite(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+
+    fn make_mut(&mut self) -> &mut Texture {
+        if let Self::Composite(op) = self {
+            *self = Self::Ready(op.pixels().clone());
+        }
+        let Self::Ready(pixels) = self else { unreachable!() };
+        Rc::make_mut(pixels)
+    }
+}
+
+#[derive(Clone)]
 pub struct FrozenAsset {
     pub key: Rc<[u8]>,
     source_file: Option<Rc<[u8]>>,
-    pub pixels: Rc<Texture>,
+    storage: PixelStorage,
     canvas: SizeU32,
     origin: (u32, u32),
     covered: SizeU32,
@@ -146,23 +170,32 @@ impl FrozenAsset {
 
     pub fn is_full(&self) -> bool {
         self.covered == self.canvas
-            && self.covered.width == self.pixels.width
-            && self.covered.height == self.pixels.height
+            && match &self.storage {
+                PixelStorage::Ready(pixels) => (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height),
+                PixelStorage::Composite(_) => true,
+            }
+    }
+
+    pub fn pixels(&self) -> &Rc<Texture> {
+        match &self.storage {
+            PixelStorage::Ready(pixels) => pixels,
+            PixelStorage::Composite(op) => op.pixels(),
+        }
     }
 }
 
 impl std::fmt::Debug for FrozenAsset {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FrozenAsset")
-            .field("width", &self.pixels.width)
-            .field("height", &self.pixels.height)
+            .field("canvas", &self.canvas)
+            .field("covered", &self.covered)
             .finish_non_exhaustive()
     }
 }
 
 impl PartialEq for FrozenAsset {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.pixels, &other.pixels)
+        self.storage.same_version(&other.storage)
             && self.key == other.key
             && self.source_file == other.source_file
             && self.origin == other.origin
@@ -185,6 +218,17 @@ pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
 }
 
 impl FrozenSurface {
+    /// Upper bound on unmaterialized input depth; metadata queries never execute the operation.
+    pub fn pending_depth(&self) -> u8 {
+        match self {
+            Self::Asset(FrozenAsset {
+                storage: PixelStorage::Composite(op),
+                ..
+            }) => op.depth(),
+            _ => 0,
+        }
+    }
+
     pub(crate) fn source_file(&self) -> Option<&Rc<[u8]>> {
         match self {
             Self::Asset(asset) => asset.source_file.as_ref(),
@@ -199,7 +243,7 @@ impl FrozenSurface {
         }
     }
 
-    pub(crate) fn canvas(&self) -> SizeU32 {
+    pub fn canvas(&self) -> SizeU32 {
         match self {
             Self::Fill(fill) => fill.canvas,
             Self::Asset(asset) => asset.canvas,
@@ -215,8 +259,8 @@ impl FrozenSurface {
                 let (x, y) = asset.origin;
                 let len = asset.covered.width as usize * 4;
                 for row in 0..asset.covered.height as usize {
-                    let start = ((y as usize + row) * asset.pixels.width as usize + x as usize) * 4;
-                    rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels.rgba[start..start + len]);
+                    let start = ((y as usize + row) * asset.pixels().width as usize + x as usize) * 4;
+                    rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels().rgba[start..start + len]);
                 }
             }
             Self::Fill(fill) => {
@@ -298,7 +342,7 @@ impl FrozenSurface {
                 let stride = src.width as usize * 4;
                 let start = left as usize * 4;
                 let count = (stride - start).min(width as usize * 4);
-                Some((&asset.pixels.rgba, stride, start, count))
+                Some((&asset.pixels().rgba, stride, start, count))
             }
             _ => None,
         };
@@ -344,7 +388,7 @@ impl FrozenSurface {
         Self::Asset(FrozenAsset {
             key,
             source_file,
-            pixels: Rc::new(Texture { width, height, rgba }),
+            storage: PixelStorage::Ready(Rc::new(Texture { width, height, rgba })),
             canvas: size,
             origin: (0, 0),
             covered: size,
@@ -365,10 +409,11 @@ impl FrozenSurface {
                 let mut alphas = row.iter_mut().skip(3).step_by(4);
                 match mask {
                     Self::Asset(asset) if asset.covered.width > 0 && y < asset.covered.height as usize => {
-                        let start =
-                            ((y + asset.origin.1 as usize) * asset.pixels.width as usize + asset.origin.0 as usize) * 4;
+                        let start = ((y + asset.origin.1 as usize) * asset.pixels().width as usize
+                            + asset.origin.0 as usize)
+                            * 4;
                         let end = start + asset.covered.width as usize * 4;
-                        for (red, alpha) in asset.pixels.rgba[start..end].iter().step_by(4).zip(&mut alphas) {
+                        for (red, alpha) in asset.pixels().rgba[start..end].iter().step_by(4).zip(&mut alphas) {
                             *alpha = *red;
                         }
                     }
@@ -412,13 +457,13 @@ impl FrozenSurface {
                     Self::Fill(_) => Rc::default(),
                 },
                 canvas,
-                pixels: Rc::new(other.to_texture()),
+                storage: PixelStorage::Ready(Rc::new(other.to_texture())),
                 origin: (0, 0),
                 covered: canvas,
                 display,
             },
         };
-        edit(Rc::make_mut(&mut asset.pixels));
+        edit(asset.storage.make_mut());
         Self::Asset(asset)
     }
 
@@ -442,7 +487,7 @@ impl FrozenSurface {
         let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
         match self {
             Self::Asset(asset) if x < asset.covered.width && y < asset.covered.height => {
-                asset.pixels.pixel(asset.origin.0 + x, asset.origin.1 + y)
+                asset.pixels().pixel(asset.origin.0 + x, asset.origin.1 + y)
             }
             Self::Asset(asset) if x < asset.canvas.width && y < asset.canvas.height => Some([0; 4]),
             Self::Asset(_) => None,
@@ -496,7 +541,7 @@ impl FrozenAsset {
             origin: (0, 0),
             covered: size,
             display: size,
-            pixels,
+            storage: PixelStorage::Ready(pixels),
         })
     }
 }

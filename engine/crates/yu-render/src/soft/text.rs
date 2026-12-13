@@ -4,7 +4,7 @@ use crate::core::SOLID_EMPTY;
 
 use crate::soft::texture::Texture;
 
-pub fn layer_base(
+pub(super) fn layer_base(
     textures: &mut crate::soft::texture::TextureStore,
     snapshots: &crate::soft::render::Snapshots,
     layer: &yu_gfx::Layer,
@@ -53,7 +53,7 @@ pub fn layer_base(
     }
 }
 
-pub fn layer_base_dims(
+pub(super) fn layer_base_dims(
     textures: &mut crate::soft::texture::TextureStore,
     snapshots: &crate::soft::render::Snapshots,
     layer: &yu_gfx::Layer,
@@ -77,7 +77,7 @@ pub fn layer_base_dims(
             .ok_or_else(|| "text.layer_size_unknown".to_string()),
         yu_gfx::TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
-            .map(|surface| (surface.width, surface.height))
+            .map(|surface| surface.dimensions())
             .ok_or_else(|| "text.layer_snapshot_missing".to_string()),
         yu_gfx::TextureRef::Offscreen(_) => Err("text.layer_source_unsupported".to_string()),
     }

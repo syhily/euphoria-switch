@@ -26,7 +26,49 @@ pub struct RenderOutput {
     pub report: RenderReport,
 }
 
-pub(crate) type Snapshots = BTreeMap<CopyId, Arc<Surface>>;
+pub(crate) enum Snapshot {
+    Ready(Arc<Surface>),
+    Pending {
+        canvas: yu_gfx::SizeU32,
+        pixels: std::cell::LazyCell<Arc<Surface>, Box<dyn FnOnce() -> Arc<Surface>>>,
+    },
+}
+
+impl Snapshot {
+    fn frozen(surface: &yu_gfx::FrozenSurface) -> Self {
+        if surface.pending_depth() == 0 {
+            return Self::Ready(Arc::new(Surface::from_frozen(surface)));
+        }
+        let input = surface.clone();
+        Self::Pending {
+            canvas: input.canvas(),
+            pixels: std::cell::LazyCell::new(Box::new(move || Arc::new(Surface::from_frozen(&input)))),
+        }
+    }
+
+    pub(super) fn dimensions(&self) -> (u32, u32) {
+        match self {
+            Self::Ready(surface) => (surface.width, surface.height),
+            Self::Pending { canvas, .. } => (canvas.width, canvas.height),
+        }
+    }
+
+    fn resolve(&self) -> &Arc<Surface> {
+        match self {
+            Self::Ready(surface) => surface,
+            Self::Pending { pixels, .. } => pixels,
+        }
+    }
+}
+
+impl std::ops::Deref for Snapshot {
+    type Target = Surface;
+    fn deref(&self) -> &Surface {
+        self.resolve()
+    }
+}
+
+pub(crate) type Snapshots = BTreeMap<CopyId, Snapshot>;
 
 pub struct SoftRenderer {
     textures: TextureStore,
@@ -141,20 +183,18 @@ impl SoftRenderer {
     }
 
     pub fn snapshot_surface(&self, id: CopyId) -> Option<&Surface> {
-        self.snapshots.get(&id).map(Arc::as_ref)
+        self.snapshots.get(&id).map(|entry| entry.resolve().as_ref())
     }
 
     pub fn snapshot_surface_arc(&self, id: CopyId) -> Option<Arc<Surface>> {
-        self.snapshots.get(&id).cloned()
+        self.snapshots.get(&id).map(|entry| entry.resolve().clone())
     }
 
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> RenderOutput {
         self.textures.begin_frame_for(frame);
         prune_snapshots(&mut self.snapshots, frame);
         for (&id, pixels) in &frame.frozen_pixels {
-            self.snapshots
-                .entry(id)
-                .or_insert_with(|| Arc::new(Surface::from_frozen(pixels)));
+            self.snapshots.entry(id).or_insert_with(|| Snapshot::frozen(pixels));
         }
         let mut st = RenderState::new(frame, &mut self.text, &mut self.diffusion_seed);
         let mut screen: Option<Surface> = None;
@@ -891,7 +931,7 @@ fn apply_copy_op(
         .ok_or_else(|| "gfx.copy.region.too_large".to_string())?;
     let mut surface = Surface::new(width, height, [0, 0, 0, 0]);
     blit(&source, &mut surface, x0, y0, x1, y1);
-    snapshots.insert(copy.id, Arc::new(surface));
+    snapshots.insert(copy.id, Snapshot::Ready(Arc::new(surface)));
     Ok(())
 }
 

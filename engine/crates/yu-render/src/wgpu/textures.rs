@@ -139,7 +139,7 @@ impl TextureCache {
             let id = self.ensure_asset(ctx, store, &asset.key)?;
             return Ok(self.shared(id).expect("resident texture"));
         }
-        let pixels = &asset.pixels;
+        let pixels = asset.pixels();
         let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
         self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.rgba.len() as u64);
         Ok(self.textures.remove(&id).expect("uploaded frozen texture"))
