@@ -48,7 +48,9 @@ impl Project {
                 "缺少 docs/translate/{name}"
             );
         }
-        crate::review::documents::Index::load(&self.root)
+        let mut docs = crate::review::documents::Index::load(&self.root)?;
+        docs.contract.load_bindings(&self.input)?;
+        Ok(docs)
     }
     fn scene(&self, sid: u32, suffix: &str) -> PathBuf {
         self.input.join(format!("scenes/s{sid}{suffix}.jsonl"))

@@ -28,7 +28,7 @@ impl Level {
     }
 }
 #[derive(Debug)]
-struct Rule {
+pub(crate) struct Rule {
     source: String,
     expected: String,
     level: Level,
@@ -36,7 +36,7 @@ struct Rule {
     scope: Scope,
     reason: String,
 }
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, serde::Serialize)]
 enum Scope {
     #[default]
     All,
@@ -53,6 +53,7 @@ pub(crate) struct Catalog {
     rules: BTreeMap<String, Vec<Rule>>,
     bans: BTreeMap<String, Vec<Rule>>,
     exceptions: BTreeMap<String, Vec<String>>,
+    pub(crate) landings: BTreeMap<String, Vec<(String, Rule)>>,
     overrides: BTreeMap<String, Vec<Rule>>,
     groups: BTreeMap<String, String>,
     restricted: Vec<(Rule, Vec<String>, Vec<Scope>)>,
@@ -68,10 +69,12 @@ pub(crate) struct Finding<'a> {
     pub doc: &'a str,
     pub reason: &'a str,
     pub violation: bool,
+    pub verdict: &'static str,
+    identity: String,
 }
 impl Finding<'_> {
     pub fn id(&self) -> String {
-        format!("term:{}:{}", self.source, self.doc)
+        self.identity.clone()
     }
     pub fn message(&self) -> String {
         let kind = match self.level {
@@ -80,18 +83,49 @@ impl Finding<'_> {
             Level::Review => "复核",
             Level::Reference => "参考",
         };
-        format!("{kind}：{} → {}", self.source, self.expected)
+        if self.expected.starts_with('→') {
+            format!("跨条译出：{} {}", self.source, self.expected)
+        } else if self.expected == "-" {
+            format!("{}：{}", self.verdict, self.source)
+        } else {
+            format!("{kind}：{} → {}", self.source, self.expected)
+        }
     }
 }
 impl Rule {
-    fn finding(&self, violation: bool) -> Finding<'_> {
+    fn finding(&self, verdict: &'static str) -> Finding<'_> {
         Finding {
             level: self.level,
             source: &self.source,
             expected: &self.expected,
             doc: &self.doc,
             reason: &self.reason,
-            violation,
+            violation: matches!(verdict, "禁用" | "违反" | "待复核"),
+            verdict,
+            identity: format!(
+                "term-{}",
+                &crate::review::hash(
+                    &serde_json::to_vec(&(
+                        self.doc.split(':').next(),
+                        &self.scope,
+                        &self.source,
+                        self.level == Level::Hard,
+                        (self.level == Level::Reference && self.scope == Scope::All).then_some(&self.expected)
+                    ))
+                    .unwrap()
+                )[..24]
+            ),
+        }
+    }
+}
+impl Scope {
+    fn priority(&self) -> u8 {
+        match self {
+            Self::Pc(..) => 0,
+            Self::Scene(..) => 1,
+            Self::Source(_) => 2,
+            Self::Speaker(_) => 3,
+            _ => 4,
         }
     }
 }
@@ -115,18 +149,21 @@ impl Catalog {
             Scope::Source(term) => jp.contains(term),
         }
     }
+    pub fn scoped(&self, word: &str, k: &str, j: &str) -> bool {
+        self.resolve(word, k, j).is_some()
+    }
+    pub fn known(&self, word: &str) -> bool {
+        self.rules.contains_key(word)
+    }
+    pub fn matches<'a>(&'a self, jp: &'a str) -> impl Iterator<Item = &'a str> {
+        self.jp.iter().flat_map(move |re| re.find_iter(jp).map(|m| m.as_str()))
+    }
     fn resolve<'a>(&'a self, word: &str, key: &str, jp: &str) -> Option<&'a Rule> {
         self.overrides
             .get(word)?
             .iter()
             .filter(|r| self.applies(&r.scope, key, jp))
-            .min_by_key(|r| match r.scope {
-                Scope::Pc(..) => 0,
-                Scope::Scene(..) => 1,
-                Scope::Source(_) => 2,
-                Scope::Speaker(_) => 3,
-                _ => 4,
-            })
+            .min_by_key(|r| r.scope.priority())
     }
     pub fn evaluate(&self, key: &str, jp: &str, cn: &str) -> Vec<Finding<'_>> {
         let mut out = vec![];
@@ -147,10 +184,17 @@ impl Catalog {
                 }
                 for rule in &self.bans[word] {
                     if self.applies(&rule.scope, key, jp) && !out.iter().any(|f: &Finding| f.doc == rule.doc) {
-                        out.push(rule.finding(true));
+                        out.push(rule.finding("禁用"));
                     }
                 }
             }
+        }
+        for (_, rule) in self.landings.get(key).into_iter().flatten() {
+            out.push(rule.finding(if rule.expected.split('／').any(|t| cn.contains(t)) {
+                "符合"
+            } else {
+                "违反"
+            }));
         }
         let Some(re) = &self.jp else { return out };
         let mut seen = BTreeSet::new();
@@ -164,8 +208,26 @@ impl Catalog {
                 .map(std::slice::from_ref)
                 .unwrap_or_else(|| self.rules[word].as_slice());
             for rule in rules {
-                let violation = rule.level != Level::Reference && !rule.expected.split('／').any(|t| cn.contains(t));
-                out.push(rule.finding(violation));
+                let verdict = if rule.expected.starts_with('→') {
+                    "跨条译出"
+                } else if rule.expected == "-" {
+                    "语境豁免"
+                } else if rule.level == Level::Reference {
+                    "参考"
+                } else if let Some(i) = rule.expected.split('／').position(|t| cn.contains(t)) {
+                    if i > 0 {
+                        "允许变体"
+                    } else if scoped.is_some() {
+                        "语境符合"
+                    } else {
+                        "符合"
+                    }
+                } else if rule.level == Level::Review {
+                    "待复核"
+                } else {
+                    "违反"
+                };
+                out.push(rule.finding(verdict));
             }
         }
         if key.starts_with("word:") {
@@ -174,7 +236,7 @@ impl Catalog {
                     && !(words.iter().any(|w| seen.contains(w.as_str()))
                         && scopes.iter().any(|s| self.applies(s, key, jp)))
                 {
-                    out.push(rule.finding(true));
+                    out.push(rule.finding("禁用"));
                 }
             }
         }
@@ -219,6 +281,16 @@ impl Catalog {
                 for m in re.find_iter(jp) {
                     hits += 1;
                     if let Some(rule) = self.resolve(m.as_str(), key, jp) {
+                        for other in &self.overrides[m.as_str()] {
+                            ensure!(
+                                other.doc == rule.doc
+                                    || !self.applies(&other.scope, key, jp)
+                                    || other.scope.priority() != rule.scope.priority(),
+                                "{key} 同优先级语境冲突：{}、{}",
+                                rule.doc,
+                                other.doc
+                            );
+                        }
                         used.insert(&rule.doc);
                     }
                 }

@@ -48,6 +48,10 @@ fn view(
         .chars()
         .take(52)
         .collect::<String>();
+    let addresses = docs.addresses(&scene.work, &scene.jp);
+    let mut spoken = BTreeSet::new();
+    let mut line = None;
+    let mut characters = Vec::new();
     let mut entries = vec![];
     let mut count = 0;
     let mut summary = json!({"introduced":0,"fixed":0,"both":0,"review":0,"reference":0});
@@ -64,6 +68,15 @@ fn view(
         if changed {
             count += 1;
         }
+        let this_line = row["line"].as_u64();
+        if this_line.is_none() || this_line != line || b.is_none() {
+            characters = docs.speaker_names(scene.jp.get(k).map_or("", String::as_str));
+            if characters.is_empty() {
+                characters = docs.speaker_names(new.or(old).unwrap_or(""));
+            }
+            spoken.extend(characters.iter().copied());
+        }
+        line = this_line;
         let cards = docs.cards(scene, k, old, new, true);
         for card in &cards {
             let label = card["status"].as_str().unwrap();
@@ -78,7 +91,8 @@ fn view(
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
             "before": old, "after": new, "head": heads.get(k), "changed": changed,
             "diff": diff(old,new), "japanese": scene.jp.get(k).map_or("",String::as_str), "human":human.get(k),
-            "constraints": cards, "constraintStatus": status
+            "address":addresses.get(k),"binding":docs.contract.bindings.expected(k,scene.jp.get(k).map_or("",String::as_str)),
+            "characters":characters,"constraints": cards, "constraintStatus": status
         }));
     }
     let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
@@ -87,7 +101,7 @@ fn view(
         "hLines":scene.h,"hReview":scene.h>0 || docs.has_guide(num,"key"),
         "emotional":docs.emotional(num) && scene.h==0 && !docs.has_guide(num,"key"),
         "speakers":&meta.speakers,"sample":sample,"sampleKey":meta.sample_key,"changeCount":count,"entries":entries,"constraintSummary":summary,
-        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(&meta.speakers, sid),"blocks":blocks
+        "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(&meta.speakers, sid, &spoken),"blocks":blocks
     }))
 }
 
@@ -107,6 +121,10 @@ impl Review {
         let mut store = Store::load(&opt, &head)?;
         let mut paths = git::paths(&opt, &base)?;
         paths.extend(store.paths());
+        let aux = opt.paths.iter().chain(&paths).any(|s| AUX.contains(&s.as_str()));
+        if aux {
+            paths.extend(AUX.map(str::to_owned));
+        }
         paths.sort();
         paths.dedup();
         let dirs: BTreeSet<_> = paths
@@ -123,7 +141,8 @@ impl Review {
                 }
             }
         }
-        let docs = documents::Index::load(root)?;
+        let mut docs = documents::Index::load(root)?;
+        docs.contract.load_bindings(&root.join("switch/assets/translate"))?;
         let mut starts = BTreeMap::new();
         let mut first = 1;
         if root.join(SCENES).is_dir() {
@@ -141,12 +160,15 @@ impl Review {
         let stages: BTreeMap<_, _> = docs
             .scenes
             .keys()
-            .map(|&id| (format!("s{id}"), docs.stage(id)))
+            .map(|&id| (format!("s{id}"), docs.stage(id).to_owned()))
             .collect();
         let mut scenes = BTreeMap::new();
         let mut views = vec![];
         let mut total = 0;
-        let full = opt.full || opt.paths == [SCENES];
+        let full = opt.full || opt.paths.iter().any(|p| p == SCENES);
+        if aux {
+            docs.link_choices();
+        }
         for path in &paths {
             let file = safe_path(root, path)?;
             let id = file
@@ -202,6 +224,7 @@ impl Review {
             let data = view(&scene, &docs, meta, first, &human)?;
             let changes = data["changeCount"].as_u64().unwrap();
             if changes == 0
+                && !AUX.contains(&path.as_str())
                 && !(full
                     && (matches!(id.as_str(), "choices" | "literals")
                         || id.starts_with('s') && id[1..].parse::<u32>().is_ok()))
@@ -253,8 +276,32 @@ impl Review {
                 }
             }
         }
+        let mut sites = BTreeMap::new();
+        for scene in scenes.values() {
+            for (k, jp) in &scene.jp {
+                if k.starts_with("word:") {
+                    if let Some(name) = docs.contract.bindings.expected(k, jp) {
+                        sites.entry(name).or_insert_with(|| docs.contract.bindings.sites(jp));
+                    }
+                }
+            }
+        }
+        for (target, origins) in &docs.catalog.landings {
+            for (k, _) in origins {
+                public["landings"][k] = json!(target);
+            }
+        }
+        public["nameSites"] = json!(sites);
         public["sceneLinks"] = json!(docs.links);
         public["related"] = json!(related);
+        let current = corpus
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| Some((r[0].as_str()?, (i, r[2].as_str()?))))
+            .collect();
+        public["exampleWarnings"] = json!(docs.examples_check(&current).1);
         public["corpus"] = corpus;
         public["scenes"] = Value::Array(views);
         if let Some(pr) = &opt.pr {
@@ -264,7 +311,7 @@ impl Review {
             public["lastCommit"] =
                 json!({"hash":result["commit"],"message":result["message"],"url":result["commitUrl"]});
         }
-        store.restore(&mut public)?;
+        store.restore(&mut public, &docs, &scenes)?;
         let page = render::html(&public)?;
         storage::write(&opt.output, Some(&page))?;
         println!(
@@ -295,6 +342,7 @@ struct Update {
 impl Review {
     fn check_head(&self) -> Result<()> {
         ensure!(git::head(&self.opt.root)? == self.head, "HEAD 已变动，请重新生成审校页");
+        self.docs.verify_files(&self.opt.root)?;
         Ok(())
     }
     fn scene(&self, sid: &str) -> Result<&Scene> {
@@ -333,6 +381,27 @@ impl Review {
         Ok(json!({"head":self.head,"scenes":result}))
     }
     fn apply(&mut self, choices: Choices, save: bool) -> Result<Value> {
+        if save {
+            self.check_head()?;
+            self.check_groups(&choices, false)?;
+            for (sid, group) in &choices {
+                let scene = self.scene(sid)?;
+                for (k, choice) in group {
+                    let jp = scene.jp.get(k).map_or("", String::as_str);
+                    if self.docs.contract.bindings.expected(k, jp).is_some() {
+                        let row = scene.resolve(k, choice)?.context("缺少名签")?;
+                        ensure!(
+                            self.docs
+                                .contract
+                                .bindings
+                                .violation(k, jp, translation(&row).unwrap_or(""))
+                                .is_none(),
+                            "{k} 名签不匹配"
+                        );
+                    }
+                }
+            }
+        }
         let ids: BTreeSet<_> = choices.keys().chain(self.store.applied.keys()).cloned().collect();
         let mut updates = vec![];
         for id in ids {
@@ -413,15 +482,63 @@ impl Review {
         Ok(result)
     }
     pub(super) fn check_replays(&self, choices: &Choices) -> Result<()> {
+        self.check_groups(choices, true)
+    }
+    fn check_groups(&self, choices: &Choices, committing: bool) -> Result<()> {
+        fn owner(k: &str) -> Option<&str> {
+            match k.split(':').next()? {
+                "choice" => Some("choices"),
+                "literal" => Some("literals"),
+                _ => k.split(':').nth(1),
+            }
+        }
+        for (target, origins) in &self.docs.catalog.landings {
+            let sid = owner(target).context("缺少跨条场号")?;
+            let Some(group) = choices.get(sid) else { continue };
+            if !group.contains_key(target) && !origins.iter().any(|(k, _)| group.contains_key(k)) {
+                continue;
+            }
+            let scene = self.scene(sid)?;
+            let rows = scene.merged(group, committing)?;
+            let get = |k: &str| {
+                rows.iter()
+                    .find(|r| key(r) == k)
+                    .with_context(|| format!("跨条译出缺少 {k}"))
+            };
+            let row = get(target)?;
+            for (k, _) in origins {
+                ensure!(
+                    row["line"].is_u64() && row["line"] == get(k)?["line"],
+                    "{k} → {target} 跨条行号不一致"
+                );
+            }
+            self.docs.catalog.enforce(
+                target,
+                scene.jp.get(target).map_or("", String::as_str),
+                translation(row).unwrap_or_default(),
+            )?;
+        }
         let mut cache = BTreeMap::new();
         for link in self.docs.links.iter().filter(|g| g.exact) {
-            let selected = |k: &str| choices.get(k.split(':').nth(1)?).and_then(|c| c.get(k));
-            if !link.keys.iter().any(|k| selected(k).is_some()) {
+            let selected = |k: &str| choices.get(owner(k)?).and_then(|c| c.get(k));
+            let aux = link.doc.starts_with("choice:");
+            if !committing && !aux {
+                continue;
+            }
+            if !link.keys.iter().any(|k| {
+                selected(k).is_some()
+                    || !committing
+                        && self
+                            .store
+                            .applied
+                            .get(owner(k).unwrap())
+                            .is_some_and(|m| m.contains_key(k))
+            }) {
                 continue;
             }
             let mut texts = BTreeSet::new();
             for k in &link.keys {
-                let sid = k.split(':').nth(1).context("缺少场号")?;
+                let sid = owner(k).context("缺少场号")?;
                 let text = if let Some(choice) = selected(k) {
                     self.scene(sid)?
                         .resolve(k, choice)?
@@ -429,8 +546,10 @@ impl Review {
                         .and_then(translation)
                         .map(str::to_owned)
                 } else if let Some(scene) = self.scenes.get(sid) {
-                    scene
-                        .head
+                    if aux {
+                        self.snapshot(scene)?;
+                    }
+                    (if committing { &scene.head } else { &scene.work })
                         .iter()
                         .find(|r| key(r) == k)
                         .and_then(translation)
@@ -469,10 +588,21 @@ impl Review {
             for (key, choice) in selected {
                 if let Some(row) = scene.resolve(key, choice)? {
                     let text = translation(&row).unwrap_or("");
-                    quality::validate(scene, key, text, &p["dispositions"])?;
+                    self.docs
+                        .contract
+                        .enforce(key, scene.jp.get(key).map_or("", String::as_str), text)?;
                     self.docs
                         .catalog
                         .enforce(key, scene.jp.get(key).map_or("", String::as_str), text)?;
+                } else {
+                    ensure!(
+                        self.docs
+                            .contract
+                            .bindings
+                            .expected(key, scene.jp.get(key).map_or("", String::as_str))
+                            .is_none(),
+                        "不能删除名签绑定 {key}"
+                    );
                 }
             }
             let rows = scene.merged(selected, true)?;
@@ -481,7 +611,9 @@ impl Review {
             }
         }
         ensure!(!files.is_empty(), "所选条目与当前提交一致，没有可提交的改动");
+        self.store.verify_reviewed(&choices)?;
         self.check_replays(&choices)?;
+        self.check_groups(&choices, false)?;
         if self.opt.pr.is_some() {
             for args in [
                 vec!["diff", "--name-only", "HEAD", "--"],

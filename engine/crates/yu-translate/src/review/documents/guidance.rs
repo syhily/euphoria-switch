@@ -53,10 +53,6 @@ impl Index {
                 ("stage", *scope, stage.to_string(), format!("{event}。{note}"))
             }
             ("h-scene-review.md", [scope, note]) => ("sequence", *scope, section.to_string(), note.to_string()),
-            ("style-guide.md", [name, habit, turns]) if section.starts_with("角色口吻与转折") => {
-                self.voice_turns(n, name, habit, turns);
-                return;
-            }
             _ => return,
         };
         let ids = numbers(&scope.replace('s', ""));
@@ -81,32 +77,6 @@ impl Index {
             }
         }
     }
-    fn voice_turns(&mut self, n: usize, name: &str, habit: &str, turns: &str) {
-        let mut starts: Vec<_> = COORD
-            .captures_iter(turns)
-            .filter(|c| c.get(1).is_some())
-            .map(|c| c.get(0).unwrap().start())
-            .collect();
-        starts.push(turns.len());
-        for pair in starts.windows(2) {
-            let excerpt = turns[pair[0]..pair[1]].trim_end_matches(['，', '；', '、', ' ']);
-            for (sid, pcs) in coordinates(excerpt, None) {
-                let id = format!("style-guide.md:L{n}:{}:s{sid}", pair[0]);
-                self.docs.insert(
-                    id.clone(),
-                    json!({"id":id,"title":name,"line":n,"path":"docs/translate/style-guide.md",
-                    "kind":"voice","excerpt":excerpt,"habit":habit,"scope":format!("s{sid}")}),
-                );
-                self.guides.entry(sid).or_default().push(id.clone());
-                for pc in pcs {
-                    self.refs
-                        .entry(format!("word:s{sid}:pc{pc}"))
-                        .or_default()
-                        .push(id.clone());
-                }
-            }
-        }
-    }
     pub fn guides(&self, sid: u32) -> Vec<&String> {
         let mut ids: Vec<_> = self.guides.get(&sid).into_iter().flatten().collect();
         ids.sort_by_key(|id| {
@@ -114,7 +84,6 @@ impl Index {
             let priority = match doc["kind"].as_str() {
                 Some("key" | "emotion") => 0,
                 Some("stage") => 1,
-                Some("voice") => 2,
                 _ => 3,
             };
             (priority, doc["span"].as_u64().unwrap_or_default())

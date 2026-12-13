@@ -24,6 +24,30 @@ fn word_scene(key: &str) -> Option<u32> {
 }
 
 impl Index {
+    pub(in crate::review) fn link_choices(&mut self) {
+        let path = "docs/translate/style-guide.md";
+        let raw = self.sources.get(path).map(String::as_str).unwrap_or("");
+        let (i, line) = raw
+            .lines()
+            .enumerate()
+            .find(|(_, s)| s.starts_with("- **名签**"))
+            .unwrap_or_default();
+        for keys in &self.contract.bindings.choices {
+            let doc = format!("choice:{}", keys[0]);
+            let title = format!("选项 {}", keys[0]);
+            self.docs.insert(doc.clone(),json!({"id":doc,"kind":"link","title":format!("逐字 · {title}"),"path":path,"line":i+1,"excerpt":line,"keys":keys}));
+            for k in keys {
+                self.refs.entry(k.clone()).or_default().push(doc.clone());
+            }
+            self.links.push(SceneLink {
+                title,
+                keys: keys.clone(),
+                exact: true,
+                doc,
+                note: "同场同日文的选项和分支判断共用译文。".into(),
+            });
+        }
+    }
     pub(super) fn parse_scenes(&mut self, raw: &str) -> Result<()> {
         let mut section = "";
         let mut table = String::new();
@@ -157,6 +181,8 @@ impl Index {
                 "scenes.md s{id} 缺少路线或阶段"
             );
         }
+        self.check_voices(&keys)?;
+        self.check_landings(rows)?;
         for link in &self.links {
             for k in &link.keys {
                 ensure!(keys.contains(k.as_str()), "{} 关联 key 在主稿中不存在：{k}", link.doc);
@@ -168,9 +194,10 @@ impl Index {
     pub(crate) fn scene_summary(&self) -> String {
         let exact = self.links.iter().filter(|g| g.exact).count();
         format!(
-            "场景样例 {}，逐字回放 {exact} 组，对读 {} 组",
+            "场景样例 {}，逐字回放 {exact} 组，对读 {} 组，声线判例 {} 条",
             self.scenes.len(),
-            self.links.len() - exact
+            self.links.len() - exact,
+            self.docs.values().filter(|doc| doc["kind"] == "voice").count()
         )
     }
 

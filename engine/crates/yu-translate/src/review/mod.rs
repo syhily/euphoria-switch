@@ -1,4 +1,5 @@
 //! Local translation review from repository snapshots.
+mod contract;
 mod corpus;
 pub(crate) mod documents;
 mod git;
@@ -21,8 +22,13 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const SCENES: &str = "switch/assets/translate/scenes";
+const AUX: [&str; 2] = [
+    "switch/assets/translate/choices/choices.jsonl",
+    "switch/assets/translate/literals/literals.jsonl",
+];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           全稿校阅（包含未变更场景）
+  --with-choices   联审选项、分支匹配点和名签注册点
   --base REV       对比基准，默认 HEAD
   --pr NUMBER      在隔离工作树审核 GitHub PR，提交后推送来源分支
   --output PATH    输出 HTML，默认 target/review/git-review/index.html
@@ -74,6 +80,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
     let project = PathBuf::from(git::text(&cwd, &["rev-parse", "--show-toplevel"]).context("请在项目仓库内运行")?);
     let mut opt = Options::new(project);
     let mut pr = None;
+    let mut aux = false;
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("{arg} 需要参数"));
         match arg.as_str() {
@@ -85,6 +92,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
             "--no-browser" => opt.browser = false,
             "--generate-only" => opt.offline = true,
             "--full" => opt.full = true,
+            "--with-choices" => aux = true,
             "-h" | "--help" => {
                 println!("{HELP}");
                 return Ok(());
@@ -100,6 +108,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
     if opt.paths.is_empty() {
         opt.paths.push(SCENES.into());
     }
+    if aux || opt.paths.iter().any(|p| AUX.contains(&p.as_str())) {
+        for file in AUX {
+            if !opt.paths.iter().any(|p| p == file) {
+                opt.paths.push(file.into());
+            }
+        }
+    }
     opt.output = opt.project.join(&opt.output);
     if let Some(number) = pr {
         ensure!(opt.base == "HEAD", "--pr 不能与 --base 同时使用");
@@ -111,7 +126,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
     }
     Ok(())
 }
-fn hash(data: &[u8]) -> String {
+pub(crate) fn hash(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 fn token() -> Result<String> {

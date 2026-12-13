@@ -133,6 +133,7 @@ pub struct Store {
     path: PathBuf,
     book: PathBuf,
     saved: Value,
+    baseline: Value,
     pub applied: Choices,
     pub revision: u64,
     signatures: BTreeMap<String, String>,
@@ -153,6 +154,7 @@ impl Store {
             path,
             book,
             saved,
+            baseline: Value::Null,
             revision,
             applied: Choices::new(),
             signatures: BTreeMap::new(),
@@ -212,7 +214,21 @@ impl Store {
         }
         Ok(())
     }
-    pub fn restore(&self, public: &mut Value) -> Result<()> {
+    pub fn verify_reviewed(&self, choices: &Choices) -> Result<()> {
+        for k in choices.values().flat_map(|group| group.keys()) {
+            ensure!(
+                self.saved["state"]["ruleReview"][k].is_null(),
+                "{k} 规范已变更，请先确认复核"
+            );
+        }
+        Ok(())
+    }
+    pub fn restore(
+        &mut self,
+        public: &mut Value,
+        docs: &documents::Index,
+        scenes: &BTreeMap<String, Scene>,
+    ) -> Result<()> {
         let mut state = self.saved["state"].clone();
         if !state.is_object() {
             state = json!({});
@@ -256,6 +272,7 @@ impl Store {
             "checks",
             "locks",
             "riskChecks",
+            "ruleReview",
             "versions",
             "drafts",
             "issueStates",
@@ -306,7 +323,62 @@ impl Store {
                 }
             }
         }
+        self.baseline = docs.baseline();
+        if self.saved["baseline"].is_object() && self.saved["baseline"] != self.baseline {
+            let old = documents::Index::previous(&self.saved["baseline"], scenes.contains_key("choices"))?;
+            let mut affected = HashSet::new();
+            let mut keys = HashSet::new();
+            for scene in scenes.values() {
+                for (key, delta) in docs.changes(&old, scene, &state) {
+                    if stale.contains(key.as_str()) || self.saved["signatures"][&key].is_null() {
+                        continue;
+                    }
+                    affected.insert(scene.id.as_str());
+                    state["ruleReview"][&key] = delta;
+                    for group in ["checks", "riskChecks"] {
+                        if let Some(map) = state[group].as_object_mut() {
+                            map.remove(&key);
+                        }
+                    }
+                    keys.insert(key);
+                }
+            }
+            if !keys.is_empty() {
+                let invalid_issue = |id: &str| {
+                    id.splitn(3, ':')
+                        .nth(2)
+                        .and_then(|s| s.rsplit_once(':'))
+                        .is_some_and(|(key, _)| keys.contains(key))
+                };
+                if let Some(map) = state["issueStates"].as_object_mut() {
+                    map.retain(|id, _| !invalid_issue(id));
+                }
+                for group in ["finished", "blockReviews"] {
+                    if let Some(map) = state[group].as_object_mut() {
+                        map.retain(|k, _| !affected.contains(k.split(':').next().unwrap_or("")));
+                    }
+                }
+                for stack in ["past", "future"] {
+                    if let Some(list) = state[stack].as_array_mut() {
+                        list.retain(|action| {
+                            !action["changes"].as_array().into_iter().flatten().any(|p| {
+                                let k = p[1].as_str().unwrap_or("");
+                                match p[0].as_str() {
+                                    Some("checks" | "riskChecks" | "ruleReview") => keys.contains(k),
+                                    Some("issueStates") => invalid_issue(k),
+                                    Some("finished" | "blockReviews") => {
+                                        affected.contains(k.split(':').next().unwrap_or(""))
+                                    }
+                                    _ => false,
+                                }
+                            })
+                        });
+                    }
+                }
+            }
+        }
         state["applied"] = applied;
+        self.saved["state"] = state.clone();
         public["resume"] = state;
         public["preferences"] = self.saved.get("preferences").cloned().unwrap_or_else(|| json!({}));
         public["stale"] = json!(invalid.into_keys().collect::<Vec<_>>());
@@ -324,7 +396,10 @@ impl Store {
             ensure!(p["state"].is_object() && p["preferences"].is_object(), "进度格式无效");
             saved["state"] = p["state"].clone();
             saved["preferences"] = p["preferences"].clone();
+        } else {
+            saved["state"] = self.saved["state"].clone();
         }
+        saved["baseline"] = self.baseline.clone();
         let mut files = json!({});
         for (id, c) in &self.applied {
             let scene = scenes.get(id).context("未知场景")?;
@@ -336,6 +411,7 @@ impl Store {
         saved["revision"] = json!(self.revision + 1);
         saved["signatures"] = json!(self.signatures);
         save(&self.path, &saved, false)?;
+        self.saved = saved;
         self.revision += 1;
         Ok(())
     }

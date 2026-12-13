@@ -2,7 +2,7 @@ use super::*;
 use validate::Issue;
 
 fn check(
-    catalog: &crate::terms::Catalog,
+    docs: &crate::review::documents::Index,
     report: &mut String,
     rows: &[Value],
     jp: &BTreeMap<String, String>,
@@ -11,7 +11,7 @@ fn check(
     for row in rows {
         let k = key(row);
         let text = val(row, "translation");
-        for f in catalog.evaluate(k, get(jp, k), text) {
+        for f in docs.catalog.evaluate(k, get(jp, k), text) {
             if !f.violation {
                 continue;
             }
@@ -30,8 +30,25 @@ fn check(
                 ));
             }
         }
-        for (rule, severity) in crate::review::issues(text, get(jp, k)) {
-            issues.push(Issue::new(severity, k, rule, cut(text, 50)));
+        for (rule, spec) in docs.contract.check(k, text, get(jp, k)) {
+            if spec.block {
+                issues.push(Issue::new(
+                    "hard",
+                    k,
+                    rule,
+                    format!("{} · {} · {}", spec.title, spec.action, cut(text, 50)),
+                ));
+            } else {
+                writeln!(
+                    report,
+                    "review\t{k}\t{} · {} · {}\t{}\t{text}",
+                    spec.title,
+                    spec.action,
+                    spec.doc,
+                    get(jp, k)
+                )
+                .unwrap();
+            }
         }
     }
     issues.sort_by(|a, b| (a.severity, &a.key).cmp(&(b.severity, &b.key)));
@@ -120,9 +137,8 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let pipeline = validate::validate(p, &c, vec![])?;
     let docs = p.documents()?;
     docs.check_samples(&c.text)?;
-    let catalog = &docs.catalog;
     let mut terms = String::from("级别\tkey\t依据\t日文\t译文\n");
-    let mut issues = check(catalog, &mut terms, &c.text, &c.jp);
+    let mut issues = check(&docs, &mut terms, &c.text, &c.jp);
     for link in docs.mismatches(&c.text) {
         issues.push(Issue::new(
             "hard",
@@ -145,13 +161,13 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let mut found = if name == "characters" {
             Vec::new()
         } else {
-            check(catalog, &mut terms, &rows, &jp)
+            check(&docs, &mut terms, &rows, &jp)
         };
         if name == "characters" {
             for row in &rows {
                 for col in ["match_translation", "name_translation"] {
                     let t = val(row, col);
-                    if crate::review::issues(t, "").contains_key("kana") {
+                    if crate::review::issues(t, "").contains("kana") {
                         found.push(Issue::new("hard", key(row), "kana", format!("{col}: {t}")));
                     }
                 }
@@ -200,10 +216,19 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         "- 术语人工复核: {} 条提示（terms.tsv）",
         terms.lines().filter(|s| s.starts_with("review\t")).count()
     )?;
+    let (examples, addresses) = reports(&docs, &c);
+    writeln!(
+        summary,
+        "- 例句复核 {}，称呼对读 {}",
+        examples.lines().count(),
+        addresses.lines().count()
+    )?;
     summary.push_str(&small);
     for (name, data) in [
         ("all_issues.tsv", issues.iter().map(Issue::line).collect()),
         ("terms.tsv", terms),
+        ("examples.tsv", examples),
+        ("address.tsv", addresses),
         ("pipeline.tsv", pipeline.issues.iter().map(Issue::line).collect()),
         ("duplicate.tsv", duplicates),
         ("decision_dup.tsv", warnings.concat()),
@@ -216,6 +241,19 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     Ok(i32::from(strict && (!counts.is_empty() || !warnings.is_empty())))
 }
 
+fn reports(docs: &crate::review::documents::Index, c: &Corpus) -> (String, String) {
+    let current = c
+        .text
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (key(r), (i, val(r, "translation"))))
+        .collect();
+    let render = |m: BTreeMap<String, String>| m.into_iter().map(|(k, v)| format!("{k}\t{v}\n")).collect::<String>();
+    (
+        render(docs.examples_check(&current).1),
+        render(docs.address_warnings(&c.text, &c.jp)),
+    )
+}
 pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let docs = p.documents()?;
     let catalog = &docs.catalog;
@@ -256,6 +294,15 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
         docs.check_samples(&corpus.text)?;
         println!("{}", docs.scene_summary());
         catalog.audit(&corpus.jp)?;
+        let mut choices = read(&p.group("choices", ""))?;
+        let literals = read(&p.group("literals", ""))?;
+        let mismatches = docs.contract.bindings.mismatches(&choices, &literals);
+        ensure!(mismatches.is_empty(), "选项与匹配点译文不一致：{mismatches:?}");
+        choices.extend(literals);
+        choices.extend(read(&p.group("characters", ""))?);
+        docs.audit(&corpus.text, &corpus.jp, &choices)?;
+        let (examples, addresses) = reports(&docs, &corpus);
+        print!("{examples}{addresses}");
     }
     Ok(0)
 }

@@ -16,6 +16,13 @@ function indexRelated() {
 
 function relatedTranslations(body, entry, tab) {
   if (!['source','edit','lookup'].includes(tab)) return;
+  if (entry.binding) {
+    const info=element('details');
+    info.append(element('summary','',`角色表 · ${entry.key.startsWith('word:')?'前缀':'注册值'}应为「${entry.binding}」`));
+    info.append(element('p','','在 characters/characters.jsonl 核对角色表，运行 sync-names --check 检查联动。'));
+    for (const k of review.nameSites[entry.binding] || []) info.append(library.entries.has(k)?sourceLink(k):element('small','',k+' '));
+    body.append(info);
+  }
   const groups = (groupsByKey.get(entry.key) || []).filter(g => review.related[g].length > 1);
   if (!groups.length) return;
   groups.sort((a,b) => Number(sceneLinks.has(b))-Number(sceneLinks.has(a)));

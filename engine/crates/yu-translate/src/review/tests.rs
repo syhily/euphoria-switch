@@ -139,7 +139,11 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     fs::write(dir.join("h-scene-review.md"), "## 甲与乙\n| s1 → s3 | 先急后缓 |\n")?;
     fs::write(
         dir.join("style-guide.md"),
-        "## 角色口吻与转折\n| 甲 | 轻声 | s1:pc1 先问，pc3 回应；s2:pc4 接话 |\n",
+        "## 主要角色\n| 角色 | 身份 | 常用口吻 | 情绪与阶段变化 | 关联名签 |\n| 甲 | 学生 | 轻声 | 逐渐平静 | 甲同学 |\n",
+    )?;
+    fs::write(
+        dir.join("voice-decisions.md"),
+        "## 甲\n| 场景 | 类型 | 审校要点 |\n| s1 | 转折 | pc1 先问，接 s2:pc4，pc3 回应 |\n| s2 | 细读 | pc4 接话 |\n",
     )?;
     let review = f.review()?;
     let docs = &review.docs;
@@ -153,16 +157,69 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     assert_eq!(scene["hReview"], true);
     assert_eq!(scene["hLines"], 0);
     assert_eq!(scene["guides"][0], "scenes.md:L7");
+    let guide = &scene["voiceGuides"][0];
+    assert_eq!(guide["character"], "甲");
+    assert_eq!(guide["summary"], "轻声");
+    assert_eq!(guide["cases"], json!(["voice-decisions.md:L3"]));
+    assert_eq!(docs.references("word:s2:pc4"), &["voice-decisions.md:L4"]);
+    assert!(!docs
+        .references("word:s2:pc3")
+        .contains(&"voice-decisions.md:L3".to_string()));
+    assert_eq!(docs.speaker_names("？？？／甲同学「……」"), vec!["甲"]);
     let cards = |i: usize| scene["entries"][i]["constraints"].as_array().unwrap();
     for i in [0, 1] {
         assert!(cards(i).iter().any(|c| c["kind"] == "focus"));
         let voice = cards(i).iter().find(|c| c["kind"] == "voice").unwrap();
         assert_eq!(
             page["constraints"]["documents"][voice["doc"].as_str().unwrap()]["excerpt"],
-            "s1:pc1 先问，pc3 回应"
+            "pc1 先问，接 s2:pc4，pc3 回应"
         );
     }
     assert!(!cards(2).iter().any(|c| c["kind"] == "focus" || c["kind"] == "voice"));
+    Ok(())
+}
+#[test]
+fn voice_profiles_follow_speakers_fragments_and_explicit_cases() -> Result<()> {
+    let f = Fixture::new()?;
+    let docs = f.root().join("docs/translate");
+    let profiles="## 主要角色\n| 角色 | 身份 | 常用口吻 | 情绪与阶段变化 | 关联名签 |\n| 叶 | 同学 | 轻声 | 急切 | 小叶 |\n| 梨香 | 后辈 | 试探 | 迟疑 | 莉佳、リカ |\n";
+    fs::write(docs.join("style-guide.md"), profiles)?;
+    let table = "## 叶\n| 场景 | 类型 | 审校要点 |\n| s1 | 细读 | pc1–3 问候。 |\n";
+    fs::write(docs.join("voice-decisions.md"), table)?;
+    let mut rows = parse_rows(&f.file(), FILE)?;
+    for (r, line) in rows.iter_mut().zip([1, 1, 2]) {
+        r["line"] = json!(line);
+    }
+    fs::write(f.root().join(FILE), serialize(&rows))?;
+    fs::write(
+        f.root().join(FILE).with_extension("jp.jsonl"),
+        serialize(&[
+            json!({"key":"word:s1:pc1","japanese":"リカ「"}),
+            json!({"key":"word:s1:pc4","japanese":"叶と合歓「"}),
+        ]),
+    )?;
+    let review = f.review()?;
+    let page = public(&review);
+    let scene = &page["scenes"][0];
+    assert_eq!(scene["voiceGuides"][0]["character"], "叶");
+    for i in [0, 1] {
+        assert_eq!(scene["entries"][i]["characters"], json!(["梨香"]));
+    }
+    assert_eq!(review.docs.speaker_names("梨香＆叶「"), vec!["梨香", "叶"]);
+    assert_eq!(review.docs.speaker_names("？？？／小叶「"), vec!["叶"]);
+    assert!(review
+        .docs
+        .references("word:s1:pc2")
+        .contains(&"voice-decisions.md:L3".into()));
+    fs::write(docs.join("voice-decisions.md"), table.replace("## 叶", "## 未知"))?;
+    assert!(documents::Index::load(f.root()).is_err());
+    fs::write(docs.join("voice-decisions.md"), table.replace("pc1–3", "pc99"))?;
+    let index = documents::Index::load(f.root())?;
+    assert!(index
+        .check_voices(&Default::default())
+        .unwrap_err()
+        .to_string()
+        .contains("pc99"));
     Ok(())
 }
 #[test]
@@ -292,13 +349,13 @@ fn qa_and_encoding() {
         ("😀", "gbk"),
         ("...好", "ascii_ellipsis"),
     ] {
-        assert!(quality::issues(sample, "").contains_key(issue), "{issue}");
+        assert!(quality::issues(sample, "").contains(issue), "{issue}");
     }
     assert!(quality::issues("正常……", "").is_empty());
     assert!(quality::issues("　", "　").is_empty());
-    assert!(quality::issues("　", "日文").contains_key("empty"));
-    assert!(quality::issues("", "　").contains_key("empty"));
-    assert!(quality::issues("内容", "■").contains_key("block_count"));
+    assert!(quality::issues("　", "日文").contains("empty"));
+    assert!(quality::issues("", "　").contains("empty"));
+    assert!(quality::issues("内容", "■").contains("block_count"));
 }
 #[test]
 fn rejects_duplicate_and_invalid_rows() {
@@ -611,5 +668,106 @@ fn http_session_checks_origin_and_serves_regenerated_review() -> Result<()> {
     assert_eq!(result["regenerated"], true);
     assert_ne!(result["reviewId"], id);
     assert_eq!(public(&review)["lastCommit"]["hash"], result["commit"]);
+    Ok(())
+}
+
+#[test]
+fn contract_changes_reopen_only_affected_rows() -> Result<()> {
+    let f = Fixture::new()?;
+    let path = f.root().join("docs/translate/glossary.md");
+    let raw = "## 机制\n| 日文 | 译法 | 级别 | 说明 |\n| 解錠者 | 手改 | 固定 | 人物 |\n";
+    fs::write(&path, raw)?;
+    let mut r = f.review()?;
+    let key = "word:s1:pc1";
+    let state = json!({"choices":{"s1":{key:{"kind":"custom","base":"new","text":"手改"}}},"locks":{key:true},"checks":{key:{"cold":true},"word:s1:pc3":{"cold":true}},"finished":{"s1":"done"},"riskChecks":{key:"手改"},"drafts":{"word:s1:pc1:new":"另一份"},"issueStates":{"qa:s1:word:s1:pc1:old":"intentional"}});
+    request(&mut r, "session", json!({"state":state,"preferences":{}}))?;
+    fs::write(&path, format!("\n{raw}"))?;
+    assert!(public(&f.review()?)["resume"]["ruleReview"].is_null());
+    fs::write(&path, raw.replace("手改", "新译"))?;
+    assert!(pick(&mut r, json!({key:"new"})).is_err());
+    let mut next = f.review()?;
+    let mut resume = public(&next)["resume"].take();
+    assert_eq!(resume["ruleReview"][key]["status"], "明确违反");
+    assert_eq!(resume["ruleReview"].as_object().unwrap().len(), 1);
+    assert!(resume["checks"][key].is_null());
+    assert_eq!(resume["checks"]["word:s1:pc3"]["cold"], true);
+    for group in ["drafts", "choices", "locks"] {
+        assert_eq!(resume[group], state[group]);
+    }
+    for group in ["issueStates", "riskChecks", "finished"] {
+        assert_eq!(resume[group], json!({}));
+    }
+    request(&mut next, "session", json!({"state":resume,"preferences":{}}))?;
+    let mut pending = f.review()?;
+    assert_eq!(public(&pending)["resume"]["ruleReview"], resume["ruleReview"]);
+    resume["ruleReview"] = json!({});
+    request(&mut pending, "session", json!({"state":resume,"preferences":{}}))?;
+    assert_eq!(public(&f.review()?)["resume"]["ruleReview"], json!({}));
+    fs::write(&path, "## 机制\n")?;
+    assert_eq!(public(&f.review()?)["resume"]["ruleReview"][key]["status"], "需重审");
+    Ok(())
+}
+
+#[test]
+fn paired_choices_check_work_and_head_separately() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let choice = "choice:s1:pc1:arg0";
+    let literal = "literal:s1:pc2:w1:s0";
+    for (path, k) in AUX.into_iter().zip([choice, literal]) {
+        let file = f.root().join(path);
+        fs::create_dir_all(file.parent().unwrap())?;
+        fs::write(
+            file.with_extension("jp.jsonl"),
+            serialize(&[json!({"key":k,"script_id":1,"text":"選ぶ"})]),
+        )?;
+        fs::write(file, serialize(&[json!({"key":k,"translation":"选"})]))?;
+    }
+    git::text(
+        f.root(),
+        &[
+            "add",
+            "switch/assets/translate/choices",
+            "switch/assets/translate/literals",
+        ],
+    )?;
+    git::text(f.root(), &["commit", "-qm", "choices"])?;
+    f.opt.paths = vec![AUX[0].into()];
+    let mut review = f.review()?;
+    let custom = json!({"kind":"custom","base":"new","text":"选择"});
+    let single = json!({"choices":{choice:custom}});
+    assert!(request(&mut review, "apply", json!({"choices":single})).is_err());
+    let both = json!({"choices":{choice:custom},"literals":{literal:custom}});
+    request(&mut review, "apply", json!({"choices":both}))?;
+    request(&mut review, "apply", json!({"choices":{}}))?;
+    fs::write(
+        f.root().join(AUX[1]),
+        serialize(&[json!({"key":literal,"translation":"选择"})]),
+    )?;
+    let mut r = f.review()?;
+    request(&mut r, "apply", json!({"choices":single}))?;
+    assert!(request(&mut r, "commit", json!({"message":"partial","choices":single}))
+        .unwrap_err()
+        .to_string()
+        .contains("逐字一致"));
+    Ok(())
+}
+
+#[test]
+fn address_drift_preserves_speaker_and_turns() -> Result<()> {
+    let docs = documents::Index::load(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").as_path())?;
+    let rows = rows(&[
+        (1, "惠辅：“白夜同学。”"),
+        (2, "惠辅：“凛音。”"),
+        (3, "叶：“白夜同学。”"),
+    ]);
+    let jp = BTreeMap::from([
+        ("word:s1:pc1".into(), "恵輔「白夜さん」".into()),
+        ("word:s1:pc2".into(), "恵輔「白夜さん」".into()),
+        ("word:s1:pc3".into(), "叶「白夜さん」".into()),
+    ]);
+    let warnings = docs.address_warnings(&parse_rows(&rows, "test")?, &jp);
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings["word:s1:pc2"].contains("word:s1:pc1"));
+    assert!(docs.recommended("クリア").any(|id| id == "case:clear"));
     Ok(())
 }

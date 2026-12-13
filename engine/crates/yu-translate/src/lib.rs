@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use yu_format::json::{self as json, Value};
 
+mod bindings;
 pub mod review;
 mod terms;
 pub mod tools;

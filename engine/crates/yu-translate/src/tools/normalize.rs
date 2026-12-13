@@ -20,11 +20,7 @@ pub(crate) fn spacing(s: &str) -> String {
 }
 fn punctuation(s: &str) -> String {
     let folded = DASH.replace_all(s, "——");
-    let t = ELL.replace_all(&folded, |m: &regex::Captures| {
-        let len = m[0].chars().count();
-        let n = if m[0].starts_with('…') { len } else { (len / 2).max(1) };
-        "…".repeat(n.next_multiple_of(2))
-    });
+    let t = ELL.replace_all(&folded, "……");
     let mut result = t
         .replace("……。", "……")
         .replace('「', "“")
@@ -46,15 +42,7 @@ fn punctuation(s: &str) -> String {
         .collect()
 }
 pub(super) fn decision(text: &str) -> Result<String> {
-    let t = punctuation(text);
-    ensure!(!t.trim().is_empty() && t == t.trim(), "决策为空或含首尾空白");
-    ensure!(
-        !t.contains(['\t', '\n', '\r', '~', '～', '・', '･', '〟', '〝', '♪', '≪', '≫']),
-        "含禁用符号或换行"
-    );
-    let issues = crate::review::issues(&t, "");
-    ensure!(!issues.contains_key("kana"), "含假名");
-    ensure!(!issues.contains_key("gbk"), "GBK 不可编码");
+    let t = format(text, true, true);
     for (l, r) in [('“', '”'), ('‘', '’')] {
         if t.contains(l) && t.contains(r) {
             ensure!(t.matches(l).count() == t.matches(r).count(), "引号不配平");

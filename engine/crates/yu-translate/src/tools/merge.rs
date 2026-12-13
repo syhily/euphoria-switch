@@ -89,7 +89,8 @@ fn dump(sid: u32, v: &Versions) {
     }
 }
 pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
-    let catalog = p.catalog()?;
+    let docs = p.documents()?;
+    let catalog = &docs.catalog;
     let jp = field(read(&p.scene(sid, ".jp"))?, "japanese");
     let rows = read(&p.scene(sid, ""))?;
     let keys: HashSet<_> = rows.iter().map(key).collect();
@@ -105,6 +106,7 @@ pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
         ensure!(keys.contains(k) && jp.contains_key(k), "L{n}: s{sid} 缺少 {k}");
         ensure!(seen.insert(k), "L{n}: {k} 重复");
         let fixed = normalize::decision(text).with_context(|| format!("L{n}: {k}"))?;
+        docs.contract.enforce(k, &jp[k], &fixed)?;
         catalog.enforce(k, &jp[k], &fixed)?;
         decisions.push(json!({"key":k,"text":fixed}));
     }
@@ -133,6 +135,7 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
             let row = by_key.get_mut(k).with_context(|| format!("s{sid} 不存在 {k}"))?;
             ensure!(corpus.jp.contains_key(k), "{k} 缺少日文原文");
             let fixed = normalize::decision(val(&d, "text")).with_context(|| k.to_owned())?;
+            docs.contract.enforce(k, &corpus.jp[k], &fixed)?;
             catalog.enforce(k, &corpus.jp[k], &fixed)?;
             if row["translation"] != fixed {
                 row["translation"] = json!(fixed);

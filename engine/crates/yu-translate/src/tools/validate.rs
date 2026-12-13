@@ -292,7 +292,16 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
         ("text", corpus.text.len()),
         ("scenes", corpus.ids.len()),
     ]);
-    counts.insert("choices", read(&p.group("choices", ""))?.len());
+    let choices = read(&p.group("choices", ""))?;
+    counts.insert("choices", choices.len());
+    for group in crate::bindings::Bindings::load(&p.input)?.mismatches(&choices, &literals) {
+        issues.push(Issue::new(
+            "hard",
+            &group[0],
+            "choice_mismatch",
+            format!("选项与匹配点须逐字一致：{}", group.join("、")),
+        ));
+    }
     for (name, count) in &counts {
         if let Some(expected) = meta["meta"]["counts"][*name].as_u64() {
             if expected != *count as u64 {

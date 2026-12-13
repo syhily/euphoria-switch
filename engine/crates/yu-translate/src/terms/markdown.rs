@@ -118,7 +118,11 @@ impl Catalog {
                 (
                     *s,
                     *t,
-                    if *t == "-" { Reference } else { Required },
+                    if *t == "-" || t.starts_with('→') {
+                        Reference
+                    } else {
+                        Required
+                    },
                     Scope::parse(sc)?,
                     *n,
                 )
@@ -215,6 +219,32 @@ impl Catalog {
     }
     pub fn compile(&mut self, scenes: BTreeMap<u32, (String, String, bool)>) -> Result<()> {
         self.scenes = scenes;
+        self.landings.clear();
+        for r in self.overrides.values().flatten() {
+            if let Some(raw) = r.expected.strip_prefix('→') {
+                let Scope::Pc(s, a, b) = r.scope else {
+                    bail!("{} 跨条译出需指定一个 pc", r.doc)
+                };
+                let (to, target) = raw.split_once(':').context("跨条译法格式应为 →pc编号:译法")?;
+                let pc = to.strip_prefix("pc").context("缺少 pc")?.parse::<u32>()?;
+                ensure!(
+                    a == b && a != pc && !target.trim().is_empty() && target != "-",
+                    "{} 无效跨条落点",
+                    r.doc
+                );
+                self.landings.entry(format!("word:s{s}:pc{pc}")).or_default().push((
+                    format!("word:s{s}:pc{a}"),
+                    Rule {
+                        source: r.source.clone(),
+                        expected: target.into(),
+                        scope: Scope::Pc(s, pc, pc),
+                        level: Required,
+                        doc: r.doc.clone(),
+                        reason: r.reason.clone(),
+                    },
+                ));
+            }
+        }
         for (k, rs) in &self.overrides {
             ensure!(self.rules.contains_key(k), "{} 未定义日文词条 {k}", rs[0].doc);
         }

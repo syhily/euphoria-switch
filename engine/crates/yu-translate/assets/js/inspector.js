@@ -122,6 +122,8 @@ function inspect(key, tab = 'source', arg = '') {
     if (entry.human) source.append(element('small','','真人参考'),element('p','',entry.human));
     body.append(source);
   }
+  if (!cold && ['source','edit'].includes(tab)) appendLineVoices(body,scene,entry);
+  if (!cold && tab==='source') revisionDetails(body,entry,paragraph);
   if (!cold) relatedTranslations(body, entry, tab);
   const choice = choicesFor(scene.id)[key];
   const cn = finalText(scene,entry);
@@ -174,8 +176,11 @@ function inspect(key, tab = 'source', arg = '') {
 
 function showCards(area,scene,entry) {
   area.replaceChildren();
-  if (!entry.constraints.length || state.reviewMode === 'cold') return;
-  const details = makeConstraintDetails(scene,entry);
+  const choice=choicesFor(scene.id)[entry.key];
+  if (isCustomChoice(choice) && !qaCache.has(JSON.stringify([entry.key,choice.text]))) area.append(element('p','warning','手改稿待校验'));
+  const cards = entry.constraints.filter(c => c.kind !== 'voice');
+  if (!cards.length || state.reviewMode === 'cold') return;
+  const details = makeConstraintDetails(scene,entry,cards);
   details.open = true;
   area.append(details);
 }
@@ -186,14 +191,20 @@ function checkChoice(key) {
   const {scene,entry} = ref;
   const choice = choicesFor(scene.id)[key];
   entry.constraints = originalCards.get(key);
-  if (!isCustomChoice(choice) || offline) return;
+  if (!isCustomChoice(choice)) return;
+  entry.constraints=originalCards.get(key).filter(c=>c.kind!=='qa' && c.kind!=='term');
+  if (offline) return;
   const text = choice.text;
   const id = JSON.stringify([key,text]);
   const apply = data => {
     const selected = choicesFor(scene.id)[key];
     if (!isCustomChoice(selected) || selected.text !== text) return;
     entry.constraints = data.cards.concat(originalCards.get(key).filter(c => c.kind !== 'qa' && c.kind !== 'term'));
-    if (selectedKey === key && inspectTab === 'source') showCards($('inspect-body').querySelector('.qa-current'),scene,entry);
+    if (selectedKey === key && inspectTab === 'source') {
+      const area=$('inspect-body').querySelector('.qa-current');
+      if (area) showCards(area,scene,entry);
+      $('inspect-body').querySelector('.risk-details')?.replaceWith(riskDetails(entry));
+    }
     if (scene.id===state.activeScene) $('scene-progress').textContent=sceneStatus(scene).label;
     if (!$('pass-panel').hidden) renderPasses();
     if (!$('write-panel').hidden) preflight();
@@ -232,8 +243,9 @@ function editor(body,scene,entry,base) {
       if (text !== target.value || !target.isConnected) return;
       const issues = data.cards.filter(c => c.kind === 'qa' && c.after != null);
       qa.replaceChildren(element('strong',issues.length ? 'warning' : '',issues.length ? issues.map(c=>c.title).join('、') : '机械检查通过'));
-      for (const risk of risks(entry,text)) qa.append(element('p','warning',risk));
-      for (const term of data.cards.filter(c => c.kind === 'term')) qa.append(element('p','',`${term.source} → ${term.expected}`));
+      qaCache.set(JSON.stringify([key,text]),data);
+      for (const risk of risks({...entry,constraints:data.cards},text)) qa.append(element('p','warning',risk));
+      for (const term of data.cards.filter(c => c.kind === 'term')) qa.append(element('p','',`${term.afterVerdict} · ${term.title}`));
     }).catch(e => { qa.textContent = e.message; });
   }
   target.oninput = () => {

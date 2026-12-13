@@ -288,7 +288,7 @@ function lineGutter(group) {
     label.title = entries.map(lineAddress).join('\n');
     label.dataset.keys = entries.map(entry => entry.key).join(' ');
     label.classList.toggle('active-line',entries.some(entry => entry.key === selectedKey));
-    if (entries.some(entry => entry.constraints.some(card => card.kind === 'focus'))) label.classList.add('focus-line');
+    if (entries.some(entry => entry.constraints.some(card => card.kind === 'focus' || (state.reviewMode === 'voice' && card.kind === 'voice')))) label.classList.add('focus-line');
     gutter.append(label);
   }
   return gutter;

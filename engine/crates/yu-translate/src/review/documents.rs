@@ -1,5 +1,8 @@
+mod audit;
 mod guidance;
+mod revisions;
 mod scenes;
+mod voices;
 use super::{model::Scene, *};
 use regex::Regex;
 pub(super) use scenes::SceneInfo;
@@ -13,22 +16,24 @@ pub fn policy() -> &'static Value {
 #[derive(Default)]
 pub struct Index {
     docs: BTreeMap<String, Value>,
-    sections: BTreeMap<String, String>,
+    signals: audit::Signals,
     revisions: BTreeMap<String, String>,
     refs: BTreeMap<String, Vec<String>>,
     guides: BTreeMap<u32, Vec<String>>,
-    voices: BTreeMap<String, (String, String)>,
+    voices: voices::Voices,
     examples: BTreeMap<String, Vec<Value>>,
     routes: BTreeMap<u32, String>,
     pub(super) scenes: BTreeMap<u32, SceneInfo>,
     pub(crate) links: Vec<scenes::SceneLink>,
     quotations: Vec<Quotation>,
     pub catalog: crate::terms::Catalog,
+    pub(crate) contract: contract::Contract,
     sources: BTreeMap<String, String>,
 }
 struct Quotation {
     keys: Vec<String>,
     endpoints: Vec<String>,
+    doc: String,
     text: String,
 }
 fn numbers(s: &str) -> Vec<u32> {
@@ -50,10 +55,18 @@ fn heading(line: &str) -> Option<(usize, &str)> {
 }
 impl Index {
     pub fn load(root: &Path) -> Result<Self> {
-        let mut index = Self::default();
+        let mut sources = BTreeMap::new();
         let dir = root.join("docs/translate");
         if dir.join("README.md").exists() {
-            for name in ["glossary.md", "terminology.md", "scenes.md"] {
+            for name in [
+                "decisions.md",
+                "examples.md",
+                "glossary.md",
+                "terminology.md",
+                "scenes.md",
+                "style-guide.md",
+                "voice-decisions.md",
+            ] {
                 ensure!(dir.join(name).is_file(), "缺少 docs/translate/{name}");
             }
         }
@@ -62,17 +75,50 @@ impl Index {
             let path = root.join("docs/translate").join(name);
             if path.exists() {
                 let raw = std::fs::read_to_string(path)?.replace("\r\n", "\n");
-                if matches!(name, "glossary.md" | "terminology.md") {
-                    index.catalog.parse(name, &raw)?;
-                }
-                if name == "scenes.md" {
-                    index.parse_scenes(&raw)?;
-                }
-                index.parse(name, &raw);
+                sources.insert(format!("docs/translate/{name}"), raw);
             }
         }
-        if dir.join("README.md").exists() {
+        Self::from_sources(sources)
+    }
+    fn from_sources(sources: BTreeMap<String, String>) -> Result<Self> {
+        let mut index = Self::default();
+        let required = sources.contains_key("docs/translate/README.md");
+        for file in policy()["files"].as_array().unwrap() {
+            let name = file.as_str().unwrap();
+            if let Some(raw) = sources.get(&format!("docs/translate/{name}")).map(String::as_str) {
+                if matches!(name, "glossary.md" | "terminology.md") {
+                    index.catalog.parse(name, raw)?;
+                }
+                if name == "scenes.md" {
+                    index.parse_scenes(raw)?;
+                }
+                if matches!(name, "style-guide.md" | "voice-decisions.md") {
+                    index.parse_voices(name, raw)?;
+                }
+                index.parse(name, raw);
+            }
+        }
+        if required {
             ensure!(!index.scenes.is_empty(), "scenes.md 缺少分段索引");
+        }
+        let contract = index.sources.get("docs/translate/style-guide.md").map(String::as_str);
+        if required || contract.is_some_and(|s| s.contains("## 机械检查契约")) {
+            index.contract.parse(contract.context("缺少风格契约")?)?;
+        } else {
+            #[cfg(not(test))]
+            bail!("style-guide.md 缺少机械检查契约");
+            #[cfg(test)]
+            index
+                .contract
+                .parse(include_str!("../../../../../docs/translate/style-guide.md"))?;
+        }
+        for (id, spec) in index.contract.specs() {
+            if let Some(raw) = contract {
+                let n = spec.doc.split_once(":L").unwrap().1.parse::<usize>()?;
+                if let Some(line) = raw.lines().nth(n - 1) {
+                    index.docs.insert(spec.doc.clone(),json!({"id":spec.doc,"path":"docs/translate/style-guide.md","line":n,"title":id,"excerpt":line}));
+                }
+            }
         }
         let scenes = index
             .scenes
@@ -89,6 +135,7 @@ impl Index {
             })
             .collect();
         index.catalog.compile(scenes)?;
+        index.signals(required)?;
         Ok(index)
     }
     pub fn metadata(&self) -> Value {
@@ -98,6 +145,11 @@ impl Index {
         for k in ["rules", "files"] {
             map.remove(k);
         }
+        data["contractRules"] = json!(self
+            .contract
+            .specs()
+            .filter_map(|(id, s)| s.block.then_some(id))
+            .collect::<Vec<_>>());
         data["documents"] = json!(self.docs);
         data["revisions"] = json!(self.revisions);
         data
@@ -112,7 +164,6 @@ impl Index {
         let lines: Vec<_> = raw.lines().collect();
         let mut section = "";
         let mut title = "";
-        let mut section_id = String::new();
         for (pos, raw_line) in lines.iter().enumerate() {
             let n = pos + 1;
             let line = raw_line.trim();
@@ -123,8 +174,8 @@ impl Index {
                 title = t;
                 let scope = guidance::coordinates(t, None);
                 owner = (scope.len() == 1).then(|| *scope.keys().next().unwrap());
-                section_id = format!("{file}:{n}");
-                self.sections.entry(t.into()).or_insert_with(|| section_id.clone());
+                let section_id = format!("{file}:{n}");
+
                 let content = lines[n..]
                     .iter()
                     .take_while(|l| !heading(l).is_some_and(|(h, _)| h <= level))
@@ -146,19 +197,13 @@ impl Index {
             }
             if (title.is_empty() && !matches!(file, "glossary.md" | "terminology.md"))
                 || line.is_empty()
-                || matches!(file, "README.md" | "scenes.md")
+                || matches!(file, "README.md" | "scenes.md" | "voice-decisions.md")
+                || (file == "style-guide.md" && section == "主要角色")
             {
                 continue;
             }
             let id = format!("{file}:L{n}");
-            if file == "style-guide.md" && section == "主要角色" {
-                if let Some((name, body)) = line.strip_prefix("- **").and_then(|s| s.split_once("**：")) {
-                    self.voices.insert(name.into(), (body.into(), section_id.clone()));
-                }
-            }
-            if file == "h-scene-review.md"
-                || (file == "style-guide.md" && section.starts_with("角色口吻与转折") && line.starts_with('|'))
-            {
+            if file == "h-scene-review.md" {
                 if line.starts_with('|') {
                     self.guide_row(file, section, n, line);
                 }
@@ -166,6 +211,13 @@ impl Index {
             }
             if file == "examples.md" && raw_line.starts_with("  ") {
                 continue;
+            }
+            if file == "examples.md" && title == "反例（构造）" && line.starts_with("> ") {
+                self.signals.negative.push((id.clone(), line[2..].trim().into()));
+                self.docs.insert(
+                    id.clone(),
+                    json!({"id":id,"title":title,"line":n,"path":path,"excerpt":line}),
+                );
             }
             let mut refs = BTreeSet::new();
             for (sid, pcs) in guidance::coordinates(line, owner)
@@ -218,6 +270,7 @@ impl Index {
                         self.quotations.push(Quotation {
                             keys,
                             endpoints,
+                            doc: id.clone(),
                             text: text.concat(),
                         });
                     }
@@ -233,11 +286,19 @@ impl Index {
         }
     }
     pub fn approved_rows(&self, current: &BTreeMap<&str, (usize, &str)>) -> BTreeSet<usize> {
+        self.examples_check(current).0
+    }
+    pub(crate) fn examples_check(
+        &self,
+        current: &BTreeMap<&str, (usize, &str)>,
+    ) -> (BTreeSet<usize>, BTreeMap<String, String>) {
         let mut result = BTreeSet::new();
+        let mut issues = BTreeMap::new();
         for Quotation {
             keys,
             endpoints,
             text: quote,
+            doc,
         } in &self.quotations
         {
             // Script commands between two quoted PCs need not have a text row.
@@ -254,31 +315,18 @@ impl Index {
             }
             if pending.is_empty() && !quote.is_empty() {
                 result.extend(rows.into_iter().map(|(i, _)| *i));
+            } else {
+                issues.insert(keys[0].clone(), format!("{doc} 正例与正文不一致"));
             }
         }
-        result
-    }
-    pub fn voices(&self, speakers: &str, sid: &str) -> Vec<Value> {
-        let names: Vec<_> = speakers.split(['、', '／', ',', '，', ' ']).collect();
-        let mut result = vec![];
-        let prefix = format!("word:{sid}:");
-        for name in self.voices.keys().chain(self.examples.keys()).collect::<BTreeSet<_>>() {
-            if !names.contains(&name.as_str()) {
-                continue;
+        for (doc, text) in &self.signals.negative {
+            for (key, (_, value)) in current {
+                if value.contains(text) {
+                    issues.insert(key.to_string(), format!("{doc} 正文命中构造反例"));
+                }
             }
-            let voice = self.voices.get(name);
-            let mut examples: Vec<_> = self.examples.get(name).into_iter().flatten().collect();
-            examples.sort_by_key(|e| {
-                !e["keys"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|k| k.as_str().unwrap().starts_with(&prefix))
-            });
-            examples.truncate(3);
-            result.push(json!({"character":name,"summary":voice.map_or("请回到角色声线章节审校。",|v|v.0.as_str()),"doc":voice.map(|v|&v.1),"examples":examples}));
         }
-        result
+        (result, issues)
     }
     pub fn references(&self, id: &str) -> &[String] {
         self.refs.get(id).map_or(&[], Vec::as_slice)
@@ -292,19 +340,18 @@ impl Index {
         include_refs: bool,
     ) -> Vec<Value> {
         let jp = scene.jp.get(key).map_or("", String::as_str);
-        let a = before.map(|t| quality::issues(t, jp)).unwrap_or_default();
-        let b = after.map(|t| quality::issues(t, jp)).unwrap_or_default();
+        let a = before.map(|t| self.contract.check(key, t, jp)).unwrap_or_default();
+        let b = after.map(|t| self.contract.check(key, t, jp)).unwrap_or_default();
         let mut cards = vec![];
         for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {
-            let meta = &policy()["rules"][rule];
-            let doc = self.sections.get(meta[1].as_str().unwrap_or("输出契约"));
+            let spec = b.get(rule).or(a.get(rule)).unwrap();
             let status = match (a.contains_key(rule), b.contains_key(rule)) {
                 (true, true) => "both",
                 (true, false) => "fixed",
                 _ => "introduced",
             };
             let detail = |value: Option<&str>| value.map(|s| s.chars().take(50).collect::<String>());
-            cards.push(json!({"id":quality::id(&scene.id,key,rule),"kind":"qa","rule":rule,"title":meta[0].as_str().unwrap_or("译文不能为空"),"severity":b.get(rule).or(a.get(rule)),"status":status,"before":detail(before.filter(|_|a.contains_key(rule))),"after":detail(after.filter(|_|b.contains_key(rule))),"doc":doc}));
+            cards.push(json!({"id":quality::id(&scene.id,key,rule),"kind":"qa","rule":rule,"title":spec.title,"action":spec.action,"severity":if spec.block{"hard"}else{"review"},"status":status,"before":detail(before.filter(|_|a.contains_key(rule))),"after":detail(after.filter(|_|b.contains_key(rule))),"doc":spec.doc}));
         }
         let findings = |text: Option<&str>| {
             text.into_iter()
@@ -336,7 +383,7 @@ impl Index {
             } else {
                 "term_required"
             };
-            cards.push(json!({"id":quality::id(&scene.id,key,id),"rule":rule,"kind":if blocking{"qa"}else{"term"},"title":f.message(),"level":f.level.name(),"severity":if blocking{"hard"}else{"reference"},"status":status,"before":short(before.filter(|_|blocking&&old)),"after":short(after.filter(|_|blocking&&new)),"source":f.source,"expected":f.expected,"doc":f.doc}));
+            cards.push(json!({"id":quality::id(&scene.id,key,id),"rule":rule,"kind":if blocking{"qa"}else{"term"},"title":f.message(),"level":f.level.name(),"beforeVerdict":prior.get(id).map(|v|v.verdict),"afterVerdict":next.get(id).map(|v|v.verdict),"reason":f.reason,"ruleId":id,"severity":if blocking{"hard"}else{"reference"},"status":status,"before":short(before.filter(|_|blocking&&old)),"after":short(after.filter(|_|blocking&&new)),"source":f.source,"expected":f.expected,"doc":f.doc}));
         }
         if include_refs {
             let mut refs = self.references(key).iter().collect::<BTreeSet<_>>();
@@ -344,6 +391,7 @@ impl Index {
                 refs.extend(self.references(&format!("word:{sid}:{pc}")));
                 refs.extend(self.references(sid));
             }
+            refs.extend(self.recommended(jp));
             for doc in refs {
                 if cards.iter().any(|c| c["doc"] == doc.as_str()) {
                     continue;

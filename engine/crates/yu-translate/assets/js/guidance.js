@@ -7,7 +7,9 @@ function sceneGuides(scene) {
     briefCache.set(scene, {
       docs,
       lead: docs[0],
-      search: docs.map(doc => `${doc.title} ${doc.excerpt}`).join('\n').toLowerCase()
+      search: [...docs.map(doc => `${doc.title} ${doc.excerpt}`),
+        ...scene.voiceGuides.flatMap(g => [g.character, ...g.cases.map(id => review.constraints.documents[id].excerpt)])
+      ].join('\n').toLowerCase()
     });
   }
   return briefCache.get(scene);
@@ -80,6 +82,24 @@ function renderBrief(scene) {
   const links = guideLinks(scene,lead);
   links.append(element('small','',`${lead.path.split('/').pop()} · 第 ${lead.line} 行`));
   content.append(element('p','',guideText(lead)),links);
+  const featured = scene.voiceGuides.filter(g => g.cases.length);
+  if (featured.length && state.reviewMode !== 'voice') {
+    const voices = element('div','guide-links');
+    voices.append('本场声线');
+    for (const guide of featured) {
+      voices.append(button(guide.character, () => {
+        showPanel('toggle-guide',true);
+        const card = [...$('scene-constraint-content').querySelectorAll('.voice-guide > details')]
+          .find(node => node.dataset.character === guide.character);
+        if (card) {
+          card.open = true;
+          card.firstElementChild.focus();
+          card.scrollIntoView({block:'center'});
+        }
+      }));
+    }
+    content.prepend(voices);
+  }
   details.append(summary,content);
   box.append(details);
 }
@@ -100,7 +120,6 @@ function appendSceneGuides(container,scene) {
     for (const doc of items) {
       const article = element('article','guide-card');
       article.append(element('h4','',`${doc.title} · ${doc.scope}`));
-      if (doc.habit) article.append(element('p','guide-habit',doc.habit));
       article.append(element('p','',guideText(doc)),guideLinks(scene,doc),makeCitation(doc));
       grid.append(article);
     }

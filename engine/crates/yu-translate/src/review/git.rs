@@ -26,7 +26,7 @@ pub fn paths(opt: &Options, base: &str) -> Result<Vec<String>> {
         vec!["diff", "--name-only", "-z", "--no-renames", base, "--"],
         vec!["ls-files", "-z", "--others", "--exclude-standard", "--"],
     ];
-    if opt.full || opt.paths == [SCENES] {
+    if opt.full || opt.paths.iter().any(|p| p == SCENES) {
         commands.push(vec!["ls-files", "-z", "--"]);
     }
     for mut args in commands {

@@ -120,20 +120,43 @@ struct Report {
     patterns: Counter,
 }
 impl Report {
-    fn collect(&mut self, catalog: &crate::terms::Catalog, rules: &[Rule], origin: &str, sid: u32, v: Versions) {
+    fn collect(&mut self, docs: &crate::review::documents::Index, rules: &[Rule], origin: &str, sid: u32, v: Versions) {
+        let addresses = docs.address_warnings(&v.text, &v.jp);
         for (r, j, m, h) in v.entries() {
-            let hits: Vec<_> = catalog
+            let hits: Vec<_> = docs
+                .catalog
                 .evaluate(key(r), j, m)
                 .into_iter()
                 .filter(|f| f.violation)
                 .collect();
-            if hits.is_empty() && (j.is_empty() || m.is_empty() || j == m) {
+            let mechanical = docs.contract.check(key(r), m, j);
+            let cases: Vec<_> = docs.recommended(j).collect();
+            if !addresses.contains_key(key(r))
+                && hits.is_empty()
+                && mechanical.is_empty()
+                && cases.is_empty()
+                && (j.is_empty() || m.is_empty() || j == m)
+            {
                 continue;
             }
             self.jp += 1;
             self.hu += usize::from(!h.is_empty());
             let mut cats = vec![];
             let mut hints = Vec::<String>::new();
+            if let Some(warning) = addresses.get(key(r)) {
+                cats.push("address");
+                hints.push(warning.clone());
+            }
+            if !cases.is_empty() {
+                cats.push("decision");
+                hints.extend(cases.into_iter().cloned());
+            }
+            if !mechanical.is_empty() {
+                cats.push("contract");
+                for (_, spec) in &mechanical {
+                    hints.push(format!("{} · {}", spec.title, spec.doc));
+                }
+            }
             for f in &hits {
                 let cat = if f.level.blocking() {
                     "term_required"
@@ -155,7 +178,7 @@ impl Report {
                 self.patterns.add(&format!("{}\t{}", rule.cat, rule.pattern));
             }
             let d = similarity(j, m, h);
-            let signal = if hits.iter().any(|f| f.level.blocking()) {
+            let signal = if mechanical.values().any(|s| s.block) || hits.iter().any(|f| f.level.blocking()) {
                 0
             } else if d.is_some_and(|n| n < 0.10) {
                 1
@@ -266,7 +289,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         .map(PathBuf::from)
         .unwrap_or_else(|| p.reports.join("special"));
     let rules = rules()?;
-    let catalog = p.catalog()?;
+    let catalog = p.documents()?;
     let mut report = Report::default();
     let all = args.is_empty();
     let ids = if all {

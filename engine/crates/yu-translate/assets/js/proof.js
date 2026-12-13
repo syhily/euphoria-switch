@@ -72,13 +72,13 @@ function makeAnnotation(scene,entry,arg) {
   return details;
 }
 
-function terminology(entry) {
-  return entry.constraints.filter(c=>c.kind==='term' && c.source && c.before==null && c.after==null);
-}
-function termResult(term,text) {
+function verdict(entry,card,text) {
   if (text==null) return '缺失';
-  const variants=term.expected.split('／');
-  return variants.some(v=>text.includes(v))?'符合':variants.length>1?'需辨义':'未见规定译法';
+  const checked=qaCache.get(JSON.stringify([entry.key,text]));
+  if (checked) return checked.cards.find(c=>c.id===card.id)?.afterVerdict || '未命中';
+  if (text===entry.before) return card.beforeVerdict || '未命中';
+  if (text===entry.after) return card.afterVerdict || '未命中';
+  return '待校验';
 }
 function quantities(text) {
   const digit='零一二三四五六七八九';
@@ -102,23 +102,30 @@ const riskCache=new WeakMap();
 function risks(entry,text) {
   if (text==null || !entry.japanese) return [];
   const cached=riskCache.get(entry);
-  if (cached && cached.text===text && cached.cards===entry.constraints) return cached.items;
+  const prev=entry.address?.prev && currentText(entry.address.prev);
+  if (cached && cached.text===text && cached.cards===entry.constraints && cached.prev===prev) return cached.items;
   const jp=entry.japanese, items=[];
-  for (const term of terminology(entry)) if (termResult(term,text)!=='符合') items.push(`${term.source} → ${term.expected}：${termResult(term,text)}`);
+  if (prev) {
+    const doc=review.constraints.documents[entry.address.doc];
+    const form=s=>doc.forms.filter(t=>s.slice(s.indexOf('：')+1).includes(t)).sort((a,b)=>b.length-a.length)[0];
+    const a=form(prev), b=form(text);
+    if (a && b && a!==b) items.push(`${doc.title}：${entry.address.prev} ${a} → ${b}`);
+  }
+  if (review.exampleWarnings[entry.key]) items.push(review.exampleWarnings[entry.key]);
+  for (const card of entry.constraints) {
+    if (card.level && verdict(entry,card,text)==='待复核') items.push(card.title);
+    if (card.kind==='qa' && card.severity==='review' && activeIssue(entry,card)) items.push(card.title);
+  }
   const a=quantities(jp),b=quantities(text);
   if (a!==b && (a||b)) items.push(`数量或单位：原文 ${a || '无'}，译文 ${b || '无'}`);
   if (/ない|ません|なかった|ぬ[。！？]|禁止/.test(jp) && !/不|没|别|未|无|非|莫|休|禁止|哪|什么|怎/.test(text)) items.push('核对否定是否遗漏');
   if (/ならば|もしも|場合は/.test(jp) && !/如果|要是|的话|只要|若|一旦|假如|就/.test(text)) items.push('核对条件关系');
   if (/てもら|てくれ|てあげ|てやる/.test(jp)) items.push('核对授受方向和动作主客');
   if (/かれ|彼女|彼は/.test(jp) && /他|她/.test(text) && (/彼女/.test(jp) !== /她/.test(text))) items.push('核对人物指代');
-  const names={恵輔:'惠辅',合歓:'合欢',凛音:'凛音',梨香:'梨香',菜月:'菜月',都子:'都子',叶:'叶',合成音声:'合成声'};
-  const name=/^([^「」\s]{1,14})「/.exec(jp);
-  if (name && names[name[1]] && !text.startsWith(names[name[1]]+'：')) items.push(`名签：应核对 ${names[name[1]]}`);
-  for (const [source,target] of [['白夜さん','白夜同学'],['恵ちゃん','小惠'],['高遠くん','高远君']]) if (jp.includes(source) && !text.includes(target)) items.push(`称呼 ${source} → ${target}`);
   if (jp.length>=12 && text.length<jp.length*.33) items.push('译文明显偏短，检查漏译');
   if (text.length>=16 && text.length>jp.length*2.1) items.push('译文明显偏长，检查增译');
   if (/！{2,}|!!/.test(jp) && !/[！!]/.test(text)) items.push('感叹语气减弱');
-  riskCache.set(entry,{text,cards:entry.constraints,items});
+  riskCache.set(entry,{text,prev,cards:entry.constraints,items});
   return items;
 }
 function openRisks(entry) {
@@ -135,12 +142,6 @@ function riskDetails(entry) {
     for (const message of items) area.append(element('p','',message));
     area.append(button(pending?'本句已核对':'重新核对',()=>change('核对风险',[patch('riskChecks',entry.key,pending?text:null)])));
   }
-  for (const term of terminology(entry)) {
-    const d=element('details');d.open=termResult(term,text)!=='符合';
-    d.append(element('summary','',`${term.source} → ${term.expected}`));
-    for (const [label,cn] of [['现有稿',entry.before],['工作稿',entry.after],['采用稿',text]]) d.append(element('p','',`${label} · ${termResult(term,cn)}`));
-    d.append(makeCitation(docFor(term)));area.append(d);
-  }
   return area;
 }
 
@@ -155,6 +156,8 @@ function sceneStatus(scene) {
   const flags=entries.filter(e=>state.flags[e.key] || openNotes(e.key).length || openRisks(e).length || (conflictByText.has(e.japanese) && !state.accepted[conflictByText.get(e.japanese).id])).length;
   if (entries.some(e=>state.drafts[`${e.key}:old`] !== undefined || state.drafts[`${e.key}:new`] !== undefined || state.drafts[`note:${e.key}`])) issues.push('尚有草稿');
   const qa=entries.filter(e=>e.constraints.some(c=>activeIssue(e,c) && !isResolvedIssue(c) && (c.severity==='hard' || c.severity==='high' || contains(review.constraints.contractRules,c.rule)))).length;
+  const revisions=entries.filter(e=>state.ruleReview[e.key]).length;
+  if (revisions) issues.push(`规范变更 ${revisions} 条`);
   if (pending) issues.push(`待选 ${pending}`);
   if (!compared) issues.push('待对照校');
   if (!cold) issues.push('待冷读');

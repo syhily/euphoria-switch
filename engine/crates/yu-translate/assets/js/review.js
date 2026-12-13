@@ -12,7 +12,7 @@ const sceneById = new Map(review.scenes.map(scene => [scene.id, scene]));
 const stages = [...new Set(review.scenes.map(scene => scene.stage))];
 
 const state = {
-  full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
+  ruleReview:{}, full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
   applied: {}, past: [], future: [], category: "all", stage: "all", reviewMode: "compare",
   constraintFilter: "all", activeBlock: null, diffOnly: false, query: "",
   message: review.pr ? `chore(translate): review PR #${review.pr.number}` : "chore(translate): review translations"
@@ -194,6 +194,7 @@ function reviewedCount(scene) {
 }
 
 function updateProgress() {
+  revisionList();
   const reviewed = review.scenes.reduce((sum, scene) => sum + reviewedCount(scene), 0);
   const total = review.scenes.reduce((sum, item) => sum + item.changeCount, 0);
   $("review-progress").max = total || 1;
@@ -340,16 +341,16 @@ function makeSourceDetails(scene, index) {
   return details;
 }
 
-function makeConstraintDetails(scene, entry) {
+function makeConstraintDetails(scene, entry, cards = entry.constraints) {
   const details = element("details", "constraint-details");
-  const counts = entry.constraints.reduce((result, card) => {
+  const counts = cards.reduce((result, card) => {
     result[card.status] = (result[card.status] || 0) + 1;
     return result;
   }, {});
   const summaryText = Object.keys(counts).map(status => `${constraintLabel(status)} ${counts[status]}`).join(" · ");
-  details.append(element("summary", "", `约束 ${entry.constraints.length} · ${summaryText}`));
+  details.append(element("summary", "", `约束 ${cards.length} · ${summaryText}`));
   const list = element("div", "constraint-card-list");
-  for (const card of entry.constraints) {
+  for (const card of cards) {
     const node = element("article", `constraint-card ${card.status}`);
     const head = element("div", "constraint-card-head");
     head.append(element("strong", "", card.title));
@@ -358,7 +359,12 @@ function makeConstraintDetails(scene, entry) {
     head.append(element("span", "constraint-status", label || constraintLabel(card.status)));
     if (card.kind === "qa") head.append(element("span", "severity-label", card.severity));
     node.append(head);
-    if (card.source || card.expected) {
+    if (card.action) node.append(element('p','',card.action));
+    if (card.level) {
+      const outcome=verdict(entry,card,currentText(entry.key));
+      node.append(element('p','',`基准稿：${card.beforeVerdict || '未命中'} · 采用稿：${outcome}`));
+      if (card.reason && card.reason!=='—') node.append(element('p','',card.reason));
+    } else if (card.source || card.expected) {
       node.append(element("p", "", [card.source && `${card.level === 'hard' ? "译文用词" : "原文命中"}：${card.source}`, card.expected && `建议译法：${card.expected}`].filter(Boolean).join("\n")));
     }
     if (card.trend) {
@@ -377,7 +383,6 @@ function makeConstraintDetails(scene, entry) {
     }
     const doc = docFor(card);
     if (doc) {
-      if (doc.habit) node.append(element('p','guide-habit',doc.habit));
       node.append(element("p", "doc-excerpt", label ? guideText(doc) : doc.excerpt));
       node.append(makeCitation(doc));
     }
@@ -442,9 +447,14 @@ function makeBlockReview(scene, block) {
 
 function renderSceneConstraints(scene) {
   const container = $("scene-constraint-content");
-  const opened = [...container.querySelectorAll("details")].map(d => d.open);
+  const mode = state.reviewMode;
+  const same = container.dataset.scene === scene.id && container.dataset.mode === mode;
+  const opened = same ? [...container.querySelectorAll("details")].map(d => d.open) : [];
+  container.dataset.scene = scene.id;
+  container.dataset.mode = mode;
   container.replaceChildren();
   renderBrief(scene);
+  if (mode !== "cold" && scene.voiceGuides.length) container.append(voicePanel(scene));
   appendSceneGuides(container,scene);
   if (scene.decisionGuides.length && state.reviewMode !== 'cold') {
     const section = element("section", "constraint-section");
@@ -462,39 +472,13 @@ function renderSceneConstraints(scene) {
     section.append(grid);
     container.append(section);
   }
-  if (scene.voiceGuides.length) {
-    const section = element("section", "constraint-section");
-    section.append(element("h3", "", "角色声线校准"));
-    const grid = element("div", "guide-grid");
-    for (const guide of scene.voiceGuides) {
-      const card = element("article", "guide-card");
-      card.append(element("h4", "", guide.character));
-      card.append(element("p", "", guide.summary));
-      if (guide.examples.length) {
-        const examples = element("ul", "guide-examples");
-        for (const example of guide.examples) {
-          const item = element("li");
-          item.append(element("blockquote", "", example.text));
-          item.append(element('span', '', example.reason));
-          for (const key of example.keys) if (corpusIndex.has(key)) item.append(sourceLink(key));
-          examples.append(item);
-        }
-        card.append(examples);
-      }
-      const doc = review.constraints.documents[guide.doc];
-      if (doc) card.append(makeCitation(doc));
-      grid.append(card);
-    }
-    section.append(grid);
-    container.append(section);
-  }
   const blocks = element("section", "constraint-section");
   blocks.append(element("h3", "", "分块批注（每块最多 25 个 key）"));
   const list = element("div", "block-list");
   for (const block of scene.blocks) list.append(makeBlockReview(scene, block));
   blocks.append(list);
   container.append(blocks);
-  [...container.querySelectorAll("details")].forEach((d, i) => { d.open = Boolean(opened[i]); });
+  [...container.querySelectorAll("details")].forEach((d, i) => { if (i < opened.length) d.open = opened[i]; });
 }
 
 function button(label, run, icon) {
@@ -735,7 +719,7 @@ document.addEventListener("keydown", keys);
 
 function send(commit, choices, done) {
   if (busy || offline || (commit && (bookWrites || state.bookError))) return;
-  clearTimeout(syncTimer);
+  saveProject(true);
   busy = true;
   document.querySelector("main").inert = true;
   notify(commit ? "正在提交并更新页面…" : "正在回写…");

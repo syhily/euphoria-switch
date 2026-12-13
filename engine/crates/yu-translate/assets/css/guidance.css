@@ -39,6 +39,14 @@
 .guide-links button { min-height: 1.7rem; padding: .12rem .46rem; border-color: var(--line); color: var(--accent); font-variant-numeric: tabular-nums; }
 .guide-index { margin-block: .8rem; }
 .guide-habit { color: var(--muted); }
+.voice-guide { min-inline-size: 0; overflow-wrap: anywhere; }
+.voice-guide summary { padding-block: .35rem; color: var(--accent); }
+.voice-guide details[open] { margin-block: .4rem; }
+.voice-note { margin-block: .5rem; padding-inline-start: .65rem; border-inline-start: 2px solid #8da2b6; }
+.voice-note p { margin-block: .25rem; }
+.voice-note strong { color: var(--accent); margin-inline-end: .5rem; }
+.voice-guide .guide-examples { padding-inline-start: 1.25rem; }
+#inspect-body .voice-guide { font-size: .9rem; line-height: 1.6; }
 .pass-guides { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: .8rem; align-items: start; margin-block: .8rem; font-size: .86rem; }
 .pass-guides details { background: var(--paper); padding: .25rem .75rem; }
 .pass-guides .doc-excerpt { line-height: 1.7; }

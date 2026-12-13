@@ -4,6 +4,9 @@ function withRechecks(patches) {
     if (group !== 'choices' || JSON.stringify(before) === JSON.stringify(after)) continue;
     const ref = library.entries.get(key);
     if (!ref) continue;
+    for (const other of ref.scene.entries) {
+      if (other.address?.prev===key && state.riskChecks[other.key]!==undefined) invalidated.set(`risk:${other.key}`,patch('riskChecks',other.key,null));
+    }
     if (state.riskChecks[key] !== undefined) invalidated.set(`risk:${key}`, patch('riskChecks',key,null));
     for (const part of ref.paragraph) {
       if (state.checks[part.key]) invalidated.set(part.key,patch('checks',part.key,null));
@@ -71,6 +74,7 @@ function preflight() {
   let pending = 0;
   for (const scene of review.scenes) for (const e of scene.entries) {
     const choice = choicesFor(scene.id)[e.key];
+    if (state.ruleReview[e.key]) (choice ? selected : other).push([e.key,'规范已变更，请确认复核']);
     if (isCustomChoice(choice) && !qaCache.has(JSON.stringify([e.key,choice.text]))) pending++;
     for (const c of e.constraints) {
       if (c.kind !== 'qa' || (choice === 'old' ? c.before : c.after) == null) continue;

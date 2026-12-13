@@ -60,6 +60,11 @@
         </div>
         <h2><select id="workspace-mode" aria-label="工作空间"><option value="changes">变更审校</option><option value="full">全稿校阅</option></select><span id="scene-total"></span></h2>
         <button id="finished-list" hidden>查看结案记录</button>
+        <details id="rule-review" class="filters" hidden>
+          <summary>规范变更</summary>
+          <select id="revision-filter" aria-label="按重开时的规范判定筛选"><option value="">所有判定</option><option>明确违反</option><option>需重审</option><option>现稿符合</option></select>
+          <div id="revision-items"></div>
+        </details>
         <label class="sr" for="search">搜索场景、日文、译文或 key</label>
         <input id="search" type="search" placeholder="场景、要点、原译文或 key">
         <details class="filters"><summary>场景筛选与跳转</summary>
