@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_gfx::surface::composite::blend_normal_integer;
+use yu_gfx::surface::composite::{blend_normal_integer, layer_alpha, mul255};
 use yu_gfx::{
     BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction,
     ImageOp, ImageTargetBase, Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw,
@@ -2170,10 +2170,6 @@ fn supported_blend(mode: BlendMode) -> Option<BlendMode> {
     Some(mode.engine_effective())
 }
 
-fn layer_alpha(alpha: i16) -> u8 {
-    alpha.clamp(0, 255) as u8
-}
-
 fn pick_filter(
     frame: &CompositorFrame,
     source_width: u32,
@@ -2586,10 +2582,6 @@ fn axis_sample(d: u32, dest_len: u32, source_len: u32) -> (u32, u32) {
     } else {
         (index, (t16 & 0xffff) as u32)
     }
-}
-
-fn mul255(value: u8, alpha: u8) -> u8 {
-    ((u32::from(value) * u32::from(alpha) + 127) / 255) as u8
 }
 
 fn blend_pixel(

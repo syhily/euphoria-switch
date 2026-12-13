@@ -4954,16 +4954,16 @@ impl GfxState {
             origin: (x0, y0),
             composite: Composite::new(output, clear),
         };
-        let mut parents: Vec<(Scope, i64, i64)> = Vec::new();
+        let mut parents: Vec<(Scope, i64, i64, i16)> = Vec::new();
         let mut visible = false;
         loop {
             let Some(id) = current.children.get(current.next) else {
-                let Some((mut parent, left, top)) = parents.pop() else {
+                let Some((mut parent, left, top, alpha)) = parents.pop() else {
                     break;
                 };
                 let surface = current.composite.finish(current.cache)?;
                 let extent = surface.canvas();
-                parent.composite.push(surface, extent, left, top)?;
+                parent.composite.push(surface, extent, left, top, alpha)?;
                 current = parent;
                 continue;
             };
@@ -4978,7 +4978,6 @@ impl GfxState {
             }
             let (x, y) = (layer.transform.x, layer.transform.y);
             if layer.status != LayerStatus::Executable
-                || layer.alpha != 256
                 || layer.blend != BlendMode::Normal
                 || !layer.transform.affine.is_default()
                 || x.fract() != 0.0
@@ -5006,13 +5005,15 @@ impl GfxState {
                     origin: (0, 0),
                     composite: Composite::new(size, [0; 4]),
                 };
-                parents.push((current, left, top));
+                parents.push((current, left, top, layer.alpha));
                 current = child;
                 continue;
             }
             let surface = self.layer_surface(id)?;
             let extent = layer.image_size().unwrap_or_else(|| surface.canvas());
-            current.composite.push(surface, extent, left, top)?;
+            current
+                .composite
+                .push(surface, extent, left, top, layer.alpha)?;
             visible = true;
         }
         if screen && !visible {

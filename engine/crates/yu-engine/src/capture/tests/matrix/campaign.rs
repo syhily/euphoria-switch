@@ -155,6 +155,10 @@ impl Stats {
             "CROP_FILL_SCREEN",
             "NESTED_GROUP",
             "NESTED_SCREEN",
+            "ALPHA_GROUP",
+            "ALPHA_SCREEN",
+            "ALPHA_FILL",
+            "ALPHA_PICTURE",
             "TEXT",
             "SCREEN",
             "BITMAP",
@@ -217,6 +221,7 @@ impl Stats {
                 }
                 NestedImage(..) => "NESTED_IMAGE",
                 PlaceGroup(..) => "PLACE_GROUP",
+                GroupAlpha(..) => "GROUP_ALPHA",
                 DropNested => "NESTED_END",
                 FreezePicture(_, None) => "FREEZE_PICTURE",
                 FreezePicture(_, Some(_)) => "CROP_PICTURE",
@@ -387,6 +392,8 @@ impl Stats {
                     screen_picture = Some("PICTURE_SCREEN");
                     sources[1] = None;
                 }
+                GroupAlpha(false, _) => group_picture = Some("ALPHA_GROUP"),
+                GroupAlpha(true, _) => screen_picture = Some("ALPHA_SCREEN"),
                 PlaceGroup(false, ..) => group_picture = Some("NESTED_GROUP"),
                 PlaceGroup(true, ..) => screen_picture = Some("NESTED_SCREEN"),
                 DropNested => screen_picture = None,
@@ -401,6 +408,12 @@ impl Stats {
                 ScreenTile(..) => {
                     screen_picture = None;
                     sources[1] = None;
+                }
+                ScreenCopy(_) if alpha[1] < 255 && screen_picture == Some("PICTURE_SCREEN") => {
+                    sources[3] = Some("ALPHA_PICTURE")
+                }
+                ScreenCopy(_) if alpha[1] < 255 && screen_picture.is_none() => {
+                    sources[3] = Some("ALPHA_FILL")
                 }
                 ScreenCopy(_) if sources[1] == Some("CROP") => {
                     sources[3] = Some("CROP_FILL_SCREEN")

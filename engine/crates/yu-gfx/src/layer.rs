@@ -868,7 +868,7 @@ impl Transition {
 }
 
 pub fn fixed_pipeline_alpha(a: i16) -> f64 {
-    f64::from(a.clamp(0, 255)) / 255.0
+    f64::from(crate::surface::composite::layer_alpha(a)) / 255.0
 }
 
 pub fn shader_alpha(a: i16) -> f64 {

@@ -32,6 +32,16 @@ impl Deferred {
 }
 
 #[inline]
+pub fn layer_alpha(alpha: i16) -> u8 {
+    alpha.clamp(0, 255) as u8
+}
+
+#[inline]
+pub fn mul255(value: u8, alpha: u8) -> u8 {
+    ((u32::from(value) * u32::from(alpha) + 127) / 255) as u8
+}
+
+#[inline]
 pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4] {
     if src_alpha == 0 {
         return dst;
@@ -53,6 +63,7 @@ pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4
 #[derive(PartialEq)]
 struct Input {
     surface: FrozenSurface,
+    alpha: u8,
     src: (u32, u32),
     dst: (u32, u32),
     size: SizeU32,
@@ -80,15 +91,13 @@ impl Composite {
         extent: SizeU32,
         x: i64,
         y: i64,
+        opacity: i16,
     ) -> Option<()> {
+        let alpha = layer_alpha(opacity);
         let ((sx, sy), covered) = match &surface {
-            FrozenSurface::Fill(fill) if fill.rgba[3] == 0 => return Some(()),
-            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && fill.covered == fill.canvas => {
-                ((0, 0), extent)
-            }
-            FrozenSurface::Fill(fill) if fill.rgba[3] == 255 && extent == fill.canvas => {
-                ((0, 0), fill.covered)
-            }
+            FrozenSurface::Fill(fill) if mul255(fill.rgba[3], alpha) == 0 => return Some(()),
+            FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
+            FrozenSurface::Fill(fill) if extent == fill.canvas => ((0, 0), fill.covered),
             FrozenSurface::Asset(asset) if extent == asset.canvas() => asset.region(),
             _ => return None,
         };
@@ -109,13 +118,17 @@ impl Composite {
         };
         if size == self.size {
             if let FrozenSurface::Fill(fill) = &surface {
-                self.inputs.clear();
-                self.clear = fill.rgba;
-                return Some(());
+                let coverage = mul255(fill.rgba[3], alpha);
+                if coverage == 255 || self.inputs.is_empty() {
+                    self.inputs.clear();
+                    self.clear = blend_normal_integer(self.clear, fill.rgba, coverage);
+                    return Some(());
+                }
             }
         }
         self.inputs.push(Input {
             surface,
+            alpha,
             src: (sx + (left - x) as u32, sy + (top - y) as u32),
             dst: (left as u32, top as u32),
             size,
@@ -177,6 +190,7 @@ impl Composite {
             src: (sx, sy),
             dst: (x, y),
             size,
+            alpha,
         } in self.inputs
         {
             let count = size.width as usize * 4;
@@ -185,8 +199,14 @@ impl Composite {
                 let line = &mut dst.rgba[offset..offset + count];
                 match &surface {
                     FrozenSurface::Fill(fill) => {
+                        let coverage = mul255(fill.rgba[3], alpha);
                         for px in line.chunks_exact_mut(4) {
-                            px.copy_from_slice(&fill.rgba);
+                            let result = blend_normal_integer(
+                                (*px).try_into().unwrap(),
+                                fill.rgba,
+                                coverage,
+                            );
+                            px.copy_from_slice(&result);
                         }
                     }
                     FrozenSurface::Asset(asset) => {
@@ -197,7 +217,7 @@ impl Composite {
                             let result = blend_normal_integer(
                                 (*d).try_into().unwrap(),
                                 s.try_into().unwrap(),
-                                s[3],
+                                mul255(s[3], alpha),
                             );
                             d.copy_from_slice(&result);
                         }

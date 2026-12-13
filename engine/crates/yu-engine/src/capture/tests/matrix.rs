@@ -45,6 +45,7 @@ enum Step {
     },
     NestedImage(bool, u32, i64, i64),
     PlaceGroup(bool, i64, i64, i64, bool),
+    GroupAlpha(bool, i64),
     DropNested,
     FreezePicture(bool, Option<Rect>),
     ShowPicture(bool, bool),
@@ -93,10 +94,12 @@ fn bitmap_fixture(rgb: u32) -> [[u8; 4]; 4] {
     ]
 }
 
-fn reference_over(dst: &mut [u8], src: &[u8]) {
-    let opacity = f64::from(src[3]) / 255.0;
-    for (d, &s) in dst.iter_mut().zip(src) {
-        *d = (f64::from(*d) * (1.0 - opacity) + f64::from(s) * opacity).round() as u8;
+fn reference_over(dst: &mut [u8], src: &[u8], layer: i64) {
+    let a = (f64::from(src[3]) * (layer as f64 / 255.0).clamp(0.0, 1.0)).round();
+    let opacity = a / 255.0;
+    for (i, d) in dst.iter_mut().enumerate() {
+        let channel = if i == 3 { a } else { f64::from(src[i]) };
+        *d = (f64::from(*d) * (1.0 - opacity) + channel * opacity).round() as u8;
     }
 }
 
@@ -171,6 +174,7 @@ struct Model {
     children: [Option<PanelChild>; 2],
     tile: Option<(i64, i64)>,
     nested: Option<(bool, [[u8; 4]; 4])>,
+    group_alpha: i64,
     screen_group: Option<PanelChild>,
     bitmap: Option<[[u8; 4]; 4]>,
     pending_bitmap: Option<u32>,
@@ -190,6 +194,7 @@ impl Model {
             children: [None; 2],
             tile: None,
             nested: None,
+            group_alpha: 256,
             screen_group: None,
             bitmap: None,
             pending_bitmap: None,
@@ -354,12 +359,19 @@ impl Model {
                 for (n, pixel) in bitmap_fixture(rgb).iter().enumerate() {
                     let (i, j) = (x + (n % 2) as i64, y + (n / 2) as i64);
                     if (0..2).contains(&i) && (0..2).contains(&j) {
-                        reference_over(&mut pixels[(j * 2 + i) as usize], pixel);
+                        reference_over(&mut pixels[(j * 2 + i) as usize], pixel, 256);
                     }
                 }
                 self.nested = Some((screen, pixels));
             }
+            GroupAlpha(screen, alpha) => {
+                if self.nested?.0 != screen {
+                    return None;
+                }
+                self.group_alpha = alpha;
+            }
             PlaceGroup(screen, x, y, z, visible) => {
+                self.group_alpha = 256;
                 let (target, pixels) = self.nested?;
                 if target != screen {
                     return None;
@@ -391,7 +403,11 @@ impl Model {
                     for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
                         let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
                         if (0..2).contains(&x) && (0..2).contains(&y) {
-                            reference_over(dst, &group.pixels?[(y * 2 + x) as usize]);
+                            reference_over(
+                                dst,
+                                &group.pixels?[(y * 2 + x) as usize],
+                                self.group_alpha,
+                            );
                         }
                     }
                 }
@@ -418,7 +434,7 @@ impl Model {
                     let (dx, dy) = (x + (n % 2) as i64, y + (n / 2) as i64);
                     if (0..w as i64).contains(&dx) && (0..h as i64).contains(&dy) {
                         let start = (dy as usize * w + dx as usize) * 4;
-                        reference_over(&mut pixels[start..start + 4], pixel);
+                        reference_over(&mut pixels[start..start + 4], pixel, self.alpha[1]);
                     }
                 }
                 self.layers[3] = Some(pixels);
@@ -465,14 +481,31 @@ impl Model {
                 let [Some(a), Some(b)] = self.children else {
                     return None;
                 };
-                let ordered = if a.z <= b.z { [a, b] } else { [b, a] };
+                let first = (a, 256);
+                let second = (
+                    b,
+                    if self.nested.is_some() {
+                        self.group_alpha
+                    } else {
+                        256
+                    },
+                );
+                let ordered = if a.z <= b.z {
+                    [first, second]
+                } else {
+                    [second, first]
+                };
                 for y in top..=bottom {
                     for x in left..=right {
                         let mut pixel = [0; 4];
-                        for child in ordered {
+                        for (child, alpha) in ordered {
                             let (dx, dy) = (x - child.x, y - child.y);
                             if child.visible && (0..2).contains(&dx) && (0..2).contains(&dy) {
-                                reference_over(&mut pixel, &child.pixels?[(dy * 2 + dx) as usize]);
+                                reference_over(
+                                    &mut pixel,
+                                    &child.pixels?[(dy * 2 + dx) as usize],
+                                    alpha,
+                                );
                             }
                         }
                         pixels.extend(pixel);
@@ -867,6 +900,21 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                     arg(table, "CG", "E", Value::Int(i64::from(v))),
                 ],
             )
+        }
+        GroupAlpha(screen, alpha) => {
+            let name = if screen {
+                b"sub/".as_slice()
+            } else {
+                b"panel/sub/"
+            };
+            return call(
+                frame,
+                "CG",
+                vec![
+                    arg(table, "CG", "ID", Value::Str(name.to_vec())),
+                    arg(table, "CG", "A", Value::Int(alpha)),
+                ],
+            );
         }
         Alpha(i, alpha) => {
             return call(
@@ -1843,6 +1891,7 @@ fn gpu_command_oracle() {
     picture_cases(&mut runner, false);
     picture_cases(&mut runner, true);
     nested_cases(&mut runner);
+    composite_alpha_cases(&mut runner);
     merge::glyph_cases(&mut runner);
     interleaved_draws(&mut runner);
     for seed in 0..32 {
@@ -2086,6 +2135,70 @@ impl PictureView {
             ]);
         }
     }
+}
+
+fn composite_alpha_cases(runner: &mut Runner) {
+    for alpha in [0, 1, 2, 63, 64, 127, 128, 129, 254, 255, 256] {
+        for attrs in [false, true] {
+            for kind in 0..4 {
+                let screen = kind != 3;
+                let mut steps = if screen {
+                    vec![Canvas(0, (3, 3)), Modify(0, Paint(1, 0x173651, None))]
+                } else {
+                    vec![Child(0, 0, 0, 0, true), Tint(0, 0x173651)]
+                };
+                match kind {
+                    0 => steps.extend([
+                        Picture {
+                            screen,
+                            rgb: 0x835ad2,
+                            x: 1,
+                            y: 0,
+                            z: 1,
+                        },
+                        Alpha(1, alpha),
+                    ]),
+                    1 => steps.extend([
+                        ScreenTile(1, 0),
+                        Modify(1, Paint(3, 0x81835ad2, None)),
+                        Alpha(1, alpha),
+                    ]),
+                    _ => steps.extend([
+                        NestedImage(screen, 0x835ad2, 0, 0),
+                        PlaceGroup(screen, 1, 0, 1, true),
+                        GroupAlpha(screen, alpha),
+                    ]),
+                }
+                if attrs {
+                    steps.push(Render);
+                }
+                if screen {
+                    steps.extend([
+                        ScreenCopy(attrs),
+                        if kind == 2 { DropNested } else { End(1) },
+                        End(0),
+                    ]);
+                } else {
+                    steps.extend([
+                        GroupCopy(3, attrs, None),
+                        GroupAlpha(false, 256 - alpha),
+                        GroupCopy(2, attrs, None),
+                        DropGroup,
+                    ]);
+                }
+                steps.push(Render);
+                assert!(legal(&steps), "{steps:?}");
+                runner
+                    .run((3, 3), 42, &steps)
+                    .unwrap_or_else(|err| panic!("{steps:?} {err:?}"));
+            }
+        }
+    }
+}
+
+#[test]
+fn composite_layer_alpha() {
+    composite_alpha_cases(&mut Runner::new(false));
 }
 
 fn nested_cases(runner: &mut Runner) {
@@ -2731,6 +2844,59 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
             End(3),
         ]);
     }
+    for kind in 0..4 {
+        let screen = kind != 3;
+        if screen {
+            steps.extend([Canvas(0, size), Modify(0, Paint(1, rng.next(), None))]);
+        } else {
+            steps.extend([Child(0, 0, 0, 0, true), Tint(0, rng.next())]);
+        }
+        let alpha = 1 + rng.take(254) as i64;
+        let x = rng.take(w - 1) as i64;
+        let y = rng.take(h - 1) as i64;
+        match kind {
+            0 => steps.extend([
+                Picture {
+                    screen,
+                    rgb: rng.next(),
+                    x,
+                    y,
+                    z: 1,
+                },
+                Alpha(1, alpha),
+            ]),
+            1 => steps.extend([
+                ScreenTile(x, y),
+                Modify(1, Paint(3, rng.next(), None)),
+                Alpha(1, alpha),
+            ]),
+            _ => steps.extend([
+                NestedImage(screen, rng.next(), 0, 0),
+                PlaceGroup(screen, x, y, 1, true),
+                GroupAlpha(screen, alpha),
+            ]),
+        }
+        if rng.take(2) == 0 {
+            steps.push(Render);
+        }
+        let attrs = rng.take(2) == 0;
+        if screen {
+            steps.extend([
+                ScreenCopy(attrs),
+                if kind == 2 { DropNested } else { End(1) },
+                End(0),
+            ]);
+        } else {
+            steps.extend([GroupCopy(3, attrs, None), DropGroup]);
+        }
+        steps.extend([
+            Create(2),
+            consume_source(rng, size, 3, 2),
+            Render,
+            End(2),
+            End(3),
+        ]);
+    }
     steps
 }
 
@@ -2896,12 +3062,16 @@ fn legal(steps: &[Step]) -> bool {
                 nested_screen = true
             }
             PlaceGroup(true, ..) if matches!(steps[..index], [.., NestedImage(true, ..)]) => {}
+            GroupAlpha(false, _) if children[1] == 6 => {}
+            GroupAlpha(true, _)
+                if nested_screen && matches!(steps[..index], [.., PlaceGroup(true, ..)]) => {}
             ScreenCopy(_)
                 if nested_screen
                     && live == [true, false, false, false]
                     && matches!(
                         steps[..index],
-                        [.., PlaceGroup(true, ..)] | [.., PlaceGroup(true, ..), Render]
+                        [.., PlaceGroup(true, ..) | GroupAlpha(true, _)]
+                            | [.., PlaceGroup(true, ..) | GroupAlpha(true, _), Render]
                     ) =>
             {
                 live[3] = true
@@ -2929,6 +3099,7 @@ fn legal(steps: &[Step]) -> bool {
                     _ => prefix,
                 };
                 let prefix = match prefix {
+                    [rest @ .., Alpha(1, _)] => rest,
                     [rest @ .., ShowPicture(true, false), TintPicture(true, _), ShowPicture(true, true)] => {
                         rest
                     }
@@ -2944,7 +3115,7 @@ fn legal(steps: &[Step]) -> bool {
                         ..,
                         Modify(0, Paint(1, _, None)),
                         ScreenTile(..),
-                        Modify(1, Paint(1, _, None))
+                        Modify(1, Paint(1 | 3, _, None))
                     ] | [
                         ..,
                         Modify(0, Paint(1, _, None)),
