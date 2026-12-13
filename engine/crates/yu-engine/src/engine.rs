@@ -502,16 +502,11 @@ enum Renderer {
 }
 
 pub(crate) fn text_paint(glyphs: Vec<yu_render::core::GlyphPlacement>) -> yu_gfx::state::TextPaint {
-    Box::new(move |texture| {
-        for glyph in glyphs {
-            glyph.image.draw_onto(
-                &mut texture.rgba,
-                texture.width,
-                texture.height,
-                glyph.x,
-                glyph.y,
-                glyph.blend,
-            );
+    Box::new(move |rgba, width, height| {
+        for glyph in &glyphs {
+            glyph
+                .image
+                .draw_onto(rgba, width, height, glyph.x, glyph.y, glyph.blend);
         }
     })
 }

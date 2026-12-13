@@ -137,7 +137,7 @@ struct PanelChild {
 struct Model {
     w: usize,
     h: usize,
-    seed: u64,
+    asset_seeds: [u64; 4],
     layers: [Option<Vec<u8>>; 4],
     sizes: [(usize, usize); 4],
     visible: [bool; 4],
@@ -154,7 +154,7 @@ impl Model {
         Self {
             w,
             h,
-            seed,
+            asset_seeds: [seed; 4],
             layers: Default::default(),
             sizes: [(w, h); 4],
             visible: [true; 4],
@@ -213,6 +213,9 @@ impl Model {
             CellTint(i, gain) => {
                 if self.visible[i] {
                     return None;
+                }
+                if self.layers[0].is_none() {
+                    self.asset_seeds[0] = !u64::from(gain);
                 }
                 reference_tint(self.layers[i].as_mut()?, gain);
             }
@@ -342,7 +345,7 @@ impl Model {
             }
             Create(i) => {
                 self.sizes[i] = (w, h);
-                self.layers[i] = Some(fixture(w, h, self.seed, i));
+                self.layers[i] = Some(fixture(w, h, self.asset_seeds[i], i));
                 self.visible[i] = true;
                 self.alpha[i] = 256;
             }
@@ -1480,9 +1483,48 @@ fn gpu_command_oracle() {
     cropped_glyph_cases(&mut runner);
     cold_sheet_cases(&mut runner);
     merge::glyph_cases(&mut runner);
+    interleaved_draws(&mut runner);
     for seed in 0..32 {
         run_seed(&mut runner, seed);
     }
+}
+
+fn interleaved_draws(runner: &mut Runner) {
+    for size in SIZES {
+        for base in [
+            vec![Create(0)],
+            vec![Canvas(0, size)],
+            vec![Create(1), Copy(1, 0, false, Some([1, 1, 2, 2])), End(1)],
+        ] {
+            for bitmap_first in [true, false] {
+                let mut steps = base.clone();
+                steps.extend([BitmapAtlas(0x4080ff), BitmapTint(0x80ff40)]);
+                let text = Text(0, b'A', 0, 0);
+                let glyph = BitmapDraw(0, 1, 0, false);
+                let [first, second] = if bitmap_first { [glyph, text] } else { [text, glyph] };
+                steps.extend([
+                    first,
+                    Copy(0, 2, true, None),
+                    Render,
+                    second,
+                    Copy(0, 3, false, None),
+                    BitmapEnd,
+                    Text(0, b'B', -1, 1),
+                    Render,
+                    End(0),
+                    Render,
+                ]);
+                runner
+                    .run(size, 42, &steps)
+                    .unwrap_or_else(|e| panic!("{steps:?}: {e:?}"));
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_glyph_surface() {
+    interleaved_draws(&mut Runner::new(false));
 }
 
 #[test]
@@ -1821,7 +1863,29 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
     } else {
         steps.push(consume_source(rng, size, 0, 2));
     }
-    steps.extend([End(1), Render]);
+    steps.extend([End(1), Render, End(0), End(2), End(3)]);
+    if rng.take(2) == 0 {
+        steps.push(Create(0));
+    } else {
+        steps.extend([Create(1), Copy(1, 0, rng.take(2) == 0, Some(rng.rect(size))), End(1)]);
+    }
+    steps.extend([
+        Text(0, ch, tx, ty),
+        Copy(0, 3, rng.take(2) == 0, None),
+        BitmapAtlas(rng.next()),
+        BitmapTint(rng.next() & 0xffffff),
+        BitmapDraw(0, tx, ty, rng.take(2) == 0),
+        BitmapEnd,
+    ]);
+    if rng.take(2) == 0 {
+        steps.push(Render);
+    }
+    steps.extend([
+        Text(0, ch.to_ascii_lowercase(), tx, ty),
+        Create(2),
+        consume_source(rng, size, 0, 2),
+        Render,
+    ]);
     steps
 }
 
@@ -1961,18 +2025,7 @@ fn legal(steps: &[Step]) -> bool {
             Tint(i, _) if children[i] > 0 => children[i] = 2,
             GroupCopy(i, ..) if children == [2; 2] => live[i] = true,
             DropGroup if children != [0; 2] => children = [0; 2],
-            Text(i, ..) if live[i] => {
-                let mut prior = steps[..index].iter().rev().filter(|s| {
-                    !matches!(s, Render | Alpha(..) | Show(..) | CellDraw(..))
-                        && !matches!(s, Copy(_, dst, ..) if *dst != i)
-                });
-                match prior.next() {
-                    Some(Text(layer, ..)) if *layer == i => {}
-                    Some(Modify(layer, Paint(3, _, None)))
-                        if *layer == i && matches!(prior.next(), Some(Canvas(a, _)) if *a == i) => {}
-                    _ => return false,
-                }
-            }
+            Text(i, ..) if live[i] => {}
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,

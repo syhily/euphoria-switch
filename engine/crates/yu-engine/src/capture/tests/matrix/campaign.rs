@@ -103,6 +103,10 @@ impl Stats {
     fn missing_consumers(&self) -> Option<String> {
         for (source, op) in [
             ("TEXT", "TEXT"),
+            ("ASSET", "TEXT"),
+            ("CROP", "TEXT"),
+            ("BITMAP", "TEXT"),
+            ("TEXT", "BITMAP"),
             ("TEXT", "ALPHA_CELL_MERGE"),
             ("TEXT", "ALPHA_CELL_MERGE2"),
             ("ALPHA_CELL_TEXT", "TEXT"),
@@ -355,8 +359,9 @@ impl Stats {
                 }
                 CellDraw(_, i, ..) => sources[i] = Some("CELL_BITMAP"),
                 Swap(a, b) => sources.swap(a, b),
-                Create(i)
-                | Canvas(i, _)
+                Create(i) => sources[i] = Some("ASSET"),
+                Copy(_, i, _, Some(_)) => sources[i] = Some("CROP"),
+                Canvas(i, _)
                 | End(i)
                 | Copy(_, i, ..)
                 | ScaleTo(_, i, ..)

@@ -107,10 +107,12 @@ impl FrozenSurface {
         apply_meido(std::rc::Rc::make_mut(&mut asset.pixels), gain);
         Self::Asset(asset)
     }
+}
 
-    pub(crate) fn draw_glyph(self, glyph: ImageGlyph<'_>, x: i64, y: i64) -> Self {
-        self.edit_pixels(|dst| {
-            glyph.paint(&mut dst.rgba, dst.width, dst.height, x, y);
-        })
+impl ImageGlyph<'_> {
+    pub(crate) fn at(&self, x: i64, y: i64) -> impl Fn(&mut [u8], u32, u32) + '_ {
+        move |rgba, width, height| {
+            self.paint(rgba, width, height, x, y);
+        }
     }
 }
