@@ -27,8 +27,12 @@ python scripts/merge_overflow.py
 python scripts/run_scheduler_vectors.py
 python scripts/run_default_paths.py
 python scripts/run_reachability_vectors.py
+python scripts/run_cgact_matrix.py
+python scripts/run_ea_sequences.py
+python scripts/run_flow_sequences.py
+python scripts/run_input_loop.py
 ```
 
 Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).
 
-The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path and reachability vectors have been reconciled into `../docs/RE-EUPHORIA.md`. The command/state suites produce 63 checked scenarios plus four additional boundary suites; host stubs and controlled-input boundaries are stated in the document and JSON evidence.
+The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence and input-loop vectors have been reconciled into `../docs/RE-EUPHORIA.md`. The command/state suites produce 63 checked scenarios plus the boundary and integration suites listed above; host stubs and controlled-input boundaries are stated in the document and JSON evidence.

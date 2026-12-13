@@ -1,0 +1,198 @@
+{
+  "cg_cginfo_cgact_flush": {
+    "pending": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 1,
+      "live_a": 256,
+      "pending_a": 128,
+      "pending_a_flag": 1
+    },
+    "before_flush": {
+      "live_e": 1,
+      "live_a": 256,
+      "ea": {
+        "live_e": 1,
+        "pending_e": 0,
+        "pending_e_flag": 1,
+        "live_a": 256,
+        "pending_a": 128,
+        "pending_a_flag": 1
+      }
+    },
+    "after_flush": {
+      "live_e": 0,
+      "live_a": 128,
+      "ea": {
+        "live_e": 0,
+        "pending_e": 0,
+        "pending_e_flag": 0,
+        "live_a": 128,
+        "pending_a": 128,
+        "pending_a_flag": 0
+      }
+    },
+    "flush_order": [
+      "A"
+    ]
+  },
+  "relative_alpha_uses_live": {
+    "after_two_writes": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 200,
+      "pending_a": 230,
+      "pending_a_flag": 1
+    },
+    "cginfo_before_flush": 200,
+    "after_flush": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 230,
+      "pending_a": 230,
+      "pending_a_flag": 0
+    }
+  },
+  "group_cgact_flushes_before_operation": {
+    "flush_order": [
+      "A",
+      "B",
+      "C",
+      "A"
+    ],
+    "A": {
+      "live_e": 0,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 64,
+      "pending_a": 64,
+      "pending_a_flag": 0
+    },
+    "B": {
+      "live_e": 0,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 64,
+      "pending_a": 64,
+      "pending_a_flag": 0
+    },
+    "C": {
+      "live_e": 0,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 32,
+      "pending_a": 32,
+      "pending_a_flag": 0
+    },
+    "info_B": [
+      0,
+      64
+    ],
+    "info_C": [
+      0,
+      32
+    ]
+  },
+  "copy_keeps_target_pending_e": {
+    "A": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 200,
+      "pending_a": 0,
+      "pending_a_flag": 0
+    },
+    "B": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 1,
+      "live_a": 200,
+      "pending_a": 0,
+      "pending_a_flag": 0
+    },
+    "info_B": [
+      1,
+      200
+    ]
+  },
+  "file_rebind_keeps_pending": {
+    "old_pixels": [
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "new_pixels": [
+      [
+        33,
+        33,
+        33,
+        33
+      ],
+      [
+        33,
+        33,
+        33,
+        33
+      ],
+      [
+        33,
+        33,
+        33,
+        33
+      ],
+      [
+        33,
+        33,
+        33,
+        33
+      ]
+    ],
+    "pending": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 200,
+      "pending_a": 128,
+      "pending_a_flag": 1
+    },
+    "live_a": 200
+  },
+  "resize_keeps_pending": {
+    "size": [
+      4,
+      4
+    ],
+    "pending": {
+      "live_e": 1,
+      "pending_e": 0,
+      "pending_e_flag": 0,
+      "live_a": 200,
+      "pending_a": 128,
+      "pending_a_flag": 1
+    },
+    "live_a": 200
+  }
+}

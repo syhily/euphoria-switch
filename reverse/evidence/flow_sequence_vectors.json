@@ -1,0 +1,278 @@
+{
+  "loop_3_full_cycle": {
+    "entry_return": 0,
+    "steps": [
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 1,
+        "limit": 3,
+        "body": 257,
+        "end": 12288,
+        "pc": 256
+      },
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 2,
+        "limit": 3,
+        "body": 257,
+        "end": 12288,
+        "pc": 257
+      },
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 3,
+        "limit": 3,
+        "body": 257,
+        "end": 12288,
+        "pc": 257
+      },
+      {
+        "depth": 0,
+        "if_depth": 4,
+        "counter": 0,
+        "limit": 0,
+        "body": 0,
+        "end": 0,
+        "pc": 256
+      }
+    ]
+  },
+  "loop_0_entry_exit": {
+    "steps": [
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 0,
+        "limit": 0,
+        "body": 257,
+        "end": 12288,
+        "pc": 12288
+      },
+      {
+        "depth": 0,
+        "if_depth": 4,
+        "counter": 0,
+        "limit": 0,
+        "body": 0,
+        "end": 0,
+        "pc": 256
+      }
+    ]
+  },
+  "loop_minus1_infinite": {
+    "steps": [
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 1,
+        "limit": -1,
+        "body": 257,
+        "end": 12288,
+        "pc": 256
+      },
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 2,
+        "limit": -1,
+        "body": 257,
+        "end": 12288,
+        "pc": 257
+      },
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 3,
+        "limit": -1,
+        "body": 257,
+        "end": 12288,
+        "pc": 257
+      },
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 4,
+        "limit": -1,
+        "body": 257,
+        "end": 12288,
+        "pc": 257
+      }
+    ]
+  },
+  "loop_minus2_one_iteration": {
+    "steps": [
+      {
+        "depth": 1,
+        "if_depth": 4,
+        "counter": 1,
+        "limit": -2,
+        "body": 257,
+        "end": 12288,
+        "pc": 256
+      },
+      {
+        "depth": 0,
+        "if_depth": 4,
+        "counter": 0,
+        "limit": 0,
+        "body": 0,
+        "end": 0,
+        "pc": 256
+      }
+    ]
+  },
+  "loopbreak_from_entry": {
+    "before": {
+      "depth": 1,
+      "if_depth": 4,
+      "counter": 1,
+      "limit": 5,
+      "body": 257,
+      "end": 12288,
+      "pc": 256
+    },
+    "after": {
+      "depth": 1,
+      "if_depth": 4,
+      "counter": 0,
+      "limit": 0,
+      "body": 257,
+      "end": 12288,
+      "pc": 12288
+    }
+  },
+  "loopcontinue_from_entry": {
+    "before": {
+      "depth": 1,
+      "if_depth": 4,
+      "counter": 1,
+      "limit": 5,
+      "body": 257,
+      "end": 12288,
+      "pc": 256
+    },
+    "after": {
+      "depth": 1,
+      "if_depth": 4,
+      "counter": 1,
+      "limit": 5,
+      "body": 257,
+      "end": 12288,
+      "pc": 12288
+    }
+  },
+  "gosub_return_sequence": {
+    "gosub_return": 0,
+    "return_return": 0,
+    "after_gosub": {
+      "pc": 16384,
+      "script": 2,
+      "gosub_depth": 1,
+      "return_pc": 257,
+      "if_depth": 3,
+      "loop_depth": 4
+    },
+    "after_return": {
+      "pc": 257,
+      "script": 2,
+      "gosub_depth": 0,
+      "receiver": 1110,
+      "type_flag": 1
+    }
+  },
+  "gosub_go_cross_script_return": {
+    "go_return": 0,
+    "return_return": 0,
+    "after_go": {
+      "pc": 16384,
+      "script": 3,
+      "if_depth": 7,
+      "loop_depth": 9,
+      "gosub_depth": 1
+    },
+    "after_return": {
+      "pc": 257,
+      "script": 2,
+      "gosub_depth": 0,
+      "receiver": 1110
+    }
+  },
+  "task_z_insertion": {
+    "created": [
+      {
+        "name": "T",
+        "z": null,
+        "return": 0
+      },
+      {
+        "name": "U",
+        "z": null,
+        "return": 0
+      },
+      {
+        "name": "V",
+        "z": 50,
+        "return": 0
+      },
+      {
+        "name": "W",
+        "z": 200,
+        "return": 0
+      },
+      {
+        "name": "X",
+        "z": -5,
+        "return": 0
+      }
+    ],
+    "head_to_tail": [
+      {
+        "node": "0x14022200",
+        "z": -5,
+        "ctx": "0x14022250",
+        "pc": "0x4000",
+        "script": 2
+      },
+      {
+        "node": "0x14002000",
+        "z": 1,
+        "ctx": "0x14002050",
+        "pc": "0x4000",
+        "script": 2
+      },
+      {
+        "node": "0x1400a080",
+        "z": 1,
+        "ctx": "0x1400a0d0",
+        "pc": "0x4000",
+        "script": 2
+      },
+      {
+        "node": "0x14012100",
+        "z": 50,
+        "ctx": "0x14012150",
+        "pc": "0x4000",
+        "script": 2
+      },
+      {
+        "node": "0x1401a180",
+        "z": 200,
+        "ctx": "0x1401a1d0",
+        "pc": "0x4000",
+        "script": 2
+      }
+    ],
+    "count": 5,
+    "scheduler_pass_order": [
+      200,
+      50,
+      1,
+      1,
+      -5
+    ],
+    "note": "traversal is tail-to-head; this vector asserts list insertion order only"
+  }
+}

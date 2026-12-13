@@ -4,13 +4,13 @@ from unicorn.x86_const import UC_X86_REG_EAX,UC_X86_REG_EDX
 from uc_cgact import CGAct
 class CG(CGAct):
  def __init__(self):
-  super().__init__();self.flush_order=[];self.file_rebinds=[];self.releases=[]
+  super().__init__();self.u.mem_map(0x14400000,0x10000);self.flush_order=[];self.file_rebinds=[];self.releases=[]
  def extra(self,u,a,s,d):
   if a==0x408320:
    e=u.reg_read(UC_X86_REG_EAX);name=next((n for n,p in self.LAYERS.items() if p==e),hex(e));self.flush_order.append(name);self.ret(0);return True
   if a==0x42306c:
    self.file_rebinds.append(u.reg_read(UC_X86_REG_EAX));img=u.reg_read(UC_X86_REG_EAX)
-   buf=self.next_alloc;self.next_alloc+=32;u.mem_write(buf,b'\x21'*16);self.e.p32(img+0x70,2);self.e.p32(img+0x74,2);self.e.p32(img+0x90,buf);self.ret(0);return True
+   buf=0x14400000+len(self.file_rebinds)*0x100;u.mem_write(buf,b'\x21'*16);self.e.p32(img+0x70,2);self.e.p32(img+0x74,2);self.e.p32(img+0x90,buf);self.ret(0);return True
   if a==0x4374f8:
    img=u.reg_read(UC_X86_REG_EAX);self.releases.append(img)
    rc=struct.unpack('<Q',u.mem_read(img+0x50,8))[0]-1;u.mem_write(img+0x50,struct.pack('<Q',rc));self.ret(0);return True
@@ -29,18 +29,19 @@ class CG(CGAct):
   img=self.r32(self.LAYERS[name]+0x34);self.u.mem_write(img+0x81,bytes([e]));self.u.mem_write(img+0x78,struct.pack('<H',a));self.u.mem_write(img+0x82,bytes([pe]));self.u.mem_write(img+0x84,struct.pack('<H',pa));self.u.mem_write(img+0x83,bytes([pef]));self.u.mem_write(img+0x86,bytes([paf]))
  def run_cmd(self,addr,cmd,args):
   recs=bytearray();expr=bytearray()
-  for kw,v in args:
+  for a in args:
+   kw,v=a[0],a[1];op=a[2] if len(a)>2 else 0
    off=len(expr)
-   if isinstance(v,bytes):typ=1;raw=v+b'\0'
+   if len(a)>3 and a[3] is not None:
+    typ=a[3];raw=v if isinstance(v,bytes) else b'\x4c\x08\x00'+struct.pack('<q',v)
+   elif isinstance(v,bytes):typ=1;raw=v+b'\0'
    else:typ=0;raw=b'\x4c\x08\x00'+struct.pack('<q',v)
-   if kw==2 and not isinstance(v,bytes):typ=0x100
-   op_type=0
-   expr+=raw;recs+=struct.pack('<BBHII',kw,op_type,typ,len(raw),off)
+   expr+=raw;recs+=struct.pack('<BBHII',kw,op,typ,len(raw),off)
   self.u.mem_write(self.DATA+0x100,b'\0'*0x100)
-  for kw,v in args:self.u.mem_write(self.DATA+0x100+kw,bytes([1 if isinstance(v,bytes) else 0]))
+  for a in args:self.u.mem_write(self.DATA+0x100+a[0],bytes([1 if isinstance(a[1],bytes) else 0]))
   self.e.p32(self.DATA+0x500+cmd*4,self.DATA+0x100);self.e.p32(self.DATA+0x600+cmd*4,self.DATA+0x200)
   self.u.mem_write(self.DATA+0x1000,bytes(expr));self.u.mem_write(self.DATA+0x2000,bytes(recs));self.e.p32(self.CTX+0x8018,self.DATA+0x3000);self.e.p32(self.CTX+0x801c,self.DATA+0x4000);self.e.p32(self.CTX+0x8020,self.DATA+0x1000)
-  self.u.mem_write(self.DATA+0x3000,b'\x02');self.e.p32(self.DATA+0x4000,self.DATA+0x2000);self.e.p32(self.CTX+0x8010,0);self.e.p32(0x7e04d8,0)
+  self.u.mem_write(self.DATA+0x3000,bytes([len(args)]));self.e.p32(self.DATA+0x4000,self.DATA+0x2000);self.e.p32(self.CTX+0x8010,0);self.e.p32(0x7e04d8,0)
   self.u.mem_write(0x660280,b'\0'*0x1000);self.u.mem_write(0x660b00,b'\0'*0x400);self.lookup_names=[];self.calls=[];self.next_alloc=0x14000000
   self.e.cdecl(addr,[]);return self.u.reg_read(UC_X86_REG_EAX)
  def flush(self,root):

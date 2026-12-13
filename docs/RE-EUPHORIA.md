@@ -277,6 +277,31 @@ unlink code. It stubs three host calls per iteration: the time source `0x56d3dc`
 `0x56d3a0` (returns 0,0), and the text step `0x404598` (returns 0). These stubs can influence the
 polling-derived state but not task-list traversal.
 
+
+### 6.2 Multi-instruction control-flow sequences [S, U]
+
+`reverse/evidence/flow_sequence_vectors.json` chains the real handlers instead of testing each entry in
+isolation. The observed state uses the layout of §2.1: loop depth `ctx+0x550`, counter `+0x790+d*8`,
+limit `+0x990+d*8`, body pc `+0x590+d*4`, loop end `+0x690+d*4`.
+
+| Sequence | Observed |
+|---|---|
+| `LOOP 3` → three `LOOPEND` | entry sets depth 1, counter 1, limit 3, body 0x101, end 0x3000; `LOOPEND` yields counters 2, 3, then pops to depth 0 and clears counter/limit |
+| `LOOP 0` | entry sets pc directly to the end label and counter 0; one `LOOPEND` pops to depth 0 |
+| `LOOP -1` | infinite: every `LOOPEND` increments the counter (1→4 over three passes) and jumps to the body; depth stays 1 |
+| `LOOP -2` | entry counter 1; the first `LOOPEND` sees `1 - (-2) >= 0` and pops, i.e. exactly one iteration |
+| `LOOP 5` + `LOOPBREAK 1` | pc becomes the loop-end label, counter/limit are zeroed in place |
+| `LOOP 5` + `LOOPCONTINUE 1` | pc becomes the loop-end label, counter/limit unchanged |
+| `GOSUB` → `RETURN` | GOSUB sets pc 0x4000, gosub depth 1, return pc 0x101, preserving IF/LOOP depths 3/4; RETURN restores pc 0x101, depth 0 and writes receiver 0x456 |
+| `GOSUB` → cross-script `GO` → `RETURN` | GO switches to script 3 and raises IF/LOOP depths to 7/9 while keeping gosub depth 1; RETURN restores script 2, pc 0x101, gosub depth 0 and the same receiver |
+
+Task-list insertion was corrected during this work: `0x457c44` sorts nodes by their signed 64-bit
+**Z** key at `node+0x28/+0x2c`, not by a separate priority field. The startup node created at
+`0x45909e` has Z=100; TASK without `Z` creates Z=1. The vector creates T/U (default Z=1), V Z=50,
+W Z=200 and X Z=−5; the resulting head-to-tail order is `X,T,U,V,W`, so the tail-to-head scheduler pass
+runs `W,V,U,T,X`. The vector stubs the path lookup `0x457bac` to the test root but uses the real TASK
+handler for node/context creation and the real insertion routine.
+
 Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 2 059, GOSUB 61 857.
 
 ## 7. Graphics commands
@@ -389,6 +414,24 @@ whereas an ordinary FILE update preserves pending fields until a frame/group flu
 true CG keyword indices above and the A-operation type byte; the evidence does not claim a fully
 validated complete CGEND ID-decode vector.
 
+### 7.1c E/A sequence vectors [S, U]
+
+`reverse/evidence/ea_sequence_vectors.json` runs CG → CGINFO → CGACT → CGINFO → frame flush → CGINFO
+against the real handlers. CGINFO is executed at `0x437600`; its result is captured at the shared store
+call `0x44d3c8`, which the harness stubs so no LET target is required. The captured value is the same
+value the handler read from the layer. Results:
+
+- `CG[A=128 E=0]` leaves live E/A at 1/256 and sets both pending flags; CGINFO still reports 1/256.
+  A normal `CGACT[RECTPAINT2]` does not commit, so CGINFO remains 1/256; the frame flush applies
+  E=0/A=128 and clears both pending flags, after which CGINFO reports 0/128.
+- With live A=200, two consecutive `CG[A+=30]` commands both leave pending A=230 (the second
+  assignment overwrites the first); CGINFO still reads live 200; the flush makes live A=230.
+- A group `CGACT[ID='A/']` flushes A→B→C before the operation. The dirty-propagation trace records
+  A,B,C in that order; the operation itself then dirties A again, so the full trace is A,B,C,A.
+- `COPY` (kw 58) copies live E/A and pixel data but leaves the target's pending E untouched
+  (pending E=0 with flag still set while live E becomes the source's value).
+- `FILE` reload and `RESIZE` keep pending A=128 and leave live A at 200 until a flush.
+
 ### 7.2 `CGEND` [S]
 
 `0x437400` → `0x4374f8`: clears text-layer flags (`img[1]`, `ctx_text = 0`), unlinks the node, then
@@ -478,6 +521,47 @@ described above.
 **No Euphoria CGACT contains two pixel-changing operations.** BNO+TEXT is font selection plus one text
 write. The complete-handler vectors independently show that apparent multi-operation combinations select
 only the highest-priority operation; a chain such as SIZE→MEIDO→MERGE must not be implemented.
+
+### 7.3b CGACT integration matrix [S, U]
+
+`reverse/evidence/cgact_matrix_vectors.json` executes the complete handler for the corpus keyword
+combinations. Each vector records the return value, the real ID lookups, every dispatcher/kernel call
+with its register arguments and source buffer, and the final layer dimensions, buffer pointer,
+transparency flag and pixel sample.
+
+Wrapper-layer findings that the kernel vectors cannot show:
+
+- `COPY2` with `X/Y/X2/Y2` **resizes the target to the region** and copies that region (A 4×4,
+  region (1,1)–(2,2) → B becomes 2×2 with A[5],A[6],A[9],A[10]). Without a region it copies the whole
+  image into a new independent buffer; rewriting the source buffer or rebinding `FILE` leaves the copy
+  unchanged. A reversed region is not guarded: B's width/height become 0×0 or 0xffffffff×0xffffffff.
+- `RESIZE` maps X=left, X2=right, Y=top, Y2=bottom; positive expands with `(128,128,128,0)` fill,
+  negative crops and shifts the retained pixels (e.g. X=−1,X2=+1 rotates the content left and fills
+  the right column grey). All four keyword values must be present; omitting them changes the decoded
+  stack layout.
+- `SIZE2` with ID2 uses A as input and B as output; equal output dimensions reuse B's buffer and still
+  overwrite its pixels. With `img+0x99=1` and a shrink, the dispatcher reuses B's allocation and still
+  runs the kernel (4×4 → 2×2 samples A[0],A[3],A[12],A[15]).
+- `SIZE` (kw 20) and `SIZE4` (kw 23) update the target dimensions and allocation, but their setup
+  returns before the row worker when `0x5966f4 == 0`; the new buffer keeps its `0xCC` prefill. Worker
+  execution itself is covered by the direct-entry vectors (default-path and kernel suites).
+- `MERGE` / `MERGE2` treat ID as source and ID2 as target, blend only `(X,Y)` through the target's
+  right/bottom edges, and ignore X2/Y2. Transparent source pixels leave the target unchanged; with
+  target alpha 128 and source alpha 128 the first pixel is `(149,86,56,192)`.
+- `RECTPAINT` (52) fills RGB from SET with alpha 255; `RECTPAINT2` (53) rewrites only alpha from SET's
+  low byte; `RECTPAINT3` (54) writes SET's RGB with alpha 0. With a non-opaque SET alpha, a normal RECTPAINT2/3
+  sets `img+0x7e`; a reversed region writes no pixels but RECTPAINT2/3 still set the flag, while
+  RECTPAINT leaves it clear.
+- `TRANSITION` reads ID=A, ID2=B, ID3=target, leaves A and B unchanged and writes the blended result
+  into the target. SET=127 selects f=128, which takes the `pavgb` path and yields `(128,0,128)` for
+  A=(0,0,255), B=(255,0,0); the scalar `pmulhw` formula alone would give 127.
+- `ROTATION[SET=90]` on a 3×3 source produces the documented `[3,6,0, 2,5,0, 1,4,0]` first-channel
+  pattern. MEIDO/SAIDO/AKARUSA/REVERSE all allocate a new buffer and write the tone-op result.
+- Fixed priority is real at command level: `SIZE + MERGE2 + COPY2` calls only the SIZE dispatcher.
+- `TEXT` selects the ID layer without touching other layers. `BNO=1` with DRAWMODE 0 writes the full
+  8×8 cell with the font slot's ink `(3,2,1)` and black background; `SET` does not override that ink.
+  Out-of-bounds cells still reach the rasteriser and the blit entry, but the blitter's bounds check writes
+  nothing; image pixels outside the cell are preserved.
 
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
@@ -579,10 +663,12 @@ Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the
 
 ### 7.6 TRANSITION / TRANSITION2 [S]
 
-- `TRANSITION[SET=r]` (`0x436228`): `ID` = A, `ID2` = B, `ID3` = **target** (must already have a buffer,
-  otherwise no-op); region from X/Y/X2/Y2; `f = min(SET,255) + 1`; per row `out = A + ((B − A) * f) >> 8`
-  (MMX `pmulhw`, floor), written in place, target transparency flag set. Used once in Euphoria
-  (`es_sprite.yst` L7612).
+- `TRANSITION[SET=r]` (`0x436228`): `ID` = A, `ID2` = B, `ID3` = **target** (must already have a buffer;
+  a missing target is dereferenced without a guard); region from X/Y/X2/Y2; `f = min(SET,255) + 1`.
+  `f < 128` uses `pmulhw` on `(B−A)` and adds to A; `f == 128` has a dedicated `pavgb` path,
+  `out = (A+B+1) >> 1`, which differs by one from `A + ((B−A)*128 >> 8)` at midpoints; `f > 128`
+  uses the `256−f` weight against B. Written in place, target transparency flag set. Used once in
+  Euphoria (`es_sprite.yst` L7612).
 - `TRANSITION2` (`0x4363f4`): four layers (A, B, target, mask) and a reversed factor `f = 256 − r`:
   `f == 256` → copy A, `f < 2` → copy B, otherwise per pixel `factor = T[mask_byte]` with
   `T[i] = clamp((i*f)/2 + (f/2)*p + p − 128*f, 0..255) + 1` (`0x436860`), `out = B − ((B − A)*factor >> 8)`,
@@ -1390,6 +1476,10 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
 - The SDK binary ships with `YSCom.ycd` (command/keyword definitions in declaration order) and the
   game's VFS ships `ysbin/ysc.ybn` (the runtime command table) and `ysbin/yst_list.ybn` (source-path
   list). Scripts are YSTB v474 with four regions XORed independently by `78 1B 73 30` (`docs/DECRYPT.md` §8).
+- Integration evidence lives in `reverse/scripts/run_cgact_matrix.py`, `run_ea_sequences.py`,
+  `run_flow_sequences.py` and `run_input_loop.py`; their JSON outputs are checked into
+  `reverse/evidence/`. The matrix suite runs the complete CGACT handler for the corpus keyword
+  combinations; the sequence suites chain real CG/CGINFO, control-flow and LET/input handlers.
 - All formulas, addresses, tables and micro-test sites needed for the port are contained in this file;
   no external artifacts are required to implement or verify them.
 
@@ -1673,6 +1763,18 @@ boundary is explicit in `reverse/evidence/let_command_vectors.json`.
 These vectors close the earlier RHS 1/0 decoding problem at the complete-handler level and confirm that
 none of the dedicated setters synthesizes a window/menu/input action. Generic counters retain the
 state-dependent behaviour described above rather than becoming unconditional assignments.
+
+### 15.4c Input-counter event loop [U]
+
+`reverse/evidence/input_loop_vectors.json` closes the loop LET → real event producer → script read:
+
+- `_MOUSE_L` mapped to counter 5 with state 2, `LET _MOUSE_L = 3` stores 3; the producer
+  `0x4517dc(5)` increments the shared 64-bit counter to 4; the evaluator reads 4.
+- The producer `0x4517f4(5)` sets counter −1 and state 0; `0x4517c4(5)` then decrements to −2; both
+  are read back through the evaluator.
+- A generic event on counter 5 leaves the dedicated `_KEYLAST`/`_MOUSELAST` latches at their previous
+  0x7f values; the two paths never alias.
+- With state 0, `LET` stores a negative RHS and zeroes a positive RHS, matching the helper rule.
 
 ### 15.5 Remaining uncovered items
 
