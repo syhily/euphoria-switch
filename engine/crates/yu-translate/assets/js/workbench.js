@@ -54,6 +54,40 @@ function setting(label, name, values, run) {
   return wrap;
 }
 
+function widthSetting() {
+  const wrap = element('div', 'setting width-setting');
+  const title = element('label', '', '栏区宽度');
+  title.htmlFor = 'pref-width';
+  const controls = element('div', 'width-controls');
+  const slider = element('input');
+  slider.id = 'pref-width';
+  slider.type = 'range';
+  slider.min = 480;
+  slider.max = 2560;
+  slider.step = 20;
+  slider.value = prefs.width;
+  const number = element('input');
+  number.type = 'number';
+  number.min = slider.min;
+  number.step = slider.step;
+  number.value = prefs.width;
+  number.setAttribute('aria-label', '栏区宽度（像素）');
+  const update = value => {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return;
+    prefs.width = Math.max(Number(slider.min), Math.round(parsed));
+    slider.value = Math.min(Number(slider.max), prefs.width);
+    number.value = prefs.width;
+    applyTypography();
+  };
+  slider.oninput = () => update(slider.value);
+  slider.onchange = saveState;
+  number.onchange = () => { update(number.value); saveState(); };
+  controls.append(slider, number, element('span', '', 'px'));
+  wrap.append(title, controls);
+  return wrap;
+}
+
 function applyTypography() {
   const root = document.documentElement;
   for (const name of ['size', 'spacing', 'width']) root.style.setProperty(`--${name}`, `${prefs[name]}px`);
@@ -79,7 +113,11 @@ function bindWorkspace() {
   };
   const measureHead = () => document.documentElement.style.setProperty('--manuscript-head', `${$('manuscript-head').offsetHeight}px`);
   new ResizeObserver(measureHead).observe($('manuscript-head'));
-  for (const spec of [['字号', 'size', [16,17,18,19,20,22,24]], ['行高', 'leading', [1.55,1.75,1.9,2.1,2.3]], ['段距', 'spacing', [4,8,10,14,18,24]], ['栏区宽度', 'width', [980,1160,1360,1560,1920]], ['正文', 'face', ['系统黑体', '宋体']], ['差异', 'highlight', ['完整','柔和','关闭']]]) {
+  for (const spec of [['字号', 'size', [16,17,18,19,20,22,24]], ['行高', 'leading', [1.55,1.75,1.9,2.1,2.3]], ['段距', 'spacing', [4,8,10,14,18,24]]]) {
+    $('type-controls').append(setting(...spec, applyTypography));
+  }
+  $('type-controls').append(widthSetting());
+  for (const spec of [['正文', 'face', ['系统黑体', '宋体']], ['差异', 'highlight', ['完整','柔和','关闭']]]) {
     $('type-controls').append(setting(...spec, applyTypography));
   }
   $('type-controls').append(setting('动态称呼','address',['白夜同学','凛音'],refreshEntries));

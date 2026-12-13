@@ -63,8 +63,10 @@ function bindProposal() {
   if (review.resume.continuousReading !== true) state.diffOnly=false;
   state.continuousReading=true;
   const link=$('pr-link');
+  $('review-title').hidden=true;
   link.hidden=false;link.href=pr.url;
   link.textContent=`PR #${pr.number} · ${pr.title}`;
+  link.title=pr.title;
   $('scene-old').textContent='剩余丢弃 PR 改动';
   $('scene-new').textContent='剩余采用 PR';
   $('finish').hidden=true;

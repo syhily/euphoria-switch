@@ -31,6 +31,10 @@ button.primary:enabled:hover,button.primary:enabled:active { background: #284561
 #settings,#pass-panel,#voices-panel { padding: 1.2rem 3vw; background: var(--panel); border-bottom: 1px solid var(--line); }
 #type-controls,.inspect-heading,.inspect-tabs,.fragments,.tool-actions,.pass-row,.panel-title,.cast-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; }
 .setting { display:inline-grid; gap:.2rem; margin: 0 .7rem .7rem 0; }
+.width-controls { display:flex; align-items:center; gap:.45rem; }
+.width-controls input[type="range"] { width:clamp(8rem,16vw,14rem); min-height:1.4rem; padding:0; border:0; background:transparent; }
+.width-controls input[type="number"] { width:5.5rem; }
+.width-controls span { color:var(--muted); font-size:.82rem; }
 .setting label, #settings p, .focus-line ~ p, #inspector small { color:var(--muted); font-size:.82rem; }
 #settings p { margin-top:.7rem; }
 #inspector { position:sticky; top:var(--header); height:calc(100dvh - var(--header) - var(--footer)); overflow:auto; overscroll-behavior:contain; padding:0 1rem 2rem; border-left:1px solid var(--line); background:#f7f7f4; overflow-wrap:anywhere; }
