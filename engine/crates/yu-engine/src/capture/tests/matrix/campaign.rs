@@ -207,6 +207,8 @@ impl Stats {
         let mut live = [false; 4];
         let mut visible = [true; 4];
         let mut alpha = [256; 4];
+        let mut pending_alpha = [0; 4];
+        let mut pending_alpha_dirty = [false; 4];
         let mut sources = [None; 4];
         let mut bitmap = None;
         let mut group_picture = None;
@@ -214,16 +216,42 @@ impl Stats {
         let mut rendered = false;
         let (mut prev, mut prev2) = (None, None);
         for &step in steps {
+            if matches!(
+                step,
+                GroupCopy(..) | ScreenCopy(_) | ScreenCopyRegion(..) | Render
+            ) {
+                for i in 0..4 {
+                    if pending_alpha_dirty[i] {
+                        alpha[i] = pending_alpha[i];
+                        pending_alpha_dirty[i] = false;
+                    }
+                }
+            }
             match step {
-                Alpha(i, a) => alpha[i] = a,
-                Create(i) | Canvas(i, _) | End(i) => alpha[i] = 256,
-                Copy(src, dst, true, _) => alpha[dst] = alpha[src],
+                Alpha(i, a) => {
+                    pending_alpha[i] = a.clamp(0, 256);
+                    pending_alpha_dirty[i] = true;
+                }
+                Create(i) | Canvas(i, _) | End(i) => {
+                    alpha[i] = 256;
+                    pending_alpha[i] = 0;
+                    pending_alpha_dirty[i] = false;
+                }
+                Copy(src, dst, true, _) => {
+                    alpha[dst] = alpha[src];
+                    pending_alpha[dst] = pending_alpha[src];
+                    pending_alpha_dirty[dst] = pending_alpha_dirty[src];
+                }
                 ColdCellCopy(i, true, _) | ColdFullCopy(i, true) | GroupCopy(i, true, _) => {
                     alpha[i] = 256
                 }
                 ScreenTile(..) | Picture { screen: true, .. } => alpha[1] = 256,
                 ScreenCopy(_) | ScreenCopyRegion(..) => alpha[3] = 256,
-                Swap(a, b) => alpha.swap(a, b),
+                Swap(a, b) => {
+                    alpha.swap(a, b);
+                    pending_alpha.swap(a, b);
+                    pending_alpha_dirty.swap(a, b);
+                }
                 _ => {}
             }
             let op = match step {

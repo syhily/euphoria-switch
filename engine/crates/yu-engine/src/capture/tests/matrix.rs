@@ -233,7 +233,11 @@ struct Model {
     sizes: [(usize, usize); 4],
     scale_bases: [Option<(Vec<u8>, (usize, usize))>; 4],
     visible: [bool; 4],
+    pending_visible: [bool; 4],
+    pending_visible_dirty: [bool; 4],
     alpha: [i64; 4],
+    pending_alpha: [i64; 4],
+    pending_alpha_dirty: [bool; 4],
     children: [Option<PanelChild>; 2],
     tile: Option<(i64, i64)>,
     nested: Option<(bool, [[u8; 4]; 4])>,
@@ -259,7 +263,11 @@ impl Model {
             sizes: [(w, h); 4],
             scale_bases: Default::default(),
             visible: [true; 4],
+            pending_visible: [false; 4],
+            pending_visible_dirty: [false; 4],
             alpha: [256; 4],
+            pending_alpha: [0; 4],
+            pending_alpha_dirty: [false; 4],
             children: [None; 2],
             tile: None,
             nested: None,
@@ -276,8 +284,24 @@ impl Model {
         }
     }
 
+    fn flush_ea(&mut self) {
+        for i in 0..4 {
+            if self.pending_visible_dirty[i] {
+                self.visible[i] = self.pending_visible[i];
+                self.pending_visible_dirty[i] = false;
+            }
+            if self.pending_alpha_dirty[i] {
+                self.alpha[i] = self.pending_alpha[i];
+                self.pending_alpha_dirty[i] = false;
+            }
+        }
+    }
+
     fn execute(&mut self, step: Step) -> Option<()> {
         let (w, h) = (self.w, self.h);
+        if matches!(step, GroupCopy(..) | ScreenCopy(_) | ScreenCopyRegion(..)) {
+            self.flush_ea();
+        }
         match step {
             ColdBitmapAtlas(rgb) => {
                 self.pending_bitmap = Some(rgb);
@@ -300,7 +324,7 @@ impl Model {
                 self.bitmap = Some(sheet);
                 if attrs || self.layers[i].is_none() {
                     self.alpha[i] = 256;
-                    self.visible[i] = !attrs;
+                    self.visible[i] = true;
                 }
                 self.layers[i] = Some(out.concat());
                 self.sizes[i] = (2, 2);
@@ -321,9 +345,6 @@ impl Model {
                 self.tinted = true;
             }
             CellTint(i, gain) => {
-                if self.visible[i] {
-                    return None;
-                }
                 if self.layers[0].is_none() {
                     self.asset_seeds[0] = !u64::from(gain);
                 }
@@ -424,9 +445,6 @@ impl Model {
                     self.execute(CellTint(1, gain))?;
                 } else {
                     let child = self.children[1].as_mut()?;
-                    if child.visible {
-                        return None;
-                    }
                     reference_tint(child.pixels.as_mut()?.as_flattened_mut(), gain);
                 }
             }
@@ -519,7 +537,9 @@ impl Model {
             TransitionMask(rgb) => {
                 self.layers[2] = Some(bitmap_fixture(rgb).concat());
                 self.sizes[2] = (2, 2);
-                self.visible[2] = false;
+                self.visible[2] = true;
+                self.pending_visible[2] = false;
+                self.pending_visible_dirty[2] = true;
                 self.alpha[2] = 256;
                 self.mask = Some(bitmap_fixture(rgb));
             }
@@ -787,6 +807,12 @@ impl Model {
                     self.mode = 0;
                 }
                 self.layers[i].take()?;
+                self.visible[i] = true;
+                self.pending_visible[i] = false;
+                self.pending_visible_dirty[i] = false;
+                self.alpha[i] = 256;
+                self.pending_alpha[i] = 0;
+                self.pending_alpha_dirty[i] = false;
             }
             Mask(src, dst) => {
                 if self.sizes[src] != self.sizes[dst] {
@@ -811,12 +837,14 @@ impl Model {
             Merge(src, dst, second, dx, dy) => self.merge(src, dst, second, dx, dy)?,
             Alpha(i, a) => {
                 if self.layers[i].is_some() {
-                    self.alpha[i] = a;
+                    self.pending_alpha[i] = a.clamp(0, 256);
+                    self.pending_alpha_dirty[i] = true;
                 }
             }
             Show(i, v) => {
                 if self.layers[i].is_some() {
-                    self.visible[i] = v;
+                    self.pending_visible[i] = v;
+                    self.pending_visible_dirty[i] = true;
                 }
             }
             Copy(src, dst, attrs, rect) => {
@@ -826,9 +854,19 @@ impl Model {
                 if attrs {
                     self.visible[dst] = self.visible[src];
                     self.alpha[dst] = self.alpha[src];
+                    self.pending_alpha[dst] = self.pending_alpha[src];
+                    self.pending_alpha_dirty[dst] = self.pending_alpha_dirty[src];
+                    if self.layers[dst].is_none() {
+                        self.pending_visible[dst] = false;
+                        self.pending_visible_dirty[dst] = false;
+                    }
                 } else if self.layers[dst].is_none() {
                     self.visible[dst] = true;
+                    self.pending_visible[dst] = false;
+                    self.pending_visible_dirty[dst] = false;
                     self.alpha[dst] = 256;
+                    self.pending_alpha[dst] = 0;
+                    self.pending_alpha_dirty[dst] = false;
                 }
                 let mut out = vec![0; w * h * 4];
                 let [x0, y0, x1, y1] = rect.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
@@ -900,7 +938,7 @@ impl Model {
                     }));
                 }
             }
-            Render => {}
+            Render => self.flush_ea(),
         }
         Some(())
     }
@@ -2461,7 +2499,13 @@ fn deferred_composite_cases(runner: &mut Runner) {
             } else {
                 steps.extend([GroupCopy(3, false, None), DropGroup]);
             }
-            steps.extend([Show(3, false), Copy(3, 2, true, None), End(3), Render]);
+            steps.extend([
+                Show(3, false),
+                Render,
+                Copy(3, 2, true, None),
+                End(3),
+                Render,
+            ]);
             for step in steps {
                 model.execute(step).unwrap();
                 gfx.consume_events(&[event(&runner.table, 1, step)]);
@@ -3220,6 +3264,7 @@ fn source_mix(rng: &mut Rng, size: (usize, usize)) -> Vec<Step> {
         Text(0, ch, tx, ty),
         Copy(0, 3, rng.take(2) == 0, None),
         Alpha(0, dst),
+        Render,
         CellDraw(1, 0, rng.take(2) == 0, tx, ty),
         Copy(0, 2, rng.take(2) == 0, None),
     ]);

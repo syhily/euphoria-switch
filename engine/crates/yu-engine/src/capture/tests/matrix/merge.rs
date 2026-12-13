@@ -207,6 +207,7 @@ pub(super) fn glyph_cases(runner: &mut Runner) {
                     }
                     steps.extend([
                         Alpha(0, dst),
+                        Render,
                         CellDraw(1, 0, second, 0, 0),
                         Copy(0, 2, false, None),
                         End(1),

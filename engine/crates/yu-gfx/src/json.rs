@@ -288,10 +288,26 @@ pub fn layer(out: &mut String, l: &Layer) {
     out.push_str(&l.z.to_string());
     out.push_str(",\"alpha\":");
     out.push_str(&l.alpha.to_string());
+    out.push_str(",\"pending_alpha\":");
+    out.push_str(&l.pending_alpha.to_string());
+    out.push_str(",\"pending_alpha_dirty\":");
+    out.push_str(if l.pending_alpha_dirty {
+        "true"
+    } else {
+        "false"
+    });
     out.push_str(",\"blend\":");
     blend(out, l.blend);
     out.push_str(",\"visible\":");
     out.push_str(if l.visible { "true" } else { "false" });
+    out.push_str(",\"pending_visible\":");
+    out.push_str(if l.pending_visible { "true" } else { "false" });
+    out.push_str(",\"pending_visible_dirty\":");
+    out.push_str(if l.pending_visible_dirty {
+        "true"
+    } else {
+        "false"
+    });
     out.push_str(",\"kind\":");
     match &l.kind {
         LayerKind::Image { size: image_size } => {
@@ -1065,8 +1081,12 @@ mod tests {
             seq: 1,
             z: 10,
             alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
             blend: BlendMode::Normal,
             visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
             kind: LayerKind::Image { size: None },
             texture: TextureRef::Asset(b"cg/bg".to_vec()),
             display_rect: None,

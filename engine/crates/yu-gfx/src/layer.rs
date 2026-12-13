@@ -903,10 +903,14 @@ pub struct Layer {
     pub z: i64,
 
     pub alpha: i16,
+    pub pending_alpha: i16,
+    pub pending_alpha_dirty: bool,
 
     pub blend: BlendMode,
 
     pub visible: bool,
+    pub pending_visible: bool,
+    pub pending_visible_dirty: bool,
     pub kind: LayerKind,
     pub texture: TextureRef,
 
@@ -939,6 +943,30 @@ pub struct Layer {
 }
 
 impl Layer {
+    pub fn set_pending_alpha(&mut self, value: i64, relative: bool) {
+        let base = if relative { i64::from(self.alpha) } else { 0 };
+        self.pending_alpha = base.saturating_add(value).clamp(0, 256) as i16;
+        self.pending_alpha_dirty = true;
+    }
+
+    pub fn set_pending_visible(&mut self, value: bool) {
+        self.pending_visible = value;
+        self.pending_visible_dirty = true;
+    }
+
+    pub fn flush_pending_ea(&mut self) -> bool {
+        let before = (self.visible, self.alpha);
+        if self.pending_visible_dirty {
+            self.visible = self.pending_visible;
+            self.pending_visible_dirty = false;
+        }
+        if self.pending_alpha_dirty {
+            self.alpha = self.pending_alpha;
+            self.pending_alpha_dirty = false;
+        }
+        before != (self.visible, self.alpha)
+    }
+
     pub fn is_group(&self) -> bool {
         matches!(self.kind, LayerKind::Group { .. })
     }

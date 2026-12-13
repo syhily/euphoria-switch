@@ -807,7 +807,11 @@ impl GfxState {
         layer.fill = None;
 
         layer.alpha = 256;
+        layer.pending_alpha = 0;
+        layer.pending_alpha_dirty = false;
         layer.visible = true;
+        layer.pending_visible = false;
+        layer.pending_visible_dirty = false;
         layer.reset_status();
         self.invalidate_order(id);
         true
@@ -1213,6 +1217,19 @@ impl GfxState {
         self.cur_call = None;
     }
 
+    fn flush_pending_ea(&mut self) {
+        let mut changed = Vec::new();
+        for node in self.nodes.values_mut() {
+            let layer = Arc::make_mut(&mut node.layer);
+            if layer.flush_pending_ea() {
+                changed.push(layer.id.clone());
+            }
+        }
+        for id in changed {
+            self.invalidate_order(&id);
+        }
+    }
+
     pub fn on_event(&mut self, ev: &VmEvent) {
         self.invalidate_frame();
         match ev {
@@ -1232,6 +1249,7 @@ impl GfxState {
             }
             VmEvent::FrameEnd { frame } => {
                 self.frame = *frame;
+                self.flush_pending_ea();
                 self.flush_pending_removals();
                 self.retire_orphan_copies();
                 self.retire_frozen_pixels();
@@ -1279,8 +1297,12 @@ impl GfxState {
             seq: 0,
             z: i64::MAX,
             alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
             blend: BlendMode::Normal,
             visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
             kind: LayerKind::Image {
                 size: Some(SizeU32 {
                     width: overlay.rect.width.max(1) as u32,
@@ -1322,8 +1344,12 @@ impl GfxState {
             seq: 0,
             z: 0,
             alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
             blend: BlendMode::Normal,
             visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
             kind: LayerKind::Image {
                 size: Some(SizeU32 {
                     width: overlay.rect.width.max(1) as u32,
@@ -3885,14 +3911,15 @@ impl GfxState {
                 }
             }
         }
-        let prev_visible = node.layer.visible;
         let prev_alpha = node.layer.alpha;
+        let prev_pending_visible = (node.layer.pending_visible, node.layer.pending_visible_dirty);
+        let prev_pending_alpha = (node.layer.pending_alpha, node.layer.pending_alpha_dirty);
         let prev_x = node.layer.transform.x;
         let prev_y = node.layer.transform.y;
         let prev_z = node.layer.z;
 
-        let mut visible = prev_visible;
-        let mut alpha = prev_alpha;
+        let mut pending_visible = prev_pending_visible;
+        let mut pending_alpha = prev_pending_alpha;
         let mut x = prev_x;
         let mut y = prev_y;
         let mut z = prev_z;
@@ -3911,21 +3938,14 @@ impl GfxState {
                     let Some(n) = int_arg(&a.value) else {
                         return FastCg::Miss;
                     };
-                    visible = n != 0;
+                    pending_visible = (n != 0, true);
                 }
                 "A" => {
                     let Some(n) = int_arg(&a.value) else {
                         return FastCg::Miss;
                     };
-                    let next = if a.offset {
-                        i64::from(alpha).saturating_add(n)
-                    } else {
-                        n
-                    };
-                    let Ok(v) = i16::try_from(next) else {
-                        return FastCg::Miss;
-                    };
-                    alpha = v;
+                    let base = if a.offset { i64::from(prev_alpha) } else { 0 };
+                    pending_alpha = (base.saturating_add(n).clamp(0, 256) as i16, true);
                 }
                 "X" => {
                     let v = match &a.value {
@@ -3955,8 +3975,8 @@ impl GfxState {
             }
         }
 
-        if visible == prev_visible
-            && alpha == prev_alpha
+        if pending_visible == prev_pending_visible
+            && pending_alpha == prev_pending_alpha
             && x.to_bits() == prev_x.to_bits()
             && y.to_bits() == prev_y.to_bits()
             && z == prev_z
@@ -3964,12 +3984,12 @@ impl GfxState {
             return FastCg::NoOp;
         }
         let layer = Arc::make_mut(&mut node.layer);
-        layer.visible = visible;
-        layer.alpha = alpha;
+        (layer.pending_visible, layer.pending_visible_dirty) = pending_visible;
+        (layer.pending_alpha, layer.pending_alpha_dirty) = pending_alpha;
         layer.transform.x = x;
         layer.transform.y = y;
         layer.z = z;
-        if (alpha > 0) != (prev_alpha > 0) || z != prev_z {
+        if z != prev_z {
             let layer_id = node.layer.id.clone();
             self.invalidate_order(&layer_id);
         }
@@ -4125,6 +4145,12 @@ impl GfxState {
             }
             for d in diags {
                 self.push_diag("CG", d);
+            }
+            if params
+                .iter()
+                .any(|(name, _, _)| matches!(&**name, "SX" | "SY"))
+            {
+                self.flush_pending_ea();
             }
             self.record_mask_op(&parsed.path, params);
             return;
@@ -4564,6 +4590,9 @@ impl GfxState {
             );
             return;
         };
+        if ids[0].is_some_and(|id| id.ends_with(b"/")) {
+            self.flush_pending_ea();
+        }
         let dest = paths[1].clone().unwrap_or_else(|| source.clone());
 
         let is_transition = flag(&params, "TRANSITION") || flag(&params, "TRANSITION2");
@@ -5998,7 +6027,7 @@ impl GfxState {
         let Some(layer) = self.layer(source) else {
             return Ok(None);
         };
-        if layer.visible || self.surface_has_pending_draws(source) {
+        if self.surface_has_pending_draws(source) {
             return Ok(None);
         }
         let TextureRef::Asset(key) = &layer.texture else {
@@ -6121,9 +6150,6 @@ impl GfxState {
             });
         }
 
-        if dest_node.layer.visible {
-            return None;
-        }
         if let (Some(cell), Some(size)) = (snapshot_cell, snapshot_size) {
             return Some(GlyphChain {
                 asset,
@@ -6154,7 +6180,7 @@ impl GfxState {
 
     fn derive_chain_from_layer_asset(&self, source: &LayerId) -> Option<GlyphChain> {
         let node = self.nodes.get(source)?;
-        if node.layer.is_group() || node.layer.visible {
+        if node.layer.is_group() {
             return None;
         }
         let TextureRef::Asset(key) = &node.layer.texture else {
@@ -6191,9 +6217,6 @@ impl GfxState {
         let node = self.nodes.get(dest).ok_or("dest missing")?;
         if node.layer.is_group() {
             return Err("dest is group");
-        }
-        if node.layer.visible {
-            return Err("dest visible");
         }
         let TextureRef::Snapshot(copy_id) = node.layer.texture else {
             return Err("dest texture not snapshot");
@@ -6751,19 +6774,16 @@ impl GfxState {
             && set2.is_none()
             && set_str.is_none()
             && !self.glyph_chains.contains_key(source)
-            && self.layer(source).is_some_and(|layer| {
-                !layer.visible
-                    && match &layer.texture {
-                        TextureRef::Asset(_) => true,
-                        TextureRef::Snapshot(id) => {
-                            self.frozen_surface(*id).is_some_and(|surface| {
-                                matches!(surface, crate::FrozenSurface::Asset(_))
-                                    && surface.source_file().is_some()
-                            })
-                        }
-                        _ => false,
-                    }
-            })
+            && self
+                .layer(source)
+                .is_some_and(|layer| match &layer.texture {
+                    TextureRef::Asset(_) => true,
+                    TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| {
+                        matches!(surface, crate::FrozenSurface::Asset(_))
+                            && surface.source_file().is_some()
+                    }),
+                    _ => false,
+                })
         {
             if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
                 if self.update_surface(source, false, SurfaceEdit::Meido(gain)) {
@@ -7368,8 +7388,12 @@ impl GfxState {
             seq: self.next_seq(),
             z: 0,
             alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
             blend: BlendMode::Normal,
             visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
             kind: LayerKind::Group {
                 size: Some(viewport_to_size(self.config.viewport)),
             },
@@ -7414,8 +7438,12 @@ impl GfxState {
             seq: self.next_seq(),
             z: 0,
             alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
             blend: BlendMode::Normal,
             visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
             kind: LayerKind::Group { size: None },
             texture: TextureRef::None,
             display_rect: None,
@@ -7479,8 +7507,12 @@ impl GfxState {
             seq: self.next_seq(),
             z: 0,
             alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
             blend: BlendMode::Normal,
             visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
             kind: LayerKind::Image { size },
             texture,
             display_rect: None,
@@ -8979,6 +9011,8 @@ fn mark_param_unimplemented(layer: &mut Layer, reason: &'static str) {
 
 fn copy_attributes(src: &Layer, dst: &mut Layer) {
     dst.alpha = src.alpha;
+    dst.pending_alpha = src.pending_alpha;
+    dst.pending_alpha_dirty = src.pending_alpha_dirty;
     dst.blend = src.blend;
     dst.visible = src.visible;
     dst.z = src.z;
@@ -9574,27 +9608,14 @@ fn apply_layer_params(
         match &**name {
             "FILE" | "ID" | "IDNO" => {}
             "E" => match value.as_int() {
-                Some(n) => layer.visible = n != 0,
+                Some(n) => layer.set_pending_visible(n != 0),
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
                     "argument `E` expects an integer",
                 )),
             },
             "A" => match value.as_int() {
-                Some(n) => {
-                    let next = if *offset {
-                        i64::from(layer.alpha).saturating_add(n)
-                    } else {
-                        n
-                    };
-                    match i16::try_from(next) {
-                        Ok(v) => layer.alpha = v,
-                        Err(_) => diags.push(error::recoverable(
-                            error::code::ARG_TYPE,
-                            format!("argument `A={next}` exceeds the s16 storage range"),
-                        )),
-                    }
-                }
+                Some(n) => layer.set_pending_alpha(n, *offset),
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
                     "argument `A` expects an integer",
@@ -10692,6 +10713,14 @@ mod alpha_zero_leaf_tests {
         ];
         let a = add(&mut state, "A", 0, 0);
         let b = add(&mut state, "B", 256, 1);
+        state.apply_cg_parts(
+            b"A",
+            None,
+            &[ArgValue::new(1, Value::Int(0))],
+            1,
+            None,
+            None,
+        );
         let held = Arc::clone(&state.nodes.get(&a).expect("A").layer);
         state.apply_cg_parts(
             b"A",
@@ -10716,9 +10745,13 @@ mod alpha_zero_leaf_tests {
             None,
         );
         let updated = &state.nodes.get(&a).expect("A").layer;
-        assert_eq!(updated.alpha, 256);
+        assert_eq!(updated.alpha, 0);
+        assert_eq!(updated.pending_alpha, 256);
         assert_eq!(updated.z, 10);
         assert_eq!(updated.transform.x, 12.0);
+        assert_eq!(screen_layer_ids(&state.frame()), vec![b.display()]);
+        state.on_event(&VmEvent::FrameEnd { frame: 2 });
+        assert_eq!(state.nodes.get(&a).expect("A").layer.alpha, 256);
         assert_eq!(
             screen_layer_ids(&state.frame()),
             vec![b.display(), a.display()]

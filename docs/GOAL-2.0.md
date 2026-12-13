@@ -1,18 +1,18 @@
-# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G049b
+# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050
 
 唯一执行入口。目标是固定游戏的 Switch 2.0.0：正常脚本 100% AOT，图像命令只有一条权威执行路径，资源可长期复用且稳定回收，满足[技术与发布验收](RENDER-2.0.md)。未解释回归为零；除本文明示的发布硬门槛外，优化目标不作为删减正确性工作的理由。
 
 ## 恢复检查点
 
-- G048 已按四种真实内核修正 CPU/GPU MERGE/MERGE2，统一解码透明灰及 MODE=2；独立向量、固定/新增随机、存读档和真实回放均通过。
-- G049a 已把 PageClear 迁移为 `SurfaceEdit::PageClear`：按当前尺寸直接发布全零 Fill，经公共 `update_surface` 管理代际、引用和文字派生状态，同 tick COPY/SAVE/GPU 均读该版本。TEXT 选择保留原图；清页后无普通字形时 CGACT TEXT 直接写面，修复清页→文字→COPY 丢失。矩阵 Model、生成器、覆盖与合法缩减已加入 PAGE_CLEAR，永久案例覆盖两次清页间冻结副本。全量、GPU、固定/新增随机、存读档及四场景 normal/unfused 通过，真实游戏状态与截图无差异。
-- 下一实现项 G049b：按 `RE-EUPHORIA.md §7.1a` 分离 pending/live E/A，普通 CGACT/FILE/RESIZE/SIZE 保留 pending，帧边界、组 CGACT 与组 SX/SY 提前提交；相对 A 基于 live，CGINFO 读 live，COPY 保留目标 pending E。同步独立状态模型、存读档和真实回放；之后处理 CGACT 单操作优先级与坐标规则，再回Ⅱ的 AOT 热点。
+- G049a 已把 PageClear 迁移为全零逻辑版本，并修复清页→TEXT→COPY；矩阵、GPU、存读档及真实回放通过。
+- G049b 已为 Layer 增加 pending E/A value+dirty，fast/普通 CG 均只写 pending，相对 A 始终基于 live 并 clamp 0…256。FrameEnd、组 CGACT、组 SX/SY 冲刷全树，flags 清除而 values 保留；普通 CGACT/FILE/RESIZE/SIZE 不冲刷，CGINFO/合成读 live。COPY 复制 live E/A 与 pending A、保留目标 pending E，LOAD 重建清 pending。移除 glyph 像素操作对 live visible 的错误执行门槛，保留正常命令不冲刷语义。矩阵 Model、campaign 和生成器区分同帧未冲刷与显式 FrameEnd，专项覆盖 fast no-op、组提前提交和 COPY。全量、GPU、固定/新增随机、存读档及四场景 normal/unfused 通过，真实游戏状态、诊断与截图无差异。
+- 下一实现项 G050：按 `RE-EUPHORIA.md §7.3` 落实 CGACT 固定优先级且一条命令最多一个像素操作，SIZE/MEIDO 成功后终止；普通坐标 clamp 到 w−1/h−1，只有指定 12 个关键字保留原始有符号区域，RECTPAINT/TEXT 不例外。同步真实命令向量、独立模型、合法缩减和回放，再回Ⅱ的 AOT 热点。
 
 ## 固定范围与证据
 
 1. 目标语义是 **Euphoria HD Remaster 使用的 YU-RIS 0.474 游戏构建**。`RE-EUPHORIA.md` 的 `[S]/[U]` 为已证实行为，`[C]` 决定实际优先级，`[M]` 只解释意图，`[?]` 不得写成已证实结论。
 2. 不做 Windows 运行时、微脚本、截图或 GDI 差分核验，也不把它列为外部发布缺口。已逆向公式用独立数学参考和 Unicorn 向量验证；实际游戏用固定输入、关键帧、CGINFO、存读档及长期回放验收。
-3. RESIZE 填充、BNO/FONT、两条 SIZE2 舍入路径、SIZE4、SAIDO 和 ROTATION=1 已由静态反汇编/Unicorn 闭合，证据见 `RE-EUPHORIA.md §7.7b–§7.9a`。Euphoria 的 SAIDO 官方链只保存/恢复 SET=32/128，高增益只可能来自手工改存档；ROTATION 的 RZ 会被效果写入并随存档保存，不能证明不可达，必须保留。原版没有预烘焙位图 Atlas；本 port 的普通/位图字体布局与栅格化是独立契约，验收布局性质和人工核准关键帧，不追求 Windows GDI 像素一致。
+3. RESIZE 填充、BNO/FONT、两条 SIZE2 舍入路径、SIZE4、SAIDO 和 ROTATION=1 已由静态反汇编/Unicorn 闭合，证据见 `RE-EUPHORIA.md §7.7b–§7.9a`。编译语料只在 SAIDO SET=32/128、RZ=0 处出现证据；SD/RZ 存档不夹取，高增益与 ROTATION 属 reachable-by-state，必须保留，绝对不可达需完整官方运行 trace。ROTATION 的 RZ 会被效果写入并随存档保存，不能证明不可达。原版没有预烘焙位图 Atlas；本 port 的普通/位图字体布局与栅格化是独立契约，验收布局性质和人工核准关键帧，不追求 Windows GDI 像素一致。
 4. 保留现有通用能力；TRANSITION2、RID、未使用着色器混合及其他语料未命中功能不安排新的 2.0.0 适配。若真实回放命中缺失语义，立即重开对应项。
 5. Switch 正常路径只用构建期 AArch64 AOT，无 JIT、动态可执行内存或运行时重新 lower。2.0.0 尚未发布，不兼容旧版归档、存档或 AOT ABI；同版本存读档必须精确保留可恢复状态。
 
@@ -32,7 +32,7 @@
 按依赖顺序交付，每项同步改独立参考、随机模型和真实回放，不用“游戏未触发”代替已证实差异的修复。
 
 1. **CG 生命周期**：缺失层无 FILE/RID 不创建，返回值、诊断及 `FILE=''` 的 1×1 透明层符合 0.474；消除设置退出 9,696 个伪节点。E=0 在帧规划前跳过，零尺寸保留逻辑状态但不分配纹理/Pass，Alpha=0 只省略不可见绘制。
-2. **像素内核**：按逆向逐整数实现四种 MERGE/MERGE2，包含 opaque-source MERGE2 分支、低字节回绕和精确舍入；所有解码出口统一把 Alpha=0 归一化为 RGB=128。RESIZE 扩展区填 `(128,128,128,0)`；SIZE2 明确选择并测试 direct/threaded 舍入路径，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 另有部分写出规则），SAIDO 实现实际 SET=32 路径。SAIDO 高增益只作参考；ROTATION 按 96 组内核向量保留完整实现。REMALLOC 复用分配但仍执行内核。固定管线 MODE=2 改为 ZERO/INVSRCCOLOR/REVSUBTRACT。独立向量直接来自 `RE-EUPHORIA.md`，不得从生产实现生成预期。
+2. **像素内核**：按逆向逐整数实现四种 MERGE/MERGE2，包含 opaque-source MERGE2 分支、低字节回绕和精确舍入；所有解码出口统一把 Alpha=0 归一化为 RGB=128。RESIZE 扩展区填 `(128,128,128,0)`；SIZE2 明确选择并测试 direct/threaded 舍入路径，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 另有部分写出规则），SAIDO 实现完整 SET 域（含高增益递减），ROTATION 按 96 组内核向量保留完整实现；两者均不因语料稀疏而删减分支。REMALLOC 复用分配但仍执行内核。固定管线 MODE=2 改为 ZERO/INVSRCCOLOR/REVSUBTRACT。独立向量直接来自 `RE-EUPHORIA.md`，不得从生产实现生成预期。
 3. **文字与图像同面**：TEXT 只选择层，不清像素；PageClear 清零整个当前文字层表面而非仅清字形列表；普通文字、位图文字和后续图像操作保持命令顺序。补脚本改字、位图字、图像→文字→清页和 COPY/SAVE 读取。
 4. **状态时序与 CGACT**：分离 pending/live E/A；普通 CGACT/FILE/RESIZE/SIZE 保留 pending 到帧边界，组 CGACT 与组 SX/SY 提前提交，相对 A 基于 live，CGINFO 读 live。CGACT 按固定优先级只选择一个像素操作，SIZE/MEIDO 成功后终止本条命令；不得实现 SIZE→MEIDO→RECTPAINT 链。普通坐标 clamp 到 w−1/h−1，只有指定 12 个关键字保留原始有符号区域。COPY 保留目标 pending E，COPY2 纯像素和 SAVE 命令期捕获分别验证。
 5. **收尾**：复杂子层独立求值，静态子树缓存，局部版本向祖先传播；删除受影响旧日志、重放、重复状态和全量屏幕哈希。以 X1/X6、H1–H4、C1–C4、E1–E8 和真实设置/按钮/字体/存档回放退出本阶段。
