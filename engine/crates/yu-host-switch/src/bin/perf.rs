@@ -55,7 +55,21 @@ fn replay_clock_checks_time_fields() {
     }
 }
 
-fn parse_args() -> Options {
+#[test]
+fn report_identifies_budget_and_backend_for_semantic_comparisons() {
+    let defaults = build_report(&[], &parse_args(std::iter::empty()));
+    assert_eq!(defaults.get("pump_cap"), Some(&Json::Null));
+    assert_eq!(defaults.get("gpu"), Some(&Json::Bool(false)));
+    let args = ["--gpu", "--pump-cap", "200000", "--unfused"]
+        .into_iter()
+        .map(String::from);
+    let report = build_report(&[], &parse_args(args));
+    assert_eq!(report.get("pump_cap").and_then(Json::as_u64), Some(200_000));
+    assert_eq!(report.get("gpu"), Some(&Json::Bool(true)));
+    assert_eq!(report.get("unfused"), Some(&Json::Bool(true)));
+}
+
+fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
     let mut opts = Options {
         root: PathBuf::from("game"),
         out: PathBuf::from("target/perf"),
@@ -75,7 +89,6 @@ fn parse_args() -> Options {
         save_baseline: None,
         fail_on: FailOn::Critical,
     };
-    let mut args = std::env::args().skip(1);
     let mut positional = true;
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -2593,6 +2606,11 @@ fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("tool", json_str("euphoria-perf")),
         ("timestamp_unix", json_num(timestamp as f64)),
         ("unfused", Json::Bool(opts.unfused)),
+        ("gpu", Json::Bool(opts.gpu)),
+        (
+            "pump_cap",
+            opts.pump_cap.map(|cap| json_num(cap as f64)).unwrap_or(Json::Null),
+        ),
         (
             "script_clock",
             json_str(format!(
@@ -2839,7 +2857,7 @@ fn main() {
     if std::env::var_os("EUPHORIA_PERF_LOG").is_some() {
         install_logger();
     }
-    let opts = parse_args();
+    let opts = parse_args(std::env::args().skip(1));
     let mut defs = scenario_defs();
     if opts.long {
         defs.push(long_scenario());
