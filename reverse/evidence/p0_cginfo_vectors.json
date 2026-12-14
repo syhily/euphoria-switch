@@ -1,0 +1,109 @@
+{
+  "basic_queries": {
+    "EXIST": 1,
+    "E": 1,
+    "A": 200,
+    "X": 5,
+    "Y": 6,
+    "Z": 10,
+    "T": 128,
+    "TA": 64,
+    "MODE": 1,
+    "SX": 4,
+    "SY": 4
+  },
+  "onmouse": {
+    "onmouse_cursor_15_26_transp": {
+      "val": 3351057,
+      "hex": "0x332211"
+    },
+    "onmouse2_cursor_15_26_transp": {
+      "val": 0,
+      "hex": "0x0"
+    },
+    "onmouse3_cursor_15_26_transp": {
+      "val": 3351057,
+      "hex": "0x332211"
+    },
+    "onmouse_override_16_27_semi": {
+      "val": 6706500,
+      "hex": "0x665544"
+    },
+    "onmouse2_override_16_27_semi": {
+      "val": 128,
+      "hex": "0x80"
+    },
+    "onmouse3_override_16_27_semi": {
+      "val": -2140777148,
+      "hex": "-0x7f99aabc"
+    },
+    "onmouse_override_17_28_opaque": {
+      "val": 10061943,
+      "hex": "0x998877"
+    },
+    "onmouse2_override_17_28_opaque": {
+      "val": 255,
+      "hex": "0xff"
+    },
+    "onmouse3_override_17_28_opaque": {
+      "val": -6715273,
+      "hex": "-0x667789"
+    },
+    "onmouse_outside_layer_14_26": {
+      "val": -1,
+      "hex": "-0x1"
+    },
+    "onmouse2_outside_layer_19_26": {
+      "val": -1,
+      "hex": "-0x1"
+    },
+    "onmouse_outside_window_100_26": {
+      "val": -1,
+      "hex": "-0x1"
+    },
+    "onmouse_neg_window_-1_26": {
+      "val": -1,
+      "hex": "-0x1"
+    },
+    "onmouse2_when_E0": 255,
+    "onmouse2_when_A0": 255
+  },
+  "trim": {
+    "trim_0": {
+      "ret": 0,
+      "vals": [
+        0
+      ]
+    },
+    "trim_1": {
+      "ret": 0,
+      "vals": [
+        0
+      ]
+    },
+    "trim_2": {
+      "ret": 0,
+      "vals": [
+        0
+      ]
+    },
+    "trim_3": {
+      "ret": 0,
+      "vals": [
+        0
+      ]
+    },
+    "trim_4": {
+      "ret": 0,
+      "vals": [
+        0
+      ]
+    },
+    "trim_5": {
+      "ret": 0,
+      "vals": [
+        0
+      ]
+    }
+  }
+}

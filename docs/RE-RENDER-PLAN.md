@@ -113,6 +113,11 @@ The original 8 tasks (R1–R8) and 4 milestones (M0–M3) consolidate into 3 exe
 | Default sampler state | `LINEAR / LINEAR / POINT / CLAMP` (stages 0–2, present scaling only) | `yu-engine/src/engine.rs:3736` (`Linear / Linear / Point`) | **Closed & aligned** |
 | Switch screen mapping | Windows `0x41127c` modes 0–3 (`0x7e046c`) | `yu-host-switch/src/viewport.rs` (`fit_viewport`, 4:3 centered, linear) | **Explicit Switch contract** |
 | `CG[FILE='' SX=w SY=h]` fill | `(0,0) = (128,128,128,0)`, all remaining pixels `0xFF000000` `(0,0,0,255)` (`0x42041c`) | G050h publishes an immutable Snapshot with transparent-grey origin and opaque-black expansion (`yu-gfx/src/state.rs`) | **Closed & fixed** |
+| `MEIDO` (`0x42ef58`) | `lut[x] = x + (((255−x)*max(v−128,0)) >> 7) − ((x*max(128−v,0)) >> 7)` per B/G/R byte of `SET`, low byte stored | `yu-gfx/src/surface/glyph.rs` (`meido_channel`), WGSL `transform.wgsl` mode 3 | **Closed & fixed** (1,036 pixels) |
+| `CG[MID]` mask channel | Alpha ← mask **byte 0 (Blue)**; flag `+0x7e` set | `FrozenSurface::masked`, `soft::render` `mask_alpha`, WGSL `composite.wgsl` mode 3 | **Closed & fixed** |
+| `CG[T/TID/TA]` mask transition | Integer LUT at `0x767060`: hard threshold for `TA=256`, otherwise `clamp((m*TA)>>1 + (TA>>1)*t − 128*TA + t, 0..255) + 1`; `eff = (raw*A) >> 8`, `eff <= 1` transparent | `yu_gfx::mask_transition_alpha`, `surface/composite.rs`, `soft::render`, WGSL `transition_psc.wgsl` | **Closed & fixed** (17,920 LUT entries) |
+| `CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3]` | Window client bounds check, ancestor-group offset accumulation, `B\|G<<8\|R<<16` / alpha / `A<<24\|R<<16\|G<<8\|B`; `E=0`/`A=0` still return the pixel | `yu-gfx/src/state.rs` (`query_onmouse`) | **Closed & fixed** |
+| Sound pan out of range | `p < 0` or `p > 512` → centre (0 dB) | `yu-sound/src/mixer.rs` (`pan_hundredths_db`) | **Closed & fixed** |
 | `MODE=1` Add (`flag7e=1`) | `flag7e=0` pair loop: `min(dst + src*a, 255)`; `flag7e=1` (`0x4149d8/0x414a7c`): `dst + ((min(dst+src,255)-dst)*a >> 8)` (`227` vs `255` at `dst=200,src=200,a=128`) | Fixed-function GPU `SrcAlpha / One / Add` (`min(dst + src*a, 255)`) | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error) |
 | `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | `wgpu`/`soft` match `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract** (0 sites in Euphoria) |
 | Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
@@ -130,18 +135,32 @@ The original 8 tasks (R1–R8) and 4 milestones (M0–M3) consolidate into 3 exe
 | R6 | `CGINFO[COLOR]` & `SAVE` thumbnail residuals | P1 | **Closed `[U]`** | `reverse/evidence/render_residual_vectors.json` |
 | R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
 | R8 | Reference frames & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
+| C1 | Corpus-driven `(command, keyword_set)` audit | P0 | **Closed `[C]`** | `reverse/evidence/corpus_coverage_audit.json` |
+| C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** | `p0_tone_kernel_vectors.json`, `p0_transition_mask_vectors.json` |
+| C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** | `p0_cginfo_vectors.json` |
+| C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
+| C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** | `p1_word_font_math_win_vectors.json` |
+| C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
 
 ### Reproduction commands
 
 ```sh
 # 1. Regenerate and verify all new render-layer Unicorn vectors (from repo root)
+python reverse/scripts/audit_corpus_coverage.py
 python reverse/scripts/run_render_compositor.py
 python reverse/scripts/run_render_frame_timing.py
 python reverse/scripts/run_render_samplers.py
 python reverse/scripts/run_render_residuals.py
+python reverse/scripts/run_p0_transition_mask.py
+python reverse/scripts/run_p0_cginfo.py
+python reverse/scripts/run_p0_tone_kernels.py
+python reverse/scripts/run_p1_var_and_save.py
+python reverse/scripts/run_p1_word_font_math_win.py
+python reverse/scripts/run_p2_system_media.py
 (cd reverse && shasum -a 256 -c SHA256SUMS)
 
 # 2. Verify Rust render-layer oracle parity (from engine/)
-cargo test --profile fast --locked -p yu-gfx -p yu-render -p yu-engine --lib -- --test-threads=1
+cargo test --profile fast --locked -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib gpu_masked_transition_pixels -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu -- --ignored --test-threads=1
 ```

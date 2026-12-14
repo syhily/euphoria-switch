@@ -338,8 +338,10 @@ decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`. Earlier 
   PNG `0x4252a4`, JPG `0x4241d8`, …), buffer obtained through `0x426a28` (malloc or **realloc** of the
   old buffer, dimensions ≤ 8192), then `0x426af0` **normalises every alpha-0 pixel to `0x00808080`
   (B=G=R=128, A=0)** and `0x426b58` timestamps the load. No lazy references survive the command.
-- `MID=file` loads a mask image of identical size and copies its **byte 0** into the layer alpha
-  (`dst[3+i*4] = src[i*4]`), sets the transparency flag.
+- `MID=file` loads a mask image of identical size and copies its **byte 0 (Blue)** into the layer alpha
+  (`dst[3+i*4] = src[i*4]`), sets the transparency flag. Verified with a mask whose B/G/R differ
+  (`p0_transition_mask_vectors.json`); the port's `FrozenSurface::masked`, software `mask_alpha` and
+  WGSL `composite.wgsl` mode 3 all read the Blue channel.
 - `RID=other` (`0x421656`) makes the new layer **share the other layer's image object**
   (`layer->img = other->img; img->refcount++`, `0x45c7b0`). This is the only true alias in the engine:
   two layers, one buffer, one x/y. `CG` with both FILE and RID creates a fresh object instead.
@@ -777,11 +779,16 @@ sets the flag.
 
 All take `SET` (MEIDO/SAIDO/AKARUSA: 128 = neutral, byte per channel for MEIDO), alpha copied unchanged:
 
-- `MEIDO` (`0x42ef58`): three 256-entry LUTs, `lut[c] = ((c*hi + hi*255) >> 7) − (lo >> 7)` with
-  `hi = max(v−128,0)`, `lo = max(128−v,0)` per channel v of SET.
-- `AKARUSA` (`0x42bdd8`): `SET < 128`: `out = max(c − 128 + SET, 0)`; `SET ≥ 128`: `out = T[SET + c]`
-  (512-entry clamp table at `0x665be0`).
-- `REVERSE` (`0x42fc00`): channel inversion, alpha preserved (body not decoded line-by-line [?]).
+- `MEIDO` (`0x42ef58`): three 256-entry LUTs built per channel `v` of `SET` (B/G/R bytes) with
+  `hi = max(v−128,0)`, `lo = max(128−v,0)`: `lut[x] = x + (((255−x)*hi) >> 7) − ((x*lo) >> 7)`, stored
+  as the low byte (no clamp). A 1,036-pixel Unicorn differential (`p0_tone_kernel_vectors.json`) matches
+  this scalar model exactly; the earlier `(c*hi + hi*255) >> 7` form was a transcription error. The
+  port's `apply_meido` and WGSL `transform.wgsl` mode 3 implement this formula.
+- `AKARUSA` (`0x42bdd8`): `out = clamp(c + SET − 128, 0, 255)` for the whole `SET ∈ 0..256` domain;
+  1,036 pixels verified. On a sub-region with `x0 > 0` the original reads the alpha byte from column
+  `x0−1` (an original indexing quirk; the port keeps alpha from the correct column).
+- `REVERSE` (`0x42fc00`): `out[c] = 255 − c`, alpha preserved; 1,000 pixels verified. The same `x0 > 0`
+  sub-region alpha-column quirk applies.
 
 **SAIDO is fully decoded.** SDK `0x42fce8`, game `0x42f7b8` (306 normalized instructions identical).
 For each BGRA pixel, `gray = floor((B+G+R)/3)`, `d[c] = c−gray`, and all shifts are arithmetic:
@@ -1330,6 +1337,42 @@ for the complete dual-build address map, evidence vectors and explicit port cont
   policies; Switch presentation is defined as an explicit port contract (`yu-host-switch/src/viewport.rs`).
 - **Out of scope:** `0x40b438` D3D9 tile splitting and `0x40d040` `DXDRAW` vertex layout remain unused
   by Euphoria (0 corpus sites).
+
+### 8.3 Mask transitions `CG[T/TID/TA]` in the CPU compositor [U]
+
+`0x421911` rebuilds a 256-entry integer LUT at `0x767060` from the layer's live `T` (`img+0x7c`),
+`TA` (`img+0x7a`) and `A` (`img+0x78`) before dispatching the masked worker jobs. 17,920 LUT entries
+across `T × TA × A` sweeps match this scalar model exactly (`p0_transition_mask_vectors.json`):
+
+```text
+t = clamp(T, 0, 256); la = clamp(A, 0, 256)
+raw(m) = 0                       if t <= 0 or la <= 0
+       = 256                     if t >= 256
+       = (m < 256-t ? 0 : 256)   if TA >= 256            (hard threshold)
+       = clamp((m*TA)>>1 + (TA>>1)*t - 128*TA + t, 0..255) + 1   otherwise
+eff = (raw * la) >> 8            ; eff <= 1 -> fully transparent
+```
+
+Worker selection by the child's `img+0x7e` and mask presence: `0x65` opaque/no mask, `0x66`
+opaque + mask, `0x67` per-pixel alpha/no mask, `0x68` per-pixel alpha + mask. Job `0x66`
+(`0x402f40`) applies `lut[mask[c]]` **per colour channel**, so each channel follows its own mask
+channel; job `0x68` (`0x4148f8`) reads only mask byte 0 (Blue) and applies it to all three channels.
+`TA=0` skips the layer entirely; `TA=256` with the mask present still uses the LUT, so a fully opaque
+mask (`m=255`) reveals completely while `m=0` stays hidden. The port implements this LUT in
+`yu_gfx::mask_transition_alpha` and feeds it to the software compositor, `soft::render` and WGSL
+`transition_psc.wgsl`; the previous `fade = T / (256/(256/TA+128)) / 256` float model is retired.
+
+### 8.4 `CGINFO[ONMOUSE*]` hit testing [U]
+
+`CGINFO` (`0x437600`) with `ONMOUSE`/`ONMOUSE2`/`ONMOUSE3` (`p0_cginfo_vectors.json`): the query
+point is the window cursor (`window+0x2ac/0x2b0`) or the explicit `SET`/`SET2` override. It is first
+bounds-checked against the window client size (`0..w-1`, `0..h-1`), then converted to layer-local
+coordinates by subtracting the layer's own X/Y **and every ancestor group's X/Y** (the parent walk
+stops at the root, whose name pointer is NULL). Out-of-window, negative, or `>= w/h` points return
+`-1`. The result packs the CPU BGRA pixel as `B | G<<8 | R<<16` (`ONMOUSE`), the alpha byte
+(`ONMOUSE2`), or `A<<24 | R<<16 | G<<8 | B` (`ONMOUSE3`). `E=0` and `A=0` do **not** gate the result:
+the pixel is still returned. `TRIM` writes four values (the alpha bounding box) and needs four LET
+targets. `COLOR` uses the same packing with local `SET/SET2` coordinates.
 
 ## 9. SAVE and thumbnails [S]
 
@@ -1910,7 +1953,79 @@ absolute non-reachability claim is made without a full official execution trace.
 pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
 explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
-Windows GDI glyph output. REVERSE's line-by-line body also remains [?], although its four corpus sites
-only require the already identified channel-inversion behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE`
-thumbnail serialization (`0x445b34` + zlib `0x482b04`, 2×2 and 112×84) are now dynamically verified in
-`reverse/evidence/render_residual_vectors.json` (`run_render_residuals.py`).
+Windows GDI glyph output. REVERSE's line-by-line body is now dynamically verified
+(`p0_tone_kernel_vectors.json`); its four corpus sites only require the identified channel-inversion
+behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
+`0x482b04`, 2×2 and 112×84) are verified in `reverse/evidence/render_residual_vectors.json`
+(`run_render_residuals.py`).
+
+### 15.6 Corpus-driven command audit and remaining command semantics [U, C]
+
+`reverse/scripts/audit_corpus_coverage.py` scans all 588 Euphoria scripts (182,233 commands, 70
+distinct commands) and emits every `(command, keyword_set)` with a representative site
+(`reverse/evidence/corpus_coverage_audit.json`). The suites below execute the real handlers with the
+real variable store and evaluator table (`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on
+the SDK build.
+
+**VARACT (`0x44c094`, 309 sites) — `p1_var_save_vectors.json`**
+
+- `DIMSIZE=n` reallocates and zero-fills on growth and truncates on shrink; the operator byte applies
+  `+=` / `-=`. `PUSH=n` shifts elements right from 0-based index `n` and zeroes the slot; `POP=n`
+  shifts left and zeroes the tail. String arrays behave identically.
+- `COPY`/`CUT` with `POS`/`LENGTH` count **CP932 characters**, 1-based: `COPY POS=2 LENGTH=3` on
+  `"AあBいC"` yields `"あBい"`; `POS=0` behaves like 1. `CUT` removes those characters in place.
+- `UPPER`/`LOWER` change ASCII half-width letters only; `UPPER2`/`LOWER2` left a mixed
+  ASCII/fullwidth/CP932 input unchanged on the SDK build.
+
+**VARINFO (`0x44d9e0`, 114 sites)**
+
+- `LENGTH` counts CP932 characters (`"AあBいC"` → 5 for 7 bytes). `STRTYPE` returns 1 for a single-byte
+  and 2 for a double-byte first character; an empty string raises error `0x18c4a`. `SEARCH` with `STR`
+  and `NO` scans a 1-D string array from 0-based index `NO` and returns the index or `-1`.
+
+**SAVE arrays (`0x445b34` + zlib `0x482b04`)**
+
+- Slot header `[0,1,0,0] + u32(comp_len) + u32(raw_len)`, then a zlib stream whose plain text is
+  `u32(vtype) u32(ndims) u32 dims[] u32(payload_len) payload`. Verified for a 2-D INT array, a 1-D FLT
+  array and a 1-D STR array containing CP932 and empty strings; every value round-trips exactly.
+
+**WORD (`0x450780`) and FONTINFO (`0x43d104`) — `p1_word_font_math_win_vectors.json`**
+
+- `WORD` performs no inline-tag parsing: it appends the raw argument bytes to the text buffer and
+  snapshots the current style per character (`code`, `flag`, pitch, size, colour, bold, antialiasing)
+  through the `0x5960a0` lead-byte table. Pitch is `requested_width / (2 for a double-byte char)`.
+  `byte_len + len - 1 >= 0x1ffe` raises error `0x18e70`.
+- `FONTINFO` returns the live text-context style: `SX/SY` (`ctx+0x20/0x24`), `COLOR/COLOR2`
+  (`ctx+0x28/0x2c`), `ANTIALIASING` (`ctx+0x34`).
+
+**MATH (`0x440714`) and MATH3D (`0x440d50`)**
+
+- `SIN/COS/SQRT/POW/ATAN2` match libm to 1e-9 on the probed inputs; `SQRT` is keyword 14 (not 18).
+- `RND[SET=a, SET2=b]` is MT19937 (`0x5c5040`, index at `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`,
+  so reversed bounds swap automatically. Seed 5489 reproduces `3499211612` as the first draw.
+- `MATH3D` applies a perspective scale of `2^((cam_z − obj_z)/100)` and writes screen X/Y and the
+  scaled width/height into `FLT[31..34]`.
+
+**WINDOWINFO (`0x450130`)**: `NO` maps through `0x7e0494`; `EXIST/E/ACTIVE/SX/SY/FULLSCREEN/
+FULLSCREEN2` read the matching window fields.
+
+**Sound and movie volume/pan (`0x41c418`, `0x41c588`, `0x4440d4`) — `p2_system_media_vectors.json`**
+
+- Volume `v` (0..256) becomes DirectSound hundredths of dB: `round(log10(v/256) * 4000)`, clamped to
+  `[-10000, 0]`, with `v = 0 → -10000`. The equivalent amplitude gain is `(v/256)²`, which
+  `yu-sound::volume_gain` already applies.
+- Pan `p` (0..512) uses `gauge = p <= 256 ? p : 512 - p`, `dB = round(log10(gauge/256) * 4000)`,
+  negated for the right channel; `p < 0` or `p > 512` resets to **centre (0 dB)** rather than clamping
+  to an extreme. `yu-sound::pan_hundredths_db` follows this.
+
+**FPS, INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO, FILEINFO**
+
+- `FPS[SET=n]` stores the target rate at `0x5966d0`; `FPS[SKIP=1]` sets the frame-skip flag at
+  `0x5966d4` that `0x412644` consumes.
+- `INPUT[KEY/PAD/MOUSE]` writes the device-enable bytes; enabling MOUSE from 0 also shows the cursor.
+  `MOUSE[MODE=0]` hides the cursor; `MOUSE[TIME=t]` stores the idle timeout at `0x596768`.
+- `MOVIEINFO[VOLUME]` reads `0x596780`. `YMVINFO[NUM/SX/SY/FPS]` read `0x7e0abc/0x7e0ac4/0x7e0ac8/
+  0x7e0acc`.
+- `TASKINFO[LINE]` returns the current frame's source line (`ctx+0x450[d]`); `LINE0` returns the root
+  frame's line.
+- `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`.
