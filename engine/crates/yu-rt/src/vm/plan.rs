@@ -282,6 +282,18 @@ pub(super) struct CallPlan {
 }
 
 #[derive(Clone, Copy)]
+pub(super) struct CgActPlan {
+    id_starts: [u32; 4],
+    id_lens: [u16; 4],
+    id_slots: [u8; 4],
+    idno_starts: [u32; 4],
+    idno_lens: [u16; 4],
+    idno_slots: [u8; 4],
+    args_start: u32,
+    args_len: u8,
+}
+
+#[derive(Clone, Copy)]
 pub(super) enum VarInfoKind {
     Type,
     DimNum,
@@ -421,6 +433,7 @@ enum Plan {
         args_start: u32,
         args_len: u8,
     },
+    CgAct(u32),
     Go(LabelTarget),
     Gosub(u32),
     Return {
@@ -460,6 +473,7 @@ pub(super) struct CompiledScript {
     pub(super) calls: Box<[CallPlan]>,
     pub(super) call_args: Box<[CallArg]>,
     pub(super) cg_args: Box<[CgArg]>,
+    pub(super) cgacts: Box<[CgActPlan]>,
     pub(super) varinfos: Box<[VarInfoPlan]>,
     pub(super) loop_fills: Box<[LoopFillPlan]>,
     row_copies: Box<[RowCopy]>,
@@ -497,6 +511,7 @@ struct ScriptBuilder {
     calls: Vec<CallPlan>,
     call_args: Vec<CallArg>,
     cg_args: Vec<CgArg>,
+    cgacts: Vec<CgActPlan>,
     varinfos: Vec<VarInfoPlan>,
     loop_fills: Vec<LoopFillPlan>,
     windows: archive::WindowPlans,
@@ -1250,6 +1265,7 @@ impl Vm {
             calls: builder.calls.into_boxed_slice(),
             call_args: builder.call_args.into_boxed_slice(),
             cg_args: builder.cg_args.into_boxed_slice(),
+            cgacts: builder.cgacts.into_boxed_slice(),
             varinfos: builder.varinfos.into_boxed_slice(),
             loop_fills: builder.loop_fills.into_boxed_slice(),
             cmds: std::iter::repeat_with(|| None).take(count).collect(),
@@ -1344,11 +1360,21 @@ impl Vm {
                     .boot
                     .yscm
                     .command(group.opcode)
-                    .is_some_and(|d| d.name == "CG")
+                    .is_some_and(|d| matches!(d.name.as_str(), "CG" | "CGACT"))
                     && !windows.is_empty() =>
             {
-                self.compile_cg(group.opcode, windows, script, builder)
-                    .unwrap_or(Plan::Generic)
+                if self
+                    .tables
+                    .boot
+                    .yscm
+                    .command(group.opcode)
+                    .is_some_and(|d| d.name == "CG")
+                {
+                    self.compile_cg(group.opcode, windows, script, builder)
+                } else {
+                    self.compile_cgact(group.opcode, windows, script, builder)
+                }
+                .unwrap_or(Plan::Generic)
             }
             HandlerKind::Go if !windows.is_empty() => (|| {
                 let instrs = self.decode_window_strict(payload(&windows[0]))?;
@@ -1677,6 +1703,122 @@ impl Vm {
             args_start,
             args_len,
         })
+    }
+
+    fn compile_cgact(
+        &self,
+        opcode: u8,
+        windows: &[WindowRec],
+        script: &ScriptFile,
+        builder: &mut ScriptBuilder,
+    ) -> Option<Plan> {
+        let decl = self.tables.boot.yscm.command(opcode)?;
+        let mark = builder.checkpoint();
+        let args_mark = builder.cg_args.len();
+        let result = (|| {
+            let args_start = u32::try_from(builder.cg_args.len()).ok()?;
+            let mut id_starts = [0u32; 4];
+            let mut id_lens = [0u16; 4];
+            let mut id_slots = [0u8; 4];
+            let mut idno_starts = [0u32; 4];
+            let mut idno_lens = [0u16; 4];
+            let mut idno_slots = [0u8; 4];
+            for w in windows {
+                if w.length == 0 {
+                    continue;
+                }
+                let name = decl
+                    .params
+                    .get(usize::from(w.kind))
+                    .map(|p| p.name.as_str())
+                    .filter(|n| !n.is_empty())?;
+                let comp = (w.slot >> 8) as u32;
+                if comp > 2 {
+                    return None;
+                }
+                let instrs = self.decode_window_strict(script.window_payload(w))?;
+                let id_index = match name {
+                    "ID" => Some(0),
+                    "ID2" => Some(1),
+                    "ID3" => Some(2),
+                    "ID4" => Some(3),
+                    _ => None,
+                };
+                if let Some(index) = id_index {
+                    if id_lens[index] != 0 {
+                        return None;
+                    }
+                    let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
+                    id_starts[index] = start;
+                    id_lens[index] = u16::from(len);
+                    id_slots[index] = w.kind;
+                    continue;
+                }
+                let idno_index = match name {
+                    "IDNO" => Some(0),
+                    "IDNO2" => Some(1),
+                    "IDNO3" => Some(2),
+                    "IDNO4" => Some(3),
+                    _ => None,
+                };
+                if let Some(index) = idno_index {
+                    if idno_lens[index] != 0 {
+                        return None;
+                    }
+                    let (start, len) = self
+                        .materialize_expr(self.compile_expr_instrs(&instrs, builder)?, builder)?;
+                    idno_starts[index] = start;
+                    idno_lens[index] = len;
+                    idno_slots[index] = w.kind;
+                    continue;
+                }
+                let int_mark = builder.checkpoint();
+                let expr = match self.compile_expr_instrs(&instrs, builder) {
+                    Some(e) => CallArgExpr::Int(e),
+                    None => {
+                        builder.rollback(int_mark);
+                        if let Some(bytes) = self.decode_str_literal(&instrs) {
+                            CallArgExpr::StrLit(builder.add_str(&bytes)?)
+                        } else if let Some(var) = crate::expr::single_value_var(&instrs) {
+                            if var.space == VarSpace::Dollar && var.id >= self.sys_count {
+                                CallArgExpr::StrVar(var)
+                            } else {
+                                return None;
+                            }
+                        } else {
+                            let (start, len) = self.compile_str_expr_checked(&instrs, builder)?;
+                            CallArgExpr::StrParts { start, len }
+                        }
+                    }
+                };
+                builder.cg_args.push(CgArg {
+                    slot: w.kind,
+                    comp: comp as u8,
+                    expr,
+                });
+            }
+            if id_lens[0] == 0 {
+                return None;
+            }
+            let args_len = u8::try_from(builder.cg_args.len() - args_start as usize).ok()?;
+            let index = u32::try_from(builder.cgacts.len()).ok()?;
+            builder.cgacts.push(CgActPlan {
+                id_starts,
+                id_lens,
+                id_slots,
+                idno_starts,
+                idno_lens,
+                idno_slots,
+                args_start,
+                args_len,
+            });
+            Some(Plan::CgAct(index))
+        })();
+        if result.is_none() {
+            builder.rollback(mark);
+            builder.cg_args.truncate(args_mark);
+        }
+        result
     }
 
     fn compile_let(
@@ -2188,6 +2330,38 @@ impl Vm {
         }
     }
 
+    fn eval_compiled_cg_arg(
+        &self,
+        st: &ExecState,
+        script_id: u32,
+        arg: &CgArg,
+    ) -> Option<ArgValue> {
+        let table = self.compiled.get(script_id as usize)?.as_ref()?;
+        let value = match arg.expr {
+            CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
+            CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
+            CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
+            CallArgExpr::StrParts { start: ps, len: pl } => {
+                let mut buf = Vec::new();
+                self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
+                    .then_some(())
+                    .or(None)?;
+                Value::Str(buf)
+            }
+        };
+        let (value, offset) = match (arg.comp, value) {
+            (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
+            (2, Value::Float(f)) => (Value::Float(-f), true),
+            (c, other) => (other, c != 0),
+        };
+        Some(ArgValue {
+            slot: arg.slot,
+            value,
+            reference: None,
+            offset,
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn apply_compiled_cg(
         &mut self,
@@ -2222,33 +2396,7 @@ impl Vm {
             && idno_value.is_some()
             && (|| -> Option<()> {
                 for arg in &table.cg_args[start..start + usize::from(args_len)] {
-                    let value = match arg.expr {
-                        CallArgExpr::Int(expr) => {
-                            Value::Int(self.eval_expr_ref(st, script_id, expr)?)
-                        }
-                        CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
-                        CallArgExpr::StrVar(var) => {
-                            Value::Str(self.store.scalar_str(var)?.to_vec())
-                        }
-                        CallArgExpr::StrParts { start: ps, len: pl } => {
-                            let mut buf = Vec::new();
-                            self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
-                                .then_some(())
-                                .or(None)?;
-                            Value::Str(buf)
-                        }
-                    };
-                    let (value, offset) = match (arg.comp, value) {
-                        (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
-                        (2, Value::Float(f)) => (Value::Float(-f), true),
-                        (c, other) => (other, c != 0),
-                    };
-                    args.push(ArgValue {
-                        slot: arg.slot,
-                        value,
-                        reference: None,
-                        offset,
-                    });
+                    args.push(self.eval_compiled_cg_arg(st, script_id, arg)?);
                 }
                 Some(())
             })()
@@ -2273,6 +2421,104 @@ impl Vm {
         }
         id_buf.clear();
         self.str_scratch = id_buf;
+        args.clear();
+        self.domain_args_scratch = args;
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn apply_compiled_cgact(
+        &mut self,
+        st: &ExecState,
+        script_id: u32,
+        pc: u32,
+        index: u32,
+    ) -> bool {
+        if self.other.is_some() || self.graphics_host.is_none() {
+            return false;
+        }
+        let Some(CgActPlan {
+            id_starts,
+            id_lens,
+            id_slots,
+            idno_starts,
+            idno_lens,
+            idno_slots,
+            args_start,
+            args_len,
+        }) = self
+            .compiled
+            .get(script_id as usize)
+            .and_then(Option::as_ref)
+            .and_then(|table| table.cgacts.get(index as usize))
+            .copied()
+        else {
+            return false;
+        };
+        let mut ids: [Vec<u8>; 4] = Default::default();
+        for (index, (&start, &len)) in id_starts.iter().zip(&id_lens).enumerate() {
+            if len != 0
+                && !self.eval_str_parts_into(st, script_id, start, len as u8, &mut ids[index])
+            {
+                return false;
+            }
+        }
+        let mut idnos = [None; 4];
+        for (index, (&start, &len)) in idno_starts.iter().zip(&idno_lens).enumerate() {
+            if len != 0 {
+                let Some(value) = self.eval_expr_stack_at(st, script_id, start, len) else {
+                    return false;
+                };
+                idnos[index] = Some(value);
+            }
+        }
+        let mut args = std::mem::take(&mut self.domain_args_scratch);
+        args.clear();
+        let ok = (|| -> Option<()> {
+            for index in 0..4 {
+                if id_lens[index] != 0 {
+                    args.push(ArgValue {
+                        slot: id_slots[index],
+                        value: Value::Str(std::mem::take(&mut ids[index])),
+                        reference: None,
+                        offset: false,
+                    });
+                }
+            }
+            for index in 0..4 {
+                if idno_lens[index] != 0 {
+                    args.push(ArgValue {
+                        slot: idno_slots[index],
+                        value: Value::Int(idnos[index]?),
+                        reference: None,
+                        offset: false,
+                    });
+                }
+            }
+            let table = self.compiled.get(script_id as usize)?.as_ref()?;
+            let start = args_start as usize;
+            for arg in &table.cg_args[start..start + usize::from(args_len)] {
+                args.push(self.eval_compiled_cg_arg(st, script_id, arg)?);
+            }
+            Some(())
+        })()
+        .is_some();
+        if !ok {
+            args.clear();
+            self.domain_args_scratch = args;
+            return false;
+        }
+        let frame = self.frame;
+        if let Some(host) = self.graphics_host.as_mut() {
+            host.apply_domain(
+                Domain::Graphics,
+                "CGACT",
+                &args,
+                frame,
+                Some(script_id),
+                Some(pc),
+            );
+        }
         args.clear();
         self.domain_args_scratch = args;
         true
@@ -3147,6 +3393,13 @@ impl Vm {
                 if self.apply_compiled_cg(
                     st, script_id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len,
                 ) {
+                    Ok(Some(StepOutcome::Continue))
+                } else {
+                    Ok(None)
+                }
+            }
+            Plan::CgAct(index) => {
+                if self.apply_compiled_cgact(st, script_id, pc, index) {
                     Ok(Some(StepOutcome::Continue))
                 } else {
                     Ok(None)

@@ -71,6 +71,7 @@ CG / CGACT / WORD / SAVE
 - 每个融合/链接前缀只执行一次。`--unfused`、`--pump-cap 200000` 及组合对照 PC、变量、栈、返回值、事件、等待、调度和首差；`--native-profile` 关闭时无额外分配。
 - `LetStrParts`/`DeclareStrParts` 可进入普通及分段原生循环和直接链。原生写入复用 `eval_str_parts_into` 与同一 scratch，字面量、变量、数组、系统字符串和整数十进制共用既有语义；求值或写入失败不推进当前 PC，已成功前缀保持一次提交并由后续原路径恢复。
 - 预绑定 `Plan::Cg` 使用同一原生规则。运行时 IR 与生成代码共享 `apply_compiled_cg`，包括动态 ID/IDNO、参数值、offset/取负、scratch 回收和宿主调用；失败时不推进当前 PC，不能在原生块外重复执行已成功 CG。
+- `Plan::CgAct(index)` 将四组 ID/IDNO、slot 和参数存于 `CgActPlan` 表，保持 `Op<=24` 字节。运行时与原生共享 `apply_compiled_cgact`，只构造一条宿主 CGACT；固定关键字优先级、一次 ID 解析、冻结和像素操作仍由 `GfxState` 执行。PGO 对直接 CGACT 使用 100 次最低命中及独立成本权重，保留原 960 块并增加最多 32 块，避免新增站点挤掉旧热点。
 
 ### 资产与长帧
 
@@ -160,3 +161,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - G050h：按 `render_compositor_vectors.json`/`render_residual_vectors.json` 修正空文件扩展画布及 CGINFO[COLOR] 本地坐标。专项覆盖 3×3、7×5、1×4、4×1，首像素透明灰、其余黑色扩展区，RECTPAINT2 后仅 Alpha 改变；图层 X/Y=10/20 时本地 `(0,0)` 仍可读，世界 `(10,20)` 越界返回 −1。独立 Model 同步非均匀空白画布，MEIDO=0 验证有效 Snapshot 不被快速路径跳过。
 - 全目标检查及 engine/gfx/render 210/50/132 项通过，GPU 命令矩阵 28.01s 通过。固定 10,000 组、新增 `[2760000,2810000)` 50,000 组 19,758,965 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797241980987464000,incremental-2760000-2810000-1797242004032819000}.tsv`。AOT `save_roundtrip` 21.81s 通过。
 - `target/aot2/g050h-aot.CMhX1n` 与 `g050h-unfused.5ldaf7` 四场景 critical=0，normal generic/unbound/lowered=0；二者及 G051b 基线的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 仍为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`。
+- G051c：`target/aot2/g051c/cgact.rs` 使用索引化 CgActPlan，默认 PGO 合并 13 个低阈值真实站点；生成 960+13 块，11 个站点执行 7,852 次。原生指令 153,339,881→153,356,175（+16,294），动态占比 89.3257%→89.3351%；归档减少 7,940、绑定运行时减少 8,354，原生链增加 7,852。Rust 778,473→783,457 字节，YUIR 11,039,026→11,084,599 字节。低阈值采集入口为 `YU_AOT_PROFILE_MIN`，报告为 `target/aot2/g051c-fresh-profile.HToj5s`。
+- 全目标检查通过；yu-rt 默认/AOT 231/233 项、engine/gfx/render 210/51/132 项通过。固定 10,000 组、新增 `[2810000,2860000)` 50,000 组 19,759,399 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797245510994044000,incremental-2810000-2860000-1797245537141626000}.tsv`。AOT `save_roundtrip` 22.15s 通过。
+- `target/aot2/g051c-final-aot.CpMS0S` 与 `g051c-final-unfused.NsGvVr`、`g051c-capped.CxY6gf` 与 `g051c-capped-unfused.oVQ3NQ` 的 opcode、审计、逻辑命令和诊断一致；critical=0，normal generic/unbound/lowered=0，精灵图哈希不变。

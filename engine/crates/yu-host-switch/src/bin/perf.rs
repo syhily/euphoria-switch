@@ -3373,8 +3373,12 @@ fn main() {
             }
         }
         let mut data = String::new();
+        let minimum = std::env::var("YU_AOT_PROFILE_MIN")
+            .ok()
+            .and_then(|value| value.parse::<u64>().ok())
+            .unwrap_or(2000);
         for ((id, pc), count) in hits {
-            if count < 2000 {
+            if count < minimum {
                 continue;
             }
             writeln!(data, "{id}\t{pc}\t{count}").unwrap();

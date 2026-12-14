@@ -64,6 +64,22 @@ impl<T: Wire> Wire for Vec<T> {
         (0..count).map(|_| T::get(input)).collect()
     }
 }
+impl<T: Wire, const N: usize> Wire for [T; N] {
+    fn put(&self, out: &mut Vec<u8>) {
+        for value in self {
+            value.put(out);
+        }
+    }
+
+    fn get(input: &mut &[u8]) -> Option<Self> {
+        let mut values = Vec::with_capacity(N);
+        for _ in 0..N {
+            values.push(T::get(input)?);
+        }
+        values.try_into().ok()
+    }
+}
+
 impl Wire for (u32, u32) {
     fn put(&self, out: &mut Vec<u8>) {
         self.0.put(out);
@@ -189,6 +205,16 @@ record!(CallPlan {
     args_len
 });
 record!(CgArg { slot, comp, expr });
+record!(CgActPlan {
+    id_starts,
+    id_lens,
+    id_slots,
+    idno_starts,
+    idno_lens,
+    idno_slots,
+    args_start,
+    args_len
+});
 record!(VarInfoPlan { set, target, kind });
 record!(LoopFillPlan {
     limit,
@@ -208,6 +234,7 @@ record!(ScriptBuilder {
     calls,
     call_args,
     cg_args,
+    cgacts,
     varinfos,
     loop_fills,
     windows
@@ -238,6 +265,7 @@ variants!(Plan {
     19=>DeclareStrLit{var,span},20=>DeclareStrVar{dst,src},21=>DeclareStrParts{var,start,len},
     22=>Cg{id_start,id_len,idno_start,idno_len,args_start,args_len},23=>Go(label),24=>Gosub(index),
     25=>Return{rets_start,rets_len},26=>VarInfo(index),27=>Shift{var,pos,push},
+    28=>CgAct(index),
 });
 
 pub(super) fn abi(vm: &Vm) -> String {

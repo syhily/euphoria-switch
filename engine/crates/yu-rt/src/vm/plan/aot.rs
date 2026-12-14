@@ -36,6 +36,7 @@ enum Sink {
         args_start: u32,
         args_len: u8,
     },
+    CgAct(u32),
     Branch(u32, u32, u8),
     Else(u32),
     EndIf,
@@ -118,6 +119,14 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                 args_start,
                 args_len,
             },
+        });
+    }
+    if let Plan::CgAct(index) = op.plan {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::CgAct(index),
         });
     }
     let string = match op.plan {
@@ -307,6 +316,7 @@ fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Vec<Statem
             | Sink::Shift(..)
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
+            | Sink::CgAct(_)
             | Sink::Else(..)
             | Sink::Blend
             | Sink::Call(..)
@@ -640,6 +650,7 @@ fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
                 | Sink::Shift(..)
                 | Sink::StrParts { .. }
                 | Sink::Cg { .. }
+                | Sink::CgAct(_)
                 | Sink::EndIf
         );
         out.push(stmt);
@@ -717,7 +728,10 @@ impl Vm {
                 if let Plan::Loop { end_pc, .. } = ops[pc].plan {
                     hits = hits.max(counts.get(&(id, end_pc as usize)).copied().unwrap_or(0));
                 }
-                if pc < covered_until && (hits < 10000 || resume_sites.contains(&pc)) {
+                let cgact_op = matches!(ops[pc].plan, Plan::CgAct(_));
+                if pc < covered_until
+                    && ((hits < 10000 && !(cgact_op && hits >= 100)) || resume_sites.contains(&pc))
+                {
                     continue;
                 }
                 let body = native_block(&ops, &builder, &[], pc);
@@ -727,12 +741,15 @@ impl Vm {
                 let end = pc + body.len();
                 eligible += end.saturating_sub(covered_until.max(pc));
                 covered_until = covered_until.max(end);
-                if hits >= 2000 {
+                let cgact = cgact_op;
+                if hits >= 2000 || (cgact && hits >= 100) {
                     let shifts = body
                         .iter()
                         .filter(|s| matches!(s.sink, Sink::Shift(..)))
                         .count();
-                    let score = hits.saturating_mul(shifts.max(1) as u64);
+                    let score = hits
+                        .saturating_mul(shifts.max(1) as u64)
+                        .saturating_mul(if cgact { 32 } else { 1 });
                     if is_fragmented_loop(&body) {
                         resume_sites.insert(pc);
                         resume_sites.extend(
@@ -748,7 +765,19 @@ impl Vm {
         }
         selected.sort_by_key(|(score, id, pc, _)| (std::cmp::Reverse(*score), *id, *pc));
         let candidates = selected.len();
-        selected.truncate(960);
+        let mut primary = Vec::new();
+        let mut cgact = Vec::new();
+        for row in selected {
+            if matches!(row.3.first().map(|s| &s.sink), Some(Sink::CgAct(_))) {
+                cgact.push(row);
+            } else {
+                primary.push(row);
+            }
+        }
+        primary.truncate(960);
+        cgact.truncate(32);
+        selected = primary;
+        selected.extend(cgact);
         if selected.is_empty() {
             return Err(diag::fatal(
                 code::rt::SCRIPT_ERROR,
@@ -877,6 +906,7 @@ fn emit_links(
             | Sink::Shift(..)
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
+            | Sink::CgAct(_)
             | Sink::EndIf => {}
             _ => targets.clear(),
         }
@@ -1114,6 +1144,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 out,
                 "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len})?;"
             ),
+            Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
             Sink::Branch(alt, end, opcode) => writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;"),
             Sink::Else(next) => writeln!(
                 out,
@@ -1159,6 +1190,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 | Sink::Shift(..)
                 | Sink::StrParts { .. }
                 | Sink::Cg { .. }
+                | Sink::CgAct(_)
                 | Sink::EndIf
         ) {
             writeln!(out, "st.pc={};", here + 1).unwrap();
@@ -1252,6 +1284,7 @@ fn emit_fragmented_statement(
             out,
             "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len})?;"
         ),
+        Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
         Sink::Branch(alt, end, opcode) => {
             writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;")
         }
@@ -1286,6 +1319,7 @@ fn emit_fragmented_statement(
             | Sink::Shift(..)
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
+            | Sink::CgAct(_)
     ) {
         writeln!(out, "st.pc={};", here + 1).unwrap();
     }
@@ -1555,6 +1589,12 @@ fn cg(
         st, id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len,
     )
     .then_some(())
+}
+
+#[cfg(yu_aot)]
+#[allow(clippy::too_many_arguments)]
+fn cgact(vm: &mut Vm, st: &ExecState, id: u32, pc: u32, index: u32) -> Option<()> {
+    vm.apply_compiled_cgact(st, id, pc, index).then_some(())
 }
 
 #[cfg(yu_aot)]
@@ -2072,6 +2112,29 @@ mod tests {
             generated.clear();
             emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
             assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4)?;"));
+            assert!(generated.contains("st.pc=42;"));
+        }
+    }
+
+    #[test]
+    fn compiled_cgact_stays_in_native_blocks_and_advances_pc() {
+        let cgact = Op {
+            opcode: 2,
+            plan: Plan::CgAct(7),
+        };
+        let ops = [scalar(ExprRef::Const(7)), cgact, scalar(ExprRef::Const(9))];
+        let body = block(&ops, &[], 0);
+        assert_eq!(body.len(), 3);
+        assert!(matches!(body[1].sink, Sink::CgAct(7)));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 40, &body);
+            assert!(generated.contains("cgact(vm,st,0,41,"));
+            assert!(generated.contains("st.pc=42;"));
+            generated.clear();
+            emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
+            assert!(generated.contains("cgact(vm,st,0,41,"));
             assert!(generated.contains("st.pc=42;"));
         }
     }
