@@ -674,6 +674,7 @@ impl Vm {
         let mut selected = Vec::new();
         let mut control_ends = std::collections::BTreeMap::new();
         let mut return_sites = std::collections::BTreeMap::new();
+        let mut call_targets = std::collections::BTreeMap::new();
         let mut total = 0;
         let mut eligible = 0;
         let mut missing = 0;
@@ -689,6 +690,14 @@ impl Vm {
             self.tables.load_script(self.src.as_ref(), id)?;
             let (ops, mut builder) = self.lower_script(id);
             let sites = local_return_sites(id, &ops, &builder);
+            for (pc, op) in ops.iter().enumerate() {
+                let Plan::Gosub(index) = op.plan else {
+                    continue;
+                };
+                if let Some(call) = builder.calls.get(index as usize) {
+                    call_targets.insert((id, pc), call.target);
+                }
+            }
             if !sites.is_empty() {
                 return_sites.insert(id, sites);
             }
@@ -813,7 +822,13 @@ impl Vm {
         for (_, id, pc, body) in &selected {
             emit(&mut code, *id, *pc, body);
         }
-        let links = emit_links(&mut code, &selected, &control_ends, &return_sites);
+        let links = emit_links(
+            &mut code,
+            &selected,
+            &control_ends,
+            &return_sites,
+            &call_targets,
+        );
         eprintln!("yu-aot: linked_entries={}", links.len());
         code.push_str("fn entries(id:u32)-> &'static [Entry<'static>] {match id {\n");
         for id in selected
@@ -854,6 +869,7 @@ fn emit_links(
     selected: &[(u64, u32, usize, Vec<Statement>)],
     control_ends: &std::collections::BTreeMap<(u32, usize), usize>,
     return_sites: &std::collections::BTreeMap<u32, std::collections::BTreeSet<usize>>,
+    call_targets: &std::collections::BTreeMap<(u32, usize), LabelTarget>,
 ) -> std::collections::BTreeMap<(u32, usize), Vec<usize>> {
     use std::collections::BTreeMap;
     const MAX_DEPTH: usize = 8;
@@ -870,6 +886,7 @@ fn emit_links(
         }
         let next = pc + body.len();
         let is_return = matches!(body.last().unwrap().sink, Sink::Return(..));
+        let is_call = matches!(body.last().unwrap().sink, Sink::Call(..));
         let mut targets = vec![next];
         match body.last().unwrap().sink {
             Sink::Branch(alt, end, fused) => {
@@ -894,6 +911,14 @@ fn emit_links(
                     targets.push(end);
                 }
             }
+            Sink::Call(..) => {
+                targets.clear();
+                if let Some(target) = call_targets.get(&(*id, *pc)) {
+                    if target.script_id == *id {
+                        targets.push(target.pc as usize);
+                    }
+                }
+            }
             Sink::Return(..) => {
                 targets.clear();
                 if let Some(sites) = return_sites.get(id) {
@@ -912,7 +937,7 @@ fn emit_links(
         }
         targets.dedup();
         targets.retain(|&to| {
-            if is_return {
+            if is_return || is_call {
                 entry_ops.contains_key(&(*id, to))
             } else {
                 depths
@@ -938,7 +963,7 @@ fn emit_links(
         .unwrap();
         writeln!(code, "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{").unwrap();
         for &to in &targets {
-            let (depth, op) = if is_return {
+            let (depth, op) = if is_return || is_call {
                 (
                     depths.get(&(*id, to)).map_or(0, |entry| entry.0),
                     entry_ops[&(*id, to)],
@@ -946,7 +971,7 @@ fn emit_links(
             } else {
                 depths[&(*id, to)]
             };
-            if depth > 1 {
+            if depth > 1 && !is_call {
                 writeln!(code, "{to}=>link_{id}_{to}(vm,st,c),").unwrap();
             } else {
                 writeln!(code, "{to}=>c.step(vm,st,{id},{to},{op},block_{id}_{to}),").unwrap();
@@ -2285,6 +2310,7 @@ mod tests {
             &selected[..3],
             &[((0, 3), 4)].into(),
             &std::collections::BTreeMap::new(),
+            &std::collections::BTreeMap::new(),
         );
         assert_eq!(blend_links.get(&(0, 2)), Some(&vec![4]));
         assert!(blend_code.contains("fn link_0_2"));
@@ -2294,6 +2320,7 @@ mod tests {
             &mut else_code,
             &selected[3..],
             &[((0, 5), 7)].into(),
+            &std::collections::BTreeMap::new(),
             &std::collections::BTreeMap::new(),
         );
         assert_eq!(else_links.get(&(0, 5)), Some(&vec![7]));
@@ -2322,12 +2349,48 @@ mod tests {
             &selected,
             &std::collections::BTreeMap::new(),
             &return_sites,
+            &std::collections::BTreeMap::new(),
         );
         assert_eq!(links.get(&(0, 10)), Some(&vec![5, 15]));
         assert!(generated.contains("fn link_0_10"));
         assert!(generated.contains("5=>c.step(vm,st,0,5,7,block_0_5)"));
         assert!(generated.contains("15=>c.step(vm,st,0,15,7,block_0_15)"));
         assert!(!generated.contains("block_0_20"));
+    }
+
+    #[cfg(not(target_os = "horizon"))]
+    #[test]
+    fn call_links_enter_only_selected_same_script_callees() {
+        let stmt = |sink| Statement {
+            opcode: 7,
+            regs: Vec::new(),
+            result: 0,
+            sink,
+        };
+        let selected = vec![
+            (200_000, 0, 5, vec![stmt(Sink::Call(0))]),
+            (200_000, 0, 10, vec![stmt(Sink::Call(1))]),
+            (200_000, 0, 20, vec![stmt(Sink::EndIf)]),
+        ];
+        let target = |script_id| LabelTarget {
+            script_id,
+            pc: 20,
+            base_a: 0,
+            base_b: 0,
+        };
+        let call_targets = [((0, 5), target(0)), ((0, 10), target(1))].into();
+        let mut generated = String::new();
+        let links = emit_links(
+            &mut generated,
+            &selected,
+            &std::collections::BTreeMap::new(),
+            &std::collections::BTreeMap::new(),
+            &call_targets,
+        );
+        assert_eq!(links.get(&(0, 5)), Some(&vec![20]));
+        assert!(!links.contains_key(&(0, 10)));
+        assert!(generated.contains("20=>c.step(vm,st,0,20,7,block_0_20)"));
+        assert!(!generated.contains("20=>link_0_20"));
     }
 
     #[test]
