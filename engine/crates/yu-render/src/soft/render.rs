@@ -1143,6 +1143,9 @@ fn compose_screen_snapshot(
             for op in &pass.ops {
                 draw_op(textures, snapshots, &snap_frame, op, &mut surface, st);
             }
+            for px in surface.rgba.chunks_exact_mut(4) {
+                px[3] = 255;
+            }
             st.offscreens.insert(id.clone(), surface);
         }
         let screen_pass = snap_frame

@@ -3931,6 +3931,7 @@ impl GfxState {
         let mut x = prev_x;
         let mut y = prev_y;
         let mut z = prev_z;
+        let mut has_z = false;
 
         for a in args {
             let Some(name) = self
@@ -3978,27 +3979,36 @@ impl GfxState {
                         _ => return FastCg::Miss,
                     };
                     z = if a.offset { z + n } else { n };
+                    has_z = true;
                 }
                 _ => return FastCg::Miss,
             }
         }
 
+        let layer_id = node.layer.id.clone();
+        let needs_z_reinsert =
+            has_z && (z != prev_z || self.has_later_same_z_sibling(&layer_id, z));
         if pending_visible == prev_pending_visible
             && pending_alpha == prev_pending_alpha
             && x.to_bits() == prev_x.to_bits()
             && y.to_bits() == prev_y.to_bits()
-            && z == prev_z
+            && !needs_z_reinsert
         {
             return FastCg::NoOp;
         }
+        let next_seq = needs_z_reinsert.then(|| self.next_seq());
+        let node = self
+            .nodes
+            .get_mut(&layer_id)
+            .expect("node verified present above");
         let layer = Arc::make_mut(&mut node.layer);
         (layer.pending_visible, layer.pending_visible_dirty) = pending_visible;
         (layer.pending_alpha, layer.pending_alpha_dirty) = pending_alpha;
         layer.transform.x = x;
         layer.transform.y = y;
         layer.z = z;
-        if z != prev_z {
-            let layer_id = node.layer.id.clone();
+        if let Some(seq) = next_seq {
+            layer.seq = seq;
             self.invalidate_order(&layer_id);
         }
         FastCg::Changed
@@ -4139,16 +4149,23 @@ impl GfxState {
                     ),
                 );
             }
-            let (diags, order_changed) = {
+            let has_z = existing.is_some() && params.iter().any(|(name, _, _)| &**name == "Z");
+            let (diags, prev_z, new_z, alpha_changed) = {
                 let node = self
                     .nodes
                     .get_mut(&parsed.path)
                     .expect("group just ensured");
                 let prev = (node.layer.alpha > 0, node.layer.z);
                 let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, true, None);
-                (diags, (node.layer.alpha > 0, node.layer.z) != prev)
+                (
+                    diags,
+                    prev.1,
+                    node.layer.z,
+                    (node.layer.alpha > 0) != prev.0,
+                )
             };
-            if order_changed {
+            let z_reordered = has_z && self.reinsert_z_tail(&parsed.path, prev_z, new_z);
+            if alpha_changed || z_reordered || new_z != prev_z {
                 self.invalidate_order(&parsed.path);
             }
             for d in diags {
@@ -4307,7 +4324,8 @@ impl GfxState {
         } else {
             None
         };
-        let (diags, order_changed) = {
+        let has_z = existing.is_some() && params.iter().any(|(name, _, _)| &**name == "Z");
+        let (diags, prev_z, new_z, alpha_changed) = {
             let node = self
                 .nodes
                 .get_mut(&parsed.path)
@@ -4315,9 +4333,15 @@ impl GfxState {
             let prev = (node.layer.alpha > 0, node.layer.z);
             let diags =
                 apply_layer_params(Arc::make_mut(&mut node.layer), params, false, copy_rect);
-            (diags, (node.layer.alpha > 0, node.layer.z) != prev)
+            (
+                diags,
+                prev.1,
+                node.layer.z,
+                (node.layer.alpha > 0) != prev.0,
+            )
         };
-        if order_changed {
+        let z_reordered = has_z && self.reinsert_z_tail(&parsed.path, prev_z, new_z);
+        if alpha_changed || z_reordered || new_z != prev_z {
             self.invalidate_order(&parsed.path);
         }
         for d in diags {
@@ -7982,6 +8006,36 @@ impl GfxState {
             .into()
     }
 
+    fn has_later_same_z_sibling(&self, id: &LayerId, z: i64) -> bool {
+        let Some(node) = self.nodes.get(id) else {
+            return false;
+        };
+        let seq = node.layer.seq;
+        let siblings = match node.parent.as_ref().and_then(|p| self.nodes.get(p)) {
+            Some(parent) => &parent.children,
+            None => &self.roots,
+        };
+        siblings.iter().any(|sib_id| {
+            sib_id != id
+                && self
+                    .nodes
+                    .get(sib_id)
+                    .is_some_and(|sib| sib.layer.z == z && sib.layer.seq > seq)
+        })
+    }
+
+    fn reinsert_z_tail(&mut self, id: &LayerId, prev_z: i64, new_z: i64) -> bool {
+        if new_z == prev_z && !self.has_later_same_z_sibling(id, new_z) {
+            return false;
+        }
+        let seq = self.next_seq();
+        if let Some(node) = self.nodes.get_mut(id) {
+            Arc::make_mut(&mut node.layer).seq = seq;
+            return true;
+        }
+        false
+    }
+
     fn invalidate_order(&self, id: &LayerId) {
         self.frame_order.borrow_mut().take();
         let Some(parent) = self.nodes.get(id).and_then(|n| n.parent.as_ref()) else {
@@ -10753,6 +10807,52 @@ mod alpha_zero_leaf_tests {
             screen_layer_ids(&state.frame()),
             vec![a.display(), c.display(), b.display()],
             "after a Z change it reorders by the new order"
+        );
+    }
+
+    #[test]
+    fn cg_z_update_reinserts_at_tail_of_target_z_bucket() {
+        let mut state = state();
+        let a = add(&mut state, "A", 256, 10);
+        let b = add(&mut state, "B", 256, 20);
+        let c = add(&mut state, "C", 256, 20);
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            vec![a.display(), b.display(), c.display()]
+        );
+
+        state.apply_cg_resolved(
+            b"A",
+            None,
+            &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)],
+        );
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            vec![b.display(), c.display(), a.display()],
+            "moving A into Z=20 places it at the tail, matching 0x429ecc -> 0x457c44"
+        );
+
+        state.apply_cg_resolved(
+            b"B",
+            None,
+            &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)],
+        );
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            vec![c.display(), a.display(), b.display()],
+            "re-assigning B to its existing Z=20 moves it to the tail"
+        );
+
+        let before = state.frame();
+        state.apply_cg_resolved(
+            b"B",
+            None,
+            &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)],
+        );
+        let after = state.frame();
+        assert!(
+            before.same_output(&after),
+            "re-assigning the tail layer to its own Z leaves frame output unchanged"
         );
     }
 
