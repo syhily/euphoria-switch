@@ -28,6 +28,14 @@ pub type GpuTexture = TexRef;
 
 const MOVIE_SLOTS: usize = 4;
 
+const FROZEN_CACHE_CAP: usize = 8;
+
+struct FrozenEntry {
+    pixels: Rc<yu_gfx::surface::Texture>,
+    texture: Rc<GpuTexture>,
+    used: u64,
+}
+
 #[derive(Clone, Copy, Default)]
 struct MovieSlot {
     frame: Option<u32>,
@@ -49,6 +57,8 @@ pub struct TextureCache {
     solid_id: Option<u64>,
 
     solid_fills: BTreeMap<[u8; 4], u64>,
+    frozen_assets: BTreeMap<(Vec<u8>, u64), FrozenEntry>,
+    frozen_clock: u64,
 
     pub total_upload_bytes: u64,
 
@@ -70,6 +80,8 @@ impl TextureCache {
             movie_slots: BTreeMap::new(),
             solid_id: None,
             solid_fills: BTreeMap::new(),
+            frozen_assets: BTreeMap::new(),
+            frozen_clock: 0,
             total_upload_bytes: 0,
             asset_upload_bytes: 0,
             asset_upload_us: 0,
@@ -140,6 +152,39 @@ impl TextureCache {
             return Ok(self.shared(id).expect("resident texture"));
         }
         let pixels = asset.pixels();
+        let hash = crate::core::content_hash_rgba(pixels.width, pixels.height, &pixels.rgba);
+        let key = (asset.key.to_vec(), hash);
+        self.frozen_clock = self.frozen_clock.saturating_add(1);
+        let used = self.frozen_clock;
+        if let Some(entry) = self.frozen_assets.get_mut(&key) {
+            if entry.pixels.width == pixels.width
+                && entry.pixels.height == pixels.height
+                && entry.pixels.rgba == pixels.rgba
+            {
+                entry.used = used;
+                if self.asset_timing {
+                    log::warn!(
+                        target: "yu-render",
+                        "[asset] frozen cache hit key={} size={}x{} hash={hash:016x}",
+                        String::from_utf8_lossy(&asset.key),
+                        pixels.width,
+                        pixels.height,
+                    );
+                }
+                return Ok(Rc::clone(&entry.texture));
+            }
+        }
+        if self.asset_timing {
+            log::warn!(
+                target: "yu-render",
+                "[asset] frozen upload key={} size={}x{} bytes={} hash={hash:016x}",
+                String::from_utf8_lossy(&asset.key),
+                pixels.width,
+                pixels.height,
+                pixels.rgba.len(),
+            );
+        }
+        let started = std::time::Instant::now();
         let id = self.upload(
             ctx,
             pixels.width,
@@ -147,10 +192,32 @@ impl TextureCache {
             &pixels.rgba,
             "frozen asset",
         )?;
+        self.asset_upload_us = self
+            .asset_upload_us
+            .saturating_add(started.elapsed().as_micros() as u64);
         self.asset_upload_bytes = self
             .asset_upload_bytes
             .saturating_add(pixels.rgba.len() as u64);
-        Ok(self.textures.remove(&id).expect("uploaded frozen texture"))
+        let texture = self.textures.remove(&id).expect("uploaded frozen texture");
+        if self.frozen_assets.len() >= FROZEN_CACHE_CAP {
+            let oldest = self
+                .frozen_assets
+                .iter()
+                .min_by_key(|(_, entry)| entry.used)
+                .map(|(key, _)| key.clone());
+            if let Some(oldest) = oldest {
+                self.frozen_assets.remove(&oldest);
+            }
+        }
+        self.frozen_assets.insert(
+            key,
+            FrozenEntry {
+                pixels: Rc::clone(pixels),
+                texture: Rc::clone(&texture),
+                used,
+            },
+        );
+        Ok(texture)
     }
 
     pub fn ensure_asset(
@@ -402,10 +469,15 @@ impl TextureCache {
 
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.textures.keys().copied());
+        out.extend(self.frozen_assets.values().map(|entry| entry.texture.id));
     }
 
     pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for tex in self.textures.values() {
+        for tex in self
+            .textures
+            .values()
+            .chain(self.frozen_assets.values().map(|entry| &entry.texture))
+        {
             visit(tex.id, tex.bytes());
         }
     }
@@ -421,6 +493,10 @@ impl TextureCache {
 
     pub fn clear_transient(&mut self, pipelines: &mut PipelineCache) {
         self.solid_fills.clear();
+        for entry in self.frozen_assets.values() {
+            pipelines.forget_texture(entry.texture.id);
+        }
+        self.frozen_assets.clear();
         self.movie_slots.clear();
         let stale: Vec<u64> = self
             .textures
