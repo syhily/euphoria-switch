@@ -93,10 +93,11 @@ fn main() -> Result<(), String> {
     files.sort();
     for file in files {
         let wgsl = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
-        let parsed = naga::front::wgsl::parse_str(&wgsl).map_err(|e| e.to_string())?;
+        let parsed = naga::front::wgsl::parse_str(&wgsl)
+            .map_err(|e| format!("{}: {e}", file.display()))?;
         let info = Validator::new(ValidationFlags::all(), Capabilities::all())
             .validate(&parsed)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("{}: {e}", file.display()))?;
         let map = binding_map(&parsed);
         for cmap in variants(&parsed)? {
             for ep in &parsed.entry_points {
@@ -108,12 +109,13 @@ fn main() -> Result<(), String> {
                 };
                 let (module, info) =
                     process_overrides(&parsed, &info, Some((ep.stage, ep.name.as_str())), &cmap)
-                        .map_err(|e| e.to_string())?;
+                        .map_err(|e| format!("{}: {e}", file.display()))?;
                 let glsl =
                     yu_uam_glsl::write_glsl(&module, &info, ep.stage, &ep.name, map.clone(), true)
-                        .map_err(|e| e.to_string())?
+                        .map_err(|e| format!("{}: {e}", file.display()))?
                         .0;
-                let dksh = uam::compile(uam_stage, &glsl).map_err(|e| e.to_string())?;
+                let dksh = uam::compile(uam_stage, &glsl)
+                    .map_err(|e| format!("{}: {e}", file.display()))?;
                 let mut hash = Sha256::new();
                 hash.update(glsl.as_bytes());
                 let key = format!("{:x}", hash.finalize());

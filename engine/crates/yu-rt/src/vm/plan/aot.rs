@@ -983,13 +983,11 @@ fn emit_links(
     links
 }
 
-#[cfg(not(target_os = "horizon"))]
 fn is_loop(body: &[Statement]) -> bool {
     matches!(body.first().map(|s| &s.sink), Some(Sink::Loop(_)))
         && matches!(body.last().map(|s| &s.sink), Some(Sink::EndLoop))
 }
 
-#[cfg(not(target_os = "horizon"))]
 fn is_fragmented_loop(body: &[Statement]) -> bool {
     is_loop(body)
         && (body.iter().any(|stmt| {

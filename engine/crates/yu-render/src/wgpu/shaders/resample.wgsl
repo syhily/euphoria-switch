@@ -49,8 +49,10 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let sy = u.y0 + p.y * u.ch / dh;
         return texel(vec2<i32>(sx, sy)) / 255.0;
     }
-    let rx = (u.x1 - u.x0) * 100;
-    let ry = (u.y1 - u.y0) * 100;
+    let x1 = u.x0 + u.cw - 1;
+    let y1 = u.y0 + u.ch - 1;
+    let rx = (x1 - u.x0) * 100;
+    let ry = (y1 - u.y0) * 100;
     let dw2 = i32(u.dst_w) * 100;
     let dh2 = i32(u.dst_h) * 100;
     let denx = select(dw2 - 100, 100, dw2 == 100);
