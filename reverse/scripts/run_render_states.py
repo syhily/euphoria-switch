@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+import json,struct
+from common import EVIDENCE_ROOT
+from uc_cgact import CGAct
+from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_ESI,UC_X86_REG_EDI
+class Dev(CGAct):
+ def __init__(self):
+  super().__init__();self.states=[];self.samplers=[];self.stages=[];self.draws=[]
+  self.VT=0x15000000;self.u.mem_map(self.VT,0x100000);self.TEXVT=self.VT+0x400;self.u.mem_map(0x15300000,0x20000);self.TEX=0x15300000;self.DEV=0x15310000
+  self.slots={0x90:12,0xa4:4,0xa8:4,0xac:28,0xd0:12,0xe4:12,0x104:12,0x108:16,0x10c:16,0x110:8,0x14c:20,0x1ac:8,0x1b4:16}
+  self.stubs={}
+  for i,(off,args) in enumerate(self.slots.items()):
+   addr=0x15010000+i*0x10;self.u.mem_write(addr,b'\x31\xc0\xc2'+struct.pack('<H',args));self.e.p32(self.VT+off,addr);self.stubs[addr]=off
+  self.u.mem_write(self.TEXVT,b'\0'*0x100);self.e.p32(self.TEX,self.TEXVT);self.u.mem_write(self.DEV,b'\0'*0x10);self.e.p32(self.DEV,self.VT);self.e.p32(0x7e0b3c,self.DEV)
+ def code(self,u,a,s,d):
+  if a in self.stubs:
+   off=self.stubs[a];esp=u.reg_read(UC_X86_REG_ESP)
+   if off==0xe4:self.states.append((self.r32(esp+8),self.r32(esp+0xc)))
+   elif off==0x108:self.samplers.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x10)))
+   elif off==0x10c:self.stages.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x10)))
+   elif off==0x14c:self.draws.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x14)))
+   return
+  super().code(u,a,s,d)
+ def run(self,mode):
+  self.setup_layer('A',4,4,[(i,10+i,20+i,255) for i in range(16)]);img=self.r32(self.LAYERS['A']+0x34)
+  self.e.p32(img+0xa2,1);self.e.p32(img+0xa3,1);self.e.p32(img+0xac,0);self.e.p32(img+0x200,self.TEX)
+  for off,val in ((0x1b0,400),(0x1b4,0),(0x1b8,0),(0x1bc,0),(0x1c0,0),(0x1c4,0),(0x1c8,400),(0x1cc,0),(0x78,256)):self.e.p32(img+off,val)
+  self.u.reg_write(UC_X86_REG_ESI,img);self.u.reg_write(UC_X86_REG_EDI,img)
+  self.e.custom(0x40d040,img,0,0,[1,mode])
+  return img
+out={}
+expect={
+ 0:(5,6,1), 1:(5,2,1), 2:(1,4,3), 3:(1,3,1), 5:(10,2,1), 6:(2,2,5), 7:(2,2,4), 9:(10,4,1)}
+for mode in range(0,10):
+ d=Dev();d.run(mode)
+ picked={(s,v) for s,v in d.states if s in (19,20,171)}
+ src=[v for s,v in d.states if s==19];dst=[v for s,v in d.states if s==20];op=[v for s,v in d.states if s==171]
+ rec={'render_states':d.states,'samplers':d.samplers,'texture_stage':d.stages,'draws':d.draws,'srcblend':src,'destblend':dst,'blendop':op}
+ out[f'mode_{mode}']=rec
+ if mode in expect:
+  e=expect[mode];assert (src[-1],dst[-1],op[-1])==e,(mode,src,dst,op)
+with (EVIDENCE_ROOT/'render_state_vectors.json').open('w') as f:json.dump(out,f,indent=2)
+print(json.dumps({k:{'src':v['srcblend'],'dst':v['destblend'],'op':v['blendop'],'samplers':v['samplers']} for k,v in out.items()},indent=2))
+print(f'render state vectors: {len(out)}/{len(out)} passed')

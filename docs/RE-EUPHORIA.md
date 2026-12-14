@@ -575,6 +575,25 @@ Wrapper-layer findings that the kernel vectors cannot show:
   Out-of-bounds cells still reach the rasteriser and the blit entry, but the blitter's bounds check writes
   nothing; image pixels outside the cell are preserved.
 
+### 7.3c Render boundary vectors [U]
+
+`reverse/evidence/render_boundary_vectors.json` (21 cases) closes the small-size and edge-coordinate
+cases the keyword matrix does not cover:
+
+- `RESIZE` (−1,−1,−1,−1) on 3×3 → 1×1 center; (−1,0,−1,0) → 2×2 top-left; (1,−1,1,−1) shifts the
+  content down/right and fills the old border; (2,−2,0,0) keeps a 3×3 canvas with only x=2 retained.
+- `ROTATION` keeps the canvas size for non-square images: 2×3 at 90° leaves only the mapped pixels and
+  leaves the rest at the allocator fill (`0xCC` in the harness), i.e. undefined, not transparent;
+  180° is the exact reversal; 270° mirrors 90°.
+- `SIZE2` 1×1→2×2 replicates the single pixel; 2×2→1×1 returns the top-left source pixel (fx=fy=0);
+  2×2→2×2 is the identity.
+- `RECTPAINT` clips negative and overhanging regions to the layer bounds; a reversed region writes
+  nothing. `RECTPAINT2` with alpha 255 leaves `img+0x7e` clear; alpha 128 sets it even for a reversed
+  region. `RECTPAINT3` always writes alpha 0 and sets the flag.
+- `COPY2` on the same layer resizes that layer to the region; an overhanging region is clipped to the
+  source bounds; a reversed target region yields degenerate dimensions (0xffffffff × 0xfffffffe here)
+  instead of a fault, while the same-layer reversed case faults.
+
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
 `op` in `AL`; flag28 = "has source layer" (`ID3`/`ID4` path).
@@ -687,12 +706,17 @@ Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the
   `T[i] = clamp((i*f)/2 + (f/2)*p + p − 128*f, 0..255) + 1` (`0x436860`), `out = B − ((B − A)*factor >> 8)`,
   factor < 2 → B. The exact role of `p` (SET2 vs. ID4 alpha) is [?]. Not used by Euphoria.
 
-### 7.7 RECTPAINT family [S]
+### 7.7 RECTPAINT family [S, U]
 
 `0x42ba64`, in place, region X..X2 / Y..Y2 inclusive:
 mode 1 (`RECTPAINT`): `px = (colour & 0xFFFFFF) | 0xFF000000`; mode 2 (`RECTPAINT2`): `px[3] = colour`
 (alpha only); mode 3 (`RECTPAINT3`): `px = colour`. Modes 2/3 clear the transparency flag
 (`img+0x7e/+0x87 = 0`) when the whole layer becomes opaque, set it otherwise.
+
+Executed boundary cases (`render_boundary_vectors.json`): negative and overhanging regions are clipped
+to the layer bounds, a reversed region writes no pixels, `RECTPAINT2` with alpha 255 leaves the flag
+clear and alpha 128 sets it (even for a reversed region), and `RECTPAINT3` always writes alpha 0 and
+sets the flag.
 
 ### 7.7b RESIZE and the `0x99` virtual-resize flag [S, C, M]
 
@@ -1248,6 +1272,12 @@ When a mode uses a shader, `FUN_0040d040` also selects a vertex/pixel shader var
 `mode`-derived range switch (`sVar1` ranges 2–3, 4–7, 8–15, 16–31, 32–63, 64–127, 128–255, `0x414614`
 creates the pixel shader).
 
+Executing `0x40d040` against a fake device records exactly the table above for modes 0, 1, 2, 3, 5, 6,
+7 and 9: `(SRCBLEND, DESTBLEND, BLENDOP)` are `(5,6,1)`, `(5,2,1)`, `(1,4,3)`, `(1,3,1)`, `(10,2,1)`,
+`(2,2,5)`, `(2,2,4)` and `(10,4,1)` (`render_state_vectors.json`). Modes 4 and 8 set none of these
+states and take the shader path. Each tile is submitted with `DrawPrimitiveUP(TRIANGLESTRIP, 2, data,
+0x54)` — two triangles (four vertices), stride 84; no `SetSamplerState` call appears in this path.
+
 **Corpus usage [C]:** 36 `CG` sites in Euphoria specify `MODE` (7 distinct static keyword sets); the
 18 literal sites are all `MODE=1` (`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_opsnow.yst`
 L281–282, `es_sprite.yst` L529/L4458/L5374…), and the remaining sites pass a variable whose value in
@@ -1263,10 +1293,10 @@ listed here so they are not mistaken for verified rules.
 | Item | Address | What is still unknown |
 |---|---|---|
 | Layer texture build/upload | `0x40b438` | tile thresholds `0x2000…0x10`, tile grid `img+0xa2/+0xa3`, tile offsets `img+0xac`, mip level from `img+0xa1` / `0x7e0bb0`, D3DFORMAT passed to `CreateTexture`, CPU mip downsamplers `0x5b361c/0x5b3620`, and whether `LockRect` uploads only the dirty sub-rect |
-| Per-tile draw geometry | `0x40d040` | 5 vertices per tile with FVF stride `0x54`; mapping of `img+0x1b0/+0x1b8/+0x1c0/+0x1c8` (hundredths) to screen vertices, `img+0x78` alpha to vertex colour, tile UVs, and `DrawPrimitiveUP` primitive type |
+| Per-tile draw geometry | `0x40d040` | The draw is `TRIANGLESTRIP`, 2 primitives, 4 vertices, stride `0x54`; the mapping of `img+0x1b0/+0x1b8/+0x1c0/+0x1c8` (hundredths) to the four vertex positions, `img+0x78` to vertex colour, and the UV pair are still unknown |
 | Group/window transform | not located | SX/SY/TSX/TSY composition, rotation, clipping and the coordinate space in which child X/Y are expressed |
 | Draw order / Z | not located | traversal order of the layer tree and how Z is sorted across siblings and groups |
-| Sampler/filter states | `0x40d040` | point vs linear min/mag/mip filters and addressing mode per layer |
+| Sampler/filter states | not observed in `0x40d040` | point vs linear min/mag/mip filters and addressing mode; no `SetSamplerState` call was recorded, so it is set elsewhere or left at the default |
 | Present scaling | `0x41127c` | fullscreen modes `0x7e046c` 0–3, window/game sizes `0x7e0444/448/454/458`, centering and the final shader quad |
 
 The dirty-rect side (§8.1a) is dynamically closed. The remaining items require stubbing the D3D9 device
@@ -1539,6 +1569,10 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   `run_flow_sequences.py` and `run_input_loop.py`; their JSON outputs are checked into
   `reverse/evidence/`. The matrix suite runs the complete CGACT handler for the corpus keyword
   combinations; the sequence suites chain real CG/CGINFO, control-flow and LET/input handlers.
+- Render evidence: `run_render_dirty.py` executes the dirty-rect propagation, `run_render_boundaries.py`
+  covers small/overhanging/reversed regions for RESIZE/ROTATION/SIZE2/RECTPAINT/COPY2, and
+  `run_render_states.py` runs the per-tile presenter `0x40d040` against a fake D3D9 device vtable and
+  records its render states and draw call.
 - All formulas, addresses, tables and micro-test sites needed for the port are contained in this file;
   no external artifacts are required to implement or verify them.
 
