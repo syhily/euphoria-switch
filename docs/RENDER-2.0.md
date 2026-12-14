@@ -88,7 +88,7 @@ CG / CGACT / WORD / SAVE
 | RECTPAINT 系列 | 矩 | 矩 | 矩 | 矩 | 例 | — | 待 |
 | HORIZONTAL / VERTICAL / REVERSE | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | SIZE / SIZE2 | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
-| SIZE4=4 / SAIDO(SET=32) | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
+| SIZE4=4 / SAIDO（完整 SET 域） | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | MERGE / MERGE2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | MASK（同尺寸 MID） | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | TRANSITION | 例 | 例 | 例 | 例 | 待 | 待 | 待 |
@@ -139,7 +139,7 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 8. 最近验收
 
-- G050c：TRANSITION 的 CPU、`lerp.wgsl` 和落点 `transition.wgsl` 统一为 0.474 三段整数公式，RGBA 使用相同规则；`SET=127` 使用独立 `pavgb` 向上平均，删除旧 Alpha 加权插值。独立向量 `SET=63/127/200` 分别验证 `(63,0,191)`、`(128,0,128)`、`(200,0,54)`，并覆盖奇数中点、透明 RGB 和负向算术舍入。
-- 真实 CGACT 专项覆盖驻留图片、COPY、紧凑裁剪副本和纯色四类来源，以及无落点/带落点两种执行路径；软件与 GPU 分别对独立像素预期，全部通过。矩阵表的四类来源已由待补改为专项覆盖，文字与组合来源继续保留待补。
-- 格式、全目标检查通过；engine/gfx/render 分别 205/41/130 项通过，GPU 命令矩阵（27.73s）、renderer ignored 7 项、AOT `save_roundtrip`（29.64s）通过。固定 10,000 组 3,932,844 条命令、增量 `[2360000,2410000)` 50,000 组 19,659,861 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797205880749560000,incremental-2360000-2410000-1797205943017179000}.tsv`。
-- `target/aot2/g050c-aot.PffVLF` 与 `g050c-unfused.mJ1cRQ` 四场景 critical=0，normal generic/unbound=0；G050b→G050c 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050b 证据见 `git show 0fe9826:docs/RENDER-2.0.md`。
+- G050d：SAIDO 高增益分支按原始 trial 让 RGB 三通道共同取最小增益，CPU/GPU 删除不必要的串行溢出特判；SET 0…256 完整保留，Alpha 原样复制。官方真实内核向量 `(250,100,10,7)` 的 SET 0/127/128/129/200/255 均精确匹配，200/255 共同收缩到 `(254,99,6,7)`。
+- 独立标量参考覆盖 SET 0…256 全域与八组透明、彩色和边界输入；真实 CGACT 软件与 GPU 路径覆盖 0/32/127/128/129/200/255/256，前端没有夹取高增益。矩阵表已标明 SAIDO 完整 SET 域。
+- 格式、全目标检查通过；engine/gfx/render 分别 206/41/132 项通过，GPU 命令矩阵（26.24s）、renderer ignored 7 项、AOT `save_roundtrip`（19.57s）通过。固定 10,000 组 3,932,844 条命令、增量 `[2410000,2460000)` 50,000 组 19,659,563 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797206765125689000,incremental-2410000-2460000-1797206831214504000}.tsv`。
+- `target/aot2/g050d-aot.4bBLjw` 与 `g050d-unfused.yk3HUl` 四场景 critical=0，normal generic/unbound=0；G050c→G050d 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050c 证据见 `git show 7085cad:docs/RENDER-2.0.md`。

@@ -5,7 +5,7 @@
 //   1 HORIZONTAL: 左右镜像(按像素坐标精确取样)
 //   2 VERTICAL  : 上下镜像
 //   3 MEIDO     : rgb[c] = min(255, rgb[c]*gain[c]/0x80),SET = 0xRRGGBB
-//   4 SAIDO     : l = luma(rgb);rgb[c] = round(l + (rgb[c]-l)*k),k=clamp(SET,0,256)/128
+//   4 SAIDO     : 0.474 整数灰度与共享增益；完整 SET 域见下方内核说明
 //   5 AKARUSA   : rgb[c] = min(255, rgb[c]*clamp(SET,0,256)/0x80)
 //   6 MONO      : luma >= SET ? 255 : 0
 //   7 SEPIA     : 经典矩阵(整数,>>8,min 255)
@@ -136,9 +136,8 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let out = min(rgb * gain / vec3<u32>(0x80u), vec3<u32>(255u));
         return pack(vec4<u32>(out, px.w));
     }
-    // SAIDO(4):官方 `FUN_00436bdc` —— 灰度 = (r+g+b)/3(整数截断,
-    // 不是 Rec.601);SET<128 用 k=128-SET,SET>=128 先按原始 k 试算再
-    // 按溢出/下溢收缩(上溢 R 比 k0、G/B 比已收缩的 k;下溢都比 k)。
+    // SAIDO(4):0.474 `0x42f7b8`；灰度截断为 RGB 和除以三。
+    // 低分支向灰度收敛；高分支所有通道共用最小增益，上溢和下溢都参与收缩，Alpha 原样保留。
     if (u.mode == 4u) {
         let sa = u.amount;
         let p0 = vec3<i32>(rgb);
@@ -155,15 +154,10 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             var k = k0;
             for (var c = 0; c < 3; c = c + 1) {
                 if (trial[c] > 0xff && dp[c] != 0) {
-                    let limit = (0xff - p0[c]) * 0x80 / dp[c];
-                    let base = select(k, k0, c == 0);
-                    if (limit < base) { k = limit; }
+                    k = min(k, (0xff - p0[c]) * 0x80 / dp[c]);
                 }
-            }
-            for (var c = 0; c < 3; c = c + 1) {
                 if (trial[c] < 0 && dp[c] != 0) {
-                    let limit = p0[c] * -0x80 / dp[c];
-                    if (limit < k) { k = limit; }
+                    k = min(k, p0[c] * -0x80 / dp[c]);
                 }
             }
             out = p0 + ((dp * vec3<i32>(k)) >> vec3<u32>(7u));

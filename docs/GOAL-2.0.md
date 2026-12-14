@@ -1,4 +1,4 @@
-# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050d
+# Switch 2.0.0 开发 Goal · 0.474 架构基线 / G050e
 
 唯一执行入口。目标是固定游戏的 Switch 2.0.0：正常脚本 100% AOT，图像命令只有一条权威执行路径，资源可长期复用且稳定回收，满足[技术与发布验收](RENDER-2.0.md)。未解释回归为零；除本文明示的发布硬门槛外，优化目标不作为删减正确性工作的理由。
 
@@ -8,7 +8,8 @@
 - G050a 已用 `CGACT_PRIORITY` 取代脚本参数顺序和 COPY/TEXT 特判，一条命令只分派最高优先级操作，多操作不再报不支持；SIZE/MEIDO/REVERSE 覆盖后续 RECTPAINT，BNO 仅为 TEXT 选槽。RECTPAINT/TEXT 等非 COPY 普通操作在分派前 clamp 到冻结 canvas 的 w−1/h−1，12 个指定关键字保留 raw。专项直接复现 Unicorn 坐标与优先级；矩阵 Model、生成器、campaign、合法缩减加入 Priority 和 clamp，全量、GPU、固定/新增随机、存读档及真实回放通过。
 - G050b 已完成 COPY/COPY2 clamp 与紧凑副本：普通层、组和屏幕共用逻辑尺寸与紧凑 output；FrozenAsset/FrozenFill 的 canvas/display 同步缩小，SAVE、软件/GPU 重放、后续 MERGE/SCALE 和独立模型均按副本 w/h 消费。Composite 的全表面判断补齐原点及延迟输出尺寸，避免后续写操作落到未裁剪底图。全量、GPU、固定/新增随机、存读档及真实回放通过。
 - G050c 已完成 TRANSITION 0.474 三段整数内核：`f<128` 从 A 正向计算，`f=128` 四通道 `pavgb` 向上平均，`f>128` 从 B 反向计算，RGB/Alpha 不再使用旧的 Alpha 加权公式。CPU 与两份 WGSL 同步；独立向量覆盖 `SET=63/127/200`、奇数中点、透明 RGB，以及图片、COPY、紧凑裁剪和纯色来源的全图/落点软件与 GPU 路径。全量、GPU、固定/新增随机、存读档及真实回放通过。
-- 下一实现项 G050d：修正 SAIDO 高增益递减分支，保留完整 SET 域和 Alpha 不变性质；用 `RE-EUPHORIA.md §7.8` 的独立向量覆盖 32/128/200 及边界增益。之后处理非零 ROTATION、默认 threaded SIZE2 与 pavgb SIZE4，再回Ⅱ的 AOT 热点。
+- G050d 已收口 SAIDO：高增益分支按原始 trial 让所有通道共同取最小增益，CPU/GPU 删除串行溢出特判；SET 0…256 均保留，Alpha 不变。官方向量覆盖 0/127/128/129/200/255，独立标量对照覆盖 32/256 及多组透明、彩色和边界输入；真实 CGACT 软件/GPU 全域通过。
+- 下一实现项 G050e：实现非零 ROTATION 的 0.474 象限扫描线、零填充和 x87 扩展精度边界，按 `RE-EUPHORIA.md §7.8c` 的 96 组向量验收；不得用普通最近邻旋转或宿主 double/libm 近似替代。之后处理默认 threaded SIZE2 与 pavgb SIZE4，再回Ⅱ的 AOT 热点。
 
 ## 固定范围与证据
 

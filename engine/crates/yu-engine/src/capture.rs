@@ -645,6 +645,7 @@ mod tests {
                         "VERTICAL",
                         "REVERSE",
                         "MEIDO",
+                        "SAIDO",
                         "TRANSITION",
                         "MERGE",
                         "MERGE2",
@@ -3032,6 +3033,91 @@ mod tests {
                     renderer.read_snapshot(id).unwrap(),
                 )
             });
+        }
+    }
+
+    fn cgact_saido_state(set: i64) -> GfxState {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(1, 1));
+        config.clear = yu_gfx::Clear::explicit([0; 4]);
+        let mut gfx = GfxState::new(table.clone(), config);
+        gfx.set_asset_size(
+            b"saido-input",
+            SizeU32 {
+                width: 1,
+                height: 1,
+            },
+        );
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"saido-input".to_vec())),
+                ],
+            ),
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CGACT", "SAIDO", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(set)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        gfx
+    }
+
+    fn cgact_saido_store() -> TextureStore {
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        store.insert_rgba(b"saido-input", 1, 1, [250, 100, 10, 255].to_vec());
+        store
+    }
+
+    fn expected_saido_rgba(set: i64) -> Vec<u8> {
+        match set {
+            0 => vec![120, 120, 120, 255],
+            32 => vec![152, 115, 92, 255],
+            127 => vec![248, 100, 10, 255],
+            128 => vec![250, 100, 10, 255],
+            129 => vec![251, 99, 9, 255],
+            200 | 255 | 256 => vec![254, 99, 6, 255],
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn soft_cgact_saido_covers_full_set_domain() {
+        let mut renderer = SoftRenderer::new(cgact_saido_store());
+        for set in [0, 32, 127, 128, 129, 200, 255, 256] {
+            let gfx = cgact_saido_state(set);
+            assert_eq!(
+                renderer.render_frame(&gfx.frame()).surface.rgba,
+                expected_saido_rgba(set),
+                "set={set}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_cgact_saido_covers_full_set_domain() {
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_saido_store()).unwrap();
+        for set in [0, 32, 127, 128, 129, 200, 255, 256] {
+            let gfx = cgact_saido_state(set);
+            assert_eq!(
+                renderer.render_frame(&gfx.frame()).unwrap().surface.rgba,
+                expected_saido_rgba(set),
+                "set={set}"
+            );
         }
     }
 

@@ -64,19 +64,10 @@ pub fn apply_saido(texture: &mut Texture, sat: i64) {
 
             for &c in &ch {
                 if trial[c] > 0xff && d[c] != 0 {
-                    let limit = (0xff - p[c]) * 0x80 / d[c];
-                    let base = if c == 0 { k0 } else { k };
-                    if limit < base {
-                        k = limit;
-                    }
+                    k = k.min((0xff - p[c]) * 0x80 / d[c]);
                 }
-            }
-            for &c in &ch {
                 if trial[c] < 0 && d[c] != 0 {
-                    let limit = p[c] * -0x80 / d[c];
-                    if limit < k {
-                        k = limit;
-                    }
+                    k = k.min(p[c] * -0x80 / d[c]);
                 }
             }
             for &c in &ch {
@@ -541,6 +532,75 @@ mod tests {
                 .cycle()
                 .take((w * h * 4) as usize)
                 .collect(),
+        }
+    }
+
+    #[test]
+    fn saido_matches_0474_real_kernel_vectors() {
+        for (set, expected) in [
+            (0, [120, 120, 120, 7]),
+            (127, [248, 100, 10, 7]),
+            (128, [250, 100, 10, 7]),
+            (129, [251, 99, 9, 7]),
+            (200, [254, 99, 6, 7]),
+            (255, [254, 99, 6, 7]),
+        ] {
+            let mut texture = solid(1, 1, [250, 100, 10, 7]);
+            apply_saido(&mut texture, set);
+            assert_eq!(texture.rgba, expected, "SET={set}");
+        }
+    }
+
+    fn reference_saido(pixel: [u8; 4], set: i32) -> [u8; 4] {
+        let mut out = pixel;
+        let gray = (i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])) / 3;
+        if set < 128 {
+            for c in 0..3 {
+                let delta = gray - i32::from(pixel[c]);
+                out[c] = (i32::from(pixel[c]) + ((delta * (128 - set)) >> 7)) as u8;
+            }
+        } else {
+            let mut gain = set - 128;
+            for c in 0..3 {
+                let value = i32::from(pixel[c]);
+                let delta = value - gray;
+                let trial = value + ((delta * (set - 128)) >> 7);
+                if trial > 255 && delta != 0 {
+                    gain = gain.min((255 - value) * 128 / delta);
+                }
+                if trial < 0 && delta != 0 {
+                    gain = gain.min(-value * 128 / delta);
+                }
+            }
+            for c in 0..3 {
+                let value = i32::from(pixel[c]);
+                out[c] = (value + (((value - gray) * gain) >> 7)) as u8;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn saido_full_set_domain_matches_independent_scalar_reference() {
+        for pixel in [
+            [250, 100, 10, 7],
+            [0, 0, 0, 255],
+            [255, 255, 255, 0],
+            [255, 0, 0, 128],
+            [0, 255, 0, 64],
+            [0, 0, 255, 32],
+            [1, 2, 3, 4],
+            [254, 1, 127, 9],
+        ] {
+            for set in 0..=256 {
+                let mut texture = solid(1, 1, pixel);
+                apply_saido(&mut texture, set);
+                assert_eq!(
+                    texture.rgba,
+                    reference_saido(pixel, set as i32),
+                    "pixel={pixel:?} set={set}"
+                );
+            }
         }
     }
 
