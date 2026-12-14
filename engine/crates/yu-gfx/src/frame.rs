@@ -191,7 +191,7 @@ pub struct WindowState {
 
     pub min_mode: i64,
 
-    pub caption: i64,
+    pub caption: Vec<u8>,
 }
 
 impl WindowState {
@@ -210,10 +210,10 @@ impl WindowState {
             fullscreen: 0,
             fullscreen_button: 0,
             minimized: false,
-            close_mode: 0,
-            max_mode: 1,
+            close_mode: 1,
+            max_mode: if number == 0 { 1 } else { 0 },
             min_mode: 1,
-            caption: -1,
+            caption: Vec::new(),
         }
     }
 }

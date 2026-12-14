@@ -464,7 +464,7 @@ impl Vm {
             .unwrap_or(crate::value::ElemType::Float);
         for (idx, value) in [(31i64, x), (32, y), (33, zx), (34, zy)] {
             let stored = if out_ty == crate::value::ElemType::Int {
-                Value::Int(value.round() as i64)
+                Value::Int(value as i64)
             } else {
                 Value::Float(value)
             };
@@ -592,6 +592,15 @@ impl Vm {
         self.graphics_host = Some(host);
         if let Some(v) = value.take() {
             for t in &targets {
+                if name == "WINDOWINFO" && matches!(v, Value::Str(_)) {
+                    let var = self.canonical_var(t.var);
+                    if !matches!(
+                        self.store.shape(var),
+                        Some((crate::value::ElemType::Str, _))
+                    ) {
+                        continue;
+                    }
+                }
                 self.write_target(st, t, &v)?;
             }
         }

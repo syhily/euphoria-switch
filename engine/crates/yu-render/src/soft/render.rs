@@ -2603,19 +2603,17 @@ fn axis_sample(d: u32, dest_len: u32, source_len: u32) -> (u32, u32) {
 }
 
 #[cfg(test)]
-fn stage_reduce(src: [u8; 4], layer: f64, a: f64, mode: BlendMode) -> (f64, f64, f64) {
+fn stage_reduce(src: [u8; 4], _layer: f64, a: f64, mode: BlendMode) -> (f64, f64, f64) {
     let tex = |i: usize| f64::from(src[i]) / 255.0;
 
     match mode.engine_effective() {
         BlendMode::Normal | BlendMode::Add => (tex(0), tex(1), tex(2)),
-
-        BlendMode::Screen => (tex(0) * a * layer, tex(1) * a * layer, tex(2) * a * layer),
         BlendMode::Multiply | BlendMode::Darken => (
-            tex(0) * layer * a + (1.0 - a),
-            tex(1) * layer * a + (1.0 - a),
-            tex(2) * layer * a + (1.0 - a),
+            tex(0) * a + (1.0 - a),
+            tex(1) * a + (1.0 - a),
+            tex(2) * a + (1.0 - a),
         ),
-        _ => (tex(0) * layer, tex(1) * layer, tex(2) * layer),
+        _ => (tex(0) * a, tex(1) * a, tex(2) * a),
     }
 }
 
@@ -2753,7 +2751,7 @@ mod tests {
     }
 
     #[test]
-    fn blend_screen_uses_stage1_current_alpha_for_source_rgb() {
+    fn blend_screen_matches_0474_cpu_compositor_linear_alpha() {
         let dst = [100, 150, 200, 255];
         assert_eq!(
             blend_pixel(dst, [255, 255, 255, 0], 255, 0, BlendMode::Screen),
@@ -2766,6 +2764,7 @@ mod tests {
             [178, 203, 228, 255]
         );
 
+        // Matches 0x421911 CPU compositor (p1_math3d_and_blends_vectors.json): linear eff_a, not A^2.
         assert_eq!(
             blend_pixel(
                 [0, 0, 0, 0],
@@ -2774,12 +2773,20 @@ mod tests {
                 128,
                 BlendMode::Screen
             ),
-            [64, 64, 64, 128]
+            [128, 128, 128, 128]
+        );
+        assert_eq!(
+            blend_pixel(dst, [80, 120, 200, 255], 128, 128, BlendMode::Screen)[..3],
+            [124, 175, 222]
+        );
+        assert_eq!(
+            blend_pixel(dst, [80, 120, 200, 128], 128, 64, BlendMode::Screen)[..3],
+            [112, 162, 211]
         );
     }
 
     #[test]
-    fn blend_multiply_uses_stage1_current_alpha_for_white_mix() {
+    fn blend_multiply_and_exclusion_match_0474_cpu_compositor_linear_alpha() {
         assert_eq!(
             blend_pixel(
                 [100, 100, 100, 255],
@@ -2788,7 +2795,20 @@ mod tests {
                 128,
                 BlendMode::Multiply
             ),
-            [69, 69, 69, 128]
+            [89, 89, 89, 128]
+        );
+        let dst = [100, 150, 200, 255];
+        assert_eq!(
+            blend_pixel(dst, [80, 120, 200, 255], 128, 128, BlendMode::Multiply)[..3],
+            [65, 110, 178]
+        );
+        assert_eq!(
+            blend_pixel(dst, [80, 120, 200, 128], 255, 128, BlendMode::Exclusion)[..3],
+            [109, 139, 143]
+        );
+        assert_eq!(
+            blend_pixel(dst, [80, 120, 200, 128], 128, 64, BlendMode::Exclusion)[..3],
+            [104, 145, 172]
         );
     }
 

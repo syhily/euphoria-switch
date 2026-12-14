@@ -69,9 +69,7 @@ pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
 pub fn src_mode(mode: BlendMode) -> Option<u32> {
     Some(match mode {
         BlendMode::Normal | BlendMode::Add => 0,
-        BlendMode::Subtract | BlendMode::Lighten | BlendMode::Exclusion => 1,
-
-        BlendMode::Screen => 3,
+        BlendMode::Subtract | BlendMode::Screen | BlendMode::Lighten | BlendMode::Exclusion => 1,
         BlendMode::Multiply | BlendMode::Darken => 2,
         _ => return None,
     })
@@ -1900,7 +1898,7 @@ mod tests {
         assert_eq!(src_mode(BlendMode::Normal), Some(0));
         assert_eq!(src_mode(BlendMode::Add), Some(0));
         assert_eq!(src_mode(BlendMode::Subtract), Some(1));
-        assert_eq!(src_mode(BlendMode::Screen), Some(3));
+        assert_eq!(src_mode(BlendMode::Screen), Some(1));
         assert_eq!(src_mode(BlendMode::Lighten), Some(1));
         assert_eq!(src_mode(BlendMode::Darken), Some(2));
         assert_eq!(src_mode(BlendMode::Multiply), Some(2));

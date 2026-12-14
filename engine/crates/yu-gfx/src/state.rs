@@ -58,6 +58,8 @@ pub struct GfxConfig {
     pub button_number_info: bool,
 
     pub scale_profile: crate::ScaleProfile,
+
+    pub window_title: Vec<u8>,
 }
 
 impl GfxConfig {
@@ -74,6 +76,7 @@ impl GfxConfig {
             cg_timing: false,
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),
+            window_title: Vec::new(),
         }
     }
 
@@ -536,12 +539,17 @@ impl GfxState {
         if cfg.width != 0 && cfg.height != 0 {
             config.viewport = Viewport::new(cfg.width, cfg.height);
         }
+        if config.window_title.is_empty() && !cfg.title.is_empty() {
+            config.window_title = cfg.title.clone();
+        }
         Ok(Self::new(params, config))
     }
 
     pub fn new(params: ParamTable, config: GfxConfig) -> Self {
         let mut windows = BTreeMap::new();
-        windows.insert(0, WindowState::new(0, Some(config.main_layer_set.clone())));
+        let mut main_win = WindowState::new(0, Some(config.main_layer_set.clone()));
+        main_win.caption = config.window_title.clone();
+        windows.insert(0, main_win);
 
         let cg_names = alias_legacy_layer_names(match params.names_for("CG") {
             Some(names) => names.to_vec(),
@@ -3155,12 +3163,23 @@ impl GfxState {
             return Ok(Value::Int(i64::from(window.is_some())));
         }
         let Some(window) = window else {
-            return Err(error::unimplemented(
-                error::code::INFO_MISSING,
-                format!("WINDOWINFO[NO={no}] window does not exist"),
-            ));
+            return Ok(match flag {
+                "CAPTION" => Value::Str(Vec::new()),
+                "A" | "E" | "X" | "Y" | "SX" | "SY" | "WSX" | "WSY" | "DISPLAYNO"
+                | "FULLSCREEN" | "FULLSCREEN2" | "FULLSCREENBUTTON" | "MINIMIZE" | "CLOSEMODE"
+                | "MAXMODE" | "MINMODE" | "ACTIVE" => Value::Int(0),
+                other => {
+                    return Err(error::unimplemented(
+                        error::code::INFO_UNSUPPORTED,
+                        format!(
+                            "WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"
+                        ),
+                    ));
+                }
+            });
         };
         Ok(match flag {
+            "A" => Value::Int(i64::from(window.alpha)),
             "E" => Value::Int(i64::from(window.visible)),
             "X" => Value::Int(window.x),
             "Y" => Value::Int(window.y),
@@ -3198,7 +3217,7 @@ impl GfxState {
             "MAXMODE" => Value::Int(window.max_mode),
             "MINMODE" => Value::Int(window.min_mode),
 
-            "CAPTION" => Value::Int(window.caption),
+            "CAPTION" => Value::Str(window.caption.clone()),
 
             "ACTIVE" => Value::Int(1),
             other => {
@@ -3567,6 +3586,7 @@ impl GfxState {
         let resolved = self.resolved_owned("WINDOW", args);
         let mut no: Option<i64> = None;
         let mut cgid: Option<Vec<u8>> = None;
+        let mut caption: Option<Vec<u8>> = None;
         let mut e: Option<i64> = None;
         let mut a: Option<i64> = None;
         let mut x: Option<i64> = None;
@@ -3574,6 +3594,8 @@ impl GfxState {
         let mut sx: Option<i64> = None;
         let mut sy: Option<i64> = None;
         let mut z: Option<i64> = None;
+        let mut fullscreen: Option<i64> = None;
+        let mut fullscreen_button: Option<i64> = None;
         let mut max_mode: Option<i64> = None;
         let mut min_mode: Option<i64> = None;
         let mut wsx: Option<i64> = None;
@@ -3609,27 +3631,18 @@ impl GfxState {
                 "SY" => sy = int_arg(&r.value),
                 "Z" => z = int_arg(&r.value),
 
-                "CAPTION" => {
-                    if let Some(v) = int_arg(&r.value) {
-                        if let Some(w) = self.windows.get_mut(&(no.unwrap_or(0) as u8)) {
-                            w.caption = v;
-                        }
+                "CAPTION" => match &r.value {
+                    Value::Str(b) => {
+                        caption = Some(if b.is_empty() {
+                            b" ".to_vec()
+                        } else {
+                            b.clone()
+                        });
                     }
-                }
-                "FULLSCREEN" => {
-                    if let Some(v) = int_arg(&r.value) {
-                        if let Some(w) = self.windows.get_mut(&(no.unwrap_or(0) as u8)) {
-                            w.fullscreen = v;
-                        }
-                    }
-                }
-                "FULLSCREENBUTTON" => {
-                    if let Some(v) = int_arg(&r.value) {
-                        if let Some(w) = self.windows.get_mut(&(no.unwrap_or(0) as u8)) {
-                            w.fullscreen_button = v;
-                        }
-                    }
-                }
+                    _ => self.arg_type("WINDOW", name, "string", &r.value),
+                },
+                "FULLSCREEN" => fullscreen = int_arg(&r.value),
+                "FULLSCREENBUTTON" => fullscreen_button = int_arg(&r.value),
 
                 "MINIMIZE" => minimized = int_arg(&r.value),
 
@@ -3642,7 +3655,8 @@ impl GfxState {
 
                 "WSX" => wsx = int_arg(&r.value),
                 "WSY" => wsy = int_arg(&r.value),
-                "MENUID" | "REGIONID" | "DRAGID" | "RESIZE" | "MAXIMIZE" => {}
+                "FLASH" | "FLASHTIME" | "MENUID" | "REGIONID" | "DRAGID" | "RESIZE"
+                | "MAXIMIZE" => {}
                 other => unknown.push(other.to_string()),
             }
         }
@@ -3678,57 +3692,88 @@ impl GfxState {
             },
             None => None,
         };
-        let size = match (sx, sy) {
-            (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
-                (Ok(w), Ok(h)) => Some(SizeU32 {
-                    width: w,
-                    height: h,
-                }),
-                _ => {
+        let sx_u32 = match sx {
+            Some(w) => match u32::try_from(w) {
+                Ok(w) => Some(w),
+                Err(_) => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("WINDOW[SX={w} SY={h}] exceeds u32"),
+                        format!("WINDOW[SX={w}] exceeds u32"),
                     ));
                     None
                 }
             },
-            (Some(_), None) | (None, Some(_)) => {
-                pending = Some(error::unimplemented(
-                    error::code::WINDOW_UNSUPPORTED,
-                    "WINDOW given only one of SX/SY: partial window size updates are not evidenced",
-                ));
-                None
-            }
-            (None, None) => None,
+            None => None,
         };
-
-        let outer = match (wsx, wsy) {
-            (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
-                (Ok(w), Ok(h)) => Some(SizeU32 {
-                    width: w,
-                    height: h,
-                }),
-                _ => {
+        let sy_u32 = match sy {
+            Some(h) => match u32::try_from(h) {
+                Ok(h) => Some(h),
+                Err(_) => {
                     pending = Some(error::recoverable(
                         error::code::ARG_TYPE,
-                        format!("WINDOW[WSX={w} WSY={h}] exceeds u32"),
+                        format!("WINDOW[SY={h}] exceeds u32"),
                     ));
                     None
                 }
             },
-            (Some(_), None) | (None, Some(_)) => {
-                pending = Some(error::unimplemented(
-                    error::code::WINDOW_UNSUPPORTED,
-                    "WINDOW given only one of WSX/WSY: partial whole-window size updates are not evidenced",
-                ));
-                None
-            }
-            (None, None) => None,
+            None => None,
+        };
+        let wsx_u32 = match wsx {
+            Some(w) => match u32::try_from(w) {
+                Ok(w) => Some(w),
+                Err(_) => {
+                    pending = Some(error::recoverable(
+                        error::code::ARG_TYPE,
+                        format!("WINDOW[WSX={w}] exceeds u32"),
+                    ));
+                    None
+                }
+            },
+            None => None,
+        };
+        let wsy_u32 = match wsy {
+            Some(h) => match u32::try_from(h) {
+                Ok(h) => Some(h),
+                Err(_) => {
+                    pending = Some(error::recoverable(
+                        error::code::ARG_TYPE,
+                        format!("WINDOW[WSY={h}] exceeds u32"),
+                    ));
+                    None
+                }
+            },
+            None => None,
+        };
+        let is_new = !self.windows.contains_key(&(no as u8));
+        let default_w = if is_new && no != 0 {
+            128
+        } else {
+            self.config.viewport.width
+        };
+        let default_h = if is_new && no != 0 {
+            128
+        } else {
+            self.config.viewport.height
         };
         let entry = self
             .windows
             .entry(no as u8)
             .or_insert_with(|| WindowState::new(no as u8, None));
+        if is_new && no != 0 {
+            entry.size = Some(SizeU32 {
+                width: sx_u32.unwrap_or(128),
+                height: sy_u32.unwrap_or(128),
+            });
+        } else if sx_u32.is_some() || sy_u32.is_some() {
+            let cur = entry.size.unwrap_or(SizeU32 {
+                width: default_w,
+                height: default_h,
+            });
+            entry.size = Some(SizeU32 {
+                width: sx_u32.unwrap_or(cur.width),
+                height: sy_u32.unwrap_or(cur.height),
+            });
+        }
         if let Some(b) = cgid {
             entry.layer_set = if b.is_empty() {
                 None
@@ -3736,10 +3781,17 @@ impl GfxState {
                 Some(path::normalize(&b, None, b.ends_with(b"/")).path)
             };
         }
+        if let Some(b) = caption {
+            entry.caption = b;
+        }
+        if let Some(v) = fullscreen {
+            entry.fullscreen = v;
+        }
+        if let Some(v) = fullscreen_button {
+            entry.fullscreen_button = v;
+        }
         if let Some(v) = alpha {
             entry.alpha = v;
-
-            entry.visible = v != 0;
         }
         if let Some(v) = e {
             entry.visible = v != 0;
@@ -3753,17 +3805,41 @@ impl GfxState {
         if let Some(v) = z {
             entry.z = v;
         }
-        if let Some(s) = size {
-            entry.size = Some(s);
-        }
         if let Some(v) = max_mode {
             entry.max_mode = v;
         }
         if let Some(v) = min_mode {
             entry.min_mode = v;
         }
-        if let Some(s) = outer {
-            entry.outer_size = Some(s);
+        if wsx_u32.is_some() || wsy_u32.is_some() {
+            let logical = entry.size.unwrap_or(SizeU32 {
+                width: default_w,
+                height: default_h,
+            });
+            let (cw, ch) = match (wsx_u32, wsy_u32) {
+                (Some(w), Some(h)) => (w, h),
+                (Some(w), None) => {
+                    let h = if logical.width > 0 {
+                        (u64::from(logical.height) * u64::from(w) / u64::from(logical.width)) as u32
+                    } else {
+                        logical.height
+                    };
+                    (w, h)
+                }
+                (None, Some(h)) => {
+                    let w = if logical.height > 0 {
+                        (u64::from(logical.width) * u64::from(h) / u64::from(logical.height)) as u32
+                    } else {
+                        logical.width
+                    };
+                    (w, h)
+                }
+                (None, None) => unreachable!(),
+            };
+            entry.outer_size = Some(SizeU32 {
+                width: cw,
+                height: ch,
+            });
         }
         if let Some(v) = minimized {
             entry.minimized = v != 0;
@@ -11197,5 +11273,154 @@ mod alpha_zero_leaf_tests {
             screen_layer_ids(&state.frame()),
             vec![b.display(), a.display()]
         );
+    }
+
+    #[test]
+    fn window_and_windowinfo_match_0474_unicorn_vectors() {
+        let win_params = [
+            "NO",
+            "CAPTION",
+            "A",
+            "E",
+            "X",
+            "Y",
+            "Z",
+            "SX",
+            "SY",
+            "WSX",
+            "WSY",
+            "ACTIVE",
+            "FULLSCREENBUTTON",
+            "FULLSCREEN",
+            "MINIMIZE",
+            "MAXIMIZE",
+            "MAXMODE",
+            "MINMODE",
+            "CLOSEMODE",
+            "FLASH",
+            "FLASHTIME",
+            "CGID",
+        ];
+        let info_params = [
+            "NO",
+            "LET",
+            "EXIST",
+            "A",
+            "E",
+            "ACTIVE",
+            "CAPTION",
+            "X",
+            "Y",
+            "Z",
+            "SX",
+            "SY",
+            "WSX",
+            "WSY",
+            "DISPLAYNO",
+            "FULLSCREEN",
+            "FULLSCREEN2",
+            "MINIMIZE",
+            "MAXMODE",
+            "MINMODE",
+            "CLOSEMODE",
+        ];
+        let mk = |name: &str, args: &[&str]| yu_format::yscm::Command {
+            name: name.into(),
+            argc: args.len() as u8,
+            args: args
+                .iter()
+                .map(|a| yu_format::yscm::Arg {
+                    name: (*a).into(),
+                    flag: 0,
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = yu_format::yscm::CommandTable {
+            version: 474,
+            commands: vec![mk("WINDOW", &win_params), mk("WINDOWINFO", &info_params)],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        };
+        let params = ParamTable::new(YscmTable::from_format(table).unwrap());
+        let mut cfg = GfxConfig::new(Viewport::new(1024, 768));
+        cfg.window_title = b"euphoria".to_vec();
+        let mut state = GfxState::new(params, cfg);
+
+        let wslot = |name: &str| win_params.iter().position(|p| *p == name).unwrap() as u8;
+        let islot = |name: &str| info_params.iter().position(|p| *p == name).unwrap() as u8;
+        let q = |st: &GfxState, no: i64, field: &str| {
+            st.query_info(
+                "WINDOWINFO",
+                &[
+                    ArgValue::new(islot("NO"), Value::Int(no)),
+                    ArgValue::new(islot(field), Value::Int(1)),
+                ],
+            )
+            .unwrap()
+        };
+
+        assert_eq!(q(&state, 0, "CAPTION"), Value::Str(b"euphoria".to_vec()));
+        assert_eq!(q(&state, 0, "A"), Value::Int(256));
+        assert_eq!(q(&state, 0, "E"), Value::Int(1));
+
+        // Update CAPTION, test "" -> " " fallback, A=0 leaves E=1, FLASH/FLASHTIME emit no diag.
+        state.apply_window(&[
+            ArgValue::new(wslot("CAPTION"), Value::Str(b"NewTitle".to_vec())),
+            ArgValue::new(wslot("NO"), Value::Int(0)),
+            ArgValue::new(wslot("A"), Value::Int(0)),
+            ArgValue::new(wslot("FLASH"), Value::Int(5)),
+            ArgValue::new(wslot("FLASHTIME"), Value::Int(250)),
+        ]);
+        assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+        assert_eq!(q(&state, 0, "CAPTION"), Value::Str(b"NewTitle".to_vec()));
+        assert_eq!(q(&state, 0, "A"), Value::Int(0));
+        assert_eq!(q(&state, 0, "E"), Value::Int(1));
+
+        state.apply_window(&[
+            ArgValue::new(wslot("NO"), Value::Int(0)),
+            ArgValue::new(wslot("CAPTION"), Value::Str(Vec::new())),
+        ]);
+        assert_eq!(q(&state, 0, "CAPTION"), Value::Str(b" ".to_vec()));
+
+        // Partial SX / SY and aspect-preserving WSX / WSY.
+        state.apply_window(&[
+            ArgValue::new(wslot("NO"), Value::Int(0)),
+            ArgValue::new(wslot("SX"), Value::Int(1280)),
+        ]);
+        assert_eq!(q(&state, 0, "SX"), Value::Int(1280));
+        assert_eq!(q(&state, 0, "SY"), Value::Int(768));
+
+        state.apply_window(&[
+            ArgValue::new(wslot("NO"), Value::Int(0)),
+            ArgValue::new(wslot("SY"), Value::Int(720)),
+        ]);
+        state.apply_window(&[
+            ArgValue::new(wslot("NO"), Value::Int(0)),
+            ArgValue::new(wslot("WSX"), Value::Int(640)),
+        ]);
+        assert_eq!(q(&state, 0, "WSX"), Value::Int(640));
+        assert_eq!(q(&state, 0, "WSY"), Value::Int(360));
+
+        // Missing window 3 queries return 0 / "" with no error.
+        assert_eq!(q(&state, 3, "EXIST"), Value::Int(0));
+        assert_eq!(q(&state, 3, "SX"), Value::Int(0));
+        assert_eq!(q(&state, 3, "CAPTION"), Value::Str(Vec::new()));
+
+        // New secondary window 1 defaults to 128x128, A=256, E=1, CLOSEMODE=1, MAXMODE=0, MINMODE=1.
+        state.apply_window(&[
+            ArgValue::new(wslot("CAPTION"), Value::Str(b"Sub1".to_vec())),
+            ArgValue::new(wslot("NO"), Value::Int(1)),
+        ]);
+        assert_eq!(q(&state, 1, "EXIST"), Value::Int(1));
+        assert_eq!(q(&state, 1, "SX"), Value::Int(128));
+        assert_eq!(q(&state, 1, "SY"), Value::Int(128));
+        assert_eq!(q(&state, 1, "A"), Value::Int(256));
+        assert_eq!(q(&state, 1, "E"), Value::Int(1));
+        assert_eq!(q(&state, 1, "CAPTION"), Value::Str(b"Sub1".to_vec()));
+        assert_eq!(q(&state, 1, "CLOSEMODE"), Value::Int(1));
+        assert_eq!(q(&state, 1, "MAXMODE"), Value::Int(0));
+        assert_eq!(q(&state, 1, "MINMODE"), Value::Int(1));
+        assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
 }

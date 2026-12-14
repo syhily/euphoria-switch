@@ -849,7 +849,8 @@ mod image_extension_tests {
 mod csv_parse_tests {
     use super::{
         ascii_case, copy_chars, count_csv_cells, count_csv_cells_0466, csv_line_count_0466,
-        cut_chars, fullwidth_case, parse_csv_cells, parse_csv_cells_lined, str_char_count_with,
+        cut_chars, fullwidth_case, math3d_project, parse_csv_cells, parse_csv_cells_lined,
+        str_char_count_with,
     };
     use yu_format::Codec;
 
@@ -972,5 +973,64 @@ mod csv_parse_tests {
             fullwidth_case(b"ab\x82\xa0", true, Codec::Cp932),
             b"AB\x82\xa0"
         );
+    }
+
+    #[test]
+    fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
+        let mut flt = [0.0f64; 36];
+        flt[3] = 40.0;
+        flt[4] = -25.0;
+        flt[5] = 30.0;
+        flt[6] = 120.0;
+        flt[7] = 80.0;
+        flt[8] = 10.0;
+        flt[9] = 16.0;
+        flt[10] = 12.0;
+        flt[11] = 5.0;
+        flt[12] = -7.0;
+        flt[13] = 200.0;
+        flt[14] = -60.0;
+        flt[15] = -20.0;
+        flt[16] = 150.0;
+        flt[17] = 80.0;
+        flt[18] = 50.0;
+        flt[19] = 30.0;
+        flt[20] = 75.0;
+        flt[21] = 125.0;
+        flt[22] = 15.0;
+        flt[23] = -10.0;
+        flt[24] = -50.0;
+        flt[25] = 8.0;
+        flt[26] = 4.0;
+        flt[27] = 20.0;
+        flt[28] = 3.5;
+        flt[29] = -2.5;
+        flt[30] = 10.0;
+        let read = |n: i64| flt.get(n as usize).copied().unwrap_or(0.0);
+
+        let cases = [
+            ((2, 1, 0, 1024.0, 768.0, 1), [181.0, -100.8, 150.0, 80.0]),
+            (
+                (1, 1, 0, 1024.0, 768.0, 0),
+                [561.282592773, 542.851074219, 261.165161133, 139.288085938],
+            ),
+            (
+                (2, 1, 0, 1024.0, 768.0, 0),
+                [831.14642334, 340.442932129, 261.165161133, 139.288085938],
+            ),
+            (
+                (2, 1, 1, 1024.0, 768.0, 0),
+                [891.951293945, 249.278457642, 321.532043457, 171.483764648],
+            ),
+        ];
+        for ((lno, lbg, parent, wsx, wsy, tip), expected) in cases {
+            let (x, y, zx, zy) = math3d_project(lno, lbg, parent, wsx, wsy, tip, 1.28, &read);
+            for (got, exp) in [x, y, zx, zy].into_iter().zip(expected) {
+                assert!(
+                    (got - exp).abs() < 1e-3,
+                    "({lno},{lbg},{parent},{tip}): got {got}, expected {exp}"
+                );
+            }
+        }
     }
 }

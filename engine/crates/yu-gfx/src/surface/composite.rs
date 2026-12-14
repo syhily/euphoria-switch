@@ -79,7 +79,7 @@ pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4
 pub fn blend_pixel(
     dst: [u8; 4],
     mut src: [u8; 4],
-    alpha: u8,
+    _alpha: u8,
     coverage: u8,
     mode: BlendMode,
 ) -> [u8; 4] {
@@ -87,21 +87,15 @@ pub fn blend_pixel(
     match mode {
         BlendMode::Normal => return blend_normal_integer(dst, src, coverage),
         BlendMode::Add => {}
-        BlendMode::Multiply | BlendMode::Darken | BlendMode::Screen => {
-            let base = if mode == BlendMode::Screen {
-                0
-            } else {
-                255 - coverage
-            };
-            const SCALE: u32 = 255 * 255;
-            let factor = u32::from(alpha) * u32::from(coverage);
+        BlendMode::Multiply | BlendMode::Darken => {
+            let base = 255 - coverage;
             for c in &mut src[..3] {
-                *c = base + ((u32::from(*c) * factor + SCALE / 2) / SCALE) as u8;
+                *c = base + mul255(*c, coverage);
             }
         }
         _ => {
             for c in &mut src[..3] {
-                *c = mul255(*c, alpha);
+                *c = mul255(*c, coverage);
             }
         }
     }

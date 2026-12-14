@@ -46,8 +46,11 @@ python scripts/run_p0_tone_kernels.py
 python scripts/run_p1_var_and_save.py
 python scripts/run_p1_word_font_math_win.py
 python scripts/run_p2_system_media.py
+python scripts/run_p0_dialog_underscore.py
+python scripts/run_p0_window.py
+python scripts/run_p1_math3d_and_blends.py
 ```
 
 Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).
 
-The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence, input-loop, CPU scene compositor, frame-timing, sampler-state, SAVE/COLOR residual, corpus coverage, mask-transition, CGINFO hit-test, tone-kernel, VARACT/VARINFO/SAVE-array, WORD/FONTINFO/MATH/MATH3D/WINDOWINFO and system/media vectors have been reconciled into `../docs/RE-EUPHORIA.md` and `../docs/RE-RENDER-PLAN.md`. `scripts/uc_cmd.py` is the shared command-level Unicorn harness (real variable store, real evaluator table, real `0x41ff31` argument decoder) used by the `p1_*` and `p2_*` suites. The command/state suites produce 63 checked scenarios plus the boundary, integration, and render suites listed above; host stubs and controlled-input boundaries are stated in the document and JSON evidence.
+The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence, input-loop, CPU scene compositor, frame-timing, sampler-state, SAVE/COLOR residual, corpus coverage, mask-transition, CGINFO hit-test, tone-kernel, VARACT/VARINFO/SAVE-array, WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, DIALOG/`_`, WINDOW multi-window, game-binary `euphoriaHD.exe` MATH3D, CPU blend (`MODE=1/3/5/6/7/9`) and system/media vectors have been reconciled into `../docs/RE-EUPHORIA.md`. `scripts/uc_cmd.py` is the shared command-level Unicorn harness (real variable store, real evaluator table, real `0x41ff31` argument decoder) used by the command suites. The command/state suites produce 63 checked scenarios plus the boundary, integration, and render suites listed above; host stubs and controlled-input boundaries are stated in the document and JSON evidence.

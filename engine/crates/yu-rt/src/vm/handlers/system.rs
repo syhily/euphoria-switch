@@ -480,7 +480,7 @@ impl Vm {
                     let v = self.eval_window(st, w)?;
 
                     default_button = match v.as_int().unwrap_or(0) {
-                        1..=4 => v.as_int().unwrap_or(0) as u8,
+                        1..=3 => v.as_int().unwrap_or(0) as u8,
                         _ => 0,
                     };
                     event_args.push(ArgValue::new(w.rec.kind, v));

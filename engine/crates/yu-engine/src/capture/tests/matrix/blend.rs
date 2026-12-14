@@ -17,9 +17,8 @@ pub(super) fn reference(dst: &mut [u8], src: &[u8], layer: i64, mode: i64) {
         } else {
             unorm(match mode {
                 1 => tex,
-                3 | 7 => 1.0 - a * (1.0 - tex * factor),
-                5 => tex * factor * a,
-                _ => tex * factor,
+                3 | 7 => 1.0 - a * (1.0 - tex),
+                _ => tex * a,
             })
         };
         let result = match mode {

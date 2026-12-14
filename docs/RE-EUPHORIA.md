@@ -1293,26 +1293,95 @@ states and take the shader path. Each tile is submitted with `DrawPrimitiveUP(TR
 `SetSamplerState` (`0x114`), `SetFVF` (`0x164`) or `SetVertexDeclaration` (`0x15c`) call appears; those
 must be set by the surrounding device setup.
 
-**Corpus usage [C]:** 36 `CG` sites in Euphoria specify `MODE` (7 distinct static keyword sets); the
-18 literal sites are all `MODE=1` (`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_opsnow.yst`
-L281–282, `es_sprite.yst` L529/L4458/L5374…), and the remaining sites pass a variable whose value in
-the button/widget tables is likewise 1. No site uses 2, 4, 8 or 10–18, so the shader modes and the historical
-MODE-2 divergence did not affect Euphoria.
+**Corpus usage [C]:** 36 `CG` sites in Euphoria specify `MODE` (7 distinct static keyword sets):
+literal sites set `MODE=0` (`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_sprite.yst`
+L529/5847/5850–5851, `es_cgmode_bgv.yst` L425) and **`MODE=5`** (Screen, `es_opsnow.yst` L281–282,
+with animated `A`); the remaining 26 sites read `MODE` dynamically from script variables in
+`es_button.yst` and `es_sprite.yst`. No literal site uses shader-only modes (4, 8, 10–18).
 
 ### 8.2 CPU scene compositor, frame timing and sampler states [S, U]
 
-Full disassembly and synchronous Unicorn execution (`reverse/scripts/uc_compositor.py`,
-`run_render_compositor.py`, `run_render_frame_timing.py`, `run_render_samplers.py`) close the
-presentation-layer items previously left static in this section. See [RE-RENDER-PLAN.md](RE-RENDER-PLAN.md)
-for the complete dual-build address map, evidence vectors and explicit port contracts.
+#### 8.2.1 The real 0.474 render pipeline [S, U, C]
 
-- **Main scene path is CPU software composition, not per-layer `DXDRAW`:** `0x403f2c` [game `0x403fdc`]
-  runs `0x41208c` → `do { 0x404208 [0x4042b8]; } while ([0x7e06c0] != 0)` → `0x426c74 [0x426734]` (E/A
-  flush) → 4-window loop `0x408618 [0x408968]` → **`0x421911 [0x421ecd]`** → `0x412644 [0x41299c]`
-  (frame pace / next-frame skip `[0x5b3600]`) → `0x412748` → 4-window loop `0x40f424 [0x40f780]` →
-  `0x40f538` → `0x41127c` (single full-screen quad upload/present) → `0x412858` → `0x412864 [0x412bbc]`
-  (dirty-tree clear). When `[0x5b3600] != 0`, VM and `0x426c74` still run while compose, present and
-  dirty-clear are skipped (`render_frame_timing_vectors.json`).
+Early static exploration hit an apparent contradiction: the binary imports only `Direct3DCreate9` and
+contains just two `DrawPrimitiveUP` sites (`0x40d735` under `CG[DXDRAW]` and `0x411afd` for final
+full-screen presentation), while the Euphoria script corpus uses `DXDRAW` (`kw 13`) **0 times**. Full
+disassembly of both SDK (2012) and game (`game/euphoriaHD.exe`, 2014) builds, verified dynamically under
+Unicorn, resolves this completely:
+
+1. **Main scene composition is a pure CPU multithreaded compositor**, entered every frame from the main
+   tick `0x403f2c` [game `0x403fdc`]:
+   - `0x41208c` (pre-tick bookkeeping)
+   - `do { 0x404208 [0x4042b8]; } while ([0x7e06c0] != 0)` (VM scheduler, text step `0x404598`, WAIT)
+   - `0x426c74 [0x426734]` (global E/A pending→live flush across the root tree)
+   - 4-window loop calling `0x408618 [0x408968]` → **`0x421911 [0x421ecd]`** (recursive CPU scene compositor)
+   - `0x412644 [0x41299c]` (frame pacing and next-frame skip flag `[0x5b3600]`)
+   - `0x412748 [0x412aa0]` (fullscreen menu bar check)
+   - 4-window loop calling `0x40f424 [0x40f780]` → `0x40f538` → `0x41127c` (uploads the single
+     pre-composited CPU buffer of `window+0x124` via `UpdateSurface` and draws one full-screen quad;
+     `game/yscfg.dat` dword[8] = 1 selects D3D9 present mode 2, with GDI `StretchDIBits` as fallback)
+   - `0x412858 [0x412bb0]` (present FPS counter) → `0x412864 [0x412bbc]` (recursive dirty-state clear)
+2. **Every layer group owns a CPU BGRA buffer (`img+0x90`)**:
+   - `0x421911` scans siblings tail-to-head for a topmost opaque normal-mode occluder covering the dirty
+     rect; if none exists, it zeroes the dirty rect and starts from the head (lowest Z).
+   - Siblings are stored in ascending signed 64-bit Z order by `0x457c44` (strict `<` scan, so equal-Z
+     nodes append at the tail). Updating `Z` via `CG` calls `0x429ecc [0x429954]`, which unlinks and
+     re-inserts the node at the tail of its target Z bucket.
+   - Groups (`node+0x30 != 0`) recurse in **post-order** with `in_DL = 1`, which forces
+     `child_group->img+0x7e = 1 - in_DL = 0`. Consequently, a child group composites into its parent as
+     an **opaque** surface (ignoring per-pixel alpha; modulated only by group `A` and optional `T/TID/TA`
+     mask).
+   - Blending dispatches worker thread `0x41cabc` jobs `0x65`–`0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc /
+     0x41cb9c` [game `0x41d3dc / 0x41d290 / 0x41d18c / 0x41d054`]) through four CPU blend-kernel tables
+     at `0x787560..0x787740` [game `0x789300..0x7894e0`] initialized by `0x453650 [0x454f33]`
+     (previously listed as `Command table A [?]` in this document).
+3. **No per-layer GPU transforms exist on the main path**:
+   - `CG[TSX/TSY]` are never read by `0x42041c`.
+   - `CG[FX..FPY]` (`img+0x1b0..0x1f0`) are consumed only by the unused `DXDRAW` path (`0x40d040`), and
+     appear **0 times** in the Euphoria corpus (`reverse/evidence/corpus/cg_kw_sets.tsv`).
+   - `CG[SX/SY]` are pixel canvas dimensions: on groups they resize/zero the group canvas and
+     synchronously flush + re-compose; on normal image layers (`FILE+SX+SY`) they allocate an `SX×SY`
+     canvas filled with `0xFF000000` and copy the decoded image 1:1 to the top-left corner.
+4. **Sampler state is configured once at D3D device setup** (`0x4599f8 [0x45bb20]`): startup defaults
+   (`DAT_005966e4=1`, `DAT_005966e8=1`, `DAT_007e01e0=0`) set `MAGFILTER=LINEAR`, `MINFILTER=LINEAR`,
+   `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2, and apply only to final full-screen scaling
+   in `0x41127c`.
+
+#### 8.2.2 Synchronous Unicorn pixel oracle
+
+Because `0x421911` operates purely on CPU BGRA buffers with zero D3D9/GDI calls, Windows VMs, Wine, and
+apitrace are unnecessary for establishing rendering ground truth:
+
+- **`reverse/scripts/uc_compositor.py`** loads the real 0.474 PE image into Unicorn, runs real startup
+  initialization (`0x403254`, `0x453650`, `0x458cd5`), sets worker count `DAT_005966f4 = 1`, and replaces
+  the Win32 `SetEvent` (`*0x56d23c`) and `WaitForSingleObject` (`*0x56d238`) IAT slots with a 17-byte
+  synchronous x86 trampoline that invokes the real worker (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`)
+  inline.
+- Arbitrary layer trees, Z updates, nested groups, clips, blend modes, and mask transitions run directly
+  through the original machine code on macOS in under a second, producing 100% deterministic BGRA
+  reference pixels and composition event traces.
+- Rather than inventing a parallel external JSON scene schema, oracle vectors plug directly into the
+  existing Rust `CompositorFrame` / `SoftRenderer` / `WgpuRenderer` test harness
+  (`engine/crates/yu-gfx/src/state.rs`, `engine/crates/yu-engine/src/capture.rs`) and `matrix`
+  differential suite.
+
+Scope and non-goals for this layer:
+
+- D3D9 texture tiling (`0x40b438`), `D3DFORMAT`, mip chains, `LockRect`, vertex strides, or
+  `DrawPrimitiveUP` API call parity are out of scope.
+- Unused `DXDRAW` (`0x40d040`), `FX..FPY`, `TSX/TSY`, `TRANSITION2`, `RID`, and pixel-shader blend modes
+  4/8/10–18 (0 sites in Euphoria) are out of scope.
+- Windows GDI glyph pixel equality and x86 MMX 2-pixel pair vs. odd-tail 1-LSB rounding quirks
+  (`0x4020d4`, `0x401124`) are out of scope, as are Windows VM / Wine / apitrace screenshot differentials
+  or official per-frame command counts.
+
+#### 8.2.3 Verified rules and port wiring
+
+- **Main scene path is CPU software composition, not per-layer `DXDRAW`** (sequence as in §8.2.1). When
+  `[0x5b3600] != 0`, VM and `0x426c74` still run while compose, present and dirty-clear are skipped;
+  rerun flag `[0x7e06c0]` loops `0x404208` before `0x426c74` and `0x421911`; group `CG[ID='G/' SX=...]`
+  synchronously runs `0x426c74` then `0x421911` inside `CG` (`render_frame_timing_vectors.json`,
+  `ea_sequence_vectors.json`, `scheduler_vectors.json`).
 - **Traversal, Z and reinsertion (`render_compositor_vectors.json`):** `0x457c44` inserts siblings in
   ascending signed 64-bit Z with strict `<` (FIFO same-Z tie-break); `CG[Z=...]` calls `0x429ecc`
   [game `0x429954`] to unlink and re-insert at the **tail** of the target Z bucket (even when Z is
@@ -1320,23 +1389,133 @@ for the complete dual-build address map, evidence vectors and explicit port cont
   occluder (skipping dirty-rect zeroing and lower siblings when found), skips `E=0`, `A=0`, `0×0`, and
   `TA=0` masked layers, and recurses post-order into child groups (`node+0x30 != 0`) with `in_DL = 1`,
   forcing `child_group->img+0x7e = 0` (opaque group composite into parent; modulated by group `A` and
-  optional `T/TID/TA` mask).
+  optional `T/TID/TA` mask; empty visible groups still clear/draw black; hidden `E=0` groups still
+  refresh dirty child buffers before being skipped on parent). Port: `reinsert_z_tail` in
+  `engine/crates/yu-gfx/src/state.rs` (unit test `cg_z_update_reinserts_at_tail_of_target_z_bucket`).
 - **Coordinates, `FILE+SX+SY`, CPU blends and masks (`render_compositor_vectors.json`):** Child `(x, y)`
-  are parent-local integer coordinates clipped by `0x4227c0`; `CG[TSX/TSY]` are unread and `FX..FPY`
-  belong solely to unused `DXDRAW` (`0x40d040`, 0 Euphoria sites). Normal `CG[FILE+SX+SY]` allocates
-  `SX×SY` filled with `0xFF000000` (opaque black) and copies the loaded buffer 1:1 top-left (for
-  `FILE=''`, pixel `(0,0)` is `(128,128,128,0)` and all remaining pixels are `(0,0,0,255)`). Worker jobs
-  `0x65–0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`) dispatch CPU blend tables `0x787560..0x787740`:
+  are parent-local integer coordinates clipped by `0x4227c0` with sub-rect dirty preservation;
+  `CG[TSX/TSY]` are unread and `FX..FPY` belong solely to unused `DXDRAW` (`0x40d040`, 0 Euphoria
+  sites). Normal `CG[FILE+SX+SY]` allocates `SX×SY` filled with `0xFF000000` (opaque black) and copies
+  the loaded buffer 1:1 top-left (for `FILE=''`, pixel `(0,0)` is `(128,128,128,0)` and all remaining
+  pixels are `(0,0,0,255)`; port: G050h immutable Snapshot, `yu-gfx/src/state.rs`). Worker jobs
+  `0x65–0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`) dispatch CPU blend tables
+  `0x787560..0x787740`:
   for `MODE=1` (Add), `flag7e=0` pairs compute `min(dst + (src*A >> 8), 255)`, whereas `flag7e=1`
   (`0x4149d8/0x414a7c`) computes `dst + ((min(dst+src, 255) - dst)*eff_alpha >> 8)` (`227` vs `255` on
-  `dst=200, src=200, a=128`); CPU `MODE=2` (`0x414cc4`) computes `max(src - dst, 0)`.
+  `dst=200, src=200, a=128`); CPU `MODE=2` (`0x414cc4`) computes `max(src - dst, 0)`. Probing
+  `MODE=3/5/6/7/9` (`p1_math3d_and_blends_vectors.json`) confirms that the CPU compositor blends every
+  mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`): e.g.
+  `MODE=5` (Screen, used by `es_opsnow.yst`) yields `[127,127,127]` on white-over-black `A=128`
+  (not `64` from the unused D3D9 `DXDRAW` two-stage `A²` cascade), `MODE=3` (Multiply) yields `89` on
+  `dst=100, src=200, A=128` (not `69`), and `MODE=9` (Exclusion) yields `[109,139,143]` /
+  `[104,145,172]`. `yu-gfx::surface::blend_pixel`, `yu-render/src/wgpu/shaders/quad.wgsl`, and
+  `yu-render/src/wgpu/pipelines.rs` now use linear `eff_alpha` (`SRC_MODE=1` for `Screen`/`Exclusion`/
+  `Lighten`/`Subtract`, `SRC_MODE=2` for `Multiply`/`Darken`), matching `0x421911` to ±1 LSB.
+  Boundaries `1×1`, `1×3`, `3×1`, `3×3`, `0×0`, negative/overhanging/off-canvas origins, extreme 64-bit
+  Z (`±2^62`), alpha sweep `{0, 1, 127, 128, 254, 255, 256}` and empty/single-child/hidden groups are in
+  `render_boundary_vectors.json` and `render_dirty_vectors.json`.
 - **Sampler and present states (`render_sampler_vectors.json`):** `0x4599f8` [game `0x45bb20`] programs
   `MAGFILTER=LINEAR`, `MINFILTER=LINEAR`, `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2 from
   startup defaults (`0x5966e4=1, 0x5966e8=1, 0x7e01e0=0`), with `FVF=0x444` for present mode 2
-  (`game/yscfg.dat` dword[8]=1). Present scaling `0x41127c` modes 0–3 (`0x7e046c`) are Windows desktop
-  policies; Switch presentation is defined as an explicit port contract (`yu-host-switch/src/viewport.rs`).
-- **Out of scope:** `0x40b438` D3D9 tile splitting and `0x40d040` `DXDRAW` vertex layout remain unused
-  by Euphoria (0 corpus sites).
+  (`game/yscfg.dat` dword[8]=1). Present scaling `0x41127c` modes 0–3 (`0x7e046c` 0=centered 1:1,
+  1=fit-width, 2=fit-height, 3=stretch; plus D3D9 half-texel vertex bias) are Windows desktop display
+  policies; the Switch port contract is fixed in `engine/crates/yu-host-switch/src/viewport.rs`
+  (`fit_viewport`: 4:3 aspect-preserving centered letterbox/pillarbox to 1280×720 / 1920×1080 with
+  linear present filtering; WebGPU/deko3d pixel centers need no D3D9 `-0.5` offset). Port sampler wiring
+  is `engine/crates/yu-engine/src/engine.rs` (`TextureFilter::engine_settings(Linear, Linear, Point)`).
+- **Residuals (`render_residual_vectors.json`):** `CGINFO[COLOR]` (`0x437600`) local-coordinate
+  `(0..w-1, 0..h-1)` bounds check, `B | (G<<8) | (R<<16)` packing (including `(128,128,128,0)` →
+  `0x808080`), and `-1` for negative, `>= w/h`, and world-offset queries. `SAVE` thumbnail serializer
+  (`0x445b34` + real `zlib` `0x482b04`) is byte-identical on round-trip for both `2×2` and Euphoria's
+  `112×84` thumbnail dimensions (§9).
+- **Acceptance:** automated parity uses the Unicorn vectors, `cargo test` (`yu-gfx`, `yu-render`,
+  `yu-engine`), the GPU command matrix and fixed/incremental random exploration. Visual approval uses
+  the existing `euphoria-perf --gpu --scenario title-config,menu-config,s139-sprites,hover-buttons
+  --shots` replay workflow.
+
+#### 8.2.4 Dual-build address map [S]
+
+| Subsystem | SDK (2012) | Game `euphoriaHD.exe` (2014) | Role |
+|---|---|---|---|
+| Main frame tick | `0x403f2c` | `0x403fdc` | VM loop → E/A flush → compose → pace → present → dirty clear |
+| Per-window compose gate | `0x408618` | `0x408968` | Checks window/root visible & `+0x4a` dirty, calls compositor |
+| CPU scene compositor | `0x421911` | `0x421ecd` | Occluder cull, ascending-Z traversal, post-order groups, worker dispatch |
+| Worker jobs `0x65 / 0x66 / 0x67 / 0x68` | `0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c` | `0x41d3dc / 0x41d290 / 0x41d18c / 0x41d054` | Row loops for opaque/alpha × plain/mask composition |
+| CPU blend kernel tables | `0x787560..0x787740` (init `0x453650`) | `0x789300..0x7894e0` (init `0x454f33`) | Per-mode, per-alpha CPU blend function pointers |
+| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x4592d4` / `0x429954` | Strict `<` insertion; unlink + tail reinsertion on `CG[Z=...]` |
+| Per-window present / D3D full-screen quad | `0x40f424 / 0x40f538 / 0x41127c` | `0x40f780 / 0x40f894 / 0x4115d8` | Uploads single composited root buffer to backbuffer |
+| Frame pace / FPS inc / dirty tree clear | `0x412644 / 0x412858 / 0x412864` | `0x41299c / 0x412bb0 / 0x412bbc` | Frame-skip flag `[0x5b3600]` and post-present dirty reset |
+| D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
+| `CG` normal `FILE+SX+SY` canvas | `0x42041c` | `0x420900` | `0xFF000000` fill + 1:1 top-left copy of loaded buffer |
+| `CGINFO[COLOR]` / `SAVE` thumbnail | `0x437600` / `0x445b34` | `0x437114` / `0x446a6c` | Local-coord `B\|G<<8\|R<<16` read; `0x600` header + pixels + zlib |
+| `DIALOG` / `_` text-out | `0x438b9c` / `0x44e138` | `0x438c9a` / `0x44f5f3` | `MessageBoxA` ordinals; formatted append with single-byte folding |
+| `WINDOW` / `WINDOWINFO` | `0x44e4f0` / `0x450130` | `0x44f814` / `0x4514a8` | Window struct fields, `CAPTION` string, per-field queries |
+| `MATH3D` | `0x440d50` | `0x441a2c` | Perspective projection with `1.28` position scale (`0x572570`) |
+
+#### 8.2.5 Port parity audit and explicit contracts
+
+| Item | Original 0.474 `[U]` | Current Port (`yu-gfx` / `yu-render`) | Status / Decision |
+|---|---|---|---|
+| Z ordering & `CG[Z=...]` reinsertion | Strict `<` ascending Z; `CG[Z]` moves node to tail of target Z bucket | `yu-gfx/src/state.rs` (`reinsert_z_tail`) | **Closed & fixed** |
+| Child group opacity (`in_DL=1 → flag7e=0`) | Child group cleared black, composited opaquely into parent using group `A` / mask | `wgpu` (`OPAQUE_TEX=1u` in `quad.wgsl`), `soft` (`px[3]=255` incl. snapshot replay) | **Closed & aligned** |
+| Default sampler state | `LINEAR / LINEAR / POINT / CLAMP` (stages 0–2, present scaling only) | `yu-engine/src/engine.rs` (`Linear / Linear / Point`) | **Closed & aligned** |
+| Switch screen mapping | Windows `0x41127c` modes 0–3 (`0x7e046c`) | `yu-host-switch/src/viewport.rs` (`fit_viewport`, 4:3 centered, linear) | **Explicit Switch contract** |
+| `CG[FILE='' SX=w SY=h]` fill | `(0,0) = (128,128,128,0)`, all remaining pixels `0xFF000000` `(0,0,0,255)` (`0x42041c`) | G050h publishes an immutable Snapshot with transparent-grey origin and opaque-black expansion (`yu-gfx/src/state.rs`) | **Closed & fixed** |
+| `MEIDO` (`0x42ef58`) | `lut[x] = x + (((255−x)*max(v−128,0)) >> 7) − ((x*max(128−v,0)) >> 7)` per B/G/R byte of `SET`, low byte stored | `yu-gfx/src/surface/glyph.rs` (`meido_channel`), WGSL `transform.wgsl` mode 3 | **Closed & fixed** (1,036 pixels) |
+| `CG[MID]` mask channel | Alpha ← mask **byte 0 (Blue)**; flag `+0x7e` set | `FrozenSurface::masked`, `soft::render` `mask_alpha`, WGSL `composite.wgsl` mode 3 | **Closed & fixed** |
+| `CG[T/TID/TA]` mask transition | Integer LUT at `0x767060` (§8.3) | `yu_gfx::mask_transition_alpha`, `surface/composite.rs`, `soft::render`, WGSL `transition_psc.wgsl` | **Closed & fixed** (17,920 LUT entries) |
+| `CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3]` | Window client bounds check, ancestor-group offset accumulation, `B\|G<<8\|R<<16` / alpha / `A<<24\|R<<16\|G<<8\|B`; `E=0`/`A=0` still return the pixel | `yu-gfx/src/state.rs` (`query_onmouse`) | **Closed & fixed** |
+| Sound pan out of range | `p < 0` or `p > 512` → centre (0 dB) | `yu-sound/src/mixer.rs` (`pan_hundredths_db`) | **Closed & fixed** |
+| CPU blend modes 0/1/2/3/5/6/7/9 | Linear `eff_alpha = tex_a * layer_a` for all modes; `MODE=1` `flag7e=1` uses the `min(dst+src,255)` form | Fixed-function GPU `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `soft/render.rs`) | **Closed & fixed** (`p1_math3d_and_blends_vectors.json`) |
+| `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error) |
+| `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | `wgpu`/`soft` match `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract** (0 sites in Euphoria) |
+| Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
+| MMX pair vs odd-tail rounding (`0x4020d4`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel | Uniform per-pixel arithmetic | **Explicit non-goal** |
+
+#### 8.2.6 Status and reproduction
+
+| ID | Task | Priority | Status | Evidence |
+|---|---|---|---|---|
+| R1 | Scene traversal, Z, reinsertion & occlusion | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json` |
+| R2 | Coordinates, clipping, groups, `FILE+SX+SY`, CPU blends & masks | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `p1_math3d_and_blends_vectors.json` |
+| R3 | Frame timing, rerun, frame skip & early commit | P0 | **Closed `[U]`** | `reverse/evidence/render_frame_timing_vectors.json`, `ea_sequence_vectors.json`, `scheduler_vectors.json` |
+| R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `engine/crates/yu-host-switch/src/viewport.rs` |
+| R5 | Sampler & filter states | P1 | **Closed `[U]`** | `reverse/evidence/render_sampler_vectors.json` |
+| R6 | `CGINFO[COLOR]` & `SAVE` thumbnail residuals | P1 | **Closed `[U]`** | `reverse/evidence/render_residual_vectors.json` |
+| R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
+| R8 | Reference frames & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
+| C1 | Corpus-driven `(command, keyword_set)` audit | P0 | **Closed `[C]`** | `reverse/evidence/corpus_coverage_audit.json` |
+| C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** | `p0_tone_kernel_vectors.json`, `p0_transition_mask_vectors.json` |
+| C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** | `p0_cginfo_vectors.json` |
+| C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
+| C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json` |
+| C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
+| C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json` |
+
+```sh
+# 1. Regenerate and verify the render and command Unicorn suites (from repo root)
+python reverse/scripts/audit_corpus_coverage.py
+python reverse/scripts/run_render_compositor.py
+python reverse/scripts/run_render_frame_timing.py
+python reverse/scripts/run_render_samplers.py
+python reverse/scripts/run_render_residuals.py
+python reverse/scripts/run_p0_transition_mask.py
+python reverse/scripts/run_p0_cginfo.py
+python reverse/scripts/run_p0_tone_kernels.py
+python reverse/scripts/run_p0_dialog_underscore.py
+python reverse/scripts/run_p0_window.py
+python reverse/scripts/run_p1_var_and_save.py
+python reverse/scripts/run_p1_word_font_math_win.py
+python reverse/scripts/run_p1_math3d_and_blends.py
+python reverse/scripts/run_p2_system_media.py
+(cd reverse && shasum -a 256 -c SHA256SUMS)
+
+# 2. Verify Rust parity across runtime, graphics, render, sound and engine (from engine/)
+cargo test --profile fast --locked -p yu-rt -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib gpu_screen_blend_pixels -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib gpu_masked_transition_pixels -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu -- --ignored --test-threads=1
+```
 
 ### 8.3 Mask transitions `CG[T/TID/TA]` in the CPU compositor [U]
 
@@ -1734,7 +1913,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and restore the LOOP-depth snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; LOOPBREAK clears counter/limit; max 64 each. | `ctx` offsets identical in game build (IFBREAK `0x43f59c`, LOOPEND `0x4412fc`, GO `0x43e904`, GOSUB `0x43eaa4`, RETURN `0x445868`) | Static proof complete; AOT must preserve these exact transitions. |
 | 6 | `INT`/`FLT`/`STR` runtime redeclaration | Zeroes all 8 value dwords, sets type and dimension sizes, then evaluates SET (`0x43eacc`/`0x43c6ec`/`0x447fdc` SDK; `0x43f7a8` game) | `reset_declared` (`value.rs:1688`) resets slot and applies init | Consistent. |
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
-| 8 | MODE 0–18 | Fixed-function (`FUN_0040d040`): 0 = SRCALPHA/INVSRCALPHA/ADD; **1 = SRCALPHA/ONE/ADD**; **2 = ZERO/INVSRCCOLOR/REVSUBTRACT**; 3 = ZERO/SRCCOLOR/ADD; 5 = INVDESTCOLOR/ONE/ADD; 6 = ONE/ONE/MAX; 7 = ONE/ONE/MIN; 9 = INVDESTCOLOR/INVSRCCOLOR/ADD. Vertex colour carries layer alpha for 0,1,2,3,5,6,7,9,100,98. 4/8/10–18 use pixel shaders [?]. | `pipelines.rs`, software composition and the independent Model match all eight fixed-function modes, including MODE=2; shader modes retain explicit diagnostics. | Fixed-function modes consistent; shader modes uncovered. Euphoria uses only MODE=1. |
+| 8 | MODE 0–18 | CPU scene compositor (`0x421911`) blends every mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`, `p1_math3d_and_blends_vectors.json`). Unused `DXDRAW` (`0x40d040`) maps 0/1/2/3/5/6/7/9 to D3D9 fixed-function blend states and 4/8/10–18 to pixel shaders [?]. | `yu-gfx::surface::blend_pixel`, `quad.wgsl`, `pipelines.rs`, and `soft/render.rs` use linear `eff_alpha` (`SRC_MODE=1` for Screen/Exclusion/Lighten/Subtract, `SRC_MODE=2` for Multiply/Darken), matching `0x421911` to ±1 LSB. | Consistent with `0x421911`. Euphoria literal sites use MODE=0 and MODE=5 (`es_opsnow.yst`), plus dynamic table reads in `es_button`/`es_sprite`. |
 
 ### 15.3 Expression evaluator and remaining kernels
 
@@ -1979,8 +2158,10 @@ the SDK build.
   ASCII via the CRT `_toupper` table and double-byte characters via `LCMapStringA(CP932)`. Both
   depend on CRT/NLS state the Unicorn harness cannot emulate, so they stay `[?]`; the port's
   `fullwidth_case` (ASCII fold plus ａ-ｚ ↔ Ａ-Ｚ) is a port contract for the Japanese NLS mapping.
-  `yu-rt` unit tests pin COPY/CUT/UPPER/LOWER, DIMSIZE and PUSH/POP to these vectors
-  (`vm/handlers/helpers.rs`, `value.rs`).
+  Corpus scan [C] confirms the only 2 sites (`yst00067.ybn` `es._strupper`/`es._strlower`) are
+  unreachable in Euphoria (`es._strupper` has 0 callers; all 35+ `es._strlower` callers pass only
+  `PSTR` without `PINT2=1`). `yu-rt` unit tests pin COPY/CUT/UPPER/LOWER, DIMSIZE and PUSH/POP to
+  these vectors (`vm/handlers/helpers.rs`, `value.rs`).
 
 **VARINFO (`0x44d9e0`, 114 sites)**
 
@@ -2003,18 +2184,54 @@ the SDK build.
 - `FONTINFO` returns the live text-context style: `SX/SY` (`ctx+0x20/0x24`), `COLOR/COLOR2`
   (`ctx+0x28/0x2c`), `ANTIALIASING` (`ctx+0x34`).
 
-**MATH (`0x440714`) and MATH3D (`0x440d50`)**
+**MATH (`0x440714`) and MATH3D (`0x440d50`, game `0x441a2c`) — `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`**
 
 - `SIN/COS/SQRT/POW/ATAN2` match libm to 1e-9 on the probed inputs; `SQRT` is keyword 14 (not 18).
 - `RND[SET=a, SET2=b]` is MT19937 (`0x5c5040`, index at `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`,
   so reversed bounds swap automatically. Seed 5489 reproduces `3499211612` as the first draw.
-- `MATH3D` applies a perspective scale of `2^((cam_z − obj_z)/100)` and writes screen X/Y and the
-  scaled width/height into `FLT[31..34]` (`p1_word_font_math_win_vectors.json` records one I/O
-  vector). The exact FLT slot map of the SDK build is `[?]`; the port's `math3d_project` follows the
-  decompiled structure with the game build's detected `1.28` position scale.
+- `MATH3D` in the actual game binary `game/euphoriaHD.exe` (`0x441a2c`, all 6 references to `1.28` at
+  `0x572570`) was executed directly under Unicorn across all four branches (`tip != 0`, `lno == lbg`,
+  `lno != lbg && parent == 0`, `lno != lbg && parent != 0`) and matches `yu-rt::math3d_project(..., 1.28)`
+  to `f32` intermediate precision (`max_abs_err <= 8.7e-5`; pinned in `yu-rt/src/vm/handlers/helpers.rs`).
+  Writing back into an `INT` target array truncates toward zero (`fldcw 0xc00 + fistpll`: `+3.84 → 3`,
+  `-3.84 → -3`), fixed in `yu-rt/src/vm/handlers/media_info.rs`.
 
-**WINDOWINFO (`0x450130`)**: `NO` maps through `0x7e0494`; `EXIST/E/ACTIVE/SX/SY/FULLSCREEN/
-FULLSCREEN2` read the matching window fields.
+**DIALOG (`0x438b9c`, game `0x438c9a`, 21 sites) and `_` (`0x44e138`, game `0x44f5f3`, 3,775 sites) — `p0_dialog_underscore_vectors.json`**
+
+- `DIALOG` maps keyword flags to Win32 `MessageBoxA` (`OK`=0, `OKCANCEL`=1, `YESNO`=4,
+  `YESNOCANCEL`=3, precedence `INPUT > YESNOCANCEL > YESNO > OKCANCEL > OK`) and translates the Win32
+  return code back to 1-based ordinals for `LET` (INT or FLT; STR raises `0x18b14`): `OK`/`OKCANCEL`
+  write `IDOK(1)→1`, `IDCANCEL(2)→2`; `YESNO`/`YESNOCANCEL` write `IDYES(6)→1`, `IDNO(7)→2`,
+  `IDCANCEL(2)→3`. `DEFBUTTON` maps `1→0`, `2→0x100`, `3→0x200`, others (including `4`) → `0`
+  (fixed in `yu-rt/src/vm/handlers/system.rs`). `ICON` maps `1→0x40`, `2→0x20`, `3→0x30`, `4→0x10`,
+  others → `0`. `INPUT` opens modal template `"IDD_YSI"` (`DialogProc` `0x4392f8` deletes `SC_CLOSE`,
+  enforces `EM_SETLIMITTEXT` when `INPUTLIMIT > 0`), writes `1` to `LET` and input bytes to `LETSTR`
+  (non-STR raises `0x18b14`), or returns `-1` leaving both untouched if `DialogBoxParamA` returns `-1`.
+- `_` formats INT (`_i64toa` base 10), FLT (native MSVC CRT `sprintf("%f")` after real `_cfltcvt_init`
+  `0x45f3a7`), and STR (`*0x7e0678`), rejects `len > 0x400` (`0x18e8e`) and `byte_len + len >= 0x1ffe`
+  (`0x18e70`), preserves CP932 double-byte characters (`flag='2'`, full pitch), and folds every
+  single-byte character `< 0x20` or `>= 0x7f` (including half-width katakana `0xA1..0xDF`) to `0x20`
+  (`flag='1'`, half pitch), matching `yu-rt::text::TextState::fold_text_out_bytes` and `op_text_out`.
+
+**WINDOW (`0x44e4f0`, 45 sites) and WINDOWINFO (`0x450130`, game `0x4514a8`, 40 sites) — `p0_window_vectors.json`**
+
+- `NO` maps through `0x7e0494` (`-1` = absent). Window init (`0x458458`) sets `A=256`, `CLOSEMODE=1`,
+  `MINMODE=1`, `MAXMODE = (no == 0 ? 1 : 0)`, and copies the title C-string into `win + 0x1d`
+  (`yscfg.title` for window 0).
+- `CAPTION` is a CP932 C-string (`win + 0x1d`), not an integer: `WINDOW[CAPTION=""]` stores `" "`
+  (`0x7e67f4`); `WINDOWINFO[CAPTION=1 LET=$var]` writes the title into a STR variable and is a silent
+  no-op if `LET` is non-STR (`0x4501ce`). All 12 `WINDOWINFO[CAPTION]` sites in Euphoria read the game
+  title before confirmation `DIALOG`s.
+- `A` (`win + 0x14`) and `E` (`win + 0x18`) are independent: `WINDOW[A=0]` does not alter `E`, and
+  `WINDOWINFO[A]` returns `win + 0x14`.
+- `SX` (`win + 0x0c`) and `SY` (`win + 0x10`) can be updated individually; new secondary windows
+  require `CAPTION` (else error `0x18bc8`) and default omitted `SX`/`SY` to `128`. `WSX`/`WSY`
+  query/resize the client rect (`GetClientRect` / aspect-preserving `MoveWindow`). `FLASH`/`FLASHTIME`
+  invoke Win32 `FlashWindowEx` with no persistent state. Window 0 rejects `Z=3` and `CLOSEMODE=3`
+  (`0x18bbe`). `WINDOWINFO` on a missing window writes `0` (INT), `0.0` (FLT), or `""` (STR) without
+  error (`0x450667`).
+- Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
+  and `yu-rt` (`vm/handlers/media_info.rs`).
 
 **Sound and movie volume/pan (`0x41c418`, `0x41c588`, `0x4440d4`) — `p2_system_media_vectors.json`**
 

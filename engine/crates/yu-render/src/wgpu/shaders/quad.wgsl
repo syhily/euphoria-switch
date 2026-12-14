@@ -1,13 +1,12 @@
 // 普通图层 quad。
 //
-// SRC_MODE(管线常量,见 `yu_gfx::BlendMode` 的固定管线状态表):
-//   0 = MODE 0/1:stage0 SEL1(TEXTURE) => 源色 T
-//   1 = MODE 2/6/9:stage0 MOD(D,T) => T*A(A = 顶点 DIFFUSE 灰度)
-//   2 = MODE 3/7:stage1 BLENDCURRENTALPHA + 白纹理/白 TFACTOR
-//       => T*A*C.a + (1 - C.a)
-//   3 = MODE 5 スクリーン:stage0 是 T*层A,stage1 BLENDCURRENTALPHA
-//       (CURRENT, BLACKTEXBUF) 再乘当前 alpha(纹理 alpha × 层 A)
-//       ⇒ T*(层A)^2*(纹理 alpha)。光照/flare 面用。
+// SRC_MODE(管线常量,按 0.474 CPU 合成器 `0x421911` 的线性有效 alpha `a = tex_a * layer_a` 映射):
+//   0 = MODE 0/1 (Normal/Add): 源色 T, 由硬件 SrcAlpha 乘以片元 alpha
+//   1 = MODE 2/5/6/9 (Subtract/Screen/Lighten/Exclusion): T * a
+//       (Screen: dst + (1 - dst)*(T*a) = lerp(dst, screen(dst, T), a);
+//        Exclusion: dst + T*a - 2*dst*T*a = lerp(dst, excl(dst, T), a))
+//   2 = MODE 3/7 (Multiply/Darken): T * a + (1 - a)
+//       (Multiply: dst * (T*a + 1 - a) = lerp(dst, dst*T, a))
 //
 // alpha 链与软后端逐位一致:texel8 = round(a*255),
 // src8 = round(texel8*layer8/255)。SRC_MODE=0 时 RGB 保持未量化的采样值,
@@ -49,16 +48,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         return vec4<f32>(texel.rgb, frag);
     }
     var stage8 = texel.rgb;
-    if (SRC_MODE == 3u) {
-        // スクリーン:stage0 = T*层A,stage1 的 BLENDCURRENTALPHA 再乘
-        // 片元 alpha(纹理 α × 层 A),故再补一个层 A 因子。
-        // 光照/flare 素材是「RGB=白、alpha=形状」,只乘一次会把整块白
-        // 矩形 screen 到屏幕。
-        stage8 = round(texel.rgb * src8 * layer8 / 255.0);
-    } else if (SRC_MODE == 1u) {
-        stage8 = round(texel.rgb * layer8);
+    if (SRC_MODE == 1u) {
+        stage8 = round(texel.rgb * src8);
     } else {
-        stage8 = round(texel.rgb * layer8 * src8 / 255.0 + (1.0 - frag) * 255.0);
+        stage8 = round(texel.rgb * src8 + (1.0 - frag) * 255.0);
     }
     return vec4<f32>(stage8 / 255.0, frag);
 }

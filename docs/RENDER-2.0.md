@@ -1,6 +1,6 @@
 # Switch 2.0.0 · 定型设计与技术验收
 
-[GOAL-2.0.md](GOAL-2.0.md) 管理队列与状态。本文只保留现行设计、硬门槛、复现入口和最近证据。完整语义依据为 [RE-EUPHORIA.md](../RE-EUPHORIA.md)，逆向执行计划见 [RE-RENDER-PLAN.md](RE-RENDER-PLAN.md)；历史测量用 `git show <SHA>:docs/RENDER-2.0.md` 追溯。路径相对 `engine/crates/`。
+[GOAL-2.0.md](GOAL-2.0.md) 管理队列与状态。本文只保留现行设计、硬门槛、复现入口和最近证据。完整语义与渲染逆向依据为 [RE-EUPHORIA.md](RE-EUPHORIA.md)（渲染管线与契约见 §8.2）；历史测量用 `git show <SHA>:docs/RENDER-2.0.md` 追溯。路径相对 `engine/crates/`。
 
 ## 1. 语义权威与 2.0.0 范围
 

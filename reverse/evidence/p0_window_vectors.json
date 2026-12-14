@@ -1,0 +1,81 @@
+{
+  "window_caption_ae_flash": {
+    "init_caption_hex": "657570686f7269612082678263838a837d8358835e815b",
+    "caption_to_int_noop": true,
+    "updated_caption_hex": "95ca835e83438367838b",
+    "empty_caption_fallback": " ",
+    "a0_keeps_e1": {
+      "A": 0,
+      "E": 1
+    },
+    "a180_e0": {
+      "A": 180,
+      "E": 0
+    },
+    "flash_call": {
+      "cbSize": 20,
+      "hwnd": "0x10000",
+      "dwFlags": 2,
+      "uCount": 5,
+      "dwTimeout": 250
+    }
+  },
+  "window_sizing_and_constraints": {
+    "after_sx_1280": [
+      1280,
+      768
+    ],
+    "after_sy_720": [
+      1280,
+      720
+    ],
+    "wsx_640_client_rect": [
+      640,
+      360
+    ],
+    "wsy_540_client_rect": [
+      960,
+      540
+    ],
+    "win0_z3_err": [
+      "0xffffffff",
+      "0x18bbe"
+    ],
+    "win0_closemode3_err": [
+      "0xffffffff",
+      "0x18bbe"
+    ],
+    "win0_closemode2_stored": 2
+  },
+  "secondary_window_and_missing_queries": {
+    "missing_win3": {
+      "EXIST": 0,
+      "SX_int": 0,
+      "SX_flt": 0.0,
+      "CAPTION_str": ""
+    },
+    "new_win1_no_caption_err": [
+      "0xffffffff",
+      "0x18bc8"
+    ],
+    "new_win1_defaults": {
+      "EXIST": 1,
+      "SX": 128,
+      "SY": 128,
+      "A": 256,
+      "E": 1,
+      "CAPTION": "Sub1",
+      "CLOSEMODE": 1,
+      "MAXMODE": 0,
+      "MINMODE": 1
+    },
+    "new_win2_explicit": {
+      "X": 50,
+      "Y": 60,
+      "SX": 320,
+      "SY": 240,
+      "CAPTION": "Sprite Map View",
+      "CLOSEMODE": 3
+    }
+  }
+}
