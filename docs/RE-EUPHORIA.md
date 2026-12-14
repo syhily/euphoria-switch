@@ -668,6 +668,39 @@ cases the keyword matrix does not cover:
   source bounds; a reversed target region yields degenerate dimensions (0xffffffff × 0xfffffffe here)
   instead of a fault, while the same-layer reversed case faults.
 
+### 7.3d Command-level pixel vectors for every corpus pixel operation [U]
+
+`reverse/evidence/cgact_pixels.tsv` (81 cases, `reverse/scripts/run_cgact_pixels.py`) runs the real
+`CGACT` entry `0x426fd4` with the real decoder on synthetic layers and records the operated layer
+buffer, in the configuration the Windows build really runs in: CPUID reports MMX/SSE/SSE2, the yscfg
+switches `0x59604c/0x596050` are on (CPU level 3, pavgb `SIZE4`, threaded `SIZE2`), and the worker
+pool is up (`0x5966f4 = 1`). The setups publish a job id at `0x791464` (`0x0b` nearest, `0x15`
+bilinear, `0x29` box filter, `0x65–0x68` compositor) and signal `SetEvent`; the thread loop
+`0x41cb08` runs `0x41d5ec` / `0x41d2f8` / `0x41cffc` / the compositor workers. The harness stubs
+`SetEvent`/`WaitForSingleObject` so the worker runs synchronously, exactly as `uc_compositor` does
+for the compositor. Earlier command-level runs had `0x5966f4 = 0` (`cgact_matrix_vectors.json`
+`size_*_worker_gated`) or the SSE byte cleared (`size2_*` rows through the direct kernel); those rows
+are harness artefacts, not game behaviour.
+
+| Group | Cases |
+|---|---|
+| `COPY2` (90 sites) | full, cropped (`X/Y/X2/Y2`), negative origin, with `SX/SY` (dispatches `SIZE`, `priority_size_over_merge_copy`) |
+| `RECTPAINT`/`2`/`3` (82) | region, no region, reversed, clipped, negative origin, alpha 0/128/255, and every partial-region form (§7.7) |
+| `RESIZE` (24) | expand, left/top/right crop, diagonal, shrink |
+| `SIZE` (43) | self up/down/same/wide, ID→ID2, ID2 of other size, source region, non-integer ratios, 5×4→3×3 |
+| `SIZE2` (9) | self, ID→ID2, region, downscale, the `FX+FY+FX2+FY2+FSX+FSY` corpus form at two sizes |
+| `SIZE4` (2) | self, ID→ID2 |
+| `MERGE`/`MERGE2` (24) | opaque, source alpha 128, transparent source, per-pixel alpha ramp, layer alpha |
+| `MEIDO`/`AKARUSA`/`SAIDO` (24), `REVERSE` (4) | SET 0/32/128/200/255 |
+| `TRANSITION` (1) | SET 0/63/127/128/200/255 onto a third target layer |
+
+`CGACT[ID=A COPY2=1]` without `ID2` is rejected with engine error `0x18bb0`. The Rust consumer
+(`capture::tests::cgact_pixels_match_0474_unicorn_vectors`, `gpu_…` ignored) replays each command
+through `CG`/`CGACT` and reads the buffer back through a `COPY2` snapshot: soft 81/81, wgpu 79/79
+(the two `FX/FY` `SIZE2` cases are a known residual, §15.5). Writing this consumer found and fixed
+two divergences: partial `RECTPAINT` regions were dropped as unimplemented (24 corpus sites), and the
+`RESIZE` fill was transparent black in `yu-render` instead of `0x80808000` (§7.7b).
+
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
 `op` in `AL`; flag28 = "has source layer" (`ID3`/`ID4` path).
@@ -729,6 +762,11 @@ The disputed opaque case is consistent with both formulas. Normal `0x402444` dis
 instead computes `den=256`; for blue, `50 + trunc(150*255/256) = 199`, with the same truncation giving
 99 and 51 for green/red. The 199/99/51 vector therefore tests the dual-alpha kernel directly and must
 never be attached to the normal opaque-source MERGE2 path.
+
+`yu-gfx::surface::merge::tests::matches_22540_unicorn_vectors` now reads
+`reverse/evidence/merge_golden_full.tsv` directly: all 20 540 rows that the dispatch can reach are
+bit-exact; the 1 960 `0x402340` rows with `S == 256` are direct five-argument probes of the dual-alpha
+kernel that no command selects (the dispatch takes `0x402444` for `S == 256`) and are counted separately.
 
 An earlier comparison with `engine/crates/yu-gfx/src/surface/merge.rs` (Python port of the Rust code against the
 kernel outputs; 22 540 cases) found the differences below. G048 corrected the production kernels and independent
@@ -794,6 +832,15 @@ to the layer bounds, a reversed region writes no pixels, `RECTPAINT2` with alpha
 clear and alpha 128 sets it (even for a reversed region), and `RECTPAINT3` always writes alpha 0 and
 sets the flag.
 
+**Partial regions [U]** (`cgact_pixels.tsv` `rectpaint2_*`, the common corpus form `SET+Y+Y2+RECTPAINT2`
+at 24 sites): an absent edge is the buffer bound — `X` defaults to 0, `X2` to `w−1`, `Y` to 0, `Y2` to
+`h−1` — and then both edges are clamped into `0..size−1` before the inclusive loop. A region entirely
+before the buffer (`X=-5, X2=-3`) still paints the first column, one entirely beyond it
+(`X=5, X2=9` on width 4) paints the last, a reversed region paints nothing. The port had rejected
+partial regions as unimplemented; `rect_paint_precheck` accepts them and `paint_axis`
+(`yu-gfx/src/surface.rs`) applies the engine clamping (the shared `clip_axis` keeps its semantics for
+copy/resize regions).
+
 ### 7.7b RESIZE and the `0x99` virtual-resize flag [S, C, M]
 
 - `RESIZE` (kw 37, `FUN_00437019`, handler call at `0x428ea4`/`0x428ed7`) treats X/X2/Y/Y2 as
@@ -818,6 +865,9 @@ sets the flag.
   ```
 
   `DAT_00596738` contains **`0x00808080`** in the SDK file; game `DAT_00597738` contains the same value.
+  Fixed in `yu-render` (`soft/imageop.rs::apply_resize` and the wgpu resize pass in `wgpu/plan.rs`
+  cleared the new canvas to transparent black); pinned by `cgact_pixels_match_0474_unicorn_vectors`
+  and `resize_follows_official_geometry`.
   `fill32(dst, byte_count, value)` at `0x4019a0` reads those three stack arguments at entry offsets
   `+4/+8/+0xc`, writes `byte_count/8` pairs of dwords with `movq`, then one final dword when
   `(byte_count/4) & 1`. Thus every added pixel is BGRA `(128,128,128,0)`.
@@ -1336,7 +1386,10 @@ For the wgpu port this means: ancestor dirty areas are full layer bounds, not th
 clamp the accumulated rectangle at upload/draw time; and treat `0x426b68` as “touch self and ancestors”,
 not as a subtree invalidation.
 
-### 8.1 Blend modes (`MODE`) in the presenter `FUN_0040d040` [S]
+### 8.1 Blend modes (`MODE`) in the presenter `FUN_0040d040` [S, U]
+
+`reverse/evidence/render_state_vectors.json` (`run_render_states.py`) executes the real presenter with
+a stubbed D3D9 device for MODE 0–9 and records the `SetRenderState`/sampler/texture-stage calls.
 
 The per-layer draw reads the mode byte (`img+0x7f`) and programs D3D9 render states (`SetRenderState`,
 vtable +0xe4). In D3D9: `SRCBLEND = 0x13`, `DESTBLEND = 0x14`, `BLENDOP = 0xab` (ADD=1, SUBTRACT=2,
@@ -1588,6 +1641,7 @@ python reverse/scripts/run_p2_system_media.py
 python reverse/scripts/run_p0_flow_let_ops.py
 python reverse/scripts/run_p0_fpcw.py
 python reverse/scripts/run_rotation_vectors.py
+python reverse/scripts/run_cgact_pixels.py
 (cd reverse && shasum -a 256 -c SHA256SUMS)
 
 # 2. Verify Rust parity across runtime, graphics, render, sound and engine (from engine/)
@@ -1595,6 +1649,7 @@ cargo test --profile fast --locked -p yu-rt -p yu-gfx -p yu-render -p yu-sound -
 cargo test --profile fast --locked -p yu-engine --lib gpu_screen_blend_pixels -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib gpu_masked_transition_pixels -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib gpu_cgact_rotation_matches_unicorn_vectors -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib gpu_cgact_pixels_match_0474_unicorn_vectors -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu -- --ignored --test-threads=1
 ```
 
@@ -1953,7 +2008,8 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | Claim | Status | Note |
 |---|---|---|
 | Six rendering questions (§10), MERGE formulas & 22 540 vectors (§7.5), control-flow stacks (§6), SAVE thumbnail (§9) | High confidence | Cross-checked in both builds; key kernels/handlers also executed under Unicorn. |
-| RESIZE fill value | **Corrected twice; Unicorn-closed** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b. |
+| RESIZE fill value | **Corrected twice; Unicorn-closed; now fixed in the port** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b. `yu-render` still filled with transparent black in both backends until the §7.3d consumer caught it. |
+| `RECTPAINT` partial regions | **Port gap closed** | 24 corpus sites use `SET+Y+Y2+RECTPAINT2`; the port rejected any partial region as unimplemented. Engine rule and vectors in §7.7. |
 | Complete CGACT handler | **Command-level Unicorn; expanded** | The 41-vector matrix in §7.3b covers real argument decoding, one-time ID lookup, COPY2 resizing, MERGE edge regions, RESIZE borders, SIZE/SIZE4 gating, RECTPAINT variants, TRANSITION, tone ops, priority and TEXT/BNO. Clamp ends at w−1/h−1; only the listed 12 keywords bypass it. SIZE and MEIDO terminate the command (§7.3). |
 | `LET` system-variable writes | **Corrected again** | The strict root-lvalue walk finds 75 writes across 17 slots: 24 dedicated stores plus 51 generic input-counter writes. Array-subscript references are excluded; the conditional generic store rule is in §15.4a. |
 | MERGE2 opaque vector | **Corrected and cross-checked** | Normal S=256 dispatch selects `0x402444` and produces `(200,100,50,255)`. `(199,99,51,255)` is a direct `0x402340` probe with `den=256` and signed division; it is not an output of `0x402444` (§7.5). |
@@ -2248,7 +2304,12 @@ absolute non-reachability claim is made without a full official execution trace.
 pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
 explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
-Windows GDI glyph output. REVERSE's line-by-line body is now dynamically verified
+Windows GDI glyph output. Known port residual (2 corpus sites): the wgpu planner samples fixed-region
+(`FX/FY/FX2/FY2`) `SIZE2` layers instead of materialising them, so both their screen pixels and a
+`COPY2` of them come out white on that backend (`cgact_pixels_match_0474_unicorn_vectors` skips the
+two `size2_fxy*` rows for wgpu only); the soft path is bit-exact. Scaled layers on the wgpu backend
+are drawn by sampling, so their screen pixels follow the GPU filter rather than the engine's integer
+kernels; only materialised copies (COPY2/SAVE) are exact on both backends. REVERSE's line-by-line body is now dynamically verified
 (`p0_tone_kernel_vectors.json`); its four corpus sites only require the identified channel-inversion
 behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
 `0x482b04`, 2×2 and 112×84) are verified in `reverse/evidence/render_residual_vectors.json`

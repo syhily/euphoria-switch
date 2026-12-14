@@ -186,6 +186,65 @@ pub fn apply_merge_at_layers(
 mod tests {
     use super::*;
 
+    fn rgba(text: &str) -> [u8; 4] {
+        let inner = text.trim_matches(|c| c == '(' || c == ')');
+        let mut out = [0u8; 4];
+        for (slot, value) in out.iter_mut().zip(inner.split(", ")) {
+            *slot = value.parse().unwrap();
+        }
+        out
+    }
+
+    #[test]
+    fn matches_22540_unicorn_vectors() {
+        // RE-EUPHORIA.md §7.5: every kernel the MERGE / MERGE2 dispatch can select, executed on the
+        // real SDK code (uc_full.py), read straight from the evidence file.
+        let mut cases = 0;
+        let mut direct_probes = 0;
+        for line in include_str!("../../../../../reverse/evidence/merge_golden_full.tsv")
+            .lines()
+            .skip(1)
+        {
+            let mut fields = line.split('\t');
+            let (kernel, path) = (fields.next().unwrap(), fields.next().unwrap());
+            let dst = rgba(fields.next().unwrap());
+            let src = rgba(fields.next().unwrap());
+            let d: u32 = fields.next().unwrap().parse().unwrap();
+            let s: u32 = fields.next().unwrap().parse().unwrap();
+            let expected = rgba(fields.next().unwrap());
+            let (merge2, src_alpha, dst_alpha) = match (kernel, path) {
+                ("0x4025e4", "MERGE") => (false, 256, 256),
+                ("0x402514", "MERGE-alpha") => (false, s, 256),
+                ("0x402444", "MERGE2") => (true, 256, d),
+                // The dispatch selects the dual-alpha kernel only for S != 256; the S == 256 rows
+                // call 0x402340 directly and are unreachable from any command.
+                ("0x402340", "MERGE2-dual") if s != 256 => (true, s, d),
+                ("0x402340", "MERGE2-dual") => {
+                    direct_probes += 1;
+                    continue;
+                }
+                _ => panic!("unexpected row {kernel} {path}"),
+            };
+            let mut lower = Texture {
+                width: 1,
+                height: 1,
+                rgba: dst.to_vec(),
+            };
+            let upper = Texture {
+                width: 1,
+                height: 1,
+                rgba: src.to_vec(),
+            };
+            apply_merge_at_layers(&mut lower, &upper, merge2, 0, 0, src_alpha, dst_alpha);
+            assert_eq!(
+                lower.rgba, expected,
+                "{path} dst={dst:?} src={src:?} D={d} S={s}"
+            );
+            cases += 1;
+        }
+        assert_eq!((cases, direct_probes), (20580, 1960));
+    }
+
     #[test]
     fn reverse_engineered_kernel_vectors() {
         let cases = [

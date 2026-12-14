@@ -52,6 +52,7 @@ python scripts/run_p0_arg_ranges.py
 python scripts/run_p1_math3d_and_blends.py
 python scripts/run_p0_flow_let_ops.py
 python scripts/run_p0_fpcw.py
+python scripts/run_cgact_pixels.py
 ```
 
 Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).

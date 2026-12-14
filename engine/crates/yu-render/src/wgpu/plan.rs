@@ -1666,7 +1666,15 @@ fn apply_image_pixels(
         );
     let region = if uses_region {
         match (image.x, image.y, image.x2, image.y2) {
-            (Some(x), Some(y), Some(x2), Some(y2)) => Some((x, y, x2, y2)),
+            (Some(x), Some(y), Some(x2), Some(y2)) => {
+                // FX/FY/FX2/FY2 arrive in hundredths of a pixel; the soft path rounds the region to
+                // whole pixels before scaling, and the engine's own mapping lands on those pixels.
+                if image.region_from_fixed {
+                    Some((x.round(), y.round(), x2.round(), y2.round()))
+                } else {
+                    Some((x, y, x2, y2))
+                }
+            }
             (None, None, None, None) => None,
             _ => return Err("gfx.imageop.region.partial".to_string()),
         }
@@ -2403,7 +2411,9 @@ fn apply_image_pixels(
             target: Some(PlannedTarget::Commands),
             ..PlannedPass::default()
         };
-        pass.clear_targets.push(out.id);
+        // The engine fills the new canvas with DAT_00596738 = 0x00808080 before copying (§7.7b).
+        pass.clear_colors
+            .push((out.id, [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 0.0]));
         writes.passes.push(pass);
         let (sx0, sy0) = ((-x).max(0), (-y).max(0));
         let (dx0, dy0) = (x.max(0), y.max(0));

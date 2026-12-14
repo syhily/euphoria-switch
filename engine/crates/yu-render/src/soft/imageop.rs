@@ -139,7 +139,11 @@ pub fn apply_resize(
     if new_w > 0x2000 {
         return Err("gfx.imageop.resize.too_large");
     }
+    // The engine fills the canvas with DAT_00596738 = 0x00808080 before copying (RE-EUPHORIA.md §7.7b).
     let mut out = vec![0u8; (new_w as usize) * (new_h as usize) * 4];
+    for px in out.chunks_exact_mut(4) {
+        px.copy_from_slice(&[128, 128, 128, 0]);
+    }
 
     for sy in 0..texture.height as i64 {
         let dy = sy + y;
@@ -874,8 +878,8 @@ mod extent_tests {
 
         assert_eq!(
             px(&t, 0, 0),
-            [0, 0, 0, 0],
-            "the expanded area is transparent"
+            [128, 128, 128, 0],
+            "the expanded area is the engine's 0x80808000 fill (RE-EUPHORIA.md §7.7b)"
         );
         assert_eq!(
             px(&t, 5, 2),

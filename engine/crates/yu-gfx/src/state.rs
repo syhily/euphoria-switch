@@ -7321,13 +7321,13 @@ impl GfxState {
                 .and_then(|value| crate::surface::Paint::new(&image_action, value))
             {
                 let region = match (x, y, x2, y2) {
-                    (Some(x), Some(y), Some(x2), Some(y2)) => Some((
-                        x.round() as i64,
-                        y.round() as i64,
-                        x2.round() as i64,
-                        y2.round() as i64,
+                    (None, None, None, None) => None,
+                    _ => Some((
+                        x.unwrap_or(0.0).round() as i64,
+                        y.unwrap_or(0.0).round() as i64,
+                        x2.unwrap_or(i64::MAX as f64).round() as i64,
+                        y2.unwrap_or(i64::MAX as f64).round() as i64,
                     )),
-                    _ => None,
                 };
                 if self.update_surface(source, marks_alpha, SurfaceEdit::Repaint(paint, region)) {
                     return;
@@ -9407,13 +9407,8 @@ fn rect_paint_precheck(
     if sx.is_some() || sy.is_some() {
         return Err("gfx.imageop.sx.unsupported");
     }
-    let region_fields = [x.is_some(), y.is_some(), x2.is_some(), y2.is_some()]
-        .into_iter()
-        .filter(|present| *present)
-        .count();
-    if region_fields != 0 && region_fields != 4 {
-        return Err("gfx.imageop.region.partial");
-    }
+    // Partial regions are the common corpus form (`SET+Y+Y2+RECTPAINT2`, 24 sites): the kernel
+    // takes an absent edge as the buffer bound (0x42ba64, RE-EUPHORIA.md §7.7).
     if let (Some(x), Some(y), Some(x2), Some(y2)) = (x, y, x2, y2) {
         if x2 < x || y2 < y {
             return Err("gfx.imageop.region.invalid");

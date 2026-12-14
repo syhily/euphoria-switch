@@ -115,8 +115,8 @@ impl Paint {
 
     pub fn apply(self, texture: &mut Texture, region: Option<(i64, i64, i64, i64)>) {
         let (x, y, x2, y2) = region.unwrap_or((0, 0, i64::MAX, i64::MAX));
-        let (x, w) = clip_axis(x, x2, texture.width);
-        let (y, h) = clip_axis(y, y2, texture.height);
+        let (x, w) = paint_axis(x, x2, texture.width);
+        let (y, h) = paint_axis(y, y2, texture.height);
         if w == 0 || h == 0 {
             return;
         }
@@ -228,6 +228,20 @@ impl PartialEq for FrozenAsset {
 pub enum FrozenSurface {
     Fill(FrozenFill),
     Asset(FrozenAsset),
+}
+
+/// RECTPAINT family (0x42ba64): both edges are clamped into `0..limit-1` before the inclusive
+/// loop, so a region that lies entirely before the buffer still paints the first row/column and
+/// one that lies beyond it paints the last; a reversed region (`end < start` after clamping) paints
+/// nothing. RE-EUPHORIA.md §7.7 vectors (cgact_pixels.tsv `rectpaint2_*`).
+fn paint_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
+    if limit == 0 {
+        return (0, 0);
+    }
+    let last = i64::from(limit - 1);
+    let left = start.clamp(0, last);
+    let right = end.clamp(0, last) + 1;
+    (left as u32, (right - left).max(0) as u32)
 }
 
 pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {

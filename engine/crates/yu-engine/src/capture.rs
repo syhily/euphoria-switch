@@ -646,6 +646,7 @@ mod tests {
                         "REVERSE",
                         "MEIDO",
                         "SAIDO",
+                        "AKARUSA",
                         "ROTATION",
                         "TRANSITION",
                         "MERGE",
@@ -656,6 +657,13 @@ mod tests {
                         "SIZE4",
                         "SX",
                         "SY",
+                        "FX",
+                        "FY",
+                        "FX2",
+                        "FY2",
+                        "FSX",
+                        "FSY",
+                        "RESIZE",
                         "TEXT",
                         "SETSTR",
                     ],
@@ -3269,6 +3277,153 @@ mod tests {
                 input.height
             );
         }
+    }
+
+    /// Pixels of cgact_pixels.tsv: engine memory order (B, G, R, A) -> the port's RGBA.
+    fn pixels_of(text: &str) -> Vec<u8> {
+        text.split(';')
+            .flat_map(|pixel| {
+                let px: [u8; 4] = pixel
+                    .split(',')
+                    .map(|value| value.parse::<u8>().unwrap())
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .unwrap();
+                [px[2], px[1], px[0], px[3]]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn cgact_pixels_match_0474_unicorn_vectors() {
+        cgact_pixels_against_vectors(false);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_cgact_pixels_match_0474_unicorn_vectors() {
+        cgact_pixels_against_vectors(true);
+    }
+
+    fn cgact_pixels_against_vectors(gpu: bool) {
+        // Real CGACT entry 0x426fd4 with the engine's worker thread running in the modern CPU
+        // configuration (reverse/evidence/cgact_pixels.tsv): every pixel operation Euphoria uses,
+        // replayed through the command pipeline and read back through a COPY2 snapshot.
+        let table = screen_copy_table();
+        let mut cases = 0;
+        for line in include_str!("../../../../reverse/evidence/cgact_pixels.tsv").lines() {
+            if line.starts_with('#') || line.starts_with("case\t") {
+                continue;
+            }
+            let mut fields = line.split('\t');
+            let name = fields.next().unwrap();
+            let layers = fields.next().unwrap();
+            let command = fields.next().unwrap();
+            let check = fields.next().unwrap();
+            let width: u32 = fields.next().unwrap().parse().unwrap();
+            let height: u32 = fields.next().unwrap().parse().unwrap();
+            let expected = pixels_of(fields.next().unwrap());
+            // The wgpu planner samples fixed-region (FX/FY/FX2/FY2) SIZE2 layers instead of
+            // materialising them; the soft path is exact, the sampled path is a known residual.
+            if gpu && name.starts_with("size2_fxy") {
+                continue;
+            }
+
+            let mut store = TextureStore::new(
+                Box::new(MemSource::new(Codec::Cp932)),
+                Codec::Cp932,
+                Vec::new(),
+            );
+            let mut events = Vec::new();
+            let mut sizes = Vec::new();
+            for layer in layers.split('|') {
+                let mut parts = layer.split(':');
+                let layer_name = parts.next().unwrap();
+                let (lw, lh) = parts.next().unwrap().split_once('x').unwrap();
+                let (lw, lh): (u32, u32) = (lw.parse().unwrap(), lh.parse().unwrap());
+                let asset = format!("src-{layer_name}").into_bytes();
+                store.insert_rgba(&asset, lw, lh, pixels_of(parts.next().unwrap()));
+                sizes.push((asset.clone(), lw, lh));
+                events.push(call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(
+                            &table,
+                            "CG",
+                            "ID",
+                            Value::Str(layer_name.as_bytes().to_vec()),
+                        ),
+                        arg(&table, "CG", "FILE", Value::Str(asset)),
+                    ],
+                ));
+            }
+            let cgact = call(
+                1,
+                "CGACT",
+                command
+                    .split(' ')
+                    .map(|token| {
+                        let (key, value) = token.split_once('=').unwrap();
+                        let value = if key.starts_with("ID") {
+                            Value::Str(value.as_bytes().to_vec())
+                        } else {
+                            Value::Int(value.parse().unwrap())
+                        };
+                        arg(&table, "CGACT", key, value)
+                    })
+                    .collect(),
+            );
+
+            let mut config = GfxConfig::new(Viewport::new(16, 16));
+            config.clear = yu_gfx::Clear::explicit([0; 4]);
+            let mut gfx = GfxState::new(table.clone(), config);
+            gfx.set_resident_assets(store.resident_assets());
+            for (asset, lw, lh) in &sizes {
+                gfx.set_asset_size(
+                    asset,
+                    SizeU32 {
+                        width: *lw,
+                        height: *lh,
+                    },
+                );
+            }
+            gfx.consume_events(&events);
+            gfx.consume_events(&[cgact]);
+            // Freeze the operated buffer the way the engine records it: COPY2 into a probe layer,
+            // materialised by the soft renderer's snapshot path (image ops run at that point).
+            gfx.consume_events(&[call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(check.as_bytes().to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(b"__probe".to_vec())),
+                    arg(&table, "CGACT", "COPY2", Value::Int(1)),
+                ],
+            )]);
+            let probe = yu_gfx::path::normalize(b"__probe", None, false).path;
+            let yu_gfx::TextureRef::Snapshot(id) = gfx.layer(&probe).unwrap().texture else {
+                panic!("{name}: probe snapshot missing");
+            };
+            let image = if gpu {
+                let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+                renderer.render_frame(&gfx.frame()).unwrap();
+                renderer
+                    .read_snapshot(id)
+                    .unwrap_or_else(|| panic!("{name}: probe pixels"))
+            } else {
+                let mut renderer = SoftRenderer::new(store);
+                renderer.render_frame(&gfx.frame());
+                renderer
+                    .snapshot_surface_arc(id)
+                    .map(|surface| (*surface).clone())
+                    .unwrap_or_else(|| panic!("{name}: probe pixels"))
+            };
+            assert_eq!((image.width, image.height), (width, height), "{name}");
+            assert_eq!(image.rgba, expected, "{name}");
+            cases += 1;
+        }
+        assert_eq!(cases, if gpu { 79 } else { 81 });
     }
 
     #[test]
