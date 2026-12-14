@@ -1697,6 +1697,51 @@ fn apply_image_pixels(
         if dw <= 0.0 || dh <= 0.0 || dw < 1.0 || dh < 1.0 {
             return Ok(());
         }
+        if image.region_from_fixed {
+            // FX/FY/FX2/FY2 are hundredths of a pixel; sampling cannot express the fractional
+            // start, so materialise the exact CPU kernel (§7.8a) and upload it.
+            let hundredths = |value: f64| (value * 100.0).round() as i64;
+            let asset = source_asset_key(frame, &image.source)
+                .and_then(|key| textures.resolve_shared(key).ok());
+            if let Some(asset) = asset {
+                let scaled = crate::core::scale_region_hundredths(
+                    &asset,
+                    dw.round() as u32,
+                    dh.round() as u32,
+                    [
+                        hundredths(image.x.unwrap_or(0.0)),
+                        hundredths(image.y.unwrap_or(0.0)),
+                        hundredths(image.x2.unwrap_or(0.0)),
+                        hundredths(image.y2.unwrap_or(0.0)),
+                    ],
+                    yu_gfx::ScaleProfile::default(),
+                );
+                let id = gpu
+                    .upload(
+                        ctx,
+                        scaled.width,
+                        scaled.height,
+                        &scaled.rgba,
+                        "fixed-region scale",
+                    )
+                    .map_err(|diag| diag.code.to_string())?;
+                let uploaded = gpu
+                    .get(id)
+                    .ok_or_else(|| "gpu.upload_missing".to_string())?;
+                let tex = Rc::new(TexRef {
+                    id,
+                    width: uploaded.width,
+                    height: uploaded.height,
+                    texture: uploaded.texture.clone(),
+                    view: uploaded.view.clone(),
+                });
+                let content = Content::identity(tex, surfaces.bump_hash());
+                contents.remove(target);
+                surfaces.set_content(target, content.clone());
+                contents.insert(target.clone(), content);
+                return Ok(());
+            }
+        }
         let uv = match region {
             Some((x0, y0, x1, y1)) => {
                 let sw = source.width.max(1) as f64;

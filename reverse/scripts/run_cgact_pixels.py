@@ -209,9 +209,19 @@ def main():
     add("size2_id_to_id2", [("A", 2, 2, A2), ("B", 2, 2, B2)], [(0, b"A"), (1, b"B"), (12, 4), (13, 4), (21, 1)], "B")
     add("size2_region", [("A", 4, 4, A4)], [(0, b"A"), (8, 1), (9, 1), (10, 2), (11, 2), (12, 4), (13, 4), (21, 1)], "A")
     add("size2_down", [("A", 4, 4, A4)], [(0, b"A"), (12, 2), (13, 2), (21, 1)], "A")
-    # The corpus form `FX+FY+FX2+FY2+FSX+FSY+SIZE2` (2 sites): source region and output size in hundredths.
+    # The corpus form `FX+FY+FX2+FY2+FSX+FSY+SIZE2` (2 sites, es_sprite.yst): source region and
+    # output size in hundredths of a pixel; the fractional start drives the engine's `f` weight.
     add("size2_fxy", [("A", 4, 4, A4)], [(0, b"A"), (14, 50), (15, 50), (16, 250), (17, 250), (18, 100), (19, 100), (21, 1)], "A")
     add("size2_fxy_2x", [("A", 4, 4, A4)], [(0, b"A"), (14, 100), (15, 100), (16, 300), (17, 300), (18, 300), (19, 200), (21, 1)], "A")
+    ramp = [(i * 30, 100, 200, 255) for i in range(8)]
+    for fx in (0, 10, 20, 30, 40, 50, 60, 70):
+        add(f"size2_fx_{fx}_rx100_1x1", [("A", 8, 1, ramp)], [(0, b"A"), (14, fx), (15, 0), (16, fx + 100), (17, 100), (18, 100), (19, 100), (21, 1)], "A")
+    for fx in (0, 33, 50):
+        add(f"size2_fx_{fx}_rx100_3x1", [("A", 8, 1, ramp)], [(0, b"A"), (14, fx), (15, 0), (16, fx + 100), (17, 100), (18, 300), (19, 100), (21, 1)], "A")
+    for fx in (0, 25, 50, 75):
+        add(f"size2_fx_{fx}_rx200_1x1", [("A", 8, 1, ramp)], [(0, b"A"), (14, fx), (15, 0), (16, fx + 200), (17, 100), (18, 100), (19, 100), (21, 1)], "A")
+    # Fractional start on both axes: the 2x2 corner region of A4 taken from (0.25, 0.75) into 2x2.
+    add("size2_fxy_xy", [("A", 4, 4, A4)], [(0, b"A"), (14, 25), (15, 75), (16, 225), (17, 275), (18, 200), (19, 200), (21, 1)], "A")
     # SIZE4 (2 sites): integer box filter.
     add("size4_self_4", [("A", 4, 4, gradient(4, 4, (0, 30, 60, 255)))], [(0, b"A"), (12, 2), (13, 2), (23, 4)], "A")
     add("size4_id_to_id2", [("A", 4, 4, gradient(4, 4, (0, 30, 60, 255))), ("B", 2, 2, B2)], [(0, b"A"), (1, b"B"), (12, 2), (13, 2), (23, 4)], "B")

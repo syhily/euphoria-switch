@@ -12,7 +12,9 @@ pub mod tuning;
 
 pub use cache::{ImageCacheKey, ImageOpSig, ImageSource, SizeKey, SizeSource};
 pub use report::{RenderPhases, RenderReport, SkippedOp};
-pub use scale::{scale_region, scale_region_display, scale_region_with_profile};
+pub use scale::{
+    scale_region, scale_region_display, scale_region_hundredths, scale_region_with_profile,
+};
 pub use surface::{blit, blit_rgba, Surface};
 pub use tuning::{PngBackend, RenderTuning};
 

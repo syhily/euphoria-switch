@@ -17,6 +17,33 @@ pub fn scale_region(
     )
 }
 
+/// SIZE2 in its `FX/FY/FX2/FY2` form: `region` in hundredths of a pixel, so the fractional
+/// start survives the engine's mapping (RE-EUPHORIA.md §7.8a, vectors `size2_fxy*`).
+pub fn scale_region_hundredths(
+    src: &Texture,
+    dst_w: u32,
+    dst_h: u32,
+    region: [i64; 4],
+    profile: yu_gfx::ScaleProfile,
+) -> Texture {
+    if dst_w == 0 || dst_h == 0 || src.width == 0 || src.height == 0 {
+        return Texture {
+            width: dst_w,
+            height: dst_h,
+            rgba: Vec::new(),
+        };
+    }
+    let size = yu_gfx::SizeU32 {
+        width: dst_w,
+        height: dst_h,
+    };
+    Texture {
+        width: dst_w,
+        height: dst_h,
+        rgba: yu_gfx::surface::scale::bilinear_hundredths(src, size, region, profile),
+    }
+}
+
 pub fn scale_region_display(
     src: &Texture,
     dst_w: u32,

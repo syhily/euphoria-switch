@@ -576,13 +576,25 @@ fn apply_image_op(
             height: source.height,
             rgba: source.rgba,
         };
-        let scaled = Rc::new(crate::core::scale_region(
-            &source,
-            dw,
-            dh,
-            region,
-            image.action.is_bilinear_scale(),
-        ));
+        let scaled = Rc::new(if image.region_from_fixed {
+            // FX/FY/FX2/FY2 are hundredths of a pixel: keep the fractional start instead of the
+            // whole-pixel region the other forms use.
+            let hundredths = |value: f64| (value * 100.0).round() as i64;
+            crate::core::scale_region_hundredths(
+                &source,
+                dw,
+                dh,
+                [
+                    hundredths(image.x.unwrap_or(0.0)),
+                    hundredths(image.y.unwrap_or(0.0)),
+                    hundredths(image.x2.unwrap_or(0.0)),
+                    hundredths(image.y2.unwrap_or(0.0)),
+                ],
+                yu_gfx::ScaleProfile::default(),
+            )
+        } else {
+            crate::core::scale_region(&source, dw, dh, region, image.action.is_bilinear_scale())
+        });
         if let Some(key) = key {
             image_cache.insert(key, scaled.clone());
         }

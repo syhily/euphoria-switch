@@ -3323,12 +3323,6 @@ mod tests {
             let width: u32 = fields.next().unwrap().parse().unwrap();
             let height: u32 = fields.next().unwrap().parse().unwrap();
             let expected = pixels_of(fields.next().unwrap());
-            // The wgpu planner samples fixed-region (FX/FY/FX2/FY2) SIZE2 layers instead of
-            // materialising them; the soft path is exact, the sampled path is a known residual.
-            if gpu && name.starts_with("size2_fxy") {
-                continue;
-            }
-
             let mut store = TextureStore::new(
                 Box::new(MemSource::new(Codec::Cp932)),
                 Codec::Cp932,
@@ -3423,7 +3417,7 @@ mod tests {
             assert_eq!(image.rgba, expected, "{name}");
             cases += 1;
         }
-        assert_eq!(cases, if gpu { 79 } else { 81 });
+        assert_eq!(cases, 97);
     }
 
     #[test]

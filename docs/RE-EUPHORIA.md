@@ -670,7 +670,7 @@ cases the keyword matrix does not cover:
 
 ### 7.3d Command-level pixel vectors for every corpus pixel operation [U]
 
-`reverse/evidence/cgact_pixels.tsv` (81 cases, `reverse/scripts/run_cgact_pixels.py`) runs the real
+`reverse/evidence/cgact_pixels.tsv` (97 cases, `reverse/scripts/run_cgact_pixels.py`) runs the real
 `CGACT` entry `0x426fd4` with the real decoder on synthetic layers and records the operated layer
 buffer, in the configuration the Windows build really runs in: CPUID reports MMX/SSE/SSE2, the yscfg
 switches `0x59604c/0x596050` are on (CPU level 3, pavgb `SIZE4`, threaded `SIZE2`), and the worker
@@ -688,7 +688,7 @@ are harness artefacts, not game behaviour.
 | `RECTPAINT`/`2`/`3` (82) | region, no region, reversed, clipped, negative origin, alpha 0/128/255, and every partial-region form (§7.7) |
 | `RESIZE` (24) | expand, left/top/right crop, diagonal, shrink |
 | `SIZE` (43) | self up/down/same/wide, ID→ID2, ID2 of other size, source region, non-integer ratios, 5×4→3×3 |
-| `SIZE2` (9) | self, ID→ID2, region, downscale, the `FX+FY+FX2+FY2+FSX+FSY` corpus form at two sizes |
+| `SIZE2` (9) | self, ID→ID2, region, downscale, the `FX+FY+FX2+FY2+FSX+FSY` corpus form at two sizes, plus a 16-case sweep of fractional hundredth starts (§7.8a) |
 | `SIZE4` (2) | self, ID→ID2 |
 | `MERGE`/`MERGE2` (24) | opaque, source alpha 128, transparent source, per-pixel alpha ramp, layer alpha |
 | `MEIDO`/`AKARUSA`/`SAIDO` (24), `REVERSE` (4) | SET 0/32/128/200/255 |
@@ -696,10 +696,10 @@ are harness artefacts, not game behaviour.
 
 `CGACT[ID=A COPY2=1]` without `ID2` is rejected with engine error `0x18bb0`. The Rust consumer
 (`capture::tests::cgact_pixels_match_0474_unicorn_vectors`, `gpu_…` ignored) replays each command
-through `CG`/`CGACT` and reads the buffer back through a `COPY2` snapshot: soft 81/81, wgpu 79/79
-(the two `FX/FY` `SIZE2` cases are a known residual, §15.5). Writing this consumer found and fixed
-two divergences: partial `RECTPAINT` regions were dropped as unimplemented (24 corpus sites), and the
-`RESIZE` fill was transparent black in `yu-render` instead of `0x80808000` (§7.7b).
+through `CG`/`CGACT` and reads the buffer back through a `COPY2` snapshot: soft 97/97, wgpu 97/97.
+Writing this consumer found and fixed three divergences: partial `RECTPAINT` regions were dropped as
+unimplemented (24 corpus sites), the `RESIZE` fill was transparent black in `yu-render` instead of
+`0x80808000` (§7.7b), and the fractional `FX/FY` start of `SIZE2` was rounded away (§7.8a).
 
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
@@ -966,6 +966,19 @@ and division. If `dw < rx`, use `a=f,b=0`; otherwise `a=0,b=f`. Then:
 map_x[i] = trunc(rx * (i*256+a) / den) + b       (same independently for y)
 ix = x/100 + (map_x[i] >> 8); fx = map_x[i] & 255
 ```
+
+**Fractional starts [U]** (`cgact_pixels.tsv` `size2_fx_*`, kernel test
+`hundredth_starts_match_the_0474_worker`): `x`, `x2` above are hundredths of a pixel and the
+engine keeps the fraction — `f = trunc((x % 100) · 256 / 100)` weights `a` when `dw < rx` and `b`
+otherwise, `ix = x/100 + (map >> 8)`, every division truncating toward zero. On an 8×1 source with
+`B = 30·i`, output 1×1 with `rx = 100`: `FX` 0/10/20/30/40/50/60/70 → `B` 0/2/5/8/11/15/17/20;
+output 3×1: `FX` 0 → 0/15/30, 33 → 9/24/39, 50 → 15/30/45; `rx = 200`, output 1×1: `FX`
+0/25/50/75 → 0/15/30/45. Rounding the region to whole pixels first (the port's earlier
+approximation) only agrees with this by coincidence. The two corpus sites (`es_sprite.yst` L8160,
+L8183) feed `FX/FY/FX2/FY2/FSX/FSY` from sprite variables, so fractional starts are the normal
+case there; `yu-gfx::surface::scale::bilinear_hundredths` implements the mapping and both
+renderers materialise this form through it (`scale_region_hundredths`; the wgpu planner uploads
+the CPU result instead of sampling).
 
 The direct kernel (`0x41004c`, game `0x4103a4`) and threaded setup/worker
 (`0x410c34` + `0x41d2f8`, game `0x410f8c` + worker) have **different rounding**. For source pixels
@@ -2304,12 +2317,11 @@ absolute non-reachability claim is made without a full official execution trace.
 pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
 explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
-Windows GDI glyph output. Known port residual (2 corpus sites): the wgpu planner samples fixed-region
-(`FX/FY/FX2/FY2`) `SIZE2` layers instead of materialising them, so both their screen pixels and a
-`COPY2` of them come out white on that backend (`cgact_pixels_match_0474_unicorn_vectors` skips the
-two `size2_fxy*` rows for wgpu only); the soft path is bit-exact. Scaled layers on the wgpu backend
-are drawn by sampling, so their screen pixels follow the GPU filter rather than the engine's integer
-kernels; only materialised copies (COPY2/SAVE) are exact on both backends. REVERSE's line-by-line body is now dynamically verified
+Windows GDI glyph output. Scaled layers on the wgpu backend are drawn by sampling, so their
+screen pixels follow the GPU filter rather than the engine's integer kernels (the nearest index
+mapping agrees on the §7.3d vectors; interpolated values can differ by the filter's rounding);
+materialised results — COPY2/SAVE snapshots and every form the engine materialises on the CPU
+(command-time freezes, fixed-region SIZE2) — are bit-exact on both backends. REVERSE's line-by-line body is now dynamically verified
 (`p0_tone_kernel_vectors.json`); its four corpus sites only require the identified channel-inversion
 behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
 `0x482b04`, 2×2 and 112×84) are verified in `reverse/evidence/render_residual_vectors.json`

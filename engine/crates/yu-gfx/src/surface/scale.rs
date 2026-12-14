@@ -9,18 +9,22 @@ pub enum ScaleProfile {
     Legacy,
 }
 
+/// One axis of the SIZE2 mapping (RE-EUPHORIA.md §7.8a) with `start`/`end` in hundredths of a
+/// pixel: `rx = end - start`, `den = dw - 100` (100 when `dw == 100`), the fractional start
+/// `f = trunc((start % 100) * 256 / 100)` weights `a` when `dw < rx` and `b` otherwise, and
+/// `ix = start / 100 + (mapped >> 8)`. Every division truncates toward zero like the engine's C code.
 fn axis(start: i64, end: i64, output: u32, index: u32) -> (i64, i64) {
-    let rx = (end - start) * 100;
+    let rx = end - start;
     let dw = i64::from(output) * 100;
     let den = if dw == 100 { 100 } else { dw - 100 };
-    let fraction = (start * 100 % 100) * 256 / 100;
+    let fraction = (start % 100) * 256 / 100;
     let (a, b) = if dw < rx {
         (fraction, 0)
     } else {
         (0, fraction)
     };
     let mapped = rx * (i64::from(index) * 256 + a) / den + b;
-    (start + (mapped >> 8), mapped & 255)
+    (start / 100 + (mapped >> 8), mapped & 255)
 }
 
 fn texel(src: &Texture, x: i64, y: i64) -> [u8; 4] {
@@ -79,7 +83,20 @@ fn bilinear_pixel(
     })
 }
 
+/// `region` in whole pixels (inclusive last row/column).
 pub fn bilinear(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
+    let [left, top, right, bottom] = region.map(|v| v * 100);
+    bilinear_hundredths(src, size, [left, top, right, bottom], profile)
+}
+
+/// `region` in hundredths of a pixel: the `FX/FY/FX2/FY2` form of SIZE2 (2 corpus sites, sprite
+/// scaling), whose fractional start the whole-pixel form cannot express.
+pub fn bilinear_hundredths(
+    src: &Texture,
+    size: SizeU32,
+    region: [i64; 4],
+    profile: ScaleProfile,
+) -> Vec<u8> {
     let [left, top, right, bottom] = region;
     let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
     for y in 0..size.height {
@@ -170,6 +187,53 @@ mod tests {
                     ]
                 })
                 .collect(),
+        }
+    }
+
+    #[test]
+    fn hundredth_starts_match_the_0474_worker() {
+        // cgact_pixels.tsv `size2_fx_*`: 8x1 source with B = 30*i, executed through the real
+        // CGACT entry with the threaded worker; the fractional start selects the `f` weight.
+        let src = Texture {
+            width: 8,
+            height: 1,
+            rgba: (0..8u8).flat_map(|i| [i * 30, 100, 200, 255]).collect(),
+        };
+        let one = SizeU32 {
+            width: 1,
+            height: 1,
+        };
+        let three = SizeU32 {
+            width: 3,
+            height: 1,
+        };
+        for (fx, expected) in [(0, 0), (10, 2), (20, 5), (30, 8), (40, 11), (50, 15), (60, 17), (70, 20)] {
+            let out = bilinear_hundredths(
+                &src,
+                one,
+                [fx, 0, fx + 100, 100],
+                ScaleProfile::Modern,
+            );
+            assert_eq!(out[0], expected, "rx=100 FX={fx}");
+        }
+        for (fx, expected) in [(0, [0, 15, 30]), (33, [9, 24, 39]), (50, [15, 30, 45])] {
+            let out = bilinear_hundredths(
+                &src,
+                three,
+                [fx, 0, fx + 100, 100],
+                ScaleProfile::Modern,
+            );
+            let got: Vec<u8> = out.chunks_exact(4).map(|px| px[0]).collect();
+            assert_eq!(got, expected, "rx=100 -> 3x1 FX={fx}");
+        }
+        for (fx, expected) in [(0, 0), (25, 15), (50, 30), (75, 45)] {
+            let out = bilinear_hundredths(
+                &src,
+                one,
+                [fx, 0, fx + 200, 100],
+                ScaleProfile::Modern,
+            );
+            assert_eq!(out[0], expected, "rx=200 FX={fx}");
         }
     }
 
