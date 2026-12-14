@@ -417,6 +417,7 @@ impl Stats {
                         "SIZE_TO"
                     }
                 }
+                Rotate(..) => "ROTATION",
                 Scale4(..) => "SIZE4",
                 Scale(_, _, linear, _) => {
                     if linear {
@@ -448,6 +449,7 @@ impl Stats {
                 | Copy(src, ..)
                 | Modify(src, _)
                 | Priority(src, ..)
+                | Rotate(src, ..)
                 | Scale(src, ..)
                 | Scale4(src, ..)
                 | ScaleTo(src, ..)
@@ -560,6 +562,7 @@ impl Stats {
                 | Scale4(i, ..)
                 | Modify(i, _)
                 | Priority(i, ..)
+                | Rotate(i, ..)
                 | Merge(_, i, ..)
                 | Mask(_, i) => sources[i] = None,
                 _ => {}

@@ -646,6 +646,7 @@ mod tests {
                         "REVERSE",
                         "MEIDO",
                         "SAIDO",
+                        "ROTATION",
                         "TRANSITION",
                         "MERGE",
                         "MERGE2",
@@ -3033,6 +3034,164 @@ mod tests {
                     renderer.read_snapshot(id).unwrap(),
                 )
             });
+        }
+    }
+
+    fn rotation_cases() -> Vec<(Texture, i64, Vec<u8>)> {
+        let mut cases = Vec::new();
+        for line in include_str!("../../../../reverse/evidence/rotation_vectors.tsv").lines() {
+            if line.starts_with('#') || line.starts_with("width\t") {
+                continue;
+            }
+            let mut fields = line.split('\t');
+            let width = fields.next().unwrap().parse::<u32>().unwrap();
+            let height = fields.next().unwrap().parse::<u32>().unwrap();
+            let angle = fields.next().unwrap().parse::<i64>().unwrap();
+            let input = Texture {
+                width,
+                height,
+                rgba: (0..width * height)
+                    .flat_map(|i| [i as u8 + 1, i as u8 + 11, i as u8 + 21, i as u8 + 31])
+                    .collect(),
+            };
+            let expected: Vec<_> = fields
+                .next()
+                .unwrap()
+                .split(' ')
+                .flat_map(|value| {
+                    let index = value.parse::<i64>().unwrap();
+                    match index {
+                        -1 => [204; 4],
+                        0 => [0; 4],
+                        _ => {
+                            let i = (index - 1) as usize * 4;
+                            [
+                                input.rgba[i],
+                                input.rgba[i + 1],
+                                input.rgba[i + 2],
+                                input.rgba[i + 3],
+                            ]
+                        }
+                    }
+                })
+                .collect();
+            cases.push((input, angle, expected));
+        }
+        assert_eq!(cases.len(), 96);
+        cases
+    }
+
+    fn cgact_rotation_state(input: &Texture, angle: i64) -> (GfxState, CopyId) {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(input.width, input.height));
+        config.clear = yu_gfx::Clear::explicit([0; 4]);
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        store.insert_rgba(
+            b"rotation-input",
+            input.width,
+            input.height,
+            input.rgba.clone(),
+        );
+        let mut gfx = GfxState::new(table.clone(), config);
+        gfx.set_resident_assets(store.resident_assets());
+        gfx.set_asset_size(
+            b"rotation-input",
+            SizeU32 {
+                width: input.width,
+                height: input.height,
+            },
+        );
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"rotation-input".to_vec())),
+                ],
+            ),
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CGACT", "ROTATION", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(angle)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        assert!(
+            gfx.images().is_empty(),
+            "rotation must publish at command time"
+        );
+        let layer = gfx
+            .layer(&yu_gfx::path::normalize(b"OUT", None, false).path)
+            .unwrap();
+        assert_eq!(layer.alpha_aware, angle % 180 != 0);
+        let TextureRef::Snapshot(id) = layer.texture else {
+            panic!("rotation must publish a frozen snapshot");
+        };
+        (gfx, id)
+    }
+
+    #[test]
+    fn soft_cgact_rotation_matches_96_unicorn_vectors() {
+        for (input, angle, expected) in rotation_cases() {
+            let mut store = TextureStore::new(
+                Box::new(MemSource::new(Codec::Cp932)),
+                Codec::Cp932,
+                Vec::new(),
+            );
+            store.insert_rgba(
+                b"rotation-input",
+                input.width,
+                input.height,
+                input.rgba.clone(),
+            );
+            let mut renderer = SoftRenderer::new(store);
+            let (gfx, id) = cgact_rotation_state(&input, angle);
+            renderer.render_frame(&gfx.frame());
+            assert_eq!(
+                renderer.snapshot_surface(id).unwrap().rgba,
+                expected,
+                "size={}x{} angle={angle}",
+                input.width,
+                input.height
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_cgact_rotation_matches_96_unicorn_vectors() {
+        for (input, angle, expected) in rotation_cases() {
+            let mut store = TextureStore::new(
+                Box::new(MemSource::new(Codec::Cp932)),
+                Codec::Cp932,
+                Vec::new(),
+            );
+            store.insert_rgba(
+                b"rotation-input",
+                input.width,
+                input.height,
+                input.rgba.clone(),
+            );
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+            let (gfx, id) = cgact_rotation_state(&input, angle);
+            renderer.render_frame(&gfx.frame()).unwrap();
+            assert_eq!(
+                renderer.read_snapshot(id).unwrap().rgba,
+                expected,
+                "size={}x{} angle={angle}",
+                input.width,
+                input.height
+            );
         }
     }
 

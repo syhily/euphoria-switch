@@ -6583,7 +6583,9 @@ impl GfxState {
                 .layer_surface_size(target)
                 .and_then(|size| crate::FrozenFill::new(size, [0; 4]))
                 .map(crate::FrozenSurface::Fill),
-            (_, _, SurfaceEdit::Scale(input, ..)) => self.layer_surface(input),
+            (_, _, SurfaceEdit::Scale(input, ..) | SurfaceEdit::Rotation(input, ..)) => {
+                self.layer_surface(input)
+            }
             (_, _, SurfaceEdit::Meido(_)) => {
                 match self.freeze_glyph_input(target, CopyRegion::Full) {
                     Ok(surface) => surface,
@@ -6616,6 +6618,10 @@ impl GfxState {
         };
         let Some(surface) = surface else {
             return false;
+        };
+        let rotation_source = match &edit {
+            SurfaceEdit::Rotation(input, ..) => self.layer_surface(input),
+            _ => None,
         };
         let canvas = surface.canvas();
         if matches!(edit, SurfaceEdit::Meido(_)) && !surface.can_tint_glyph() {
@@ -6661,6 +6667,12 @@ impl GfxState {
             SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
             SurfaceEdit::Draw(paint) => {
                 surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height))
+            }
+            SurfaceEdit::Rotation(_, degrees, reuse) => {
+                let Some(source) = rotation_source else {
+                    return false;
+                };
+                surface.rotated(&source, degrees, reuse)
             }
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = surface.scaled(size, linear, region);
@@ -6814,6 +6826,27 @@ impl GfxState {
 
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
+        if action == ImageAction::Rotation
+            && [sx, sy, x, y, x2, y2].iter().all(Option::is_none)
+            && set2.is_none()
+            && set_str.is_none()
+            && !self.glyph_chains.contains_key(source)
+        {
+            if let Some(degrees) = set.as_ref().and_then(EngineValue::as_int) {
+                let reuse = target.as_ref() != Some(source);
+                if self.update_surface(
+                    target.as_ref().unwrap(),
+                    false,
+                    SurfaceEdit::Rotation(source, degrees, reuse),
+                ) {
+                    if let Some(node) = self.nodes.get_mut(target.as_ref().unwrap()) {
+                        Arc::make_mut(&mut node.layer).alpha_aware = degrees % 180 != 0;
+                    }
+                    self.next_texture_seq();
+                    return;
+                }
+            }
+        }
         let target_base = target
             .as_ref()
             .and_then(|target| self.image_target_base(target));
@@ -9074,6 +9107,7 @@ enum SurfaceEdit<'a> {
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
+    Rotation(&'a LayerId, i64, bool),
     Display(SizeU32),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),

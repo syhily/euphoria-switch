@@ -1042,7 +1042,9 @@ The second pointer is `row+end*4` only when the loop ran; otherwise it remains `
 matters for even-sized 90°/270° images and for spans extending past a row: untouched bytes and later
 overwrite order are observable. A scalar model implementing this order matched the real kernel for
 **96 cases** spanning 3×3, 4×4, 5×5, 7×7, 4×6 and 6×4, angles 1, 30, 45, 89, 90, 91, 179, 180, 181,
-269, 270, 271, 359, 360, 450 and −45. For bit-exact new code, host double-precision libm is insufficient
+269, 270, 271, 359, 360, 450 and −45. The checked compact output is in
+`reverse/evidence/rotation_vectors.tsv`, produced by `reverse/scripts/run_rotation_vectors.py`.
+For bit-exact new code, host double-precision libm is insufficient
 at some symmetric boundaries; the original x87 extended intermediate values are part of the rule.
 
 Unicorn vectors use source `p(i)=(i+1,i+11,i+21,i+31)` and `0xCC` prefill (`U`=untouched):

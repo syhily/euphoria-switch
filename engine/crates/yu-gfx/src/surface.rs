@@ -1,6 +1,7 @@
 pub mod composite;
 pub mod glyph;
 pub mod merge;
+pub mod rotation;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -435,6 +436,16 @@ impl FrozenSurface {
             origin: (0, 0),
             covered: size,
             display: size,
+        })
+    }
+
+    pub(crate) fn rotated(self, source: &Self, degrees: i64, reuse: bool) -> Self {
+        if degrees % 360 < 0 && !reuse {
+            return self.edit_pixels(|target| target.rgba.fill(0xcc));
+        }
+        self.edit_pixels(|target| {
+            let source = source.to_texture();
+            rotation::apply(&source, target, degrees);
         })
     }
 

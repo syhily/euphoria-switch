@@ -877,7 +877,22 @@ fn apply_image_op(
         }
         ImageAction::Rotation => {
             let deg = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
-            crate::soft::imagefilters::apply_rotation(&mut texture, deg);
+            if filter_from_source {
+                let source = texture;
+                let mut target = base_texture(
+                    textures,
+                    snapshots,
+                    frame,
+                    target,
+                    target_fallback,
+                    image.target_base.as_ref(),
+                    image.resize_base,
+                )?;
+                yu_gfx::surface::rotation::apply(&source, &mut target, deg);
+                texture = target;
+            } else {
+                texture = yu_gfx::surface::rotation::apply_new(&texture, deg);
+            }
         }
         ImageAction::Other(
             name @ ("saido" | "akarusa" | "mono" | "mosaic" | "blur" | "diffusion" | "whirlpool"

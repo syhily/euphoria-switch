@@ -25,7 +25,7 @@
 - 一般区域端点包含 X2/Y2；RESIZE 例外，X/X2/Y/Y2 分别是左/右/上/下相对扩边或裁边量。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都先 clamp 普通区域并输出紧凑 w/h，冻结命令位置，源随后改写、销毁或同名重建不影响副本。后续操作、SAVE 和读回只消费副本逻辑尺寸，不恢复源 canvas 或补透明 padding。
 - MERGE/MERGE2 严格按 `RE-EUPHORIA.md §7.5` 四条整数公式执行，包含 S=256 的 MERGE2 专用分支、除法舍入及所有结果低字节回绕。禁止以 saturating/clamp 替代。
 - TRANSITION 按 `f=min(SET,255)+1` 分三段，四通道共用同一整数规则：`f<128` 为 `A+((B−A)·f>>8)`，`f=128` 为 `(A+B+1)>>1`，`f>128` 为 `B+((A−B)·(256−f)>>8)`；负数使用算术右移，不能用旧的 Alpha 加权插值或普通中点公式替代。
-- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现完整 SET 域（含语料中的 32/128 与高增益递减），ROTATION 按原版 96 组内核向量保留完整实现。SAIDO 的 SET 前端只有 0…256 无符号检查，不会夹到 32/128；RZ 没有范围检查。两者都属 reachable-by-state，不得因语料少而删减分支。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
+- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现完整 SET 域（含语料中的 32/128 与高增益递减），ROTATION 按原版 96 组内核向量保留完整实现。ROTATION 在命令期生成不可变 Snapshot，GPU 不重新解释像素；自身负角度使用新分配的 `0xCC`，复用目标保留原像素。SAIDO 的 SET 前端只有 0…256 无符号检查，不会夹到 32/128；RZ 没有范围检查。两者都属 reachable-by-state，不得因语料少而删减分支。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
 - 每个图片解码出口把 Alpha=0 的像素归一化为 RGBA `(128,128,128,0)`；空文件透明层同样遵守。RECTPAINT2 只改 Alpha，因此透明 RGB 可通过后续命令观察。
 - TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0、默认 DRAWMODE=0：1-bpp 路径写整个字格，墨迹为前景色、非墨迹为背景色，Alpha 均为 255；可选 DRAWMODE=1 才只写墨迹并保留非墨迹目标像素。字格越界整体拒绝，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
 - SAVE 捕获命令执行时 ID 对应层的完整冻结版本，不等待帧末、不做整帧软件重建。Euphoria 的 112×84 是脚本预先缩小的源，保存的是当时内容。
@@ -89,6 +89,7 @@ CG / CGACT / WORD / SAVE
 | HORIZONTAL / VERTICAL / REVERSE | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | SIZE / SIZE2 | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | SIZE4=4 / SAIDO（完整 SET 域） | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
+| ROTATION | 矩 | 例 | 例 | 例 | 例 | — | 待 |
 | MERGE / MERGE2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | MASK（同尺寸 MID） | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | TRANSITION | 例 | 例 | 例 | 例 | 待 | 待 | 待 |
@@ -139,7 +140,7 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 8. 最近验收
 
-- G050d：SAIDO 高增益分支按原始 trial 让 RGB 三通道共同取最小增益，CPU/GPU 删除不必要的串行溢出特判；SET 0…256 完整保留，Alpha 原样复制。官方真实内核向量 `(250,100,10,7)` 的 SET 0/127/128/129/200/255 均精确匹配，200/255 共同收缩到 `(254,99,6,7)`。
-- 独立标量参考覆盖 SET 0…256 全域与八组透明、彩色和边界输入；真实 CGACT 软件与 GPU 路径覆盖 0/32/127/128/129/200/255/256，前端没有夹取高增益。矩阵表已标明 SAIDO 完整 SET 域。
-- 格式、全目标检查通过；engine/gfx/render 分别 206/41/132 项通过，GPU 命令矩阵（26.24s）、renderer ignored 7 项、AOT `save_roundtrip`（19.57s）通过。固定 10,000 组 3,932,844 条命令、增量 `[2410000,2460000)` 50,000 组 19,659,563 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797206765125689000,incremental-2410000-2460000-1797206831214504000}.tsv`。
-- `target/aot2/g050d-aot.4bBLjw` 与 `g050d-unfused.yk3HUl` 四场景 critical=0，normal generic/unbound=0；G050c→G050d 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050c 证据见 `git show 7085cad:docs/RENDER-2.0.md`。
+- G050e：新增共享 Rust ROTATION 内核，按象限扫描线、零填充、x87 对称边界和 bytearray 式越界写入顺序实现；96 组真实内核向量全部匹配，证据为 `reverse/evidence/rotation_vectors.tsv`。自身负角度输出新分配的 `0xCC`，复用目标保持原像素；0°、180°、90°/270° 的偶数尺寸未写列也逐像素一致。
+- CGACT ROTATION 已迁移到命令期不可变 Snapshot，正常路径无历史 ImageOp；软件与 GPU 读回相同冻结结果，不再依赖 WGSL 最近邻旋转。随机 Model、生成器、campaign 和合法缩减加入 0/180/负角度；新增覆盖状态从 526 增至 542，三操作组合从 4,146 增至 4,363。
+- 格式、全目标检查通过；engine/gfx/render 分别 207/43/132 项通过，96 组真实 CGACT 软件/GPU 读回、GPU 命令矩阵（26.19s）、renderer ignored 7 项、AOT `save_roundtrip`（18.93s）通过。固定 10,000 组、增量 `[2460000,2510000)` 50,000 组 19,761,336 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797208264500630000,incremental-2460000-2510000-1797208336378149000}.tsv`。
+- `target/aot2/g050e-aot.0DpmVd` 与 `g050e-unfused.6CJLqq` 四场景 critical=0，normal generic/unbound=0；G050d→G050e 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050d 证据见 `git show 5098d2f:docs/RENDER-2.0.md`。

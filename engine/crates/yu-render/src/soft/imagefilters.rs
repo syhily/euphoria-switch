@@ -13,31 +13,7 @@ fn luma(px: &[u8]) -> u32 {
 }
 
 pub fn apply_rotation(texture: &mut Texture, degrees: i64) {
-    let (w, h) = (texture.width as i64, texture.height as i64);
-    if w == 0 || h == 0 {
-        return;
-    }
-    let deg = (degrees % 360) as f64;
-    if deg == 0.0 {
-        return;
-    }
-    let (sin, cos) = deg.to_radians().sin_cos();
-    let cx = (w as f64 - 1.0) / 2.0;
-    let cy = (h as f64 - 1.0) / 2.0;
-    let src = texture.rgba.clone();
-    let mut out = vec![0u8; src.len()];
-    for dy in 0..h {
-        for dx in 0..w {
-            let fx = dx as f64 - cx;
-            let fy = dy as f64 - cy;
-            let sx = cos * fx + sin * fy + cx;
-            let sy = -sin * fx + cos * fy + cy;
-            let p = texel(&src, w, h, sx.round() as i64, sy.round() as i64);
-            let di = (dy as usize * w as usize + dx as usize) * 4;
-            out[di..di + 4].copy_from_slice(&p);
-        }
-    }
-    texture.rgba = out;
+    *texture = yu_gfx::surface::rotation::apply_new(texture, degrees);
 }
 
 pub fn apply_saido(texture: &mut Texture, sat: i64) {

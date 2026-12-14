@@ -27,6 +27,7 @@ python scripts/merge_overflow.py
 python scripts/run_scheduler_vectors.py
 python scripts/run_default_paths.py
 python scripts/run_reachability_vectors.py
+python scripts/run_rotation_vectors.py
 python scripts/run_cgact_matrix.py
 python scripts/run_ea_sequences.py
 python scripts/run_flow_sequences.py

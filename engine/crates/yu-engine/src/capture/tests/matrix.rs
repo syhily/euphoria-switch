@@ -76,6 +76,7 @@ enum Step {
     Copy(usize, usize, bool, Option<Rect>),
     Modify(usize, Change),
     Priority(usize, u8),
+    Rotate(usize, i64),
     Scale(usize, (usize, usize), bool, Option<Rect>),
     Scale4(usize, (usize, usize), Option<Rect>),
     ScaleTo(usize, usize, (usize, usize), bool, Option<Rect>),
@@ -940,6 +941,20 @@ impl Model {
                 self.visible.swap(a, b);
                 self.alpha.swap(a, b);
             }
+            Rotate(_, 0) => {}
+            Rotate(i, 180) => {
+                let (w, h) = self.sizes[i];
+                let old = self.layers[i].clone()?;
+                let mut rotated = Vec::with_capacity(old.len());
+                for y in (0..h).rev() {
+                    for x in (0..w).rev() {
+                        let at = (y * w + x) * 4;
+                        rotated.extend_from_slice(&old[at..at + 4]);
+                    }
+                }
+                self.layers[i] = Some(rotated);
+            }
+            Rotate(i, _) => self.layers[i] = Some(vec![204; self.sizes[i].0 * self.sizes[i].1 * 4]),
             Priority(i, 0) => self.execute(Scale(i, (4, 4), false, None))?,
             Priority(i, 1) => self.execute(Modify(i, Invert))?,
             Priority(..) => return None,
@@ -1412,6 +1427,17 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 act("SX", Value::Int(w as i64)),
                 act("SY", Value::Int(h as i64)),
             ]);
+        }
+        Rotate(i, angle) => {
+            return call(
+                frame,
+                "CGACT",
+                vec![
+                    arg(table, "CGACT", "ID", Value::Str(NAMES[i].to_vec())),
+                    arg(table, "CGACT", "ROTATION", Value::Int(1)),
+                    arg(table, "CGACT", "SET", Value::Int(angle)),
+                ],
+            );
         }
         Priority(i, kind) => {
             args.extend([
@@ -3566,6 +3592,9 @@ fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
         };
         steps.push(step);
     }
+    for _ in 0..2 {
+        steps.push(Rotate(1 + rng.take(3), [0, 180, -45][rng.take(3)]));
+    }
     steps.push(Render);
     if rng.take(2) == 0 {
         steps.extend([
@@ -3656,6 +3685,7 @@ fn legal(steps: &[Step]) -> bool {
             | PageClear(i)
             | BitmapDraw(i, ..)
             | Priority(i, ..)
+            | Rotate(i, ..)
             | GroupCopy(i, ..) => cells[i] = None,
             ScreenTile(..) => cells[1] = None,
             ScreenCopy(_) | ScreenCopyRegion(..) => cells[3] = None,
@@ -3779,7 +3809,8 @@ fn legal(steps: &[Step]) -> bool {
             Create(i) | Canvas(i, _) if !live[i] => live[i] = true,
             End(i) if live[i] => live[i] = false,
             Copy(a, b, ..) | ScaleTo(a, b, ..) if live[a] => live[b] = true,
-            Modify(i, _) | Priority(i, ..) | Scale(i, ..) | Scale4(i, ..) if live[i] => {}
+            Modify(i, _) | Priority(i, ..) | Rotate(i, ..) | Scale(i, ..) | Scale4(i, ..)
+                if live[i] => {}
             Show(_, _) | Alpha(_, _) => {}
             Swap(a, b) | Merge(a, b, ..) | Mask(a, b) if live[a] && live[b] => {}
             Render => {}
