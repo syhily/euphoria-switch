@@ -1,0 +1,70 @@
+# 逆向覆盖 Goal · 从"向量为证"到"全程可差分"
+
+唯一执行入口（逆向侧）。目标：让 Euphoria 实际执行的每一条命令、每一个渲染结果，都有"二进制执行 → 证据文件 → Rust 测试机械读取"的闭环，并把真实脚本全程纳入自动差分，使移植正确性不再依赖手抄向量与人工审校。与 [GOAL-2.0](GOAL-2.0.md) 的Ⅰ（正确性纠偏）共享发现，执行互不阻塞：本文只管取证与差分，性能归 GOAL-2.0。
+
+正确性来源沿用 [RENDER-2.0](RENDER-2.0.md) 的约定：静态控制流与整数公式、Unicorn 向量、独立数学参考、真实游戏回放、人工核准关键帧；不做 Windows 运行时/GDI 差分。逆向运行结果是唯一确信，其余都是假设。
+
+## 基线（2026-12-15，提交 `2ac6802`）
+
+- 文档 56 个带等级小节：35 个含 Unicorn 执行，13 个仅静态 [S]，另 4 个 [S,C]/[S,C,M]/[M]。
+- Euphoria 实际执行 70 种命令，51 种出现在 [U] 小节；19 种没有任何动态证据提及：`S_INT`(1175)、`END`(660)、`S_STR`(203)、`S_FLT`(92)、`FILEACT`(24)、`SOUNDINFO`(24)、`TASK`(9)、`MOVIE`(8)、`SYSTEM`(6)、`SYSTEMINFO`、`MENU`、`SAVEEND`、`YMV`、`MOVIEEND`、`PRODUCT`、`TRAY`、`SOUNDEND`、`ERROR`、`FLASHINFO`、`FLASHEND`、`CLIPACT`、`YMVEND`、`LABELINFO`、`MENUINFO`。
+- 48 个证据文件里只有 6 个被 Rust 机械读取（rotation、cgact_pixels、merge_golden、render_state_table、p0_var_save、p0_flow_let_ops 的部分值）；其余测试的期望值是手抄的，证据更新测试不会跟着变。
+- 游戏版 `euphoriaHD.exe` 上实际执行过的只有 MATH3D、CPU 混合和 CGACT 像素向量；其他全部是"SDK 执行 + 静态比对"。而仅有的几次游戏版执行就发现了静态比对没发现的事实（image 结构 +8 偏移、两处地址映射错误）。
+- 本轮每建立一条机械链路或做一次游戏版执行，都抓到真实偏差：x87 控制字伪影（污染全部浮点证据）、旋转 45° 补丁、FLT `&=` 未实现、`0.1 %= 0.2` panic、RECTPAINT 部分区域（24 处）、RESIZE 填充色、SIZE2 小数起点、wgpu 固定区域全白。这是"覆盖不足"最硬的证据。
+- 没有原版全程运行的任何 oracle：真实脚本回放只有移植自己在跑，端到端只靠人工核准关键帧。
+
+## 阶段与验收
+
+### Ⅰ · 闭合现有证据（预计 2–3 轮）
+
+范围：把所有手抄向量改成机械读取，缺失的 Rust 消费者补齐。
+
+- `cgact_matrix_vectors.json`（COPY2/RESIZE/SIZE2/RECTPAINT/MERGE2 的 41 个命令级向量）：导出 TSV，接入 `cgact_pixels_match_0474_unicorn_vectors` 的回放框架。
+- `render_compositor_vectors.json`：套件同时导出节点设置（名称、父子、z、E、alpha、mode、flag7e、像素）与结果，yu-engine 用 `GfxState` 重放并比对屏幕像素；覆盖 Z 序、同 Z 重插、遮挡剔除、嵌套组、坐标裁剪、CPU 混合 MODE 0/1/2/3/5/6/7/9、`T/TID/TA` 掩码、奇尺寸面。
+- `render_dirty / render_frame_timing / render_samplers / render_boundaries / default_paths / reachability / transition_mask / cginfo / tone_kernels / word_font_math_win / system_media / dialog_underscore / window / let / flow / load / ea / merge_copy / scheduler`：每个 JSON 配一个读取它的 Rust 测试；纯状态类（调度、E/A、LOAD）比对状态字段，像素类比对像素。
+- `p0_fpcw / p0_flow_let_ops / math3d / let_vectors` 中手抄进 `helpers.rs`、`value.rs` 的期望值改为读文件。
+
+验收：`grep -rn 'fn .*0474\|fn .*unicorn' engine/crates` 列出的测试，期望值全部来自 `reverse/evidence/`；`reverse/README.md` 列出的每个证据文件都有对应的 Rust 测试名；`SHA256SUMS` 变化时测试必须能感知（改一个字节即失败，抽 3 个文件验证）。
+
+### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
+
+范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。
+
+- 控制流（IF/ELSE/IFBLEND/IFBREAK/LOOP*/GOSUB/RETURN/GO）、LET/VAR/VARACT/VARINFO、LOAD/SAVE、TEXT/WORD/FONT/BNO、CG 创建（FILE/RID/Z/IDNO）、CGEND/CGINFO、WINDOW/WINDOWINFO、DIALOG/`_`、MATH/MATH3D、合成器（`0x421ecd`）、呈现器状态、调度器。
+- 映射器扩展：相对调用配对（`map_calls.py`）与结构体字段配对并入主脚本，输出每套件的 `sdk_game_map` 分片；`image` 结构 +8 偏移等差异自动写成 harness 常量而不是手记。
+- 每个套件的结果与 SDK 结果逐项相同；不同的地方就是 2014 游戏版相对 2012 SDK 的语义变化，逐条写进文档并修移植。
+
+验收：`reverse/README.md` 中每个命令级套件都输出 `*_game.*` 证据且与 SDK 版相同或有文档记录的差异；§15.1b 表格全部升为 [U]；§1/§2/§8.2.4 的地址与结构表由映射器生成。
+
+### Ⅲ · 静态小节动态化（预计 2 轮）
+
+- §7.1 `CG` 创建/更新：FILE/RID/Z 规则、`Z` 缺失错误 `0x18790`、IDNO 查找、`A=` 运算符与数值类型字节、T/TID/TA 掩码创建——全部通过真实 `0x42041c`/`0x420900` 执行并出向量。
+- §7.6 TRANSITION2：`p` 的角色（SET2 vs ID4 alpha）、四层语义；即使 Euphoria 不用，也要给出确定语义或明确"未实现且不可达"的证据。
+- §3.1 命令表与 §4 解码：对 104 条命令逐条执行解码器（无参数、满参数、越界参数），确认 `kw_table`/类型/范围检查与表一致；特别是 19 种没有动态证据的命令。
+- §15.3 求值器：所有 tag 处理器（`eval_tags.json` 31 项）各出一个向量，含嵌套括号、数组索引越界、字符串拼接 4 KiB 边界。
+
+验收：文档中仅 [S] 的小节只剩天然静态的（§1、§2、§3、§3.1 表、§8.2.4、§14、§12 手册）；其余全部带 [U]。
+
+### Ⅳ · 真实脚本全程差分（预计 4–6 轮，本 Goal 的核心）
+
+目标：给整局游戏一个自动 oracle，而不是只靠人工关键帧。
+
+- 离线：解码全部 595 个脚本，按控制流展开成命令流（含条件分支的静态近似：先沿主路径，再用回放记录的真实分支）。
+- Oracle：Unicorn 加载 SDK（以及游戏版）二进制，按命令流逐条调用真实处理器（`uc_cmd.CmdHarness.run_handler` 的推广：真实分配器、真实变量表、真实层表、文件加载器接到移植解码出的像素），每条命令后导出状态快照（层属性与缓冲摘要、变量值、调度器、文本状态）。
+- 被测：yu-rt/yu-engine 以同一命令流（`euphoria-perf` 回放）执行，同样导出快照。
+- 比较：按命令逐条比对，第一条分歧即报告（命令、pc、两侧状态）。先用 4 个性能场景的回放输入，再扩展到标题→设置→存读档→长段落。
+- 随机与覆盖：对分支近似不达的路径，用脚本的 `IF` 条件在两侧同步求值（两侧状态相同则分支相同），使整局无需人工分支记录即可走同一条路径。
+
+验收：至少一条覆盖标题、设置、游戏内对话、CG 特效、存档/读档的完整回放，两侧每条命令后的快照零分歧；分歧修复后要有对应的向量套件固化；`audit_corpus_coverage.py` 报告的每个 `(command, keyword_set)` 组合都在回放中至少执行过一次，或被记录为不可达并给出原因。
+
+### Ⅴ · 收口与持续守卫（预计 1 轮）
+
+- 证据→测试的链接检查脚本：CI 式本地命令列出"有证据无消费者"和"手抄期望值"两类欠账。
+- §15.5 剩余项重写：每一项要么关闭，要么写明不可验证的原因（GPU/GDI/时序）与人工核准方式。
+- README/RE-EUPHORIA 的等级标记按实际证据重算，所有"pending"措辞清零。
+
+验收：上述检查脚本输出为空；文档等级与证据文件一一对应；全量 Rust 套件与 37+ 个 Unicorn 套件绿。
+
+## 执行协议
+
+每轮按阶段顺序取下一项；每项完成后：证据文件机械可读 → Rust 消费者 → 发现的偏差先修移植（并在 GOAL-2.0 Ⅰ 记录）→ 文档等级更新 → SHA256SUMS → 提交。不得用手抄值替代机械链接；不得为通过测试而修改证据；harness 新增的任何桩或近似必须写进文档并说明对结果的影响。
