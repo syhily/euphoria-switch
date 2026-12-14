@@ -68,6 +68,8 @@
 - `0x40f538` 是当前找到的唯一“按图像绘制”入口：GDI `StretchDIBits` 路径，或 `0x41127c` 的全屏呈现路径；它不递归子层。
 - 每瓦片 D3D 绘制 `0x40d040` 只被 `0x426d14` 调用，而 `0x426d14` 位于 CG 的 `DXDRAW` 关键字分支（`0x421232`，kw 13）。Euphoria 语料的 CG 关键字统计中 **kw 13 = 0**，即游戏不使用 `DXDRAW`。
 - 因此“每层一个 D3D 纹理 + 每层 DrawPrimitiveUP”不是 Euphoria 的实际主路径；主 CG 场景的合成/遍历仍未定位。
+- 游戏 exe（`euphoriaHD.exe`）复核结果相同：也只有两处 `DrawPrimitiveUP`（`0x40da8b`、`0x411e55`），没有 `DrawPrimitive`/`DrawIndexedPrimitive` 的直接调用。
+- 运行时尝试：本机 Intel macOS 15，未安装 Wine/VM；Homebrew 的 `wine-stable`、`wine@devel`、`wine@staging` 均因 Gatekeeper 检查被禁用，无法安装。真实帧断点/apitrace 目前需要 Windows VM 或可用的 Wine 环境。
 - 进一步核对导入表和直接调用点：exe 只静态导入 `Direct3DCreate9`（无 D3DX）；全代码只有两处 `DrawPrimitiveUP`——`0x40d735`（DXDRAW 路径）和 `0x411afd`（最终呈现 quad）。如果直接调用图完整，场景要么经 DXDRAW 进入 `0x40d040`，要么根本不由 D3D 逐层绘制。
 - 这与“语料 kw 13 = 0”冲突。可能是：语料扫描漏掉了宏/运行时生成的 DXDRAW；或者场景走 GDI/CPU 合成到窗口层，再由最终 quad 上屏；或者存在间接调用未被直接调用图覆盖。需要用运行时证据裁决。下一步假设：
   1. `window+0x124` 的图像是**预合成的整屏图像**，需找到写入该缓冲的函数；
