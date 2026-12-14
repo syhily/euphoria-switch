@@ -151,39 +151,60 @@ fn reference_tint(pixels: &mut [u8], gain: u32) {
     }
 }
 
-fn reference_display_scale(
+fn reference_size4(
     input: &[u8],
     (w, h): (usize, usize),
     (dw, dh): (usize, usize),
-) -> Vec<u8> {
+    region: Option<Rect>,
+) -> Option<Vec<u8>> {
+    if dw > w {
+        return None;
+    }
+    let ratio = w / dw;
+    let [left, top, _, _] = region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+    let texel = |x: i64, y: i64| -> [u8; 4] {
+        if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 {
+            return [0; 4];
+        }
+        let at = (y as usize * w + x as usize) * 4;
+        [input[at], input[at + 1], input[at + 2], input[at + 3]]
+    };
     let mut out = Vec::with_capacity(dw * dh * 4);
-    for dy in 0..dh {
-        for dx in 0..dw {
-            let u = (dx as f64 + 0.5) * w as f64 / dw as f64 - 0.5;
-            let v = (dy as f64 + 0.5) * h as f64 / dh as f64 - 0.5;
-            let (x, y) = (u.floor(), v.floor());
-            let (tx, ty) = (u - x, v - y);
-            let texel = |x: i64, y: i64| {
-                if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 {
-                    return [0.0; 4];
-                }
-                let start = (y as usize * w + x as usize) * 4;
-                std::array::from_fn(|c| f64::from(input[start + c]))
-            };
-            let (a, b, c, d) = (
-                texel(x as i64, y as i64),
-                texel(x as i64 + 1, y as i64),
-                texel(x as i64, y as i64 + 1),
-                texel(x as i64 + 1, y as i64 + 1),
+    for y in 0..dh {
+        for x in 0..dw {
+            let (sx, sy) = (
+                left + x as i64 * ratio as i64,
+                top + y as i64 * ratio as i64,
             );
-            for channel in 0..4 {
-                let top = a[channel] * (1.0 - tx) + b[channel] * tx;
-                let bottom = c[channel] * (1.0 - tx) + d[channel] * tx;
-                out.push((top * (1.0 - ty) + bottom * ty).round().clamp(0.0, 255.0) as u8);
+            let mut pixel = [0; 4];
+            if ratio == 1 {
+                pixel = texel(sx, sy);
+            } else if ratio == 2 {
+                let a = texel(sx, sy);
+                let b = texel(sx, sy + 1);
+                let c = texel(sx + 1, sy);
+                let d = texel(sx + 1, sy + 1);
+                for channel in 0..4 {
+                    let left = (u32::from(a[channel]) + u32::from(b[channel]) + 1) / 2;
+                    let right = (u32::from(c[channel]) + u32::from(d[channel]) + 1) / 2;
+                    pixel[channel] = ((left + right + 1) / 2) as u8;
+                }
+            } else {
+                for channel in 0..4 {
+                    let mut sum = 0i16;
+                    for row in 0..ratio {
+                        for column in 0..ratio {
+                            let p = texel(sx + column as i64, sy + row as i64);
+                            sum = sum.wrapping_add(i16::from(p[channel]));
+                        }
+                    }
+                    pixel[channel] = (sum as i32 / (ratio * ratio) as i32) as u8;
+                }
             }
+            out.extend_from_slice(&pixel);
         }
     }
-    out
+    Some(out)
 }
 
 fn reference_scale(
@@ -194,33 +215,65 @@ fn reference_scale(
     region: Option<Rect>,
 ) -> Vec<u8> {
     let [x, y, x2, y2] = region.unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
-    let weights = |pos: usize, src: usize, dst: usize, lo: i64, hi: i64| {
-        let center = (2 * pos + 1) as i64 * (hi - lo + 1) + 2 * lo * dst as i64;
-        let mut taps = vec![0; src];
-        if linear {
-            let center = center.clamp(dst as i64, ((2 * src - 1) * dst) as i64);
-            for (k, tap) in taps.iter_mut().enumerate() {
-                let distance = center.abs_diff(((2 * k + 1) * dst) as i64);
-                *tap = (2 * dst).saturating_sub(distance as usize);
+    if linear {
+        let axis = |start: i64, end: i64, dst: usize, pos: usize| {
+            let rx = (end - start) * 100;
+            let output = dst as i64 * 100;
+            let den = if output == 100 { 100 } else { output - 100 };
+            let fraction = (start * 100 % 100) * 256 / 100;
+            let (a, b) = if output < rx {
+                (fraction, 0)
+            } else {
+                (0, fraction)
+            };
+            let mapped = rx * (pos as i64 * 256 + a) / den + b;
+            (start + (mapped >> 8), mapped & 255)
+        };
+        let texel = |x: i64, y: i64| -> [u64; 4] {
+            if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 {
+                return [0; 4];
             }
-        } else {
-            taps[(center.max(0) as usize / (2 * dst)).min(src - 1)] = 2 * dst;
-        }
-        taps
-    };
-    let mut out = Vec::with_capacity(dw * dh * 4);
-    let denom = 4 * dw * dh;
-    for dy in 0..dh {
-        let rows = weights(dy, h, dh, y, y2);
-        for dx in 0..dw {
-            let cols = weights(dx, w, dw, x, x2);
-            let mut sum = [0; 4];
-            for (i, px) in input.chunks_exact(4).enumerate() {
-                for c in 0..4 {
-                    sum[c] += px[c] as usize * rows[i / w] * cols[i % w];
+            let at = (y as usize * w + x as usize) * 4;
+            std::array::from_fn(|c| u64::from(input[at + c]))
+        };
+        let mut out = Vec::with_capacity(dw * dh * 4);
+        for dy in 0..dh {
+            let (iy, fy) = axis(y, y2, dh, dy);
+            for dx in 0..dw {
+                let (ix, fx) = axis(x, x2, dw, dx);
+                let a = texel(ix, iy);
+                let b = texel(ix + 1, iy);
+                let c = texel(ix, iy + 1);
+                let d = texel(ix + 1, iy + 1);
+                for channel in 0..4 {
+                    let top =
+                        a[channel] * u64::from(256 - fx as u32) + b[channel] * u64::from(fx as u32);
+                    let bottom =
+                        c[channel] * u64::from(256 - fx as u32) + d[channel] * u64::from(fx as u32);
+                    out.push(
+                        (top * u64::from(256 - fy as u32) / 65536
+                            + bottom * u64::from(fy as u32) / 65536) as u8,
+                    );
                 }
             }
-            out.extend(sum.map(|v| ((v + denom / 2) / denom) as u8));
+        }
+        return out;
+    }
+    let step_x = (((x2 - x + 1).max(1)) << 16) / dw as i64;
+    let step_y = (((y2 - y + 1).max(1)) << 16) / dh as i64;
+    let texel = |x: i64, y: i64| -> [u8; 4] {
+        if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 {
+            return [0; 4];
+        }
+        let at = (y as usize * w + x as usize) * 4;
+        [input[at], input[at + 1], input[at + 2], input[at + 3]]
+    };
+    let mut out = Vec::with_capacity(dw * dh * 4);
+    for dy in 0..dh {
+        let sy = y + ((dy as i64 * step_y) >> 16);
+        for dx in 0..dw {
+            let sx = x + ((dx as i64 * step_x) >> 16);
+            out.extend_from_slice(&texel(sx, sy));
         }
     }
     out
@@ -813,16 +866,16 @@ impl Model {
                 self.visible[i] = true;
                 self.alpha[i] = 256;
             }
-            Scale4(src, size, Some(region)) => {
-                self.execute(Scale(src, size, true, Some(region)))?
-            }
-            Scale4(src, size, None) => {
+            Scale4(src, size, region) => {
                 if self.scale_bases[src].is_none() {
                     self.scale_bases[src] = Some((self.layers[src].clone()?, self.sizes[src]));
                 }
                 let (old, old_size) = self.scale_bases[src].clone().unwrap();
-                self.layers[src] = Some(reference_display_scale(&old, old_size, size));
-                self.sizes[src] = size;
+                if let Some(next) = reference_size4(&old, old_size, size, region) {
+                    self.layers[src] = Some(next);
+                    self.sizes[src] = size;
+                }
+                self.scale_bases[src] = None;
             }
             Scale(src, size, linear, region) | ScaleTo(src, _, size, linear, region) => {
                 let dst = match step {
@@ -1799,6 +1852,7 @@ impl Runner {
             if !matches!(step, PageClear(_)) {
                 gfx.consume_events(&[event(&self.table, frame, step)]);
             }
+
             check_state(&gfx).map_err(|err| (n, err))?;
             if matches!(step, FreezePicture(..)) {
                 self.publish_bitmap(0x123456);
@@ -1944,6 +1998,17 @@ fn size4_direct_cases(runner: &mut Runner) {
             }
         }
     }
+}
+
+#[test]
+fn size4_zero_ratio_then_identity_scale_model() {
+    let mut model = Model::new((3, 3), 42);
+    model.execute(Create(0)).unwrap();
+    let before = model.layers[0].clone().unwrap();
+    model.execute(Scale4(0, (5, 4), None)).unwrap();
+    assert_eq!(model.layers[0].as_ref(), Some(&before));
+    model.execute(Scale(0, (3, 3), true, None)).unwrap();
+    assert_eq!(model.layers[0].as_ref(), Some(&before));
 }
 
 #[test]
@@ -2440,16 +2505,17 @@ fn paint_queries_follow_the_current_surface_before_render() {
 }
 
 #[test]
-fn region_scale_samples_neighbors_and_clamps_at_canvas_edges() {
+fn region_scale_samples_neighbors_and_zero_fills_out_of_range() {
     let input = [[0, 16, 32, 0], [80, 96, 112, 64], [240, 224, 208, 192]].concat();
     for (rect, linear, expected) in [
-        ([1, 0, 1, 0], true, [[60, 76, 92, 48], [120, 128, 136, 96]]),
-        ([-1, 0, 0, 0], false, [[0, 16, 32, 0]; 2]),
-        ([2, 0, 3, 0], true, [[240, 224, 208, 192]; 2]),
+        ([1, 0, 1, 0], true, [[80, 96, 112, 64]; 2]),
+        ([-1, 0, 0, 0], false, [[0; 4], [0, 16, 32, 0]]),
+        ([2, 0, 3, 0], true, [[240, 224, 208, 192], [0; 4]]),
     ] {
         assert_eq!(
             reference_scale(&input, (3, 1), (2, 1), linear, Some(rect)),
-            expected.concat()
+            expected.concat(),
+            "rect={rect:?} linear={linear}"
         );
     }
     let mut runner = Runner::new(false);

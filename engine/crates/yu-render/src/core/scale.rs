@@ -7,6 +7,23 @@ pub fn scale_region(
     region: Option<(i64, i64, i64, i64)>,
     bilinear: bool,
 ) -> Texture {
+    scale_region_with_profile(
+        src,
+        dst_w,
+        dst_h,
+        region,
+        bilinear,
+        yu_gfx::ScaleProfile::Modern,
+    )
+}
+
+pub fn scale_region_display(
+    src: &Texture,
+    dst_w: u32,
+    dst_h: u32,
+    region: Option<(i64, i64, i64, i64)>,
+    bilinear: bool,
+) -> Texture {
     if dst_w == 0 || dst_h == 0 || src.width == 0 || src.height == 0 {
         return Texture {
             width: dst_w,
@@ -14,10 +31,8 @@ pub fn scale_region(
             rgba: Vec::new(),
         };
     }
-    let (x0, y0, x1, y1) = match region {
-        Some((x, y, x2, y2)) => (x, y, x2, y2),
-        None => (0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1),
-    };
+    let (x0, y0, x1, y1) =
+        region.unwrap_or((0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1));
     let cw = (x1 - x0 + 1).max(1);
     let ch = (y1 - y0 + 1).max(1);
     let mut out = vec![0u8; (dst_w as usize) * (dst_h as usize) * 4];
@@ -45,10 +60,8 @@ pub fn scale_region(
             } else {
                 let u = (dx as f64 + 0.5) * (cw as f64) / (dst_w as f64) - 0.5 + x0 as f64;
                 let v = (dy as f64 + 0.5) * (ch as f64) / (dst_h as f64) - 0.5 + y0 as f64;
-                let fx = u.floor();
-                let fy = v.floor();
-                let tx = u - fx;
-                let ty = v - fy;
+                let (fx, fy) = (u.floor(), v.floor());
+                let (tx, ty) = (u - fx, v - fy);
                 let (ix, iy) = (fx as i64, fy as i64);
                 let p00 = texel(ix, iy);
                 let p10 = texel(ix + 1, iy);
@@ -66,5 +79,42 @@ pub fn scale_region(
         width: dst_w,
         height: dst_h,
         rgba: out,
+    }
+}
+
+pub fn scale_region_with_profile(
+    src: &Texture,
+    dst_w: u32,
+    dst_h: u32,
+    region: Option<(i64, i64, i64, i64)>,
+    bilinear: bool,
+    profile: yu_gfx::ScaleProfile,
+) -> Texture {
+    if dst_w == 0 || dst_h == 0 || src.width == 0 || src.height == 0 {
+        return Texture {
+            width: dst_w,
+            height: dst_h,
+            rgba: Vec::new(),
+        };
+    }
+    let rect = region.map(|(x, y, x2, y2)| [x, y, x2, y2]).unwrap_or([
+        0,
+        0,
+        i64::from(src.width) - 1,
+        i64::from(src.height) - 1,
+    ]);
+    let size = yu_gfx::SizeU32 {
+        width: dst_w,
+        height: dst_h,
+    };
+    let rgba = if bilinear {
+        yu_gfx::surface::scale::bilinear(src, size, rect, profile)
+    } else {
+        yu_gfx::surface::scale::nearest(src, size, rect)
+    };
+    Texture {
+        width: dst_w,
+        height: dst_h,
+        rgba,
     }
 }

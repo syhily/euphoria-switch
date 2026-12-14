@@ -14,8 +14,8 @@ pub mod texture {
 }
 
 pub use crate::core::{
-    blit, scale_region, ImageCacheKey, ImageOpSig, ImageSource, RenderReport, SizeKey, SizeSource,
-    SkippedOp, Surface,
+    blit, scale_region, scale_region_display, ImageCacheKey, ImageOpSig, ImageSource, RenderReport,
+    SizeKey, SizeSource, SkippedOp, Surface,
 };
 #[allow(unused_imports)]
 pub use imagefilters::{

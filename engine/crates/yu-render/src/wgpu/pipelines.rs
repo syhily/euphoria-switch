@@ -1389,6 +1389,7 @@ impl PipelineCache {
             dst.1 as i32,
             i32::from(bilinear),
             0i32,
+            0i32,
         ];
         let buffer = wgpu::util::DeviceExt::create_buffer_init(
             &ctx.device,

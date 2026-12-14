@@ -48,6 +48,76 @@ fn advance(e: &mut Engine, clicks: usize) {
     tick(e, 60);
 }
 
+fn reference_size4_half(scene: &yu_render::core::Surface) -> yu_render::core::Surface {
+    let width = scene.width / 2;
+    let height = scene.height / 2;
+    let sample = |x: u32, y: u32, channel: usize| {
+        u32::from(scene.rgba[((y * scene.width + x) * 4) as usize + channel])
+    };
+    let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+    for y in 0..height {
+        for x in 0..width {
+            for channel in 0..4 {
+                let left =
+                    (sample(2 * x, 2 * y, channel) + sample(2 * x, 2 * y + 1, channel) + 1) / 2;
+                let right =
+                    (sample(2 * x + 1, 2 * y, channel) + sample(2 * x + 1, 2 * y + 1, channel) + 1)
+                        / 2;
+                rgba.push(((left + right + 1) / 2) as u8);
+            }
+        }
+    }
+    yu_render::core::Surface {
+        width,
+        height,
+        rgba,
+    }
+}
+
+fn reference_size2_threaded(
+    scene: &yu_render::core::Surface,
+    width: u32,
+    height: u32,
+) -> yu_render::core::Surface {
+    let axis = |source: u32, output: u32, index: u32| {
+        let rx = i64::from(source - 1) * 100;
+        let den = if output == 1 {
+            100
+        } else {
+            i64::from(output - 1) * 100
+        };
+        let mapped = rx * i64::from(index * 256) / den;
+        ((mapped >> 8) as u32, (mapped & 255) as u32)
+    };
+    let sample = |x: u32, y: u32, channel: usize| {
+        if x >= scene.width || y >= scene.height {
+            return 0u64;
+        }
+        u64::from(scene.rgba[((y * scene.width + x) * 4) as usize + channel])
+    };
+    let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+    for y in 0..height {
+        let (iy, fy) = axis(scene.height, height, y);
+        for x in 0..width {
+            let (ix, fx) = axis(scene.width, width, x);
+            for channel in 0..4 {
+                let top = sample(ix, iy, channel) * u64::from(256 - fx)
+                    + sample(ix + 1, iy, channel) * u64::from(fx);
+                let bottom = sample(ix, iy + 1, channel) * u64::from(256 - fx)
+                    + sample(ix + 1, iy + 1, channel) * u64::from(fx);
+                rgba.push(
+                    (top * u64::from(256 - fy) / 65536 + bottom * u64::from(fy) / 65536) as u8,
+                );
+            }
+        }
+    }
+    yu_render::core::Surface {
+        width,
+        height,
+        rgba,
+    }
+}
+
 fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
     let word = |i| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
     assert_eq!((word(0), word(4)), (1600, 112 * 84 * 4));
@@ -59,35 +129,24 @@ fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
         pixels.chunks_exact(4).any(|px| px != &pixels[..4]),
         "blank thumbnail"
     );
-    for (i, bgra) in pixels.chunks_exact(4).enumerate() {
-        // 1024:112 and 768:84 both reduce to 64:7. Pixel centres lie on a 1/14 grid.
-        let axis = |n: usize| {
-            let p = (2 * n + 1) * 64 - 7;
-            (p / 14, p % 14)
-        };
-        let (x, tx) = axis(i % 112);
-        let (y, ty) = axis(i / 112);
-        let sample = |dx: usize, dy: usize, c: usize| {
-            scene.rgba[((y + dy) * 1024 + x + dx) * 4 + c] as usize
-        };
-        for (c, &byte) in [bgra[2], bgra[1], bgra[0], bgra[3]].iter().enumerate() {
-            let weighted = sample(0, 0, c) * (14 - tx) * (14 - ty)
-                + sample(1, 0, c) * tx * (14 - ty)
-                + sample(0, 1, c) * (14 - tx) * ty
-                + sample(1, 1, c) * tx * ty;
-            let expected = if c == 3 {
-                255
-            } else {
-                ((weighted + 98) / 196) as u8
-            };
-            let half_step = c != 3 && weighted % 196 == 98 && byte == expected - 1;
-            assert!(
-                byte == expected || half_step,
-                "DNO 3 thumbnail ({}, {}), channel {c}: got {byte}, expected {expected}, numerator {weighted}/196",
-                i % 112,
-                i / 112
-            );
-        }
+
+    let mut reduced = reference_size4_half(scene);
+    reduced = reference_size4_half(&reduced);
+    reduced = reference_size4_half(&reduced);
+    assert_eq!((reduced.width, reduced.height), (128, 96));
+    let expected = reference_size2_threaded(&reduced, 112, 84);
+    for (i, (bgra, rgba)) in pixels
+        .chunks_exact(4)
+        .zip(expected.rgba.chunks_exact(4))
+        .enumerate()
+    {
+        assert_eq!(
+            [bgra[2], bgra[1], bgra[0], bgra[3]],
+            [rgba[0], rgba[1], rgba[2], rgba[3]],
+            "DNO 3 thumbnail ({}, {})",
+            i % 112,
+            i / 112
+        );
     }
 }
 
@@ -128,7 +187,7 @@ fn save_restart_and_continue() {
     assert!(!text.0.is_empty());
     e.gfx_state()
         .unwrap()
-        .watch_screen_copy(yu_gfx::LayerId::new(b":/W0/SLTEMP_"));
+        .watch_screen_copy(yu_gfx::LayerId::new(b":/W0/SLTEMP"));
     assert!(e
         .call_task_at_label("es.IDBtnTask", b"ES.GAMEMAIN.BTN.MENU.ON")
         .unwrap());

@@ -6,7 +6,7 @@ use yu_gfx::{
     CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
 };
 use yu_log::Diag;
-use yu_render::soft::{png, scale_region, SoftRenderer, Surface, Texture, TextureStore};
+use yu_render::soft::{png, scale_region_display, SoftRenderer, Surface, Texture, TextureStore};
 use yu_rt::event::CapturedImage;
 use yu_vfs::SharedMem;
 
@@ -399,7 +399,7 @@ impl LayerCapture for GfxCapture {
                     rgba: surface.rgba,
                 };
                 let region = (0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1);
-                let scaled = scale_region(&src, width, height, Some(region), true);
+                let scaled = scale_region_display(&src, width, height, Some(region), true);
                 Surface {
                     width: scaled.width,
                     height: scaled.height,
@@ -3193,6 +3193,81 @@ mod tests {
                 input.height
             );
         }
+    }
+
+    #[test]
+    fn size4_zero_ratio_has_no_result() {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
+        let mut store = patch_store(&Surface::new(3, 3, [9, 8, 7, 255]));
+        store.insert_rgba(
+            b"size4-input",
+            3,
+            3,
+            (0..9)
+                .flat_map(|i| [i + 1, i + 11, i + 21, i + 31])
+                .collect(),
+        );
+        gfx.set_resident_assets(store.resident_assets());
+        gfx.set_asset_size(
+            b"size4-input",
+            SizeU32 {
+                width: 3,
+                height: 3,
+            },
+        );
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"size4-input".to_vec())),
+                ],
+            ),
+            VmEvent::FrameStart { frame: 1 },
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CGACT", "SIZE4", Value::Int(4)),
+                    arg(&table, "CGACT", "SX", Value::Int(5)),
+                    arg(&table, "CGACT", "SY", Value::Int(4)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        assert!(gfx.images().is_empty());
+        let path = yu_gfx::path::normalize(b"OUT", None, false).path;
+        let before = gfx.layer_surface(&path);
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            call(
+                2,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CGACT", "SIZE2", Value::Int(1)),
+                    arg(&table, "CGACT", "SX", Value::Int(3)),
+                    arg(&table, "CGACT", "SY", Value::Int(3)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        assert!(gfx.images().is_empty());
+        assert_eq!(gfx.layer_surface(&path), before);
+        assert_eq!(
+            gfx.query_info(
+                "CGINFO",
+                &[
+                    arg(&table, "CGINFO", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CGINFO", "SX", Value::Int(1)),
+                ]
+            )
+            .ok(),
+            Some(Value::Int(3))
+        );
     }
 
     fn cgact_saido_state(set: i64) -> GfxState {

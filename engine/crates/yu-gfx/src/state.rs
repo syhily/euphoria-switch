@@ -56,6 +56,8 @@ pub struct GfxConfig {
     pub cg_timing: bool,
 
     pub button_number_info: bool,
+
+    pub scale_profile: crate::ScaleProfile,
 }
 
 impl GfxConfig {
@@ -71,6 +73,7 @@ impl GfxConfig {
             display: DisplayConfig::default(),
             cg_timing: false,
             button_number_info: false,
+            scale_profile: crate::ScaleProfile::default(),
         }
     }
 
@@ -86,6 +89,11 @@ impl GfxConfig {
 
     pub fn with_button_number_info(mut self, enabled: bool) -> Self {
         self.button_number_info = enabled;
+        self
+    }
+
+    pub fn with_scale_profile(mut self, profile: crate::ScaleProfile) -> Self {
+        self.scale_profile = profile;
         self
     }
 
@@ -5308,11 +5316,9 @@ impl GfxState {
             self.reclaim_glyph_chain(dest);
             if let Some(surface) = frozen {
                 #[cfg(feature = "capture-probe")]
-                if source_is_screen && region == CopyRegion::Full {
-                    if let Some((watched, slot)) = self.screen_probe.get_mut() {
-                        if watched == dest && slot.is_none() {
-                            *slot = Some(surface.clone());
-                        }
+                if let Some((watched, slot)) = self.screen_probe.get_mut() {
+                    if watched == dest && slot.is_none() {
+                        *slot = Some(surface.clone());
                     }
                 }
                 self.glyph_chains.remove(dest);
@@ -6583,9 +6589,13 @@ impl GfxState {
                 .layer_surface_size(target)
                 .and_then(|size| crate::FrozenFill::new(size, [0; 4]))
                 .map(crate::FrozenSurface::Fill),
-            (_, _, SurfaceEdit::Scale(input, ..) | SurfaceEdit::Rotation(input, ..)) => {
-                self.layer_surface(input)
-            }
+            (
+                _,
+                _,
+                SurfaceEdit::Scale(input, ..)
+                | SurfaceEdit::Size4(input, ..)
+                | SurfaceEdit::Rotation(input, ..),
+            ) => self.layer_surface(input),
             (_, _, SurfaceEdit::Meido(_)) => {
                 match self.freeze_glyph_input(target, CopyRegion::Full) {
                     Ok(surface) => surface,
@@ -6675,14 +6685,19 @@ impl GfxState {
                 surface.rotated(&source, degrees, reuse)
             }
             SurfaceEdit::Scale(_, size, linear, region) => {
-                let mut result = surface.scaled(size, linear, region);
+                let mut result = surface.scaled(size, linear, region, self.config.scale_profile);
                 if let Some(file) = cross_file {
                     self.glyph_chains.remove(target);
                     result.set_source_file(file);
                 }
                 result
             }
-            SurfaceEdit::Display(size) => surface.with_display(size),
+            SurfaceEdit::Size4(_, size, region) => {
+                let Some(next) = surface.size4(size, region, self.config.scale_profile) else {
+                    return false;
+                };
+                next
+            }
             SurfaceEdit::Mask(mask) => surface.masked(mask),
             SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
@@ -7067,8 +7082,16 @@ impl GfxState {
                     }
                     _ => None,
                 };
-                let edit = if image_action == ImageAction::Other("size4") && region.is_none() {
-                    SurfaceEdit::Display(size)
+                if image_action == ImageAction::Other("size4")
+                    && self
+                        .layer_surface_size(source)
+                        .is_some_and(|source| source.width / size.width == 0)
+                {
+                    self.next_texture_seq();
+                    return;
+                }
+                let edit = if image_action == ImageAction::Other("size4") {
+                    SurfaceEdit::Size4(source, size, region)
                 } else {
                     SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region)
                 };
@@ -9107,8 +9130,8 @@ enum SurfaceEdit<'a> {
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
+    Size4(&'a LayerId, SizeU32, Option<[i32; 4]>),
     Rotation(&'a LayerId, i64, bool),
-    Display(SizeU32),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }

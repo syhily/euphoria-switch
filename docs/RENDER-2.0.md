@@ -25,7 +25,7 @@
 - 一般区域端点包含 X2/Y2；RESIZE 例外，X/X2/Y/Y2 分别是左/右/上/下相对扩边或裁边量。COPY 复制像素及逆向列出的 live/pending 属性，COPY2 只复制像素；二者都先 clamp 普通区域并输出紧凑 w/h，冻结命令位置，源随后改写、销毁或同名重建不影响副本。后续操作、SAVE 和读回只消费副本逻辑尺寸，不恢复源 canvas 或补透明 padding。
 - MERGE/MERGE2 严格按 `RE-EUPHORIA.md §7.5` 四条整数公式执行，包含 S=256 的 MERGE2 专用分支、除法舍入及所有结果低字节回绕。禁止以 saturating/clamp 替代。
 - TRANSITION 按 `f=min(SET,255)+1` 分三段，四通道共用同一整数规则：`f<128` 为 `A+((B−A)·f>>8)`，`f=128` 为 `(A+B+1)>>1`，`f>128` 为 `B+((A−B)·(256−f)>>8)`；负数使用算术右移，不能用旧的 Alpha 加权插值或普通中点公式替代。
-- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，SIZE4=4 实现实际整数箱式滤波及两条 CPU 舍入路径（未用的 SIZE4=1 只写部分输出），SAIDO 实现完整 SET 域（含语料中的 32/128 与高增益递减），ROTATION 按原版 96 组内核向量保留完整实现。ROTATION 在命令期生成不可变 Snapshot，GPU 不重新解释像素；自身负角度使用新分配的 `0xCC`，复用目标保留原像素。SAIDO 的 SET 前端只有 0…256 无符号检查，不会夹到 32/128；RZ 没有范围检查。两者都属 reachable-by-state，不得因语料少而删减分支。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
+- RESIZE 填透明灰；SIZE2 direct/threaded 舍入分别验证，默认 Modern 固定使用 threaded，direct 仅属显式 Legacy profile。SIZE4=4 实现实际整数箱式滤波、宽度比和 X/Y 偏移，默认 `r=2` 使用 pavgb，divide 仅属显式 Legacy；通用比率保留 signed 16-bit 累加回绕和低字节存储（未用的 SIZE4=1 只写部分输出）。SAIDO 实现完整 SET 域（含语料中的 32/128 与高增益递减），ROTATION 按原版 96 组内核向量保留完整实现。ROTATION 在命令期生成不可变 Snapshot，GPU 不重新解释像素；自身负角度使用新分配的 `0xCC`，复用目标保留原像素。SAIDO 的 SET 前端只有 0…256 无符号检查，不会夹到 32/128；RZ 没有范围检查。两者都属 reachable-by-state，不得因语料少而删减分支。REMALLOC 复用原分配但仍运行像素内核，向量见 §7.7b–§7.8c。
 - 每个图片解码出口把 Alpha=0 的像素归一化为 RGBA `(128,128,128,0)`；空文件透明层同样遵守。RECTPAINT2 只改 Alpha，因此透明 RGB 可通过后续命令观察。
 - TEXT 选择文字层但不清空。普通字体和 BNO 所选字体槽各自完成布局/字形生成，随后向同一可写表面顺序绘制。Euphoria 的 BNO=1 使用 ANTIALIASING=0、BOLD=0、默认 DRAWMODE=0：1-bpp 路径写整个字格，墨迹为前景色、非墨迹为背景色，Alpha 均为 255；可选 DRAWMODE=1 才只写墨迹并保留非墨迹目标像素。字格越界整体拒绝，不做 source-over。PageClear 将当前文字层整个表面清为全零 RGBA，同时清理文字派生状态；页满停止前进但不自动清页。
 - SAVE 捕获命令执行时 ID 对应层的完整冻结版本，不等待帧末、不做整帧软件重建。Euphoria 的 112×84 是脚本预先缩小的源，保存的是当时内容。
@@ -97,7 +97,7 @@ CG / CGACT / WORD / SAVE
 
 - **C1/E3**：真实 CG/CGACT/CGEND 交错 COPY/COPY2、自拷贝、共享改写、同名重建；逐步检查像素、存在、live/pending 属性及 CGINFO。E3a 覆盖合法双/三事件；E3b 穷举来源 × 同/跨帧 × 显隐 × 独占/共享 × 实体/延迟 × 源存在/销毁/重建 × 渲染前后读 × 池复用，列出合法性和跳过原因。
 - **C2/E4**：3×3、4×4、7×5 异色异 Alpha；Alpha 枚举 0/1/2/63/64/127/128/129/254/255/256，坐标含 -1/0/1/末像素/边界/越界。验双翻转、双反色、180°、重复填充、只改 Alpha、MERGE 低字节回绕、透明 RGB、混合、重叠、最近邻/双线性、遮罩转场首中末、分辨率和复用串色。生产软/GPU 分别对独立预期，采样容差逐项声明。
-- **C3**：同 tick COPY2→SAVE、隐藏目标、分配失败重试、载入重置、旧副本。`save_roundtrip` 核对 DNO3 的 112×84 BGRA、保存画面 1024×768 冻结版及独立 64:7 像素中心双线性；RGB 仅精确半整数允许相邻舍入，Alpha=255，并核对槽位、剧情、文字和续跑。
+- **C3**：同 tick COPY2→SAVE、隐藏目标、分配失败重试、载入重置、旧副本。`save_roundtrip` 从实际 `SLTEMP` 副本核对 1024×768 冻结源和 DNO3 的 112×84 BGRA，独立执行三次 SIZE4 pavgb 半尺寸及一次 threaded SIZE2；四通道逐像素精确相等，不使用旧 64:7 中心双线性或半整数容差，并核对槽位、剧情、文字和续跑。
 - **C4**：普通/AOT、unfused、capped、capped+unfused 的真实四场景逐步差分，关键帧 PNG、诊断、critical 和脚本状态一致；另验默认与 AOT 工作区。
 
 ### 随机、穷举与压力
@@ -140,7 +140,8 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 
 ## 8. 最近验收
 
-- G050e：新增共享 Rust ROTATION 内核，按象限扫描线、零填充、x87 对称边界和 bytearray 式越界写入顺序实现；96 组真实内核向量全部匹配，证据为 `reverse/evidence/rotation_vectors.tsv`。自身负角度输出新分配的 `0xCC`，复用目标保持原像素；0°、180°、90°/270° 的偶数尺寸未写列也逐像素一致。
-- CGACT ROTATION 已迁移到命令期不可变 Snapshot，正常路径无历史 ImageOp；软件与 GPU 读回相同冻结结果，不再依赖 WGSL 最近邻旋转。随机 Model、生成器、campaign 和合法缩减加入 0/180/负角度；新增覆盖状态从 526 增至 542，三操作组合从 4,146 增至 4,363。
-- 格式、全目标检查通过；engine/gfx/render 分别 207/43/132 项通过，96 组真实 CGACT 软件/GPU 读回、GPU 命令矩阵（26.19s）、renderer ignored 7 项、AOT `save_roundtrip`（18.93s）通过。固定 10,000 组、增量 `[2460000,2510000)` 50,000 组 19,761,336 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797208264500630000,incremental-2460000-2510000-1797208336378149000}.tsv`。
-- `target/aot2/g050e-aot.0DpmVd` 与 `g050e-unfused.6CJLqq` 四场景 critical=0，normal generic/unbound=0；G050d→G050e 及 normal→unfused 的 opcode、审计、逻辑命令和诊断一致，`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050d 证据见 `git show 5098d2f:docs/RENDER-2.0.md`。
+- G050f：新增共享缩放内核，默认 Modern 固定选择 threaded SIZE2 和 `r=2` pavgb SIZE4，direct/divide 仅在显式 Legacy profile 使用，不读取宿主 CPU 特征。SIZE 使用 16.16 步长；SIZE2 按 `rx=X2−X` 映射并保留两种截断顺序，CPU 与物化 WGSL 默认公式一致。
+- SIZE4 已替代旧的 display-only 行为，按宽度整数比对两轴取样，支持 X/Y 偏移、`r=1`、奇数余量忽略及通用 signed 16-bit 累加回绕/低字节存储；`r=0` 不发布结果。独立专项覆盖 direct 权重、3×3→5×4 与 5×4→3×3、两种 profile 的越界零填充、pavgb/divide 差异和通用比率；随机 Model 同步真实 SIZE4 与区域偏移。
+- `save_roundtrip` 直接捕获实际 `SLTEMP` 冻结副本，以独立三次 SIZE4 半尺寸加一次 threaded SIZE2 重放 1024×768→512×384→256×192→128×96→112×84，DNO3 BGRA 四通道全部精确匹配，删除旧 64:7 中心双线性及半整数容差。
+- 格式、全目标检查通过；engine/gfx/render 分别 209/49/132 项通过，GPU 命令矩阵（27.34s）、renderer ignored 7 项、AOT `save_roundtrip`（21.24s）通过。固定 10,000 组 3,952,445 条命令、增量 `[2560000,2610000)` 50,000 组 19,760,098 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797214590835579000,incremental-2560000-2610000-1797214621078525000}.tsv`。
+- `target/aot2/g050f-aot.ITnSKB` 与 `g050f-unfused.uNO8Q0` 四场景 critical=0，normal generic/unbound=0；normal→unfused 的 opcode、审计、逻辑命令和诊断一致。G050e→G050f 除实际 SIZE4 执行留下的 `image_log` 计数外审计字段一致，layers/textures/resident_bytes 不变；`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050e 证据见 `git show 9ef3722:docs/RENDER-2.0.md`。

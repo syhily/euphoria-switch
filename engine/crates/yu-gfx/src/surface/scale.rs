@@ -1,0 +1,447 @@
+use crate::SizeU32;
+
+use super::Texture;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScaleProfile {
+    #[default]
+    Modern,
+    Legacy,
+}
+
+fn axis(start: i64, end: i64, output: u32, index: u32) -> (i64, i64) {
+    let rx = (end - start) * 100;
+    let dw = i64::from(output) * 100;
+    let den = if dw == 100 { 100 } else { dw - 100 };
+    let fraction = (start * 100 % 100) * 256 / 100;
+    let (a, b) = if dw < rx {
+        (fraction, 0)
+    } else {
+        (0, fraction)
+    };
+    let mapped = rx * (i64::from(index) * 256 + a) / den + b;
+    (start + (mapped >> 8), mapped & 255)
+}
+
+fn texel(src: &Texture, x: i64, y: i64) -> [u8; 4] {
+    if x < 0 || y < 0 || x >= i64::from(src.width) || y >= i64::from(src.height) {
+        return [0; 4];
+    }
+    let at = (y as usize * src.width as usize + x as usize) * 4;
+    [
+        src.rgba[at],
+        src.rgba[at + 1],
+        src.rgba[at + 2],
+        src.rgba[at + 3],
+    ]
+}
+
+pub fn nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
+    let [left, top, right, bottom] = region;
+    let width = (right - left + 1).max(1);
+    let height = (bottom - top + 1).max(1);
+    let step_x = (width << 16) / i64::from(size.width);
+    let step_y = (height << 16) / i64::from(size.height);
+    let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
+    for y in 0..size.height {
+        let sy = top + (i64::from(y) * step_y >> 16);
+        for x in 0..size.width {
+            let sx = left + (i64::from(x) * step_x >> 16);
+            out.extend_from_slice(&texel(src, sx, sy));
+        }
+    }
+    out
+}
+
+fn bilinear_pixel(
+    p00: [u8; 4],
+    p01: [u8; 4],
+    p10: [u8; 4],
+    p11: [u8; 4],
+    fx: u32,
+    fy: u32,
+    profile: ScaleProfile,
+) -> [u8; 4] {
+    std::array::from_fn(|c| {
+        let top = u64::from(p00[c]) * u64::from(256 - fx) + u64::from(p01[c]) * u64::from(fx);
+        let bottom = u64::from(p10[c]) * u64::from(256 - fx) + u64::from(p11[c]) * u64::from(fx);
+        let value = match profile {
+            ScaleProfile::Modern => {
+                top * u64::from(256 - fy) / 65536 + bottom * u64::from(fy) / 65536
+            }
+            ScaleProfile::Legacy => {
+                let h0 = top / 256;
+                let h1 = bottom / 256;
+                (h0 * u64::from(256 - fy) + h1 * u64::from(fy)) / 256
+            }
+        };
+        value as u8
+    })
+}
+
+pub fn bilinear(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
+    let [left, top, right, bottom] = region;
+    let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
+    for y in 0..size.height {
+        let (iy, fy) = axis(top, bottom, size.height, y);
+        for x in 0..size.width {
+            let (ix, fx) = axis(left, right, size.width, x);
+            let p00 = texel(src, ix, iy);
+            let p01 = texel(src, ix + 1, iy);
+            let p10 = texel(src, ix, iy + 1);
+            let p11 = texel(src, ix + 1, iy + 1);
+            out.extend_from_slice(&bilinear_pixel(
+                p00, p01, p10, p11, fx as u32, fy as u32, profile,
+            ));
+        }
+    }
+    out
+}
+
+fn average(pair: (u32, u32)) -> u32 {
+    (u32::from(pair.0) + u32::from(pair.1) + 1) / 2
+}
+
+pub fn size4(
+    src: &Texture,
+    size: SizeU32,
+    region: [i64; 4],
+    profile: ScaleProfile,
+) -> Option<Vec<u8>> {
+    let ratio = src.width / size.width;
+    if ratio == 0 {
+        return None;
+    }
+    let ratio = ratio as i64;
+    let [left, top, _, _] = region;
+    let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let sx = left + i64::from(x) * ratio;
+            let sy = top + i64::from(y) * ratio;
+            let mut pixel = [0u8; 4];
+            if ratio == 1 {
+                pixel = texel(src, sx, sy);
+            } else if ratio == 2 && profile == ScaleProfile::Modern {
+                let p00 = texel(src, sx, sy);
+                let p10 = texel(src, sx, sy + 1);
+                let p01 = texel(src, sx + 1, sy);
+                let p11 = texel(src, sx + 1, sy + 1);
+                for c in 0..4 {
+                    pixel[c] = average((
+                        average((u32::from(p00[c]), u32::from(p10[c]))),
+                        average((u32::from(p01[c]), u32::from(p11[c]))),
+                    )) as u8;
+                }
+            } else {
+                let count = ratio * ratio;
+                for c in 0..4 {
+                    let mut sum = 0i16;
+                    for row in 0..ratio {
+                        for column in 0..ratio {
+                            let pixel = texel(src, sx + column, sy + row);
+                            sum = sum.wrapping_add(i16::from(pixel[c]));
+                        }
+                    }
+                    pixel[c] = (sum as i32 / count as i32) as u8;
+                }
+            }
+            out.extend_from_slice(&pixel);
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn generated(width: u32, height: u32) -> Texture {
+        Texture {
+            width,
+            height,
+            rgba: (0..width * height)
+                .flat_map(|i| {
+                    [
+                        (37 * i + 11) as u8,
+                        (73 * i + 7) as u8,
+                        (29 * i + 101) as u8,
+                        (53 * i + 23) as u8,
+                    ]
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn threaded_matches_documented_differences() {
+        let src = generated(3, 3);
+        let size = SizeU32 {
+            width: 5,
+            height: 4,
+        };
+        let direct = bilinear(&src, size, [0, 0, 2, 2], ScaleProfile::Legacy);
+        let threaded = bilinear(&src, size, [0, 0, 2, 2], ScaleProfile::Modern);
+        for index in [5, 7, 10, 11, 12, 13, 14] {
+            assert_ne!(
+                &direct[index * 4..index * 4 + 4],
+                &threaded[index * 4..index * 4 + 4],
+                "index={index}"
+            );
+        }
+        for (index, expected) in [
+            (5, [84, 152, 157, 127]),
+            (7, [121, 54, 187, 181]),
+            (10, [158, 212, 131, 149]),
+            (11, [134, 121, 146, 176]),
+            (12, [110, 29, 159, 201]),
+            (13, [128, 67, 174, 143]),
+            (14, [146, 103, 189, 84]),
+        ] {
+            assert_eq!(
+                &threaded[index * 4..index * 4 + 4],
+                &expected,
+                "index={index}"
+            );
+        }
+    }
+
+    #[test]
+    fn direct_boundary_weights_match_documented_vectors() {
+        assert_eq!(ScaleProfile::default(), ScaleProfile::Modern);
+        let p00 = [10, 20, 30, 40];
+        let p01 = [50, 60, 70, 80];
+        let p10 = [90, 100, 110, 120];
+        let p11 = [130, 140, 150, 160];
+        for (fx, expected) in [
+            (0, [50, 60, 70, 80]),
+            (1, [50, 60, 70, 80]),
+            (127, [69, 79, 89, 99]),
+            (128, [70, 80, 90, 100]),
+            (254, [89, 99, 109, 119]),
+            (255, [89, 99, 109, 119]),
+        ] {
+            assert_eq!(
+                bilinear_pixel(p00, p01, p10, p11, fx, 128, ScaleProfile::Legacy),
+                expected,
+                "fx={fx}"
+            );
+        }
+        for (fy, expected) in [
+            (0, [10, 20, 30, 40]),
+            (1, [10, 20, 30, 40]),
+            (127, [49, 59, 69, 79]),
+            (128, [50, 60, 70, 80]),
+            (254, [89, 99, 109, 119]),
+            (255, [89, 99, 109, 119]),
+        ] {
+            assert_eq!(
+                bilinear_pixel(p00, p01, p10, p11, 0, fy, ScaleProfile::Legacy),
+                expected,
+                "fy={fy}"
+            );
+        }
+    }
+
+    #[test]
+    fn bilinear_zero_fills_documented_out_of_range_regions() {
+        let p00 = [10, 20, 30, 40];
+        let p01 = [50, 60, 70, 80];
+        let p10 = [90, 100, 110, 120];
+        let p11 = [130, 140, 150, 160];
+        let src = Texture {
+            width: 2,
+            height: 2,
+            rgba: [p00, p01, p10, p11].concat(),
+        };
+        for profile in [ScaleProfile::Modern, ScaleProfile::Legacy] {
+            for (region, size, expected) in [
+                (
+                    [-1, 0, 1, 0],
+                    SizeU32 {
+                        width: 3,
+                        height: 1,
+                    },
+                    [[0; 4], p00, p01].concat(),
+                ),
+                (
+                    [0, 0, 2, 0],
+                    SizeU32 {
+                        width: 3,
+                        height: 1,
+                    },
+                    [p00, p01, [0; 4]].concat(),
+                ),
+                (
+                    [0, -1, 0, 1],
+                    SizeU32 {
+                        width: 1,
+                        height: 3,
+                    },
+                    [[0; 4], p00, p10].concat(),
+                ),
+                (
+                    [0, 0, 0, 2],
+                    SizeU32 {
+                        width: 1,
+                        height: 3,
+                    },
+                    [p00, p10, [0; 4]].concat(),
+                ),
+            ] {
+                assert_eq!(bilinear(&src, size, region, profile), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn direct_downscale_matches_documented_vector() {
+        let src = generated(5, 4);
+        let expected = [
+            [11, 7, 101, 23],
+            [85, 153, 159, 129],
+            [159, 43, 217, 235],
+            [160, 170, 190, 36],
+            [106, 60, 120, 142],
+            [52, 78, 178, 248],
+            [54, 78, 24, 50],
+            [128, 224, 82, 156],
+            [202, 114, 140, 6],
+        ]
+        .concat();
+        assert_eq!(
+            bilinear(
+                &src,
+                SizeU32 {
+                    width: 3,
+                    height: 3,
+                },
+                [0, 0, 4, 3],
+                ScaleProfile::Legacy,
+            ),
+            expected
+        );
+    }
+
+    #[test]
+    fn size4_generic_ratios_and_wrapping_match_documented_rules() {
+        let linear = |width, height| Texture {
+            width,
+            height,
+            rgba: (0..width * height)
+                .flat_map(|i| {
+                    let i = i as u8;
+                    [i, 10 + i, 20 + i, 30 + i]
+                })
+                .collect(),
+        };
+        let src = linear(5, 4);
+        let expected = [0u8, 1, 2, 5, 6, 7, 10, 11, 12]
+            .into_iter()
+            .flat_map(|i| [i, 10 + i, 20 + i, 30 + i])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            size4(
+                &src,
+                SizeU32 {
+                    width: 3,
+                    height: 3,
+                },
+                [0, 0, 4, 3],
+                ScaleProfile::Modern,
+            ),
+            Some(expected)
+        );
+
+        let src = linear(3, 3);
+        let expected = [0u8, 1, 3, 4]
+            .into_iter()
+            .flat_map(|i| [i, 10 + i, 20 + i, 30 + i])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            size4(
+                &src,
+                SizeU32 {
+                    width: 2,
+                    height: 2,
+                },
+                [0, 0, 2, 2],
+                ScaleProfile::Modern,
+            ),
+            Some(expected)
+        );
+
+        let src = Texture {
+            width: 12,
+            height: 12,
+            rgba: vec![255; 12 * 12 * 4],
+        };
+        assert_eq!(
+            size4(
+                &src,
+                SizeU32 {
+                    width: 1,
+                    height: 1,
+                },
+                [0, 0, 11, 11],
+                ScaleProfile::Modern,
+            ),
+            Some(vec![56; 4])
+        );
+    }
+
+    #[test]
+    fn size4_uses_ratio_and_pavgb() {
+        let src = Texture {
+            width: 2,
+            height: 2,
+            rgba: vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
+        };
+        let size = SizeU32 {
+            width: 1,
+            height: 1,
+        };
+        assert_eq!(
+            size4(&src, size, [0, 0, 1, 1], ScaleProfile::Modern),
+            Some(vec![0, 0, 0, 1])
+        );
+        assert_eq!(
+            size4(&src, size, [0, 0, 1, 1], ScaleProfile::Legacy),
+            Some(vec![0, 0, 0, 0])
+        );
+
+        let src = Texture {
+            width: 4,
+            height: 4,
+            rgba: (0..16).flat_map(|i| [i, 10 + i, 20 + i, 30 + i]).collect(),
+        };
+        let size = SizeU32 {
+            width: 2,
+            height: 2,
+        };
+        assert_eq!(
+            size4(&src, size, [0, 0, 3, 3], ScaleProfile::Modern),
+            Some(vec![
+                3, 13, 23, 33, 5, 15, 25, 35, 11, 21, 31, 41, 13, 23, 33, 43
+            ])
+        );
+        assert_eq!(
+            size4(&src, size, [0, 0, 3, 3], ScaleProfile::Legacy),
+            Some(vec![
+                2, 12, 22, 32, 4, 14, 24, 34, 10, 20, 30, 40, 12, 22, 32, 42
+            ])
+        );
+        assert_eq!(
+            size4(
+                &src,
+                SizeU32 {
+                    width: 5,
+                    height: 4,
+                },
+                [0, 0, 3, 3],
+                ScaleProfile::Modern,
+            ),
+            None
+        );
+    }
+}

@@ -2,6 +2,7 @@ pub mod composite;
 pub mod glyph;
 pub mod merge;
 pub mod rotation;
+pub mod scale;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -331,18 +332,16 @@ impl FrozenSurface {
         self.edit_pixels(|texture| paint.apply(texture, region))
     }
 
-    pub(crate) fn with_display(mut self, size: SizeU32) -> Self {
-        match &mut self {
-            Self::Fill(fill) => fill.display = size,
-            Self::Asset(asset) => asset.display = size,
-        }
-        self
-    }
-
-    pub(crate) fn scaled(mut self, size: SizeU32, linear: bool, region: Option<[i32; 4]>) -> Self {
+    pub(crate) fn scaled(
+        mut self,
+        size: SizeU32,
+        linear: bool,
+        region: Option<[i32; 4]>,
+        profile: scale::ScaleProfile,
+    ) -> Self {
         let src = self.canvas();
         if let Self::Fill(fill) = &mut self {
-            if fill.covered == src {
+            if !linear && fill.covered == src && region.is_none() {
                 fill.canvas = size;
                 fill.covered = size;
                 fill.display = size;
@@ -358,68 +357,16 @@ impl FrozenSurface {
             }
             return self;
         }
-        let [left, top, right, bottom] = rect;
-        let axis = |n: u32, from: u32, to: u32, start: i64, end: i64| {
-            let unit = i64::from(to) * 2;
-            let center = start * unit + (2 * i64::from(n) + 1) * (end - start + 1);
-            let offset = (center - if linear { i64::from(to) } else { 0 }).max(0);
-            let last = i64::from(from) - 1;
-            let left = (offset / unit).min(last);
-            (left, (left + 1).min(last), (offset % unit) as u64)
-        };
-        let SizeU32 { width, height } = size;
-        let contiguous = match &self {
-            Self::Asset(asset)
-                if !linear
-                    && asset.is_full()
-                    && asset.origin == (0, 0)
-                    && (0..i64::from(src.width)).contains(&left)
-                    && right - left + 1 == i64::from(width) =>
-            {
-                let stride = src.width as usize * 4;
-                let start = left as usize * 4;
-                let count = (stride - start).min(width as usize * 4);
-                Some((&asset.pixels().rgba, stride, start, count))
-            }
-            _ => None,
-        };
-        let columns: Vec<_> = if contiguous.is_some() {
-            Vec::new()
+        let source = self.to_texture();
+        let rgba = if linear {
+            scale::bilinear(&source, size, rect, profile)
         } else {
-            (0..width)
-                .map(|x| axis(x, src.width, width, left, right))
-                .collect()
+            scale::nearest(&source, size, rect)
         };
-        let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
-        let wx = 2 * u64::from(width);
-        let wy = 2 * u64::from(height);
-        let pixel = |x, y| self.pixel(x, y).unwrap_or_default();
-        for y in 0..height {
-            let (y0, y1, fy) = axis(y, src.height, height, top, bottom);
-            if let Some((pixels, stride, start, count)) = contiguous {
-                let offset = y0 as usize * stride + start;
-                rgba.extend_from_slice(&pixels[offset..offset + count]);
-                for _ in count / 4..width as usize {
-                    rgba.extend_from_slice(&pixels[offset + count - 4..offset + count]);
-                }
-                continue;
-            }
-            for &(x0, x1, fx) in &columns {
-                let a = pixel(x0, y0);
-                if !linear {
-                    rgba.extend_from_slice(&a);
-                    continue;
-                }
-                let b = pixel(x1, y0);
-                let c = pixel(x0, y1);
-                let d = pixel(x1, y1);
-                for i in 0..4 {
-                    let top = u64::from(a[i]) * (wx - fx) + u64::from(b[i]) * fx;
-                    let bottom = u64::from(c[i]) * (wx - fx) + u64::from(d[i]) * fx;
-                    rgba.push(((top * (wy - fy) + bottom * fy + wx * wy / 2) / (wx * wy)) as u8);
-                }
-            }
-        }
+        self.scaled_asset(rgba, size)
+    }
+
+    fn scaled_asset(self, rgba: Vec<u8>, size: SizeU32) -> Self {
         let (key, source_file) = match self {
             Self::Asset(asset) => (asset.key, asset.source_file),
             Self::Fill(fill) => (Rc::default(), fill.source_file),
@@ -428,8 +375,8 @@ impl FrozenSurface {
             key,
             source_file,
             storage: PixelStorage::Ready(Rc::new(Texture {
-                width,
-                height,
+                width: size.width,
+                height: size.height,
                 rgba,
             })),
             canvas: size,
@@ -437,6 +384,23 @@ impl FrozenSurface {
             covered: size,
             display: size,
         })
+    }
+
+    pub(crate) fn size4(
+        self,
+        size: SizeU32,
+        region: Option<[i32; 4]>,
+        profile: scale::ScaleProfile,
+    ) -> Option<Self> {
+        let full = [
+            0,
+            0,
+            i64::from(self.canvas().width) - 1,
+            i64::from(self.canvas().height) - 1,
+        ];
+        let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
+        let rgba = scale::size4(&self.to_texture(), size, rect, profile)?;
+        Some(self.scaled_asset(rgba, size))
     }
 
     pub(crate) fn rotated(self, source: &Self, degrees: i64, reuse: bool) -> Self {
