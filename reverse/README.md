@@ -35,8 +35,12 @@ python scripts/run_input_loop.py
 python scripts/run_render_dirty.py
 python scripts/run_render_boundaries.py
 python scripts/run_render_states.py
+python scripts/run_render_compositor.py
+python scripts/run_render_frame_timing.py
+python scripts/run_render_samplers.py
+python scripts/run_render_residuals.py
 ```
 
 Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).
 
-The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence and input-loop vectors have been reconciled into `../docs/RE-EUPHORIA.md`. The command/state suites produce 63 checked scenarios plus the boundary and integration suites listed above; host stubs and controlled-input boundaries are stated in the document and JSON evidence.
+The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence, input-loop, CPU scene compositor, frame-timing, sampler-state, and SAVE/COLOR residual vectors have been reconciled into `../docs/RE-EUPHORIA.md` and `../docs/RE-RENDER-PLAN.md`. The command/state suites produce 63 checked scenarios plus the boundary, integration, and render suites listed above; host stubs and controlled-input boundaries are stated in the document and JSON evidence.

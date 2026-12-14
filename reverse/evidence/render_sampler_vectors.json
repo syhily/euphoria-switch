@@ -1,0 +1,494 @@
+{
+  "euphoria_default_mode2": {
+    "inputs": {
+      "d3d_on": 1,
+      "present_mode": 2,
+      "cfg_mag": 1,
+      "cfg_min": 1,
+      "cfg_mip": 0
+    },
+    "fvf": [
+      "0x444"
+    ],
+    "render_states": [
+      [
+        22,
+        1
+      ],
+      [
+        7,
+        0
+      ],
+      [
+        14,
+        0
+      ],
+      [
+        23,
+        1
+      ],
+      [
+        137,
+        0
+      ],
+      [
+        27,
+        1
+      ],
+      [
+        26,
+        0
+      ]
+    ],
+    "samplers": [
+      {
+        "stage": 0,
+        "state": "MAGFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 0,
+        "state": "MINFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 0,
+        "state": "MIPFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 1,
+        "state": "MAGFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 1,
+        "state": "MINFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 1,
+        "state": "MIPFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 2,
+        "state": "MAGFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 2,
+        "state": "MINFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 2,
+        "state": "MIPFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      }
+    ],
+    "backbuffer_calls": 1
+  },
+  "mode3_hlsl": {
+    "inputs": {
+      "d3d_on": 1,
+      "present_mode": 3,
+      "cfg_mag": 1,
+      "cfg_min": 1,
+      "cfg_mip": 0
+    },
+    "fvf": [
+      "0x844"
+    ],
+    "render_states": [
+      [
+        22,
+        1
+      ],
+      [
+        7,
+        0
+      ],
+      [
+        14,
+        0
+      ],
+      [
+        23,
+        1
+      ],
+      [
+        137,
+        0
+      ],
+      [
+        27,
+        1
+      ],
+      [
+        26,
+        0
+      ]
+    ],
+    "samplers": [
+      {
+        "stage": 0,
+        "state": "MAGFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 0,
+        "state": "MINFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 0,
+        "state": "MIPFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 1,
+        "state": "MAGFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 1,
+        "state": "MINFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 1,
+        "state": "MIPFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 2,
+        "state": "MAGFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 2,
+        "state": "MINFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 2,
+        "state": "MIPFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      }
+    ],
+    "backbuffer_calls": 1
+  },
+  "point_nomip": {
+    "inputs": {
+      "d3d_on": 1,
+      "present_mode": 1,
+      "cfg_mag": 0,
+      "cfg_min": 0,
+      "cfg_mip": -1
+    },
+    "fvf": [
+      "0x144"
+    ],
+    "render_states": [
+      [
+        22,
+        1
+      ],
+      [
+        7,
+        0
+      ],
+      [
+        14,
+        0
+      ],
+      [
+        23,
+        1
+      ],
+      [
+        137,
+        0
+      ],
+      [
+        27,
+        1
+      ],
+      [
+        26,
+        0
+      ]
+    ],
+    "samplers": [
+      {
+        "stage": 0,
+        "state": "MAGFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 0,
+        "state": "MINFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 0,
+        "state": "MIPFILTER",
+        "value": 0,
+        "label": "NONE"
+      },
+      {
+        "stage": 1,
+        "state": "MAGFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 1,
+        "state": "MINFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 1,
+        "state": "MIPFILTER",
+        "value": 0,
+        "label": "NONE"
+      },
+      {
+        "stage": 2,
+        "state": "MAGFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 2,
+        "state": "MINFILTER",
+        "value": 1,
+        "label": "POINT"
+      },
+      {
+        "stage": 2,
+        "state": "MIPFILTER",
+        "value": 0,
+        "label": "NONE"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      }
+    ],
+    "backbuffer_calls": 1
+  },
+  "anisotropic_linear_mip": {
+    "inputs": {
+      "d3d_on": 1,
+      "present_mode": 2,
+      "cfg_mag": 2,
+      "cfg_min": 2,
+      "cfg_mip": 1
+    },
+    "fvf": [
+      "0x444"
+    ],
+    "render_states": [
+      [
+        22,
+        1
+      ],
+      [
+        7,
+        0
+      ],
+      [
+        14,
+        0
+      ],
+      [
+        23,
+        1
+      ],
+      [
+        137,
+        0
+      ],
+      [
+        27,
+        1
+      ],
+      [
+        26,
+        0
+      ]
+    ],
+    "samplers": [
+      {
+        "stage": 0,
+        "state": "MAGFILTER",
+        "value": 3,
+        "label": "ANISOTROPIC"
+      },
+      {
+        "stage": 0,
+        "state": "MINFILTER",
+        "value": 3,
+        "label": "ANISOTROPIC"
+      },
+      {
+        "stage": 0,
+        "state": "MIPFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 1,
+        "state": "MAGFILTER",
+        "value": 3,
+        "label": "ANISOTROPIC"
+      },
+      {
+        "stage": 1,
+        "state": "MINFILTER",
+        "value": 3,
+        "label": "ANISOTROPIC"
+      },
+      {
+        "stage": 1,
+        "state": "MIPFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 2,
+        "state": "MAGFILTER",
+        "value": 3,
+        "label": "ANISOTROPIC"
+      },
+      {
+        "stage": 2,
+        "state": "MINFILTER",
+        "value": 3,
+        "label": "ANISOTROPIC"
+      },
+      {
+        "stage": 2,
+        "state": "MIPFILTER",
+        "value": 2,
+        "label": "LINEAR"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 0,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSU",
+        "value": 3,
+        "label": "CLAMP"
+      },
+      {
+        "stage": 1,
+        "state": "ADDRESSV",
+        "value": 3,
+        "label": "CLAMP"
+      }
+    ],
+    "backbuffer_calls": 1
+  }
+}

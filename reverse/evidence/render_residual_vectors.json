@@ -1,0 +1,152 @@
+{
+  "r6_cginfo_color": {
+    "in_0_0": {
+      "query": [
+        0,
+        0
+      ],
+      "value": 3351057,
+      "hex": "0x332211"
+    },
+    "in_1_0": {
+      "query": [
+        1,
+        0
+      ],
+      "value": 6706500,
+      "hex": "0x665544"
+    },
+    "in_0_1_transparent_grey": {
+      "query": [
+        0,
+        1
+      ],
+      "value": 8421504,
+      "hex": "0x808080"
+    },
+    "in_1_1": {
+      "query": [
+        1,
+        1
+      ],
+      "value": 13417386,
+      "hex": "0xccbbaa"
+    },
+    "oob_neg_x": {
+      "query": [
+        -1,
+        0
+      ],
+      "value": -1,
+      "hex": "-0x1"
+    },
+    "oob_neg_y": {
+      "query": [
+        0,
+        -1
+      ],
+      "value": -1,
+      "hex": "-0x1"
+    },
+    "oob_x_eq_w": {
+      "query": [
+        2,
+        0
+      ],
+      "value": -1,
+      "hex": "-0x1"
+    },
+    "oob_y_eq_h": {
+      "query": [
+        0,
+        2
+      ],
+      "value": -1,
+      "hex": "-0x1"
+    },
+    "world_offset_10_20": {
+      "query": [
+        10,
+        20
+      ],
+      "value": -1,
+      "hex": "-0x1"
+    }
+  },
+  "r6_save_thumbnail": {
+    "tiny_2x2": {
+      "dims": [
+        2,
+        2
+      ],
+      "slot_header_4b": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "uncompressed_len": 1560,
+      "compressed_len": 85,
+      "total_slot_bytes": 97,
+      "inner_header_size": 1536,
+      "inner_pixel_bytes": 16,
+      "header_fields": {
+        "w": 2,
+        "h": 2,
+        "x": 7,
+        "y": 9,
+        "alpha": 200
+      },
+      "pixels_byte_identical": true,
+      "first_pixel": [
+        1,
+        3,
+        5,
+        128
+      ],
+      "last_pixel": [
+        22,
+        42,
+        92,
+        137
+      ]
+    },
+    "euphoria_112x84": {
+      "dims": [
+        112,
+        84
+      ],
+      "slot_header_4b": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "uncompressed_len": 39176,
+      "compressed_len": 1545,
+      "total_slot_bytes": 1557,
+      "inner_header_size": 1536,
+      "inner_pixel_bytes": 37632,
+      "header_fields": {
+        "w": 112,
+        "h": 84,
+        "x": 7,
+        "y": 9,
+        "alpha": 200
+      },
+      "pixels_byte_identical": true,
+      "first_pixel": [
+        1,
+        3,
+        5,
+        128
+      ],
+      "last_pixel": [
+        58,
+        182,
+        168,
+        189
+      ]
+    }
+  }
+}

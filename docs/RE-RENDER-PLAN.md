@@ -1,280 +1,147 @@
-# 渲染层逆向计划（wgpu 移植）
-
-本文是 [RE-EUPHORIA.md](RE-EUPHORIA.md) 与 [RENDER-2.0.md](RENDER-2.0.md) 之间的执行计划。目标不是复刻 D3D9 调用流，而是让自研 wgpu 渲染器消费**相同的引擎级数据流**、在**相同的时序**下得到一致的画面。
-
-## 1. 目标与边界
-
-**目标**
-
-- 每个可见层在帧绘制时的表面像素、变换、顺序、混合、采样和屏幕映射与原 exe 一致。
-- 命令生效、E/A 提交、文字推进、SAVE/COPY2 冻结、TASK/WAIT 让出等时序一致。
-- 所有结论有可重放的动态证据；静态分析只用于定位，不作为结论。
-
-**非目标（明确不做）**
-
-- D3D9 内部分块、`D3DFORMAT`、mip 链、`LockRect` RECT、每瓦片顶点 stride、`DrawPrimitiveUP` 参数。
-- 复刻 D3D9 API 调用流或驱动光栅化。
-- shader 模式 4/8/10–18、TRANSITION2、RID、Windows GDI 字形像素一致；这些不在 Euphoria 语料的实际路径上。
-- 依赖官方 Windows trace 才能回答的问题（例如每帧命令数）不作为交付门槛。
-
-**判断标准**
-
-同一条命令序列、同一份初始表面和同一组窗口参数下，wgpu 侧的“场景快照 + 绘制顺序 + 变换 + 混合”与原引擎一致；不要求 GPU 像素按位相同，但要求可见差异可解释且为零。
-
-## 2. 证据原则
-
-1. **静态只定位**：反汇编/反编译用于找到入口和字段，不作为行为结论。
-2. **动态优先**：handler、控制流、场景遍历、变换都通过真实二进制 + Unicorn 执行；必要时用 fake 设备记录调用参数。
-3. **边界显式**：1×1、奇数尺寸、反向区域、负坐标、极端 alpha、空组、单子层、零尺寸层必须各有用例。
-4. **证据分档**：`[S]` 静态、`[U]` Unicorn、`[C]` 语料、`[M]` 手册、`[?]` 未覆盖；文档中不得把 `[S]` 写成已动态证实。
-5. **可重放**：每个向量记录输入、脚本/pc 或合成状态、期望、实际、通过/失败；JSON 放 `reverse/evidence/`，脚本放 `reverse/scripts/`，并更新 `SHA256SUMS`。
-
-## 3. 已知资产（起点）
-
-| 资产 | 位置 | 状态 |
-|---|---|---|
-| 0.474 SDK/游戏地址与语义 | `docs/RE-EUPHORIA.md` | 已建立，部分 `[S]` |
-| CPU 像素内核（MERGE/SIZE/SIZE2/SIZE4/ROTATION/色调/RECTPAINT/RESIZE） | `reverse/scripts/`、`reverse/evidence/` | 大量 `[U]`，边界已补 |
-| E/A pending/live 与帧边界提交 | `§7.1a–§7.1c` | `[U]` 已闭合 |
-| 脏矩形传播 | `§8.1a`、`render_dirty_vectors.json` | `[U]` 已闭合 |
-| 混合状态表 | `§8.1`、`render_state_vectors.json` | 固定管线 8 种 `[U]` 已闭合 |
-| 文字状态机 | `§5`、`text_state_vectors.json` | `[U]` 大部分闭合 |
-| 控制流/调度/输入 | `§6`、`§15.4c` | `[U]` 已闭合 |
-| 层树/图像字段 | `§2.1–§2.2` | `[S]` + 部分 `[U]` |
-
-## 4. 工作流与任务
-
-优先级：P0 阻塞 wgpu 场景合成；P1 影响观感；P2 收尾与边界。
-
-### R1 场景遍历与 Z 排序（P0）
-
-**问题**
-
-- 引擎按什么顺序遍历层树：先子后己、先己后子、兄弟按什么键？
-- Z 是全局排序还是每层集内排序？相同 Z 的 tie-break 是什么？
-- E=0、零尺寸、alpha=0、无缓冲的层是否参与遍历/绘制？
-- 组（ID 以 `/` 结尾）如何展开，组自身是否产生绘制？
-
-**候选入口**
-
-- 每层绘制 `0x40d040`；已知直接调用点 `0x426db0`（离屏渲染路径），主场景调用点待定位。
-- 窗口/层绘制 `0x40f538`、`0x40f424`；树链接 `node+0x0` child、`+0xc` next、`+0x10` parent。
-- 可用 xref 搜索 `0x40d040`、`0x40f538`，或从主循环 `0x404208` 向下跟。
-
-**当前发现（2026-12，已核对）**
-
-- 主循环 `0x404192` 遍历 `0x7e06ec+0…0x10` 的窗口指针，逐个调用 `0x40f424`。
-- `0x40f424` 取 `window+0x124` 的 CG 层，解析 `layer+0x34` 的图像，满足可见/脏条件后调用 `0x40f538` 绘制该图像。
-- `0x40f538` 是当前找到的唯一“按图像绘制”入口：GDI `StretchDIBits` 路径，或 `0x41127c` 的全屏呈现路径；它不递归子层。
-- 每瓦片 D3D 绘制 `0x40d040` 只被 `0x426d14` 调用，而 `0x426d14` 位于 CG 的 `DXDRAW` 关键字分支（`0x421232`，kw 13）。Euphoria 语料的 CG 关键字统计中 **kw 13 = 0**，即游戏不使用 `DXDRAW`。
-- 因此“每层一个 D3D 纹理 + 每层 DrawPrimitiveUP”不是 Euphoria 的实际主路径；主 CG 场景的合成/遍历仍未定位。
-- 游戏 exe（`euphoriaHD.exe`）复核结果相同：也只有两处 `DrawPrimitiveUP`（`0x40da8b`、`0x411e55`），没有 `DrawPrimitive`/`DrawIndexedPrimitive` 的直接调用。
-- 运行时尝试：本机 Intel macOS 15，未安装 Wine/VM；Homebrew 的 `wine-stable`、`wine@devel`、`wine@staging` 均因 Gatekeeper 检查被禁用，无法安装。真实帧断点/apitrace 目前需要 Windows VM 或可用的 Wine 环境。
-- 进一步核对导入表和直接调用点：exe 只静态导入 `Direct3DCreate9`（无 D3DX）；全代码只有两处 `DrawPrimitiveUP`——`0x40d735`（DXDRAW 路径）和 `0x411afd`（最终呈现 quad）。如果直接调用图完整，场景要么经 DXDRAW 进入 `0x40d040`，要么根本不由 D3D 逐层绘制。
-- 这与“语料 kw 13 = 0”冲突。可能是：语料扫描漏掉了宏/运行时生成的 DXDRAW；或者场景走 GDI/CPU 合成到窗口层，再由最终 quad 上屏；或者存在间接调用未被直接调用图覆盖。需要用运行时证据裁决。下一步假设：
-  1. `window+0x124` 的图像是**预合成的整屏图像**，需找到写入该缓冲的函数；
-  2. 主场景由 **GDI/CPU 合成**到窗口 DIB，需找到遍历层树的循环；
-  3. 每层绘制入口存在但通过函数指针/表调用，需从 `0x7e06ec` 窗口结构或 `0x40f538` 的调用者反查；
-     已知 `0x43736c`（纹理上传包装，内部调用 `0x40b438`）没有任何直接调用者，说明存在回调/指针表；
-  4. 语料解码漏掉了 DXDRAW（宏/运行时生成），需用原始 YST 或运行时断点复核。
-
-**方法**
-
-1. 构造 3 层合成树（A→B→C），在 `0x40d040`/`0x40f538` 入口 hook，记录每次绘制的图像指针/名称。
-2. 变化 Z（−5、0、50、100、200）、E、尺寸、alpha，记录顺序。
-3. 加入组层，确认子层展开位置和组自身是否绘制。
-4. 与调度器的“尾→头”遍历区分：调度器顺序不等于渲染顺序。
-
-**交付**
-
-- `reverse/evidence/render_traversal_vectors.json`：树形、Z、期望顺序、实际顺序。
-- 文档新增“渲染遍历与 Z”小节，给出规则和反例。
-
-**退出条件**
-
-wgpu 对同样的树/Z 产生同样的绘制序列；至少 6 组树、3 种 Z 分布、4 种可见性组合通过。
-
-### R2 组/窗口变换与裁剪（P0）
-
-**问题**
-
-- `SX/SY` 只对图层集有效（手册）；它如何作用到子层？`TSX/TSY` 的角色？
-- 子层 X/Y 是父局部坐标还是屏幕坐标？组原点、缩放中心在哪？
-- 旋转与缩放组合顺序；裁剪矩形来自哪里；整数/浮点舍入。
-- 组 alpha、MODE 是否继承/叠加到子层。
-
-**候选入口**
-
-- CG 属性写入（`ID` 以 `/` 结尾的分支）、`0x40f538`/`0x40f424`、`0x40d040` 的顶点字段。
-- 图像字段：`+0x60/+0x68` x/y，`+0x70/+0x74` w/h，`+0x78` alpha，`+0x1b0/+0x1b8/+0x1c0/+0x1c8` 变换相关（待确认）。
-
-**方法**
-
-1. 单层基线：固定图 4×4，记录绘制顶点/位置。
-2. 逐项变化 SX、SY、TSX、TSY、X、Y，记录顶点变化，推导公式。
-3. 构造父组 + 子层，变化父组变换，确认子层顶点是局部还是全局。
-4. 加裁剪/越界子层，确认裁剪范围和舍入。
-
-**交付**
-
-- `render_transform_vectors.json`：输入属性、期望顶点/裁剪、实际。
-- 文档给出变换公式、坐标空间、裁剪规则。
-
-**退出条件**
-
-8 组变换组合（含非方形、负偏移、缩放<1、旋转 90°）与 wgpu 一致。
-
-### R3 帧时序与提交点（P0）
-
-**问题**
-
-- 一帧内命令执行、E/A 提交、文字步进、脏矩形、场景绘制的先后。
-- 场景快照是在绘制前一次性取，还是边遍历边读？命令在帧中是否可能改变正在绘制的层？
-- TASK/WAIT、点击等待、输入轮询（每 1024 条）与帧边界的关系。
-- Present 的时机与节流。
-
-**候选入口**
-
-- 主循环 `0x404208`/`0x404028`，Present `0x411ff4`，E/A 提交 `0x426c74`，文字步进 `0x4047b0`。
-- 已有调度器/WAIT 向量可复用。
-
-**方法**
-
-1. 在合成任务中按顺序放置 CG/CGACT/TEXT/WAIT/TASK，hook 绘制入口和 Present，记录每帧调用序列。
-2. 变化命令批次（同 tick 多次 E/A、文字翻页、TASK 创建），确认提交点。
-3. 记录“命令 → 表面版本 → 绘制”的对应关系。
-
-**交付**
-
-- `render_frame_timing_vectors.json`：命令序列、每帧事件序列、期望/实际。
-- 文档“帧时序”表。
-
-**退出条件**
-
-wgpu 帧循环在相同命令序列下产生相同的事件顺序和表面版本。
-
-### R4 最终屏幕映射与缩放（P1）
-
-**问题**
-
-- 全屏模式 `0x7e046c` 0–3 的精确行为：拉伸、保持比例、居中、裁剪。
-- `0x7e0444/448` 窗口尺寸、`0x7e0454/458` 游戏尺寸如何组合；letterbox 公式。
-- 最终呈现是 D3D 路径还是 GDI `StretchDIBits` 路径；两条路径的缩放/过滤是否不同。
-
-**候选入口**
-
-- `0x41127c`（D3D 呈现/缩放）、`0x40f538`（GDI/窗口路径）、相关全局。
-
-**方法**
-
-1. 用 fake 设备/backbuffer 跑 `0x41127c`，记录 viewport、最终 quad 顶点、shader 常量。
-2. 变化模式 0–3、窗口/游戏尺寸比例（4:3、16:9、超宽），推导映射。
-3. 对 GDI 路径记录 `StretchDIBits` 的目标矩形。
-
-**交付**
-
-- `render_present_vectors.json`：模式、尺寸、期望/实际映射。
-- 文档“屏幕映射”公式。
-
-**退出条件**
-
-4 种模式 × 3 种宽高比与 wgpu 输出一致。
-
-### R5 采样策略（P1）
-
-**问题**
-
-- 默认点采样还是线性采样；是否有每层/mip 开关；手册/配置是否暴露。
-- 缩放（SIZE/SIZE2/SIZE4）与最终屏幕缩放分别使用什么过滤。
-
-**方法**
-
-1. 静态搜索 `SetSamplerState`（`0x114`）及设备初始化；当前 `0x40d040` 路径未观察到。
-2. 用不同配置运行参考帧，比较边缘/文字/缩放结果的采样特征。
-3. 若原版使用 D3D9 默认值，记录默认值并作为 wgpu 契约。
-
-**交付**
-
-- 文档“采样策略”小节；必要时 `render_sampler_vectors.json`。
-
-**退出条件**
-
-点/线性选择有明确依据；wgpu 在同一缩放下无可见差异。
-
-### R6 内容与状态残余（P1/P2）
-
-- **SAVE 缩略图**：完整存档上下文、`0x445b34`、112×84 源图、0x600 头与 zlib；验证缩略图像素和槽位。
-- **CGINFO[COLOR]**：合成窗口表面结构，验证打包顺序（`B|G<<8|R<<16`）和越界 -1。
-- **FILE=''**：hook 创建/加载路径，验证 1×1 透明层与 Z 规则。
-- **REVERSE 逐指令**：语料只需通道反色，现有内核向量已覆盖；除非出现新首差，不投入。
-
-这些不阻塞基本场景合成，但影响设置页、存档界面和极端内容。
-
-### R7 边界与退化（P1）
-
-- 1×1、1×N、N×1、奇数尺寸、0 尺寸、负坐标、反向区域、alpha 0/1/127/128/254/255。
-- 空组、单子层、子层完全越界、组缩放为 0/负、Z 相同、Z 极大/极小。
-- 每个用例记录“原版行为”与“wgpu 策略”；未定义行为要明确写成 port 契约，不能假装是原版规则。
-
-### R8 参考帧与验收（P1）
-
-- 采集真实游戏的参考帧：设置页、对话/文字、MODE=1 特效、存档界面。
-- 参考帧来源：Windows VM 截图、Wine/CrossOver 截图，或 apitrace 重放截图；apitrace 只作为**交叉验证**，不作为规格。
-- 比对层次：场景快照（层、表面、变换、顺序、混合）优先；像素比对只用于最终人工核准。
-- 记录每帧的命令上下文（脚本/pc 或输入序列），保证可重放。
-
-## 5. 阶段与里程碑
-
-| 阶段 | 内容 | 里程碑 |
-|---|---|---|
-| M0 基线 | 固定 harness、场景快照 schema、参考帧协议 | 可重放的空场景/单层场景 |
-| M1 P0 | R1 遍历/Z、R2 变换/裁剪、R3 时序 | wgpu 能一致渲染合成场景（多层、组、Z、E/A、文字） |
-| M2 P1 | R4 屏幕映射、R5 采样、R8 参考帧 | 设置页/对话/特效与参考帧一致 |
-| M3 收尾 | R6 残余、R7 边界、双构建复核、文档定稿 | 验收清单全绿，`SHA256SUMS` 通过 |
-
-## 6. 证据与文档规范
-
-- 每个任务至少产出：脚本、JSON 证据、文档小节、回归命令。
-- 向量字段建议：`input`、`expected`、`actual`、`pass`、`note`、`build`（SDK/game）、`sha256`。
-- 文档状态标签：`[S]`/`[U]`/`[C]`/`[M]`/`[?]`；未动态验证的结论不得进入“已闭合”。
-- 每次提交同步更新：`docs/RE-EUPHORIA.md`、本计划状态表、`reverse/README.md`、`reverse/SHA256SUMS`；必要时更新 `RENDER-2.0.md`/`GOAL-2.0.md`。
-
-## 7. 风险与对策
-
-| 风险 | 对策 |
-|---|---|
-| SDK 2012 与游戏 2014 行为差异 | 关键路径双构建核对；以游戏 exe 为准 |
-| Host stub 扭曲时序 | 记录 stub 清单；时序结论只依赖未被 stub 的边界 |
-| 多线程/异步渲染顺序 | 先确认引擎是否单线程提交；若是多线程，记录同步点 |
-| D3D 与 GDI 双路径 | 分别建模；以实际配置选择为准 |
-| 未定义/错误输入 | 明确 port 契约，不冒充原版规则 |
-| 手册版本漂移 | 手册只作意图参考，不直接作为 0.474 规则 |
-| 参考帧不可得 | 以场景数据一致为验收主口径；像素比对降级为人工核准 |
-
-## 8. 非目标清单
-
-- 不复刻 D3D9 纹理分块/格式/mip/LockRect/顶点 stride/API 调用流。
-- 不追 shader 模式 4/8/10–18、TRANSITION2、RID。
-- 不做 Windows GDI 字形像素一致、跨 GPU 像素按位一致。
-- 不把“官方每帧命令数”作为交付条件。
-
-## 9. 状态跟踪
-
-| ID | 任务 | 优先级 | 状态 | 证据 |
+# Render-Layer Reverse-Engineering Plan (wgpu Port)
+
+This document bridges [RE-EUPHORIA.md](RE-EUPHORIA.md) and [RENDER-2.0.md](RENDER-2.0.md). The goal is to ensure the Switch port's `yu-gfx` / `yu-render` (`wgpu` and `soft`) pipeline consumes the same engine-level layer state and timing as YU-RIS 0.474 (`euphoriaHD.exe`) and renders equivalent frames, verified directly against the original x86 compositor executed under Unicorn.
+
+## 1. Architecture Finding: The Real YU-RIS 0.474 Render Pipeline `[S, U, C]`
+
+Early static exploration hit an apparent contradiction: the binary imports only `Direct3DCreate9` and contains just two `DrawPrimitiveUP` sites (`0x40d735` under `CG[DXDRAW]` and `0x411afd` for final full-screen presentation), while the Euphoria script corpus uses `DXDRAW` (`kw 13`) **0 times**.
+
+Full disassembly of both SDK (2012) and game (`game/euphoriaHD.exe`, 2014) builds, verified dynamically under Unicorn, resolves this completely:
+
+1. **Main scene composition is a pure CPU multithreaded compositor**, entered every frame from the main tick `0x403f2c` [game `0x403fdc`]:
+   - `0x41208c` (pre-tick bookkeeping)
+   - `do { 0x404208 [0x4042b8]; } while ([0x7e06c0] != 0)` (VM scheduler, text step `0x404598`, WAIT)
+   - `0x426c74 [0x426734]` (global E/A pending→live flush across the root tree)
+   - 4-window loop calling `0x408618 [0x408968]` → **`0x421911 [0x421ecd]`** (recursive CPU scene compositor)
+   - `0x412644 [0x41299c]` (frame pacing and next-frame skip flag `[0x5b3600]`)
+   - `0x412748 [0x412aa0]` (fullscreen menu bar check)
+   - 4-window loop calling `0x40f424 [0x40f780]` → `0x40f538` → `0x41127c` (uploads the single pre-composited CPU buffer of `window+0x124` via `UpdateSurface` and draws one full-screen quad; `game/yscfg.dat` dword[8] = 1 selects D3D9 present mode 2, with GDI `StretchDIBits` as fallback)
+   - `0x412858 [0x412bb0]` (present FPS counter) → `0x412864 [0x412bbc]` (recursive dirty-state clear across the layer tree)
+2. **Every layer group owns a CPU BGRA buffer (`img+0x90`)**:
+   - `0x421911` scans siblings tail-to-head for a topmost opaque normal-mode occluder covering the dirty rect; if none exists, it zeroes the dirty rect and starts from the head (lowest Z).
+   - Siblings are stored in ascending signed 64-bit Z order by `0x457c44` (strict `<` scan, so equal-Z nodes append at the tail). Updating `Z` via `CG` calls `0x429ecc [0x429954]`, which unlinks and re-inserts the node at the tail of its target Z bucket.
+   - Groups (`node+0x30 != 0`) recurse in **post-order** with `in_DL = 1`, which forces `child_group->img+0x7e = 1 - in_DL = 0`. Consequently, a child group composites into its parent as an **opaque** surface (ignoring per-pixel alpha; modulated only by group `A` and optional `T/TID/TA` mask).
+   - Blending dispatches worker thread `0x41cabc` jobs `0x65`–`0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c` [game `0x41d3dc / 0x41d290 / 0x41d18c / 0x41d054`]) through four CPU blend-kernel tables at `0x787560..0x787740` [game `0x789300..0x7894e0`] initialized by `0x453650 [0x454f33]` (previously listed as `Command table A [?]` in `RE-EUPHORIA.md`).
+3. **No per-layer GPU transforms exist on the main path**:
+   - `CG[TSX/TSY]` are never read by `0x42041c`.
+   - `CG[FX..FPY]` (`img+0x1b0..0x1f0`) are consumed only by the unused `DXDRAW` path (`0x40d040`), and appear **0 times** in the Euphoria corpus (`reverse/evidence/corpus/cg_kw_sets.tsv`).
+   - `CG[SX/SY]` are pixel canvas dimensions: on groups they resize/zero the group canvas and synchronously flush + re-compose; on normal image layers (`FILE+SX+SY`) they allocate an `SX×SY` canvas filled with `0xFF000000` and copy the decoded image 1:1 to the top-left corner.
+4. **Sampler state is configured once at D3D device setup** (`0x4599f8 [0x45bb20]`):
+   - Startup defaults (`DAT_005966e4=1`, `DAT_005966e8=1`, `DAT_007e01e0=0`) set `MAGFILTER=LINEAR`, `MINFILTER=LINEAR`, `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2, and apply only to final full-screen scaling in `0x41127c`.
+
+## 2. Core Strategy: Synchronous Unicorn Pixel Oracle
+
+Because `0x421911` operates purely on CPU BGRA buffers with zero D3D9/GDI calls, Windows VMs, Wine, and apitrace are unnecessary for establishing rendering ground truth:
+
+- **`reverse/scripts/uc_compositor.py`** loads the real 0.474 PE image into Unicorn, runs real startup initialization (`0x403254`, `0x453650`, `0x458cd5`), sets worker count `DAT_005966f4 = 1`, and replaces the Win32 `SetEvent` (`*0x56d23c`) and `WaitForSingleObject` (`*0x56d238`) IAT slots with a 17-byte synchronous x86 trampoline that invokes the real worker (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`) inline.
+- Arbitrary layer trees, Z updates, nested groups, clips, blend modes, and mask transitions run directly through the original machine code on macOS in under a second, producing 100% deterministic BGRA reference pixels and composition event traces.
+- Rather than inventing a parallel external JSON scene schema, oracle vectors plug directly into the existing Rust `CompositorFrame` / `SoftRenderer` / `WgpuRenderer` test harness (`engine/crates/yu-gfx/src/state.rs`, `engine/crates/yu-engine/src/capture.rs`) and `matrix` differential suite.
+
+## 3. Scope, Evidence Rules & Non-Goals
+
+**Evidence grades:** `[S]` static disassembly/decompilation, `[U]` Unicorn dynamic execution of original machine code, `[C]` Euphoria corpus scan, `[M]` SDK manual intent, `[?]` uncovered. Every `[U]` conclusion has a reproducible script in `reverse/scripts/`, JSON evidence in `reverse/evidence/`, and a checksum entry in `reverse/SHA256SUMS`.
+
+**Explicit non-goals:**
+- D3D9 texture tiling (`0x40b438`), `D3DFORMAT`, mip chains, `LockRect`, vertex strides, or `DrawPrimitiveUP` API call parity.
+- Unused `DXDRAW` (`0x40d040`), `FX..FPY`, `TSX/TSY`, `TRANSITION2`, `RID`, and pixel-shader blend modes 4/8/10–18 (0 sites in Euphoria).
+- Windows GDI glyph pixel equality and x86 MMX 2-pixel pair vs. odd-tail 1-LSB rounding quirks (`0x4020d4`, `0x401124`).
+- Windows VM / Wine / apitrace screenshot differentials or official per-frame command counts.
+
+## 4. Streamlined Execution Plan (3 Slices)
+
+The original 8 tasks (R1–R8) and 4 milestones (M0–M3) consolidate into 3 execution slices:
+
+### Slice 1 — CPU Compositor Oracle (Closes R1, R2, R7)
+
+- **Scripts:** `reverse/scripts/uc_compositor.py`, `reverse/scripts/run_render_compositor.py`
+- **Evidence:** `reverse/evidence/render_compositor_vectors.json` (8 suites, all passing `[U]`)
+- **Verified rules:**
+  - **R1 Traversal & Z:** Ascending signed 64-bit Z (`0x457c44`), FIFO same-Z tie-break, `0x429ecc` unlink + tail reinsertion on any `CG[Z=...]` update (including re-assigning the same Z), visibility skips (`E=0`, `A=0`, `0×0`, `TA=0` mask), and tail-to-head occluder culling (requires `E=1`, `MODE=0`, `A=256`, `flag7e=0`, no partial mask, full dirty-rect coverage).
+  - **R2 Coords, Groups, `FILE+SX+SY`, Blends & Masks:** Parent-local integer coordinates `(x, y)` with `0x4227c0` clipping and sub-rect dirty preservation; post-order child group recursion with `in_DL=1 → flag7e=0` (group rendered onto cleared black buffer, then composited opaquely into parent with group `A` and mask; empty visible groups still clear/draw black; hidden `E=0` groups still refresh dirty child buffers before being skipped on parent); normal `CG[FILE+SX+SY]` allocates `SX×SY` filled with `0xFF000000` and copies top-left 1:1 (`FILE=''` leaves `(0,0) = (128,128,128,0)` and all other pixels `(0,0,0,255)`); CPU blend modes `0/1/2/3/5/6/7/9` across `flag7e ∈ {0,1}` × `A ∈ {128,256}`; `T/TID/TA` mask transitions via `0x767060` LUT (jobs `0x66`/`0x68`, `TA=0` skipped, `TA=256` drops mask to `0x65`/`0x67`).
+  - **R7 Boundaries:** `1×1`, `1×3`, `3×1`, `3×3`, `0×0`, negative/overhanging/off-canvas origins, extreme 64-bit Z (`±2^62`), alpha sweep `{0, 1, 127, 128, 254, 255, 256}`, empty/single-child/hidden groups.
+
+### Slice 2 — Frame Timing, Samplers, Switch Present Contract & Rust Parity (Closes R3, R4, R5)
+
+- **R3 Frame Timing (`reverse/scripts/run_render_frame_timing.py` → `reverse/evidence/render_frame_timing_vectors.json`, 4/4 passing `[U]`):**
+  - Normal tick sequence: `0x41208c` → `0x404208` → `0x426c74` (E/A commit) → `0x408618`/`0x421911` (compose sees newly committed live alpha) → `0x412644` → `0x412748` → `0x40f424`/`0x40f538` (present) → `0x412858` → `0x412864` (clears dirty flags across tree).
+  - Rerun flag `[0x7e06c0]`: loops `0x404208` before `0x426c74` and `0x421911`.
+  - Frame skip `[0x5b3600]`: still runs VM and E/A flush `0x426c74`, skips compose (`0x408618`), present (`0x40f424`), and dirty clear (`0x412864`), preserving dirty state for the next drawn frame.
+  - Group `CG[ID='G/' SX=...]`: synchronously runs `0x426c74` then `0x421911` inside `CG`.
+- **R5 Sampler States (`reverse/scripts/run_render_samplers.py` → `reverse/evidence/render_sampler_vectors.json`, 4/4 passing `[U]`):**
+  - Real `0x4599f8` against fake D3D9 device proves startup defaults (`MAGFILTER=LINEAR`, `MINFILTER=LINEAR`, `MIPFILTER=POINT`, `ADDRESSU/V=CLAMP`, `FVF=0x444` for present mode 2) and config switches (`0/1/2` and `-1/0/1/2`).
+  - Matches `engine/crates/yu-engine/src/engine.rs:3736` (`TextureFilter::engine_settings(Linear, Linear, Point)`).
+- **R4 Screen Mapping (Explicit Switch Port Contract `[S]`):**
+  - Windows `0x41127c` fullscreen modes (`0x7e046c` 0=centered 1:1, 1=fit-width, 2=fit-height, 3=stretch; plus D3D9 half-texel vertex bias) are Windows desktop display policies.
+  - The Switch port contract is fixed in `engine/crates/yu-host-switch/src/viewport.rs` (`fit_viewport`: 4:3 aspect-preserving centered letterbox/pillarbox to 1280×720 / 1920×1080 with linear present filtering; WebGPU/deko3d pixel centers need no D3D9 `-0.5` offset).
+- **Direct Rust Parity Wiring:**
+  - `engine/crates/yu-gfx/src/state.rs`: fixed `CG[Z=...]` tail reinsertion (`reinsert_z_tail`, matching `0x429ecc`→`0x457c44`) with unit test `cg_z_update_reinserts_at_tail_of_target_z_bucket`.
+  - `engine/crates/yu-render/src/soft/render.rs`: aligned offscreen group opacity in `render_screen_snapshot` (`px[3] = 255`) with the main `SoftRenderer` pass and `WgpuRenderer` (`OPAQUE_TEX = 1u`).
+  - `engine/crates/yu-engine/src/capture.rs`: added `compositor_oracle_z_reinsert_group_opaque_and_clipping_{soft,gpu}` running Slice 1 oracle scenarios end-to-end through `GfxState`, `SoftRenderer`, and `WgpuRenderer`.
+
+### Slice 3 — Residuals & Real-Game Acceptance (Closes R6, Replaces R8)
+
+- **R6 Residuals (`reverse/scripts/run_render_residuals.py` → `reverse/evidence/render_residual_vectors.json`, 2/2 passing `[U]`):**
+  - `CGINFO[COLOR]` (`0x437600`): verified local-coordinate `(0..w-1, 0..h-1)` bounds check, `B | (G<<8) | (R<<16)` packing (including `(128,128,128,0)` → `0x808080`), and `-1` for negative, `>= w/h`, and world-offset queries.
+  - `SAVE` thumbnail serializer (`0x445b34` + real `zlib` `0x482b04`): verified slot header `[1, 1, 0, 0] + u32(comp_len) + u32(raw_len)`, inner `u32(0x600) + u32(w*h*4) + 0x600-byte image header + raw BGRA pixels`, and byte-identical `zlib.decompress` round-trip on both `2×2` and Euphoria's `112×84` thumbnail dimensions.
+  - `REVERSE`: channel inversion already covered by existing kernel vectors; no further investment needed.
+- **R8 Acceptance (Aligned with `RENDER-2.0.md`):**
+  - Automated parity uses Slice 1–3 Unicorn vectors, `cargo test` (`yu-gfx`, `yu-render`, `yu-engine`), GPU command matrix, and fixed/incremental random exploration.
+  - Visual approval uses the existing `euphoria-perf --gpu --scenario title-config,menu-config,s139-sprites,hover-buttons --shots` replay workflow rather than external Windows traces.
+
+## 5. Dual-Build Address Map `[S]`
+
+| Subsystem | SDK (2012) | Game `euphoriaHD.exe` (2014) | Role |
+|---|---|---|---|
+| Main frame tick | `0x403f2c` | `0x403fdc` | VM loop → E/A flush → compose → pace → present → dirty clear |
+| Per-window compose gate | `0x408618` | `0x408968` | Checks window/root visible & `+0x4a` dirty, calls compositor |
+| CPU scene compositor | `0x421911` | `0x421ecd` | Occluder cull, ascending-Z traversal, post-order groups, worker dispatch |
+| Worker jobs `0x65 / 0x66 / 0x67 / 0x68` | `0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c` | `0x41d3dc / 0x41d290 / 0x41d18c / 0x41d054` | Row loops for opaque/alpha × plain/mask composition |
+| CPU blend kernel tables | `0x787560..0x787740` (init `0x453650`) | `0x789300..0x7894e0` (init `0x454f33`) | Per-mode, per-alpha CPU blend function pointers |
+| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x4592d4` / `0x429954` | Strict `<` insertion; unlink + tail reinsertion on `CG[Z=...]` |
+| Per-window present / D3D full-screen quad | `0x40f424 / 0x40f538 / 0x41127c` | `0x40f780 / 0x40f894 / 0x4115d8` | Uploads single composited root buffer to backbuffer |
+| Frame pace / FPS inc / dirty tree clear | `0x412644 / 0x412858 / 0x412864` | `0x41299c / 0x412bb0 / 0x412bbc` | Frame-skip flag `[0x5b3600]` and post-present dirty reset |
+| D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
+| `CG` normal `FILE+SX+SY` canvas | `0x42041c` | `0x420900` | `0xFF000000` fill + 1:1 top-left copy of loaded buffer |
+| `CGINFO[COLOR]` / `SAVE` thumbnail | `0x437600` / `0x445b34` | `0x437114` / `0x446a6c` | Local-coord `B\|G<<8\|R<<16` read; `0x600` header + pixels + zlib |
+
+## 6. Port Parity Audit & Explicit Contracts
+
+| Item | Original 0.474 `[U]` | Current Port (`yu-gfx` / `yu-render`) | Status / Decision |
+|---|---|---|---|
+| Z ordering & `CG[Z=...]` reinsertion | Strict `<` ascending Z; `CG[Z]` moves node to tail of target Z bucket | `yu-gfx/src/state.rs` (`reinsert_z_tail`) | **Closed & fixed** |
+| Child group opacity (`in_DL=1 → flag7e=0`) | Child group cleared black, composited opaquely into parent using group `A` / mask | `wgpu` (`OPAQUE_TEX=1u` in `quad.wgsl`), `soft` (`px[3]=255` incl. snapshot replay) | **Closed & aligned** |
+| Default sampler state | `LINEAR / LINEAR / POINT / CLAMP` (stages 0–2, present scaling only) | `yu-engine/src/engine.rs:3736` (`Linear / Linear / Point`) | **Closed & aligned** |
+| Switch screen mapping | Windows `0x41127c` modes 0–3 (`0x7e046c`) | `yu-host-switch/src/viewport.rs` (`fit_viewport`, 4:3 centered, linear) | **Explicit Switch contract** |
+| `CG[FILE='' SX=w SY=h]` fill | `(0,0) = (128,128,128,0)`, all remaining pixels `0xFF000000` `(0,0,0,255)` (`0x42041c`) | G050g fills full `w×h` with `(128,128,128,0)` (`yu-gfx/src/state.rs`) | **Tracked follow-up** (relevant to `es_saveload.yst` `SYSBLACK` if unpainted) |
+| `MODE=1` Add (`flag7e=1`) | `flag7e=0` pair loop: `min(dst + src*a, 255)`; `flag7e=1` (`0x4149d8/0x414a7c`): `dst + ((min(dst+src,255)-dst)*a >> 8)` (`227` vs `255` at `dst=200,src=200,a=128`) | Fixed-function GPU `SrcAlpha / One / Add` (`min(dst + src*a, 255)`) | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error) |
+| `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | `wgpu`/`soft` match `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract** (0 sites in Euphoria) |
+| Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
+| MMX pair vs odd-tail rounding (`0x4020d4`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel | Uniform per-pixel arithmetic | **Explicit non-goal** |
+
+## 7. Status & Reproduction
+
+| ID | Task | Priority | Status | Evidence |
 |---|---|---|---|---|
-| R1 | 场景遍历与 Z | P0 | 进行中（已排除 DXDRAW 路径，主遍历待定位） | 本节“当前发现” |
-| R2 | 组/窗口变换与裁剪 | P0 | 待开始 | — |
-| R3 | 帧时序与提交点 | P0 | 部分（E/A、调度、文字） | `ea_sequence_vectors.json`、`scheduler_vectors.json`、`text_state_vectors.json` |
-| R4 | 屏幕映射与缩放 | P1 | 静态定位 | `0x41127c` 反汇编 |
-| R5 | 采样策略 | P1 | 待开始 | `render_state_vectors.json`（未观察 0x114） |
-| R6 | SAVE/COLOR/FILE 残余 | P1 | 静态/部分 | `§7.9`、`§9` |
-| R7 | 边界与退化 | P1 | 部分 | `render_boundary_vectors.json`、`render_dirty_vectors.json` |
-| R8 | 参考帧与验收 | P1 | 待开始 | — |
+| R1 | Scene traversal, Z, reinsertion & occlusion | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json` |
+| R2 | Coordinates, clipping, groups, `FILE+SX+SY`, CPU blends & masks | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json` |
+| R3 | Frame timing, rerun, frame skip & early commit | P0 | **Closed `[U]`** | `reverse/evidence/render_frame_timing_vectors.json`, `ea_sequence_vectors.json`, `scheduler_vectors.json` |
+| R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `engine/crates/yu-host-switch/src/viewport.rs` |
+| R5 | Sampler & filter states | P1 | **Closed `[U]`** | `reverse/evidence/render_sampler_vectors.json` |
+| R6 | `CGINFO[COLOR]` & `SAVE` thumbnail residuals | P1 | **Closed `[U]`** | `reverse/evidence/render_residual_vectors.json` |
+| R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
+| R8 | Reference frames & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
 
-## 10. 第一批具体动作
+### Reproduction commands
 
-1. 建立 `reverse/scripts/uc_scene.py`：合成层树、设置 X/Y/SX/SY/Z/E/A/MODE，hook `0x40d040`/`0x40f538` 记录绘制序列。
-2. 定位主场景遍历：从 `0x404208` 跟到窗口/层绘制，或 xref `0x40d040`/`0x40f538`。
-3. 产出 R1 的 6 组遍历向量和 R2 的 8 组变换向量。
-4. 定义场景快照 JSON schema（层、表面版本、变换、顺序、混合、裁剪），作为 wgpu 输入契约。
-5. 采集第一组参考帧（设置页/对话），建立人工核准流程。
+```sh
+# 1. Regenerate and verify all new render-layer Unicorn vectors (from repo root)
+python reverse/scripts/run_render_compositor.py
+python reverse/scripts/run_render_frame_timing.py
+python reverse/scripts/run_render_samplers.py
+python reverse/scripts/run_render_residuals.py
+(cd reverse && shasum -a 256 -c SHA256SUMS)
+
+# 2. Verify Rust render-layer oracle parity (from engine/)
+cargo test --profile fast --locked -p yu-gfx -p yu-render -p yu-engine --lib -- --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu -- --ignored --test-threads=1
+```

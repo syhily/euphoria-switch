@@ -42,7 +42,11 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Script table | `[0x7e04d4]`, current pc `[0x7e04d8]` | `[0x7e4484]`-ish | |
 | Main VM loop | `0x404208` (dispatch `0x40436c/0x4043e4`) | `0x4042b8` (reads `ctx+0x8014` at `0x404416`) | |
 | Command table B (runtime built) | `0x788ba0`, init `0x454628` | `0x78a940`, init `0x456006` | 1-based cmd ids, §3 |
-| Command table A (76 × 2 ptrs, +0x18 pairs) | `0x787560`, init `0x453657` | not located | region 0x4147xx; purpose undetermined [?] |
+| Main frame tick | `0x403f2c` | `0x403fdc` | VM → E/A flush → CPU compose → pace → present → dirty clear, §8.2 |
+| CPU scene compositor / window gate | `0x421911` / `0x408618` | `0x421ecd` / `0x408968` | recursive BGRA buffer compositor (`0x41cf04..0x41cb9c` workers), §8.2 |
+| CPU compositor blend tables (4 × mode × alpha) | `0x787560..0x787740`, init `0x453650` | `0x789300..0x7894e0`, init `0x454f33` | region `0x4147xx`; dispatched by jobs `0x65..0x68` [S, U] |
+| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x4592d4` / `0x429954` | strict `<` ascending Z; unlink + tail reinsertion on `CG[Z]` |
+| D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
 | Arg decoder | `0x41ff2c/0x41ff31` | `0x420415` | §4 |
 | Keyword presence table | `0x660ca0[kw]` | `0x662a40[kw]` | |
 | Arg value (int64) / string tables | `0x660280[i*8]` / `0x660b00[i*4]` | `0x662020[i*8]` / `0x6628a0[i*4]` | |
@@ -1288,25 +1292,44 @@ L281–282, `es_sprite.yst` L529/L4458/L5374…), and the remaining sites pass a
 the button/widget tables is likewise 1. No site uses 2, 4, 8 or 10–18, so the shader modes and the historical
 MODE-2 divergence did not affect Euphoria.
 
-### 8.2 Remaining RE for wgpu render parity [S, ?]
+### 8.2 CPU scene compositor, frame timing and sampler states [S, U]
 
-The pixel semantics are closed; the following **presentation-layer** facts are still static/partial and
-need a fake-D3D-device harness before the wgpu renderer can be called behaviourally identical. They are
-listed here so they are not mistaken for verified rules.
+Full disassembly and synchronous Unicorn execution (`reverse/scripts/uc_compositor.py`,
+`run_render_compositor.py`, `run_render_frame_timing.py`, `run_render_samplers.py`) close the
+presentation-layer items previously left static in this section. See [RE-RENDER-PLAN.md](RE-RENDER-PLAN.md)
+for the complete dual-build address map, evidence vectors and explicit port contracts.
 
-| Item | Address | What is still unknown |
-|---|---|---|
-| Layer texture build/upload | `0x40b438` | tile thresholds `0x2000…0x10`, tile grid `img+0xa2/+0xa3`, tile offsets `img+0xac`, mip level from `img+0xa1` / `0x7e0bb0`, D3DFORMAT passed to `CreateTexture`, CPU mip downsamplers `0x5b361c/0x5b3620`, and whether `LockRect` uploads only the dirty sub-rect |
-| Per-tile draw geometry | `0x40d040` | The draw is `TRIANGLESTRIP`, 2 primitives, 4 vertices, stride `0x54`; the mapping of `img+0x1b0/+0x1b8/+0x1c0/+0x1c8` (hundredths) to the four vertex positions, `img+0x78` to vertex colour, and the UV pair are still unknown |
-| Group/window transform | not located | SX/SY/TSX/TSY composition, rotation, clipping and the coordinate space in which child X/Y are expressed |
-| Draw order / Z | not located | traversal order of the layer tree and how Z is sorted across siblings and groups |
-| Sampler/filter states | `0x114` not called by `0x40d040` | point vs linear min/mag/mip filters and addressing mode; no `SetSamplerState` call was recorded, so it is set by the surrounding setup or left at the default |
-| Present scaling | `0x41127c` | fullscreen modes `0x7e046c` 0–3, window/game sizes `0x7e0444/448/454/458`, centering and the final shader quad |
-
-The dirty-rect side (§8.1a) is dynamically closed. The remaining items require stubbing the D3D9 device
-vtable (texture/surface creation, `LockRect`, state and draw entry points) and recording the arguments;
-until then their statements stay static and must not be used as wgpu conformance rules. The execution
-plan for these items is [RE-RENDER-PLAN.md](RE-RENDER-PLAN.md).
+- **Main scene path is CPU software composition, not per-layer `DXDRAW`:** `0x403f2c` [game `0x403fdc`]
+  runs `0x41208c` → `do { 0x404208 [0x4042b8]; } while ([0x7e06c0] != 0)` → `0x426c74 [0x426734]` (E/A
+  flush) → 4-window loop `0x408618 [0x408968]` → **`0x421911 [0x421ecd]`** → `0x412644 [0x41299c]`
+  (frame pace / next-frame skip `[0x5b3600]`) → `0x412748` → 4-window loop `0x40f424 [0x40f780]` →
+  `0x40f538` → `0x41127c` (single full-screen quad upload/present) → `0x412858` → `0x412864 [0x412bbc]`
+  (dirty-tree clear). When `[0x5b3600] != 0`, VM and `0x426c74` still run while compose, present and
+  dirty-clear are skipped (`render_frame_timing_vectors.json`).
+- **Traversal, Z and reinsertion (`render_compositor_vectors.json`):** `0x457c44` inserts siblings in
+  ascending signed 64-bit Z with strict `<` (FIFO same-Z tie-break); `CG[Z=...]` calls `0x429ecc`
+  [game `0x429954`] to unlink and re-insert at the **tail** of the target Z bucket (even when Z is
+  unchanged). `0x421911` scans tail-to-head for a full-cover opaque `MODE=0` `A=256` `flag7e=0`
+  occluder (skipping dirty-rect zeroing and lower siblings when found), skips `E=0`, `A=0`, `0×0`, and
+  `TA=0` masked layers, and recurses post-order into child groups (`node+0x30 != 0`) with `in_DL = 1`,
+  forcing `child_group->img+0x7e = 0` (opaque group composite into parent; modulated by group `A` and
+  optional `T/TID/TA` mask).
+- **Coordinates, `FILE+SX+SY`, CPU blends and masks (`render_compositor_vectors.json`):** Child `(x, y)`
+  are parent-local integer coordinates clipped by `0x4227c0`; `CG[TSX/TSY]` are unread and `FX..FPY`
+  belong solely to unused `DXDRAW` (`0x40d040`, 0 Euphoria sites). Normal `CG[FILE+SX+SY]` allocates
+  `SX×SY` filled with `0xFF000000` (opaque black) and copies the loaded buffer 1:1 top-left (for
+  `FILE=''`, pixel `(0,0)` is `(128,128,128,0)` and all remaining pixels are `(0,0,0,255)`). Worker jobs
+  `0x65–0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`) dispatch CPU blend tables `0x787560..0x787740`:
+  for `MODE=1` (Add), `flag7e=0` pairs compute `min(dst + (src*A >> 8), 255)`, whereas `flag7e=1`
+  (`0x4149d8/0x414a7c`) computes `dst + ((min(dst+src, 255) - dst)*eff_alpha >> 8)` (`227` vs `255` on
+  `dst=200, src=200, a=128`); CPU `MODE=2` (`0x414cc4`) computes `max(src - dst, 0)`.
+- **Sampler and present states (`render_sampler_vectors.json`):** `0x4599f8` [game `0x45bb20`] programs
+  `MAGFILTER=LINEAR`, `MINFILTER=LINEAR`, `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2 from
+  startup defaults (`0x5966e4=1, 0x5966e8=1, 0x7e01e0=0`), with `FVF=0x444` for present mode 2
+  (`game/yscfg.dat` dword[8]=1). Present scaling `0x41127c` modes 0–3 (`0x7e046c`) are Windows desktop
+  policies; Switch presentation is defined as an explicit port contract (`yu-host-switch/src/viewport.rs`).
+- **Out of scope:** `0x40b438` D3D9 tile splitting and `0x40d040` `DXDRAW` vertex layout remain unused
+  by Euphoria (0 corpus sites).
 
 ## 9. SAVE and thumbnails [S]
 
@@ -1574,10 +1597,13 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   `run_flow_sequences.py` and `run_input_loop.py`; their JSON outputs are checked into
   `reverse/evidence/`. The matrix suite runs the complete CGACT handler for the corpus keyword
   combinations; the sequence suites chain real CG/CGINFO, control-flow and LET/input handlers.
-- Render evidence: `run_render_dirty.py` executes the dirty-rect propagation, `run_render_boundaries.py`
-  covers small/overhanging/reversed regions for RESIZE/ROTATION/SIZE2/RECTPAINT/COPY2, and
-  `run_render_states.py` runs the per-tile presenter `0x40d040` against a fake D3D9 device vtable and
-  records its render states and draw call.
+- Render evidence: `run_render_dirty.py` executes dirty-rect propagation, `run_render_boundaries.py`
+  covers small/overhanging/reversed regions for RESIZE/ROTATION/SIZE2/RECTPAINT/COPY2,
+  `run_render_states.py` runs `0x40d040` against a fake D3D9 device vtable, `uc_compositor.py` /
+  `run_render_compositor.py` run the real CPU scene compositor `0x421911` synchronously with real
+  worker/blend kernels, `run_render_frame_timing.py` traces main frame tick `0x403f2c`,
+  `run_render_samplers.py` records `SetSamplerState` from `0x4599f8`, and `run_render_residuals.py`
+  verifies `CGINFO[COLOR]` (`0x437600`) and the `SAVE` zlib thumbnail serializer (`0x445b34`).
 - All formulas, addresses, tables and micro-test sites needed for the port are contained in this file;
   no external artifacts are required to implement or verify them.
 
@@ -1885,6 +1911,6 @@ pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
 explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
 Windows GDI glyph output. REVERSE's line-by-line body also remains [?], although its four corpus sites
-only require the already identified channel-inversion behaviour. `CGINFO[COLOR]` and `SAVE` remain
-statically decoded: COLOR dereferences the real window surface and SAVE needs a full save context, so
-neither has a standalone function-level vector yet.
+only require the already identified channel-inversion behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE`
+thumbnail serialization (`0x445b34` + zlib `0x482b04`, 2×2 and 112×84) are now dynamically verified in
+`reverse/evidence/render_residual_vectors.json` (`run_render_residuals.py`).
