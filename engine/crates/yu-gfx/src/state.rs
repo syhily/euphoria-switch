@@ -2714,6 +2714,13 @@ impl GfxState {
         let fill;
         let frozen = match &texture {
             TextureRef::Snapshot(id) => self.frozen_surface(*id),
+            TextureRef::Asset(key) => {
+                fill = self
+                    .resident_assets
+                    .freeze(key)
+                    .map(crate::FrozenSurface::Asset);
+                fill.as_ref()
+            }
             TextureRef::SolidBlack1x1 if layer.fill.is_some() => {
                 fill = self.layer_surface(&layer.id);
                 fill.as_ref()

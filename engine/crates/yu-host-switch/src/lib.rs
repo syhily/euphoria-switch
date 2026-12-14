@@ -247,6 +247,10 @@ pub fn create_engine_at(
                 .map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()),
         );
         keys.extend([b"cgsys/wide_left".to_vec(), b"cgsys/wide_right".to_vec()]);
+        keys.extend([
+            b"cgsys/title/back_43".to_vec(),
+            b"cgsys/title/back_53".to_vec(),
+        ]);
         keys.extend(
             ["tab_sound", "tab_voice", "cfginit", "title", "back"]
                 .map(|name| format!("cgsys/config/btn_{name}_bt3").into_bytes()),
