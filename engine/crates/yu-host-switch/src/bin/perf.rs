@@ -1618,6 +1618,7 @@ struct ScenarioResult {
     profiles: Vec<VmProfile>,
     native_profiles: Vec<(&'static str, yu_rt::vm::NativeProfile)>,
     aot: yu_rt::vm::AotStats,
+    path_intern: (u64, u64, usize),
     opcode_hits: Vec<u64>,
     diags: BTreeMap<String, DiagAgg>,
     findings: Vec<Finding>,
@@ -1638,6 +1639,7 @@ impl ScenarioResult {
             profiles: Vec::new(),
             native_profiles: Vec::new(),
             aot: Default::default(),
+            path_intern: Default::default(),
             opcode_hits: Vec::new(),
             diags: BTreeMap::new(),
             findings: Vec::new(),
@@ -2580,6 +2582,10 @@ fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     }
     result.wall_s = started.elapsed().as_secs_f64();
     result.aot = engine.aot_stats();
+    result.path_intern = engine
+        .gfx_state()
+        .map(|state| state.path_intern_stats())
+        .unwrap_or_default();
     if opts.native_profile {
         result.check_native_profiles();
     }
@@ -3023,6 +3029,14 @@ fn scenario_json(result: &ScenarioResult) -> Json {
         (
             "lowered_scripts",
             json_num(result.aot.lowered_scripts as f64),
+        ),
+        (
+            "path_intern",
+            json_obj(vec![
+                ("hits", json_num(result.path_intern.0 as f64)),
+                ("misses", json_num(result.path_intern.1 as f64)),
+                ("entries", json_num(result.path_intern.2 as f64)),
+            ]),
         ),
         (
             "overall",

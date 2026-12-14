@@ -9,6 +9,38 @@ pub struct ParsedPath {
     pub is_dir: bool,
 }
 
+pub const PATH_INTERN_LIMIT: usize = 4096;
+
+#[derive(Default)]
+pub struct PathInterner {
+    entries: rustc_hash::FxHashMap<Vec<u8>, ParsedPath>,
+    hits: u64,
+    misses: u64,
+}
+
+impl PathInterner {
+    pub fn normalize(&mut self, id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPath {
+        if idno.is_some() || trailing_slash || id.ends_with(b"/") {
+            return normalize(id, idno, trailing_slash);
+        }
+        if let Some(parsed) = self.entries.get(id) {
+            self.hits = self.hits.saturating_add(1);
+            return parsed.clone();
+        }
+        self.misses = self.misses.saturating_add(1);
+        let parsed = normalize(id, idno, trailing_slash);
+        if self.entries.len() >= PATH_INTERN_LIMIT {
+            self.entries.clear();
+        }
+        self.entries.insert(id.to_vec(), parsed.clone());
+        parsed
+    }
+
+    pub fn stats(&self) -> (u64, u64, usize) {
+        (self.hits, self.misses, self.entries.len())
+    }
+}
+
 pub fn normalize_into(
     id: &[u8],
     idno: Option<i64>,
@@ -235,6 +267,41 @@ mod tests {
         assert_eq!(depth(&p), 2);
         assert_eq!(leaf(&p), b"ABC");
         assert!(is_root(&LayerId::new(b":/".to_vec())));
+    }
+
+    #[test]
+    fn interner_reuses_immutable_ids_without_retaining_input_buffers() {
+        let mut interner = PathInterner::default();
+        let mut raw = b"BT".to_vec();
+        let first = interner.normalize(&raw, None, false);
+        raw[0] = b'X';
+        let changed = interner.normalize(&raw, None, false);
+        assert_eq!(first.path.as_bytes(), b":/W0/BT");
+        assert_eq!(changed.path.as_bytes(), b":/W0/XT");
+        let hit = interner.normalize(b"BT", None, false);
+        assert_eq!(first.path.as_bytes().as_ptr(), hit.path.as_bytes().as_ptr());
+        assert_eq!(interner.stats(), (1, 2, 2));
+        let numbered = interner.normalize(b"BT", Some(2), false);
+        assert_eq!(numbered.path.as_bytes(), b":/W0/BT.2");
+        let group = interner.normalize(b"BT/", None, true);
+        assert!(group.is_dir);
+        assert_eq!(interner.stats(), (1, 2, 2));
+    }
+
+    #[test]
+    fn interner_stays_bounded_under_unique_names() {
+        let mut interner = PathInterner::default();
+        for index in 0..=PATH_INTERN_LIMIT {
+            let id = format!("L{index}");
+            interner.normalize(id.as_bytes(), None, false);
+        }
+        assert!(interner.stats().2 <= PATH_INTERN_LIMIT);
+        let first = interner.normalize(b"hot", None, false);
+        let second = interner.normalize(b"hot", None, false);
+        assert_eq!(
+            first.path.as_bytes().as_ptr(),
+            second.path.as_bytes().as_ptr()
+        );
     }
 
     #[test]

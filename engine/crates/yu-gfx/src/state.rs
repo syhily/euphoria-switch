@@ -361,6 +361,8 @@ pub struct GfxState {
     cgact_names: Vec<Option<std::rc::Rc<str>>>,
     cgend_names: Vec<Option<std::rc::Rc<str>>>,
 
+    path_interner: crate::path::PathInterner,
+
     menu_names: Vec<Option<std::rc::Rc<str>>>,
 
     idno_alias: bool,
@@ -609,6 +611,7 @@ impl GfxState {
             cg_names,
             cgact_names,
             cgend_names,
+            path_interner: Default::default(),
             menu_names,
             idno_alias,
             menu: BTreeMap::new(),
@@ -1008,6 +1011,11 @@ impl GfxState {
     #[must_use]
     pub fn logical_layer_count(&self) -> usize {
         self.nodes.len()
+    }
+
+    #[must_use]
+    pub fn path_intern_stats(&self) -> (u64, u64, usize) {
+        self.path_interner.stats()
     }
 
     #[must_use]
@@ -4699,9 +4707,16 @@ impl GfxState {
             params.push((name, EngineValue::from_value(&a.value), a.offset));
         }
 
-        let paths: Vec<Option<LayerId>> = (0..4)
-            .map(|i| ids[i].map(|b| path::normalize(b, idnos[i], b.ends_with(b"/")).path))
-            .collect();
+        let mut paths: [Option<LayerId>; 4] = Default::default();
+        for (index, id) in ids.into_iter().enumerate() {
+            if let Some(bytes) = id {
+                paths[index] = Some(
+                    self.path_interner
+                        .normalize(bytes, idnos[index], bytes.ends_with(b"/"))
+                        .path,
+                );
+            }
+        }
         let Some(source) = paths[0].clone() else {
             self.push_diag(
                 "CGACT",
