@@ -97,15 +97,16 @@ impl<'a> ImageGlyph<'a> {
 
 impl FrozenSurface {
     pub(crate) fn can_tint_glyph(&self) -> bool {
-        let Self::Asset(asset) = self else {
-            return false;
+        let size = match self {
+            Self::Asset(asset) => asset.covered,
+            Self::Fill(fill) => fill.canvas,
         };
-        (1..=512).contains(&asset.covered.width) && (1..=512).contains(&asset.covered.height)
+        (1..=512).contains(&size.width) && (1..=512).contains(&size.height)
     }
 
     pub(crate) fn tint_glyph(self, gain: i64) -> Self {
         let Self::Asset(mut asset) = self else {
-            unreachable!()
+            return self.edit_pixels(|pixels| apply_meido(pixels, gain));
         };
         let SizeU32 { width, height } = asset.covered;
         if (width, height) != (asset.pixels().width, asset.pixels().height) {

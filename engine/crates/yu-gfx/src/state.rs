@@ -4423,18 +4423,7 @@ impl GfxState {
         else {
             return;
         };
-        let count = u64::from(size.width) * u64::from(size.height);
-        if !(2..=128 * 1024 * 1024 / 4).contains(&count) {
-            return;
-        }
-        let mut rgba = [0, 0, 0, 255].repeat(count as usize);
-        rgba[..4].copy_from_slice(&[128, 128, 128, 0]);
-        let pixels = std::rc::Rc::new(crate::surface::Texture {
-            width: size.width,
-            height: size.height,
-            rgba,
-        });
-        let Some(asset) = crate::FrozenAsset::from_pixels(std::rc::Rc::default(), pixels) else {
+        let Some(fill) = crate::FrozenFill::empty_file_canvas(size) else {
             return;
         };
         let id = CopyId(self.next_copy());
@@ -4442,7 +4431,7 @@ impl GfxState {
             id,
             FrozenVersion {
                 owner: path.clone(),
-                surface: crate::FrozenSurface::Asset(asset),
+                surface: crate::FrozenSurface::Fill(fill),
                 tinted_glyph: false,
             },
         );
@@ -4941,10 +4930,9 @@ impl GfxState {
     }
 
     fn copy_target_is_clear(&self, dest: &LayerId) -> bool {
-        if self
-            .layer_fill(dest)
-            .is_some_and(|fill| fill.rgba == [0; 4])
-        {
+        if self.layer_fill(dest).is_some_and(|fill| {
+            fill.rgba == [0; 4] && (fill.covered == fill.canvas || fill.padding == [0; 4])
+        }) {
             return true;
         }
         let Some(node) = self.nodes.get(dest) else {
@@ -6940,10 +6928,13 @@ impl GfxState {
                 .layer(source)
                 .is_some_and(|layer| match &layer.texture {
                     TextureRef::Asset(_) => true,
-                    TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| {
-                        matches!(surface, crate::FrozenSurface::Asset(_))
-                            && surface.source_file().is_some()
-                    }),
+                    TextureRef::Snapshot(id) => {
+                        self.frozen_surface(*id)
+                            .is_some_and(|surface| match surface {
+                                crate::FrozenSurface::Fill(_) => true,
+                                crate::FrozenSurface::Asset(_) => surface.source_file().is_some(),
+                            })
+                    }
                     _ => false,
                 })
         {

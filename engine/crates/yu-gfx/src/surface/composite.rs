@@ -191,12 +191,19 @@ impl Composite {
         let ((sx, sy), covered) = match &surface {
             _ if mode != BlendMode::Normal && extent == surface.canvas() => ((0, 0), extent),
             FrozenSurface::Fill(fill)
-                if mode == BlendMode::Normal && mul255(fill.rgba[3], alpha) == 0 =>
+                if mode == BlendMode::Normal
+                    && mul255(fill.rgba[3], alpha) == 0
+                    && (fill.covered == fill.canvas || mul255(fill.padding[3], alpha) == 0) =>
             {
                 return Some(())
             }
             FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
-            FrozenSurface::Fill(fill) if extent == fill.covered || extent == fill.canvas => {
+            FrozenSurface::Fill(fill) if fill.padding != [0; 4] && extent == fill.canvas => {
+                ((0, 0), extent)
+            }
+            FrozenSurface::Fill(fill)
+                if fill.padding == [0; 4] && (extent == fill.covered || extent == fill.canvas) =>
+            {
                 ((0, 0), fill.covered)
             }
             FrozenSurface::Asset(asset)
@@ -240,8 +247,8 @@ impl Composite {
         if transition.is_none() && size == self.size {
             if let FrozenSurface::Fill(fill) = &surface {
                 let coverage = mul255(fill.rgba[3], alpha);
-                if mode == BlendMode::Normal && coverage == 255
-                    || self.inputs.is_empty() && fill.covered == fill.canvas
+                if fill.covered == fill.canvas
+                    && (mode == BlendMode::Normal && coverage == 255 || self.inputs.is_empty())
                 {
                     self.inputs.clear();
                     self.clear = blend_pixel(self.clear, fill.rgba, alpha, coverage, mode);
@@ -405,6 +412,7 @@ impl Composite {
                     || flip != (false, false)
                     || mode != BlendMode::Normal
                     || extent != covered
+                    || matches!(&surface, FrozenSurface::Fill(fill) if fill.padding != [0; 4])
                 {
                     for (column, px) in line.chunks_exact_mut(4).enumerate() {
                         let src = sample(column as u32, row);

@@ -285,6 +285,11 @@ impl FrozenSurface {
                 }
             }
             Self::Fill(fill) => {
+                if fill.padding != [0; 4] {
+                    for pixel in rgba.chunks_exact_mut(4) {
+                        pixel.copy_from_slice(&fill.padding);
+                    }
+                }
                 let row = fill.rgba.repeat(fill.covered.width as usize);
                 for dst in rgba
                     .chunks_exact_mut(stride)
@@ -326,6 +331,7 @@ impl FrozenSurface {
                     display,
                     source_file,
                     rgba,
+                    padding: [0; 4],
                 });
             }
         }
@@ -449,7 +455,10 @@ impl FrozenSurface {
                     _ => {}
                 }
                 for alpha in alphas {
-                    *alpha = 0;
+                    *alpha = match mask {
+                        Self::Fill(fill) => fill.padding[2],
+                        Self::Asset(_) => 0,
+                    };
                 }
             }
         })
@@ -519,7 +528,9 @@ impl FrozenSurface {
             Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => {
                 Some(fill.rgba)
             }
-            Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => Some([0; 4]),
+            Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => {
+                Some(fill.padding)
+            }
             Self::Fill(_) => None,
         }
     }

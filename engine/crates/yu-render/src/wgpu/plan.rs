@@ -358,7 +358,7 @@ pub(super) fn prepare_frozen(
             yu_gfx::FrozenSurface::Fill(fill) => fill,
         };
         let (width, height) = (fill.canvas.width, fill.canvas.height);
-        if (width, height) == (1, 1) {
+        if fill.covered == fill.canvas && (width, height) == (1, 1) {
             let tex = gpu.ensure_solid_color(ctx, fill.rgba)?;
             targets.set_snapshot(id, gpu.shared(tex).expect("solid color texture"));
             continue;
@@ -376,7 +376,12 @@ pub(super) fn prepare_frozen(
         if fill.covered == fill.canvas {
             pass.clear_colors.push((out.id, color));
         } else {
-            pass.clear_targets.push(out.id);
+            if fill.padding == [0; 4] {
+                pass.clear_targets.push(out.id);
+            } else {
+                let padding = fill.padding.map(|v| f32::from(v) / 255.0);
+                pass.clear_colors.push((out.id, padding));
+            }
             pipelines.ensure_paint_pipeline(ctx, false)?;
             pipelines.ensure_paint_bind_group(ctx, false, color)?;
             let first_vertex = writes.vertices.len() as u32;

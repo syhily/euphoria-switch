@@ -218,7 +218,7 @@ impl WindowState {
     }
 }
 
-/// A top-left colour rectangle with optional transparent padding.
+/// A top-left colour rectangle with uniform padding.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrozenFill {
     pub(crate) source_file: Option<std::rc::Rc<[u8]>>,
@@ -226,6 +226,7 @@ pub struct FrozenFill {
     pub covered: SizeU32,
     pub display: SizeU32,
     pub rgba: [u8; 4],
+    pub padding: [u8; 4],
 }
 
 impl FrozenFill {
@@ -239,6 +240,24 @@ impl FrozenFill {
                 source_file: None,
                 display: canvas,
                 rgba,
+                padding: [0; 4],
+            })
+    }
+
+    pub(crate) fn empty_file_canvas(canvas: SizeU32) -> Option<Self> {
+        let pixels = u64::from(canvas.width) * u64::from(canvas.height);
+        (2..=128 * 1024 * 1024 / 4)
+            .contains(&pixels)
+            .then_some(Self {
+                canvas,
+                covered: SizeU32 {
+                    width: 1,
+                    height: 1,
+                },
+                source_file: None,
+                display: canvas,
+                rgba: [128, 128, 128, 0],
+                padding: [0, 0, 0, 255],
             })
     }
 
@@ -251,6 +270,7 @@ impl FrozenFill {
         if self.covered.width == 0 || self.covered.height == 0 {
             self.covered = self.canvas;
             self.rgba = [0; 4];
+            self.padding = [0; 4];
         }
         self
     }

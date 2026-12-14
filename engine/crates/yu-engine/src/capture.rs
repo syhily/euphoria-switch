@@ -719,6 +719,26 @@ mod tests {
                     arg(&table, "CG", "Y", Value::Int(20)),
                 ],
             )]);
+            let blank = yu_gfx::path::normalize(b"blank", None, false).path;
+            let Some(yu_gfx::FrozenSurface::Fill(fill)) = gfx.layer_surface(&blank) else {
+                panic!("empty files must stay compact until an edit materializes them");
+            };
+            assert_eq!(
+                fill.canvas,
+                yu_gfx::SizeU32 {
+                    width: w as u32,
+                    height: h as u32,
+                }
+            );
+            assert_eq!(
+                fill.covered,
+                yu_gfx::SizeU32 {
+                    width: 1,
+                    height: 1,
+                }
+            );
+            assert_eq!(fill.rgba, [128, 128, 128, 0]);
+            assert_eq!(fill.padding, [0, 0, 0, 255]);
             let expected = |alpha: u8| {
                 let mut pixels = [0, 0, 0, alpha].repeat((w * h) as usize);
                 pixels[..4].copy_from_slice(&[128, 128, 128, 0]);
