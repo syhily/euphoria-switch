@@ -8,11 +8,19 @@ pub struct ImageGlyph<'a> {
     tint: Option<[u32; 3]>,
 }
 
+pub fn meido_channel(x: u8, v: u8) -> u8 {
+    let x = i32::from(x);
+    let hi = i32::from(v.saturating_sub(0x80));
+    let lo = i32::from(0x80u8.saturating_sub(v));
+    let delta = (((255 - x) * hi) >> 7) - ((x * lo) >> 7);
+    ((x + delta) & 0xff) as u8
+}
+
 pub fn apply_meido(texture: &mut Texture, set: i64) {
     let [_, r, g, b] = (set as u32).to_be_bytes();
     for pixel in texture.rgba.chunks_exact_mut(4) {
-        for (channel, gain) in pixel.iter_mut().zip([r, g, b]) {
-            *channel = (u16::from(*channel) * u16::from(gain) / 128).min(255) as u8;
+        for (channel, target) in pixel.iter_mut().zip([r, g, b]) {
+            *channel = meido_channel(*channel, target);
         }
     }
 }
@@ -72,10 +80,11 @@ impl<'a> ImageGlyph<'a> {
                 let di = (row as usize * w as usize + col as usize) * 4;
                 let inv = 255 - a;
                 for c in 0..3 {
-                    let mut channel = u32::from(self.src.rgba[si + c]);
+                    let mut channel = self.src.rgba[si + c];
                     if let Some(tint) = self.tint {
-                        channel = (channel * tint[c] / 128).min(255);
+                        channel = meido_channel(channel, tint[c] as u8);
                     }
+                    let channel = u32::from(channel);
                     dst[di + c] = ((channel * a + u32::from(dst[di + c]) * inv + 127) / 255) as u8;
                 }
                 dst[di + 3] = (a + u32::from(dst[di + 3]) * inv / 255) as u8;

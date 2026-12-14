@@ -1,12 +1,31 @@
 use super::*;
 
 pub(super) fn reference(dst: &mut [u8], src: &[u8], mask: &[u8], t: i64, ta: i64) {
-    let ta_f = ta as f64;
-    let denom = 256.0 / (256.0 / ta_f + 128.0);
-    let fade = t as f64 / denom / 256.0;
-    let mask_value = (f64::from(mask[0]) + 1.0) / 256.0;
-    let coverage = ((fade - 0.5 * mask_value) * ta_f).clamp(0.0, 1.0);
-    let a = (f64::from(src[3]) * coverage).round() / 255.0;
+    let t = t.clamp(0, 256) as i32;
+    let raw = if t <= 0 {
+        0
+    } else if t >= 256 {
+        256
+    } else {
+        let ta = ta.clamp(0, 256) as i32;
+        let m = i32::from(mask[2]);
+        if ta >= 256 {
+            if m < 256 - t {
+                0
+            } else {
+                256
+            }
+        } else {
+            let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
+            (v.min(255) + 1).max(0)
+        }
+    };
+    let eff = if raw <= 1 {
+        0.0
+    } else {
+        (f64::from(raw.min(256)) / 256.0 * 255.0).round() / 255.0
+    };
+    let a = (f64::from(src[3]) * eff).round() / 255.0;
     for (i, d) in dst.iter_mut().enumerate() {
         let source = if i == 3 { a * 255.0 } else { f64::from(src[i]) };
         *d = (f64::from(*d) * (1.0 - a) + source * a)

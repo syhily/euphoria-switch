@@ -145,8 +145,12 @@ fn reference_over(dst: &mut [u8], src: &[u8], layer: i64) {
 fn reference_tint(pixels: &mut [u8], gain: u32) {
     for pixel in pixels.chunks_exact_mut(4) {
         for c in 0..3 {
-            let factor = (gain >> (16 - 8 * c)) & 255;
-            pixel[c] = ((u32::from(pixel[c]) * factor) >> 7).min(255) as u8;
+            let v = ((gain >> (16 - 8 * c)) & 255) as i32;
+            let x = i32::from(pixel[c]);
+            let hi = (v - 128).max(0);
+            let lo = (128 - v).max(0);
+            let delta = (((255 - x) * hi) >> 7) - ((x * lo) >> 7);
+            pixel[c] = ((x + delta) & 0xff) as u8;
         }
     }
 }
@@ -921,20 +925,21 @@ impl Model {
                 if self.sizes[src] != self.sizes[dst] {
                     return None;
                 }
-                let reds: Vec<_> = self.layers[src]
+                let blues: Vec<_> = self.layers[src]
                     .as_ref()?
                     .iter()
+                    .skip(2)
                     .step_by(4)
                     .copied()
                     .collect();
-                for (alpha, red) in self.layers[dst]
+                for (alpha, blue) in self.layers[dst]
                     .as_mut()?
                     .iter_mut()
                     .skip(3)
                     .step_by(4)
-                    .zip(reds)
+                    .zip(blues)
                 {
-                    *alpha = red;
+                    *alpha = blue;
                 }
             }
             Merge(src, dst, second, dx, dy) => self.merge(src, dst, second, dx, dy)?,
@@ -2469,7 +2474,7 @@ fn cross_scale_changes_pixels_but_preserves_target_file() {
             .unwrap()
         };
         assert_eq!(query("MFILE"), Value::Str(file.to_vec()));
-        assert_eq!(query("COLOR"), Value::Int(0x38b52a));
+        assert_eq!(query("COLOR"), Value::Int(0x2ab538));
     }
 }
 
@@ -2483,9 +2488,9 @@ fn paint_queries_follow_the_current_surface_before_render() {
     for (create, file) in [(Create(0), b"A".to_vec()), (Canvas(0, (3, 3)), vec![])] {
         gfx.consume_events(&[event(&table, 1, create)]);
         for (change, expected) in [
-            (Paint(3, 0x823591ec, None), 0xec9135),
-            (Paint(1, 0x090807, Some([0, 0, 0, 0])), 0x070809),
-            (Paint(2, 12, Some([0, 0, 1, 1])), 0x070809),
+            (Paint(3, 0x823591ec, None), 0x3591ec),
+            (Paint(1, 0x090807, Some([0, 0, 0, 0])), 0x090807),
+            (Paint(2, 12, Some([0, 0, 1, 1])), 0x090807),
         ] {
             gfx.consume_events(&[event(&table, 1, Modify(0, change))]);
             check_state(&gfx).unwrap();
@@ -4019,7 +4024,7 @@ fn cold_sheet_cases(runner: &mut Runner) {
             }
         );
         drop(cell);
-        let expected = [110, 180, 79, 255, 6, 36, 107, 255].to_vec();
+        let expected = [110, 180, 253, 255, 6, 36, 253, 255].to_vec();
         let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
         assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, expected);
         apply(&mut gfx, Canvas(2, (3, 3)));
@@ -4030,7 +4035,7 @@ fn cold_sheet_cases(runner: &mut Runner) {
         model.sizes[1] = (2, 1);
         let mut output = [0, 0, 0, 255].repeat(9);
         output[..4].copy_from_slice(&[128, 128, 128, 0]);
-        output[4..12].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
+        output[4..12].copy_from_slice(&[110, 180, 253, 255, 6, 36, 253, 255]);
         model.layers[2] = Some(output);
         runner.render(&gfx.frame(), &model, &gfx).unwrap();
         gfx.consume_events(&[
@@ -4111,7 +4116,7 @@ fn failed_meido_does_not_replay_on_rebound_pixels() {
     );
     assert_eq!(
         capture.capture(&gfx, b"C").unwrap().unwrap().rgba,
-        [110, 180, 79, 255]
+        [110, 180, 253, 255]
     );
     assert_eq!(capture.snapshot_replays, 0);
     assert!(gfx.images().is_empty() && gfx.copies().is_empty());

@@ -1753,7 +1753,7 @@ mod tests {
             .unwrap()
         };
         assert_eq!(query("MFILE"), Value::Str(b"patch".to_vec()));
-        assert_eq!(query("COLOR"), Value::Int(0x28b4dc));
+        assert_eq!(query("COLOR"), Value::Int(0xdcb428));
     }
 
     #[test]
@@ -2618,8 +2618,8 @@ mod tests {
                 vec![id(b"src"), dest(b"saved"), act(copy, Value::Int(1))],
             ),
         ]);
-        let ink = [110, 180, 79, 255];
-        let half = [61, 108, 67, 255];
+        let ink = [110, 180, 253, 255];
+        let half = [61, 108, 154, 255];
         let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
         let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
         assert_eq!(
@@ -2636,13 +2636,13 @@ mod tests {
             [ink, ink, PAPER, half, ink, ink].concat()
         );
         let transparent = if cold.is_some() {
-            [64, 128, 255, 0]
+            [64, 128, 254, 0]
         } else {
-            [0; 4]
+            [0, 0, 253, 0]
         };
         assert_eq!(
             capture.capture(&gfx, b"font").unwrap().unwrap().rgba,
-            [ink, transparent, [110, 180, 79, 128], ink].concat()
+            [ink, transparent, [110, 180, 253, 128], ink].concat()
         );
         gfx.consume_events(&[
             create(b"font", b"glyph"),
@@ -3663,7 +3663,8 @@ mod tests {
 
     fn masked_transition_store() -> TextureStore {
         let mut store = patch_store(&Surface::new(2, 2, [255; 4]));
-        let mask = [0, 63, 127, 255].map(|r| [r, 11, 230, 255]);
+        // 0.474 CPU compositor samples mask Blue channel (BGRA byte 0); keep R=230 distinct from B.
+        let mask = [0, 64, 128, 255].map(|b| [230, 11, b, 255]);
         store.insert_rgba(b"mask", 2, 2, mask.concat());
         store
     }
@@ -3698,17 +3699,17 @@ mod tests {
                     cg("ID", Value::Str(b"src".to_vec())),
                     cg("FILE", Value::Str(b"patch".to_vec())),
                     cg("TID", Value::Str(b"hidden".to_vec())),
-                    cg("TA", Value::Int(2)),
+                    cg("TA", Value::Int(64)),
                 ],
             ),
         ]);
-        // Halfway through TA=2, red levels 0/63/127/255 leave 255/192/128/0 of 256 steps.
+        // 0.474 LUT at T=128, TA=64: B=0/64 -> 0, B=128 -> 129/256 (128), B=255 -> 255.
         for (i, (t, action, expected)) in [
             (0, None, [0; 4]),
-            (128, None, [254, 191, 128, 0]),
-            (128, Some("HORIZONTAL"), [191, 254, 0, 128]),
-            (128, Some("VERTICAL"), [0, 128, 191, 254]),
-            (128, Some("REVERSE"), [254, 127, 63, 0]),
+            (128, None, [0, 0, 128, 255]),
+            (128, Some("HORIZONTAL"), [0, 0, 255, 128]),
+            (128, Some("VERTICAL"), [255, 128, 0, 0]),
+            (128, Some("REVERSE"), [0, 97, 255, 255]),
             (256, None, [255; 4]),
         ]
         .into_iter()

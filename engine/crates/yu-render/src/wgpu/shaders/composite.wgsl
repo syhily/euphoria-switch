@@ -80,9 +80,9 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         );
     }
     // `CG[MID]`:REA `0x42a862..0x42a88c` — 两层宽高相等时
-    // `target.a = mask.r`(RGB 保持下层原值)。
+    // `target.a = mask.b` (BGRA byte 0 in 0.474 CG[MID], RGB preserved).
     if (u.mode == 3u) {
-        return vec4<f32>(lower.rgb, upper.r);
+        return vec4<f32>(lower.rgb, upper.b);
     }
 
     // ---- MERGE2 ----

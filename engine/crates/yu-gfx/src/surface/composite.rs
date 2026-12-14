@@ -135,8 +135,9 @@ pub fn blend_pixel_shader(
 #[derive(PartialEq)]
 pub(crate) struct TransitionInput {
     pub(crate) mask: FrozenSurface,
-    pub(crate) fade: f64,
+    pub(crate) t: i16,
     pub(crate) ta: i16,
+    pub(crate) layer_a: i16,
 }
 
 #[derive(PartialEq)]
@@ -411,12 +412,13 @@ impl Composite {
                             let mx = i64::from(x + column as u32) - origin.0;
                             let my = i64::from(y + row) - origin.1;
                             let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
-                            let mask_value = (f64::from(mask[0]) + 1.0) / 256.0;
-                            let coverage = ((transition.fade - 0.5 * mask_value)
-                                * f64::from(transition.ta))
-                            .clamp(0.0, 1.0);
-                            let coverage = (coverage * 255.0).round() as u8;
-                            let coverage = mul255(src[3], mul255(alpha, coverage));
+                            let eff = crate::layer::mask_transition_alpha(
+                                mask[2],
+                                transition.t,
+                                transition.ta,
+                                transition.layer_a,
+                            );
+                            let coverage = mul255(src[3], eff);
                             let result =
                                 blend_pixel_shader((*px).try_into().unwrap(), src, coverage, mode);
                             px.copy_from_slice(&result);

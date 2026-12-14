@@ -68,14 +68,24 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     let texel = textureSample(src_texture, src_sampler, in.uv);
     let mask = textureSample(mask_texture, mask_sampler, mask_uv);
-    // 官方遮罩采样约定 `(texel + 1) / 256`(UNORM 值还原成 texel 后 +1),
-    // 不是 /255;见 `j2-micro-trans8` 的 40 格 α 表(DIV-GFX-065 §6)。
-    let mask_texel = select(mask.r, 1.0 - mask.r, (mask_flags & 1) != 0);
-    let mask_value = (mask_texel * 255.0 + 1.0) / 256.0;
-    let coverage = clamp((fade.fade - 0.5 * mask_value) * fade.fade2, 0.0, 1.0);
-    let coverage8 = round(coverage * 255.0);
-    let layer8 = round(fade.alpha * 255.0);
-    let alpha8 = round(layer8 * coverage8 / 255.0);
+    let mask_texel = select(mask.b, 1.0 - mask.b, (mask_flags & 1) != 0);
+    let m = i32(round(mask_texel * 255.0));
+    let t = clamp(i32(round(fade.fade)), 0, 256);
+    let ta = clamp(i32(round(fade.fade2)), 0, 256);
+    let la = clamp(i32(round(fade.alpha * 256.0)), 0, 256);
+    var raw = 0;
+    if (t <= 0 || la <= 0) {
+        raw = 0;
+    } else if (t >= 256) {
+        raw = 256;
+    } else if (ta >= 256) {
+        raw = select(0, 256, m >= 256 - t);
+    } else {
+        let v = ((m * ta) >> 1u) + (ta >> 1u) * t - 128 * ta + t;
+        raw = max(min(v, 255) + 1, 0);
+    }
+    let eff = (raw * la) >> 8u;
+    let alpha8 = select(round((f32(min(eff, 256)) / 256.0) * 255.0), 0.0, eff <= 1);
     let texel8 = round(texel.a * 255.0);
     let src8 = round(texel8 * alpha8 / 255.0);
     return vec4<f32>(texel.rgb, src8 / 255.0);

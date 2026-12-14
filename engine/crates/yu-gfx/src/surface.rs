@@ -417,7 +417,7 @@ impl FrozenSurface {
         debug_assert_eq!(self.canvas(), mask.canvas());
         if let Self::Fill(fill) = mask {
             if fill.covered == fill.canvas {
-                return self.repaint(Paint::Alpha(fill.rgba[0]), None);
+                return self.repaint(Paint::Alpha(fill.rgba[2]), None);
             }
         }
         self.edit_pixels(|target| {
@@ -432,17 +432,18 @@ impl FrozenSurface {
                             + asset.origin.0 as usize)
                             * 4;
                         let end = start + asset.covered.width as usize * 4;
-                        for (red, alpha) in asset.pixels().rgba[start..end]
+                        for (blue, alpha) in asset.pixels().rgba[start..end]
                             .iter()
+                            .skip(2)
                             .step_by(4)
                             .zip(&mut alphas)
                         {
-                            *alpha = *red;
+                            *alpha = *blue;
                         }
                     }
                     Self::Fill(fill) if y < fill.covered.height as usize => {
                         for alpha in alphas.by_ref().take(fill.covered.width as usize) {
-                            *alpha = fill.rgba[0];
+                            *alpha = fill.rgba[2];
                         }
                     }
                     _ => {}

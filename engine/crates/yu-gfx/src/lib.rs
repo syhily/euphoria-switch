@@ -27,10 +27,10 @@ pub use frame::{
 pub use group::GroupDraw;
 pub use host::{GfxHost, LayerCapture};
 pub use layer::{
-    fixed_pipeline_alpha, shader_alpha, Affine, BlendConfidence, BlendFactor, BlendMode, BlendOp,
-    CopyId, EngineValue, FixedPipelineState, ImageFormat, Layer, LayerId, LayerKind, LayerStatus,
-    MovieInfo, MovieOverlay, MovieState, RectI, SizeU32, StageArg, StageOp, StageState,
-    SubtitleOverlay, TextureFactorRule, TextureRef, Transform, Transition,
+    fixed_pipeline_alpha, mask_transition_alpha, shader_alpha, Affine, BlendConfidence,
+    BlendFactor, BlendMode, BlendOp, CopyId, EngineValue, FixedPipelineState, ImageFormat, Layer,
+    LayerId, LayerKind, LayerStatus, MovieInfo, MovieOverlay, MovieState, RectI, SizeU32, StageArg,
+    StageOp, StageState, SubtitleOverlay, TextureFactorRule, TextureRef, Transform, Transition,
 };
 pub use op::{
     CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase,

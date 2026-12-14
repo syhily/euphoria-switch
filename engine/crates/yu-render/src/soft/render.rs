@@ -476,7 +476,7 @@ fn apply_image_op(
                     return Err("gfx.mask.size.mismatch".to_string());
                 }
                 for i in 0..(lower.width as usize * lower.height as usize) {
-                    lower.rgba[i * 4 + 3] = upper.rgba[i * 4];
+                    lower.rgba[i * 4 + 3] = upper.rgba[i * 4 + 2];
                 }
             }
             _ => return Err("gfx.imageop.unsupported".to_string()),
@@ -1735,8 +1735,9 @@ fn draw_transition(
         filter,
         Some(TransitionMask {
             image: mask_ref,
-            fade: transition.fade,
-            fade2: f64::from(transition.ta),
+            t: transition.t,
+            ta: transition.ta,
+            layer_a: layer.alpha,
             transform: transition.mask_transform,
         }),
     );
@@ -2273,9 +2274,11 @@ impl<'a> ImageRef<'a> {
 struct TransitionMask<'a> {
     image: ImageRef<'a>,
 
-    fade: f64,
+    t: i16,
 
-    fade2: f64,
+    ta: i16,
+
+    layer_a: i16,
 
     transform: yu_gfx::MaskTransform,
 }
@@ -2416,15 +2419,10 @@ fn draw_image(
                         )
                     };
                     if mask.transform.reverse {
-                        mask_px[0] = 255 - mask_px[0];
+                        mask_px[2] = 255 - mask_px[2];
                     }
 
-                    let mask_value = (f64::from(mask_px[0]) + 1.0) / 256.0;
-                    let coverage = (mask.fade - 0.5 * mask_value)
-                        .mul_add(mask.fade2, 0.0)
-                        .clamp(0.0, 1.0);
-                    let coverage = (coverage * 255.0).round().clamp(0.0, 255.0) as u8;
-                    mul255(alpha, coverage)
+                    yu_gfx::mask_transition_alpha(mask_px[2], mask.t, mask.ta, mask.layer_a)
                 }
                 None => alpha,
             };

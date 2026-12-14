@@ -2572,8 +2572,8 @@ mod image_glyph_tests {
         let px = &out.rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
         assert_eq!(
             px,
-            [127, 127, 127, 255],
-            "MEIDO 0x40 = 50% (integer division)"
+            [128, 128, 128, 255],
+            "MEIDO 0x40 on 255: 255 - ((255 * 64) >> 7) = 128 per 0x42ef58"
         );
         assert_eq!(
             &out.rgba[0..4],

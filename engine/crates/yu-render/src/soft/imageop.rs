@@ -967,15 +967,29 @@ mod extent_tests {
     }
 
     #[test]
-    fn meido_scales_channels_by_half_byte_ratio() {
+    fn meido_matches_0474_unicorn_vectors() {
         let mut t = Texture {
             width: 1,
             height: 1,
             rgba: vec![100, 100, 100, 255],
         };
         apply_meido(&mut t, 0x00ff_ff00);
+        // 0x42ef58: R/G lerp toward 255 with hi=127 (100 + (155*127>>7) = 253); B lo=128 -> 0.
+        assert_eq!(px(&t, 0, 0), [253, 253, 0, 255]);
 
-        assert_eq!(px(&t, 0, 0), [199, 199, 0, 255], "blue gain 0 ⇒ 0");
+        // Direct BGRA->RGBA check from p0_tone_kernel_vectors.json (SET=0xFFFFFF, 0x4080C0).
+        let mut t2 = Texture {
+            width: 4,
+            height: 1,
+            rgba: vec![
+                128, 64, 0, 7, 255, 128, 127, 200, 250, 100, 10, 0, 1, 0, 255, 255,
+            ],
+        };
+        apply_meido(&mut t2, 0x00ff_ffff);
+        assert_eq!(
+            t2.rgba,
+            vec![254, 253, 253, 7, 255, 254, 254, 200, 254, 253, 253, 0, 253, 253, 255, 255]
+        );
     }
 
     #[test]

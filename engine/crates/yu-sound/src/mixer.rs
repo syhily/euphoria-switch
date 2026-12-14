@@ -3,7 +3,9 @@ use crate::state::{Layer, SoundState};
 const PAN_FULL: i64 = 10_000;
 
 pub fn pan_hundredths_db(pan: i64) -> i64 {
-    let pan = pan.clamp(0, 512);
+    if !(0..=512).contains(&pan) {
+        return 0;
+    }
     let gauge = if pan <= 256 { pan } else { 512 - pan };
     if gauge <= 0 {
         return if pan > 256 { PAN_FULL } else { -PAN_FULL };
@@ -223,4 +225,20 @@ fn lerp(a: i16, b: i16, frac: f32) -> f32 {
     let a = a as f32 / 32768.0;
     let b = b as f32 / 32768.0;
     a * (1.0 - frac) + b * frac
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pan_out_of_range_resets_to_center_per_0474() {
+        assert_eq!(pan_hundredths_db(-1), 0);
+        assert_eq!(pan_hundredths_db(600), 0);
+        assert_eq!(pan_hundredths_db(256), 0);
+        assert_eq!(pan_hundredths_db(0), -10_000);
+        assert_eq!(pan_hundredths_db(512), 10_000);
+        assert_eq!(pan_hundredths_db(128), -1204);
+        assert_eq!(pan_hundredths_db(384), 1204);
+    }
 }

@@ -132,8 +132,16 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     }
     if (u.mode == 3u) {
         let packed = u32(u.amount);
-        let gain = vec3<u32>((packed >> 16u) & 0xFFu, (packed >> 8u) & 0xFFu, packed & 0xFFu);
-        let out = min(rgb * gain / vec3<u32>(0x80u), vec3<u32>(255u));
+        let v = vec3<i32>(
+            i32((packed >> 16u) & 0xFFu),
+            i32((packed >> 8u) & 0xFFu),
+            i32(packed & 0xFFu),
+        );
+        let x = vec3<i32>(rgb);
+        let hi = max(v - vec3<i32>(128), vec3<i32>(0));
+        let lo = max(vec3<i32>(128) - v, vec3<i32>(0));
+        let delta = (((vec3<i32>(255) - x) * hi) >> vec3<u32>(7u)) - ((x * lo) >> vec3<u32>(7u));
+        let out = vec3<u32>((x + delta) & vec3<i32>(255));
         return pack(vec4<u32>(out, px.w));
     }
     // SAIDO(4):0.474 `0x42f7b8`；灰度截断为 RGB 和除以三。

@@ -2536,7 +2536,7 @@ impl GfxState {
                     let Some(v) = int_arg(r.value) else {
                         return Err(arg_type_diag("CGINFO", name, "integer"));
                     };
-                    if v != 0 {
+                    if v != 0 || matches!(name, "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3") {
                         if let Some(pos) = CGINFO_FLAG_ORDER.iter().position(|f| *f == name) {
                             flags |= 1u64 << pos;
                         }
@@ -2762,10 +2762,26 @@ impl GfxState {
         let (x0, y0) = if flag == "COLOR" {
             (0, 0)
         } else {
-            (
-                layer.transform.x.floor() as i64,
-                layer.transform.y.floor() as i64,
-            )
+            let win_w = i64::from(self.config.viewport.width);
+            let win_h = i64::from(self.config.viewport.height);
+            if mx < 0 || my < 0 || mx >= win_w || my >= win_h {
+                return Ok(Value::Int(-1));
+            }
+            let mut ax = layer.transform.x.floor() as i64;
+            let mut ay = layer.transform.y.floor() as i64;
+            let mut cur = self.nodes.get(&layer.id).and_then(|n| n.parent.as_ref());
+            while let Some(pid) = cur {
+                let Some(parent) = self.nodes.get(pid) else {
+                    break;
+                };
+                if parent.parent.is_none() {
+                    break;
+                }
+                ax += parent.layer.transform.x.floor() as i64;
+                ay += parent.layer.transform.y.floor() as i64;
+                cur = parent.parent.as_ref();
+            }
+            (ax, ay)
         };
         let lx = mx - x0;
         let ly = my - y0;
@@ -2803,7 +2819,7 @@ impl GfxState {
                 px = below;
             }
         }
-        let rgb = i64::from(px[0]) | (i64::from(px[1]) << 8) | (i64::from(px[2]) << 16);
+        let rgb = i64::from(px[2]) | (i64::from(px[1]) << 8) | (i64::from(px[0]) << 16);
         let result = match flag {
             "ONMOUSE2" => i64::from(px[3]),
             "ONMOUSE3" => i64::from((rgb as i32) | (i64::from(px[3]) as i32) << 24),
@@ -5098,7 +5114,7 @@ impl GfxState {
         let Some(t) = &layer.transition else {
             return Ok(None);
         };
-        let (Some(fade), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
+        let (Some(_), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
             return Ok(None);
         };
         if !layer.transform.affine.is_default()
@@ -5119,8 +5135,9 @@ impl GfxState {
         }
         Ok(Some(crate::surface::composite::TransitionInput {
             mask,
-            fade,
+            t: t.t,
             ta: t.ta,
+            layer_a: layer.alpha,
         }))
     }
 
@@ -10908,6 +10925,131 @@ mod alpha_zero_leaf_tests {
             before.same_output(&after),
             "re-assigning the tail layer to its own Z leaves frame output unchanged"
         );
+    }
+
+    #[test]
+    fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb() {
+        struct FixedSampler;
+        impl TextureSampler for FixedSampler {
+            fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+                Some(SizeU32 {
+                    width: 4,
+                    height: 4,
+                })
+            }
+            fn sample(&mut self, _: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]> {
+                Some(match (x, y) {
+                    (0, 0) => [0x33, 0x22, 0x11, 0x00],
+                    (1, 1) => [0x66, 0x55, 0x44, 0x80],
+                    (2, 2) => [0x99, 0x88, 0x77, 0xff],
+                    _ => [0, 0, 0, 0],
+                })
+            }
+        }
+        let params = [
+            "ID", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "SET", "SET2",
+        ];
+        let cmd = yu_format::yscm::Command {
+            name: "CGINFO".into(),
+            argc: params.len() as u8,
+            args: params
+                .into_iter()
+                .map(|n| yu_format::yscm::Arg {
+                    name: n.into(),
+                    flag: u8::from(n == "ID"),
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![cmd],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(100, 100)));
+        state.apply_cg_resolved(
+            b"G/",
+            None,
+            &[
+                (std::rc::Rc::from("X"), EngineValue::Int(10), false),
+                (std::rc::Rc::from("Y"), EngineValue::Int(20), false),
+                (std::rc::Rc::from("SX"), EngineValue::Int(40), false),
+                (std::rc::Rc::from("SY"), EngineValue::Int(40), false),
+                (std::rc::Rc::from("Z"), EngineValue::Int(5), false),
+            ],
+        );
+        state.apply_cg_resolved(
+            b"G/L",
+            None,
+            &[
+                (
+                    std::rc::Rc::from("FILE"),
+                    EngineValue::Str(b"img".to_vec()),
+                    false,
+                ),
+                (std::rc::Rc::from("X"), EngineValue::Int(5), false),
+                (std::rc::Rc::from("Y"), EngineValue::Int(6), false),
+                (std::rc::Rc::from("Z"), EngineValue::Int(10), false),
+            ],
+        );
+        let q = |flag: &str, x: i64, y: i64| {
+            let slot = |n: &str| {
+                table
+                    .params("CGINFO")
+                    .unwrap()
+                    .iter()
+                    .position(|p| p.name == n)
+                    .unwrap() as u8
+            };
+            let args = vec![
+                yu_rt::event::ArgValue {
+                    slot: slot("ID"),
+                    value: Value::Str(b"G/L".to_vec()),
+                    offset: false,
+                    reference: None,
+                },
+                yu_rt::event::ArgValue {
+                    slot: slot(flag),
+                    value: Value::Int(i64::from(flag == "COLOR")),
+                    offset: false,
+                    reference: None,
+                },
+                yu_rt::event::ArgValue {
+                    slot: slot("SET"),
+                    value: Value::Int(x),
+                    offset: false,
+                    reference: None,
+                },
+                yu_rt::event::ArgValue {
+                    slot: slot("SET2"),
+                    value: Value::Int(y),
+                    offset: false,
+                    reference: None,
+                },
+            ];
+            state
+                .query_info_with("CGINFO", &args, Some(&mut FixedSampler))
+                .unwrap()
+        };
+        // World (15,26) -> local (0,0) = RGBA(0x33,0x22,0x11,0x00) -> 0x332211 (B|G<<8|R<<16).
+        assert_eq!(q("ONMOUSE", 15, 26), Value::Int(0x332211));
+        assert_eq!(q("ONMOUSE2", 15, 26), Value::Int(0));
+        assert_eq!(q("ONMOUSE", 16, 27), Value::Int(0x665544));
+        assert_eq!(q("ONMOUSE2", 16, 27), Value::Int(0x80));
+        assert_eq!(
+            q("ONMOUSE3", 16, 27),
+            Value::Int(0x80665544u32 as i32 as i64)
+        );
+        assert_eq!(q("ONMOUSE", 17, 28), Value::Int(0x998877));
+        assert_eq!(q("ONMOUSE2", 17, 28), Value::Int(0xff));
+        assert_eq!(q("ONMOUSE", 14, 26), Value::Int(-1));
+        assert_eq!(q("ONMOUSE", 100, 26), Value::Int(-1));
+        assert_eq!(q("ONMOUSE", -1, 26), Value::Int(-1));
+        assert_eq!(q("COLOR", 1, 1), Value::Int(0x665544));
     }
 
     #[test]

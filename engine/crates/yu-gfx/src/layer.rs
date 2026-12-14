@@ -854,16 +854,47 @@ impl Default for Transition {
 
 impl Transition {
     pub fn fade_value(&self) -> Option<f64> {
-        if self.ta < 1 {
+        if self.ta < 0 {
             return None;
         }
-        let ta = f64::from(self.ta);
-        let denom = 256.0 / (256.0 / ta + 128.0);
-        Some(f64::from(self.t) / denom * (1.0 / 256.0))
+        Some(f64::from(self.t.clamp(0, 256)))
     }
 
     pub fn is_complete(&self) -> bool {
         self.t >= 256
+    }
+}
+
+/// YU-RIS 0.474 CPU compositor (`0x421911`) mask transition weight in `0..=255`
+/// derived from the `0x767060` LUT for mask blue channel `mask_b`, progress `t`
+/// (`0..=256`), softness `ta` (`0..=256`), and layer alpha `layer_a` (`0..=256`).
+pub fn mask_transition_alpha(mask_b: u8, t: i16, ta: i16, layer_a: i16) -> u8 {
+    let t = i32::from(t.clamp(0, 256));
+    let la = i32::from(layer_a.clamp(0, 256));
+    if t <= 0 || la <= 0 {
+        return 0;
+    }
+    let raw = if t >= 256 {
+        256
+    } else {
+        let ta = i32::from(ta.clamp(0, 256));
+        let m = i32::from(mask_b);
+        if ta >= 256 {
+            if m < 256 - t {
+                0
+            } else {
+                256
+            }
+        } else {
+            let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
+            (v.min(255) + 1).max(0)
+        }
+    };
+    let eff = (raw * la) >> 8;
+    if eff <= 1 {
+        0
+    } else {
+        ((f64::from(eff.min(256)) / 256.0) * 255.0).round() as u8
     }
 }
 

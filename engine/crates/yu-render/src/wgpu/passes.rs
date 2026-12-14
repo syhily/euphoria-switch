@@ -382,7 +382,7 @@ impl Planner<'_> {
             | (i32::from(transition.mask_transform.flip_h) << 1)
             | (i32::from(transition.mask_transform.flip_v) << 2);
         let uniform_values: Vec<f32> = vec![
-            transition.fade as f32,
+            f32::from(transition.t),
             f32::from(transition.ta),
             sa,
             mask_flags as f32,
