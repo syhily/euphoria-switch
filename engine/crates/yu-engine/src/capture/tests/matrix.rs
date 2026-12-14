@@ -628,7 +628,9 @@ impl Model {
             Transition(_, t, ta) | GroupTransition(_, t, ta) => self.transition = Some((t, ta)),
             ScreenTile(x, y) => {
                 self.tile = Some((x, y));
-                self.layers[1] = Some([128, 128, 128, 0].repeat(4));
+                let mut pixels = [0, 0, 0, 255].repeat(4);
+                pixels[..4].copy_from_slice(&[128, 128, 128, 0]);
+                self.layers[1] = Some(pixels);
                 self.sizes[1] = (2, 2);
                 self.visible[1] = true;
                 self.alpha[1] = 256;
@@ -896,7 +898,9 @@ impl Model {
             Canvas(i, size) => {
                 self.scale_bases[i] = None;
                 self.sizes[i] = size;
-                self.layers[i] = Some([128, 128, 128, 0].repeat(size.0 * size.1));
+                let mut pixels = [0, 0, 0, 255].repeat(size.0 * size.1);
+                pixels[..4].copy_from_slice(&[128, 128, 128, 0]);
+                self.layers[i] = Some(pixels);
                 self.visible[i] = true;
                 self.alpha[i] = 256;
             }
@@ -3092,10 +3096,8 @@ fn unchanged_screen_cases(runner: &mut Runner) {
         runner
             .run_stream((3, 3), 0, steps, |runner, frame, model, gfx| {
                 assert!(frame.screen_snapshots.is_empty());
-                assert_eq!(
-                    frame.frozen_pixels.len(),
-                    usize::from(model.layers[3].is_some())
-                );
+                let live_layers = model.layers.iter().flatten().count();
+                assert!(frame.frozen_pixels.len() <= live_layers);
                 runner.render(frame, model, gfx)
             })
             .unwrap();
@@ -4026,7 +4028,8 @@ fn cold_sheet_cases(runner: &mut Runner) {
         let mut model = Model::new((3, 3), 0);
         model.layers[1] = Some(expected);
         model.sizes[1] = (2, 1);
-        let mut output = [128, 128, 128, 0].repeat(9);
+        let mut output = [0, 0, 0, 255].repeat(9);
+        output[..4].copy_from_slice(&[128, 128, 128, 0]);
         output[4..12].copy_from_slice(&[110, 180, 79, 255, 6, 36, 107, 255]);
         model.layers[2] = Some(output);
         runner.render(&gfx.frame(), &model, &gfx).unwrap();

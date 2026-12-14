@@ -2759,8 +2759,14 @@ impl GfxState {
             my = v;
         }
 
-        let x0 = layer.transform.x.floor() as i64;
-        let y0 = layer.transform.y.floor() as i64;
+        let (x0, y0) = if flag == "COLOR" {
+            (0, 0)
+        } else {
+            (
+                layer.transform.x.floor() as i64,
+                layer.transform.y.floor() as i64,
+            )
+        };
         let lx = mx - x0;
         let ly = my - y0;
         if lx < 0 || ly < 0 || lx >= i64::from(display.width) || ly >= i64::from(display.height) {
@@ -4356,6 +4362,9 @@ impl GfxState {
                 }
             }
         }
+        if empty_file {
+            self.publish_empty_file_canvas(&parsed.path);
+        }
         self.record_mask_op(&parsed.path, params);
 
         if cg_file_trace() {
@@ -4380,6 +4389,48 @@ impl GfxState {
                 );
             }
         }
+    }
+
+    fn publish_empty_file_canvas(&mut self, path: &LayerId) {
+        let Some(size) = self
+            .nodes
+            .get(path)
+            .and_then(|node| node.layer.image_size())
+        else {
+            return;
+        };
+        let count = u64::from(size.width) * u64::from(size.height);
+        if !(2..=128 * 1024 * 1024 / 4).contains(&count) {
+            return;
+        }
+        let mut rgba = [0, 0, 0, 255].repeat(count as usize);
+        rgba[..4].copy_from_slice(&[128, 128, 128, 0]);
+        let pixels = std::rc::Rc::new(crate::surface::Texture {
+            width: size.width,
+            height: size.height,
+            rgba,
+        });
+        let Some(asset) = crate::FrozenAsset::from_pixels(std::rc::Rc::default(), pixels) else {
+            return;
+        };
+        let id = CopyId(self.next_copy());
+        self.frozen_pixels.insert(
+            id,
+            FrozenVersion {
+                owner: path.clone(),
+                surface: crate::FrozenSurface::Asset(asset),
+                tinted_glyph: false,
+            },
+        );
+        let layer = Arc::make_mut(
+            &mut self
+                .nodes
+                .get_mut(path)
+                .expect("empty file layer exists")
+                .layer,
+        );
+        layer.texture = TextureRef::Snapshot(id);
+        layer.fill = None;
     }
 
     fn record_mask_op(
@@ -6643,6 +6694,9 @@ impl GfxState {
             (_, _, SurfaceEdit::Meido(_)) => {
                 match self.freeze_glyph_input(target, CopyRegion::Full) {
                     Ok(surface) => surface,
+                    Err(()) if self.layer_surface(target).is_some() => {
+                        return false;
+                    }
                     Err(()) => {
                         self.push_diag(
                             "CGACT",

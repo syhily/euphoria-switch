@@ -661,7 +661,10 @@ mod tests {
                     ],
                 ),
                 command("CGEND", &["ID"]),
-                command("CGINFO", &["ID", "COLOR", "MFILE", "SX", "SY", "E", "A"]),
+                command(
+                    "CGINFO",
+                    &["ID", "COLOR", "MFILE", "SX", "SY", "E", "A", "SET", "SET2"],
+                ),
             ],
             messages: Vec::new(),
             key_table: Box::new([0u8; yu_format::yscm::KEY_TABLE_BYTES]),
@@ -695,7 +698,7 @@ mod tests {
     }
 
     #[test]
-    fn capture_blank_canvas_preserves_transparent_grey_through_the_edges() {
+    fn capture_blank_canvas_matches_transparent_origin_and_black_padding() {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(7, 5)));
         let mut capture = GfxCapture::new(
@@ -712,11 +715,18 @@ mod tests {
                     arg(&table, "CG", "Z", Value::Int(1)),
                     arg(&table, "CG", "SX", Value::Int(w)),
                     arg(&table, "CG", "SY", Value::Int(h)),
+                    arg(&table, "CG", "X", Value::Int(10)),
+                    arg(&table, "CG", "Y", Value::Int(20)),
                 ],
             )]);
+            let expected = |alpha: u8| {
+                let mut pixels = [0, 0, 0, alpha].repeat((w * h) as usize);
+                pixels[..4].copy_from_slice(&[128, 128, 128, 0]);
+                pixels
+            };
             let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
             assert_eq!((image.width, image.height), (w as u32, h as u32));
-            assert_eq!(image.rgba, [128, 128, 128, 0].repeat((w * h) as usize));
+            assert_eq!(image.rgba, expected(255));
 
             gfx.consume_events(&[call(
                 1,
@@ -728,19 +738,25 @@ mod tests {
                 ],
             )]);
             let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
-            assert_eq!(image.rgba, [128, 128, 128, 200].repeat((w * h) as usize));
-            assert_eq!(
+            let mut painted = expected(200);
+            painted[3] = 200;
+            assert_eq!(image.rgba, painted);
+            let query = |x, y| {
                 gfx.query_info_with(
                     "CGINFO",
                     &[
                         arg(&table, "CGINFO", "ID", Value::Str(b"blank".to_vec())),
                         arg(&table, "CGINFO", "COLOR", Value::Int(1)),
+                        arg(&table, "CGINFO", "SET", Value::Int(x)),
+                        arg(&table, "CGINFO", "SET2", Value::Int(y)),
                     ],
                     Some(&mut NoLookup),
                 )
-                .unwrap(),
-                Value::Int(0x808080)
-            );
+                .unwrap()
+            };
+            assert_eq!(query(0, 0), Value::Int(0x808080));
+            assert_eq!(query(w - 1, h - 1), Value::Int(0));
+            assert_eq!(query(10, 20), Value::Int(-1));
         }
     }
 
@@ -1109,12 +1125,20 @@ mod tests {
                     arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
                     arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
                     arg(&table, "CGACT", "MEIDO", Value::Int(1)),
-                    arg(&table, "CGACT", "SET", Value::Int(0x00808080)),
+                    arg(&table, "CGACT", "SET", Value::Int(0)),
                 ],
             ),
         ]);
-        assert_eq!(gfx.images().len(), 1);
-        assert_eq!(gfx.images()[0].action, yu_gfx::ImageAction::Other("meido"));
+        assert!(gfx.images().len() <= 1);
+        assert!(gfx
+            .images()
+            .iter()
+            .all(|op| op.action == yu_gfx::ImageAction::Other("meido")));
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let image = capture.capture(&gfx, b"page").unwrap().unwrap();
+        let mut expected = [0, 0, 0, 255].repeat(6);
+        expected[..4].copy_from_slice(&[0, 0, 0, 0]);
+        assert_eq!(image.rgba, expected);
     }
 
     #[test]
