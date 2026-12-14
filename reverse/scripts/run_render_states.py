@@ -46,3 +46,12 @@ for mode in range(0,10):
 with (EVIDENCE_ROOT/'render_state_vectors.json').open('w') as f:json.dump(out,f,indent=2)
 print(json.dumps({k:{'src':v['srcblend'],'dst':v['destblend'],'op':v['blendop'],'samplers':v['samplers'],'fvf':v['fvf'],'decl':v['declaration'],'ps':v['pixel_shader']} for k,v in out.items()},indent=2))
 print(f'render state vectors: {len(out)}/{len(out)} passed')
+
+# Blend factor/op table read by yu-gfx (layer.rs::tests::blend_factors_match_0474_presenter_states):
+# mode, SRCBLEND, DESTBLEND, BLENDOP as the presenter programs them; `-` = no SetRenderState issued.
+with (EVIDENCE_ROOT/'render_state_table.tsv').open('w') as f:
+    f.write('mode\tsrcblend\tdestblend\tblendop\n')
+    for mode in range(10):
+        r=out[f'mode_{mode}']
+        row=lambda key: str(r[key][0]) if r[key] else '-'
+        f.write(f"{mode}\t{row('srcblend')}\t{row('destblend')}\t{row('blendop')}\n")

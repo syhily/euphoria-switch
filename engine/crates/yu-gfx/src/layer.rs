@@ -1041,3 +1041,43 @@ impl Layer {
         self.refresh_status();
     }
 }
+
+#[cfg(test)]
+mod blend_table_tests {
+    use super::*;
+
+    #[test]
+    fn blend_factors_match_0474_presenter_states() {
+        // reverse/evidence/render_state_table.tsv: the SetRenderState values the real presenter
+        // (FUN_0040d040) programs for MODE 0..9 (RE-EUPHORIA.md §8.1). Modes 4 and 8 issue no
+        // blend states at all; the port renders them as Normal (engine_effective), which this
+        // table only documents.
+        let mut rows = 0;
+        for line in include_str!("../../../../reverse/evidence/render_state_table.tsv")
+            .lines()
+            .skip(1)
+        {
+            let mut fields = line.split('\t');
+            let code: u8 = fields.next().unwrap().parse().unwrap();
+            let src = fields.next().unwrap();
+            let dst = fields.next().unwrap();
+            let op = fields.next().unwrap();
+            let state = BlendMode::from_code(i64::from(code))
+                .unwrap()
+                .fixed_state()
+                .unwrap();
+            if src == "-" {
+                assert!(matches!(
+                    BlendMode::from_code(i64::from(code)),
+                    Some(BlendMode::Divide | BlendMode::Difference)
+                ));
+            } else {
+                assert_eq!(state.src_blend.d3d_code().to_string(), src, "MODE {code}");
+                assert_eq!(state.dst_blend.d3d_code().to_string(), dst, "MODE {code}");
+                assert_eq!(state.blend_op.d3d_code().to_string(), op, "MODE {code}");
+            }
+            rows += 1;
+        }
+        assert_eq!(rows, 10);
+    }
+}

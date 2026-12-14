@@ -1407,7 +1407,10 @@ not as a subtree invalidation.
 ### 8.1 Blend modes (`MODE`) in the presenter `FUN_0040d040` [S, U]
 
 `reverse/evidence/render_state_vectors.json` (`run_render_states.py`) executes the real presenter with
-a stubbed D3D9 device for MODE 0–9 and records the `SetRenderState`/sampler/texture-stage calls.
+a stubbed D3D9 device for MODE 0–9 and records the `SetRenderState`/sampler/texture-stage calls;
+`render_state_table.tsv` (same suite) holds the SRCBLEND/DESTBLEND/BLENDOP triple per mode and is read
+mechanically by `yu-gfx` (`layer.rs::blend_factors_match_0474_presenter_states`, MODE 4/8 issue no
+states and the port renders them as Normal).
 
 The per-layer draw reads the mode byte (`img+0x7f`) and programs D3D9 render states (`SetRenderState`,
 vtable +0xe4). In D3D9: `SRCBLEND = 0x13`, `DESTBLEND = 0x14`, `BLENDOP = 0xab` (ADD=1, SUBTRACT=2,
