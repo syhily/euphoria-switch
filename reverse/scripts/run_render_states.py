@@ -5,9 +5,9 @@ from uc_cgact import CGAct
 from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_ESI,UC_X86_REG_EDI
 class Dev(CGAct):
  def __init__(self):
-  super().__init__();self.states=[];self.samplers=[];self.stages=[];self.draws=[]
+  super().__init__();self.states=[];self.samplers=[];self.stages=[];self.draws=[];self.fvf=[];self.decl=[];self.vs=[];self.ps=[]
   self.VT=0x15000000;self.u.mem_map(self.VT,0x100000);self.TEXVT=self.VT+0x400;self.u.mem_map(0x15300000,0x20000);self.TEX=0x15300000;self.DEV=0x15310000
-  self.slots={0x90:12,0xa4:4,0xa8:4,0xac:28,0xd0:12,0xe4:12,0x104:12,0x108:16,0x10c:16,0x110:8,0x14c:20,0x1ac:8,0x1b4:16}
+  self.slots={0x44:20,0x5c:36,0x94:12,0xa4:4,0xa8:4,0xac:28,0xe4:12,0x104:12,0x108:16,0x10c:16,0x114:16,0x14c:20,0x15c:8,0x164:8,0x170:8,0x178:16,0x1ac:8,0x1b4:16}
   self.stubs={}
   for i,(off,args) in enumerate(self.slots.items()):
    addr=0x15010000+i*0x10;self.u.mem_write(addr,b'\x31\xc0\xc2'+struct.pack('<H',args));self.e.p32(self.VT+off,addr);self.stubs[addr]=off
@@ -16,8 +16,12 @@ class Dev(CGAct):
   if a in self.stubs:
    off=self.stubs[a];esp=u.reg_read(UC_X86_REG_ESP)
    if off==0xe4:self.states.append((self.r32(esp+8),self.r32(esp+0xc)))
-   elif off==0x108:self.samplers.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x10)))
+   elif off==0x114:self.samplers.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x10)))
    elif off==0x10c:self.stages.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x10)))
+   elif off==0x164:self.fvf.append(self.r32(esp+8))
+   elif off==0x15c:self.decl.append(self.r32(esp+8))
+   elif off==0x170:self.vs.append(hex(self.r32(esp+8)))
+   elif off==0x1ac:self.ps.append(hex(self.r32(esp+8)))
    elif off==0x14c:self.draws.append((self.r32(esp+8),self.r32(esp+0xc),self.r32(esp+0x14)))
    return
   super().code(u,a,s,d)
@@ -35,10 +39,10 @@ for mode in range(0,10):
  d=Dev();d.run(mode)
  picked={(s,v) for s,v in d.states if s in (19,20,171)}
  src=[v for s,v in d.states if s==19];dst=[v for s,v in d.states if s==20];op=[v for s,v in d.states if s==171]
- rec={'render_states':d.states,'samplers':d.samplers,'texture_stage':d.stages,'draws':d.draws,'srcblend':src,'destblend':dst,'blendop':op}
+ rec={'render_states':d.states,'samplers':d.samplers,'texture_stage':d.stages,'draws':d.draws,'fvf':d.fvf,'declaration':d.decl,'vertex_shader':d.vs,'pixel_shader':d.ps,'srcblend':src,'destblend':dst,'blendop':op}
  out[f'mode_{mode}']=rec
  if mode in expect:
   e=expect[mode];assert (src[-1],dst[-1],op[-1])==e,(mode,src,dst,op)
 with (EVIDENCE_ROOT/'render_state_vectors.json').open('w') as f:json.dump(out,f,indent=2)
-print(json.dumps({k:{'src':v['srcblend'],'dst':v['destblend'],'op':v['blendop'],'samplers':v['samplers']} for k,v in out.items()},indent=2))
+print(json.dumps({k:{'src':v['srcblend'],'dst':v['destblend'],'op':v['blendop'],'samplers':v['samplers'],'fvf':v['fvf'],'decl':v['declaration'],'ps':v['pixel_shader']} for k,v in out.items()},indent=2))
 print(f'render state vectors: {len(out)}/{len(out)} passed')

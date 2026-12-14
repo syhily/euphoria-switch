@@ -73,6 +73,12 @@
         84
       ]
     ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
+    ],
     "srcblend": [
       5
     ],
@@ -152,6 +158,12 @@
         2,
         84
       ]
+    ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
     ],
     "srcblend": [
       5
@@ -237,6 +249,12 @@
         2,
         84
       ]
+    ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
     ],
     "srcblend": [
       1
@@ -342,6 +360,12 @@
         84
       ]
     ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
+    ],
     "srcblend": [
       1
     ],
@@ -362,6 +386,12 @@
         2,
         84
       ]
+    ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
     ],
     "srcblend": [],
     "destblend": [],
@@ -457,6 +487,12 @@
         84
       ]
     ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
+    ],
     "srcblend": [
       10
     ],
@@ -541,6 +577,12 @@
         2,
         84
       ]
+    ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
     ],
     "srcblend": [
       2
@@ -646,6 +688,12 @@
         84
       ]
     ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
+    ],
     "srcblend": [
       2
     ],
@@ -666,6 +714,12 @@
         2,
         84
       ]
+    ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
     ],
     "srcblend": [],
     "destblend": [],
@@ -745,6 +799,12 @@
         2,
         84
       ]
+    ],
+    "fvf": [],
+    "declaration": [],
+    "vertex_shader": [],
+    "pixel_shader": [
+      "0x0"
     ],
     "srcblend": [
       10

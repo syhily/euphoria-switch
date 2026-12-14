@@ -1276,7 +1276,9 @@ Executing `0x40d040` against a fake device records exactly the table above for m
 7 and 9: `(SRCBLEND, DESTBLEND, BLENDOP)` are `(5,6,1)`, `(5,2,1)`, `(1,4,3)`, `(1,3,1)`, `(10,2,1)`,
 `(2,2,5)`, `(2,2,4)` and `(10,4,1)` (`render_state_vectors.json`). Modes 4 and 8 set none of these
 states and take the shader path. Each tile is submitted with `DrawPrimitiveUP(TRIANGLESTRIP, 2, data,
-0x54)` — two triangles (four vertices), stride 84; no `SetSamplerState` call appears in this path.
+0x54)` — two triangles (four vertices), stride 84. The function issues `SetPixelShader(0)`, but no
+`SetSamplerState` (`0x114`), `SetFVF` (`0x164`) or `SetVertexDeclaration` (`0x15c`) call appears; those
+must be set by the surrounding device setup.
 
 **Corpus usage [C]:** 36 `CG` sites in Euphoria specify `MODE` (7 distinct static keyword sets); the
 18 literal sites are all `MODE=1` (`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_opsnow.yst`
@@ -1296,7 +1298,7 @@ listed here so they are not mistaken for verified rules.
 | Per-tile draw geometry | `0x40d040` | The draw is `TRIANGLESTRIP`, 2 primitives, 4 vertices, stride `0x54`; the mapping of `img+0x1b0/+0x1b8/+0x1c0/+0x1c8` (hundredths) to the four vertex positions, `img+0x78` to vertex colour, and the UV pair are still unknown |
 | Group/window transform | not located | SX/SY/TSX/TSY composition, rotation, clipping and the coordinate space in which child X/Y are expressed |
 | Draw order / Z | not located | traversal order of the layer tree and how Z is sorted across siblings and groups |
-| Sampler/filter states | not observed in `0x40d040` | point vs linear min/mag/mip filters and addressing mode; no `SetSamplerState` call was recorded, so it is set elsewhere or left at the default |
+| Sampler/filter states | `0x114` not called by `0x40d040` | point vs linear min/mag/mip filters and addressing mode; no `SetSamplerState` call was recorded, so it is set by the surrounding setup or left at the default |
 | Present scaling | `0x41127c` | fullscreen modes `0x7e046c` 0–3, window/game sizes `0x7e0444/448/454/458`, centering and the final shader quad |
 
 The dirty-rect side (§8.1a) is dynamically closed. The remaining items require stubbing the D3D9 device
