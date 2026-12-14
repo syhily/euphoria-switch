@@ -54,8 +54,8 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Mark node + ancestors dirty | `0x426b68` | — | |
 | Image object ctor (0x600 B) | `0x45c7d4` (alloc via `0x403230`) | `0x45e9c4` (zeroed alloc `0x4032d4`) | |
 | CG layer creation helper (allocs 0x38 node + 0x600 image) | `0x433699` | `0x45af5b` | |
-| Layer lookup by path | `0x422b61` | `0x421d1c` | |
-| Image load (`FILE=`) | `0x42306c` | `0x423145` | decoders inside |
+| Layer lookup by path | `0x422b61` | `0x423145` | (corrected: `0x421d1c` is the E-flag setter) |
+| Image load (`FILE=`) | `0x42306c` | `0x423650` | decoders inside |
 | CG / CGACT / CGEND / CGINFO | `0x42041c` / `0x426fd4` / `0x437400` / `0x437600` | `0x420900` / `0x426a20` / `0x436f14` / `0x437114` | |
 | CGEND release (refcount) | `0x4374f8` | `0x43700c` | |
 | Image-op dispatcher | `0x429f19` | `0x4299a1` | §7.2 |
@@ -115,7 +115,10 @@ image object (0x600 bytes, zero-initialised by ctor):
   +0x50 (u64)     reference count
   SDK: +0x60 x, +0x68 y, +0x70 w, +0x74 h, +0x78 layer alpha (u16, 0x100 = opaque), +0x7a second alpha,
        +0x7e "may contain transparency" flag, +0x90 pixel buffer (BGRA, pitch = w*4), +0x99 "virtual resize" flag
-  Game: x/y/w/h at +0x68/+0x70/+0x78/+0x7c, flag at +0x87, buffer and +0x99 unchanged
+  Game: every field from w onward lies 8 bytes higher — x/y +0x68/+0x70, w/h +0x78/+0x7c, alpha +0x80,
+        second alpha +0x82, transparency flag +0x86, mode +0x87, E +0x89; buffer +0x90 and +0x99 unchanged
+        (paired field accesses of the dispatcher, CGACT, MERGE and SIZE handlers, §15.1b; the game
+        harness in uc_cgact_game.py runs on exactly these offsets)
 ```
 
 The buffer is `malloc`/`HeapAlloc` memory; nothing in the engine reads pixels from D3D surfaces
@@ -694,7 +697,9 @@ are harness artefacts, not game behaviour.
 | `MEIDO`/`AKARUSA`/`SAIDO` (24), `REVERSE` (4) | SET 0/32/128/200/255 |
 | `TRANSITION` (1) | SET 0/63/127/128/200/255 onto a third target layer |
 
-`CGACT[ID=A COPY2=1]` without `ID2` is rejected with engine error `0x18bb0`. The Rust consumer
+The same 97 cases executed on `game/euphoriaHD.exe` produce identical rows
+(`cgact_pixels_game.tsv`, §15.1b). `CGACT[ID=A COPY2=1]` without `ID2` is rejected with engine error
+`0x18bb0`. The Rust consumer
 (`capture::tests::cgact_pixels_match_0474_unicorn_vectors`, `gpu_…` ignored) replays each command
 through `CG`/`CGACT` and reads the buffer back through a `COPY2` snapshot: soft 97/97, wgpu 97/97.
 Writing this consumer found and fixed three divergences: partial `RECTPAINT` regions were dropped as
@@ -2046,7 +2051,29 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | `DIV-GFX-076` in-place TEXT ↔ image op order | Text is pixels in the layer buffer; page break wipes the whole layer (`0x404828`) | Same (`0x4048d8`) | Single-surface ordered writes confirmed. |
 | `DIV-GFX-082` UTF-8 localized build | Official build is CP932; our port uses GBK/UTF-8 translation data | Same | Port-specific patch, not an engine rule. |
 
-### 15.1b Game-build verification of the remaining handlers [S]
+### 15.1b Game-build verification of the remaining handlers [S, U]
+
+**Executed on the game build [U].** `reverse/scripts/run_cgact_pixels.py` runs its 97 command-level
+pixel vectors on `game/euphoriaHD.exe` as well (`uc_cgact_game.py`, the address-for-address twin of
+the SDK harness) and asserts every row identical: `reverse/evidence/cgact_pixels_game.tsv`. No
+game address in that harness is a guess. `reverse/scripts/map_sdk_to_game.py` turns each SDK function
+body into a byte pattern with every relocated byte wildcarded (`call/jcc rel32`, absolute
+`imm32`/`disp32`), finds the unique match in the game `.text`, and pairs the absolute operands of the
+two copies instruction by instruction (`reverse/evidence/sdk_game_map.json`, `map_calls.py` for
+relative callees); that is where the game data addresses come from (ctx `0x7e4474`, pc `0x7e4488`,
+decoder tables `0x7e4490..0x7e449c`, evaluator dispatch base `0x7e45e4`, tag table `0x79ac00`
+(`eval_tags_game.json`), int/str tables `0x662020/0x6628a0/0x662a40`, worker job `0x793204`,
+events `0x794c00..0x794e00`, `SetEvent`/`WaitForSingleObject` IAT `0x570240/0x57023c`, worker gate
+`0x5976f4`, CPU bytes `0x5b44ec/f0`, CRT function pointers `0x5b4480..0x5b448c`). Functions whose
+prologue changed (CGACT entry `0x426a20`, decoder `0x420415`, lookup `0x423145`, loader `0x423650`,
+evaluators `0x41dd74/0x41dda4/0x41de24`, engine init `0x4032f8`/`0x454f2c`, worker loop `0x41cfc0`,
+nearest worker `0x41dad0`, RESIZE `0x436b21`, MERGE/MERGE2 `0x4355a4/0x435b44`, release `0x43700c`)
+were located by matching their bodies from a small offset and confirmed by the paired operands. Two
+facts the run established that static comparison had not: the **game image struct shifts `w/h/alpha/
+flag/E` by +8** (`+0x78/+0x7c/+0x80/+0x86/+0x89`; the buffer pointer stays at `+0x90`, §2), and the
+game evaluator dispatch is `call *0x7e45e4(,type,4)` while the startup fills slot 19 (`0x7e4630`)
+with `0x41dd40` (the string evaluator). The same run also corrected two rows of the §1 map (lookup
+`0x423145`, loader `0x423650`).
 
 All graphics conclusions now have a verified game-build counterpart:
 

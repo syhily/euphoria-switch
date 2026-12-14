@@ -207,32 +207,27 @@ mod tests {
             width: 3,
             height: 1,
         };
-        for (fx, expected) in [(0, 0), (10, 2), (20, 5), (30, 8), (40, 11), (50, 15), (60, 17), (70, 20)] {
-            let out = bilinear_hundredths(
-                &src,
-                one,
-                [fx, 0, fx + 100, 100],
-                ScaleProfile::Modern,
-            );
+        for (fx, expected) in [
+            (0, 0),
+            (10, 2),
+            (20, 5),
+            (30, 8),
+            (40, 11),
+            (50, 15),
+            (60, 17),
+            (70, 20),
+        ] {
+            let out = bilinear_hundredths(&src, one, [fx, 0, fx + 100, 100], ScaleProfile::Modern);
             assert_eq!(out[0], expected, "rx=100 FX={fx}");
         }
         for (fx, expected) in [(0, [0, 15, 30]), (33, [9, 24, 39]), (50, [15, 30, 45])] {
-            let out = bilinear_hundredths(
-                &src,
-                three,
-                [fx, 0, fx + 100, 100],
-                ScaleProfile::Modern,
-            );
+            let out =
+                bilinear_hundredths(&src, three, [fx, 0, fx + 100, 100], ScaleProfile::Modern);
             let got: Vec<u8> = out.chunks_exact(4).map(|px| px[0]).collect();
             assert_eq!(got, expected, "rx=100 -> 3x1 FX={fx}");
         }
         for (fx, expected) in [(0, 0), (25, 15), (50, 30), (75, 45)] {
-            let out = bilinear_hundredths(
-                &src,
-                one,
-                [fx, 0, fx + 200, 100],
-                ScaleProfile::Modern,
-            );
+            let out = bilinear_hundredths(&src, one, [fx, 0, fx + 200, 100], ScaleProfile::Modern);
             assert_eq!(out[0], expected, "rx=200 FX={fx}");
         }
     }

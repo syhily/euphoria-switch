@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Map SDK function addresses to the game build (euphoriaHD.exe) by masked byte matching.
+
+For every SDK address the Unicorn harnesses rely on, the function body (up to the `int3`
+padding or the next known function) is turned into a regular expression in which every
+relocated byte is a wildcard: `call/jcc rel32` displacements and absolute `imm32`/`disp32`
+operands. The game `.text` is searched for a unique match; the match is then verified by
+disassembling both copies and comparing the normalized instruction sequences. For every
+absolute operand the game counterpart is recorded as well, which is how the harness data
+addresses (engine globals) are derived instead of being guessed.
+
+Output: reverse/evidence/sdk_game_map.json {sdk: {"game": 0x.., "len": n, "operands": {sdk_abs: game_abs}}}
+"""
+import json
+import re
+import struct
+
+import pefile
+from capstone import CS_ARCH_X86, CS_MODE_32, CS_OPT_SYNTAX_INTEL, Cs
+from capstone.x86 import X86_OP_IMM, X86_OP_MEM
+
+from common import EVIDENCE_ROOT, REVERSE_ROOT, SDK_EXE
+
+GAME_EXE = REVERSE_ROOT.parent / "game" / "euphoriaHD.exe"
+
+# Harness entry points (uc_kernels, uc_cgact, uc_cg, uc_compositor, run_cgact_pixels).
+SDK_FUNCTIONS = [
+    0x401780, 0x4019A0, 0x401A88, 0x403184, 0x403254, 0x408320, 0x41D890, 0x41D8C0, 0x41D940,
+    0x422B61, 0x426FD4, 0x429F19, 0x42BA64, 0x430838, 0x435AC4, 0x43605C, 0x437019, 0x453650,
+    0x458CD5, 0x45F17C, 0x45F3DF, 0x40CCBC, 0x42306C, 0x4374F8, 0x426C70, 0x40FC74, 0x41004C,
+    0x410C34, 0x40CA40, 0x41D5EC, 0x41D2F8, 0x41CFFC, 0x41CF04, 0x41CDC4, 0x41CCCC, 0x41CB9C,
+    0x41CB08, 0x436228, 0x434A64, 0x4025E4, 0x402514, 0x402444, 0x402340, 0x45CB10,
+]
+
+
+class Image:
+    def __init__(self, path):
+        self.pe = pefile.PE(str(path), fast_load=True)
+        self.base = self.pe.OPTIONAL_HEADER.ImageBase
+        self.img = self.pe.get_memory_mapped_image()
+        text = next(s for s in self.pe.sections if s.Name.startswith(b".text"))
+        self.text_va = self.base + text.VirtualAddress
+        self.text = self.img[text.VirtualAddress:text.VirtualAddress + text.SizeOfRawData]
+
+    def bytes(self, va, n):
+        return self.img[va - self.base:va - self.base + n]
+
+
+def function_bytes(img, va, limit=0x4000):
+    """Bytes from `va` through the first `ret` that is followed by alignment padding."""
+    data = img.img
+    off = va - img.base
+    m = re.compile(rb"\xc3[\xcc\x90\x00]|\xc2..[\xcc\x90\x00]").search(data, off + 1, off + limit)
+    if not m:
+        m = re.compile(rb"\xc3").search(data, off + 1, off + limit)
+    end = m.start()
+    end += 3 if data[end] == 0xC2 else 1
+    return data[off:end]
+
+
+def masked_pattern(code):
+    """Regex over `code` with relocation targets wildcarded."""
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.detail = True
+    out = bytearray()
+    i = 0
+    for ins in md.disasm(code, 0):
+        size = ins.size
+        mask = [True] * size
+        if ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j"):
+            op = ins.operands[0]
+            if op.type == X86_OP_IMM and ins.bytes[0] not in (0xEB,):
+                # rel8/rel32 target: mask the displacement (last 1 or 4 bytes).
+                rel = 1 if size <= 2 else 4
+                for k in range(size - rel, size):
+                    mask[k] = False
+        for op in ins.operands:
+            if op.type == X86_OP_IMM and not (ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j")):
+                if ins.mnemonic in ("push", "mov", "cmp", "add", "sub", "and", "or", "xor", "test", "imul", "lea", "shl", "shr", "sar"):
+                    imm = op.imm & 0xFFFFFFFF
+                    if 0x400000 <= imm < 0x800000:
+                        # locate the imm32 within the instruction: last 4 bytes
+                        for k in range(size - 4, size):
+                            mask[k] = False
+            if op.type == X86_OP_MEM and op.mem.disp and 0x400000 <= (op.mem.disp & 0xFFFFFFFF) < 0x800000 and not op.mem.base:
+                # absolute [disp32]: the disp32 is the last 4 bytes
+                for k in range(size - 4, size):
+                    mask[k] = False
+        out += b"".join(re.escape(bytes([b])) if m else b"." for b, m in zip(ins.bytes, mask))
+        i += size
+    if i < len(code):
+        out += re.escape(code[i:])
+    return re.compile(bytes(out), re.DOTALL), i
+
+
+def normalized(img, va, n):
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.syntax = CS_OPT_SYNTAX_INTEL
+    md.detail = True
+    out = []
+    for ins in md.disasm(img.bytes(va, n), va):
+        ops = []
+        for op in ins.operands:
+            if op.type == X86_OP_IMM:
+                ops.append(("imm", op.imm & 0xFFFFFFFF) if 0x400000 <= (op.imm & 0xFFFFFFFF) < 0x800000 and not (ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j")) else ("imm", None))
+            elif op.type == X86_OP_MEM:
+                ops.append(("mem", op.mem.base, op.mem.index, op.mem.scale, (op.mem.disp & 0xFFFFFFFF) if op.mem.disp and not op.mem.base else None))
+            else:
+                ops.append(("reg", op.reg))
+        out.append((ins.mnemonic, ops))
+    return out
+
+
+def absolute_operands(va, code):
+    """Absolute operand values by instruction index (for the data-address map)."""
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.detail = True
+    result = {}
+    for index, ins in enumerate(md.disasm(code, va)):
+        for op in ins.operands:
+            if op.type == X86_OP_MEM and op.mem.disp and not op.mem.base and 0x400000 <= (op.mem.disp & 0xFFFFFFFF) < 0x800000:
+                result.setdefault(index, []).append(op.mem.disp & 0xFFFFFFFF)
+            if op.type == X86_OP_IMM and 0x400000 <= (op.imm & 0xFFFFFFFF) < 0x800000 and not (ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j")):
+                result.setdefault(index, []).append(op.imm & 0xFFFFFFFF)
+    return result
+
+
+def main():
+    sdk = Image(SDK_EXE)
+    game = Image(GAME_EXE)
+    out = {}
+    for va in sorted(SDK_FUNCTIONS):
+        code = function_bytes(sdk, va)
+        pattern, covered = masked_pattern(code)
+        hits = [m.start() for m in pattern.finditer(game.text)]
+        if len(hits) != 1:
+            # Fall back to a shorter prefix (first 48 bytes) when the full body diverges.
+            short = code[:48]
+            pattern, _ = masked_pattern(short)
+            hits = [m.start() for m in pattern.finditer(game.text)]
+            if len(hits) != 1:
+                print(f"{va:#x}: no unique match ({len(hits)})")
+                out[f"{va:#x}"] = {"game": None, "matches": len(hits)}
+                continue
+        gva = game.text_va + hits[0]
+        gcode = game.bytes(gva, len(code))
+        s_norm, g_norm = normalized(sdk, va, len(code)), normalized(game, gva, len(code))
+        identical = s_norm == g_norm
+        operands = {}
+        s_abs, g_abs = absolute_operands(va, code), absolute_operands(gva, gcode)
+        for index, values in s_abs.items():
+            for k, value in enumerate(values):
+                if index in g_abs and k < len(g_abs[index]):
+                    operands[f"{value:#x}"] = f"{g_abs[index][k]:#x}"
+        out[f"{va:#x}"] = {"game": f"{gva:#x}", "bytes": len(code), "identical": identical, "operands": operands}
+        print(f"{va:#x} -> {gva:#x} ({len(code)} bytes, identical={identical}, operands={len(operands)})")
+    dst = EVIDENCE_ROOT / "sdk_game_map.json"
+    dst.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print(f"-> {dst}")
+
+
+if __name__ == "__main__":
+    main()

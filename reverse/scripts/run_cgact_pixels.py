@@ -19,6 +19,7 @@ from unicorn.x86_const import UC_X86_REG_ESP
 
 from common import EVIDENCE_ROOT
 from uc_cgact import CGAct
+from uc_cgact_game import GamePixels
 
 NAMES = (
     "ID", "ID2", "ID3", "ID4", "Z2", "SET", "SET2", "SETSTR", "X", "Y", "X2", "Y2", "SX", "SY", "FX", "FY",
@@ -141,9 +142,9 @@ def encode_command(command):
 ERRORS = []
 
 
-def case(name, layers, command, check):
+def case(name, layers, command, check, harness_class=None):
     """layers: [(name, w, h, pixels)]; command: [(kw index, value)]; check: layer name to record."""
-    harness = Pixels()
+    harness = (harness_class or Pixels)()
     for layer_name, w, h, px in layers:
         harness.setup_layer(layer_name, w, h, px)
     ret = harness.run(command)
@@ -155,15 +156,17 @@ def case(name, layers, command, check):
     return f"{name}\t{encode_layers(layers)}\t{encode_command(command)}\t{check}\t{state['w']}\t{state['h']}\t{encode_pixels(state['pixels'])}"
 
 
-def main():
+def build(harness_class, rows, errors):
+    global ERRORS
+    ERRORS = errors
     A2 = gradient(2, 2)
     B2 = solid(2, 2, (50, 60, 70, 255))
     A4 = gradient(4, 4)
     B4 = solid(4, 4, (50, 60, 70, 255))
     ink = solid(4, 4, (10, 20, 30, 40))
-    rows = []
-    def add(*args):
-        row = case(*args)
+
+    def add(name, layers, command, check):
+        row = case(name, layers, command, check, harness_class)
         if row is not None:
             rows.append(row)
 
@@ -246,6 +249,10 @@ def main():
     # Chained: an image op followed by RECTPAINT on the result.
     add("size_then_rectpaint", [("A", 2, 2, A2)], [(0, b"A"), (12, 4), (13, 4), (20, 1)], "A")
 
+
+def main():
+    rows, errors = [], []
+    build(Pixels, rows, errors)
     header = [
         "# real CGACT entry 0x426fd4 on synthetic layers; worker thread synchronous (0x5966f4 = 1)",
         "# layers: name:wxh:r,g,b,a;r,g,b,a... (| separates layers); command: CGACT KEY=value ...",
@@ -254,7 +261,19 @@ def main():
     dst = EVIDENCE_ROOT / "cgact_pixels.tsv"
     with dst.open("w") as f:
         f.write("\n".join(header + rows) + "\n")
-    print(f"CGACT pixel vectors: {len(rows)} cases -> {dst}; rejected by the engine: {ERRORS}")
+    print(f"CGACT pixel vectors: {len(rows)} cases -> {dst}; rejected by the engine: {errors}")
+
+    # The same commands through the game build (game/euphoriaHD.exe, uc_cgact_game.py): every row must
+    # be identical, which turns the SDK-to-game handler map of RE-EUPHORIA.md §15.1b into execution.
+    rows_game, errors_game = [], []
+    build(GamePixels, rows_game, errors_game)
+    assert rows_game == rows, next((a, b) for a, b in zip(rows, rows_game) if a != b) if len(rows_game) == len(rows) else (len(rows), len(rows_game))
+    assert errors_game == errors, (errors_game, errors)
+    header[0] = "# game build euphoriaHD.exe, CGACT entry 0x426a20; identical to cgact_pixels.tsv row for row"
+    dst_game = EVIDENCE_ROOT / "cgact_pixels_game.tsv"
+    with dst_game.open("w") as f:
+        f.write("\n".join(header + rows_game) + "\n")
+    print(f"CGACT pixel vectors on euphoriaHD.exe: {len(rows_game)} cases identical -> {dst_game}")
 
 
 if __name__ == "__main__":
