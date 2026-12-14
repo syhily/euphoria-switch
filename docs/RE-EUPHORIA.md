@@ -1303,7 +1303,8 @@ listed here so they are not mistaken for verified rules.
 
 The dirty-rect side (§8.1a) is dynamically closed. The remaining items require stubbing the D3D9 device
 vtable (texture/surface creation, `LockRect`, state and draw entry points) and recording the arguments;
-until then their statements stay static and must not be used as wgpu conformance rules.
+until then their statements stay static and must not be used as wgpu conformance rules. The execution
+plan for these items is [RE-RENDER-PLAN.md](RE-RENDER-PLAN.md).
 
 ## 9. SAVE and thumbnails [S]
 
