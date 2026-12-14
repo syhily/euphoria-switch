@@ -69,6 +69,7 @@ CG / CGACT / WORD / SAVE
 - 75 个系统变量根写入分为 24 个专用存储与 51 个通用输入计数器写入。专用存储清零/空串并清窗口事件、菜单码、键鼠 LAST 锁存或文字上下文，不执行窗口/菜单动作，不清层或重建字形；通用写入保留 `_INP` 索引限制和状态相关的正数写回，后续输入事件继续更新同一计数器，不注入输入。逐站点表见 `RE-EUPHORIA.md §15.4/§15.4a`。
 - 每个融合/链接前缀只执行一次。`--unfused`、`--pump-cap 200000` 及组合对照 PC、变量、栈、返回值、事件、等待、调度和首差；`--native-profile` 关闭时无额外分配。
 - `LetStrParts`/`DeclareStrParts` 可进入普通及分段原生循环和直接链。原生写入复用 `eval_str_parts_into` 与同一 scratch，字面量、变量、数组、系统字符串和整数十进制共用既有语义；求值或写入失败不推进当前 PC，已成功前缀保持一次提交并由后续原路径恢复。
+- 预绑定 `Plan::Cg` 使用同一原生规则。运行时 IR 与生成代码共享 `apply_compiled_cg`，包括动态 ID/IDNO、参数值、offset/取负、scratch 回收和宿主调用；失败时不推进当前 PC，不能在原生块外重复执行已成功 CG。
 
 ### 资产与长帧
 
@@ -152,3 +153,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - G051a：真实 native profile 未命中 `_inttostr`，实际选择通用 StrParts 原生写入。`target/aot2/g051/str.rs` 保持 960 个块，直接链 90→100，含 33 处字符串写入、27 个相关站点；14 个站点在四场景执行 1,447,279 次。原生指令 150,427,066→151,844,402（+1,417,336），动态占比 87.6288%→88.4545%，归档指令相应减少；原生链 8,125,139→6,774,617（-16.6%），间接分派 32,210,760→31,220,087。生成 Rust 771,668→783,389 字节，YUIR 均为 11,039,026 字节。
 - 格式、全目标检查通过；yu-rt 默认/AOT 229/231 项、engine/gfx/render 209/49/132 项通过。固定 10,000 组 3,952,445 条命令、新增 `[2660000,2710000)` 50,000 组 19,760,149 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797239338566573000,incremental-2660000-2710000-1797239362430439000}.tsv`。AOT `save_roundtrip` 20.93s 通过。
 - `target/aot2/g051-final-aot.oY0F9E` 的无 profiler 四场景与 `g051-str-unfused.pD3FQS` 的 opcode、审计、逻辑命令和诊断一致；`g051-capped.7WjvFF` 与同限额 `g051-capped-unfused.vHUaog` 同样一致。critical=0，normal generic/unbound/lowered=0，精灵图哈希不变。普通单轮初始化峰值有涨有落，本切片只记录覆盖和分派收益，不据此声明帧时间门槛达成。
+- G051b：`target/aot2/g051b/cg.rs` 保持 960 个块，29 个 CG 原生站点中 16 个实际执行 979,069 次。原生指令 151,844,402→153,339,881（+1,495,479），动态占比 88.4545%→89.3257%；原生链 6,774,617→5,171,089（-23.7%），间接分派 31,220,087→29,597,021。生成 Rust 778,473 字节，YUIR 11,039,026 字节。graphics profile 基线为 `target/aot2/g051b-gfx-profile.7FvEak`。
+- 全目标检查通过；yu-rt 默认/AOT 230/232 项、engine/gfx/render 210/50/132 项通过（包含并行 compositor 修正后的测试树）。固定 10,000 组、新增 `[2710000,2760000)` 50,000 组 19,760,115 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797240685550074000,incremental-2710000-2760000-1797240708661913000}.tsv`。AOT `save_roundtrip` 22.02s 通过。
+- `target/aot2/g051b-final-aot.TyMJC7` 与 `g051b-cg-unfused.SKcDeb`、`g051b-capped.Ap5t8r` 与 `g051b-capped-unfused.EJQbJr` 的 opcode、审计、逻辑命令和诊断一致；critical=0，normal generic/unbound/lowered=0，精灵图哈希不变。

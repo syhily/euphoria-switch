@@ -2188,6 +2188,96 @@ impl Vm {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn apply_compiled_cg(
+        &mut self,
+        st: &ExecState,
+        script_id: u32,
+        pc: u32,
+        id_start: u32,
+        id_len: u16,
+        idno_start: u32,
+        idno_len: u16,
+        args_start: u32,
+        args_len: u8,
+    ) -> bool {
+        if self.other.is_some() || self.graphics_host.is_none() {
+            return false;
+        }
+        let table = self.compiled[script_id as usize]
+            .as_ref()
+            .expect("script compiled");
+        let mut id_buf = std::mem::take(&mut self.str_scratch);
+        let built = self.eval_str_parts_into(st, script_id, id_start, id_len as u8, &mut id_buf);
+        let idno_value = if idno_len == 0 {
+            Some(None)
+        } else {
+            self.eval_expr_stack_at(st, script_id, idno_start, idno_len)
+                .map(Some)
+        };
+        let mut args = std::mem::take(&mut self.domain_args_scratch);
+        args.clear();
+        let start = args_start as usize;
+        let ok = built
+            && idno_value.is_some()
+            && (|| -> Option<()> {
+                for arg in &table.cg_args[start..start + usize::from(args_len)] {
+                    let value = match arg.expr {
+                        CallArgExpr::Int(expr) => {
+                            Value::Int(self.eval_expr_ref(st, script_id, expr)?)
+                        }
+                        CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
+                        CallArgExpr::StrVar(var) => {
+                            Value::Str(self.store.scalar_str(var)?.to_vec())
+                        }
+                        CallArgExpr::StrParts { start: ps, len: pl } => {
+                            let mut buf = Vec::new();
+                            self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
+                                .then_some(())
+                                .or(None)?;
+                            Value::Str(buf)
+                        }
+                    };
+                    let (value, offset) = match (arg.comp, value) {
+                        (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
+                        (2, Value::Float(f)) => (Value::Float(-f), true),
+                        (c, other) => (other, c != 0),
+                    };
+                    args.push(ArgValue {
+                        slot: arg.slot,
+                        value,
+                        reference: None,
+                        offset,
+                    });
+                }
+                Some(())
+            })()
+            .is_some();
+        if !ok {
+            id_buf.clear();
+            self.str_scratch = id_buf;
+            args.clear();
+            self.domain_args_scratch = args;
+            return false;
+        }
+        let frame = self.frame;
+        if let Some(host) = self.graphics_host.as_mut() {
+            host.apply_cg(
+                &id_buf,
+                idno_value.flatten(),
+                &args,
+                frame,
+                Some(script_id),
+                Some(pc),
+            );
+        }
+        id_buf.clear();
+        self.str_scratch = id_buf;
+        args.clear();
+        self.domain_args_scratch = args;
+        true
+    }
+
     fn eval_str_parts_into(
         &self,
         st: &ExecState,
@@ -3054,84 +3144,13 @@ impl Vm {
                 args_start,
                 args_len,
             } => {
-                if self.other.is_some() || self.graphics_host.is_none() {
-                    return Ok(None);
-                }
-                let table = self.compiled[script_id as usize]
-                    .as_ref()
-                    .expect("script compiled");
-                let mut id_buf = std::mem::take(&mut self.str_scratch);
-                let built =
-                    self.eval_str_parts_into(st, script_id, id_start, id_len as u8, &mut id_buf);
-                let idno_value = if idno_len == 0 {
-                    Some(None)
+                if self.apply_compiled_cg(
+                    st, script_id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len,
+                ) {
+                    Ok(Some(StepOutcome::Continue))
                 } else {
-                    self.eval_expr_stack_at(st, script_id, idno_start, idno_len)
-                        .map(Some)
-                };
-                let mut args = std::mem::take(&mut self.domain_args_scratch);
-                args.clear();
-                let start = args_start as usize;
-                let ok = built
-                    && idno_value.is_some()
-                    && (|| -> Option<()> {
-                        for arg in &table.cg_args[start..start + usize::from(args_len)] {
-                            let value = match arg.expr {
-                                CallArgExpr::Int(expr) => {
-                                    Value::Int(self.eval_expr_ref(st, script_id, expr)?)
-                                }
-                                CallArgExpr::StrLit(span) => {
-                                    Value::Str(table.str_bytes(span).to_vec())
-                                }
-                                CallArgExpr::StrVar(var) => {
-                                    Value::Str(self.store.scalar_str(var)?.to_vec())
-                                }
-                                CallArgExpr::StrParts { start: ps, len: pl } => {
-                                    let mut buf = Vec::new();
-                                    self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
-                                        .then_some(())
-                                        .or(None)?;
-                                    Value::Str(buf)
-                                }
-                            };
-                            let (value, offset) = match (arg.comp, value) {
-                                (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
-                                (2, Value::Float(f)) => (Value::Float(-f), true),
-                                (c, other) => (other, c != 0),
-                            };
-                            args.push(ArgValue {
-                                slot: arg.slot,
-                                value,
-                                reference: None,
-                                offset,
-                            });
-                        }
-                        Some(())
-                    })()
-                    .is_some();
-                if !ok {
-                    id_buf.clear();
-                    self.str_scratch = id_buf;
-                    args.clear();
-                    self.domain_args_scratch = args;
-                    return Ok(None);
+                    Ok(None)
                 }
-                let frame = self.frame;
-                if let Some(host) = self.graphics_host.as_mut() {
-                    host.apply_cg(
-                        &id_buf,
-                        idno_value.flatten(),
-                        &args,
-                        frame,
-                        Some(script_id),
-                        Some(pc),
-                    );
-                }
-                id_buf.clear();
-                self.str_scratch = id_buf;
-                args.clear();
-                self.domain_args_scratch = args;
-                Ok(Some(StepOutcome::Continue))
             }
             Plan::Go(label) => {
                 let (frame_if_depth, frame_loop_depth) = st
