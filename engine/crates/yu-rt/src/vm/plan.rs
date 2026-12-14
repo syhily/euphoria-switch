@@ -2968,9 +2968,12 @@ impl Vm {
                     .into());
                 };
                 let counter = top.counter + 1;
-                if top.limit < 0 || counter <= top.limit {
+                if crate::vm::loop_continues(top.limit, counter) {
                     if let Some(f) = st.loops.last_mut() {
                         f.counter = counter;
+                    }
+                    if st.if_stack.len() > top.if_depth {
+                        st.if_stack.truncate(top.if_depth);
                     }
                     st.base_a = top.base_a;
                     st.pc = top.body_pc;
@@ -3689,6 +3692,7 @@ fn enter_loop(
     if st.loops.len() >= NEST_LIMIT {
         return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
     }
+    let limit = crate::vm::canonical_loop_limit(limit);
     st.loops.push(LoopFrame {
         body_pc: pc + 1,
         end_pc,
@@ -4009,6 +4013,37 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn loop_limit_below_minus_one_runs_once_like_the_0474_loopend() {
+        // 0x440620: only limit -1 is infinite; counter >= limit pops for every other limit, so
+        // -2 and below trace exactly like limit 1.
+        for limit in [-2, -3, i64::MIN] {
+            let mut st = ExecState::new(0, 0);
+            enter_loop(&mut st, 0, 9, limit).unwrap();
+            assert_eq!((st.loops[0].limit, st.loops[0].counter), (1, 1));
+        }
+        for (limit, counter, expected) in [
+            (-1, i64::MAX, true),
+            (3, 3, true),
+            (3, 4, false),
+            (0, 1, false),
+            (1, 1, true),
+            (1, 2, false),
+            (-2, 1, false),
+        ] {
+            assert_eq!(
+                crate::vm::loop_continues(limit, counter),
+                expected,
+                "limit {limit} counter {counter}"
+            );
+        }
+        let mut st = ExecState::new(0, 0);
+        enter_loop(&mut st, 0, 9, -1).unwrap();
+        assert_eq!(st.loops[0].limit, -1);
+        enter_loop(&mut st, 0, 9, 0).unwrap();
+        assert_eq!((st.loops[1].limit, st.pc), (0, 9));
     }
 
     #[test]

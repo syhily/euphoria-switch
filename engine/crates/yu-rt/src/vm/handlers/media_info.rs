@@ -464,7 +464,7 @@ impl Vm {
             .unwrap_or(crate::value::ElemType::Float);
         for (idx, value) in [(31i64, x), (32, y), (33, zx), (34, zy)] {
             let stored = if out_ty == crate::value::ElemType::Int {
-                Value::Int(value as i64)
+                Value::Int(crate::value::trunc_f64_to_i64(value))
             } else {
                 Value::Float(value)
             };

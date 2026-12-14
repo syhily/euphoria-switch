@@ -4072,7 +4072,7 @@ impl GfxState {
                 "X" => {
                     let v = match &a.value {
                         Value::Int(i) => *i as f64,
-                        Value::Float(f) => *f,
+                        Value::Float(f) => trunc_f64_to_i64(*f) as f64,
                         Value::Str(_) => return FastCg::Miss,
                     };
                     x = if a.offset { x + v } else { v };
@@ -4080,7 +4080,7 @@ impl GfxState {
                 "Y" => {
                     let v = match &a.value {
                         Value::Int(i) => *i as f64,
-                        Value::Float(f) => *f,
+                        Value::Float(f) => trunc_f64_to_i64(*f) as f64,
                         Value::Str(_) => return FastCg::Miss,
                     };
                     y = if a.offset { y + v } else { v };
@@ -4088,7 +4088,7 @@ impl GfxState {
                 "Z" => {
                     let n = match &a.value {
                         Value::Int(i) => *i,
-                        Value::Float(f) if f.is_finite() => f.round() as i64,
+                        Value::Float(f) => trunc_f64_to_i64(*f),
                         _ => return FastCg::Miss,
                     };
                     z = if a.offset { z + n } else { n };
@@ -9171,11 +9171,23 @@ fn clamp_color(n: i64) -> u32 {
     n.clamp(0, 0x00ff_ffff) as u32
 }
 
+/// Integer keyword fed by any numeric value. A float-typed script expression is converted by the
+/// 0.474 decoder the x87 way (`0x41d8c0`: toward zero, `i64::MIN` when not representable).
 fn int_arg(v: &Value) -> Option<i64> {
     match v {
         Value::Int(i) => Some(*i),
-        Value::Float(f) if f.fract() == 0.0 && f.is_finite() => Some(*f as i64),
+        Value::Float(f) => Some(trunc_f64_to_i64(*f)),
         _ => None,
+    }
+}
+
+/// x87 `fistpll` with the truncate control word (RE-EUPHORIA.md §15.3a).
+fn trunc_f64_to_i64(f: f64) -> i64 {
+    const TWO63: f64 = 9_223_372_036_854_775_808.0;
+    if f.is_finite() && f < TWO63 && f >= -TWO63 {
+        f as i64
+    } else {
+        i64::MIN
     }
 }
 
@@ -11422,5 +11434,57 @@ mod alpha_zero_leaf_tests {
         assert_eq!(q(&state, 1, "MAXMODE"), Value::Int(0));
         assert_eq!(q(&state, 1, "MINMODE"), Value::Int(1));
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    }
+
+    #[test]
+    fn float_typed_integer_keywords_truncate_toward_zero() {
+        // RE-EUPHORIA.md §4.1 / §7.1 (p0_arg_range_vectors): the 0.474 decoder converts a
+        // float-typed integer keyword with the x87 truncate rule before the handler sees it.
+        let cg_params = ["ID", "E", "A", "X", "Y", "Z", "SX", "SY", "MODE", "FILE"];
+        let table = yu_format::yscm::CommandTable {
+            version: 474,
+            commands: vec![yu_format::yscm::Command {
+                name: "CG".into(),
+                argc: cg_params.len() as u8,
+                args: cg_params
+                    .iter()
+                    .map(|a| yu_format::yscm::Arg {
+                        name: (*a).into(),
+                        flag: 0,
+                        kind: 0,
+                    })
+                    .collect(),
+            }],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        };
+        let params = ParamTable::new(YscmTable::from_format(table).unwrap());
+        let mut state = GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)));
+        let a = add(&mut state, "A", 256, 0);
+        let flt = |slot: u8, v: f64| ArgValue::new(slot, Value::Float(v));
+        state.apply_cg_parts(
+            b"A",
+            None,
+            &[
+                flt(2, 100.6),
+                flt(3, 28.7),
+                flt(4, -28.7),
+                flt(5, 10.9),
+                flt(1, 1.999),
+            ],
+            1,
+            None,
+            None,
+        );
+        assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+        let layer = &state.nodes[&a].layer;
+        assert_eq!((layer.transform.x, layer.transform.y), (28.0, -28.0));
+        assert_eq!(layer.z, 10);
+        state.apply_cg_parts(b"A", None, &[flt(3, -0.999), flt(4, 7.5)], 2, None, None);
+        let layer = &state.nodes[&a].layer;
+        assert_eq!((layer.transform.x, layer.transform.y), (0.0, 7.0));
+        state.on_event(&VmEvent::FrameEnd { frame: 2 });
+        assert_eq!(state.nodes[&a].layer.alpha, 100);
+        assert!(state.nodes[&a].layer.visible);
     }
 }

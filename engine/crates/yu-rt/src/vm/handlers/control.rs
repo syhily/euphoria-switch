@@ -380,6 +380,9 @@ impl Vm {
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
         let lv = self.level_param(st, cmd)?;
+        if lv == 0 {
+            return Ok(StepOutcome::Continue);
+        }
         self.if_break_to(st, cmd, lv, false)
     }
 
@@ -414,16 +417,18 @@ impl Vm {
             )
             .into());
         }
-        let keep = st.if_stack.len() - lv;
-        let target = &st.if_stack[keep];
-        let to = if cont { target.entry_pc } else { target.end_pc };
-        if cont {
-            st.if_stack.truncate(keep);
-        } else {
-            st.if_stack.truncate(keep + 1);
-        }
-
-        st.base_a = st.if_stack.len() as u8;
+        let Some(to) = apply_if_break(st, lv, cont) else {
+            return Err(diag::fatal(
+                code::rt::CMD_WINDOWS,
+                Boundary::Script,
+                format!(
+                    "{} level {lv} out of range (IF depth {})",
+                    if cont { "IFCONTINUE" } else { "IFBREAK" },
+                    st.if_stack.len()
+                ),
+            )
+            .into());
+        };
         if self.record_events {
             self.emit_flow(VmEvent::Jump {
                 frame: self.frame(),
@@ -457,7 +462,7 @@ impl Vm {
         let limit = if cmd.windows[0].payload.is_empty() {
             -1
         } else {
-            self.eval_window_int(st, &cmd.windows[0])?
+            crate::vm::canonical_loop_limit(self.eval_window_int(st, &cmd.windows[0])?)
         };
         let end_pc = cmd.windows[1].rec.length;
         st.loops.push(LoopFrame {
@@ -491,16 +496,14 @@ impl Vm {
             .into());
         };
         let counter = top.counter + 1;
-        let continue_loop = if top.limit < 0 {
-            true
-        } else {
-            counter <= top.limit
-        };
-        if continue_loop {
+        if crate::vm::loop_continues(top.limit, counter) {
             if let Some(f) = st.loops.last_mut() {
                 f.counter = counter;
             }
 
+            if st.if_stack.len() > top.if_depth {
+                st.if_stack.truncate(top.if_depth);
+            }
             st.base_a = top.base_a;
             if self.record_events {
                 self.emit_flow(VmEvent::Jump {
@@ -832,5 +835,91 @@ impl Vm {
         st.pc = to_pc;
         st.base_a = base_a;
         Ok(())
+    }
+}
+
+/// 0.474 `IFBREAK` (`0x43e8c0`) / `IFCONTINUE` (`0x43e948`): jump to the ENDIF / IF pc of the
+/// `lv`-th IF from the top, keep that frame (`IFBREAK`) or drop it too (`IFCONTINUE`, depth
+/// `d - 1`), and reset the LOOP depth to the target's entry snapshot. `None` = `lv` exceeds the
+/// current depth.
+pub(super) fn apply_if_break(st: &mut ExecState, lv: usize, cont: bool) -> Option<u32> {
+    if lv == 0 || st.if_stack.len() < lv {
+        return None;
+    }
+    let keep = st.if_stack.len() - lv;
+    let target = st.if_stack[keep];
+    let to = if cont { target.entry_pc } else { target.end_pc };
+    st.if_stack.truncate(if cont { keep } else { keep + 1 });
+    if st.loops.len() > target.loop_depth {
+        st.loops.truncate(target.loop_depth);
+    }
+    st.base_a = st.if_stack.len() as u8;
+    Some(to)
+}
+
+#[cfg(test)]
+mod if_break_tests {
+    use super::*;
+
+    fn frame(entry_pc: u32, end_pc: u32, loop_depth: usize) -> IfFrame {
+        IfFrame {
+            entry_pc,
+            end_pc,
+            base_a: 0,
+            loop_depth,
+        }
+    }
+
+    fn loop_frame(if_depth: usize) -> LoopFrame {
+        LoopFrame {
+            body_pc: 0,
+            end_pc: 0,
+            limit: -1,
+            counter: 1,
+            if_depth,
+            base_a: 0,
+        }
+    }
+
+    #[test]
+    fn if_break_pops_levels_jumps_to_endif_and_restores_the_loop_snapshot() {
+        // flow_command_vectors.json: depth 3, n=2 -> pc = ENDIF, loop snapshot 5, IF depth 2.
+        let mut st = ExecState::new(0, 0);
+        for i in 0..3 {
+            st.if_stack.push(frame(10 + i, 20 + i, 5));
+        }
+        for _ in 0..7 {
+            st.loops.push(loop_frame(3));
+        }
+        assert_eq!(apply_if_break(&mut st, 2, false), Some(21));
+        assert_eq!((st.if_stack.len(), st.loops.len(), st.base_a), (2, 5, 2));
+    }
+
+    #[test]
+    fn if_continue_keeps_the_target_frame_for_reentry() {
+        let mut st = ExecState::new(0, 0);
+        for i in 0..3 {
+            st.if_stack.push(frame(10 + i, 20 + i, 5));
+        }
+        for _ in 0..2 {
+            st.loops.push(loop_frame(3));
+        }
+        assert_eq!(apply_if_break(&mut st, 2, true), Some(11));
+        assert_eq!((st.if_stack.len(), st.loops.len()), (1, 2));
+    }
+
+    #[test]
+    fn if_break_level_zero_is_a_no_op_and_overflow_is_rejected() {
+        let mut st = ExecState::new(0, 0);
+        st.if_stack.push(frame(1, 2, 0));
+        assert_eq!(apply_if_break(&mut st, 0, false), None);
+        assert_eq!(st.if_stack.len(), 1);
+        assert_eq!(apply_if_break(&mut st, 2, false), None);
+        assert_eq!(apply_if_break(&mut st, 1, false), Some(2));
+        assert_eq!(
+            st.if_stack.len(),
+            1,
+            "IFBREAK keeps the target frame for its IFEND"
+        );
     }
 }

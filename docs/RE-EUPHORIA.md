@@ -69,6 +69,9 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | WAIT | `0x44e460` | `0x44f784` | |
 | WORD / RETURNCODE (line end) | `0x450780` / `0x444cd0` | `0x451af8` / `0x445bf4` | |
 | SYSTEMINFO (game only, cmd 77) | — | `0x449594` | §5.4 |
+| Keyword range kinds (jump table / min / max) | `0x56d7bc` / `0x5965a0` / `0x596600` | same tables | decoder range validation, §4.1 |
+| LET operator functions (int / float) | `0x7e09f8[op]` / `0x7e0a1c[op]` (init `0x45ab74`) | same | §15.3a |
+| CG property compound apply | `0x426f14` | — | §7.1 |
 
 Blend kernel tables (both builds): `T1[d][s] = floor(d*s/255)` at `0x60e880` (kernel index
 `0x60ea7e + d*1024 + s*2`), `T2[a][s] = floor(256*s/a)` (0 for a=0) at `0x767460`; generated at start-up
@@ -152,6 +155,46 @@ for i in 1..argc:                              ; in-memory record: {type @+2, da
 Handlers read `kw_table[kw]` (0 = absent) and values from the int64 table (`0x660280[i*8]`) or the
 string-pointer table (`0x660b00[i*4]`). Expressions are evaluated by a type-dispatched evaluator
 (`*(0x7e0630 + type*4)(expr_table + expr_off, data)`), result in `edx:eax` (int64) or `st0` (float).
+The decoder also stores, per record `i`: the keyword index at `0x65fa60[i]`, the record type at
+`0x65fc00[i]`, the operator byte (`rec[+3]`) at `0x6600e0[i]`, the expression offset at
+`0x65ff40[i]` and the lvalue registers (`0x6605a0[i]`, `0x660740[i]`, `0x6608e0[i]`).
+
+### 4.1 Typed conversion and keyword range validation in the decoder [S, U]
+
+The second byte of every keyword definition in `ysc.ybn` is a **range kind** (the port's
+`ParamDecl.kind`). For each integer keyword the decoder evaluates the expression through
+`*(0x7e0630 + type*4)` and, *before the handler runs*, checks the resulting int64 against that kind
+through the jump table `0x56d7bc`:
+
+| Kind | Check | Error | Runtime range (tables read after the real startup init) |
+|---|---|---|---|
+| 1 | `value >= min[1]` | `0x18a92` | `>= 0` (`WAIT FRAME/TIME`, `VARACT PUSH/POP`, `SOUND FADE/LOOP`, `IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE LV`, `FONTINFO NO`, …) |
+| 2 | `value >= min[2]` | `0x18a92` | `>= 1` (`Z` of `CG`/`CGACT`/`MENU`/`TASK`, `MOVIE SX/SY`, `VARACT POS/LENGTH/DIMSIZE`, `FONT NO`, `ERRORINFO NO`) |
+| 3–24 | `min <= value <= max` | `0x18a88` | 3: 0..1 (`E`, flags) · 4: 0..2 (`MINIMIZE`) · 5: 0..3 (`WINDOW Z`, `CLOSEMODE`, `ROTATION`, `FQU`) · 6: 1..3 (`DEFBUTTON`) · 7: 0..4 (`SIZE4`, `ICON`, `ONMOUSE*`, `TRIM`, `CGCASH`) · 8: 0..8 (`GRADATION`) · 9: 1..8 (`PREP SERIAL_*`) · 10: 0..15 (`MIPMAP`) · 11: 0..18 (`MODE`) · 12: 0..256 (`A`, `T`, `TA`, `INPUTLIMIT`, `VOLUME`, `CURSOR`, `F`, `FSD`) · 13: 1..256 (`FONT SX/SY`, `FPS SET`) · 14: 0..512 (`PAN/PITCH/SPEED`) · 15: 0..1024 (`TEXT CLICKBUTTON*`) · 16: 1..1024 (`LOAD/SAVE DNO`) · 17: 128..1024 · 18: 0..2048 (`TEXT WAIT`) · 19: 1..2048 · 20: 0..8192 (`CG SX/SY`) · 21: 1..8192 (`TSX/TSY`) · 22: 16..8192 (`SYSTEM SY`) · 23: 128..8192 (`SYSTEM SX`) · 24: 0..264204 (`FONT COLOR2`, file value) |
+| 25 | `value + 1 <= 0x1000000` | `0x18a9c` | `FONT COLOR2` in the keyword table |
+| 26 | `value <= 0xFFFFFF` | `0x18aa6` | `MOUSE X` |
+| 27 | `value <= main window client width - 1` | `0x18a88` | `MOUSE Y` |
+| 28 | `value <= main window client height - 1` | `0x18a88` | `WINDOW/WINDOWEND/WINDOWINFO NO` |
+
+A failing keyword makes the decoder report the engine error (`0x45cb10`) and return −1: **the whole
+command is skipped**, including its valid keywords (`CG[ID=A X=78 A=999]` leaves X unchanged and
+raises `0x18a88`). Unchecked keywords (`CG X/Y`, `SET`, coordinates, …) accept any int64.
+
+**Float-typed integer keywords** (`CG[X=@fx]`, `Z`, `A`, `T`; 53 `CG` and 31 `CGACT` corpus sites,
+e.g. the rain/snow positions in `es_oprain.yst`/`es_opsnow.yst` and `SPLN`/`CM100` in
+`es_sprite.yst`): the type-2 record selects evaluator `0x41d8c0`, which converts the double with the
+x87 rule of §15.3a — toward zero, `i64::MIN` when not representable — *then* the range check and the
+handler see the integer. `CG[X=<28.7>]` stores 28, `CG[X=<-28.7>]` −28, `CG[X=<-0.999>]` 0,
+`CG[A=<256.9>]` pending 256, `CG[Z=<10.5>]` passes kind 2. These `CG` cases and `WAIT FRAME=-1 →
+0x18a92`, `VARACT PUSH=-1 / POS=0 / DIMSIZE=0 → 0x18a92` were executed under Unicorn;
+`reverse/scripts/run_p0_arg_ranges.py` reproduces them and writes `p0_arg_range_vectors.json`
+(pending: the SDK workspace was lost before the scripted run, restore `yu-ris.exe` and re-run).
+The other command kinds are static.
+
+The port does not enforce these ranges: a value outside its kind never occurs in correct play (the
+original would stop with an engine error), so the port keeps executing the command. It does apply
+the conversion: `yu-gfx::int_arg`, the fast `CG` path and every script-visible float-to-int
+conversion in `yu-rt` use the x87 rule.
 
 ## 5. Main loop, WAIT and the text engine [S, U]
 
@@ -204,16 +247,17 @@ overflow); a level argument `< 1` on IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE i
 |---|---|
 | `IF` (`0x43e7c0`) | push `{pc, loop_depth snapshot, endif_pc}`; evaluate condition; **false → pc = else_pc if non-zero else endif_pc**; true → fall through. |
 | `IFEND` | pop IF level (`if_pc[d] = 0`). No depth-0 guard: the real handler dereferences the empty slot and faults. |
-| `ELSE`/`IFBLEND` (cmd 31, shared code with IFBREAK) | jump to ENDIF of the current IF, pop it. |
-| `IFBREAK[n]` (`0x43e8c0`) | `d = depth - n + 1`; set depth = d; pc = endif_pc[d-1]; restore loop depth from snapshot. **Pops n IF levels at once.** |
-| `IFCONTINUE[n]` | same, but pc = if_pc[d-1] (re-evaluate the IF) and depth = d-1. |
+| `ELSE` (cmd 11, `0x439418`) | argc 0 → no-op (fall into the branch). Otherwise evaluate window 0: **false → pc = next-else target (`rec+0x10`) if non-zero, else the ENDIF pc of the current IF**; true → fall through. Does not pop. |
+| `IFBLEND` (cmd 31, `0x43e880`) | pc = ENDIF pc of the current IF (`0x148+4*depth`). Does not pop; the `IFEND` there pops. IF depth 0 → error `0x18bb4`. |
+| `IFBREAK[n]` (`0x43e8c0`) | `d = depth - n + 1` (0 → error `0x18bb4`); set depth = d; pc = endif_pc[d-1]; **loop depth = the target IF's entry snapshot** (counter only; frames are not walked). **Pops n IF levels at once.** |
+| `IFCONTINUE[n]` (`0x43e948`) | same, but pc = if_pc[d-1] (re-evaluate the IF), loop depth = snapshot, then depth = d-1. |
 | `LOOP[SET=count]` (`0x440384`) | push loop k: body pc = pc+1, IF-depth snapshot, counter = 1, limit = count (omitted SET = -1 = infinite). **count == 0 → skip the body**: jump straight to the LOOPEND pc (which then pops). |
-| `LOOPEND` (`0x440620`) | `limit == -1` → continue; `counter >= limit` → pop (depth--, counter/limit/body_pc cleared, **IF depth restored to the snapshot**, pc unchanged); else counter++, pc = body pc, IF depth restored. |
+| `LOOPEND` (`0x440620`) | `limit == -1` → continue; `counter >= limit` → pop (depth--, counter/limit/body_pc cleared, pc unchanged, IF depth **not** touched); else counter++, pc = body pc, **IF depth = the loop's entry snapshot** (`ctx[0x551+k]` → `ctx+0x0a`). |
 | `LOOPBREAK[n]` (`0x4404d8`) | jump to the LOOPEND of the n-th outer loop, restore its IF-depth snapshot, clear its counter and limit (so the following LOOPEND pops). |
 | `LOOPCONTINUE[n]` | jump to that LOOPEND without touching counter/limit. |
 | `GO[label]` (`0x43dc28`) | label record (built at load: pc, script, IF depth, loop depth **at the label**) → pc = rec.pc; **IF/loop depth = label depths (+ GOSUB-frame base when inside a subroutine)**; switch script if needed. Stacks are not unwound — only the depth counters are reset. |
 | `GOSUB(label, PINT… PSTR…)` (`0x43ddc8`) | push frame: return pc/script/line, IF and loop depth; evaluate the up-to-10 int/float/string arguments into the frame; jump. Depths are **not** reset. |
-| `RETURN(RINT… RSTR…)` (`0x444948`) | no frame → no-op; otherwise write the return values into the **caller's** frame receive slots, depth--, pc/script restored. IF/loop depths are not restored here (RETURNBREAK is a no-op stub). |
+| `RETURN(RINT… RSTR…)` (`0x444948`) | no GOSUB frame → `ctx+8` set: error dialog; otherwise the task is unlinked through the TASKEND helper `0x449f14` and −1 is returned (the task ends). With a frame: return values go into the **caller's** frame receive slots, depth--, pc/script restored. IF/loop depths are not restored here (dangling frames stay until the next push overwrites them, a `LOOPEND` continue-path restore or a `GO` reset; the port drops them at RETURN, which is indistinguishable wherever the official flow is well formed). RETURNBREAK is a no-op stub. |
 | `TASK`/`TASKEND` | spawn/end script tasks (`0x4484f0`, `0x449c90`); each task has its own `ctx`. |
 
 Unicorn evidence (SDK code executed, synthetic `ctx`, LOOPEND at `0x440620`):
@@ -351,7 +395,11 @@ decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`. Earlier 
 - `CASH`, `TEX`, `MIPMAP` are accepted by the compiler but **never read** by the 0.474 handler (no
   references to their keyword slots) — they are no-ops in this version.
 - Property writes (E, A, X, Y, MODE, DXBUF/DXDRAW, F*) go straight into the image object; moving a
-  layer calls the dirty-rect routine on the old rectangle.
+  layer calls the dirty-rect routine on the old rectangle. `X`/`Y` are 64-bit fields (`img+0x60`,
+  `+0x68`) updated through `0x426f14(old, value, op)`: op 0 assigns, 1 adds, 2 subtracts, 3 is
+  `__allmul`, 4 is `__alldiv` with **`/= 0` leaving the property unchanged**; the value is the
+  already-converted int64 of §4.1. `Z`/`SX`/`SY`/`E`/`A`/`T`/`TA`/`MODE` additionally pass the
+  decoder range kinds 2/20/20/3/12/12/12/11 before the handler runs (§4.1).
 
 ### 7.1a E/A pending-to-live state machine [S]
 
@@ -1268,16 +1316,16 @@ vtable +0xe4). In D3D9: `SRCBLEND = 0x13`, `DESTBLEND = 0x14`, `BLENDOP = 0xab` 
 REVSUBTRACT=3, MIN=4, MAX=5; blend factors ZERO=1, ONE=2, SRCCOLOR=3, INVSRCCOLOR=4, SRCALPHA=5,
 INVSRCALPHA=6, INVDESTCOLOR=10). The fixed-function table is:
 
-| MODE | Name (manual) | SRCBLEND | DESTBLEND | BLENDOP | Colour result (ignoring alpha modulation) | Vertex alpha modulated? | Our wgpu mapping |
+| MODE | Name (manual) | SRCBLEND | DESTBLEND | BLENDOP | Colour result (ignoring alpha modulation) | Vertex alpha modulated? | Port (CPU compositor semantics, §8.2.3) |
 |---|---|---|---|---|---|---|---|
 | 0 | 通常 Normal | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | standard α blend | yes | identical |
 | 1 | 加算 Add | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | yes | identical |
-| 2 | 減算 Subtract | **ZERO (1)** | **INVSRCCOLOR (4)** | **REVSUBTRACT (3)** | **`dst·(1 − src)`** | yes | identical |
-| 3 | 乗算 Multiply | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst·src` | yes | identical |
-| 5 | スクリーン Screen | INVDESTCOLOR (10) | ONE (2) | ADD (1) | `dst + src·(1 − dst)` | yes | identical |
-| 6 | 比較(明) Lighten | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | yes | identical |
-| 7 | 比較(暗) Darken | ONE (2) | ONE (2) | MIN (4) | `min(dst, src)` | yes | identical |
-| 9 | 除外 Exclusion | INVDESTCOLOR (10) | INVSRCCOLOR (4) | ADD (1) | `src·(1 − dst) + dst·(1 − src)` | yes | identical |
+| 2 | 減算 Subtract | **ZERO (1)** | **INVSRCCOLOR (4)** | **REVSUBTRACT (3)** | **`dst·(1 − src)`** | yes | this D3D9 form (explicit contract, §8.2.5) |
+| 3 | 乗算 Multiply | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst·src` | yes | `lerp(dst, dst·src, tex_a·layer_a)` |
+| 5 | スクリーン Screen | INVDESTCOLOR (10) | ONE (2) | ADD (1) | `dst + src·(1 − dst)` | yes | `lerp(dst, screen, tex_a·layer_a)` |
+| 6 | 比較(明) Lighten | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | yes | `lerp(dst, max, tex_a·layer_a)` |
+| 7 | 比較(暗) Darken | ONE (2) | ONE (2) | MIN (4) | `min(dst, src)` | yes | `lerp(dst, min, tex_a·layer_a)` |
+| 9 | 除外 Exclusion | INVDESTCOLOR (10) | INVSRCCOLOR (4) | ADD (1) | `src·(1 − dst) + dst·(1 − src)` | yes | `lerp(dst, excl, tex_a·layer_a)` |
 | 4, 8, 10–18 | 除算 / 差分 / 比較(明・暗以外) / 覆い焼き… | **pixel-shader path** (CreatePixelShader `0x414614`, per-mode vertex/pixel shader table) | — | — | shaders not extracted [?] | vertex alpha forced `0xFF000000` (modes 100 and 98 are in the modulated set) | pixel shaders |
 | other / 100 / 98 | — | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | yes (100, 98) | — |
 
@@ -1491,6 +1539,7 @@ Scope and non-goals for this layer:
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json` |
 | C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
 | C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json` |
+| C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]` for CG/WAIT/VARACT and the LET/flow handlers; `[S]` for the remaining kinds; scripted JSON pending SDK restore** | `run_p0_arg_ranges.py`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
 
 ```sh
 # 1. Regenerate and verify the render and command Unicorn suites (from repo root)
@@ -1504,6 +1553,7 @@ python reverse/scripts/run_p0_cginfo.py
 python reverse/scripts/run_p0_tone_kernels.py
 python reverse/scripts/run_p0_dialog_underscore.py
 python reverse/scripts/run_p0_window.py
+python reverse/scripts/run_p0_arg_ranges.py
 python reverse/scripts/run_p1_var_and_save.py
 python reverse/scripts/run_p1_word_font_math_win.py
 python reverse/scripts/run_p1_math3d_and_blends.py
@@ -1807,6 +1857,13 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   if_depth, loop_depth, gosub_depth, counters)` and stay save/load compatible as long as it updates
   the same fields at the same command boundaries. `LOOP` with count 0 skips the body without
   executing it; `LOOPBREAK` relies on clearing counter/limit so the following `LOOPEND` pops.
+- Loop limits below −1 are normalised to 1 at frame creation (`canonical_loop_limit`), so the
+  interpreter, the plan layer and the native back edges (`frame.limit < 0` guards included) all run
+  the body exactly once like `0x440620`. `IFBREAK`/`IFCONTINUE` additionally reset the LOOP depth
+  to the target IF's snapshot (`apply_if_break`).
+- Every integer keyword fed by a float expression is converted with the x87 rule before use
+  (`trunc_f64_to_i64` in `yu-rt` and `yu-gfx`); the keyword range kinds of §4.1 are documented
+  but intentionally not enforced.
 
 ## 14. Method and reproduction [S]
 
@@ -1910,9 +1967,12 @@ All graphics conclusions now have a verified game-build counterpart:
 | 2 | `CG[SX/SY]` | Valid **only for layer sets** (`ID` ending in `/`); resizes the canvas (`0xFF000000` fill + top-left copy). Never scales a normal image layer. | Group/display_rect path only | Consistent. |
 | 3 | Transparent-pixel normalisation | After every decode, `alpha == 0` pixels become **`0x00808080`** (B=G=R=128, A=0): SDK `0x426af0` (`DAT_00596738`), game `0x4265b0` (`DAT_00597738`) | `decode_asset` normalises every transparent pixel; `FILE=''` creates and rebinds to the same 1×1 transparent-grey value. RECTPAINT2, CGINFO, COPY and SAVE preserve its RGB. | Consistent. |
 | 4 | Text page clear / full stop | Page break `memset`s the **entire** text-layer buffer to 0 (`0x404828` / `0x4048d8`), wiping any image ops on that layer; TEXT does not clear; page full stops output without auto-clearing. | `PageClear` publishes a whole-surface zero RGBA version and clears derived text state; TEXT selects the shared writable surface without clearing it. | Consistent. |
-| 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and restore the LOOP-depth snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; LOOPBREAK clears counter/limit; max 64 each. | `ctx` offsets identical in game build (IFBREAK `0x43f59c`, LOOPEND `0x4412fc`, GO `0x43e904`, GOSUB `0x43eaa4`, RETURN `0x445868`) | Static proof complete; AOT must preserve these exact transitions. |
+| 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and reset the LOOP depth to the target IF's snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; only limit −1 is infinite (≤ −2 runs once); LOOPEND's continue path resets the IF depth to the loop snapshot; LOOPBREAK clears counter/limit; max 64 each. | `apply_if_break` (loop-depth reset), `canonical_loop_limit` + `loop_continues` (shared by interpreter, plan and native back edges) with unit tests | Consistent. |
 | 6 | `INT`/`FLT`/`STR` runtime redeclaration | Zeroes all 8 value dwords, sets type and dimension sizes, then evaluates SET (`0x43eacc`/`0x43c6ec`/`0x447fdc` SDK; `0x43f7a8` game) | `reset_declared` (`value.rs:1688`) resets slot and applies init | Consistent. |
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
+| 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target `/= 0.0` writes nothing and `%=` is the int64 remainder of both operands truncated. | `compound` / `compound_div_rem` and `int_compound_op`, unit-tested (`let_compound_ops_match_the_0474_operator_table`) | **Fixed** (was `0` on divide by zero and float `fmod`). |
+| 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. | Not enforced (no correct-play effect); documented | Documented. |
+| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg` and fast `CG`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded). |
 | 8 | MODE 0–18 | CPU scene compositor (`0x421911`) blends every mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`, `p1_math3d_and_blends_vectors.json`). Unused `DXDRAW` (`0x40d040`) maps 0/1/2/3/5/6/7/9 to D3D9 fixed-function blend states and 4/8/10–18 to pixel shaders [?]. | `yu-gfx::surface::blend_pixel`, `quad.wgsl`, `pipelines.rs`, and `soft/render.rs` use linear `eff_alpha` (`SRC_MODE=1` for Screen/Exclusion/Lighten/Subtract, `SRC_MODE=2` for Multiply/Darken), matching `0x421911` to ±1 LSB. | Consistent with `0x421911`. Euphoria literal sites use MODE=0 and MODE=5 (`es_opsnow.yst`), plus dynamic table reads in `es_button`/`es_sprite`. |
 
 ### 15.3 Expression evaluator and remaining kernels
@@ -1955,7 +2015,19 @@ Float→int uses x87 `fistpll` after ORing the control word with `0xC00`. Real e
 
 `INT64_MIN` here is the x87 **integer indefinite** result for invalid conversion, not saturation. AArch64
 conversion instructions do not share all of these default results, so AOT must implement the rule
-explicitly.
+explicitly. Every script-visible conversion in the port goes through `trunc_f64_to_i64`.
+
+**LET compound operators [S].** The left record's operator byte indexes the function table
+`0x7e09f8[op]` for INT targets (`0x41f7c0` assign, `0x41f810` `+=`, `0x41f860` `-=`, `0x41f8b0` `*=`
+via `__allmul`, `0x41f90c` `/=` via `__alldiv`, `0x41f978` `%=` via `__allrem`, `0x41f9e4` `&=`,
+`0x41fa34` `|=`, `0x41fa84` `^=`; init `0x45ab74`) and `0x7e0a1c[op]` for FLT targets. `/= 0` and
+`%= 0` jump straight to the epilogue: **the variable keeps its value** (expression `a / 0` is 0, a
+different rule). The right-hand side is the already-converted int64 for an INT target (a float
+RHS is truncated first, so `@i -= 2.7` subtracts 2). For a FLT target `/= r` is an x87 division
+that also writes nothing for `r == 0.0`, and `%= r` converts both operands to int64, takes
+`__allrem` and stores the result as a double (`7.5 %= 2.5` → `1.0`). Corpus: ops 0–7 used
+(`=` 10 761, `+=` 960, `-=` 116, `*=` 203, `/=` 24, `%=` 10, `&=` 2, `|=` 25; `^=` unused), all
+`%=` targets are INT.
 
 The 4 KiB string temporary is an allocation size, **not a truncation limit**. `0x41ecf8` concatenates
 with unbounded strlen/memcpy and writes a terminator at the combined length; `0x41d780` likewise copies
@@ -2232,6 +2304,13 @@ the SDK build.
   error (`0x450667`).
 - Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
   and `yu-rt` (`vm/handlers/media_info.rs`).
+
+**Argument decoder (`0x41ff31`) — `run_p0_arg_ranges.py` (CG / WAIT / VARACT confirmed under Unicorn; JSON regeneration pending SDK restore; other kinds [S])**
+
+- Keyword range kinds and the x87 float-to-int conversion for float-typed integer keywords are
+  specified in §4.1 with the runtime min/max tables. A failing keyword skips the entire command.
+- Corpus cross-tab of `LET`: the operator byte sits on the lvalue record; the only INT-target
+  compound form with a float RHS is `+=` (6 sites, truncation-equivalent).
 
 **Sound and movie volume/pan (`0x41c418`, `0x41c588`, `0x4440d4`) — `p2_system_media_vectors.json`**
 

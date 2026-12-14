@@ -132,7 +132,7 @@ impl Value {
     pub fn to_int_param(&self) -> Result<i64, yu_log::Diag> {
         match self {
             Value::Int(v) => Ok(*v),
-            Value::Float(v) => Ok(*v as i64),
+            Value::Float(v) => Ok(trunc_f64_to_i64(*v)),
             Value::Str(_) => Err(diag::fatal(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
@@ -319,7 +319,7 @@ impl Value {
     pub fn cast_to_int(&self) -> Result<Value, yu_log::Diag> {
         match self {
             Value::Int(_) => Ok(self.clone()),
-            Value::Float(v) => Ok(Value::Int(*v as i64)),
+            Value::Float(v) => Ok(Value::Int(trunc_f64_to_i64(*v))),
             Value::Str(bytes) => {
                 let text = String::from_utf8_lossy(bytes);
                 let t = text.trim();
@@ -331,7 +331,7 @@ impl Value {
                     if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
                         i64::from_str_radix(hex, 16).ok()
                     } else if t.contains('.') {
-                        t.parse::<f64>().ok().map(|v| v as i64)
+                        t.parse::<f64>().ok().map(trunc_f64_to_i64)
                     } else {
                         t.parse::<i64>().ok()
                     };
@@ -711,7 +711,10 @@ fn coerce_str_owned(v: Value) -> Vec<u8> {
     }
 }
 
-fn trunc_f64_to_i64(f: f64) -> i64 {
+/// x87 `fistpll` under the truncate control word (0.474 `0x41d8e7`): toward zero, and the
+/// integer indefinite value `i64::MIN` for NaN, infinities and anything outside int64. Rust's
+/// `as` saturates instead, so every script-visible float-to-int conversion goes through here.
+pub(crate) fn trunc_f64_to_i64(f: f64) -> i64 {
     const TWO63: f64 = 9_223_372_036_854_775_808.0;
     if f.is_finite() && f < TWO63 && f >= -TWO63 {
         f as i64
@@ -862,6 +865,8 @@ pub struct VariableStore {
 
 const DENSE_CAP: usize = u16::MAX as usize + 1;
 
+/// LET compound operators as the 0.474 int op table `0x7e09f8` applies them (`0x41f7c0`..`0x41fa84`).
+/// `x /= 0` and `x %= 0` leave `cur` untouched; expression `a / 0` is a different rule (0).
 #[inline]
 fn int_compound_op(op: u8, cur: i64, rhs: i64) -> Option<i64> {
     Some(match op {
@@ -871,14 +876,14 @@ fn int_compound_op(op: u8, cur: i64, rhs: i64) -> Option<i64> {
         3 => cur.wrapping_mul(rhs),
         4 => {
             if rhs == 0 {
-                0
+                cur
             } else {
                 cur.wrapping_div(rhs)
             }
         }
         5 => {
             if rhs == 0 {
-                0
+                cur
             } else {
                 cur.wrapping_rem(rhs)
             }
@@ -2249,6 +2254,30 @@ mod tests {
     }
 
     #[test]
+    fn int_compound_div_and_rem_by_zero_keep_the_value() {
+        assert_eq!(int_compound_op(4, 100, 0), Some(100));
+        assert_eq!(int_compound_op(5, 100, 0), Some(100));
+        assert_eq!(int_compound_op(4, 100, 7), Some(14));
+        assert_eq!(int_compound_op(5, -7, 2), Some(-1));
+        assert_eq!(int_compound_op(5, i64::MIN, -1), Some(0));
+    }
+
+    #[test]
+    fn trunc_f64_to_i64_follows_the_x87_integer_indefinite_rule() {
+        // RE-EUPHORIA.md §15.3a vectors: toward zero; out-of-range, NaN and infinities -> i64::MIN.
+        assert_eq!(trunc_f64_to_i64(1.9), 1);
+        assert_eq!(trunc_f64_to_i64(-1.9), -1);
+        assert_eq!(trunc_f64_to_i64(9_223_372_036_854_775_808.0), i64::MIN);
+        assert_eq!(trunc_f64_to_i64(-9_223_372_036_854_775_808.0), i64::MIN);
+        assert_eq!(trunc_f64_to_i64(-9_223_372_036_854_775_809.0e0), i64::MIN);
+        assert_eq!(trunc_f64_to_i64(f64::NAN), i64::MIN);
+        assert_eq!(trunc_f64_to_i64(f64::INFINITY), i64::MIN);
+        assert_eq!(trunc_f64_to_i64(f64::NEG_INFINITY), i64::MIN);
+        assert_eq!(Value::Float(2.5e9).to_int_param().unwrap(), 2_500_000_000);
+        assert_eq!(Value::Float(f64::NAN).to_int_param().unwrap(), i64::MIN);
+    }
+
+    #[test]
     fn to_int_lossy_truncates_float_toward_zero_and_parses_strings() {
         assert_eq!(Value::Float(3.7).to_int_lossy(), 3);
         assert_eq!(Value::Float(-3.7).to_int_lossy(), -3);
@@ -2313,7 +2342,11 @@ mod tests {
         assert!(store.write_scalar_int_op(a, 1, 5));
         assert_eq!(store.scalar_int(a), Some(15));
         assert!(store.write_scalar_int_op(a, 4, 0));
-        assert_eq!(store.scalar_int(a), Some(0));
+        assert_eq!(
+            store.scalar_int(a),
+            Some(15),
+            "0x41f90c: /= 0 writes nothing"
+        );
         assert!(!store.write_scalar_int_op(f, 0, 7));
         assert!(store.copy_scalar_str(s1, s2));
         assert_eq!(store.scalar_str(s1), Some(b"world".as_slice()));

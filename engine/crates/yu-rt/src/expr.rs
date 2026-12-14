@@ -31,7 +31,7 @@ impl ParamTy {
         match self {
             ParamTy::Int => Value::Int(
                 v.as_int()
-                    .unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64),
+                    .unwrap_or_else(|| crate::value::trunc_f64_to_i64(v.as_f64().unwrap_or(0.0))),
             ),
 
             ParamTy::Float => Value::Float(v.as_f64().unwrap_or(0.0)),
@@ -595,7 +595,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
 
                     let v = if self.int_flavor {
                         match v {
-                            Value::Float(f) => Value::Int(f as i64),
+                            Value::Float(f) => Value::Int(crate::value::trunc_f64_to_i64(f)),
                             other => other,
                         }
                     } else {
@@ -623,7 +623,9 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                     match slot {
                         Slot::Val(Value::Int(v)) => indices.push(*v),
 
-                        Slot::Val(Value::Float(v)) if self.int_flavor => indices.push(*v as i64),
+                        Slot::Val(Value::Float(v)) if self.int_flavor => {
+                            indices.push(crate::value::trunc_f64_to_i64(*v))
+                        }
                         Slot::Val(other) => {
                             return Err(diag::fatal(
                                 code::rt::VAR_TYPE,
@@ -741,7 +743,7 @@ fn pop_val<A: VarAccess + ?Sized>(
 fn int_of(v: &Value) -> Option<i64> {
     match v {
         Value::Int(i) => Some(*i),
-        Value::Float(f) => Some(*f as i64),
+        Value::Float(f) => Some(crate::value::trunc_f64_to_i64(*f)),
         Value::Str(_) => None,
     }
 }

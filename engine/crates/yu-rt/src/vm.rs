@@ -322,6 +322,24 @@ pub struct LoopFrame {
     pub base_a: u8,
 }
 
+/// 0.474 `LOOPEND` (`0x440620`): limit −1 is the only infinite form. Every other limit pops
+/// once `counter >= limit`, so a limit below −1 runs the body exactly once.
+#[inline]
+pub(crate) fn loop_continues(limit: i64, counter: i64) -> bool {
+    limit == -1 || counter <= limit
+}
+
+/// A `LOOP` limit below −1 has the same trace as limit 1 (see [`loop_continues`]); storing it
+/// that way keeps every back edge — interpreter, plan and native — on the 0.474 result.
+#[inline]
+pub(crate) fn canonical_loop_limit(limit: i64) -> i64 {
+    if limit < -1 {
+        1
+    } else {
+        limit
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct ExecState {
     pub script_id: u32,

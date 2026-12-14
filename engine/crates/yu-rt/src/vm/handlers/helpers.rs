@@ -282,13 +282,22 @@ pub(super) fn coerce_param(name: &str, v: Value) -> Value {
 }
 
 pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    // An INT target always meets the truncated int64 right-hand side (the type-2 evaluator
+    // `0x41d8c0` converts before the 0x7e09f8 operator functions run).
+    let converted;
+    let rhs = match (cur, rhs) {
+        (Value::Int(_), Value::Float(f)) => {
+            converted = Value::Int(crate::value::trunc_f64_to_i64(*f));
+            &converted
+        }
+        _ => rhs,
+    };
     Ok(match code {
         0 => rhs.clone(),
         1 => cur.add(rhs)?,
         2 => cur.sub(rhs)?,
         3 => cur.mul(rhs)?,
-        4 => cur.div(rhs)?,
-        5 => cur.rem(rhs)?,
+        4 | 5 => compound_div_rem(code, cur, rhs)?,
         6 => cur.bitand(rhs)?,
         7 => cur.bitor(rhs)?,
         8 => cur.bitxor(rhs)?,
@@ -300,6 +309,45 @@ pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_l
             ))
         }
     })
+}
+
+/// LET `x /= r` (`0x41f90c`), `x %= r` (`0x41f978`) and the FLT forms (`0x41fc08`, `0x41fc68`):
+/// a zero right-hand side leaves the variable untouched. A FLT target divides as doubles, but
+/// `%=` takes the int64 remainder of both operands truncated toward zero.
+fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    match (cur, rhs) {
+        (Value::Int(c), Value::Int(r)) => {
+            if *r == 0 {
+                Ok(cur.clone())
+            } else if code == 4 {
+                Ok(Value::Int(c.wrapping_div(*r)))
+            } else {
+                Ok(Value::Int(c.wrapping_rem(*r)))
+            }
+        }
+        (Value::Float(c), other) => {
+            let Some(r) = other.as_f64() else {
+                return if code == 4 {
+                    cur.div(other)
+                } else {
+                    cur.rem(other)
+                };
+            };
+            if r == 0.0 {
+                return Ok(cur.clone());
+            }
+            if code == 4 {
+                Ok(Value::Float(c / r))
+            } else {
+                Ok(Value::Float(
+                    crate::value::trunc_f64_to_i64(*c)
+                        .wrapping_rem(crate::value::trunc_f64_to_i64(r)) as f64,
+                ))
+            }
+        }
+        _ if code == 4 => cur.div(rhs),
+        _ => cur.rem(rhs),
+    }
 }
 
 pub(super) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_log::Diag> {
@@ -848,11 +896,39 @@ mod image_extension_tests {
 #[cfg(test)]
 mod csv_parse_tests {
     use super::{
-        ascii_case, copy_chars, count_csv_cells, count_csv_cells_0466, csv_line_count_0466,
-        cut_chars, fullwidth_case, math3d_project, parse_csv_cells, parse_csv_cells_lined,
-        str_char_count_with,
+        ascii_case, compound, copy_chars, count_csv_cells, count_csv_cells_0466,
+        csv_line_count_0466, cut_chars, fullwidth_case, math3d_project, parse_csv_cells,
+        parse_csv_cells_lined, str_char_count_with,
     };
     use yu_format::Codec;
+
+    #[test]
+    fn let_compound_ops_match_the_0474_operator_table() {
+        let run = |code: u8, cur: &crate::value::Value, rhs: &crate::value::Value| {
+            compound(code, cur, rhs).unwrap()
+        };
+        let int = |v| crate::value::Value::Int(v);
+        let flt = |v| crate::value::Value::Float(v);
+        // 0x41f90c / 0x41f978 (and 0x41fc08 / 0x41fc68): a zero right-hand side writes nothing.
+        assert_eq!(run(4, &int(100), &int(0)), int(100));
+        assert_eq!(run(5, &int(100), &int(0)), int(100));
+        assert_eq!(run(4, &flt(10.5), &flt(0.0)), flt(10.5));
+        assert_eq!(run(5, &flt(10.5), &int(0)), flt(10.5));
+        assert_eq!(run(4, &int(100), &int(7)), int(14));
+        assert_eq!(run(5, &int(-7), &int(2)), int(-1));
+        assert_eq!(run(5, &int(i64::MIN), &int(-1)), int(0));
+        assert_eq!(run(1, &int(i64::MAX), &int(1)), int(i64::MIN));
+        assert_eq!(run(7, &int(0o600), &int(0o060)), int(0o660));
+        // FLT %= is the int64 remainder of both operands truncated toward zero (0x41fc68).
+        assert_eq!(run(5, &flt(7.5), &flt(2.5)), flt(1.0));
+        assert_eq!(run(5, &flt(-7.9), &flt(2.9)), flt(-1.0));
+        assert_eq!(run(4, &flt(1.0), &flt(4.0)), flt(0.25));
+        // An INT target meets the truncated right-hand side, then applies the int64 operator.
+        assert_eq!(run(1, &int(10), &flt(2.7)), int(12));
+        assert_eq!(run(2, &int(10), &flt(2.7)), int(8));
+        assert_eq!(run(3, &int(10), &flt(2.9)), int(20));
+        assert_eq!(run(1, &flt(0.5), &int(7)), flt(7.5));
+    }
 
     #[test]
     fn comma_inside_quotes_is_not_a_separator() {
