@@ -695,7 +695,7 @@ mod tests {
     }
 
     #[test]
-    fn capture_blank_canvas_keeps_opaque_black_through_the_edges() {
+    fn capture_blank_canvas_preserves_transparent_grey_through_the_edges() {
         let table = screen_copy_table();
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(7, 5)));
         let mut capture = GfxCapture::new(
@@ -709,13 +709,38 @@ mod tests {
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"blank".to_vec())),
                     arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(&table, "CG", "Z", Value::Int(1)),
                     arg(&table, "CG", "SX", Value::Int(w)),
                     arg(&table, "CG", "SY", Value::Int(h)),
                 ],
             )]);
             let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
             assert_eq!((image.width, image.height), (w as u32, h as u32));
-            assert_eq!(image.rgba, [0, 0, 0, 255].repeat((w * h) as usize));
+            assert_eq!(image.rgba, [128, 128, 128, 0].repeat((w * h) as usize));
+
+            gfx.consume_events(&[call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"blank".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT2", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(200)),
+                ],
+            )]);
+            let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
+            assert_eq!(image.rgba, [128, 128, 128, 200].repeat((w * h) as usize));
+            assert_eq!(
+                gfx.query_info_with(
+                    "CGINFO",
+                    &[
+                        arg(&table, "CGINFO", "ID", Value::Str(b"blank".to_vec())),
+                        arg(&table, "CGINFO", "COLOR", Value::Int(1)),
+                    ],
+                    Some(&mut NoLookup),
+                )
+                .unwrap(),
+                Value::Int(0x808080)
+            );
         }
     }
 
@@ -3961,7 +3986,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"THUMB".to_vec())),
-                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(&table, "CG", "FILE", Value::Str(b"placeholder".to_vec())),
                 ],
             ),
             call(

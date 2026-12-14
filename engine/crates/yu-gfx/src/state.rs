@@ -4213,6 +4213,22 @@ impl GfxState {
             } else {
                 let texture = file.clone().expect("file checked above");
                 self.create_image(&parsed.path, texture, None);
+                if empty_file {
+                    let layer = Arc::make_mut(
+                        &mut self
+                            .nodes
+                            .get_mut(&parsed.path)
+                            .expect("empty file just created the layer")
+                            .layer,
+                    );
+                    layer.kind = LayerKind::Image {
+                        size: Some(SizeU32 {
+                            width: 1,
+                            height: 1,
+                        }),
+                    };
+                    layer.fill = Some([128, 128, 128, 0]);
+                }
             }
         } else if let Some(texture) = file {
             let replacement_size = match &texture {
@@ -4237,7 +4253,11 @@ impl GfxState {
                     };
                 }
 
-                layer.fill = dir_shaped_file.then_some([0, 0, 0, 0]);
+                layer.fill = if empty_file {
+                    Some([128, 128, 128, 0])
+                } else {
+                    dir_shaped_file.then_some([0, 0, 0, 0])
+                };
 
                 layer.reset_status();
             }
@@ -10590,6 +10610,14 @@ mod alpha_zero_leaf_tests {
         let path = path::normalize(b"EMPTY", None, false).path;
         let layer = state.layer(&path).expect("FILE='' creates the layer");
         assert!(matches!(layer.texture, TextureRef::SolidBlack1x1));
+        assert_eq!(
+            layer.image_size(),
+            Some(SizeU32 {
+                width: 1,
+                height: 1
+            })
+        );
+        assert_eq!(layer.fill, Some([128, 128, 128, 0]));
     }
 
     fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {

@@ -13,7 +13,7 @@
 
 ### CG / 图层状态
 
-- 缺失图片层没有 FILE/RID 时，CG 不创建节点，A、E 及其他属性均不例外；`FILE=''` 才创建 1×1 全透明像素。创建还要求 0.474 规定的 Z，错误模式按 ERROR 配置处理。删除旧 A-rule 及其参考模型分支。
+- 缺失图片层没有 FILE/RID 时，CG 不创建节点，A、E 及其他属性均不例外；`FILE=''` 才创建 1×1 `(128,128,128,0)` 透明灰像素。创建还要求 0.474 规定的 Z，错误模式按 ERROR 配置处理。删除旧 A-rule 及其参考模型分支。
 - FILE 在已存在层上同步换成一个新逻辑内容代，执行尺寸、文字及相关状态重置；可以共享不可变解码缓存，不能复用上一个可写图层版本。RID 是唯一原版对象别名，Euphoria 未使用，2.0.0 不新增其资源树实现。
 - E/A 分 pending 与 live。CG 普通属性写入只改 pending；普通 CGACT/FILE/RESIZE/SIZE 不提交，帧边界、组 ID 的 CGACT 和组 SX/SY 才冲刷整棵树。相对 A 基于 live，连续相对写不累加 pending；CGINFO[E/A] 与帧合成读 live。COPY 保留目标 pending E，完整状态表见 `RE-EUPHORIA.md §7.1a`。
 - E=0 的层在进入帧 Pass 规划前排除；隐藏不跳过 CGACT 写入。零尺寸层保留 ID、属性、存在性和空内容版本，但不创建纹理或 Pass；Alpha=0 可省略最终不可见绘制，不能省略后续可读取的表面写入。
@@ -34,7 +34,7 @@
 ### 合成与混合
 
 - 组与屏幕在命令位置固定有序子层、变换、裁剪、混合和内容版本。静态子树可缓存，复杂子层独立求值并在原 Z 位合入；任一不支持子层不得使整组退回历史重放。
-- 固定管线严格使用逆向 D3D9 状态。MODE=2 是 `ZERO / INVSRCCOLOR / REVSUBTRACT`，颜色为 `dst*(1-src)`；当前 `SRCALPHA/ONE/REVSUBTRACT` 是已确认差异。Euphoria 实际只用 MODE=1，但已证实通式仍修正。
+- 固定管线严格使用逆向 D3D9 状态。MODE=2 是 `ZERO / INVSRCCOLOR / REVSUBTRACT`，颜色为 `dst*(1-src)`；CPU、wgpu 与独立 Model 已统一。Euphoria 实际只用 MODE=1，已证实通式仍保留并测试。
 - 未使用 shader 模式保留现状及明确诊断，不作为新增适配任务。层 Alpha 与像素 Alpha 的用途由对应命令/合成公式决定，不另造统一近似公式。
 
 ## 3. Surface 与 GPU 架构（X1、X6、H1–H4）
@@ -145,3 +145,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - `save_roundtrip` 直接捕获实际 `SLTEMP` 冻结副本，以独立三次 SIZE4 半尺寸加一次 threaded SIZE2 重放 1024×768→512×384→256×192→128×96→112×84，DNO3 BGRA 四通道全部精确匹配，删除旧 64:7 中心双线性及半整数容差。
 - 格式、全目标检查通过；engine/gfx/render 分别 209/49/132 项通过，GPU 命令矩阵（27.34s）、renderer ignored 7 项、AOT `save_roundtrip`（21.24s）通过。固定 10,000 组 3,952,445 条命令、增量 `[2560000,2610000)` 50,000 组 19,760,098 条命令通过；不支持、跳过、重放均为 0，报告为 `target/render-campaigns/{fixed-0-10000-1797214590835579000,incremental-2560000-2610000-1797214621078525000}.tsv`。
 - `target/aot2/g050f-aot.ITnSKB` 与 `g050f-unfused.uNO8Q0` 四场景 critical=0，normal generic/unbound=0；normal→unfused 的 opcode、审计、逻辑命令和诊断一致。G050e→G050f 除实际 SIZE4 执行留下的 `image_log` 计数外审计字段一致，layers/textures/resident_bytes 不变；`s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`，无真实游戏像素差异。G050e 证据见 `git show 9ef3722:docs/RENDER-2.0.md`。
+- G050g：`FILE=''` 新建和重绑均发布 1×1 透明灰 `(128,128,128,0)`，显式 SX/SY 扩展保留该像素；真实 CG→RECTPAINT2→CGINFO[COLOR]/SAVE 专项覆盖 3×3、7×5、1×4、4×1，改 Alpha 后 RGB 保持 128。随机 Model 的 Canvas/ScreenTile 同步透明灰，旧黑色预期已删除；屏幕重放辅助测试改用未驻留图片构造其专门前置条件。
+- 全目标检查及 engine/gfx/render 209/49/132 项通过，GPU 命令矩阵 26.82s、renderer ignored 7 项通过。固定 10,000 组 3,952,445 条命令、新增 `[2610000,2660000)` 50,000 组 19,760,317 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797237502405473000,incremental-2610000-2660000-1797237524497373000}.tsv`。
+- AOT `save_roundtrip` 21.38s 通过；`target/aot2/g050g-aot.9WSvlH` 与 `g050g-unfused.RuPwe3` 四场景 critical=0，normal generic/unbound/lowered=0，normal→unfused 的 opcode、审计、逻辑命令和诊断一致。相对 G050f 仅 title-config 的 `image_log` 7→5，其余审计一致；三个版本的 `s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`。

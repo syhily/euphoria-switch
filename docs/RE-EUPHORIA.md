@@ -327,8 +327,8 @@ decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`. Earlier 
   perform one ID lookup and make no loader call; `ea_sequence_vectors.json`)
   (`0x4215c6`–`0x421601`; strict-config flag `0x665a41` turns this into an error). The "A creates a
   1×1 blank layer" rule is **not** present in 0.474 — it is a later-engine behaviour. The 0.474 idiom
-  for an empty layer is **`CG[ID=x E=1 Z=1 FILE='']`** (empty file name → 1×1 fully transparent
-  pixel, `0x42306c`; static loader analysis, the creation path was not dynamically driven), used by
+  for an empty layer is **`CG[ID=x E=1 Z=1 FILE='']`** (empty file name → 1×1 transparent-grey
+  pixel `(128,128,128,0)`, `0x42306c`; static loader analysis, the creation path was not dynamically driven), used by
   Euphoria's gaiji chain (`es_font.yst` L493).
 - `FILE=name` on an existing layer reloads synchronously: engine-native decoders (BMP `0x425bc0`,
   PNG `0x4252a4`, JPG `0x4241d8`, …), buffer obtained through `0x426a28` (malloc or **realloc** of the
@@ -656,8 +656,10 @@ instead computes `den=256`; for blue, `50 + trunc(150*255/256) = 199`, with the 
 99 and 51 for green/red. The 199/99/51 vector therefore tests the dual-alpha kernel directly and must
 never be attached to the normal opaque-source MERGE2 path.
 
-Comparison with `engine/crates/yu-gfx/src/surface/merge.rs` (Python port of the Rust code against the
-kernel outputs; 22 540 cases):
+An earlier comparison with `engine/crates/yu-gfx/src/surface/merge.rs` (Python port of the Rust code against the
+kernel outputs; 22 540 cases) found the differences below. G048 corrected the production kernels and independent
+model; the current implementation uses the exact formulas above, including low-byte wrapping and the dedicated
+opaque-source MERGE2 path. The table is retained only as a historical audit record:
 
 | Path | Cases | Divergent | Cause |
 |---|---|---|---|
@@ -1259,7 +1261,7 @@ INVSRCALPHA=6, INVDESTCOLOR=10). The fixed-function table is:
 |---|---|---|---|---|---|---|---|
 | 0 | 通常 Normal | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | standard α blend | yes | identical |
 | 1 | 加算 Add | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | yes | identical |
-| 2 | 減算 Subtract | **ZERO (1)** | **INVSRCCOLOR (4)** | **REVSUBTRACT (3)** | **`dst·(1 − src)`** | yes | **diverges**: SRCALPHA/ONE/REVSUBTRACT (`dst − src·src_alpha`) |
+| 2 | 減算 Subtract | **ZERO (1)** | **INVSRCCOLOR (4)** | **REVSUBTRACT (3)** | **`dst·(1 − src)`** | yes | identical |
 | 3 | 乗算 Multiply | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst·src` | yes | identical |
 | 5 | スクリーン Screen | INVDESTCOLOR (10) | ONE (2) | ADD (1) | `dst + src·(1 − dst)` | yes | identical |
 | 6 | 比較(明) Lighten | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | yes | identical |
@@ -1283,8 +1285,8 @@ must be set by the surrounding device setup.
 **Corpus usage [C]:** 36 `CG` sites in Euphoria specify `MODE` (7 distinct static keyword sets); the
 18 literal sites are all `MODE=1` (`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_opsnow.yst`
 L281–282, `es_sprite.yst` L529/L4458/L5374…), and the remaining sites pass a variable whose value in
-the button/widget tables is likewise 1. No site uses 2, 4, 8 or 10–18, so the shader modes and the
-MODE-2 divergence do not affect Euphoria.
+the button/widget tables is likewise 1. No site uses 2, 4, 8 or 10–18, so the shader modes and the historical
+MODE-2 divergence did not affect Euphoria.
 
 ### 8.2 Remaining RE for wgpu render parity [S, ?]
 
@@ -1442,9 +1444,9 @@ arguments. The key tables are inlined below and in §10–§11.
 
 ### 11.1 Why the settings screen produces so many "empty renders" [C, S]
 
-The configuration screen is the worst case in the port's profiles (≈10 000 placeholder layers at close,
+The configuration screen was the worst case in early port profiles (≈10 000 placeholder layers at close,
 COPY2 logs from zero-size sources, 23 k commands per idle frame). The corpus and the engine binary
-explain all three symptoms.
+explain all three symptoms; the no-node correction is now implemented.
 
 **(a) The screen is glue plus the button macro library.** `es_config.yst` (yst00033, 1 633 commands)
 contains 12 `CG` commands in total; everything else is `GOSUB es.BT.ONOFF.SET` ×142,
@@ -1482,9 +1484,9 @@ range**, not over existing layers: `CG[ID='BT.OFF'+n E=@e A=@a]`, `BT.OVER`, `BT
 `BT.NA` (pc554–576). With a range of 100 indices × 96 widgets that is the measured 9 600 `CG[A=0]`
 plus 96 `CG[E=0,A=0]`. In 0.474 these are **free**: a `CG` without `FILE`/`RID` on a missing layer
 returns before doing anything (`0x4215c6–0x421601`, §7.1); the official engine never has those layers.
-The port applies the later "A creates a 1×1 blank layer" rule and materialises 9 696 nodes that then
-take part in traversal, dirty propagation and frame collection. That difference alone accounts for the
-settings-close spike (frame 822→823: 1 483 → 11 178 nodes).
+Early port builds applied the later "A creates a 1×1 blank layer" rule and materialised 9 696 nodes that then
+took part in traversal, dirty propagation and frame collection. That difference accounted for the historical
+settings-close spike (frame 822→823: 1 483 → 11 178 nodes); the current port follows the 0.474 no-node rule.
 
 **(d) Visibility and alpha are deferred; the presenter skips hidden layers.** The `CG` handler only
 records *pending* E and A (`img+0x83/+0x82`, `+0x86/+0x84`, alpha on a 0x100 scale via `0x4217e0`).
@@ -1504,8 +1506,8 @@ the string building around them (`es._inttostr` + concatenation for every layer 
 
 **Consequences for the port**
 
-1. Adopt the 0.474 semantics for Euphoria: `CG[ID=missing, no FILE/RID]` must not create a node. This
-   removes the 9 696-node spike without a lightweight-layer representation. (Keep the A-rule only
+1. The port now adopts the 0.474 semantics for Euphoria: `CG[ID=missing, no FILE/RID]` does not create a node.
+   This removes the 9 696-node spike without a lightweight-layer representation. (Keep the A-rule only
    behind the version switch for later engines.)
 2. Mirror the official skip points exactly: hidden (`E=0`) layers leave the frame before pass planning;
    zero-size images produce no surface version, no texture and no pass; `COPY2` with an empty region
@@ -1656,14 +1658,14 @@ All graphics conclusions now have a verified game-build counterpart:
 
 | # | Item | Official 0.474 behaviour (SDK / game) | Our engine today | Verdict |
 |---|---|---|---|---|
-| 1 | **E/A deferral** | Full state machine in §7.1a. Normal-image CGACT, FILE, RESIZE and SIZE do **not** flush; frame boundary, group-ID CGACT and group SX/SY do. Relative A uses live A. COPY preserves target pending E. CGINFO reads live fields. | Applied immediately (`state.rs:2558-2559` reads `layer.visible/alpha`) | **Divergence**: pending survives ordinary image operations until the frame boundary. The corpus never calls CGINFO[E/A], so the immediate query divergence has no Euphoria corpus witness, but the state machine remains required. |
+| 1 | **E/A deferral** | Full state machine in §7.1a. Normal-image CGACT, FILE, RESIZE and SIZE do **not** flush; frame boundary, group-ID CGACT and group SX/SY do. Relative A uses live A. COPY preserves target pending E. CGINFO reads live fields. | Separate live/pending E/A, the three flush categories, live-based relative A and COPY pending-E preservation are implemented and covered by command vectors. | Consistent. |
 | 2 | `CG[SX/SY]` | Valid **only for layer sets** (`ID` ending in `/`); resizes the canvas (`0xFF000000` fill + top-left copy). Never scales a normal image layer. | Group/display_rect path only | Consistent. |
-| 3 | Transparent-pixel normalisation | After every decode, `alpha == 0` pixels become **`0x00808080`** (B=G=R=128, A=0): SDK `0x426af0` (`DAT_00596738`), game `0x4265b0` (`DAT_00597738`) | No normalisation on decode | **Divergence**: `RECTPAINT2` on a loaded transparent pixel yields grey officially, black here. |
-| 4 | Text page clear / full stop | Page break `memset`s the **entire** text-layer buffer to 0 (`0x404828` / `0x4048d8`), wiping any image ops on that layer; TEXT does not clear; page full stops output without auto-clearing. | `PageClear` calls `clear_layer_texts` (glyph list only) | **Divergence** for scripts that draw images onto the text layer; fine for normal transparent-overlay usage. |
+| 3 | Transparent-pixel normalisation | After every decode, `alpha == 0` pixels become **`0x00808080`** (B=G=R=128, A=0): SDK `0x426af0` (`DAT_00596738`), game `0x4265b0` (`DAT_00597738`) | `decode_asset` normalises every transparent pixel; `FILE=''` creates and rebinds to the same 1×1 transparent-grey value. RECTPAINT2, CGINFO, COPY and SAVE preserve its RGB. | Consistent. |
+| 4 | Text page clear / full stop | Page break `memset`s the **entire** text-layer buffer to 0 (`0x404828` / `0x4048d8`), wiping any image ops on that layer; TEXT does not clear; page full stops output without auto-clearing. | `PageClear` publishes a whole-surface zero RGBA version and clears derived text state; TEXT selects the shared writable surface without clearing it. | Consistent. |
 | 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and restore the LOOP-depth snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; LOOPBREAK clears counter/limit; max 64 each. | `ctx` offsets identical in game build (IFBREAK `0x43f59c`, LOOPEND `0x4412fc`, GO `0x43e904`, GOSUB `0x43eaa4`, RETURN `0x445868`) | Static proof complete; AOT must preserve these exact transitions. |
 | 6 | `INT`/`FLT`/`STR` runtime redeclaration | Zeroes all 8 value dwords, sets type and dimension sizes, then evaluates SET (`0x43eacc`/`0x43c6ec`/`0x447fdc` SDK; `0x43f7a8` game) | `reset_declared` (`value.rs:1688`) resets slot and applies init | Consistent. |
-| 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COLOR packing (`state.rs:2758`) and −1 match | Consistent; Euphoria uses neither COPY nor RID. |
-| 8 | MODE 0–18 | Fixed-function (`FUN_0040d040`): 0 = SRCALPHA/INVSRCALPHA/ADD; **1 = SRCALPHA/ONE/ADD**; **2 = ZERO/INVSRCCOLOR/REVSUBTRACT**; 3 = ZERO/SRCCOLOR/ADD; 5 = INVDESTCOLOR/ONE/ADD; 6 = ONE/ONE/MAX; 7 = ONE/ONE/MIN; 9 = INVDESTCOLOR/INVSRCCOLOR/ADD. Vertex colour carries layer alpha for 0,1,2,3,5,6,7,9,100,98. 4/8/10–18 use pixel shaders [?]. | `pipelines.rs` matches 0,1,3,5,6,7,9; **2 uses SRCALPHA/ONE/REVSUBTRACT**; shaders for the rest | **Euphoria uses only MODE=1** (18 literal sites) → matches. MODE 2 differs officially (`dst·(1−src)` vs `dst − src·src_alpha`); shader modes uncovered. |
+| 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
+| 8 | MODE 0–18 | Fixed-function (`FUN_0040d040`): 0 = SRCALPHA/INVSRCALPHA/ADD; **1 = SRCALPHA/ONE/ADD**; **2 = ZERO/INVSRCCOLOR/REVSUBTRACT**; 3 = ZERO/SRCCOLOR/ADD; 5 = INVDESTCOLOR/ONE/ADD; 6 = ONE/ONE/MAX; 7 = ONE/ONE/MIN; 9 = INVDESTCOLOR/INVSRCCOLOR/ADD. Vertex colour carries layer alpha for 0,1,2,3,5,6,7,9,100,98. 4/8/10–18 use pixel shaders [?]. | `pipelines.rs`, software composition and the independent Model match all eight fixed-function modes, including MODE=2; shader modes retain explicit diagnostics. | Fixed-function modes consistent; shader modes uncovered. Euphoria uses only MODE=1. |
 
 ### 15.3 Expression evaluator and remaining kernels
 
