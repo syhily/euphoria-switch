@@ -68,6 +68,7 @@ CG / CGACT / WORD / SAVE
 - 常量折叠与运行时 `int_binary` 共用语义：除/模零返回 0，有符号整数环绕，`INT64_MIN/-1` 回绕，NaN/Inf/超范围浮点转整数返回 `INT64_MIN`，数组越界和未声明变量按 0.474 错误路径处理。字符串 4 KiB 与超深 break/continue 属于原版内存破坏，不伪造成截断/正常跳转；完整向量见 `RE-EUPHORIA.md §15.3a`。
 - 75 个系统变量根写入分为 24 个专用存储与 51 个通用输入计数器写入。专用存储清零/空串并清窗口事件、菜单码、键鼠 LAST 锁存或文字上下文，不执行窗口/菜单动作，不清层或重建字形；通用写入保留 `_INP` 索引限制和状态相关的正数写回，后续输入事件继续更新同一计数器，不注入输入。逐站点表见 `RE-EUPHORIA.md §15.4/§15.4a`。
 - 每个融合/链接前缀只执行一次。`--unfused`、`--pump-cap 200000` 及组合对照 PC、变量、栈、返回值、事件、等待、调度和首差；`--native-profile` 关闭时无额外分配。
+- `LetStrParts`/`DeclareStrParts` 可进入普通及分段原生循环和直接链。原生写入复用 `eval_str_parts_into` 与同一 scratch，字面量、变量、数组、系统字符串和整数十进制共用既有语义；求值或写入失败不推进当前 PC，已成功前缀保持一次提交并由后续原路径恢复。
 
 ### 资产与长帧
 
@@ -148,3 +149,6 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - G050g：`FILE=''` 新建和重绑均发布 1×1 透明灰 `(128,128,128,0)`，显式 SX/SY 扩展保留该像素；真实 CG→RECTPAINT2→CGINFO[COLOR]/SAVE 专项覆盖 3×3、7×5、1×4、4×1，改 Alpha 后 RGB 保持 128。随机 Model 的 Canvas/ScreenTile 同步透明灰，旧黑色预期已删除；屏幕重放辅助测试改用未驻留图片构造其专门前置条件。
 - 全目标检查及 engine/gfx/render 209/49/132 项通过，GPU 命令矩阵 26.82s、renderer ignored 7 项通过。固定 10,000 组 3,952,445 条命令、新增 `[2610000,2660000)` 50,000 组 19,760,317 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797237502405473000,incremental-2610000-2660000-1797237524497373000}.tsv`。
 - AOT `save_roundtrip` 21.38s 通过；`target/aot2/g050g-aot.9WSvlH` 与 `g050g-unfused.RuPwe3` 四场景 critical=0，normal generic/unbound/lowered=0，normal→unfused 的 opcode、审计、逻辑命令和诊断一致。相对 G050f 仅 title-config 的 `image_log` 7→5，其余审计一致；三个版本的 `s139-sprites.png` SHA-256 均为 `fe3f1ffed4610debf6676888f0e45679fec36887fd7a13248070027f019f61dd`。
+- G051a：真实 native profile 未命中 `_inttostr`，实际选择通用 StrParts 原生写入。`target/aot2/g051/str.rs` 保持 960 个块，直接链 90→100，含 33 处字符串写入、27 个相关站点；14 个站点在四场景执行 1,447,279 次。原生指令 150,427,066→151,844,402（+1,417,336），动态占比 87.6288%→88.4545%，归档指令相应减少；原生链 8,125,139→6,774,617（-16.6%），间接分派 32,210,760→31,220,087。生成 Rust 771,668→783,389 字节，YUIR 均为 11,039,026 字节。
+- 格式、全目标检查通过；yu-rt 默认/AOT 229/231 项、engine/gfx/render 209/49/132 项通过。固定 10,000 组 3,952,445 条命令、新增 `[2660000,2710000)` 50,000 组 19,760,149 条命令通过，不支持、跳过、重放均为 0；报告为 `target/render-campaigns/{fixed-0-10000-1797239338566573000,incremental-2660000-2710000-1797239362430439000}.tsv`。AOT `save_roundtrip` 20.93s 通过。
+- `target/aot2/g051-final-aot.oY0F9E` 的无 profiler 四场景与 `g051-str-unfused.pD3FQS` 的 opcode、审计、逻辑命令和诊断一致；`g051-capped.7WjvFF` 与同限额 `g051-capped-unfused.vHUaog` 同样一致。critical=0，normal generic/unbound/lowered=0，精灵图哈希不变。普通单轮初始化峰值有涨有落，本切片只记录覆盖和分派收益，不据此声明帧时间门槛达成。

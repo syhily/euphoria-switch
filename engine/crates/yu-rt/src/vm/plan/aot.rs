@@ -22,6 +22,12 @@ enum Sink {
     Assign(u16, u8),
     Array(u16, u8, Vec<usize>),
     Shift(u16, bool, bool),
+    StrParts {
+        var: u16,
+        start: u32,
+        len: u8,
+        declare: bool,
+    },
     Branch(u32, u32, u8),
     Else(u32),
     EndIf,
@@ -81,6 +87,28 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             regs: Vec::new(),
             result: 0,
             sink,
+        });
+    }
+    let string = match op.plan {
+        Plan::LetStrParts { var, start, len } if var.space == VarSpace::Dollar => {
+            Some((var.id, start, len, false))
+        }
+        Plan::DeclareStrParts { var, start, len } if var.space == VarSpace::Dollar => {
+            Some((var.id, start, len, true))
+        }
+        _ => None,
+    };
+    if let Some((var, start, len, declare)) = string {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::StrParts {
+                var,
+                start,
+                len,
+                declare,
+            },
         });
     }
     let mut single = [ExprOp::LoadLc];
@@ -246,6 +274,7 @@ fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Vec<Statem
             | Sink::Assign(..)
             | Sink::Array(..)
             | Sink::Shift(..)
+            | Sink::StrParts { .. }
             | Sink::Else(..)
             | Sink::Blend
             | Sink::Call(..)
@@ -573,7 +602,12 @@ fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
         let Some(stmt) = lower(op, exprs) else { break };
         let end = !matches!(
             stmt.sink,
-            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..) | Sink::EndIf
+            Sink::Declare(..)
+                | Sink::Assign(..)
+                | Sink::Array(..)
+                | Sink::Shift(..)
+                | Sink::StrParts { .. }
+                | Sink::EndIf
         );
         out.push(stmt);
         if end {
@@ -690,7 +724,7 @@ impl Vm {
             ));
         }
         selected.sort_by_key(|(_, id, pc, _)| (*id, *pc));
-        eprintln!("yu-aot: scripts={} missing={missing} commands={total} integer_ir={eligible} candidates={candidates} native_blocks={}",ids.len(),selected.len());
+        eprintln!("yu-aot: scripts={} missing={missing} commands={total} native_ir={eligible} candidates={candidates} native_blocks={}",ids.len(),selected.len());
         let loops = selected
             .iter()
             .filter(|(_, _, _, body)| is_loop(body))
@@ -808,6 +842,7 @@ fn emit_links(
             | Sink::Assign(..)
             | Sink::Array(..)
             | Sink::Shift(..)
+            | Sink::StrParts { .. }
             | Sink::EndIf => {}
             _ => targets.clear(),
         }
@@ -1037,6 +1072,10 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                     "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
                 )
             }
+            Sink::StrParts { var, start, len, declare } => writeln!(
+                out,
+                "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
+            ),
             Sink::Branch(alt, end, opcode) => writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;"),
             Sink::Else(next) => writeln!(
                 out,
@@ -1076,7 +1115,12 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         .unwrap();
         if matches!(
             stmt.sink,
-            Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..) | Sink::EndIf
+            Sink::Declare(..)
+                | Sink::Assign(..)
+                | Sink::Array(..)
+                | Sink::Shift(..)
+                | Sink::StrParts { .. }
+                | Sink::EndIf
         ) {
             writeln!(out, "st.pc={};", here + 1).unwrap();
         }
@@ -1161,6 +1205,10 @@ fn emit_fragmented_statement(
                 "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
             )
         }
+        Sink::StrParts { var, start, len, declare } => writeln!(
+            out,
+            "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
+        ),
         Sink::Branch(alt, end, opcode) => {
             writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;")
         }
@@ -1184,12 +1232,16 @@ fn emit_fragmented_statement(
         Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
         Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
         Sink::Barrier => unreachable!(),
-        _ => unreachable!("non-integer statement in fragmented loop"),
+        _ => unreachable!("unsupported statement in fragmented loop"),
     }
     .unwrap();
     if matches!(
         stmt.sink,
-        Sink::Declare(..) | Sink::Assign(..) | Sink::Array(..) | Sink::Shift(..)
+        Sink::Declare(..)
+            | Sink::Assign(..)
+            | Sink::Array(..)
+            | Sink::Shift(..)
+            | Sink::StrParts { .. }
     ) {
         writeln!(out, "st.pc={};", here + 1).unwrap();
     }
@@ -1415,6 +1467,30 @@ include!(env!("YU_AOT_PATH"));
 #[cfg(yu_aot)]
 fn at(id: u16) -> VarRef {
     VarRef::new(VarSpace::At, id)
+}
+
+#[cfg(yu_aot)]
+fn str_parts(
+    vm: &mut Vm,
+    st: &ExecState,
+    id: u32,
+    var: u16,
+    start: u32,
+    len: u8,
+    declare: bool,
+) -> Option<()> {
+    let mut scratch = std::mem::take(&mut vm.str_scratch);
+    let mut ok = vm.eval_str_parts_into(st, id, start, len, &mut scratch);
+    if ok {
+        let var = VarRef::new(VarSpace::Dollar, var);
+        if declare {
+            vm.store.reset_scalar_str(var, &scratch);
+        } else {
+            ok = vm.store.write_scalar_str(var, &scratch);
+        }
+    }
+    vm.str_scratch = scratch;
+    ok.then_some(())
 }
 
 #[cfg(yu_aot)]
@@ -1836,6 +1912,63 @@ mod tests {
             emit(&mut generated, 0, 0, &[stmt]);
             assert!(!generated.contains("int_binary("));
             assert!(!generated.contains("wrapping_neg"));
+        }
+    }
+
+    #[test]
+    fn string_parts_stay_in_native_blocks_and_advance_pc() {
+        let string = |declare| Op {
+            opcode: 73,
+            plan: if declare {
+                Plan::DeclareStrParts {
+                    var: VarRef::new(VarSpace::Dollar, 1500),
+                    start: 3,
+                    len: 3,
+                }
+            } else {
+                Plan::LetStrParts {
+                    var: VarRef::new(VarSpace::Dollar, 1500),
+                    start: 0,
+                    len: 3,
+                }
+            },
+        };
+        let ops = [
+            scalar(ExprRef::Const(7)),
+            string(false),
+            string(true),
+            scalar(ExprRef::Const(9)),
+        ];
+        let body = block(&ops, &[], 0);
+        assert_eq!(body.len(), 4);
+        assert!(matches!(
+            body[1].sink,
+            Sink::StrParts {
+                var: 1500,
+                start: 0,
+                len: 3,
+                declare: false
+            }
+        ));
+        assert!(matches!(body[2].sink, Sink::StrParts { declare: true, .. }));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 67, 160, &body);
+            assert!(generated.contains("str_parts(vm,st,67,1500,0,3,false)?;"));
+            assert!(generated.contains("str_parts(vm,st,67,1500,3,3,true)?;"));
+            assert!(generated.contains("st.pc=162;"));
+            assert!(generated.contains("st.pc=163;"));
+            generated.clear();
+            emit_fragmented_statement(
+                &mut generated,
+                67,
+                161,
+                &body[1],
+                &mut BlockValues::default(),
+            );
+            assert!(generated.contains("str_parts(vm,st,67,1500,0,3,false)?;"));
+            assert!(generated.contains("st.pc=162;"));
         }
     }
 
