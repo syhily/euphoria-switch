@@ -116,7 +116,8 @@
         "cp932": "aZａＺあ1",
         "hex": "615a8281827982a031"
       }
-    }
+    },
+    "note": "UPPER2/LOWER2 run through the CRT CharUpperA path (0x4616d5): ASCII via the CRT _toupper table and double-byte characters via LCMapStringA(CP932). The harness has no CRT ctype/NLS state, so their double-byte results here are harness artefacts and stay [?]; only UPPER/LOWER are [U]."
   },
   "varinfo": {
     "dimsize": 7,

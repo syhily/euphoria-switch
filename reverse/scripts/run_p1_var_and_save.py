@@ -98,6 +98,9 @@ def case_varact_string_ops():
         "copy_pos0_len2": {"ret": r_copy0, "cp932": copy0_res.decode("cp932", "replace"), "hex": copy0_res.hex()},
         "cut_pos2_len2": {"ret": r_cut, "cp932": cut_res.decode("cp932", "replace"), "hex": cut_res.hex()},
         "case_transforms": case_out,
+        "note": "UPPER2/LOWER2 run through the CRT CharUpperA path (0x4616d5): ASCII via the CRT _toupper table and "
+                "double-byte characters via LCMapStringA(CP932). The harness has no CRT ctype/NLS state, so their "
+                "double-byte results here are harness artefacts and stay [?]; only UPPER/LOWER are [U].",
     }
 
 

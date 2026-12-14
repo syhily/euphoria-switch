@@ -10,6 +10,9 @@ class CmdHarness(Compositor):
         super().__init__()
         self.VARS = self.alloc(0x8000, fill=0)  # up to 8192 variable slots
         self.PTD = self.alloc(0x100, fill=0)    # MSVC CRT per-thread data (_getptd)
+        free_stub = 0x0F0003C0                   # CRT free() IAT slot (callee cleans one arg)
+        self.u.mem_write(free_stub, b"\xc2\x04\x00")
+        self.e.p32(0x56D210, free_stub)
         self.e.p32(0x7E04CC, self.VARS)
         self.errors = []
         # Real startup evaluator table (decomp.c:35687-35697).
@@ -60,8 +63,9 @@ class CmdHarness(Compositor):
         if a == 0x466072:  # MSVC CRT _getptd()
             self._ret(self.PTD)
             return
-        if a in (0x45D0F4, 0x4632F2, 0x463353):
-            self._ret(0)
+        if a == 0x4632F2:  # MSVC CRT buffer allocator used by 0x4616d5 (size in [esp+4])
+            esp = u.reg_read(UC_X86_REG_ESP)
+            self._ret(self.alloc(max(self.r32(esp + 4), 1), fill=0))
             return
         super()._hook_code(u, a, size, ud)
 

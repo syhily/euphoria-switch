@@ -2047,6 +2047,81 @@ mod tests {
         );
     }
 
+    // Vectors from reverse/evidence/p1_var_save_vectors.json (real 0x44c094 under Unicorn).
+    fn ints(store: &VariableStore, r: VarRef, n: usize) -> Vec<i64> {
+        (0..n)
+            .map(|i| store.read(r, &[i as i64]).unwrap().as_int().unwrap())
+            .collect()
+    }
+
+    fn strs(store: &VariableStore, r: VarRef, n: usize) -> Vec<Vec<u8>> {
+        (0..n)
+            .map(|i| match store.read(r, &[i as i64]).unwrap() {
+                Value::Str(b) => b,
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn dimsize_grow_zero_fills_and_shrink_truncates_per_0474() {
+        let mut store = VariableStore::new();
+        let r = VarRef::new(VarSpace::At, 1003);
+        store.declare(r, ElemType::Int, &[4], &Value::Int(0));
+        for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
+            store.write(r, &[i as i64], &Value::Int(v)).unwrap();
+        }
+        store.resize_1d(r, 6).unwrap();
+        assert_eq!(ints(&store, r, 6), vec![10, 20, 30, 40, 0, 0]);
+        store.resize_1d(r, 3).unwrap();
+        assert_eq!(ints(&store, r, 3), vec![10, 20, 30]);
+        assert!(store.read(r, &[3]).is_err());
+    }
+
+    #[test]
+    fn push_pop_shift_and_zero_the_endpoint_per_0474() {
+        let mut store = VariableStore::new();
+        let r = VarRef::new(VarSpace::At, 1004);
+        store.declare(r, ElemType::Int, &[4], &Value::Int(0));
+        for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
+            store.write(r, &[i as i64], &Value::Int(v)).unwrap();
+        }
+        store.shift_1d(r, 1, true).unwrap();
+        assert_eq!(ints(&store, r, 4), vec![10, 0, 20, 30]);
+        store.declare(r, ElemType::Int, &[4], &Value::Int(0));
+        for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
+            store.write(r, &[i as i64], &Value::Int(v)).unwrap();
+        }
+        store.shift_1d(r, 1, false).unwrap();
+        assert_eq!(ints(&store, r, 4), vec![10, 30, 40, 0]);
+
+        let s = VarRef::new(VarSpace::Dollar, 1005);
+        store.declare(s, ElemType::Str, &[3], &Value::Str(Vec::new()));
+        for (i, v) in [b"aa".to_vec(), b"bb".to_vec(), b"cc".to_vec()]
+            .into_iter()
+            .enumerate()
+        {
+            store.write(s, &[i as i64], &Value::Str(v)).unwrap();
+        }
+        store.shift_1d(s, 0, true).unwrap();
+        assert_eq!(
+            strs(&store, s, 3),
+            vec![Vec::<u8>::new(), b"aa".to_vec(), b"bb".to_vec()]
+        );
+        store.declare(s, ElemType::Str, &[3], &Value::Str(Vec::new()));
+        for (i, v) in [b"aa".to_vec(), b"bb".to_vec(), b"cc".to_vec()]
+            .into_iter()
+            .enumerate()
+        {
+            store.write(s, &[i as i64], &Value::Str(v)).unwrap();
+        }
+        store.shift_1d(s, 0, false).unwrap();
+        assert_eq!(
+            strs(&store, s, 3),
+            vec![b"bb".to_vec(), b"cc".to_vec(), Vec::<u8>::new()]
+        );
+    }
+
     #[test]
     fn string_ordering_uses_official_numeric_zero() {
         let name = Value::Str(b"\x83\x6c\x83\x93".to_vec());

@@ -848,8 +848,8 @@ mod image_extension_tests {
 #[cfg(test)]
 mod csv_parse_tests {
     use super::{
-        count_csv_cells, count_csv_cells_0466, csv_line_count_0466, parse_csv_cells,
-        parse_csv_cells_lined,
+        ascii_case, copy_chars, count_csv_cells, count_csv_cells_0466, csv_line_count_0466,
+        cut_chars, fullwidth_case, parse_csv_cells, parse_csv_cells_lined, str_char_count_with,
     };
     use yu_format::Codec;
 
@@ -926,5 +926,51 @@ mod csv_parse_tests {
         assert_eq!(csv_line_count_0466(b"a,b\r\n"), 2);
         assert_eq!(csv_line_count_0466(b"a,b\r\nc,d"), 2);
         assert_eq!(csv_line_count_0466(b"a,\"b\nc\""), 2);
+    }
+
+    // Vectors from reverse/evidence/p1_var_save_vectors.json (real 0x44c094 under Unicorn).
+    const MIXED: &[u8] = b"A\x82\xa0B\x82\xa2C"; // "AあBいC": 5 CP932 characters, 7 bytes
+
+    #[test]
+    fn varact_copy_cut_count_cp932_characters_from_one() {
+        assert_eq!(str_char_count_with(Codec::Cp932, MIXED), 5);
+        assert_eq!(copy_chars(MIXED, 2, 3, Codec::Cp932), b"\x82\xa0B\x82\xa2"); // "あBい"
+                                                                                 // op_varact clamps POS to at least 1, so POS=0 behaves like POS=1.
+        assert_eq!(copy_chars(MIXED, 1, 2, Codec::Cp932), b"A\x82\xa0"); // "Aあ"
+        assert_eq!(cut_chars(MIXED, 2, 2, Codec::Cp932), b"A\x82\xa2C"); // "AいC"
+    }
+
+    #[test]
+    fn varact_upper_lower_touch_ascii_half_width_only() {
+        let mixed = b"aZ\x82\x81\x82\x79\x82\xa01"; // "aZａＺあ1"
+        assert_eq!(
+            ascii_case(mixed, true, Codec::Cp932),
+            b"AZ\x82\x81\x82\x79\x82\xa01"
+        );
+        assert_eq!(
+            ascii_case(mixed, false, Codec::Cp932),
+            b"az\x82\x81\x82\x79\x82\xa01"
+        );
+        assert_eq!(ascii_case(b"\xb1\xb2", true, Codec::Cp932), b"\xb1\xb2"); // halfwidth kana untouched
+    }
+
+    #[test]
+    fn varact_full_width_case_is_a_port_contract() {
+        // UPPER2/LOWER2 run through the CRT CharUpperA path (0x4616d5): ASCII via the CRT
+        // case table (so ASCII is folded too), double-byte characters via
+        // LCMapStringA(CP932), which the Unicorn harness cannot emulate. The port contract for
+        // the double-byte part is the Japanese NLS mapping ａ-ｚ <-> Ａ-Ｚ.
+        assert_eq!(
+            fullwidth_case(b"\x82\x81\x82\x82\x82\x9a", true, Codec::Cp932),
+            b"\x82\x60\x82\x61\x82\x79"
+        );
+        assert_eq!(
+            fullwidth_case(b"\x82\x60\x82\x61\x82\x79", false, Codec::Cp932),
+            b"\x82\x81\x82\x82\x82\x9a"
+        );
+        assert_eq!(
+            fullwidth_case(b"ab\x82\xa0", true, Codec::Cp932),
+            b"AB\x82\xa0"
+        );
     }
 }

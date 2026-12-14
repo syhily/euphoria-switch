@@ -1974,8 +1974,13 @@ the SDK build.
   shifts left and zeroes the tail. String arrays behave identically.
 - `COPY`/`CUT` with `POS`/`LENGTH` count **CP932 characters**, 1-based: `COPY POS=2 LENGTH=3` on
   `"AあBいC"` yields `"あBい"`; `POS=0` behaves like 1. `CUT` removes those characters in place.
-- `UPPER`/`LOWER` change ASCII half-width letters only; `UPPER2`/`LOWER2` left a mixed
-  ASCII/fullwidth/CP932 input unchanged on the SDK build.
+- `UPPER`/`LOWER` change ASCII half-width letters only (`"aZａＺあ1"` → `"AZａＺあ1"` / `"azａＺあ1"`;
+  halfwidth kana untouched). `UPPER2`/`LOWER2` go through the CRT `CharUpperA` path (`0x4616d5`):
+  ASCII via the CRT `_toupper` table and double-byte characters via `LCMapStringA(CP932)`. Both
+  depend on CRT/NLS state the Unicorn harness cannot emulate, so they stay `[?]`; the port's
+  `fullwidth_case` (ASCII fold plus ａ-ｚ ↔ Ａ-Ｚ) is a port contract for the Japanese NLS mapping.
+  `yu-rt` unit tests pin COPY/CUT/UPPER/LOWER, DIMSIZE and PUSH/POP to these vectors
+  (`vm/handlers/helpers.rs`, `value.rs`).
 
 **VARINFO (`0x44d9e0`, 114 sites)**
 
@@ -2004,7 +2009,9 @@ the SDK build.
 - `RND[SET=a, SET2=b]` is MT19937 (`0x5c5040`, index at `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`,
   so reversed bounds swap automatically. Seed 5489 reproduces `3499211612` as the first draw.
 - `MATH3D` applies a perspective scale of `2^((cam_z − obj_z)/100)` and writes screen X/Y and the
-  scaled width/height into `FLT[31..34]`.
+  scaled width/height into `FLT[31..34]` (`p1_word_font_math_win_vectors.json` records one I/O
+  vector). The exact FLT slot map of the SDK build is `[?]`; the port's `math3d_project` follows the
+  decompiled structure with the game build's detected `1.28` position scale.
 
 **WINDOWINFO (`0x450130`)**: `NO` maps through `0x7e0494`; `EXIST/E/ACTIVE/SX/SY/FULLSCREEN/
 FULLSCREEN2` read the matching window fields.
