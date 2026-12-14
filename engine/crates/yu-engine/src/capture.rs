@@ -3146,29 +3146,49 @@ mod tests {
                 .collect();
             cases.push((input, angle, expected));
         }
-        assert_eq!(cases.len(), 96);
+        assert_eq!(cases.len(), 4380);
         cases
     }
 
-    fn cgact_rotation_state(input: &Texture, angle: i64) -> (GfxState, CopyId) {
-        let table = screen_copy_table();
-        let mut config = GfxConfig::new(Viewport::new(input.width, input.height));
-        config.clear = yu_gfx::Clear::explicit([0; 4]);
+    fn rotation_input_name(width: u32, height: u32) -> Vec<u8> {
+        format!("rotation-input-{width}x{height}").into_bytes()
+    }
+
+    fn rotation_store(cases: &[(Texture, i64, Vec<u8>)]) -> TextureStore {
         let mut store = TextureStore::new(
             Box::new(MemSource::new(Codec::Cp932)),
             Codec::Cp932,
             Vec::new(),
         );
-        store.insert_rgba(
-            b"rotation-input",
-            input.width,
-            input.height,
-            input.rgba.clone(),
-        );
+        let mut sizes = Vec::new();
+        for (input, _, _) in cases {
+            let size = (input.width, input.height);
+            if !sizes.contains(&size) {
+                sizes.push(size);
+                store.insert_rgba(
+                    &rotation_input_name(size.0, size.1),
+                    size.0,
+                    size.1,
+                    input.rgba.clone(),
+                );
+            }
+        }
+        store
+    }
+
+    fn cgact_rotation_state(
+        input: &Texture,
+        angle: i64,
+        assets: &yu_gfx::ResidentAssets,
+    ) -> (GfxState, CopyId) {
+        let table = screen_copy_table();
+        let mut config = GfxConfig::new(Viewport::new(input.width, input.height));
+        config.clear = yu_gfx::Clear::explicit([0; 4]);
+        let name = rotation_input_name(input.width, input.height);
         let mut gfx = GfxState::new(table.clone(), config);
-        gfx.set_resident_assets(store.resident_assets());
+        gfx.set_resident_assets(assets.clone());
         gfx.set_asset_size(
-            b"rotation-input",
+            &name,
             SizeU32 {
                 width: input.width,
                 height: input.height,
@@ -3180,7 +3200,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
-                    arg(&table, "CG", "FILE", Value::Str(b"rotation-input".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(name)),
                 ],
             ),
             VmEvent::FrameStart { frame: 1 },
@@ -3210,21 +3230,15 @@ mod tests {
     }
 
     #[test]
-    fn soft_cgact_rotation_matches_96_unicorn_vectors() {
-        for (input, angle, expected) in rotation_cases() {
-            let mut store = TextureStore::new(
-                Box::new(MemSource::new(Codec::Cp932)),
-                Codec::Cp932,
-                Vec::new(),
-            );
-            store.insert_rgba(
-                b"rotation-input",
-                input.width,
-                input.height,
-                input.rgba.clone(),
-            );
-            let mut renderer = SoftRenderer::new(store);
-            let (gfx, id) = cgact_rotation_state(&input, angle);
+    fn soft_cgact_rotation_matches_unicorn_vectors() {
+        let cases = rotation_cases();
+        let store = rotation_store(&cases);
+        let assets = store.resident_assets();
+        let mut renderer = SoftRenderer::new(store);
+        for (input, angle, expected) in cases {
+            // A fresh GfxState restarts the copy counter, so drop the previous case's snapshots.
+            renderer.reset();
+            let (gfx, id) = cgact_rotation_state(&input, angle, &assets);
             renderer.render_frame(&gfx.frame());
             assert_eq!(
                 renderer.snapshot_surface(id).unwrap().rgba,
@@ -3238,21 +3252,14 @@ mod tests {
 
     #[test]
     #[ignore = "requires a GPU adapter"]
-    fn gpu_cgact_rotation_matches_96_unicorn_vectors() {
-        for (input, angle, expected) in rotation_cases() {
-            let mut store = TextureStore::new(
-                Box::new(MemSource::new(Codec::Cp932)),
-                Codec::Cp932,
-                Vec::new(),
-            );
-            store.insert_rgba(
-                b"rotation-input",
-                input.width,
-                input.height,
-                input.rgba.clone(),
-            );
-            let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
-            let (gfx, id) = cgact_rotation_state(&input, angle);
+    fn gpu_cgact_rotation_matches_unicorn_vectors() {
+        let cases = rotation_cases();
+        let store = rotation_store(&cases);
+        let assets = store.resident_assets();
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+        for (input, angle, expected) in cases {
+            renderer.reset();
+            let (gfx, id) = cgact_rotation_state(&input, angle, &assets);
             renderer.render_frame(&gfx.frame()).unwrap();
             assert_eq!(
                 renderer.read_snapshot(id).unwrap().rgba,

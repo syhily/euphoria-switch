@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 import struct,pefile
-from common import SDK_EXE
-from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
+from common import SDK_EXE,new_uc
+from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import *
 
 def run(src,w,h,deltas,set99=False):
-    pe=pefile.PE(str(SDK_EXE));BASE=pe.OPTIONAL_HEADER.ImageBase;IMG=SDK_EXE.read_bytes();uc=Uc(UC_ARCH_X86,UC_MODE_32)
+    pe=pefile.PE(str(SDK_EXE));BASE=pe.OPTIONAL_HEADER.ImageBase;IMG=SDK_EXE.read_bytes();uc=new_uc()
     pages=set()
     for s in pe.sections:
         v=BASE+s.VirtualAddress;span=max(s.Misc_VirtualSize,s.SizeOfRawData)

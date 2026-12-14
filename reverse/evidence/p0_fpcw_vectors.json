@@ -1,0 +1,496 @@
+{
+  "unicorn_default_fpcw": "0x27f",
+  "harness_fpcw": "0x27f",
+  "sdk_yu_ris_exe": {
+    "image_base": "0x400000",
+    "text": [
+      "0x401000",
+      "0x56d000"
+    ],
+    "instructions": 482851,
+    "instruction_counts": {
+      "fnstcw": 238,
+      "fldcw": 462,
+      "fxsave": 1,
+      "fnclex": 2,
+      "fnsave": 2,
+      "frstor": 2,
+      "fnstenv": 2,
+      "fldenv": 2
+    },
+    "rare_instruction_sites": {
+      "fxsave": [
+        "0x45d02f"
+      ],
+      "fnsave": [
+        "0x460c72",
+        "0x4664e9"
+      ],
+      "frstor": [
+        "0x460c7e",
+        "0x4664f4"
+      ],
+      "fnstenv": [
+        "0x46b3c3",
+        "0x46b67b"
+      ],
+      "fldenv": [
+        "0x46b3d2",
+        "0x46b68a"
+      ],
+      "fnclex": [
+        "0x45f3a4",
+        "0x46d8f6"
+      ]
+    },
+    "fldcw_frame_slot": 456,
+    "fldcw_absolute": [
+      {
+        "at": "0x460770",
+        "word": "0x571b98",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x460e0c",
+        "word": "0x571b98",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x460ebc",
+        "word": "0x571b98",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x461160",
+        "word": "0x571b98",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x46126c",
+        "word": "0x571b98",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x4614dc",
+        "word": "0x571b98",
+        "value": "0x27f",
+        "section": ".rdata"
+      }
+    ],
+    "state_resets": 0,
+    "paired_restores": {
+      "fnsave": 2,
+      "frstor": 2,
+      "fnstenv": 2,
+      "fldenv": 2
+    },
+    "controlfp_entries": [
+      {
+        "entry": "0x469cbc",
+        "sites": [
+          {
+            "at": "0x463bb8",
+            "section": ".text",
+            "new": "0x10000",
+            "mask": "0x30000",
+            "precision_control": "_PC_53"
+          },
+          {
+            "at": "0x4c51f2",
+            "section": ".text",
+            "new": "reg:esi",
+            "mask": "reg:esi"
+          },
+          {
+            "at": "0x4c5204",
+            "section": ".text",
+            "new": "0xffffffff",
+            "mask": "0x8001f"
+          },
+          {
+            "at": "0x4c520f",
+            "section": ".text",
+            "new": "reg:esi",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x4c52b1",
+            "section": ".text",
+            "new": "mem:dword ptr [ebx + 0x2a0]",
+            "mask": "0xb001f"
+          },
+          {
+            "at": "0x50e34e",
+            "section": ".text",
+            "new": "reg:ecx",
+            "mask": "reg:ecx"
+          },
+          {
+            "at": "0x50e363",
+            "section": ".text",
+            "new": "0x0",
+            "mask": "0x30000",
+            "precision_control": "_PC_64"
+          },
+          {
+            "at": "0x50e4eb",
+            "section": ".text",
+            "new": "reg:edx",
+            "mask": "reg:edx"
+          },
+          {
+            "at": "0x50e500",
+            "section": ".text",
+            "new": "0x0",
+            "mask": "0x30000",
+            "precision_control": "_PC_64"
+          },
+          {
+            "at": "0x51096c",
+            "section": ".text",
+            "new": "mem:dword ptr [eax + 0x114]",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x515594",
+            "section": ".text",
+            "new": "mem:dword ptr [esi + 0x114]",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x5156bf",
+            "section": ".text",
+            "new": "mem:dword ptr [esi + 0x114]",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x516aae",
+            "section": ".text",
+            "new": "mem:dword ptr [esi + 0x114]",
+            "mask": "0x30000"
+          }
+        ]
+      }
+    ],
+    "pc24_sites": [],
+    "crt_fp_initializer": {
+      "leaf": "0x45f390",
+      "leaf_code": [
+        "call 0x45f3a7",
+        "call 0x463bfe",
+        "mov dword ptr [0x7e0c90], eax",
+        "call 0x463bae",
+        "fnclex ",
+        "ret "
+      ],
+      "pc53_helper": "0x463bae",
+      "xi_a": "0x596e48",
+      "xi_table": [
+        "0x45f390",
+        "0x51be31",
+        "0x51be31"
+      ],
+      "startup_call": "0x45ffde",
+      "processor_feature_probe": {
+        "wrapper": "0x463bfe",
+        "iat_slots": [
+          "0x56d1e8",
+          "0x56d208"
+        ]
+      }
+    }
+  },
+  "game_euphoriaHD_exe": {
+    "image_base": "0x400000",
+    "text": [
+      "0x401000",
+      "0x56f400"
+    ],
+    "instructions": 485068,
+    "instruction_counts": {
+      "fnstcw": 252,
+      "fldcw": 490,
+      "fxsave": 1,
+      "fnclex": 2,
+      "fnsave": 2,
+      "frstor": 2,
+      "fnstenv": 2,
+      "fldenv": 2
+    },
+    "rare_instruction_sites": {
+      "fxsave": [
+        "0x45f40f"
+      ],
+      "fnsave": [
+        "0x4630d2",
+        "0x468bb9"
+      ],
+      "frstor": [
+        "0x4630de",
+        "0x468bc4"
+      ],
+      "fnstenv": [
+        "0x46d793",
+        "0x46da4b"
+      ],
+      "fldenv": [
+        "0x46d7a2",
+        "0x46da5a"
+      ],
+      "fnclex": [
+        "0x461784",
+        "0x46fcc6"
+      ]
+    },
+    "fldcw_frame_slot": 484,
+    "fldcw_absolute": [
+      {
+        "at": "0x462bd0",
+        "word": "0x5728d8",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x46326c",
+        "word": "0x5728d8",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x46331c",
+        "word": "0x5728d8",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x4635c0",
+        "word": "0x5728d8",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x4636cc",
+        "word": "0x5728d8",
+        "value": "0x27f",
+        "section": ".rdata"
+      },
+      {
+        "at": "0x46393c",
+        "word": "0x5728d8",
+        "value": "0x27f",
+        "section": ".rdata"
+      }
+    ],
+    "state_resets": 0,
+    "paired_restores": {
+      "fnsave": 2,
+      "frstor": 2,
+      "fnstenv": 2,
+      "fldenv": 2
+    },
+    "controlfp_entries": [
+      {
+        "entry": "0x46c08c",
+        "sites": [
+          {
+            "at": "0x465f88",
+            "section": ".text",
+            "new": "0x10000",
+            "mask": "0x30000",
+            "precision_control": "_PC_53"
+          },
+          {
+            "at": "0x4c75a2",
+            "section": ".text",
+            "new": "reg:esi",
+            "mask": "reg:esi"
+          },
+          {
+            "at": "0x4c75b4",
+            "section": ".text",
+            "new": "0xffffffff",
+            "mask": "0x8001f"
+          },
+          {
+            "at": "0x4c75bf",
+            "section": ".text",
+            "new": "reg:esi",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x4c7661",
+            "section": ".text",
+            "new": "mem:dword ptr [ebx + 0x2a0]",
+            "mask": "0xb001f"
+          },
+          {
+            "at": "0x510703",
+            "section": ".text",
+            "new": "reg:ecx",
+            "mask": "reg:ecx"
+          },
+          {
+            "at": "0x510718",
+            "section": ".text",
+            "new": "0x0",
+            "mask": "0x30000",
+            "precision_control": "_PC_64"
+          },
+          {
+            "at": "0x5108a0",
+            "section": ".text",
+            "new": "reg:edx",
+            "mask": "reg:edx"
+          },
+          {
+            "at": "0x5108b5",
+            "section": ".text",
+            "new": "0x0",
+            "mask": "0x30000",
+            "precision_control": "_PC_64"
+          },
+          {
+            "at": "0x512d21",
+            "section": ".text",
+            "new": "mem:dword ptr [eax + 0x114]",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x517949",
+            "section": ".text",
+            "new": "mem:dword ptr [esi + 0x114]",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x517a74",
+            "section": ".text",
+            "new": "mem:dword ptr [esi + 0x114]",
+            "mask": "0x30000"
+          },
+          {
+            "at": "0x518e63",
+            "section": ".text",
+            "new": "mem:dword ptr [esi + 0x114]",
+            "mask": "0x30000"
+          }
+        ]
+      }
+    ],
+    "pc24_sites": [],
+    "crt_fp_initializer": {
+      "leaf": "0x461770",
+      "leaf_code": [
+        "call 0x461787",
+        "call 0x465fce",
+        "mov dword ptr [0x7e4c50], eax",
+        "call 0x465f7e",
+        "fnclex ",
+        "ret "
+      ],
+      "pc53_helper": "0x465f7e",
+      "xi_a": "0x597e48",
+      "xi_table": [
+        "0x461770",
+        "0x51dd79",
+        "0x51dd79"
+      ],
+      "startup_call": "0x4623be",
+      "processor_feature_probe": {
+        "wrapper": "0x465fce",
+        "iat_slots": [
+          "0x5701ec",
+          "0x57020c"
+        ]
+      }
+    }
+  },
+  "dynamic": {
+    "crt_fp_initializer_from_reset_word": {
+      "fpcw": "0x23f",
+      "fpcw_canonical": "0x27f",
+      "fpsw": "0x100"
+    },
+    "game_crt_fp_initializer_from_reset_word": {
+      "fpcw": "0x23f",
+      "fpcw_canonical": "0x27f",
+      "fpsw": "0x100"
+    },
+    "controlfp_from_0x027f": {
+      "0x0,0x30000": "0x37f",
+      "0x10000,0x30000": "0x27f",
+      "0xffffffff,0x8001f": "0x27f",
+      "query_then_restore_0xb001f": {
+        "queried": "0x9001f",
+        "fpcw": "0x27f"
+      }
+    },
+    "expression_evaluator": {
+      "unicorn_reset_word_0x0000": {
+        "0.1+0.2": "0.30000001192092896",
+        "123456789.0*1.0": "123456792.0",
+        "1.0/3.0": "0.3333333432674408",
+        "-7.9-2.9": "-10.800000190734863",
+        "0.1*0.2": "0.019999999552965164",
+        "123456789.0+1.0": "123456792.0"
+      },
+      "crt_word_0x027f": {
+        "0.1+0.2": "0.30000000000000004",
+        "123456789.0*1.0": "123456789.0",
+        "1.0/3.0": "0.3333333333333333",
+        "-7.9-2.9": "-10.8",
+        "0.1*0.2": "0.020000000000000004",
+        "123456789.0+1.0": "123456790.0"
+      },
+      "library_word_0x037f": {
+        "0.1+0.2": "0.30000000000000004",
+        "123456789.0*1.0": "123456789.0",
+        "1.0/3.0": "0.3333333333333333",
+        "-7.9-2.9": "-10.8",
+        "0.1*0.2": "0.020000000000000004",
+        "123456789.0+1.0": "123456790.0"
+      },
+      "ieee_double": {
+        "0.1+0.2": "0.30000000000000004",
+        "123456789.0*1.0": "123456789.0",
+        "1.0/3.0": "0.3333333333333333",
+        "-7.9-2.9": "-10.8",
+        "0.1*0.2": "0.020000000000000004",
+        "123456789.0+1.0": "123456790.0"
+      }
+    },
+    "rotation_kernel_4x4_45": {
+      "unicorn_reset_word_0x0000": {
+        "source_pixels_drawn": [],
+        "zero_pixels": 16,
+        "fixed_point_sin": 46340,
+        "corner_k0": 2
+      },
+      "crt_word_0x027f": {
+        "source_pixels_drawn": [
+          14
+        ],
+        "zero_pixels": 15,
+        "fixed_point_sin": 46340,
+        "corner_k0": 1
+      },
+      "library_word_0x037f": {
+        "source_pixels_drawn": [
+          14
+        ],
+        "zero_pixels": 15,
+        "fixed_point_sin": 46340,
+        "corner_k0": 1
+      }
+    },
+    "crt_fp_initializer_from_unicorn_word": {
+      "fpcw": "0x200",
+      "fpcw_canonical": "0x240",
+      "fpsw": "0x100"
+    }
+  }
+}

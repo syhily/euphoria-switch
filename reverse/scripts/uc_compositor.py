@@ -3,8 +3,8 @@ import json
 import struct
 from collections import deque
 import pefile
-from common import EVAL_TAGS, SDK_EXE
-from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED, UC_MODE_32, Uc
+from common import EVAL_TAGS, SDK_EXE, new_uc
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED
 from unicorn.x86_const import *
 from uc_kernels import Engine
 
@@ -39,7 +39,7 @@ def _load_sdk_sections():
 class _FastEngine(Engine):
     def __init__(self):
         runs, sections = _load_sdk_sections()
-        self.uc = Uc(UC_ARCH_X86, UC_MODE_32)
+        self.uc = new_uc()
         for a, b in runs:
             self.uc.mem_map(a, b - a)
         for v, data in sections:

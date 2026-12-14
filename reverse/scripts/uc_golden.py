@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Golden from the real 0.474 kernels + diff against a Python port of yu-gfx merge.rs."""
 import sys, struct, pefile, json
-from common import SDK_EXE,EVIDENCE_ROOT
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+from common import SDK_EXE,EVIDENCE_ROOT,new_uc
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EAX
 pe = pefile.PE(str(SDK_EXE)); BASE = pe.OPTIONAL_HEADER.ImageBase; IMG = SDK_EXE.read_bytes()
-uc = Uc(UC_ARCH_X86, UC_MODE_32)
+uc = new_uc()
 pages=set()
 for s in pe.sections:
     v=BASE+s.VirtualAddress; span=max(s.Misc_VirtualSize, s.SizeOfRawData)

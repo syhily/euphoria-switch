@@ -34,10 +34,7 @@ pub fn apply(source: &Texture, target: &mut Texture, degrees: i64) {
         return;
     }
     let theta = angle as f64 * PI / 180.0;
-    let (mut sin, cos) = theta.sin_cos();
-    if angle == 45 || angle == 225 {
-        sin = cos;
-    }
+    let (sin, cos) = theta.sin_cos();
     let s = (65536.0 * sin).trunc() as i64;
     let c = (65536.0 * cos).trunc() as i64;
     let cx = w / 2;
@@ -171,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn matches_96_unicorn_vectors() {
+    fn matches_unicorn_vectors() {
         let mut cases = 0;
         for line in include_str!("../../../../../reverse/evidence/rotation_vectors.tsv").lines() {
             if line.starts_with('#') || line.starts_with("width\t") {
@@ -207,6 +204,6 @@ mod tests {
             assert_eq!(actual.rgba, expected, "size={width}x{height} angle={angle}");
             cases += 1;
         }
-        assert_eq!(cases, 96);
+        assert_eq!(cases, 4380);
     }
 }

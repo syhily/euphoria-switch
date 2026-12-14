@@ -8,9 +8,9 @@ import math
 import struct
 from pathlib import Path
 import pefile
-from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_MODE_32, Uc
+from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
-from common import EVIDENCE_ROOT
+from common import EVIDENCE_ROOT,new_uc
 from uc_compositor import Compositor
 
 REPO_ROOT = EVIDENCE_ROOT.parent.parent
@@ -56,7 +56,7 @@ class EuphoriaMath3dHarness:
         exe = REPO_ROOT / "game" / "euphoriaHD.exe"
         pe = pefile.PE(str(exe), fast_load=False)
         img = pe.get_memory_mapped_image()
-        self.u = Uc(UC_ARCH_X86, UC_MODE_32)
+        self.u = new_uc()
         base = pe.OPTIONAL_HEADER.ImageBase
         sz = (len(img) + 0xFFF) & ~0xFFF
         self.u.mem_map(base, sz)
@@ -191,11 +191,14 @@ def case_euphoria_math3d():
         exp = list(rust_math3d_project(iv[1], iv[2], iv[4], float(iv[5]), float(iv[6]), iv[7], 1.28, base_flt))
         diffs = [abs(a - b) for a, b in zip(got, exp)]
         assert ret == 0 and not errs, (name, ret, errs)
-        assert max(diffs) < 1e-3, (name, got, exp, diffs)
+        # Under the process control word (0x027F, common.new_uc) the engine is IEEE double and the
+        # Rust f64 projection is bit-exact; the 1e-5 residuals recorded earlier were the Unicorn
+        # reset word rounding every x87 result to float.
+        assert got == exp, (name, got, exp, diffs)
         results[name] = {
             "int_in": iv,
-            "exe_out_31_34": [round(v, 9) for v in got],
-            "rust_out_31_34": [round(v, 9) for v in exp],
+            "exe_out_31_34": got,
+            "rust_out_31_34": exp,
             "max_abs_err": max(diffs),
         }
 

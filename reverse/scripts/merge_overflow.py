@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 import struct,json
 from pathlib import Path
-from unicorn import Uc,UC_ARCH_X86,UC_MODE_32
 from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EBP,UC_X86_REG_EAX
-from common import SDK_EXE,EVIDENCE_ROOT
+from common import SDK_EXE,EVIDENCE_ROOT,new_uc
 pe=__import__('pefile').PE(str(SDK_EXE));BASE=pe.OPTIONAL_HEADER.ImageBase;IMG=SDK_EXE.read_bytes()
-uc=Uc(UC_ARCH_X86,UC_MODE_32);pages=set()
+uc=new_uc();pages=set()
 for s in pe.sections:
  v=BASE+s.VirtualAddress;span=max(s.Misc_VirtualSize,s.SizeOfRawData)
  for p in range((v//0x1000)*0x1000,((v+span)//0x1000+1)*0x1000,0x1000):pages.add(p)

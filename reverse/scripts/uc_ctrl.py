@@ -2,11 +2,10 @@
 """Function-level emulation of pure-logic handlers in the real 0.474 SDK exe (Unicorn).
 Scenario: LOOPEND (0x440620) on a synthetic task context (ctx). Records before/after."""
 import struct, pefile
-from common import SDK_EXE
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+from common import SDK_EXE,new_uc
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EAX
 pe = pefile.PE(str(SDK_EXE)); BASE = pe.OPTIONAL_HEADER.ImageBase; IMG = SDK_EXE.read_bytes()
-uc = Uc(UC_ARCH_X86, UC_MODE_32); pages=set()
+uc = new_uc(); pages=set()
 for s in pe.sections:
     v=BASE+s.VirtualAddress; span=max(s.Misc_VirtualSize, s.SizeOfRawData)
     for p in range((v//0x1000)*0x1000, ((v+span)//0x1000+1)*0x1000, 0x1000): pages.add(p)

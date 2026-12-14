@@ -6,7 +6,6 @@ def ref(src,w,h,angle):
     a=angle%360 if angle>=0 else -((-angle)%360)
     if a<0:return None
     th=a*3.1415926535/180; co=math.cos(th); si=math.sin(th)
-    if a in (45,225): si=co
     s=math.trunc(65536*si); c=math.trunc(65536*co); cx=w//2; cy=h//2
     if a==0:return src[:]
     if a==180:return [src[(h-1-y)*w+(w-1-x)] for y in range(h) for x in range(w)]
@@ -45,9 +44,10 @@ def ref(src,w,h,angle):
     return [tuple(out[i:i+4]) for i in range(0,w*h*4,4)]
 
 if __name__=='__main__':
-    for w,h in [(3,3),(4,4),(5,5),(7,7),(4,6),(6,4)]:
-        src=[(i+1,i+11,i+21,i+31) for i in range(w*h)]
-        for a in [1,30,45,89,90,91,179,180,181,269,270,271,359,360,450,-45]:
+    from run_rotation_vectors import SIZES,ANGLES,source
+    for w,h in SIZES:
+        src=source(w,h)
+        for a in ANGLES:
             actual=rotation(Engine(),src,w,h,a,fill=204); expected=ref(src,w,h,a)
             if expected is None:
                 dif=[] if all(x==(204,204,204,204) for x in actual) else ['negative wrote']

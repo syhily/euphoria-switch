@@ -298,9 +298,7 @@ pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_l
         2 => cur.sub(rhs)?,
         3 => cur.mul(rhs)?,
         4 | 5 => compound_div_rem(code, cur, rhs)?,
-        6 => cur.bitand(rhs)?,
-        7 => cur.bitor(rhs)?,
-        8 => cur.bitxor(rhs)?,
+        6 | 7 | 8 => compound_bitwise(code, cur, rhs)?,
         other => {
             return Err(diag::fatal(
                 code::rt::CMD_SLOT,
@@ -312,8 +310,9 @@ pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_l
 }
 
 /// LET `x /= r` (`0x41f90c`), `x %= r` (`0x41f978`) and the FLT forms (`0x41fc08`, `0x41fc68`):
-/// a zero right-hand side leaves the variable untouched. A FLT target divides as doubles, but
-/// `%=` takes the int64 remainder of both operands truncated toward zero.
+/// a zero right-hand side leaves the variable untouched. A FLT target divides as IEEE doubles
+/// (x87 control word 0x027F), but `%=` takes the int64 remainder of both operands truncated toward
+/// zero. A divisor that truncates to zero (`0.1 %= 0.2`) raises #DE in the engine; the port keeps the value.
 fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     match (cur, rhs) {
         (Value::Int(c), Value::Int(r)) => {
@@ -339,14 +338,44 @@ fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log:
             if code == 4 {
                 Ok(Value::Float(c / r))
             } else {
-                Ok(Value::Float(
-                    crate::value::trunc_f64_to_i64(*c)
-                        .wrapping_rem(crate::value::trunc_f64_to_i64(r)) as f64,
-                ))
+                let (a, b) = (
+                    crate::value::trunc_f64_to_i64(*c),
+                    crate::value::trunc_f64_to_i64(r),
+                );
+                // A divisor that truncates to zero reaches `idiv` in the engine (#DE at 0x4606c9);
+                // the port keeps the value as it does for `%= 0`.
+                if b == 0 {
+                    return Ok(cur.clone());
+                }
+                Ok(Value::Float(a.wrapping_rem(b) as f64))
             }
         }
         _ if code == 4 => cur.div(rhs),
         _ => cur.rem(rhs),
+    }
+}
+
+/// LET `&=` (`0x41fd24`), `|=` (`0x41fdc8`), `^=` (`0x41fe6c`) on a FLT target: like `%=`, the
+/// int64 operation on both operands truncated toward zero, stored back as a double.
+fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    if let Value::Float(c) = cur {
+        if let Some(r) = rhs.as_f64() {
+            let (a, b) = (
+                crate::value::trunc_f64_to_i64(*c),
+                crate::value::trunc_f64_to_i64(r),
+            );
+            let v = match code {
+                6 => a & b,
+                7 => a | b,
+                _ => a ^ b,
+            };
+            return Ok(Value::Float(v as f64));
+        }
+    }
+    match code {
+        6 => cur.bitand(rhs),
+        7 => cur.bitor(rhs),
+        _ => cur.bitxor(rhs),
     }
 }
 
@@ -922,11 +951,26 @@ mod csv_parse_tests {
         // FLT %= is the int64 remainder of both operands truncated toward zero (0x41fc68).
         assert_eq!(run(5, &flt(7.5), &flt(2.5)), flt(1.0));
         assert_eq!(run(5, &flt(-7.9), &flt(2.9)), flt(-1.0));
+        assert_eq!(run(5, &flt(100.5), &flt(7.0)), flt(2.0));
+        assert_eq!(run(5, &flt(10000000000.0), &flt(7.0)), flt(4.0));
+        // FLT &= |= ^= are int64 operations on both operands truncated toward zero as well.
+        assert_eq!(run(6, &flt(100.5), &flt(7.0)), flt(4.0));
+        assert_eq!(run(6, &flt(-2.5), &flt(7.0)), flt(6.0));
+        assert_eq!(run(7, &flt(100.5), &flt(0.0)), flt(100.0));
+        assert_eq!(run(8, &flt(10000000000.0), &flt(7.0)), flt(10000000007.0));
+        // FLT = += -= *= /= are IEEE double under the process control word 0x027F (RE-EUPHORIA.md §15.7).
+        assert_eq!(run(2, &flt(-7.9), &flt(2.9)), flt(-10.8));
+        assert_eq!(run(3, &flt(0.1), &flt(0.2)), flt(0.1 * 0.2));
         assert_eq!(run(4, &flt(1.0), &flt(4.0)), flt(0.25));
+        assert_eq!(run(4, &flt(100.5), &flt(7.0)), flt(100.5 / 7.0));
+        // A divisor that truncates to zero reaches `idiv` in the engine (#DE at 0x4606c9); the port keeps the value.
+        assert_eq!(run(5, &flt(0.1), &flt(0.2)), flt(0.1));
         // An INT target meets the truncated right-hand side, then applies the int64 operator.
         assert_eq!(run(1, &int(10), &flt(2.7)), int(12));
         assert_eq!(run(2, &int(10), &flt(2.7)), int(8));
         assert_eq!(run(3, &int(10), &flt(2.9)), int(20));
+        assert_eq!(run(4, &int(10), &flt(2.7)), int(5));
+        assert_eq!(run(5, &int(10), &flt(2.7)), int(0));
         assert_eq!(run(1, &flt(0.5), &int(7)), flt(7.5));
     }
 
@@ -1084,29 +1128,40 @@ mod csv_parse_tests {
         flt[30] = 10.0;
         let read = |n: i64| flt.get(n as usize).copied().unwrap_or(0.0);
 
+        // euphoriaHD.exe 0x441a2c under the process control word: bit-exact against this f64 projection.
         let cases = [
             ((2, 1, 0, 1024.0, 768.0, 1), [181.0, -100.8, 150.0, 80.0]),
             (
                 (1, 1, 0, 1024.0, 768.0, 0),
-                [561.282592773, 542.851074219, 261.165161133, 139.288085938],
+                [
+                    561.2825709256394,
+                    542.8510888782637,
+                    261.16516898883725,
+                    139.28809012737986,
+                ],
             ),
             (
                 (2, 1, 0, 1024.0, 768.0, 0),
-                [831.14642334, 340.442932129, 261.165161133, 139.288085938],
+                [
+                    831.1463478997082,
+                    340.4429096761176,
+                    261.16516898883725,
+                    139.28809012737986,
+                ],
             ),
             (
                 (2, 1, 1, 1024.0, 768.0, 0),
-                [891.951293945, 249.278457642, 321.532043457, 171.483764648],
+                [
+                    891.9512066423722,
+                    249.27847535702531,
+                    321.53203876088793,
+                    171.4837540058069,
+                ],
             ),
         ];
         for ((lno, lbg, parent, wsx, wsy, tip), expected) in cases {
             let (x, y, zx, zy) = math3d_project(lno, lbg, parent, wsx, wsy, tip, 1.28, &read);
-            for (got, exp) in [x, y, zx, zy].into_iter().zip(expected) {
-                assert!(
-                    (got - exp).abs() < 1e-3,
-                    "({lno},{lbg},{parent},{tip}): got {got}, expected {exp}"
-                );
-            }
+            assert_eq!([x, y, zx, zy], expected, "({lno},{lbg},{parent},{tip})");
         }
     }
 }

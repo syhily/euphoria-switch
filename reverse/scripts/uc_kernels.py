@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import struct, random, math, json
 import pefile
-from common import SDK_EXE
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
+from common import SDK_EXE,new_uc
+from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import *
 
 class Engine:
@@ -10,7 +10,7 @@ class Engine:
         self.pe = pefile.PE(str(SDK_EXE))
         base = self.pe.OPTIONAL_HEADER.ImageBase
         image = SDK_EXE.read_bytes()
-        self.uc = Uc(UC_ARCH_X86, UC_MODE_32)
+        self.uc = new_uc()
         pages = set()
         for s in self.pe.sections:
             v = base + s.VirtualAddress

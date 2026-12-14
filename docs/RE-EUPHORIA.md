@@ -170,11 +170,12 @@ through the jump table `0x56d7bc`:
 |---|---|---|---|
 | 1 | `value >= min[1]` | `0x18a92` | `>= 0` (`WAIT FRAME/TIME`, `VARACT PUSH/POP`, `SOUND FADE/LOOP`, `IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE LV`, `FONTINFO NO`, …) |
 | 2 | `value >= min[2]` | `0x18a92` | `>= 1` (`Z` of `CG`/`CGACT`/`MENU`/`TASK`, `MOVIE SX/SY`, `VARACT POS/LENGTH/DIMSIZE`, `FONT NO`, `ERRORINFO NO`) |
-| 3–24 | `min <= value <= max` | `0x18a88` | 3: 0..1 (`E`, flags) · 4: 0..2 (`MINIMIZE`) · 5: 0..3 (`WINDOW Z`, `CLOSEMODE`, `ROTATION`, `FQU`) · 6: 1..3 (`DEFBUTTON`) · 7: 0..4 (`SIZE4`, `ICON`, `ONMOUSE*`, `TRIM`, `CGCASH`) · 8: 0..8 (`GRADATION`) · 9: 1..8 (`PREP SERIAL_*`) · 10: 0..15 (`MIPMAP`) · 11: 0..18 (`MODE`) · 12: 0..256 (`A`, `T`, `TA`, `INPUTLIMIT`, `VOLUME`, `CURSOR`, `F`, `FSD`) · 13: 1..256 (`FONT SX/SY`, `FPS SET`) · 14: 0..512 (`PAN/PITCH/SPEED`) · 15: 0..1024 (`TEXT CLICKBUTTON*`) · 16: 1..1024 (`LOAD/SAVE DNO`) · 17: 128..1024 · 18: 0..2048 (`TEXT WAIT`) · 19: 1..2048 · 20: 0..8192 (`CG SX/SY`) · 21: 1..8192 (`TSX/TSY`) · 22: 16..8192 (`SYSTEM SY`) · 23: 128..8192 (`SYSTEM SX`) · 24: 0..264204 (`FONT COLOR2`, file value) |
-| 25 | `value + 1 <= 0x1000000` | `0x18a9c` | `FONT COLOR2` in the keyword table |
-| 26 | `value <= 0xFFFFFF` | `0x18aa6` | `MOUSE X` |
-| 27 | `value <= main window client width - 1` | `0x18a88` | `MOUSE Y` |
-| 28 | `value <= main window client height - 1` | `0x18a88` | `WINDOW/WINDOWEND/WINDOWINFO NO` |
+| 3–23 | `min[kind] <= value <= max[kind]` | `0x18a88` | 3: 0..1 (`E`, flags) · 4: 0..2 (`MINIMIZE`) · 5: 0..3 (`WINDOW Z`, `CLOSEMODE`, `ROTATION`, `FQU`) · 6: 1..3 (`DEFBUTTON`) · 7: 0..4 (`SIZE4`, `ICON`, `ONMOUSE*`, `TRIM`, `CGCASH`) · 8: 0..8 (`GRADATION`) · 9: 1..8 (`PREP SERIAL_*`) · 10: 0..15 (`MIPMAP`) · 11: 0..18 (`MODE`) · 12: 0..256 (`A`, `T`, `TA`, `INPUTLIMIT`, `VOLUME`, `CURSOR`, `F`, `FSD`) · 13: 1..256 (`FONT SX/SY`, `FPS SET`) · 14: 0..512 (`PAN/PITCH/SPEED`) · 15: 0..1024 (`TEXT CLICKBUTTON*`) · 16: 1..1024 (`LOAD/SAVE DNO`) · 17: 128..1024 · 18: 0..2048 (`TEXT WAIT`) · 19: 1..2048 · 20: 0..8192 (`CG SX/SY`) · 21: 1..8192 (`TSX/TSY`) · 22: 16..8192 (`SYSTEM SY`) · 23: 128..8192 (`SYSTEM SX`) |
+| 24 | `value + 1 <= 0x1000000` (signed, so negative values pass) | `0x18a9c` | `FONT COLOR2` |
+| 25 | `value <= 0xFFFFFF` | `0x18aa6` | `FONT COLOR` |
+| 26 | `value <= main window client width - 1` (`[win+0x0c] - 1`) | `0x18a88` | `MOUSE X` |
+| 27 | `value <= main window client height - 1` (`[win+0x10] - 1`) | `0x18a88` | `MOUSE Y` |
+| 28 | `0 <= value <= 3` | negative `0x18b64`, `>= 4` `0x18b5a` | `WINDOW/WINDOWEND/WINDOWINFO NO` |
 
 A failing keyword makes the decoder report the engine error (`0x45cb10`) and return −1: **the whole
 command is skipped**, including its valid keywords (`CG[ID=A X=78 A=999]` leaves X unchanged and
@@ -185,11 +186,17 @@ e.g. the rain/snow positions in `es_oprain.yst`/`es_opsnow.yst` and `SPLN`/`CM10
 `es_sprite.yst`): the type-2 record selects evaluator `0x41d8c0`, which converts the double with the
 x87 rule of §15.3a — toward zero, `i64::MIN` when not representable — *then* the range check and the
 handler see the integer. `CG[X=<28.7>]` stores 28, `CG[X=<-28.7>]` −28, `CG[X=<-0.999>]` 0,
-`CG[A=<256.9>]` pending 256, `CG[Z=<10.5>]` passes kind 2. These `CG` cases and `WAIT FRAME=-1 →
-0x18a92`, `VARACT PUSH=-1 / POS=0 / DIMSIZE=0 → 0x18a92` were executed under Unicorn;
-`reverse/scripts/run_p0_arg_ranges.py` reproduces them and writes `p0_arg_range_vectors.json`
-(pending: the SDK workspace was lost before the scripted run, restore `yu-ris.exe` and re-run).
-The other command kinds are static.
+`CG[A=<256.9>]` pending 256, `CG[Z=<10.5>]` passes kind 2.
+
+Under Unicorn (`reverse/scripts/run_p0_arg_ranges.py`, evidence `p0_arg_range_vectors.json`, 2/2):
+`WAIT FRAME=-1 → 0x18a92`; `DIALOG DEFBUTTON` 0/4, `ICON` 5, `INPUTLIMIT` 257 → `0x18a88`; `SOUND
+VOLUME` 257/−1, `PAN` 513/−1 → `0x18a88`; `VARACT PUSH/POP` −1, `POS` 0, `DIMSIZE` 0 → `0x18a92`;
+`FPS SET` 0/257 → `0x18a88`; `FONT SX` 0/257, `SY` 300 → `0x18a88`; `FONT COLOR` 16777216 →
+`0x18aa6`, `FONT COLOR2` 16777216 → `0x18a9c`; `LOAD/SAVE DNO` 0/1025 → `0x18a88`; `MOUSE X` 1024
+and `Y` 768 in a 1024×768 window (and −1) → `0x18a88`; `WINDOW NO` 4 → `0x18b5a`, −1 → `0x18b64`
+(`NO=3` passes the decoder and the `WINDOW` post-processor then reports `0x18bc8` because the test
+window has no `CAPTION`). Every other kind is read from the `0x56d7bc` jump table and the
+`min`/`max` arrays after the real startup init (static).
 
 The port does not enforce these ranges: a value outside its kind never occurs in correct play (the
 original would stop with an engine error), so the port keeps executing the command. It does apply
@@ -293,6 +300,19 @@ Complete-entry vectors in `reverse/evidence/flow_command_vectors.json` add **20 
 | GOSUB | no-arg frame stores return pc/script/line and IF/LOOP snapshots without resetting current depths; typed PINT1/PFLT2/PSTR3 values and flags verified in frame 1 |
 | RETURN | RINT1=0x456 reaches caller receive slot/type flag; depth 1→0, pc restored, IF/LOOP depths 7/8 deliberately unchanged |
 | WAIT | FRAME=3 returns −1 and stores 3; FRAME=0 returns 0; TIME=5 with clock 1000 returns −1 and stores deadline 1005 |
+
+Function-level vectors for the corrections above (`reverse/evidence/p0_flow_let_ops_vectors.json`,
+`reverse/scripts/run_p0_flow_let_ops.py`, 4/4 groups, real handlers on a synthetic `ctx`):
+
+| Handler | Setup | Observed |
+|---|---|---|
+| `LOOPEND` (`0x440620`) | counter 1, IF depth 7, loop entry snapshot 3 | limit −1 and 3 → counter 2, pc = body 0x101, IF depth 3; limit −2, −3, −100, 0 and 1 → loop depth 0, counter/limit/body pc cleared, pc unchanged, IF depth 7 |
+| `LOOPEND` (`0x440620`) | limit 3 | counter 3 → pops; counter 2 → counter 3, pc = body |
+| `IFBREAK` / `IFCONTINUE` n=2 (`0x43e8c0` / `0x43e948`) | IF depth 3, LOOP depth 7, snapshot[2]=5 | pc = ENDIF 0x2222 / IF 0x1111 of the target, LOOP depth 5, IF depth 2 / 1 |
+| `ELSE` (cmd 11, `0x439418`) | IF depth 3 | cond 1 → falls through (pc unchanged); cond 0 → pc = else target, or the ENDIF pc 0x3333 when the target is 0; argc 0 → no-op; nothing pops |
+| `IFBLEND` (cmd 31, `0x43e880`) | IF depth 3 | pc = ENDIF 0x3333, depth still 3; depth 0 → −1 and error `0x18bb4` |
+| `RETURN` (`0x444948`) | no GOSUB frame | `ctx+8 == 0` → the task node in EAX is unlinked through `0x449f14` and −1 is returned; `ctx+8 != 0` → engine error, no unlink |
+| `RETURN` (`0x444948`) | GOSUB frame, IF/LOOP depth 7/8 | pc = return pc 0x2222, depths stay 7/8, task stays linked |
 | TASK | real node/task construction returns 0, creates pc=0x4000/script=2 and reloads script tables; only script-resource lookup was stubbed |
 
 ### 6.1 Task scheduler transitions [S, U]
@@ -1096,7 +1116,8 @@ copy source[sy*w+sx] only when 0<=sx<w and 0<=sy<h; otherwise leave the destinat
 
 Positive non-cardinal angles do **not** evaluate that formula over the full canvas. The original uses
 quadrant-specific scanline spans and zero-fills both sides. To reproduce them, define floating-corner
-points with the same x87 extended-precision operations and truncating conversion:
+points with the x87 operations in the kernel's own order (the process control word selects 53-bit
+precision control, i.e. IEEE-double rounding after every operation — §15.7) and truncating conversion:
 
 ```text
 P0=(trunc(cx−cos*cx+sin*cy),             trunc(cy−sin*cx−cos*cy))
@@ -1126,11 +1147,16 @@ loop (including its no-write out-of-bounds cases), then `memset(current_output_p
 The second pointer is `row+end*4` only when the loop ran; otherwise it remains `row+start*4`. This
 matters for even-sized 90°/270° images and for spans extending past a row: untouched bytes and later
 overwrite order are observable. A scalar model implementing this order matched the real kernel for
-**96 cases** spanning 3×3, 4×4, 5×5, 7×7, 4×6 and 6×4, angles 1, 30, 45, 89, 90, 91, 179, 180, 181,
-269, 270, 271, 359, 360, 450 and −45. The checked compact output is in
-`reverse/evidence/rotation_vectors.tsv`, produced by `reverse/scripts/run_rotation_vectors.py`.
-For bit-exact new code, host double-precision libm is insufficient
-at some symmetric boundaries; the original x87 extended intermediate values are part of the rule.
+**4,380 cases**: 3×3, 4×4, 5×5, 7×7, 4×6, 6×4, 8×8, 9×5, 12×12, 2×3, 1×1 and 5×2 for every integer angle
+0…359 plus −45, −1, 360, 450 and 725. The checked compact output is in
+`reverse/evidence/rotation_vectors.tsv`, produced by `reverse/scripts/run_rotation_vectors.py`, which
+runs the kernel with the process control word (§15.7): under Unicorn's reset word `fsincos` collapses
+sin 45° and cos 45° onto one value, the corner bound `trunc(cx − cos·cx + sin·cy)` of a square source
+becomes `cx` instead of `cx − 1`, and the 4×4/5×5/7×7 45° vectors draw nothing. `yu-gfx::surface::rotation::apply`
+is an f64 transliteration of the same operation order and is bit-exact on all 4,380 vectors
+(`matches_unicorn_vectors`, the soft and wgpu `CGACT ROTATION` pipelines in `yu-engine`). The only
+libm-dependent inputs are `sin`/`cos` of `angle·3.1415926535/180`, which matched x87 `fsincos` for every
+integer angle; a libm that differs in the last bit could still flip a `trunc` at a symmetric boundary.
 
 Unicorn vectors use source `p(i)=(i+1,i+11,i+21,i+31)` and `0xCC` prefill (`U`=untouched):
 
@@ -1140,8 +1166,9 @@ Unicorn vectors use source `p(i)=(i+1,i+11,i+21,i+31)` and `0xCC` prefill (`U`=u
 3×3, 180°:  9 8 7 / 6 5 4 / 3 2 1
 3×3, 45°:   all nine pixels = (0,0,0,0)
 3×3, −45°:  all nine pixels = U
-5×5, 45°:   only (x,y)=(3,2),(2,3),(3,3),(3,4) are copied from source indices 12,11,17,21;
+5×5, 45°:   only (x,y)=(3,2),(2,3),(3,3),(2,4) are copied from source indices 12,11,17,15;
             every other output is (0,0,0,0)
+4×4, 45°:   only (x,y)=(2,3) is copied from source index 9; every other output is (0,0,0,0)
 ```
 
 In top-left CPU-buffer coordinates the 90° vector is counter-clockwise (source top-right becomes target
@@ -1159,7 +1186,7 @@ The site is guarded by `_DXMODE == 0 && RZ != 0`. Source review shows that RZ is
 (static source review; no dynamic RZ/SAVE vector exists).
 The default is zero and no direct compiled `GOSUB es.SP.RZ.SET` call was found, but effect-driven writes
 and saved values mean static corpus analysis **cannot prove the site unreachable**. ROTATION therefore
-remains in scope, with the 96-case differential and formulas above as the implementation contract.
+remains in scope, with the 4,380-case differential and formulas above as the implementation contract.
 The exact RZ value range requires a real effect/script trace; do not substitute an assumed constant.
 
 ### 7.8d Reachability boundary [U, C]
@@ -1539,7 +1566,7 @@ Scope and non-goals for this layer:
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json` |
 | C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
 | C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json` |
-| C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]` for CG/WAIT/VARACT and the LET/flow handlers; `[S]` for the remaining kinds; scripted JSON pending SDK restore** | `run_p0_arg_ranges.py`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
+| C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers) | `p0_arg_range_vectors.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
 
 ```sh
 # 1. Regenerate and verify the render and command Unicorn suites (from repo root)
@@ -1558,12 +1585,16 @@ python reverse/scripts/run_p1_var_and_save.py
 python reverse/scripts/run_p1_word_font_math_win.py
 python reverse/scripts/run_p1_math3d_and_blends.py
 python reverse/scripts/run_p2_system_media.py
+python reverse/scripts/run_p0_flow_let_ops.py
+python reverse/scripts/run_p0_fpcw.py
+python reverse/scripts/run_rotation_vectors.py
 (cd reverse && shasum -a 256 -c SHA256SUMS)
 
 # 2. Verify Rust parity across runtime, graphics, render, sound and engine (from engine/)
 cargo test --profile fast --locked -p yu-rt -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib gpu_screen_blend_pixels -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib gpu_masked_transition_pixels -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib gpu_cgact_rotation_matches_unicorn_vectors -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu -- --ignored --test-threads=1
 ```
 
@@ -1970,7 +2001,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and reset the LOOP depth to the target IF's snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; only limit −1 is infinite (≤ −2 runs once); LOOPEND's continue path resets the IF depth to the loop snapshot; LOOPBREAK clears counter/limit; max 64 each. | `apply_if_break` (loop-depth reset), `canonical_loop_limit` + `loop_continues` (shared by interpreter, plan and native back edges) with unit tests | Consistent. |
 | 6 | `INT`/`FLT`/`STR` runtime redeclaration | Zeroes all 8 value dwords, sets type and dimension sizes, then evaluates SET (`0x43eacc`/`0x43c6ec`/`0x447fdc` SDK; `0x43f7a8` game) | `reset_declared` (`value.rs:1688`) resets slot and applies init | Consistent. |
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
-| 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target `/= 0.0` writes nothing and `%=` is the int64 remainder of both operands truncated. | `compound` / `compound_div_rem` and `int_compound_op`, unit-tested (`let_compound_ops_match_the_0474_operator_table`) | **Fixed** (was `0` on divide by zero and float `fmod`). |
+| 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.6) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Fixed** (was `0` on divide by zero and float `fmod`; FLT `&= \|= ^=` were `Unimplemented`). |
 | 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. | Not enforced (no correct-play effect); documented | Documented. |
 | 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg` and fast `CG`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded). |
 | 8 | MODE 0–18 | CPU scene compositor (`0x421911`) blends every mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`, `p1_math3d_and_blends_vectors.json`). Unused `DXDRAW` (`0x40d040`) maps 0/1/2/3/5/6/7/9 to D3D9 fixed-function blend states and 4/8/10–18 to pixel shaders [?]. | `yu-gfx::surface::blend_pixel`, `quad.wgsl`, `pipelines.rs`, and `soft/render.rs` use linear `eff_alpha` (`SRC_MODE=1` for Screen/Exclusion/Lighten/Subtract, `SRC_MODE=2` for Multiply/Darken), matching `0x421911` to ±1 LSB. | Consistent with `0x421911`. Euphoria literal sites use MODE=0 and MODE=5 (`es_opsnow.yst`), plus dynamic table reads in `es_button`/`es_sprite`. |
@@ -2017,15 +2048,28 @@ Float→int uses x87 `fistpll` after ORing the control word with `0xC00`. Real e
 conversion instructions do not share all of these default results, so AOT must implement the rule
 explicitly. Every script-visible conversion in the port goes through `trunc_f64_to_i64`.
 
-**LET compound operators [S].** The left record's operator byte indexes the function table
+**LET compound operators [U].** The left record's operator byte indexes the function table
 `0x7e09f8[op]` for INT targets (`0x41f7c0` assign, `0x41f810` `+=`, `0x41f860` `-=`, `0x41f8b0` `*=`
 via `__allmul`, `0x41f90c` `/=` via `__alldiv`, `0x41f978` `%=` via `__allrem`, `0x41f9e4` `&=`,
-`0x41fa34` `|=`, `0x41fa84` `^=`; init `0x45ab74`) and `0x7e0a1c[op]` for FLT targets. `/= 0` and
-`%= 0` jump straight to the epilogue: **the variable keeps its value** (expression `a / 0` is 0, a
-different rule). The right-hand side is the already-converted int64 for an INT target (a float
-RHS is truncated first, so `@i -= 2.7` subtracts 2). For a FLT target `/= r` is an x87 division
-that also writes nothing for `r == 0.0`, and `%= r` converts both operands to int64, takes
-`__allrem` and stores the result as a double (`7.5 %= 2.5` → `1.0`). Corpus: ops 0–7 used
+`0x41fa34` `|=`, `0x41fa84` `^=`; init `0x45ab74`) and `0x7e0a1c[op]` for FLT targets (`0x41fad4`
+assign, `0x41fb24` `+=`, `0x41fb70` `-=`, `0x41fbbc` `*=`, `0x41fc08` `/=`, `0x41fc68` `%=`,
+`0x41fd24` `&=`, `0x41fdc8` `|=`, `0x41fe6c` `^=`). `/= 0` and `%= 0` jump straight to the epilogue:
+**the variable keeps its value** (expression `a / 0` is 0, a different rule). The right-hand side is
+the already-converted int64 for an INT target (a float RHS is truncated first, so `@i -= 2.7`
+subtracts 2 and `@i /= 2.7` divides by 2: `10 /= 2.7` → 5, `10 %= 2.7` → 0). For a FLT target the
+right-hand side goes through the float evaluator (`0x41d940`):
+
+| FLT operator | Semantics | Vectors |
+|---|---|---|
+| `=`, `+=`, `-=`, `*=`, `/=` | x87 arithmetic under the process control word = IEEE double; `/= 0.0` writes nothing | `-7.9 -= 2.9` → `-10.8`, `0.1 += 0.2` → `0.30000000000000004`, `123456789.0 *= 1.0` → `123456789.0`, `100.5 /= 7.0` → `14.357142857142858` |
+| `%=`, `&=`, `|=`, `^=` | int64 operation on both operands truncated toward zero (`fistp`), stored back as a double; `%= 0.0` writes nothing | `100.5 %= 7.0` → `2.0`, `-7.9 %= 2.9` → `-1.0`, `10000000000.0 %= 7.0` → `4.0`, `100.5 &= 7.0` → `4.0`, `-2.5 &= 7.0` → `6.0`, `100.5 \|= 0.0` → `100.0`, `10000000000.0 \|= 7.0` → `10000000007.0` |
+
+The zero check is on the double, so `0.1 %= 0.2` passes it, truncates to `0 % 0` and reaches
+`divl %ecx` in the CRT remainder helper (`0x4606c9`): integer divide error (#DE, no handler in the
+engine). The port keeps the value there (the same rule as `%= 0`) instead of reproducing the crash —
+a deliberate difference, pinned by `let_compound_ops_match_the_0474_operator_table`. Evidence:
+`reverse/evidence/p0_flow_let_ops_vectors.json` (every operator × 13 value pairs plus the five
+INT-target/float-RHS cases, all through the real `0x43ed98`). Corpus: ops 0–7 used
 (`=` 10 761, `+=` 960, `-=` 116, `*=` 203, `/=` 24, `%=` 10, `&=` 2, `|=` 25; `^=` unused), all
 `%=` targets are INT.
 
@@ -2258,15 +2302,84 @@ the SDK build.
 
 **MATH (`0x440714`) and MATH3D (`0x440d50`, game `0x441a2c`) — `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`**
 
-- `SIN/COS/SQRT/POW/ATAN2` match libm to 1e-9 on the probed inputs; `SQRT` is keyword 14 (not 18).
+- `SIN`, `COS`, `TAN`, `ACOS`, `POW` and `ATAN2` return the C libm `double` bit-for-bit on the probed
+  inputs (`sin(π/2)=1`, `cos(π)=−1`, `tan(0.3)`, `pow(1.1,2.3)`, `atan2(1,3)`) and `ASIN(0.5)` is within
+  one ulp (`0.5235987755982989`), provided the harness runs with the process control word (§15.7); under
+  Unicorn's reset word the CRT `_CIasin/_CIacos/_CIpow` paths rounded to float, which was an artefact.
+  `SQRT` is keyword 14 (not 18).
 - `RND[SET=a, SET2=b]` is MT19937 (`0x5c5040`, index at `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`,
   so reversed bounds swap automatically. Seed 5489 reproduces `3499211612` as the first draw.
 - `MATH3D` in the actual game binary `game/euphoriaHD.exe` (`0x441a2c`, all 6 references to `1.28` at
   `0x572570`) was executed directly under Unicorn across all four branches (`tip != 0`, `lno == lbg`,
-  `lno != lbg && parent == 0`, `lno != lbg && parent != 0`) and matches `yu-rt::math3d_project(..., 1.28)`
-  to `f32` intermediate precision (`max_abs_err <= 8.7e-5`; pinned in `yu-rt/src/vm/handlers/helpers.rs`).
-  Writing back into an `INT` target array truncates toward zero (`fldcw 0xc00 + fistpll`: `+3.84 → 3`,
-  `-3.84 → -3`), fixed in `yu-rt/src/vm/handlers/media_info.rs`.
+  `lno != lbg && parent == 0`, `lno != lbg && parent != 0`) and is **bit-exact** against
+  `yu-rt::math3d_project(..., 1.28)` (`max_abs_err == 0`; `math3d_project_matches_euphoria_hd_unicorn_vectors`
+  pins the full-precision values). The `1e-5` residuals recorded before were the Unicorn reset control
+  word rounding every x87 result to float (§15.7). Writing back into an `INT` target array truncates
+  toward zero (`fldcw 0xc00 + fistpll`: `+3.84 → 3`, `-3.84 → -3`), fixed in
+  `yu-rt/src/vm/handlers/media_info.rs`.
+
+**Argument decoder (`0x41ff31`) — `p0_arg_range_vectors.json`, `run_p0_arg_ranges.py` (every kind with a script-reachable bound executed under Unicorn; 2/2)**
+
+- Keyword range kinds and the x87 float-to-int conversion for float-typed integer keywords are
+  specified in §4.1 with the runtime min/max tables. A failing keyword skips the entire command.
+- Corpus cross-tab of `LET`: the operator byte sits on the lvalue record; the only INT-target
+  compound form with a float RHS is `+=` (6 sites, truncation-equivalent).
+
+**Sound and movie volume/pan (`0x41c418`, `0x41c588`, `0x4440d4`) — `p2_system_media_vectors.json`**
+
+- Volume `v` (0..256) becomes DirectSound hundredths of dB: `round(log10(v/256) * 4000)`, clamped to
+  `[-10000, 0]`, with `v = 0 → -10000`. The equivalent amplitude gain is `(v/256)²`, which
+  `yu-sound::volume_gain` already applies.
+- Pan `p` (0..512) uses `gauge = p <= 256 ? p : 512 - p`, `dB = round(log10(gauge/256) * 4000)`,
+  negated for the right channel; `p < 0` or `p > 512` resets to **centre (0 dB)** rather than clamping
+  to an extreme. `yu-sound::pan_hundredths_db` follows this.
+
+**FPS, INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO, FILEINFO**
+
+- `FPS[SET=n]` stores the target rate at `0x5966d0`; `FPS[SKIP=1]` sets the frame-skip flag at
+  `0x5966d4` that `0x412644` consumes.
+- `INPUT[KEY/PAD/MOUSE]` writes the device-enable bytes; enabling MOUSE from 0 also shows the cursor.
+  `MOUSE[MODE=0]` hides the cursor; `MOUSE[TIME=t]` stores the idle timeout at `0x596768`.
+- `MOVIEINFO[VOLUME]` reads `0x596780`. `YMVINFO[NUM/SX/SY/FPS]` read `0x7e0abc/0x7e0ac4/0x7e0ac8/
+  0x7e0acc`.
+- `TASKINFO[LINE]` returns the current frame's source line (`ctx+0x450[d]`); `LINE0` returns the root
+  frame's line.
+- `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`.
+
+### 15.7 x87 control word of the running engine [S, U]
+
+Evidence: `reverse/evidence/p0_fpcw_vectors.json`, `reverse/scripts/run_p0_fpcw.py`.
+
+Unicorn resets the x87 control word to `0x0000`: 24-bit precision control and every exception
+unmasked. Every harness therefore now creates its CPU through `common.new_uc()`, which installs
+`0x027F` before any engine code runs. The real word is fixed by the binaries (identical in SDK and
+`euphoriaHD.exe`, addresses below are SDK / game):
+
+- `WinMainCRTStartup` calls `__xi_a[0]` (`0x45f390` / `0x461770`, the first entry of the `.CRT$XI`
+  table at `0x596e48` / `0x597e48`, called at `0x45ffde` / `0x4623be`), which runs
+  `_control87(_PC_53, _MCW_PC)` (`0x463bae` / `0x465f7e`) and `fnclex` before `WinMain`. Executed
+  from the x87 reset state `0x037F` the leaf leaves `0x027F` (Unicorn reads `0x023F`: it does not force
+  reserved bit 6 to 1). The leaf only sets precision control: started from Unicorn's unmasked word it
+  leaves `0x0200`, so the exception masks are the thread's reset state, which the engine never clears.
+- `_controlfp` (`0x469cbc` / `0x46c08c`) has 13 call sites in each binary, the same in both: the CRT
+  `_PC_53` setter above; the statically linked shader-compiler region (`libpng 1.2.28 / zlib / D3DX
+  strings) queries the word, masks all exceptions (`_controlfp(-1, _MCW_EM)`), sets
+  `_controlfp(0, _MCW_PC)` = `_PC_64` (`0x4c51f0–0x4c5214`) and restores the saved word with mask
+  `0xB001F` (`0x4c52b1`); a COM media object does the same around its own code (`0x50e363`/`0x50e500`
+  set `_PC_64`, `0x51096c`/`0x515594`/`0x5156bf`/`0x516aae` restore `[this+0x114]`). No site loads
+  `_PC_24` (`0x20000`) anywhere.
+- `fninit`: 0. `fldcw`: 462 / 490 sites, 456 / 484 of them the compiler's truncating-`fistp`
+  save/restore pairs on stack slots; the six absolute loads all read `0x027F` (the `_CI*`
+  transcendental helpers force 53-bit for argument reduction and restore). `fnsave/frstor` (2) and
+  `fnstenv/fldenv` (2) only restore the state saved by their pair (`_CIpow`, `_CI*`).
+- Emulated `_controlfp(new, mask)` from `0x027F`: `(0, 0x30000)` → `0x037F`, `(0x10000, 0x30000)` →
+  `0x027F`, `(-1, 0x8001F)` → `0x027F`, `(queried 0x9001F, 0xB001F)` → `0x027F`.
+- Consequences for the port, all executed through the real evaluator `0x41d940` (postfix packets):
+  `0.1+0.2` → `0.30000000000000004`, `123456789.0*1.0` → `123456789.0`, `1.0/3.0` →
+  `0.3333333333333333`, `-7.9-2.9` → `-10.8` under `0x027F` and `0x037F` alike, i.e. IEEE double as
+  the Rust `f64` paths compute; under `0x0000` the same packets give `0.30000001192092896`,
+  `123456792.0`, `0.3333333432674408`, `-10.800000190734863`. The rotation kernel `0x434a64` under
+  `0x0000` draws nothing for 4×4 at 45° and `0x027F`/`0x037F` both copy source pixel 9 to (2,3).
 
 **DIALOG (`0x438b9c`, game `0x438c9a`, 21 sites) and `_` (`0x44e138`, game `0x44f5f3`, 3,775 sites) — `p0_dialog_underscore_vectors.json`**
 
@@ -2304,31 +2417,3 @@ the SDK build.
   error (`0x450667`).
 - Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
   and `yu-rt` (`vm/handlers/media_info.rs`).
-
-**Argument decoder (`0x41ff31`) — `run_p0_arg_ranges.py` (CG / WAIT / VARACT confirmed under Unicorn; JSON regeneration pending SDK restore; other kinds [S])**
-
-- Keyword range kinds and the x87 float-to-int conversion for float-typed integer keywords are
-  specified in §4.1 with the runtime min/max tables. A failing keyword skips the entire command.
-- Corpus cross-tab of `LET`: the operator byte sits on the lvalue record; the only INT-target
-  compound form with a float RHS is `+=` (6 sites, truncation-equivalent).
-
-**Sound and movie volume/pan (`0x41c418`, `0x41c588`, `0x4440d4`) — `p2_system_media_vectors.json`**
-
-- Volume `v` (0..256) becomes DirectSound hundredths of dB: `round(log10(v/256) * 4000)`, clamped to
-  `[-10000, 0]`, with `v = 0 → -10000`. The equivalent amplitude gain is `(v/256)²`, which
-  `yu-sound::volume_gain` already applies.
-- Pan `p` (0..512) uses `gauge = p <= 256 ? p : 512 - p`, `dB = round(log10(gauge/256) * 4000)`,
-  negated for the right channel; `p < 0` or `p > 512` resets to **centre (0 dB)** rather than clamping
-  to an extreme. `yu-sound::pan_hundredths_db` follows this.
-
-**FPS, INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO, FILEINFO**
-
-- `FPS[SET=n]` stores the target rate at `0x5966d0`; `FPS[SKIP=1]` sets the frame-skip flag at
-  `0x5966d4` that `0x412644` consumes.
-- `INPUT[KEY/PAD/MOUSE]` writes the device-enable bytes; enabling MOUSE from 0 also shows the cursor.
-  `MOUSE[MODE=0]` hides the cursor; `MOUSE[TIME=t]` stores the idle timeout at `0x596768`.
-- `MOVIEINFO[VOLUME]` reads `0x596780`. `YMVINFO[NUM/SX/SY/FPS]` read `0x7e0abc/0x7e0ac4/0x7e0ac8/
-  0x7e0acc`.
-- `TASKINFO[LINE]` returns the current frame's source line (`ctx+0x450[d]`); `LINE0` returns the root
-  frame's line.
-- `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`.
