@@ -246,6 +246,14 @@ impl Stream {
         self.error.take()
     }
 
+    pub(crate) fn rebind_counters(&mut self, counters: Arc<StreamCounters>) {
+        self.counters = counters;
+    }
+
+    pub(crate) fn is_windowed(&self) -> bool {
+        matches!(self.kind, Kind::Ogg { .. } | Kind::Opus { .. })
+    }
+
     pub fn take_underrun_note(&mut self) -> Option<String> {
         self.underrun_note.take()
     }

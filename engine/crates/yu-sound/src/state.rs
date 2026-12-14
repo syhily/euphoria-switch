@@ -395,9 +395,17 @@ pub struct DecodeStats {
     pub decode_errors: u64,
 }
 
+pub struct PrewarmedStream {
+    resolved: Vec<u8>,
+    stream: Stream,
+}
+
 pub struct SoundState {
     layers: BTreeMap<Vec<u8>, Layer>,
     loader: Box<dyn SoundLoader>,
+
+    prewarmed_streams: BTreeMap<Vec<u8>, Stream>,
+    prewarm_hits: u64,
 
     pcm_cache: BTreeMap<Vec<u8>, std::sync::Arc<Pcm>>,
     pcm_cache_bytes: usize,
@@ -441,6 +449,8 @@ const PCM_CACHE_CAP: usize = 96 * 1024 * 1024;
 
 const RESOLVE_CACHE_CAP: usize = 4096;
 
+const PREWARMED_STREAM_CAP: usize = 8;
+
 impl SoundState {
     pub fn new(loader: Box<dyn SoundLoader>) -> Self {
         let mut layers = BTreeMap::new();
@@ -448,6 +458,8 @@ impl SoundState {
         Self {
             layers,
             loader,
+            prewarmed_streams: BTreeMap::new(),
+            prewarm_hits: 0,
             pcm_cache: BTreeMap::new(),
             pcm_cache_bytes: 0,
             resolve_cache: BTreeMap::new(),
@@ -554,6 +566,45 @@ impl SoundState {
 
     pub fn pcm_cache_hits(&self) -> u64 {
         self.pcm_cache_hits
+    }
+
+    pub fn prewarm_file(&mut self, file: &[u8]) -> Option<PrewarmedStream> {
+        let mut layer = Layer::new();
+        if self.load_file(&mut layer, file) != LoadOutcome::Loaded {
+            return None;
+        }
+        if !layer
+            .stream
+            .borrow()
+            .as_ref()
+            .is_some_and(|stream| stream.is_windowed())
+        {
+            return None;
+        }
+        prefetch_stream(&layer, 0);
+        let stream = layer.stream.replace(None)?;
+        Some(PrewarmedStream {
+            resolved: layer.resolved.clone(),
+            stream: *stream,
+        })
+    }
+
+    pub fn install_prewarmed(&mut self, mut prewarmed: PrewarmedStream) {
+        if !self.prewarmed_streams.contains_key(&prewarmed.resolved)
+            && self.prewarmed_streams.len() >= PREWARMED_STREAM_CAP
+        {
+            return;
+        }
+        prewarmed
+            .stream
+            .rebind_counters(Arc::clone(&self.stream_counters));
+        self.prewarmed_streams
+            .insert(prewarmed.resolved, prewarmed.stream);
+    }
+
+    #[must_use]
+    pub fn prewarm_hits(&self) -> u64 {
+        self.prewarm_hits
     }
 
     pub fn set_frame(&mut self, frame: u64) {
@@ -1017,6 +1068,16 @@ impl SoundState {
             ));
             return LoadOutcome::NotFound;
         };
+
+        if let Some(stream) = self.prewarmed_streams.remove(&resolved) {
+            self.prewarm_hits = self.prewarm_hits.saturating_add(1);
+            reset_for_load(layer);
+            layer.stream.replace(None);
+            layer.file_arg = resolved.clone();
+            layer.resolved = resolved;
+            install_stream(layer, stream);
+            return LoadOutcome::Loaded;
+        }
 
         let prev = (layer.meta.clone(), layer.total_ms);
 
@@ -1679,12 +1740,66 @@ fn display(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MemoryLoader;
 
     #[test]
     fn query_field_order_is_an_inverse_mapping() {
         assert_eq!(QUERY_FIELDS_IN_ORDER.len(), 22);
         for (index, field) in QUERY_FIELDS_IN_ORDER.iter().enumerate() {
             assert_eq!(usize::from(field.order()), index, "{field:?}");
+        }
+    }
+
+    fn prewarm_loader() -> MemoryLoader {
+        let mut loader = MemoryLoader::new();
+        loader.insert(
+            b"se/prewarm.ogg".to_vec(),
+            include_bytes!("test_fixtures/prewarm.bin").to_vec(),
+        );
+        loader
+    }
+
+    fn loaded_layer(state: &mut SoundState) -> Layer {
+        let mut layer = Layer::new();
+        assert_eq!(
+            state.load_file(&mut layer, b"se/prewarm"),
+            LoadOutcome::Loaded
+        );
+        layer
+    }
+
+    #[test]
+    fn prewarmed_vorbis_stream_preserves_decoder_position() {
+        let mut warmer = SoundState::new(Box::new(prewarm_loader()));
+        let prewarmed = warmer.prewarm_file(b"se/prewarm").unwrap();
+        let mut cached_state = SoundState::new(Box::new(prewarm_loader()));
+        cached_state.install_prewarmed(prewarmed);
+        let cached = loaded_layer(&mut cached_state);
+        assert_eq!(cached_state.prewarm_hits(), 1);
+
+        let mut direct_state = SoundState::new(Box::new(prewarm_loader()));
+        let direct = loaded_layer(&mut direct_state);
+        let mut cached_stream = cached.stream.borrow_mut();
+        let mut direct_stream = direct.stream.borrow_mut();
+        let cached_stream = cached_stream.as_mut().unwrap();
+        let direct_stream = direct_stream.as_mut().unwrap();
+        assert!(cached_stream.covers(72_000));
+        assert_eq!(cached_stream.total_frames(), 96_000);
+        assert_eq!(direct_stream.total_frames(), 96_000);
+
+        for frame in 0..direct_stream.total_frames() {
+            if frame % 480 == 0 {
+                let keep = frame.saturating_sub(12_000);
+                cached_stream.discard_before(keep);
+                direct_stream.discard_before(keep);
+            }
+            for channel in 0..usize::from(direct_stream.channels()) {
+                assert_eq!(
+                    cached_stream.sample(frame, channel),
+                    direct_stream.sample(frame, channel),
+                    "frame={frame} channel={channel}"
+                );
+            }
         }
     }
 }

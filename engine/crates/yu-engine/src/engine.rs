@@ -779,6 +779,7 @@ pub struct Engine {
     text_layer_seq: Vec<u8>,
 
     sound: Option<Arc<Mutex<SoundState>>>,
+    sound_prewarm: Option<std::thread::JoinHandle<()>>,
 
     save_host: Option<SaveHost>,
 
@@ -1139,6 +1140,7 @@ impl Engine {
             text_page_seq: 0,
             text_layer_seq: Vec::new(),
             sound,
+            sound_prewarm: None,
             save_host,
             sound_diags: Vec::new(),
             sound_diags_dropped: 0,
@@ -1195,6 +1197,50 @@ impl Engine {
             suspended: false,
             capture_bridge,
         })
+    }
+
+    pub fn prewarm_sound(&mut self, files: Vec<Vec<u8>>) -> Result<(), String> {
+        self.finish_sound_prewarm();
+        let Some(sound) = self.sound.as_ref().map(Arc::clone) else {
+            return Ok(());
+        };
+        if files.is_empty() {
+            return Ok(());
+        }
+        let source = self
+            .project
+            .open_source()
+            .map_err(|error| error.to_string())?;
+        let probe_opus = self
+            .vm
+            .as_ref()
+            .is_some_and(|vm| vm.semantics().is_v555_family());
+        let handle = std::thread::Builder::new()
+            .name("yu-sound-prewarm".to_string())
+            .spawn(move || {
+                let mut worker = SoundState::new(Box::new(VfsSoundLoader { source }));
+                worker.set_probe_opus(probe_opus);
+                for file in files {
+                    let Some(prewarmed) = worker.prewarm_file(&file) else {
+                        continue;
+                    };
+                    sound
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .install_prewarmed(prewarmed);
+                }
+            })
+            .map_err(|error| format!("failed to start sound prewarm: {error}"))?;
+        self.sound_prewarm = Some(handle);
+        Ok(())
+    }
+
+    fn finish_sound_prewarm(&mut self) {
+        if let Some(handle) = self.sound_prewarm.take() {
+            if handle.join().is_err() {
+                log::warn!(target: "yu-engine", "sound prewarm thread panicked");
+            }
+        }
     }
 
     pub fn attach_audio(&mut self, mut audio: Box<dyn AudioOut>) {
@@ -3379,6 +3425,7 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
+        self.finish_sound_prewarm();
         self.finish_movie_audio("process exit");
 
         log::logger().flush();

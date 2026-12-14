@@ -226,6 +226,11 @@ pub fn create_engine_at(
         ..EngineOptions::default()
     };
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
+    let mut sound_prewarm: Vec<Vec<u8>> = (1..=6)
+        .map(|index| format!("SE/SYS{index:03}").into_bytes())
+        .collect();
+    sound_prewarm.extend([b"bgm/op".to_vec(), b"voice/NEM_M01_0980".to_vec()]);
+    engine.prewarm_sound(sound_prewarm)?;
     if let Some(renderer) = engine.wgpu_renderer_mut() {
         let mut keys: Vec<_> = [
             "back_system",
