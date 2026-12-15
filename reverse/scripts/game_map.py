@@ -359,3 +359,71 @@ def iat_slot(sdk_slot):
     if len(hits) != 1:
         raise KeyError(f"import {dll}!{name} has {len(hits)} game slots")
     return hits[0]
+
+
+# --- Command handler table -------------------------------------------------------------------
+#
+# Both startups fill a command-handler table with `mov [slot], imm32` instructions (the SDK's
+# static initialiser around 0x4546xx, the game's around 0x4560xx). The tables have the same
+# shape — 90 entries, the same gaps (commands without handlers) and the same stub entries —
+# so slot j of the SDK table pairs with slot j of the game's. Known pairs cross-check the
+# alignment (CG, CGACT, CGEND, CGINFO, SAVE, WINDOW and every shape-paired handler).
+
+_SDK_HANDLER_BASE, _GAME_HANDLER_BASE = 0x788BA0, 0x78A940
+_HANDLER_TABLE = {}
+
+
+def _table_writes(img, lo, hi):
+    import re
+    import struct
+
+    out = {}
+    for m in re.finditer(b"\xc7\x05....", img.text, re.S):
+        i = m.start()
+        addr = struct.unpack("<I", img.text[i + 2 : i + 6])[0]
+        imm = struct.unpack("<I", img.text[i + 6 : i + 10])[0]
+        if lo <= addr < hi and 0x400000 <= imm < 0x500000:
+            out[addr] = (img.text_va + i, imm)
+    return out
+
+
+def handler_table():
+    """`{sdk_handler: game_handler}` for every command, from the startup handler tables."""
+    if "handlers" not in _CACHE:
+        sdk, game = _images()
+        s = _table_writes(sdk, _SDK_HANDLER_BASE - 0x28, _SDK_HANDLER_BASE + 0x180)
+        g = _table_writes(game, _GAME_HANDLER_BASE - 0x28, _GAME_HANDLER_BASE + 0x1A0)
+        # Every SDK slot exists at the same offset in the game table; the 2014 runtime may add
+        # commands at the end (`extra`), never remove or move one.
+        missing = [k for k in s if k - _SDK_HANDLER_BASE + _GAME_HANDLER_BASE not in g]
+        if missing or min(g) - _GAME_HANDLER_BASE != min(s) - _SDK_HANDLER_BASE:
+            raise KeyError(f"handler tables have different slot layouts: {missing}")
+        table = {}
+        for slot in s:
+            table[s[slot][1]] = g[slot - _SDK_HANDLER_BASE + _GAME_HANDLER_BASE][1]
+        table["extra"] = {f"{k:#x}": f"{g[k][1]:#x}" for k in g if k - _GAME_HANDLER_BASE + _SDK_HANDLER_BASE not in s}
+        # Alignment witnesses: pairs established independently of the table.
+        for sdk_fn, game_fn in ((0x42041C, 0x420900), (0x426FD4, 0x426A20), (0x437400, 0x436F14), (0x437600, 0x437114),
+                                (0x444DA8, 0x445CCC), (0x41FF10, 0x4203F4), (0x4905C0, 0x445BF0)):
+            if table.get(sdk_fn) != game_fn:
+                raise KeyError(f"handler table alignment witness {sdk_fn:#x} -> {table.get(sdk_fn):#x} != {game_fn:#x}")
+        _CACHE["handlers"] = table
+    return _CACHE["handlers"]
+
+
+def handler(sdk_handler):
+    """The game twin of a command handler (dispatcher-reached; not call targets)."""
+    table = handler_table()
+    if sdk_handler not in table:
+        raise KeyError(f"{sdk_handler:#x} is not in the SDK command-handler table")
+    return table[sdk_handler]
+
+
+def handler_slots():
+    """`[(offset, sdk_handler, game_handler)]` per command slot, plus the game's extra slots."""
+    sdk, game = _images()
+    s = _table_writes(sdk, _SDK_HANDLER_BASE, _SDK_HANDLER_BASE + 0x180)
+    g = _table_writes(game, _GAME_HANDLER_BASE, _GAME_HANDLER_BASE + 0x1A0)
+    rows = [(k - _SDK_HANDLER_BASE, s[k][1], g[k - _SDK_HANDLER_BASE + _GAME_HANDLER_BASE][1]) for k in sorted(s)]
+    extra = [(k - _GAME_HANDLER_BASE, g[k][1]) for k in sorted(g) if k - _GAME_HANDLER_BASE >= 0x17C and k - _GAME_HANDLER_BASE + _SDK_HANDLER_BASE not in s]
+    return rows, extra

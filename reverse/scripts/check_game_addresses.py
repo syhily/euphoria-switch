@@ -232,6 +232,32 @@ def main():
             crt[name] = {"game": f"{derive():#x}", "ok": True}
         except KeyError as e:
             crt[name] = {"game": None, "ok": False, "error": str(e)}
+    # The command-handler table: both startups fill it with `mov [slot], imm32`; the slot layouts
+    # agree (the 2014 runtime appends two commands), every handler's own `mov eax, cmd_id`
+    # prologue matches at the aligned slot, and the six independently paired handlers agree.
+    from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    sdk_img, game_img = Image(SDK_EXE), Image(GAME_EXE)
+
+    def cmd_id(img, va):
+        for ins in md.disasm(img.bytes(va, 0x40), va):
+            if ins.mnemonic == "mov" and ins.op_str.startswith("eax, 0x"):
+                return int(ins.op_str.split(" ")[1], 16)
+            if ins.mnemonic == "call":
+                break
+        return None
+
+    rows, extra = game_map.handler_slots()
+    handlers = {}
+    for off, sdk_fn, game_fn in rows:
+        cs, cg = cmd_id(sdk_img, sdk_fn), cmd_id(game_img, game_fn)
+        matcher_pair = (byte_map.get(f"{sdk_fn:#x}") or {}).get("game") or (norm_map.get(f"{sdk_fn:#x}") or {}).get("game")
+        handlers[f"{off:#x}"] = {
+            "sdk": f"{sdk_fn:#x}", "game": f"{game_fn:#x}", "command": cs,
+            "ok": (cs is None or cs == cg) and (matcher_pair is None or int(matcher_pair, 16) == game_fn),
+        }
+    game_extra = {f"{off:#x}": {"game": f"{game_fn:#x}", "command": cmd_id(game_img, game_fn)} for off, game_fn in extra}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),
@@ -245,10 +271,12 @@ def main():
         "paired": sum(1 for v in paired.values() if v["ok"]), "paired_total": len(paired),
         "evaluators": sum(1 for v in evaluators.values() if v["ok"]), "evaluators_total": len(evaluators),
         "crt": sum(1 for v in crt.values() if v["ok"]), "crt_total": len(crt),
+        "handlers": sum(1 for v in handlers.values() if v["ok"]), "handlers_total": len(handlers),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
            "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
-           "derived": derived, "keywords": keywords, "paired": paired, "evaluators": evaluators, "crt": crt}
+           "derived": derived, "keywords": keywords, "paired": paired, "evaluators": evaluators, "crt": crt,
+           "handlers": handlers, "game_extra_commands": game_extra}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
     bad = [k for k, v in code.items() if not v["ok"]] + [f"worker {k}" for k, v in workers.items() if not v["ok"]] + [k for k, v in data.items() for e in v if not e["ok"]]
@@ -258,6 +286,7 @@ def main():
     bad += [f"derived {k}" for k, v in derived.items() if not v["ok"]]
     bad += [f"paired {k}" for k, v in paired.items() if not v["ok"]]
     bad += [f"crt {k}" for k, v in crt.items() if not v["ok"]]
+    bad += [f"handler {k}" for k, v in handlers.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1
 

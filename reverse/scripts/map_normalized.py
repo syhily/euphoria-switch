@@ -148,6 +148,7 @@ def main(argv):
     0x403F2C,  # frame entry (frame-timing suite)
     0x466072, 0x4632F2, 0x4616D5, 0x4603D0,  # CRT _getptd / buffer allocator / its caller / operator new (command harness)
     0x44E4F0, 0x458458, 0x458500, 0x44D3C8,  # WINDOW handler, window init/destroy, CGINFO value read (window suite)
+    0x44C094, 0x44D9E0, 0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414, 0x438B9C,  # VAR / SAVE / SYSTEM / MEDIA / ... handlers (command suites)
     ]
     seen, order = set(), []
     for va in wanted:

@@ -1041,6 +1041,35 @@ mod tests {
                 "{name}"
             );
         }
+        // The command-handler table (both startups fill it with `mov [slot], imm32`): every SDK
+        // command's handler at the same slot offset in the game, each handler's own command id
+        // matching; the 2014 runtime appends commands 95 and 99.
+        assert_eq!(get(&evidence, "summary.handlers_total"), "89");
+        assert_eq!(get(&evidence, "summary.handlers"), "89");
+        // Slot keys are hex offsets (`handlers.0x4.sdk`), so walk the paths.
+        let slots: std::collections::BTreeSet<String> = evidence
+            .iter()
+            .filter_map(|(path, _)| {
+                path.strip_prefix("handlers.")
+                    .and_then(|rest| rest.split('.').next())
+                    .map(str::to_string)
+            })
+            .collect();
+        let mut with_id = 0;
+        for slot in &slots {
+            let base = format!("handlers.{slot}");
+            assert_ne!(
+                get(&evidence, &format!("{base}.sdk")),
+                get(&evidence, &format!("{base}.game"))
+            );
+            if get(&evidence, &format!("{base}.command")) != "null" {
+                with_id += 1;
+            }
+        }
+        assert_eq!(slots.len(), 89);
+        assert!(with_id >= 60, "{with_id} handlers carry their command id");
+        assert_eq!(get(&evidence, "game_extra_commands.0x17c.command"), "95");
+        assert_eq!(get(&evidence, "game_extra_commands.0x18c.command"), "99");
         // Evaluator dispatch table as the game's own startup writes it and the CRT helpers the
         // command harness hooks (float evaluator 0x41d940 -> 0x41de24 is only reachable this way).
         assert_eq!(get(&evidence, "summary.evaluators_total"), "16");
@@ -1076,7 +1105,6 @@ mod tests {
             ("data", "kw_names"),
             ("data", "kw_types"),
             ("data", "kw_strs"),
-            ("data", "result_i64"),
         ];
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for (path, value) in &evidence {
