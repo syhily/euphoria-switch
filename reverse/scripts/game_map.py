@@ -170,3 +170,58 @@ def following_function(sdk_fn, prologue=8):
     if s_shape != g_shape:
         raise KeyError(f"the functions after {start:#x}/{game_start:#x} ({s_next:#x}/{g_next:#x}) have different prologues")
     return s_next, g_next
+
+
+def function_pairs(sdk_start, game_start, n=0x600):
+    """Operand pairs `{sdk: game}` of a derived function pair (not a map record): a lockstep decode
+    of both streams pairs every memory displacement and immediate positionally while the
+    normalized shapes agree; the first shape mismatch ends the pairing (the handlers the
+    dispatcher chains after this one are twins in the same order, so the stream continues)."""
+    import re
+
+    from map_normalized import shape
+
+    sdk, game = _images()
+    lenient = lambda va_img, va: [(m, tuple(op[0] for op in ops)) for m, ops in shape(va_img, va, n, n)[0]]
+    s_len, g_len = lenient(sdk, sdk_start), lenient(game, game_start)
+    # `shape()` collects every displacement and absolute operand per instruction in order.
+    s_abs, g_abs = shape(sdk, sdk_start, n, n)[2], shape(game, game_start, n, n)[2]
+    pairs = {}
+    i = j = 0
+    while i < len(s_len) and j < len(g_len):
+        if s_len[i] != g_len[j]:
+            # A register-allocation difference may insert or drop an instruction (the CGINFO
+            # handler's `mov edi, ebx`): resynchronise on the next four matching shapes within
+            # a window of four instructions on either side, otherwise stop pairing.
+            hit = None
+            for di in range(0, 5):
+                for dj in range(0, 5):
+                    if s_len[i + di : i + di + 4] == g_len[j + dj : j + dj + 4] and len(s_len[i + di : i + di + 4]) == 4:
+                        hit = (di, dj)
+                        break
+                if hit:
+                    break
+            if not hit:
+                break
+            i, j = i + hit[0], j + hit[1]
+            continue
+        for x, y in zip(s_abs.get(i, []), g_abs.get(j, [])):
+            pairs.setdefault(f"{x:#x}", set()).add(f"{y:#x}")
+        i, j = i + 1, j + 1
+    return {k: sorted(v) for k, v in pairs.items()}
+
+
+def derived_displacement(pairs, disp, choose=None):
+    """The game side of `disp` in a `function_pairs` result; an ambiguity is resolved by
+    `choose(candidates)` or reported."""
+    key = f"{disp:#x}"
+    got = pairs.get(key)
+    if not got:
+        raise KeyError(f"displacement {key} is not paired")
+    if len(got) > 1:
+        if choose is None:
+            raise KeyError(f"displacement {key} is ambiguous: {got}")
+        got = [g for g in got if choose(int(g, 16))]
+        if len(got) != 1:
+            raise KeyError(f"displacement {key}: chooser left {got}")
+    return int(got[0], 16)

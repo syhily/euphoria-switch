@@ -1,10 +1,48 @@
 #!/usr/bin/env python3
-"""P0.2 Unicorn vectors for CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3/TRIM/SX/SY/X/Y/Z/EXIST/T/TA/MODE]."""
+"""P0.2 Unicorn vectors for CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3/TRIM/SX/SY/X/Y/Z/EXIST/T/TA/MODE].
+
+`--game` runs the same probe on game/euphoriaHD.exe through the compositor twin: the CGINFO
+handler is the function after the mapped release function's `ret`, its value-read site an
+instruction of the mapped read function, and the window table / window-struct / image E/A
+displacements are the operand pairs of that derived handler pair (`game_map.function_pairs`).
+Output `p0_cginfo_vectors{_game}.json` and `p0_cginfo_vectors_game_diff.json`.
+"""
 import json
 import struct
+import sys
 from common import EVIDENCE_ROOT
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
-from uc_compositor import Compositor
+
+GAME = "--game" in sys.argv
+if GAME:
+    import game_map
+    from uc_compositor_game import Compositor
+    from uc_cgact_game import G
+
+    CGINFO = game_map.following_function(0x4374F8)[1]
+    INFO_READ = game_map.instruction(0x44D3C8)
+    PAIRS = game_map.function_pairs(0x437600, CGINFO)
+    WIN_TABLE = game_map.derived_displacement(PAIRS, 0x7E06E8)
+    WIN_W, WIN_H, WIN_MX, WIN_MY = (game_map.derived_displacement(PAIRS, d) for d in (0x0C, 0x10, 0x2AC, 0x2B0))
+    IMG_E, IMG_A = game_map.derived_displacement(PAIRS, 0x81), game_map.derived_displacement(PAIRS, 0x78)
+    PC, ARG_INT, ARG_STR = G["pc"], G["arg_int"], G["arg_str"]
+    ERRORS = set(G["errors"]) | {game_map.displacement(0x429F19, 0x40CB98)}  # error dialogs the dispatcher calls
+    # The 2014 handler reads the LET target and the SET/SET2 coordinate override one keyword later
+    # than the 0.474 one (`arg_types[21/22/23]` instead of `[20/21/22]`, the handler's operand
+    # pairs): a keyword was inserted at 20 in the game's script command table.
+    SET_KW = game_map.derived_displacement(PAIRS, 0x660CA0 + 21) - G["arg_types"]
+    SET2_KW = game_map.derived_displacement(PAIRS, 0x660CA0 + 22) - G["arg_types"]
+else:
+    from uc_compositor import Compositor
+
+    CGINFO, INFO_READ = 0x437600, 0x44D3C8
+    SET_KW, SET2_KW = 21, 22
+    WIN_TABLE = 0x7E06E8
+    WIN_W, WIN_H, WIN_MX, WIN_MY = 0x0C, 0x10, 0x2AC, 0x2B0
+    IMG_E, IMG_A = 0x81, 0x78
+    PC, ARG_INT, ARG_STR = 0x7E04D8, 0x660280, 0x660B00
+    ERRORS = {0x45CB10, 0x40CB98}
+SUFFIX = "_game" if GAME else ""
 
 
 class CgInfoProbe(Compositor):
@@ -13,21 +51,21 @@ class CgInfoProbe(Compositor):
         self.let_stores = []
         self.WIN0 = self.alloc(0x400, fill=0)
         # Window 0: client size 100x100, default mouse cursor at (x=15, y=26).
-        self.e.p32(0x7E06E8, self.WIN0)  # window table base used by CGINFO (&DAT_007e06e8[w])
-        self.e.p32(0x7E06EC, self.WIN0)
-        self.e.p32(self.WIN0 + 0x0C, 100)
-        self.e.p32(self.WIN0 + 0x10, 100)
-        self.e.p32(self.WIN0 + 0x2AC, 15)
-        self.e.p32(self.WIN0 + 0x2B0, 26)
+        self.e.p32(WIN_TABLE, self.WIN0)  # window table base used by CGINFO (&DAT_007e06e8[w])
+        self.e.p32(WIN_TABLE + 4, self.WIN0)
+        self.e.p32(self.WIN0 + WIN_W, 100)
+        self.e.p32(self.WIN0 + WIN_H, 100)
+        self.e.p32(self.WIN0 + WIN_MX, 15)
+        self.e.p32(self.WIN0 + WIN_MY, 26)
 
     def _hook_code(self, u, a, size, ud):
-        if a == 0x44D3C8:
+        if a == INFO_READ:
             esp = u.reg_read(UC_X86_REG_ESP)
             val = struct.unpack("<q", self.u.mem_read(esp + 12, 8))[0]
             self.let_stores.append(val)
             self._ret(0)
             return
-        if a in (0x45CB10, 0x40CB98):
+        if a in ERRORS:
             raise RuntimeError(f"engine error dialog hit at {hex(a)}")
         super()._hook_code(u, a, size, ud)
 
@@ -57,11 +95,11 @@ class CgInfoProbe(Compositor):
         self.u.mem_write(self.DATA + 0x3000, bytes([len(args)]))
         self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
         self.e.p32(self.CTX + 0x8010, 0)
-        self.e.p32(0x7E04D8, 0)
-        self.u.mem_write(0x660280, b"\x00" * 0x1000)
-        self.u.mem_write(0x660B00, b"\x00" * 0x400)
+        self.e.p32(PC, 0)
+        self.u.mem_write(ARG_INT, b"\x00" * 0x1000)
+        self.u.mem_write(ARG_STR, b"\x00" * 0x400)
         self.let_stores = []
-        self.e.cdecl(0x437600, [])
+        self.e.cdecl(CGINFO, [])
         return self.u.reg_read(UC_X86_REG_EAX), list(self.let_stores)
 
 
@@ -102,16 +140,16 @@ def main():
         ("onmouse_cursor_15_26_transp", 14, []),
         ("onmouse2_cursor_15_26_transp", 15, []),
         ("onmouse3_cursor_15_26_transp", 16, []),
-        ("onmouse_override_16_27_semi", 14, [(21, 16), (22, 27)]),
-        ("onmouse2_override_16_27_semi", 15, [(21, 16), (22, 27)]),
-        ("onmouse3_override_16_27_semi", 16, [(21, 16), (22, 27)]),
-        ("onmouse_override_17_28_opaque", 14, [(21, 17), (22, 28)]),
-        ("onmouse2_override_17_28_opaque", 15, [(21, 17), (22, 28)]),
-        ("onmouse3_override_17_28_opaque", 16, [(21, 17), (22, 28)]),
-        ("onmouse_outside_layer_14_26", 14, [(21, 14), (22, 26)]),
+        ("onmouse_override_16_27_semi", 14, [(SET_KW, 16), (SET2_KW, 27)]),
+        ("onmouse2_override_16_27_semi", 15, [(SET_KW, 16), (SET2_KW, 27)]),
+        ("onmouse3_override_16_27_semi", 16, [(SET_KW, 16), (SET2_KW, 27)]),
+        ("onmouse_override_17_28_opaque", 14, [(SET_KW, 17), (SET2_KW, 28)]),
+        ("onmouse2_override_17_28_opaque", 15, [(SET_KW, 17), (SET2_KW, 28)]),
+        ("onmouse3_override_17_28_opaque", 16, [(SET_KW, 17), (SET2_KW, 28)]),
+        ("onmouse_outside_layer_14_26", 14, [(SET_KW, 14), (SET2_KW, 26)]),
         ("onmouse2_outside_layer_19_26", 15, [(21, 19), (22, 26)]),
-        ("onmouse_outside_window_100_26", 14, [(21, 100), (22, 26)]),
-        ("onmouse_neg_window_-1_26", 14, [(21, -1), (22, 26)]),
+        ("onmouse_outside_window_100_26", 14, [(SET_KW, 100), (SET2_KW, 26)]),
+        ("onmouse_neg_window_-1_26", 14, [(SET_KW, -1), (SET2_KW, 26)]),
     ):
         r, vals = p.query([(0, b"L"), (kw, 0)] + extra)
         assert r == 0 and len(vals) == 1, (label, r, vals)
@@ -119,12 +157,12 @@ def main():
 
     # Verify hidden E=0 and A=0 behavior on ONMOUSE2 at (17, 28):
     img_l = p.r32(p.nodes["L"] + 0x34)
-    p.u.mem_write(img_l + 0x81, b"\x00")  # E=0
-    _, vals_e0 = p.query([(0, b"L"), (15, 0), (21, 17), (22, 28)])
-    p.u.mem_write(img_l + 0x81, b"\x01")  # E=1
-    p.u.mem_write(img_l + 0x78, struct.pack("<h", 0))  # A=0
-    _, vals_a0 = p.query([(0, b"L"), (15, 0), (21, 17), (22, 28)])
-    p.u.mem_write(img_l + 0x78, struct.pack("<h", 200))
+    p.u.mem_write(img_l + IMG_E, b"\x00")  # E=0
+    _, vals_e0 = p.query([(0, b"L"), (15, 0), (SET_KW, 17), (SET2_KW, 28)])
+    p.u.mem_write(img_l + IMG_E, b"\x01")  # E=1
+    p.u.mem_write(img_l + IMG_A, struct.pack("<h", 0))  # A=0
+    _, vals_a0 = p.query([(0, b"L"), (15, 0), (SET_KW, 17), (SET2_KW, 28)])
+    p.u.mem_write(img_l + IMG_A, struct.pack("<h", 200))
     onmouse["onmouse2_when_E0"] = vals_e0[0]
     onmouse["onmouse2_when_A0"] = vals_a0[0]
 
@@ -135,11 +173,21 @@ def main():
         trim[f"trim_{mode}"] = {"ret": r, "vals": vals}
 
     out = {"basic_queries": basic, "onmouse": onmouse, "trim": trim}
-    dst = EVIDENCE_ROOT / "p0_cginfo_vectors.json"
+    dst = EVIDENCE_ROOT / f"p0_cginfo_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
-    print(f"p0 cginfo vectors -> {dst}")
+    print(f"p0 cginfo vectors{SUFFIX} -> {dst}")
+    if GAME:
+        sdk = json.loads((EVIDENCE_ROOT / "p0_cginfo_vectors.json").read_text())
+        report = {key: {"identical": sdk[key] == json.loads(json.dumps(value))} for key, value in out.items()}
+        report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
+        report["twins"] = {"cginfo": hex(CGINFO), "info_read": hex(INFO_READ), "window_table": hex(WIN_TABLE),
+                           "set_set2_keywords": [SET_KW, SET2_KW],
+                           "window_struct": {"w": hex(WIN_W), "h": hex(WIN_H), "mouse_x": hex(WIN_MX), "mouse_y": hex(WIN_MY)},
+                           "image": {"e": hex(IMG_E), "a": hex(IMG_A)}}
+        (EVIDENCE_ROOT / "p0_cginfo_vectors_game_diff.json").write_text(json.dumps(report, indent=1) + "\n")
+        print(f"p0 cginfo vectors game vs sdk: {report['identical_cases']}/{len(report) - 2} identical")
 
 
 if __name__ == "__main__":

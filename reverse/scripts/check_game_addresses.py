@@ -173,6 +173,15 @@ def main():
         ("cginfo_value_read", "instruction(0x44d3c8)", 0x44D3C8, game_map.instruction(0x44D3C8)),
     ):
         derived[key] = {"sdk": f"{sdk:#x}", "rule": rule, "game": f"{game:#x}", "ok": bool(game)}
+    # Keyword numbers a handler reads through `arg_types[kw]`: the 2014 CGINFO handler reads the
+    # LET target / SET / SET2 one keyword later than the 0.474 one (operand pairs of the derived
+    # handler pair, `game_map.function_pairs`).
+    cginfo = derived["cginfo_handler"]
+    pairs = game_map.function_pairs(int(cginfo["sdk"], 16), int(cginfo["game"], 16))
+    keywords = {}
+    for name, sdk_kw in (("let", 20), ("set", 21), ("set2", 22)):
+        game_kw = game_map.derived_displacement(pairs, 0x660CA0 + sdk_kw) - G["arg_types"]
+        keywords[name] = {"sdk": sdk_kw, "game": game_kw, "ok": game_kw > sdk_kw}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),
@@ -182,10 +191,11 @@ def main():
         "compositor_job": sum(1 for v in compositor_job.values() if v["ok"]), "compositor_job_total": len(compositor_job),
         "compositor_img": sum(1 for v in compositor_img.values() if v["ok"]), "compositor_img_total": len(compositor_img),
         "derived": sum(1 for v in derived.values() if v["ok"]), "derived_total": len(derived),
+        "keywords": sum(1 for v in keywords.values() if v["ok"]), "keywords_total": len(keywords),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
            "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
-           "derived": derived}
+           "derived": derived, "keywords": keywords}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
     bad = [k for k, v in code.items() if not v["ok"]] + [f"worker {k}" for k, v in workers.items() if not v["ok"]] + [k for k, v in data.items() for e in v if not e["ok"]]

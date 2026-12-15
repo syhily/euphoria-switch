@@ -1746,7 +1746,7 @@ Scope and non-goals for this layer:
 | R8 | Reference frames & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
 | C1 | Corpus-driven `(command, keyword_set)` audit | P0 | **Closed `[C]`** | `reverse/evidence/corpus_coverage_audit.json` |
 | C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** | `p0_tone_kernel_vectors.json`, `p0_transition_mask_vectors.json` |
-| C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** | `p0_cginfo_vectors.json` |
+| C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** (game build identical, `SET/SET2` keywords 22/23) | `p0_cginfo_vectors.json`, `p0_cginfo_vectors_game{,_diff}.json` |
 | C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json` |
 | C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
@@ -1822,7 +1822,14 @@ stops at the root, whose name pointer is NULL). Out-of-window, negative, or `>= 
 `-1`. The result packs the CPU BGRA pixel as `B | G<<8 | R<<16` (`ONMOUSE`), the alpha byte
 (`ONMOUSE2`), or `A<<24 | R<<16 | G<<8 | B` (`ONMOUSE3`). `E=0` and `A=0` do **not** gate the result:
 the pixel is still returned. `TRIM` writes four values (the alpha bounding box) and needs four LET
-targets. `COLOR` uses the same packing with local `SET/SET2` coordinates.
+targets. `COLOR` uses the same packing with local `SET/SET2` coordinates. Game build
+(`0x437114`, derived as the function after the mapped release function; `p0_cginfo_vectors_game.json`
+is leaf-for-leaf identical, window table `0x7e469c`, window-struct and image E/A displacements from
+the handler pair's operand pairs): the only difference is the **keyword numbering** — the 2014
+handler reads the LET target / `SET` / `SET2` at `arg_types[21/22/23]` where 0.474 reads
+`[20/21/22]` (a keyword inserted at 20 in the game's script command table; `sdk_game_address_check.json`
+`keywords`). The port resolves keywords by name, so nothing changes for it; SDK-numbered harnesses
+must use 22/23 on the game build.
 
 ## 9. SAVE and thumbnails [S]
 

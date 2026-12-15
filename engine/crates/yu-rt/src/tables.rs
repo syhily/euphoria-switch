@@ -1004,6 +1004,19 @@ mod tests {
                 get(&evidence, &format!("derived.{key}.game"))
             );
         }
+        // Keyword numbers the handlers read through arg_types: CGINFO's LET/SET/SET2 moved one
+        // keyword later in the 2014 runtime (the port identifies keywords by name, so this is a
+        // harness concern; the game evidence is recorded with the game numbers).
+        assert_eq!(get(&evidence, "summary.keywords"), "3");
+        for (name, sdk, game) in [
+            ("let", "20", "21"),
+            ("set", "21", "22"),
+            ("set2", "22", "23"),
+        ] {
+            assert_eq!(get(&evidence, &format!("keywords.{name}.sdk")), sdk);
+            assert_eq!(get(&evidence, &format!("keywords.{name}.game")), game);
+            assert_eq!(get(&evidence, &format!("keywords.{name}.ok")), "true");
+        }
         let unpaired = [
             ("code", "eval_flt"),
             ("data", "kw_names"),

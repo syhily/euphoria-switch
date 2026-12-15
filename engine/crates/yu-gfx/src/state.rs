@@ -11025,6 +11025,43 @@ mod alpha_zero_leaf_tests {
         }
     }
 
+    /// `p0_cginfo_vectors_game.json` against the SDK run: every leaf identical, the diff report
+    /// says so for all three sections, and the SET/SET2 keyword numbers it recorded are the
+    /// handler-pair derivation of the address check.
+    #[test]
+    fn cginfo_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p0_cginfo_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p0_cginfo_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p0_cginfo_vectors_game_diff.flat.tsv"
+        ));
+        for case in ["basic_queries", "onmouse", "trim"] {
+            assert_eq!(get(&diff, &format!("{case}.identical")), "true", "{case}");
+        }
+        assert_eq!(get(&diff, "identical_cases"), "3");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twins, derived) in [
+            ("twins.cginfo", "derived.cginfo_handler.game"),
+            ("twins.info_read", "derived.cginfo_value_read.game"),
+        ] {
+            assert_eq!(get(&diff, twins), get(&check, derived), "{twins}");
+        }
+        assert_eq!(get(&diff, "twins.set_set2_keywords"), "[22,23]");
+        assert_eq!(get(&check, "keywords.set.game"), "22");
+        assert_eq!(get(&check, "keywords.set2.game"), "23");
+    }
+
     #[test]
     fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb() {
         struct FixedSampler;
@@ -11137,7 +11174,10 @@ mod alpha_zero_leaf_tests {
                 .query_info_with("CGINFO", &args, Some(&mut FixedSampler))
                 .unwrap()
         };
-        // `p0_cginfo_vectors.json` `onmouse` (real CGINFO handler): every query below with the
+        // `p0_cginfo_vectors.json` `onmouse` (real CGINFO handler; the game-build twin
+        // `p0_cginfo_vectors_game.json` is leaf-for-leaf identical — the 2014 handler reads
+        // SET/SET2 at keywords 22/23 instead of 21/22, recorded in
+        // `p0_cginfo_vectors_game_diff.json`): every query below with the
         // value the engine returned. World (15,26) is local (0,0) = RGBA(0x33,0x22,0x11,0x00)
         // -> 0x332211 (B|G<<8|R<<16); ONMOUSE2 reads alpha, ONMOUSE3 both.
         use crate::test_evidence::{get, int, rows};

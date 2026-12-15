@@ -1013,6 +1013,23 @@
    }
   ]
  },
+ "keywords": {
+  "let": {
+   "game": 21,
+   "ok": true,
+   "sdk": 20
+  },
+  "set": {
+   "game": 22,
+   "ok": true,
+   "sdk": 21
+  },
+  "set2": {
+   "game": 23,
+   "ok": true,
+   "sdk": 22
+  }
+ },
  "summary": {
   "code": 27,
   "code_total": 28,
@@ -1028,6 +1045,8 @@
   "derived_total": 3,
   "kernels": 4,
   "kernels_total": 4,
+  "keywords": 3,
+  "keywords_total": 3,
   "workers": 7,
   "workers_total": 7
  },

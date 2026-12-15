@@ -490,6 +490,15 @@ kernels.merge_kernels.3.generated	"0x4023c4"
 kernels.merge_kernels.3.harness	"0x4023c4"
 kernels.merge_kernels.3.ok	true
 kernels.merge_kernels.3.sdk	"0x402340"
+keywords.let.game	21
+keywords.let.ok	true
+keywords.let.sdk	20
+keywords.set.game	22
+keywords.set.ok	true
+keywords.set.sdk	21
+keywords.set2.game	23
+keywords.set2.ok	true
+keywords.set2.sdk	22
 summary.code	27
 summary.code_total	28
 summary.compositor_code	8
@@ -504,6 +513,8 @@ summary.derived	3
 summary.derived_total	3
 summary.kernels	4
 summary.kernels_total	4
+summary.keywords	3
+summary.keywords_total	3
 summary.workers	7
 summary.workers_total	7
 workers.0x15.generated	"0x41d7dc"
