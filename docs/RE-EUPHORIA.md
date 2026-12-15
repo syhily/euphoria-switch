@@ -1708,7 +1708,7 @@ Scope and non-goals for this layer:
 | `CGINFO[COLOR]` / `SAVE` thumbnail | `0x437600` / `0x445b34` | `0x437114` / `0x446a6c` | Local-coord `B\|G<<8\|R<<16` read; `0x600` header + pixels + zlib |
 | `DIALOG` / `_` text-out | `0x438b9c` / `0x44e138` | `0x438ad0` / `0x44f45c` (handler-table entries; the earlier hand notes `0x438c9a` / `0x44f5f3` were a mid-handler address and a neighbouring function) | `MessageBoxA` ordinals; formatted append with single-byte folding |
 | `WINDOW` / `WINDOWINFO` | `0x44e4f0` / `0x450130` | `0x44f814` / `0x4514a8` | Window struct fields, `CAPTION` string, per-field queries |
-| `MATH3D` | `0x440d50` | `0x441a2c` | Perspective projection with `1.28` position scale (`0x572570`) |
+| `MATH3D` | `0x440d50` | `0x441a2c` | Perspective projection with `1.28` position scale (`0x572570`; the 0.474 handler has no such constant — `p1_word_font_math_win_vectors_game.json` shows the one difference, the same inputs projecting to 462 vs 434, reproduced by the port's `math3d_project` with scale 1.0 / 1.28) |
 
 #### 8.2.5 Port parity audit and explicit contracts
 
@@ -1748,7 +1748,7 @@ Scope and non-goals for this layer:
 | C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** | `p0_tone_kernel_vectors.json`, `p0_transition_mask_vectors.json` |
 | C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** (game build identical, `SET/SET2` keywords 22/23) | `p0_cginfo_vectors.json`, `p0_cginfo_vectors_game{,_diff}.json` |
 | C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
-| C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json` |
+| C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** (game build: WORD/FONTINFO/MATH/WINDOWINFO identical, MATH3D differs by the 1.28 position scale only) | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_word_font_math_win_vectors_game{,_diff}.json` |
 | C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
 | C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json` |
 | C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers) | `p0_arg_range_vectors.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |

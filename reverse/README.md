@@ -74,6 +74,7 @@ python scripts/run_render_frame_timing.py --game   # frame-loop stage order / re
 python scripts/run_p0_fpcw.py --game   # the float evaluator (twin from the game's startup code) and the rotation kernel under the three x87 control words on game/euphoriaHD.exe -> p0_fpcw_game.json + p0_fpcw_game_diff.json
 python scripts/run_p1_var_and_save.py --game   # VARACT / VARINFO / SAVE arrays & strings on game/euphoriaHD.exe (handlers from the command table) -> p1_var_save_vectors_game.json + _diff.json
 python scripts/run_p0_dialog_underscore.py --game   # DIALOG MessageBoxA ordinals / input dialog / `_` formatted append on game/euphoriaHD.exe -> p0_dialog_underscore_vectors_game.json + _diff.json
+python scripts/run_p1_word_font_math_win.py --game   # WORD / FONTINFO / MATH (incl. MT19937 RND) / MATH3D / WINDOWINFO on game/euphoriaHD.exe -> p1_word_font_math_win_vectors_game.json + _diff.json (MATH3D differs by the 1.28 position scale)
 python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT variant -> evidence/rectpaint_flag_vectors.json (also cpu_blend_transition.tsv from run_cpu_blend_grid.py: CGACT TRANSITION kernel for every SET)
 python scripts/flatten_evidence.py   # evidence/*.json -> <name>.flat.tsv (path<TAB>value) for Rust include_str! readers
 python scripts/check_evidence_links.py   # non-zero when an evidence file has no Rust consumer or a 0474/unicorn test carries hand-copied expectations
