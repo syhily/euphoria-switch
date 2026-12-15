@@ -517,12 +517,52 @@ impl RowKernel {
         }
         let a = self.layer_a;
         let full = a >= 256;
+        if self.pixel_alpha && full {
+            // The row's shape is known up front: a scalar head until the destination pointer
+            // is 8-byte aligned, MMX pairs, a scalar tail; `mm3` runs through every MMX pixel.
+            let pixels = dst.len() / 4;
+            let head = usize::from(self.head && self.offset % 8 != 0) & usize::from(pixels > 0);
+            let pairs = (pixels - head) & !1;
+            let (dst, src) = (&mut *dst, &*src);
+            if head == 1 {
+                let out = normal_pixel_scalar(
+                    dst[..4].try_into().unwrap(),
+                    src[..4].try_into().unwrap(),
+                    full,
+                    a,
+                );
+                dst[..4].copy_from_slice(&out);
+            }
+            let body = &mut dst[head * 4..(head + pairs) * 4];
+            let body_src = &src[head * 4..(head + pairs) * 4];
+            for (d, s) in body.chunks_exact_mut(4).zip(body_src.chunks_exact(4)) {
+                let out = normal_pixel_mmx_full(
+                    d.try_into().unwrap(),
+                    s.try_into().unwrap(),
+                    &mut self.mm3,
+                );
+                d.copy_from_slice(&out);
+            }
+            if pairs != pixels - head {
+                let at = (head + pairs) * 4;
+                let out = normal_pixel_scalar(
+                    dst[at..at + 4].try_into().unwrap(),
+                    src[at..at + 4].try_into().unwrap(),
+                    full,
+                    a,
+                );
+                dst[at..at + 4].copy_from_slice(&out);
+            }
+            self.offset += 4 * pixels as usize;
+            self.remaining = 0;
+            self.stage = Stage::Tail;
+            return;
+        }
         for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
             let path = self.step();
             let dst: [u8; 4] = (*d).try_into().unwrap();
             let src: [u8; 4] = s.try_into().unwrap();
             let out = match (self.pixel_alpha, path) {
-                (true, KernelPath::Mmx) if full => normal_pixel_mmx_full(dst, src, &mut self.mm3),
                 (true, KernelPath::Mmx) => normal_pixel_mmx_part(dst, src, a),
                 (true, KernelPath::Scalar) => normal_pixel_scalar(dst, src, full, a),
                 (false, _) if full => src,
@@ -538,6 +578,20 @@ impl RowKernel {
 /// destination words zero-extended over the previous pixel's products in `mm3`.
 #[inline(always)]
 fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8; 4] {
+    // An opaque source pixel is an exact copy (the destination weight `(d << 8 | mm3) * 1 >> 16`
+    // is 0 and leaves `mm3` clear); a transparent one is an exact keep (`mm3` then holds the
+    // B and G bytes).
+    match src[3] {
+        255 => {
+            *mm3 = [0; 4];
+            return src;
+        }
+        0 => {
+            *mm3 = [u32::from(dst[0]), 0, u32::from(dst[1]), 0];
+            return dst;
+        }
+        _ => {}
+    }
     let sa = u32::from(src[3]);
     let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | mm3[c]);
     let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
