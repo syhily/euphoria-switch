@@ -120,10 +120,10 @@ fn reference_size2_threaded(
 
 fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
     let word = |i| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
-    assert_eq!((word(0), word(4)), (1600, 112 * 84 * 4));
-    assert_eq!((word(8 + 0x78), word(8 + 0x7c)), (112, 84));
+    assert_eq!((word(0), word(4)), (0x600, 112 * 84 * 4));
+    assert_eq!((word(8 + 0x70), word(8 + 0x74)), (112, 84));
     assert_eq!((scene.width, scene.height), (1024, 768));
-    let pixels = &raw[1608..];
+    let pixels = &raw[8 + 0x600..];
     assert_eq!(pixels.len(), 112 * 84 * 4);
     assert!(
         pixels.chunks_exact(4).any(|px| px != &pixels[..4]),
@@ -171,7 +171,7 @@ fn save_restart_and_continue() {
             yu_host_switch::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false)
                 .unwrap();
         tick(&mut e, 540);
-        advance(&mut e, 52);
+        advance(&mut e, 53);
         let stats = e.aot_stats();
         if option_env!("YU_AOT_RS").is_some() {
             assert!(stats.native > 0 && stats.native_chains > 0);
