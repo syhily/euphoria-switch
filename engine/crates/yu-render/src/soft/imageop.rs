@@ -421,6 +421,66 @@ mod tests {
             "ID3 must already exist"
         );
     }
+
+    /// `cgact_matrix_vectors_game.json` against the SDK run: the CGACT cases of the §7.3b matrix
+    /// (COPY2 crops / reversed regions / source rewrites / FILE rebinds, RESIZE crops and shifts,
+    /// SIZE2 self / ID2 / same-size reuse / REMALLOC reuse, the gated SIZE/SIZE4 allocations,
+    /// MERGE/MERGE2, RECTPAINT variants, TRANSITION branches, ROTATION, tone ops, priority) are
+    /// identical on the game build; the five TEXT cases stay on the BNO harness (skipped, with
+    /// the reason recorded). The 2014 image struct reads w/h/flag at +8, the buffer pointer and
+    /// the +0x99 reuse flag where the 0.474 one does.
+    #[test]
+    fn cgact_matrix_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/cgact_matrix_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/cgact_matrix_vectors_game.flat.tsv"
+        ));
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/cgact_matrix_vectors_game_diff.flat.tsv"
+        ));
+        let text = [
+            "text_bno_default",
+            "text_two_glyphs",
+            "text_id_switch_layer",
+            "text_after_image",
+            "text_out_of_bounds_rejected",
+        ];
+        let mut compared = 0;
+        for (path, value) in &sdk {
+            let top = path.split('.').next().unwrap();
+            if text.contains(&top) {
+                assert!(
+                    get(&game, &format!("{top}.skipped")).contains("BNO harness"),
+                    "{top}: skipped on the game"
+                );
+                continue;
+            }
+            compared += 1;
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        assert!(compared > 200, "{compared}");
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "36");
+        assert_eq!(get(&diff, "compared_cases"), "36");
+        for key in text {
+            assert_eq!(
+                get(&diff, &format!("{key}.skipped")),
+                "\"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites\"",
+                "{key}"
+            );
+        }
+        let check = rows(include_str!(
+            "../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.cg_handler"),
+            get(&check, "handlers.1.game")
+        );
+        assert_eq!(get(&diff, "twins.size"), get(&check, "code.size.generated"));
+    }
     /// `reverse/evidence/reachability_vectors.json` (real kernels on four distinct pixels):
     /// SAIDO 32 / 128 / 200 — 128 is the identity — and ROTATION 0 / 360 / 180 / 45 / 90 / 270
     /// on a 2x2 canvas (the defined-region gaps of 90 / 270 keep the 0xCC prefill, the rest

@@ -1,0 +1,13 @@
+clamp_without_operation.identical	true
+raw_reversed_region_with_operation.identical	true
+copy2_id_to_id2.identical	true
+size_is_terminal.identical	true
+meido_is_terminal_over_rectpaint.identical	true
+rectpaint3_reversed_region.identical	true
+identical_cases	6
+differing_leaves	0
+leaves	[]
+twins.cgact	"0x426a20"
+twins.lookup	"0x423145"
+twins.dispatcher	"0x4299a1"
+twins.size	"0x430308"

@@ -1,0 +1,48 @@
+copy2_full.identical	true
+copy2_cropped_resizes_target.identical	true
+copy2_reversed_2_1.identical	true
+copy2_reversed_3_1.identical	true
+copy2_survives_source_rewrite.identical	true
+copy2_survives_file_rebind.identical	true
+resize_expand_all_sides.identical	true
+resize_left_crop_shift.identical	true
+resize_top_crop_shift.identical	true
+resize_right_crop_bottom_expand.identical	true
+resize_diagonal_shift.identical	true
+size2_self.identical	true
+size2_id_to_id2.identical	true
+size2_id2_same_dimensions_reuse.identical	true
+size2_remalloc_reuse.identical	true
+size_worker_gated.identical	true
+size4_worker_gated.identical	true
+merge2_region_to_edges.identical	true
+merge2_transparent_source.identical	true
+merge2_target_alpha_prescale.identical	true
+merge_region_to_edges.identical	true
+rectpaint_fill_rgb255.identical	true
+rectpaint_reversed_region.identical	true
+rectpaint2_alpha_only.identical	true
+rectpaint3_rgb_alpha0.identical	true
+rectpaint2_reversed_region.identical	true
+rectpaint3_reversed_region.identical	true
+transition_factor_branches.identical	true
+transition_id_id2_target.identical	true
+transition_missing_target_faults.identical	true
+rotation_90.identical	true
+meido_neutral.identical	true
+saido_32.identical	true
+akarusa_200.identical	true
+reverse.identical	true
+priority_size_over_merge_copy.identical	true
+text_bno_default.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+text_two_glyphs.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+text_id_switch_layer.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+text_after_image.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+text_out_of_bounds_rejected.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+identical_cases	36
+compared_cases	36
+differing_leaves	0
+leaves	[]
+twins.cg_handler	"0x420900"
+twins.size	"0x430308"
+twins.kernel	"0x402aec"

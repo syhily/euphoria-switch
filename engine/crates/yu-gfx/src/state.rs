@@ -13151,6 +13151,43 @@ mod alpha_zero_leaf_tests {
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
 
+    /// `cgact_command_vectors_game.json` against the SDK run: coordinate clamping with and
+    /// without an operation, COPY2 ID→ID2, SIZE / MEIDO as terminal operations and RECTPAINT3's
+    /// reversed region are identical on the game build (CGACT entry `0x426fd4 -> 0x426a20`, the
+    /// coordinate probes and operation entry points paired through the maps; both harnesses run
+    /// with the worker gate off, so SIZE keeps its allocation prefill).
+    #[test]
+    fn cgact_command_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/cgact_command_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/cgact_command_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/cgact_command_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "6");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, name) in [("cgact", "cgact"), ("lookup", "lookup")] {
+            let game = get(&check, &format!("code.{name}.generated"));
+            let harness = get(&check, &format!("code.{name}.harness"));
+            assert_eq!(get(&diff, &format!("twins.{twin}")), game, "{twin}");
+            assert_eq!(
+                game, harness,
+                "{name}: the game harness constant is the mapped twin"
+            );
+        }
+    }
+
     /// `render_frame_timing_vectors.json` `group_sxsy_early_commit_and_compose` (real `CG` on a
     /// group ID): `CG[ID='G/' SX=3]` flushes the pending E/A of the whole tree before the group
     /// is recomposed — the child's pending A=128 is live right after the command — and resizes

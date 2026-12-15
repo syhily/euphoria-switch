@@ -237,8 +237,6 @@ class GamePixels:
 
     def code(self, u, a, size, ud):
         self.trace.append(hex(a))
-        if a in (0x4332B1, 0x433301, 0x4333C3, 0x433484):  # coords probes (SDK 0x4273e9.. shifted); unused
-            pass
         if a == 0xF000100:
             esp = u.reg_read(UC_X86_REG_ESP)
             dst, src, n = self.r32(esp + 4), self.r32(esp + 8), self.r32(esp + 12)

@@ -16,6 +16,7 @@ Scripts are maintained in this project. `scripts/common.py` locates all tables a
 
 ```sh
 python scripts/run_cgact_vectors.py
+python scripts/run_cgact_vectors.py --game   # CGACT clamp / COPY2 / SIZE-MEIDO terminal ops / RECTPAINT3 on game/euphoriaHD.exe (probes via game_map.instruction, gate off like the SDK harness) -> cgact_command_vectors_game.json + _diff.json
 python scripts/run_text_vectors.py
 python scripts/run_bno_vectors.py
 python scripts/run_let_vectors.py
@@ -29,6 +30,7 @@ python scripts/run_default_paths.py
 python scripts/run_reachability_vectors.py
 python scripts/run_rotation_vectors.py
 python scripts/run_cgact_matrix.py
+python scripts/run_cgact_matrix.py --game   # the CGACT cases of the command matrix on game/euphoriaHD.exe (TEXT cases skipped: BNO harness) -> cgact_matrix_vectors_game.json + _diff.json
 python scripts/run_ea_sequences.py
 python scripts/run_flow_sequences.py
 python scripts/run_input_loop.py

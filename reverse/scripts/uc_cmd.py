@@ -239,7 +239,8 @@ def handler_for(sdk_handler):
 
 def write_diff(stem, out, twins=None, skip_report_keys=()):
     """Write `<stem>_game.json` + `<stem>_game_diff.json` for a finished --game suite run:
-    every top-level case compared leaf by leaf with the SDK run."""
+    every top-level case compared leaf by leaf with the SDK run; `skip_report_keys` maps the
+    cases the game run did not execute to the reason, recorded as skipped."""
     sdk = json.loads((EVIDENCE_ROOT / f"{stem}.json").read_text())
     diffs = []
 
@@ -253,13 +254,19 @@ def write_diff(stem, out, twins=None, skip_report_keys=()):
         elif a != b:
             diffs.append({"path": path, "sdk": a, "game": b})
 
+    skipped = dict(skip_report_keys)
+    compared = 0
     for key, value in out.items():
+        if key in skipped:
+            continue
+        compared += 1
         walk(key, sdk[key], json.loads(json.dumps(value, ensure_ascii=False)))
-    report = {key: {"identical": sdk[key] == json.loads(json.dumps(value, ensure_ascii=False))} for key, value in out.items()}
-    report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
+    report = {key: {"skipped": skipped[key]} if key in skipped else {"identical": sdk[key] == json.loads(json.dumps(value, ensure_ascii=False))} for key, value in out.items()}
+    report["identical_cases"] = sum(1 for r in report.values() if r.get("identical"))
+    report["compared_cases"] = compared
     report["differing_leaves"] = len(diffs)
     report["leaves"] = diffs
     if twins:
         report["twins"] = {k: hex(v) for k, v in twins.items()}
     (EVIDENCE_ROOT / f"{stem}_game_diff.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
-    print(f"{stem} game vs sdk: {report['identical_cases']}/{len(out)} cases identical, {len(diffs)} differing leaves")
+    print(f"{stem} game vs sdk: {report['identical_cases']}/{compared} cases identical, {len(diffs)} differing leaves{f', {len(skipped)} skipped' if skipped else ''}")

@@ -596,7 +596,9 @@ SIZE→MEIDO or MEIDO→RECTPAINT current-buffer handoff to reproduce. Empty-reg
 a reversed RECTPAINT3 vector left pixels unchanged but set `img+0x7e=1`; a reversed MERGE2 vector left
 both pixels and that flag unchanged. RESIZE rejects non-positive output dimensions.
 
-The six checked command vectors are in `reverse/evidence/cgact_command_vectors.json`:
+The six checked command vectors are in `reverse/evidence/cgact_command_vectors.json` (all six
+identical on the game build, `cgact_command_vectors_game.json`: the CGACT entry `0x426fd4 → 0x426a20`,
+the coordinate probes `0x4273e9/0x4274c7/0x427589/0x42764a → 0x426e35/0x426f13/0x426fd5/0x427096`):
 
 | Vector | Observed result |
 |---|---|
@@ -652,7 +654,10 @@ only the highest-priority operation; a chain such as SIZE→MEIDO→MERGE must n
 ### 7.3b CGACT integration matrix [S, U]
 
 `reverse/evidence/cgact_matrix_vectors.json` executes the complete handler for the corpus keyword
-combinations. Each vector records the return value, the real ID lookups, every dispatcher/kernel call
+combinations (the 36 CGACT cases identical on the game build, `cgact_matrix_vectors_game.json`; the five
+TEXT cases use the BNO harness and are left to the text suites' game run — the 2014 image struct keeps
+the buffer pointer at `+0x90` and the REMALLOC-reuse flag at `+0x99`, `0x43094a → 0x43041a`, while
+w/h/flag move to `+0x78/+0x7c/+0x86`). Each vector records the return value, the real ID lookups, every dispatcher/kernel call
 with its register arguments and source buffer, and the final layer dimensions, buffer pointer,
 transparency flag and pixel sample.
 
