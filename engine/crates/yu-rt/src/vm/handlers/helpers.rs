@@ -1140,7 +1140,7 @@ mod csv_parse_tests {
     fn varact_copy_cut_count_cp932_characters_from_one() {
         assert_eq!(str_char_count_with(Codec::Cp932, MIXED), 5);
         assert_eq!(copy_chars(MIXED, 2, 3, Codec::Cp932), b"\x82\xa0B\x82\xa2"); // "あBい"
-        // op_varact clamps POS to at least 1, so POS=0 behaves like POS=1.
+                                                                                 // op_varact clamps POS to at least 1, so POS=0 behaves like POS=1.
         assert_eq!(copy_chars(MIXED, 1, 2, Codec::Cp932), b"A\x82\xa0"); // "Aあ"
         assert_eq!(cut_chars(MIXED, 2, 2, Codec::Cp932), b"A\x82\xa2C"); // "AいC"
     }
