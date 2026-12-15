@@ -13550,4 +13550,225 @@ mod alpha_zero_leaf_tests {
             [0]
         );
     }
+
+    /// `reverse/evidence/p1_word_font_math_win_vectors.json` (real `FONTINFO` `0x43d104` and
+    /// `WINDOWINFO` `0x450130`): the current text style reads back SX 24 / SY 26 / COLOR
+    /// 0xABCDEF / COLOR2 0x123456 / ANTIALIASING 1; the main window exists, is visible and
+    /// active at the 1024x768 viewport, not fullscreen with the global FULLSCREEN2 flag on (the
+    /// harness writes it), and a window that was never created does not exist.
+    #[test]
+    fn fontinfo_and_windowinfo_match_0474_vectors() {
+        use crate::test_evidence::{get, int, rows};
+        use yu_rt::event::ArgValue;
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p1_word_font_math_win_vectors.flat.tsv"
+        ));
+        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+            name: name.into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|n| yu_format::yscm::Arg {
+                    name: (*n).into(),
+                    flag: 0,
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![
+                    command(
+                        "FONTINFO",
+                        &["NO", "ANTIALIASING", "COLOR", "COLOR2", "SX", "SY", "LET"],
+                    ),
+                    command(
+                        "WINDOWINFO",
+                        &[
+                            "NO",
+                            "EXIST",
+                            "E",
+                            "ACTIVE",
+                            "SX",
+                            "SY",
+                            "FULLSCREEN",
+                            "FULLSCREEN2",
+                            "LET",
+                        ],
+                    ),
+                ],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1024, 768)));
+        let slot = |cmd: &str, n: &str| {
+            table
+                .params(cmd)
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        state.style.size_x = 24;
+        state.style.size_y = 26;
+        state.style.color = 0xab_cdef;
+        state.style.color2 = Some(0x12_3456);
+        state.style.antialias = true;
+        // The harness writes the global FULLSCREEN = 0 / FULLSCREEN2 = 1 flags; the port keeps
+        // them per window.
+        state
+            .windows
+            .entry(0)
+            .or_insert_with(|| WindowState::new(0, None))
+            .fullscreen_button = 1;
+        for (field, flag) in [
+            ("ANTIALIASING", "ANTIALIASING"),
+            ("COLOR", "COLOR"),
+            ("COLOR2", "COLOR2"),
+            ("SX", "SX"),
+            ("SY", "SY"),
+        ] {
+            let base = format!("p1_3_fontinfo.{field}");
+            let value = match state
+                .query_info(
+                    "FONTINFO",
+                    &[ArgValue::new(slot("FONTINFO", flag), Value::Int(1))],
+                )
+                .unwrap()
+            {
+                Value::Int(v) => v,
+                other => panic!("{field}: {other:?}"),
+            };
+            assert_eq!(
+                value,
+                int(get(&evidence, &format!("{base}.val"))),
+                "FONTINFO {field}"
+            );
+            assert_eq!(int(get(&evidence, &format!("{base}.ret"))), 0);
+        }
+        for (key, no, flag) in [
+            ("exist_win0", 0, "EXIST"),
+            ("exist_win1_missing", 1, "EXIST"),
+            ("e_win0", 0, "E"),
+            ("active_win0", 0, "ACTIVE"),
+            ("sx_win0", 0, "SX"),
+            ("sy_win0", 0, "SY"),
+            ("fullscreen_win0", 0, "FULLSCREEN"),
+            ("fullscreen2_win0", 0, "FULLSCREEN2"),
+        ] {
+            let base = format!("p1_4_windowinfo.{key}");
+            let value = match state
+                .query_info(
+                    "WINDOWINFO",
+                    &[
+                        ArgValue::new(slot("WINDOWINFO", "NO"), Value::Int(no)),
+                        ArgValue::new(slot("WINDOWINFO", flag), Value::Int(1)),
+                    ],
+                )
+                .unwrap()
+            {
+                Value::Int(v) => v,
+                other => panic!("{key}: {other:?}"),
+            };
+            assert_eq!(
+                value,
+                int(get(&evidence, &format!("{base}.val"))),
+                "WINDOWINFO {flag} on window {no}"
+            );
+        }
+    }
+
+    /// `reverse/evidence/load_command_vectors.json` `image_load` (real `LOAD[ID]` on a layer):
+    /// the saved image replaces the layer's pixels and size (2x2 here), the pending E/A flags
+    /// are clear afterwards, the saved header's E/A bytes are not applied, and other layers are
+    /// untouched. `variable_load` restores a variable from the payload while the task's runtime
+    /// state (pc, IF/LOOP/GOSUB depths, waits, text pointer, KEYLAST/MOUSELAST, MENU code) stays
+    /// as it was — in the port `LOAD` is a save-domain event that writes variables only.
+    #[test]
+    fn load_image_layer_matches_0474_vectors() {
+        use crate::test_evidence::{get, int, ints, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/load_command_vectors.flat.tsv"
+        ));
+        assert_eq!(int(get(&evidence, "image_load.return")), 0);
+        let size = nested_u8(get(&evidence, "image_load.size"));
+        let pixels = nested_u8(get(&evidence, "image_load.pixels"));
+        assert_eq!(pixels.len(), 16, "a 2x2 BGRA image");
+        let mut state = state();
+        let a = add(&mut state, "A", 256, 0);
+        let b = add(&mut state, "B", 256, 1);
+        {
+            let la = Arc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+            la.set_pending_alpha(128, false);
+            la.set_pending_visible(false);
+            let lb = Arc::make_mut(&mut state.nodes.get_mut(&b).expect("B").layer);
+            lb.fill = Some([5, 6, 7, 8]);
+        }
+        let before_b = (*state.nodes[&b].layer).clone();
+        assert!(state.set_layer_asset(
+            &a,
+            b"load:x.sd:0:A".to_vec(),
+            SizeU32 {
+                width: u32::try_from(size[0]).unwrap(),
+                height: u32::try_from(size[1]).unwrap(),
+            },
+        ));
+        let la = &state.nodes[&a].layer;
+        assert_eq!(
+            la.image_size(),
+            Some(SizeU32 {
+                width: u32::try_from(size[0]).unwrap(),
+                height: u32::try_from(size[1]).unwrap(),
+            })
+        );
+        assert_eq!(ints(get(&evidence, "image_load.size")), vec![2, 2]);
+        assert_eq!(
+            i64::from(la.visible),
+            int(get(&evidence, "image_load.live_e"))
+        );
+        assert_eq!(
+            i64::from(la.alpha),
+            int(get(&evidence, "image_load.live_a"))
+        );
+        assert_eq!(
+            i64::from(la.pending_visible_dirty),
+            int(get(&evidence, "image_load.pending_e_flag"))
+        );
+        assert_eq!(
+            i64::from(la.pending_alpha_dirty),
+            int(get(&evidence, "image_load.pending_a_flag"))
+        );
+        assert_eq!(
+            get(&evidence, "image_load.saved_header_e_a_ignored"),
+            "true"
+        );
+        assert_eq!(get(&evidence, "image_load.other_layer_unchanged"), "true");
+        assert_eq!(before_b, *state.nodes[&b].layer, "layer B untouched");
+        let base = "image_load.unchanged_runtime_state";
+        for (key, value) in [
+            ("pc", 256),
+            ("if_depth", 3),
+            ("loop_depth", 4),
+            ("gosub_depth", 2),
+            ("wait_frames", 9),
+            ("wait_deadline", 1234),
+            ("text_68", 7),
+            ("keylast", 65),
+            ("mouselast", 1),
+            ("menu_code", 99),
+        ] {
+            assert_eq!(int(get(&evidence, &format!("{base}.{key}"))), value);
+            assert_eq!(
+                int(get(
+                    &evidence,
+                    &format!("variable_load.unchanged_runtime_state.{key}")
+                )),
+                value
+            );
+        }
+        assert_eq!(int(get(&evidence, "variable_load.restored_int")), 0x123456);
+    }
 }

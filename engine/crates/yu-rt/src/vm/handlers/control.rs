@@ -907,46 +907,89 @@ mod if_break_tests {
         }
     }
 
+    /// `reverse/evidence/flow_command_vectors.json` `ifbreak_*` / `ifcontinue_*` (real
+    /// handlers `0x43e8c0` / `0x43e948`): with IF depth 3, loop depth 7 and IF #1 carrying pc
+    /// 0x1111 / ENDIF 0x2222 / loop snapshot 5, `n = 2` targets IF #1 — IFBREAK jumps to its
+    /// ENDIF keeping that frame (depth 2) and restores the loop snapshot; IFCONTINUE jumps to
+    /// the IF's own pc for re-entry and pops it (depth 1). `n = 0` changes nothing; a level
+    /// beyond the stack is rejected.
     #[test]
-    fn if_break_pops_levels_jumps_to_endif_and_restores_the_loop_snapshot() {
-        // flow_command_vectors.json: depth 3, n=2 -> pc = ENDIF, loop snapshot 5, IF depth 2.
-        let mut st = ExecState::new(0, 0);
-        for i in 0..3 {
-            st.if_stack.push(frame(10 + i, 20 + i, 5));
+    fn if_break_and_continue_match_0474_flow_vectors() {
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../../../reverse/evidence/flow_command_vectors.flat.tsv"
+        ));
+        let entry = int(get(&evidence, "loop_3.body")) as u32;
+        assert_eq!(entry, 257, "the loop body pc of the LOOP vectors (sanity)");
+        // The harness layout: IF #0 and #2 are zero frames; IF #1 is the target.
+        let scene = || {
+            let mut st = ExecState::new(0, 0x100);
+            for d in 0..3 {
+                st.if_stack.push(if d == 1 {
+                    frame(0x1111, 0x2222, 5)
+                } else {
+                    frame(0, 0, 0)
+                });
+            }
+            for _ in 0..7 {
+                st.loops.push(loop_frame(3));
+            }
+            st
+        };
+        for (key, cont) in [("ifbreak_n2", false), ("ifcontinue_n2", true)] {
+            let mut st = scene();
+            let pc = apply_if_break(&mut st, 2, cont).expect("a jump");
+            assert_eq!(
+                u64::from(pc),
+                int(get(&evidence, &format!("{key}.pc"))) as u64,
+                "{key} pc"
+            );
+            assert_eq!(
+                st.if_stack.len(),
+                int(get(&evidence, &format!("{key}.if_depth"))) as usize,
+                "{key} IF depth"
+            );
+            assert_eq!(
+                st.loops.len(),
+                int(get(&evidence, &format!("{key}.loop_depth"))) as usize,
+                "{key} loop depth"
+            );
+            if !cont {
+                assert_eq!(st.base_a, 2, "IFBREAK keeps the target frame for its IFEND");
+            }
         }
-        for _ in 0..7 {
-            st.loops.push(loop_frame(3));
+        for (key, cont) in [("ifbreak_n0", false), ("ifcontinue_n0", true)] {
+            let mut st = ExecState::new(0, 0x100);
+            for _ in 0..3 {
+                st.if_stack.push(frame(1, 2, 0));
+            }
+            assert_eq!(
+                apply_if_break(&mut st, 0, cont),
+                None,
+                "{key}: n = 0 is a no-op"
+            );
+            assert_eq!(
+                st.pc,
+                int(get(&evidence, &format!("{key}.pc"))) as u32,
+                "{key} pc"
+            );
+            assert_eq!(
+                st.if_stack.len(),
+                int(get(&evidence, &format!("{key}.if_depth"))) as usize,
+                "{key} IF depth"
+            );
+            assert_eq!(
+                st.loops.len(),
+                int(get(&evidence, &format!("{key}.loop_depth"))) as usize,
+                "{key} loop depth"
+            );
+            assert_eq!(
+                apply_if_break(&mut st, 4, false),
+                None,
+                "a level beyond the stack is rejected"
+            );
+            assert_eq!(st.if_stack.len(), 3);
         }
-        assert_eq!(apply_if_break(&mut st, 2, false), Some(21));
-        assert_eq!((st.if_stack.len(), st.loops.len(), st.base_a), (2, 5, 2));
-    }
-
-    #[test]
-    fn if_continue_keeps_the_target_frame_for_reentry() {
-        let mut st = ExecState::new(0, 0);
-        for i in 0..3 {
-            st.if_stack.push(frame(10 + i, 20 + i, 5));
-        }
-        for _ in 0..2 {
-            st.loops.push(loop_frame(3));
-        }
-        assert_eq!(apply_if_break(&mut st, 2, true), Some(11));
-        assert_eq!((st.if_stack.len(), st.loops.len()), (1, 2));
-    }
-
-    #[test]
-    fn if_break_level_zero_is_a_no_op_and_overflow_is_rejected() {
-        let mut st = ExecState::new(0, 0);
-        st.if_stack.push(frame(1, 2, 0));
-        assert_eq!(apply_if_break(&mut st, 0, false), None);
-        assert_eq!(st.if_stack.len(), 1);
-        assert_eq!(apply_if_break(&mut st, 2, false), None);
-        assert_eq!(apply_if_break(&mut st, 1, false), Some(2));
-        assert_eq!(
-            st.if_stack.len(),
-            1,
-            "IFBREAK keeps the target frame for its IFEND"
-        );
     }
 
     /// `p0_arg_range_vectors.json` `commands.WAIT FRAME=…` (real handler `0x44e460`): the return

@@ -36,6 +36,8 @@
 
 **进度（2026-12-15，证据消费者批次 5）**：链接检查 44 → 36 个 stem 已被 Rust 读取。新接入：`render_frame_timing_vectors`（rerun 标志——引擎在同一帧时间戳下重跑调度器，已运行任务被跳过、仅新任务运行、E/A 刷新一次；端口此前当作新逻辑帧让所有任务重跑并多刷新一次，已修正 `tick_frame`；组 `SX/SY` 提前提交）、`render_residual_vectors`（CGINFO COLOR 读像素/越界 −1；存档缩略图字节一致）、`p0_transition_mask_vectors`（LUT 17 920 项精确；**修正**：逐通道蒙版读仅用于不透明层（alpha 256），alpha<256 走 alpha 作业只读蓝通道——端口三处合成路径与矩阵模型此前对任何 alpha 都逐通道；alpha 通道不写）、`render_sampler_vectors`（呈现路径采样：默认 LINEAR/POINT mip ↔ `FilterKind::Linear`）、`render_dirty_vectors`（脏矩形传播规则作为参考；端口逐帧重合成）。新残留 §15 #14 `FPS[SKIP]` 帧跳过未实现、#15 GPU 过渡着色器仅读蓝通道。
 
+**进度（2026-12-15，证据消费者批次 6 — 阶段Ⅰ证据链接闭合）**：链接检查 **44/44** 个 stem 全部被 Rust 读取；`0474`/`unicorn` 命名的手抄测试只剩用户 WIP `vm/plan.rs` 的 `loop_limit_*`。新接入：`p0_dialog_underscore_vectors`（MessageBox 按钮族/DEFBUTTON/ICON 标志、Win32 返回→LET 映射——OK/OKCANCEL 用 IDOK/IDCANCEL，YESNO* 用 IDYES/IDNO/IDCANCEL，其余 −99；`_` 文本输出的控制字节折叠、INT/FLT 格式、0x400/0x1FFE 长度门限）、`flow_command_vectors`（IFBREAK/IFCONTINUE n=2/n=0，替换手抄的 if_break 用例）、`input_loop_vectors`（计数器 producer：按住 +1、释放 −1、空闲 −1；按住时写入保留、松开时正数清零）、`reachability_vectors`（SAIDO 32/128/200、ROTATION 0/45/90/180/270/360）、`p1_word_font_math_win_vectors`（FONTINFO 读回、WINDOWINFO 主窗口、MATH IEEE 结果、RND 的 MT19937 种子 5489）、`text_state_vectors`（P 翻页清屏、C 点击等待、R 换行按字高、满页预检不绘制）、`let_command_vectors`（鼠标计数器写入、MENU 浮点截断、系统字节槽写入）、`load_command_vectors`（LOAD[ID] 重建图层尺寸/像素、清 pending 标志、忽略存档头 E/A、其他层不变；运行态字段为 VM 级属性，端口 LOAD 只发存档域事件）。阶段Ⅰ剩余：GfxState 侧 Composite 与矩阵参考模型转 `RowKernel`（几何行）、蒙版内核精确算术（±1 LSB 残留）。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

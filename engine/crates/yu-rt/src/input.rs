@@ -363,11 +363,7 @@ impl Counter {
 
     fn write(&mut self, value: i64) {
         self.value = if self.down {
-            if value > 0 {
-                value
-            } else {
-                0
-            }
+            if value > 0 { value } else { 0 }
         } else if value >= 0 {
             0
         } else {
@@ -869,6 +865,143 @@ mod tests {
             1,
             "re-enabling produces a press edge from the physical state"
         );
+    }
+
+    /// `reverse/evidence/input_loop_vectors.json` (real pad-counter producers `0x4517dc`
+    /// increment / `0x4517f4` release / `0x4517c4` decrement, and the LET store into a bound
+    /// counter slot): while held (state 2) a script write persists and the event producer adds
+    /// one; a release sets −1 and the next idle step decrements to −2 (state 0); with the button
+    /// up a negative write is kept and a positive write clears to 0. A generic event leaves
+    /// the KEYLAST / MOUSELAST latches alone.
+    #[test]
+    fn counter_producers_and_writes_match_0474_vectors() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/input_loop_vectors.flat.tsv"
+        ));
+        let base = "let_then_event_increment";
+        let mut c = Counter {
+            value: 1,
+            down: true,
+        };
+        c.write(ints(get(&evidence, &format!("{base}.after_let")))[0]);
+        c.step(true);
+        assert_eq!(
+            c.value,
+            ints(get(&evidence, &format!("{base}.after_producer")))[0]
+        );
+        assert_eq!(c.value, ints(get(&evidence, &format!("{base}.counter")))[0]);
+        assert!(c.down, "state 2 = held");
+        assert_eq!(
+            get(&evidence, &format!("{base}.producer")).trim_matches('"'),
+            "0x4517dc"
+        );
+
+        let mut c = Counter {
+            value: 7,
+            down: true,
+        };
+        c.step(false);
+        assert_eq!(
+            vec![c.value, c.value, if c.down { 2 } else { 0 }],
+            ints(get(&evidence, "reset_then_decrement.after_reset")),
+            "release: counter -1, state 0"
+        );
+        c.step(false);
+        assert_eq!(
+            vec![c.value, c.value, if c.down { 2 } else { 0 }],
+            ints(get(&evidence, "reset_then_decrement.after_decrement")),
+            "idle decrement: -2"
+        );
+        assert_eq!(
+            get(&evidence, "reset_then_decrement.producers").trim(),
+            "[\"0x4517f4\",\"0x4517c4\"]"
+        );
+
+        let mut c = Counter {
+            value: 1,
+            down: false,
+        };
+        c.write(int(get(&evidence, "state0_negative_write.rhs")));
+        assert_eq!(
+            c.value,
+            int(get(&evidence, "state0_negative_write.read_back"))
+        );
+        let mut c = Counter {
+            value: 1,
+            down: false,
+        };
+        c.write(int(get(&evidence, "state0_positive_write_zeroes.rhs")));
+        assert_eq!(
+            c.value,
+            int(get(&evidence, "state0_positive_write_zeroes.read_back"))
+        );
+        assert_eq!(
+            int(get(&evidence, "generic_event_leaves_latches.keylast")),
+            127
+        );
+        assert_eq!(
+            int(get(&evidence, "generic_event_leaves_latches.mouselast")),
+            127
+        );
+    }
+
+    /// `reverse/evidence/let_command_vectors.json` (real `LET` store `0x41ff31`→variable write):
+    /// a mouse-L counter write follows the held state — held (state 2) keeps 3 and zeroes a 0,
+    /// released (state 0) turns a positive 3 into 0 — and a float RHS into the MENU int slot
+    /// truncates toward zero (1.9 → 1). The `_TEXT` / `_TEXT_FLAG` string slots are writable
+    /// (cleared here) and the window / KEYLAST / MOUSELAST byte slots store their write.
+    #[test]
+    fn let_command_vectors_match_0474_stores() {
+        use crate::test_evidence::{get, int, rows};
+        use crate::value::Value;
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/let_command_vectors.flat.tsv"
+        ));
+        for (case, state) in [
+            ("mouse_l_state2_rhs3", true),
+            ("mouse_l_state0_rhs3", false),
+            ("mouse_l_state2_rhs0", true),
+        ] {
+            let base = case.to_string();
+            let mut c = Counter {
+                value: 1,
+                down: state,
+            };
+            assert_eq!(
+                i64::from(state) * 2,
+                int(get(&evidence, &format!("{base}.state"))),
+                "{case} held state"
+            );
+            c.write(int(get(&evidence, &format!("{base}.rhs"))));
+            assert_eq!(
+                c.value,
+                int(get(&evidence, &format!("{base}.read_back"))),
+                "{case}"
+            );
+        }
+        assert_eq!(
+            Value::Float(1.9).to_int_lossy(),
+            int(get(&evidence, "menu_float_to_int.read_back"))
+        );
+        assert_eq!(int(get(&evidence, "menu_int.read_back")), 0x123);
+        for slot in [
+            "window_min",
+            "window_close",
+            "window_caption",
+            "keylast",
+            "mouselast",
+        ] {
+            assert_eq!(
+                int(get(&evidence, &format!("{slot}.read_back"))),
+                0,
+                "{slot} stores 0 over 127"
+            );
+        }
+        assert_eq!(get(&evidence, "text.read_back").trim_matches('"'), "");
+        assert_eq!(int(get(&evidence, "text_flag.length")), 0);
+        assert_eq!(int(get(&evidence, "inp_valid_index.read_back")), 2);
+        assert_eq!(int(get(&evidence, "inp_zero_index_ignored.read_back")), 7);
     }
 
     #[test]

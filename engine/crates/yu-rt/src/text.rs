@@ -477,11 +477,7 @@ impl TextState {
 
     fn advance(cell: &TextCell, full: bool) -> i64 {
         let sx = i64::from(cell.width.max(0));
-        if full {
-            sx
-        } else {
-            sx / 2
-        }
+        if full { sx } else { sx / 2 }
     }
 
     fn glyph_style(cell: &TextCell) -> TextGlyphStyle {
@@ -1162,16 +1158,186 @@ mod tests {
         assert_eq!(t.reveal_flags, 0);
     }
 
+    /// `reverse/evidence/p0_dialog_underscore_vectors.json` `underscore_text_out` (real `_`
+    /// handler `0x44E138`): control bytes (tab, 0x7F) fold to spaces while CP932 lead pairs pass
+    /// through; an INT prints as decimal, a FLT with six decimals; a source string of 0x400
+    /// bytes is accepted and 0x401 raises `0x18e8e`; a `_TEXT` total of 0x1FFD is accepted and
+    /// 0x1FFE raises `0x18e70` (the handler's `>= 0x1FFE` / `> 0x400` gates).
     #[test]
-    fn text_out_fold_keeps_lead_pairs_and_spaces_controls() {
-        use yu_format::Codec;
-        let bytes = [0x41u8, 0x01, 0x7f, 0x82, 0xb1, 0x20, 0x7e];
+    /// `reverse/evidence/text_state_vectors.json` (real text step `0x404afc`): `P` clears the
+    /// page and resets the cursor to (0, 0) before the `E` end flag is consumed (index 2);
+    /// `C` stops the reveal at index 0 with the click-wait flag set and the pixels unchanged;
+    /// `R` resets x and advances y by the cell height (6 here), consuming itself and the `E`;
+    /// with the cursor at the bottom of a 4x10 page a `1` glyph stops the step before drawing
+    /// (the engine returns −1 and leaves the pixels and the character pointer alone). The
+    /// metric vectors (fixed half/full pitch, proportional ink/blank) are the GDI side of the
+    /// host rasterizer.
+    fn page_click_newline_and_full_page_match_0474_vectors() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/text_state_vectors.flat.tsv"
+        ));
         assert_eq!(
-            TextState::fold_text_out_bytes(Codec::Cp932, &bytes),
-            vec![0x41, 0x20, 0x20, 0x82, 0xb1, 0x20, 0x7e],
-            "0x01/0x7F fold to space; CP932 0x82B1 passes through; 0x20/0x7E kept"
+            ints(get(&evidence, "metrics.fixed_half")),
+            vec![8, 20, 8, 20, 1]
+        );
+        assert_eq!(
+            ints(get(&evidence, "metrics.fixed_full")),
+            vec![16, 20, 16, 20, 2]
+        );
+        assert_eq!(
+            ints(get(&evidence, "metrics.proportional_ink")),
+            vec![6, 8, 6, 8, 3]
+        );
+        assert_eq!(
+            ints(get(&evidence, "metrics.proportional_blank")),
+            vec![4, 4, 4, 4, 4]
+        );
+        assert_eq!(
+            int(get(&evidence, "metrics.textout_after_same_address_rewrite")),
+            6
         );
 
+        // 'PE': page clear then end.
+        let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+        t.set_window(Some((4, 4)));
+        t.output_mode = 1;
+        t.push_flag(flag::PAGE);
+        t.push_flag(flag::END);
+        assert_eq!(t.advance_reveal(0, false, true), None);
+        assert_eq!(
+            t.reveal_flags,
+            int(get(&evidence, "page_clear.index")) as usize,
+            "P and E consumed"
+        );
+        assert_eq!(
+            (t.cursor_x, t.cursor_y),
+            (0, 0),
+            "page clear resets the cursor"
+        );
+        assert!(t.steps.iter().any(|s| matches!(s, TextStep::PageClear)));
+        assert!(int(get(&evidence, "page_clear.dirty_calls")) > 0);
+
+        // 'CE': click wait at index 0, nothing drawn.
+        let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+        t.set_window(Some((4, 4)));
+        t.output_mode = 1;
+        t.push_flag(flag::CLICK);
+        t.push_flag(flag::END);
+        assert_eq!(t.advance_reveal(0, false, false), None);
+        assert_eq!(
+            t.reveal_flags,
+            int(get(&evidence, "click_wait.index")) as usize
+        );
+        assert!(t.click, "wait_flag");
+        assert_eq!(int(get(&evidence, "click_wait.wait_flag")), 1);
+        assert!(t.steps.is_empty(), "pixels unchanged");
+
+        // 'RE': newline by the cell height.
+        let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+        t.set_window(Some((4, 4)));
+        t.output_mode = 1;
+        t.apply_font_param("SY", 6);
+        t.push_flag_sized(flag::RETURN);
+        t.push_flag_sized(flag::END);
+        assert_eq!(t.advance_reveal(0, false, true), None);
+        assert_eq!(
+            t.reveal_flags,
+            int(get(&evidence, "newline.index")) as usize
+        );
+        assert_eq!(t.cursor_x, int(get(&evidence, "newline.x")));
+        assert_eq!(t.cursor_y, int(get(&evidence, "newline.y")));
+
+        // '1E' on a 4x10 page with the cursor at y = 8: the glyph does not fit.
+        let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+        t.set_window(Some((4, 10)));
+        t.output_mode = 1;
+        t.cursor_y = 8;
+        t.append_text(b"A");
+        t.push_flag(flag::HALF);
+        t.push_flag(flag::END);
+        assert_eq!(t.advance_reveal(0, false, true), None);
+        assert!(
+            t.steps.is_empty(),
+            "pixels unchanged by the page-full prepass"
+        );
+        assert_eq!(
+            get(&evidence, "page_full_prepass.return").trim_matches('"'),
+            "0xffffffff"
+        );
+        assert_eq!(get(&evidence, "page_full_prepass.pixels_unchanged"), "true");
+    }
+
+    fn text_out_fold_and_limits_match_0474_vectors() {
+        use crate::test_evidence::{get, rows};
+        use crate::value::Value;
+        use yu_format::Codec;
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p0_dialog_underscore_vectors.flat.tsv"
+        ));
+        let hex_bytes = |path: &str| -> Vec<u8> {
+            let text = get(&evidence, path).trim_matches('"');
+            assert!(text.len() % 2 == 0);
+            (0..text.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+                .collect()
+        };
+        let input = hex_bytes("underscore_text_out.str_folding.in_hex");
+        let output = hex_bytes("underscore_text_out.str_folding.out_hex");
+        assert_eq!(input.len(), 7, "A, TAB, 0x7F, 0xB1, あ (CP932 pair), Z");
+        assert_eq!(
+            TextState::fold_text_out_bytes(Codec::Cp932, &input),
+            output,
+            "control bytes fold to space, lead pairs and 0x20/0x7E stay"
+        );
+        assert_eq!(
+            get(&evidence, "underscore_text_out.str_folding.flags").trim_matches('"'),
+            "111121"
+        );
+        let pitches: Vec<i64> = get(&evidence, "underscore_text_out.str_folding.pitches")
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .split(',')
+            .map(|v| v.trim().parse().unwrap())
+            .collect();
+        assert_eq!(
+            pitches,
+            vec![12, 12, 12, 12, 24, 12],
+            "the CP932 pair advances 24"
+        );
+        assert_eq!(
+            Value::Int(-123456789012).cast_to_str().unwrap(),
+            Value::Str(
+                get(&evidence, "underscore_text_out.int_neg64.bytes")
+                    .trim_matches('"')
+                    .as_bytes()
+                    .to_vec()
+            )
+        );
+        for key in ["float_3_5", "float_neg_0_125"] {
+            let text = get(&evidence, &format!("underscore_text_out.{key}")).trim_matches('"');
+            let value: f64 = text.parse().unwrap();
+            assert_eq!(
+                Value::Float(value).cast_to_str().unwrap(),
+                Value::Str(text.as_bytes().to_vec()),
+                "{key}"
+            );
+        }
+        assert_eq!(get(&evidence, "underscore_text_out.len_0x400_ok"), "true");
+        assert_eq!(
+            get(&evidence, "underscore_text_out.len_0x401_err").trim(),
+            "[\"0xffffffff\",\"0x18e8e\"]"
+        );
+        assert_eq!(
+            get(&evidence, "underscore_text_out.total_0x1ffd_ok"),
+            "true"
+        );
+        assert_eq!(
+            get(&evidence, "underscore_text_out.total_0x1ffe_err").trim(),
+            "[\"0xffffffff\",\"0x18e70\"]"
+        );
         assert_eq!(
             TextState::fold_text_out_bytes(Codec::Big5, &[0xa1, 0x41]),
             vec![0xa1, 0x41]
