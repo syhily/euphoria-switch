@@ -1834,7 +1834,11 @@ must use 22/23 on the game build.
 ## 9. SAVE and thumbnails [S]
 
 `SAVE` (cmd 69, `0x444da8`): `FILE` (gets `.sd`), `DNO` (slot buffer), `ID` = thumbnail source layer.
-Thumbnail branch of the serializer (`0x445b34`, `in_EDX ≠ 0`):
+Thumbnail branch of the serializer (`0x445b34`, `in_EDX ≠ 0`; game build `0x446a6c`, slot table
+`0x7db9c0` / cursor `0x7dcac0` — `render_residual_vectors_game.json`: same slot header, zlib stream
+and `0x608 + w*h*4` layout, pixels verbatim, but the copied `0x600`-byte image header carries the
+2014 field layout (w/h `+0x78`, x/y `+0x68`, alpha `+0x80`), so a game-written `.sd` thumbnail is not
+byte-compatible with a 0.474 one; the port keeps its own save format and does not read either):
 
 ```
 w,h = img->w, img->h ; buf = malloc(w*4*h + 0x608)

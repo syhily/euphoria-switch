@@ -517,6 +517,7 @@
     ],
     "ok": true,
     "sdk_candidates": [
+     "0x56d210",
      "0x660280"
     ]
    }
@@ -554,6 +555,7 @@
     "ok": true,
     "sdk_candidates": [
      "0x45c78c",
+     "0x7e04b0",
      "0x7e04e0"
     ]
    }
@@ -1071,6 +1073,11 @@
    "ok": true,
    "sdk": "0x4374f8"
   },
+  "save_serializer": {
+   "game": "0x446a6c",
+   "ok": true,
+   "sdk": "0x445b34"
+  },
   "scheduler_loop": {
    "game": "0x4042b8",
    "ok": true,
@@ -1104,8 +1111,8 @@
   "kernels_total": 4,
   "keywords": 3,
   "keywords_total": 3,
-  "paired": 11,
-  "paired_total": 11,
+  "paired": 12,
+  "paired_total": 12,
   "workers": 7,
   "workers_total": 7
  },

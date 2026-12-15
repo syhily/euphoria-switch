@@ -68,6 +68,7 @@ python scripts/run_p0_cginfo.py --game   # CGINFO basic / ONMOUSE* / TRIM on gam
 python scripts/run_render_states.py --game   # DXDRAW presenter render/sampler/stage states per MODE on game/euphoriaHD.exe (presenter 0x40d390, device global and image alpha from the maps) -> render_state_vectors_game.json + render_state_table_game.tsv + render_state_vectors_game_diff.json
 python scripts/run_render_boundaries.py --game   # RESIZE/ROTATION/SIZE2/RECTPAINT/COPY2 boundary cases on game/euphoriaHD.exe -> render_boundary_vectors_game.json + render_boundary_vectors_game_diff.json
 python scripts/run_render_samplers.py --game   # D3D presenter sampler/present states (0x4599f8 -> 0x45ba18) on game/euphoriaHD.exe -> render_sampler_vectors_game.json + render_sampler_vectors_game_diff.json
+python scripts/run_render_residuals.py --game   # CGINFO COLOR packing/bounds and the SAVE slot serializer's thumbnail branch (0x445b34 -> 0x446a6c; +8 image header layout) on game/euphoriaHD.exe -> render_residual_vectors_game.json + render_residual_vectors_game_diff.json
 python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT variant -> evidence/rectpaint_flag_vectors.json (also cpu_blend_transition.tsv from run_cpu_blend_grid.py: CGACT TRANSITION kernel for every SET)
 python scripts/flatten_evidence.py   # evidence/*.json -> <name>.flat.tsv (path<TAB>value) for Rust include_str! readers
 python scripts/check_evidence_links.py   # non-zero when an evidence file has no Rust consumer or a 0474/unicorn test carries hand-copied expectations

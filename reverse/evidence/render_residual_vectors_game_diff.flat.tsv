@@ -1,0 +1,14 @@
+differing_leaves	2
+leaves.0.path	"r6_save_thumbnail.euphoria_112x84.compressed_len"
+leaves.0.sdk	1545
+leaves.0.game	1546
+leaves.1.path	"r6_save_thumbnail.euphoria_112x84.total_slot_bytes"
+leaves.1.sdk	1557
+leaves.1.game	1558
+twins.cginfo	"0x437114"
+twins.save_serializer	"0x446a6c"
+twins.slot_table	"0x7db9c0"
+twins.slot_cursor	"0x7dcac0"
+twins.thumbnail_header.w	"0x78"
+twins.thumbnail_header.x	"0x68"
+twins.thumbnail_header.alpha	"0x80"

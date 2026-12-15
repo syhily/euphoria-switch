@@ -1,0 +1,26 @@
+{
+ "differing_leaves": 2,
+ "leaves": [
+  {
+   "path": "r6_save_thumbnail.euphoria_112x84.compressed_len",
+   "sdk": 1545,
+   "game": 1546
+  },
+  {
+   "path": "r6_save_thumbnail.euphoria_112x84.total_slot_bytes",
+   "sdk": 1557,
+   "game": 1558
+  }
+ ],
+ "twins": {
+  "cginfo": "0x437114",
+  "save_serializer": "0x446a6c",
+  "slot_table": "0x7db9c0",
+  "slot_cursor": "0x7dcac0",
+  "thumbnail_header": {
+   "w": "0x78",
+   "x": "0x68",
+   "alpha": "0x80"
+  }
+ }
+}

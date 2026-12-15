@@ -1007,8 +1007,8 @@ mod tests {
         // Keyword numbers the handlers read through arg_types: CGINFO's LET/SET/SET2 moved one
         // keyword later in the 2014 runtime (the port identifies keywords by name, so this is a
         // harness concern; the game evidence is recorded with the game numbers).
-        assert_eq!(get(&evidence, "summary.paired_total"), "11");
-        assert_eq!(get(&evidence, "summary.paired"), "11");
+        assert_eq!(get(&evidence, "summary.paired_total"), "12");
+        assert_eq!(get(&evidence, "summary.paired"), "12");
         for name in [
             "dxdraw_presenter",
             "d3d_presenter",
@@ -1021,6 +1021,7 @@ mod tests {
             "release",
             "cg_handler",
             "init",
+            "save_serializer",
         ] {
             assert_eq!(
                 get(&evidence, &format!("paired.{name}.ok")),

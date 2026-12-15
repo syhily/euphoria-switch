@@ -13132,6 +13132,59 @@ mod alpha_zero_leaf_tests {
         assert_eq!(int(get(&evidence, "frame_skip_0x5b3600.next_skip_flag")), 0);
     }
 
+    /// `render_residual_vectors_game.json` against the SDK run: the CGINFO COLOR cases are
+    /// identical; the SAVE thumbnail differs only in the zlib-compressed size of the 112x84
+    /// thumbnail (the 2014 image header copied into the slot carries the +8 field layout, so the
+    /// compressed stream is one byte longer; the uncompressed layout `0x608 + w*h*4` and the
+    /// pixels are the same). The diff report lists exactly those leaves.
+    #[test]
+    fn residual_vectors_on_the_game_build_differ_only_in_thumbnail_compression() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/render_residual_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/render_residual_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        let mut differing = Vec::new();
+        for (path, value) in &sdk {
+            let got = get(&game, path);
+            if got != value {
+                assert!(
+                    path.starts_with("r6_save_thumbnail.euphoria_112x84.")
+                        && (path.ends_with("compressed_len") || path.ends_with("total_slot_bytes")),
+                    "{path}: {value} -> {got}"
+                );
+                differing.push(path.clone());
+            }
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/render_residual_vectors_game_diff.flat.tsv"
+        ));
+        let mut listed = Vec::new();
+        for (path, value) in &diff {
+            if path.starts_with("leaves.") && path.ends_with(".path") {
+                listed.push(value.trim_matches('"').to_string());
+            }
+        }
+        listed.sort();
+        differing.sort();
+        assert_eq!(listed, differing);
+        assert_eq!(differing.len(), 2);
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.save_serializer"),
+            get(&check, "paired.save_serializer.game")
+        );
+        assert_eq!(
+            get(&diff, "twins.cginfo"),
+            get(&check, "derived.cginfo_handler.game")
+        );
+    }
+
     /// `render_residual_vectors.json` `r6_cginfo_color` (real `CGINFO[COLOR]`): the packed
     /// `B | G<<8 | R<<16` of the layer pixel at (SET, SET2), transparent pixels included, and
     /// −1 outside the layer (negative, `x == w`, `y == h`) or when the layer sits elsewhere.

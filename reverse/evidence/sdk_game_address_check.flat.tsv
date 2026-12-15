@@ -313,7 +313,7 @@ compositor_job.w.sdk	"0x7914a0"
 data.arg_int.0.harness	"0x662020"
 data.arg_int.0.labelled_sdk	["0x660280"]
 data.arg_int.0.ok	true
-data.arg_int.0.sdk_candidates	["0x660280"]
+data.arg_int.0.sdk_candidates	["0x56d210","0x660280"]
 data.arg_str.0.harness	"0x6628a0"
 data.arg_str.0.labelled_sdk	["0x660b00"]
 data.arg_str.0.ok	true
@@ -325,7 +325,7 @@ data.arg_types.0.sdk_candidates	["0x660ca0"]
 data.cmd_names.0.harness	"0x7e4490"
 data.cmd_names.0.labelled_sdk	["0x7e04e0"]
 data.cmd_names.0.ok	true
-data.cmd_names.0.sdk_candidates	["0x45c78c","0x7e04e0"]
+data.cmd_names.0.sdk_candidates	["0x45c78c","0x7e04b0","0x7e04e0"]
 data.cpu_sse.0.harness	"0x5b44ec"
 data.cpu_sse.0.labelled_sdk	["0x5b34ec"]
 data.cpu_sse.0.ok	true
@@ -523,6 +523,9 @@ paired.init.sdk	"0x403254"
 paired.release.game	"0x43700c"
 paired.release.ok	true
 paired.release.sdk	"0x4374f8"
+paired.save_serializer.game	"0x446a6c"
+paired.save_serializer.ok	true
+paired.save_serializer.sdk	"0x445b34"
 paired.scheduler_loop.game	"0x4042b8"
 paired.scheduler_loop.ok	true
 paired.scheduler_loop.sdk	"0x404208"
@@ -548,8 +551,8 @@ summary.kernels	4
 summary.kernels_total	4
 summary.keywords	3
 summary.keywords_total	3
-summary.paired	11
-summary.paired_total	11
+summary.paired	12
+summary.paired_total	12
 summary.workers	7
 summary.workers_total	7
 workers.0x15.generated	"0x41d7dc"
