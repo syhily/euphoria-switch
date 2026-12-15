@@ -51,6 +51,17 @@ pub(crate) fn ints(value: &str) -> Vec<i64> {
         .collect()
 }
 
+pub(crate) fn floats(value: &str) -> Vec<f64> {
+    let inner = value.trim().trim_start_matches('[').trim_end_matches(']');
+    if inner.trim().is_empty() {
+        return Vec::new();
+    }
+    inner
+        .split(',')
+        .map(|v| v.trim().parse().expect("float"))
+        .collect()
+}
+
 pub(crate) fn float(value: &str) -> f64 {
     value.trim().parse().expect("float")
 }

@@ -811,15 +811,21 @@ Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the
 - COPY2 produced an independent ID2 buffer from ID. Overwriting the source buffer, setting source
   refcount to zero and rebinding the same name to a new buffer all left the copy byte-identical.
 
-### 7.6 TRANSITION / TRANSITION2 [S]
+### 7.6 TRANSITION / TRANSITION2 [S, U]
 
 - `TRANSITION[SET=r]` (`0x436228`): `ID` = A, `ID2` = B, `ID3` = **target** (must already have a buffer;
   a missing target is dereferenced without a guard); region from X/Y/X2/Y2; `f = min(SET,255) + 1`.
-  `f < 128` uses `pmulhw` on `(B−A)` and adds to A; `f == 128` has a dedicated `pavgb` path,
-  `out = (A+B+1) >> 1`, which differs by one from `A + ((B−A)*128 >> 8)` at midpoints; `f > 128`
-  uses the `256−f` weight against B. Command-level checks with A=0, B=255 give SET 63/127/200 →
-  output 63/128/200 (`cgact_matrix_vectors.json`). Written in place, target transparency flag set. Used once in
-  Euphoria (`es_sprite.yst` L7612).
+  The kernel `0x402a48(dst, A, B, f, count)` runs one call per target row (`count = target_width *
+  4`, so the geometry follows the target, not the sources). Its MMX pair loop has three branches:
+  `f < 128` → `A + ((B−A)*f >> 8)` (`pmulhw`, floor), `f == 128` → `pavgb`, `(A+B+1) >> 1`,
+  `f > 128` → `B + ((A−B)*(256−f) >> 8)`; the scalar tail pixel of an odd-width row always uses
+  the first form. Evidence `reverse/evidence/cpu_blend_transition.tsv` (real handler, red over blue
+  for every SET 0..256 and a translucent pair, on 1x1 / 2x1 / 3x1 targets): `SET = 127` gives
+  `127` on a 1x1 or 3x1 target and `128` on the MMX pairs, so the earlier "SET 127 → 128" statement
+  was the pair value applied to a scalar pixel. The alpha channel is blended like the colours.
+  Written in place, target transparency flag set. Port: `yu-render::soft::imageop::transition_pixel`
+  with the row/tail geometry and the target-sized output. Used once in Euphoria
+  (`es_sprite.yst` L7612).
 - `TRANSITION2` (`0x4363f4`): four layers (A, B, target, mask) and a reversed factor `f = 256 − r`:
   `f == 256` → copy A, `f < 2` → copy B, otherwise per pixel `factor = T[mask_byte]` with
   `T[i] = clamp((i*f)/2 + (f/2)*p + p − 128*f, 0..255) + 1` (`0x436860`), `out = B − ((B − A)*factor >> 8)`,

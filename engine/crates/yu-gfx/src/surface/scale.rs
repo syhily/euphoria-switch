@@ -190,46 +190,63 @@ mod tests {
         }
     }
 
+    /// `reverse/evidence/cgact_pixels.tsv` rows `size2_fx_*` (real CGACT entry with the threaded
+    /// worker): an 8x1 ramp scaled to 1x1 / 3x1 from a fractional start, so the `f` weight of the
+    /// hundredth axis selects the tap. The fixture, the command and the expected pixels all come
+    /// from the evidence row.
     #[test]
     fn hundredth_starts_match_the_0474_worker() {
-        // cgact_pixels.tsv `size2_fx_*`: 8x1 source with B = 30*i, executed through the real
-        // CGACT entry with the threaded worker; the fractional start selects the `f` weight.
-        let src = Texture {
-            width: 8,
-            height: 1,
-            rgba: (0..8u8).flat_map(|i| [i * 30, 100, 200, 255]).collect(),
-        };
-        let one = SizeU32 {
-            width: 1,
-            height: 1,
-        };
-        let three = SizeU32 {
-            width: 3,
-            height: 1,
-        };
-        for (fx, expected) in [
-            (0, 0),
-            (10, 2),
-            (20, 5),
-            (30, 8),
-            (40, 11),
-            (50, 15),
-            (60, 17),
-            (70, 20),
-        ] {
-            let out = bilinear_hundredths(&src, one, [fx, 0, fx + 100, 100], ScaleProfile::Modern);
-            assert_eq!(out[0], expected, "rx=100 FX={fx}");
+        let evidence = include_str!("../../../../../reverse/evidence/cgact_pixels.tsv");
+        let mut checked = 0;
+        for line in evidence
+            .lines()
+            .filter(|line| line.starts_with("size2_fx_"))
+        {
+            let columns: Vec<&str> = line.split('\t').collect();
+            // name | layers | command | target | width | height | expected pixels
+            assert_eq!(columns.len(), 7, "{line}");
+            let (layers, command, width, height, expected) =
+                (columns[1], columns[2], columns[4], columns[5], columns[6]);
+            let mut pixels = Vec::new();
+            // `<name>:<w>x<h>:<r,g,b,a>;<r,g,b,a>;...` — one layer, the prefix rides on the first pixel
+            let pixel_list = layers.rsplit_once(':').expect("layer spec").1;
+            for pixel in pixel_list.split(';') {
+                let byte: Vec<u8> = pixel
+                    .split(',')
+                    .map(|v| v.parse().expect("layer byte"))
+                    .collect();
+                assert_eq!(byte.len(), 4, "{line}");
+                pixels.extend_from_slice(&byte);
+            }
+            let src = Texture {
+                width: 8,
+                height: 1,
+                rgba: pixels,
+            };
+            let mut fx = None;
+            let mut fx2 = None;
+            for kv in command.split(' ') {
+                let (key, value) = kv.split_once('=').expect("key=value");
+                match key {
+                    "FX" => fx = Some(value.parse::<i64>().expect("fx")),
+                    "FX2" => fx2 = Some(value.parse::<i64>().expect("fx2")),
+                    _ => {}
+                }
+            }
+            let (fx, fx2) = (fx.expect("FX"), fx2.expect("FX2"));
+            let size = SizeU32 {
+                width: width.parse().expect("width"),
+                height: height.parse().expect("height"),
+            };
+            let out = bilinear_hundredths(&src, size, [fx, 0, fx2, 100], ScaleProfile::Modern);
+            let want: Vec<u8> = expected
+                .split(';')
+                .flat_map(|px| px.split(',').map(|v| v.parse().expect("pixel byte")))
+                .collect();
+            assert_eq!(out, want, "{}", columns[0]);
+            checked += 1;
         }
-        for (fx, expected) in [(0, [0, 15, 30]), (33, [9, 24, 39]), (50, [15, 30, 45])] {
-            let out =
-                bilinear_hundredths(&src, three, [fx, 0, fx + 100, 100], ScaleProfile::Modern);
-            let got: Vec<u8> = out.chunks_exact(4).map(|px| px[0]).collect();
-            assert_eq!(got, expected, "rx=100 -> 3x1 FX={fx}");
-        }
-        for (fx, expected) in [(0, 0), (25, 15), (50, 30), (75, 45)] {
-            let out = bilinear_hundredths(&src, one, [fx, 0, fx + 200, 100], ScaleProfile::Modern);
-            assert_eq!(out[0], expected, "rx=200 FX={fx}");
-        }
+        assert_eq!(checked, 15);
     }
 
     #[test]

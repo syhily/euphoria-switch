@@ -3788,13 +3788,26 @@ mod tests {
         gfx
     }
 
+    /// `reverse/evidence/cpu_blend_transition.tsv` (real CGACT TRANSITION handler, 1x1 target):
+    /// the output pixel for `T = set`. `T = 127` is `127`, the scalar tail of the kernel, not the
+    /// `pavgb` pair value `128`.
     fn expected_transition_rgba(set: i64) -> Vec<u8> {
-        match set {
-            63 => vec![63, 0, 191, 255],
-            127 => vec![128, 0, 128, 255],
-            200 => vec![200, 0, 54, 255],
-            _ => unreachable!(),
+        let text = include_str!("../../../../reverse/evidence/cpu_blend_transition.tsv");
+        for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
+            let mut columns = line.split('\t');
+            let pair: u8 = columns.next().unwrap().parse().unwrap();
+            let width: u32 = columns.next().unwrap().parse().unwrap();
+            let t: i64 = columns.next().unwrap().parse().unwrap();
+            if pair == 0 && width == 1 && t == set {
+                return columns
+                    .next()
+                    .unwrap()
+                    .split(',')
+                    .map(|v| v.parse().unwrap())
+                    .collect();
+            }
         }
+        panic!("no 1x1 transition evidence for T={set}");
     }
 
     #[test]

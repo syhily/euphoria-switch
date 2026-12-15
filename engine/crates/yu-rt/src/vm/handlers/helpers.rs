@@ -929,49 +929,84 @@ mod csv_parse_tests {
         csv_line_count_0466, cut_chars, fullwidth_case, math3d_project, parse_csv_cells,
         parse_csv_cells_lined, str_char_count_with,
     };
+    use crate::test_evidence::{floats, get, ints, rows};
     use yu_format::Codec;
 
+    /// `reverse/evidence/p0_flow_let_ops_vectors.json` `let_ops` (real `0x41f90c`/`0x41f978`
+    /// and `0x41fc08`/`0x41fc68` on int, float and int-target/float-rhs operands): every
+    /// operator and operand pair with the value the engine stored. A case carrying a `fault`
+    /// (`0.1 %= 0.2` reaches `idiv` at `0x4606c9`) is the engine's #DE; the port keeps the value.
     #[test]
     fn let_compound_ops_match_the_0474_operator_table() {
-        let run = |code: u8, cur: &crate::value::Value, rhs: &crate::value::Value| {
-            compound(code, cur, rhs).unwrap()
+        let evidence = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_flow_let_ops_vectors.flat.tsv"
+        ));
+        let code_of = |op: &str| match op {
+            "=" => 0,
+            "+=" => 1,
+            "-=" => 2,
+            "*=" => 3,
+            "/=" => 4,
+            "%=" => 5,
+            "&=" => 6,
+            "|=" => 7,
+            "^=" => 8,
+            other => panic!("operator {other}"),
         };
-        let int = |v| crate::value::Value::Int(v);
-        let flt = |v| crate::value::Value::Float(v);
-        // 0x41f90c / 0x41f978 (and 0x41fc08 / 0x41fc68): a zero right-hand side writes nothing.
-        assert_eq!(run(4, &int(100), &int(0)), int(100));
-        assert_eq!(run(5, &int(100), &int(0)), int(100));
-        assert_eq!(run(4, &flt(10.5), &flt(0.0)), flt(10.5));
-        assert_eq!(run(5, &flt(10.5), &int(0)), flt(10.5));
-        assert_eq!(run(4, &int(100), &int(7)), int(14));
-        assert_eq!(run(5, &int(-7), &int(2)), int(-1));
-        assert_eq!(run(5, &int(i64::MIN), &int(-1)), int(0));
-        assert_eq!(run(1, &int(i64::MAX), &int(1)), int(i64::MIN));
-        assert_eq!(run(7, &int(0o600), &int(0o060)), int(0o660));
-        // FLT %= is the int64 remainder of both operands truncated toward zero (0x41fc68).
-        assert_eq!(run(5, &flt(7.5), &flt(2.5)), flt(1.0));
-        assert_eq!(run(5, &flt(-7.9), &flt(2.9)), flt(-1.0));
-        assert_eq!(run(5, &flt(100.5), &flt(7.0)), flt(2.0));
-        assert_eq!(run(5, &flt(10000000000.0), &flt(7.0)), flt(4.0));
-        // FLT &= |= ^= are int64 operations on both operands truncated toward zero as well.
-        assert_eq!(run(6, &flt(100.5), &flt(7.0)), flt(4.0));
-        assert_eq!(run(6, &flt(-2.5), &flt(7.0)), flt(6.0));
-        assert_eq!(run(7, &flt(100.5), &flt(0.0)), flt(100.0));
-        assert_eq!(run(8, &flt(10000000000.0), &flt(7.0)), flt(10000000007.0));
-        // FLT = += -= *= /= are IEEE double under the process control word 0x027F (RE-EUPHORIA.md §15.7).
-        assert_eq!(run(2, &flt(-7.9), &flt(2.9)), flt(-10.8));
-        assert_eq!(run(3, &flt(0.1), &flt(0.2)), flt(0.1 * 0.2));
-        assert_eq!(run(4, &flt(1.0), &flt(4.0)), flt(0.25));
-        assert_eq!(run(4, &flt(100.5), &flt(7.0)), flt(100.5 / 7.0));
-        // A divisor that truncates to zero reaches `idiv` in the engine (#DE at 0x4606c9); the port keeps the value.
-        assert_eq!(run(5, &flt(0.1), &flt(0.2)), flt(0.1));
-        // An INT target meets the truncated right-hand side, then applies the int64 operator.
-        assert_eq!(run(1, &int(10), &flt(2.7)), int(12));
-        assert_eq!(run(2, &int(10), &flt(2.7)), int(8));
-        assert_eq!(run(3, &int(10), &flt(2.9)), int(20));
-        assert_eq!(run(4, &int(10), &flt(2.7)), int(5));
-        assert_eq!(run(5, &int(10), &flt(2.7)), int(0));
-        assert_eq!(run(1, &flt(0.5), &int(7)), flt(7.5));
+        let number = |text: &str, float: bool| {
+            if float {
+                crate::value::Value::Float(text.parse().expect("float literal"))
+            } else {
+                crate::value::Value::Int(text.parse().expect("int literal"))
+            }
+        };
+        let mut checked = 0;
+        for (path, value) in &evidence {
+            let Some(rest) = path.strip_prefix("let_ops.") else {
+                continue;
+            };
+            // `int_target_float_rhs` rows are keyed by the operator alone (the stored value of
+            // `10 <op> 2.7`); every other kind carries `<lhs> <op> <rhs>.value`.
+            let case = match rest.strip_suffix(".value") {
+                Some(case) => case,
+                None if rest.starts_with("int_target_float_rhs.") => rest,
+                None => continue,
+            };
+            let (kind, rest) = case.split_once('.').expect("kind");
+            let (op, operands) = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^="]
+                .iter()
+                .find_map(|op| {
+                    rest.strip_prefix(op)
+                        .map(|tail| (*op, tail.strip_prefix('.').unwrap_or(tail)))
+                })
+                .expect("operator");
+            if operands.is_empty() {
+                // int_target_float_rhs rows: the stored value of `10 <op> 2.7`
+                let want = if value.contains('.') {
+                    crate::value::Value::Float(value.parse().unwrap())
+                } else {
+                    crate::value::Value::Int(value.parse().unwrap())
+                };
+                let got = compound(
+                    code_of(op),
+                    &crate::value::Value::Int(10),
+                    &crate::value::Value::Float(2.7),
+                )
+                .unwrap();
+                assert_eq!(got, want, "{path}");
+                checked += 1;
+                continue;
+            }
+            let (lhs, rhs) = operands.split_once(op).expect("lhs op rhs");
+            let float = kind == "float";
+            let cur = number(lhs.trim(), float);
+            let rhs = number(rhs.trim(), float);
+            let want = number(value, float || value.contains('.'));
+            let got = compound(code_of(op), &cur, &rhs).unwrap();
+            assert_eq!(got, want, "{path}");
+            checked += 1;
+        }
+        assert_eq!(checked, 9 * 5 + 9 * 13 + 5);
     }
 
     #[test]
@@ -1097,71 +1132,50 @@ mod csv_parse_tests {
 
     #[test]
     fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
-        let mut flt = [0.0f64; 36];
-        flt[3] = 40.0;
-        flt[4] = -25.0;
-        flt[5] = 30.0;
-        flt[6] = 120.0;
-        flt[7] = 80.0;
-        flt[8] = 10.0;
-        flt[9] = 16.0;
-        flt[10] = 12.0;
-        flt[11] = 5.0;
-        flt[12] = -7.0;
-        flt[13] = 200.0;
-        flt[14] = -60.0;
-        flt[15] = -20.0;
-        flt[16] = 150.0;
-        flt[17] = 80.0;
-        flt[18] = 50.0;
-        flt[19] = 30.0;
-        flt[20] = 75.0;
-        flt[21] = 125.0;
-        flt[22] = 15.0;
-        flt[23] = -10.0;
-        flt[24] = -50.0;
-        flt[25] = 8.0;
-        flt[26] = 4.0;
-        flt[27] = 20.0;
-        flt[28] = 3.5;
-        flt[29] = -2.5;
-        flt[30] = 10.0;
-        let read = |n: i64| flt.get(n as usize).copied().unwrap_or(0.0);
-
-        // euphoriaHD.exe 0x441a2c under the process control word: bit-exact against this f64 projection.
-        let cases = [
-            ((2, 1, 0, 1024.0, 768.0, 1), [181.0, -100.8, 150.0, 80.0]),
-            (
-                (1, 1, 0, 1024.0, 768.0, 0),
-                [
-                    561.2825709256394,
-                    542.8510888782637,
-                    261.16516898883725,
-                    139.28809012737986,
-                ],
-            ),
-            (
-                (2, 1, 0, 1024.0, 768.0, 0),
-                [
-                    831.1463478997082,
-                    340.4429096761176,
-                    261.16516898883725,
-                    139.28809012737986,
-                ],
-            ),
-            (
-                (2, 1, 1, 1024.0, 768.0, 0),
-                [
-                    891.9512066423722,
-                    249.27847535702531,
-                    321.53203876088793,
-                    171.4837540058069,
-                ],
-            ),
-        ];
-        for ((lno, lbg, parent, wsx, wsy, tip), expected) in cases {
-            let (x, y, zx, zy) = math3d_project(lno, lbg, parent, wsx, wsy, tip, 1.28, &read);
-            assert_eq!([x, y, zx, zy], expected, "({lno},{lbg},{parent},{tip})");
+        // `euphoria_hd_math3d` in the same evidence file: the game build's MATH3D (0x441a2c) on
+        // four branch combinations under the process control word, inputs and outputs recorded.
+        let evidence = rows(include_str!(
+            "../../../../../../reverse/evidence/p1_math3d_and_blends_vectors.flat.tsv"
+        ));
+        let array = |path: &str| -> Vec<f64> { crate::test_evidence::floats(get(&evidence, path)) };
+        let ints = |path: &str| -> Vec<i64> { crate::test_evidence::ints(get(&evidence, path)) };
+        let mut names: Vec<&str> = Vec::new();
+        for (path, _) in &evidence {
+            if let Some(rest) = path.strip_prefix("euphoria_hd_math3d.") {
+                if let Some((name, tail)) = rest.split_once('.') {
+                    if !tail.is_empty() && !names.contains(&name) {
+                        names.push(name);
+                    }
+                }
+            }
         }
+        let mut checked = 0;
+        for name in names {
+            let case = format!("euphoria_hd_math3d.{name}");
+            if !evidence
+                .iter()
+                .any(|(path, _)| path == &format!("{case}.int_in"))
+            {
+                continue;
+            }
+            let int_in = ints(&format!("{case}.int_in"));
+            let flt = array(&format!("{case}.flt_in"));
+            let scale = crate::test_evidence::float(get(&evidence, &format!("{case}.pos_scale")));
+            let expected = array(&format!("{case}.exe_out_31_34"));
+            let read = |n: i64| flt.get(n as usize).copied().unwrap_or(0.0);
+            let (x, y, zx, zy) = math3d_project(
+                int_in[1],
+                int_in[2],
+                int_in[4],
+                int_in[5] as f64,
+                int_in[6] as f64,
+                int_in[7],
+                scale,
+                &read,
+            );
+            assert_eq!([x, y, zx, zy].to_vec(), expected, "{case}");
+            checked += 1;
+        }
+        assert_eq!(checked, 4);
     }
 }

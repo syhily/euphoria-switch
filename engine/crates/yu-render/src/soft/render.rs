@@ -687,6 +687,21 @@ fn apply_image_op(
         )?;
         let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
         let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
+        // The kernel spans the output layer's rows (CGACT TRANSITION sizes the rect from ID3).
+        let size = match st.texture_overrides.get(target) {
+            Some(texture) => Some((texture.width, texture.height)),
+            None => base_texture(
+                textures,
+                snapshots,
+                frame,
+                target,
+                target_fallback,
+                image.target_base.as_ref(),
+                None,
+            )
+            .ok()
+            .map(|base| (base.width, base.height)),
+        };
         let blended = crate::soft::imageop::blend_transition(
             &crate::soft::texture::Texture {
                 width: from.width,
@@ -699,6 +714,7 @@ fn apply_image_op(
                 rgba: to.rgba,
             },
             blend,
+            size,
         );
         st.texture_overrides
             .insert(target.clone(), Rc::new(blended));

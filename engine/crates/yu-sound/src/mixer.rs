@@ -230,15 +230,27 @@ fn lerp(a: i16, b: i16, frac: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_evidence::{get, rows};
 
+    /// `reverse/evidence/p2_system_media_vectors.json` `sound_and_movie_volume_pan` (real
+    /// `BASS_SetConfig`/`BASS_ChannelSetAttribute` captures): every probed PAN and VOLUME value
+    /// with the hundredth-dB the engine passed.
     #[test]
     fn pan_out_of_range_resets_to_center_per_0474() {
-        assert_eq!(pan_hundredths_db(-1), 0);
-        assert_eq!(pan_hundredths_db(600), 0);
-        assert_eq!(pan_hundredths_db(256), 0);
-        assert_eq!(pan_hundredths_db(0), -10_000);
-        assert_eq!(pan_hundredths_db(512), 10_000);
-        assert_eq!(pan_hundredths_db(128), -1204);
-        assert_eq!(pan_hundredths_db(384), 1204);
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p2_system_media_vectors.flat.tsv"
+        ));
+        let mut checked = 0;
+        for (path, _) in &evidence {
+            let Some(rest) = path.strip_prefix("sound_and_movie_volume_pan.pan_db_hundredths.")
+            else {
+                continue;
+            };
+            let pan: i64 = rest.parse().expect("pan value");
+            let want: i64 = get(&evidence, path).parse().expect("dB hundredths");
+            assert_eq!(pan_hundredths_db(pan), want, "PAN={pan}");
+            checked += 1;
+        }
+        assert_eq!(checked, 9);
     }
 }

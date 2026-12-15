@@ -179,6 +179,33 @@ def run_capture():
     return rows
 
 
+def run_transition():
+    """CGACT[ID=A ID2=B ID3=C TRANSITION SET=t] on the real handler (kernel `0x402a48`, w = t + 1):
+    A = red, B = blue, C = [17, 23, 31]; t sweeps 0..256 for 1x1 (scalar tail), 2x1 (one MMX pair)
+    and 3x1 (pair + tail) targets. Rows: width, t, then every output pixel."""
+    from uc_cgact import CGAct
+
+    rows = []
+    # pair 0: opaque red over blue (every T); pair 1: translucent pixels, so the alpha channel is
+    # blended like the colour channels (selected T around the branches)
+    pairs = [
+        (0, [(0, 0, 255, 255)] * 3, [(255, 0, 0, 255)] * 3, range(257)),
+        (1, [(1, 3, 5, 10)] * 3, [(200, 100, 50, 20)] * 3, (0, 1, 63, 127, 128, 129, 200, 255, 256)),
+    ]
+    for pair, a_pixels, b_pixels, t_values in pairs:
+        for width in (1, 2, 3):
+            for t in t_values:
+                c = CGAct()
+                c.e.p32(0x5B34A0, 0x402A48)
+                c.setup_layer("A", width, 1, a_pixels[:width])
+                c.setup_layer("B", width, 1, b_pixels[:width])
+                c.setup_layer("C", width, 1, [(17, 23, 31, 255)] * width)
+                c.command([(0, b"A"), (1, b"B"), (2, b"C"), (32, 1), (5, t)])
+                out = c.state("C")["pixels"]
+                rows.append([pair, width, t, *[channel for px in out for channel in px]])
+    return rows
+
+
 def main():
     check = 0
     if len(sys.argv) > 2 and sys.argv[1] == "--check":
@@ -221,6 +248,15 @@ def main():
     tsv = EVIDENCE_ROOT / "cpu_blend_capture.tsv"
     tsv.write_text("width\tmode\talpha\tflag7e\tx\tdb\tdg\tdr\tda\tsb\tsg\tsr\tsa\tr\tg\tb\ta\n" + "".join("\t".join(map(str, row)) + "\n" for row in capture))
     print(f"-> {dst}: {len(capture)} rows; {tsv}")
+
+    transition = run_transition()
+    dst = EVIDENCE_ROOT / "cpu_blend_transition.json"
+    dst.write_text(json.dumps({"rows": transition}, separators=(",", ":")) + "\n")
+    # pair width t | pixel 0 b g r a | pixel 1 .. | pixel 2 ..   (pair 0: opaque red/blue,
+    # pair 1: [1,3,5,10] over [200,100,50,20])
+    tsv = EVIDENCE_ROOT / "cpu_blend_transition.tsv"
+    tsv.write_text("pair\twidth\tt\tpixels\n" + "".join(f"{r[0]}\t{r[1]}\t{r[2]}\t{','.join(map(str, r[3:]))}\n" for r in transition))
+    print(f"-> {dst}: {len(transition)} rows; {tsv}")
 
 
 if __name__ == "__main__":

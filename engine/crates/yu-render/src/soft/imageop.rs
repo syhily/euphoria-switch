@@ -240,26 +240,43 @@ fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
 pub use yu_gfx::surface::merge::alpha_span;
 
 #[inline]
-fn transition_pixel(from: [u8; 4], to: [u8; 4], weight: u32) -> [u8; 4] {
+/// One pixel of the CGACT TRANSITION kernel `0x402a48` (`w = T + 1`; `reverse/evidence/
+/// cpu_blend_transition.tsv`). The MMX pair loop has three branches: `w < 128` uses
+/// `a + ((b - a) * w >> 8)`, `w == 128` is `pavgb` (`(a + b + 1) >> 1`), `w > 128` swaps the
+/// roles with `256 - w`; the scalar tail pixel of an odd-width row call always uses the first
+/// form (`sarl`, floor), so `T = 127` on a 1- or 3-wide target gives `127`, not `128`.
+pub(crate) fn transition_pixel(
+    from: [u8; 4],
+    to: [u8; 4],
+    weight: u32,
+    scalar_tail: bool,
+) -> [u8; 4] {
     let mut out = [0u8; 4];
     for (c, out) in out.iter_mut().enumerate() {
         let a = i32::from(from[c]);
         let b = i32::from(to[c]);
-        let value = if weight == 128 {
-            (a + b + 1) >> 1
-        } else if weight < 128 {
+        let value = if scalar_tail || weight < 128 {
             a + (((b - a) * weight as i32) >> 8)
+        } else if weight == 128 {
+            (a + b + 1) >> 1
         } else {
             b + (((a - b) * (256 - weight) as i32) >> 8)
         };
-        *out = value as u8;
+        *out = value.clamp(0, 255) as u8;
     }
     out
 }
 
-pub fn blend_transition(from: &Texture, to: &Texture, blend: i64) -> Texture {
+/// `size` is the output layer's canvas: the engine runs the kernel over the target's rows
+/// (`count = target_width * 4`), so the pair/tail geometry follows the target, not the sources.
+pub fn blend_transition(
+    from: &Texture,
+    to: &Texture,
+    blend: i64,
+    size: Option<(u32, u32)>,
+) -> Texture {
     let f = (blend.clamp(0, 255) as u32) + 1;
-    let (w, h) = (to.width, to.height);
+    let (w, h) = size.unwrap_or((to.width, to.height));
     if w == 0 || h == 0 {
         return Texture {
             width: w,
@@ -299,6 +316,9 @@ pub fn blend_transition(from: &Texture, to: &Texture, blend: i64) -> Texture {
             let end = ((x1 + 1) * 4).min(row.len());
             (start < end).then(|| &row[start..end])
         });
+        // The engine runs the kernel over the whole row (count = width * 4): the last pixel of an
+        // odd-width row is the scalar tail.
+        let scalar_tail_x = (ww % 2 == 1).then_some(ww - 1);
         for (i, dst) in out_row.chunks_exact_mut(4).enumerate() {
             let base = i * 4;
 
@@ -313,7 +333,8 @@ pub fn blend_transition(from: &Texture, to: &Texture, blend: i64) -> Texture {
                     _ => 0,
                 };
             }
-            dst.copy_from_slice(&transition_pixel(px_from, px_to, f));
+            let scalar_tail = scalar_tail_x == Some(x0 + i);
+            dst.copy_from_slice(&transition_pixel(px_from, px_to, f, scalar_tail));
         }
     }
     Texture {
@@ -357,7 +378,9 @@ pub fn transition_into(
             let fi = i * 4;
             let mut px_from = [0u8; 4];
             px_from.copy_from_slice(&from_row[fi..fi + 4]);
-            let px = transition_pixel(px_from, px_to, k);
+            let rect_width = (x_end - x_start) as usize;
+            let scalar_tail = rect_width % 2 == 1 && i == rect_width - 1;
+            let px = transition_pixel(px_from, px_to, k, scalar_tail);
             let di = (ty as usize) * out_stride + ((x_start as usize) + i) * 4;
             out.rgba[di..di + 4].copy_from_slice(&px);
         }
@@ -524,51 +547,38 @@ mod blend_tests {
         let to = tex(1, 1, [200, 100, 50, 255]);
 
         assert_eq!(
-            blend_transition(&from, &to, 0).rgba,
+            blend_transition(&from, &to, 0, None).rgba,
             vec![0, 0, 0, 255],
             "SET=0 uses the from-anchored integer branch"
         );
         assert_eq!(
-            blend_transition(&from, &to, 255).rgba,
+            blend_transition(&from, &to, 255, None).rgba,
             vec![200, 100, 50, 255],
             "SET=255 → k=256 = bit-exact new image"
         );
         assert_eq!(
-            blend_transition(&from, &to, 400).rgba,
+            blend_transition(&from, &to, 400, None).rgba,
             vec![200, 100, 50, 255],
             "SET over the cap also clamps to k=256"
         );
 
         assert_eq!(
-            blend_transition(&from, &to, 127).rgba,
+            blend_transition(&from, &to, 127, None).rgba,
             vec![100, 50, 25, 255],
             "SET=127 uses the independent pavgb midpoint"
         );
         assert_eq!(
-            blend_transition(&from, &to, 128).rgba,
+            blend_transition(&from, &to, 128, None).rgba,
             vec![100, 50, 25, 255],
             "SET=128 uses the to-anchored integer branch"
         );
     }
 
     #[test]
-    fn blend_transition_matches_0474_command_vectors() {
-        let from = tex(1, 1, [0, 0, 255, 255]);
-        let to = tex(1, 1, [255, 0, 0, 255]);
-        assert_eq!(blend_transition(&from, &to, 63).rgba, [63, 0, 191, 255]);
-        assert_eq!(blend_transition(&from, &to, 127).rgba, [128, 0, 128, 255]);
-        assert_eq!(blend_transition(&from, &to, 200).rgba, [200, 0, 54, 255]);
-
-        let from = tex(1, 1, [1, 3, 5, 10]);
-        let to = tex(1, 1, [200, 100, 50, 20]);
-        assert_eq!(blend_transition(&from, &to, 127).rgba, [101, 52, 28, 15]);
-    }
-
-    #[test]
     fn blend_transition_uses_to_size_and_zero_pads_from() {
         let from = tex(1, 1, [255, 255, 255, 255]);
         let to = tex(2, 1, [0, 0, 0, 0]);
-        let out = blend_transition(&from, &to, 0);
+        let out = blend_transition(&from, &to, 0, None);
         assert_eq!((out.width, out.height), (2, 1));
         assert_eq!(out.rgba.len(), 8);
 
@@ -580,11 +590,54 @@ mod blend_tests {
     fn blend_transition_applies_channel_math_to_transparent_pixels() {
         let from = tex(1, 1, [255, 255, 255, 0]);
         let to = tex(1, 1, [34, 2, 16, 26]);
-        let out = blend_transition(&from, &to, 204);
+        let out = blend_transition(&from, &to, 204, None);
         assert_eq!(out.rgba, vec![78, 52, 63, 20]);
 
-        let rev = blend_transition(&to, &from, 204);
+        let rev = blend_transition(&to, &from, 204, None);
         assert_eq!(rev.rgba, vec![210, 204, 207, 5]);
+    }
+
+    /// `reverse/evidence/cpu_blend_transition.tsv`: the real CGACT TRANSITION handler on red over
+    /// blue for every `T` in 0..=256 and on a translucent pair around the branches, on 1x1 (scalar
+    /// tail), 2x1 (one MMX pair) and 3x1 (pair + tail) targets, through `blend_transition`.
+    #[test]
+    fn transition_matches_0474_handler_for_every_t() {
+        let text = include_str!("../../../../../reverse/evidence/cpu_blend_transition.tsv");
+        let mut checked = 0;
+        for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
+            let mut columns = line.split('\t');
+            let pair: u8 = columns.next().unwrap().parse().unwrap();
+            let width: u32 = columns.next().unwrap().parse().unwrap();
+            let t: i64 = columns.next().unwrap().parse().unwrap();
+            let pixels: Vec<u8> = columns
+                .next()
+                .unwrap()
+                .split(',')
+                .map(|v| v.parse().unwrap())
+                .collect();
+            let (a, b) = match pair {
+                0 => ([0, 0, 255, 255], [255, 0, 0, 255]),
+                1 => ([1, 3, 5, 10], [200, 100, 50, 20]),
+                _ => panic!("pair {pair}"),
+            };
+            let from = Texture {
+                width,
+                height: 1,
+                rgba: a.repeat(width as usize),
+            };
+            let to = Texture {
+                width,
+                height: 1,
+                rgba: b.repeat(width as usize),
+            };
+            assert_eq!(
+                blend_transition(&from, &to, t, None).rgba,
+                pixels,
+                "pair={pair} width={width} T={t}"
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 3 * 257 + 3 * 9);
     }
 
     fn blend_reference(from: &Texture, to: &Texture, blend: i64) -> Texture {
@@ -610,7 +663,8 @@ mod blend_tests {
                         from.rgba.get(fi + c).copied().unwrap_or(0)
                     };
                 }
-                out[d..d + 4].copy_from_slice(&transition_pixel(px_from, px_to, f));
+                let scalar_tail = w % 2 == 1 && x == w as usize - 1;
+                out[d..d + 4].copy_from_slice(&transition_pixel(px_from, px_to, f, scalar_tail));
             }
         }
         Texture {
@@ -659,7 +713,7 @@ mod blend_tests {
             }
             let blend = (next() % 257) as i64;
             assert_eq!(
-                blend_transition(&from, &to, blend),
+                blend_transition(&from, &to, blend, None),
                 blend_reference(&from, &to, blend),
                 "case {case} (to {tw}x{th}, from {fw}x{fh}, blend {blend})"
             );

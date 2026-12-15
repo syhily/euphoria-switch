@@ -197,6 +197,8 @@ def case_euphoria_math3d():
         assert got == exp, (name, got, exp, diffs)
         results[name] = {
             "int_in": iv,
+            "pos_scale": 1.28,
+            "flt_in": base_flt,
             "exe_out_31_34": got,
             "rust_out_31_34": exp,
             "max_abs_err": max(diffs),
