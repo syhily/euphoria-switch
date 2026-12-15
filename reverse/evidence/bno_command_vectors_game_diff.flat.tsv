@@ -1,0 +1,13 @@
+default_drawmode0_full_cell.identical	true
+optional_drawmode1_ink_only.identical	true
+right_edge_rejects_whole_cell.identical	true
+negative_x_clamped_to_zero.identical	true
+outline.identical	true
+two_glyph_advance.identical	true
+identical_cases	6
+compared_cases	6
+differing_leaves	0
+leaves	[]
+twins.raster	"0x43e1a4"
+twins.blit1	"0x4060d0"
+twins.blit2	"0x407c3c"

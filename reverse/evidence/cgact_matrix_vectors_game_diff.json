@@ -108,22 +108,22 @@
   "identical": true
  },
  "text_bno_default": {
-  "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+  "identical": true
  },
  "text_two_glyphs": {
-  "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+  "identical": true
  },
  "text_id_switch_layer": {
-  "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+  "identical": true
  },
  "text_after_image": {
-  "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+  "identical": true
  },
  "text_out_of_bounds_rejected": {
-  "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+  "identical": true
  },
- "identical_cases": 36,
- "compared_cases": 36,
+ "identical_cases": 41,
+ "compared_cases": 41,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

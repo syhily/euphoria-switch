@@ -655,10 +655,13 @@ only the highest-priority operation; a chain such as SIZE→MEIDO→MERGE must n
 ### 7.3b CGACT integration matrix [S, U]
 
 `reverse/evidence/cgact_matrix_vectors.json` executes the complete handler for the corpus keyword
-combinations (the 36 CGACT cases identical on the game build, `cgact_matrix_vectors_game.json`; the five
-TEXT cases use the BNO harness and are left to the text suites' game run — the 2014 image struct keeps
-the buffer pointer at `+0x90` and the REMALLOC-reuse flag at `+0x99`, `0x43094a → 0x43041a`, while
-w/h/flag move to `+0x78/+0x7c/+0x86`). Each vector records the return value, the real ID lookups, every dispatcher/kernel call
+combinations (all 41 cases identical on the game build, `cgact_matrix_vectors_game.json`, the five
+TEXT/BNO cases included — the 2014 image struct keeps the buffer pointer at `+0x90` and the
+REMALLOC-reuse flag at `+0x99`, `0x43094a → 0x43041a`, while w/h/flag move to `+0x78/+0x7c/+0x86`).
+`TEXT`'s `SET` is the corpus's mode selector (every site passes 0 or 1: one pass, or nine outline
+passes); the ink comes from the font struct (`0x5b35a0+4`). The matrix's `text_after_image` row records
+`SET=1`; an earlier probe with `SET=0x00112233` is outside that domain — 0.474 lays nine passes at
+`±SET`, 2014 three at `SET−10`, so no glyph lands on either build. Each vector records the return value, the real ID lookups, every dispatcher/kernel call
 with its register arguments and source buffer, and the final layer dimensions, buffer pointer,
 transparency flag and pixel sample.
 

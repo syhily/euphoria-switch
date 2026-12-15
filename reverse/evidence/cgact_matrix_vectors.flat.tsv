@@ -475,8 +475,10 @@ text_id_switch_layer.raster_calls	1
 text_id_switch_layer.blit_calls	1
 text_id_switch_layer.note	"TEXT selects the ID layer; other layers keep their pixels"
 text_after_image.return	0
+text_after_image.set	1
 text_after_image.ink	[3,2,1,255]
-text_after_image.right_half_unchanged	true
+text_after_image.outline_at_8	[0,0,0,255]
+text_after_image.changed_count	72
 text_after_image.raster_calls	1
 text_after_image.blit_calls	9
 text_out_of_bounds_rejected.return	0

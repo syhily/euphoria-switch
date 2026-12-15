@@ -422,13 +422,12 @@ mod tests {
         );
     }
 
-    /// `cgact_matrix_vectors_game.json` against the SDK run: the CGACT cases of the §7.3b matrix
-    /// (COPY2 crops / reversed regions / source rewrites / FILE rebinds, RESIZE crops and shifts,
-    /// SIZE2 self / ID2 / same-size reuse / REMALLOC reuse, the gated SIZE/SIZE4 allocations,
-    /// MERGE/MERGE2, RECTPAINT variants, TRANSITION branches, ROTATION, tone ops, priority) are
-    /// identical on the game build; the five TEXT cases stay on the BNO harness (skipped, with
-    /// the reason recorded). The 2014 image struct reads w/h/flag at +8, the buffer pointer and
-    /// the +0x99 reuse flag where the 0.474 one does.
+    /// `cgact_matrix_vectors_game.json` against the SDK run: the whole §7.3b matrix (COPY2
+    /// crops / reversed regions / source rewrites / FILE rebinds, RESIZE crops and shifts, SIZE2
+    /// self / ID2 / same-size reuse / REMALLOC reuse, the gated SIZE/SIZE4 allocations,
+    /// MERGE/MERGE2, RECTPAINT variants, TRANSITION branches, ROTATION, tone ops, priority, and
+    /// the five TEXT/BNO cases) is identical on the game build. The 2014 image struct reads
+    /// w/h/flag at +8, the buffer pointer and the +0x99 reuse flag where the 0.474 one does.
     #[test]
     fn cgact_matrix_vectors_are_identical_on_the_game_build() {
         use crate::test_evidence::{get, rows};
@@ -438,40 +437,19 @@ mod tests {
         let game = rows(include_str!(
             "../../../../../reverse/evidence/cgact_matrix_vectors_game.flat.tsv"
         ));
-        let diff = rows(include_str!(
-            "../../../../../reverse/evidence/cgact_matrix_vectors_game_diff.flat.tsv"
-        ));
-        let text = [
-            "text_bno_default",
-            "text_two_glyphs",
-            "text_id_switch_layer",
-            "text_after_image",
-            "text_out_of_bounds_rejected",
-        ];
+        assert_eq!(sdk.len(), game.len());
         let mut compared = 0;
         for (path, value) in &sdk {
-            let top = path.split('.').next().unwrap();
-            if text.contains(&top) {
-                assert!(
-                    get(&game, &format!("{top}.skipped")).contains("BNO harness"),
-                    "{top}: skipped on the game"
-                );
-                continue;
-            }
             compared += 1;
             assert_eq!(get(&game, path), value, "{path}");
         }
-        assert!(compared > 200, "{compared}");
+        assert!(compared > 250, "{compared}");
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/cgact_matrix_vectors_game_diff.flat.tsv"
+        ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "36");
-        assert_eq!(get(&diff, "compared_cases"), "36");
-        for key in text {
-            assert_eq!(
-                get(&diff, &format!("{key}.skipped")),
-                "\"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites\"",
-                "{key}"
-            );
-        }
+        assert_eq!(get(&diff, "identical_cases"), "41");
+        assert_eq!(get(&diff, "compared_cases"), "41");
         let check = rows(include_str!(
             "../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));
@@ -481,6 +459,7 @@ mod tests {
         );
         assert_eq!(get(&diff, "twins.size"), get(&check, "code.size.generated"));
     }
+
     /// `reachability_vectors_game.json` against the SDK run: the SAIDO (32 / 128 / 200) and
     /// ROTATION (0 / 45 / 90 / 180 / 270 / 360) kernel outputs are identical on the game build
     /// (SAIDO `0x42fce8 -> 0x42f7b8`, rotation `0x434a64 -> 0x434544`).
@@ -504,7 +483,6 @@ mod tests {
         assert_eq!(get(&diff, "identical_cases"), "10");
     }
 
-    /// `reverse/evidence/reachability_vectors.json` (real kernels on four distinct pixels):
     /// SAIDO 32 / 128 / 200 — 128 is the identity — and ROTATION 0 / 360 / 180 / 45 / 90 / 270
     /// on a 2x2 canvas (the defined-region gaps of 90 / 270 keep the 0xCC prefill, the rest
     /// zero). Pixels are engine BGRA; the port is RGBA.

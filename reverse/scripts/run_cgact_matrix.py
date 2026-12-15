@@ -4,6 +4,7 @@ from common import EVIDENCE_ROOT
 from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_EAX,UC_X86_REG_EDX,UC_X86_REG_ECX
 from uc_cmd import GAME,handler_for,write_diff
+from uc_bno import BNO
 if GAME:
  import game_map
  from uc_cgact_game import GamePixels as _Pixels,G
@@ -23,10 +24,8 @@ if GAME:
  OP_LABELS={game_map.game_function(x):f'{x:#x}' for x in (0x429f19,0x430838,0x42ba64,0x435ac4,0x43605c,0x437019)}
  def labelled(item):return (OP_LABELS.get(int(item[0],16),item[0]),)+item[1:]
  GATE=G['gate']; CMD_NAMES=G['cmd_names']
- TEXT_SKIP='BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites'
 else:
  from uc_cg import CG
- from uc_bno import BNO
  class Full(CG):
   def __init__(self):
    super().__init__();self.e.p32(0x5b34ec,0);self.e.p32(0x5b34f0,0);self.e.cdecl(0x403254,[]);self.e.p32(0x5b34ec,0);self.e.p32(0x59604c,1)
@@ -37,7 +36,6 @@ else:
  GATE,CMD_NAMES=0x5966f4,0x7e04e0
  CG_HANDLER=0x42041c
  def labelled(item):return item
- TEXT_SKIP=None
 def state(c,n):
  s=c.state(n);return {'w':s['w'],'h':s['h'],'ptr':s['ptr'],'flag':s['flag7e'],'pixels':s['pixels']}
 def raw_state(c,n):
@@ -227,35 +225,36 @@ r=c.command([(0,b'A'),(1,b'B'),(12,4),(13,4),(20,4),(31,1),(59,1)])
 o=ops(c);assert [x['kernel'] for x in o]==['0x430838']
 out['priority_size_over_merge_copy']={'return':r,'operations':o,'lookups':c.lookup_names}
 
-if GAME:
- for _k in ('text_bno_default','text_two_glyphs','text_id_switch_layer','text_after_image','text_out_of_bounds_rejected'):out[_k]={'skipped':TEXT_SKIP}
-else:
- b=BNO();r,s,n,blit=b.run();changed=sum(p!=((10,20,30,40)) for p in s['pixels'])
- out['text_bno_default']={'return':r,'ink':s['pixels'][0],'background':s['pixels'][1],'changed':changed,'raster_calls':n,'blit_calls':len(blit)}
+b=BNO();r,s,n,blit=b.run();changed=sum(p!=((10,20,30,40)) for p in s['pixels'])
+out['text_bno_default']={'return':r,'ink':s['pixels'][0],'background':s['pixels'][1],'changed':changed,'raster_calls':n,'blit_calls':len(blit)}
 
- b=BNO();b.setup_layer('A',24,8,[(10,20,30,40)]*192);b.raster=0;b.blit=[]
- r=b.command([(0,b'A'),(7,b'AB'),(8,0),(9,0),(56,1),(57,1)])
- s=b.state('A');changed=[i for i,p in enumerate(s['pixels']) if p!=(10,20,30,40)]
- assert len(changed)==128 and all(i%24<16 for i in changed) and s['pixels'][0]==(3,2,1,255) and s['pixels'][8]==(3,2,1,255) and s['pixels'][16]==(10,20,30,40)
- out['text_two_glyphs']={'return':r,'changed_count':len(changed),'ink_at_0':s['pixels'][0],'ink_at_8':s['pixels'][8],'unchanged_at_16':s['pixels'][16],'raster_calls':b.raster,'blit_calls':len(b.blit)}
+b=BNO();b.setup_layer('A',24,8,[(10,20,30,40)]*192);b.raster=0;b.blit=[]
+r=b.command([(0,b'A'),(7,b'AB'),(8,0),(9,0),(56,1),(57,1)])
+s=b.state('A');changed=[i for i,p in enumerate(s['pixels']) if p!=(10,20,30,40)]
+assert len(changed)==128 and all(i%24<16 for i in changed) and s['pixels'][0]==(3,2,1,255) and s['pixels'][8]==(3,2,1,255) and s['pixels'][16]==(10,20,30,40)
+out['text_two_glyphs']={'return':r,'changed_count':len(changed),'ink_at_0':s['pixels'][0],'ink_at_8':s['pixels'][8],'unchanged_at_16':s['pixels'][16],'raster_calls':b.raster,'blit_calls':len(b.blit)}
 
- b=BNO();b.setup_layer('A',8,8,[(10,20,30,40)]*64);b.setup_layer('B',8,8,[(10,20,30,40)]*64);b.raster=0;b.blit=[]
- r=b.command([(0,b'B'),(7,b'A'),(8,0),(9,0),(56,1),(57,1)])
- assert r==0 and b.state('A')['pixels']==[(10,20,30,40)]*64 and b.state('B')['pixels'][0]==(3,2,1,255)
- out['text_id_switch_layer']={'return':r,'A_changed':False,'B_first':b.state('B')['pixels'][0],'raster_calls':b.raster,'blit_calls':len(b.blit),'note':'TEXT selects the ID layer; other layers keep their pixels'}
+b=BNO();b.setup_layer('A',8,8,[(10,20,30,40)]*64);b.setup_layer('B',8,8,[(10,20,30,40)]*64);b.raster=0;b.blit=[]
+r=b.command([(0,b'B'),(7,b'A'),(8,0),(9,0),(56,1),(57,1)])
+assert r==0 and b.state('A')['pixels']==[(10,20,30,40)]*64 and b.state('B')['pixels'][0]==(3,2,1,255)
+out['text_id_switch_layer']={'return':r,'A_changed':False,'B_first':b.state('B')['pixels'][0],'raster_calls':b.raster,'blit_calls':len(b.blit),'note':'TEXT selects the ID layer; other layers keep their pixels'}
 
- b=BNO();b.setup_layer('A',16,8,[(10,20,30,40)]*128);b.raster=0;b.blit=[]
- r=b.command([(0,b'A'),(7,b'A'),(8,0),(9,0),(56,1),(57,1),(5,0x00112233)])
- s=b.state('A');right=[p for i,p in enumerate(s['pixels']) if i%16>=8]
- assert all(p==(10,20,30,40) for p in right) and s['pixels'][0]==(3,2,1,255)
- out['text_after_image']={'return':r,'ink':s['pixels'][0],'right_half_unchanged':True,'raster_calls':b.raster,'blit_calls':len(b.blit)}
+# TEXT SET is the corpus's mode selector (0 = plain pass, 1 = outline passes): the ink comes from
+# the font struct (0x5b35a0+4), SET drives the pass layout. (SET=0x00112233, probed earlier, is
+# outside the corpus domain: 0.474 lays nine passes at +/-SET, 2014 three at SET-10, so no glyph
+# lands on either; the game-reachable values agree on both builds.)
+b=BNO();b.setup_layer('A',16,8,[(10,20,30,40)]*128);b.raster=0;b.blit=[]
+r=b.command([(0,b'A'),(7,b'A'),(8,0),(9,0),(56,1),(57,1),(5,1)])
+s=b.state('A');changed=[i for i,p in enumerate(s['pixels']) if p!=(10,20,30,40)]
+assert r==0 and s['pixels'][0]==(3,2,1,255) and s['pixels'][8]==(0,0,0,255) and len(changed)==72 and b.raster==1 and len(b.blit)==9,(r,s['pixels'][:9],len(changed),b.raster,len(b.blit))
+out['text_after_image']={'return':r,'set':1,'ink':s['pixels'][0],'outline_at_8':s['pixels'][8],'changed_count':len(changed),'raster_calls':b.raster,'blit_calls':len(b.blit)}
 
- b=BNO();b.setup_layer('A',8,8,[(10,20,30,40)]*64);b.raster=0;b.blit=[]
- r=b.command([(0,b'A'),(7,b'A'),(8,8),(9,0),(56,1),(57,1)])
- assert b.state('A')['pixels']==[(10,20,30,40)]*64 and b.raster==1
- out['text_out_of_bounds_rejected']={'return':r,'pixels_unchanged':True,'raster_calls':b.raster,'blit_calls':len(b.blit)}
+b=BNO();b.setup_layer('A',8,8,[(10,20,30,40)]*64);b.raster=0;b.blit=[]
+r=b.command([(0,b'A'),(7,b'A'),(8,8),(9,0),(56,1),(57,1)])
+assert b.state('A')['pixels']==[(10,20,30,40)]*64 and b.raster==1
+out['text_out_of_bounds_rejected']={'return':r,'pixels_unchanged':True,'raster_calls':b.raster,'blit_calls':len(b.blit)}
 
 with (EVIDENCE_ROOT/f'cgact_matrix_vectors{"_game" if GAME else ""}.json').open('w') as f:json.dump(out,f,indent=2)
 print(json.dumps(out,indent=2))
-if GAME:write_diff('cgact_matrix_vectors',out,{'cg_handler':CG_HANDLER,'size':game_map.game_function(0x430838),'kernel':GAME_KERNEL},skip_report_keys={k:TEXT_SKIP for k in ('text_bno_default','text_two_glyphs','text_id_switch_layer','text_after_image','text_out_of_bounds_rejected')})
+if GAME:write_diff('cgact_matrix_vectors',out,{'cg_handler':CG_HANDLER,'size':game_map.game_function(0x430838),'kernel':GAME_KERNEL})
 print(f'CGACT matrix vectors: {len(out)}/{len(out)} passed')

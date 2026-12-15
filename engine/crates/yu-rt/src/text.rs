@@ -477,11 +477,7 @@ impl TextState {
 
     fn advance(cell: &TextCell, full: bool) -> i64 {
         let sx = i64::from(cell.width.max(0));
-        if full {
-            sx
-        } else {
-            sx / 2
-        }
+        if full { sx } else { sx / 2 }
     }
 
     fn glyph_style(cell: &TextCell) -> TextGlyphStyle {
@@ -1270,6 +1266,35 @@ mod tests {
             "0xffffffff"
         );
         assert_eq!(get(&evidence, "page_full_prepass.pixels_unchanged"), "true");
+    }
+
+    /// `text_state_vectors_game.json` against the SDK run: the glyph metrics (fixed half /
+    /// full, proportional ink / blank, the same-address rewrite), the GDI object cache (first /
+    /// hit / bold change), the page clear, the click wait, the newline and the page-full prepass
+    /// are identical on the game build (font setup `0x43d819 -> 0x43e4f5`, rasterizer
+    /// `0x43d4c8 -> 0x43e1a4`, text step entry `0x4047b0 -> 0x404860` through the scheduler's
+    /// rerun call site, cell blits `0x405d88/0x4078f0 -> 0x4060d0/0x407c3c`; the GDI import
+    /// slots pair by imported name, every text-engine global through the operand pairs).
+    #[test]
+    fn text_state_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/text_state_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/text_state_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/text_state_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "6");
+        assert_eq!(get(&diff, "twins.raster"), "\"0x43e1a4\"");
+        assert_eq!(get(&diff, "twins.text_step_entry"), "\"0x404860\"");
     }
 
     fn text_out_fold_and_limits_match_0474_vectors() {

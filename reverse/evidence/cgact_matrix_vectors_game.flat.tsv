@@ -455,8 +455,33 @@ priority_size_over_merge_copy.operations.0.edx	"0x13010000"
 priority_size_over_merge_copy.operations.0.ecx	"0x0"
 priority_size_over_merge_copy.operations.0.src_buf	"0x13002000"
 priority_size_over_merge_copy.lookups	["A","B"]
-text_bno_default.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
-text_two_glyphs.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
-text_id_switch_layer.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
-text_after_image.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
-text_out_of_bounds_rejected.skipped	"BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+text_bno_default.return	0
+text_bno_default.ink	[3,2,1,255]
+text_bno_default.background	[0,0,0,255]
+text_bno_default.changed	64
+text_bno_default.raster_calls	1
+text_bno_default.blit_calls	1
+text_two_glyphs.return	0
+text_two_glyphs.changed_count	128
+text_two_glyphs.ink_at_0	[3,2,1,255]
+text_two_glyphs.ink_at_8	[3,2,1,255]
+text_two_glyphs.unchanged_at_16	[10,20,30,40]
+text_two_glyphs.raster_calls	2
+text_two_glyphs.blit_calls	2
+text_id_switch_layer.return	0
+text_id_switch_layer.A_changed	false
+text_id_switch_layer.B_first	[3,2,1,255]
+text_id_switch_layer.raster_calls	1
+text_id_switch_layer.blit_calls	1
+text_id_switch_layer.note	"TEXT selects the ID layer; other layers keep their pixels"
+text_after_image.return	0
+text_after_image.set	1
+text_after_image.ink	[3,2,1,255]
+text_after_image.outline_at_8	[0,0,0,255]
+text_after_image.changed_count	72
+text_after_image.raster_calls	1
+text_after_image.blit_calls	9
+text_out_of_bounds_rejected.return	0
+text_out_of_bounds_rejected.pixels_unchanged	true
+text_out_of_bounds_rejected.raster_calls	1
+text_out_of_bounds_rejected.blit_calls	1

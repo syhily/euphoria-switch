@@ -388,6 +388,32 @@ mod tests {
         assert_eq!(int(get(&evidence, "two_glyph_advance.blit_calls")), 2);
     }
 
+    /// `bno_command_vectors_game.json` against the SDK run: the default full-cell draw, the
+    /// optional ink-only mode, the whole-cell rejection at the right edge, the negative-x clamp,
+    /// the 3x3 outline and the two-glyph advance are identical on the game build (rasterizer
+    /// `0x43d4c8 -> 0x43e1a4`, cell blits `0x405d88/0x4078f0 -> 0x4060d0/0x407c3c`; the
+    /// font-struct fields +0x1000, witnessed by the CGACT entry and the FONT handler).
+    #[test]
+    fn bno_command_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/bno_command_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/bno_command_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/bno_command_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "6");
+        assert_eq!(get(&diff, "twins.raster"), "\"0x43e1a4\"");
+    }
+
     #[test]
     fn composite_passes_follow_rea_branches() {
         let mut d = TextDraw {

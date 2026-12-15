@@ -1,0 +1,32 @@
+{
+ "metrics": {
+  "identical": true
+ },
+ "gdi_object_cache": {
+  "identical": true
+ },
+ "page_clear": {
+  "identical": true
+ },
+ "click_wait": {
+  "identical": true
+ },
+ "newline": {
+  "identical": true
+ },
+ "page_full_prepass": {
+  "identical": true
+ },
+ "identical_cases": 6,
+ "compared_cases": 6,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "font_setup": "0x43e4f5",
+  "raster": "0x43e1a4",
+  "text_step_entry": "0x404860",
+  "text_step": "0x404bac",
+  "blit1": "0x4060d0",
+  "blit2": "0x407c3c"
+ }
+}

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-import json
+import json,sys
 from common import EVIDENCE_ROOT
+from uc_cmd import GAME,write_diff
 from uc_bno import BNO
+from uc_text import RASTER,BLIT1,BLIT2
 BG=(10,20,30,40);INK=(3,2,1,255);BACKGROUND=(0,0,0,255)
 out={}
 
@@ -31,5 +33,7 @@ b=BNO(drawmode=1);r,s,n,calls=b.run(string=b'AB',w=16);changed=[(i,p) for i,p in
 assert r==0 and n==2 and len(calls)==2 and changed==[(0,INK),(8,INK)]
 out['two_glyph_advance']={'raster_calls':n,'blit_calls':len(calls),'changed_pixels':changed,'advance':8}
 
-with (EVIDENCE_ROOT/'bno_command_vectors.json').open('w') as f:json.dump(out,f,indent=2)
-print(json.dumps(out,indent=2));print(f'BNO command vectors: {len(out)}/{len(out)} passed')
+with (EVIDENCE_ROOT/f'bno_command_vectors{"_game" if GAME else ""}.json').open('w') as f:json.dump(out,f,indent=2)
+print(json.dumps(out,indent=2))
+if GAME:write_diff('bno_command_vectors',out,{'raster':RASTER,'blit1':BLIT1,'blit2':BLIT2})
+print(f'BNO command vectors: {len(out)}/{len(out)} passed')

@@ -3130,18 +3130,83 @@
     ]
   },
   "text_bno_default": {
-    "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+    "return": 0,
+    "ink": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "background": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "changed": 64,
+    "raster_calls": 1,
+    "blit_calls": 1
   },
   "text_two_glyphs": {
-    "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+    "return": 0,
+    "changed_count": 128,
+    "ink_at_0": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "ink_at_8": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "unchanged_at_16": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "raster_calls": 2,
+    "blit_calls": 2
   },
   "text_id_switch_layer": {
-    "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+    "return": 0,
+    "A_changed": false,
+    "B_first": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "raster_calls": 1,
+    "blit_calls": 1,
+    "note": "TEXT selects the ID layer; other layers keep their pixels"
   },
   "text_after_image": {
-    "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+    "return": 0,
+    "set": 1,
+    "ink": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "outline_at_8": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "changed_count": 72,
+    "raster_calls": 1,
+    "blit_calls": 9
   },
   "text_out_of_bounds_rejected": {
-    "skipped": "BNO harness (text-engine globals); the TEXT/BNO cases are run on the game by the text suites"
+    "return": 0,
+    "pixels_unchanged": true,
+    "raster_calls": 1,
+    "blit_calls": 1
   }
 }

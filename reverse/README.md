@@ -18,7 +18,9 @@ Scripts are maintained in this project. `scripts/common.py` locates all tables a
 python scripts/run_cgact_vectors.py
 python scripts/run_cgact_vectors.py --game   # CGACT clamp / COPY2 / SIZE-MEIDO terminal ops / RECTPAINT3 on game/euphoriaHD.exe (probes via game_map.instruction, gate off like the SDK harness) -> cgact_command_vectors_game.json + _diff.json
 python scripts/run_text_vectors.py
+python scripts/run_text_vectors.py --game   # glyph metrics / GDI object cache / page clear / click wait / newline / page-full prepass on game/euphoriaHD.exe -> text_state_vectors_game.json + _diff.json
 python scripts/run_bno_vectors.py
+python scripts/run_bno_vectors.py --game   # BNO default / ink-only / right-edge rejection / negative-x clamp / outline / two-glyph advance on game/euphoriaHD.exe -> bno_command_vectors_game.json + _diff.json
 python scripts/run_let_vectors.py
 python scripts/run_let_vectors.py --game   # LET stores (menu / window / KEYLAST / MOUSELAST byte slots, _TEXT slots, mouse-L counter states, INP slot) on game/euphoriaHD.exe -> let_command_vectors_game.json + _diff.json
 python scripts/run_flow_vectors.py
@@ -37,7 +39,7 @@ python scripts/run_reachability_vectors.py --game   # SAIDO / ROTATION kernel ou
 python scripts/run_rotation_vectors.py
 python scripts/run_rotation_vectors.py --game   # the 4380-case rotation table from the game kernel (0x434a64 -> 0x434544) -> rotation_vectors_game.tsv + rotation_vectors_game_diff.json
 python scripts/run_cgact_matrix.py
-python scripts/run_cgact_matrix.py --game   # the CGACT cases of the command matrix on game/euphoriaHD.exe (TEXT cases skipped: BNO harness) -> cgact_matrix_vectors_game.json + _diff.json
+python scripts/run_cgact_matrix.py --game   # the complete command matrix (TEXT/BNO cases included) on game/euphoriaHD.exe -> cgact_matrix_vectors_game.json + _diff.json
 python scripts/run_ea_sequences.py
 python scripts/run_flow_sequences.py
 python scripts/run_flow_sequences.py --game   # LOOP cycles, GOSUB->RETURN, cross-script GO, IFEND levels, guarded IFEND at depth 0, TASK Z insertion on game/euphoriaHD.exe -> flow_sequence_vectors_game.json + _diff.json

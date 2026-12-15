@@ -3186,13 +3186,20 @@
   },
   "text_after_image": {
     "return": 0,
+    "set": 1,
     "ink": [
       3,
       2,
       1,
       255
     ],
-    "right_half_unchanged": true,
+    "outline_at_8": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "changed_count": 72,
     "raster_calls": 1,
     "blit_calls": 9
   },
