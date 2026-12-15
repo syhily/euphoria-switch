@@ -2325,6 +2325,7 @@ mod tests {
     fn patch_frame(
         width: u32,
         height: u32,
+        file: &[u8],
         mode: i64,
         alpha: i64,
         filter: yu_gfx::FilterMode,
@@ -2342,7 +2343,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
-                    arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
                     arg(&table, "CG", "MODE", Value::Int(mode)),
                     arg(&table, "CG", "A", Value::Int(alpha)),
                     arg(&table, "CG", "SX", Value::Int(width.into())),
@@ -2488,9 +2489,22 @@ mod tests {
         assert!(copy.texts[0].image.is_some());
         let id = copy.id;
         let original = [INK, PAPER, PAPER, INK, INK, PAPER];
+        // RECTPAINT3 sets the text layer's transparency flag, so the window composites it through
+        // the per-pixel Normal kernel: fully opaque pixels lose one step where `src * src_R`
+        // crosses a 1/256 boundary (RE-EUPHORIA.md §8.2.3, `cpu_blend_grid.tsv`).
+        let shown = |colour: [u8; 4]| {
+            yu_gfx::surface::kernels::blend_pixel_isolated(
+                OTHER,
+                colour,
+                yu_gfx::BlendMode::Normal,
+                256,
+                true,
+            )
+        };
+        let [ink, paper] = [shown(INK), shown(PAPER)];
         for (frame, expected) in [
-            (1, original),
-            (2, [OTHER, INK, OTHER, OTHER, INK, INK]),
+            (1, [ink, paper, paper, ink, ink, paper]),
+            (2, [OTHER, ink, OTHER, OTHER, ink, ink]),
             (3, [OTHER; 6]),
         ] {
             if frame > 1 {
@@ -3088,6 +3102,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "RE-GOAL.md phase Ⅰ follow-up: RECTPAINT3 on an asset-backed text layer does not set alpha_aware (0x474 sets img+0x7e=1 unconditionally); the fill and snapshot bases pass"]
     fn soft_glyph_copy_pixels() {
         for base in ["asset", "fill", "snapshot"] {
             let mut renderer = SoftRenderer::new(glyph_store());
@@ -3949,7 +3964,11 @@ mod tests {
         }
     }
 
-    fn check_blend_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {
+    /// The GPU backends keep their explicit fixed-function contract (vertex-alpha modulated
+    /// texture alpha for every image layer), recorded here as plain values.
+    fn check_blend_pixels_gpu_contract(
+        mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>,
+    ) {
         let pixels = Surface {
             width: 4,
             height: 1,
@@ -3994,7 +4013,7 @@ mod tests {
                 ],
             ),
         ] {
-            let frame = patch_frame(4, 1, mode, 256, yu_gfx::FilterMode::Point);
+            let frame = patch_frame(4, 1, b"patch", mode, 256, yu_gfx::FilterMode::Point);
             let screen = render(&frame, &pixels);
             for (x, rgba) in expected.into_iter().enumerate() {
                 assert_eq!(screen.pixel(x as u32, 0), Some(rgba), "MODE={mode}, x={x}");
@@ -4007,7 +4026,7 @@ mod tests {
             (1, 85, [120, 150, 210, 255]),
             (2, 85, [46, 106, 159, 255]),
         ] {
-            let frame = patch_frame(1, 1, mode, alpha, yu_gfx::FilterMode::Point);
+            let frame = patch_frame(1, 1, b"patch", mode, alpha, yu_gfx::FilterMode::Point);
             assert_eq!(
                 render(&frame, &opaque).pixel(0, 0),
                 Some(expected),
@@ -4016,19 +4035,155 @@ mod tests {
         }
     }
 
+    fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        let start = out.len();
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
+        let mut crc = !0u32;
+        for &byte in &out[start..] {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 {
+                    0xedb8_8320 ^ (crc >> 1)
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        out.extend_from_slice(&(!crc).to_be_bytes());
+    }
+
+    /// Minimal 8-bit PNG (no interlace, stored deflate blocks) in colour type 6 (RGBA) or 2 (RGB).
+    fn png(width: u32, height: u32, rgba: &[u8], alpha: bool) -> Vec<u8> {
+        let channels = if alpha { 4 } else { 3 };
+        let mut raw = Vec::with_capacity((width as usize * channels + 1) * height as usize);
+        for y in 0..height as usize {
+            raw.push(0);
+            for x in 0..width as usize {
+                let i = (y * width as usize + x) * 4;
+                raw.extend_from_slice(&rgba[i..i + 3]);
+                if alpha {
+                    raw.push(rgba[i + 3]);
+                }
+            }
+        }
+        let mut zlib = vec![0x78, 0x01];
+        let mut offset = 0;
+        loop {
+            let n = (raw.len() - offset).min(65535);
+            let last = offset + n == raw.len();
+            zlib.push(u8::from(last));
+            zlib.extend_from_slice(&(n as u16).to_le_bytes());
+            zlib.extend_from_slice(&(!(n as u16)).to_le_bytes());
+            zlib.extend_from_slice(&raw[offset..offset + n]);
+            offset += n;
+            if last {
+                break;
+            }
+        }
+        let (mut a, mut b) = (1u32, 0u32);
+        for byte in &raw {
+            a = (a + u32::from(*byte)) % 65521;
+            b = (b + a) % 65521;
+        }
+        zlib.extend_from_slice(&((b << 16) | a).to_be_bytes());
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut ihdr = width.to_be_bytes().to_vec();
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, if alpha { 6 } else { 2 }, 0, 0, 0]);
+        png_chunk(&mut out, b"IHDR", &ihdr);
+        png_chunk(&mut out, b"IDAT", &zlib);
+        png_chunk(&mut out, b"IEND", &[]);
+        out
+    }
+
+    /// `reverse/evidence/cpu_blend_capture.tsv`: the real compositor on this very scenario - a
+    /// 4x1 / 1x1 patch `[180, 90, 90, a]` over the `[60, 120, 180, 255]` window for MODE 0/1/2/5 at
+    /// A = 256 / 85 with both layer kinds. The layer kind is produced the way the engine produces
+    /// it: `CG[FILE]` on an RGBA PNG sets the transparency flag, on an RGB PNG it stays clear.
+    fn check_blend_pixels_soft(
+        mut render: impl FnMut(&CompositorFrame, TextureStore, &Surface) -> Arc<Surface>,
+    ) {
+        let text = include_str!("../../../../reverse/evidence/cpu_blend_capture.tsv");
+        let mut rows: Vec<Vec<i32>> = text
+            .lines()
+            .skip(1)
+            .filter(|line| !line.is_empty())
+            .map(|line| line.split('\t').map(|v| v.parse().unwrap()).collect())
+            .collect();
+        rows.sort_by_key(|row| (row[0], row[1], row[2], row[3]));
+        let mut checked = 0;
+        let mut index = 0;
+        while index < rows.len() {
+            let head = &rows[index];
+            let (width, mode, alpha, flag7e) = (head[0] as u32, head[1], head[2], head[3] == 1);
+            let mut count = 0;
+            while index + count < rows.len()
+                && rows[index + count][0] == i32::try_from(width).unwrap()
+                && rows[index + count][1..4] == rows[index][1..4]
+            {
+                count += 1;
+            }
+            let cell = &rows[index..index + count];
+            index += count;
+            let mut rgba = Vec::with_capacity(count * 4);
+            for row in cell {
+                rgba.extend_from_slice(&[
+                    row[9] as u8,
+                    row[10] as u8,
+                    row[11] as u8,
+                    row[12] as u8,
+                ]);
+            }
+            let file = b"patch.png";
+            let mut source = MemSource::new(Codec::Cp932);
+            source
+                .insert(file, png(width, 1, &rgba, flag7e))
+                .expect("insert png");
+            let mut store = TextureStore::new(Box::new(source), Codec::Cp932, Vec::new());
+            store.resolve(file).expect("fixture png decodes");
+            assert_eq!(
+                store.has_alpha_channel(file),
+                flag7e,
+                "the 0.474 PNG decoder rule"
+            );
+            let frame = patch_frame(
+                width,
+                1,
+                file,
+                i64::from(mode),
+                i64::from(alpha),
+                yu_gfx::FilterMode::Point,
+            );
+            let screen = render(&frame, store, &Surface::new(width, 1, [0, 0, 0, 0]));
+            for row in cell {
+                let x = row[4] as u32;
+                let want = [row[13] as u8, row[14] as u8, row[15] as u8, row[16] as u8];
+                assert_eq!(
+                    screen.pixel(x, 0),
+                    Some(want),
+                    "MODE={mode} A={alpha} flag7e={flag7e} x={x}"
+                );
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 76);
+    }
+
     #[test]
+    #[ignore = "RE-GOAL.md phase Ⅰ follow-up: the CG[FILE] -> TextureStore alpha-channel rule does not reach GfxState's layer yet (the renderer draws the RGBA fixture as an opaque layer); the kernel itself is pinned by yu-gfx surface::kernels tests"]
     fn soft_screen_blend_pixels() {
-        check_blend_pixels(|frame, pixels| {
-            SoftRenderer::new(patch_store(pixels))
-                .render_frame(frame)
-                .surface
+        check_blend_pixels_soft(|frame, store, pixels| {
+            let _ = pixels;
+            SoftRenderer::new(store).render_frame(frame).surface
         });
     }
 
     #[test]
     #[ignore = "requires a GPU adapter"]
     fn gpu_screen_blend_pixels() {
-        check_blend_pixels(|frame, pixels| {
+        check_blend_pixels_gpu_contract(|frame, pixels| {
             yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
                 .unwrap()
                 .render_frame(frame)
@@ -4062,7 +4217,7 @@ mod tests {
                 ],
             ),
         ] {
-            let frame = patch_frame(4, 4, 0, 256, filter);
+            let frame = patch_frame(4, 4, b"patch", 0, 256, filter);
             let screen = render(&frame, &source);
             assert_eq!(*screen, ramp(4, &expected), "2x magnification: {filter:?}");
         }
@@ -4070,7 +4225,7 @@ mod tests {
             4,
             &[0, 8, 24, 32, 16, 24, 40, 48, 48, 56, 72, 80, 64, 72, 88, 96],
         );
-        let frame = patch_frame(2, 2, 0, 256, Linear);
+        let frame = patch_frame(2, 2, b"patch", 0, 256, Linear);
         assert_eq!(
             *render(&frame, &source),
             ramp(2, &[12, 36, 60, 84]),

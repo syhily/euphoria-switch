@@ -2,9 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_gfx::surface::composite::{
-    blend_normal_integer, blend_pixel, blend_pixel_shader, layer_alpha, mul255,
-};
+use yu_gfx::surface::composite::{blend_pixel_shader, layer_alpha, mul255};
+use yu_gfx::surface::kernels::RowKernel;
 use yu_gfx::{
     BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction,
     ImageOp, ImageTargetBase, Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw,
@@ -1511,12 +1510,23 @@ fn draw_op(
                 return;
             }
             let (x, y) = (group.layer.transform.x, group.layer.transform.y);
-            let alpha = layer_alpha(group.layer.alpha);
             let filter = frame.filter.mag;
             {
                 let image = ImageRef::from_surface(surface);
                 let (draw_w, draw_h) = scaled_dims(&group.layer, width, height);
-                draw_image(dst, image, x, y, draw_w, draw_h, alpha, mode, filter, None);
+                draw_image(
+                    dst,
+                    image,
+                    x,
+                    y,
+                    draw_w,
+                    draw_h,
+                    group.layer.alpha,
+                    mode,
+                    filter,
+                    None,
+                    group.layer.alpha_aware,
+                );
             }
             st.report.ops_drawn += 1;
         }
@@ -1733,7 +1743,6 @@ fn draw_transition(
     let filter = pick_filter(frame, from_ref.width, from_ref.height, width, height);
     let (x, y) = (layer.transform.x, layer.transform.y);
 
-    let alpha = ((f64::from(layer.alpha.clamp(0, 256)) * 255.0) / 256.0).round() as u8;
     let (draw_w, draw_h) = scaled_dims(layer, width, height);
     draw_image(
         dst,
@@ -1742,7 +1751,7 @@ fn draw_transition(
         y,
         draw_w,
         draw_h,
-        alpha,
+        layer.alpha,
         mode,
         filter,
         Some(TransitionMask {
@@ -1752,6 +1761,7 @@ fn draw_transition(
             layer_a: layer.alpha,
             transform: transition.mask_transform,
         }),
+        layer.alpha_aware,
     );
     st.report.ops_drawn += 1;
 }
@@ -1870,6 +1880,13 @@ fn draw_layer(
     };
 
     let (scale_x, scale_y) = layer.affine_scale();
+    // The 0.474 loader sets a layer's transparency flag from the decoded file (PNG colour type
+    // 4/6, 32-bit BMP) and CGACT effects update it afterwards; `alpha_aware` tracks the effects.
+    let pixel_alpha = layer.alpha_aware
+        || match &layer.texture {
+            TextureRef::Asset(key) => textures.has_alpha_channel(key),
+            _ => false,
+        };
 
     let override_ok = st
         .override_bases
@@ -1892,10 +1909,11 @@ fn draw_layer(
                 y,
                 draw_w,
                 draw_h,
-                layer_alpha(layer.alpha),
+                layer.alpha,
                 mode,
                 filter,
                 None,
+                pixel_alpha,
             );
         }
         st.report.ops_drawn += 1;
@@ -1928,10 +1946,11 @@ fn draw_layer(
                         y,
                         f64::from(width) * scale_x,
                         f64::from(height) * scale_y,
-                        layer_alpha(layer.alpha),
+                        layer.alpha,
                         mode,
                         filter,
                         None,
+                        pixel_alpha,
                     );
                 }
                 st.report.ops_drawn += 1;
@@ -1957,10 +1976,11 @@ fn draw_layer(
                         y,
                         f64::from(width) * scale_x,
                         f64::from(height) * scale_y,
-                        layer_alpha(layer.alpha),
+                        layer.alpha,
                         mode,
                         filter,
                         None,
+                        pixel_alpha,
                     );
                 }
                 st.report.ops_drawn += 1;
@@ -1986,10 +2006,11 @@ fn draw_layer(
                     y,
                     f64::from(width) * scale_x,
                     f64::from(height) * scale_y,
-                    layer_alpha(layer.alpha),
+                    layer.alpha,
                     mode,
                     filter,
                     None,
+                    pixel_alpha,
                 );
             }
             st.report.ops_drawn += 1;
@@ -2010,10 +2031,11 @@ fn draw_layer(
                     y,
                     f64::from(width) * scale_x,
                     f64::from(height) * scale_y,
-                    layer_alpha(layer.alpha),
+                    layer.alpha,
                     mode,
                     frame.filter.mag,
                     None,
+                    pixel_alpha,
                 );
             }
             st.report.ops_drawn += 1;
@@ -2038,10 +2060,11 @@ fn draw_layer(
                     y,
                     f64::from(width) * scale_x,
                     f64::from(height) * scale_y,
-                    layer_alpha(layer.alpha),
+                    layer.alpha,
                     mode,
                     filter,
                     None,
+                    pixel_alpha,
                 );
             }
             st.report.ops_drawn += 1;
@@ -2308,11 +2331,22 @@ fn draw_image(
     y: f64,
     dest_width: f64,
     dest_height: f64,
-    alpha: u8,
+    layer_a: i16,
     blend: BlendMode,
     filter: FilterMode,
     transition: Option<TransitionMask<'_>>,
+    pixel_alpha: bool,
 ) {
+    if layer_a == 0 {
+        return;
+    }
+    // Transition (masked) draws keep the shader-stage coverage contract; plain draws go through
+    // the 0.474 kernels with the raw layer alpha and never use this value.
+    let alpha = if transition.is_some() {
+        ((f64::from(layer_a.clamp(0, 256)) * 255.0) / 256.0).round() as u8
+    } else {
+        layer_alpha(layer_a)
+    };
     if dest_width == 0.0
         || dest_height == 0.0
         || image.width == 0
@@ -2347,7 +2381,7 @@ fn draw_image(
     let dest_w_u = width as u32;
     let dest_h_u = height as u32;
     let direct = integral && dest_w_u == image.width && dest_h_u == image.height;
-    if direct && transition.is_none() && blend.engine_effective() == BlendMode::Normal {
+    if direct && transition.is_none() && blend == BlendMode::Normal {
         draw_direct_normal(
             dst,
             image,
@@ -2355,7 +2389,8 @@ fn draw_image(
             top as i64,
             flip_x,
             flip_y,
-            alpha,
+            layer_a,
+            pixel_alpha,
             (clip_x0, clip_y0, clip_x1, clip_y1),
         );
         return;
@@ -2363,6 +2398,15 @@ fn draw_image(
 
     let shader_stage = transition.is_some();
     for py in clip_y0..clip_y1 {
+        // One 0.474 kernel call per row: the path of each pixel (scalar head/tail or MMX pair)
+        // follows from the row's byte offset in the (8-byte aligned) buffer.
+        let mut kernel = RowKernel::new(
+            blend,
+            layer_a,
+            pixel_alpha,
+            ((py * i64::from(dst.width) + clip_x0) * 4) as usize,
+            (clip_x1 - clip_x0) as usize,
+        );
         for px in clip_x0..clip_x1 {
             let dxf = if flip_x {
                 x - (px as f64 + 0.5)
@@ -2390,7 +2434,6 @@ fn draw_image(
             } else {
                 sample_subpixel(image, dxf, dyf, dest_width, dest_height, filter)
             };
-            let layer_a = alpha;
             let alpha = match transition {
                 Some(mask) => {
                     // dxf and dyf are pixel centres, even for integral destinations.
@@ -2447,7 +2490,7 @@ fn draw_image(
             let out = if shader_stage {
                 blend_pixel_shader(dst_px, src, src_alpha, blend)
             } else {
-                blend_pixel(dst_px, src, layer_a, src_alpha, blend)
+                kernel.blend(dst_px, src)
             };
             dst.set_pixel(dst_x, dst_y, out);
         }
@@ -2462,7 +2505,8 @@ fn draw_direct_normal(
     top: i64,
     flip_x: bool,
     flip_y: bool,
-    alpha: u8,
+    layer_a: i16,
+    pixel_alpha: bool,
     clip: (i64, i64, i64, i64),
 ) {
     let (clip_x0, clip_y0, clip_x1, clip_y1) = clip;
@@ -2474,6 +2518,13 @@ fn draw_direct_normal(
         } else {
             py - top
         };
+        let mut kernel = RowKernel::new(
+            BlendMode::Normal,
+            layer_a,
+            pixel_alpha,
+            ((py * i64::from(dst.width) + clip_x0) * 4) as usize,
+            (clip_x1 - clip_x0) as usize,
+        );
         for px in clip_x0..clip_x1 {
             let sx = if flip_x {
                 image.width as i64 - 1 - (px - left)
@@ -2481,15 +2532,10 @@ fn draw_direct_normal(
                 px - left
             };
             let src_index = ((sy as usize * src_stride) + sx as usize) * 4;
-            let src_alpha = mul255(image.rgba[src_index + 3], alpha);
-            if src_alpha == 0 {
-                continue;
-            }
             let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
-            let target = &mut dst.rgba[dst_index..dst_index + 4];
             let src = image.rgba[src_index..src_index + 4].try_into().unwrap();
-            let result = blend_normal_integer((*target).try_into().unwrap(), src, src_alpha);
-            target.copy_from_slice(&result);
+            let out = kernel.blend(dst.rgba[dst_index..dst_index + 4].try_into().unwrap(), src);
+            dst.rgba[dst_index..dst_index + 4].copy_from_slice(&out);
         }
     }
 }
@@ -2661,6 +2707,8 @@ pub fn frame_has_drawable_output(frame: &CompositorFrame) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
+    use yu_gfx::surface::composite::blend_pixel;
 
     #[test]
     fn blend_normal_uses_source_alpha_squared_for_alpha_channel() {
@@ -2683,31 +2731,31 @@ mod tests {
     }
 
     #[test]
-    fn direct_normal_integer_blend_matches_generic() {
+    fn direct_normal_matches_row_kernel() {
         for value in [0, 1, 127, 128, 254, 255] {
-            for alpha in [0, 1, 127, 128, 254, 255] {
-                let src = [value, 255 - value, value / 2, value];
-                let dst = [255 - value, value, 200, 255 - value];
-                let src_alpha = mul255(src[3], alpha);
-                let mut surface = Surface::new(1, 1, dst);
-                draw_direct_normal(
-                    &mut surface,
-                    ImageRef {
-                        width: 1,
-                        height: 1,
-                        rgba: &src,
-                    },
-                    0,
-                    0,
-                    false,
-                    false,
-                    alpha,
-                    (0, 0, 1, 1),
-                );
-                assert_eq!(
-                    surface.rgba,
-                    blend_pixel(dst, src, alpha, src_alpha, BlendMode::Normal)
-                );
+            for layer_a in [0i16, 1, 127, 128, 254, 255, 256] {
+                for pixel_alpha in [false, true] {
+                    let src = [value, 255 - value, value / 2, value];
+                    let dst = [255 - value, value, 200, 255 - value];
+                    let mut surface = Surface::new(1, 1, dst);
+                    draw_direct_normal(
+                        &mut surface,
+                        ImageRef {
+                            width: 1,
+                            height: 1,
+                            rgba: &src,
+                        },
+                        0,
+                        0,
+                        false,
+                        false,
+                        layer_a,
+                        pixel_alpha,
+                        (0, 0, 1, 1),
+                    );
+                    let mut kernel = RowKernel::new(BlendMode::Normal, layer_a, pixel_alpha, 0, 1);
+                    assert_eq!(surface.rgba, kernel.blend(dst, src), "A={layer_a}");
+                }
             }
         }
     }
@@ -2760,6 +2808,107 @@ mod tests {
             blend_pixel(dst, src, 255, 255, BlendMode::Exclusion),
             [143, 132, 172, 0]
         );
+    }
+
+    /// `reverse/evidence/cpu_blend_grid.tsv`: every mode × grey level × layer alpha (0, 1, 64, 127,
+    /// 128, 129, 192, 255, 256) × pixel alpha × flag7e on a 2x2 group through the renderer's own
+    /// per-pixel entry (`draw_image` on 2x2 surfaces; every pixel takes the MMX path there).
+    #[test]
+    fn draw_image_matches_0474_compositor_grid() {
+        let text = include_str!("../../../../../reverse/evidence/cpu_blend_grid.tsv");
+        let mut checked = 0;
+        for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
+            let row: Vec<i32> = line.split('\t').map(|v| v.parse().unwrap()).collect();
+            let [m, dst, src, a, sa, flag7e] = <[i32; 6]>::try_from(row[..6].to_vec()).unwrap();
+            let mode = BlendMode::from_code(i64::from(m)).unwrap();
+            let want = [row[6] as u8, row[7] as u8, row[8] as u8, row[9] as u8];
+            for pixel_alpha in [flag7e == 1] {
+                let mut surface = Surface::new(2, 2, [dst as u8, dst as u8, dst as u8, 255]);
+                let source = vec![src as u8, src as u8, src as u8, sa as u8].repeat(4);
+                draw_image(
+                    &mut surface,
+                    ImageRef {
+                        width: 2,
+                        height: 2,
+                        rgba: &source,
+                    },
+                    0.0,
+                    0.0,
+                    2.0,
+                    2.0,
+                    a as i16,
+                    mode,
+                    FilterMode::Point,
+                    None,
+                    pixel_alpha,
+                );
+                for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    assert_eq!(
+                        surface.pixel(x, y).unwrap(),
+                        want,
+                        "grid {line} at ({x},{y})"
+                    );
+                }
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 23040);
+    }
+
+    /// `reverse/evidence/cpu_blend_rows.tsv`: the 7x5 group / 5x4 source at (1,1) probe, i.e. the
+    /// scalar head and tail pixels and the row-to-row alignment flip, through `draw_image`.
+    #[test]
+    fn draw_image_matches_0474_compositor_rows() {
+        let text = include_str!("../../../../../reverse/evidence/cpu_blend_rows.tsv");
+        let meta = include_str!("../../../../../reverse/evidence/cpu_blend_rows.json");
+        assert!(meta.contains("\"group\":[7,5]") && meta.contains("\"src\":[5,4,1,1]"));
+        let mut cells: BTreeMap<(i32, i32, i32), Vec<Vec<i32>>> = BTreeMap::new();
+        for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
+            let row: Vec<i32> = line.split('\t').map(|v| v.parse().unwrap()).collect();
+            cells.entry((row[0], row[1], row[2])).or_default().push(row);
+        }
+        let mut checked = 0;
+        for ((m, a, flag7e), rows) in &cells {
+            let mode = BlendMode::from_code(i64::from(*m)).unwrap();
+            let mut dst = Surface::new(7, 5, [0, 0, 0, 0]);
+            let mut source = vec![0u8; 5 * 4 * 4];
+            for row in rows {
+                let (x, y) = (row[3] as u32, row[4] as u32);
+                let d: Vec<u8> = row[5..9].iter().map(|v| *v as u8).collect();
+                let s: Vec<u8> = row[9..13].iter().map(|v| *v as u8).collect();
+                // Every group pixel carries the recorded destination pattern; the source image is
+                // the recorded 5x4 block.
+                let idx = (((y * 7 + x) * 4) as usize)..(((y * 7 + x) * 4 + 4) as usize);
+                dst.rgba[idx].copy_from_slice(&d);
+                let sidx = (((y - 1) * 5 + (x - 1)) * 4) as usize
+                    ..(((y - 1) * 5 + (x - 1)) * 4 + 4) as usize;
+                source[sidx].copy_from_slice(&s);
+            }
+            draw_image(
+                &mut dst,
+                ImageRef {
+                    width: 5,
+                    height: 4,
+                    rgba: &source,
+                },
+                1.0,
+                1.0,
+                5.0,
+                4.0,
+                *a as i16,
+                mode,
+                FilterMode::Point,
+                None,
+                *flag7e == 1,
+            );
+            for row in rows {
+                let (x, y) = (row[3] as u32, row[4] as u32);
+                let want = [row[13] as u8, row[14] as u8, row[15] as u8, row[16] as u8];
+                assert_eq!(dst.pixel(x, y).unwrap(), want, "rows {row:?}");
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 1200);
     }
 
     #[test]

@@ -249,16 +249,27 @@ fn alpha_boundaries(gpu: bool) {
         check_state(&gfx).unwrap();
         let id = yu_gfx::path::normalize(b"A", None, false).path;
         assert_eq!(i64::from(gfx.layer(&id).unwrap().alpha), alpha);
+        // Software: the 0.474 opaque Normal kernel on a one-pixel row (scalar path, RE-EUPHORIA.md
+        // §8.2.3): `dst + ((src - dst) * A >> 8)`, so A = 1 leaves black black and A = 255 gives 254.
+        let expected_soft = yu_gfx::surface::kernels::RowKernel::new(
+            yu_gfx::BlendMode::Normal,
+            alpha as i16,
+            false,
+            0,
+            1,
+        )
+        .blend([0, 0, 0, 255], [255, 255, 255, 255]);
+        // GPU: the explicit fixed-function contract keeps `min(A, 255)`.
         let value = alpha.min(255) as u8;
-        let expected = [value, value, value, 255];
+        let expected_gpu = [value, value, value, 255];
         let snapshot = gfx.frame();
         let out = runner.soft.render_frame(&snapshot);
         check_report(&out.report).unwrap();
-        assert_eq!(out.surface.rgba, expected, "software A={alpha}");
+        assert_eq!(out.surface.rgba, expected_soft, "software A={alpha}");
         if let Some(gpu) = &mut runner.gpu {
             let out = gpu.render_frame(&snapshot).unwrap();
             check_report(&out.report).unwrap();
-            assert_eq!(out.surface.rgba, expected, "GPU A={alpha}");
+            assert_eq!(out.surface.rgba, expected_gpu, "GPU A={alpha}");
         }
     }
 }

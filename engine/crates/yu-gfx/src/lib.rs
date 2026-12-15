@@ -44,3 +44,6 @@ pub use text::{
     TextGlyphStyle, TextImage, TextLayoutFrame, TextRun, TextStroke, TextStyle,
 };
 pub use transition::{MaskTransform, TransitionDraw};
+
+#[cfg(test)]
+pub(crate) mod test_evidence;

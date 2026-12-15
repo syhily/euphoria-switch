@@ -75,3 +75,6 @@ impl From<&str> for Failure {
 pub type CliResult<T> = Result<T, Failure>;
 
 mod sjis_remap;
+
+#[cfg(test)]
+pub(crate) mod test_evidence;

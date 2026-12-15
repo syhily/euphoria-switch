@@ -1,0 +1,15 @@
+normal_frame.events	["pre_tick_0x41208c","vm_scheduler_0x404208#1","ea_flush_0x426c74(W)","ea_flush_0x426c74(A)","window_compose_0x408618","compose_0x421911","frame_pace_0x412644","fullscreen_menu_0x412748","window_present_0x40f424","present_0x40f538(px0=[5, 10, 15, 128])","fps_draw_inc_0x412858","dirty_clear_tree_0x412864(W)","dirty_clear_tree_0x412864(A)"]
+normal_frame.dirty_after_clear.valid_48	0
+normal_frame.dirty_after_clear.subtree_4a	0
+normal_frame.a_live_alpha	128
+rerun_flag_0x7e06c0.events	["pre_tick_0x41208c","vm_scheduler_0x404208#1","vm_scheduler_0x404208#2","ea_flush_0x426c74(W)","ea_flush_0x426c74(A)","window_compose_0x408618","compose_0x421911","frame_pace_0x412644","fullscreen_menu_0x412748","window_present_0x40f424","present_0x40f538(px0=[10, 20, 30, 255])","fps_draw_inc_0x412858","dirty_clear_tree_0x412864(W)","dirty_clear_tree_0x412864(A)"]
+rerun_flag_0x7e06c0.vm_runs	2
+frame_skip_0x5b3600.events	["pre_tick_0x41208c","vm_scheduler_0x404208#1","ea_flush_0x426c74(W)","ea_flush_0x426c74(A)","frame_pace_0x412644","fullscreen_menu_0x412748"]
+frame_skip_0x5b3600.a_live_alpha	64
+frame_skip_0x5b3600.dirty_preserved.valid_48	1
+frame_skip_0x5b3600.dirty_preserved.subtree_4a	1
+frame_skip_0x5b3600.next_skip_flag	0
+group_sxsy_early_commit_and_compose.events_during_cg_group_sx	["ea_flush_0x426c74(W)","ea_flush_0x426c74(A)","ea_flush_0x426c74(C)","compose_0x421911"]
+group_sxsy_early_commit_and_compose.child_live_alpha_after_cg	128
+group_sxsy_early_commit_and_compose.group_size	[3,2]
+group_sxsy_early_commit_and_compose.group_pixel0	[50,50,50,128]

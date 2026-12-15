@@ -66,7 +66,7 @@ struct PrefetchJob {
 }
 
 enum PrefetchOutcome {
-    Decoded(Result<Texture, String>),
+    Decoded(Result<Texture, String>, bool),
     ReadFailed,
 }
 
@@ -80,6 +80,7 @@ struct Prefetched {
     tex: std::rc::Rc<Texture>,
     resolved: Vec<u8>,
     used: u64,
+    alpha_channel: bool,
 }
 
 struct PrefetchWorker {
@@ -124,6 +125,7 @@ pub struct TextureStore {
     failed_entries: usize,
 
     trim_bounds: FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>,
+    alpha_channel: FxHashSet<Vec<u8>>,
 
     fresh: FxHashSet<CacheKey>,
 
@@ -226,6 +228,7 @@ impl TextureStore {
             clock: 0,
             failed_entries: 0,
             trim_bounds: FxHashMap::default(),
+            alpha_channel: FxHashSet::default(),
             fresh: FxHashSet::default(),
             evicted: 0,
             evicted_keys: Vec::new(),
@@ -262,7 +265,7 @@ impl TextureStore {
                                 .unwrap_or_else(|_| {
                                     Err("prefetch decode thread panicked".to_string())
                                 });
-                            PrefetchOutcome::Decoded(result)
+                            PrefetchOutcome::Decoded(result, source_has_alpha_channel(&bytes))
                         }
                         Err(_) => PrefetchOutcome::ReadFailed,
                     };
@@ -388,7 +391,7 @@ impl TextureStore {
         }
         for result in done {
             match result.outcome {
-                PrefetchOutcome::Decoded(Ok(texture)) => {
+                PrefetchOutcome::Decoded(Ok(texture), alpha_channel) => {
                     if self.cache.contains_key(result.key.as_slice()) {
                         self.prefetch_dropped += 1;
                         continue;
@@ -403,6 +406,7 @@ impl TextureStore {
                         tex: std::rc::Rc::new(texture),
                         resolved: result.resolved,
                         used: self.prefetch_clock,
+                        alpha_channel,
                     };
                     if let Some(old) = self.prefetch_pool.insert(result.key, entry) {
                         self.prefetch_bytes =
@@ -412,7 +416,7 @@ impl TextureStore {
                     self.evict_prefetch();
                 }
 
-                PrefetchOutcome::Decoded(Err(_)) => self.prefetch_errors += 1,
+                PrefetchOutcome::Decoded(Err(_), _) => self.prefetch_errors += 1,
                 PrefetchOutcome::ReadFailed => {}
             }
         }
@@ -466,6 +470,7 @@ impl TextureStore {
         self.decoded += 1;
         self.prefetch_hits += 1;
         let resolved: CacheKey = std::rc::Rc::from(entry.resolved.as_slice());
+        self.set_alpha_channel(key, entry.alpha_channel);
         self.insert_cached(
             std::rc::Rc::from(key),
             Cached {
@@ -474,6 +479,22 @@ impl TextureStore {
             },
         );
         true
+    }
+
+    fn set_alpha_channel(&mut self, key: &[u8], present: bool) {
+        if present {
+            self.alpha_channel.insert(key.to_vec());
+        } else {
+            self.alpha_channel.remove(key);
+        }
+    }
+
+    /// Whether the decoded source of `key` carries an alpha channel: the 0.474 PNG decoder
+    /// (`0x4259fe`) sets the layer's transparency flag for colour types 4 and 6 only and forces
+    /// alpha 255 for every other PNG; 32-bit BMPs set it too (`0x425d8e`). Raw inserts and
+    /// generated textures have no source channel and report `false`.
+    pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
+        self.alpha_channel.contains(key)
     }
 
     pub fn set_name_fallback(&mut self, enabled: bool) {
@@ -809,6 +830,20 @@ impl TextureStore {
         self.movie_frame_keyed(asset, frame, &key)
     }
 
+    /// `insert_rgba` for a source that carries an alpha channel: the 0.474 loader would set the
+    /// layer's transparency flag for such a file (32-bit BMP, RGBA PNG).
+    pub fn insert_rgba_with_alpha_channel(
+        &mut self,
+        key: &[u8],
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    ) -> Option<Vec<u8>> {
+        let spare = self.insert_rgba(key, width, height, rgba);
+        self.set_alpha_channel(key, true);
+        spare
+    }
+
     pub fn insert_rgba(
         &mut self,
         key: &[u8],
@@ -818,6 +853,7 @@ impl TextureStore {
     ) -> Option<Vec<u8>> {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
         let spare = self.take_rgba_vec(key);
+        self.set_alpha_channel(key, false);
         let texture = std::rc::Rc::new(Texture {
             width,
             height,
@@ -1174,6 +1210,7 @@ impl TextureStore {
         match decoded {
             Ok(texture) => {
                 self.decoded += 1;
+                self.set_alpha_channel(key, source_has_alpha_channel(&bytes));
                 Cached {
                     resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Ok(std::rc::Rc::new(texture)),
@@ -1753,6 +1790,19 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     } else {
         None
     }
+}
+
+/// Source-level alpha channel of an encoded image, as the 0.474 decoders decide the layer's
+/// transparency flag: PNG colour type 4 (grey + alpha) or 6 (RGBA) at IHDR byte 25, or a BMP
+/// whose `BITMAPINFOHEADER` declares 32 bits per pixel.
+fn source_has_alpha_channel(bytes: &[u8]) -> bool {
+    if bytes.len() >= 26 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
+        return matches!(bytes[25], 4 | 6);
+    }
+    if bytes.len() >= 30 && bytes.starts_with(b"BM") {
+        return bytes[28] == 32 && bytes[29] == 0;
+    }
+    false
 }
 
 fn decode_asset(bytes: &[u8], tuning: RenderTuning) -> Result<Texture, String> {

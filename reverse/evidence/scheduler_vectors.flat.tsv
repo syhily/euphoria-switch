@@ -1,0 +1,21 @@
+base_order	["C","B","A"]
+wait_frames.frames.0.wait_before	2
+wait_frames.frames.0.order	["C","A"]
+wait_frames.frames.0.wait_after	1
+wait_frames.frames.1.wait_before	1
+wait_frames.frames.1.order	["C","B","A"]
+wait_frames.frames.1.wait_after	0
+wait_frames.frames.2.wait_before	0
+wait_frames.frames.2.order	["C","B","A"]
+wait_frames.frames.2.wait_after	0
+click_wait.order	["C","A"]
+click_wait.waiting_task_remains_current	false
+frame_timestamp_skip.order	["C","A"]
+frame_timestamp_skip.skipped	"B"
+frame_timestamp_skip.global_timestamp	[2,0]
+taskend_unlink.head	"A"
+taskend_unlink.after_head	"C"
+taskend_unlink.count	2
+new_task_first_run.order	["C","B","A","D"]
+new_task_first_run.insertion	"head"
+new_task_first_run.first_run	"end of the current scheduler pass after older tasks"

@@ -8749,6 +8749,24 @@ impl GfxState {
     }
 
     fn push_image_log(&mut self, op: ImageOp) {
+        // 0.474 marks the image's transparency flag (`img + 0x7e`) when a RECTPAINT variant
+        // with a colour `SET` or a resize runs, whatever path later produces the pixels
+        // (RE-EUPHORIA.md §7.7); layers whose ops stay deferred (text chains, baked assets)
+        // would otherwise keep drawing as opaque.
+        let marks_alpha = (matches!(
+            op.action,
+            ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
+        ) && op
+            .set
+            .as_ref()
+            .and_then(EngineValue::as_int)
+            .is_some_and(|v| v >= 2))
+            || op.action.is_resize();
+        if marks_alpha {
+            if let Some(node) = self.nodes.get_mut(op.target.as_ref().unwrap_or(&op.source)) {
+                Arc::make_mut(&mut node.layer).alpha_aware = true;
+            }
+        }
         self.supersede_image_op(&op);
         self.supersede_full_paint(&op);
         if self.image_log.len() >= MAX_OP_LOG {

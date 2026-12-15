@@ -19,3 +19,6 @@ pub use meta::AudioMeta;
 pub use state::{
     DecodeStats, FileType, Layer, PlayState, PrewarmedStream, QueryField, SoundCommand, SoundState,
 };
+
+#[cfg(test)]
+pub(crate) mod test_evidence;

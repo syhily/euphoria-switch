@@ -26,6 +26,8 @@
 
 验收：`grep -rn 'fn .*0474\|fn .*unicorn' engine/crates` 列出的测试，期望值全部来自 `reverse/evidence/`；`reverse/README.md` 列出的每个证据文件都有对应的 Rust 测试名；`SHA256SUMS` 变化时测试必须能感知（改一个字节即失败，抽 3 个文件验证）。
 
+**进度（2026-12-15）**：CPU 合成器混合内核已完整闭合——`run_cpu_blend_grid.py` 产出 `cpu_blend_grid/rows/capture`（24 316 个引擎像素，MMX 分发与现代 CPU 一致），`blend_reference.py` 整数参考 0 偏差，`yu-gfx::surface::kernels::RowKernel` 0 偏差并接入 `soft/render.rs`；发现并修正：Lighten/Darken 为 `lerp` 形式、Subtract 为 `max(src−dst,0)`、不透明内核会改写 alpha 通道、MMX 逐像素 Normal 的 R 分量泄漏（完全不透明像素也降 1）、Screen 满效内核的寄存器残留、MODE 4/8 有独立内核（移植此前映射为 Normal）。遗留两项（已标 ignore 并写明原因）：`CG[FILE]` 的 alpha 通道规则尚未进入 GfxState 层合成（`surface/composite.rs` 仍为旧浮点混合）；asset 基底的文字层 RECTPAINT3 不设置 `alpha_aware`。GPU 固定函数路径与引擎的结构性偏差（Lighten/Darken/Subtract/alpha 通道）记入 RE-EUPHORIA.md §15，待重新开放。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

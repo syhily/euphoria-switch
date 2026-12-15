@@ -1,5 +1,6 @@
 pub mod composite;
 pub mod glyph;
+pub mod kernels;
 pub mod merge;
 pub mod rotation;
 pub mod scale;

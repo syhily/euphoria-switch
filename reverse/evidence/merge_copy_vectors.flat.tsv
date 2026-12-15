@@ -1,0 +1,15 @@
+opaque_region.direction	"ID(A) source -> ID2(B) target"
+opaque_region.kernel_calls	["0x43605c","0x402444","0x402444","0x402444"]
+opaque_region.changed_indices	[5,6,7,9,10,11,13,14,15]
+opaque_region.changed_pixel	[200,100,50,255]
+opaque_region.outside_unchanged	true
+dual_alpha_dispatch.source_alpha	128
+dual_alpha_dispatch.target_alpha	255
+dual_alpha_dispatch.kernel_calls	["0x402340","0x402340","0x402340","0x402340"]
+dual_alpha_dispatch.official	[87,70,65,254]
+dual_alpha_dispatch.formula	[87,70,65,254]
+copy2_freeze.copied_pixel	[11,22,33,44]
+copy2_freeze.source_overwrite_ignored	true
+copy2_freeze.source_destroy_ignored	true
+copy2_freeze.same_name_rebind_ignored	true
+copy2_freeze.site_count	90

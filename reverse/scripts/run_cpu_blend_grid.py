@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""CPU compositor blend grid (RE-EUPHORIA.md §8.2): every blend mode Euphoria uses on a full
+(dst, src, layer alpha, pixel alpha, flag7e) grid, executed on the real compositor (0x421911) with
+the real worker/blend kernels. Output: reverse/evidence/cpu_blend_grid.json (flattened by
+flatten_evidence.py) — the data the per-mode integer formulas in yu-gfx::surface::composite are
+fitted and pinned against.
+
+Each compose draws an opaque grey dst (alpha 255) at z=10 and a grey src at z=20 with the given
+alpha/flag7e/mode on a 2x2 group; the recorded value is output pixel 0 (BGRA as the engine stores it).
+One Compositor instance is reused: the src pixels/alpha/flag7e/mode are rewritten in place and every
+node re-marked dirty before each compose (`--check N` re-runs N spread-out cells on a fresh instance
+and requires identical output, so reuse cannot hide state).
+"""
+import json
+import random
+import struct
+import sys
+
+from common import EVIDENCE_ROOT
+from uc_compositor import Compositor
+
+MODES = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
+VALUES = (0, 32, 64, 100, 128, 150, 200, 255)
+ALPHAS = (0, 1, 64, 127, 128, 129, 192, 255, 256)
+PIXEL_ALPHAS = (64, 255)
+
+# Row-shaped probe: 7x5 group, 5x4 coloured source at (1,1).  Odd width leaves a scalar tail
+# pixel on every row and the odd x offset flips the 8-byte alignment of the row start from row
+# to row, so both the MMX and the scalar head/tail paths of every kernel are exercised, with
+# source red / pixel alpha / destination alpha varying per pixel.
+ROWS_W, ROWS_H = 7, 5
+ROWS_SRC_W, ROWS_SRC_H, ROWS_SRC_X, ROWS_SRC_Y = 5, 4, 1, 1
+ROWS_ALPHAS = (128, 200, 256)
+
+
+def dst_pixel(x, y):
+    return [(x * 37 + y * 11) & 255, (x * 53 + y * 29) & 255, (x * 97 + y * 13) & 255, 255 if (x + y) % 3 else 200]
+
+
+def src_pixel(x, y):
+    return [(x * 71 + y * 3) & 255, (x * 19 + y * 47) & 255, (x * 139 + y * 23) & 255, (x * 61 + y * 17) & 255]
+
+
+def cells():
+    for mode in MODES:
+        for dst in VALUES:
+            for src in VALUES:
+                for alpha in ALPHAS:
+                    for sa in PIXEL_ALPHAS:
+                        for flag7e in (0, 1):
+                            yield (mode, dst, src, alpha, sa, flag7e)
+
+
+def fresh_compose(cell):
+    mode, dst, src, alpha, sa, flag7e = cell
+    c = Compositor()
+    c.add_node("W", None, 2, 2, is_group=True)
+    c.add_node("D", "W", 2, 2, z=10, pixels=[(dst, dst, dst, 255)] * 4, flag7e=0)
+    c.add_node("S", "W", 2, 2, z=20, pixels=[(src, src, src, sa)] * 4, flag7e=flag7e, alpha=alpha, mode=mode)
+    c.mark_full_dirty("W")
+    px, _ = c.compose("W")
+    return list(px[0])
+
+
+def run(cells_to_run, check=0):
+    c = Compositor()
+    c.add_node("W", None, 2, 2, is_group=True)
+    c.add_node("D", "W", 2, 2, z=10, pixels=[(0, 0, 0, 255)] * 4, flag7e=0)
+    s_node, s_img = c.add_node("S", "W", 2, 2, z=20, pixels=[(0, 0, 0, 255)] * 4, flag7e=0, alpha=256, mode=0)
+    d_node = c.nodes["D"]
+    d_buf = c.r32(c.r32(d_node + 0x34) + 0x90)
+    s_buf = c.r32(s_img + 0x90)
+    results = []
+    for cell in cells_to_run:
+        mode, dst, src, alpha, sa, flag7e = cell
+        c.u.mem_write(d_buf, bytes([dst, dst, dst, 255]) * 4)
+        c.u.mem_write(s_buf, bytes([src, src, src, sa]) * 4)
+        c.u.mem_write(s_img + 0x78, struct.pack("<h", alpha))
+        c.u.mem_write(s_img + 0x7E, bytes([flag7e, mode]))
+        for name in ("D", "S"):
+            c.mark_full_dirty(name)
+        # Real CG update path: the changed layer's dirty rect is propagated to its ancestors
+        # (0x408320) and the window is then re-presented over its full dirty rect.
+        for node in (d_node, s_node):
+            c.call_reg(0x408320, eax=node)
+        c.mark_full_dirty("W")
+        px, _ = c.compose("W")
+        results.append([*cell, *px[0]])
+    if check:
+        rng = random.Random(474)
+        picked = rng.sample(results, min(check, len(results)))
+        for row in picked:
+            expect = fresh_compose(row[:6])
+            if expect != row[6:]:
+                raise SystemExit(f"reuse diverges on {row[:6]}: reused {row[6:]} fresh {expect}")
+        print(f"reuse check: {len(picked)} cells identical on a fresh instance")
+    return results
+
+
+def run_rows():
+    """One Compositor; the source pixels/alpha/flag7e/mode are rewritten per cell like `run`."""
+    c = Compositor()
+    c.add_node("W", None, ROWS_W, ROWS_H, is_group=True)
+    c.add_node(
+        "D",
+        "W",
+        ROWS_W,
+        ROWS_H,
+        z=10,
+        pixels=[dst_pixel(x, y) for y in range(ROWS_H) for x in range(ROWS_W)],
+        flag7e=0,
+    )
+    s_node, s_img = c.add_node(
+        "S",
+        "W",
+        ROWS_SRC_W,
+        ROWS_SRC_H,
+        z=20,
+        x=ROWS_SRC_X,
+        y=ROWS_SRC_Y,
+        pixels=[src_pixel(x, y) for y in range(ROWS_SRC_H) for x in range(ROWS_SRC_W)],
+        flag7e=0,
+        alpha=256,
+        mode=0,
+    )
+    s_buf = c.r32(s_img + 0x90)
+    d_node = c.nodes["D"]
+    base = c.r32(c.r32(c.nodes["W"] + 0x34) + 0x90)
+    assert base % 8 == 0, "group buffer must start 8-byte aligned for the row-parity model"
+    rows = []
+    for mode in MODES:
+        for alpha in ROWS_ALPHAS:
+            for flag7e in (0, 1):
+                c.u.mem_write(s_img + 0x78, struct.pack("<h", alpha))
+                c.u.mem_write(s_img + 0x7E, bytes([flag7e, mode]))
+                for name in ("D", "S"):
+                    c.mark_full_dirty(name)
+                for node in (d_node, s_node):
+                    c.call_reg(0x408320, eax=node)
+                c.mark_full_dirty("W")
+                px, _ = c.compose("W")
+                for y in range(ROWS_SRC_Y, ROWS_SRC_Y + ROWS_SRC_H):
+                    for x in range(ROWS_SRC_X, ROWS_SRC_X + ROWS_SRC_W):
+                        out = px[y * ROWS_W + x]
+                        rows.append([mode, alpha, flag7e, x, y, *dst_pixel(x, y), *src_pixel(x - ROWS_SRC_X, y - ROWS_SRC_Y), *out])
+    return rows
+
+
+def run_capture():
+    """The yu-engine `check_blend_pixels` scenario: a 4x1 patch [180, 90, 90, a] with a in
+    (0, 85, 128, 255) over a [60, 120, 180, 255] 4x1 window for MODE 0/1/2/5 at A = 256 / 85 and both
+    layer kinds, plus the 1x1 opaque patch [180, 90, 90, 255] at A = 0 / 85."""
+    c = Compositor()
+    c.add_node("W", None, 4, 1, is_group=True)
+    d_node, d_img = c.add_node("D", "W", 4, 1, z=10, pixels=[(60, 120, 180, 255)] * 4, flag7e=0)
+    s_node, s_img = c.add_node("S", "W", 4, 1, z=20, pixels=[(0, 0, 0, 255)] * 4, flag7e=0, alpha=256, mode=0)
+    d_buf = c.r32(d_img + 0x90)
+    s_buf = c.r32(s_img + 0x90)
+    patch = [(180, 90, 90, a) for a in (0, 85, 128, 255)]
+    rows = []
+    cases = [(w, src, mode, alpha, flag7e) for w, src in ((4, patch), (1, [(180, 90, 90, 255)]))
+             for mode in ((0, 1, 2, 5) if w == 4 else (0, 1, 2))
+             for alpha in ((256, 85) if w == 4 else (0, 85))
+             for flag7e in ((0, 1) if w == 4 else (0, 1))]
+    for w, src, mode, alpha, flag7e in cases:
+        c.u.mem_write(d_buf, b"".join(bytes(p) for p in [(60, 120, 180, 255)] * w))
+        c.u.mem_write(s_buf, b"".join(bytes(p) for p in src))
+        c.u.mem_write(s_img + 0x78, struct.pack("<h", alpha))
+        c.u.mem_write(s_img + 0x7E, bytes([flag7e, mode]))
+        for name in ("D", "S"):
+            c.mark_full_dirty(name)
+        for node in (d_node, s_node):
+            c.call_reg(0x408320, eax=node)
+        c.mark_full_dirty("W")
+        px, _ = c.compose("W")
+        for x in range(w):
+            rows.append([w, mode, alpha, flag7e, x, 60, 120, 180, 255, *src[x], *px[x]])
+    return rows
+
+
+def main():
+    check = 0
+    if len(sys.argv) > 2 and sys.argv[1] == "--check":
+        check = int(sys.argv[2])
+    rows = run(list(cells()), check)
+    out = {
+        "modes": list(MODES),
+        "values": list(VALUES),
+        "alphas": list(ALPHAS),
+        "pixel_alphas": list(PIXEL_ALPHAS),
+        "cells": rows,
+    }
+    dst = EVIDENCE_ROOT / "cpu_blend_grid.json"
+    dst.write_text(json.dumps(out, separators=(",", ":")) + "\n")
+    # Compact row form read by yu-gfx (composite.rs::tests::blend_modes_match_0474_compositor_grid):
+    # mode dst src alpha pixel_alpha flag7e r g b a
+    tsv = EVIDENCE_ROOT / "cpu_blend_grid.tsv"
+    tsv.write_text("mode\tdst\tsrc\talpha\tpixel_alpha\tflag7e\tr\tg\tb\ta\n" + "".join("\t".join(map(str, row)) + "\n" for row in rows))
+    print(f"-> {dst}: {len(rows)} cells; {tsv}")
+
+    rowset = run_rows()
+    rows_json = {
+        "group": [ROWS_W, ROWS_H],
+        "src": [ROWS_SRC_W, ROWS_SRC_H, ROWS_SRC_X, ROWS_SRC_Y],
+        "alphas": list(ROWS_ALPHAS),
+        "dst_base_mod8": 0,
+        "rows": rowset,
+    }
+    dst = EVIDENCE_ROOT / "cpu_blend_rows.json"
+    dst.write_text(json.dumps(rows_json, separators=(",", ":")) + "\n")
+    # mode alpha flag7e x y | dst b g r a | src b g r a | out b g r a   (pixels as the engine stores them)
+    tsv = EVIDENCE_ROOT / "cpu_blend_rows.tsv"
+    tsv.write_text("mode\talpha\tflag7e\tx\ty\tdb\tdg\tdr\tda\tsb\tsg\tsr\tsa\tr\tg\tb\ta\n" + "".join("\t".join(map(str, row)) + "\n" for row in rowset))
+    print(f"-> {dst}: {len(rowset)} pixel rows; {tsv}")
+
+    capture = run_capture()
+    dst = EVIDENCE_ROOT / "cpu_blend_capture.json"
+    dst.write_text(json.dumps({"rows": capture}, separators=(",", ":")) + "\n")
+    # width mode alpha flag7e x | dst b g r a | src b g r a | out b g r a
+    tsv = EVIDENCE_ROOT / "cpu_blend_capture.tsv"
+    tsv.write_text("width\tmode\talpha\tflag7e\tx\tdb\tdg\tdr\tda\tsb\tsg\tsr\tsa\tr\tg\tb\ta\n" + "".join("\t".join(map(str, row)) + "\n" for row in capture))
+    print(f"-> {dst}: {len(capture)} rows; {tsv}")
+
+
+if __name__ == "__main__":
+    main()

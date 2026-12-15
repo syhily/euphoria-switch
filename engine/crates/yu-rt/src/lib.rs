@@ -36,3 +36,6 @@ pub use vm::{BootConfig, HostClock, HostLocalTime, Vm, VmError};
 pub use yu_format::text::{CodecConfig, DisplayConfig, TunnelTable};
 pub use yu_format::Codec;
 pub use yu_log::Diag;
+
+#[cfg(test)]
+pub(crate) mod test_evidence;

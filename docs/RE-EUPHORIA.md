@@ -1549,17 +1549,35 @@ Scope and non-goals for this layer:
   pixels are `(0,0,0,255)`; port: G050h immutable Snapshot, `yu-gfx/src/state.rs`). Worker jobs
   `0x65–0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`) dispatch CPU blend tables
   `0x787560..0x787740`:
-  for `MODE=1` (Add), `flag7e=0` pairs compute `min(dst + (src*A >> 8), 255)`, whereas `flag7e=1`
-  (`0x4149d8/0x414a7c`) computes `dst + ((min(dst+src, 255) - dst)*eff_alpha >> 8)` (`227` vs `255` on
-  `dst=200, src=200, a=128`); CPU `MODE=2` (`0x414cc4`) computes `max(src - dst, 0)`. Probing
-  `MODE=3/5/6/7/9` (`p1_math3d_and_blends_vectors.json`) confirms that the CPU compositor blends every
-  mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`): e.g.
-  `MODE=5` (Screen, used by `es_opsnow.yst`) yields `[127,127,127]` on white-over-black `A=128`
-  (not `64` from the unused D3D9 `DXDRAW` two-stage `A²` cascade), `MODE=3` (Multiply) yields `89` on
-  `dst=100, src=200, A=128` (not `69`), and `MODE=9` (Exclusion) yields `[109,139,143]` /
-  `[104,145,172]`. `yu-gfx::surface::blend_pixel`, `yu-render/src/wgpu/shaders/quad.wgsl`, and
-  `yu-render/src/wgpu/pipelines.rs` now use linear `eff_alpha` (`SRC_MODE=1` for `Screen`/`Exclusion`/
-  `Lighten`/`Subtract`, `SRC_MODE=2` for `Multiply`/`Darken`), matching `0x421911` to ±1 LSB.
+  The exact integer semantics of every kernel come from `reverse/evidence/cpu_blend_grid.tsv` /
+  `cpu_blend_rows.tsv` / `cpu_blend_capture.tsv` (`run_cpu_blend_grid.py`, real compositor, MMX
+  dispatch as on a modern CPU; reference model `reverse/scripts/blend_reference.py`, 0 mismatches on
+  24 316 pixels; port `yu-gfx/src/surface/kernels.rs`, consumed by `soft/render.rs`). Per row call
+  `kernel(dst_row, src_row, A, w*4)`, slot `A>>8`, `A=0` schedules no job:
+  - Scalar kernels: `d + ((T[d][s] - d) * eff >> 8)` (`sarl`); `T` = floor(d·s/255) (Multiply),
+    d+s−T (Screen), d+s−2T (Exclusion), max/min (Lighten/Darken), |d−s| (Difference),
+    min(255, s·255/d) with d=0→255 (Divide); Add uses `min(d+s,255)`, Subtract `max(s−d,0)`. Opaque
+    (`flag7e=0`) scalar kernels touch all four bytes, per-pixel kernels (`flag7e=1`) B/G/R only with
+    `eff = ((sa+1)*A) >> 8` (`sa+1` when `A>=256`); Difference at `0<A<256` truncates toward zero
+    through a 16-bit table (`0x5ce67e`).
+  - MMX (what the game runs): Normal opaque `A<128` = `d+((s-d)*A>>8)`, `A=128` = `pavgb`
+    `(d+s+1)>>1`, `A>128` = `s+((d-s)*(256-A)>>8)`; Normal per-pixel folds `(sa<<8)|src_R` into
+    every channel (`out_c = hi(s_c·f) + hi(d_c·(f^0xFF00))`, A<256 first `e=(A·sa)>>8`), so even a
+    fully opaque RGBA pixel loses one step where `s_c·src_R` crosses 1/256; opaque Add
+    `min(255, d+(s·A>>8))`; full-effect Multiply `d·(s+1)>>8`, Screen `d+s−(d·s>>8)` with the
+    previous pair's products leaking into the B/R words (`mm0/mm2` never cleared); Lighten/Darken
+    `pmaxub/pminub` over all four bytes (dst alpha takes `src_a`); Subtract zeroes dst alpha.
+  - Row shape: Normal kernels run scalar head pixels until the dst pointer is 8-byte aligned, all
+    kernels end with a scalar pixel when `w` is odd; Multiply full runs one pixel per iteration.
+  - Consequences for the port: the earlier "every mode is a linear `eff_alpha` lerp within ±1 LSB"
+    statement was wrong — Lighten/Darken at `0<A<256` are `lerp(dst, max/min(dst,src), eff)`, Subtract
+    is `max(src−dst,0)`, the alpha channel is modified by every opaque kernel, and a fully opaque
+    pixel through the per-pixel path is not an exact copy. The soft backend is now exact
+    (`kernels.rs`); the wgpu fixed-function path keeps its explicit contract (§15).
+  - The transparency flag itself (`img+0x7e`): `CG[FILE]` clears it, the PNG decoder (`0x4259fe`) sets
+    it for colour types 4/6 only (alpha forced 255 otherwise, `0x4b06c4`), 32-bit BMP sets it
+    (`0x425d8e`), RECTPAINT variants with a colour `SET` and resizes set it (§7.7), child groups
+    composite with `1 − in_DL = 0`. Port: `TextureStore::has_alpha_channel` + `Layer::alpha_aware`.
   Boundaries `1×1`, `1×3`, `3×1`, `3×3`, `0×0`, negative/overhanging/off-canvas origins, extreme 64-bit
   Z (`±2^62`), alpha sweep `{0, 1, 127, 128, 254, 255, 256}` and empty/single-child/hidden groups are in
   `render_boundary_vectors.json` and `render_dirty_vectors.json`.
@@ -1615,8 +1633,9 @@ Scope and non-goals for this layer:
 | `CG[T/TID/TA]` mask transition | Integer LUT at `0x767060` (§8.3) | `yu_gfx::mask_transition_alpha`, `surface/composite.rs`, `soft::render`, WGSL `transition_psc.wgsl` | **Closed & fixed** (17,920 LUT entries) |
 | `CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3]` | Window client bounds check, ancestor-group offset accumulation, `B\|G<<8\|R<<16` / alpha / `A<<24\|R<<16\|G<<8\|B`; `E=0`/`A=0` still return the pixel | `yu-gfx/src/state.rs` (`query_onmouse`) | **Closed & fixed** |
 | Sound pan out of range | `p < 0` or `p > 512` → centre (0 dB) | `yu-sound/src/mixer.rs` (`pan_hundredths_db`) | **Closed & fixed** |
-| CPU blend modes 0/1/2/3/5/6/7/9 | Linear `eff_alpha = tex_a * layer_a` for all modes; `MODE=1` `flag7e=1` uses the `min(dst+src,255)` form | Fixed-function GPU `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `soft/render.rs`) | **Closed & fixed** (`p1_math3d_and_blends_vectors.json`) |
-| `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error) |
+| CPU blend modes 0–9 | Exact per-kernel integer semantics (scalar/MMX row paths, alpha-channel handling, Screen pair carry) | Soft: `yu-gfx::surface::kernels::RowKernel` (`soft/render.rs`); GPU: fixed-function `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `pipelines.rs`) — **deviates structurally** for Lighten/Darken at `0<A<256` (`max/min(dst, src·eff)` vs `lerp`), Subtract and the alpha channel, ±1–2 LSB elsewhere | **Soft closed** (`cpu_blend_grid/rows/capture.tsv`, 24 316 pixels); GPU contract reopened as a known gap |
+| `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error). Soft is exact. |
+| `CG[FILE]` transparency flag → `Layer::alpha_aware` | PNG ct 4/6 / 32-bit BMP set `img+0x7e`; RECTPAINT with colour `SET` / resize set it; the flag is copied with the layer | `TextureStore::has_alpha_channel` consulted in `soft::render::draw_layer` for `TextureRef::Asset`; `alpha_aware` for effects/copies | **Partially closed**: RECTPAINT3 on asset-backed text layers does not yet set `alpha_aware` (`soft_glyph_copy_pixels`, ignored); GfxState-side composites (`surface/composite.rs`) still use the old float blend |
 | `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | `wgpu`/`soft` match `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract** (0 sites in Euphoria) |
 | Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
 | MMX pair vs odd-tail rounding (`0x4020d4`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel | Uniform per-pixel arithmetic | **Explicit non-goal** |
