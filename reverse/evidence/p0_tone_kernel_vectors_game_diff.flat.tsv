@@ -1,0 +1,14 @@
+saida_note.identical	true
+saido.identical	true
+meido.identical	true
+akarusa.identical	true
+reverse.identical	true
+identical_cases	5
+compared_cases	5
+differing_leaves	0
+leaves	[]
+twins.meido	"0x42ea28"
+twins.akarusa	"0x42b8a8"
+twins.reverse	"0x42f6d0"
+twins.saido	"0x42f7b8"
+twins.blend_init	"0x454f2c"

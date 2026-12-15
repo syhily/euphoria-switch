@@ -219,6 +219,21 @@ mod tests {
         );
     }
 
+    /// `rotation_vectors_game.tsv` is the 4 380-case table produced by the game build's kernel
+    /// (`0x434a64 -> 0x434544`) and equals the SDK table byte for byte.
+    #[test]
+    fn game_build_table_is_identical() {
+        assert_eq!(
+            include_str!("../../../../../reverse/evidence/rotation_vectors_game.tsv"),
+            include_str!("../../../../../reverse/evidence/rotation_vectors.tsv")
+        );
+        let diff = crate::test_evidence::rows(include_str!(
+            "../../../../../reverse/evidence/rotation_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(crate::test_evidence::get(&diff, "identical"), "true");
+        assert_eq!(crate::test_evidence::get(&diff, "rows"), "4380");
+    }
+
     #[test]
     fn matches_unicorn_vectors() {
         let mut cases = 0;

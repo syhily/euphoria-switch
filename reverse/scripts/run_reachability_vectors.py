@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import json
 from common import EVIDENCE_ROOT
-from uc_kernels import Engine,saido,rotation
+from uc_cmd import GAME, write_diff
+from uc_kernels import Engine,saido,rotation,SAIDO,ROTATION
+SUFFIX='_game' if GAME else ''
 
 def trunc_div(n,d):
     q=abs(n)//abs(d)
@@ -57,6 +59,7 @@ out['summary']={
     'rotation_reverse_angles':[180],
     'rotation_injective_angles':[45,90,180,270],
 }
-with (EVIDENCE_ROOT/'reachability_vectors.json').open('w') as f:json.dump(out,f,indent=2)
+with (EVIDENCE_ROOT/f'reachability_vectors{SUFFIX}.json').open('w') as f:json.dump(out,f,indent=2)
 print(json.dumps(out,indent=2))
+if GAME:write_diff('reachability_vectors',out,{'saido':SAIDO,'rotation':ROTATION})
 print(f'reachability kernel vectors: {len(out)-1} vectors passed (reference + assertions)')

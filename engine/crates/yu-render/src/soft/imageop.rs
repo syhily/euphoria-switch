@@ -481,6 +481,29 @@ mod tests {
         );
         assert_eq!(get(&diff, "twins.size"), get(&check, "code.size.generated"));
     }
+    /// `reachability_vectors_game.json` against the SDK run: the SAIDO (32 / 128 / 200) and
+    /// ROTATION (0 / 45 / 90 / 180 / 270 / 360) kernel outputs are identical on the game build
+    /// (SAIDO `0x42fce8 -> 0x42f7b8`, rotation `0x434a64 -> 0x434544`).
+    #[test]
+    fn reachability_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/reachability_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/reachability_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/reachability_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "10");
+    }
+
     /// `reverse/evidence/reachability_vectors.json` (real kernels on four distinct pixels):
     /// SAIDO 32 / 128 / 200 — 128 is the identity — and ROTATION 0 / 360 / 180 / 45 / 90 / 270
     /// on a 2x2 canvas (the defined-region gaps of 90 / 270 keep the 0xCC prefill, the rest

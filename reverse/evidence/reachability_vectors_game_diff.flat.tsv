@@ -1,0 +1,16 @@
+saido_kernel_32.identical	true
+saido_kernel_128.identical	true
+saido_kernel_200.identical	true
+rotation_kernel_0.identical	true
+rotation_kernel_360.identical	true
+rotation_kernel_180.identical	true
+rotation_kernel_45.identical	true
+rotation_kernel_90.identical	true
+rotation_kernel_270.identical	true
+summary.identical	true
+identical_cases	10
+compared_cases	10
+differing_leaves	0
+leaves	[]
+twins.saido	"0x42f7b8"
+twins.rotation	"0x434544"

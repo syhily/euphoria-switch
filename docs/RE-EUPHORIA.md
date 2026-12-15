@@ -977,7 +977,9 @@ All take `SET` (MEIDO/SAIDO/AKARUSA: 128 = neutral, byte per channel for MEIDO),
 - `MEIDO` (`0x42ef58`): three 256-entry LUTs built per channel `v` of `SET` (B/G/R bytes) with
   `hi = max(v−128,0)`, `lo = max(128−v,0)`: `lut[x] = x + (((255−x)*hi) >> 7) − ((x*lo) >> 7)`, stored
   as the low byte (no clamp). A 1,036-pixel Unicorn differential (`p0_tone_kernel_vectors.json`) matches
-  this scalar model exactly; the earlier `(c*hi + hi*255) >> 7` form was a transcription error. The
+  this scalar model exactly (the whole tone-kernel differential — MEIDO, AKARUSA, REVERSE, SAIDO — is
+  identical on the game build, `p0_tone_kernel_vectors_game.json`: `0x42ef58 → 0x42ea28`,
+  `0x42bdd8 → 0x42b8a8`, `0x42fc00 → 0x42f6d0`, `0x42fce8 → 0x42f7b8`); the earlier `(c*hi + hi*255) >> 7` form was a transcription error. The
   port's `apply_meido` and WGSL `transform.wgsl` mode 3 implement this formula.
 - `AKARUSA` (`0x42bdd8`): `out = clamp(c + SET − 128, 0, 255)` for the whole `SET ∈ 0..256` domain;
   1,036 pixels verified. On a sub-region with `x0 > 0` the original reads the alpha byte from column
@@ -1292,7 +1294,8 @@ overwrite order are observable. A scalar model implementing this order matched t
 **4,380 cases**: 3×3, 4×4, 5×5, 7×7, 4×6, 6×4, 8×8, 9×5, 12×12, 2×3, 1×1 and 5×2 for every integer angle
 0…359 plus −45, −1, 360, 450 and 725. The checked compact output is in
 `reverse/evidence/rotation_vectors.tsv`, produced by `reverse/scripts/run_rotation_vectors.py`, which
-runs the kernel with the process control word (§15.7): under Unicorn's reset word `fsincos` collapses
+runs the kernel with the process control word (§15.7); the game build's kernel (`0x434a64 → 0x434544`)
+produces the identical table (`rotation_vectors_game.tsv`): under Unicorn's reset word `fsincos` collapses
 sin 45° and cos 45° onto one value, the corner bound `trunc(cx − cos·cx + sin·cy)` of a square source
 becomes `cx` instead of `cx − 1`, and the 4×4/5×5/7×7 45° vectors draw nothing. `yu-gfx::surface::rotation::apply`
 is an f64 transliteration of the same operation order and is bit-exact on all 4,380 vectors
@@ -1334,7 +1337,7 @@ The exact RZ value range requires a real effect/script trace; do not substitute 
 ### 7.8d Reachability boundary [U, C]
 
 `reverse/evidence/reachability_vectors.json` executes the real kernels at the disputed input
-boundaries. The harness compares every SAIDO output against the independent scalar formula above
+boundaries (identical on the game build, `reachability_vectors_game.json`). The harness compares every SAIDO output against the independent scalar formula above
 rather than only recording it, and asserts the rotation identities:
 
 - SAIDO on the 4-pixel input `(10,100,250,7),(200,50,0,200),(0,128,255,255),(255,255,255,1)`:
@@ -1764,7 +1767,7 @@ Scope and non-goals for this layer:
 | R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
 | R8 | Reference frames & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
 | C1 | Corpus-driven `(command, keyword_set)` audit | P0 | **Closed `[C]`** | `reverse/evidence/corpus_coverage_audit.json` |
-| C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** | `p0_tone_kernel_vectors.json`, `p0_transition_mask_vectors.json` |
+| C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** (tone kernels identical on the game build, 5/5) | `p0_tone_kernel_vectors.json`, `p0_tone_kernel_vectors_game{,_diff}.json`, `p0_transition_mask_vectors.json` |
 | C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** (game build identical, `SET/SET2` keywords 22/23) | `p0_cginfo_vectors.json`, `p0_cginfo_vectors_game{,_diff}.json` |
 | C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** (game build: WORD/FONTINFO/MATH/WINDOWINFO identical, MATH3D differs by the 1.28 position scale only) | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_word_font_math_win_vectors_game{,_diff}.json` |

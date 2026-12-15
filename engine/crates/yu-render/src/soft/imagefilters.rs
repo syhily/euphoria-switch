@@ -511,6 +511,30 @@ mod tests {
         }
     }
 
+    /// `p0_tone_kernel_vectors_game.json` against the SDK run: MEIDO, AKARUSA, REVERSE and SAIDO
+    /// (every SET boundary plus the random pixel samples, 5 152 pixels) are identical on the game
+    /// build (kernels `0x42ef58 -> 0x42ea28`, `0x42bdd8 -> 0x42b8a8`, `0x42fc00 -> 0x42f6d0`,
+    /// `0x42fce8 -> 0x42f7b8`, clamp table init `0x453650 -> 0x454f2c`).
+    #[test]
+    fn tone_kernel_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/p0_tone_kernel_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/p0_tone_kernel_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/p0_tone_kernel_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "5");
+    }
+
     /// `reverse/evidence/p0_tone_kernel_vectors.json` `saido` (real `0x42fce8`): every SET 0..256
     /// on the four shared sample pixels, the saturation boundary pixels and 250 random pixels.
     #[test]

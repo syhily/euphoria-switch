@@ -1,15 +1,40 @@
 #!/usr/bin/env python3
-import struct, random, math, json
+import struct, random, math, json, sys
 import pefile
 from common import SDK_EXE,new_uc
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import *
 
+# `--game` on the command line of a suite selects the game build for the direct kernel entries:
+# the image, the CRT function table and every entry below come from the generated maps.
+GAME = "--game" in sys.argv
+if GAME:
+    import game_map
+    from map_sdk_to_game import GAME_EXE
+
+    EXE = GAME_EXE
+    CRT_FNS, ZEROFILL, MEMSET, FILL32, MEMCPY = (0x5B4480, 0x5B4484, 0x5B4488, 0x5B448C), 0x403228, 0x401A88, 0x4019A0, 0x401780
+    MISC_ZERO = (0x5977B8, 0x7E4A1C)
+    BILINEAR, BILINEAR_SSE, SIZE4, SAIDO, ROTATION, GATE_WAIT = (
+        game_map.game_function(a) for a in (0x41004C, 0x410C34, 0x4325F4, 0x42FCE8, 0x434A64, 0x41D2F8)
+    )
+    _bw = game_map.function_pairs(0x41004C, BILINEAR, 0x2000)
+    WEIGHT_X_SITE, WEIGHT_Y_SITE = game_map.instruction(0x4108FC), game_map.instruction(0x410ADC)
+    WEIGHT_X = (game_map.derived_displacement(_bw, 0x7A9360), game_map.derived_displacement(_bw, 0x799260))
+    MEIDO, AKARUSA, REVERSE = (game_map.game_function(a) for a in (0x42EF58, 0x42BDD8, 0x42FC00))
+else:
+    EXE = SDK_EXE
+    CRT_FNS, ZEROFILL, MEMSET, FILL32, MEMCPY = (0x5B3480, 0x5B3484, 0x5B3488, 0x5B348C), 0x403184, 0x401A88, 0x4019A0, 0x401780
+    MISC_ZERO = (0x5967B8, 0x7E0A64)
+    BILINEAR, BILINEAR_SSE, SIZE4, SAIDO, ROTATION, GATE_WAIT = (0x41004C, 0x410C34, 0x4325F4, 0x42FCE8, 0x434A64, 0x41D2F8)
+    MEIDO, AKARUSA, REVERSE = (0x42EF58, 0x42BDD8, 0x42FC00)
+    WEIGHT_X_SITE, WEIGHT_Y_SITE, WEIGHT_X = 0x4108FC, 0x410ADC, (0x7A9360, 0x799260)
+
 class Engine:
     def __init__(self):
-        self.pe = pefile.PE(str(SDK_EXE))
+        self.pe = pefile.PE(str(EXE))
         base = self.pe.OPTIONAL_HEADER.ImageBase
-        image = SDK_EXE.read_bytes()
+        image = EXE.read_bytes()
         self.uc = new_uc()
         pages = set()
         for s in self.pe.sections:
@@ -27,11 +52,12 @@ class Engine:
         self.STACK=0x1000000; self.RET=0xf000000; self.DST=0x10000000; self.SRC=0x10100000
         self.uc.mem_map(self.STACK,0x20000); self.uc.mem_map(self.RET,0x1000)
         self.uc.mem_map(self.DST,0x100000); self.uc.mem_map(self.SRC,0x100000)
-        self.p32(0x5b3480,0x403184) # zero-fill(dst, byte_count)
-        self.p32(0x5b3484,0x401a88) # memset(dst, byte, byte_count)
-        self.p32(0x5b348c,0x401780) # memcpy(dst, src, byte_count)
-        self.uc.mem_write(0x5967b8,b'\0')
-        self.uc.mem_write(0x7e0a64,b'\0')
+        self.p32(CRT_FNS[0],ZEROFILL) # zero-fill(dst, byte_count)
+        self.p32(CRT_FNS[1],MEMSET) # memset(dst, byte, byte_count)
+        self.p32(CRT_FNS[2],FILL32) # fill32(dst, value, byte_count)
+        self.p32(CRT_FNS[3],MEMCPY) # memcpy(dst, src, byte_count)
+        for a in MISC_ZERO:
+            self.uc.mem_write(a,b'\0')
     def p32(self,a,v): self.uc.mem_write(a,struct.pack('<I',v&0xffffffff))
     def run(self,addr,esp):
         self.uc.reg_write(UC_X86_REG_ESP,esp); self.uc.reg_write(UC_X86_REG_EBP,self.STACK+0x1f000)
@@ -53,21 +79,21 @@ def bilinear(e,src,sw,sh,dw,dh,region=None):
     if region is None: region=(0,0,(sw-1)*100,(sh-1)*100)
     e.put(e.SRC,src); e.uc.mem_write(e.DST,b'\xcc'*(dw*dh*4))
     x,y,x2,y2=region
-    e.cdecl(0x41004c,[e.DST,e.SRC,x,y,x2,y2,sw,sh,dw*100,dh*100])
+    e.cdecl(BILINEAR,[e.DST,e.SRC,x,y,x2,y2,sw,sh,dw*100,dh*100])
     return e.pixels(e.DST,dw*dh)
 
 def bilinear_weights(e,p,fx,fy):
     e.put(e.SRC,p); e.uc.mem_write(e.DST,b'\xcc'*4)
     def override(uc,address,size,user):
-        if address==0x4108fc:
-            uc.mem_write(0x7a9360,struct.pack('<i',fx))
-            uc.mem_write(0x799260,struct.pack('<i',fy))
-        elif address==0x410adc:
+        if address==WEIGHT_X_SITE:
+            uc.mem_write(WEIGHT_X[0],struct.pack('<i',fx))
+            uc.mem_write(WEIGHT_X[1],struct.pack('<i',fy))
+        elif address==WEIGHT_Y_SITE:
             esp=uc.reg_read(UC_X86_REG_ESP)
             uc.mem_write(esp+0x24,struct.pack('<I',fy*0x10001))
     h=e.uc.hook_add(UC_HOOK_CODE,override)
     try:
-        e.cdecl(0x41004c,[e.DST,e.SRC,0,0,100,100,2,2,100,100])
+        e.cdecl(BILINEAR,[e.DST,e.SRC,0,0,100,100,2,2,100,100])
     finally:
         e.uc.hook_del(h)
     return e.pixels(e.DST,1)[0]
@@ -80,10 +106,10 @@ def bilinear_thread(e,src,sw,sh,dw,dh,region=None):
     h=e.uc.hook_add(UC_HOOK_CODE,stop_at_dispatch)
     x,y,x2,y2=region
     try:
-        e.custom(0x410c34,e.DST,e.SRC,x,[y,x2,y2,sw,sh,dw*100,dh*100])
+        e.custom(BILINEAR_SSE,e.DST,e.SRC,x,[y,x2,y2,sw,sh,dw*100,dh*100])
     finally:
         e.uc.hook_del(h)
-    e.cdecl(0x41d2f8,[0])
+    e.cdecl(GATE_WAIT,[0])
     return e.pixels(e.DST,dw*dh)
 
 def candidates(p,fx,fy):
@@ -104,17 +130,17 @@ def size4(e,src,sw,sh,dw,dh,region=None):
     if region is None: region=(0,0,sw-1,sh-1)
     e.put(e.SRC,src); e.uc.mem_write(e.DST,b'\xcc'*(dw*dh*4))
     x,y,x2,y2=region
-    e.custom(0x4325f4,e.DST,e.SRC,x,[y,x2,y2,sw,sh,dw,dh])
+    e.custom(SIZE4,e.DST,e.SRC,x,[y,x2,y2,sw,sh,dw,dh])
     return e.pixels(e.DST,dw*dh)
 
 def saido(e,pixels,w,h,value):
     e.put(e.SRC,pixels); e.uc.mem_write(e.DST,b'\xcc'*(w*h*4))
-    e.custom(0x42fce8,e.DST,e.SRC,0,[0,w-1,h-1,w,w,w,h,value])
+    e.custom(SAIDO,e.DST,e.SRC,0,[0,w-1,h-1,w,w,w,h,value])
     return e.pixels(e.DST,w*h)
 
 def rotation(e,pixels,w,h,angle,fill=0xcc):
     e.put(e.SRC,pixels); e.uc.mem_write(e.DST,bytes([fill])*(w*h*4))
-    e.custom(0x434a64,e.DST,e.SRC,w,[h,w,h,angle])
+    e.custom(ROTATION,e.DST,e.SRC,w,[h,w,h,angle])
     return e.pixels(e.DST,w*h)
 
 def rows(p,w): return [p[i:i+w] for i in range(0,len(p),w)]

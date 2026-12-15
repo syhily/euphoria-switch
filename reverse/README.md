@@ -30,7 +30,9 @@ python scripts/run_scheduler_vectors.py
 python scripts/run_default_paths.py
 python scripts/run_default_paths.py --game   # startup CPU levels, SIZE2 setup per CPU feature byte, SIZE4 worker kernel per pointer on game/euphoriaHD.exe -> default_paths_game.json + _diff.json
 python scripts/run_reachability_vectors.py
+python scripts/run_reachability_vectors.py --game   # SAIDO / ROTATION kernel outputs at the disputed boundaries on game/euphoriaHD.exe -> reachability_vectors_game.json + _diff.json
 python scripts/run_rotation_vectors.py
+python scripts/run_rotation_vectors.py --game   # the 4380-case rotation table from the game kernel (0x434a64 -> 0x434544) -> rotation_vectors_game.tsv + rotation_vectors_game_diff.json
 python scripts/run_cgact_matrix.py
 python scripts/run_cgact_matrix.py --game   # the CGACT cases of the command matrix on game/euphoriaHD.exe (TEXT cases skipped: BNO harness) -> cgact_matrix_vectors_game.json + _diff.json
 python scripts/run_ea_sequences.py
@@ -47,6 +49,7 @@ python scripts/audit_corpus_coverage.py
 python scripts/run_p0_transition_mask.py
 python scripts/run_p0_cginfo.py
 python scripts/run_p0_tone_kernels.py
+python scripts/run_p0_tone_kernels.py --game   # MEIDO / AKARUSA / REVERSE / SAIDO kernel differential on game/euphoriaHD.exe -> p0_tone_kernel_vectors_game.json + _diff.json
 python scripts/run_p1_var_and_save.py
 python scripts/run_p1_word_font_math_win.py
 python scripts/run_p2_system_media.py

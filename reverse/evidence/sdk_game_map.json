@@ -435,12 +435,47 @@
   "operands": {},
   "prefix": 19
  },
+ "0x42bdd8": {
+  "bytes": 16384,
+  "game": "0x42b8a8",
+  "identical": false,
+  "operands": {},
+  "prefix": 17
+ },
+ "0x42ef58": {
+  "bytes": 11792,
+  "game": "0x42ea28",
+  "identical": false,
+  "operands": {},
+  "prefix": 13
+ },
+ "0x42fc00": {
+  "bytes": 8552,
+  "game": "0x42f6d0",
+  "identical": false,
+  "operands": {},
+  "prefix": 17
+ },
+ "0x42fce8": {
+  "bytes": 8320,
+  "game": "0x42f7b8",
+  "identical": false,
+  "operands": {},
+  "prefix": 13
+ },
  "0x430838": {
   "bytes": 5424,
   "game": "0x430308",
   "identical": false,
   "operands": {},
   "prefix": 17
+ },
+ "0x4325f4": {
+  "bytes": 4570,
+  "game": "0x4320cc",
+  "identical": false,
+  "operands": {},
+  "prefix": 14
  },
  "0x434a64": {
   "bytes": 10649,
