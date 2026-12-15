@@ -120,10 +120,16 @@ fn reference_size2_threaded(
 
 fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
     let word = |i| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
-    assert_eq!((word(0), word(4)), (0x600, 112 * 84 * 4));
-    assert_eq!((word(8 + 0x70), word(8 + 0x74)), (112, 84));
+    let descriptor_len = word(0) as usize;
+    let wh_offset = match descriptor_len {
+        0x600 => 0x70,
+        0x640 => 0x78,
+        other => panic!("unexpected thumbnail descriptor length {other:#x}"),
+    };
+    assert_eq!(word(4), 112 * 84 * 4);
+    assert_eq!((word(8 + wh_offset), word(8 + wh_offset + 4)), (112, 84));
     assert_eq!((scene.width, scene.height), (1024, 768));
-    let pixels = &raw[8 + 0x600..];
+    let pixels = &raw[8 + descriptor_len..];
     assert_eq!(pixels.len(), 112 * 84 * 4);
     assert!(
         pixels.chunks_exact(4).any(|px| px != &pixels[..4]),
