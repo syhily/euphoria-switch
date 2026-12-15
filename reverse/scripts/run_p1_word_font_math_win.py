@@ -1,11 +1,31 @@
 #!/usr/bin/env python3
 """P1.3 & P1.4 Unicorn vectors for WORD (0x450780), FONTINFO (0x43d104), MATH (0x440714), MATH3D (0x440d50), WINDOWINFO (0x450130)."""
+from uc_cmd import CmdHarness
 import json
 import math
 import struct
+import sys
 from common import EVIDENCE_ROOT
 from unicorn.x86_const import UC_X86_REG_ESP
-from uc_cmd import CmdHarness
+from uc_cmd import CmdHarness, GAME, handler_for, write_diff
+
+if GAME:
+    import game_map
+
+    WORD, FONTINFO, MATH, MATH3D, WINDOWINFO = (handler_for(a) for a in (0x450780, 0x43D104, 0x440714, 0x440D50, 0x450130))
+    _wi = game_map.function_pairs(0x450130, WINDOWINFO, 0x800)
+    TEXT_CTX, HWND_TABLE, WIN_TABLE = (int(_wi[k][0], 16) for k in ("0x7e0584", "0x7e0494", "0x7e06ec"))
+    HWND_TABLE_LAST = HWND_TABLE + 4  # [1] of the window-number -> slot table
+    FULLSCREEN, FULLSCREEN2 = int(_wi["0x7e0360"][0], 16), int(_wi["0x7e0364"][0], 16)
+    MT_STATE, MT_INDEX = (game_map.union_displacement(a, lambda c: c >= 0x500000) for a in (0x5C5040, 0x5966D8))
+    FONT_NUM = None  # 0x7e0594 has no pair: the handler does not read it (the suite sets it speculatively)
+else:
+    WORD, FONTINFO, MATH, MATH3D, WINDOWINFO = 0x450780, 0x43D104, 0x440714, 0x440D50, 0x450130
+    TEXT_CTX, HWND_TABLE, HWND_TABLE_LAST, WIN_TABLE = 0x7E0584, 0x7E0494, 0x7E0498, 0x7E06EC
+    FULLSCREEN, FULLSCREEN2 = 0x7E0360, 0x7E0364
+    MT_STATE, MT_INDEX = 0x5C5040, 0x5966D8
+    FONT_NUM = 0x7E0594
+SUFFIX = "_game" if GAME else ""
 
 
 def case_word_style_snapshot():
@@ -13,7 +33,7 @@ def case_word_style_snapshot():
     # copies raw bytes into text_ctx+0x38 and snapshots font style arrays per char using 0x5960a0 lead table.
     h = CmdHarness()
     ctx = h.alloc(0x100, fill=0)
-    h.e.p32(0x7E0584, ctx)
+    h.e.p32(TEXT_CTX, ctx)
     text_buf = h.alloc(0x2400, fill=0)
     flag_buf = h.alloc(0x2400, fill=0)
     sx_arr = h.alloc(0x2000, fill=0)
@@ -47,7 +67,7 @@ def case_word_style_snapshot():
     # Pass raw bytes including literal "\[r]" to prove WORD does NOT strip/parse tags!
     raw_msg = "Aあ\\rB".encode("cp932")  # A(1) あ(2) \(1) r(1) B(1) -> 5 chars, 6 bytes
     # WORD uses raw arg bytes directly from ctx+0x8020 + 0x65ff44, len at 0x65fda4 (via 0x41ff31 kw 0).
-    ret = h.run_handler(0x450780, 90, [(0, raw_msg)], kw_types={0: 2})
+    ret = h.run_handler(WORD, 90, [(0, raw_msg)], kw_types={0: 2})
     assert ret == 0, ret
     byte_len = h.r32(ctx + 0x60)
     char_len = h.r32(ctx + 0x64)
@@ -64,7 +84,7 @@ def case_word_style_snapshot():
 
     # Buffer limit: byte_len + len - 1 >= 0x1ffe triggers error 0x18e70 and returns -1.
     h.e.p32(ctx + 0x60, 0x1FFA)
-    ret_ov = h.run_handler(0x450780, 90, [(0, b"123456")], kw_types={0: 2})
+    ret_ov = h.run_handler(WORD, 90, [(0, b"123456")], kw_types={0: 2})
     assert ret_ov == 0xFFFFFFFF and h.errors == [("0x45cb70", 0x18E70)], (ret_ov, h.errors)
     return {
         "stored_bytes_hex": stored_text.hex(),
@@ -79,19 +99,20 @@ def case_fontinfo():
     # 6:ROTATION 7:DRAWMODE 8:SX 9:SY 10:BOLD 11:NUM 12:PITCH 13:LANG 14:X 15:Y 16:SET 17:SETSTR 18:LET
     h = CmdHarness()
     ctx = h.alloc(0x100, fill=0)
-    h.e.p32(0x7E0584, ctx)
+    h.e.p32(TEXT_CTX, ctx)
     h.e.p32(ctx + 0x20, 24)         # SX
     h.e.p32(ctx + 0x24, 26)         # SY
     h.e.p32(ctx + 0x28, 0xABCDEF)   # COLOR
     h.e.p32(ctx + 0x2C, 0x123456)   # COLOR2
     h.u.mem_write(ctx + 0x34, b"\x01")  # ANTIALIASING
-    h.e.p32(0x7E0594, 42)           # enumerated font NUM (if stored there; we observe whatever real handler reads!)
+    if FONT_NUM is not None:  # enumerated font NUM (if stored there; we observe whatever real handler reads!)
+        h.e.p32(FONT_NUM, 42)
     h.decl_var(1060, 1, dims=(), init=[-1])
 
     out = {}
     for name, kw in (("ANTIALIASING", 2), ("COLOR", 3), ("COLOR2", 4), ("SX", 8), ("SY", 9)):
         h.decl_var(1060, 1, dims=(), init=[-1])
-        r = h.run_handler(0x43D104, 22, [(kw, h.pkt_int(1)), (18, h.pkt_var(1060))])
+        r = h.run_handler(FONTINFO, 22, [(kw, h.pkt_int(1)), (18, h.pkt_var(1060))])
         out[name] = {"ret": r, "val": h.read_var(1060)["values"][0]}
     assert out["COLOR"]["val"] == 0xABCDEF
     assert out["COLOR2"]["val"] == 0x123456
@@ -117,7 +138,7 @@ def case_math_and_math3d():
         ("pow_2_5", [(0, h.pkt_var(1070)), (1, h.pkt_flt(2.0), 0, 2), (2, h.pkt_flt(5.0), 0, 2), (19, h.pkt_int(1))], 1070),
         ("atan2_1_1", [(0, h.pkt_var(1070)), (1, h.pkt_flt(1.0), 0, 2), (2, h.pkt_flt(1.0), 0, 2), (12, h.pkt_int(1))], 1070),
     ):
-        r = h.run_handler(0x440714, 46, args, kw_types={1: 2, 2: 2})
+        r = h.run_handler(MATH, 46, args, kw_types={1: 2, 2: 2})
         m_res[label] = {"ret": r, "val": round(h.read_var(slot)["values"][0], 12)}
     assert abs(m_res["sin_pi_2"]["val"] - 1.0) < 1e-9, m_res
     assert abs(m_res["cos_pi"]["val"] - (-1.0)) < 1e-9, m_res
@@ -132,17 +153,17 @@ def case_math_and_math3d():
     mt[0] = 5489
     for i in range(1, 624):
         mt[i] = (1812433253 * (mt[i - 1] ^ (mt[i - 1] >> 30)) + i) & 0xFFFFFFFF
-    h.u.mem_write(0x5C5040, struct.pack("<624I", *mt))
-    h.e.p32(0x5966D8, 624)
+    h.u.mem_write(MT_STATE, struct.pack("<624I", *mt))
+    h.e.p32(MT_INDEX, 624)
     # RND[SET=10, SET2=20] (inclusive [10, 20], range=11) -> 10 + (3499211612 % 11)
-    h.run_handler(0x440714, 46, [(0, h.pkt_var(1071)), (1, h.pkt_int(10), 0, 1), (2, h.pkt_int(20), 0, 1), (20, h.pkt_int(1))], kw_types={1: 2, 2: 2})
+    h.run_handler(MATH, 46, [(0, h.pkt_var(1071)), (1, h.pkt_int(10), 0, 1), (2, h.pkt_int(20), 0, 1), (20, h.pkt_int(1))], kw_types={1: 2, 2: 2})
     rnd1 = h.read_var(1071)["values"][0]
     exp_rnd1 = 10 + (3499211612 % 11)
     assert rnd1 == exp_rnd1, (rnd1, exp_rnd1)
     # Reversed bounds SET=20, SET2=10 -> automatically swaps to [10, 20]!
-    h.u.mem_write(0x5C5040, struct.pack("<624I", *mt))
-    h.e.p32(0x5966D8, 624)
-    h.run_handler(0x440714, 46, [(0, h.pkt_var(1071)), (1, h.pkt_int(20), 0, 1), (2, h.pkt_int(10), 0, 1), (20, h.pkt_int(1))], kw_types={1: 2, 2: 2})
+    h.u.mem_write(MT_STATE, struct.pack("<624I", *mt))
+    h.e.p32(MT_INDEX, 624)
+    h.run_handler(MATH, 46, [(0, h.pkt_var(1071)), (1, h.pkt_int(20), 0, 1), (2, h.pkt_int(10), 0, 1), (20, h.pkt_int(1))], kw_types={1: 2, 2: 2})
     rnd_rev = h.read_var(1071)["values"][0]
     assert rnd_rev == exp_rnd1, (rnd_rev, exp_rnd1)
     m_res["rnd_mt19937_seed5489_10_20"] = rnd1
@@ -165,7 +186,7 @@ def case_math_and_math3d():
     flt_in[20] = 100.0  # pos_scale_x (% -> /100 = 1.0)
     flt_in[21] = 100.0  # pos_scale_y (% -> /100 = 1.0)
     h.decl_var(1081, 2, dims=(40,), init=flt_in)
-    r3d = h.run_handler(0x440D50, 47, [(0, h.pkt_var(1080)), (1, h.pkt_var(1081))])
+    r3d = h.run_handler(MATH3D, 47, [(0, h.pkt_var(1080)), (1, h.pkt_var(1081))])
     flt_out = h.read_var(1081)["values"]
     m_res["math3d_ret"] = r3d
     m_res["math3d_out_31_34"] = [round(v, 6) for v in flt_out[31:35]]
@@ -178,9 +199,9 @@ def case_windowinfo():
     h = CmdHarness()
     win0 = h.alloc(0x400, fill=0)
     # 0x7e0494[no] maps window number -> slot index (-1 = absent)
-    h.e.p32(0x7E0494, 0)
-    h.e.p32(0x7E0498, 0xFFFFFFFF)
-    h.e.p32(0x7E06EC, win0)
+    h.e.p32(HWND_TABLE, 0)
+    h.e.p32(HWND_TABLE_LAST, 0xFFFFFFFF)
+    h.e.p32(WIN_TABLE, win0)
     h.e.p32(win0 + 0x04, 100)       # X
     h.e.p32(win0 + 0x08, 200)       # Y
     h.e.p32(win0 + 0x0C, 1024)      # SX (client width)
@@ -188,8 +209,8 @@ def case_windowinfo():
     h.u.mem_write(win0 + 0x18, b"\x01")  # E
     h.u.mem_write(win0 + 0x14, struct.pack("<H", 256))  # A
     h.u.mem_write(win0 + 0x2A8, b"\x01")  # ACTIVE
-    h.u.mem_write(0x7E0360, b"\x00")      # FULLSCREEN
-    h.u.mem_write(0x7E0364, b"\x01")      # FULLSCREEN2
+    h.u.mem_write(FULLSCREEN, b"\x00")      # FULLSCREEN
+    h.u.mem_write(FULLSCREEN2, b"\x01")      # FULLSCREEN2
 
     res = {}
     for label, no, kw in (
@@ -203,7 +224,7 @@ def case_windowinfo():
         ("fullscreen2_win0", 0, 16),
     ):
         h.decl_var(1090, 1, dims=(), init=[-99])
-        r = h.run_handler(0x450130, 89, [(0, h.pkt_int(no)), (1, h.pkt_var(1090)), (kw, h.pkt_int(1))])
+        r = h.run_handler(WINDOWINFO, 89, [(0, h.pkt_int(no)), (1, h.pkt_var(1090)), (kw, h.pkt_int(1))])
         res[label] = {"ret": r, "val": h.read_var(1090)["values"][0]}
     assert res["exist_win0"]["val"] == 1
     assert res["exist_win1_missing"]["val"] == 0
@@ -219,11 +240,13 @@ def main():
         "p1_4_math_and_math3d": case_math_and_math3d(),
         "p1_4_windowinfo": case_windowinfo(),
     }
-    dst = EVIDENCE_ROOT / "p1_word_font_math_win_vectors.json"
+    dst = EVIDENCE_ROOT / f"p1_word_font_math_win_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
-    print(f"p1 word/font/math/window vectors: 4/4 suites passed -> {dst}")
+    print(f"p1 word/font/math/window vectors{SUFFIX}: 4/4 suites passed -> {dst}")
+    if GAME:
+        write_diff("p1_word_font_math_win_vectors", out, {"word": WORD, "fontinfo": FONTINFO, "math": MATH, "math3d": MATH3D, "windowinfo": WINDOWINFO})
 
 
 if __name__ == "__main__":

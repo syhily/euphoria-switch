@@ -1,0 +1,104 @@
+{
+  "p1_3_word_style_snapshot": {
+    "stored_bytes_hex": "4182a05c7242",
+    "flags": "12111",
+    "pitches": [
+      12,
+      24,
+      12,
+      12,
+      12
+    ],
+    "overflow_error": [
+      "0xffffffff",
+      102000
+    ]
+  },
+  "p1_3_fontinfo": {
+    "ANTIALIASING": {
+      "ret": 0,
+      "val": 1
+    },
+    "COLOR": {
+      "ret": 0,
+      "val": 11259375
+    },
+    "COLOR2": {
+      "ret": 0,
+      "val": 1193046
+    },
+    "SX": {
+      "ret": 0,
+      "val": 24
+    },
+    "SY": {
+      "ret": 0,
+      "val": 26
+    }
+  },
+  "p1_4_math_and_math3d": {
+    "sin_pi_2": {
+      "ret": 0,
+      "val": 1.0
+    },
+    "cos_pi": {
+      "ret": 0,
+      "val": -1.0
+    },
+    "sqrt_9": {
+      "ret": 0,
+      "val": 3.0
+    },
+    "pow_2_5": {
+      "ret": 0,
+      "val": 32.0
+    },
+    "atan2_1_1": {
+      "ret": 0,
+      "val": 0.785398163397
+    },
+    "rnd_mt19937_seed5489_10_20": 16,
+    "rnd_reversed_20_10": 16,
+    "math3d_ret": 0,
+    "math3d_out_31_34": [
+      434.0,
+      384.0,
+      100.0,
+      100.0
+    ]
+  },
+  "p1_4_windowinfo": {
+    "exist_win0": {
+      "ret": 0,
+      "val": 1
+    },
+    "exist_win1_missing": {
+      "ret": 0,
+      "val": 0
+    },
+    "e_win0": {
+      "ret": 0,
+      "val": 1
+    },
+    "active_win0": {
+      "ret": 0,
+      "val": 1
+    },
+    "sx_win0": {
+      "ret": 0,
+      "val": 1024
+    },
+    "sy_win0": {
+      "ret": 0,
+      "val": 768
+    },
+    "fullscreen_win0": {
+      "ret": 0,
+      "val": 0
+    },
+    "fullscreen2_win0": {
+      "ret": 0,
+      "val": 1
+    }
+  }
+}

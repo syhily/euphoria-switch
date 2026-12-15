@@ -734,6 +734,61 @@ mod math3d_tests {
         assert_eq!((zx, zy), (100.0, 100.0));
     }
 
+    /// `p1_word_font_math_win_vectors_game.json`: the WORD / FONTINFO / MATH / WINDOWINFO cases
+    /// are identical on the game build; its MATH3D differs from 0.474 exactly by the position
+    /// scale — the suite's camera/object inputs project to the SDK evidence with scale 1.0 and to
+    /// the game evidence with the 1.28 the 2014 handler reads (`0x572570`), which is what the
+    /// Switch host configures.
+    #[test]
+    fn game_build_math3d_difference_is_the_1_28_position_scale() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/p1_word_font_math_win_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/p1_word_font_math_win_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        let mut differing = Vec::new();
+        for (path, value) in &sdk {
+            if get(&game, path) != value {
+                differing.push(path.clone());
+            }
+        }
+        assert_eq!(differing, ["p1_4_math_and_math3d.math3d_out_31_34"]);
+        let diff = rows(include_str!(
+            "../../../../../../reverse/evidence/p1_word_font_math_win_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "1");
+        let check = rows(include_str!(
+            "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, cmd) in [("word", "90"), ("fontinfo", "22"), ("math", "46"), ("math3d", "47"), ("windowinfo", "89")] {
+            assert_eq!(get(&diff, &format!("twins.{twin}")), get(&check, &format!("handlers.{cmd}.game")));
+        }
+        // The suite's inputs: camera (0, 0, 100), object (100, 50, 0), scales 100 %, screen 1024x768.
+        let f = {
+            let mut f = vec![0.0; 40];
+            f[3] = 100.0;
+            f[10] = 100.0;
+            f[11] = 50.0;
+            f[16] = 100.0;
+            f[17] = 100.0;
+            f[20] = 100.0;
+            f[21] = 100.0;
+            f
+        };
+        let project = |scale: f64| {
+            let (x, y, zx, zy) = math3d_project(1, 2, 0, 1024.0, 768.0, 0, scale, &|n| f[n as usize]);
+            [x, y, zx, zy].map(|v| (v * 1e6).round() / 1e6)
+        };
+        let evidence = |rows: &[(String, String)], path: &str| -> Vec<f64> {
+            crate::test_evidence::floats(get(rows, path))
+        };
+        assert_eq!(evidence(&sdk, "p1_4_math_and_math3d.math3d_out_31_34"), project(1.0));
+        assert_eq!(evidence(&game, "p1_4_math_and_math3d.math3d_out_31_34"), project(1.28));
+    }
+
     #[test]
     fn hd_build_scales_positions_by_1_28() {
         let f = sample(|f| {

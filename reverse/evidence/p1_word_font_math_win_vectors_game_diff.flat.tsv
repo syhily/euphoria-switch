@@ -1,0 +1,14 @@
+p1_3_word_style_snapshot.identical	true
+p1_3_fontinfo.identical	true
+p1_4_math_and_math3d.identical	false
+p1_4_windowinfo.identical	true
+identical_cases	3
+differing_leaves	1
+leaves.0.path	"p1_4_math_and_math3d.math3d_out_31_34"
+leaves.0.sdk	[462.0,384.0,100.0,100.0]
+leaves.0.game	[434.0,384.0,100.0,100.0]
+twins.word	"0x451af8"
+twins.fontinfo	"0x43dde0"
+twins.math	"0x4413f0"
+twins.math3d	"0x441a2c"
+twins.windowinfo	"0x4514a8"
