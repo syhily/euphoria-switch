@@ -754,9 +754,9 @@
    {
     "harness": "0x7e4494",
     "labelled_sdk": [
-     "0x7e04e8"
+     "0x7e04e4"
     ],
-    "ok": false,
+    "ok": true,
     "sdk_candidates": [
      "0x7e04e4"
     ]
@@ -765,19 +765,25 @@
   "kw_strs": [
    {
     "harness": "0x7e449c",
-    "labelled_sdk": [],
-    "ok": false,
-    "sdk_candidates": []
+    "labelled_sdk": [
+     "0x7e04ec"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e04ec"
+    ]
    }
   ],
   "kw_types": [
    {
     "harness": "0x7e4498",
     "labelled_sdk": [
-     "0x7e04ec"
+     "0x7e04e8"
     ],
-    "ok": false,
-    "sdk_candidates": []
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e04e8"
+    ]
    }
   ],
   "lvalue_a": [
@@ -1967,7 +1973,7 @@
   "compositor_job_total": 10,
   "crt": 5,
   "crt_total": 5,
-  "data": 35,
+  "data": 38,
   "data_total": 38,
   "derived": 4,
   "derived_total": 4,

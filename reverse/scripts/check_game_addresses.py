@@ -32,8 +32,9 @@ KERNELS = {  # pointer-reached kernels by SDK address
 }
 # SDK counterparts as the generators paired them (labels in G are the harness's own names).
 DATA = {
-    "ctx": 0x7E04C4, "pc": 0x7E04D8, "cmd_names": 0x7E04E0, "kw_names": 0x7E04E8,
-    "kw_types": 0x7E04EC, "kw_strs": None, "rec_types": 0x7E04B4, "rec_strs": 0x7E04A4,
+    # The command/keyword name and type table pointers as the decoder (`0x41ff31`) reads them.
+    "ctx": 0x7E04C4, "pc": 0x7E04D8, "cmd_names": 0x7E04E0, "kw_names": 0x7E04E4,
+    "kw_types": 0x7E04E8, "kw_strs": 0x7E04EC, "rec_types": 0x7E04B4, "rec_strs": 0x7E04A4,
     "dispatch": 0x7E0630, "streval": 0x7E066C, "evaltags": 0x798E60,
     "arg_types": 0x660CA0, "arg_int": 0x660280, "arg_str": 0x660B00, "result_i64": None,
     "lvalue_a": 0x6605A0, "lvalue_b": 0x660740, "job": 0x791464,
@@ -116,6 +117,10 @@ def main():
     # first startup-written slot in both builds: dispatch 0x7e0630 -> 0x7e45e4, streval 0x7e066c -> 0x7e4620.
     table = game_map.startup_eval_table()
     adjacent = {"dispatch": (0x7E0630, table[0x7E0634][0] - 4), "streval": (0x7E066C, table[0x7E0670][0] - 4)}
+    # The decoder's keyword-table reads pair in the lockstep resynchronisation the map record
+    # does not carry (its shape diverges earlier): `game_map.function_pairs` with resync.
+    decoder_pairs = game_map.function_pairs(0x41FF31, game_map.game_function(0x41FF31), 0x1000)
+    decoder = {int(g, 16): f"{k}" for k, gs in decoder_pairs.items() for g in gs}
     data = {}
     for key, got in G.items():
         if key in CODE or key in KERNELS or key in ("errors",):
@@ -131,6 +136,9 @@ def main():
             ok = bool(candidates) and (not expected or any(f"{e:#x}" in candidates for e in expected))
             if not ok and key in adjacent and got == adjacent[key][1]:
                 candidates = {f"{adjacent[key][0]:#x}"}  # derived: one slot below the startup-written one
+                ok = True
+            if not ok and got in decoder:
+                candidates = {decoder[got]}  # derived: the decoder's own operand pair
                 ok = True
             data[key].append({"harness": f"{got:#x}", "sdk_candidates": sorted(candidates),
                               "labelled_sdk": [f"{e:#x}" for e in expected if e],

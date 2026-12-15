@@ -81,8 +81,9 @@ table init `0x453650 → 0x454f2c`, the dirty tree `0x408320 → 0x408670`, the 
 `0x426c74 → 0x426734`, the Z insert `0x457c44 → 0x459df4`, the scheduler `0x404208 → 0x4042b8`
 and the four compositor workers). `reverse/scripts/check_game_addresses.py` asserts every address
 of the game harness table `uc_cgact_game.G` against those maps (`evidence/sdk_game_address_check.json`:
-27/28 code, 4/4 kernels, 7/7 workers, 32/38 data pairs; unpaired: the float evaluator `0x41d940`,
-whose 2014 body changed, and the keyword/eval tables only referenced by unmatched handlers). The
+28/28 code, 4/4 kernels, 7/7 workers, 38/38 data pairs — the float evaluator `0x41d940`, whose 2014
+body changed, through the game's own startup table, and the three keyword-table pointers through the
+decoder's own operand pairs; nothing unpaired). The
 earlier table entry `0x4592d4` for the Z insert was a different function; `0x454f33` was the first
 instruction after the blend init's prologue, whose entry is `0x454f2c`. Both generators pair
 operands only for instructions whose normalized shapes agree (`diverges_after` / `prefix` mark where

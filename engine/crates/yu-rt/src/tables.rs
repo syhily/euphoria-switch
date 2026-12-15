@@ -1138,11 +1138,12 @@ mod tests {
             assert_eq!(get(&evidence, &format!("keywords.{name}.game")), game);
             assert_eq!(get(&evidence, &format!("keywords.{name}.ok")), "true");
         }
-        let unpaired = [
-            ("data", "kw_names"),
-            ("data", "kw_types"),
-            ("data", "kw_strs"),
-        ];
+        // Every code and data entry of the game harness table pairs: the three keyword-table
+        // pointers (`kw_names` / `kw_types` / `kw_strs`) are the decoder's own operand pairs
+        // (its lockstep resynchronisation; the map record diverges before those reads).
+        assert_eq!(get(&evidence, "summary.data_total"), "38");
+        assert_eq!(get(&evidence, "summary.data"), "38");
+        let unpaired: [(&str, &str); 0] = [];
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for (path, value) in &evidence {
             for kind in ["code", "data"] {
