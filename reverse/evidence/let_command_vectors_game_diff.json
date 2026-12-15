@@ -1,0 +1,51 @@
+{
+ "menu_int": {
+  "identical": true
+ },
+ "menu_float_to_int": {
+  "identical": true
+ },
+ "window_min": {
+  "identical": true
+ },
+ "window_close": {
+  "identical": true
+ },
+ "window_caption": {
+  "identical": true
+ },
+ "keylast": {
+  "identical": true
+ },
+ "mouselast": {
+  "identical": true
+ },
+ "text": {
+  "identical": true
+ },
+ "text_flag": {
+  "identical": true
+ },
+ "mouse_l_state2_rhs3": {
+  "identical": true
+ },
+ "mouse_l_state0_rhs3": {
+  "identical": true
+ },
+ "mouse_l_state2_rhs0": {
+  "identical": true
+ },
+ "inp_valid_index": {
+  "identical": true
+ },
+ "inp_zero_index_ignored": {
+  "identical": true
+ },
+ "identical_cases": 14,
+ "compared_cases": 14,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "let": "0x43fa74"
+ }
+}

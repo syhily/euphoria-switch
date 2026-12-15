@@ -1,0 +1,26 @@
+{
+ "let_then_event_increment": {
+  "identical": true
+ },
+ "reset_then_decrement": {
+  "identical": true
+ },
+ "generic_event_leaves_latches": {
+  "identical": true
+ },
+ "state0_negative_write": {
+  "identical": true
+ },
+ "state0_positive_write_zeroes": {
+  "identical": true
+ },
+ "identical_cases": 5,
+ "compared_cases": 5,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "inc": "0x453014",
+  "reset": "0x45302c",
+  "dec": "0x452ffc"
+ }
+}

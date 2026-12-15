@@ -363,11 +363,7 @@ impl Counter {
 
     fn write(&mut self, value: i64) {
         self.value = if self.down {
-            if value > 0 {
-                value
-            } else {
-                0
-            }
+            if value > 0 { value } else { 0 }
         } else if value >= 0 {
             0
         } else {
@@ -948,6 +944,61 @@ mod tests {
             int(get(&evidence, "generic_event_leaves_latches.mouselast")),
             127
         );
+    }
+
+    /// `let_command_vectors_game.json` against the SDK run: the LET stores (menu int slot,
+    /// window / KEYLAST / MOUSELAST byte slots, `_TEXT` slots, the mouse-L counter states, the
+    /// INP slot) are identical on the game build (LET handler `0x43ed98 -> 0x43fa74`, the
+    /// globals through its own operand pairs).
+    #[test]
+    fn let_command_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/let_command_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/let_command_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/let_command_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "14");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.let"), get(&check, "handlers.39.game"));
+    }
+
+    /// `input_loop_vectors_game.json` against the SDK run: the pad-counter producers (hold +1,
+    /// reset −1, idle −1), the latch check and the state-0 write rules are identical on the game
+    /// build; the producers are entries of the input-update function `0x4517ae -> 0x452fe6`
+    /// (`0x4517dc/0x4517f4/0x4517c4 -> 0x453014/0x45302c/0x452ffc`, paired instructions).
+    #[test]
+    fn input_loop_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/input_loop_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/input_loop_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/input_loop_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "5");
+        assert_eq!(get(&diff, "twins.inc"), "\"0x453014\"");
+        assert_eq!(get(&diff, "twins.reset"), "\"0x45302c\"");
+        assert_eq!(get(&diff, "twins.dec"), "\"0x452ffc\"");
     }
 
     /// `reverse/evidence/let_command_vectors.json` (real `LET` store `0x41ff31`→variable write):

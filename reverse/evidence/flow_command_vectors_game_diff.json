@@ -1,0 +1,78 @@
+{
+ "loop_3": {
+  "identical": true
+ },
+ "loop_0": {
+  "identical": true
+ },
+ "loop_-2": {
+  "identical": true
+ },
+ "ifbreak_n2": {
+  "identical": true
+ },
+ "ifbreak_n0": {
+  "identical": true
+ },
+ "ifcontinue_n2": {
+  "identical": true
+ },
+ "ifcontinue_n0": {
+  "identical": true
+ },
+ "loopbreak": {
+  "identical": true
+ },
+ "loopbreak_n0": {
+  "identical": true
+ },
+ "loopcontinue": {
+  "identical": true
+ },
+ "loopcontinue_n0": {
+  "identical": true
+ },
+ "wait_frame": {
+  "identical": true
+ },
+ "wait_zero": {
+  "identical": true
+ },
+ "wait_time": {
+  "identical": true
+ },
+ "go_same_script_in_gosub": {
+  "identical": true
+ },
+ "go_cross_script": {
+  "identical": true
+ },
+ "gosub_no_params": {
+  "identical": true
+ },
+ "gosub_typed_params": {
+  "identical": true
+ },
+ "return_rint1": {
+  "identical": true
+ },
+ "task_create": {
+  "identical": true
+ },
+ "identical_cases": 20,
+ "compared_cases": 20,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "loop": "0x441060",
+  "ifbreak": "0x43f59c",
+  "ifcontinue": "0x43f624",
+  "loopbreak": "0x4411b4",
+  "loopcontinue": "0x44126c",
+  "wait": "0x44f784",
+  "go": "0x43e904",
+  "gosub": "0x43eaa4",
+  "return": "0x445868",
+  "task": "0x449690"
+ }
+}

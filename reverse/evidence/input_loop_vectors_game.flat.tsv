@@ -1,0 +1,16 @@
+let_then_event_increment.after_let	3
+let_then_event_increment.after_producer	4
+let_then_event_increment.counter	4
+let_then_event_increment.state	2
+let_then_event_increment.producer	"0x4517dc"
+reset_then_decrement.after_reset	[-1,-1,0]
+reset_then_decrement.after_decrement	[-2,-2,0]
+reset_then_decrement.producers	["0x4517f4","0x4517c4"]
+generic_event_leaves_latches.keylast	127
+generic_event_leaves_latches.mouselast	127
+state0_negative_write.state	0
+state0_negative_write.rhs	-5
+state0_negative_write.read_back	-5
+state0_positive_write_zeroes.state	0
+state0_positive_write_zeroes.rhs	3
+state0_positive_write_zeroes.read_back	0

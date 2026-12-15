@@ -907,6 +907,52 @@ mod if_break_tests {
         }
     }
 
+    /// `flow_command_vectors_game.json` against the SDK run: LOOP limits (3 / 0 / −2),
+    /// IFBREAK / IFCONTINUE (`n = 2` / `n = 0`), LOOPBREAK / LOOPCONTINUE, WAIT frame / zero /
+    /// time, GO within and across scripts, GOSUB with and without typed parameters, RETURN's
+    /// RINT and TASK creation are identical on the game build (every handler through the command
+    /// table; the ctx stack offsets are their own twins).
+    #[test]
+    fn flow_command_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/flow_command_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/flow_command_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../../reverse/evidence/flow_command_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "20");
+        let check = rows(include_str!(
+            "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, cmd) in [
+            ("loop", "41"),
+            ("ifbreak", "32"),
+            ("ifcontinue", "33"),
+            ("loopbreak", "42"),
+            ("loopcontinue", "43"),
+            ("wait", "86"),
+            ("go", "28"),
+            ("gosub", "29"),
+            ("return", "62"),
+            ("task", "77"),
+        ] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("handlers.{cmd}.game")),
+                "{twin}"
+            );
+        }
+    }
+
     /// `reverse/evidence/flow_command_vectors.json` `ifbreak_*` / `ifcontinue_*` (real
     /// handlers `0x43e8c0` / `0x43e948`): with IF depth 3, loop depth 7 and IF #1 carrying pc
     /// 0x1111 / ENDIF 0x2222 / loop snapshot 5, `n = 2` targets IF #1 — IFBREAK jumps to its

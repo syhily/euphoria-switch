@@ -141,8 +141,9 @@ ifend_pops_one_level.steps.1.if_depth	1
 ifend_pops_one_level.steps.1.pc	"0x100"
 ifend_pops_one_level.steps.2.if_depth	0
 ifend_pops_one_level.steps.2.pc	"0x100"
-ifend_unmatched_faults.fault	"Invalid memory read (UC_ERR_READ_UNMAPPED)"
-ifend_unmatched_faults.note	"IFEND at depth 0 is not guarded and dereferences the empty stack"
+ifend_unmatched.return	"0xffffffff"
+ifend_unmatched.errors	["0x18bb4"]
+ifend_unmatched.note	"guarded on both builds: engine error 0x18bb4, handler returns -1"
 task_z_insertion.created.0.name	"T"
 task_z_insertion.created.0.z	null
 task_z_insertion.created.0.return	0
@@ -158,29 +159,24 @@ task_z_insertion.created.3.return	0
 task_z_insertion.created.4.name	"X"
 task_z_insertion.created.4.z	-5
 task_z_insertion.created.4.return	0
-task_z_insertion.head_to_tail.0.node	"0x14022200"
 task_z_insertion.head_to_tail.0.z	-5
-task_z_insertion.head_to_tail.0.ctx	"0x14022250"
+task_z_insertion.head_to_tail.0.ctx_minus_node	80
 task_z_insertion.head_to_tail.0.pc	"0x4000"
 task_z_insertion.head_to_tail.0.script	2
-task_z_insertion.head_to_tail.1.node	"0x14002000"
 task_z_insertion.head_to_tail.1.z	1
-task_z_insertion.head_to_tail.1.ctx	"0x14002050"
+task_z_insertion.head_to_tail.1.ctx_minus_node	80
 task_z_insertion.head_to_tail.1.pc	"0x4000"
 task_z_insertion.head_to_tail.1.script	2
-task_z_insertion.head_to_tail.2.node	"0x1400a080"
 task_z_insertion.head_to_tail.2.z	1
-task_z_insertion.head_to_tail.2.ctx	"0x1400a0d0"
+task_z_insertion.head_to_tail.2.ctx_minus_node	80
 task_z_insertion.head_to_tail.2.pc	"0x4000"
 task_z_insertion.head_to_tail.2.script	2
-task_z_insertion.head_to_tail.3.node	"0x14012100"
 task_z_insertion.head_to_tail.3.z	50
-task_z_insertion.head_to_tail.3.ctx	"0x14012150"
+task_z_insertion.head_to_tail.3.ctx_minus_node	80
 task_z_insertion.head_to_tail.3.pc	"0x4000"
 task_z_insertion.head_to_tail.3.script	2
-task_z_insertion.head_to_tail.4.node	"0x1401a180"
 task_z_insertion.head_to_tail.4.z	200
-task_z_insertion.head_to_tail.4.ctx	"0x1401a1d0"
+task_z_insertion.head_to_tail.4.ctx_minus_node	80
 task_z_insertion.head_to_tail.4.pc	"0x4000"
 task_z_insertion.head_to_tail.4.script	2
 task_z_insertion.count	5

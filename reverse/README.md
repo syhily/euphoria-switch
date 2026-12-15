@@ -20,7 +20,9 @@ python scripts/run_cgact_vectors.py --game   # CGACT clamp / COPY2 / SIZE-MEIDO 
 python scripts/run_text_vectors.py
 python scripts/run_bno_vectors.py
 python scripts/run_let_vectors.py
+python scripts/run_let_vectors.py --game   # LET stores (menu / window / KEYLAST / MOUSELAST byte slots, _TEXT slots, mouse-L counter states, INP slot) on game/euphoriaHD.exe -> let_command_vectors_game.json + _diff.json
 python scripts/run_flow_vectors.py
+python scripts/run_flow_vectors.py --game   # LOOP / IFBREAK / IFCONTINUE / LOOPBREAK / LOOPCONTINUE / WAIT / GO / GOSUB / RETURN / TASK entry vectors on game/euphoriaHD.exe -> flow_command_vectors_game.json + _diff.json
 python scripts/run_load_vectors.py
 python scripts/run_ea_vectors.py
 python scripts/run_merge_copy_vectors.py
@@ -37,7 +39,9 @@ python scripts/run_cgact_matrix.py
 python scripts/run_cgact_matrix.py --game   # the CGACT cases of the command matrix on game/euphoriaHD.exe (TEXT cases skipped: BNO harness) -> cgact_matrix_vectors_game.json + _diff.json
 python scripts/run_ea_sequences.py
 python scripts/run_flow_sequences.py
+python scripts/run_flow_sequences.py --game   # LOOP cycles, GOSUB->RETURN, cross-script GO, IFEND levels, guarded IFEND at depth 0, TASK Z insertion on game/euphoriaHD.exe -> flow_sequence_vectors_game.json + _diff.json
 python scripts/run_input_loop.py
+python scripts/run_input_loop.py --game   # pad-counter producers (hold / reset / idle) on game/euphoriaHD.exe -> input_loop_vectors_game.json + _diff.json
 python scripts/run_render_dirty.py
 python scripts/run_render_boundaries.py
 python scripts/run_render_states.py

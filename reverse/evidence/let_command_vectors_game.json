@@ -1,0 +1,77 @@
+{
+  "menu_int": {
+    "written": 291,
+    "read_back": 291,
+    "backing": "0x123"
+  },
+  "menu_float_to_int": {
+    "written": 1.9,
+    "read_back": 1
+  },
+  "window_min": {
+    "initial": 127,
+    "written": 0,
+    "read_back": 0
+  },
+  "window_close": {
+    "initial": 127,
+    "written": 0,
+    "read_back": 0
+  },
+  "window_caption": {
+    "initial": 127,
+    "written": 0,
+    "read_back": 0
+  },
+  "keylast": {
+    "initial": 127,
+    "written": 0,
+    "read_back": 0
+  },
+  "mouselast": {
+    "initial": 127,
+    "written": 0,
+    "read_back": 0
+  },
+  "text": {
+    "read_back": "",
+    "length": 0,
+    "cursor_or_pointer_68": 7
+  },
+  "text_flag": {
+    "read_back": "",
+    "length": 0,
+    "cursor_or_pointer_68": 7
+  },
+  "mouse_l_state2_rhs3": {
+    "state": 2,
+    "rhs": 3,
+    "read_back": 3,
+    "counter_index": 5
+  },
+  "mouse_l_state0_rhs3": {
+    "state": 0,
+    "rhs": 3,
+    "read_back": 0,
+    "counter_index": 5
+  },
+  "mouse_l_state2_rhs0": {
+    "state": 2,
+    "rhs": 0,
+    "read_back": 0,
+    "counter_index": 5
+  },
+  "inp_valid_index": {
+    "index": 1,
+    "rhs": 2,
+    "read_back": 2,
+    "lvalue": "controlled slot/index result; real LET branch and store"
+  },
+  "inp_zero_index_ignored": {
+    "index": 0,
+    "before": 7,
+    "rhs": 2,
+    "read_back": 7,
+    "lvalue": "controlled slot/index result; real LET branch and store"
+  }
+}

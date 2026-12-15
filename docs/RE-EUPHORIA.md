@@ -398,7 +398,7 @@ limit `+0x990+d*8`, body pc `+0x590+d*4`, loop end `+0x690+d*4`.
 | `LOOP 5` + `LOOPBREAK 1` | pc becomes the loop-end label, counter/limit are zeroed in place |
 | `LOOP 5` + `LOOPCONTINUE 1` | pc becomes the loop-end label, counter/limit unchanged |
 | three `IFEND` from depth 3 | pops one level each time (3→2→1→0) and leaves pc unchanged |
-| `IFEND` at depth 0 | **not guarded**; the handler dereferences the empty IF stack and faults |
+| `IFEND` at depth 0 | guarded on both builds: the handler reports engine error `0x18bb4` (IFEND without IF) and returns −1 (`flow_sequence_vectors.json` `ifend_unmatched`; the earlier "faults" observation was the SDK harness lacking an error-reporter hook and name tables) |
 | `GOSUB` → `RETURN` | GOSUB sets pc 0x4000, gosub depth 1, return pc 0x101, preserving IF/LOOP depths 3/4; RETURN restores pc 0x101, depth 0 and writes receiver 0x456 |
 | `GOSUB` → cross-script `GO` → `RETURN` | GO switches to script 3 and raises IF/LOOP depths to 7/9 while keeping gosub depth 1; RETURN restores script 2, pc 0x101, gosub depth 0 and the same receiver |
 

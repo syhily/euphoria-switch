@@ -1,0 +1,50 @@
+{
+ "loop_3_full_cycle": {
+  "identical": true
+ },
+ "loop_0_entry_exit": {
+  "identical": true
+ },
+ "loop_minus1_infinite": {
+  "identical": true
+ },
+ "loop_minus2_one_iteration": {
+  "identical": true
+ },
+ "loopbreak_from_entry": {
+  "identical": true
+ },
+ "loopcontinue_from_entry": {
+  "identical": true
+ },
+ "gosub_return_sequence": {
+  "identical": true
+ },
+ "gosub_go_cross_script_return": {
+  "identical": true
+ },
+ "ifend_pops_one_level": {
+  "identical": true
+ },
+ "ifend_unmatched": {
+  "identical": true
+ },
+ "task_z_insertion": {
+  "identical": true
+ },
+ "identical_cases": 11,
+ "compared_cases": 11,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "loop": "0x441060",
+  "loopend": "0x4412fc",
+  "loopbreak": "0x4411b4",
+  "loopcontinue": "0x44126c",
+  "gosub": "0x43eaa4",
+  "return": "0x445868",
+  "go": "0x43e904",
+  "ifend": "0x43f6a8",
+  "task": "0x449690"
+ }
+}

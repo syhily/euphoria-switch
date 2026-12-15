@@ -216,9 +216,12 @@
       }
     ]
   },
-  "ifend_unmatched_faults": {
-    "fault": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
-    "note": "IFEND at depth 0 is not guarded and dereferences the empty stack"
+  "ifend_unmatched": {
+    "return": "0xffffffff",
+    "errors": [
+      "0x18bb4"
+    ],
+    "note": "guarded on both builds: engine error 0x18bb4, handler returns -1"
   },
   "task_z_insertion": {
     "created": [
@@ -250,37 +253,32 @@
     ],
     "head_to_tail": [
       {
-        "node": "0x14022200",
         "z": -5,
-        "ctx": "0x14022250",
+        "ctx_minus_node": 80,
         "pc": "0x4000",
         "script": 2
       },
       {
-        "node": "0x14002000",
         "z": 1,
-        "ctx": "0x14002050",
+        "ctx_minus_node": 80,
         "pc": "0x4000",
         "script": 2
       },
       {
-        "node": "0x1400a080",
         "z": 1,
-        "ctx": "0x1400a0d0",
+        "ctx_minus_node": 80,
         "pc": "0x4000",
         "script": 2
       },
       {
-        "node": "0x14012100",
         "z": 50,
-        "ctx": "0x14012150",
+        "ctx_minus_node": 80,
         "pc": "0x4000",
         "script": 2
       },
       {
-        "node": "0x1401a180",
         "z": 200,
-        "ctx": "0x1401a1d0",
+        "ctx_minus_node": 80,
         "pc": "0x4000",
         "script": 2
       }

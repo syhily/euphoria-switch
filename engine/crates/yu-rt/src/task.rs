@@ -1052,6 +1052,57 @@ mod tests {
         assert_eq!(exec.calls, base_order, "C, B, A: newest first");
     }
 
+    /// `flow_sequence_vectors_game.json` against the SDK run: the LOOP full cycle / zero /
+    /// −1 / −2 entries, LOOPBREAK / LOOPCONTINUE from the entry, GOSUB → RETURN, the
+    /// cross-script GO inside a GOSUB, IFEND popping one level, the guarded IFEND at depth 0
+    /// (engine error `0x18bb4`, handler returns −1 — on both builds) and TASK's Z insertion are
+    /// identical on the game build (every handler through the command table; the task context
+    /// follows its node header at +0x50 on both).
+    #[test]
+    fn flow_sequence_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/flow_sequence_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/flow_sequence_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/flow_sequence_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "11");
+        assert_eq!(
+            get(&sdk, "ifend_unmatched.errors"),
+            "[\"0x18bb4\"]",
+            "IFEND at depth 0 is guarded on 0.474 as well"
+        );
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, cmd) in [
+            ("loop", "41"),
+            ("loopend", "44"),
+            ("loopbreak", "42"),
+            ("loopcontinue", "43"),
+            ("gosub", "29"),
+            ("return", "62"),
+            ("go", "28"),
+            ("ifend", "34"),
+            ("task", "77"),
+        ] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("handlers.{cmd}.game")),
+                "{twin}"
+            );
+        }
+    }
+
     /// `scheduler_vectors.json` and its game-build twin `scheduler_vectors_game.json` (loop
     /// `0x4042b8`, unlink `0x44b268`, every global and struct field from the generated maps;
     /// `scheduler_vectors_game_diff.json`: all six scenarios identical): frame WAIT counter
