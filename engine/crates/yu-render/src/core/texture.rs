@@ -123,6 +123,7 @@ pub struct TextureStore {
     clock: u64,
 
     failed_entries: usize,
+    frame_load_attempts: FxHashSet<CacheKey>,
 
     trim_bounds: FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>,
     alpha_channel: FxHashSet<Vec<u8>>,
@@ -227,6 +228,7 @@ impl TextureStore {
             resident_bytes: 0,
             clock: 0,
             failed_entries: 0,
+            frame_load_attempts: FxHashSet::default(),
             trim_bounds: FxHashMap::default(),
             alpha_channel: FxHashSet::default(),
             fresh: FxHashSet::default(),
@@ -343,7 +345,20 @@ impl TextureStore {
         self.drain_prefetch();
         let mut queued = 0u64;
         for key in keys {
-            if self.cache.contains_key(key.as_slice()) || self.prefetch_pool.contains_key(key) {
+            if self.prefetch_pool.contains_key(key) {
+                continue;
+            }
+            if self.cache.get(key.as_slice()).is_some_and(|entry| {
+                entry.cached.result.is_ok()
+                    || entry
+                        .cached
+                        .result
+                        .as_ref()
+                        .is_err_and(|diag| diag.code != code::MISSING)
+            }) {
+                continue;
+            }
+            if self.frame_load_attempts.contains(key.as_slice()) {
                 continue;
             }
             let Some(worker) = self.prefetch.as_ref() else {
@@ -372,6 +387,8 @@ impl TextureStore {
             });
             if sent {
                 worker.pending.insert(key.clone());
+                self.frame_load_attempts
+                    .insert(std::rc::Rc::from(key.as_slice()));
                 queued += 1;
             }
         }
@@ -392,7 +409,11 @@ impl TextureStore {
         for result in done {
             match result.outcome {
                 PrefetchOutcome::Decoded(Ok(texture), alpha_channel) => {
-                    if self.cache.contains_key(result.key.as_slice()) {
+                    if self
+                        .cache
+                        .get(result.key.as_slice())
+                        .is_some_and(|entry| entry.cached.result.is_ok())
+                    {
                         self.prefetch_dropped += 1;
                         continue;
                     }
@@ -441,8 +462,8 @@ impl TextureStore {
 
     #[cfg(any(feature = "backend-wgpu", test))]
     pub(crate) fn try_promote_for_upload(&mut self, key: &[u8]) -> bool {
-        if self.cached(key) {
-            return self.resident(key);
+        if self.resident(key) {
+            return true;
         }
         let Some(entry) = self.prefetch_pool.get(key) else {
             return false;
@@ -674,6 +695,7 @@ impl TextureStore {
         self.issues.clear();
         self.decode_us = 0;
         self.decode_bytes = 0;
+        self.frame_load_attempts.clear();
 
         self.drain_prefetch();
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
@@ -727,6 +749,16 @@ impl TextureStore {
         self.cache.contains_key(key)
     }
 
+    fn retryable_failure(&self, key: &[u8]) -> bool {
+        self.cache.get(key).is_some_and(|entry| {
+            entry
+                .cached
+                .result
+                .as_ref()
+                .is_err_and(|diag| diag.code == code::MISSING)
+        })
+    }
+
     #[must_use]
     pub fn generation(&self, key: &[u8]) -> Option<u64> {
         self.cache.get(key).map(|entry| entry.inserted)
@@ -745,13 +777,20 @@ impl TextureStore {
     }
 
     fn ensure(&mut self, key: &[u8]) -> Result<(), Diag> {
-        if !self.cache.contains_key(key) {
-            self.drain_prefetch();
-            if !self.promote_prefetch(key) {
-                let cached = self.load(key);
-                self.insert_cached(std::rc::Rc::from(key), cached);
-            }
+        let retry = self.retryable_failure(key);
+        if self.cache.contains_key(key) && !retry {
+            return Ok(());
         }
+        self.drain_prefetch();
+        if self.promote_prefetch(key) {
+            return Ok(());
+        }
+        if retry && self.frame_load_attempts.contains(key) {
+            return Ok(());
+        }
+        self.frame_load_attempts.insert(std::rc::Rc::from(key));
+        let cached = self.load(key);
+        self.insert_cached(std::rc::Rc::from(key), cached);
         Ok(())
     }
 
@@ -2204,6 +2243,32 @@ mod tests {
         TextureStore::new(Box::new(source), Codec::Cp932, order)
     }
 
+    #[derive(Clone)]
+    struct CountingSource {
+        inner: yu_vfs::SharedMem,
+        opens: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl DataSource for CountingSource {
+        fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag> {
+            self.opens
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.inner.open(path)
+        }
+
+        fn exists(&self, path: &LookupKey) -> bool {
+            self.inner.exists(path)
+        }
+
+        fn list(&self, path: &LookupKey) -> Result<Vec<yu_vfs::Entry>, Diag> {
+            self.inner.list(path)
+        }
+
+        fn source_name(&self) -> &str {
+            "counting"
+        }
+    }
+
     fn wait_prefetch_idle(store: &mut TextureStore) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
@@ -2292,6 +2357,53 @@ mod tests {
             0,
             "pack read failures must not count as decode failures"
         );
+    }
+
+    #[test]
+    fn missing_failure_recovers_synchronously_on_a_later_frame() {
+        let source = yu_vfs::SharedMem::new(Codec::Cp932);
+        let mut store = TextureStore::new(
+            Box::new(source.clone()),
+            Codec::Cp932,
+            vec![ImageFormat::Png],
+        );
+
+        assert!(store.resolve(b"img/late").is_err());
+        source.insert(b"img/late.png", png_2x1()).expect("insert");
+        assert!(store.resolve(b"img/late").is_err());
+        store.begin_frame();
+        let texture = store.resolve(b"img/late").expect("recovered asset");
+        assert_eq!(texture.pixel(1, 0), Some([0, 255, 0, 128]));
+        assert_eq!(store.decoded_count(), 1);
+    }
+
+    #[test]
+    fn missing_failure_recovers_through_prefetch_on_a_later_frame() {
+        let source = yu_vfs::SharedMem::new(Codec::Cp932);
+        let mut store = TextureStore::new(
+            Box::new(source.clone()),
+            Codec::Cp932,
+            vec![ImageFormat::Png],
+        );
+        store.set_prefetch_enabled(true);
+
+        assert!(store.resolve(b"img/late").is_err());
+        assert!(store.resolve(b"img/late").is_err());
+        source.insert(b"img/late.png", png_2x1()).expect("insert");
+        assert!(
+            store.resolve(b"img/late").is_err(),
+            "a failed key is retried at most once per frame"
+        );
+
+        store.begin_frame();
+        assert_eq!(store.prefetch_request(&[b"img/late".to_vec()]), 1);
+        assert_eq!(store.prefetch_request(&[b"img/late".to_vec()]), 0);
+        wait_prefetch_idle(&mut store);
+        assert!(store.try_promote_for_upload(b"img/late"));
+        let texture = store.resolve(b"img/late").expect("recovered asset");
+        assert_eq!(texture.pixel(0, 0), Some([255, 0, 0, 255]));
+        assert_eq!(store.prefetch_stats().0, 1);
+        assert_eq!(store.decoded_count(), 1);
     }
 
     #[test]
@@ -2618,6 +2730,25 @@ mod tests {
         let err = store.resolve(b"broken").expect_err("decode must fail");
         assert_eq!(err.code, code::DECODE);
         assert_eq!(store.decoded_count(), 0);
+    }
+
+    #[test]
+    fn decode_failure_is_not_read_again_on_a_later_frame() {
+        let inner = yu_vfs::SharedMem::new(Codec::Cp932);
+        inner
+            .insert(b"broken.png", b"not a png".to_vec())
+            .expect("insert");
+        let opens = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let source = CountingSource {
+            inner,
+            opens: std::sync::Arc::clone(&opens),
+        };
+        let mut store = TextureStore::new(Box::new(source), Codec::Cp932, vec![ImageFormat::Png]);
+
+        assert!(store.resolve(b"broken").is_err());
+        store.begin_frame();
+        assert!(store.resolve(b"broken").is_err());
+        assert_eq!(opens.load(std::sync::atomic::Ordering::Relaxed), 1);
     }
 
     #[test]
