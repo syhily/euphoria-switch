@@ -44,7 +44,9 @@
 - G054f 已闭合 CG 参数复合写入：`ArgValue` 在解释与编译 CG 中保留操作码，Gfx 按 live 属性执行 `*=`/`/=`，随后应用原范围钳制，`/=0` 保持不变。五种操作码及零除向量通过；其他域仍保留明确的不支持诊断，等待各自逆向证据。
 - G054g 已修正 BNO 字格边界：`ImageGlyph::paint` 与 `GlyphImage::draw_onto` 在任何写入前检查右/下端点，越界整格拒绝并保持目标不变，与 `bno_command_vectors` 一致；独立 Model 同步该规则。GPU Normal 逐像素合成区分 MMX/标量及 `src_R` 因子，opaque masked job 以双阶段逐通道混合关闭该渲染 Open 项。
 - G054h 已实现 `FPS[SKIP]`：每次 tick 消耗一次标志，复用旧输出，保留 `last_frame` 与 baked pending，Switch 只呈现实际合成帧；真实 Engine 用例证明跳过帧不清 dirty，下一帧重新合成。当前 RE 中的字格、CG 复合写入、Normal masked 与帧跳过 Open 项均已关闭。
-- 下一实现项 G054i：在当前行为基线完成发布级本地验收与随机，随后执行 Switch 真机验收，再回补原生覆盖、初始化和帧时间目标。
+- G054i 已完成 `8136bf5` 候选的主要本地验收：固定 10,000 与增量 50,000、AOT/默认存读档、资源生命周期、长期 soak、normal/unfused/capped/capped+unfused 及默认解释器四场景全部一致；renderer ignored、engine ignored 与条件穷举通过。AOT 与默认完整包均已重建并核验，默认最终包 RomFS 存读档通过；后续发布级随机任务被终止，没有形成通过结果。
+- G054j 已同步 `15f092d`/`36e22dd` 的真实游戏二进制证据：软件主路径采用 `KernelBuild::Game`，CPU 网格、行、capture、TRANSITION 与合成器行为向量在两个运行时的证据均闭合，首行非零 `mm3` 由带入口状态的内核模型单独验证。GPU Normal MMX 删除 SDK 的 `src_R` 泄漏公式，改用游戏版 `A<256`/`A>=256` 逐通道内核；8 个游戏版 capture 像素在固定管线 ±1 残差内通过，源红色不影响 G/B 的性质测试通过。GfxState 组合成与矩阵模型仍是旧浮点实现，masked ±1、其他 GPU 混合模式及首行 `mm3` 入口状态已明确重开，不再沿用 G054g 的关闭结论。
+- 下一实现项 G054k：把 GfxState Composite 与矩阵参考模型迁到游戏版 `RowKernel`，闭合 masked 精确算术；随后在新基线上重跑固定/增量/发布级随机和 ARM64/NSP，再继续 VARINFO 原生计划。
 
 ## 固定范围与证据
 

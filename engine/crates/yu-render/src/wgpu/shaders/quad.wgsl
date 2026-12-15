@@ -7,12 +7,11 @@
 //        Exclusion: dst + T*a - 2*dst*T*a = lerp(dst, excl(dst, T), a))
 //   2 = MODE 3/7 (Multiply/Darken): T * a + (1 - a)
 //       (Multiply: dst * (T*a + 1 - a) = lerp(dst, dst*T, a))
-//   3 = Normal 逐像素 alpha: 按目标行对齐区分 MMX/标量，预乘源色后由固定管线合成；
-//       alpha 的整数部分携带目标宽度，小数部分是层 alpha。
+//   3 = Normal 逐像素 alpha: 游戏版 0x401d8c/0x4020f8 的逐通道 MMX 内核；
+//       源色预乘，片元 alpha 单独控制目标权重。
 //
-// alpha 链与软后端逐位一致:texel8 = round(a*255),
-// src8 = round(texel8*layer8/255)。SRC_MODE=0 时 RGB 保持未量化的采样值,
-// 以维持既有 600 帧基线(线性过滤边缘不被额外量化)。
+// 普通模式保持未量化的采样值；SRC_MODE=3 按游戏版逐像素 Normal 内核预乘源色，
+// 片元 alpha 单独控制目标权重，仍受固定管线统一舍入影响。
 
 struct VsIn {
     @location(0) position: vec2<f32>,
@@ -62,15 +61,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             return vec4<f32>(texel.rgb * (f32(eff) / 256.0), f32(eff) / 256.0);
         }
         if (layer8 == 255.0) {
-            let factor = (sa << 8u) | u32(round(texel.r * 255.0));
             return vec4<f32>(
-                floor(texel.rgb * 255.0 * (f32(factor) / 65536.0)) / 255.0,
-                f32(sa + 1u) / 256.0,
+                floor(texel.rgb * 255.0 * f32(sa + 1u) / 256.0) / 255.0,
+                f32(sa) / 256.0,
             );
         }
         let eff = (u32(layer8) * sa) >> 8u;
         return vec4<f32>(
-            floor(texel.rgb * 255.0 * (f32(eff) / 256.0)) / 255.0,
+            floor(texel.rgb * 255.0 * f32(eff + 1u) / 256.0) / 255.0,
             f32(eff) / 256.0,
         );
     }

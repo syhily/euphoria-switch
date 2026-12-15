@@ -4441,16 +4441,24 @@ mod tests {
     /// produces it: `CG[FILE]` on an RGBA PNG sets the transparency flag, on an RGB PNG it stays
     /// clear.
     fn check_blend_pixels_soft(
-        mut render: impl FnMut(&CompositorFrame, TextureStore, &Surface) -> Arc<Surface>,
+        render: impl FnMut(&CompositorFrame, TextureStore, &Surface) -> Arc<Surface>,
     ) {
-        check_blend_pixels_soft_file(
+        check_blend_pixels_file(
             include_str!("../../../../reverse/evidence/cpu_blend_capture_game.tsv"),
+            None,
+            None,
+            None,
+            0,
             render,
         );
     }
 
-    fn check_blend_pixels_soft_file(
+    fn check_blend_pixels_file(
         text: &str,
+        only_mode: Option<i32>,
+        only_flag7e: Option<bool>,
+        min_width: Option<i32>,
+        tolerance: i32,
         mut render: impl FnMut(&CompositorFrame, TextureStore, &Surface) -> Arc<Surface>,
     ) {
         let mut rows: Vec<Vec<i32>> = text
@@ -4458,8 +4466,14 @@ mod tests {
             .skip(1)
             .filter(|line| !line.is_empty())
             .map(|line| line.split('\t').map(|v| v.parse().unwrap()).collect())
+            .filter(|row: &Vec<i32>| {
+                only_mode.is_none_or(|mode| row[1] == mode)
+                    && only_flag7e.is_none_or(|flag| row[3] == i32::from(flag))
+                    && min_width.is_none_or(|width| row[0] >= width)
+            })
             .collect();
         rows.sort_by_key(|row| (row[0], row[1], row[2], row[3]));
+        let expected = rows.len();
         let mut checked = 0;
         let mut index = 0;
         while index < rows.len() {
@@ -4510,15 +4524,18 @@ mod tests {
                 // alpha the engine leaves in the window buffer is not part of the screen contract.
                 let want = [row[13] as u8, row[14] as u8, row[15] as u8];
                 let got = screen.pixel(x, 0).expect("pixel");
-                assert_eq!(
-                    &got[..3],
-                    &want[..],
-                    "MODE={mode} A={alpha} flag7e={flag7e} x={x}"
-                );
+                for c in 0..3 {
+                    assert!(
+                        (i32::from(got[c]) - i32::from(want[c])).abs() <= tolerance,
+                        "MODE={mode} A={alpha} flag7e={flag7e} x={x} channel={c}: \
+                        got={} want={want:?} tolerance={tolerance}",
+                        got[c]
+                    );
+                }
                 checked += 1;
             }
         }
-        assert_eq!(checked, 76);
+        assert_eq!(checked, expected);
     }
 
     #[test]
@@ -4527,6 +4544,59 @@ mod tests {
             let _ = pixels;
             SoftRenderer::new(store).render_frame(frame).surface
         });
+    }
+
+    /// The game build's clean per-channel MMX Normal formula. The fixed pipeline sums before
+    /// rounding while the kernel rounds each product separately, so RGB retains the documented
+    /// ±1 residual; `min_width = 4` keeps the probe on the MMX path.
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding() {
+        check_blend_pixels_file(
+            include_str!("../../../../reverse/evidence/cpu_blend_capture_game.tsv"),
+            Some(0),
+            Some(true),
+            Some(4),
+            1,
+            |frame, store, pixels| {
+                let _ = pixels;
+                yu_render::wgpu::WgpuRenderer::new(store)
+                    .unwrap()
+                    .render_frame(frame)
+                    .unwrap()
+                    .surface
+            },
+        );
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_normal_pixel_does_not_leak_source_red() {
+        let mut outputs = Vec::new();
+        for red in [0, 255] {
+            let pixels = Surface {
+                width: 4,
+                height: 1,
+                rgba: [85, 128, 255, 0]
+                    .iter()
+                    .flat_map(|alpha| [red, 90, 90, *alpha])
+                    .collect(),
+            };
+            let frame = patch_frame(4, 1, b"patch", 0, 256, yu_gfx::FilterMode::Point);
+            let screen = yu_render::wgpu::WgpuRenderer::new(patch_store(&pixels))
+                .unwrap()
+                .render_frame(&frame)
+                .unwrap()
+                .surface;
+            outputs.push(
+                (0..4)
+                    .map(|x| screen.pixel(x, 0).unwrap())
+                    .collect::<Vec<_>>(),
+            );
+        }
+        for (before, after) in outputs[0].iter().zip(&outputs[1]) {
+            assert_eq!(&before[1..3], &after[1..3], "source red changed G/B");
+        }
     }
 
     #[test]
