@@ -100,6 +100,19 @@ class GameEngine:
         self.p32(esp, self.RET)
         self.run(addr, esp)
 
+    def custom(self, addr, eax, edx, ecx, args):
+        """Register-argument call: three stack slots (the SDK harness's layout) then `args`."""
+        esp = self.STACK + 0x1E000
+        for a in reversed([0, 0, 0] + list(args)):
+            esp -= 4
+            self.p32(esp, a)
+        esp -= 4
+        self.p32(esp, self.RET)
+        self.uc.reg_write(UC_X86_REG_EAX, eax)
+        self.uc.reg_write(UC_X86_REG_EDX, edx)
+        self.uc.reg_write(UC_X86_REG_ECX, ecx)
+        self.run(addr, esp)
+
 
 class GamePixels:
     """Twin of run_cgact_pixels.Pixels for the game build (see the SDK class for the design)."""

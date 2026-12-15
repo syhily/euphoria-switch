@@ -1,0 +1,9 @@
+child_inside.identical	true
+overhang_not_clipped.identical	true
+outside_start_skipped.identical	true
+negative_origin_kept.identical	true
+two_children_union.identical	true
+ancestor_uses_own_bounds.identical	true
+ancestor_outside_skipped.identical	true
+touch_marks_node_and_ancestors.identical	true
+identical_cases	8
