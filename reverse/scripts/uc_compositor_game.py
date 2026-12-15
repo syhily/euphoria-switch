@@ -348,6 +348,7 @@ class Compositor:
         for a in args:
             self.u.mem_write(self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0]))
         self.e.p32(self.DATA + 0x500 + 1 * 4, self.DATA + 0x100)
+        self.e.p32(self.DATA + 0x600 + 1 * 4, self.DATA + 0x200)
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
         self.u.mem_write(self.DATA + 0x2000, bytes(recs))
         self.e.p32(self.CTX + 0x8018, self.DATA + 0x3000)

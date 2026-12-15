@@ -1,8 +1,56 @@
 #!/usr/bin/env python3
+"""Compositor behaviour vectors on the real CPU scene compositor (RE-EUPHORIA.md §8.2.3): Z order
+and reinsertion, visibility/occluder culling, nested groups and flag7e, clipping and sub-rect
+dirty, the CG handler's FILE+SX+SY rule, CPU blend modes, masked transitions, odd/1-D surfaces and
+CGACT HORIZONTAL/VERTICAL/REVERSE mask ops.
+
+`--game` runs every case on game/euphoriaHD.exe through `uc_compositor_game.py` (the address-level
+twin) and writes `render_compositor_vectors_game.json` plus `render_compositor_vectors_game_diff.json`
+(per key identical/different against the SDK run). The structural results (orders, events, jobs,
+clipping) must be identical; pixels differ only through the 2014 runtime's per-pixel Normal kernel,
+whose values the game run checks with `ppx_normal` (verified pixel-exact on `cpu_blend_grid_game.tsv`
+by yu-gfx::surface::kernels).
+"""
 import json
 import struct
+import sys
 from common import EVIDENCE_ROOT
-from uc_compositor import Compositor
+
+GAME = "--game" in sys.argv
+if GAME:
+    from uc_compositor_game import Compositor
+else:
+    from uc_compositor import Compositor
+
+
+def sat(v):
+    return min(255, max(0, v))
+
+
+def hi(a, b):
+    return (a * b) >> 16
+
+
+def ppx_normal(dst, src, a=256, carry=(0, 0, 0, 0)):
+    """Game build, per-pixel-alpha Normal MMX pixel (0x401d8c / 0x4020f8), `carry` = mm3 low bytes."""
+    sa = src[3]
+    if a >= 256:
+        words = [(dst[c] << 8) | carry[c] for c in range(4)]
+        prod = [hi(words[c], 256 - sa) for c in range(4)]
+        return [sat((src[c] * (sa + 1) >> 8) + prod[c]) for c in range(4)]
+    e = (a * sa) >> 8
+    return [sat(hi(src[c] << 8, e + 1) + hi(dst[c] << 8, (e ^ 0xFF) + 1)) for c in range(4)]
+
+
+def ppx_normal_row(dst, src, a=256, width=2):
+    """A width-pixel row call from an 8-byte aligned offset: the mm3 state threads pixel to pixel."""
+    out, mm3 = [], (0, 0, 0, 0)
+    for _ in range(width):
+        px = ppx_normal(dst, src, a, mm3)
+        sa = src[3]
+        mm3 = (hi(dst[0] << 8, 256 - sa), 0, hi(dst[1] << 8, 256 - sa), 0)
+        out.append(px)
+    return out
 
 
 def sat_add_cpu_mode1(dst, src, src_a, layer_a=256, has_px_alpha=True):
@@ -35,8 +83,10 @@ def case_z_order_and_reinsert():
     order1 = c.sibling_order("W")
     drawn1 = [e["child"] for e in ev]
     assert drawn1 == ["zneg", "z0", "z50", "z200"], drawn1
-    # MMX 2-pixel path 0x4020d4 uses alpha/256 (255/256), so 50 + ((200-50)*255>>8) = 199.
-    assert px[0] == [199, 0, 0, 254], px[0]
+    # SDK: MMX 2-pixel path 0x4020d4 uses alpha/256 (255/256), so 50 + ((200-50)*255>>8) = 199.
+    # Game build: 0x4020f8 copies an opaque pixel exactly (255 * 256 >> 8).
+    top = ppx_normal(ppx_normal([0, 0, 0, 0], [50, 0, 0, 255]), [200, 0, 0, 255]) if GAME else [199, 0, 0, 254]
+    assert px[0] == top, px[0]
 
     # Same-Z FIFO and Z-update reinsertion (real 0x429ecc -> 0x457c44).
     c2 = Compositor()
@@ -53,7 +103,10 @@ def case_z_order_and_reinsert():
     c2.mark_full_dirty("W")
     px2, ev2 = c2.compose("W")
     assert [e["child"] for e in ev2] == ["B", "C", "A"], ev2
-    assert px2[0] == [9, 9, 9, 254], px2[0]
+    stacked = [0, 0, 0, 0]
+    for layer in ([20, 20, 20, 255], [30, 30, 30, 255], [10, 10, 10, 255]):  # drawn order B, C, A
+        stacked = ppx_normal(stacked, layer) if GAME else stacked
+    assert px2[0] == (stacked if GAME else [9, 9, 9, 254]), px2[0]
     # Re-assigning B to its existing Z=20 also unlinks and moves B to tail.
     c2.change_z("B", 20)
     after_same = c2.sibling_order("W")
@@ -95,8 +148,8 @@ def case_visibility_and_occluder():
     c.mark_full_dirty("W")
     px, ev = c.compose("W")
     assert [e["child"] for e in ev] == ["base"], ev
-    # 0x4020d4 on 2-pixel pair with alpha=255 over cleared 0 gives floor(v*255/256).
-    assert px[0] == [39, 49, 59, 254], px[0]
+    # SDK: 0x4020d4 on 2-pixel pair with alpha=255 over cleared 0 gives floor(v*255/256).
+    assert px[0] == (ppx_normal([0, 0, 0, 0], [40, 50, 60, 255]) if GAME else [39, 49, 59, 254]), px[0]
 
     # Occluder culling: opaque normal-mode full-cover child skips lower layers.
     c2 = Compositor()
@@ -463,11 +516,13 @@ def case_odd_and_1d_surfaces():
         px, ev = c.compose("W")
         res[f"{w}x{h}"] = {"count": len(px), "pixel0": px[0], "pixel_last": px[-1]}
         assert len(px) == w * h
-        # 0x4020d4 MMX pair loop (w >= 2) uses alpha/256 (59,69,79,191); odd scalar tail uses (alpha+1)/256 (60,70,80,255).
+        # SDK: 0x4020d4 MMX pair loop (w >= 2) uses alpha/256 (59,69,79,191); odd scalar tail uses
+        # (alpha+1)/256 (60,70,80,255). Game build: 0x4020f8 gives (60,70,80,191) on the pair.
+        pair = ppx_normal([10, 20, 30, 255], [110, 120, 130, 128]) if GAME else [59, 69, 79, 191]
         if w == 1:
             assert px[0] == [60, 70, 80, 255] and px[-1] == [60, 70, 80, 255]
         else:
-            assert px[0] == [59, 69, 79, 191] and px[-1] == [60, 70, 80, 255]
+            assert px[0] == pair and px[-1] == [60, 70, 80, 255], (w, h, px)
     return res
 
 
@@ -493,7 +548,10 @@ def case_cg_tid_ta_mask_pixels():
 
     # The ops run cumulatively on the same mask layer (as the port's capture test does); each op is
     # executed by the real CGACT handler on the previous mask pixels.
-    from uc_cgact import CGAct
+    if GAME:
+        from uc_cgact_game import GamePixels as CGAct
+    else:
+        from uc_cgact import CGAct
 
     def apply(prev, kw):
         c = CGAct()
@@ -527,11 +585,32 @@ def main():
         "r2_mask_kernel_notes": case_mask_kernel_notes(),
         "r2_cg_tid_ta_mask_pixels": case_cg_tid_ta_mask_pixels(),
     }
-    dst = EVIDENCE_ROOT / "render_compositor_vectors.json"
-    with dst.open("w") as f:
+    suffix = "_game" if GAME else ""
+    dst = EVIDENCE_ROOT / f"render_compositor_vectors{suffix}.json"
+    with open(dst, "w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
-    print(f"render compositor vectors: {len(out)}/{len(out)} suites passed -> {dst}")
+    print(f"render compositor vectors{suffix}: {len(out)}/{len(out)} suites passed -> {dst}")
+    if GAME:
+        # Compare every top-level case and every leaf with the SDK run.
+        sdk = json.loads((EVIDENCE_ROOT / "render_compositor_vectors.json").read_text())
+        report = {}
+        for key, game_value in out.items():
+            diffs = []
+
+            def walk(path, a, b):
+                a, b = json.loads(json.dumps(a)), json.loads(json.dumps(b))
+                if isinstance(a, dict) and isinstance(b, dict):
+                    assert a.keys() == b.keys(), (key, path)
+                    for sub in a:
+                        walk(f"{path}.{sub}" if path else sub, a[sub], b[sub])
+                elif a != b:
+                    diffs.append({"path": path, "sdk": a, "game": b})
+
+            walk("", sdk[key], game_value)
+            report[key] = {"identical": not diffs, "different_leaves": len(diffs), "leaves": diffs[:16]}
+            print(f"{key}: {'identical' if not diffs else f'{len(diffs)} differing leaves'}")
+        (EVIDENCE_ROOT / "render_compositor_vectors_game_diff.json").write_text(json.dumps(report, indent=1) + "\n")
 
 
 if __name__ == "__main__":

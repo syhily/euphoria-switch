@@ -598,8 +598,11 @@ mod tests {
         let grid = include_str!("../../../../../reverse/evidence/cpu_blend_grid_game.tsv");
         let mut checked = 0;
         for (row, entry) in parse(grid).iter().zip(entries.chunks(7)) {
+            // The game file carries the group's other three output pixels (12 columns) after the
+            // ten cell columns (yu-render's renderer-level consumer); the kernel check reads the first.
+            assert_eq!(row.len(), 22);
             let [m, dst, src, a, sa, flag7e, r, g, b, al] =
-                <[i32; 10]>::try_from(row.clone()).unwrap();
+                <[i32; 10]>::try_from(row[..10].to_vec()).unwrap();
             assert_eq!(
                 entry[..6],
                 [
@@ -654,48 +657,46 @@ mod tests {
         let report = rows(include_str!(
             "../../../../../reverse/evidence/cpu_blend_grid_game_diff.flat.tsv"
         ));
-        for (stem, sdk_text, game_text) in [
+        // (stem, SDK file, game file, compared columns — the game grid file carries nine more)
+        let data = |text: &str, columns: usize| -> Vec<String> {
+            text.lines()
+                .filter(|l| {
+                    !l.is_empty()
+                        && !l.contains("\tx\t")
+                        && !l.starts_with("mode\t")
+                        && !l.starts_with("width\t")
+                        && !l.starts_with("pair\t")
+                })
+                .map(|l| l.split('\t').take(columns).collect::<Vec<_>>().join("\t"))
+                .collect()
+        };
+        for (stem, sdk_text, game_text, columns) in [
             (
                 "cpu_blend_grid",
                 include_str!("../../../../../reverse/evidence/cpu_blend_grid.tsv"),
                 grid,
+                10,
             ),
             (
                 "cpu_blend_rows",
                 include_str!("../../../../../reverse/evidence/cpu_blend_rows.tsv"),
                 include_str!("../../../../../reverse/evidence/cpu_blend_rows_game.tsv"),
+                17,
             ),
             (
                 "cpu_blend_capture",
                 include_str!("../../../../../reverse/evidence/cpu_blend_capture.tsv"),
                 include_str!("../../../../../reverse/evidence/cpu_blend_capture_game.tsv"),
+                17,
             ),
             (
                 "cpu_blend_transition",
                 include_str!("../../../../../reverse/evidence/cpu_blend_transition.tsv"),
                 include_str!("../../../../../reverse/evidence/cpu_blend_transition_game.tsv"),
+                4,
             ),
         ] {
-            let sdk: Vec<&str> = sdk_text
-                .lines()
-                .filter(|l| {
-                    !l.is_empty()
-                        && !l.contains("\tx\t")
-                        && !l.starts_with("mode\t")
-                        && !l.starts_with("width\t")
-                        && !l.starts_with("pair\t")
-                })
-                .collect();
-            let game: Vec<&str> = game_text
-                .lines()
-                .filter(|l| {
-                    !l.is_empty()
-                        && !l.contains("\tx\t")
-                        && !l.starts_with("mode\t")
-                        && !l.starts_with("width\t")
-                        && !l.starts_with("pair\t")
-                })
-                .collect();
+            let (sdk, game) = (data(sdk_text, columns), data(game_text, columns));
             let identical = sdk.iter().zip(&game).filter(|(a, b)| a == b).count();
             let different = sdk.len().max(game.len()) - identical;
             assert_eq!(

@@ -2874,52 +2874,181 @@ mod tests {
         );
     }
 
-    /// `reverse/evidence/cpu_blend_grid.tsv`: every mode × grey level × layer alpha (0, 1, 64, 127,
-    /// 128, 129, 192, 255, 256) × pixel alpha × flag7e on a 2x2 group through the renderer's own
-    /// per-pixel entry (`draw_image` on 2x2 surfaces; every pixel takes the MMX path there).
+    /// `reverse/evidence/cpu_blend_grid_game.tsv`: every mode × grey level × layer alpha (0, 1, 64,
+    /// 127, 128, 129, 192, 255, 256) × pixel alpha × flag7e on a 2x2 group on the game build's
+    /// compositor, all four output pixels, through the renderer's own per-pixel entry (`draw_image`
+    /// on 2x2 surfaces; every pixel takes the MMX path there). Pixel (0,0) is the job's first MMX
+    /// pixel: the real kernel reads the previous kernel call's `mm3` there
+    /// (`cpu_blend_mm3_game.json`, recorded per cell), which the renderer cannot seed — it starts
+    /// every job clean (RE-EUPHORIA.md §8.2.3) — so for a cell with a non-zero entry state the
+    /// evidence pixel is checked against the kernel model seeded with it instead.
     #[test]
-    fn draw_image_matches_0474_compositor_grid() {
-        let text = include_str!("../../../../../reverse/evidence/cpu_blend_grid.tsv");
+    fn draw_image_matches_game_build_compositor_grid() {
+        use crate::test_evidence::{get, ints, rows};
+        let text = include_str!("../../../../../reverse/evidence/cpu_blend_grid_game.tsv");
+        let mm3 = rows(include_str!(
+            "../../../../../reverse/evidence/cpu_blend_mm3_game.flat.tsv"
+        ));
+        let entries = ints(get(&mm3, "grid"));
         let mut checked = 0;
-        for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
+        let mut seeded = 0;
+        let mut enters_kernel = 0;
+        for (line, entry) in text
+            .lines()
+            .skip(1)
+            .filter(|line| !line.is_empty())
+            .zip(entries.chunks(7))
+        {
             let row: Vec<i32> = line.split('\t').map(|v| v.parse().unwrap()).collect();
+            assert_eq!(row.len(), 22, "ten cell columns + three more output pixels");
             let [m, dst, src, a, sa, flag7e] = <[i32; 6]>::try_from(row[..6].to_vec()).unwrap();
+            assert_eq!(
+                entry[..6],
+                [
+                    i64::from(m),
+                    i64::from(dst),
+                    i64::from(src),
+                    i64::from(a),
+                    i64::from(sa),
+                    i64::from(flag7e)
+                ],
+                "mm3 entries follow the grid order"
+            );
             let mode = BlendMode::from_code(i64::from(m)).unwrap();
-            let want = [row[6] as u8, row[7] as u8, row[8] as u8, row[9] as u8];
-            for pixel_alpha in [flag7e == 1] {
-                let mut surface = Surface::new(2, 2, [dst as u8, dst as u8, dst as u8, 255]);
-                let source = vec![src as u8, src as u8, src as u8, sa as u8].repeat(4);
-                draw_image(
-                    &mut surface,
-                    ImageRef {
-                        width: 2,
-                        height: 2,
-                        rgba: &source,
-                    },
-                    0.0,
-                    0.0,
-                    2.0,
-                    2.0,
-                    a as i16,
-                    mode,
-                    FilterMode::Point,
-                    None,
-                    pixel_alpha,
+            let pixel_alpha = flag7e == 1;
+            assert_eq!(
+                entry[6] >= 0,
+                m == 0 && pixel_alpha && a >= 256,
+                "only those cells enter 0x4020f8"
+            );
+            enters_kernel += usize::from(entry[6] > 0);
+            let mut surface = Surface::new(2, 2, [dst as u8, dst as u8, dst as u8, 255]);
+            let source = vec![src as u8, src as u8, src as u8, sa as u8].repeat(4);
+            draw_image(
+                &mut surface,
+                ImageRef {
+                    width: 2,
+                    height: 2,
+                    rgba: &source,
+                },
+                0.0,
+                0.0,
+                2.0,
+                2.0,
+                a as i16,
+                mode,
+                FilterMode::Point,
+                None,
+                pixel_alpha,
+            );
+            let recorded = |from: usize| -> [u8; 4] {
+                [
+                    row[from] as u8,
+                    row[from + 1] as u8,
+                    row[from + 2] as u8,
+                    row[from + 3] as u8,
+                ]
+            };
+            // The row calls thread mm3 from a clean start, so pixels 1..3 are exact.
+            for (x, y, from) in [(1, 0, 10), (0, 1, 14), (1, 1, 18)] {
+                assert_eq!(
+                    surface.pixel(x, y).unwrap(),
+                    recorded(from),
+                    "grid {line} at ({x},{y})"
                 );
-                for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    assert_eq!(
-                        surface.pixel(x, y).unwrap(),
-                        want,
-                        "grid {line} at ({x},{y})"
-                    );
-                }
-                checked += 1;
             }
+            let first = surface.pixel(0, 0).unwrap();
+            if entry[6] > 0 {
+                let v = entry[6] as u32;
+                let mut carry = [
+                    v & 0xff,
+                    (v >> 8) & 0xff,
+                    (v >> 16) & 0xff,
+                    (v >> 24) & 0xff,
+                ];
+                let model = yu_gfx::surface::kernels::blend(
+                    [dst as u8, dst as u8, dst as u8, 255],
+                    [src as u8, src as u8, src as u8, sa as u8],
+                    mode,
+                    a,
+                    pixel_alpha,
+                    yu_gfx::surface::kernels::KernelPath::Mmx,
+                    &mut carry,
+                    yu_gfx::surface::kernels::KernelBuild::Game,
+                );
+                assert_eq!(model, recorded(6), "seeded first pixel {line}");
+                seeded += 1;
+            } else {
+                assert_eq!(first, recorded(6), "grid {line} at (0,0)");
+            }
+            checked += 1;
         }
         assert_eq!(checked, 23040);
+        assert_eq!(seeded, enters_kernel);
     }
 
-    /// `render_compositor_vectors.json` `r2_mask_transition_tid_ta`: a source over `[20,40,60]`
+    /// `reverse/evidence/render_compositor_vectors_game_diff.json` recomputed from the two flat
+    /// files: every case it calls identical has identical leaves, every differing leaf is a
+    /// 4-channel pixel (the 2014 runtime's per-pixel Normal and full Screen kernels; all
+    /// structural results — orders, events, jobs, clipping, loader rules, masked jobs — agree).
+    #[test]
+    fn game_build_compositor_vectors_diff_report_matches_the_evidence() {
+        use crate::test_evidence::{get, int, rows};
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/render_compositor_vectors_game.flat.tsv"
+        ));
+        let report = rows(include_str!(
+            "../../../../../reverse/evidence/render_compositor_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len(), "same leaves in both runs");
+        for case in [
+            "r1_z_order_and_reinsert",
+            "r1_visibility_and_occluder",
+            "r1_r2_nested_group_and_flag7e",
+            "r2_coords_clipping_and_subdirty",
+            "r2_normal_file_sx_sy",
+            "r2_cpu_blend_modes",
+            "r2_mask_transition_tid_ta",
+            "r7_odd_and_1d_surfaces",
+            "r2_mask_kernel_notes",
+            "r2_cg_tid_ta_mask_pixels",
+        ] {
+            let prefix = format!("{case}.");
+            let mut different = 0;
+            for (path, value) in &sdk {
+                if !path.starts_with(&prefix) {
+                    continue;
+                }
+                let got = get(&game, path);
+                if got != value {
+                    assert!(
+                        value.starts_with('[')
+                            && !value.starts_with("[[")
+                            && value.matches(',').count() == 3
+                            && got.matches(',').count() == 3,
+                        "only 4-channel pixels differ: {path} {value} -> {got}"
+                    );
+                    different += 1;
+                }
+            }
+            assert_eq!(
+                get(&report, &format!("{case}.identical")) == "true",
+                different == 0,
+                "{case}"
+            );
+            assert_eq!(
+                int(get(&report, &format!("{case}.different_leaves"))),
+                different,
+                "{case}"
+            );
+        }
+    }
+
+    /// `render_compositor_vectors_game.json` `r2_mask_transition_tid_ta` (identical to the SDK run):
+    /// a source over `[20,40,60]`
     /// behind a TID mask whose blue channel steps 0/64/128/255, for several TA / T / layer-alpha
     /// combinations (the engine's masked jobs `0x66` / `0x68`), through `draw_image`'s transition
     /// path. Progress 0 schedules no job and leaves the destination untouched.
@@ -2927,7 +3056,7 @@ mod tests {
     fn mask_transition_tid_ta_matches_0474_compositor_vectors() {
         use crate::test_evidence::{get, int, nested_u8, rows};
         let evidence = rows(include_str!(
-            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+            "../../../../../reverse/evidence/render_compositor_vectors_game.flat.tsv"
         ));
         let mask = [
             0u8, 0, 0, 255, 64, 64, 64, 255, 128, 128, 128, 255, 255, 255, 255, 255,
@@ -2997,14 +3126,15 @@ mod tests {
         assert_eq!(checked, 52);
     }
 
-    /// `render_compositor_vectors.json` `r2_mask_kernel_notes`: the masked jobs never write alpha
+    /// `render_compositor_vectors_game.json` `r2_mask_kernel_notes` (identical to the SDK run): the masked
+    /// jobs never write alpha
     /// (destination alpha 200 survives), the opaque job reads each colour channel's mask byte when
     /// the softness is 1..255, and the threshold (softness 256) and alpha jobs read byte 0 only.
     #[test]
     fn mask_kernel_notes_match_0474_compositor_vectors() {
         use crate::test_evidence::{get, int, nested_u8, rows};
         let evidence = rows(include_str!(
-            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+            "../../../../../reverse/evidence/render_compositor_vectors_game.flat.tsv"
         ));
         let base = "r2_mask_kernel_notes";
         let mut names: Vec<String> = Vec::new();
@@ -3093,14 +3223,15 @@ mod tests {
         }
     }
 
-    /// `render_compositor_vectors.json` `r7_odd_and_1d_surfaces`: a per-pixel-alpha layer
-    /// `[110,120,130,128]` over `[10,20,30,255]` on 1x1 / 1x3 / 3x1 / 3x3 groups through
-    /// `draw_image` — the MMX pair pixel is `[59,69,79,191]`, the scalar tail pixel `[60,70,80,255]`.
+    /// `render_compositor_vectors_game.json` `r7_odd_and_1d_surfaces` (game build): a per-pixel-alpha
+    /// layer `[110,120,130,128]` over `[10,20,30,255]` on 1x1 / 1x3 / 3x1 / 3x3 groups through
+    /// `draw_image` — the MMX pair pixel is `[60,70,80,191]` (the SDK's `0x4020d4` gave `[59,69,79,191]`),
+    /// the scalar tail pixel `[60,70,80,255]`.
     #[test]
-    fn odd_and_1d_surfaces_match_0474_compositor_vectors() {
+    fn odd_and_1d_surfaces_match_game_build_compositor_vectors() {
         use crate::test_evidence::{get, nested_u8, rows};
         let evidence = rows(include_str!(
-            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+            "../../../../../reverse/evidence/render_compositor_vectors_game.flat.tsv"
         ));
         for key in ["1x1", "1x3", "3x1", "3x3"] {
             let base = format!("r7_odd_and_1d_surfaces.{key}");
@@ -3156,12 +3287,13 @@ mod tests {
         }
     }
 
-    /// `reverse/evidence/cpu_blend_rows.tsv`: the 7x5 group / 5x4 source at (1,1) probe, i.e. the
-    /// scalar head and tail pixels and the row-to-row alignment flip, through `draw_image`.
+    /// `reverse/evidence/cpu_blend_rows_game.tsv`: the 7x5 group / 5x4 source at (1,1) probe on
+    /// the game build, i.e. the scalar head and tail pixels and the row-to-row alignment flip,
+    /// through `draw_image` (the job's row calls thread the kernel's mm3 state from a clean start).
     #[test]
-    fn draw_image_matches_0474_compositor_rows() {
-        let text = include_str!("../../../../../reverse/evidence/cpu_blend_rows.tsv");
-        let meta = include_str!("../../../../../reverse/evidence/cpu_blend_rows.json");
+    fn draw_image_matches_game_build_compositor_rows() {
+        let text = include_str!("../../../../../reverse/evidence/cpu_blend_rows_game.tsv");
+        let meta = include_str!("../../../../../reverse/evidence/cpu_blend_rows_game.json");
         assert!(meta.contains("\"group\":[7,5]") && meta.contains("\"src\":[5,4,1,1]"));
         let mut cells: BTreeMap<(i32, i32, i32), Vec<Vec<i32>>> = BTreeMap::new();
         for line in text.lines().skip(1).filter(|line| !line.is_empty()) {

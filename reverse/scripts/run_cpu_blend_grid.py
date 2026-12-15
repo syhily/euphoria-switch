@@ -126,6 +126,7 @@ def run(cells_to_run, check=0):
     d_buf = c.r32(c.r32(d_node + 0x34) + 0x90)
     s_buf = c.r32(s_img + 0x90)
     results = []
+    others = []  # output pixels 1..3 of the 2x2 group (renderer-level consumer, game build)
     entries = []
     for cell in cells_to_run:
         mode, dst, src, alpha, sa, flag7e = cell
@@ -143,6 +144,7 @@ def run(cells_to_run, check=0):
         mm3.reset()
         px, _ = c.compose("W")
         results.append([*cell, *px[0]])
+        others.append([channel for pixel in px[1:4] for channel in pixel])
         entries.append([*cell, mm3.take()])
     if check:
         rng = random.Random(474)
@@ -152,7 +154,7 @@ def run(cells_to_run, check=0):
             if expect != row[6:]:
                 raise SystemExit(f"reuse diverges on {row[:6]}: reused {row[6:]} fresh {expect}")
         print(f"reuse check: {len(picked)} cells identical on a fresh instance")
-    return results, entries
+    return results, entries, others
 
 
 def run_rows():
@@ -274,7 +276,7 @@ def main():
     check = 0
     if len(sys.argv) > 2 and sys.argv[1] == "--check":
         check = int(sys.argv[2])
-    rows, grid_entries = run(list(cells()), check)
+    rows, grid_entries, grid_others = run(list(cells()), check)
     out = {
         "modes": list(MODES),
         "values": list(VALUES),
@@ -287,7 +289,11 @@ def main():
     # Compact row form read by yu-gfx (composite.rs::tests::blend_modes_match_0474_compositor_grid):
     # mode dst src alpha pixel_alpha flag7e r g b a
     tsv = EVIDENCE_ROOT / f"cpu_blend_grid{SUFFIX}.tsv"
-    tsv.write_text("mode\tdst\tsrc\talpha\tpixel_alpha\tflag7e\tr\tg\tb\ta\n" + "".join("\t".join(map(str, row)) + "\n" for row in rows))
+    # mode dst src alpha pixel_alpha flag7e r g b a [| output pixels 1..3 of the group, b g r a each
+    # (game build: the renderer-level consumer compares all four; the SDK kernel gives four equal
+    # pixels so its file keeps the ten columns)]
+    lines = ["\t".join(map(str, row + extra)) for row, extra in zip(rows, grid_others if GAME else [()] * len(rows))]
+    tsv.write_text("mode\tdst\tsrc\talpha\tpixel_alpha\tflag7e\tr\tg\tb\ta\n" + "".join(line + "\n" for line in lines))
     print(f"-> {dst}: {len(rows)} cells; {tsv}")
 
     rowset, rows_entries = run_rows()

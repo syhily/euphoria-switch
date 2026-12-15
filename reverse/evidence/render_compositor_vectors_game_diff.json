@@ -1,0 +1,161 @@
+{
+ "r1_z_order_and_reinsert": {
+  "identical": false,
+  "different_leaves": 1,
+  "leaves": [
+   {
+    "path": "top_pixel_after_reinsert",
+    "sdk": [
+     9,
+     9,
+     9,
+     254
+    ],
+    "game": [
+     10,
+     10,
+     10,
+     255
+    ]
+   }
+  ]
+ },
+ "r1_visibility_and_occluder": {
+  "identical": false,
+  "different_leaves": 1,
+  "leaves": [
+   {
+    "path": "occluder_pixel0",
+    "sdk": [
+     149,
+     159,
+     169,
+     191
+    ],
+    "game": [
+     150,
+     160,
+     170,
+     191
+    ]
+   }
+  ]
+ },
+ "r1_r2_nested_group_and_flag7e": {
+  "identical": true,
+  "different_leaves": 0,
+  "leaves": []
+ },
+ "r2_coords_clipping_and_subdirty": {
+  "identical": true,
+  "different_leaves": 0,
+  "leaves": []
+ },
+ "r2_normal_file_sx_sy": {
+  "identical": true,
+  "different_leaves": 0,
+  "leaves": []
+ },
+ "r2_cpu_blend_modes": {
+  "identical": false,
+  "different_leaves": 3,
+  "leaves": [
+   {
+    "path": "mode_0.pxalpha_a256",
+    "sdk": [
+     199,
+     99,
+     74,
+     190
+    ],
+    "game": [
+     200,
+     100,
+     75,
+     191
+    ]
+   },
+   {
+    "path": "mode_0.pxalpha_a128",
+    "sdk": [
+     199,
+     99,
+     62,
+     222
+    ],
+    "game": [
+     200,
+     100,
+     62,
+     223
+    ]
+   },
+   {
+    "path": "mode_5.opaque_a256",
+    "sdk": [
+     244,
+     161,
+     131,
+     255
+    ],
+    "game": [
+     243,
+     161,
+     131,
+     255
+    ]
+   }
+  ]
+ },
+ "r2_mask_transition_tid_ta": {
+  "identical": true,
+  "different_leaves": 0,
+  "leaves": []
+ },
+ "r7_odd_and_1d_surfaces": {
+  "identical": false,
+  "different_leaves": 2,
+  "leaves": [
+   {
+    "path": "3x1.pixel0",
+    "sdk": [
+     59,
+     69,
+     79,
+     191
+    ],
+    "game": [
+     60,
+     70,
+     80,
+     191
+    ]
+   },
+   {
+    "path": "3x3.pixel0",
+    "sdk": [
+     59,
+     69,
+     79,
+     191
+    ],
+    "game": [
+     60,
+     70,
+     80,
+     191
+    ]
+   }
+  ]
+ },
+ "r2_mask_kernel_notes": {
+  "identical": true,
+  "different_leaves": 0,
+  "leaves": []
+ },
+ "r2_cg_tid_ta_mask_pixels": {
+  "identical": true,
+  "different_leaves": 0,
+  "leaves": []
+ }
+}

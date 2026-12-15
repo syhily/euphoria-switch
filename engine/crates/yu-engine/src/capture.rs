@@ -4204,11 +4204,12 @@ mod tests {
                 ],
             ),
         ]);
-        // render_compositor_vectors `r2_cg_tid_ta_mask_pixels` (real compositor): the opaque job
-        // reads every mask channel byte at TA=64, so the screen is (B=255, G=0, R=LUT[R]) per
-        // pixel and the destination alpha survives; progress 0 draws nothing, 256 everything.
+        // render_compositor_vectors_game `r2_cg_tid_ta_mask_pixels` (real compositor on the game
+        // build; identical to the SDK run): the opaque job reads every mask channel byte at TA=64,
+        // so the screen is (B=255, G=0, R=LUT[R]) per pixel and the destination alpha survives;
+        // progress 0 draws nothing, 256 everything.
         let evidence = crate::test_evidence::rows(include_str!(
-            "../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+            "../../../../reverse/evidence/render_compositor_vectors_game.flat.tsv"
         ));
         let base = "r2_cg_tid_ta_mask_pixels";
         let names = [

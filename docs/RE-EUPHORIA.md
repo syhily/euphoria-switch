@@ -1604,7 +1604,10 @@ Scope and non-goals for this layer:
   rerun flag `[0x7e06c0]` loops `0x404208` before `0x426c74` and `0x421911`; group `CG[ID='G/' SX=...]`
   synchronously runs `0x426c74` then `0x421911` inside `CG` (`render_frame_timing_vectors.json`,
   `ea_sequence_vectors.json`, `scheduler_vectors.json`).
-- **Traversal, Z and reinsertion (`render_compositor_vectors.json`):** `0x457c44` inserts siblings in
+- **Traversal, Z and reinsertion (`render_compositor_vectors.json`, every case also run on the game
+  build as `render_compositor_vectors_game.json` — `run_render_compositor.py --game`; all structural
+  results identical, the 7 differing leaves are pixels of the two kernels the 2014 runtime changed,
+  `render_compositor_vectors_game_diff.json`):** `0x457c44` inserts siblings in
   ascending signed 64-bit Z with strict `<` (FIFO same-Z tie-break); `CG[Z=...]` calls `0x429ecc`
   [game `0x429954`] to unlink and re-insert at the **tail** of the target Z bucket (even when Z is
   unchanged). `0x421911` scans tail-to-head for a full-cover opaque `MODE=0` `A=256` `flag7e=0`

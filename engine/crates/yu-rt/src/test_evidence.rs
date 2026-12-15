@@ -40,9 +40,14 @@ pub(crate) fn children(rows: &[(String, String)], prefix: &str) -> Vec<usize> {
     out
 }
 
+/// Every integer of a (possibly nested) JSON array of integers, in order — `[[0,0,0,64,1,7]]`
+/// flattens like a flat `[...]` (a nested leaf is a list of rows with fixed-width records).
 pub(crate) fn ints(value: &str) -> Vec<i64> {
-    let inner = value.trim().trim_start_matches('[').trim_end_matches(']');
-    if inner.trim().is_empty() {
+    let inner: String = value
+        .chars()
+        .filter(|c| !matches!(c, '[' | ']' | ' '))
+        .collect();
+    if inner.is_empty() {
         return Vec::new();
     }
     inner
