@@ -4091,6 +4091,78 @@ mod tests {
         );
     }
 
+    fn screen_group_image_op_state() -> GfxState {
+        let table = screen_copy_table();
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1, 1)));
+        gfx.set_asset_size(
+            b"transition-a",
+            SizeU32 {
+                width: 1,
+                height: 1,
+            },
+        );
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"SRC".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"transition-a".to_vec())),
+                    arg(&table, "CG", "E", Value::Int(1)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b":/W0/".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(0xffff0000)),
+                ],
+            ),
+            call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b":/W0/".to_vec())),
+                    arg(&table, "CGACT", "ROTATION", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(90)),
+                ],
+            ),
+        ]);
+        gfx
+    }
+
+    fn check_screen_group_image_ops(frame: &CompositorFrame, surface: &Surface) {
+        assert_eq!(surface.rgba, [0, 0, 255, 255]);
+        assert_eq!(
+            frame
+                .diagnostics
+                .iter()
+                .filter(|diag| diag.code == yu_gfx::error::code::IMAGEOP_UNSUPPORTED)
+                .count(),
+            1,
+            "identical unsupported group writes share one diagnostic"
+        );
+    }
+
+    #[test]
+    fn soft_screen_group_image_ops_preserve_visible_layers() {
+        let mut renderer = SoftRenderer::new(cgact_transition_store());
+        let gfx = screen_group_image_op_state();
+        let out = renderer.render_frame(&gfx.frame());
+        check_screen_group_image_ops(&gfx.frame(), &out.surface);
+    }
+
+    #[test]
+    #[ignore = "requires a GPU adapter"]
+    fn gpu_screen_group_image_ops_preserve_visible_layers() {
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_transition_store()).unwrap();
+        let gfx = screen_group_image_op_state();
+        let out = renderer.render_frame(&gfx.frame()).unwrap();
+        check_screen_group_image_ops(&gfx.frame(), &out.surface);
+    }
+
     fn masked_transition_store() -> TextureStore {
         let mut store = patch_store(&Surface::new(2, 2, [255; 4]));
         // 0.474 CPU compositor samples mask Blue channel (BGRA byte 0); keep R=230 distinct from B.
