@@ -108,6 +108,8 @@ pub struct ArgValue {
     pub reference: Option<VarRef>,
 
     pub offset: bool,
+
+    pub compound: u8,
 }
 
 impl ArgValue {
@@ -117,6 +119,7 @@ impl ArgValue {
             value,
             reference: None,
             offset: false,
+            compound: 0,
         }
     }
 
@@ -126,6 +129,7 @@ impl ArgValue {
             value,
             reference: Some(var),
             offset: false,
+            compound: 0,
         }
     }
 }

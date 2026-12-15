@@ -3915,19 +3915,24 @@ impl GfxState {
         self.cur_call_cmd.push_str("CG");
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
             smallvec::SmallVec::new();
+        let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> =
+            smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
                 continue;
             };
+            if a.compound > 2 {
+                compound.push((name.clone(), a.compound));
+            }
             params.push((name, EngineValue::from_value(&a.value), a.offset));
         }
-        self.apply_cg_resolved(id, idno, &params);
+        self.apply_cg_resolved_with_compound(id, idno, &params, &compound);
         self.cur_call = None;
     }
 
     fn try_apply_cg_fast(&mut self, id: &[u8], idno: Option<i64>, args: &[ArgValue]) -> FastCg {
-        if cg_file_trace() {
+        if cg_file_trace() || args.iter().any(|arg| arg.compound > 2) {
             return FastCg::Miss;
         }
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
@@ -4052,11 +4057,16 @@ impl GfxState {
 
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
             smallvec::SmallVec::new();
+        let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> =
+            smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
                 continue;
             };
+            if a.compound > 2 {
+                compound.push((name.clone(), a.compound));
+            }
             match &*name {
                 "ID" => match &a.value {
                     Value::Str(b) => id = Some(b.as_slice()),
@@ -4079,14 +4089,25 @@ impl GfxState {
             );
             return;
         };
-        self.apply_cg_resolved(id, idno, &params);
+        self.apply_cg_resolved_with_compound(id, idno, &params, &compound);
     }
 
+    #[cfg(test)]
     fn apply_cg_resolved(
         &mut self,
         id: &[u8],
         idno: Option<i64>,
         params: &[(std::rc::Rc<str>, EngineValue, bool)],
+    ) {
+        self.apply_cg_resolved_with_compound(id, idno, params, &[]);
+    }
+
+    fn apply_cg_resolved_with_compound(
+        &mut self,
+        id: &[u8],
+        idno: Option<i64>,
+        params: &[(std::rc::Rc<str>, EngineValue, bool)],
+        compound: &[(std::rc::Rc<str>, u8)],
     ) {
         let mut file_diags = Vec::new();
         let mut file = take_file(params, &mut file_diags);
@@ -4188,7 +4209,13 @@ impl GfxState {
                     .get_mut(&parsed.path)
                     .expect("group just ensured");
                 let prev = (node.layer.alpha > 0, node.layer.z);
-                let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, true, None);
+                let diags = apply_layer_params(
+                    Arc::make_mut(&mut node.layer),
+                    params,
+                    compound,
+                    true,
+                    None,
+                );
                 (
                     diags,
                     prev.1,
@@ -4363,8 +4390,13 @@ impl GfxState {
                 .get_mut(&parsed.path)
                 .expect("layer just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
-            let diags =
-                apply_layer_params(Arc::make_mut(&mut node.layer), params, false, copy_rect);
+            let diags = apply_layer_params(
+                Arc::make_mut(&mut node.layer),
+                params,
+                compound,
+                false,
+                copy_rect,
+            );
             (
                 diags,
                 prev.1,
@@ -9565,9 +9597,110 @@ fn text_glyph_from_draw(draw: &yu_rt::text::TextGlyphDraw) -> TextGlyph {
     }
 }
 
+fn compound_int(old: i64, rhs: i64, op: u8) -> i64 {
+    match op {
+        3 => old.wrapping_mul(rhs),
+        4 if rhs == 0 => old,
+        4 => old.wrapping_div(rhs),
+        _ => rhs,
+    }
+}
+
+fn compound_float(old: f64, rhs: f64, op: u8) -> f64 {
+    match op {
+        3 => old * rhs,
+        4 if rhs == 0.0 => old,
+        4 => old / rhs,
+        _ => rhs,
+    }
+}
+
+fn compound_cg_value(layer: &Layer, name: &str, rhs: &EngineValue, op: u8) -> EngineValue {
+    let int_rhs = || match rhs {
+        EngineValue::Int(n) => Some(*n),
+        EngineValue::Float(f) => Some(trunc_f64_to_i64(*f)),
+        EngineValue::Str(_) => None,
+    };
+    let float_rhs = || match rhs {
+        EngineValue::Int(n) => Some(*n as f64),
+        EngineValue::Float(f) => Some(*f),
+        EngineValue::Str(_) => None,
+    };
+    let transition = layer.transition.as_ref();
+    let affine = &layer.transform.affine;
+    match name {
+        "E" => int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(layer.visible), n, op))),
+        "A" => int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(layer.alpha), n, op))),
+        "X" => int_rhs()
+            .map(|n| EngineValue::Int(compound_int(trunc_f64_to_i64(layer.transform.x), n, op))),
+        "Y" => int_rhs()
+            .map(|n| EngineValue::Int(compound_int(trunc_f64_to_i64(layer.transform.y), n, op))),
+        "Z" => int_rhs().map(|n| EngineValue::Int(compound_int(layer.z, n, op))),
+        "SX" | "SY" => int_rhs().map(|n| {
+            let size = layer.image_size().unwrap_or(SizeU32 {
+                width: 0,
+                height: 0,
+            });
+            let old = if name == "SX" {
+                size.width
+            } else {
+                size.height
+            };
+            EngineValue::Int(compound_int(i64::from(old), n, op))
+        }),
+        "TEX" => int_rhs().map(|n| EngineValue::Int(compound_int(layer.tex, n, op))),
+        "MODE" => {
+            int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(layer.blend.code()), n, op)))
+        }
+        "T" | "TA" => int_rhs().map(|n| {
+            let old = transition.map_or(0, |t| if name == "T" { t.t } else { t.ta });
+            EngineValue::Int(compound_int(i64::from(old), n, op))
+        }),
+        "TIDNO" => int_rhs().map(|n| {
+            let old = transition.and_then(|t| t.tid_no).unwrap_or(0);
+            EngineValue::Int(compound_int(old, n, op))
+        }),
+        "FX" => float_rhs()
+            .map(|n| EngineValue::Float(compound_float(layer.transform.x, n / 100.0, op) * 100.0)),
+        "FY" => float_rhs()
+            .map(|n| EngineValue::Float(compound_float(layer.transform.y, n / 100.0, op) * 100.0)),
+        "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY" | "FRZ" => {
+            float_rhs().map(|n| {
+                let old = match name {
+                    "FBX" => affine.bx,
+                    "FBY" => affine.by,
+                    "FCX" => affine.cx,
+                    "FCY" => affine.cy,
+                    "FEX" => affine.ex,
+                    "FEY" => affine.ey,
+                    "FEZ" => affine.ez,
+                    "FRX" => affine.rx,
+                    "FRY" => affine.ry,
+                    _ => affine.rz,
+                };
+                EngineValue::Float(compound_float(old, n, op))
+            })
+        }
+        "FSD" => int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(affine.sd), n, op))),
+        "FMD" => int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(affine.md), n, op))),
+        "FQU" => int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(affine.qu), n, op))),
+        "F" => int_rhs().map(|n| EngineValue::Int(compound_int(i64::from(affine.flags), n, op))),
+        _ => int_rhs().map(|n| {
+            let old = layer
+                .extra
+                .get(name)
+                .and_then(EngineValue::as_int)
+                .unwrap_or(0);
+            EngineValue::Int(compound_int(old, n, op))
+        }),
+    }
+    .unwrap_or_else(|| rhs.clone())
+}
+
 fn apply_layer_params(
     layer: &mut Layer,
     params: &[(std::rc::Rc<str>, EngineValue, bool)],
+    compound: &[(std::rc::Rc<str>, u8)],
     is_group: bool,
     copy_rect: Option<Option<SizeU32>>,
 ) -> Vec<Diag> {
@@ -9590,6 +9723,13 @@ fn apply_layer_params(
 
     let effect_fields_before = layer.transform.affine.has_unimplemented_effect_fields();
     for (name, value, offset) in params {
+        let op = compound
+            .iter()
+            .find_map(|(candidate, op)| (candidate == name).then_some(*op))
+            .unwrap_or(0);
+        let computed = (op >= 3).then(|| compound_cg_value(layer, name, value, op));
+        let value = computed.as_ref().unwrap_or(value);
+        let offset = if op >= 3 { &false } else { offset };
         match &**name {
             "FILE" | "ID" | "IDNO" => {}
             "E" => match kw_int(value) {
@@ -10961,24 +11101,28 @@ mod alpha_zero_leaf_tests {
                     slot: slot("ID"),
                     value: Value::Str(b"G/L".to_vec()),
                     offset: false,
+                    compound: 0,
                     reference: None,
                 },
                 yu_rt::event::ArgValue {
                     slot: slot(flag),
                     value: Value::Int(i64::from(flag == "COLOR")),
                     offset: false,
+                    compound: 0,
                     reference: None,
                 },
                 yu_rt::event::ArgValue {
                     slot: slot("SET"),
                     value: Value::Int(x),
                     offset: false,
+                    compound: 0,
                     reference: None,
                 },
                 yu_rt::event::ArgValue {
                     slot: slot("SET2"),
                     value: Value::Int(y),
                     offset: false,
+                    compound: 0,
                     reference: None,
                 },
             ];
@@ -12385,6 +12529,34 @@ mod alpha_zero_leaf_tests {
             230
         );
 
+        // cg_alpha_operator_matrix
+        for i in 0.. {
+            let base = format!("cg_alpha_operator_matrix.operators.{i}");
+            if !evidence
+                .iter()
+                .any(|(path, _)| path == &format!("{base}.operator"))
+            {
+                break;
+            }
+            let op = int(get(&evidence, &format!("{base}.operator"))) as u8;
+            let expected = int(get(&evidence, &format!("{base}.pending_a")));
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            let a = add(&mut state, "A", 200, 0);
+            let mut arg =
+                ArgValue::new(slot("CG", "A"), Value::Int(if op == 2 { -30 } else { 30 }));
+            arg.offset = matches!(op, 1 | 2);
+            arg.compound = op;
+            state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
+            assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), expected);
+            assert_eq!(state.nodes[&a].layer.alpha, 200, "operator {op}");
+        }
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 200, 0);
+        let mut arg = ArgValue::new(slot("CG", "A"), Value::Int(0));
+        arg.compound = 4;
+        state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
+        assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), 200);
+
         // copy_keeps_target_pending_e
         let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
         let a = add(&mut state, "A", 200, 0);
@@ -12902,24 +13074,28 @@ mod alpha_zero_leaf_tests {
                             slot: slot("ID"),
                             value: Value::Str(b"L".to_vec()),
                             offset: false,
+                            compound: 0,
                             reference: None,
                         },
                         yu_rt::event::ArgValue {
                             slot: slot("COLOR"),
                             value: Value::Int(1),
                             offset: false,
+                            compound: 0,
                             reference: None,
                         },
                         yu_rt::event::ArgValue {
                             slot: slot("SET"),
                             value: Value::Int(x),
                             offset: false,
+                            compound: 0,
                             reference: None,
                         },
                         yu_rt::event::ArgValue {
                             slot: slot("SET2"),
                             value: Value::Int(y),
                             offset: false,
+                            compound: 0,
                             reference: None,
                         },
                     ],

@@ -239,3 +239,4 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - 200,000 周期 soak 12.97s、resource_lifecycle 4 项 105.24s 通过；两组逻辑资源中位数全部不变，RSS 设置 +0.19%、存读档与鉴赏 +1.36%。发布级随机已切换到当前基线，尚未完成。
 - G054e：TRANSITION 七类来源在 SET=63/127/200 与有/无落点下通过软件/GPU 对照，2×1 中点保持配对 `pavgb`；无落点 GPU 输出改为 ID3 目标尺寸，奇数目标行末像素走标量公式。主屏幕组 RECTPAINT/ROTATION 双路径保持原画面并产生去重后的不支持诊断。
 - `screen_contract_key` 直接使用 `invalidate_frame` 推进的输入代际，删除 400 余行 Pass/copy/image/text 哈希实现；同一代际仍复用缓存，`copy_log`/`image_log` 的冻结、依赖与精确重放读者保持不变。`yu-gfx` 82 项、engine capture 92 项及 `yu-render` 43 项通过；发布级随机留待行为稳定后重跑。
+- G054f：CG 的 `*=`/`/=` 在解释和编译路径保留操作码，Gfx 按 live 属性求值后执行原范围钳制，零除保持原值；`ea_sequence_matches_0474_vectors` 覆盖全部五种操作和 `/=0`。`yu-gfx` 82 项、`yu-rt` 251 项、engine 213 项及 workspace 全目标检查通过。

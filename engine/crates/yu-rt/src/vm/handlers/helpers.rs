@@ -237,7 +237,7 @@ pub(super) fn compose_window_arg(comp: u16, value: Value) -> (Value, bool) {
     } else {
         value
     };
-    (value, comp != 0)
+    (value, matches!(comp, 1 | 2))
 }
 
 #[cfg(test)]
@@ -869,9 +869,8 @@ mod window_ops_tests {
 
     /// `ea_sequence_vectors.json` `cg_alpha_operator_matrix` (real `CG` handler, live A = 200,
     /// rhs 30, operator = record byte 3): `=` → 30, `+=` → 230, `-=` → 170 pending alpha; `*=`
-    /// → 6000 clamped to 256 and `/=` → 6 go through `0x426f14` on the live value, which the
-    /// port's `ArgValue` cannot express — those two are reported and skipped by the argument
-    /// decoder (`eval_arg_windows`), so only the first three are composed here.
+    /// → 6000 clamped to 256 and `/=` → 6 go through `0x426f14` on the live value. `ArgValue`
+    /// carries the operator so the graphics host can apply it before the normal pending-alpha clamp.
     #[test]
     fn cg_compound_operator_matrix_matches_0474() {
         let evidence = rows(include_str!(
@@ -903,10 +902,14 @@ mod window_ops_tests {
                     assert_eq!(applied.clamp(0, 256), expected, "operator {op}");
                 }
                 3 | 4 => {
-                    assert!(
-                        matches!(expected, 256 | 6),
-                        "operator {op}: the engine multiplies / divides"
-                    );
+                    let applied = if op == 3 {
+                        live.wrapping_mul(rhs)
+                    } else if rhs == 0 {
+                        live
+                    } else {
+                        live.wrapping_div(rhs)
+                    };
+                    assert_eq!(applied.clamp(0, 256), expected, "operator {op}");
                 }
                 other => panic!("unexpected operator {other}"),
             }

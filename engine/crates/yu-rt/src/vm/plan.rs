@@ -2352,13 +2352,14 @@ impl Vm {
         let (value, offset) = match (arg.comp, value) {
             (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
             (2, Value::Float(f)) => (Value::Float(-f), true),
-            (c, other) => (other, c != 0),
+            (c, other) => (other, matches!(c, 1 | 2)),
         };
         Some(ArgValue {
             slot: arg.slot,
             value,
             reference: None,
             offset,
+            compound: arg.comp,
         })
     }
 
@@ -2482,6 +2483,7 @@ impl Vm {
                         value: Value::Str(std::mem::take(&mut ids[index])),
                         reference: None,
                         offset: false,
+                        compound: 0,
                     });
                 }
             }
@@ -2492,6 +2494,7 @@ impl Vm {
                         value: Value::Int(idnos[index]?),
                         reference: None,
                         offset: false,
+                        compound: 0,
                     });
                 }
             }
@@ -2503,7 +2506,7 @@ impl Vm {
             Some(())
         })()
         .is_some();
-        if !ok {
+        if !ok || args.iter().any(|arg| arg.compound > 2) {
             args.clear();
             self.domain_args_scratch = args;
             return false;
