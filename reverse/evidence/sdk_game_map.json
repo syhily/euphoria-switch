@@ -514,6 +514,15 @@
   "operands": {},
   "prefix": 14
  },
+ "0x433699": {
+  "bytes": 309,
+  "game": "0x433171",
+  "identical": false,
+  "operands": {
+   "0x457bac": "0x459d5c"
+  },
+  "prefix": 17
+ },
  "0x434a64": {
   "bytes": 10649,
   "game": "0x434544",

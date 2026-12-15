@@ -990,13 +990,21 @@ mod tests {
         assert_eq!(get(&evidence, "compositor_img.FLAG.sdk"), "\"0x7e\"");
         assert_eq!(get(&evidence, "compositor_img.FLAG.harness"), "\"0x86\"");
         // Dispatcher-only handlers derived from a paired neighbour (shape-verified by game_map).
-        assert_eq!(get(&evidence, "summary.derived_total"), "4");
-        assert_eq!(get(&evidence, "summary.derived"), "4");
+        assert_eq!(get(&evidence, "summary.derived_total"), "12");
+        assert_eq!(get(&evidence, "summary.derived"), "12");
         for key in [
             "cgend_handler",
             "cginfo_handler",
             "cginfo_value_read",
             "vfs_lookup",
+            "new_layer_alloc",
+            "main_loop_pc_read",
+            "text_step_entry",
+            "root_layer_init_entry",
+            "root_layer_new_call",
+            "root_image_new_call",
+            "text_page_zerofill_call",
+            "text_page_clear_setup",
         ] {
             assert_eq!(
                 get(&evidence, &format!("derived.{key}.ok")),
@@ -1008,6 +1016,33 @@ mod tests {
                 get(&evidence, &format!("derived.{key}.game"))
             );
         }
+        // The instruction-derived sites RE-EUPHORIA.md §1 quotes: the scheduler loop's ctx+0x8014
+        // read, the text-step entry, the root-layer creation call and the page-break zerofill.
+        for (key, game) in [
+            ("main_loop_pc_read", "0x404416"),
+            ("text_step_entry", "0x404860"),
+            ("root_layer_init_entry", "0x45af58"),
+            ("root_layer_new_call", "0x45af64"),
+            ("root_image_new_call", "0x45af73"),
+            ("text_page_zerofill_call", "0x4048ea"),
+            ("text_page_clear_setup", "0x4048d8"),
+            ("new_layer_alloc", "0x4032d4"),
+        ] {
+            assert_eq!(
+                get(&evidence, &format!("derived.{key}.game")),
+                format!("\"{game}\""),
+                "{key}"
+            );
+        }
+        // The command-handler tables are the cluster of `mov [slot], imm32` stores whose
+        // immediates announce their own slot's command id (no hand-kept base).
+        assert_eq!(get(&evidence, "summary.handler_table_ok"), "1");
+        assert_eq!(get(&evidence, "handler_table.sdk.base"), "\"0x788ba0\"");
+        assert_eq!(get(&evidence, "handler_table.sdk.writer"), "\"0x454628\"");
+        assert_eq!(get(&evidence, "handler_table.game.base"), "\"0x78a940\"");
+        assert_eq!(get(&evidence, "handler_table.game.writer"), "\"0x456006\"");
+        assert_eq!(get(&evidence, "handler_table.sdk.entries"), "95");
+        assert_eq!(get(&evidence, "handler_table.game.entries"), "100");
         // Keyword numbers the handlers read through arg_types: CGINFO's LET/SET/SET2 moved one
         // keyword later in the 2014 runtime (the port identifies keywords by name, so this is a
         // harness concern; the game evidence is recorded with the game numbers).

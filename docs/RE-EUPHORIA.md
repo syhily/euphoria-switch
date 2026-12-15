@@ -40,8 +40,8 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 |---|---|---|---|
 | Task context pointer | `[0x7e04c4]` | `[0x7e4474]` | `struct ctx`, §2 |
 | Script table | `[0x7e04d4]`, current pc `[0x7e04d8]` | `[0x7e4484]`-ish | |
-| Main VM loop | `0x404208` (dispatch `0x40436c/0x4043e4`) | `0x4042b8` (reads `ctx+0x8014` at `0x404416`) | |
-| Command table B (runtime built) | `0x788ba0`, init `0x454628` | `0x78a940`, init `0x456006` | 1-based cmd ids, §3 |
+| Main VM loop | `0x404208` (dispatch `0x40436c/0x4043e4`) | `0x4042b8` (reads `ctx+0x8014` at `0x404416`, `derived.main_loop_pc_read`) | |
+| Command table B (runtime built) | `0x788ba0`, init `0x454628` | `0x78a940`, init `0x456006` (bases and writers derived: the cluster of `mov [slot], imm32` stores whose immediates announce their slot's command id, `sdk_game_address_check.json` `handler_table`) | 1-based cmd ids, §3 |
 | Main frame tick | `0x403f2c` | `0x403fdc` | VM → E/A flush → CPU compose → pace → present → dirty clear, §8.2 |
 | CPU scene compositor / window gate | `0x421911` / `0x408618` | `0x421ecd` / `0x408968` | recursive BGRA buffer compositor (`0x41cf04..0x41cb9c` workers), §8.2 |
 | CPU compositor blend tables (4 × mode × alpha) | `0x787560..0x787740`, init `0x453650` | `0x789300..0x7894e0`, init `0x454f2c` | region `0x4147xx`; dispatched by jobs `0x65..0x68` [S, U] |
@@ -52,8 +52,9 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Arg value (int64) / string tables | `0x660280[i*8]` / `0x660b00[i*4]` | `0x662020[i*8]` / `0x6628a0[i*4]` | |
 | Dirty rect propagate | `0x408320` | `0x408670` | §8 |
 | Mark node + ancestors dirty | `0x426b68` | — | |
-| Image object ctor (0x600 B) | `0x45c7d4` (alloc via `0x403230`) | `0x45e9c4` (zeroed alloc `0x4032d4`) | |
-| CG layer creation helper (allocs 0x38 node + 0x600 image) | `0x433699` | `0x45af5b` | |
+| Image object ctor (0x600 B) | `0x45c7d4` (alloc via `0x403230`) | `0x45e9c4` (zeroed alloc `0x4032d4`, `derived.new_layer_alloc`) | |
+| CG layer creation helper (allocs 0x38 node + 0x600 image) | `0x433699` | `0x433171` | |
+| Root layer creation (engine init: 0x38 node + 0x600 image) | `0x458f38` (new-layer calls `0x458f44` / `0x458f53`) | `0x45af58` (`0x45af64` / `0x45af73`; `derived.root_layer_new_call`) | |
 | Layer lookup by path | `0x422b61` | `0x423145` | (corrected: `0x421d1c` is the E-flag setter) |
 | Image load (`FILE=`) | `0x42306c` | `0x423650` | decoders inside |
 | CG / CGACT / CGEND / CGINFO | `0x42041c` / `0x426fd4` / `0x437400` / `0x437600` | `0x420900` / `0x426a20` / `0x436f14` / `0x437114` | |
@@ -63,7 +64,7 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | MERGE / MERGE2 | `0x435ac4` / `0x43605c` | kernels `0x402668`/`0x402598`/`0x4024c8`/`0x4023c4` | handlers not needed; kernels §7.5 |
 | TRANSITION / TRANSITION2 | `0x436228` / `0x4363f4` | — | §7.6 |
 | RECTPAINT kernel | `0x42ba64` | — | |
-| Text engine step / per-char loop | `0x404598` / `0x4047b0` | — (page-break memset at `0x4048d8`) | §5 |
+| Text engine step / per-char loop | `0x404598` / `0x4047b0` | `0x404648` / `0x404860` (through the scheduler's rerun call site, `derived.text_step_entry`); page-break clear setup `0x404828 → 0x4048d8`, zerofill call `0x40483a → 0x4048ea` | §5 |
 | Glyph rasteriser / blitter | `0x43d4c8` / `0x405544`→`0x405d88` | — | |
 | SAVE handler / thumbnail writer | `0x444da8` / `0x445b34` | `0x445ccc` / `0x446a6c` | §9 |
 | WAIT | `0x44e460` | `0x44f784` | |
@@ -1719,6 +1720,16 @@ Scope and non-goals for this layer:
 
 #### 8.2.4 Dual-build address map [S]
 
+Every game address below is produced by the generators (`reverse/scripts/map_sdk_to_game.py`,
+`map_normalized.py`) or derived from them at run time (`game_map`: instruction pairing, call
+targets, handler call order, the handler-table store cluster) and recorded in
+`reverse/evidence/sdk_game_address_check.json` (code 28/28, kernels 4/4, workers 7/7, data 38/38,
+derived 12/12, handlers 89/89, evaluators 16/16, crt 5/5, error reporters 5/5, nothing unpaired);
+the two kernel-internal sites that are not function entries — the MATH3D position-scale constant
+`0x572570` and the full-effect Screen kernel `0x4028c4` — are verified by execution
+(`p1_word_font_math_win_vectors_game.json`, `cpu_blend_grid_game_diff.json`). The same holds for
+the §1 and §2 tables.
+
 | Subsystem | SDK (2012) | Game `euphoriaHD.exe` (2014) | Role |
 |---|---|---|---|
 | Main frame tick | `0x403f2c` | `0x403fdc` | VM loop → E/A flush → compose → pace → present → dirty clear |
@@ -2252,7 +2263,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | 1 | **E/A deferral** | Full state machine in §7.1a. Normal-image CGACT, FILE, RESIZE and SIZE do **not** flush; frame boundary, group-ID CGACT and group SX/SY do. Relative A uses live A. COPY preserves target pending E. CGINFO reads live fields. Game build: identical (`ea_lifecycle_vectors_game.json`, `ea_sequence_vectors_game.json`). | Separate live/pending E/A, the three flush categories, live-based relative A and COPY pending-E preservation are implemented and covered by command vectors. | Consistent. |
 | 2 | `CG[SX/SY]` | Valid **only for layer sets** (`ID` ending in `/`); resizes the canvas (`0xFF000000` fill + top-left copy). Never scales a normal image layer. Game build: identical (`render_compositor_vectors_game.json`). | Group/display_rect path only | Consistent. |
 | 3 | Transparent-pixel normalisation | After every decode, `alpha == 0` pixels become **`0x00808080`** (B=G=R=128, A=0): SDK `0x426af0` (`DAT_00596738`), game `0x4265b0` (`DAT_00597738`) Game build: identical (`p0_redeclare_vectors_game.json`; normaliser `0x426af0 → 0x4265b0`, matcher-paired). | `decode_asset` normalises every transparent pixel; `FILE=''` creates and rebinds to the same 1×1 transparent-grey value. RECTPAINT2, CGINFO, COPY and SAVE preserve its RGB. | Consistent. |
-| 4 | Text page clear / full stop | Page break `memset`s the **entire** text-layer buffer to 0 (`0x404828` / `0x4048d8`), wiping any image ops on that layer; TEXT does not clear; page full stops output without auto-clearing. Game build: identical (`text_state_vectors_game.json`). | `PageClear` publishes a whole-surface zero RGBA version and clears derived text state; TEXT selects the shared writable surface without clearing it. | Consistent. |
+| 4 | Text page clear / full stop | Page break `memset`s the **entire** text-layer buffer to 0 (clear setup `0x404828`, game `0x4048d8`; the CRT zerofill call `0x40483a`, game `0x4048ea`), wiping any image ops on that layer; TEXT does not clear; page full stops output without auto-clearing. Game build: identical (`text_state_vectors_game.json`). | `PageClear` publishes a whole-surface zero RGBA version and clears derived text state; TEXT selects the shared writable surface without clearing it. | Consistent. |
 | 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and reset the LOOP depth to the target IF's snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; only limit −1 is infinite (≤ −2 runs once); LOOPEND's continue path resets the IF depth to the loop snapshot; LOOPBREAK clears counter/limit; max 64 each. Game build: identical (`flow_command_vectors_game.json`, `flow_sequence_vectors_game.json`, `p0_flow_let_ops_vectors_game.json`). | `apply_if_break` (loop-depth reset), `canonical_loop_limit` + `loop_continues` (shared by interpreter, plan and native back edges) with unit tests | Consistent. |
 | 6 | `INT`/`FLT`/`STR` runtime redeclaration | Zeroes all 8 value dwords, sets type and dimension sizes, then evaluates SET (`0x43eacc`/`0x43c6ec`/`0x447fdc` SDK; `0x43f7a8` game) Game build: identical (`p0_redeclare_vectors_game.json`: INT `0x43eacc → 0x43f7a8`, FLT `0x43c6ec → 0x43d3c8`, STR `0x447fdc → 0x448fbc`; SET is read through the new type's evaluator — a FLT declaration expects the double tag the decoder emits). | `reset_declared` (`value.rs:1688`) resets slot and applies init | Consistent. |
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. Game build: identical (`cgact_matrix_vectors_game.json`, `render_residuals_vectors_game.json`). | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
@@ -2713,4 +2724,3 @@ placement helpers; the 25 Win32 import slots pair by imported name. The windowed
 (`0x7e036c`) is read only by `0x44f7a4`/`0x454f5c`, which the suite does not reach.
 
 Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de24`, twin read from the game's own startup code because its body changed) and the rotation kernel (`0x434a64 -> 0x434544`) produce the same values as the 0.474 ones under all three control words — the game build's engine arithmetic is IEEE double for every `double` as well, and its CRT initialiser leaves the same `0x027f` word (`p0_fpcw_vectors.json` scans both binaries).
-

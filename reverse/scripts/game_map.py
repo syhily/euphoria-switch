@@ -385,7 +385,38 @@ def iat_slot(sdk_slot):
 # the sequence of `arg_types[kw]` bytes it tests — is identical (or extended by a few 2014
 # keywords) at the mapped slot.
 
-_SDK_HANDLER_BASE, _GAME_HANDLER_BASE = 0x788BA0, 0x78A940
+def handler_table_runs():
+    """`(sdk_run, game_run)`, each `{"base", "entries", "writer"}`: the command-handler table is
+    the largest cluster of `mov [slot], imm32` stores whose immediates are code addresses — its
+    base is the cluster's lowest slot, `entries` its span in slots, `writer` its lowest store
+    site."""
+    if "handler_runs" not in _CACHE:
+        sdk, game = _images()
+        runs = []
+        for img in (sdk, game):
+            writes = _table_writes(img, 0, 0x800000)
+            slots = sorted(writes)
+            # A few slots are stored through other instruction forms (gaps of 8..20 bytes):
+            # cluster with that tolerance; the table is the largest cluster.
+            clusters, current = [], [slots[0]]
+            for slot in slots[1:]:
+                if slot - current[-1] <= 20:
+                    current.append(slot)
+                else:
+                    clusters.append(current)
+                    current = [slot]
+            clusters.append(current)
+            # The handler table is the cluster whose stores announce their own slot's command id.
+            def witnessed(cluster):
+                base = cluster[0]
+                return sum(1 for x in cluster if _handler_cmd_id(img, writes[x][1]) == (x - base) // 4)
+
+            best = max(clusters, key=witnessed)
+            if witnessed(best) < 50 or sum(witnessed(c) for c in clusters if c is not best) >= 10:
+                raise KeyError(f"handler table cluster not identified (witness {witnessed(best)})")
+            runs.append({"base": best[0], "entries": (best[-1] - best[0]) // 4 + 1, "writer": min(writes[x][0] for x in best), "witnessed": witnessed(best)})
+        _CACHE["handler_runs"] = tuple(runs)
+    return _CACHE["handler_runs"]
 INSERTED_COMMANDS = (77,)  # game command ids with no 0.474 counterpart (before the tail)
 
 
@@ -437,8 +468,10 @@ def handler_tables():
     if "handler_tables" not in _CACHE:
         sdk, game = _images()
         out = []
-        for img, base, hi in ((sdk, _SDK_HANDLER_BASE, 0x180), (game, _GAME_HANDLER_BASE, 0x1A0)):
-            writes = _table_writes(img, base, base + hi)
+        runs = handler_table_runs()
+        for img, run in zip((sdk, game), runs):
+            base = run["base"]
+            writes = _table_writes(img, base, base + run["entries"] * 4)
             rows = []
             for slot in sorted(writes):
                 cmd = (slot - base) // 4

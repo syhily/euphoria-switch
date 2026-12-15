@@ -197,6 +197,18 @@ def main():
         # distinct direct call targets pair in first-call order, three of them independently
         # (`game_map.handler_callees` requires such a witness).
         ("vfs_lookup", "handler_callees(0x43ab60)[0x43ba95]", 0x43BA95, game_map.handler_callees(0x43AB60)[0x43BA95]),
+        # The new-layer allocator the image constructor and the root-layer creation call.
+        ("new_layer_alloc", "handler_callees(0x43f52c)[0x403230]", 0x403230, game_map.handler_callees(0x43F52C)[0x403230]),
+        # The scheduler loop's read of ctx+0x8014 and the text-step entry through the scheduler's
+        # rerun call site; the root-layer creation call and the page-break zerofill inside the
+        # text step are instruction derivations of the paired stream.
+        ("main_loop_pc_read", "instruction(0x404366)", 0x404366, game_map.instruction(0x404366)),
+        ("text_step_entry", "call_target(0x4047b0, 0x404598)", 0x4047B0, game_map.call_target(0x4047B0, 0x404598)),
+        ("root_layer_init_entry", "instruction(0x458f38)", 0x458F38, game_map.instruction(0x458F38)),
+        ("root_layer_new_call", "instruction(0x458f44)", 0x458F44, game_map.instruction(0x458F44)),
+        ("root_image_new_call", "instruction(0x458f53)", 0x458F53, game_map.instruction(0x458F53)),
+        ("text_page_zerofill_call", "instruction(0x40483a)", 0x40483A, game_map.instruction(0x40483A)),
+        ("text_page_clear_setup", "instruction(0x404828)", 0x404828, game_map.instruction(0x404828)),
     ):
         derived[key] = {"sdk": f"{sdk:#x}", "rule": rule, "game": f"{game:#x}", "ok": bool(game)}
     # Keyword numbers a handler reads through `arg_types[kw]`: the 2014 CGINFO handler reads the
@@ -254,6 +266,11 @@ def main():
             error_reporters[f"{a:#x}"] = {"sdk": f"{a:#x}", "game": f"{game_map.displacement(0x429F19, a):#x}", "ok": True}
         except KeyError as e:
             error_reporters[f"{a:#x}"] = {"sdk": f"{a:#x}", "game": None, "ok": False, "error": str(e)}
+    # The command-handler tables themselves (base, span, first writer) are the cluster of
+    # `mov [slot], imm32` stores whose immediates announce their own slot's command id.
+    handler_table = {}
+    for label, run in zip(("sdk", "game"), game_map.handler_table_runs()):
+        handler_table[label] = {"base": f"{run['base']:#x}", "entries": run["entries"], "writer": f"{run['writer']:#x}", "witnessed": run["witnessed"]}
     # The command-handler table: both startups fill it with `mov [slot], imm32`; the slot layouts
     # agree (the 2014 runtime appends two commands), every handler's own `mov eax, cmd_id`
     # prologue matches at the aligned slot, and the six independently paired handlers agree.
@@ -291,11 +308,13 @@ def main():
         "evaluators": sum(1 for v in evaluators.values() if v["ok"]), "evaluators_total": len(evaluators),
         "crt": sum(1 for v in crt.values() if v["ok"]), "crt_total": len(crt),
         "error_reporters": sum(1 for v in error_reporters.values() if v["ok"]), "error_reporters_total": len(error_reporters),
+        "handler_table_ok": int(handler_table["sdk"]["witnessed"] >= 50 and handler_table["game"]["witnessed"] >= 50),
         "handlers": sum(1 for v in handlers.values() if v["ok"]), "handlers_total": len(handlers),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
            "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
            "derived": derived, "keywords": keywords, "paired": paired, "evaluators": evaluators, "crt": crt, "error_reporters": error_reporters,
+           "handler_table": handler_table,
            "handlers": handlers, "game_extra_commands": game_extra}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
@@ -307,6 +326,7 @@ def main():
     bad += [f"paired {k}" for k, v in paired.items() if not v["ok"]]
     bad += [f"crt {k}" for k, v in crt.items() if not v["ok"]]
     bad += [f"error reporter {k}" for k, v in error_reporters.items() if not v["ok"]]
+    bad += ["handler table"] if not summary["handler_table_ok"] else []
     bad += [f"handler {k}" for k, v in handlers.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1
