@@ -1588,7 +1588,7 @@ fn check_state(gfx: &GfxState) -> Result<(), Failure> {
     if unsupported != 0 {
         return Err(Failure::Unsupported(unsupported));
     }
-    check_history(gfx.images().len() + gfx.copies().len() + gfx.screen_history_builds() as usize)
+    check_history(gfx.images().len() + gfx.copies().len() + gfx.screen_snapshot_requests() as usize)
 }
 
 fn check_history(history: usize) -> Result<(), Failure> {

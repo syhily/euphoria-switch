@@ -405,7 +405,7 @@ pub struct GfxState {
 
     #[cfg(feature = "capture-probe")]
     screen_probe: std::cell::RefCell<Option<(LayerId, Option<crate::FrozenSurface>)>>,
-    screen_history_builds: u64,
+    screen_snapshot_requests: u64,
     last_screen_key: std::cell::Cell<Option<u64>>,
     screen_contract_epoch: std::cell::Cell<u64>,
     screen_contract_cache: std::cell::RefCell<Option<(u64, u64)>>,
@@ -634,7 +634,7 @@ impl GfxState {
             snapshot_layers_cache: std::cell::RefCell::new(None),
             #[cfg(feature = "capture-probe")]
             screen_probe: Default::default(),
-            screen_history_builds: 0,
+            screen_snapshot_requests: 0,
             last_screen_key: std::cell::Cell::new(None),
             screen_contract_epoch: std::cell::Cell::new(0),
             screen_contract_cache: std::cell::RefCell::new(None),
@@ -2205,8 +2205,8 @@ impl GfxState {
         self.screen_probe.take()?.1
     }
 
-    pub fn screen_history_builds(&self) -> u64 {
-        self.screen_history_builds
+    pub fn screen_snapshot_requests(&self) -> u64 {
+        self.screen_snapshot_requests
     }
 
     #[must_use]
@@ -2220,7 +2220,7 @@ impl GfxState {
     }
 
     fn capture_screen_snapshot(&mut self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
-        self.screen_history_builds += 1;
+        self.screen_snapshot_requests += 1;
         let mut passes = Vec::new();
         let mut emitted_groups = rustc_hash::FxHashSet::default();
         let produced = self.surface_producers();

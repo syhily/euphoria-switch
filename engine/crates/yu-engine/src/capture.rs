@@ -4403,7 +4403,7 @@ mod tests {
         capture.set_eager(false);
 
         let gfx = screen_copy_state();
-        assert_eq!(gfx.screen_history_builds(), 1);
+        assert_eq!(gfx.screen_snapshot_requests(), 1);
         let image = capture
             .capture(&gfx, b"THUMB")
             .expect("capture")
