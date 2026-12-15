@@ -53,7 +53,7 @@ varinfo.strtype.sjis_2byte.val	2
 varinfo.strtype.sjis_2byte.errors	[]
 varinfo.strtype.empty.ret	4294967295
 varinfo.strtype.empty.val	-99
-varinfo.strtype.empty.errors	[["0x45eef0",101450]]
+varinfo.strtype.empty.errors	[["0x45cb10",101450]]
 varinfo.search_1d_str.hit_from_0.ret	0
 varinfo.search_1d_str.hit_from_0.idx	0
 varinfo.search_1d_str.hit_from_1.ret	0

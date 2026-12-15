@@ -47,17 +47,23 @@ def game_function(sdk_va):
 
 
 def displacement(sdk_va, disp, source=None):
-    """Game displacement paired with `disp`, as used by `source` (default: `sdk_va`'s function)."""
-    _, _, union = maps()
+    """Game displacement paired with `disp`, as used by `source` (default: `sdk_va`'s function):
+    the function's own operand pair in either map (a prefix pairing carries its prefix's pairs
+    only, so both maps are consulted; a disagreement between them raises), else the one
+    engine-wide pair."""
+    byte_map, norm_map, union = maps()
     key = f"{disp:#x}"
-    for rec in (record(source if source is not None else sdk_va),):
-        paired = (rec.get("operands") or {}).get(key)
-        if paired is not None:
-            return int(paired, 16)
+    fn = f"{source if source is not None else sdk_va:#x}"
+    own = {((m.get(fn) or {}).get("operands") or {}).get(key) for m in (byte_map, norm_map)}
+    own.discard(None)
+    if len(own) > 1:
+        raise KeyError(f"displacement {key} of {fn}: the maps disagree {sorted(own)}")
+    if own:
+        return int(next(iter(own)), 16)
     candidates = union.get(key, set())
     if len(candidates) == 1:
         return int(next(iter(candidates)), 16)
-    raise KeyError(f"displacement {key} of {sdk_va:#x} is {'unpaired' if not candidates else 'ambiguous: ' + str(sorted(candidates))}")
+    raise KeyError(f"displacement {key} of {fn} is {'unpaired' if not candidates else 'ambiguous: ' + str(sorted(candidates))}")
 
 
 def displacements(sdk_va, disps, source=None):
@@ -599,3 +605,51 @@ def handler_callees(sdk_handler):
     if not witnessed:
         raise KeyError(f"handler {sdk_handler:#x}: no callee pair witnessed")
     return pairs
+
+
+def operand_pairs(sdk_start, game_start, n=0x2000):
+    """Absolute-operand pairs `{sdk: [game, ...]}` of a function pair whose bodies diverge
+    somewhere in the middle: the direct `call` instructions pair in order (as `handler_callees`
+    does) and inside every call-delimited segment the instructions pair from the segment start
+    while the normalized shapes agree, and in an equal-length segment also from the call
+    backwards while they agree; an instruction whose shape differs on both sides (or that sits
+    in a lengthened segment's unmatched middle) contributes nothing. A function whose call
+    count differs raises."""
+    from map_normalized import shape
+
+    sdk, game = _images()
+    s_ins, _, s_abs = shape(sdk, sdk_start, n, n)
+    g_ins, _, g_abs = shape(game, game_start, n, n)
+    s_seg = [i for i, (m, _) in enumerate(s_ins) if m == "call"]
+    g_seg = [i for i, (m, _) in enumerate(g_ins) if m == "call"]
+    if len(s_seg) != len(g_seg):
+        raise KeyError(f"{sdk_start:#x}: {len(s_seg)} call sites vs {len(g_seg)} in {game_start:#x}")
+    pairs = {}
+
+    sdk_iat, game_iat = iat()
+
+    def paired(si, gi):
+        if s_ins[si] != g_ins[gi] or len(s_abs.get(si, ())) != len(g_abs.get(gi, ())):
+            return False
+        for x, y in zip(s_abs.get(si, ()), g_abs.get(gi, ())):
+            if x in sdk_iat:  # two import slots have one shape: the pair is the imported name's
+                if (y in game_iat and game_iat[y] == sdk_iat[x]) or y not in game_iat:
+                    pairs.setdefault(x, set()).add(y)
+                continue
+            pairs.setdefault(x, set()).add(y)
+        return True
+
+    s_lo = g_lo = 0
+    for s_hi, g_hi in zip(s_seg + [len(s_ins)], g_seg + [len(g_ins)]):
+        i = 0
+        while s_lo + i < s_hi and g_lo + i < g_hi and paired(s_lo + i, g_lo + i):
+            i += 1
+        k = 1
+        # Backwards only in an equal-length segment: a segment the 2014 code lengthened (extra
+        # calls) has no positional anchor at its end.
+        while s_hi - s_lo == g_hi - g_lo and s_hi - k >= s_lo + i and paired(s_hi - k, g_hi - k):
+            k += 1
+        if s_hi < len(s_ins) and g_hi < len(g_ins):
+            paired(s_hi, g_hi)  # a direct call facing an indirect one pairs nothing
+        s_lo, g_lo = s_hi + 1, g_hi + 1
+    return {k: sorted(v) for k, v in pairs.items()}

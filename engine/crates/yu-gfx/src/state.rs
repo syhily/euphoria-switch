@@ -11777,6 +11777,39 @@ mod alpha_zero_leaf_tests {
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
 
+    /// `p0_window_vectors_game.json` against the SDK run: WINDOW (caption, A/E, FLASH,
+    /// SX/SY/WSX/WSY, window-0 constraints) and WINDOWINFO (defaults, secondary windows, missing
+    /// window queries) are leaf-identical on the game build (handlers `0x44e4f0 -> 0x44f814`,
+    /// `0x450130 -> 0x4514a8`, the 25 Win32 import slots paired by imported name, the window
+    /// struct displacements their own twins).
+    #[test]
+    fn window_and_windowinfo_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p0_window_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p0_window_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p0_window_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "3");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.window"), get(&check, "handlers.87.game"));
+        assert_eq!(
+            get(&diff, "twins.windowinfo"),
+            get(&check, "handlers.89.game")
+        );
+    }
+
     /// `p0_arg_range_vectors.json` `cg.float_args` (real `CG` handler `0x42041c` with type-2
     /// float records): every numeric keyword is an integer keyword, so the decoder truncates the
     /// double toward zero before the handler, which stores `X`/`Y` into the int64 fields

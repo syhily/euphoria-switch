@@ -6,7 +6,7 @@
    "harness": "0x426a20",
    "ok": true,
    "sdk": "0x426fd4",
-   "source": "shape"
+   "source": "bytes"
   },
   "decoder": {
    "candidates": null,
@@ -86,7 +86,7 @@
    "harness": "0x4617bf",
    "ok": true,
    "sdk": "0x45f3df",
-   "source": "shape"
+   "source": "bytes"
   },
   "init": {
    "candidates": null,
@@ -94,7 +94,7 @@
    "harness": "0x4032f8",
    "ok": true,
    "sdk": "0x403254",
-   "source": "shape"
+   "source": "bytes"
   },
   "loader": {
    "candidates": null,
@@ -102,7 +102,7 @@
    "harness": "0x423650",
    "ok": true,
    "sdk": "0x42306c",
-   "source": "shape"
+   "source": "bytes"
   },
   "lookup": {
    "candidates": null,
@@ -182,7 +182,7 @@
    "harness": "0x436b21",
    "ok": true,
    "sdk": "0x437019",
-   "source": "shape"
+   "source": "bytes"
   },
   "rotation": {
    "candidates": null,
@@ -305,8 +305,6 @@
    "harness": "0x90",
    "ok": true,
    "paired": [
-    "0x7e4234",
-    "0x8",
     "0x90"
    ],
    "sdk": "0x90"
@@ -339,9 +337,7 @@
    "harness": "0x7c",
    "ok": true,
    "paired": [
-    "0x54",
     "0x74",
-    "0x78",
     "0x7c"
    ],
    "sdk": "0x74"
@@ -382,7 +378,6 @@
    "harness": "0x84",
    "ok": true,
    "paired": [
-    "0x78",
     "0x7c",
     "0x84"
    ],
@@ -392,11 +387,8 @@
    "harness": "0x78",
    "ok": true,
    "paired": [
-    "0x14",
     "0x70",
-    "0x78",
-    "0x7c",
-    "0xffffffdc"
+    "0x78"
    ],
    "sdk": "0x70"
   },
@@ -424,8 +416,6 @@
    "harness": "0x79325c",
    "ok": true,
    "paired": [
-    "0x1c",
-    "0x793258",
     "0x79325c"
    ],
    "sdk": "0x7914bc"
@@ -434,7 +424,6 @@
    "harness": "0x79324c",
    "ok": true,
    "paired": [
-    "0x18",
     "0x79324c"
    ],
    "sdk": "0x7914ac"
@@ -443,9 +432,7 @@
    "harness": "0x793250",
    "ok": true,
    "paired": [
-    "0x79324c",
-    "0x793250",
-    "0x793258"
+    "0x793250"
    ],
    "sdk": "0x7914b0"
   },
@@ -453,8 +440,7 @@
    "harness": "0x793224",
    "ok": true,
    "paired": [
-    "0x793224",
-    "0x793240"
+    "0x793224"
    ],
    "sdk": "0x791484"
   },
@@ -478,7 +464,6 @@
    "harness": "0x793258",
    "ok": true,
    "paired": [
-    "0x10",
     "0x793258"
    ],
    "sdk": "0x7914b8"
@@ -487,8 +472,6 @@
    "harness": "0x793244",
    "ok": true,
    "paired": [
-    "0x14",
-    "0x793240",
     "0x793244"
    ],
    "sdk": "0x7914a4"
@@ -497,9 +480,7 @@
    "harness": "0x793248",
    "ok": true,
    "paired": [
-    "0x793244",
-    "0x793248",
-    "0x79324c"
+    "0x793248"
    ],
    "sdk": "0x7914a8"
   },
@@ -507,9 +488,7 @@
    "harness": "0x793240",
    "ok": true,
    "paired": [
-    "0x793224",
-    "0x793240",
-    "0x793244"
+    "0x793240"
    ],
    "sdk": "0x7914a0"
   }
@@ -524,7 +503,7 @@
    "ok": true
   },
   "getptd": {
-   "game": "0x467e7b",
+   "game": "0x46874e",
    "ok": true
   },
   "operator_delete": {
@@ -545,7 +524,6 @@
     ],
     "ok": true,
     "sdk_candidates": [
-     "0x56d210",
      "0x660280"
     ]
    }
@@ -582,9 +560,6 @@
     ],
     "ok": true,
     "sdk_candidates": [
-     "0x2a4",
-     "0x45c78c",
-     "0x7e04b0",
      "0x7e04e0"
     ]
    }
@@ -612,8 +587,7 @@
     ],
     "ok": true,
     "sdk_candidates": [
-     "0x5b3480",
-     "0x799260"
+     "0x5b3480"
     ]
    },
    {
@@ -760,8 +734,7 @@
     ],
     "ok": true,
     "sdk_candidates": [
-     "0x56d238",
-     "0x767060"
+     "0x56d238"
     ]
    }
   ],
@@ -1000,7 +973,6 @@
     ],
     "ok": true,
     "sdk_candidates": [
-     "0x14",
      "0x596050"
     ]
    }
@@ -1030,6 +1002,33 @@
    "ok": true,
    "rule": "handler_callees(0x43ab60)[0x43ba95]",
    "sdk": "0x43ba95"
+  }
+ },
+ "error_reporters": {
+  "0x40cb98": {
+   "game": "0x40cee8",
+   "ok": true,
+   "sdk": "0x40cb98"
+  },
+  "0x45cb10": {
+   "game": "0x45eef0",
+   "ok": true,
+   "sdk": "0x45cb10"
+  },
+  "0x45cb40": {
+   "game": "0x45ef20",
+   "ok": true,
+   "sdk": "0x45cb40"
+  },
+  "0x45cb70": {
+   "game": "0x45ef50",
+   "ok": true,
+   "sdk": "0x45cb70"
+  },
+  "0x45cb9c": {
+   "game": "0x45ef7c",
+   "ok": true,
+   "sdk": "0x45cb9c"
   }
  },
  "evaluators": {
@@ -1972,6 +1971,8 @@
   "data_total": 38,
   "derived": 4,
   "derived_total": 4,
+  "error_reporters": 5,
+  "error_reporters_total": 5,
   "evaluators": 16,
   "evaluators_total": 16,
   "handlers": 89,

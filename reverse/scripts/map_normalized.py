@@ -150,6 +150,8 @@ def main(argv):
     0x44E4F0, 0x458458, 0x458500, 0x44D3C8,  # WINDOW handler, window init/destroy, CGINFO value read (window suite)
     0x44C094, 0x44D9E0, 0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414, 0x438B9C,  # VAR / SAVE / SYSTEM / MEDIA / ... handlers (command suites)
     0x41C418, 0x43BA95, 0x45646C,  # sound node op / VFS lookup / path resolver (system-media suite)
+    0x44FBAC, 0x44FC24, 0x44FFCD, 0x453578, 0x450040, 0x482864, 0x41360C, 0x44F3E8, 0x44F7A4, 0x450B54, 0x450CA0, 0x450CC8,  # WINDOW handler callees: caption / create / resize / flash / icon (window suite)
+    0x44FDB0, 0x4587BD, 0x45858E, 0x458989, 0x412A6C, 0x412DD0,  # window class registration / create / placement helpers (hInstance, class-name buffer)
     0x4134c0, 0x414614, 0x4146fc, 0x418a18, 0x41a118, 0x41a698, 0x41abbe, 0x41aec0, 0x41b090, 0x41b170, 0x41bcd0, 0x41bf1c, 0x41c588, 0x41c984, 0x41ff31, 0x423c28, 0x426fd4, 0x429910, 0x429abf, 0x437d30, 0x438916, 0x438f1a, 0x4392f8, 0x439378, 0x43c6c0, 0x43c830, 0x43d0ef, 0x43e2e5, 0x43ed84, 0x4400b1, 0x4400fd, 0x440714, 0x443b7c, 0x4440d4, 0x444294, 0x444400, 0x44515a, 0x44e0aa, 0x44e4f0, 0x44f3e8, 0x44f7a4, 0x4500b0, 0x450379, 0x450b54, 0x450ca0, 0x450cc8, 0x4513f0, 0x453415, 0x4544ac, 0x454f5c, 0x455404, 0x455bb0, 0x456834, 0x457580, 0x457b34, 0x45b9dc, 0x45ba8c, 0x45bab4, 0x45bb8c, 0x45cdfc,  # functions referencing the window / dialog / system / RNG globals (command suites)
     ]
     seen, order = set(), []
@@ -196,7 +198,7 @@ def main(argv):
                 calls = {f"{s:#x}": f"{g:#x}" for (_, s), (_, g) in zip(s_calls, g_calls) if s <= part and g <= part} if len(s_calls) == len(g_calls) else {f"{s:#x}": f"{g:#x}" for (si, s), (gi, g) in zip(s_calls, g_calls) if si == gi and si <= part}
                 operands = {}
                 for i, values in s_abs.items():
-                    if i > part:
+                    if i >= part:  # `part` is the first instruction whose shape differs
                         continue
                     for k, v in enumerate(values):
                         if i in g_abs and k < len(g_abs[i]):
@@ -210,9 +212,13 @@ def main(argv):
         else:
             gva, g_insns, g_calls, g_abs, part = hits[0]
             rec["identical"] = part >= len(insns)
+            if not rec["identical"]:
+                rec["diverges_after"] = part  # operands pair up to the first shape difference only
             calls = {f"{s:#x}": f"{g:#x}" for (_, s), (_, g) in zip(s_calls, g_calls)} if len(s_calls) == len(g_calls) else None
             operands = {}
             for i, values in s_abs.items():
+                if i >= part:  # `part` is the first instruction whose shape differs
+                    continue
                 for k, v in enumerate(values):
                     if i in g_abs and k < len(g_abs[i]):
                         operands[f"{v:#x}"] = f"{g_abs[i][k]:#x}"

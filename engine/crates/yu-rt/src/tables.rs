@@ -1104,6 +1104,17 @@ mod tests {
         assert_eq!(get(&evidence, "evaluators.0x7e0648.game"), "\"0x41ddf8\"");
         assert_eq!(get(&evidence, "evaluators.0x7e0670.game"), "\"0x41dc28\"");
         assert_eq!(get(&evidence, "evaluators.0x7e067c.game"), "\"0x41dd40\"");
+        // The error reporters behind the `--game` suites' 0.474 labels (dispatcher operand pairs).
+        assert_eq!(get(&evidence, "summary.error_reporters_total"), "5");
+        assert_eq!(get(&evidence, "summary.error_reporters"), "5");
+        assert_eq!(
+            get(&evidence, "error_reporters.0x45cb10.game"),
+            "\"0x45eef0\""
+        );
+        assert_eq!(
+            get(&evidence, "error_reporters.0x40cb98.game"),
+            "\"0x40cee8\""
+        );
         assert_eq!(get(&evidence, "summary.crt"), "5");
         for name in [
             "operator_new",

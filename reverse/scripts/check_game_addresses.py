@@ -238,6 +238,14 @@ def main():
             crt[name] = {"game": f"{derive():#x}", "ok": True}
         except KeyError as e:
             crt[name] = {"game": None, "ok": False, "error": str(e)}
+    # Error reporters: every `--game` command suite records them under their 0.474 labels
+    # (`uc_cmd.ERROR_LABELS`); each twin is the dispatcher's operand pair.
+    error_reporters = {}
+    for a in (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98):
+        try:
+            error_reporters[f"{a:#x}"] = {"sdk": f"{a:#x}", "game": f"{game_map.displacement(0x429F19, a):#x}", "ok": True}
+        except KeyError as e:
+            error_reporters[f"{a:#x}"] = {"sdk": f"{a:#x}", "game": None, "ok": False, "error": str(e)}
     # The command-handler table: both startups fill it with `mov [slot], imm32`; the slot layouts
     # agree (the 2014 runtime appends two commands), every handler's own `mov eax, cmd_id`
     # prologue matches at the aligned slot, and the six independently paired handlers agree.
@@ -274,11 +282,12 @@ def main():
         "paired": sum(1 for v in paired.values() if v["ok"]), "paired_total": len(paired),
         "evaluators": sum(1 for v in evaluators.values() if v["ok"]), "evaluators_total": len(evaluators),
         "crt": sum(1 for v in crt.values() if v["ok"]), "crt_total": len(crt),
+        "error_reporters": sum(1 for v in error_reporters.values() if v["ok"]), "error_reporters_total": len(error_reporters),
         "handlers": sum(1 for v in handlers.values() if v["ok"]), "handlers_total": len(handlers),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
            "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
-           "derived": derived, "keywords": keywords, "paired": paired, "evaluators": evaluators, "crt": crt,
+           "derived": derived, "keywords": keywords, "paired": paired, "evaluators": evaluators, "crt": crt, "error_reporters": error_reporters,
            "handlers": handlers, "game_extra_commands": game_extra}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
@@ -289,6 +298,7 @@ def main():
     bad += [f"derived {k}" for k, v in derived.items() if not v["ok"]]
     bad += [f"paired {k}" for k, v in paired.items() if not v["ok"]]
     bad += [f"crt {k}" for k, v in crt.items() if not v["ok"]]
+    bad += [f"error reporter {k}" for k, v in error_reporters.items() if not v["ok"]]
     bad += [f"handler {k}" for k, v in handlers.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1

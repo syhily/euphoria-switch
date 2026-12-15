@@ -340,7 +340,9 @@ impl Value {
                     None => Err(diag::unimplemented(
                         code::rt::UNDETERMINED,
                         Boundary::Script,
-                        format!("string-to-number conversion failed: {t:?} (manual: β version uncertain; DIV-RT-002)"),
+                        format!(
+                            "string-to-number conversion failed: {t:?} (manual: β version uncertain; DIV-RT-002)"
+                        ),
                     )),
                 }
             }
@@ -1741,7 +1743,9 @@ impl VariableStore {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
-                format!("DIMSIZE new length {new_len} exceeds the defensive cap {MAX_ELEMS} (malformed script)"),
+                format!(
+                    "DIMSIZE new length {new_len} exceeds the defensive cap {MAX_ELEMS} (malformed script)"
+                ),
             ));
         }
         let Some(slot) = self.cell_mut(r) else {
@@ -2011,7 +2015,7 @@ impl VariableStore {
     ) -> Option<usize> {
         match (ty, needle) {
             (ElemType::Str, Value::Str(bytes)) => {
-                return self.search_1d_str(r, start, bytes).flatten()
+                return self.search_1d_str(r, start, bytes).flatten();
             }
             (ElemType::Int, Value::Int(v)) => return self.search_1d_int(r, start, *v).flatten(),
             _ => {}
@@ -2099,8 +2103,9 @@ mod tests {
 
     /// `p1_var_save_vectors_game.json` against the SDK run: VARACT, VARINFO and the SAVE
     /// serializer's arrays/strings are identical on the game build (its VARACT/VARINFO handlers
-    /// live one command later: 0x44c094 -> 0x44d3b8, 0x44d9e0 -> 0x44ed04); the only differing
-    /// leaf is the error reporter's own address (0x45cb10 -> 0x45eef0) with the same error code.
+    /// live one command later: 0x44c094 -> 0x44d3b8, 0x44d9e0 -> 0x44ed04); the VARINFO error
+    /// goes through the game's reporter (0x45cb10 -> 0x45eef0, recorded under its 0.474 label)
+    /// with the same error code.
     #[test]
     fn var_save_vectors_are_identical_on_the_game_build() {
         use crate::test_evidence::{get, rows};
@@ -2111,27 +2116,21 @@ mod tests {
             "../../../../reverse/evidence/p1_var_save_vectors_game.flat.tsv"
         ));
         assert_eq!(sdk.len(), game.len());
-        let mut differing = Vec::new();
         for (path, value) in &sdk {
-            let got = get(&game, path);
-            if got != value {
-                assert!(path.ends_with(".errors"), "{path}: {value} -> {got}");
-                assert_eq!(
-                    got.replace("0x45eef0", "0x45cb10"),
-                    *value,
-                    "same error code through the game's reporter: {path}"
-                );
-                differing.push(path.clone());
-            }
+            assert_eq!(get(&game, path), value, "{path}");
         }
-        assert_eq!(differing, ["varinfo.strtype.empty.errors"]);
+        assert_eq!(
+            get(&game, "varinfo.strtype.empty.errors"),
+            "[[\"0x45cb10\",101450]]"
+        );
         let diff = rows(include_str!(
             "../../../../reverse/evidence/p1_var_save_vectors_game_diff.flat.tsv"
         ));
-        assert_eq!(get(&diff, "differing_leaves"), "1");
+        assert_eq!(get(&diff, "differing_leaves"), "0");
         let check = rows(include_str!(
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));
+        assert_eq!(get(&check, "error_reporters.0x45cb10.game"), "\"0x45eef0\"");
         assert_eq!(get(&diff, "twins.varact"), get(&check, "handlers.84.game"));
         assert_eq!(get(&diff, "twins.varinfo"), get(&check, "handlers.85.game"));
         assert_eq!(

@@ -44,6 +44,8 @@ SDK_FUNCTIONS = [
     0x44E4F0, 0x458458, 0x458500, 0x44D3C8,  # WINDOW handler, window init/destroy, CGINFO value read (window suite)
     0x44C094, 0x44D9E0, 0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414, 0x438B9C,  # VAR / SAVE / SYSTEM / MEDIA / ... handlers (command suites)
     0x41C418, 0x43BA95, 0x45646C,  # sound node op / VFS lookup / path resolver (system-media suite)
+    0x44FBAC, 0x44FC24, 0x44FFCD, 0x453578, 0x450040, 0x482864, 0x41360C, 0x44F3E8, 0x44F7A4, 0x450B54, 0x450CA0, 0x450CC8,  # WINDOW handler callees: caption / create / resize / flash / icon (window suite)
+    0x44FDB0, 0x4587BD, 0x45858E, 0x458989, 0x412A6C, 0x412DD0,  # window class registration / create / placement helpers (hInstance, class-name buffer)
     0x4134c0, 0x414614, 0x4146fc, 0x418a18, 0x41a118, 0x41a698, 0x41abbe, 0x41aec0, 0x41b090, 0x41b170, 0x41bcd0, 0x41bf1c, 0x41c588, 0x41c984, 0x41ff31, 0x423c28, 0x426fd4, 0x429910, 0x429abf, 0x437d30, 0x438916, 0x438f1a, 0x4392f8, 0x439378, 0x43c6c0, 0x43c830, 0x43d0ef, 0x43e2e5, 0x43ed84, 0x4400b1, 0x4400fd, 0x440714, 0x443b7c, 0x4440d4, 0x444294, 0x444400, 0x44515a, 0x44e0aa, 0x44e4f0, 0x44f3e8, 0x44f7a4, 0x4500b0, 0x450379, 0x450b54, 0x450ca0, 0x450cc8, 0x4513f0, 0x453415, 0x4544ac, 0x454f5c, 0x455404, 0x455bb0, 0x456834, 0x457580, 0x457b34, 0x45b9dc, 0x45ba8c, 0x45bab4, 0x45bb8c, 0x45cdfc,  # functions referencing the window / dialog / system / RNG globals (command suites)
 ]
 
@@ -105,6 +107,12 @@ def function_bytes(img, va, limit=0x4000):
     return data[off : off + limit]
 
 
+def is_branch(ins):
+    """A control transfer whose target is relocated between the builds (`ins.group` is a bool in
+    Capstone's x86 detail, so a group membership test never identified calls)."""
+    return ins.mnemonic in ("call", "jmp") or ins.mnemonic.startswith("j")
+
+
 def masked_pattern(code):
     """Regex over `code` with relocation targets wildcarded."""
     md = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -114,7 +122,7 @@ def masked_pattern(code):
     for ins in md.disasm(code, 0):
         size = ins.size
         mask = [True] * size
-        if ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j"):
+        if is_branch(ins):
             op = ins.operands[0]
             if op.type == X86_OP_IMM and ins.bytes[0] not in (0xEB,):
                 # rel8/rel32 target: mask the displacement (last 1 or 4 bytes).
@@ -122,7 +130,7 @@ def masked_pattern(code):
                 for k in range(size - rel, size):
                     mask[k] = False
         for op in ins.operands:
-            if op.type == X86_OP_IMM and not (ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j")):
+            if op.type == X86_OP_IMM and not is_branch(ins):
                 if ins.mnemonic in ("push", "mov", "cmp", "add", "sub", "and", "or", "xor", "test", "imul", "lea", "shl", "shr", "sar"):
                     imm = op.imm & 0xFFFFFFFF
                     if 0x400000 <= imm < 0x800000:
@@ -149,7 +157,7 @@ def normalized(img, va, n):
         ops = []
         for op in ins.operands:
             if op.type == X86_OP_IMM:
-                ops.append(("imm", op.imm & 0xFFFFFFFF) if 0x400000 <= (op.imm & 0xFFFFFFFF) < 0x800000 and not (ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j")) else ("imm", None))
+                ops.append(("imm", op.imm & 0xFFFFFFFF) if 0x400000 <= (op.imm & 0xFFFFFFFF) < 0x800000 and not is_branch(ins) else ("imm", None))
             elif op.type == X86_OP_MEM:
                 ops.append(("mem", op.mem.base, op.mem.index, op.mem.scale, (op.mem.disp & 0xFFFFFFFF) if op.mem.disp and not op.mem.base else None))
             else:
@@ -159,7 +167,8 @@ def normalized(img, va, n):
 
 
 def absolute_operands(va, code):
-    """Absolute operand values by instruction index (for the data-address map)."""
+    """Absolute operand values by instruction index (for the data-address map). Direct call
+    targets count as operands too, as in the normalized matcher's shape."""
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True
     result = {}
@@ -167,7 +176,7 @@ def absolute_operands(va, code):
         for op in ins.operands:
             if op.type == X86_OP_MEM and op.mem.disp and not op.mem.base and 0x400000 <= (op.mem.disp & 0xFFFFFFFF) < 0x800000:
                 result.setdefault(index, []).append(op.mem.disp & 0xFFFFFFFF)
-            if op.type == X86_OP_IMM and 0x400000 <= (op.imm & 0xFFFFFFFF) < 0x800000 and not (ins.group(1) in ("call", "jmp") or ins.mnemonic.startswith("j")):
+            if op.type == X86_OP_IMM and 0x400000 <= (op.imm & 0xFFFFFFFF) < 0x800000 and not ins.mnemonic.startswith("j"):
                 result.setdefault(index, []).append(op.imm & 0xFFFFFFFF)
     return result
 
@@ -180,8 +189,11 @@ def main():
         code = function_bytes(sdk, va)
         pattern, covered = masked_pattern(code)
         hits = [m.start() for m in pattern.finditer(game.text)]
+        limit = None  # instruction count a prefix pairing is good for
         if len(hits) != 1:
-            # Fall back to a shorter prefix (first 48 bytes) when the full body diverges.
+            # Fall back to a shorter prefix (first 48 bytes) when the full body diverges: the
+            # operands are then paired for the prefix's instructions only (the body past it may
+            # be a different instruction stream, as the 2014 code changes show).
             short = code[:48]
             pattern, _ = masked_pattern(short)
             hits = [m.start() for m in pattern.finditer(game.text)]
@@ -189,18 +201,27 @@ def main():
                 print(f"{va:#x}: no unique match ({len(hits)})")
                 out[f"{va:#x}"] = {"game": None, "matches": len(hits)}
                 continue
+            limit = len(normalized(sdk, va, len(short)))
         gva = game.text_va + hits[0]
         gcode = game.bytes(gva, len(code))
         s_norm, g_norm = normalized(sdk, va, len(code)), normalized(game, gva, len(code))
-        identical = s_norm == g_norm
+        part = next((i for i, (a, b) in enumerate(zip(s_norm, g_norm)) if a != b), min(len(s_norm), len(g_norm)))
+        identical = limit is None and part >= len(s_norm) == len(g_norm)
         operands = {}
         s_abs, g_abs = absolute_operands(va, code), absolute_operands(gva, gcode)
         for index, values in s_abs.items():
+            if index >= part or (limit is not None and index >= limit):
+                continue
             for k, value in enumerate(values):
                 if index in g_abs and k < len(g_abs[index]):
                     operands[f"{value:#x}"] = f"{g_abs[index][k]:#x}"
-        out[f"{va:#x}"] = {"game": f"{gva:#x}", "bytes": len(code), "identical": identical, "operands": operands}
-        print(f"{va:#x} -> {gva:#x} ({len(code)} bytes, identical={identical}, operands={len(operands)})")
+        rec = {"game": f"{gva:#x}", "bytes": len(code), "identical": identical, "operands": operands}
+        if limit is not None:
+            rec["prefix"] = limit
+        elif not identical:
+            rec["diverges_after"] = part
+        out[f"{va:#x}"] = rec
+        print(f"{va:#x} -> {gva:#x} ({len(code)} bytes, identical={identical}, operands={len(operands)}{', prefix' if limit is not None else ''})")
     dst = EVIDENCE_ROOT / "sdk_game_map.json"
     dst.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(f"-> {dst}")

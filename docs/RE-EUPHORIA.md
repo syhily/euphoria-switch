@@ -84,7 +84,15 @@ of the game harness table `uc_cgact_game.G` against those maps (`evidence/sdk_ga
 27/28 code, 4/4 kernels, 7/7 workers, 32/38 data pairs; unpaired: the float evaluator `0x41d940`,
 whose 2014 body changed, and the keyword/eval tables only referenced by unmatched handlers). The
 earlier table entry `0x4592d4` for the Z insert was a different function; `0x454f33` was the first
-instruction after the blend init's prologue, whose entry is `0x454f2c`.
+instruction after the blend init's prologue, whose entry is `0x454f2c`. Both generators pair
+operands only for instructions whose normalized shapes agree (`diverges_after` / `prefix` mark where
+a pairing stops), so a function whose 2014 body grew never yields positional drift; the byte matcher
+wildcards `call` targets like jumps (a group-membership test that never matched calls had left 154 of
+166 functions on a 48-byte prefix with index-paired operands — fixed 2026-12-16, after which the byte
+map pairs 22 bodies and 56 prefixes and the union holds no data↔code pair). `game_map.operand_pairs`
+extends this to a handler whose body diverges in the middle (the `WINDOW` handler): call sites pair in
+order and, inside each segment, instructions pair from both ends while the shapes agree; import slots
+pair only by imported name.
 | LET operator functions (int / float) | `0x7e09f8[op]` / `0x7e0a1c[op]` (init `0x45ab74`) | same | §15.3a |
 | CG property compound apply | `0x426f14` | — | §7.1 |
 
@@ -1750,7 +1758,7 @@ Scope and non-goals for this layer:
 | C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** (game build: WORD/FONTINFO/MATH/WINDOWINFO identical, MATH3D differs by the 1.28 position scale only) | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_word_font_math_win_vectors_game{,_diff}.json` |
 | C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** (game build identical, 4/4 suites; 2014 status-code VFS lookup) | `p2_system_media_vectors.json`, `p2_system_media_vectors_game{,_diff}.json` |
-| C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json` |
+| C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** (game build identical: DIALOG/`_` 3/3, WINDOW/WINDOWINFO 3/3) | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json`, `p0_window_vectors_game{,_diff}.json` |
 | C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers) | `p0_arg_range_vectors.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
 
 ```sh
@@ -2664,6 +2672,19 @@ unmasked. Every harness therefore now creates its CPU through `common.new_uc()`,
   error (`0x450667`).
 - Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
   and `yu-rt` (`vm/handlers/media_info.rs`).
+
+Game build (`p0_window_vectors_game.json`, `run_p0_window.py --game`: 3/3 suites leaf-identical to the
+SDK run): the 2014 `WINDOW` handler (`0x44f814`, 0xf45 bytes against 0xef8) keeps every call site in
+order (decoder, caption `0x44fbac → 0x450f24`, create `0x44fc24 → 0x450f9c`, resize
+`0x44ffcd → 0x451345`, `0x453578 → 0x454e54`, `0x450040 → 0x4513b8`) and the window struct displacements
+(`+0x0c/+0x10/+0x14/+0x18/+0x1a/+0x1d/+0x2a4/+0x2a8`) unchanged; it calls `ShowWindow` three times
+where 0.474 calls it once, with the same script-visible results. Its globals pair through its own
+operands (`0x7e042c/0x7e0430 → 0x7e43dc/0x7e43e0`, `0x7e0360/64/68 → 0x7e4304/08/0c`,
+`0x7e01c4 → 0x7e4164`, window table `0x7e06ec → 0x7e46a0`, window-number table
+`0x7e0494 → 0x7e4444`, the `" "` caption fallback `0x7e67f4 → 0x7ea7d4`); `hInstance`
+(`0x7e0328 → 0x7e42c8`) and the class-name buffer (`0x65f4c0 → 0x661260`) through the window
+placement helpers; the 25 Win32 import slots pair by imported name. The windowed-mode flag
+(`0x7e036c`) is read only by `0x44f7a4`/`0x454f5c`, which the suite does not reach.
 
 Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de24`, twin read from the game's own startup code because its body changed) and the rotation kernel (`0x434a64 -> 0x434544`) produce the same values as the 0.474 ones under all three control words — the game build's engine arithmetic is IEEE double for every `double` as well, and its CRT initialiser leaves the same `0x027f` word (`p0_fpcw_vectors.json` scans both binaries).
 

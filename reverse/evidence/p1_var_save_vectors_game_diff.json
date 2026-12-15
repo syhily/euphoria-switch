@@ -1,22 +1,6 @@
 {
- "differing_leaves": 1,
- "leaves": [
-  {
-   "path": "varinfo.strtype.empty.errors",
-   "sdk": [
-    [
-     "0x45cb10",
-     101450
-    ]
-   ],
-   "game": [
-    [
-     "0x45eef0",
-     101450
-    ]
-   ]
-  }
- ],
+ "differing_leaves": 0,
+ "leaves": [],
  "twins": {
   "varact": "0x44d3b8",
   "varinfo": "0x44ed04",
