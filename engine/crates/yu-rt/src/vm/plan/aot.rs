@@ -88,7 +88,7 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
         Plan::Return {
             rets_start,
             rets_len,
-        } if rets_len <= 1 => Some(Sink::Return(rets_start, rets_len)),
+        } => Some(Sink::Return(rets_start, rets_len)),
         _ => None,
     };
     if let Some(sink) = control {
@@ -1890,12 +1890,10 @@ fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len: u8) -> Opt
         .as_ref()?
         .ops
         .get(frame.return_pc as usize)?;
-    let value = if len == 1 {
-        let arg = vm.compiled[id].as_ref()?.call_args[start];
-        Some((arg.idx, vm.eval_call_arg_value(st, id as u32, arg)?))
-    } else {
-        None
-    };
+    let mut values = smallvec::SmallVec::<[(u8, Value); 4]>::new();
+    for arg in &vm.compiled[id].as_ref()?.call_args[start..start + usize::from(len)] {
+        values.push((arg.idx, vm.eval_call_arg_value(st, id as u32, *arg)?));
+    }
     let frame = st.frames.pop()?;
     st.script_id = frame.return_script;
     st.pc = frame.return_pc;
@@ -1903,11 +1901,9 @@ fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len: u8) -> Opt
     st.if_stack.truncate(frame.if_depth);
     st.loops.truncate(frame.loop_depth);
     st.clear_caller_ret();
-    if let Some((idx, val)) = value {
-        st.frames
-            .last_mut()
-            .expect("caller")
-            .set_ret(idx as usize, val);
+    let caller = st.frames.last_mut().expect("caller");
+    for (idx, val) in values {
+        caller.set_ret(idx as usize, val);
     }
     st.recycle_frame(frame);
     Some(())
@@ -2372,6 +2368,30 @@ mod tests {
         assert_eq!(else_links.get(&(0, 5)), Some(&vec![7]));
         assert!(else_code.contains("fn link_0_5"));
         assert!(else_code.contains("7=>c.step(vm,st,0,7,7,block_0_7)"));
+    }
+
+    #[test]
+    fn multi_value_return_uses_shared_native_sink() {
+        let ret = Op {
+            opcode: 7,
+            plan: Plan::Return {
+                rets_start: 3,
+                rets_len: 2,
+            },
+        };
+        let ops = [scalar(ExprRef::Const(7)), ret, scalar(ExprRef::Const(9))];
+        let body = block(&ops, &[], 0);
+        assert_eq!(body.len(), 2);
+        assert!(matches!(body[1].sink, Sink::Return(3, 2)));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 40, &body);
+            assert!(generated.contains("ret(vm,st,0,3,2)?;"));
+            generated.clear();
+            emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
+            assert!(generated.contains("ret(vm,st,0,3,2)?;"));
+        }
     }
 
     #[cfg(not(target_os = "horizon"))]

@@ -49,7 +49,8 @@
 - G054k 已补齐 `ResidentAssets` 的透明通道元数据：RGBA 插入、普通替换和资源移除会同步更新共享的 `alpha_channels`，`resident_assets_track_source_alpha_channel` 覆盖发布、替换与清除。该切片不改变渲染行为，为后续 GfxState/矩阵迁移提供所需元数据。
 - G054l 已修正非 Normal 裁剪合成：`FrozenSurface::pixel()` 使用局部坐标，避免 `origin` 被重复加入；非 Normal 裁剪资产改用游戏版 `RowKernel`，COPY2 同步源透明标志。`non_normal_composite_uses_cropped_asset_origin`、固定混合、固定 10,000 组及增量 `[40260000,40310000)` 50,000 组（19,759,540 条命令，unsupported/skipped/replay=0）通过。
 - G054m 已完成 VARINFO 通用原生化：解释与 AOT 共用 `apply_compiled_varinfo`，`Sink::VarInfo` 覆盖 TYPE、DIMNUM、DIMSIZE、LENGTH、STRTYPE 与三种 SEARCH，失败保持精确回退；`compiled_varinfo_stays_in_native_blocks_and_advances_pc` 通过，默认/AOT `yu-rt` 255/257 项通过。真实 AOT 链接入口 269→270，四场景原生命令 154,465,800/161,223,709，动态覆盖率 94.9596%→95.808365%，已达到 ≥95%；`menu-config` 原生命令 +535,402，`s0@2890` 不再退出原生链。normal/unfused/capped/capped+unfused、默认解释器及默认/AOT 存读档（21.81s/22.44s）全部一致。
-- 下一实现项 G054n：继续 GfxState Composite 与矩阵参考模型迁移，并回补初始化和帧时间目标；随后完成新基线发布级随机、ARM64/NSP 与 Switch 真机验收。
+- G054n 已完成多返回值 `RETURN` 原生化：`Sink::Return` 不再限于单个返回值，返回前按顺序求值并原子写回 caller，失败保持回退；`multi_value_return_uses_shared_native_sink` 通过，默认/AOT `yu-rt` 257/259 项通过。AOT：594 脚本、973 原生块、49 原生循环、279 链接入口；四场景原生命令 154,923,665/161,223,709，动态覆盖率 96.092359%。normal/unfused、capped/capped+unfused、默认解释器及默认/AOT 存读档（21.11s/21.29s）全部一致。主块预算 960→1,160 的实验未带来稳定长帧收益且增加 guard，已撤回。增量 `[40310000,40360000)` 50,000 组、19,758,220 条命令通过，unsupported/skipped/replay=0。
+- 下一实现项 G054o：继续 GfxState Composite 与矩阵参考模型迁移，并处理设置长帧；当前 `menu-config` 仍约 43–46 ms，初始化/首次退出/再次退出 ≤30/25/35 ms 尚未达成，不能把覆盖率提升当作性能完成。
 
 ## 固定范围与证据
 
