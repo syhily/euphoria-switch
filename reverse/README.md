@@ -54,6 +54,8 @@ python scripts/run_p0_flow_let_ops.py
 python scripts/run_p0_fpcw.py
 python scripts/run_cgact_pixels.py   # SDK + game build (euphoriaHD.exe), rows must be identical
 python scripts/map_sdk_to_game.py    # regenerates evidence/sdk_game_map.json
+python scripts/map_normalized.py      # shape matcher for functions the byte matcher cannot pair -> sdk_game_map_normalized.json
+python scripts/check_game_addresses.py # every uc_cgact_game.G address must come from the two maps -> sdk_game_address_check.json
 python scripts/run_cpu_blend_grid.py --check 60   # CPU compositor blend kernels: cpu_blend_grid/rows/capture (reuses one Compositor; --check re-runs N cells on a fresh instance)
 python scripts/blend_reference.py    # integer reference of every 0.474 blend kernel; exits non-zero on any evidence mismatch
 python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT variant -> evidence/rectpaint_flag_vectors.json (also cpu_blend_transition.tsv from run_cpu_blend_grid.py: CGACT TRANSITION kernel for every SET)

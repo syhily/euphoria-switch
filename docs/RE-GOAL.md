@@ -38,6 +38,8 @@
 
 **进度（2026-12-15，证据消费者批次 6 — 阶段Ⅰ证据链接闭合）**：链接检查 **44/44** 个 stem 全部被 Rust 读取；`0474`/`unicorn` 命名的手抄测试只剩用户 WIP `vm/plan.rs` 的 `loop_limit_*`。新接入：`p0_dialog_underscore_vectors`（MessageBox 按钮族/DEFBUTTON/ICON 标志、Win32 返回→LET 映射——OK/OKCANCEL 用 IDOK/IDCANCEL，YESNO* 用 IDYES/IDNO/IDCANCEL，其余 −99；`_` 文本输出的控制字节折叠、INT/FLT 格式、0x400/0x1FFE 长度门限）、`flow_command_vectors`（IFBREAK/IFCONTINUE n=2/n=0，替换手抄的 if_break 用例）、`input_loop_vectors`（计数器 producer：按住 +1、释放 −1、空闲 −1；按住时写入保留、松开时正数清零）、`reachability_vectors`（SAIDO 32/128/200、ROTATION 0/45/90/180/270/360）、`p1_word_font_math_win_vectors`（FONTINFO 读回、WINDOWINFO 主窗口、MATH IEEE 结果、RND 的 MT19937 种子 5489）、`text_state_vectors`（P 翻页清屏、C 点击等待、R 换行按字高、满页预检不绘制）、`let_command_vectors`（鼠标计数器写入、MENU 浮点截断、系统字节槽写入）、`load_command_vectors`（LOAD[ID] 重建图层尺寸/像素、清 pending 标志、忽略存档头 E/A、其他层不变；运行态字段为 VM 级属性，端口 LOAD 只发存档域事件）。阶段Ⅰ剩余：GfxState 侧 Composite 与矩阵参考模型转 `RowKernel`（几何行）、蒙版内核精确算术（±1 LSB 残留）。
 
+**进度（2026-12-15，阶段Ⅱ起步 — 映射器）**：新增 `map_normalized.py`（归一化反汇编形状匹配：助记符 + 操作数类型，绝对地址/调用目标/结构体位移全部作为配对操作数而非手记），与修复了函数边界判定（按指令边界而非原始 `c3` 字节扫描；掩码内核 `0x402f40` 此前被截成 70 字节）的 `map_sdk_to_game.py` 一起，机械生成 43 对 SDK→游戏函数（合成器链、脏树、E/A 刷新、Z 插入、查找、调度器、CG/CGACT 入口与分发器、loader/release、eval int、四个 worker、各内核）；`check_game_addresses.py` 断言 `uc_cgact_game.G` 的每个地址都来自映射（code 27/28、kernels 4/4、workers 7/7、data 32/38；未配对：浮点求值器 `0x41d940` 正文有变、以及仅被未匹配 handler 引用的关键字/求值表）。纠正文档两处手记错误：Z 插入的游戏版入口是 `0x459df4`（`0x4592d4` 是另一函数），混合表初始化入口是 `0x454f2c`（`0x454f33` 是其 prologue 之后的第一条指令）。两份映射各有 Rust 消费者（`tables.rs::game_build_function_pairs_come_from_the_generator`、`game_harness_addresses_are_generator_backed`）。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

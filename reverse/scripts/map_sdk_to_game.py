@@ -30,6 +30,9 @@ SDK_FUNCTIONS = [
     0x458CD5, 0x45F17C, 0x45F3DF, 0x40CCBC, 0x42306C, 0x4374F8, 0x426C70, 0x40FC74, 0x41004C,
     0x410C34, 0x40CA40, 0x41D5EC, 0x41D2F8, 0x41CFFC, 0x41CF04, 0x41CDC4, 0x41CCCC, 0x41CB9C,
     0x41CB08, 0x436228, 0x434A64, 0x4025E4, 0x402514, 0x402444, 0x402340, 0x45CB10,
+    # pointer-reached kernels and table-dispatched handlers (compositor masks, presenter, CG, CGINFO)
+    0x402F40, 0x4148F8, 0x402A48, 0x40D040, 0x457C44, 0x429ECC, 0x42041C, 0x437600, 0x435AC4,
+    0x43605C, 0x437019, 0x421911, 0x408320, 0x426B68, 0x426C74, 0x453650,
 ]
 
 
@@ -46,16 +49,48 @@ class Image:
         return self.img[va - self.base:va - self.base + n]
 
 
+_CALL_TARGETS = {}
+
+
+def call_targets(img):
+    """Every rel32 call target of the image (the compiler's function starts)."""
+    key = id(img)
+    if key not in _CALL_TARGETS:
+        md = Cs(CS_ARCH_X86, CS_MODE_32)
+        md.detail = True
+        starts = set()
+        for ins in md.disasm(img.text, img.text_va):
+            if ins.mnemonic == "call" and ins.operands and ins.operands[0].type == X86_OP_IMM:
+                starts.add(ins.operands[0].imm)
+        _CALL_TARGETS[key] = starts
+    return _CALL_TARGETS[key]
+
+
 def function_bytes(img, va, limit=0x4000):
-    """Bytes from `va` through the first `ret` that is followed by alignment padding."""
+    """Bytes of the function at `va`.
+
+    The function ends after a `ret` or an unconditional `jmp` whose following bytes are
+    alignment padding (`cc` / `90` / `00`) reaching a 16-byte boundary or at least 16 bytes.
+    Boundaries are found on instruction boundaries (linear disassembly): a raw byte scan for
+    `c3` also hits displacement bytes such as the `c3 00 00 00` of a `je`, which used to cut the
+    mask kernel `0x402f40` after 70 bytes."""
     data = img.img
     off = va - img.base
-    m = re.compile(rb"\xc3[\xcc\x90\x00]|\xc2..[\xcc\x90\x00]").search(data, off + 1, off + limit)
-    if not m:
-        m = re.compile(rb"\xc3").search(data, off + 1, off + limit)
-    end = m.start()
-    end += 3 if data[end] == 0xC2 else 1
-    return data[off:end]
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.detail = True
+    starts = set(call_targets(img))
+    for ins in md.disasm(data[off : off + limit], va):
+        if not (ins.mnemonic.startswith("ret") or ins.mnemonic == "jmp"):
+            continue
+        j = ins.address + ins.size - img.base
+        if img.base + j in starts:
+            return data[off:j]
+        k = j
+        while k < len(data) and data[k] in (0xCC, 0x90, 0x00):
+            k += 1
+        if k > j and ((img.base + k) % 16 == 0 or k - j >= 16 or k >= len(data)):
+            return data[off:j]
+    return data[off : off + limit]
 
 
 def masked_pattern(code):

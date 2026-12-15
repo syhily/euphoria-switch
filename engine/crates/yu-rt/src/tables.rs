@@ -886,4 +886,114 @@ mod tests {
         assert_eq!(decode_str_init(b"plain"), b"plain");
         assert_eq!(decode_str_init(b"M\x00\x00"), b"M\x00\x00");
     }
+
+    /// `reverse/evidence/sdk_game_map_normalized.json` (generator: `map_normalized.py`, normalized
+    /// disassembly with every address wildcarded) — the SDK → `euphoriaHD.exe` function pairs the
+    /// game-build harnesses and the address tables of RE-EUPHORIA.md rely on.
+    #[test]
+    fn game_build_function_pairs_come_from_the_generator() {
+        use crate::test_evidence::{get, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_map_normalized.flat.tsv"
+        ));
+        let game = |sdk: &str| get(&evidence, &format!("{sdk}.game")).trim_matches('"');
+        let identical = |sdk: &str| get(&evidence, &format!("{sdk}.identical")) == "true";
+        for (sdk, expected) in [
+            ("0x421911", "0x421ecd"), // CPU scene compositor
+            ("0x453650", "0x454f2c"), // blend table init
+            ("0x408320", "0x408670"), // dirty propagation
+            ("0x426c74", "0x426734"), // E/A flush
+            ("0x457c44", "0x459df4"), // Z-sorted insert
+            ("0x429ecc", "0x429954"), // CG[Z] reinsert
+            ("0x422b61", "0x423145"), // layer lookup
+            ("0x403254", "0x4032f8"), // CPU level startup
+            ("0x40d040", "0x40d390"), // presenter
+            ("0x42041c", "0x420900"), // CG
+            ("0x426fd4", "0x426a20"), // CGACT entry
+            ("0x429f19", "0x4299a1"), // CGACT dispatcher
+            ("0x42306c", "0x423650"), // loader
+            ("0x4374f8", "0x43700c"), // release
+            ("0x41d890", "0x41dd74"), // eval int
+            ("0x41d8c0", "0x41dda4"), // eval int (float record)
+            ("0x404208", "0x4042b8"), // scheduler
+            ("0x440714", "0x4413f0"), // MATH
+        ] {
+            assert_eq!(game(sdk), expected, "{sdk}");
+        }
+        for (sdk, _) in [
+            ("0x421911", ()),
+            ("0x408320", ()),
+            ("0x40d040", ()),
+            ("0x404208", ()),
+        ] {
+            assert!(identical(sdk), "{sdk} keeps its normalized shape");
+        }
+        // 0x65 and 0x67 share one prologue with their siblings and pair by address order.
+        for sdk in ["0x41cf04", "0x41cccc"] {
+            assert_eq!(
+                get(&evidence, &format!("{sdk}.paired_by")).trim_matches('"'),
+                "order",
+                "{sdk}"
+            );
+        }
+        assert_eq!(game("0x41cf04"), "0x41d3dc");
+        assert_eq!(game("0x41cdc4"), "0x41d290");
+        assert_eq!(game("0x41cccc"), "0x41d18c");
+        assert_eq!(game("0x41cb9c"), "0x41d054");
+        // The eval entry for floats changed body in the 2014 build: no shape pair.
+        assert_eq!(get(&evidence, "0x41d940.game"), "null");
+    }
+
+    /// `reverse/evidence/sdk_game_address_check.json` (`check_game_addresses.py`): every code,
+    /// kernel and worker address of the game harness `G` table equals its generated twin, and
+    /// the data addresses the generators cannot pair yet are exactly the listed ones.
+    #[test]
+    fn game_harness_addresses_are_generator_backed() {
+        use crate::test_evidence::{get, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&evidence, "summary.code_total"), "28");
+        assert_eq!(
+            get(&evidence, "summary.code"),
+            "27",
+            "only the float evaluator is unpaired"
+        );
+        assert_eq!(get(&evidence, "summary.kernels"), "4");
+        assert_eq!(get(&evidence, "summary.workers"), "7");
+        let unpaired = [
+            ("code", "eval_flt"),
+            ("data", "kw_names"),
+            ("data", "kw_types"),
+            ("data", "kw_strs"),
+            ("data", "dispatch"),
+            ("data", "streval"),
+            ("data", "result_i64"),
+        ];
+        let mut seen: Vec<(&str, &str)> = Vec::new();
+        for (path, value) in &evidence {
+            for kind in ["code", "data"] {
+                if let Some((key, "ok")) = path
+                    .strip_prefix(&format!("{kind}."))
+                    .and_then(|r| r.rsplit_once('.'))
+                {
+                    // Data entries are arrays in the JSON: `data.<key>.<index>.ok`.
+                    let key = key
+                        .rsplit_once('.')
+                        .filter(|(_, i)| i.chars().all(|c| c.is_ascii_digit()))
+                        .map_or(key, |(k, _)| k);
+                    if value == "false" && !seen.contains(&(kind, key)) {
+                        seen.push((kind, key));
+                    }
+                }
+            }
+        }
+        seen.sort();
+        let mut expected: Vec<(&str, &str)> = unpaired.to_vec();
+        expected.sort();
+        assert_eq!(
+            seen, expected,
+            "the unpaired list is exactly the recorded gap"
+        );
+    }
 }

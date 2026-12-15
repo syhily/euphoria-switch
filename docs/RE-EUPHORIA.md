@@ -44,8 +44,8 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Command table B (runtime built) | `0x788ba0`, init `0x454628` | `0x78a940`, init `0x456006` | 1-based cmd ids, §3 |
 | Main frame tick | `0x403f2c` | `0x403fdc` | VM → E/A flush → CPU compose → pace → present → dirty clear, §8.2 |
 | CPU scene compositor / window gate | `0x421911` / `0x408618` | `0x421ecd` / `0x408968` | recursive BGRA buffer compositor (`0x41cf04..0x41cb9c` workers), §8.2 |
-| CPU compositor blend tables (4 × mode × alpha) | `0x787560..0x787740`, init `0x453650` | `0x789300..0x7894e0`, init `0x454f33` | region `0x4147xx`; dispatched by jobs `0x65..0x68` [S, U] |
-| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x4592d4` / `0x429954` | strict `<` ascending Z; unlink + tail reinsertion on `CG[Z]` |
+| CPU compositor blend tables (4 × mode × alpha) | `0x787560..0x787740`, init `0x453650` | `0x789300..0x7894e0`, init `0x454f2c` | region `0x4147xx`; dispatched by jobs `0x65..0x68` [S, U] |
+| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x459df4` / `0x429954` | strict `<` ascending Z; unlink + tail reinsertion on `CG[Z]` |
 | D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
 | Arg decoder | `0x41ff2c/0x41ff31` | `0x420415` | §4 |
 | Keyword presence table | `0x660ca0[kw]` | `0x662a40[kw]` | |
@@ -70,6 +70,21 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | WORD / RETURNCODE (line end) | `0x450780` / `0x444cd0` | `0x451af8` / `0x445bf4` | |
 | SYSTEMINFO (game only, cmd 77) | — | `0x449594` | §5.4 |
 | Keyword range kinds (jump table / min / max) | `0x56d7bc` / `0x5965a0` / `0x596600` | same tables | decoder range validation, §4.1 |
+
+Game-build addresses in this table come from the generators, not from hand notes:
+`reverse/scripts/map_sdk_to_game.py` pairs functions whose bytes match with relocation targets
+wildcarded (`evidence/sdk_game_map.json`), `reverse/scripts/map_normalized.py` pairs the rest by
+normalized disassembly shape — mnemonic and operand kinds with every absolute address and every
+call/jump target wildcarded, struct displacements recorded as operand pairs (`evidence/
+sdk_game_map_normalized.json`, 43 pairs including the compositor `0x421911 → 0x421ecd`, the blend
+table init `0x453650 → 0x454f2c`, the dirty tree `0x408320 → 0x408670`, the E/A flush
+`0x426c74 → 0x426734`, the Z insert `0x457c44 → 0x459df4`, the scheduler `0x404208 → 0x4042b8`
+and the four compositor workers). `reverse/scripts/check_game_addresses.py` asserts every address
+of the game harness table `uc_cgact_game.G` against those maps (`evidence/sdk_game_address_check.json`:
+27/28 code, 4/4 kernels, 7/7 workers, 32/38 data pairs; unpaired: the float evaluator `0x41d940`,
+whose 2014 body changed, and the keyword/eval tables only referenced by unmatched handlers). The
+earlier table entry `0x4592d4` for the Z insert was a different function; `0x454f33` was the first
+instruction after the blend init's prologue, whose entry is `0x454f2c`.
 | LET operator functions (int / float) | `0x7e09f8[op]` / `0x7e0a1c[op]` (init `0x45ab74`) | same | §15.3a |
 | CG property compound apply | `0x426f14` | — | §7.1 |
 
@@ -1540,7 +1555,7 @@ Unicorn, resolves this completely:
      mask).
    - Blending dispatches worker thread `0x41cabc` jobs `0x65`–`0x68` (`0x41cf04 / 0x41cdc4 / 0x41cccc /
      0x41cb9c` [game `0x41d3dc / 0x41d290 / 0x41d18c / 0x41d054`]) through four CPU blend-kernel tables
-     at `0x787560..0x787740` [game `0x789300..0x7894e0`] initialized by `0x453650 [0x454f33]`
+     at `0x787560..0x787740` [game `0x789300..0x7894e0`] initialized by `0x453650 [0x454f2c]`
      (previously listed as `Command table A [?]` in this document).
 3. **No per-layer GPU transforms exist on the main path**:
    - `CG[TSX/TSY]` are never read by `0x42041c`.
@@ -1666,8 +1681,8 @@ Scope and non-goals for this layer:
 | Per-window compose gate | `0x408618` | `0x408968` | Checks window/root visible & `+0x4a` dirty, calls compositor |
 | CPU scene compositor | `0x421911` | `0x421ecd` | Occluder cull, ascending-Z traversal, post-order groups, worker dispatch |
 | Worker jobs `0x65 / 0x66 / 0x67 / 0x68` | `0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c` | `0x41d3dc / 0x41d290 / 0x41d18c / 0x41d054` | Row loops for opaque/alpha × plain/mask composition |
-| CPU blend kernel tables | `0x787560..0x787740` (init `0x453650`) | `0x789300..0x7894e0` (init `0x454f33`) | Per-mode, per-alpha CPU blend function pointers |
-| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x4592d4` / `0x429954` | Strict `<` insertion; unlink + tail reinsertion on `CG[Z=...]` |
+| CPU blend kernel tables | `0x787560..0x787740` (init `0x453650`) | `0x789300..0x7894e0` (init `0x454f2c`) | Per-mode, per-alpha CPU blend function pointers |
+| Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x459df4` / `0x429954` | Strict `<` insertion; unlink + tail reinsertion on `CG[Z=...]` |
 | Per-window present / D3D full-screen quad | `0x40f424 / 0x40f538 / 0x41127c` | `0x40f780 / 0x40f894 / 0x4115d8` | Uploads single composited root buffer to backbuffer |
 | Frame pace / FPS inc / dirty tree clear | `0x412644 / 0x412858 / 0x412864` | `0x41299c / 0x412bb0 / 0x412bbc` | Frame-skip flag `[0x5b3600]` and post-present dirty reset |
 | D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |

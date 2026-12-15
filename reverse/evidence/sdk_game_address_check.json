@@ -1,0 +1,770 @@
+{
+ "code": {
+  "cgact": {
+   "candidates": null,
+   "generated": "0x426a20",
+   "harness": "0x426a20",
+   "ok": true,
+   "sdk": "0x426fd4",
+   "source": "shape"
+  },
+  "decoder": {
+   "candidates": [
+    "0x420415",
+    "0x43efc1"
+   ],
+   "generated": null,
+   "harness": "0x420415",
+   "ok": true,
+   "sdk": "0x41ff31",
+   "source": "shape-candidate"
+  },
+  "dirty": {
+   "candidates": null,
+   "generated": "0x408670",
+   "harness": "0x408670",
+   "ok": true,
+   "sdk": "0x408320",
+   "source": "shape"
+  },
+  "dispatcher": {
+   "candidates": null,
+   "generated": "0x4299a1",
+   "harness": "0x4299a1",
+   "ok": true,
+   "sdk": "0x429f19",
+   "source": "bytes"
+  },
+  "engine_init": {
+   "candidates": null,
+   "generated": "0x454f2c",
+   "harness": "0x454f2c",
+   "ok": true,
+   "sdk": "0x453650",
+   "source": "shape"
+  },
+  "eval_flt": {
+   "candidates": [],
+   "generated": null,
+   "harness": "0x41de24",
+   "ok": false,
+   "sdk": "0x41d940",
+   "source": "shape"
+  },
+  "eval_int": {
+   "candidates": null,
+   "generated": "0x41dd74",
+   "harness": "0x41dd74",
+   "ok": true,
+   "sdk": "0x41d890",
+   "source": "shape"
+  },
+  "eval_int2": {
+   "candidates": null,
+   "generated": "0x41dda4",
+   "harness": "0x41dda4",
+   "ok": true,
+   "sdk": "0x41d8c0",
+   "source": "shape"
+  },
+  "fill32": {
+   "candidates": null,
+   "generated": "0x4019a0",
+   "harness": "0x4019a0",
+   "ok": true,
+   "sdk": "0x4019a0",
+   "source": "bytes"
+  },
+  "flush": {
+   "candidates": null,
+   "generated": "0x426734",
+   "harness": "0x426734",
+   "ok": true,
+   "sdk": "0x426c74",
+   "source": "shape"
+  },
+  "free": {
+   "candidates": null,
+   "generated": "0x4617bf",
+   "harness": "0x4617bf",
+   "ok": true,
+   "sdk": "0x45f3df",
+   "source": "shape"
+  },
+  "init": {
+   "candidates": null,
+   "generated": "0x4032f8",
+   "harness": "0x4032f8",
+   "ok": true,
+   "sdk": "0x403254",
+   "source": "shape"
+  },
+  "loader": {
+   "candidates": null,
+   "generated": "0x423650",
+   "harness": "0x423650",
+   "ok": true,
+   "sdk": "0x42306c",
+   "source": "shape"
+  },
+  "lookup": {
+   "candidates": null,
+   "generated": "0x423145",
+   "harness": "0x423145",
+   "ok": true,
+   "sdk": "0x422b61",
+   "source": "shape"
+  },
+  "malloc": {
+   "candidates": null,
+   "generated": "0x46155c",
+   "harness": "0x46155c",
+   "ok": true,
+   "sdk": "0x45f17c",
+   "source": "bytes"
+  },
+  "memcpy": {
+   "candidates": null,
+   "generated": "0x401780",
+   "harness": "0x401780",
+   "ok": true,
+   "sdk": "0x401780",
+   "source": "bytes"
+  },
+  "memset": {
+   "candidates": null,
+   "generated": "0x401a88",
+   "harness": "0x401a88",
+   "ok": true,
+   "sdk": "0x401a88",
+   "source": "bytes"
+  },
+  "merge": {
+   "candidates": null,
+   "generated": "0x4355a4",
+   "harness": "0x4355a4",
+   "ok": true,
+   "sdk": "0x435ac4",
+   "source": "shape"
+  },
+  "merge2": {
+   "candidates": null,
+   "generated": "0x435b44",
+   "harness": "0x435b44",
+   "ok": true,
+   "sdk": "0x43605c",
+   "source": "shape"
+  },
+  "pathnorm": {
+   "candidates": null,
+   "generated": "0x40d00c",
+   "harness": "0x40d00c",
+   "ok": true,
+   "sdk": "0x40ccbc",
+   "source": "shape"
+  },
+  "rectpaint": {
+   "candidates": null,
+   "generated": "0x42b528",
+   "harness": "0x42b528",
+   "ok": true,
+   "sdk": "0x42ba64",
+   "source": "bytes"
+  },
+  "release": {
+   "candidates": null,
+   "generated": "0x43700c",
+   "harness": "0x43700c",
+   "ok": true,
+   "sdk": "0x4374f8",
+   "source": "shape"
+  },
+  "resize": {
+   "candidates": null,
+   "generated": "0x436b21",
+   "harness": "0x436b21",
+   "ok": true,
+   "sdk": "0x437019",
+   "source": "shape"
+  },
+  "rotation": {
+   "candidates": null,
+   "generated": "0x434544",
+   "harness": "0x434544",
+   "ok": true,
+   "sdk": "0x434a64",
+   "source": "bytes"
+  },
+  "size": {
+   "candidates": null,
+   "generated": "0x430308",
+   "harness": "0x430308",
+   "ok": true,
+   "sdk": "0x430838",
+   "source": "bytes"
+  },
+  "startup_loop": {
+   "candidates": null,
+   "generated": "0x45acf5",
+   "harness": "0x45acf5",
+   "ok": true,
+   "sdk": "0x458cd5",
+   "source": "bytes"
+  },
+  "transition": {
+   "candidates": null,
+   "generated": "0x435d1c",
+   "harness": "0x435d1c",
+   "ok": true,
+   "sdk": "0x436228",
+   "source": "bytes"
+  },
+  "zerofill": {
+   "candidates": null,
+   "generated": "0x403228",
+   "harness": "0x403228",
+   "ok": true,
+   "sdk": "0x403184",
+   "source": "bytes"
+  }
+ },
+ "data": {
+  "arg_int": [
+   {
+    "harness": "0x662020",
+    "labelled_sdk": [
+     "0x660280"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x660280"
+    ]
+   }
+  ],
+  "arg_str": [
+   {
+    "harness": "0x6628a0",
+    "labelled_sdk": [
+     "0x660b00"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x660b00"
+    ]
+   }
+  ],
+  "arg_types": [
+   {
+    "harness": "0x662a40",
+    "labelled_sdk": [
+     "0x660ca0"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x660ca0"
+    ]
+   }
+  ],
+  "cmd_names": [
+   {
+    "harness": "0x7e4490",
+    "labelled_sdk": [
+     "0x7e04e0"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x45c78c",
+     "0x7e04e0"
+    ]
+   }
+  ],
+  "cpu_sse": [
+   {
+    "harness": "0x5b44ec",
+    "labelled_sdk": [
+     "0x5b34ec"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b34ec"
+    ]
+   }
+  ],
+  "crt_fns": [
+   {
+    "harness": "0x5b4480",
+    "labelled_sdk": [
+     "0x5b3480",
+     "0x5b3484",
+     "0x5b3488",
+     "0x5b348c"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b3480",
+     "0x799260"
+    ]
+   },
+   {
+    "harness": "0x5b4484",
+    "labelled_sdk": [
+     "0x5b3480",
+     "0x5b3484",
+     "0x5b3488",
+     "0x5b348c"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b3484"
+    ]
+   },
+   {
+    "harness": "0x5b4488",
+    "labelled_sdk": [
+     "0x5b3480",
+     "0x5b3484",
+     "0x5b3488",
+     "0x5b348c"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b3488"
+    ]
+   },
+   {
+    "harness": "0x5b448c",
+    "labelled_sdk": [
+     "0x5b3480",
+     "0x5b3484",
+     "0x5b3488",
+     "0x5b348c"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b348c"
+    ]
+   }
+  ],
+  "ctx": [
+   {
+    "harness": "0x7e4474",
+    "labelled_sdk": [
+     "0x7e04c4"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e04c4"
+    ]
+   }
+  ],
+  "dispatch": [
+   {
+    "harness": "0x7e45e4",
+    "labelled_sdk": [
+     "0x7e0630"
+    ],
+    "ok": false,
+    "sdk_candidates": []
+   }
+  ],
+  "ev_done": [
+   {
+    "harness": "0x794e00",
+    "labelled_sdk": [
+     "0x793060"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x793060"
+    ]
+   }
+  ],
+  "ev_go": [
+   {
+    "harness": "0x794c00",
+    "labelled_sdk": [
+     "0x792e60"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x792e60"
+    ]
+   }
+  ],
+  "ev_ready": [
+   {
+    "harness": "0x794d00",
+    "labelled_sdk": [
+     "0x792f60"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x792f60"
+    ]
+   }
+  ],
+  "evaltags": [
+   {
+    "harness": "0x79ac00",
+    "labelled_sdk": [
+     "0x798e60"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x798e60"
+    ]
+   }
+  ],
+  "gate": [
+   {
+    "harness": "0x5976f4",
+    "labelled_sdk": [
+     "0x5966f4"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5966f4"
+    ]
+   }
+  ],
+  "iat_setevent": [
+   {
+    "harness": "0x570240",
+    "labelled_sdk": [
+     "0x56d23c"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x56d23c"
+    ]
+   }
+  ],
+  "iat_wait": [
+   {
+    "harness": "0x57023c",
+    "labelled_sdk": [
+     "0x56d238"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x56d238",
+     "0x767060"
+    ]
+   }
+  ],
+  "job": [
+   {
+    "harness": "0x793204",
+    "labelled_sdk": [
+     "0x791464"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x791464"
+    ]
+   }
+  ],
+  "kw_names": [
+   {
+    "harness": "0x7e4494",
+    "labelled_sdk": [
+     "0x7e04e8"
+    ],
+    "ok": false,
+    "sdk_candidates": []
+   }
+  ],
+  "kw_strs": [
+   {
+    "harness": "0x7e449c",
+    "labelled_sdk": [],
+    "ok": false,
+    "sdk_candidates": []
+   }
+  ],
+  "kw_types": [
+   {
+    "harness": "0x7e4498",
+    "labelled_sdk": [
+     "0x7e04ec"
+    ],
+    "ok": false,
+    "sdk_candidates": []
+   }
+  ],
+  "lvalue_a": [
+   {
+    "harness": "0x662340",
+    "labelled_sdk": [
+     "0x6605a0"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x6605a0"
+    ]
+   }
+  ],
+  "lvalue_b": [
+   {
+    "harness": "0x6624e0",
+    "labelled_sdk": [
+     "0x660740"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x660740"
+    ]
+   }
+  ],
+  "merge_fns": [
+   {
+    "harness": "0x5b44d0",
+    "labelled_sdk": [
+     "0x5b34d0",
+     "0x5b34d4",
+     "0x5b34d8",
+     "0x5b34dc"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b34d0"
+    ]
+   },
+   {
+    "harness": "0x5b44d4",
+    "labelled_sdk": [
+     "0x5b34d0",
+     "0x5b34d4",
+     "0x5b34d8",
+     "0x5b34dc"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b34d4"
+    ]
+   },
+   {
+    "harness": "0x5b44d8",
+    "labelled_sdk": [
+     "0x5b34d0",
+     "0x5b34d4",
+     "0x5b34d8",
+     "0x5b34dc"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b34d8"
+    ]
+   },
+   {
+    "harness": "0x5b44dc",
+    "labelled_sdk": [
+     "0x5b34d0",
+     "0x5b34d4",
+     "0x5b34d8",
+     "0x5b34dc"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b34dc"
+    ]
+   }
+  ],
+  "misc_zero": [
+   {
+    "harness": "0x5977b8",
+    "labelled_sdk": [
+     "0x5967b8",
+     "0x7e0a64"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5967b8"
+    ]
+   },
+   {
+    "harness": "0x7e4a1c",
+    "labelled_sdk": [
+     "0x5967b8",
+     "0x7e0a64"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e0a64"
+    ]
+   }
+  ],
+  "pavgb": [
+   {
+    "harness": "0x5b44cc",
+    "labelled_sdk": [
+     "0x5b34cc"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x5b34cc"
+    ]
+   }
+  ],
+  "pc": [
+   {
+    "harness": "0x7e4488",
+    "labelled_sdk": [
+     "0x7e04d8"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e04d8"
+    ]
+   }
+  ],
+  "rec_strs": [
+   {
+    "harness": "0x7e4454",
+    "labelled_sdk": [
+     "0x7e04a4"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e04a4"
+    ]
+   }
+  ],
+  "rec_types": [
+   {
+    "harness": "0x7e4464",
+    "labelled_sdk": [
+     "0x7e04b4"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e04b4"
+    ]
+   }
+  ],
+  "result_i64": [
+   {
+    "harness": "0x794f00",
+    "labelled_sdk": [],
+    "ok": false,
+    "sdk_candidates": []
+   }
+  ],
+  "streval": [
+   {
+    "harness": "0x7e4620",
+    "labelled_sdk": [
+     "0x7e066c"
+    ],
+    "ok": false,
+    "sdk_candidates": []
+   }
+  ],
+  "sw1": [
+   {
+    "harness": "0x59704c",
+    "labelled_sdk": [
+     "0x59604c"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x59604c"
+    ]
+   }
+  ],
+  "sw2": [
+   {
+    "harness": "0x597050",
+    "labelled_sdk": [
+     "0x596050"
+    ],
+    "ok": true,
+    "sdk_candidates": [
+     "0x596050"
+    ]
+   }
+  ]
+ },
+ "kernels": {
+  "merge_kernels": [
+   {
+    "generated": "0x402668",
+    "harness": "0x402668",
+    "ok": true,
+    "sdk": "0x4025e4"
+   },
+   {
+    "generated": "0x402598",
+    "harness": "0x402598",
+    "ok": true,
+    "sdk": "0x402514"
+   },
+   {
+    "generated": "0x4024c8",
+    "harness": "0x4024c8",
+    "ok": true,
+    "sdk": "0x402444"
+   },
+   {
+    "generated": "0x4023c4",
+    "harness": "0x4023c4",
+    "ok": true,
+    "sdk": "0x402340"
+   }
+  ]
+ },
+ "summary": {
+  "code": 27,
+  "code_total": 28,
+  "data": 32,
+  "data_total": 38,
+  "kernels": 4,
+  "kernels_total": 4,
+  "workers": 7,
+  "workers_total": 7
+ },
+ "workers": {
+  "0x15": {
+   "generated": "0x41d7dc",
+   "harness": "0x41d7dc",
+   "ok": true,
+   "sdk": "0x41d2f8"
+  },
+  "0x29": {
+   "generated": "0x41d4e0",
+   "harness": "0x41d4e0",
+   "ok": true,
+   "sdk": "0x41cffc"
+  },
+  "0x65": {
+   "generated": "0x41d3dc",
+   "harness": "0x41d3dc",
+   "ok": true,
+   "sdk": "0x41cf04"
+  },
+  "0x66": {
+   "generated": "0x41d290",
+   "harness": "0x41d290",
+   "ok": true,
+   "sdk": "0x41cdc4"
+  },
+  "0x67": {
+   "generated": "0x41d18c",
+   "harness": "0x41d18c",
+   "ok": true,
+   "sdk": "0x41cccc"
+  },
+  "0x68": {
+   "generated": "0x41d054",
+   "harness": "0x41d054",
+   "ok": true,
+   "sdk": "0x41cb9c"
+  },
+  "0xb": {
+   "generated": "0x41dad0",
+   "harness": "0x41dad0",
+   "ok": true,
+   "sdk": "0x41d5ec"
+  }
+ }
+}
