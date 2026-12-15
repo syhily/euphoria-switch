@@ -2588,17 +2588,20 @@ fn draw_direct_normal(
             (clip_x1 - clip_x0) as usize,
         )
         .with_mm3(mm3);
-        for px in clip_x0..clip_x1 {
-            let sx = if flip_x {
-                image.width as i64 - 1 - (px - left)
-            } else {
-                px - left
-            };
-            let src_index = ((sy as usize * src_stride) + sx as usize) * 4;
-            let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
-            let src = image.rgba[src_index..src_index + 4].try_into().unwrap();
-            let out = kernel.blend(dst.rgba[dst_index..dst_index + 4].try_into().unwrap(), src);
-            dst.rgba[dst_index..dst_index + 4].copy_from_slice(&out);
+        if flip_x {
+            for px in clip_x0..clip_x1 {
+                let sx = image.width as i64 - 1 - (px - left);
+                let src_index = ((sy as usize * src_stride) + sx as usize) * 4;
+                let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
+                let src = image.rgba[src_index..src_index + 4].try_into().unwrap();
+                let out = kernel.blend(dst.rgba[dst_index..dst_index + 4].try_into().unwrap(), src);
+                dst.rgba[dst_index..dst_index + 4].copy_from_slice(&out);
+            }
+        } else {
+            let src_index = ((sy as usize * src_stride) + (clip_x0 - left) as usize) * 4;
+            let src = &image.rgba[src_index..src_index + (clip_x1 - clip_x0) as usize * 4];
+            let dst_index = ((py as usize * dst_stride) + clip_x0 as usize) * 4;
+            kernel.blend_row(&mut dst.rgba[dst_index..dst_index + src.len()], src);
         }
         mm3 = kernel.mm3();
     }

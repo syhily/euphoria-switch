@@ -387,6 +387,38 @@ impl FrozenSurface {
         self.scaled_asset(rgba, size)
     }
 
+    /// `SIZE2` with the `FX/FY/FX2/FY2` region form: the region is in hundredths of a pixel
+    /// and keeps its fractional start (RE-EUPHORIA.md §7.8a).
+    pub(crate) fn scaled_hundredths(
+        self,
+        size: SizeU32,
+        region: [i64; 4],
+        profile: scale::ScaleProfile,
+    ) -> Self {
+        let src = self.canvas();
+        let full = [
+            0,
+            0,
+            i64::from(src.width) * 100 - 100,
+            i64::from(src.height) * 100 - 100,
+        ];
+        if src == size && region == full {
+            return match self {
+                Self::Fill(mut fill) => {
+                    fill.display = size;
+                    Self::Fill(fill)
+                }
+                Self::Asset(mut asset) => {
+                    asset.display = size;
+                    Self::Asset(asset)
+                }
+            };
+        }
+        let source = self.to_texture();
+        let rgba = scale::bilinear_hundredths(&source, size, region, profile);
+        self.scaled_asset(rgba, size)
+    }
+
     fn scaled_asset(self, rgba: Vec<u8>, size: SizeU32) -> Self {
         let (key, source_file) = match self {
             Self::Asset(asset) => (asset.key, asset.source_file),

@@ -369,6 +369,7 @@ pub struct RowKernel {
     remaining: usize,
     stage: Stage,
     pair_pixels_left: u8,
+    slot: usize,
     carry: [[u32; 4]; 2],
     build: KernelBuild,
     mm3: [u32; 4],
@@ -405,6 +406,7 @@ impl RowKernel {
             remaining: width * 4,
             stage: Stage::Head,
             pair_pixels_left: 0,
+            slot: 0,
             carry: [[0; 4]; 2],
             build: KernelBuild::Game,
             mm3: [0; 4],
@@ -451,8 +453,8 @@ impl RowKernel {
         }
     }
 
-    /// Blends the next pixel of the row.
-    pub fn blend(&mut self, dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
+    /// Advances past the next pixel of the row and returns the path it takes.
+    fn step(&mut self) -> KernelPath {
         let path = self.path();
         self.offset += 4;
         self.remaining = self.remaining.saturating_sub(4);
@@ -474,6 +476,14 @@ impl RowKernel {
             (Stage::Pairs, KernelPath::Scalar) => self.stage = Stage::Tail,
             _ => {}
         }
+        self.slot = slot;
+        path
+    }
+
+    /// Blends the next pixel of the row.
+    pub fn blend(&mut self, dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
+        let path = self.step();
+        let slot = self.slot;
         let carry = if self.uses_mm3() && path == KernelPath::Mmx {
             &mut self.mm3
         } else {
@@ -490,6 +500,82 @@ impl RowKernel {
             self.build,
         )
     }
+
+    /// Blends a whole row call in place (`dst` and `src` hold the same number of pixels). The
+    /// kernel's decisions are made once per row; every pixel still runs the same arithmetic as
+    /// [`RowKernel::blend`].
+    pub fn blend_row(&mut self, dst: &mut [u8], src: &[u8]) {
+        if self.layer_a <= 0 {
+            return;
+        }
+        if cpu_kernel_mode(self.mode) != BlendMode::Normal || self.build != KernelBuild::Game {
+            for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+                let out = self.blend((*d).try_into().unwrap(), s.try_into().unwrap());
+                d.copy_from_slice(&out);
+            }
+            return;
+        }
+        let a = self.layer_a;
+        let full = a >= 256;
+        for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+            let path = self.step();
+            let dst: [u8; 4] = (*d).try_into().unwrap();
+            let src: [u8; 4] = s.try_into().unwrap();
+            let out = match (self.pixel_alpha, path) {
+                (true, KernelPath::Mmx) if full => normal_pixel_mmx_full(dst, src, &mut self.mm3),
+                (true, KernelPath::Mmx) => normal_pixel_mmx_part(dst, src, a),
+                (true, KernelPath::Scalar) => normal_pixel_scalar(dst, src, full, a),
+                (false, _) if full => src,
+                (false, mmx) => normal_opaque(dst, src, a, mmx == KernelPath::Mmx),
+            };
+            d.copy_from_slice(&out);
+        }
+    }
+}
+
+/// Normal on a per-pixel-alpha layer at `A >= 256`, MMX loop of the game build (`0x4020f8`):
+/// `sat(src * (sa + 1) >> 8 + dst * (256 - sa) >> 8)` over all four channels, with the
+/// destination words zero-extended over the previous pixel's products in `mm3`.
+#[inline(always)]
+fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8; 4] {
+    let sa = u32::from(src[3]);
+    let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | mm3[c]);
+    let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
+    *mm3 = [
+        product[0] & 0xff,
+        product[0] >> 8,
+        product[1] & 0xff,
+        product[1] >> 8,
+    ];
+    std::array::from_fn(|c| sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32))
+}
+
+/// Normal on a per-pixel-alpha layer with `A < 256`, MMX loop (`0x401d8c`, game build).
+#[inline(always)]
+fn normal_pixel_mmx_part(dst: [u8; 4], src: [u8; 4], a: i32) -> [u8; 4] {
+    let sa = u32::from(src[3]);
+    let e = (a as u32 * sa) >> 8;
+    std::array::from_fn(|c| {
+        let (d, s) = (u32::from(dst[c]), u32::from(src[c]));
+        sat((hi(s << 8, e + 1) + hi(d << 8, (e ^ 0xff) + 1)) as i32)
+    })
+}
+
+/// Normal on a per-pixel-alpha layer, scalar kernel: `eff = sa + 1` at full alpha, otherwise
+/// `(((sa * A) >> 8) & 0xff) + 1`; B, G, R only.
+#[inline(always)]
+fn normal_pixel_scalar(dst: [u8; 4], src: [u8; 4], full: bool, a: i32) -> [u8; 4] {
+    let sa = i32::from(src[3]);
+    let eff = if full {
+        sa + 1
+    } else {
+        (((sa * a) >> 8) & 0xff) + 1
+    };
+    let mut out = dst;
+    for c in 0..3 {
+        out[c] = sat(lerp(i32::from(dst[c]), i32::from(src[c]), eff));
+    }
+    out
 }
 
 impl Stage {
@@ -544,6 +630,57 @@ mod tests {
 
     fn mode(code: i32) -> BlendMode {
         BlendMode::from_code(i64::from(code)).unwrap()
+    }
+
+    /// `RowKernel::blend_row` is the per-pixel `blend` over whole rows: every mode, both
+    /// flags, every alpha slot and the row shapes (aligned / misaligned, odd / even widths, with
+    /// `mm3` threaded across rows) give identical bytes.
+    #[test]
+    fn blend_row_matches_per_pixel_blend() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut checked = 0;
+        for m in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] {
+            for flag7e in [false, true] {
+                for a in [1i16, 85, 128, 200, 255, 256] {
+                    for (offset, width) in
+                        [(0usize, 5usize), (4, 5), (0, 4), (12, 3), (8, 1), (20, 7)]
+                    {
+                        let mut mm3 = [0u32; 4];
+                        for _ in 0..3 {
+                            let src: Vec<u8> =
+                                (0..width * 4).map(|_| (next() & 0xff) as u8).collect();
+                            let mut row_a: Vec<u8> =
+                                (0..width * 4).map(|_| (next() & 0xff) as u8).collect();
+                            let mut row_b = row_a.clone();
+                            let mut per =
+                                RowKernel::new(mode(m), a, flag7e, offset, width).with_mm3(mm3);
+                            let mut whole =
+                                RowKernel::new(mode(m), a, flag7e, offset, width).with_mm3(mm3);
+                            for (d, s) in row_a.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+                                let out =
+                                    per.blend((*d).try_into().unwrap(), s.try_into().unwrap());
+                                d.copy_from_slice(&out);
+                            }
+                            whole.blend_row(&mut row_b, &src);
+                            assert_eq!(
+                                row_a, row_b,
+                                "mode {m} flag7e {flag7e} a {a} offset {offset} width {width}"
+                            );
+                            assert_eq!(per.mm3(), whole.mm3());
+                            mm3 = whole.mm3();
+                            checked += width;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 5_000, "{checked} pixels compared");
     }
 
     /// Mirror of `blend_reference.py::check_grid`: every cell of the 2x2 probe (MMX path) on the

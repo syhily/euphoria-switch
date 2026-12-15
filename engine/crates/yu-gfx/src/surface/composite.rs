@@ -189,6 +189,14 @@ pub(crate) struct Composite {
     inputs: smallvec::SmallVec<[Input; 4]>,
 }
 
+/// How one input's pixels are read during [`Composite::execute`].
+enum Source<'a> {
+    Rows(&'a Rc<Texture>),
+    Uniform([u8; 4]),
+    Canvas(&'a FrozenFill),
+    Sampled,
+}
+
 impl Composite {
     pub(crate) fn new(size: SizeU32, clear: [u8; 4]) -> Self {
         Self {
@@ -426,18 +434,44 @@ impl Composite {
                     (sum >> 32).min(255) as u8
                 })
             };
-            // The source rows of an unscaled, unflipped, uncropped asset are a contiguous slice.
-            let direct = match &surface {
+            // How the input's pixels are read: contiguous rows of a whole asset, a constant
+            // pixel, a canvas fill (its covered pixels at the origin, padding elsewhere) or
+            // the sampler.
+            let unscaled = transition.is_none() && flip == (false, false) && extent == covered;
+            let source = match &surface {
                 FrozenSurface::Asset(asset)
-                    if transition.is_none()
-                        && flip == (false, false)
-                        && extent == covered
-                        && asset.origin == (0, 0)
-                        && asset.canvas == asset.covered =>
+                    if unscaled && asset.origin == (0, 0) && asset.canvas == asset.covered =>
                 {
-                    Some(asset.pixels())
+                    Source::Rows(asset.pixels())
                 }
-                _ => None,
+                FrozenSurface::Fill(fill)
+                    if unscaled
+                        && !matches!(filter, FilterMode::Linear | FilterMode::Anisotropic)
+                        && fill.padding == [0; 4] =>
+                {
+                    Source::Uniform(fill.rgba)
+                }
+                FrozenSurface::Fill(fill)
+                    if unscaled
+                        && !matches!(filter, FilterMode::Linear | FilterMode::Anisotropic) =>
+                {
+                    Source::Canvas(fill)
+                }
+                _ => Source::Sampled,
+            };
+            // An opaque Normal input at full alpha copies its pixels through every kernel.
+            let copy = mode == BlendMode::Normal && !pixel_alpha && raw_alpha >= 256;
+            let (source_rgba, source_padding, source_covered) = match &source {
+                Source::Canvas(fill) => (fill.rgba, fill.padding, fill.covered),
+                Source::Uniform(px) => (*px, [0; 4], covered),
+                _ => (
+                    [0; 4],
+                    [0; 4],
+                    SizeU32 {
+                        width: 0,
+                        height: 0,
+                    },
+                ),
             };
             let mut mm3 = [0; 4];
             for row in 0..size.height {
@@ -478,23 +512,64 @@ impl Composite {
                 // One 0.474 kernel call per row (RE-EUPHORIA.md §8.2.3): the row's byte offset
                 // in the 8-byte aligned buffer picks the scalar head, and the game build's
                 // per-pixel Normal kernel at `A >= 256` threads `mm3` across the job's rows.
+                let canvas_pixel = |column: usize| {
+                    if row < source_covered.height && (column as u32) < source_covered.width {
+                        source_rgba
+                    } else {
+                        source_padding
+                    }
+                };
                 let mut kernel =
                     RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize)
                         .with_mm3(mm3);
-                if let Some(pixels) = &direct {
-                    let source_x = sx + (i64::from(x) - origin.0) as u32;
-                    let source_y = sy + (i64::from(y + row) - origin.1) as u32;
-                    let start = (source_y as usize * pixels.width as usize + source_x as usize) * 4;
-                    let src = &pixels.rgba[start..start + count];
-                    for (d, s) in line.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
-                        let out = kernel.blend((*d).try_into().unwrap(), s.try_into().unwrap());
-                        d.copy_from_slice(&out);
+                if copy {
+                    match &source {
+                        Source::Rows(pixels) => {
+                            let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
+                            line.copy_from_slice(&pixels.rgba[start..start + count]);
+                        }
+                        Source::Uniform(px) => {
+                            for d in line.chunks_exact_mut(4) {
+                                d.copy_from_slice(px);
+                            }
+                        }
+                        Source::Canvas(_) => {
+                            for (column, d) in line.chunks_exact_mut(4).enumerate() {
+                                d.copy_from_slice(&canvas_pixel(column));
+                            }
+                        }
+                        Source::Sampled => {
+                            for (column, d) in line.chunks_exact_mut(4).enumerate() {
+                                d.copy_from_slice(&sample(column as u32, row));
+                            }
+                        }
                     }
-                } else {
-                    for (column, px) in line.chunks_exact_mut(4).enumerate() {
-                        let src = sample(column as u32, row);
-                        let out = kernel.blend((*px).try_into().unwrap(), src);
-                        px.copy_from_slice(&out);
+                    continue;
+                }
+                match &source {
+                    Source::Rows(pixels) => {
+                        let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
+                        let src = &pixels.rgba[start..start + count];
+                        kernel.blend_row(line, src);
+                    }
+                    Source::Uniform(px) => {
+                        for d in line.chunks_exact_mut(4) {
+                            let out = kernel.blend((*d).try_into().unwrap(), *px);
+                            d.copy_from_slice(&out);
+                        }
+                    }
+                    Source::Canvas(_) => {
+                        for (column, d) in line.chunks_exact_mut(4).enumerate() {
+                            let out = kernel.blend((*d).try_into().unwrap(), canvas_pixel(column));
+                            d.copy_from_slice(&out);
+                        }
+                    }
+                    Source::Sampled => {
+                        for (column, px) in line.chunks_exact_mut(4).enumerate() {
+                            let src = sample(column as u32, row);
+                            let out = kernel.blend((*px).try_into().unwrap(), src);
+                            px.copy_from_slice(&out);
+                        }
                     }
                 }
                 mm3 = kernel.mm3();
@@ -502,4 +577,20 @@ impl Composite {
         }
         dst
     }
+}
+
+/// Byte offset of the row `row` of an input read from a whole asset.
+#[allow(clippy::too_many_arguments)]
+fn row_slice_start(
+    pixels: &Texture,
+    sx: u32,
+    sy: u32,
+    x: u32,
+    y: u32,
+    row: u32,
+    origin: (i64, i64),
+) -> usize {
+    let source_x = sx + (i64::from(x) - origin.0) as u32;
+    let source_y = sy + (i64::from(y + row) - origin.1) as u32;
+    (source_y as usize * pixels.width as usize + source_x as usize) * 4
 }

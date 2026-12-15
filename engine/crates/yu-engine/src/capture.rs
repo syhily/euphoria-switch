@@ -1146,6 +1146,194 @@ mod tests {
         assert_eq!(image.rgba, expected);
     }
 
+    /// A pixel operation whose source asset is not resident yet waits in the image log; once the
+    /// asset is published, the next frame start runs it through the same command path
+    /// (RENDER-2.0.md §3: the Surface Runtime is the only authority over pixel operations),
+    /// pixel-identical to the command-time result, and the log no longer holds it. An operation
+    /// whose source never arrives keeps its place and keeps blocking the later operations on
+    /// its target.
+    #[test]
+    fn deferred_image_ops_execute_when_their_asset_arrives() {
+        let table = screen_copy_table();
+        let pixels: Vec<u8> = (0..4u8).flat_map(|n| [n * 3, n * 5, n * 7, 255]).collect();
+        let cg = |key, value| arg(&table, "CG", key, value);
+        let act = |key, value| arg(&table, "CGACT", key, value);
+        let id = |name: &[u8]| Value::Str(name.to_vec());
+        let setup = |gfx: &mut GfxState, frame: u64| {
+            gfx.consume_events(&[
+                VmEvent::FrameStart { frame },
+                call(
+                    1,
+                    "CG",
+                    vec![cg("ID", id(b"late")), cg("FILE", id(b"late.png"))],
+                ),
+                call(
+                    1,
+                    "CG",
+                    vec![cg("ID", id(b"never")), cg("FILE", id(b"never.png"))],
+                ),
+                call(
+                    1,
+                    "CG",
+                    vec![
+                        cg("ID", id(b"scaled")),
+                        cg("FILE", Value::Str(Vec::new())),
+                        cg("SX", Value::Int(1)),
+                        cg("SY", Value::Int(1)),
+                    ],
+                ),
+                call(
+                    1,
+                    "CG",
+                    vec![
+                        cg("ID", id(b"blocked")),
+                        cg("FILE", Value::Str(Vec::new())),
+                        cg("SX", Value::Int(1)),
+                        cg("SY", Value::Int(1)),
+                    ],
+                ),
+                call(
+                    1,
+                    "CGACT",
+                    vec![
+                        act("ID", id(b"late")),
+                        act("ID2", id(b"scaled")),
+                        act("SIZE", Value::Int(1)),
+                        act("SX", Value::Int(4)),
+                        act("SY", Value::Int(4)),
+                    ],
+                ),
+                call(
+                    1,
+                    "CGACT",
+                    vec![
+                        act("ID", id(b"never")),
+                        act("ID2", id(b"blocked")),
+                        act("SIZE", Value::Int(1)),
+                        act("SX", Value::Int(4)),
+                        act("SY", Value::Int(4)),
+                    ],
+                ),
+                call(
+                    1,
+                    "CGACT",
+                    vec![
+                        act("ID", id(b"blocked")),
+                        act("RECTPAINT3", Value::Int(1)),
+                        act("SET", Value::Int(0xff102030)),
+                    ],
+                ),
+            ]);
+        };
+        // The reference: the same commands with every asset resident execute at command time.
+        let mut reference = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        reference.insert_rgba(b"late.png", 2, 2, pixels.clone());
+        reference.insert_rgba(b"never.png", 2, 2, pixels.clone());
+        let mut ready = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
+        ready.set_resident_assets(reference.resident_assets());
+        ready.set_asset_size(
+            b"late.png",
+            SizeU32 {
+                width: 2,
+                height: 2,
+            },
+        );
+        ready.set_asset_size(
+            b"never.png",
+            SizeU32 {
+                width: 2,
+                height: 2,
+            },
+        );
+        setup(&mut ready, 1);
+        assert!(
+            ready.images().is_empty(),
+            "every operation baked at command time"
+        );
+        let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+        let expected = capture.capture(&ready, b"scaled").unwrap().unwrap();
+
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
+        gfx.set_resident_assets(store.resident_assets());
+        setup(&mut gfx, 1);
+        assert_eq!(
+            gfx.images().len(),
+            3,
+            "all three operations wait for pixels"
+        );
+        assert!(matches!(
+            gfx.layer(&yu_gfx::path::normalize(b"scaled", None, false).path)
+                .unwrap()
+                .texture,
+            yu_gfx::TextureRef::SolidBlack1x1
+        ));
+
+        // Only `late.png` arrives: its operation runs, the other two keep their order and place.
+        store.insert_rgba(b"late.png", 2, 2, pixels.clone());
+        gfx.set_asset_size(
+            b"late.png",
+            SizeU32 {
+                width: 2,
+                height: 2,
+            },
+        );
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 2 },
+            VmEvent::FrameEnd { frame: 2 },
+        ]);
+        let waiting = gfx.images();
+        assert_eq!(waiting.len(), 2);
+        assert_eq!(
+            waiting[0].source,
+            yu_gfx::path::normalize(b"never", None, false).path
+        );
+        assert!(waiting[0].action.is_scale());
+        assert_eq!(waiting[1].action, yu_gfx::ImageAction::RectPaint3);
+        assert_eq!(
+            waiting[1].source,
+            yu_gfx::path::normalize(b"blocked", None, false).path
+        );
+        let got = capture.capture(&gfx, b"scaled").unwrap().unwrap();
+        assert_eq!((got.width, got.height), (expected.width, expected.height));
+        assert_eq!(
+            got.rgba, expected.rgba,
+            "the retried operation is the command-time result"
+        );
+        assert!(matches!(
+            gfx.layer(&yu_gfx::path::normalize(b"blocked", None, false).path)
+                .unwrap()
+                .texture,
+            yu_gfx::TextureRef::SolidBlack1x1
+        ));
+
+        // The last asset arrives: the remaining chain runs in order.
+        store.insert_rgba(b"never.png", 2, 2, pixels.clone());
+        gfx.set_asset_size(
+            b"never.png",
+            SizeU32 {
+                width: 2,
+                height: 2,
+            },
+        );
+        gfx.consume_events(&[
+            VmEvent::FrameStart { frame: 3 },
+            VmEvent::FrameEnd { frame: 3 },
+        ]);
+        assert!(gfx.images().is_empty());
+        let got = capture.capture(&gfx, b"blocked").unwrap().unwrap();
+        let want = capture.capture(&ready, b"blocked").unwrap().unwrap();
+        assert_eq!(got.rgba, want.rgba);
+    }
+
     #[test]
     fn rectpaint_coordinates_clamp_to_last_source_pixel() {
         let table = screen_copy_table();

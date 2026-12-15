@@ -763,8 +763,17 @@ mod math3d_tests {
         let check = rows(include_str!(
             "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));
-        for (twin, cmd) in [("word", "90"), ("fontinfo", "22"), ("math", "46"), ("math3d", "47"), ("windowinfo", "89")] {
-            assert_eq!(get(&diff, &format!("twins.{twin}")), get(&check, &format!("handlers.{cmd}.game")));
+        for (twin, cmd) in [
+            ("word", "90"),
+            ("fontinfo", "22"),
+            ("math", "46"),
+            ("math3d", "47"),
+            ("windowinfo", "89"),
+        ] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("handlers.{cmd}.game"))
+            );
         }
         // The suite's inputs: camera (0, 0, 100), object (100, 50, 0), scales 100 %, screen 1024x768.
         let f = {
@@ -779,14 +788,21 @@ mod math3d_tests {
             f
         };
         let project = |scale: f64| {
-            let (x, y, zx, zy) = math3d_project(1, 2, 0, 1024.0, 768.0, 0, scale, &|n| f[n as usize]);
+            let (x, y, zx, zy) =
+                math3d_project(1, 2, 0, 1024.0, 768.0, 0, scale, &|n| f[n as usize]);
             [x, y, zx, zy].map(|v| (v * 1e6).round() / 1e6)
         };
         let evidence = |rows: &[(String, String)], path: &str| -> Vec<f64> {
             crate::test_evidence::floats(get(rows, path))
         };
-        assert_eq!(evidence(&sdk, "p1_4_math_and_math3d.math3d_out_31_34"), project(1.0));
-        assert_eq!(evidence(&game, "p1_4_math_and_math3d.math3d_out_31_34"), project(1.28));
+        assert_eq!(
+            evidence(&sdk, "p1_4_math_and_math3d.math3d_out_31_34"),
+            project(1.0)
+        );
+        assert_eq!(
+            evidence(&game, "p1_4_math_and_math3d.math3d_out_31_34"),
+            project(1.28)
+        );
     }
 
     #[test]

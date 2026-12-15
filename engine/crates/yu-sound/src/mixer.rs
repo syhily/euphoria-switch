@@ -12,7 +12,11 @@ pub fn pan_hundredths_db(pan: i64) -> i64 {
     }
     let db = ((gauge as f64 / 256.0).log10() * 4000.0).round() as i64;
     let db = db.clamp(-PAN_FULL, 0);
-    if pan > 256 { -db } else { db }
+    if pan > 256 {
+        -db
+    } else {
+        db
+    }
 }
 
 pub fn pan_gains(pan: i64) -> (f32, f32) {

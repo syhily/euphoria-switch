@@ -420,6 +420,9 @@ pub struct GfxState {
     diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
 
     baked_images: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
+    /// The last scale result published for a layer, to recognise the same scale on the same
+    /// source pixels as the layer's current texture.
+    image_results: BTreeMap<LayerId, ImageResult>,
 
     pending_baked: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
 
@@ -645,6 +648,7 @@ impl GfxState {
             diags_rev: 0,
             diags_cache: std::cell::RefCell::new(None),
             baked_images: std::cell::RefCell::new(BTreeMap::new()),
+            image_results: BTreeMap::new(),
             pending_baked: std::cell::RefCell::new(BTreeMap::new()),
             baked_copies: std::cell::RefCell::new(BTreeSet::new()),
             pending_copies: std::cell::RefCell::new(BTreeMap::new()),
@@ -940,6 +944,7 @@ impl GfxState {
 
     fn retire_frozen_pixels(&mut self) {
         if self.frozen_pixels.is_empty() {
+            self.image_results.clear();
             return;
         }
         let mut pinned = None;
@@ -959,6 +964,8 @@ impl GfxState {
                 })
                 .contains(id)
         });
+        self.image_results
+            .retain(|_, result| self.frozen_pixels.contains_key(&result.result));
     }
 
     pub fn layer_fill(&self, id: &LayerId) -> Option<crate::FrozenFill> {
@@ -1267,6 +1274,7 @@ impl GfxState {
                 if self.config.compact_image_log {
                     self.compact_baked_image_log();
                 }
+                self.retry_deferred_image_ops();
             }
             VmEvent::FrameEnd { frame } => {
                 self.frame = *frame;
@@ -1766,23 +1774,7 @@ impl GfxState {
                 continue;
             }
             if emit_flags[idx] {
-                let mut op = i.clone();
-                if op.region_from_fixed {
-                    let target = match &op.target {
-                        Some(t) => t,
-                        None => &op.source,
-                    };
-                    if let Some(node) = self.nodes.get(target) {
-                        let (fx, fy) = (
-                            node.layer.transform.x.fract(),
-                            node.layer.transform.y.fract(),
-                        );
-                        op.x = op.x.map(|v| v + fx);
-                        op.x2 = op.x2.map(|v| v + fx);
-                        op.y = op.y.map(|v| v + fy);
-                        op.y2 = op.y2.map(|v| v + fy);
-                    }
-                }
+                let op = i.clone();
                 if let Some(node) = self.nodes.get(target) {
                     self.pending_baked.borrow_mut().insert(
                         target.clone(),
@@ -2060,6 +2052,113 @@ impl GfxState {
         self.last_screen_key
             .set(Some(self.cached_screen_contract_key()));
         f
+    }
+
+    /// Deferred image operations re-run through the command path in log order once their
+    /// inputs are resident (RENDER-2.0.md §3: the Surface Runtime is the only authority over
+    /// pixel operations). An operation reaches the log only because its source pixels were not
+    /// available at command time; an asset decoded since is published to the resident assets, so
+    /// the same `cgact_image` call executes it now and the renderer never replays it.
+    ///
+    /// Order is the command order: a later operation that shares a layer with an operation left
+    /// deferred stays behind it, and while one operation is retried the later operations on its
+    /// layers leave the log, so the command path sees the layers as they were when the operation
+    /// was issued. A still-deferred operation goes back to its place.
+    fn retry_deferred_image_ops(&mut self) {
+        let touches = |op: &ImageOp| {
+            let mut reads = vec![op.source.clone()];
+            reads.extend(op.source2.iter().cloned());
+            reads.extend(op.source3.iter().cloned());
+            let writes = vec![op.target.clone().unwrap_or_else(|| op.source.clone())];
+            (reads, writes)
+        };
+        let overlaps = |a: &(Vec<LayerId>, Vec<LayerId>), b: (Vec<LayerId>, Vec<LayerId>)| {
+            a.0.iter()
+                .chain(&a.1)
+                .any(|layer| b.0.contains(layer) || b.1.contains(layer))
+        };
+        // Layers of the operations left deferred so far.
+        let mut blocked: Vec<(Vec<LayerId>, Vec<LayerId>)> = Vec::new();
+        let mut index = 0;
+        while index < self.image_log.len() {
+            let op = self.image_log[index].clone();
+            let retryable = op.status == OpStatus::Executable
+                && self.nodes.contains_key(&op.source)
+                && op
+                    .target
+                    .as_ref()
+                    .is_none_or(|t| self.nodes.contains_key(t));
+            if !retryable {
+                index += 1;
+                continue;
+            }
+            let layers = touches(&op);
+            if blocked
+                .iter()
+                .any(|earlier| overlaps(earlier, touches(&op)))
+            {
+                blocked.push(layers);
+                index += 1;
+                continue;
+            }
+            let target = op.target.clone().unwrap_or_else(|| op.source.clone());
+            let mut later: Vec<ImageOp> = Vec::new();
+            let mut position = index + 1;
+            while position < self.image_log.len() {
+                let candidate = touches(&self.image_log[position]);
+                if overlaps(&layers, candidate) {
+                    let deferred = self.image_log.remove(position);
+                    self.index_forget_image(&deferred);
+                    later.push(deferred);
+                } else {
+                    position += 1;
+                }
+            }
+            let removed = self.image_log.remove(index);
+            self.index_forget_image(&removed);
+            let max_seq = self.image_log.iter().map(|op| op.seq).max().unwrap_or(0);
+            // The renderer's result for the deferred operation is superseded by this run.
+            let baked = self.baked_images.borrow_mut().remove(&target);
+            self.cgact_image(
+                "CGACT",
+                op.action,
+                &op.source,
+                op.target.clone(),
+                op.set.clone(),
+                op.set2.clone(),
+                op.set_str.clone(),
+                op.sx,
+                op.sy,
+                op.x,
+                op.y,
+                op.x2,
+                op.y2,
+                op.region_from_fixed,
+            );
+            let mut requeued = false;
+            while self.image_log.last().is_some_and(|op| op.seq > max_seq) {
+                let requeued_op = self.image_log.pop().expect("re-queued operation");
+                self.index_forget_image(&requeued_op);
+                requeued = true;
+            }
+            if requeued {
+                self.baked_images
+                    .borrow_mut()
+                    .extend(baked.map(|entry| (target, entry)));
+                later.push(removed);
+                blocked.push(layers);
+            }
+            later.sort_by_key(|op| op.seq);
+            for deferred in later {
+                let position = self.image_log[index..]
+                    .iter()
+                    .position(|next| next.seq > deferred.seq)
+                    .map_or(self.image_log.len(), |at| index + at);
+                self.image_log.insert(position, deferred);
+                let restored = self.image_log[position].clone();
+                self.index_note_image(&restored);
+            }
+        }
     }
 
     fn compact_baked_image_log(&mut self) {
@@ -6753,6 +6852,34 @@ impl GfxState {
         }
     }
 
+    /// The scale edit and the identity of the pixels it reads (a loaded asset's buffer); other
+    /// edits and other sources have none.
+    fn scale_identity(
+        edit: &SurfaceEdit<'_>,
+        surface: &crate::FrozenSurface,
+    ) -> Option<(ScaleEdit, *const u8)> {
+        let key = match edit {
+            SurfaceEdit::Scale(_, size, linear, region) => ScaleEdit::Scale {
+                size: *size,
+                linear: *linear,
+                region: *region,
+            },
+            SurfaceEdit::ScaleHundredths(_, size, region) => ScaleEdit::Hundredths {
+                size: *size,
+                region: *region,
+            },
+            SurfaceEdit::Size4(_, size, region) => ScaleEdit::Size4 {
+                size: *size,
+                region: *region,
+            },
+            _ => return None,
+        };
+        let crate::FrozenSurface::Asset(asset) = surface else {
+            return None;
+        };
+        Some((key, std::rc::Rc::as_ptr(asset.pixels()) as *const u8))
+    }
+
     fn update_surface(
         &mut self,
         target: &LayerId,
@@ -6785,6 +6912,7 @@ impl GfxState {
                 _,
                 _,
                 SurfaceEdit::Scale(input, ..)
+                | SurfaceEdit::ScaleHundredths(input, ..)
                 | SurfaceEdit::Size4(input, ..)
                 | SurfaceEdit::Rotation(input, ..),
             ) => self.layer_surface(input),
@@ -6843,13 +6971,17 @@ impl GfxState {
             return false;
         }
         let cross_file = match edit {
-            SurfaceEdit::Scale(input, ..) if input != target => Some(match &layer.texture {
-                TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(key.as_slice())),
-                TextureRef::Snapshot(id) => self
-                    .frozen_surface(*id)
-                    .and_then(|s| s.source_file().cloned()),
-                _ => None,
-            }),
+            SurfaceEdit::Scale(input, ..) | SurfaceEdit::ScaleHundredths(input, ..)
+                if input != target =>
+            {
+                Some(match &layer.texture {
+                    TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(key.as_slice())),
+                    TextureRef::Snapshot(id) => self
+                        .frozen_surface(*id)
+                        .and_then(|s| s.source_file().cloned()),
+                    _ => None,
+                })
+            }
             _ => None,
         };
         let tinted_glyph = match edit {
@@ -6859,6 +6991,25 @@ impl GfxState {
                 .is_some_and(|version| version.tinted_glyph),
             _ => false,
         };
+        // The same scale on the same pixels leaves the layer as it is: the script re-issues a
+        // sprite's SIZE2 every frame, and running it again would only mint a new frozen version
+        // of identical pixels for the renderer to upload again.
+        let identity = Self::scale_identity(&edit, &surface);
+        if let Some((key, source)) = identity {
+            let current = self.image_results.get(target);
+            if current.is_some_and(|last| {
+                last.edit == key
+                    && last.source == source
+                    && matches!(self.nodes.get(target).map(|n| &n.layer.texture), Some(TextureRef::Snapshot(id)) if *id == last.result)
+            }) {
+                if let Some(value) = flag {
+                    if let Some(node) = self.nodes.get_mut(target) {
+                        Arc::make_mut(&mut node.layer).alpha_aware = value;
+                    }
+                }
+                return true;
+            }
+        }
         if let Some(previous) = previous {
             let pinned = self.snapshot_reads.contains_key(&previous)
                 || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
@@ -6886,6 +7037,9 @@ impl GfxState {
                     result.set_source_file(file);
                 }
                 result
+            }
+            SurfaceEdit::ScaleHundredths(_, size, region) => {
+                surface.scaled_hundredths(size, region, self.config.scale_profile)
             }
             SurfaceEdit::Size4(_, size, region) => {
                 let Some(next) = surface.size4(size, region, self.config.scale_profile) else {
@@ -6930,6 +7084,16 @@ impl GfxState {
         }
         if let Some(value) = flag {
             layer.alpha_aware = value;
+        }
+        if let Some((edit, source)) = identity {
+            self.image_results.insert(
+                target.clone(),
+                ImageResult {
+                    edit,
+                    source,
+                    result: id,
+                },
+            );
         }
         self.clear_layer_texts(target);
         true
@@ -7238,7 +7402,7 @@ impl GfxState {
                 width: w.round() as u32,
                 height: h.round() as u32,
             });
-        if executable && !region_from_fixed {
+        if executable {
             if matches!(image_action, ImageAction::Merge | ImageAction::Merge2)
                 && [sx, sy, x2, y2].iter().all(Option::is_none)
                 && set.is_none()
@@ -7280,8 +7444,17 @@ impl GfxState {
                     self.next_texture_seq();
                     return;
                 }
+                // `FX/FY/FX2/FY2` keep their hundredth start (RE-EUPHORIA.md §7.8a); the
+                // renderer's fallback for this form uses the same mapping.
+                let hundredths = (region.is_none() && region_from_fixed)
+                    .then(|| [x, y, x2, y2])
+                    .filter(|coords| coords.iter().all(Option::is_some))
+                    .map(|coords| coords.map(|v| (v.unwrap_or_default() * 100.0).round() as i64))
+                    .filter(|[left, top, right, bottom]| left <= right && top <= bottom);
                 let edit = if image_action == ImageAction::Other("size4") {
                     SurfaceEdit::Size4(source, size, region)
+                } else if let Some(hundredths) = hundredths {
+                    SurfaceEdit::ScaleHundredths(source, size, hundredths)
                 } else {
                     SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region)
                 };
@@ -7290,7 +7463,9 @@ impl GfxState {
                     ImageAction::SizeNearest
                         | ImageAction::SizeBilinear
                         | ImageAction::Other("size4")
-                ) && (region.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
+                ) && (region.is_some()
+                    || hundredths.is_some()
+                    || [x, y, x2, y2].iter().all(Option::is_none))
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
@@ -9379,6 +9554,31 @@ fn snapshot_region_display(
     (width > 0 && height > 0).then_some((SizeU32 { width, height }, Some((x0, y0))))
 }
 
+/// A scale edit and the pixels it read: the key of [`GfxState::image_results`].
+#[derive(Clone, Copy, PartialEq)]
+struct ImageResult {
+    edit: ScaleEdit,
+    source: *const u8,
+    result: CopyId,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ScaleEdit {
+    Scale {
+        size: SizeU32,
+        linear: bool,
+        region: Option<[i32; 4]>,
+    },
+    Hundredths {
+        size: SizeU32,
+        region: [i64; 4],
+    },
+    Size4 {
+        size: SizeU32,
+        region: Option<[i32; 4]>,
+    },
+}
+
 enum SurfaceEdit<'a> {
     PageClear,
     Meido(i64),
@@ -9386,6 +9586,8 @@ enum SurfaceEdit<'a> {
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
+    /// The `FX/FY/FX2/FY2` form: the region is in hundredths of a pixel.
+    ScaleHundredths(&'a LayerId, SizeU32, [i64; 4]),
     Size4(&'a LayerId, SizeU32, Option<[i32; 4]>),
     Rotation(&'a LayerId, i64, bool),
     Transform(crate::surface::PixelTransform),
