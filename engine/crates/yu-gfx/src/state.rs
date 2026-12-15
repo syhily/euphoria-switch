@@ -59,6 +59,8 @@ pub struct GfxConfig {
 
     pub scale_profile: crate::ScaleProfile,
 
+    pub compact_image_log: bool,
+
     pub window_title: Vec<u8>,
 }
 
@@ -76,6 +78,7 @@ impl GfxConfig {
             cg_timing: false,
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),
+            compact_image_log: false,
             window_title: Vec::new(),
         }
     }
@@ -97,6 +100,11 @@ impl GfxConfig {
 
     pub fn with_scale_profile(mut self, profile: crate::ScaleProfile) -> Self {
         self.scale_profile = profile;
+        self
+    }
+
+    pub fn with_compact_image_log(mut self, enabled: bool) -> Self {
+        self.compact_image_log = enabled;
         self
     }
 
@@ -502,16 +510,6 @@ fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<
             })
         })
         .collect()
-}
-
-fn compact_image_log_enabled() -> bool {
-    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| {
-        matches!(
-            std::env::var("YU_GFX_COMPACT_IMAGE_LOG").as_deref(),
-            Ok("1" | "true")
-        )
-    })
 }
 
 impl GfxState {
@@ -1267,7 +1265,7 @@ impl GfxState {
 
                 self.last_screen_capture = None;
 
-                if compact_image_log_enabled() {
+                if self.config.compact_image_log {
                     self.compact_baked_image_log();
                 }
             }
@@ -10417,6 +10415,29 @@ mod snapshot_index_tests {
             resize_base: None,
             status: OpStatus::Executable,
         }
+    }
+
+    #[test]
+    fn image_log_compaction_is_explicit_per_state_config() {
+        fn remaining(compact: bool) -> usize {
+            let mut state = state();
+            state.config.compact_image_log = compact;
+            let source = LayerId::new(b"src");
+            state.create_image(&source, TextureRef::SolidBlack1x1, None);
+            state
+                .baked_images
+                .borrow_mut()
+                .insert(source.clone(), (TextureRef::SolidBlack1x1, 256, 1));
+            for _ in 0..4_096 {
+                let op = snapshot_image_op(1, &source, CopyId(1));
+                state.push_image_log(op);
+            }
+            state.on_event(&VmEvent::FrameStart { frame: 60 });
+            state.image_log.len()
+        }
+
+        assert_eq!(remaining(false), 4_096);
+        assert_eq!(remaining(true), 0);
     }
 
     #[test]
