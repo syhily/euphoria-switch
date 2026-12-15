@@ -1116,549 +1116,638 @@
   }
  },
  "game_extra_commands": {
-  "0x17c": {
-   "command": 95,
-   "game": "0x44f45c"
+  "77": {
+   "command": 77,
+   "game": "0x449594"
   },
-  "0x18c": {
+  "99": {
    "command": 99,
    "game": "0x452b38"
   }
  },
  "handlers": {
-  "0x0": {
-   "command": null,
+  "0": {
    "game": "0x4203f4",
+   "game_command": 0,
    "ok": true,
-   "sdk": "0x41ff10"
+   "sdk": "0x41ff10",
+   "structure": "trivial"
   },
-  "0x10": {
-   "command": null,
-   "game": "0x437114",
-   "ok": true,
-   "sdk": "0x437600"
-  },
-  "0x100": {
-   "command": null,
-   "game": "0x445bf4",
-   "ok": true,
-   "sdk": "0x444cd0"
-  },
-  "0x104": {
-   "command": null,
-   "game": "0x445bf0",
-   "ok": true,
-   "sdk": "0x4905c0"
-  },
-  "0x108": {
-   "command": null,
-   "game": "0x445bf0",
-   "ok": true,
-   "sdk": "0x4905c0"
-  },
-  "0x10c": {
-   "command": null,
-   "game": "0x445bf0",
-   "ok": true,
-   "sdk": "0x4905c0"
-  },
-  "0x114": {
-   "command": 8528,
-   "game": "0x445ccc",
-   "ok": true,
-   "sdk": "0x444da8"
-  },
-  "0x118": {
-   "command": 70,
-   "game": "0x447364",
-   "ok": true,
-   "sdk": "0x44642c"
-  },
-  "0x11c": {
-   "command": 71,
-   "game": "0x44738c",
-   "ok": true,
-   "sdk": "0x446454"
-  },
-  "0x120": {
-   "command": 72,
-   "game": "0x4473ac",
-   "ok": true,
-   "sdk": "0x446474"
-  },
-  "0x124": {
-   "command": 73,
-   "game": "0x448334",
-   "ok": true,
-   "sdk": "0x447354"
-  },
-  "0x128": {
-   "command": 74,
-   "game": "0x4484d8",
-   "ok": true,
-   "sdk": "0x4474f8"
-  },
-  "0x12c": {
-   "command": 75,
-   "game": "0x448fbc",
-   "ok": true,
-   "sdk": "0x447fdc"
-  },
-  "0x130": {
-   "command": 76,
-   "game": "0x449128",
-   "ok": true,
-   "sdk": "0x448148"
-  },
-  "0x134": {
-   "command": 77,
-   "game": "0x449594",
-   "ok": true,
-   "sdk": "0x4484f0"
-  },
-  "0x138": {
-   "command": 78,
-   "game": "0x449690",
-   "ok": true,
-   "sdk": "0x449c90"
-  },
-  "0x13c": {
-   "command": 79,
-   "game": "0x44afe4",
-   "ok": true,
-   "sdk": "0x449f8c"
-  },
-  "0x14": {
-   "command": null,
-   "game": "0x437c0c",
-   "ok": true,
-   "sdk": "0x438100"
-  },
-  "0x140": {
-   "command": 80,
-   "game": "0x44b2e0",
-   "ok": true,
-   "sdk": "0x44b1b4"
-  },
-  "0x144": {
-   "command": 81,
-   "game": "0x44c508",
-   "ok": true,
-   "sdk": "0x44b760"
-  },
-  "0x148": {
-   "command": 82,
-   "game": "0x44cab4",
-   "ok": true,
-   "sdk": "0x44b8e0"
-  },
-  "0x14c": {
-   "command": 83,
-   "game": "0x44cc34",
-   "ok": true,
-   "sdk": "0x44c074"
-  },
-  "0x150": {
-   "command": 84,
-   "game": "0x44d398",
-   "ok": true,
-   "sdk": "0x44c094"
-  },
-  "0x154": {
-   "command": 85,
-   "game": "0x44d3b8",
-   "ok": true,
-   "sdk": "0x44d9e0"
-  },
-  "0x158": {
-   "command": 86,
-   "game": "0x44ed04",
-   "ok": true,
-   "sdk": "0x44e460"
-  },
-  "0x15c": {
-   "command": 87,
-   "game": "0x44f784",
-   "ok": true,
-   "sdk": "0x44e4f0"
-  },
-  "0x160": {
-   "command": 88,
-   "game": "0x44f814",
-   "ok": true,
-   "sdk": "0x4500b0"
-  },
-  "0x164": {
-   "command": 89,
-   "game": "0x451428",
-   "ok": true,
-   "sdk": "0x450130"
-  },
-  "0x168": {
-   "command": 90,
-   "game": "0x4514a8",
-   "ok": true,
-   "sdk": "0x450780"
-  },
-  "0x16c": {
-   "command": 91,
-   "game": "0x451af8",
-   "ok": true,
-   "sdk": "0x45091c"
-  },
-  "0x170": {
-   "command": 92,
-   "game": "0x451c94",
-   "ok": true,
-   "sdk": "0x4513f0"
-  },
-  "0x174": {
-   "command": 93,
-   "game": "0x45292c",
-   "ok": true,
-   "sdk": "0x451414"
-  },
-  "0x178": {
-   "command": 94,
-   "game": "0x452950",
-   "ok": true,
-   "sdk": "0x44e138"
-  },
-  "0x18": {
-   "command": null,
-   "game": "0x437d4c",
-   "ok": true,
-   "sdk": "0x438240"
-  },
-  "0x1c": {
-   "command": null,
-   "game": "0x437ec0",
-   "ok": true,
-   "sdk": "0x4383b4"
-  },
-  "0x20": {
-   "command": null,
-   "game": "0x438658",
-   "ok": true,
-   "sdk": "0x438934"
-  },
-  "0x24": {
-   "command": null,
-   "game": "0x445bf0",
-   "ok": true,
-   "sdk": "0x4905c0"
-  },
-  "0x28": {
-   "command": 10,
-   "game": "0x438ad0",
-   "ok": true,
-   "sdk": "0x438b9c"
-  },
-  "0x2c": {
-   "command": null,
-   "game": "0x439490",
-   "ok": true,
-   "sdk": "0x439418"
-  },
-  "0x30": {
-   "command": 12,
-   "game": "0x439554",
-   "ok": true,
-   "sdk": "0x4394dc"
-  },
-  "0x34": {
-   "command": 13,
-   "game": "0x45ca6c",
-   "ok": true,
-   "sdk": "0x45aa4c"
-  },
-  "0x38": {
-   "command": 14,
-   "game": "0x45ca4c",
-   "ok": true,
-   "sdk": "0x45aa2c"
-  },
-  "0x3c": {
-   "command": 15,
-   "game": "0x4395f4",
-   "ok": true,
-   "sdk": "0x43957c"
-  },
-  "0x4": {
-   "command": null,
+  "1": {
    "game": "0x420900",
+   "game_command": 1,
    "ok": true,
-   "sdk": "0x42041c"
+   "sdk": "0x42041c",
+   "structure": "same"
   },
-  "0x40": {
-   "command": 16,
+  "10": {
+   "game": "0x438ad0",
+   "game_command": 10,
+   "ok": true,
+   "sdk": "0x438b9c",
+   "structure": "same"
+  },
+  "11": {
+   "game": "0x439490",
+   "game_command": 11,
+   "ok": true,
+   "sdk": "0x439418",
+   "structure": "trivial"
+  },
+  "12": {
+   "game": "0x439554",
+   "game_command": 12,
+   "ok": true,
+   "sdk": "0x4394dc",
+   "structure": "trivial"
+  },
+  "13": {
+   "game": "0x45ca6c",
+   "game_command": 13,
+   "ok": true,
+   "sdk": "0x45aa4c",
+   "structure": "trivial"
+  },
+  "14": {
+   "game": "0x45ca4c",
+   "game_command": 14,
+   "ok": true,
+   "sdk": "0x45aa2c",
+   "structure": "trivial"
+  },
+  "15": {
+   "game": "0x4395f4",
+   "game_command": 15,
+   "ok": true,
+   "sdk": "0x43957c",
+   "structure": "same"
+  },
+  "16": {
    "game": "0x43ac20",
+   "game_command": 16,
    "ok": true,
-   "sdk": "0x43ab60"
+   "sdk": "0x43ab60",
+   "structure": "same"
   },
-  "0x44": {
-   "command": 17,
+  "17": {
    "game": "0x43c8ec",
+   "game_command": 17,
    "ok": true,
-   "sdk": "0x43bc10"
+   "sdk": "0x43bc10",
+   "structure": "same"
   },
-  "0x48": {
-   "command": 18,
+  "18": {
    "game": "0x43cf40",
+   "game_command": 18,
    "ok": true,
-   "sdk": "0x43c264"
+   "sdk": "0x43c264",
+   "structure": "reduced"
   },
-  "0x4c": {
-   "command": 19,
+  "19": {
    "game": "0x43cf90",
+   "game_command": 19,
    "ok": true,
-   "sdk": "0x43c2b4"
+   "sdk": "0x43c2b4",
+   "structure": "same"
   },
-  "0x50": {
-   "command": 20,
-   "game": "0x43d3c8",
-   "ok": true,
-   "sdk": "0x43c6ec"
-  },
-  "0x54": {
-   "command": 21,
-   "game": "0x43d50c",
-   "ok": true,
-   "sdk": "0x43c830"
-  },
-  "0x58": {
-   "command": 22,
-   "game": "0x43dde0",
-   "ok": true,
-   "sdk": "0x43d104"
-  },
-  "0x5c": {
-   "command": 23,
-   "game": "0x43e87c",
-   "ok": true,
-   "sdk": "0x43dba0"
-  },
-  "0x70": {
-   "command": null,
-   "game": "0x43e904",
-   "ok": true,
-   "sdk": "0x43dc28"
-  },
-  "0x74": {
-   "command": 29,
-   "game": "0x43eaa4",
-   "ok": true,
-   "sdk": "0x43ddc8"
-  },
-  "0x78": {
-   "command": null,
-   "game": "0x43f49c",
-   "ok": true,
-   "sdk": "0x43e7c0"
-  },
-  "0x7c": {
-   "command": null,
-   "game": "0x43f55c",
-   "ok": true,
-   "sdk": "0x43e880"
-  },
-  "0x8": {
-   "command": null,
+  "2": {
    "game": "0x426a20",
+   "game_command": 2,
    "ok": true,
-   "sdk": "0x426fd4"
+   "sdk": "0x426fd4",
+   "structure": "same"
   },
-  "0x80": {
-   "command": 32,
-   "game": "0x43f59c",
+  "20": {
+   "game": "0x43d3c8",
+   "game_command": 20,
    "ok": true,
-   "sdk": "0x43e8c0"
+   "sdk": "0x43c6ec",
+   "structure": "changed"
   },
-  "0x84": {
-   "command": 33,
-   "game": "0x43f624",
+  "21": {
+   "game": "0x43d50c",
+   "game_command": 21,
    "ok": true,
-   "sdk": "0x43e948"
+   "sdk": "0x43c830",
+   "structure": "same"
   },
-  "0x88": {
-   "command": null,
-   "game": "0x43f6a8",
+  "22": {
+   "game": "0x43dde0",
+   "game_command": 22,
    "ok": true,
-   "sdk": "0x43e9cc"
+   "sdk": "0x43d104",
+   "structure": "same"
   },
-  "0x8c": {
-   "command": 35,
-   "game": "0x43f6f0",
+  "23": {
+   "game": "0x43e87c",
+   "game_command": 23,
    "ok": true,
-   "sdk": "0x43ea14"
+   "sdk": "0x43dba0",
+   "structure": "same"
   },
-  "0x90": {
-   "command": 36,
-   "game": "0x43f7a8",
+  "28": {
+   "game": "0x43e904",
+   "game_command": 28,
    "ok": true,
-   "sdk": "0x43eacc"
+   "sdk": "0x43dc28",
+   "structure": "trivial"
   },
-  "0x94": {
-   "command": null,
-   "game": "0x445bf0",
+  "29": {
+   "game": "0x43eaa4",
+   "game_command": 29,
    "ok": true,
-   "sdk": "0x4905c0"
+   "sdk": "0x43ddc8",
+   "structure": "same"
   },
-  "0x98": {
-   "command": 38,
-   "game": "0x43f8e0",
-   "ok": true,
-   "sdk": "0x43ec04"
-  },
-  "0x9c": {
-   "command": null,
-   "game": "0x43fa74",
-   "ok": true,
-   "sdk": "0x43ed98"
-  },
-  "0xa0": {
-   "command": 40,
-   "game": "0x440208",
-   "ok": true,
-   "sdk": "0x43f52c"
-  },
-  "0xa4": {
-   "command": 41,
-   "game": "0x441060",
-   "ok": true,
-   "sdk": "0x440384"
-  },
-  "0xa8": {
-   "command": 42,
-   "game": "0x4411b4",
-   "ok": true,
-   "sdk": "0x4404d8"
-  },
-  "0xac": {
-   "command": 43,
-   "game": "0x44126c",
-   "ok": true,
-   "sdk": "0x440590"
-  },
-  "0xb0": {
-   "command": null,
-   "game": "0x4412fc",
-   "ok": true,
-   "sdk": "0x440620"
-  },
-  "0xb8": {
-   "command": 46,
-   "game": "0x4413f0",
-   "ok": true,
-   "sdk": "0x440714"
-  },
-  "0xbc": {
-   "command": 47,
-   "game": "0x441a2c",
-   "ok": true,
-   "sdk": "0x440d50"
-  },
-  "0xc": {
-   "command": null,
+  "3": {
    "game": "0x436f14",
+   "game_command": 3,
    "ok": true,
-   "sdk": "0x437400"
+   "sdk": "0x437400",
+   "structure": "trivial"
   },
-  "0xc0": {
-   "command": 48,
+  "30": {
+   "game": "0x43f49c",
+   "game_command": 30,
+   "ok": true,
+   "sdk": "0x43e7c0",
+   "structure": "trivial"
+  },
+  "31": {
+   "game": "0x43f55c",
+   "game_command": 31,
+   "ok": true,
+   "sdk": "0x43e880",
+   "structure": "trivial"
+  },
+  "32": {
+   "game": "0x43f59c",
+   "game_command": 32,
+   "ok": true,
+   "sdk": "0x43e8c0",
+   "structure": "same"
+  },
+  "33": {
+   "game": "0x43f624",
+   "game_command": 33,
+   "ok": true,
+   "sdk": "0x43e948",
+   "structure": "trivial"
+  },
+  "34": {
+   "game": "0x43f6a8",
+   "game_command": 34,
+   "ok": true,
+   "sdk": "0x43e9cc",
+   "structure": "trivial"
+  },
+  "35": {
+   "game": "0x43f6f0",
+   "game_command": 35,
+   "ok": true,
+   "sdk": "0x43ea14",
+   "structure": "reduced"
+  },
+  "36": {
+   "game": "0x43f7a8",
+   "game_command": 36,
+   "ok": true,
+   "sdk": "0x43eacc",
+   "structure": "reduced"
+  },
+  "37": {
+   "game": "0x445bf0",
+   "game_command": 37,
+   "ok": true,
+   "sdk": "0x4905c0",
+   "structure": "changed"
+  },
+  "38": {
+   "game": "0x43f8e0",
+   "game_command": 38,
+   "ok": true,
+   "sdk": "0x43ec04",
+   "structure": "same"
+  },
+  "39": {
+   "game": "0x43fa74",
+   "game_command": 39,
+   "ok": true,
+   "sdk": "0x43ed98",
+   "structure": "trivial"
+  },
+  "4": {
+   "game": "0x437114",
+   "game_command": 4,
+   "ok": true,
+   "sdk": "0x437600",
+   "structure": "same"
+  },
+  "40": {
+   "game": "0x440208",
+   "game_command": 40,
+   "ok": true,
+   "sdk": "0x43f52c",
+   "structure": "same"
+  },
+  "41": {
+   "game": "0x441060",
+   "game_command": 41,
+   "ok": true,
+   "sdk": "0x440384",
+   "structure": "trivial"
+  },
+  "42": {
+   "game": "0x4411b4",
+   "game_command": 42,
+   "ok": true,
+   "sdk": "0x4404d8",
+   "structure": "trivial"
+  },
+  "43": {
+   "game": "0x44126c",
+   "game_command": 43,
+   "ok": true,
+   "sdk": "0x440590",
+   "structure": "trivial"
+  },
+  "44": {
+   "game": "0x4412fc",
+   "game_command": 44,
+   "ok": true,
+   "sdk": "0x440620",
+   "structure": "trivial"
+  },
+  "46": {
+   "game": "0x4413f0",
+   "game_command": 46,
+   "ok": true,
+   "sdk": "0x440714",
+   "structure": "extended"
+  },
+  "47": {
+   "game": "0x441a2c",
+   "game_command": 47,
+   "ok": true,
+   "sdk": "0x440d50",
+   "structure": "same"
+  },
+  "48": {
    "game": "0x4433f4",
+   "game_command": 48,
    "ok": true,
-   "sdk": "0x4426c8"
+   "sdk": "0x4426c8",
+   "structure": "same"
   },
-  "0xc4": {
-   "command": 49,
+  "49": {
    "game": "0x443918",
+   "game_command": 49,
    "ok": true,
-   "sdk": "0x442bec"
+   "sdk": "0x442bec",
+   "structure": "same"
   },
-  "0xc8": {
-   "command": 50,
+  "5": {
+   "game": "0x437c0c",
+   "game_command": 5,
+   "ok": true,
+   "sdk": "0x438100",
+   "structure": "same"
+  },
+  "50": {
    "game": "0x443bd8",
+   "game_command": 50,
    "ok": true,
-   "sdk": "0x442ea8"
+   "sdk": "0x442ea8",
+   "structure": "trivial"
   },
-  "0xcc": {
-   "command": 51,
+  "51": {
    "game": "0x443cfc",
+   "game_command": 51,
    "ok": true,
-   "sdk": "0x442fcc"
+   "sdk": "0x442fcc",
+   "structure": "same"
   },
-  "0xd0": {
-   "command": 52,
+  "52": {
    "game": "0x444044",
+   "game_command": 52,
    "ok": true,
-   "sdk": "0x443314"
+   "sdk": "0x443314",
+   "structure": "same"
   },
-  "0xd4": {
-   "command": 53,
+  "53": {
    "game": "0x444064",
+   "game_command": 53,
    "ok": true,
-   "sdk": "0x443334"
+   "sdk": "0x443334",
+   "structure": "same"
   },
-  "0xd8": {
-   "command": 54,
+  "54": {
    "game": "0x444084",
+   "game_command": 54,
    "ok": true,
-   "sdk": "0x443354"
+   "sdk": "0x443354",
+   "structure": "same"
   },
-  "0xdc": {
-   "command": 55,
+  "55": {
    "game": "0x4440a4",
+   "game_command": 55,
    "ok": true,
-   "sdk": "0x443374"
+   "sdk": "0x443374",
+   "structure": "same"
   },
-  "0xe0": {
-   "command": 56,
+  "56": {
    "game": "0x4448ac",
+   "game_command": 56,
    "ok": true,
-   "sdk": "0x443b7c"
+   "sdk": "0x443b7c",
+   "structure": "same"
   },
-  "0xe4": {
-   "command": 57,
+  "57": {
    "game": "0x4452e4",
+   "game_command": 57,
    "ok": true,
-   "sdk": "0x444448"
+   "sdk": "0x444448",
+   "structure": "same"
   },
-  "0xe8": {
-   "command": 58,
+  "58": {
    "game": "0x445338",
+   "game_command": 58,
    "ok": true,
-   "sdk": "0x44449c"
+   "sdk": "0x44449c",
+   "structure": "same"
   },
-  "0xec": {
-   "command": 59,
+  "59": {
    "game": "0x445478",
+   "game_command": 59,
    "ok": true,
-   "sdk": "0x4445d4"
+   "sdk": "0x4445d4",
+   "structure": "same"
   },
-  "0xf0": {
-   "command": null,
+  "6": {
+   "game": "0x437d4c",
+   "game_command": 6,
+   "ok": true,
+   "sdk": "0x438240",
+   "structure": "same"
+  },
+  "60": {
    "game": "0x445bf0",
+   "game_command": 60,
    "ok": true,
-   "sdk": "0x4905c0"
+   "sdk": "0x4905c0",
+   "structure": "changed"
   },
-  "0xf4": {
-   "command": 61,
+  "61": {
    "game": "0x445498",
+   "game_command": 61,
    "ok": true,
-   "sdk": "0x4445f4"
+   "sdk": "0x4445f4",
+   "structure": "same"
   },
-  "0xf8": {
-   "command": 62,
+  "62": {
    "game": "0x445868",
+   "game_command": 62,
    "ok": true,
-   "sdk": "0x444948"
+   "sdk": "0x444948",
+   "structure": "same"
   },
-  "0xfc": {
-   "command": null,
+  "63": {
    "game": "0x445bf0",
+   "game_command": 63,
    "ok": true,
-   "sdk": "0x4905c0"
+   "sdk": "0x4905c0",
+   "structure": "changed"
+  },
+  "64": {
+   "game": "0x445bf4",
+   "game_command": 64,
+   "ok": true,
+   "sdk": "0x444cd0",
+   "structure": "same"
+  },
+  "65": {
+   "game": "0x445bf0",
+   "game_command": 65,
+   "ok": true,
+   "sdk": "0x4905c0",
+   "structure": "changed"
+  },
+  "66": {
+   "game": "0x445bf0",
+   "game_command": 66,
+   "ok": true,
+   "sdk": "0x4905c0",
+   "structure": "changed"
+  },
+  "67": {
+   "game": "0x445bf0",
+   "game_command": 67,
+   "ok": true,
+   "sdk": "0x4905c0",
+   "structure": "changed"
+  },
+  "69": {
+   "game": "0x445ccc",
+   "game_command": 69,
+   "ok": true,
+   "sdk": "0x444da8",
+   "structure": "same"
+  },
+  "7": {
+   "game": "0x437ec0",
+   "game_command": 7,
+   "ok": true,
+   "sdk": "0x4383b4",
+   "structure": "same"
+  },
+  "70": {
+   "game": "0x447364",
+   "game_command": 70,
+   "ok": true,
+   "sdk": "0x44642c",
+   "structure": "trivial"
+  },
+  "71": {
+   "game": "0x44738c",
+   "game_command": 71,
+   "ok": true,
+   "sdk": "0x446454",
+   "structure": "extended"
+  },
+  "72": {
+   "game": "0x4473ac",
+   "game_command": 72,
+   "ok": true,
+   "sdk": "0x446474",
+   "structure": "extended"
+  },
+  "73": {
+   "game": "0x448334",
+   "game_command": 73,
+   "ok": true,
+   "sdk": "0x447354",
+   "structure": "trivial"
+  },
+  "74": {
+   "game": "0x4484d8",
+   "game_command": 74,
+   "ok": true,
+   "sdk": "0x4474f8",
+   "structure": "same"
+  },
+  "75": {
+   "game": "0x448fbc",
+   "game_command": 75,
+   "ok": true,
+   "sdk": "0x447fdc",
+   "structure": "trivial"
+  },
+  "76": {
+   "game": "0x449128",
+   "game_command": 76,
+   "ok": true,
+   "sdk": "0x448148",
+   "structure": "same"
+  },
+  "77": {
+   "game": "0x449690",
+   "game_command": 78,
+   "ok": true,
+   "sdk": "0x4484f0",
+   "structure": "same"
+  },
+  "78": {
+   "game": "0x44afe4",
+   "game_command": 79,
+   "ok": true,
+   "sdk": "0x449c90",
+   "structure": "trivial"
+  },
+  "79": {
+   "game": "0x44b2e0",
+   "game_command": 80,
+   "ok": true,
+   "sdk": "0x449f8c",
+   "structure": "same"
+  },
+  "8": {
+   "game": "0x438658",
+   "game_command": 8,
+   "ok": true,
+   "sdk": "0x438934",
+   "structure": "reduced"
+  },
+  "80": {
+   "game": "0x44c508",
+   "game_command": 81,
+   "ok": true,
+   "sdk": "0x44b1b4",
+   "structure": "changed"
+  },
+  "81": {
+   "game": "0x44cab4",
+   "game_command": 82,
+   "ok": true,
+   "sdk": "0x44b760",
+   "structure": "changed"
+  },
+  "82": {
+   "game": "0x44cc34",
+   "game_command": 83,
+   "ok": true,
+   "sdk": "0x44b8e0",
+   "structure": "same"
+  },
+  "83": {
+   "game": "0x44d398",
+   "game_command": 84,
+   "ok": true,
+   "sdk": "0x44c074",
+   "structure": "same"
+  },
+  "84": {
+   "game": "0x44d3b8",
+   "game_command": 85,
+   "ok": true,
+   "sdk": "0x44c094",
+   "structure": "same"
+  },
+  "85": {
+   "game": "0x44ed04",
+   "game_command": 86,
+   "ok": true,
+   "sdk": "0x44d9e0",
+   "structure": "same"
+  },
+  "86": {
+   "game": "0x44f784",
+   "game_command": 87,
+   "ok": true,
+   "sdk": "0x44e460",
+   "structure": "same"
+  },
+  "87": {
+   "game": "0x44f814",
+   "game_command": 88,
+   "ok": true,
+   "sdk": "0x44e4f0",
+   "structure": "extended"
+  },
+  "88": {
+   "game": "0x451428",
+   "game_command": 89,
+   "ok": true,
+   "sdk": "0x4500b0",
+   "structure": "changed"
+  },
+  "89": {
+   "game": "0x4514a8",
+   "game_command": 90,
+   "ok": true,
+   "sdk": "0x450130",
+   "structure": "same"
+  },
+  "9": {
+   "game": "0x445bf0",
+   "game_command": 9,
+   "ok": true,
+   "sdk": "0x4905c0",
+   "structure": "changed"
+  },
+  "90": {
+   "game": "0x451af8",
+   "game_command": 91,
+   "ok": true,
+   "sdk": "0x450780",
+   "structure": "trivial"
+  },
+  "91": {
+   "game": "0x451c94",
+   "game_command": 92,
+   "ok": true,
+   "sdk": "0x45091c",
+   "structure": "same"
+  },
+  "92": {
+   "game": "0x45292c",
+   "game_command": 93,
+   "ok": true,
+   "sdk": "0x4513f0",
+   "structure": "reduced"
+  },
+  "93": {
+   "game": "0x452950",
+   "game_command": 94,
+   "ok": true,
+   "sdk": "0x451414",
+   "structure": "same"
+  },
+  "94": {
+   "game": "0x44f45c",
+   "game_command": 95,
+   "ok": true,
+   "sdk": "0x44e138",
+   "structure": "trivial"
   }
  },
  "kernels": {

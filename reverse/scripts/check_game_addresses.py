@@ -235,29 +235,26 @@ def main():
     # The command-handler table: both startups fill it with `mov [slot], imm32`; the slot layouts
     # agree (the 2014 runtime appends two commands), every handler's own `mov eax, cmd_id`
     # prologue matches at the aligned slot, and the six independently paired handlers agree.
-    from capstone import CS_ARCH_X86, CS_MODE_32, Cs
-
-    md = Cs(CS_ARCH_X86, CS_MODE_32)
     sdk_img, game_img = Image(SDK_EXE), Image(GAME_EXE)
+    cmd_id = game_map._handler_cmd_id
 
-    def cmd_id(img, va):
-        for ins in md.disasm(img.bytes(va, 0x40), va):
-            if ins.mnemonic == "mov" and ins.op_str.startswith("eax, 0x"):
-                return int(ins.op_str.split(" ")[1], 16)
-            if ins.mnemonic == "call":
-                break
-        return None
-
+    # The tables are indexed by command id; the 2014 set inserts command 77 (`game_map.INSERTED_COMMANDS`),
+    # so every 0.474 command from 77 on sits one slot later. Witnesses: a handler that announces its
+    # id announces the mapped game id; the keyword structure (`arg_types[kw]` bytes tested) is the
+    # same, extended or reduced at the mapped slot (`structure`, recorded per command); an
+    # independently paired handler must agree.
     rows, extra = game_map.handler_slots()
+    verdicts = game_map.handler_structure_verdicts()
     handlers = {}
-    for off, sdk_fn, game_fn in rows:
+    for cmd, sdk_fn, game_fn in rows:
         cs, cg = cmd_id(sdk_img, sdk_fn), cmd_id(game_img, game_fn)
         matcher_pair = (byte_map.get(f"{sdk_fn:#x}") or {}).get("game") or (norm_map.get(f"{sdk_fn:#x}") or {}).get("game")
-        handlers[f"{off:#x}"] = {
-            "sdk": f"{sdk_fn:#x}", "game": f"{game_fn:#x}", "command": cs,
-            "ok": (cs is None or cs == cg) and (matcher_pair is None or int(matcher_pair, 16) == game_fn),
+        handlers[f"{cmd}"] = {
+            "sdk": f"{sdk_fn:#x}", "game": f"{game_fn:#x}", "game_command": game_map.game_command(cmd),
+            "structure": verdicts[cmd],
+            "ok": (cg is None or cg == game_map.game_command(cmd)) and (matcher_pair is None or int(matcher_pair, 16) == game_fn),
         }
-    game_extra = {f"{off:#x}": {"game": f"{game_fn:#x}", "command": cmd_id(game_img, game_fn)} for off, game_fn in extra}
+    game_extra = {f"{cmd}": {"game": f"{game_fn:#x}", "command": cmd_id(game_img, game_fn)} for cmd, game_fn in extra}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),

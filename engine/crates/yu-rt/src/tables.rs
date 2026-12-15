@@ -1041,35 +1041,52 @@ mod tests {
                 "{name}"
             );
         }
-        // The command-handler table (both startups fill it with `mov [slot], imm32`): every SDK
-        // command's handler at the same slot offset in the game, each handler's own command id
-        // matching; the 2014 runtime appends commands 95 and 99.
+        // The command-handler table (both startups fill it with `mov [slot], imm32`; indexed by
+        // command id): the 2014 command set inserts command 77, so every 0.474 command from 77 on
+        // sits one slot later in the game; 50 handlers witness it through an identical (or
+        // keyword-extended) keyword structure, and the game adds commands 77 and 99.
         assert_eq!(get(&evidence, "summary.handlers_total"), "89");
         assert_eq!(get(&evidence, "summary.handlers"), "89");
-        // Slot keys are hex offsets (`handlers.0x4.sdk`), so walk the paths.
-        let slots: std::collections::BTreeSet<String> = evidence
+        let mut same_or_extended = 0;
+        let cmds: Vec<usize> = evidence
             .iter()
             .filter_map(|(path, _)| {
                 path.strip_prefix("handlers.")
-                    .and_then(|rest| rest.split('.').next())
-                    .map(str::to_string)
+                    .and_then(|rest| rest.strip_suffix(".sdk"))
+                    .and_then(|cmd| cmd.parse().ok())
             })
             .collect();
-        let mut with_id = 0;
-        for slot in &slots {
-            let base = format!("handlers.{slot}");
+        assert_eq!(cmds.len(), 89);
+        for cmd in cmds {
+            let base = format!("handlers.{cmd}");
             assert_ne!(
                 get(&evidence, &format!("{base}.sdk")),
                 get(&evidence, &format!("{base}.game"))
             );
-            if get(&evidence, &format!("{base}.command")) != "null" {
-                with_id += 1;
+            let shift = usize::from(cmd >= 77);
+            assert_eq!(
+                get(&evidence, &format!("{base}.game_command")),
+                (cmd + shift).to_string()
+            );
+            if matches!(
+                get(&evidence, &format!("{base}.structure")).trim_matches('"'),
+                "same" | "extended"
+            ) {
+                same_or_extended += 1;
             }
         }
-        assert_eq!(slots.len(), 89);
-        assert!(with_id >= 60, "{with_id} handlers carry their command id");
-        assert_eq!(get(&evidence, "game_extra_commands.0x17c.command"), "95");
-        assert_eq!(get(&evidence, "game_extra_commands.0x18c.command"), "99");
+        assert_eq!(
+            same_or_extended, 50,
+            "handlers with an identical or extended keyword structure"
+        );
+        assert_eq!(get(&evidence, "game_extra_commands.77.command"), "77");
+        assert_eq!(get(&evidence, "game_extra_commands.99.command"), "99");
+        assert_eq!(
+            get(&evidence, "game_extra_commands.77.game"),
+            "\"0x449594\""
+        );
+        assert_eq!(get(&evidence, "handlers.84.game"), "\"0x44d3b8\"");
+        assert_eq!(get(&evidence, "handlers.87.game"), "\"0x44f814\"");
         // Evaluator dispatch table as the game's own startup writes it and the CRT helpers the
         // command harness hooks (float evaluator 0x41d940 -> 0x41de24 is only reachable this way).
         assert_eq!(get(&evidence, "summary.evaluators_total"), "16");

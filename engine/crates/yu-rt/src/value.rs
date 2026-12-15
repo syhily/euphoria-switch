@@ -2097,6 +2097,49 @@ mod tests {
             .collect()
     }
 
+    /// `p1_var_save_vectors_game.json` against the SDK run: VARACT, VARINFO and the SAVE
+    /// serializer's arrays/strings are identical on the game build (its VARACT/VARINFO handlers
+    /// live one command later: 0x44c094 -> 0x44d3b8, 0x44d9e0 -> 0x44ed04); the only differing
+    /// leaf is the error reporter's own address (0x45cb10 -> 0x45eef0) with the same error code.
+    #[test]
+    fn var_save_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p1_var_save_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p1_var_save_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        let mut differing = Vec::new();
+        for (path, value) in &sdk {
+            let got = get(&game, path);
+            if got != value {
+                assert!(path.ends_with(".errors"), "{path}: {value} -> {got}");
+                assert_eq!(
+                    got.replace("0x45eef0", "0x45cb10"),
+                    *value,
+                    "same error code through the game's reporter: {path}"
+                );
+                differing.push(path.clone());
+            }
+        }
+        assert_eq!(differing, ["varinfo.strtype.empty.errors"]);
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p1_var_save_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "1");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.varact"), get(&check, "handlers.84.game"));
+        assert_eq!(get(&diff, "twins.varinfo"), get(&check, "handlers.85.game"));
+        assert_eq!(
+            get(&diff, "twins.save_serializer"),
+            get(&check, "paired.save_serializer.game")
+        );
+    }
+
     /// `reverse/evidence/p1_var_save_vectors.json` `varact_arrays` (real VARACT DIMSIZE / PUSH /
     /// POP on int and string arrays): the resulting values after each command.
     #[test]

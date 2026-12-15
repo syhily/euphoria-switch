@@ -1,0 +1,235 @@
+{
+  "varact_arrays": {
+    "dimsize_grow_4_to_6": {
+      "type": 1,
+      "dims": [
+        6
+      ],
+      "total": 6,
+      "values": [
+        10,
+        20,
+        30,
+        40,
+        0,
+        0
+      ]
+    },
+    "dimsize_add_2": [
+      8
+    ],
+    "dimsize_shrink_to_3": {
+      "type": 1,
+      "dims": [
+        3
+      ],
+      "total": 3,
+      "values": [
+        10,
+        20,
+        30
+      ]
+    },
+    "push_int_pos1": {
+      "ret": 0,
+      "state": {
+        "type": 1,
+        "dims": [
+          4
+        ],
+        "total": 4,
+        "values": [
+          10,
+          0,
+          20,
+          30
+        ]
+      }
+    },
+    "pop_int_pos1": {
+      "ret": 0,
+      "state": {
+        "type": 1,
+        "dims": [
+          4
+        ],
+        "total": 4,
+        "values": [
+          10,
+          30,
+          40,
+          0
+        ]
+      }
+    },
+    "push_str_pos0": {
+      "ret": 0,
+      "values": [
+        "",
+        "aa",
+        "bb"
+      ]
+    },
+    "pop_str_pos0": {
+      "ret": 0,
+      "values": [
+        "bb",
+        "cc",
+        ""
+      ]
+    }
+  },
+  "varact_strings": {
+    "copy_pos2_len3": {
+      "ret": 0,
+      "cp932": "あBい",
+      "hex": "82a04282a2"
+    },
+    "copy_pos0_len2": {
+      "ret": 0,
+      "cp932": "Aあ",
+      "hex": "4182a0"
+    },
+    "cut_pos2_len2": {
+      "ret": 0,
+      "cp932": "AいC",
+      "hex": "4182a243"
+    },
+    "case_transforms": {
+      "upper": {
+        "ret": 0,
+        "cp932": "AZａＺあ1",
+        "hex": "415a8281827982a031"
+      },
+      "upper2": {
+        "ret": 0,
+        "cp932": "aZａＺあ1",
+        "hex": "615a8281827982a031"
+      },
+      "lower": {
+        "ret": 0,
+        "cp932": "azａＺあ1",
+        "hex": "617a8281827982a031"
+      },
+      "lower2": {
+        "ret": 0,
+        "cp932": "aZａＺあ1",
+        "hex": "615a8281827982a031"
+      }
+    },
+    "note": "UPPER2/LOWER2 run through the CRT CharUpperA path (0x4616d5): ASCII via the CRT _toupper table and double-byte characters via LCMapStringA(CP932). The harness has no CRT ctype/NLS state, so their double-byte results here are harness artefacts and stay [?]; only UPPER/LOWER are [U]."
+  },
+  "varinfo": {
+    "dimsize": 7,
+    "length_A_a_B_i_C_5chars_7bytes": 5,
+    "strtype": {
+      "ascii": {
+        "ret": 0,
+        "val": 1,
+        "errors": []
+      },
+      "sjis_2byte": {
+        "ret": 0,
+        "val": 2,
+        "errors": []
+      },
+      "empty": {
+        "ret": 4294967295,
+        "val": -99,
+        "errors": [
+          [
+            "0x45eef0",
+            101450
+          ]
+        ]
+      }
+    },
+    "search_1d_str": {
+      "hit_from_0": {
+        "ret": 0,
+        "idx": 0
+      },
+      "hit_from_1": {
+        "ret": 0,
+        "idx": 2
+      },
+      "miss": {
+        "ret": 0,
+        "idx": -1
+      },
+      "hit_from_3": {
+        "ret": 0,
+        "idx": 3
+      }
+    }
+  },
+  "save_arrays_and_strings": {
+    "int_2d_2x3": {
+      "slot_hdr4": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "comp_len": 39,
+      "uncomp_len": 68,
+      "vtype": 1,
+      "ndims": 2,
+      "dims": [
+        2,
+        3
+      ],
+      "payload_len": 48,
+      "decoded_ints": [
+        10,
+        -20,
+        30,
+        40,
+        50,
+        -60
+      ]
+    },
+    "flt_1d_3": {
+      "slot_hdr4": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "comp_len": 30,
+      "uncomp_len": 40,
+      "vtype": 2,
+      "ndims": 1,
+      "dims": [
+        3
+      ],
+      "payload_len": 24,
+      "decoded_flts": [
+        1.5,
+        -2.25,
+        3.75
+      ]
+    },
+    "str_1d_3": {
+      "slot_hdr4": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "comp_len": 39,
+      "uncomp_len": 39,
+      "vtype": 3,
+      "ndims": 1,
+      "dims": [
+        3
+      ],
+      "payload_len": 23,
+      "decoded_strs": [
+        "hello",
+        "あいう",
+        ""
+      ]
+    }
+  }
+}

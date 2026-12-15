@@ -198,8 +198,11 @@ class CmdHarness(Compositor):
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x100)
         for kw, typ in kw_types.items():
             self.u.mem_write(self.DATA + 0x100 + kw, bytes([typ]))
-        self.e.p32(self.DATA + 0x500 + cmd_id * 4, self.DATA + 0x100)
-        self.e.p32(self.DATA + 0x600 + cmd_id * 4, self.DATA + 0x200)
+        # The per-command keyword tables are indexed by the engine's own command number, which
+        # the 2014 set shifted for every command from 77 on (`game_map.game_command`).
+        table_id = game_map.game_command(cmd_id) if GAME else cmd_id
+        self.e.p32(self.DATA + 0x500 + table_id * 4, self.DATA + 0x100)
+        self.e.p32(self.DATA + 0x600 + table_id * 4, self.DATA + 0x200)
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
         self.u.mem_write(self.DATA + 0x2000, bytes(recs))
         self.e.p32(self.CTX + 0x8018, self.DATA + 0x3000)

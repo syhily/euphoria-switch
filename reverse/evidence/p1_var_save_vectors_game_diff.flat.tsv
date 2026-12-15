@@ -1,0 +1,9 @@
+differing_leaves	1
+leaves.0.path	"varinfo.strtype.empty.errors"
+leaves.0.sdk	[["0x45cb10",101450]]
+leaves.0.game	[["0x45eef0",101450]]
+twins.varact	"0x44d3b8"
+twins.varinfo	"0x44ed04"
+twins.save_serializer	"0x446a6c"
+twins.slot_table	"0x7db9c0"
+twins.slot_cursor	"0x7dcac0"

@@ -363,14 +363,16 @@ def iat_slot(sdk_slot):
 
 # --- Command handler table -------------------------------------------------------------------
 #
-# Both startups fill a command-handler table with `mov [slot], imm32` instructions (the SDK's
-# static initialiser around 0x4546xx, the game's around 0x4560xx). The tables have the same
-# shape — 90 entries, the same gaps (commands without handlers) and the same stub entries —
-# so slot j of the SDK table pairs with slot j of the game's. Known pairs cross-check the
-# alignment (CG, CGACT, CGEND, CGINFO, SAVE, WINDOW and every shape-paired handler).
+# Both startups fill the command-handler tables with `mov [slot], imm32` instructions (the SDK's
+# static initialiser around 0x4546xx, the game's around 0x4560xx). The tables are indexed by the
+# handler's own `mov eax, cmd_id`, so each game entry's command id is known; the 2014 command set
+# inserts one command (id 77, a 17-keyword handler) and appends another (id 99), so every SDK
+# command from 77 on lives one slot later in the game. Witness: each handler's keyword structure —
+# the sequence of `arg_types[kw]` bytes it tests — is identical (or extended by a few 2014
+# keywords) at the mapped slot.
 
 _SDK_HANDLER_BASE, _GAME_HANDLER_BASE = 0x788BA0, 0x78A940
-_HANDLER_TABLE = {}
+INSERTED_COMMANDS = (77,)  # game command ids with no 0.474 counterpart (before the tail)
 
 
 def _table_writes(img, lo, hi):
@@ -387,28 +389,104 @@ def _table_writes(img, lo, hi):
     return out
 
 
+def _handler_cmd_id(img, va):
+    """The command id a handler announces (`mov eax, cmd_id` before its first call)."""
+    for _, m, o, _ in _disasm(img, va, 0x40):
+        if m == "call":
+            break
+        if m == "mov" and o.startswith("eax, 0x"):
+            imm = int(o.split(" ")[1], 16)
+            return imm if imm < 0x80 else None
+    return None
+
+
+def _keyword_structure(img, va, arg_types_base, end):
+    """The `arg_types[kw]` bytes the handler tests, in code order."""
+    import re
+
+    seq = []
+    pattern = f"{arg_types_base:#x}"[:-1] + r"([0-9a-f])\]"
+    for _, _, o, _ in _disasm(img, va, end - va):
+        for g in re.findall(pattern, o):
+            seq.append(int(g, 16))
+    return seq
+
+
+def _is_subsequence(small, big):
+    it = iter(big)
+    return all(x in it for x in small)
+
+
+def handler_tables():
+    """`(sdk_rows, game_rows)`: `[(cmd_id, handler)]` per table entry in slot order (the table is
+    indexed by command id; every handler that announces `mov eax, cmd_id` agrees with its slot)."""
+    if "handler_tables" not in _CACHE:
+        sdk, game = _images()
+        out = []
+        for img, base, hi in ((sdk, _SDK_HANDLER_BASE, 0x180), (game, _GAME_HANDLER_BASE, 0x1A0)):
+            writes = _table_writes(img, base, base + hi)
+            rows = []
+            for slot in sorted(writes):
+                cmd = (slot - base) // 4
+                announced = _handler_cmd_id(img, writes[slot][1])
+                if announced is not None and announced != cmd:
+                    raise KeyError(f"handler {writes[slot][1]:#x} in slot {cmd} announces command {announced}")
+                rows.append((cmd, writes[slot][1]))
+            out.append(rows)
+        _CACHE["handler_tables"] = tuple(out)
+    return _CACHE["handler_tables"]
+
+
+def game_command(sdk_cmd):
+    """The game command id of 0.474 command `sdk_cmd` (the 2014 set inserts command 77)."""
+    return sdk_cmd + sum(1 for inserted in INSERTED_COMMANDS if inserted <= sdk_cmd)
+
+
 def handler_table():
-    """`{sdk_handler: game_handler}` for every command, from the startup handler tables."""
+    """`{sdk_handler: game_handler}` for every 0.474 command, by command id through the two
+    startup handler tables; the keyword-structure witness must hold for every handler that
+    tests at least two keywords."""
     if "handlers" not in _CACHE:
         sdk, game = _images()
-        s = _table_writes(sdk, _SDK_HANDLER_BASE - 0x28, _SDK_HANDLER_BASE + 0x180)
-        g = _table_writes(game, _GAME_HANDLER_BASE - 0x28, _GAME_HANDLER_BASE + 0x1A0)
-        # Every SDK slot exists at the same offset in the game table; the 2014 runtime may add
-        # commands at the end (`extra`), never remove or move one.
-        missing = [k for k in s if k - _SDK_HANDLER_BASE + _GAME_HANDLER_BASE not in g]
-        if missing or min(g) - _GAME_HANDLER_BASE != min(s) - _SDK_HANDLER_BASE:
-            raise KeyError(f"handler tables have different slot layouts: {missing}")
-        table = {}
-        for slot in s:
-            table[s[slot][1]] = g[slot - _SDK_HANDLER_BASE + _GAME_HANDLER_BASE][1]
-        table["extra"] = {f"{k:#x}": f"{g[k][1]:#x}" for k in g if k - _GAME_HANDLER_BASE + _SDK_HANDLER_BASE not in s}
-        # Alignment witnesses: pairs established independently of the table.
-        for sdk_fn, game_fn in ((0x42041C, 0x420900), (0x426FD4, 0x426A20), (0x437400, 0x436F14), (0x437600, 0x437114),
-                                (0x444DA8, 0x445CCC), (0x41FF10, 0x4203F4), (0x4905C0, 0x445BF0)):
-            if table.get(sdk_fn) != game_fn:
-                raise KeyError(f"handler table alignment witness {sdk_fn:#x} -> {table.get(sdk_fn):#x} != {game_fn:#x}")
+        sdk_rows, game_rows = handler_tables()
+        from map_normalized import function_starts
+
+        sdk_starts, game_starts = sorted(function_starts(sdk)), sorted(function_starts(game))
+
+        def extent(starts, va):
+            following = [x for x in starts if x > va]
+            return min(following[0] if following else va + 0x2000, va + 0x2000)
+
+        game_by_cmd = dict(game_rows)
+        table, structure_verdicts = {}, {}
+        for cmd, sdk_fn in sdk_rows:
+            game_cmd = game_command(cmd)
+            game_fn = game_by_cmd[game_cmd]
+            structure = _keyword_structure(sdk, sdk_fn, 0x660CA0, extent(sdk_starts, sdk_fn))
+            got = _keyword_structure(game, game_fn, 0x662A40, extent(game_starts, game_fn))
+            if len(structure) < 2 and len(got) < 2:
+                verdict = "trivial"
+            elif got == structure:
+                verdict = "same"
+            elif len(got) >= len(structure) and len(got) - len(structure) <= 3 and _is_subsequence(structure, got):
+                verdict = "extended"
+            elif len(structure) >= len(got) and _is_subsequence(got, structure):
+                verdict = "reduced"
+            else:
+                verdict = "changed"
+            structure_verdicts[cmd] = verdict
+            table[sdk_fn] = game_fn
+        witnessed = sum(1 for v in structure_verdicts.values() if v in ("same", "extended"))
+        if witnessed < 40:
+            raise KeyError(f"only {witnessed} handlers witnessed the table alignment: {structure_verdicts}")
         _CACHE["handlers"] = table
+        _CACHE["handler_structure"] = structure_verdicts
     return _CACHE["handlers"]
+
+
+def handler_structure_verdicts():
+    handler_table()
+    return _CACHE["handler_structure"]
 
 
 def handler(sdk_handler):
@@ -420,10 +498,10 @@ def handler(sdk_handler):
 
 
 def handler_slots():
-    """`[(offset, sdk_handler, game_handler)]` per command slot, plus the game's extra slots."""
-    sdk, game = _images()
-    s = _table_writes(sdk, _SDK_HANDLER_BASE, _SDK_HANDLER_BASE + 0x180)
-    g = _table_writes(game, _GAME_HANDLER_BASE, _GAME_HANDLER_BASE + 0x1A0)
-    rows = [(k - _SDK_HANDLER_BASE, s[k][1], g[k - _SDK_HANDLER_BASE + _GAME_HANDLER_BASE][1]) for k in sorted(s)]
-    extra = [(k - _GAME_HANDLER_BASE, g[k][1]) for k in sorted(g) if k - _GAME_HANDLER_BASE >= 0x17C and k - _GAME_HANDLER_BASE + _SDK_HANDLER_BASE not in s]
+    """`([(sdk_cmd, sdk_handler, game_handler)], [(game_cmd, game_handler)])`: every 0.474 command
+    with its game twin, and the game commands without a 0.474 counterpart."""
+    sdk_rows, game_rows = handler_tables()
+    rows = [(cmd, sdk_fn, handler(sdk_fn)) for cmd, sdk_fn in sdk_rows]
+    mapped = {game_command(c) for c, _ in sdk_rows}
+    extra = [(cmd, fn) for cmd, fn in game_rows if cmd not in mapped]
     return rows, extra
