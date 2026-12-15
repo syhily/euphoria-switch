@@ -33,6 +33,7 @@ SDK_FUNCTIONS = [
     # pointer-reached kernels and table-dispatched handlers (compositor masks, presenter, CG, CGINFO)
     0x402F40, 0x4148F8, 0x402A48, 0x40D040, 0x457C44, 0x429ECC, 0x42041C, 0x437600, 0x435AC4,
     0x43605C, 0x437019, 0x421911, 0x408320, 0x426B68, 0x426C74, 0x453650,
+    0x449F14,  # TASKEND unlink (scheduler suite)
 ]
 
 

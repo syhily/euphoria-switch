@@ -1,0 +1,89 @@
+{
+  "base_order": [
+    "C",
+    "B",
+    "A"
+  ],
+  "wait_frames": {
+    "frames": [
+      {
+        "wait_before": 2,
+        "order": [
+          "C",
+          "A"
+        ],
+        "wait_after": 1
+      },
+      {
+        "wait_before": 1,
+        "order": [
+          "C",
+          "B",
+          "A"
+        ],
+        "wait_after": 0
+      },
+      {
+        "wait_before": 0,
+        "order": [
+          "C",
+          "B",
+          "A"
+        ],
+        "wait_after": 0
+      }
+    ]
+  },
+  "click_wait": {
+    "order": [
+      "C",
+      "A"
+    ],
+    "waiting_task_remains_current": false
+  },
+  "frame_timestamp_skip": {
+    "order": [
+      "C",
+      "A"
+    ],
+    "skipped": "B",
+    "global_timestamp": [
+      2,
+      0
+    ]
+  },
+  "taskend_unlink": {
+    "head": "A",
+    "after_head": "C",
+    "count": 2
+  },
+  "new_task_first_run": {
+    "order": [
+      "C",
+      "B",
+      "A",
+      "D"
+    ],
+    "insertion": "head",
+    "first_run": "end of the current scheduler pass after older tasks"
+  },
+  "twins": {
+    "loop": "0x4042b8",
+    "taskend_unlink": "0x44b268",
+    "ret0_stubs": [
+      "0x404648",
+      "0x5703d8"
+    ],
+    "qpc_stub": "0x5703a8",
+    "globals": {
+      "0x596700": "0x597700",
+      "0x7e0158": "0x7e40f8",
+      "0x7e015c": "0x7e40fc",
+      "0x7e0274": "0x7e4214",
+      "0x7e0288": "0x7e4228",
+      "0x7e04c4": "0x7e4474",
+      "0x7e04c8": "0x7e4478",
+      "0x7e05e8": "0x7e459c"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+ "base_order": {
+  "identical": true
+ },
+ "wait_frames": {
+  "identical": true
+ },
+ "click_wait": {
+  "identical": true
+ },
+ "frame_timestamp_skip": {
+  "identical": true
+ },
+ "taskend_unlink": {
+  "identical": true
+ },
+ "new_task_first_run": {
+  "identical": true
+ },
+ "identical_cases": 6
+}

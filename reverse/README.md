@@ -61,6 +61,7 @@ python scripts/run_cpu_blend_grid.py --game     # the same grid on game/euphoria
 python scripts/blend_reference.py    # integer reference of every 0.474 blend kernel; exits non-zero on any evidence mismatch
 python scripts/run_render_compositor.py --game   # the ten compositor cases (Z/reinsert, visibility/occluder, nested groups, clipping/sub-dirty, CG FILE+SX+SY, blend modes, masked jobs, odd surfaces, CGACT mask ops) on game/euphoriaHD.exe -> render_compositor_vectors_game.json + render_compositor_vectors_game_diff.json
 python scripts/run_render_dirty.py --game   # dirty-rect propagation / touch on game/euphoriaHD.exe, every address and displacement resolved through scripts/game_map.py from the generated maps -> render_dirty_vectors_game.json + render_dirty_vectors_game_diff.json
+python scripts/run_scheduler_vectors.py --game   # scheduler loop / WAIT / click wait / timestamp skip / TASKEND unlink / new task on game/euphoriaHD.exe, addresses and globals through game_map.py -> scheduler_vectors_game.json + scheduler_vectors_game_diff.json
 python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT variant -> evidence/rectpaint_flag_vectors.json (also cpu_blend_transition.tsv from run_cpu_blend_grid.py: CGACT TRANSITION kernel for every SET)
 python scripts/flatten_evidence.py   # evidence/*.json -> <name>.flat.tsv (path<TAB>value) for Rust include_str! readers
 python scripts/check_evidence_links.py   # non-zero when an evidence file has no Rust consumer or a 0474/unicorn test carries hand-copied expectations
