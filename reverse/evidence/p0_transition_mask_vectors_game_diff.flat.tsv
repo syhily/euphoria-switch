@@ -1,0 +1,5 @@
+lut_and_polarity.identical	true
+mid_channel_and_ctor_defaults.identical	true
+identical_cases	2
+twins.lut	"0x768e00"
+twins.image_ctor	"0x45e9c4"

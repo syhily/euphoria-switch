@@ -1264,6 +1264,32 @@ mod mask_transition_tests {
     use super::*;
     use crate::surface::composite::{blend_channel_shader, mul255};
 
+    /// `p0_transition_mask_vectors_game.json` against the SDK run: every leaf identical (the
+    /// transition LUT the game build's compositor builds at `0x768e00`, 17 920 entries exact
+    /// against the integer reference, the masked jobs' per-channel reads, the image constructor's
+    /// defaults and CG[MID]'s byte-0 copy) and the diff report says so for both suites.
+    #[test]
+    fn transition_mask_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p0_transition_mask_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p0_transition_mask_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p0_transition_mask_vectors_game_diff.flat.tsv"
+        ));
+        for case in ["lut_and_polarity", "mid_channel_and_ctor_defaults"] {
+            assert_eq!(get(&diff, &format!("{case}.identical")), "true", "{case}");
+        }
+        assert_eq!(get(&diff, "identical_cases"), "2");
+    }
+
     /// `reverse/evidence/p0_transition_mask_vectors.json` `lut_and_polarity` (real `0x421911`
     /// LUT at `0x767060`, 17 920 entries verified against the integer reference, and the
     /// composed 4-pixel row for mask blue 0/64/128/255 with the source (220,200,180) over the

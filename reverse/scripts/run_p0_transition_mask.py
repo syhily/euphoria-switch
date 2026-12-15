@@ -1,9 +1,33 @@
 #!/usr/bin/env python3
-"""P0.1 Unicorn differential for 0.474 CG[T/TID/TA] mask transitions & CG[MID] channel."""
+"""P0.1 Unicorn differential for 0.474 CG[T/TID/TA] mask transitions & CG[MID] channel: the LUT the
+compositor builds (`0x767060`) against the integer reference for every T x TA x A, the masked jobs
+`0x66`/`0x68` per-channel reads, and the image constructor's defaults plus CG[MID]'s byte-0 copy.
+
+`--game` runs the same cases on game/euphoriaHD.exe through the compositor twin (LUT `0x768e00`,
+the masked kernel's operand pair; ctor `0x45e9c4`; image fields +8). Output
+`p0_transition_mask_vectors{_game}.json` and `p0_transition_mask_vectors_game_diff.json`.
+"""
 import json
 import struct
+import sys
 from common import EVIDENCE_ROOT
-from uc_compositor import Compositor
+
+GAME = "--game" in sys.argv
+if GAME:
+    import game_map
+    from uc_compositor_game import Compositor
+
+    LUT = game_map.displacement(0x402F40, 0x767060)
+    CTOR = game_map.game_function(0x45C7D4)
+    LIVE_A, T, TA, FLAG, LIVE_E, W, H = 0x80, 0x82, 0x84, 0x86, 0x89, 0x78, 0x7C
+    for sdk, game in ((0x78, LIVE_A), (0x7A, T), (0x7C, TA), (0x7E, FLAG), (0x81, LIVE_E), (0x70, W), (0x74, H)):
+        assert game_map.paired(0x421911, sdk, game) or game_map.paired(0x42041C, sdk, game), (hex(sdk), hex(game))
+else:
+    from uc_compositor import Compositor
+
+    LUT, CTOR = 0x767060, 0x45C7D4
+    LIVE_A, T, TA, FLAG, LIVE_E, W, H = 0x78, 0x7A, 0x7C, 0x7E, 0x81, 0x70, 0x74
+SUFFIX = "_game" if GAME else ""
 
 
 def expected_lut(t, ta, layer_a):
@@ -39,7 +63,7 @@ def case_lut_and_polarity():
                 c.add_node("S", "W", 4, 1, z=20, pixels=[[220, 200, 180, 255]] * 4, flag7e=0, alpha=la, mask_name="M", ta=t, t_param=ta)
                 c.mark_full_dirty("W")
                 px, _ = c.compose("W")
-                actual_lut = list(struct.unpack("<256i", c.u.mem_read(0x767060, 1024)))
+                actual_lut = list(struct.unpack("<256i", c.u.mem_read(LUT, 1024)))
                 ref_lut = expected_lut(t, ta, la)
                 assert actual_lut == ref_lut, (t, ta, la, actual_lut[:8], ref_lut[:8])
                 checked_entries += 256
@@ -80,16 +104,16 @@ def case_mid_channel_and_ctor_defaults():
     # Verify real 0x45c7d4 image ctor defaults and real CG[MID=...] byte-0 (B channel) copy.
     c = Compositor()
     node = c.alloc(0x40, fill=0)
-    c.e.cdecl(0x45C7D4, [node])
+    c.e.cdecl(CTOR, [node])
     img = c.r32(node + 0x34)
     defaults = {
-        "live_e": c.u.mem_read(img + 0x81, 1)[0],
-        "live_a": struct.unpack("<h", c.u.mem_read(img + 0x78, 2))[0],
-        "t_7a": struct.unpack("<h", c.u.mem_read(img + 0x7A, 2))[0],
-        "ta_7c": struct.unpack("<h", c.u.mem_read(img + 0x7C, 2))[0],
-        "flag7e": c.u.mem_read(img + 0x7E, 1)[0],
-        "w": c.i32(img + 0x70),
-        "h": c.i32(img + 0x74),
+        "live_e": c.u.mem_read(img + LIVE_E, 1)[0],
+        "live_a": struct.unpack("<h", c.u.mem_read(img + LIVE_A, 2))[0],
+        "t_7a": struct.unpack("<h", c.u.mem_read(img + T, 2))[0],
+        "ta_7c": struct.unpack("<h", c.u.mem_read(img + TA, 2))[0],
+        "flag7e": c.u.mem_read(img + FLAG, 1)[0],
+        "w": c.i32(img + W),
+        "h": c.i32(img + H),
     }
     assert defaults == {"live_e": 1, "live_a": 256, "t_7a": 256, "ta_7c": 0, "flag7e": 0, "w": 1, "h": 1}, defaults
 
@@ -111,9 +135,16 @@ def main():
         "lut_and_polarity": case_lut_and_polarity(),
         "mid_channel_and_ctor_defaults": case_mid_channel_and_ctor_defaults(),
     }
-    dst = EVIDENCE_ROOT / "p0_transition_mask_vectors.json"
+    dst = EVIDENCE_ROOT / f"p0_transition_mask_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
+    if GAME:
+        sdk = json.loads((EVIDENCE_ROOT / "p0_transition_mask_vectors.json").read_text())
+        report = {k: {"identical": sdk[k] == json.loads(json.dumps(v))} for k, v in out.items()}
+        report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
+        report["twins"] = {"lut": hex(LUT), "image_ctor": hex(CTOR)}
+        (EVIDENCE_ROOT / "p0_transition_mask_vectors_game_diff.json").write_text(json.dumps(report, indent=1) + "\n")
+        print(f"p0 transition/mask vectors game vs sdk: {report['identical_cases']}/{len(report) - 2} identical")
     print(json.dumps(out, indent=2))
     print(f"p0 transition/mask vectors: 2/2 suites passed ({out['lut_and_polarity']['total_lut_entries_verified']} LUT entries exact) -> {dst}")
 

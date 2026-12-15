@@ -143,6 +143,7 @@ def main(argv):
     0x437374, 0x44D3C8,  # CG-family sub-dispatcher (CGEND follows it), CGINFO value read
     0x4599F8,  # D3D presenter sampler/state programming (sampler suite)
     0x445B34,  # SAVE slot serializer (thumbnail branch)
+    0x45C7D4,  # image constructor (transition-mask suite)
     ]
     seen, order = set(), []
     for va in wanted:
