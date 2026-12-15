@@ -1,34 +1,50 @@
 use super::*;
 
-pub(super) fn reference(dst: &mut [u8], src: &[u8], mask: &[u8], t: i64, ta: i64) {
-    let t = t.clamp(0, 256) as i32;
-    let raw = if t <= 0 {
-        0
-    } else if t >= 256 {
-        256
-    } else {
-        let ta = ta.clamp(0, 256) as i32;
-        let m = i32::from(mask[2]);
-        if ta >= 256 {
-            if m < 256 - t {
-                0
-            } else {
-                256
-            }
+pub(super) fn reference(
+    dst: &mut [u8],
+    src: &[u8],
+    mask: &[u8],
+    t: i64,
+    ta: i64,
+    layer_alpha: i64,
+) {
+    // Job `0x66` (`0x402f40`) reads every mask channel byte for an opaque layer; the alpha
+    // jobs (`0x68`), the threshold path (softness 256) and the uniform fade read byte 0
+    // (blue) for every channel (`p0_transition_mask_vectors.json`). Pixels here are RGBA, so
+    // the per-channel read maps channel i to mask byte i and the blue-only read to byte 2.
+    let per_channel = layer_alpha >= 256 && ta > 0 && ta < 256;
+    let weight = |m: i32| -> f64 {
+        let t = t.clamp(0, 256) as i32;
+        let raw = if t <= 0 {
+            0
+        } else if t >= 256 {
+            256
         } else {
-            let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
-            (v.min(255) + 1).max(0)
+            let ta = ta.clamp(0, 256) as i32;
+            if ta >= 256 {
+                if m < 256 - t {
+                    0
+                } else {
+                    256
+                }
+            } else {
+                let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
+                (v.min(255) + 1).max(0)
+            }
+        };
+        if raw <= 1 {
+            0.0
+        } else {
+            (f64::from(raw.min(256)) / 256.0 * 255.0).round() / 255.0
         }
     };
-    let eff = if raw <= 1 {
-        0.0
-    } else {
-        (f64::from(raw.min(256)) / 256.0 * 255.0).round() / 255.0
-    };
-    let a = (f64::from(src[3]) * eff).round() / 255.0;
-    for (i, d) in dst.iter_mut().enumerate() {
-        let source = if i == 3 { a * 255.0 } else { f64::from(src[i]) };
-        *d = (f64::from(*d) * (1.0 - a) + source * a)
+    // Neither masked job writes alpha (`render_compositor_vectors` `opaque_dst_alpha_200`).
+    for i in 0..3 {
+        let m = if per_channel { i } else { 2 };
+        let eff = weight(i32::from(mask[m]));
+        let a = (f64::from(src[3]) * eff).round() / 255.0;
+        let d = &mut dst[i];
+        *d = (f64::from(*d) * (1.0 - a) + f64::from(src[i]) * a)
             .round()
             .clamp(0.0, 255.0) as u8;
     }

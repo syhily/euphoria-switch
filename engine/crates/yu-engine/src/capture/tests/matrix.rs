@@ -608,6 +608,7 @@ impl Model {
                                     &mask[(y * 2 + x) as usize],
                                     t,
                                     ta,
+                                    self.group_alpha,
                                 );
                             } else {
                                 reference_over(dst, source, self.group_alpha);
@@ -682,7 +683,7 @@ impl Model {
                             self.scale,
                             self.linear,
                         );
-                        transition::reference(dst, &source, &mask, t, ta);
+                        transition::reference(dst, &source, &mask, t, ta, self.alpha[1]);
                     } else {
                         blend::reference(dst, &source, self.alpha[1], self.mode);
                     }
@@ -841,7 +842,7 @@ impl Model {
                                     if flip { scale } else { (1, 1) },
                                     self.linear,
                                 );
-                                transition::reference(&mut pixel, &source, &mask, t, ta);
+                                transition::reference(&mut pixel, &source, &mask, t, ta, alpha);
                             } else {
                                 blend::reference(&mut pixel, &source, alpha, mode);
                             }

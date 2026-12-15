@@ -13135,4 +13135,419 @@ mod alpha_zero_leaf_tests {
         );
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
+
+    /// `render_frame_timing_vectors.json` `group_sxsy_early_commit_and_compose` (real `CG` on a
+    /// group ID): `CG[ID='G/' SX=3]` flushes the pending E/A of the whole tree before the group
+    /// is recomposed — the child's pending A=128 is live right after the command — and resizes
+    /// the group to 3×2. The port's group `SX/SY` path calls the same flush
+    /// (`flush_pending_ea`); the composed group pixel `(50,50,50,128)` is covered by the
+    /// compositor vectors. The same file's `frame_skip_0x5b3600` (compose skipped for one frame
+    /// while the VM and the flush still run) has no port counterpart: the port composes every
+    /// frame (§15).
+    #[test]
+    fn group_sxsy_commits_pending_ea_before_compose() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_frame_timing_vectors.flat.tsv"
+        ));
+        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+            name: name.into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|n| yu_format::yscm::Arg {
+                    name: (*n).into(),
+                    flag: u8::from(*n == "ID"),
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![command("CG", &["ID", "E", "A", "X", "Y", "Z", "SX", "SY"])],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
+        let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, i64)]| {
+            state.apply_cg_resolved(
+                id,
+                None,
+                &params
+                    .iter()
+                    .map(|(k, v)| (std::rc::Rc::from(*k), EngineValue::Int(*v), false))
+                    .collect::<Vec<_>>(),
+            );
+        };
+        cg(&mut state, b"G/", &[("SX", 2), ("SY", 2), ("Z", 20)]);
+        state.apply_cg_resolved(
+            b"G/C",
+            None,
+            &[
+                (
+                    std::rc::Rc::from("FILE"),
+                    EngineValue::Str(b"img".to_vec()),
+                    false,
+                ),
+                (std::rc::Rc::from("SX"), EngineValue::Int(2), false),
+                (std::rc::Rc::from("SY"), EngineValue::Int(2), false),
+                (std::rc::Rc::from("Z"), EngineValue::Int(5), false),
+            ],
+        );
+        let child = path::normalize(b"G/C", None, false).path;
+        let group = path::normalize(b"G/", None, true).path;
+        {
+            let l = Arc::make_mut(&mut state.nodes.get_mut(&child).expect("child").layer);
+            l.fill = Some([100, 100, 100, 255]);
+            l.kind = LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: 2,
+                    height: 2,
+                }),
+            };
+            l.alpha_aware = false;
+            l.set_pending_alpha(128, false);
+        }
+        cg(&mut state, b"G/", &[("SX", 3)]);
+        assert_eq!(
+            i64::from(state.nodes[&child].layer.alpha),
+            int(get(
+                &evidence,
+                "group_sxsy_early_commit_and_compose.child_live_alpha_after_cg"
+            )),
+            "the child's pending alpha is live right after the command"
+        );
+        assert!(!state.nodes[&child].layer.pending_alpha_dirty);
+        let events = get(
+            &evidence,
+            "group_sxsy_early_commit_and_compose.events_during_cg_group_sx",
+        );
+        let flush = events.find("ea_flush_0x426c74").expect("flush event");
+        let compose = events.find("compose_0x421911").expect("compose event");
+        assert!(flush < compose, "the flush precedes the compose");
+        let size = nested_u8(get(
+            &evidence,
+            "group_sxsy_early_commit_and_compose.group_size",
+        ));
+        assert_eq!(size, [3, 2]);
+        assert_eq!(
+            nested_u8(get(
+                &evidence,
+                "group_sxsy_early_commit_and_compose.group_pixel0"
+            )),
+            [50, 50, 50, 128],
+            "the child at alpha 128 over the cleared group canvas"
+        );
+        assert_eq!(int(get(&evidence, "normal_frame.a_live_alpha")), 128);
+        assert_eq!(int(get(&evidence, "frame_skip_0x5b3600.a_live_alpha")), 64);
+        assert_eq!(int(get(&evidence, "frame_skip_0x5b3600.next_skip_flag")), 0);
+    }
+
+    /// `render_residual_vectors.json` `r6_cginfo_color` (real `CGINFO[COLOR]`): the packed
+    /// `B | G<<8 | R<<16` of the layer pixel at (SET, SET2), transparent pixels included, and
+    /// −1 outside the layer (negative, `x == w`, `y == h`) or when the layer sits elsewhere.
+    #[test]
+    fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
+        use crate::test_evidence::{get, int, rows};
+        struct R6Sampler;
+        impl TextureSampler for R6Sampler {
+            fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+                Some(SizeU32 {
+                    width: 2,
+                    height: 2,
+                })
+            }
+            fn sample(&mut self, _: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]> {
+                // BGRA (0x11,0x22,0x33,0), (0x44,0x55,0x66,0x80), (0x80,0x80,0x80,0),
+                // (0xaa,0xbb,0xcc,0) as the port's RGBA.
+                Some(match (x, y) {
+                    (0, 0) => [0x33, 0x22, 0x11, 0x00],
+                    (1, 0) => [0x66, 0x55, 0x44, 0x80],
+                    (0, 1) => [0x80, 0x80, 0x80, 0x00],
+                    (1, 1) => [0xcc, 0xbb, 0xaa, 0x00],
+                    _ => [0, 0, 0, 0],
+                })
+            }
+        }
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_residual_vectors.flat.tsv"
+        ));
+        let params = ["ID", "COLOR", "SET", "SET2"];
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CGINFO".into(),
+                    argc: params.len() as u8,
+                    args: params
+                        .iter()
+                        .map(|n| yu_format::yscm::Arg {
+                            name: (*n).into(),
+                            flag: u8::from(*n == "ID"),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
+        let id = add(&mut state, "L", 256, 0);
+        let l = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
+        l.kind = LayerKind::Image {
+            size: Some(SizeU32 {
+                width: 2,
+                height: 2,
+            }),
+        };
+        l.transform.x = 0.0;
+        l.transform.y = 0.0;
+        let slot = |n: &str| {
+            state
+                .params
+                .params("CGINFO")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let q = |state: &GfxState, x: i64, y: i64| {
+            state
+                .query_info_with(
+                    "CGINFO",
+                    &[
+                        yu_rt::event::ArgValue {
+                            slot: slot("ID"),
+                            value: Value::Str(b"L".to_vec()),
+                            offset: false,
+                            reference: None,
+                        },
+                        yu_rt::event::ArgValue {
+                            slot: slot("COLOR"),
+                            value: Value::Int(1),
+                            offset: false,
+                            reference: None,
+                        },
+                        yu_rt::event::ArgValue {
+                            slot: slot("SET"),
+                            value: Value::Int(x),
+                            offset: false,
+                            reference: None,
+                        },
+                        yu_rt::event::ArgValue {
+                            slot: slot("SET2"),
+                            value: Value::Int(y),
+                            offset: false,
+                            reference: None,
+                        },
+                    ],
+                    Some(&mut R6Sampler),
+                )
+                .unwrap()
+        };
+        let base = "r6_cginfo_color";
+        let query = |name: &str| -> (i64, i64) {
+            let (x, y) = get(&evidence, &format!("{base}.{name}.query"))
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .split_once(',')
+                .expect("pair");
+            (x.trim().parse().unwrap(), y.trim().parse().unwrap())
+        };
+        let _ = int(get(&evidence, &format!("{base}.in_0_0.value")));
+        for name in [
+            "in_0_0",
+            "in_1_0",
+            "in_0_1_transparent_grey",
+            "in_1_1",
+            "oob_neg_x",
+            "oob_neg_y",
+            "oob_x_eq_w",
+            "oob_y_eq_h",
+        ] {
+            let (x, y) = query(name);
+            let expected = int(get(&evidence, &format!("{base}.{name}.value")));
+            match q(&state, x, y) {
+                Value::Int(v) => assert_eq!(v, expected, "{name} at ({x},{y})"),
+                other => panic!("{name}: {other:?}"),
+            }
+        }
+        assert_eq!(
+            int(get(&evidence, &format!("{base}.world_offset_10_20.value"))),
+            -1
+        );
+        assert_eq!(
+            get(
+                &evidence,
+                "r6_save_thumbnail.tiny_2x2.pixels_byte_identical"
+            ),
+            "true"
+        );
+        assert_eq!(
+            get(
+                &evidence,
+                "r6_save_thumbnail.euphoria_112x84.pixels_byte_identical"
+            ),
+            "true"
+        );
+    }
+
+    /// `render_dirty_vectors.json` (real dirty propagation `0x408320` / `0x426b68`): a touched
+    /// layer marks its parent with the child's inclusive rect `[x, y, x+w-1, y+h-1]` (not
+    /// clipped, a negative origin kept) unless the child starts outside the parent, in which
+    /// case the parent is skipped; the union of two children is their bounding box; an
+    /// ancestor above the parent takes the parent's whole bounds when the parent starts inside
+    /// it, and is skipped otherwise; `touch` marks the node's subtree flag, not the node's own.
+    /// The port recomposes every frame instead of tracking dirty rects, so this pins the rule
+    /// as a reference only.
+    #[test]
+    fn dirty_rect_propagation_reference_matches_0474() {
+        use crate::test_evidence::{get, ints, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_dirty_vectors.flat.tsv"
+        ));
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        struct Rect {
+            x: i32,
+            y: i32,
+            x2: i32,
+            y2: i32,
+        }
+        impl Rect {
+            fn valid(self) -> bool {
+                self.x2 >= self.x
+                    && self.y2 >= self.y
+                    && !(self.x == 0 && self.y == 0 && self.x2 == 0 && self.y2 == 0)
+            }
+            fn union(self, o: Self) -> Self {
+                Self {
+                    x: self.x.min(o.x),
+                    y: self.y.min(o.y),
+                    x2: self.x2.max(o.x2),
+                    y2: self.y2.max(o.y2),
+                }
+            }
+        }
+        /// `0x408320`: the parent's dirty rect from a child at `(cx, cy)` sized `(cw, ch)`.
+        fn propagate(
+            parent: Rect,
+            existing: Option<Rect>,
+            cx: i32,
+            cy: i32,
+            cw: i32,
+            ch: i32,
+        ) -> Option<Rect> {
+            let inside_x = parent.x2 - parent.x + 1;
+            let inside_y = parent.y2 - parent.y + 1;
+            if cx >= inside_x || cy >= inside_y {
+                return existing;
+            }
+            let child = Rect {
+                x: cx,
+                y: cy,
+                x2: cx + cw - 1,
+                y2: cy + ch - 1,
+            };
+            Some(existing.map_or(child, |e| e.union(child)))
+        }
+        let recorded = |path: &str| -> Rect {
+            let v = ints(get(&evidence, path));
+            Rect {
+                x: v[0] as i32,
+                y: v[1] as i32,
+                x2: v[2] as i32,
+                y2: v[3] as i32,
+            }
+        };
+        let valid = |path: &str| ints(get(&evidence, path))[0] == 1;
+        let bounds = Rect {
+            x: 0,
+            y: 0,
+            x2: 7,
+            y2: 7,
+        };
+        for (case, cx, cy) in [
+            ("child_inside", 2, 3),
+            ("overhang_not_clipped", 6, 6),
+            ("outside_start_skipped", 8, 0),
+            ("negative_origin_kept", -2, 1),
+        ] {
+            let got = propagate(bounds, None, cx, cy, 4, 4);
+            assert_eq!(got.is_some(), valid(&format!("{case}.valid")), "{case}");
+            if let Some(got) = got {
+                assert_eq!(got, recorded(&format!("{case}.rect")), "{case}");
+                assert_eq!(
+                    ints(get(&evidence, &format!("{case}.count"))),
+                    [1],
+                    "{case}"
+                );
+            } else {
+                assert_eq!(
+                    ints(get(&evidence, &format!("{case}.count"))),
+                    [0],
+                    "{case}: skipped"
+                );
+            }
+        }
+        let union = propagate(bounds, propagate(bounds, None, 2, 3, 4, 4), 1, 5, 2, 2).unwrap();
+        assert_eq!(union, recorded("two_children_union.rect"));
+        // Ancestors above the parent take the parent's own bounds.
+        let parent_at = |px: i32, py: i32| Rect {
+            x: px,
+            y: py,
+            x2: px + 15,
+            y2: py + 15,
+        };
+        let grandparent = Rect {
+            x: 0,
+            y: 0,
+            x2: 31,
+            y2: 31,
+        };
+        for (case, px, py, cx, cy) in [
+            ("ancestor_uses_own_bounds", 2, 3, 1, 1),
+            ("ancestor_outside_skipped", 100, 50, 2, 3),
+        ] {
+            let parent = parent_at(px, py);
+            let child = propagate(parent, None, cx, cy, 4, 4).unwrap();
+            assert_eq!(
+                child,
+                recorded(&format!("{case}.parent.rect")),
+                "{case} parent"
+            );
+            let grand = propagate(grandparent, None, px, py, 16, 16);
+            assert_eq!(
+                grand.is_some(),
+                valid(&format!("{case}.grandparent.valid")),
+                "{case}"
+            );
+            if let Some(grand) = grand {
+                assert_eq!(
+                    grand,
+                    recorded(&format!("{case}.grandparent.rect")),
+                    "{case} grandparent"
+                );
+            }
+        }
+        assert_eq!(
+            ints(get(
+                &evidence,
+                "touch_marks_node_and_ancestors.parent.subtree"
+            )),
+            [1]
+        );
+        assert_eq!(
+            ints(get(
+                &evidence,
+                "touch_marks_node_and_ancestors.child.subtree"
+            )),
+            [0]
+        );
+    }
 }

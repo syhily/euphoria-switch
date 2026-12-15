@@ -34,6 +34,8 @@
 
 **进度（2026-12-15，证据消费者批次 4）**：链接检查 44 → 31 个 stem 已被 Rust 读取。新接入：`ea_lifecycle_vectors`（同 tick 重复 E、普通 CGACT 不刷新、帧刷新前序、组 ID CGACT 提前刷新 A,B,C,A、FILE 重绑保留 pending）、`ea_sequence_vectors`（CGINFO 读 live、相对 A 基于 live、COPY 保留目标 pending E、A/Z 写缺失层不建节点；`cg_alpha_operator_matrix`）、`cgact_command_vectors`（无操作坐标仅查层——端口此前报 unsupported，改为 verbose 空操作；带操作时坐标保持原值；SIZE/MEIDO 终结优先级；反向 RECTPAINT3 置标志）、`cgact_matrix_vectors`（RESIZE 5 例、SIZE2（分发器在 `0x5b34ec==0` 时走直连内核＝Legacy profile）、3×3@90°、MEIDO/SAIDO/AKARUSA/REVERSE、TRANSITION 63/127/200 与 ID→ID2→ID3）、`bno_command_vectors`（TEXT 单元格像素规则、9 次描边 blit 顺序——端口 `composite_offsets` 已改为 x=+1,0,−1 / y=−1,0,+1）。修正：X/Y 为 int64 字段（撤回上一批的 int32 回绕；harness 只读低 32 位）。新残留 §15 #12 `*=`/`/=` 复合运算（`ArgValue` 无算子字段，被用户 WIP 字面量冻结，现报未实现并跳过）、#13 文字单元越界整格拒绝（端口逐像素裁剪）。
 
+**进度（2026-12-15，证据消费者批次 5）**：链接检查 44 → 36 个 stem 已被 Rust 读取。新接入：`render_frame_timing_vectors`（rerun 标志——引擎在同一帧时间戳下重跑调度器，已运行任务被跳过、仅新任务运行、E/A 刷新一次；端口此前当作新逻辑帧让所有任务重跑并多刷新一次，已修正 `tick_frame`；组 `SX/SY` 提前提交）、`render_residual_vectors`（CGINFO COLOR 读像素/越界 −1；存档缩略图字节一致）、`p0_transition_mask_vectors`（LUT 17 920 项精确；**修正**：逐通道蒙版读仅用于不透明层（alpha 256），alpha<256 走 alpha 作业只读蓝通道——端口三处合成路径与矩阵模型此前对任何 alpha 都逐通道；alpha 通道不写）、`render_sampler_vectors`（呈现路径采样：默认 LINEAR/POINT mip ↔ `FilterKind::Linear`）、`render_dirty_vectors`（脏矩形传播规则作为参考；端口逐帧重合成）。新残留 §15 #14 `FPS[SKIP]` 帧跳过未实现、#15 GPU 过渡着色器仅读蓝通道。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

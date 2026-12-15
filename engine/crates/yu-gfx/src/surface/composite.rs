@@ -444,15 +444,29 @@ impl Composite {
                             let mx = i64::from(x + column as u32) - origin.0;
                             let my = i64::from(y + row) - origin.1;
                             let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
-                            let eff = crate::layer::mask_transition_alpha(
-                                mask[2],
-                                transition.t,
-                                transition.ta,
-                                transition.layer_a,
-                            );
-                            let coverage = mul255(src[3], eff);
-                            let result =
-                                blend_pixel_shader((*px).try_into().unwrap(), src, coverage, mode);
+                            // Job `0x66` (`0x402f40`) reads every mask channel byte for an
+                            // opaque layer; the alpha jobs (`0x68`, `0x4148f8`) and the
+                            // threshold / uniform paths read byte 0 (blue) for all channels
+                            // (`p0_transition_mask_vectors.json` `t128_ta64_a128` vs `_a256`).
+                            let per_channel = transition.layer_a >= 256
+                                && transition.ta > 0
+                                && transition.ta < 256;
+                            // Neither masked job writes alpha (`render_compositor_vectors`
+                            // `r2_mask_kernel_notes` `opaque_dst_alpha_200`): dst alpha is kept.
+                            let mut result = [px[0], px[1], px[2], px[3]];
+                            for c in 0..3 {
+                                // Port pixels are (R, G, B, A): channel c reads its own mask
+                                // byte, and the blue-only read is byte 2 (the engine's byte 0).
+                                let mask_byte = if per_channel { c } else { 2 };
+                                let eff = crate::layer::mask_transition_alpha(
+                                    mask[mask_byte],
+                                    transition.t,
+                                    transition.ta,
+                                    transition.layer_a,
+                                );
+                                let coverage = mul255(src[3], eff);
+                                result[c] = blend_channel_shader(px[c], src[c], coverage, mode);
+                            }
                             px.copy_from_slice(&result);
                             continue;
                         }

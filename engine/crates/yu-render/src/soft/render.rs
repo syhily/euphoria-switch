@@ -2520,10 +2520,14 @@ fn draw_image(
                 // `r2_mask_transition_tid_ta` / `r2_mask_kernel_notes`): the opaque job reads the
                 // mask byte of each colour channel when the softness is 1..255, every other case
                 // reads byte 0 (blue); the alpha channel is never written.
-                let per_channel = !pixel_alpha && mask.ta > 0 && mask.ta < 256;
+                // Per channel only for an opaque layer: a layer alpha below 256 takes the
+                // alpha job (`0x68`), which reads byte 0 for every channel
+                // (`p0_transition_mask_vectors.json` `t128_ta64_a128` vs `_a256`).
+                let per_channel =
+                    !pixel_alpha && mask.layer_a >= 256 && mask.ta > 0 && mask.ta < 256;
+                // Neither masked job writes alpha (pixels in engine order B, G, R, A).
                 let mut out = dst_px;
                 for c in 0..3 {
-                    // Pixels are stored in engine order (B, G, R, A): byte 0 is blue.
                     let engine_byte = if per_channel { c } else { 0 };
                     let coverage = mul255(
                         src[3],

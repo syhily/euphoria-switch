@@ -327,27 +327,31 @@ impl Scheduler {
         self.nodes.iter().any(|n| n.text_rest)
     }
 
+    /// One display frame. The engine's rerun flag (`[0x7e06c0]`, set by TASK creation at
+    /// `0x448a75`) loops the scheduler `0x404208` again *within the same frame*: a task whose
+    /// context timestamp equals the frame timestamp is skipped, so only tasks that have not run
+    /// yet this frame (the newly created one) run in the second pass, and the E/A flush
+    /// (`0x426c74`) happens once after the last pass (`render_frame_timing_vectors.json`
+    /// `rerun_flag_0x7e06c0`). The extra passes therefore share the frame stamp and the
+    /// `FrameStart`/`FrameEnd` pair.
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
         let mut report = ChainReport {
             profile: self.pump_profile.then(PumpProfile::default),
             ..Default::default()
         };
 
+        self.frame = self.frame.wrapping_add(1);
+        exec.begin_logical_frame(self.frame);
         loop {
             self.extra_frame = false;
-            self.frame = self.frame.wrapping_add(1);
-            exec.begin_logical_frame(self.frame);
             self.step_frame(exec, now_ms, &mut report);
-            exec.end_logical_frame(self.frame);
             report.logical_frames += 1;
 
-            if report.program_exit.is_some() {
-                break;
-            }
-            if !self.extra_frame {
+            if report.program_exit.is_some() || !self.extra_frame {
                 break;
             }
         }
+        exec.end_logical_frame(self.frame);
 
         if let Some(m) = self.nodes.iter().find(|n| n.main) {
             report.main_finished |= m.finished;
@@ -787,8 +791,16 @@ mod tests {
         }
     }
 
+    /// `render_frame_timing_vectors.json` `rerun_flag_0x7e06c0` (real loop `0x404208` with the
+    /// rerun flag set): the scheduler runs twice in one frame (`vm_runs = 2`) while a task that
+    /// already ran keeps the frame timestamp and is skipped, so only the tasks that have not run
+    /// yet are pumped; the wait checks are not repeated for the skipped tasks.
     #[test]
     fn profile_counts_waits_across_extra_frames_and_resets_at_tick_boundary() {
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_frame_timing_vectors.flat.tsv"
+        ));
         let mut s = Scheduler::new();
         s.spawn(seed("a"));
         s.spawn(seed("b"));
@@ -802,12 +814,14 @@ mod tests {
             .effects("a", vec![Effect::RequestExtraFrame]);
         s.set_pump_profile(true);
         let r = s.tick_frame(&mut exec, 99);
-        assert_eq!((r.logical_frames, r.tasks_stepped), (2, 2));
-        let profile = r.profile.unwrap();
         assert_eq!(
-            (profile.wait_checks, profile.blocked, profile.bursts),
-            (4, 2, 2)
+            i64::try_from(r.logical_frames).unwrap(),
+            int(get(&evidence, "rerun_flag_0x7e06c0.vm_runs")),
+            "two scheduler passes in one frame"
         );
+        assert_eq!((r.tasks_stepped, exec.count("a")), (1, 1), "a is not pumped twice");
+        let profile = r.profile.unwrap();
+        assert_eq!((profile.wait_checks, profile.blocked, profile.bursts), (2, 1, 1));
         let next = s.tick_frame(&mut exec, 100).profile.unwrap();
         assert_eq!((next.wait_checks, next.blocked, next.bursts), (2, 0, 2));
         s.set_pump_profile(false);

@@ -1846,6 +1846,86 @@ fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler {
 mod tests {
     use super::*;
 
+    /// `reverse/evidence/render_sampler_vectors.json` (the real Direct3D presentation path
+    /// `0x411afd` against a fake device): the Euphoria configuration (`cfg_mag = cfg_min = 1`,
+    /// `cfg_mip = 0`) selects LINEAR magnification/minification with POINT mip filtering, which
+    /// is the port's default `FilterKind::Linear` sampler (mipmaps off); configuration 0 is
+    /// POINT. Anisotropic filtering (2) has no port equivalent and maps to linear.
+    #[test]
+    fn sampler_filters_match_the_presentation_vectors() {
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/render_sampler_vectors.flat.tsv"
+        ));
+        let port_filter = |cfg: i64| match cfg {
+            0 => FilterKind::Point,
+            1 | 2 => FilterKind::Linear,
+            other => panic!("unknown filter config {other}"),
+        };
+        let engine_filter = |case: &str, state: &str| -> String {
+            let n = (0..)
+                .find(|i| {
+                    !evidence
+                        .iter()
+                        .any(|(p, _)| p == &format!("{case}.samplers.{i}.state"))
+                })
+                .unwrap_or(0);
+            (0..n)
+                .find(|&i| {
+                    get(&evidence, &format!("{case}.samplers.{i}.state")).trim_matches('"') == state
+                })
+                .map(|i| {
+                    get(&evidence, &format!("{case}.samplers.{i}.label"))
+                        .trim_matches('"')
+                        .to_string()
+                })
+                .expect("sampler state")
+        };
+        for case in [
+            "euphoria_default_mode2",
+            "mode3_hlsl",
+            "point_nomip",
+            "anisotropic_linear_mip",
+        ] {
+            let mag = int(get(&evidence, &format!("{case}.inputs.cfg_mag")));
+            let min = int(get(&evidence, &format!("{case}.inputs.cfg_min")));
+            let mip = int(get(&evidence, &format!("{case}.inputs.cfg_mip")));
+            let expected = |cfg: i64| match cfg {
+                0 => "POINT",
+                1 => "LINEAR",
+                2 => "ANISOTROPIC",
+                other => panic!("unknown filter config {other}"),
+            };
+            let mag_label = engine_filter(case, "MAGFILTER");
+            let min_label = engine_filter(case, "MINFILTER");
+            assert_eq!(
+                expected(mag),
+                mag_label,
+                "{case} MAGFILTER (port {:?})",
+                port_filter(mag)
+            );
+            assert_eq!(
+                expected(min),
+                min_label,
+                "{case} MINFILTER (port {:?})",
+                port_filter(min)
+            );
+            let mip_label = engine_filter(case, "MIPFILTER");
+            match mip {
+                -1 => assert_eq!(mip_label, "NONE", "{case}"),
+                0 => assert_eq!(mip_label, "POINT", "{case}"),
+                1 => assert_eq!(mip_label, "LINEAR", "{case} (no port mip filtering)"),
+                other => panic!("{case}: cfg_mip {other}"),
+            }
+            assert_eq!(int(get(&evidence, &format!("{case}.backbuffer_calls"))), 1);
+        }
+        assert_eq!(
+            get(&evidence, "anisotropic_linear_mip.samplers.0.label").trim_matches('"'),
+            "ANISOTROPIC",
+            "the port has no anisotropic sampler; linear stands in"
+        );
+    }
+
     #[test]
     fn blend_state_matches_backend_capabilities() {
         for mode in BlendMode::ALL {
