@@ -1706,7 +1706,7 @@ Scope and non-goals for this layer:
 | D3D device & sampler setup | `0x4599f8` | `0x45ba18` (byte-identical, 1 990 bytes; generator-paired) | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
 | `CG` normal `FILE+SX+SY` canvas | `0x42041c` | `0x420900` | `0xFF000000` fill + 1:1 top-left copy of loaded buffer |
 | `CGINFO[COLOR]` / `SAVE` thumbnail | `0x437600` / `0x445b34` | `0x437114` / `0x446a6c` | Local-coord `B\|G<<8\|R<<16` read; `0x600` header + pixels + zlib |
-| `DIALOG` / `_` text-out | `0x438b9c` / `0x44e138` | `0x438c9a` / `0x44f5f3` | `MessageBoxA` ordinals; formatted append with single-byte folding |
+| `DIALOG` / `_` text-out | `0x438b9c` / `0x44e138` | `0x438ad0` / `0x44f45c` (handler-table entries; the earlier hand notes `0x438c9a` / `0x44f5f3` were a mid-handler address and a neighbouring function) | `MessageBoxA` ordinals; formatted append with single-byte folding |
 | `WINDOW` / `WINDOWINFO` | `0x44e4f0` / `0x450130` | `0x44f814` / `0x4514a8` | Window struct fields, `CAPTION` string, per-field queries |
 | `MATH3D` | `0x440d50` | `0x441a2c` | Perspective projection with `1.28` position scale (`0x572570`) |
 
@@ -2613,7 +2613,7 @@ unmasked. Every harness therefore now creates its CPU through `common.new_uc()`,
   `123456792.0`, `0.3333333432674408`, `-10.800000190734863`. The rotation kernel `0x434a64` under
   `0x0000` draws nothing for 4×4 at 45° and `0x027F`/`0x037F` both copy source pixel 9 to (2,3).
 
-**DIALOG (`0x438b9c`, game `0x438c9a`, 21 sites) and `_` (`0x44e138`, game `0x44f5f3`, 3,775 sites) — `p0_dialog_underscore_vectors.json`**
+**DIALOG (`0x438b9c`, game `0x438ad0` — handler-table entry, the earlier note `0x438c9a` lies `+0x1ca` inside it —, 21 sites) and `_` (`0x44e138`, game `0x44f45c` — one command later in the 2014 table; the earlier note `0x44f5f3` is a neighbouring function —, 3,775 sites) — `p0_dialog_underscore_vectors.json`**
 
 - `DIALOG` maps keyword flags to Win32 `MessageBoxA` (`OK`=0, `OKCANCEL`=1, `YESNO`=4,
   `YESNOCANCEL`=3, precedence `INPUT > YESNOCANCEL > YESNO > OKCANCEL > OK`) and translates the Win32
