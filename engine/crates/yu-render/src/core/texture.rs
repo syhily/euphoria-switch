@@ -508,6 +508,8 @@ impl TextureStore {
         } else {
             self.alpha_channel.remove(key);
         }
+        self.resident_assets
+            .set_alpha_channel(std::rc::Rc::from(key), present);
     }
 
     /// Whether the decoded source of `key` carries an alpha channel: the 0.474 PNG decoder
@@ -2781,6 +2783,27 @@ mod tests {
             store.issues().is_empty(),
             "non-asset refs do not enter the missing list"
         );
+    }
+
+    #[test]
+    fn resident_assets_track_source_alpha_channel() {
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        let assets = store.resident_assets();
+        assert!(!assets.has_alpha_channel(b"movie"));
+
+        store.insert_rgba_with_alpha_channel(b"movie", 1, 1, vec![1, 2, 3, 4]);
+        assert!(assets.has_alpha_channel(b"movie"));
+        assert_eq!(
+            store.resolve_shared(b"movie").unwrap().rgba,
+            vec![1, 2, 3, 4]
+        );
+
+        store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 255]);
+        assert!(!assets.has_alpha_channel(b"movie"));
     }
 
     #[test]

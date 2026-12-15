@@ -46,7 +46,8 @@
 - G054h 已实现 `FPS[SKIP]`：每次 tick 消耗一次标志，复用旧输出，保留 `last_frame` 与 baked pending，Switch 只呈现实际合成帧；真实 Engine 用例证明跳过帧不清 dirty，下一帧重新合成。当前 RE 中的字格、CG 复合写入、Normal masked 与帧跳过 Open 项均已关闭。
 - G054i 已完成 `8136bf5` 候选的主要本地验收：固定 10,000 与增量 50,000、AOT/默认存读档、资源生命周期、长期 soak、normal/unfused/capped/capped+unfused 及默认解释器四场景全部一致；renderer ignored、engine ignored 与条件穷举通过。AOT 与默认完整包均已重建并核验，默认最终包 RomFS 存读档通过；后续发布级随机任务被终止，没有形成通过结果。
 - G054j 已同步 `15f092d`/`36e22dd` 的真实游戏二进制证据：软件主路径采用 `KernelBuild::Game`，CPU 网格、行、capture、TRANSITION 与合成器行为向量在两个运行时的证据均闭合，首行非零 `mm3` 由带入口状态的内核模型单独验证。GPU Normal MMX 删除 SDK 的 `src_R` 泄漏公式，改用游戏版 `A<256`/`A>=256` 逐通道内核；8 个游戏版 capture 像素在固定管线 ±1 残差内通过，源红色不影响 G/B 的性质测试通过。GfxState 组合成与矩阵模型仍是旧浮点实现，masked ±1、其他 GPU 混合模式及首行 `mm3` 入口状态已明确重开，不再沿用 G054g 的关闭结论。
-- 下一实现项 G054k：把 GfxState Composite 与矩阵参考模型迁到游戏版 `RowKernel`，闭合 masked 精确算术；随后在新基线上重跑固定/增量/发布级随机和 ARM64/NSP，再继续 VARINFO 原生计划。
+- G054k 已补齐 `ResidentAssets` 的透明通道元数据：RGBA 插入、普通替换和资源移除会同步更新共享的 `alpha_channels`，`resident_assets_track_source_alpha_channel` 覆盖发布、替换与清除。该切片不改变渲染行为，为后续 GfxState/矩阵迁移提供所需元数据。
+- 下一实现项 G054l：把 GfxState Composite 与矩阵参考模型迁到游戏版 `RowKernel`，闭合 masked 精确算术；随后在新基线上重跑固定/增量/发布级随机和 ARM64/NSP，再继续 VARINFO 原生计划。
 
 ## 固定范围与证据
 
