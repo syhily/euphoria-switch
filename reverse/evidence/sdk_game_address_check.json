@@ -9,15 +9,12 @@
    "source": "shape"
   },
   "decoder": {
-   "candidates": [
-    "0x420415",
-    "0x43efc1"
-   ],
-   "generated": null,
+   "candidates": null,
+   "generated": "0x420415",
    "harness": "0x420415",
    "ok": true,
    "sdk": "0x41ff31",
-   "source": "shape-candidate"
+   "source": "shape"
   },
   "dirty": {
    "candidates": null,
@@ -385,6 +382,7 @@
    "harness": "0x84",
    "ok": true,
    "paired": [
+    "0x78",
     "0x7c",
     "0x84"
    ],
@@ -397,7 +395,8 @@
     "0x14",
     "0x70",
     "0x78",
-    "0x7c"
+    "0x7c",
+    "0xffffffdc"
    ],
    "sdk": "0x70"
   },
@@ -426,6 +425,7 @@
    "ok": true,
    "paired": [
     "0x1c",
+    "0x793258",
     "0x79325c"
    ],
    "sdk": "0x7914bc"
@@ -443,6 +443,7 @@
    "harness": "0x793250",
    "ok": true,
    "paired": [
+    "0x79324c",
     "0x793250",
     "0x793258"
    ],
@@ -487,6 +488,7 @@
    "ok": true,
    "paired": [
     "0x14",
+    "0x793240",
     "0x793244"
    ],
    "sdk": "0x7914a4"
@@ -495,6 +497,7 @@
    "harness": "0x793248",
    "ok": true,
    "paired": [
+    "0x793244",
     "0x793248",
     "0x79324c"
    ],
@@ -504,6 +507,7 @@
    "harness": "0x793240",
    "ok": true,
    "paired": [
+    "0x793224",
     "0x793240",
     "0x793244"
    ],
@@ -578,6 +582,7 @@
     ],
     "ok": true,
     "sdk_candidates": [
+     "0x2a4",
      "0x45c78c",
      "0x7e04b0",
      "0x7e04e0"
@@ -779,7 +784,9 @@
      "0x7e04e8"
     ],
     "ok": false,
-    "sdk_candidates": []
+    "sdk_candidates": [
+     "0x7e04e4"
+    ]
    }
   ],
   "kw_strs": [
@@ -980,7 +987,8 @@
     ],
     "ok": true,
     "sdk_candidates": [
-     "0x59604c"
+     "0x59604c",
+     "0x596050"
     ]
    }
   ],
@@ -992,6 +1000,7 @@
     ],
     "ok": true,
     "sdk_candidates": [
+     "0x14",
      "0x596050"
     ]
    }

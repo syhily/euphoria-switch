@@ -28,6 +28,10 @@ if GAME:
     VARS_SLOT, FREE_IAT = game_map.displacement(0x421911, 0x7E04CC), game_map.indirect_call_slot(0x56D210)
     OP_NEW, OP_DELETE = game_map.game_function(0x4603D0), game_map.instruction(0x4603DE)
     ERROR_DIALOGS = tuple(G["errors"]) + tuple(game_map.displacement(0x429F19, a) for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98))
+    # Error reporters are recorded under their 0.474 labels so suite evidence compares like with
+    # like (every twin is in the address check's `code.errors` / dispatcher operand pairs).
+    ERROR_LABELS = {game_map.displacement(0x429F19, a): f"{a:#x}" for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)}
+    ERROR_LABELS[G["errors"][0]] = "0x45cb10"
     GETPTD, BUF_ALLOC = game_map.call_target(0x466072), game_map.call_target(0x4632F2, 0x4616D5)
     PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = G["pc"], G["arg_int"], G["lvalue_a"], G["lvalue_b"], G["arg_str"], game_map.displacement(0x41D2F8, 0x7981C0)
     CMD_NAMES, KW_NAMES = G["cmd_names"], G["kw_names"]
@@ -44,6 +48,7 @@ else:
     VARS_SLOT, FREE_IAT = 0x7E04CC, 0x56D210
     OP_NEW, OP_DELETE = 0x4603D0, 0x4603DE
     ERROR_DIALOGS = (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)
+    ERROR_LABELS = {}
     GETPTD, BUF_ALLOC = 0x466072, 0x4632F2
     PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = 0x7E04D8, 0x660280, 0x6605A0, 0x660740, 0x660B00, 0x7981C0
     CMD_NAMES, KW_NAMES = 0x7E04E0, 0x7E04E4
@@ -89,7 +94,7 @@ class CmdHarness(Compositor):
             return
         if a in ERROR_DIALOGS:
             esp = u.reg_read(UC_X86_REG_ESP)
-            self.errors.append((hex(a), self.r32(esp + 4)))
+            self.errors.append((ERROR_LABELS.get(a, hex(a)), self.r32(esp + 4)))
             self._ret(0)
             return
         if a == GETPTD:  # MSVC CRT _getptd()

@@ -203,6 +203,38 @@ mod tests {
         set | def | icon
     }
 
+    /// `p0_dialog_underscore_vectors_game.json` against the SDK run: DIALOG's `MessageBoxA`
+    /// ordinals, the input dialog parameters and `_`'s formatted append are identical on the game
+    /// build (handlers 0x438b9c -> 0x438ad0, 0x44e138 -> 0x44f45c; the dialog procedure pointer
+    /// and the error reporters are recorded under their 0.474 labels on both builds).
+    #[test]
+    fn dialog_underscore_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p0_dialog_underscore_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p0_dialog_underscore_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p0_dialog_underscore_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "3");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.dialog"), get(&check, "handlers.10.game"));
+        assert_eq!(
+            get(&diff, "twins.underscore"),
+            get(&check, "handlers.94.game")
+        );
+    }
+
     /// `reverse/evidence/p0_dialog_underscore_vectors.json` `dialog_messagebox` (real handler
     /// against a stubbed `MessageBoxA`): the button mode selects the `uType`, a Win32 return
     /// maps to the 1-based button for the `LET` target (6 → Yes = 1, 7 → No = 2, Cancel = 3) and

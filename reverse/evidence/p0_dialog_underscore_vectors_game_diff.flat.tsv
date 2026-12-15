@@ -1,0 +1,8 @@
+dialog_messagebox.identical	true
+dialog_input.identical	true
+underscore_text_out.identical	true
+identical_cases	3
+differing_leaves	0
+leaves	[]
+twins.dialog	"0x438ad0"
+twins.underscore	"0x44f45c"

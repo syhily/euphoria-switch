@@ -1,0 +1,161 @@
+{
+  "dialog_messagebox": {
+    "matrix": [
+      {
+        "mode": "OK_default",
+        "uType_hex": "0x0",
+        "win32_ret": 1,
+        "let_int": 1
+      },
+      {
+        "mode": "OK_default",
+        "uType_hex": "0x0",
+        "win32_ret": 2,
+        "let_int": 2
+      },
+      {
+        "mode": "OK_kw",
+        "uType_hex": "0x0",
+        "win32_ret": 1,
+        "let_int": 1
+      },
+      {
+        "mode": "OKCANCEL",
+        "uType_hex": "0x1",
+        "win32_ret": 1,
+        "let_int": 1
+      },
+      {
+        "mode": "OKCANCEL",
+        "uType_hex": "0x1",
+        "win32_ret": 2,
+        "let_int": 2
+      },
+      {
+        "mode": "OKCANCEL",
+        "uType_hex": "0x1",
+        "win32_ret": 6,
+        "let_int": -99
+      },
+      {
+        "mode": "YESNO",
+        "uType_hex": "0x4",
+        "win32_ret": 6,
+        "let_int": 1
+      },
+      {
+        "mode": "YESNO",
+        "uType_hex": "0x4",
+        "win32_ret": 7,
+        "let_int": 2
+      },
+      {
+        "mode": "YESNO",
+        "uType_hex": "0x4",
+        "win32_ret": 2,
+        "let_int": 3
+      },
+      {
+        "mode": "YESNO",
+        "uType_hex": "0x4",
+        "win32_ret": 1,
+        "let_int": -99
+      },
+      {
+        "mode": "YESNOCANCEL",
+        "uType_hex": "0x3",
+        "win32_ret": 6,
+        "let_int": 1
+      },
+      {
+        "mode": "YESNOCANCEL",
+        "uType_hex": "0x3",
+        "win32_ret": 7,
+        "let_int": 2
+      },
+      {
+        "mode": "YESNOCANCEL",
+        "uType_hex": "0x3",
+        "win32_ret": 2,
+        "let_int": 3
+      },
+      {
+        "mode": "YESNOCANCEL",
+        "uType_hex": "0x3",
+        "win32_ret": 1,
+        "let_int": -99
+      }
+    ],
+    "precedence_all": "0x3",
+    "precedence_okc_yn": "0x4",
+    "defbutton_flags": {
+      "1": "0x0",
+      "2": "0x100",
+      "3": "0x200",
+      "4": "0x0"
+    },
+    "icon_flags": {
+      "1": "0x40",
+      "2": "0x20",
+      "3": "0x30",
+      "4": "0x10",
+      "5": "0x0"
+    },
+    "let_flt_yesno_no": 2.0,
+    "let_str_error": [
+      "0x45cb70",
+      "0x18b14"
+    ]
+  },
+  "dialog_input": {
+    "ok_call": {
+      "hinst": "0x400000",
+      "template": "IDD_YSI",
+      "hwnd": "0x12340000",
+      "dlgproc": "0x4392f8",
+      "caption": "InputCap",
+      "defstr": "DefVal",
+      "str": "Prompt",
+      "inputlimit": 32
+    },
+    "let_on_ok": 1,
+    "letstr_on_ok_hex": "836583588367414243",
+    "fail_ret": "0xffffffff",
+    "letstr_non_str_error": [
+      "0x45cb70",
+      "0x18b14"
+    ]
+  },
+  "underscore_text_out": {
+    "int_neg64": {
+      "bytes": "-123456789012",
+      "flags": "1111111111111",
+      "pitch0": 12
+    },
+    "float_3_5": "3.500000",
+    "float_neg_0_125": "-0.125000",
+    "str_folding": {
+      "in_hex": "41097fb182a05a",
+      "out_hex": "4120202082a05a",
+      "flags": "111121",
+      "pitches": [
+        12,
+        12,
+        12,
+        12,
+        24,
+        12
+      ]
+    },
+    "len_0x400_ok": true,
+    "len_0x401_err": [
+      "0xffffffff",
+      "0x18e8e"
+    ],
+    "total_0x1ffd_ok": true,
+    "total_0x1ffe_err": [
+      "0xffffffff",
+      "0x18e70"
+    ]
+  }
+}

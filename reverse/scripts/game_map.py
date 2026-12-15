@@ -127,6 +127,14 @@ def _containing_record(sdk_va, span=0x1000):
         if best is None or start > best[0]:
             best = (start, rec)
     if best is None:
+        # Handlers paired through the command table count as paired starts too.
+        try:
+            starts = [fn for fn in handler_table() if fn <= sdk_va < fn + span]
+        except KeyError:
+            starts = []
+        if starts:
+            fn = max(starts)
+            return fn, {"game": f"{handler(fn):#x}"}
         raise KeyError(f"{sdk_va:#x} has no paired function start within {span:#x} bytes below it")
     return best
 
@@ -172,7 +180,7 @@ def following_function(sdk_fn, prologue=8):
     return s_next, g_next
 
 
-def function_pairs(sdk_start, game_start, n=0x600):
+def function_pairs(sdk_start, game_start, n=0x600, window=4):
     """Operand pairs `{sdk: game}` of a derived function pair (not a map record): a lockstep decode
     of both streams pairs every memory displacement and immediate positionally while the
     normalized shapes agree; the first shape mismatch ends the pairing (the handlers the
@@ -194,8 +202,8 @@ def function_pairs(sdk_start, game_start, n=0x600):
             # handler's `mov edi, ebx`): resynchronise on the next four matching shapes within
             # a window of four instructions on either side, otherwise stop pairing.
             hit = None
-            for di in range(0, 5):
-                for dj in range(0, 5):
+            for di in range(0, window + 1):
+                for dj in range(0, window + 1):
                     if s_len[i + di : i + di + 4] == g_len[j + dj : j + dj + 4] and len(s_len[i + di : i + di + 4]) == 4:
                         hit = (di, dj)
                         break
@@ -535,3 +543,24 @@ def transitive_pairs(sdk_fn, depth=1, _seen=None):
         except (KeyError, StopIteration):
             continue
     return pairs
+
+
+def byte_pair(sdk_fn, disp):
+    """`disp -> game` from the masked byte matcher's record of `sdk_fn` (an instruction-exact
+    match, so its operand pairs outrank the shape matcher's positional ones)."""
+    rec = maps()[0].get(f"{sdk_fn:#x}") or {}
+    got = (rec.get("operands") or {}).get(f"{disp:#x}")
+    if not got:
+        raise KeyError(f"{disp:#x} is not an operand of the byte-matched {sdk_fn:#x}")
+    return int(got, 16)
+
+
+def instruction_operands(sdk_site):
+    """The numeric operands of the twin of the instruction at `sdk_site` (an instruction-level
+    derivation; the twin must have the same shape)."""
+    game = _images()[1]
+    site = instruction(sdk_site)
+    step = next(g for g in _disasm(game, site, 0x10) if g[0] == site)
+    import re
+
+    return [int(x, 16) for x in re.findall(r"0x[0-9a-f]+", step[2])], step[1], step[2]

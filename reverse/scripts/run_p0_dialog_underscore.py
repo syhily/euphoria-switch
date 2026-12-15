@@ -1,10 +1,52 @@
 #!/usr/bin/env python3
 """P0 Unicorn vectors for DIALOG (0x438b9c, cmd 0x0a) and _ (0x44e138, cmd 0x5e)."""
-import json
-import struct
-from common import EVIDENCE_ROOT
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 from uc_cmd import CmdHarness
+import json
+import math
+import struct
+import sys
+from common import EVIDENCE_ROOT
+from unicorn.x86_const import UC_X86_REG_ESP
+from uc_cmd import CmdHarness, GAME, handler_for, write_diff
+
+if GAME:
+    import game_map
+
+    DIALOG, UNDERSCORE = handler_for(0x438B9C), handler_for(0x44E138)
+    _data = lambda a: game_map.union_displacement(a, lambda c: 0x7E4000 <= c < 0x7E5000)
+    DD_SURFACE, LAYERED, TEXT_CTX = (_data(a) for a in (0x7E061C, 0x7E05DC, 0x7E0584))
+    WIN_TABLE = game_map.displacement(0x41208C, 0x7E06EC)  # frame pre-tick walks the window table
+    # hInstance and the dialog procedure as the game handler pushes them for DialogBoxParamA: the
+    # two pushes in front of the call through the import-name-paired IAT slot (the SDK pushes
+    # 0x4392f8 / [0x7e0328] in front of `call [0x56d334]`); the evidence keeps the 0.474 label
+    # for the procedure pointer.
+    _game_handler = handler_for(0x438B9C)
+    _call_site = next(a for a, m, o, _ in game_map._disasm(game_map._images()[1], _game_handler, 0x1000)
+                      if m == "call" and o == f"dword ptr [{game_map.iat_slot(0x56D334):#x}]")
+    _window = {a: (m, o) for a, m, o, _ in game_map._disasm(game_map._images()[1], _call_site - 0x20, 0x20)}
+    # DialogBoxParamA(hInstance, lpTemplateName, hWndParent, lpDialogFunc, dwInitParam) is pushed
+    # right to left: the push in front of the call is hInstance, the only pushed code address in
+    # the window is the dialog procedure.
+    _pushes = [(a, o) for a, (m, o) in sorted(_window.items()) if m == "push" and a < _call_site]
+    HINSTANCE = int(_pushes[-1][1].removeprefix("dword ptr [").rstrip("]"), 16)
+    DLGPROC = next(int(o, 16) for _, o in _pushes if o.startswith("0x4") and not o.startswith("0x4393") or (o.startswith("0x4") and 0x400000 <= int(o, 16) < 0x500000 and "[" not in o))
+    DLGPROC_LABEL = {DLGPROC: "0x4392f8"}
+    FULLSCREEN = game_map.displacement(0x41004C, 0x7E0360)  # byte-paired; adjacent to FULLSCREEN2's twin
+    DLG_CAPTION, DLG_DEFSTR, DLG_STR, DLG_BUF, DLG_LIMIT = (_data(a) for a in (0x7E0A74, 0x7E0A78, 0x7E0A7C, 0x7E0A80, 0x7E0A84))
+    CURSOR_FLAG = game_map.union_displacement(0x59675C, lambda c: 0x597000 <= c < 0x598000)
+    IAT_SHOW_CURSOR, IAT_MESSAGE_BOX, IAT_DIALOG_BOX = (game_map.iat_slot(a) for a in (0x56D314, 0x56D350, 0x56D334))
+    CRT_FLT_INIT = game_map.call_target(0x45F3A7)
+else:
+    DIALOG, UNDERSCORE = 0x438B9C, 0x44E138
+    DD_SURFACE, FULLSCREEN, LAYERED, HINSTANCE, WIN_TABLE, TEXT_CTX = 0x7E061C, 0x7E0360, 0x7E05DC, 0x7E0328, 0x7E06EC, 0x7E0584
+    DLG_CAPTION, DLG_DEFSTR, DLG_STR, DLG_BUF, DLG_LIMIT = 0x7E0A74, 0x7E0A78, 0x7E0A7C, 0x7E0A80, 0x7E0A84
+    CURSOR_FLAG = 0x59675C
+    IAT_SHOW_CURSOR, IAT_MESSAGE_BOX, IAT_DIALOG_BOX = 0x56D314, 0x56D350, 0x56D334
+    CRT_FLT_INIT = 0x45F3A7
+    DLGPROC_LABEL = {}
+ERR70 = "0x45cb70"  # the harness labels the reporter with its 0.474 name on both builds
+SUFFIX = "_game" if GAME else ""
 
 
 class DialogUnderscoreHarness(CmdHarness):
@@ -17,20 +59,20 @@ class DialogUnderscoreHarness(CmdHarness):
         # Provide a real main window struct at 0x7e06ec with HWND=0x12340000
         self.win0 = self.alloc(0x400, fill=0)
         self.e.p32(self.win0 + 0x2A4, 0x12340000)
-        self.e.p32(0x7E06EC, self.win0)
-        self.e.p32(0x7E061C, 0)  # no DirectDraw fullscreen surface
-        self.u.mem_write(0x7E0360, b"\x00")
-        self.u.mem_write(0x59675C, b"\x00")
-        self.u.mem_write(0x7E05DC, b"\x00")
-        self.e.p32(0x7E0328, 0x00400000)  # hInstance
+        self.e.p32(WIN_TABLE, self.win0)
+        self.e.p32(DD_SURFACE, 0)  # no DirectDraw fullscreen surface
+        self.u.mem_write(FULLSCREEN, b"\x00")
+        self.u.mem_write(CURSOR_FLAG, b"\x00")
+        self.u.mem_write(LAYERED, b"\x00")
+        self.e.p32(HINSTANCE, 0x00400000)  # hInstance
 
         # Wire IAT stubs (stdcall)
         self.u.mem_write(self.STUB_SHOW_CURSOR, b"\xc2\x04\x00")   # ret 4
         self.u.mem_write(self.STUB_MESSAGE_BOX, b"\xc2\x10\x00")   # ret 16
         self.u.mem_write(self.STUB_DIALOG_BOX, b"\xc2\x14\x00")    # ret 20
-        self.e.p32(0x56D314, self.STUB_SHOW_CURSOR)  # USER32!ShowCursor
-        self.e.p32(0x56D350, self.STUB_MESSAGE_BOX)  # USER32!MessageBoxA
-        self.e.p32(0x56D334, self.STUB_DIALOG_BOX)   # USER32!DialogBoxParamA
+        self.e.p32(IAT_SHOW_CURSOR, self.STUB_SHOW_CURSOR)  # USER32!ShowCursor
+        self.e.p32(IAT_MESSAGE_BOX, self.STUB_MESSAGE_BOX)  # USER32!MessageBoxA
+        self.e.p32(IAT_DIALOG_BOX, self.STUB_DIALOG_BOX)   # USER32!DialogBoxParamA
 
         self.mb_calls = []
         self.mb_return = 1
@@ -38,7 +80,7 @@ class DialogUnderscoreHarness(CmdHarness):
         self.dlg_return = 1
         self.dlg_input_bytes = b""
         # Initialize real MSVC CRT _cfltcvt_tab so real sprintf("%f") executes natively.
-        self.e.cdecl(0x45F3A7, [])
+        self.e.cdecl(CRT_FLT_INIT, [])
 
     def _read_cstr(self, ptr, limit=512):
         if ptr == 0:
@@ -75,18 +117,18 @@ class DialogUnderscoreHarness(CmdHarness):
             tmpl = self.r32(esp + 8)
             hwnd = self.r32(esp + 12)
             proc = self.r32(esp + 16)
-            buf_ptr = self.r32(0x7E0A80)
+            buf_ptr = self.r32(DLG_BUF)
             if self.dlg_return != -1 and buf_ptr != 0:
                 self.u.mem_write(buf_ptr, self.dlg_input_bytes + b"\x00")
             self.dlg_calls.append({
                 "hinst": hex(hinst),
                 "template": self._read_cstr(tmpl).decode("ascii", "replace"),
                 "hwnd": hex(hwnd),
-                "dlgproc": hex(proc),
-                "caption": self._read_cstr(self.r32(0x7E0A74)).decode("cp932", "replace"),
-                "defstr": self._read_cstr(self.r32(0x7E0A78)).decode("cp932", "replace"),
-                "str": self._read_cstr(self.r32(0x7E0A7C)).decode("cp932", "replace"),
-                "inputlimit": self.r32(0x7E0A84),
+                "dlgproc": DLGPROC_LABEL.get(proc, hex(proc)),
+                "caption": self._read_cstr(self.r32(DLG_CAPTION)).decode("cp932", "replace"),
+                "defstr": self._read_cstr(self.r32(DLG_DEFSTR)).decode("cp932", "replace"),
+                "str": self._read_cstr(self.r32(DLG_STR)).decode("cp932", "replace"),
+                "inputlimit": self.r32(DLG_LIMIT),
             })
             u.reg_write(UC_X86_REG_EAX, self.dlg_return & 0xFFFFFFFF)
             return
@@ -95,7 +137,7 @@ class DialogUnderscoreHarness(CmdHarness):
 
 def setup_text_ctx(h):
     ctx = h.alloc(0x100, fill=0)
-    h.e.p32(0x7E0584, ctx)
+    h.e.p32(TEXT_CTX, ctx)
     text_buf = h.alloc(0x2400, fill=0)
     flag_buf = h.alloc(0x2400, fill=0)
     sx_arr = h.alloc(0x2000, fill=0)
@@ -165,7 +207,7 @@ def case_dialog_messagebox():
             ]
             if mode_kw is not None:
                 args.append((mode_kw, h.pkt_int(1)))
-            r = h.run_handler(0x438B9C, 0x0A, args, kw_types=kw_types)
+            r = h.run_handler(DIALOG, 0x0A, args, kw_types=kw_types)
             got = h.read_var(1100)["values"][0]
             assert r == 0 and len(h.mb_calls) == 1, (mode_name, r, h.mb_calls)
             assert h.mb_calls[0]["uType"] == exp_mb_mode, (mode_name, h.mb_calls[0], exp_mb_mode)
@@ -182,7 +224,7 @@ def case_dialog_messagebox():
     h.mb_return = 6
     h.decl_var(1100, 1, dims=(), init=[-99])
     h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1),
          (11, h.pkt_var(1100)), (13, h.pkt_int(1)), (14, h.pkt_int(1)), (15, h.pkt_int(1))],
         kw_types=kw_types,
@@ -192,7 +234,7 @@ def case_dialog_messagebox():
 
     h.mb_calls.clear()
     h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1),
          (11, h.pkt_var(1100)), (13, h.pkt_int(1)), (14, h.pkt_int(1))],
         kw_types=kw_types,
@@ -206,7 +248,7 @@ def case_dialog_messagebox():
         h.mb_calls.clear()
         h.mb_return = 1
         h.run_handler(
-            0x438B9C, 0x0A,
+            DIALOG, 0x0A,
             [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1), (18, h.pkt_int(db))],
             kw_types=kw_types,
         )
@@ -218,7 +260,7 @@ def case_dialog_messagebox():
         h.mb_calls.clear()
         h.mb_return = 1
         h.run_handler(
-            0x438B9C, 0x0A,
+            DIALOG, 0x0A,
             [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1), (19, h.pkt_int(ic))],
             kw_types=kw_types,
         )
@@ -230,7 +272,7 @@ def case_dialog_messagebox():
     h.mb_calls.clear()
     h.mb_return = 7  # IDNO on YESNO -> 2.0
     h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1),
          (11, h.pkt_var(1101)), (14, h.pkt_int(1))],
         kw_types=kw_types,
@@ -242,13 +284,13 @@ def case_dialog_messagebox():
     h.mb_calls.clear()
     h.mb_return = 6  # IDYES on YESNO -> error 0x18b14
     h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1),
          (11, h.pkt_var(1102)), (14, h.pkt_int(1))],
         kw_types=kw_types,
     )
     let_str_err = h.errors[:]
-    assert let_str_err == [("0x45cb70", 0x18B14)], let_str_err
+    assert let_str_err == [(ERR70, 0x18B14)], let_str_err
 
     # 5. Out-of-range array element index for LET -> silently skipped (no write, no error)
     h.decl_var(1103, 1, dims=(2,), init=[10, 20])
@@ -276,7 +318,7 @@ def case_dialog_input():
     h.dlg_return = 1
     h.dlg_input_bytes = "テストABC".encode("cp932")
     r = h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [
             (0, h.pkt_str("InputCap"), 0, 1),
             (1, h.pkt_str("Prompt"), 0, 1),
@@ -303,7 +345,7 @@ def case_dialog_input():
     h.dlg_calls.clear()
     h.dlg_return = -1
     r_fail = h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [
             (0, h.pkt_str("InputCap"), 0, 1),
             (1, h.pkt_str("Prompt"), 0, 1),
@@ -323,7 +365,7 @@ def case_dialog_input():
     h.dlg_return = 1
     h.dlg_input_bytes = b"xyz"
     h.run_handler(
-        0x438B9C, 0x0A,
+        DIALOG, 0x0A,
         [
             (0, h.pkt_str("C"), 0, 1),
             (1, h.pkt_str("P"), 0, 1),
@@ -333,7 +375,7 @@ def case_dialog_input():
         kw_types=kw_types,
     )
     letstr_err = h.errors[:]
-    assert letstr_err == [("0x45cb70", 0x18B14)], letstr_err
+    assert letstr_err == [(ERR70, 0x18B14)], letstr_err
 
     return {
         "ok_call": ok_call,
@@ -354,7 +396,7 @@ def case_underscore_text_out():
     def run_under(raw_expr, vtype):
         h.e.p32(t["ctx"] + 0x60, 0)
         h.e.p32(t["ctx"] + 0x64, 0)
-        r = h.run_handler(0x44E138, 0x5E, [(0, raw_expr, 0, vtype)], kw_types={0: 2})
+        r = h.run_handler(UNDERSCORE, 0x5E, [(0, raw_expr, 0, vtype)], kw_types={0: 2})
         blen = h.r32(t["ctx"] + 0x60)
         clen = h.r32(t["ctx"] + 0x64)
         stored = bytes(h.u.mem_read(t["text_buf"], blen))
@@ -390,19 +432,19 @@ def case_underscore_text_out():
     r_400, b_400, _, _, e_400 = run_under(h.pkt_str(b"a" * 0x400), 3)
     assert r_400 == 0 and not e_400 and len(b_400) == 0x400
     r_401, _, _, _, e_401 = run_under(h.pkt_str(b"a" * 0x401), 3)
-    assert r_401 == 0xFFFFFFFF and e_401 == [("0x45cb70", 0x18E8E)], (hex(r_401), e_401)
+    assert r_401 == 0xFFFFFFFF and e_401 == [(ERR70, 0x18E8E)], (hex(r_401), e_401)
 
     # b) byte_len + len == 0x1ffd allowed; byte_len + len == 0x1ffe -> error 0x18e70, ret -1
     h.e.p32(t["ctx"] + 0x60, 0x1FF9)
     h.e.p32(t["ctx"] + 0x64, 0x1FF9)
-    r_ok_edge = h.run_handler(0x44E138, 0x5E, [(0, h.pkt_str(b"1234"), 0, 3)], kw_types={0: 2})
+    r_ok_edge = h.run_handler(UNDERSCORE, 0x5E, [(0, h.pkt_str(b"1234"), 0, 3)], kw_types={0: 2})
     assert r_ok_edge == 0 and not h.errors and h.r32(t["ctx"] + 0x60) == 0x1FFD
 
     h.e.p32(t["ctx"] + 0x60, 0x1FFA)
     h.e.p32(t["ctx"] + 0x64, 0x1FFA)
-    r_ov_edge = h.run_handler(0x44E138, 0x5E, [(0, h.pkt_str(b"1234"), 0, 3)], kw_types={0: 2})
+    r_ov_edge = h.run_handler(UNDERSCORE, 0x5E, [(0, h.pkt_str(b"1234"), 0, 3)], kw_types={0: 2})
     e_ov_edge = h.errors[:]
-    assert r_ov_edge == 0xFFFFFFFF and e_ov_edge == [("0x45cb70", 0x18E70)], (hex(r_ov_edge), e_ov_edge)
+    assert r_ov_edge == 0xFFFFFFFF and e_ov_edge == [(ERR70, 0x18E70)], (hex(r_ov_edge), e_ov_edge)
 
     return {
         "int_neg64": {"bytes": b_i.decode("ascii"), "flags": f_i, "pitch0": p_i[0]},
@@ -427,10 +469,12 @@ def main():
         "dialog_input": case_dialog_input(),
         "underscore_text_out": case_underscore_text_out(),
     }
-    dst = EVIDENCE_ROOT / "p0_dialog_underscore_vectors.json"
+    dst = EVIDENCE_ROOT / f"p0_dialog_underscore_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
+    if GAME:
+        write_diff("p0_dialog_underscore_vectors", out, {"dialog": DIALOG, "underscore": UNDERSCORE})
     print(f"p0 dialog & underscore vectors: 3/3 suites passed -> {dst}")
 
 
