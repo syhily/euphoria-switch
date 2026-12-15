@@ -249,19 +249,22 @@ fn alpha_boundaries(gpu: bool) {
         check_state(&gfx).unwrap();
         let id = yu_gfx::path::normalize(b"A", None, false).path;
         assert_eq!(i64::from(gfx.layer(&id).unwrap().alpha), alpha);
-        // Software: the 0.474 opaque Normal kernel on a one-pixel row (scalar path, RE-EUPHORIA.md
-        // §8.2.3): `dst + ((src - dst) * A >> 8)`, so A = 1 leaves black black and A = 255 gives 254.
+        // Software: the empty-file canvas carries the transparency flag, so a painted pixel
+        // takes the 0.474 per-pixel Normal kernel on a one-pixel row (scalar path,
+        // RE-EUPHORIA.md §8.2.3): `dst + ((src - dst) * eff >> 8)` with `eff = ((255 * A) >> 8) + 1`,
+        // so A = 1 leaves black black and A = 255 gives 254.
         let expected_soft = yu_gfx::surface::kernels::RowKernel::new(
             yu_gfx::BlendMode::Normal,
             alpha as i16,
-            false,
+            true,
             0,
             1,
         )
         .blend([0, 0, 0, 255], [255, 255, 255, 255]);
-        // GPU: the explicit fixed-function contract keeps `min(A, 255)`.
-        let value = alpha.min(255) as u8;
-        let expected_gpu = [value, value, value, 255];
+        // The model's own row call agrees with the production kernel here.
+        let expected_model =
+            blend::Job::new(0, alpha, true, 0, 1).blend([0, 0, 0, 255], [255, 255, 255, 255]);
+        assert_eq!(expected_model, expected_soft, "model A={alpha}");
         let snapshot = gfx.frame();
         let out = runner.soft.render_frame(&snapshot);
         check_report(&out.report).unwrap();
@@ -269,7 +272,16 @@ fn alpha_boundaries(gpu: bool) {
         if let Some(gpu) = &mut runner.gpu {
             let out = gpu.render_frame(&snapshot).unwrap();
             check_report(&out.report).unwrap();
-            assert_eq!(out.surface.rgba, expected_gpu, "GPU A={alpha}");
+            // GPU: the layer takes the GPU's per-pixel Normal path, which keeps the fixed
+            // pipeline's rounding residual of one level (`gpu_normal_mmx_matches_game_capture_...
+            // _within_fixed_pipeline_rounding`).
+            for c in 0..4 {
+                assert!(
+                    out.surface.rgba[c].abs_diff(expected_soft[c]) <= 1,
+                    "GPU A={alpha}: {:?} vs {expected_soft:?}",
+                    out.surface.rgba
+                );
+            }
         }
     }
 }

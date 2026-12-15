@@ -1248,8 +1248,14 @@ mod tests {
         let blue = [0, 0, 255, 255];
         let green = [0, 255, 0, 255];
         let clear = [0; 4];
-        let first = [red, blue, blue, red, red, clear].concat();
-        let second = [green, green, clear, green, green, clear].concat();
+        // The children are per-pixel layers over the zeroed 3x2 group buffer. Row 0 starts
+        // 8-byte aligned, so its MMX pixels take the source alpha; row 1 starts at byte 12 and
+        // is two pixels wide, so every pixel of it runs a scalar kernel that leaves the buffer's
+        // zero alpha alone (`cpu_blend_rows_game.tsv`, per-pixel scalar tail keeps dst alpha).
+        let red0 = [255, 0, 0, 0];
+        let green0 = [0, 255, 0, 0];
+        let first = [red, blue, [0, 0, 255, 0], red0, red0, clear].concat();
+        let second = [green, green, clear, green0, green0, clear].concat();
         gfx.consume_events(&[
             VmEvent::FrameStart { frame: 1 },
             layer(b"panel/", 1, 1, 0, visible),
@@ -1302,7 +1308,9 @@ mod tests {
         let versions = [
             check(b"first", first),
             check(b"second", second),
-            check(b"crop", [blue, blue, red, clear].concat()),
+            // The 2x2 crop composes on its own: the base's clipped single column runs scalar
+            // (alpha stays 0), the top's full 2x2 row is an MMX pair.
+            check(b"crop", [blue, blue, red0, clear].concat()),
         ];
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
         gfx.consume_events(&[

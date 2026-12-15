@@ -4304,6 +4304,7 @@ impl GfxState {
                         }),
                     };
                     layer.fill = Some([128, 128, 128, 0]);
+                    layer.alpha_aware = true;
                 }
             }
         } else if let Some(texture) = file {
@@ -4329,6 +4330,10 @@ impl GfxState {
                     };
                 }
 
+                // `CG[FILE]` clears the transparency flag; the loader sets it again only for an
+                // alpha-bearing file (read from the asset metadata at compose time) or the
+                // empty file.
+                layer.alpha_aware = empty_file;
                 layer.fill = if empty_file {
                     Some([128, 128, 128, 0])
                 } else {
@@ -4478,6 +4483,9 @@ impl GfxState {
         );
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
+        // The empty-file pixel is `(128,128,128,0)` and the loader marks the image
+        // "may contain transparency" (`img+0x7e`), so it composites per pixel.
+        layer.alpha_aware = true;
     }
 
     fn record_mask_op(
@@ -5180,6 +5188,17 @@ impl GfxState {
         }))
     }
 
+    /// The layer's transparency flag (`img+0x7e`) as the compositor reads it: effects and the
+    /// empty-file loader set `alpha_aware`, a loaded file's flag is the asset's alpha-channel
+    /// metadata (`0x4259fe`, `0x425d8e`).
+    fn layer_pixel_alpha(&self, layer: &Layer) -> bool {
+        layer.alpha_aware
+            || match &layer.texture {
+                TextureRef::Asset(key) => self.resident_assets.has_alpha_channel(key),
+                _ => false,
+            }
+    }
+
     fn freeze_composite(
         &self,
         source: &LayerId,
@@ -5253,6 +5272,9 @@ impl GfxState {
                         left,
                         top,
                         layer,
+                        // `0x421911` recurses with `in_DL = 1`, so a child group composites into
+                        // its parent with `img+0x7e = 0` whatever its own pixels or flag hold.
+                        false,
                         self.config.filter,
                         transition,
                     )?;
@@ -5327,6 +5349,7 @@ impl GfxState {
                 left,
                 top,
                 layer,
+                self.layer_pixel_alpha(layer),
                 self.config.filter,
                 transition,
             )?;
@@ -11909,6 +11932,7 @@ mod alpha_zero_leaf_tests {
                 0,
                 0,
                 &layer,
+                false,
                 TextureFilter::unknown(),
                 None,
             )

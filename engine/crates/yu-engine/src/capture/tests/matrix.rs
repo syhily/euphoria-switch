@@ -133,15 +133,6 @@ fn clamp_region([x, y, x2, y2]: Rect, w: usize, h: usize) -> Rect {
     ]
 }
 
-fn reference_over(dst: &mut [u8], src: &[u8], layer: i64) {
-    let a = (f64::from(src[3]) * (layer as f64 / 255.0).clamp(0.0, 1.0)).round();
-    let opacity = a / 255.0;
-    for (i, d) in dst.iter_mut().enumerate() {
-        let channel = if i == 3 { a } else { f64::from(src[i]) };
-        *d = (f64::from(*d) * (1.0 - opacity) + channel * opacity).round() as u8;
-    }
-}
-
 fn reference_tint(pixels: &mut [u8], gain: u32) {
     for pixel in pixels.chunks_exact_mut(4) {
         for c in 0..3 {
@@ -542,12 +533,32 @@ impl Model {
                 }
             }
             NestedImage(screen, rgb, x, y) => {
+                // The nested group's own buffer: zeroed, then the image composited job by job
+                // (one row call per image row that falls inside the 2x2 buffer).
                 let mut pixels = [[0; 4]; 4];
-                for (n, pixel) in bitmap_fixture(rgb).iter().enumerate() {
-                    let (i, j) = (x + (n % 2) as i64, y + (n / 2) as i64);
-                    if (0..2).contains(&i) && (0..2).contains(&j) {
-                        reference_over(&mut pixels[(j * 2 + i) as usize], pixel, 256);
+                let image = bitmap_fixture(rgb);
+                let mut mm3 = [0; 4];
+                for j in 0..2i64 {
+                    let row = y + j;
+                    if !(0..2).contains(&row) {
+                        continue;
                     }
+                    let columns: Vec<usize> = (0..2i64)
+                        .filter(|i| (0..2).contains(&(x + *i)))
+                        .map(|i| i as usize)
+                        .collect();
+                    let Some(&first) = columns.first() else {
+                        continue;
+                    };
+                    let left = (x + first as i64) as usize;
+                    let mut job =
+                        blend::Job::new(0, 256, true, (row as usize * 2 + left) * 4, columns.len())
+                            .with_mm3(mm3);
+                    for (n, &i) in columns.iter().enumerate() {
+                        let at = row as usize * 2 + left + n;
+                        pixels[at] = job.blend(pixels[at], image[(j * 2 + i as i64) as usize]);
+                    }
+                    mm3 = job.mm3();
                 }
                 self.nested = Some((screen, pixels));
             }
@@ -605,21 +616,48 @@ impl Model {
                     return None;
                 }
                 if group.visible {
-                    for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
-                        let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
-                        if (0..2).contains(&x) && (0..2).contains(&y) {
-                            let source = &group.pixels?[(y * 2 + x) as usize];
-                            if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
+                    if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
+                        for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
+                            let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
+                            if (0..2).contains(&x) && (0..2).contains(&y) {
                                 transition::reference(
                                     dst,
-                                    source,
+                                    &group.pixels?[(y * 2 + x) as usize],
                                     &mask[(y * 2 + x) as usize],
                                     t,
                                     ta,
                                     self.group_alpha,
                                 );
-                            } else {
-                                reference_over(dst, source, self.group_alpha);
+                            }
+                        }
+                    } else {
+                        // A child group composites into its parent opaquely (`in_DL = 1` forces
+                        // `img+0x7e = 0`): one opaque Normal job per group row.
+                        let (left, right) = (group.x.max(0), (group.x + 2).min(w as i64));
+                        if left < right {
+                            let mut mm3 = [0; 4];
+                            for row in 0..2i64 {
+                                let y = group.y + row;
+                                if y < 0 || y >= h as i64 {
+                                    continue;
+                                }
+                                let mut job = blend::Job::new(
+                                    0,
+                                    self.group_alpha,
+                                    false,
+                                    (y as usize * w + left as usize) * 4,
+                                    (right - left) as usize,
+                                )
+                                .with_mm3(mm3);
+                                for x in left..right {
+                                    let at = (y as usize * w + x as usize) * 4;
+                                    let dst: [u8; 4] = pixels[at..at + 4].try_into().unwrap();
+                                    pixels[at..at + 4].copy_from_slice(&job.blend(
+                                        dst,
+                                        group.pixels?[(row * 2 + x - group.x) as usize],
+                                    ));
+                                }
+                                mm3 = job.mm3();
                             }
                         }
                     }
@@ -661,54 +699,63 @@ impl Model {
                 for (dst, src) in grid.iter_mut().zip(tile.chunks_exact(4)) {
                     *dst = src.try_into().unwrap();
                 }
+                let transition = (self.transition, self.mask);
                 let mut mm3 = [0; 4];
-                for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
-                    if !affine::contains_sized(
-                        x,
-                        y,
-                        (n % w) as i64,
-                        (n / w) as i64,
-                        tile_size,
-                        self.scale,
-                    ) {
+                for row in 0..h {
+                    // The tile's columns on this row form one contiguous row call.
+                    let Some(left) = (0..w as i64).find(|&px| {
+                        affine::contains_sized(x, y, px, row as i64, tile_size, self.scale)
+                    }) else {
                         continue;
-                    }
-                    let source = affine::sample_sized(
-                        &grid,
-                        tile_size,
-                        x,
-                        y,
-                        (n % w) as i64,
-                        (n / w) as i64,
-                        self.scale,
-                        self.linear,
-                    );
-                    if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
-                        let mask = affine::sample(
-                            &mask,
+                    };
+                    let right = (left..w as i64)
+                        .find(|&px| {
+                            !affine::contains_sized(x, y, px, row as i64, tile_size, self.scale)
+                        })
+                        .unwrap_or(w as i64);
+                    let mut job = None;
+                    for px in left..right {
+                        let at = (row * w + px as usize) * 4;
+                        let source = affine::sample_sized(
+                            &grid,
+                            tile_size,
                             x,
                             y,
-                            (n % w) as i64,
-                            (n / w) as i64,
+                            px,
+                            row as i64,
                             self.scale,
                             self.linear,
                         );
-                        transition::reference(dst, &source, &mask, t, ta, self.alpha[1]);
-                    } else {
-                        if self.cropped && self.mode != 0 {
-                            blend::reference_crop(
-                                dst,
+                        let dst: [u8; 4] = pixels[at..at + 4].try_into().unwrap();
+                        if let (Some((t, ta)), Some(mask)) = (&transition.0, &transition.1) {
+                            let mask =
+                                affine::sample(mask, x, y, px, row as i64, self.scale, self.linear);
+                            transition::reference(
+                                &mut pixels[at..at + 4],
                                 &source,
+                                &mask,
+                                *t,
+                                *ta,
                                 self.alpha[1],
-                                self.mode,
-                                n % w,
-                                n / w,
-                                w,
-                                &mut mm3,
                             );
                         } else {
-                            blend::reference(dst, &source, self.alpha[1], self.mode);
+                            // One 0.474 kernel call per row, the row's byte offset in the
+                            // buffer deciding the scalar head; the picture is an RGBA file.
+                            let job = job.get_or_insert_with(|| {
+                                blend::Job::new(
+                                    self.mode,
+                                    self.alpha[1],
+                                    true,
+                                    at,
+                                    (right - left) as usize,
+                                )
+                                .with_mm3(mm3)
+                            });
+                            pixels[at..at + 4].copy_from_slice(&job.blend(dst, source));
                         }
+                    }
+                    if let Some(job) = job {
+                        mm3 = job.mm3();
                     }
                 }
                 if let ScreenCopyRegion(_, rect) = step {
@@ -810,7 +857,6 @@ impl Model {
                 let [left, top, right, bottom] = region
                     .map(|region| clamp_region(region, w, h))
                     .unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
-                let mut pixels = Vec::new();
                 let [Some(a), Some(b)] = self.children else {
                     return None;
                 };
@@ -830,21 +876,33 @@ impl Model {
                 if a.nested {
                     ordered.swap(0, 1);
                 }
-                for y in top..=bottom {
-                    for x in left..=right {
-                        let mut pixel = [0; 4];
-                        for (child, alpha, mode, scale, flip) in ordered {
-                            if !child.visible {
-                                continue;
-                            }
-                            let extent = if child.nested || mode != 0 {
-                                scale
-                            } else {
-                                (1, 1)
-                            };
-                            if !affine::contains_sized(child.x, child.y, x, y, child.size, extent) {
-                                continue;
-                            }
+                let (width, height) = ((right - left + 1) as usize, (bottom - top + 1) as usize);
+                let mut buffer = vec![[0u8; 4]; width * height];
+                // Child by child in Z order, one compositor job per child row; a child group
+                // composites opaquely (`in_DL = 1` forces `img+0x7e = 0`), a picture per pixel.
+                for (child, alpha, mode, scale, flip) in ordered {
+                    if !child.visible {
+                        continue;
+                    }
+                    let extent = if child.nested || mode != 0 {
+                        scale
+                    } else {
+                        (1, 1)
+                    };
+                    let mut mm3 = [0; 4];
+                    for y in top..=bottom {
+                        let Some(x0) = (left..=right).find(|&x| {
+                            affine::contains_sized(child.x, child.y, x, y, child.size, extent)
+                        }) else {
+                            continue;
+                        };
+                        let x1 = (x0..=right)
+                            .find(|&x| {
+                                !affine::contains_sized(child.x, child.y, x, y, child.size, extent)
+                            })
+                            .unwrap_or(right + 1);
+                        let mut job = None;
+                        for x in x0..x1 {
                             let source = affine::sample_sized(
                                 child.pixels.as_ref()?,
                                 child.size,
@@ -855,6 +913,8 @@ impl Model {
                                 if flip { scale } else { (1, 1) },
                                 self.linear,
                             );
+                            let at = ((y - top) as usize * width + (x - left) as usize) * 4;
+                            let dst: [u8; 4] = buffer[at / 4];
                             if let (Some((t, ta)), Some(mask), true) =
                                 (self.transition, self.mask, flip)
                             {
@@ -867,14 +927,29 @@ impl Model {
                                     if flip { scale } else { (1, 1) },
                                     self.linear,
                                 );
+                                let mut pixel = dst;
                                 transition::reference(&mut pixel, &source, &mask, t, ta, alpha);
+                                buffer[at / 4] = pixel;
                             } else {
-                                blend::reference(&mut pixel, &source, alpha, mode);
+                                let job = job.get_or_insert_with(|| {
+                                    blend::Job::new(
+                                        mode,
+                                        alpha,
+                                        !child.nested,
+                                        at,
+                                        (x1 - x0) as usize,
+                                    )
+                                    .with_mm3(mm3)
+                                });
+                                buffer[at / 4] = job.blend(dst, source);
                             }
                         }
-                        pixels.extend(pixel);
+                        if let Some(job) = job {
+                            mm3 = job.mm3();
+                        }
                     }
                 }
+                let pixels: Vec<u8> = buffer.iter().flat_map(|px| px.iter().copied()).collect();
                 if attrs || self.layers[dst].is_none() {
                     self.visible[dst] = true;
                     self.alpha[dst] = 256;

@@ -169,7 +169,6 @@ pub(crate) struct TransitionInput {
 struct Input {
     surface: FrozenSurface,
     mode: BlendMode,
-    alpha: u8,
     raw_alpha: i16,
     pixel_alpha: bool,
     flip: (bool, bool),
@@ -199,6 +198,8 @@ impl Composite {
         }
     }
 
+    /// `pixel_alpha` is the layer's `img+0x7e` flag as the compositor reads it: the loader's
+    /// transparency flag (or `RECTPAINT`'s) for image layers, clear for child groups.
     pub(crate) fn push(
         &mut self,
         surface: FrozenSurface,
@@ -206,25 +207,13 @@ impl Composite {
         x: i64,
         y: i64,
         layer: &Layer,
+        pixel_alpha: bool,
         filters: TextureFilter,
         transition: Option<TransitionInput>,
     ) -> Option<()> {
         let raw_alpha = layer.alpha;
-        let pixel_alpha = layer.alpha_aware;
-        let alpha = if transition.is_some() {
-            ((f64::from(layer.alpha.clamp(0, 256)) * 255.0) / 256.0).round() as u8
-        } else {
-            layer_alpha(layer.alpha)
-        };
         let mode = layer.blend.engine_effective();
         let ((sx, sy), covered) = match &surface {
-            FrozenSurface::Fill(fill)
-                if mode == BlendMode::Normal
-                    && mul255(fill.rgba[3], alpha) == 0
-                    && (fill.covered == fill.canvas || mul255(fill.padding[3], alpha) == 0) =>
-            {
-                return Some(())
-            }
             FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
             FrozenSurface::Fill(fill) if fill.padding != [0; 4] && extent == fill.canvas => {
                 ((0, 0), extent)
@@ -272,14 +261,19 @@ impl Composite {
             width: (right - left) as u32,
             height: (bottom - top) as u32,
         };
-        if transition.is_none() && size == self.size {
+        // A full-layer opaque fill at full alpha is an exact copy through every Normal kernel
+        // (`A >= 256` returns the source on the scalar and the MMX path alike); a per-pixel
+        // layer is not: its scalar kernels leave the destination alpha untouched.
+        if transition.is_none()
+            && size == self.size
+            && mode == BlendMode::Normal
+            && raw_alpha >= 256
+            && !pixel_alpha
+        {
             if let FrozenSurface::Fill(fill) = &surface {
-                let coverage = mul255(fill.rgba[3], alpha);
-                if fill.covered == fill.canvas
-                    && (mode == BlendMode::Normal && coverage == 255 || self.inputs.is_empty())
-                {
+                if fill.covered == fill.canvas && fill.rgba[3] == 255 {
                     self.inputs.clear();
-                    self.clear = blend_pixel(self.clear, fill.rgba, alpha, coverage, mode);
+                    self.clear = fill.rgba;
                     return Some(());
                 }
             }
@@ -287,7 +281,6 @@ impl Composite {
         self.inputs.push(Input {
             surface,
             mode,
-            alpha,
             raw_alpha,
             pixel_alpha,
             flip,
@@ -364,7 +357,6 @@ impl Composite {
             src: (sx, sy),
             dst: (x, y),
             size,
-            alpha,
             raw_alpha,
             pixel_alpha,
             mode,
@@ -434,102 +426,78 @@ impl Composite {
                     (sum >> 32).min(255) as u8
                 })
             };
-            let cropped = matches!(&surface, FrozenSurface::Asset(asset)
-                if asset.origin != (0, 0) || asset.canvas != asset.covered);
+            // The source rows of an unscaled, unflipped, uncropped asset are a contiguous slice.
+            let direct = match &surface {
+                FrozenSurface::Asset(asset)
+                    if transition.is_none()
+                        && flip == (false, false)
+                        && extent == covered
+                        && asset.origin == (0, 0)
+                        && asset.canvas == asset.covered =>
+                {
+                    Some(asset.pixels())
+                }
+                _ => None,
+            };
             let mut mm3 = [0; 4];
             for row in 0..size.height {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
-                if cropped && mode != BlendMode::Normal && transition.is_none() {
-                    let mut kernel =
-                        RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize)
-                            .with_mm3(mm3);
+                if let Some(transition) = &transition {
+                    for (column, px) in line.chunks_exact_mut(4).enumerate() {
+                        let src = sample(column as u32, row);
+                        let mx = i64::from(x + column as u32) - origin.0;
+                        let my = i64::from(y + row) - origin.1;
+                        let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
+                        // Job `0x66` (`0x402f40`) reads every mask channel byte for an
+                        // opaque layer; the alpha jobs (`0x68`, `0x4148f8`) and the
+                        // threshold / uniform paths read byte 0 (blue) for all channels
+                        // (`p0_transition_mask_vectors.json` `t128_ta64_a128` vs `_a256`).
+                        let per_channel =
+                            transition.layer_a >= 256 && transition.ta > 0 && transition.ta < 256;
+                        // Neither masked job writes alpha (`render_compositor_vectors`
+                        // `r2_mask_kernel_notes` `opaque_dst_alpha_200`): dst alpha is kept.
+                        let mut result = [px[0], px[1], px[2], px[3]];
+                        for c in 0..3 {
+                            // Port pixels are (R, G, B, A): channel c reads its own mask
+                            // byte, and the blue-only read is byte 2 (the engine's byte 0).
+                            let mask_byte = if per_channel { c } else { 2 };
+                            let eff = crate::layer::mask_transition_alpha(
+                                mask[mask_byte],
+                                transition.t,
+                                transition.ta,
+                                transition.layer_a,
+                            );
+                            let coverage = mul255(src[3], eff);
+                            result[c] = blend_channel_shader(px[c], src[c], coverage, mode);
+                        }
+                        px.copy_from_slice(&result);
+                    }
+                    continue;
+                }
+                // One 0.474 kernel call per row (RE-EUPHORIA.md §8.2.3): the row's byte offset
+                // in the 8-byte aligned buffer picks the scalar head, and the game build's
+                // per-pixel Normal kernel at `A >= 256` threads `mm3` across the job's rows.
+                let mut kernel =
+                    RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize)
+                        .with_mm3(mm3);
+                if let Some(pixels) = &direct {
+                    let source_x = sx + (i64::from(x) - origin.0) as u32;
+                    let source_y = sy + (i64::from(y + row) - origin.1) as u32;
+                    let start = (source_y as usize * pixels.width as usize + source_x as usize) * 4;
+                    let src = &pixels.rgba[start..start + count];
+                    for (d, s) in line.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+                        let out = kernel.blend((*d).try_into().unwrap(), s.try_into().unwrap());
+                        d.copy_from_slice(&out);
+                    }
+                } else {
                     for (column, px) in line.chunks_exact_mut(4).enumerate() {
                         let src = sample(column as u32, row);
                         let out = kernel.blend((*px).try_into().unwrap(), src);
                         px.copy_from_slice(&out);
                     }
-                    mm3 = kernel.mm3();
-                    continue;
                 }
-                if transition.is_some()
-                    || flip != (false, false)
-                    || mode != BlendMode::Normal
-                    || extent != covered
-                    || matches!(&surface, FrozenSurface::Fill(fill) if fill.padding != [0; 4])
-                {
-                    for (column, px) in line.chunks_exact_mut(4).enumerate() {
-                        let src = sample(column as u32, row);
-                        if let Some(transition) = &transition {
-                            let mx = i64::from(x + column as u32) - origin.0;
-                            let my = i64::from(y + row) - origin.1;
-                            let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
-                            // Job `0x66` (`0x402f40`) reads every mask channel byte for an
-                            // opaque layer; the alpha jobs (`0x68`, `0x4148f8`) and the
-                            // threshold / uniform paths read byte 0 (blue) for all channels
-                            // (`p0_transition_mask_vectors.json` `t128_ta64_a128` vs `_a256`).
-                            let per_channel = transition.layer_a >= 256
-                                && transition.ta > 0
-                                && transition.ta < 256;
-                            // Neither masked job writes alpha (`render_compositor_vectors`
-                            // `r2_mask_kernel_notes` `opaque_dst_alpha_200`): dst alpha is kept.
-                            let mut result = [px[0], px[1], px[2], px[3]];
-                            for c in 0..3 {
-                                // Port pixels are (R, G, B, A): channel c reads its own mask
-                                // byte, and the blue-only read is byte 2 (the engine's byte 0).
-                                let mask_byte = if per_channel { c } else { 2 };
-                                let eff = crate::layer::mask_transition_alpha(
-                                    mask[mask_byte],
-                                    transition.t,
-                                    transition.ta,
-                                    transition.layer_a,
-                                );
-                                let coverage = mul255(src[3], eff);
-                                result[c] = blend_channel_shader(px[c], src[c], coverage, mode);
-                            }
-                            px.copy_from_slice(&result);
-                            continue;
-                        }
-                        let result = blend_pixel(
-                            (*px).try_into().unwrap(),
-                            src,
-                            alpha,
-                            mul255(src[3], alpha),
-                            mode,
-                        );
-                        px.copy_from_slice(&result);
-                    }
-                    continue;
-                }
-                match &surface {
-                    FrozenSurface::Fill(fill) => {
-                        let coverage = mul255(fill.rgba[3], alpha);
-                        for px in line.chunks_exact_mut(4) {
-                            let result = blend_normal_integer(
-                                (*px).try_into().unwrap(),
-                                fill.rgba,
-                                coverage,
-                            );
-                            px.copy_from_slice(&result);
-                        }
-                    }
-                    FrozenSurface::Asset(asset) => {
-                        let pixels = asset.pixels();
-                        let source_x = sx + (i64::from(x) - origin.0) as u32;
-                        let source_y = sy + (i64::from(y + row) - origin.1) as u32;
-                        let start =
-                            (source_y as usize * pixels.width as usize + source_x as usize) * 4;
-                        let src = &pixels.rgba[start..start + count];
-                        for (d, s) in line.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
-                            let result = blend_normal_integer(
-                                (*d).try_into().unwrap(),
-                                s.try_into().unwrap(),
-                                mul255(s[3], alpha),
-                            );
-                            d.copy_from_slice(&result);
-                        }
-                    }
-                }
+                mm3 = kernel.mm3();
             }
         }
         dst

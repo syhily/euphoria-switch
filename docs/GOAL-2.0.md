@@ -50,7 +50,8 @@
 - G054l 已修正非 Normal 裁剪合成：`FrozenSurface::pixel()` 使用局部坐标，避免 `origin` 被重复加入；非 Normal 裁剪资产改用游戏版 `RowKernel`，COPY2 同步源透明标志。`non_normal_composite_uses_cropped_asset_origin`、固定混合、固定 10,000 组及增量 `[40260000,40310000)` 50,000 组（19,759,540 条命令，unsupported/skipped/replay=0）通过。
 - G054m 已完成 VARINFO 通用原生化：解释与 AOT 共用 `apply_compiled_varinfo`，`Sink::VarInfo` 覆盖 TYPE、DIMNUM、DIMSIZE、LENGTH、STRTYPE 与三种 SEARCH，失败保持精确回退；`compiled_varinfo_stays_in_native_blocks_and_advances_pc` 通过，默认/AOT `yu-rt` 255/257 项通过。真实 AOT 链接入口 269→270，四场景原生命令 154,465,800/161,223,709，动态覆盖率 94.9596%→95.808365%，已达到 ≥95%；`menu-config` 原生命令 +535,402，`s0@2890` 不再退出原生链。normal/unfused/capped/capped+unfused、默认解释器及默认/AOT 存读档（21.81s/22.44s）全部一致。
 - G054n 已完成多返回值 `RETURN` 原生化：`Sink::Return` 不再限于单个返回值，返回前按顺序求值并原子写回 caller，失败保持回退；`multi_value_return_uses_shared_native_sink` 通过，默认/AOT `yu-rt` 257/259 项通过。AOT：594 脚本、973 原生块、49 原生循环、279 链接入口；四场景原生命令 154,923,665/161,223,709，动态覆盖率 96.092359%。normal/unfused、capped/capped+unfused、默认解释器及默认/AOT 存读档（21.11s/21.29s）全部一致。主块预算 960→1,160 的实验未带来稳定长帧收益且增加 guard，已撤回。增量 `[40310000,40360000)` 50,000 组、19,758,220 条命令通过，unsupported/skipped/replay=0。
-- 下一实现项 G054o：继续 GfxState Composite 与矩阵参考模型迁移，并处理设置长帧；当前 `menu-config` 仍约 43–46 ms，初始化/首次退出/再次退出 ≤30/25/35 ms 尚未达成，不能把覆盖率提升当作性能完成。
+- G054o 已完成 GfxState Composite 与矩阵参考模型迁移：组/屏幕冻结合成按游戏版 `RowKernel` 行作业执行，子组不透明（`img+0x7e=0`，含 alpha 字节），图片层 flag 来自资产透明通道元数据，`FILE=''` 画布标记透明；矩阵 Model 改为独立行作业 `blend::Job` 并通过游戏版全部混合证据，浮点参考删除，MODE=2 的 CPU 路径统一为 CPU 内核。`yu-gfx` 90、`yu-engine` 215、`yu-render` 149 项及 GPU 命令矩阵、穷举、seed、soak、固定 10,000 组与增量 `[40360000,40410000)` 50,000 组（19,759,923 条命令）通过，unsupported/skipped/replay=0；四组合与默认回放一致，精灵图哈希不变，默认/AOT 存读档通过。设置长帧仍约 43–46 ms，性能门槛未达成。
+- 下一实现项 G054p：`copy_log`/`image_log` 最后读者的历史重放清理（单一路径 §3.6），随后恢复发布级本地验收（发布级随机、ARM64/NSP 重建）；初始化/首次退出/再次退出 ≤30/25/35 ms 依据本地与真机数据最后回补。
 
 ## 固定范围与证据
 
