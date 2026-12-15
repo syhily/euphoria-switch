@@ -2363,6 +2363,132 @@ impl Vm {
         })
     }
 
+    fn apply_compiled_varinfo(&mut self, st: &ExecState, script_id: u32, index: u32) -> bool {
+        let plan = self.compiled[script_id as usize]
+            .as_ref()
+            .expect("script compiled")
+            .varinfos[index as usize];
+        let result: i64 = match plan.kind {
+            VarInfoKind::Type => {
+                let Some((ty, _)) = self.store.shape(plan.set) else {
+                    return false;
+                };
+                match ty {
+                    ElemType::Int => 1,
+                    ElemType::Float => 2,
+                    ElemType::Str => 3,
+                }
+            }
+            VarInfoKind::DimNum => {
+                let Some((_, dims)) = self.store.shape(plan.set) else {
+                    return false;
+                };
+                dims.len() as i64
+            }
+            VarInfoKind::DimSize(dim) => {
+                let Some((_, dims)) = self.store.shape(plan.set) else {
+                    return false;
+                };
+                let Some(&d) = dims.get(usize::from(dim)) else {
+                    return false;
+                };
+                d as i64
+            }
+            VarInfoKind::Length => {
+                let Some(bytes) = self.store.scalar_str(plan.set) else {
+                    return false;
+                };
+                str_char_count_with(self.script_codec, bytes) as i64
+            }
+            VarInfoKind::StrType => {
+                let Some(bytes) = self.store.scalar_str(plan.set) else {
+                    return false;
+                };
+                let Some(&first) = bytes.first() else {
+                    return false;
+                };
+                if self.script_codec.is_lead(first) {
+                    2
+                } else {
+                    1
+                }
+            }
+            VarInfoKind::SearchInt { needle, start } => {
+                let Some(needle) = self.eval_expr_ref(st, script_id, needle) else {
+                    return false;
+                };
+                let start = match start {
+                    None => 0usize,
+                    Some(expr) => {
+                        let Some(n) = self.eval_expr_ref(st, script_id, expr) else {
+                            return false;
+                        };
+                        n.max(0) as usize
+                    }
+                };
+                let Some(found) = self.store.search_1d_int(plan.set, start, needle) else {
+                    return false;
+                };
+                found.map_or(-1, |i| i as i64)
+            }
+            VarInfoKind::SearchStrLit { span, start } => {
+                let start = match start {
+                    None => 0usize,
+                    Some(expr) => {
+                        let Some(n) = self.eval_expr_ref(st, script_id, expr) else {
+                            return false;
+                        };
+                        n.max(0) as usize
+                    }
+                };
+                let table = self.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("script compiled");
+                let Some(found) = self
+                    .store
+                    .search_1d_str(plan.set, start, table.str_bytes(span))
+                else {
+                    return false;
+                };
+                found.map_or(-1, |i| i as i64)
+            }
+            VarInfoKind::SearchStrParts {
+                parts_start,
+                parts_len,
+                start,
+            } => {
+                let start = match start {
+                    None => 0usize,
+                    Some(expr) => {
+                        let Some(n) = self.eval_expr_ref(st, script_id, expr) else {
+                            return false;
+                        };
+                        n.max(0) as usize
+                    }
+                };
+                let mut scratch = std::mem::take(&mut self.str_scratch);
+                let built =
+                    self.eval_str_parts_into(st, script_id, parts_start, parts_len, &mut scratch);
+                let found = if built {
+                    self.store.search_1d_str(plan.set, start, &scratch)
+                } else {
+                    None
+                };
+                self.str_scratch = scratch;
+                let Some(found) = found else {
+                    return false;
+                };
+                found.map_or(-1, |i| i as i64)
+            }
+        };
+        if let Some(target) = plan.target {
+            if !self.store.write_scalar_int_op(target, 0, result) {
+                return false;
+            }
+        }
+        true
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn apply_compiled_cg(
         &mut self,
@@ -3551,135 +3677,12 @@ impl Vm {
                 self.store.shift_1d(var, index.max(0) as usize, push)?;
                 Ok(Some(StepOutcome::Continue))
             }
-            Plan::VarInfo(idx) => {
-                let plan = self.compiled[script_id as usize]
-                    .as_ref()
-                    .expect("script compiled")
-                    .varinfos[idx as usize];
-                let result: i64 = match plan.kind {
-                    VarInfoKind::Type => {
-                        let Some((ty, _)) = self.store.shape(plan.set) else {
-                            return Ok(None);
-                        };
-                        match ty {
-                            ElemType::Int => 1,
-                            ElemType::Float => 2,
-                            ElemType::Str => 3,
-                        }
-                    }
-                    VarInfoKind::DimNum => {
-                        let Some((_, dims)) = self.store.shape(plan.set) else {
-                            return Ok(None);
-                        };
-                        dims.len() as i64
-                    }
-                    VarInfoKind::DimSize(dim) => {
-                        let Some((_, dims)) = self.store.shape(plan.set) else {
-                            return Ok(None);
-                        };
-                        let Some(&d) = dims.get(usize::from(dim)) else {
-                            return Ok(None);
-                        };
-                        d as i64
-                    }
-                    VarInfoKind::Length => {
-                        let Some(bytes) = self.store.scalar_str(plan.set) else {
-                            return Ok(None);
-                        };
-                        str_char_count_with(self.script_codec, bytes) as i64
-                    }
-                    VarInfoKind::StrType => {
-                        let Some(bytes) = self.store.scalar_str(plan.set) else {
-                            return Ok(None);
-                        };
-                        let Some(&first) = bytes.first() else {
-                            return Ok(None);
-                        };
-                        if self.script_codec.is_lead(first) {
-                            2
-                        } else {
-                            1
-                        }
-                    }
-                    VarInfoKind::SearchInt { needle, start } => {
-                        let Some(needle) = self.eval_expr_ref(st, script_id, needle) else {
-                            return Ok(None);
-                        };
-                        let start = match start {
-                            None => 0usize,
-                            Some(expr) => {
-                                let Some(n) = self.eval_expr_ref(st, script_id, expr) else {
-                                    return Ok(None);
-                                };
-                                n.max(0) as usize
-                            }
-                        };
-                        let Some(found) = self.store.search_1d_int(plan.set, start, needle) else {
-                            return Ok(None);
-                        };
-                        found.map_or(-1, |i| i as i64)
-                    }
-                    VarInfoKind::SearchStrLit { span, start } => {
-                        let start = match start {
-                            None => 0usize,
-                            Some(expr) => {
-                                let Some(n) = self.eval_expr_ref(st, script_id, expr) else {
-                                    return Ok(None);
-                                };
-                                n.max(0) as usize
-                            }
-                        };
-                        let table = self.compiled[script_id as usize]
-                            .as_ref()
-                            .expect("script compiled");
-                        let Some(found) =
-                            self.store
-                                .search_1d_str(plan.set, start, table.str_bytes(span))
-                        else {
-                            return Ok(None);
-                        };
-                        found.map_or(-1, |i| i as i64)
-                    }
-                    VarInfoKind::SearchStrParts {
-                        parts_start,
-                        parts_len,
-                        start,
-                    } => {
-                        let start = match start {
-                            None => 0usize,
-                            Some(expr) => {
-                                let Some(n) = self.eval_expr_ref(st, script_id, expr) else {
-                                    return Ok(None);
-                                };
-                                n.max(0) as usize
-                            }
-                        };
-                        let mut scratch = std::mem::take(&mut self.str_scratch);
-                        let built = self.eval_str_parts_into(
-                            st,
-                            script_id,
-                            parts_start,
-                            parts_len,
-                            &mut scratch,
-                        );
-                        let found = if built {
-                            self.store.search_1d_str(plan.set, start, &scratch)
-                        } else {
-                            None
-                        };
-                        self.str_scratch = scratch;
-                        let Some(found) = found else {
-                            return Ok(None);
-                        };
-                        found.map_or(-1, |i| i as i64)
-                    }
-                };
-                if let Some(target) = plan.target {
-                    if !self.store.write_scalar_int_op(target, 0, result) {
-                        return Ok(None);
-                    }
+            Plan::VarInfo(index) => {
+                if self.apply_compiled_varinfo(st, script_id, index) {
+                    Ok(Some(StepOutcome::Continue))
+                } else {
+                    Ok(None)
                 }
-                Ok(Some(StepOutcome::Continue))
             }
             _ => unreachable!("handled by run_op"),
         }

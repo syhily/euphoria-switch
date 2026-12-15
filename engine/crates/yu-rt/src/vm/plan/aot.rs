@@ -37,6 +37,7 @@ enum Sink {
         args_len: u8,
     },
     CgAct(u32),
+    VarInfo(u32),
     Branch(u32, u32, u8),
     Else(u32),
     EndIf,
@@ -127,6 +128,14 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             regs: Vec::new(),
             result: 0,
             sink: Sink::CgAct(index),
+        });
+    }
+    if let Plan::VarInfo(index) = op.plan {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::VarInfo(index),
         });
     }
     let string = match op.plan {
@@ -317,6 +326,7 @@ fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Vec<Statem
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
             | Sink::CgAct(_)
+            | Sink::VarInfo(_)
             | Sink::Else(..)
             | Sink::Blend
             | Sink::Call(..)
@@ -651,6 +661,7 @@ fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
                 | Sink::StrParts { .. }
                 | Sink::Cg { .. }
                 | Sink::CgAct(_)
+                | Sink::VarInfo(_)
                 | Sink::EndIf
         );
         out.push(stmt);
@@ -932,6 +943,7 @@ fn emit_links(
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
             | Sink::CgAct(_)
+            | Sink::VarInfo(_)
             | Sink::EndIf => {}
             _ => targets.clear(),
         }
@@ -1168,6 +1180,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len})?;"
             ),
             Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
+            Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
             Sink::Branch(alt, end, opcode) => writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;"),
             Sink::Else(next) => writeln!(
                 out,
@@ -1214,6 +1227,7 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 | Sink::StrParts { .. }
                 | Sink::Cg { .. }
                 | Sink::CgAct(_)
+                | Sink::VarInfo(_)
                 | Sink::EndIf
         ) {
             writeln!(out, "st.pc={};", here + 1).unwrap();
@@ -1308,6 +1322,7 @@ fn emit_fragmented_statement(
             "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len})?;"
         ),
         Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
+        Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
         Sink::Branch(alt, end, opcode) => {
             writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;")
         }
@@ -1343,6 +1358,7 @@ fn emit_fragmented_statement(
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
             | Sink::CgAct(_)
+            | Sink::VarInfo(_)
     ) {
         writeln!(out, "st.pc={};", here + 1).unwrap();
     }
@@ -1618,6 +1634,11 @@ fn cg(
 #[allow(clippy::too_many_arguments)]
 fn cgact(vm: &mut Vm, st: &ExecState, id: u32, pc: u32, index: u32) -> Option<()> {
     vm.apply_compiled_cgact(st, id, pc, index).then_some(())
+}
+
+#[cfg(yu_aot)]
+fn varinfo(vm: &mut Vm, st: &ExecState, id: u32, _pc: u32, index: u32) -> Option<()> {
+    vm.apply_compiled_varinfo(st, id, index).then_some(())
 }
 
 #[cfg(yu_aot)]
@@ -2158,6 +2179,33 @@ mod tests {
             generated.clear();
             emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
             assert!(generated.contains("cgact(vm,st,0,41,"));
+            assert!(generated.contains("st.pc=42;"));
+        }
+    }
+
+    #[test]
+    fn compiled_varinfo_stays_in_native_blocks_and_advances_pc() {
+        let varinfo = Op {
+            opcode: 2,
+            plan: Plan::VarInfo(7),
+        };
+        let ops = [
+            scalar(ExprRef::Const(7)),
+            varinfo,
+            scalar(ExprRef::Const(9)),
+        ];
+        let body = block(&ops, &[], 0);
+        assert_eq!(body.len(), 3);
+        assert!(matches!(body[1].sink, Sink::VarInfo(7)));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 40, &body);
+            assert!(generated.contains("varinfo(vm,st,0,41,7)?;"));
+            assert!(generated.contains("st.pc=42;"));
+            generated.clear();
+            emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
+            assert!(generated.contains("varinfo(vm,st,0,41,7)?;"));
             assert!(generated.contains("st.pc=42;"));
         }
     }

@@ -48,7 +48,8 @@
 - G054j 已同步 `15f092d`/`36e22dd` 的真实游戏二进制证据：软件主路径采用 `KernelBuild::Game`，CPU 网格、行、capture、TRANSITION 与合成器行为向量在两个运行时的证据均闭合，首行非零 `mm3` 由带入口状态的内核模型单独验证。GPU Normal MMX 删除 SDK 的 `src_R` 泄漏公式，改用游戏版 `A<256`/`A>=256` 逐通道内核；8 个游戏版 capture 像素在固定管线 ±1 残差内通过，源红色不影响 G/B 的性质测试通过。GfxState 组合成与矩阵模型仍是旧浮点实现，masked ±1、其他 GPU 混合模式及首行 `mm3` 入口状态已明确重开，不再沿用 G054g 的关闭结论。
 - G054k 已补齐 `ResidentAssets` 的透明通道元数据：RGBA 插入、普通替换和资源移除会同步更新共享的 `alpha_channels`，`resident_assets_track_source_alpha_channel` 覆盖发布、替换与清除。该切片不改变渲染行为，为后续 GfxState/矩阵迁移提供所需元数据。
 - G054l 已修正非 Normal 裁剪合成：`FrozenSurface::pixel()` 使用局部坐标，避免 `origin` 被重复加入；非 Normal 裁剪资产改用游戏版 `RowKernel`，COPY2 同步源透明标志。`non_normal_composite_uses_cropped_asset_origin`、固定混合、固定 10,000 组及增量 `[40260000,40310000)` 50,000 组（19,759,540 条命令，unsupported/skipped/replay=0）通过。
-- 下一实现项 G054m：继续把 GfxState Composite 与矩阵参考模型迁到游戏版 `RowKernel`，闭合 masked 精确算术；随后在新基线上完成发布级随机和 ARM64/NSP，再继续 VARINFO 原生计划。
+- G054m 已完成 VARINFO 通用原生化：解释与 AOT 共用 `apply_compiled_varinfo`，`Sink::VarInfo` 覆盖 TYPE、DIMNUM、DIMSIZE、LENGTH、STRTYPE 与三种 SEARCH，失败保持精确回退；`compiled_varinfo_stays_in_native_blocks_and_advances_pc` 通过，默认/AOT `yu-rt` 255/257 项通过。真实 AOT 链接入口 269→270，四场景原生命令 154,465,800/161,223,709，动态覆盖率 94.9596%→95.808365%，已达到 ≥95%；`menu-config` 原生命令 +535,402，`s0@2890` 不再退出原生链。normal/unfused/capped/capped+unfused、默认解释器及默认/AOT 存读档（21.81s/22.44s）全部一致。
+- 下一实现项 G054n：继续 GfxState Composite 与矩阵参考模型迁移，并回补初始化和帧时间目标；随后完成新基线发布级随机、ARM64/NSP 与 Switch 真机验收。
 
 ## 固定范围与证据
 
