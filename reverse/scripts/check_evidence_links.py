@@ -36,10 +36,23 @@ def main():
     sources = {path: path.read_text(encoding="utf-8", errors="replace") for path in rust_sources()}
     included = set()
     for text in sources.values():
-        included.update(re.findall(r'include_(?:str|bytes)!\("[^"]*evidence/([^"]+)"\)', text))
+        # rustfmt may break the macro arguments across lines.
+        included.update(re.findall(r'include_(?:str|bytes)!\(\s*"[^"]*evidence/([^"]+)"', text))
 
-    evidence = sorted(p.name for p in EVIDENCE_ROOT.iterdir() if p.is_file() and p.name not in SKIP_EVIDENCE)
-    no_consumer = [name for name in evidence if name not in included]
+    # A Rust reader of `<stem>.json`, `<stem>.tsv` or the derived `<stem>.flat.tsv`
+    # (flatten_evidence.py) consumes the evidence `<stem>`; the derived files are not listed.
+    stems = {}
+    for path in EVIDENCE_ROOT.iterdir():
+        if not path.is_file() or path.name in SKIP_EVIDENCE or path.name.endswith(".flat.tsv"):
+            continue
+        stem = path.name.rsplit(".", 1)[0]
+        stems.setdefault(stem, []).append(path.name)
+    consumed_stems = set()
+    for name in included:
+        stem = name[:-len(".flat.tsv")] if name.endswith(".flat.tsv") else name.rsplit(".", 1)[0]
+        consumed_stems.add(stem)
+    evidence = sorted(stems)
+    no_consumer = [name for name in evidence if name not in consumed_stems]
 
     hand_copied = []
     test_fn = re.compile(r"\n\s*(?:pub\s+)?fn\s+([a-z0-9_]+)\s*\([^)]*\)\s*(?:->\s*[^{]+)?\{", re.I)

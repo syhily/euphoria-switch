@@ -374,6 +374,13 @@ def case_mask_transition():
     out = {}
     for tag, flag7e, src_px, ta, t_param, la in (
         ("op_ta0_t256", 0, src_px_op, 0, 256, 256),
+        ("op_ta0_t0", 0, src_px_op, 0, 0, 256),
+        ("op_ta0_t128_a128", 0, src_px_op, 0, 128, 128),
+        ("al_ta0_t256", 1, src_px_al, 0, 256, 256),
+        # Progress 0 schedules no job at all (the compositor's "TA=0 masked layer" skip); progress 1
+        # with no softness is a hard threshold at mask 255.
+        ("op_ta1_t256", 0, src_px_op, 1, 256, 256),
+        ("al_ta1_t64_a128", 1, src_px_al, 1, 64, 128),
         ("op_ta64_t256", 0, src_px_op, 64, 256, 256),
         ("op_ta128_t256", 0, src_px_op, 128, 256, 256),
         ("op_ta128_t64", 0, src_px_op, 128, 64, 256),
@@ -403,6 +410,9 @@ def case_mask_transition():
         px, ev = c.compose("W")
         s_ev = [e for e in ev if e["child"] == "S"]
         out[tag] = {
+            # The harness writes `ta` to img+0x7A (the transition progress, 0..256; 0 schedules no
+            # job) and `t_param` to img+0x7C (the softness, 0..256).
+            "params": {"flag7e": flag7e, "src_alpha": src_px[0][3], "progress": ta, "softness": t_param, "layer_a": la},
             "job": s_ev[0]["job"] if s_ev else None,
             "pixels": px,
         }
@@ -411,6 +421,35 @@ def case_mask_transition():
     assert out["op_ta128_t256"]["job"] == "0x66"
     assert out["al_ta128_t256"]["job"] == "0x68"
     return out
+
+
+def case_mask_kernel_notes():
+    """Masked jobs never write alpha; with softness 64 the opaque job 0x66 reads the mask byte of
+    each colour channel, with softness 256 (threshold) and for the alpha job 0x68 only byte 0 (B)."""
+    gradient = [[0, 0, 255, 255], [64, 0, 191, 255], [128, 0, 127, 255], [255, 0, 0, 255]]
+    res = {}
+    for tag, flag7e, sa, prog, soft, la, dpx, mask in (
+        ("opaque_dst_alpha_200", 0, 255, 128, 256, 256, [20, 40, 60, 200], [[m, m, m, 255] for m in (0, 64, 128, 255)]),
+        ("alpha_job_dst_alpha_200_sa128", 1, 128, 128, 256, 256, [20, 40, 60, 200], [[m, m, m, 255] for m in (0, 64, 128, 255)]),
+        ("opaque_gradient_soft64", 0, 255, 128, 64, 256, [20, 40, 60, 255], gradient),
+        ("opaque_gradient_soft256", 0, 255, 128, 256, 256, [20, 40, 60, 255], gradient),
+        ("alpha_job_gradient_soft64", 1, 128, 128, 64, 256, [20, 40, 60, 255], gradient),
+    ):
+        c = Compositor()
+        c.add_node("W", None, 4, 1, is_group=True)
+        c.add_node("M", "W", 4, 1, z=1, e=0, pixels=mask, flag7e=0)
+        c.add_node("D", "W", 4, 1, z=10, pixels=[dpx] * 4, flag7e=0)
+        c.add_node("S", "W", 4, 1, z=20, pixels=[[220, 200, 180, sa]] * 4, flag7e=flag7e, alpha=la, mask_name="M", ta=prog, t_param=soft)
+        c.mark_full_dirty("W")
+        px, ev = c.compose("W")
+        jobs = [e["job"] for e in ev if e["child"] == "S"]
+        res[tag] = {"params": {"flag7e": flag7e, "src_alpha": sa, "progress": prog, "softness": soft, "layer_a": la, "dst": dpx}, "job": jobs[0] if jobs else None, "pixels": px}
+    assert all(px[3] == 200 for px in res["opaque_dst_alpha_200"]["pixels"]), res["opaque_dst_alpha_200"]
+    assert all(px[3] == 200 for px in res["alpha_job_dst_alpha_200_sa128"]["pixels"])
+    assert res["opaque_gradient_soft64"]["pixels"][0] == [20, 40, 180, 255], res["opaque_gradient_soft64"]
+    assert res["opaque_gradient_soft256"]["pixels"][0] == [20, 40, 60, 255], res["opaque_gradient_soft256"]
+    assert res["alpha_job_gradient_soft64"]["pixels"][0] == [20, 40, 60, 255]
+    return res
 
 
 def case_odd_and_1d_surfaces():
@@ -432,6 +471,49 @@ def case_odd_and_1d_surfaces():
     return res
 
 
+def case_cg_tid_ta_mask_pixels():
+    """CG[T/TID/TA] on an opaque white layer over black with a 2x2 mask whose bytes are
+    (B=230, G=11, R=b) for b in 0/64/128/255: the opaque job reads every channel byte, so the
+    result is (255, 0, LUT[R]) per pixel. HORIZONTAL, then VERTICAL, then REVERSE are applied
+    cumulatively to the mask layer by the real CGACT handler; progress 0 draws nothing, 256
+    everything."""
+    res = {}
+    base = [[230, 11, b, 255] for b in (0, 64, 128, 255)]
+
+    def run(tag, mask, progress, softness=64):
+        c = Compositor()
+        c.add_node("W", None, 2, 2, is_group=True)
+        c.add_node("M", "W", 2, 2, z=1, e=0, pixels=mask, flag7e=0)
+        c.add_node("D", "W", 2, 2, z=10, pixels=[[0, 0, 0, 255]] * 4, flag7e=0)
+        c.add_node("S", "W", 2, 2, z=20, pixels=[[255, 255, 255, 255]] * 4, flag7e=0, alpha=0 if False else 256, mask_name="M", ta=progress, t_param=softness)
+        c.mark_full_dirty("W")
+        px, ev = c.compose("W")
+        jobs = [e["job"] for e in ev if e["child"] == "S"]
+        res[tag] = {"progress": progress, "softness": softness, "mask": mask, "job": jobs[0] if jobs else None, "pixels": px}
+
+    # The ops run cumulatively on the same mask layer (as the port's capture test does); each op is
+    # executed by the real CGACT handler on the previous mask pixels.
+    from uc_cgact import CGAct
+
+    def apply(prev, kw):
+        c = CGAct()
+        c.setup_layer("A", 2, 2, [tuple(px) for px in prev])
+        ret = c.command([(0, b"A"), (kw, 1)])
+        assert ret == 0, (kw, ret)
+        return [list(px) for px in c.state("A")["pixels"]]
+
+    horizontal = apply(base, 41)
+    vertical = apply(horizontal, 40)
+    reverse = apply(vertical, 51)
+    run("t0", base, 0)
+    run("t128", base, 128)
+    run("t128_horizontal", horizontal, 128)
+    run("t128_vertical", vertical, 128)
+    run("t128_reverse", reverse, 128)
+    run("t256", base, 256)
+    return res
+
+
 def main():
     out = {
         "r1_z_order_and_reinsert": case_z_order_and_reinsert(),
@@ -442,6 +524,8 @@ def main():
         "r2_cpu_blend_modes": case_cpu_blend_modes(),
         "r2_mask_transition_tid_ta": case_mask_transition(),
         "r7_odd_and_1d_surfaces": case_odd_and_1d_surfaces(),
+        "r2_mask_kernel_notes": case_mask_kernel_notes(),
+        "r2_cg_tid_ta_mask_pixels": case_cg_tid_ta_mask_pixels(),
     }
     dst = EVIDENCE_ROOT / "render_compositor_vectors.json"
     with dst.open("w") as f:
@@ -452,3 +536,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -11070,16 +11070,77 @@ mod alpha_zero_leaf_tests {
     }
 
     #[test]
+    /// `render_compositor_vectors.json` `r1_z_order_and_reinsert` (real `0x457c44` / `0x429ecc`):
+    /// siblings ascend in Z with FIFO ties, a `CG[Z=]` update moves the layer to the tail of the
+    /// target bucket, extreme Z values keep their order.
     fn cg_z_update_reinserts_at_tail_of_target_z_bucket() {
+        use crate::test_evidence::{get, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+        ));
+        let base = "r1_z_order_and_reinsert";
+        // `[["zneg",-5],["z0",0]]` -> [("zneg", -5), ("z0", 0)]
+        let order = |path: &str| -> Vec<(String, i64)> {
+            let text = get(&evidence, &format!("{base}.{path}"));
+            let mut pairs = Vec::new();
+            let mut name = String::new();
+            let mut number = String::new();
+            let mut in_name = false;
+            for ch in text.chars() {
+                match ch {
+                    '"' => {
+                        if in_name {
+                            in_name = false;
+                        } else {
+                            in_name = true;
+                            name.clear();
+                        }
+                    }
+                    _ if in_name => name.push(ch),
+                    '-' | '0'..='9' => number.push(ch),
+                    ',' | ']' if !number.is_empty() => {
+                        pairs.push((name.clone(), number.parse().expect("z")));
+                        number.clear();
+                    }
+                    _ => {}
+                }
+            }
+            pairs
+        };
+        let names = |pairs: &[(String, i64)]| -> Vec<String> {
+            pairs
+                .iter()
+                .map(|(name, _)| format!(":/W0/{name}"))
+                .collect()
+        };
         let mut state = state();
-        let a = add(&mut state, "A", 256, 10);
-        let b = add(&mut state, "B", 256, 20);
-        let c = add(&mut state, "C", 256, 20);
+        for (name, z) in order("ascending_order") {
+            add(&mut state, &name, 256, z);
+        }
+        let drawn: Vec<String> = get(&evidence, &format!("{base}.ascending_drawn"))
+            .split('"')
+            .filter(|cell| {
+                !cell.trim().is_empty()
+                    && !cell.contains(',')
+                    && !cell.contains('[')
+                    && !cell.contains(']')
+            })
+            .map(|name| format!(":/W0/{name}"))
+            .collect();
         assert_eq!(
             screen_layer_ids(&state.frame()),
-            vec![a.display(), b.display(), c.display()]
+            drawn,
+            "siblings ascend in Z"
         );
-
+        // The reinsert scenario is a fresh sibling set A/B/C (Z 10/20/20).
+        let mut state = super::alpha_zero_leaf_tests::state();
+        for (name, z) in order("before_reinsert") {
+            add(&mut state, &name, 256, z);
+        }
+        assert_eq!(
+            screen_layer_ids(&state.frame()),
+            names(&order("before_reinsert"))
+        );
         state.apply_cg_resolved(
             b"A",
             None,
@@ -11087,10 +11148,9 @@ mod alpha_zero_leaf_tests {
         );
         assert_eq!(
             screen_layer_ids(&state.frame()),
-            vec![b.display(), c.display(), a.display()],
+            names(&order("after_z_change_to_20")),
             "moving A into Z=20 places it at the tail, matching 0x429ecc -> 0x457c44"
         );
-
         state.apply_cg_resolved(
             b"B",
             None,
@@ -11098,10 +11158,9 @@ mod alpha_zero_leaf_tests {
         );
         assert_eq!(
             screen_layer_ids(&state.frame()),
-            vec![c.display(), a.display(), b.display()],
+            names(&order("after_same_z_reassign")),
             "re-assigning B to its existing Z=20 moves it to the tail"
         );
-
         let before = state.frame();
         state.apply_cg_resolved(
             b"B",
@@ -11113,6 +11172,16 @@ mod alpha_zero_leaf_tests {
             before.same_output(&after),
             "re-assigning the tail layer to its own Z leaves frame output unchanged"
         );
+        let mut extreme = super::alpha_zero_leaf_tests::state();
+        for (name, z) in [("lo", i64::MIN), ("mid", 0), ("hi", i64::MAX)] {
+            add(&mut extreme, name, 256, z);
+        }
+        let drawn: Vec<String> = get(&evidence, &format!("{base}.extreme_i64_drawn"))
+            .trim_matches(|c| c == '[' || c == ']')
+            .split(',')
+            .map(|name| format!(":/W0/{}", name.trim().trim_matches('"')))
+            .collect();
+        assert_eq!(screen_layer_ids(&extreme.frame()), drawn);
     }
 
     #[test]

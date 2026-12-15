@@ -2356,6 +2356,12 @@ fn draw_image(
     if layer_a == 0 {
         return;
     }
+    // A masked layer whose transition progress (`T`, img+0x7A) is 0 schedules no job at all
+    // (`0x421911`, render_compositor_vectors `r2_mask_transition_tid_ta` `*_ta0_*`), whatever its
+    // softness, alpha or flag7e; softness 0 is a uniform fade, not a skip.
+    if transition.as_ref().is_some_and(|mask| mask.t <= 0) {
+        return;
+    }
     // Transition (masked) draws keep the shader-stage coverage contract; plain draws go through
     // the 0.474 kernels with the raw layer alpha and never use this value.
     let alpha = if transition.is_some() {
@@ -2450,6 +2456,7 @@ fn draw_image(
             } else {
                 sample_subpixel(image, dxf, dyf, dest_width, dest_height, filter)
             };
+            let mut mask_pixel = [0u8; 4];
             let alpha = match transition {
                 Some(mask) => {
                     // dxf and dyf are pixel centres, even for integral destinations.
@@ -2490,8 +2497,13 @@ fn draw_image(
                         )
                     };
                     if mask.transform.reverse {
-                        mask_px[2] = 255 - mask_px[2];
+                        // The port reverses the blue byte; the opaque job's per-channel read
+                        // (softness 1..255) uses every colour byte, so reverse those as well.
+                        for c in 0..3 {
+                            mask_px[c] = 255 - mask_px[c];
+                        }
                     }
+                    mask_pixel = mask_px;
 
                     yu_gfx::mask_transition_alpha(mask_px[2], mask.t, mask.ta, mask.layer_a)
                 }
@@ -2503,7 +2515,31 @@ fn draw_image(
             let dst_px = dst
                 .pixel(dst_x, dst_y)
                 .expect("clipped destination is inside surface");
-            let out = if shader_stage {
+            let out = if let Some(mask) = &transition {
+                // Masked jobs (`0x66`/`0x68`, kernels `0x402f40`/`0x4148f8`, render_compositor_vectors
+                // `r2_mask_transition_tid_ta` / `r2_mask_kernel_notes`): the opaque job reads the
+                // mask byte of each colour channel when the softness is 1..255, every other case
+                // reads byte 0 (blue); the alpha channel is never written.
+                let per_channel = !pixel_alpha && mask.ta > 0 && mask.ta < 256;
+                let mut out = dst_px;
+                for c in 0..3 {
+                    // Pixels are stored in engine order (B, G, R, A): byte 0 is blue.
+                    let engine_byte = if per_channel { c } else { 0 };
+                    let coverage = mul255(
+                        src[3],
+                        yu_gfx::mask_transition_alpha(
+                            mask_pixel[engine_byte],
+                            mask.t,
+                            mask.ta,
+                            mask.layer_a,
+                        ),
+                    );
+                    out[c] = yu_gfx::surface::composite::blend_channel_shader(
+                        dst_px[c], src[c], coverage, blend,
+                    );
+                }
+                out
+            } else if shader_stage {
                 blend_pixel_shader(dst_px, src, src_alpha, blend)
             } else {
                 kernel.blend(dst_px, src)
@@ -2869,6 +2905,243 @@ mod tests {
             }
         }
         assert_eq!(checked, 23040);
+    }
+
+    /// `render_compositor_vectors.json` `r2_mask_transition_tid_ta`: a source over `[20,40,60]`
+    /// behind a TID mask whose blue channel steps 0/64/128/255, for several TA / T / layer-alpha
+    /// combinations (the engine's masked jobs `0x66` / `0x68`), through `draw_image`'s transition
+    /// path. Progress 0 schedules no job and leaves the destination untouched.
+    #[test]
+    fn mask_transition_tid_ta_matches_0474_compositor_vectors() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+        ));
+        let mask = [
+            0u8, 0, 0, 255, 64, 64, 64, 255, 128, 128, 128, 255, 255, 255, 255, 255,
+        ];
+        let base = "r2_mask_transition_tid_ta";
+        let mut names: Vec<String> = Vec::new();
+        for (path, _) in &evidence {
+            if let Some(rest) = path.strip_prefix(&format!("{base}.")) {
+                if let Some((name, tail)) = rest.split_once('.') {
+                    if tail == "params.flag7e" && !names.iter().any(|n| n == name) {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+        }
+        assert_eq!(names.len(), 13);
+        let mut checked = 0;
+        for name in &names {
+            let case = format!("{base}.{name}");
+            let field = |key: &str| int(get(&evidence, &format!("{case}.params.{key}")));
+            // The evidence records the harness names: `progress` (img+0x7A, the port's `t`) and
+            // `softness` (img+0x7C, the port's `ta`).
+            let (flag7e, sa, t, ta, la) = (
+                field("flag7e") == 1,
+                field("src_alpha") as u8,
+                field("progress") as i16,
+                field("softness") as i16,
+                field("layer_a") as i16,
+            );
+            let want = nested_u8(get(&evidence, &format!("{case}.pixels")));
+            let mut dst = Surface::new(4, 1, [20, 40, 60, 255]);
+            let source = [220u8, 200, 180, sa].repeat(4);
+            draw_image(
+                &mut dst,
+                ImageRef {
+                    width: 4,
+                    height: 1,
+                    rgba: &source,
+                },
+                0.0,
+                0.0,
+                4.0,
+                1.0,
+                la,
+                BlendMode::Normal,
+                FilterMode::Point,
+                Some(TransitionMask {
+                    image: ImageRef {
+                        width: 4,
+                        height: 1,
+                        rgba: &mask,
+                    },
+                    t,
+                    ta,
+                    layer_a: la,
+                    transform: yu_gfx::MaskTransform {
+                        reverse: false,
+                        flip_h: false,
+                        flip_v: false,
+                    },
+                }),
+                flag7e,
+            );
+            assert_eq!(dst.rgba, want, "{name}");
+            checked += 4;
+        }
+        assert_eq!(checked, 52);
+    }
+
+    /// `render_compositor_vectors.json` `r2_mask_kernel_notes`: the masked jobs never write alpha
+    /// (destination alpha 200 survives), the opaque job reads each colour channel's mask byte when
+    /// the softness is 1..255, and the threshold (softness 256) and alpha jobs read byte 0 only.
+    #[test]
+    fn mask_kernel_notes_match_0474_compositor_vectors() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+        ));
+        let base = "r2_mask_kernel_notes";
+        let mut names: Vec<String> = Vec::new();
+        for (path, _) in &evidence {
+            if let Some(rest) = path.strip_prefix(&format!("{base}.")) {
+                if let Some((name, tail)) = rest.split_once('.') {
+                    if tail == "params.flag7e" && !names.iter().any(|n| n == name) {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+        }
+        assert_eq!(names.len(), 5);
+        // Gradient mask: B steps 0/64/128/255 while R runs 255..0, so a per-channel read shows.
+        let gradient = [
+            [0u8, 0, 255, 255],
+            [64, 0, 191, 255],
+            [128, 0, 127, 255],
+            [255, 0, 0, 255],
+        ]
+        .iter()
+        .flatten()
+        .copied()
+        .collect::<Vec<u8>>();
+        let flat = [
+            [0u8, 0, 0, 255],
+            [64, 64, 64, 255],
+            [128, 128, 128, 255],
+            [255, 255, 255, 255],
+        ]
+        .iter()
+        .flatten()
+        .copied()
+        .collect::<Vec<u8>>();
+        for name in &names {
+            let case = format!("{base}.{name}");
+            let field = |key: &str| int(get(&evidence, &format!("{case}.params.{key}")));
+            let (flag7e, sa, t, ta, la) = (
+                field("flag7e") == 1,
+                field("src_alpha") as u8,
+                field("progress") as i16,
+                field("softness") as i16,
+                field("layer_a") as i16,
+            );
+            let dst_px: Vec<u8> = nested_u8(get(&evidence, &format!("{case}.params.dst")));
+            let want = nested_u8(get(&evidence, &format!("{case}.pixels")));
+            let mask: &[u8] = if name.contains("gradient") {
+                &gradient
+            } else {
+                &flat
+            };
+            let mut dst = Surface::new(4, 1, [dst_px[0], dst_px[1], dst_px[2], dst_px[3]]);
+            let source = [220u8, 200, 180, sa].repeat(4);
+            draw_image(
+                &mut dst,
+                ImageRef {
+                    width: 4,
+                    height: 1,
+                    rgba: &source,
+                },
+                0.0,
+                0.0,
+                4.0,
+                1.0,
+                la,
+                BlendMode::Normal,
+                FilterMode::Point,
+                Some(TransitionMask {
+                    image: ImageRef {
+                        width: 4,
+                        height: 1,
+                        rgba: mask,
+                    },
+                    t,
+                    ta,
+                    layer_a: la,
+                    transform: yu_gfx::MaskTransform {
+                        reverse: false,
+                        flip_h: false,
+                        flip_v: false,
+                    },
+                }),
+                flag7e,
+            );
+            assert_eq!(dst.rgba, want, "{name}");
+        }
+    }
+
+    /// `render_compositor_vectors.json` `r7_odd_and_1d_surfaces`: a per-pixel-alpha layer
+    /// `[110,120,130,128]` over `[10,20,30,255]` on 1x1 / 1x3 / 3x1 / 3x3 groups through
+    /// `draw_image` — the MMX pair pixel is `[59,69,79,191]`, the scalar tail pixel `[60,70,80,255]`.
+    #[test]
+    fn odd_and_1d_surfaces_match_0474_compositor_vectors() {
+        use crate::test_evidence::{get, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+        ));
+        for key in ["1x1", "1x3", "3x1", "3x3"] {
+            let base = format!("r7_odd_and_1d_surfaces.{key}");
+            let (w, h): (u32, u32) = {
+                let (a, b) = key.split_once('x').unwrap();
+                (a.parse().unwrap(), b.parse().unwrap())
+            };
+            let count = crate::test_evidence::int(get(&evidence, &format!("{base}.count")));
+            let pixel0 = nested_u8(get(&evidence, &format!("{base}.pixel0")));
+            let last = nested_u8(get(&evidence, &format!("{base}.pixel_last")));
+            let mut dst = Surface::new(w, h, [0, 0, 0, 0]);
+            let source = [110u8, 120, 130, 128].repeat(count as usize);
+            draw_image(
+                &mut dst,
+                ImageRef {
+                    width: w,
+                    height: h,
+                    rgba: &[10u8, 20, 30, 255].repeat(count as usize),
+                },
+                0.0,
+                0.0,
+                f64::from(w),
+                f64::from(h),
+                256,
+                BlendMode::Normal,
+                FilterMode::Point,
+                None,
+                false,
+            );
+            draw_image(
+                &mut dst,
+                ImageRef {
+                    width: w,
+                    height: h,
+                    rgba: &source,
+                },
+                0.0,
+                0.0,
+                f64::from(w),
+                f64::from(h),
+                256,
+                BlendMode::Normal,
+                FilterMode::Point,
+                None,
+                true,
+            );
+            assert_eq!(&dst.rgba[..4], &pixel0[..], "{key} pixel 0");
+            assert_eq!(
+                &dst.rgba[dst.rgba.len() - 4..],
+                &last[..],
+                "{key} last pixel"
+            );
+        }
     }
 
     /// `reverse/evidence/cpu_blend_rows.tsv`: the 7x5 group / 5x4 source at (1,1) probe, i.e. the

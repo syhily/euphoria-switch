@@ -126,6 +126,36 @@ pub fn blend_pixel_shader(
     }
 }
 
+/// One colour channel of [`blend_pixel_shader`]: the masked compositor jobs weight each channel
+/// with its own mask byte (opaque job `0x66`, softness 1..255), so the transition path blends per
+/// channel instead of per pixel.
+#[inline]
+pub fn blend_channel_shader(dst: u8, src: u8, coverage: u8, mode: BlendMode) -> u8 {
+    match mode.engine_effective() {
+        BlendMode::Normal => {
+            if coverage == 0 {
+                return dst;
+            }
+            if coverage == 255 {
+                return src;
+            }
+            let (a, inv) = (u32::from(coverage), u32::from(255 - coverage));
+            ((u32::from(src) * a + u32::from(dst) * inv + 127) / 255) as u8
+        }
+        BlendMode::Add => dst.saturating_add(mul255(src, coverage)),
+        BlendMode::Subtract => mul255(dst, 255 - src),
+        BlendMode::Multiply => mul255(dst, src),
+        BlendMode::Screen => dst + mul255(255 - dst, src),
+        BlendMode::Lighten => dst.max(src),
+        BlendMode::Darken => dst.min(src),
+        BlendMode::Exclusion => {
+            let num = u32::from(255 - dst) * u32::from(src) + u32::from(255 - src) * u32::from(dst);
+            ((num + 127) / 255) as u8
+        }
+        _ => blend_channel_shader(dst, src, coverage, BlendMode::Normal),
+    }
+}
+
 #[derive(PartialEq)]
 pub(crate) struct TransitionInput {
     pub(crate) mask: FrozenSurface,
