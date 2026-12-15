@@ -410,12 +410,19 @@ pub(crate) enum SlotData {
     Str(Vec<Vec<u8>>),
 }
 
+#[derive(Clone, Copy, Debug)]
+enum ShiftEnd {
+    Uninitialized,
+    Full,
+    End(usize),
+}
+
 #[derive(Debug)]
 pub struct VarSlot {
     pub ty: ElemType,
     pub dims: Vec<usize>,
     pub(crate) storage: SlotData,
-    shift_end: usize,
+    shift_end: ShiftEnd,
     search_hits: u16,
     search_index: Option<Box<SearchIndex>>,
 }
@@ -426,7 +433,7 @@ impl Clone for VarSlot {
             ty: self.ty,
             dims: self.dims.clone(),
             storage: self.storage.clone(),
-            shift_end: usize::MAX,
+            shift_end: ShiftEnd::Uninitialized,
             search_hits: 0,
             search_index: None,
         }
@@ -452,7 +459,7 @@ impl VarSlot {
             ty,
             dims: dims.to_vec(),
             storage,
-            shift_end: usize::MAX,
+            shift_end: ShiftEnd::Uninitialized,
             search_hits: 0,
             search_index: None,
         }
@@ -542,24 +549,34 @@ impl VarSlot {
     }
 
     fn shift(&mut self, pos: usize, capacity: usize, push: bool) {
-        if self.shift_end == usize::MAX {
-            let last = match &self.storage {
-                SlotData::Int(v) => v.iter().rposition(|&x| x != 0),
-                SlotData::Float(v) => v.iter().rposition(|x| x.to_bits() != 0),
-                SlotData::Str(v) => v.iter().rposition(|x| !x.is_empty()),
-                SlotData::ScalarInt(_) => return,
-            };
-            self.shift_end = last.map_or(0, |i| i + 1);
+        if matches!(self.storage, SlotData::ScalarInt(_)) {
+            return;
         }
-        if pos >= self.shift_end {
+        let last = match &self.storage {
+            SlotData::Int(v) => v.iter().rposition(|&x| x != 0),
+            SlotData::Float(v) => v.iter().rposition(|x| x.to_bits() != 0),
+            SlotData::Str(v) => v.iter().rposition(|x| !x.is_empty()),
+            SlotData::ScalarInt(_) => unreachable!(),
+        };
+        let end = match self.shift_end {
+            ShiftEnd::Uninitialized => {
+                let end = last.map_or(0, |i| i + 1);
+                self.shift_end = ShiftEnd::End(end);
+                end
+            }
+            ShiftEnd::Full => capacity,
+            ShiftEnd::End(end) => end,
+        };
+        if pos >= end {
             return;
         }
         let len = if push {
-            self.shift_end = (self.shift_end + 1).min(capacity);
-            self.shift_end
+            let end = (end + 1).min(capacity);
+            self.shift_end = ShiftEnd::End(end);
+            end
         } else {
-            self.shift_end -= 1;
-            self.shift_end + 1
+            self.shift_end = ShiftEnd::End(end - 1);
+            end
         };
         macro_rules! shift_values {
             ($values:expr, $default:expr) => {
@@ -605,7 +622,15 @@ impl VarSlot {
 
     #[inline]
     fn note_write(&mut self, end: usize) {
-        self.shift_end = self.shift_end.max(end);
+        self.shift_end = if end == usize::MAX {
+            ShiftEnd::Full
+        } else {
+            match self.shift_end {
+                ShiftEnd::Full => ShiftEnd::Full,
+                ShiftEnd::Uninitialized => ShiftEnd::End(end),
+                ShiftEnd::End(current) => ShiftEnd::End(current.max(end)),
+            }
+        };
         self.invalidate_search();
     }
 
@@ -1742,7 +1767,11 @@ impl VariableStore {
         }
         slot.resize(new_len);
         slot.dims[0] = new_len;
-        slot.shift_end = slot.shift_end.min(new_len);
+        slot.shift_end = match slot.shift_end {
+            ShiftEnd::Uninitialized => ShiftEnd::Uninitialized,
+            ShiftEnd::Full => ShiftEnd::Full,
+            ShiftEnd::End(end) => ShiftEnd::End(end.min(new_len)),
+        };
         slot.invalidate_search();
         self.bump();
         Ok(())
