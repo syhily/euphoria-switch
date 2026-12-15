@@ -2459,19 +2459,16 @@ mod tests {
         let id = copy.id;
         let original = [INK, PAPER, PAPER, INK, INK, PAPER];
         // RECTPAINT3 sets the text layer's transparency flag, so the window composites it through
-        // the per-pixel Normal kernel: fully opaque pixels lose one step where `src * src_R`
-        // crosses a 1/256 boundary (RE-EUPHORIA.md §8.2.3, `cpu_blend_grid.tsv`).
-        // The fill and snapshot bases go through RECTPAINT3 in frame 1, which sets the text
-        // layer's transparency flag, so the window composites it through the per-pixel Normal
-        // kernel one row call per screen row (3 px wide: two MMX pixels, a scalar tail; the next
-        // row starts on an odd pixel and takes a scalar head). Fully opaque MMX pixels lose one
-        // step where `src * src_R` crosses a 1/256 boundary (RE-EUPHORIA.md §8.2.3). The asset
-        // base never runs RECTPAINT3 and its opaque fixture is copied exactly; in frames 2 and 3
-        // the recreated `src` layer is opaque again, so the merged glyph cells are exact too.
+        // the per-pixel Normal kernel one row call per screen row (3 px wide: two MMX pixels, a
+        // scalar tail; the next row starts on an odd pixel and takes a scalar head), the row
+        // calls threading the kernel's mm3 state (RE-EUPHORIA.md §8.2.3). The asset base never
+        // runs RECTPAINT3 and its opaque fixture is copied exactly; in frames 2 and 3 the
+        // recreated `src` layer is opaque again, so the merged glyph cells are exact too.
         let mut composite = Vec::new();
         if base == "asset" {
             composite.extend(original);
         } else {
+            let mut mm3 = [0; 4];
             for (row, cells) in [[INK, PAPER, PAPER], [INK, INK, PAPER]].iter().enumerate() {
                 let mut kernel = yu_gfx::surface::kernels::RowKernel::new(
                     yu_gfx::BlendMode::Normal,
@@ -2479,10 +2476,12 @@ mod tests {
                     true,
                     row * 3 * 4,
                     3,
-                );
+                )
+                .with_mm3(mm3);
                 for colour in cells {
                     composite.push(kernel.blend(OTHER, *colour));
                 }
+                mm3 = kernel.mm3();
             }
         }
         for (frame, expected) in [
@@ -4434,14 +4433,25 @@ mod tests {
         out
     }
 
-    /// `reverse/evidence/cpu_blend_capture.tsv`: the real compositor on this very scenario - a
-    /// 4x1 / 1x1 patch `[180, 90, 90, a]` over the `[60, 120, 180, 255]` window for MODE 0/1/2/5 at
-    /// A = 256 / 85 with both layer kinds. The layer kind is produced the way the engine produces
-    /// it: `CG[FILE]` on an RGBA PNG sets the transparency flag, on an RGB PNG it stays clear.
+    /// `reverse/evidence/cpu_blend_capture_game.tsv`: the game build's compositor on this very
+    /// scenario - a 4x1 / 1x1 patch `[180, 90, 90, a]` over the `[60, 120, 180, 255]` window for
+    /// MODE 0/1/2/5 at A = 256 / 85 with both layer kinds (the soft renderer ships the game
+    /// build's kernels, RE-EUPHORIA.md §8.2.3). The layer kind is produced the way the engine
+    /// produces it: `CG[FILE]` on an RGBA PNG sets the transparency flag, on an RGB PNG it stays
+    /// clear.
     fn check_blend_pixels_soft(
         mut render: impl FnMut(&CompositorFrame, TextureStore, &Surface) -> Arc<Surface>,
     ) {
-        let text = include_str!("../../../../reverse/evidence/cpu_blend_capture.tsv");
+        check_blend_pixels_soft_file(
+            include_str!("../../../../reverse/evidence/cpu_blend_capture_game.tsv"),
+            render,
+        );
+    }
+
+    fn check_blend_pixels_soft_file(
+        text: &str,
+        mut render: impl FnMut(&CompositorFrame, TextureStore, &Surface) -> Arc<Surface>,
+    ) {
         let mut rows: Vec<Vec<i32>> = text
             .lines()
             .skip(1)

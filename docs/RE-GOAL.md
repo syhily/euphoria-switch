@@ -50,6 +50,8 @@
 
 验收：`reverse/README.md` 中每个命令级套件都输出 `*_game.*` 证据且与 SDK 版相同或有文档记录的差异；§15.1b 表格全部升为 [U]；§1/§2/§8.2.4 的地址与结构表由映射器生成。
 
+**进度（2026-12-15，阶段Ⅱ — 合成器与混合内核）**：`uc_compositor_game.py` 是 `uc_compositor.py` 的地址级孪生（地址全部来自映射器；img 字段 +8 偏移、JOB 块 +0x1DA0 由配对操作数给出），烟雾场景与 SDK 逐像素/事件一致；`run_cpu_blend_grid.py --game` 在 `euphoriaHD.exe` 上重跑网格/行/capture/过渡四个探针（24 316 像素），`cpu_blend_grid_game_diff.json` 记录 1 030 格 + 58 行 + 10 capture 像素不同、过渡内核全同。逐内核反汇编定位到 2014 运行时改写的三处 MMX 循环：逐像素 Normal `A<256`（`0x401d8c`，权重 `e/255−e` → `e+1/256−e`）、逐像素 Normal `A>=256`（SDK `0x4020d4` 的 `(sa<<8)|src_R` 红色泄漏核 → 游戏 `0x4020f8` 的干净逐通道 `s·(sa+1)>>8 + d·(256−sa)>>8`，其 `punpcklbw mm3, mm0` 复用上一次调用残留的 mm3）、满效 Screen（`0x4028c4`，`P = d·(s+1)>>8`）；其余内核指令级相同。移植：`kernels.rs` 以 `KernelBuild::{Sdk, Game}` 建模两者并发布 `Game`，`RowKernel` 跨像素/跨行传递 mm3（软渲染器与 capture 按作业穿线），harness 经 x87 `FP3` 读出入口状态写入 `cpu_blend_mm3_game.json`，四个探针在两个运行时上均 0 偏差（SDK 24 316 + 游戏 24 316）。阶段Ⅳ注意：SDK 与游戏运行时的混合内核不同，渲染差分预言机必须跑游戏版。
+
 ### Ⅲ · 静态小节动态化（预计 2 轮）
 
 - §7.1 `CG` 创建/更新：FILE/RID/Z 规则、`Z` 缺失错误 `0x18790`、IDNO 查找、`A=` 运算符与数值类型字节、T/TID/TA 掩码创建——全部通过真实 `0x42041c`/`0x420900` 执行并出向量。

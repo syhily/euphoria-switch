@@ -2419,6 +2419,9 @@ fn draw_image(
     }
 
     let shader_stage = transition.is_some();
+    // The game build's per-pixel-alpha Normal kernel at A >= 256 keeps its pair state in mm3
+    // across a job's row calls (yu-gfx kernels.rs); the job's first row starts clean.
+    let mut mm3 = [0; 4];
     for py in clip_y0..clip_y1 {
         // One 0.474 kernel call per row: the path of each pixel (scalar head/tail or MMX pair)
         // follows from the row's byte offset in the (8-byte aligned) buffer.
@@ -2428,7 +2431,8 @@ fn draw_image(
             pixel_alpha,
             ((py * i64::from(dst.width) + clip_x0) * 4) as usize,
             (clip_x1 - clip_x0) as usize,
-        );
+        )
+        .with_mm3(mm3);
         for px in clip_x0..clip_x1 {
             let dxf = if flip_x {
                 x - (px as f64 + 0.5)
@@ -2550,6 +2554,7 @@ fn draw_image(
             };
             dst.set_pixel(dst_x, dst_y, out);
         }
+        mm3 = kernel.mm3();
     }
 }
 
@@ -2568,6 +2573,7 @@ fn draw_direct_normal(
     let (clip_x0, clip_y0, clip_x1, clip_y1) = clip;
     let src_stride = image.width as usize;
     let dst_stride = dst.width as usize;
+    let mut mm3 = [0; 4];
     for py in clip_y0..clip_y1 {
         let sy = if flip_y {
             image.height as i64 - 1 - (py - top)
@@ -2580,7 +2586,8 @@ fn draw_direct_normal(
             pixel_alpha,
             ((py * i64::from(dst.width) + clip_x0) * 4) as usize,
             (clip_x1 - clip_x0) as usize,
-        );
+        )
+        .with_mm3(mm3);
         for px in clip_x0..clip_x1 {
             let sx = if flip_x {
                 image.width as i64 - 1 - (px - left)
@@ -2593,6 +2600,7 @@ fn draw_direct_normal(
             let out = kernel.blend(dst.rgba[dst_index..dst_index + 4].try_into().unwrap(), src);
             dst.rgba[dst_index..dst_index + 4].copy_from_slice(&out);
         }
+        mm3 = kernel.mm3();
     }
 }
 

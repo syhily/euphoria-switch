@@ -1,8 +1,12 @@
-//! Exact integer model of the YU-RIS 0.474 CPU scene compositor blend kernels
-//! (RE-EUPHORIA.md §8.2.3). The reference is `reverse/scripts/blend_reference.py`; the evidence
-//! is `reverse/evidence/cpu_blend_grid.tsv` (every mode × grey level × layer alpha × pixel alpha ×
+//! Exact integer model of the YU-RIS CPU scene compositor blend kernels (RE-EUPHORIA.md §8.2.3).
+//! The reference is `reverse/scripts/blend_reference.py`; the evidence is
+//! `reverse/evidence/cpu_blend_grid.tsv` (every mode × grey level × layer alpha × pixel alpha ×
 //! flag7e on a 2x2 group) and `cpu_blend_rows.tsv` (7x5 group, 5x4 source at (1,1): odd width and
-//! odd x offset exercise the scalar head/tail pixels and the row-to-row alignment flip).
+//! odd x offset exercise the scalar head/tail pixels and the row-to-row alignment flip), each
+//! recorded on the 0.474 SDK runtime and again on the game build (`*_game.tsv`,
+//! `run_cpu_blend_grid.py --game`). Both are modelled ([`KernelBuild`]); the port ships the game
+//! build, whose runtime differs from the SDK's in three MMX loops (see [`normal_pixel_mmx`] and
+//! [`screen_full_mmx`]).
 //!
 //! The compositor calls one kernel per row of a job: `kernel(dst_row, src_row, A, width * 4)` with
 //! `A` the raw layer alpha (`img + 0x78`, 0..=256) and the kernel chosen from the layer kind
@@ -29,6 +33,18 @@ use crate::BlendMode;
 pub enum KernelPath {
     Scalar,
     Mmx,
+}
+
+/// The runtime whose kernels [`blend`] models. `Game` is the shipped build (`euphoriaHD.exe`,
+/// 2014 runtime): its per-pixel-alpha Normal kernels and its opaque Screen kernel at `A >= 256`
+/// use a `(x + 1) >> 8` scale (weights summing to 256/257 instead of 255) where the 0.474 SDK's
+/// kernels are darker by up to one level; the SDK's `0x4020d4` additionally leaks the source red
+/// byte into every channel. Every other kernel is instruction-identical in both builds
+/// (`evidence/cpu_blend_grid_game_diff.json`: all differing cells are those two kernels).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KernelBuild {
+    Sdk,
+    Game,
 }
 
 /// The mode the 0.474 CPU kernels implement: 0–9 have kernels, everything else (10–18, 98, 100)
@@ -117,38 +133,76 @@ fn normal_opaque(dst: [u8; 4], src: [u8; 4], a: i32, mmx: bool) -> [u8; 4] {
     })
 }
 
-/// Normal on a per-pixel-alpha layer, MMX loop: `0x4020d4` (`A >= 256`) multiplies the unshifted
-/// source words by `(sa << 8) | src_R` and the destination words by that factor with the alpha
-/// byte inverted; `0x401d8c` (`A < 256`) first folds the layer alpha into `e = (A * sa) >> 8` and
-/// shifts the words by 8 instead. All four channels take part, and the source red leaks into each.
+/// Normal on a per-pixel-alpha layer, MMX loop. `A < 256` (`0x401d8c`) first folds the layer
+/// alpha into `e = (A * sa) >> 8`; the SDK multiplies the shifted source words by `e` and the
+/// destination words by `e ^ 0xff` (weights summing to 255), the game build by `e + 1` and
+/// `(e ^ 0xff) + 1` (summing to 256, like the scalar path's `e + 1`). `A >= 256`: the SDK's
+/// `0x4020d4` multiplies the unshifted source words by `(sa << 8) | src_R` and the destination
+/// words by that factor with the alpha byte inverted, so the source red leaks into each channel;
+/// the game build's `0x4020f8` is a clean per-channel `src * (sa + 1) >> 8 + dst * (256 - sa) >> 8`
+/// whose destination words are zero-extended with `punpcklbw mm3, mm0` over the previous pixel's
+/// products left in `mm3`: `carry` holds that register's low 32 bits on entry (whatever the
+/// previous kernel call left at the first pixel of a call) and receives this pixel's products.
+/// All four channels take part in both builds.
 #[inline]
-fn normal_pixel_mmx(dst: [u8; 4], src: [u8; 4], a: i32) -> [u8; 4] {
+fn normal_pixel_mmx(
+    dst: [u8; 4],
+    src: [u8; 4],
+    a: i32,
+    build: KernelBuild,
+    carry: &mut [u32; 4],
+) -> [u8; 4] {
     let sa = u32::from(src[3]);
+    if a >= 256 {
+        if build == KernelBuild::Game {
+            let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | carry[c]);
+            let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
+            *carry = [
+                product[0] & 0xff,
+                product[0] >> 8,
+                product[1] & 0xff,
+                product[1] >> 8,
+            ];
+            return std::array::from_fn(|c| {
+                sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32)
+            });
+        }
+        let factor = (sa << 8) | u32::from(src[2]);
+        return std::array::from_fn(|c| {
+            let (d, s) = (u32::from(dst[c]), u32::from(src[c]));
+            sat((hi(s, factor) + hi(d, factor ^ 0xff00)) as i32)
+        });
+    }
+    let e = (a as u32 * sa) >> 8;
+    let (source, inverse) = match build {
+        KernelBuild::Game => (e + 1, (e ^ 0xff) + 1),
+        KernelBuild::Sdk => (e, e ^ 0xff),
+    };
     std::array::from_fn(|c| {
         let (d, s) = (u32::from(dst[c]), u32::from(src[c]));
-        let v = if a >= 256 {
-            let factor = (sa << 8) | u32::from(src[2]);
-            hi(s, factor) + hi(d, factor ^ 0xff00)
-        } else {
-            let e = (a as u32 * sa) >> 8;
-            hi(s << 8, e) + hi(d << 8, e ^ 0xff)
-        };
-        sat(v as i32)
+        sat((hi(s << 8, source) + hi(d << 8, inverse)) as i32)
     })
 }
 
 /// Screen on an opaque layer with `A >= 256`, MMX loop (`0x402840`): `sat(d + max(0, s - P))` with
-/// `P = hi16(word * s)`. `mm0`/`mm2` are never re-zeroed, so from the second pair on the B and R
-/// words carry the low byte of the previous pair's products; `carry` is that product (zero for the
-/// first pair) and receives the new one.
-fn screen_full_mmx(dst: [u8; 4], src: [u8; 4], carry: &mut [u32; 4]) -> [u8; 4] {
+/// `P = hi16(word * s)` on the SDK runtime and `P = hi16(word * (s + 1))` on the game build.
+/// `mm0`/`mm2` are never re-zeroed, so from the second pair on the B and R words carry the low
+/// byte of the previous pair's products; `carry` is that product (zero for the first pair) and
+/// receives the new one.
+fn screen_full_mmx(
+    dst: [u8; 4],
+    src: [u8; 4],
+    carry: &mut [u32; 4],
+    build: KernelBuild,
+) -> [u8; 4] {
     let words = [
         (u32::from(dst[0]) << 8) | (carry[0] & 0xff),
         u32::from(dst[1]) << 8,
         (u32::from(dst[2]) << 8) | (carry[1] & 0xff),
         u32::from(dst[3]) << 8,
     ];
-    let product = std::array::from_fn(|c| hi(words[c], u32::from(src[c])));
+    let bump = u32::from(build == KernelBuild::Game);
+    let product = std::array::from_fn(|c| hi(words[c], u32::from(src[c]) + bump));
     let out = std::array::from_fn(|c| {
         sat(i32::from(dst[c]) + (i32::from(src[c]) - product[c] as i32).max(0))
     });
@@ -157,7 +211,8 @@ fn screen_full_mmx(dst: [u8; 4], src: [u8; 4], carry: &mut [u32; 4]) -> [u8; 4] 
 }
 
 /// One pixel through the kernels. `layer_a` is the raw layer alpha, `pixel_alpha` the layer's
-/// flag7e, `path` the pixel's path in its row call and `carry` the Screen pair state of its slot.
+/// flag7e, `path` the pixel's path in its row call and `carry` the pair state of its slot (the
+/// Screen pair products, or the game build's `mm3` for per-pixel-alpha Normal at `A >= 256`).
 pub fn blend(
     dst: [u8; 4],
     src: [u8; 4],
@@ -166,6 +221,7 @@ pub fn blend(
     pixel_alpha: bool,
     path: KernelPath,
     carry: &mut [u32; 4],
+    build: KernelBuild,
 ) -> [u8; 4] {
     if layer_a <= 0 {
         return dst;
@@ -192,7 +248,7 @@ pub fn blend(
                 return normal_opaque(dst, src, a, mmx);
             }
             if mmx {
-                return normal_pixel_mmx(dst, src, a);
+                return normal_pixel_mmx(dst, src, a, build, carry);
             }
             let eff = if full {
                 sa + 1
@@ -254,7 +310,7 @@ pub fn blend(
             if !pixel_alpha {
                 if full {
                     if mmx {
-                        return screen_full_mmx(dst, src, carry);
+                        return screen_full_mmx(dst, src, carry, build);
                     }
                     for c in 0..4 {
                         out[c] = t[c] as u8;
@@ -297,7 +353,11 @@ pub fn blend(
 
 /// State of one row call: walks the pixels in order through the kernel's three stages (scalar
 /// head until the dst pointer is 8-byte aligned — Normal kernels only —, MMX pairs, scalar tail)
-/// and carries the Screen pair products.
+/// and carries the Screen pair products. The game build's per-pixel-alpha Normal kernel at
+/// `A >= 256` keeps its state in `mm3` instead, which the kernel never initialises: a job's row
+/// calls run back to back, so callers thread the state from one row's kernel to the next
+/// ([`RowKernel::with_mm3`] / [`RowKernel::mm3`]); the first row starts from whatever the previous
+/// kernel call left there, which the port takes as zero.
 #[derive(Clone, Debug)]
 pub struct RowKernel {
     mode: BlendMode,
@@ -310,6 +370,8 @@ pub struct RowKernel {
     stage: Stage,
     pair_pixels_left: u8,
     carry: [[u32; 4]; 2],
+    build: KernelBuild,
+    mm3: [u32; 4],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -321,7 +383,7 @@ enum Stage {
 
 impl RowKernel {
     /// `dst_offset`: byte offset of the row's first pixel from the (8-byte aligned) buffer base;
-    /// `width`: pixels in the row call.
+    /// `width`: pixels in the row call. Models the game build (see [`KernelBuild`]).
     pub fn new(
         mode: BlendMode,
         layer_a: i16,
@@ -344,7 +406,35 @@ impl RowKernel {
             stage: Stage::Head,
             pair_pixels_left: 0,
             carry: [[0; 4]; 2],
+            build: KernelBuild::Game,
+            mm3: [0; 4],
         }
+    }
+
+    pub fn with_build(mut self, build: KernelBuild) -> Self {
+        self.build = build;
+        self
+    }
+
+    /// Starts the call with the given `mm3` low 32 bits (the previous row call's
+    /// [`RowKernel::mm3`]); only the game build's per-pixel-alpha Normal kernel at `A >= 256`
+    /// reads it.
+    pub fn with_mm3(mut self, mm3: [u32; 4]) -> Self {
+        self.mm3 = mm3;
+        self
+    }
+
+    /// `mm3` low 32 bits after the pixels blended so far: the state the next row call of the
+    /// same job starts from.
+    pub fn mm3(&self) -> [u32; 4] {
+        self.mm3
+    }
+
+    fn uses_mm3(&self) -> bool {
+        self.build == KernelBuild::Game
+            && cpu_kernel_mode(self.mode) == BlendMode::Normal
+            && self.pixel_alpha
+            && self.layer_a >= 256
     }
 
     /// Path of the next pixel.
@@ -384,6 +474,11 @@ impl RowKernel {
             (Stage::Pairs, KernelPath::Scalar) => self.stage = Stage::Tail,
             _ => {}
         }
+        let carry = if self.uses_mm3() && path == KernelPath::Mmx {
+            &mut self.mm3
+        } else {
+            &mut self.carry[slot]
+        };
         blend(
             dst,
             src,
@@ -391,7 +486,8 @@ impl RowKernel {
             self.layer_a,
             self.pixel_alpha,
             path,
-            &mut self.carry[slot],
+            carry,
+            self.build,
         )
     }
 }
@@ -407,7 +503,8 @@ impl Stage {
 }
 
 /// One pixel with no row context (every caller that cannot know the row layout): the MMX path,
-/// which is what an even-width image at an even x offset takes for every pixel.
+/// which is what an even-width image at an even x offset takes for every pixel, on the game build
+/// with a clean pair state.
 pub fn blend_pixel_isolated(
     dst: [u8; 4],
     src: [u8; 4],
@@ -423,6 +520,7 @@ pub fn blend_pixel_isolated(
         pixel_alpha,
         KernelPath::Mmx,
         &mut [0; 4],
+        KernelBuild::Game,
     )
 }
 
@@ -448,7 +546,8 @@ mod tests {
         BlendMode::from_code(i64::from(code)).unwrap()
     }
 
-    /// Mirror of `blend_reference.py::check_grid`: every cell of the 2x2 probe (MMX path).
+    /// Mirror of `blend_reference.py::check_grid`: every cell of the 2x2 probe (MMX path) on the
+    /// 0.474 SDK runtime.
     #[test]
     fn blend_kernels_match_0474_compositor_grid() {
         let grid = include_str!("../../../../../reverse/evidence/cpu_blend_grid.tsv");
@@ -464,6 +563,7 @@ mod tests {
                 flag7e == 1,
                 KernelPath::Mmx,
                 &mut [0; 4],
+                KernelBuild::Sdk,
             );
             assert_eq!(got, [r as u8, g as u8, b as u8, al as u8], "grid {row:?}");
             checked += 1;
@@ -471,14 +571,248 @@ mod tests {
         assert_eq!(checked, 23040);
     }
 
+    /// `cpu_blend_grid_game.tsv` / `cpu_blend_rows_game.tsv` (`run_cpu_blend_grid.py --game`): the
+    /// same two probes executed on the game build's compositor (`0x421ecd`) must agree with the
+    /// port's game-build kernels exactly, `cpu_blend_mm3_game.json` must describe the `mm3` state
+    /// the recorded pixel's kernel call started from, and `cpu_blend_grid_game_diff.json` must
+    /// describe the SDK vs game comparison it claims.
+    #[test]
+    fn game_build_blend_grids_match_the_kernels_and_the_sdk_run() {
+        use crate::test_evidence::{children, get, int, ints, rows};
+        let mm3 = rows(include_str!(
+            "../../../../../reverse/evidence/cpu_blend_mm3_game.flat.tsv"
+        ));
+        assert_eq!(get(&mm3, "kernel"), "\"0x4020f8\"");
+        let bytes = |v: i64| {
+            // -1: the cell's kernel never runs 0x4020f8, so the state is unused.
+            let v = if v < 0 { 0 } else { v as u32 };
+            [
+                v & 0xff,
+                (v >> 8) & 0xff,
+                (v >> 16) & 0xff,
+                (v >> 24) & 0xff,
+            ]
+        };
+        let entries = ints(get(&mm3, "grid"));
+        assert_eq!(entries.len(), 23040 * 7);
+        let grid = include_str!("../../../../../reverse/evidence/cpu_blend_grid_game.tsv");
+        let mut checked = 0;
+        for (row, entry) in parse(grid).iter().zip(entries.chunks(7)) {
+            let [m, dst, src, a, sa, flag7e, r, g, b, al] =
+                <[i32; 10]>::try_from(row.clone()).unwrap();
+            assert_eq!(
+                entry[..6],
+                [
+                    i64::from(m),
+                    i64::from(dst),
+                    i64::from(src),
+                    i64::from(a),
+                    i64::from(sa),
+                    i64::from(flag7e)
+                ],
+                "mm3 entries follow the grid order"
+            );
+            let ran = m == 0 && flag7e == 1 && a >= 256;
+            assert_eq!(
+                entry[6] >= 0,
+                ran,
+                "only the per-pixel Normal A>=256 cells enter 0x4020f8"
+            );
+            let got = blend(
+                [dst as u8, dst as u8, dst as u8, 255],
+                [src as u8, src as u8, src as u8, sa as u8],
+                mode(m),
+                a,
+                flag7e == 1,
+                KernelPath::Mmx,
+                &mut bytes(entry[6]),
+                KernelBuild::Game,
+            );
+            assert_eq!(
+                got,
+                [r as u8, g as u8, b as u8, al as u8],
+                "game grid {row:?}"
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 23040);
+        check_rows(
+            include_str!("../../../../../reverse/evidence/cpu_blend_rows_game.tsv"),
+            KernelBuild::Game,
+            Some(&mm3),
+        );
+        // Every capture cell that entered 0x4020f8 did so with a zero mm3 (the opaque copy
+        // kernel of the layer below leaves it clean), so the kernel-level check starts clean.
+        let capture = ints(get(&mm3, "capture"));
+        assert_eq!(capture.len(), 28 * 5);
+        assert!(capture.chunks(5).all(|e| e[4] <= 0), "{capture:?}");
+        check_capture(
+            include_str!("../../../../../reverse/evidence/cpu_blend_capture_game.tsv"),
+            KernelBuild::Game,
+        );
+        // The diff report is recomputed from the TSV files it describes.
+        let report = rows(include_str!(
+            "../../../../../reverse/evidence/cpu_blend_grid_game_diff.flat.tsv"
+        ));
+        for (stem, sdk_text, game_text) in [
+            (
+                "cpu_blend_grid",
+                include_str!("../../../../../reverse/evidence/cpu_blend_grid.tsv"),
+                grid,
+            ),
+            (
+                "cpu_blend_rows",
+                include_str!("../../../../../reverse/evidence/cpu_blend_rows.tsv"),
+                include_str!("../../../../../reverse/evidence/cpu_blend_rows_game.tsv"),
+            ),
+            (
+                "cpu_blend_capture",
+                include_str!("../../../../../reverse/evidence/cpu_blend_capture.tsv"),
+                include_str!("../../../../../reverse/evidence/cpu_blend_capture_game.tsv"),
+            ),
+            (
+                "cpu_blend_transition",
+                include_str!("../../../../../reverse/evidence/cpu_blend_transition.tsv"),
+                include_str!("../../../../../reverse/evidence/cpu_blend_transition_game.tsv"),
+            ),
+        ] {
+            let sdk: Vec<&str> = sdk_text
+                .lines()
+                .filter(|l| {
+                    !l.is_empty()
+                        && !l.contains("\tx\t")
+                        && !l.starts_with("mode\t")
+                        && !l.starts_with("width\t")
+                        && !l.starts_with("pair\t")
+                })
+                .collect();
+            let game: Vec<&str> = game_text
+                .lines()
+                .filter(|l| {
+                    !l.is_empty()
+                        && !l.contains("\tx\t")
+                        && !l.starts_with("mode\t")
+                        && !l.starts_with("width\t")
+                        && !l.starts_with("pair\t")
+                })
+                .collect();
+            let identical = sdk.iter().zip(&game).filter(|(a, b)| a == b).count();
+            let different = sdk.len().max(game.len()) - identical;
+            assert_eq!(
+                int(get(&report, &format!("{stem}.sdk_rows"))),
+                sdk.len() as i64,
+                "{stem}"
+            );
+            assert_eq!(
+                int(get(&report, &format!("{stem}.game_rows"))),
+                game.len() as i64,
+                "{stem}"
+            );
+            assert_eq!(
+                int(get(&report, &format!("{stem}.identical"))),
+                identical as i64,
+                "{stem}"
+            );
+            assert_eq!(
+                int(get(&report, &format!("{stem}.different"))),
+                different as i64,
+                "{stem}"
+            );
+        }
+        // Every differing cell is one of the two kernels that changed between the runtimes, and
+        // the port models both sides of each difference.
+        let differences = "cpu_blend_grid.first_differences";
+        let mut shown = 0;
+        for i in crate::test_evidence::children(&report, differences) {
+            let sdk = ints(get(&report, &format!("{differences}.{i}.sdk")));
+            let game = ints(get(&report, &format!("{differences}.{i}.game")));
+            assert!(
+                (game[0] == 0 && game[5] == 1) || (game[0] == 5 && game[3] == 256 && game[5] == 0),
+                "unexpected game difference {game:?}"
+            );
+            assert_ne!(sdk, game);
+            shown += 1;
+        }
+        assert_eq!(shown, 8, "the report lists its first eight differences");
+    }
+
     /// Mirror of `blend_reference.py::check_rows`: the 7x5 probe through [`RowKernel`], i.e. the
-    /// scalar head/tail pixels and the Screen pair carry included.
+    /// scalar head/tail pixels and the Screen pair carry included, on the 0.474 SDK runtime, and
+    /// the SDK capture scenario through the same kernels.
     #[test]
     fn row_kernel_matches_0474_compositor_rows() {
-        let text = include_str!("../../../../../reverse/evidence/cpu_blend_rows.tsv");
+        check_rows(
+            include_str!("../../../../../reverse/evidence/cpu_blend_rows.tsv"),
+            KernelBuild::Sdk,
+            None,
+        );
+        check_capture(
+            include_str!("../../../../../reverse/evidence/cpu_blend_capture.tsv"),
+            KernelBuild::Sdk,
+        );
+    }
+
+    /// `cpu_blend_capture{,_game}.tsv`: every cell (one row call of `width` pixels from offset 0)
+    /// through [`RowKernel`], all four channels as the compositor leaves them in the window
+    /// buffer. The job's first row starts from a clean `mm3`, which is what the recorded entry
+    /// states of these cells amount to (`cpu_blend_mm3_game.json`).
+    fn check_capture(text: &str, build: KernelBuild) {
+        let mut cells: BTreeMap<(i32, i32, i32, i32), Vec<Vec<i32>>> = BTreeMap::new();
+        for row in parse(text) {
+            let [w, m, a, flag7e, x] = <[i32; 5]>::try_from(row[..5].to_vec()).unwrap();
+            cells.entry((w, m, a, flag7e)).or_default().push(row);
+            assert_eq!(x as usize, cells[&(w, m, a, flag7e)].len() - 1, "x order");
+        }
+        let mut checked = 0;
+        for ((w, m, a, flag7e), pixels) in &cells {
+            assert_eq!(pixels.len(), *w as usize);
+            let mut kernel =
+                RowKernel::new(mode(*m), *a as i16, *flag7e == 1, 0, *w as usize).with_build(build);
+            for row in pixels {
+                let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
+                let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
+                assert_eq!(
+                    kernel.blend(px[0..4].try_into().unwrap(), px[4..8].try_into().unwrap()),
+                    <[u8; 4]>::try_from(want).unwrap(),
+                    "capture {row:?}"
+                );
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 76);
+    }
+
+    /// `game = Some(mm3 evidence)`: the rows on the game build, each cell's first row call seeded
+    /// with the recorded `mm3` entry state and the following rows of the job threaded from it.
+    fn check_rows(text: &str, build: KernelBuild, mm3: Option<&[(String, String)]>) {
+        use crate::test_evidence::{get, ints};
         let meta = include_str!("../../../../../reverse/evidence/cpu_blend_rows.json");
         let (group_w, src_w, src_x) = (7, 5, 1);
         assert!(meta.contains("\"group\":[7,5]") && meta.contains("\"src\":[5,4,1,1]"));
+        let entries: BTreeMap<(i32, i32, i32), [u32; 4]> = match mm3 {
+            Some(rows) => {
+                let values = ints(get(rows, "rows"));
+                assert_eq!(values.len(), 60 * 4);
+                values
+                    .chunks(4)
+                    .map(|e| {
+                        let ran = e[0] == 0 && e[2] == 1 && e[1] >= 256;
+                        assert_eq!(e[3] >= 0, ran, "rows probe mm3 entries");
+                        let v = if e[3] < 0 { 0 } else { e[3] as u32 };
+                        (
+                            (e[0] as i32, e[1] as i32, e[2] as i32),
+                            [
+                                v & 0xff,
+                                (v >> 8) & 0xff,
+                                (v >> 16) & 0xff,
+                                (v >> 24) & 0xff,
+                            ],
+                        )
+                    })
+                    .collect()
+            }
+            None => BTreeMap::new(),
+        };
         let mut cells: BTreeMap<(i32, i32, i32), BTreeMap<i32, Vec<Vec<i32>>>> = BTreeMap::new();
         for row in parse(text) {
             let (head, _) = row.split_at(5);
@@ -492,6 +826,8 @@ mod tests {
         }
         let mut checked = 0;
         for ((m, a, flag7e), by_y) in &cells {
+            let mut mm3 = entries.get(&(*m, *a, *flag7e)).copied().unwrap_or([0; 4]);
+            let uses_mm3 = build == KernelBuild::Game && *m == 0 && *flag7e == 1 && *a >= 256;
             for (y, pixels) in by_y {
                 let mut pixels = pixels.clone();
                 pixels.sort_by_key(|row| row[3]);
@@ -501,7 +837,9 @@ mod tests {
                     *flag7e == 1,
                     ((*y * group_w + src_x) * 4) as usize,
                     src_w as usize,
-                );
+                )
+                .with_build(build)
+                .with_mm3(mm3);
                 for row in &pixels {
                     let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
                     let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
@@ -511,6 +849,9 @@ mod tests {
                         "rows {row:?}"
                     );
                     checked += 1;
+                }
+                if uses_mm3 {
+                    mm3 = kernel.mm3();
                 }
             }
         }

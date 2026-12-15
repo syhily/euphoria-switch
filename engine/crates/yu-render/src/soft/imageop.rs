@@ -1020,7 +1020,21 @@ mod blend_tests {
     /// tail), 2x1 (one MMX pair) and 3x1 (pair + tail) targets, through `blend_transition`.
     #[test]
     fn transition_matches_0474_handler_for_every_t() {
-        let text = include_str!("../../../../../reverse/evidence/cpu_blend_transition.tsv");
+        check_transition(include_str!(
+            "../../../../../reverse/evidence/cpu_blend_transition.tsv"
+        ));
+    }
+
+    /// The same probe on `game/euphoriaHD.exe` (`run_cpu_blend_grid.py --game`, kernel
+    /// `0x402aec`): the 2014 build's transition kernel must agree with the port on every row.
+    #[test]
+    fn transition_matches_game_build_handler_for_every_t() {
+        check_transition(include_str!(
+            "../../../../../reverse/evidence/cpu_blend_transition_game.tsv"
+        ));
+    }
+
+    fn check_transition(text: &str) {
         let mut checked = 0;
         for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
             let mut columns = line.split('\t');

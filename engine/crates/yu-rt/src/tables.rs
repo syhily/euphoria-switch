@@ -961,6 +961,35 @@ mod tests {
         );
         assert_eq!(get(&evidence, "summary.kernels"), "4");
         assert_eq!(get(&evidence, "summary.workers"), "7");
+        // The compositor twin (`uc_compositor_game.py`): every entry point, job-block field and
+        // image displacement is a generated pair; the 1-argument flush entry is the byte-identical
+        // stub in front of the mapped body.
+        for (section, total) in [
+            ("compositor_code", "8"),
+            ("compositor_job", "10"),
+            ("compositor_img", "14"),
+        ] {
+            assert_eq!(get(&evidence, &format!("summary.{section}_total")), total);
+            assert_eq!(
+                get(&evidence, &format!("summary.{section}")),
+                total,
+                "{section}"
+            );
+        }
+        assert_eq!(
+            get(&evidence, "compositor_code.FLUSH_EA.entry_stub_identical"),
+            "true"
+        );
+        assert_eq!(
+            get(&evidence, "compositor_code.FLUSH_EA.entry_offset"),
+            "-4"
+        );
+        assert_eq!(
+            get(&evidence, "compositor_code.FLUSH_EA.generated"),
+            "\"0x426734\""
+        );
+        assert_eq!(get(&evidence, "compositor_img.FLAG.sdk"), "\"0x7e\"");
+        assert_eq!(get(&evidence, "compositor_img.FLAG.harness"), "\"0x86\"");
         let unpaired = [
             ("code", "eval_flt"),
             ("data", "kw_names"),

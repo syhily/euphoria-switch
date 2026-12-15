@@ -228,6 +228,286 @@
    "source": "bytes"
   }
  },
+ "compositor_code": {
+  "BLEND_INIT": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x454f2c",
+   "harness": "0x454f2c",
+   "ok": true,
+   "sdk": "0x453650"
+  },
+  "CG_HANDLER": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x420900",
+   "harness": "0x420900",
+   "ok": true,
+   "sdk": "0x42041c"
+  },
+  "COMPOSE": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x421ec0",
+   "harness": "0x421ec0",
+   "ok": true,
+   "sdk": "0x421904"
+  },
+  "FLUSH_EA": {
+   "entry_offset": -4,
+   "entry_stub_identical": true,
+   "generated": "0x426734",
+   "harness": "0x426730",
+   "ok": true,
+   "sdk": "0x426c74"
+  },
+  "INSERT_Z": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x459df4",
+   "harness": "0x459df4",
+   "ok": true,
+   "sdk": "0x457c44"
+  },
+  "REALLOC": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x4618a8",
+   "harness": "0x4618a8",
+   "ok": true,
+   "sdk": "0x45f4c8"
+  },
+  "REINSERT_Z": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x429954",
+   "harness": "0x429954",
+   "ok": true,
+   "sdk": "0x429ecc"
+  },
+  "STARTUP_LOOP": {
+   "entry_offset": 0,
+   "entry_stub_identical": null,
+   "generated": "0x45acf5",
+   "harness": "0x45acf5",
+   "ok": true,
+   "sdk": "0x458cd5"
+  }
+ },
+ "compositor_img": {
+  "ALPHA": {
+   "harness": "0x80",
+   "ok": true,
+   "paired": [
+    "0x78",
+    "0x80"
+   ],
+   "sdk": "0x78"
+  },
+  "BUF": {
+   "harness": "0x90",
+   "ok": true,
+   "paired": [
+    "0x8",
+    "0x90"
+   ],
+   "sdk": "0x90"
+  },
+  "E": {
+   "harness": "0x89",
+   "ok": true,
+   "paired": [
+    "0x89"
+   ],
+   "sdk": "0x81"
+  },
+  "FLAG": {
+   "harness": "0x86",
+   "ok": true,
+   "paired": [
+    "0x86"
+   ],
+   "sdk": "0x7e"
+  },
+  "FNAME": {
+   "harness": "0x200",
+   "ok": true,
+   "paired": [
+    "0x200"
+   ],
+   "sdk": "0x200"
+  },
+  "H": {
+   "harness": "0x7c",
+   "ok": true,
+   "paired": [
+    "0x74",
+    "0x78",
+    "0x7c"
+   ],
+   "sdk": "0x74"
+  },
+  "MASK": {
+   "harness": "0x4c",
+   "ok": true,
+   "paired": [
+    "0x4c"
+   ],
+   "sdk": "0x4c"
+  },
+  "MODE": {
+   "harness": "0x87",
+   "ok": true,
+   "paired": [
+    "0x87"
+   ],
+   "sdk": "0x7f"
+  },
+  "REF": {
+   "harness": "0x50",
+   "ok": true,
+   "paired": [
+    "0x50"
+   ],
+   "sdk": "0x50"
+  },
+  "T": {
+   "harness": "0x82",
+   "ok": true,
+   "paired": [
+    "0x82"
+   ],
+   "sdk": "0x7a"
+  },
+  "TA": {
+   "harness": "0x84",
+   "ok": true,
+   "paired": [
+    "0x7c",
+    "0x84"
+   ],
+   "sdk": "0x7c"
+  },
+  "W": {
+   "harness": "0x78",
+   "ok": true,
+   "paired": [
+    "0x14",
+    "0x70",
+    "0x78",
+    "0x7c"
+   ],
+   "sdk": "0x70"
+  },
+  "X": {
+   "harness": "0x68",
+   "ok": true,
+   "paired": [
+    "0x60",
+    "0x68"
+   ],
+   "sdk": "0x60"
+  },
+  "Y": {
+   "harness": "0x70",
+   "ok": true,
+   "paired": [
+    "0x68",
+    "0x70"
+   ],
+   "sdk": "0x68"
+  }
+ },
+ "compositor_job": {
+  "child": {
+   "harness": "0x79325c",
+   "ok": true,
+   "paired": [
+    "0x1c",
+    "0x79325c"
+   ],
+   "sdk": "0x7914bc"
+  },
+  "dst_x": {
+   "harness": "0x79324c",
+   "ok": true,
+   "paired": [
+    "0x18",
+    "0x79324c"
+   ],
+   "sdk": "0x7914ac"
+  },
+  "dst_y": {
+   "harness": "0x793250",
+   "ok": true,
+   "paired": [
+    "0x793250",
+    "0x793258"
+   ],
+   "sdk": "0x7914b0"
+  },
+  "h": {
+   "harness": "0x793224",
+   "ok": true,
+   "paired": [
+    "0x793224",
+    "0x793240"
+   ],
+   "sdk": "0x791484"
+  },
+  "job": {
+   "harness": "0x793204",
+   "ok": true,
+   "paired": [
+    "0x793204"
+   ],
+   "sdk": "0x791464"
+  },
+  "mask": {
+   "harness": "0x793260",
+   "ok": true,
+   "paired": [
+    "0x793260"
+   ],
+   "sdk": "0x7914c0"
+  },
+  "parent": {
+   "harness": "0x793258",
+   "ok": true,
+   "paired": [
+    "0x10",
+    "0x793258"
+   ],
+   "sdk": "0x7914b8"
+  },
+  "src_x": {
+   "harness": "0x793244",
+   "ok": true,
+   "paired": [
+    "0x14",
+    "0x793244"
+   ],
+   "sdk": "0x7914a4"
+  },
+  "src_y": {
+   "harness": "0x793248",
+   "ok": true,
+   "paired": [
+    "0x793248",
+    "0x79324c"
+   ],
+   "sdk": "0x7914a8"
+  },
+  "w": {
+   "harness": "0x793240",
+   "ok": true,
+   "paired": [
+    "0x793240",
+    "0x793244"
+   ],
+   "sdk": "0x7914a0"
+  }
+ },
  "data": {
   "arg_int": [
    {
@@ -716,6 +996,12 @@
  "summary": {
   "code": 27,
   "code_total": 28,
+  "compositor_code": 8,
+  "compositor_code_total": 8,
+  "compositor_img": 14,
+  "compositor_img_total": 14,
+  "compositor_job": 10,
+  "compositor_job_total": 10,
   "data": 32,
   "data_total": 38,
   "kernels": 4,

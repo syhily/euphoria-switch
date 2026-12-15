@@ -42,6 +42,24 @@ DATA = {
     "misc_zero": (0x5967B8, 0x7E0A64), "ev_go": 0x792E60, "ev_ready": 0x792F60, "ev_done": 0x793060,
     "iat_setevent": 0x56D23C, "iat_wait": 0x56D238,
 }
+# `uc_compositor_game` constants: SDK function the generators pair -> (harness name, offset of the
+# harness entry from the generated function start; the entry stub's bytes must match both images).
+COMPOSITOR_CODE = {
+    0x421904: ("COMPOSE", 0), 0x457C44: ("INSERT_Z", 0), 0x429ECC: ("REINSERT_Z", 0),
+    0x42041C: ("CG_HANDLER", 0), 0x453650: ("BLEND_INIT", 0), 0x458CD5: ("STARTUP_LOOP", 0),
+    0x45F4C8: ("REALLOC", 0), 0x426C74: ("FLUSH_EA", -4),
+}
+# Worker job block: the SDK literals `uc_compositor.py` reads -> `uc_compositor_game.JOB` key.
+COMPOSITOR_JOB = {
+    0x791464: "job", 0x7914A0: "w", 0x791484: "h", 0x7914A4: "src_x", 0x7914A8: "src_y",
+    0x7914AC: "dst_x", 0x7914B0: "dst_y", 0x7914B8: "parent", 0x7914BC: "child", 0x7914C0: "mask",
+}
+# Image struct displacements: (SDK, game) as the twin harness writes them.
+COMPOSITOR_IMG = {
+    "X": (0x60, 0x68), "Y": (0x68, 0x70), "W": (0x70, 0x78), "H": (0x74, 0x7C), "ALPHA": (0x78, 0x80),
+    "T": (0x7A, 0x82), "TA": (0x7C, 0x84), "FLAG": (0x7E, 0x86), "MODE": (0x7F, 0x87), "E": (0x81, 0x89),
+    "BUF": (0x90, 0x90), "MASK": (0x4C, 0x4C), "FNAME": (0x200, 0x200), "REF": (0x50, 0x50),
+}
 
 
 def load(name):
@@ -108,16 +126,57 @@ def main():
         rec = norm_map.get(f"{sdk:#x}") or byte_map.get(f"{sdk:#x}") or {}
         game = rec.get("game")
         workers[f"{job:#x}"] = {"sdk": f"{sdk:#x}", "generated": game, "harness": f"{got:#x}", "ok": game is not None and int(game, 16) == got}
+    # The compositor twin (uc_compositor_game): its entry points must be the generated twins of the
+    # SDK functions (or an entry stub immediately before one, byte-identical in both images), its
+    # JOB block and image-struct displacements must be operand pairs of some mapped function.
+    import uc_compositor_game as twin
+    from common import SDK_EXE
+    from map_sdk_to_game import GAME_EXE, Image
+
+    compositor = {}
+    images = {}
+    for sdk, (key, delta) in COMPOSITOR_CODE.items():
+        got = getattr(twin, key)
+        rec = byte_map.get(f"{sdk:#x}") or {}
+        game = rec.get("game")
+        if not game:
+            rec = norm_map.get(f"{sdk:#x}") or {}
+            game = rec.get("game")
+        expected = int(game, 16) + delta if game else None
+        stub = None
+        if game and delta:
+            if "sdk" not in images:
+                images["sdk"], images["game"] = Image(SDK_EXE), Image(GAME_EXE)
+            stub = images["sdk"].bytes(sdk + delta, -delta) == images["game"].bytes(got, -delta)
+        compositor[key] = {"sdk": f"{sdk:#x}", "generated": game, "harness": f"{got:#x}", "entry_offset": delta,
+                           "ok": expected == got and stub is not False, "entry_stub_identical": stub}
+    compositor_job = {}
+    for sdk, key in COMPOSITOR_JOB.items():
+        got = twin.JOB[key]
+        compositor_job[key] = {"sdk": f"{sdk:#x}", "harness": f"{got:#x}", "paired": sorted(pairs.get(f"{sdk:#x}", set())),
+                               "ok": f"{got:#x}" in pairs.get(f"{sdk:#x}", set())}
+    compositor_img = {}
+    for key, (sdk, got) in COMPOSITOR_IMG.items():
+        assert getattr(twin, key) == got, f"uc_compositor_game.{key} moved; update COMPOSITOR_IMG"
+        compositor_img[key] = {"sdk": f"{sdk:#x}", "harness": f"{got:#x}", "paired": sorted(pairs.get(f"{sdk:#x}", set())),
+                               "ok": f"{got:#x}" in pairs.get(f"{sdk:#x}", set())}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),
         "workers": sum(1 for v in workers.values() if v["ok"]), "workers_total": len(workers),
         "data": sum(1 for v in data.values() for e in v if e["ok"]), "data_total": sum(len(v) for v in data.values()),
+        "compositor_code": sum(1 for v in compositor.values() if v["ok"]), "compositor_code_total": len(compositor),
+        "compositor_job": sum(1 for v in compositor_job.values() if v["ok"]), "compositor_job_total": len(compositor_job),
+        "compositor_img": sum(1 for v in compositor_img.values() if v["ok"]), "compositor_img_total": len(compositor_img),
     }
-    out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data}
+    out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
+           "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
     bad = [k for k, v in code.items() if not v["ok"]] + [f"worker {k}" for k, v in workers.items() if not v["ok"]] + [k for k, v in data.items() for e in v if not e["ok"]]
+    bad += [f"compositor {k}" for k, v in compositor.items() if not v["ok"]]
+    bad += [f"compositor job {k}" for k, v in compositor_job.items() if not v["ok"]]
+    bad += [f"compositor img {k}" for k, v in compositor_img.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1
 
