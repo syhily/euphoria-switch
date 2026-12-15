@@ -90,14 +90,14 @@ CG / CGACT / WORD / SAVE
 | 操作 | 图片 | 纯色 | COPY | 裁剪 | 文字 | 组 | 屏幕 |
 |---|---|---|---|---|---|---|---|
 | COPY / COPY2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
-| RECTPAINT 系列 | 矩 | 矩 | 矩 | 矩 | 例 | — | 待 |
+| RECTPAINT 系列 | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | HORIZONTAL / VERTICAL / REVERSE | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | SIZE / SIZE2 | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
 | SIZE4=4 / SAIDO（完整 SET 域） | 矩 | 矩 | 矩 | 矩 | 例 | — | 例 |
-| ROTATION | 矩 | 例 | 例 | 例 | 例 | — | 待 |
+| ROTATION | 矩 | 例 | 例 | 例 | 例 | — | 例 |
 | MERGE / MERGE2 | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 | MASK（同尺寸 MID） | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
-| TRANSITION | 例 | 例 | 例 | 例 | 待 | 待 | 待 |
+| TRANSITION | 例 | 例 | 例 | 例 | 例 | 例 | 例 |
 | SAVE | 矩 | 矩 | 矩 | 矩 | 例 | 例 | 例 |
 
 - **C1/E3**：真实 CG/CGACT/CGEND 交错 COPY/COPY2、自拷贝、共享改写、同名重建；逐步检查像素、存在、live/pending 属性及 CGINFO。E3a 覆盖合法双/三事件；E3b 穷举来源 × 同/跨帧 × 显隐 × 独占/共享 × 实体/延迟 × 源存在/销毁/重建 × 渲染前后读 × 池复用，列出合法性和跳过原因。
