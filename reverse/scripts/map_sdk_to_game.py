@@ -35,6 +35,7 @@ SDK_FUNCTIONS = [
     0x43605C, 0x437019, 0x421911, 0x408320, 0x426B68, 0x426C74, 0x453650,
     0x449F14,  # TASKEND unlink (scheduler suite)
     0x437374, 0x44D3C8,  # CG-family sub-dispatcher (CGEND follows it), CGINFO value read
+    0x4599F8,  # D3D presenter sampler/state programming (sampler suite)
 ]
 
 

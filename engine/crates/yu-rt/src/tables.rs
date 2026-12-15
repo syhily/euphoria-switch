@@ -1007,6 +1007,30 @@ mod tests {
         // Keyword numbers the handlers read through arg_types: CGINFO's LET/SET/SET2 moved one
         // keyword later in the 2014 runtime (the port identifies keywords by name, so this is a
         // harness concern; the game evidence is recorded with the game numbers).
+        assert_eq!(get(&evidence, "summary.paired_total"), "11");
+        assert_eq!(get(&evidence, "summary.paired"), "11");
+        for name in [
+            "dxdraw_presenter",
+            "d3d_presenter",
+            "cg_sub_dispatcher",
+            "cginfo_value_read",
+            "scheduler_loop",
+            "taskend_unlink",
+            "dirty_propagate",
+            "touch",
+            "release",
+            "cg_handler",
+            "init",
+        ] {
+            assert_eq!(
+                get(&evidence, &format!("paired.{name}.ok")),
+                "true",
+                "{name}"
+            );
+        }
+        // The D3D presenter's twin is the byte-identical body at 0x45ba18 (the hand note
+        // 0x45bb20 was a mid-function address).
+        assert_eq!(get(&evidence, "paired.d3d_presenter.game"), "\"0x45ba18\"");
         assert_eq!(get(&evidence, "summary.keywords"), "3");
         for (name, sdk, game) in [
             ("let", "20", "21"),

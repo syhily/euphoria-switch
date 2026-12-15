@@ -141,6 +141,7 @@ def main(argv):
     0x44E460, 0x44E138, 0x450780, 0x43C830, 0x403660, 0x403788,
     0x449F14,  # TASKEND unlink (scheduler suite)
     0x437374, 0x44D3C8,  # CG-family sub-dispatcher (CGEND follows it), CGINFO value read
+    0x4599F8,  # D3D presenter sampler/state programming (sampler suite)
     ]
     seen, order = set(), []
     for va in wanted:

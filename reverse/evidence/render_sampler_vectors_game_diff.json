@@ -1,0 +1,19 @@
+{
+ "euphoria_default_mode2": {
+  "identical": true
+ },
+ "mode3_hlsl": {
+  "identical": true
+ },
+ "point_nomip": {
+  "identical": true
+ },
+ "anisotropic_linear_mip": {
+  "identical": true
+ },
+ "identical_cases": 4,
+ "twins": {
+  "presenter": "0x45ba18",
+  "device_global": "0x7e4af8"
+ }
+}

@@ -1,11 +1,29 @@
 #!/usr/bin/env python3
-import json
+"""Boundary vectors on the real CG / CGACT handlers: RESIZE crops and shifts, ROTATION on a
+non-square canvas, SIZE2 degenerate sizes, RECTPAINT clipping and transparency-flag boundaries,
+COPY2 same-layer / overhang / 1x1 / reversed-degenerate (RE-EUPHORIA.md §7, §8).
+
+`--game` runs the same cases on game/euphoriaHD.exe through `uc_cgact_game.GamePixels`
+(CPUID/pavgb slots, init and the yscfg switch from the generated maps). Output
+`render_boundary_vectors{_game}.json` and `render_boundary_vectors_game_diff.json`.
+"""
+import json,sys
 from common import EVIDENCE_ROOT
 from unicorn import UcError
-from uc_cg import CG
+GAME="--game" in sys.argv
+if GAME:
+ import game_map
+ from uc_cgact_game import GamePixels as CG, G
+ SSE_SLOT,SSE_SLOT2,INIT,SW1=game_map.displacement(0x437374,0x5b34ec),game_map.displacement(0x437374,0x5b34f0),G["init"],G["sw1"]
+ IMG_W,IMG_H=CG.W,CG.H
+else:
+ from uc_cg import CG
+ SSE_SLOT,SSE_SLOT2,INIT,SW1=0x5b34ec,0x5b34f0,0x403254,0x59604c
+ IMG_W,IMG_H=0x70,0x74
+SUFFIX="_game" if GAME else ""
 class Full(CG):
  def __init__(self):
-  super().__init__();self.e.p32(0x5b34ec,0);self.e.p32(0x5b34f0,0);self.e.cdecl(0x403254,[]);self.e.p32(0x5b34ec,0);self.e.p32(0x59604c,1)
+  super().__init__();self.e.p32(SSE_SLOT,0);self.e.p32(SSE_SLOT2,0);self.e.cdecl(INIT,[]);self.e.p32(SSE_SLOT,0);self.e.p32(SW1,1)
 def pix(w,h):return [(i,10+i,20+i,200+i) for i in range(w*h)]
 def state(c,n):
  s=c.state(n);return {'w':s['w'],'h':s['h'],'ptr':s['ptr'],'flag':s['flag7e'],'pixels':s['pixels']}
@@ -63,9 +81,15 @@ assert s['pixels']==[(7,8,9,10)]
 out['copy2_1x1']={'state':s}
 c=Full();c.setup_layer('A',4,4,P);c.setup_layer('B',4,4,[(9,9,9,9)]*16)
 try:
- c.command([(0,b'A'),(1,b'B'),(8,3),(9,3),(10,0),(11,0),(59,1)]);img=c.r32(c.LAYERS['B']+0x34);res={'fault':None,'w':c.r32(img+0x70),'h':c.r32(img+0x74)}
+ c.command([(0,b'A'),(1,b'B'),(8,3),(9,3),(10,0),(11,0),(59,1)]);img=c.r32(c.LAYERS['B']+0x34);res={'fault':None,'w':c.r32(img+IMG_W),'h':c.r32(img+IMG_H)}
 except UcError as e:res={'fault':str(e)}
 out['copy2_reversed_degenerate']=res
 
-with (EVIDENCE_ROOT/'render_boundary_vectors.json').open('w') as f:json.dump(out,f,indent=2)
-print(json.dumps(out,indent=2));print(f'render boundary vectors: {len(out)}/{len(out)} passed')
+with open(EVIDENCE_ROOT/f'render_boundary_vectors{SUFFIX}.json','w') as f:json.dump(out,f,indent=2)
+print(json.dumps(out,indent=2));print(f'render boundary vectors{SUFFIX}: {len(out)}/{len(out)} passed')
+if GAME:
+ sdk=json.loads((EVIDENCE_ROOT/'render_boundary_vectors.json').read_text())
+ report={k:{'identical':sdk[k]==json.loads(json.dumps(v))} for k,v in out.items()}
+ report['identical_cases']=sum(1 for r in report.values() if r['identical'])
+ (EVIDENCE_ROOT/'render_boundary_vectors_game_diff.json').write_text(json.dumps(report,indent=1)+'\n')
+ print(f"render boundary vectors game vs sdk: {report['identical_cases']}/{len(report)-1} identical")

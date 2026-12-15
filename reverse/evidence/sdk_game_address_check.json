@@ -1030,6 +1030,63 @@
    "sdk": 22
   }
  },
+ "paired": {
+  "cg_handler": {
+   "game": "0x420900",
+   "ok": true,
+   "sdk": "0x42041c"
+  },
+  "cg_sub_dispatcher": {
+   "game": "0x436e88",
+   "ok": true,
+   "sdk": "0x437374"
+  },
+  "cginfo_value_read": {
+   "game": "0x44e6ec",
+   "ok": true,
+   "sdk": "0x44d3c8"
+  },
+  "d3d_presenter": {
+   "game": "0x45ba18",
+   "ok": true,
+   "sdk": "0x4599f8"
+  },
+  "dirty_propagate": {
+   "game": "0x408670",
+   "ok": true,
+   "sdk": "0x408320"
+  },
+  "dxdraw_presenter": {
+   "game": "0x40d390",
+   "ok": true,
+   "sdk": "0x40d040"
+  },
+  "init": {
+   "game": "0x4032f8",
+   "ok": true,
+   "sdk": "0x403254"
+  },
+  "release": {
+   "game": "0x43700c",
+   "ok": true,
+   "sdk": "0x4374f8"
+  },
+  "scheduler_loop": {
+   "game": "0x4042b8",
+   "ok": true,
+   "sdk": "0x404208"
+  },
+  "taskend_unlink": {
+   "game": "0x44b268",
+   "ok": true,
+   "sdk": "0x449f14"
+  },
+  "touch": {
+   "game": "0x426628",
+   "ok": true,
+   "sdk": "0x426b68"
+  }
+ },
  "summary": {
   "code": 27,
   "code_total": 28,
@@ -1047,6 +1104,8 @@
   "kernels_total": 4,
   "keywords": 3,
   "keywords_total": 3,
+  "paired": 11,
+  "paired_total": 11,
   "workers": 7,
   "workers_total": 7
  },

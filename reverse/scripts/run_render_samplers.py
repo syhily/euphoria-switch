@@ -1,9 +1,32 @@
 #!/usr/bin/env python3
+"""D3D device sampler/present-state programming (`0x4599f8`) on a fake device for the yscfg
+switch combinations (RE-EUPHORIA.md §8.3). `--game` runs it on game/euphoriaHD.exe (presenter
+`0x45ba18`, byte-identical body; device and configuration globals from the generated maps). Output
+`render_sampler_vectors{_game}.json` and `render_sampler_vectors_game_diff.json`.
+"""
 import json
 import struct
+import sys
 from common import EVIDENCE_ROOT
-from uc_cgact import CGAct
 from unicorn.x86_const import UC_X86_REG_ESP
+
+GAME = "--game" in sys.argv
+if GAME:
+    import game_map
+    from uc_cgact_game import GamePixels as CGAct
+
+    PRESENTER = game_map.game_function(0x4599F8)
+    D3D_ON, PRESENT_MODE, MAG, MIN, MIP = (game_map.displacement(0x4599F8, a) for a in (0x7E01C0, 0x7E01F4, 0x5966E4, 0x5966E8, 0x7E01E0))
+    DEV_GLOBAL = game_map.displacement(0x4599F8, 0x7E0B3C)
+    DEBUG_PRINTF = game_map.displacement(0x4599F8, 0x45D0F4)
+else:
+    from uc_cgact import CGAct
+
+    PRESENTER = 0x4599F8
+    D3D_ON, PRESENT_MODE, MAG, MIN, MIP = 0x7E01C0, 0x7E01F4, 0x5966E4, 0x5966E8, 0x7E01E0
+    DEV_GLOBAL = 0x7E0B3C
+    DEBUG_PRINTF = 0x45D0F4
+SUFFIX = "_game" if GAME else ""
 
 SAMP_NAMES = {1: "ADDRESSU", 2: "ADDRESSV", 5: "MAGFILTER", 6: "MINFILTER", 7: "MIPFILTER"}
 FILTER_NAMES = {0: "NONE", 1: "POINT", 2: "LINEAR", 3: "ANISOTROPIC"}
@@ -33,10 +56,10 @@ class SamplerDev(CGAct):
             self.stubs[addr] = off
         self.u.mem_write(self.DEV, b"\x00" * 0x10)
         self.e.p32(self.DEV, self.VT)
-        self.e.p32(0x7E0B3C, self.DEV)
+        self.e.p32(DEV_GLOBAL, self.DEV)
 
     def code(self, u, a, s, d):
-        if a == 0x45D0F4:  # debug log printf
+        if a == DEBUG_PRINTF:  # debug log printf
             self.ret(0)
             return
         if a in self.stubs:
@@ -54,12 +77,12 @@ class SamplerDev(CGAct):
         super().code(u, a, s, d)
 
     def run_init(self, d3d_on, present_mode, mag, min_, mip):
-        self.u.mem_write(0x7E01C0, bytes([d3d_on]))
-        self.u.mem_write(0x7E01F4, bytes([present_mode]))
-        self.u.mem_write(0x5966E4, bytes([mag & 0xFF]))
-        self.u.mem_write(0x5966E8, bytes([min_ & 0xFF]))
-        self.u.mem_write(0x7E01E0, bytes([mip & 0xFF]))
-        self.e.cdecl(0x4599F8, [])
+        self.u.mem_write(D3D_ON, bytes([d3d_on]))
+        self.u.mem_write(PRESENT_MODE, bytes([present_mode]))
+        self.u.mem_write(MAG, bytes([mag & 0xFF]))
+        self.u.mem_write(MIN, bytes([min_ & 0xFF]))
+        self.u.mem_write(MIP, bytes([mip & 0xFF]))
+        self.e.cdecl(PRESENTER, [])
 
 
 def decode_samplers(raw):
@@ -112,11 +135,18 @@ def main():
     p0 = {s["state"]: s["label"] for s in out["point_nomip"]["samplers"] if s["stage"] == 0}
     assert p0["MAGFILTER"] == "POINT" and p0["MINFILTER"] == "POINT" and p0["MIPFILTER"] == "NONE"
 
-    dst = EVIDENCE_ROOT / "render_sampler_vectors.json"
+    dst = EVIDENCE_ROOT / f"render_sampler_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps({k: {"fvf": v["fvf"], "stage0": {s["state"]: s["label"] for s in v["samplers"] if s["stage"] == 0}} for k, v in out.items()}, indent=2))
-    print(f"render sampler vectors: {len(out)}/{len(out)} passed -> {dst}")
+    print(f"render sampler vectors{SUFFIX}: {len(out)}/{len(out)} passed -> {dst}")
+    if GAME:
+        sdk = json.loads((EVIDENCE_ROOT / "render_sampler_vectors.json").read_text())
+        report = {k: {"identical": sdk[k] == json.loads(json.dumps(v))} for k, v in out.items()}
+        report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
+        report["twins"] = {"presenter": hex(PRESENTER), "device_global": hex(DEV_GLOBAL)}
+        (EVIDENCE_ROOT / "render_sampler_vectors_game_diff.json").write_text(json.dumps(report, indent=1) + "\n")
+        print(f"render sampler vectors game vs sdk: {report['identical_cases']}/{len(report) - 2} identical")
 
 
 if __name__ == "__main__":

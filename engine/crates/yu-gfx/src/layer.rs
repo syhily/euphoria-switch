@@ -1081,6 +1081,36 @@ mod blend_table_tests {
         assert_eq!(rows, 20);
     }
 
+    /// `render_sampler_vectors_game.json` against the SDK run: every leaf identical (the D3D
+    /// presenter `0x4599f8` -> `0x45ba18`, byte-identical, on a fake device for the yscfg switch
+    /// combinations) and the diff report says so for all four cases.
+    #[test]
+    fn sampler_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/render_sampler_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/render_sampler_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/render_sampler_vectors_game_diff.flat.tsv"
+        ));
+        let mut identical = 0;
+        for (path, value) in &diff {
+            if path.ends_with(".identical") {
+                assert_eq!(value, "true", "{path}");
+                identical += 1;
+            }
+        }
+        assert_eq!(identical, 4);
+        assert_eq!(get(&diff, "identical_cases"), "4");
+    }
+
     /// `render_state_vectors.json`: every `SetRenderState` / `SetTextureStageState` the presenter
     /// (0x40d040) issued against a fake device for MODE 0..9, decoded against
     /// `BlendMode::fixed_state()`. The game's stage-state enum is 1 COLOROP · 2 COLORARG1 ·

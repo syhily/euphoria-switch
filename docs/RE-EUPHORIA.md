@@ -46,7 +46,7 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | CPU scene compositor / window gate | `0x421911` / `0x408618` | `0x421ecd` / `0x408968` | recursive BGRA buffer compositor (`0x41cf04..0x41cb9c` workers), §8.2 |
 | CPU compositor blend tables (4 × mode × alpha) | `0x787560..0x787740`, init `0x453650` | `0x789300..0x7894e0`, init `0x454f2c` | region `0x4147xx`; dispatched by jobs `0x65..0x68` [S, U] |
 | Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x459df4` / `0x429954` | strict `<` ascending Z; unlink + tail reinsertion on `CG[Z]` |
-| D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
+| D3D device & sampler setup | `0x4599f8` | `0x45ba18` (byte-identical, 1 990 bytes; generator-paired) | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
 | Arg decoder | `0x41ff2c/0x41ff31` | `0x420415` | §4 |
 | Keyword presence table | `0x660ca0[kw]` | `0x662a40[kw]` | |
 | Arg value (int64) / string tables | `0x660280[i*8]` / `0x660b00[i*4]` | `0x662020[i*8]` / `0x6628a0[i*4]` | |
@@ -1564,7 +1564,7 @@ Unicorn, resolves this completely:
    - `CG[SX/SY]` are pixel canvas dimensions: on groups they resize/zero the group canvas and
      synchronously flush + re-compose; on normal image layers (`FILE+SX+SY`) they allocate an `SX×SY`
      canvas filled with `0xFF000000` and copy the decoded image 1:1 to the top-left corner.
-4. **Sampler state is configured once at D3D device setup** (`0x4599f8 [0x45bb20]`): startup defaults
+4. **Sampler state is configured once at D3D device setup** (`0x4599f8` [game `0x45ba18`]): startup defaults
    (`DAT_005966e4=1`, `DAT_005966e8=1`, `DAT_007e01e0=0`) set `MAGFILTER=LINEAR`, `MINFILTER=LINEAR`,
    `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2, and apply only to final full-screen scaling
    in `0x41127c`.
@@ -1672,7 +1672,7 @@ Scope and non-goals for this layer:
   Boundaries `1×1`, `1×3`, `3×1`, `3×3`, `0×0`, negative/overhanging/off-canvas origins, extreme 64-bit
   Z (`±2^62`), alpha sweep `{0, 1, 127, 128, 254, 255, 256}` and empty/single-child/hidden groups are in
   `render_boundary_vectors.json` and `render_dirty_vectors.json`.
-- **Sampler and present states (`render_sampler_vectors.json`):** `0x4599f8` [game `0x45bb20`] programs
+- **Sampler and present states (`render_sampler_vectors.json`):** `0x4599f8` [game `0x45ba18`, byte-identical; the earlier hand note `0x45bb20` was a mid-function address] programs
   `MAGFILTER=LINEAR`, `MINFILTER=LINEAR`, `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2 from
   startup defaults (`0x5966e4=1, 0x5966e8=1, 0x7e01e0=0`), with `FVF=0x444` for present mode 2
   (`game/yscfg.dat` dword[8]=1). Present scaling `0x41127c` modes 0–3 (`0x7e046c` 0=centered 1:1,
@@ -1703,7 +1703,7 @@ Scope and non-goals for this layer:
 | Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x459df4` / `0x429954` | Strict `<` insertion; unlink + tail reinsertion on `CG[Z=...]` |
 | Per-window present / D3D full-screen quad | `0x40f424 / 0x40f538 / 0x41127c` | `0x40f780 / 0x40f894 / 0x4115d8` | Uploads single composited root buffer to backbuffer |
 | Frame pace / FPS inc / dirty tree clear | `0x412644 / 0x412858 / 0x412864` | `0x41299c / 0x412bb0 / 0x412bbc` | Frame-skip flag `[0x5b3600]` and post-present dirty reset |
-| D3D device & sampler setup | `0x4599f8` | `0x45bb20` | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
+| D3D device & sampler setup | `0x4599f8` | `0x45ba18` (byte-identical, 1 990 bytes; generator-paired) | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
 | `CG` normal `FILE+SX+SY` canvas | `0x42041c` | `0x420900` | `0xFF000000` fill + 1:1 top-left copy of loaded buffer |
 | `CGINFO[COLOR]` / `SAVE` thumbnail | `0x437600` / `0x445b34` | `0x437114` / `0x446a6c` | Local-coord `B\|G<<8\|R<<16` read; `0x600` header + pixels + zlib |
 | `DIALOG` / `_` text-out | `0x438b9c` / `0x44e138` | `0x438c9a` / `0x44f5f3` | `MessageBoxA` ordinals; formatted append with single-byte folding |

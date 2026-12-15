@@ -10609,6 +10609,36 @@ mod rectpaint_flag_tests {
         assert_eq!(checked, 12);
     }
 
+    /// `render_boundary_vectors_game.json` against the SDK run: every leaf identical (RESIZE
+    /// crops, ROTATION, SIZE2, RECTPAINT clipping/flag, COPY2 cases on the game build's
+    /// handlers) and the diff report says so for all 21 cases.
+    #[test]
+    fn boundary_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/render_boundary_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/render_boundary_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/render_boundary_vectors_game_diff.flat.tsv"
+        ));
+        let mut identical = 0;
+        for (path, value) in &diff {
+            if path.ends_with(".identical") {
+                assert_eq!(value, "true", "{path}");
+                identical += 1;
+            }
+        }
+        assert_eq!(identical, 21);
+        assert_eq!(get(&diff, "identical_cases"), "21");
+    }
+
     /// `reverse/evidence/render_boundary_vectors.json` `rectpaint*` (real handler, 4x4 layer):
     /// the flag after each clipped, reversed and whole-cover region, through the same
     /// `whole_layer` decision the command handler and the image log use. A reversed region

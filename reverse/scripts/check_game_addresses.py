@@ -182,6 +182,20 @@ def main():
     for name, sdk_kw in (("let", 20), ("set", 21), ("set2", 22)):
         game_kw = game_map.derived_displacement(pairs, 0x660CA0 + sdk_kw) - G["arg_types"]
         keywords[name] = {"sdk": sdk_kw, "game": game_kw, "ok": game_kw > sdk_kw}
+    # Functions the `--game` suites resolve through game_map at run time (not harness constants
+    # of G): their pairs are recorded here so the lookup results are evidence too.
+    paired = {}
+    for name, sdk in (
+        ("dxdraw_presenter", 0x40D040), ("d3d_presenter", 0x4599F8), ("cg_sub_dispatcher", 0x437374),
+        ("cginfo_value_read", 0x44D3C8), ("scheduler_loop", 0x404208), ("taskend_unlink", 0x449F14),
+        ("dirty_propagate", 0x408320), ("touch", 0x426B68), ("release", 0x4374F8), ("cg_handler", 0x42041C),
+        ("init", 0x403254),
+    ):
+        rec = byte_map.get(f"{sdk:#x}") or {}
+        game = rec.get("game")
+        if not game:
+            game = (norm_map.get(f"{sdk:#x}") or {}).get("game")
+        paired[name] = {"sdk": f"{sdk:#x}", "game": game, "ok": game is not None}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),
@@ -192,10 +206,11 @@ def main():
         "compositor_img": sum(1 for v in compositor_img.values() if v["ok"]), "compositor_img_total": len(compositor_img),
         "derived": sum(1 for v in derived.values() if v["ok"]), "derived_total": len(derived),
         "keywords": sum(1 for v in keywords.values() if v["ok"]), "keywords_total": len(keywords),
+        "paired": sum(1 for v in paired.values() if v["ok"]), "paired_total": len(paired),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
            "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
-           "derived": derived, "keywords": keywords}
+           "derived": derived, "keywords": keywords, "paired": paired}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
     bad = [k for k, v in code.items() if not v["ok"]] + [f"worker {k}" for k, v in workers.items() if not v["ok"]] + [k for k, v in data.items() for e in v if not e["ok"]]
@@ -203,6 +218,7 @@ def main():
     bad += [f"compositor job {k}" for k, v in compositor_job.items() if not v["ok"]]
     bad += [f"compositor img {k}" for k, v in compositor_img.items() if not v["ok"]]
     bad += [f"derived {k}" for k, v in derived.items() if not v["ok"]]
+    bad += [f"paired {k}" for k, v in paired.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1
 
