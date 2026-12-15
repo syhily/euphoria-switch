@@ -24,6 +24,7 @@ python scripts/run_let_vectors.py --game   # LET stores (menu / window / KEYLAST
 python scripts/run_flow_vectors.py
 python scripts/run_flow_vectors.py --game   # LOOP / IFBREAK / IFCONTINUE / LOOPBREAK / LOOPCONTINUE / WAIT / GO / GOSUB / RETURN / TASK entry vectors on game/euphoriaHD.exe -> flow_command_vectors_game.json + _diff.json
 python scripts/run_load_vectors.py
+python scripts/run_load_vectors.py --game   # LOAD[ID] variable / image restore on game/euphoriaHD.exe (file-I/O stubs paired by the handler call order, 2014 +8 image header) -> load_command_vectors_game.json + _diff.json
 python scripts/run_ea_vectors.py
 python scripts/run_merge_copy_vectors.py
 python scripts/run_merge_copy_vectors.py --game   # MERGE2 opaque region / dual-alpha kernel dispatch / COPY2 frozen copy on game/euphoriaHD.exe -> merge_copy_vectors_game.json + _diff.json

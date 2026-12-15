@@ -1,0 +1,33 @@
+variable_load.return	0
+variable_load.restored_int	1193046
+variable_load.unchanged_runtime_state.pc	256
+variable_load.unchanged_runtime_state.if_depth	3
+variable_load.unchanged_runtime_state.loop_depth	4
+variable_load.unchanged_runtime_state.gosub_depth	2
+variable_load.unchanged_runtime_state.wait_frames	9
+variable_load.unchanged_runtime_state.wait_deadline	1234
+variable_load.unchanged_runtime_state.text_68	7
+variable_load.unchanged_runtime_state.keylast	65
+variable_load.unchanged_runtime_state.mouselast	1
+variable_load.unchanged_runtime_state.menu_code	99
+variable_load.string_and_file	"controlled; real header/type/dimension/copy path"
+image_load.return	0
+image_load.size	[2,2]
+image_load.pixels	[[10,20,30,40],[10,20,30,40],[10,20,30,40],[10,20,30,40]]
+image_load.live_e	1
+image_load.live_a	256
+image_load.pending_e_flag	0
+image_load.pending_a_flag	0
+image_load.unchanged_runtime_state.pc	256
+image_load.unchanged_runtime_state.if_depth	3
+image_load.unchanged_runtime_state.loop_depth	4
+image_load.unchanged_runtime_state.gosub_depth	2
+image_load.unchanged_runtime_state.wait_frames	9
+image_load.unchanged_runtime_state.wait_deadline	1234
+image_load.unchanged_runtime_state.text_68	7
+image_load.unchanged_runtime_state.keylast	65
+image_load.unchanged_runtime_state.mouselast	1
+image_load.unchanged_runtime_state.menu_code	99
+image_load.other_layer_unchanged	true
+image_load.saved_header_e_a_ignored	true
+image_load.constructors	"controlled; real release/rebuild/dimension/pixel path"

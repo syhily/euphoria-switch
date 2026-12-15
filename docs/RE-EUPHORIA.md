@@ -1914,7 +1914,9 @@ This distinction yields the complete recovery matrix:
 
 Complete-handler Unicorn vectors used a minimal in-memory YSSD container. File I/O and inflation were
 controlled stubs; the real `0x43f52c` performed header/slot parsing, type/dimension checks and the
-variable/image restore paths (`reverse/evidence/load_command_vectors.json`):
+variable/image restore paths (`reverse/evidence/load_command_vectors.json`; both cases identical on
+the game build, `load_command_vectors_game.json` — LOAD `0x43f52c → 0x440208`, its file-I/O stubs paired by
+the handler's own call order, the slot's image header read with the 2014 +8 layout):
 
 - Variable INT payload `(type=1,dims=0,size=8,data=0x123456)` returned 0 and restored exactly 0x123456.
 - Image payload `(0x600 header, 2×2 BGRA)` returned 0 with byte-identical pixels and dimensions. Saved

@@ -14165,4 +14165,34 @@ mod alpha_zero_leaf_tests {
         }
         assert_eq!(int(get(&evidence, "variable_load.restored_int")), 0x123456);
     }
+
+    /// `load_command_vectors_game.json` against the SDK run: LOAD[ID] rebuilding a layer from
+    /// the slot's 0x600-byte image header (size, pixels, live E/A, cleared pending flags, the
+    /// other layer untouched, the saved E/A ignored) and the variable restore with the runtime
+    /// state untouched are identical on the game build (LOAD handler `0x43f52c -> 0x440208`,
+    /// every file-I/O stub paired by the handler's own call order; the 2014 image layout reads
+    /// w/h/alpha/E at +8).
+    #[test]
+    fn load_command_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/load_command_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/load_command_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/load_command_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "2");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.load"), get(&check, "handlers.40.game"));
+    }
 }
