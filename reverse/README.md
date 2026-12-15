@@ -21,6 +21,8 @@ python scripts/run_text_vectors.py
 python scripts/run_text_vectors.py --game   # glyph metrics / GDI object cache / page clear / click wait / newline / page-full prepass on game/euphoriaHD.exe -> text_state_vectors_game.json + _diff.json
 python scripts/run_bno_vectors.py
 python scripts/run_bno_vectors.py --game   # BNO default / ink-only / right-edge rejection / negative-x clamp / outline / two-glyph advance on game/euphoriaHD.exe -> bno_command_vectors_game.json + _diff.json
+python scripts/run_p0_redeclare.py   # post-decode transparent-pixel normalisation (0x426af0) and INT/FLT/STR runtime redeclaration on the SDK -> evidence/p0_redeclare_vectors.json
+python scripts/run_p0_redeclare.py --game   # the same on game/euphoriaHD.exe (0x426af0 -> 0x4265b0; INT/FLT/STR handlers from the command table) -> p0_redeclare_vectors_game.json + _diff.json
 python scripts/run_let_vectors.py
 python scripts/run_let_vectors.py --game   # LET stores (menu / window / KEYLAST / MOUSELAST byte slots, _TEXT slots, mouse-L counter states, INP slot) on game/euphoriaHD.exe -> let_command_vectors_game.json + _diff.json
 python scripts/run_flow_vectors.py

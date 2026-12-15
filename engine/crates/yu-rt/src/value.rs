@@ -2520,6 +2520,63 @@ mod tests {
         );
     }
 
+    /// `p0_redeclare_vectors.json` `redeclaration` (real INT / FLT / STR handlers): a runtime
+    /// redeclaration rewrites the slot's type, clears its dimension sizes (count 1), evaluates
+    /// SET through the new type's evaluator (a FLT declaration reads a double tag) and leaves
+    /// the other type's buffer pointer alone — `reset_declared` does the same on both builds
+    /// (`p0_redeclare_vectors_game.json`: identical).
+    #[test]
+    fn redeclaration_rewrites_type_clears_dims_and_applies_set_per_the_handlers() {
+        use crate::test_evidence::{get, int, rows};
+        let cases = [
+            (
+                include_str!("../../../../reverse/evidence/p0_redeclare_vectors.flat.tsv"),
+                None,
+            ),
+            (
+                include_str!("../../../../reverse/evidence/p0_redeclare_vectors_game.flat.tsv"),
+                Some(include_str!(
+                    "../../../../reverse/evidence/p0_redeclare_vectors_game_diff.flat.tsv"
+                )),
+            ),
+        ];
+        for (flat, diff) in cases {
+            let evidence = rows(flat);
+            if let Some(diff) = diff {
+                assert_eq!(get(&rows(diff), "differing_leaves"), "0");
+            }
+            let mut store = VariableStore::new();
+            for (i, (name, elem, init)) in [
+                ("int", ElemType::Int, Value::Int(42)),
+                ("int_from_str", ElemType::Int, Value::Int(7)),
+                ("flt", ElemType::Float, Value::Float(1.5)),
+                ("flt_whole", ElemType::Float, Value::Float(3.0)),
+                ("str", ElemType::Str, Value::Str(b"hi".to_vec())),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let base = format!("redeclaration.{name}");
+                assert_eq!(
+                    int(get(&evidence, &format!("{base}.after.dim_count"))),
+                    0,
+                    "{name}"
+                );
+                assert_eq!(
+                    int(get(&evidence, &format!("{base}.after.count"))),
+                    1,
+                    "{name}"
+                );
+                let r = VarRef::new(VarSpace::At, 1500 + i as u16);
+                store.reset_declared(r, elem, &[], &init);
+                let slot = store.slot(r).unwrap();
+                assert_eq!(slot.ty, elem, "{name}");
+                assert!(slot.dims.is_empty(), "{name}");
+                assert_eq!(slot.to_values(), vec![init.clone()], "{name}");
+            }
+        }
+    }
+
     #[test]
     fn sparse_shifts_match_full_rotations_after_writes_resize_and_restore() {
         let mut store = VariableStore::new();

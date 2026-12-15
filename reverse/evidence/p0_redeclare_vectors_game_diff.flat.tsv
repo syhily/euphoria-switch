@@ -1,0 +1,10 @@
+transparent_normalisation.identical	true
+redeclaration.identical	true
+identical_cases	2
+compared_cases	2
+differing_leaves	0
+leaves	[]
+twins.normalise	"0x4265b0"
+twins.int	"0x43f7a8"
+twins.flt	"0x43d3c8"
+twins.str	"0x448fbc"

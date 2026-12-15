@@ -2094,9 +2094,54 @@ fn movie_cache_key(asset: &[u8], frame: u32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_evidence::{get, ints, rows};
     use image::codecs::png::PngEncoder;
     use image::{ExtendedColorType, ImageEncoder, Rgba, RgbaImage};
     use yu_vfs::{Codec, MemSource};
+
+    /// `p0_redeclare_vectors.json` `transparent_normalisation` (real post-decode normaliser
+    /// `0x426af0`, game `0x4265b0`): every `alpha == 0` pixel becomes `0x00808080`, every other
+    /// pixel is untouched — the rule `decode_asset` applies — identical on the game build.
+    #[test]
+    fn transparent_pixels_normalise_to_grey_128_like_the_engine() {
+        let check = |flat: &str| {
+            let evidence = rows(flat);
+            let inputs = get(&evidence, "transparent_normalisation.input");
+            let outputs = get(&evidence, "transparent_normalisation.output");
+            let n = inputs.matches('[').count() - 1;
+            let pixels = |text: &str| -> Vec<[u8; 4]> {
+                let mut it = ints(text).into_iter();
+                (0..n)
+                    .map(|_| {
+                        let mut px = [0u8; 4];
+                        for c in px.iter_mut() {
+                            *c = u8::try_from(it.next().unwrap()).unwrap();
+                        }
+                        px
+                    })
+                    .collect()
+            };
+            for (mut got, want) in pixels(inputs).into_iter().zip(pixels(outputs)) {
+                if got[3] == 0 {
+                    got[..3].copy_from_slice(&[128; 3]);
+                }
+                assert_eq!(got, want);
+            }
+            n
+        };
+        assert_eq!(
+            check(include_str!(
+                "../../../../../reverse/evidence/p0_redeclare_vectors.flat.tsv"
+            )),
+            8
+        );
+        assert_eq!(
+            check(include_str!(
+                "../../../../../reverse/evidence/p0_redeclare_vectors_game.flat.tsv"
+            )),
+            8
+        );
+    }
 
     fn ymv_fixture(frames: u32, color: [u8; 3], alpha: u8) -> Vec<u8> {
         use yu_format::ymv::{decrypt_in_place, MAGIC};
