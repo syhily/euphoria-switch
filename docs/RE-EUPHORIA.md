@@ -2649,3 +2649,6 @@ unmasked. Every harness therefore now creates its CPU through `common.new_uc()`,
   error (`0x450667`).
 - Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
   and `yu-rt` (`vm/handlers/media_info.rs`).
+
+Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de24`, twin read from the game's own startup code because its body changed) and the rotation kernel (`0x434a64 -> 0x434544`) produce the same values as the 0.474 ones under all three control words — the game build's engine arithmetic is IEEE double for every `double` as well, and its CRT initialiser leaves the same `0x027f` word (`p0_fpcw_vectors.json` scans both binaries).
+

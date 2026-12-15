@@ -321,3 +321,41 @@ def union_displacement(disp, choose):
     if len(got) != 1:
         raise KeyError(f"displacement {disp:#x}: chooser left {sorted(hex(c) for c in got)} of {sorted(hex(c) for c in candidates)}")
     return got[0]
+
+
+_IAT = {}
+
+
+def iat():
+    """`{slot: (dll, name)}` of both images' import tables."""
+    if "iat" not in _CACHE:
+        import pefile
+
+        from common import SDK_EXE
+        from map_sdk_to_game import GAME_EXE
+
+        def table(path):
+            pe = pefile.PE(str(path), fast_load=True)
+            pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+            out = {}
+            for entry in pe.DIRECTORY_ENTRY_IMPORT:
+                dll = entry.dll.decode().lower()
+                for imp in entry.imports:
+                    if imp.name is not None:
+                        out[imp.address] = (dll, imp.name.decode())
+            return out
+
+        _CACHE["iat"] = (table(SDK_EXE), table(GAME_EXE))
+    return _CACHE["iat"]
+
+
+def iat_slot(sdk_slot):
+    """The game IAT slot importing the same (dll, name) as `sdk_slot`."""
+    sdk, game = iat()
+    if sdk_slot not in sdk:
+        raise KeyError(f"{sdk_slot:#x} is not a named SDK import")
+    dll, name = sdk[sdk_slot]
+    hits = [slot for slot, (d, n) in game.items() if (d, n) == (dll, name)]
+    if len(hits) != 1:
+        raise KeyError(f"import {dll}!{name} has {len(hits)} game slots")
+    return hits[0]

@@ -1277,6 +1277,57 @@ mod tests {
         );
     }
 
+    /// `p0_fpcw_game.json` (the dynamic part on game/euphoriaHD.exe): the 2014 float evaluator —
+    /// whose body changed and whose twin comes from the game's own startup code — and the
+    /// rotation kernel produce the same values as the 0.474 ones under all three control words,
+    /// i.e. the game build's engine arithmetic is IEEE double for every `double` as well; the
+    /// recorded evaluator twin is the address check's.
+    #[test]
+    fn game_build_float_evaluator_and_rotation_kernel_match_the_sdk_under_every_control_word() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p0_fpcw_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p0_fpcw_game.flat.tsv"
+        ));
+        let mut compared = 0;
+        for (path, value) in &game {
+            if path.starts_with("game_euphoriaHD_exe.expression_evaluator.")
+                || path.starts_with("game_euphoriaHD_exe.rotation_kernel_4x4_45.")
+            {
+                let sdk_path = path.replace("game_euphoriaHD_exe.", "dynamic.");
+                assert_eq!(get(&sdk, &sdk_path), value, "{path}");
+                compared += 1;
+            }
+        }
+        // Every leaf of the two SDK sections is present in the game file.
+        let sdk_leaves = sdk
+            .iter()
+            .filter(|(p, _)| {
+                p.starts_with("dynamic.expression_evaluator.")
+                    || p.starts_with("dynamic.rotation_kernel_4x4_45.")
+            })
+            .count();
+        assert_eq!(compared, sdk_leaves);
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p0_fpcw_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "expression_evaluator.identical"), "true");
+        assert_eq!(get(&diff, "rotation_kernel_4x4_45.identical"), "true");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.float_evaluator"),
+            get(&check, "evaluators.0x7e064c.game")
+        );
+        assert_eq!(
+            get(&diff, "twins.rotation_kernel"),
+            get(&check, "code.rotation.harness")
+        );
+    }
+
     /// `p0_fpcw_vectors.json` `dynamic`: the CRT initialiser of both binaries leaves the x87
     /// control word at 0x27f (53-bit precision, round to nearest even) before any script runs,
     /// and the real float evaluator `0x41d940` then produces IEEE-double results — the same

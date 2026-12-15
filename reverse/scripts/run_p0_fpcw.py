@@ -19,6 +19,7 @@ resulting control word, and shows the artifact on the evaluator and the rotation
 import json
 import re
 import struct
+import sys
 
 import pefile
 from capstone import CS_ARCH_X86, CS_MODE_32, CS_OPT_SYNTAX_INTEL, Cs
@@ -34,9 +35,24 @@ from unicorn.x86_const import (
 )
 
 from common import EVIDENCE_ROOT, REVERSE_ROOT, SDK_EXE, X87_CW_RUNTIME, new_uc
-from uc_kernels import Engine, rotation
 
 GAME_EXE = REVERSE_ROOT.parent / "game" / "euphoriaHD.exe"
+# `--game`: the dynamic part (float evaluator, rotation kernel) on game/euphoriaHD.exe. The float
+# evaluator's body changed in 2014 and has no shape pair; its twin is read from the game's own
+# startup code (`game_map.startup_eval_table`), the rotation kernel and its two probe sites are
+# instruction derivations of the mapped kernel. Output p0_fpcw_game.json (+ _diff).
+GAME = "--game" in sys.argv
+if GAME:
+    import game_map
+    from uc_cgact_game import G
+
+    FLOAT_EVAL = game_map.startup_eval_table()[0x7E064C][2]
+    ROTATION = G["rotation"]
+    ROT_PROBES = {game_map.instruction(0x434AFA): "fixed_point_sin", game_map.instruction(0x434B87): "corner_k0"}
+else:
+    from uc_kernels import Engine, rotation
+
+    FLOAT_EVAL, ROTATION, ROT_PROBES = 0x41D940, 0x434A64, {0x434AFA: "fixed_point_sin", 0x434B87: "corner_k0"}
 CW_INSTRUCTIONS = ("fldcw", "fninit", "fnclex", "fclex", "fnsave", "frstor", "fnstenv", "fldenv", "fnstcw", "fxsave", "fxrstor")
 CONTROLFP_PROLOGUE = bytes.fromhex("8b44240825fffff7ff50ff742408e8")  # mov eax,[esp+8]; and eax,0xfff7ffff; push; push [esp+8]; call
 PC53_HELPER = bytes.fromhex("6800000300" "6800000100" "e8")  # push 0x30000; push 0x10000; call
@@ -311,7 +327,7 @@ OPERATORS = {b"\x2b": lambda a, b: a + b, b"\x2d": lambda a, b: a - b, b"\x2a": 
 
 
 def expression_cases(cw):
-    """Real float evaluator 0x41d940 on postfix packets (operand, operand, operator) under one word."""
+    """The real float evaluator on postfix packets (operand, operand, operator) under one word."""
     from uc_cmd import CmdHarness
 
     harness = CmdHarness()
@@ -324,7 +340,7 @@ def expression_cases(cw):
         raw = b"\x46\x08\x00" + struct.pack("<d", a) + b"\x46\x08\x00" + struct.pack("<d", b) + op + b"\x01\x00\x00"
         try:
             harness.u.mem_write(harness.DATA + 0x1000, raw)
-            harness.e.cdecl(0x41D940, [harness.DATA + 0x1000, len(raw)])
+            harness.e.cdecl(FLOAT_EVAL, [harness.DATA + 0x1000, len(raw)])
             harness.e.cdecl(stub, [])
             out[name] = repr(struct.unpack("<d", harness.u.mem_read(scratch, 8))[0])
         except UcError as error:
@@ -333,24 +349,34 @@ def expression_cases(cw):
 
 
 def rotation_case(cw):
-    engine = Engine()
-    engine.uc.reg_write(UC_X86_REG_FPCW, cw)
+    from uc_cmd import CmdHarness
+
+    engine = CmdHarness()
+    engine.u.reg_write(UC_X86_REG_FPCW, cw)
     probe = {}
 
     def hook(u, address, size, ud):
-        if address == 0x434AFA:  # after `fistp` of 65536*sin
-            probe["fixed_point_sin"] = struct.unpack("<i", u.mem_read(u.reg_read(UC_X86_REG_ESP) + 0xC, 4))[0]
-        if address == 0x434B87:  # EAX = trunc(cx - cx*cos + cy*sin), the first corner bound
-            probe["corner_k0"] = struct.unpack("<i", struct.pack("<I", u.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF))[0]
+        if address in ROT_PROBES:  # after `fistp` of 65536*sin / EAX = the first corner bound
+            if ROT_PROBES[address] == "fixed_point_sin":
+                probe["fixed_point_sin"] = struct.unpack("<i", u.mem_read(u.reg_read(UC_X86_REG_ESP) + 0xC, 4))[0]
+            else:
+                probe["corner_k0"] = struct.unpack("<i", struct.pack("<I", u.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF))[0]
 
-    engine.uc.hook_add(UC_HOOK_CODE, hook)
+    engine.u.hook_add(UC_HOOK_CODE, hook)
     source = [(i + 1, i + 11, i + 21, i + 31) for i in range(16)]
-    pixels = rotation(engine, source, 4, 4, 45, fill=204)
+    src, dst = engine.alloc(16 * 4, fill=0), engine.alloc(16 * 4, fill=0)
+    engine.u.mem_write(src, b"".join(bytes(p) for p in source))
+    engine.u.mem_write(dst, bytes([204]) * (16 * 4))
+    engine.e.custom(ROTATION, dst, src, 4, [4, 4, 4, 45])
+    pixels = [tuple(engine.u.mem_read(dst + i * 4, 4)) for i in range(16)]
     drawn = [i for i, p in enumerate(pixels) if p not in ((0, 0, 0, 0), (204, 204, 204, 204))]
     return {"source_pixels_drawn": drawn, "zero_pixels": sum(1 for p in pixels if p == (0, 0, 0, 0)), **probe}
 
 
 def main():
+    if GAME:
+        main_game()
+        return
     sdk = scan(SDK_EXE)
     game = scan(GAME_EXE)
     for binary in (sdk, game):
@@ -423,6 +449,36 @@ def main():
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(f"x87 control word vectors -> {dst}")
+
+
+def main_game():
+    """The dynamic part on the game build; the static inventory of both binaries is the SDK run's."""
+    expected = {name: OPERATORS[op](a, b) for name, (a, op, b) in EXPRESSIONS.items()}
+    dynamic = {"expression_evaluator": {}, "rotation_kernel_4x4_45": {}, "twins": {
+        "float_evaluator": hex(FLOAT_EVAL), "rotation_kernel": hex(ROTATION), "rotation_probes": {hex(k): v for k, v in ROT_PROBES.items()}}}
+    for label, cw in WORDS:
+        dynamic["expression_evaluator"][label] = expression_cases(cw)
+        if cw != FPCW_UNICORN:
+            assert {k: float(v) for k, v in dynamic["expression_evaluator"][label].items()} == expected, (label, dynamic["expression_evaluator"][label])
+    artifact = dynamic["expression_evaluator"]["unicorn_reset_word_0x0000"]
+    assert float(artifact["0.1+0.2"]) == struct.unpack("<f", struct.pack("<f", expected["0.1+0.2"]))[0]
+    assert float(artifact["123456789.0*1.0"]) == 123456792.0
+    dynamic["expression_evaluator"]["ieee_double"] = {k: repr(v) for k, v in expected.items()}
+    for label, cw in WORDS:
+        dynamic["rotation_kernel_4x4_45"][label] = rotation_case(cw)
+    rot = dynamic["rotation_kernel_4x4_45"]
+    assert rot["unicorn_reset_word_0x0000"]["source_pixels_drawn"] == [], rot
+    assert rot["crt_word_0x027f"] == rot["library_word_0x037f"], rot
+    assert rot["crt_word_0x027f"]["source_pixels_drawn"] == [14], rot
+    out = {"game_euphoriaHD_exe": dynamic}
+    with open(EVIDENCE_ROOT / "p0_fpcw_game.json", "w") as f:
+        json.dump(out, f, indent=2)
+    sdk = json.loads((EVIDENCE_ROOT / "p0_fpcw_vectors.json").read_text())["dynamic"]
+    report = {section: {"identical": sdk[section] == json.loads(json.dumps(dynamic[section]))} for section in ("expression_evaluator", "rotation_kernel_4x4_45")}
+    report["twins"] = dynamic["twins"]
+    with open(EVIDENCE_ROOT / "p0_fpcw_game_diff.json", "w") as f:
+        json.dump(report, f, indent=1)
+    print(f"x87 control word vectors (game) -> {EVIDENCE_ROOT / 'p0_fpcw_game.json'}; identical: " + ", ".join(f"{k}={v['identical']}" for k, v in report.items() if isinstance(v, dict) and 'identical' in v))
 
 
 if __name__ == "__main__":
