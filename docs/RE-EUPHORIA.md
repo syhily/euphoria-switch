@@ -1759,7 +1759,7 @@ Scope and non-goals for this layer:
 | ID | Task | Priority | Status | Evidence |
 |---|---|---|---|---|
 | R1 | Scene traversal, Z, reinsertion & occlusion | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json` |
-| R2 | Coordinates, clipping, groups, `FILE+SX+SY`, CPU blends & masks | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `p1_math3d_and_blends_vectors.json` |
+| R2 | Coordinates, clipping, groups, `FILE+SX+SY`, CPU blends & masks | P0 | **Closed `[U]`** (game build: the six-mode blend vectors through the game compositor differ from the SDK run in exactly the full-effect Screen pair — the 2014 kernel `0x4028c4` — which `KernelBuild::Game` reproduces) | `reverse/evidence/render_compositor_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_math3d_and_blends_vectors_game{,_diff}.json` |
 | R3 | Frame timing, rerun, frame skip & early commit | P0 | **Closed `[U]`** | `reverse/evidence/render_frame_timing_vectors.json`, `ea_sequence_vectors.json`, `scheduler_vectors.json` |
 | R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `engine/crates/yu-host-switch/src/viewport.rs` |
 | R5 | Sampler & filter states | P1 | **Closed `[U]`** | `reverse/evidence/render_sampler_vectors.json` |
@@ -2557,7 +2557,10 @@ the SDK build.
 - `FONTINFO` returns the live text-context style: `SX/SY` (`ctx+0x20/0x24`), `COLOR/COLOR2`
   (`ctx+0x28/0x2c`), `ANTIALIASING` (`ctx+0x34`).
 
-**MATH (`0x440714`) and MATH3D (`0x440d50`, game `0x441a2c`) — `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`**
+**MATH (`0x440714`) and MATH3D (`0x440d50`, game `0x441a2c`) — `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`** (the
+MATH3D vectors already execute the game binary; the blend vectors of the same file run on the game
+compositor too, `p1_math3d_and_blends_vectors_game.json`: identical except the full-effect Screen
+pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
 
 - `SIN`, `COS`, `TAN`, `ACOS`, `POW` and `ATAN2` return the C libm `double` bit-for-bit on the probed
   inputs (`sin(π/2)=1`, `cos(π)=−1`, `tan(0.3)`, `pow(1.1,2.3)`, `atan2(1,3)`) and `ASIN(0.5)` is within

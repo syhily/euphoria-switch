@@ -737,6 +737,87 @@ mod tests {
         assert_eq!(shown, 8, "the report lists its first eight differences");
     }
 
+    /// `p1_math3d_and_blends_vectors_game.json` `cpu_compositor_blends` (the game build's CPU
+    /// compositor on the six corpus blend modes across layer alpha, pixel alpha and flag7e): every
+    /// row is the port's `KernelBuild::Game` kernel, and the SDK run's rows are `KernelBuild::Sdk`.
+    /// The single differing leaf is the full-effect Screen pair — the 2014 kernel `0x4028c4`
+    /// (`d·(s+1)>>8`) against 0.474's — which the two builds reproduce on either side.
+    #[test]
+    fn game_build_blend_modes_match_the_kernels_and_the_sdk_run() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/p1_math3d_and_blends_vectors_game.flat.tsv"
+        ));
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/p1_math3d_and_blends_vectors.flat.tsv"
+        ));
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/p1_math3d_and_blends_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "euphoria_hd_math3d.identical"), "true");
+        assert_eq!(get(&diff, "cpu_compositor_blends.identical"), "false");
+        assert_eq!(get(&diff, "differing_leaves"), "1");
+        assert_eq!(
+            get(&diff, "leaves.0.path"),
+            "\"cpu_compositor_blends.mode5_screen.cases.0.rgba\""
+        );
+        let px = |v: Vec<i64>, alpha: u8| [v[0] as u8, v[1] as u8, v[2] as u8, alpha];
+        let mut checked = 0;
+        for (path, _) in &sdk {
+            let Some(case) = path
+                .strip_prefix("cpu_compositor_blends.")
+                .and_then(|r| r.strip_suffix(".rgba"))
+            else {
+                continue;
+            };
+            let (label, idx) = case.rsplit_once(".cases.").unwrap();
+            let base = format!("cpu_compositor_blends.{label}");
+            let cbase = format!("{base}.cases.{idx}");
+            let m = int(get(&sdk, &format!("{base}.mode"))) as i32;
+            let dst = ints(get(&sdk, &format!("{base}.dst")));
+            let src = ints(get(&sdk, &format!("{base}.src_rgb")));
+            let (f7e, a, sa) = (
+                int(get(&sdk, &format!("{cbase}.flag7e"))),
+                int(get(&sdk, &format!("{cbase}.A"))),
+                int(get(&sdk, &format!("{cbase}.sa"))),
+            );
+            let rgba = |e: &[(String, String)]| -> [u8; 4] {
+                let v = ints(get(e, path));
+                [v[0] as u8, v[1] as u8, v[2] as u8, v[3] as u8]
+            };
+            assert_eq!(
+                blend(
+                    px(dst.clone(), 255),
+                    px(src.clone(), sa as u8),
+                    mode(m),
+                    a as i32,
+                    f7e == 1,
+                    KernelPath::Mmx,
+                    &mut [0; 4],
+                    KernelBuild::Game
+                ),
+                rgba(&game),
+                "{path}"
+            );
+            assert_eq!(
+                blend(
+                    px(dst, 255),
+                    px(src, sa as u8),
+                    mode(m),
+                    a as i32,
+                    f7e == 1,
+                    KernelPath::Mmx,
+                    &mut [0; 4],
+                    KernelBuild::Sdk
+                ),
+                rgba(&sdk),
+                "{path}"
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 40);
+    }
+
     /// Mirror of `blend_reference.py::check_rows`: the 7x5 probe through [`RowKernel`], i.e. the
     /// scalar head/tail pixels and the Screen pair carry included, on the 0.474 SDK runtime, and
     /// the SDK capture scenario through the same kernels.

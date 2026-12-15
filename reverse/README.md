@@ -57,6 +57,7 @@ python scripts/run_p0_dialog_underscore.py
 python scripts/run_p0_window.py
 python scripts/run_p0_arg_ranges.py
 python scripts/run_p1_math3d_and_blends.py
+python scripts/run_p1_math3d_and_blends.py --game   # the blend-mode vectors through the game compositor (0x421911 -> 0x421ecd; MATH3D already runs the game binary) -> p1_math3d_and_blends_vectors_game.json + _diff.json (full-effect Screen differs: 0x4028c4)
 python scripts/run_p0_flow_let_ops.py
 python scripts/run_p0_fpcw.py
 python scripts/run_cgact_pixels.py   # SDK + game build (euphoriaHD.exe), rows must be identical

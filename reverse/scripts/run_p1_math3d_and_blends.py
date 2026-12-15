@@ -11,7 +11,15 @@ import pefile
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 from common import EVIDENCE_ROOT,new_uc
-from uc_compositor import Compositor
+from uc_cmd import GAME, write_diff
+if GAME:
+    # The blend cases through the game build's CPU compositor (its per-pixel Normal and
+    # full-effect Screen kernels differ from 0.474's, RE-EUPHORIA.md §15.1b).
+    import game_map
+    from uc_compositor_game import Compositor
+    TWINS = {"compose": game_map.game_function(0x421911), "blend_table_init": game_map.game_function(0x453650)}
+else:
+    from uc_compositor import Compositor
 
 REPO_ROOT = EVIDENCE_ROOT.parent.parent
 
@@ -259,10 +267,12 @@ def main():
         "euphoria_hd_math3d": case_euphoria_math3d(),
         "cpu_compositor_blends": case_cpu_blend_modes(),
     }
-    dst = EVIDENCE_ROOT / "p1_math3d_and_blends_vectors.json"
+    dst = EVIDENCE_ROOT / f"p1_math3d_and_blends_vectors{'_game' if GAME else ''}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
+    if GAME:
+        write_diff("p1_math3d_and_blends_vectors", out, TWINS)
     print(f"p1 math3d & blends vectors: 2/2 suites passed -> {dst}")
 
 

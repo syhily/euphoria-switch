@@ -1,0 +1,32 @@
+{
+ "euphoria_hd_math3d": {
+  "identical": true
+ },
+ "cpu_compositor_blends": {
+  "identical": false
+ },
+ "identical_cases": 1,
+ "compared_cases": 2,
+ "differing_leaves": 1,
+ "leaves": [
+  {
+   "path": "cpu_compositor_blends.mode5_screen.cases.0.rgba",
+   "sdk": [
+    149,
+    200,
+    244,
+    255
+   ],
+   "game": [
+    149,
+    200,
+    243,
+    255
+   ]
+  }
+ ],
+ "twins": {
+  "compose": "0x421ecd",
+  "blend_table_init": "0x454f2c"
+ }
+}
