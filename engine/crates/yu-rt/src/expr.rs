@@ -463,7 +463,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                         code::rt::VAR_TYPE,
                         Boundary::Script,
                         format!("indices must be integers; got {}", other.type_name()),
-                    ))
+                    ));
                 }
                 Slot::Ref(r) => {
                     return Err(diag::fatal(
@@ -473,7 +473,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                             "the index list mixes in a variable reference {}",
                             r.display()
                         ),
-                    ))
+                    ));
                 }
             }
         }
@@ -546,7 +546,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                         code::rt::VAR_TYPE,
                         Boundary::Script,
                         format!("indices must be integers; got {}", other.type_name()),
-                    ))
+                    ));
                 }
             }
         }
@@ -563,18 +563,23 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         is_last: bool,
     ) -> Result<(), yu_log::Diag> {
         match ins.op {
-            0x42 if ins.payload.len() == 1 => stack.push(Slot::Val(Value::Int(ins.payload[0] as i8 as i64))),
-            0x57 if ins.payload.len() == 2 => stack
-                .push(Slot::Val(Value::Int(
-                    i16::from_le_bytes([ins.payload[0], ins.payload[1]]) as i64,
-                ))),
-            0x49 if ins.payload.len() == 4 => stack.push(Slot::Val(Value::Int(i32::from_le_bytes([
-                ins.payload[0],
-                ins.payload[1],
-                ins.payload[2],
-                ins.payload[3],
-            ]) as i64))),
-            0x4c if ins.payload.len() == 8 => stack.push(Slot::Val(Value::Int(read_i64(&ins.payload)?))),
+            0x42 if ins.payload.len() == 1 => {
+                stack.push(Slot::Val(Value::Int(ins.payload[0] as i8 as i64)))
+            }
+            0x57 if ins.payload.len() == 2 => stack.push(Slot::Val(Value::Int(
+                i16::from_le_bytes([ins.payload[0], ins.payload[1]]) as i64,
+            ))),
+            0x49 if ins.payload.len() == 4 => {
+                stack.push(Slot::Val(Value::Int(i32::from_le_bytes([
+                    ins.payload[0],
+                    ins.payload[1],
+                    ins.payload[2],
+                    ins.payload[3],
+                ]) as i64)))
+            }
+            0x4c if ins.payload.len() == 8 => {
+                stack.push(Slot::Val(Value::Int(read_i64(&ins.payload)?)))
+            }
             0x46 if ins.payload.len() == 8 => {
                 let v = f64::from_bits(read_i64(&ins.payload)? as u64);
 
@@ -589,7 +594,9 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 self.codec,
             )?))),
             0x48 | 0x56 | 0x76 => {
-                let r = var_of(ins).ok_or_else(|| malformed(ins, "the variable reference payload is not 3 bytes"))?;
+                let r = var_of(ins).ok_or_else(|| {
+                    malformed(ins, "the variable reference payload is not 3 bytes")
+                })?;
                 if ins.op == 0x48 {
                     let v = self.access.read(r, &[])?;
 
@@ -607,13 +614,16 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 }
             }
             0x29 => {
-                let at = stack.iter().rposition(|s| matches!(s, Slot::Ref(_))).ok_or_else(|| {
-                    diag::fatal(
-                        code::rt::EXPR_MALFORMED,
-                        Boundary::Script,
-                        "array indexing has no variable reference (engine 0x1a5ea family)",
-                    )
-                })?;
+                let at = stack
+                    .iter()
+                    .rposition(|s| matches!(s, Slot::Ref(_)))
+                    .ok_or_else(|| {
+                        diag::fatal(
+                            code::rt::EXPR_MALFORMED,
+                            Boundary::Script,
+                            "array indexing has no variable reference (engine 0x1a5ea family)",
+                        )
+                    })?;
                 let var = match &stack[at] {
                     Slot::Ref(r) => *r,
                     Slot::Val(_) => unreachable!(),
@@ -630,15 +640,18 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                             return Err(diag::fatal(
                                 code::rt::VAR_TYPE,
                                 Boundary::Script,
-                                format!("array indices must be integers; got {}", other.type_name()),
-                            ))
+                                format!(
+                                    "array indices must be integers; got {}",
+                                    other.type_name()
+                                ),
+                            ));
                         }
                         Slot::Ref(r) => {
                             return Err(diag::fatal(
                                 code::rt::EXPR_MALFORMED,
                                 Boundary::Script,
                                 format!("array indices mix in a reference {}", r.display()),
-                            ))
+                            ));
                         }
                     }
                 }
@@ -647,8 +660,8 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 stack.push(Slot::Val(v));
             }
             0x2c => {}
-            0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e
-            | 0x7c => {
+            0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f
+            | 0x53 | 0x5a | 0x5e | 0x7c => {
                 let rhs = match stack.pop() {
                     Some(Slot::Val(v)) => v,
                     Some(Slot::Ref(r)) => self.access.read(r, &[])?,
@@ -710,7 +723,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                         "expression opcode {other:#04x} (window offset {}) is not evidenced/implemented",
                         ins.offset
                     ),
-                ))
+                ));
             }
         }
         Ok(())
@@ -1146,7 +1159,7 @@ pub fn decode_string_literal_with(
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
                         "string literal ends with a backslash",
-                    ))
+                    ));
                 }
                 Some(x) if *x == term => {
                     if i + 1 == body.len() - 1 {
@@ -1262,6 +1275,62 @@ mod tests {
             matches!(float, Value::Float(v) if (v - 16.0 / 16.666666666666668).abs() < 1e-12),
             "reference: the float coefficient is 0.96, not 1; got {float:?}"
         );
+    }
+
+    /// `p0_fpcw_vectors.json` `dynamic`: the CRT initialiser of both binaries leaves the x87
+    /// control word at 0x27f (53-bit precision, round to nearest even) before any script runs,
+    /// and the real float evaluator `0x41d940` then produces IEEE-double results — the same
+    /// bits as Rust `f64`. (Under Unicorn's reset word 0x0000 the same packets are visibly
+    /// lossy, which is why every harness run pins 0x27f.)
+    #[test]
+    fn float_packets_match_the_real_evaluator_under_the_crt_control_word() {
+        use crate::test_evidence::{get, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p0_fpcw_vectors.flat.tsv"
+        ));
+        for key in [
+            "harness_fpcw",
+            "dynamic.crt_fp_initializer_from_reset_word.fpcw_canonical",
+            "dynamic.game_crt_fp_initializer_from_reset_word.fpcw_canonical",
+        ] {
+            assert_eq!(get(&evidence, key).trim_matches('"'), "0x27f", "{key}");
+        }
+        let cases: [(&str, f64, u8, f64); 6] = [
+            ("0.1+0.2", 0.1, 0x2b, 0.2),
+            ("123456789.0*1.0", 123456789.0, 0x2a, 1.0),
+            ("1.0/3.0", 1.0, 0x2f, 3.0),
+            ("-7.9-2.9", -7.9, 0x2d, 2.9),
+            ("0.1*0.2", 0.1, 0x2a, 0.2),
+            ("123456789.0+1.0", 123456789.0, 0x2b, 1.0),
+        ];
+        for word in ["crt_word_0x027f", "library_word_0x037f", "ieee_double"] {
+            for (name, a, op, b) in cases {
+                let mut w = vec![0x46, 8, 0];
+                w.extend_from_slice(&a.to_bits().to_le_bytes());
+                w.extend_from_slice(&[0x46, 8, 0]);
+                w.extend_from_slice(&b.to_bits().to_le_bytes());
+                w.extend_from_slice(&[op, 1, 0, 0]);
+                let Value::Float(got) = ev(&w).unwrap() else {
+                    panic!("{name} must stay float");
+                };
+                let expected: f64 = get(
+                    &evidence,
+                    &format!("dynamic.expression_evaluator.{word}.{name}"),
+                )
+                .trim_matches('"')
+                .parse()
+                .unwrap();
+                assert_eq!(got.to_bits(), expected.to_bits(), "{word} {name}");
+            }
+        }
+        let lossy: f64 = get(
+            &evidence,
+            "dynamic.expression_evaluator.unicorn_reset_word_0x0000.123456789.0*1.0",
+        )
+        .trim_matches('"')
+        .parse()
+        .unwrap();
+        assert_eq!(lossy, 123456792.0, "the 24-bit reset word rounds 123456789");
     }
 
     #[test]

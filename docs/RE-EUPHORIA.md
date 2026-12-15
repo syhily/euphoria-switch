@@ -203,15 +203,21 @@ window has no `CAPTION`). Every other kind is read from the `0x56d7bc` jump tabl
 
 The port does not enforce these ranges: a value outside its kind never occurs in correct play (the
 original would stop with an engine error), so the port keeps executing the command. It does apply
-the conversion: `yu-gfx::int_arg`, the fast `CG` path and every script-visible float-to-int
-conversion in `yu-rt` use the x87 rule.
+the conversion: `yu-gfx::int_arg`, the fast `CG` path, the general `apply_layer_params` path (every
+numeric keyword goes through `kw_int`; `X`/`Y` then keep the low 32 bits like `img+0x60/0x68`) and
+every script-visible float-to-int conversion in `yu-rt` use the x87 rule
+(`float_typed_integer_keywords_truncate_toward_zero` replays `cg.float_args` through both paths).
 
 ## 5. Main loop, WAIT and the text engine [S, U]
 
 - Each visit of a task: `if ctx->0x8008 (frames) != 0 then --` it; `if ctx->0x800c (deadline) != 0`
   compare with `timeGetTime` and clear when passed; run commands only if both are zero. `WAIT[FRAME=n]`
   sets the counter (`n = 0` means no wait), `WAIT[TIME=t]` sets `now + t` (handler `0x44e460`).
-  `WAIT` returns -1 = yield this tick.
+  The handler returns -1 (yield this tick) only when a non-zero `FRAME` (low 32 bits of the value →
+  `ctx+0x8008`) or a non-zero `TIME` is given, and `FRAME` wins over `TIME`; `WAIT[FRAME=0]`,
+  `WAIT[TIME=0]` and a bare `WAIT` return 0 and the task continues in the same tick
+  (`p0_arg_range_vectors.json` `commands.WAIT FRAME=0/3/2147483647`; the port's `op_wait` follows
+  `wait_outcome`). Corpus: 132 `FRAME` and 18 `TIME` sites, no bare `WAIT`.
 - Every 1024 commands the loop calls `GetCursorPos` and sets `[0x5b3618] |= 1/2` when the pointer
   touches the top-left / bottom-right screen edge (edge-skip). It does **not** pump frames; the
   official engine stalls on script bursts exactly like the port does.
@@ -336,7 +342,11 @@ task until the text engine clears it. TASKEND (`0x449c90`) calls the shared unli
 not simply push at the head: `0x457c44` inserts a node into the doubly-linked list by its signed
 64-bit Z key (`node+0x28/+0x2c`); the startup task node created at `0x45909e` has key 100 (static). A
 default-priority task therefore lands before the startup node and runs later in the tail-to-head pass,
-but a higher key can place it after existing tasks. [S]
+but a higher key can place it after existing tasks. `0x457c44` inserts before the first node with a strictly
+greater key, so equal-`Z` nodes keep creation order head to tail and the tail-to-head pass runs
+**the newer equal-priority task first** (`flow_sequence_vectors.json` `task_z_insertion`: `T`,`U`
+default `Z=1` → list `X,T,U,V,W`, pass `W,V,U,T,X`; the port's `insert_sorted`/`sort_nodes` order
+by descending `Z`, then descending `seq`). [S, U]
 
 Six real-scheduler vectors are in `reverse/evidence/scheduler_vectors.json`:
 base order C→B→A; frame-timestamp equality skips B (`0x404288`–`0x404296`); WAIT 2/1/0 gives
@@ -1453,6 +1463,20 @@ states and take the shader path. Each tile is submitted with `DrawPrimitiveUP(TR
 `SetSamplerState` (`0x114`), `SetFVF` (`0x164`) or `SetVertexDeclaration` (`0x15c`) call appears; those
 must be set by the surrounding device setup.
 
+The same log carries the texture stages (`SetTextureStageState`, vtable +0x10c; the game's state enum
+is 1 COLOROP · 2 COLORARG1 · 3 COLORARG2 · 4 ALPHAOP · 5 ALPHAARG1 · 6 ALPHAARG2, values are the D3D
+constants) and `TEXTUREFACTOR` (state 60). MODE 0: stage 0 `SELECTARG1(TEXTURE)`, alpha
+`MODULATE(TEXTURE, TFACTOR)`, stage 1 and 2 DISABLE, factor `a << 24` (the layer alpha only).
+MODE 1: same stage 0 with alpha `MODULATE(TEXTURE, DIFFUSE)`, no factor write. MODE 2: stage 0
+`MODULATE(TEXTURE, DIFFUSE)` for colour and alpha, no factor. MODE 3 / 5: stage 0
+`MODULATE(TEXTURE, DIFFUSE)`, alpha MODE 3 `SELECTARG1(TEXTURE)` (arg 2 written as DIFFUSE but
+unused) / MODE 5 `MODULATE(TEXTURE, DIFFUSE)`; stage 1 `MODULATEALPHA_ADDCOLOR(CURRENT, TEXTURE)`,
+alpha `SELECTARG1(CURRENT)`; MODE 3 writes factor `0xFFFFFFFF`, MODE 5 none. MODE 6: stage 0 as
+MODE 5, stage 1 DISABLE, no factor. MODE 7: as MODE 3 but stage 1 arg 2 is TFACTOR, factor
+`0xFFFFFFFF`. MODE 9: stage 0 as MODE 5, stage 1 DISABLE, no factor. `yu-gfx::BlendMode::fixed_state`
+is asserted against every row (`fixed_pipeline_states_match_0474_presenter_vectors`); the model's
+stage-1 colour op for Normal and stage-0 alpha op for Multiply were corrected to this log.
+
 **Corpus usage [C]:** 36 `CG` sites in Euphoria specify `MODE` (7 distinct static keyword sets):
 literal sites set `MODE=0` (`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_sprite.yst`
 L529/5847/5850–5851, `es_cgmode_bgv.yst` L425) and **`MODE=5`** (Screen, `es_opsnow.yst` L281–282,
@@ -2133,7 +2157,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
 | 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.6) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Fixed** (was `0` on divide by zero and float `fmod`; FLT `&= \|= ^=` were `Unimplemented`). |
 | 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. | Not enforced (no correct-play effect); documented | Documented. |
-| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg` and fast `CG`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded). |
+| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` then keep the low 32 bits (`2500000000.0` → −1794967296). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`, with the int32 wrap on `X`/`Y`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded; the general path kept fractional `X`/`Y` and rejected fractional `A`/`T`; both paths replay `cg.float_args`). |
 | 8 | MODE 0–18 | CPU scene compositor (`0x421911`) blends every mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`, `p1_math3d_and_blends_vectors.json`). Unused `DXDRAW` (`0x40d040`) maps 0/1/2/3/5/6/7/9 to D3D9 fixed-function blend states and 4/8/10–18 to pixel shaders [?]. | `yu-gfx::surface::blend_pixel`, `quad.wgsl`, `pipelines.rs`, and `soft/render.rs` use linear `eff_alpha` (`SRC_MODE=1` for Screen/Exclusion/Lighten/Subtract, `SRC_MODE=2` for Multiply/Darken), matching `0x421911` to ±1 LSB. | Consistent with `0x421911`. Euphoria literal sites use MODE=0 and MODE=5 (`es_opsnow.yst`), plus dynamic table reads in `es_button`/`es_sprite`. |
 
 ### 15.3 Expression evaluator and remaining kernels

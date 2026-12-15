@@ -420,17 +420,22 @@ impl Scheduler {
     }
 }
 
+/// Engine list order (`0x457c44`): the node goes before the first sibling with a strictly
+/// greater Z, so equal-Z nodes keep creation order head to tail. The scheduler pass walks tail
+/// to head, which this array's order is: descending Z, then newest first.
 fn insert_sorted(nodes: &mut Vec<TaskNode>, node: TaskNode) -> usize {
     let pos = nodes
         .iter()
-        .position(|n| n.priority < node.priority)
+        .position(|n| {
+            n.priority < node.priority || (n.priority == node.priority && n.seq < node.seq)
+        })
         .unwrap_or(nodes.len());
     nodes.insert(pos, node);
     pos
 }
 
 fn sort_nodes(nodes: &mut [TaskNode]) {
-    nodes.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.seq.cmp(&b.seq)));
+    nodes.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| b.seq.cmp(&a.seq)));
 }
 
 fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
@@ -874,8 +879,9 @@ mod tests {
     #[test]
     fn taskend_effect_unlinks_by_id_immediately() {
         let mut s = Scheduler::new();
-        s.spawn(seed("a"));
+        // b is created first, so a (newer, same Z) is pumped before it.
         s.spawn(seed("b"));
+        s.spawn(seed("a"));
         let mut exec = MockExec::new()
             .script("a", vec![StepOutcome::Yield])
             .effects("a", vec![Effect::FinishTask("b".to_string())]);
@@ -940,21 +946,206 @@ mod tests {
         assert!(!n.finished);
     }
 
+    fn strings(value: &str) -> Vec<String> {
+        value
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .split(',')
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.trim().trim_matches('"').to_string())
+            .collect()
+    }
+
+    /// `flow_sequence_vectors.json` `task_z_insertion` (real TASK handler + real `0x457c44`):
+    /// TASK without `Z` stores 1; the list is ascending Z with an equal-Z node appended after
+    /// the older ones (`X,T,U,V,W` head to tail). `scheduler_vectors.json` `base_order` (real
+    /// loop `0x404208` on an `A→B→C` list) runs it tail to head, so equal-priority tasks run
+    /// newest first and the pump order is the reverse of the evidence list.
     #[test]
-    fn higher_priority_runs_first_and_equal_priority_keeps_creation_order() {
+    fn pump_order_is_the_tail_to_head_walk_of_the_ascending_z_list() {
+        use crate::test_evidence::{children, get, int, ints, rows};
+        let flow = rows(include_str!(
+            "../../../../reverse/evidence/flow_sequence_vectors.flat.tsv"
+        ));
+        let sched = rows(include_str!(
+            "../../../../reverse/evidence/scheduler_vectors.flat.tsv"
+        ));
+
         let mut s = Scheduler::new();
-        s.spawn(seed_z("low", 1));
-        s.spawn(seed_z("high", 300));
-        s.spawn(seed_z("mid_a", 100));
-        s.spawn(seed_z("mid_b", 100));
-        let order: Vec<&str> = s.nodes().iter().map(|n| n.id.as_str()).collect();
-        assert_eq!(order, vec!["high", "mid_a", "mid_b", "low"]);
+        let mut created = Vec::new();
+        for i in children(&flow, "task_z_insertion.created") {
+            let base = format!("task_z_insertion.created.{i}");
+            let name = get(&flow, &format!("{base}.name")).trim_matches('"');
+            let z = get(&flow, &format!("{base}.z"));
+            let z = if z == "null" { 1 } else { int(z) };
+            created.push((name.to_string(), z));
+            s.spawn(seed_z(name, z));
+        }
+        assert_eq!(
+            get(&flow, "task_z_insertion.count")
+                .parse::<usize>()
+                .unwrap(),
+            created.len()
+        );
+        let list: Vec<i64> = children(&flow, "task_z_insertion.head_to_tail")
+            .iter()
+            .map(|&i| int(get(&flow, &format!("task_z_insertion.head_to_tail.{i}.z"))))
+            .collect();
+        let mut ascending: Vec<i64> = created.iter().map(|(_, z)| *z).collect();
+        ascending.sort();
+        assert_eq!(
+            list, ascending,
+            "0x457c44 keeps equal-Z nodes in creation order head to tail"
+        );
+        let pump: Vec<i64> = s.nodes().iter().map(|n| n.priority).collect();
+        assert_eq!(
+            pump,
+            ints(get(&flow, "task_z_insertion.scheduler_pass_order")),
+            "the port pumps in tail-to-head order"
+        );
+        let mut newest_first = created.clone();
+        newest_first.reverse();
+        newest_first.sort_by_key(|(_, z)| -*z);
+        let ids: Vec<String> = newest_first.into_iter().map(|(n, _)| n).collect();
+        let pumped: Vec<String> = s.nodes().iter().map(|n| n.id.clone()).collect();
+        assert_eq!(
+            pumped, ids,
+            "equal Z: the task created later runs first (U before T)"
+        );
+
+        // The harness builds the list head to tail as A, B, C (creation order) and records the
+        // pump order.
+        let base_order = strings(get(&sched, "base_order"));
+        let mut creation = base_order.clone();
+        creation.reverse();
+        let mut s = Scheduler::new();
+        for name in &creation {
+            s.spawn(seed(name));
+        }
+        let mut exec = MockExec::new();
+        for name in &creation {
+            exec = exec.script(name, vec![StepOutcome::Yield]);
+        }
+        s.tick_frame(&mut exec, 0);
+        assert_eq!(exec.calls, base_order, "C, B, A: newest first");
+    }
+
+    /// `scheduler_vectors.json`: frame WAIT counter 2/1/0 (skip, run, run with the stored value
+    /// after the pass), the click-wait flag skipping B, the frame-timestamp equality skipping B,
+    /// the unlink helper removing the middle node, and a node at the head of the list running
+    /// last in the same pass.
+    #[test]
+    fn scheduler_vectors_match_0474_pass_gates() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let sched = rows(include_str!(
+            "../../../../reverse/evidence/scheduler_vectors.flat.tsv"
+        ));
+        let strings = |path: &str| strings(get(&sched, path));
+        let three = |s: &mut Scheduler| {
+            for name in ["A", "B", "C"] {
+                s.spawn(seed(name));
+            }
+        };
+
+        let mut s = Scheduler::new();
+        three(&mut s);
+        let mut exec = MockExec::new();
+        for name in ["A", "B", "C"] {
+            exec = exec.script(name, vec![StepOutcome::Yield; 4]);
+        }
+        let mut seen = Vec::new();
+        let mut after = Vec::new();
+        for i in 0..3 {
+            let base = format!("wait_frames.frames.{i}");
+            s.node_mut("B").unwrap().wait_frames =
+                int(get(&sched, &format!("{base}.wait_before"))) as u32;
+            exec.calls.clear();
+            s.tick_frame(&mut exec, 0);
+            seen.push(exec.calls.clone());
+            after.push(i64::from(s.node_mut("B").unwrap().wait_frames));
+        }
+        let expected: Vec<Vec<String>> = (0..3)
+            .map(|i| strings(&format!("wait_frames.frames.{i}.order")))
+            .collect();
+        assert_eq!(seen, expected);
+        assert_eq!(
+            after,
+            (0..3)
+                .map(|i| int(get(&sched, &format!("wait_frames.frames.{i}.wait_after"))))
+                .collect::<Vec<_>>(),
+            "the counter is decremented once per pass"
+        );
+
+        struct ClickWait(MockExec);
+        impl TaskExecutor for ClickWait {
+            fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String> {
+                self.0.step_command(task)
+            }
+            fn sync_task_view(&mut self, view: Vec<TaskView>) {
+                self.0.sync_task_view(view)
+            }
+            fn text_auto_mode(&self) -> bool {
+                true
+            }
+            fn text_reveal_complete(&self) -> bool {
+                false
+            }
+        }
+        let mut s = Scheduler::new();
+        three(&mut s);
+        s.node_mut("B").unwrap().text_rest = true;
+        let mut exec = ClickWait(MockExec::new());
+        s.tick_frame(&mut exec, 0);
+        assert_eq!(exec.0.calls, strings("click_wait.order"));
+        assert!(
+            s.node_mut("B").unwrap().text_rest,
+            "the click-wait flag stays set until the text engine clears it"
+        );
+        assert_eq!(
+            get(&sched, "click_wait.waiting_task_remains_current"),
+            "false",
+            "after the pass the current-task global no longer points at B"
+        );
+
+        let mut s = Scheduler::new();
+        three(&mut s);
+        let stamp = s.frame() + 1;
+        s.node_mut("B").unwrap().last_frame = stamp;
         let mut exec = MockExec::new();
         s.tick_frame(&mut exec, 0);
+        assert_eq!(exec.calls, strings("frame_timestamp_skip.order"));
         assert_eq!(
-            exec.calls,
-            vec!["high", "mid_a", "mid_b", "low"],
-            "pump order = descending priority"
+            get(&sched, "frame_timestamp_skip.skipped").trim_matches('"'),
+            "B"
+        );
+        assert_eq!(
+            ints(get(&sched, "frame_timestamp_skip.global_timestamp")),
+            vec![2, 0]
+        );
+
+        let mut s = Scheduler::new();
+        three(&mut s);
+        assert!(s.finish_by_id("B"));
+        let remaining: Vec<String> = s.nodes().iter().map(|n| n.id.clone()).collect();
+        let mut head_to_tail = remaining.clone();
+        head_to_tail.reverse();
+        assert_eq!(
+            head_to_tail,
+            vec!["A".to_string(), "C".to_string()],
+            "0x449f14: head A, then C"
+        );
+        assert_eq!(s.nodes().len(), 2, "manager count 2");
+
+        let mut s = Scheduler::new();
+        three(&mut s);
+        s.spawn(seed_z("D", 0));
+        let mut exec = MockExec::new();
+        s.tick_frame(&mut exec, 0);
+        assert_eq!(exec.calls, strings("new_task_first_run.order"));
+        assert_eq!(
+            get(&sched, "new_task_first_run.first_run").trim_matches('"'),
+            "end of the current scheduler pass after older tasks"
         );
     }
 

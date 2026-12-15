@@ -4069,19 +4069,27 @@ impl GfxState {
                 }
                 "X" => {
                     let v = match &a.value {
-                        Value::Int(i) => *i as f64,
-                        Value::Float(f) => trunc_f64_to_i64(*f) as f64,
+                        Value::Int(i) => *i,
+                        Value::Float(f) => trunc_f64_to_i64(*f),
                         Value::Str(_) => return FastCg::Miss,
                     };
-                    x = if a.offset { x + v } else { v };
+                    x = if a.offset {
+                        f64::from(v.wrapping_add(x as i64) as i32)
+                    } else {
+                        f64::from(v as i32)
+                    };
                 }
                 "Y" => {
                     let v = match &a.value {
-                        Value::Int(i) => *i as f64,
-                        Value::Float(f) => trunc_f64_to_i64(*f) as f64,
+                        Value::Int(i) => *i,
+                        Value::Float(f) => trunc_f64_to_i64(*f),
                         Value::Str(_) => return FastCg::Miss,
                     };
-                    y = if a.offset { y + v } else { v };
+                    y = if a.offset {
+                        f64::from(v.wrapping_add(y as i64) as i32)
+                    } else {
+                        f64::from(v as i32)
+                    };
                 }
                 "Z" => {
                     let n = match &a.value {
@@ -9976,6 +9984,17 @@ fn apply_layer_params(
     layer.param_status = LayerStatus::Executable;
     let mut sx: Option<i64> = None;
     let mut sy: Option<i64> = None;
+    // Every numeric keyword is an integer keyword in ysc.ybn: a float-typed record is converted
+    // by the decoder with the x87 truncate rule before the handler sees it (§4.1).
+    let kw_int = |v: &EngineValue| -> Option<i64> {
+        match v {
+            EngineValue::Int(i) => Some(*i),
+            EngineValue::Float(f) => Some(trunc_f64_to_i64(*f)),
+            EngineValue::Str(_) => None,
+        }
+    };
+    // `img+0x60/0x68` are int32 fields: the handler stores the low 32 bits of the int64.
+    let i32_field = |v: i64| f64::from(v as i32);
 
     let mut affine_touched = false;
 
@@ -9983,14 +10002,14 @@ fn apply_layer_params(
     for (name, value, offset) in params {
         match &**name {
             "FILE" | "ID" | "IDNO" => {}
-            "E" => match value.as_int() {
+            "E" => match kw_int(value) {
                 Some(n) => layer.set_pending_visible(n != 0),
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
                     "argument `E` expects an integer",
                 )),
             },
-            "A" => match value.as_int() {
+            "A" => match kw_int(value) {
                 Some(n) => layer.set_pending_alpha(n, *offset),
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
@@ -9998,21 +10017,35 @@ fn apply_layer_params(
                 )),
             },
 
-            "X" => match value.as_f64() {
-                Some(v) => layer.transform.x = if *offset { layer.transform.x + v } else { v },
+            "X" => match kw_int(value) {
+                Some(n) => {
+                    let v = i32_field(n);
+                    layer.transform.x = if *offset {
+                        i32_field(layer.transform.x as i64 + n)
+                    } else {
+                        v
+                    }
+                }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
                     "argument `X` expects a number",
                 )),
             },
-            "Y" => match value.as_f64() {
-                Some(v) => layer.transform.y = if *offset { layer.transform.y + v } else { v },
+            "Y" => match kw_int(value) {
+                Some(n) => {
+                    let v = i32_field(n);
+                    layer.transform.y = if *offset {
+                        i32_field(layer.transform.y as i64 + n)
+                    } else {
+                        v
+                    }
+                }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
                     "argument `Y` expects a number",
                 )),
             },
-            "Z" => match value.as_px() {
+            "Z" => match kw_int(value) {
                 Some(n) => {
                     layer.z = if *offset { layer.z + n } else { n };
                 }
@@ -10021,10 +10054,10 @@ fn apply_layer_params(
                     "argument `Z` expects a number",
                 )),
             },
-            "SX" => sx = value.as_px(),
-            "SY" => sy = value.as_px(),
+            "SX" => sx = kw_int(value),
+            "SY" => sy = kw_int(value),
 
-            "TEX" => match value.as_int() {
+            "TEX" => match kw_int(value) {
                 Some(n) => {
                     layer
                         .extra
@@ -10036,7 +10069,7 @@ fn apply_layer_params(
                     "argument `TEX` expects an integer",
                 )),
             },
-            "MODE" => match value.as_int() {
+            "MODE" => match kw_int(value) {
                 Some(n) => match BlendMode::from_code(n) {
                     Some(m) => {
                         layer.blend = m;
@@ -10077,7 +10110,7 @@ fn apply_layer_params(
                 )),
             },
             "T" | "TA" => {
-                let Some(n) = value.as_int() else {
+                let Some(n) = kw_int(value) else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
                         format!("argument `{name}` expects an integer"),
@@ -10099,7 +10132,7 @@ fn apply_layer_params(
                 }
             }
 
-            "TIDNO" => match value.as_int() {
+            "TIDNO" => match kw_int(value) {
                 Some(n) => {
                     let t = layer.transition.get_or_insert_with(Transition::default);
                     t.tid_no = Some(n);
@@ -10161,10 +10194,10 @@ fn apply_layer_params(
                 layer.extra.insert(std::rc::Rc::clone(name), value.clone());
             }
 
-            "FX" => match value.as_f64() {
-                Some(v) => {
+            "FX" => match kw_int(value) {
+                Some(n) => {
                     affine_touched = true;
-                    let v = v / 100.0;
+                    let v = n as f64 / 100.0;
                     layer.transform.x = if *offset { layer.transform.x + v } else { v }
                 }
                 None => diags.push(error::recoverable(
@@ -10172,10 +10205,10 @@ fn apply_layer_params(
                     "argument `FX` expects a number",
                 )),
             },
-            "FY" => match value.as_f64() {
-                Some(v) => {
+            "FY" => match kw_int(value) {
+                Some(n) => {
                     affine_touched = true;
-                    let v = v / 100.0;
+                    let v = n as f64 / 100.0;
                     layer.transform.y = if *offset { layer.transform.y + v } else { v }
                 }
                 None => diags.push(error::recoverable(
@@ -10185,7 +10218,7 @@ fn apply_layer_params(
             },
 
             "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY" | "FRZ" => {
-                let Some(v) = value.as_f64() else {
+                let Some(v) = kw_int(value).map(|n| n as f64) else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
                         format!("argument `{name}` expects a number"),
@@ -10203,7 +10236,7 @@ fn apply_layer_params(
                 *slot = if *offset { *slot + v } else { v };
             }
             "FSD" | "FMD" | "FQU" | "F" => {
-                let Some(n) = value.as_int() else {
+                let Some(n) = kw_int(value) else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
                         format!("argument `{name}` expects an integer"),
@@ -11253,7 +11286,7 @@ mod alpha_zero_leaf_tests {
                 (std::rc::Rc::from("Z"), EngineValue::Int(10), false),
             ],
         );
-        let q = |flag: &str, x: i64, y: i64| {
+        let q = |state: &GfxState, flag: &str, x: i64, y: i64| {
             let slot = |n: &str| {
                 table
                     .params("CGINFO")
@@ -11292,23 +11325,91 @@ mod alpha_zero_leaf_tests {
                 .query_info_with("CGINFO", &args, Some(&mut FixedSampler))
                 .unwrap()
         };
-        // World (15,26) -> local (0,0) = RGBA(0x33,0x22,0x11,0x00) -> 0x332211 (B|G<<8|R<<16).
-        assert_eq!(q("ONMOUSE", 15, 26), Value::Int(0x332211));
-        assert_eq!(q("ONMOUSE2", 15, 26), Value::Int(0));
-        assert_eq!(q("ONMOUSE", 16, 27), Value::Int(0x665544));
-        assert_eq!(q("ONMOUSE2", 16, 27), Value::Int(0x80));
+        // `p0_cginfo_vectors.json` `onmouse` (real CGINFO handler): every query below with the
+        // value the engine returned. World (15,26) is local (0,0) = RGBA(0x33,0x22,0x11,0x00)
+        // -> 0x332211 (B|G<<8|R<<16); ONMOUSE2 reads alpha, ONMOUSE3 both.
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p0_cginfo_vectors.flat.tsv"
+        ));
+        let expect = |name: &str| int(get(&evidence, &format!("onmouse.{name}.val")));
         assert_eq!(
-            q("ONMOUSE3", 16, 27),
-            Value::Int(0x80665544u32 as i32 as i64)
+            q(&state, "ONMOUSE", 15, 26),
+            Value::Int(expect("onmouse_cursor_15_26_transp"))
         );
-        assert_eq!(q("ONMOUSE", 17, 28), Value::Int(0x998877));
-        assert_eq!(q("ONMOUSE2", 17, 28), Value::Int(0xff));
-        assert_eq!(q("ONMOUSE", 14, 26), Value::Int(-1));
-        assert_eq!(q("ONMOUSE", 100, 26), Value::Int(-1));
-        assert_eq!(q("ONMOUSE", -1, 26), Value::Int(-1));
-        assert_eq!(q("COLOR", 1, 1), Value::Int(0x665544));
+        assert_eq!(
+            q(&state, "ONMOUSE2", 15, 26),
+            Value::Int(expect("onmouse2_cursor_15_26_transp"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE3", 15, 26),
+            Value::Int(expect("onmouse3_cursor_15_26_transp"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE", 16, 27),
+            Value::Int(expect("onmouse_override_16_27_semi"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE2", 16, 27),
+            Value::Int(expect("onmouse2_override_16_27_semi"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE3", 16, 27),
+            Value::Int(expect("onmouse3_override_16_27_semi"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE", 17, 28),
+            Value::Int(expect("onmouse_override_17_28_opaque"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE2", 17, 28),
+            Value::Int(expect("onmouse2_override_17_28_opaque"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE3", 17, 28),
+            Value::Int(expect("onmouse3_override_17_28_opaque"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE", 14, 26),
+            Value::Int(expect("onmouse_outside_layer_14_26"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE2", 19, 26),
+            Value::Int(expect("onmouse2_outside_layer_19_26"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE", 100, 26),
+            Value::Int(expect("onmouse_outside_window_100_26"))
+        );
+        assert_eq!(
+            q(&state, "ONMOUSE", -1, 26),
+            Value::Int(expect("onmouse_neg_window_-1_26"))
+        );
+        assert_eq!(q(&state, "COLOR", 1, 1), Value::Int(0x665544));
+        // Hidden (E=0) and A=0 layers still answer ONMOUSE2 with the pixel alpha.
+        fn layer_of(state: &mut GfxState) -> &mut Layer {
+            Arc::make_mut(
+                &mut state
+                    .nodes
+                    .get_mut(&path::normalize(b"G/L", None, false).path)
+                    .expect("layer")
+                    .layer,
+            )
+        }
+        layer_of(&mut state).visible = false;
+        assert_eq!(
+            q(&state, "ONMOUSE2", 17, 28),
+            Value::Int(int(get(&evidence, "onmouse.onmouse2_when_E0")))
+        );
+        layer_of(&mut state).visible = true;
+        layer_of(&mut state).alpha = 0;
+        assert_eq!(
+            q(&state, "ONMOUSE2", 17, 28),
+            Value::Int(int(get(&evidence, "onmouse.onmouse2_when_A0")))
+        );
     }
 
+    /// `p0_cginfo_vectors.json` `basic_queries`: the CGINFO property reads of a layer created
     #[test]
     fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
         fn configured() -> (GfxState, ParamTable) {
@@ -11760,10 +11861,18 @@ mod alpha_zero_leaf_tests {
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
 
+    /// `p0_arg_range_vectors.json` `cg.float_args` (real `CG` handler `0x42041c` with type-2
+    /// float records): every numeric keyword is an integer keyword, so the decoder truncates the
+    /// double toward zero before the handler, which stores `X`/`Y` into int32 fields
+    /// (`2500000000.0` → −1794967296) and `A` as the pending alpha (`100.6` → 100, `256.9` → 256).
+    /// Both port paths are checked: the fast `E/A/X/Y/Z` path (`apply_cg_parts`) and the general
+    /// one (`apply_cg_resolved` → `apply_layer_params`), each replaying the cumulative sequence.
     #[test]
     fn float_typed_integer_keywords_truncate_toward_zero() {
-        // RE-EUPHORIA.md §4.1 / §7.1 (p0_arg_range_vectors): the 0.474 decoder converts a
-        // float-typed integer keyword with the x87 truncate rule before the handler sees it.
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p0_arg_range_vectors.flat.tsv"
+        ));
         let cg_params = ["ID", "E", "A", "X", "Y", "Z", "SX", "SY", "MODE", "FILE"];
         let table = yu_format::yscm::CommandTable {
             version: 474,
@@ -11783,32 +11892,76 @@ mod alpha_zero_leaf_tests {
             key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
         };
         let params = ParamTable::new(YscmTable::from_format(table).unwrap());
-        let mut state = GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)));
-        let a = add(&mut state, "A", 256, 0);
-        let flt = |slot: u8, v: f64| ArgValue::new(slot, Value::Float(v));
-        state.apply_cg_parts(
-            b"A",
-            None,
-            &[
-                flt(2, 100.6),
-                flt(3, 28.7),
-                flt(4, -28.7),
-                flt(5, 10.9),
-                flt(1, 1.999),
-            ],
-            1,
-            None,
-            None,
-        );
-        assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
-        let layer = &state.nodes[&a].layer;
-        assert_eq!((layer.transform.x, layer.transform.y), (28.0, -28.0));
-        assert_eq!(layer.z, 10);
-        state.apply_cg_parts(b"A", None, &[flt(3, -0.999), flt(4, 7.5)], 2, None, None);
-        let layer = &state.nodes[&a].layer;
-        assert_eq!((layer.transform.x, layer.transform.y), (0.0, 7.0));
-        state.on_event(&VmEvent::FrameEnd { frame: 2 });
-        assert_eq!(state.nodes[&a].layer.alpha, 100);
-        assert!(state.nodes[&a].layer.visible);
+        let cases: [(&str, &str, f64); 11] = [
+            ("X=28.7", "X", 28.7),
+            ("X=-28.7", "X", -28.7),
+            ("X=0.999", "X", 0.999),
+            ("X=-0.999", "X", -0.999),
+            ("X=2500000000.0", "X", 2.5e9),
+            ("X=-2500000000.0", "X", -2.5e9),
+            ("Y=7.5", "Y", 7.5),
+            ("A=100.6", "A", 100.6),
+            ("A=256.9", "A", 256.9),
+            ("A=256.0", "A", 256.0),
+            ("Z=10.5", "Z", 10.5),
+        ];
+        // The harness applies the sequence to one layer; the recorded x/y/pendA are cumulative.
+        let mut fast = GfxState::new(params.clone(), GfxConfig::new(Viewport::new(1024, 768)));
+        let id = add(&mut fast, "A", 256, 0);
+        let mut slow = GfxState::new(params.clone(), GfxConfig::new(Viewport::new(1024, 768)));
+        let slow_id = add(&mut slow, "A", 256, 0);
+        for (label, kw, value) in cases {
+            let base = format!("cg.float_args.{label}");
+            assert_eq!(int(get(&evidence, &format!("{base}.ret"))), 0, "{label}");
+            assert_eq!(
+                get(&evidence, &format!("{base}.errors")).trim(),
+                "[]",
+                "{label}"
+            );
+            let slot = |n: &str| {
+                params
+                    .params("CG")
+                    .unwrap()
+                    .iter()
+                    .position(|p| p.name == n)
+                    .unwrap() as u8
+            };
+            fast.apply_cg_parts(
+                b"A",
+                None,
+                &[ArgValue::new(slot(kw), Value::Float(value))],
+                1,
+                None,
+                None,
+            );
+            slow.apply_cg_resolved(
+                b"A",
+                None,
+                &[(std::rc::Rc::from(kw), EngineValue::Float(value), false)],
+            );
+            for (name, state, id) in [("fast", &fast, &id), ("general", &slow, &slow_id)] {
+                let layer = &state.nodes[id].layer;
+                assert_eq!(
+                    layer.transform.x,
+                    int(get(&evidence, &format!("{base}.x"))) as f64,
+                    "{label} ({name} path) x"
+                );
+                assert_eq!(
+                    layer.transform.y,
+                    int(get(&evidence, &format!("{base}.y"))) as f64,
+                    "{label} ({name} path) y"
+                );
+                assert_eq!(
+                    i64::from(layer.pending_alpha),
+                    int(get(&evidence, &format!("{base}.pendA"))),
+                    "{label} ({name} path) pending alpha"
+                );
+                assert!(
+                    state.diagnostics().is_empty(),
+                    "{label} ({name}): {:?}",
+                    state.diagnostics()
+                );
+            }
+        }
     }
 }

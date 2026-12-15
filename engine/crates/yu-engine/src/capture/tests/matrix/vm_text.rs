@@ -104,7 +104,7 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
                 (copy, int(1)),
             ],
         );
-        emit("WAIT", &[]);
+        emit("WAIT", &[("FRAME", int(1))]);
     }
     emit(
         "CGACT",
@@ -150,7 +150,7 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
                 (copy, int(1)),
             ],
         );
-        emit("WAIT", &[]);
+        emit("WAIT", &[("FRAME", int(1))]);
     }
     emit("RETURN", &[]);
     ScriptFile::parse(id, &code.encrypt(table.version, &[0; 4]), [0; 4]).unwrap()

@@ -1055,7 +1055,8 @@ fn fixed_state(out: &mut String, s: &crate::layer::FixedPipelineState) {
     esc_str(
         out,
         match s.texture_factor {
-            TextureFactorRule::AlphaGray => "alpha_gray",
+            TextureFactorRule::LayerAlphaBlack => "layer_alpha_black",
+            TextureFactorRule::Unset => "unset",
             TextureFactorRule::OpaqueWhite => "opaque_white",
         },
     );

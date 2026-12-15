@@ -190,6 +190,53 @@ mod tests {
         }
     }
 
+    /// `reverse/evidence/default_paths.json`: the startup routine `0x403254` installs the
+    /// divide kernel `0x40171c` only for CPU level ≤1 and the MMX2 `pavgb` kernel `0x4016d8`
+    /// from level 2 on; the SIZE2 dispatcher sends CPU feature 0 to the direct kernel
+    /// `0x41004c` and feature 1 to the threaded setup `0x410c34`. `ScaleProfile::Modern` is the
+    /// level-2 selection (what a modern Windows host reaches), `Legacy` the level-1 one.
+    #[test]
+    fn profiles_match_the_startup_kernel_selection() {
+        use crate::test_evidence::{get, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/default_paths.flat.tsv"
+        ));
+        let text = |path: &str| get(&evidence, path).trim_matches('"').to_string();
+        let list = |path: &str| -> Vec<String> {
+            get(&evidence, path)
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .split(',')
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| s.trim().trim_matches('"').to_string())
+                .collect()
+        };
+        let level1 = text("startup_cpu_levels.level1");
+        let level2 = text("startup_cpu_levels.level2");
+        let level3 = text("startup_cpu_levels.level3");
+        assert_eq!(
+            list("size4_divide_pointer"),
+            vec![level1.clone(), level1.clone()]
+        );
+        assert_eq!(
+            list("size4_pavgb_pointer"),
+            vec![level2.clone(), level2.clone()]
+        );
+        assert_eq!(level2, level3, "levels 2 and 3 share the pavgb kernel");
+        assert_eq!(list("size2_cpu_feature_0"), vec!["0x41004c".to_string()]);
+        assert_eq!(list("size2_cpu_feature_1"), vec!["0x410c34".to_string()]);
+        assert_ne!(
+            level1, level2,
+            "level 1 (divide) and level 2 (pavgb) differ"
+        );
+        assert_eq!(
+            ScaleProfile::default(),
+            ScaleProfile::Modern,
+            "a modern Windows host reaches level 3"
+        );
+    }
+
     /// `reverse/evidence/cgact_pixels.tsv` rows `size2_fx_*` (real CGACT entry with the threaded
     /// worker): an 8x1 ramp scaled to 1x1 / 3x1 from a fractional start, so the `f` weight of the
     /// hundredth axis selects the tap. The fixture, the command and the expected pixels all come

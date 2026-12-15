@@ -28,6 +28,8 @@
 
 **进度（2026-12-15）**：CPU 合成器混合内核已完整闭合——`run_cpu_blend_grid.py` 产出 `cpu_blend_grid/rows/capture`（24 316 个引擎像素，MMX 分发与现代 CPU 一致），`blend_reference.py` 整数参考 0 偏差，`yu-gfx::surface::kernels::RowKernel` 0 偏差并接入 `soft/render.rs`；发现并修正：Lighten/Darken 为 `lerp` 形式、Subtract 为 `max(src−dst,0)`、不透明内核会改写 alpha 通道、MMX 逐像素 Normal 的 R 分量泄漏（完全不透明像素也降 1）、Screen 满效内核的寄存器残留、MODE 4/8 有独立内核（移植此前映射为 Normal）。后续：capture 探针的 1 像素用例改为真实 1×1 节点（引擎走标量路径），`soft_screen_blend_pixels`/`soft_glyph_copy_pixels` 按引擎语义（含行几何、窗口 alpha 恒为 255）通过；COPY/COPY2 现在随像素复制透明标志（`0x42ab47`，`kind != 6`）。仍遗留：GfxState 层合成（`surface/composite.rs`）与矩阵战役参考模型仍为旧浮点混合；蒙版作业（`CG[T/TID/TA]`）的 LUT 权重经 u8 coverage 二次取整（±1 LSB，§15 已记）。手抄测试：除用户 WIP 文件 `vm/plan.rs` 的 `loop_limit_*` 外全部改为证据读取（hundredth、window、pan、LET ops、MATH3D、TRANSITION 内核行精确、saido、meido、DIMSIZE/PUSH/POP）。GPU 固定函数路径与引擎的结构性偏差（Lighten/Darken/Subtract/alpha 通道）记入 RE-EUPHORIA.md §15，待重新开放。
 
+**进度（2026-12-15，证据消费者批次 2）**：链接检查 44 → 23 个 stem 已被 Rust 读取。新接入：`p0_cginfo_vectors`（onmouse 13 例 + 隐藏/透明层仍答 alpha、basic queries）、`render_state_vectors`（逐条纹理阶段与 TEXTUREFACTOR；修正固定管线模型——Normal 的 stage 1 为 DISABLE、Multiply 的 stage 0 alpha 为 SELECTARG1(TEXTURE)、仅 MODE 0/3/7 写 TEXTUREFACTOR）、`scheduler_vectors` + `flow_sequence_vectors.task_z_insertion`（`0x457c44` 等 Z 追加在旧节点之后，调度尾→头 ⇒ **等优先级后建任务先运行**；端口此前按创建顺序，已修正）、`p0_fpcw_vectors`（CRT 字 0x27f 下表达式为 IEEE double；4×4@45° 旋转向量）、`default_paths`（ScaleProfile ↔ 启动 CPU 级别）、`p0_arg_range_vectors`（`cg.float_args` 走 CG 快/慢两条路径；慢路径此前对 `X/Y` 保留小数、`Z` 四舍五入、`A/T` 拒绝非整数，已统一为 x87 截断并让 `X/Y` 保留 int32 低位；`WAIT FRAME=0`/`TIME=0`/裸 `WAIT` 引擎返回 0 继续执行，端口此前挂起，已修正 `op_wait`）。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

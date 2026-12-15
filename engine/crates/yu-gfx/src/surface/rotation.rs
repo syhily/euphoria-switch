@@ -167,6 +167,58 @@ mod tests {
         assert_eq!(target.rgba, before);
     }
 
+    /// `p0_fpcw_vectors.json` `dynamic.rotation_kernel_4x4_45.crt_word_0x027f`: under the
+    /// engine's CRT control word (0x27f) the real kernel `0x434a64` rotating a 4x4 layer by 45°
+    /// fills exactly destination pixel 14 and leaves the other 15 zero, truncates 65536·sin 45°
+    /// to 46340 and bounds the first corner at 1. (Under Unicorn's reset word 0x0000 the same
+    /// call draws nothing.) The exact texel is covered by `rotation_vectors.tsv`.
+    #[test]
+    fn rotation_4x4_45_under_crt_word_matches_fpcw_vector() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/p0_fpcw_vectors.flat.tsv"
+        ));
+        let base = "dynamic.rotation_kernel_4x4_45.crt_word_0x027f";
+        let input = source(4, 4);
+        let out = apply_new(&input, 45);
+        assert_eq!((out.width, out.height), (4, 4));
+        let pixels: Vec<&[u8]> = out.rgba.chunks_exact(4).collect();
+        let drawn: Vec<i64> = pixels
+            .iter()
+            .enumerate()
+            .filter(|(_, px)| **px != [0, 0, 0, 0] && **px != [204; 4])
+            .map(|(i, _)| i as i64)
+            .collect();
+        assert_eq!(
+            drawn,
+            ints(get(&evidence, &format!("{base}.source_pixels_drawn")))
+        );
+        assert_eq!(
+            pixels.iter().filter(|px| **px == [0, 0, 0, 0]).count() as i64,
+            int(get(&evidence, &format!("{base}.zero_pixels")))
+        );
+        let (sin, cos) = (45.0_f64 * PI / 180.0).sin_cos();
+        assert_eq!(
+            (65536.0 * sin).trunc() as i64,
+            int(get(&evidence, &format!("{base}.fixed_point_sin")))
+        );
+        let (cx, cy) = (2.0_f64, 2.0_f64);
+        assert_eq!(
+            corner(cx - cos * cx + sin * cy, cy - sin * cx - cos * cy).0,
+            int(get(&evidence, &format!("{base}.corner_k0"))),
+            "trunc(cx - cx·cos + cy·sin)"
+        );
+        let reset = get(
+            &evidence,
+            "dynamic.rotation_kernel_4x4_45.unicorn_reset_word_0x0000.source_pixels_drawn",
+        );
+        assert_eq!(
+            reset.trim(),
+            "[]",
+            "the harness word matters: 0x0000 draws nothing"
+        );
+    }
+
     #[test]
     fn matches_unicorn_vectors() {
         let mut cases = 0;

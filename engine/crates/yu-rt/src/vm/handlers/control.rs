@@ -594,14 +594,18 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
+    /// `0x44e460`: a `FRAME`/`TIME` value of zero — or a keyword that is not given — is no
+    /// wait at all; the handler returns 0 and the task goes on in the same tick. A non-zero
+    /// `FRAME` stores its low 32 bits in the counter and yields, a non-zero `TIME` stores
+    /// `timeGetTime() + t` as the deadline and yields (`p0_arg_range_vectors.json` `commands`).
     pub(super) fn op_wait(
         &mut self,
         st: &mut ExecState,
         task: &mut crate::task::TaskNode,
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
-        let mut frames = None;
-        let mut time = None;
+        let mut frames: Option<i64> = None;
+        let mut time: Option<i64> = None;
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
@@ -615,8 +619,8 @@ impl Vm {
                 )
             })?;
             match w.rec.kind {
-                0 => frames = Some(n.max(0) as u32),
-                1 => time = Some(n.max(0) as u32),
+                0 => frames = Some(n),
+                1 => time = Some(n),
                 other => {
                     return Err(diag::fatal(
                         code::rt::CMD_SLOT,
@@ -627,25 +631,29 @@ impl Vm {
                 }
             }
         }
-        if frames.is_none() && time.is_none() {
-            task.wait_frames = 1;
-            self.emit(VmEvent::Wait {
-                frame: self.frame(),
-                task: task.id.clone(),
-                frames: Some(1),
-                time_ms: None,
-            });
-            return Ok(StepOutcome::Yield);
+        match wait_outcome(frames, time) {
+            WaitOutcome::Continue => Ok(StepOutcome::Continue),
+            WaitOutcome::Frames(n) => {
+                task.wait_frames = n;
+                self.emit(VmEvent::Wait {
+                    frame: self.frame(),
+                    task: task.id.clone(),
+                    frames: Some(n),
+                    time_ms: None,
+                });
+                Ok(StepOutcome::Yield)
+            }
+            WaitOutcome::Deadline(ms) => {
+                task.deadline_ms = Some(self.now_ms().wrapping_add(ms));
+                self.emit(VmEvent::Wait {
+                    frame: self.frame(),
+                    task: task.id.clone(),
+                    frames: frames.map(|f| f as u32),
+                    time_ms: Some(ms),
+                });
+                Ok(StepOutcome::Yield)
+            }
         }
-        task.wait_frames = frames.unwrap_or(0);
-        task.deadline_ms = time.map(|ms| self.now_ms().wrapping_add(ms));
-        self.emit(VmEvent::Wait {
-            frame: self.frame(),
-            task: task.id.clone(),
-            frames,
-            time_ms: task.deadline_ms.map(|d| d.wrapping_sub(self.now_ms())),
-        });
-        Ok(StepOutcome::Yield)
     }
 
     pub(super) fn op_fps(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
@@ -676,7 +684,7 @@ impl Vm {
                         Boundary::Script,
                         format!("FPS undeclared argument ordinal {other}"),
                     )
-                    .into())
+                    .into());
                 }
             }
         }
@@ -857,6 +865,24 @@ pub(super) fn apply_if_break(st: &mut ExecState, lv: usize, cont: bool) -> Optio
     Some(to)
 }
 
+/// The `0x44e460` return value: -1 (yield) with the stored counter/deadline, or 0 (continue).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WaitOutcome {
+    Continue,
+    Frames(u32),
+    Deadline(u32),
+}
+
+fn wait_outcome(frames: Option<i64>, time: Option<i64>) -> WaitOutcome {
+    if frames.unwrap_or(0) != 0 {
+        WaitOutcome::Frames(frames.unwrap_or(0) as u32)
+    } else if time.unwrap_or(0) != 0 {
+        WaitOutcome::Deadline(time.unwrap_or(0) as u32)
+    } else {
+        WaitOutcome::Continue
+    }
+}
+
 #[cfg(test)]
 mod if_break_tests {
     use super::*;
@@ -920,6 +946,56 @@ mod if_break_tests {
             st.if_stack.len(),
             1,
             "IFBREAK keeps the target frame for its IFEND"
+        );
+    }
+
+    /// `p0_arg_range_vectors.json` `commands.WAIT FRAME=…` (real handler `0x44e460`): the return
+    /// value is 0 for `FRAME=0` (continue) and 0xffffffff (yield) for any non-zero frame count.
+    /// `FRAME=-1` raises the decoder range error `0x18a92`, which the port does not enforce
+    /// (RE-EUPHORIA.md §4.1): it is a negative counter there.
+    #[test]
+    fn wait_outcome_matches_the_0474_handler_returns() {
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_arg_range_vectors.flat.tsv"
+        ));
+        for label in ["WAIT FRAME=0", "WAIT FRAME=3", "WAIT FRAME=2147483647"] {
+            let base = format!("commands.{label}");
+            let ret = int(get(&evidence, &format!("{base}.ret")));
+            let frames: i64 = label
+                .rsplit('=')
+                .next()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+            let outcome = wait_outcome(Some(frames), None);
+            assert!(
+                matches!(outcome, WaitOutcome::Continue) == (ret == 0),
+                "{label}: ret {ret:#x} vs {outcome:?}"
+            );
+            if let WaitOutcome::Frames(n) = outcome {
+                assert_eq!(i64::from(n), frames, "{label}: the counter stores FRAME");
+            }
+        }
+        assert_eq!(
+            get(&evidence, "commands.WAIT FRAME=-1.errors")
+                .trim()
+                .trim_matches(['[', ']'])
+                .trim_matches('"'),
+            "0x18a92",
+            "the decoder rejects a negative FRAME"
+        );
+        assert_eq!(wait_outcome(None, None), WaitOutcome::Continue, "bare WAIT");
+        assert_eq!(wait_outcome(Some(0), Some(0)), WaitOutcome::Continue);
+        assert_eq!(wait_outcome(None, Some(5)), WaitOutcome::Deadline(5));
+        assert_eq!(
+            wait_outcome(Some(2), Some(5)),
+            WaitOutcome::Frames(2),
+            "FRAME wins"
+        );
+        assert_eq!(
+            wait_outcome(Some(0x1_0000_0003), None),
+            WaitOutcome::Frames(3),
+            "the counter keeps the low 32 bits"
         );
     }
 }
