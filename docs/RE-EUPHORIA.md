@@ -829,8 +829,13 @@ Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the
 
 `0x42ba64`, in place, region X..X2 / Y..Y2 inclusive:
 mode 1 (`RECTPAINT`): `px = (colour & 0xFFFFFF) | 0xFF000000`; mode 2 (`RECTPAINT2`): `px[3] = colour`
-(alpha only); mode 3 (`RECTPAINT3`): `px = colour`. Modes 2/3 clear the transparency flag
-(`img+0x7e/+0x87 = 0`) when the whole layer becomes opaque, set it otherwise.
+(alpha only); mode 3 (`RECTPAINT3`): `px = colour`. The transparency flag (`img+0x7e`) follows the
+command (`reverse/evidence/rectpaint_flag_vectors.json`, real handler on a 2x2 layer with the flag
+initially clear and set; port `state.rs::paint_flag`): `RECTPAINT` leaves it untouched;
+`RECTPAINT2` with alpha 255 clears it when the whole layer is covered and sets it for a partial
+region; `RECTPAINT2` with any other alpha and `RECTPAINT3` always set it. (Earlier text said modes
+2/3 "clear when the whole layer becomes opaque" without the mode-1 exception; the port marked all
+three variants whenever `SET >= 2`.)
 
 Executed boundary cases (`render_boundary_vectors.json`): negative and overhanging regions are clipped
 to the layer bounds, a reversed region writes no pixels, `RECTPAINT2` with alpha 255 leaves the flag

@@ -56,6 +56,7 @@ python scripts/run_cgact_pixels.py   # SDK + game build (euphoriaHD.exe), rows m
 python scripts/map_sdk_to_game.py    # regenerates evidence/sdk_game_map.json
 python scripts/run_cpu_blend_grid.py --check 60   # CPU compositor blend kernels: cpu_blend_grid/rows/capture (reuses one Compositor; --check re-runs N cells on a fresh instance)
 python scripts/blend_reference.py    # integer reference of every 0.474 blend kernel; exits non-zero on any evidence mismatch
+python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT variant -> evidence/rectpaint_flag_vectors.json
 python scripts/flatten_evidence.py   # evidence/*.json -> <name>.flat.tsv (path<TAB>value) for Rust include_str! readers
 python scripts/check_evidence_links.py   # non-zero when an evidence file has no Rust consumer or a 0474/unicorn test carries hand-copied expectations
 ```

@@ -1140,7 +1140,7 @@ impl GfxState {
                     self.text_surface.glyphs.clear();
                     let layer = self.text_surface.layer.clone();
                     if let Some(layer) = layer {
-                        if !self.update_surface(&layer, false, SurfaceEdit::PageClear) {
+                        if !self.update_surface(&layer, None, SurfaceEdit::PageClear) {
                             self.push_diag(
                                 "TEXT",
                                 error::recoverable(
@@ -4581,7 +4581,7 @@ impl GfxState {
         if mismatch
             || mask
                 .as_ref()
-                .is_some_and(|m| self.update_surface(target, true, SurfaceEdit::Mask(m)))
+                .is_some_and(|m| self.update_surface(target, Some(true), SurfaceEdit::Mask(m)))
         {
             let node = self.nodes.get_mut(target).expect("mask target");
             Arc::make_mut(&mut node.layer).mask = None;
@@ -6147,7 +6147,7 @@ impl GfxState {
     }
 
     fn draw_pixels(&mut self, target: &LayerId, paint: &PixelPaint<'_>) -> bool {
-        if !self.update_surface(target, false, SurfaceEdit::Draw(paint)) {
+        if !self.update_surface(target, None, SurfaceEdit::Draw(paint)) {
             return false;
         }
         self.glyph_chains.remove(target);
@@ -6769,7 +6769,7 @@ impl GfxState {
     fn update_surface(
         &mut self,
         target: &LayerId,
-        marks_alpha: bool,
+        flag: Option<bool>,
         edit: SurfaceEdit<'_>,
     ) -> bool {
         let Some(layer) = self.layer(target) else {
@@ -6918,7 +6918,9 @@ impl GfxState {
                         &mut self.nodes.get_mut(target).expect("surface target").layer,
                     );
                     layer.fill = Some(fill.rgba);
-                    layer.alpha_aware |= marks_alpha;
+                    if let Some(value) = flag {
+                        layer.alpha_aware = value;
+                    }
                     self.clear_layer_texts(target);
                     return true;
                 }
@@ -6939,7 +6941,9 @@ impl GfxState {
         if previous.is_some() && layer.display_rect == previous {
             layer.display_rect = Some(id);
         }
-        layer.alpha_aware |= marks_alpha;
+        if let Some(value) = flag {
+            layer.alpha_aware = value;
+        }
         self.clear_layer_texts(target);
         true
     }
@@ -7029,7 +7033,7 @@ impl GfxState {
                 })
         {
             if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
-                if self.update_surface(source, false, SurfaceEdit::Meido(gain)) {
+                if self.update_surface(source, None, SurfaceEdit::Meido(gain)) {
                     self.next_texture_seq();
                     return;
                 }
@@ -7050,6 +7054,7 @@ impl GfxState {
             return;
         }
 
+        let region_whole = [x, y, x2, y2].iter().all(Option::is_none);
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
         if action == ImageAction::Rotation
@@ -7062,7 +7067,7 @@ impl GfxState {
                 let reuse = target.as_ref() != Some(source);
                 if self.update_surface(
                     target.as_ref().unwrap(),
-                    false,
+                    None,
                     SurfaceEdit::Rotation(source, degrees, reuse),
                 ) {
                     if let Some(node) = self.nodes.get_mut(target.as_ref().unwrap()) {
@@ -7117,7 +7122,7 @@ impl GfxState {
                         LayerStatus::Executable,
                     )) => {
                         let snapshot = matches!(texture, TextureRef::Snapshot(_));
-                        if self.update_surface(source, false, SurfaceEdit::Transform(transform)) {
+                        if self.update_surface(source, None, SurfaceEdit::Transform(transform)) {
                             self.next_texture_seq();
                             return;
                         }
@@ -7225,6 +7230,7 @@ impl GfxState {
         );
         let seq = self.next_texture_seq();
         let image_action = action.clone();
+        let flag_effect = paint_flag(&image_action, set.as_ref(), region_whole);
 
         let source_texture = self
             .nodes
@@ -7242,15 +7248,6 @@ impl GfxState {
             .and_then(|id| self.nodes.get(id))
             .map(|n| n.layer.alpha)
             .unwrap_or(256);
-
-        let marks_alpha = (matches!(
-            image_action,
-            ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
-        ) && set
-            .as_ref()
-            .and_then(EngineValue::as_int)
-            .is_some_and(|v| v >= 2))
-            || image_action.is_resize();
 
         let scaled_size = sx
             .zip(sy)
@@ -7276,7 +7273,7 @@ impl GfxState {
                         src_alpha: source_layer_alpha.clamp(0, 256) as u32,
                         dst_alpha: target_layer_alpha.clamp(0, 256) as u32,
                     };
-                    if self.update_surface(dest, false, SurfaceEdit::Merge(&upper, blend)) {
+                    if self.update_surface(dest, None, SurfaceEdit::Merge(&upper, blend)) {
                         self.glyph_chains.remove(dest);
                         return;
                     }
@@ -7315,7 +7312,7 @@ impl GfxState {
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
-                    && self.update_surface(dest, false, edit)
+                    && self.update_surface(dest, None, edit)
                 {
                     self.set_scaled_size(dest, size);
                     return;
@@ -7336,7 +7333,11 @@ impl GfxState {
                         y2.unwrap_or(i64::MAX as f64).round() as i64,
                     )),
                 };
-                if self.update_surface(source, marks_alpha, SurfaceEdit::Repaint(paint, region)) {
+                if self.update_surface(
+                    source,
+                    paint_flag(&image_action, set.as_ref(), region_whole),
+                    SurfaceEdit::Repaint(paint, region),
+                ) {
                     return;
                 }
             }
@@ -7420,9 +7421,9 @@ impl GfxState {
                 chain.meido_seq = Some(seq);
             }
         }
-        if marks_alpha {
+        if let Some(value) = flag_effect {
             if let Some(node) = self.nodes.get_mut(source) {
-                Arc::make_mut(&mut node.layer).alpha_aware = true;
+                Arc::make_mut(&mut node.layer).alpha_aware = value;
             }
         }
 
@@ -8756,22 +8757,14 @@ impl GfxState {
     }
 
     fn push_image_log(&mut self, op: ImageOp) {
-        // 0.474 marks the image's transparency flag (`img + 0x7e`) when a RECTPAINT variant
-        // with a colour `SET` or a resize runs, whatever path later produces the pixels
-        // (RE-EUPHORIA.md §7.7); layers whose ops stay deferred (text chains, baked assets)
-        // would otherwise keep drawing as opaque.
-        let marks_alpha = (matches!(
-            op.action,
-            ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
-        ) && op
-            .set
-            .as_ref()
-            .and_then(EngineValue::as_int)
-            .is_some_and(|v| v >= 2))
-            || op.action.is_resize();
-        if marks_alpha {
+        // The transparency flag follows the command, whatever path later produces the pixels
+        // (text chains, baked assets): layers whose ops stay deferred would otherwise keep
+        // drawing as opaque.
+        let whole_layer = [op.x, op.y, op.x2, op.y2].iter().all(Option::is_none);
+        let flag_effect = paint_flag(&op.action, op.set.as_ref(), whole_layer);
+        if let Some(value) = flag_effect {
             if let Some(node) = self.nodes.get_mut(op.target.as_ref().unwrap_or(&op.source)) {
-                Arc::make_mut(&mut node.layer).alpha_aware = true;
+                Arc::make_mut(&mut node.layer).alpha_aware = value;
             }
         }
         self.supersede_image_op(&op);
@@ -9496,6 +9489,21 @@ static IMAGE_ACTIONS: &[(&str, ImageAction)] = &[
     ("RASTER2", ImageAction::Other("raster2")),
     ("RASTER3", ImageAction::Other("raster3")),
 ];
+
+/// Transparency-flag effect (`img + 0x7e`) of a RECTPAINT variant on the real handler `0x42ba64`
+/// (`reverse/evidence/rectpaint_flag_vectors.json`): RECTPAINT (colour) leaves the flag alone,
+/// RECTPAINT2 with alpha 255 clears it when the whole layer is covered and sets it for a partial
+/// region, RECTPAINT2 with any other alpha and RECTPAINT3 always set it. Resizes set it.
+fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool) -> Option<bool> {
+    let alpha = set.and_then(EngineValue::as_int);
+    match action {
+        ImageAction::RectPaint3 => Some(true),
+        ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
+        ImageAction::RectPaint2 => Some(true),
+        _ if action.is_resize() => Some(true),
+        _ => None,
+    }
+}
 
 fn value_truthy(v: &EngineValue) -> bool {
     match v {
@@ -10784,6 +10792,44 @@ mod subtitle_overlay_tests {
                 "screen snapshots must not include the subtitle layer"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod rectpaint_flag_tests {
+    use super::*;
+    use crate::test_evidence::{children, get, int, ints, rows};
+
+    /// `reverse/evidence/rectpaint_flag_vectors.json` (real `0x42ba64`): the transparency flag after
+    /// every RECTPAINT variant, through the same decision the command handler uses.
+    #[test]
+    fn paint_flag_matches_0474_rectpaint_vectors() {
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/rectpaint_flag_vectors.flat.tsv"
+        ));
+        let action = |name: &str| match name {
+            "RECTPAINT" => ImageAction::RectPaint,
+            "RECTPAINT2" => ImageAction::RectPaint2,
+            "RECTPAINT3" => ImageAction::RectPaint3,
+            other => panic!("unknown action {other}"),
+        };
+        let mut checked = 0;
+        for i in children(&evidence, "cases") {
+            let case = format!("cases.{i}");
+            let name = get(&evidence, &format!("{case}.action")).trim_matches('"');
+            let set = int(get(&evidence, &format!("{case}.set")));
+            let region = ints(get(&evidence, &format!("{case}.region")));
+            let initial = int(get(&evidence, &format!("{case}.initial_flag"))) == 1;
+            let flag = int(get(&evidence, &format!("{case}.flag"))) == 1;
+            let whole = region.iter().all(|v| *v < 0);
+            let got = paint_flag(&action(name), Some(&EngineValue::Int(set)), whole);
+            match got {
+                Some(value) => assert_eq!(value, flag, "{case}: {name} set={set}"),
+                None => assert_eq!(initial, flag, "{case}: {name} must leave the flag alone"),
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 12);
     }
 }
 
