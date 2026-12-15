@@ -11241,6 +11241,110 @@ mod alpha_zero_leaf_tests {
     }
 
     #[test]
+    fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
+        fn configured() -> (GfxState, ParamTable) {
+            let params = ["ID", "LINT", "LINT2"];
+            let cmd = yu_format::yscm::Command {
+                name: "CGINFO".into(),
+                argc: params.len() as u8,
+                args: params
+                    .into_iter()
+                    .map(|n| yu_format::yscm::Arg {
+                        name: n.into(),
+                        flag: u8::from(n == "ID"),
+                        kind: 0,
+                    })
+                    .collect(),
+            };
+            let table = ParamTable::new(
+                YscmTable::from_format(yu_format::yscm::CommandTable {
+                    version: 474,
+                    commands: vec![cmd],
+                    messages: Vec::new(),
+                    key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+                })
+                .unwrap(),
+            );
+            let mut state = GfxState::new(
+                table.clone(),
+                GfxConfig::new(Viewport::new(100, 100)).with_button_number_info(true),
+            );
+            state.cg_names = vec![
+                Some(std::rc::Rc::from("LINT")),
+                Some(std::rc::Rc::from("LINT2")),
+            ];
+            state.apply_cg_resolved(
+                b"BTN_A1",
+                None,
+                &[
+                    (
+                        std::rc::Rc::from("FILE"),
+                        EngineValue::Str(b"img".to_vec()),
+                        false,
+                    ),
+                    (std::rc::Rc::from("Z"), EngineValue::Int(1), false),
+                ],
+            );
+            (state, table)
+        }
+
+        fn query(state: &GfxState, table: &ParamTable, id: &[u8], field: &str) -> Value {
+            let slot = |name: &str| {
+                table
+                    .params("CGINFO")
+                    .unwrap()
+                    .iter()
+                    .position(|p| p.name == name)
+                    .unwrap() as u8
+            };
+            state
+                .query_info(
+                    "CGINFO",
+                    &[
+                        ArgValue::new(slot("ID"), Value::Str(id.to_vec())),
+                        ArgValue::new(slot(field), Value::Int(1)),
+                    ],
+                )
+                .unwrap()
+        }
+
+        let (mut scalar, table) = configured();
+        scalar.apply_cg_parts(
+            b"BTN_A1",
+            None,
+            &[
+                ArgValue::new(0, Value::Int(11)),
+                ArgValue::new(1, Value::Int(22)),
+            ],
+            5,
+            Some(1),
+            Some(2),
+        );
+        assert_eq!(query(&scalar, &table, b"BTN_A1", "LINT"), Value::Int(11));
+        assert_eq!(query(&scalar, &table, b"BTN_A1", "LINT2"), Value::Int(22));
+        assert_eq!(query(&scalar, &table, b"MISSING", "LINT"), Value::Int(0));
+        assert_eq!(query(&scalar, &table, b"MISSING", "LINT2"), Value::Int(0));
+
+        let (mut batch, table) = configured();
+        let names = [b"A".to_vec()];
+        for slot in [0, 1] {
+            batch.apply_numbered_cg(yu_rt::event::NumberedCg {
+                prefix: b"BTN_",
+                names: &names,
+                suffix: b"1",
+                slot,
+                frame: 5,
+                script: 1,
+                pc: 2,
+            });
+        }
+        assert_eq!(query(&batch, &table, b"BTN_A1", "LINT"), Value::Int(1));
+        assert_eq!(query(&batch, &table, b"BTN_A1", "LINT2"), Value::Int(1));
+        assert_eq!(query(&batch, &table, b"MISSING", "LINT"), Value::Int(0));
+        assert_eq!(query(&batch, &table, b"MISSING", "LINT2"), Value::Int(0));
+    }
+
+    #[test]
     fn numbered_cg_matches_individual_writes_including_aliases_and_missing_layers() {
         let mut batch = state();
         let mut scalar = state();
