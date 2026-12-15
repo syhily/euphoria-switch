@@ -99,6 +99,7 @@ python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT v
 python scripts/run_rectpaint_flag.py --game   # the RECTPAINT transparency-flag cases on game/euphoriaHD.exe (0x42ba64 -> 0x42b528) -> rectpaint_flag_vectors_game.json + _diff.json
 python scripts/flatten_evidence.py   # evidence/*.json -> <name>.flat.tsv (path<TAB>value) for Rust include_str! readers
 python scripts/check_evidence_links.py   # non-zero when an evidence file has no Rust consumer or a 0474/unicorn test carries hand-copied expectations
+python scripts/check_doc_refs.py   # non-zero when docs/RE-EUPHORIA.md cites a file, Rust/Python symbol or Win32 name that does not exist
 ```
 
 Each suite writes its checked JSON to `evidence/`. Failed superseded harnesses are excluded. `SHA256SUMS` covers the organized core files (sources and evidence; `__pycache__` is excluded).
