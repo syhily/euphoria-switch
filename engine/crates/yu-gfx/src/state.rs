@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
-use std::hash::{Hash, Hasher};
 
 use yu_format::text::DisplayConfig;
 use yu_format::Codec;
@@ -2059,14 +2058,7 @@ impl GfxState {
         f.screen_snapshots = self.screen_snapshots.clone();
 
         self.last_screen_key
-            .set(Some(self.cached_screen_contract_key(
-                &f.passes,
-                &self.copy_log,
-                &self.image_log,
-                &f.text_draws,
-                &f.text_revisions,
-                f.text_layout.as_ref(),
-            )));
+            .set(Some(self.cached_screen_contract_key()));
         f
     }
 
@@ -2260,14 +2252,7 @@ impl GfxState {
         let text_draws = self.text_draws_now();
         let text_revisions = self.text_revisions_now();
         let text_layout = self.text_layout_now();
-        let contract_key = self.cached_screen_contract_key(
-            &passes,
-            &self.copy_log,
-            &self.image_log,
-            &text_draws,
-            &text_revisions,
-            text_layout.as_ref(),
-        );
+        let contract_key = self.cached_screen_contract_key();
         if self.last_screen_key.get() == Some(contract_key) {
             return None;
         }
@@ -2331,15 +2316,7 @@ impl GfxState {
         }))
     }
 
-    fn cached_screen_contract_key(
-        &self,
-        passes: &[Pass],
-        copies: &[CopyOp],
-        images: &[ImageOp],
-        text_draws: &[crate::text::TextDraw],
-        text_revisions: &BTreeMap<LayerId, u64>,
-        text_layout: Option<&crate::text::TextLayoutFrame>,
-    ) -> u64 {
+    fn cached_screen_contract_key(&self) -> u64 {
         let epoch = self.screen_contract_epoch.get();
         if let Some((cached_epoch, key)) = *self.screen_contract_cache.borrow() {
             if cached_epoch == epoch {
@@ -2350,65 +2327,9 @@ impl GfxState {
         }
         self.screen_contract_key_builds
             .set(self.screen_contract_key_builds.get() + 1);
-        let key = Self::screen_contract_key(
-            passes,
-            copies,
-            images,
-            text_draws,
-            text_revisions,
-            text_layout,
-        );
+        let key = epoch;
         self.screen_contract_cache.replace(Some((epoch, key)));
         key
-    }
-
-    fn screen_contract_key(
-        passes: &[Pass],
-        copies: &[CopyOp],
-        images: &[ImageOp],
-        text_draws: &[crate::text::TextDraw],
-        text_revisions: &BTreeMap<LayerId, u64>,
-        text_layout: Option<&crate::text::TextLayoutFrame>,
-    ) -> u64 {
-        let mut h = rustc_hash::FxHasher::default();
-
-        let pass_count = passes
-            .iter()
-            .filter(|pass| !matches!(pass.target, PassTarget::Texture(_)))
-            .count();
-        h.write_usize(pass_count);
-        for pass in passes {
-            if matches!(pass.target, PassTarget::Texture(_)) {
-                continue;
-            }
-            hash_pass(&mut h, pass);
-        }
-
-        h.write_usize(copies.len());
-        for copy in copies {
-            hash_copy_op(&mut h, copy);
-        }
-        h.write_usize(images.len());
-        for image in images {
-            hash_image_op(&mut h, image);
-        }
-        h.write_usize(text_draws.len());
-        for draw in text_draws {
-            hash_text_draw(&mut h, draw);
-        }
-        h.write_usize(text_revisions.len());
-        for (id, revision) in text_revisions {
-            id.hash(&mut h);
-            revision.hash(&mut h);
-        }
-        match text_layout {
-            Some(layout) => {
-                1u8.hash(&mut h);
-                hash_text_layout(&mut h, layout);
-            }
-            None => 0u8.hash(&mut h),
-        }
-        h.finish()
     }
 
     fn snapshot_texture_ids(&self) -> BTreeSet<CopyId> {
@@ -9621,194 +9542,6 @@ fn affine_slot<'a>(a: &'a mut crate::layer::Affine, name: &str) -> Option<&'a mu
     })
 }
 
-fn hash_texture(h: &mut impl Hasher, texture: &TextureRef) {
-    match texture {
-        TextureRef::Asset(key) => {
-            0u8.hash(h);
-            key.hash(h);
-        }
-        TextureRef::SolidBlack1x1 => 1u8.hash(h),
-        TextureRef::Offscreen(id) => {
-            2u8.hash(h);
-            id.hash(h);
-        }
-        TextureRef::Snapshot(id) => {
-            3u8.hash(h);
-            id.hash(h);
-        }
-
-        TextureRef::Movie { asset, frame } => {
-            5u8.hash(h);
-            asset.hash(h);
-            frame.hash(h);
-        }
-        TextureRef::None => 4u8.hash(h),
-    }
-}
-
-fn hash_size(h: &mut impl Hasher, size: Option<SizeU32>) {
-    match size {
-        Some(size) => {
-            1u8.hash(h);
-            size.width.hash(h);
-            size.height.hash(h);
-        }
-        None => 0u8.hash(h),
-    }
-}
-
-fn hash_layer_status(h: &mut impl Hasher, status: LayerStatus) {
-    match status {
-        LayerStatus::Executable => 0u8.hash(h),
-        LayerStatus::Unimplemented(reason) => {
-            1u8.hash(h);
-            reason.hash(h);
-        }
-    }
-}
-
-fn hash_op_status(h: &mut impl Hasher, status: OpStatus) {
-    match status {
-        OpStatus::Executable => 0u8.hash(h),
-        OpStatus::Unimplemented(reason) => {
-            1u8.hash(h);
-            reason.hash(h);
-        }
-    }
-}
-
-fn hash_engine_value(h: &mut impl Hasher, value: &EngineValue) {
-    match value {
-        EngineValue::Int(v) => {
-            0u8.hash(h);
-            v.hash(h);
-        }
-        EngineValue::Float(v) => {
-            1u8.hash(h);
-            v.to_bits().hash(h);
-        }
-        EngineValue::Str(bytes) => {
-            2u8.hash(h);
-            bytes.hash(h);
-        }
-    }
-}
-
-fn hash_rect(h: &mut impl Hasher, rect: Option<crate::layer::RectI>) {
-    match rect {
-        Some(rect) => {
-            1u8.hash(h);
-            rect.x.hash(h);
-            rect.y.hash(h);
-            rect.width.hash(h);
-            rect.height.hash(h);
-        }
-        None => 0u8.hash(h),
-    }
-}
-
-fn hash_layer(h: &mut impl Hasher, layer: &Layer) {
-    layer.id.hash(h);
-    layer.seq.hash(h);
-    layer.z.hash(h);
-    layer.alpha.hash(h);
-    layer.blend.hash(h);
-    layer.visible.hash(h);
-    match &layer.kind {
-        LayerKind::Image { size } => {
-            0u8.hash(h);
-            hash_size(h, *size);
-        }
-        LayerKind::Group { size } => {
-            1u8.hash(h);
-            hash_size(h, *size);
-        }
-    }
-    hash_texture(h, &layer.texture);
-    match layer.fill {
-        Some(px) => {
-            1u8.hash(h);
-            px.hash(h);
-        }
-        None => 0u8.hash(h),
-    }
-    layer.parts.len().hash(h);
-    for part in &layer.parts {
-        hash_texture(h, &part.texture);
-        part.raw.hash(h);
-    }
-    layer.transform.x.to_bits().hash(h);
-    layer.transform.y.to_bits().hash(h);
-    let affine = &layer.transform.affine;
-    affine.bx.to_bits().hash(h);
-    affine.by.to_bits().hash(h);
-    affine.cx.to_bits().hash(h);
-    affine.cy.to_bits().hash(h);
-    affine.rx.to_bits().hash(h);
-    affine.ry.to_bits().hash(h);
-    affine.rz.to_bits().hash(h);
-    affine.ex.to_bits().hash(h);
-    affine.ey.to_bits().hash(h);
-    affine.ez.to_bits().hash(h);
-    affine.sd.hash(h);
-    affine.md.hash(h);
-    affine.qu.hash(h);
-    affine.flags.hash(h);
-    match &layer.mask {
-        Some(id) => {
-            1u8.hash(h);
-            id.hash(h);
-        }
-        None => 0u8.hash(h),
-    }
-    match &layer.transition {
-        Some(transition) => {
-            1u8.hash(h);
-            transition.t.hash(h);
-            transition.ta.hash(h);
-            transition.tid.hash(h);
-            transition.tid_raw.hash(h);
-        }
-        None => 0u8.hash(h),
-    }
-    hash_rect(h, layer.clip);
-    layer.tex.hash(h);
-    layer.alpha_aware.hash(h);
-    hash_layer_status(h, layer.status);
-}
-
-fn hash_text_draw(h: &mut impl Hasher, draw: &crate::text::TextDraw) {
-    draw.target.hash(h);
-    draw.bytes.hash(h);
-    draw.x.hash(h);
-    draw.y.hash(h);
-    draw.style.hash(h);
-    draw.set.hash(h);
-    draw.bno.hash(h);
-    draw.image.hash(h);
-}
-
-fn hash_text_layout(h: &mut impl Hasher, layout: &crate::text::TextLayoutFrame) {
-    layout.target.hash(h);
-    layout.origin.hash(h);
-    layout.style.hash(h);
-    layout.glyphs.len().hash(h);
-    for glyph in &layout.glyphs {
-        glyph.bytes.hash(h);
-        glyph.codec.hash(h);
-        glyph.full.hash(h);
-        glyph.x.hash(h);
-        glyph.y.hash(h);
-        glyph.width.hash(h);
-        glyph.height.hash(h);
-        glyph.style.hash(h);
-        glyph.draw_mode.hash(h);
-        glyph.bno.hash(h);
-    }
-    layout.line_height.hash(h);
-    layout.chars.hash(h);
-}
-
 fn text_glyph_from_draw(draw: &yu_rt::text::TextGlyphDraw) -> TextGlyph {
     let mut bytes = smallvec::SmallVec::new();
     bytes.extend_from_slice(&draw.bytes);
@@ -9829,162 +9562,6 @@ fn text_glyph_from_draw(draw: &yu_rt::text::TextGlyphDraw) -> TextGlyph {
         },
         draw_mode: draw.draw_mode,
         bno: draw.bno,
-    }
-}
-
-fn hash_op(h: &mut impl Hasher, op: &Op) {
-    match op {
-        Op::Layer(layer) => {
-            0u8.hash(h);
-            hash_layer(h, layer);
-        }
-        Op::Group(group) => {
-            1u8.hash(h);
-            hash_layer(h, &group.layer);
-            group.offscreen.hash(h);
-        }
-        Op::Transition(transition) => {
-            2u8.hash(h);
-            hash_layer(h, &transition.layer);
-            hash_texture(h, &transition.from);
-            match &transition.to {
-                Some(texture) => {
-                    1u8.hash(h);
-                    hash_texture(h, texture);
-                }
-                None => 0u8.hash(h),
-            }
-            transition.fade.to_bits().hash(h);
-            transition.t.hash(h);
-            transition.ta.hash(h);
-            transition.tid.hash(h);
-            transition.from_layer.hash(h);
-            transition.to_layer.hash(h);
-        }
-        Op::Mask(mask) => {
-            3u8.hash(h);
-            hash_layer(h, &mask.layer);
-            mask.mask.hash(h);
-        }
-        Op::Copy(copy) => {
-            4u8.hash(h);
-            hash_copy_op(h, copy);
-        }
-        Op::Image(image) => {
-            5u8.hash(h);
-            hash_image_op(h, image);
-        }
-    }
-}
-
-fn hash_copy_op(h: &mut impl Hasher, copy: &CopyOp) {
-    copy.seq.hash(h);
-    copy.id.hash(h);
-    copy.kind.name().hash(h);
-    copy.blank_if_source_missing.hash(h);
-    match &copy.source {
-        CopySource::Layer(id) => {
-            0u8.hash(h);
-            id.hash(h);
-        }
-        CopySource::Group(id) => {
-            1u8.hash(h);
-            id.hash(h);
-        }
-        CopySource::Screen(id) => {
-            2u8.hash(h);
-            id.hash(h);
-        }
-    }
-    match &copy.source_texture {
-        Some(texture) => {
-            1u8.hash(h);
-            hash_texture(h, texture);
-        }
-        None => 0u8.hash(h),
-    }
-    copy.texts.len().hash(h);
-    for draw in &copy.texts {
-        hash_text_draw(h, draw);
-    }
-    copy.dest.hash(h);
-    match copy.region {
-        CopyRegion::Full => 0u8.hash(h),
-        CopyRegion::Partial { x, y, x2, y2 } => {
-            1u8.hash(h);
-            x.hash(h);
-            y.hash(h);
-            x2.hash(h);
-            y2.hash(h);
-        }
-    }
-    hash_op_status(h, copy.status);
-}
-
-fn hash_image_op(h: &mut impl Hasher, image: &ImageOp) {
-    image.seq.hash(h);
-    image.texts_signature.hash(h);
-    image.source.hash(h);
-    image.source2.hash(h);
-    image.target.hash(h);
-    match &image.source_texture {
-        Some(texture) => {
-            1u8.hash(h);
-            hash_texture(h, texture);
-        }
-        None => 0u8.hash(h),
-    }
-    image.action.name().hash(h);
-    match &image.set {
-        Some(value) => {
-            1u8.hash(h);
-            hash_engine_value(h, value);
-        }
-        None => 0u8.hash(h),
-    }
-    match &image.set2 {
-        Some(value) => {
-            1u8.hash(h);
-            hash_engine_value(h, value);
-        }
-        None => 0u8.hash(h),
-    }
-    image.set_str.hash(h);
-    image.sx.map(f64::to_bits).hash(h);
-    image.sy.map(f64::to_bits).hash(h);
-    image.x.map(f64::to_bits).hash(h);
-    image.y.map(f64::to_bits).hash(h);
-    image.x2.map(f64::to_bits).hash(h);
-    image.y2.map(f64::to_bits).hash(h);
-    image.region_from_fixed.hash(h);
-    image.alpha_aware.hash(h);
-    image.source_alpha.hash(h);
-    image.target_alpha.hash(h);
-    hash_op_status(h, image.status);
-}
-
-fn hash_pass(h: &mut impl Hasher, pass: &Pass) {
-    match &pass.target {
-        PassTarget::Screen => 0u8.hash(h),
-        PassTarget::Offscreen(id) => {
-            1u8.hash(h);
-            id.hash(h);
-        }
-        PassTarget::Texture(id) => {
-            2u8.hash(h);
-            id.hash(h);
-        }
-    }
-    match &pass.clear {
-        Some(clear) => {
-            1u8.hash(h);
-            clear.rgba.hash(h);
-        }
-        None => 0u8.hash(h),
-    }
-    pass.ops.len().hash(h);
-    for op in &pass.ops {
-        hash_op(h, op);
     }
 }
 
