@@ -36,7 +36,8 @@
 - G053e 已把历史图像日志压缩从进程级 `YU_GFX_COMPACT_IMAGE_LOG`/`OnceLock` 迁移为 `GfxConfig::compact_image_log`，每个 `GfxState` 独立配置，默认仍关闭。4,096 条已烘焙日志专项验证默认保留、显式启用后下一帧清除。
 - G053f 已补齐 LINT/LINT2 读取对照：标量 CG 的 11/22 与批量编号 CG 的 1/1 均按原槽返回，不互相串值；两条路径的缺失层查询均返回 0。生产代码未发现仍依赖 Debug 字符串分派的落点。
 - G053g 已将 `screen_history_builds` 更名为 `screen_snapshot_requests`：该值统计不可变屏幕快照请求（含缓存命中），不再与已删除的软件历史重放混淆；既有冷路径与矩阵历史断言保持。
-- 下一实现项 G054：进入发布级本地验收，先执行 1,000 万随机与长期资源压力，再核对默认/AOT 工作区、ARM64/NSP、最终哈希和剩余历史日志证据。
+- G054a 已完成默认/AOT 工作区、ARM64/NSP 与同包存读档：两种构建均为 ARM aarch64 static-pie、NSO0、META、16 KiB NACP、三文件 PFS0 和 41 阶段 DKSH。`save_roundtrip` 按编译期 `YU_AOT_RS` 区分原生断言，默认与 AOT 均通过；长期资源与 200,000 周期 soak 通过。发布级 1,000 万随机仍在运行，Goal 不提前完成。
+- 下一实现项 G054b：等待发布级随机完成并核验报告，随后执行 Switch 真机验收，再回补原生覆盖、初始化和帧时间目标。
 
 ## 固定范围与证据
 

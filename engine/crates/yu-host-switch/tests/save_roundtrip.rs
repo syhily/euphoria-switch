@@ -151,7 +151,7 @@ fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
 }
 
 #[test]
-#[ignore = "requires local game data, AOT and a GPU adapter"]
+#[ignore = "requires local game data and a GPU adapter; AOT is optional"]
 fn save_restart_and_continue() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
@@ -173,8 +173,13 @@ fn save_restart_and_continue() {
         tick(&mut e, 540);
         advance(&mut e, 52);
         let stats = e.aot_stats();
-        assert!(stats.native > 0 && stats.native_chains > 0);
-        assert!(stats.native_blocks > stats.native_chains);
+        if option_env!("YU_AOT_RS").is_some() {
+            assert!(stats.native > 0 && stats.native_chains > 0);
+            assert!(stats.native_blocks > stats.native_chains);
+        } else {
+            assert_eq!(stats.native, 0);
+            assert_eq!(stats.native_chains, 0);
+        }
         assert_eq!(
             stats.logical_commands(),
             e.command_hits().iter().sum::<u64>()
@@ -255,7 +260,11 @@ fn save_restart_and_continue() {
     let resumed = scenario(&e);
     assert_eq!(resumed.0, saved.0);
     assert!(resumed.1 > saved.1);
-    assert!(e.aot_stats().native > native);
+    if option_env!("YU_AOT_RS").is_some() {
+        assert!(e.aot_stats().native > native);
+    } else {
+        assert_eq!(e.aot_stats().native, 0);
+    }
     assert!(e.script_errors().is_empty());
     assert!(std::fs::read(player).unwrap() == bytes);
 }
